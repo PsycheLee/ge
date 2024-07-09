@@ -1,0 +1,44 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024 All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef ATT_TILING_CODE_GEN_IMPL_H_
+#define ATT_TILING_CODE_GEN_IMPL_H_
+
+#include <string>
+#include <memory>
+#include "code_printer.h"
+#include "error_code.h"
+#include "model_info.h"
+
+namespace att {
+class TilingCodeGenImpl {
+ public:
+  explicit TilingCodeGenImpl(const std::string &tilingPath);
+  Status GenTiling(const TilingModelInfo &tilingModelInfo);
+
+ protected:
+  virtual Status GenTilingSolver(const ModelInfo &modelInfo) = 0;
+  CodePrinter tilingData_;
+  CodePrinter tilingFunc_;
+ private:
+  Status GenTilingData(const TilingModelInfo &tilingModelInfo);
+  Status GenCommonCode();
+  Status GenEntrance(const TilingModelInfo &tilingModelInfo);
+};
+
+using TilingCodeGenImplPtr = std::shared_ptr<TilingCodeGenImpl>;
+} // namespace att
+#endif
