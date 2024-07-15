@@ -44,6 +44,8 @@ GE支持源码编译，在源码编译前，请确保环境满足如下要求：
       ./Ascend-cann-toolkit_<cann_version>_linux_<arch>.run --install --install-path=${install_path}
       ```
 
+
+
 - 已安装以下依赖：
 
     - GCC >= 7.3.0
