@@ -1,0 +1,127 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef AIR_RUNTIME_COMMON_CONFIG_CONFIGURATIONS_H_
+#define AIR_RUNTIME_COMMON_CONFIG_CONFIGURATIONS_H_
+
+#include <cstdint>
+#include <string>
+#include "ge/ge_api_types.h"
+
+namespace ge {
+struct DeviceConfig {
+  DeviceType device_type = NPU;
+  int32_t device_id = -1;
+  int32_t phy_device_id = -1;
+  int32_t hcom_device_id = 0;
+  int32_t device_index = -1;
+  std::string ipaddr;
+  int32_t rank_id = -1;
+  std::string resource_type;
+  int32_t os_id = 0;
+  bool support_hcom = true;
+  bool support_flowgw = true;
+};
+
+struct NodeConfig {
+  int32_t node_id = -1;
+  std::string node_type;
+  std::string ipaddr;
+  int32_t port = -1;
+  bool is_local = false;
+  bool is_device_soc = true;
+  std::vector<DeviceConfig> device_list;
+  std::string verify_tool;
+  std::string resource_type;
+  std::string deploy_res_path;
+  bool with_token = false;
+  bool lazy_connect = true;
+  std::vector<int32_t> node_mesh_index;
+  uint32_t chip_count = 0U;
+  std::string protocol;
+  std::vector<int32_t> proxy_device_ids;
+  std::string available_ports;
+  bool need_port_preemption = false;
+  std::string auth_lib_path;
+  bool operator<(const NodeConfig& other) const {
+    return ipaddr.compare(other.ipaddr);
+  }
+};
+
+struct NetworkInfo {
+  std::string mode;
+  std::string mask;
+  std::string ipaddr;
+  std::string available_ports;
+};
+
+struct HostInfo {
+  NetworkInfo ctrl_panel;
+  NetworkInfo data_panel;
+};
+
+struct DeployerConfig {
+  HostInfo host_info;
+  std::string mode;
+  NodeConfig node_config;
+  std::vector<NodeConfig> remote_node_config_list;
+  std::string working_dir;
+  bool has_cluster_define = false;
+};
+
+class Configurations {
+ public:
+  static Configurations &GetInstance();
+
+  void Finalize();
+
+  Status InitHostInformation();
+
+  Status InitDeviceInformation();
+
+  Status InitInformation();
+
+  Status InitWorkerInformation();
+
+  std::vector<NodeConfig> GetAllNodeConfigs() const;
+
+  const std::vector<NodeConfig> &GetRemoteNodeConfigs() const;
+
+  const DeployerConfig& GetHostInformation() const {
+    return information_;
+  }
+
+  const NodeConfig &GetLocalNode() const;
+
+  Status GetToken(const NodeConfig &config, std::string &token) const;
+
+  bool IsServer() const;
+
+  bool IsExistRankTable();
+
+  std::string GetDeployResDir();
+
+  Status GetResourceConfigPath(std::string &config_dir) const;
+
+  static Status GetConfigDir(std::string &config_dir);
+
+ private:
+  Status Initialize();
+  Status GetWorkingDir(std::string &working_dir) const;
+  static std::string GetBaseDirByEnv();
+  static std::string GetHostDirByEnv();
+  Status ParseHostInfo();
+
+  std::string config_file_;
+  std::string rank_table_file_;
+  DeployerConfig information_;
+};
+}  // namespace ge
+
+#endif  // AIR_RUNTIME_COMMON_CONFIG_CONFIGURATIONS_H_

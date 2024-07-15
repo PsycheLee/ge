@@ -1,0 +1,485 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include <gtest/gtest.h>
+#include "common/mem_conflict_share_graph.h"
+#include "result_checker.h"
+#include "graph/compute_graph.h"
+#include "compiler/graph/optimize/mem_layout_conflict_optimize/mem_layout_conflict_optimizer.h"
+
+namespace ge {
+class UtestMemLayoutConflictUserOutput : public testing::Test {
+ protected:
+  void SetUp() {}
+  void TearDown() {}
+};
+
+/*
+ *    add
+ *     /\
+ *   netoutput
+ *
+ *     ||
+ *     \/
+ *
+ *    add
+ *     /\
+ *   netoutput
+ *
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndUserOut_NodeInserIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndUserOutGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 0U), GRAPH_SUCCESS);
+}
+
+/*
+ *      add
+ *       /\
+ *   partitioned_call1  +-------------+
+ *      |  |            | data1  data2|
+ *     netoutput        |  |      |   |
+ *                      |  netoutput1 |
+ *                      +-------------+
+ *
+ *                   ||
+ *                   \/
+ *      add
+ *       /\
+ *   partitioned_call1  +-------------+
+ *      |  |            | data1  data2|
+ *     netoutput        |  |      |   |
+ *                      |  netoutput1 |
+ *                      +-------------+
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndUserOutThroughSubGraph_NotInserIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndUserOutGraphWithSubGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 0U), GRAPH_SUCCESS);
+}
+
+/*
+ * unknown graph
+ *      op1
+ *       |               known sub graph
+ * partitioned_call      +-------------+
+ *       |               |data  op3    |
+ *      op2              |      / \    |
+ *                       |    netoutput|
+ *                       +-------------+
+ *           ||
+ *           \/
+ *
+ * unknown graph
+ *      op1
+ *       |               known sub graph
+ * partitioned_call      +-------------+
+ *       |               |data  op3    |
+ *      op2              |      / \    |
+ *                       |    netoutput|
+ *                       +-------------+
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndUserOutInSubgraph_NotInserIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndUserOutGraphInSubGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 0U), GRAPH_SUCCESS);
+}
+
+/*
+ *      const
+ *       |
+ *     netoutput
+ *
+ *      ||
+ *      \/
+ *      const
+ *       |
+ *     identity
+ *       |
+ *     netoutput
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndImmutableOut_InserIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndConstOutGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"netoutput"}}), GRAPH_SUCCESS);
+}
+
+/*
+ *      variable
+ *       |
+ *     netoutput
+ *
+ *      ||
+ *      \/
+ *      variable
+ *       |
+ *     netoutput
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndVariable_NotInserIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndVariableGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 0U), GRAPH_SUCCESS);
+}
+
+/*
+ *     refata
+ *       |
+ *     netoutput
+ *
+ *      ||
+ *      \/
+ *     refata
+ *       |
+ *     netoutput
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndRefdata_NotInserIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndRefdataGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 0U), GRAPH_SUCCESS);
+}
+
+/*
+ *   partitioned_call1
+ *         |           +-----------+
+ *         |           |  const1   |
+ *         |           |   |       |
+ *         |           | netoutput1|
+ *         |           +-----------+
+ *       netoutput
+ *
+ *           ||
+ *           \/
+ *   partitioned_call1
+ *         |           +-----------+
+ *         |           |  const1   |
+ *         |           |   |       |
+ *         |           | netoutput1|
+ *         |           +-----------+
+ *        identity
+ *         |
+ *       netoutput
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndImmutableOutInSubGraph_InserIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndConstOutGraphWithSubGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"netoutput"}}), GRAPH_SUCCESS);
+}
+
+/*
+ * unknown graph
+ *      op1
+ *       |               known sub graph
+ * partitioned_call      +-------------+
+ *       |               |data constant|
+ *      op2              |       |     |
+ *                       |    netoutput|
+ *                       +-------------+
+ *           ||
+ *           \/
+ *
+ * unknown graph
+ *      op1
+ *       |               known sub graph
+ * partitioned_call      +-------------+
+ *       |               |data constant|
+ *      op2              |       |     |
+ *                       |    netoutput|
+ *                       +-------------+
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndImmutableInSubgraph_NotInserIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndConstOutGraphInSubgraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 0U), GRAPH_SUCCESS);
+}
+
+/*
+ *
+ * unknown graph
+ *      op1
+ *       |               known sub graph
+ * partitioned_call      +-----------+
+ *       |               |   data    |
+ *      op2              |    |      |
+ *                       |    op3    |
+ *                       |    |      |
+ *                       |  switch   |
+ *                       |    |      |
+ *                       | netoutput |
+ *                       +-----------+
+ *                ||
+ *                \/
+ *
+ * unknown graph
+ *      op1
+ *       |               known sub graph
+ * partitioned_call      +-----------+
+ *       |               |   data    |
+ *      op2              |    |      |
+ *                       |    op3    |
+ *                       |    |      |
+ *                       |  switch   |
+ *                       |    |      |
+ *                       |  identity |
+ *                       |    |      |
+ *                       | netoutput |
+ *                       +-----------+
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndNotSupportRefreshOutputInSubgraph_InserIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndNotSupportRefreshOutGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"netoutput"}, {"switch"}}), GRAPH_SUCCESS);
+}
+
+/*
+ *    op1
+ *     +--switch (not support refresh address)
+ *     |
+ *   netoutput
+ *
+ *    ||
+ *    \/
+ *
+ *    op1
+ *     +--identity-switch (not support refresh address)
+ *     |
+ *   netoutput
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndNotSupportRefreshIn_InserIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndNotSupportRefreshInGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 1), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"netoutput"}}), GRAPH_SUCCESS);
+}
+
+/*
+ *    op1
+ *     +--switch (not support refresh address)
+ *     |
+ *   netoutput
+ *
+ *    ||
+ *    \/
+ *
+ *    op1
+ *     +--identity-switch (not support refresh address)
+ *     |
+ *   netoutput
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndNotSupportRefreshIn_FeatureMapBaseRefreshable_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndNotSupportRefreshInGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  FeatureMapRefreshOptionGuarder guarder;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 1), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"switch"}}), GRAPH_SUCCESS);
+}
+
+/*
+ *    a
+ *    |
+ * hcombroadcast 输入不支持地址刷新，输出不支持地址刷新，且输出引用输入
+ *    |
+ *  Netoutput
+ *
+ *   ||
+ *   \/
+ *    a
+ *    |
+ * hcombroadcast 输入不支持地址刷新，输出不支持地址刷新，且输出引用输入
+ *    |
+ *  identity
+ *    |
+ *  Netoutput
+ *  校验点：
+ *  1 hcombroadcast 前不能插入拷贝。
+ *  2 hcombroadcast 后面得插入拷贝。
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, OutAndHcomBroadcast_FeatureMapBaseNotRefreshable_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndNotSupportRefreshInByRefGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"netoutput"}}), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 1), GRAPH_SUCCESS);
+}
+/*
+ *    op1
+ *     +--hcombroadcast (p2p input)
+ *     |
+ *   netoutput
+ *
+ *    ||
+ *    \/
+ *
+ *    op1
+ *     +--identity--hcombroadcast (p2p input)
+ *     |            /
+ *     |    identity
+ *     |    /
+ *   netoutput
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndRtsSpecialIn_InserIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndRtsSpecialInGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  const auto hcomallreduce = graph->FindNode("hcombroadcast");
+  const auto netoutput = graph->FindNode("netoutput");
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"netoutput"}, {"netoutput", 1}}), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 2U), GRAPH_SUCCESS);
+}
+/*
+ *          a
+ *         / \
+ * netoutput dsa
+ *             \
+ *              b
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndNotSupportRefreshOutByRef_FeatureMapBaseNotRefreshable_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndNotSupportRefreshOutByRefGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"netoutput"}}), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 1U), GRAPH_SUCCESS);
+}
+
+/*
+ *          a
+ *         / \
+ * netoutput dsa
+ *             \
+ *              b
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndNotSupportRefreshOutByRef_FeatureMapBaseRefreshable_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndNotSupportRefreshOutByRefGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  FeatureMapRefreshOptionGuarder guarder;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"dsa"}, {"b"}}), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 2U), GRAPH_SUCCESS);
+}
+/*
+ *   hcomallreduce (p2p output)
+ *     |
+ *   netoutput
+ *
+ *   ||
+ *   \/
+ *   hcomallreduce (p2p output)
+ *     |
+ *   identity
+ *     |
+ *   netoutput
+ *
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndRtsSpecialOut_InserIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndRtsSpecialOutGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"netoutput"}}), GRAPH_SUCCESS);
+}
+/*
+ *   a             b             a             b
+ *   |             |             |             |
+ *   +-------+     |             +-------+     |
+ *   |        \    /      ==>    |        \    /
+ *   |      hcomallreduce        |      hcomallreduce
+ * netoutput                   identity
+ *                               |
+ *                            netoutput
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndContinuouInput_InserIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndContinuousInputGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"netoutput"}}), GRAPH_SUCCESS);
+}
+/*
+ *   a             b             a             b
+ *   |             |             |             |
+ *   +-------+     |             +-------+     |
+ *   |        \    /      ==>    |        \    /
+ *   |      phonyconcat          |      phonyconcat
+ * netoutput                   identity
+ *                               |
+ *                            netoutput
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndNoPaddingContinuouInput_InserIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndNoPaddingContinuousInputGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"netoutput"}}), GRAPH_SUCCESS);
+}
+/*
+ *       hcom             hcom
+ *      /    \  ==>      /    \
+ * netoutput  b       identity  b
+ *                       |
+ *                    netoutput
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndContinuouOutput_InserIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndContinuousOutputGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"netoutput"}}), GRAPH_SUCCESS);
+}
+/*
+ *    phony_split      phony_split
+ *      /    \  ==>      /    \
+ * netoutput  b       identity  b
+ *                       |
+ *                    netoutput
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndNoPaddingContinuouOutput_InserIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndNoPaddingContinuousOutputGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"netoutput"}}), GRAPH_SUCCESS);
+}
+/*
+ * data1  data2
+ *   |      |
+ *   a      b
+ *   \      /
+ *   phony_concat (NoPaddingContinuousInput,
+ *      |           and otuput ref input)
+ *    netoutput
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndNoPaddingContinuouInputByRef_NotInserIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndNoPaddingContinuousInputByReferenceGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 0U), GRAPH_SUCCESS);
+}
+/*
+ * data1  data2
+ *   |      |
+ *   a      b
+ *   \      /
+ *   concat (ContinuousInput,
+ *      |    and otuput ref input)
+ *    netoutput
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndContinuouInputByRef_NotInserIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserOutAndContinuousInputByReferenceGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 0U), GRAPH_SUCCESS);
+}
+
+} // namespace ge

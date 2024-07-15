@@ -1,0 +1,269 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include <gtest/gtest.h>
+
+#include "external/ge/ge_api.h"
+#include "framework/executor/ge_executor.h"
+#include "session/session_manager.h"
+#include "common/dump/dump_manager.h"
+#include "graph/utils/graph_utils_ex.h"
+#include "common/dump/data_dumper.h"
+#include "ut/ge/test_tools_task_info.h"
+#include "graph/load/model_manager/model_manager.h"
+#include "depends/runtime/src/runtime_stub.h"
+
+using namespace std;
+namespace ge {
+namespace {
+Status LoadTask(const DumpProperties &dump_properties) {
+  return ge::SUCCESS;
+}
+
+Status UnloadTask(const DumpProperties &dump_properties) {
+  return ge::SUCCESS;
+}
+}  // namespace
+
+class DumpTest : public testing::Test {
+ protected:
+  void SetUp() {
+    DumpManager::GetInstance().RemoveDumpProperties(kInferSessionId);
+    RTS_STUB_SETUP();
+  }
+  void TearDown() {
+    RTS_STUB_TEARDOWN();
+  }
+  static void BuildGraphWithDumpOptions(const std::map<std::string, std::string> &dump_options) {
+    std::map<std::string, std::string> options;
+    //  OPTION_EXEC_DUMP_STEP
+    //OPTION_EXEC_DUMP_MODE
+    EXPECT_EQ(GEInitialize(options), SUCCESS);
+
+    std::map<std::string, std::string> session_options;
+    session_options = dump_options;
+    Session session(session_options);
+
+    GraphId graph_id = 1;
+    const auto compute_graph = MakeShared<ComputeGraph>("test_graph");
+    Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+    EXPECT_EQ(session.AddGraph(graph_id, graph), SUCCESS);
+
+    vector<Tensor> inputs;
+    vector<InputTensorInfo> tensors;
+    EXPECT_EQ(session.BuildGraph(graph_id, inputs), FAILED);
+
+    EXPECT_EQ(session.RemoveGraph(graph_id), SUCCESS);
+    EXPECT_EQ(GEFinalize(), SUCCESS);
+  }
+};
+
+TEST_F(DumpTest, TestSetDumpStatusByOption) {
+  std::map<std::string, std::string> dump_options;
+  dump_options.emplace(OPTION_EXEC_ENABLE_DUMP, "1");
+  dump_options.emplace(OPTION_EXEC_ENABLE_DUMP_DEBUG, "0");
+  dump_options.emplace(OPTION_EXEC_DUMP_PATH, "./");
+  dump_options.emplace(OPTION_EXEC_DUMP_STEP, "0|5|10-20");
+  dump_options.emplace(OPTION_EXEC_DUMP_MODE, "all");
+  BuildGraphWithDumpOptions(dump_options);
+}
+
+TEST_F(DumpTest, TestSetDumpDebugByOption) {
+  std::map<std::string, std::string> dump_options;
+  dump_options.emplace(OPTION_EXEC_ENABLE_DUMP_DEBUG, "1");
+  dump_options.emplace(OPTION_EXEC_DUMP_PATH, "./");
+  dump_options.emplace(OPTION_EXEC_DUMP_DEBUG_MODE, OP_DEBUG_AICORE); // OP_DEBUG_ATOMIC /  OP_DEBUG_ALL
+  BuildGraphWithDumpOptions(dump_options);
+
+  dump_options[OPTION_EXEC_DUMP_DEBUG_MODE] = OP_DEBUG_ATOMIC;
+  BuildGraphWithDumpOptions(dump_options);
+
+  dump_options[OPTION_EXEC_DUMP_DEBUG_MODE] = OP_DEBUG_ALL;
+  BuildGraphWithDumpOptions(dump_options);
+}
+
+TEST_F(DumpTest, TestSetDumpStatusByCmd) {
+  Command dump_command;
+  dump_command.cmd_type = "dump";
+  dump_command.cmd_params = {DUMP_STATUS};
+  GeExecutor ge_executor;
+  EXPECT_EQ(ge_executor.CommandHandle(dump_command), ACL_ERROR_GE_COMMAND_HANDLE);
+
+  // cmd params saved as: { key1, val1, key2, val2, key3, val3 }
+  dump_command.cmd_params = {DUMP_FILE_PATH, "./",
+                             DUMP_STATUS, "on",
+                             DUMP_MODEL, "om",
+                             DUMP_MODE, "all",
+                             DUMP_LAYER, "relu"};
+  EXPECT_EQ(ge_executor.CommandHandle(dump_command), SUCCESS);
+
+//  DumpManager::GetInstance().GetDumpProperties(kInferSessionId).IsSingleOpNeedDump();
+
+  dump_command.cmd_params = {DUMP_STATUS, "off"};
+  EXPECT_EQ(ge_executor.CommandHandle(dump_command), SUCCESS);
+}
+
+TEST_F(DumpTest, TestSetDumpStatusByApi) {
+  GeExecutor ge_executor;
+  {
+    ge::DumpConfig dump_cfg;
+    dump_cfg.dump_path = "./dump/";
+    dump_cfg.dump_mode = "all";
+    dump_cfg.dump_status = "on";
+    dump_cfg.dump_op_switch = "on";
+    EXPECT_EQ(ge_executor.SetDump(dump_cfg), SUCCESS);
+    EXPECT_TRUE(DumpManager::GetInstance().GetDumpProperties(kInferSessionId).IsDumpOpen());
+    EXPECT_FALSE(DumpManager::GetInstance().GetDumpProperties(kInferSessionId).IsOpDebugOpen());
+  }
+
+  {
+    ge::DumpConfig dump_cfg;
+    dump_cfg.dump_status = "off";
+    dump_cfg.dump_debug = "off";
+    EXPECT_EQ(ge_executor.SetDump(dump_cfg), SUCCESS);
+    EXPECT_FALSE(DumpManager::GetInstance().GetDumpProperties(kInferSessionId).IsDumpOpen());
+  }
+}
+
+TEST_F(DumpTest, TestSetDumpDebugByApi) {
+  GeExecutor ge_executor;
+  {
+    ge::DumpConfig dump_cfg;
+    dump_cfg.dump_path = "./dump/";
+    dump_cfg.dump_mode = "all";
+    dump_cfg.dump_debug = "on";
+    EXPECT_EQ(ge_executor.SetDump(dump_cfg), SUCCESS);
+    EXPECT_FALSE(DumpManager::GetInstance().GetDumpProperties(kInferSessionId).IsDumpOpen());
+    EXPECT_TRUE(DumpManager::GetInstance().GetDumpProperties(kInferSessionId).IsOpDebugOpen());
+    EXPECT_EQ(DumpManager::GetInstance().GetDumpProperties(kInferSessionId).GetOpDebugMode(), 3);
+  }
+
+  {
+    ge::DumpConfig dump_cfg;
+    EXPECT_EQ(ge_executor.SetDump(dump_cfg), SUCCESS);
+    EXPECT_FALSE(DumpManager::GetInstance().GetDumpProperties(kInferSessionId).IsDumpOpen());
+  }
+}
+
+TEST_F(DumpTest, TestSetDumpDataByApi) {
+  GeExecutor ge_executor;
+  {
+    ge::DumpConfig dump_cfg;
+    dump_cfg.dump_path = "./dump/";
+    dump_cfg.dump_mode = "all";
+    dump_cfg.dump_status = "on";
+    dump_cfg.dump_data = "stats";
+    EXPECT_EQ(ge_executor.SetDump(dump_cfg), SUCCESS);
+    EXPECT_TRUE(DumpManager::GetInstance().GetDumpProperties(kInferSessionId).IsDumpOpen());
+    EXPECT_FALSE(DumpManager::GetInstance().GetDumpProperties(kInferSessionId).IsOpDebugOpen());
+    EXPECT_EQ(DumpManager::GetInstance().GetDumpProperties(kInferSessionId).GetOpDebugMode(), 0);
+    EXPECT_EQ(strcmp(DumpManager::GetInstance().GetDumpProperties(kInferSessionId).GetDumpData().c_str(), "stats"), 0);
+  }
+}
+
+TEST_F(DumpTest, TestCheckDumpDataByApi) {
+  GeExecutor ge_executor;
+  {
+    ge::DumpConfig dump_cfg;
+    dump_cfg.dump_path = "./dump/";
+    dump_cfg.dump_mode = "all";
+    dump_cfg.dump_status = "on";
+    dump_cfg.dump_data = "test";
+    EXPECT_NE(ge_executor.SetDump(dump_cfg), SUCCESS);
+  }
+}
+
+TEST_F(DumpTest, TestGetDumpCfgByApi) {
+  {
+    DumpConfig dump_config;
+    std::map<std::string, std::string> options;
+    options[OPTION_EXEC_ENABLE_DUMP] = "1";
+    options[OPTION_EXEC_DUMP_MODE] = "all";
+    bool ret = DumpManager::GetCfgFromOption(options, dump_config);
+    EXPECT_EQ(ret, true);
+    EXPECT_EQ(dump_config.dump_status, "device_on");
+    EXPECT_EQ(dump_config.dump_mode, "all");
+  }
+}
+
+TEST_F(DumpTest, EnableDumpAgain_WithRegisFunc_OK) {
+  DumpConfig dump_config;
+  dump_config.dump_path = "/test";
+  dump_config.dump_mode = "all";
+  dump_config.dump_status = "on";
+  dump_config.dump_op_switch = "on";
+  auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  DumpManager::GetInstance().RegisterCallBackFunc("Load", LoadTask);
+  DumpManager::GetInstance().RegisterCallBackFunc("Unload", UnloadTask);
+  ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  DumpManager::GetInstance().RemoveDumpProperties(0);
+}
+
+TEST_F(DumpTest, SetDumpOffAfterOn_WithRegisFunc_OK) {
+  DumpConfig dump_config;
+  dump_config.dump_path = "/test";
+  dump_config.dump_mode = "all";
+  dump_config.dump_status = "on";
+  dump_config.dump_op_switch = "on";
+  auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  DumpManager::GetInstance().RegisterCallBackFunc("Load", LoadTask);
+  DumpManager::GetInstance().RegisterCallBackFunc("Unload", UnloadTask);
+  ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  dump_config.dump_status = "off";
+  dump_config.dump_debug = "off";
+  ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  DumpManager::GetInstance().RemoveDumpProperties(0);
+}
+
+TEST_F(DumpTest, LoadDumpInfo_success) {
+  RuntimeParam rts_param;
+  DataDumper data_dumper(&rts_param);
+  data_dumper.SetModelName("test");
+  data_dumper.SetModelId(2333);
+  std::shared_ptr<OpDesc> op_desc_1(new OpDesc());
+  op_desc_1->AddOutputDesc("test", GeTensorDesc());
+  data_dumper.SaveDumpTask({0, 0, 0, 0}, op_desc_1, 0);
+  string dump_mode = "output";
+  data_dumper.is_op_debug_ = true;
+  data_dumper.dump_properties_.SetDumpMode(dump_mode);
+  EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.ReLoadDumpInfo();
+  data_dumper.UnloadDumpInfo();
+  data_dumper.ReLoadDumpInfo();
+}
+
+TEST_F(DumpTest, DataDump_ReloadForStaticGraph) {
+  auto shared_model = MakeShared<DavinciModel>(0, nullptr);
+  uint32_t davinci_model_id = 0U;
+  shared_model->SetDeviceId(0);
+  ModelManager::GetInstance().InsertModel(davinci_model_id, shared_model);
+  ge::DumpConfig dump_config;
+  dump_config.dump_path = "/test";
+  dump_config.dump_mode = "all";
+  dump_config.dump_status = "on";
+  dump_config.dump_op_switch = "on";
+  (void)DumpManager::GetInstance().SetDumpConf(dump_config);
+  (void)DumpManager::GetInstance().SetDumpConf(dump_config);
+  const auto dump_properties = DumpManager::GetInstance().GetDumpProperties(0);
+  EXPECT_EQ(ModelManager::GetInstance().LoadTaskForDavinciModel(dump_properties), SUCCESS);
+  RTS_STUB_RETURN_VALUE(rtGetDevice, rtError_t, 0x78000001);
+  EXPECT_EQ(ModelManager::GetInstance().UnloadTaskForDavinciModel(dump_properties), SUCCESS);
+  EXPECT_EQ(ModelManager::GetInstance().DeleteModel(davinci_model_id), SUCCESS);
+  ge::DumpManager::GetInstance().RemoveDumpProperties(0);
+}
+}  // namespace ge
+
+

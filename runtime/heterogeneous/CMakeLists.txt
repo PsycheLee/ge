@@ -1,0 +1,534 @@
+# Copyright (c) 2024 Huawei Technologies Co., Ltd.
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ======================================================================================================================
+
+if (NOT DEFINED PRODUCT_SIDE)
+    set(PRODUCT_SIDE "host")
+endif ()
+
+set(GRPC_PROTO_LIST
+        "${AIR_CODE_DIR}/runtime/heterogeneous/proto/deployer.proto"
+        )
+
+set(DEPLOYER_PROTO_LIST
+        "${AIR_CODE_DIR}/runtime/heterogeneous/proto/deployer.proto"
+        )
+set(GRPC_SERVER_PROTO_LIST
+        "${METADEF_DIR}/proto/ge_ir.proto"
+        "${METADEF_DIR}/proto/var_manager.proto"
+        "${METADEF_DIR}/proto/task.proto"
+        "${METADEF_DIR}/proto/flow_model.proto"
+        "${AIR_CODE_DIR}/runtime/heterogeneous/proto/deployer.proto"
+        )
+
+protobuf_generate(deployer_proto DEPLOYER_PROTO_SRCS DEPLOYER_PROTO_HDRS ${DEPLOYER_PROTO_LIST} "--proto_path=${METADEF_DIR}/proto" TARGET)
+protobuf_generate_grpc(deployer GRPC_PROTO_SRCS GRPC_PROTO_HDRS  ${GRPC_PROTO_LIST} "--proto_path=${METADEF_DIR}/proto")
+protobuf_generate_grpc(deployer GRPC_SERVER_PROTO_SRCS GRPC_SERVER_PROTO_HDRS  ${GRPC_SERVER_PROTO_LIST} "--proto_path=${METADEF_DIR}/proto")
+
+set(CLUSTER_PROTO_LIST
+        "${AIR_CODE_DIR}/runtime/heterogeneous/proto/cluster.proto"
+)
+
+protobuf_generate_grpc(cluster CLUSTER_PROTO_SRCS CLUSTER_PROTO_HDRS ${CLUSTER_PROTO_LIST} "--proto_path=${METADEF_DIR}/proto")
+
+
+########################################## libmodel_deployer #################################
+set(HELPER_COMMON_SRC_LIST
+        $<$<STREQUAL:${PRODUCT_SIDE},host>:common/utils/deploy_location_cpu.cc>
+        $<$<NOT:$<STREQUAL:${PRODUCT_SIDE},host>>:common/utils/deploy_location_npu.cc>
+        common/config/config_parser.cc
+        common/config/rank_table_file_parser.cc
+        common/config/numa_config_manager.cc
+        common/config/configurations.cc
+        common/config/device_debug_config.cc
+        common/config/json_parser.cc
+        common/config/cluster_spec.cc
+        common/data_flow/event/proxy_event_manager.cc
+        common/data_flow/queue/heterogeneous_exchange_service.cc
+        common/message_handle/message_client.cc
+        common/message_handle/message_server.cc
+        common/data_flow/route/rank_table_builder.cc
+        common/mem_grp/memory_group_manager.cc
+        common/subprocess/subprocess_manager.cc
+        common/utils/process_utils.cc
+        common/utils/heterogeneous_profiler.cc
+        common/utils/memory_statistic_manager.cc)
+
+set(HELPER_COMMUNICATION_SRC_LIST
+        deploy/hcom/cluster/cluster_manager.cc
+        deploy/hcom/cluster/cluster_parser.cc
+        deploy/hcom/cluster/cluster_server.cc
+        deploy/hcom/cluster/cluster_data.cc
+        deploy/hcom/cluster/cluster_client.cc
+        deploy/hcom/cluster/cluster_grpc_client.cc
+        deploy/hcom/cluster/cluster_service_impl.cc
+        deploy/hcom/rank_parser.cc
+        deploy/hcom/comm_domain_manager.cc
+        )
+
+set(HELPER_FLOW_RM_SRC_LIST
+        deploy/flowrm/flowgw_client.cc
+        deploy/flowrm/flowgw_client_manager.cc
+        deploy/flowrm/flow_route_manager.cc
+        deploy/flowrm/flow_route_planner.cc
+        deploy/flowrm/heterogeneous_exchange_deployer.cc
+        deploy/flowrm/network_manager.cc
+        deploy/flowrm/tsd_client.cc
+        deploy/flowrm/cluster/flow_cluster_manager.cc
+        deploy/flowrm/cluster/flow_cluster_worker.cc
+        deploy/flowrm/cluster/flow_cluster_chief_worker.cc
+        deploy/flowrm/cluster/flow_cluster_member_worker.cc
+        deploy/flowrm/cluster/flow_cluster_proto_utils.cc
+        deploy/flowrm/cluster/flow_cluster_service_impl.cc
+        )
+
+set(HELPER_RESOURCE_MANAGER_SRC_LIST
+        deploy/resource/deployer_port_distributor.cc
+        deploy/resource/device_info.cc
+        deploy/resource/heterogeneous_deploy_planner.cc
+        deploy/resource/model_load_planner.cc
+        deploy/resource/node_info.cc
+        deploy/resource/rank_deploy_planner.cc
+        deploy/resource/resource_allocator.cc
+        deploy/resource/resource_manager.cc
+        deploy/resource/spmd_deploy_planner.cc
+        )
+
+set(HELPER_DEPLOYER_SRC_LIST
+        deploy/deployer/deploy_context.cc
+        deploy/deployer/deploy_state.cc
+        deploy/deployer/deployer_authentication.cc
+        deploy/deployer/deployer.cc
+        deploy/deployer/deployer_proxy.cc
+        deploy/deployer/deployer_service_impl.cc
+        deploy/deployer/deployer_var_manager.cc
+        deploy/deployer/heterogeneous_model_deployer.cc
+        deploy/deployer/master_model_deployer.cc
+        deploy/abnormal_status_handler/abnormal_status_handler.cc
+        deploy/abnormal_status_handler/device_abnormal_status_handler.cc
+        deploy/deployer/deployer_model_memory_validator.cc
+        )
+
+set(HELPER_DEPLOYER_RPC_SRC_LIST
+        deploy/rpc/deployer_client.cc
+        deploy/rpc/deployer_server.cc
+        )
+
+set(HELPER_EXEC_FWK_SRC_LIST
+        deploy/execfwk/executor_manager.cc
+        deploy/execfwk/pne_executor_client.cc
+        deploy/execfwk/builtin_executor_client.cc
+        deploy/execfwk/builtin_proxy_client.cc
+        deploy/execfwk/ps_executor_client.cc
+        deploy/execfwk/builtin_thread_client.cc
+        deploy/execfwk/udf_proxy_client.cc
+        deploy/execfwk/udf_executor_client.cc)
+
+set(HELPER_EXECUTOR_SRC_LIST
+        executor/cpu_id_resource_manager.cc
+        executor/cpu_sched_event_dispatcher.cc
+        executor/cpu_sched_model.cc
+        executor/cpu_sched_model_builder.cc
+        executor/cpu_tasks.cc
+        executor/dynamic_model_executor.cc
+        executor/engine_thread.cc
+        executor/event_handler.cc
+        executor/executor_context.cc
+        executor/incremental_model_parser.cc
+        executor/server_model_executor.cc
+        executor/ps_model_builder.cc
+        executor/ps_model_executor.cc
+        executor/sched_task_info.cc
+        executor/npu_sched_model_loader.cc
+        executor/npu_sched_model_configurator.cc
+        executor/proxy_dynamic_model_executor.cc)
+
+set(LIB_MODEL_DEPLOYER_SRC_LIST
+        ${HELPER_COMMON_SRC_LIST}
+        ${HELPER_COMMUNICATION_SRC_LIST}
+        ${HELPER_DEPLOYER_SRC_LIST}
+        ${HELPER_EXEC_FWK_SRC_LIST}
+        ${HELPER_FLOW_RM_SRC_LIST}
+        ${HELPER_RESOURCE_MANAGER_SRC_LIST}
+        ${HELPER_DEPLOYER_RPC_SRC_LIST}
+        ${HELPER_EXECUTOR_SRC_LIST}
+        deploy/model_send/flow_model_sender.cc
+        deploy/model_recv/flow_model_receiver.cc
+        deploy/heterogeneous_execution_runtime.cc)
+
+add_library(model_deployer SHARED
+        ${LIB_MODEL_DEPLOYER_SRC_LIST}
+        ${GRPC_PROTO_HDRS}
+        ${GRPC_PROTO_SRCS}
+        ${CLUSTER_PROTO_HDRS}
+        ${CLUSTER_PROTO_SRCS}
+        )
+
+target_include_directories(model_deployer PRIVATE
+        ${AIR_CODE_DIR}/base
+        ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/external
+        ${AIR_CODE_DIR}/executor
+        ${AIR_CODE_DIR}/runtime/v2
+        ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+        ${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto
+        ${CMAKE_BINARY_DIR}/proto/data_flow_base_proto
+        ${CMAKE_BINARY_DIR}/proto_grpc/deployer
+        ${CMAKE_BINARY_DIR}/proto_grpc/cluster
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        )
+
+target_compile_options(model_deployer PRIVATE
+        -O2
+        -fPIC
+        -fno-common
+        -Wextra
+        -Wfloat-equal
+        -Werror
+        )
+
+add_dependencies(model_deployer graphengine_protos data_flow_base_proto)
+
+target_compile_definitions(model_deployer PRIVATE
+        google=ascend_private
+        )
+
+target_link_options(model_deployer PRIVATE
+        -rdynamic
+        -Wl,-Bsymbolic
+        -Wl,--exclude-libs,ALL
+        )
+
+target_link_libraries(model_deployer PRIVATE
+        intf_pub
+        msprof_headers
+        datagw_headers
+        hccl_headers
+        -Xlinker "-("
+        $<TARGET_NAME_IF_EXISTS:gRPC::grpc++>
+        $<TARGET_NAME_IF_EXISTS:gRPC::grpc>
+        -Xlinker "-)"
+        -Wl,--no-as-needed
+        slog
+        $<$<STREQUAL:${PRODUCT},npuf10>:-lslog>
+        static_mmpa
+        runtime
+        ascend_protobuf
+        c_sec
+        ge_common
+        ge_common_base
+        data_flow_base
+        ge_executor_shared
+        gert
+        error_manager
+        dgw_client
+        dl
+        -Wl,--as-needed
+        json
+        )
+
+########################################## model_deployer_daemon ###############################
+set(DEPLOYER_DAEMON_SRC_FILE
+        daemon/daemon_client_manager.cc
+        daemon/daemon_service.cc
+        daemon/deployer_daemon_client.cc
+        daemon/model_deployer_daemon.cc
+        daemon/deployer_daemon.cc
+        )
+
+set(DEPLOYER_DAEMON_INC_LIST
+        ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/external
+        ${AIR_CODE_DIR}/base
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_BINARY_DIR}/proto_grpc/deployer
+        )
+
+add_executable(deployer_daemon
+        ${DEPLOYER_DAEMON_SRC_FILE}
+        ${GRPC_SERVER_PROTO_HDRS}
+        )
+
+target_include_directories(deployer_daemon PRIVATE
+        ${DEPLOYER_DAEMON_INC_LIST}
+        )
+
+target_compile_options(deployer_daemon PRIVATE
+        -O2
+        -fPIC
+        -fno-common
+        -Wextra
+        -Wfloat-equal
+        -Werror
+        )
+
+target_compile_definitions(deployer_daemon PRIVATE
+        google=ascend_private
+        )
+
+target_link_options(deployer_daemon PRIVATE
+        -rdynamic
+        -Wl,-Bsymbolic
+        -Wl,--exclude-libs,All
+        $<$<STREQUAL:${PRODUCT},npuf10>:-Wl,-rpath-link,${TOP_DIR}/vendor/sdk/hi3796/drv>
+        $<$<STREQUAL:${PRODUCT},npuf10>:-L$<TARGET_FILE_DIR:slog>>
+        )
+
+target_link_libraries(deployer_daemon PRIVATE
+        intf_pub
+        msprof_headers
+        datagw_headers
+        air_headers
+        -Wl,--no-as-needed
+        slog
+        $<$<STREQUAL:${PRODUCT},npuf10>:-lslog>
+        static_mmpa
+        c_sec
+        ascend_protobuf
+        error_manager
+        rt
+        dl
+        runtime
+        dgw_client
+        ge_common_base
+        ge_executor_shared
+        model_deployer
+        -Wl,--as-needed
+        json
+        )
+
+########################################## npu_executor ###############################
+set(EXECUTOR_COMMON_SRC_LIST
+        common/config/json_parser.cc
+        $<$<STREQUAL:${PRODUCT_SIDE},host>:common/utils/deploy_location_cpu.cc>
+        $<$<NOT:$<STREQUAL:${PRODUCT_SIDE},host>>:common/utils/deploy_location_npu.cc>
+        common/utils/process_utils.cc
+        common/utils/heterogeneous_profiler.cc
+        common/utils/memory_statistic_manager.cc
+        common/data_flow/queue/heterogeneous_exchange_service.cc
+        common/message_handle/message_client.cc
+        common/message_handle/message_server.cc)
+
+set(NPU_EXECUTOR_INC_LIST
+        ${AIR_CODE_DIR}/base
+        ${AIR_CODE_DIR}/executor
+        ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/external
+        ${AIR_CODE_DIR}/runtime/v2
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+        ${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto
+        ${CMAKE_BINARY_DIR}/proto/deployer_proto
+        )
+
+set(NPU_EXECUTOR_SRC_LIST
+        executor/cpu_id_resource_manager.cc
+        executor/cpu_sched_event_dispatcher.cc
+        executor/cpu_sched_model.cc
+        executor/cpu_sched_model_builder.cc
+        executor/cpu_tasks.cc
+        executor/dynamic_model_executor.cc
+        executor/engine_daemon.cc
+        executor/event_handler.cc
+        executor/executor_context.cc
+        executor/incremental_model_parser.cc
+        executor/server_model_executor.cc
+        executor/ps_model_builder.cc
+        executor/ps_model_executor.cc
+        executor/npu_executor.cc
+        executor/sched_task_info.cc
+        executor/npu_sched_model_loader.cc
+        executor/npu_sched_model_configurator.cc
+        executor/proxy_dynamic_model_executor.cc
+        )
+
+add_executable(npu_executor_main
+        ${NPU_EXECUTOR_SRC_LIST}
+        ${EXECUTOR_COMMON_SRC_LIST}
+        ${DEPLOYER_PROTO_HDRS}
+        ${DEPLOYER_PROTO_SRCS}
+        )
+
+add_dependencies(npu_executor_main graphengine_protos deployer_proto)
+
+target_include_directories(npu_executor_main PRIVATE
+        ${NPU_EXECUTOR_INC_LIST}
+        )
+
+target_compile_options(npu_executor_main PRIVATE
+        -O2
+        -fPIC
+        -fno-common
+        -Wextra
+        -Wfloat-equal
+        -Werror
+        )
+
+target_compile_definitions(npu_executor_main PRIVATE
+        google=ascend_private)
+
+target_link_options(npu_executor_main PRIVATE
+        -rdynamic
+        -Wl,-Bsymbolic
+        -Wl,--exclude-libs,ALL)
+
+target_link_libraries(npu_executor_main PRIVATE
+        intf_pub
+        datagw_headers
+        cce_headers
+        hccl_headers
+        -Wl,--no-as-needed
+        ascend_protobuf
+        slog
+        alog
+        error_manager
+        c_sec
+        runtime
+        profapi_share
+        ascend_hal_stub
+        msprofiler_fwk_share
+        adump_server
+        $<$<BOOL:${ENABLE_OPEN_SRC}>:adcore>
+        ge_common
+        ge_common_base
+        graph
+        graph_base
+        ge_executor_shared
+        davinci_executor
+        hybrid_executor
+        static_mmpa
+        gert
+        json
+        dl
+        rt
+        -Wl,--as-needed
+        )
+
+
+########################################## host_cpu_executor ###############################
+set(HOST_CPU_EXECUTOR_INC_LIST
+        ${AIR_CODE_DIR}/base
+        ${AIR_CODE_DIR}/executor
+        ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/external
+        ${AIR_CODE_DIR}/runtime/v2
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+        ${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto
+        ${CMAKE_BINARY_DIR}/proto/deployer_proto
+        )
+
+set(HOST_CPU_EXECUTOR_SRC_LIST
+        executor/cpu_id_resource_manager.cc
+        executor/cpu_sched_event_dispatcher.cc
+        executor/cpu_sched_model.cc
+        executor/cpu_sched_model_builder.cc
+        executor/cpu_tasks.cc
+        executor/dynamic_model_executor.cc
+        executor/engine_daemon.cc
+        executor/event_handler.cc
+        executor/executor_context.cc
+        executor/incremental_model_parser.cc
+        executor/server_model_executor.cc
+        executor/ps_model_builder.cc
+        executor/ps_model_executor.cc
+        executor/host_cpu_executor.cc
+        executor/sched_task_info.cc
+        executor/npu_sched_model_loader.cc
+        executor/npu_sched_model_configurator.cc
+        executor/proxy_dynamic_model_executor.cc
+        )
+
+add_executable(host_cpu_executor_main
+        ${HOST_CPU_EXECUTOR_SRC_LIST}
+        ${EXECUTOR_COMMON_SRC_LIST}
+        ${DEPLOYER_PROTO_HDRS}
+        ${DEPLOYER_PROTO_SRCS}
+        )
+
+add_dependencies(host_cpu_executor_main graphengine_protos deployer_proto)
+
+target_include_directories(host_cpu_executor_main PRIVATE
+        ${HOST_CPU_EXECUTOR_INC_LIST}
+        )
+
+target_compile_options(host_cpu_executor_main PRIVATE
+        -O2
+        -fPIC
+        -fno-common
+        -Wextra
+        -Wfloat-equal
+        -Werror
+        )
+
+target_compile_definitions(host_cpu_executor_main PRIVATE
+        google=ascend_private)
+
+target_link_options(host_cpu_executor_main PRIVATE
+        -rdynamic
+        -Wl,-Bsymbolic
+        -Wl,--exclude-libs,ALL)
+
+target_link_libraries(host_cpu_executor_main PRIVATE
+        intf_pub
+        datagw_headers
+        hccl_headers
+        cce_headers
+        -Wl,--no-as-needed
+        ascend_protobuf
+        slog
+        alog
+        error_manager
+        c_sec
+        runtime
+        ascend_hal_stub
+        msprofiler_fwk_share
+        profapi_share
+        adump_server
+        $<$<BOOL:${ENABLE_OPEN_SRC}>:adcore>
+        ge_common
+        ge_common_base
+        graph
+        graph_base
+        gert
+        ge_executor_shared
+        davinci_executor
+        hybrid_executor
+        static_mmpa
+        json
+        dl
+        rt
+        -Wl,--as-needed
+        )
+
+install(TARGETS model_deployer deployer_daemon npu_executor_main host_cpu_executor_main OPTIONAL
+        LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}
+        ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR}
+        RUNTIME DESTINATION ${INSTALL_LIBRARY_DIR}
+        )
+
+add_custom_target(
+        monitor.sh ALL
+        DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/monitor.sh
+)
+
+if (${PRODUCT_SIDE} STREQUAL host)
+add_custom_command(
+        OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/monitor.sh
+        COMMAND cp ${CMAKE_CURRENT_SOURCE_DIR}/monitor_cpu.sh ${CMAKE_CURRENT_BINARY_DIR}/monitor.sh
+)
+else()
+add_custom_command(
+        OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/monitor.sh
+        COMMAND cp ${CMAKE_CURRENT_SOURCE_DIR}/monitor_npu.sh ${CMAKE_CURRENT_BINARY_DIR}/monitor.sh
+)
+endif()
+
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/monitor.sh OPTIONAL
+        DESTINATION ${INSTALL_RUNTIME_DIR}
+        )

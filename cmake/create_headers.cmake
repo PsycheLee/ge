@@ -1,0 +1,116 @@
+# Copyright (c) 2024 Huawei Technologies Co., Ltd.
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ======================================================================================================================
+
+add_library(graph_tuner_headers INTERFACE)
+target_include_directories(graph_tuner_headers INTERFACE
+    ${ASCEND_INSTALL_PATH}/include/experiment
+    ${ASCEND_INSTALL_PATH}/include/experiment/graph_tuner
+)
+
+add_library(hccl_headers INTERFACE)
+target_include_directories(hccl_headers INTERFACE
+    ${ASCEND_INSTALL_PATH}/include/experiment
+    ${ASCEND_INSTALL_PATH}/include/experiment/hccl
+    ${ASCEND_INSTALL_PATH}/include/experiment/hccl/external
+    ${ASCEND_INSTALL_PATH}/include/experiment/hccl/external/hccl
+)
+
+add_library(mmpa_headers INTERFACE)
+target_include_directories(mmpa_headers INTERFACE
+    ${ASCEND_INSTALL_PATH}/include/experiment
+    ${ASCEND_INSTALL_PATH}/include/experiment/mmpa
+    ${ASCEND_INSTALL_PATH}/include/experiment/mmpa/sub_inc
+)
+
+add_library(licctrl_headers INTERFACE)
+target_include_directories(licctrl_headers INTERFACE
+    ${ASCEND_INSTALL_PATH}/include/experiment
+    ${ASCEND_INSTALL_PATH}/include/experiment/licctrl
+)
+
+add_library(msprof_headers INTERFACE)
+target_include_directories(msprof_headers INTERFACE
+    ${ASCEND_INSTALL_PATH}/include/experiment
+    ${ASCEND_INSTALL_PATH}/include/experiment/msprof
+    ${ASCEND_INSTALL_PATH}/include/experiment/msprof/toolchain
+)
+
+add_library(runtime_headers INTERFACE)
+target_include_directories(runtime_headers INTERFACE
+    ${ASCEND_INSTALL_PATH}/include/experiment
+    ${ASCEND_INSTALL_PATH}/include/experiment/runtime
+    ${ASCEND_INSTALL_PATH}/include/experiment/runtime/external
+    ${ASCEND_INSTALL_PATH}/include/experiment/runtime/external/runtime
+)
+
+add_library(amct_headers INTERFACE)
+target_include_directories(amct_headers INTERFACE
+    ${ASCEND_INSTALL_PATH}/include/experiment
+    ${ASCEND_INSTALL_PATH}/include/experiment/amct
+)
+
+add_library(datagw_headers INTERFACE)
+target_include_directories(datagw_headers INTERFACE
+    ${ASCEND_INSTALL_PATH}/include/experiment
+    ${ASCEND_INSTALL_PATH}/include/experiment/datagw
+    ${ASCEND_INSTALL_PATH}/include/experiment/datagw/aicpu
+    ${ASCEND_INSTALL_PATH}/include/experiment/datagw/aicpu/queue_schedule
+    ${ASCEND_INSTALL_PATH}/include/experiment/datagw/aicpu/aicpu_schedule
+    ${ASCEND_INSTALL_PATH}/include/experiment/datagw/aicpu/aicpu_schedule/aicpu_sharder
+    ${ASCEND_INSTALL_PATH}/include/experiment/datagw/aicpu/tsd
+    ${ASCEND_INSTALL_PATH}/include/experiment/datagw/aicpu/common
+)
+
+add_library(slog_headers INTERFACE)
+target_include_directories(slog_headers INTERFACE
+    ${ASCEND_INSTALL_PATH}/include/experiment
+    ${ASCEND_INSTALL_PATH}/include/experiment/slog
+    ${ASCEND_INSTALL_PATH}/include/experiment/slog/toolchain
+)
+
+add_library(opat_headers INTERFACE)
+target_include_directories(opat_headers INTERFACE
+    ${ASCEND_INSTALL_PATH}/include/experiment
+    ${ASCEND_INSTALL_PATH}/include/experiment/opat
+)
+
+add_library(opcompiler_headers INTERFACE)
+target_include_directories(opcompiler_headers INTERFACE
+    ${ASCEND_INSTALL_PATH}/include/experiment
+    ${ASCEND_INSTALL_PATH}/include/experiment/opcompiler
+    ${ASCEND_INSTALL_PATH}/include/experiment/opcompiler/tensor_engine
+)
+
+add_library(adump_headers INTERFACE)
+target_include_directories(adump_headers INTERFACE
+    ${ASCEND_INSTALL_PATH}/include/experiment
+    ${ASCEND_INSTALL_PATH}/include/experiment/adump
+    ${ASCEND_INSTALL_PATH}/include/experiment/adump/external
+)
+
+add_library(ascend_hal_headers INTERFACE)
+target_include_directories(ascend_hal_headers INTERFACE
+    ${ASCEND_INSTALL_PATH}/include/experiment
+    ${ASCEND_INSTALL_PATH}/include/experiment/ascend_hal
+    ${ASCEND_INSTALL_PATH}/include/experiment/ascend_hal/driver
+)
+
+add_library(qos_manager_headers INTERFACE)
+target_include_directories(qos_manager_headers INTERFACE
+    ${ASCEND_INSTALL_PATH}/include/experiment
+    ${ASCEND_INSTALL_PATH}/include/experiment/qos_manager
+)
+
+add_library(tprt_headers INTERFACE)
+target_include_directories(tprt_headers INTERFACE
+    ${ASCEND_INSTALL_PATH}/include/experiment
+    ${ASCEND_INSTALL_PATH}/include/experiment/tprt
+    ${ASCEND_INSTALL_PATH}/include/experiment/tprt/src
+    ${ASCEND_INSTALL_PATH}/include/experiment/tprt/src/api
+)

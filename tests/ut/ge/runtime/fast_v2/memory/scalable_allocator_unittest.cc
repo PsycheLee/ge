@@ -1,0 +1,1184 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include <gtest/gtest.h>
+#include <gmock/gmock.h>
+#include <math.h>
+
+#include "macro_utils/dt_public_scope.h"
+
+#include "kernel/memory/allocator/scalable_allocator.h"
+#include "kernel/memory/caching_mem_allocator.h"
+#include "kernel/memory/ffts_mem_allocator.h"
+#include "kernel/memory/rts_caching_mem_allocator.h"
+#include "graph/manager/graph_mem_allocator.h"
+#include "graph/manager/mem_manager.h"
+
+#include "macro_utils/dt_public_unscope.h"
+
+#include "depends/runtime/src/runtime_stub.h"
+#include "ge_local_context.h"
+
+using namespace gert;
+using namespace testing;
+
+namespace {
+class MockRuntime : public ge::RuntimeStub {
+ public:
+  rtError_t rtMemGetInfoEx(rtMemInfoType_t memInfoType, size_t *free, size_t *total) override {
+    *free = 64UL * 1024UL * 1024UL;
+    *total = PAGE_MEM_SIZE_THRESHOLD_DEFAULT[1U];
+    return RT_ERROR_NONE;
+  }
+};
+class MockRtsCachingMemAllocator : public gert::memory::RtsCachingMemAllocator {
+   public:
+    MockRtsCachingMemAllocator(const uint32_t device_id, const rtMemType_t memory_type)
+        : RtsCachingMemAllocator(device_id, memory_type) {
+    }
+    PageSpan *BlockAlloc(ge::Allocator& allocator, const BlockAddr block_addr, const MemAddr addr, const size_t size) override {
+      return nullptr;
+    }
+};
+}
+struct ScaleAllocatorTest : public testing::Test {
+ protected:
+  void SetUp() {
+    if (caching_allocator == nullptr) {
+      memory::RtsCachingMemAllocator::GetAllocator(0, RT_MEMORY_HBM)->Recycle();
+      memory::RtsCachingMemAllocator::device_id_to_allocators_.clear();
+      auto mock_runtime = std::make_shared<MockRuntime>();
+      ge::RuntimeStub::SetInstance(mock_runtime);
+      caching_allocator.reset(new memory::CachingMemAllocator{0, RT_MEMORY_HBM});
+      //allocator.reset(new ScalableAllocator{caching_allocator->span_allocator_, caching_allocator->rts_mem_allocator_});
+      ge::RuntimeStub::Reset();
+    }
+  }
+  void TearDown() {
+  }
+
+ protected:
+  size_t pageIdem{PAGE_SIZE_IDEM_DEFAULT};
+  MemSize pageSize{PageLen_GetMemSize(1, pageIdem)};
+
+  std::unique_ptr<memory::CachingMemAllocator> caching_allocator = nullptr;
+  std::unique_ptr<ScalableAllocator> allocator = nullptr;
+};
+
+TEST_F(ScaleAllocatorTest, should_init_in_correct_state) {
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdlePageCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleMemSize());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedPageCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedMemSize());
+}
+
+TEST_F(ScaleAllocatorTest, should_alloc_and_free_0_size) {
+  auto span = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, 0);
+
+  ASSERT_TRUE(span != nullptr);
+  ASSERT_EQ(1, span->GetCount());
+  ASSERT_EQ(1, span->GetPageLen());
+  ASSERT_FALSE(span->HasSplited());
+  ASSERT_TRUE(span->IsBuddyHeader());
+
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdlePageCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleMemSize());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetOccupiedPageCount());
+  ASSERT_EQ(pageSize, caching_allocator->GetScalableAllocator()->GetOccupiedMemSize());
+
+  span->Free();
+
+  ASSERT_EQ(0, span->GetCount());
+  ASSERT_EQ(1, span->GetPageLen());
+  ASSERT_FALSE(span->HasSplited());
+  ASSERT_TRUE(span->IsBuddyHeader());
+
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(1));
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdlePageCountOfLayer(1));
+  ASSERT_EQ(pageSize, caching_allocator->GetScalableAllocator()->GetIdleMemSizeOfLayer(1));
+
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdlePageCount());
+  ASSERT_EQ(pageSize, caching_allocator->GetScalableAllocator()->GetIdleMemSize());
+
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedPageCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedMemSize());
+}
+
+TEST_F(ScaleAllocatorTest, should_alloc_and_free_size_less_than_one_page) {
+  auto span = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize - 1);
+
+  ASSERT_TRUE(span != nullptr);
+  ASSERT_EQ(1, span->GetCount());
+  ASSERT_EQ(1, span->GetPageLen());
+  ASSERT_FALSE(span->HasSplited());
+  ASSERT_TRUE(span->IsBuddyHeader());
+
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdlePageCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleMemSize());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetOccupiedPageCount());
+  ASSERT_EQ(pageSize, caching_allocator->GetScalableAllocator()->GetOccupiedMemSize());
+
+  span->Free();
+
+  ASSERT_EQ(0, span->GetCount());
+  ASSERT_EQ(1, span->GetPageLen());
+  ASSERT_FALSE(span->HasSplited());
+  ASSERT_TRUE(span->IsBuddyHeader());
+
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(1));
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdlePageCountOfLayer(1));
+  ASSERT_EQ(pageSize, caching_allocator->GetScalableAllocator()->GetIdleMemSizeOfLayer(1));
+
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdlePageCount());
+  ASSERT_EQ(pageSize, caching_allocator->GetScalableAllocator()->GetIdleMemSize());
+
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedPageCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedMemSize());
+}
+
+TEST_F(ScaleAllocatorTest, should_alloc_and_free_size_larger_than_one_page) {
+  auto span = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize + 1);
+
+  ASSERT_TRUE(span != nullptr);
+  ASSERT_EQ(1, span->GetCount());
+  ASSERT_EQ(2, span->GetPageLen());
+  ASSERT_FALSE(span->HasSplited());
+  ASSERT_TRUE(span->IsBuddyHeader());
+
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdlePageCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleMemSize());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+  ASSERT_EQ(2, caching_allocator->GetScalableAllocator()->GetOccupiedPageCount());
+  ASSERT_EQ(pageSize * 2, caching_allocator->GetScalableAllocator()->GetOccupiedMemSize());
+
+  span->Free();
+
+  ASSERT_EQ(0, span->GetCount());
+  ASSERT_EQ(2, span->GetPageLen());
+  ASSERT_FALSE(span->HasSplited());
+  ASSERT_TRUE(span->IsBuddyHeader());
+
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(2));
+  ASSERT_EQ(2, caching_allocator->GetScalableAllocator()->GetIdlePageCountOfLayer(2));
+  ASSERT_EQ(pageSize * 2, caching_allocator->GetScalableAllocator()->GetIdleMemSizeOfLayer(2));
+
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(2, caching_allocator->GetScalableAllocator()->GetIdlePageCount());
+  ASSERT_EQ(pageSize * 2, caching_allocator->GetScalableAllocator()->GetIdleMemSize());
+
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedPageCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedMemSize());
+}
+
+TEST_F(ScaleAllocatorTest, should_alloc_and_free_large_size) {
+  size_t pageCount = 1024 * 30;
+  auto span = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize * pageCount - 1);
+
+  ASSERT_TRUE(span != nullptr);
+  ASSERT_EQ(1, span->GetCount());
+  ASSERT_EQ(pageCount, span->GetPageLen());
+  ASSERT_FALSE(span->HasSplited());
+  ASSERT_TRUE(span->IsBuddyHeader());
+
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdlePageCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleMemSize());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+  ASSERT_EQ(pageCount, caching_allocator->GetScalableAllocator()->GetOccupiedPageCount());
+  ASSERT_EQ(pageSize * pageCount, caching_allocator->GetScalableAllocator()->GetOccupiedMemSize());
+
+  span->Free();
+
+  ASSERT_EQ(0, span->GetCount());
+  ASSERT_EQ(pageCount, span->GetPageLen());
+  ASSERT_FALSE(span->HasSplited());
+  ASSERT_TRUE(span->IsBuddyHeader());
+
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(pageCount));
+  ASSERT_EQ(pageCount, caching_allocator->GetScalableAllocator()->GetIdlePageCountOfLayer(pageCount));
+  ASSERT_EQ(pageSize * pageCount, caching_allocator->GetScalableAllocator()->GetIdleMemSizeOfLayer(pageCount));
+
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(pageCount, caching_allocator->GetScalableAllocator()->GetIdlePageCount());
+  ASSERT_EQ(pageSize * pageCount, caching_allocator->GetScalableAllocator()->GetIdleMemSize());
+
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedPageCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedMemSize());
+}
+
+TEST_F(ScaleAllocatorTest, should_alloc_and_free_overflow_size) {
+  auto span = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, PAGE_MEM_SIZE_THRESHOLD_DEFAULT[1U] + 1);
+
+  ASSERT_TRUE(span == nullptr);
+
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdlePageCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleMemSize());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedPageCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedMemSize());
+}
+
+TEST_F(ScaleAllocatorTest, should_not_free_referenced_span) {
+  auto span = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, 0);
+
+  span->AddCount();
+  span->Free();
+
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+
+  span->Free();
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+}
+
+TEST_F(ScaleAllocatorTest, should_alloc_and_free_multiple_times_by_same_size) {
+  MemSize size = pageSize * 16;
+
+  for (size_t i = 0; i < 10; i++) {
+    auto span = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, size);
+    ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+    ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+
+    span->Free();
+    ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(16));
+    ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+    ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+  }
+}
+
+TEST_F(ScaleAllocatorTest, should_alloc_multiple_times_then_free_by_same_size) {
+  MemSize size = pageSize * 16;
+
+  constexpr size_t ALLOC_COUNT = 10;
+  PageSpan* spans[ALLOC_COUNT] = {nullptr};
+
+  for (size_t i = 0; i < ALLOC_COUNT; i++) {
+    spans[i] = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, size);
+    ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+    ASSERT_EQ(i + 1, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+  }
+
+  for (size_t i = 0; i < ALLOC_COUNT; i++) {
+    spans[i]->Free();
+    ASSERT_EQ(i + 1, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+    ASSERT_EQ(ALLOC_COUNT - i - 1, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+  }
+
+  ASSERT_EQ(ALLOC_COUNT, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(16));
+}
+
+TEST_F(ScaleAllocatorTest, should_alloc_multiple_times_then_free_by_different_size) {
+  constexpr size_t ALLOC_COUNT = 10;
+  PageSpan* spans[ALLOC_COUNT] = {nullptr};
+
+  for (size_t i = 0; i < ALLOC_COUNT; i++) {
+    spans[i] = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize * (i + 1));
+    ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+    ASSERT_EQ(i + 1, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+  }
+
+  for (size_t i = 0; i < ALLOC_COUNT; i++) {
+    spans[i]->Free();
+    ASSERT_EQ(i + 1, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+    ASSERT_EQ(ALLOC_COUNT - i - 1, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+    ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(i + 1));
+  }
+}
+
+TEST_F(ScaleAllocatorTest, should_split_from_larger_span) {
+  size_t buddyPageCount1 = 16;
+  size_t buddyPageCount2 = 2;
+
+  auto span1 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize * buddyPageCount1);
+  ASSERT_EQ(buddyPageCount1, span1->GetPageLen());
+  ASSERT_EQ(1,  span1->GetCount());
+  ASSERT_TRUE(span1->IsBuddyHeader());
+  ASSERT_FALSE(span1->HasSplited());
+
+  span1->Free();
+
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(buddyPageCount1));
+
+  auto span2 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize * buddyPageCount2);
+  ASSERT_EQ(1,  span2->GetCount());
+  ASSERT_EQ(buddyPageCount2, span2->GetPageLen());
+  ASSERT_TRUE(span2->HasSplited());
+  ASSERT_FALSE(span2->IsBuddyHeader());
+
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(buddyPageCount1));
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(buddyPageCount1 - buddyPageCount2));
+
+  ASSERT_EQ(buddyPageCount1 - buddyPageCount2, span1->GetPageLen());
+  ASSERT_EQ(0,  span1->GetCount());
+  ASSERT_TRUE(span1->IsBuddyHeader());
+  ASSERT_TRUE(span1->HasSplited());
+
+  ASSERT_EQ(static_cast<const uint8_t *>(span1->GetAddr()) + (buddyPageCount1 - buddyPageCount2) * pageSize,
+            static_cast<const uint8_t *>(span2->GetAddr()));
+  ASSERT_EQ(span1->GetNextBuddy() , span2);
+  ASSERT_EQ(span2->GetPrevBuddy() , span1);
+
+  span2->Free();
+  ASSERT_EQ(0,  span2->GetCount());
+
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(buddyPageCount1));
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(buddyPageCount2));
+
+  ASSERT_EQ(buddyPageCount1, span1->GetPageLen());
+  ASSERT_EQ(0,  span1->GetCount());
+  ASSERT_TRUE(span1->IsBuddyHeader());
+  ASSERT_FALSE(span1->HasSplited());
+}
+
+TEST_F(ScaleAllocatorTest, should_split_from_a_splited_span) {
+  size_t buddyPageCount1 = 16;
+  size_t buddyPageCount2 = 2;
+  size_t buddyPageCount3 = 1;
+
+  auto span1 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize * buddyPageCount1);
+  span1->Free();
+
+  auto span2 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize * buddyPageCount2);
+  auto span3 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize * buddyPageCount3);
+
+  ASSERT_EQ(buddyPageCount1 - buddyPageCount2 - buddyPageCount3, span1->GetPageLen());
+
+  ASSERT_TRUE(span1->IsBuddyHeader());
+  ASSERT_TRUE(span1->HasSplited());
+  ASSERT_TRUE(span2->HasSplited());
+  ASSERT_TRUE(span3->HasSplited());
+
+  ASSERT_EQ(static_cast<const uint8_t *>(span1->GetAddr()) + (buddyPageCount1 - buddyPageCount2 - buddyPageCount3) * pageSize,
+            static_cast<const uint8_t *>(span3->GetAddr()));
+  ASSERT_EQ(static_cast<const uint8_t *>(span3->GetAddr()) + buddyPageCount3 * pageSize,
+            static_cast<const uint8_t *>(span2->GetAddr()));
+
+  ASSERT_EQ(span1->GetNextBuddy() , span3);
+  ASSERT_EQ(span3->GetPrevBuddy() , span1);
+
+  ASSERT_EQ(span3->GetNextBuddy() , span2);
+  ASSERT_EQ(span2->GetPrevBuddy() , span3);
+
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(buddyPageCount1 - buddyPageCount2 - buddyPageCount3));
+
+  span2->Free();
+
+  ASSERT_EQ(buddyPageCount1 - buddyPageCount2 - buddyPageCount3, span1->GetPageLen());
+  ASSERT_EQ(buddyPageCount2, span2->GetPageLen());
+  ASSERT_EQ(buddyPageCount3, span3->GetPageLen());
+
+  ASSERT_TRUE(span1->IsBuddyHeader());
+  ASSERT_TRUE(span1->HasSplited());
+  ASSERT_TRUE(span2->HasSplited());
+  ASSERT_TRUE(span3->HasSplited());
+
+  ASSERT_EQ(static_cast<const uint8_t *>(span1->GetAddr()) + (buddyPageCount1 - buddyPageCount2 - buddyPageCount3) * pageSize,
+            static_cast<const uint8_t *>(span3->GetAddr()));
+  ASSERT_EQ(static_cast<const uint8_t *>(span3->GetAddr()) + buddyPageCount3 * pageSize,
+            static_cast<const uint8_t *>(span2->GetAddr()));
+
+  ASSERT_EQ(span1->GetNextBuddy() , span3);
+  ASSERT_EQ(span3->GetPrevBuddy() , span1);
+
+  ASSERT_EQ(span3->GetNextBuddy() , span2);
+  ASSERT_EQ(span2->GetPrevBuddy() , span3);
+
+  ASSERT_EQ(2, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(buddyPageCount1 - buddyPageCount2 - buddyPageCount3));
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(buddyPageCount2));
+
+  span3->Free();
+
+  ASSERT_EQ(buddyPageCount1, span1->GetPageLen());
+
+  ASSERT_FALSE(span1->HasSplited());
+  ASSERT_FALSE(span2->HasSplited());
+  ASSERT_FALSE(span3->HasSplited());
+
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(buddyPageCount1));
+}
+
+TEST_F(ScaleAllocatorTest, should_alloc_buddy_header) {
+  size_t buddyPageCount1 = 16;
+  size_t buddyPageCount2 = 2;
+  size_t buddyPageCount3 = 1;
+
+  auto span1 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize * buddyPageCount1);
+  span1->Free();
+
+  auto span2 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize * buddyPageCount2);
+  auto span3 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize * buddyPageCount3);
+
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(buddyPageCount1 - buddyPageCount2 - buddyPageCount3));
+
+  auto span4 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize * (buddyPageCount1 - buddyPageCount2 - buddyPageCount3));
+
+  ASSERT_EQ(span1, span4);
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+
+  ASSERT_TRUE(span4->IsBuddyHeader());
+  ASSERT_TRUE(span4->HasSplited());
+  ASSERT_TRUE(span2->HasSplited());
+  ASSERT_TRUE(span3->HasSplited());
+
+  ASSERT_EQ(static_cast<const uint8_t *>(span1->GetAddr()) + (buddyPageCount1 - buddyPageCount2 - buddyPageCount3) * pageSize,
+            static_cast<const uint8_t *>(span3->GetAddr()));
+  ASSERT_EQ(static_cast<const uint8_t *>(span3->GetAddr()) + buddyPageCount3 * pageSize,
+            static_cast<const uint8_t *>(span2->GetAddr()));
+
+  ASSERT_EQ(span1->GetNextBuddy() , span3);
+  ASSERT_EQ(span3->GetPrevBuddy() , span1);
+
+  ASSERT_EQ(span3->GetNextBuddy() , span2);
+  ASSERT_EQ(span2->GetPrevBuddy() , span3);
+
+  span3->Free();
+
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(buddyPageCount3));
+
+  ASSERT_EQ(buddyPageCount1 - buddyPageCount2 - buddyPageCount3, span1->GetPageLen());
+  ASSERT_EQ(buddyPageCount2, span2->GetPageLen());
+  ASSERT_EQ(buddyPageCount3, span3->GetPageLen());
+
+  ASSERT_TRUE(span1->IsBuddyHeader());
+  ASSERT_TRUE(span1->HasSplited());
+  ASSERT_TRUE(span2->HasSplited());
+  ASSERT_TRUE(span3->HasSplited());
+
+  ASSERT_EQ(static_cast<const uint8_t *>(span4->GetAddr()) + (buddyPageCount1 - buddyPageCount2 - buddyPageCount3) * pageSize,
+            static_cast<const uint8_t *>(span3->GetAddr()));
+  ASSERT_EQ(static_cast<const uint8_t *>(span3->GetAddr()) + buddyPageCount3 * pageSize,
+            static_cast<const uint8_t *>(span2->GetAddr()));
+
+  ASSERT_EQ(span4->GetNextBuddy() , span3);
+  ASSERT_EQ(span3->GetPrevBuddy() , span4);
+
+  ASSERT_EQ(span3->GetNextBuddy() , span2);
+  ASSERT_EQ(span2->GetPrevBuddy() , span3);
+
+  span2->Free();
+
+  ASSERT_EQ(buddyPageCount1 - buddyPageCount2 - buddyPageCount3, span1->GetPageLen());
+  ASSERT_EQ(buddyPageCount2 + buddyPageCount3, span3->GetPageLen());
+
+  ASSERT_TRUE(span4->HasSplited());
+  ASSERT_TRUE(span3->HasSplited());
+
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(buddyPageCount2 + buddyPageCount3));
+  ASSERT_EQ(static_cast<const uint8_t *>(span4->GetAddr()) + (buddyPageCount1 - buddyPageCount2 - buddyPageCount3) * pageSize,
+            static_cast<const uint8_t *>(span3->GetAddr()));
+
+  span4->Free();
+  ASSERT_FALSE(span4->HasSplited());
+  ASSERT_EQ(buddyPageCount1, span1->GetPageLen());
+
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(buddyPageCount1));
+}
+
+TEST_F(ScaleAllocatorTest, should_not_recyle_occupied_spans) {
+  auto span1 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize);
+  auto span2 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize);
+
+  span2->Free();
+
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+
+  caching_allocator->GetScalableAllocator()->Recycle();
+
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+
+  ASSERT_EQ(1, span1->GetCount());
+
+  span1->Free();
+}
+
+TEST_F(ScaleAllocatorTest, should_not_recyle_splited_spans) {
+  auto span1 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, 2 * pageSize);
+  span1->Free();
+
+  auto span2 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize);
+
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+
+  caching_allocator->GetScalableAllocator()->Recycle();
+
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+
+  span2->Free();
+
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+
+  caching_allocator->GetScalableAllocator()->Recycle();
+
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+}
+
+TEST_F(ScaleAllocatorTest, should_alarm_memory_leaks) {
+  auto span1 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, 2 * pageSize);
+  span1->Free();
+
+  auto span2 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize);
+
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+  span2->Free();
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+}
+
+TEST_F(ScaleAllocatorTest, should_alloc_recycle_when_exceeds_total_threshold) {
+  auto span = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize);
+  auto largeSpan = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, PAGE_MEM_SIZE_THRESHOLD_DEFAULT[0] - pageSize + 1);
+  ASSERT_EQ(1, span->GetCount());
+  ASSERT_TRUE(largeSpan != nullptr);
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetRecycleCount());
+  ASSERT_EQ(PageLen_GetLenFromSize(PAGE_MEM_SIZE_THRESHOLD_DEFAULT[0], pageIdem), largeSpan->GetPageLen());
+  span->Free();
+  largeSpan->Free();
+}
+
+TEST_F(ScaleAllocatorTest, should_alloc_free_recycle_when_exceeds_total_threshold) {
+  auto span = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize);
+  auto largeSpan = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, PAGE_MEM_SIZE_THRESHOLD_DEFAULT[0] - pageSize + 1);
+  ASSERT_EQ(1, span->GetCount());
+  ASSERT_TRUE(largeSpan != nullptr);
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetRecycleCount());
+  ASSERT_EQ(PageLen_GetLenFromSize(PAGE_MEM_SIZE_THRESHOLD_DEFAULT[0], pageIdem), largeSpan->GetPageLen());
+
+  span->Free();
+  largeSpan->Free();
+  ASSERT_EQ(2, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+
+  auto span1 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize);
+  auto largeSpan1 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, PAGE_MEM_SIZE_THRESHOLD_DEFAULT[0] - pageSize + 1);
+  ASSERT_TRUE(span->GetAddr() == span1->GetAddr());
+  ASSERT_TRUE(largeSpan->GetAddr() == largeSpan1->GetAddr());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(2, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+
+  span1->Free();
+  largeSpan1->Free();
+  ASSERT_EQ(2, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+
+  caching_allocator->GetScalableAllocator()->Recycle();
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+}
+
+TEST_F(ScaleAllocatorTest, should_release_when_free_because_of_layer_span_count_exceeds_threshold) {
+  PageSpan* spans[SPAN_COUNT_IN_LAYER_THRESHOLD_DEFAULT] = {nullptr};
+
+  for (auto& span : spans) {
+    span = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize);
+  }
+
+  auto span = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize);
+
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(SPAN_COUNT_IN_LAYER_THRESHOLD_DEFAULT + 1, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+
+
+  for (auto& span : spans) {
+    span->Free();
+  }
+
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+  ASSERT_EQ(SPAN_COUNT_IN_LAYER_THRESHOLD_DEFAULT, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(SPAN_COUNT_IN_LAYER_THRESHOLD_DEFAULT, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(1));
+
+  span->Free();
+
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+  ASSERT_EQ(SPAN_COUNT_IN_LAYER_THRESHOLD_DEFAULT + 1, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(SPAN_COUNT_IN_LAYER_THRESHOLD_DEFAULT + 1, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(1));
+
+  caching_allocator->GetScalableAllocator()->Recycle();
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+}
+
+TEST_F(ScaleAllocatorTest, should_reuse_even_if_layer_span_count_exceeds_threshold) {
+  PageSpan* spans[SPAN_COUNT_IN_LAYER_THRESHOLD_DEFAULT] = {nullptr};
+
+  for (auto& span : spans) {
+    span = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize);
+  }
+
+  auto span = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize);
+
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(SPAN_COUNT_IN_LAYER_THRESHOLD_DEFAULT + 1, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+
+  span->Free();
+  ASSERT_EQ(SPAN_COUNT_IN_LAYER_THRESHOLD_DEFAULT, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(1));
+
+  auto span1 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize);
+
+  ASSERT_TRUE(span->GetAddr() == span1->GetAddr());
+  ASSERT_EQ(SPAN_COUNT_IN_LAYER_THRESHOLD_DEFAULT + 1, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCountOfLayer(1));
+
+  for (auto& span : spans) {
+    span->Free();
+  }
+  span1->Free();
+  caching_allocator->GetScalableAllocator()->Recycle();
+
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+}
+
+TEST_F(ScaleAllocatorTest, should_release_when_free_because_of_layer_mem_size_exceeds_threshold) {
+  MemSize size = PAGE_MEM_SIZE_IN_LAYER_THRESHOLD_DEFAULT / 2;
+
+  auto span1 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, size);
+  ASSERT_TRUE(span1 != nullptr);
+
+  auto span2 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, size);
+  ASSERT_TRUE(span2 != nullptr);
+
+  auto span3 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, size);
+  ASSERT_TRUE(span3 != nullptr);
+
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(3, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+
+  span1->Free();
+  span2->Free();
+
+  ASSERT_EQ(2, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(1, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+
+  span3->Free();
+
+  ASSERT_EQ(3, caching_allocator->GetScalableAllocator()->GetIdleSpanCount());
+  ASSERT_EQ(0, caching_allocator->GetScalableAllocator()->GetOccupiedSpanCount());
+}
+
+TEST_F(ScaleAllocatorTest, ffts_allocator_memory_reuse) {
+  auto level_1_allocator = memory::CachingMemAllocator::GetAllocator();
+  ASSERT_TRUE(level_1_allocator != nullptr);
+  auto level_2_allocator = memory::FftsMemAllocator::GetAllocator(*level_1_allocator, 4U);
+  ASSERT_TRUE(level_2_allocator != nullptr);
+
+  auto span1 = level_2_allocator->Malloc(1024U);
+  ASSERT_TRUE(span1 != nullptr);
+  const size_t kBlockSize = 65536U;
+  ASSERT_TRUE(span1->Addr(0U) == span1->GetAddr());
+  auto base_addr = static_cast<const uint8_t *>(span1->GetAddr());
+  ASSERT_TRUE(span1->Addr(1U) == static_cast<const void *>(base_addr + kBlockSize));
+  ASSERT_TRUE(span1->Addr(2U) == static_cast<const void *>(base_addr + kBlockSize * 2));
+  ASSERT_TRUE(span1->Addr(3U) == static_cast<const void *>(base_addr + kBlockSize * 3));
+  ASSERT_TRUE(span1->Addr(4U) == span1->GetAddr());
+  ASSERT_TRUE(span1->Addr(5U) == static_cast<const void *>(base_addr + kBlockSize));
+  ASSERT_TRUE(span1->Addr(6U) == static_cast<const void *>(base_addr + kBlockSize * 2));
+  ASSERT_TRUE(span1->Addr(7U) == static_cast<const void *>(base_addr + kBlockSize * 3));
+
+  auto span2 = level_2_allocator->Malloc(65536U);
+  ASSERT_TRUE(span2 != nullptr);
+  ASSERT_TRUE(span1->GetAddr() != span2->GetAddr());
+  span1->Free();
+  auto span3 = level_2_allocator->Malloc(1024U);
+  ASSERT_TRUE(span3 != nullptr);
+  ASSERT_TRUE(span1->GetAddr() == span3->GetAddr());
+  span2->Free();
+  span3->Free();
+  level_2_allocator->Recycle();
+  ASSERT_EQ(0, level_2_allocator->GetOccupiedSpanCount());
+}
+
+TEST_F(ScaleAllocatorTest, split_span_size) {
+  size_t buddyPageCount1 = 4;
+  size_t buddyPageCount2 = 2;
+  size_t buddyPageCount3 = 1;
+
+  auto span1 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize * buddyPageCount1);
+  ASSERT_EQ(span1->GetSize(), pageSize * buddyPageCount1);
+  span1->Free();
+  auto span2 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize * buddyPageCount2);
+  ASSERT_EQ(span2->GetSize(), pageSize * buddyPageCount2);
+  ASSERT_EQ(span1->GetSize(), pageSize * buddyPageCount2);
+  auto span3 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, buddyPageCount3);
+  ASSERT_EQ(span3->GetSize(), pageSize);
+  ASSERT_EQ(span1->GetSize(), pageSize);
+  auto span4 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, buddyPageCount3);
+  ASSERT_EQ(span4->GetSize(), pageSize);
+  ASSERT_EQ(span1->GetSize(), pageSize);
+  span4->Free();
+  span3->Free();
+  ASSERT_EQ(span1->GetSize(), pageSize * buddyPageCount2);
+  span2->Free();
+  ASSERT_EQ(span1->GetSize(), pageSize * buddyPageCount1);
+}
+
+TEST_F(ScaleAllocatorTest, FetchSplitedSpan_CheckMemBlockSize_OK) {
+  size_t buddyPageCount1 = 4;
+  size_t buddyPageCount2 = 2;
+  size_t buddyPageCount3 = 1;
+
+  auto span1 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize * buddyPageCount1);
+  ASSERT_EQ(span1->GetSize(), pageSize * buddyPageCount1);
+  auto mem_block_1 = dynamic_cast<ge::MemBlock *>(span1);
+  ASSERT_NE(mem_block_1, nullptr);
+  ASSERT_EQ(mem_block_1->GetSize(), span1->GetSize());
+
+  span1->Free();
+  auto span2 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize * buddyPageCount2);
+  ASSERT_EQ(span2->GetSize(), pageSize * buddyPageCount2);
+  ASSERT_EQ(span1->GetSize(), pageSize * buddyPageCount2);
+  auto mem_block_2 = dynamic_cast<ge::MemBlock *>(span2);
+  ASSERT_NE(mem_block_2, nullptr);
+  ASSERT_EQ(mem_block_2->GetSize(), span2->GetSize());
+
+  auto span3 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, buddyPageCount3);
+  ASSERT_EQ(span3->GetSize(), pageSize);
+  ASSERT_EQ(span1->GetSize(), pageSize);
+  auto mem_block_3 = dynamic_cast<ge::MemBlock *>(span3);
+  ASSERT_NE(mem_block_3, nullptr);
+  ASSERT_EQ(mem_block_3->GetSize(), span3->GetSize());
+
+  auto span4 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, buddyPageCount3);
+  ASSERT_EQ(span4->GetSize(), pageSize);
+  ASSERT_EQ(span1->GetSize(), pageSize);
+  auto mem_block_4 = dynamic_cast<ge::MemBlock *>(span4);
+  ASSERT_NE(mem_block_4, nullptr);
+  ASSERT_EQ(mem_block_4->GetSize(), span4->GetSize());
+
+  span4->Free();
+  span3->Free();
+  ASSERT_EQ(span1->GetSize(), pageSize * buddyPageCount2);
+  span2->Free();
+  ASSERT_EQ(span1->GetSize(), pageSize * buddyPageCount1);
+}
+
+TEST_F(ScaleAllocatorTest, ScalableConfig_Less32G) {
+  class MockRuntime : public ge::RuntimeStub {
+   public:
+    rtError_t rtMemGetInfoEx(rtMemInfoType_t memInfoType, size_t *free, size_t *total) override {
+      *free = 64UL * 1024UL * 1024UL;
+      *total = PAGE_MEM_SIZE_THRESHOLD_DEFAULT[0U];
+      return RT_ERROR_NONE;
+    }
+  };
+  auto mock_runtime = std::make_shared<MockRuntime>();
+  ge::RuntimeStub::SetInstance(mock_runtime);
+  const ScalableConfig &cfg = ScalableConfig();
+  auto page_mem_size_total_threshold =
+      static_cast<size_t>(floor(static_cast<float64_t>(PAGE_MEM_SIZE_THRESHOLD_DEFAULT[0U]) * kMaxMemorySizeRatio));
+  ASSERT_EQ(cfg.page_mem_size_total_threshold, page_mem_size_total_threshold);
+  ASSERT_EQ(cfg.uncacheable_size_threshold, SPAN_UNCACHEABLE_MEM_SIZE_DEFAULT[0U]);
+}
+
+TEST_F(ScaleAllocatorTest, ScalableConfig_Greater32G_Less64G) {
+  class MockRuntime : public ge::RuntimeStub {
+   public:
+    rtError_t rtMemGetInfoEx(rtMemInfoType_t memInfoType, size_t *free, size_t *total) override {
+      *free = 64UL * 1024UL * 1024UL;
+      *total = PAGE_MEM_SIZE_THRESHOLD_DEFAULT[1U];
+      return RT_ERROR_NONE;
+    }
+  };
+
+  auto mock_runtime = std::make_shared<MockRuntime>();
+  ge::RuntimeStub::SetInstance(mock_runtime);
+  const ScalableConfig &cfg = ScalableConfig();
+  auto page_mem_size_total_threshold =
+    static_cast<size_t>(floor(static_cast<float64_t>(PAGE_MEM_SIZE_THRESHOLD_DEFAULT[1U]) * kMaxMemorySizeRatio));
+  ASSERT_EQ(cfg.page_mem_size_total_threshold, page_mem_size_total_threshold);
+  ASSERT_EQ(cfg.uncacheable_size_threshold, SPAN_UNCACHEABLE_MEM_SIZE_DEFAULT[1U]);
+  ge::RuntimeStub::Reset();
+}
+
+TEST_F(ScaleAllocatorTest, ffts_allocator_split_memory_reuse) {
+  auto level_1_allocator = memory::CachingMemAllocator::GetAllocator();
+  ASSERT_TRUE(level_1_allocator != nullptr);
+  auto level_2_allocator = memory::FftsMemAllocator::GetAllocator(*level_1_allocator, 4U);
+  ASSERT_TRUE(level_2_allocator != nullptr);
+
+  auto span1 = level_2_allocator->Malloc(1024U * 1024U);
+  ASSERT_TRUE(span1 != nullptr);
+  auto base_addr = span1->GetAddr();
+
+  ASSERT_TRUE(span1->Addr(0U) == span1->GetAddr());
+  span1->Free();
+
+  auto span2 = level_2_allocator->Malloc(65536U);
+  ASSERT_EQ(static_cast<const uint8_t *>(span1->GetAddr()) + 983040U, static_cast<const uint8_t *>(span2->GetAddr()));
+  ASSERT_TRUE(span2 != nullptr);
+  span2->Free();
+
+  auto span3 = level_2_allocator->Malloc(1024U * 1024U);
+  ASSERT_TRUE(span3 != nullptr);
+  ASSERT_EQ(span3->GetAddr(), base_addr);
+  span3->Free();
+}
+
+TEST_F(ScaleAllocatorTest, alloc_total_exceed_thresold) {
+  class MockRuntime : public ge::RuntimeStub {
+   public:
+    rtError_t rtMemGetInfoEx(rtMemInfoType_t memInfoType, size_t *free, size_t *total) override {
+      *free = 64UL * 1024UL * 1024UL;
+      *total = PAGE_MEM_SIZE_THRESHOLD_DEFAULT[1U];
+      return RT_ERROR_NONE;
+    }
+  };
+
+  auto mock_runtime = std::make_shared<MockRuntime>();
+  ge::RuntimeStub::SetInstance(mock_runtime);
+  auto alloc_size = PAGE_MEM_SIZE_THRESHOLD_DEFAULT[1U]/2;
+  auto span1 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, 1024U);
+  span1->Free();
+  span1 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, alloc_size);
+  ASSERT_TRUE(span1 != nullptr);
+  auto span2 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, alloc_size);
+  ASSERT_TRUE(span2 == nullptr);
+  span1->Free();
+  ge::RuntimeStub::Reset();
+}
+
+TEST_F(ScaleAllocatorTest, alloc_manager_create_allocator_success) {
+  memory::RtsAllocatorManager rts_allocator_manager;
+  auto allocator = rts_allocator_manager.CreateAllocator(0U, RT_MEMORY_HBM);
+  ASSERT_TRUE(allocator != nullptr);
+  memory::RtsCachingMemAllocator::GetAllocator(0, RT_MEMORY_HBM)->Recycle();
+  memory::RtsCachingMemAllocator::device_id_to_allocators_.clear();
+}
+
+TEST_F(ScaleAllocatorTest, rts_caching_allocator_alloc_total_exceed_thresold) {
+  gert::memory::RtsCachingMemAllocator allocator(0U, RT_MEMORY_HBM);
+  auto span1 = allocator.Malloc(1024UL * 1024UL + pageSize);
+  ASSERT_TRUE(span1 != nullptr);
+  auto alloc_size = allocator.config_.page_mem_size_total_threshold - 4 * 1024UL*1024UL;
+  auto span2 = allocator.Malloc(alloc_size);
+  ASSERT_TRUE(span2 != nullptr);
+  auto span3 = allocator.Malloc(1024UL * 1024UL);
+  ASSERT_TRUE(span3 == nullptr);
+  span2->Free();
+  span1->Free();
+  ASSERT_EQ(ge::GRAPH_SUCCESS, allocator.Finalize());
+  ge::RuntimeStub::Reset();
+}
+
+TEST_F(ScaleAllocatorTest, rts_caching_allocator_alloc_multiple_times_by_same_size) {
+  gert::memory::RtsCachingMemAllocator allocator(0U, RT_MEMORY_HBM);
+  auto span1 = allocator.Malloc(512UL * 1024UL);
+  ASSERT_TRUE(span1 != nullptr);
+  auto span2 = allocator.Malloc(512UL * 1024UL);
+  ASSERT_TRUE(span2 != nullptr);
+  auto span3 = allocator.Malloc(512UL * 1024UL);
+  ASSERT_TRUE(span3 != nullptr);
+  auto span4 = allocator.Malloc(512UL * 1024UL);
+  ASSERT_TRUE(span4 != nullptr);
+  ASSERT_EQ(static_cast<const uint8_t *>(span1->GetAddr()),
+            static_cast<const uint8_t *>(span4->GetAddr()) + 3 * 512UL *1024UL);
+  span1->Free();
+  span2->Free();
+  span3->Free();
+  span4->Free();
+  ASSERT_EQ(ge::GRAPH_SUCCESS, allocator.Finalize());
+}
+
+TEST_F(ScaleAllocatorTest, rts_caching_allocator_alloc_fail) {
+  class MockRuntime : public ge::RuntimeStub {
+   public:
+    rtError_t rtMalloc(void **dev_ptr, uint64_t size, rtMemType_t type, uint16_t moduleId) {
+      return -1;
+    }
+  };
+  auto mock_runtime = std::make_shared<MockRuntime>();
+  ge::RuntimeStub::SetInstance(mock_runtime);
+  gert::memory::RtsCachingMemAllocator allocator(0U, RT_MEMORY_HBM);
+  auto span = allocator.Malloc(1024U);
+  ASSERT_TRUE(span == nullptr);
+  ASSERT_EQ(ge::GRAPH_SUCCESS, allocator.Finalize());
+  ge::RuntimeStub::Reset();
+}
+
+TEST_F(ScaleAllocatorTest, rts_caching_allocator_block_alloc_fail) {
+  auto allocator = std::make_shared<MockRtsCachingMemAllocator>(0U, RT_MEMORY_HBM);
+  auto span = allocator->Malloc(1024U);
+  ASSERT_TRUE(span == nullptr);
+  ASSERT_EQ(ge::GRAPH_SUCCESS, allocator->Finalize());
+}
+
+TEST_F(ScaleAllocatorTest, delay_split_large_span) {
+  size_t buddyPageCount1 = 10 * 1024; // 640M
+  size_t buddyPageCount2 = 32; // 2M
+  size_t buddyPageCount3 = 64; // 4M
+  size_t buddyPageCount4 = 64; // 4M
+
+  auto span1 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize * buddyPageCount1);
+  ASSERT_EQ(span1->GetSize(), pageSize * buddyPageCount1);
+  auto addr1 = span1->GetAddr();
+  span1->Free();
+  auto span2 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize * buddyPageCount2);
+  ASSERT_EQ(span2->GetSize(), pageSize * buddyPageCount2);
+  ASSERT_EQ(span1->GetSize(), pageSize * buddyPageCount1);
+  ASSERT_EQ(span1->try_split_page_len_, buddyPageCount2);
+  auto span3 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize * buddyPageCount3);
+  ASSERT_EQ(span3->GetSize(), pageSize * buddyPageCount3);
+  ASSERT_EQ(span1->GetSize(), pageSize * buddyPageCount1);
+  ASSERT_EQ(span1->try_split_page_len_, (buddyPageCount2 + buddyPageCount3));
+  auto span4 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize * buddyPageCount4);
+  ASSERT_EQ(span4->GetSize(), pageSize * buddyPageCount4);
+  ASSERT_EQ(span1->GetSize(), pageSize * (buddyPageCount1 - buddyPageCount4));
+  ASSERT_EQ(span1->try_split_page_len_, (buddyPageCount2 + buddyPageCount3 + buddyPageCount4));
+  auto span5 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize * buddyPageCount4);
+  ASSERT_EQ(span5->GetSize(), pageSize * buddyPageCount4);
+  ASSERT_EQ(span1->GetSize(), pageSize * (buddyPageCount1 - buddyPageCount4 - buddyPageCount4));
+  ASSERT_EQ(span1->try_split_page_len_, (buddyPageCount2 + buddyPageCount3 + buddyPageCount4));
+  span4->Free();
+  span5->Free();
+  ASSERT_EQ(span1->GetSize(), pageSize * buddyPageCount1);
+  ASSERT_EQ(span1->try_split_page_len_, 0);
+  span2->Free();
+  span3->Free();
+  auto span6 = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize * buddyPageCount1);
+  ASSERT_TRUE(span6 != nullptr);
+  ASSERT_TRUE(addr1 == span6->GetAddr());
+  span6->Free();
+}
+
+TEST_F(ScaleAllocatorTest, test_init_fail) {
+  caching_allocator->GetScalableAllocator()->span_layer_lut_ = nullptr;
+  auto span = caching_allocator->GetScalableAllocator()->Alloc(*caching_allocator, pageSize);
+  ASSERT_EQ(span, nullptr);
+  caching_allocator->GetScalableAllocator()->Recycle();
+  ASSERT_EQ(caching_allocator->GetScalableAllocator()->Finalize(), ge::FAILED);
+}
+
+TEST_F(ScaleAllocatorTest, convert_span_to_root_block_success) {
+  size_t buddyPageCount = 10U * 1024U;
+  auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  auto span = scalable_allocator->Alloc(*caching_allocator, pageSize * buddyPageCount);
+  ASSERT_NE(span, nullptr);
+  auto block = span->GetBlockAddr();
+  auto root_block = scalable_allocator->ConvertToRootBlock(span);
+  ASSERT_EQ(block, root_block);
+  block->Free();
+}
+
+TEST_F(ScaleAllocatorTest, convert_splited_span_to_root_block_failed) {
+  size_t buddyPageCount = 10U * 1024U;
+  auto scalable_allocator = caching_allocator->GetScalableAllocator();
+  auto span = scalable_allocator->Alloc(*caching_allocator, pageSize * buddyPageCount);
+  ASSERT_NE(span, nullptr);
+  scalable_allocator->Free(span);
+  auto splited_span = scalable_allocator->Alloc(*caching_allocator, pageSize * buddyPageCount / 2U);
+  ASSERT_EQ(span->HasSplited(), true);
+  auto root_block = scalable_allocator->ConvertToRootBlock(span);
+  ASSERT_EQ(root_block, nullptr);
+  scalable_allocator->Free(splited_span);
+}
+
+TEST_F(ScaleAllocatorTest, expandable_memory_allocator) {
+  std::map<std::string, std::string> graph_options;
+  graph_options[ge::STATIC_MEMORY_POLICY] = "3";
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+  size_t alloc_size = 15U * 1024U * 1024U;
+  auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
+  auto scalable_allocator = caching_allocator->GetScalableAllocator();
+
+  auto span1 = caching_allocator->Malloc(alloc_size);
+  ASSERT_NE(span1, nullptr);
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 16U * 1024U * 1024U);
+  auto span2 = caching_allocator->Malloc(alloc_size);
+  ASSERT_NE(span2, nullptr);
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 30U * 1024U * 1024U);
+  auto addr2 = span2->GetAddr();
+  span1->Free();
+  span2->Free();
+  auto span3 = caching_allocator->Malloc(alloc_size * 2);
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 30U * 1024U * 1024U);
+  auto addr3 = span3->GetAddr();
+  ASSERT_EQ(addr2, addr3);
+  span3->Free();
+  scalable_allocator->Recycle();
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 0);
+
+  auto span4 = caching_allocator->Malloc(alloc_size * 2);
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 30U * 1024U * 1024U);
+  auto addr4 = span4->GetAddr();
+  ASSERT_EQ(addr4, addr3);
+  span4->Free();
+  caching_allocator.reset(nullptr);
+}
+
+TEST_F(ScaleAllocatorTest, expandable_memory_allocator_onepage) {
+  size_t alloc_size = ge::kLargePageSize;
+  auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
+  auto scalable_allocator = caching_allocator->GetScalableAllocator();
+
+  auto span1 = caching_allocator->Malloc(alloc_size);
+  ASSERT_NE(span1, nullptr);
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), ge::kLargePageSize);
+  span1->Free();
+  caching_allocator.reset(nullptr);
+}
+
+TEST_F(ScaleAllocatorTest, expandable_memory_allocator_recycle) {
+  size_t alloc_size = 15U * 1024U * 1024U;
+  auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
+  auto scalable_allocator = caching_allocator->GetScalableAllocator();
+
+  auto span1 = caching_allocator->Malloc(alloc_size);
+  ASSERT_NE(span1, nullptr);
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 16U * 1024U * 1024U);
+  auto span2 = caching_allocator->Malloc(alloc_size);
+  ASSERT_NE(span2, nullptr);
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 30U * 1024U * 1024U);
+  auto addr2 = span2->GetAddr();
+  span1->Free();
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 30U * 1024U * 1024U);
+  scalable_allocator->Recycle();
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 16U * 1024U * 1024U);
+  span2->Free();
+  auto span3 = caching_allocator->Malloc(alloc_size * 2);
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 30U * 1024U * 1024U);
+  auto addr3 = span3->GetAddr();
+  ASSERT_EQ(addr2, addr3);
+  span3->Free();
+  scalable_allocator->Recycle();
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 0);
+  caching_allocator.reset(nullptr);
+  std::map<std::string, std::string> graph_options;
+  graph_options[ge::STATIC_MEMORY_POLICY] = "";
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+}
+
+TEST_F(ScaleAllocatorTest, expandable_memory_allocator_merge_ref_count_test) {
+  std::map<std::string, std::string> graph_options;
+  graph_options[ge::STATIC_MEMORY_POLICY] = "3";
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+  size_t alloc_size = 1024U * 1024U;
+  auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
+  auto scalable_allocator = caching_allocator->GetScalableAllocator();
+
+  auto span1 = caching_allocator->Malloc(alloc_size);
+  ASSERT_NE(span1, nullptr);
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 2U * 1024U * 1024U);
+  auto span2 = caching_allocator->Malloc(alloc_size);
+  ASSERT_NE(span2, nullptr);
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 2U * 1024U * 1024U);
+  auto span3 = caching_allocator->Malloc(alloc_size);
+  ASSERT_NE(span3, nullptr);
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 4U * 1024U * 1024U);
+  auto span4 = caching_allocator->Malloc(alloc_size);
+  ASSERT_NE(span4, nullptr);
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 4U * 1024U * 1024U);
+  span3->Free();
+  span2->Free();
+
+  scalable_allocator->Recycle();
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 4U * 1024U * 1024U);
+  span1->Free();
+  span4->Free();
+  scalable_allocator->Recycle();
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 0U);
+
+  span4->Free();
+  caching_allocator.reset(nullptr);
+}
+
+TEST_F(ScaleAllocatorTest, expandable_memory_allocator_reuse_ref_count_test) {
+  std::map<std::string, std::string> graph_options;
+  graph_options[ge::STATIC_MEMORY_POLICY] = "3";
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+  size_t alloc_size = 1024U * 1024U;
+  auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
+  auto scalable_allocator = caching_allocator->GetScalableAllocator();
+
+  auto span1 = caching_allocator->Malloc(alloc_size);
+  ASSERT_NE(span1, nullptr);
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 2U * 1024U * 1024U);
+  auto span2 = caching_allocator->Malloc(alloc_size);
+  ASSERT_NE(span2, nullptr);
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 2U * 1024U * 1024U);
+  span1->Free();
+  auto span3 = caching_allocator->Malloc(alloc_size);
+  ASSERT_NE(span3, nullptr);
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 2U * 1024U * 1024U);
+  span3->Free();
+
+  auto span4 = caching_allocator->Malloc(alloc_size);
+  ASSERT_NE(span4, nullptr);
+  span4->Free();
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 2U * 1024U * 1024U);
+  scalable_allocator->Recycle();
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 2U * 1024U * 1024U);
+
+  span2->Free();
+  scalable_allocator->Recycle();
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 0U);
+  caching_allocator.reset(nullptr);
+}
+
+TEST_F(ScaleAllocatorTest, expandable_memory_allocator_fail) {
+  class MockRuntime : public ge::RuntimeStub {
+   public:
+    rtError_t rtMallocPhysical(rtDrvMemHandle_t** handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags) {
+      static size_t cnt = 0U;
+      ++cnt;
+      if (cnt >= 3U) {
+        return -1;
+      }
+      return 0;
+    }
+  };
+  auto mock_runtime = std::make_shared<MockRuntime>();
+  ge::RuntimeStub::SetInstance(mock_runtime);
+  std::map<std::string, std::string> graph_options;
+  graph_options[ge::STATIC_MEMORY_POLICY] = "3";
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+  size_t alloc_size = 10U * 2U * 1024U * 1024U;
+  auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
+  auto scalable_allocator = caching_allocator->GetScalableAllocator();
+
+  auto span1 = caching_allocator->Malloc(alloc_size);
+  ASSERT_EQ(span1, nullptr);
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 0U);
+
+  scalable_allocator->Recycle();
+  ASSERT_EQ(scalable_allocator->device_allocator_.GetOccupiedSize(), 0U);
+  caching_allocator.reset(nullptr);
+  ge::RuntimeStub::Reset();
+}

@@ -1,0 +1,97 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "platform_info_util.h"
+
+#include "runtime/rt.h"
+#include "common/debug/log.h"
+#include "platform/platform_info.h"
+#include "graph/ge_context.h"
+#include "framework/common/helper/model_helper.h"
+
+namespace ge {
+namespace {
+const std::string kJitCompileTrue = "1";
+constexpr uint32_t kSocVersionLen = 50U;
+constexpr const char_t* kHardwareInfo = "ge.hardwareInfo";
+constexpr const char_t* kMemorySizeName = "memory_size";
+constexpr size_t kNameValueLen = 2U;
+}
+
+// runtime/data/platform_config配置了jit_compile默认值，通过platform公共接口获取
+std::string PlatformInfoUtil::GetJitCompileDefaultValue() {
+  std::string default_value = kJitCompileTrue;
+  char_t version[kSocVersionLen] = {};
+  if (rtGetSocVersion(version, kSocVersionLen) != RT_ERROR_NONE) {
+    GELOGE(FAILED, "[Get][SocVersion]rtGetSocVersion failed.");
+    return default_value;
+  }
+
+  if (fe::PlatformInfoManager::GeInstance().InitializePlatformInfo() != 0U) {
+    GELOGE(FAILED, "Initialize platform info failed.");
+    return default_value;
+  }
+
+  const std::string soc_version(version);
+  fe::OptionalInfo optional_info;
+  fe::PlatformInfo platform_info;
+  if (fe::PlatformInfoManager::GeInstance().GetPlatformInfo(soc_version, platform_info, optional_info) != 0U) {
+    GELOGE(FAILED, "Unable to get platform info.");
+    return default_value;
+  }
+  default_value = platform_info.software_spec.jit_compile_default_value ? "1" : "0";
+  GELOGD("soc_version: %s, jit_compile_default_value: %s", version, default_value.c_str());
+  return default_value;
+}
+
+size_t PlatformInfoUtil::GetMemorySize() {
+  std::string option_value;
+  if (GetContext().GetOption(EVALUATE_GRAPH_RESOURCE_MODE, option_value) == GRAPH_SUCCESS) {
+    // 1: graph resource evaluation
+    GELOGI("EvaluateGraphResourceMode is %s", option_value.c_str());
+    if (option_value == "1") {
+      return std::numeric_limits<size_t>::max();
+    }
+  }
+
+  size_t total_mem_size = 0U;
+  std::string soc_version;
+  (void)ge::GetContext().GetOption(ge::SOC_VERSION, soc_version);
+
+  std::string hard_ware_info_str;
+  (void)ge::GetContext().GetOption(kHardwareInfo, hard_ware_info_str);
+  GELOGI("Get from %s is %s.", kHardwareInfo, hard_ware_info_str.c_str());
+
+  std::vector<std::string> hard_ware_infos = StringUtils::Split(hard_ware_info_str, ';');
+  for (const auto &hard_ware_info : hard_ware_infos) {
+    std::vector<std::string> name_value = StringUtils::Split(hard_ware_info, ':');
+    if ((name_value.size() == kNameValueLen) && (name_value[0] == kMemorySizeName)) {
+      total_mem_size = static_cast<size_t>(std::atoll(name_value[1].c_str()));
+      GELOGI("Get from %s platform %s memory size is %zu.", kHardwareInfo, soc_version.c_str(), total_mem_size);
+      break;
+    }
+  }
+
+  if (total_mem_size == 0U) {
+    fe::PlatformInfo plat_form_info;
+    fe::OptionalInfo optional_info;
+    plat_form_info.soc_info.memory_size = 0U;
+    if (fe::PlatformInfoManager::GeInstance().GetPlatformInfo(soc_version, plat_form_info, optional_info) == 0U) {
+      total_mem_size = static_cast<size_t>(plat_form_info.soc_info.memory_size);
+    }
+    GELOGI("Get from PlatformInfo platform %s memory size is %zu.", soc_version.c_str(), total_mem_size);
+  }
+
+  if (total_mem_size == 0U) {
+    total_mem_size = std::numeric_limits<size_t>::max();
+  }
+  GELOGI("Final platform %s memory size is %zu.", soc_version.c_str(), total_mem_size);
+  return total_mem_size;
+}
+} // namespace ge

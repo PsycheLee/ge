@@ -1,0 +1,30 @@
+{
+  "Switch":{
+    "GraphFusion":{
+      "FeOptimizeOriginalGraphOpJudgeAndFormatDtypeSetter": "off",
+      "FeOpJudge": "off",
+      "FeDistHeavyFormat": "off",
+      "FeUpdateAxis": "off"
+    },
+    "UBFusion":{
+    }
+  },
+  "Priority":{
+    "GraphFusion":{
+      "Top":{
+      },
+      "Main":{
+      },
+      "Down":{
+      }
+    },
+    "UBFusion":{
+      "Top":{
+      },
+      "Main":{
+      },
+      "Down":{
+      }
+    }
+  }
+}

@@ -1,0 +1,52 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include <gtest/gtest.h>
+
+#include "macro_utils/dt_public_scope.h"
+#include "graph/load/model_manager/task_info/notify_record_task_info.h"
+#include "graph/load/model_manager/davinci_model.h"
+#include "ut/ge/ffts_plus_proto_tools.h"
+
+using namespace std;
+
+namespace ge {
+class UtestNotifyRecordTask : public testing::Test {
+ protected:
+  void SetUp() {}
+
+  void TearDown() {}
+};
+
+// test Init_NotifyRecordTaskInfo
+TEST_F(UtestNotifyRecordTask, init_and_distribute_notify_record_task_info) {
+  domi::TaskDef task_def;
+  task_def.set_stream_id(0);
+  task_def.set_notify_id(0);
+
+  DavinciModel model(0, nullptr);
+  rtStream_t stream = nullptr;
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
+  model.stream_list_ = { stream };
+
+  rtNotify_t notify = nullptr;
+  rtNotifyCreate(0, &notify);
+  model.notify_list_ = { notify };
+
+  model.op_list_[0] = CreateOpDesc("op_name", "op_type");
+
+  NotifyRecordTaskInfo task_info;
+  EXPECT_EQ(task_info.Init(task_def, &model), SUCCESS);
+  EXPECT_EQ(task_info.davinci_model_->GetOpByIndex(task_info.op_index_)->GetName(), "op_name");
+
+  EXPECT_EQ(task_info.Distribute(), SUCCESS);
+}
+
+}  // namespace ge

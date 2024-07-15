@@ -1,0 +1,141 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include <unordered_set>
+#include "platform_info.h"
+
+namespace {
+constexpr const char *kInvlaidSocVersion = "invalid_version";
+}
+
+fe::PlatformInfoManager& fe::PlatformInfoManager::Instance() {
+  static fe::PlatformInfoManager pf;
+  return pf;
+}
+
+#ifndef ONLY_COMPILE_OPEN_SRC
+fe::PlatformInfoManager& fe::PlatformInfoManager::GeInstance() {
+  static fe::PlatformInfoManager pf;
+  return pf;
+}
+#endif
+
+uint32_t fe::PlatformInfoManager::InitializePlatformInfo() {
+  return 0U;
+}
+
+uint32_t fe::PlatformInfoManager::GetPlatformInstanceByDevice(const uint32_t &device_id,
+                                                              PlatFormInfos &platform_infos) {
+  return 0U;
+}
+
+uint32_t fe::PlatformInfoManager::GetPlatformInfo(const std::string SoCVersion,
+                                                  PlatformInfo &platform_info,
+                                                  OptionalInfo &opti_compilation_info) {
+  static std::unordered_set<std::string> socSet{"Ascend910B1", "Ascend910B2",
+                                                "Ascend910B3", "Ascend910B4"};
+  const bool jit_compile = (socSet.find(SoCVersion) != socSet.cend()) ? false : true;
+  platform_info.soc_info.ai_core_cnt = 32;
+  platform_info.software_spec.jit_compile_default_value = jit_compile;
+  return 0U;
+}
+
+uint32_t fe::PlatformInfoManager::GetPlatformInfoWithOutSocVersion(fe::PlatformInfo&, fe::OptionalInfo&) {
+  return 0U;
+}
+
+uint32_t fe::PlatformInfoManager::GetPlatformInfoWithOutSocVersion(fe::PlatFormInfos&, fe::OptionalInfos&) {
+  return 0U;
+}
+
+fe::PlatformInfoManager::PlatformInfoManager() {}
+fe::PlatformInfoManager::~PlatformInfoManager() {}
+
+uint32_t fe::PlatformInfoManager::GetPlatformInfos(const std::string SoCVersion, fe::PlatFormInfos&, fe::OptionalInfos&) {
+  if (SoCVersion == kInvlaidSocVersion) {
+    return 1U;
+  }
+  return 0U;
+}
+
+uint32_t fe::PlatformInfoManager::UpdatePlatformInfos(fe::PlatFormInfos&) {
+  return 0U;
+}
+
+uint32_t fe::PlatformInfoManager::UpdatePlatformInfos(const std::string &soc_version, fe::PlatFormInfos&) {
+  return 0U;
+}
+
+uint32_t fe::PlatformInfoManager::UpdateRuntimePlatformInfosByDevice(
+    const uint32_t &device_id, fe::PlatFormInfos &platform_infos) {
+  return 0U;
+}
+
+uint32_t fe::PlatformInfoManager::InitRuntimePlatformInfos(const string &soc_version) {
+  return 0U;
+}
+
+uint32_t fe::PlatformInfoManager::GetRuntimePlatformInfosByDevice(
+    const uint32_t &device_id, fe::PlatFormInfos &platform_infos) {
+  return 0U;
+}
+
+
+void fe::PlatformInfoManager::SetOptionalCompilationInfo(fe::OptionalInfos&) {}
+
+uint32_t fe::PlatFormInfos::GetCoreNum() const {
+  return 8U;
+}
+
+void fe::PlatFormInfos::SetCoreNumByCoreType(const std::string &core_type) {
+  core_num_ = 15U;
+  return;
+}
+
+std::string fe::PlatFormInfos::SaveToBuffer() {
+  return "";
+}
+
+bool fe::PlatFormInfos::GetPlatformRes(std::string const&, std::string const&, std::string &) {
+  return true;
+}
+
+bool fe::PlatFormInfos::GetPlatformRes(std::string const&, std::map<std::string, std::string, std::less<std::string>,
+                                       std::allocator<std::pair<std::string const, std::string> > >&) {
+  return true;
+}
+
+void fe::PlatFormInfos::SetPlatformRes(std::string const&, std::map<std::string, std::string, std::less<std::string>,
+                                       std::allocator<std::pair<std::string const, std::string> > >&) {
+}
+
+bool fe::PlatFormInfos::GetPlatformResWithLock(std::string const&,
+                                               std::map<std::string, std::string, std::less<std::string>,
+                                               std::allocator<std::pair<std::string const, std::string> > >&) {
+  return true;
+}
+
+bool fe::PlatFormInfos::GetPlatformResWithLock(const string &label, const string &key, string &val) {
+  val = "0";
+  return true;
+}
+
+void fe::PlatFormInfos::SetPlatformResWithLock(std::string const&,
+                                               std::map<std::string, std::string, std::less<std::string>,
+                                               std::allocator<std::pair<std::string const, std::string> > >&) {
+}
+
+uint32_t fe::PlatFormInfos::GetCoreNumWithLock() const {
+  return 8U;
+}
+
+void fe::OptionalInfos::SetSocVersion(std::string) {
+}
+
+void fe::OptionalInfos::SetAICoreNum(unsigned int) {}

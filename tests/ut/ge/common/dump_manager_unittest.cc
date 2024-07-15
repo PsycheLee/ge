@@ -1,0 +1,421 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include <gtest/gtest.h>
+
+#include "macro_utils/dt_public_scope.h"
+#include "common/dump/dump_manager.h"
+#include "common/debug/log.h"
+#include "common/ge_inner_error_codes.h"
+#include "framework/runtime/subscriber/global_dumper.h"
+#include "macro_utils/dt_public_unscope.h"
+#include "ge_local_context.h"
+#include "depends/profiler/src/dump_stub.h"
+#include "session/inner_session.h"
+
+namespace ge {
+namespace {
+Status LoadTask(const DumpProperties &dump_properties) {
+  return ge::SUCCESS;
+}
+
+Status UnloadTask(const DumpProperties &dump_properties) {
+  return ge::SUCCESS;
+}
+}  // namespace
+
+class UTEST_dump_manager : public testing::Test {
+ protected:
+  void SetUp() {}
+  void TearDown() {}
+};
+ TEST_F(UTEST_dump_manager, is_dump_open_success) {
+   DumpConfig dump_config;
+   dump_config.dump_path = "/test";
+   dump_config.dump_mode = "all";
+   dump_config.dump_status = "on";
+   dump_config.dump_op_switch = "on";
+   (void)DumpManager::GetInstance().SetDumpConf(dump_config);
+   const auto dump = DumpManager::GetInstance().GetDumpProperties(0);
+   bool result = dump.IsDumpOpen();
+   EXPECT_EQ(result, true);
+   DumpManager::GetInstance().RemoveDumpProperties(0);
+ }
+
+ TEST_F(UTEST_dump_manager, is_dump_op_success) {
+   DumpConfig dump_config;
+   dump_config.dump_path = "/test";
+   dump_config.dump_mode = "all";
+   dump_config.dump_status = "off";
+   auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+   EXPECT_EQ(ret, ge::SUCCESS);
+ }
+
+TEST_F(UTEST_dump_manager, is_dump_single_op_close_success) {
+   DumpConfig dump_config;
+   dump_config.dump_path = "/test";
+   dump_config.dump_mode = "all";
+   dump_config.dump_status = "on";
+   dump_config.dump_op_switch = "off";
+   auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+   EXPECT_EQ(ret, ge::PARAM_INVALID);
+ }
+
+ TEST_F(UTEST_dump_manager, dump_status_empty) {
+   DumpConfig dump_config;
+   dump_config.dump_path = "/test";
+   dump_config.dump_mode = "all";
+   dump_config.dump_op_switch = "off";
+   auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+   EXPECT_EQ(ret, ge::SUCCESS);
+ }
+
+ // dump_debug and debug_status are on
+  TEST_F(UTEST_dump_manager, dump_op_debug_on) {
+    DumpConfig dump_config;
+    dump_config.dump_debug = "on";
+    dump_config.dump_status = "on";
+    auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+    EXPECT_EQ(ret, ge::SUCCESS);
+  }
+
+  // just dump_status is on
+  TEST_F(UTEST_dump_manager, dump_status_without_dump_list) {
+    DumpConfig dump_config;
+    dump_config.dump_status = "on";
+    auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+    EXPECT_EQ(ret, ge::PARAM_INVALID);
+  }
+
+  // dump_status is on with dump_list
+  TEST_F(UTEST_dump_manager, dump_status_with_dump_list) {
+    DumpConfig dump_config;
+    dump_config.dump_status = "on";
+    ModelDumpConfig dump_list;
+    dump_list.model_name = "test";
+    dump_list.layers.push_back("first");
+    dump_config.dump_list.push_back(dump_list);
+    auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+    EXPECT_EQ(ret, ge::PARAM_INVALID);
+  }
+
+ TEST_F(UTEST_dump_manager, add_dump_properties_success) {
+   DumpProperties dump_properties;
+   EXPECT_EQ(dump_properties.IsNeedDumpPath(), true);
+   DumpManager::GetInstance().AddDumpProperties(0, dump_properties);
+   auto dump = DumpManager::GetInstance().GetDumpProperties(0);
+   std::map<uint64_t, DumpProperties> dumpPropertiesMap;
+   dumpPropertiesMap = DumpManager::GetInstance().GetDumpPropertiesMap();
+   DumpManager::GetInstance().RemoveDumpProperties(0);
+ }
+
+ TEST_F(UTEST_dump_manager, not_need_do_dump) {
+   DumpConfig dump_config;
+   dump_config.dump_status = "off";
+   dump_config.dump_debug = "off";
+   DumpProperties dump_properties;
+   bool ret = DumpManager::GetInstance().NeedDoDump(dump_config, dump_properties);
+   EXPECT_EQ(ret, false);
+ }
+
+TEST_F(UTEST_dump_manager, get_cfg_from_option) {
+  DumpConfig dump_config;
+  std::map<std::string, std::string> options;
+  options[OPTION_EXEC_ENABLE_DUMP] = "1";
+  options[OPTION_EXEC_DUMP_MODE] = "all";
+  bool ret = DumpManager::GetInstance().GetCfgFromOption(options, dump_config);
+  EXPECT_EQ(ret, true);
+  EXPECT_EQ(dump_config.dump_status, "device_on");
+  EXPECT_EQ(dump_config.dump_mode, "all");
+}
+
+TEST_F(UTEST_dump_manager, EnableExceptionDump_Ok_ByDumpConfig) {
+  DumpConfig dump_config;
+  dump_config.dump_exception = "1";
+  DumpManager::GetInstance().SetL0ExceptionDump(dump_config);
+  EXPECT_TRUE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump));
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+}
+
+TEST_F(UTEST_dump_manager, EnableLiteException_Ok_ByDumpConfig) {
+  DumpConfig dump_config;
+  dump_config.dump_exception = "2";
+  DumpManager::GetInstance().SetL0ExceptionDump(dump_config);
+  EXPECT_TRUE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump));
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+}
+
+TEST_F(UTEST_dump_manager, test_is_exception_dump_open_log) {
+  const char_t *const kEnvRecordPath = "NPU_COLLECT_PATH";
+  DumpConfig dump_config;
+  dump_config.dump_status = "on";
+  char_t npu_collect_path[MMPA_MAX_PATH] = "valid_path";
+  mmSetEnv(kEnvRecordPath, &npu_collect_path[0U], MMPA_MAX_PATH);
+  EXPECT_EQ(DumpManager::GetInstance().SetDumpConf(dump_config), ge::PARAM_INVALID);
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  unsetenv(kEnvRecordPath);
+}
+
+TEST_F(UTEST_dump_manager, EnableDumpAgain_WithRegisFunc_OK) {
+  DumpConfig dump_config;
+  dump_config.dump_path = "/test";
+  dump_config.dump_mode = "all";
+  dump_config.dump_status = "on";
+  dump_config.dump_op_switch = "on";
+  auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  DumpManager::GetInstance().RegisterCallBackFunc("Load", LoadTask);
+  DumpManager::GetInstance().RegisterCallBackFunc("Unload", UnloadTask);
+  ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  DumpManager::GetInstance().RemoveDumpProperties(0);
+}
+
+TEST_F(UTEST_dump_manager, SetDumpOffAfterOn_WithRegisFunc_OK) {
+  DumpConfig dump_config;
+  dump_config.dump_path = "/test";
+  dump_config.dump_mode = "all";
+  dump_config.dump_status = "on";
+  dump_config.dump_op_switch = "on";
+  auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  DumpManager::GetInstance().RegisterCallBackFunc("Load", LoadTask);
+  DumpManager::GetInstance().RegisterCallBackFunc("Unload", UnloadTask);
+  ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  dump_config.dump_status = "off";
+  dump_config.dump_debug = "off";
+  ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  DumpManager::GetInstance().RemoveDumpProperties(0);
+}
+
+TEST_F(UTEST_dump_manager, dump_open_by_both_acl_and_options) {
+  DumpConfig dump_config;
+  dump_config.dump_path = "/test";
+  dump_config.dump_mode = "all";
+  dump_config.dump_status = "on";
+  dump_config.dump_op_switch = "on";
+  auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  auto dump = DumpManager::GetInstance().GetDumpProperties(1);
+  EXPECT_EQ(dump.GetDumpMode(), "all");
+
+  DumpProperties dp;
+  std::map<std::string, std::string> options {{OPTION_EXEC_ENABLE_DUMP, "1"},
+                                              {OPTION_EXEC_DUMP_PATH, "/tmp/"},
+                                              {OPTION_EXEC_DUMP_MODE, "input"},
+                                              {OPTION_EXEC_DUMP_DATA, "tegnsor"},
+                                              {OPTION_EXEC_DUMP_LAYER, "Conv2D"}};
+  GetThreadLocalContext().SetGlobalOption(options);
+  std::map<std::string, std::string> option = {};
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, option);
+  Status st = dp.InitByOptions();
+  EXPECT_EQ(st, SUCCESS);
+  inner_session.AddDumpProperties(dp);
+  dump = DumpManager::GetInstance().GetDumpProperties(1);
+  EXPECT_EQ(dump.GetDumpMode(), "input");
+  EXPECT_EQ(DumpManager::GetInstance().CheckIfAclDumpSet(), false);
+
+  dump_config.dump_path = "/test1/";
+  ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  dump = DumpManager::GetInstance().GetDumpProperties(1);
+  EXPECT_EQ(dump.GetDumpMode(), "all");
+  DumpManager::GetInstance().RemoveDumpProperties(1);
+}
+
+TEST_F(UTEST_dump_manager, acl_off_and_option_on_and_acl_off) {
+  DumpConfig dump_config;
+  dump_config.dump_status = "off";
+  dump_config.dump_debug = "off";
+  auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  auto dump = DumpManager::GetInstance().GetDumpProperties(0);
+  EXPECT_EQ(dump.IsDumpOpen(), false);
+
+  DumpProperties dp;
+  std::map<std::string, std::string> options {{OPTION_EXEC_ENABLE_DUMP, "1"},
+                                              {OPTION_EXEC_DUMP_PATH, "/tmp/"},
+                                              {OPTION_EXEC_DUMP_MODE, "all"},
+                                              {OPTION_EXEC_DUMP_DATA, "tegnsor"},
+                                              {OPTION_EXEC_DUMP_LAYER, "Conv2D"}};
+  GetThreadLocalContext().SetGlobalOption(options);
+  Status st = dp.InitByOptions();
+  EXPECT_EQ(st, SUCCESS);
+  std::map<std::string, std::string> option = {};
+  uint64_t session_id = 0;
+  InnerSession inner_session(session_id, option);
+  inner_session.AddDumpProperties(dp);
+  dump = DumpManager::GetInstance().GetDumpProperties(0);
+  EXPECT_EQ(dump.IsDumpOpen(), true);
+  EXPECT_EQ(dump.GetDumpMode(), "all");
+
+  dump_config.dump_status = "off";
+  dump_config.dump_debug = "off";
+  ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  dump = DumpManager::GetInstance().GetDumpProperties(0);
+  EXPECT_EQ(dump.IsDumpOpen(), false);
+  DumpManager::GetInstance().RemoveDumpProperties(0);
+}
+
+TEST_F(UTEST_dump_manager, acl_on_and_option_off_and_acl_on) {
+  DumpConfig dump_config;
+  dump_config.dump_path = "/test";
+  dump_config.dump_mode = "all";
+  dump_config.dump_status = "on";
+  dump_config.dump_op_switch = "on";
+  auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  auto dump = DumpManager::GetInstance().GetDumpProperties(0);
+  EXPECT_EQ(dump.IsDumpOpen(), true);
+
+  DumpProperties dp;
+  std::map<std::string, std::string> options {{OPTION_EXEC_ENABLE_DUMP, "0"}};
+  GetThreadLocalContext().SetGlobalOption(options);
+  Status st = dp.InitByOptions();
+  EXPECT_EQ(st, SUCCESS);
+  std::map<std::string, std::string> option = {};
+  uint64_t session_id = 0;
+  InnerSession inner_session(session_id, option);
+  inner_session.AddDumpProperties(dp);
+  dump = DumpManager::GetInstance().GetDumpProperties(0);
+  EXPECT_EQ(dump.IsDumpOpen(), false);
+
+  dump_config.dump_mode = "output";
+  ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  dump = DumpManager::GetInstance().GetDumpProperties(0);
+  EXPECT_EQ(dump.IsDumpOpen(), true);
+  EXPECT_EQ(dump.GetDumpMode(), "output");
+  DumpManager::GetInstance().RemoveDumpProperties(0);
+}
+
+TEST_F(UTEST_dump_manager, acl_on_and_option_none) {
+  DumpConfig dump_config;
+  dump_config.dump_path = "/test";
+  dump_config.dump_mode = "all";
+  dump_config.dump_status = "on";
+  dump_config.dump_op_switch = "on";
+  auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  auto dump = DumpManager::GetInstance().GetDumpProperties(0);
+  EXPECT_EQ(dump.IsDumpOpen(), true);
+
+  DumpProperties dp;
+  std::map<std::string, std::string> options {};
+  GetThreadLocalContext().SetGlobalOption(options);
+  Status st = dp.InitByOptions();
+  EXPECT_EQ(st, SUCCESS);
+  std::map<std::string, std::string> option = {};
+  uint64_t session_id = 0;
+  InnerSession inner_session(session_id, option);
+  inner_session.AddDumpProperties(dp);
+  dump = DumpManager::GetInstance().GetDumpProperties(0);
+  EXPECT_EQ(dump.IsDumpOpen(), true);
+  DumpManager::GetInstance().RemoveDumpProperties(0);
+}
+
+TEST_F(UTEST_dump_manager, acl_on_and_option_overflow_on) {
+  DumpConfig dump_config;
+  dump_config.dump_path = "/test";
+  dump_config.dump_mode = "all";
+  dump_config.dump_status = "on";
+  dump_config.dump_op_switch = "on";
+  auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  auto dump = DumpManager::GetInstance().GetDumpProperties(0);
+  EXPECT_EQ(dump.IsDumpOpen(), true);
+
+  DumpProperties dp;
+  std::map<std::string, std::string> options {{OPTION_EXEC_ENABLE_DUMP_DEBUG, "1"},
+                                              {OPTION_EXEC_DUMP_PATH, "/tmp/"},
+                                              {OPTION_EXEC_DUMP_DEBUG_MODE, "aicore_overflow"}};
+  GetThreadLocalContext().SetGlobalOption(options);
+  Status st = dp.InitByOptions();
+  EXPECT_EQ(st, SUCCESS);
+  std::map<std::string, std::string> option = {};
+  uint64_t session_id = 0;
+  InnerSession inner_session(session_id, option);
+  inner_session.AddDumpProperties(dp);
+  dump = DumpManager::GetInstance().GetDumpProperties(0);
+  EXPECT_EQ(dump.IsDumpOpen(), false);
+  DumpManager::GetInstance().RemoveDumpProperties(0);
+}
+
+TEST_F(UTEST_dump_manager, dump_data_valid) {
+   DumpConfig dump_config;
+   dump_config.dump_path = "/test";
+   dump_config.dump_mode = "all";
+   dump_config.dump_status = "on";
+   dump_config.dump_data = "stats";
+   auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+   EXPECT_EQ(ret, ge::SUCCESS);
+}
+
+TEST_F(UTEST_dump_manager, dump_data_invalid) {
+   DumpConfig dump_config;
+   dump_config.dump_path = "/test";
+   dump_config.dump_mode = "all";
+   dump_config.dump_status = "on";
+   dump_config.dump_data = "test";
+   auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+   EXPECT_EQ(ret, ge::PARAM_INVALID);
+}
+
+// dump specified op without model_name
+TEST_F(UTEST_dump_manager, dump_specified_op_without_model_name) {
+  DumpConfig dump_config;
+  DumpProperties dump_properties;
+  dump_config.dump_status = "on";
+  ModelDumpConfig dump_list;
+  dump_list.layers.push_back("first");
+  dump_config.dump_list.push_back(dump_list);
+  auto ret = DumpManager::GetInstance().SetNormalDumpConf(dump_config, dump_properties);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  EXPECT_TRUE(dump_properties.IsLayerNeedDump("model_test", "om_test", "first"));
+}
+
+TEST_F(UTEST_dump_manager, dump_op_debug_on_and_set_op_switch) {
+  DumpConfig dump_config;
+  dump_config.dump_debug = "on";
+  dump_config.dump_status = "on";
+  auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  EXPECT_EQ(DumpManager::GetInstance().GetDumpProperties(0).IsSingleOpNeedDump(), false);
+  DumpManager::GetInstance().SetDumpOpSwitch(0, "on");
+  EXPECT_EQ(DumpManager::GetInstance().GetDumpProperties(0).IsSingleOpNeedDump(), true);
+
+  DumpProperties dp;
+  std::map<std::string, std::string> options {{OPTION_EXEC_ENABLE_DUMP_DEBUG, "1"},
+                                              {OPTION_EXEC_DUMP_PATH, "/tmp/"},
+                                              {OPTION_EXEC_DUMP_DEBUG_MODE, "aicore_overflow"}};
+  GetThreadLocalContext().SetGlobalOption(options);
+  Status st = dp.InitByOptions();
+  EXPECT_EQ(st, SUCCESS);
+  std::map<std::string, std::string> option = {};
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, option);
+  inner_session.AddDumpProperties(dp);
+  EXPECT_EQ(DumpManager::GetInstance().GetDumpProperties(1).IsSingleOpNeedDump(), false);
+  DumpManager::GetInstance().SetDumpOpSwitch(1, "on");
+  EXPECT_EQ(DumpManager::GetInstance().GetDumpProperties(1).IsSingleOpNeedDump(), true);
+}
+
+TEST_F(UTEST_dump_manager, dump_op_debug_enable) {
+    DumpConfig dump_config;
+    dump_config.dump_debug = "on";
+    dump_config.dump_path = "/test";
+    auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+    EXPECT_EQ(ret, ge::SUCCESS);
+  }
+}  // namespace ge

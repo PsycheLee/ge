@@ -1,0 +1,322 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "ffts_update_kernel.h"
+#include "register/ffts_plus_task_update.h"
+#include "register/ffts_node_calculater_registry.h"
+#include "kernel/kernel_log.h"
+#include "exe_graph/runtime/gert_tensor_data.h"
+#include "register/op_tiling.h"
+#include "graph/ge_error_codes.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/utils/tensor_utils.h"
+#include "register/kernel_registry_impl.h"
+#include "common/checker.h"
+#include "common/sgt_slice_type.h"
+#include "runtime/rt_ffts_plus_define.h"
+#include "runtime/rt_ffts_plus.h"
+#include "engine/aicore/fe_rt2_common.h"
+#include "engine/ffts_plus/converter/ffts_plus_proto_transfer.h"
+#include "engine/ffts_plus/converter/ffts_plus_common.h"
+namespace gert {
+namespace kernel {
+inline void UpdateStartCtx(KernelContext *context, rtFftsPlusComCtx_t *comCtx, uint32_t slice_num, uint32_t window_size)
+{
+  (void)context;
+  rtFftsPlusAtStartCtx_t *ctx = reinterpret_cast<rtFftsPlusAtStartCtx_t*>(comCtx);
+  ctx->threadDim = slice_num;
+  ctx->threadWindowSize = window_size;
+  return;
+}
+
+inline void UpdateLabelCtx(KernelContext *context, rtFftsPlusComCtx_t *comCtx, uint32_t slice_num,
+                           uint32_t window_size, int32_t idx)
+{
+  (void)context;
+  rtFftsPlusLabelCtx_t *ctx = reinterpret_cast<rtFftsPlusLabelCtx_t*>(comCtx);
+  if (idx == 0) {
+    ctx->successorNum = window_size;
+    return;
+  }
+  ctx->predCnt = slice_num;
+  ctx->predCntInit = slice_num;
+  return;
+}
+
+enum class UpdateComKey {
+  CTX_ID = 0,
+  THREAD_DIM = 1,
+  WINDOW_SIZE = 2,
+  TASK_INFO = 3,
+  kNUM
+};
+
+ge::graphStatus FftsUpdateCommonCtx(KernelContext *context)
+{
+  auto ctx_ids = context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(UpdateComKey::CTX_ID));
+  FE_ASSERT_NOTNULL(ctx_ids);
+  auto slice_num = context->GetInputValue<uint32_t>(static_cast<size_t>(UpdateComKey::THREAD_DIM));
+  auto window_size = context->GetInputValue<uint32_t>(static_cast<size_t>(UpdateComKey::WINDOW_SIZE));
+  auto task_info = context->GetInputValue<rtFftsPlusTaskInfo_t*>(static_cast<size_t>(UpdateComKey::TASK_INFO));
+  FE_ASSERT_NOTNULL(task_info);
+  FE_ASSERT_NOTNULL(task_info->descBuf);
+  FE_ASSERT_NOTNULL(task_info->fftsPlusSqe);
+  KLOGD("Update context num is %zu, thread:%u, window:%u.", ctx_ids->GetSize(), slice_num, window_size);
+  auto ctx_ids_data = reinterpret_cast<const int32_t*>(ctx_ids->GetData());
+  void *ctx_buf = const_cast<void*>(task_info->descBuf);
+  rtFftsPlusComCtx_t *context_head = reinterpret_cast<rtFftsPlusComCtx_t*>(ctx_buf);
+  rtFftsPlusComCtx_t *ctx_tmp = nullptr;
+  uint16_t total_num = task_info->fftsPlusSqe->totalContextNum;
+  const size_t ctx_num = ctx_ids->GetSize();
+  for (size_t i = 0U; i < ctx_num; ++i) {
+    if (static_cast<uint16_t>(ctx_ids_data[i]) >= total_num) {
+      GELOGE(ge::FAILED, "Context[%d] over total num[%u].", ctx_ids_data[i], total_num);
+      return ge::GRAPH_FAILED;
+    }
+    ctx_tmp = context_head + ctx_ids_data[i];
+    if (ctx_tmp == nullptr) {
+      KLOGE("Context is nullptr.");
+      return ge::GRAPH_FAILED;
+    }
+    KLOGD("Update context id:%d type:%x", ctx_ids_data[i], ctx_tmp->contextType);
+    if (ctx_tmp->contextType == RT_CTX_TYPE_AT_START) {
+      UpdateStartCtx(context, ctx_tmp, slice_num, window_size);
+    } else if (ctx_tmp->contextType == RT_CTX_TYPE_LABEL) {
+      UpdateLabelCtx(context, ctx_tmp, slice_num, window_size, ctx_ids_data[i]);
+    }
+  }
+  return ge::GRAPH_SUCCESS;
+}
+REGISTER_KERNEL(FftsUpdateCommonCtx).RunFunc(FftsUpdateCommonCtx);
+
+ge::graphStatus FftsTaskInfoPreProc(KernelContext *context) {
+  auto task_data = context->GetInputValue<uint8_t*>(static_cast<size_t>(0));
+  FE_ASSERT_NOTNULL(task_data);
+  auto task_info_para = context->GetInputValue<NodeMemPara*>(static_cast<size_t>(1));
+  FE_ASSERT_NOTNULL(task_info_para);
+  const auto task_info_data = reinterpret_cast<const TransTaskInfo*>(task_data);
+  auto task_info = reinterpret_cast<TransTaskInfo*>(task_info_para->host_addr);
+  size_t head_len = sizeof(TransTaskInfo) + sizeof(rtFftsPlusSqe_t);
+  if (memcpy_s(task_info, task_info_para->size, task_info_data, head_len) != EOK) {
+    KLOGE("Copy task info data[%zu] to dst[%zu] failed.", head_len, task_info_para->size);
+    return ge::GRAPH_FAILED;
+  }
+  auto *const ffts_plus_sqe = ge::PtrToPtr<uint8_t, rtFftsPlusSqe_t>(task_info->args);
+  task_info->rt_task_info.fftsPlusSqe = ffts_plus_sqe;
+
+  // descBuf ptr addr need 128byte align
+  size_t buf_offset = task_info_data->offsets[static_cast<size_t>(InfoStType::kDescBuf)];
+  auto dev_task_info = reinterpret_cast<TransTaskInfo*>(task_info_para->dev_addr);
+  GELOGD("Base add host[%lx], dev[%lx].", task_info_para->host_addr, task_info_para->dev_addr);
+  GE_ASSERT_TRUE(buf_offset < (task_info_para->size - sizeof(TransTaskInfo)));
+  uintptr_t dev_buf_base = reinterpret_cast<uintptr_t>(&dev_task_info->args[buf_offset]);
+  uintptr_t align_base = AddrAlignBy128(dev_buf_base);
+  size_t new_offset = reinterpret_cast<uint8_t*>(align_base) - dev_task_info->args;
+  GE_ASSERT_TRUE(new_offset < (task_info_para->size - sizeof(TransTaskInfo)));
+  task_info->rt_task_info.descBuf = &task_info->args[new_offset];
+  const void* pre_data_base = &task_info_data->args[buf_offset];
+  size_t buf_len = task_info->rt_task_info.descBufLen;
+  size_t left_len = task_info_para->size - sizeof(TransTaskInfo) - new_offset;
+  GELOGD("Mem base:%lx, align_base:%lx, offset:%zu, new offset:%zu, buf_len[%zu], left len[%zu].",
+         dev_buf_base, align_base, buf_offset, new_offset, buf_len, left_len);
+  if (memcpy_s(const_cast<void*>(task_info->rt_task_info.descBuf), left_len, pre_data_base, buf_len) != EOK) {
+    KLOGE("Copy desc buf failed.");
+    return ge::GRAPH_FAILED;
+  }
+  task_info->offsets[static_cast<size_t>(InfoStType::kDescBuf)] = new_offset;
+  auto out_ret = context->GetOutput(0U);
+  FE_ASSERT_NOTNULL(out_ret);
+  out_ret->Set(&task_info->rt_task_info, nullptr);
+  return ge::GRAPH_SUCCESS;
+}
+REGISTER_KERNEL(FftsTaskInfoPreProc).RunFunc(FftsTaskInfoPreProc);
+
+ge::graphStatus NodeMemParaAssign(KernelContext *context) {
+  auto node_para = context->GetOutputPointer<NodeMemPara>(static_cast<size_t>(MemParaOutKey::NODE_PARA));
+  FE_ASSERT_NOTNULL(node_para);
+  auto mem_guard = context->GetOutputPointer<gert::ContinuousVector>(static_cast<size_t>(MemParaOutKey::MEM_GUARD));
+  FE_ASSERT_NOTNULL(mem_guard);
+  auto pre_para = context->GetInputPointer<MemPrePara>(static_cast<size_t>(MemParaInKey::PRE_PARA));
+  FE_ASSERT_NOTNULL(pre_para);
+  auto pre_data = context->GetInputValue<uint8_t*>(static_cast<size_t>(MemParaInKey::PRE_DATA));
+  auto dev_addr = context->GetInputValue<gert::GertTensorData *>(static_cast<size_t>(MemParaInKey::DEV_ADDR));
+  FE_ASSERT_NOTNULL(dev_addr);
+  auto host_addr = context->GetInputValue<gert::GertTensorData *>(static_cast<size_t>(MemParaInKey::HOST_ADDR));
+  FE_ASSERT_NOTNULL(host_addr);
+  void* dev_addr_base = dev_addr->GetAddr();
+  void* host_addr_base = host_addr->GetAddr();
+  node_para->dev_addr = static_cast<uint8_t*>(dev_addr_base) + pre_para->offset;
+  node_para->host_addr = static_cast<uint8_t*>(host_addr_base) + pre_para->offset;
+  node_para->size = pre_para->size;
+  auto guard_vec = reinterpret_cast<MemGuard*>(mem_guard->MutableData());
+  size_t cur_idx = mem_guard->GetSize();
+  cur_idx = (cur_idx == mem_guard->GetCapacity()) ? 0 : cur_idx;
+  if (mem_guard->SetSize(cur_idx + 1) != ge::GRAPH_SUCCESS) {
+    KLOGE("Resize mem guard size failed.");
+    return ge::GRAPH_FAILED;
+  }
+  guard_vec[cur_idx].guard_ptr = static_cast<uint8_t*>(host_addr_base) + pre_para->offset + pre_para->size;
+  guard_vec[cur_idx].guard_val = rand();
+  *reinterpret_cast<int64_t*>(guard_vec[cur_idx].guard_ptr) = guard_vec[cur_idx].guard_val;
+  GELOGD("Base addr:%lx, node addr base:%lx, size:%zu, offset:%zu, guard[%ld].", host_addr_base,
+         node_para->host_addr, node_para->size, pre_para->offset, guard_vec[cur_idx].guard_val);
+  if (pre_data && (pre_para->pre_size > 0)) {
+    if (memcpy_s(node_para->host_addr, node_para->size, pre_data, pre_para->pre_size) != EOK) {
+      KLOGE("Copy pre data failed.");
+      return ge::GRAPH_FAILED;
+    }
+  }
+  return ge::GRAPH_SUCCESS;
+}
+ge::graphStatus CreateNodeMemPara(const ge::FastNode *node, KernelContext *context) {
+  (void)node;
+  auto mem_para = context->GetOutput(0);
+  FE_ASSERT_NOTNULL(mem_para);
+  mem_para->SetWithDefaultDeleter(new (std::nothrow) NodeMemPara());
+  return ge::GRAPH_SUCCESS;
+}
+REGISTER_KERNEL(NodeMemParaAssign).RunFunc(NodeMemParaAssign).OutputsCreator(CreateNodeMemPara);
+
+ge::graphStatus FFTSTaskAndArgsCopy(KernelContext *context) {
+  auto need_launch = context->GetInputValue<uint32_t>(static_cast<size_t>(H2DInKey::LAUNCH_FLAG));
+  if (need_launch == 0U) {
+    GELOGD("No need to copy args to device.");
+    return ge::GRAPH_SUCCESS;
+  }
+  auto stream = context->GetInputValue<rtStream_t>(static_cast<size_t>(H2DInKey::STREAM_ID));
+  auto dev_addr = context->GetInputValue<gert::GertTensorData *>(static_cast<size_t>(H2DInKey::DEV_ADDR));
+  FE_ASSERT_NOTNULL(dev_addr);
+  auto host_addr = context->GetInputValue<gert::GertTensorData *>(static_cast<size_t>(H2DInKey::HOST_ADDR));
+  FE_ASSERT_NOTNULL(host_addr);
+  void* dev_addr_base = dev_addr->GetAddr();
+  void* host_addr_base = host_addr->GetAddr();
+  GELOGD("H2D{%lx}{%lx}{%zu}{%zu}.", dev_addr_base, host_addr_base, dev_addr->GetSize(), host_addr->GetSize());
+  GE_CHK_RT_RET(rtMemcpyAsync(dev_addr_base, dev_addr->GetSize(), host_addr_base,
+                              host_addr->GetSize(), RT_MEMCPY_HOST_TO_DEVICE_EX, stream));
+  return ge::GRAPH_SUCCESS;
+}
+std::vector<std::string> CheckMemGuard(const KernelContext *context) {
+  std::stringstream ss;
+  std::vector<std::string> msgs;
+  auto mem_guard = context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(H2DInKey::MEM_GUARD));
+  auto guard_vec = reinterpret_cast<const MemGuard*>(mem_guard->GetData());
+  for (size_t i = 0; i < mem_guard->GetSize(); ++i) {
+    auto guard = guard_vec[i];
+    auto cur_val = *static_cast<int64_t*>(guard.guard_ptr);
+    if (cur_val != guard.guard_val) {
+      GELOGW("Mem guard[%zu] val[%ld] not equal with real val[%ld].", i, guard.guard_val, cur_val);
+      ss << "FFTS memory may has over write with block index: " << i;
+      msgs.emplace_back(ss.str());
+      return msgs;
+    }
+  }
+  ss << "FFTS memory check ok.";
+  msgs.emplace_back(ss.str());
+  return msgs;
+}
+REGISTER_KERNEL(FFTSTaskAndArgsCopy).RunFunc(FFTSTaskAndArgsCopy).TracePrinter(CheckMemGuard);
+
+ge::graphStatus FFTSSkipCtxHolder(KernelContext *context) {
+  (void)context;
+  return ge::GRAPH_SUCCESS;
+}
+ge::graphStatus CreateSkipCtxHolder(const ge::FastNode *node, KernelContext *context) {
+  (void)node;
+  auto skip_ctx_holder = context->GetOutput(0U);
+  FE_ASSERT_NOTNULL(skip_ctx_holder);
+  auto skip_holder = new (std::nothrow) SkipCtxRecord();
+  FE_ASSERT_NOTNULL(skip_holder);
+  skip_holder->Init();
+  GELOGD("Create skip ctx holder memory.");
+  skip_ctx_holder->SetWithDefaultDeleter(skip_holder);
+  return ge::GRAPH_SUCCESS;
+}
+REGISTER_KERNEL(FFTSSkipCtxHolder).RunFunc(FFTSSkipCtxHolder).OutputsCreator(CreateSkipCtxHolder);
+
+ge::graphStatus FFTSSetSkipCtx(KernelContext *context) {
+  auto skip_record = context->GetInputValue<SkipCtxRecord*>(static_cast<size_t>(SkipCtxKey::SKIP_HOLDER));
+  FE_ASSERT_NOTNULL(skip_record);
+  auto result = context->GetOutputPointer<uint32_t>(0U);
+  FE_ASSERT_NOTNULL(result);
+  size_t ctx_num = skip_record->GetCtxNum();
+  if (ctx_num == 0) {
+    *result = 1U;
+    return ge::GRAPH_SUCCESS;
+  }
+  auto task_info = context->GetInputValue<rtFftsPlusTaskInfo_t*>(static_cast<size_t>(SkipCtxKey::TASK_INFO));
+  FE_ASSERT_NOTNULL(task_info);
+  FE_ASSERT_NOTNULL(task_info->descBuf);
+  FE_ASSERT_NOTNULL(task_info->fftsPlusSqe);
+  auto slice_num = context->GetInputValue<uint32_t>(static_cast<size_t>(SkipCtxKey::THREAD_DIM));
+  void *ctx_buf = const_cast<void*>(task_info->descBuf);
+  rtFftsPlusComCtx_t *context_head = reinterpret_cast<rtFftsPlusComCtx_t*>(ctx_buf);
+  uint16_t total_num = task_info->fftsPlusSqe->totalContextNum;
+  uint32_t ctx_id = 0;
+  uint32_t ctx_type = 0;
+  for (size_t i = 0; i < ctx_num; ++i) {
+    FE_ASSERT_TRUE(skip_record->GetSkipCtx(i, ctx_id, ctx_type));
+    FE_ASSERT_TRUE(ctx_id < total_num);
+    auto ctx_tmp = context_head + ctx_id;
+    GELOGD("Update context(id:%u/type:%u/slice_num:%u) to label.", ctx_id, ctx_tmp->contextType, slice_num);
+    FE_ASSERT_TRUE(ctx_type == ctx_tmp->contextType);
+    ctx_tmp->contextType = RT_CTX_TYPE_LABEL;
+    ctx_tmp->threadDim = slice_num;
+  }
+  auto ctx_ids = context->GetInputPointer<ContinuousVector>(static_cast<size_t>(SkipCtxKey::CTX_IDS));
+  FE_ASSERT_NOTNULL(ctx_ids);
+  auto ctx_id_vec = reinterpret_cast<const uint32_t*>(ctx_ids->GetData());
+
+  // If subgraph's all output ctx is label, we do not launch this task.
+  size_t ctx_size = ctx_ids->GetSize();
+  bool need_launch = false;
+  for (size_t i = 0; i < ctx_size; ++i) {
+    ctx_id = ctx_id_vec[i];
+    FE_ASSERT_TRUE(ctx_id < total_num);
+    auto ctx_tmp = context_head + ctx_id;
+    GELOGD("Output context(id:%u/type:%u).", ctx_id, ctx_tmp->contextType);
+    if (ctx_tmp->contextType != RT_CTX_TYPE_LABEL) {
+      need_launch = true;
+      break;
+    }
+  }
+  *result = need_launch ? 1U : 0U;
+  return ge::GRAPH_SUCCESS;
+}
+REGISTER_KERNEL(FFTSSetSkipCtx).RunFunc(FFTSSetSkipCtx);
+
+ge::graphStatus FFTSRollbackSkipCtx(KernelContext *context) {
+  auto skip_record = context->GetInputValue<SkipCtxRecord*>(0U);
+  FE_ASSERT_NOTNULL(skip_record);
+  size_t ctx_num = skip_record->GetCtxNum();
+  if (ctx_num == 0) {
+    return ge::GRAPH_SUCCESS;
+  }
+  auto task_info = context->GetInputValue<rtFftsPlusTaskInfo_t*>(1U);
+  FE_ASSERT_NOTNULL(task_info);
+  FE_ASSERT_NOTNULL(task_info->descBuf);
+  FE_ASSERT_NOTNULL(task_info->fftsPlusSqe);
+  void *ctx_buf = const_cast<void*>(task_info->descBuf);
+  rtFftsPlusComCtx_t *context_head = reinterpret_cast<rtFftsPlusComCtx_t*>(ctx_buf);
+  uint16_t total_num = task_info->fftsPlusSqe->totalContextNum;
+  uint32_t ctx_id = 0;
+  uint32_t ctx_type = 0;
+  for (size_t i = 0; i < ctx_num; ++i) {
+    FE_ASSERT_TRUE(skip_record->GetSkipCtx(i, ctx_id, ctx_type));
+    FE_ASSERT_TRUE(ctx_id < total_num);
+    auto ctx_tmp = context_head + ctx_id;
+    GELOGD("Update context(id:%u/type:%u) to original type(%u).", ctx_id, ctx_tmp->contextType, ctx_type);
+    ctx_tmp->contextType = ctx_type;
+  }
+  // clear after one step
+  skip_record->ClearRecord();
+  return ge::GRAPH_SUCCESS;
+}
+REGISTER_KERNEL(FFTSRollbackSkipCtx).RunFunc(FFTSRollbackSkipCtx);
+}  // namespace kernel
+}  // namespace gert

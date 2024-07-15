@@ -1,0 +1,1047 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "graph/load/model_manager/model_args_manager.h"
+
+#include <numeric>
+
+#include "common/checker.h"
+#include "common/dump/kernel_tracing_utils.h"
+#include "common/ge_call_wrapper.h"
+#include "common/runtime_api_wrapper.h"
+#include "common/utils/executor_utils.h"
+#include "framework/common/op/ge_op_utils.h"
+#include "graph/ge_context.h"
+#include "graph/load/model_manager/model_manager.h"
+#include "graph/manager/mem_manager.h"
+#include "graph/manager/trans_var_data_utils.h"
+#include "graph/model_serialize.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/utils/node_utils.h"
+#include "graph/utils/type_utils.h"
+#include "memory_app_type_classifier.h"
+#include "model_args_layout_planner.h"
+#include "runtime/mem.h"
+#include "task_args_refresh_type_classifier.h"
+#include "task_node_map.h"
+
+namespace {
+  constexpr uint32_t k32BitsMask = 0xFFFFFFFFU;  // 32 bits, 1111,1111,1111,1111,1111,1111,1111,1111
+  constexpr uint64_t kUnknown = 0U;
+  constexpr uint64_t kSupport = 1UL << 0U;
+  constexpr uint64_t kNoSupport = 1UL << 1U;
+}
+namespace ge {
+rtMemType_t GetRtsMemoryType(const ArgsPlacement placement, const int64_t size) {
+  switch (placement) {
+    case ArgsPlacement::kArgsPlacementHbm:
+      return RT_MEMORY_HBM;
+    case ArgsPlacement::kArgsPlacementTs: {
+      if (!IntegerChecker<uint32_t>::Compat(size)) {
+        return std::numeric_limits<rtMemType_t>::max();
+      }
+      const auto mem_type = rtGetTsMemType(MEM_REQUEST_FEATURE_DEFAULT, static_cast<uint32_t>(size));
+      GELOGI("TS memory_type: %u, size %lld", mem_type, size);
+      return mem_type;
+    }
+    case ArgsPlacement::kArgsPlacementHostSvm: {
+      return RT_MEMORY_HOST_SVM;
+    }
+    default:
+      GELOGE(INTERNAL_ERROR, "Unexpected args placement %d", static_cast<int32_t>(placement));
+      return std::numeric_limits<rtMemType_t>::max();
+  }
+}
+
+namespace {
+Status PlanFixedMemoryLayout(const TaskNodeMap &task_node_map,
+                             const TaskArgsRefreshTypeClassifier::FixedAddrs &fixed_addrs, int64_t &total_len,
+                             std::vector<int64_t> &offsets) {
+  offsets.resize(fixed_addrs.size());
+  for (size_t i = 0U; i < fixed_addrs.size(); ++i) {
+    offsets[i] = total_len;
+
+    const auto &fixed_addr = fixed_addrs[i].at(0);
+    auto &node_info = task_node_map.FindNodeByTaskIndex(fixed_addr.task_index);
+    GE_ASSERT_TRUE(node_info.node_id != -1);  // 这里不可能为-1，因为在TaskArgsRefreshTypeClassifier做过了一次检查
+    const auto op_desc = node_info.node->GetOpDesc();
+
+    switch (fixed_addr.iow_index_type) {
+      case TaskArgsRefreshTypeClassifier::kInput: {
+        const auto td = op_desc->GetInputDescPtr(static_cast<uint32_t>(fixed_addr.iow_index));
+        GE_ASSERT_NOTNULL(td, "Failed to calculate fixed address for task %zu, op %s, null input, index %zu",
+                          fixed_addr.task_index, op_desc->GetName().c_str(), fixed_addr.iow_index);
+        int64_t size{0};
+        GE_ASSERT_GRAPH_SUCCESS(TensorUtils::GetTensorMemorySizeInBytes(*td, size));
+        GE_ASSERT_TRUE(!AddOverflow(total_len, size, total_len));
+        break;
+      }
+      case TaskArgsRefreshTypeClassifier::kOutput: {
+        const auto td = op_desc->GetOutputDescPtr(static_cast<uint32_t>(fixed_addr.iow_index));
+        GE_ASSERT_NOTNULL(td, "Failed to calculate fixed address for task %zu, op %s, null output, index %zu",
+                          fixed_addr.task_index, op_desc->GetName().c_str(), fixed_addr.iow_index);
+        int64_t size{0};
+        GE_ASSERT_GRAPH_SUCCESS(TensorUtils::GetTensorMemorySizeInBytes(*td, size));
+        GE_ASSERT_TRUE(!AddOverflow(total_len, size, total_len));
+        break;
+      }
+      case TaskArgsRefreshTypeClassifier::kWorkspace: {
+        auto ws_sizes = op_desc->GetWorkspaceBytes();
+        GE_ASSERT_TRUE(
+            fixed_addr.iow_index < ws_sizes.size(),
+            "Failed to calculate fixed address for task %zu, op %s, workspace index out of range %zu, max %zu",
+            fixed_addr.task_index, op_desc->GetName().c_str(), fixed_addr.iow_index, ws_sizes.size());
+        GE_ASSERT_TRUE(!AddOverflow(total_len, ws_sizes.at(fixed_addr.iow_index), total_len));
+        break;
+      }
+      default:
+        GELOGE(INTERNAL_ERROR, "Failed to calculate fixed address for task %zu, op %s, unexpected iow type %d",
+               fixed_addr.task_index, op_desc->GetName().c_str(), static_cast<int32_t>(fixed_addr.iow_index_type));
+        return FAILED;
+    }
+  }
+  return SUCCESS;
+}
+void DebugLogTaskRunParam(const size_t task_index, const int64_t op_index, const TaskRunParam &param,
+                          const OpDescPtr &op_desc) {
+  std::stringstream ss;
+  ss << "Task index " << task_index << " op index " << op_index << ", args num " << param.args_descs.size() << ',';
+  if (!param.args_descs.empty()) {
+    ss << " len/placement: ";
+    for (const auto &args_desc : param.args_descs) {
+      ss << args_desc.args_len << '/' << GetArgsPlacementStr(args_desc.placement) << ',';
+    }
+  }
+
+  ss << " inputs num " << param.parsed_input_addrs.size() << ','
+      << " outputs num " << param.parsed_output_addrs.size() << ','
+      << " workspaces num " << param.parsed_workspace_addrs.size() << ','
+      << " persistent workspaces num " << param.persistent_workspace_descs.size() << ',';
+  if (!param.persistent_workspace_descs.empty()) {
+    ss << " len/placement: ";
+    for (const auto &pw_desc : param.persistent_workspace_descs) {
+      ss << pw_desc.args_len << '/' << GetArgsPlacementStr(pw_desc.placement) << ',';
+    }
+  }
+
+  if (op_desc != nullptr) {
+    ss << " op type " << op_desc->GetType().c_str() << ',' << " op name "<< op_desc->GetName().c_str() << '.';
+  }
+  GELOGD("%s", ss.str().c_str());
+}
+constexpr const char *kUpdatePolicyStr[ModelArgsManager::kUpdatePolicyEnd + 1] = {
+    "no_need_update",   // kNoNeedUpdate
+    "model-io",         // kUpdateModelIo
+    "fm-and-model-io",  // kUpdateFmAndModelIo
+    "all-one-time",     // kInitOneTime
+    "unknown"};
+const char *GetUpdatePolicyStr(ModelArgsManager::UpdatePolicy up) {
+  if (up > ModelArgsManager::kUpdatePolicyEnd) {
+    up = ModelArgsManager::kUpdatePolicyEnd;
+  }
+  return kUpdatePolicyStr[up];
+}
+void UseMin(uint64_t new_dev_addr, void *new_host_addr, uint64_t &dev_addr, void *&host_addr) {
+  if (dev_addr > new_dev_addr) {
+    dev_addr = new_dev_addr;
+    host_addr = new_host_addr;
+  }
+}
+Status GetOverlapRange(const std::pair<uint64_t, uint64_t> range1,
+                       const std::pair<uint64_t, uint64_t> range2,
+                       std::pair<uint64_t, uint64_t> &overlap_range) {
+    overlap_range.second = std::min(range1.second, range2.second);  // [va, va + len)
+    overlap_range.first = std::max(range1.first, range2.first);
+    if (overlap_range.first >= overlap_range.second) {
+      return FAILED;
+    }
+
+    return SUCCESS;
+}
+}  // namespace
+
+// todo variable直连输出的场景，会把输出影响为不可刷新
+ModelArgsManager::~ModelArgsManager() noexcept = default;
+
+Status ModelArgsManager::Init(domi::ModelTaskDef &model_task_def, std::vector<TaskInfoPtr> *task_list_ptr) {
+  GE_ASSERT_NOTNULL(task_list_ptr);
+  task_list_ptr_ = task_list_ptr;
+  return InitTaskInfoV2(model_task_def);
+}
+
+Status ModelArgsManager::GenModelArgsRefreshInfosForTask(std::vector<TaskArgsRefreshInfo> &infos,
+                                                         PisToArgs &pls_to_args, const NodePtr &node) {
+  for (const auto &info : infos) {
+    ModelArgsRefreshInfo m_info;
+    const size_t pls = static_cast<size_t>(info.placement);
+    m_info.id = info.id;
+    m_info.offset = info.offset;
+    GE_ASSERT_TRUE(info.placement < ArgsPlacement::kEnd);
+    GE_ASSERT_TRUE(info.args_offset < static_cast<uint64_t>(pls_to_args[pls].len),
+        "op_name:%s, op_type:%s, args offset:%lu is more than pls:%zu, len:%d, task args refresh info:[%s]",
+        node->GetOpDesc()->GetName().c_str(), node->GetOpDesc()->GetType().c_str(),
+        info.args_offset, pls, pls_to_args[pls].len, info.ToString().c_str());
+    GE_ASSERT_TRUE(pls_to_args[pls].host_addr != nullptr);
+    m_info.host_args_addr = ValueToPtr(PtrToValue(pls_to_args[pls].host_addr) + info.args_offset);
+    m_info.device_args_addr = pls_to_args[pls].dev_addr + info.args_offset;
+    GELOGI("[Args][Init] op_name:%s, op_type:%s, pls:%zu, pls host addr:0x%llx, pls dev addr:0x%llx, "
+      "task args refresh info:[%s], after transfer, model args refresh info:[%s].",
+      node->GetOpDesc()->GetName().c_str(), node->GetOpDesc()->GetType().c_str(), pls,
+      PtrToValue(pls_to_args[pls].host_addr), pls_to_args[pls].dev_addr,
+      info.ToString().c_str(), m_info.ToString().c_str());
+    if (info.args_format_policy == ArgsFormatPolicy::kAddrAll) {
+      allocation_ids_to_model_args_refresh_infos_addr_all[m_info.id].emplace_back(std::move(m_info));
+    } else if (info.args_format_policy == ArgsFormatPolicy::kAddrLow32Bit) {
+      allocation_ids_to_model_args_refresh_infos_addr_low_32bit[m_info.id].emplace_back(std::move(m_info));
+    } else if (info.args_format_policy == ArgsFormatPolicy::kAddrHigh32Bit) {
+      allocation_ids_to_model_args_refresh_infos_addr_high_32bit[m_info.id].emplace_back(std::move(m_info));
+    }
+  }
+
+  return SUCCESS;
+}
+
+Status ModelArgsManager::GenAllocationToIowPaRemapInfos(TaskInfoPtr task_info,
+                                                        const NodePtr &node,
+                                                        std::vector<IowPaRemapInfo> pa_remap_infos) {
+  for (auto &info : pa_remap_infos) {
+    info.task_info = task_info.get();
+    info.op_name = node->GetOpDesc()->GetName();
+    allocation_ids_to_iow_pa_remap_infos_[info.allocation_id].insert(info);
+    GELOGI("Iow pa remap info:[%s].", info.ToString().c_str());
+  }
+  return SUCCESS;
+}
+
+Status ModelArgsManager::PaRemapped(const uint64_t va, const uint64_t new_pa, const uint64_t len,
+                                    std::vector<std::pair<uint64_t, uint64_t>> &overlap_range) {
+  (void)new_pa;
+  std::pair<uint64_t, uint64_t> va_range(va, va + len); // [va, va + len)
+  pa_remap_match_support_num_ = 0UL;
+  pa_remap_match_nosupport_num_ = 0UL;
+  uint64_t flag = kUnknown;
+  GE_ASSERT_TRUE(((last_bases_.size()) > 0U && (id_to_len_.size() == last_bases_.size())),
+    "len list size %zu, base list size %zu", id_to_len_.size(), last_bases_.size());
+
+  size_t absolute_mem_id = id_to_len_.size() - 1U;
+  for (size_t id = 0U; id < id_to_len_.size(); id++) {
+    std::pair<uint64_t, uint64_t> allocation_range(last_bases_[id], last_bases_[id] + id_to_len_[id]); // 左闭右开
+    std::pair<uint64_t, uint64_t> allocation_and_va_overlap_range;
+    if (GetOverlapRange(va_range, allocation_range, allocation_and_va_overlap_range) != SUCCESS) {
+      continue;
+    }
+
+    std::pair<uint64_t, uint64_t> allocation_and_va_overlap_offset_range(
+      allocation_and_va_overlap_range.first - last_bases_[id],
+      allocation_and_va_overlap_range.second - last_bases_[id]);
+
+    IowPaRemapInfo pa_remap_info {};
+    pa_remap_info.allocation_offset = allocation_and_va_overlap_offset_range.first;
+    auto it = allocation_ids_to_iow_pa_remap_infos_[id].upper_bound(pa_remap_info);
+    for (; it != allocation_ids_to_iow_pa_remap_infos_[id].end(); it++) {
+      if (it->allocation_offset >= allocation_and_va_overlap_offset_range.second) {
+        break;
+      }
+
+      std::pair<uint64_t, uint64_t> tensor_offset_range(it->allocation_offset, it->allocation_offset + it->tensor_size);
+      std::pair<uint64_t, uint64_t> tensor_and_va_offset_overlap_range;
+      if (GetOverlapRange(allocation_and_va_overlap_offset_range,
+        tensor_offset_range, tensor_and_va_offset_overlap_range) != SUCCESS) {
+        continue;
+      }
+
+      if (it->policy != PaRemapPolicy::KSupport) {
+        flag |= kNoSupport;
+        pa_remap_match_nosupport_num_++;
+        GELOGI("Iow no support remap, active mem base:[0x%lx], len:[0x%lx], task info:[%s], va:[0x%lx], va len:[0x%lx],"
+          "overlap_range start:[0x%lx], overlap_range end:[0x%lx]", last_bases_[id], id_to_len_[id],
+          it->ToString().c_str(), va, len, last_bases_[id] + tensor_and_va_offset_overlap_range.first,
+          last_bases_[id] + tensor_and_va_offset_overlap_range.second - 1U);
+      }
+
+      // absolute段，包含const var，保存交叉的tensor记录，当前需求只支持fm/io段，和absolute段应无交叉
+      if (id == absolute_mem_id) {
+        overlap_range.emplace_back(
+          std::pair<uint64_t, uint64_t>(last_bases_[id] + tensor_and_va_offset_overlap_range.first,
+            last_bases_[id] + tensor_and_va_offset_overlap_range.second - 1U)); // [lower, upper - 1U]
+      }
+    }
+
+    if (id == absolute_mem_id) {
+      break;
+    }
+
+    // 非absolute 段，如果地址已经分配给GE，但是并未使用, 识别为可恢复
+    if (flag == kUnknown) {
+      flag |= kSupport;
+      pa_remap_match_support_num_++;
+      GELOGI("Iow support remap, active mem base:[0x%lx], len:[0x%lx], allocation id:[%u], va:[0x%lx], va len:[0x%lx], "
+        "overlap_range start:[0x%lx], overlap_range end:[0x%lx].",
+        last_bases_[id], id_to_len_[id], id, va, len,
+        allocation_and_va_overlap_range.first, allocation_and_va_overlap_range.second - 1U);
+    }
+
+    // 非absolute 段，记录交叉的段区间
+    overlap_range.emplace_back(std::pair<uint64_t, uint64_t>(
+      allocation_and_va_overlap_range.first, allocation_and_va_overlap_range.second - 1U)); // [lower, upper - 1U]
+  }
+
+  if (flag == kUnknown) {  // 全部是未识别
+    GELOGI("va unkown, va:[0x%lx], va len:[0x%lx].", va, len);
+    return PARAM_INVALID;
+  } else if (flag & kNoSupport) { // 只要有一个不支持remap，返回失败
+    GELOGI("va no support remap, match support num %lu, match no support num %lu.",
+      pa_remap_match_support_num_, pa_remap_match_nosupport_num_);
+    return FAILED;
+  } else {
+    // 1)所有都支持remap 2) 部分支持+部分未识别，这两种场景未做区分，session层面根据返回的交叉区间区分是否存在未识别场景
+    GELOGI("va support remap, match support num %lu, match no support num %lu.",
+      pa_remap_match_support_num_, pa_remap_match_nosupport_num_);
+    return SUCCESS;
+  }
+}
+
+Status ModelArgsManager::InitTaskInfoV2(domi::ModelTaskDef &model_task_def) {
+  if (model_task_def.task_size() == 0) {
+    GELOGW("No task defs in model task def");
+    return SUCCESS;
+  }
+  GELOGI("Begin to init all task info, task count %zu", model_task_def.task_size());
+  allocation_ids_to_model_args_refresh_infos_addr_all.resize(davinci_model_->GetLogicalMemAllocation().size());
+  allocation_ids_to_model_args_refresh_infos_addr_low_32bit.resize(davinci_model_->GetLogicalMemAllocation().size());
+  allocation_ids_to_model_args_refresh_infos_addr_high_32bit.resize(davinci_model_->GetLogicalMemAllocation().size());
+  allocation_ids_to_iow_pa_remap_infos_.resize(davinci_model_->GetLogicalMemAllocation().size());
+  const size_t task_size = static_cast<size_t>(model_task_def.task_size());
+  std::vector<TaskRunParam> task_indexes_to_run_param(task_size);
+  TaskNodeMap task_node_map;
+  GE_ASSERT_SUCCESS(task_node_map.Init(davinci_model_->GetCompiledComputeGraph(), task_size));
+  GE_ASSERT_SUCCESS(ParseModelTaskDef(model_task_def, task_indexes_to_run_param, task_node_map));
+
+  // todo 逻辑地址与memory type的对应关系，看起来通过task_info返回有些重复了，因为不同的task
+  //      info可能返回同一个逻辑地址，而一个逻辑地址是什么memory type是确定的，没必要在每个task info中都返回一
+  const auto logical_addrs_to_memory_type = MemoryAppTypeClassifier(davinci_model_->GetLogicalMemAllocation(),
+                                                                    davinci_model_->GetFmMemAllocationsStartId())
+                                          .ClassifyByTaskRunParams(task_indexes_to_run_param);
+
+  std::vector<TaskArgsRefreshTypeClassifier::TaskRefreshType> task_indexes_to_refresh_type;
+  TaskArgsRefreshTypeClassifier::FixedAddrs fixed_addrs;
+  GE_ASSERT_SUCCESS(TaskArgsRefreshTypeClassifier(task_node_map, logical_addrs_to_memory_type,
+                                                  davinci_model_->IsFeatureBaseRefreshable())
+                        .ClassifyMultiTasks(task_indexes_to_run_param, task_indexes_to_refresh_type, fixed_addrs));
+
+  ModelArgsLayoutPlannedResult planned_model_args_layout_result;
+  GE_ASSERT_SUCCESS(ModelArgsLayoutPlanner(task_indexes_to_refresh_type, task_indexes_to_run_param)
+                        .Plan(planned_model_args_layout_result, AddrUseFor::kAddrUseForArgs));
+
+  GE_ASSERT_SUCCESS(AllocModelArgs(planned_model_args_layout_result, model_args_));
+
+  std::vector<PisToArgs> task_indexes_to_args;
+  GE_ASSERT_SUCCESS(ConstructUpdateData(task_node_map, planned_model_args_layout_result, task_indexes_to_run_param,
+                                        task_indexes_to_args));
+
+  GE_ASSERT_SUCCESS(AllocFixedAddrs(task_node_map, fixed_addrs));
+
+  std::vector<IowAddrs> task_indexes_to_init_param;
+  GE_ASSERT_SUCCESS(ConstructTaskInitParams(task_indexes_to_refresh_type, logical_addrs_to_memory_type,
+                                            std::move(task_indexes_to_run_param), task_indexes_to_init_param));
+
+  for (size_t i = 0UL; i < task_list_ptr_->size(); ++i) {
+    const auto task_info = task_list_ptr_->at(i);
+    // todo persistent workspaces not set yet
+    GE_ASSERT_SUCCESS(task_info->Init(model_task_def.task(static_cast<int32_t>(i)), davinci_model_,
+                                      task_indexes_to_args.at(i), {}, task_indexes_to_init_param.at(i)),
+                      "Failed to init task index %zu, related node %s", i,
+                      task_node_map.FindNodeByTaskIndex(i).node->GetName().c_str());
+
+    std::vector<TaskArgsRefreshInfo> infos;
+    GE_ASSERT_SUCCESS(task_info->GetTaskArgsRefreshInfos(infos),
+                    "Failed to get task args refresh infos, task index %zu, related node %s", i,
+                    task_node_map.FindNodeByTaskIndex(i).node->GetName().c_str());
+
+    GE_ASSERT_SUCCESS(GenModelArgsRefreshInfosForTask(infos, task_indexes_to_args[i],
+                      task_node_map.FindNodeByTaskIndex(i).node));
+
+    std::vector<IowPaRemapInfo> pa_remap_infos;
+    GE_ASSERT_SUCCESS(task_info->GetTaskIowPaRemapInfos(pa_remap_infos),
+                     "Failed to get task iow pa remap infos, task index %zu, related node %s", i,
+                     task_node_map.FindNodeByTaskIndex(i).node->GetName().c_str());
+
+    GE_ASSERT_SUCCESS(GenAllocationToIowPaRemapInfos(task_info,
+                      task_node_map.FindNodeByTaskIndex(i).node, pa_remap_infos));
+  }
+
+  /*
+   * todo: davinci model中存在编译时即返回的不支持零拷贝的输入输出，这部分信息需要被利用
+   */
+
+  /*
+   * todo: 如何识别不能零拷贝的输入输出？
+   * 如果一个模型的输入输出内存的逻辑地址出现在了fm内，说明该内存参与完整版本的fm的内存复用，
+   * 这意味着，这块内存可能作为一个子block参与复用。这意味着这块输入/输出内存，无法进行零拷贝，即不支持被ModelIo刷新
+   * 例如：一块model input内存被作为子block复用在了PhonyConcat的输入上，
+   * 那么当输入地址变化时，PhonyConcat的输出地址没法变化。导致PhonyConcat的输出内存错误（少了模型输入的部分）
+   *
+   * 判断一个输入/输出是否可以零拷贝：当模型的输入/输出地址不是modelio段时，本输入/输出不可以零拷贝。
+   * todo: 不可以零拷贝的段被识别后，需要返回给davinci model，在模型执行前/后，做显式的拷贝动作
+   */
+  GE_CHK_RT_RET(rtNeedDevVA2PA(&need_dev_va_2_pa_));
+  if (update_version_ != 1) {
+    InitForUpdate();
+  }
+  return SUCCESS;
+}
+
+void ModelArgsManager::InitForUpdate() {
+  const size_t size = davinci_model_->GetLogicalMemAllocation().size();
+  last_bases_.resize(size, UINT64_MAX);
+  id_to_plicy_.resize(size);
+
+  id_to_len_.resize(size);
+  const auto logical_mem_allocations = davinci_model_->GetLogicalMemAllocation();
+  for (size_t id = 0U; id < size; id++) {
+    id_to_len_[id] = logical_mem_allocations[id].data_size;
+  }
+
+  const uint32_t absolute_mem_id = static_cast<uint32_t>(size - 1U);
+  id_to_plicy_[absolute_mem_id] = static_cast<uint32_t>(kInitOneTime);
+
+  const size_t fm_start_id = davinci_model_->GetFmMemAllocationsStartId();
+  const size_t fm_size = davinci_model_->GetFmMemAllocationsSize();
+  for (size_t id = 0U; id < absolute_mem_id; id++) {
+    if ((id >= fm_start_id) && (id < (fm_start_id + fm_size))) {
+      id_to_plicy_[id] = static_cast<uint32_t>(kUpdateFmAndModelIo);
+    } else {
+      id_to_plicy_[id] = static_cast<uint32_t>(kUpdateModelIo);
+    }
+  }
+}
+
+Status ModelArgsManager::TaskArgsVa2PaAssociatedWithModelIO(rtStream_t const stm) const {
+  auto &model_update_data = update_policies_to_model_data_[kUpdateModelIo];
+  GE_ASSERT_NOTNULL(model_update_data, "Failed to exe model args va 2 pa, policy %s does not exists",
+                    GetUpdatePolicyStr(kUpdateModelIo));
+
+  for (const auto &cp_data : model_update_data->h2d_copy_datas) {
+    GE_ASSERT_RT_OK(rtDevVA2PA(cp_data.device_addr, cp_data.len, stm, davinci_model_->GetAsyncMode()));
+  }
+
+  return SUCCESS;
+}
+
+ModelArgsManager::UpdatePolicy ModelArgsManager::UpdateHostArgs(const std::vector<uint64_t> &active_mem_base_addr) {
+  dfx_info_.update_addr_num = 0UL;
+  if (SECUREC_UNLIKELY(!has_args_)) {
+    return kNoNeedUpdate;
+  }
+
+  uint32_t ret_up = static_cast<uint32_t>(kNoNeedUpdate);
+  const size_t size = active_mem_base_addr.size();
+  for (size_t id = 0UL; id < size; id++) {
+    if (active_mem_base_addr[id] == last_bases_[id]) {
+      continue;
+    }
+
+    ret_up = std::max(ret_up, id_to_plicy_[id]);
+    for (const auto &info : allocation_ids_to_model_args_refresh_infos_addr_all[id]) {
+      *(PtrToPtr<void, uint64_t>(info.host_args_addr)) = active_mem_base_addr[id] + info.offset;
+      GELOGI("[Args][Updater] update model args refresh info:[%s], active addr:0x%llx.",
+        info.ToString().c_str(), *(PtrToPtr<void, uint64_t>(info.host_args_addr)));
+    }
+    dfx_info_.update_addr_num += allocation_ids_to_model_args_refresh_infos_addr_all[id].size();
+
+    for (const auto &info : allocation_ids_to_model_args_refresh_infos_addr_low_32bit[id]) {
+      *(PtrToPtr<void, uint32_t>(info.host_args_addr)) =
+        static_cast<uint32_t>((active_mem_base_addr[id] + info.offset) & k32BitsMask);
+      GELOGI("[Args][Updater] update model args refresh info:[%s], active addr:0x%x",
+        info.ToString().c_str(), *(PtrToPtr<void, uint32_t>(info.host_args_addr)));
+    }
+    dfx_info_.update_addr_num += allocation_ids_to_model_args_refresh_infos_addr_low_32bit[id].size();
+
+    for (const auto &info : allocation_ids_to_model_args_refresh_infos_addr_high_32bit[id]) {
+      *(PtrToPtr<void, uint32_t>(info.host_args_addr)) =
+        static_cast<uint32_t>((active_mem_base_addr[id] + info.offset) >> k32Bits);
+      GELOGI("[Args][Updater] update model args refresh info:%s, active addr:0x%x",
+        info.ToString().c_str(), *(PtrToPtr<void, uint32_t>(info.host_args_addr)));
+    }
+
+    last_bases_[id] = active_mem_base_addr[id];
+  }
+
+  ModelArgsManager::UpdatePolicy update_policy = static_cast<ModelArgsManager::UpdatePolicy>(ret_up);
+  return ((model_io_hit_count_ == 0U) && (update_policy == kUpdateModelIo)) ? kNoNeedUpdate : update_policy;
+}
+
+Status ModelArgsManager::UpdateForExecute(const std::vector<uint64_t> &active_mem_base_addr, rtStream_t const stm) {
+  GetStageTimeInfo(kStageCalcUpdatePolicyBegin);
+  if (update_version_ == 1) {
+    up_ = CalcUpdatePolicy(active_mem_base_addr);
+    GELOGI("Begin to update model args, policy %s, fm_hit_count 0x%lx, zero_copy_model_io_hit_count:0x%lx, va_2_pa:%d.",
+          GetUpdatePolicyStr(up_), fm_hit_count_, model_io_hit_count_, static_cast<int32_t>(need_dev_va_2_pa_));
+    GE_ASSERT_TRUE(up_ < kUpdatePolicyEnd);
+
+    GetStageTimeInfo(kStageUpdateHostArgsBegin);
+    if (up_ == kNoNeedUpdate) {
+      if (need_dev_va_2_pa_ && (model_io_hit_count_ != 0UL)) {
+        GE_ASSERT_SUCCESS(TaskArgsVa2PaAssociatedWithModelIO(stm));
+      }
+      return SUCCESS;
+    }
+    auto &model_update_data = update_policies_to_model_data_[up_];
+    GE_ASSERT_NOTNULL(model_update_data, "Failed to update model args, policy %s does not exists",
+                      GetUpdatePolicyStr(up_));
+
+    for (const auto &update_data : model_update_data->update_datas) {
+      GE_ASSERT_SUCCESS(update_data.task_info->UpdateHostArgs(active_mem_base_addr, update_data.host_args));
+    }
+  } else {
+    GetStageTimeInfo(kStageUpdateHostArgsBegin);
+    up_ = UpdateHostArgs(active_mem_base_addr);
+    GELOGI("Begin to update model args, policy %s, fm_hit_count 0x%lx, model_io_hit_count:0x%lx, update_addr_num:%u, "
+           "va_2_pa:%d.", GetUpdatePolicyStr(up_), fm_hit_count_, model_io_hit_count_, dfx_info_.update_addr_num,
+           static_cast<int32_t>(need_dev_va_2_pa_));
+    GE_ASSERT_TRUE(up_ < kUpdatePolicyEnd);
+    if (up_ == kNoNeedUpdate) {
+      if (need_dev_va_2_pa_ && (model_io_hit_count_ != 0UL)) {
+        GE_ASSERT_SUCCESS(TaskArgsVa2PaAssociatedWithModelIO(stm));
+      }
+      return SUCCESS;
+    }
+
+    // 更新dump info
+    if (davinci_model_->ModelNeedDump() ||            // data dump include L0
+        davinci_model_->IsDumpLayerOpModelEnable() || // data dump include L0
+        davinci_model_->GetOpDugReg() ||              // overflow dump include L0
+        gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump)) { // exception dump
+      auto &model_update_data = update_policies_to_model_data_[up_];
+      GE_ASSERT_NOTNULL(model_update_data, "Failed to update model args, policy %s does not exists",
+                        GetUpdatePolicyStr(up_));
+      for (const auto &update_data : model_update_data->update_datas) {
+        GE_ASSERT_SUCCESS(update_data.task_info->UpdateDumpInfos(update_data.host_args));
+      }
+    }
+  }
+
+  GetStageTimeInfo(kStageHostArgsH2dBegin);
+  auto &model_update_data = update_policies_to_model_data_[up_];
+  GE_ASSERT_NOTNULL(model_update_data, "Failed to update model args, policy %s does not exists",
+                    GetUpdatePolicyStr(up_));
+  for (const auto &cp_data : model_update_data->h2d_copy_datas) {
+    if (davinci_model_->GetAsyncMode()) {
+      GE_ASSERT_RT_OK(rtMemcpyAsync(ValueToPtr(cp_data.device_addr), cp_data.len, cp_data.host_addr, cp_data.len,
+          RT_MEMCPY_HOST_TO_DEVICE_EX, stm));
+    } else {
+      GE_ASSERT_RT_OK(rtMemcpy(ValueToPtr(cp_data.device_addr), cp_data.len, cp_data.host_addr, cp_data.len,
+          RT_MEMCPY_HOST_TO_DEVICE));
+    }
+    if (need_dev_va_2_pa_) {
+      GE_ASSERT_RT_OK(rtDevVA2PA(cp_data.device_addr, cp_data.len, stm, davinci_model_->GetAsyncMode()));
+    }
+  }
+
+  GetStageTimeInfo(kStageUpdateDsaSqeBegin);
+  for (const auto &sqe_ud : model_update_data->seq_update_datas) {
+    GE_ASSERT_RT_OK(
+        rtLaunchSqeUpdateTask(sqe_ud.stream_id, sqe_ud.task_id, ValueToPtr(sqe_ud.dev_addr), sqe_ud.len, stm));
+  }
+  return SUCCESS;
+}
+
+void ModelArgsManager::InitDfxStage1Begin() {
+  if (!dfx_info_.enable_flag) {
+    return;
+  }
+  dfx_info_.stage_time_info[kStagePrepareBegin] = ge::GetCurrentTimestamp();
+}
+
+void ModelArgsManager::InitDfxStatsticsEnd() {
+  if (!dfx_info_.enable_flag) {
+    return;
+  }
+  dfx_info_.stage_time_info[kStageStatisticsEnd] = ge::GetCurrentTimestamp();
+}
+
+void ModelArgsManager::GetStageTimeInfo(ModelArgsManagerStage stage) {
+  if (!dfx_info_.enable_flag) {
+    return;
+  }
+  dfx_info_.stage_time_info[stage] = ge::GetCurrentTimestamp();
+}
+
+void ModelArgsManager::PrintDfxStatistics() {
+  if (!dfx_info_.enable_flag) {
+    return;
+  }
+
+  if (up_ == kNoNeedUpdate) {
+    dfx_info_.stage_time_info[kStageHostArgsH2dBegin] = dfx_info_.stage_time_info[kStageUpdateHostArgsBegin];
+    dfx_info_.stage_time_info[kStageUpdateDsaSqeBegin] = dfx_info_.stage_time_info[kStageUpdateHostArgsBegin];
+  }
+
+  const uint64_t stage1_t =
+      dfx_info_.stage_time_info[kStageCalcUpdatePolicyBegin] - dfx_info_.stage_time_info[kStagePrepareBegin];
+  const uint64_t stage2_t =
+      dfx_info_.stage_time_info[kStageUpdateHostArgsBegin] - dfx_info_.stage_time_info[kStageCalcUpdatePolicyBegin];
+  const uint64_t stage3_t =
+      dfx_info_.stage_time_info[kStageHostArgsH2dBegin] - dfx_info_.stage_time_info[kStageUpdateHostArgsBegin];
+  const uint64_t stage4_t =
+      dfx_info_.stage_time_info[kStageUpdateDsaSqeBegin] - dfx_info_.stage_time_info[kStageHostArgsH2dBegin];
+  const uint64_t stage5_t =
+      dfx_info_.stage_time_info[kStageStatisticsEnd] - dfx_info_.stage_time_info[kStageUpdateDsaSqeBegin];
+
+  const uint64_t avg_a_addr_update_time =
+      (dfx_info_.update_addr_num == 0UL) ? 0UL : ((stage3_t * 1000UL) / dfx_info_.update_addr_num);
+
+  GEEVENT(
+      "[ArgsUpdate] graph_name:%s, graph_id:%u, model_id:%u, fm_refreshable:%d, known:%d, update_policy:%s, "
+      "fm_hit_cnt:%lu, mdl_io_hit_cnt:%lu, actual_update_addr_num:%lu, stage_2_1-5_time[%lu,%lu,%lu,%lu,%lu]us, "
+      "avg_a_addr_update_time[%lu]ns",
+      dfx_info_.graph_name.c_str(), dfx_info_.graph_id, dfx_info_.model_id,
+      static_cast<int32_t>(dfx_info_.fm_refreshable), static_cast<int32_t>(dfx_info_.known), GetUpdatePolicyStr(up_),
+      fm_hit_count_, model_io_hit_count_, dfx_info_.update_addr_num, stage1_t, stage2_t, stage3_t, stage4_t, stage5_t,
+      avg_a_addr_update_time);
+}
+
+Status ModelArgsManager::AllocModelArgs(const ModelArgsLayoutPlannedResult &layout,
+                                        std::vector<ModelArgs> &model_args) const {
+  model_args.reserve(static_cast<size_t>(ArgsPlacement::kEnd));
+  for (size_t pli = 0; pli < static_cast<size_t>(ArgsPlacement::kEnd); ++pli) {
+    int64_t len = 0;
+    ModelArgs placed_model_args;
+    placed_model_args.placement = static_cast<ArgsPlacement>(pli);
+
+    // model_args_partitions assignment
+    for (size_t pai = 0; pai < static_cast<size_t>(UpdateTriggerType::kEnd); ++pai) {
+      const auto partition_len = layout.placements_to_partitions_to_len[pli][pai];
+      if (partition_len == 0) {
+        continue;
+      }
+      placed_model_args.model_args_partitions.push_back({static_cast<UpdateTriggerType>(pai), len, partition_len});
+      GE_ASSERT_TRUE(!AddOverflow(len, partition_len, len));
+    }
+
+    if (len == 0) {
+      continue;
+    }
+
+    // host and device memory allocation and assignment
+    placed_model_args.model_args_host_addr = ge::MakeUnique<uint8_t[]>(static_cast<size_t>(len));
+    GE_ASSERT_NOTNULL(placed_model_args.model_args_host_addr, "Failed to alloc args %d at host, size %lld", pli, len);
+    void *dev_addr = nullptr;
+    GE_ASSERT_RT_OK(rtMalloc(&dev_addr, static_cast<uint64_t>(len), GetRtsMemoryType(placed_model_args.placement, len),
+                             GE_MODULE_NAME_U16));
+    placed_model_args.model_args_device_addr.Reset(PtrToValue(dev_addr));
+
+    GELOGI("Alloc model args len %lld, placement %s, addr 0x%llx for model %u(%s)", len,
+           GetArgsPlacementStr(placed_model_args.placement), PtrToValue(dev_addr), davinci_model_->GetModelId(),
+           davinci_model_->GetOmName().c_str());
+
+    model_args.emplace_back(std::move(placed_model_args));
+  }
+
+  return SUCCESS;
+}
+Status ModelArgsManager::ConstructUpdateData(const TaskNodeMap &task_node_map,
+                                             const ModelArgsLayoutPlannedResult &layout,
+                                             const std::vector<TaskRunParam> &task_indexes_to_param,
+                                             std::vector<PisToArgs> &task_indexes_to_args) {
+  // step 1. prepare query data
+  const bool need_debug_log = IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG);
+  auto trigger_types_to_update_policies = GenerateTriggerTypesToCorrespondingUpdatePolicies();
+
+  std::array<const ModelArgs *, static_cast<size_t>(ArgsPlacement::kEnd)> pis_to_model_args{nullptr};
+  for (const auto &placed_model_arg : model_args_) {
+    pis_to_model_args[static_cast<size_t>(placed_model_arg.placement)] = &placed_model_arg;
+  }
+
+  // step 2. construct task-level update data, e.g. update_datas, seq_update_datas
+  const auto task_size = layout.task_indexes_to_arg_results.size();
+  task_indexes_to_args.resize(task_size);
+  for (size_t i = 0U; i < task_size; ++i) {
+    const auto &task_arg_results = layout.task_indexes_to_arg_results[i];
+    if (task_arg_results.empty()) {
+      continue;
+    }
+
+    OneTaskUpdateData one_task_update_data{{i, task_list_ptr_->at(i).get(), {}},  // UpdateHostArgsArg
+                                           false,                                 // has_sqe_placement
+                                           {},                                    // SqeUpdateArg
+                                           &task_indexes_to_args};
+    GE_ASSERT_SUCCESS(ConstructOneTaskUpdateData(i, task_arg_results, task_indexes_to_param, pis_to_model_args,
+                                                 one_task_update_data, AddrUseFor::kAddrUseForArgs));
+    const auto &upis = trigger_types_to_update_policies.at(static_cast<size_t>(task_arg_results.at(0).trigger_type));
+    if (need_debug_log) {
+      DebugLogTaskUpdatePolicies(task_node_map, upis, i);
+    }
+    GE_ASSERT_SUCCESS(AddToTaskUpdateDataToPolicies(i, upis, one_task_update_data));
+  }
+
+  // step 3. construct policy level update data
+  for (int32_t i = 0; i < kUpdatePolicyEnd; ++i) {
+    const auto model_update_data = update_policies_to_model_data_[static_cast<size_t>(i)].get();
+    if (model_update_data == nullptr) {
+      continue;
+    }
+    for (const auto &model_arg : model_args_) {
+      H2DCopyArg cp_arg{};
+      const auto ret = ConstructH2DCopyParams(model_arg, static_cast<UpdatePolicy>(i), cp_arg);
+      if (ret == GE_GRAPH_GRAPH_NOT_EXIST) {
+        continue;
+      } else if (ret == SUCCESS) {
+        model_update_data->h2d_copy_datas.emplace_back(cp_arg);
+      } else {
+        return ret;
+      }
+    }
+  }
+
+  return SUCCESS;
+}
+
+void ModelArgsManager::DebugLogTaskUpdatePolicies(const TaskNodeMap &task_node_map, const TriggerPolicies &upis,
+                                                  size_t task_index) const {
+  std::stringstream ss;
+  for (const auto upi : upis) {
+    ss << GetUpdatePolicyStr(upi) << ",";
+  }
+  std::string node_name = "unknown";
+  auto node_info = task_node_map.FindNodeByTaskIndex(task_index);
+  if (node_info.node != nullptr) {
+    node_name = node_info.node->GetName();
+  }
+  GELOGD("The args of node %s task index %zu will be updated in policies %s", node_name.c_str(), task_index,
+         ss.str().c_str());
+}
+
+Status ModelArgsManager::ConstructOneTaskUpdateData(
+    const size_t task_index, const OneTaskArgsLayoutResult &task_arg_results,
+    const std::vector<TaskRunParam> &task_indexes_to_param,
+    const std::array<const ModelArgsManager::ModelArgs *, static_cast<size_t>(ArgsPlacement::kEnd)> &pis_to_model_args,
+    OneTaskUpdateData &task_update_data,
+    const AddrUseFor addr_use_for) const {
+  for (size_t j = 0UL; j < task_arg_results.size(); ++j) {
+    const auto &task_arg_ret = task_arg_results[j];
+    auto &args_desc = (addr_use_for == AddrUseFor::kAddrUseForArgs) ?
+                                task_indexes_to_param[task_index].args_descs[j] :
+                                task_indexes_to_param[task_index].persistent_workspace_descs[j];
+    // store placement与require placement的区别：
+    // require placement是task返回的placement，代表args的真实位置
+    // store placement是经过layout planner规划后的placement，代表args在device上的存储位置
+    // 在大部分场景下，这两个placement应该是相同的，但是例如placement sqe，该placement在device上与hbm一起存储
+    const auto store_placement = task_arg_ret.placement;
+    const auto require_placement = args_desc.placement;
+    const auto placed_model_args = pis_to_model_args[static_cast<size_t>(store_placement)];
+
+    void *host_addr = nullptr;
+    uint64_t device_addr = 0UL;
+    // ModelArgsManager允许长度为0的args，当一个policy中所有的args长度都是0时，placed_model_args
+    // 不会被创建，此处会拿到空指针
+    if (placed_model_args != nullptr) {
+      host_addr = placed_model_args->model_args_host_addr.get() + task_arg_ret.offset;
+      device_addr = placed_model_args->model_args_device_addr.Get() + static_cast<uint64_t>(task_arg_ret.offset);
+    }
+
+    task_update_data.update_data.host_args.emplace_back(HostArg{host_addr, args_desc.args_len, require_placement});
+    (*task_update_data.task_indexes_to_args)[task_index][static_cast<size_t>(require_placement)] = {
+        device_addr, host_addr, args_desc.args_len};
+
+    if (require_placement == ArgsPlacement::kArgsPlacementSqe) {
+      GE_ASSERT_TRUE(!task_update_data.has_sqe_placement,
+                     "More than one placement-sqe tasks found in task %zu, not support yet", task_index);
+      task_update_data.has_sqe_placement = true;
+      task_update_data.sqe_update_arg.stream_id = std::numeric_limits<uint32_t>::max();  // update in OnTaskDistributed
+      task_update_data.sqe_update_arg.task_id = std::numeric_limits<uint32_t>::max();    // update in OnTaskDistributed
+      task_update_data.sqe_update_arg.dev_addr = device_addr;
+      task_update_data.sqe_update_arg.len = static_cast<uint64_t>(args_desc.args_len);
+    }
+  }
+  return SUCCESS;
+}
+Status ModelArgsManager::AddToTaskUpdateDataToPolicies(
+    const size_t task_index,
+    const SmallVector<ModelArgsManager::UpdatePolicy, ModelArgsManager::kUpdatePolicyEnd> &upis,
+    const OneTaskUpdateData &one_task_update_data) {
+  for (const auto upi : upis) {
+    GE_ASSERT_TRUE(
+        upi < kUpdatePolicyEnd,
+        "Failed to construct update data, found trigger by fm partition when fm refresh disabled, task index %zu",
+        task_index);
+    if (update_policies_to_model_data_[upi] == nullptr) {
+      update_policies_to_model_data_[upi] = MakeUnique<ArgsUpdateData>();
+      GE_ASSERT_NOTNULL(update_policies_to_model_data_[upi]);
+    }
+    auto model_update_data = update_policies_to_model_data_[upi].get();
+    model_update_data->update_datas.emplace_back(one_task_update_data.update_data);
+
+    if (one_task_update_data.has_sqe_placement) {
+      auto &sqe_update_datas = model_update_data->seq_update_datas;
+      const auto sqe_index = model_update_data->seq_update_datas.size();
+      task_indexes_to_update_data_appenders_on_distributed_[task_index].emplace_back(
+          [&sqe_update_datas, sqe_index](const TaskInfo *task_info) {
+            sqe_update_datas[sqe_index].stream_id = task_info->GetStreamId();
+            sqe_update_datas[sqe_index].task_id = task_info->GetTaskID();
+          });
+      sqe_update_datas.emplace_back(one_task_update_data.sqe_update_arg);
+    }
+  }
+  return SUCCESS;
+}
+Status ModelArgsManager::ConstructH2DCopyParams(const ModelArgsManager::ModelArgs &model_arg,
+                                                const ModelArgsManager::UpdatePolicy up,
+                                                ModelArgsManager::H2DCopyArg &cp_arg) {
+  switch (up) {
+    case kUpdateModelIo:
+      for (const auto &partition : model_arg.model_args_partitions) {
+        if (partition.partition_type == UpdateTriggerType::kTriggerByFmAndIo) {
+          cp_arg.len = static_cast<uint64_t>(partition.len);
+          cp_arg.device_addr = model_arg.model_args_device_addr.Get() + static_cast<uint64_t>(partition.offset);
+          cp_arg.host_addr =
+            ValueToPtr(PtrToValue(model_arg.model_args_host_addr.get()) + static_cast<uint64_t>(partition.offset));
+          return SUCCESS;
+        }
+      }
+      return GE_GRAPH_GRAPH_NOT_EXIST;
+    case kUpdateFmAndModelIo: {
+      bool has_partition = false;
+      cp_arg.len = 0UL;
+      cp_arg.device_addr = std::numeric_limits<uint64_t>::max();
+      for (const auto &partition : model_arg.model_args_partitions) {
+        if ((partition.partition_type == UpdateTriggerType::kTriggerByFmAndIo) ||
+            (partition.partition_type == UpdateTriggerType::kTriggerByFm)) {
+          cp_arg.len += static_cast<uint64_t>(partition.len);
+          UseMin(model_arg.model_args_device_addr.Get() + static_cast<uint64_t>(partition.offset),
+                 ValueToPtr(PtrToValue(model_arg.model_args_host_addr.get()) + static_cast<uint64_t>(partition.offset)),
+                 cp_arg.device_addr, cp_arg.host_addr);
+          has_partition = true;
+        }
+      }
+      return has_partition ? SUCCESS : GE_GRAPH_GRAPH_NOT_EXIST;
+    }
+    case kInitOneTime:
+      cp_arg.len = 0UL;
+      cp_arg.device_addr = model_arg.model_args_device_addr.Get();
+      cp_arg.host_addr = model_arg.model_args_host_addr.get();
+      for (const auto &partition : model_arg.model_args_partitions) {
+        cp_arg.len += static_cast<uint64_t>(partition.len);
+      }
+      GE_ASSERT_TRUE(cp_arg.len > 0UL, "Placement %s does not have a partition",
+                     GetArgsPlacementStr(model_arg.placement));
+      return SUCCESS;
+    default:
+      GELOGE(INTERNAL_ERROR, "unexpected update policy %d", static_cast<int32_t>(up));
+      return FAILED;
+  }
+}
+Status ModelArgsManager::AllocFixedAddrs(const TaskNodeMap &task_node_map,
+                                         const TaskArgsRefreshTypeClassifier::FixedAddrs &fixed_addrs) {
+  std::vector<int64_t> offsets;
+  int64_t total_len = 0;
+  GE_ASSERT_SUCCESS(PlanFixedMemoryLayout(task_node_map, fixed_addrs, total_len, offsets));
+  if (total_len == 0) {
+    GELOGD("No need to alloc fixed memory for model %u(%s)", davinci_model_->GetModelId(),
+           davinci_model_->GetOmName().c_str());
+    return SUCCESS;
+  }
+
+  // 历史上的处理，fixed地址直接申请ts内存，仍然延续这个逻辑
+  const auto mem_type = rtGetTsMemType(MEM_REQUEST_FEATURE_DEFAULT, static_cast<uint32_t>(total_len));
+  void *fixed_mem_base_addr{nullptr};
+  GE_CHK_RT_RET(rtMalloc(&fixed_mem_base_addr, static_cast<uint64_t>(total_len), mem_type, GE_MODULE_NAME_U16));
+  GE_ASSERT_NOTNULL(fixed_mem_base_addr, "Failed to alloc fixed memory, rts memory type %u, size %lld", mem_type,
+                    total_len);
+  const auto fixed_mem_addr_value = PtrToValue(fixed_mem_base_addr);
+  fixed_addr_bulk_.device_addr.Reset(fixed_mem_addr_value);
+  GELOGI("Alloc fixed memory size %lld, rts type %u, addr 0x%llx for model %u(%s)", total_len, mem_type,
+         fixed_mem_addr_value, davinci_model_->GetModelId(), davinci_model_->GetOmName().c_str());
+
+  // 本来也不多，不需要太精确，尽可能不要出现扩容就行了，万一扩容了也没关系
+  fixed_addr_bulk_.pieces.reserve(offsets.size() * 2UL);
+  for (size_t i = 0U; i < offsets.size(); ++i) {
+    for (const auto &fixed_addr : fixed_addrs.at(i)) {
+      fixed_addr_bulk_.pieces.push_back({fixed_addr, fixed_mem_addr_value + static_cast<uint64_t>(offsets[i])});
+    }
+  }
+
+  return SUCCESS;
+}
+
+Status ModelArgsManager::ConstructTaskInitParams(
+    const std::vector<TaskArgsRefreshTypeClassifier::TaskRefreshType> &task_indexes_to_refresh_type,
+    const std::map<std::pair<uint64_t, uint64_t>, MemoryAppType> &logical_addrs_to_mem_app_type,
+    std::vector<TaskRunParam> &&task_indexes_to_param, std::vector<IowAddrs> &task_indexes_to_init_param) const {
+  // update refresh_type and memory_app_type of all addrs
+  task_indexes_to_init_param.reserve(task_indexes_to_param.size());
+  for (size_t i = 0UL; i < task_indexes_to_refresh_type.size(); ++i) {
+    auto &param = task_indexes_to_param[i];
+    IowAddrs init_param = {std::move(param.parsed_input_addrs), std::move(param.parsed_output_addrs),
+                           std::move(param.parsed_workspace_addrs)};
+    for (size_t j = 0UL; j < init_param.input_logic_addrs.size(); ++j) {
+      auto &addr = init_param.input_logic_addrs[j];
+      addr.support_refresh = static_cast<bool>(task_indexes_to_refresh_type[i].input_refresh_types[j]);
+      addr.memory_type = static_cast<uint64_t>(
+          logical_addrs_to_mem_app_type.at(std::pair<uint64_t, uint64_t>(addr.memory_type, addr.logic_addr)));
+    }
+    for (size_t j = 0UL; j < init_param.output_logic_addrs.size(); ++j) {
+      auto &addr = init_param.output_logic_addrs[j];
+      addr.support_refresh = static_cast<bool>(task_indexes_to_refresh_type[i].output_refresh_types[j]);
+      addr.memory_type = static_cast<uint64_t>(
+          logical_addrs_to_mem_app_type.at(std::pair<uint64_t, uint64_t>(addr.memory_type, addr.logic_addr)));
+    }
+    for (size_t j = 0UL; j < init_param.workspace_logic_addrs.size(); ++j) {
+      auto &addr = init_param.workspace_logic_addrs[j];
+      addr.support_refresh = static_cast<bool>(task_indexes_to_refresh_type[i].workspace_refresh_types[j]);
+      addr.memory_type = static_cast<uint64_t>(
+          logical_addrs_to_mem_app_type.at(std::pair<uint64_t, uint64_t>(addr.memory_type, addr.logic_addr)));
+    }
+    task_indexes_to_init_param.emplace_back(std::move(init_param));
+  }
+
+  // update fixed addrs
+  for (const auto &fap : fixed_addr_bulk_.pieces) {  // fap: fixed addr piece
+    AddrDesc *addr_desc;
+    switch (fap.desc.iow_index_type) {
+      case TaskArgsRefreshTypeClassifier::kInput:
+        addr_desc = &(task_indexes_to_init_param.at(fap.desc.task_index).input_logic_addrs.at(fap.desc.iow_index));
+        break;
+      case TaskArgsRefreshTypeClassifier::kOutput:
+        addr_desc = &(task_indexes_to_init_param.at(fap.desc.task_index).output_logic_addrs.at(fap.desc.iow_index));
+        break;
+      case TaskArgsRefreshTypeClassifier::kWorkspace:
+        addr_desc = &(task_indexes_to_init_param.at(fap.desc.task_index).workspace_logic_addrs.at(fap.desc.iow_index));
+        break;
+      default:
+        GELOGE(INTERNAL_ERROR, "Unexpected iow type %d when init task infos",
+               static_cast<int32_t>(fap.desc.iow_index_type));
+        return FAILED;
+    }
+    addr_desc->logic_addr = fap.device_addr;
+    addr_desc->memory_type = static_cast<uint64_t>(MemoryAppType::kMemoryTypeFix);
+    addr_desc->support_refresh = false;
+  }
+
+  return SUCCESS;
+}
+Status ModelArgsManager::ValidateTaskRunParam(const std::vector<TaskArgsDesc> &args_descs) const {
+  std::map<ArgsPlacement, int32_t> placement_counts;
+  for (const auto &args_desc : args_descs) {
+    GE_ASSERT_TRUE((++placement_counts[args_desc.placement] <= 1),
+                   "Placement %d has multiple records", static_cast<int32_t>(args_desc.placement));
+  }
+  return SUCCESS;
+}
+Status ModelArgsManager::ParseModelTaskDef(domi::ModelTaskDef &model_task_def,
+                                           std::vector<TaskRunParam> &task_indexes_to_run_param,
+                                           TaskNodeMap &task_node_map) {
+  const auto need_log = IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG);
+  const size_t task_size = static_cast<size_t>(model_task_def.task_size());
+  task_list_ptr_->resize(task_size);
+  for (size_t i = 0UL; i < task_size; ++i) {
+    domi::TaskDef *const task_def = model_task_def.mutable_task(static_cast<int32_t>(i));
+    auto &task_info = task_list_ptr_->at(i);
+    task_info = TaskInfoFactory::Instance().Create(static_cast<rtModelTaskType_t>(task_def->type()));
+    GE_ASSERT_NOTNULL(task_info, "Failed to create task info from type %d, task index %zu", task_def->type(), i);
+    GE_ASSERT_SUCCESS(task_info->ParseTaskRunParam(*task_def, davinci_model_, task_indexes_to_run_param[i]),
+                      "task index:%zu ParseTaskRunParam failed", i);
+    GE_ASSERT_SUCCESS(ValidateTaskRunParam(task_indexes_to_run_param[i].args_descs),
+                      "task index %zu occurred multiple placement, task_type is %d", i, task_def->type());
+    has_args_ = (has_args_) || (!task_indexes_to_run_param[i].args_descs.empty());
+
+    const auto op_index = task_info->ParseOpIndex(*task_def);
+    GE_ASSERT_SUCCESS(task_node_map.AddRelation(i, op_index));  // logged in function when error
+
+    if (need_log) {
+      const OpDescPtr op_desc = davinci_model_->GetOpByIndex(static_cast<uint32_t>(op_index));
+      DebugLogTaskRunParam(i, op_index, task_indexes_to_run_param[i], op_desc);
+    }
+  }
+  if (!has_args_) {
+    GELOGW("There no args need be managed in model");
+  }
+  return SUCCESS;
+}
+
+const std::vector<ModelArgsManager::ModelArgs> &ModelArgsManager::GetModelArgs() const {
+  return model_args_;
+}
+const ModelArgsManager::FixedAddrBulk &ModelArgsManager::GetFixedAddrBulk() const {
+  return fixed_addr_bulk_;
+}
+ModelArgsManager::UpdatePolicy ModelArgsManager::CalcUpdatePolicy(const vector<uint64_t> &active_mem_base_addr) {
+  if (SECUREC_UNLIKELY(!has_args_)) {
+    return kNoNeedUpdate;
+  }
+  if (SECUREC_UNLIKELY(last_bases_.empty())) {
+    last_bases_ = active_mem_base_addr;
+    return kInitOneTime;
+  }
+  if (SECUREC_UNLIKELY(last_bases_.size() != active_mem_base_addr.size())) {
+    GELOGE(INTERNAL_ERROR, "Failed to calc update policy, last base num %zu not equal with current %zu",
+           last_bases_.size(), active_mem_base_addr.size());
+    return kUpdatePolicyEnd;
+  }
+
+  const size_t fm_start_id = davinci_model_->GetFmMemAllocationsStartId();
+  const size_t fm_size = davinci_model_->GetFmMemAllocationsSize();
+  if (SECUREC_UNLIKELY(fm_size + fm_start_id > active_mem_base_addr.size())) {
+    GELOGE(INTERNAL_ERROR, "Failed to calc update policy, fm_size %zu sub fm_start_id %u "
+           "should less than %zu", fm_size, fm_start_id,
+           active_mem_base_addr.size());
+    return kUpdatePolicyEnd;
+  }
+
+  auto reset_last_base = [this, &active_mem_base_addr] (size_t start_id, size_t end_id) {
+    for (size_t i = start_id; i < end_id; ++i) {
+      if (last_bases_[i] != active_mem_base_addr[i]) {
+        last_bases_ = active_mem_base_addr;
+        return true;
+      }
+    }
+    return false;
+  };
+
+  if (reset_last_base(fm_start_id, fm_start_id + fm_size)) {
+    return kUpdateFmAndModelIo;
+  }
+
+  // index fm_size..n: model io memory base
+  // index 0...fm_start_id: model io memory base, fusion io
+  if ((model_io_hit_count_ != 0UL) &&
+      ((reset_last_base(fm_start_id + fm_size, active_mem_base_addr.size())) || (reset_last_base(0U, fm_start_id)))) {
+    return kUpdateModelIo;
+  }
+
+  return kNoNeedUpdate;
+}
+Status ModelArgsManager::OnTaskDistributed(const size_t task_index, const TaskInfo *task_info) {
+  const auto iter = task_indexes_to_update_data_appenders_on_distributed_.find(task_index);
+  if (iter != task_indexes_to_update_data_appenders_on_distributed_.end()) {
+    for (const auto &func : iter->second) {
+      func(task_info);
+    }
+  }
+  return SUCCESS;
+}
+ModelArgsManager::TriggerTypesToPolicies ModelArgsManager::GenerateTriggerTypesToCorrespondingUpdatePolicies() const {
+  if (davinci_model_->IsFeatureBaseRefreshable()) {
+    return {
+        // kNoNeedUpdate 不管哪种trigger type，在初始化时总要被初始化一次，因此kInitOneTime是在所有trigger types中都有的
+        SmallVector<UpdatePolicy, kUpdatePolicyEnd>{kInitOneTime},
+
+        // kTriggerByFm：仅在kUpdateFmAndModelIo策略中被使用
+        SmallVector<UpdatePolicy, kUpdatePolicyEnd>{kUpdateFmAndModelIo, kInitOneTime},
+
+        // kTriggerByFmAndIo：在kUpdateModelIo和kUpdateFmAndModelIo两种策略中被使用
+        SmallVector<UpdatePolicy, kUpdatePolicyEnd>{kUpdateModelIo, kUpdateFmAndModelIo, kInitOneTime}};
+  } else {
+    return {SmallVector<UpdatePolicy, kUpdatePolicyEnd>{kInitOneTime},
+            // kTriggerByFm： 在fm不支持刷新时，不可能出现，给一个错误值，如果出现了在外层报错
+            SmallVector<UpdatePolicy, kUpdatePolicyEnd>{kUpdatePolicyEnd},
+            SmallVector<UpdatePolicy, kUpdatePolicyEnd>{kUpdateModelIo, kInitOneTime}};
+  }
+}
+}  // namespace ge

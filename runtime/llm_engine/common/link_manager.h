@@ -1,0 +1,59 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef AIR_RUNTIME_LLM_ENGINE_COMMON_LINK_MANAGER_H_
+#define AIR_RUNTIME_LLM_ENGINE_COMMON_LINK_MANAGER_H_
+
+#include <vector>
+#include "ge/ge_api_types.h"
+#include "common/llm_inner_types.h"
+
+namespace llm {
+enum class LinkOperator : uint32_t { ClientUnlink = 0U, Link, ServerUnlink };
+class LinkManager {
+ public:
+  virtual ~LinkManager() = default;
+  void Initialize(const std::vector<uint32_t> &link_input_indices, const std::vector<uint32_t> &link_output_indices,
+                  const size_t device_num);
+  ge::Status LinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
+                          const int32_t timeout);
+
+  ge::Status UnlinkClusters(const std::vector<ClusterInfo> &clusters, const LinkOperator operator_type,
+                            std::vector<ge::Status> &rets, const int32_t timeout);
+
+ protected:
+  virtual ge::Status FeedInputs(const uint32_t graph_id,
+                                const std::vector<uint32_t> &indices,
+                                const std::vector<ge::Tensor> &inputs,
+                                const int32_t timeout);
+  virtual ge::Status FetchOutputs(const uint32_t graph_id,
+                                  const std::vector<uint32_t> &indices,
+                                  std::vector<ge::Tensor> &outputs,
+                                  const int32_t timeout);
+ private:
+  ge::Status PrepareLinkInfoTensors(const std::vector<ClusterInfo> &clusters, const LinkOperator operator_type,
+                                    const size_t sliced_num, const int32_t timeout);
+  ge::Status LinkAsync(int32_t timeout);
+  void HandleHostTimeout(ge::Status status, const std::vector<ge::Tensor> &outputs,
+                         std::vector<ge::Status> &rets) const;
+  ge::Status GetLinkResult(const std::vector<ClusterInfo> &clusters, int32_t timeout,
+                           std::vector<ge::Status> &rets, std::vector<ClusterInfo> &need_rollback_clusters);
+  ge::Status GetUnLinkResult(int32_t timeout, std::vector<ge::Status> &rets);
+  ge::Status ParseOutputRetStatus(const ge::Tensor &output, std::vector<ge::Status> &result) const;
+  ge::Status CheckClusterInfo(const std::vector<ClusterInfo> &clusters, const size_t sliced_num) const;
+
+  size_t cluster_num_;
+  std::vector<ge::Tensor> link_inputs_;
+  std::vector<uint32_t> link_input_indices_;
+  std::vector<uint32_t> link_output_indices_;
+  std::timed_mutex link_mtx_;
+  size_t device_num_;
+};
+}  // namespace llm
+#endif  // AIR_RUNTIME_LLM_ENGINE_COMMON_LINK_MANAGER_H_

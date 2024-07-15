@@ -1,0 +1,206 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef AIR_CXX_RUNTIME_SUBSCRIBER_EXECUTOR_DUMPER_H_
+#define AIR_CXX_RUNTIME_SUBSCRIBER_EXECUTOR_DUMPER_H_
+#include <unordered_map>
+#include <utility>
+#include <vector>
+#include "common/dump/dump_manager.h"
+#include "common/dump/dump_op.h"
+#include "common/dump/exception_dumper.h"
+#include "common/dump/data_dumper.h"
+#include "common/dump/opdebug_register.h"
+#include "core/builder/node_types.h"
+#include "core/execution_data.h"
+#include "exe_graph/runtime/context_extend.h"
+#include "exe_graph/runtime/kernel_context.h"
+#include "exe_graph/runtime/dfx_info_filler.h"
+#include "register/kernel_registry.h"
+#include "lowering/pass_changed_kernels_info.h"
+#include "lowering/placement/placed_lowering_result.h"
+#include "runtime/base.h"
+#include "runtime/model_v2_executor.h"
+#include "runtime/subscriber/built_in_subscriber_definitions.h"
+#include "runtime/subscriber/executor_subscriber_c.h"
+#include "runtime/subscriber/global_dumper.h"
+#include "common/model/ge_root_model.h"
+#include "exe_graph/runtime/extended_kernel_context.h"
+
+namespace gert {
+struct NodeDumpUnit {
+  void UpdateInputShapes();
+  void UpdateOutputShapes();
+  void Clear() {
+    cur_update_count = 0UL;
+    need_overflow_dump = false;
+    context_list.clear();
+  }
+  // compute node to dump
+  ge::NodePtr node;
+  size_t total_update_count{0UL};
+  size_t cur_update_count{0UL};
+  std::vector<Chain *> input_shapes{};
+  std::vector<Chain *> output_shapes{};
+  std::vector<Chain *> input_addrs{};
+  std::vector<Chain *> output_addrs{};
+
+  // overflow flag only for overflow dump
+  bool need_overflow_dump = false;
+
+  std::vector<ge::Context> context_list{};
+  std::vector<std::pair<uintptr_t, int64_t>> workspace_info{};
+};
+
+class ExecutorDataDumpInfoWrapper : public DataDumpInfoWrapper {
+ public:
+  ExecutorDataDumpInfoWrapper() = default;
+  explicit ExecutorDataDumpInfoWrapper(NodeDumpUnit *dump_unit): dump_unit_(dump_unit) {}
+
+  ge::graphStatus CreateFftsCtxInfo(const uint32_t thread_id, const uint32_t context_id) override {
+    for (const auto &ctx: dump_unit_->context_list) {
+      GE_ASSERT_TRUE(ctx.thread_id != thread_id);
+    }
+    ge::Context new_ctx = {context_id, thread_id, {}, {}};
+    dump_unit_->context_list.emplace_back(new_ctx);
+    return ge::SUCCESS;
+  }
+
+  ge::graphStatus AddFftsCtxAddr(const uint32_t thread_id, const bool is_input,
+                             const uint64_t address, const uint64_t size) override {
+    for (auto &ctx: dump_unit_->context_list) {
+      if (ctx.thread_id != thread_id) {
+        continue;
+      }
+      ge::RealAddressAndSize addr_info = {address, size};
+      if (is_input) {
+        ctx.input.emplace_back(addr_info);
+      } else {
+        ctx.output.emplace_back(addr_info);
+      }
+      return ge::SUCCESS;
+    }
+    return ge::FAILED;
+  }
+
+  void AddWorkspace(uintptr_t addr, int64_t bytes) override {
+    dump_unit_->workspace_info.emplace_back(std::make_pair(addr, bytes));
+  }
+
+  bool SetStrAttr(const std::string &name, const std::string &value) override {
+    return ge::AttrUtils::SetStr(dump_unit_->node->GetOpDesc(), name, value);
+  }
+
+ private:
+  NodeDumpUnit *dump_unit_{};
+};
+
+class ExecutorDumper {
+ public:
+  explicit ExecutorDumper(const std::shared_ptr<const SubscriberExtendInfo> &extend_info);
+  ~ExecutorDumper();
+  static void OnExecuteEvent(int32_t sub_exe_graph_type, ExecutorDumper *dumper, ExecutorEvent event,
+                             const void *node, KernelStatus result);
+
+  ge::Status Init();
+  bool IsEnable(DumpType dump_type) const {
+    return global_dumper_->IsEnable(dump_type);
+  }
+
+  void CountIterNum() {
+    ++iteration_num_;
+  }
+
+  ge::Status SaveSessionId();
+
+  ge::Status SaveRtStream();
+
+  uint64_t GetSessionId() const {
+    return session_id_;
+  }
+
+  uint64_t GetIterationNum() const {
+    return iteration_num_;
+  }
+
+  ge::Status DataDump(const Node *node, ExecutorEvent event);
+  ge::Status OverflowDump(const Node *node, ExecutorEvent event);
+  ge::Status DoDataDump(NodeDumpUnit &dump_unit, const ge::DumpProperties &dump_properties,
+                        const Node *exe_node = nullptr);
+  ge::Status ExceptionDump(const Node *node, ExecutorEvent event, uint32_t result);
+  ge::Status FillExtraOpInfo(const Node &node);
+  ge::Status PrepareExceptionDump(const char *kernel_type, NodeDumpUnit &dump_unit,
+                                  ge::ExtraOpInfo &extra_dump_unit);
+  void SaveExceptionDumperOfDavinciModels();
+
+  static ge::Status OnExecutorDumperSwitch(void *ins, uint64_t enable_flags);
+protected:
+  ge::Status SaveWorkSpaceAddrForAiCpuLaunchCCNode(const Node &node);
+
+private:
+  ge::Status UpdateFftsplusLaunchTask(const Node *node);
+  KernelNameAndIdx GetKernelNameAndIdxAfterPass(const ge::OpDesc *op_desc,
+                                                const KernelNameAndIdx &kernel_name_and_idx) const;
+  ge::Status InsertHcclDumpOp(const KernelRunContext &context, ExecutorEvent event);
+  ge::Status DumpOpDebug();
+  void GetLastKernelDumpUnits(const Node &node, std::vector<NodeDumpUnit *> &dump_nodes);
+  ge::Status SetOverflowDumpFlag(ExecutorEvent event, const Node &node);
+  ge::Status OnUpdateDumpUnit(ExecutorEvent event, const Node &node, bool overflow_flag = false);
+  ge::Status InitDumpUnits();
+  ge::Status SetForDumpDebug();
+  ge::Status InitOutputShapes(const PlacedLoweringResult &placed_lower_result, NodeDumpUnit &dump_unit);
+  ge::Status InitOutputAddrs(const PlacedLoweringResult &placed_lower_result, NodeDumpUnit *dump_unit);
+
+  ge::Status InitOutputChainFromEquivalentDataEdges(const KernelNameAndIdx &kernel_name_and_idx,
+                                                    std::vector<Chain *> &output_chain);
+  ge::Status InitOutputChainFromMainGraph(const std::string &kernel_name, const uint32_t idx, NodeDumpUnit *dump_unit,
+                                           vector<Chain *> &output_chain);
+  ge::Status InitOutputChainFromInitGraph(const std::string &kernel_name, const uint32_t idx,
+                                          std::vector<Chain *> &output_chain);
+  void InitInputShapes(const ge::NodePtr &node);
+  void InitInputAddrs(const ge::NodePtr &node);
+  ge::Status InitOrderHoldersFromExeGraph(const std::string &name, NodeDumpUnit *dump_unit);
+  ge::Status InitOrderHolders(const PlacedLoweringResult &placed_lower_result, NodeDumpUnit *dump_unit);
+  ge::Status InitOrderHoldersFromControlNodes(const bg::ValueHolderPtr &order_holder, NodeDumpUnit *dump_unit);
+  void ClearDumpUnits();
+  ge::Status InitByGraphType(SubExeGraphType type);
+  bool IsOpInDumpList(const ge::DumpProperties &dump_properties, const std::string &op_name,
+                      bool single_op = false) const;
+  ge::Status SetDumpFlagForFfts(const std::string &kernel_type, const Node *node) const;
+  ge::Status SetDumpFlagForMixl2(const Node *node) const;
+  ge::Status FillDumpInfoByKernel(const Node &node, bool is_exception_dump = false);
+  void LoadDumpTaskForDavinciModels(const bool dump_enable) const;
+  bool IsDavinciModelExist() const;
+
+protected:
+  std::unordered_map<std::string, ge::ExtraOpInfo> node_names_to_extra_ops_{};
+  std::unordered_map<std::string, Node *> kernel_names_to_exe_nodes_{};
+  std::unordered_map<std::string, Node *> init_kernel_names_to_exe_nodes_{};
+  std::unordered_map<std::string, NodeDumpUnit> node_names_to_dump_units_{};
+  std::vector<std::vector<NodeDumpUnit *>> kernel_idxes_to_dump_units_{};
+
+private:
+  std::shared_ptr<const SubscriberExtendInfo> extend_info_{nullptr};
+  GlobalDumper *global_dumper_{nullptr};
+  bool is_inited_{false};
+  size_t iteration_num_{0UL};
+  ge::DumpOp ffts_dump_op_;
+  std::unordered_map<std::string, ge::ExecutorExceptionDumpInfoWrapper> node_names_to_exception_dump_unit_wrappers_{};
+  std::unordered_map<std::string, ExecutorDataDumpInfoWrapper> node_names_to_dump_unit_wrappers_{};
+  std::vector<KernelRegistry::DataDumpInfoFiller> exe_node_id_to_data_dump_filler_{};
+  std::vector<KernelRegistry::ExceptionDumpInfoFiller> exe_node_id_to_exception_dump_filler_{};
+  uint64_t session_id_{0UL};
+  ContinuousVector *streams_;
+  std::vector<std::shared_ptr<ge::DataDumper>> data_dumpers_;
+  std::vector<std::shared_ptr<ge::OpdebugRegister>> op_debug_registers_;
+  bool is_op_debug_reg_;
+  bool is_dumper_switch_reg_{false};
+};
+}  // namespace gert
+#endif

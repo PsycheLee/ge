@@ -1,0 +1,1564 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "graph/load/model_manager/model_utils.h"
+#include "graph/load/model_manager/memory_app_type_classifier.h"
+
+#include <string>
+#include "mmpa/mmpa_api.h"
+
+#include "framework/common/op/ge_op_utils.h"
+#include "framework/common/types.h"
+#include "graph/utils/tensor_utils.h"
+#include "graph/utils/type_utils.h"
+#include "graph/manager/graph_var_manager.h"
+#include "graph/manager/mem_manager.h"
+#include "graph/ge_context.h"
+#include "graph/utils/graph_utils.h"
+#include "exec_runtime/runtime_tensor_desc.h"
+#include "lib_qos_manager.h"
+
+namespace ge {
+namespace {
+constexpr int32_t kSessionNoReuse = 1;
+constexpr uint64_t kSessionScopeMemoryMask = 0x100000000UL;
+constexpr uint64_t kMemoryTypeMask = 0xFFFFFFFFUL;
+// deploy info
+const std::string kMultiMode = "MultiMode";
+const std::string kSingleMode = "SingleMode";
+constexpr uint32_t kInvalidDeviceId = UINT32_MAX;
+constexpr char_t const *kUsedStreamNum = "used_stream_num";
+constexpr char_t const *kWorkSpace = "workspace";
+uint64_t GetWorkspaceMemTypeByPriority(const bool is_p2p_memory, const bool is_l1_memory,
+                                       const bool session_scope_memory) {
+  if (is_p2p_memory) {
+    return RT_MEMORY_P2P_DDR;
+  }
+  if (is_l1_memory) {
+    return RT_MEMORY_L1;
+  }
+  if (session_scope_memory) {
+    return kSessionScopeMemoryMask | RT_MEMORY_HBM;
+  }
+  return RT_MEMORY_HBM;
+}
+
+Status GetMaxVarMemSize(const RuntimeParam &runtime_param, uint64_t &max_var_mem_size) {
+    const auto var_manager = VarManager::Instance(runtime_param.session_id);
+    GE_CHECK_NOTNULL(var_manager);
+    max_var_mem_size = static_cast<uint64_t>(var_manager->GetVarMemSize(RT_MEMORY_HBM)) + \
+                       static_cast<uint64_t>(var_manager->GetVarConstPlaceHolderMemSize(RT_MEMORY_HBM));
+    max_var_mem_size = (max_var_mem_size == 0LU) ? kMemoryVarAddressSize : max_var_mem_size;
+    GELOGI("GetMaxVarMemSize max_var_mem_size = %lu.", max_var_mem_size);
+    return SUCCESS;
+}
+
+size_t GetVarConstPlaceHolderMemSize(const RuntimeParam &runtime_param) {
+    size_t var_cph_mem_size = 0L;
+    const auto var_manager = VarManager::Instance(runtime_param.session_id);
+    if (var_manager != nullptr) {
+        var_cph_mem_size = static_cast<size_t>(var_manager->GetVarConstPlaceHolderMemSize(RT_MEMORY_HBM));
+    }
+    GELOGI("GetVarConstPlaceHolderMemSize var_cph_mem_size = %zu.", var_cph_mem_size);
+    return var_cph_mem_size;
+}
+
+void FreeP2pMem(const uint32_t device_id, RuntimeParam &runtime_param,
+                std::pair<const uint64_t, MemInfo> &mem_type_info) {
+  const auto memory_type = static_cast<rtMemType_t>(mem_type_info.first & kMemoryTypeMask);
+  if ((mem_type_info.second.memory_base != nullptr)
+      && (mem_type_info.second.memory_base != PtrToPtr<void, uint8_t>(ValueToPtr(runtime_param.p2p_fixed_mem_base)))) {
+    auto &mem_instance = MemManager::Instance().MemInstance(memory_type);
+    GE_CHK_STATUS(mem_instance.FreeMemory(mem_type_info.second.memory_base, device_id), "failed to free memory");
+    mem_type_info.second.memory_base = nullptr;
+  }
+}
+
+const std::map<OppImplVersion, std::string> kVersion2VendorPath{{OppImplVersion::kOpp, "/opp/"},
+                                                                {OppImplVersion::kOppKernel, "/opp_latest/"}};
+}  // namespace
+
+bool ModelUtils::ValidateMemRange(const ConstOpDescPtr &op_desc, const uint64_t total_size, const int64_t offset,
+                                  const int64_t size) {
+  if (CheckInt64AddOverflow(offset, size) != SUCCESS) {
+    GELOGE(PARAM_INVALID, "Int64 %ld and %ld addition can result in overflow!", offset, size);
+    return false;
+  }
+  const int64_t mem_range = offset + size;
+  if (total_size < static_cast<uint64_t>(mem_range)) {
+    REPORT_INNER_ERROR("E19999", "Node:%s(%s) memory out of range, offset:%" PRId64 ", size:"
+                       "%" PRId64 ", exceed total size:%" PRIu64 ".", op_desc->GetName().c_str(),
+                       op_desc->GetType().c_str(), offset, size, total_size);
+    GELOGE(OUT_OF_MEMORY, "[Check][Param]Node:%s(%s) memory out of range, offset:%ld, size:%ld, exceed total size:%lu.",
+           op_desc->GetName().c_str(), op_desc->GetType().c_str(), offset, size, total_size);
+    return false;
+  }
+  return true;
+}
+
+///
+/// @ingroup ge
+/// @brief Get input size.
+/// @return std::vector<int64_t>
+///
+std::vector<int64_t> ModelUtils::GetInputSize(const ConstOpDescPtr &op_desc) {
+  std::vector<int64_t> v_input_size;
+  GE_CHECK_NOTNULL_EXEC(op_desc, return v_input_size);
+
+  const size_t inputs_size = op_desc->GetAllInputsSize();
+  for (size_t i = 0U; i < inputs_size; ++i) {
+    const GeTensorDescPtr tensor_desc = op_desc->MutableInputDesc(static_cast<uint32_t>(i));
+    if (tensor_desc == nullptr) {
+      GELOGW("Op: %s, Index: %zu, Tensor Desc is null", op_desc->GetName().c_str(), i);
+      continue;
+    }
+
+    int64_t tensor_size = 0;
+    GE_IF_BOOL_EXEC(
+      TensorUtils::GetSize(*tensor_desc, tensor_size) != GRAPH_SUCCESS,
+      GELOGI("Tensor has no size, op: %s, input index: %zu", op_desc->GetName().c_str(), i);
+      continue);
+
+    GELOGI("GetInputSize op:[%s], index:[%zu], size:[%ld]", op_desc->GetName().c_str(), i, tensor_size);
+    v_input_size.push_back(tensor_size);
+  }
+
+  return v_input_size;
+}
+
+///
+/// @ingroup ge
+/// @brief Get output size.
+/// @return std::vector<int64_t>
+///
+std::vector<int64_t> ModelUtils::GetOutputSize(const ConstOpDescPtr &op_desc) {
+  std::vector<int64_t> v_output_size;
+  GE_CHECK_NOTNULL_EXEC(op_desc, return v_output_size);
+
+  const size_t outputs_size = op_desc->GetOutputsSize();
+  const std::vector<int64_t> v_output_offset = op_desc->GetOutputOffset();
+  GE_IF_BOOL_EXEC(v_output_offset.size() != outputs_size,
+                  GELOGW("Output param invalid: output_offset=%zu, outputs=%zu.", v_output_offset.size(), outputs_size);
+                  return v_output_size);
+
+  for (size_t i = 0U; i < outputs_size; ++i) {
+    const GeTensorDescPtr tensor_desc = op_desc->MutableOutputDesc(static_cast<uint32_t>(i));
+    if (tensor_desc == nullptr) {
+      GELOGW("Op: %s, Index: %zu, Tensor Desc is null", op_desc->GetName().c_str(), i);
+      continue;
+    }
+
+    int64_t string_max_size = 0;
+    if ((tensor_desc->GetDataType() == DT_STRING) && AttrUtils::GetInt(op_desc, "_op_max_size", string_max_size)) {
+      GELOGI("Get op max size value = %ld", string_max_size);
+      v_output_size.push_back(string_max_size);
+      continue;
+    }
+
+    int64_t tensor_size = 0;
+    GE_IF_BOOL_EXEC(
+      TensorUtils::GetSize(*tensor_desc, tensor_size) != GRAPH_SUCCESS,
+      GELOGI("Tensor has no size, op: %s, output index: %zu", op_desc->GetName().c_str(), i);
+      continue);
+
+    GELOGD("GetOutputSize op:[%s], index:[%zu], size:[%ld]", op_desc->GetName().c_str(), i, tensor_size);
+    v_output_size.push_back(tensor_size);
+  }
+
+  return v_output_size;
+}
+
+///
+/// @ingroup ge
+/// @brief Get workspace size.
+/// @return std::vector<int64_t>
+///
+std::vector<int64_t> ModelUtils::GetWorkspaceSize(const ConstOpDescPtr &op_desc) {
+  std::vector<int64_t> v_workspace_size;
+  GE_CHECK_NOTNULL_EXEC(op_desc, return v_workspace_size);
+
+  const std::vector<int64_t> v_workspace_num = op_desc->GetWorkspace();
+  const std::vector<int64_t> v_workspace_bytes = op_desc->GetWorkspaceBytes();
+  if (v_workspace_num.size() != v_workspace_bytes.size()) {
+    GELOGW("workspace_num[%zu]!= workspace_bytes[%zu]", v_workspace_num.size(), v_workspace_bytes.size());
+    return v_workspace_size;
+  }
+
+  return v_workspace_bytes;
+}
+
+///
+/// @ingroup ge
+/// @brief Get weight size.
+/// @return std::vector<int64_t>
+///
+std::vector<int64_t> ModelUtils::GetWeightSize(const ConstOpDescPtr &op_desc) {
+  std::vector<int64_t> v_weight_size;
+  GE_CHECK_NOTNULL_EXEC(op_desc, return v_weight_size);
+
+  // const op, get weight directly
+  const std::string type_name = op_desc->GetType();
+  if ((type_name == CONSTANT) || (type_name == CONSTANTOP)) {
+    ConstGeTensorPtr weight = nullptr;
+    if (AttrUtils::GetTensor(*op_desc, ATTR_NAME_WEIGHTS, weight)) {
+      v_weight_size.push_back(static_cast<int64_t>(TensorUtils::GetWeightSize(weight)));
+    }
+
+    return v_weight_size;
+  }
+
+  // other ops get weight from connected constop
+  const size_t inputs_size = op_desc->GetAllInputsSize();
+  const vector_bit_t &v_is_input_const = op_desc->GetIsInputConst();
+  for (size_t i = 0U; i < inputs_size; ++i) {
+    if ((i < v_is_input_const.size()) && v_is_input_const[i]) {
+      const GeTensorDescPtr tensor_desc = op_desc->MutableInputDesc(static_cast<uint32_t>(i));
+      if (tensor_desc == nullptr) {
+        GELOGW("Op: %s, Index: %zu, Tensor Desc is null", op_desc->GetName().c_str(), i);
+        continue;
+      }
+
+      int64_t tensor_size = 0;
+      (void)TensorUtils::GetSize(*tensor_desc, tensor_size);
+      v_weight_size.push_back(tensor_size);
+    }
+  }
+
+  return v_weight_size;
+}
+
+///
+/// @ingroup ge
+/// @brief Get weights.
+/// @return std::vector<ConstGeTensorPtr>
+///
+std::vector<ConstGeTensorPtr> ModelUtils::GetWeights(const ConstOpDescPtr &op_desc) {
+  std::vector<ConstGeTensorPtr> v_weights;
+  GE_CHECK_NOTNULL_EXEC(op_desc, return v_weights);
+
+  // const op, get weight directly
+  const std::string op_type = op_desc->GetType();
+  if ((op_type == CONSTANT) || (op_type == CONSTANTOP)) {
+    ConstGeTensorPtr weight = nullptr;
+    if (AttrUtils::GetTensor(*op_desc, ATTR_NAME_WEIGHTS, weight)) {
+      v_weights.push_back(weight);
+    }
+
+    return v_weights;
+  }
+
+  // other ops get weight from connected constop
+  const size_t inputs_size = op_desc->GetAllInputsSize();
+  const vector_bit_t &v_is_input_const = op_desc->GetIsInputConst();
+
+  for (size_t i = 0U; i < inputs_size; ++i) {
+    if ((i < v_is_input_const.size()) && v_is_input_const[i]) {
+      const GeTensorDescPtr tensor_desc = op_desc->MutableInputDesc(static_cast<uint32_t>(i));
+      if (tensor_desc == nullptr) {
+        GELOGW("Op: %s, Index: %zu, Tensor Desc is null", op_desc->GetName().c_str(), i);
+        continue;
+      }
+
+      ConstGeTensorPtr weight = nullptr;
+      if (AttrUtils::GetTensor(*tensor_desc, ATTR_NAME_WEIGHTS, weight)) {
+        v_weights.push_back(weight);
+      }
+    }
+  }
+
+  return v_weights;
+}
+
+///
+/// @ingroup ge
+/// @brief Get AiCpuOp Input descriptor.
+/// @return std::vector<ccAICPUTensor>
+///
+std::vector<ccAICPUTensor> ModelUtils::GetInputDescs(const ConstOpDescPtr &op_desc) {
+  // AiCpuOp::GetInputDescs
+  std::vector<ccAICPUTensor> v_input_descs;
+  GE_CHECK_NOTNULL_EXEC(op_desc, return v_input_descs);
+
+  const size_t inputs_size = op_desc->GetAllInputsSize();
+  const vector_bit_t &v_is_input_const = op_desc->GetIsInputConst();
+
+  for (size_t i = 0U; i < inputs_size; ++i) {
+    if ((i < v_is_input_const.size()) && v_is_input_const[i]) {  // skip Const input node
+      continue;
+    }
+
+    const GeTensorDescPtr tensor_desc = op_desc->MutableInputDesc(static_cast<uint32_t>(i));
+    if (tensor_desc == nullptr) {
+      GELOGW("Op: %s, Index: %zu, Tensor Desc is null", op_desc->GetName().c_str(), i);
+      continue;
+    }
+
+    uint32_t dim_cnt = 0U;
+    if (TensorUtils::GetRealDimCnt(*tensor_desc, dim_cnt) != GRAPH_SUCCESS) {
+      GELOGW("Get dim_cnt failed");
+      continue;
+    }
+
+    ccAICPUTensor tmp{};
+    tmp.format = static_cast<tagOpTensorFormat>(tensor_desc->GetFormat());
+    tmp.dim_cnt = static_cast<int32_t>(dim_cnt);
+    tmp.data_type = static_cast<tagOpDataType>(tensor_desc->GetDataType());
+
+    for (int32_t j = 0; j < 4; j++) {  // 4 dims
+      const int64_t tensor_dim = tensor_desc->GetShape().GetDim(static_cast<size_t>(j));
+      if (tensor_dim > INT32_MAX) {
+        GELOGW("Op[%s], input tensor[%zu], dim[%d]: tensor_dim[%ld] is greater than INT32_MAX[%d]",
+               op_desc->GetName().c_str(), i, j, tensor_dim, INT32_MAX);
+      }
+      tmp.dim[j] = (j < tmp.dim_cnt) ? static_cast<int32_t>(tensor_dim) : 1;
+    }
+
+    v_input_descs.push_back(tmp);
+  }
+
+  return v_input_descs;
+}
+
+///
+/// @ingroup ge
+/// @brief Get AiCpuOp Output descriptor.
+/// @return std::vector<ccAICPUTensor>
+///
+std::vector<ccAICPUTensor> ModelUtils::GetOutputDescs(const ConstOpDescPtr &op_desc) {
+  // AiCpuOp::GetOutputDescs
+  std::vector<ccAICPUTensor> v_output_descs;
+  GE_CHECK_NOTNULL_EXEC(op_desc, return v_output_descs);
+
+  // init op output ccAICPUTensor struct
+  const size_t output_num = op_desc->GetOutputsSize();
+  for (size_t i = 0UL; i < output_num; ++i) {
+    const GeTensorDescPtr tensor_desc = op_desc->MutableOutputDesc(static_cast<uint32_t>(i));
+    if (tensor_desc == nullptr) {
+      GELOGW("Op: %s, Index: %zu, Tensor Desc is null", op_desc->GetName().c_str(), i);
+      continue;
+    }
+
+    uint32_t dim_cnt = 0U;
+    if (TensorUtils::GetRealDimCnt(*tensor_desc, dim_cnt) != GRAPH_SUCCESS) {
+      GELOGW("Get dim_cnt failed");
+      continue;
+    }
+
+    ccAICPUTensor tmp{};
+    tmp.format = static_cast<tagOpTensorFormat>(tensor_desc->GetFormat());
+    tmp.dim_cnt = static_cast<int32_t>(dim_cnt);
+    tmp.data_type = static_cast<tagOpDataType>(tensor_desc->GetDataType());
+
+    for (int32_t j = 0; j < 4; j++) {  // 4 dims
+      const int64_t tensor_dim = tensor_desc->GetShape().GetDim(static_cast<size_t>(j));
+      if (tensor_dim > INT32_MAX) {
+        GELOGW("Op[%s], output tensor[%zu], dim[%d]: tensor_dim[%ld] is greater than INT32_MAX[%d]",
+               op_desc->GetName().c_str(), i, j, tensor_dim, INT32_MAX);
+      }
+      tmp.dim[j] = (j < tmp.dim_cnt) ? static_cast<int32_t>(tensor_dim) : 1;
+    }
+
+    v_output_descs.push_back(tmp);
+  }
+
+  return v_output_descs;
+}
+
+///
+/// @ingroup ge
+/// @brief Get input address.
+/// @return std::vector<void*>
+///
+std::vector<void *> ModelUtils::GetInputAddrs(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc) {
+  std::vector<uint64_t> mem_type;
+  return GetInputAddrs(model_param, op_desc, mem_type);
+}
+
+std::vector<void *> ModelUtils::GetInputAddrs(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc,
+                                              std::vector<uint64_t> &mem_type) {
+  GELOGD("Start GetInputAddrs: op_name[%s].", op_desc->GetName().c_str());
+  auto v_input_addr = GetInputDataAddrs(model_param, op_desc, mem_type);
+  if (GetInputOutputDescAddrs(model_param, op_desc, op_desc->GetAllInputsDescPtr(), v_input_addr) != SUCCESS) {
+    GELOGE(PARAM_INVALID, "[Check] GetInputOutputDescAddrs failed: op_name[%s]", op_desc->GetName().c_str());
+    return {};
+  }
+
+  return v_input_addr;
+}
+
+///
+/// @ingroup ge
+/// @brief Get input address value.
+/// @return std::vector<uint64_t>
+///
+std::vector<uint64_t> ModelUtils::GetInputAddrsValue(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc) {
+  std::vector<uint64_t> mem_type;
+  return GetInputAddrsValue(model_param, op_desc, mem_type);
+}
+
+std::vector<uint64_t> ModelUtils::GetInputAddrsValue(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc,
+                                                     std::vector<uint64_t> &mem_type) {
+  GELOGD("Start GetInputAddrsValue: op_name[%s]", op_desc->GetName().c_str());
+  return VPtrToValue(GetInputAddrs(model_param, op_desc, mem_type));
+}
+
+Status ModelUtils::RefreshAddressByMemType(const RuntimeParam &model_param, const NodeMemInfo &node_mem_info,
+                                           void *&mem_addr) {
+  switch (node_mem_info.mem_type_) {
+    case RT_MEMORY_L1:  // fusion
+      mem_addr = ValueToPtr(static_cast<uint64_t>(node_mem_info.logical_offset_));
+      break;
+    case RT_MEMORY_TS:
+      // The input size and peer output size may be not consecutive, therefore, the tensor_size is not been checked.
+      if (!ValidateMemRange(node_mem_info.op_desc_, model_param.mem_size, node_mem_info.logical_offset_, 0)) {
+        return FAILED;
+      }
+      mem_addr =
+          model_param.ts_mem_mall->Acquire(node_mem_info.logical_offset_, static_cast<uint64_t>(node_mem_info.size_));
+      break;
+    case kSessionScopeMemoryMask | RT_MEMORY_HBM:
+    case RT_MEMORY_HOST:
+    case RT_MEMORY_HOST_SVM:
+    case RT_MEMORY_P2P_DDR: {
+      const auto &mem_info =
+          model_param.memory_infos.at(node_mem_info.mem_type_);  // Init by InitRuntimeParams, key is valid.
+      mem_addr = mem_info.GetMemory(node_mem_info.logical_offset_, node_mem_info.size_);
+      break;
+    }
+    case RT_MEMORY_HBM:
+    case RT_MEMORY_L2: // l2 also malloc hbm for datadump
+    case RT_MEMORY_DEFAULT:
+      // size can be 0 and need update addr for input and output
+      if ((node_mem_info.size_ <= 0) && (node_mem_info.io_type_ == kWorkSpace)) {
+        return SUCCESS;
+      }
+      // The input node_mem_info.size_ and peer output size may be not consecutive, therefore, the tensor_size is not
+      // been checked.
+      if (!ValidateMemRange(node_mem_info.op_desc_, model_param.mem_size, node_mem_info.logical_offset_, 0)) {
+        return FAILED;
+      }
+      mem_addr = model_param.GetMemAddr(node_mem_info.logical_offset_);
+      break;
+    default:
+      GELOGE(FAILED, "mem_type %lu is not supported for now.", node_mem_info.mem_type_);
+      return FAILED;
+  }
+  return SUCCESS;
+}
+///
+/// @ingroup ge
+/// @brief Get input data address value.
+/// @return std::vector<uint64_t>
+///
+std::vector<uint64_t> ModelUtils::GetInputDataAddrsValue(const RuntimeParam &model_param,
+                                                         const ConstOpDescPtr &op_desc) {
+  std::vector<uint64_t> mem_type;
+  return GetInputDataAddrsValue(model_param, op_desc, mem_type);
+}
+
+std::vector<uint64_t> ModelUtils::GetInputDataAddrsValue(const RuntimeParam &model_param,
+                                                         const ConstOpDescPtr &op_desc,
+                                                         std::vector<uint64_t> &mem_type) {
+  GELOGD("Start GetInputDataAddrsValue: op_name[%s].", op_desc->GetName().c_str());
+  return VPtrToValue(GetInputDataAddrs(model_param, op_desc, mem_type));
+}
+
+///
+/// @ingroup ge
+/// @brief Get input data address.
+/// @return std::vector<void*>
+///
+std::vector<void *> ModelUtils::GetInputDataAddrs(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc) {
+  GELOGD("Start GetInputDataAddrs: op_name[%s]", op_desc->GetName().c_str());
+  std::vector<uint64_t> mem_type;
+  return GetInputDataAddrs(model_param, op_desc, mem_type);
+}
+
+std::vector<void *> ModelUtils::GetInputDataAddrs(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc,
+                                                  std::vector<uint64_t> &mem_type) {
+  std::vector<void *> v_input_data_addr;  // init as:buf_base + op_def_->input(i));
+  GE_CHECK_NOTNULL_EXEC(op_desc, return v_input_data_addr);
+  const uint64_t session_id = model_param.session_id;
+  GELOGD("Print Session Id:%" PRIu64 "", session_id);
+  const size_t inputs_size = op_desc->GetInputsSize();
+  const std::vector<int64_t> v_input_offset = op_desc->GetInputOffset();
+  const vector_bit_t &v_is_input_const = op_desc->GetIsInputConst();
+
+  size_t non_const_index = 0UL;
+  std::vector<int64_t> v_memory_type;
+  const bool has_mem_type_attr = AttrUtils::GetListInt(op_desc, ATTR_NAME_INPUT_MEM_TYPE_LIST, v_memory_type);
+  const bool check_failed = has_mem_type_attr && (v_memory_type.size() != inputs_size);
+  if (check_failed) {
+    REPORT_INNER_ERROR("E19999", "Attr:%s, memory_type.size:%zu != input_desc.size:%zu, op:%s(%s), check invalid",
+                       ATTR_NAME_INPUT_MEM_TYPE_LIST.c_str(), v_memory_type.size(), inputs_size,
+                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
+    GELOGE(PARAM_INVALID, "[Check][Param] Attr:%s, memory_type.size:%zu != input_desc.size:%zu, op:%s(%s)",
+           ATTR_NAME_INPUT_MEM_TYPE_LIST.c_str(), v_memory_type.size(), inputs_size,
+           op_desc->GetName().c_str(), op_desc->GetType().c_str());
+    return v_input_data_addr;
+  }
+
+  v_input_data_addr.reserve(inputs_size);
+  for (size_t i = 0U; i < op_desc->GetAllInputsSize(); ++i) {
+    const GeTensorDescPtr tensor_desc = op_desc->MutableInputDesc(static_cast<uint32_t>(i));
+    GE_IF_BOOL_EXEC(tensor_desc == nullptr, GELOGD("Op: %s, Index: %zu, has no input", op_desc->GetName().c_str(), i);
+                    continue);
+    int64_t tensor_size = 0;
+    GE_CHK_STATUS_EXEC(TensorUtils::GetSize(*tensor_desc, tensor_size), return {});
+    if ((i < v_is_input_const.size()) && v_is_input_const[i]) {
+      // Add weights address to input
+      int64_t data_offset = 0;
+      GE_CHK_STATUS(TensorUtils::GetDataOffset(*tensor_desc, data_offset));
+      int64_t weight_size = 0;
+      // The reason why GetTensorSizeInBytes is used here is that the weight is allocated based on the size of
+      // TensorData in function AdjustConstWeightSize. and the size is zero when the tensor is empty.
+      GE_CHK_STATUS(TensorUtils::GetTensorSizeInBytes(*tensor_desc, weight_size));
+      GE_IF_BOOL_EXEC(!ValidateMemRange(op_desc, model_param.weight_size, data_offset, weight_size), return {});
+      void *const weight_addr = ValueToPtr(model_param.weight_base + static_cast<uint64_t>(data_offset));
+      v_input_data_addr.push_back(weight_addr);
+      mem_type.push_back(kWeightMemType);
+      GELOGI("[IMAS]GetInputDataAddrs graph_%u type[C] name[%s] input[%zu] size[%ld] memaddr[%p]", model_param.graph_id,
+             op_desc->GetName().c_str(), i, weight_size, weight_addr);
+      non_const_index++;
+      continue;
+    }
+
+    GE_IF_BOOL_EXEC(non_const_index >= v_input_offset.size(), break);
+
+    const int64_t input_offset = v_input_offset[non_const_index];
+    const auto iter = model_param.fileconstant_addr_mapping.find(input_offset);
+    if (iter != model_param.fileconstant_addr_mapping.end()) {
+      v_input_data_addr.push_back(reinterpret_cast<void *>(iter->second));
+      mem_type.push_back(kConstantMemType);
+      non_const_index++;
+      continue;
+    }
+
+    non_const_index++;
+    int64_t inner_offset = 0;
+    (void)AttrUtils::GetInt(op_desc->MutableInputDesc(static_cast<uint32_t>(i)), ATTR_NAME_INNER_OFFSET, inner_offset);
+    const bool is_check_var_manager = (GetVarConstPlaceHolderMemSize(model_param) > 0U || model_param.var_size > 0U);
+    if (is_check_var_manager && (VarManager::Instance(session_id)->IsVarAddr(input_offset - inner_offset))) {
+      void *variable_addr = nullptr;
+      if (CheckInt64AddOverflow(tensor_size, inner_offset) != SUCCESS) {
+          return {};
+      }
+      if (GetVarAddr(model_param, op_desc, input_offset - inner_offset,
+                     tensor_size + inner_offset, variable_addr) != SUCCESS) {
+          return {};
+      }
+      variable_addr = ValueToPtr(PtrToValue(variable_addr) + static_cast<uint64_t>(inner_offset));
+      v_input_data_addr.push_back(variable_addr);
+      mem_type.push_back(kVarMemType);
+      GELOGI("[IMAS]GetInputDataAddrs graph_%u type[V] name[%s] input[%zu] memaddr[%p]",
+             model_param.graph_id, op_desc->GetName().c_str(), i, variable_addr);
+      continue;
+    }
+
+    int64_t tensor_mem_type = -1;
+    const bool tensor_has_mem_type = AttrUtils::GetInt(tensor_desc, ATTR_NAME_TENSOR_MEM_TYPE, tensor_mem_type);
+    uint64_t memory_type(RT_MEMORY_DEFAULT);
+    if (tensor_has_mem_type) {
+      memory_type = static_cast<uint64_t>(tensor_mem_type);
+    } else if (v_memory_type.size() > i) {
+      memory_type = static_cast<uint64_t>(v_memory_type[i]);
+    } else {  // do nothing, use default type
+    }
+    const NodeMemInfo node_mem_info{memory_type, op_desc, i, "input", tensor_size, input_offset};
+    void *mem_addr = nullptr;
+    if (RefreshAddressByMemType(model_param, node_mem_info, mem_addr) != SUCCESS) {
+      GELOGE(FAILED, "[IMAS]get failed for graph_%u %s", model_param.graph_id,
+             node_mem_info.ToString().c_str());
+      return {};
+    }
+    GELOGI("[IMAS]graph_%u %s memaddr[%p]", model_param.graph_id, node_mem_info.ToString().c_str(), mem_addr);
+    v_input_data_addr.push_back(mem_addr);
+    mem_type.push_back(memory_type);
+  }
+
+  return v_input_data_addr;
+}
+
+///
+/// @ingroup ge
+/// @brief Get variable address.
+/// @return Status
+///
+Status ModelUtils::GetVarAddr(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc, const int64_t offset,
+                              const int64_t tensor_size, void *&var_addr) {
+  Status ret = SUCCESS;
+  const rtMemType_t mem_type = VarManager::Instance(model_param.session_id)->GetVarMemType(offset);
+  switch (mem_type) {
+    case RT_MEMORY_RDMA_HBM: {
+      if (offset < 0) {
+        REPORT_INNER_ERROR("E19999", "Param offset:%" PRId64 " < 0, check invalid", offset);
+        GELOGE(PARAM_INVALID, "[Check][Param] Param offset:%ld cannot be negative", offset);
+        ret = PARAM_INVALID;
+        break;
+      }
+      var_addr = ValueToPtr(static_cast<uint64_t>(offset));
+      break;
+    }
+    case RT_MEMORY_HBM: {
+      const auto &var_manager = VarManager::Instance(model_param.session_id);
+      GE_CHECK_NOTNULL(var_manager);
+      if (var_manager->IsVarMemAutoMalloc()) {
+        uint8_t *var_logic_addr = nullptr;
+        var_logic_addr = PtrToPtr<void, uint8_t>(ValueToPtr(static_cast<uint64_t>(offset)));
+        var_addr = var_manager->GetVarMemoryAddr(model_param.graph_name, var_logic_addr,
+                                                 RT_MEMORY_HBM, model_param.device_id);
+        GE_CHK_BOOL_RET_STATUS(var_addr != nullptr, INTERNAL_ERROR, "[Get][VarAddr] failed.");
+        break;
+      }
+      if (model_param.logic_var_base > static_cast<uint64_t>(std::numeric_limits<int64_t>::max())) {
+        GELOGE(FAILED, "logic_var_base[%lu] is greater than int64_max[%ld] ", model_param.logic_var_base,
+               std::numeric_limits<int64_t>::max());
+        ret = FAILED;
+        break;
+      }
+
+      if (!ValidateMemRange(op_desc, model_param.var_size, offset - static_cast<int64_t>(model_param.logic_var_base),
+                            tensor_size)) {
+        ret = PARAM_INVALID;
+        break;
+      }
+      var_addr = ValueToPtr((model_param.var_base + static_cast<uint64_t>(offset)) - model_param.logic_var_base);
+      break;
+    }
+    default: {
+      REPORT_INNER_ERROR("E19999", "Get mem_type:%d for offset:%" PRId64 " is unsupported, "
+		         "check invalid", mem_type, offset);
+      GELOGE(PARAM_INVALID, "[Check][Param] Get mem_type:%d for offset:%ld is unsupported, check invalid",
+             mem_type, offset);
+      ret = PARAM_INVALID;
+      break;
+    }
+  }
+  GE_CHECK_NOTNULL(var_addr);
+  return ret;
+}
+
+///
+/// @ingroup ge
+/// @brief Get output address.
+/// @return std::vector<void*>
+///
+std::vector<void *> ModelUtils::GetOutputAddrs(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc)  {
+  std::vector<uint64_t> mem_type;
+  return GetOutputAddrs(model_param, op_desc, mem_type);
+}
+
+std::vector<void *> ModelUtils::GetOutputAddrs(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc,
+                                               std::vector<uint64_t> &mem_type) {
+  GELOGD("Start GetOutputAddrs: op_name[%s].", op_desc->GetName().c_str());
+  auto v_output_addr = GetOutputDataAddrs(model_param, op_desc, mem_type);
+  if (GetInputOutputDescAddrs(model_param, op_desc, op_desc->GetAllOutputsDescPtr(), v_output_addr) != SUCCESS) {
+    GELOGE(PARAM_INVALID, "[Check] GetInputOutputDescAddrs failed: op_name[%s]", op_desc->GetName().c_str());
+    return {};
+  }
+  return v_output_addr;
+}
+
+///
+/// @ingroup ge
+/// @brief Get output address value.
+/// @return std::vector<uint64_t>
+///
+std::vector<uint64_t> ModelUtils::GetOutputAddrsValue(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc) {
+  std::vector<uint64_t> mem_type;
+  return GetOutputAddrsValue(model_param, op_desc, mem_type);
+}
+
+std::vector<uint64_t> ModelUtils::GetOutputAddrsValue(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc,
+                                                      std::vector<uint64_t> &mem_type) {
+  GELOGD("Start GetOutputAddrsValue: op_name[%s].", op_desc->GetName().c_str());
+  return VPtrToValue(GetOutputAddrs(model_param, op_desc, mem_type));
+}
+///
+/// @ingroup ge
+/// @brief Get output address value.
+/// @return std::vector<uint64_t>
+///
+std::vector<uint64_t> ModelUtils::GetOutputDataAddrsValue(const RuntimeParam &model_param,
+                                                          const ConstOpDescPtr &op_desc) {
+  std::vector<uint64_t> mem_type;
+  return GetOutputDataAddrsValue(model_param, op_desc, mem_type);
+}
+
+std::vector<uint64_t> ModelUtils::GetOutputDataAddrsValue(const RuntimeParam &model_param,
+                                                          const ConstOpDescPtr &op_desc,
+                                                          std::vector<uint64_t> &mem_type) {
+  GELOGD("Start GetOutputDataAddrs: op_name[%s].", op_desc->GetName().c_str());
+  return VPtrToValue(GetOutputDataAddrs(model_param, op_desc, mem_type));
+}
+
+///
+/// @ingroup ge
+/// @brief Get output data address.
+/// @return Status
+///
+std::vector<void *> ModelUtils::GetOutputDataAddrs(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc) {
+  GELOGD("Start GetOutputDataAddrs: op_name[%s]", op_desc->GetName().c_str());
+  std::vector<uint64_t> mem_type;
+  return GetOutputDataAddrs(model_param, op_desc, mem_type);
+}
+
+std::vector<void *> ModelUtils::GetOutputDataAddrs(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc,
+                                                   std::vector<uint64_t> &mem_type) {
+  std::vector<void *> v_output_data_addr;  // init as:buf_base + op_def_->output(i)
+  GE_CHECK_NOTNULL_EXEC(op_desc, return v_output_data_addr);
+  const uint64_t session_id = model_param.session_id;
+
+  const size_t outputs_size = op_desc->GetOutputsSize();
+  const std::vector<int64_t> v_output_offset = op_desc->GetOutputOffset();
+  GE_IF_BOOL_EXEC(v_output_offset.size() != outputs_size,
+                  GELOGW("Output param invalid: output_offset=%zu, outputs=%zu.", v_output_offset.size(), outputs_size);
+                  return v_output_data_addr);
+  std::vector<int64_t> v_memory_type;
+  const bool has_mem_type_attr = AttrUtils::GetListInt(op_desc, ATTR_NAME_OUTPUT_MEM_TYPE_LIST, v_memory_type);
+  if (has_mem_type_attr && (v_memory_type.size() != outputs_size)) {
+    REPORT_INNER_ERROR("E19999", "Attr:%s, memory_type.size:%zu != output_desc.size:%zu, op:%s(%s), check invalid",
+                       ATTR_NAME_OUTPUT_MEM_TYPE_LIST.c_str(), v_memory_type.size(), outputs_size,
+                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
+    GELOGE(PARAM_INVALID, "[Check][Param] Attr:%s, memory_type.size:%zu != output_desc.size:%zu, op:%s(%s)",
+           ATTR_NAME_OUTPUT_MEM_TYPE_LIST.c_str(), v_memory_type.size(), outputs_size,
+           op_desc->GetName().c_str(), op_desc->GetType().c_str());
+    return v_output_data_addr;
+  }
+
+  v_output_data_addr.reserve(outputs_size);
+  for (size_t i = 0U; i < outputs_size; ++i) {
+    const auto iter = model_param.fileconstant_addr_mapping.find(v_output_offset[i]);
+    if (iter != model_param.fileconstant_addr_mapping.end()) {
+      v_output_data_addr.push_back(reinterpret_cast<void *>(iter->second));
+      mem_type.push_back(kConstantMemType);
+      GELOGI("Find mapping existed. index:%zu key offset:%ld, dev addr:%lx",
+             i, v_output_offset[i], iter->second);
+      continue;
+    }
+
+    const GeTensorDescPtr tensor_desc = op_desc->MutableOutputDesc(static_cast<uint32_t>(i));
+    // skip some addr
+    if (tensor_desc == nullptr) {
+      GELOGW("Op: %s, Index: %zu, Tensor Desc is null", op_desc->GetName().c_str(), i);
+      continue;
+    }
+    int32_t calc_type = 0;
+    (void)AttrUtils::GetInt(tensor_desc, ATTR_NAME_MEMORY_SIZE_CALC_TYPE, calc_type);
+    if (calc_type == static_cast<int32_t>(MemorySizeCalcType::ALWAYS_EMPTY)) {
+      GELOGD("%s is an optional output, the address don't need to be saved.", tensor_desc->GetName().c_str());
+      continue;
+    }
+    // var addr
+    int64_t inner_offset = 0;
+    (void)AttrUtils::GetInt(op_desc->MutableOutputDesc(static_cast<uint32_t>(i)), ATTR_NAME_INNER_OFFSET, inner_offset);
+    int64_t tensor_size = 0;
+    GE_CHK_STATUS_EXEC(TensorUtils::GetSize(*tensor_desc, tensor_size), return {});
+    const bool is_check_var_manager = (GetVarConstPlaceHolderMemSize(model_param) > 0U || model_param.var_size > 0U);
+    if (is_check_var_manager && (VarManager::Instance(session_id)->IsVarAddr(v_output_offset[i] - inner_offset))) {
+      void *variable_addr = nullptr;
+      if (CheckInt64AddOverflow(tensor_size, inner_offset) != SUCCESS) {
+          return {};
+      }
+      if (GetVarAddr(model_param, op_desc, v_output_offset[i] - inner_offset,
+                     tensor_size + inner_offset, variable_addr) != SUCCESS) {
+          return {};
+      }
+      variable_addr = ValueToPtr(PtrToValue(variable_addr) + static_cast<uint64_t>(inner_offset));
+      v_output_data_addr.push_back(variable_addr);
+      mem_type.push_back(kVarMemType);
+      GELOGI("[IMAS]graph_%u type[V] name[%s] output[%zu] memaddr[%p]",
+              model_param.graph_id, op_desc->GetName().c_str(), i, variable_addr);
+      continue;
+    }
+
+    int64_t tensor_mem_type = -1;
+    const bool tensor_has_mem_type = AttrUtils::GetInt(tensor_desc, ATTR_NAME_TENSOR_MEM_TYPE, tensor_mem_type);
+    uint64_t memory_type(RT_MEMORY_DEFAULT);
+    if (tensor_has_mem_type) {
+      memory_type = static_cast<uint64_t>(tensor_mem_type);
+    } else if (has_mem_type_attr) {
+      memory_type = static_cast<uint64_t>(v_memory_type[i]);
+    } else {  // do nothing, use default type
+    }
+    const NodeMemInfo node_mem_info{memory_type, op_desc, i, "output", tensor_size, v_output_offset[i]};
+    void *mem_addr = nullptr;
+    if (RefreshAddressByMemType(model_param, node_mem_info, mem_addr) != SUCCESS) {
+      GELOGE(FAILED, "[IMAS]get failed for graph_%u %s", model_param.graph_id,
+             node_mem_info.ToString().c_str());
+      return {};
+    }
+    GELOGI("[IMAS]graph_%u %s memaddr[%p]", model_param.graph_id, node_mem_info.ToString().c_str(), mem_addr);
+    v_output_data_addr.push_back(mem_addr);
+    mem_type.push_back(memory_type);
+  }
+  return v_output_data_addr;
+}
+
+static Status FillSinkTensorDesc(RuntimeTensorDesc &sink_tensor_desc, const GeTensorDescPtr &tensor_desc,
+                                 const uint64_t data_addr) {
+  sink_tensor_desc.data_addr = data_addr;
+  sink_tensor_desc.dtype = static_cast<int64_t>(tensor_desc->GetDataType());
+  sink_tensor_desc.format = static_cast<int64_t>(tensor_desc->GetFormat());
+  const auto shape = tensor_desc->GetShape();
+  const int64_t dim_num = static_cast<int64_t>(shape.GetDimNum());
+  sink_tensor_desc.shape[0] = dim_num;
+  if (dim_num > kMaxDimSize) {
+    GELOGE(PARAM_INVALID, "shape dim size[%ld] out of range[%zu]", dim_num, kMaxDimSize);
+    return FAILED;
+  }
+  for (int64_t i = 0; i < dim_num; i++) {
+    sink_tensor_desc.shape[i + 1] = shape.GetDim(static_cast<size_t>(i));
+  }
+  const auto ori_shape = tensor_desc->GetOriginShape();
+  const int64_t ori_dim_num = static_cast<int64_t>(ori_shape.GetDimNum());
+  sink_tensor_desc.original_shape[0] = ori_dim_num;
+  if (ori_dim_num > kMaxDimSize) {
+    GELOGE(PARAM_INVALID, "original shape dim size[%ld] out of range[%zu]", ori_dim_num, kMaxDimSize);
+    return FAILED;
+  }
+  for (int64_t i = 0; i < ori_dim_num; i++) {
+    sink_tensor_desc.original_shape[i + 1] = ori_shape.GetDim(static_cast<size_t>(i));
+  }
+  return SUCCESS;
+}
+
+///
+/// @ingroup ge
+/// @brief Get tensor description address, and copy data address to tensor description memory.
+/// @return Status
+///
+Status ModelUtils::GetInputOutputDescAddrs(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc,
+                                           const OpDesc::Vistor<GeTensorDescPtr> &tensor_desc_visitor,
+                                           std::vector<void *> &v_addrs) {
+  std::vector<int64_t> v_data_mem_type;
+  (void) AttrUtils::GetListInt(op_desc, ATTR_NAME_OUTPUT_MEM_TYPE_LIST, v_data_mem_type);
+  size_t tensor_cnt = 0UL;
+  for (const auto &tensor_desc : tensor_desc_visitor) {
+    int32_t calc_type = 0;
+    const bool ret = AttrUtils::GetInt(tensor_desc, ATTR_NAME_MEMORY_SIZE_CALC_TYPE, calc_type);
+    if (ret && (calc_type == static_cast<int32_t>(MemorySizeCalcType::ALWAYS_EMPTY))) {
+      GELOGD("%s is an optional output, don't need to get tensor desc addr.", tensor_desc->GetName().c_str());
+      continue;
+    }
+    int64_t mem_offset;
+    const bool has_offset_attr = AttrUtils::GetInt(tensor_desc, ATTR_NAME_TENSOR_DESC_MEM_OFFSET, mem_offset);
+    if (!has_offset_attr) {
+      tensor_cnt++;
+      continue;
+    }
+
+    constexpr size_t size = sizeof(struct RuntimeTensorDesc);
+    GE_IF_BOOL_EXEC(!ValidateMemRange(op_desc, model_param.mem_size, mem_offset, static_cast<int64_t>(size)),
+                    return FAILED);
+    void *mem_addr = nullptr;
+    if ((v_data_mem_type.size() > tensor_cnt) && (v_data_mem_type[tensor_cnt] == static_cast<int64_t>(RT_MEMORY_TS))) {
+      mem_addr = model_param.ts_mem_mall->Acquire(mem_offset, size);
+    } else {
+      mem_addr = model_param.GetMemAddr(mem_offset);
+    }
+
+    if (tensor_cnt >= v_addrs.size()) {
+      GELOGE(FAILED, "[Check] update tensor desc addr failed, tensor_cnt:%zu, size:%zu", tensor_cnt, v_addrs.size());
+      return FAILED;
+    }
+    RuntimeTensorDesc sink_tensor_desc;
+    GE_CHK_STATUS_RET_NOLOG(FillSinkTensorDesc(sink_tensor_desc, tensor_desc, PtrToValue(v_addrs[tensor_cnt])));
+    const rtError_t rt_ret = rtMemcpy(mem_addr, size, &sink_tensor_desc, size, RT_MEMCPY_HOST_TO_DEVICE);
+    if (rt_ret != RT_ERROR_NONE) {
+      REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%zu, ret:0x%X", size, rt_ret);
+      GELOGE(RT_FAILED, "[Call][RtMemcpy] copy data_addr failed, size:%zu, ret:0x%X", size, rt_ret);
+      return RT_ERROR_TO_GE_STATUS(rt_ret);
+    }
+    v_addrs[tensor_cnt] = mem_addr;
+    GELOGD("Calc op[%s] tenser[%zu] desc addr[%p] ok", op_desc->GetName().c_str(), tensor_cnt, mem_addr);
+    tensor_cnt++;
+  }
+  return SUCCESS;
+}
+
+///
+/// @ingroup ge
+/// @brief Get workspace data address value.
+/// @return std::vector<uint64_t>
+///
+std::vector<uint64_t> ModelUtils::GetWorkspaceDataAddrsValue(const RuntimeParam &model_param,
+                                                             const ConstOpDescPtr &op_desc) {
+  std::vector<uint64_t> mem_type;
+  return GetWorkspaceDataAddrsValue(model_param, op_desc, mem_type);
+}
+
+std::vector<uint64_t> ModelUtils::GetWorkspaceDataAddrsValue(const RuntimeParam &model_param,
+                                                             const ConstOpDescPtr &op_desc,
+                                                             std::vector<uint64_t> &mem_type) {
+  GELOGD("Start GetWorkspaceDataAddrsValue: op_name[%s].", op_desc->GetName().c_str());
+  return VPtrToValue(GetWorkspaceDataAddrs(model_param, op_desc, mem_type));
+}
+///
+/// @ingroup ge
+/// @brief Get workspace data address.
+/// @return std::vector<void*>
+///
+std::vector<void *> ModelUtils::GetWorkspaceDataAddrs(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc) {
+  GELOGD("Start GetWorkspaceDataAddrs: op_name[%s].", op_desc->GetName().c_str());
+  std::vector<uint64_t> mem_type;
+  return GetWorkspaceDataAddrs(model_param, op_desc, mem_type);
+}
+
+std::vector<void *> ModelUtils::GetWorkspaceDataAddrs(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc,
+                                                      std::vector<uint64_t> &mem_type) {
+  std::vector<void *> v_workspace_data_addr;
+  GE_CHECK_NOTNULL_EXEC(op_desc, return v_workspace_data_addr);
+
+  const std::vector<int64_t> v_workspace_offset = op_desc->GetWorkspace();
+  const std::vector<int64_t> v_workspace_bytes = op_desc->GetWorkspaceBytes();
+  if (v_workspace_offset.size() != v_workspace_bytes.size()) {
+    GELOGW("v_workspace_offset.size()[%zu] != v_workspace_bytes.size()[%zu]", v_workspace_offset.size(),
+           v_workspace_bytes.size());
+    return v_workspace_data_addr;
+  }
+
+  vector_bit_t workspace_reuse_flag;
+  const bool has_workspace_reuse = AttrUtils::GetListBool(op_desc, "workspace_reuse_flag", workspace_reuse_flag);
+  std::vector<int64_t> v_memory_type;
+  std::vector<int64_t> workspace_memory_type;
+  const bool has_mem_type_attr = AttrUtils::GetListInt(op_desc, TVM_ATTR_NAME_WORKSPACE_TYPE, v_memory_type);
+  const bool has_mem_type_workspace =
+      AttrUtils::GetListInt(op_desc, ATTR_NAME_WORKSPACE_TYPE_LIST, workspace_memory_type);
+  if ((has_mem_type_attr && (v_memory_type.size() != v_workspace_offset.size())) ||
+      (has_mem_type_workspace && (workspace_memory_type.size() != v_workspace_offset.size()))) {
+    REPORT_INNER_ERROR("E19999",
+                       "Attr:%s, memory_type.size:%zu and %s, memory_type.size:%zu and workspaces num:%zu should be "
+                       "same, op:%s(%s), check invalid",
+                       TVM_ATTR_NAME_WORKSPACE_TYPE.c_str(), v_memory_type.size(),
+                       ATTR_NAME_WORKSPACE_TYPE_LIST.c_str(), workspace_memory_type.size(), v_workspace_offset.size(),
+                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
+    GELOGE(PARAM_INVALID,
+           "[Check][Param] Attr:%s, memory_type.size:%zu and %s, memory_type.size:%zu and workspaces num:%zu should be "
+           "same, op:%s(%s), check invalid",
+           TVM_ATTR_NAME_WORKSPACE_TYPE.c_str(), v_memory_type.size(), ATTR_NAME_WORKSPACE_TYPE_LIST.c_str(),
+           workspace_memory_type.size(), v_workspace_offset.size(), op_desc->GetName().c_str(),
+           op_desc->GetType().c_str());
+    return v_workspace_data_addr;
+  }
+  std::vector<int32_t> workspace_no_reuse_scope;
+  const bool has_workspace_no_reuse_scope = AttrUtils::GetListInt(op_desc, ATTR_NAME_WORKSPACE_MEMORY_NO_REUSE_SCOPE,
+                                                                  workspace_no_reuse_scope);
+  v_workspace_data_addr.reserve(v_workspace_bytes.size());
+  for (size_t i = 0U; i < v_workspace_bytes.size(); ++i) {
+    // Temporary solution, the aicpu workspace of multiple images cannot be shared.
+    const bool aicpu_work_space = (has_workspace_reuse && (i < workspace_reuse_flag.size()) &&
+        (!workspace_reuse_flag[i]) && (!model_param.is_single_op));
+    if (aicpu_work_space) {
+      void *const mem_addr = model_param.aicpu_mem_mall->Acquire(v_workspace_offset[i],
+                                                                 static_cast<uint64_t>(v_workspace_bytes[i]));
+      v_workspace_data_addr.push_back(mem_addr);
+      mem_type.push_back(kAicpuMemMallMemType);
+      GELOGI("[IMAS]graph_%u type[F] name[%s] aicpu workspace[%zu] offset[%ld] bytes[%ld] memaddr[%p]",
+             model_param.graph_id, op_desc->GetName().c_str(), i, v_workspace_offset[i], v_workspace_bytes[i],
+             mem_addr);
+      continue;
+    }
+    const bool session_scope_memory = (has_workspace_no_reuse_scope) && (i < workspace_no_reuse_scope.size()) &&
+        (workspace_no_reuse_scope[i] == kSessionNoReuse);
+    const bool is_p2p_memory =
+        has_mem_type_workspace && (static_cast<uint64_t>(workspace_memory_type[i]) == RT_MEMORY_P2P_DDR);
+    const bool is_l1_memory = has_mem_type_attr && (static_cast<uint64_t>(v_memory_type[i]) == RT_MEMORY_L1);
+    const uint64_t memory_type = GetWorkspaceMemTypeByPriority(is_p2p_memory, is_l1_memory, session_scope_memory);
+    const NodeMemInfo node_mem_info{memory_type, op_desc, i, kWorkSpace, v_workspace_bytes[i], v_workspace_offset[i]};
+    void *mem_addr = nullptr;
+    if (RefreshAddressByMemType(model_param, node_mem_info, mem_addr) != SUCCESS) {
+      GELOGE(FAILED, "[IMAS]get failed for graph_%u %s", model_param.graph_id, node_mem_info.ToString().c_str());
+      return {};
+    }
+    GELOGI("[IMAS]graph_%u %s memaddr[%p]", model_param.graph_id, node_mem_info.ToString().c_str(), mem_addr);
+    v_workspace_data_addr.push_back(mem_addr);
+    mem_type.push_back(memory_type);
+  }
+
+  return v_workspace_data_addr;
+}
+
+///
+/// @ingroup ge
+/// @brief Get runtime memory address.
+/// @return Status
+///
+Status ModelUtils::GetRtAddress(const RuntimeParam &param, const uintptr_t logic_addr, uint8_t *&mem_addr)  {
+  uint64_t mem_type = kFixMemType;
+  return GetRtAddress(param, logic_addr, mem_addr, mem_type);
+}
+
+Status ModelUtils::GetRtAddress(const RuntimeParam &param, const uintptr_t logic_addr, uint8_t *&mem_addr,
+                                uint64_t &mem_type) {
+  if (logic_addr == std::numeric_limits<uint64_t>::max()) {
+    GELOGI("Got placeholder logic addr.");
+    mem_addr = nullptr;
+    return SUCCESS;
+  }
+  void *runtime_base_addr = nullptr;
+  uint64_t max_logic_offset = 0U;
+  uint64_t max_var_mem_size = 0U;
+  GE_CHK_STATUS_RET(GetMaxVarMemSize(param, max_var_mem_size), "Failed to get MaxVarMemSize");
+  bool is_check_var_manager = (GetVarConstPlaceHolderMemSize(param) > 0U || param.var_size > 0U);
+  if ((param.logic_mem_base <= logic_addr) && (logic_addr < (param.logic_mem_base + param.mem_size))) {
+    mem_type = kFmMemType;
+    const size_t logical_offset = logic_addr - param.logic_mem_base;
+    mem_addr = reinterpret_cast<uint8_t *>(param.GetMemAddr(static_cast<int64_t>(logical_offset)));
+    return SUCCESS;
+  } else if ((param.logic_weight_base <= logic_addr) && (logic_addr < (param.logic_weight_base + param.weight_size))) {
+    mem_type = kWeightMemType;
+    runtime_base_addr = ValueToPtr(param.weight_base - param.logic_weight_base);
+    max_logic_offset = param.logic_weight_base + param.weight_size;
+    GELOGI("The logic addr:0x%lx is weight address, base:0x%lx, size:%lu, mem_type:%lu.", logic_addr,
+           param.logic_weight_base, param.weight_size, mem_type);
+  } else if (is_check_var_manager && (param.logic_var_base <= logic_addr)
+             && (logic_addr < (param.logic_var_base + max_var_mem_size))) {
+    const auto &iter = param.fileconstant_addr_mapping.find(static_cast<int64_t>(logic_addr));
+    if (iter != param.fileconstant_addr_mapping.cend()) {
+      GELOGI("Find mapping existed, logic_addr:%ld, dev_addr:0x%lx", static_cast<int64_t>(logic_addr), iter->second);
+      mem_addr = PtrToPtr<void, uint8_t>(ValueToPtr(iter->second));
+      GE_CHECK_NOTNULL(mem_addr);
+      mem_type = kConstantMemType;
+      return SUCCESS;
+    }
+    const auto &var_manager = VarManager::Instance(param.session_id);
+    GE_CHECK_NOTNULL(var_manager);
+    if (var_manager->IsVarMemAutoMalloc()) {
+      uint8_t *var_logic_addr = nullptr;
+      var_logic_addr = PtrToPtr<void, uint8_t>(ValueToPtr(logic_addr));
+      mem_addr = var_manager->GetVarMemoryAddr(var_logic_addr, RT_MEMORY_HBM, param.device_id);
+      GE_CHECK_NOTNULL(mem_addr);
+      mem_type = kVarAutoMemType;
+      return SUCCESS;
+    }
+    runtime_base_addr = ValueToPtr(param.var_base - param.logic_var_base);
+    max_logic_offset = param.logic_var_base + param.var_size;
+    mem_type = kVarMemType;
+    GELOGI("The logic addr:0x%lx is variable address, base:0x%lx, size:%lu", logic_addr, param.logic_var_base,
+           param.var_size);
+  } else if (logic_addr != 0U) {
+    for (const auto &iter : param.memory_infos) {
+      const auto &mem_info = iter.second;
+      GE_ASSERT_TRUE(mem_info.logic_memory_base >= 0);
+      const uint64_t logic_begin = mem_info.memory_type == RT_MEMORY_P2P_DDR
+                                       ? param.logic_mem_base + param.mem_size
+                                       : static_cast<uint64_t>(mem_info.logic_memory_base);
+      GE_ASSERT_TRUE(mem_info.memory_size >= 0);
+      if ((logic_begin <= logic_addr) && (logic_addr < logic_begin + static_cast<uint64_t>(mem_info.memory_size))) {
+        mem_addr = mem_info.memory_base + (logic_addr - logic_begin);
+        mem_type = mem_info.memory_type;
+        GELOGI("The logic addr:0x%lx matches type [%lu] address, logic base:0x%lx, size:%lu, mem_addr:%p", logic_addr,
+               mem_type, logic_begin, mem_info.memory_size, mem_addr);
+        return SUCCESS;
+      }
+    }
+    mem_addr = nullptr;
+    REPORT_INNER_ERROR("E19999", "Check param logic addr:0x%" PRIx64 " abnormal", static_cast<uint64_t>(logic_addr));
+    GELOGE(PARAM_INVALID, "[Check][Param] The logic addr:0x%lx is abnormal", logic_addr);
+    return PARAM_INVALID;
+  } else {
+    GELOGW("The logic addr is:0x%lx, base:0x%lx, size:%lu", logic_addr, param.logic_var_base, param.var_size);
+  }
+
+  mem_addr = PtrAdd<uint8_t>(static_cast<uint8_t *>(runtime_base_addr), static_cast<size_t>(max_logic_offset),
+                             static_cast<size_t>(logic_addr));
+  GELOGI("The logic addr:0x%lx matches type [%lu] address, mem_addr:%p", logic_addr, mem_type, mem_addr);
+  return SUCCESS;
+}
+
+///
+/// @ingroup ge
+/// @brief Set device.
+/// @return Status
+///
+Status ModelUtils::SetDevice(const uint32_t device_id, const int64_t die_id) {
+  if ((device_id != kInvalidDeviceId) && (die_id != std::numeric_limits<int64_t>::max())) {
+    rtError_t rt_ret = rtSetDeviceV2(static_cast<int32_t>(device_id), RT_DEVICE_MODE_MULTI_DIE);
+    if (rt_ret != RT_ERROR_NONE) {
+      REPORT_CALL_ERROR("E19999", "Call rtSetDevice failed, device_id:%u, ret:0x%X", device_id, rt_ret);
+      GELOGE(RT_FAILED, "[Call][rtSetDevice] failed, device_id:%u, ret:0x%X", device_id, rt_ret);
+      return RT_FAILED;
+    }
+    rt_ret = rtSetDie(static_cast<int32_t>(die_id));
+    if (rt_ret != RT_ERROR_NONE) {
+      REPORT_CALL_ERROR("E19999", "Call rtSetDieId failed, die_id:%" PRId64 ", ret:0x%X", die_id, rt_ret);
+      GELOGE(RT_FAILED, "[Call][RtSetDevice] rtSetDieId, die_id:%ld, ret:0x%X", die_id, rt_ret);
+      return RT_FAILED;
+    }
+  } else if (device_id != kInvalidDeviceId) {
+    GE_ASSERT_RT_OK(rtSetDevice(static_cast<int32_t>(device_id)));
+  } else {
+    REPORT_CALL_ERROR("E19999", "Call SetDevice failed, device_id:%u, die_id:%" PRId64 "", device_id, die_id);
+    GELOGE(RT_FAILED, "[Call][SetDevice] failed, device_id:%u, die_id:%ld", device_id, die_id);
+    return RT_FAILED;
+  }
+  return SUCCESS;
+}
+
+///
+/// @ingroup ge
+/// @brief Reset device.
+/// @return Status
+///
+Status ModelUtils::ResetDevice(const uint32_t device_id) {
+  const rtError_t rt_ret = rtDeviceReset(static_cast<int32_t>(device_id));
+  if (rt_ret != RT_ERROR_NONE) {
+    REPORT_CALL_ERROR("E19999", "Call rtSetDevice failed, device_id:%u, ret:0x%X", device_id, rt_ret);
+    GELOGE(RT_FAILED, "[Call][RtSetDevice] failed, device_id:%u, ret:0x%X", device_id, rt_ret);
+    return RT_FAILED;
+  }
+  return SUCCESS;
+}
+
+///
+/// @ingroup ge
+/// @brief Get deploy number.
+/// @return size_t
+///
+size_t ModelUtils::GetDeployNum(const GeRootModelPtr &ge_root_model,
+                                std::vector<size_t> &deploy_id,
+                                const uint32_t device_id) {
+  const auto &root_graph = ge_root_model->GetRootGraph();
+  std::vector<NamedAttrs> deploy_info;
+  (void)AttrUtils::GetListNamedAttrs(root_graph, ATTR_NAME_DEPLOY_INFO, deploy_info);
+
+  for (size_t i = 0UL; i < deploy_info.size(); ++i) {
+    const auto thread_instance = deploy_info[i];
+    std::string device_type = kSingleMode;
+    int64_t device_id_fissioned = std::numeric_limits<int64_t>::max();
+    if ((!AttrUtils::GetInt(thread_instance, ATTR_NAME_DEPLOY_DEVICE_ID, device_id_fissioned)) ||
+        (device_id_fissioned == std::numeric_limits<int64_t>::max())) {
+      GELOGW("[GetDeployNum] graph %s has invalid deploy attr %s", root_graph->GetName().c_str(),
+             ATTR_NAME_DEPLOY_INFO.c_str());
+      return deploy_id.size();
+    }
+    if (AttrUtils::GetStr(thread_instance, ATTR_NAME_DEPLOY_DEVICE_TYPE, device_type) &&
+        (device_type == kMultiMode)) {
+      deploy_id.push_back(i);
+    }
+    if (device_type == kSingleMode) {
+      if (device_id_fissioned != static_cast<int64_t>(device_id)) {
+        GELOGW("[GetDeployNum] skip load for thread instance[%zu]", i);
+        continue;
+      }
+      deploy_id.push_back(i);
+    }
+  }
+  GELOGI("[GetDeployNum] get deploy info instance number is %zu", deploy_id.size());
+  return deploy_id.size();
+}
+
+Status ModelUtils::CalculateAicpuBlockingEventNum(const GeModelPtr &ge_model, uint32_t &aicpu_blocking_event_num) {
+  const auto compute_graph = ge_model->GetGraph().get();
+  GE_CHECK_NOTNULL(compute_graph);
+
+  std::unordered_set<int64_t> stream_bloking;
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    bool is_blocking_aicpu_op = false;
+    const OpDescPtr op_desc = node->GetOpDesc();
+    GE_CHECK_NOTNULL(op_desc);
+
+    (void)AttrUtils::GetBool(op_desc, ATTR_NAME_IS_BLOCKING_OP, is_blocking_aicpu_op);
+    if (!is_blocking_aicpu_op) {
+      continue;
+    }
+
+    GELOGD("Get op:%s attribute(is_blocking_op), value:%d", op_desc->GetName().c_str(),
+           static_cast<int32_t>(is_blocking_aicpu_op));
+    (void)stream_bloking.insert(op_desc->GetStreamId());
+  }
+
+  aicpu_blocking_event_num = static_cast<uint32_t>(stream_bloking.size());
+  return SUCCESS;
+}
+
+Status ModelUtils::CalculateFollowStream(const GeModelPtr &ge_model, uint64_t &hccl_fellow_stream_num) {
+  const auto &model_def = ge_model->GetModelTaskDefPtr();
+  GE_CHECK_NOTNULL(model_def);
+  const auto compute_graph = ge_model->GetGraph().get();
+  GE_CHECK_NOTNULL(compute_graph);
+
+  std::map<uint32_t, OpDescPtr> op_list;
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    OpDescPtr op_desc = node->GetOpDesc();
+    GE_CHECK_NOTNULL(op_desc);
+    (void)op_list.emplace(op_desc->GetId(), op_desc);
+  }
+
+  std::multimap<int64_t, uint64_t> main_follow_num;
+  for (int32_t i = 0; i < model_def->task_size(); i++) {
+    const domi::TaskDef &task = model_def->task(i);
+    if (static_cast<rtModelTaskType_t>(task.type()) == RT_MODEL_TASK_HCCL) {
+      auto const &hccl_def = task.kernel_hccl();
+      const auto it = op_list.find(hccl_def.op_index());
+      GE_CHK_BOOL_RET_STATUS(it != op_list.end(), FAILED, "Failed to find op index %u in op list",
+                             hccl_def.op_index());
+      const OpDescPtr hccl_op_desc = it->second;
+      int64_t main_stream_id = hccl_op_desc->GetStreamId();
+      int64_t follow_stream_num = 0;
+      if (!AttrUtils::GetInt(hccl_op_desc, kUsedStreamNum, follow_stream_num)) {
+        GELOGW("Get used stream num failed, op is %s", hccl_op_desc->GetName().c_str());
+      }
+      (void)main_follow_num.emplace(main_stream_id, follow_stream_num);
+    }
+  }
+  hccl_fellow_stream_num = CalFollowStreamSum(main_follow_num);
+  return SUCCESS;
+}
+
+uint64_t ModelUtils::CalFollowStreamSum(const std::multimap<int64_t, uint64_t> &hccl_stream_map) {
+  std::map<int64_t, uint64_t> max_follow_stream_map;
+  for (const auto &it : hccl_stream_map) {
+    const std::map<int64_t, uint64_t>::const_iterator max_it =
+        static_cast<std::map<int64_t, uint64_t>::const_iterator>(max_follow_stream_map.find(it.first));
+    if (max_it == max_follow_stream_map.cend()) {
+      (void)max_follow_stream_map.emplace(it.first, it.second);
+      continue;
+    }
+    if (it.second > max_it->second) {
+      max_follow_stream_map.at(max_it->first) = it.second;
+    }
+  }
+  uint64_t need_follow_stream_num = 0U;
+  for (const auto &follow_it : max_follow_stream_map) {
+    need_follow_stream_num = need_follow_stream_num + follow_it.second;
+  }
+  GELOGD("Need follow num is %lu", need_follow_stream_num);
+  return need_follow_stream_num;
+}
+
+bool ModelUtils::IsReuseZeroCopyMemory() {
+  static const std::string kEnabled = "1";
+  std::string reuse_zero_copy_memory;
+  (void)ge::GetContext().GetOption(OPTION_EXEC_REUSE_ZERO_COPY_MEMORY, reuse_zero_copy_memory);
+  return (reuse_zero_copy_memory == kEnabled);
+}
+
+bool ModelUtils::IsGeUseExtendSizeMemory(bool dynamic_graph) {
+  return VarManager::IsGeUseExtendSizeMemory(dynamic_graph);
+}
+
+vector_bit_t ModelUtils::GetInputTensorNeedRawData(const OpDescPtr &op_desc) {
+  vector_bit_t need_raw_data_list;
+  for (const auto &input_desc : op_desc->GetAllInputsDescPtr()) {
+    bool is_no_tiling = false;
+    (void)ge::AttrUtils::GetBool(input_desc, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, is_no_tiling);
+    need_raw_data_list.push_back(!is_no_tiling);
+  }
+  return need_raw_data_list;
+}
+
+Status ModelUtils::InitRuntimeParams(const GeModelPtr &ge_model, RuntimeParam &runtime_param,
+                                     const uint32_t device_id) {
+  (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, runtime_param.mem_size);
+  (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_WEIGHT_SIZE, runtime_param.weight_size);
+  (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_STREAM_NUM, runtime_param.stream_num);
+  (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_NOTIFY_NUM, runtime_param.notify_num);
+  (void)AttrUtils::GetListInt(ge_model, ATTR_MODEL_NOTIFY_TYPES, runtime_param.notify_types);
+  (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_EVENT_NUM, runtime_param.event_num);
+  (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_LABEL_NUM, runtime_param.label_num);
+  (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_BATCH_NUM, runtime_param.batch_num);
+  (void)AttrUtils::GetInt(ge_model, MODEL_ATTR_TASK_GEN_BASE_ADDR, runtime_param.logic_mem_base);
+  (void)AttrUtils::GetInt(ge_model, MODEL_ATTR_TASK_GEN_WEIGHT_ADDR, runtime_param.logic_weight_base);
+  (void)AttrUtils::GetInt(ge_model, MODEL_ATTR_SESSION_ID, runtime_param.session_id);
+  (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_TASK_GEN_VAR_ADDR, runtime_param.logic_var_base);
+  (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_VAR_SIZE, runtime_param.var_size);
+  (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, runtime_param.zero_copy_size);
+  (void)AttrUtils::GetInt(ge_model, MODEL_ATTR_HOST_MEMORY_SIZE, runtime_param.host_mem_size);
+  (void)AttrUtils::GetInt(ge_model, MODEL_ATTR_TASK_GEN_HOST_BASE_ADDR, runtime_param.host_logic_mem_base);
+  (void)AttrUtils::GetInt(ge_model, MODEL_ATTR_HOST_SVM_SIZE, runtime_param.host_svm_size);
+  (void)AttrUtils::GetInt(ge_model, MODEL_ATTR_TASK_GEN_HOST_SVM_BASE_ADDR, runtime_param.host_svm_logic_mem_base);
+  runtime_param.device_id = device_id;
+
+  // 多次init调用的时候，先清空
+  runtime_param.fm_memory_infos.clear();
+  runtime_param.fixed_fm_memory_infos.clear();
+  runtime_param.memory_infos.clear();
+
+  // 外部传入fix mem base时，fix地址优先功能生效
+  bool is_fixed_prior_fm = (runtime_param.fixed_mem_base != 0U);
+  GELOGD("runtime_param.fixed_mem_base:0x%lx, is_fixed_prior_fm:%d", runtime_param.fixed_mem_base, is_fixed_prior_fm);
+
+  int64_t total_hbm_size = 0;
+  const auto &memory_info_vec = GetAllMemoryTypeSize(ge_model);
+  for (auto &i : memory_info_vec) {
+    if (i.memory_type == RT_MEMORY_HBM) {
+      if (is_fixed_prior_fm && i.is_fixed_addr_prior) {
+        runtime_param.fixed_fm_memory_infos.push_back(i);
+      } else {
+        runtime_param.fm_memory_infos.push_back(i);
+      }
+
+      total_hbm_size += i.memory_size;
+      continue;
+    }
+    runtime_param.memory_infos[i.memory_type] = i;
+  }
+  GE_ASSERT_EQ(ge::IntegerChecker<int64_t>::Compat(runtime_param.mem_size), true);
+  GE_ASSERT_EQ(total_hbm_size, (static_cast<int64_t>(runtime_param.mem_size) - runtime_param.zero_copy_size));
+  runtime_param.fileconstant_addr_mapping.clear();
+  return SUCCESS;
+}
+
+Status ModelUtils::GetHbmFeatureMapMemInfo(const GeModelPtr &ge_model, std::vector<MemInfo> &all_mem_info,
+                                           bool get_zero_copy) {
+  std::vector<std::vector<int64_t>> sub_memory_infos;
+  (void)AttrUtils::GetListListInt(ge_model, ATTR_MODEL_SUB_MEMORY_INFO, sub_memory_infos);
+  if (sub_memory_infos.empty()) {
+    MemInfo default_mem_info{};
+    int64_t zero_copy_size = 0;
+    (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, default_mem_info.memory_size);
+    (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, zero_copy_size);
+    default_mem_info.memory_size -= zero_copy_size;
+    default_mem_info.memory_type = RT_MEMORY_HBM;
+    GELOGD("Get feature map memory info with details: [%s]", default_mem_info.ToString().c_str());
+    all_mem_info.emplace_back(std::move(default_mem_info));
+    return SUCCESS;
+  }
+
+  const size_t fm_memory_info_size = sub_memory_infos.size() - 1U;  // last is zero copy mem info
+  for (size_t index = 0; index < sub_memory_infos.size(); ++index) {
+    if ((index == (fm_memory_info_size)) && (!get_zero_copy)) {
+      continue;
+    }
+    const auto &sub_memory_info = sub_memory_infos[index];
+    // memory_type, logic_memory_base, memory_size
+    GE_ASSERT_TRUE(sub_memory_info.size() >= 3U);
+    GE_ASSERT_EQ(sub_memory_info[0U], static_cast<int64_t>(RT_MEMORY_HBM));
+    MemInfo one_fm_mem_info;
+    one_fm_mem_info.memory_type = RT_MEMORY_HBM;
+    one_fm_mem_info.logic_memory_base = sub_memory_info[1U];
+    one_fm_mem_info.memory_size = sub_memory_info[2U];
+    one_fm_mem_info.memory_base = reinterpret_cast<uint8_t *>(one_fm_mem_info.logic_memory_base);
+    one_fm_mem_info.is_fixed_addr_prior = ((sub_memory_info.size() > 3U) ? sub_memory_info[3U] : false);
+    GELOGD("Get one sub feature map memory info with details: [%s]", one_fm_mem_info.ToString().c_str());
+    all_mem_info.emplace_back(std::move(one_fm_mem_info));
+  }
+  std::sort(all_mem_info.begin(), all_mem_info.end());
+  return SUCCESS;
+}
+
+std::vector<MemInfo> ModelUtils::GetAllMemoryTypeSize(const GeModelPtr &ge_model) {
+  std::vector<MemInfo> all_mem_info;
+  GE_ASSERT_SUCCESS(GetHbmFeatureMapMemInfo(ge_model, all_mem_info));
+
+  MemInfo p2p_mem_info{};
+  (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_P2P_MEMORY_SIZE, p2p_mem_info.memory_size);
+  p2p_mem_info.memory_type = RT_MEMORY_P2P_DDR;
+  p2p_mem_info.memory_key = "_p";
+  all_mem_info.emplace_back(std::move(p2p_mem_info));
+
+  MemInfo session_scope_mem_info{};
+  (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_SESSION_SCOPE_MEMORY_SIZE, session_scope_mem_info.memory_size);
+  session_scope_mem_info.memory_type = (kSessionScopeMemoryMask | RT_MEMORY_HBM);
+  all_mem_info.emplace_back(std::move(session_scope_mem_info));
+
+  MemInfo host_mem_info{};
+  (void)AttrUtils::GetInt(ge_model, MODEL_ATTR_HOST_MEMORY_SIZE, host_mem_info.memory_size);
+  (void)AttrUtils::GetInt(ge_model, MODEL_ATTR_TASK_GEN_HOST_BASE_ADDR, host_mem_info.logic_memory_base);
+  host_mem_info.memory_type = RT_MEMORY_HOST;
+  host_mem_info.memory_key = "_h";
+  all_mem_info.emplace_back(std::move(host_mem_info));
+
+  MemInfo host_svm_mem_info{};
+  (void)AttrUtils::GetInt(ge_model, MODEL_ATTR_HOST_SVM_SIZE, host_svm_mem_info.memory_size);
+  (void)AttrUtils::GetInt(ge_model, MODEL_ATTR_TASK_GEN_HOST_SVM_BASE_ADDR, host_svm_mem_info.logic_memory_base);
+  host_svm_mem_info.memory_type = RT_MEMORY_HOST_SVM;
+  host_svm_mem_info.memory_key = "_svm";
+  all_mem_info.emplace_back(std::move(host_svm_mem_info));
+  return all_mem_info;
+}
+
+Status ModelUtils::MallocExMem(const uint32_t device_id, RuntimeParam &runtime_param) {
+  for (auto &it : runtime_param.memory_infos) {
+    const size_t mem_size = static_cast<size_t>(it.second.memory_size);
+    if (mem_size == 0U) {
+      continue;
+    }
+    const bool sessoion_scope = ((kSessionScopeMemoryMask & it.first) == kSessionScopeMemoryMask);
+    rtMemType_t memory_type = static_cast<rtMemType_t>(it.first & kMemoryTypeMask);
+    const rtMemType_t  mem_type_from_infos = static_cast<rtMemType_t>(it.second.memory_type);
+    if (mem_type_from_infos == RT_MEMORY_HOST) {
+      memory_type = mem_type_from_infos;
+      it.second.memory_base = PtrToPtr<void, uint8_t>(MemManager::Instance().HostMemInstance().Malloc(mem_size));
+      runtime_param.host_mem_base = PtrToValue(it.second.memory_base);
+    } else if (mem_type_from_infos == RT_MEMORY_HOST_SVM) {
+      memory_type = mem_type_from_infos;
+      it.second.memory_base =
+          PtrToPtr<void, uint8_t>(MemoryAllocator(RT_MEMORY_HOST_SVM).MallocMemory(it.second.memory_key, mem_size));
+      runtime_param.host_svm_mem_base = PtrToValue(it.second.memory_base);
+    } else if (sessoion_scope) {
+      auto &mem_instance = MemManager::Instance().SessionScopeMemInstance(memory_type);
+      it.second.memory_base = mem_instance.Malloc(mem_size, runtime_param.session_id);
+    } else if ((memory_type == RT_MEMORY_P2P_DDR) && (runtime_param.p2p_fixed_mem_base != 0U)) {
+      GE_ASSERT_TRUE(runtime_param.p2p_fixed_mem_size >= mem_size,
+                     "runtime_param.p2p_fixed_mem_size: %zu, mem_size:%zu", runtime_param.p2p_fixed_mem_size, mem_size);
+      it.second.memory_base = PtrToPtr<void, uint8_t>(ValueToPtr(runtime_param.p2p_fixed_mem_base));
+      GELOGI(
+          "graph_%u use p2p_fixed_mem_base, mem_type[RT_MEMORY_P2P_DDR] mem_type_origin[%lu] mem_addr[%p] size[%zu].",
+          runtime_param.graph_id, it.first, it.second.memory_base, mem_size);
+      continue;
+    } else {
+      const std::string purpose = MemTypeUtils::ToString(memory_type);
+      auto &mem_instance = MemManager::Instance().MemInstance(memory_type);
+      it.second.memory_base = mem_instance.MallocMemory(purpose, mem_size, device_id);
+    }
+    if (it.second.memory_base == nullptr) {
+      GELOGW("Alloc extra memory failed, type:%u size: %zu", memory_type, mem_size);
+    }
+    GEEVENT(
+        "[IMAS]InitFeatureMap graph_%u MallocMemory type[F] mem_type[%u] mem_type_origin[%lu] mem_addr[%p] size[%zu].",
+        runtime_param.graph_id, memory_type, it.first, it.second.memory_base, mem_size);
+  }
+  return SUCCESS;
+}
+
+void ModelUtils::FreeExMem(const uint32_t device_id, RuntimeParam &runtime_param,
+                           const uint64_t session_id, const bool is_online) {
+  for (auto &it : runtime_param.memory_infos) {
+    if ((kSessionScopeMemoryMask & it.first) == kSessionScopeMemoryMask) {
+      if ((!is_online) && (it.second.memory_base != nullptr)) {
+        MemManager::Instance().FreeSessionMemory(session_id);  // reasoning process releases memory
+        it.second.memory_base = nullptr;
+      }
+      continue;  // free when session destory
+    }
+    if (it.second.memory_type == RT_MEMORY_HOST) {
+      if (it.second.memory_base != nullptr) {
+        (void)MemManager::Instance().HostMemInstance().Free(PtrToPtr<uint8_t, void>(it.second.memory_base));
+        it.second.memory_base = nullptr;
+        continue;
+      }
+    }
+    if (it.second.memory_type == RT_MEMORY_HOST_SVM) {
+      if (it.second.memory_base != nullptr) {
+        (void)MemoryAllocator(RT_MEMORY_HOST_SVM).FreeMemory(it.second.memory_base);
+        it.second.memory_base = nullptr;
+        continue;
+      }
+    }
+    if (it.second.memory_type == RT_MEMORY_P2P_DDR) {
+      FreeP2pMem(device_id, runtime_param, it);
+      continue;
+    }
+    const rtMemType_t memory_type = static_cast<rtMemType_t>(it.first & kMemoryTypeMask);
+    auto &mem_instance = MemManager::Instance().MemInstance(memory_type);
+    if (it.second.memory_base != nullptr) {
+      GE_CHK_STATUS(mem_instance.FreeMemory(it.second.memory_base, device_id), "failed to free memory");
+      it.second.memory_base = nullptr;
+    }
+  }
+}
+
+bool ModelUtils::IsSuppoprtAddrRefreshable(const uint64_t mem_type) {
+  return (mem_type == static_cast<uint64_t>(MemoryAppType::kMemoryTypeFeatureMap)) ||
+         (mem_type == static_cast<uint64_t>(MemoryAppType::kMemoryTypeModelIo));
+}
+
+void ModelUtils::GetAddrRefreshableFlagsByMemTypes(const std::vector<uint64_t> &mem_types,
+                                                   std::vector<uint8_t> &flags) {
+  for (const auto &mem_type : mem_types) {
+      const bool refresh = IsSuppoprtAddrRefreshable(mem_type);
+      flags.push_back(refresh ? 1U : 0U);
+  }
+}
+
+bool ModelUtils::IsFeatureMapOrModelIoType(const uint64_t mem_type) {
+  return ((mem_type == kFmMemType) ||
+          (mem_type == static_cast<uint64_t>(RT_MEMORY_HBM)) || (mem_type == static_cast<uint64_t>(RT_MEMORY_L2)) ||
+          (mem_type == static_cast<uint64_t>(RT_MEMORY_DEFAULT)));
+}
+
+void ModelUtils::GetGeRootModels(const ge::PneModelPtr &flow_model,
+                                 std::vector<std::shared_ptr<ge::PneModel>> &result) {
+  std::vector<std::shared_ptr<ge::PneModel>> stack;
+  stack.emplace_back(flow_model);
+  while (!stack.empty()) {
+    const auto &tmp = stack.back();
+    stack.pop_back();
+    if (tmp == nullptr) {
+      continue;
+    }
+    const auto &submodels = tmp->GetSubmodels();
+    if (submodels.empty()) {
+      result.emplace_back(tmp);
+    }
+    for (const auto &submodel : submodels) {
+      stack.emplace_back(submodel.second);
+    }
+  }
+}
+bool ModelUtils::CheckOpParallelGroupIdValid(const uint32_t parallel_group_id, const OpDescPtr &op_desc) {
+  bool reserved = false;
+  const QosErrorCode qos_ret = RT_IS_PAR_GID_RESERVED(parallel_group_id, &reserved);
+  if ((qos_ret == QosErrorCode::QOS_SUCCESS) && reserved) {
+    const std::string reason = "parallel group id must not be reserved, opname:" + op_desc->GetName() +
+                                ", group id=" + std::to_string(parallel_group_id);
+    REPORT_INPUT_ERROR("E14002", std::vector<std::string>({"attribute", "reason"}),
+                        std::vector<std::string>({ATTR_NAME_PARALLEL_GROUP_ID, reason}));
+    GELOGE(INTERNAL_ERROR, "Parallel group id must not be reserved, group id:0x%x, opname:%s",
+            parallel_group_id, op_desc->GetName().c_str());
+    return false;
+  }
+  return true;
+}
+
+Status ModelUtils::GetSpaceRegistries(const ge::GeRootModelPtr &root_model,
+                                      std::shared_ptr<gert::OpImplSpaceRegistryArray> &space_registries) {
+  GE_ASSERT_NOTNULL(root_model);
+  if (space_registries == nullptr) {
+    space_registries = ge::MakeShared<gert::OpImplSpaceRegistryArray>();
+    GE_ASSERT_NOTNULL(space_registries);
+  }
+  auto so_list = root_model->GetAllSoBin();
+  if (!so_list.empty()) {
+    std::map<OppImplVersion, std::vector<ge::OpSoBinPtr>> version_2_so_lists;
+    for (const auto &so_within_om : so_list) {
+      const auto &vendor_name = so_within_om->GetVendorName();
+      GELOGD("find so in om vendor path %s", so_within_om->GetVendorName().c_str());
+      bool found = false;
+      for (const auto &vendor_path_2_version : kVersion2VendorPath) {
+        if (vendor_name.find(vendor_path_2_version.second)  != std::string::npos) {
+          GELOGI("Add opp version:[%zu] so from root model!", vendor_path_2_version.first);
+          version_2_so_lists[vendor_path_2_version.first].emplace_back(so_within_om);
+          found = true;
+          break;
+        }
+      }
+      if (!found) {
+        GELOGI("vendor_name:[%s] without path identifier, and default is opp version.", vendor_name.c_str());
+        version_2_so_lists[OppImplVersion::kOpp].emplace_back(so_within_om);
+      }
+    }
+
+    for (const auto &version_2_so_list : version_2_so_lists) {
+      GELOGI("Load opp version:[%zu] so from root model, so size = %zu!", version_2_so_list.first,
+             version_2_so_list.second.size());
+      auto space_registry = ge::MakeShared<gert::OpImplSpaceRegistry>();
+      GE_ASSERT_NOTNULL(space_registry);
+      GE_ASSERT_SUCCESS(space_registry->GetOrCreateRegistry(version_2_so_list.second, root_model->GetSoInOmInfo()));
+      space_registries->at(static_cast<size_t>(version_2_so_list.first)) = space_registry;
+    }
+  } else {
+    GELOGI("No space registries in root model, use default so!");
+    // for 1911 minirc and helper, space_registry is null
+    auto default_space_registries = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
+    for (size_t i = 0; i < default_space_registries.size(); ++i) {
+      if (default_space_registries[i] == nullptr) {
+        GELOGW("Attention: No default opp version:[%zu] registry exist. Tiling or infershape will be failed!", i);
+        continue;
+      }
+      space_registries->at(i) = default_space_registries[i];
+    }
+  }
+
+  return ge::SUCCESS;
+}
+}  // namespace ge

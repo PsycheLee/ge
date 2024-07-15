@@ -1,0 +1,141 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef AIR_TESTS_DEPENDS_MMPA_SRC_MMAP_STUB_H_
+#define AIR_TESTS_DEPENDS_MMPA_SRC_MMAP_STUB_H_
+
+#include <cstdint>
+#include <memory>
+#include "mmpa/mmpa_api.h"
+
+namespace ge {
+class MmpaStubApiGe {
+ public:
+  virtual ~MmpaStubApiGe() = default;
+
+  virtual void *DlOpen(const char *file_name, int32_t mode) {
+    return dlopen(file_name, mode);
+  }
+
+  virtual void *DlSym(void *handle, const char *func_name) {
+    return dlsym(handle, func_name);
+  }
+
+  virtual int32_t DlClose(void *handle) {
+    return dlclose(handle);
+  }
+
+  virtual int32_t RealPath(const CHAR *path, CHAR *realPath, INT32 realPathLen) {
+    INT32 ret = EN_OK;
+    char *ptr = realpath(path, realPath);
+    if (ptr == nullptr) {
+      ret = EN_ERROR;
+    }
+    return ret;
+  };
+
+  virtual int32_t Sleep(UINT32 microSecond) {
+    INT32 ret = usleep(microSecond);
+    if (ret != EN_OK) {
+      return EN_ERROR;
+    }
+    return ret;
+  }
+
+  virtual INT32 WaitPid(mmProcess pid, INT32 *status, INT32 options) {
+    if ((options != MMPA_ZERO) && (options != M_WAIT_NOHANG) && (options != M_WAIT_UNTRACED)) {
+    return EN_INVALID_PARAM;
+    }
+
+    INT32 ret = waitpid(pid, status, options);
+    if (ret == EN_ERROR) {
+      return EN_ERROR;
+    }
+    if ((ret > MMPA_ZERO) && (ret == pid)) {
+      if (status != NULL) {
+        if (WIFEXITED(*status)) {
+          *status = WEXITSTATUS(*status);
+        }
+        if(WIFSIGNALED(*status)) {
+          *status = WTERMSIG(*status);
+        }
+      }
+      return EN_ERR;
+    }
+    return EN_OK;
+  }
+
+  virtual INT32 Open2(const CHAR *path_name, INT32 flags, MODE mode) {
+    INT32 fd = HANDLE_INVALID_VALUE;
+    fd = open(path_name, flags, mode);
+    if (fd < MMPA_ZERO) {
+      return EN_ERROR;
+    }
+    return fd;
+  }
+
+  virtual mmSsize_t Write(INT32 fd, VOID *mm_buf, UINT32 mm_count) {
+    mmSsize_t result = MMPA_ZERO;
+    if ((fd < MMPA_ZERO) || (NULL == mm_buf)) {
+      return EN_INVALID_PARAM;
+    }
+
+    result = write(fd, mm_buf, (size_t) mm_count);
+    if (result < MMPA_ZERO) {
+      return EN_ERROR;
+    }
+    return result;
+  }
+
+  virtual INT32 FStatGet(INT32 fd, mmStat_t *buf) {
+    return fstat(fd, buf);
+  }
+
+  virtual mmSsize_t mmWrite(int32_t fd, void *buf, uint32_t bufLen) {
+    if (fd < 0 || buf == nullptr) {
+      return EN_INVALID_PARAM;
+    }
+
+    mmSsize_t ret = write(fd, buf, (size_t)bufLen);
+    if (ret < 0) {
+      return EN_ERROR;
+    }
+    return ret;
+  }
+};
+
+class MmpaStub {
+ public:
+  static MmpaStub& GetInstance() {
+    static MmpaStub instance;
+    return instance;
+  }
+
+  void SetImpl(const std::shared_ptr<MmpaStubApiGe> &impl) {
+    impl_ = impl;
+  }
+
+  MmpaStubApiGe* GetImpl() {
+    return impl_.get();
+  }
+
+  void Reset() {
+    impl_ = std::make_shared<MmpaStubApiGe>();
+  }
+
+ private:
+  MmpaStub(): impl_(std::make_shared<MmpaStubApiGe>()) {
+  }
+
+  std::shared_ptr<MmpaStubApiGe> impl_;
+};
+
+}  // namespace ge
+
+#endif  // AIR_TESTS_DEPENDS_MMPA_SRC_MMAP_STUB_H_

@@ -1,0 +1,54 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_DEPLOY_HETEROGENEOUS_MODEL_IO_HELPER_H_
+#define EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_DEPLOY_HETEROGENEOUS_MODEL_IO_HELPER_H_
+
+#include <thread>
+#include <functional>
+#include "common/thread_pool.h"
+#include "exec_runtime/deploy/exchange_service.h"
+#include "framework/common/ge_types.h"
+#include "graph/ge_tensor.h"
+#include "exec_runtime/deploy/model_deployer.h"
+
+namespace ge {
+using EnqueueTask = std::function<Status(const DeployQueueAttr &)>;
+class HeterogeneousModelIoHelper {
+ public:
+  HeterogeneousModelIoHelper(const std::vector<DeployQueueAttr> &input_queue_attrs,
+                             const std::vector<std::vector<DeployQueueAttr>> &broadcast_input_queue_attrs);
+
+  virtual ~HeterogeneousModelIoHelper() = default;
+
+  Status Initialize();
+
+  /// @ingroup ge
+  /// @brief Feed tensor to queue
+  /// @param [in]  indexes         key: tensor index, value: input index
+  /// @param [in]  inputs          input tensors
+  /// @param [in]  control_info    control info
+  /// @return SUCCESS success / others failure
+  Status Feed(const std::map<size_t, size_t> &indexes,
+              const std::vector<GeTensor> &inputs,
+              const ExchangeService::ControlInfo &control_info);
+
+ private:
+  Status ExecuteEnqueueTask(const EnqueueTask &enqueue_task,
+                            const DeployQueueAttr &queue_attr,
+                            std::vector<std::future<Status>> &fut_rets,
+                            bool execute_parallel = false);
+
+  std::vector<DeployQueueAttr> input_queue_attrs_;
+  std::vector<std::vector<DeployQueueAttr>> broadcast_input_queue_attrs_;
+  std::unique_ptr<ThreadPool> pool_;
+  ExchangeService *exchange_service_ = nullptr;
+};
+}  // namespace ge
+#endif  // EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_DEPLOY_HETEROGENEOUS_MODEL_IO_HELPER_H_

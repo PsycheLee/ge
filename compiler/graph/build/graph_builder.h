@@ -1,0 +1,87 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef GE_GRAPH_BUILD_GRAPH_BUILD_H_
+#define GE_GRAPH_BUILD_GRAPH_BUILD_H_
+#include <fstream>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+#include "framework/common/debug/log.h"
+#include "framework/common/string_util.h"
+#include "framework/common/types.h"
+#include "framework/common/util.h"
+#include "graph/build/model_builder.h"
+#include "graph/build/task_generator.h"
+#include "graph/compute_graph.h"
+#include "external/graph/graph.h"
+#include "graph/manager/graph_manager_utils.h"
+#include "graph/model.h"
+#include "graph/node.h"
+#include "graph/partition/engine_partitioner.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/utils/tensor_utils.h"
+#include "common/model/ge_root_model.h"
+
+namespace ge {
+class GraphBuilder {
+ public:
+  GraphBuilder();
+  GraphBuilder(const GraphBuilder &in) = delete;
+  GraphBuilder &operator=(const GraphBuilder &in) = delete;
+  virtual ~GraphBuilder() = default;
+  Status Build(ComputeGraphPtr &comp_graph, GeRootModelPtr &ge_root_model_ptr,
+               uint64_t session_id = INVALID_SESSION_ID);
+  void SetOptions(const GraphManagerOptions &options);
+  static bool IsCompoundGraph(const ComputeGraphPtr &graph);
+  Status BuildForEvaluate(ComputeGraphPtr &compute_graph, ModelDataInfo &model);
+
+ private:
+  Status CalcOpParam(const ge::ComputeGraphPtr &graph);
+  Status GetTaskInfo(const ge::ModelBuilder &builder, const ModelPtr &model_ptr, ComputeGraphPtr &comp_graph,
+                     Graph2SubGraphInfoList &subgraph_map, uint64_t session_id = INVALID_SESSION_ID) const;
+  Status SetInputSize(const ge::NodePtr &node_ptr);
+  Status UpdateDataInputSize(const ge::NodePtr &node_ptr) const;
+  Status UpdateParentNodeOutputSize(const ge::ComputeGraphPtr &graph, const ge::NodePtr &parent_node_ptr) const;
+  Status CalcDynShapeRootGraphDataSize(const ge::OpDescPtr &op_desc) const;
+  Status SecondPartition(const ge::ComputeGraphPtr &comp_graph);
+  Status MarkFpBpProfilingTaskAttr(ComputeGraphPtr &com_graph) const;
+  Status BuildForDynamicShapeGraph(ComputeGraphPtr &comp_graph, GeRootModelPtr &ge_root_model_ptr,
+                                   GeModelPtr &ge_model_ptr, const uint64_t session_id = INVALID_SESSION_ID,
+                                   const bool has_assigned_var_mem = false);
+  Status AssignAttachedResourceForAllDynamicGraph(const ComputeGraphPtr &comp_graph, GeRootModelPtr &ge_root_model);
+  Status BuildForUnknownShapeAllGraphs(ComputeGraphPtr &comp_graph, GeRootModelPtr &ge_root_model_ptr,
+                                       GeModelPtr &ge_model_ptr, const uint64_t session_id = INVALID_SESSION_ID,
+                                       const bool has_assigned_var_mem = false);
+  Status RefreshInfoOfDynamicShapeGraph(ComputeGraphPtr &comp_graph, GeRootModelPtr &ge_root_model) const;
+  Status BuildForKnownShapeGraph(ComputeGraphPtr &comp_graph,
+                                 GeModelPtr &ge_model_ptr, const uint64_t session_id = INVALID_SESSION_ID,
+                                 const bool has_assigned_var_mem = false);
+  Status BuildForUnknownShapeGraph(ComputeGraphPtr &comp_graph, GeModelPtr &ge_model_ptr,
+                                   uint64_t session_id = INVALID_SESSION_ID);
+  Status SetConstantInputOffset(const ComputeGraphPtr &comp_graph) const;
+  Status AddOutputMemTypeForNode(const NodePtr &node) const;
+  Status BuildForCompoundGraph(uint64_t session_id, const ComputeGraphPtr &root_graph,
+                               const GeRootModelPtr &root_model);
+  static Status DivideSubgraphFromRootGraph(const ComputeGraphPtr &root_graph, const ComputeGraphPtr &sub_root_graph);
+  Status CalcLogIdAndSetAttr(const OpDescPtr &op_desc, const std::vector<int64_t> &trace_nodes,
+                             const int64_t node_index, const int64_t start_id) const;
+  static bool IsDataDirectConnNetoutput(ComputeGraphPtr &comp_graph);
+
+  int32_t build_mode_;
+
+  std::map<std::string, int32_t> stream_max_parallel_num_;
+  bool hcom_parallel_;
+
+  EnginePartitioner graph_partitioner_;
+};
+}  // namespace ge
+#endif  // GE_GRAPH_BUILD_GRAPH_BUILD_H_

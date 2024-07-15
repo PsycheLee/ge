@@ -1,0 +1,104 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef AIR_COMPILER_PNE_DATA_FLOW_GRAPH_COMPILE_CONFIG_JSON_H
+#define AIR_COMPILER_PNE_DATA_FLOW_GRAPH_COMPILE_CONFIG_JSON_H
+
+#include <map>
+#include <string>
+#include <vector>
+#include "framework/common/debug/log.h"
+#include "graph/ge_tensor.h"
+#include "nlohmann/json.hpp"
+
+namespace ge {
+constexpr const char *kResourceTypeAscend = "Ascend";
+class CompileConfigJson {
+ public:
+  struct FunctionDesc {
+    std::string func_name;
+    std::vector<uint32_t> inputs_index;
+    std::vector<uint32_t> outputs_index;
+  };
+
+  struct RunningResourceInfo {
+    std::string resource_type;
+    uint32_t resource_num;
+  };
+
+  struct FunctionPpConfig {
+    std::string workspace;
+    std::string target_bin;
+    uint32_t input_num;
+    uint32_t output_num;
+    std::vector<FunctionDesc> funcs;
+    std::string cmakelist;
+    std::map<std::string, std::string> toolchain_map;
+    vector<RunningResourceInfo> running_resources_info;
+    bool heavy_load = false;
+    bool built_in_flow_func = false;
+  };
+
+  struct TensorDescConfig {
+    std::tuple<bool, std::vector<int64_t>> shape_config;
+    std::tuple<bool, DataType> dtype_config;
+    std::tuple<bool, Format> format_config;
+  };
+
+  struct GraphPpConfig {
+    std::map<std::string, std::string> build_options;
+    std::vector<TensorDescConfig> inputs_tensor_desc_config;
+  };
+
+  struct FlowNodeDeployInfo {
+    std::string flow_node_name;
+    std::string logic_device_id;
+  };
+
+  struct FlowNodeBatchDeployInfo {
+    std::vector<std::string> flow_node_list;
+    std::string logic_device_list;
+    std::string redundant_logic_device_list;
+  };
+
+  struct FlowNodeBatchMemCfg {
+    std::string std_mem_size;
+    std::string shared_mem_size;
+    std::string logic_device_list;
+  };
+
+  static Status ReadFunctionPpConfigFromJsonFile(const std::string &file_path, FunctionPpConfig &function_pp_config);
+  static Status ReadGraphPpConfigFromJsonFile(const std::string &file_path, GraphPpConfig &graph_pp_config);
+  static Status ReadToolchainFromJsonFile(const std::string &file_path,
+                                          std::map<std::string, std::string> &toolchain_map);
+  static Status ReadDeployInfoFromJsonFile(const std::string &file_path,
+                                           std::vector<FlowNodeDeployInfo> &deploy_info_list,
+                                           std::vector<FlowNodeBatchDeployInfo> &batch_deploy_info_list,
+                                           std::vector<FlowNodeBatchMemCfg> &mem_size_cfg,
+                                           bool &dynamic_schedule_enable);
+  static Status GetResourceTypeFromNumaConfig(std::set<std::string> &resource_types);
+  static bool IsDeviceSoc();
+
+ private:
+  static Status ReadCompileConfigJsonFile(const std::string &file_path, nlohmann::json &json_buff);
+  static Status CheckFunctionPpConfigJson(const nlohmann::json &json_buff);
+  static Status CheckFunctionPpConfigFuncListJson(const nlohmann::json &json_buff);
+  static Status CheckFunctionPpRunningResourcesInfo(const nlohmann::json &json_buff);
+  static Status CheckFunctionPpCompiler(const nlohmann::json &json_buff);
+};
+
+void from_json(const nlohmann::json &json_buff, CompileConfigJson::FunctionPpConfig &func_pp_config);
+void from_json(const nlohmann::json &json_buff, CompileConfigJson::FunctionDesc &func_desc);
+void from_json(const nlohmann::json &json_buff, CompileConfigJson::GraphPpConfig &graph_pp_config);
+void from_json(const nlohmann::json &json_buff, CompileConfigJson::FlowNodeDeployInfo &deploy_info);
+void from_json(const nlohmann::json &json_buff, CompileConfigJson::FlowNodeBatchDeployInfo &batch_deploy_info);
+void from_json(const nlohmann::json &json_buff, CompileConfigJson::TensorDescConfig &tensor_desc_config);
+void from_json(const nlohmann::json &json_buff, CompileConfigJson::FlowNodeBatchMemCfg &flow_node_batch_mem_cfg);
+}  // namespace ge
+#endif  // AIR_COMPILER_PNE_DATA_FLOW_GRAPH_COMPILE_CONFIG_JSON_H

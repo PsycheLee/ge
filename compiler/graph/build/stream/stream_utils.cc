@@ -1,0 +1,481 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "stream_utils.h"
+
+#include "graph/debug/ge_attr_define.h"
+#include "graph/ge_context.h"
+#include "init/gelib.h"
+
+namespace {
+constexpr const ge::char_t *const kTrueStr = "true";
+constexpr const ge::char_t *const kFalseStr = "false";
+constexpr int64_t kTaskNumPerNormalNode = 3;
+constexpr int64_t kTaskNumPerMultiTaskNode = 5;
+constexpr int64_t kTaskNumPerHcclNode = 245;
+const std::set<std::string> hccl_op_types({ge::HCOMBROADCAST, ge::HCOMALLGATHER, ge::HCOMALLREDUCE,
+                                           ge::HCOMREDUCESCATTER, ge::HCOMREDUCE, ge::HCOMALLTOALLV,
+                                           ge::HCOMGATHERALLTOALLV, ge::HCOMALLTOALLVC, ge::HCOMALLTOALL});
+}  // namespace
+
+namespace ge {
+std::mutex StreamUtils::mutex_;
+std::map<std::string, PriorityEnum> StreamUtils::engine_priority_;
+
+Status StreamUtils::ConvertSubgraphs(const ComputeGraphPtr &graph, const Graph2SubGraphInfoList &subgraph_map,
+                                     const std::map<std::string, EngineConfPtr> &engine_confs,
+                                     const std::map<std::string, int32_t> &max_parallel_num,
+                                     std::vector<SubgraphPtr> &subgraphs) {
+  const auto iter = subgraph_map.find(graph);
+  GE_ASSERT_TRUE(iter != subgraph_map.end(), "Can not find graph: %s.", graph->GetName().c_str());
+
+  const std::vector<SubGraphInfoPtr> &subgraph_infos = iter->second;
+  for (auto &subgraph_info : subgraph_infos) {
+    GE_CHECK_NOTNULL(subgraph_info);
+
+    std::string subgraph_name;
+    ComputeGraphPtr computer_graph = subgraph_info->GetSubGraph();
+    if (computer_graph != nullptr) {
+      subgraph_name = computer_graph->GetName();
+    }
+
+    const std::string &engine_name = subgraph_info->GetEngineName();
+    auto engine_conf_iter = engine_confs.find(engine_name);
+    GE_ASSERT_TRUE(engine_conf_iter != engine_confs.end(), "Can not find engine: %s.", engine_name.c_str());
+    GE_CHECK_NOTNULL(engine_conf_iter->second);
+
+    SubgraphPtr subgraph = MakeShared<Subgraph>(*subgraph_info, *engine_conf_iter->second);
+    GE_CHECK_NOTNULL(subgraph);
+    subgraph->name = subgraph_name;
+
+    auto parallel_iter = max_parallel_num.find(engine_name);
+    if (parallel_iter != max_parallel_num.end()) {
+      subgraph->max_parallel_num = parallel_iter->second;
+    }
+
+    subgraphs.emplace_back(subgraph);
+    GELOGD("subgraph: %s.", subgraph->name.c_str());
+  }
+
+  return SUCCESS;
+}
+
+std::map<std::string, EngineConfPtr> StreamUtils::ConvertEngineConfsFormat(
+    const std::map<std::string, SchedulerConf> &scheduler_confs) {
+  std::map<std::string, EngineConfPtr> engine_confs;
+  for (const auto &item : scheduler_confs) {
+    const SchedulerConf &scheduler = item.second;
+    for (const auto &engine_pair : scheduler.cal_engines) {
+      EngineConfPtr engine_conf = engine_pair.second;
+      if (engine_conf != nullptr) {
+        engine_confs[engine_pair.first] = engine_conf;
+        GELOGI("Add engine: %s.", engine_pair.first.c_str());
+      }
+    }
+  }
+  return engine_confs;
+}
+
+SubgraphPtr StreamUtils::GetTopPrioritySubgraph(const std::set<SubgraphPtr> &subgraphs) {
+  if (subgraphs.empty()) {
+    return nullptr;
+  }
+
+  auto instance_ptr = ge::GELib::GetInstance();
+  GE_ASSERT_NOTNULL(instance_ptr);
+  SubgraphPtr priority_subgraph = *(subgraphs.begin());
+  PriorityEnum current_priority = PriorityEnum::COST_10;
+  for (auto &reusable_subgraph : subgraphs) {
+    auto engine = instance_ptr->DNNEngineManagerObj().GetEngine(reusable_subgraph->engine_conf.id);
+    GE_ASSERT_NOTNULL(engine);
+    DNNEngineAttribute attr;
+    engine->GetAttributes(attr);
+    if (attr.compute_cost < current_priority) {
+      current_priority = attr.compute_cost;
+      priority_subgraph = reusable_subgraph;
+    }
+  }
+  return priority_subgraph;
+}
+
+std::map<std::string, EngineConfPtr> StreamUtils::GetEngineConfs() {
+  auto gelib = GELib::GetInstance();
+  if (gelib == nullptr) {
+    return {};
+  }
+  const auto &scheduler_confs = gelib->DNNEngineManagerObj().GetSchedulers();
+  GELOGD("scheduler_confs size: %zu.", scheduler_confs.size());
+  return ConvertEngineConfsFormat(scheduler_confs);
+}
+
+const std::map<std::string, PriorityEnum> &StreamUtils::GetEnginePriority() {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (!engine_priority_.empty()) {
+    return engine_priority_;
+  }
+
+  auto gelib = GELib::GetInstance();
+  if (gelib == nullptr) {
+    return engine_priority_;
+  }
+  for (const auto &engine_info : gelib->DNNEngineManagerObj().GetAllEngines()) {
+    DNNEngineAttribute attr;
+    engine_info.second->GetAttributes(attr);
+    engine_priority_.emplace(engine_info.first, attr.compute_cost);
+    GELOGI("Engine: %s, priority: %d.", engine_info.first.c_str(), static_cast<int32_t>(attr.compute_cost));
+  }
+
+  return engine_priority_;
+}
+
+bool StreamUtils::IsEngineSkip(const Subgraph &subgraph) { return subgraph.engine_conf.skip_assign_stream; }
+
+bool StreamUtils::IsEngineAttach(const Subgraph &subgraph) { return subgraph.engine_conf.attach; }
+
+bool StreamUtils::IsEngineIndependent(const Subgraph &subgraph) { return subgraph.engine_conf.independent; }
+
+bool StreamUtils::HasStreamLabel(const Subgraph &subgraph) { return !subgraph.subgraph_info.GetStreamLabel().empty(); }
+
+bool StreamUtils::HasAssignedStream(const Subgraph &subgraph) { return subgraph.stream_id != kInvalidStream; }
+
+bool StreamUtils::IsFftsPlusGraph(const ComputeGraphPtr &graph) {
+  const auto &functional_node = graph->GetParentNode();
+  if ((functional_node != nullptr) && IsFftsGraphNode(functional_node)) {
+    return true;
+  }
+  return false;
+}
+bool StreamUtils::IsDynamicSubGraph(const ComputeGraphPtr &graph) {
+  const auto &functional_node = graph->GetParentNode();
+  if (functional_node == nullptr) {
+    return false;
+  }
+  return graph->GetGraphUnknownFlag();
+}
+
+int64_t StreamUtils::GetStreamId(const OpDescPtr &op_desc, const bool is_attached_stream) {
+  // 外部保证op_desc非空
+  if (is_attached_stream) {
+    const auto attached_stream_ids = op_desc->GetAttachedStreamIds();
+    // 当前拆流时不支持多attached_stream，只支持一条attach stream
+    if (attached_stream_ids.size() > 1U) {
+      GELOGE(FAILED, "Only support attached stream <= 1 but got %zu", attached_stream_ids.size());
+      return -1;
+    }
+    return attached_stream_ids.empty() ? -1 : attached_stream_ids[0U];
+  } else {
+    return op_desc->GetStreamId();
+  }
+}
+void StreamUtils::SetStreamId(const OpDescPtr &op_desc, const int64_t stream_id, const bool is_attached_stream) {
+  // 外部保证op_desc非空
+  if (is_attached_stream) {
+    return op_desc->SetAttachedStreamIds({stream_id});
+  } else {
+    return op_desc->SetStreamId(stream_id);
+  }
+}
+
+bool StreamUtils::IsHcclOp(const ge::OpDesc *const op_desc) {
+  const auto &lib_name = op_desc->GetOpKernelLibName();
+  if (lib_name == ge::kEngineNameHccl) {
+    return true;
+  }
+  const auto &op_type = op_desc->GetType();
+  return hccl_op_types.find(op_type) != hccl_op_types.end();
+}
+
+int64_t StreamUtils::GetTaskNum(const NodePtr &node, const bool is_multi_task_per_node) {
+  const auto op_desc = node->GetOpDescBarePtr();
+  GE_ASSERT_NOTNULL(op_desc);
+  int64_t task_num = 0L;
+  if (AttrUtils::GetInt(op_desc, ATTR_NAME_NODE_SQE_NUM, task_num)) {
+    GELOGD("Node: %s, type: %s, sqe num: %lld.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), task_num);
+  } else if (IsHcclOp(op_desc)) {
+    int64_t hccl_node_task_num = 0L;
+    (void)AttrUtils::GetInt(op_desc, ATTR_NAME_HCCL_TASK_NUM, hccl_node_task_num);
+    task_num = (hccl_node_task_num == 0L ? kTaskNumPerHcclNode : hccl_node_task_num);
+  } else if (is_multi_task_per_node) {
+    task_num = kTaskNumPerMultiTaskNode;
+  } else {
+    task_num = kTaskNumPerNormalNode;
+  }
+  GELOGD("Node: %s, type: %s, task num: %lld.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), task_num);
+  return task_num;
+}
+
+bool StreamUtils::IsFftsGraphNode(const NodePtr &node) {
+  return node->GetOpDesc()->HasAttr(ATTR_NAME_FFTS_SUB_GRAPH) ||
+         node->GetOpDesc()->HasAttr(ATTR_NAME_FFTS_PLUS_SUB_GRAPH);
+}
+
+bool StreamUtils::EnableSingleStream() {
+  std::string single_stream_str;
+  (void)GetContext().GetOption(ENABLE_SINGLE_STREAM, single_stream_str);
+
+  const std::set<std::string> stream_options = {"", kTrueStr, kFalseStr};
+  if (stream_options.find(single_stream_str) == stream_options.end()) {
+    GELOGW("The value %s of the %s option is invalid, it should be true or false.", single_stream_str.c_str(),
+           ENABLE_SINGLE_STREAM);
+  }
+
+  GELOGI("Enable single stream: %s.", single_stream_str.c_str());
+  return (single_stream_str == kTrueStr);
+}
+
+bool StreamUtils::EnableDynamicShapeMultiStream() {
+  const char* enable_multi_stream_env = getenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM");
+  if (enable_multi_stream_env != nullptr) {
+    const std::string env_str(enable_multi_stream_env);
+    if (env_str == "1") {
+      GEEVENT("Enable multi-stream in dynamic graph.");
+      return true;
+    }
+  }
+  return false;
+}
+
+std::unordered_map<NodePtr, SubgraphPtr> StreamUtils::InitEndSubgraphMap(const vector<SubgraphPtr> &subgraphs) {
+  std::unordered_map<NodePtr, SubgraphPtr> end_subgraph_map;
+  for (const auto &subgraph : subgraphs) {
+    const SubGraphInfo &subgraph_info = subgraph->subgraph_info;
+    for (const auto &item : subgraph_info.GetEnd2PldMap()) {
+      end_subgraph_map.emplace(item.first, subgraph);
+    }
+  }
+  return end_subgraph_map;
+}
+
+std::unordered_map<NodePtr, SubgraphPtr> StreamUtils::InitPldSubgraphMap(const vector<SubgraphPtr> &subgraphs) {
+  std::unordered_map<NodePtr, SubgraphPtr> pld_subgraph_map;
+  for (const auto &subgraph : subgraphs) {
+    const SubGraphInfo &subgraph_info = subgraph->subgraph_info;
+    for (const auto &item : subgraph_info.GetPld2EndMap()) {
+      pld_subgraph_map.emplace(item.first, subgraph);
+    }
+  }
+  return pld_subgraph_map;
+}
+
+// Insert send event id on a node
+void StreamUtils::AddSendEventId(const NodePtr &node, uint32_t event_id,
+                                 std::map<NodePtr, std::vector<uint32_t>, NodeCompareKey> &node_to_send_events) {
+  node_to_send_events[node].emplace_back(event_id);
+}
+
+// Insert recv event id on a node
+void StreamUtils::AddRecvEventId(const NodePtr &node, uint32_t event_id,
+                                 std::map<NodePtr, std::vector<uint32_t>, NodeCompareKey> &node_to_recv_events) {
+  node_to_recv_events[node].emplace_back(event_id);
+}
+
+// Remove send event id from a node
+void StreamUtils::RmvSendEventId(const NodePtr &node, uint32_t event_id,
+                                 std::map<NodePtr, std::vector<uint32_t>, NodeCompareKey> &node_to_send_events) {
+  const auto find_it = node_to_send_events.find(node);
+  if (find_it == node_to_send_events.end()) {
+    return;
+  }
+
+  std::vector<uint32_t> &send_events = find_it->second;
+  for (auto it = send_events.begin(); it != send_events.end(); ++it) {
+    if (*it == event_id) {
+      send_events.erase(it);
+      return;
+    }
+  }
+}
+
+// Remove recv event id from a node
+void StreamUtils::RmvRecvEventId(const NodePtr &node, uint32_t event_id,
+                                 std::map<NodePtr, std::vector<uint32_t>, NodeCompareKey> &node_to_recv_events) {
+  const auto find_it = node_to_recv_events.find(node);
+  if (find_it == node_to_recv_events.end()) {
+    return;
+  }
+
+  std::vector<uint32_t> &recv_events = find_it->second;
+  for (auto it = recv_events.begin(); it != recv_events.end(); ++it) {
+    if (*it == event_id) {
+      recv_events.erase(it);
+      return;
+    }
+  }
+}
+
+// Get sync id list from a node
+std::vector<uint32_t> StreamUtils::GetSyncIdList(
+    const NodePtr &node, std::map<NodePtr, std::vector<uint32_t>, NodeCompareKey> &node_to_sync_ids) {
+  const auto find_it = node_to_sync_ids.find(node);
+  if (find_it != node_to_sync_ids.end()) {
+    return find_it->second;
+  }
+  return {};
+}
+
+// Get a specific sync node according to the sync id
+NodePtr StreamUtils::GetNodeFromSyncId(
+    const uint32_t sync_id, const std::map<NodePtr, std::vector<uint32_t>, NodeCompareKey> &node_to_sync_ids) {
+  for (const auto &one_pair : node_to_sync_ids) {
+    const std::vector<uint32_t> &sync_ids = one_pair.second;
+    for (const auto &cur_sync_id : sync_ids) {
+      if (cur_sync_id == sync_id) {
+        return one_pair.first;
+      }
+    }
+  }
+  GELOGI("GetNodeFromSyncId, sync_id:%u, return nullptr.", sync_id);
+  return nullptr;
+}
+
+/* Optimization scenario: one stream has multiple send events in one node,
+   and multiple nodes for recv events on another stream
+   Example:
+   Stream0            Stream1
+     N1 - event|notify   -- > N1
+       \                     |
+        \                    v
+          - -event|notify- > N2 */
+Status StreamUtils::OptimizeBySendEvents(
+    const std::map<int64_t, std::vector<NodePtr>> &stream_nodes,
+    std::map<NodePtr, std::vector<uint32_t>, NodeCompareKey> &node_to_send_events,
+    std::map<NodePtr, std::vector<uint32_t>, NodeCompareKey> &node_to_recv_events) {
+  for (const auto &one_pair : stream_nodes) {
+    // The nodes on a stream in order
+    const std::vector<NodePtr> &nodes = one_pair.second;
+    std::map<NodePtr, uint32_t> send_node_to_event_id;
+    for (const auto &recv_node : nodes) {
+      GE_CHECK_NOTNULL(recv_node);
+      // Get all recv events of the current node, then traverse the event
+      const auto recv_events = StreamUtils::GetSyncIdList(recv_node, node_to_recv_events);
+
+      for (const uint32_t event_id : recv_events) {
+        NodePtr send_node = StreamUtils::GetNodeFromSyncId(event_id, node_to_send_events);
+        GE_CHECK_NOTNULL(send_node);
+
+        /// If the record to the stream is found in the map,
+        /// and the recv node is the node, then remove sync event
+        if (send_node_to_event_id.find(send_node) == send_node_to_event_id.end()) {
+          send_node_to_event_id[send_node] = event_id;
+        } else {
+          StreamUtils::RmvSendEventId(send_node, event_id, node_to_send_events);
+          StreamUtils::RmvRecvEventId(recv_node, event_id, node_to_recv_events);
+          GELOGI("Remove %u between node %s and node %s", event_id, send_node->GetName().c_str(),
+                 recv_node->GetName().c_str());
+        }
+      }
+    }
+  }
+
+  return SUCCESS;
+}
+
+/* Scenario: multiple send nodes on a stream sent to a single recv node on the destination stream
+   Example:
+   Stream0            Stream1
+     N1 - -
+     |    |
+     |    - - event - - -
+     |                  |
+     V                  V
+     N2 - - - event - > N2 */
+Status StreamUtils::OptimizeByRecvEvents(
+    const std::map<int64_t, std::vector<NodePtr>> &stream_nodes,
+    std::map<NodePtr, std::vector<uint32_t>, NodeCompareKey> &node_to_send_events,
+    std::map<NodePtr, std::vector<uint32_t>, NodeCompareKey> &node_to_recv_events) {
+  for (const auto &one_pair : stream_nodes) {
+    // The nodes on a stream in order
+    const std::vector<NodePtr> &nodes = one_pair.second;
+    std::map<NodePtr, uint32_t> recv_node_to_event_id;
+    for (const auto &send_node : nodes) {
+      GE_CHECK_NOTNULL(send_node);
+      //  Get all send events of the current node, then traverse the event
+      const auto send_id_list = StreamUtils::GetSyncIdList(send_node, node_to_send_events);
+
+      for (const uint32_t event_id : send_id_list) {
+        NodePtr recv_node = StreamUtils::GetNodeFromSyncId(event_id, node_to_recv_events);
+        GE_CHECK_NOTNULL(recv_node);
+
+        /// If the record to the stream is found in the map,
+        /// and the send node is the node, then remove sync event
+        std::map<NodePtr, uint32_t>::const_iterator it = recv_node_to_event_id.find(recv_node);
+        if (it != recv_node_to_event_id.cend()) {
+          uint32_t pre_event_id = it->second;
+          NodePtr pre_send_node = StreamUtils::GetNodeFromSyncId(pre_event_id, node_to_send_events);
+          GE_CHECK_NOTNULL(pre_send_node);
+
+          StreamUtils::RmvSendEventId(pre_send_node, pre_event_id, node_to_send_events);
+          StreamUtils::RmvRecvEventId(recv_node, pre_event_id, node_to_recv_events);
+          GELOGI("Remove %u between node %s and node %s.", event_id, pre_send_node->GetName().c_str(),
+                 recv_node->GetName().c_str());
+        }
+        recv_node_to_event_id[recv_node] = event_id;
+      }
+    }
+  }
+
+  return SUCCESS;
+}
+
+// Refresh events to continuous events
+Status StreamUtils::RefreshContinuousEvents(
+    uint32_t &event_num, std::map<NodePtr, std::vector<uint32_t>, NodeCompareKey> &node_to_send_events,
+    std::map<NodePtr, std::vector<uint32_t>, NodeCompareKey> &node_to_recv_events) {
+  // Establish a mapping relationship from old to new event id
+  std::map<uint32_t, uint32_t> old_to_new_events;
+  uint32_t new_event_id = event_num;
+  for (const auto &one_pair : node_to_send_events) {
+    for (const auto &event_id : one_pair.second) {
+      if (old_to_new_events.find(event_id) == old_to_new_events.end()) {
+        old_to_new_events[event_id] = new_event_id;
+        GELOGD("Refresh event id: %u to %u.", event_id, new_event_id);
+        ++new_event_id;
+      }
+    }
+  }
+
+  GE_ASSERT_SUCCESS(RefreshEventByReuseMap(old_to_new_events, node_to_send_events, node_to_recv_events));
+
+  event_num = new_event_id;
+  GELOGI("[Refresh][ContinuousEvents] event num: %u", event_num);
+
+  return SUCCESS;
+}
+
+Status StreamUtils::RefreshEventByReuseMap(
+    const std::map<uint32_t, uint32_t> &old_to_new_events,
+    std::map<NodePtr, std::vector<uint32_t>, NodeCompareKey> &node_to_send_events,
+    std::map<NodePtr, std::vector<uint32_t>, NodeCompareKey> &node_to_recv_events) {
+  if (old_to_new_events.empty()) {
+    return SUCCESS;
+  }
+
+  // Refresh send event id
+  for (auto &one_pair : node_to_send_events) {
+    std::vector<uint32_t> &send_events = one_pair.second;
+    for (size_t i = 0U; i < send_events.size(); i++) {
+      std::map<uint32_t, uint32_t>::const_iterator find_it = old_to_new_events.find(send_events[i]);
+      GE_ASSERT_TRUE(find_it != old_to_new_events.cend(), "Can not find send id: %u.", send_events[i]);
+      send_events[i] = find_it->second;
+    }
+  }
+
+  // Refresh recv event id
+  for (auto &one_pair : node_to_recv_events) {
+    std::vector<uint32_t> &recv_events = one_pair.second;
+    for (size_t i = 0U; i < recv_events.size(); i++) {
+      std::map<uint32_t, uint32_t>::const_iterator find_it = old_to_new_events.find(recv_events[i]);
+      GE_ASSERT_TRUE(find_it != old_to_new_events.cend(), "Can not find recv id: %u.", recv_events[i]);
+      recv_events[i] = find_it->second;
+    }
+  }
+
+  return SUCCESS;
+}
+}  // namespace ge

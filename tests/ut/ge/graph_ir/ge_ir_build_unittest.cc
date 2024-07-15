@@ -1,0 +1,1518 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include <stdio.h>
+#include <gtest/gtest.h>
+#include "ir_build/option_utils.h"
+#include "graph/testcase/ge_graph/graph_builder_utils.h"
+#include "graph/debug/ge_attr_define.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/utils/graph_utils_ex.h"
+#include "ge/ge_ir_build.h"
+#include "graph/ops_stub.h"
+#include "graph/ge_global_options.h"
+#include "ge/ge_api_types.h"
+#include "macro_utils/dt_public_scope.h"
+#include "ge/ge_ir_build.h"
+#include "ir_build/option_utils.h"
+#include "ir_build/attr_options/attr_options.h"
+#include "macro_utils/dt_public_unscope.h"
+#include "mmpa/mmpa_api.h"
+#include "common/plugin/plugin_manager.h"
+#include "graph/ge_local_context.h"
+#include "common/util/mem_utils.h"
+#include "ge_graph_dsl/graph_dsl.h"
+#include "ge_graph_dsl/assert/graph_assert.h"
+#include "framework/common/scope_guard.h"
+#include "framework/common/types.h"
+#include "common/helper/offline_model_config_parser.h"
+
+const string AddNYes = "AddNYes";
+const char *const kEnvName = "ASCEND_OPP_PATH";
+const string kOpsProto = "libopsproto_rt2.0.so";
+const string kOpMaster = "libopmaster_rt2.0.so";
+const string kInner = "built-in";
+const string kOpsProtoPath = "/op_proto/lib/linux/x86_64/";
+const string kOpMasterPath = "/op_impl/ai_core/tbe/op_tiling/lib/linux/x86_64/";
+#include "init/gelib.h"
+#include "framework/omg/ge_init.h"
+
+using namespace ge;
+class UtestIrCommon : public testing::Test {
+ protected:
+  void SetUp() {}
+
+  void TearDown() {}
+};
+
+class UtestIrBuild : public testing::Test {
+ protected:
+  void SetUp() {}
+
+  void TearDown() {}
+};
+
+static ge::OpDescPtr CreateOpDesc(const std::string &name, const std::string &type) {
+  OpDescPtr op_desc = std::make_shared<ge::OpDesc>(name, type);
+  ge::GeTensorDesc ge_tensor_desc;
+  op_desc->AddInputDesc("input", ge_tensor_desc);
+  op_desc->AddOutputDesc("output", ge_tensor_desc);
+
+  return op_desc;
+}
+
+static ComputeGraphPtr BuildComputeGraph() {
+  auto builder = ut::GraphBuilder("test");
+  auto data1 = builder.AddNode("input1", DATA, 1, 1, FORMAT_NCHW, DT_FLOAT, {1, 2, 3});
+  auto data2 = builder.AddNode("input2", DATA, 1, 1, FORMAT_NCHW, DT_FLOAT, {4, 10});
+  auto addn1 = builder.AddNode("addn1", AddNYes, 2, 1);
+  auto netoutput = builder.AddNode("netoutput", NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data1, 0, addn1, 0);
+  builder.AddDataEdge(data2, 0, addn1, 1);
+  builder.AddDataEdge(addn1, 0,netoutput, 0);
+
+  return builder.GetGraph();
+}
+
+static ComputeGraphPtr BuildComputeGraph1() {
+  auto builder = ut::GraphBuilder("test");
+  auto data1 = builder.AddNode("input1", DATA, 1, 1, FORMAT_NCHW, DT_FLOAT, {1, 2, 3});
+  auto data2 = builder.AddNode("input2", DATA, 1, 1, FORMAT_NCHW, DT_FLOAT, {4, 10});
+  auto addn1 = builder.AddNode("addn1", AddNYes, 2, 1);
+  auto node1 = builder.AddNode("addd", "Mul", 2, 1);
+  auto node2 = builder.AddNode("ffm", "FrameworkOp", 2, 1);
+  auto netoutput = builder.AddNode("netoutput", NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data1, 0, addn1, 0);
+  builder.AddDataEdge(data2, 0, addn1, 1);
+  builder.AddDataEdge(addn1, 0,netoutput, 0);
+
+  return builder.GetGraph();
+}
+
+// data not set attr index;
+// but becasue of op proto, register attr index. so all data index is zero;
+static Graph BuildIrGraph() {
+  auto data1 = op::Data("data1");
+  auto data2 = op::Data("data2");
+  auto data3 = op::Data("data3");
+  std::vector<Operator> inputs {data1, data2, data3};
+  std::vector<Operator> outputs;
+
+  Graph graph("test_graph");
+  graph.SetInputs(inputs).SetOutputs(outputs);
+  return graph;
+}
+
+// data set attr index, but is not valid
+static Graph BuildIrGraph1() {
+  auto data1 = op::Data("data1").set_attr_index(0);
+  auto data2 = op::Data("data2").set_attr_index(1);
+  auto data3 = op::Data("data3");
+  auto data4 = op::Data("Test");
+  std::vector<Operator> inputs {data1, data2, data3, data4};
+  std::vector<Operator> outputs;
+
+  Graph graph("test_graph");
+  graph.AddNodeByOp(Operator("gg", "Mul"));
+  graph.SetInputs(inputs).SetOutputs(outputs);
+  return graph;
+}
+
+static Graph BuildIrGraphCopy1() {
+  auto data1 = op::Data("data1").set_attr_index(0);
+  auto data2 = op::Data("data2").set_attr_index(1);
+  auto add = op::Add("add").set_input_x1(data1).set_input_x2(data2);
+  std::vector<Operator> inputs {data1, data2};
+  std::vector<Operator> outputs {add};
+
+  Graph graph("test_graph_copy1");
+  graph.SetInputs(inputs).SetOutputs(outputs);
+  return graph;
+}
+
+static Graph BuildIrGraphCopy2() {
+  auto data1 = op::Data("data1").set_attr_index(0);
+  auto data2 = op::Data("data2").set_attr_index(1);
+  auto mul = op::MatMulV2("mul").set_input_x1(data1).set_input_x2(data2);
+  std::vector<Operator> inputs {data1, data2};
+  std::vector<Operator> outputs {mul};
+
+  Graph graph("test_graph_copy2");
+  graph.SetInputs(inputs).SetOutputs(outputs);
+  return graph;
+}
+
+// data set attr index, but is not valid
+static Graph BuildIrGraph2() {
+  auto data1 = op::Data("data1").set_attr_index(0);
+  auto data2 = op::Data("data2");
+  auto data3 = op::Data("data3").set_attr_index(2);
+  std::vector<Operator> inputs {data1, data2, data3};
+  std::vector<Operator> outputs;
+
+  Graph graph("test_graph");
+  graph.SetInputs(inputs).SetOutputs(outputs);
+  return graph;
+}
+
+// data set attr index
+static Graph BuildIrGraph3() {
+  auto data1 = op::Data("data1").set_attr_index(0);
+  auto data2 = op::Data("data2").set_attr_index(1);
+  auto data3 = op::Data("data3").set_attr_index(2);
+  std::vector<Operator> inputs {data1, data2, data3};
+  std::vector<Operator> outputs;
+
+  Graph graph("test_graph");
+  graph.SetInputs(inputs).SetOutputs(outputs);
+  return graph;
+}
+
+TEST(UtestIrCommon, update_data_op_shape) {
+  ge::OpDescPtr op_desc = CreateOpDesc("Data", "Data");
+  map<string, vector<int64_t>> shape_map;
+  shape_map["Data"] = {{1,2}};
+
+  Status ret = UpdateDataOpShape(op_desc, shape_map);
+  EXPECT_EQ(ret, ge::SUCCESS);
+}
+
+TEST(UtestIrCommon, update_data_op_shape_range) {
+  ge::OpDescPtr op_desc = CreateOpDesc("Data", "Data");
+  std::vector<std::vector<std::pair<int64_t, int64_t>>> index_shape_range_map;
+
+  std::pair<int64_t, int64_t> range_pair(1, 2);
+  vector<pair<int64_t, int64_t>> range_pair_tmp = { range_pair };
+
+  index_shape_range_map.push_back(range_pair_tmp);
+
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  Status ret = UpdateDataOpShapeRange(op_desc, index_shape_range_map);
+  EXPECT_EQ(ret, ge::SUCCESS);
+}
+
+TEST(UtestIrCommon, update_dynamic_shape_range_success) {
+  ComputeGraphPtr graph = BuildComputeGraph();
+  std::string input_shape_range = "input1:[1, 2~3, -1];input2:[3~5, 10]";
+
+  Status ret = UpdateDynamicInputShapeRange(graph, input_shape_range);
+  EXPECT_EQ(ret, ge::SUCCESS);
+}
+
+TEST(UtestIrCommon, update_dynamic_shape_range_failed) {
+  ComputeGraphPtr graph = BuildComputeGraph();
+  // 1
+  std::string input_shape_range = "input1;[1, 2~3, -1]";
+  Status ret = UpdateDynamicInputShapeRange(graph, input_shape_range);
+  EXPECT_EQ(ret, ge::PARAM_INVALID);
+
+  // 2
+  input_shape_range = "input1:[1, 2~3, -1)";
+  ret = UpdateDynamicInputShapeRange(graph, input_shape_range);
+  EXPECT_EQ(ret, ge::PARAM_INVALID);
+
+  //3
+  input_shape_range = "input1:[1, 3~2, -1];input2:[3~5, 10]";
+  ret = UpdateDynamicInputShapeRange(graph, input_shape_range);
+  EXPECT_EQ(ret, ge::FAILED);
+
+  //4
+  input_shape_range = "input1:[1, 2~-3, -1]";
+  ret = UpdateDynamicInputShapeRange(graph, input_shape_range);
+  EXPECT_EQ(ret, ge::PARAM_INVALID);
+
+  //5
+  input_shape_range = "input:[1, 2~3, -1]";
+  ret = UpdateDynamicInputShapeRange(graph, input_shape_range);
+  EXPECT_EQ(ret, ge::PARAM_INVALID);
+
+  //6
+  input_shape_range = "addn1:[1, 2~3, -1]";
+  ret = UpdateDynamicInputShapeRange(graph, input_shape_range);
+  EXPECT_EQ(ret, ge::PARAM_INVALID);
+}
+
+TEST(UtestIrCommon, check_dynamic_image_size_fail) {
+  map<string, vector<int64_t>> shape_map;
+  shape_map["input1"] = {8, 3, -1, -1};
+  string input_format = "NCHW";
+  string dynamic_image_size = "@64,64;128,128;";
+
+  bool ret = CheckDynamicImagesizeInputShapeValid(shape_map, input_format, dynamic_image_size);
+  EXPECT_EQ(ret, false);
+}
+
+TEST(UtestIrCommon, check_input_format_failed) {
+  std::string format = "invalid";
+  Status ret = CheckInputFormat(format);
+  EXPECT_EQ(ret, ge::PARAM_INVALID);
+}
+
+TEST(UtestIrCommon, check_dynamic_batch_size_input_shape_succ) {
+  map<string, vector<int64_t>> shape_map;
+  shape_map.insert(std::pair<string, vector<int64_t>>("data", {-1, 2, 3}));
+  std::string dynamic_batch_size = "11";
+
+  bool ret = CheckDynamicBatchSizeInputShapeValid(shape_map, dynamic_batch_size);
+  EXPECT_EQ(ret, true);
+}
+
+TEST(UtestIrCommon, check_dynamic_images_size_input_shape_succ) {
+  map<string, vector<int64_t>> shape_map;
+  shape_map.insert(std::pair<string, vector<int64_t>>("data", {4, -1, -1, 5}));
+  std::string input_format = "NCHW";
+  std::string dynamic_image_size = "4,5";
+
+  Status ret = CheckDynamicImagesizeInputShapeValid(shape_map, input_format, dynamic_image_size);
+  EXPECT_EQ(ret, ge::SUCCESS);
+
+}
+
+TEST(UtestIrCommon, check_dynamic_input_param_succ) {
+  string dynamic_batch_size = "1";
+  string dynamic_image_size;
+  string dynamic_dims;
+  string input_shape = "data:-1,3,244,244";
+  string input_shape_range;
+  string input_format = "NCHW";
+  bool is_dynamic_input = false;
+
+  Status ret = CheckDynamicInputParamValid(dynamic_batch_size, dynamic_image_size, dynamic_dims,
+                                           input_shape, input_shape_range, input_format, is_dynamic_input);
+  EXPECT_EQ(ret, ge::SUCCESS);
+}
+
+TEST(UtestIrCommon, check_dynamic_input_param_scalar_succ) {
+  string dynamic_batch_size;
+  string dynamic_image_size;
+  string dynamic_dims = "1;2;3";
+  string input_shape = "data:-1,3,244,244;data1:";
+  string input_shape_range;
+  string input_format = "ND";
+  bool is_dynamic_input = false;
+
+  Status ret = CheckDynamicInputParamValid(dynamic_batch_size, dynamic_image_size, dynamic_dims,
+                                           input_shape, input_shape_range, input_format, is_dynamic_input);
+  EXPECT_EQ(ret, ge::SUCCESS);
+}
+
+TEST(UtestIrCommon, transfer_shape_to_range_succ) {
+  string dynamic_batch_size;
+  string dynamic_image_size;
+  string dynamic_dims;
+  string input_shape = "data:-1,1~3,244,244;data1:1~2,3,2";
+  string input_shape_range;
+  Status ret = CheckAndTransferInputShapeToRange(input_shape, input_shape_range,
+                                                 dynamic_batch_size, dynamic_image_size,
+                                                 dynamic_dims);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  EXPECT_EQ(input_shape, "");
+  EXPECT_EQ(input_shape_range, "data:[-1,1~3,244,244];data1:[1~2,3,2]");
+
+  input_shape = "data1:-1,1,244,244;data2:-1,3,2";
+  input_shape_range = "";
+  ret = CheckAndTransferInputShapeToRange(input_shape, input_shape_range,
+                                          dynamic_batch_size, dynamic_image_size,
+                                          dynamic_dims);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  EXPECT_EQ(input_shape, "");
+  EXPECT_EQ(input_shape_range, "data1:[-1,1,244,244];data2:[-1,3,2]");
+
+  input_shape = "-1,1~3,244,244;1~2,3,2";
+  input_shape_range = "";
+  ret = CheckAndTransferInputShapeToRange(input_shape, input_shape_range,
+                                          dynamic_batch_size, dynamic_image_size,
+                                          dynamic_dims);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  EXPECT_EQ(input_shape, "");
+  EXPECT_EQ(input_shape_range, "[-1,1~3,244,244],[1~2,3,2]");
+
+  input_shape = "2,244,244;1,3,2";
+  input_shape_range = "";
+  ret = CheckAndTransferInputShapeToRange(input_shape, input_shape_range,
+                                          dynamic_batch_size, dynamic_image_size,
+                                          dynamic_dims);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  EXPECT_EQ(input_shape, "2,244,244;1,3,2");
+  EXPECT_EQ(input_shape_range, "");
+
+  input_shape = "data:-1,1,244,244;data1:1,3,2";
+  input_shape_range = "";
+  dynamic_batch_size = "1";
+  ret = CheckAndTransferInputShapeToRange(input_shape, input_shape_range,
+                                          dynamic_batch_size, dynamic_image_size,
+                                          dynamic_dims);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  EXPECT_EQ(input_shape, "data:-1,1,244,244;data1:1,3,2");
+  EXPECT_EQ(input_shape_range, "");
+
+  input_shape = "";
+  input_shape_range = "data:[-1,1,244,244];data1:[1,3,2]";
+  dynamic_batch_size = "";
+  ret = CheckAndTransferInputShapeToRange(input_shape, input_shape_range,
+                                          dynamic_batch_size, dynamic_image_size,
+                                          dynamic_dims);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  EXPECT_EQ(input_shape, "");
+  EXPECT_EQ(input_shape_range, "data:[-1,1,244,244];data1:[1,3,2]");
+
+  input_shape = "data1:;data2:-1,3,2";
+  input_shape_range = "";
+  ret = CheckAndTransferInputShapeToRange(input_shape, input_shape_range,
+                                          dynamic_batch_size, dynamic_image_size,
+                                          dynamic_dims);
+  EXPECT_NE(ret, ge::SUCCESS);
+
+  input_shape = ":;data2:-1,3,2";
+  input_shape_range = "";
+  ret = CheckAndTransferInputShapeToRange(input_shape, input_shape_range,
+                                          dynamic_batch_size, dynamic_image_size,
+                                          dynamic_dims);
+  EXPECT_NE(ret, ge::SUCCESS);
+
+  input_shape = "data1 3*;data2,-1,3,2";
+  input_shape_range = "";
+  ret = CheckAndTransferInputShapeToRange(input_shape, input_shape_range,
+                                          dynamic_batch_size, dynamic_image_size,
+                                          dynamic_dims);
+  EXPECT_NE(ret, ge::SUCCESS);
+
+  input_shape = "data1:-1, 2, 3;data2:1~3, 3, 2";
+  input_shape_range = "";
+  ret = CheckAndTransferInputShapeToRange(input_shape, input_shape_range,
+                                          dynamic_batch_size, dynamic_image_size,
+                                          dynamic_dims);
+  EXPECT_EQ(ret, ge::SUCCESS);
+
+  input_shape = "data1:3*;data2:-1,3, 2data";
+  input_shape_range = "";
+  ret = CheckAndTransferInputShapeToRange(input_shape, input_shape_range,
+                                          dynamic_batch_size, dynamic_image_size,
+                                          dynamic_dims);
+  EXPECT_NE(ret, ge::SUCCESS);
+
+  input_shape = "data1:-1,1,244,244;data2:-1,3,2";
+  input_shape_range = "data1:[-1,1,244,244];data2:[-1,3,2]";
+  ret = CheckAndTransferInputShapeToRange(input_shape, input_shape_range,
+                                          dynamic_batch_size, dynamic_image_size,
+                                          dynamic_dims);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  EXPECT_EQ(input_shape, "");
+  EXPECT_EQ(input_shape_range, "data1:[-1,1,244,244];data2:[-1,3,2]");
+
+  input_shape = "data2:1~3,3,2";
+  input_shape_range = "";
+  dynamic_batch_size = "1,2,3";
+  ret = CheckAndTransferInputShapeToRange(input_shape, input_shape_range,
+                                          dynamic_batch_size, dynamic_image_size,
+                                          dynamic_dims);
+  EXPECT_NE(ret, ge::SUCCESS);
+
+  input_shape = "data2:-1,3,2";
+  input_shape_range = "";
+  dynamic_batch_size = "1,2,3";
+  ret = CheckAndTransferInputShapeToRange(input_shape, input_shape_range,
+                                          dynamic_batch_size, dynamic_image_size,
+                                          dynamic_dims);
+  EXPECT_EQ(ret, ge::SUCCESS);
+}
+
+TEST(UtestIrCommon, check_dynamic_input_param_failed) {
+  string dynamic_batch_size = "1";
+  string dynamic_image_size;
+  string dynamic_dims;
+  string input_shape = "data:1,3,244,244";
+  string input_shape_range;
+  string input_format = "NCHW";
+  bool is_dynamic_input = false;
+
+  Status ret = CheckDynamicInputParamValid(dynamic_batch_size, dynamic_image_size, dynamic_dims,
+                                           input_shape, input_shape_range, input_format,is_dynamic_input);
+  EXPECT_EQ(ret, ge::PARAM_INVALID);
+}
+
+TEST(UtestIrCommon, check_modify_mixlist_param) {
+  std::string precision_mode = "allow_mix_precision";
+  std::string precision_mode_v2 = "";
+  std::string modify_mixlist = "/mixlist.json";
+  Status ret = CheckModifyMixlistParamValid(precision_mode, precision_mode_v2, modify_mixlist);
+  EXPECT_EQ(ret, ge::SUCCESS);
+
+  precision_mode = "";
+  precision_mode_v2 = "";
+  ret = CheckModifyMixlistParamValid(precision_mode, precision_mode_v2, modify_mixlist);
+  EXPECT_EQ(ret, ge::PARAM_INVALID);
+
+  precision_mode = "force_fp16";
+  precision_mode_v2 = "";
+  ret = CheckModifyMixlistParamValid(precision_mode, precision_mode_v2, modify_mixlist);
+  EXPECT_EQ(ret, ge::PARAM_INVALID);
+ 
+  precision_mode = "";
+  precision_mode_v2 = "fp16";
+  ret = CheckModifyMixlistParamValid(precision_mode, precision_mode_v2, modify_mixlist);
+  EXPECT_EQ(ret, ge::PARAM_INVALID);
+}
+
+TEST(UtestIrCommon, check_compress_weight) {
+  std::string enable_compress_weight = "true";
+  std::string compress_weight_conf="./";
+  Status ret = CheckCompressWeightParamValid(enable_compress_weight, compress_weight_conf);
+  EXPECT_EQ(ret, PARAM_INVALID);
+
+  enable_compress_weight = "yes";
+  compress_weight_conf = "./";
+  ret = CheckCompressWeightParamValid(enable_compress_weight, compress_weight_conf);
+  EXPECT_EQ(ret, PARAM_INVALID);
+}
+
+TEST(UtestIrCommon, check_sparsity) {
+  EXPECT_EQ(CheckSparseParamValid("-1"), PARAM_INVALID);
+  EXPECT_EQ(CheckSparseParamValid("1"), SUCCESS);
+}
+
+TEST(UtestIrCommon, check_allow_hf32) {
+  EXPECT_EQ(CheckAllowHF32ParamValid("1"), PARAM_INVALID);
+  EXPECT_EQ(CheckAllowHF32ParamValid("false"), SUCCESS);
+}
+
+TEST(UtestIrCommon, check_param_failed) {
+  std::string param_invalid = "invalid";
+
+  Status ret = CheckOutputTypeParamValid(param_invalid);
+  EXPECT_EQ(ret, PARAM_INVALID);
+
+  ret = CheckBufferOptimizeParamValid(param_invalid);
+  EXPECT_EQ(ret, PARAM_INVALID);
+
+  //ret = CheckKeepTypeParamValid(param_invalid);
+  //EXPECT_EQ(ret, PARAM_INVALID);
+
+  // ret = CheckInsertOpConfParamValid(param_invalid);
+  // EXPECT_EQ(ret, PARAM_INVALID);
+
+  //ret = CheckDisableReuseMemoryParamValid(param_invalid);
+  //EXPECT_EQ(ret, PARAM_INVALID);
+
+  ret = CheckEnableSingleStreamParamValid(param_invalid);
+  EXPECT_EQ(ret, PARAM_INVALID);
+
+  ret = CheckAcParallelEnableParamValid(param_invalid);
+  EXPECT_NE(ret, SUCCESS);
+
+  ret = CheckTilingScheduleOptimizeParamValid(param_invalid);
+  EXPECT_EQ(ret, PARAM_INVALID);
+
+  ret = CheckQuantDumpableParamValid(param_invalid);
+  EXPECT_NE(ret, SUCCESS);
+
+  ret = CheckIsWeightClipParamValid(param_invalid);
+  EXPECT_NE(ret, SUCCESS);
+
+  std::string optypelist_for_implmode;
+  std::string op_select_implmode = "1";
+  ret = CheckImplmodeParamValid(optypelist_for_implmode, op_select_implmode);
+  EXPECT_EQ(ret, PARAM_INVALID);
+
+  ret = CheckLogParamValidAndSetLogLevel(param_invalid);
+}
+
+// Get attr index failed, when set input shape range
+TEST(UtestIrBuild, check_data_op_attr_index_invalid_0) {
+  ComputeGraphPtr compute_graph = BuildComputeGraph();
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  const map<string, string> build_options = {
+    {"input_shape_range", "[1, 2~3, -1],[4~5, 3~5, 10],[1, 2~3, -1]"},
+    {ge::ir_option::SHAPE_GENERALIZED_BUILD_MODE, "shape_precise"}
+  };
+  ModelBufferData model;
+  graphStatus ret = aclgrphBuildModel(graph, build_options, model);
+  EXPECT_EQ(ret, GRAPH_FAILED);
+}
+
+TEST(UtestIrBuild, check_tensor_attr_success) {
+  ComputeGraphPtr compute_graph = BuildComputeGraph();
+  GeTensorDesc tensor_desc(GeShape({1024}));
+  GeTensor tensor(tensor_desc);
+  auto data_node = compute_graph->FindNode("input1");
+  auto in_desc = data_node->GetOpDesc()->MutableInputDesc(0);
+  AttrUtils::SetTensor(in_desc, ATTR_NAME_VALUE, tensor);
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  DUMP_GRAPH_WHEN("PrepareAfterCheckAndUpdateInput");
+
+  const map<string, string> build_options;
+  ModelBufferData model;
+  graphStatus ret = aclgrphBuildModel(graph, build_options, model);
+  EXPECT_NE(ret, GRAPH_SUCCESS);
+
+  CHECK_GRAPH(PrepareAfterCheckAndUpdateInput) {
+    auto data_node = compute_graph->FindNode("input1");
+    auto in_desc = data_node->GetOpDesc()->MutableInputDesc(0);
+    ConstGeTensorPtr tensor = nullptr;
+    EXPECT_EQ(AttrUtils::GetTensor(in_desc, ATTR_NAME_VALUE, tensor), true);
+    auto dims = tensor->GetTensorDesc().GetShape().GetDims();
+    EXPECT_EQ(dims.size(), 1);
+    EXPECT_EQ(dims[0], 1024);
+  };
+}
+
+TEST(UtestIrBuild, check_irbuild_supported_inner_options_invalid) {
+  ComputeGraphPtr compute_graph = BuildComputeGraph();
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  const map<string, string> ir_build_options = {
+    {"ge.inner_options_invalid", "1"},
+  };
+  ModelBufferData model;
+  graphStatus ret = aclgrphBuildModel(graph, ir_build_options, model);
+  EXPECT_EQ(ret, GRAPH_PARAM_INVALID);
+}
+
+// not set attr index, when set input shape range
+TEST(UtestIrBuild, check_data_op_attr_index_invalid_1) {
+  Graph graph = BuildIrGraph();
+  const map<string, string> build_options = {
+    {"input_shape_range", "[1, 2~3, -1],[4~5, 3~5, 10],[1, 2~3, -1]"}
+  };
+  ModelBufferData model;
+  graphStatus ret = aclgrphBuildModel(graph, build_options, model);
+  EXPECT_EQ(ret, GRAPH_FAILED);
+}
+
+// set attr index, but not valid, when set input shape range
+TEST(UtestIrBuild, check_data_op_attr_index_invalid_2) {
+  Graph graph = BuildIrGraph1();
+  const map<string, string> build_options = {
+    {"input_shape_range", "[1, 2~3, -1],[4~5, 3~5, 10],[1, 2~3, -1]"}
+  };
+  ModelBufferData model;
+  graphStatus ret = aclgrphBuildModel(graph, build_options, model);
+  EXPECT_EQ(ret, GRAPH_FAILED);
+
+  Graph graph2 = BuildIrGraph2();
+  ret = aclgrphBuildModel(graph2, build_options, model);
+  EXPECT_EQ(ret, GRAPH_FAILED);
+}
+
+// set attr index valid, when set input shape range
+// only check data op attr index valid func.
+TEST(UtestIrBuild, check_data_op_attr_index_valid) {
+  Graph graph = BuildIrGraph3();
+  const map<string, string> build_options = {
+    {"input_shape_range", "[1, 2~3, -1],[4~5, 3~5, 10],[1, 2~3, -1]"}
+  };
+  ModelBufferData model;
+  graphStatus ret = aclgrphBuildModel(graph, build_options, model);
+  EXPECT_EQ(ret, ge::GE_CLI_GE_NOT_INITIALIZED);
+}
+
+// set attr index invalid, when not set input shape range
+// only check data op attr index valid func.
+TEST(UtestIrBuild, check_data_attr_index_succ_no_input_range) {
+  Graph graph = BuildIrGraph1();
+  const map<string, string> build_options;
+  ModelBufferData model;
+  graphStatus ret = aclgrphBuildModel(graph, build_options, model);
+  EXPECT_EQ(ret, ge::GE_CLI_GE_NOT_INITIALIZED);
+}
+
+TEST(UtestIrBuild, check_modify_mixlist_param) {
+  Graph graph = BuildIrGraph1();
+  const std::map<std::string, std::string> build_options = {
+    {"ge.exec.modify_mixlist", "/modify.json"}
+  };
+  ModelBufferData model;
+
+  auto ret = aclgrphBuildModel(graph, build_options, model);
+  EXPECT_EQ(ret, GRAPH_PARAM_INVALID);
+}
+
+TEST(UtestIrBuild, check_op_precision_mode_param) {
+  Graph graph = BuildIrGraph1();
+  const std::map<std::string, std::string> build_options = {
+    {"ge.exec.op_precision_mode", "./op_precision_mode.ini"}
+  };
+  ModelBufferData model;
+
+  auto ret = aclgrphBuildModel(graph, build_options, model);
+  EXPECT_EQ(ret, GRAPH_PARAM_INVALID);
+}
+
+TEST(UtestIrBuild, check_input_format_param) {
+  Graph graph_1 = BuildIrGraph1();
+  ModelBufferData model_1;
+  const std::map<std::string, std::string> build_options = {
+    {"input_format", "ND"}
+  };
+  auto ret = ge::aclgrphBuildModel(graph_1, build_options, model_1);
+  EXPECT_NE(ret, ge::GRAPH_SUCCESS);
+}
+
+TEST(UtestIrBuild, check_customize_dtypes_param) {
+  Graph graph_1 = BuildIrGraph1();
+  ModelBufferData model_1;
+  const std::map<std::string, std::string> build_options = {
+    {"ge.customizeDtypes", "./op_precision_mode.ini"}
+  };
+  auto ret = ge::aclgrphBuildModel(graph_1, build_options, model_1);
+  EXPECT_NE(ret, ge::GRAPH_SUCCESS);
+}
+
+TEST(UtestIrBuild, CheckPrecisionModeParamValid_Failed) {
+  Graph graph_1 = BuildIrGraph1();
+  ModelBufferData model_1;
+  const std::map<std::string, std::string> build_options = {
+      {ge::PRECISION_MODE, "invalid"}
+  };
+  auto ret = ge::aclgrphBuildModel(graph_1, build_options, model_1);
+  EXPECT_NE(ret, ge::GRAPH_SUCCESS);
+  std::string ge_option;
+  EXPECT_NE(ge::GetThreadLocalContext().GetOption(ge::PRECISION_MODE, ge_option), ge::SUCCESS);
+}
+
+TEST(UtestIrBuild, CheckPrecisionModeV2ParamValid_Failed) {
+  Graph graph_1 = BuildIrGraph1();
+  ModelBufferData model_1;
+  const std::map<std::string, std::string> build_options = {
+      {ge::PRECISION_MODE_V2, "invalid"}
+  };
+  auto ret = ge::aclgrphBuildModel(graph_1, build_options, model_1);
+  EXPECT_NE(ret, ge::GRAPH_SUCCESS);
+  std::string ge_option;
+  EXPECT_NE(ge::GetThreadLocalContext().GetOption(ge::PRECISION_MODE_V2, ge_option), ge::SUCCESS);
+}
+
+TEST(UtestIrBuild, CheckPrecisionModeV2ParamValid_Failed_WhenConfigPrecisionModeAtTheSameTime) {
+  Graph graph_1 = BuildIrGraph1();
+  ModelBufferData model_1;
+  const std::map<std::string, std::string> build_options = {
+      {ge::PRECISION_MODE_V2, "fp16"},
+      {ge::PRECISION_MODE, "force_fp16"}
+  };
+  auto ret = ge::aclgrphBuildModel(graph_1, build_options, model_1);
+  EXPECT_NE(ret, ge::GRAPH_SUCCESS);
+  std::string ge_option;
+  EXPECT_NE(ge::GetThreadLocalContext().GetOption(ge::PRECISION_MODE_V2, ge_option), ge::SUCCESS);
+}
+
+TEST(UtestIrBuild, CheckPrecisionModeParamValid_Success) {
+  Graph graph_1 = BuildIrGraph1();
+  ModelBufferData model_1;
+  const std::map<std::string, std::string> build_options = {
+      {ge::PRECISION_MODE, "force_fp16"}
+  };
+  (void)ge::aclgrphBuildModel(graph_1, build_options, model_1);
+  std::string ge_option;
+  EXPECT_EQ(ge::GetThreadLocalContext().GetOption(ge::PRECISION_MODE, ge_option), ge::SUCCESS);
+  EXPECT_STREQ(ge_option.c_str(), "force_fp16");
+}
+
+TEST(UtestIrBuild, CheckPrecisionModeV2ParamValid_Success) {
+  Graph graph_1 = BuildIrGraph1();
+  ModelBufferData model_1;
+  const std::map<std::string, std::string> build_options = {
+      {ge::PRECISION_MODE_V2, "fp16"}
+  };
+  (void)ge::aclgrphBuildModel(graph_1, build_options, model_1);
+  std::string ge_option;
+  EXPECT_EQ(ge::GetThreadLocalContext().GetOption(ge::PRECISION_MODE_V2, ge_option), ge::SUCCESS);
+  EXPECT_STREQ(ge_option.c_str(), "fp16");
+}
+
+TEST(UtestIrBuild, check_build_model_and_build_step) {
+  Graph graph_1 = BuildIrGraph1();
+  const std::map<std::string, std::string> build_options_1 = {
+    {"ge.buildMode", "xxx"}
+  };
+  ModelBufferData model_1;
+  auto ret_1 = aclgrphBuildModel(graph_1, build_options_1, model_1);
+  EXPECT_NE(ret_1, GRAPH_SUCCESS);
+
+  Graph graph_2 = BuildIrGraph1();
+  const std::map<std::string, std::string> build_options_2 = {
+    {"ge.buildStep", "xxx"}
+  };
+  ModelBufferData model_2;
+  auto ret_2 = aclgrphBuildModel(graph_2, build_options_2, model_2);
+  EXPECT_NE(ret_2, GRAPH_SUCCESS);
+
+  Graph graph_3 = BuildIrGraph1();
+  const std::map<std::string, std::string> build_options_3 = {
+    {"ge.buildMode", "tuning"}
+  };
+  ModelBufferData model_3;
+  auto ret_3 = aclgrphBuildModel(graph_3, build_options_3, model_3);
+  EXPECT_NE(ret_3, GRAPH_SUCCESS);
+}
+
+TEST(UtestIrBuild, BuildGraphByMutiGraphsFailedNoRelation) {
+  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  GE_MAKE_GUARD(recover_context_cfg, [&](){
+    auto &global_options_mutex = GetGlobalOptionsMutex();
+    const std::lock_guard<std::mutex> lock(global_options_mutex);
+    auto &global_options = GetMutableGlobalOptions();
+    global_options.erase("ge.distributed_cluster_build");
+    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
+  });
+  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
+    GetThreadLocalContext().SetGraphOption(graph_options);
+  });
+  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
+    GetThreadLocalContext().SetSessionOption(sess_options);
+  });
+  GE_MAKE_GUARD(recover_global_cfg, [&global_options](){
+    GetThreadLocalContext().SetGlobalOption(global_options);
+  });
+  Graph graph_1 = BuildIrGraphCopy2();
+  Graph graph_2 = BuildIrGraphCopy1();
+  ModelBufferData model_1;
+  std::map<AscendString, AscendString> build_options;
+  // no distributed_cluster_build
+  auto ret = ge::aclgrphBuildModel({graph_1, graph_2}, build_options, model_1);
+  EXPECT_EQ(ret, GRAPH_FAILED);
+  build_options["ge.distributed_cluster_build"] = "1";
+  // no offline_model_relation
+  ret = ge::aclgrphBuildModel({graph_1, graph_2}, build_options, model_1);
+  EXPECT_EQ(ret, GRAPH_FAILED);
+  std::map<std::string, std::string> build_options2;
+  ret = ge::aclgrphBuildModel({graph_1, graph_2}, build_options2, model_1);
+  EXPECT_EQ(ret, GRAPH_FAILED);
+  OfflineModelConfigParser::Instance().Reset();
+}
+
+TEST(UtestIrBuild, BuildGraphByMutiGraphsFailedInvalidRelation) {
+  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  GE_MAKE_GUARD(recover_context_cfg, [&](){
+    auto &global_options_mutex = GetGlobalOptionsMutex();
+    const std::lock_guard<std::mutex> lock(global_options_mutex);
+    auto &global_options = GetMutableGlobalOptions();
+    global_options.erase("ge.distributed_cluster_build");
+    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
+  });
+  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
+    GetThreadLocalContext().SetGraphOption(graph_options);
+  });
+  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
+    GetThreadLocalContext().SetSessionOption(sess_options);
+  });
+  GE_MAKE_GUARD(recover_global_cfg, [&global_options](){
+    GetThreadLocalContext().SetGlobalOption(global_options);
+  });
+  Graph graph_1 = BuildIrGraphCopy2();
+  Graph graph_2 = BuildIrGraphCopy1();
+  ModelBufferData model_1;
+  std::map<AscendString, AscendString> build_options;
+  build_options["ge.distributed_cluster_build"] = "1";
+  build_options["ge.offline_model_relation"] = "./relation";
+  // no offline_model_relation
+  const auto ret = ge::aclgrphBuildModel({graph_1, graph_2}, build_options, model_1);
+  EXPECT_EQ(ret, GRAPH_FAILED);
+  OfflineModelConfigParser::Instance().Reset();
+}
+
+namespace {
+const std::string tp_relation_str = R"({
+  "deploy_config" :[
+    {
+      "submodel_name":"test_graph_copy1",
+      "deploy_device_id_list":"0:0:0"
+    },
+    {
+      "submodel_name":"test_graph_copy2",
+      "deploy_device_id_list":"0:0:-1"
+    }
+  ],
+  "model_name_to_instance_id":[
+    {
+      "submodel_name":"test_graph_copy1",
+      "model_instance_id":0
+    },
+    {
+      "submodel_name":"test_graph_copy2",
+      "model_instance_id":1
+    }
+  ],
+  "comm_group":[{
+    "group_name":"tp_group_name_0",
+    "group_rank_list":"[0,1]"
+  }],
+  "rank_table":[
+  {
+    "rank_id":0,
+    "model_instance_id":0
+  },
+  {
+    "rank_id":1,
+    "model_instance_id":1
+  }
+  ]
+}
+)";
+const std::string kTpRelation = "./relation.json";
+}
+
+TEST(UtestIrBuild, BuildGraphByTpMutiGraphsFailed) {
+    std::map<std::string, std::string> options;
+    GEInit::Initialize(options);
+  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  GE_MAKE_GUARD(recover_context_cfg, [&](){
+    auto &global_options_mutex = GetGlobalOptionsMutex();
+    const std::lock_guard<std::mutex> lock(global_options_mutex);
+    auto &global_options = GetMutableGlobalOptions();
+    global_options.erase("ge.distributed_cluster_build");
+    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
+  });
+  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
+    GetThreadLocalContext().SetGraphOption(graph_options);
+  });
+  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
+    GetThreadLocalContext().SetSessionOption(sess_options);
+  });
+  GE_MAKE_GUARD(recover_global_cfg, [&global_options](){
+    GetThreadLocalContext().SetGlobalOption(global_options);
+  });
+  std::ofstream tp_json(kTpRelation.c_str());
+  tp_json << tp_relation_str;
+  tp_json.close();
+  Graph graph_1 = BuildIrGraphCopy1();
+  Graph graph_2 = BuildIrGraphCopy2();
+  ModelBufferData model_1;
+  std::map<AscendString, AscendString> build_options;
+  build_options["ge.distributed_cluster_build"] = "1";
+  build_options["ge.offline_model_relation"] = "./relation.json";
+  // no offline_model_relation
+  const auto ret = ge::aclgrphBuildModel({graph_1, graph_2}, build_options, model_1);
+  EXPECT_EQ(ret, GRAPH_FAILED);
+  remove(kTpRelation.c_str());
+  GEInit::Finalize();
+  OfflineModelConfigParser::Instance().Reset();
+}
+
+namespace {
+const std::string pp_relation_str = R"({
+  "deploy_config" :[
+    {
+      "submodel_name":"test_graph_copy1",
+      "deploy_device_id_list":"0:0:0"
+    },
+    {
+      "submodel_name":"test_graph_copy2",
+      "deploy_device_id_list":"0:0:1"
+    }
+  ],
+  "model_name_to_instance_id":[
+    {
+      "submodel_name":"test_graph_copy1",
+      "model_instance_id":0
+    },
+    {
+      "submodel_name":"test_graph_copy2",
+      "model_instance_id":1
+    }
+  ],
+  "model_relation":[
+    {
+      "edge_type":"flow",
+      "edge_src":"-1:0",
+      "edge_dst":"0:0",
+      "attrs":{}
+    },
+    {
+     "edge_type":"flow",
+     "edge_src":"-1:1",
+     "edge_dst":"0:1",
+     "attrs":{}
+    },
+    {
+      "edge_type":"flow",
+      "edge_src":"-1:2",
+      "edge_dst":"0:2",
+      "attrs":{}
+     },
+     {
+      "edge_type":"flow",
+      "edge_src":"0:0",
+      "edge_dst":"1:0",
+      "attrs":{}
+     },
+     {
+      "edge_type":"flow",
+      "edge_src":"1:0",
+      "edge_dst":"-1:0",
+      "attrs":{}
+     }
+  ]
+}
+)";
+const std::string kPpRelation = "./relation.json";
+}
+
+TEST(UtestIrBuild, BuildGraphByPpMutiGraphsFailed) {
+    std::map<std::string, std::string> options;
+    GEInit::Initialize(options);
+  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  GE_MAKE_GUARD(recover_context_cfg, [&](){
+    auto &global_options_mutex = GetGlobalOptionsMutex();
+    const std::lock_guard<std::mutex> lock(global_options_mutex);
+    auto &global_options = GetMutableGlobalOptions();
+    global_options.erase("ge.distributed_cluster_build");
+    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
+  });
+  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
+    GetThreadLocalContext().SetGraphOption(graph_options);
+  });
+  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
+    GetThreadLocalContext().SetSessionOption(sess_options);
+  });
+  GE_MAKE_GUARD(recover_global_cfg, [&global_options](){
+    GetThreadLocalContext().SetGlobalOption(global_options);
+  });
+  std::ofstream pp_json(kPpRelation.c_str());
+  pp_json << pp_relation_str;
+  pp_json.close();
+  Graph graph_1 = BuildIrGraphCopy1();
+  Graph graph_2 = BuildIrGraphCopy2();
+  ModelBufferData model_1;
+  std::map<AscendString, AscendString> build_options;
+  build_options["ge.distributed_cluster_build"] = "1";
+  build_options["ge.offline_model_relation"] = "./relation.json";
+  // no offline_model_relation
+  const auto ret = ge::aclgrphBuildModel({graph_1, graph_2}, build_options, model_1);
+  EXPECT_EQ(ret, GRAPH_FAILED);
+  remove(kPpRelation.c_str());
+  OfflineModelConfigParser::Instance().Reset();
+    GEInit::Finalize();
+}
+
+TEST(UtestIrBuild, atc_cfg_optype_param) {
+  ComputeGraphPtr graph = BuildComputeGraph1();
+  FILE *fp = fopen("./keep.txt", "w+");
+  if (fp) {
+    fprintf(fp, "Test\n");
+    fprintf(fp, "OpType::Mul\n");
+    fprintf(fp, "Optype::Sub\n");
+    fclose(fp);
+  }
+  auto ret = KeepDtypeFunc(graph, "./keep.txt");
+  (void)remove("./keep.txt");
+  EXPECT_EQ(ret, GRAPH_PARAM_INVALID);
+}
+
+TEST(UtestIrBuild, aclgrphGenerateForOp_test) {
+  ge::AscendString type("Add");
+  ge::TensorDesc tensor_desc;
+  int32_t *c = new int32_t[10];
+  void *d = static_cast<void *>(c);
+  std::unique_ptr<uint8_t[]> data = std::unique_ptr<uint8_t[]>(reinterpret_cast<uint8_t *>(d));
+  tensor_desc.SetConstData(std::move(data), sizeof(int));
+  ge::Graph graph;
+  ge::graphStatus ret = ge::aclgrphGenerateForOp(type, vector<ge::TensorDesc>{tensor_desc},
+                                                 vector<ge::TensorDesc>{tensor_desc}, graph);
+  EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
+}
+
+TEST(UtestIrBuild, aclgrphGenerateForOp_singleop_test) {
+  std::string pwd = __FILE__;
+  std::size_t idx = pwd.find_last_of("/");
+  pwd = pwd.substr(0, idx);
+  std::string json_file = pwd + "/../session/add_int.json";
+  ge::AscendString json(json_file.c_str());
+
+  std::vector<Graph> graphs;
+  auto ret = ge::aclgrphGenerateForOp(json, graphs);
+  EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
+  EXPECT_EQ(graphs.size(), 1);
+}
+
+TEST(UtestIrBuild, aclgrphGenerateForOp_singleop_const_test) {
+  std::string pwd = __FILE__;
+  std::size_t idx = pwd.find_last_of("/");
+  pwd = pwd.substr(0, idx);
+  std::string json_file = pwd + "/../session/add_int_const.json";
+  ge::AscendString json(json_file.c_str());
+
+  std::vector<Graph> graphs;
+  auto ret = ge::aclgrphGenerateForOp(json, graphs);
+  EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
+  EXPECT_EQ(graphs.size(), 1);
+  bool has_const = false;
+  for (auto &node : graphs[0].GetAllNodes()) {
+    AscendString str_type("");
+    (void)node.GetType(str_type);
+    if (std::string(str_type.GetString()) == "Constant") {
+      has_const = true;
+      break;
+    }
+  }
+  EXPECT_TRUE(has_const);
+}
+
+TEST(UtestIrBuild, aclgrphBuildInitialize_test) {
+  std::string path = GetModelPath();
+  path = path.substr(0, path.rfind('/'));
+  path = path.substr(0, path.rfind('/'));
+  path = path.substr(0, path.rfind('/') + 1);
+
+  std::string opp_path = path + "opp/";
+  system(("mkdir -p " + opp_path).c_str());
+  mmSetEnv(kEnvName, opp_path.c_str(), 1);
+
+  std::string scene_path = opp_path + "scene.info";
+  system(("touch " + scene_path).c_str());
+  system(("echo 'os=linux' > " + scene_path).c_str());
+  system(("echo 'arch=x86_64' >> " + scene_path).c_str());
+
+  system("pwd");
+  std::string inner_proto_path = opp_path + kInner + kOpsProtoPath;
+  system(("mkdir -p " + inner_proto_path).c_str());
+  inner_proto_path += kOpsProto;
+  system(("touch " + inner_proto_path).c_str());
+  system(("echo 'ops proto:123 ' > " + inner_proto_path).c_str());
+
+  std::string inner_tiling_path = opp_path + kInner + kOpMasterPath;
+  system(("mkdir -p " + inner_tiling_path).c_str());
+  inner_tiling_path += kOpMaster;
+  system(("touch " + inner_tiling_path).c_str());
+  system(("echo 'op tiling:456 ' > " + inner_tiling_path).c_str());
+
+  std::map<std::string, std::string> global_options;
+  global_options[ge::OPTION_EXEC_HCCL_FLAG] = "0";
+  global_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  global_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  ge::graphStatus ret = ge::aclgrphBuildInitialize(global_options);
+  ge::aclgrphBuildFinalize();
+  EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
+
+  std::map<AscendString, AscendString> global_options1;
+  global_options1[ge::OPTION_EXEC_HCCL_FLAG] = "0";
+  global_options1[ge::OPTION_HOST_ENV_OS] = "linux";
+  global_options1[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  global_options1[ge::OPTION_SCREEN_PRINT_MODE] = "enable";
+  ret = ge::aclgrphBuildInitialize(global_options1);
+  ge::aclgrphBuildFinalize();
+  EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
+
+  std::map<AscendString, AscendString> global_options2;
+  global_options1["ge.autoTuneMode"] = "RA";
+  ret = ge::aclgrphBuildInitialize(global_options1);
+  ge::aclgrphBuildFinalize();
+  EXPECT_NE(ret, ge::GRAPH_SUCCESS);
+
+  std::map<std::string, std::string> global_options3;
+  global_options3[ge::DETERMINISTIC] = "1";
+  ret = ge::aclgrphBuildInitialize(global_options3);
+  auto &options = GetMutableGlobalOptions();
+  auto it = options.find(ge::DETERMINISTIC);
+  EXPECT_NE(it, options.end());
+  if (it != options.end()) {
+    EXPECT_EQ(it->second == "1", true);
+  }
+  ge::aclgrphBuildFinalize();
+  EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
+
+  std::map<std::string, std::string> global_options4;
+  global_options4[ge::OP_PRECISION_MODE] = "op_precision.ini";
+  ret = ge::aclgrphBuildInitialize(global_options4);
+  options = GetMutableGlobalOptions();
+  it = options.find(ge::OP_PRECISION_MODE);
+  EXPECT_NE(it, options.end());
+  if (it != options.end()) {
+    EXPECT_EQ(it->second == "op_precision.ini", true);
+  }
+  ge::aclgrphBuildFinalize();
+  EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
+  
+  std::map<std::string, std::string> global_options5;
+  global_options5[ge::ALLOW_HF32] = "1";
+  ret = ge::aclgrphBuildInitialize(global_options5);
+  ge::aclgrphBuildFinalize();
+  EXPECT_EQ(ret, ge::GRAPH_PARAM_INVALID);
+
+  std::map<std::string, std::string> global_options6;
+  global_options6[ge::OPTION_SCREEN_PRINT_MODE] = "0";
+  ret = ge::aclgrphBuildInitialize(global_options6);
+  ge::aclgrphBuildFinalize();
+  EXPECT_EQ(ret, ge::GRAPH_PARAM_INVALID);
+}
+
+TEST(UtestIrBuild, aclgrphBuildInitialize_test_fail) {
+  std::map<std::string, std::string> global_options2;
+  global_options2["ge.optionInvalid"] = "invalid";
+  (void)ge::aclgrphBuildInitialize(global_options2);
+  ge::aclgrphBuildFinalize();
+}
+
+TEST(UtestIrBuild, check_compression_optimize_conf_test) {
+  std::map<std::string, std::string> global_options2;
+  global_options2[ge::COMPRESSION_OPTIMIZE_CONF] = "0";
+  global_options2[ge::OPTION_HOST_ENV_OS] = "linux";
+  global_options2[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  ge::graphStatus ret = ge::aclgrphBuildInitialize(global_options2);
+  ge::aclgrphBuildFinalize();
+  EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
+}
+
+TEST(UtestIrBuild, check_virtual_type_test_success) {
+  std::map<std::string, std::string> global_options2;
+  global_options2[ge::VIRTUAL_TYPE ] = "1";
+  global_options2[ge::OPTION_HOST_ENV_OS] = "linux";
+  global_options2[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  ge::graphStatus ret = ge::aclgrphBuildInitialize(global_options2);
+  ge::aclgrphBuildFinalize();
+  EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
+}
+
+TEST(UtestIrBuild, aclgrphBuildInitializeCheckJitCompileTrue) {
+  std::map<std::string, std::string> global_options2;
+  global_options2[ge::VIRTUAL_TYPE ] = "1";
+  global_options2[ge::OPTION_HOST_ENV_OS] = "linux";
+  global_options2[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  ge::graphStatus ret = ge::aclgrphBuildInitialize(global_options2);
+  ge::aclgrphBuildFinalize();
+  EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
+
+  std::string jit_compile_option;
+  GetThreadLocalContext().GetOption(JIT_COMPILE, jit_compile_option);
+  EXPECT_STREQ(jit_compile_option.c_str(), "1");
+}
+
+TEST(UtestIrBuild, check_dynamic_dims_input_shape_valid_test) {
+  std::map<std::string, std::vector<int64_t>> shape_map;
+  std::string input_format;
+  std::string dynamic_dims;
+  std::vector<int64_t> shape = {1, 3, 224,224};
+  shape_map.insert(map<std::string, std::vector<int64_t>>::value_type ("NCHW", shape));
+  auto ret = ge::CheckDynamicDimsInputShapeValid(shape_map, input_format, dynamic_dims);
+  EXPECT_EQ(ret, false);
+  input_format = "ND";
+  ret = ge::CheckDynamicDimsInputShapeValid(shape_map, input_format, dynamic_dims);
+  EXPECT_EQ(ret, false);
+}
+
+TEST(UtestIrBuild, check_and_parse_dynamic_dims_test) {
+  const std::map<std::string, std::vector<int64_t>> shape_map;
+  int32_t dynamic_dim_num = 0;
+  std::string dynamic_dims = "";
+  auto ret = ge::CheckAndParseDynamicDims(dynamic_dim_num, dynamic_dims);
+  EXPECT_EQ(ret, false);
+  dynamic_dims = "1;3;224;224";
+  ret = ge::CheckAndParseDynamicDims(dynamic_dim_num, dynamic_dims);
+  EXPECT_EQ(ret, false);
+  dynamic_dim_num = 4;
+  dynamic_dims = "1,3,-1,-1";
+  ret = ge::CheckAndParseDynamicDims(dynamic_dim_num, dynamic_dims);
+  EXPECT_EQ(ret, false);
+}
+
+TEST(UtestIrBuild, ParseInputShapeRange_Failure_InvalidShape) {
+  std::string shape_range;
+  std::vector<std::vector<std::pair<int64_t, int64_t>>> range;
+  auto ret = ge::ParseInputShapeRange(shape_range, range);
+  ASSERT_NE(ret, SUCCESS);
+  shape_range = "[1,8-31,512]";
+  ret = ge::ParseInputShapeRange(shape_range, range);
+  ASSERT_NE(ret, SUCCESS);
+}
+
+TEST(UtestIrBuild, ParseInputShapeRange_Success_CheckShapeRange) {
+  std::string shape_range;
+  std::vector<std::vector<std::pair<int64_t, int64_t>>> range;
+  shape_range = "[1,8~31,512]";
+  std::vector<std::pair<int64_t, int64_t>> expected_range{{1, 1}, {8, 31}, {512, 512}};
+  auto ret = ge::ParseInputShapeRange(shape_range, range);
+  ASSERT_EQ(ret, SUCCESS);
+  EXPECT_EQ(range[0], expected_range);
+  shape_range = "[-1,8~31,512]";
+  range.clear();
+  expected_range = {{0, -1}, {8, 31}, {512, 512}};
+  ret = ge::ParseInputShapeRange(shape_range, range);
+  ASSERT_EQ(ret, SUCCESS);
+  EXPECT_EQ(range[0], expected_range);
+}
+
+TEST(UtestIrBuild, parse_check_dynamic_input_param_valid_test) {
+  std::string dynamic_batch_size;
+  std::string dynamic_image_size;
+  std::string dynamic_dims;
+  std::string input_shape;
+  std::string input_shape_range = "1:3:224:224";
+  std::string input_format;
+  bool is_dynamic_input;
+  auto ret = ge::CheckDynamicInputParamValid(dynamic_batch_size, dynamic_image_size, dynamic_dims,
+      input_shape, input_shape_range, input_format, is_dynamic_input);
+  ASSERT_NE(ret, SUCCESS);
+  dynamic_batch_size = "1";
+  dynamic_image_size = "1";
+  dynamic_dims = "1:3";
+  ret = ge::CheckDynamicInputParamValid(dynamic_batch_size, dynamic_image_size, dynamic_dims,
+      input_shape, input_shape_range, input_format, is_dynamic_input);
+  ASSERT_NE(ret, SUCCESS);
+  dynamic_image_size = "1";
+  dynamic_dims = "";
+  input_shape = "1";
+  ret = ge::CheckDynamicInputParamValid(dynamic_batch_size, dynamic_image_size, dynamic_dims,
+      input_shape, input_shape_range, input_format, is_dynamic_input);
+  ASSERT_NE(ret, SUCCESS);
+  dynamic_image_size = "";
+  dynamic_dims = "1";
+  input_shape = "1";
+  ret = ge::CheckDynamicInputParamValid(dynamic_batch_size, dynamic_image_size, dynamic_dims,
+      input_shape, input_shape_range, input_format, is_dynamic_input);
+  ASSERT_NE(ret, SUCCESS);
+}
+
+TEST(UtestIrBuild, check_log_param_valid_and_set_log_level_test) {
+  std::string log = "";
+  auto ret = ge::CheckLogParamValidAndSetLogLevel(log);
+  ASSERT_EQ(ret, -1);
+  log = "debug";
+  ret = ge::CheckLogParamValidAndSetLogLevel(log);
+  ASSERT_EQ(ret, 0);
+  log = "info";
+  ret = ge::CheckLogParamValidAndSetLogLevel(log);
+  ASSERT_NE(ret, -1);
+  log = "warning";
+  ret = ge::CheckLogParamValidAndSetLogLevel(log);
+  ASSERT_NE(ret, -1);
+  log = "error";
+  ret = ge::CheckLogParamValidAndSetLogLevel(log);
+  ASSERT_NE(ret, -1);
+}
+
+TEST(UtestIrBuild, check_impl_mode_param_valid_test) {
+  std::string optypelist_for_implmode = "mode";
+  std::string op_select_implmode = "";
+  auto ret = ge::CheckImplmodeParamValid(optypelist_for_implmode, op_select_implmode);
+  EXPECT_EQ(ret, PARAM_INVALID);
+}
+
+TEST(UtestIrBuild, update_data_op_shape_range_test) {
+  OpDescPtr op = CreateOpDesc("data1", "DATA");
+  std::vector<std::vector<std::pair<int64_t, int64_t>>> index_shape_range_map;
+  auto ret = ge::UpdateDataOpShapeRange(op, index_shape_range_map);
+  EXPECT_EQ(ret, SUCCESS);
+  int64_t index = -1;
+  AttrUtils::SetInt(op, ATTR_NAME_INDEX, index);
+  index = 0;
+  AttrUtils::GetInt(op, ATTR_NAME_INDEX, index);
+  ret = ge::UpdateDataOpShapeRange(op, index_shape_range_map);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST(UtestIrBuild, aclgrphBuildModel_test) {
+  Graph graph_1 = BuildIrGraph1();
+  ModelBufferData model_1;
+  std::map<AscendString, AscendString> global_options1;
+  global_options1[ge::OPTION_EXEC_HCCL_FLAG] = "0";
+  auto ret = ge::aclgrphBuildModel(graph_1, global_options1, model_1);
+  EXPECT_NE(ret, ge::GRAPH_SUCCESS);
+
+  Graph graph_2 = BuildIrGraph1();
+  ModelBufferData model_2;
+  std::map<AscendString, AscendString> global_options2;
+  global_options2["ge.autoTuneMode"] = "RA";
+  ret = ge::aclgrphBuildModel(graph_2, global_options2, model_2);
+  EXPECT_NE(ret, ge::GRAPH_SUCCESS);
+}
+
+TEST(UtestIrBuild, aclgrphBuildModel_test1) {
+  ModelBufferData model_1;
+  std::string output_file = "./test";
+  auto ret = ge::aclgrphSaveModel(output_file, model_1);
+  EXPECT_NE(ret, ge::GRAPH_SUCCESS);
+
+  char *output_file1 = nullptr;
+  ret = ge::aclgrphSaveModel(output_file1, model_1);
+  EXPECT_NE(ret, ge::GRAPH_SUCCESS);
+  Graph graph_1 = BuildIrGraph1();
+  const std::map<std::string, std::string> build_options_1 = {
+    {"ge.buildMode", "xxx"}
+  };
+  auto ret_1 = aclgrphBuildModel(graph_1, build_options_1, model_1);
+  EXPECT_NE(ret_1, GRAPH_SUCCESS);
+  ret = ge::aclgrphSaveModel(output_file, model_1);
+  EXPECT_NE(ret, ge::GRAPH_SUCCESS);
+  ret = ge::aclgrphSaveModel(output_file1, model_1);
+  EXPECT_NE(ret, ge::GRAPH_SUCCESS);
+  output_file1 = (char *)"./test1";
+  ret = ge::aclgrphSaveModel(output_file1, model_1);
+  EXPECT_NE(ret, ge::GRAPH_SUCCESS);
+}
+
+TEST(UtestIrBuild, aclgrphGetIRVersion_test) {
+  int32_t version = 1;
+  int32_t *major_version = &version;
+  int32_t *minor_version = &version;
+  int32_t *patch_version = &version;
+  auto ret = ge::aclgrphGetIRVersion(major_version, minor_version, patch_version);
+  EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
+}
+
+TEST(UtestIrBuild, aclgrphBuildModel_test2) {
+  Graph graph_1 = BuildIrGraph1();
+  const char *file = "";
+  size_t len = 0U;
+  // (len > PATH_MAX || len != strlen(file) || strlen(file) == 0)
+  EXPECT_EQ(ge::aclgrphDumpGraph(graph_1, file, len), GRAPH_PARAM_INVALID);
+}
+
+TEST(UtestIrBuild, aclgrphSetOpAttr_test) {
+  Graph graph_1 = BuildIrGraph1();
+  aclgrphAttrType attr_type = ATTR_TYPE_KEEP_DTYPE;
+  const char *cfg_path = "./test_aclgrphSetOpAttr_test";
+  auto ret = ge::aclgrphSetOpAttr(graph_1, attr_type, cfg_path);
+  EXPECT_NE(ret, ge::GRAPH_SUCCESS);
+}
+
+TEST(UtestIrBuild, check_dynamic_imagesize_input_shapevalid_test) {
+  OpDescPtr op = CreateOpDesc("data1", "DATA");
+  std::map<std::string, std::vector<int64_t>> shape_map;
+  std::string input_format = "HHH";
+  std::string dynamic_image_size;
+  auto ret = ge::CheckDynamicImagesizeInputShapeValid(shape_map, input_format, dynamic_image_size);
+  EXPECT_EQ(ret, SUCCESS);
+  shape_map.insert(std::pair<string, vector<int64_t>>("data", {1, 3, 224}));
+  input_format = "NCHW";
+  ret = ge::CheckDynamicImagesizeInputShapeValid(shape_map, input_format, dynamic_image_size);
+  EXPECT_EQ(ret, SUCCESS);
+  dynamic_image_size = "1,3,224";
+  ret = ge::CheckDynamicImagesizeInputShapeValid(shape_map, input_format, dynamic_image_size);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST(UtestIrCommon, check_dynamic_batch_size_input_shape_test1) {
+  map<string, vector<int64_t>> shape_map;
+  shape_map.insert(std::pair<string, vector<int64_t>>("data", {-1, 2, 3}));
+  std::string dynamic_batch_size = "11:11";
+  auto ret = CheckDynamicBatchSizeInputShapeValid(shape_map, dynamic_batch_size);
+  EXPECT_NE(ret, true);
+}
+
+TEST(UtestIrCommon, weight_compress_func_test) {
+    ComputeGraphPtr graph = BuildComputeGraph1();
+    std::string currentDir = "";
+    auto ret = ge::WeightCompressFunc(graph, currentDir);
+    ASSERT_EQ(ret, SUCCESS);
+    currentDir = "./test_weight_compress_func_test";
+    ret = ge::WeightCompressFunc(graph, currentDir);
+    ASSERT_NE(ret, SUCCESS);
+    currentDir = __FILE__;
+    std::size_t idx = currentDir.find_last_of("/");
+    currentDir = currentDir.substr(0, idx) + "/weight_compress.cfg";
+    ret = ge::WeightCompressFunc(graph, currentDir);
+    ASSERT_EQ(ret, SUCCESS);
+}
+
+TEST(UtestIrCommon, is_original_op_find_test) {
+    ge::OpDescPtr op_desc = CreateOpDesc("Data", "Data");
+    std::vector<std::vector<std::pair<int64_t, int64_t>>> index_shape_range_map;
+    std::string op_name = "Data";
+    vector<pair<int64_t, int64_t>> range_pair_tmp;
+    std::vector<std::string> original_op_names = {"DATA"};
+    AttrUtils::SetListStr(op_desc, ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, original_op_names);
+    index_shape_range_map.push_back(range_pair_tmp);
+
+    AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+    auto ret = ge::IsOriginalOpFind(op_desc, op_name);
+    ASSERT_EQ(ret, SUCCESS);
+    op_name = "TEST";
+    ret = ge::IsOriginalOpFind(op_desc, op_name);
+    ASSERT_EQ(ret, SUCCESS);
+}
+
+TEST(UtestIrCommon, is_op_type_equal_test) {
+    auto builder = ut::GraphBuilder("test");
+    NodePtr data1 = builder.AddNode("input1", DATA, 1, 1, FORMAT_NCHW, DT_FLOAT, {1, 2, 3});
+    NodePtr data2 = builder.AddNode("input2", "CASE", 1, 1, FORMAT_NCHW, DT_FLOAT, {1, 2, 3});
+    std::string op_type = "DATA1";
+    auto ret = ge::IsOpTypeEqual(data1, op_type);
+    ASSERT_EQ(ret, SUCCESS);
+    data1->SetOrigNode(data2);
+    ret = ge::IsOpTypeEqual(data1, op_type);
+    ASSERT_EQ(ret, SUCCESS);
+}
+
+TEST(UtestIrBuild, aclgrphSaveModelTest) {
+  ModelBufferData model_1;
+  model_1.length = 1;
+  model_1.data = std::make_shared<uint8_t>(1);
+  char *output_file = nullptr;
+  auto ret = ge::aclgrphSaveModel(output_file, model_1);
+  EXPECT_EQ(ret, GRAPH_PARAM_INVALID);
+
+  const char *output_file2 = "./graph1.txt";
+  ret = ge::aclgrphSaveModel(output_file2, model_1);
+  EXPECT_EQ(ret, ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID);
+  system("rm ./graph1.txt");
+
+  std::string output_file3 = "./graph2.txt";
+  ret = ge::aclgrphSaveModel(output_file3, model_1);
+  EXPECT_EQ(ret, ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID);
+  system("rm ./graph2.txt");
+
+  ModelBufferData model_2;
+  model_2.length = sizeof(ModelFileHeader);
+  auto buff_data = std::make_unique<uint8_t[]>(model_2.length);
+  model_2.data.reset(buff_data.release(), std::default_delete<uint8_t[]>());
+  auto *header = reinterpret_cast<ModelFileHeader *>(model_2.data.get());
+  header->modeltype = ge::MODEL_TYPE_FLOW_MODEL;
+  std::string output_file4 = "./graph3.txt";
+  ret = ge::aclgrphSaveModel(output_file4, model_2);
+  EXPECT_EQ(ret, ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID);
+  system("rm ./graph3.txt");
+}
+
+TEST(UtestIrCommon, CheckDynamicBatchSizeInputShapeValidTest) {
+  map<string, vector<int64_t>> shape_map;
+  shape_map.insert(std::pair<string, vector<int64_t>>("data", {}));
+  std::string dynamic_batch_size = "1";
+
+  bool ret = CheckDynamicBatchSizeInputShapeValid(shape_map, dynamic_batch_size);
+  EXPECT_EQ(ret, false);
+}
+
+TEST(UtestIrCommon, CheckDynamicDimsInputShapeValidTest) {
+  map<string, vector<int64_t>> shape_map;
+  shape_map.insert(std::pair<string, vector<int64_t>>("data", {}));
+  std::string input_format = "ND";
+  std::string dynamic_dims;
+
+  bool ret = CheckDynamicDimsInputShapeValid(shape_map, input_format, dynamic_dims);
+  EXPECT_EQ(ret, false);
+}
+
+TEST(UtestIrBuild, check_os_err) {
+  std::map<std::string, std::string> global_options2;
+  global_options2[ge::COMPRESSION_OPTIMIZE_CONF] = "0";
+  global_options2[ge::OPTION_HOST_ENV_OS] = "Linux";
+  global_options2[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  ge::graphStatus ret = ge::aclgrphBuildInitialize(global_options2);
+  ge::aclgrphBuildFinalize();
+  EXPECT_EQ(ret, ge::GRAPH_PARAM_INVALID);
+}
+
+TEST(UtestIrBuild, check_cpu_err) {
+  std::map<std::string, std::string> global_options2;
+  global_options2[ge::COMPRESSION_OPTIMIZE_CONF] = "0";
+  global_options2[ge::OPTION_HOST_ENV_OS] = "linux";
+  global_options2[ge::OPTION_HOST_ENV_CPU] = "aaaaa";
+  ge::graphStatus ret = ge::aclgrphBuildInitialize(global_options2);
+  ge::aclgrphBuildFinalize();
+  EXPECT_EQ(ret, ge::GRAPH_PARAM_INVALID);
+}

@@ -1,0 +1,43 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef GE_GRAPH_BUILD_MEM_REUSE_STRATEGY_H
+#define GE_GRAPH_BUILD_MEM_REUSE_STRATEGY_H
+
+#include <string>
+#include <vector>
+#include <list>
+
+#include "framework/common/ge_inner_error_codes.h"
+#include "framework/common/types.h"
+#include "framework/common/util.h"
+#include "graph/compute_graph.h"
+
+namespace ge {
+constexpr int32_t kInvalidThreadScopeId = -1;
+constexpr int64_t kInvalidStreamId = -1;
+
+class MemReuseUtils {
+ public:
+  static bool IsFftsGraphNode(const ge::OpDesc *const desc);
+  static int32_t GetThreadScopeId(const ge::OpDesc *const desc);
+  static int64_t GetStreamId(const ge::OpDesc *const desc);
+  static void SetStreamId(ge::OpDesc *const desc, int64_t stream_id);
+  static bool IsMergeNode(const NodePtr &node);
+  static bool IsMergeNode(const Node *node);
+  static bool IsNoPaddingContinuousInput(const Node *node);
+};
+
+class MemReuseStrategy {
+ public:
+  static bool GetDiffStreamPrior(const Node *const node);
+  static void OptimizeDiffStream(const Node *const node);
+};
+}  // namespace ge
+#endif  // GE_GRAPH_BUILD_MEM_REUSE_STRATEGY_H_

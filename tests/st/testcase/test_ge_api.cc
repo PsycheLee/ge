@@ -1,0 +1,1194 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include <gtest/gtest.h>
+
+#include "macro_utils/dt_public_scope.h"
+#include "common/plugin/ge_util.h"
+#include "proto/ge_ir.pb.h"
+#include "external/ge/ge_api.h"
+#include "easy_graph/builder/graph_dsl.h"
+#include "ge_graph_dsl/graph_dsl.h"
+#include "session/session_manager.h"
+#include "init_ge.h"
+#include "graph/utils/graph_utils_ex.h"
+#include "graph/load/graph_loader.h"
+#include "graph/load/model_manager/model_manager.h"
+#include "macro_utils/dt_public_unscope.h"
+
+#include "pne/model/flow_model_om_saver.h"
+#include "pne/manager/heterogeneous_var_manager.h"
+#include "runtime/base.h"
+#include "utils/taskdef_builder.h"
+#include "ge_graph_dsl/assert/graph_assert.h"
+#include "common/args_checker.h"
+#include "init_ge.h"
+#include "utils/mock_ops_kernel_builder.h"
+
+namespace ge {
+class GeApiTest : public testing::Test {
+ protected:
+  void SetUp() {}
+  void TearDown() {}
+};
+
+TEST_F(GeApiTest, ge_init_run_mode_train) {
+  std::map<std::string, std::string> options;
+  options[OPTION_GRAPH_RUN_MODE] = "1";
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+}
+
+TEST_F(GeApiTest, ge_init_run_mode_online_infer) {
+  std::map<std::string, std::string> options;
+  options[OPTION_EXEC_DEVICE_ID] = "0";
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+}
+
+TEST_F(GeApiTest, ge_init_option_autoTune) {
+  std::map<std::string, std::string> options;
+  options["ge.autoTuneMode"] = "on";
+  EXPECT_NE(GEInitialize(options), SUCCESS);
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+}
+
+TEST_F(GeApiTest, profiling_option_fail) {
+  std::map<std::string, std::string> options;
+  options.insert(pair<std::string, std::string>(ge::OPTION_EXEC_PROFILING_MODE, "1"));
+  options.insert(pair<std::string, std::string>(ge::OPTION_EXEC_PROFILING_OPTIONS, "1"));
+  EXPECT_NE(GEInitialize(options), SUCCESS);
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+}
+
+TEST_F(GeApiTest, tiling_sink_option_invalid) {
+  std::map<std::string, std::string> options;
+  options.insert(pair<std::string, std::string>(ge::TILING_SCHEDULE_OPTIMIZE, "invalid"));
+  EXPECT_NE(GEInitialize(options), SUCCESS);
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+}
+
+TEST_F(GeApiTest, ge_init_option_invalid) {
+  std::map<std::string, std::string> options;
+  options["ge.optionInvalid"] = "invalid";
+  GEInitialize(options);
+  GEFinalize();
+}
+
+TEST_F(GeApiTest, ge_session_auto_tune_invalid) {
+  std::map<std::string, std::string> options;
+  options.insert(pair<std::string, std::string>("ge.autoTuneMode", "invalid"));
+  Session session(options);
+  GraphId graph_id = 1;
+  const auto compute_graph = MakeShared<ComputeGraph>("test_graph");
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  EXPECT_NE(session.AddGraph(graph_id, graph), SUCCESS);
+}
+
+TEST_F(GeApiTest, ge_session_session_id_invalid) {
+  std::map<std::string, std::string> options;
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+  options.insert({"ge.session_device_id", "1"});
+  Session session(options);
+  GraphId graph_id = 1;
+  const auto compute_graph = MakeShared<ComputeGraph>("test_graph");
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  EXPECT_EQ(session.AddGraph(graph_id, graph), SUCCESS);
+}
+
+TEST_F(GeApiTest, ge_session_session_id_invalid_02) {
+  std::map<std::string, std::string> options;
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+  options.insert({"ge.session_device_id", "abcdefg"});
+  Session session(options);
+  GraphId graph_id = 1;
+  const auto compute_graph = MakeShared<ComputeGraph>("test_graph");
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  EXPECT_EQ(session.AddGraph(graph_id, graph), SUCCESS);
+}
+
+TEST_F(GeApiTest, ge_session_op_precision_mode_invalid_02) {
+  std::map<std::string, std::string> options;
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+  options.insert({"ge.exec.op_precision_mode", "abcdefg"});
+  Session session(options);
+  GraphId graph_id = 1;
+  const auto compute_graph = MakeShared<ComputeGraph>("test_graph");
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  EXPECT_NE(session.AddGraph(graph_id, graph), SUCCESS);
+}
+
+TEST_F(GeApiTest, ge_session_test) {
+  std::map<std::string, std::string> options;
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+
+  std::map<AscendString, AscendString> ascend_options;
+  Session session(options);
+
+  GraphId graph_id = 1;
+  const auto compute_graph = MakeShared<ComputeGraph>("test_graph");
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  EXPECT_EQ(session.AddGraph(graph_id, graph), SUCCESS);
+  EXPECT_EQ(session.AddGraph(graph_id, graph, ascend_options), SUCCESS);
+
+  EXPECT_EQ(session.AddGraphWithCopy(graph_id, graph), FAILED);
+  EXPECT_EQ(session.AddGraphWithCopy(graph_id, graph, ascend_options), FAILED);
+
+  ascend_options["ge.autoTuneMode"] = "RA";
+  EXPECT_EQ(session.AddGraph(graph_id, graph, ascend_options), FAILED);
+
+  vector<Tensor> inputs;
+  vector<InputTensorInfo> tensors;
+  EXPECT_EQ(session.BuildGraph(graph_id, inputs), FAILED);
+  EXPECT_EQ(session.BuildGraph(graph_id, tensors), FAILED);
+
+  vector<Tensor> outputs;
+  EXPECT_NE(session.RunGraph(graph_id, inputs, outputs), SUCCESS);
+  EXPECT_EQ(session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs), FAILED);
+  EXPECT_EQ(session.RunGraphAsync(graph_id, inputs, nullptr), SUCCESS); // Push to queue.
+
+  vector<string> var_inputs;
+  EXPECT_EQ(session.GetVariables(var_inputs, outputs), FAILED);
+
+  vector<AscendString> var_names;
+  EXPECT_EQ(session.GetVariables(var_names, outputs), FAILED);
+
+  std::string key;
+  pCallBackFunc ge_callback;
+  EXPECT_EQ(session.RegisterCallBackFunc(key, ge_callback), SUCCESS);
+
+  session::pCallBackFunc session_callback;
+  EXPECT_EQ(session.RegisterCallBackFunc(key.c_str(), session_callback), SUCCESS);
+
+  EXPECT_TRUE(session.IsGraphNeedRebuild(graph_id));
+  EXPECT_EQ(session.RemoveGraph(graph_id), SUCCESS);
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+  ReInitGe();
+}
+
+TEST_F(GeApiTest, ge_session_test_fail) {
+  std::map<std::string, std::string> options;
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+
+  options.insert(pair<std::string, std::string>("ge.optionInvalid", "invalid"));
+  Session session1(options);
+  std::map<AscendString, AscendString> ascend_options = {
+    {AscendString("ge.optionInvalid"), AscendString("invalid")}};
+  Session session2(ascend_options);
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+  ReInitGe();
+}
+
+TEST_F(GeApiTest, AddGraph_test_fail) {
+  std::map<std::string, std::string> options;
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+
+  uint32_t graph_id = 1;
+  const auto compute_graph = MakeShared<ComputeGraph>("test_graph");
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  std::map<std::string, std::string> option;
+  Session session(options);
+  options.insert(pair<std::string, std::string>("ge.optionInvalid", "invalid"));
+  (void)session.AddGraph(graph_id, graph, option);
+  std::map<AscendString, AscendString> ascend_options = {
+    {AscendString("ge.optionInvalid"), AscendString("invalid")}};
+  (void)session.AddGraph(graph_id, graph, ascend_options);
+  (void)session.AddGraphWithCopy(graph_id, graph, ascend_options);
+  (void)session.LoadGraph(graph_id, options, "");
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+  ReInitGe();
+}
+
+TEST_F(GeApiTest, run_graph_with_device_tensor) {
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
+  auto add2 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
+  auto data1 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
+  auto data2 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add1));
+    CHAIN(NODE("add_1", add1)->EDGE(0, 0)->NODE("add_2", add2));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_2", add2));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<ge::Tensor> inputs;
+  std::vector<float> input_data(1 * 224 * 224, 0);
+  for (int i = 0; i < 2; ++i) {
+    TensorDesc desc(Shape({1, 1, 224, 224}));
+    desc.SetPlacement(Placement::kPlacementDevice);
+    inputs.emplace_back(desc, (uint8_t *)input_data.data(), input_data.size() * sizeof(float));
+  }
+  std::vector<ge::Tensor> outputs;
+  EXPECT_EQ(session.RunGraph(1, inputs, outputs), SUCCESS);
+  ReInitGe();
+}
+
+TEST_F(GeApiTest, run_graph_with_checkpoint) {
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  std::vector<int64_t> shape{1, 2, 3, 4};
+  auto variable_1 = OP_CFG(VARIABLE)
+      .TensorDesc(FORMAT_NCHW, DT_INT32, shape)
+      .InCnt(1)
+      .OutCnt(1)
+      .Build("variable_1");
+
+  auto netoutput = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(1).Build("netoutput");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(variable_1)->EDGE(0, 0)->NODE(netoutput));
+    ADD_OUTPUT(netoutput, 0);
+  };
+
+  auto graph = ToGeGraph(g1);
+  map<AscendString, AscendString> options;
+  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<ge::Tensor> inputs;
+  std::vector<ge::Tensor> outputs;
+  EXPECT_EQ(session.RunGraph(1, inputs, outputs), SUCCESS);
+  ReInitGe();
+}
+
+TEST_F(GeApiTest, ge_session_info_test) {
+  std::map<std::string, std::string> options;
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+  uint64_t session_id = 0;
+  {
+    Session session(options);
+    session_id = session.sessionId_;
+    EXPECT_EQ(session_id, session.GetSessionId());
+  }
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+  ReInitGe();
+}
+
+TEST_F(GeApiTest, CheckOptionsKeyInvalid_test) {
+  std::map<AscendString, AscendString> options = {
+    {AscendString(""), AscendString("Placeholder:0;Placeholder_1:1")}};
+  Status ret = ge::GEInitialize(options);
+  EXPECT_EQ(ret, FAILED);
+  ge::GEGetErrorMsgV2();
+  ge::GEGetWarningMsgV2();
+}
+
+TEST_F(GeApiTest, CheckOptionsValueInvalid_test) {
+  std::map<AscendString, AscendString> options = {
+    {AscendString("ge.key"), AscendString("")}};
+  Status ret = ge::GEInitialize(options);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+using namespace gert;
+void ConstructInputOutputTensor(std::vector<ge::Tensor> &inputs, std::vector<ge::Tensor> &outputs,
+                                size_t output_num = 1U) {
+  std::vector<int32_t> input_data_1(1 * 2 * 3 * 4, 666);
+  TensorDesc desc_1(Shape({1, 2, 3, 4}));
+  ge::Tensor input_tensor_1{desc_1};
+  input_tensor_1.SetData(reinterpret_cast<uint8_t *>(input_data_1.data()), input_data_1.size() * sizeof(int32_t));
+  inputs.emplace_back(input_tensor_1);
+
+  std::vector<int32_t> input_data_2(1 * 2 * 3 * 4, 666);
+  TensorDesc desc_2(Shape({1, 2, 3, 4}));
+  ge::Tensor input_tensor_2{desc_2};
+  input_tensor_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(int32_t));
+  inputs.emplace_back(input_tensor_2);
+
+  for (size_t i = 0; i < output_num; ++i) {
+    std::vector<uint8_t> output_data_1(96, 0xFF);
+    TensorDesc output_desc_1(Shape({1, 2, 3, 4}));
+    ge::Tensor output_tensor_1{output_desc_1};
+    output_tensor_1.SetData(output_data_1.data(), output_data_1.size());
+    outputs.emplace_back(output_tensor_1);
+  }
+  return;
+}
+
+/**
+ *      data  data
+ *        \   /
+ *         add
+ *          |
+ *       netoutput
+ */
+ge::Graph BuildAddGraph() {
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  std::vector<int64_t> memtype_list = {RT_MEMORY_HBM, RT_MEMORY_HBM};
+  std::vector<int64_t> shape{1, 2, 3, 4};
+  auto data_1 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_NCHW, DT_INT32, shape)
+      .InCnt(1)
+      .OutCnt(1)
+      .Build("data_1");
+  auto data_2 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_NCHW, DT_INT32, shape)
+      .InCnt(1)
+      .OutCnt(1)
+      .Build("data_2");
+  auto add_1 = OP_CFG(ADD)
+      .TensorDesc(FORMAT_NCHW, DT_INT32, shape)
+      .InCnt(2)
+      .OutCnt(1)
+      .Build("add_1");
+
+  auto netoutput = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(1).Build("netoutput");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data_1)->EDGE(0, 0)->NODE(add_1)->EDGE(0, 0)->NODE(netoutput));
+    CHAIN(NODE(data_2)->EDGE(0, 1)->NODE(add_1));
+    ADD_OUTPUT(netoutput, 0);
+  };
+
+  auto graph = ToGeGraph(g1);
+  return graph;
+}
+
+void MockGenerateTask() {
+auto aicore_func = [](const Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) -> Status {
+  if (node.GetType() == CONSTANT) {
+    return SUCCESS;
+  }
+
+  auto op_desc = node.GetOpDesc();
+  op_desc->SetOpKernelLibName("AIcoreEngine");
+  size_t arg_size = 100;
+  std::vector<uint8_t> args(arg_size, 0);
+  domi::TaskDef task_def;
+  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  auto kernel_info = task_def.mutable_kernel();
+  kernel_info->set_args(args.data(), args.size());
+  kernel_info->set_args_size(arg_size);
+  kernel_info->mutable_context()->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
+  kernel_info->set_kernel_name(node.GetName());
+  kernel_info->set_block_dim(1);
+  uint16_t args_offset[2] = {0};
+  kernel_info->mutable_context()->set_args_offset(args_offset, 2 * sizeof(uint16_t));
+  kernel_info->mutable_context()->set_op_index(node.GetOpDesc()->GetId());
+
+  tasks.emplace_back(task_def);
+  return SUCCESS;
+  };
+
+  auto rts_func = [](const Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) -> Status {
+    return SUCCESS;
+  };
+
+  MockForGenerateTask("AiCoreLib", aicore_func);
+  MockForGenerateTask("RTSLib", rts_func);
+}
+
+void RunSession(bool compile, int threadId) {
+  gert::GertRuntimeStub runtime_stub;
+  std::unique_ptr<ArgsChecker> args_checker;
+
+  std::map<AscendString, AscendString> options;
+  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
+  options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
+  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+  {
+    Session session(options);
+
+    auto graph = BuildAddGraph();
+    uint32_t graph_id = 1;
+    session.AddGraph(graph_id, graph);
+    if (compile) {
+      auto ret = session.CompileGraph(graph_id);
+      EXPECT_EQ(ret, SUCCESS);
+
+      const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);
+      EXPECT_NE(summary, nullptr);
+      size_t weight_size, feature_size;
+      EXPECT_EQ(SUCCESS, summary->GetConstMemorySize(weight_size));
+      EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
+      bool is_refreshable = false;
+      EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
+      EXPECT_EQ(is_refreshable, true);
+
+      std::vector<uint8_t> feature_mem(feature_size, 0);
+      EXPECT_EQ(SUCCESS, session.UpdateGraphFeatureMemoryBase(graph_id, feature_mem.data(), feature_size));
+
+      std::vector<ge::Tensor> inputs;
+      std::vector<ge::Tensor> outputs;
+      ConstructInputOutputTensor(inputs, outputs);
+      ge::diagnoseSwitch::DisableDumper();
+      runtime_stub.Clear();
+      EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
+
+      std::vector<gert::Tensor> gert_inputs;
+      std::vector<gert::Tensor> gert_outputs;
+      gert_inputs.resize(2);
+      gert_outputs.resize(1);
+      std::vector<int32_t> input_data_1(1 * 2 * 3 * 4, 666);
+      gert_inputs[0] = {{{1,2,3,4}, {1,2,3,4}},                // shape
+                                {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                                gert::kOnDeviceHbm,                                // placement
+                                ge::DT_INT32,                              // data type
+                                (void *) input_data_1.data()};
+
+      std::vector<int32_t> input_data_2(1 * 2 * 3 * 4, 666);
+      gert_inputs[1] = {{{1,2,3,4}, {1,2,3,4}},                // shape
+                                {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                                gert::kOnDeviceHbm,                                // placement
+                                ge::DT_INT32,                              // data type
+                                (void *) input_data_2.data()};
+
+      std::vector<uint8_t> output_data_1(96, 0xFF);
+      gert_outputs[0] = {{{1,2,3,4}, {1,2,3,4}},                // shape
+                              {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                              gert::kOnDeviceHbm,                                // placement
+                              ge::DT_INT32,                              // data type
+                              (void *) output_data_1.data()};
+      ge::diagnoseSwitch::DisableDumper();
+      runtime_stub.Clear();
+      EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, nullptr, gert_inputs, gert_outputs));
+
+      CHECK_GRAPH(PreRunAfterBuild) {
+        args_checker = std::make_unique<ArgsChecker>(graph, graph_id, session.GetSessionId(), runtime_stub);
+      };
+
+      EXPECT_EQ(SUCCESS, args_checker->SetFmAddr((uint64_t)feature_mem.data(), feature_size));
+      EXPECT_EQ(SUCCESS, args_checker->SetModelInputAddr({0, 1}, inputs));
+      EXPECT_EQ(SUCCESS, args_checker->SetModelOutputAddr({0}, outputs));
+      EXPECT_EQ(SUCCESS, args_checker->TaskIoAddressesAreCorrect());
+
+    } else {
+      std::vector<ge::Tensor> inputs;
+      std::vector<ge::Tensor> outputs;
+      ConstructInputOutputTensor(inputs, outputs);
+      EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
+    }
+  }
+  runtime_stub.Clear();
+}
+
+
+void ThreadRunSession(int threadId) {
+  for (int i = 0; i < 10; i++) {
+    RunSession(false, threadId);
+    RunSession(true, threadId);
+  }
+}
+
+TEST_F(GeApiTest, session_run_graph_with_stream_async_parallel) {
+  ModelManager::GetInstance().cust_aicpu_so_.clear();
+  MockGenerateTask();
+  DUMP_GRAPH_WHEN("PreRunAfterBuild");
+  std::map<std::string, std::string> options;
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+
+  const char_t * const kEnvValue = "SET_CAPA_VALUE";
+  char_t npu_collect_path[MMPA_MAX_PATH] = {};
+  mmRealPath(".", &npu_collect_path[0U], MMPA_MAX_PATH);
+  const std::string fail_collect_path = (std::string(&npu_collect_path[0U]) + "/mock_fail");
+  mmSetEnv(kEnvValue, fail_collect_path.c_str(), 1);
+
+  std::thread t1(ThreadRunSession, 1);
+  std::thread t2(ThreadRunSession, 2);
+
+  t1.join();
+  t2.join();
+
+  mmSetEnv(kEnvValue, "", 1);
+  ModelManager::GetInstance().cust_aicpu_so_.clear();
+  ReInitGe();
+}
+
+/**
+ * 用例描述：Session LoadGraph 接口加载普通的GeRootModel 离线om
+ *
+ * 预置条件:
+ * 1.包含GerootModel的离线om
+ *
+ * 测试步骤：
+ * 1. new session
+ * 2. session加载有效包含GeRootModel的om
+ *
+ * 预期结果：
+ * 1. 执行失败，本接口不支持加载非异构的离线om
+ */
+TEST_F(GeApiTest, ge_session_load_root_graph) {
+  std::map<std::string, std::string> options;
+  uint32_t graph_id = 0;
+  {
+    Session session(options);
+    EXPECT_NE(session.LoadGraph(graph_id, options, ""), SUCCESS); // not init
+  }
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+  {
+    Session session(options);
+    EXPECT_EQ(session.LoadGraph(graph_id, options, "st_run_data/origin_model/root_model.om"), FAILED);
+  }
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+  ReInitGe();
+}
+
+/**
+ * 用例描述：GetModelDistributeDesc 接口加载根据内存信息查看模型信息
+ *
+ * 预置条件:
+ * 1.入参传递合法的内存指针
+ *
+ * 测试步骤：
+ * 1. 构造flow model
+ * 2. 将flow model转成内存指针
+ * 3. 调用接口
+ *
+ * 预期结果：
+ * 1. 执行成功，flow model中获取的描述信息于构造时一致
+ */
+TEST_F(GeApiTest, get_flow_model_distribute_desc_succ) {
+  const auto compute_graph = MakeShared<ComputeGraph>("test_graph");
+  const auto flow_model = MakeShared<FlowModel>(compute_graph);
+  std::map<std::string, uint32_t> model_name_to_rank_id = {{"name1", 0}, {"name2", 0}};
+  flow_model->SetModelNameToRankId(model_name_to_rank_id);
+  std::map<std::string, std::vector<uint32_t>> group_name_to_rank_ids;
+  group_name_to_rank_ids["tp_group_0"] = {{0, 1}};
+  flow_model->SetGroupNameToRankIds(group_name_to_rank_ids);
+  map<std::string, std::vector<uint32_t>> device_to_rank_ids;
+  device_to_rank_ids["0:0:0:0"] = {0};
+  device_to_rank_ids["0:0:0:1"] = {1};
+  flow_model->SetDeviceToRankIds(device_to_rank_ids);
+
+  FlowModelOmSaver flow_saver(flow_model);
+  ModelBufferData model_buff;
+  auto ret = flow_saver.SaveToModelData(model_buff);
+  EXPECT_EQ(ret, SUCCESS);
+
+  ModelData model;
+  model.model_data = static_cast<void *>(model_buff.data.get());
+  model.model_len = model_buff.length;
+
+  ModelDistibuteDesc model_dist_desc;
+  ret = GetModelDistributeDesc(model.model_data, model.model_len, model_dist_desc);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(model_dist_desc.logic_device_number, 2);
+}
+/**
+ * 用例描述：GetModelDistributeDesc 接口加载根据内存信息查看模型信息
+ *
+ * 预置条件:
+ * 1.入参传递合法的内存指针
+ *
+ * 测试步骤：
+ * 1. 构造不符合预期的model数据
+ * 2. 调用接口
+ *
+ * 预期结果：
+ * 1. 执行失败
+ */
+TEST_F(GeApiTest, get_ge_root_model_distribute_desc_failed) {
+  ModelData model;
+  model.model_data = new uint8_t[sizeof(ModelFileHeader)];
+  model.model_len = sizeof(ModelFileHeader);
+  GE_MAKE_GUARD(model_guard, [&model]() {
+    if (model.model_data != nullptr) {
+      delete[] static_cast<char_t *>(model.model_data);
+      model.model_data = nullptr;
+    }
+  });
+  ModelDistibuteDesc model_dist_desc;
+  EXPECT_EQ(GetModelDistributeDesc(nullptr, 0, model_dist_desc), FAILED);
+  const auto ret = GetModelDistributeDesc(model.model_data, model.model_len, model_dist_desc);
+  EXPECT_EQ(ret, FAILED);
+}
+TEST_F(GeApiTest, run_graph_distribute_with_device_tensor) {
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
+  auto add2 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
+  auto data1 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
+  auto data2 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add1));
+    CHAIN(NODE("add_1", add1)->EDGE(0, 0)->NODE("add_2", add2));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_2", add2));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<ge::Tensor> inputs;
+  std::vector<float> input_data(1 * 224 * 224, 0);
+  for (int i = 0; i < 2; ++i) {
+    TensorDesc desc(Shape({1, 1, 224, 224}));
+    desc.SetPlacement(Placement::kPlacementDevice);
+    inputs.emplace_back(desc, (uint8_t *)input_data.data(), input_data.size() * sizeof(float));
+  }
+  std::vector<ge::Tensor> outputs;
+  std::map<int32_t, std::vector<ge::Tensor>> device_to_inputs;
+  device_to_inputs.insert({-1, inputs});
+  std::map<int32_t, std::vector<ge::Tensor>> device_to_outputs;
+  EXPECT_NE(session.RunGraphDistribute(1, device_to_inputs, device_to_outputs), SUCCESS);
+  ReInitGe();
+}
+
+bool test_callback_called = false;
+
+TEST_F(GeApiTest, RunGraphAsync) {
+  GertRuntimeStub runtime_stub;
+  const char_t *kKeyLogOnFial = "Run graph async failed";
+  std::map<AscendString, AscendString> options;
+  const auto session_ptr = new Session(options);
+  GraphId graph_id = 1;
+  const auto compute_graph = MakeShared<ComputeGraph>("test_graph");
+  EXPECT_EQ(session_ptr->AddGraph(graph_id, GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph)), SUCCESS);
+
+  std::vector<ge::Tensor> inputs;
+
+  // invalid graph id
+  // RunGraphAsync submit failed
+  test_callback_called = false;
+  auto callback = [](Status status, std::vector<ge::Tensor> &outputs) {
+    EXPECT_NE(status, SUCCESS);
+    test_callback_called = true;
+  };
+
+  // get graph_node fail
+  EXPECT_NE(session_ptr->RunGraphAsync(10000, inputs, callback), SUCCESS);
+  sleep(1);  // wait callback
+  EXPECT_EQ(test_callback_called, false);
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, kKeyLogOnFial) >= 0);
+  runtime_stub.GetSlogStub().Clear();
+
+  // after RunGraphAsync run failed before, RunGraphAsync submit success
+  EXPECT_EQ(session_ptr->RunGraphAsync(graph_id, inputs, callback), SUCCESS);
+  sleep(1);  // wait callback
+  EXPECT_EQ(test_callback_called, true);
+  delete session_ptr;
+}
+
+TEST_F(GeApiTest, AddGraph_for_max_load_option) {
+  std::map<AscendString, AscendString> options;
+  options.emplace("ge.graphMaxParallelModelNum", "10");
+  const auto session_ptr = new Session(options);
+  GraphId graph_id = 1;
+  const auto compute_graph = MakeShared<ComputeGraph>("test_graph");
+  EXPECT_EQ(session_ptr->AddGraph(graph_id, GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph)), SUCCESS);
+  delete session_ptr;
+}
+
+TEST_F(GeApiTest, AddGraph_for_max_load_option2) {
+  std::map<AscendString, AscendString> options;
+  options.emplace("ge.graphMaxParallelModelNum", "-1");
+  const auto session_ptr = new Session(options);
+  GraphId graph_id = 1;
+  const auto compute_graph = MakeShared<ComputeGraph>("test_graph");
+  EXPECT_EQ(session_ptr->AddGraph(graph_id, GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph)), SUCCESS);
+  delete session_ptr;
+}
+
+bool test_callback_called_1 = false;
+
+TEST_F(GeApiTest, RunGraphAsync_with_ContinuousTensorList) {
+  GertRuntimeStub runtime_stub;
+  const char_t *kKeyLogOnFial = "Run graph async failed";
+  std::map<AscendString, AscendString> options;
+  const auto session_ptr = new Session(options);
+
+  GraphId graph_id = 1;
+  const auto compute_graph = MakeShared<ComputeGraph>("test_graph");
+  EXPECT_EQ(session_ptr->AddGraph(graph_id, GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph)), SUCCESS);
+
+  const ContinuousTensorList inputs;
+
+  // invalid graph id
+  // RunGraphAsync submit failed
+  test_callback_called_1 = false;
+  auto callback = [](Status status, std::vector<ge::Tensor> &outputs) {
+    EXPECT_NE(status, SUCCESS);
+    test_callback_called_1 = true;
+  };
+
+  // get graph_node fail
+  EXPECT_NE(session_ptr->RunGraphAsync(10000, inputs, callback), SUCCESS);
+  sleep(1);  // wait callback
+  EXPECT_EQ(test_callback_called_1, false);
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, kKeyLogOnFial) >= 0);
+  runtime_stub.GetSlogStub().Clear();
+
+  // after RunGraphAsync run failed before, RunGraphAsync submit success
+  EXPECT_EQ(session_ptr->RunGraphAsync(graph_id, inputs, callback), SUCCESS);
+  sleep(1);  // wait callback
+  EXPECT_EQ(test_callback_called_1, true);
+  delete session_ptr;
+}
+
+TEST_F(GeApiTest, test_Construct_session_fail_log) {
+  GertRuntimeStub runtime_stub;
+  const char_t *kKeyLogOnFial = "Construct session failed";  // key log for session construct failed for tool analyze
+
+  GEFinalize();
+  std::map<std::string, std::string> options;
+  Session sess1(options);  // ge not initialized
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, kKeyLogOnFial) >= 0);
+  runtime_stub.GetSlogStub().Clear();
+
+  std::map<AscendString, AscendString> ascend_options;
+  Session sess2(ascend_options);  // ge not initialized
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, kKeyLogOnFial) >= 0);
+  runtime_stub.GetSlogStub().Clear();
+
+  ReInitGe();
+  ascend_options[AscendString()] = "";  // option key is empty
+  Session sess3(ascend_options);
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, kKeyLogOnFial) >= 0);
+  runtime_stub.GetSlogStub().Clear();
+
+  options["ge.exec.precision_mode"] = "invalid";  // invalid option value
+  Session sess4(options);
+  runtime_stub.GetSlogStub().Clear();
+
+  std::map<AscendString, AscendString> ascend_options1;
+  ascend_options1[AscendString("ge.exec.precision_mode")] = "invalid";  // invalid option value
+  Session sess5(ascend_options1);
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, kKeyLogOnFial) >= 0);
+  runtime_stub.Clear();
+}
+
+TEST_F(GeApiTest, tes_AddGraph_fail_log) {
+  const char_t *kKeyLogOnFial = "Add graph failed";  // key log for AddGraph failed for tool analyze
+  GertRuntimeStub runtime_stub;
+  ReInitGe();
+
+  // add graph test
+  std::map<std::string, std::string> options;
+  Session sess(options);  // contruct session successfully
+  std::map<AscendString, AscendString> graph_options;
+
+  // empty graph, get graph name failed
+  Graph g1;
+  EXPECT_NE(sess.AddGraph(1, g1, graph_options), SUCCESS);
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, kKeyLogOnFial) >= 0);
+  runtime_stub.GetSlogStub().Clear();
+
+  // empty graph
+  Graph g2("g2");
+  EXPECT_NE(sess.AddGraph(1, g2, graph_options), SUCCESS);
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, kKeyLogOnFial) >= 0);
+  runtime_stub.GetSlogStub().Clear();
+
+  // graph option key is empty
+  graph_options[AscendString()] = "";
+  EXPECT_NE(sess.AddGraph(1, g2, graph_options), SUCCESS);
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, "") >= 0);
+
+  runtime_stub.Clear();
+}
+
+TEST_F(GeApiTest, session_execute_graph_with_graph_not_compile) {
+  std::map<AscendString, AscendString> options;
+  options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
+  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
+  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+  Session session(options);
+
+  auto graph = BuildAddGraph();
+  uint32_t graph_id = 1;
+  session.AddGraph(graph_id, graph);
+
+  std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs;
+  inputs.resize(1);
+  outputs.resize(1);
+  EXPECT_NE(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
+}
+
+TEST_F(GeApiTest, session_execute_graph_with_graph_not_load) {
+  std::map<AscendString, AscendString> options;
+  options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
+  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
+  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+  Session session(options);
+
+  auto graph = BuildAddGraph();
+  uint32_t graph_id = 1;
+  session.AddGraph(graph_id, graph);
+
+  auto ret = session.CompileGraph(graph_id);
+  EXPECT_EQ(ret, SUCCESS);
+
+  std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs;
+  inputs.resize(1);
+  outputs.resize(1);
+  EXPECT_NE(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
+}
+
+TEST_F(GeApiTest, session_execute_invalid) {
+  std::map<AscendString, AscendString> options;
+  options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
+  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
+  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+
+  Session session(options);
+
+  auto graph = BuildAddGraph();
+  uint32_t graph_id = 1;
+  
+  session.AddGraph(graph_id, graph);
+
+  auto ret = session.CompileGraph(graph_id);
+  EXPECT_EQ(ret, SUCCESS);
+
+  std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs;
+  inputs.resize(7);
+  outputs.resize(6);
+  
+  std::vector<ge::Tensor> ge_inputs;
+  std::vector<ge::Tensor> ge_outputs;
+  inputs.resize(2);
+  outputs.resize(1);
+  
+  // incorrect input
+  EXPECT_NE(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, ge_inputs, ge_outputs));
+  EXPECT_NE(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
+  
+  Session session1(options);
+  const auto compute_graph1 = MakeShared<ComputeGraph>("test_graph");
+  // empty graph
+  session1.AddGraph(3, GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph1));
+  EXPECT_NE(SUCCESS, session1.ExecuteGraphWithStreamAsync(4, nullptr, inputs, outputs));
+}
+
+TEST_F(GeApiTest, test_RunGraphWithStreamAsync_fail_log) {
+  // key log for RunGraphWithStreamAsync failed for tool analyze
+  const char_t *kKeyLogOnFial = "Run graph with stream async failed";
+  GertRuntimeStub runtime_stub;
+  ReInitGe();
+
+  std::map<std::string, std::string> options;
+  Session sess(options);  // contruct session successfully
+
+  std::vector<Tensor> inputs;
+  std::vector<Tensor> outputs;
+  Status ret = sess.RunGraphWithStreamAsync(10000, nullptr, inputs, outputs);  // invalid graph id
+  EXPECT_NE(ret, SUCCESS);
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, kKeyLogOnFial) >= 0);
+  runtime_stub.Clear();
+}
+
+TEST_F(GeApiTest, test_RemoveGraph_fail_log) {
+  const char_t *kKeyLogOnFial = "Remove graph failed";  // key log for RemoveGraph failed for tool analyze
+  GertRuntimeStub runtime_stub;
+  ReInitGe();
+
+  std::map<std::string, std::string> options;
+  Session sess(options);  // contruct session successfully
+
+  Status ret = sess.RemoveGraph(10000);  // invalid graph id
+  EXPECT_NE(ret, SUCCESS);
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, kKeyLogOnFial) >= 0);
+  runtime_stub.Clear();
+}
+
+TEST_F(GeApiTest, test_RunGraph_fail_log) {
+  const char_t *kKeyLogOnFial = "Run graph failed";  // key log for RemoveGraph failed for tool analyze
+  GertRuntimeStub runtime_stub;
+  ReInitGe();
+
+  std::map<std::string, std::string> options;
+  Session sess(options);  // contruct session successfully
+
+  std::vector<Tensor> inputs;
+  std::vector<Tensor> outputs;
+  Status ret = sess.RunGraph(10000, inputs, outputs);  // invalid graph id
+  EXPECT_NE(ret, SUCCESS);
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, kKeyLogOnFial) >= 0);
+  runtime_stub.Clear();
+
+  // run graph with ContinuousTensorList fail
+  ContinuousTensorList inputs_list;
+  ret = sess.RunGraph(10000, inputs_list, outputs);  // invalid graph id
+  EXPECT_NE(ret, SUCCESS);
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, kKeyLogOnFial) >= 0);
+  runtime_stub.Clear();
+}
+
+extern Graph BuildHcomGraph1();
+FakeOpsKernelInfoStore g_fake_hccl_ops_kernel_info_store;
+Status GenerateTaskForHcomAllReduce(const Node &node, RunContext &run_context, std::vector<domi::TaskDef> &tasks) {
+  std::cout << "======node.GetType():" << node.GetType()  << std::endl;
+  if (node.GetType() != "HcomAllReduce") {
+      std::cout << "*****return***"<< std::endl;
+      return SUCCESS;
+  }
+
+  domi::TaskDef task_def;
+  task_def.set_type(RT_MODEL_TASK_HCCL);
+  task_def.set_stream_id(0);
+  const auto op_desc = node.GetOpDesc();
+  OpsKernelInfoStore *ptr = &g_fake_hccl_ops_kernel_info_store;
+  op_desc->SetExtAttr("OpsKernelInfoStorePtr", ptr);
+  (void)ge::AttrUtils::SetStr(op_desc, HCOM_ATTR_REDUCE_TYPE, "sum");
+  int32_t root_id = 0;
+  (void)ge::AttrUtils::SetInt(op_desc, HCOM_ATTR_ROOT_RANK, root_id);
+  auto &kernel_hccl_def = *task_def.mutable_kernel_hccl();
+  kernel_hccl_def.set_op_index(op_desc->GetId());
+  kernel_hccl_def.set_hccl_type("HcomAllReduce");
+  tasks.emplace_back(task_def);
+  return SUCCESS;
+}
+
+uint32_t GetModelIdByGraphId(uint32_t graph_id, Session &session) {
+  ge::SessionManager *session_manager = GetSessionManager();
+  EXPECT_NE(session_manager, nullptr);
+  ge::SessionPtr inner_session = session_manager->GetSession(session.sessionId_);
+  EXPECT_NE(inner_session, nullptr);
+  const ge::GraphManager &graph_manager = inner_session->getGraphManagerObj(); // 当前无函数可以获取graph manager
+  GraphNodePtr graph_node = nullptr;
+  (void)graph_manager.GetGraphNode(graph_id, graph_node);
+  EXPECT_NE(graph_node, nullptr);
+  const auto &flow_model = graph_node->GetFlowModel();
+  EXPECT_NE(flow_model, nullptr);
+  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+  EXPECT_NE(ge_root_model, nullptr);
+
+  return ge_root_model->GetModelId();
+}
+
+TEST_F(GeApiTest, pa_remapped_test_001) {
+  GertRuntimeStub runtime_stub;
+  //MockIoMemReuse  mock hccl task;
+  MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
+  std::map<AscendString, AscendString> options;
+  options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
+  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
+  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+  Session session(options);
+
+  auto graph = BuildHcomGraph1();
+  uint32_t graph_id = 1;
+  session.AddGraph(graph_id, graph);
+  auto ret = session.CompileGraph(graph_id);
+  EXPECT_EQ(ret, SUCCESS);
+
+  // get graph summary
+  const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);
+  EXPECT_NE(summary, nullptr);
+  size_t weight_size, feature_size, fix_feature_size;
+  EXPECT_EQ(SUCCESS, summary->GetConstMemorySize(weight_size));
+  EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
+  EXPECT_EQ(SUCCESS, summary->GetFixedFeatureMemorySize(fix_feature_size));
+  bool is_refreshable = false;
+  EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
+  EXPECT_EQ(is_refreshable, true);
+  std::vector<uint8_t> fixed_feature_mem(fix_feature_size, 0);
+  EXPECT_EQ(SUCCESS, session.SetGraphFixedFeatureMemoryBase(graph_id, fixed_feature_mem.data(), fix_feature_size));
+
+  std::vector<ge::Tensor> inputs;
+  std::vector<ge::Tensor> outputs;
+  ConstructInputOutputTensor(inputs, outputs, 2);
+  TensorDesc output_desc(Shape({1, 2, 3, 4}));
+  runtime_stub.Clear();
+  EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
+
+  const auto model_id = GetModelIdByGraphId(graph_id, session);
+  const auto davinci_model = ModelManager::GetInstance().GetModel(model_id);
+  const auto allocator = davinci_model->GetLogicalMemAllocation();
+
+  for (size_t i = 0; i < allocator.size() - 1UL; i++) {
+    if (allocator[i].type == ge::MemAllocation::Type::FEATURE_MAP ||
+        allocator[i].type == ge::MemAllocation::Type::FIXED_FEATURE_MAP) {
+      ret = session.PaRemapped(allocator[i].logical_addr, 0UL, allocator[i].data_size);
+      EXPECT_EQ(ret, SUCCESS);
+    } else {
+      ret = session.PaRemapped(allocator[i].logical_addr, 0UL, allocator[i].data_size - 8UL);
+      EXPECT_EQ(ret, PARAM_INVALID);
+    }
+    std::cout << "allocator " << i << " : " << allocator[i].ToString() << std::endl;
+  }
+
+  OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
+  runtime_stub.Clear();
+}
+
+TEST_F(GeApiTest, pa_remapped_test_002) {
+  GertRuntimeStub runtime_stub;
+  //MockIoMemReuse  mock hccl task;
+  MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
+  std::map<AscendString, AscendString> options;
+  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
+  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+  Session session(options);
+
+  auto graph = BuildHcomGraph1();
+  uint32_t graph_id = 1;
+  session.AddGraph(graph_id, graph);
+  auto ret = session.CompileGraph(graph_id);
+  EXPECT_EQ(ret, SUCCESS);
+
+  // get graph summary
+  const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);
+  EXPECT_NE(summary, nullptr);
+  size_t weight_size, feature_size;
+  EXPECT_EQ(SUCCESS, summary->GetConstMemorySize(weight_size));
+  EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
+  bool is_refreshable = true;
+  EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
+  EXPECT_EQ(is_refreshable, false);
+
+  std::vector<ge::Tensor> inputs;
+  std::vector<ge::Tensor> outputs;
+  ConstructInputOutputTensor(inputs, outputs, 2);
+  TensorDesc output_desc(Shape({1, 2, 3, 4}));
+  runtime_stub.Clear();
+  EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
+
+  const auto model_id = GetModelIdByGraphId(graph_id, session);
+  const auto davinci_model = ModelManager::GetInstance().GetModel(model_id);
+  const auto allocator = davinci_model->GetLogicalMemAllocation();
+
+  for (size_t i = 0; i < allocator.size() - 1UL; i++) {
+    if (allocator[i].type == ge::MemAllocation::Type::FEATURE_MAP ||
+        allocator[i].type == ge::MemAllocation::Type::FIXED_FEATURE_MAP) {
+      ret = session.PaRemapped(allocator[i].logical_addr, 0UL, allocator[i].data_size);
+      EXPECT_EQ(ret, FAILED);
+    }
+    std::cout << "allocator " << i << " : " << allocator[i].ToString() << std::endl;
+  }
+
+  OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
+  runtime_stub.Clear();
+}
+
+TEST_F(GeApiTest, pa_remapped_test_003) {
+  GertRuntimeStub runtime_stub;
+  MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
+  std::map<AscendString, AscendString> options;
+  options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
+  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
+  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+  Session session(options);
+
+  auto graph1 = BuildHcomGraph1();
+  auto graph2 = BuildHcomGraph1();
+  uint32_t first_graph_id = 1U;
+  uint32_t second_graph_id = 2U;
+  std::map<AscendString, AscendString> options2;
+  options2.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
+  session.AddGraph(first_graph_id, graph1, options2);
+  session.AddGraph(second_graph_id, graph2, options2);
+  auto ret = session.CompileGraph(first_graph_id);
+  ret |= session.CompileGraph(second_graph_id);
+  EXPECT_EQ(ret, SUCCESS);
+
+  // get graph summary
+  const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(first_graph_id);
+  EXPECT_NE(summary, nullptr);
+  bool is_refreshable = false;
+  EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
+  EXPECT_EQ(is_refreshable, true);
+  const CompiledGraphSummaryPtr summary2 = session.GetCompiledGraphSummary(second_graph_id);
+  EXPECT_NE(summary2, nullptr);
+  EXPECT_EQ(SUCCESS, summary2->GetFeatureMemoryBaseRefreshable(is_refreshable));
+  EXPECT_EQ(is_refreshable, true);
+
+  std::vector<ge::Tensor> inputs;
+  std::vector<ge::Tensor> outputs;
+  ConstructInputOutputTensor(inputs, outputs, 2);
+  TensorDesc output_desc(Shape({1, 2, 3, 4}));
+  runtime_stub.Clear();
+  EXPECT_EQ(session.PaRemapped(0x1234UL, 0UL, 100UL), PARAM_INVALID);
+  EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(first_graph_id, nullptr, inputs, outputs));
+  EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(second_graph_id, nullptr, inputs, outputs));
+
+  const auto first_model_id = GetModelIdByGraphId(first_graph_id, session);
+  const auto davinci_model1 = ModelManager::GetInstance().GetModel(first_model_id);
+  const auto allocator1 = davinci_model1->GetLogicalMemAllocation();
+
+  for (size_t i = 0; i < allocator1.size() - 1UL; i++) {
+    if (allocator1[i].type == ge::MemAllocation::Type::FEATURE_MAP ||
+        allocator1[i].type == ge::MemAllocation::Type::FIXED_FEATURE_MAP) {
+      ret = session.PaRemapped(allocator1[i].logical_addr, 0UL, allocator1[i].data_size);
+      EXPECT_EQ(ret, SUCCESS);
+    } else {
+      ret = session.PaRemapped(allocator1[i].logical_addr, 0UL, allocator1[i].data_size - 8UL);
+      EXPECT_EQ(ret, PARAM_INVALID);
+    }
+    std::cout << "allocator1 " << i << " : " << allocator1[i].ToString() << std::endl;
+  }
+
+  const auto second_model_id = GetModelIdByGraphId(second_graph_id, session);
+  const auto davinci_model2 = ModelManager::GetInstance().GetModel(second_model_id);
+  const auto allocator2 = davinci_model2->GetLogicalMemAllocation();
+
+  for (size_t i = 0; i < allocator2.size() - 1UL; i++) {
+    if (allocator2[i].type == ge::MemAllocation::Type::FEATURE_MAP ||
+        allocator2[i].type == ge::MemAllocation::Type::FIXED_FEATURE_MAP) {
+      ret = session.PaRemapped(allocator2[i].logical_addr, 0UL, allocator2[i].data_size);
+      EXPECT_EQ(ret, SUCCESS);
+    } else {
+      ret = session.PaRemapped(allocator2[i].logical_addr, 0UL, allocator2[i].data_size - 8UL);
+      EXPECT_EQ(ret, PARAM_INVALID);
+    }
+    std::cout << "allocator2 " << i << " : " << allocator2[i].ToString() << std::endl;
+  }
+
+  OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
+  runtime_stub.Clear();
+}
+
+TEST_F(GeApiTest, pa_remapped_test_004) {
+  GertRuntimeStub runtime_stub;
+  MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
+  std::map<AscendString, AscendString> options;
+  options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
+  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
+  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+  Session session(options);
+
+  auto graph = BuildHcomGraph1();
+  uint32_t graph_id = 1;
+  session.AddGraph(graph_id, graph);
+  auto ret = session.PaRemapped(0UL, 0UL, 128UL);
+  EXPECT_NE(ret, SUCCESS);
+  OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
+  runtime_stub.Clear();
+}
+
+TEST_F(GeApiTest, pa_remapped_test_005) {
+  GertRuntimeStub runtime_stub;
+  MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
+  std::map<AscendString, AscendString> options;
+  options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
+  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
+  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+  Session session(options);
+
+  auto graph = BuildHcomGraph1();
+  uint32_t graph_id = 1;
+  session.AddGraph(graph_id, graph);
+  auto ret = session.CompileGraph(graph_id);
+  EXPECT_EQ(ret, SUCCESS);
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  compute_graph->SetGraphUnknownFlag(true);
+  ret = session.PaRemapped(0UL, 0UL, 128UL);
+  EXPECT_EQ(ret, FAILED);
+  OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
+  runtime_stub.Clear();
+}
+}  // namespace ge

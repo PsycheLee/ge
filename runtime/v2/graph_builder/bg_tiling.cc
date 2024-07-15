@@ -1,0 +1,549 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "bg_tiling.h"
+#include <nlohmann/json.hpp>
+#include "common/checker.h"
+#include "kernel/common_kernel_impl/tiling.h"
+#include "exe_graph/runtime/tiling_context.h"
+#include "register/op_impl_space_registry.h"
+#include "graph/utils/op_desc_utils.h"
+#include "graph/utils/tensor_utils.h"
+#include "graph/args_format_desc.h"
+// compatible tiling need
+#include "register/op_tiling_registry.h"
+#include "register/op_tiling/op_tiling_constants.h"
+#include "graph_builder/bg_compatible_utils.h"
+#include "common/omg_util.h"
+#include "bg_platform.h"
+#include "runtime/subscriber/global_tracer.h"
+#include "exe_graph/lowering/frame_selector.h"
+#include "value_holder_generator.h"
+#include "bg_model_desc.h"
+#include "bg_memory.h"
+
+namespace gert {
+namespace bg {
+namespace {
+// 若算子注册了老tiling, 没注册新tiling话，走兼容模式
+// autotiling自动走新模式
+bool NeedTilingCompatible(const ge::NodePtr &node, const gert::OpImplSpaceRegistryPtr &space_registry_ptr) {
+  if (space_registry_ptr == nullptr) {
+    return true;
+  }
+  auto op_funcs = space_registry_ptr->GetOpImpl(node->GetType());
+  if ((op_funcs == nullptr) || (op_funcs->tiling_parse == nullptr) || (op_funcs->tiling == nullptr)) {
+    auto &op_func_map = optiling::OpTilingFuncRegistry::RegisteredOpFuncInfo();
+    auto iter = op_func_map.find(node->GetType());
+    if (iter != op_func_map.end()) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bg::ValueHolderPtr BuildCompileInfo(const ge::NodePtr &node, const std::string &json_key,
+                                    const ValueHolderPtr &platform_info,
+                                    LoweringGlobalData &global_data) {
+  const std::string *op_compile_info_json = ge::AttrUtils::GetStr(node->GetOpDescBarePtr(), json_key);
+  if (op_compile_info_json == nullptr) {
+    GELOGE(ge::FAILED, "Op[%s] does not have attr[%s].", node->GetName().c_str(), json_key.c_str());
+    return nullptr;
+  }
+  const auto &json_holder =
+      bg::ValueHolder::CreateConst(op_compile_info_json->c_str(), op_compile_info_json->size() + 1, true);
+  const auto &node_type = bg::ValueHolder::CreateConst(node->GetTypePtr(), node->GetType().size() + 1, true);
+  GE_ASSERT_NOTNULL(node->GetOpDesc());
+  auto opp_impl_version = node->GetOpDesc()->GetOppImplVersion();
+  const auto space_registry_addr = global_data.GetSpaceRegistry(opp_impl_version);
+  GE_ASSERT_NOTNULL(space_registry_addr);
+  const auto &space_registry = bg::ValueHolder::CreateConst(&space_registry_addr, sizeof(void *), false);
+  return bg::ValueHolder::CreateSingleDataOutput("TilingParse",
+                                                 {json_holder, platform_info, node_type, space_registry});
+}
+
+ge::Status AssembleCompileInfoJson(const ge::OpDesc *const op_desc, std::string &op_compile_info_json) {
+  nlohmann::json compile_info_json;
+  try {
+    compile_info_json = nlohmann::json::parse(op_compile_info_json);
+  } catch (nlohmann::json::parse_error &ex) {
+    REPORT_CALL_ERROR("E19999", "Failed to set compile_info_value to json of op[%s]. op_compile_info_json:%s",
+                      op_desc->GetName().c_str(), op_compile_info_json.c_str());
+    GELOGE(ge::FAILED, "Failed to set compile_info_value to json of op[%s]. op_compile_info_json:%s",
+           op_desc->GetName().c_str(), op_compile_info_json.c_str());
+    return ge::FAILED;
+  }
+  std::vector<int64_t> atomic_workspace_indices;
+  (void)ge::AttrUtils::GetListInt(op_desc, "WorkspaceIndexes", atomic_workspace_indices);
+  compile_info_json["_workspace_index_list"] = atomic_workspace_indices;
+  op_compile_info_json = compile_info_json.dump();
+  return ge::SUCCESS;
+}
+
+bg::ValueHolderPtr BuildAtomCompileInfo(const ge::NodePtr &node, const std::string &json_key,
+                                        LoweringGlobalData &global_data) {
+  const auto op_desc = node->GetOpDescBarePtr();
+  GE_ASSERT_NOTNULL(op_desc);
+  std::string op_compile_info_json;
+  if (!ge::AttrUtils::GetStr(op_desc, json_key, op_compile_info_json)) {
+    GELOGE(ge::FAILED, "Op[%s] does not have attr[%s].", op_desc->GetName().c_str(), json_key.c_str());
+    return nullptr;
+  }
+  if (AssembleCompileInfoJson(op_desc, op_compile_info_json) != ge::SUCCESS) {
+    GELOGE(ge::FAILED, "Failed to assemble compile info json for op[%s, %s].", op_desc->GetName().c_str(),
+           op_desc->GetType().c_str());
+    return nullptr;
+  }
+  const auto &json_holder =
+      bg::ValueHolder::CreateConst(op_compile_info_json.c_str(), op_compile_info_json.size() + 1, true);
+  std::string node_type;
+  if (node->GetType() == "MemSet") {
+    node_type= "MemSet";
+  } else {
+    node_type= "DynamicAtomicAddrClean";
+  }
+  auto opp_impl_version = op_desc->GetOppImplVersion();
+  const auto &node_type_holder = bg::ValueHolder::CreateConst(node_type.c_str(), node_type.size() + 1, true);
+  const auto space_registry_addr = global_data.GetSpaceRegistry(opp_impl_version);
+  GE_ASSERT_NOTNULL(space_registry_addr);
+  const auto &space_registry = bg::ValueHolder::CreateConst(&space_registry_addr, sizeof(void *), false);
+  const auto &platform_info = bg::AppendCoreTypeToPlatform(node, &global_data);
+  return bg::ValueHolder::CreateSingleDataOutput("TilingParse",
+                                                 {json_holder, platform_info, node_type_holder, space_registry});
+}
+
+bg::ValueHolderPtr ParseCompileInfo(const ge::NodePtr &node, const ValueHolderPtr &platform_info,
+                                    LoweringGlobalData &global_data) {
+  return BuildCompileInfo(node, optiling::COMPILE_INFO_JSON, platform_info, global_data);
+}
+bg::ValueHolderPtr ParseAtomicCompileInfo(const ge::NodePtr &node, LoweringGlobalData &global_data) {
+  return BuildAtomCompileInfo(node, optiling::ATOMIC_COMPILE_INFO_JSON, global_data);
+}
+ge::Status CheckArgsInfoType(const ArgsInfo::ArgsInfoType &args_info_type) {
+  return ((args_info_type < ArgsInfo::ArgsInfoType::TYPE_END) && (args_info_type >= ArgsInfo::ArgsInfoType::INPUT))
+             ? ge::SUCCESS
+             : ge::PARAM_INVALID;
+}
+ge::Status CheckArgsInfoFormat(const ArgsInfo::ArgsInfoFormat &args_info_fmt) {
+  return ((args_info_fmt < ArgsInfo::ArgsInfoFormat::FORMAT_END) &&
+          (args_info_fmt >= ArgsInfo::ArgsInfoFormat::DIRECT_ADDR))
+             ? ge::SUCCESS
+             : ge::PARAM_INVALID;
+}
+}  // namespace
+ge::Status CheckArgsInfo(const std::vector<ArgsInfo> &args_infos, const ge::NodePtr &compute_node) {
+  const auto node_input_num = compute_node->GetInDataNodesAndAnchors().size();
+  const auto node_output_num = static_cast<size_t>(compute_node->GetAllOutDataAnchorsSize());
+
+  for (size_t idx = 0U; idx < args_infos.size(); ++idx) {
+    GE_ASSERT_SUCCESS(CheckArgsInfoType(args_infos[idx].arg_type));
+    GE_ASSERT_SUCCESS(CheckArgsInfoFormat(args_infos[idx].arg_format));
+    GE_ASSERT_TRUE(args_infos[idx].start_index >= -1,
+                   "[PARAM][INVALID] Args info start index[%d], expect >= -1. Please check args info.",
+                   args_infos[idx].start_index);
+
+    if (args_infos[idx].start_index == -1 || args_infos[idx].arg_size == 0U) {
+      GE_ASSERT_TRUE((args_infos[idx].start_index == -1 && args_infos[idx].arg_size == 0U),
+                     "[PARAM][INVALID]Args info index[%zu], start index doesn't match arg size. "
+                     "Start index[%d], expect -1, arg size[%u], expect 0.",
+                     idx, args_infos[idx].start_index, args_infos[idx].arg_size);
+      continue;
+    }
+
+    if (args_infos[idx].arg_format == ArgsInfosDesc::ArgsInfo::ArgsInfoFormat::DIRECT_ADDR) {
+      GE_ASSERT_TRUE(args_infos[idx].arg_size == 1U,
+                     "[PARAM][INVALID] Direct addr arg size[%u], expect 1. Please check args info.",
+                     args_infos[idx].arg_size);
+    }
+
+    size_t io_idx_upper_bound = 0U;
+    GE_ASSERT_TRUE(!ge::AddOverflow(static_cast<size_t>(args_infos[idx].start_index),
+                                    static_cast<size_t>(args_infos[idx].arg_size) - 1U, io_idx_upper_bound));
+    if (args_infos[idx].arg_type == ArgsInfosDesc::ArgsInfo::ArgsInfoType::INPUT) {
+      GE_ASSERT_TRUE(io_idx_upper_bound < node_input_num,
+                     "[PARAM][INVALID] Input index[%zu], expect in range[0, %zu). Please check args info.",
+                     io_idx_upper_bound, node_input_num);
+      continue;
+    }
+    if (args_infos[idx].arg_type == ArgsInfosDesc::ArgsInfo::ArgsInfoType::OUTPUT) {
+      GE_ASSERT_TRUE(io_idx_upper_bound < node_output_num,
+                     "[PARAM][INVALID] Output index[%zu], expect in range[0, %zu). Please check args info.",
+                     io_idx_upper_bound, node_output_num);
+      continue;
+    }
+  }
+  return ge::SUCCESS;
+}
+void DebugForArgsInfo(const ge::NodePtr &compute_node, const std::vector<ArgsInfo> &args_infos,
+                      size_t received_args_info_num) {
+  if (GlobalTracer::GetInstance()->GetEnableFlags() == 0U) {
+    return;
+  }
+  auto node_io_num = compute_node->GetInDataNodesAndAnchors().size() + compute_node->GetAllOutDataAnchorsSize();
+  std::stringstream ss;
+  ss << "\nPrint created args info:\n"
+     << "Node name[" << compute_node->GetName() << "], node type[" << compute_node->GetType() << "], node io num["
+     << node_io_num << "], received args info num[" << received_args_info_num << "]. Final args info num["
+     << args_infos.size() << "].";
+  for (size_t idx = 0U; idx < args_infos.size(); ++idx) {
+    ss << "\nArgs infos[" << idx << "]: arg type[" << static_cast<int32_t>(args_infos[idx].arg_type) << "], arg format["
+       << static_cast<size_t>(args_infos[idx].arg_format) << "], arg start index[" << args_infos[idx].start_index
+       << "], arg size[" << args_infos[idx].arg_size << "].";
+  }
+  GELOGD("%s", ss.str().c_str());
+}
+ge::Status ParseIoNumFromArgsInfo(const vector<ArgsInfo> &args_infos, size_t &input_args_info_num,
+                                  size_t &output_args_info_num, size_t &input_valid_num, size_t &output_valid_num) {
+  for (auto &args_info : args_infos) {
+    switch (args_info.arg_type) {
+      case ArgsInfo::ArgsInfoType::INPUT: {
+        if (!args_info.be_folded) {
+          ++input_valid_num;
+        }
+        ++input_args_info_num;
+        break;
+      }
+      case ArgsInfo::ArgsInfoType::OUTPUT: {
+        if (!args_info.be_folded) {
+          ++output_valid_num;
+        }
+        ++output_args_info_num;
+        break;
+      }
+      default: {
+        GELOGE(ge::PARAM_INVALID, "IoType check failed.");
+        return ge::FAILED;
+      }
+    }
+  }
+  return ge::SUCCESS;
+}
+std::vector<ValueHolderPtr> BuildFindCompatibleTilingFunc(const ge::NodePtr &node) {
+  const auto &node_type = ValueHolder::CreateConst(node->GetTypePtr(), node->GetType().size() + 1, true);
+  auto find_tiling_func_out_num = static_cast<size_t>(kernel::FindCompatibleTilingFuncOutputIndex::kFindFuncOutputNum);
+  return ValueHolder::CreateDataOutput("FindCompatibleTilingFunc", {node_type}, find_tiling_func_out_num);
+}
+
+ValueHolderPtr BuildCompatibleTilingParse(const ge::NodePtr &node, const ValueHolderPtr &op,
+                                          const std::vector<ValueHolderPtr> &tiling_found_ret) {
+  const auto op_desc = node->GetOpDescBarePtr();
+  GE_ASSERT_NOTNULL(op_desc);
+  const std::string *op_compile_info_json = ge::AttrUtils::GetStr(op_desc, optiling::COMPILE_INFO_JSON);
+  if (op_compile_info_json == nullptr) {
+    GELOGW("Op[%s] does not have attr[%s].", node->GetName().c_str(), optiling::COMPILE_INFO_JSON.c_str());
+    return nullptr;
+  }
+  const auto &compile_info_json_holder =
+      bg::ValueHolder::CreateConst(op_compile_info_json->c_str(), op_compile_info_json->size() + 1, true);
+
+  const std::string *op_compile_info_key = ge::AttrUtils::GetStr(op_desc, optiling::COMPILE_INFO_KEY);
+  if (op_compile_info_key == nullptr) {
+    GELOGW("Op[%s] does not have attr[%s].", node->GetName().c_str(), optiling::COMPILE_INFO_KEY.c_str());
+    return nullptr;
+  }
+  const auto &compile_info_key_holder =
+      bg::ValueHolder::CreateConst(op_compile_info_key->c_str(), op_compile_info_key->size() + 1, true);
+
+  const size_t kTilingVersionIndex = static_cast<size_t>(kernel::FindCompatibleTilingFuncOutputIndex::kTilingVersion);
+  const size_t kTilingParseFuncIndex =
+      static_cast<size_t>(kernel::FindCompatibleTilingFuncOutputIndex::kTilingParseFunc);
+  return bg::ValueHolder::CreateSingleDataOutput(
+      "CompatibleTilingParse", {op, compile_info_json_holder, compile_info_key_holder,
+                                tiling_found_ret[kTilingVersionIndex], tiling_found_ret[kTilingParseFuncIndex]});
+}
+
+/**
+ *    OpBuffer(const)                  NodeType(const)
+ *         |                                |
+ *         |                      FindCompatibleTilingFunc
+ * CreateOpFromBuffer  compile_json       |    |    |
+ *    |                    |              |    |    |
+ *    |  \                 |              |    |    |
+ *    |  CompatibleTilingParse<-----------|----|    |
+ *    |           |                       |         |
+ *   CompatibleTiling<------------------------------|
+ */
+std::vector<ValueHolderPtr> BuildCompatibleTilingInputs(const ge::NodePtr &node,
+                                                        const std::vector<ValueHolderPtr> &input_shapes,
+                                                        const std::vector<ValueHolderPtr> &output_shapes) {
+  // 1.FindTilingFunc
+  auto tiling_found_ret = BuildFindCompatibleTilingFunc(node);
+
+  auto op_buffer_vec = CompatibleUtils::BuildOpDescBufferConst(node);
+  constexpr size_t kOpBufferNum = 2U;
+  if (op_buffer_vec.size() != kOpBufferNum) {
+    return {};
+  }
+  const auto &op_holder = ValueHolder::CreateSingleDataOutput("CreateOpFromBuffer", op_buffer_vec);
+
+  // 2.TilingParse
+  const auto &compile_info = BuildCompatibleTilingParse(node, op_holder, tiling_found_ret);
+  if (compile_info == nullptr) {
+    return {};
+  }
+
+  // 3.Tiling
+  // inputs: all_inputs, all outputs, op buffer, compile info, tiling_version, tiling_func
+  auto build_compatible_tiling_inputs = [&input_shapes, &output_shapes, &op_holder, &compile_info,
+                                         &tiling_found_ret]() {
+    auto kTilingVersionIndex = static_cast<size_t>(kernel::FindCompatibleTilingFuncOutputIndex::kTilingVersion);
+    auto kTilingFuncIndex = static_cast<size_t>(kernel::FindCompatibleTilingFuncOutputIndex::kTilingFunc);
+    std::vector<ValueHolderPtr> tiling_inputs;
+    tiling_inputs.emplace_back(op_holder);
+    tiling_inputs.emplace_back(compile_info);
+    tiling_inputs.emplace_back(tiling_found_ret[kTilingVersionIndex]);
+    tiling_inputs.emplace_back(tiling_found_ret[kTilingFuncIndex]);
+    tiling_inputs.insert(tiling_inputs.cend(), input_shapes.cbegin(), input_shapes.cend());
+    tiling_inputs.insert(tiling_inputs.cend(), output_shapes.cbegin(), output_shapes.cend());
+    return tiling_inputs;
+  };
+  return build_compatible_tiling_inputs();
+}
+
+void AddTilingFunc(std::vector<ValueHolderPtr> &inputs, const std::string &type_str,
+                   ge::OppImplVersion opp_impl_version, LoweringGlobalData &global_data) {
+  auto builder = [&type_str, &opp_impl_version, &global_data]() -> std::vector<bg::ValueHolderPtr> {
+    return bg::FrameSelector::OnInitRoot([&]() -> std::vector<bg::ValueHolderPtr> {
+      auto node_type = ValueHolder::CreateConst(type_str.c_str(), type_str.size() + 1, true);
+      auto space_registry = bg::HolderOnInit(bg::GetSpaceRegistry(global_data, opp_impl_version));
+      return {ValueHolder::CreateSingleDataOutput("FindTilingFunc", {node_type, space_registry})};
+    });
+  };
+  auto tiling_func = global_data.GetOrCreateUniqueValueHolder(type_str + "_FindTilingFunc_", builder)[0];
+  inputs.emplace_back(tiling_func);
+}
+
+void BuildTilingInputs(const ge::NodePtr &node, std::vector<ValueHolderPtr> &tiling_input,
+                       const ValueHolderPtr &compile_info, const ValueHolderPtr &platform_info,
+                       LoweringGlobalData &global_data) {
+  tiling_input.emplace_back(compile_info);
+  tiling_input.emplace_back(platform_info);
+  std::string type;
+  if (ge::GetOriginalType(node, type) != ge::SUCCESS) {
+    GELOGE(ge::FAILED, "Failed to get original type from %s(%s).", node->GetName().c_str(), node->GetType().c_str());
+    return;
+  }
+  // 调用处保证不为空
+  ge::OppImplVersion opp_impl_version = node->GetOpDesc()->GetOppImplVersion();
+  AddTilingFunc(tiling_input, type, opp_impl_version, global_data);
+}
+
+ge::Status BuildTilingAppendMemCheckArgsSize(const ge::NodePtr &node, const std::string &args_format_str,
+                                             std::vector<int64_t> &in_args_sizes,
+                                             std::vector<int64_t> &out_args_sizes) {
+  std::vector<ge::ArgDesc> args_descs;
+  std::map<size_t, std::pair<size_t, size_t>> ir_input_2_range;
+  std::map<size_t, std::pair<size_t, size_t>> ir_output_2_range;
+  const auto &op_desc = node->GetOpDesc();
+  GE_ASSERT_SUCCESS(ge::ArgsFormatDesc::Parse(op_desc, args_format_str, args_descs));
+  GE_ASSERT_GRAPH_SUCCESS(ge::OpDescUtils::GetIrInputInstanceDescRange(op_desc, ir_input_2_range));
+  GE_ASSERT_GRAPH_SUCCESS(ge::OpDescUtils::GetIrOutputDescRange(op_desc, ir_output_2_range));
+  for (const auto &arg_desc : args_descs) {
+    size_t arg_size = 0UL;
+    switch (arg_desc.addr_type) {
+      case ge::AddrType::INPUT_DESC: {
+        const auto &ir_range = ir_input_2_range[static_cast<size_t>(arg_desc.ir_idx)];
+        GE_ASSERT_GRAPH_SUCCESS(ge::ArgsFormatDesc::GetArgSize(op_desc, arg_desc, arg_size));
+        GELOGD("[Tiling] BuildTilingAppendMemCheckArgsSize node[%s], ir_idx:%d, arg_size:%zu input num:%zu",
+              node->GetNamePtr(), arg_desc.ir_idx, arg_size, ir_range.second);
+        if (ir_range.second == 0UL) {
+          in_args_sizes.push_back(-1LL);
+        } else {
+          in_args_sizes.insert(in_args_sizes.end(), ir_range.second, static_cast<int64_t>(arg_size));
+        }
+        break;
+      }
+      case ge::AddrType::OUTPUT_DESC: {
+        const auto &ir_range = ir_output_2_range[static_cast<size_t>(arg_desc.ir_idx)];
+        GE_ASSERT_GRAPH_SUCCESS(ge::ArgsFormatDesc::GetArgSize(op_desc, arg_desc, arg_size));
+        GELOGD("[Tiling] BuildTilingAppendMemCheckArgsSize node[%s], ir_idx:%d, arg_size:%zu output num:%zu",
+              node->GetNamePtr(), arg_desc.ir_idx, arg_size, ir_range.second);
+        out_args_sizes.insert(out_args_sizes.end(), ir_range.second, static_cast<int64_t>(arg_size));
+        break;
+      }
+      case ge::AddrType::INPUT: {
+        const auto &ir_range = ir_input_2_range[static_cast<size_t>(arg_desc.ir_idx)];
+        GELOGD("[Tiling] BuildTilingAppendMemCheckArgsSize node[%s], ir_idx:%d, arg_size:0 input num:%zu",
+              node->GetNamePtr(), arg_desc.ir_idx, ir_range.second);
+        if (ir_range.second == 0UL) {
+          in_args_sizes.push_back(-1LL);
+        } else {
+          in_args_sizes.insert(in_args_sizes.end(), ir_range.second, 0L);
+        }
+        break;
+      }
+      case ge::AddrType::OUTPUT: {
+        const auto &ir_range = ir_output_2_range[static_cast<size_t>(arg_desc.ir_idx)];
+        GELOGD("[Tiling] BuildTilingAppendMemCheckArgsSize node[%s], ir_idx:%d, arg_size:0 output num:%zu",
+              node->GetNamePtr(), arg_desc.ir_idx, ir_range.second);
+        out_args_sizes.insert(out_args_sizes.end(), ir_range.second, 0L);
+        break;
+      }
+      default:  // workspace tiling等无需处理
+        break;
+    }
+  }
+
+  return ge::SUCCESS;
+}
+
+void BuildTilingAppendMemCheckInputs(const ge::NodePtr &node, std::vector<ValueHolderPtr> &input_vec,
+                                     const std::vector<ValueHolderPtr> &input_shapes,
+                                     const std::vector<ValueHolderPtr> &output_shapes,
+                                     const std::vector<ValueHolderPtr> &tiling_ret,
+                                     LoweringGlobalData &global_data) {
+  GELOGD("[Tiling] Start build TilingAppendMemCheck kernel");
+  int64_t ori_op_param_size = 0L;
+  const auto op_desc = node->GetOpDescBarePtr();
+  (void)ge::AttrUtils::GetInt(op_desc, "ori_op_para_size", ori_op_param_size);
+
+  input_vec.insert(input_vec.cend(), input_shapes.cbegin(), input_shapes.cend());
+  input_vec.insert(input_vec.cend(), output_shapes.cbegin(), output_shapes.cend());
+  input_vec.emplace_back(tiling_ret[TilingContext::kOutputTilingData]);
+  input_vec.emplace_back(tiling_ret[TilingContext::kOutputWorkspace]);
+  size_t tiling_ori_param_size = static_cast<size_t>(ori_op_param_size);
+  input_vec.emplace_back(bg::ValueHolder::CreateConst(static_cast<void *>(&tiling_ori_param_size),
+                        sizeof(size_t), false));
+
+  auto compile_result = global_data.FindCompiledResult(node);
+  std::string args_format_str;
+  if (ge::AttrUtils::HasAttr(op_desc, ge::ATTR_NAME_ALIAS_ENGINE_NAME)) {
+    // MixL2场景
+    const domi::TaskDef &task_def = compile_result->task_defs.at(0U);
+    const domi::FftsPlusTaskDef &ffts_plus_task_def = task_def.ffts_plus_task();
+    const int32_t mixl2_ctx_no = ffts_plus_task_def.ffts_plus_ctx_size() - 1;
+    GELOGD("[Tiling]MixL2 OP[%s] get task no.%d", op_desc->GetNamePtr(), mixl2_ctx_no);
+    if (mixl2_ctx_no >= 0) {
+      const domi::FftsPlusCtxDef &ctx_def = ffts_plus_task_def.ffts_plus_ctx(mixl2_ctx_no);
+      args_format_str = ctx_def.mix_aic_aiv_ctx().args_format();
+    }
+  } else {
+    const domi::TaskDef *task_def = GetTaskDef(node, compile_result, TaskDefType::kAICore);
+    GE_IF_BOOL_EXEC(task_def == nullptr, GELOGW("Node[%s] get task null", node->GetNamePtr());
+                    return);
+    args_format_str = task_def->kernel().context().args_format();
+  }
+  std::vector<int64_t> in_args_sizes;
+  std::vector<int64_t> out_args_sizes;
+  if (!args_format_str.empty()) {
+    GELOGI("OP [%s] args_format:[%s].", op_desc->GetNamePtr(), args_format_str.c_str());
+    const auto ret = BuildTilingAppendMemCheckArgsSize(node, args_format_str, in_args_sizes, out_args_sizes);
+    if (ret != ge::SUCCESS) {
+      GELOGW("Node[%s] not support oom pointer to pointer IO", node->GetNamePtr());
+      in_args_sizes.insert(in_args_sizes.end(), input_shapes.size(), 0L);
+      out_args_sizes.insert(out_args_sizes.end(), output_shapes.size(), 0L);
+    }
+  } else {
+    in_args_sizes.insert(in_args_sizes.end(), input_shapes.size(), 0L);
+    out_args_sizes.insert(out_args_sizes.end(), output_shapes.size(), 0L);
+  }
+  input_vec.emplace_back(CreateContVecHolder(in_args_sizes));
+  input_vec.emplace_back(CreateContVecHolder(out_args_sizes));
+  return;
+}
+
+/*                +--> Tiling <---+---------------+
+ *              /        |         \               \
+ *  <input-shapes> <output-shapes> TilingParse    FindTilingFunc
+ *                                 /     /    \        /     \
+ *                     space_registry  json   node_type    space_registry
+ */
+std::vector<ValueHolderPtr> Tiling(const ge::NodePtr &node, const std::vector<ValueHolderPtr> &input_shapes,
+                                   const std::vector<ValueHolderPtr> &output_shapes,
+                                   const ValueHolderPtr &platform_info, LoweringGlobalData &global_data) {
+  if ((node == nullptr) || (node->GetOpDescBarePtr() == nullptr)) {
+    return {TilingContext::kOutputNum, nullptr};
+  }
+  // To compatible with old version tiling_fun, build differnt exe graph for tiling
+  if (NeedTilingCompatible(node, global_data.GetSpaceRegistry(node->GetOpDesc()->GetOppImplVersion()))) {
+    GELOGD("Node %s type %s only support compatible tiling. Try turns to tiling on compatible version.",
+           node->GetNamePtr(), node->GetTypePtr());
+    const auto &inputs = BuildCompatibleTilingInputs(node, input_shapes, output_shapes);
+    return bg::ValueHolder::CreateDataOutput("CompatibleTiling", inputs, TilingContext::kOutputNum);
+  } else {
+    const auto &compile_info = ParseCompileInfo(node, platform_info, global_data);
+    std::vector<ValueHolderPtr> tiling_input{input_shapes};
+    tiling_input.insert(tiling_input.cend(), output_shapes.cbegin(), output_shapes.cend());
+    BuildTilingInputs(node, tiling_input, compile_info, platform_info, global_data);
+    const auto op_desc = node->GetOpDescBarePtr();
+    const auto known_workspace = op_desc->GetWorkspaceBytes();
+
+    auto tiling_ret = ValueHolder::CreateDataOutput("Tiling", tiling_input, TilingContext::kOutputNum);
+    if (!known_workspace.empty()) {
+      GELOGD("Node: %s has known workspace info.", op_desc->GetNamePtr());
+      tiling_ret[TilingContext::kOutputWorkspace] = ValueHolder::CreateSingleDataOutput(
+          "TilingAppendWorkspace", {tiling_ret[TilingContext::kOutputWorkspace], CreateContVecHolder(known_workspace)});
+    }
+    bool enable_mem_check = false;
+    if (!ge::AttrUtils::GetBool(op_desc, optiling::kMemoryCheck, enable_mem_check) || !enable_mem_check) {
+      return tiling_ret;
+    }
+    std::vector<ValueHolderPtr> input_vec;
+    BuildTilingAppendMemCheckInputs(node, input_vec, input_shapes, output_shapes, tiling_ret, global_data);
+    tiling_ret[TilingContext::kOutputWorkspace] = ValueHolder::CreateSingleDataOutput("TilingAppendMemCheck",
+                                                                                      input_vec);
+    return tiling_ret;
+  }
+}
+std::vector<ValueHolderPtr> FallibleTiling(const ge::NodePtr &node, const std::vector<ValueHolderPtr> &input_shapes,
+                                           const std::vector<ValueHolderPtr> &output_shapes,
+                                           const ValueHolderPtr &platform_info, LoweringGlobalData &global_data) {
+  if (node == nullptr || (node->GetOpDescBarePtr() == nullptr)) {
+    return {TilingContext::kOutputNum, nullptr};
+  }
+  // To compatible with old version tiling_fun, build differnt exe graph for tiling
+  GE_ASSERT_NOTNULL(node->GetOpDesc());
+  ge::OppImplVersion opp_impl_version = node->GetOpDesc()->GetOppImplVersion();
+  if (NeedTilingCompatible(node, global_data.GetSpaceRegistry(opp_impl_version))) {
+    GELOGD("Node %s type %s only support compatible tiling. Try turns to tiling on compatible version.",
+           node->GetNamePtr(), node->GetTypePtr());
+    const auto &inputs = BuildCompatibleTilingInputs(node, input_shapes, output_shapes);
+    return bg::ValueHolder::CreateDataOutput("FallibleCompatibleTiling", inputs, TilingContext::kFallibleOutputNum);
+  } else {
+    const auto &compile_info = ParseCompileInfo(node, platform_info, global_data);
+    std::vector<ValueHolderPtr> tiling_input{input_shapes};
+    tiling_input.insert(tiling_input.cend(), output_shapes.cbegin(), output_shapes.cend());
+    BuildTilingInputs(node, tiling_input, compile_info, platform_info, global_data);
+    auto tiling_ret = ValueHolder::CreateDataOutput("FallibleTiling", tiling_input, TilingContext::kFallibleOutputNum);
+    bool enable_mem_check = false;
+    if (!ge::AttrUtils::GetBool(node->GetOpDescBarePtr(), optiling::kMemoryCheck, enable_mem_check)
+        || !enable_mem_check) {
+      return tiling_ret;
+    }
+    std::vector<ValueHolderPtr> input_vec;
+    BuildTilingAppendMemCheckInputs(node, input_vec, input_shapes, output_shapes, tiling_ret, global_data);
+    tiling_ret[TilingContext::kOutputWorkspace] = ValueHolder::CreateSingleDataOutput("TilingAppendMemCheck",
+                                                                                      input_vec);
+    return tiling_ret;
+  }
+}
+
+std::vector<ValueHolderPtr> TilingForAtomic(const ge::NodePtr &atomic_node, const ValueHolderPtr &workspaces_size,
+                                            const std::vector<ValueHolderPtr> &output_clean_sizes,
+                                            LoweringGlobalData &global_data) {
+  const auto &compile_info = ParseAtomicCompileInfo(atomic_node, global_data);
+  std::vector<ValueHolderPtr> inputs;
+  inputs.emplace_back(workspaces_size);
+  for (const auto &output_clean_size : output_clean_sizes) {
+    inputs.emplace_back(output_clean_size);
+  }
+  inputs.emplace_back(compile_info);
+  GE_ASSERT_NOTNULL(atomic_node);
+  GE_ASSERT_NOTNULL(atomic_node->GetOpDesc());
+  ge::OppImplVersion opp_impl_version = atomic_node->GetOpDesc()->GetOppImplVersion();
+
+  if (atomic_node->GetType() == "MemSet") {
+    AddTilingFunc(inputs, "MemSet", opp_impl_version, global_data);
+  } else {
+    AddTilingFunc(inputs, "DynamicAtomicAddrClean", opp_impl_version, global_data);
+  }
+  return ValueHolder::CreateDataOutput("Tiling", inputs, TilingContext::kOutputNum);
+}
+}  // namespace bg
+}  // namespace gert

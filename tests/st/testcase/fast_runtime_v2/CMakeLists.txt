@@ -1,0 +1,65 @@
+# Copyright 2022 Huawei Technologies Co., Ltd
+# Copyright (c) 2024 Huawei Technologies Co., Ltd.
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ======================================================================================================================
+
+file(GLOB_RECURSE RUNTIME2_TEST_SRCS CONFIGURE_DEPENDS "*.cc" )
+add_executable(st_fast_runtime2_test
+        "${AIR_CODE_DIR}/tests/depends/graph_tuner/rt2_src/graph_tunner_rt2_stub.cc"
+        "${AIR_CODE_DIR}/tests/ut/ge/ffts_plus_proto_tools.cc"
+        "${AIR_CODE_DIR}/tests/ut/ge/test_tools_task_info.cc"
+        "${AIR_CODE_DIR}/executor/common/dump/data_dumper.cc"
+        ${RUNTIME2_TEST_SRCS})
+
+target_link_libraries(st_fast_runtime2_test PRIVATE intf_pub ${AIR_COMMON_LINK_OPTION})
+target_compile_options(st_fast_runtime2_test PRIVATE ${AIR_COMMON_COMPILE_OPTION}
+        -Wno-deprecated-declarations
+        -Wall -Wfloat-equal -Werror
+        -Wno-subobject-linkage
+        )
+target_compile_definitions(st_fast_runtime2_test PRIVATE
+        $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+        )
+
+target_include_directories(st_fast_runtime2_test PRIVATE
+        ${AIR_CODE_DIR}/base
+        ${AIR_CODE_DIR}/runtime/v2
+        ${AIR_CODE_DIR}/runtime/v2/engine
+        ${AIR_CODE_DIR}/executor
+        ${AIR_CODE_DIR}/compiler
+        ${AIR_CODE_DIR}/tests/depends/
+        ${AIR_CODE_DIR}/tests/
+        ${AIR_CODE_DIR}/tests/st/testcase/
+        ${AIR_CODE_DIR}/tests/st/stubs/
+        ${AIR_CODE_DIR}/tests/framework/ge_running_env/include/
+        ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/framework
+        ${AIR_CODE_DIR}/inc/external
+        ${AIR_CODE_DIR}/tests/depends/op_stub
+        ${AIR_CODE_DIR}/tests/ut/ge/runtime/fast_v2/kernel/memory_profiling_log_matcher.h
+        )
+
+set_target_properties(st_fast_runtime2_test PROPERTIES CXX_STANDARD 17)
+target_link_libraries(st_fast_runtime2_test PRIVATE 
+        GTest::gtest 
+        GTest::gtest_main 
+        gert 
+        ge_graph_dsl 
+        ge_runtime_stub 
+        ge_executor
+        ge_common
+        ge_common_base
+        metadef_headers
+        -Wl,--no-as-needed
+        gert_op_impl
+        profiler_stub
+        tprt_stub)
+
+include(CTest)
+enable_testing()
+add_test(NAME test COMMAND st_fast_runtime2_test)

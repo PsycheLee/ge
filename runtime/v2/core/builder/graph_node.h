@@ -1,0 +1,126 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef AIR_CXX_RUNTIME_V2_CORE_BUILDER_GRAPH_NODE_H_
+#define AIR_CXX_RUNTIME_V2_CORE_BUILDER_GRAPH_NODE_H_
+#include <vector>
+#include <map>
+#include "graph/fast_node.h"
+#include "core/execution_data.h"
+#include "common/debug/ge_log.h"
+#include "graph_async_value.h"
+#include "executor_builder.h"
+#include "node_types.h"
+
+namespace gert {
+struct GraphNode {
+  std::vector<Node *> nodes; // 所有执行图上节点（不带连边关系）
+  std::map<ge::FastNode *, Node *> graph_nodes_to_executor_node; // 执行图节点到执行节点的映射
+  std::vector<int64_t> node_indegrees;
+  std::map<int32_t, AsyncAnyValue *> indexes_to_feed_input; // index到输入tensor的索引
+  std::vector<AsyncAnyValue *> indexes_to_output; // 输出tensor
+  std::vector<Node *> start_nodes;
+  std::vector<ge::FastNode *> feed_nodes; // 执行图上feed node
+  std::vector<Watcher *> node_watchers;
+  static ge::graphStatus ReadInNodeHasSubgraph(const ge::FastNode *const node);
+
+  ge::graphStatus ReadInFeed(ge::FastNode *const node, GraphAsyncValue &graph_async_value) {
+    auto &output_values = graph_async_value.nodes_to_output_values[node];
+    int32_t feed_index;
+    if (!ge::AttrUtils::GetInt(node->GetOpDescBarePtr(), "index", feed_index)) {
+      GELOGE(ge::FAILED, "Failed to get index from data node %s", node->GetName().c_str());
+      return ge::GRAPH_FAILED;
+    }
+    if (indexes_to_feed_input.count(feed_index) > 0U) {
+      GELOGE(ge::PARAM_INVALID, "Duplicated Data index found, index %d, name %s", feed_index, node->GetName().c_str());
+      return ge::PARAM_INVALID;
+    }
+    if (output_values.empty()) {
+      GELOGE(ge::FAILED, "Can not find the output any value for node %s", node->GetName().c_str());
+      return ge::GRAPH_FAILED;
+    }
+    indexes_to_feed_input[feed_index] = output_values[0];
+    if (IsFeedType(node->GetType())) {
+      feed_nodes.emplace_back(node);
+    }
+    GELOGD("Loaded feed input index %d, node name %s", feed_index, node->GetNamePtr());
+    return ge::GRAPH_SUCCESS;
+  }
+  ge::graphStatus ReadInNetOutput(ge::FastNode *const node, GraphAsyncValue &graph_async_value) {
+    const auto &input_values = graph_async_value.nodes_to_input_values[node];
+    const auto data_in_size = node->GetDataInNum();
+    if (data_in_size > input_values.size()) {
+      GELOGE(ge::PARAM_INVALID,
+             "Failed to load NetOutput node, there are %u inputs on the exe-graph, but only %zu chains created",
+             data_in_size, input_values.size());
+      return ge::PARAM_INVALID;
+    }
+    indexes_to_output.insert(indexes_to_output.cend(), input_values.cbegin(), input_values.cend());
+    return ge::GRAPH_SUCCESS;
+  }
+
+  Node *ReadInNode(ge::FastNode *const node, GraphAsyncValue &graph_async_value) {
+    auto &input_values = graph_async_value.nodes_to_input_values[node];
+    auto &output_values = graph_async_value.nodes_to_output_values[node];
+    auto exe_node =
+        CreateNode(nodes.size(), input_values.size(), input_values.data(), output_values.size(), output_values.data());
+    if (exe_node == nullptr) {
+      return nullptr;
+    }
+
+    nodes.emplace_back(exe_node);
+    graph_nodes_to_executor_node[node] = exe_node;
+    GELOGD("Execute kernel id %ld, name %s", exe_node->node_id, node->GetNamePtr());
+    return exe_node;
+  }
+
+  void ReadInIndegree(const ge::FastNode *node) {
+    auto indegree = CalcIndegree(node);
+    node_indegrees.emplace_back(indegree);
+  }
+
+  void ReadInStartNode(const ge::FastNode *node, Node *exe_node) {
+    if (IsStartNode(node)) {
+      start_nodes.emplace_back(exe_node);
+    }
+  }
+
+ private:
+  int64_t CalcIndegree(const ge::FastNode *node) const {
+    int64_t indegree = 0;
+    const auto incre_indegree = [&indegree](const ge::FastEdge *const edge) -> void {
+      if (edge == nullptr) {
+        return;
+      }
+      const auto &node_type = edge->src->GetType();
+      if (IsFeedType(node_type) || IsInnerDataType(node_type) || IsConstType(node_type) || IsConstFeedType(node_type) ||
+          IsTypeOutputData(node_type.c_str())) {
+        return;
+      }
+      ++indegree;
+    };
+    std::for_each(node->GetAllInDataEdgesRef().begin(), node->GetAllInDataEdgesRef().end(), incre_indegree);
+    std::for_each(node->GetAllInControlEdgesRef().begin(), node->GetAllInControlEdgesRef().end(), incre_indegree);
+
+    // todo 新增loader机制解决此类定制问题
+    if (IsWaitAnyone(node->GetType())) {
+      return std::min(indegree, static_cast<int64_t>(1L)); // tiny下编译需要强转
+    }
+    return indegree;
+  }
+  bool IsStartNode(const ge::FastNode *node) const {
+    if (IsFeedType(node->GetType()) || IsConstType(node->GetType())) {
+      return false;
+    }
+    return CalcIndegree(node) == 0;
+  }
+};
+}  // namespace gert
+
+#endif  // AIR_CXX_RUNTIME_V2_CORE_BUILDER_GRAPH_NODE_H_

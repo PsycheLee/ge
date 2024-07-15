@@ -1,0 +1,581 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "kernel/common_kernel_impl/tiling.h"
+#include <gtest/gtest.h>
+
+#include "faker/kernel_run_context_facker.h"
+#include "register/kernel_registry.h"
+#include "register/op_impl_registry_base.h"
+#include "external/register/op_impl_registry.h"
+#include "faker/space_registry_faker.h"
+#include "exe_graph/runtime/gert_tensor_data.h"
+#include "kernel/memory/caching_mem_allocator.h"
+#include "kernel/common_kernel_impl/op_tiling_kernel.h"
+// v1 need
+#include "register/op_tiling/op_tiling_constants.h"
+#include "register/op_tiling/op_compile_info_manager.h"
+#include "register/op_tiling_registry.h"
+#include "graph/utils/op_desc_utils.h"
+#include "graph/compute_graph.h"
+#include "stub/gert_runtime_stub.h"
+
+namespace gert {
+namespace {
+typedef optiling::CompileInfoPtr (*TilingParseFuncV4)(const ge::Operator &, const ge::AscendString &);
+typedef bool (*TilingFuncV4)(const ge::Operator &, const optiling::CompileInfoPtr, optiling::OpRunInfoV2 &);
+typedef void *(*TilingParseFuncV3)(const ge::Operator &, const ge::AscendString &);
+typedef bool (*TilingFuncV3)(const ge::Operator &, const void *, optiling::OpRunInfoV2 &);
+
+ge::graphStatus SuccessTilingFunc(TilingContext *context) {
+  return ge::GRAPH_SUCCESS;
+}
+ge::graphStatus FailedTilingFunc(TilingContext *context) {
+  return ge::GRAPH_FAILED;
+}
+ge::graphStatus SuccessTilingFuncWithWorkspace(TilingContext *context) {
+  auto ws = context->GetWorkspaceSizes(3);
+  ws[0] = 100;
+  ws[1] = 600;
+  ws[2] = 512;
+  return ge::GRAPH_SUCCESS;
+}
+}  // namespace
+struct TilingUT : public testing::Test {
+  TilingUT() {
+    tiling = KernelRegistry::GetInstance().FindKernelFuncs("Tiling");
+    tilingParse = KernelRegistry::GetInstance().FindKernelFuncs("TilingParse");
+    findTilingFunc = KernelRegistry::GetInstance().FindKernelFuncs("FindTilingFunc");
+    BuildOpTilingUnmanagedTensorData =
+        KernelRegistry::GetInstance().FindKernelFuncs("BuildOpTilingUnmanagedTensorData");
+    BuildOpTilingOutputShape = KernelRegistry::GetInstance().FindKernelFuncs("BuildOpTilingOutputShape");
+  }
+  const KernelRegistry::KernelFuncs *tiling;
+  const KernelRegistry::KernelFuncs *tilingParse;
+  const KernelRegistry::KernelFuncs *findTilingFunc;
+  const KernelRegistry::KernelFuncs *BuildOpTilingUnmanagedTensorData;
+  const KernelRegistry::KernelFuncs *BuildOpTilingOutputShape;
+};
+
+TEST_F(TilingUT, BuildTilingOutputs_Success) {
+  gert::StorageShape in_shape = {{1, 16, 256}, {1, 16, 256}};
+  gert::StorageShape out_shape = {{1, 16, 256}, {1, 16, 1, 16, 16}};
+
+  // tiling data
+  auto param = gert::TilingData::CreateCap(2048);
+  auto run_context = gert::TilingContextFaker()
+                         .NodeIoNum(1, 1)
+                         .IrInputNum(1)
+                         .NodeInputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_ND)
+                         .NodeOutputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ)
+                         .InputShapes({&in_shape})
+                         .OutputShapes({&out_shape})
+                         .TilingData(param.get())
+                         .Build();
+
+  ASSERT_EQ(tiling->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
+}
+
+TEST_F(TilingUT, BuildTilingOutputs_Failed_WrongOutputNum) {
+  auto run_context = BuildKernelRunContext(1, 4);
+  ASSERT_NE(tiling->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
+}
+
+TEST_F(TilingUT, Tiling_Failed_FuncNullptr) {
+  auto run_context = BuildKernelRunContext(2, 6);
+  ASSERT_EQ(tiling->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
+  ASSERT_NE(kernel::Tiling(run_context), ge::GRAPH_SUCCESS);
+  run_context.FreeAll();
+}
+
+UINT32 StubFailedTiling(KernelContext *) {
+  return 0x01;
+}
+
+TEST_F(TilingUT, Tiling_Failed_WhenTilingFuncFailed) {
+  auto run_context = BuildKernelRunContext(2, 5);
+  auto tiling_data = TilingData::CreateCap(10);
+  run_context.value_holder[1].Set(reinterpret_cast<void *>(StubFailedTiling), nullptr);
+  run_context.value_holder[5].Set(tiling_data.get(), nullptr);
+  ASSERT_EQ(tiling->run_func(run_context), 0x01);
+}
+
+TEST_F(TilingUT, Tiling_PrintTilingData_Success) {
+  auto run_context = BuildKernelRunContext(2, 5);
+  auto tiling_data = TilingData::CreateCap(10);
+  run_context.value_holder[5].Set(tiling_data.get(), nullptr);
+  auto msgs = tiling->trace_printer(run_context);
+  ASSERT_EQ(msgs.size(), 1U);
+  ASSERT_TRUE(msgs[0].find("TilingData: ") != string::npos);
+}
+
+TEST_F(TilingUT, Tiling_Data_Null_PrintTilingData_Failed) {
+  auto run_context = BuildKernelRunContext(2, 5);
+  run_context.value_holder[5].Set(nullptr, nullptr);
+  auto msgs = tiling->trace_printer(run_context);
+  ASSERT_EQ(msgs.size(), 0U);
+}
+
+TEST_F(TilingUT, FindTilingFunc_Failed_NullNodeType) {
+  auto run_context = BuildKernelRunContext(1, 1);
+  ASSERT_NE(findTilingFunc->run_func(run_context), ge::GRAPH_SUCCESS);
+}
+
+UINT32 StubTiling(TilingContext *) {
+  return ge::GRAPH_SUCCESS;
+}
+
+TEST_F(TilingUT, FindTilingFunc_Success) {
+  auto run_context = BuildKernelRunContext(2, 1);
+  const char *node_type = "null_tiling";
+  run_context.value_holder[0].Set(const_cast<char *>(node_type), nullptr);
+  OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).tiling = StubTiling;
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  auto &types_to_impl = registry_holder->GetTypesToImpl();
+  types_to_impl[node_type].tiling = OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).tiling;
+  auto space_registry = std::make_shared<OpImplSpaceRegistry>();
+  ASSERT_NE(space_registry, nullptr);
+  space_registry->AddRegistry(registry_holder);
+  run_context.value_holder[1].Set(space_registry.get(), nullptr);
+
+  ASSERT_EQ(findTilingFunc->run_func(run_context), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(*run_context.GetContext<KernelContext>()->GetOutputPointer<OpImplKernelRegistry::TilingKernelFunc>(0),
+            &StubTiling);
+  OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).tiling = nullptr;
+}
+
+TEST_F(TilingUT, test_tiling_parse_create_output_failed_on_empty_node_type) {
+  auto run_context = BuildKernelRunContext(1, 1);
+  ASSERT_NE(tilingParse->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
+}
+
+void *StubCreateCompileInfo() {
+  return nullptr;
+}
+
+TEST_F(TilingUT, test_tiling_parse_create_output_success) {
+  auto run_context = BuildKernelRunContext(3, 1);
+  const char *node_type = "null_tiling";
+  run_context.value_holder[1].Set(const_cast<char *>(node_type), nullptr);
+  OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).compile_info_creator = StubCreateCompileInfo;
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  auto &types_to_impl = registry_holder->GetTypesToImpl();
+  types_to_impl[node_type].compile_info_creator =
+      OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).compile_info_creator;
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  space_registry->AddRegistry(registry_holder);
+  run_context.value_holder[2].Set(space_registry.get(), nullptr);
+
+  ASSERT_EQ(tilingParse->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
+  OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).compile_info_creator = nullptr;
+}
+
+TEST_F(TilingUT, test_tiling_parse_create_output_is_null_follow_default_impl) {
+  auto run_context = BuildKernelRunContext(3, 1);
+  const char *node_type = "null_tiling";
+  run_context.value_holder[1].Set(const_cast<char *>(node_type), nullptr);
+  // set compile_info_creator is null, make it follow default impl of compile_info_creator
+  OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).compile_info_creator = nullptr;
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  auto &types_to_impl = registry_holder->GetTypesToImpl();
+  types_to_impl[node_type].compile_info_creator =
+      OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).compile_info_creator;
+  auto space_registry = SpaceRegistryFaker().Build();
+  ASSERT_NE(space_registry, nullptr);
+  space_registry->AddRegistry(registry_holder);
+  run_context.value_holder[2].Set(space_registry.get(), nullptr);
+
+  ASSERT_EQ(tilingParse->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
+  OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).compile_info_creator = nullptr;
+  run_context.FreeAll();
+}
+
+TEST_F(TilingUT, test_tiling_parse_run_failed) {
+  auto run_context = BuildKernelRunContext(1, 1);
+  ASSERT_NE(tilingParse->run_func(run_context), ge::GRAPH_SUCCESS);
+}
+
+TEST_F(TilingUT, test_tiling_parse_func_not_exsited) {
+  auto run_context = BuildKernelRunContext(1, 1);
+  std::string node_type = "null_tiling";
+  run_context.value_holder[0].Set(const_cast<char *>(node_type.c_str()), nullptr);
+  ASSERT_NE(tilingParse->run_func(run_context), ge::GRAPH_SUCCESS);
+}
+
+UINT32 StubTilingParse(KernelContext *context) {
+  return ge::GRAPH_SUCCESS;
+}
+
+TEST_F(TilingUT, test_tiling_parse_func_run_success) {
+  auto run_context = BuildKernelRunContext(3, 1);
+  const char *node_type = "null_tiling_parse";
+  run_context.value_holder[1].Set(const_cast<char *>(node_type), nullptr);
+  OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).tiling_parse = StubTilingParse;
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  auto &types_to_impl = registry_holder->GetTypesToImpl();
+  types_to_impl[node_type].tiling_parse = OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).tiling_parse;
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  space_registry->AddRegistry(registry_holder);
+  run_context.value_holder[2].Set(space_registry.get(), nullptr);
+
+  ASSERT_EQ(tilingParse->run_func(run_context), ge::GRAPH_SUCCESS);
+  OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).tiling_parse = nullptr;
+}
+
+TEST_F(TilingUT, test_build_unmanage_tensor_data_success) {
+  uint64_t test_tilling_key = 1000UL;
+  uint32_t block_dim = 16U;
+  std::vector<int64_t> work_space = {10, 1};
+  bool clear_atomic = false;
+  int32_t tilling_cond = 100;
+  std::string buff = "buff test";
+  std::vector<int64_t> tmp_buff1{1};
+  int64_t logic_stream_id = 0;
+
+  auto run_context = BuildKernelRunContext(8, kOpTilingOutputSize + 1);
+  run_context.value_holder[0].Set(&test_tilling_key, nullptr);
+  run_context.value_holder[1].Set(reinterpret_cast<void *>(block_dim), nullptr);
+  run_context.value_holder[2].Set(&clear_atomic, nullptr);
+  run_context.value_holder[3].Set(const_cast<char *>(buff.c_str()), nullptr);
+  run_context.value_holder[4].Set(&work_space[0], nullptr);
+  run_context.value_holder[5].Set(reinterpret_cast<void *>(tilling_cond), nullptr);
+  run_context.value_holder[7].Set(&logic_stream_id, nullptr);
+
+  ASSERT_EQ(BuildOpTilingUnmanagedTensorData->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(BuildOpTilingUnmanagedTensorData->run_func(run_context), ge::GRAPH_SUCCESS);
+  auto context = reinterpret_cast<KernelContext *>(run_context.context);
+  auto gtd1 = context->GetOutputPointer<GertTensorData>(0U);
+  auto gtd2 = context->GetOutputPointer<GertTensorData>(1U);
+  auto gtd3 = context->GetOutputPointer<GertTensorData>(2U);
+  auto gtd4 = context->GetOutputPointer<GertTensorData>(3U);
+  char *tilling_data_out_addr = (static_cast<char *>(gtd1->GetAddr()));
+  ASSERT_EQ(tilling_data_out_addr, const_cast<char *>(buff.c_str()));
+  ASSERT_EQ((static_cast<uint64_t *>(gtd2->GetAddr())), &test_tilling_key);
+  ASSERT_EQ(*(static_cast<uint32_t *>(gtd3->GetAddr())), block_dim);
+  ASSERT_EQ(*(static_cast<uint32_t *>(gtd4->GetAddr())), tilling_cond);
+  ASSERT_EQ(gtd1->GetPlacement(), kOnHost);
+  ASSERT_EQ(gtd2->GetPlacement(), kOnHost);
+  ASSERT_EQ(gtd3->GetPlacement(), kOnHost);
+  ASSERT_EQ(gtd4->GetPlacement(), kOnHost);
+}
+
+TEST_F(TilingUT, test_build_unmanage_tensor_data_input_null_fail) {
+  auto run_context = BuildKernelRunContext(8, kOpTilingOutputSize + 1);
+
+  ASSERT_NE(BuildOpTilingUnmanagedTensorData->run_func(run_context), ge::GRAPH_SUCCESS);
+}
+
+TEST_F(TilingUT, test_build_unmanage_tensor_data_output_null_failed) {
+  uint64_t test_tilling_key = 1000UL;
+  uint32_t block_dim = 16U;
+  std::vector<int64_t> work_space = {10, 1};
+  bool clear_atomic = false;
+  int32_t tilling_cond = 1;
+  std::string buff = "buff test";
+  int64_t logic_stream_id = 0;
+  auto run_context = BuildKernelRunContext(8, kOpTilingOutputSize + 1);
+
+  run_context.value_holder[0].Set(&test_tilling_key, nullptr);
+  run_context.value_holder[1].Set(&block_dim, nullptr);
+  run_context.value_holder[2].Set(&clear_atomic, nullptr);
+  run_context.value_holder[3].Set(const_cast<char *>(buff.c_str()), nullptr);
+  run_context.value_holder[4].Set(&work_space[0], nullptr);
+  run_context.value_holder[5].Set(&tilling_cond, nullptr);
+  run_context.value_holder[7].Set(&logic_stream_id, nullptr);
+  ASSERT_NE(BuildOpTilingUnmanagedTensorData->run_func(run_context), ge::GRAPH_SUCCESS);
+}
+
+TEST_F(TilingUT, test_build_unmanage_tensor_data_tiling_cond_invalid) {
+  uint64_t test_tilling_key = 1000UL;
+  uint32_t block_dim = 16U;
+  std::vector<int64_t> work_space = {10, 1};
+  bool clear_atomic = false;
+  int32_t tilling_cond = -10;
+  std::string buff = "buff test";
+  int64_t logic_stream_id = 0;
+  auto run_context = BuildKernelRunContext(8, kOpTilingOutputSize + 1);
+
+  run_context.value_holder[0].Set(&test_tilling_key, nullptr);
+  run_context.value_holder[1].Set(&block_dim, nullptr);
+  run_context.value_holder[2].Set(&clear_atomic, nullptr);
+  run_context.value_holder[3].Set(const_cast<char *>(buff.c_str()), nullptr);
+  run_context.value_holder[4].Set(&work_space[0], nullptr);
+  run_context.value_holder[5].Set(reinterpret_cast<void *>(tilling_cond), nullptr);
+  run_context.value_holder[7].Set(&logic_stream_id, nullptr);
+
+  GertTensorData td1;
+  GertTensorData td2;
+  GertTensorData td3;
+  GertTensorData td4;
+  run_context.value_holder[8].Set(const_cast<GertTensorData *>(&td1), nullptr);
+  run_context.value_holder[9].Set(const_cast<GertTensorData *>(&td2), nullptr);
+  run_context.value_holder[10].Set(const_cast<GertTensorData *>(&td3), nullptr);
+  run_context.value_holder[11].Set(const_cast<GertTensorData *>(&td4), nullptr);
+
+  ASSERT_NE(BuildOpTilingUnmanagedTensorData->run_func(run_context), ge::GRAPH_SUCCESS);
+}
+
+TEST_F(TilingUT, test_build_unmanage_tensor_data_creator_success) {
+  // tiling data
+  auto run_context = BuildKernelRunContext(8, kOpTilingOutputSize + 1);
+  ASSERT_EQ(BuildOpTilingUnmanagedTensorData->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
+  run_context.FreeAll();
+}
+
+TEST_F(TilingUT, test_build_tiling_output_shape_creator_success) {
+  auto run_context = BuildKernelRunContext(6, 4);
+  ASSERT_EQ(BuildOpTilingOutputShape->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
+  run_context.FreeAll();
+}
+
+TEST_F(TilingUT, test_build_outshape_data_success) {
+  auto param = gert::TilingData::CreateCap(200);
+  auto tiling_data = reinterpret_cast<TilingData *>(param.get());
+  ASSERT_NE(tiling_data, nullptr);
+  const uint32_t data_size = 10U;
+  for (uint32_t i = 0; i < data_size; ++i) {
+    tiling_data->Append(i);
+  }
+  auto run_context = BuildKernelRunContext(6, 4);
+  run_context.value_holder[3].Set(param.get(), nullptr);
+
+  StorageShape shape1({1, 2}, {1, 2});
+  StorageShape shape2({1, 2}, {1, 2});
+  StorageShape shape3({1, 2}, {1, 2});
+  StorageShape shape4({1, 2}, {1, 2});
+  run_context.value_holder[6].Set(const_cast<StorageShape *>(&shape1), nullptr);
+  run_context.value_holder[7].Set(const_cast<StorageShape *>(&shape2), nullptr);
+  run_context.value_holder[8].Set(const_cast<StorageShape *>(&shape3), nullptr);
+  run_context.value_holder[9].Set(const_cast<StorageShape *>(&shape4), nullptr);
+  ASSERT_EQ(BuildOpTilingOutputShape->run_func(run_context), ge::GRAPH_SUCCESS);
+  run_context.FreeValue(6);
+  run_context.FreeValue(7);
+  run_context.FreeValue(8);
+  run_context.FreeValue(9);
+}
+TEST_F(TilingUT, FallibleTiling_ReturnSuccess_WhenTilingFuncFailed) {
+  auto context_holder =
+      KernelRunContextFaker().KernelIONum(1, TilingContext::kOutputNum + 1).Inputs({(void *)FailedTilingFunc}).Build();
+  auto context = context_holder.GetContext<KernelContext>();
+  ASSERT_EQ(kernel::FallibleTiling(context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(*context->GetOutputPointer<uint32_t>(TilingContext::kOutputNum), 1U);
+}
+TEST_F(TilingUT, FallibleTiling_ReturnSuccess_WhenTilingFuncSuccess) {
+  auto context_holder =
+      KernelRunContextFaker().KernelIONum(1, TilingContext::kOutputNum + 1).Inputs({(void *)SuccessTilingFunc}).Build();
+  auto context = context_holder.GetContext<KernelContext>();
+  ASSERT_EQ(kernel::FallibleTiling(context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(*context->GetOutputPointer<uint32_t>(TilingContext::kOutputNum), 0U);
+}
+TEST_F(TilingUT, FallibleTiling_Failed_WhenInputNumWrong) {
+  auto context_holder =
+      KernelRunContextFaker().KernelIONum(1, TilingContext::kOutputNum).Inputs({(void *)SuccessTilingFunc}).Build();
+  auto context = context_holder.GetContext<KernelContext>();
+  ASSERT_NE(kernel::FallibleTiling(context), ge::GRAPH_SUCCESS);
+}
+TEST_F(TilingUT, Workspace_AlignTo512_Tiling) {
+  auto workspace_holder = ContinuousVector::Create<size_t>(16);
+  auto workspace = reinterpret_cast<TypedContinuousVector<size_t> *>(workspace_holder.get());
+  auto context_holder = TilingContextFaker()
+                            .NodeIoNum(1, 1)
+                            .TilingFunc(SuccessTilingFuncWithWorkspace)
+                            .Workspace(reinterpret_cast<ContinuousVector *>(workspace))
+                            .Build();
+  auto context = context_holder.GetContext<KernelContext>();
+  ASSERT_EQ(kernel::Tiling(context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(workspace->GetSize(), 3U);
+  EXPECT_EQ(workspace->GetData()[0], 512U);
+  EXPECT_EQ(workspace->GetData()[1], 1024U);
+  EXPECT_EQ(workspace->GetData()[2], 512U);
+}
+
+TEST_F(TilingUT, TilingAppendWorkspace_succ) {
+  auto tiling_ws = ContinuousVector::Create<int64_t>(2);
+  auto tiling_ws_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(tiling_ws.get());
+  tiling_ws_vc->SetSize(2);
+  *tiling_ws_vc->MutableData() = 1;
+  *(tiling_ws_vc->MutableData() + 1) = 2;
+  auto known_ws = ContinuousVector::Create<int64_t>(3);
+  auto known_ws_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(known_ws.get());
+  known_ws_vc->SetSize(3);
+  *known_ws_vc->MutableData() = 3;
+  *(known_ws_vc->MutableData() + 1) = 4;
+  *(known_ws_vc->MutableData() + 2) = 5;
+
+  auto run_context = BuildKernelRunContext(2, 1);
+  run_context.value_holder[0].Set((void *)tiling_ws.get(), nullptr);
+  run_context.value_holder[1].Set((void *)known_ws.get(), nullptr);
+  auto op_desc = std::make_shared<ge::OpDesc>("add", "Add");
+  ASSERT_NE(op_desc, nullptr);
+  op_desc->SetWorkspaceBytes({1, 2, 3});
+  ASSERT_EQ(KernelRegistry::GetInstance().FindKernelFuncs("TilingAppendWorkspace")
+                ->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
+  auto context = run_context.GetContext<KernelContext>();
+  EXPECT_EQ(kernel::TilingAppendWorkspace(context), ge::GRAPH_SUCCESS);
+  auto res = run_context.value_holder[2].GetPointer<TypedContinuousVector<int64_t>>();
+  EXPECT_EQ(res->GetSize(), 3);
+  EXPECT_EQ(res->MutableData()[0], 1);
+  EXPECT_EQ(res->MutableData()[1], 2);
+  EXPECT_EQ(res->MutableData()[2], 5);
+}
+
+TEST_F(TilingUT, TilingMemCheck_succ) {
+  // tiling data
+  auto param = gert::TilingData::CreateCap(2048);
+  gert::StorageShape in_shape = {{1, 16, 256}, {1, 16, 256}};
+  gert::StorageShape out_shape = {{1, 16, 256}, {1, 16, 1, 16, 16}};
+  auto tiling_ws = ContinuousVector::Create<int64_t>(2);
+  auto tiling_ws_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(tiling_ws.get());
+  tiling_ws_vc->SetSize(2);
+  *tiling_ws_vc->MutableData() = 1;
+  *(tiling_ws_vc->MutableData() + 1) = 2;
+  int64_t ori_param_size = 20;
+  auto in_args_sizes = ContinuousVector::Create<int64_t>(1);
+  auto in_args_sizes_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(in_args_sizes.get());
+  in_args_sizes_vc->SetSize(1);
+  *in_args_sizes_vc->MutableData() = 0;
+  auto out_args_sizes = ContinuousVector::Create<int64_t>(1);
+  auto out_args_sizes_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(out_args_sizes.get());
+  out_args_sizes_vc->SetSize(1);
+  *out_args_sizes_vc->MutableData() = 0;
+  auto tmp_context_holder = KernelRunContextFaker()
+      .NodeIoNum(1, 1)
+      .IrInputNum(1)
+      .Inputs({&in_shape, &out_shape, param.get(), (void *)tiling_ws.get(), (void *)ori_param_size, (void *)in_args_sizes.get(), (void *)out_args_sizes.get()})
+      .Outputs({&out_shape})
+      .NodeInputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_ND)
+      .NodeOutputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ)
+      .Build();
+
+  auto context = tmp_context_holder.GetContext<KernelContext>();
+  const KernelRegistry::KernelFuncs *tiling_append_data =
+      KernelRegistry::GetInstance().FindKernelFuncs("TilingAppendMemCheck");
+  ASSERT_EQ(tiling_append_data->outputs_creator(nullptr, context), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(tiling_append_data->run_func(context), ge::GRAPH_SUCCESS);
+  auto tiling_data = reinterpret_cast<TilingData *>(param.get());
+  int64_t total_size = 2 * sizeof(int64_t) + 2 * sizeof(int64_t) + sizeof(int64_t) + ori_param_size;
+  EXPECT_EQ(tiling_data->GetDataSize(), total_size);
+  auto inner_data = (uint8_t *)tiling_data->GetData() + ori_param_size;
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data)), 8224);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + sizeof(int64_t)), 8224);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 2 * sizeof(int64_t)), 1);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 3 * sizeof(int64_t)), 2);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 4 * sizeof(int64_t)), 4 * sizeof(int64_t) + ori_param_size);
+}
+
+TEST_F(TilingUT, TilingMemCheck2_succ) {
+  // tiling data
+  dlog_setlevel(0, 0, 0);
+  auto param = gert::TilingData::CreateCap(2048);
+  gert::StorageShape in_shape = {{1, 16, 256}, {1, 16, 256}};
+  gert::StorageShape out_shape = {{1, 16, 256}, {1, 16, 1, 16, 16}};
+  auto tiling_ws = ContinuousVector::Create<int64_t>(2);
+  auto tiling_ws_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(tiling_ws.get());
+  tiling_ws_vc->SetSize(2);
+  *tiling_ws_vc->MutableData() = 1;
+  *(tiling_ws_vc->MutableData() + 1) = 2;
+  // input
+  auto input_args_sizes = ContinuousVector::Create<int64_t>(2);
+  auto input_args_sizes_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(input_args_sizes.get());
+  input_args_sizes_vc->SetSize(2);
+  *input_args_sizes_vc->MutableData() = 0;
+  *(input_args_sizes_vc->MutableData() + 1) = 4;
+  // output
+  auto output_args_sizes = ContinuousVector::Create<int64_t>(2);
+  auto output_args_sizes_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(output_args_sizes.get());
+  output_args_sizes_vc->SetSize(2);
+  *output_args_sizes_vc->MutableData() = 0;
+  *(output_args_sizes_vc->MutableData() + 1) = 8;
+  int64_t ori_param_size = 20;
+  auto tmp_context_holder = KernelRunContextFaker()
+      .NodeIoNum(2, 2)
+      .IrInputNum(2)
+      .Inputs({&in_shape, &in_shape, &out_shape, &out_shape,
+               param.get(),
+               (void *)tiling_ws.get(), (void *)ori_param_size, (void *)input_args_sizes.get(), (void *)output_args_sizes.get()})
+      .Outputs({&out_shape, &out_shape})
+      .NodeInputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_ND)
+      .NodeInputTd(1, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_ND)
+      .NodeOutputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ)
+      .NodeOutputTd(1, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ)
+      .Build();
+
+  auto context = tmp_context_holder.GetContext<KernelContext>();
+  const KernelRegistry::KernelFuncs *tiling_append_data =
+      KernelRegistry::GetInstance().FindKernelFuncs("TilingAppendMemCheck");
+  ASSERT_EQ(tiling_append_data->outputs_creator(nullptr, context), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(tiling_append_data->run_func(context), ge::GRAPH_SUCCESS);
+  auto tiling_data = reinterpret_cast<TilingData *>(param.get());
+  int64_t total_size = 4 * sizeof(int64_t) + 2 * sizeof(int64_t) + sizeof(int64_t) + ori_param_size;
+  EXPECT_EQ(tiling_data->GetDataSize(), total_size);
+  auto inner_data = (uint8_t *)tiling_data->GetData() + ori_param_size;
+  // 1*16*256*2(DT_FLOAT16) + 32
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data)), 8224);
+  // input_args_sizes_vc[1] = 4
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + sizeof(int64_t)), 4);
+  // 1*16*256*2(DT_FLOAT16) + 32
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 2 * sizeof(int64_t)), 8224);
+  // output_args_sizes_vc[1] = 8
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 3 * sizeof(int64_t)), 8);
+  // tiling_ws_vc[0] = 1  tiling_ws_vc[1] = 2
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 4 * sizeof(int64_t)), 1);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 5 * sizeof(int64_t)), 2);
+  // input*2 output*2 workspace*2 ori_param_size
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 6 * sizeof(int64_t)), 6 * sizeof(int64_t) + ori_param_size);
+  dlog_setlevel(3, 3, 3);
+}
+
+TEST_F(TilingUT, TilingMemCheck_succ_aligned) {
+  // tiling data
+  auto param = gert::TilingData::CreateCap(2048);
+  auto temp_tiling_data = reinterpret_cast<TilingData *>(param.get());
+  int32_t tiling_data_num = 3;
+  temp_tiling_data->Append(tiling_data_num);
+
+  gert::StorageShape in_shape = {{1, 16, 256}, {1, 16, 256}};
+  gert::StorageShape out_shape = {{1, 16, 256}, {1, 16, 1, 16, 16}};
+  auto tiling_ws = ContinuousVector::Create<int64_t>(2);
+  auto tiling_ws_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(tiling_ws.get());
+  tiling_ws_vc->SetSize(2);
+  *tiling_ws_vc->MutableData() = 1;
+  *(tiling_ws_vc->MutableData() + 1) = 2;
+  int64_t ori_param_size = 0;
+  auto in_args_sizes = ContinuousVector::Create<int64_t>(1);
+  auto in_args_sizes_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(in_args_sizes.get());
+  in_args_sizes_vc->SetSize(1);
+  *in_args_sizes_vc->MutableData() = 0;
+  auto out_args_sizes = ContinuousVector::Create<int64_t>(1);
+  auto out_args_sizes_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(out_args_sizes.get());
+  out_args_sizes_vc->SetSize(1);
+  *out_args_sizes_vc->MutableData() = 0;
+  auto tmp_context_holder = KernelRunContextFaker()
+      .NodeIoNum(1, 1)
+      .IrInputNum(1)
+      .Inputs({&in_shape, &out_shape, param.get(), (void *)tiling_ws.get(), (void *)ori_param_size, (void *)in_args_sizes.get(), (void *)out_args_sizes.get()})
+      .Outputs({&out_shape})
+      .NodeInputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_ND)
+      .NodeOutputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ)
+      .Build();
+
+  auto context = tmp_context_holder.GetContext<KernelContext>();
+  const KernelRegistry::KernelFuncs *tiling_append_data =
+      KernelRegistry::GetInstance().FindKernelFuncs("TilingAppendMemCheck");
+  ASSERT_EQ(tiling_append_data->outputs_creator(nullptr, context), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(tiling_append_data->run_func(context), ge::GRAPH_SUCCESS);
+  auto tiling_data = reinterpret_cast<TilingData *>(param.get());
+  int64_t total_size = 2 * sizeof(int64_t) + 2 * sizeof(int64_t) + sizeof(int64_t) + 8;
+  EXPECT_EQ(tiling_data->GetDataSize(), total_size);
+  auto inner_data = reinterpret_cast<int8_t *>(tiling_data->GetData()) + 8;
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data)), 8224);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + sizeof(int64_t)), 8224);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 2 * sizeof(int64_t)), 1);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 3 * sizeof(int64_t)), 2);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 4 * sizeof(int64_t)), 4 * sizeof(int64_t) + 8);
+}
+}  // namespace gert

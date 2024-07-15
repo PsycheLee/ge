@@ -1,0 +1,1853 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include <gtest/gtest.h>
+#include <gmock/gmock.h>
+
+#include "runtime/rt.h"
+#include "framework/executor/ge_executor.h"
+#include "framework/generator/ge_generator.h"
+#include "ge_graph_dsl/graph_dsl.h"
+#include "ge_graph_dsl/assert/graph_assert.h"
+#include "single_op/single_op.h"
+#include "single_op/single_op_manager.h"
+#include "utils/model_data_builder.h"
+#include "single_op/task/build_task_utils.h"
+#include "single_op/task/tbe_task_builder.h"
+#include "utils/tensor_descs.h"
+#include "utils/data_buffers.h"
+#include "register/op_tiling_registry.h"
+#include "graph/debug/ge_attr_define.h"
+#include "hybrid/node_executor/aicore/aicore_node_executor.h"
+#include "hybrid/node_executor/ge_local/ge_local_node_executor.h"
+#include "graph/manager/mem_manager.h"
+#include "utils/bench_env.h"
+#include "utils/graph_factory.h"
+#include "hybrid/model/hybrid_model_builder.h"
+#include "ge_running_env/fake_ops_kernel_builder.h"
+#include "ge_running_env/ge_running_env_faker.h"
+#include "aicpu/common/aicpu_task_struct.h"
+#include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
+#include "ge/ge_ir_build.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/utils/graph_utils_ex.h"
+#include "graph/utils/attr_utils.h"
+#include "graph/tuning_utils.h"
+#include "inc/model_data_info.h"
+#include "base/common/helper/model_parser_base.h"
+#include "framework/common/helper/model_helper.h"
+#include "common/share_graph.h"
+#include "graph/ge_global_options.h"
+#include "common/helper/offline_model_config_parser.h"
+#include "tests/depends/mmpa/src/mmpa_stub.h"
+#include "faker/space_registry_faker.h"
+#include "external/ge/ge_api.h"
+#include "init_ge.h"
+#include "graph/preprocess/hccl_offline_option_builder.h"
+
+namespace ge {
+namespace {
+constexpr const char *kFormatTime = "[2023-08-08-20:08:00.001.001]";
+constexpr const char *kPlatformIrrelevant =
+    "This model is irrelevant to the host platform, parameters about host os and host cpu are ignored.";
+}  // namespace
+class GeIrBuildTest : public testing::Test {
+ protected:
+  void SetUp() {}
+  void TearDown() {
+    GeRunningEnvFaker env;
+    env.InstallDefault();
+  }
+};
+
+TEST_F(GeIrBuildTest, TestBuildModel) {
+  BenchEnv::Init();
+  std::map<AscendString, AscendString> init_options;
+  init_options.emplace(ge::OPTION_EXEC_HCCL_FLAG, "0");
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  std::map<AscendString, AscendString> init_options1;
+  init_options1.emplace("ge.autoTuneMode", "RA");
+  EXPECT_NE(aclgrphBuildInitialize(init_options1), SUCCESS);
+
+  setenv("ASCEND_OPP_PATH", "./", 0);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<AscendString, AscendString> build_options;
+  build_options.emplace(ge::ir_option::INPUT_FORMAT, "NCHW");
+  ModelBufferData model_buffer_data{};
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  std::string output_file = "saved_model.om";
+  EXPECT_EQ(aclgrphSaveModel(output_file, model_buffer_data), SUCCESS);
+  EXPECT_EQ(aclgrphSaveModel(output_file.c_str(), model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelFailWtihL1OptimizeInVirtual) {
+  BenchEnv::Init();
+  std::map<AscendString, AscendString> init_options;
+  init_options.emplace(ge::OPTION_EXEC_HCCL_FLAG, "0");
+  init_options.emplace(ge::configure_option::VIRTUAL_TYPE, "1");
+  init_options.emplace(ge::configure_option::BUFFER_OPTIMIZE, "l1_optimize");
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  setenv("ASCEND_OPP_PATH", "./", 0);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  (void)AttrUtils::SetBool(GraphUtilsEx::GetComputeGraph(graph), ATTR_NAME_OFF_SUPERKERNEL_ATTR, false);
+  std::map<AscendString, AscendString> build_options;
+  build_options.emplace(ge::ir_option::INPUT_FORMAT, "NCHW");
+
+  ModelBufferData model_buffer_data{};
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), FAILED);
+  aclgrphBuildFinalize();
+}
+
+//TEST_F(GeIrBuildTest, TestInferShapePrepare) {
+//  auto graph = GraphFactory::SingeOpGraph2();
+//  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+//  EXPECT_TRUE(compute_graph != nullptr);
+//}
+
+namespace {
+  Graph BuildGraph1() {
+    auto sub_data_1 = OP_CFG(DATA).Attr("index", 0)
+                                  .TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 1, 1});
+    GeTensorDesc data_tensor_desc(GeShape({1, 1, 1, 1}), FORMAT_NCHW, DT_FLOAT);
+    std::vector<float32_t> data_value_vec1(1 * 1 * 1 * 1, 1);
+    GeTensorPtr data_tensor1 = make_shared<GeTensor>(data_tensor_desc, (uint8_t *)data_value_vec1.data(),
+                                                     1 * 1 * 1 * 1 * sizeof(DT_FLOAT));
+    auto const1 = OP_CFG(CONSTANT).Weight(data_tensor1);
+    auto sub_add = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 1, 1});
+    auto sub_net_output = OP_CFG(NETOUTPUT).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 1, 1});
+    DEF_GRAPH(g1) {
+      CHAIN(NODE("sub_data_1", sub_data_1)->EDGE(0, 0)->NODE("sub_add", sub_add));
+      CHAIN(NODE("const1", const1)->EDGE(0, 1)->NODE("sub_add", sub_add));
+      CHAIN(NODE("sub_add", sub_add)->EDGE(0, 0)->NODE("sub_net_output", sub_net_output));
+    };
+    return ToGeGraph(g1);
+  }
+  Graph BuildGraph2() {
+    auto sub_data_1 = OP_CFG(DATA).Attr("index", 0)
+                                  .TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 1, 1});
+    GeTensorDesc data_tensor_desc(GeShape({1, 1, 1, 1}), FORMAT_NCHW, DT_FLOAT);
+    std::vector<float32_t> data_value_vec1(1 * 1 * 1 * 1, 1);
+    GeTensorPtr data_tensor1 = make_shared<GeTensor>(data_tensor_desc, (uint8_t *)data_value_vec1.data(),
+                                                     1 * 1 * 1 * 1 * sizeof(DT_FLOAT));
+    auto const1 = OP_CFG(CONSTANT).Weight(data_tensor1);
+    auto sub_add = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 1, 1});
+    auto sub_net_output = OP_CFG(NETOUTPUT).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 1, 1});
+    DEF_GRAPH(g2) {
+      CHAIN(NODE("sub_data_1", sub_data_1)->EDGE(0, 0)->NODE("sub_add", sub_add));
+      CHAIN(NODE("const1", const1)->EDGE(0, 1)->NODE("sub_add", sub_add));
+      CHAIN(NODE("sub_add", sub_add)->EDGE(0, 0)->NODE("sub_net_output", sub_net_output));
+    };
+    return ToGeGraph(g2);
+  }
+const std::string tp_relation_str = R"({
+  "deploy_config" :[
+    {
+      "submodel_name":"g1",
+      "deploy_device_id_list":"0:0:0"
+    },
+    {
+      "submodel_name":"g2",
+      "deploy_device_id_list":"0:0:-1"
+    }
+  ],
+  "model_name_to_instance_id":[
+    {
+      "submodel_name":"g1",
+      "model_instance_id":0
+    },
+    {
+      "submodel_name":"g2",
+      "model_instance_id":1
+    }
+  ],
+  "comm_group":[{
+    "group_name":"tp_group_name_0",
+    "group_rank_list":"[0,1]"
+  }],
+  "rank_table":[
+  {
+    "rank_id":0,
+    "model_instance_id":0
+  },
+  {
+    "rank_id":1,
+    "model_instance_id":1
+  }
+  ]
+}
+)";
+const std::string tp_relation_str_err1 = R"({
+  "deploy_config" :[
+    {
+      "submodel_name":"g1",
+      "deploy_device_id_list":"0:0:0"
+    },
+    {
+      "submodel_name":"g2",
+      "deploy_device_id_list":"0:0:-1"
+    }
+  ],
+  "model_name_to_instance_id":[
+    {
+      "submodel_name":"g1",
+      "model_instance_id":0
+    },
+    {
+      "submodel_name":"g2",
+      "model_instance_id":1
+    }
+  ],
+  "comm_group":[{
+    "group_name":"tp_group_name_0",
+    "group_rank_list":"[0,aa]"
+  }],
+  "rank_table":[
+  {
+    "rank_id":0,
+    "model_instance_id":0
+  },
+  {
+    "rank_id":0,
+    "model_instance_id":1
+  }
+  ]
+}
+)";
+
+const std::string tp_relation_str_err2 = R"({
+  "deploy_config" :[
+    {
+      "submodel_name":"g1",
+      "deploy_device_id_list":"0:0:0"
+    },
+    {
+      "submodel_name":"g2",
+      "deploy_device_id_list":"0:0:-1"
+    }
+  ],
+  "model_name_to_instance_id":[
+    {
+      "submodel_name":"g1",
+      "model_instance_id":0
+    },
+    {
+      "submodel_name":"g2",
+      "model_instance_id":1
+    }
+  ],
+  "comm_group":[{
+    "group_name":"tp_group_name_0",
+    "group_rank_list":"[0,999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999]"
+  }],
+  "rank_table":[
+  {
+    "rank_id":0,
+    "model_instance_id":0
+  },
+  {
+    "rank_id":0,
+    "model_instance_id":1
+  }
+  ]
+}
+)";
+
+const std::string tp_relation_str_err3 = R"({
+  "deploy_config" :[
+    {
+      "submodel_name":"g1",
+      "deploy_device_id_list":"0:0:0"
+    },
+    {
+      "submodel_name":"g2",
+      "deploy_device_id_list":"0:0:-1"
+    }
+  ],
+  "model_name_to_instance_id":[
+    {
+      "submodel_name":"g1",
+      "model_instance_id":0
+    },
+    {
+      "submodel_name":"g2",
+      "model_instance_id":1
+    }
+  ],
+  "comm_group":[{
+    "group_name":"tp_group_name_0",
+    "group_rank_list":"[0,1,]"
+  }],
+  "rank_table":[
+  {
+    "rank_id":0,
+    "model_instance_id":0
+  },
+  {
+    "rank_id":0,
+    "model_instance_id":1
+  }
+  ]
+}
+)";
+const std::string kTpRelation = "./relation.json";
+const std::string pp_relation_str = R"({
+  "deploy_config" :[
+    {
+      "submodel_name":"g1",
+      "deploy_device_id_list":"0:0:0"
+    },
+    {
+      "submodel_name":"g2",
+      "deploy_device_id_list":"0:0:1"
+    }
+  ],
+  "model_name_to_instance_id":[
+    {
+      "submodel_name":"g1",
+      "model_instance_id":0
+    },
+    {
+      "submodel_name":"g2",
+      "model_instance_id":1
+    }
+  ],
+  "model_relation":[
+    {
+      "edge_type":"flow",
+      "edge_src":"-1:0",
+      "edge_dst":"0:0",
+      "attrs":{}
+    },
+    {
+      "edge_type":"flow",
+      "edge_src":"0:0",
+      "edge_dst":"1:0",
+      "attrs":{}
+    },
+    {
+      "edge_type":"flow",
+      "edge_src":"1:0",
+      "edge_dst":"-1:0",
+      "attrs":{}
+    }
+  ]
+}
+)";
+const std::string kPpRelation = "./relation.json";
+
+const std::string kNumaCfg = R"({
+    "cluster":[
+      {
+        "cluster_nodes" : [
+          {
+            "node_id" : 0,
+            "node_type" : "ATLAS800",
+            "ipaddr" : "127.0.0.1",
+            "port" : 2509,
+            "is_local" : true,
+            "item_list" : [
+              {
+                "item_id" : 0,
+                "device_id" : 0
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "item_def":[
+      {
+        "item_type":"ITEM_TYPE",
+        "device_list":[
+          {
+            "device_id":0
+          },
+          {
+            "device_id":1
+          }
+        ]
+      }
+    ]
+})";
+const std::string kNumaStr = "./numa_cfg.json";
+}
+
+TEST_F(GeIrBuildTest, test_build_and_save_flow_model) {
+  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  GE_MAKE_GUARD(recover_context_cfg, [&](){
+    auto &global_options_mutex = GetGlobalOptionsMutex();
+    const std::lock_guard<std::mutex> lock(global_options_mutex);
+    auto &global_options = GetMutableGlobalOptions();
+    global_options.erase("ge.distributed_cluster_build");
+    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
+    OfflineModelConfigParser::Instance().Reset();
+  });
+  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
+    GetThreadLocalContext().SetGraphOption(graph_options);
+  });
+  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
+    GetThreadLocalContext().SetSessionOption(sess_options);
+  });
+  GE_MAKE_GUARD(recover_global_cfg, [&global_options](){
+    GetThreadLocalContext().SetGlobalOption(global_options);
+  });
+  BenchEnv::Init();
+  std::ofstream tp_json(kTpRelation.c_str());
+  tp_json << tp_relation_str;
+  tp_json.close();
+  std::ofstream tp_json_numa(kNumaStr.c_str());
+  tp_json_numa << kNumaCfg;
+  tp_json_numa.close();
+  std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  init_options["ge.cluster_config"] = "./numa_cfg.json";
+  init_options["ge.socVersion"] = "Ascend910";
+  aclgrphBuildInitialize(init_options);
+  const auto graph1 = BuildGraph1();
+  const auto graph2 = BuildGraph2();
+  std::map<AscendString, AscendString> build_options;
+  build_options["ge.distributed_cluster_build"] = "1";
+  build_options["ge.offline_model_relation"] = "./relation.json";
+  ModelBufferData model_buffer_data{};
+  EXPECT_EQ(aclgrphBuildModel({graph1, graph2}, build_options, model_buffer_data), SUCCESS);
+  OfflineModelConfigParser::Instance().Reset();
+  std::string output_file = "saved_model.om";
+  std::string group_name_info;
+  (void)ge::GetThreadLocalContext().GetOption(OPTION_EXEC_HCOM_GROUPLIST, group_name_info);
+  EXPECT_TRUE(group_name_info.find("tp_group_name_0") != std::string::npos);
+  EXPECT_EQ(aclgrphSaveModel(output_file, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+  remove(kTpRelation.c_str());
+  remove(kNumaStr.c_str());
+  OfflineModelConfigParser::Instance().Reset();
+}
+
+TEST_F(GeIrBuildTest, test_build_flowmodel_failed_error_hcom) {
+  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  GE_MAKE_GUARD(recover_context_cfg, [&](){
+    auto &global_options_mutex = GetGlobalOptionsMutex();
+    const std::lock_guard<std::mutex> lock(global_options_mutex);
+    auto &global_options = GetMutableGlobalOptions();
+    global_options.erase("ge.distributed_cluster_build");
+    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
+    OfflineModelConfigParser::Instance().Reset();
+  });
+  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
+    GetThreadLocalContext().SetGraphOption(graph_options);
+  });
+  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
+    GetThreadLocalContext().SetSessionOption(sess_options);
+  });
+  GE_MAKE_GUARD(recover_global_cfg, [&global_options](){
+    GetThreadLocalContext().SetGlobalOption(global_options);
+  });
+  BenchEnv::Init();
+  std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  aclgrphBuildInitialize(init_options);
+  const auto graph1 = BuildGraph1();
+  const auto graph2 = BuildGraph2();
+  std::map<AscendString, AscendString> build_options;
+  std::ofstream tp_json(kTpRelation.c_str());
+  tp_json << tp_relation_str_err1;
+  tp_json.close();
+  build_options["ge.distributed_cluster_build"] = "1";
+  build_options["ge.offline_model_relation"] = "./relation.json";
+  ModelBufferData model_buffer_data{};
+  EXPECT_EQ(aclgrphBuildModel({graph1, graph2}, build_options, model_buffer_data), FAILED);
+  OfflineModelConfigParser::Instance().Reset();
+  remove(kTpRelation.c_str());
+
+  std::ofstream tp_json1(kTpRelation.c_str());
+  tp_json1 << tp_relation_str_err2;
+  tp_json1.close();
+  EXPECT_EQ(aclgrphBuildModel({graph1, graph2}, build_options, model_buffer_data), FAILED);
+  OfflineModelConfigParser::Instance().Reset();
+  remove(kTpRelation.c_str());
+
+  std::ofstream tp_json2(kTpRelation.c_str());
+  tp_json2 << tp_relation_str_err3;
+  tp_json2.close();
+  EXPECT_EQ(aclgrphBuildModel({graph1, graph2}, build_options, model_buffer_data), FAILED);
+  OfflineModelConfigParser::Instance().Reset();
+  remove(kTpRelation.c_str());
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, test_build_and_save_flow_model_pp) {
+  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  GE_MAKE_GUARD(recover_context_cfg, [&](){
+    auto &global_options_mutex = GetGlobalOptionsMutex();
+    const std::lock_guard<std::mutex> lock(global_options_mutex);
+    auto &global_options = GetMutableGlobalOptions();
+    global_options.erase("ge.distributed_cluster_build");
+    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
+    OfflineModelConfigParser::Instance().Reset();
+  });
+  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
+    GetThreadLocalContext().SetGraphOption(graph_options);
+  });
+  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
+    GetThreadLocalContext().SetSessionOption(sess_options);
+  });
+  GE_MAKE_GUARD(recover_global_cfg, [&global_options](){
+    GetThreadLocalContext().SetGlobalOption(global_options);
+  });
+  BenchEnv::Init();
+  std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  aclgrphBuildInitialize(init_options);
+  const auto graph1 = BuildGraph1();
+  const auto graph2 = BuildGraph2();
+  std::map<string, string> build_options{};
+  std::ofstream pp_json(kPpRelation.c_str());
+  pp_json << pp_relation_str;
+  pp_json.close();
+  build_options["ge.distributed_cluster_build"] = "1";
+  build_options["ge.offline_model_relation"] = "./relation.json";
+  ModelBufferData model_buffer_data{};
+  EXPECT_EQ(aclgrphBuildModel({graph1, graph2}, build_options, model_buffer_data), SUCCESS);
+  OfflineModelConfigParser::Instance().Reset();
+  aclgrphBuildFinalize();
+  remove(kPpRelation.c_str());
+  OfflineModelConfigParser::Instance().Reset();
+}
+
+TEST_F(GeIrBuildTest, TestGenerateForOp) {
+  BenchEnv::Init();
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  Graph graph;
+  Shape shape({1, 16});
+  TensorDesc input_tensor_desc(shape);
+  input_tensor_desc.SetConstData(MakeUnique<uint8_t[]>(64), 64);
+  TensorDesc output_tensor_desc(shape);
+  EXPECT_EQ(aclgrphGenerateForOp(NEG, {input_tensor_desc}, {output_tensor_desc},  graph), SUCCESS);
+}
+
+TEST_F(GeIrBuildTest, TestGenerateFromJsonForOp) {
+  BenchEnv::Init();
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  ge::AscendString json("st_run_data/json/single_op/add_op.json");
+  std::vector<Graph> graphs;
+  auto ret = aclgrphGenerateForOp(json, graphs);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  EXPECT_EQ(graphs.size(), 8);
+}
+
+TEST_F(GeIrBuildTest, TestBuildOptions) {
+  std::map<std::string, std::string> init_options;
+
+  init_options[ge::ir_option::SPARSITY] = "1";
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  init_options[ge::ir_option::ALLOW_HF32] = "true";
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+  init_options[ge::ir_option::ALLOW_HF32] = "1";
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), GRAPH_PARAM_INVALID);
+
+  init_options[ge::ir_option::ENABLE_COMPRESS_WEIGHT] = "true";
+  init_options[ge::ir_option::COMPRESS_WEIGHT_CONF] = "./";
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), GRAPH_PARAM_INVALID);
+
+  init_options[ge::ir_option::ENABLE_COMPRESS_WEIGHT] = "yes";
+  init_options[ge::ir_option::COMPRESS_WEIGHT_CONF] = "./";
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), GRAPH_PARAM_INVALID);
+
+  init_options.clear();
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), GRAPH_SUCCESS);
+
+  init_options["ge.optionInvalid"] = "invalid";
+  aclgrphBuildInitialize(init_options);
+
+}
+
+TEST_F(GeIrBuildTest, TestDumpGraph) {
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::string file_path = "dump.bin";
+  aclgrphDumpGraph(graph, file_path.c_str(), file_path.length());
+}
+
+TEST_F(GeIrBuildTest, TestSetOpAttr) {
+  auto graph = GraphFactory::SingeOpGraph2();
+
+  // error attr type
+  EXPECT_EQ(aclgrphSetOpAttr(graph, aclgrphAttrType(-1), "./"), GRAPH_FAILED);
+  // empty config
+  EXPECT_EQ(aclgrphSetOpAttr(graph, ATTR_TYPE_KEEP_DTYPE, nullptr), GRAPH_SUCCESS);
+
+  // TODO config file
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithShapeRange) {
+  std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape", "1,1,-1,-1"}
+  };
+  ModelBufferData model_buffer_data{};
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), GRAPH_FAILED);
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, -1);
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), GRAPH_FAILED);
+
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  AttrUtils::SetInt(op_desc, "_static_to_dynamic_softsync_op", true);
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  std::string output_file = "saved_model";
+  EXPECT_EQ(aclgrphSaveModel(output_file, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithShapeRangeInvalidInput) {
+  std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape", "data,1,1,-1,-1"}
+  };
+  ModelBufferData model_buffer_data{};
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, -1);
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  AttrUtils::SetInt(op_desc, "_static_to_dynamic_softsync_op", true);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithNamedShapeRangeDynamic) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  std::string range_str = data_node->GetName() + ":1,1,222~226,-1";
+  std::map<string, string> build_options = {
+      {ge::ir_option::INPUT_SHAPE, range_str}
+  };
+
+  ModelBufferData model_buffer_data{};
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithNamedShapeRangeDynamic_InvalidInputShape) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  std::string range_str = data_node->GetName() + ":1,1,222~226,-1";
+  std::map<string, string> build_options = {
+      {ge::ir_option::INPUT_SHAPE, range_str},
+      {"ge.dynamicBatchSize", "1,1,225,8"}
+  };
+
+  ModelBufferData model_buffer_data{};
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithShapeRange_invalid_param1) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape_range", "[1~-1, 1, -1, -1]"}
+  };
+  ModelBufferData model_buffer_data{};
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), GRAPH_FAILED);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithShapeRange_invalid_param2) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape_range", "[1~2~3, 1, -1, -1]"}
+  };
+  ModelBufferData model_buffer_data{};
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), GRAPH_FAILED);
+
+  std::map<string, string> build_options1 = {{"ge.autoTuneMode", "RA"}};
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options1, model_buffer_data), GRAPH_FAILED);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithShapeRange_invalid_param3) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape_range", "[1]"}
+  };
+  ModelBufferData model_buffer_data{};
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), GRAPH_FAILED);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithNamedShapeRange) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  std::string range_str = data_node->GetName() + ":[1, 1, -1, -1]";
+  string input_shape_str = data_node->GetName() + ":1,1,244,244";
+  std::map<string, string> build_options = {
+      {ge::ir_option::INPUT_SHAPE_RANGE, range_str},
+      {ge::ir_option::INPUT_SHAPE, input_shape_str}
+  };
+
+  ModelBufferData model_buffer_data{};
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestGetIRVersion) {
+  int32_t major_version = 0;
+  int32_t minor_version = 0;
+  int32_t patch_version = 0;
+  EXPECT_EQ(aclgrphGetIRVersion(&major_version, &minor_version, &patch_version), SUCCESS);
+}
+
+TEST_F(GeIrBuildTest, TestBuildModel_buffer_optimize_invalid) {
+  std::map<AscendString, AscendString> init_options = {
+      {ge::ir_option::BUFFER_OPTIMIZE, "invalid"}
+  };
+  EXPECT_NE(aclgrphBuildInitialize(init_options), SUCCESS);
+}
+
+// TEST_F(GeIrBuildTest, TestBuildModel_insert_op_invalid) {
+//   std::map<AscendString, AscendString> init_options = {
+//       {ge::ir_option::INSERT_OP_FILE, "invalid"}
+//   };
+//   EXPECT_NE(aclgrphBuildInitialize(init_options), SUCCESS);
+// }
+
+TEST_F(GeIrBuildTest, TestBuildModel_reuse_memory_invalid) {
+  std::map<AscendString, AscendString> init_options = {
+      {ge::ir_option::EXEC_DISABLE_REUSED_MEMORY, "invalid"}
+  };
+  EXPECT_NE(aclgrphBuildInitialize(init_options), SUCCESS);
+}
+
+TEST_F(GeIrBuildTest, TestBuildModel_single_stream_invalid) {
+  std::map<AscendString, AscendString> init_options = {
+      {ge::ir_option::ENABLE_SINGLE_STREAM, "invalid"}
+  };
+  EXPECT_NE(aclgrphBuildInitialize(init_options), SUCCESS);
+}
+
+TEST_F(GeIrBuildTest, TestBuildModel_ac_parallel_enable_invalid) {
+  std::map<AscendString, AscendString> init_options = {
+      {ge::ir_option::AC_PARALLEL_ENABLE, "invalid"}
+  };
+  EXPECT_NE(aclgrphBuildInitialize(init_options), SUCCESS);
+}
+
+TEST_F(GeIrBuildTest, TestBuildModel_tiling_schedule_optimize_invalid) {
+  std::map<AscendString, AscendString> init_options = {
+      {ge::ir_option::TILING_SCHEDULE_OPTIMIZE, "invalid"}
+  };
+  EXPECT_NE(aclgrphBuildInitialize(init_options), SUCCESS);
+}
+
+TEST_F(GeIrBuildTest, TestBuildModel_quant_dumpable_invalid) {
+  std::map<AscendString, AscendString> init_options = {
+      {ge::ir_option::QUANT_DUMPABLE, "invalid"}
+  };
+  EXPECT_NE(aclgrphBuildInitialize(init_options), SUCCESS);
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithDynamicBatch) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape", "data1:-1,3,16,16"},
+      {"ge.dynamicBatchSize", "1,2,4,8,"}
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithDynamicBatch_invalid1) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"ge.dynamicBatchSize", "1,2,4,8"}
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithDynamicBatch_invalid2) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape", "data1:1,3,16,16"},
+      {"ge.dynamicBatchSize", "1,2,4,8"}
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithDynamicBatch_invalid3) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape", "data1:1,3,16,16"},
+      {"ge.dynamicBatchSize", "a,2,4,8"}
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithInvalidDynamicBatch_Fail) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape", "data1:-1,3,16,16"},
+      {"ge.dynamicBatchSize", "a,2,4,8"}
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+/*
+ * -------------------------------------------------
+ *             data
+ *              |
+ *            netouput
+ * ------------------------------------------------
+ * 测试步骤
+ * 1.构造单个计算图1，data和netputput直连
+ * 2.ir接口初始化及编译图
+ * 预期结果
+ * 1.图1·编译成功，PreRunAfterOptimize2后图内有三个节点（data/memcpy/netoutput）
+ */
+TEST_F(GeIrBuildTest, TestBuildModelDataToNetoutput) {
+  // 设置环境变量
+  const char_t * const kEnvValue = "SET_CAPA_VALUE";
+  char_t npu_collect_path[MMPA_MAX_PATH] = {};
+  mmRealPath(".", &npu_collect_path[0U], MMPA_MAX_PATH);
+  const std::string fail_collect_path = (std::string(&npu_collect_path[0U]) + "/mock_fail");
+  mmSetEnv(kEnvValue, fail_collect_path.c_str(), 1);
+
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::GraphDataToNetoutput();
+  std::map<string, string> build_options = {};
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  DUMP_GRAPH_WHEN("PreRunAfterOptimize2")
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+  mmSetEnv(kEnvValue, "", 1);
+
+  CHECK_GRAPH(PreRunAfterOptimize2) {
+    EXPECT_EQ(graph->GetDirectNodesSize(), 3);
+  };
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithDynamicImage) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape", "data1:1,3,-1,-1"},
+      {ge::ir_option::INPUT_FORMAT, "NCHW"},
+      {"ge.dynamicImageSize", "16,16;32,32"}
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithDynamicImage_invalid1) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape", "data1:1,3,-1,-1"},
+      {"ge.dynamicImageSize", "16,16;32,32"}
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithDynamicImage_invalid2) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape", "data1:1,3,-1,-1, 1"},
+      {ge::ir_option::INPUT_FORMAT, "NCHW"},
+      {"ge.dynamicImageSize", "16,16;32,32"}
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithDynamicImage_invalid3) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape", "data1:1,3,16,16"},
+      {ge::ir_option::INPUT_FORMAT, "NCHW"},
+      {"ge.dynamicImageSize", "16,16;32,32"}
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithDynamicImage_invalid4) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape", "data1:1,3,-1,-1"},
+      {ge::ir_option::INPUT_FORMAT, "NCHW"},
+      {"ge.dynamicImageSize", "a,16;32,32"}
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithDynamicImage_invalid5) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape", "data1:1,3,-1,-1"},
+      {ge::ir_option::INPUT_FORMAT, "NCHW"},
+      {"ge.dynamicImageSize", "16,16,16;32,32"}
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape", "data1:1,-1,-1,-1"},
+      {ge::ir_option::INPUT_FORMAT, "ND"},
+      {"ge.dynamicDims", "3,16,16;3,32,32"}
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims_invalid1) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape", "data1:1,-1,-1,-1"},
+      {ge::ir_option::INPUT_FORMAT, "NCHW"},
+      {"ge.dynamicDims", "3,16,16;3,32,32"}
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims_invalid2) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape", "data1:1,-1,-1,-1,-1"},
+      {ge::ir_option::INPUT_FORMAT, "ND"},
+      {"ge.dynamicDims", "3,16,16;3,32,32"}
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims_invalid3) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape", "data1:1,3,16,16"},
+      {ge::ir_option::INPUT_FORMAT, "ND"},
+      {"ge.dynamicDims", "3,16,16;3,32,32"}
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims_invalid4) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape", "data1:1,-1,-1,-1"},
+      {ge::ir_option::INPUT_FORMAT, "ND"},
+      {"ge.dynamicDims", ""}
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims_invalid5) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape", "data1:1,-1,-1,-1"},
+      {ge::ir_option::INPUT_FORMAT, "ND"},
+      {"ge.dynamicDims", "3,16,16,16;3,32,32"}
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims_invalid6) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape", "data1:1,-1,-1,-1"},
+      {ge::ir_option::INPUT_FORMAT, "ND"},
+      {"ge.dynamicDims", "a,16,16;3,32,32"}
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithDynamicDims_invalid7) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {ge::ir_option::INPUT_FORMAT, "ND"},
+      {"ge.dynamicDims", "a,16,16;3,32,32"}
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithDynamic_multi_invalid) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape", "data1:1,3,16,16"},
+      {ge::ir_option::INPUT_FORMAT, "ND"},
+      {"ge.dynamicImageSize", "16,16;32,32"},
+      {"ge.dynamicDims", "a,16,16;3,32,32"}
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModel_input_format_invalid) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {ge::ir_option::INPUT_FORMAT, "NDND"},
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModel_build_mode_invalid) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {BUILD_MODE, "invalid"},
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModel_build_step_invalid) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {BUILD_STEP, "invalid"},
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModel_build_mode_lead_step) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {BUILD_MODE, BUILD_MODE_TUNING},
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModel_not_support_option) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"invalid", "invalid"},
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModel_shape_generalized_build_mode_invalid) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {ge::ir_option::SHAPE_GENERALIZED_BUILD_MODE, "invalid"},
+  };
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, test_build_and_save_big_model) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto sub_data_1 = OP_CFG(DATA).Attr("index", 0)
+                                .TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 512, 1024, 1024});
+  GeTensorDesc data_tensor_desc(GeShape({1, 512, 1024, 1024}), FORMAT_NCHW, DT_FLOAT);
+  std::vector<float32_t> data_value_vec1(1 * 512 * 1024 * 1024, 1);
+  GeTensorPtr data_tensor1 = make_shared<GeTensor>(data_tensor_desc, (uint8_t *)data_value_vec1.data(),
+                                                   1 * 512 * 1024 * 1024 * sizeof(DT_FLOAT));
+  auto const1 = OP_CFG(CONSTANT).Weight(data_tensor1);
+  auto sub_add = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 512, 1024, 1024});
+  auto sub_net_output = OP_CFG(NETOUTPUT).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 512, 1024, 1024});
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("sub_data_1", sub_data_1)->EDGE(0, 0)->NODE("sub_add", sub_add));
+    CHAIN(NODE("const1", const1)->EDGE(0, 1)->NODE("sub_add", sub_add));
+    CHAIN(NODE("sub_add", sub_add)->EDGE(0, 0)->NODE("sub_net_output", sub_net_output));
+  };
+
+  const auto graph = ToGeGraph(g1);
+  std::map<string, string> build_options{};
+  ModelBufferData model_buffer_data{};
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  std::string output_file = "saved_model.om";
+  EXPECT_EQ(aclgrphSaveModel(output_file, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, CheckPrecisionMode_FAILED_WhenValueIsInvalid) {
+  std::map<std::string, std::string> init_options;
+  init_options.insert(std::make_pair(ge::PRECISION_MODE, "invalid"));
+  EXPECT_NE(aclgrphBuildInitialize(init_options), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, CheckPrecisionModeV2_FAILED_WhenValueIsInvalid) {
+  std::map<std::string, std::string> init_options;
+  init_options.insert(std::make_pair(ge::PRECISION_MODE_V2, "invalid"));
+  EXPECT_NE(aclgrphBuildInitialize(init_options), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, evaluate_graph_mode) {
+  std::map<string, string> init_options;
+  init_options.emplace(VARIABLE_MEMORY_MAX_SIZE, std::to_string(1024UL * 1024UL * 1024UL));
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto sub_data_1 = OP_CFG(DATA).Attr("index", 0).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 512, 1024, 1024});
+  auto var = OP_CFG(VARIABLE).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 512, 1024, 1024 * 1024});
+  auto sub_add = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 512, 1024, 1024 * 1024});
+  auto sub_add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 512, 1024, 1024 * 1024});
+  auto sub_net_output = OP_CFG(NETOUTPUT).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 512, 1024, 1024});
+  DEF_GRAPH(g1) {
+      CHAIN(NODE("sub_data_1", sub_data_1)->EDGE(0, 0)->NODE("sub_add", sub_add));
+      CHAIN(NODE("var", var)->EDGE(0, 1)->NODE("sub_add", sub_add));
+      CHAIN(NODE("sub_add", sub_add)->EDGE(0, 0)->NODE("sub_add1", sub_add1));
+      CHAIN(NODE("var", var)->EDGE(0, 1)->NODE("sub_add1", sub_add1));
+      CHAIN(NODE("sub_add1", sub_add1)->EDGE(0, 0)->NODE("sub_net_output", sub_net_output));
+  };
+
+  const auto graph = ToGeGraph(g1);
+  std::map<string, string> build_options{};
+  build_options.emplace(EVALUATE_GRAPH_RESOURCE_MODE, "1");
+  ModelBufferData model_buffer_data{};
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, evaluate_graph_mode_simple) {
+  std::map<string, string> init_options;
+  init_options.emplace(VARIABLE_MEMORY_MAX_SIZE, std::to_string(1024UL * 1024UL * 1024UL));
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto sub_data_1 = OP_CFG(DATA).Attr("index", 0).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 512, 1024, 1024});
+  auto var = OP_CFG(VARIABLE).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 512, 1024, 1024 * 1024});
+  auto sub_add = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 512, 1024, 1024 * 1024});
+  auto sub_add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 512, 1024, 1024 * 1024});
+  auto sub_net_output = OP_CFG(NETOUTPUT).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 512, 1024, 1024});
+  DEF_GRAPH(g1) {
+      CHAIN(NODE("sub_data_1", sub_data_1)->EDGE(0, 0)->NODE("sub_add", sub_add));
+      CHAIN(NODE("var", var)->EDGE(0, 1)->NODE("sub_add", sub_add));
+      CHAIN(NODE("sub_add", sub_add)->EDGE(0, 0)->NODE("sub_add1", sub_add1));
+      CHAIN(NODE("var", var)->EDGE(0, 1)->NODE("sub_add1", sub_add1));
+      CHAIN(NODE("sub_add1", sub_add1)->EDGE(0, 0)->NODE("sub_net_output", sub_net_output));
+  };
+
+  const auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  std::map<string, string> options{};
+  ModelDataInfo model;
+  auto ret = EvaluateGraphResource(options, compute_graph, model);
+  EXPECT_EQ(ret, SUCCESS);
+  // FakeOpsKernelBuilder::CalcOpRunningParam size加上了padding，导致offset变化了
+  EXPECT_EQ(model.GetGraphMemorySize(), 4400193996288UL);
+  EXPECT_EQ(model.GetVarMemorySize(), 2199023257088UL);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithShapeRangeWithCpuAndOsEmpty) {
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape_range", "[1, 1, -1, -1]"}
+  };
+  ModelBufferData model_buffer_data{};
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), GRAPH_FAILED);
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, -1);
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), GRAPH_FAILED);
+
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  AttrUtils::SetInt(op_desc, "_static_to_dynamic_softsync_op", true);
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  std::string output_file = "saved_model";
+  EXPECT_EQ(aclgrphSaveModel(output_file, model_buffer_data), SUCCESS);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithShapeRangeWihtOutputFileNameTooLong) {
+  std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options = {
+      {"input_shape_range", "[1, 1, -1, -1]"}
+  };
+  ModelBufferData model_buffer_data{};
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), GRAPH_FAILED);
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, -1);
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), GRAPH_FAILED);
+
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  AttrUtils::SetInt(op_desc, "_static_to_dynamic_softsync_op", true);
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+
+  std::string output_file = "test12345678910_12345678910_12345678910_12345678910_12345678910_";
+  output_file.append("12345678910_12345678910_12345678910_12345678910_12345678910_");
+  output_file.append("12345678910_12345678910_12345678910_12345678910_12345678910_");
+  output_file.append("12345678910_12345678910_12345678910_12345678910_12345678910");
+
+  EXPECT_EQ(aclgrphSaveModel(output_file, model_buffer_data), PARAM_INVALID);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelWithShapeRangeWithCpuNotExist) {
+  std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "eule";
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), ge::GRAPH_PARAM_INVALID);
+
+  init_options[ge::OPTION_HOST_ENV_OS] = "windows";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86";
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), ge::GRAPH_PARAM_INVALID);
+
+  aclgrphBuildFinalize();
+}
+
+static Graph ConstructUbFusionGraph() {
+  DEF_GRAPH(fused_subgraph) {
+    auto data_0 = OP_CFG(DATA)
+        .InCnt(1)
+        .OutCnt(1)
+        .Attr(ATTR_NAME_PARENT_NODE_INDEX, 0)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {-1})
+        .Build("data_0");
+
+    auto conv2d = OP_CFG(CONV2D)
+        .InCnt(1)
+        .OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_INT32, {16})
+        .Build("conv2d");
+
+    auto ret_val = OP_CFG("_RetVal")
+        .InCnt(1)
+        .Attr(ATTR_NAME_PARENT_NODE_INDEX, 0)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {16})
+        .Build("ret_val");
+    CHAIN(NODE(data_0)->NODE(conv2d)->NODE(ret_val));
+  };
+
+  DEF_GRAPH(dynamic_graph) {
+    auto data = OP_CFG(DATA)
+        .InCnt(1)
+        .OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_INT32, {-1})
+        .Build("data");
+
+    auto fused_op = OP_CFG(MATMUL)
+        .InCnt(1)
+        .OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_INT32, {16})
+        .Build("fused_op");
+
+    auto net_output = OP_CFG(NETOUTPUT)
+        .InCnt(1)
+        .OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_INT32, {-1})
+        .Build("net_output");
+
+    CHAIN(NODE(data)->NODE(fused_op)->NODE(net_output));
+  };
+
+  auto org_graph = ToComputeGraph(fused_subgraph);
+  auto root_graph = ToComputeGraph(dynamic_graph);
+  auto fused_node = root_graph->FindNode("fused_op");
+  EXPECT_TRUE(fused_node != nullptr);
+  AttrUtils::SetGraph(fused_node->GetOpDesc(), "_original_fusion_graph", org_graph);
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
+  return graph;
+}
+/**
+ * 用例描述：so进om后，解除执行时原型依赖，图模式离线流程 + 加载符合预期（包含ub融合）
+ *
+ * 预置条件：
+ * 编译时注册部分算子原型
+ *
+ * 测试步骤：
+ * 1. 构造计算图，包含ub融合子图
+ * 2. 编译、保存为om文件
+ * 3. 加载om
+ * 4. 校验结果
+ *
+ * 预期结果：
+ * 1. 执行成功
+ * 2. 加载后包含预期属性
+ */
+TEST_F(GeIrBuildTest, RecoverIrDefinition_graph_ub) {
+  setenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM", "1", 0);
+  BenchEnv::Init();
+  auto graph = ConstructUbFusionGraph();
+
+  std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+  std::map<AscendString, AscendString> build_options;
+  ModelBufferData model_buffer_data{};
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  std::string output_file = "./saved_model";
+  EXPECT_EQ(aclgrphSaveModel(output_file, model_buffer_data), SUCCESS);
+
+  ModelData model_data;
+  GE_MAKE_GUARD(model_guard, [&model_data]() {
+    if (model_data.model_data != nullptr) {
+      delete[] static_cast<char_t *>(model_data.model_data);
+      model_data.model_data = nullptr;
+    }
+  });
+
+  EXPECT_EQ(ModelParserBase::LoadFromFile("./saved_model_linux_x86_64.om", 1, model_data), SUCCESS);
+  // no memory allocated below
+  EXPECT_EQ(ModelParserBase::LoadFromFile("", 1, model_data), ACL_ERROR_GE_EXEC_MODEL_PATH_INVALID);
+  system("touch test_xxx");
+  EXPECT_EQ(ModelParserBase::LoadFromFile("./test_xxx", 1, model_data), ACL_ERROR_GE_EXEC_MODEL_PATH_INVALID);
+  system("rm -f ./test_xxx");
+
+  ModelHelper model_helper;
+  model_data.om_path = "./saved_model_linux_x86_64.om";
+  EXPECT_EQ(model_helper.LoadRootModel(model_data), GRAPH_SUCCESS);
+  auto root_model = model_helper.GetGeRootModel();
+  EXPECT_NE(root_model, nullptr);
+  auto root_graph = root_model->GetRootGraph();
+  EXPECT_NE(root_graph, nullptr);
+  NodePtr fused_node = nullptr;
+  for (const auto &node : root_graph->GetAllNodes()){
+    if (node->GetName() == "fused_op") {
+      fused_node = node;
+      break;
+    }
+  }
+  EXPECT_NE(fused_node, nullptr);
+  ComputeGraphPtr ub_graph = nullptr;
+  AttrUtils::GetGraph(fused_node->GetOpDesc(),  "_original_fusion_graph", ub_graph);
+  auto conv2d = ub_graph->FindNode("conv2d");
+  EXPECT_NE(conv2d, nullptr);
+  auto ir_inputs = conv2d->GetOpDesc()->GetIrInputs();
+  auto ir_attr_names = conv2d->GetOpDesc()->GetIrAttrNames();
+  const std::vector<std::string> target_ir_input = {"x", "filter", "bias", "offset_w"};
+  const std::vector<std::string> target_ir_attr_name = {"strides", "pads", "dilations", "groups", "data_format", "offset_x"};
+  EXPECT_EQ(ir_inputs.size(), target_ir_input.size());
+  for (size_t i = 0U; i < ir_inputs.size(); ++i) {
+    EXPECT_EQ(ir_inputs[i].first, target_ir_input[i]);
+  }
+  EXPECT_EQ(ir_attr_names.size(), target_ir_attr_name.size());
+  for (size_t i = 0U; i < ir_attr_names.size(); ++i) {
+    EXPECT_EQ(ir_attr_names[i], target_ir_attr_name[i]);
+  }
+  aclgrphBuildFinalize();
+  unsetenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM");
+}
+
+TEST_F(GeIrBuildTest, aclgrphGenerateForOp_singleop_test) {
+  std::string pwd = __FILE__;
+  std::size_t idx = pwd.find_last_of("/");
+  pwd = pwd.substr(0, idx);
+  std::string json_file = pwd + "/../st_run_data/json/single_op/add_op.json";
+  ge::AscendString json(json_file.c_str());
+
+  std::vector<Graph> graphs;
+  auto ret = ge::aclgrphGenerateForOp(json, graphs);
+  EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
+  EXPECT_EQ(graphs.size(), 8);
+}
+
+TEST_F(GeIrBuildTest, TestScreenPrintMode_disable) {
+  BenchEnv::Init();
+  std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_SCREEN_PRINT_MODE] = "disable";
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<AscendString, AscendString> build_options;
+  build_options.emplace(ge::ir_option::INPUT_FORMAT, "NCHW");
+  ModelBufferData model_buffer_data{};
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  std::string output_file = "./saved_model.om";
+
+  std::stringstream ss;
+  std::streambuf *coutbuf = std::cout.rdbuf();
+  std::cout.rdbuf(ss.rdbuf());
+
+  EXPECT_EQ(aclgrphSaveModel(output_file, model_buffer_data), SUCCESS);
+
+  std::cout.rdbuf(coutbuf);
+  std::string out_log = ss.str();
+  EXPECT_EQ((out_log.find(kPlatformIrrelevant) != std::string::npos), false);
+
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestScreenPrintMode_enable) {
+  BenchEnv::Init();
+  std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_SCREEN_PRINT_MODE] = "enable";
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<AscendString, AscendString> build_options;
+  build_options.emplace(ge::ir_option::INPUT_FORMAT, "NCHW");
+  ModelBufferData model_buffer_data{};
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  std::string output_file = "./saved_model.om";
+
+  std::stringstream ss;
+  std::streambuf *coutbuf = std::cout.rdbuf();
+  std::cout.rdbuf(ss.rdbuf());
+
+  EXPECT_EQ(aclgrphSaveModel(output_file, model_buffer_data), SUCCESS);
+
+  std::cout.rdbuf(coutbuf);
+  std::string out_log = ss.str();
+  EXPECT_EQ((out_log.find(kPlatformIrrelevant) != std::string::npos), true);
+
+  aclgrphBuildFinalize();
+  system(("rm -f " + output_file).c_str());
+}
+
+TEST_F(GeIrBuildTest, TestScreenPrintMode_err) {
+  std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_SCREEN_PRINT_MODE] = "disable_xxx";
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), ge::GRAPH_PARAM_INVALID);
+  aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestSocVersionCheck_ok) {
+  BenchEnv::Init();
+  ge::GEFinalize();
+  GeRunningEnvFaker ge_env;
+  ge_env.InstallDefault();
+  std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  init_options[ge::configure_option::SOC_VERSION] = "Ascend910";
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<AscendString, AscendString> build_options;
+  build_options.emplace(ge::ir_option::INPUT_FORMAT, "NCHW");
+  ModelBufferData model_buffer_data{};
+
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+
+  ModelData model_data;
+  model_data.model_data = model_buffer_data.data.get();
+  model_data.model_len = model_buffer_data.length;
+  ModelHelper model_helper;
+  model_helper.LoadModel(model_data);
+  const auto &ge_model = model_helper.GetGeModel();
+  EXPECT_NE(ge_model, nullptr);
+  std::string soc_version;
+  std::string arch_type;
+  AttrUtils::GetStr(*ge_model, "soc_version", soc_version);
+  AttrUtils::GetStr(*ge_model, "arch_type", arch_type);
+  EXPECT_EQ(soc_version, "Ascend910");
+  EXPECT_EQ(arch_type, "0");
+  ReInitGe();
+}
+
+TEST_F(GeIrBuildTest, TestSocVersionCheck_ok_Nano) {
+  BenchEnv::Init();
+  ge::GEFinalize();
+  HcclOfflineOptionBuilder::Instance().Finalize();
+  HcclOfflineOptionBuilder::Instance().Initialize("Ascend035","");
+  GeRunningEnvFaker ge_env;
+  ge_env.InstallDefault();
+  std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  init_options[ge::configure_option::SOC_VERSION] = "Ascend035";
+  std::map<std::string, std::string> graph_options = GetThreadLocalContext().GetAllGraphOptions();
+  graph_options[ge::SOC_VERSION] = "Ascend035";
+  (void)GetThreadLocalContext().SetGraphOption(graph_options);
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<AscendString, AscendString> build_options;
+  //build_options.emplace(ge::ir_option::INPUT_FORMAT, "NCHW");
+  ModelBufferData model_buffer_data{};
+
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+
+  ModelData model_data;
+  model_data.model_data = model_buffer_data.data.get();
+  model_data.model_len = model_buffer_data.length;
+  ModelHelper model_helper;
+  model_helper.LoadModel(model_data);
+  const auto &ge_model = model_helper.GetGeModel();
+  EXPECT_NE(ge_model, nullptr);
+  std::string soc_version;
+  std::string arch_type;
+  AttrUtils::GetStr(*ge_model, "soc_version", soc_version);
+  AttrUtils::GetStr(*ge_model, "arch_type", arch_type);
+  //EXPECT_EQ(soc_version, "Ascend035");
+  EXPECT_EQ(arch_type, "0");
+  ReInitGe();
+}
+
+TEST_F(GeIrBuildTest, ir_build_so_in_om_multi_customize_priroity) {
+  BenchEnv::Init();
+  setenv("ASCEND_OPP_PATH", "./", 0);
+  auto graph = ConstructUbFusionGraph();
+
+  std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+  std::map<AscendString, AscendString> build_options;
+  ModelBufferData model_buffer_data{};
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+
+  std::string pwd = __FILE__;
+  size_t pos = pwd.find_last_of("/");
+  pwd = pwd.substr(0, pos);
+  auto tmp_path = pwd + "/temp_opp_path";
+  system(("mkdir -p " + tmp_path).c_str());
+
+  unsetenv("ASCEND_OPP_PATH");
+  setenv("ASCEND_CUSTOM_OPP_PATH", tmp_path.c_str(), 0);
+  setenv("ASCEND_OPP_PATH", tmp_path.c_str(), 0);
+  std::string output_file = "./saved_model";
+  EXPECT_EQ(aclgrphSaveModel(output_file, model_buffer_data), PARAM_INVALID);
+  system(("rm -rf " + tmp_path).c_str());
+  unsetenv("ASCEND_OPP_PATH");
+}
+}  // namespace ge

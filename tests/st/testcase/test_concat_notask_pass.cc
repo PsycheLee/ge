@@ -1,0 +1,1530 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include <gtest/gtest.h>
+#include "ge_graph_dsl/graph_dsl.h"
+#include "graph/build/graph_builder.h"
+#include "external/ge/ge_api.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/utils/graph_utils_ex.h"
+#include "graph/utils/op_desc_utils.h"
+#include "faker/global_data_faker.h"
+#include "ge_running_env/ge_running_env_faker.h"
+#include "ge_running_env/fake_op.h"
+#include "utils/mock_ops_kernel_builder.h"
+#include "ge_running_env/tensor_utils.h"
+#include "ge_running_env/fake_graph_optimizer.h"
+#include "ge_running_env/fake_ops_kernel_builder.h"
+#include "utils/taskdef_builder.h"
+#include "graph/utils/tensor_adapter.h"
+#include "register/op_tiling_registry.h"
+#include "register/node_converter_registry.h"
+#include "exe_graph/lowering/lowering_global_data.h"
+#include "graph/passes/memory_optimize/concat_notask_pass.h"
+
+namespace ge {
+FakeOpsKernelInfoStore g_fake_ops_kernel_info_store;
+static void MockGenerateTask() {
+  auto aicore_func = [](const ge::Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) -> Status {
+    auto op_desc = node.GetOpDesc();
+    op_desc->SetOpKernelLibName("AIcoreEngine");
+    size_t arg_size = 100;
+    std::vector<uint8_t> args(arg_size, 0);
+    domi::TaskDef task_def;
+    task_def.set_type(RT_MODEL_TASK_KERNEL);
+    auto kernel_info = task_def.mutable_kernel();
+    kernel_info->set_args(args.data(), args.size());
+    kernel_info->set_args_size(arg_size);
+    kernel_info->mutable_context()->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
+    kernel_info->set_kernel_name(node.GetName());
+    kernel_info->set_block_dim(1);
+    uint16_t args_offset[2] = {0};
+    kernel_info->mutable_context()->set_args_offset(args_offset, 2 * sizeof(uint16_t));
+    kernel_info->mutable_context()->set_op_index(node.GetOpDesc()->GetId());
+
+    tasks.emplace_back(task_def);
+    return SUCCESS;
+  };
+
+  auto hccl_func = [](const ge::Node &node, RunContext &run_context, std::vector<domi::TaskDef> &tasks) -> Status {
+    std::cout << "======node.GetType():" << node.GetType()  << std::endl;
+    if (node.GetType() != "HcomAllGather") {
+        std::cout << "*****return***"<< std::endl;
+        return SUCCESS;
+    }
+
+    domi::TaskDef task_def;
+    task_def.set_type(RT_MODEL_TASK_HCCL);
+    task_def.set_stream_id(0);
+    const auto op_desc = node.GetOpDesc();
+    OpsKernelInfoStore *ptr = &g_fake_ops_kernel_info_store;
+    op_desc->SetExtAttr("OpsKernelInfoStorePtr", ptr);
+    int32_t root_id = 0;
+    (void)ge::AttrUtils::SetInt(op_desc, HCOM_ATTR_ROOT_RANK, root_id);
+    auto &kernel_hccl_def = *task_def.mutable_kernel_hccl();
+    kernel_hccl_def.set_op_index(op_desc->GetId());
+    kernel_hccl_def.set_hccl_type("HcomAllGather");
+    tasks.emplace_back(task_def);
+    return SUCCESS;
+  };
+
+  MockForGenerateTask("AiCoreLib", aicore_func);
+  MockForGenerateTask("ops_kernel_info_hccl", hccl_func);
+}
+class ConcatNotaskPassTest : public testing::Test {
+ protected:
+  void SetUp() {
+    MockGenerateTask();
+  }
+  void TearDown() {
+    OpsKernelBuilderRegistry::GetInstance().Unregister("AiCoreLib");
+    OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
+  }
+};
+graphStatus infer_fun(Operator &op){
+      // info shape实现
+      auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
+      *op_desc->MutableOutputDesc(0) = *op_desc->GetInputDescPtr(0);
+      return GRAPH_SUCCESS;
+}
+class MockConcatNotaskPass {
+ public:
+  explicit MockConcatNotaskPass() {
+    auto allgather_infer_fun = [](Operator &op) -> graphStatus {
+      auto output_desc = op.GetInputDesc(0);
+      int64_t rank_size = 8;
+      auto shape = output_desc.GetShape();
+      shape.SetDim(0, shape.GetDim(0) * rank_size);
+      output_desc.SetShape(shape);
+      GE_CHK_GRAPH_STATUS_RET(op.UpdateOutputDesc("y", output_desc));
+      return GRAPH_SUCCESS;
+    };
+
+    auto ge_env = GeRunningEnvFaker();
+    ge_env.Reset()
+         .Install(FakeEngine("DNN_VM_GE_LOCAL").KernelInfoStore("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeEngine("AIcoreEngine").KernelInfoStore("AiCoreLib").GraphOptimizer("AIcoreEngine"))
+         .Install(FakeEngine("DNN_HCCL").KernelInfoStore(kEngineNameHccl))
+         .Install(FakeEngine("DNN_VM_RTS").KernelInfoStore(kEngineNameRts).GraphOptimizer("DNN_VM_RTS_GRAPH_OPTIMIZER_STORE"))
+         .Install(FakeOp(DATA).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(VARIABLE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(SHAPE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(IF).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp("PhonyConcat").InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE").InferShape(infer_fun))
+         .Install(FakeOp(PARTITIONEDCALL).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(CONSTANTOP).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(CONSTANT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp("Identity").InfoStoreAndBuilder("AiCoreLib"))
+         .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(ADD).InfoStoreAndBuilder("AiCoreLib").InferShape(infer_fun))
+         .Install(FakeOp("ConcatD").InfoStoreAndBuilder("AiCoreLib"))
+         .Install(FakeOp(HCOMALLGATHER).InfoStoreAndBuilder(kEngineNameHccl).InferShape(allgather_infer_fun))
+         .Install(FakeOp("Send").InfoStoreAndBuilder(kEngineNameRts))
+         .Install(FakeOp("Recv").InfoStoreAndBuilder(kEngineNameRts))
+         .Install(FakeOp(RELU).InfoStoreAndBuilder("AiCoreLib").InferShape(infer_fun))
+         .Install(FakeOp(CONV2D).InfoStoreAndBuilder("AiCoreLib").InferShape(infer_fun))
+         .Install(FakeOp(RESHAPE).InfoStoreAndBuilder("AiCoreLib"));
+      optiling::OpTilingFuncV2 tilingfun = [](const ge::Operator &op,
+                                          const optiling::OpCompileInfoV2 &compile_info,
+                                          optiling::OpRunInfoV2 &run_info) -> bool {
+        run_info.SetWorkspaces({1024});
+        return true;
+      };
+      optiling::OpTilingRegistryInterf_V2(RELU, tilingfun);
+      REGISTER_OP_TILING_UNIQ_V2(ReLU, tilingfun, 1);
+  }
+
+  virtual ~MockConcatNotaskPass() {
+    auto ge_env = GeRunningEnvFaker();
+    ge_env.InstallDefault();
+  }
+};
+
+struct FakeAicoreLibOpsKernelBuilder : FakeOpsKernelBuilder {
+ public:
+  FakeAicoreLibOpsKernelBuilder(const std::string &kernel_lib_name) : FakeOpsKernelBuilder(kernel_lib_name) {}
+  FakeAicoreLibOpsKernelBuilder() : FakeOpsKernelBuilder() {}
+
+ protected:
+  Status Initialize(const map<std::string, std::string> &options) override {
+    return SUCCESS;
+  }
+  Status Finalize() override {
+    return SUCCESS;
+  }
+  Status GenerateTask(const ge::Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) override {
+    GELOGI("Start gen task for %s", node.GetName().c_str());
+    tasks.emplace_back(AiCoreTaskDefBuilder(node).BuildTask());
+    return SUCCESS;
+  }
+};
+
+template <typename T>
+void Fake5DNodeEngine(GeRunningEnvFaker &ge_env, const std::vector<int64_t> &origin_shape) {
+  auto ffo = MakeShared<T>();
+  auto ops_kernel_builder = MakeShared<FakeAicoreLibOpsKernelBuilder>("AiCoreLib");
+  // {c0_value, bit_value}: c0_value = 2 ^ (bit_value - 1)
+  // {1, 1}, {2, 2}, {4, 3}, {8, 4}, {16, 5}, {32, 6}, {64, 7}, {128, 8}, {256, 9}
+  // 5 indicates that cube size is 16
+  const Format src_format = static_cast<Format>(GetFormatFromSubAndC0(FORMAT_NC1HWC0, FORMAT_RESERVED, 5));
+  const Format dst_format = static_cast<Format>(GetFormatFromSubAndC0(FORMAT_FRACTAL_Z, FORMAT_NHWC, 5));
+  ffo->OpFormatByType(
+      CONV2D, {
+          .input_formats = {
+              {src_format, GeShape(std::vector<int64_t>(origin_shape))},
+              {dst_format, GeShape(std::vector<int64_t>({4,1,16,16}))},
+          },
+          .output_formats = {
+              {src_format, GeShape(std::vector<int64_t>(origin_shape))}
+          }
+      });
+  ffo->OpFormatByType(
+      "ConcatD", {
+          .input_formats = {
+              {src_format, GeShape(std::vector<int64_t>(origin_shape))},
+              {src_format, GeShape(std::vector<int64_t>(origin_shape))},
+          },
+          .output_formats = {
+              {src_format, GeShape(std::vector<int64_t>(origin_shape))}
+          }
+      });
+      ge_env.Reset()
+         .Install(FakeEngine("DNN_VM_GE_LOCAL").KernelInfoStore("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeEngine("AIcoreEngine").KernelInfoStore("AiCoreLib").GraphOptimizer("AIcoreEngine"))
+         .Install(FakeEngine("DNN_HCCL").KernelInfoStore(kEngineNameHccl))
+         .Install(FakeEngine("DNN_VM_RTS").KernelInfoStore(kEngineNameRts).GraphOptimizer("DNN_VM_RTS_GRAPH_OPTIMIZER_STORE"))
+         .Install(FakeEngine("AiCoreLib").GraphOptimizer("FormatOp", ffo).KernelBuilder(ops_kernel_builder))
+         .Install(FakeOp(DATA).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(VARIABLE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(SHAPE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(IF).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp("PhonyConcat").InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE").InferShape(infer_fun))
+         .Install(FakeOp(PARTITIONEDCALL).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(CONSTANTOP).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(CONSTANT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp("Identity").InfoStoreAndBuilder("AiCoreLib"))
+         .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(ADD).InfoStoreAndBuilder("AiCoreLib").InferShape(infer_fun))
+         .Install(FakeOp("ConcatD").InfoStoreAndBuilder("AiCoreLib"))
+         .Install(FakeOp("Send").InfoStoreAndBuilder(kEngineNameRts))
+         .Install(FakeOp("Recv").InfoStoreAndBuilder(kEngineNameRts))
+         .Install(FakeOp(RELU).InfoStoreAndBuilder("AiCoreLib").InferShape(infer_fun))
+         .Install(FakeOp(CONV2D).InfoStoreAndBuilder("AiCoreLib").InferShape(infer_fun))
+         .Install(FakeOp(RESHAPE).InfoStoreAndBuilder("AiCoreLib"))
+         .Install(FakeOp("RefData").InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(TRANSDATA).InfoStoreAndBuilder("AiCoreLib"));
+}
+
+template <typename T>
+void Fake5DNodeEngine2(GeRunningEnvFaker &ge_env) {
+  auto ffo = MakeShared<T>();
+  auto ops_kernel_builder = MakeShared<FakeAicoreLibOpsKernelBuilder>("AiCoreLib");
+  // {c0_value, bit_value}: c0_value = 2 ^ (bit_value - 1)
+  // {1, 1}, {2, 2}, {4, 3}, {8, 4}, {16, 5}, {32, 6}, {64, 7}, {128, 8}, {256, 9}
+  // 5 indicates that cube size is 16
+  const Format src_format = static_cast<Format>(GetFormatFromSubAndC0(FORMAT_NC1HWC0, FORMAT_RESERVED, 5));
+  const Format dst_format = static_cast<Format>(GetFormatFromSubAndC0(FORMAT_FRACTAL_Z, FORMAT_NHWC, 5));
+  ffo->OpFormatByType(
+      CONV2D, {
+          .input_formats = {
+              {src_format, GeShape(std::vector<int64_t>({1,2,16,16,16}))},
+              {dst_format, GeShape(std::vector<int64_t>({4,1,16,16}))},
+          },
+          .output_formats = {
+              {src_format, GeShape(std::vector<int64_t>({1,2,16,16,16}))}
+          }
+      });
+      ge_env.Reset()
+         .Install(FakeEngine("DNN_VM_GE_LOCAL").KernelInfoStore("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeEngine("AIcoreEngine").KernelInfoStore("AiCoreLib").GraphOptimizer("AIcoreEngine"))
+         .Install(FakeEngine("DNN_HCCL").KernelInfoStore(kEngineNameHccl))
+         .Install(FakeEngine("DNN_VM_RTS").KernelInfoStore(kEngineNameRts).GraphOptimizer("DNN_VM_RTS_GRAPH_OPTIMIZER_STORE"))
+         .Install(FakeEngine("AiCoreLib").GraphOptimizer("FormatOp", ffo).KernelBuilder(ops_kernel_builder))
+         .Install(FakeOp(DATA).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(VARIABLE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(SHAPE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(IF).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp("PhonyConcat").InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE").InferShape(infer_fun))
+         .Install(FakeOp(PARTITIONEDCALL).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(CONSTANTOP).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(CONSTANT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp("Identity").InfoStoreAndBuilder("AiCoreLib"))
+         .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(ADD).InfoStoreAndBuilder("AiCoreLib").InferShape(infer_fun))
+         .Install(FakeOp("ConcatD").InfoStoreAndBuilder("AiCoreLib"))
+         .Install(FakeOp("Send").InfoStoreAndBuilder(kEngineNameRts))
+         .Install(FakeOp("Recv").InfoStoreAndBuilder(kEngineNameRts))
+         .Install(FakeOp(RELU).InfoStoreAndBuilder("AiCoreLib").InferShape(infer_fun))
+         .Install(FakeOp(CONV2D).InfoStoreAndBuilder("AiCoreLib").InferShape(infer_fun))
+         .Install(FakeOp(RESHAPE).InfoStoreAndBuilder("AiCoreLib"))
+         .Install(FakeOp("RefData").InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(TRANSDATA).InfoStoreAndBuilder("AiCoreLib"));
+}
+/**
+ *                    data2
+ *     data1            |
+ *       |         HcomAllGather2
+ *  HcomAllGather1  /
+ *       \         /
+ *          concat
+ *            |
+ *         netoutput
+ */
+TEST_F(ConcatNotaskPassTest, allgather_connect_to_concat) {
+  MockConcatNotaskPass mock_concat_notask_pass;
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto data1 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 12288});
+  auto data2 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 12288});
+  auto HcomAllGather1 = OP_CFG(HCOMALLGATHER)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288});
+  auto HcomAllGather2 = OP_CFG(HCOMALLGATHER)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288});
+  auto concat = OP_CFG("ConcatD")
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {4096, 12288});
+  auto netoutput = OP_CFG(NETOUTPUT)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {4096, 12288});
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->NODE("HcomAllGather_1", HcomAllGather1)->EDGE(0, 0)->NODE("concat", concat)
+              ->NODE(NODE_NAME_NET_OUTPUT, netoutput));
+    CHAIN(NODE("data_2", data1)->NODE("HcomAllGather_2", HcomAllGather2)->EDGE(0, 1)->NODE("concat", concat));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 0);
+  op_desc->SetOpEngineName("AIcoreEngine");
+
+  auto allgather_node1 = compute_graph->FindNode("HcomAllGather_1");
+  auto allgather_desc1 = allgather_node1->GetOpDesc();
+  allgather_desc1->SetOpEngineName("DNN_HCCL");
+
+  auto allgather_node2 = compute_graph->FindNode("HcomAllGather_2");
+  auto allgather_desc2 = allgather_node2->GetOpDesc();
+  allgather_desc2->SetOpEngineName("DNN_HCCL");
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+  
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, true);
+
+  bool can_reuse = true;
+  auto output_tensor_desc = allgather_desc1->MutableOutputDesc(0);
+  ge::AttrUtils::GetBool(output_tensor_desc, "can_reused_for_concat_optimize", can_reuse);
+  EXPECT_EQ(can_reuse, false);
+
+  can_reuse = true;
+  auto output_tensor_desc2 = allgather_desc2->MutableOutputDesc(0);
+  ge::AttrUtils::GetBool(output_tensor_desc2, "can_reused_for_concat_optimize", can_reuse);
+  EXPECT_EQ(can_reuse, false);
+}
+
+TEST_F(ConcatNotaskPassTest, concat_notask_lxfusion_op) {
+  MockConcatNotaskPass mock_concat_notask_pass;
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto data1 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 12288});
+  auto data2 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 12288});
+  auto HcomAllGather1 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288});
+  auto HcomAllGather2 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288});
+  auto concat = OP_CFG("ConcatD")
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {4096, 12288});
+  auto netoutput = OP_CFG(NETOUTPUT)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {4096, 12288});
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->NODE("HcomAllGather_1", HcomAllGather1)->EDGE(0, 0)->NODE("concat_lxslice", concat)
+              ->NODE(NODE_NAME_NET_OUTPUT, netoutput));
+    CHAIN(NODE("data_2", data1)->NODE("HcomAllGather_2", HcomAllGather2)->EDGE(0, 1)->NODE("concat_lxslice", concat));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto concat_node = compute_graph->FindNode("concat_lxslice");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 0);
+  op_desc->SetOpEngineName("AIcoreEngine");
+
+  auto allgather_node1 = compute_graph->FindNode("HcomAllGather_1");
+  auto allgather_desc1 = allgather_node1->GetOpDesc();
+  allgather_desc1->SetOpEngineName("AIcoreEngine");
+
+  auto allgather_node2 = compute_graph->FindNode("HcomAllGather_2");
+  auto allgather_desc2 = allgather_node2->GetOpDesc();
+  allgather_desc2->SetOpEngineName("AIcoreEngine");
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+  
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+
+  bool can_reuse = true;
+  auto output_tensor_desc = allgather_desc1->MutableOutputDesc(0);
+  ge::AttrUtils::GetBool(output_tensor_desc, "can_reused_for_concat_optimize", can_reuse);
+  EXPECT_EQ(can_reuse, true);
+
+  can_reuse = true;
+  auto output_tensor_desc2 = allgather_desc2->MutableOutputDesc(0);
+  ge::AttrUtils::GetBool(output_tensor_desc2, "can_reused_for_concat_optimize", can_reuse);
+  EXPECT_EQ(can_reuse, true);
+}
+
+TEST_F(ConcatNotaskPassTest, input_mem_type_invalid) {
+  MockConcatNotaskPass mock_concat_notask_pass;
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto data1 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 12288});
+  auto data2 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 12288});
+  auto HcomAllGather1 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288});
+  auto HcomAllGather2 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288});
+  auto concat = OP_CFG("ConcatD")
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {4096, 12288});
+  auto netoutput = OP_CFG(NETOUTPUT)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {4096, 12288});
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->NODE("HcomAllGather_1", HcomAllGather1)->EDGE(0, 0)->NODE("concat", concat)
+              ->NODE(NODE_NAME_NET_OUTPUT, netoutput));
+    CHAIN(NODE("data_2", data1)->NODE("HcomAllGather_2", HcomAllGather2)->EDGE(0, 1)->NODE("concat", concat));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 0);
+  op_desc->SetOpEngineName("AIcoreEngine");
+  std::vector<int64_t> in_mem_type {RT_MEMORY_L1, RT_MEMORY_L1};
+  (void)ge::AttrUtils::SetListInt(op_desc, ATTR_NAME_INPUT_MEM_TYPE_LIST,
+                                in_mem_type);
+
+  auto allgather_node1 = compute_graph->FindNode("HcomAllGather_1");
+  auto allgather_desc1 = allgather_node1->GetOpDesc();
+  allgather_desc1->SetOpEngineName("AIcoreEngine");
+
+  auto allgather_node2 = compute_graph->FindNode("HcomAllGather_2");
+  auto allgather_desc2 = allgather_node2->GetOpDesc();
+  allgather_desc2->SetOpEngineName("AIcoreEngine");
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+  
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+
+  bool can_reuse = true;
+  auto output_tensor_desc = allgather_desc1->MutableOutputDesc(0);
+  ge::AttrUtils::GetBool(output_tensor_desc, "can_reused_for_concat_optimize", can_reuse);
+  EXPECT_EQ(can_reuse, true);
+
+  can_reuse = true;
+  auto output_tensor_desc2 = allgather_desc2->MutableOutputDesc(0);
+  ge::AttrUtils::GetBool(output_tensor_desc2, "can_reused_for_concat_optimize", can_reuse);
+  EXPECT_EQ(can_reuse, true);
+}
+
+TEST_F(ConcatNotaskPassTest, output_mem_type_invalid) {
+  MockConcatNotaskPass mock_concat_notask_pass;
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto data1 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 12288});
+  auto data2 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 12288});
+  auto HcomAllGather1 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288});
+  auto HcomAllGather2 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288});
+  auto concat = OP_CFG("ConcatD")
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {4096, 12288});
+  auto netoutput = OP_CFG(NETOUTPUT)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {4096, 12288});
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->NODE("HcomAllGather_1", HcomAllGather1)->EDGE(0, 0)->NODE("concat", concat)
+              ->NODE(NODE_NAME_NET_OUTPUT, netoutput));
+    CHAIN(NODE("data_2", data1)->NODE("HcomAllGather_2", HcomAllGather2)->EDGE(0, 1)->NODE("concat", concat));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 0);
+  op_desc->SetOpEngineName("AIcoreEngine");
+  std::vector<int64_t> in_mem_type {RT_MEMORY_L1};
+  (void)ge::AttrUtils::SetListInt(op_desc, ATTR_NAME_OUTPUT_MEM_TYPE_LIST,
+                                in_mem_type);
+
+  auto allgather_node1 = compute_graph->FindNode("HcomAllGather_1");
+  auto allgather_desc1 = allgather_node1->GetOpDesc();
+  allgather_desc1->SetOpEngineName("AIcoreEngine");
+
+  auto allgather_node2 = compute_graph->FindNode("HcomAllGather_2");
+  auto allgather_desc2 = allgather_node2->GetOpDesc();
+  allgather_desc2->SetOpEngineName("AIcoreEngine");
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<InputTensorInfo> inputs;
+  session.BuildGraph(1, inputs);
+  
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+
+  bool can_reuse = true;
+  auto output_tensor_desc = allgather_desc1->MutableOutputDesc(0);
+  ge::AttrUtils::GetBool(output_tensor_desc, "can_reused_for_concat_optimize", can_reuse);
+  EXPECT_EQ(can_reuse, true);
+
+  can_reuse = true;
+  auto output_tensor_desc2 = allgather_desc2->MutableOutputDesc(0);
+  ge::AttrUtils::GetBool(output_tensor_desc2, "can_reused_for_concat_optimize", can_reuse);
+  EXPECT_EQ(can_reuse, true);
+}
+
+TEST_F(ConcatNotaskPassTest, concat_notask_output_invalid) {
+  MockConcatNotaskPass mock_concat_notask_pass;
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto data1 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 12288});
+  auto data2 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 12288});
+  auto HcomAllGather1 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288});
+  auto HcomAllGather2 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288});
+  auto concat = OP_CFG("ConcatD")
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {4096, 12288});
+  auto netoutput = OP_CFG(NETOUTPUT)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {4096, 12288});
+  auto relu1 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {4096, 12288});
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->NODE("HcomAllGather_1", HcomAllGather1)->EDGE(0, 0)->NODE("concat", concat)
+              ->NODE("relu_1", relu1)->NODE(NODE_NAME_NET_OUTPUT, netoutput));
+    CHAIN(NODE("data_2", data1)->NODE("HcomAllGather_2", HcomAllGather2)->EDGE(0, 1)->NODE("concat", concat));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 0);
+  op_desc->SetOpEngineName("AIcoreEngine");
+
+  auto allgather_node1 = compute_graph->FindNode("HcomAllGather_1");
+  auto allgather_desc1 = allgather_node1->GetOpDesc();
+  allgather_desc1->SetOpEngineName("AIcoreEngine");
+
+  auto allgather_node2 = compute_graph->FindNode("HcomAllGather_2");
+  auto allgather_desc2 = allgather_node2->GetOpDesc();
+  allgather_desc2->SetOpEngineName("AIcoreEngine");
+
+  auto relu1_node = compute_graph->FindNode("relu_1");
+  auto relu1_desc = relu1_node->GetOpDesc();
+  relu1_desc->SetOpEngineName("AIcoreEngine");
+  (void)ge::AttrUtils::SetBool(relu1_desc, ge::ATTR_NAME_NOTASK, true);
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+  
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+
+  bool can_reuse = true;
+  auto output_tensor_desc = allgather_desc1->MutableOutputDesc(0);
+  ge::AttrUtils::GetBool(output_tensor_desc, "can_reused_for_concat_optimize", can_reuse);
+  EXPECT_EQ(can_reuse, true);
+
+  can_reuse = true;
+  auto output_tensor_desc2 = allgather_desc2->MutableOutputDesc(0);
+  ge::AttrUtils::GetBool(output_tensor_desc2, "can_reused_for_concat_optimize", can_reuse);
+  EXPECT_EQ(can_reuse, true);
+}
+
+TEST_F(ConcatNotaskPassTest, concat_notask_pre_node_attr_invalid) {
+  MockConcatNotaskPass mock_concat_notask_pass;
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto data1 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 12288});
+  auto data2 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 12288});
+  auto HcomAllGather1 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288});
+  auto HcomAllGather2 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288});
+  auto concat = OP_CFG("ConcatD")
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {4096, 12288});
+  auto netoutput = OP_CFG(NETOUTPUT)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {4096, 12288});
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->NODE("HcomAllGather_1", HcomAllGather1)->EDGE(0, 0)->NODE("concat", concat)
+              ->NODE(NODE_NAME_NET_OUTPUT, netoutput));
+    CHAIN(NODE("data_2", data1)->NODE("HcomAllGather_2", HcomAllGather2)->EDGE(0, 1)->NODE("concat", concat));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 0);
+  op_desc->SetOpEngineName("AIcoreEngine");
+
+  auto allgather_node1 = compute_graph->FindNode("HcomAllGather_1");
+  auto allgather_desc1 = allgather_node1->GetOpDesc();
+  allgather_desc1->SetOpEngineName("AIcoreEngine");
+
+  auto allgather_node2 = compute_graph->FindNode("HcomAllGather_2");
+  auto allgather_desc2 = allgather_node2->GetOpDesc();
+  allgather_desc2->SetOpEngineName("AIcoreEngine");
+  (void)ge::AttrUtils::SetBool(allgather_desc2, ge::ATTR_NAME_CONTINUOUS_INPUT, true);
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+  
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+
+  bool can_reuse = true;
+  auto output_tensor_desc = allgather_desc1->MutableOutputDesc(0);
+  ge::AttrUtils::GetBool(output_tensor_desc, "can_reused_for_concat_optimize", can_reuse);
+  EXPECT_EQ(can_reuse, true);
+
+  can_reuse = true;
+  auto output_tensor_desc2 = allgather_desc2->MutableOutputDesc(0);
+  ge::AttrUtils::GetBool(output_tensor_desc2, "can_reused_for_concat_optimize", can_reuse);
+  EXPECT_EQ(can_reuse, true);
+}
+
+TEST_F(ConcatNotaskPassTest, concat_notask_pre_node_attr_notask) {
+  MockConcatNotaskPass mock_concat_notask_pass;
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto data1 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 12288});
+  auto data2 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 12288});
+  auto HcomAllGather1 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288});
+  auto HcomAllGather2 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288});
+  auto concat = OP_CFG("ConcatD")
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {4096, 12288});
+  auto netoutput = OP_CFG(NETOUTPUT)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {4096, 12288});
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->NODE("HcomAllGather_1", HcomAllGather1)->EDGE(0, 0)->NODE("concat", concat)
+              ->NODE(NODE_NAME_NET_OUTPUT, netoutput));
+    CHAIN(NODE("data_2", data1)->NODE("HcomAllGather_2", HcomAllGather2)->EDGE(0, 1)->NODE("concat", concat));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 0);
+  op_desc->SetOpEngineName("AIcoreEngine");
+
+  auto allgather_node1 = compute_graph->FindNode("HcomAllGather_1");
+  auto allgather_desc1 = allgather_node1->GetOpDesc();
+  allgather_desc1->SetOpEngineName("AIcoreEngine");
+
+  auto allgather_node2 = compute_graph->FindNode("HcomAllGather_2");
+  auto allgather_desc2 = allgather_node2->GetOpDesc();
+  allgather_desc2->SetOpEngineName("AIcoreEngine");
+  (void)ge::AttrUtils::SetBool(allgather_desc2, ge::ATTR_NAME_NOTASK, true);
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+  
+  EXPECT_EQ(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+
+  bool can_reuse = true;
+  auto output_tensor_desc = allgather_desc1->MutableOutputDesc(0);
+  ge::AttrUtils::GetBool(output_tensor_desc, "can_reused_for_concat_optimize", can_reuse);
+  EXPECT_EQ(can_reuse, true);
+
+  can_reuse = true;
+  auto output_tensor_desc2 = allgather_desc2->MutableOutputDesc(0);
+  ge::AttrUtils::GetBool(output_tensor_desc2, "can_reused_for_concat_optimize", can_reuse);
+  EXPECT_EQ(can_reuse, true);
+}
+
+TEST_F(ConcatNotaskPassTest, concat_notask_input_mem_type_not_same) {
+  MockConcatNotaskPass mock_concat_notask_pass;
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto data1 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 12288});
+  auto data2 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 12288});
+  auto HcomAllGather1 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288});
+  auto HcomAllGather2 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288});
+  auto concat = OP_CFG("ConcatD")
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {4096, 12288});
+  auto netoutput = OP_CFG(NETOUTPUT)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {4096, 12288});
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->NODE("HcomAllGather_1", HcomAllGather1)->EDGE(0, 0)->NODE("concat", concat)
+              ->NODE(NODE_NAME_NET_OUTPUT, netoutput));
+    CHAIN(NODE("data_2", data1)->NODE("HcomAllGather_2", HcomAllGather2)->EDGE(0, 1)->NODE("concat", concat));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 0);
+  op_desc->SetOpEngineName("AIcoreEngine");
+
+  auto allgather_node1 = compute_graph->FindNode("HcomAllGather_1");
+  auto allgather_desc1 = allgather_node1->GetOpDesc();
+  allgather_desc1->SetOpEngineName("AIcoreEngine");
+
+  auto allgather_node2 = compute_graph->FindNode("HcomAllGather_2");
+  auto allgather_desc2 = allgather_node2->GetOpDesc();
+  allgather_desc2->SetOpEngineName("AIcoreEngine");
+  std::vector<int64_t> in_mem_type {RT_MEMORY_L1};
+  (void)ge::AttrUtils::SetListInt(allgather_desc2, ATTR_NAME_OUTPUT_MEM_TYPE_LIST,
+                                in_mem_type);
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<InputTensorInfo> inputs;
+  session.BuildGraph(1, inputs);
+  
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+
+  bool can_reuse = true;
+  auto output_tensor_desc = allgather_desc1->MutableOutputDesc(0);
+  ge::AttrUtils::GetBool(output_tensor_desc, "can_reused_for_concat_optimize", can_reuse);
+  EXPECT_EQ(can_reuse, true);
+
+  can_reuse = true;
+  auto output_tensor_desc2 = allgather_desc2->MutableOutputDesc(0);
+  ge::AttrUtils::GetBool(output_tensor_desc2, "can_reused_for_concat_optimize", can_reuse);
+  EXPECT_EQ(can_reuse, true);
+}
+
+TEST_F(ConcatNotaskPassTest, data_connect_to_concat) {
+  MockConcatNotaskPass mock_concat_notask_pass;
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto data1 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {16384, 12288});
+  auto data2 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 12288});
+  auto HcomAllGather1 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288});
+  auto HcomAllGather2 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288});
+  auto concat = OP_CFG("ConcatD")
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {4096, 12288});
+  auto netoutput = OP_CFG(NETOUTPUT)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {4096, 12288});
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->NODE("concat", concat)
+              ->NODE(NODE_NAME_NET_OUTPUT, netoutput));
+    CHAIN(NODE("data_2", data1)->NODE("HcomAllGather_2", HcomAllGather2)->EDGE(0, 1)->NODE("concat", concat));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 0);
+  op_desc->SetOpEngineName("AIcoreEngine");
+
+  auto allgather_node2 = compute_graph->FindNode("HcomAllGather_2");
+  auto allgather_desc2 = allgather_node2->GetOpDesc();
+  allgather_desc2->SetOpEngineName("AIcoreEngine");
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<InputTensorInfo> inputs;
+  session.BuildGraph(1, inputs);
+  
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+
+  bool can_reuse = true;
+  auto output_tensor_desc2 = allgather_desc2->MutableOutputDesc(0);
+  ge::AttrUtils::GetBool(output_tensor_desc2, "can_reused_for_concat_optimize", can_reuse);
+  EXPECT_EQ(can_reuse, true);
+}
+
+gert::LowerResult LoweringFoo(const ge::NodePtr &node, const gert::LowerInput &lower_input) {
+   return {HyperStatus::Success(),
+                              {gert::bg::ValueHolder::CreateFeed(2)},
+                              {gert::bg::ValueHolder::CreateFeed(0)},
+                              {gert::bg::DevMemValueHolder::CreateSingleDataOutput("Data", {}, 0)}};
+}
+REGISTER_NODE_CONVERTER("_lower_foo", LoweringFoo);
+
+TEST_F(ConcatNotaskPassTest, allgather_connect_to_concat_unknownop) {
+  MockConcatNotaskPass mock_concat_notask_pass;
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto data1 = OP_CFG(DATA)
+      .Attr(ATTR_NAME_INDEX, 0)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, -1});
+  auto data2 = OP_CFG(DATA)
+      .Attr(ATTR_NAME_INDEX, 1)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 12288});
+  auto data3 = OP_CFG(DATA)
+      .Attr(ATTR_NAME_INDEX, 2)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 12288});
+  auto data4 = OP_CFG(DATA)
+      .Attr(ATTR_NAME_INDEX, 3)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {256, 12288});
+  auto relu1 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, -1});
+  auto relu2 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, -1});
+  auto relu3 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288});
+  auto relu4 = OP_CFG(RELU)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {2048, 12288});
+  auto concat1 = OP_CFG("ConcatD")
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {4096, -1});
+  auto concat2 = OP_CFG("ConcatD")
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {4096, -1});
+  auto netoutput = OP_CFG(NETOUTPUT)
+      .TensorDesc(FORMAT_ND, DT_FLOAT16, {4096, 12288});
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->NODE("relu_1", relu1)->EDGE(0, 0)->NODE("concat_1", concat1)
+              ->NODE(NODE_NAME_NET_OUTPUT, netoutput));
+    CHAIN(NODE("data_2", data2)->NODE("relu_2", relu2)->EDGE(0, 1)->NODE("concat_1", concat1));
+    CHAIN(NODE("data_3", data3)->NODE("relu_3", relu3)->EDGE(0, 0)->NODE("concat_2", concat2)
+          ->NODE(NODE_NAME_NET_OUTPUT, netoutput));
+    CHAIN(NODE("data_4", data4)->NODE("relu_4", relu4)->EDGE(0, 1)->NODE("concat_2", concat2));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto concat_node = compute_graph->FindNode("concat_1");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 0);
+  op_desc->SetOpEngineName("AIcoreEngine");
+  ge::AttrUtils::SetStr(op_desc, "_ge_attr_lowering_func", "_lower_foo");
+
+  auto allgather_node1 = compute_graph->FindNode("relu_1");
+  auto allgather_desc1 = allgather_node1->GetOpDesc();
+  allgather_desc1->SetOpEngineName("AIcoreEngine");
+  ge::AttrUtils::SetStr(allgather_desc1, "_ge_attr_lowering_func", "_lower_foo");
+
+  auto allgather_node2 = compute_graph->FindNode("relu_2");
+  auto allgather_desc2 = allgather_node2->GetOpDesc();
+  allgather_desc2->SetOpEngineName("AIcoreEngine");
+  ge::AttrUtils::SetStr(allgather_desc2, "_ge_attr_lowering_func", "_lower_foo");
+  ConcatNotaskPass pass;
+  op_desc->MutableInputDesc(0)->SetOriginShape(GeShape({4096, -1}));
+  op_desc->MutableInputDesc(0)->SetShape(GeShape({4096, -1}));
+  pass.Run(compute_graph);
+  op_desc->MutableInputDesc(0)->SetOriginShape(GeShape({4096, 12288}));
+  op_desc->MutableInputDesc(0)->SetShape(GeShape({4096, 12288}));
+  op_desc->MutableOutputDesc(0)->SetOriginShape(GeShape({4096, -1}));
+  op_desc->MutableOutputDesc(0)->SetShape(GeShape({4096, -1}));
+  pass.Run(compute_graph);
+  op_desc->MutableOutputDesc(0)->SetOriginShape(GeShape({4096, 12288}));
+  op_desc->MutableOutputDesc(0)->SetShape(GeShape({4096, 12288}));
+  compute_graph->SetGraphUnknownFlag(true);
+  pass.Run(compute_graph);
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+  
+  for (const auto &graph : compute_graph->GetAllSubgraphs()) {
+    pass.Run(graph);
+  }
+  
+  EXPECT_NE(ret, SUCCESS);
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+
+  bool can_reuse = true;
+  auto output_tensor_desc = allgather_desc1->MutableOutputDesc(0);
+  ge::AttrUtils::GetBool(output_tensor_desc, "can_reused_for_concat_optimize", can_reuse);
+  EXPECT_EQ(can_reuse, true);
+
+  can_reuse = true;
+  auto output_tensor_desc2 = allgather_desc2->MutableOutputDesc(0);
+  ge::AttrUtils::GetBool(output_tensor_desc2, "can_reused_for_concat_optimize", can_reuse);
+  EXPECT_EQ(can_reuse, true);
+}
+
+static Graph BuildRefDataWithStroageFormatTrainGraph1(Format storage_format, Format origin_format,
+                                                             const std::vector<int64_t> &origin_shape,
+                                                             const std::string &expand_dims_rule) {
+  std::vector<int64_t> shape = {2,2,3,2};  // HWCN
+  DEF_GRAPH(graph) {
+    auto data1 = OP_DATA(0).TensorDesc(FORMAT_NCHW, DT_FLOAT16, origin_shape).Attr(ATTR_NAME_INDEX, 0).Build("data1");
+    auto refdata1 = OP_CFG("RefData")
+                        .TensorDesc(FORMAT_NC1HWC0, DT_FLOAT16, {})
+                .InCnt(1)
+                .OutCnt(1)
+              .Attr(ATTR_NAME_INDEX, 1)
+                        .InNames({"x"})
+                        .OutNames({"y"})
+                        .Build("refdata1");
+    refdata1->MutableInputDesc(0)->SetOriginFormat(origin_format);
+    (void)AttrUtils::SetBool(refdata1->MutableInputDesc(0), ATTR_NAME_ORIGIN_FORMAT_IS_SET, true);
+    refdata1->MutableInputDesc(0)->SetOriginShape(GeShape({1, 2, 4, 5}));
+    refdata1->MutableInputDesc(0)->SetFormat(storage_format);
+    refdata1->MutableInputDesc(0)->SetShape(GeShape());
+    refdata1->MutableInputDesc(0)->SetExpandDimsRule(expand_dims_rule);
+    refdata1->UpdateOutputDesc(0, refdata1->GetInputDesc(0));
+
+    auto conv2d1 = OP_CFG(CONV2D).InCnt(2).OutCnt(1).Build("conv2d1");
+    conv2d1->MutableInputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+    conv2d1->MutableInputDesc(0)->SetFormat(FORMAT_NCHW);
+    conv2d1->MutableInputDesc(1)->SetOriginFormat(FORMAT_HWCN);
+    conv2d1->MutableInputDesc(1)->SetFormat(FORMAT_HWCN);
+    conv2d1->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+    conv2d1->MutableOutputDesc(0)->SetFormat(FORMAT_NCHW);
+
+    auto data2 = OP_DATA(0).TensorDesc(FORMAT_NCHW, DT_FLOAT16, origin_shape).Attr(ATTR_NAME_INDEX, 0).Build("data2");
+    auto refdata2 = OP_CFG("RefData")
+                        .TensorDesc(FORMAT_NC1HWC0, DT_FLOAT16, {})
+              .InCnt(1)
+              .OutCnt(1)
+                        .Attr(ATTR_NAME_INDEX, 1)
+                        .InNames({"x"})
+                        .OutNames({"y"})
+                        .Build("refdata2");
+    refdata2->MutableInputDesc(0)->SetOriginFormat(origin_format);
+    (void)AttrUtils::SetBool(refdata2->MutableInputDesc(0), ATTR_NAME_ORIGIN_FORMAT_IS_SET, true);
+    refdata2->MutableInputDesc(0)->SetOriginShape(GeShape({1, 2, 4, 5}));
+    refdata2->MutableInputDesc(0)->SetFormat(storage_format);
+    refdata2->MutableInputDesc(0)->SetShape(GeShape());
+    refdata2->MutableInputDesc(0)->SetExpandDimsRule(expand_dims_rule);
+    refdata2->UpdateOutputDesc(0, refdata2->GetInputDesc(0));
+
+    auto conv2d2 = OP_CFG(CONV2D).InCnt(2).OutCnt(1).Build("conv2d2");
+    conv2d2->MutableInputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+    conv2d2->MutableInputDesc(0)->SetFormat(FORMAT_NCHW);
+    conv2d2->MutableInputDesc(1)->SetOriginFormat(FORMAT_HWCN);
+    conv2d2->MutableInputDesc(1)->SetFormat(FORMAT_HWCN);
+    conv2d2->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+    conv2d2->MutableOutputDesc(0)->SetFormat(FORMAT_NCHW);
+
+    auto concat = OP_CFG("ConcatD").InCnt(2).OutCnt(1).Build("concat");
+    concat->MutableInputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+    concat->MutableInputDesc(0)->SetFormat(FORMAT_NCHW);
+    concat->MutableInputDesc(1)->SetOriginFormat(FORMAT_NCHW);
+    concat->MutableInputDesc(1)->SetFormat(FORMAT_NCHW);
+    concat->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+    concat->MutableOutputDesc(0)->SetFormat(FORMAT_NCHW);
+    concat->SetOpEngineName("AIcoreEngine");
+
+    CHAIN(NODE(data1)->NODE(conv2d1)->NODE(concat));
+    CHAIN(NODE(refdata1)->EDGE(0, 1)->NODE(conv2d1));
+    CHAIN(NODE(data2)->NODE(conv2d2));
+    CHAIN(NODE(refdata2)->EDGE(0, 1)->NODE(conv2d2)->EDGE(0, 1)->NODE(concat));
+
+    ADD_OUTPUT(concat, 0);
+  };
+
+  return ToGeGraph(graph);
+}
+
+static Graph BuildRefDataWithStroageFormatTrainGraphNHWC(Format storage_format, Format origin_format,
+                                                             const std::vector<int64_t> &origin_shape,
+                                                             const std::string &expand_dims_rule) {
+  std::vector<int64_t> shape = {2,2,3,2};  // HWCN
+  DEF_GRAPH(graph) {
+    auto data1 = OP_DATA(0).TensorDesc(origin_format, DT_FLOAT16, origin_shape).Attr(ATTR_NAME_INDEX, 0).Build("data1");
+    auto refdata1 = OP_CFG("RefData")
+                        .TensorDesc(FORMAT_NC1HWC0, DT_FLOAT16, {})
+                        .InCnt(1)
+                        .OutCnt(1)
+                        .Attr(ATTR_NAME_INDEX, 1)
+                        .InNames({"x"})
+                        .OutNames({"y"})
+                        .Build("refdata1");
+    refdata1->MutableInputDesc(0)->SetOriginFormat(origin_format);
+    (void)AttrUtils::SetBool(refdata1->MutableInputDesc(0), ATTR_NAME_ORIGIN_FORMAT_IS_SET, true);
+    refdata1->MutableInputDesc(0)->SetOriginShape(GeShape({1, 2, 4, 5}));
+    refdata1->MutableInputDesc(0)->SetFormat(storage_format);
+    refdata1->MutableInputDesc(0)->SetShape(GeShape());
+    refdata1->MutableInputDesc(0)->SetExpandDimsRule(expand_dims_rule);
+    refdata1->UpdateOutputDesc(0, refdata1->GetInputDesc(0));
+
+    auto conv2d1 = OP_CFG(CONV2D).InCnt(2).OutCnt(1).Build("conv2d1");
+    conv2d1->MutableInputDesc(0)->SetOriginFormat(origin_format);
+    conv2d1->MutableInputDesc(0)->SetFormat(origin_format);
+    conv2d1->MutableInputDesc(1)->SetOriginFormat(origin_format);
+    conv2d1->MutableInputDesc(1)->SetFormat(origin_format);
+    conv2d1->MutableOutputDesc(0)->SetOriginFormat(origin_format);
+    conv2d1->MutableOutputDesc(0)->SetFormat(origin_format);
+
+    auto data2 = OP_DATA(0).TensorDesc(origin_format, DT_FLOAT16, origin_shape).Attr(ATTR_NAME_INDEX, 0).Build("data2");
+    auto refdata2 = OP_CFG("RefData")
+                        .TensorDesc(FORMAT_NC1HWC0, DT_FLOAT16, {})
+                        .InCnt(1)
+                        .OutCnt(1)
+                        .Attr(ATTR_NAME_INDEX, 1)
+                        .InNames({"x"})
+                        .OutNames({"y"})
+                        .Build("refdata2");
+    refdata2->MutableInputDesc(0)->SetOriginFormat(origin_format);
+    (void)AttrUtils::SetBool(refdata2->MutableInputDesc(0), ATTR_NAME_ORIGIN_FORMAT_IS_SET, true);
+    refdata2->MutableInputDesc(0)->SetOriginShape(GeShape({1, 2, 4, 5}));
+    refdata2->MutableInputDesc(0)->SetFormat(storage_format);
+    refdata2->MutableInputDesc(0)->SetShape(GeShape());
+    refdata2->MutableInputDesc(0)->SetExpandDimsRule(expand_dims_rule);
+    refdata2->UpdateOutputDesc(0, refdata2->GetInputDesc(0));
+
+    auto conv2d2 = OP_CFG(CONV2D).InCnt(2).OutCnt(1).Build("conv2d2");
+    conv2d2->MutableInputDesc(0)->SetOriginFormat(origin_format);
+    conv2d2->MutableInputDesc(0)->SetFormat(origin_format);
+    conv2d2->MutableInputDesc(1)->SetOriginFormat(origin_format);
+    conv2d2->MutableInputDesc(1)->SetFormat(origin_format);
+    conv2d2->MutableOutputDesc(0)->SetOriginFormat(origin_format);
+    conv2d2->MutableOutputDesc(0)->SetFormat(origin_format);
+
+    auto concat = OP_CFG("ConcatD").InCnt(2).OutCnt(1).Build("concat");
+    concat->MutableInputDesc(0)->SetOriginFormat(origin_format);
+    concat->MutableInputDesc(0)->SetFormat(origin_format);
+    concat->MutableInputDesc(1)->SetOriginFormat(origin_format);
+    concat->MutableInputDesc(1)->SetFormat(origin_format);
+    concat->MutableOutputDesc(0)->SetOriginFormat(origin_format);
+    concat->MutableOutputDesc(0)->SetFormat(origin_format);
+    concat->SetOpEngineName("AIcoreEngine");
+
+    CHAIN(NODE(data1)->NODE(conv2d1)->NODE(concat));
+    CHAIN(NODE(refdata1)->EDGE(0, 1)->NODE(conv2d1));
+    CHAIN(NODE(data2)->NODE(conv2d2));
+    CHAIN(NODE(refdata2)->EDGE(0, 1)->NODE(conv2d2)->EDGE(0, 1)->NODE(concat));
+
+    ADD_OUTPUT(concat, 0);
+  };
+
+  return ToGeGraph(graph);
+}
+
+static Graph BuildRefDataWithStroageFormatTrainGraph2(Format storage_format, Format origin_format,
+                                                             const std::vector<int64_t> &origin_shape,
+                                                             const std::string &expand_dims_rule) {
+  std::vector<int64_t> shape = {2,2,3,2};  // HWCN
+  DEF_GRAPH(graph) {
+    auto data1 = OP_DATA(0).TensorDesc(FORMAT_NCHW, DT_FLOAT16, {1, 32, 16, 16}).Attr(ATTR_NAME_INDEX, 0).Build("data1");
+    auto refdata1 = OP_CFG("RefData")
+                        .TensorDesc(FORMAT_NC1HWC0, DT_FLOAT16, {})
+                        .InCnt(1)
+                        .OutCnt(1)
+                        .Attr(ATTR_NAME_INDEX, 1)
+                        .InNames({"x"})
+                        .OutNames({"y"})
+                        .Build("refdata1");
+    refdata1->MutableInputDesc(0)->SetOriginFormat(origin_format);
+    (void)AttrUtils::SetBool(refdata1->MutableInputDesc(0), ATTR_NAME_ORIGIN_FORMAT_IS_SET, true);
+    refdata1->MutableInputDesc(0)->SetOriginShape(GeShape(origin_shape));
+    refdata1->MutableInputDesc(0)->SetFormat(storage_format);
+    refdata1->MutableInputDesc(0)->SetShape(GeShape());
+    refdata1->MutableInputDesc(0)->SetExpandDimsRule(expand_dims_rule);
+    refdata1->UpdateOutputDesc(0, refdata1->GetInputDesc(0));
+
+    auto conv2d1 = OP_CFG(CONV2D).InCnt(2).OutCnt(1).Build("conv2d1");
+    conv2d1->MutableInputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+    conv2d1->MutableInputDesc(0)->SetFormat(FORMAT_NCHW);
+    conv2d1->MutableInputDesc(1)->SetOriginFormat(FORMAT_HWCN);
+    conv2d1->MutableInputDesc(1)->SetFormat(FORMAT_HWCN);
+    conv2d1->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+    conv2d1->MutableOutputDesc(0)->SetFormat(FORMAT_HWCN);
+
+    auto data2 = OP_DATA(0).TensorDesc(FORMAT_NCHW, DT_FLOAT16, {1, 32, 16, 16}).Attr(ATTR_NAME_INDEX, 0).Build("data2");
+    auto refdata2 = OP_CFG("RefData")
+                        .TensorDesc(FORMAT_NC1HWC0, DT_FLOAT16, {})
+                        .InCnt(1)
+                        .OutCnt(1)
+                        .Attr(ATTR_NAME_INDEX, 1)
+                        .InNames({"x"})
+                        .OutNames({"y"})
+                        .Build("refdata2");
+    refdata2->MutableInputDesc(0)->SetOriginFormat(origin_format);
+    (void)AttrUtils::SetBool(refdata2->MutableInputDesc(0), ATTR_NAME_ORIGIN_FORMAT_IS_SET, true);
+    refdata2->MutableInputDesc(0)->SetOriginShape(GeShape(origin_shape));
+    refdata2->MutableInputDesc(0)->SetFormat(storage_format);
+    refdata2->MutableInputDesc(0)->SetShape(GeShape());
+    refdata2->MutableInputDesc(0)->SetExpandDimsRule(expand_dims_rule);
+    refdata2->UpdateOutputDesc(0, refdata2->GetInputDesc(0));
+
+    auto conv2d2 = OP_CFG(CONV2D).InCnt(2).OutCnt(1).Build("conv2d2");
+    conv2d2->MutableInputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+    conv2d2->MutableInputDesc(0)->SetFormat(FORMAT_NCHW);
+    conv2d2->MutableInputDesc(1)->SetOriginFormat(FORMAT_HWCN);
+    conv2d2->MutableInputDesc(1)->SetFormat(FORMAT_HWCN);
+    conv2d2->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+    conv2d2->MutableOutputDesc(0)->SetFormat(FORMAT_HWCN);
+
+    auto concat = OP_CFG("ConcatD").InCnt(2).OutCnt(1).Build("concat");
+    concat->MutableInputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+    concat->MutableInputDesc(0)->SetFormat(FORMAT_HWCN);
+    concat->MutableInputDesc(1)->SetOriginFormat(FORMAT_NCHW);
+    concat->MutableInputDesc(1)->SetFormat(FORMAT_HWCN);
+    concat->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+    concat->MutableOutputDesc(0)->SetFormat(FORMAT_NCHW);
+    concat->SetOpEngineName("AIcoreEngine");
+
+    CHAIN(NODE(data1)->NODE(conv2d1)->NODE(concat));
+    CHAIN(NODE(refdata1)->EDGE(0, 1)->NODE(conv2d1));
+    CHAIN(NODE(data2)->NODE(conv2d2));
+    CHAIN(NODE(refdata2)->EDGE(0, 1)->NODE(conv2d2)->EDGE(0, 1)->NODE(concat));
+
+    ADD_OUTPUT(concat, 0);
+  };
+
+  return ToGeGraph(graph);
+}
+
+static Graph BuildRefDataWithStroageFormatTrainGraphSameAnchor(Format storage_format, Format origin_format,
+                                                             const std::vector<int64_t> &origin_shape,
+                                                             const std::string &expand_dims_rule) {
+  std::vector<int64_t> shape = {2,2,3,2};  // HWCN
+  DEF_GRAPH(graph) {
+    auto data1 = OP_DATA(0).TensorDesc(FORMAT_NCHW, DT_FLOAT16, origin_shape).Attr(ATTR_NAME_INDEX, 0).Build("data1");
+    auto refdata1 = OP_CFG("RefData")
+                        .TensorDesc(FORMAT_NC1HWC0, DT_FLOAT16, {})
+                        .InCnt(1)
+                        .OutCnt(1)
+                        .Attr(ATTR_NAME_INDEX, 1)
+                        .InNames({"x"})
+                        .OutNames({"y"})
+                        .Build("refdata1");
+    refdata1->MutableInputDesc(0)->SetOriginFormat(origin_format);
+    (void)AttrUtils::SetBool(refdata1->MutableInputDesc(0), ATTR_NAME_ORIGIN_FORMAT_IS_SET, true);
+    refdata1->MutableInputDesc(0)->SetOriginShape(GeShape({1, 2, 4, 5}));
+    refdata1->MutableInputDesc(0)->SetFormat(storage_format);
+    refdata1->MutableInputDesc(0)->SetShape(GeShape());
+    refdata1->MutableInputDesc(0)->SetExpandDimsRule(expand_dims_rule);
+    refdata1->UpdateOutputDesc(0, refdata1->GetInputDesc(0));
+
+    auto conv2d1 = OP_CFG(CONV2D).InCnt(2).OutCnt(1).Build("conv2d1");
+    conv2d1->MutableInputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+    conv2d1->MutableInputDesc(0)->SetFormat(FORMAT_NCHW);
+    conv2d1->MutableInputDesc(1)->SetOriginFormat(FORMAT_HWCN);
+    conv2d1->MutableInputDesc(1)->SetFormat(FORMAT_HWCN);
+    conv2d1->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+    conv2d1->MutableOutputDesc(0)->SetFormat(FORMAT_NCHW);
+
+    auto data2 = OP_DATA(0).TensorDesc(FORMAT_NCHW, DT_FLOAT16, origin_shape).Attr(ATTR_NAME_INDEX, 0).Build("data2");
+    auto refdata2 = OP_CFG("RefData")
+                        .TensorDesc(FORMAT_NC1HWC0, DT_FLOAT16, {})
+                        .InCnt(1)
+                        .OutCnt(1)
+                        .Attr(ATTR_NAME_INDEX, 1)
+                        .InNames({"x"})
+                        .OutNames({"y"})
+                        .Build("refdata2");
+    refdata2->MutableInputDesc(0)->SetOriginFormat(origin_format);
+    (void)AttrUtils::SetBool(refdata2->MutableInputDesc(0), ATTR_NAME_ORIGIN_FORMAT_IS_SET, true);
+    refdata2->MutableInputDesc(0)->SetOriginShape(GeShape({1, 2, 4, 5}));
+    refdata2->MutableInputDesc(0)->SetFormat(storage_format);
+    refdata2->MutableInputDesc(0)->SetShape(GeShape());
+    refdata2->MutableInputDesc(0)->SetExpandDimsRule(expand_dims_rule);
+    refdata2->UpdateOutputDesc(0, refdata2->GetInputDesc(0));
+
+    auto conv2d2 = OP_CFG(CONV2D).InCnt(2).OutCnt(1).Build("conv2d2");
+    conv2d2->MutableInputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+    conv2d2->MutableInputDesc(0)->SetFormat(FORMAT_NCHW);
+    conv2d2->MutableInputDesc(1)->SetOriginFormat(FORMAT_HWCN);
+    conv2d2->MutableInputDesc(1)->SetFormat(FORMAT_HWCN);
+    conv2d2->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+    conv2d2->MutableOutputDesc(0)->SetFormat(FORMAT_NCHW);
+
+    auto concat = OP_CFG("ConcatD").InCnt(2).OutCnt(1).Build("concat");
+    concat->MutableInputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+    concat->MutableInputDesc(0)->SetFormat(FORMAT_NCHW);
+    concat->MutableInputDesc(1)->SetOriginFormat(FORMAT_NCHW);
+    concat->MutableInputDesc(1)->SetFormat(FORMAT_NCHW);
+    concat->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+    concat->MutableOutputDesc(0)->SetFormat(FORMAT_NCHW);
+    concat->SetOpEngineName("AIcoreEngine");
+
+    CHAIN(NODE(data1)->NODE(conv2d1)->NODE(concat));
+    CHAIN(NODE(refdata1)->EDGE(0, 1)->NODE(conv2d1));
+    CHAIN(NODE(conv2d1)->EDGE(0, 1)->NODE(concat));
+
+    ADD_OUTPUT(concat, 0);
+  };
+
+  return ToGeGraph(graph);
+}
+
+/**
+ *                   data2   refdata2
+ *  data1   refdata2     \    /  
+ *      \    /          conv2d2
+ *     conv2d1            /
+ *         \             /
+ *             concat
+ *               |
+ *            netoutput
+ */
+TEST_F(ConcatNotaskPassTest, conv_5hd_connect_to_concat) {
+  GeRunningEnvFaker ge_env;
+  Fake5DNodeEngine<FakeFormatsOptimizer>(ge_env, {1,2,16,16,16});
+  std::map<AscendString, AscendString> options;
+  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+  Session session(options);
+    // 3.构图
+  auto train_graph =
+      BuildRefDataWithStroageFormatTrainGraph1(FORMAT_NC1HWC0, FORMAT_NCHW, {1, 32, 16, 16}, "");
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 1);
+  // 4.add graph
+  auto ret = session.AddGraph(3, train_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  
+  // 5.run graph with stream async
+  std::vector<ge::Tensor> g1_inputs;
+  std::vector<ge::Tensor> g1_outputs(1);
+  auto input_tensor = GenerateTensor({1, 2, 4, 5});
+  input_tensor->MutableTensorDesc().SetOriginFormat(FORMAT_NCHW);
+  input_tensor->MutableTensorDesc().SetFormat(FORMAT_NC1HWC0);
+  input_tensor->MutableTensorDesc().SetOriginShape(GeShape({1, 2, 4, 5}));
+  input_tensor->MutableTensorDesc().SetShape(GeShape());
+  g1_inputs.emplace_back(TensorAdapter::AsTensor(*input_tensor)); // data1
+  g1_inputs.emplace_back(TensorAdapter::AsTensor(*input_tensor)); // refdata1
+  ret = session.CompileGraph(3);
+  EXPECT_EQ(ret, SUCCESS);
+
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, true);
+}
+
+TEST_F(ConcatNotaskPassTest, conv_5hd_connect_to_concat_pre_outanchor_can_reuse) {
+  GeRunningEnvFaker ge_env;
+  Fake5DNodeEngine<FakeFormatsOptimizer>(ge_env, {1,2,16,16,16});
+  std::map<AscendString, AscendString> options;
+  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+  Session session(options);
+    // 3.构图
+  auto train_graph =
+      BuildRefDataWithStroageFormatTrainGraph1(FORMAT_NC1HWC0, FORMAT_NCHW, {1, 32, 16, 16}, "");
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 1);
+  auto conv2d1_node2 = compute_graph->FindNode("conv2d1");
+  auto op_desc2 = conv2d1_node2->GetOpDesc();
+  auto input_tensor_desc = op_desc2->MutableInputDesc(0);
+  (void)ge::AttrUtils::SetBool(input_tensor_desc, "can_reused_for_concat_optimize", false);
+  // 4.add graph
+  auto ret = session.AddGraph(3, train_graph);
+  EXPECT_EQ(ret, SUCCESS);
+
+  // 5.run graph with stream async
+  std::vector<ge::Tensor> g1_inputs;
+  std::vector<ge::Tensor> g1_outputs(1);
+  auto input_tensor = GenerateTensor({1, 2, 4, 5});
+  input_tensor->MutableTensorDesc().SetOriginFormat(FORMAT_NCHW);
+  input_tensor->MutableTensorDesc().SetFormat(FORMAT_NC1HWC0);
+  input_tensor->MutableTensorDesc().SetOriginShape(GeShape({1, 2, 4, 5}));
+  input_tensor->MutableTensorDesc().SetShape(GeShape());
+  g1_inputs.emplace_back(TensorAdapter::AsTensor(*input_tensor)); // data1
+  g1_inputs.emplace_back(TensorAdapter::AsTensor(*input_tensor)); // refdata1
+  ret = session.CompileGraph(3);
+  EXPECT_EQ(ret, SUCCESS);
+
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+}
+
+TEST_F(ConcatNotaskPassTest, conv_5hd_connect_to_concat_has_same_anchor) {
+  GeRunningEnvFaker ge_env;
+  Fake5DNodeEngine<FakeFormatsOptimizer>(ge_env, {1,2,16,16,16});
+  std::map<AscendString, AscendString> options;
+  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+  Session session(options);
+    // 3.构图
+  auto train_graph =
+      BuildRefDataWithStroageFormatTrainGraphSameAnchor(FORMAT_NC1HWC0, FORMAT_NCHW, {1, 32, 16, 16}, "");
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 1);
+  // 4.add graph
+  auto ret = session.AddGraph(3, train_graph);
+  EXPECT_EQ(ret, SUCCESS);
+
+  // 5.run graph with stream async
+  std::vector<ge::Tensor> g1_inputs;
+  std::vector<ge::Tensor> g1_outputs(1);
+  auto input_tensor = GenerateTensor({1, 2, 4, 5});
+  input_tensor->MutableTensorDesc().SetOriginFormat(FORMAT_NCHW);
+  input_tensor->MutableTensorDesc().SetFormat(FORMAT_NC1HWC0);
+  input_tensor->MutableTensorDesc().SetOriginShape(GeShape({1, 2, 4, 5}));
+  input_tensor->MutableTensorDesc().SetShape(GeShape());
+  g1_inputs.emplace_back(TensorAdapter::AsTensor(*input_tensor)); // data1
+  g1_inputs.emplace_back(TensorAdapter::AsTensor(*input_tensor)); // refdata1
+  ret = session.CompileGraph(3);
+  EXPECT_EQ(ret, SUCCESS);
+
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+}
+
+TEST_F(ConcatNotaskPassTest, conv_5hd_connect_to_concat_c1_not_align) {
+  GeRunningEnvFaker ge_env;
+  Fake5DNodeEngine<FakeFormatsOptimizer>(ge_env, {1,2,16,16,16});
+  std::map<AscendString, AscendString> options;
+  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+  Session session(options);
+    // 3.构图
+  auto train_graph =
+      BuildRefDataWithStroageFormatTrainGraph1(FORMAT_NC1HWC0, FORMAT_NCHW, {1, 31, 16, 16}, "");
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 1);
+  // 4.add graph
+  auto ret = session.AddGraph(3, train_graph);
+  EXPECT_EQ(ret, SUCCESS);
+
+  // 5.run graph with stream async
+  std::vector<ge::Tensor> g1_inputs;
+  std::vector<ge::Tensor> g1_outputs(1);
+  auto input_tensor = GenerateTensor({1, 2, 4, 5});
+  input_tensor->MutableTensorDesc().SetOriginFormat(FORMAT_NCHW);
+  input_tensor->MutableTensorDesc().SetFormat(FORMAT_NC1HWC0);
+  input_tensor->MutableTensorDesc().SetOriginShape(GeShape({1, 2, 4, 5}));
+  input_tensor->MutableTensorDesc().SetShape(GeShape());
+  g1_inputs.emplace_back(TensorAdapter::AsTensor(*input_tensor)); // data1
+  g1_inputs.emplace_back(TensorAdapter::AsTensor(*input_tensor)); // refdata1
+  ret = session.CompileGraph(3);
+  EXPECT_EQ(ret, SUCCESS);
+
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+}
+
+TEST_F(ConcatNotaskPassTest, conv_5hd_connect_to_concat_tensor_not_align) {
+  GeRunningEnvFaker ge_env;
+  Fake5DNodeEngine<FakeFormatsOptimizer>(ge_env, {1,2,15,15,15});
+  std::map<AscendString, AscendString> options;
+  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+  Session session(options);
+    // 3.构图
+  auto train_graph =
+      BuildRefDataWithStroageFormatTrainGraph1(FORMAT_NC1HWC0, FORMAT_NCHW, {1, 32, 16, 16}, "");
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 1);
+  // 4.add graph
+  auto ret = session.AddGraph(3, train_graph);
+  EXPECT_EQ(ret, SUCCESS);
+
+  // 5.run graph with stream async
+  std::vector<ge::Tensor> g1_inputs;
+  std::vector<ge::Tensor> g1_outputs(1);
+  auto input_tensor = GenerateTensor({1, 2, 4, 5});
+  input_tensor->MutableTensorDesc().SetOriginFormat(FORMAT_NCHW);
+  input_tensor->MutableTensorDesc().SetFormat(FORMAT_NC1HWC0);
+  input_tensor->MutableTensorDesc().SetOriginShape(GeShape({1, 2, 4, 5}));
+  input_tensor->MutableTensorDesc().SetShape(GeShape());
+  g1_inputs.emplace_back(TensorAdapter::AsTensor(*input_tensor)); // data1
+  g1_inputs.emplace_back(TensorAdapter::AsTensor(*input_tensor)); // refdata1
+  ret = session.CompileGraph(3);
+  EXPECT_EQ(ret, SUCCESS);
+
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+}
+
+TEST_F(ConcatNotaskPassTest, conv_5hd_connect_to_concat_dim_minus3) {
+  GeRunningEnvFaker ge_env;
+  Fake5DNodeEngine<FakeFormatsOptimizer>(ge_env, {1,2,16,16,16});
+  std::map<AscendString, AscendString> options;
+  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+  Session session(options);
+    // 3.构图
+  auto train_graph =
+      BuildRefDataWithStroageFormatTrainGraph1(FORMAT_NC1HWC0, FORMAT_NCHW, {1, 32, 16, 16}, "");
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", -3);
+  // 4.add graph
+  auto ret = session.AddGraph(3, train_graph);
+  EXPECT_EQ(ret, SUCCESS);
+
+  // 5.run graph with stream async
+  std::vector<ge::Tensor> g1_inputs;
+  std::vector<ge::Tensor> g1_outputs(1);
+  auto input_tensor = GenerateTensor({1, 2, 4, 5});
+  input_tensor->MutableTensorDesc().SetOriginFormat(FORMAT_NCHW);
+  input_tensor->MutableTensorDesc().SetFormat(FORMAT_NC1HWC0);
+  input_tensor->MutableTensorDesc().SetOriginShape(GeShape({1, 2, 4, 5}));
+  input_tensor->MutableTensorDesc().SetShape(GeShape());
+  g1_inputs.emplace_back(TensorAdapter::AsTensor(*input_tensor)); // data1
+  g1_inputs.emplace_back(TensorAdapter::AsTensor(*input_tensor)); // refdata1
+  ret = session.CompileGraph(3);
+  EXPECT_EQ(ret, SUCCESS);
+
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, true);
+}
+
+TEST_F(ConcatNotaskPassTest, conv_5hd_connect_to_concat_dim_minus1) {
+  GeRunningEnvFaker ge_env;
+  Fake5DNodeEngine<FakeFormatsOptimizer>(ge_env, {1,1,256,256,16});
+  std::map<AscendString, AscendString> options;
+  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+  Session session(options);
+    // 3.构图
+  auto train_graph =
+      BuildRefDataWithStroageFormatTrainGraphNHWC(FORMAT_NC1HWC0, FORMAT_NHWC, {1, 256, 256, 2}, "");
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", -1);
+  // 4.add graph
+  auto ret = session.AddGraph(3, train_graph);
+  EXPECT_EQ(ret, SUCCESS);
+
+  // 5.run graph with stream async
+  std::vector<ge::Tensor> g1_inputs;
+  std::vector<ge::Tensor> g1_outputs(1);
+  auto input_tensor = GenerateTensor({1, 2, 4, 5});
+  input_tensor->MutableTensorDesc().SetOriginFormat(FORMAT_NHWC);
+  input_tensor->MutableTensorDesc().SetFormat(FORMAT_NC1HWC0);
+  input_tensor->MutableTensorDesc().SetOriginShape(GeShape({1, 2, 4, 5}));
+  input_tensor->MutableTensorDesc().SetOriginShape(GeShape({1, 2, 4, 5}));
+  input_tensor->MutableTensorDesc().SetShape(GeShape());
+  g1_inputs.emplace_back(TensorAdapter::AsTensor(*input_tensor)); // data1
+  g1_inputs.emplace_back(TensorAdapter::AsTensor(*input_tensor)); // refdata1
+  ret = session.CompileGraph(3);
+  EXPECT_EQ(ret, SUCCESS);
+
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+}
+
+TEST_F(ConcatNotaskPassTest, nchw_to_hwcn_concat_dim0_fail) {
+  GeRunningEnvFaker ge_env;
+  Fake5DNodeEngine2<FakeFormatsOptimizer>(ge_env);
+  std::map<AscendString, AscendString> options;
+  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+  Session session(options);
+    // 3.构图
+  auto train_graph =
+      BuildRefDataWithStroageFormatTrainGraph2(FORMAT_NC1HWC0, FORMAT_NCHW, {1, 2, 4, 5}, "");
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 0);
+  // 4.add graph
+  auto ret = session.AddGraph(3, train_graph);
+  EXPECT_EQ(ret, SUCCESS);
+
+  // 5.run graph with stream async
+  std::vector<ge::Tensor> g1_inputs;
+  std::vector<ge::Tensor> g1_outputs(1);
+  auto input_tensor = GenerateTensor({1, 2, 4, 5});
+  input_tensor->MutableTensorDesc().SetOriginFormat(FORMAT_NCHW);
+  input_tensor->MutableTensorDesc().SetFormat(FORMAT_NC1HWC0);
+  input_tensor->MutableTensorDesc().SetOriginShape(GeShape({1, 2, 4, 5}));
+  input_tensor->MutableTensorDesc().SetShape(GeShape());
+  g1_inputs.emplace_back(TensorAdapter::AsTensor(*input_tensor)); // data1
+  g1_inputs.emplace_back(TensorAdapter::AsTensor(*input_tensor)); // refdata1
+  ret = session.CompileGraph(3);
+  EXPECT_EQ(ret, SUCCESS);
+
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+}
+}

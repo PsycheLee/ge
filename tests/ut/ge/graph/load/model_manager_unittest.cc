@@ -1,0 +1,1246 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include <gtest/gtest.h>
+#include <gmock/gmock.h>
+#include <string.h>
+
+#include "macro_utils/dt_public_scope.h"
+
+#include "common/profiling/profiling_manager.h"
+#include "common/profiling/profiling_properties.h"
+#include "common/helper/om_file_helper.h"
+#include "common/op/ge_op_utils.h"
+#include "hybrid/model/hybrid_model_builder.h"
+#include "graph/load/graph_loader.h"
+#include "graph/load/model_manager/model_manager.h"
+#include "graph/load/model_manager/davinci_model.h"
+#include "graph/load/model_manager/model_utils.h"
+#include "graph/load/model_manager/data_inputer.h"
+#include "graph/ge_context.h"
+#include "graph/ops_stub.h"
+#include "graph/debug/ge_attr_define.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/utils/graph_utils_ex.h"
+#include "exec_runtime/execution_runtime.h"
+#include "ut/ge/ffts_plus_proto_tools.h"
+#include "depends/runtime/src/runtime_stub.h"
+#include "common/dump/dump_manager.h"
+
+using namespace std;
+using namespace testing;
+extern std::string g_runtime_stub_mock;
+
+namespace ge {
+namespace {
+const std::string ENC_KEY = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+class MockRuntime : public RuntimeStub {
+ public:
+  rtError_t rtKernelLaunchEx(void *args, uint32_t args_size, uint32_t flags, rtStream_t stream) override {
+    return -1;
+  }
+};
+}
+
+class UtestModelManagerModelManager : public testing::Test {
+ protected:
+  void SetUp() {
+    RTS_STUB_SETUP();
+  }
+  void TearDown() override {
+    unsetenv("NPU_COLLECT_PATH");
+    unsetenv("NPU_COLLECT_PATH_EXE");
+    EXPECT_TRUE(ModelManager::GetInstance().model_map_.empty());
+    EXPECT_TRUE(ModelManager::GetInstance().hybrid_model_map_.empty());
+    remove("valid_path");
+    RTS_STUB_TEARDOWN();
+  }
+};
+
+void CreateGraph(Graph &graph) {
+  TensorDesc desc(ge::Shape({1, 3, 224, 224}));
+  uint32_t size = desc.GetShape().GetShapeSize();
+  desc.SetSize(size);
+  auto data = op::Data("Data").set_attr_index(0);
+  data.update_input_desc_data(desc);
+  data.update_output_desc_out(desc);
+
+  auto flatten = op::Flatten("Flatten").set_input_x(data, data.name_out_out());
+
+  std::vector<Operator> inputs{data};
+  std::vector<Operator> outputs{flatten};
+  std::vector<Operator> targets{flatten};
+  // Graph graph("test_graph");
+  graph.SetInputs(inputs).SetOutputs(outputs).SetTargets(targets);
+}
+
+void GenUnencryptModelData(ModelData &data) {
+  const int model_len = 10;
+  data.model_len = sizeof(ModelFileHeader) + model_len;
+  data.model_data = new uint8_t[data.model_len];
+  memset(data.model_data, 0, data.model_len);
+
+  ModelFileHeader *header = (ModelFileHeader *) data.model_data;
+  header->magic = MODEL_FILE_MAGIC_NUM;
+  header->version = MODEL_VERSION;
+  header->is_encrypt = ModelEncryptType::UNENCRYPTED;
+  header->length = model_len;
+  header->is_checksum = ModelCheckType::CHECK;
+  header->model_num = 1U;
+}
+struct PartitionInfo {
+  size_t partition_num = PARTITION_SIZE;
+  size_t weight_size = 0U;
+};
+// 只会定制化设置Weight Partition的size，之后的size均为0
+void SetPartitionTables(ModelData &data, const std::vector<PartitionInfo> &partition_infos,
+                        const uint64_t model_len = 1024, const uint32_t model_num = 1U) {
+  ASSERT_EQ(partition_infos.size(), model_num);
+
+  uint8_t *model_data = reinterpret_cast<uint8_t *>(data.model_data);
+  uint64_t mem_offset = sizeof(ModelFileHeader);
+  for (uint32_t i = 0; i < model_num; ++i) {
+
+    TinyModelPartitionTable *tiny_partition_table = reinterpret_cast<TinyModelPartitionTable *>(model_data + mem_offset);
+    tiny_partition_table->num = partition_infos[i].partition_num;
+    mem_offset += sizeof(TinyModelPartitionTable) + sizeof(TinyModelPartitionMemInfo) * tiny_partition_table->num;
+
+    Model model;
+    ComputeGraphPtr graph = make_shared<ComputeGraph>("default");
+    model.SetGraph(graph);
+    model.SetVersion(123);
+
+    GeModelPtr ge_model = MakeShared<GeModel>();
+    ge::AttrUtils::SetStr(ge_model, ge::ATTR_MODEL_OPP_VERSION, "3.20.T100.0.B356");
+    model.SetAttr(ge_model->MutableAttrMap());
+
+    Buffer buffer;
+    model.Save(buffer);
+    EXPECT_TRUE(mem_offset + buffer.GetSize() < model_len);
+    memcpy(model_data + mem_offset, buffer.GetData(), buffer.GetSize());
+
+    for (size_t j = 0; j < partition_infos[i].partition_num; ++j) {
+      auto &partition_info = tiny_partition_table->partition[j];
+      auto type = (ModelPartitionType)(ModelPartitionType::MODEL_DEF + j);
+      partition_info.type = type;
+      if (type == ModelPartitionType::MODEL_DEF) {
+        partition_info.mem_size = buffer.GetSize();
+      } else if (type == ModelPartitionType::WEIGHTS_DATA) {
+        partition_info.mem_size = partition_infos[i].weight_size;
+      } else {
+        partition_info.mem_size = 0U;
+      }
+      mem_offset += partition_info.mem_size;
+    }
+  }
+  EXPECT_TRUE(mem_offset < model_len);
+  ModelFileHeader *header = new(data.model_data) ModelFileHeader;
+  header->length = mem_offset - sizeof(ModelFileHeader);
+  header->model_num = model_num;
+  header->version = ge::MODEL_VERSION;
+  data.model_len = mem_offset;
+}
+
+void LoadFlexibleModelData(ModelData &data, const std::vector<PartitionInfo> &partition_infos,
+                           const uint64_t model_len = 512, const uint32_t model_num = 1U) {
+  data.model_len = model_len;
+  data.model_data = new uint8_t[data.model_len];
+
+  SetPartitionTables(data, partition_infos, model_len, model_num);
+}
+
+void LoadStandardModelData(ModelData &data, const uint64_t model_len = 1024, const uint32_t model_num = 1U) {
+  data.model_len = model_len;
+  data.model_data = new uint8_t[data.model_len];
+  std::vector<PartitionInfo> partition_infos(model_num);
+  SetPartitionTables(data, partition_infos, model_len, model_num);
+}
+
+void SaveStandardOmToFile(const std::string &path) {
+  ModelData data;
+  LoadStandardModelData(data);
+
+  ofstream ofs(path);
+  if (ofs.is_open()) {
+    ofs.write(static_cast<char *>(data.model_data), data.model_len);
+  }
+  ofs.close();
+}
+
+class MockModelDeployer : public ModelDeployer {
+ public:
+  Status DeployModel(const FlowModelPtr &flow_model,
+                     const vector<uint32_t> &input_queue_ids,
+                     const vector<uint32_t> &output_queue_ids,
+                     DeployResult &deploy_result) override {
+    deploy_result.model_id = 1;
+    return SUCCESS;
+  }
+
+  MOCK_METHOD1(Undeploy, Status(uint32_t));
+};
+
+class MockExchangeService : public ExchangeService {
+ public:
+  Status CreateQueue(int32_t device_id,
+                     const string &name,
+                     const MemQueueAttr &mem_queue_attr,
+                     uint32_t &queue_id) override {
+    return SUCCESS;
+  }
+  Status DestroyQueue(int32_t device_id, uint32_t queue_id) override {
+    return SUCCESS;
+  }
+  Status Enqueue(int32_t device_id, uint32_t queue_id, const void *data, size_t size,
+                 const ControlInfo &control_info) override {
+    return SUCCESS;
+  }
+  Status Enqueue(int32_t device_id, uint32_t queue_id, size_t size, rtMbufPtr_t m_buf,
+                 const ControlInfo &control_info) override {
+    return SUCCESS;
+  }
+  Status Enqueue(int32_t device_id, uint32_t queue_id, size_t size, const FillFunc &fill_func,
+                 const ControlInfo &control_info) override {
+    return SUCCESS;
+  }
+  Status Enqueue(const int32_t device_id, const uint32_t queue_id, const std::vector<BuffInfo> &buffs,
+                 const ControlInfo &control_info) override {
+    return SUCCESS;
+  }
+  Status Peek(int32_t device_id, uint32_t queue_id, size_t &size) override {
+    return SUCCESS;
+  }
+  Status Dequeue(int32_t device_id, uint32_t queue_id, void *data, size_t size, ControlInfo &control_info) override {
+    return SUCCESS;
+  }
+  Status DequeueMbufTensor(const int32_t device_id, const uint32_t queue_id, std::shared_ptr<AlignedPtr> &aligned_ptr,
+                           const size_t size, ControlInfo &control_info) override {
+    return SUCCESS;
+  }
+  Status DequeueTensor(const int32_t device_id, const uint32_t queue_id, GeTensor &tensor,
+                       ControlInfo &control_info) override {
+    return 0;
+  }
+  Status DequeueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t *m_buf, int32_t timeout) override {
+    return 0;
+  }
+  void ResetQueueInfo(const int32_t device_id, const uint32_t queue_id) override {
+    return;
+  }
+};
+
+class MockExecutionRuntime : public ExecutionRuntime {
+ public:
+  Status Initialize(const map<std::string, std::string> &options) override {
+    return SUCCESS;
+  }
+  Status Finalize() override {
+    return SUCCESS;
+  }
+  ModelDeployer &GetModelDeployer() override {
+    return model_deployer_;
+  }
+  ExchangeService &GetExchangeService() override {
+    return exchange_service_;
+  }
+
+ private:
+  MockModelDeployer model_deployer_;
+  MockExchangeService exchange_service_;
+};
+
+class DModelListener : public ModelListener {
+ public:
+  DModelListener() {};
+  uint32_t OnComputeDone(uint32_t model_id, uint32_t data_index,
+                         uint32_t resultCode, std::vector<ge::Tensor> &outputs) { return 0; }
+};
+
+TEST_F(UtestModelManagerModelManager, case_is_need_hybrid_load) {
+  ModelManager mm;
+  ComputeGraphPtr root_graph = std::make_shared<ComputeGraph>("graph");
+  ge::GeRootModel model;
+  EXPECT_EQ(mm.IsNeedHybridLoad(model), false);
+  model.SetRootGraph(root_graph);
+  EXPECT_EQ(mm.IsNeedHybridLoad(model), false);
+}
+
+TEST_F(UtestModelManagerModelManager, case_load_incorrect_param) {
+  ModelManager mm;
+  uint32_t model_id = 0;
+  ModelData data;
+  // Load allow listener is null
+  const ModelParam param;
+  EXPECT_EQ(mm.LoadModelOffline(data, param, model_id), ACL_ERROR_GE_PARAM_INVALID);
+}
+
+TEST_F(UtestModelManagerModelManager, case_load_model_len_too_short) {
+  ModelManager mm;
+  ModelData data;
+  data.model_len = 10;
+  data.model_data = (void *) &data;
+  uint32_t model_id = 1;
+  const ModelParam param;
+  EXPECT_EQ(mm.LoadModelOffline(data, param, model_id), ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID);
+  data.model_data = nullptr;
+}
+
+TEST_F(UtestModelManagerModelManager, case_load_model_len_not_match) {
+  ModelManager mm;
+  ModelData data;
+  GenUnencryptModelData(data);
+  data.model_len = sizeof(ModelFileHeader) + 1;
+  uint32_t model_id = 1;
+  const ModelParam param;
+  EXPECT_EQ(mm.LoadModelOffline(data, param, model_id), ACL_ERROR_GE_PARAM_INVALID);
+  delete[](uint8_t *) data.model_data;
+}
+
+TEST_F(UtestModelManagerModelManager, case_load_model_encypt_not_match) {
+  ModelManager mm;
+  ModelData data;
+  GenUnencryptModelData(data);
+  data.key = ENC_KEY;
+  uint32_t model_id = 1;
+  const ModelParam param;
+  EXPECT_EQ(mm.LoadModelOffline(data, param, model_id), ACL_ERROR_GE_PARAM_INVALID);
+  delete[](uint8_t *) data.model_data;
+}
+
+TEST_F(UtestModelManagerModelManager, case_load_model_encypt_type_unsupported) {
+  ModelManager mm;
+  ModelData data;
+  GenUnencryptModelData(data);
+  ModelFileHeader *header = (ModelFileHeader *) data.model_data;
+  header->is_encrypt = 255;
+  uint32_t model_id = 1;
+  // Error for: LoadModelPartitionTable: Invalid partition_table->num:0
+  const ModelParam param;
+  EXPECT_EQ(mm.LoadModelOffline(data, param, model_id), ACL_ERROR_GE_PARAM_INVALID);
+  delete[](uint8_t *) data.model_data;
+}
+
+TEST_F(UtestModelManagerModelManager, case_load_model_data_success) {
+  ModelData data;
+  LoadStandardModelData(data);
+  ModelFileHeader &header = *static_cast<ModelFileHeader *>(data.model_data);
+  EXPECT_EQ(header.model_num, 1U);
+
+  {
+    ModelManager mm;
+    uint32_t model_id = std::numeric_limits<uint32_t>::max();
+    const ModelParam param;
+    EXPECT_EQ(mm.LoadModelOffline(data, param, model_id), SUCCESS);
+  }
+
+  delete [] (uint8_t *)data.model_data;
+}
+
+TEST_F(UtestModelManagerModelManager, load_unknown_shape_model_data_success) {
+  ModelData data;
+  LoadStandardModelData(data, 1024U, 2U);
+  ModelFileHeader &header = *static_cast<ModelFileHeader *>(data.model_data);
+  EXPECT_EQ(header.model_num, 2U);
+
+  {
+    std::string opp_path = "./";
+    std::string opp_version = "version.info";
+    setenv("ASCEND_OPP_PATH", opp_path.c_str(), 1);
+    system(("touch " + opp_version).c_str());
+    system(("echo 'Version=3.20.T100.0.B356' > " + opp_version).c_str());
+
+    ModelManager mm;
+    uint32_t model_id = std::numeric_limits<uint32_t>::max();
+    const ModelParam param;
+    EXPECT_EQ(mm.LoadModelOffline(data, param, model_id), SUCCESS);
+
+    system(("rm -f " + opp_version).c_str());
+    unsetenv("ASCEND_OPP_PATH");
+  }
+
+  {
+    OmFileLoadHelper loader;
+    const uint64_t model_data_size = data.model_len - sizeof(ModelFileHeader);
+    uint8_t *const model_data = static_cast<uint8_t *>(data.model_data) + sizeof(ModelFileHeader);
+    size_t mem_offset = 0U;
+    EXPECT_EQ(loader.LoadModelPartitionTable(model_data, model_data_size, 1U, mem_offset), FAILED);
+    EXPECT_TRUE(loader.model_contexts_.empty());
+    EXPECT_EQ(loader.LoadModelPartitionTable(model_data, model_data_size, 1U), FAILED);
+    EXPECT_FALSE(loader.model_contexts_.empty());
+  }
+
+  {
+    OmFileLoadHelper loader;
+    const uint64_t model_data_size = data.model_len - sizeof(ModelFileHeader);
+    uint8_t *const model_data = static_cast<uint8_t *>(data.model_data) + sizeof(ModelFileHeader);
+    size_t mem_offset = 0U;
+    EXPECT_EQ(loader.LoadModelPartitionTable(model_data, model_data_size, 1U, mem_offset), FAILED);
+    EXPECT_TRUE(loader.model_contexts_.empty());
+    EXPECT_EQ(loader.LoadModelPartitionTable(model_data, model_data_size, 1U), FAILED);
+    EXPECT_FALSE(loader.model_contexts_.empty());
+  }
+
+  delete [] (uint8_t *)data.model_data;
+}
+
+// test DataInputTensor
+TEST_F(UtestModelManagerModelManager, test_data_input_tensor) {
+  shared_ptr<ModelListener> g_label_call_back(nullptr);
+  auto model = std::make_shared<DavinciModel>(0, g_label_call_back);
+  ModelManager mm;
+  uint32_t model_id = 1;
+  mm.model_map_[1] = model;
+  mm.hybrid_model_map_[1] = std::make_shared<hybrid::HybridDavinciModel>();
+
+  ge::Tensor input_tensor;
+  vector<ge::Tensor> inputs;
+  inputs.emplace_back(input_tensor);
+  auto ret = mm.DataInputTensor(model_id, inputs);
+  EXPECT_EQ(PARAM_INVALID, ret);    // HybridDavinciModel::impl_ is null.
+}
+
+TEST_F(UtestModelManagerModelManager, test_launch_kernel_cust_aicpu) {
+  ModelManager mm;
+
+  // cust_aicpu_so_ is empty.
+  EXPECT_EQ(mm.LaunchKernelCustAicpuSo("empty_cust_aicpu"), SUCCESS);
+
+  // deleteCustOp after Launch will deleted.
+  uintptr_t resource_id = 1;    // for rtCtxGetCurrent stub
+  std::vector<char> kernel_bin(256);
+  auto &cust_resource_001 = mm.cust_aicpu_so_[resource_id];
+  auto tbe_kernel = std::shared_ptr<OpKernelBin>(new OpKernelBin("deleteCustOp", std::move(kernel_bin)));
+  cust_resource_001["deleteCustOp"] = {tbe_kernel, 2UL};
+
+  EXPECT_FALSE(mm.cust_aicpu_so_.empty());
+  EXPECT_EQ(mm.LaunchKernelCustAicpuSo("deleteCustOp"), SUCCESS);
+  EXPECT_EQ(mm.LaunchKernelCustAicpuSo("deleteCustOp"), SUCCESS);
+  EXPECT_EQ(mm.cust_aicpu_so_[resource_id]["deleteCustOp"].launch_count, 0UL);
+}
+
+TEST_F(UtestModelManagerModelManager, test_cust_aicpu_repeated_launch) {
+  ModelManager mm;
+  // deleteCustOp after Launch will deleted.
+  uintptr_t resource_id = 1;    // for rtCtxGetCurrent stub
+  std::vector<char> kernel_bin(256);
+  auto &cust_resource_001 = mm.cust_aicpu_so_[resource_id];
+  auto tbe_kernel = std::shared_ptr<OpKernelBin>(new OpKernelBin("op", std::move(kernel_bin)));
+  cust_resource_001["op"] = {tbe_kernel, 0UL};
+
+  EXPECT_EQ(mm.cust_aicpu_so_[resource_id].size(), 1UL);
+  EXPECT_EQ(mm.LaunchKernelCustAicpuSo("batchLoadsoFrombuf"), SUCCESS);
+  EXPECT_EQ(mm.cust_aicpu_so_[resource_id]["op"].launch_count, 1UL);
+
+  auto tbe_kernel1 = std::shared_ptr<OpKernelBin>(new OpKernelBin("op1", std::move(kernel_bin)));
+  cust_resource_001["op1"] = {tbe_kernel1, 0UL};
+  EXPECT_EQ(mm.LaunchKernelCustAicpuSo("batchLoadsoFrombuf"), SUCCESS);
+  EXPECT_EQ(mm.cust_aicpu_so_[resource_id].size(), 2UL);
+  EXPECT_EQ(mm.cust_aicpu_so_[resource_id]["op"].launch_count, 2UL);
+  EXPECT_EQ(mm.cust_aicpu_so_[resource_id]["op1"].launch_count, 1UL);
+
+  EXPECT_EQ(mm.LaunchKernelCustAicpuSo("deleteCustOp"), SUCCESS);
+  EXPECT_EQ(mm.cust_aicpu_so_[resource_id]["op"].launch_count, 1UL);
+  EXPECT_EQ(mm.cust_aicpu_so_[resource_id]["op1"].launch_count, 0UL);
+  EXPECT_EQ(mm.LaunchKernelCustAicpuSo("deleteCustOp"), SUCCESS);
+  EXPECT_EQ(mm.cust_aicpu_so_[resource_id]["op"].launch_count, 0UL);
+  EXPECT_EQ(mm.cust_aicpu_so_[resource_id]["op1"].launch_count, 0UL);
+}
+
+shared_ptr<ModelListener> listerner(new DModelListener());
+TEST_F(UtestModelManagerModelManager, test_load_model_online) {
+  ModelManager mm;
+  uint32_t model_id = 1;
+  uint32_t device_id = 0;
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  GeRootModelPtr ge_root_model = make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  GraphNodePtr graph_node = MakeShared<GraphNode>(0);
+
+  ge::ProfilingProperties::Instance().SetSubscribeInfo(0, model_id, true);
+  EXPECT_EQ(mm.LoadModelOnline(model_id, ge_root_model, graph_node, device_id, 0), PARAM_INVALID);  // GeModel is null
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(graph);
+  const auto model_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_def);
+  auto flow_root_model = MakeShared<FlowModel>(graph);
+  flow_root_model->AddSubModel(ge_root_model);
+  const auto graph_node2 = MakeShared<GraphNode>(graph->GetGraphID());
+  ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
+  ge_root_model->SetIsSpecificStream(true); // For not start DavinciModel thread.
+  graph_node2->SetFlowModel(flow_root_model);
+  graph_node2->SetLoadFlag(true);
+  graph_node2->SetAsync(true);
+  uint64_t mem = 0UL;
+  ge_root_model->MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, &mem, sizeof(mem), true, false, nullptr}});
+  EXPECT_EQ(mm.LoadModelOnline(model_id, ge_root_model, graph_node2, device_id, 0), SUCCESS);
+  ge::ProfilingProperties::Instance().CleanSubscribeInfo();
+}
+
+TEST_F(UtestModelManagerModelManager, command_profiling) {
+  ModelManager manager;
+  uint32_t model_id = 1;
+  Command cmd;
+  auto model = std::make_shared<DavinciModel>(1, listerner);
+  model->SetId(model_id);
+  cmd.cmd_params.push_back("modelId");
+  cmd.cmd_params.push_back(to_string(model_id));
+
+  ge::ProfilingProperties::Instance().SetSubscribeInfo(0, model_id, true);
+  EXPECT_EQ(manager.HandleProfModelUnsubscribeCommand(cmd), FAILED);
+  ge::ProfilingProperties::Instance().CleanSubscribeInfo();
+}
+
+TEST_F(UtestModelManagerModelManager, command_profiling_get_hybrid_model) {
+  uint32_t model_id = 999;
+  Command cmd;
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  GeRootModelPtr ge_root_model = make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  auto hybrid_model_ptr = ge::hybrid::HybridDavinciModel::Create(ge_root_model);
+  auto shared_model = std::shared_ptr<hybrid::HybridDavinciModel>(hybrid_model_ptr.release());
+  shared_model->SetDeviceId(0);
+  cmd.cmd_params.push_back("modelId");
+  cmd.cmd_params.push_back(to_string(model_id));
+  EXPECT_EQ(ModelManager::GetInstance().HandleProfModelSubscribeCommand(cmd), FAILED);
+  ModelManager::GetInstance().InsertModel(model_id, shared_model);
+  ProfilingManager::Instance().SetGraphIdToModelMap(1, model_id);
+  EXPECT_EQ(ModelManager::GetInstance().HandleProfModelSubscribeCommand(cmd), SUCCESS);
+  EXPECT_EQ(ModelManager::GetInstance().HandleProfModelUnsubscribeCommand(cmd), SUCCESS);
+  EXPECT_EQ(ModelManager::GetInstance().Unload(model_id), SUCCESS);
+  EXPECT_TRUE(ProfilingManager::Instance().model_id_map_.find(1) == ProfilingManager::Instance().model_id_map_.end());
+}
+
+TEST_F(UtestModelManagerModelManager, test_get_aipp_info_and_type) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  GeRootModelPtr ge_root_model = make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  auto hybrid_model_ptr = ge::hybrid::HybridDavinciModel::Create(ge_root_model);
+  auto shared_model = std::shared_ptr<hybrid::HybridDavinciModel>(hybrid_model_ptr.release());
+  ModelManager model_manager;
+  const uint32_t model_id = 1;
+  model_manager.hybrid_model_map_[model_id] = shared_model;
+
+  uint32_t index = 0;
+  AippConfigInfo aipp_info;
+  auto ret = model_manager.GetAippInfo(model_id, index, aipp_info);
+  EXPECT_EQ(ret, ACL_ERROR_GE_AIPP_NOT_EXIST);
+
+  InputAippType aipp_type;
+  size_t aipp_index;
+  ret = model_manager.GetAippType(model_id, index, aipp_type, aipp_index);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST_F(UtestModelManagerModelManager, test_execute_model) {
+  auto davinci_model = std::make_shared<DavinciModel>(0, nullptr);
+  davinci_model->Init();
+  ModelManager mm;
+  const uint32_t model_id = 1;
+  bool async_mode = true;
+  rtStream_t stream = nullptr;
+  vector<GeTensor> input_tensor;
+  vector<GeTensor> output_tensor;
+  davinci_model->session_id_ = 1;
+  davinci_model->model_id_ = 1;
+  davinci_model->sub_model_id_ = 1;
+
+  mm.model_map_[model_id] = davinci_model;
+  EXPECT_TRUE(mm.GetModel(model_id) != nullptr);
+
+  mm.ExecuteModel(model_id, stream, async_mode, input_tensor, output_tensor);
+}
+
+TEST_F(UtestModelManagerModelManager, test_execute_model1) {
+  auto hybrid_model = std::make_shared<hybrid::HybridDavinciModel>();
+  ModelManager mm;
+  const uint32_t model_id = 1;
+  bool async_mode = true;
+  rtStream_t stream = nullptr;
+  GeTensorDesc td(GeShape(), FORMAT_ND, DT_FLOAT);
+  GeTensor geTensor(td);
+  vector<GeTensor> input_tensor;
+  input_tensor.emplace_back(geTensor);
+  vector<GeTensor> output_tensor;
+
+  mm.hybrid_model_map_[model_id] = hybrid_model;
+  EXPECT_TRUE(mm.GetHybridModel(model_id) != nullptr);
+
+  mm.ExecuteModel(model_id, stream, async_mode, input_tensor, output_tensor);
+}
+
+TEST_F(UtestModelManagerModelManager, test_execute_model1_davincimodel) {
+  auto shared_model = MakeShared<DavinciModel>(0, nullptr);
+  uint32_t davinci_model_id = 0U;
+  shared_model->SetDeviceId(0);
+  ModelManager::GetInstance().InsertModel(davinci_model_id, shared_model);
+  bool async_mode = true;
+  rtStream_t stream = nullptr;
+  GeTensorDesc td(GeShape(), FORMAT_ND, DT_FLOAT);
+  GeTensor geTensor(td);
+  std::vector<gert::Tensor> gert_input_tensor;
+  std::vector<gert::Tensor> gert_output_tensor;
+  EXPECT_TRUE(ModelManager::GetInstance().GetModel(davinci_model_id) != nullptr);
+
+  auto ret = ModelManager::GetInstance().ExecuteModel(davinci_model_id, stream, async_mode, gert_input_tensor, gert_output_tensor);
+  EXPECT_EQ(ret, SUCCESS);
+  ModelManager::GetInstance().model_map_.clear();
+}
+
+TEST_F(UtestModelManagerModelManager, TestLoadHeterogeneousModel) {
+  ExecutionRuntime::SetExecutionRuntime(make_shared<MockExecutionRuntime>());
+  auto root_model = std::make_shared<GeRootModel>();
+  root_model->model_relation_.reset(new ModelRelation());
+  root_model->submodels_.emplace("subgraph-1", make_shared<GeRootModel>());
+  auto flow_root_model = ge::MakeShared<ge::FlowModel>();
+  EXPECT_NE(flow_root_model, nullptr);
+  flow_root_model->root_graph_ = std::make_shared<ComputeGraph>("root-graph");
+  flow_root_model->SetModelRelation(root_model->model_relation_);
+  (void)flow_root_model->AddSubModel(root_model);
+
+  ModelManager model_manager;
+  GraphNodePtr graph_node = MakeShared<GraphNode>(0);
+
+  uint32_t model_id = 666;
+  ASSERT_FALSE(model_manager.UnloadHeterogeneousModel(model_id));
+  ASSERT_EQ(model_manager.LoadFlowModelOnline(model_id, flow_root_model, graph_node), SUCCESS);
+  ASSERT_EQ(model_id, model_id);
+  ASSERT_TRUE(model_manager.IsHeterogeneous(model_id));
+  ASSERT_TRUE(model_manager.GetHeterogeneousModelExecutor(model_id) != nullptr);
+  ASSERT_EQ(model_manager.Start(model_id), SUCCESS);
+  ASSERT_EQ(model_manager.Stop(model_id), SUCCESS);
+
+  ASSERT_EQ(model_manager.Unload(model_id), SUCCESS);
+  ASSERT_FALSE(model_manager.IsHeterogeneous(model_id));
+  ASSERT_TRUE(model_manager.GetHeterogeneousModelExecutor(model_id) == nullptr);
+  ExecutionRuntime::SetExecutionRuntime(nullptr);
+}
+
+TEST_F(UtestModelManagerModelManager, TestUnloadHeterogeneousModel) {
+  ExecutionRuntime::SetExecutionRuntime(nullptr);
+  ModelManager model_manager;
+  model_manager.heterogeneous_model_map_[666] =
+      make_shared<HeterogeneousModelExecutor>(std::make_shared<FlowModel>(), DeployResult{});
+  uint32_t model_id = 666;
+  ASSERT_FALSE(model_manager.UnloadHeterogeneousModel(model_id));  // execution runtime not set
+  ASSERT_TRUE(model_manager.IsHeterogeneous(model_id));
+
+  ExecutionRuntime::SetExecutionRuntime(make_shared<MockExecutionRuntime>());
+  auto &model_deploy = (MockModelDeployer &) ExecutionRuntime::GetInstance()->GetModelDeployer();
+  EXPECT_CALL(model_deploy, Undeploy).Times(1).WillOnce(testing::Return(SUCCESS));
+  ASSERT_TRUE(model_manager.UnloadHeterogeneousModel(model_id));
+  ASSERT_FALSE(model_manager.IsHeterogeneous(model_id));
+  ASSERT_TRUE(model_manager.GetHeterogeneousModelExecutor(model_id) == nullptr);
+  ExecutionRuntime::SetExecutionRuntime(nullptr);
+}
+
+TEST_F(UtestModelManagerModelManager, TestExecuteHeterogeneousModel_InvalidModelId) {
+  ModelManager model_manager;
+  std::vector<GeTensor> output_tensors;
+  ASSERT_EQ(model_manager.ExecuteHeterogeneousModel(0, 555, {}, output_tensors), PARAM_INVALID);
+}
+
+TEST_F(UtestModelManagerModelManager, TestLoadModelWithQueueFromDataFailed) {
+  uint32_t model_id = 1;
+  ModelManager model_manager;
+  ModelData data;
+  LoadStandardModelData(data);
+  std::unique_ptr<uint8_t[]> auto_delete(reinterpret_cast<uint8_t *>(data.model_data));
+
+  // failed: input & output queue are all empty
+  ASSERT_EQ(model_manager.LoadModelWithQ(model_id, data, {}, {}), ACL_ERROR_GE_EXEC_MODEL_QUEUE_ID_INVALID);
+  ASSERT_EQ(model_manager.model_map_.count(model_id), 0);
+}
+
+TEST_F(UtestModelManagerModelManager, TestLoadModelWithInputOutputFailed) {
+  uint32_t model_id = 1;
+  ModelManager model_manager;
+  ModelData data;
+  LoadStandardModelData(data);
+  std::unique_ptr<uint8_t[]> auto_delete(reinterpret_cast<uint8_t *>(data.model_data));
+
+  // failed: input & output queue are all empty
+  std::vector<uint32_t> input_queue_ids(1);
+  input_queue_ids[0] = 0;
+  std::vector<uint32_t> output_queue_ids(1);
+  input_queue_ids[0] = 0;
+  ASSERT_EQ(model_manager.LoadModelWithQ(model_id, data, input_queue_ids, output_queue_ids),
+    INTERNAL_ERROR);
+}
+
+TEST_F(UtestModelManagerModelManager, TestLoadModelWithQueueParamFromGeRootModelFailed) {
+  auto root_graph = std::make_shared<ComputeGraph>("root-graph");
+  auto root_model = std::make_shared<GeRootModel>();
+  root_model->Initialize(root_graph);
+  uint32_t model_id = 1;
+  ModelManager model_manager;
+  ModelQueueParam model_queue_param{};
+  model_queue_param.input_queues = {};
+  model_queue_param.output_queues = {};
+  model_queue_param.input_queues_attrs = {};
+  model_queue_param.output_queues_attrs = {};
+  model_queue_param.group_policy = 0;
+  model_queue_param.is_dynamic_sched = true;
+  model_queue_param.need_report_status = true;
+  // Failed to get GeModel
+  ASSERT_EQ(model_manager.LoadModelWithQueueParam(model_id, root_model, model_queue_param, 0, false), INTERNAL_ERROR);
+
+  // GeModel is null
+  root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), nullptr);
+  ASSERT_EQ(model_manager.LoadModelWithQueueParam(model_id, root_model, model_queue_param, 0, false), PARAM_INVALID);  // GeModel is null
+
+  root_model->subgraph_instance_name_to_model_[root_graph->GetName()] = std::make_shared<GeModel>();
+  // incorrect queue size
+  ASSERT_EQ(model_manager.LoadModelWithQueueParam(model_id, root_model, model_queue_param, 0, false), ACL_ERROR_GE_EXEC_MODEL_QUEUE_ID_INVALID);
+  ASSERT_EQ(model_manager.model_map_.count(model_id), 0);
+
+  // init davinci model failed, model's graph is nullptr
+  std::vector<QueueAttrs> output_queues_attrs(1);
+  output_queues_attrs[0].queue_id = 1;
+  model_queue_param.output_queues_attrs = output_queues_attrs;
+  ASSERT_EQ(model_manager.LoadModelWithQueueParam(model_id, root_model, model_queue_param, 0, false), INTERNAL_ERROR);
+}
+
+TEST_F(UtestModelManagerModelManager, Cal_follow_stream_sum) {
+  std::multimap<int64_t, uint64_t> hccl_stream_map = {{1, 10}, {1, 20}, {2, 10}, {2, 5}};
+  uint64_t result = ModelUtils::CalFollowStreamSum(hccl_stream_map);
+  EXPECT_EQ(result, 30);
+}
+
+TEST_F(UtestModelManagerModelManager, record_ts_snapshot_success) {
+  const std::string kTriggerFile = "exec_record_trigger";
+  const char_t * const kEnvRecordPath = "NPU_COLLECT_PATH";
+  const std::string kRecordFilePrefix = "exec_record_";
+
+  // 设置环境变量
+  char_t npu_collect_path[MMPA_MAX_PATH] = {};
+  mmRealPath(".", &npu_collect_path[0U], MMPA_MAX_PATH);
+  mmSetEnv(kEnvRecordPath, &npu_collect_path[0U], 1);
+
+  // 创建trigger文件
+  const std::string trigger_file = std::string(&npu_collect_path[0U]) + "/" + kTriggerFile;
+  auto trigger_fd = mmOpen(trigger_file.c_str(), M_WRONLY | M_CREAT);
+  mmClose(trigger_fd);
+
+  ModelManager *mm = new ModelManager();
+  mmSleep(1000U);
+
+  std::string record_file = std::string(&npu_collect_path[0U]) + "/" + kRecordFilePrefix + std::to_string(mmGetPid());
+  const auto record_fd = mmOpen(record_file.c_str(), M_RDONLY);
+  EXPECT_TRUE(record_fd >= 0);
+  mmClose(record_fd);
+
+  delete mm;
+  trigger_fd = mmOpen(trigger_file.c_str(), M_RDONLY);
+  EXPECT_TRUE(trigger_fd < 0);
+
+  // 清理环境变量
+  mmSetEnv(kEnvRecordPath, "", 1);
+  // 清理record file
+  mmUnlink(record_file.c_str());
+}
+
+TEST_F(UtestModelManagerModelManager, record_ts_snapshot_fail) {
+  const std::string kTriggerFile = "exec_record_trigger";
+  const char_t * const kEnvRecordPath = "NPU_COLLECT_PATH";
+  const std::string kRecordFilePrefix = "exec_record_";
+
+  // 设置环境变量
+  char_t npu_collect_path[MMPA_MAX_PATH] = {};
+  mmRealPath(".", &npu_collect_path[0U], MMPA_MAX_PATH);
+  const std::string fail_collect_path = (std::string(&npu_collect_path[0U]) + "/mock_fail");
+  mmSetEnv(kEnvRecordPath, fail_collect_path.c_str(), 1);
+
+  // 创建trigger文件
+  const std::string trigger_file = fail_collect_path + "/" + kTriggerFile;
+  auto trigger_fd = mmOpen(trigger_file.c_str(), M_WRONLY | M_CREAT);
+  mmClose(trigger_fd);
+
+  ModelManager *mm = new ModelManager();
+  mmSleep(1000U);
+
+  std::string record_file = fail_collect_path + "/" + kRecordFilePrefix + std::to_string(mmGetPid());
+  const auto record_fd = mmOpen(record_file.c_str(), M_RDONLY);
+  EXPECT_TRUE(record_fd < 0);
+  mmClose(record_fd);
+  delete mm;
+  trigger_fd = mmOpen(trigger_file.c_str(), M_RDONLY);
+  EXPECT_TRUE(trigger_fd < 0);
+
+  // 清理环境变量
+  mmSetEnv(kEnvRecordPath, "", 1);
+}
+
+TEST_F(UtestModelManagerModelManager, DestroyAicpuSessionForInfer) {
+  ModelManager mm;
+  uint32_t model_id = 0;
+  auto ret = mm.DestroyAicpuSessionForInfer(model_id);
+  EXPECT_EQ(ret, ACL_ERROR_GE_EXEC_MODEL_ID_INVALID);
+}
+
+TEST_F(UtestModelManagerModelManager, DestroyAicpuSessionForInferSuccess) {
+  ModelManager mm;
+  uint32_t model_id = 0;
+  GetContext().SetCtxDeviceId(0);
+  const auto davinci_model = MakeShared<DavinciModel>(0, nullptr);
+  EXPECT_NE(davinci_model, nullptr);
+  davinci_model->SetId(model_id);
+  davinci_model->SetDeviceId(0);
+  davinci_model->session_id_ = 0;
+  mm.model_map_[model_id] = davinci_model;
+  mm.sess_id_to_device_ids_[0] = {0};
+  auto ret = mm.DestroyAicpuSessionForInfer(model_id);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST_F(UtestModelManagerModelManager, DestroyAicpuSessionMultiDeviceSuccess) {
+  ModelManager mm;
+  GetContext().SetCtxDeviceId(0);
+  mm.sess_id_to_device_ids_[0] = {0};
+  g_runtime_stub_mock = "rtCtxGetCurrent";
+  mm.DestroyAicpuSession(0, false);
+  EXPECT_EQ(mm.sess_id_to_device_ids_.size(), 0);
+  g_runtime_stub_mock = "";
+}
+
+TEST_F(UtestModelManagerModelManager, DestroyAicpuSessionMultiDeviceFailed) {
+  RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
+  ModelManager mm;
+  GetContext().SetCtxDeviceId(0);
+  mm.sess_id_to_device_ids_[0] = {0};
+  mm.DestroyAicpuSession(0, false);
+  EXPECT_EQ(mm.sess_id_to_device_ids_.size(), 1);
+  RuntimeStub::Reset();
+}
+
+TEST_F(UtestModelManagerModelManager, SetDynamicSize) {
+  ModelManager mm;
+  uint32_t model_id = 0;
+  std::vector<uint64_t> batch_num;
+  int32_t dynamic_type = static_cast<int32_t>(FIXED);
+  auto ret = mm.SetDynamicSize(model_id, batch_num, dynamic_type);
+  EXPECT_EQ(ret, PARAM_INVALID);
+}
+
+TEST_F(UtestModelManagerModelManager, DoLoadHybridModelOnline) {
+  ModelManager mm;
+  uint32_t model_id = 0;
+  ModelData model_data;
+  model_data.om_name = "om_name";
+  model_data.om_path = "";
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  GeRootModelPtr ge_root_model = make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  ge_root_model->SetRootGraph(graph);
+  hybrid::HybridModel model(ge_root_model);
+  model.root_graph_ = graph;
+
+  auto ret = mm.DoLoadHybridModelOnline(model_id, model_data, 0U, ge_root_model, listerner);
+  EXPECT_EQ(ret, ge::PARAM_INVALID);
+}
+
+TEST_F(UtestModelManagerModelManager, HandleCommand_Invalid) {
+  ModelManager mm;
+  uint32_t model_id = 0;
+  Command cmd;
+  cmd.cmd_params.push_back("modelId");
+  cmd.cmd_params.push_back(to_string(model_id));
+
+  auto ret = mm.HandleProfModelSubscribeCommand(cmd);
+  EXPECT_EQ(ret, FAILED);
+
+  ret = mm.HandleProfFinalizeCommand(cmd);
+  EXPECT_EQ(ret, SUCCESS);
+
+  ret = mm.HandleProfStartCommand(cmd);
+  EXPECT_EQ(ret, SUCCESS);
+
+  ret = mm.HandleProfStopCommand(cmd);
+  EXPECT_EQ(ret, SUCCESS);
+
+  ret = mm.HandleDumpCommand(cmd);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST_F(UtestModelManagerModelManager, GetSomething_Invalid) {
+  ModelManager mm;
+  uint32_t model_id = 0;
+
+  std::vector<InputOutputDescInfo> input_desc;
+  std::vector<InputOutputDescInfo> output_desc;
+  std::vector<uint32_t> inputFormats;
+  std::vector<uint32_t> outputFormats;
+  bool new_model_desc = false;
+  auto ret = mm.GetInputOutputDescInfo(model_id, input_desc, output_desc, inputFormats, outputFormats, new_model_desc);
+  EXPECT_EQ(ret, ACL_ERROR_GE_EXEC_MODEL_ID_INVALID);
+
+  std::vector<std::vector<int64_t>> batch_info;
+  int32_t dynamic_type = static_cast<int32_t>(FIXED);
+  ret = mm.GetDynamicBatchInfo(model_id, batch_info, dynamic_type);
+  EXPECT_EQ(ret, ACL_ERROR_GE_EXEC_MODEL_ID_INVALID);
+
+  ret = mm.GetCombinedDynamicDims(model_id, batch_info);
+  EXPECT_EQ(ret, ACL_ERROR_GE_EXEC_MODEL_ID_INVALID);
+
+  std::vector<std::string> user_input_shape_order;
+  ret = mm.GetUserDesignateShapeOrder(model_id, user_input_shape_order);
+  EXPECT_EQ(ret, ACL_ERROR_GE_EXEC_MODEL_ID_INVALID);
+
+  std::vector<int64_t> batch_info2;
+  ret = mm.GetCurrentShape(model_id, batch_info2, dynamic_type);
+  EXPECT_EQ(ret, ACL_ERROR_GE_EXEC_MODEL_ID_INVALID);
+
+  std::vector<std::string> dynamic_output_shape_info;
+  ret = mm.GetOutputShapeInfo(model_id, dynamic_output_shape_info);
+  EXPECT_EQ(ret, ACL_ERROR_GE_EXEC_MODEL_ID_INVALID);
+}
+
+TEST_F(UtestModelManagerModelManager, test_execute_model2) {
+  auto hybrid_model = std::make_shared<hybrid::HybridDavinciModel>();
+  ModelManager mm;
+  const uint32_t model_id = 1;
+  rtStream_t stream = nullptr;
+  bool async_mode = true;
+  InputData input_data;
+  OutputData output_data;
+  std::vector<GeTensorDesc> input_desc;
+  std::vector<GeTensorDesc> output_desc;
+
+  mm.hybrid_model_map_[model_id] = hybrid_model;
+  EXPECT_TRUE(mm.GetHybridModel(model_id) != nullptr);
+  const std::vector<GeTensor> input_tensor = {};
+  const std::vector<GeTensor> output_tensor = {};
+
+  mm.ExecuteModel(model_id, stream, async_mode, input_data, input_desc, output_data,
+                  output_desc, input_tensor, output_tensor);
+  
+  std::vector<gert::Tensor> gert_input_tensor;
+  std::vector<gert::Tensor> gert_output_tensor;
+  gert_input_tensor.resize(1);
+  gert_output_tensor.resize(1);
+  mm.ExecuteModelWithStreamAsync(model_id, gert_input_tensor,
+    gert_output_tensor, stream);
+}
+
+TEST_F(UtestModelManagerModelManager, LoadClearAicpuSo_Invalid) {
+  ModelManager mm;
+  GeTensorDesc tensor(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  TensorUtils::SetSize(tensor, 512);
+  OpDescPtr op_desc = CreateOpDesc("data", DATA);
+  op_desc->AddInputDesc(tensor);
+  op_desc->AddOutputDesc(tensor);
+  op_desc->SetInputOffset({1024});
+  op_desc->SetOutputOffset({1024});
+
+  std::string so_name = "abc.so";
+  bool loaded = false;
+
+  auto ret = mm.LoadCustAicpuSo(op_desc, so_name, loaded);
+  EXPECT_EQ(ret, SUCCESS);
+
+  ret = mm.ClearAicpuSo();
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST_F(UtestModelManagerModelManager, testGetModelMemAndWeightSize) {
+  ModelManager mm;
+  ModelData data;
+  LoadStandardModelData(data, 1024U, 1U);
+  size_t mem_size;
+  size_t weight_size;
+
+  auto ret = mm.GetModelMemAndWeightSize(data, mem_size, weight_size);
+  delete [] (uint8_t *)data.model_data;
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST_F(UtestModelManagerModelManager, test_DynamicModel_GetModelMemAndWeightSize_Success) {
+  ModelData data;
+  std::vector<PartitionInfo> partition_infos = {{5U, 10U}, {5U, 5U}};
+  LoadFlexibleModelData(data, partition_infos, 1024U, partition_infos.size());
+
+  size_t mem_size = 0U;
+  size_t weight_size = 0U;
+  auto ret = ModelManager::GetModelMemAndWeightSize(data, mem_size, weight_size);
+  delete [] (uint8_t *)data.model_data;
+  EXPECT_EQ(mem_size, 0U);
+  EXPECT_EQ(weight_size, 15U);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+// partition数量为0，om加载失败
+TEST_F(UtestModelManagerModelManager, test_DynamicModel_GetModelMemAndWeightSize_FailedWithInvalidPartitionNum1) {
+  ModelData data;
+  std::vector<PartitionInfo> partition_infos = {{0U, 10U}};
+  LoadFlexibleModelData(data, partition_infos, 1024U, partition_infos.size());
+
+  size_t mem_size = 0U;
+  size_t weight_size = 0U;
+  auto ret = ModelManager::GetModelMemAndWeightSize(data, mem_size, weight_size);
+  delete [] (uint8_t *)data.model_data;
+  EXPECT_EQ(ret, ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID);
+}
+// partition数量为1，为仿真模式的模型，从加载的om_laod_helper中读取失败
+TEST_F(UtestModelManagerModelManager, test_SimulatedStaticModel_Failed) {
+  ModelData data;
+  std::vector<PartitionInfo> partition_infos = {{1U, 5U}};
+  LoadFlexibleModelData(data, partition_infos, 1024U, partition_infos.size());
+
+  size_t mem_size = 0U;
+  size_t weight_size = 0U;
+  auto ret = ModelManager::GetModelMemAndWeightSize(data, mem_size, weight_size);
+  delete [] (uint8_t *)data.model_data;
+  EXPECT_EQ(ret, ACL_ERROR_GE_PARAM_INVALID);
+}
+
+TEST_F(UtestModelManagerModelManager, testGetOrigInputInfo) {
+  ModelManager mm;
+  const uint32_t model_id = 1;
+  uint32_t index = 0;
+  OriginInputInfo orig_input_info;
+
+  auto ret = mm.GetOrigInputInfo(model_id, index, orig_input_info);
+  EXPECT_EQ(ret, ACL_ERROR_GE_EXEC_MODEL_ID_INVALID);
+}
+
+TEST_F(UtestModelManagerModelManager, testGetOpDescInfo) {
+  ModelManager mm;
+  uint32_t device_id = 1;
+  uint32_t stream_id = 1;
+  uint32_t task_id = 1;
+  OpDescInfo op_desc_info;
+
+  auto ret = mm.GetOpDescInfo(device_id, stream_id, task_id, op_desc_info);
+  EXPECT_EQ(ret, FAILED);
+}
+
+TEST_F(UtestModelManagerModelManager, KernelLaunchEx_Invalid) {
+  ModelManager mm;
+  aicpu::FWKAdapter::FWKOperateType op_type = aicpu::FWKAdapter::FWKOperateType::FWK_ADPT_KERNEL_DESTROY;
+  uint64_t session_id = 0;
+  uint32_t model_id = 0;
+  uint32_t sub_model_id = 0;
+  std::vector<uint64_t> aicpu_kernel = {1, 2, 3};
+  mm.model_aicpu_kernel_.insert({string("0_0_0"), aicpu_kernel});
+
+  auto ret = mm.KernelLaunchEx(op_type, session_id, model_id, sub_model_id);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST_F(UtestModelManagerModelManager, DestroyAicpuKernel_Invalid) {
+  ModelManager mm;
+  uint64_t session_id = 0;
+  uint32_t model_id = 0;
+  uint32_t sub_model_id = 0;
+  std::vector<uint64_t> aicpu_kernel = {1, 2, 3};
+  mm.model_aicpu_kernel_.insert({string("0_0_0"), aicpu_kernel});
+
+  auto ret = mm.DestroyAicpuKernel(session_id, model_id, sub_model_id);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST_F(UtestModelManagerModelManager, GetModelByCmd_Invalid) {
+  uint32_t model_id = std::numeric_limits<uint32_t>::max();
+  Command command;
+  EXPECT_EQ(ModelManager::GetModelIdByCmd(command, model_id), PARAM_INVALID);
+  EXPECT_EQ(model_id, std::numeric_limits<uint32_t>::max());
+
+  command.cmd_params.push_back(string("not model Id"));
+  EXPECT_EQ(ModelManager::GetModelIdByCmd(command, model_id), PARAM_INVALID);
+  EXPECT_EQ(model_id, std::numeric_limits<uint32_t>::max());
+}
+
+TEST_F(UtestModelManagerModelManager, testParserPara) {
+  ModelManager mm;
+  Command command;
+  command.cmd_params.push_back(ge::DUMP_STATUS);
+  command.cmd_params.push_back(string("value"));
+
+  auto ret = mm.HandleDumpCommand(command);
+  EXPECT_EQ(ret, SUCCESS);
+ }
+
+TEST_F(UtestModelManagerModelManager, HandleProfStartCommand_Invalid) {
+  ModelManager mm;
+  ModelData data;
+  LoadStandardModelData(data);
+  uint32_t model_id = std::numeric_limits<uint32_t>::max();
+  const ModelParam param;
+  mm.LoadModelOffline(data, param, model_id);
+
+  Command cmd;
+  unsetenv("GE_PROFILING_TO_STD_OUT");
+
+  auto ret = mm.HandleProfStartCommand(cmd);
+  EXPECT_EQ(ret, PARAM_INVALID);
+  ret = mm.HandleProfStopCommand(cmd);
+  EXPECT_EQ(ret, PARAM_INVALID);
+
+  cmd.cmd_params.push_back(string("modelId"));
+  cmd.cmd_params.push_back(to_string(model_id));
+  cmd.module_index = 0;
+  ret = mm.HandleProfStartCommand(cmd);
+  EXPECT_EQ(ret, FAILED);
+  ret = mm.HandleProfStopCommand(cmd);
+  EXPECT_EQ(ret, FAILED);
+
+  for(uint32_t i = 0; i < 1001; i++) {
+    cmd.cmd_params.push_back(string("m"));
+    cmd.cmd_params.push_back(to_string(model_id));
+  }
+  ret = mm.HandleProfStartCommand(cmd);
+  EXPECT_EQ(ret, PARAM_INVALID);
+  ret = mm.HandleProfStopCommand(cmd);
+  EXPECT_EQ(ret, PARAM_INVALID);
+
+  EXPECT_EQ(mm.DeleteModel(model_id), SUCCESS);
+  setenv("GE_PROFILING_TO_STD_OUT", "1", 1);
+  delete[] (uint8_t *)data.model_data;
+}
+
+TEST_F(UtestModelManagerModelManager, testHeadFile) {
+  ModelManager mm;
+  std::vector<rtExceptionInfo> ex;
+  ex = mm.GetExceptionInfos();
+  EXPECT_EQ(ex.size(), 0);
+
+  rtExceptionInfo rt_exception_info;
+  mm.AddExceptionInfo(rt_exception_info);
+  ex = mm.GetExceptionInfos();
+  EXPECT_EQ(ex.size(), 1);
+
+  ModelManager::ExceptionCallback(&rt_exception_info);
+
+  bool status = true;
+  mm.SetSocketCloseStatus(status);
+  EXPECT_TRUE(mm.is_socket_close_);
+}
+
+TEST_F(UtestModelManagerModelManager, TestLoadModelWithoutQ) {
+  auto root_graph = std::make_shared<ComputeGraph>("root-graph");
+  auto root_model = std::make_shared<GeRootModel>();
+  root_model->Initialize(root_graph);
+  uint32_t model_id = 1;
+  ModelManager model_manager;
+  // Failed to get GeModel
+  AttrUtils::SetBool(root_graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true);
+  ASSERT_EQ(model_manager.LoadModelWithoutQ(model_id, root_model, 0), UNSUPPORTED);
+  AttrUtils::SetBool(root_graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, false);
+
+
+  ASSERT_EQ(model_manager.LoadModelWithoutQ(model_id, root_model, 0), INTERNAL_ERROR);
+
+  // GeModel is null
+  root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), nullptr);
+  ASSERT_EQ(model_manager.LoadModelWithoutQ(model_id, root_model, 0), PARAM_INVALID);  // GeModel is null
+  root_model->subgraph_instance_name_to_model_[root_graph->GetName()] = std::make_shared<GeModel>();
+
+  // init davinci model failed, model's graph is nullptr
+  ASSERT_EQ(model_manager.LoadModelWithoutQ(model_id, root_model, 0), INTERNAL_ERROR);
+}
+
+TEST_F(UtestModelManagerModelManager, testEnableExceptionDump) {
+  const char_t * const kEnvRecordPath = "NPU_COLLECT_PATH";
+  char_t npu_collect_path[MMPA_MAX_PATH] = "valid_path";
+  mmSetEnv(kEnvRecordPath, &npu_collect_path[0U], MMPA_MAX_PATH);
+
+  ModelManager mm;
+  std::map<std::string, std::string> run_options;
+  Status ret = mm.EnableExceptionDump(run_options);
+  EXPECT_EQ(ret, 0);
+  unsetenv(kEnvRecordPath);
+}
+
+TEST_F(UtestModelManagerModelManager, GetRootGrpahAndFlowModelNullptr) {
+  auto flow_model = std::make_shared<FlowModel>();
+  ModelManager mm;
+  mm.heterogeneous_model_map_[100] = nullptr;
+  EXPECT_EQ(mm.GetFlowModelByModelId(100), nullptr);
+  DeployResult deploy_result;
+  auto executor = MakeShared<HeterogeneousModelExecutor>(flow_model, deploy_result);
+  mm.heterogeneous_model_map_[100] = executor;
+  EXPECT_EQ(mm.GetFlowModelByModelId(100), flow_model);
+}
+
+TEST_F(UtestModelManagerModelManager, EnableLiteException_Ok_ByOption) {
+  ge::diagnoseSwitch::DisableDumper();
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  std::map<std::string, std::string> run_options = {{"ge.exec.enable_exception_dump", "2"},
+                                                    {"ge.exec.dumpPath", "./"}};
+  ModelManager::GetInstance().EnableExceptionDump(run_options);
+  EXPECT_TRUE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump));
+  EXPECT_FALSE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump));
+  ModelManager::GetInstance().dump_exception_flag_ = false;
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+}
+
+TEST_F(UtestModelManagerModelManager, EnableException_Ok_ByOption) {
+  ge::diagnoseSwitch::DisableDumper();
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  std::map<std::string, std::string> run_options = {{"ge.exec.enable_exception_dump", "1"}};
+  ModelManager::GetInstance().EnableExceptionDump(run_options);
+  EXPECT_TRUE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump));
+  EXPECT_FALSE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump));
+  ModelManager::GetInstance().dump_exception_flag_ = false;
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+}
+
+TEST_F(UtestModelManagerModelManager, EnableException_Fail_ByInvalidOption) {
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  std::map<std::string, std::string> run_options = {{"ge.exec.enable_exception_dump", "3"}};
+  ModelManager::GetInstance().EnableExceptionDump(run_options);
+  EXPECT_FALSE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump));
+  EXPECT_FALSE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump));
+  ModelManager::GetInstance().dump_exception_flag_ = false;
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+}
+
+TEST_F(UtestModelManagerModelManager, register_for_dump) {
+  DumpConfig dump_config;
+  dump_config.dump_path = "/test";
+  dump_config.dump_mode = "all";
+  dump_config.dump_status = "on";
+  dump_config.dump_op_switch = "on";
+  auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  EXPECT_EQ(ModelManager::GetInstance().SetCallBackFuncForDumpManager(), SUCCESS);
+  EXPECT_EQ(ModelManager::GetInstance().SetCallBackFuncForDumpManager(), SUCCESS);
+}
+
+TEST_F(UtestModelManagerModelManager, load_and_unload_task_for_davinci_model) {
+  auto shared_model = MakeShared<DavinciModel>(0, nullptr);
+  uint32_t davinci_model_id = 0U;
+  shared_model->SetDeviceId(0);
+  ModelManager::GetInstance().InsertModel(davinci_model_id, shared_model);
+  const auto dump_properties = DumpManager::GetInstance().GetDumpProperties(0);
+  EXPECT_EQ(ModelManager::GetInstance().LoadTaskForDavinciModel(dump_properties), SUCCESS);
+  RTS_STUB_RETURN_VALUE(rtGetDevice, rtError_t, 0x78000001);
+  EXPECT_EQ(ModelManager::GetInstance().UnloadTaskForDavinciModel(dump_properties), SUCCESS);
+  EXPECT_EQ(ModelManager::GetInstance().DeleteModel(davinci_model_id), SUCCESS);
+  DumpManager::GetInstance().RemoveDumpProperties(0);
+}
+
+TEST_F(UtestModelManagerModelManager, over_flow_dump_flag_check) {
+  ModelData data;
+  LoadStandardModelData(data);
+  ModelFileHeader &header = *static_cast<ModelFileHeader *>(data.model_data);
+  EXPECT_EQ(header.model_num, 1U);
+
+  DumpProperties dump_properties;
+  dump_properties.InitInferOpDebug();
+  DumpManager::GetInstance().AddDumpProperties(0, dump_properties);
+  ModelManager mm;
+  uint32_t model_id = 0;
+  const ModelParam param;
+  EXPECT_EQ(mm.LoadModelOffline(data, param, model_id), SUCCESS);
+  EXPECT_TRUE(mm.GetModel(model_id)->GetDumpProperties().IsOpDebugOpen());
+
+  delete [] (uint8_t *)data.model_data;
+}
+}  // namespace ge

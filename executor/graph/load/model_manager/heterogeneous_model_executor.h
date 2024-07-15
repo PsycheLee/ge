@@ -1,0 +1,340 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_DEPLOY_HETEROGENEOUS_MODEL_EXECUTOR_H_
+#define EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_DEPLOY_HETEROGENEOUS_MODEL_EXECUTOR_H_
+
+#include <thread>
+#include "common/thread_pool.h"
+#include "common/blocking_queue.h"
+#include "common/context/local_context.h"
+#include "common/context/ome_context.h"
+#include "common/model/ge_root_model.h"
+#include "external/ge/ge_data_flow_api.h"
+#include "external/ge/ge_continuous_tensor_list_api.h"
+#include "exec_runtime/deploy/exchange_service.h"
+#include "framework/common/ge_types.h"
+#include "framework/common/runtime_tensor_desc.h"
+#include "graph/ge_tensor.h"
+#include "exec_runtime/deploy/model_deployer.h"
+#include "graph/ge_local_context.h"
+#include "heterogeneous_model_io_helper.h"
+
+namespace ge {
+class FlowModelCallback;
+using FlowModelCallbackPtr = std::shared_ptr<FlowModelCallback>;
+class HeterogeneousModelExecutor {
+ public:
+  /// @ingroup ge
+  /// @brief Constructor
+  /// @param [in]  root_model        Root model
+  /// @param [in]  deploy_result     Model deployment info
+  HeterogeneousModelExecutor(const FlowModelPtr &flow_model, const DeployResult &deploy_result);
+
+  virtual ~HeterogeneousModelExecutor();
+
+  /// @ingroup ge
+  /// @brief Initialize executor
+  /// @return SUCCESS success / others failure
+  Status Initialize();
+
+  /// @ingroup ge
+  /// @brief Execute model
+  /// @param [in]  inputs     inputs
+  /// @param [out] outputs    outputs
+  /// @return SUCCESS success / others failure
+  Status Execute(const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs);
+
+/// @ingroup ge
+  /// @brief Execute model
+  /// @param [in]  graph_id   graph_id
+  /// @param [in]  inputs     inputs
+  /// @param [out] outputs    outputs
+  /// @return SUCCESS success / others failure
+  Status Execute(uint32_t graph_id, const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs);
+
+  /// @ingroup ge
+  /// @brief Execute distributed model
+  /// @param [in]  graph_id   graph_id
+  /// @param [in]  device_to_inputs     device to inputs
+  /// @param [out] device_to_outputs    device to outputs
+  /// @return SUCCESS success / others failure
+  Status Execute(uint32_t graph_id, const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
+                 std::map<int32_t, std::vector<Tensor>> &device_to_outputs);
+
+  Status Execute(uint32_t graph_id, const ContinuousTensorList &inputs, std::vector<GeTensor> &outputs);
+
+  /// @ingroup ge
+  /// @brief Execute model async
+  /// @param [in]  inputs     inputs
+  /// @param [out] callback   callback function
+  /// @return SUCCESS success / others failure
+  Status ExecuteAsync(const std::vector<Tensor> &inputs, const RunAsyncCallback &callback);
+
+/// @ingroup ge
+  /// @brief Execute model async
+  /// @param [in]  graph_id   graph_id
+  /// @param [in]  inputs     inputs
+  /// @param [out] callback   callback function
+  /// @return SUCCESS success / others failure
+  Status ExecuteAsync(uint32_t graph_id, const std::vector<Tensor> &inputs, const RunAsyncCallback &callback);
+
+  Status ExecuteAsync(uint32_t graph_id, const ContinuousTensorList &inputs, const RunAsyncCallback &callback);
+
+  /// @ingroup ge
+  /// @brief create model std::thread,
+  /// @brief start to execute Model
+  /// @return Status create model thread and execute result
+  Status ModelRunStart();
+
+  /// @ingroup ge
+  /// @brief call API provided by data inputer and destroy model Thread
+  /// @return Status Destroy result
+  Status ModelRunStop();
+
+  /// @ingroup ge
+  /// @brief Get Id of the DeployedModel
+  /// @param [in]  listener    listener
+  uint32_t GetDeployedModelId() const;
+
+  void SetModelId(const uint32_t model_id);
+
+  void SetOmeContext(const OmeContext &ome_context);
+
+  Status FeedData(const std::vector<uint32_t> &indexes, const std::vector<GeTensor> &inputs, const DataFlowInfo &info,
+                  const int32_t timeout);
+
+  Status FetchData(const std::vector<uint32_t> &indexes, std::vector<GeTensor> &outputs, DataFlowInfo &info,
+                   const int32_t timeout);
+
+  Status SynchronizeFlowModel() const;
+
+  FlowModelPtr GetFlowModel() const { return flow_model_; }
+
+  virtual Status ExecuteGraphAsync(const uint32_t graph_id,
+                                   const GeRootModelPtr &ge_root_model,
+                                   const std::vector<Tensor> &input_tensor,
+                                   const RunAsyncCallback &callback) const;
+
+  virtual Status ExecuteGraph(const uint32_t graph_id,
+                              const GeRootModelPtr &ge_root_model,
+                              const std::vector<GeTensor> &input_tensor,
+                              std::vector<GeTensor> &output_tensor) const;
+
+  static inline uint64_t Now() {
+    static auto zero = std::chrono::system_clock::now();
+    auto us = std::chrono::duration_cast<std::chrono::nanoseconds>(
+      std::chrono::system_clock::now() - zero).count();
+    return uint64_t(us);
+  }
+ private:
+  struct RunAsyncRequest {
+    RunAsyncCallback callback;
+    const void *shared_buffer = nullptr;
+  };
+
+  struct ModelIndices {
+    std::vector<int32_t> inputs;
+    std::vector<int32_t> outputs;
+    int32_t devicd_id;
+  };
+
+  struct QueueStatus {
+    int32_t queue_depth;
+    uint32_t model_uuid;
+    int32_t device_id;
+    int32_t device_type;
+  };
+
+  Status WrapSingleModel();
+  Status ParseInputTensorInfo();
+  Status ParseOutputTensorInfo();
+  Status BuildInputTensorDescMapping(std::map<std::string, GeTensorDescPtr> &mapping);
+  Status BuildOutputTensorDescMapping(std::map<std::string, GeTensorDescPtr> &mapping);
+  Status SetTensorInfo(std::map<std::string, GeTensorDescPtr> &mapping,
+                       const std::vector<std::string> &queue_names,
+                       const bool is_input);
+  static Status GetTimeoutFromOption(int32_t &timeout);
+  Status EnqueueInputTensors(const std::vector<GeTensor> &inputs);
+  Status MbufEnqueueInputTensors(const std::vector<GeTensor> &inputs);
+  Status EnqueueInputTensors(const ContinuousTensorList &inputs);
+  Status EnqueueInputTensors(const std::vector<GeTensor> &inputs, const size_t replica_num);
+  Status EnqueueInputTensor(const GeTensor &input, const int index,
+                            ExchangeService::ControlInfo &control_info);
+  Status DequeueOutputTensors(std::vector<GeTensor> &outputs);
+  Status DequeueControlOutputs(const size_t replica_num, const int32_t timeout);
+  Status DoDequeue(GeTensor &output_tensor, std::shared_ptr<AlignedPtr> &aligned_ptr,
+                   ExchangeService::ControlInfo &control_info, const size_t output_index);
+  Status ValidateInputTensors(const vector<GeTensor> &inputs);
+  Status ValidateInputOfMultiBatch(const vector<GeTensor> &inputs) const;
+  void Run();
+  Status StatusRun();
+  Status SchedRun(uint32_t index);
+  Status FindValidGroupEntry(uint32_t uuid, int32_t logic_queue_id, int32_t logic_group_id,
+                             DeployPlan::DstGroupInfo **group_entry_ptr);
+  void ProcAfterFindGroupEntry(DeployPlan::DstGroupInfo &group_info, int32_t group_entry_index);
+  bool FindGroupEntryIndexInSingleInstance(DeployPlan::DstGroupInfo &group_info,
+                                           std::pair<int32_t, std::string> &group_entry_index_and_name);
+  bool FindGroupEntryIndexFromCache(DeployPlan::DstGroupInfo &group_info,
+                                    std::pair<int32_t, std::string> &group_entry_index_and_name,
+                                    int32_t trans_id,
+                                    int32_t route_label);
+  void FindGroupEntryIndexBySchedule(DeployPlan::DstGroupInfo &group_info,
+                                    int32_t device_id,
+                                    int32_t device_type,
+                                    std::pair<int32_t, std::string> &group_entry_index_and_name);
+  void DeleteInvalidCache();
+  Status DynamicSchedQueueInitialize();
+  void UpdateAbnormalInstanceList(RootModelId2SubmodelName &abnormal_submodel_instances_name);
+  void UpdateAbnormalInstanceForTrimmingModel(const uint32_t root_model_id, const std::string &abnormal_name);
+  void AbnormalStatusCallbackInit();
+  template<typename T>
+  Status GetQueueInfoByDequeueMbuf(const int32_t device_id, const uint32_t queue_id, T &info,
+                                   const int32_t time_out = 0) const;
+  Status DynamicSchedProc(const domi::FlowgwRequest &flowgw_request,
+                          int32_t queue_infos_index,
+                          domi::FlowgwResponse &flowgw_response);
+  Status FlowgwResponseEnqueue(int32_t device_id, int32_t datagw_input_index, domi::FlowgwResponse &flowgw_response);
+  void DynamicSchedDurationStart();
+  void DynamicSchedDurationEnd();
+  void UpdateQueueStatusInfo(const domi::SubmodelStatus &submodel_status, int32_t queue_status_index);
+  void DynamicSchedInfoClear();
+  Status FeedEmptyEosData(ExchangeService::ControlInfo &control_info) const;
+
+  template<typename T>
+  Status PrepareSubmodelInputs(const std::vector<T> &inputs,
+                               const std::vector<int32_t> &input_indices,
+                               std::vector<T> &submodel_inputs) const;
+  template<typename T>
+  Status PrepareModelOutputs(const std::vector<T> &submodel_outputs,
+                             const std::vector<int32_t> &output_indices,
+                             std::vector<T> &outputs) const;
+  Status BuildSubmodelIndices();
+  Status CheckModelIndicesSupported() const;
+
+  bool CheckIsExecSubmodel(std::string &deploy_logic_device_id, const std::string &device_id_list_str) const;
+
+  bool GetModelExecuteFlag(const PneModelPtr &root_model) const;
+
+  Status ExecuteModelWithoutInputAndOutput(const uint32_t graph_id, const RunAsyncCallback &callback);
+
+  Status BuildFusionInputTensorMapping();
+
+  Status FillFusionInput(const std::vector<GeTensor> &fusion_inputs, void *const buffer, const size_t size) const;
+
+  Status EnqueueFusionInputs(const std::map<DeployQueueAttr, std::vector<GeTensor>> &fusion_inputs,
+                             ExchangeService::ControlInfo &control_info) const;
+
+  static Status WaitInputTensorsUnbuild(const void *const inputs_buffer);
+
+  RunAsyncCallback GetSubmodelCallback(const ModelIndices &submodel_indices,
+                                       const size_t output_size,
+                                       const RunAsyncCallback &callback,
+                                       const FlowModelCallbackPtr &flow_model_callback,
+                                       const bool is_single_submodel = true) const;
+  static Status GetIndicesToTensorDesc(const ComputeGraphPtr &compute_graph,
+                                       std::map<int64_t, GeTensorDescPtr> &indices_to_tensor_descs);
+  bool IsRedeployStart(const uint32_t abnormal_status_operation_type) const;
+  bool IsDynamicSched(const uint32_t abnormal_status_operation_type) const;
+  bool IsRedeployFailed(const uint32_t abnormal_status_operation_type) const;
+  bool IsModelInstanceAbnormal(const std::string &submodel_instance_name);
+  void DynamicSchedClear();
+  void ClearFeedData();
+  void ClearFetchData();
+  Status GetRedeployStatus();
+  void ModelIndexInfoUpdate();
+  void ModelIndexGroupInfoUpdate(DeployPlan::DstGroupInfo &group_info);
+
+  Status DoExecute(const int32_t device_id, uint32_t graph_id, const GeRootModelPtr &input_root_model,
+                   const std::vector<Tensor> &inputs, const ModelIndices &submodel_indices,
+                   ThreadPool &thread_pool, std::vector<std::future<Status>> &fut_rets, std::vector<Tensor> &outputs);
+
+  Status PrepareSubmodelInputsDistribute(const std::vector<Tensor> &inputs,
+                                         const ModelIndices &submodel_indices,
+                                         std::vector<GeTensor> &submodel_inputs,
+                                         std::vector<void *> &dev_addrs);
+  Status PrepareSubmodelOutputsDistribute(const uint32_t model_id,
+                                         std::vector<GeTensor> &submodel_outputs,
+                                         std::vector<void *> &dev_addrs);
+
+  Status PrepareModelOutputsDistribute(std::vector<GeTensor> &submodel_outputs,
+                                       const std::vector<int32_t> &output_indices,
+                                       std::vector<Tensor> &outputs);
+  Status FreeDeviceDataDistribute();
+
+  FlowModelPtr flow_model_;
+  std::shared_ptr<const ModelRelation> model_relation_;
+  uint32_t deployed_model_id_;
+  uint32_t model_id_ = 0U;
+  ExchangeService *exchange_service_ = nullptr;
+  std::vector<DeployQueueAttr> input_queue_attrs_;
+  std::vector<DeployQueueAttr> control_input_queue_attrs_;
+  std::vector<DeployQueueAttr> output_queue_attrs_;
+  std::vector<DeployQueueAttr> control_output_queue_attrs_;
+  std::function<Status(void)> dev_abnormal_callback_;
+  HeterogeneousModelIoHelper io_helper_;
+  size_t replica_num_ = 1U;
+  std::vector<GeTensorDescPtr> input_tensor_desc_;
+  std::vector<GeTensorDescPtr> output_tensor_desc_;
+  std::vector<bool> input_is_no_tiling_;
+  std::vector<bool> is_fusion_input_;
+  std::vector<bool> output_is_no_tiling_;
+  std::vector<int64_t> input_tensor_sizes_;
+  std::vector<int64_t> output_tensor_sizes_;
+  std::vector<int64_t> input_tensor_raw_sizes_;
+  std::vector<int64_t> output_tensor_raw_sizes_;
+  // {key: input_queue_attr, value: { input tensor index }
+  std::map<DeployQueueAttr, std::vector<size_t>> fusion_input_queue_attrs_;
+  std::mutex mu_;
+  std::thread run_thread_;
+  std::atomic_bool run_flag_{false};
+  GEThreadLocalContext run_context_;
+  BlockingQueue<std::shared_ptr<RunAsyncRequest>> input_queue_;
+  OmeContext ome_context_;
+  bool is_multi_batch_ = false;
+  std::string input_model_name_;
+  std::map<std::string, ModelIndices> model_indices_;
+  std::mutex output_mutex_;
+  bool deploy_with_flow_ = false;
+  std::map<int32_t, DeployQueueAttr> datagw_rqt_to_rsp_; // datagw input indice to sched app output queueid
+  std::map<int32_t, std::pair<QueueStatus, uint64_t>> queue_status_info_; // key:logic_queue_id;data:QueueStatus, 决策时间点
+  // sched_cache_info_: transid routelabel, src uuid, logic_group_id, group_entry_index
+  std::map<std::pair<int32_t, int32_t>, std::map<int32_t, std::map<int32_t, int32_t>>> sched_cache_info_;
+  // routelabel_cache_info_: transid routelabel, group size, group_entry_index
+  std::map<std::pair<int32_t, int32_t>, std::map<int32_t, std::pair<int32_t, std::string>>> routelabel_cache_info_;
+  std::vector<int32_t> fetched_data_transids_;
+  std::mutex cache_mu_;
+  thread_local static uint64_t duration_total_;
+  thread_local static uint64_t cnt_total_;
+  thread_local static uint64_t duration_max_;
+  thread_local static uint64_t duration_size_;
+  thread_local static uint64_t call_;
+  std::vector<DeployQueueAttr> status_input_queue_attrs_; // 状态接受队列
+  std::vector<DeployQueueAttr> sched_input_queue_attrs_; // app datagw response 队列
+  std::vector<DeployQueueAttr> sched_output_queue_attrs_; // app datagw request 队列
+  std::map<int32_t, int32_t> sched_input_cnt_; // <app datagw response 队列index, 调度结果enqueue次数统计>
+  DeployPlan::DynamicSchedIndex model_index_info_;
+  std::map<int32_t, int32_t> datagw_request_bindings_; // app output 到datagw input 逻辑queue id 映射
+  bool is_dynamic_sched_ = false;
+  std::thread status_run_thread_;
+  std::vector<std::thread> sched_threads_;
+  std::mutex queue_status_mu_;
+  std::mutex abnormal_name_mu_;
+  RootModelId2SubmodelName abnormal_submodel_instances_name_;
+  std::atomic<uint32_t> deploy_state_ {0U};
+  DeployPlan::AbnormalStatusCallbackInfo *abnormal_status_callback_info_ = nullptr;
+  // 内层集合是同一个device上裁边场景具有连接关系的模型集合
+  std::vector<std::unordered_set<std::string>> model_trimming_edges_model_instances_;
+  std::unordered_map<std::string, std::vector<void *>> dev_model_id_to_input_addrs_{};
+  std::unordered_map<std::string, std::vector<void *>> dev_model_id_to_output_addrs_{};
+  std::mutex input_addrs_mu_;
+  std::mutex output_addrs_mu_;
+};
+}  // namespace ge
+#endif  // EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_DEPLOY_HETEROGENEOUS_MODEL_EXECUTOR_H_

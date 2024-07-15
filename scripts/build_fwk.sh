@@ -1,0 +1,576 @@
+#!/bin/bash
+# Copyright (c) 2024 Huawei Technologies Co., Ltd.
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ======================================================================================================================
+
+set -e
+
+BASEPATH=$(cd "$(dirname $0)/.."; pwd)
+echo "ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH}"
+echo "ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH}"
+echo "BUILD_METADEF=${BUILD_METADEF}"
+if [ -z "${BUILD_METADEF}" ] ; then
+  BUILD_METADEF=ON
+fi
+if [ -z "${OUTPUT_PATH}" ] ; then
+  OUTPUT_PATH="${BASEPATH}/output"
+fi
+
+BUILD_RELATIVE_PATH="build"
+BUILD_PATH="${BASEPATH}/${BUILD_RELATIVE_PATH}/"
+USE_ASAN=$(gcc -print-file-name=libasan.so)
+
+# print usage message
+usage()
+{
+  echo "Usage:"
+  echo "sh build_fwk.sh [-a] [-j[n]] [-h] [-v] [-s] [-b] [-t] [-u] [-c] [-M]"
+  echo ""
+  echo "Options:"
+  echo "    -h Print usage"
+  echo "    -u Only compile ut, not execute"
+  echo "    -s Build and execute st"
+  echo "    -j[n] Set the number of threads used for building GraphEngine, default is 8"
+  echo "    -t Build and execute ut"
+  echo "    -c Build ut with coverage tag"
+  echo "    -b Build Benchmark test"
+  echo "    -p Build inference or train"
+  echo "    -v Display build command"
+  echo "    -M build MindSpore mode"
+  echo "    -d Build ut with dump graph"
+  echo "to be continued ..."
+}
+
+# parse and set options
+checkopts()
+{
+  VERBOSE=""
+  THREAD_NUM=8
+  ENABLE_GE_UT="off"
+  ENABLE_RT2_UT="off"
+  ENABLE_GE_DT="off"
+  ENABLE_GE_ST="off"
+  ENABLE_GE_COV="off" # Full coverage
+  ENABLE_ICOV="off" # Incremental coverage
+  ENABLE_RT2_ST="off"
+  ENABLE_RT3_ST="off"
+  ENABLE_PYTHON_ST="off"
+  ENABLE_PYTHON_UT="off"
+  ENABLE_PARSER_ST="off"
+  ENABLE_PARSER_UT="off"
+  ENABLE_GE_BENCHMARK="off"
+  PLATFORM=""
+  PRODUCT="normal"
+  MINDSPORE_MODE="off"
+  CMAKE_BUILD_TYPE="Release"
+
+  # Process the options
+  while getopts 'CstTcbhPlmnvj:p:g:MROudKL' opt
+  do
+    OPTARG=$(echo ${OPTARG} | tr '[A-Z]' '[a-z]')
+    case "${opt}" in
+      u)
+        ENABLE_GE_UT="on"
+        ENABLE_RT2_UT="on"
+        ENABLE_TEST="True"
+        CMAKE_BUILD_TYPE="GCOV"
+        BUILD_RELATIVE_PATH=build_ut
+        ;;
+      s)
+        ENABLE_GE_ST="on"
+        ENABLE_RT2_ST="on"
+        ENABLE_RT3_ST="on"
+        ENABLE_PYTHON_ST="on"
+        ENABLE_PARSER_ST="on"
+        ENABLE_TEST="True"
+        CMAKE_BUILD_TYPE="GCOV"
+        BUILD_RELATIVE_PATH=build_st
+        ;;
+      R)
+        ENABLE_RT2_ST="on"
+        ENABLE_TEST="True"
+        CMAKE_BUILD_TYPE="GCOV"
+        BUILD_RELATIVE_PATH=build_st
+        ;;
+      K)
+        ENABLE_RT3_ST="on"
+        ENABLE_TEST="True"
+        CMAKE_BUILD_TYPE="GCOV"
+        BUILD_RELATIVE_PATH=build_st
+        ;;
+      P)
+        ENABLE_PYTHON_ST="on"
+        ENABLE_TEST="True"
+        CMAKE_BUILD_TYPE="GCOV"
+        BUILD_RELATIVE_PATH=build_st
+        ;;
+      l)
+        ENABLE_PYTHON_UT="on"
+        ENABLE_TEST="True"
+        CMAKE_BUILD_TYPE="GCOV"
+        BUILD_RELATIVE_PATH=build_ut
+        ;;
+      m)
+        ENABLE_PARSER_UT="on"
+        ENABLE_TEST="True"
+        CMAKE_BUILD_TYPE="GCOV"
+        BUILD_RELATIVE_PATH=build_ut
+        ;;
+      n)
+        ENABLE_PARSER_ST="on"
+        ENABLE_TEST="True"
+        CMAKE_BUILD_TYPE="GCOV"
+        BUILD_RELATIVE_PATH=build_st
+        ;;
+      L)
+        ENABLE_RT2_UT="on"
+        ENABLE_TEST="True"
+        CMAKE_BUILD_TYPE="GCOV"
+        BUILD_RELATIVE_PATH=build_ut
+        ;;      
+      O)
+        ENABLE_GE_ST="on"
+        ENABLE_TEST="True"
+        CMAKE_BUILD_TYPE="GCOV"
+        BUILD_RELATIVE_PATH=build_st
+        ;;
+      t)
+        ENABLE_GE_UT="on"
+        ENABLE_RT2_UT="on"
+        ENABLE_PYTHON_UT="on"
+        ENABLE_PARSER_UT="on"
+        ENABLE_TEST="True"
+        CMAKE_BUILD_TYPE="GCOV"
+        BUILD_RELATIVE_PATH=build_ut
+        ;;
+      T)
+        ENABLE_GE_UT="on"
+        ENABLE_TEST="True"
+        CMAKE_BUILD_TYPE="GCOV"
+        BUILD_RELATIVE_PATH=build_ut
+        ;;
+      c)
+        echo "Full coverage"
+        ENABLE_GE_COV="on"
+        ENABLE_TEST="True"
+        CMAKE_BUILD_TYPE="GCOV"
+        ;;
+      C)
+        echo "Incremental coverage"
+        ENABLE_ICOV="on"
+        ENABLE_TEST="True"
+        CMAKE_BUILD_TYPE="GCOV"
+        ;;
+      b)
+        ENABLE_GE_BENCHMARK="on"
+        ENABLE_TEST="True"
+        CMAKE_BUILD_TYPE="GCOV"
+        ;;
+      h)
+        usage
+        exit 0
+        ;;
+      j)
+        THREAD_NUM=$OPTARG
+        ;;
+      v)
+        VERBOSE="VERBOSE=1"
+        ;;
+
+      p)
+        PLATFORM=$OPTARG
+        ;;
+      g)
+        PRODUCT=$OPTARG
+        ;;
+      M)
+        MINDSPORE_MODE="on"
+        ENABLE_D="ON"
+        ;;
+      d)
+        ENABLE_ICOV="off"
+        ENABLE_GE_DT="on"
+        ENABLE_TEST="True"
+        CMAKE_BUILD_TYPE="DT"
+        BUILD_RELATIVE_PATH=build_ut
+        ;;
+      *)
+        echo "Undefined option: ${opt}"
+        usage
+        exit 1
+    esac
+  done
+}
+checkopts "$@"
+
+mk_dir() {
+  local create_dir="$1"  # the target to make
+  mkdir -pv "${create_dir}"
+  echo "created ${create_dir}"
+}
+
+# GraphEngine build start
+echo "---------------- GraphEngine build start ----------------"
+
+# create build path
+build_graphengine()
+{
+  echo "create build directory and build GraphEngine";
+  BUILD_PATH="${BASEPATH}/${BUILD_RELATIVE_PATH}/"
+  mk_dir "${BUILD_PATH}"
+  cd "${BUILD_PATH}"
+  cmake -D ENABLE_OPEN_SRC=True \
+        -D ENABLE_TEST=${ENABLE_TEST} \
+        -D ENABLE_GE_BENCHMARK=$ENABLE_GE_BENCHMARK \
+        -D ENABLE_GE_ST=${ENABLE_GE_ST} \
+        -D ENABLE_RT2_ST=${ENABLE_RT2_ST} \
+        -D ENABLE_RT3_ST=${ENABLE_RT3_ST} \
+        -D ENABLE_PYTHON_ST=${ENABLE_PYTHON_ST} \
+        -D ENABLE_GE_UT=${ENABLE_GE_UT} \
+        -D ENABLE_RT2_UT=${ENABLE_RT2_UT} \
+        -D ENABLE_PYTHON_UT=${ENABLE_PYTHON_UT} \
+        -D ENABLE_PARSER_UT=${ENABLE_PARSER_UT} \
+        -D ENABLE_PARSER_ST=${ENABLE_PARSER_ST} \
+        -D ENABLE_GE_DT=${ENABLE_GE_DT} \
+        -D ENABLE_D=${ENABLE_D} \
+        -D MINDSPORE_MODE=${MINDSPORE_MODE} \
+        -D PLATFORM=${PLATFORM} \
+        -D PRODUCT=${PRODUCT} \
+        -D BUILD_METADEF=${BUILD_METADEF} \
+        -D ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH} \
+        -D ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH} \
+        -D CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} \
+        -D CMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
+        ..
+  if [ $? -ne 0 ]
+  then
+    echo "execute command: cmake ${CMAKE_ARGS} .. failed."
+    return 1
+  fi
+  make ${VERBOSE} select_targets -j${THREAD_NUM}
+
+  if [ $? -ne 0 ]
+  then
+    echo "execute command: make ${VERBOSE} -j${THREAD_NUM} && make install failed."
+    return 1
+  fi
+  make install
+  echo "GraphEngine build success!"
+}
+
+generate_inc_coverage() {
+  echo "Generating inc coverage, please wait..."
+  rm -rf ${BASEPATH}/diff
+  mk_dir ${BASEPATH}/cov/diff
+
+  git diff --src-prefix=${BASEPATH}/ --dst-prefix=${BASEPATH}/ HEAD^ > ${BASEPATH}/cov/diff/inc_change_diff.txt
+  addlcov --diff ${BASEPATH}/cov/coverage.info ${BASEPATH}/cov/diff/inc_change_diff.txt -o ${BASEPATH}/cov/diff/inc_coverage.info
+  genhtml --prefix ${BASEPATH} -o ${BASEPATH}/cov/diff/html ${BASEPATH}/cov/diff/inc_coverage.info --legend -t CHG --no-branch-coverage --no-function-coverage
+}
+
+g++ -v
+mk_dir ${OUTPUT_PATH}
+build_graphengine || { echo "GraphEngine build failed."; return; }
+echo "---------------- GraphEngine build finished ----------------"
+rm -f ${OUTPUT_PATH}/libgmock*.so
+rm -f ${OUTPUT_PATH}/libgtest*.so
+rm -f ${OUTPUT_PATH}/lib*_stub.so
+
+chmod -R 750 ${OUTPUT_PATH}
+find ${OUTPUT_PATH} -name "*.so*" -print0 | xargs -0 -r chmod 500
+
+echo "---------------- GraphEngine output generated ----------------"
+export LD_LIBRARY_PATH=${BUILD_PATH}/tests/depends/aoe/:$LD_LIBRARY_PATH
+if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$ENABLE_PYTHON_UT" = "Xon" ]] || [[ "X$ENABLE_PARSER_UT" = "Xon" ]]; then
+    cp -rf ${BUILD_PATH}/tests/ut/common/graph/ut_libgraph ${OUTPUT_PATH}
+    #execute ut testcase with mem leaks by default
+    if [[ "X$ENABLE_GE_UT" = "Xon" ]]; then
+      cp -rf ${BUILD_PATH}/tests/ut/ge/ut_libge_multiparts_utest ${OUTPUT_PATH}
+      cp -rf ${BUILD_PATH}/tests/ut/ge/ut_libge_distinct_load_utest ${OUTPUT_PATH}
+      cp -rf ${BUILD_PATH}/tests/ut/ge/ut_libge_others_utest ${OUTPUT_PATH}
+      cp -rf ${BUILD_PATH}/tests/ut/ge/ut_libge_kernel_utest ${OUTPUT_PATH}
+      cp -rf ${BUILD_PATH}/tests/ut/ge/ut_libge_label_maker_utest ${OUTPUT_PATH}
+      cp -rf ${BUILD_PATH}/tests/ut/ge/ut_libge_common_utest ${OUTPUT_PATH}
+      cp -rf ${BUILD_PATH}/tests/depends/hccl/libhccl_stub.so ${OUTPUT_PATH}
+      cp -rf ${BUILD_PATH}/tests/depends/graph_tuner/libgraphtuner_executor.so ${OUTPUT_PATH}
+      echo "Begin to run tests with leaks check"
+      RUN_TEST_CASE=${OUTPUT_PATH}/ut_libgraph && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE=${OUTPUT_PATH}/ut_libge_kernel_utest && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE=${OUTPUT_PATH}/ut_libge_label_maker_utest && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE=${OUTPUT_PATH}/ut_libge_common_utest && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE=${OUTPUT_PATH}/ut_libge_others_utest && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE=${OUTPUT_PATH}/ut_libge_distinct_load_utest && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE=${OUTPUT_PATH}/ut_libge_multiparts_utest && ${RUN_TEST_CASE}
+      if [[ "$?" -ne 0 ]]; then
+        echo "!!! UT FAILED, PLEASE CHECK YOUR CHANGES !!!"
+        echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
+        exit 1;
+      fi
+    fi
+    if [[ "X$ENABLE_RT2_UT" = "Xon" ]]; then
+      cp -rf ${BUILD_PATH}/tests/ut/ge/ut_libge_helper_utest ${OUTPUT_PATH}
+      cp -rf ${BUILD_PATH}/tests/ut/ge/ut_llm_engine_utest ${OUTPUT_PATH}
+      cp -rf ${BUILD_PATH}/tests/ut/ge/runtime/fast_v2/ut_fast_runtime2_test ${OUTPUT_PATH}
+      echo "Begin to run tests with leaks check"
+      RUN_TEST_CASE=${OUTPUT_PATH}/ut_llm_engine_utest && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE=${OUTPUT_PATH}/ut_libge_helper_utest && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE=${OUTPUT_PATH}/ut_fast_runtime2_test && ${RUN_TEST_CASE}
+      if [[ "$?" -ne 0 ]]; then
+        echo "!!! UT FAILED, PLEASE CHECK YOUR CHANGES !!!"
+        echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
+        exit 1;
+      fi
+    fi
+    if [[ "X$ENABLE_PYTHON_UT" = "Xon" ]]; then
+      unset LD_PRELOAD
+      cp ${BUILD_PATH}/tests/depends/python/llm_wrapper.so ${BASEPATH}/python/llm_datadist/llm_datadist/
+      cp ${BUILD_PATH}/tests/depends/python/metadef_wrapper.so ${BASEPATH}/python/llm_datadist/llm_datadist/
+      cp -r ${BASEPATH}/tests/python_tests ./
+      export PYTHONPATH=$PYTHONPATH:${BASEPATH}/python/llm_datadist/
+      export LD_PRELOAD=${USE_ASAN}
+      ASAN_OPTIONS=detect_leaks=0 coverage run -m unittest discover python_tests
+      unset LD_PRELOAD
+    fi
+
+    if [[ "X$ENABLE_PARSER_UT" = "Xon" ]]; then
+      echo "---------------- Parser UT Run Start ----------------"
+      cp ${BUILD_PATH}/tests/parser/ut/parser/ut_parser ${OUTPUT_PATH}
+      RUN_TEST_CASE=${OUTPUT_PATH}/ut_parser && ${RUN_TEST_CASE}
+      if [[ "$?" -ne 0 ]]; then
+        echo "!!! UT FAILED, PLEASE CHECK YOUR CHANGES !!!"
+        echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
+        exit 1
+      fi
+    fi
+
+    if [[ "X$ENABLE_GE_COV" = "Xon" ]]; then
+      echo "Generating coverage statistics, please wait..."
+      cd ${BASEPATH}
+      rm -rf ${BASEPATH}/cov
+      mk_dir ${BASEPATH}/cov
+      if [[ "X$ENABLE_PYTHON_UT" = "Xon" ]]; then
+        echo "generate python coverage" ${BUILD_PATH}/.coverage
+        mv ${BUILD_PATH}/.coverage ${BASEPATH}/cov/
+      fi
+      lcov -c -d ${BUILD_PATH}/runtime/v2/CMakeFiles/gert.dir -d ${BUILD_PATH}/executor/CMakeFiles/davinci_executor.dir \
+              -d ${BUILD_PATH}/tests/ut/ge -d ${BUILD_PATH}/tests/ut/common/graph/ -d ${BUILD_PATH}/tests/parser/ut/parser \
+              -d ${BUILD_PATH}/tests/framework/CMakeFiles/graphengine.dir -o cov/tmp.info
+      lcov -r cov/tmp.info '*/output/*' '*/${BUILD_RELATIVE_PATH}/opensrc/*' '*/${BUILD_RELATIVE_PATH}/proto/*' \
+                           '*/op_impl/*' '*/${BUILD_RELATIVE_PATH}/grpc_*' '*/third_party/*' '*/op_impl/*' '*/tests/*' \
+                           '/usr/local/*' '/usr/include/*' '*/metadef/*' -o cov/coverage.info
+      cd ${BASEPATH}/cov
+      genhtml coverage.info
+
+      if [[ "X$ENABLE_ICOV" = "Xon" ]]; then
+        generate_inc_coverage
+      fi
+    fi
+fi
+
+
+echo "---------------- Parser llt finished ----------------"
+
+if [[ "X$ENABLE_GE_DT" = "Xon" ]]; then
+    cp -rf ${BUILD_PATH}/tests/ut/ge/ge_manual_test ${OUTPUT_PATH}
+    if [[ ! -d ${OUTPUT_PATH}/plugin/nnengine/ge_config ]]; then
+      mk_dir ${OUTPUT_PATH}/plugin/nnengine/ge_config
+    fi
+    cp -f ${BASEPATH}/compiler/engine_manager/engine_conf.json ${OUTPUT_PATH}/plugin/nnengine/ge_config
+    cp -f ${BUILD_PATH}/tests/framework/*engine*.so ${OUTPUT_PATH}/plugin/nnengine
+    #execute ut testcase
+    export ASAN_OPTIONS=detect_leaks=0
+    echo "Begin to run tests WITHOUT leaks check"
+    RUN_TEST_CASE=${OUTPUT_PATH}/ge_manual_test && ${RUN_TEST_CASE} &&
+    if [[ "$?" -ne 0 ]]; then
+        echo "!!! UT FAILED, PLEASE CHECK YOUR CHANGES !!!"
+        echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
+        exit 1;
+    fi
+fi
+
+if [[ "X$ENABLE_GE_BENCHMARK" = "Xon" ]]; then
+    RUN_TEST_CASE=${BUILD_PATH}/tests/benchmark/ge_runtime_benchmark && ${RUN_TEST_CASE}
+    if [[ "$?" -ne 0 ]]; then
+        echo "!!! runtime benchmark failed  please check!!!"
+        echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
+        exit 1;
+    fi
+fi
+if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$ENABLE_RT3_ST" = "Xon" ]] || [[ "X$ENABLE_PYTHON_ST" = "Xon" ]] || [[ "X$ENABLE_PARSER_ST" = "Xon" ]]; then
+    cp -rf ${BUILD_PATH}/tests/st/testcase/st_run_data ${BUILD_PATH}/
+    cp -rf ${BUILD_PATH}/tests/depends/graph_tuner/libgraphtuner_executor.so ${BUILD_PATH}/tests/st/testcase/
+    #execute st testcase with memory leak detection by default
+    if [[ "X$ENABLE_GE_ST" = "Xon" ]];then
+      echo "Run tests with leaks check"
+      RUN_TEST_CASE=${BUILD_PATH}/tests/st/testcase/graph_engine_test && ${RUN_TEST_CASE}
+      if [[ "$?" -ne 0 ]]; then
+        echo "!!! ST FAILED, PLEASE CHECK YOUR CHANGES !!!"
+        echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
+        exit 1;
+      fi
+    fi
+
+    if [[ "X$ENABLE_RT3_ST" = "Xon" ]]; then
+      echo "Run tests with leaks check"
+      RUN_TEST_CASE=${BUILD_PATH}/tests/framework/ge_running_env/tests/ge_running_env_test && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE=${BUILD_PATH}/tests/framework/ge_graph_dsl/tests/ge_graph_dsl_test && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE=${BUILD_PATH}/tests/st/testcase/helper_runtime_test && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE=${BUILD_PATH}/tests/st/testcase/llm_engine_test && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE=${BUILD_PATH}/tests/ut/ge/ut_libge_kernel_utest && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE=${BUILD_PATH}/tests/ut/ge/ut_libge_common_utest && ${RUN_TEST_CASE}
+      if [[ "$?" -ne 0 ]]; then
+          echo "!!! ST FAILED, PLEASE CHECK YOUR CHANGES !!!"
+          echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
+          exit 1;
+      fi
+    fi
+
+    if [[ "X$ENABLE_RT2_ST" = "Xon" ]]; then
+      echo "Run tests with leaks check"
+      RUN_TEST_CASE=${BUILD_PATH}/tests/st/hybrid_model_exec/hybrid_model_async_exec_test && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE=${BUILD_PATH}/tests/st/testcase/fast_runtime_v2/st_fast_runtime2_test && ${RUN_TEST_CASE}
+      if [[ "$?" -ne 0 ]]; then
+          echo "!!! ST FAILED, PLEASE CHECK YOUR CHANGES !!!"
+          echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
+          exit 1;
+      fi
+    fi
+
+    if [[ "X$ENABLE_PYTHON_ST" = "Xon" ]]; then
+      unset LD_PRELOAD
+      cp ${BUILD_PATH}/tests/depends/python/llm_wrapper.so ${BASEPATH}/python/llm_datadist/llm_datadist/
+      cp ${BUILD_PATH}/tests/depends/python/metadef_wrapper.so ${BASEPATH}/python/llm_datadist/llm_datadist/
+      cp -r ${BASEPATH}/tests/python_tests ./
+      export PYTHONPATH=$PYTHONPATH:${BASEPATH}/python/llm_datadist/
+      export LD_PRELOAD=${USE_ASAN}
+      ASAN_OPTIONS=detect_leaks=0 coverage run -m unittest discover python_tests/st
+      unset LD_PRELOAD
+    fi
+
+    if [[ "X$ENABLE_PARSER_ST" = "Xon" ]]; then
+      echo "---------------- Parser ST Run Start ----------------"
+      cp ${BUILD_PATH}/tests/parser/st/st_parser ${OUTPUT_PATH}
+
+      RUN_TEST_CASE=${OUTPUT_PATH}/st_parser && ${RUN_TEST_CASE}
+      if [[ "$?" -ne 0 ]]; then
+        echo "!!! ST FAILED, PLEASE CHECK YOUR CHANGES !!!"
+        echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
+        exit 1
+      fi
+    fi
+    # remove plugin
+    rm -rf ${OUTPUT_PATH}/plugin
+    if [[ "X$ENABLE_GE_COV" = "Xon" ]]; then
+      echo "Generating coverage statistics, please wait..."
+      cd ${BASEPATH}
+      rm -rf ${BASEPATH}/cov
+      mk_dir ${BASEPATH}/cov
+      if [[ "X$ENABLE_PYTHON_ST" = "Xon" ]]; then
+        mv ${BUILD_PATH}/.coverage ${BASEPATH}/cov/
+      fi
+      lcov -c -d ${BUILD_PATH}/tests/framework/CMakeFiles/graphengine.dir \
+              -d ${BUILD_PATH}/tests/framework/CMakeFiles/helper_runtime.dir \
+              -d ${BUILD_PATH}/tests/ut/ge/CMakeFiles/ut_libge_kernel_utest.dir \
+              -d ${BUILD_PATH}/tests/ut/ge/CMakeFiles/ge_ut_common_format.dir \
+              -d ${BUILD_PATH}/tests/ut/ge/CMakeFiles/ut_libge_common_utest.dir \
+              -d ${BUILD_PATH}/runtime/v2/CMakeFiles/gert.dir \
+              -d ${BUILD_PATH}/tests/st/testcase/CMakeFiles/llm_engine_test.dir \
+              -d ${BUILD_PATH}/tests/parser/st \
+              -o cov/tmp.info
+      lcov -r cov/tmp.info '*/deployer/proto/*' '*/output/*' '*/inc/*' '*/op_impl/*' '*/${BUILD_RELATIVE_PATH}/opensrc/*' '*/${BUILD_RELATIVE_PATH}/proto/*' '*/${BUILD_RELATIVE_PATH}/grpc_*' '*/third_party/*' '*/tests/*' '/usr/local/*' '/usr/include/*' '*/metadef/*' -o cov/coverage.info
+      cd ${BASEPATH}/cov
+      genhtml coverage.info
+
+      if [[ "X$ENABLE_ICOV" = "Xon" ]]; then
+        generate_inc_coverage
+      fi
+    fi
+fi
+
+# generate output package in tar form for runtime/compiler, including ut/st libraries/executables
+generate_package()
+{
+  cd "${BASEPATH}"
+
+  GRAPHENGINE_LIB_PATH="lib"
+  RUNTIME_PATH="runtime/lib64"
+  COMPILER_PATH="compiler/lib64"
+  COMPILER_BIN_PATH="compiler/bin"
+  COMPILER_INCLUDE_PATH="compiler/include"
+  NNENGINE_PATH="plugin/nnengine/ge_config"
+  OPSKERNEL_PATH="plugin/opskernel"
+  CPUCOMPILER_PATH="plugin/pnecompiler"
+
+  RUNTIME_LIB=(libge_common.so libge_common_base.so libgraph.so libgraph_base.so libregister.so liberror_manager.so libge_executor.so libdavinci_executor.so libhybrid_executor.so libmodel_deployer.so deployer_daemon libgert.so libexe_graph.so)
+  COMPILER_LIB=(libc_sec.so liberror_manager.so libge_common.so libge_common_base.so libslice.so libge_compiler.so libge_executor.so libdavinci_executor.so libhybrid_executor.so libge_runner.so libgraph.so libgraph_base.so libregister.so libgert.so libexe_graph.so)
+  PLUGIN_OPSKERNEL=(libge_local_engine.so libge_local_opskernel_builder.so optimizer_priority.pbtxt)
+  PARSER_LIB=(lib_caffe_parser.so libfmk_onnx_parser.so libfmk_parser.so libparser_common.so)
+
+  rm -rf ${OUTPUT_PATH:?}/${RUNTIME_PATH}/
+  rm -rf ${OUTPUT_PATH:?}/${COMPILER_PATH}/
+  rm -rf ${OUTPUT_PATH:?}/${COMPILER_BIN_PATH}/
+
+  mk_dir "${OUTPUT_PATH}/${RUNTIME_PATH}"
+  mk_dir "${OUTPUT_PATH}/${COMPILER_PATH}/${NNENGINE_PATH}"
+  mk_dir "${OUTPUT_PATH}/${COMPILER_PATH}/${OPSKERNEL_PATH}"
+  mk_dir "${OUTPUT_PATH}/${COMPILER_PATH}/${CPUCOMPILER_PATH}"
+  mk_dir "${OUTPUT_PATH}/${COMPILER_BIN_PATH}"
+  mk_dir "${OUTPUT_PATH}/${COMPILER_INCLUDE_PATH}"
+
+  cd "${OUTPUT_PATH}"
+
+  find ./ -name graphengine_lib.tar -exec rm {} \;
+
+  cp ${OUTPUT_PATH}/${GRAPHENGINE_LIB_PATH}/engine_conf.json ${OUTPUT_PATH}/${COMPILER_PATH}/${NNENGINE_PATH}
+
+  find ${OUTPUT_PATH}/${GRAPHENGINE_LIB_PATH} -maxdepth 1 -name libengine.so -exec cp -f {} ${OUTPUT_PATH}/${COMPILER_PATH}/${NNENGINE_PATH}/../ \;
+
+  find ${OUTPUT_PATH}/${GRAPHENGINE_LIB_PATH} -maxdepth 1 -name libcpu_compiler.so -exec cp -f {} ${OUTPUT_PATH}/${COMPILER_PATH}/${CPUCOMPILER_PATH}/../ \;
+
+  MAX_DEPTH=1
+  for lib in "${PLUGIN_OPSKERNEL[@]}";
+  do
+    find ${OUTPUT_PATH}/${GRAPHENGINE_LIB_PATH} -maxdepth ${MAX_DEPTH} -name "$lib" -exec cp -f {} ${OUTPUT_PATH}/${COMPILER_PATH}/${OPSKERNEL_PATH} \;
+  done
+
+  for lib in "${PARSER_LIB[@]}";
+  do
+    find ${OUTPUT_PATH}/${GRAPHENGINE_LIB_PATH} -maxdepth 1 -name "$lib" -exec cp -f {} ${OUTPUT_PATH}/${COMPILER_PATH} \;
+  done
+
+  for lib in "${RUNTIME_LIB[@]}";
+  do
+    find ${OUTPUT_PATH}/${GRAPHENGINE_LIB_PATH} -maxdepth 1 -name "$lib" -exec cp -f {} ${OUTPUT_PATH}/${RUNTIME_PATH} \;
+  done
+
+  for lib in "${COMPILER_LIB[@]}";
+  do
+    find ${OUTPUT_PATH}/${GRAPHENGINE_LIB_PATH} -maxdepth 1 -name "$lib" -exec cp -f {} ${OUTPUT_PATH}/${COMPILER_PATH} \;
+  done
+
+  find ./lib/fwkacl -name atc.bin -exec cp {} "${OUTPUT_PATH}/${COMPILER_BIN_PATH}" \;
+
+  cp -rf ${BASEPATH}/base/metadef/inc/external/* ${COMPILER_INCLUDE_PATH}
+  cp -rf ${BASEPATH}/base/parser/inc/external/* ${COMPILER_INCLUDE_PATH}
+  cp -rf ${BASEPATH}/inc/external/* ${COMPILER_INCLUDE_PATH}
+
+  tar -zcf graphengine_lib.tar runtime compiler
+}
+
+if [[ "X$ENABLE_GE_UT" = "Xoff" && "X$ENABLE_GE_ST" = "Xoff" && "X$MINDSPORE_MODE" = "Xoff" &&
+      "X$ENABLE_GE_BENCHMARK" = "Xoff" && "X$ENABLE_RT2_ST" = "Xoff" && "X$ENABLE_GE_DT" = "Xoff" &&
+      "X$ENABLE_RT3_ST" = "Xoff" && "X$ENABLE_RT2_UT" = "Xoff" && "X$ENABLE_PYTHON_ST" = "Xoff" &&
+      "X$ENABLE_PYTHON_UT" = "Xoff" && "X$ENABLE_PARSER_UT" = "Xoff" && "X$ENABLE_PARSER_ST" = "Xoff" ]] ; then
+  generate_package
+elif [ "X$MINDSPORE_MODE" = "Xon" ]
+then
+  cd "${OUTPUT_PATH}"
+  find ./ -name graphengine_lib.tar -exec rm {} \;
+  tar -zcf graphengine_lib.tar lib
+fi
+echo "---------------- GraphEngine package archive generated ----------------"

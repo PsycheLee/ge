@@ -1,0 +1,289 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "common/model/ge_root_model.h"
+#include "graph/debug/ge_attr_define.h"
+#include "framework/common/helper/model_helper.h"
+#include "common/op_tiling/op_tiling_rt2.h"
+#include "common/checker.h"
+#include "inc/graph/ge_context.h"
+
+namespace ge {
+namespace {
+/*
+ * P2P类型的feature map内存，目前只给hccl算子使用，而大部分hccl算子都是fixed地址的，所以这里简化处理，将全部p2p内存作为fixed内存，
+ * 并将子图中最大的长度作为整图fix内存大小
+ */
+Status GetP2pFixedFeatureMemorySize(const GeRootModel *ge_root_model, size_t &p2p_mem_size) {
+  size_t p2p_max_size = 0U;
+  for (const auto &name_to_model : ge_root_model->GetSubgraphInstanceNameToModel()) {
+    const auto &ge_model_temp = name_to_model.second;
+    size_t p2p_size = 0U;
+    (void)AttrUtils::GetInt(ge_model_temp, ATTR_MODEL_P2P_MEMORY_SIZE, p2p_size);
+    if (p2p_size > p2p_max_size) {
+      p2p_max_size = p2p_size;
+    }
+    GELOGI("model_name:%s p2p fixed_feature_memory size:%zu, p2p max size:%zu.",
+           ge_model_temp->GetName().c_str(), p2p_size, p2p_max_size);
+  }
+  p2p_mem_size = p2p_max_size;
+  return SUCCESS;
+}
+}
+Status GeRootModel::Initialize(const ComputeGraphPtr &root_graph) {
+  SetRootGraph(root_graph);
+  host_resource_center_ = ge::MakeShared<HostResourceCenter>();
+  GE_ASSERT_NOTNULL(host_resource_center_);
+  GE_ASSERT_SUCCESS(host_resource_center_->Initialize());
+  GE_ASSERT_SUCCESS(host_resource_center_->TakeOverHostResources(root_graph));
+  return SUCCESS;
+}
+void GeRootModel::SetSubgraphInstanceNameToModel(const std::string &instance_name, const GeModelPtr &ge_model) {
+  (void)subgraph_instance_name_to_model_.insert(std::pair<std::string, GeModelPtr>(instance_name, ge_model));
+}
+
+void GeRootModel::RemoveInstanceSubgraphModel(const std::string &instance_name) {
+  (void)subgraph_instance_name_to_model_.erase(instance_name);
+}
+
+Status GeRootModel::CheckIsUnknownShape(bool &is_dynamic_shape) const {
+  const ComputeGraphPtr &comp_graph = GetRootGraph();
+  if (comp_graph == nullptr) {
+    return FAILED;
+  }
+  is_dynamic_shape = false;
+  (void)AttrUtils::GetBool(comp_graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, is_dynamic_shape);
+  is_dynamic_shape = (is_dynamic_shape || (comp_graph->GetGraphUnknownFlag()));
+  return SUCCESS;
+}
+
+Status GeRootModel::SerializeModel(ModelBufferData &model_buff) {
+  bool is_unknown_shape = false;
+  (void) CheckIsUnknownShape(is_unknown_shape);
+  ModelHelper model_helper;
+  model_helper.SetSaveMode(false);
+  GE_CHK_STATUS_RET(model_helper.SaveToOmRootModel(shared_from_this(), "no-output.om", model_buff, is_unknown_shape),
+                    "[Serialize][Submodel] failed, model_name = [%s]", GetModelName().c_str());
+  GELOGD("[Serialize][Submodel] succeeded, model_name = [%s], size = %lu", GetModelName().c_str(), model_buff.length);
+  return SUCCESS;
+}
+
+Status GeRootModel::UnSerializeModel(const ModelBufferData &model_buff) {
+  (void) model_buff;
+  return SUCCESS;
+}
+
+std::string GeRootModel::GetLogicDeviceId() const {
+  return GetLogicDeviceId(false);
+}
+
+std::string GeRootModel::GetRedundantLogicDeviceId() const {
+  return GetLogicDeviceId(true);
+}
+
+std::string GeRootModel::GetLogicDeviceId(bool is_redundant) const {
+  std::string logical_device_id;
+  const auto &root_graph = GetRootGraph();
+  if (root_graph != nullptr) {
+    const auto &it = subgraph_instance_name_to_model_.find(root_graph->GetName());
+    if (it != subgraph_instance_name_to_model_.cend()) {
+      const auto &root_model = it->second;
+      const auto attr_name = is_redundant ? ATTR_NAME_REDUNDANT_DEPLOY_DEVICE_ID : ATTR_NAME_DEPLOY_DEVICE_ID;
+      if (AttrUtils::GetStr(root_model, attr_name, logical_device_id)) {
+        GELOGI("Model[%s] has logical device = %s, redundant flag = %d.",
+               root_model->GetName().c_str(), logical_device_id.c_str(), static_cast<int32_t>(is_redundant));
+      }
+    }
+  }
+  return logical_device_id;
+}
+
+Status GeRootModel::SetLogicDeviceId(const std::string &logic_device_id) {
+  return SetLogicDeviceId(logic_device_id, false);
+}
+
+Status GeRootModel::SetRedundantLogicDeviceId(const std::string &logic_device_id) {
+  return SetLogicDeviceId(logic_device_id, true);
+}
+
+Status GeRootModel::SetLogicDeviceId(const std::string &logic_device_id, bool is_redundant) {
+  const auto &root_graph = GetRootGraph();
+  GE_CHECK_NOTNULL(root_graph);
+  const auto &it = subgraph_instance_name_to_model_.find(root_graph->GetName());
+  GeModelPtr ge_model;
+  if (it == subgraph_instance_name_to_model_.cend()) {
+    GELOGD("submodel root model not found, root_graph name = %s", root_graph->GetName().c_str());
+    ge_model = MakeShared<GeModel>();
+    GE_CHECK_NOTNULL(ge_model);
+    ge_model->SetGraph(root_graph);
+    (void)subgraph_instance_name_to_model_.emplace(root_graph->GetName(), ge_model);
+  } else {
+    GE_CHECK_NOTNULL(it->second);
+    ge_model = it->second;
+  }
+  const auto attr_name = is_redundant ? ATTR_NAME_REDUNDANT_DEPLOY_DEVICE_ID : ATTR_NAME_DEPLOY_DEVICE_ID;
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(*ge_model, attr_name, logic_device_id),
+                         FAILED,
+                         "Failed to set attribute: %s", attr_name.c_str());
+  GELOGI("Model[%s] set logical device = %s, redundant flag = %d.",
+         GetModelName().c_str(), logic_device_id.c_str(), static_cast<int32_t>(is_redundant));
+  return SUCCESS;
+}
+
+const uint8_t *GeRootModel::GetOpSoStoreData() const { return op_so_store_.Data(); }
+
+size_t GeRootModel::GetOpStoreDataSize() const { return op_so_store_.DataSize(); }
+
+bool GeRootModel::GetSoInOmFlag() const { return so_in_om_; }
+
+SoInOmInfo GeRootModel::GetSoInOmInfo() const { return so_info_; }
+
+bool GeRootModel::LoadSoBinData(const uint8_t *const data, const size_t len) {
+  return op_so_store_.Load(data, len);
+}
+
+std::vector<OpSoBinPtr> GeRootModel::GetAllSoBin() const {
+  return op_so_store_.GetSoBin();
+}
+
+void GeRootModel::SetSoInOmInfo(const SoInOmInfo &so_info) {
+  so_info_ = so_info;
+  return;
+}
+
+bool GeRootModel::CheckAndSetNeedSoInOM() {
+  const ComputeGraphPtr &comp_graph = GetRootGraph();
+  GE_ASSERT_NOTNULL(comp_graph);
+  bool is_dynamic_shape = false;
+  (void)AttrUtils::GetBool(comp_graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, is_dynamic_shape);
+  is_dynamic_shape = (is_dynamic_shape || (comp_graph->GetGraphUnknownFlag()));
+  if (is_dynamic_shape) {
+    so_in_om_ = true;
+    return true;
+  }
+
+  bool stc_to_dyn_soft_sync = false;
+  for (const auto &node : comp_graph->GetAllNodes()) {
+    const auto tiling_info =
+        node->GetOpDesc()->GetExtAttr<std::shared_ptr<optiling::utils::OpRunInfo>>(ge::ATTR_NAME_OP_RUN_INFO);
+    const auto atomic_tiling_info =
+        node->GetOpDesc()->GetExtAttr<std::shared_ptr<optiling::utils::OpRunInfo>>(ge::ATTR_NAME_ATOMIC_OP_RUN_INFO);
+    if ((tiling_info != nullptr) || (atomic_tiling_info != nullptr)) {
+      so_in_om_ = true;
+      return true;
+    }
+    (void)ge::AttrUtils::GetBool(node->GetOpDesc(), "_static_to_dynamic_softsync_op", stc_to_dyn_soft_sync);
+    if (stc_to_dyn_soft_sync) {
+      so_in_om_ = true;
+      return true;
+    }
+  }
+  return so_in_om_;
+}
+
+bool GeRootModel::IsNeedMallocFixedFeatureMem() const {
+  bool is_unknown_shape = false;
+  (void) CheckIsUnknownShape(is_unknown_shape);
+  // 动态shape静态子图, 在init图中申请
+  if (is_unknown_shape) {
+    return false;
+  }
+  std::string is_refreshable;
+  (void)GetContext().GetOption(OPTION_FEATURE_BASE_REFRESHABLE, is_refreshable);
+  static const std::string kEnabled = "1";
+  // 如果用户没有设置feature base可刷新，则用户不能设置fix地址，ge也不需要申请fix内存
+  if (is_refreshable != kEnabled) {
+    GELOGI("feature base is not refreshable, return false");
+    return false;
+  }
+  return true;
+}
+
+/*
+ * 如果用户设置了feature base可刷新，并且配置了正常的fix地址，Ge不再申请fix地址，need refresh为false。
+ * 如果用户设置了feature base可刷新，没有配置fix地址，Ge需要兜底申请fix内存，need refresh为false。
+ * 如果用户设置了feature base可刷新，并且配置了fix地址为nullptr，并且size也设置为0，Ge也不申请fix地址，并设置need refresh为true。
+ * 如果用户没有设置feature base可刷新，则用户不能设置fix地址，ge也不需要申请fix内存，need refresha为false.
+ */
+bool GeRootModel::IsNeedMallocFixedFeatureMemByType(const rtMemType_t rt_mem_type) const {
+  const auto fixed_mem_iter = fixed_feature_mems_.find(rt_mem_type);
+  // 没有配置fix地址, Ge需要兜底申请fix内存
+  if (fixed_mem_iter == fixed_feature_mems_.end()) {
+    GELOGI("fixed_feature_memory base is not set by user, return true, memory type: %s",
+           MemTypeUtils::ToString(rt_mem_type).c_str());
+    return true;
+  }
+  // 配置了正常的fix地址，Ge不再申请fix地址
+  if (fixed_mem_iter->second.addr != nullptr) {
+    GELOGI("fixed_feature_memory base[%p], return false, memory type: %s",
+           fixed_mem_iter->second.addr, MemTypeUtils::ToString(rt_mem_type).c_str());
+    return false;
+  }
+  // 配置了fix地址为nullptr，Ge也不申请fix地址
+  if (fixed_mem_iter->second.user_alloc && (fixed_mem_iter->second.addr == nullptr)) {
+    GELOGI("user set fixed_feature_memory base nullptr, return false, memory type: %s",
+           MemTypeUtils::ToString(rt_mem_type).c_str());
+    return false;
+  }
+  GELOGI("fixed_feature_memory info: addr:%p, size:%zu, ge_alloc:%d, user_alloc:%d, memory type: %s, return false",
+         fixed_mem_iter->second.addr, fixed_mem_iter->second.size, fixed_mem_iter->second.ge_alloc,
+         fixed_mem_iter->second.user_alloc, MemTypeUtils::ToString(rt_mem_type).c_str());
+  return false;
+}
+
+Status GeRootModel::GetSummaryFeatureMemory(std::vector<FeatureMemoryPtr> &all_feature_memory,
+                                            size_t &hbm_fixed_feature_mem) {
+  if (all_feature_memory_init_flag_) {
+    all_feature_memory = all_feature_memory_;
+    return SUCCESS;
+  }
+  hbm_fixed_feature_mem = 0U;
+  for (const auto &name_to_model : GetSubgraphInstanceNameToModel()) {
+    const auto &ge_model_temp = name_to_model.second;
+    std::vector<std::vector<int64_t>> sub_mem_infos;
+    (void)AttrUtils::GetListListInt(ge_model_temp, ATTR_MODEL_SUB_MEMORY_INFO, sub_mem_infos);
+    size_t fixed_mem_size = 0UL;
+    for (size_t index = 0UL; index < sub_mem_infos.size(); ++index) {
+      const auto &sub_memory_info = sub_mem_infos[index];
+      // 0U: memory_type, 1U:logic_memory_base, 2U:memory_size, 3U:is_fixed_addr_prior
+      bool is_fixed_addr_prior = (sub_memory_info.size() > 3U) && (sub_memory_info[3U] != 0UL);
+      // 2U:memory_size, is_fixed_addr_prior is true set memory size to fixed size
+      fixed_mem_size += (is_fixed_addr_prior ? sub_memory_info[2U] : 0UL);
+    }
+    if (fixed_mem_size > hbm_fixed_feature_mem) {
+      hbm_fixed_feature_mem = fixed_mem_size;
+    }
+    GELOGI("model_name:%s hbm fixed_feature_memory size:%zu, hbm max size:%zu.",
+           ge_model_temp->GetName().c_str(), fixed_mem_size, hbm_fixed_feature_mem);
+    sub_mem_infos.clear();
+  }
+  if (hbm_fixed_feature_mem > 0U) {
+    auto feature_memory = FeatureMemory::Builder::Build(MemoryType::MEMORY_TYPE_DEFAULT,
+                                                        hbm_fixed_feature_mem, {true});
+    GE_ASSERT_NOTNULL(feature_memory);
+    all_feature_memory_.emplace_back(std::move(feature_memory));
+  }
+
+  size_t p2p_fixed_size = 0U;
+  GE_ASSERT_SUCCESS(GetP2pFixedFeatureMemorySize(this, p2p_fixed_size));
+  if (p2p_fixed_size > 0U) {
+    auto p2p_feature_memory = FeatureMemory::Builder::Build(MemoryType::MEMORY_TYPE_P2P,
+                                                            p2p_fixed_size, {true});
+    GE_ASSERT_NOTNULL(p2p_feature_memory);
+    all_feature_memory_.emplace_back(std::move(p2p_feature_memory));
+  }
+  all_feature_memory = all_feature_memory_;
+  all_feature_memory_init_flag_ = true;
+  return SUCCESS;
+}
+
+HostResourceCenterPtr GeRootModel::GetHostResourceCenterPtr() const {
+  return host_resource_center_;
+}
+}  // namespace ge

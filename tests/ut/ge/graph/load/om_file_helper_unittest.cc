@@ -1,0 +1,139 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include <gtest/gtest.h>
+#include "macro_utils/dt_public_scope.h"
+#include "framework/common/helper/om_file_helper.h"
+#include "common/helper/file_saver.h"
+#include "common/math/math_util.h"
+#include "framework/common/debug/ge_log.h"
+#include "framework/common/debug/log.h"
+#include "framework/common/ge_inner_error_codes.h"
+#include "framework/common/util.h"
+#include "graph/def_types.h"
+#include "macro_utils/dt_public_unscope.h"
+
+#include "proto/task.pb.h"
+
+using namespace std;
+
+namespace ge {
+class UtestOmFileHelper : public testing::Test {
+ protected:
+  void SetUp() override {}
+
+  void TearDown() override {}
+};
+
+TEST_F(UtestOmFileHelper, Normal)
+{
+  OmFileLoadHelper loader;
+  OmFileSaveHelper saver;
+}
+
+TEST_F(UtestOmFileHelper, LoadInit)
+{
+  OmFileLoadHelper loader;
+  ModelData md;
+  EXPECT_EQ(loader.Init(md), PARAM_INVALID);
+  ModelFileHeader header;
+  md.model_data = &header;
+  md.model_len = sizeof(ModelFileHeader) + sizeof(ModelPartitionTable) + 10;
+  header.length = md.model_len - sizeof(ModelFileHeader);
+  header.magic = MODEL_FILE_MAGIC_NUM;
+  EXPECT_EQ(loader.Init(md), ACL_ERROR_GE_PARAM_INVALID);
+}
+
+TEST_F(UtestOmFileHelper, GetModelPartition)
+{
+  OmFileLoadHelper loader;
+  loader.is_inited_ = true;
+  ModelPartitionType type = ModelPartitionType::MODEL_DEF;
+  ModelPartition partition;
+  size_t model_index = 10;
+  EXPECT_EQ(loader.GetModelPartition(type, partition, model_index), PARAM_INVALID);
+  loader.is_inited_ = false;
+  EXPECT_EQ(loader.GetModelPartition(type, partition, model_index), PARAM_INVALID);
+  loader.is_inited_ = true;
+  model_index = 0;
+  type = TASK_INFO;
+  ASSERT_TRUE(loader.model_contexts_.empty());
+  EXPECT_EQ(loader.GetModelPartition(type, partition, model_index), PARAM_INVALID);
+  ASSERT_TRUE(loader.model_contexts_.empty());
+
+  loader.model_contexts_.emplace_back(OmFileContext{});
+  EXPECT_EQ(loader.GetModelPartition(CUST_AICPU_KERNELS, partition, model_index), SUCCESS);
+}
+
+TEST_F(UtestOmFileHelper, GetModelPartitionNoIndex)
+{
+  OmFileLoadHelper loader;
+  ModelPartitionType type = ModelPartitionType::MODEL_DEF;
+  ModelPartition partition;
+  loader.is_inited_ = false;
+  EXPECT_EQ(loader.GetModelPartition(type, partition), PARAM_INVALID);
+  loader.is_inited_ = true;
+  type = TASK_INFO;
+  ASSERT_TRUE(loader.model_contexts_.empty());
+  EXPECT_EQ(loader.GetModelPartition(type, partition, 0U), PARAM_INVALID);
+  ASSERT_TRUE(loader.model_contexts_.empty());
+}
+
+TEST_F(UtestOmFileHelper, LoadModelPartitionTable)
+{
+  OmFileLoadHelper loader;
+  uint8_t* model_data = nullptr;
+  uint64_t model_data_size = 0;
+  size_t mem_offset = 0U;
+  EXPECT_EQ(loader.LoadModelPartitionTable(model_data, model_data_size, 0U, mem_offset, nullptr), ACL_ERROR_GE_EXEC_MODEL_ADDR_INVALID);
+}
+
+TEST_F(UtestOmFileHelper, LoadModelPartitionTableWithNum)
+{
+  OmFileLoadHelper loader;
+  uint8_t* model_data = nullptr;
+  uint64_t model_data_size = 0;
+  uint32_t model_num = 0;
+  EXPECT_EQ(loader.LoadModelPartitionTable(model_data, model_data_size, model_num, nullptr), PARAM_INVALID);
+}
+
+TEST_F(UtestOmFileHelper, SaverGetPartitionTable)
+{
+  OmFileSaveHelper saver;
+  OmFileContext oc;
+  oc.partition_datas_.push_back(ModelPartition());
+  saver.model_contexts_.push_back(oc);
+  size_t cur_ctx_index = 0;
+  EXPECT_NE(saver.GetPartitionTable(cur_ctx_index), nullptr);
+}
+
+TEST_F(UtestOmFileHelper, SaveModel)
+{
+  OmFileSaveHelper saver;
+  OmFileContext oc;
+  oc.model_data_len_ = 1024;
+  saver.model_contexts_.push_back(oc);
+  const char_t *const output_file = "root.model";
+  ModelBufferData model;
+  const bool is_offline = true;
+  EXPECT_NE(saver.SaveModel(output_file, model, is_offline), SUCCESS);
+}
+
+TEST_F(UtestOmFileHelper, AddPartition)
+{
+  OmFileSaveHelper saver;
+  ModelPartition partition;
+  EXPECT_EQ(saver.AddPartition(partition), SUCCESS);
+  ASSERT_FALSE(saver.model_contexts_.empty());
+  saver.model_contexts_[0U].model_data_len_ = 4000000000U;
+  partition.size = 2000000000U;
+  EXPECT_EQ(saver.AddPartition(partition), SUCCESS);
+}
+
+}  // namespace ge

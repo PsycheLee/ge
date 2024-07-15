@@ -1,0 +1,261 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "common/config/configurations.h"
+#include "common/config/json_parser.h"
+#include "common/debug/log.h"
+#include "common/config/config_parser.h"
+#include "common/config/rank_table_file_parser.h"
+#include "common/utils/deploy_location.h"
+#include "common/utils/process_utils.h"
+#include "common/checker.h"
+#include "graph/ge_context.h"
+#include "utils/file_utils.h"
+
+namespace ge {
+namespace {
+const char_t *const kConfigFileName = "/resource.json";
+const char_t *const kHelperResConfig = "HELPER_RES_CONFIG";
+const char_t *const kHelperResFilePath = "HELPER_RES_FILE_PATH";
+const char_t *const kResourceConfigPath = "RESOURCE_CONFIG_PATH";
+const char_t *const kHomeEnvName = "HOME";
+constexpr size_t kMaxConfigSize = 10 * 1024U;
+constexpr size_t kMaxPathLen = 1024UL;
+}  // namespace
+
+Configurations &Configurations::GetInstance() {
+  static Configurations instance;
+  return instance;
+}
+
+void Configurations::Finalize() {
+  information_ = {};
+  config_file_ = "";
+  rank_table_file_ = "";
+  GELOGI("Finalize success, remote node size = %zu", information_.remote_node_config_list.size());
+}
+
+Status Configurations::GetConfigDir(std::string &config_dir) {
+  char_t file_path[kMaxPathLen]{};
+  const int32_t ret = mmGetEnv(kHelperResFilePath, file_path, kMaxPathLen);
+  if (ret == EN_OK) {
+    const std::string real_path = RealPath(file_path);
+    if (real_path.empty()) {
+      GELOGE(ACL_ERROR_GE_PARAM_INVALID, "The path[%s] of env[%s] is invalid", file_path, kHelperResFilePath);
+      return ACL_ERROR_GE_PARAM_INVALID;
+    }
+    if (ProcessUtils::IsValidPath(real_path) != SUCCESS) {
+      GELOGE(ACL_ERROR_GE_PARAM_INVALID, "env %s config value[%s] real path[%s] is invalid", kHelperResFilePath,
+             file_path, real_path.c_str());
+      return ACL_ERROR_GE_PARAM_INVALID;
+    }
+    config_dir = real_path;
+    GEEVENT("Get config dir[%s] success from env[%s]", config_dir.c_str(), kHelperResFilePath);
+    return SUCCESS;
+  }
+  // read env ASCEND_LATEST_INSTALL_PATH
+  std::string base_dir = GetBaseDirByEnv();
+  GE_CHK_BOOL_RET_STATUS(!base_dir.empty(),
+                         ACL_ERROR_GE_PARAM_INVALID,
+                         "Env HELPER_RES_FILE_PATH and ASCEND_LATEST_INSTALL_PATH don't exist.");
+  config_dir = base_dir + "/conf";
+  return SUCCESS;
+}
+
+Status Configurations::GetWorkingDir(std::string &working_dir) const {
+  if (!information_.node_config.deploy_res_path.empty()) {
+    working_dir = information_.node_config.deploy_res_path;
+    GELOGI("Get working dir success, path = %s", working_dir.c_str());
+    return SUCCESS;
+  }
+
+  if (DeployLocation::IsNpu()) {
+    working_dir = GetBaseDirByEnv();
+    if (working_dir.empty()) {
+      working_dir = "/usr/local/Ascend/latest";
+      GELOGI("Use default working dir, path = %s", working_dir.c_str());
+    }
+  } else {
+    std::string ascend_work_path;
+    GE_ASSERT_SUCCESS(GetAscendWorkPath(ascend_work_path));
+    if (!ascend_work_path.empty()) {
+      working_dir = ascend_work_path;
+    } else {
+      working_dir = GetHostDirByEnv();
+    }
+    GE_CHK_BOOL_RET_STATUS(!working_dir.empty(), ACL_ERROR_GE_PARAM_INVALID, "Env HOME don't exist.");
+  }
+  GELOGI("Get working dir success, path = %s", working_dir.c_str());
+  return SUCCESS;
+}
+
+std::string Configurations::GetDeployResDir() {
+  return information_.working_dir + "/runtime/deploy_res/";
+}
+
+std::string Configurations::GetBaseDirByEnv() {
+  char_t install_path[MMPA_MAX_PATH]{};
+  const char_t *kConfigInstallPathEnv = "ASCEND_LATEST_INSTALL_PATH";
+  if (mmGetEnv(kConfigInstallPathEnv, install_path, sizeof(install_path)) != EN_OK) {
+    return "";
+  }
+  const std::string real_path = RealPath(install_path);
+  if (real_path.empty()) {
+    GELOGW("The path[%s] of env[%s] is invalid", install_path, kConfigInstallPathEnv);
+    return "";
+  }
+  if (ProcessUtils::IsValidPath(real_path) != SUCCESS) {
+    GELOGW("env %s config value[%s] real path[%s] is invalid", kConfigInstallPathEnv, install_path, real_path.c_str());
+    return "";
+  }
+  GELOGI("Get base dir success from env[%s], path = %s, realpath=%s", kConfigInstallPathEnv, install_path,
+         real_path.c_str());
+  return real_path;
+}
+
+std::string Configurations::GetHostDirByEnv() {
+  char_t res_path[MMPA_MAX_PATH]{};
+  if (mmGetEnv(kHomeEnvName, res_path, sizeof(res_path)) != EN_OK) {
+    return "";
+  }
+  const std::string real_path = RealPath(res_path);
+  if (real_path.empty()) {
+    GELOGW("The path[%s] of env[%s] is invalid", res_path, kHomeEnvName);
+    return "";
+  }
+  if (ProcessUtils::IsValidPath(real_path) != SUCCESS) {
+    GELOGW("env %s config value[%s] real path[%s] is invalid", kHomeEnvName, res_path, real_path.c_str());
+    return "";
+  }
+  GELOGI("Get host dir success from env[%s], path = %s", kHomeEnvName, real_path.c_str());
+  return real_path;
+}
+
+Status Configurations::Initialize() {
+  std::string file_path;
+  GE_CHK_STATUS_RET_NOLOG(GetConfigDir(file_path));
+  config_file_ = file_path + kConfigFileName;
+  return SUCCESS;
+}
+
+Status Configurations::ParseHostInfo() {
+  auto res_config = new (std::nothrow) char_t[kMaxConfigSize];
+  GE_CHECK_NOTNULL(res_config);
+  GE_MAKE_GUARD(res_config, [res_config]() {
+    (void) memset_s(res_config, kMaxConfigSize, 0, kMaxConfigSize);
+    delete[] res_config;
+  });
+  if (mmGetEnv(kHelperResConfig, res_config, kMaxConfigSize) != EN_OK) {
+    GELOGI("Parse config from file[%s].", config_file_.c_str());
+    GE_CHK_STATUS_RET_NOLOG(JsonParser::ParseHostInfoFromConfigFile(config_file_, information_));
+  } else {
+    GELOGI("Parse config from env[%s].", kHelperResConfig);
+    GE_CHK_STATUS_RET_NOLOG(JsonParser::ParseHostInfoFromResConfig(res_config, information_));
+  }
+  return SUCCESS;
+}
+
+Status Configurations::InitHostInformation() {
+  if (IsServer()) {
+    return InitInformation();
+  }
+
+  if (IsExistRankTable()) {
+    return InitWorkerInformation();
+  }
+  GE_CHK_STATUS_RET_NOLOG(Initialize());
+  GE_CHK_STATUS_RET_NOLOG(ParseHostInfo());
+  GE_CHK_STATUS_RET_NOLOG(GetWorkingDir(information_.working_dir));
+  return SUCCESS;
+}
+
+Status Configurations::InitDeviceInformation() {
+  if (IsServer()) {
+    return InitInformation();
+  }
+  if (IsExistRankTable()) {
+    return InitWorkerInformation();
+  }
+  GE_CHK_STATUS_RET_NOLOG(Initialize());
+  GE_CHK_STATUS_RET_NOLOG(JsonParser::ParseDeviceConfigFromConfigFile(config_file_, information_.node_config));
+  information_.node_config.is_local = true;
+  GE_CHK_STATUS_RET_NOLOG(GetWorkingDir(information_.working_dir));
+  return SUCCESS;
+}
+
+Status Configurations::GetToken(const NodeConfig &config, std::string &token) const {
+  auto res_config = new (std::nothrow) char_t[kMaxConfigSize];
+  GE_CHECK_NOTNULL(res_config);
+  GE_MAKE_GUARD(res_config, [res_config]() {
+    (void) memset_s(res_config, kMaxConfigSize, 0, kMaxConfigSize);
+    delete[] res_config;
+  });
+  if (mmGetEnv(kHelperResConfig, res_config, kMaxConfigSize) != EN_OK) {
+    GE_CHK_STATUS_RET_NOLOG(JsonParser::ParseTokenFromConfigFile(config_file_, config, token));
+  } else {
+    GE_CHK_STATUS_RET_NOLOG(JsonParser::ParseTokenFromResConfig(res_config, config, token));
+  }
+  return SUCCESS;
+}
+
+std::vector<NodeConfig> Configurations::GetAllNodeConfigs() const {
+  std::vector<NodeConfig> configs {information_.node_config};
+  configs.insert(configs.cend(),
+                 information_.remote_node_config_list.cbegin(),
+                 information_.remote_node_config_list.cend());
+  std::sort(configs.begin(), configs.end(),
+            [](const NodeConfig &lhs, const NodeConfig &rhs) -> bool {
+              return (lhs.node_id < rhs.node_id);
+            });
+  return configs;
+}
+
+const std::vector<NodeConfig> &Configurations::GetRemoteNodeConfigs() const {
+  return information_.remote_node_config_list;
+}
+
+Status Configurations::GetResourceConfigPath(std::string &config_dir) const {
+  char_t file_path[kMaxPathLen]{};
+  const int32_t ret = mmGetEnv(kResourceConfigPath, file_path, kMaxPathLen);
+  GE_CHK_BOOL_RET_STATUS(ret == EN_OK, ACL_ERROR_GE_PARAM_INVALID, "Env RESOURCE_CONFIG_PATH doesn't exist.");
+  const std::string real_path = RealPath(file_path);
+  GE_CHK_BOOL_RET_STATUS(!real_path.empty(),
+                         ACL_ERROR_GE_PARAM_INVALID,
+                         "The path[%s] of env[%s] is invalid", file_path, kResourceConfigPath);
+  config_dir = file_path;
+  GEEVENT("Get config dir[%s] success from env[%s]", file_path, kResourceConfigPath);
+  return SUCCESS;
+}
+
+Status Configurations::InitInformation() {
+  std::string file_path;
+  GE_CHK_STATUS_RET_NOLOG(GetResourceConfigPath(file_path));
+  GE_CHK_STATUS_RET_NOLOG(ConfigParser::ParseServerInfo(file_path, information_));
+  GE_CHK_STATUS_RET_NOLOG(GetWorkingDir(information_.working_dir));
+  return SUCCESS;
+}
+
+Status Configurations::InitWorkerInformation() {
+  GE_CHK_STATUS_RET_NOLOG(RankTableFileParser::ParseWorkerInfo(rank_table_file_, information_));
+  GE_CHK_STATUS_RET_NOLOG(GetWorkingDir(information_.working_dir));
+  return SUCCESS;
+}
+
+const NodeConfig &Configurations::GetLocalNode() const {
+  return information_.node_config;
+}
+
+bool Configurations::IsServer() const {
+  return std::getenv(kResourceConfigPath) != nullptr;
+}
+
+bool Configurations::IsExistRankTable() {
+  return GetContext().GetOption(OPTION_EXEC_RANK_TABLE_FILE, rank_table_file_) == GRAPH_SUCCESS ;
+}
+}  // namespace ge

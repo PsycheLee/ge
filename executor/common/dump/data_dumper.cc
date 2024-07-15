@@ -1,0 +1,1107 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "common/dump/data_dumper.h"
+
+#include <cstdlib>
+#include <nlohmann/json.hpp>
+
+#include "framework/common/types.h"
+#include "common/plugin/datatype_util.h"
+#include "common/sgt_slice_type.h"
+#include "framework/common/util.h"
+#include "graph/debug/ge_attr_define.h"
+#include "graph/load/model_manager/model_utils.h"
+#include "graph/utils/tensor_utils.h"
+#include "exec_runtime/runtime_tensor_desc.h"
+
+namespace {
+constexpr uint32_t kAicpuLoadFlag = 1U;
+constexpr uint32_t kAicpuUnloadFlag = 0U;
+constexpr uint64_t kOpDebugSize = 2048U;
+constexpr uint64_t kOpDebugShape = 2048U;
+constexpr uint64_t kDumpL1FusionOpMByteSize = 2097152U;  // 2 * 1024 * 1024
+constexpr int8_t kDecimalFormat = 10;
+constexpr uint32_t kAddrLength = static_cast<uint32_t>(sizeof(void *));
+constexpr ge::char_t const *kDumpOutput = "output";
+constexpr ge::char_t const *kDumpInput = "input";
+constexpr ge::char_t const *kDumpAll = "all";
+constexpr ge::char_t const *kDumpDataDefaultValue = "stats";
+
+// parse for format like nodename:input:index
+bool ParseNameIndex(const std::string &node_name_index, std::string &node_name, std::string &input_or_output,
+                    size_t &index) {
+  auto sep = node_name_index.rfind(':');
+  if (sep == std::string::npos) {
+    return false;
+  }
+  const auto &index_str = node_name_index.substr(sep + 1U);
+  index = static_cast<size_t>(std::strtol(index_str.c_str(), nullptr, kDecimalFormat));
+  const auto node_name_without_index = node_name_index.substr(0U, sep);
+  sep = node_name_without_index.rfind(':');
+  if (sep == std::string::npos) {
+    return false;
+  }
+  node_name = node_name_without_index.substr(0U, sep);
+  input_or_output = node_name_without_index.substr(sep + 1U);
+  return !((input_or_output != kDumpInput) && (input_or_output != kDumpOutput));
+}
+
+static bool IsTensorDescWithSkipDumpAddrType(const bool has_mem_type_attr, const std::vector<int64_t> &v_memory_type,
+                                             const size_t i) {
+  return has_mem_type_attr && (v_memory_type[i] == static_cast<int64_t>(RT_MEMORY_L1));
+}
+
+int64_t GetShapeSizeByJsonInfo(const nlohmann::json &json, uint32_t thread_id, size_t tensor_idx) {
+  if (json.size() == 0U || json.size() <= thread_id) {
+    return 0;
+  }
+  const auto non_tail = json[static_cast<size_t>(thread_id)];
+  if (non_tail.size() <= tensor_idx) {
+    return 0;
+  }
+  const auto tensor_info = non_tail[tensor_idx];
+  if (tensor_info.size() == 0U) {
+    return 0;
+  }
+  int64_t shape = 1;
+  for (size_t i = 0U; i < tensor_info.size(); ++i) {
+    const int64_t lower_val = tensor_info[i].find("lower").value().get<int64_t>();
+    const int64_t higher_val = tensor_info[i].find("higher").value().get<int64_t>();
+    shape *= (higher_val - lower_val);
+  }
+  return shape;
+}
+}  // namespace
+
+namespace ge {
+DataDumper::~DataDumper() noexcept {
+  GE_FREE_RT_LOG(dev_mem_load_);
+  GE_FREE_RT_LOG(dev_mem_unload_);
+  GE_FREE_RT_LOG(dev_mem_unload_for_model_);
+}
+
+void DataDumper::SetLoopAddr(const uintptr_t global_step, const uintptr_t loop_per_iter, const uintptr_t loop_cond) {
+  global_step_ = global_step;
+  loop_per_iter_ = loop_per_iter;
+  loop_cond_ = loop_cond;
+}
+
+void DataDumper::SaveDumpInput(const std::shared_ptr<Node> &node) {
+  if (node != nullptr) {
+    const auto &input_op_desc = node->GetOpDesc();
+    if (input_op_desc == nullptr) {
+      GELOGE(PARAM_INVALID, "[Get][OpDesc] input op desc is null.");
+      return;
+    }
+
+    for (const auto &out_data_anchor : node->GetAllOutDataAnchors()) {
+      for (const auto &dst_in_data_anchor : out_data_anchor->GetPeerInDataAnchors()) {
+        const ge::NodePtr dst_node = dst_in_data_anchor->GetOwnerNode();
+        const auto &op_desc = dst_node->GetOpDesc();
+        if (op_desc == nullptr) {
+          GELOGE(PARAM_INVALID, "[Get][OpDesc] input op desc is null.");
+          return;
+        }
+
+        (void)input_map_.insert({op_desc->GetName(),
+                                {input_op_desc, dst_in_data_anchor->GetIdx(), out_data_anchor->GetIdx()}});
+      }
+    }
+  }
+}
+
+void DataDumper::SaveEndGraphId(const uint32_t task_id, const uint32_t stream_id) {
+  end_graph_task_id_ = task_id;
+  end_graph_stream_id_ = stream_id;
+}
+
+void DataDumper::SaveOpDebugId(const uint32_t task_id, const uint32_t stream_id, const void *const op_debug_addr,
+                               const bool is_op_debug) {
+  // device侧的task_id只有16位，host侧有32位，为了保证device侧能够正确匹配，屏蔽掉高16位的数据。
+  op_debug_task_id_ = (task_id & UINT16_MAX);
+  op_debug_stream_id_ = stream_id;
+  op_debug_addr_ = op_debug_addr;
+  is_op_debug_ = is_op_debug;
+}
+
+void DataDumper::SetWorkSpaceAddr(const std::shared_ptr<OpDesc> &op_desc,
+                                  std::vector<std::pair<uintptr_t, int64_t>> &space_addr) {
+  for (size_t i = 0U; i < op_list_.size(); ++i) {
+    if (op_list_[i].op->GetId() == op_desc->GetId()) {
+      for (size_t j = 0U; j < space_addr.size(); ++j) {
+        GELOGI("workspace_info addr is: %lu. %lu", space_addr[j].first, space_addr.size());
+        op_list_[i].space_addr.emplace_back(space_addr[j].first);
+      }
+      break;
+    }
+  }
+}
+
+void DataDumper::SaveDumpTask(const OpDescInfoId &id, const std::shared_ptr<OpDesc> &op_desc, const uintptr_t args,
+                              const FirstLevelAddressInfo &first_level_address_info,
+                              const std::map<uint64_t, uint64_t> &cust_to_relevant_offset) {
+  if (op_desc == nullptr) {
+    GELOGE(PARAM_INVALID, "[Check][Param] Opdesc is nullptr");
+    return;
+  }
+
+  uint32_t context_id = 0U;
+  (void)AttrUtils::GetInt(op_desc, "current_context_id", context_id);
+  GELOGI("Save dump task %s, task id: %u, stream id: %u, context id: %u, thread id: %u.",
+         op_desc->GetName().c_str(), id.task_id, id.stream_id, context_id, id.thread_id);
+  op_list_.push_back({id.task_id, id.stream_id, context_id, id.thread_id, op_desc, args, true, 0, 0, {}, 0,
+                      first_level_address_info.address_type, first_level_address_info.address, {},
+                      cust_to_relevant_offset});
+
+  for (auto iter = input_map_.equal_range(op_desc->GetName()); iter.first != iter.second; ++iter.first) {
+    InnerInputMapping &inner_input_mapping = iter.first->second;
+    auto &data_op = inner_input_mapping.data_op;
+    if (data_op == nullptr) {
+      GELOGE(PARAM_INVALID, "[Check][Param] data_op is null.");
+      return;
+    }
+
+    const auto input_tensor = op_desc->GetInputDescPtr(static_cast<uint32_t>(inner_input_mapping.input_anchor_index));
+    if (input_tensor == nullptr) {
+      GELOGE(PARAM_INVALID, "[Get][InputDescPtr] input_tensor in op:%s is null, index:%d, size:%zu.",
+             op_desc->GetName().c_str(), inner_input_mapping.input_anchor_index, op_desc->GetInputsSize());
+      return;
+    }
+
+    int64_t data_size = 0;
+    if (AttrUtils::GetInt(input_tensor, ATTR_NAME_INPUT_ORIGIN_SIZE, data_size)) {
+      GELOGI("Get aipp data size according to attr is %ld", data_size);
+    } else {
+      if (TensorUtils::GetTensorSizeInBytes(*input_tensor, data_size) != SUCCESS) {
+        GELOGE(PARAM_INVALID, "[Get][InputSize] failed in %s, index:%u",
+               op_desc->GetName().c_str(), inner_input_mapping.input_anchor_index);
+        return;
+      }
+    }
+
+    GELOGI("Save input dump task %s, id: %u,stream id :%u,data size :%ld", data_op->GetName().c_str(), id.task_id,
+           id.stream_id, data_size);
+    op_list_.push_back({id.task_id, id.stream_id, 0U, id.thread_id, data_op, args, false,
+                        inner_input_mapping.input_anchor_index, inner_input_mapping.output_anchor_index,
+                        input_tensor->GetShape().GetDims(), data_size,
+                        first_level_address_info.address_type, first_level_address_info.address, {}, {}});
+  }
+}
+
+static void SetOpMappingLoopAddr(const uintptr_t step_id, const uintptr_t loop_per_iter, const uintptr_t loop_cond,
+                                 toolkit::aicpu::dump::OpMappingInfo &op_mapping_info) {
+  if (step_id != 0U) {
+    GELOGI("step_id exists.");
+    op_mapping_info.set_step_id_addr(static_cast<uint64_t>(step_id));
+  }
+
+  if (loop_per_iter != 0U) {
+    GELOGI("loop_per_iter exists.");
+    op_mapping_info.set_iterations_per_loop_addr(static_cast<uint64_t>(loop_per_iter));
+  }
+
+  if (loop_cond != 0U) {
+    GELOGI("loop_cond exists.");
+    op_mapping_info.set_loop_cond_addr(static_cast<uint64_t>(loop_cond));
+  }
+}
+
+Status DataDumper::GenerateOutput(toolkit::aicpu::dump::Output &output,
+                                  const OpDesc::Vistor<GeTensorDesc> &tensor_descs,
+                                  const uintptr_t addr, const size_t index, const uint64_t offset) {
+  output.set_data_type(DataTypeUtil::GetIrDataType(tensor_descs.at(index).GetDataType()));
+  output.set_format(static_cast<int32_t>(tensor_descs.at(index).GetFormat()));
+
+  for (const int64_t dim : tensor_descs.at(index).GetShape().GetDims()) {
+    output.mutable_shape()->add_dim(static_cast<uint64_t>(dim));
+  }
+  for (const int64_t dim : tensor_descs.at(index).GetOriginShape().GetDims()) {
+    output.mutable_origin_shape()->add_dim(static_cast<uint64_t>(dim));
+  }
+  int64_t output_size = 0;
+  if (TensorUtils::GetTensorSizeInBytes(tensor_descs.at(index), output_size) != SUCCESS) {
+    REPORT_CALL_ERROR("E19999", "Get tensor size fail");
+    GELOGE(PARAM_INVALID, "[Get][OutputSize] failed");
+    return PARAM_INVALID;
+  }
+  GELOGD("Get output size in dump is %ld.", output_size);
+  std::string origin_name;
+  bool no_tiling_mem_type = false;
+  int32_t origin_output_index = -1;
+  (void)AttrUtils::GetStr(&tensor_descs.at(index), ATTR_NAME_DATA_DUMP_ORIGIN_NAME, origin_name);
+  (void)AttrUtils::GetInt(&tensor_descs.at(index), ATTR_NAME_DATA_DUMP_ORIGIN_OUTPUT_INDEX, origin_output_index);
+  (void)AttrUtils::GetBool(&tensor_descs.at(index), ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, no_tiling_mem_type);
+  output.set_size(static_cast<uint64_t>(output_size));
+  output.set_original_name(origin_name);
+  output.set_original_output_index(origin_output_index);
+  output.set_original_output_format(static_cast<int32_t>(tensor_descs.at(index).GetOriginFormat()));
+  output.set_original_output_data_type(static_cast<int32_t>(tensor_descs.at(index).GetOriginDataType()));
+  output.set_address(static_cast<uint64_t>(addr));
+  output.set_offset(offset);
+  InnerRealAddressAndSize real_address_and_size;
+  real_address_and_size.address = static_cast<uint64_t>(addr);
+  real_address_and_size.size = (offset == 0U) ? static_cast<uint64_t>(output_size) : offset;
+  context_.output.emplace_back(real_address_and_size);
+  output.set_addr_type(no_tiling_mem_type ?
+      toolkit::aicpu::dump::AddressType::NOTILING_ADDR : toolkit::aicpu::dump::AddressType::TRADITIONAL_ADDR);
+  return SUCCESS;
+}
+
+Status DataDumper::DumpRefOutput(const DataDumper::InnerDumpInfo &inner_dump_info,
+                                 toolkit::aicpu::dump::Output &output,
+                                 const size_t i, const std::string &node_name_index) {
+  std::string dump_op_name;
+  std::string input_or_output;
+  size_t index;
+  // parser and find which node's input or output tensor desc is chosen for dump info
+  if (!ParseNameIndex(node_name_index, dump_op_name, input_or_output, index)) {
+    GELOGE(PARAM_INVALID, "[Check][Param] Op [%s] output desc[%zu] with invalid ATTR_DATA_DUMP_REF attr[%s].",
+           inner_dump_info.op->GetName().c_str(), i, node_name_index.c_str());
+    return PARAM_INVALID;
+  }
+  GE_CHECK_NOTNULL(compute_graph_);
+  const auto &replace_node = compute_graph_->FindNode(dump_op_name);
+  GE_RT_PARAM_INVALID_WITH_LOG_IF_TRUE(replace_node == nullptr,
+                                       "[Check][Param] Op [%s] output desc[%zu] with invalid ATTR_DATA_DUMP_REF "
+                                       "attr[%s], cannot find redirect node[%s].",
+                                       inner_dump_info.op->GetName().c_str(), i, node_name_index.c_str(),
+                                       dump_op_name.c_str());
+  const auto &replace_opdesc = replace_node->GetOpDesc();
+  GE_CHECK_NOTNULL(replace_opdesc);
+  const auto iter = ref_info_.find(replace_opdesc);
+  GE_RT_PARAM_INVALID_WITH_LOG_IF_TRUE(iter == ref_info_.end(),
+                                       "[Check][Param] Op [%s] output desc[%zu] cannot find "
+                                       "any saved redirect node[%s]'s info.",
+                                       inner_dump_info.op->GetName().c_str(), i, replace_opdesc->GetName().c_str());
+  GE_CHECK_NOTNULL(iter->second);
+  auto addr = PtrToValue(iter->second);
+  if (input_or_output == kDumpInput) {
+    const auto &replace_input_descs = replace_opdesc->GetAllInputsDesc();
+    addr += static_cast<size_t>(kAddrLength) * index;
+    GE_CHK_STATUS_RET(GenerateOutput(output, replace_input_descs, addr, index),
+                      "[Generate][Output] failed for %s, index:%zu", inner_dump_info.op->GetName().c_str(), index);
+  } else {
+    const auto &replace_output_descs = replace_opdesc->GetAllOutputsDesc();
+    const size_t replace_input_size = replace_opdesc->GetAllInputsDesc().size();
+    addr += static_cast<uint64_t>((index + replace_input_size) * static_cast<size_t>(kAddrLength));
+    GE_CHK_STATUS_RET(GenerateOutput(output, replace_output_descs, addr, index),
+                      "[Generate][Output] failed for %s, index:%zu", inner_dump_info.op->GetName().c_str(), index);
+  }
+  GELOGD("Op [%s] output desc[%zu] dump info is replaced by node[%s] [%s] tensor_desc [%zu]",
+         inner_dump_info.op->GetName().c_str(), i, dump_op_name.c_str(), input_or_output.c_str(), index);
+  return SUCCESS;
+}
+
+Status DataDumper::DumpOutputWithRawAddress(const InnerDumpInfo &inner_dump_info,
+                                            toolkit::aicpu::dump::Task &task) {
+  const auto &output_descs = inner_dump_info.op->GetAllOutputsDesc();
+  const size_t offset = inner_dump_info.op->GetAllInputsDesc().size();
+  GE_CHECK_GE(inner_dump_info.address.size(), offset + output_descs.size());
+  for (size_t i = 0U; i < output_descs.size(); ++i) {
+    toolkit::aicpu::dump::Output output;
+    const auto addr = inner_dump_info.address[offset + i];
+    GE_CHK_STATUS_RET(GenerateOutput(output, output_descs, addr, i), "[Generate][Output] failed for %s, index:%zu",
+                      inner_dump_info.op->GetName().c_str(), i);
+    output.set_addr_type(toolkit::aicpu::dump::AddressType::RAW_ADDR);
+    task.mutable_output()->Add(std::move(output));
+  }
+  return SUCCESS;
+}
+
+Status DataDumper::GetOffsetFromJson(const InnerDumpInfo &inner_dump_info, size_t tensor_idx, size_t input_size,
+                                     uint64_t &offset) const {
+  std::string ffts_str;
+  if (!ge::AttrUtils::GetStr(inner_dump_info.op, ffts::kAttrSgtJsonInfo, ffts_str) || ffts_str.empty()) {
+    return ge::FAILED;
+  }
+  GE_ASSERT_TRUE(nlohmann::json::accept(ffts_str));
+  nlohmann::json slice_info_json = nlohmann::json::parse(ffts_str);
+  GE_ASSERT_TRUE(!slice_info_json.is_null());
+  int64_t shape_size = -1;
+  if (input_size == 0U) {
+    const auto input_tensor_slice = slice_info_json.find("input_tensor_slice");
+    GE_ASSERT_TRUE(input_tensor_slice != slice_info_json.end());
+    shape_size = ge::GetSizeInBytes(GetShapeSizeByJsonInfo(input_tensor_slice.value(), inner_dump_info.thread_id,
+                                                           tensor_idx),
+                                    inner_dump_info.op->GetAllInputsDesc().at(tensor_idx).GetDataType());
+  } else {
+    const auto output_tensor_slice = slice_info_json.find("output_tensor_slice");
+    GE_ASSERT_TRUE(output_tensor_slice != slice_info_json.end());
+    shape_size = ge::GetSizeInBytes(GetShapeSizeByJsonInfo(output_tensor_slice.value(), inner_dump_info.thread_id,
+                                                           tensor_idx),
+                                    inner_dump_info.op->GetAllOutputsDesc().at(tensor_idx).GetDataType());
+  }
+  GE_ASSERT_TRUE(shape_size >= 0);
+  offset = static_cast<uint64_t>(shape_size);
+  return ge::SUCCESS;
+}
+
+uint64_t DataDumper::GetOffset(const InnerDumpInfo &inner_dump_info, const size_t i, const size_t input_size) const {
+  uint64_t offset = 0UL;
+  if (GetOffsetFromJson(inner_dump_info, i, input_size, offset) == ge::SUCCESS && offset != 0UL) {
+    return offset;
+  }
+
+  vector<uint64_t> task_addr_offset;
+  task_addr_offset = inner_dump_info.op->TryGetExtAttr("task_addr_offset", task_addr_offset);
+  if (!task_addr_offset.empty() && (i + input_size < task_addr_offset.size())) {
+    offset = task_addr_offset[i + input_size];
+  }
+
+  return offset;
+}
+
+Status DataDumper::DumpOutputWithTask(const InnerDumpInfo &inner_dump_info, toolkit::aicpu::dump::Task &task) {
+  const auto &output_descs = inner_dump_info.op->GetAllOutputsDesc();
+  const std::vector<void *> output_addrs = ModelUtils::GetOutputAddrs(*runtime_param_, inner_dump_info.op);
+  std::vector<int64_t> v_memory_type;
+  const bool has_mem_type_attr =
+          ge::AttrUtils::GetListInt(inner_dump_info.op, ATTR_NAME_OUTPUT_MEM_TYPE_LIST, v_memory_type);
+  GE_RT_PARAM_INVALID_WITH_LOG_IF_TRUE(has_mem_type_attr && (v_memory_type.size() != output_descs.size()),
+                                       "[Check][Param] DumpOutputWithTask[%s], output size[%zu], "
+                                       "output memory type size[%zu]", inner_dump_info.op->GetName().c_str(),
+                                       output_descs.size(), v_memory_type.size());
+
+  size_t no_need_dump_output_num = 0U;
+  for (size_t i = 0U; i < output_descs.size(); ++i) {
+    toolkit::aicpu::dump::Output output;
+    std::string node_name_index;
+    const auto &output_desc = output_descs.at(i);
+    int32_t calc_type = 0;
+    const bool has_calc_type = ge::AttrUtils::GetInt(output_desc, ATTR_NAME_MEMORY_SIZE_CALC_TYPE, calc_type);
+    if (has_calc_type && (calc_type == static_cast<int32_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY))) {
+      GELOGD("Node[%s] output[index:%zu] [name:%s] is an optional output, don't need to dump this output.",
+             inner_dump_info.op->GetName().c_str(), i, output_desc.GetName().c_str());
+      ++no_need_dump_output_num;
+      continue;
+    }
+
+    if ((output_descs.size() - no_need_dump_output_num) < output_addrs.size()) {
+      REPORT_INNER_ERROR("E19999", "The number of output does not match in op:%s(%s). The size[%zu] of output which is "
+                         "no need to dump should not greater than the size[%zu] of output descs minus the size[%zu] of "
+                         "output which is need to dump.", inner_dump_info.op->GetName().c_str(),
+                         inner_dump_info.op->GetType().c_str(), no_need_dump_output_num, output_descs.size(),
+                         output_addrs.size());
+      GELOGE(PARAM_INVALID, "[Check][Param] The number of output does not match in op:%s(%s). The size[%zu] of output "
+             "which is no need to dump should not greater than the size[%zu] of output descs minus the size[%zu] "
+             "of output which is need to dump.", inner_dump_info.op->GetName().c_str(),
+             inner_dump_info.op->GetType().c_str(), no_need_dump_output_num, output_descs.size(), output_addrs.size());
+      return PARAM_INVALID;
+    }
+
+    // check dump output tensor desc is redirected by attr ATTR_DATA_DUMP_REF
+    if (AttrUtils::GetStr(&output_desc, ATTR_DATA_DUMP_REF, node_name_index)) {
+      GE_CHK_STATUS_RET(DumpRefOutput(inner_dump_info, output, i, node_name_index), "[Dump][RefOutput] failed");
+      task.mutable_output()->Add(std::move(output));
+    } else {
+      if (IsTensorDescWithSkipDumpAddrType(has_mem_type_attr, v_memory_type, i)) {
+        GELOGI("[L1Fusion] DumpOutputWithTask[%s] output[%zu] is l1 addr.", inner_dump_info.op->GetName().c_str(), i);
+        int64_t output_size = 0;
+        if (TensorUtils::GetTensorSizeInBytes(output_descs.at(i), output_size) != SUCCESS) {
+          REPORT_CALL_ERROR("E19999", "Get output tensor size fail in op:%s(%s), index:%zu",
+                            inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str(), i);
+          GELOGE(PARAM_INVALID, "[Get][OutputSize] failed in %s, index:%zu", inner_dump_info.op->GetName().c_str(), i);
+          return PARAM_INVALID;
+        }
+        GELOGI("Get output size of l1_fusion_dump is %ld", output_size);
+        need_generate_op_buffer_ = true;
+      } else {
+        const auto input_size = inner_dump_info.op->GetInputsSize();
+        uint64_t cur_offset = i + input_size;
+        auto &cust_to_relevant = inner_dump_info.cust_to_relevant_offset_;
+        if (!cust_to_relevant.empty()) {
+          auto iter = cust_to_relevant.find(cur_offset);
+          if (iter == cust_to_relevant.end()) {
+            GELOGD("Skip to dump op [%s] output idx [%zu]", inner_dump_info.op->GetNamePtr(), i);
+            continue;
+          }
+          cur_offset = iter->second;
+        }
+        const uintptr_t addr = static_cast<uintptr_t>(inner_dump_info.args + (cur_offset * kAddrLength));
+        GELOGD("Dump op [%s] output[%zu], args_begin:[%lx] offset_addr:[%lx]", inner_dump_info.op->GetNamePtr(), i,
+               inner_dump_info.args, addr);
+        GE_CHK_STATUS_RET(GenerateOutput(output, output_descs, addr, i, GetOffset(inner_dump_info, i, input_size)),
+                          "[Generate][Output] failed for %s, index:%zu", inner_dump_info.op->GetName().c_str(), i);
+        task.mutable_output()->Add(std::move(output));
+      }
+    }
+  }
+  return SUCCESS;
+}
+
+Status DataDumper::DumpOutput(const InnerDumpInfo &inner_dump_info, toolkit::aicpu::dump::Task &task) {
+  GELOGI("Start dump output.");
+  if (inner_dump_info.is_task) {
+    // tbe or aicpu op, these ops are with task
+    return inner_dump_info.is_raw_address ? DumpOutputWithRawAddress(inner_dump_info, task) :
+        DumpOutputWithTask(inner_dump_info, task);
+  }
+  // else data, const or variable op
+  toolkit::aicpu::dump::Output output;
+  const auto output_tensor =
+          inner_dump_info.op->GetOutputDescPtr(static_cast<uint32_t>(inner_dump_info.output_anchor_index));
+  const std::vector<void *> output_addrs = ModelUtils::GetOutputAddrs(*runtime_param_, inner_dump_info.op);
+  if (output_tensor == nullptr) {
+    REPORT_INNER_ERROR("E19999", "output_desc tensor is nullptr in op:%s(%s), index:%u, check invalid",
+                       inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str(),
+                       inner_dump_info.output_anchor_index);
+    GELOGE(PARAM_INVALID, "[Get][OutputDescPtr] output_tensor is null in op:%s, index:%d, size:%zu.",
+           inner_dump_info.op->GetName().c_str(), inner_dump_info.output_anchor_index,
+           inner_dump_info.op->GetOutputsSize());
+    return PARAM_INVALID;
+  }
+
+  output.set_data_type(DataTypeUtil::GetIrDataType(output_tensor->GetDataType()));
+  output.set_format(static_cast<int32_t>(output_tensor->GetFormat()));
+
+  for (const int64_t dim : inner_dump_info.dims) {
+    output.mutable_shape()->add_dim(static_cast<uint64_t>(dim));
+  }
+
+  std::string origin_name;
+  int32_t origin_output_index = -1;
+  bool no_tiling_mem_type = false;
+  (void)AttrUtils::GetStr(output_tensor, ATTR_NAME_DATA_DUMP_ORIGIN_NAME, origin_name);
+  (void)AttrUtils::GetInt(output_tensor, ATTR_NAME_DATA_DUMP_ORIGIN_OUTPUT_INDEX, origin_output_index);
+  (void)AttrUtils::GetBool(output_tensor, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, no_tiling_mem_type);
+  output.set_size(static_cast<uint64_t>(inner_dump_info.data_size));
+  output.set_original_name(origin_name);
+  output.set_original_output_index(origin_output_index);
+  output.set_original_output_format(static_cast<int32_t>(output_tensor->GetOriginFormat()));
+  output.set_original_output_data_type(static_cast<int32_t>(output_tensor->GetOriginDataType()));
+  // due to lhisi virtual addr bug, cannot use args now
+  if (inner_dump_info.output_anchor_index >= static_cast<int32_t>(output_addrs.size())) {
+    REPORT_INNER_ERROR("E19999", "output_anchor_index:%u >= output addr size:%zu in op:%s(%s), "
+                       "check invalid", inner_dump_info.output_anchor_index, output_addrs.size(),
+                       inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str());
+    GELOGE(FAILED, "[Check][Param] output_anchor_index:%u >= output addr size:%zu in op:%s(%s)",
+           inner_dump_info.output_anchor_index, output_addrs.size(),
+           inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str());
+    return FAILED;
+  }
+  const uintptr_t data_addr = inner_dump_info.args +
+      static_cast<uintptr_t>(kAddrLength * static_cast<uint32_t>(inner_dump_info.input_anchor_index));
+  output.set_address(static_cast<uint64_t>(data_addr));
+  output.set_addr_type(no_tiling_mem_type ?
+      toolkit::aicpu::dump::AddressType::NOTILING_ADDR : toolkit::aicpu::dump::AddressType::TRADITIONAL_ADDR);
+
+  task.mutable_output()->Add(std::move(output));
+
+  return SUCCESS;
+}
+
+Status DataDumper::GenerateInput(toolkit::aicpu::dump::Input &input, const OpDesc::Vistor<GeTensorDesc> &tensor_descs,
+                                 const uintptr_t addr, const size_t index, const uint64_t offset) {
+  input.set_data_type(DataTypeUtil::GetIrDataType(tensor_descs.at(index).GetDataType()));
+  input.set_format(static_cast<int32_t>(tensor_descs.at(index).GetFormat()));
+
+  for (const int64_t dim : tensor_descs.at(index).GetShape().GetDims()) {
+    input.mutable_shape()->add_dim(static_cast<uint64_t>(dim));
+  }
+  for (const int64_t dim : tensor_descs.at(index).GetOriginShape().GetDims()) {
+    input.mutable_origin_shape()->add_dim(static_cast<uint64_t>(dim));
+  }
+  int64_t input_size = 0;
+  if (AttrUtils::GetInt(tensor_descs.at(index), ATTR_NAME_INPUT_ORIGIN_SIZE, input_size)) {
+    GELOGI("Get aipp input size according to attr is %ld", input_size);
+  } else {
+    if (TensorUtils::GetTensorSizeInBytes(tensor_descs.at(index), input_size) != SUCCESS) {
+      REPORT_CALL_ERROR("E19999", "Get tensor size fail");
+      GELOGE(PARAM_INVALID, "[Get][TensorSize] failed");
+      return PARAM_INVALID;
+    }
+  }
+  GELOGD("Get input size in dump is %ld", input_size);
+  input.set_size(static_cast<uint64_t>(input_size));
+  input.set_address(static_cast<uint64_t>(addr));
+  input.set_offset(offset);
+  InnerRealAddressAndSize real_address_and_size;
+  real_address_and_size.address = static_cast<uint64_t>(addr);
+  real_address_and_size.size = (offset == 0U) ? static_cast<uint64_t>(input_size) : offset;
+  context_.input.emplace_back(real_address_and_size);
+  bool no_tiling_mem_type = false;
+  (void)AttrUtils::GetBool(tensor_descs.at(index), ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, no_tiling_mem_type);
+  input.set_addr_type(no_tiling_mem_type ?
+      toolkit::aicpu::dump::AddressType::NOTILING_ADDR : toolkit::aicpu::dump::AddressType::TRADITIONAL_ADDR);
+  return SUCCESS;
+}
+
+Status DataDumper::DumpRefInput(const DataDumper::InnerDumpInfo &inner_dump_info, toolkit::aicpu::dump::Input &input,
+                                const size_t i, const std::string &node_name_index) {
+  std::string dump_op_name;
+  std::string input_or_output;
+  size_t index;
+  // parser and find which node's input or output tensor desc is chosen for dump info
+  if (!ParseNameIndex(node_name_index, dump_op_name, input_or_output, index)) {
+    GELOGE(PARAM_INVALID, "[Call][ParseNameIndex] Op [%s] input desc[%zu] with invalid ATTR_DATA_DUMP_REF attr[%s].",
+           inner_dump_info.op->GetName().c_str(), i, node_name_index.c_str());
+    return PARAM_INVALID;
+  }
+  GE_CHECK_NOTNULL(compute_graph_);
+  const auto &replace_node = compute_graph_->FindNode(dump_op_name);
+  GE_RT_PARAM_INVALID_WITH_LOG_IF_TRUE(replace_node == nullptr,
+                                       "[Check][Param] Op [%s] input desc[%zu] with invalid ATTR_DATA_DUMP_REF "
+                                       "attr[%s], cannot find redirect node[%s].",
+                                       inner_dump_info.op->GetName().c_str(), i, node_name_index.c_str(),
+                                       dump_op_name.c_str());
+  const auto &replace_opdesc = replace_node->GetOpDesc();
+  GE_CHECK_NOTNULL(replace_opdesc);
+  const auto iter = ref_info_.find(replace_opdesc);
+  GE_RT_PARAM_INVALID_WITH_LOG_IF_TRUE(iter == ref_info_.end(),
+                                       "[Check][Param] Op [%s] input desc[%zu] cannot find "
+                                       "any saved redirect node[%s]'s info.",
+                                       inner_dump_info.op->GetName().c_str(), i, replace_opdesc->GetName().c_str());
+  GE_CHECK_NOTNULL(iter->second);
+  auto addr = PtrToValue(iter->second);
+  if (input_or_output == kDumpInput) {
+    const auto &replace_input_descs = replace_opdesc->GetAllInputsDesc();
+    addr += static_cast<uint64_t>(kAddrLength * index);
+    GE_CHK_STATUS_RET(GenerateInput(input, replace_input_descs, static_cast<uintptr_t>(addr), index),
+                      "[Generate][Input] failed for %s, index:%zu", inner_dump_info.op->GetName().c_str(), index);
+  } else {
+    const auto &replace_output_descs = replace_opdesc->GetAllOutputsDesc();
+    const size_t replace_input_size = replace_opdesc->GetAllInputsDesc().size();
+    addr += static_cast<uint64_t>((index + replace_input_size) * static_cast<size_t>(kAddrLength));
+    GE_CHK_STATUS_RET(GenerateInput(input, replace_output_descs, static_cast<uintptr_t>(addr), index),
+                      "[Generate][Input] failed for %s, index:%zu", inner_dump_info.op->GetName().c_str(), index);
+  }
+  GELOGD("Op [%s] input desc[%zu] dump info is replaced by node[%s] [%s] tensor_desc [%zu]",
+         inner_dump_info.op->GetName().c_str(), i, dump_op_name.c_str(), input_or_output.c_str(), index);
+  return SUCCESS;
+}
+
+Status DataDumper::DumpInputWithRawAddress(const InnerDumpInfo &inner_dump_info,
+                                           toolkit::aicpu::dump::Task &task) {
+  GELOGI("Start dump input.");
+  const auto &input_descs = inner_dump_info.op->GetAllInputsDesc();
+  GE_CHECK_GE(inner_dump_info.address.size(), input_descs.size());
+  for (size_t i = 0U; i < input_descs.size(); ++i) {
+    toolkit::aicpu::dump::Input input;
+    const auto addr = inner_dump_info.address[i];
+    GE_CHK_STATUS_RET(GenerateInput(input, input_descs, addr, i), "[Generate][Input] failed for op:%s, index:%zu",
+                      inner_dump_info.op->GetName().c_str(), i);
+    input.set_addr_type(toolkit::aicpu::dump::AddressType::RAW_ADDR);
+    task.mutable_input()->Add(std::move(input));
+  }
+  return SUCCESS;
+}
+
+Status DataDumper::DumpInput(const InnerDumpInfo &inner_dump_info, toolkit::aicpu::dump::Task &task) {
+  GELOGI("Start dump input.");
+  const auto &input_descs = inner_dump_info.op->GetAllInputsDesc();
+  const std::vector<void *> input_addrs = ModelUtils::GetInputAddrs(*runtime_param_, inner_dump_info.op);
+  if (input_descs.size() != input_addrs.size()) {
+    REPORT_INNER_ERROR("E19999", "input_desc size:%zu != input addr size:%zu in op:%s(%s)",
+                       input_descs.size(), input_addrs.size(),
+                       inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str());
+    GELOGE(PARAM_INVALID, "[Check][Param] Invalid input desc addrs size %zu, op %s has %zu input desc.",
+           input_addrs.size(), inner_dump_info.op->GetName().c_str(), input_descs.size());
+    return PARAM_INVALID;
+  }
+  std::vector<int64_t> v_memory_type;
+  const bool has_mem_type_attr =
+          ge::AttrUtils::GetListInt(inner_dump_info.op, ATTR_NAME_INPUT_MEM_TYPE_LIST, v_memory_type);
+  GE_RT_PARAM_INVALID_WITH_LOG_IF_TRUE(has_mem_type_attr && (v_memory_type.size() != input_descs.size()),
+                                       "[Check][Param] DumpInput[%s], input size[%zu], input memory type size[%zu]",
+                                       inner_dump_info.op->GetName().c_str(), input_descs.size(), v_memory_type.size());
+
+  for (size_t i = 0U; i < input_descs.size(); ++i) {
+    toolkit::aicpu::dump::Input input;
+    std::string node_name_index;
+    // check dump input tensor desc is redirected by attr ATTR_DATA_DUMP_REF
+    if (AttrUtils::GetStr(&input_descs.at(i), ATTR_DATA_DUMP_REF, node_name_index)) {
+      GE_CHK_STATUS_RET(DumpRefInput(inner_dump_info, input, i, node_name_index),
+                        "[Dump][RefInput] failed, node name index:%s", node_name_index.c_str());
+      task.mutable_input()->Add(std::move(input));
+      // normal dump without attr
+    } else {
+      if (IsTensorDescWithSkipDumpAddrType(has_mem_type_attr, v_memory_type, i)) {
+        GELOGI("[L1Fusion] DumpInput[%s] input[%zu] is l1 addr", inner_dump_info.op->GetName().c_str(), i);
+        int64_t input_size = 0;
+        if (AttrUtils::GetInt(input_descs.at(i), ATTR_NAME_INPUT_ORIGIN_SIZE, input_size)) {
+          GELOGI("Get aipp input size according to attr is %ld", input_size);
+        } else {
+          if (TensorUtils::GetTensorSizeInBytes(input_descs.at(i), input_size) != SUCCESS) {
+            REPORT_CALL_ERROR("E19999", "Get input tensor size fail in op:%s(%s), index:%zu",
+                              inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str(), i);
+            GELOGE(PARAM_INVALID, "[Get][InputTensorSize] fail in op:%s(%s), index:%zu",
+                   inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str(), i);
+            return PARAM_INVALID;
+          }
+        }
+        GELOGI("Get input size of l1_fusion_dump is %ld", input_size);
+        need_generate_op_buffer_ = true;
+      } else {
+        uint64_t cur_offset = i;
+        auto &cust_to_relevant = inner_dump_info.cust_to_relevant_offset_;
+        if (!cust_to_relevant.empty()) {
+          auto iter = cust_to_relevant.find(cur_offset);
+          if (iter == cust_to_relevant.end()) {
+            GELOGD("Skip to dump op [%s] input idx [%zu]", inner_dump_info.op->GetNamePtr(), i);
+            continue;
+          }
+          cur_offset = iter->second;
+        }
+        const uintptr_t addr = inner_dump_info.args + static_cast<uintptr_t>(cur_offset * kAddrLength);
+        GELOGD("Dump op [%s] input[%zu], args_begin:[%lx] offset_addr:[%lx]", inner_dump_info.op->GetNamePtr(), i,
+               inner_dump_info.args, addr);
+        GE_CHK_STATUS_RET(GenerateInput(input, input_descs, addr, i, GetOffset(inner_dump_info, i, 0U)),
+                          "[Generate][Input] failed for op:%s, index:%zu", inner_dump_info.op->GetName().c_str(), i);
+        task.mutable_input()->Add(std::move(input));
+      }
+    }
+  }
+  return SUCCESS;
+}
+
+void DataDumper::DumpContext(const InnerDumpInfo &inner_dump_info, toolkit::aicpu::dump::Task &task) {
+  if (inner_dump_info.op->HasAttr("current_context_id")) {
+    toolkit::aicpu::dump::Context ffts_context;
+    ffts_context.set_context_id(inner_dump_info.context_id);
+    ffts_context.set_thread_id(inner_dump_info.thread_id);
+    std::stringstream dbg_ss;
+    for (const auto &input : context_.input) {
+      toolkit::aicpu::dump::RealAddressAndSize real_address_and_size;
+      real_address_and_size.set_address(input.address);
+      real_address_and_size.set_size(input.size);
+      ffts_context.mutable_input()->Add(std::move(real_address_and_size));
+      dbg_ss << "[input addr: 0x" << &(std::hex) << input.address << ", size: 0x" << input.size << "]";
+    }
+    for (const auto &output : context_.output) {
+      toolkit::aicpu::dump::RealAddressAndSize real_address_and_size;
+      real_address_and_size.set_address(output.address);
+      real_address_and_size.set_size(output.size);
+      ffts_context.mutable_output()->Add(std::move(real_address_and_size));
+      dbg_ss << "[output addr: 0x" << &(std::hex) << output.address << ", size: 0x" << output.size << "]";
+    }
+    task.mutable_context()->Add(std::move(ffts_context));
+    GELOGD("Op %s add context with task id %u steam id %u context id %u thread id %u, "
+        "input num %u, output num %u, address info %s", inner_dump_info.op->GetName().c_str(),
+        inner_dump_info.task_id, inner_dump_info.stream_id, inner_dump_info.context_id, inner_dump_info.thread_id,
+        context_.input.size(), context_.output.size(), dbg_ss.str().c_str());
+  }
+  context_.input.clear();
+  context_.output.clear();
+}
+
+void DataDumper::GenerateOpBuffer(const uint64_t size, toolkit::aicpu::dump::Task &task) {
+  if (need_generate_op_buffer_) {
+    toolkit::aicpu::dump::OpBuffer op_buffer;
+    op_buffer.set_buffer_type(toolkit::aicpu::dump::BufferType::L1);
+    op_buffer.set_address(static_cast<uint64_t>(l1_fusion_addr_));
+    op_buffer.set_size(size);
+    task.mutable_buffer()->Add(std::move(op_buffer));
+    GELOGI("Generate op buffer succsess.");
+    need_generate_op_buffer_ = false;
+  }
+}
+
+Status DataDumper::ExecuteLoadDumpInfo(const toolkit::aicpu::dump::OpMappingInfo &op_mapping_info) {
+  std::string proto_str;
+  const size_t proto_size = op_mapping_info.ByteSizeLong();
+  const bool ret = op_mapping_info.SerializeToString(&proto_str);
+  if ((!ret) || (proto_size == 0U)) {
+    REPORT_INNER_ERROR("E19999", "Serialize proto to std::string fail");
+    GELOGE(PARAM_INVALID, "[Call][SerializeToString] failed, proto size %zu.", proto_size);
+    return PARAM_INVALID;
+  }
+
+  if (dev_mem_load_ != nullptr) {
+    GELOGW("dev_mem_load_ has been used.");
+    GE_FREE_RT_LOG(dev_mem_load_);
+  }
+
+  rtError_t rt_ret = rtMalloc(&dev_mem_load_, proto_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16);
+  if (rt_ret != RT_ERROR_NONE) {
+    REPORT_CALL_ERROR("E19999", "Call rtMalloc failed, size:%zu, ret:0x%X", proto_size, rt_ret);
+    GELOGE(RT_FAILED, "[Call][RtMalloc] failed, size:%zu, ret:0x%X", proto_size, rt_ret);
+    return RT_ERROR_TO_GE_STATUS(rt_ret);
+  }
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "load dump information.", proto_size);
+
+  rt_ret = rtMemcpy(dev_mem_load_, proto_size, proto_str.c_str(), proto_size, RT_MEMCPY_HOST_TO_DEVICE);
+  if (rt_ret != RT_ERROR_NONE) {
+    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%zu, ret:0x%X", proto_size, rt_ret);
+    GELOGE(RT_FAILED, "[Call][RtMemcpy] failed, size:%zu, ret:0x%X", proto_size, rt_ret);
+    return RT_ERROR_TO_GE_STATUS(rt_ret);
+  }
+
+  rt_ret = rtDatadumpInfoLoad(dev_mem_load_, static_cast<uint32_t>(proto_size));
+  if (rt_ret != RT_ERROR_NONE) {
+    REPORT_CALL_ERROR("E19999", "Call rtDatadumpInfoLoad failed, length:%zu, ret:0x%X", proto_size, rt_ret);
+    GELOGE(RT_FAILED, "[Call][RtDatadumpInfoLoad] failed, length:%zu, ret:0x%X", proto_size, rt_ret);
+    return RT_ERROR_TO_GE_STATUS(rt_ret);
+  }
+
+  load_flag_ = true;
+  GELOGI("LoadDumpInfo success, proto size is: %zu.", proto_size);
+  return SUCCESS;
+}
+
+Status DataDumper::ExecuteUnLoadDumpInfo(const toolkit::aicpu::dump::OpMappingInfo &op_mapping_info) {
+  std::string proto_str;
+  const size_t proto_size = op_mapping_info.ByteSizeLong();
+  const bool ret = op_mapping_info.SerializeToString(&proto_str);
+  if ((!ret) || (proto_size == 0U)) {
+    REPORT_INNER_ERROR("E19999", "Serialize proto to std::string fail");
+    GELOGE(PARAM_INVALID, "[Call][SerializeToString] failed, proto size %zu.", proto_size);
+    return PARAM_INVALID;
+  }
+
+  if (dev_mem_unload_ != nullptr) {
+    GELOGW("dev_mem_unload_ has been used.");
+    GE_FREE_RT_LOG(dev_mem_unload_);
+  }
+
+  rtError_t rt_ret = rtMalloc(&dev_mem_unload_, proto_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16);
+  if (rt_ret != RT_ERROR_NONE) {
+    REPORT_CALL_ERROR("E19999", "Call rtMalloc failed, size:%zu, ret:0x%X", proto_size, rt_ret);
+    GELOGE(RT_FAILED, "[Call][RtMalloc] failed, size:%zu, ret:0x%X", proto_size, rt_ret);
+    return RT_ERROR_TO_GE_STATUS(rt_ret);
+  }
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "unload dump information.", proto_size);
+
+  rt_ret = rtMemcpy(dev_mem_unload_, proto_size, proto_str.c_str(), proto_size, RT_MEMCPY_HOST_TO_DEVICE);
+  if (rt_ret != RT_ERROR_NONE) {
+    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%zu, ret:0x%X", proto_size, rt_ret);
+    GELOGE(RT_FAILED, "[Call][RtMemcpy] failed, size:%zu, ret:0x%X", proto_size, rt_ret);
+    return RT_ERROR_TO_GE_STATUS(rt_ret);
+  }
+
+  rt_ret = rtDatadumpInfoLoad(dev_mem_unload_, static_cast<uint32_t>(proto_size));
+  if (rt_ret != RT_ERROR_NONE) {
+    REPORT_CALL_ERROR("E19999", "Call rtDatadumpInfoLoad failed, length:%zu, ret:0x%X", proto_size, rt_ret);
+    GELOGE(RT_FAILED, "[Call][RtDatadumpInfoLoad] failed, length:%zu, ret:0x%X", proto_size, rt_ret);
+    return RT_ERROR_TO_GE_STATUS(rt_ret);
+  }
+  load_flag_ = false;
+  GELOGI("UnloadDumpInfo success, proto size is: %zu.", proto_size);
+  return SUCCESS;
+}
+
+Status DataDumper::LoadDumpInfo() {
+  std::string dump_list_key;
+  PrintCheckLog(dump_list_key);
+  GELOGW("Dump model name is %s.", dump_list_key.c_str());
+  if (op_list_.empty()) {
+    GELOGD("op_list_ is empty");
+  }
+
+  toolkit::aicpu::dump::OpMappingInfo op_mapping_info;
+
+  const auto dump_path = dump_properties_.GetDumpPath() + std::to_string(device_id_) + "/";
+  op_mapping_info.set_dump_path(dump_path);
+  if (!is_single_op_debug_) {
+    GELOGD("Set model name and model id for model.");
+    op_mapping_info.set_model_name(dump_list_key);
+    op_mapping_info.set_model_id(model_id_);
+  }
+  op_mapping_info.set_flag(kAicpuLoadFlag);
+  op_mapping_info.set_dump_step(dump_properties_.GetDumpStep());
+  const toolkit::aicpu::dump::DumpData dump_data = (dump_properties_.GetDumpData() == kDumpDataDefaultValue)
+                                                 ? toolkit::aicpu::dump::DumpData::STATS_DUMP_DATA
+                                                 : toolkit::aicpu::dump::DumpData::TENSOR_DUMP_DATA;
+  op_mapping_info.set_dump_data(dump_data);
+  SetOpMappingLoopAddr(global_step_, loop_per_iter_, loop_cond_, op_mapping_info);
+  auto ret = BuildTaskInfo(op_mapping_info);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Build][TaskInfo] failed, ret:%u, path:%s", ret, dump_path.c_str());
+    return ret;
+  }
+
+  SetEndGraphIdToAicpu(op_mapping_info);
+
+  SetOpDebugIdToAicpu(op_debug_task_id_, op_debug_stream_id_, op_debug_addr_, op_mapping_info);
+
+  if ((!op_list_.empty()) || is_op_debug_ || is_end_graph_) {
+    ret = ExecuteLoadDumpInfo(op_mapping_info);
+    if (ret != SUCCESS) {
+      GELOGE(ret, "[Execute][LoadDumpInfo] failed, ret:%u", ret);
+      return ret;
+    }
+    op_mapping_info_ = std::move(op_mapping_info);
+  }
+  return SUCCESS;
+}
+
+Status DataDumper::ReLoadDumpInfo() {
+  if (op_mapping_info_.ByteSizeLong() == 0U) {
+    GELOGI("No information saved when loading model[%u].", model_id_);
+    return SUCCESS;
+  }
+  GELOGI("ReLoadDumpInfo enter, model id %u.", model_id_);
+
+  if (load_flag_) {
+    GELOGW("Load the task for the same model[%u] more than once.", model_id_);
+    return SUCCESS;
+  }
+
+  const auto dump_path = dump_properties_.GetDumpPath() + std::to_string(device_id_) + "/";
+  op_mapping_info_.set_dump_path(dump_path);
+  op_mapping_info_.set_dump_step(dump_properties_.GetDumpStep());
+  SetOpMappingLoopAddr(global_step_, loop_per_iter_, loop_cond_, op_mapping_info_);
+  auto ret = UpdateOpMappingInfo();
+  GE_ASSERT_SUCCESS(ret, "[Execute][UpdateOpMappingInfo] failed, ret:%u", ret);
+  ret = ExecuteLoadDumpInfo(op_mapping_info_);
+  GE_ASSERT_SUCCESS(ret, "[Execute][ReLoadDumpInfo] failed, ret:%u", ret);
+
+  return SUCCESS;
+}
+
+Status DataDumper::UnloadDumpInfoByModel(uint32_t model_id) {
+  toolkit::aicpu::dump::OpMappingInfo op_mapping_info;
+  op_mapping_info.set_model_id(model_id);
+  op_mapping_info.set_flag(kAicpuUnloadFlag);
+
+  std::string proto_str;
+  const size_t proto_size = op_mapping_info.ByteSizeLong();
+  const bool ret = op_mapping_info.SerializeToString(&proto_str);
+  GE_ASSERT_TRUE((ret) && (proto_size != 0U));
+
+  if (dev_mem_unload_for_model_ != nullptr) {
+    GELOGW("dev_mem_unload_for_model_ has been used.");
+    GE_FREE_RT_LOG(dev_mem_unload_for_model_);
+  }
+
+  GE_ASSERT_TRUE(rtMalloc(&dev_mem_unload_for_model_, proto_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16) == RT_ERROR_NONE);
+  GE_ASSERT_TRUE(rtMemcpy(dev_mem_unload_for_model_, proto_size, proto_str.c_str(),
+                          proto_size, RT_MEMCPY_HOST_TO_DEVICE) == RT_ERROR_NONE);
+  GE_ASSERT_TRUE(rtDatadumpInfoLoad(dev_mem_unload_for_model_, static_cast<uint32_t>(proto_size)) == RT_ERROR_NONE);
+  GELOGI("Clear dump info for model %u successfully.", model_id);
+  return SUCCESS;
+}
+
+void DataDumper::DumpWorkspace(const InnerDumpInfo &inner_dump_info, toolkit::aicpu::dump::Task &task,
+                               const std::shared_ptr<OpDesc> &op_desc) const {
+  std::vector<int64_t> space_type;
+  const bool has_space_type = ge::AttrUtils::GetListInt(op_desc, ATTR_NAME_AICPU_WORKSPACE_TYPE, space_type);
+  if (has_space_type) {
+    bool has_memory_log = false;
+    const auto result = std::find(space_type.begin(), space_type.end(), ge::AicpuWorkSpaceType::CUST_LOG);
+    if (result != space_type.end()) {
+      has_memory_log = true;
+    }
+    const std::vector<int64_t> v_workspace_size = op_desc->GetWorkspaceBytes();
+    for (size_t i = 0U; has_memory_log && (i < v_workspace_size.size()) && (i < inner_dump_info.space_addr.size());
+         ++i) {
+      toolkit::aicpu::dump::Workspace space;
+      space.set_type(toolkit::aicpu::dump::Workspace::LOG);
+      space.set_size(static_cast<uint64_t>(v_workspace_size[i]));
+      GELOGI("workspace_info addr_size is: %zu %lu", inner_dump_info.space_addr.size(), inner_dump_info.space_addr[i]);
+      space.set_data_addr(inner_dump_info.space_addr[i]);
+      task.mutable_space()->Add(std::move(space));
+    }
+  }
+}
+
+Status DataDumper::BuildTaskInfo(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info) {
+  for (const auto &op_iter : op_list_) {
+    const auto &op_desc = op_iter.op;
+    GELOGD("Op %s in model begin to add task in op_mapping_info.", op_desc->GetName().c_str());
+    toolkit::aicpu::dump::Task task;
+    task.set_end_graph(false);
+    task.set_task_id(op_iter.task_id);
+    task.set_stream_id(op_iter.stream_id);
+    task.mutable_op()->set_op_name(op_desc->GetName());
+    task.mutable_op()->set_op_type(op_desc->GetType());
+    if (op_desc->HasAttr("current_context_id")) {
+      task.set_task_type(toolkit::aicpu::dump::Task::FFTSPLUS);
+      task.set_context_id(op_iter.context_id);
+      std::string ffts_str;
+      if (AttrUtils::GetStr(op_desc, ffts::kAttrSgtJsonInfo, ffts_str) && (!ffts_str.empty())) {
+        toolkit::aicpu::dump::OpAttr op_attr;
+        op_attr.set_name(ffts::kAttrSgtJsonInfo);
+        op_attr.set_value(ffts_str);
+        task.mutable_attr()->Add(std::move(op_attr));
+      }
+    }
+
+    if (dump_properties_.GetDumpMode() == kDumpOutput) {
+      const Status ret = DumpOutput(op_iter, task);
+      if (ret != SUCCESS) {
+        GELOGE(ret, "[Dump][Output] failed, ret:%u, op:%s", ret, op_desc->GetName().c_str());
+        return ret;
+      }
+      DumpContext(op_iter, task);
+      GenerateOpBuffer(kDumpL1FusionOpMByteSize, task);
+      op_mapping_info.mutable_task()->Add(std::move(task));
+      continue;
+    }
+    if (dump_properties_.GetDumpMode() == kDumpInput) {
+      if (op_iter.is_task) {
+        const Status ret = op_iter.is_raw_address ? DumpInputWithRawAddress(op_iter, task) : DumpInput(op_iter, task);
+	      if (ret != SUCCESS) {
+          GELOGE(ret, "[Dump][Input] failed, ret:%u, op:%s", ret, op_desc->GetName().c_str());
+          return ret;
+        }
+      }
+      DumpContext(op_iter, task);
+      GenerateOpBuffer(kDumpL1FusionOpMByteSize, task);
+      op_mapping_info.mutable_task()->Add(std::move(task));
+      continue;
+    }
+    if ((dump_properties_.GetDumpMode() == kDumpAll) || is_op_debug_) {
+      DumpWorkspace(op_iter, task, op_desc);
+      auto ret = DumpOutput(op_iter, task);
+      if (ret != SUCCESS) {
+        GELOGE(ret, "[Dump][Output] failed when in dumping all, ret:%u, op:%s", ret, op_desc->GetName().c_str());
+        return ret;
+      }
+      if (op_iter.is_task) {
+        ret = op_iter.is_raw_address ? DumpInputWithRawAddress(op_iter, task) : DumpInput(op_iter, task);
+        if (ret != SUCCESS) {
+          GELOGE(ret, "[Dump][Input] failed when in dumping all, ret:%u, op:%s", ret, op_desc->GetName().c_str());
+          return ret;
+        }
+      }
+      DumpContext(op_iter, task);
+      GenerateOpBuffer(kDumpL1FusionOpMByteSize, task);
+      op_mapping_info.mutable_task()->Add(std::move(task));
+      continue;
+    }
+  }
+  return SUCCESS;
+}
+
+void DataDumper::SetEndGraphIdToAicpu(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info) {
+  if ((dump_properties_.GetDumpMode() == kDumpOutput) || (dump_properties_.GetDumpMode() == kDumpInput) ||
+      (dump_properties_.GetDumpMode() == kDumpAll)) {
+    toolkit::aicpu::dump::Task task;
+    task.set_end_graph(true);
+    task.set_task_id(end_graph_task_id_);
+    task.set_stream_id(end_graph_stream_id_);
+    task.mutable_op()->set_op_name(NODE_NAME_END_GRAPH);
+    task.mutable_op()->set_op_type(ENDGRAPH);
+    op_mapping_info.mutable_task()->Add(std::move(task));
+
+    is_end_graph_ = true;
+    if (op_mapping_info.model_name_param_case() == toolkit::aicpu::dump::OpMappingInfo::kModelName) {
+      GELOGI("Add end_graph_info to aicpu, model_name is %s, task_id is %u, stream_id is %u",
+          op_mapping_info.model_name().c_str(), end_graph_task_id_, end_graph_stream_id_);
+      return;
+    }
+    GELOGI("Add end_graph_info to aicpu, task_id is %u, stream_id is %u", end_graph_task_id_, end_graph_stream_id_);
+  }
+}
+
+void DataDumper::SetOpDebugIdToAicpu(const uint32_t task_id, const uint32_t stream_id, const void *const op_debug_addr,
+                                     toolkit::aicpu::dump::OpMappingInfo &op_mapping_info) const {
+  if (is_op_debug_) {
+    GELOGI("add op_debug_info to aicpu, task_id is %u, stream_id is %u.", task_id, stream_id);
+    toolkit::aicpu::dump::Task task;
+    task.set_end_graph(false);
+    task.set_task_id(task_id);
+    task.set_stream_id(stream_id);
+    task.mutable_op()->set_op_name(NODE_NAME_OP_DEBUG);
+    task.mutable_op()->set_op_type(OP_TYPE_OP_DEBUG);
+
+    // set output
+    toolkit::aicpu::dump::Output output;
+    output.set_data_type(DT_UINT8);
+    output.set_format(FORMAT_ND);
+
+    output.mutable_shape()->add_dim(kOpDebugShape);
+
+    output.set_original_name(NODE_NAME_OP_DEBUG);
+    output.set_original_output_index(0);
+    output.set_original_output_format(FORMAT_ND);
+    output.set_original_output_data_type(DT_UINT8);
+    // due to lhisi virtual addr bug, cannot use args now
+    output.set_address(PtrToValue(op_debug_addr));
+    output.set_size(kOpDebugSize);
+    output.set_addr_type(toolkit::aicpu::dump::AddressType::TRADITIONAL_ADDR);
+
+    task.mutable_output()->Add(std::move(output));
+    op_mapping_info.mutable_task()->Add(std::move(task));
+  }
+}
+
+void DataDumper::UnloadDumpInfo() {
+  if (!load_flag_) {
+    return;
+  }
+
+  GELOGI("UnloadDumpInfo start, model_id: %u.", model_id_);
+  toolkit::aicpu::dump::OpMappingInfo op_mapping_info;
+  op_mapping_info.set_model_id(model_id_);
+  op_mapping_info.set_flag(kAicpuUnloadFlag);
+
+  for (const auto &op_iter : op_list_) {
+    toolkit::aicpu::dump::Task task;
+    task.set_task_id(op_iter.task_id);
+    task.set_stream_id(op_iter.stream_id);
+    op_mapping_info.mutable_task()->Add(std::move(task));
+  }
+  const auto ret = ExecuteUnLoadDumpInfo(op_mapping_info);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Execute][UnLoadDumpInfo] failed, ret:%d", ret);
+  }
+}
+
+void DataDumper::DumpShrink() {
+  compute_graph_.reset();
+  input_map_.clear();
+  ref_info_.clear();
+}
+
+void DataDumper::PrintCheckLog(std::string &dump_list_key) {
+  std::set<std::string> model_list = dump_properties_.GetAllDumpModel();
+  const bool not_find_by_omname = model_list.find(om_name_) == model_list.end();
+  const bool not_find_by_modelname = model_list.find(model_name_) == model_list.cend();
+  dump_list_key = not_find_by_omname ? model_name_ : om_name_;
+  GELOGI("%zu op need dump in known shape model %s.", op_list_.size(), dump_list_key.c_str());
+
+  if (model_list.find(DUMP_ALL_MODEL) == model_list.end()) {
+    if (not_find_by_omname && not_find_by_modelname) {
+      std::string model_list_str;
+      for (auto &model : model_list) {
+        model_list_str += "[" + model + "].";
+      }
+
+      GELOGW("Model %s will not be set to dump, dump list: %s", dump_list_key.c_str(), model_list_str.c_str());
+      return;
+    }
+  }
+
+  const std::set<std::string> &config_dump_op_list = dump_properties_.GetPropertyValue(dump_list_key);
+  std::set<std::string> dump_op_list;
+  for (auto &inner_dump_info : op_list_) {
+    // oplist value OpDescPtr is not nullptr
+    (void)dump_op_list.insert(inner_dump_info.op->GetName());
+  }
+
+  for (auto &dump_op : config_dump_op_list) {
+    if (dump_op_list.find(dump_op) == dump_op_list.end()) {
+      GELOGW("Op %s set to dump but not exist in model %s or not a valid op.", dump_op.c_str(), dump_list_key.c_str());
+    }
+  }
+}
+
+Status DataDumper::UpdateOpMappingInfo() {
+  if (!is_op_debug_) {
+    return ge::SUCCESS;
+  }
+  GELOGI("update op_debug_info to aicpu, task_id is %u, stream_id is %u.", op_debug_task_id_, op_debug_stream_id_);
+  for (int32_t i = 0; i < op_mapping_info_.task_size(); i++) {
+    toolkit::aicpu::dump::Task *task = op_mapping_info_.mutable_task(i);
+    if (task->op().op_name() == NODE_NAME_OP_DEBUG) {
+      task->set_stream_id(op_debug_stream_id_);
+      task->set_task_id(op_debug_task_id_);
+      auto item = task->mutable_output(0);
+      GE_ASSERT_NOTNULL(item);
+      item->set_address(PtrToValue(op_debug_addr_));
+      item->set_size(kOpDebugSize);
+      return ge::SUCCESS;
+    }
+  }
+  GELOGE(FAILED, "Node_OpDebug task is not found.");
+  return ge::FAILED;
+}
+}  // namespace ge

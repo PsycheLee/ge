@@ -1,0 +1,148 @@
+graphengine:
+  commiter:
+    "xxx"
+  team: "graphengine"
+  src:
+    release:
+      - base/common
+      - base/exec_runtime
+      - base/formats
+      - base/slice
+      - base/graph
+      - base/pne
+      - compiler/analyzer/
+      - compiler/engine_manager/
+      - compiler/generator/
+      - compiler/graph/
+      - compiler/host_kernels/
+      - compiler/inc/
+      - compiler/init/
+      - compiler/ir_build/
+      - compiler/local_engine/
+      - compiler/offline/
+      - compiler/opskernel_manager/
+      - compiler/opt_info/
+      - compiler/plugin/
+      - compiler/pne/
+      - executor/
+      - inc/external/
+      - inc/framework/common/
+      - inc/framework/engine/
+      - inc/framework/executor/
+      - inc/framework/generator/
+      - inc/framework/memory/
+      - inc/framework/omg/
+      - inc/framework/pne/
+      - inc/framework/runtime/
+      - runner/
+      - runtime/
+      - third_party/inc/qos/
+      - python/llm_datadist/llm_datadist
+      - python/metadef_wrapper
+      - parser/parser/
+    unrelease:
+      - python/llm_wrapper/CMakeLists.txt
+      - python/llm_wrapper/llm_wrapper.cc
+      - python/metadef_wrapper/CMakeLists.txt
+      - compiler/CMakeLists.txt
+      - runtime/v2/CMakeLists.txt
+      - runtime/stub/tiny_stub.cc
+      - runtime/llm_engine/llm_error_codes.cc
+      - tests
+      - scripts/build
+      - scripts/clean
+      - scripts/config
+      - scripts/coverage
+      - scripts/docs
+      - scripts/env
+      - scripts/format
+      - scripts/test
+      - scripts/update
+      - .clang-format
+      - .gitmodule
+      - cmake
+      - scripts/build_fwk.sh
+      - base/CMakeLists.txt
+      - base/metadef
+      - base/parser
+      - runtime/heterogeneous/daemon/deployer_daemon.cc
+      - runtime/heterogeneous/common/utils/process_utils.cc
+      - compiler/pne/udf/system_utils.cc
+      - executor/hybrid/hybrid_davinci_model_stub.cc
+      - build.sh
+      - build_third_party.sh
+      - tests/run_test.sh
+      - parser/stub
+      - parser/func_to_graph
+  llt:
+    ut_check:true
+    st_check:true
+ge_executor_c:
+  commiter:
+    "xxx"
+  team: "ge_executor"
+  src:
+    release:
+      - executor_c/
+      - inc/framework/executor_c/
+    unrelease:
+      - scripts/build_executor_c.sh
+      - test_c
+  llt:
+    ut_check:true
+    st_check:true
+fe:
+  commiter:
+    "xxx"
+  team: "fusion_engine"
+  src:
+    release:
+      - compiler/graphcompiler/engines/nneng
+      - compiler/graphcompiler/CMakeLists.txt
+      - compiler/graphcompiler/engines/CMakeLists.txt
+    unrelease:
+      - test/engines/nneng
+      - cmake
+      - scripts/build.sh
+      - scripts/build_fe.sh
+  llt:
+    ut_check:true
+    st_check:true
+ffts:
+  commiter:
+    "xxx"
+  team: "fusion_engine"
+  src:
+    release:
+      - compiler/graphcompiler/engines/fftseng
+    unrelease:
+      - test/engines/fftseng
+      - scripts/build_ffts.sh
+  llt:
+    ut_check:true
+    st_check:true
+aicpu:
+  commiter:
+    "xxx"
+  team: "cpu_engine"
+  src:
+    release:
+      - compiler/graphcompiler/engines/cpueng
+    unrelease:
+      - test/engines/cpueng
+  llt:
+    ut_check:true
+    st_check:true
+dvpp:
+  commiter:
+    "xxx"
+  team: "dvpp_engine"
+  src:
+    release:
+      - compiler/graphcompiler/engines/dvppeng
+    unrelease:
+      - test/engines/dvppeng
+      - compiler/graphcompiler/engines/dvppeng/ascend910b/dvpp_optimizer_910b.cc
+  llt:
+    ut_check:true
+    st_check:true

@@ -1,0 +1,903 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include <gtest/gtest.h>
+
+#include "macro_utils/dt_public_scope.h"
+#include "exec_runtime/execution_runtime.h"
+#include "session/inner_session.h"
+#include "external/ge/ge_api.h"
+#include "framework/omg/omg_inner_types.h"
+#include "graph/ge_local_context.h"
+#include "depends/runtime/src/runtime_stub.h"
+#include "graph/utils/graph_utils_ex.h"
+#include "graph/ge_global_options.h"
+#include "compiler/init/gelib.h"
+#include "common/model/external_allocator_manager.h"
+#include "graph/load/graph_loader.h"
+#include "graph/load/model_manager/model_manager.h"
+#include "graph/load/model_manager/davinci_model.h"
+#include "graph/manager/graph_manager_utils.h"
+#include "graph/manager/graph_manager.h"
+#include "graph/execute/model_executor.h"
+#include "common/env_path.h"
+#include "depends/mmpa/src/mmpa_stub.h"
+#include "runtime/local_execution_runtime.h"
+
+using namespace std;
+namespace ge {
+namespace {
+class RuntimeMock910A : public RuntimeStub {
+ public:
+  rtError_t rtGetSocVersion(char *version, const uint32_t maxLen) {
+    (void)strcpy_s(version, maxLen, "Ascend910A");
+    return RT_ERROR_NONE;
+  }
+};
+
+class RuntimeMock910B1 : public RuntimeStub {
+ public:
+  rtError_t rtGetSocVersion(char *version, const uint32_t maxLen) {
+    (void)strcpy_s(version, maxLen, "Ascend910B1");
+    return RT_ERROR_NONE;
+  }
+};
+
+class ExternalAllocatorUtStub : public Allocator {
+ public:
+  MemBlock *Malloc(size_t size) override {
+    return nullptr;
+  }
+  void Free(MemBlock *block) override {
+  }
+};
+
+class StubExecutor : public Executor {
+ public:
+  Status LoadGraph(const FlowModelPtr &ge_root_model, const GraphNodePtr &graph_node,
+                   const rtStream_t stream = nullptr) override {
+    return SUCCESS;
+  }
+
+  Status UnloadGraph(const FlowModelPtr &ge_root_model, const uint32_t graph_id) override {
+    return SUCCESS;
+  }
+
+  Status PushRunArgs(const std::shared_ptr<RunArgs> &args) override {
+    return SUCCESS;
+  }
+
+  Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
+                  const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) override {
+    return SUCCESS;
+  }
+
+  Status RunGraphWithStream(const GraphNodePtr &graph_node, const GraphId graph_id, const rtStream_t stream,
+                            const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) override {
+    return SUCCESS;
+  }
+
+  Status ExecuteGraphWithStream(const GraphNodePtr &graph_node, const GraphId graph_id,
+                              rtStream_t const stream, const std::vector<gert::Tensor> &inputs,
+                              std::vector<gert::Tensor> &outputs) override {
+    return SUCCESS;
+  }
+
+  Status UpdateFeatureMemoryBase(const GraphNodePtr &graph_node, const uintptr_t mem_base, const size_t size) override {
+    (void)graph_node;
+    mem_base_ = mem_base;
+    mem_base_size_ = size;
+    return SUCCESS;
+  }
+
+  Status RunGraphDistribute(const GraphNodePtr &graph_node, const GraphId graph_id,
+                            const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
+                            std::map<int32_t, std::vector<Tensor>> &device_to_outputs) override {
+    return SUCCESS;
+  }
+
+  Status PaRemapped(const GraphNodePtr &graph_node, const uint64_t va, const uint64_t new_pa,
+                    const uint64_t len, std::vector<std::pair<uint64_t, uint64_t>> &cross_ranges) override {
+    return SUCCESS;
+  }
+
+  uintptr_t mem_base_;
+  size_t mem_base_size_;
+};
+
+Status InitializeHeterogeneousRuntime(const std::map<std::string, std::string> &options) {
+  ExecutionRuntime::SetExecutionRuntime(std::make_shared<LocalExecutionRuntime>());
+  return SUCCESS;
+}
+}  // namespace
+
+class UtestInnerSession : public testing::Test {
+ protected:
+  void SetUp() override {}
+
+  void TearDown() override {}
+
+  const std::string run_data_path = PathUtils::Join({EnvPath().GetAirBasePath(), "tests/st/st_run_data/"});
+};
+
+Status Callback1(uint32_t, const std::map<std::string, ge::Tensor> &){
+  return SUCCESS;
+}
+
+Status Callback2(uint32_t, const std::map<AscendString, ge::Tensor> &){
+  return SUCCESS;
+}
+
+
+TEST_F(UtestInnerSession, build_graph_success) {
+  std::map <string, string> options;
+  uint64_t session_id = 1;
+  InnerSession inner_seesion(session_id, options);
+  std::vector<ge::Tensor> inputs;
+  ge::Tensor tensor;
+  inputs.emplace_back(tensor);
+  Status ret = inner_seesion.BuildGraph(1, inputs);
+  EXPECT_NE(ret, ge::SUCCESS);
+}
+
+TEST_F(UtestInnerSession, initialize) {
+  std::map<std::string, std::string> options = {};
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestInnerSession, check_op_precision_mode) {
+  std::map<std::string, std::string> options = {
+    {ge::OP_PRECISION_MODE, "./op_precision_mode.ini"}
+  };
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  auto ret = inner_session.Initialize();
+  EXPECT_NE(ret, ge::SUCCESS);
+  options["ge.autoTuneMode"] = "RA";
+  InnerSession inner_session1(session_id, options);
+  ret = inner_session1.Initialize();
+  EXPECT_NE(ret, ge::SUCCESS);
+}
+
+TEST_F(UtestInnerSession, CheckPrecisionModeParamValid_Failed) {
+  ge::GetThreadLocalContext().SetGlobalOption({});
+  ge::GetThreadLocalContext().SetSessionOption({});
+  ge::GetThreadLocalContext().SetGraphOption({});
+  std::map<std::string, std::string> options = {
+    {ge::PRECISION_MODE, "Im am invalid, hahah"}
+  };
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  auto ret = inner_session.Initialize();
+  EXPECT_NE(ret, ge::SUCCESS);
+  std::string ge_option;
+  EXPECT_NE(ge::GetThreadLocalContext().GetOption(ge::PRECISION_MODE, ge_option), ge::SUCCESS);
+}
+
+TEST_F(UtestInnerSession, CheckPrecisionModeV2ParamValid_Failed) {
+  ge::GetThreadLocalContext().SetGlobalOption({});
+  ge::GetThreadLocalContext().SetSessionOption({});
+  ge::GetThreadLocalContext().SetGraphOption({});
+  std::map<std::string, std::string> options = {
+    {ge::PRECISION_MODE_V2, "I am invalid too, hahaha"}
+  };
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  auto ret = inner_session.Initialize();
+  EXPECT_NE(ret, ge::SUCCESS);
+  std::string ge_option;
+  EXPECT_NE(ge::GetThreadLocalContext().GetOption(ge::PRECISION_MODE_V2, ge_option), ge::SUCCESS);
+}
+
+TEST_F(UtestInnerSession, CheckPrecisionModeV2ParamValid_Failed_WhenConfigPrecisionModeAtTheSameTime) {
+  ge::GetThreadLocalContext().SetGlobalOption({});
+  ge::GetThreadLocalContext().SetSessionOption({});
+  ge::GetThreadLocalContext().SetGraphOption({});
+  std::map<std::string, std::string> options = {
+    {ge::PRECISION_MODE_V2, "fp16"},
+    {ge::PRECISION_MODE, "force_fp16"}
+  };
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  auto ret = inner_session.Initialize();
+  EXPECT_NE(ret, ge::SUCCESS);
+  std::string ge_option;
+  EXPECT_NE(ge::GetThreadLocalContext().GetOption(ge::PRECISION_MODE_V2, ge_option), ge::SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestInnerSession, CheckPrecisionModeParamValid_Success) {
+  std::map<std::string, std::string> options = {
+      {ge::PRECISION_MODE, "force_fp16"}
+  };
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  auto ret = inner_session.Initialize();
+  EXPECT_EQ(ret, ge::SUCCESS);
+  std::string ge_option;
+  EXPECT_EQ(ge::GetThreadLocalContext().GetOption(ge::PRECISION_MODE, ge_option), ge::SUCCESS);
+  EXPECT_STREQ(ge_option.c_str(), "force_fp16");
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestInnerSession, CheckPrecisionModeV2ParamValid_Success) {
+  std::map<std::string, std::string> options = {
+      {ge::PRECISION_MODE_V2, "fp16"}
+  };
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  auto ret = inner_session.Initialize();
+  EXPECT_EQ(ret, ge::SUCCESS);
+  std::string ge_option;
+  EXPECT_EQ(ge::GetThreadLocalContext().GetOption(ge::PRECISION_MODE_V2, ge_option), ge::SUCCESS);
+  EXPECT_STREQ(ge_option.c_str(), "fp16");
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestInnerSession, set_train_flag) {
+  std::map<std::string, std::string> options = {
+    {ge::OPTION_GRAPH_RUN_MODE, "1"}
+  };
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  inner_session.SetTrainFlagOption();
+  EXPECT_EQ(domi::GetContext().train_flag, true);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestInnerSession, Initialize_01) {
+  std::map<std::string, std::string> options = {
+    {"ge.exec.disableReuseMemory", "100"}
+  };
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  inner_session.init_flag_ = true;
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  inner_session.init_flag_ = false;
+  EXPECT_EQ(inner_session.Initialize(), FAILED);
+  options["ge.exec.disableReuseMemory"] = "1";
+  EXPECT_EQ(inner_session.Initialize(), FAILED);
+  options["ge.exec.modify_mixlist"] = "";
+  EXPECT_EQ(inner_session.Initialize(), FAILED);
+  (void)GetThreadLocalContext();
+  options["ge.session_device_id"] = "session_device_id";
+  EXPECT_EQ(inner_session.Initialize(), FAILED);
+  options["ge.session_device_id"] = "9999999999";
+  EXPECT_EQ(inner_session.Initialize(), FAILED);
+  options["ge.session_device_id"] = "1";
+  EXPECT_EQ(inner_session.Initialize(), FAILED);
+}
+
+TEST_F(UtestInnerSession, Initialize_02) {
+  std::map<std::string, std::string> options = {
+    {"ge.exec.disableReuseMemory", "1"}
+  };
+  options.insert({"ge.exec.modify_mixlist", "0"});
+  options.insert({"ge.session_device_id", "1"});
+  options.insert({"ge.exec.precision_mode", "allow_mix_precision"});
+
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  inner_session.init_flag_ = true;
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  inner_session.init_flag_ = false;
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestInnerSession, Initialize_03) {
+  std::map<std::string, std::string> options = {
+    {"ge.exec.disableReuseMemory", "1"}
+  };
+  options.insert({"ge.exec.modify_mixlist", "0"});
+  options.insert({"ge.session_device_id", "abcdefghijk"});
+  options.insert({"ge.exec.precision_mode", "allow_mix_precision"});
+
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  inner_session.init_flag_ = true;
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  inner_session.init_flag_ = false;
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestInnerSession, InitializeExecutionRuntime) {
+  class RuntimeMockHete : public RuntimeMock910B1 {
+   public:
+    rtError_t rtGetIsHeterogenous(int32_t *heterogeneous) override {
+      std::cout << "rtGetIsHeterogenous stub, heterogeneous = 1." << std::endl;
+      *heterogeneous = 1;
+      return RT_ERROR_NONE;
+    }
+  };
+
+  class MockMmpa : public MmpaStubApiGe {
+   public:
+    void *DlSym(void *handle, const char *func_name) override {
+      if (std::string(func_name) == "InitializeHeterogeneousRuntime") {
+        return (void *) &InitializeHeterogeneousRuntime;
+      }
+      return dlsym(handle, func_name);
+    }
+  };
+
+  RuntimeStub::SetInstance(std::make_shared<RuntimeMockHete>());
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
+  ExecutionRuntime::instance_ = nullptr;
+  ExecutionRuntime::handle_ = (void *)0xffffffff;
+
+  std::map<std::string, std::string> options = {
+    {"ge.exec.disableReuseMemory", "1"}
+  };
+  options.insert({"ge.exec.modify_mixlist", "0"});
+  options.insert({"ge.session_device_id", "1"});
+  options.insert({"ge.exec.precision_mode", "allow_mix_precision"});
+
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  inner_session.init_flag_ = true;
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  inner_session.init_flag_ = false;
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+
+  ExecutionRuntime::handle_ = nullptr;
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+  ExecutionRuntime::instance_ = nullptr;
+  MmpaStub::GetInstance().Reset();
+  RuntimeStub::Reset();
+}
+
+TEST_F(UtestInnerSession, AddGraph) {
+  std::map<std::string, std::string> options = {
+    {"ge.exec.disableReuseMemory", "100"}
+  };
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  Graph g("graph");
+  EXPECT_NE(inner_session.AddGraph(1, g), SUCCESS);
+  std::map<std::string, std::string> mapoptions;
+  EXPECT_EQ(inner_session.AddGraph(1, g, mapoptions), GE_SESS_INIT_FAILED);
+  options["ge.autoTuneMode"] = "RA";
+  EXPECT_EQ(inner_session.AddGraph(1, g, options), FAILED);
+}
+
+TEST_F(UtestInnerSession, RunGraph) {
+  std::map<std::string, std::string> options = {
+    {"ge.exec.disableReuseMemory", "100"}
+  };
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  uint32_t graph_id = 0;
+  std::vector<Tensor> inputs;
+  std::vector<Tensor> outputs;
+  EXPECT_EQ(inner_session.RunGraph(graph_id, inputs, outputs), GE_SESS_INIT_FAILED);
+  ContinuousTensorList input_list;
+  EXPECT_EQ(inner_session.RunGraph(graph_id, input_list, outputs), GE_SESS_INIT_FAILED);
+}
+
+TEST_F(UtestInnerSession, RunGraphWithStreamAsync) {
+  std::map<std::string, std::string> options = {
+    {"ge.exec.disableReuseMemory", "100"}
+  };
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  uint32_t graph_id = 0;
+  std::vector<Tensor> inputs;
+  std::vector<Tensor> outputs;
+  dlog_setlevel(0, 0, 0);
+  EXPECT_EQ(inner_session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs), GE_SESS_INIT_FAILED);
+}
+
+TEST_F(UtestInnerSession, ExecuteGraphWithStreamAsync) {
+  std::map<std::string, std::string> options = {
+    {"ge.exec.disableReuseMemory", "100"}
+  };
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  uint32_t graph_id = 0;
+  std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs;
+  dlog_setlevel(0, 0, 0);
+  EXPECT_EQ(inner_session.ExecuteGraphWithStreamAsync(graph_id, nullptr, inputs, outputs), GE_SESS_INIT_FAILED);
+}
+
+TEST_F(UtestInnerSession, RunGraphAsync) {
+  std::map<std::string, std::string> options = {
+    {"ge.exec.disableReuseMemory", "100"}
+  };
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  uint32_t graph_id = 0;
+  ContinuousTensorList input_list;
+  EXPECT_EQ(inner_session.RunGraphAsync(graph_id, input_list, nullptr), GE_SESS_INIT_FAILED);
+}
+
+TEST_F(UtestInnerSession, RunGraphDistribute) {
+  std::map<std::string, std::string> options = {
+    {"ge.exec.disableReuseMemory", "100"}
+  };
+  uint64_t session_id = 1;
+  dlog_setlevel(0, 0, 0);
+  InnerSession inner_session(session_id, options);
+  uint32_t graph_id = 0;
+  std::map<int32_t, std::vector<Tensor>> device_to_inputs;
+  std::map<int32_t, std::vector<Tensor>> device_to_outputs;
+  EXPECT_EQ(inner_session.RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs), GE_SESS_INIT_FAILED);
+
+  inner_session.init_flag_ = true;
+  EXPECT_NE(inner_session.RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs), SUCCESS);
+  StubExecutor executor;
+  inner_session.graph_manager_.executor_= &executor;
+  graph_id = 1;
+  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
+  inner_session.graph_manager_.AddGraphNode(graph_id, graph_node);
+  ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
+  FlowModelPtr ge_root_model = MakeShared<FlowModel>(compute_graph);
+  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
+  graph_node->SetGraph(graph);
+  graph_node->SetRunFlag(false);
+  graph_node->SetBuildFlag(true);
+  EXPECT_EQ(inner_session.RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs), SUCCESS);
+  dlog_setlevel(3, 3, 3);
+}
+
+TEST_F(UtestInnerSession, RemoveGraph) {
+  std::map<std::string, std::string> options = {
+    {"ge.exec.disableReuseMemory", "100"}
+  };
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  uint32_t graph_id = 0;
+  EXPECT_EQ(inner_session.RemoveGraph(graph_id), GE_SESS_INIT_FAILED);
+}
+
+TEST_F(UtestInnerSession, RegisterCallBackFunc1) {
+  std::map<std::string, std::string> options = {
+    {"ge.exec.disableReuseMemory", "100"}
+  };
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  const std::string key = "key";
+  EXPECT_EQ(inner_session.RegisterCallBackFunc(key, Callback1), GE_SESS_INIT_FAILED);
+  EXPECT_EQ(inner_session.RegisterCallBackFunc(key, Callback2), GE_SESS_INIT_FAILED);
+}
+
+TEST_F(UtestInnerSession, BuildGraph) {
+  std::map<std::string, std::string> options = {
+    {"ge.exec.disableReuseMemory", "100"}
+  };
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  uint32_t graph_id = 0;
+  std::vector<InputTensorInfo> inputs;
+  inputs.push_back(InputTensorInfo());
+  EXPECT_NE(inner_session.BuildGraph(graph_id, inputs), SUCCESS);
+}
+
+TEST_F(UtestInnerSession, GenCheckPointGraph) {
+  std::map<std::string, std::string> options = {
+    {"ge.exec.disableReuseMemory", "100"}
+  };
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  std::map<std::string, GeTensorDesc> all_variables;
+  Graph g("graph");
+  all_variables["name"] = GeTensorDesc();
+  EXPECT_EQ(inner_session.GenCheckPointGraph(all_variables, g), SUCCESS);
+}
+
+TEST_F(UtestInnerSession, Finalize) {
+  std::map<std::string, std::string> options = {
+    {"ge.exec.disableReuseMemory", "100"}
+  };
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  inner_session.init_flag_ = true;
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestInnerSession, Feed_session_not_init) {
+  std::map<std::string, std::string> options = {};
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  uint32_t graph_id = 0;
+  DataFlowInfo data_flow_info;
+  std::vector<Tensor> inputs;
+  EXPECT_EQ(inner_session.FeedDataFlowGraph(graph_id, {}, inputs, data_flow_info, 0), GE_SESS_INIT_FAILED);
+}
+
+TEST_F(UtestInnerSession, Feed_graph_not_exits) {
+  std::map<std::string, std::string> options = {};
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  uint32_t graph_id = 0;
+  DataFlowInfo data_flow_info;
+  std::vector<Tensor> inputs;
+  ge::Tensor tensor;
+  inputs.emplace_back(tensor);
+  EXPECT_EQ(inner_session.FeedDataFlowGraph(graph_id, {}, inputs, data_flow_info, 0), GE_GRAPH_GRAPH_NOT_EXIST);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestInnerSession, Fetch_session_not_init) {
+  std::map<std::string, std::string> options = {};
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  uint32_t graph_id = 0;
+  DataFlowInfo data_flow_info;
+  std::vector<Tensor> outputs;
+  EXPECT_EQ(inner_session.FetchDataFlowGraph(graph_id, {}, outputs, data_flow_info, 0), GE_SESS_INIT_FAILED);
+}
+
+TEST_F(UtestInnerSession, Fetch_graph_not_exits) {
+  std::map<std::string, std::string> options = {};
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  uint32_t graph_id = 0;
+  DataFlowInfo data_flow_info;
+  std::vector<Tensor> outputs;
+  EXPECT_NE(inner_session.FetchDataFlowGraph(graph_id, {}, outputs, data_flow_info, 0), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestInnerSession, InitializeWithJitCompileTrueCheckSuccess) {
+  RuntimeStub::SetInstance(std::make_shared<RuntimeMock910B1>());
+  std::map<std::string, std::string> options = {{JIT_COMPILE, "1"}};
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  std::string jit_compile_option;
+  GetThreadLocalContext().GetOption(JIT_COMPILE, jit_compile_option);
+  EXPECT_STREQ(jit_compile_option.c_str(), "1");
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestInnerSession, AddGraphWithJitCompileTrueOn910B1_CheckSuccess) {
+  RuntimeStub::SetInstance(std::make_shared<RuntimeMock910B1>());
+  std::map<std::string, std::string> options = {};
+  uint64_t session_id = 1;
+  ge::GELib::Initialize({});
+  InnerSession inner_session(session_id, options);
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+
+  // use default value
+  std::string jit_compile_option;
+  GetThreadLocalContext().GetOption(JIT_COMPILE, jit_compile_option);
+  EXPECT_STREQ(jit_compile_option.c_str(), "0");
+
+  ComputeGraphPtr compute_graph = ge::MakeShared<ComputeGraph>("g");
+  EXPECT_NE(compute_graph, nullptr);
+  ge::Graph g = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  std::map<std::string, std::string> map_options = {{JIT_COMPILE, "1"}};
+  EXPECT_EQ(inner_session.AddGraph(1, g, map_options), SUCCESS);
+
+  // use option on graph
+  GetThreadLocalContext().GetOption(JIT_COMPILE, jit_compile_option);
+  EXPECT_STREQ(jit_compile_option.c_str(), "1");
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestInnerSession, AddGraphWithJitCompileFalseOn910A_CheckSuccess) {
+  RuntimeStub::SetInstance(std::make_shared<RuntimeMock910A>());
+  std::map<std::string, std::string> options = {};
+  uint64_t session_id = 1;
+  ge::GELib::Initialize({});
+  InnerSession inner_session(session_id, options);
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+
+  // use default value
+  std::string jit_compile_option;
+  GetThreadLocalContext().GetOption(JIT_COMPILE, jit_compile_option);
+  EXPECT_STREQ(jit_compile_option.c_str(), "1");
+
+  ComputeGraphPtr compute_graph = ge::MakeShared<ComputeGraph>("g");
+  EXPECT_NE(compute_graph, nullptr);
+  ge::Graph g = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  std::map<std::string, std::string> map_options = {{JIT_COMPILE, "0"}};
+  EXPECT_EQ(inner_session.AddGraph(1, g, map_options), SUCCESS);
+
+  // use option on graph
+  GetThreadLocalContext().GetOption(JIT_COMPILE, jit_compile_option);
+  EXPECT_STREQ(jit_compile_option.c_str(), "0");
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestInnerSession, ExternalAllocator_test) {
+  uint32_t stream = 10;
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  std::map <string, string> options;
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  EXPECT_EQ(inner_session.RegisterExternalAllocator(&stream, external_allocator), SUCCESS);
+  EXPECT_EQ(ExternalAllocatorManager::GetExternalAllocator(&stream), external_allocator);
+  EXPECT_EQ(inner_session.UnregisterExternalAllocator(&stream), SUCCESS);
+  EXPECT_EQ(ExternalAllocatorManager::GetExternalAllocator(&stream), nullptr);
+}
+
+TEST_F(UtestInnerSession, CopyGeOutputsMemToUserOutputs_test) {
+  uint32_t stream = 10;
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  std::map <string, string> options;
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+
+  std::vector<ge::Tensor> outputs;
+  std::vector<ge::GeTensor> ge_outputs;
+
+  const auto deleter = [](uint8_t *device_data) {
+    (void)device_data;
+  };
+
+  ge::GeTensorDesc tensor_desc(ge::GeShape({1}), ge::FORMAT_ND, ge::DT_FLOAT16);
+  ge::GeTensor ge_tensor(tensor_desc);
+  uint8_t *mem1 = (uint8_t *)0x10;
+  size_t size1 = 0x1;
+  ge_tensor.SetData(mem1, size1, deleter);
+  ge_outputs.emplace_back(std::move(ge_tensor));
+
+  CopyGeOutputsMemToUserOutputs(&stream, ge_outputs, outputs);
+  EXPECT_EQ(outputs.size(), 0);
+
+  EXPECT_EQ(inner_session.RegisterExternalAllocator(&stream, external_allocator), SUCCESS);
+  EXPECT_EQ(ExternalAllocatorManager::GetExternalAllocator(&stream), external_allocator);
+
+  CopyGeOutputsMemToUserOutputs(&stream, ge_outputs, outputs);
+  EXPECT_EQ(outputs.size(), 1);
+  EXPECT_EQ(outputs[0].GetData(), mem1);
+}
+
+TEST_F(UtestInnerSession, LoadGraph_EmptyOm_failed1) {
+  uint32_t graph_id = 1;
+  std::map<std::string, std::string> options;
+  uint64_t session_id = 1;
+
+  {
+    InnerSession inner_session(session_id, options);
+    EXPECT_NE(inner_session.LoadGraph(graph_id, options, ""), SUCCESS); // not init
+  }
+
+  ge::GELib::Initialize({});
+  InnerSession inner_session(session_id, options);
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  EXPECT_NE(inner_session.LoadGraph(graph_id, options, ""), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestInnerSession, LoadGraph_FlowModel_Failed) {
+  const auto back_up = GetMutableGlobalOptions();
+  GE_MAKE_GUARD(recover_context_cfg, [&back_up](){
+    auto &global_options_mutex = GetGlobalOptionsMutex();
+    const std::lock_guard<std::mutex> lock(global_options_mutex);
+    auto &global_options = GetMutableGlobalOptions();
+    global_options.clear();
+    for (const auto &ele : back_up) {
+      global_options[ele.first] = ele.second;
+    }
+  });
+  {
+    auto &global_options_mutex = GetGlobalOptionsMutex();
+    const std::lock_guard<std::mutex> lock(global_options_mutex);
+    auto &global_options = GetMutableGlobalOptions();
+    global_options[OPTION_EXEC_MODEL_DEPLOY_MODE] = "SPMD";
+    global_options[OPTION_EXEC_MODEL_DEPLOY_DEVICELIST] = "[0,1]";
+  }
+
+  uint32_t graph_id = 1;
+  uint64_t session_id = 1;
+  std::map<std::string, std::string> options;
+  ge::GELib::Initialize({});
+  InnerSession inner_session(session_id, options);
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  setenv("RESOURCE_CONFIG_PATH", "./numa_config.json", 0);
+  // local deployer not supported
+  EXPECT_EQ(inner_session.LoadGraph(graph_id, options, run_data_path + "origin_model/flow_model.om"), PARAM_INVALID);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  unsetenv("RESOURCE_CONFIG_PATH");
+}
+
+TEST_F(UtestInnerSession, LoadGraph_RootModel_NotSupported) {
+  uint64_t session_id = 1;
+  uint32_t graph_id = 1;
+  std::map<std::string, std::string> options;
+  ge::GELib::Initialize({});
+  InnerSession inner_session(session_id, options);
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  // local deployer not supported
+  EXPECT_EQ(inner_session.LoadGraph(graph_id, options, run_data_path + "origin_model/root_model.om"), FAILED);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestInnerSession, ShardGraphsFailed_NotInit) {
+  uint64_t session_id = 1;
+  std::map<std::string, std::string> options;
+  InnerSession inner_session(session_id, options);
+  EXPECT_EQ(inner_session.ShardGraphs(), GE_SESS_INIT_FAILED);
+  EXPECT_EQ(inner_session.ShardGraphsToFile("./"), GE_SESS_INIT_FAILED);
+}
+
+TEST_F(UtestInnerSession, SaveGraphsToPbFailed_NotInit) {
+  uint64_t session_id = 1;
+  std::map<std::string, std::string> options;
+  InnerSession inner_session(session_id, options);
+  EXPECT_EQ(inner_session.SaveGraphsToPb("./"), GE_SESS_INIT_FAILED);
+}
+
+TEST_F(UtestInnerSession, PaRemapped_NotInit) {
+  uint64_t session_id = 1;
+  std::map<std::string, std::string> options;
+  InnerSession inner_session(session_id, options);
+  EXPECT_EQ(inner_session.PaRemapped(0UL, 0UL, 64UL), GE_SESS_INIT_FAILED);
+}
+
+TEST_F(UtestInnerSession, PaRemapped_Match) {
+  uint64_t session_id = 1UL;
+  uint32_t graph_id = 1U;
+  uint32_t model_id = 1U;
+  std::map<std::string, std::string> options;
+  InnerSession inner_session(session_id, options);
+  ge::GELib::Initialize({});
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+
+  ComputeGraphPtr compute_graph = std::make_shared<ComputeGraph>("test_graph");
+  GeRootModelPtr ge_root_model = make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
+  GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(compute_graph);
+
+  auto flow_root_model = MakeShared<FlowModel>(compute_graph);
+  flow_root_model->AddSubModel(ge_root_model);
+
+  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetComputeGraph(compute_graph);
+  graph_node->SetRunFlag(false);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+  inner_session.graph_manager_.AddGraphNode(graph_id, graph_node);
+  // Graph not load
+  EXPECT_EQ(inner_session.PaRemapped(100UL, 0UL, 50UL), PARAM_INVALID);
+  ge_root_model->SetModelId(model_id);
+  flow_root_model->SetModelId(model_id);
+
+  shared_ptr<DavinciModel> model = MakeShared<DavinciModel>(0, nullptr);
+  model->SetId(model_id);
+  model->Assign(ge_model);
+
+  // fm[0] [200，300）
+  MemAllocation fm_mem_allocation = {0, 200, 100, ge::MemAllocation::Type::FEATURE_MAP, 0U};
+  model->logical_mem_allocations_.emplace_back(fm_mem_allocation);
+  // absolute
+  MemAllocation absolut_mem_allocation = {1, 0, 0xffffffffffff, ge::MemAllocation::Type::ABSOLUTE, 0U};
+  model->logical_mem_allocations_.emplace_back(absolut_mem_allocation);
+
+  model->args_manager_.last_bases_.assign({200, 0});
+  model->args_manager_.id_to_len_.assign({100, 0xffffffffffff});
+  model->args_manager_.allocation_ids_to_iow_pa_remap_infos_.resize(2);
+  struct IowPaRemapInfo iow_pa_remap_info = {nullptr, 0U, 0, 60, PaRemapPolicy::KNoSupport};
+  model->args_manager_.allocation_ids_to_iow_pa_remap_infos_[0].insert({nullptr, 0U, 0UL, 60UL, PaRemapPolicy::KNoSupport});
+  ModelManager::GetInstance().InsertModel(model_id, model);
+
+  EXPECT_EQ(inner_session.PaRemapped(100UL, 0UL, 150UL), FAILED);
+  EXPECT_EQ(inner_session.PaRemapped(280UL, 0UL, 10UL), SUCCESS);
+  EXPECT_EQ(inner_session.PaRemapped(100UL, 0UL, 50UL), PARAM_INVALID);
+  ModelManager::GetInstance().DeleteModel(model_id);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestInnerSession, PaRemapped_UnknownCheck) {
+  uint64_t session_id = 1UL;
+  uint32_t graph_id = 1U;
+  uint32_t model_id = 1U;
+  std::map<std::string, std::string> options;
+  InnerSession inner_session(session_id, options);
+  ge::GELib::Initialize({});
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+
+  ComputeGraphPtr compute_graph = std::make_shared<ComputeGraph>("test_graph");
+  GeRootModelPtr ge_root_model = make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
+  GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(compute_graph);
+
+  auto flow_root_model = MakeShared<FlowModel>(compute_graph);
+  ge_root_model->SetModelId(model_id);
+  flow_root_model->AddSubModel(ge_root_model);
+  flow_root_model->SetModelId(model_id);
+
+  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetComputeGraph(compute_graph);
+  graph_node->SetRunFlag(false);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+  inner_session.graph_manager_.AddGraphNode(graph_id, graph_node);
+
+  compute_graph->SetGraphUnknownFlag(true);
+  EXPECT_EQ(inner_session.PaRemapped(0UL, 0UL, 64UL), FAILED);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestInnerSession, PaRemapped_hybrid_FAILED) {
+  uint64_t session_id = 1UL;
+  uint32_t graph_id = 1U;
+  uint32_t model_id = 1U;
+  std::map<std::string, std::string> options;
+  InnerSession inner_session(session_id, options);
+  ge::GELib::Initialize({});
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+
+  ComputeGraphPtr compute_graph = std::make_shared<ComputeGraph>("test_graph");
+  GeRootModelPtr ge_root_model = make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
+  GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(compute_graph);
+
+  auto flow_root_model = MakeShared<FlowModel>(compute_graph);
+  ge_root_model->SetModelId(model_id);
+  flow_root_model->AddSubModel(ge_root_model);
+  flow_root_model->SetModelId(model_id);
+
+  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetComputeGraph(compute_graph);
+  graph_node->SetRunFlag(false);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+  inner_session.graph_manager_.AddGraphNode(graph_id, graph_node);
+
+  auto hybrid_model_ptr = ge::hybrid::HybridDavinciModel::Create(ge_root_model);
+  auto hybrid_model = std::shared_ptr<hybrid::HybridDavinciModel>(hybrid_model_ptr.release());
+  hybrid_model->SetModelId(model_id);
+  ModelManager::GetInstance().InsertModel(model_id, hybrid_model);
+
+  EXPECT_EQ(inner_session.PaRemapped(100UL, 0UL, 150UL), FAILED);
+  ModelManager::GetInstance().DeleteModel(model_id);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestInnerSession, CheckPaRemappedResult_test) {
+  uint64_t session_id = 1UL;
+  std::map<std::string, std::string> options;
+  InnerSession inner_session(session_id, options);
+  std::vector<std::pair<uint64_t, uint64_t>> suc_ranges1 = {make_pair(100, 200), make_pair(200, 240),
+                                                            make_pair(240, 300), make_pair(300, 399)};
+  std::vector<std::pair<uint64_t, uint64_t>> suc_ranges2 = {make_pair(150, 200), make_pair(100, 240),
+                                                            make_pair(220, 300), make_pair(250, 399)};
+  std::vector<std::pair<uint64_t, uint64_t>> suc_ranges3 = {make_pair(180, 200), make_pair(100, 200),
+                                                            make_pair(300, 399), make_pair(200, 299)};
+  std::vector<std::pair<uint64_t, uint64_t>> fail_ranges1 = {make_pair(180, 200), make_pair(100, 200),
+                                                             make_pair(300, 350), make_pair(200, 299)};
+  std::vector<std::pair<uint64_t, uint64_t>> fail_ranges2 = {make_pair(180, 200), make_pair(150, 200),
+                                                             make_pair(300, 350), make_pair(200, 299)};
+  std::vector<std::pair<uint64_t, uint64_t>> fail_ranges3 = {make_pair(180, 200), make_pair(100, 200),
+                                                             make_pair(300, 350), make_pair(200, 240)};
+  std::vector<std::pair<uint64_t, uint64_t>> empty_ranges;
+  EXPECT_EQ(inner_session.CheckPaRemappedResult(100UL, 300UL, suc_ranges1), SUCCESS);
+  EXPECT_EQ(inner_session.CheckPaRemappedResult(100UL, 300UL, suc_ranges2), SUCCESS);
+  EXPECT_EQ(inner_session.CheckPaRemappedResult(100UL, 300UL, suc_ranges3), SUCCESS);
+  EXPECT_EQ(inner_session.CheckPaRemappedResult(100UL, 300UL, empty_ranges), PARAM_INVALID);
+  EXPECT_EQ(inner_session.CheckPaRemappedResult(100UL, 300UL, fail_ranges1), PARAM_INVALID);
+  EXPECT_EQ(inner_session.CheckPaRemappedResult(100UL, 300UL, fail_ranges2), PARAM_INVALID);
+  EXPECT_EQ(inner_session.CheckPaRemappedResult(100UL, 300UL, fail_ranges3), PARAM_INVALID);
+}
+}  // namespace ge

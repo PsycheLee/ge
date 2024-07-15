@@ -1,0 +1,2217 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include <gtest/gtest.h>
+#include <gmock/gmock.h>
+#include <vector>
+#include <numeric>
+
+#include "macro_utils/dt_public_scope.h"
+#include "graph/load/model_manager/heterogeneous_model_executor.h"
+#include "graph/load/model_manager/davinci_model.h"
+#include "graph/load/model_manager/model_manager.h"
+#include "inc/graph/utils/tensor_utils.h"
+#include "exec_runtime/execution_runtime.h"
+#include "exec_runtime/runtime_tensor_desc.h"
+#include "macro_utils/dt_public_unscope.h"
+#include "ge_graph_dsl/graph_dsl.h"
+#include "graph/utils/tensor_adapter.h"
+#include "depends/runtime/src/runtime_stub.h"
+#include "external/runtime/rt_error_codes.h"
+#include "stub_models.h"
+
+using namespace std;
+using namespace testing;
+
+namespace ge {
+namespace {
+Status DevStatCallBackFail() {
+  return FAILED;
+}
+static std::vector<int32_t> kConstMeshNode = {0, 0};
+namespace {
+std::vector<uint8_t> g_tmp_buffer(1024 * 1024);
+class RuntimeMock : public RuntimeStub {
+ public:
+  rtError_t rtBuffAlloc(uint64_t size, void **buff) override {
+    *buff = &g_tmp_buffer[0];
+    return RT_ERROR_NONE;
+  }
+  MOCK_METHOD2(rtBuffConfirm, int32_t(void *buff, const uint64_t size));
+};
+}  // namespace
+} // namespace
+
+class HeterogeneousModelExecutorTest : public testing::Test {
+ protected:
+  class MockExchangeService : public ExchangeService {
+   public:
+    Status CreateQueue(int32_t device_id,
+                       const string &name,
+                       const MemQueueAttr &mem_queue_attr,
+                       uint32_t &queue_id) override {
+      queue_id = queue_id_gen_++;
+      return SUCCESS;
+    }
+    MOCK_METHOD5(Enqueue, Status(int32_t, uint32_t, const void *, size_t, const ExchangeService::ControlInfo &));
+    MOCK_METHOD5(Enqueue, Status(int32_t, uint32_t, size_t, const ExchangeService::FillFunc &, const ExchangeService::ControlInfo &));
+    MOCK_METHOD5(Dequeue, Status(int32_t, uint32_t, void * , size_t, ExchangeService::ControlInfo &));
+    MOCK_METHOD5(DequeueMbufTensor, Status(int32_t, uint32_t, std::shared_ptr<AlignedPtr> &, size_t, ExchangeService::ControlInfo &));
+    MOCK_METHOD4(DequeueTensor, Status(int32_t, uint32_t, GeTensor & , ExchangeService::ControlInfo &));
+    MOCK_METHOD4(DequeueMbuf, Status(int32_t, uint32_t, rtMbufPtr_t *, int32_t));
+
+    void ResetQueueInfo(const int32_t device_id, const uint32_t queue_id) override {
+      return;
+    }
+
+    Status Enqueue(int32_t device_id, uint32_t queue_id, size_t size, rtMbufPtr_t m_buf,
+                   const ControlInfo &control_info) override {
+      return SUCCESS;
+    }
+    Status Enqueue(const int32_t device_id, const uint32_t queue_id, const std::vector<BuffInfo> &buffs,
+                   const ControlInfo &control_info) override {
+      return SUCCESS;
+    }
+    Status Peek(int32_t device_id, uint32_t queue_id, size_t &size) override {
+      return SUCCESS;
+    }
+    Status DestroyQueue(int32_t device_id, uint32_t queue_id) override {
+      return SUCCESS;
+    }
+
+    int queue_id_gen_ = 100;
+  };
+
+  class MockModelDeployer : public ModelDeployer {
+   public:
+    Status DeployModel(const FlowModelPtr &flow_model,
+                       const vector<uint32_t> &input_queue_ids,
+                       const vector<uint32_t> &output_queue_ids,
+                       DeployResult &deploy_result) override {
+      return SUCCESS;
+    }
+    Status Undeploy(uint32_t model_id) override {
+      return SUCCESS;
+    }
+    Status GetDeviceMeshIndex(const int32_t device_id, std::vector<int32_t> &node_mesh_index) override {
+      node_mesh_index = {0, 0, device_id, 0};
+      return SUCCESS;
+    }
+  };
+
+  class MockExecutionRuntime : public ExecutionRuntime {
+   public:
+    Status Initialize(const map<std::string, std::string> &options) override {
+      return SUCCESS;
+    }
+    Status Finalize() override {
+      return SUCCESS;
+    }
+    ModelDeployer &GetModelDeployer() override {
+      return model_deployer_;
+    }
+    ExchangeService &GetExchangeService() override {
+      return exchange_service_;
+    }
+
+   private:
+    MockModelDeployer model_deployer_;
+    MockExchangeService exchange_service_;
+  };
+
+  class HeterogeneousModelExecutorMock : public HeterogeneousModelExecutor {
+   public:
+    HeterogeneousModelExecutorMock(const FlowModelPtr &flow_model, const DeployResult &deploy_result, const uint32_t outputs_num = 1U)
+        : HeterogeneousModelExecutor(flow_model, deploy_result) {
+      outputs_num_ = outputs_num;
+    }
+
+    ~HeterogeneousModelExecutorMock() = default;
+
+    Status ExecuteGraphAsync(const uint32_t graph_id,
+                             const GeRootModelPtr &ge_root_model,
+                             const std::vector<Tensor> &input_tensor,
+                             const RunAsyncCallback &callback) const override{
+      (void) graph_id;
+      (void) ge_root_model;
+      (void) input_tensor;
+      std::vector<Tensor> model_outputs(outputs_num_);
+      callback(SUCCESS, model_outputs);
+      return SUCCESS;
+    }
+
+    Status ExecuteGraph(const uint32_t graph_id,
+                        const GeRootModelPtr &ge_root_model,
+                        const std::vector<GeTensor> &input_tensor,
+                        std::vector<GeTensor> &output_tensor) const override {
+      (void) graph_id;
+      (void) ge_root_model;
+      std::vector<GeTensor> ouput(outputs_num_);
+      if (!input_tensor.empty()) {
+        for (uint32_t i = 0; i < outputs_num_; i++) {
+          ouput[i].MutableTensorDesc().SetPlacement(input_tensor[0].GetTensorDesc().GetPlacement());
+        }
+      }
+      output_tensor = std::move(ouput);
+      return SUCCESS;
+    }
+
+   private:
+    uint32_t outputs_num_{0U};
+  };
+
+  void SetUp() override {
+    default_root_model_ = StubModels::BuildRootModel(StubModels::BuildGraphWithoutNeedForBindingQueues());
+    default_executor_ = DefaultExecutor();
+    default_executor_->SetModelId(666);
+    ExecutionRuntime::SetExecutionRuntime(make_shared<MockExecutionRuntime>());
+  }
+
+  void TearDown() override {
+    RuntimeStub::Reset();
+  }
+
+  unique_ptr<HeterogeneousModelExecutor> DefaultExecutor() {
+    DeployResult deploy_result;
+    deploy_result.model_id = 777;
+    deploy_result.input_queue_attrs = {{1, 0, 0}, {2, 0, 0}};
+    deploy_result.broadcast_input_queue_attrs= {{{1, 0, 0}}, {{2, 0, 0}}};
+    deploy_result.output_queue_attrs = {{5, 0, 0}};
+    deploy_result.input_model_name = default_root_model_->GetModelName();
+    deploy_result.dev_abnormal_callback = []() -> Status { return SUCCESS; };
+    deploy_result.deploy_with_flow = true;
+    auto flow_model = std::make_shared<FlowModel>();
+    flow_model->AddSubModel(default_root_model_);
+    return unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutor(flow_model, deploy_result));
+  }
+
+  unique_ptr<HeterogeneousModelExecutor> DefaultPsExecutor() {
+    DeployResult deploy_result;
+    deploy_result.model_id = 777;
+    deploy_result.input_queue_attrs = {};
+    deploy_result.output_queue_attrs = {};
+    deploy_result.input_model_name = default_root_model_->GetModelName();
+    deploy_result.deploy_with_flow = false;
+    auto flow_model = std::make_shared<FlowModel>();
+    flow_model->AddSubModel(default_root_model_);
+    flow_model->submodels_[default_root_model_->GetModelName()]->SetModelType("PS");
+    return unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutor(flow_model, deploy_result));
+  }
+
+  GeRootModelPtr default_root_model_;
+  unique_ptr<HeterogeneousModelExecutor> default_executor_;
+};
+
+MATCHER_P(Enqueue3VoidMatcher, data, "") {
+  return true;
+}
+
+MATCHER_P(Enqueue3SizeMatcher, size, "") {
+  return true;
+}
+
+namespace {
+Status DequeueNoTilingStub(int32_t device_id, uint32_t queue_id, void *data, size_t size,
+                           ExchangeService::ControlInfo &control_info) {
+  RuntimeTensorDesc mbuf_tensor_desc;
+  mbuf_tensor_desc.shape[0] = 4;
+  mbuf_tensor_desc.shape[1] = 1;
+  mbuf_tensor_desc.shape[2] = 1;
+  mbuf_tensor_desc.shape[3] = 224;
+  mbuf_tensor_desc.shape[4] = 224;
+  mbuf_tensor_desc.dtype = static_cast<int64_t>(DT_INT64);
+  mbuf_tensor_desc.data_addr = static_cast<int64_t>(reinterpret_cast<intptr_t>(data));
+  if (memcpy_s(data, sizeof(RuntimeTensorDesc), &mbuf_tensor_desc, sizeof(RuntimeTensorDesc)) != EOK) {
+    printf("Failed to copy mbuf data, dst addr:%p dst size:%zu, src size:%zu\n", data, size, sizeof(RuntimeTensorDesc));
+    return FAILED;
+  }
+  return 0;
+}
+
+Status DequeueNoTilingStubWithEOS(int32_t device_id, uint32_t queue_id, GeTensor &tensor,
+                                  ExchangeService::ControlInfo &control_info) {
+  control_info.end_of_sequence_flag = true;
+  return 0;
+}
+
+Status DequeueTensorFailed(int32_t device_id, uint32_t queue_id, GeTensor &tensor,
+                                  ExchangeService::ControlInfo &control_info) {
+  return ACL_ERROR_RT_QUEUE_EMPTY;
+}
+}
+
+/**
+ *     NetOutput
+ *         |
+ *       PC_3
+ *      /   \
+ *    PC_1  PC_2
+ *    |      |
+ *  data1  data2
+ */
+TEST_F(HeterogeneousModelExecutorTest, TestInitializeSuccess) {
+  ASSERT_EQ(default_executor_->input_queue_attrs_[0].queue_id, 1);
+  ASSERT_EQ(default_executor_->input_queue_attrs_[1].queue_id, 2);
+  ASSERT_EQ(default_executor_->output_queue_attrs_[0].queue_id, 5);
+  ASSERT_EQ(default_executor_->GetDeployedModelId(), 777);
+  ASSERT_EQ(default_executor_->model_id_, 666);
+
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  ASSERT_EQ(default_executor_->input_tensor_desc_.size(), 2);
+  ASSERT_EQ(default_executor_->output_tensor_desc_.size(), 1);
+  ASSERT_EQ(default_executor_->input_tensor_sizes_.size(), 2);
+  ASSERT_EQ(default_executor_->output_tensor_sizes_.size(), 1);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestWithoutFlowInitializeSuccess) {
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  std::vector<GeTensor> input_tensors;
+  input_tensors.resize(default_executor_->input_queue_attrs_.size());
+  std::vector<GeTensor> new_input_tensors;
+  std::vector<int32_t> input_indices;
+  for (size_t i = 0U; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    input_indices.emplace_back(i);
+  }
+  std::vector<int32_t> output_indices;
+  for (size_t i = 0U; i < default_executor_->output_queue_attrs_.size(); ++i) {
+    output_indices.emplace_back(i);
+  }
+  ASSERT_EQ(default_executor_->PrepareSubmodelInputs(input_tensors, input_indices, new_input_tensors), SUCCESS);
+  std::vector<GeTensor> output_tensors(default_executor_->output_queue_attrs_.size());
+  std::vector<GeTensor> new_output_tensors(output_indices.size());
+  ASSERT_EQ(default_executor_->PrepareModelOutputs(output_tensors, output_indices, new_output_tensors), SUCCESS);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestInitializeWithSingleModel) {
+  auto model = StubModels::BuildRootModel(StubModels::BuildGraphWithoutNeedForBindingQueues());
+  auto &submodels = model->GetSubmodels();
+  auto it = submodels.find("subgraph-1");
+  auto single_model = it->second;
+  DeployResult deploy_result = {};
+  deploy_result.model_id = 777;
+  deploy_result.input_queue_attrs = {{1, 0, 0}};
+  deploy_result.output_queue_attrs = {{2, 0, 0}};
+  auto flow_model = std::make_shared<FlowModel>();
+  flow_model->AddSubModel(model);
+  HeterogeneousModelExecutor executor(flow_model, deploy_result);
+  ASSERT_EQ(executor.Initialize(), SUCCESS);
+  ASSERT_EQ(executor.flow_model_->GetSubmodels().size(), 1);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestBuildTensorDescMappingFailed) {
+  auto &model_relation = *default_root_model_->model_relation_;
+  std::map<std::string, GeTensorDescPtr> mapping;
+
+  default_executor_->model_relation_ =  default_root_model_->model_relation_;
+
+  // test input queue size mismatches
+  model_relation.submodel_endpoint_infos["subgraph-1"].input_endpoint_names.emplace_back("queue_0");
+  ASSERT_EQ(default_executor_->BuildInputTensorDescMapping(mapping), PARAM_INVALID);
+
+  // test output queue size mismatches
+  model_relation.submodel_endpoint_infos["subgraph-1"].output_endpoint_names.clear();
+  ASSERT_EQ(default_executor_->BuildOutputTensorDescMapping(mapping), PARAM_INVALID);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestSetTensorInfoFailed) {
+  std::map<std::string, GeTensorDescPtr> input_mapping;
+  GeShape ge_shape{vector<int64_t>({1, 2, 3, 4})};
+  GeTensorDescPtr input = std::make_shared<GeTensorDesc>();
+  input->SetShape(ge_shape);
+  input->SetFormat(FORMAT_NCHW);
+  input->SetDataType(DT_FLOAT);
+  input_mapping["input"] = input;
+  TensorUtils::SetSize(*input, -1);
+
+  DeployResult deploy_result = {};
+  deploy_result.model_id = 777;
+  deploy_result.input_queue_attrs = {{1, 0, 0}};
+  deploy_result.output_queue_attrs = {{2, 0 ,0}};
+  auto flow_model = std::make_shared<FlowModel>();
+  HeterogeneousModelExecutor executor(flow_model, deploy_result);
+  ASSERT_EQ(executor.SetTensorInfo(input_mapping, {"input"}, true), UNSUPPORTED);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestExecuteModelSuccess) {
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  std::vector<GeTensor> input_tensors;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_size = default_executor_->input_tensor_sizes_[i];
+    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+    input_tensors.emplace_back(tensor);
+  }
+
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  void *data = nullptr;
+  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<const void*>(Enqueue3VoidMatcher(data)), _, _))
+      .WillRepeatedly(Return(SUCCESS));
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
+  std::vector<GeTensor> output_tensors;
+  ASSERT_EQ(default_executor_->Execute(input_tensors, output_tensors), SUCCESS);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestExecuteModelFailed) {
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  std::vector<GeTensor> input_tensors;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_size = default_executor_->input_tensor_sizes_[i];
+    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+    input_tensors.emplace_back(tensor);
+  }
+
+  std::map<std::string, std::string> options_info;
+  options_info.insert(std::pair<std::string, std::string>("ge.exec.graphExecTimeout", "2000"));
+  ge::GetThreadLocalContext().SetGraphOption(options_info);
+
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  void *data = nullptr;
+  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<const void*>(Enqueue3VoidMatcher(data)), _, _))
+      .WillRepeatedly(Return(SUCCESS));
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return((Status)12345U));
+  std::vector<GeTensor> output_tensors;
+  ASSERT_EQ(default_executor_->Execute(input_tensors, output_tensors), (Status)12345U);
+  // check callback state return failed
+  default_executor_->dev_abnormal_callback_ = DevStatCallBackFail;
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return((Status)RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY)));
+  ASSERT_NE(default_executor_->Execute(input_tensors, output_tensors), SUCCESS);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestExecuteModelNoTilingSuccess) {
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  std::vector<GeTensor> input_tensors;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_size = default_executor_->input_tensor_sizes_[i];
+    default_executor_->input_is_no_tiling_[i] = true;
+    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+    input_tensors.emplace_back(tensor);
+  }
+
+  for (size_t i = 0; i < default_executor_->output_queue_attrs_.size(); ++i) {
+    default_executor_->output_is_no_tiling_[i] = true;
+    default_executor_->output_tensor_sizes_[i] = 1 * 1 * 224 * 224 * 10;
+  }
+
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  void *data = nullptr;
+  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<const void*>(Enqueue3VoidMatcher(data)), _, _))
+      .WillRepeatedly(Return(SUCCESS));
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(testing::Invoke(DequeueNoTilingStub));
+  std::vector<GeTensor> output_tensors;
+  ASSERT_EQ(default_executor_->Execute(input_tensors, output_tensors), SUCCESS);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestInputSizeMismatches) {
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  std::vector<GeTensor> input_tensors;
+  ASSERT_EQ(default_executor_->EnqueueInputTensors(input_tensors), PARAM_INVALID);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestEnqueueFailed) {
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  std::vector<GeTensor> input_tensors;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_size = default_executor_->input_tensor_sizes_[i];
+    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+    input_tensors.emplace_back(tensor);
+  }
+
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  void *data = nullptr;
+  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<const void*>(Enqueue3VoidMatcher(data)), _, _))
+      .WillRepeatedly(Return(RT_FAILED));
+  ASSERT_EQ(default_executor_->EnqueueInputTensors(input_tensors), RT_FAILED);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestRunAsync) {
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+
+  std::vector<Tensor> input_tensors;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_size = default_executor_->input_tensor_sizes_[i];
+    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+    input_tensors.emplace_back(TensorAdapter::AsTensor(tensor));
+  }
+
+  auto ret = default_executor_->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
+  });
+  ASSERT_EQ(ret, FAILED);  // not started
+
+  ASSERT_EQ(default_executor_->ModelRunStart(), SUCCESS);
+
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  void *data = nullptr;
+  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<const void*>(Enqueue3VoidMatcher(data)), _, _))
+      .WillRepeatedly(Return(SUCCESS));
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
+
+  std::mutex mu;
+  std::unique_lock<std::mutex> lk(mu);
+  condition_variable cb;
+  ret = FAILED;
+  default_executor_->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
+    cb.notify_all();
+    ret = status;
+  });
+
+  cb.wait_for(lk, std::chrono::seconds(5));
+  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);
+  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);  // not started
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestRunAsyncWithData) {
+  auto root_model = StubModels::BuildRootModel(StubModels::BuildSinglePartitionedCallGraph());
+
+  DeployResult deploy_result;
+  deploy_result.model_id = 777;
+  deploy_result.input_queue_attrs = {{1, 0, 0}, {2, 0, 0}};
+  deploy_result.output_queue_attrs = {{5, 0, 0}};
+  deploy_result.input_model_name = root_model->GetModelName();
+  deploy_result.deploy_with_flow = false;
+  auto flow_model = StubModels::BuildFlowModel(root_model->GetRootGraph());
+  auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
+  executor->model_indices_.clear();
+  executor->SetModelId(666);
+  ASSERT_EQ(executor->Initialize(), SUCCESS);
+  std::vector<ge::Tensor> input_tensors(executor->input_queue_attrs_.size());
+
+  auto ret = executor->ExecuteAsync(0, input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
+  });
+  ASSERT_EQ(ret, SUCCESS);
+  std::vector<ge::GeTensor> input_ge_tensors(executor->input_queue_attrs_.size());
+  std::vector<ge::GeTensor> output_ge_tensors;
+  ret = executor->Execute(0, input_ge_tensors, output_ge_tensors);
+  ASSERT_EQ(ret, SUCCESS);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, ExecuteAsyncWithPSModel_Success_Embedding) {
+  default_root_model_ = StubModels::BuildRootModel(StubModels::BuildPsGraphWithoutInputAndOutput());
+  default_executor_ = DefaultPsExecutor();
+  default_executor_->SetModelId(666);
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  std::vector<ge::Tensor> input_tensors;
+  input_tensors.resize(default_executor_->input_queue_attrs_.size());
+
+  auto ret = default_executor_->ExecuteAsync(0, input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
+  });
+  ASSERT_EQ(ret, SUCCESS);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, ExecuteAsyncWithoutInputAndOutput_Success_PSGraph) {
+  default_root_model_ = StubModels::BuildRootModel(StubModels::BuildPsGraphWithoutInputAndOutput());
+  DeployResult deploy_result;
+  deploy_result.model_id = 777;
+  deploy_result.input_queue_attrs = {};
+  deploy_result.output_queue_attrs = {};
+  deploy_result.input_model_name = default_root_model_->GetModelName();
+  deploy_result.deploy_with_flow = false;
+  auto flow_model = std::make_shared<FlowModel>();
+  flow_model->AddSubModel(default_root_model_);
+  flow_model->submodels_[default_root_model_->GetModelName()]->SetModelType("NPU");
+  flow_model->submodels_[default_root_model_->GetModelName()]->SetModelId(666);
+  default_executor_ = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutor(flow_model,
+                                                                                            deploy_result));
+  default_executor_->SetModelId(666);
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  std::vector<ge::Tensor> input_tensors;
+  input_tensors.resize(default_executor_->input_queue_attrs_.size());
+
+  shared_ptr<RunAsyncListener> listerner_ptr = MakeShared<RunAsyncListener>();
+  shared_ptr<DavinciModel> davinci_model1 = MakeShared<DavinciModel>(666, listerner_ptr);
+  davinci_model1->SetId(666);
+  davinci_model1->is_async_mode_ = true;
+  ModelManager::GetInstance().InsertModel(666U, davinci_model1);
+  RunAsyncCallback call_back = [&](Status status, std::vector<ge::Tensor> &outputs) {
+    (void) status;
+    (void) outputs;
+  };
+  auto ret = default_executor_->ExecuteAsync(0, input_tensors, call_back);
+  ASSERT_EQ(ret, SUCCESS);
+  std::vector<ge::Tensor> outputs;
+  ASSERT_NE(listerner_ptr->sem_.Size(), 0);
+  RunAsyncCallback callback;
+  ASSERT_EQ(listerner_ptr->OnComputeDone(666, 0, SUCCESS, outputs), SUCCESS);
+  ModelManager::GetInstance().DeleteModel(666U);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestExecuteModelWithEOS) {
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  std::vector<GeTensor> input_tensors;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+  auto tensor_desc = default_executor_->input_tensor_desc_[i];
+  auto tensor_size = default_executor_->input_tensor_sizes_[i];
+  default_executor_->input_is_no_tiling_[i] = true;
+  GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+  input_tensors.emplace_back(tensor);
+  }
+
+  for (size_t i = 0; i < default_executor_->output_queue_attrs_.size(); ++i) {
+  default_executor_->output_is_no_tiling_[i] = true;
+  default_executor_->output_tensor_sizes_[i] = 1 * 1 * 224 * 224 * 10;
+  }
+
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  void *data = nullptr;
+  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<const void*>(Enqueue3VoidMatcher(data)), _, _))
+      .WillRepeatedly(Return(SUCCESS));
+  EXPECT_CALL(exchange_service, DequeueTensor).WillRepeatedly(testing::Invoke(DequeueNoTilingStubWithEOS));
+  std::vector<GeTensor> output_tensors;
+  ASSERT_EQ(default_executor_->Execute(input_tensors, output_tensors), END_OF_SEQUENCE);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestFeedDataSuccess) {
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  std::vector<GeTensor> input_tensors;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_size = default_executor_->input_tensor_sizes_[i];
+    default_executor_->input_is_no_tiling_[i] = true;
+    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+    input_tensors.emplace_back(tensor);
+  }
+
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  void *data = nullptr;
+  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<const void*>(Enqueue3VoidMatcher(data)), _, _))
+      .WillRepeatedly(Return(SUCCESS));
+  DataFlowInfo info;
+  info.SetStartTime(1UL);
+  info.SetEndTime(2UL);
+  info.SetFlowFlags(0U);
+
+  auto original_handle = ExecutionRuntime::handle_;
+  ExecutionRuntime::handle_ = (void*)0x12345678;
+  std::vector<uint32_t> feed_indexes;
+  feed_indexes.resize(input_tensors.size());
+  // genertate feed indexes from 0
+  std::iota(feed_indexes.begin(), feed_indexes.end(), 0U);
+  default_executor_->is_fusion_input_[1] = true;
+  default_executor_->input_queue_attrs_[0].queue_id = UINT32_MAX;
+  Status ret = default_executor_->FeedData(feed_indexes, input_tensors, info, 1000);
+  ASSERT_EQ(ret, SUCCESS);
+  info.SetFlowFlags(1U);
+  ret = default_executor_->FeedData({}, {}, info, 1000);
+  ExecutionRuntime::handle_ = original_handle;
+  ASSERT_EQ(ret, SUCCESS);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestFeedDataWithSingleInputSuccess) {
+  auto model = StubModels::BuildRootModel(StubModels::BuildGraphWithoutNeedForBindingQueues());
+  auto &submodels = model->GetSubmodels();
+  auto it = submodels.find("subgraph-1");
+  auto single_model = it->second;
+  DeployResult deploy_result = {};
+  deploy_result.model_id = 777;
+  deploy_result.input_queue_attrs = {{1, 0, 0}};
+  deploy_result.output_queue_attrs = {{2, 0, 0}};
+  auto flow_model = std::make_shared<FlowModel>();
+  flow_model->AddSubModel(model);
+  HeterogeneousModelExecutor executor(flow_model, deploy_result);
+  ASSERT_EQ(executor.Initialize(), SUCCESS);
+
+  std::vector<GeTensor> input_tensors;
+  for (size_t i = 0; i < executor.input_queue_attrs_.size(); ++i) {
+    auto tensor_desc = executor.input_tensor_desc_[i];
+    auto tensor_size = executor.input_tensor_sizes_[i];
+    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+    input_tensors.emplace_back(tensor);
+  }
+
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  void *data = nullptr;
+  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<const void*>(Enqueue3VoidMatcher(data)), _, _))
+      .WillRepeatedly(Return(SUCCESS));
+  DataFlowInfo info;
+  info.SetStartTime(1UL);
+  info.SetEndTime(2UL);
+  info.SetFlowFlags(0U);
+
+  auto original_handle = ExecutionRuntime::handle_;
+  ExecutionRuntime::handle_ = (void*)0x12345678;
+  std::vector<uint32_t> feed_indexes;
+  feed_indexes.resize(input_tensors.size());
+  // genertate feed indexes from 0
+  std::iota(feed_indexes.begin(), feed_indexes.end(), 0U);
+  Status ret = executor.FeedData(feed_indexes, input_tensors, info, 1000);
+  ASSERT_EQ(ret, SUCCESS);
+  ExecutionRuntime::handle_ = original_handle;
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestFetchDataSuccess) {
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  for (size_t i = 0; i < default_executor_->output_queue_attrs_.size(); ++i) {
+    default_executor_->output_is_no_tiling_[i] = true;
+    default_executor_->output_tensor_sizes_[i] = 1 * 1 * 224 * 224 * 10;
+  }
+  auto &exchange_service = (MockExchangeService &)ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
+
+  DataFlowInfo info;
+  info.SetStartTime(1UL);
+  info.SetEndTime(2UL);
+  info.SetFlowFlags(0U);
+  std::vector<GeTensor> outputs;
+  auto original_handle = ExecutionRuntime::handle_;
+  ExecutionRuntime::handle_ = (void*)0x12345678;
+  Status ret = default_executor_->FetchData({}, outputs, info, 1000U);
+  ExecutionRuntime::handle_ = original_handle;
+  ASSERT_EQ(ret, SUCCESS);
+  EXPECT_EQ(outputs.size(), default_executor_->output_queue_attrs_.size());
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestFetchDataEOS) {
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  for (size_t i = 0; i < default_executor_->output_queue_attrs_.size(); ++i) {
+    default_executor_->output_is_no_tiling_[i] = true;
+    default_executor_->output_tensor_sizes_[i] = 1 * 1 * 224 * 224 * 10;
+  }
+  auto &exchange_service = (MockExchangeService &)ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, DequeueTensor).WillRepeatedly(testing::Invoke(DequeueNoTilingStubWithEOS));
+
+  DataFlowInfo info;
+  info.SetStartTime(1UL);
+  info.SetEndTime(2UL);
+  info.SetFlowFlags(0U);
+  std::vector<GeTensor> outputs;
+  auto original_handle = ExecutionRuntime::handle_;
+  ExecutionRuntime::handle_ = (void *)0x12345678;
+  Status ret = default_executor_->FetchData({}, outputs, info, 1000U);
+  ExecutionRuntime::handle_ = original_handle;
+  ASSERT_EQ(ret, END_OF_SEQUENCE);
+  EXPECT_EQ(outputs.size(), 0UL);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, ValidateInputOfMultiBatch) {
+  GetThreadLocalContext().graph_options_["ge.inputShape"] = "-1,1,224,224;-1,1,224,224";
+  GetThreadLocalContext().graph_options_["ge.dynamicDims"] = "2,2;10,10,";
+  GetThreadLocalContext().graph_options_["ge.dynamicNodeType"] = "1";
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  std::vector<GeTensor> input_tensors;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_size = default_executor_->input_tensor_sizes_[i];
+    default_executor_->input_is_no_tiling_[i] = true;
+    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+    input_tensors.emplace_back(tensor);
+  }
+  default_executor_->ome_context_.user_input_dims = {{"input1",{-1,1,224,224}},{"input2",{-1,1,224,224}}};
+  default_executor_->ome_context_.dynamic_shape_dims = {{2,2},{10,10}};
+  default_executor_->ome_context_.dynamic_node_type = "1";
+  default_executor_->ome_context_.is_subgraph_multi_batch = true;
+  default_executor_->is_multi_batch_ = true;
+  ASSERT_EQ(default_executor_->EnqueueInputTensors(input_tensors, 0U), FAILED);
+  default_executor_->ome_context_.dynamic_shape_dims = {{1,1},{2,2},{10,10}};
+  ASSERT_EQ(default_executor_->EnqueueInputTensors(input_tensors, 0U), SUCCESS);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestMbufEnqueueSuccess) {
+  constexpr int32_t kQueueDefaultTimeout = 10 * 60 * 1000;
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  const int tensor_des_size = sizeof(RuntimeTensorDesc);
+  std::vector<GeTensor> input_tensors;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    int64_t tensor_size = 0L;
+    auto ge_shape = default_executor_->input_tensor_desc_[i]->GetShape();
+    GeTensorDesc tensor_desc = GeTensorDesc(ge_shape);
+    TensorUtils::CalcTensorMemSize(ge_shape, FORMAT_ND, DT_FLOAT, tensor_size);
+    default_executor_->input_is_no_tiling_[i] = true;
+
+    GeTensor tensor;
+    void *pd = malloc(tensor_des_size + tensor_size);
+    memset_s(pd, tensor_des_size + tensor_size, 0, tensor_des_size + tensor_size);
+
+    uint8_t *pdata = PtrAdd<uint8_t>(PtrToPtr<void, uint8_t>(pd), tensor_des_size + 1, tensor_des_size);
+    tensor.SetTensorDesc(tensor_desc);
+    tensor.SetData(pdata, tensor_size, [](uint8_t *){});
+    input_tensors.emplace_back(tensor);
+  }
+
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  void *data = nullptr;
+  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<const void*>(Enqueue3VoidMatcher(data)), _, _))
+      .WillRepeatedly(Return(SUCCESS));
+
+  auto original_handle = ExecutionRuntime::handle_;
+  ExecutionRuntime::handle_ = (void *)0x12345678;
+  ASSERT_TRUE(ExecutionRuntime::handle_ != nullptr);
+  ASSERT_TRUE(ExecutionRuntime::IsHeterogeneous());
+  ASSERT_TRUE(ExecutionRuntime::GetInstance() != nullptr);
+
+  setenv("ENABLE_MBUF_ALLOCATOR", "1", true);
+  for (size_t i = 0; i < input_tensors.size(); ++i) {
+    ExchangeService::ControlInfo control_info{};
+    control_info.timeout = kQueueDefaultTimeout;
+    ASSERT_EQ(default_executor_->EnqueueInputTensor(input_tensors[i], i, control_info), SUCCESS);
+  }
+  for (size_t i = 0; i < input_tensors.size(); ++i) {
+    free(const_cast<void *>(PtrToPtr<uint8_t, void>(input_tensors[i].GetData().GetData() - tensor_des_size)));
+  }
+  ExecutionRuntime::handle_ = original_handle;
+  unsetenv("ENABLE_MBUF_ALLOCATOR");
+}
+
+
+TEST_F(HeterogeneousModelExecutorTest, TestNotSharedMbufEnqueueSuccess) {
+  constexpr int32_t kQueueDefaultTimeout = 10 * 60 * 1000;
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  const int tensor_des_size = sizeof(RuntimeTensorDesc);
+  std::vector<GeTensor> input_tensors;
+  std::vector<std::shared_ptr<void>> vec_ptr;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    int64_t tensor_size = 0L;
+    auto ge_shape = default_executor_->input_tensor_desc_[i]->GetShape();
+    GeTensorDesc tensor_desc = GeTensorDesc(ge_shape);
+    TensorUtils::CalcTensorMemSize(ge_shape, FORMAT_ND, DT_FLOAT, tensor_size);
+    default_executor_->input_is_no_tiling_[i] = true;
+
+    GeTensor tensor;
+    void *pd = malloc(tensor_des_size + tensor_size);
+    vec_ptr.push_back(std::shared_ptr<void>(pd, free));
+    memset_s(pd, tensor_des_size + tensor_size, 0, tensor_des_size + tensor_size);
+
+    uint8_t *pdata = PtrAdd<uint8_t>(PtrToPtr<void, uint8_t>(pd), tensor_des_size + 1, tensor_des_size);
+    tensor.SetTensorDesc(tensor_desc);
+    tensor.SetData(pdata, tensor_size, [](uint8_t *){});
+    input_tensors.emplace_back(tensor);
+  }
+  auto runtime_stub = std::make_shared<RuntimeMock>();
+  RuntimeStub::SetInstance(runtime_stub);
+  EXPECT_CALL(*runtime_stub, rtBuffConfirm).WillRepeatedly(Return(RT_FAILED));
+  for (size_t i = 0; i < input_tensors.size(); ++i) {
+    ExchangeService::ControlInfo control_info{};
+    control_info.timeout = kQueueDefaultTimeout;
+    ASSERT_EQ(default_executor_->EnqueueInputTensor(input_tensors[i], i, control_info), SUCCESS);
+  }
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestTensorListRunAsyncNoFusion) {
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+
+  std::vector<TensorDesc> input_tensor_desc_list;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto ge_tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_desc = TensorAdapter::GeTensorDesc2TensorDesc(*ge_tensor_desc);
+    input_tensor_desc_list.emplace_back(tensor_desc);
+  }
+
+  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
+  ContinuousTensorList tensor_list(input_tensor_desc_list);
+  ASSERT_EQ(tensor_list.Initialize(), GRAPH_SUCCESS);
+  ASSERT_EQ(tensor_list.GetTensorDescList().size(), 2);
+  ASSERT_EQ(tensor_list.GetTensorList().size(), 2);
+  ASSERT_EQ(tensor_list.GetDataList().size(), 2);
+  ASSERT_EQ(tensor_list.GetSizeList().size(), 2);
+
+  auto ret = default_executor_->ExecuteAsync(0, tensor_list, [&](Status status, std::vector<ge::Tensor> &outputs) {
+  });
+  ASSERT_EQ(ret, FAILED);  // not started
+
+  ASSERT_EQ(default_executor_->ModelRunStart(), SUCCESS);
+
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  void *data = nullptr;
+  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<const void*>(Enqueue3VoidMatcher(data)), _, _))
+      .WillRepeatedly(Return(SUCCESS));
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
+
+  std::mutex mu;
+  std::unique_lock<std::mutex> lk(mu);
+  condition_variable cb;
+  ret = FAILED;
+  default_executor_->ExecuteAsync(0, tensor_list, [&](Status status, std::vector<ge::Tensor> &outputs) {
+    cb.notify_all();
+    ret = status;
+  });
+
+  cb.wait_for(lk, std::chrono::seconds(5));
+  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);
+  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);  // not started
+  tensor_list.Finalize();
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestTensorListRunAsyncFusion) {
+  default_executor_->input_queue_attrs_ = {{1, 0, 0}, {1, 0, 0}}; // queue ids are same;
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+
+  std::vector<TensorDesc> input_tensor_desc_list;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto ge_tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_desc = TensorAdapter::GeTensorDesc2TensorDesc(*ge_tensor_desc);
+    input_tensor_desc_list.emplace_back(tensor_desc);
+  }
+
+  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
+  ContinuousTensorList tensor_list(input_tensor_desc_list);
+  ASSERT_EQ(tensor_list.Initialize(), GRAPH_SUCCESS);
+
+  auto ret = default_executor_->ExecuteAsync(0, tensor_list, [&](Status status, std::vector<ge::Tensor> &outputs) {
+  });
+  ASSERT_EQ(ret, FAILED);  // not started
+
+  ASSERT_EQ(default_executor_->ModelRunStart(), SUCCESS);
+
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  void *data = nullptr;
+  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<const void*>(Enqueue3VoidMatcher(data)), _, _))
+      .WillRepeatedly(Return(SUCCESS));
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
+
+  std::mutex mu;
+  std::unique_lock<std::mutex> lk(mu);
+  condition_variable cb;
+  ret = FAILED;
+  default_executor_->ExecuteAsync(0, tensor_list, [&](Status status, std::vector<ge::Tensor> &outputs) {
+    cb.notify_all();
+    ret = status;
+  });
+
+  cb.wait_for(lk, std::chrono::seconds(5));
+  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);
+  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);  // not started
+  tensor_list.Finalize();
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestTensorsExecuteFusion) {
+  default_executor_->input_queue_attrs_ = {{1, 0, 0}, {1, 0, 0}}; // queue ids are same;
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  std::vector<GeTensor> input_tensors;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_size = default_executor_->input_tensor_sizes_[i];
+    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+    input_tensors.emplace_back(tensor);
+  }
+
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  void *data = nullptr;
+  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<const void*>(Enqueue3VoidMatcher(data)), _, _))
+      .WillRepeatedly(Return(SUCCESS));
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
+  std::vector<GeTensor> output_tensors;
+  ASSERT_EQ(default_executor_->Execute(input_tensors, output_tensors), SUCCESS);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestTensorListExecute) {
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  std::vector<TensorDesc> input_tensor_desc_list;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto ge_tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_desc = TensorAdapter::GeTensorDesc2TensorDesc(*ge_tensor_desc);
+    input_tensor_desc_list.emplace_back(tensor_desc);
+  }
+
+  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
+  ContinuousTensorList tensor_list(input_tensor_desc_list);
+  ASSERT_EQ(tensor_list.Initialize(), GRAPH_SUCCESS);
+
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  void *data = nullptr;
+  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<const void*>(Enqueue3VoidMatcher(data)), _, _))
+      .WillRepeatedly(Return(SUCCESS));
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
+  std::vector<GeTensor> output_tensors;
+  ASSERT_EQ(default_executor_->Execute(0, tensor_list, output_tensors), SUCCESS);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, SynchronizeFlowModelSuccess) {
+  shared_ptr<DavinciModel> davinci_model1 = MakeShared<DavinciModel>(1, nullptr);
+  davinci_model1->SetId(1U);
+  davinci_model1->is_async_mode_ = true;
+  ModelManager::GetInstance().InsertModel(1U, davinci_model1);
+  auto root_model = StubModels::BuildRootModel(StubModels::BuildSinglePartitionedCallGraph());
+  DeployResult deploy_result;
+  auto flow_model = StubModels::BuildFlowModel(root_model->GetRootGraph());
+  flow_model->GetSubmodel("subgraph-1")->SetModelId(1U);
+  auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
+  auto ret = executor->SynchronizeFlowModel();
+  ASSERT_EQ(ret, SUCCESS);
+  ModelManager::GetInstance().DeleteModel(1U);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, ExecuteAsyncParallelSubmodelWithData) {
+  auto root_model = StubModels::BuildRootModel(StubModels::BuildParallelPartitionedCallGraph());
+
+  DeployResult deploy_result;
+  deploy_result.model_id = 777;
+  deploy_result.input_queue_attrs = {{1, 0, 0}};
+  deploy_result.output_queue_attrs = {{2, 0, 0}};
+  deploy_result.input_model_name = root_model->GetModelName();
+  deploy_result.deploy_with_flow = false;
+  auto flow_model = StubModels::BuildFlowModel(root_model->GetRootGraph());
+  auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
+  executor->model_indices_.clear();
+  executor->SetModelId(666);
+  ASSERT_EQ(executor->Initialize(), SUCCESS);
+  std::vector<ge::Tensor> input_tensors(executor->input_queue_attrs_.size());
+
+  auto ret = executor->ExecuteAsync(0, input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
+  });
+  ASSERT_EQ(ret, SUCCESS);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, ExecuteParallelSubmodelWithData) {
+  auto root_model = StubModels::BuildRootModel(StubModels::BuildParallelPartitionedCallGraph());
+
+  DeployResult deploy_result;
+  deploy_result.model_id = 777;
+  deploy_result.input_queue_attrs = {{1, 0, 0}};
+  deploy_result.output_queue_attrs = {{2, 0, 0}};
+  deploy_result.input_model_name = root_model->GetModelName();
+  deploy_result.deploy_with_flow = false;
+  auto flow_model = StubModels::BuildFlowModel(root_model->GetRootGraph());
+  uint32_t device_id = 0U;
+  for (const auto &submodel : flow_model->GetSubmodels()) {
+    submodel.second->SetDeviceId(device_id);
+    ++device_id;
+  }
+  auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
+  executor->model_indices_.clear();
+  executor->SetModelId(666);
+  ASSERT_EQ(executor->Initialize(), SUCCESS);
+  std::vector<ge::GeTensor> input_ge_tensors(executor->input_queue_attrs_.size());
+  std::vector<ge::GeTensor> output_ge_tensors;
+  auto ret = executor->Execute(0, input_ge_tensors, output_ge_tensors);
+  for (const auto &submodel : flow_model->GetSubmodels()) {
+    submodel.second->SetModelType("PS");
+  }
+  ret = executor->Execute(0, input_ge_tensors, output_ge_tensors);
+  ASSERT_EQ(ret, SUCCESS);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, ExecuteParallelSubmodelWithMultiOuputs) {
+  auto root_model = StubModels::BuildRootModel(StubModels::BuildParallelPartitionedCallGraphWithMultiOutputs());
+
+  DeployResult deploy_result;
+  deploy_result.model_id = 777;
+  deploy_result.input_queue_attrs = {{1, 0, 0}};
+  deploy_result.output_queue_attrs = {{2, 0, 0}};
+  deploy_result.input_model_name = root_model->GetModelName();
+  deploy_result.deploy_with_flow = false;
+  auto flow_model = StubModels::BuildFlowModel(root_model->GetRootGraph());
+  uint32_t device_id = 0U;
+  for (const auto &submodel : flow_model->GetSubmodels()) {
+    submodel.second->SetDeviceId(device_id);
+    ++device_id;
+  }
+  auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result, 2U));
+  executor->model_indices_.clear();
+  executor->SetModelId(666);
+  ASSERT_EQ(executor->Initialize(), SUCCESS);
+  std::vector<ge::Tensor> input_tensors(executor->input_queue_attrs_.size());
+  auto ret = executor->ExecuteAsync(0, input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
+  });
+  ASSERT_EQ(ret, SUCCESS);
+
+  std::vector<ge::GeTensor> input_ge_tensors(executor->input_queue_attrs_.size());
+  std::vector<ge::GeTensor> output_ge_tensors;
+  ret = executor->Execute(0, input_ge_tensors, output_ge_tensors);
+  ASSERT_EQ(ret, SUCCESS);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, ExecuteTensor) {
+  auto root_model = StubModels::BuildRootModel(StubModels::BuildParallelPartitionedCallGraph());
+  DeployResult deploy_result;
+  deploy_result.model_id = 777;
+  deploy_result.input_queue_attrs = {{1, 0, 0}};
+  deploy_result.output_queue_attrs = {{2, 0, 0}};
+  deploy_result.input_model_name = root_model->GetModelName();
+  deploy_result.deploy_with_flow = false;
+  auto flow_model = StubModels::BuildFlowModel(root_model->GetRootGraph());
+
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+
+  std::vector<Tensor> input_tensors;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_size = default_executor_->input_tensor_sizes_[i];
+    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+    input_tensors.emplace_back(TensorAdapter::AsTensor(tensor));
+  }
+
+  std::map<int32_t, std::vector<Tensor>> device_to_inputs;
+  uint32_t device_id = 0U;
+  for (const auto &submodel : flow_model->GetSubmodels()) {
+    submodel.second->SetDeviceId(device_id);
+    device_to_inputs[device_id] = input_tensors;
+    ++device_id;
+  }
+  auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
+  executor->model_indices_.clear();
+  executor->SetModelId(666);
+  ASSERT_EQ(executor->Initialize(), SUCCESS);
+  
+
+  std::map<int32_t, std::vector<Tensor>> output_tensors;
+  auto ret = executor->Execute(0, device_to_inputs, output_tensors);
+  ASSERT_EQ(ret, SUCCESS);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, CheckIsExecute) {
+  std::string deploy_device_id = "0:0:0:0";
+  ASSERT_EQ(default_executor_->CheckIsExecSubmodel(deploy_device_id, ""), false);
+  ASSERT_EQ(default_executor_->CheckIsExecSubmodel(deploy_device_id, "error"), false);
+  ASSERT_EQ(default_executor_->CheckIsExecSubmodel(deploy_device_id, "[0,1]"), true);
+  deploy_device_id = "0:0:1:0";
+  ASSERT_EQ(default_executor_->CheckIsExecSubmodel(deploy_device_id, "[0,1]"), true);
+  deploy_device_id = "0:0:2:0";
+  ASSERT_EQ(default_executor_->CheckIsExecSubmodel(deploy_device_id, "[0,1]"), false);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, BuildInputTensorDescMapping_DataLinkToFlowSend) {
+  DEF_GRAPH(flow_graph) {
+    auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0);
+    auto node0 = OP_CFG("Neg").InCnt(1).OutCnt(1);
+    auto flow_send_0 = OP_CFG("FlowSend").InCnt(1).OutCnt(0).Attr("tag_names", std::vector<std::string>{"FlowSend"});
+    auto flow_send_1 = OP_CFG("FlowSend").InCnt(1).OutCnt(0).Attr("tag_names", std::vector<std::string>{"FlowSend_1"});
+    CHAIN(NODE("data0", data0)->EDGE(0, 0)->NODE("node0", node0)->NODE("flow_send_0", flow_send_0));
+    CHAIN(NODE("data0", data0)->EDGE(0, 0)->NODE("flow_send_1", flow_send_1));
+  };
+
+  auto root_graph = ToComputeGraph(flow_graph);
+
+  auto flow_model = std::make_shared<FlowModel>();
+  auto model_relation = std::make_shared<ModelRelation>();
+  model_relation->endpoints.emplace_back("data0", EndpointType::kFlowSend);
+  model_relation->endpoints.emplace_back("node0", EndpointType::kFlowSend);
+  model_relation->root_model_endpoint_info.input_endpoint_names = {"data0"};
+  flow_model->SetModelRelation(model_relation);
+  flow_model->SetRootGraph(root_graph);
+
+  DeployResult deploy_result;
+  deploy_result.model_id = 777;
+  deploy_result.input_queue_attrs = {{1, 0, 0}};
+
+  HeterogeneousModelExecutor executor(flow_model, deploy_result);
+  executor.model_relation_ = model_relation;
+  std::map<std::string, GeTensorDescPtr> mapping;
+  EXPECT_EQ(executor.BuildInputTensorDescMapping(mapping), SUCCESS);
+  ASSERT_EQ(mapping.size(), 1U);
+  ASSERT_EQ(mapping.count("data0"), 1U);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, BuildInputTensorDescMapping_DataCtrLinkToOut) {
+  DEF_GRAPH(flow_graph) {
+    auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0);
+    auto data1 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 1);
+    auto node0 = OP_CFG("Neg").InCnt(1).OutCnt(1);
+    auto netoutput = OP_CFG("NetOutput").InCnt(1).OutCnt(1);
+    CHAIN(NODE("data0", data0)->EDGE(0, 0)->NODE("node0", node0)->NODE("netoutput", netoutput));
+    CTRL_CHAIN(NODE("data1", data1)->NODE("netoutput", netoutput));
+  };
+
+  auto root_graph = ToComputeGraph(flow_graph);
+
+  auto flow_model = std::make_shared<FlowModel>();
+  auto model_relation = std::make_shared<ModelRelation>();
+  model_relation->endpoints.emplace_back("data0", EndpointType::kDummyQueue);
+  model_relation->endpoints.emplace_back("data1", EndpointType::kDummyQueue);
+  model_relation->endpoints.emplace_back("node0", EndpointType::kQueue);
+  model_relation->root_model_endpoint_info.input_endpoint_names = {"data0", "data1"};
+  flow_model->SetModelRelation(model_relation);
+  flow_model->SetRootGraph(root_graph);
+
+  DeployResult deploy_result;
+  deploy_result.model_id = 777;
+  deploy_result.input_queue_attrs = {{1, 0, 0}, {2, 0, 0}};
+
+  HeterogeneousModelExecutor executor(flow_model, deploy_result);
+  executor.model_relation_ = model_relation;
+  std::map<std::string, GeTensorDescPtr> mapping;
+  EXPECT_EQ(executor.BuildInputTensorDescMapping(mapping), SUCCESS);
+  ASSERT_EQ(mapping.size(), 2U);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedRunAsync) {
+  default_executor_->is_dynamic_sched_ = true;
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+
+  std::vector<Tensor> input_tensors;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_size = default_executor_->input_tensor_sizes_[i];
+    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+    input_tensors.emplace_back(TensorAdapter::AsTensor(tensor));
+  }
+
+  auto ret = default_executor_->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
+  });
+  ASSERT_EQ(ret, FAILED);  // not started
+
+  ASSERT_EQ(default_executor_->ModelRunStart(), SUCCESS);
+
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  void *data = nullptr;
+  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<const void*>(Enqueue3VoidMatcher(data)), _, _))
+      .WillRepeatedly(Return(SUCCESS));
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
+
+  std::mutex mu;
+  std::unique_lock<std::mutex> lk(mu);
+  condition_variable cb;
+  ret = FAILED;
+  default_executor_->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
+    cb.notify_all();
+    ret = status;
+  });
+
+  cb.wait_for(lk, std::chrono::seconds(5));
+  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);
+  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);  // not started
+  default_executor_->is_dynamic_sched_ = false;
+}
+
+uint32_t g_sched_cnt;
+Status DynamicSchedDequeueMbufStub(int32_t device_id, uint32_t queue_id,
+                                   rtMbufPtr_t *m_buf, int32_t timeout) {
+  if (g_sched_cnt > 0 && queue_id == 105) {
+    domi::SubmodelStatus submodel_status;
+    auto queue_status = submodel_status.add_queue_statuses();
+    domi::QueueAttrs *queue_attrs = queue_status->mutable_queue_attrs();
+    queue_attrs->set_queue_id(0);
+    queue_attrs->set_logic_id(0);
+    queue_status->set_input_consume_num(0);
+    queue_status->set_queue_depth(0);
+    rtMbufPtr_t req_msg_mbuf = nullptr;
+    void *input_buffer = nullptr;
+    uint64_t input_buffer_size = 0;
+    auto req_msg_mbuf_size = submodel_status.ByteSizeLong();
+    EXPECT_EQ(rtMbufAlloc(&req_msg_mbuf, req_msg_mbuf_size), RT_ERROR_NONE);
+    EXPECT_EQ(rtMbufSetDataLen(req_msg_mbuf, req_msg_mbuf_size), RT_ERROR_NONE);
+    EXPECT_EQ(rtMbufGetBuffAddr(req_msg_mbuf, &input_buffer), RT_ERROR_NONE);
+    EXPECT_EQ(rtMbufGetBuffSize(req_msg_mbuf, &input_buffer_size), RT_ERROR_NONE);
+    EXPECT_EQ(submodel_status.SerializeToArray(input_buffer, static_cast<int32_t>(req_msg_mbuf_size)), true);
+    *m_buf = req_msg_mbuf;
+    return SUCCESS;
+  } else if (queue_id == 102) {
+    domi::FlowgwRequest flowgw_request;
+    flowgw_request.set_input_index(102);
+    auto queue_infos = flowgw_request.add_queue_infos();
+    domi::QueueAttrs *queue_attrs = queue_infos->mutable_queue_attrs();
+    queue_attrs->set_queue_id(1);
+    queue_attrs->set_logic_id(1);
+    queue_infos->set_model_uuid(1);
+    queue_infos->set_logic_group_id(1);
+    queue_infos->set_trans_id(0);
+    queue_infos->set_route_label(0);
+    queue_infos->set_choose_logic_id(0);
+    rtMbufPtr_t req_msg_mbuf = nullptr;
+    void *input_buffer = nullptr;
+    uint64_t input_buffer_size = 0;
+    auto req_msg_mbuf_size = flowgw_request.ByteSizeLong();
+    EXPECT_EQ(rtMbufAlloc(&req_msg_mbuf, req_msg_mbuf_size), RT_ERROR_NONE);
+    EXPECT_EQ(rtMbufSetDataLen(req_msg_mbuf, req_msg_mbuf_size), RT_ERROR_NONE);
+    EXPECT_EQ(rtMbufGetBuffAddr(req_msg_mbuf, &input_buffer), RT_ERROR_NONE);
+    EXPECT_EQ(rtMbufGetBuffSize(req_msg_mbuf, &input_buffer_size), RT_ERROR_NONE);
+    EXPECT_EQ(flowgw_request.SerializeToArray(input_buffer, static_cast<int32_t>(req_msg_mbuf_size)), true);
+    *m_buf = req_msg_mbuf;
+    return SUCCESS;
+  }
+  return RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY);
+}
+
+bool g_dynamic_sched_by_cache = false;
+Status DynamicSchedEnqueueStub(int32_t device_id, uint32_t queue_id, size_t size, const ExchangeService::FillFunc &fill_func,
+                   const ExchangeService::ControlInfo &control_info) {
+  if (queue_id == 101) {
+    rtMbufPtr_t req_msg_mbuf = nullptr;
+    void *input_buffer = nullptr;
+    EXPECT_EQ(rtMbufAlloc(&req_msg_mbuf, size), RT_ERROR_NONE);
+    EXPECT_EQ(rtMbufSetDataLen(req_msg_mbuf, size), RT_ERROR_NONE);
+    EXPECT_EQ(rtMbufGetBuffAddr(req_msg_mbuf, &input_buffer), RT_ERROR_NONE);
+    EXPECT_EQ(fill_func(input_buffer, size), SUCCESS);
+    google::protobuf::io::ArrayInputStream stream(input_buffer, static_cast<int32_t>(size));
+    domi::FlowgwResponse flowgw_response;
+    EXPECT_EQ(flowgw_response.ParseFromZeroCopyStream(&stream), true);
+    g_sched_cnt++;
+    rtMbufFree(req_msg_mbuf);
+  }
+  return SUCCESS;
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFindGroupIndexByDefaultStatus) {
+  default_executor_->is_dynamic_sched_ = true;
+  DeployQueueAttr queue_attr;
+  queue_attr.queue_id = 105;
+  default_executor_->status_input_queue_attrs_.push_back(queue_attr);
+  queue_attr.queue_id = 101;
+  queue_attr.global_logic_id = 1;
+  default_executor_->sched_input_queue_attrs_.push_back(queue_attr);
+  queue_attr.queue_id = 102;
+  default_executor_->sched_output_queue_attrs_.push_back(queue_attr);
+
+  DeployPlan::DeviceInfo device_info =
+      DeployPlan::DeviceInfo(static_cast<int32_t>(CPU), 0, 0);
+  DeployPlan::ExtendedIndexInfo index_info;
+  index_info.device_info = device_info;
+  index_info.submodel_instance_name = "model1";
+  index_info.is_normal = true;
+  DeployPlan::DynamicGroupRouteInfo route1 = {0, 0, index_info, false};
+  DeployPlan::DynamicGroupRouteInfo route2 = {1, 1, index_info, false};
+  DeployPlan::DynamicGroupRouteInfo route3 = {2, 2, index_info, false};
+  DeployPlan::DstGroupInfo group_info {3, {route1, route2, route3}};
+  default_executor_->model_index_info_ = {{1, {{1,
+      {{index_info}, {{1, group_info}}}
+  }}}};
+  default_executor_->datagw_request_bindings_ = {{1, 102}};
+  default_executor_->fetched_data_transids_ = {0, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66};
+  default_executor_->sched_cache_info_ = {
+    {
+      {0, 0}, {
+        {8, {{1,1}}}
+      }
+    },
+    {
+      {7, 8}, {
+        {20, {{21,22}}}
+      }
+    }
+  };
+  default_executor_->routelabel_cache_info_ = {
+    {{0, 0}, {{3, std::make_pair(1, "")}}},
+    {{7, 8}, {{9, std::make_pair(10, "")}}}
+  };
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  g_sched_cnt = 0;
+
+  std::vector<Tensor> input_tensors;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_size = default_executor_->input_tensor_sizes_[i];
+    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+    input_tensors.emplace_back(TensorAdapter::AsTensor(tensor));
+  }
+
+  auto ret = default_executor_->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
+  });
+  ASSERT_EQ(ret, FAILED);  // not started
+
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
+  size_t size = 0;
+  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<size_t>(Enqueue3SizeMatcher(size)), _, _))
+      .WillRepeatedly(testing::Invoke(DynamicSchedEnqueueStub));
+
+  ASSERT_EQ(default_executor_->ModelRunStart(), SUCCESS);
+
+  std::mutex mu;
+  std::unique_lock<std::mutex> lk(mu);
+  condition_variable cb;
+  ret = FAILED;
+  default_executor_->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
+    cb.notify_all();
+    ret = status;
+  });
+
+  cb.wait_for(lk, std::chrono::seconds(5));
+  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);
+  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);  // not started
+  default_executor_->is_dynamic_sched_ = false;
+  default_executor_->status_input_queue_attrs_.clear();
+  default_executor_->sched_input_queue_attrs_.clear();
+  default_executor_->sched_output_queue_attrs_.clear();
+  default_executor_->model_index_info_.clear();
+  default_executor_->datagw_request_bindings_.clear();
+  default_executor_->fetched_data_transids_.clear();
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFindGroupIndexBySched) {
+  default_executor_->is_dynamic_sched_ = true;
+  DeployQueueAttr queue_attr;
+  queue_attr.queue_id = 105;
+  default_executor_->status_input_queue_attrs_.push_back(queue_attr);
+  queue_attr.queue_id = 101;
+  queue_attr.global_logic_id = 1;
+  default_executor_->sched_input_queue_attrs_.push_back(queue_attr);
+  queue_attr.queue_id = 102;
+  default_executor_->sched_output_queue_attrs_.push_back(queue_attr);
+
+  DeployPlan::DeviceInfo device_info =
+      DeployPlan::DeviceInfo(static_cast<int32_t>(CPU), 0, 0);
+  DeployPlan::ExtendedIndexInfo index_info;
+  index_info.device_info = device_info;
+  index_info.submodel_instance_name = "model1";
+  index_info.is_normal = true;
+  DeployPlan::DynamicGroupRouteInfo route1 = {0, 0, index_info, false};
+  DeployPlan::DynamicGroupRouteInfo route2 = {1, 1, index_info, false};
+  DeployPlan::DynamicGroupRouteInfo route3 = {2, 2, index_info, false};
+  DeployPlan::DstGroupInfo group_info {1, {route1, route2, route3}};
+  default_executor_->model_index_info_ = {{1, {{1,
+      {{index_info}, {{1, group_info}}}
+  }}}};
+  default_executor_->datagw_request_bindings_ = {{1, 102}};
+  default_executor_->fetched_data_transids_ = {55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66};
+  HeterogeneousModelExecutor::QueueStatus status;
+  status.queue_depth = 0;
+  status.device_id = 0;
+  status.device_type = 0;
+  default_executor_->queue_status_info_[1].first = status;
+  default_executor_->queue_status_info_[1].second = 0;
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  g_sched_cnt = 0;
+
+  std::vector<Tensor> input_tensors;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_size = default_executor_->input_tensor_sizes_[i];
+    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+    input_tensors.emplace_back(TensorAdapter::AsTensor(tensor));
+  }
+
+  auto ret = default_executor_->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
+  });
+  ASSERT_EQ(ret, FAILED);  // not started
+
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
+  size_t size = 0;
+  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<size_t>(Enqueue3SizeMatcher(size)), _, _))
+      .WillRepeatedly(testing::Invoke(DynamicSchedEnqueueStub));
+
+  ASSERT_EQ(default_executor_->ModelRunStart(), SUCCESS);
+
+  std::mutex mu;
+  std::unique_lock<std::mutex> lk(mu);
+  condition_variable cb;
+  ret = FAILED;
+  default_executor_->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
+    cb.notify_all();
+    ret = status;
+  });
+
+  cb.wait_for(lk, std::chrono::seconds(5));
+  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);
+  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);  // not started
+  default_executor_->is_dynamic_sched_ = false;
+  default_executor_->status_input_queue_attrs_.clear();
+  default_executor_->sched_input_queue_attrs_.clear();
+  default_executor_->sched_output_queue_attrs_.clear();
+  default_executor_->model_index_info_.clear();
+  default_executor_->datagw_request_bindings_.clear();
+  default_executor_->fetched_data_transids_.clear();
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFindGroupIndexInSingleInstance) {
+  default_executor_->is_dynamic_sched_ = true;
+  DeployQueueAttr queue_attr;
+  queue_attr.queue_id = 105;
+  default_executor_->status_input_queue_attrs_.push_back(queue_attr);
+  queue_attr.queue_id = 101;
+  queue_attr.global_logic_id = 1;
+  default_executor_->sched_input_queue_attrs_.push_back(queue_attr);
+  queue_attr.queue_id = 102;
+  default_executor_->sched_output_queue_attrs_.push_back(queue_attr);
+
+  DeployPlan::DeviceInfo device_info =
+      DeployPlan::DeviceInfo(static_cast<int32_t>(CPU), 0, 0);
+  DeployPlan::ExtendedIndexInfo index_info;
+  index_info.device_info = device_info;
+  index_info.submodel_instance_name = "model1";
+  index_info.is_normal = true;
+  DeployPlan::DynamicGroupRouteInfo route1 = {0, 0, index_info, false};
+  DeployPlan::DynamicGroupRouteInfo route2 = {1, 1, index_info, true};
+  DeployPlan::DynamicGroupRouteInfo route3 = {2, 2, index_info, true};
+  DeployPlan::DstGroupInfo group_info {1, {route1, route2, route3}};
+  default_executor_->model_index_info_ = {{1, {{1,
+      {{index_info}, {{1, group_info}}}
+  }}}};
+  default_executor_->datagw_request_bindings_ = {{1, 102}};
+  default_executor_->fetched_data_transids_ = {55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66};
+  HeterogeneousModelExecutor::QueueStatus status;
+  status.queue_depth = 0;
+  status.device_id = 0;
+  status.device_type = 0;
+  default_executor_->queue_status_info_[1].first = status;
+  default_executor_->queue_status_info_[1].second = 0;
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  g_sched_cnt = 0;
+
+  std::vector<Tensor> input_tensors;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_size = default_executor_->input_tensor_sizes_[i];
+    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+    input_tensors.emplace_back(TensorAdapter::AsTensor(tensor));
+  }
+
+  auto ret = default_executor_->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
+  });
+  ASSERT_EQ(ret, FAILED);  // not started
+
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
+  size_t size = 0;
+  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<size_t>(Enqueue3SizeMatcher(size)), _, _))
+      .WillRepeatedly(testing::Invoke(DynamicSchedEnqueueStub));
+
+  ASSERT_EQ(default_executor_->ModelRunStart(), SUCCESS);
+
+  std::mutex mu;
+  std::unique_lock<std::mutex> lk(mu);
+  condition_variable cb;
+  ret = FAILED;
+  default_executor_->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
+    cb.notify_all();
+    ret = status;
+  });
+
+  cb.wait_for(lk, std::chrono::seconds(5));
+  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);
+  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);  // not started
+  default_executor_->is_dynamic_sched_ = false;
+  default_executor_->status_input_queue_attrs_.clear();
+  default_executor_->sched_input_queue_attrs_.clear();
+  default_executor_->sched_output_queue_attrs_.clear();
+  default_executor_->model_index_info_.clear();
+  default_executor_->datagw_request_bindings_.clear();
+  default_executor_->fetched_data_transids_.clear();
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedResponseEnqueueFailed) {
+  default_executor_->is_dynamic_sched_ = true;
+  DeployQueueAttr queue_attr;
+  queue_attr.queue_id = 105;
+  default_executor_->status_input_queue_attrs_.push_back(queue_attr);
+  queue_attr.queue_id = 101;
+  queue_attr.global_logic_id = 1;
+  default_executor_->sched_input_queue_attrs_.push_back(queue_attr);
+  queue_attr.queue_id = 102;
+  default_executor_->sched_output_queue_attrs_.push_back(queue_attr);
+
+  DeployPlan::DeviceInfo device_info =
+      DeployPlan::DeviceInfo(static_cast<int32_t>(CPU), 0, 0);
+  DeployPlan::ExtendedIndexInfo index_info;
+  index_info.device_info = device_info;
+  index_info.submodel_instance_name = "model1";
+  index_info.is_normal = true;
+  DeployPlan::ExtendedIndexInfo index_info2;
+  index_info2.device_info = device_info;
+  index_info2.submodel_instance_name = "model1";
+  index_info2.is_normal = false;
+  DeployPlan::DynamicGroupRouteInfo route1 = {0, 0, index_info, false};
+  DeployPlan::DynamicGroupRouteInfo route2 = {1, 1, index_info, false};
+  DeployPlan::DynamicGroupRouteInfo route3 = {2, 2, index_info, false};
+  DeployPlan::DynamicGroupRouteInfo route4 = {2, 2, index_info2, false};
+  DeployPlan::DstGroupInfo group_info {1, {route1, route2, route3, route4}};
+  default_executor_->model_index_info_ = {{1, {{1,
+      {{index_info}, {{1, group_info}}}
+  }}}};
+  default_executor_->datagw_request_bindings_ = {{1, 102}};
+  default_executor_->fetched_data_transids_ = {55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66};
+  HeterogeneousModelExecutor::QueueStatus status;
+  status.queue_depth = 0;
+  status.device_id = 0;
+  status.device_type = 0;
+  default_executor_->queue_status_info_[1].first = status;
+  default_executor_->queue_status_info_[1].second = 0;
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  g_sched_cnt = 0;
+
+  std::vector<Tensor> input_tensors;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_size = default_executor_->input_tensor_sizes_[i];
+    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+    input_tensors.emplace_back(TensorAdapter::AsTensor(tensor));
+  }
+
+  auto ret = default_executor_->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
+  });
+  ASSERT_EQ(ret, FAILED);  // not started
+
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
+  size_t size = 0;
+  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<size_t>(Enqueue3SizeMatcher(size)), _, _))
+      .WillRepeatedly(testing::Invoke(DynamicSchedEnqueueStub));
+
+  ASSERT_EQ(default_executor_->ModelRunStart(), SUCCESS);
+
+  std::mutex mu;
+  std::unique_lock<std::mutex> lk(mu);
+  condition_variable cb;
+  ret = FAILED;
+  default_executor_->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
+    cb.notify_all();
+    ret = status;
+  });
+
+  cb.wait_for(lk, std::chrono::seconds(5));
+  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);
+  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);  // not started
+  default_executor_->is_dynamic_sched_ = false;
+  default_executor_->status_input_queue_attrs_.clear();
+  default_executor_->sched_input_queue_attrs_.clear();
+  default_executor_->sched_output_queue_attrs_.clear();
+  default_executor_->model_index_info_.clear();
+  default_executor_->datagw_request_bindings_.clear();
+  default_executor_->fetched_data_transids_.clear();
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFindGroupIndexByCache) {
+  default_executor_->is_dynamic_sched_ = true;
+  DeployQueueAttr queue_attr;
+  queue_attr.queue_id = 105;
+  default_executor_->status_input_queue_attrs_.push_back(queue_attr);
+  queue_attr.queue_id = 101;
+  queue_attr.global_logic_id = 1;
+  default_executor_->sched_input_queue_attrs_.push_back(queue_attr);
+  queue_attr.queue_id = 102;
+  default_executor_->sched_output_queue_attrs_.push_back(queue_attr);
+
+  DeployPlan::DeviceInfo device_info =
+      DeployPlan::DeviceInfo(static_cast<int32_t>(CPU), 0, 0);
+  DeployPlan::ExtendedIndexInfo index_info;
+  index_info.device_info = device_info;
+  index_info.submodel_instance_name = "model1";
+  index_info.is_normal = true;
+  DeployPlan::DynamicGroupRouteInfo route1 = {0, 0, index_info, false};
+  DeployPlan::DynamicGroupRouteInfo route2 = {1, 1, index_info, false};
+  DeployPlan::DynamicGroupRouteInfo route3 = {2, 2, index_info, false};
+  DeployPlan::DstGroupInfo group_info {3, {route1, route2, route3}};
+  default_executor_->model_index_info_ = {{1, {{1,
+      {{index_info}, {{1, group_info}}}
+  }}}};
+  default_executor_->datagw_request_bindings_ = {{1, 102}};
+  default_executor_->fetched_data_transids_ = {7, 8, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66};
+  default_executor_->sched_cache_info_ = {
+    {
+      {0, 0}, {
+        {8, {{1,1}}}
+      }
+    },
+    {
+      {7, 8}, {
+        {20, {{21,22}}}
+      }
+    }
+  };
+  default_executor_->routelabel_cache_info_ = {
+    {{0, 0}, {{3, std::make_pair(1, "")}}},
+    {{7, 8}, {{9, std::make_pair(10, "")}}}
+  };
+  g_dynamic_sched_by_cache = true;
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  g_sched_cnt = 0;
+
+  std::vector<Tensor> input_tensors;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_size = default_executor_->input_tensor_sizes_[i];
+    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+    input_tensors.emplace_back(TensorAdapter::AsTensor(tensor));
+  }
+
+  auto ret = default_executor_->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
+  });
+  ASSERT_EQ(ret, FAILED);  // not started
+
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
+  size_t size = 0;
+  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<size_t>(Enqueue3SizeMatcher(size)), _, _))
+      .WillRepeatedly(testing::Invoke(DynamicSchedEnqueueStub));
+
+  ASSERT_EQ(default_executor_->ModelRunStart(), SUCCESS);
+
+  std::mutex mu;
+  std::unique_lock<std::mutex> lk(mu);
+  condition_variable cb;
+  ret = FAILED;
+  default_executor_->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
+    cb.notify_all();
+    ret = status;
+  });
+
+  cb.wait_for(lk, std::chrono::seconds(5));
+  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);
+  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);  // not started
+  default_executor_->is_dynamic_sched_ = false;
+  default_executor_->status_input_queue_attrs_.clear();
+  default_executor_->sched_input_queue_attrs_.clear();
+  default_executor_->sched_output_queue_attrs_.clear();
+  default_executor_->model_index_info_.clear();
+  default_executor_->datagw_request_bindings_.clear();
+  default_executor_->fetched_data_transids_.clear();
+  default_executor_->sched_cache_info_.clear();
+  default_executor_->routelabel_cache_info_.clear();
+  g_dynamic_sched_by_cache = false;
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedInitFailedWithWrongBindings) {
+  default_executor_->is_dynamic_sched_ = true;
+  DeployQueueAttr queue_attr;
+  queue_attr.queue_id = 105;
+  default_executor_->status_input_queue_attrs_.push_back(queue_attr);
+  queue_attr.queue_id = 101;
+  queue_attr.global_logic_id = 1;
+  default_executor_->sched_input_queue_attrs_.push_back(queue_attr);
+  queue_attr.queue_id = 102;
+  default_executor_->sched_output_queue_attrs_.push_back(queue_attr);
+
+  DeployPlan::DeviceInfo device_info =
+      DeployPlan::DeviceInfo(static_cast<int32_t>(CPU), 0, 0);
+  DeployPlan::ExtendedIndexInfo index_info;
+  index_info.device_info = device_info;
+  index_info.submodel_instance_name = "model1";
+  index_info.is_normal = true;
+  DeployPlan::DynamicGroupRouteInfo route1 = {0, 0, index_info, false};
+  DeployPlan::DynamicGroupRouteInfo route2 = {1, 1, index_info, false};
+  DeployPlan::DynamicGroupRouteInfo route3 = {2, 2, index_info, false};
+  DeployPlan::DstGroupInfo group_info {1, {route1, route2, route3}};
+  default_executor_->model_index_info_ = {{1, {{1,
+      {{index_info}, {{1, group_info}}}
+  }}}};
+  default_executor_->datagw_request_bindings_ = {{3, 102}};
+  ASSERT_EQ(default_executor_->Initialize(), FAILED);
+  default_executor_->is_dynamic_sched_ = false;
+  default_executor_->status_input_queue_attrs_.clear();
+  default_executor_->sched_input_queue_attrs_.clear();
+  default_executor_->sched_output_queue_attrs_.clear();
+  default_executor_->model_index_info_.clear();
+  default_executor_->datagw_request_bindings_.clear();
+  default_executor_->routelabel_cache_info_.clear();
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFetchDataSuccess) {
+  default_executor_->is_dynamic_sched_ = true;
+  DeployQueueAttr queue_attr;
+  queue_attr.queue_id = 105;
+  default_executor_->status_input_queue_attrs_.push_back(queue_attr);
+  queue_attr.queue_id = 101;
+  queue_attr.global_logic_id = 1;
+  default_executor_->sched_input_queue_attrs_.push_back(queue_attr);
+  queue_attr.queue_id = 102;
+  default_executor_->sched_output_queue_attrs_.push_back(queue_attr);
+
+  DeployPlan::DeviceInfo device_info =
+      DeployPlan::DeviceInfo(static_cast<int32_t>(CPU), 0, 0);
+  DeployPlan::ExtendedIndexInfo index_info;
+  index_info.device_info = device_info;
+  index_info.submodel_instance_name = "model1";
+  index_info.is_normal = true;
+  DeployPlan::DynamicGroupRouteInfo route1 = {0, 0, index_info, false};
+  DeployPlan::DynamicGroupRouteInfo route2 = {1, 1, index_info, false};
+  DeployPlan::DynamicGroupRouteInfo route3 = {2, 2, index_info, false};
+  DeployPlan::DstGroupInfo group_info {1, {route1, route2, route3}};
+  default_executor_->model_index_info_ = {{1, {{1,
+      {{index_info}, {{1, group_info}}}
+  }}}};
+  default_executor_->datagw_request_bindings_ = {{1, 102}};
+  default_executor_->fetched_data_transids_ = {55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66};
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  for (size_t i = 0; i < default_executor_->output_queue_attrs_.size(); ++i) {
+    default_executor_->output_is_no_tiling_[i] = true;
+    default_executor_->output_tensor_sizes_[i] = 1 * 1 * 224 * 224 * 10;
+  }
+  auto &exchange_service = (MockExchangeService &)ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
+
+  DataFlowInfo info;
+  info.SetStartTime(1UL);
+  info.SetEndTime(2UL);
+  info.SetFlowFlags(0U);
+  std::vector<GeTensor> outputs;
+  auto original_handle = ExecutionRuntime::handle_;
+  ExecutionRuntime::handle_ = (void*)0x12345678;
+  Status ret = default_executor_->FetchData({}, outputs, info, 1000U);
+  ExecutionRuntime::handle_ = original_handle;
+  ASSERT_EQ(ret, SUCCESS);
+  EXPECT_EQ(outputs.size(), default_executor_->output_queue_attrs_.size());
+  default_executor_->is_dynamic_sched_ = false;
+  default_executor_->status_input_queue_attrs_.clear();
+  default_executor_->sched_input_queue_attrs_.clear();
+  default_executor_->sched_output_queue_attrs_.clear();
+  default_executor_->model_index_info_.clear();
+  default_executor_->datagw_request_bindings_.clear();
+  default_executor_->fetched_data_transids_.clear();
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedModelIndexInfoUpdateSuccess) {
+  default_executor_->is_dynamic_sched_ = true;
+  DeployPlan::AbnormalStatusCallbackInfo abnormal_status_callback_info;
+  default_executor_->abnormal_status_callback_info_ = &abnormal_status_callback_info;
+  default_executor_->deploy_state_ = 0U;
+
+  DeployQueueAttr queue_attr;
+  queue_attr.queue_id = 105;
+  default_executor_->status_input_queue_attrs_.push_back(queue_attr);
+  queue_attr.queue_id = 101;
+  queue_attr.global_logic_id = 1;
+  default_executor_->sched_input_queue_attrs_.push_back(queue_attr);
+  queue_attr.queue_id = 102;
+  default_executor_->sched_output_queue_attrs_.push_back(queue_attr);
+
+  DeployPlan::DeviceInfo device_info =
+      DeployPlan::DeviceInfo(static_cast<int32_t>(CPU), 0, 0);
+  DeployPlan::ExtendedIndexInfo index_info;
+  index_info.device_info = device_info;
+  index_info.submodel_instance_name = "model1";
+  index_info.is_normal = true;
+  DeployPlan::DynamicGroupRouteInfo route1 = {0, 0, index_info, false};
+  DeployPlan::DynamicGroupRouteInfo route2 = {1, 1, index_info, false};
+  DeployPlan::DynamicGroupRouteInfo route3 = {2, 2, index_info, false};
+  DeployPlan::DstGroupInfo group_info {1, {route1, route2, route3}};
+  default_executor_->model_index_info_ = {{1, {{1,
+      {{index_info}, {{1, group_info}}}
+  }}}};
+  default_executor_->datagw_request_bindings_ = {{1, 102}};
+  DeployQueueAttr queue_attr2 = {};
+  queue_attr2.device_id = 0;
+  queue_attr2.queue_id = 0U;
+  default_executor_->input_queue_attrs_.emplace_back(queue_attr2);
+  default_executor_->output_queue_attrs_.emplace_back(queue_attr2);
+  default_executor_->control_input_queue_attrs_.emplace_back(queue_attr2);
+  default_executor_->control_output_queue_attrs_.emplace_back(queue_attr2);
+  GeShape ge_shape{vector<int64_t>({1, 2, 3, 4})};
+  GeTensorDescPtr tensor_desc = std::make_shared<GeTensorDesc>();
+  tensor_desc->SetShape(ge_shape);
+  tensor_desc->SetFormat(FORMAT_NCHW);
+  tensor_desc->SetDataType(DT_FLOAT);
+  default_executor_->output_tensor_desc_.emplace_back(std::move(tensor_desc));
+
+  auto &exchange_service = (MockExchangeService &)ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, DequeueTensor).WillRepeatedly(testing::Invoke(DequeueTensorFailed));
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(ACL_ERROR_RT_QUEUE_EMPTY));
+  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(Return(ACL_ERROR_RT_QUEUE_EMPTY));
+  printf("start AbnormalStatusCallbackInit\n");
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  printf("success AbnormalStatusCallbackInit size=%zu\n",
+      default_executor_->abnormal_status_callback_info_->callback_list.size());
+  uint32_t dynamic_sched = kCallbackStartRedeploy;
+  RootModelId2SubmodelName par2;
+  par2[0]["model1_0_0_1"] = false;
+  par2[0]["model2_0_0_1"] = false;
+  for (auto &iter : abnormal_status_callback_info.callback_list) {
+     ASSERT_EQ((iter.second(dynamic_sched, par2)), SUCCESS);
+   }
+  dynamic_sched = kCallbackDynamicSched;
+  for (auto &iter : abnormal_status_callback_info.callback_list) {
+     ASSERT_EQ((iter.second(dynamic_sched, par2)), SUCCESS);
+   }
+  dynamic_sched = kCallbackFailedRedeploy;
+  for (auto &iter : abnormal_status_callback_info.callback_list) {
+     ASSERT_EQ((iter.second(dynamic_sched, par2)), SUCCESS);
+   }
+  std::unordered_set<std::string> trimming_names = {"test_model"};
+  default_executor_->model_trimming_edges_model_instances_.emplace_back(trimming_names);
+  dynamic_sched = kCallbackStartRedeploy;
+  for (auto &iter : abnormal_status_callback_info.callback_list) {
+    ASSERT_EQ((iter.second(dynamic_sched, par2)), SUCCESS);
+  }
+  default_executor_->abnormal_submodel_instances_name_[default_executor_->GetDeployedModelId()] = {{"test_model", false}};
+  for (auto &iter : abnormal_status_callback_info.callback_list) {
+    ASSERT_EQ((iter.second(dynamic_sched, par2)), SUCCESS);
+  }
+  default_executor_->is_dynamic_sched_ = false;
+  default_executor_->status_input_queue_attrs_.clear();
+  default_executor_->sched_input_queue_attrs_.clear();
+  default_executor_->sched_output_queue_attrs_.clear();
+  default_executor_->model_index_info_.clear();
+  default_executor_->datagw_request_bindings_.clear();
+  default_executor_->fetched_data_transids_.clear();
+  default_executor_->deploy_state_ = 0U;
+  default_executor_->abnormal_status_callback_info_ = nullptr;
+  default_executor_->input_queue_attrs_.clear();
+  default_executor_->output_queue_attrs_.clear();
+  default_executor_->control_input_queue_attrs_.clear();
+  default_executor_->control_output_queue_attrs_.clear();
+  default_executor_->model_trimming_edges_model_instances_.clear();
+  default_executor_->abnormal_submodel_instances_name_.clear();
+}
+
+TEST_F(HeterogeneousModelExecutorTest, UpdateAbnormalNamesWithTrimmingModels) {
+  std::unordered_set<std::string> trimming_names = {"test_model", "test_model2"};
+  default_executor_->model_trimming_edges_model_instances_.emplace_back(trimming_names);
+  RootModelId2SubmodelName abnormal_submodel_instances_name;
+  abnormal_submodel_instances_name[default_executor_->GetDeployedModelId()] = {{"test_model", true}};
+  default_executor_->UpdateAbnormalInstanceList(abnormal_submodel_instances_name);
+  ASSERT_EQ(default_executor_->abnormal_submodel_instances_name_[default_executor_->GetDeployedModelId()].size(), 2);
+  ASSERT_EQ(default_executor_->abnormal_submodel_instances_name_[default_executor_->GetDeployedModelId()]["test_model2"], true);
+  default_executor_->model_trimming_edges_model_instances_.clear();
+  default_executor_->abnormal_submodel_instances_name_.clear();
+
+  default_executor_->model_trimming_edges_model_instances_.emplace_back(trimming_names);
+  abnormal_submodel_instances_name[default_executor_->GetDeployedModelId()] = {{"test_model", false}};
+  default_executor_->UpdateAbnormalInstanceList(abnormal_submodel_instances_name);
+  ASSERT_EQ(default_executor_->abnormal_submodel_instances_name_[default_executor_->GetDeployedModelId()].size(), 1);
+  ASSERT_EQ(default_executor_->abnormal_submodel_instances_name_[default_executor_->GetDeployedModelId()]["test_model"], false);
+  default_executor_->model_trimming_edges_model_instances_.clear();
+  default_executor_->abnormal_submodel_instances_name_.clear();
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFeedFetchRedeploying) {
+  default_executor_->is_dynamic_sched_ = true;
+  DeployPlan::AbnormalStatusCallbackInfo abnormal_status_callback_info;
+  default_executor_->abnormal_status_callback_info_ = &abnormal_status_callback_info;
+  default_executor_->deploy_state_ = 0U;
+
+  DeployQueueAttr queue_attr;
+  queue_attr.queue_id = 105;
+  default_executor_->status_input_queue_attrs_.push_back(queue_attr);
+  queue_attr.queue_id = 101;
+  queue_attr.global_logic_id = 1;
+  default_executor_->sched_input_queue_attrs_.push_back(queue_attr);
+  queue_attr.queue_id = 102;
+  default_executor_->sched_output_queue_attrs_.push_back(queue_attr);
+
+  DeployPlan::DeviceInfo device_info =
+      DeployPlan::DeviceInfo(static_cast<int32_t>(CPU), 0, 0);
+  DeployPlan::ExtendedIndexInfo index_info;
+  index_info.device_info = device_info;
+  index_info.submodel_instance_name = "model1";
+  index_info.is_normal = true;
+  DeployPlan::DynamicGroupRouteInfo route1 = {0, 0, index_info, false};
+  DeployPlan::DynamicGroupRouteInfo route2 = {1, 1, index_info, false};
+  DeployPlan::DynamicGroupRouteInfo route3 = {2, 2, index_info, false};
+  DeployPlan::DstGroupInfo group_info {1, {route1, route2, route3}};
+  default_executor_->model_index_info_ = {{1, {{1,
+      {{index_info}, {{1, group_info}}}
+  }}}};
+  default_executor_->datagw_request_bindings_ = {{1, 102}};
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  default_executor_->deploy_state_ = 1U;
+  {
+    GeTensor output_tensor;
+    std::shared_ptr<AlignedPtr> aligned_ptr;
+    ExchangeService::ControlInfo control_info;
+    size_t output_index = 0U;
+    ASSERT_EQ(default_executor_->DoDequeue(output_tensor, aligned_ptr, control_info, output_index), ACL_ERROR_GE_REDEPLOYING);
+  }
+  {
+    std::vector<uint32_t> indexes;
+    std::vector<GeTensor> inputs;
+    DataFlowInfo info;
+    int32_t timeout = 0;
+    ASSERT_EQ(default_executor_->FeedData(indexes, inputs, info, timeout), ACL_ERROR_GE_REDEPLOYING);
+  }
+  {
+    std::vector<uint32_t> indexes;
+    std::vector<GeTensor> outputs;
+    DataFlowInfo info;
+    int32_t timeout = 0;
+    ASSERT_EQ(default_executor_->FetchData(indexes, outputs, info, timeout), ACL_ERROR_GE_REDEPLOYING);
+  }
+
+  default_executor_->is_dynamic_sched_ = false;
+  default_executor_->status_input_queue_attrs_.clear();
+  default_executor_->sched_input_queue_attrs_.clear();
+  default_executor_->sched_output_queue_attrs_.clear();
+  default_executor_->model_index_info_.clear();
+  default_executor_->datagw_request_bindings_.clear();
+  default_executor_->fetched_data_transids_.clear();
+  default_executor_->deploy_state_ = 0U;
+  default_executor_->abnormal_status_callback_info_ = nullptr;
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestFeedDataSubhealthyState) {
+  default_executor_->deploy_state_ = 0U;
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  std::vector<GeTensor> input_tensors;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_size = default_executor_->input_tensor_sizes_[i];
+    default_executor_->input_is_no_tiling_[i] = true;
+    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+    input_tensors.emplace_back(tensor);
+  }
+
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  void *data = nullptr;
+  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<const void*>(Enqueue3VoidMatcher(data)), _, _))
+      .WillRepeatedly(Return(SUCCESS));
+  DataFlowInfo info;
+  info.SetStartTime(1UL);
+  info.SetEndTime(2UL);
+  info.SetFlowFlags(0U);
+
+  auto original_handle = ExecutionRuntime::handle_;
+  ExecutionRuntime::handle_ = (void*)0x12345678;
+  std::vector<uint32_t> feed_indexes;
+  feed_indexes.resize(input_tensors.size());
+  // genertate feed indexes from 0
+  std::iota(feed_indexes.begin(), feed_indexes.end(), 0U);
+  default_executor_->is_fusion_input_[1] = true;
+  default_executor_->input_queue_attrs_[0].queue_id = UINT32_MAX;
+  default_executor_->deploy_state_ = kCallbackRedeployDone;
+  Status ret = default_executor_->FeedData(feed_indexes, input_tensors, info, 1000);
+  ASSERT_EQ(ret, ACL_ERROR_GE_SUBHEALTHY);
+  default_executor_->deploy_state_ = 0U;
+  ExecutionRuntime::handle_ = original_handle;
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestFetchDataSubhealthyState) {
+  default_executor_->deploy_state_ = 0U;
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  for (size_t i = 0; i < default_executor_->output_queue_attrs_.size(); ++i) {
+    default_executor_->output_is_no_tiling_[i] = true;
+    default_executor_->output_tensor_sizes_[i] = 1 * 1 * 224 * 224 * 10;
+  }
+  auto &exchange_service = (MockExchangeService &)ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
+
+  DataFlowInfo info;
+  info.SetStartTime(1UL);
+  info.SetEndTime(2UL);
+  info.SetFlowFlags(0U);
+  std::vector<GeTensor> outputs;
+  auto original_handle = ExecutionRuntime::handle_;
+  ExecutionRuntime::handle_ = (void*)0x12345678;
+  default_executor_->deploy_state_ = kCallbackRedeployDone;
+  Status ret = default_executor_->FetchData({}, outputs, info, 1000U);
+  ExecutionRuntime::handle_ = original_handle;
+  ASSERT_EQ(ret, ACL_ERROR_GE_SUBHEALTHY);
+  EXPECT_EQ(outputs.size(), default_executor_->output_queue_attrs_.size());
+  default_executor_->deploy_state_ = 0U;
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestModelIndexInfoUpdate) {
+  DeployPlan::DeviceInfo device_info1 =
+      DeployPlan::DeviceInfo(static_cast<int32_t>(CPU), 0, 0);
+  DeployPlan::DeviceInfo device_info2 =
+      DeployPlan::DeviceInfo(static_cast<int32_t>(NPU), 1, 0);
+  DeployPlan::DeviceInfo device_info3 =
+      DeployPlan::DeviceInfo(static_cast<int32_t>(NPU), 1, 1);
+
+  DeployPlan::ExtendedIndexInfo index_info1;
+  index_info1.device_info = device_info1;
+  index_info1.submodel_instance_name = "model1";
+  index_info1.is_normal = true;
+  DeployPlan::ExtendedIndexInfo index_info1_false;
+  index_info1_false.device_info = device_info1;
+  index_info1_false.submodel_instance_name = "model1";
+  index_info1_false.is_normal = false;
+  DeployPlan::ExtendedIndexInfo index_info2;
+  index_info2.device_info = device_info2;
+  index_info2.submodel_instance_name = "model2";
+  index_info2.is_normal = true;
+  DeployPlan::ExtendedIndexInfo index_info3;
+  index_info3.device_info = device_info3;
+  index_info3.submodel_instance_name = "model3";
+  index_info3.is_normal = true;
+  DeployPlan::DynamicGroupRouteInfo route1 = {0, 0, index_info2, false};
+  DeployPlan::DynamicGroupRouteInfo route2 = {1, 1, index_info3, false};
+  DeployPlan::DynamicGroupRouteInfo route3 = {2, 2, index_info3, false};
+  DeployPlan::DstGroupInfo group_info {1, {route1, route2, route3}};
+  dlog_setlevel(0, 0, 0);
+  default_executor_->model_index_info_ = {{1, {{1,
+      {index_info1, {{1, group_info}}}
+  }}}};
+  default_executor_->abnormal_submodel_instances_name_[default_executor_->GetDeployedModelId()] = {{"model1", false}};
+  default_executor_->ModelIndexInfoUpdate();
+  EXPECT_EQ(default_executor_->model_index_info_[1][1].first.is_normal, false);
+  default_executor_->model_index_info_.clear();
+  default_executor_->abnormal_submodel_instances_name_.clear();
+  default_executor_->model_index_info_ = {{1, {{1,
+      {index_info1, {{1, group_info}}}
+  }}}};
+  default_executor_->abnormal_submodel_instances_name_[default_executor_->GetDeployedModelId()] = {{"model2", false}};
+  default_executor_->ModelIndexInfoUpdate();
+  EXPECT_EQ(default_executor_->model_index_info_[1][1].second[1].routes[0].extended_info.is_normal, false);
+  EXPECT_EQ(default_executor_->model_index_info_[1][1].second[1].routes[1].extended_info.is_normal, true);
+  dlog_setlevel(0, 3, 0);
+  default_executor_->model_index_info_.clear();
+  default_executor_->abnormal_submodel_instances_name_.clear();
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFeedDataSuccess) {
+  default_executor_->is_dynamic_sched_ = true;
+  DeployQueueAttr queue_attr;
+  queue_attr.queue_id = 105;
+  default_executor_->status_input_queue_attrs_.push_back(queue_attr);
+  queue_attr.queue_id = 101;
+  queue_attr.global_logic_id = 1;
+  default_executor_->sched_input_queue_attrs_.push_back(queue_attr);
+  queue_attr.queue_id = 102;
+  default_executor_->sched_output_queue_attrs_.push_back(queue_attr);
+
+  DeployPlan::DeviceInfo device_info =
+      DeployPlan::DeviceInfo(static_cast<int32_t>(CPU), 0, 0);
+  DeployPlan::ExtendedIndexInfo index_info;
+  index_info.device_info = device_info;
+  index_info.submodel_instance_name = "model1";
+  index_info.is_normal = true;
+  DeployPlan::DynamicGroupRouteInfo route1 = {0, 0, index_info, false};
+  DeployPlan::DynamicGroupRouteInfo route2 = {1, 1, index_info, false};
+  DeployPlan::DynamicGroupRouteInfo route3 = {2, 2, index_info, false};
+  DeployPlan::DstGroupInfo group_info {1, {route1, route2, route3}};
+  default_executor_->model_index_info_ = {{1, {{1,
+      {index_info, {{1, group_info}}}
+  }}}};
+  default_executor_->datagw_request_bindings_ = {{1, 102}};
+  default_executor_->fetched_data_transids_ = {55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66};
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  std::vector<GeTensor> input_tensors;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_size = default_executor_->input_tensor_sizes_[i];
+    default_executor_->input_is_no_tiling_[i] = true;
+    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+    input_tensors.emplace_back(tensor);
+  }
+
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  void *data = nullptr;
+  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<const void*>(Enqueue3VoidMatcher(data)), _, _))
+      .WillRepeatedly(Return(SUCCESS));
+  DataFlowInfo info;
+  info.SetStartTime(1UL);
+  info.SetEndTime(2UL);
+  info.SetFlowFlags(0U);
+
+  auto original_handle = ExecutionRuntime::handle_;
+  ExecutionRuntime::handle_ = (void*)0x12345678;
+  std::vector<uint32_t> feed_indexes;
+  feed_indexes.resize(input_tensors.size());
+  // genertate feed indexes from 0
+  std::iota(feed_indexes.begin(), feed_indexes.end(), 0U);
+  default_executor_->is_fusion_input_[1] = true;
+  Status ret = default_executor_->FeedData(feed_indexes, input_tensors, info, 1000);
+  ASSERT_EQ(ret, SUCCESS);
+  info.SetFlowFlags(1U);
+  ret = default_executor_->FeedData({}, {}, info, 1000);
+  ExecutionRuntime::handle_ = original_handle;
+  ASSERT_EQ(ret, SUCCESS);
+  default_executor_->is_dynamic_sched_ = false;
+  default_executor_->status_input_queue_attrs_.clear();
+  default_executor_->sched_input_queue_attrs_.clear();
+  default_executor_->sched_output_queue_attrs_.clear();
+  default_executor_->model_index_info_.clear();
+  default_executor_->datagw_request_bindings_.clear();
+  default_executor_->fetched_data_transids_.clear();
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestFillFusionInput) {
+  DeployResult deploy_result = {};
+  deploy_result.model_id = 777;
+  deploy_result.input_queue_attrs = {{1, 0, 0}};
+  deploy_result.output_queue_attrs = {{2, 0, 0}};
+  auto flow_model = std::make_shared<FlowModel>();
+  HeterogeneousModelExecutor executor(flow_model, deploy_result);
+  auto tensor_data1 = "qwertyui";
+  GeTensor tensor1(GeTensorDesc(GeShape({2, 2, 2}), FORMAT_NCHW, DT_INT8), (uint8_t *)tensor_data1, 8);
+  auto buff =std::unique_ptr<uint8_t[]>(new uint8_t[1500]);
+  std::vector<GeTensor> inputs;
+  inputs.emplace_back(tensor1);
+  EXPECT_EQ(executor.FillFusionInput(inputs, reinterpret_cast<void*>(buff.get()), 2048), SUCCESS);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, ExecuteTensorDistribute) {
+  auto root_model = StubModels::BuildRootModel(StubModels::BuildParallelPartitionedCallGraph());
+  DeployResult deploy_result;
+  deploy_result.model_id = 777;
+  deploy_result.input_queue_attrs = {{1, 0, 0}};
+  deploy_result.output_queue_attrs = {{2, 0, 0}};
+  deploy_result.input_model_name = root_model->GetModelName();
+  deploy_result.deploy_with_flow = false;
+  auto flow_model = StubModels::BuildFlowModel(root_model->GetRootGraph());
+
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  std::vector<Tensor> input_tensors;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_size = default_executor_->input_tensor_sizes_[i];
+    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+    tensor.MutableTensorDesc().SetPlacement(kPlacementDevice);
+    input_tensors.emplace_back(TensorAdapter::AsTensor(tensor));
+  }
+
+  uint32_t model_id = 666U;
+  std::map<int32_t, std::vector<Tensor>> device_to_inputs;
+  uint32_t device_id = 0U;
+  for (auto submodel : flow_model->GetSubmodels()) {
+    for (auto model : submodel.second->GetSubmodels()) {
+      model.second->SetModelId(model_id);
+    }
+    shared_ptr<DavinciModel> davinci_model = MakeShared<DavinciModel>(1, nullptr);
+    davinci_model->SetId(model_id);
+    InputOutputDescInfo output;
+    output.data_type = 0;
+    output.shape_info.num = 1;
+    output.shape_info.channel = 1;
+    output.shape_info.height = 224;
+    output.shape_info.width = 224;
+    davinci_model->output_descs_.emplace_back(output);
+    ModelManager::GetInstance().InsertModel(model_id, davinci_model);
+    submodel.second->SetDeviceId(device_id);
+    submodel.second->SetModelId(model_id);
+    device_to_inputs[device_id] = input_tensors;
+    ++device_id;
+    ++model_id;
+  }
+
+  auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
+  executor->model_indices_.clear();
+  executor->SetModelId(666);
+  ASSERT_EQ(executor->Initialize(), SUCCESS);
+
+  std::map<int32_t, std::vector<Tensor>> output_tensors;
+  auto ret = executor->Execute(0, device_to_inputs, output_tensors);
+  ASSERT_EQ(ret, SUCCESS);
+
+  // Enabel DynamicShape
+  model_id = 666U;
+  for (auto submodel : flow_model->GetSubmodels()) {
+    EXPECT_EQ(ModelManager::GetInstance().DeleteModel(model_id), SUCCESS);
+    ++model_id;
+  }
+
+  model_id = 666U;
+  for (auto submodel : flow_model->GetSubmodels()) {
+    auto hybrid_model = std::make_shared<hybrid::HybridDavinciModel>();
+    ModelManager::GetInstance().InsertModel(model_id, hybrid_model);
+    ++model_id;
+  }
+  auto executor3 = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
+  executor3->model_indices_.clear();
+  executor3->SetModelId(666);
+  ASSERT_EQ(executor3->Initialize(), SUCCESS);
+
+  output_tensors.clear();
+  ret = executor3->Execute(0, device_to_inputs, output_tensors);
+  ASSERT_EQ(ret, SUCCESS);
+  model_id = 666U;
+  for (auto submodel : flow_model->GetSubmodels()) {
+    EXPECT_EQ(ModelManager::GetInstance().DeleteModel(model_id), SUCCESS);
+    ++model_id;
+  }
+}
+
+TEST_F(HeterogeneousModelExecutorTest, PrepareModelOutputsDistributeTest) {
+  DeployResult deploy_result = {};
+  deploy_result.model_id = 777;
+  deploy_result.input_queue_attrs = {{1, 0, 0}};
+  deploy_result.output_queue_attrs = {{2, 0, 0}};
+  auto flow_model = std::make_shared<FlowModel>();
+  HeterogeneousModelExecutor executor(flow_model, deploy_result);
+
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  std::vector<GeTensor> submodel_outputs;
+  std::vector<Tensor> outputs;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_size = default_executor_->input_tensor_sizes_[i];
+    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+    tensor.MutableTensorDesc().SetPlacement(kPlacementHost);
+    submodel_outputs.emplace_back(tensor);
+    outputs.emplace_back(TensorAdapter::AsTensor(tensor));
+  }
+
+  std::vector<int32_t> output_indices{0,1};
+  EXPECT_EQ(executor.PrepareModelOutputsDistribute(submodel_outputs, output_indices, outputs), SUCCESS);
+}
+}  // namespace ge

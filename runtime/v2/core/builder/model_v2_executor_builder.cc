@@ -1,0 +1,299 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "model_v2_executor_builder.h"
+
+#include <cstring>
+#include <utility>
+#include "executor_builder.h"
+#include "common/types.h"
+#include "framework/common/debug/ge_log.h"
+#include "framework/common/util.h"
+#include "runtime/model_v2_executor.h"
+#include "equivalent_data_edges.h"
+#include "exe_graph/runtime/continuous_buffer.h"
+#include "exe_graph/runtime/context_extend.h"
+#include "exe_graph/lowering/exe_graph_attrs.h"
+#include "graph_async_value.h"
+#include "graph_executor_builder.h"
+#include "exe_graph/lowering/buffer_pool.h"
+#include "common/checker.h"
+#include "common/ge_call_wrapper.h"
+#include "runtime/subscriber/executor_subscribers_scheduler.h"
+#include "graph/utils/node_utils.h"
+#include "core/executor/sequential/execution_data/sequential_execution_data_builder.h"
+#include "framework/runtime/executor_option/multi_thread_executor_option.h"
+#include "graph/utils/fast_node_utils.h"
+#include "graph/utils/execute_graph_utils.h"
+
+namespace gert {
+namespace {
+bool EnableHostCache() {
+  ge::char_t enable_host_cache_env[MMPA_MAX_PATH] = {};
+  int32_t host_cache_capacity = 0;
+  const INT32 ret = mmGetEnv("HOST_CACHE_CAPACITY", &enable_host_cache_env[0], static_cast<uint32_t>(MMPA_MAX_PATH));
+  if (ret != EN_OK) {
+    GELOGD("HOST_CACHE_CAPACITY env is not exist. Turn off HOST CACHE");
+    return false;
+  }
+  GELOGD("HOST_CACHE_CAPACITY env is %s.", enable_host_cache_env);
+  if (ge::ConvertToInt32(std::string(enable_host_cache_env), host_cache_capacity) != ge::SUCCESS) {
+    return false;
+  }
+  if (host_cache_capacity <= 0) {
+    return false;
+  }
+  return true;
+}
+} // namespace
+ge::ExecuteGraphPtr GetExecuteGraph(ge::ExecuteGraph *const root_graph, SubExeGraphType eg_type) {
+  auto graph_type_str = GetSubExeGraphTypeStr(eg_type);
+  auto graph_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(root_graph, graph_type_str);
+  GE_ASSERT_NOTNULL(graph_node, "Failed to find node %s from root graph, execute graph type %d", graph_type_str,
+                    static_cast<int32_t>(eg_type));
+  auto sub_graph = ge::FastNodeUtils::GetSubgraphFromNode(graph_node, 0);
+  GE_ASSERT_NOTNULL(sub_graph, "Failed to get sub graph from node %s", graph_node->GetNamePtr());
+  return sub_graph->shared_from_this();
+}
+
+ge::graphStatus AllocRootGraphAnyValues(const ge::ExecuteGraphPtr &exe_graph,
+                                        SymbolsToValue &symbols_to_value,
+                                        TopologicalResourceGuard *resource_guard) {
+  auto executor_builder = GraphExecutorBuilder({nullptr, nullptr}, exe_graph, &symbols_to_value);
+  auto base_ed_builder = ge::MakeUnique<SequentialExecutionDataBuilder>(executor_builder);
+  GE_ASSERT_NOTNULL(base_ed_builder);
+  GraphAsyncValue graph_async_value;
+  GE_RETURN_IF_ERROR(base_ed_builder->AllocGraphAsyncValues(exe_graph->GetDirectNode(), graph_async_value));
+  resource_guard->ResetAnyValue(std::move(graph_async_value.values_guarder), graph_async_value.total_num);
+  return ge::SUCCESS;
+}
+
+ModelV2ExecutorBuilder::ModelV2ExecutorBuilder(const ge::ExecuteGraphPtr &exe_graph) : exe_graph_(exe_graph) {
+}
+
+ModelV2ExecutorBuilder &ModelV2ExecutorBuilder::ExecuteGraph(const ge::ExecuteGraphPtr &exe_graph) {
+  exe_graph_ = exe_graph;
+  return *this;
+}
+ModelV2ExecutorBuilder &ModelV2ExecutorBuilder::ModelData(const ge::ModelData &model_data) {
+  model_data_ = model_data;
+  return *this;
+}
+ModelV2ExecutorBuilder &ModelV2ExecutorBuilder::GeRootModel(const ge::GeRootModelPtr &root_model) {
+  root_model_ = root_model;
+  return *this;
+}
+
+std::unique_ptr<ModelV2Executor> ModelV2ExecutorBuilder::Build() const {
+  return Build(ExecutorType::kEnd);
+}
+
+std::unique_ptr<ModelV2Executor> ModelV2ExecutorBuilder::Build(ExecutorType executor_type) const {
+  ExecutorOption executor_option(executor_type);
+  return Build(executor_option);
+}
+
+std::unique_ptr<ModelV2Executor> ModelV2ExecutorBuilder::Build(const ExecutorOption &executor_option) const {
+  GE_TIMESTAMP_START(ModelV2ExecutorBuilderBuild);
+  GE_ASSERT_NOTNULL(exe_graph_);
+  auto executor = std::unique_ptr<ModelV2Executor>(new (std::nothrow) ModelV2Executor);
+  GE_ASSERT_NOTNULL(executor);
+  EquivalentDataEdges eq_data_edges;
+  SymbolsToValue symbols_to_value;
+  GE_TIMESTAMP_START(UpdateEquivalentEdges);
+  GE_ASSERT_GRAPH_SUCCESS(eq_data_edges.UpdateEquivalentEdges(exe_graph_.get()));
+  GE_TIMESTAMP_EVENT_END(UpdateEquivalentEdges, "ModelV2ExecutorBuilderBuild::UpdateEquivalentEdges");
+  GE_TIMESTAMP_START(AllocRootGraphAnyValues);
+  GE_ASSERT_GRAPH_SUCCESS(
+      AllocRootGraphAnyValues(exe_graph_, symbols_to_value, &(executor->resource_guard_)));
+  GE_TIMESTAMP_EVENT_END(AllocRootGraphAnyValues, "ModelV2ExecutorBuilderBuild::AllocRootGraphAnyValues");
+
+  GE_TIMESTAMP_START(ReadInBuffer);
+  auto buffer = ReadInBuffer(*executor.get());
+  GE_TIMESTAMP_EVENT_END(ReadInBuffer, "ModelV2ExecutorBuilderBuild::ReadInBuffer");
+  GE_ASSERT_NOTNULL(buffer);
+
+  GE_TIMESTAMP_START(ReadInComputeNodeInfo);
+  auto compute_node_info = ReadInComputeNodeInfo(*buffer, *executor.get());
+  GE_TIMESTAMP_EVENT_END(ReadInComputeNodeInfo, "ModelV2ExecutorBuilderBuild::ReadInComputeNodeInfo");
+  GE_ASSERT_NOTNULL(compute_node_info);
+
+  GE_TIMESTAMP_START(ReadInKernelExtendInfo);
+  auto kernel_extend_info = ReadInKernelExtendInfo(*buffer, *executor.get());
+  GE_TIMESTAMP_EVENT_END(ReadInKernelExtendInfo, "ModelV2ExecutorBuilderBuild::ReadInKernelExtendInfo");
+  GE_ASSERT_NOTNULL(kernel_extend_info);
+
+  GE_TIMESTAMP_START(ReadInModelDesc);
+  GE_ASSERT_SUCCESS(ReadInModelDesc(*executor.get()));
+  GE_TIMESTAMP_EVENT_END(ReadInModelDesc, "ModelV2ExecutorBuilderBuild::ReadInModelDesc");
+
+  GE_TIMESTAMP_START(BuildGraph);
+  // todo 临时环境变量
+  /**
+   * 规避方案：因版本尚未决策该特性在acl侧如何对外开放，先使用环境变量使能
+   * 方案详述：后续在acl侧调用ge接口时传入开关
+  */
+  bool enable_host_cache = EnableHostCache();
+
+  const ModelLevelData model_level_data = {compute_node_info, kernel_extend_info};
+  for (int32_t i = 0; i < kSubExeGraphTypeEnd; ++i) {
+    auto subgraph = GetExecuteGraph(exe_graph_.get(), static_cast<SubExeGraphType>(i));
+    GE_ASSERT_NOTNULL(subgraph, "Failed to get subgraph %s", GetSubExeGraphTypeStr(static_cast<SubExeGraphType>(i)));
+
+    ge::graphStatus ret;
+    if (i != static_cast<SubExeGraphType>(kMainExeGraph)) {
+      ret = GraphExecutorBuilder(model_level_data, subgraph, &symbols_to_value)
+                .Build(executor->graphs_[i]);
+    } else {
+      if (enable_host_cache) {
+        ret = GraphExecutorBuilder(model_level_data, subgraph, &symbols_to_value)
+                  .Build(ExecutorType::kHostCache, executor->graphs_[i]);
+      } else {
+        ret = GraphExecutorBuilder(model_level_data, subgraph, &symbols_to_value)
+                  .ExecutorOpt(executor_option)
+                  .Build(executor->graphs_[i]);
+      }
+    }
+    GE_ASSERT_SUCCESS(ret, "Failed to build subgraph executor %s",
+                      GetSubExeGraphTypeStr(static_cast<SubExeGraphType>(i)));
+  }
+  GE_TIMESTAMP_EVENT_END(BuildGraph, "ModelV2ExecutorBuilderBuild::BuildGraph");
+
+  ge::ComputeGraphPtr root_graph = (root_model_ != nullptr ? root_model_->GetRootGraph() : nullptr);
+  uint32_t cur_model_id = (root_model_ != nullptr ? root_model_->GetCurModelId() : 0U);
+  std::string model_name = (root_model_ != nullptr ? root_model_->GetModelName() : "");
+  // Init Aipp
+  if (root_model_ != nullptr) {
+    executor->InitAipp(root_model_->GetRootGraph());
+  }
+  GE_TIMESTAMP_START(SubscribersSchedulerInit);
+  const auto &subscriber_extend_info = ge::MakeShared<const SubscriberExtendInfo>(
+      executor.get(), exe_graph_, root_graph, model_data_, root_model_,
+      symbols_to_value, cur_model_id, model_name, nullptr, std::unordered_map<std::string, TraceAttr>{});
+  GE_ASSERT_NOTNULL(subscriber_extend_info);
+  executor->subscribers_.Init(subscriber_extend_info);
+  GE_TIMESTAMP_EVENT_END(SubscribersSchedulerInit, "ModelV2ExecutorBuilderBuild::SubscribersSchedulerInit");
+  GE_TIMESTAMP_EVENT_END(ModelV2ExecutorBuilderBuild, "ModelV2ExecutorBuilderBuild::All");
+  GE_ASSERT_NOTNULL(root_model_);
+  executor->host_resource_center_ = root_model_->GetHostResourceCenterPtr();
+  return executor;
+}
+const ContinuousBuffer *ModelV2ExecutorBuilder::ReadInBuffer(ModelV2Executor &executor) const {
+  auto buffer_data = ReadBufferFromAttr(kBuffer);
+  if (buffer_data == nullptr) {
+    return nullptr;
+  }
+  return reinterpret_cast<ContinuousBuffer *>(executor.resource_guard_.ResetBuffer(std::move(buffer_data)));
+}
+const ContinuousBuffer *ModelV2ExecutorBuilder::ReadInComputeNodeInfo(const ContinuousBuffer &buffer,
+                                                                      ModelV2Executor &executor) const {
+  auto buffer_data = ReadBufferFromAttr(kComputeNodeInfo);
+  if (buffer_data == nullptr) {
+    return nullptr;
+  }
+  auto c_nodes_info =
+      reinterpret_cast<ContinuousBuffer *>(executor.resource_guard_.ResetComputeNodeInfo(std::move(buffer_data)));
+
+  for (size_t i = 0U; i < c_nodes_info->GetNum(); ++i) {
+    auto c_node_info = c_nodes_info->Get<ComputeNodeInfo>(i);
+    auto node_name_index = reinterpret_cast<size_t>(c_node_info->GetNodeName());
+    auto node_type_index = reinterpret_cast<size_t>(c_node_info->GetNodeType());
+    auto node_name_p = buffer.Get<char>(node_name_index);
+    auto node_type_p = buffer.Get<char>(node_type_index);
+    if (node_name_p == nullptr || node_type_p == nullptr) {
+      return nullptr;
+    }
+    c_node_info->SetNodeName(node_name_p);
+    c_node_info->SetNodeType(node_type_p);
+  }
+  return c_nodes_info;
+}
+const ContinuousBuffer *ModelV2ExecutorBuilder::ReadInKernelExtendInfo(const ContinuousBuffer &buffer,
+                                                                       ModelV2Executor &executor) const {
+  auto buffer_data = ReadBufferFromAttr(kKernelExtendInfo);
+  if (buffer_data == nullptr) {
+    return nullptr;
+  }
+  auto kernels_extend_info =
+      reinterpret_cast<ContinuousBuffer *>(executor.resource_guard_.ResetKernelExtendInfo(std::move(buffer_data)));
+
+  for (size_t i = 0U; i < kernels_extend_info->GetNum(); ++i) {
+    auto ke_info = kernels_extend_info->Get<KernelExtendInfo>(i);
+    auto name_index = reinterpret_cast<size_t>(ke_info->GetKernelName());
+    auto type_index = reinterpret_cast<size_t>(ke_info->GetKernelType());
+    auto name_p = buffer.Get<char>(name_index);
+    auto type_p = buffer.Get<char>(type_index);
+    if (name_p == nullptr || type_p == nullptr) {
+      return nullptr;
+    }
+    ke_info->SetKernelName(name_p);
+    ke_info->SetKernelType(type_p);
+  }
+
+  return kernels_extend_info;
+}
+
+ge::graphStatus ModelV2ExecutorBuilder::ReadInModelDesc(ModelV2Executor &executor) const {
+  auto buffer_data = ReadBufferFromAttr(kModelDesc);
+  GE_ASSERT_NOTNULL(buffer_data);
+
+  auto model_desc_buffer =
+      reinterpret_cast<ContinuousBuffer *>(executor.resource_guard_.ResetModelDesc(std::move(buffer_data)));
+  auto model_desc = model_desc_buffer->Get<ModelDesc>(model_desc_buffer->GetNum() - 1);
+  GE_ASSERT_NOTNULL(model_desc);
+
+  auto space_registries = exe_graph_->TryGetExtAttr<std::shared_ptr<OpImplSpaceRegistryArray>>(kSpaceRegistry, nullptr);
+  if (space_registries != nullptr) {
+    model_desc->SetSpaceRegistries(space_registries.get());
+  } else {
+    GELOGW("Attention: default registry is not existed. Model desc and executor did not set space registry");
+  }
+  auto file_constant_weight_dir = exe_graph_->TryGetExtAttr<std::string>(kExternalFileConstantDir, "");
+  executor.SetFileConstantWeightDir(file_constant_weight_dir);
+  model_desc->SetFileConstantWeightDir(executor.GetFileConstantWeightDir().c_str());
+  executor.SetModelDesc(model_desc);
+
+  size_t input_num = 0U;
+  size_t output_num = 0U;
+  ModelIoDesc *io_descs = model_desc->AllMutableIoDesc(input_num, output_num);
+  GE_ASSERT_NOTNULL(io_descs);
+  for (size_t i = 0U; i < input_num + output_num; ++i) {
+    ModelIoDesc &io_desc = io_descs[i];
+    auto name_index = reinterpret_cast<size_t>(io_desc.GetName());
+    auto name = model_desc_buffer->Get<char>(name_index);
+    GE_ASSERT_NOTNULL(name);
+    io_desc.SetName(name);
+  }
+
+  return ge::GRAPH_SUCCESS;
+}
+
+std::unique_ptr<uint8_t[]> ModelV2ExecutorBuilder::ReadBufferFromAttr(const char *attr_name) const {
+  ge::Buffer attr_buffer;
+  if (!ge::AttrUtils::GetZeroCopyBytes(exe_graph_, attr_name, attr_buffer)) {
+    GELOGE(ge::PARAM_INVALID, "Failed to get buffer %s from root graph", attr_name);
+    return nullptr;
+  }
+  std::unique_ptr<uint8_t[]> buffer_data = ge::MakeUnique<uint8_t[]>(attr_buffer.GetSize());
+  if (buffer_data == nullptr) {
+    return nullptr;
+  }
+  size_t buffer_size = attr_buffer.GetSize();
+  size_t temp_size = 0UL;
+  while (temp_size < attr_buffer.GetSize()) {
+    size_t copy_size = (buffer_size > SECUREC_MEM_MAX_LEN) ? SECUREC_MEM_MAX_LEN : buffer_size;
+    if (memcpy_s(buffer_data.get() + temp_size, copy_size, attr_buffer.GetData() + temp_size, copy_size) != EOK) {
+      return nullptr;
+    }
+    temp_size += copy_size;
+    buffer_size -= copy_size;
+  }
+  return buffer_data;
+}
+}  // namespace gert

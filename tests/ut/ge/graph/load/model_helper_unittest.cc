@@ -1,0 +1,922 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include <stdio.h>
+#include <gtest/gtest.h>
+#include "mmpa/mmpa_api.h"
+#include "macro_utils/dt_public_scope.h"
+#include "framework/common/helper/model_helper.h"
+#include "hybrid/node_executor/aicore/aicore_op_task.h"
+#include "framework/omg/ge_init.h"
+#include "common/model/ge_model.h"
+#include "common/helper/model_parser_base.h"
+#include "graph/buffer/buffer_impl.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/utils/graph_utils_ex.h"
+#include "graph/debug/ge_attr_define.h"
+#include "graph/ge_local_context.h"
+#include "depends/runtime/src/runtime_stub.h"
+#include "macro_utils/dt_public_unscope.h"
+#include "faker/space_registry_faker.h"
+#include "common/path_utils.h"
+
+#include "proto/task.pb.h"
+
+using namespace std;
+extern std::string g_runtime_stub_mock;
+
+namespace ge {
+using namespace hybrid;
+namespace {
+const char *const kEnvName = "ASCEND_OPP_PATH";
+const char *const kEnvNameCustom = "ASCEND_CUSTOM_OPP_PATH";
+const string kOpsProto = "libopsproto_rt2.0.so";
+const string kOpMaster = "libopmaster_rt2.0.so";
+const string kInner = "built-in";
+const string kOpsProtoPath = "/op_proto/lib/linux/x86_64/";
+const string kOpMasterPath = "/op_impl/ai_core/tbe/op_tiling/lib/linux/x86_64/";
+
+static GeRootModelPtr ConstructGeRootModel(bool is_dynamic_shape = true) {
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
+  AttrUtils::SetBool(graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, is_dynamic_shape);
+  GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  GeModelPtr ge_model = std::make_shared<GeModel>();
+  ge_root_model->subgraph_instance_name_to_model_["graph"] = ge_model;
+  ge_model->SetGraph(graph);
+
+  GeModelPtr ge_model1 = std::make_shared<GeModel>();
+  ge::ComputeGraphPtr graph1 = std::make_shared<ge::ComputeGraph>("graph1");
+  ge_model1->SetGraph(graph1);
+  ge_root_model->subgraph_instance_name_to_model_["graph1"] = ge_model1;
+
+
+  {
+    domi::ModelTaskDef model_task_def;
+    std::shared_ptr<domi::ModelTaskDef> model_task_def_ptr = make_shared<domi::ModelTaskDef>(model_task_def);
+    domi::TaskDef *task_def = model_task_def_ptr->add_task();
+    ge_model->SetModelTaskDef(model_task_def_ptr);
+    ge_model1->SetModelTaskDef(model_task_def_ptr);
+
+    auto aicore_task = std::unique_ptr<hybrid::AiCoreOpTask>(new(std::nothrow)hybrid::AiCoreOpTask());
+    task_def->set_type(RT_MODEL_TASK_ALL_KERNEL);
+    domi::KernelDefWithHandle *kernel_with_handle = task_def->mutable_kernel_with_handle();
+    kernel_with_handle->set_block_dim(32);
+    kernel_with_handle->set_args_size(64);
+    kernel_with_handle->set_original_kernel_key("");
+    kernel_with_handle->set_node_info("");
+
+    string args(64, '1');
+    uint16_t args_offset[9] = {0};
+    kernel_with_handle->set_args(args.data(), 64);
+    domi::KernelContext *context = kernel_with_handle->mutable_context();
+    context->set_kernel_type(2);
+    context->set_op_index(1);
+    context->set_args_offset(args_offset, 9 * sizeof(uint16_t));
+  }
+  return ge_root_model;
+}
+}
+
+class UtestModelHelper : public testing::Test {
+ protected:
+  void SetUp() override {}
+
+  void TearDown() override {}
+};
+
+TEST_F(UtestModelHelper, save_size_to_modeldef)
+{
+  GeModelPtr ge_model = ge::MakeShared<ge::GeModel>();
+  std::shared_ptr<domi::ModelTaskDef> task = ge::MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(task);
+  ModelHelper model_helper;
+  EXPECT_EQ(SUCCESS, model_helper.SaveSizeToModelDef(ge_model, 1));
+  EXPECT_EQ(SUCCESS, model_helper.SaveSizeToModelDef(ge_model, 0));
+}
+
+TEST_F(UtestModelHelper, SaveModelPartitionInvalid)
+{
+  std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
+  ModelPartitionType type = MODEL_DEF;
+  uint8_t data[128] = {0};
+  size_t size = 10000000000;
+  size_t model_index = 0;
+  ModelHelper model_helper;
+  EXPECT_EQ(model_helper.SaveModelPartition(om_file_save_helper, type, (uint8_t*)data, size, model_index), PARAM_INVALID);
+  type = WEIGHTS_DATA;
+  EXPECT_EQ(model_helper.SaveModelPartition(om_file_save_helper, type, (uint8_t*)data, size, model_index), SUCCESS);
+  type = TASK_INFO;
+  EXPECT_EQ(model_helper.SaveModelPartition(om_file_save_helper, type, (uint8_t*)data, size, model_index), PARAM_INVALID);
+  type = TBE_KERNELS;
+  EXPECT_EQ(model_helper.SaveModelPartition(om_file_save_helper, type, (uint8_t*)data, size, model_index), PARAM_INVALID);
+  type = CUST_AICPU_KERNELS;
+  EXPECT_EQ(model_helper.SaveModelPartition(om_file_save_helper, type, (uint8_t*)data, size, model_index), PARAM_INVALID);
+  type = MODEL_INOUT_INFO;
+  EXPECT_EQ(model_helper.SaveModelPartition(om_file_save_helper, type, (uint8_t*)data, size, model_index), PARAM_INVALID);
+  type = (ModelPartitionType)100;
+  EXPECT_EQ(model_helper.SaveModelPartition(om_file_save_helper, type, (uint8_t*)data, size, model_index), PARAM_INVALID);
+  type = SO_BINS;
+  EXPECT_EQ(model_helper.SaveModelPartition(om_file_save_helper, type, (uint8_t*)data, size, model_index), PARAM_INVALID);
+  size = 1024;
+  EXPECT_EQ(model_helper.SaveModelPartition(om_file_save_helper, type, nullptr, size, model_index), PARAM_INVALID);
+  EXPECT_EQ(model_helper.SaveModelPartition(om_file_save_helper, type, (uint8_t*)data, size, model_index), SUCCESS);
+  ASSERT_FALSE(om_file_save_helper->model_contexts_.empty());
+  om_file_save_helper->model_contexts_[0U].model_data_len_ = 4000000000U;
+  model_index = 2000000000U;
+  EXPECT_EQ(model_helper.SaveModelPartition(om_file_save_helper, type, (uint8_t*)data, size, model_index), PARAM_INVALID);
+}
+
+TEST_F(UtestModelHelper, SaveOriginalGraphToOmModel)
+{
+  Graph graph("graph");
+  std::string output_file = "";
+  ModelHelper model_helper;
+  EXPECT_EQ(model_helper.SaveOriginalGraphToOmModel(graph, output_file), FAILED);
+  output_file = "output.graph";
+  EXPECT_EQ(model_helper.SaveOriginalGraphToOmModel(graph, output_file), FAILED);
+  ge::OpDescPtr add_op(new ge::OpDesc("add1", "Add"));
+  add_op->AddDynamicInputDesc("input", 2);
+  add_op->AddDynamicOutputDesc("output", 1);
+  std::shared_ptr<ge::ComputeGraph> compute_graph(new ge::ComputeGraph("test_graph"));
+  auto add_node = compute_graph->AddNode(add_op);
+  auto graph2 = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  EXPECT_EQ(model_helper.SaveOriginalGraphToOmModel(graph2, output_file), SUCCESS);
+}
+
+TEST_F(UtestModelHelper, GetGeModel)
+{
+  ModelHelper model_helper;
+  model_helper.model_ = nullptr;
+  EXPECT_NE(model_helper.GetGeModel(), nullptr);
+}
+
+TEST_F(UtestModelHelper, LoadTask)
+{
+  ModelHelper model_helper;
+  OmFileLoadHelper om_load_helper;
+  GeModelPtr cur_model = std::make_shared<GeModel>();
+  size_t mode_index = 10;
+  EXPECT_EQ(model_helper.LoadTask(om_load_helper, cur_model, mode_index), FAILED);
+}
+
+TEST_F(UtestModelHelper, LoadTaskByHelper)
+{
+  ModelHelper model_helper;
+  OmFileLoadHelper om_load_helper;
+  om_load_helper.is_inited_ = false;
+  EXPECT_EQ(model_helper.LoadTask(om_load_helper, model_helper.model_, 0U), FAILED);
+  om_load_helper.is_inited_ = true;
+  ModelPartition mp;
+  mp.type = TASK_INFO;
+  om_load_helper.model_contexts_.emplace_back(OmFileContext{});
+  om_load_helper.model_contexts_[0U].partition_datas_.push_back(mp);
+  model_helper.model_ = std::make_shared<GeModel>();
+  EXPECT_EQ(model_helper.LoadTask(om_load_helper, model_helper.model_, 0U), SUCCESS);
+}
+
+TEST_F(UtestModelHelper, SaveToOmRootModel)
+{
+  ModelHelper model_helper;
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
+  GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  ge::ComputeGraphPtr subgraph = std::make_shared<ge::ComputeGraph>("subgraph");
+  GeModelPtr ge_model = std::make_shared<GeModel>();
+  ge_model->SetGraph(subgraph);
+  ge_root_model->subgraph_instance_name_to_model_["graph"] = ge_model;
+  std::string output_file = "output.file";
+  ModelBufferData model;
+  bool is_unknown_shape = true;
+  EXPECT_EQ(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, is_unknown_shape), INTERNAL_ERROR);
+  ge::ComputeGraphPtr subgraph2 = std::make_shared<ge::ComputeGraph>("subgraph2");
+  GeModelPtr ge_model2 = std::make_shared<GeModel>();
+  ge_root_model->subgraph_instance_name_to_model_["graph2"] = ge_model2;
+  EXPECT_EQ(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, is_unknown_shape), INTERNAL_ERROR);
+}
+
+TEST_F(UtestModelHelper, SaveModelDef)
+{
+  ModelHelper model_helper;
+  std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
+  GeModelPtr ge_model = std::make_shared<GeModel>();
+  ge::Buffer model_buffer;
+  model_buffer.impl_->buffer_ = nullptr;
+  size_t model_index = 0;
+  EXPECT_NE(model_helper.SaveModelDef(om_file_save_helper, ge_model, model_buffer, model_index), SUCCESS);
+}
+
+TEST_F(UtestModelHelper, SaveAllModelPartiton)
+{
+  ModelHelper model_helper;
+  std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
+  GeModelPtr ge_model = std::make_shared<GeModel>();
+  ge::Buffer model_buffer;
+  model_buffer.impl_->buffer_ = nullptr;
+  ge::Buffer task_buffer;
+  size_t model_index = 0;
+  EXPECT_EQ(model_helper.SaveAllModelPartiton(om_file_save_helper, ge_model, model_buffer, task_buffer, model_index), FAILED);
+}
+
+TEST_F(UtestModelHelper, SaveToOmModel)
+{
+  ModelHelper model_helper;
+  GeModelPtr ge_model = std::make_shared<GeModel>();
+  std::string output_file = "";
+  ModelBufferData model;
+  EXPECT_EQ(model_helper.SaveToOmModel(ge_model, output_file, model), FAILED);
+}
+
+TEST_F(UtestModelHelper, LoadFromFile_failed) {
+  ModelParserBase base;
+  ge::ModelData model_data;
+  EXPECT_EQ(base.LoadFromFile("/tmp/123test", -1, model_data), ACL_ERROR_GE_EXEC_MODEL_PATH_INVALID);
+}
+
+TEST_F(UtestModelHelper, GetModelNameFromMergedGraphName)
+{
+  ModelHelper model_helper;
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
+  std::string model_name;
+  EXPECT_EQ(model_helper.GetModelNameFromMergedGraphName(graph, model_name), SUCCESS);
+  EXPECT_EQ(model_name, "graph");
+
+  graph->SetName("graph_1");
+  EXPECT_EQ(model_helper.GetModelNameFromMergedGraphName(graph, model_name), SUCCESS);
+  EXPECT_EQ(model_name, "graph");
+
+  std::string process_node_engine_id = "NPU";
+  graph->SetName("graph_" + process_node_engine_id);
+  (void)ge::AttrUtils::SetStr(graph, ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, process_node_engine_id);
+  EXPECT_EQ(model_helper.GetModelNameFromMergedGraphName(graph, model_name), SUCCESS);
+  EXPECT_EQ(model_name, "graph");
+
+  graph->SetName("graph_" + process_node_engine_id + "_1");
+  EXPECT_EQ(model_helper.GetModelNameFromMergedGraphName(graph, model_name), SUCCESS);
+  EXPECT_EQ(model_name, "graph");
+
+  graph->SetName("graph_NPU_" + process_node_engine_id + "_1");
+  EXPECT_EQ(model_helper.GetModelNameFromMergedGraphName(graph, model_name), SUCCESS);
+  EXPECT_EQ(model_name, "graph_NPU");
+}
+
+TEST_F(UtestModelHelper, SaveModelIntroduction) {
+  ModelHelper model_helper;
+  std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
+  GeModelPtr ge_model = std::make_shared<GeModel>();
+  size_t model_index = 0U;
+  EXPECT_EQ(model_helper.SaveModelIntroduction(om_file_save_helper, ge_model, model_index), FAILED);
+}
+
+TEST_F(UtestModelHelper, LoadPartInfoFromModel) {
+  ModelHelper model_helper;
+  ModelPartition partition;
+  ModelBufferData model_buffer;
+  ModelData model_data{model_buffer.data.get(), static_cast<uint32_t>(model_buffer.length), 0, "", "/tmp/a"};
+  EXPECT_EQ(model_helper.LoadPartInfoFromModel(model_data, partition), ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID);
+}
+
+TEST_F(UtestModelHelper, GetWeightDataTest) {
+  GeModel ge_model;
+  uint8_t i = 0;
+  DataBuffer weight_buf(&i, sizeof(i));
+  ge_model.SetWeightDataBuf(weight_buf);
+  const ge::Buffer weight = ge::Buffer::CopyFrom(&i, sizeof(i));
+  ge_model.SetWeight(weight);
+  EXPECT_TRUE((ge_model.GetWeightData() == &i));
+  ge_model.ClearWeightDataBuf();
+  EXPECT_FALSE((ge_model.GetWeightData() == &i));
+}
+
+TEST_F(UtestModelHelper, CheckOsCpuInfoAndOppVersion)
+{
+  std::string path ="./../../opp";
+  system(("mkdir -p " + path).c_str());
+  path += "/scene.info";
+  system(("touch " + path).c_str());
+  system(("echo 'os=linux' > " + path).c_str());
+  system(("echo 'arch=x86_64' >> " + path).c_str());
+  system("pwd");
+  system(("realpath " + path).c_str());
+
+  ModelHelper model_helper;
+  std::vector<char> data;
+  data.resize(256);
+  ModelFileHeader *file_header = reinterpret_cast<ModelFileHeader *>(data.data());
+  file_header->need_check_os_cpu_info = static_cast<uint8_t>(OsCpuInfoCheckTyep::NEED_CHECK);
+  model_helper.file_header_ = file_header;
+
+  std::string host_env_os = "linux";
+  std::string host_env_cpu = "x86_64";
+  model_helper.model_ = std::make_shared<GeModel>();
+  ge::AttrUtils::SetStr(*(model_helper.model_.get()), "host_env_os", host_env_os);
+  ge::AttrUtils::SetStr(*(model_helper.model_.get()), "host_env_cpu", host_env_cpu);
+  model_helper.root_model_ = std::make_shared<GeRootModel>();
+  ASSERT_EQ(model_helper.CheckOsCpuInfoAndOppVersion(), SUCCESS);
+
+  system(("rm -f " + path).c_str());
+}
+
+TEST_F(UtestModelHelper, SoBinSaveToOmRootModel)
+{
+  ModelHelper model_helper; // 默认为离线模型
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
+  AttrUtils::SetBool(graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true);
+  GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  GeModelPtr ge_model = std::make_shared<GeModel>();
+  ge::ComputeGraphPtr subgraph = std::make_shared<ge::ComputeGraph>("subgraph");
+  ge_model->SetGraph(subgraph);
+  ge_root_model->subgraph_instance_name_to_model_["graph"] = ge_model;
+  ge_model->SetGraph(graph);
+
+  {
+    domi::ModelTaskDef model_task_def;
+    std::shared_ptr<domi::ModelTaskDef> model_task_def_ptr = make_shared<domi::ModelTaskDef>(model_task_def);
+    domi::TaskDef *task_def = model_task_def_ptr->add_task();
+    ge_model->SetModelTaskDef(model_task_def_ptr);
+
+    auto aicore_task = std::unique_ptr<hybrid::AiCoreOpTask>(new(std::nothrow)hybrid::AiCoreOpTask());
+    task_def->set_type(RT_MODEL_TASK_ALL_KERNEL);
+    domi::KernelDefWithHandle *kernel_with_handle = task_def->mutable_kernel_with_handle();
+    kernel_with_handle->set_original_kernel_key("");
+    kernel_with_handle->set_node_info("");
+    kernel_with_handle->set_block_dim(32);
+    kernel_with_handle->set_args_size(64);
+    string args(64, '1');
+    kernel_with_handle->set_args(args.data(), 64);
+    domi::KernelContext *context = kernel_with_handle->mutable_context();
+    context->set_op_index(1);
+    context->set_kernel_type(2);    // ccKernelType::TE
+    uint16_t args_offset[9] = {0};
+    context->set_args_offset(args_offset, 9 * sizeof(uint16_t));
+  }
+
+  std::string opp_path = __FILE__;
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1);
+  mmSetEnv(kEnvName, opp_path.c_str(), 1);
+
+  std::string path_vendors = opp_path + "vendors";
+  std::string path_config = path_vendors + "/config.ini";
+  system(("mkdir -p " + path_vendors).c_str());
+  system(("echo 'load_priority=customize' > " + path_config).c_str());
+
+  std::string inner_proto_path = opp_path + kInner + kOpsProtoPath;
+  system(("mkdir -p " + inner_proto_path).c_str());
+  inner_proto_path += kOpsProto;
+  system(("touch " + inner_proto_path).c_str());
+  system(("echo 'ops proto:123 ' > " + inner_proto_path).c_str());
+
+  std::string inner_tiling_path = opp_path + kInner + kOpMasterPath;
+  system(("mkdir -p " + inner_tiling_path).c_str());
+  inner_tiling_path += kOpMaster;
+  system(("touch " + inner_tiling_path).c_str());
+  system(("echo 'op tiling:456 ' > " + inner_tiling_path).c_str());
+
+  string cpu_info = "x86_64";
+  string os_info = "linux";
+  EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), true);
+  EXPECT_EQ(model_helper.GetSoBinData(cpu_info, os_info), SUCCESS);
+
+  std::string output_file = "outputfile.om";
+  ModelBufferData model;
+  bool is_unknown_shape = true;
+  std::map<std::string, std::string> options_map;
+  options_map["ge.host_env_os"] = os_info;
+  options_map["ge.host_env_cpu"] = cpu_info;
+  GetThreadLocalContext().SetGlobalOption(options_map);
+
+  EXPECT_EQ(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, is_unknown_shape), SUCCESS);
+
+  output_file += "_linux_x86_64.om";
+  system(("rm -rf " + path_vendors).c_str());
+  system(("rm -rf " + output_file).c_str());
+  system(("rm -rf " + opp_path + kInner).c_str());
+}
+
+TEST_F(UtestModelHelper, RepackSoToOm)
+{
+  ModelHelper model_helper; // 默认为离线模型
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
+  AttrUtils::SetBool(graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true);
+  GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  ge::ComputeGraphPtr subgraph = std::make_shared<ge::ComputeGraph>("subgraph");
+  GeModelPtr ge_model = std::make_shared<GeModel>();
+  ge_model->SetGraph(subgraph);
+  ge_root_model->subgraph_instance_name_to_model_["graph"] = ge_model;
+  ge_model->SetGraph(graph);
+
+  GeModelPtr ge_model1 = std::make_shared<GeModel>();
+  ge::ComputeGraphPtr graph1 = std::make_shared<ge::ComputeGraph>("graph1");
+  ge_model1->SetGraph(graph1);
+  ge_root_model->subgraph_instance_name_to_model_["graph1"] = ge_model1;
+
+
+  {
+    domi::ModelTaskDef model_task_def;
+    std::shared_ptr<domi::ModelTaskDef> model_task_def_ptr = make_shared<domi::ModelTaskDef>(model_task_def);
+    domi::TaskDef *task_def = model_task_def_ptr->add_task();
+    ge_model->SetModelTaskDef(model_task_def_ptr);
+    ge_model1->SetModelTaskDef(model_task_def_ptr);
+
+    auto aicore_task = std::unique_ptr<hybrid::AiCoreOpTask>(new(std::nothrow)hybrid::AiCoreOpTask());
+    task_def->set_type(RT_MODEL_TASK_ALL_KERNEL);
+    domi::KernelDefWithHandle *kernel_with_handle = task_def->mutable_kernel_with_handle();
+    kernel_with_handle->set_block_dim(32);
+    kernel_with_handle->set_args_size(64);
+    kernel_with_handle->set_original_kernel_key("");
+    kernel_with_handle->set_node_info("");
+
+    string args(64, '1');
+    uint16_t args_offset[9] = {0};
+    kernel_with_handle->set_args(args.data(), 64);
+    domi::KernelContext *context = kernel_with_handle->mutable_context();
+    context->set_kernel_type(2);
+    context->set_op_index(1);
+    context->set_args_offset(args_offset, 9 * sizeof(uint16_t));
+  }
+
+  std::string opp_path = __FILE__;
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1);
+  mmSetEnv(kEnvName, opp_path.c_str(), 1);
+
+  std::string path_vendors = opp_path + "vendors";
+  std::string path_config = path_vendors + "/config.ini";
+  system(("mkdir -p " + path_vendors).c_str());
+  system(("echo 'load_priority=customize' > " + path_config).c_str());
+
+  std::string inner_proto_path = opp_path + kInner + kOpsProtoPath;
+  system(("mkdir -p " + inner_proto_path).c_str());
+  inner_proto_path += kOpsProto;
+  system(("touch " + inner_proto_path).c_str());
+  system(("echo 'ops proto:123 ' > " + inner_proto_path).c_str());
+
+  std::string inner_tiling_path = opp_path + kInner + kOpMasterPath;
+  system(("mkdir -p " + inner_tiling_path).c_str());
+  inner_tiling_path += kOpMaster;
+  system(("touch " + inner_tiling_path).c_str());
+  system(("echo 'op tiling:456 ' > " + inner_tiling_path).c_str());
+
+  string cpu_info = "x86_64";
+  string os_info = "linux";
+  std::map<std::string, std::string> options_map;
+  options_map["ge.host_env_os"] = os_info;
+  options_map["ge.host_env_cpu"] = cpu_info;
+  GetThreadLocalContext().SetGlobalOption(options_map);
+
+  std::string output_file = "outputfile.om";
+  {
+    ModelBufferData model;
+    ModelHelper model_helper;
+    model_helper.SetSaveMode(false);
+    GeRootModelPtr ge_root_model = ConstructGeRootModel();
+    EXPECT_EQ(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, true), SUCCESS);
+
+    ModelData model_data;
+    model_data.model_data = model.data.get();
+    model_data.model_len = model.length;
+    model_helper.SetRepackSoFlag(true);
+    EXPECT_EQ(model_helper.LoadModelDataAndPackSo(model_data, output_file), SUCCESS);
+    system("rm -rf outputfile_linux_x86_64.om");
+  }
+
+  {
+    ModelBufferData model;
+    ModelHelper model_helper;
+    model_helper.SetSaveMode(false);
+    GeRootModelPtr ge_root_model = ConstructGeRootModel(false);
+    EXPECT_EQ(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, false), SUCCESS);
+
+    ModelData model_data;
+    model_data.model_data = model.data.get();
+    model_data.model_len = model.length;
+    model_helper.SetRepackSoFlag(true);
+    EXPECT_EQ(model_helper.LoadModelDataAndPackSo(model_data, output_file), SUCCESS);
+    system(("rm -rf " + output_file).c_str());
+  }
+  system(("rm -rf " + path_vendors).c_str());
+  system(("rm -rf " + opp_path + kInner).c_str());
+}
+
+TEST_F(UtestModelHelper, LoadRootModel_GetFileConstantWeightDirOK) {
+  ModelBufferData model;
+  ModelHelper model_helper;
+  model_helper.SetRepackSoFlag(true);
+  model_helper.SetSaveMode(true);
+  GeRootModelPtr ge_root_model = ConstructGeRootModel(false);
+  std::string output_file = "./outputfile.om";
+  EXPECT_EQ(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, false), SUCCESS);
+
+  model_helper.SetSaveMode(false);
+  EXPECT_EQ(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, true), SUCCESS);
+  ModelData model_data;
+  model_data.model_data = model.data.get();
+  model_data.model_len = model.length;
+  model_data.om_path = output_file;
+  EXPECT_EQ(model_helper.LoadRootModel(model_data), SUCCESS);
+  const auto root_model = model_helper.GetGeRootModel();
+  ASSERT_NE(root_model, nullptr);
+  std::string real_om_path = ge::RealPath(output_file.c_str());
+  ASSERT_TRUE(!real_om_path.empty());
+  std::string weight_path_expected = real_om_path.substr(0, real_om_path.rfind("/") + 1) + "weight/";
+  EXPECT_EQ(root_model->GetFileConstantWeightDir(), weight_path_expected);
+  system(("rm -rf " + output_file).c_str());
+}
+
+TEST_F(UtestModelHelper, LoadRootModel_GetFileConstantWeightDirWithWrongWeightPath) {
+  ModelBufferData model;
+  ModelHelper model_helper;
+  model_helper.SetRepackSoFlag(true);
+  model_helper.SetSaveMode(true);
+  GeRootModelPtr ge_root_model = ConstructGeRootModel(false);
+  std::string output_file = "./outputfile.om";
+  EXPECT_EQ(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, false), SUCCESS);
+
+  model_helper.SetSaveMode(false);
+  EXPECT_EQ(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, true), SUCCESS);
+  ModelData model_data;
+  model_data.model_data = model.data.get();
+  model_data.model_len = model.length;
+  model_data.weight_path = "/home";
+  EXPECT_NE(model_helper.LoadRootModel(model_data), SUCCESS);
+  system(("rm -rf " + output_file).c_str());
+}
+
+TEST_F(UtestModelHelper, SoBinSaveToOmModel)
+{
+  ModelHelper model_helper; // 默认为离线模型
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
+  AttrUtils::SetBool(graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true);
+  GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  ge::ComputeGraphPtr subgraph = std::make_shared<ge::ComputeGraph>("subgraph");
+  GeModelPtr ge_model = std::make_shared<GeModel>();
+  ge_model->SetGraph(subgraph);
+  ge_root_model->subgraph_instance_name_to_model_["graph"] = ge_model;
+  ge_model->SetGraph(graph);
+
+  {
+    domi::ModelTaskDef model_task_def;
+    std::shared_ptr<domi::ModelTaskDef> model_task_def_ptr = make_shared<domi::ModelTaskDef>(model_task_def);
+    domi::TaskDef *task_def = model_task_def_ptr->add_task();
+    ge_model->SetModelTaskDef(model_task_def_ptr);
+
+    auto aicore_task = std::unique_ptr<hybrid::AiCoreOpTask>(new(std::nothrow)hybrid::AiCoreOpTask());
+    task_def->set_type(RT_MODEL_TASK_ALL_KERNEL);
+    domi::KernelDefWithHandle *kernel_with_handle = task_def->mutable_kernel_with_handle();
+    kernel_with_handle->set_original_kernel_key("");
+    kernel_with_handle->set_node_info("");
+    kernel_with_handle->set_block_dim(32);
+    kernel_with_handle->set_args_size(64);
+    string args(64, '1');
+    kernel_with_handle->set_args(args.data(), 64);
+    domi::KernelContext *context = kernel_with_handle->mutable_context();
+    context->set_op_index(1);
+    context->set_kernel_type(2);    // ccKernelType::TE
+    uint16_t args_offset[9] = {0};
+    context->set_args_offset(args_offset, 9 * sizeof(uint16_t));
+  }
+
+  std::string opp_path = __FILE__;
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1);
+  mmSetEnv(kEnvName, opp_path.c_str(), 1);
+
+  std::string path_vendors = opp_path + "vendors";
+  std::string path_config = path_vendors + "/config.ini";
+  system(("mkdir -p " + path_vendors).c_str());
+  system(("echo 'load_priority=customize' > " + path_config).c_str());
+
+  std::string inner_proto_path = opp_path + kInner + kOpsProtoPath;
+  system(("mkdir -p " + inner_proto_path).c_str());
+  inner_proto_path += kOpsProto;
+  system(("touch " + inner_proto_path).c_str());
+  system(("echo 'ops proto:123 ' > " + inner_proto_path).c_str());
+
+  std::string inner_tiling_path = opp_path + kInner + kOpMasterPath;
+  system(("mkdir -p " + inner_tiling_path).c_str());
+  inner_tiling_path += kOpMaster;
+  system(("touch " + inner_tiling_path).c_str());
+  system(("echo 'op tiling:456 ' > " + inner_tiling_path).c_str());
+
+  string cpu_info = "x86_64";
+  string os_info = "linux";
+  EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), true);
+  EXPECT_EQ(model_helper.GetSoBinData(cpu_info, os_info), SUCCESS);
+
+  std::string output_file = "static_outputfile.om";
+  ModelBufferData model;
+  bool is_unknown_shape = false;
+
+  std::map<std::string, std::string> options_map;
+  options_map["ge.host_env_os"] = os_info;
+  options_map["ge.host_env_cpu"] = cpu_info;
+  GetThreadLocalContext().SetGlobalOption(options_map);
+
+  EXPECT_EQ(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, is_unknown_shape), SUCCESS);
+
+  output_file += "_linux_x86_64.om";
+  system(("rm -rf " + path_vendors).c_str());
+  system(("rm -rf " + inner_proto_path).c_str());
+  system(("rm -rf " + output_file).c_str());
+}
+
+TEST_F(UtestModelHelper, LoadOpSoBinSuccess)
+{
+  OmFileLoadHelper load_helper;
+  ModelHelper model_helper; // 默认为离线
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
+  AttrUtils::SetBool(graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true);
+  GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+
+  load_helper.is_inited_ = true;
+  OmFileContext cur_ctx;
+  ModelPartition so_patition;
+  so_patition.type = ModelPartitionType::SO_BINS;
+  auto so_data = std::unique_ptr<char[]>(new(std::nothrow) char[20]);
+  so_patition.data = reinterpret_cast<uint8_t*>(so_data.get());
+  so_patition.size = 20;
+  cur_ctx.partition_datas_.push_back(so_patition);
+  load_helper.model_contexts_.push_back(cur_ctx);
+  EXPECT_EQ(model_helper.LoadOpSoBin(load_helper, ge_root_model), SUCCESS);
+}
+
+TEST_F(UtestModelHelper, NotContainSoBin)
+{
+  OmFileLoadHelper load_helper;
+  ModelHelper model_helper;
+  load_helper.is_inited_ = true;
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
+  AttrUtils::SetBool(graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true);
+  GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  EXPECT_EQ(model_helper.LoadOpSoBin(load_helper, ge_root_model), SUCCESS);
+}
+
+TEST_F(UtestModelHelper, LoadOpSoBinDataFail)
+{
+  OmFileLoadHelper load_helper;
+  ModelHelper model_helper;
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
+  AttrUtils::SetBool(graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true);
+  GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+
+  GeModelPtr ge_model = std::make_shared<GeModel>();
+  ge_root_model->subgraph_instance_name_to_model_["graph"] = ge_model;
+
+  load_helper.is_inited_ = true;
+  OmFileContext cur_ctx;
+  ModelPartition so_patition;
+  so_patition.type = ModelPartitionType::SO_BINS;
+  so_patition.data = nullptr;
+  so_patition.size = 0;
+  cur_ctx.partition_datas_.push_back(so_patition);
+  load_helper.model_contexts_.push_back(cur_ctx);
+  model_helper.model_ = ge_model;
+  EXPECT_EQ(model_helper.LoadOpSoBin(load_helper, ge_root_model), SUCCESS);
+}
+
+TEST_F(UtestModelHelper, GetBinDataSuccess) {
+  std::string opp_path = __FILE__;
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1);
+  mmSetEnv(kEnvName, opp_path.c_str(), 1);
+
+  std::string path_vendors = opp_path + "vendors";
+  std::string path_config = path_vendors + "/config.ini";
+  system(("mkdir -p " + path_vendors).c_str());
+  system(("echo 'load_priority=customize' > " + path_config).c_str());
+
+  std::string inner_proto_path = opp_path + kInner + kOpsProtoPath;
+  system(("mkdir -p " + inner_proto_path).c_str());
+  inner_proto_path += kOpsProto;
+  system(("touch " + inner_proto_path).c_str());
+  system(("echo 'ops proto:123 ' > " + inner_proto_path).c_str());
+
+  std::string inner_tiling_path = opp_path + kInner + kOpMasterPath;
+  system(("mkdir -p " + inner_tiling_path).c_str());
+  inner_tiling_path += kOpMaster;
+  system(("touch " + inner_tiling_path).c_str());
+  system(("echo 'op tiling:456 ' > " + inner_tiling_path).c_str());
+
+  ModelHelper model_helper;
+  string cpu_info = "x86_64";
+  string os_info = "linux";
+  auto ret = model_helper.GetSoBinData(cpu_info, os_info);
+  EXPECT_EQ(ret, SUCCESS);
+
+  system(("rm -rf " + path_vendors).c_str());
+}
+
+TEST_F(UtestModelHelper, SoBinSaveToOmModel_CPU_OS_EMPTY)
+{
+  ModelHelper model_helper; // 默认为离线模型
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
+  AttrUtils::SetBool(graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true);
+  GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  GeModelPtr ge_model = std::make_shared<GeModel>();
+  ge_root_model->subgraph_instance_name_to_model_["graph"] = ge_model;
+  ge_model->SetGraph(graph);
+
+  {
+    domi::ModelTaskDef model_task_def;
+    std::shared_ptr<domi::ModelTaskDef> model_task_def_ptr = make_shared<domi::ModelTaskDef>(model_task_def);
+    domi::TaskDef *task_def = model_task_def_ptr->add_task();
+    ge_model->SetModelTaskDef(model_task_def_ptr);
+
+    auto aicore_task = std::unique_ptr<hybrid::AiCoreOpTask>(new(std::nothrow)hybrid::AiCoreOpTask());
+    task_def->set_type(RT_MODEL_TASK_ALL_KERNEL);
+    domi::KernelDefWithHandle *kernel_with_handle = task_def->mutable_kernel_with_handle();
+    kernel_with_handle->set_original_kernel_key("");
+    kernel_with_handle->set_node_info("");
+    kernel_with_handle->set_block_dim(32);
+    kernel_with_handle->set_args_size(64);
+    string args(64, '1');
+    kernel_with_handle->set_args(args.data(), 64);
+    domi::KernelContext *context = kernel_with_handle->mutable_context();
+    context->set_op_index(1);
+    context->set_kernel_type(2);    // ccKernelType::TE
+    uint16_t args_offset[9] = {0};
+    context->set_args_offset(args_offset, 9 * sizeof(uint16_t));
+  }
+
+  std::string opp_path = __FILE__;
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1);
+  mmSetEnv(kEnvName, opp_path.c_str(), 1);
+
+  std::string inner_proto_path = opp_path + kInner + kOpsProtoPath;
+  system(("mkdir -p " + inner_proto_path).c_str());
+  inner_proto_path += kOpsProto;
+  system(("touch " + inner_proto_path).c_str());
+  system(("echo 'ops proto:123 ' > " + inner_proto_path).c_str());
+
+  std::string inner_tiling_path = opp_path + kInner + kOpMasterPath;
+  system(("mkdir -p " + inner_tiling_path).c_str());
+  inner_tiling_path += kOpMaster;
+  system(("touch " + inner_tiling_path).c_str());
+  system(("echo 'op tiling:456 ' > " + inner_tiling_path).c_str());
+
+  string cpu_info = "x86_64";
+  string os_info = "linux";
+  EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), true);
+  EXPECT_EQ(model_helper.GetSoBinData(cpu_info, os_info), SUCCESS);
+
+  std::map<std::string, std::string> options_map;
+  options_map["ge.host_env_os"] = "";
+  options_map["ge.host_env_cpu"] = "";
+  GetThreadLocalContext().SetGlobalOption(options_map);
+
+  std::string output_file = "static_outputfile.om";
+  ModelBufferData model;
+  bool is_unknown_shape = false;
+
+  EXPECT_EQ(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, is_unknown_shape), SUCCESS);
+}
+
+TEST_F(UtestModelHelper, SoBinSaveToOmRootModelErrByFileNameTooLong)
+{
+  ModelHelper model_helper; // 默认为离线模型
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
+  AttrUtils::SetBool(graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true);
+  GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  GeModelPtr ge_model = std::make_shared<GeModel>();
+  ge_root_model->subgraph_instance_name_to_model_["graph"] = ge_model;
+  ge_model->SetGraph(graph);
+
+  {
+    domi::ModelTaskDef model_task_def;
+    std::shared_ptr<domi::ModelTaskDef> model_task_def_ptr = make_shared<domi::ModelTaskDef>(model_task_def);
+    domi::TaskDef *task_def = model_task_def_ptr->add_task();
+    ge_model->SetModelTaskDef(model_task_def_ptr);
+
+    auto aicore_task = std::unique_ptr<hybrid::AiCoreOpTask>(new(std::nothrow)hybrid::AiCoreOpTask());
+    task_def->set_type(RT_MODEL_TASK_ALL_KERNEL);
+    domi::KernelDefWithHandle *kernel_with_handle = task_def->mutable_kernel_with_handle();
+    kernel_with_handle->set_original_kernel_key("");
+    kernel_with_handle->set_node_info("");
+    kernel_with_handle->set_block_dim(32);
+    kernel_with_handle->set_args_size(64);
+    string args(64, '1');
+    kernel_with_handle->set_args(args.data(), 64);
+    domi::KernelContext *context = kernel_with_handle->mutable_context();
+    context->set_op_index(1);
+    context->set_kernel_type(2);    // ccKernelType::TE
+    uint16_t args_offset[9] = {0};
+    context->set_args_offset(args_offset, 9 * sizeof(uint16_t));
+  }
+
+  std::string opp_path = __FILE__;
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1);
+  mmSetEnv(kEnvName, opp_path.c_str(), 1);
+
+  std::string inner_proto_path = opp_path + kInner + kOpsProtoPath;
+  system(("mkdir -p " + inner_proto_path).c_str());
+  inner_proto_path += kOpsProto;
+  system(("touch " + inner_proto_path).c_str());
+  system(("echo 'ops proto:123 ' > " + inner_proto_path).c_str());
+
+  std::string inner_tiling_path = opp_path + kInner + kOpMasterPath;
+  system(("mkdir -p " + inner_tiling_path).c_str());
+  inner_tiling_path += kOpMaster;
+  system(("touch " + inner_tiling_path).c_str());
+  system(("echo 'op tiling:456 ' > " + inner_tiling_path).c_str());
+
+  string cpu_info = "x86_64";
+  string os_info = "linux";
+  EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), true);
+  EXPECT_EQ(model_helper.GetSoBinData(cpu_info, os_info), SUCCESS);
+
+  std::string output_file = "test12345678910_12345678910_12345678910_12345678910_12345678910_";
+  output_file.append("12345678910_12345678910_12345678910_12345678910_12345678910_");
+  output_file.append("12345678910_12345678910_12345678910_12345678910_12345678910_");
+  output_file.append("12345678910_12345678910__12345678910_12345678910_12345678910.om");
+
+  ModelBufferData model;
+  bool is_unknown_shape = true;
+  std::map<std::string, std::string> options_map;
+  options_map["ge.host_env_os"] = os_info;
+  options_map["ge.host_env_cpu"] = cpu_info;
+  GetThreadLocalContext().SetGlobalOption(options_map);
+
+  EXPECT_EQ(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, is_unknown_shape), FAILED);
+  system(("rm -rf " + opp_path + kInner).c_str());
+}
+
+TEST_F(UtestModelHelper, GetSoBinData_fail)
+{
+  std::string opp_path = __FILE__;
+  opp_path = opp_path.substr(0, opp_path.rfind("/") + 1);
+  opp_path += "/temp/";
+  mmSetEnv(kEnvName, opp_path.c_str(), 1);
+
+  std::string path_vendors = opp_path + "vendors";
+  std::string path_config = path_vendors + "/config.ini";
+  system(("mkdir -p " + path_vendors).c_str());
+  system(("echo 'load_priority=mdc' > " + path_config).c_str());
+
+  std::string inner_proto_path = opp_path + kInner + kOpsProtoPath;
+  system(("mkdir -p " + inner_proto_path).c_str());
+  inner_proto_path += kOpsProto;
+  system(("touch " + inner_proto_path).c_str());
+  system(("echo 'ops proto:123 ' > " + inner_proto_path).c_str());
+
+  std::string vender_tiling_path = opp_path + "vendors/mdc/" + kOpMasterPath;
+  system(("mkdir -p " + vender_tiling_path).c_str());
+  vender_tiling_path += kOpMaster;
+  system(("touch " + vender_tiling_path).c_str());
+  system(("echo 'op tiling:456 ' > " + vender_tiling_path).c_str());
+  system(("echo 'compiler_version=6.3.T5.0.B121' > " + opp_path + "vendors/mdc/" + "/version.info").c_str());
+
+  std::string customize_tiling_path = opp_path + "customize" + kOpMasterPath;
+  system(("mkdir -p " + customize_tiling_path).c_str());
+  customize_tiling_path += kOpMaster;
+  system(("touch " + customize_tiling_path).c_str());
+  system(("echo 'op tiling:456 ' > " + customize_tiling_path).c_str());
+  system(("echo 'compiler_version=6.4.T5.0.B121' > " + opp_path + "customize" + "/version.info").c_str());
+  mmSetEnv(kEnvNameCustom, (opp_path + "customize").c_str(), 1);
+
+  string cpu_info = "x86_64";
+  string os_info = "linux";
+  ModelHelper model_helper;
+  EXPECT_EQ(model_helper.GetSoBinData(cpu_info, os_info), PARAM_INVALID);
+
+  system(("rm -rf " + inner_proto_path).c_str());
+  EXPECT_EQ(model_helper.GetSoBinData(cpu_info, os_info), PARAM_INVALID);
+  GeModelPtr ge_model = std::make_shared<GeModel>();
+  model_helper.SetModelCompilerVersion(ge_model);
+
+  system(("rm -rf " + opp_path).c_str());
+}
+
+TEST_F(UtestModelHelper, GetHardwareInfo_no_device) {
+  g_runtime_stub_mock = "rtGetDevice";
+
+  std::map<std::string, std::string> options;
+  ModelHelper model_helper;
+  EXPECT_EQ(model_helper.GetHardwareInfo(options), SUCCESS);
+  EXPECT_EQ(options.size(), 0);
+  g_runtime_stub_mock = "";
+}
+
+TEST_F(UtestModelHelper, GetSoBinData_upgraded_opp_success) {
+  std::vector<std::string> paths;
+  gert::CreateBuiltInSplitAndUpgradedSo(paths);
+  std::string os_info{"linux"};
+  std::string cpu_info{"x86_64"};
+  ModelHelper model_helper;
+  EXPECT_EQ(model_helper.GetSoBinData(cpu_info, os_info), SUCCESS);
+  EXPECT_EQ(model_helper.op_so_store_.kernels_.size(), 4U);
+  for (const auto &path : paths) {
+    ge::PathUtils::RemoveDirectories(path);
+  }
+}
+}  // namespace ge

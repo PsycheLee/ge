@@ -1,0 +1,311 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef GE_GRAPH_MANAGER_ACTIVE_MEMORY_ALLOCATOR_H_
+#define GE_GRAPH_MANAGER_ACTIVE_MEMORY_ALLOCATOR_H_
+
+#include <iostream>
+#include <sstream>
+#include <iomanip>
+#include <map>
+#include <mutex>
+#include <string>
+#include <unordered_map>
+
+#include "framework/common/debug/ge_log.h"
+#include "graph/node.h"
+#include "runtime/mem.h"
+#include "runtime/mem_allocator.h"
+#include "graph/manager/mem_manager.h"
+#include "common/util/mem_utils.h"
+
+namespace ge {
+constexpr int32_t kSizeWidth = 10;
+constexpr int32_t kAddrWidth = 15;
+constexpr size_t kLargePageSize = 2U * 1024U * 1024U;
+
+struct LogicalMemoryBlock {
+  int64_t logical_addr;
+  int64_t memory_size;
+  uint8_t *active_addr;
+  bool alloc;
+  uint64_t memory_type;
+  bool is_zero_copy;
+
+  LogicalMemoryBlock(int64_t logical_addr, int64_t memory_size, bool alloc = true, bool is_zero_copy = false)
+      : logical_addr(logical_addr),
+        memory_size(memory_size),
+        active_addr(nullptr),
+        alloc(alloc),
+        memory_type(RT_MEMORY_HBM),
+        is_zero_copy(is_zero_copy) {}
+
+  friend bool operator<(const LogicalMemoryBlock &left, const LogicalMemoryBlock &right) noexcept {
+    return left.logical_addr < right.logical_addr;
+  }
+
+  std::string ToString() const {
+    std::stringstream ss;
+    ss << "LogicalMemoryBlock logical_addr:" << std::left << std::setw(kSizeWidth) << logical_addr
+       << " memory_size:" << std::setw(kSizeWidth) << memory_size
+       << " active_addr:" << std::setw(kAddrWidth) << static_cast<void *>(active_addr)
+       << " memory_type:" << memory_type << ", alloc:" << alloc;
+    return ss.str();
+  }
+};
+
+using LogicalMemorys = std::vector<LogicalMemoryBlock>;
+
+struct ActiveMemoryBlock {
+  uint8_t *active_addr;
+  size_t total_size;
+  size_t used_size;
+  bool new_add;
+
+  ActiveMemoryBlock(uint8_t *const active_addr, size_t total_size, size_t used_size)
+      : active_addr(active_addr), total_size(total_size), used_size(used_size), new_add(true) {}
+
+  uint8_t *Malloc(size_t memory_size) {
+    uint8_t *addr = nullptr;
+    if ((used_size <= total_size) && (memory_size <= (total_size - used_size))) {
+      addr = active_addr + used_size;
+      used_size += memory_size;
+    }
+    return addr;
+  }
+
+  void Reset() {
+    used_size = 0U;
+    new_add = false;
+  }
+
+  // 按内存块大小从大到小排序
+  friend bool operator<(const ActiveMemoryBlock &left, const ActiveMemoryBlock &right) noexcept {
+    return left.total_size > right.total_size;
+  }
+
+  std::string ToString() const {
+    std::stringstream ss;
+    ss << "ActiveMemoryBlock active_addr_begin:"
+       << std::left << std::setw(kAddrWidth) << static_cast<void *>(active_addr)
+       << " active_addr_end:" << std::left << std::setw(kAddrWidth) << static_cast<void *>(active_addr + total_size)
+       << " total_size:" << std::setw(kSizeWidth) << total_size
+       << " used_size:" << std::setw(kSizeWidth) << used_size
+       << " new_add:" << new_add;
+    return ss.str();
+  }
+};
+
+using ActiveMemorys = std::vector<ActiveMemoryBlock>;
+
+class ActiveMemoryAllocator {
+ public:
+  explicit ActiveMemoryAllocator(const uint32_t device_id = 0U)
+      : memory_type_(RT_MEMORY_HBM), used_count_(0U), peak_size_(0U), maximum_active_addr_(nullptr),
+        device_id_(device_id), memory_size_(0) {}
+
+  virtual ~ActiveMemoryAllocator() = default;
+
+  /// @ingroup ge_graph
+  /// @brief malloc memory
+  /// @param [in] purpose memory usage
+  /// @param [in] size memory size list
+  /// @param [in] device_id device id
+  /// @return  memory addr
+  uint8_t *MallocMemory(const std::string &purpose, LogicalMemorys &logical_memorys, const uint32_t device_id = 0U);
+
+  /// @ingroup ge_graph
+  /// @brief free memory
+  /// @param [in] device_id device id
+  /// @return Status result of function
+  Status FreeMemory(const uint32_t device_id = 0U);
+
+  /// @ingroup ge_graph
+  /// @brief get max memory malloced
+  /// @return max memory malloced
+  int64_t MemorySize();
+
+ private:
+  void MallocByActiveMemorys(LogicalMemorys &logical_memorys);
+
+  void MergeBlocks(LogicalMemorys &logical_memorys) const;
+
+  void MallocActiveMemorys(const std::string &purpose, LogicalMemorys &logical_memorys);
+
+ private:
+  rtMemType_t memory_type_;
+  size_t used_count_;
+  size_t peak_size_;
+  uint8_t *maximum_active_addr_;
+  uint32_t device_id_;
+  int64_t memory_size_;
+  ActiveMemorys active_memorys_;
+  std::recursive_mutex mutex_;
+};
+
+
+struct PhysicalMemoryInfo {
+  size_t ref_count = 0U;
+  rtDrvMemHandle_t *handle = nullptr;
+};
+
+class ExpandableActiveMemoryAllocatorImp {
+ public:
+  explicit ExpandableActiveMemoryAllocatorImp()
+      : device_id_(0U),
+        virtual_memory_addr_base_(nullptr),
+        virtual_memory_size_(0U),
+        physical_memory_size_(0U),
+        page_size_(kLargePageSize) {}
+
+  ~ExpandableActiveMemoryAllocatorImp();
+
+  // forbidden copy
+  ExpandableActiveMemoryAllocatorImp(const ExpandableActiveMemoryAllocatorImp &) = delete;
+  ExpandableActiveMemoryAllocatorImp &operator=(const ExpandableActiveMemoryAllocatorImp &) & = delete;
+
+  // forbidden move
+  ExpandableActiveMemoryAllocatorImp(const ExpandableActiveMemoryAllocatorImp &&) = delete;
+  ExpandableActiveMemoryAllocatorImp &operator=(const ExpandableActiveMemoryAllocatorImp &&) & = delete;
+
+  Status MallocPhysicalMemory(const std::string &purpose,
+                              const uint8_t *const virtual_memory_addr,
+                              const size_t virtual_memory_size);
+
+  Status FreePhysicalMemory(const uint8_t *const virtual_memory_addr,
+                            const size_t virtual_memory_size,
+                            const bool reduce_ref = true,
+                            const bool release = true);
+
+  uint8_t *ReserveVirtualMemory(size_t &virtual_memory_size, const uint32_t device_id);
+
+  void ReleaseVirtualMemory() noexcept;
+
+  size_t ActiveMemorySize() const { return physical_memory_size_; }
+
+  bool IsValidVirtualAddr(const uint8_t *const virtual_active_addr) const {
+    return (virtual_memory_addr_base_ != nullptr) && (virtual_active_addr >= virtual_memory_addr_base_)
+        && (static_cast<size_t>(virtual_active_addr - virtual_memory_addr_base_) < virtual_memory_size_);
+  }
+
+ private:
+  Status GetIndex(const uint8_t *const virtual_memory_addr,
+                  const size_t virtual_memory_size, size_t &index_begin, size_t &index_end) const;
+  void ReleasePhysicalMemoryByIndex(const size_t index);
+ private:
+  uint32_t device_id_;
+  uint8_t *virtual_memory_addr_base_;
+  size_t virtual_memory_size_;
+  size_t physical_memory_size_;
+  size_t page_size_;
+  DrvMemProp prop_;
+  std::vector<PhysicalMemoryInfo> physical_memorys_;
+};
+
+class ExpandableActiveMemoryAllocator : public ExpandableMemoryAllocator {
+ public:
+  explicit ExpandableActiveMemoryAllocator(const uint32_t device_id = 0U)
+      : ExpandableMemoryAllocator(), device_id_(device_id),
+        used_count_(0U),
+        virtual_active_addr_(nullptr),
+        virtual_memory_size_(0U),
+        used_memory_size_(0U),
+        support_reserve_mem_address_(true) {
+  }
+
+  ~ExpandableActiveMemoryAllocator() override = default;
+
+  // forbidden copy
+  ExpandableActiveMemoryAllocator(const ExpandableActiveMemoryAllocator &) = delete;
+  ExpandableActiveMemoryAllocator &operator=(const ExpandableActiveMemoryAllocator &) & = delete;
+
+  // forbidden move
+  ExpandableActiveMemoryAllocator(const ExpandableActiveMemoryAllocator &&) = delete;
+  ExpandableActiveMemoryAllocator &operator=(const ExpandableActiveMemoryAllocator &&) & = delete;
+
+  uint8_t *MallocMemory(const std::string &purpose, int64_t memory_size, bool incremental = false) override;
+
+  Status FreeMemory() override;
+
+  Status MallocVirtualMemory(const size_t memory_size);
+
+ private:
+  Status MallocPhysicalMemoryAndMap(const std::string &purpose, const size_t memory_size);
+
+ private:
+  std::recursive_mutex mutex_;
+  uint32_t device_id_;
+  size_t used_count_;
+  uint8_t *virtual_active_addr_;
+  size_t virtual_memory_size_;
+  size_t used_memory_size_;
+  bool support_reserve_mem_address_;
+  ExpandableActiveMemoryAllocatorImp active_memory_allocator_;
+  std::vector<std::pair<uint8_t *, size_t>> mapped_memory_addrs_;
+};
+
+template <typename T>
+class SessionMemAllocator {
+ public:
+  SessionMemAllocator() = default;
+  ~SessionMemAllocator() {
+    const std::lock_guard<std::mutex> lock(map_mutex_);
+    session_allocator_map_.clear();
+  }
+
+  // forbidden copy
+  SessionMemAllocator(const SessionMemAllocator &) = delete;
+  SessionMemAllocator &operator=(const SessionMemAllocator &) & = delete;
+
+  // forbidden move
+  SessionMemAllocator(const SessionMemAllocator &&) = delete;
+  SessionMemAllocator &operator=(const SessionMemAllocator &&) & = delete;
+
+  static SessionMemAllocator &Instance() {
+    static SessionMemAllocator session_allocator;
+    return session_allocator;
+  }
+
+  T *GetMemAllocator(const uint64_t session_id, const uint32_t device_id = 0U) {
+    const std::lock_guard<std::mutex> lock(map_mutex_);
+    const auto iter = session_allocator_map_.find(session_id);
+    if (iter != session_allocator_map_.end()) {
+      return GetMemAllocator(device_id, iter->second);
+    }
+
+    std::unordered_map<uint32_t, std::shared_ptr<T>> allocator_map;
+    const auto mem_allocator = GetMemAllocator(device_id, allocator_map);
+    if (mem_allocator != nullptr) {
+      session_allocator_map_[session_id] = std::move(allocator_map);
+    }
+    return mem_allocator;
+  }
+
+ private:
+  T *GetMemAllocator(const uint32_t device_id, std::unordered_map<uint32_t, std::shared_ptr<T>> &allocator_map) const {
+    const auto iter = allocator_map.find(device_id);
+    if (iter != allocator_map.end()) {
+      return iter->second.get();
+    }
+
+    const auto mem_allocator = std::make_shared<T>(device_id);
+    if (mem_allocator != nullptr) {
+      allocator_map[device_id] = mem_allocator;
+    }
+    return mem_allocator.get();
+  }
+
+ private:
+  std::mutex map_mutex_;
+  std::unordered_map<uint64_t, std::unordered_map<uint32_t, std::shared_ptr<T>>> session_allocator_map_;
+};
+
+}  // namespace ge
+
+#endif  // GE_GRAPH_MANAGER_GRAPH_MEM_ALLOCATOR_H_

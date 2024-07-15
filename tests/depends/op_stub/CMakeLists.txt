@@ -1,0 +1,63 @@
+# Copyright (c) 2024 Huawei Technologies Co., Ltd.
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ======================================================================================================================
+
+file(GLOB_RECURSE OPIMPL_SRCS CONFIGURE_DEPENDS "op_impl/*.cc")
+add_library(gert_op_impl SHARED ${OPIMPL_SRCS})
+target_include_directories(gert_op_impl PRIVATE
+        ${AIR_CODE_DIR}/base
+        ${AIR_CODE_DIR}/runtime/v2
+        ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/external
+        ${AIR_CODE_DIR}/inc/framework
+        )
+target_compile_definitions(gert_op_impl PRIVATE
+        PROTOBUF_INLINE_NOT_IN_HEADERS=0
+        google=ascend_private
+        $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:SECUREC_USING_STD_SECURE_LIB=0 NOMINMAX>
+        $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+        )
+target_link_libraries(gert_op_impl
+        PRIVATE
+            metadef_headers
+            ${AIR_COMMON_LINK_OPTION}
+         #   metadef_graph
+            -Wl,--whole-archive
+            rt2_registry_static
+            -Wl,--no-whole-archive
+            gert_op_impl2  #本不需要该库文件，这里是为了触发gert_op_impl2动态库的编译
+        )
+target_compile_options(gert_op_impl PRIVATE ${AIR_COMMON_COMPILE_OPTION})
+
+file(GLOB_RECURSE OPIMPL_SRCS2 CONFIGURE_DEPENDS "op_impl/*.cc")
+list(APPEND OPIMPL_SRCS "op_impl2/add_op_impl2.cc")
+add_library(gert_op_impl2 SHARED ${OPIMPL_SRCS})
+target_include_directories(gert_op_impl2 PRIVATE
+        ${AIR_CODE_DIR}/base
+        ${AIR_CODE_DIR}/runtime/v2
+        ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/external
+        ${AIR_CODE_DIR}/inc/framework
+        )
+target_compile_definitions(gert_op_impl2 PRIVATE
+        PROTOBUF_INLINE_NOT_IN_HEADERS=0
+        google=ascend_private
+        $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:SECUREC_USING_STD_SECURE_LIB=0 NOMINMAX>
+        $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+        )
+target_link_libraries(gert_op_impl2
+        PRIVATE
+        metadef_headers
+        ${AIR_COMMON_LINK_OPTION}
+        gert
+        #metadef_graph
+        -Wl,--whole-archive
+        rt2_registry_static
+        -Wl,--no-whole-archive
+        )
+target_compile_options(gert_op_impl2 PRIVATE ${AIR_COMMON_COMPILE_OPTION})

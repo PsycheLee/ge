@@ -1,0 +1,91 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef AIR_CXX_RUNTIME_V2_LOWERING_MODEL_CONVERTER_H_
+#define AIR_CXX_RUNTIME_V2_LOWERING_MODEL_CONVERTER_H_
+#include "common/model/ge_root_model.h"
+#include "common/ge_visibility.h"
+#include "runtime/gert_api.h"
+
+namespace gert {
+using OpImplSpaceRegistryArrayPtr = std::shared_ptr<OpImplSpaceRegistryArray>;
+class ModelDescHolder {
+ public:
+  explicit ModelDescHolder(int64_t reusable_stream_num = 1, int64_t event_num = 0, int64_t notify_num = 0,
+                           int64_t attached_stream_num = 0) {
+    model_desc_.SetReusableStreamNum(reusable_stream_num);
+    model_desc_.SetReusableEventNum(event_num);
+    model_desc_.SetReusableNotifyNum(notify_num);
+    model_desc_.SetAttachedStreamNum(attached_stream_num);
+  }
+  const ModelDesc &GetModelDesc() const {
+    return model_desc_;
+  }
+
+  ModelDesc &MutableModelDesc() {
+    return model_desc_;
+  }
+
+  void SetSpaceRegistry(OpImplSpaceRegistryPtr space_registry,
+                        ge::OppImplVersion opp_impl_version = ge::OppImplVersion::kOpp) {
+    if (space_registries_ == nullptr) {
+      space_registries_ = ge::MakeShared<OpImplSpaceRegistryArray>();
+    }
+    if (space_registry != nullptr && opp_impl_version < ge::OppImplVersion::kVersionEnd) {
+      space_registries_->at(static_cast<size_t>(opp_impl_version)) = space_registry;
+    }
+  }
+
+  void SetSpaceRegistries(const OpImplSpaceRegistryArrayPtr &space_registry) {
+    space_registries_ = space_registry;
+  }
+
+  OpImplSpaceRegistryPtr GetSpaceRegistry(ge::OppImplVersion opp_impl_version = ge::OppImplVersion::kOpp) {
+    if (opp_impl_version < ge::OppImplVersion::kVersionEnd) {
+      return space_registries_->at(static_cast<size_t>(opp_impl_version));
+    }
+    return nullptr;
+  }
+  const OpImplSpaceRegistryArrayPtr &GetSpaceRegistries() const {
+    return space_registries_;
+  }
+
+  void SetFileConstantWeightDir(const std::string &file_constant_weight_dir) {
+    file_constant_weight_dir_ = file_constant_weight_dir;
+  }
+  const string &GetFileConstantWeightDir() const {
+    return file_constant_weight_dir_;
+  }
+
+ private:
+  ModelDesc model_desc_;
+  std::string file_constant_weight_dir_;
+  OpImplSpaceRegistryArrayPtr space_registries_;
+};
+
+class VISIBILITY_EXPORT ModelConverter {
+ public:
+  ge::ExecuteGraphPtr ConvertGeModelToExecuteGraph(const ge::GeRootModelPtr &root_model, const LoweringOption &option,
+                                                   StreamAllocator *const stream_allocator,
+                                                   EventAllocator *const event_allocator,
+                                                   NotifyAllocator *const notify_allocator);
+  ge::ExecuteGraphPtr ConvertGeModelToExecuteGraph(const ge::GeRootModelPtr &root_model) {
+    LoweringOption option;
+    return ConvertGeModelToExecuteGraph(root_model, option, nullptr, nullptr, nullptr);
+  }
+  ModelDescHolder &GetModelDescHolder() {
+    return model_desc_holder_;
+  }
+ private:
+  ge::graphStatus CreateModelDesc(const ge::GeRootModelPtr &root_model, StreamAllocator *const stream_allocator,
+                                  EventAllocator *const event_allocator, NotifyAllocator *const notify_allocator);
+  ModelDescHolder model_desc_holder_;
+};
+}
+#endif  // AIR_CXX_RUNTIME_V2_LOWERING_MODEL_CONVERTER_H_

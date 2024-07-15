@@ -1,0 +1,1420 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "graph/model_serialize.h"
+#include "graph/utils/graph_utils_ex.h"
+#include "offline/main_impl.h"
+#include "framework/omg/parser/parser_factory.h"
+#include "framework/omg/parser/model_parser.h"
+#include "framework/omg/parser/weights_parser.h"
+#include "framework/common/types.h"
+#include "graph/types.h"
+#include "graph/ge_global_options.h"
+
+#include "ge_running_env/atc_utils.h"
+#include "proto/ge_ir.pb.h"
+#include "framework/common/scope_guard.h"
+#include "graph/ge_local_context.h"
+#include "graph/passes/graph_builder_utils.h"
+using namespace domi;
+using namespace ge;
+
+DECLARE_bool(help);
+DECLARE_int32(virtual_type);
+DECLARE_string(model);
+const char *const kEnvName = "ASCEND_OPP_PATH";
+const string kOpsProto = "libopsproto_rt2.0.so";
+const string kOpMaster = "libopmaster_rt2.0.so";
+const string kInner = "built-in";
+const string kOpsProtoPath = "/op_proto/lib/linux/x86_64/";
+const string kOpMasterPath = "/op_impl/ai_core/tbe/op_tiling/lib/linux/x86_64/";
+
+class UtestMain : public AtcTest {};
+namespace {
+class AtcFileFactory {
+ public:
+  static std::string GetFileRealName(const std::string &file_name);
+  static std::string Generatefile1(const std::string &file_type, const std::string &file_name);
+  static std::string GenerateModel(const std::string &file_type, const std::string &file_name, bool with_fusion = false);
+  static void RemoveFile(const char *path) {
+    remove(path);
+  }
+};
+
+std::string AtcFileFactory::GetFileRealName(const std::string &file_name) {
+  std::string pwd = __FILE__;
+  std::size_t idx = pwd.find_last_of("/");
+  pwd = pwd.substr(0, idx);
+  return pwd + "/" + file_name;
+}
+
+std::string AtcFileFactory::Generatefile1(const std::string &file_type, const std::string &file_name) {
+  std::string pwd = __FILE__;
+  std::size_t idx = pwd.find_last_of("/");
+  pwd = pwd.substr(0, idx);
+  std::string om_file = pwd + "/" + file_name;
+  return file_type + om_file;
+}
+
+std::string AtcFileFactory::GenerateModel(const std::string &file_type, const std::string &file_name, bool with_fusion) {
+  std::string pwd = __FILE__;
+  std::size_t idx = pwd.find_last_of("/");
+  pwd = pwd.substr(0, idx);
+  const std::string om_file = pwd + "/" + file_name;
+  Model model("model_name", "custom version3.0");
+  {
+    auto computeGraph = std::make_shared<ComputeGraph>("graph_name");
+    auto op_desc = std::make_shared<OpDesc>("test", "test");
+    op_desc->AddInputDesc(GeTensorDesc(GeShape({12, 32, 64, 64}), FORMAT_NCHW, DT_FLOAT));
+    computeGraph->AddNode(op_desc);
+    auto out_put = std::make_shared<OpDesc>(NODE_NAME_NET_OUTPUT, NETOUTPUT);
+    out_put->AddInputDesc(GeTensorDesc(GeShape({12, 32, 64, 64}), FORMAT_NCHW, DT_FLOAT));
+    computeGraph->AddNode(out_put);
+    model.SetGraph(computeGraph);
+  }
+
+  if (with_fusion) {
+    std::vector<Buffer> b_list(2U);
+    ge::proto::OpDef fusion_op_def;
+    auto &fusion_attr_map = *fusion_op_def.mutable_attr();
+    fusion_attr_map["fusion_scope"].set_i(0x00010000);
+    const auto group_op_l1_id = fusion_op_def.SerializeAsString();
+    b_list[0] = Buffer::CopyFrom(reinterpret_cast<const uint8_t *>(group_op_l1_id.data()), group_op_l1_id.length());
+    fusion_attr_map["fusion_scope"].set_i(0x00000001);
+    const auto group_op_ub_id = fusion_op_def.SerializeAsString();
+    b_list[1] = Buffer::CopyFrom(reinterpret_cast<const uint8_t *>(group_op_ub_id.data()), group_op_ub_id.length());
+    (void)AttrUtils::SetListBytes(model, MODEL_ATTR_FUSION_MODEL_DEF, b_list);
+  }
+
+  ModelSerialize serialize;
+  proto::ModelDef model_def;
+  serialize.SerializeModel(model, false, model_def); //success
+  GraphUtils::WriteProtoToTextFile(model_def, om_file.c_str());
+  return file_type + om_file;
+}
+
+class StubTensorFlowModelParser : public domi::ModelParser {
+ public:
+  StubTensorFlowModelParser() {}
+  ~StubTensorFlowModelParser() {}
+  domi::Status Parse(const char *file, ge::Graph &graph) {
+    return SUCCESS;
+  }
+  domi::Status ParseFromMemory(const char *data, uint32_t size, ge::ComputeGraphPtr &graph) {
+    return SUCCESS;
+  }
+  domi::Status ParseFromMemory(const char *data, uint32_t size, ge::Graph &graph) {
+    return SUCCESS;
+  }
+  domi::Status ParseProto(const google::protobuf::Message *proto, ge::ComputeGraphPtr &graph) {
+    return SUCCESS;
+  }
+  domi::Status ParseProtoWithSubgraph(const google::protobuf::Message *proto, GetGraphCallback callback,
+                                      ge::ComputeGraphPtr &graph) {
+    return SUCCESS;
+  }
+  ge::DataType ConvertToGeDataType(const uint32_t type) {
+    return DT_FLOAT;
+  }
+  domi::Status ParseAllGraph(const google::protobuf::Message *root_proto, ge::ComputeGraphPtr &root_graph) {
+    return SUCCESS;
+  }
+};
+
+REGISTER_MODEL_PARSER_CREATOR(TENSORFLOW, StubTensorFlowModelParser);
+REGISTER_MODEL_PARSER_CREATOR(CAFFE, StubTensorFlowModelParser);
+REGISTER_MODEL_PARSER_CREATOR(MINDSPORE, StubTensorFlowModelParser);
+REGISTER_MODEL_PARSER_CREATOR(ONNX, StubTensorFlowModelParser);
+
+class StubWeightsParser : public domi::WeightsParser {
+ public:
+  StubWeightsParser() {}
+  ~StubWeightsParser() {}
+  domi::Status Parse(const char *file, ge::Graph &graph) {
+    return SUCCESS;
+  }
+  domi::Status ParseFromMemory(const char *input, uint32_t lengt, ge::ComputeGraphPtr &graph) {
+    return SUCCESS;
+  }
+};
+REGISTER_WEIGHTS_PARSER_CREATOR(CAFFE, StubWeightsParser);
+REGISTER_WEIGHTS_PARSER_CREATOR(ONNX, StubWeightsParser);
+REGISTER_WEIGHTS_PARSER_CREATOR(TENSORFLOW, StubWeightsParser);
+}  // namespace
+
+TEST_F(UtestMain, MainImplTest_socversion_and_mode_fail01) {
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--mode=30",
+                  "--framework=3",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=Ascend910B",
+                  "--input_format=NCHW",
+                  "--allow_hf32=true"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_socversion_and_mode_fail02) {
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--framework=3",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=Ascend035",
+                  "--input_format=NCHW",
+                  "--allow_hf32=true"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_socversion_and_mode_match) {
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--mode=30",
+                  "--framework=3",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=Ascend035A",
+                  "--input_format=NCHW",
+                  "--allow_hf32=true"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_singleop) {
+  std::string singleop_arg = AtcFileFactory::Generatefile1("--singleop=", "add_int.json");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "./");
+  char *argv[] = {"atc", const_cast<char *>(singleop_arg.c_str()), const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=\"Ascend310\""};
+  //未打桩，st里面覆盖全流程，当前ut只是覆盖此文件相关代码
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, -1);
+}
+
+TEST_F(UtestMain, MainImplTest_singleop_allow_hf32) {
+  std::string singleop_arg = AtcFileFactory::Generatefile1("--singleop=", "add_int.json");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "./");
+  char *argv[] = {"atc", const_cast<char *>(singleop_arg.c_str()), const_cast<char *>(output_arg.c_str()),
+                  "--allow_hf32=true", "--soc_version=\"Ascend310\""};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, -1);
+}
+
+TEST_F(UtestMain, MainImplTest_singleopFail) {
+  std::string singleop_arg = AtcFileFactory::Generatefile1("--singleop=", "add_int.json");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "./");
+  char *argv[] = {"atc", const_cast<char *>(singleop_arg.c_str()), const_cast<char *>(output_arg.c_str()),
+                  "--display_model_info=1", "--soc_version=\"Ascend310\""};
+  // --singleop与--display_model_info参数冲突
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, -1);
+
+  char *argv1[] = {"atc", const_cast<char *>(singleop_arg.c_str()), "--output=",
+                  "--display_model_info=0", "--soc_version=\"Ascend310\""};
+  // --singleop中--output参数必选
+  ret = main_impl(sizeof(argv1) / sizeof(argv1[0]), argv1);
+  EXPECT_EQ(ret, -1);
+}
+
+TEST_F(UtestMain, MainImplTest_log_level_err) {
+  char *argv[] = {"atc", "--log=1"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+}
+
+TEST_F(UtestMain, MainImplTest_check_mem_info) {
+  char *argv[] = {"atc", "--auto_tune_mode=\"RA\""};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+}
+
+TEST_F(UtestMain, MainImplTest_generate_om_model_tf) {
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--mode=0",
+                  "--framework=3",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=\"Ascend310\"",
+                  "--input_format=NCHW",
+                  "--allow_hf32=true"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  EXPECT_TRUE(flgs::GetUserOptions().find("allow_hf32") != flgs::GetUserOptions().end());
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_global_options) {
+  std::string opp_path = "./opp/";
+  system(("mkdir -p " + opp_path).c_str());
+  setenv(kEnvName, opp_path.c_str(), 1);
+
+  std::string scene_path = opp_path + "scene.info";
+  system(("touch " + scene_path).c_str());
+  system(("echo 'os=linux' > " + scene_path).c_str());
+  system(("echo 'arch=x86_64' >> " + scene_path).c_str());
+
+  system("pwd");
+
+  std::string path_vendors = opp_path + "vendors";
+  std::string path_config = path_vendors + "/config.ini";
+  system(("mkdir -p " + path_vendors).c_str());
+  system(("echo 'load_priority=customize' > " + path_config).c_str());
+
+  std::string inner_x86_proto_path = opp_path + kInner + kOpsProtoPath;
+  system(("mkdir -p " + inner_x86_proto_path).c_str());
+  inner_x86_proto_path += kOpsProto;
+  system(("touch " + inner_x86_proto_path).c_str());
+  system(("echo 'ops proto x86 ' > " + inner_x86_proto_path).c_str());
+
+  std::string inner_x86_tiling_path = opp_path + kInner + kOpMasterPath;
+  system(("mkdir -p " + inner_x86_tiling_path).c_str());
+  inner_x86_tiling_path += kOpMaster;
+  system(("touch " + inner_x86_tiling_path).c_str());
+  system(("echo 'op tiling_x86 ' > " + inner_x86_tiling_path).c_str());
+
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string op_arg = AtcFileFactory::Generatefile1("--op_precision_mode=", "op_precision.ini");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--mode=0",
+                  "--framework=3",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=\"Ascend310\"",
+                  "--deterministic=1",
+                  const_cast<char *>(op_arg.c_str()),
+                  "--input_format=NCHW",
+                  "--host_env_os=linux",
+                  "--host_env_cpu=x86_64"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  auto &options = GetMutableGlobalOptions();
+  auto it = options.find(ge::DETERMINISTIC);
+  EXPECT_NE(it, options.end());
+  if (it != options.end()) {
+    EXPECT_EQ(it->second == "1", true);
+  }
+  it = options.find(ge::OP_PRECISION_MODE);
+  EXPECT_NE(it, options.end());
+  if (it != options.end()) {
+    EXPECT_EQ(it->second == AtcFileFactory::GetFileRealName("op_precision.ini"), true);  }
+  EXPECT_NE(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_generalized_build_mode_error) {
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--mode=0",
+                  "--framework=3",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=\"Ascend310\"",
+                  "--input_format=NCHW",
+                  "--shape_generalized_build_mode=shape_precise1"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, -1);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_status_check_error) {
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--mode=0",
+                  "--framework=3",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=\"Ascend310\"",
+                  "--input_format=NCHW",
+                  "--shape_generalized_build_mode=shape_precise",
+                  "--status_check=3"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, -1);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_status_check_success) {
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--mode=0",
+                  "--framework=3",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=\"Ascend310\"",
+                  "--input_format=NCHW",
+                  "--shape_generalized_build_mode=shape_generalized",
+                  "--status_check=1"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_allow_hf32_invalid) {
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--mode=0",
+                  "--framework=3",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=\"Ascend310\"",
+                  "--input_format=NCHW",
+                  "--shape_generalized_build_mode=shape_generalized",
+                  "--allow_hf32=1"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_generate_om_model_caffe) {
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string invalid_weight_arg = AtcFileFactory::Generatefile1("--weight=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--mode=0",
+                  "--framework=0",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  const_cast<char *>(invalid_weight_arg.c_str()),
+                  "--soc_version=\"Ascend310\"",
+                  "--input_format=NCHW"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_generate_om_model_onnx) {
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--mode=0",
+                  "--framework=5",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=\"Ascend310\"",
+                  "--input_format=NCHW"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_convert_model_to_json_pb_dump_mode) {
+  std::string om_arg = AtcFileFactory::Generatefile1("--om=", "add.pb");
+  std::string json_arg = AtcFileFactory::Generatefile1("--json=", "tmp.json");
+  char *argv[] = {"atc",
+                  "--mode=1",
+                  "--framework=3",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(json_arg.c_str()),
+                  "--dump_mode=1"
+
+  };
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.json").c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_1) {
+  std::string om_arg = AtcFileFactory::Generatefile1("--om=", "add.pb");
+  std::string json_arg = AtcFileFactory::Generatefile1("--json=", "tmp.json");
+  char *argv[] = {"atc",
+                  "--mode=6",
+                  "--framework=3",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(json_arg.c_str()),
+                  "--dump_mode=1"
+
+  };
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.json").c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_convert_model_to_json_pb) {
+  std::string om_arg = AtcFileFactory::Generatefile1("--om=", "add.pb");
+  std::string json_arg = AtcFileFactory::Generatefile1("--json=", "tmp.json");
+  char *argv[] = {
+      "atc", "--mode=1", "--framework=3", const_cast<char *>(om_arg.c_str()), const_cast<char *>(json_arg.c_str())
+
+  };
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.json").c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_convert_model_to_json_txt_failed) {
+  std::string om_arg = AtcFileFactory::Generatefile1(
+      "--om=", "ge_proto_00000261_partition0_rank31_new_sub_graph102_SecondPartitioning.txt");
+  std::string json_arg = AtcFileFactory::Generatefile1("--json=", "tmp.json");
+  char *argv[] = {"atc", const_cast<char *>(om_arg.c_str()), const_cast<char *>(json_arg.c_str()), "--mode=5"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);  // txt file not exist
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.json").c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_convert_model_to_json_prototxt_failed) {
+  std::string om_arg = AtcFileFactory::Generatefile1(
+      "--om=", "ge_proto_00000261_partition0_rank31_new_sub_graph102_SecondPartitioning.prototxt");
+  std::string json_arg = AtcFileFactory::Generatefile1("--json=", "tmp.json");
+  char *argv[] = {"atc", const_cast<char *>(om_arg.c_str()), const_cast<char *>(json_arg.c_str()), "--mode=5"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);  // txt file is invalid
+}
+
+TEST_F(UtestMain, MainImplTest_convert_empty_model_to_json_prototxt_failed) {
+  std::string json_arg = AtcFileFactory::Generatefile1("--json=", "tmp.json");
+  char *argv[] = {"atc", const_cast<char *>(json_arg.c_str()), "--mode=5"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);  // txt file is empty
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.json").c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_convert_model_to_json_txt_successful) {
+  std::string om_arg = AtcFileFactory::GenerateModel("--om=", "tmp.txt");
+  std::string json_arg = AtcFileFactory::Generatefile1("--json=", "tmp.json");
+  char *argv[] = {"atc", const_cast<char *>(om_arg.c_str()), const_cast<char *>(json_arg.c_str()), "--mode=5"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.json").c_str());
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.txt").c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_convert_model_to_json_with_fusion) {
+  std::string om_arg = AtcFileFactory::GenerateModel("--om=", "tmp.txt", true);
+  std::string json_arg = AtcFileFactory::Generatefile1("--json=", "tmp.json");
+  char *argv[] = {"atc", const_cast<char *>(om_arg.c_str()), const_cast<char *>(json_arg.c_str()), "--mode=5"};
+  EXPECT_EQ(main_impl(sizeof(argv) / sizeof(argv[0]), argv), 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.json").c_str());
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.txt").c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_generate_om_model_virtual_type) {
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--mode=0",
+                  "--virtual_type=2",
+                  "--framework=5",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=\"Ascend310\"",
+                  "--input_format=NCHW"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+}
+
+TEST_F(UtestMain, GeFlags_param_ok01) {
+  char *argv[] = {"atc",
+                  "--virtual_type=0"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, 0);
+}
+
+TEST_F(UtestMain, GeFlags_param_ok02) {
+  char *argv[] = {"atc",
+                  "--virtual_type=1"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, 0);
+  EXPECT_EQ(FLAGS_virtual_type, 1);
+}
+
+TEST_F(UtestMain, GeFlags_param_ok03) {
+  char *argv[] = {"atc",
+                  "--model=model_value"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, 0);
+  EXPECT_EQ(FLAGS_model, "model_value");
+}
+
+TEST_F(UtestMain, GeFlags_param_ok04) {
+  char *argv[] = {"atc",
+                  "--model",
+                  "model_value"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, 0);
+  EXPECT_EQ(FLAGS_model, "model_value");
+}
+
+TEST_F(UtestMain, GeFlags_param_help01) {
+  FLAGS_help = false;
+  char *argv[] = {"atc",
+                  "--help"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  EXPECT_EQ(FLAGS_help, true);
+}
+
+TEST_F(UtestMain, GeFlags_param_help02) {
+  FLAGS_help = false;
+  char *argv[] = {"atc",
+                  "-help"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  EXPECT_EQ(FLAGS_help, true);
+}
+
+TEST_F(UtestMain, GeFlags_param_help03) {
+  FLAGS_help = false;
+  char *argv[] = {"atc",
+                  "-h"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  EXPECT_EQ(FLAGS_help, true);
+}
+
+TEST_F(UtestMain, GeFlags_param_help04) {
+  FLAGS_help = false;
+  char *argv[] = {"atc",
+                  "--help=true"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  EXPECT_EQ(FLAGS_help, true);
+}
+
+TEST_F(UtestMain, GeFlags_param_help05) {
+  FLAGS_help = false;
+  char *argv[] = {"atc",
+                  "--help=True"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  EXPECT_EQ(FLAGS_help, true);
+}
+
+TEST_F(UtestMain, GeFlags_param_help06) {
+  FLAGS_help = false;
+  char *argv[] = {"atc",
+                  "--help=T"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  EXPECT_EQ(FLAGS_help, true);
+}
+
+TEST_F(UtestMain, GeFlags_param_help07) {
+  FLAGS_help = false;
+  char *argv[] = {"atc",
+                  "--help=y"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  EXPECT_EQ(FLAGS_help, true);
+}
+
+TEST_F(UtestMain, GeFlags_param_help08) {
+  FLAGS_help = false;
+  char *argv[] = {"atc",
+                  "--help=yes"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  EXPECT_EQ(FLAGS_help, true);
+}
+
+TEST_F(UtestMain, GeFlags_param_help09) {
+  FLAGS_help = false;
+  char *argv[] = {"atc",
+                  "--help=1"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  EXPECT_EQ(FLAGS_help, true);
+}
+
+TEST_F(UtestMain, GeFlags_param_help10) {
+  FLAGS_help = false;
+  char *argv[] = {"atc",
+                  "--help=false"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, 0);
+  EXPECT_EQ(FLAGS_help, false);
+}
+
+TEST_F(UtestMain, GeFlags_param_help11) {
+  FLAGS_help = false;
+  char *argv[] = {"atc",
+                  "--help=f"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, 0);
+  EXPECT_EQ(FLAGS_help, false);
+}
+
+TEST_F(UtestMain, GeFlags_param_help12) {
+  FLAGS_help = false;
+  char *argv[] = {"atc",
+                  "--help=n"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, 0);
+  EXPECT_EQ(FLAGS_help, false);
+}
+
+TEST_F(UtestMain, GeFlags_param_help13) {
+  FLAGS_help = false;
+  char *argv[] = {"atc",
+                  "--help=no"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, 0);
+  EXPECT_EQ(FLAGS_help, false);
+}
+
+TEST_F(UtestMain, GeFlags_param_help14) {
+  FLAGS_help = false;
+  char *argv[] = {"atc",
+                  "--help=0"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, 0);
+  EXPECT_EQ(FLAGS_help, false);
+}
+
+TEST_F(UtestMain, GeFlags_param_help15) {
+  FLAGS_help = false;
+  char *argv[] = {"atc",
+                  "--help=invalid_bool"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  EXPECT_EQ(FLAGS_help, false);
+}
+
+TEST_F(UtestMain, GeFlags_param_include_dash) {
+  char *argv[] = {"atc",
+                  "--virtual-type=0"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, 0);
+}
+
+TEST_F(UtestMain, GeFlags_param_single_minus) {
+  char *argv[] = {"atc",
+                  "-virtual_type=0"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, 0);
+}
+
+TEST_F(UtestMain, GeFlags_flag_value_empty01) {
+  char *argv[] = {"atc",
+                  "--virtual_type="};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+}
+
+TEST_F(UtestMain, GeFlags_flag_value_empty02) {
+  char *argv[] = {"atc",
+                  "--model="};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, 0);
+}
+
+TEST_F(UtestMain, GeFlags_no_flag_value) {
+  char *argv[] = {"atc",
+                  "--virtual_type"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+}
+
+TEST_F(UtestMain, GeFlags_data_type_error) {
+  char *argv[] = {"atc",
+                  "--virtual_type=string_value"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+}
+
+TEST_F(UtestMain, GeFlags_flag_name_error01) {
+  char *argv[] = {"atc",
+                  "--virtual_type_err=0"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+}
+
+TEST_F(UtestMain, GeFlags_flag_name_error02) {
+  char *argv[] = {"atc",
+                  "--virtual_type_err"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+}
+
+TEST_F(UtestMain, GeFlags_non_option_parameter01) {
+  char *argv[] = {"atc",
+                  "virtual_type=0"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+}
+
+TEST_F(UtestMain, GeFlags_non_option_parameter02) {
+  char *argv[] = {"atc",
+                  "virtual_type=0",
+                  "--mode=0",
+                  "--framework=5"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+}
+
+TEST_F(UtestMain, GeFlags_dump_mode_error) {
+  char *argv[] = {"atc", "--dump_mode=3"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+}
+
+TEST_F(UtestMain, GeFlags_status_check_error) {
+  char *argv[] = {"atc", "--status_check=3"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+}
+
+TEST_F(UtestMain, GeFlags_op_compiler_cache_mode_error) {
+  char *argv[] = {"atc", "--op_compiler_cache_mode=\"atc\""};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+}
+
+TEST_F(UtestMain, GeFlags_framework_error) {
+  char *argv[] = {"atc", "--framework=6"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+}
+
+TEST_F(UtestMain, GeFlags_op_debug_level_error) {
+  char *argv[] = {"atc", "--op_debug_level=3.6"};
+  int32_t ret = ge::flgs::ParseCommandLine(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+}
+
+TEST_F(UtestMain, GeFlags_mode_1_framework_error) {
+  char *argv[] = {"atc",
+                  "--mode=1",
+                  "--framework=1",};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+}
+
+TEST_F(UtestMain, GeFlags_framework_0_version_error) {
+  std::string weight = AtcFileFactory::Generatefile1("--weight=", "add.pb");
+  char *argv[] = {"atc",
+                  "--mode=0",
+                  "--framework=0",
+                  const_cast<char *>(weight.c_str()),
+                  "--soc_version=Ascend910B1"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+}
+
+TEST_F(UtestMain, GeFlags_framework_0_weight_error) {
+  char *argv[] = {"atc",
+                  "--mode=0",
+                  "--framework=0",
+                  "--weight=***",
+                  "--soc_version=\"Ascend310\""};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+}
+
+TEST_F(UtestMain, GeFlags_framework_0_weight_none) {
+  char *argv[] = {"atc",
+                  "--mode=0",
+                  "--framework=0",
+                  "--soc_version=\"Ascend310\""};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+}
+
+TEST_F(UtestMain, GeFlags_framework_3_weight_warn) {
+  std::string weight = AtcFileFactory::Generatefile1("--weight=", "add.pb");
+  char *argv[] = {"atc",
+                  "--mode=0",
+                  "--framework=3",
+                  const_cast<char *>(weight.c_str()),
+                  "--soc_version=\"Ascend310\""};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+}
+
+TEST_F(UtestMain, GeFlags_framework_5_weight_warn) {
+  std::string weight = AtcFileFactory::Generatefile1("--weight=", "add.pb");
+  char *argv[] = {"atc",
+                  "--mode=0",
+                  "--framework=5",
+                  const_cast<char *>(weight.c_str()),
+                  "--soc_version=\"Ascend310\""};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+}
+
+TEST_F(UtestMain, MainImplTest_status_check_success_3) {
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--mode=3",
+                  "--framework=3",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=\"Ascend310\"",
+                  "--input_format=NCHW",
+                  "--shape_generalized_build_mode=shape_generalized",
+                  "--status_check=1"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_status_check_fail_mindspore) {
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--framework=1",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--out_nodes=relu:0",
+                  "--soc_version=Ascend310",
+                  "--input_format=NCHW",
+                  "--output_type=FP32",
+                  "--status_check=0"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_status_check_fail_mindspore_2) {
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--model=3"
+                  "--framework=1",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--out_nodes=relu:0",
+                  "--soc_version=Ascend310",
+                  "--input_format=NCHW",
+                  "--output_type=FP32",
+                  "--status_check=0",
+                  "--cluster_config=fake.json"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+}
+
+namespace {
+ComputeGraphPtr MakeGraph() {
+  ge::ut::GraphBuilder builder("graph");
+  auto data = builder.AddNode("data", "Data", 1, 1);
+  auto addn1 = builder.AddNode("addn1", "AddN", 1, 1);
+  auto output = builder.AddNode("output", "NetOutput", 1, 1);
+  builder.AddDataEdge(data, 0, addn1, 0);
+  builder.AddDataEdge(addn1, 0, output, 0);
+  return builder.GetGraph();
+}
+}
+
+TEST_F(UtestMain, MainImplTest_single_air_graph) {
+  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
+    GetThreadLocalContext().SetGraphOption(graph_options);
+  });
+  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
+    GetThreadLocalContext().SetSessionOption(sess_options);
+  });
+  GE_MAKE_GUARD(recover_global_cfg, [&global_options](){
+    GetThreadLocalContext().SetGlobalOption(global_options);
+  });
+  GE_MAKE_GUARD(recover_context_cfg, [&](){
+    auto &global_options_mutex = GetGlobalOptionsMutex();
+    const std::lock_guard<std::mutex> lock(global_options_mutex);
+    auto &global_options = GetMutableGlobalOptions();
+    global_options.erase("ge.distributed_cluster_build");
+    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
+  });
+  std::string opp_path = "./opp/";
+  system(("mkdir -p " + opp_path).c_str());
+  setenv(kEnvName, opp_path.c_str(), 1);
+
+  std::string scene_path = opp_path + "scene.info";
+  system(("touch " + scene_path).c_str());
+  system(("echo 'os=linux' > " + scene_path).c_str());
+  system(("echo 'arch=x86_64' >> " + scene_path).c_str());
+
+  system("pwd");
+
+  std::string path_vendors = opp_path + "vendors";
+  std::string path_config = path_vendors + "/config.ini";
+  system(("mkdir -p " + path_vendors).c_str());
+  system(("echo 'load_priority=customize' > " + path_config).c_str());
+
+  std::string inner_x86_proto_path = opp_path + kInner + kOpsProtoPath;
+  system(("mkdir -p " + inner_x86_proto_path).c_str());
+  inner_x86_proto_path += kOpsProto;
+  system(("touch " + inner_x86_proto_path).c_str());
+  system(("echo 'ops proto x86 ' > " + inner_x86_proto_path).c_str());
+
+  std::string inner_x86_tiling_path = opp_path + kInner + kOpMasterPath;
+  system(("mkdir -p " + inner_x86_tiling_path).c_str());
+  inner_x86_tiling_path += kOpMaster;
+  system(("touch " + inner_x86_tiling_path).c_str());
+  system(("echo 'op tiling_x86 ' > " + inner_x86_tiling_path).c_str());
+
+  std::string model_1 = "model1";
+  auto compute_graph = MakeGraph();
+  compute_graph->TopologicalSorting();
+  Graph graph = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  graph.SaveToFile(model_1.c_str());
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--framework=1",
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=\"Ascend910\"",
+                  "--model=model1",
+                  "--host_env_os=linux",
+                  "--host_env_cpu=x86_64",
+                  "--distributed_cluster_build=0",
+                  "--log=error",
+                  "--allow_hf32=false"
+
+                  };
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+  remove(model_1.c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_multiple_without_parallel_json_failed) {
+   map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  GE_MAKE_GUARD(recover_context_cfg, [&](){
+    auto &global_options_mutex = GetGlobalOptionsMutex();
+    const std::lock_guard<std::mutex> lock(global_options_mutex);
+    auto &global_options = GetMutableGlobalOptions();
+    global_options.erase("ge.distributed_cluster_build");
+    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
+  });
+  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
+    GetThreadLocalContext().SetGraphOption(graph_options);
+  });
+  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
+    GetThreadLocalContext().SetSessionOption(sess_options);
+  });
+  GE_MAKE_GUARD(recover_global_cfg, [&global_options](){
+    GetThreadLocalContext().SetGlobalOption(global_options);
+  });
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--framework=3",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=\"Ascend310\"",
+                  "--distributed_cluster_build=1",
+                  "--log=error",
+                  "--enable_graph_parallel=1"
+                  };
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_multiple_without_cluster_cfg_failed) {
+   map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  GE_MAKE_GUARD(recover_context_cfg, [&](){
+    auto &global_options_mutex = GetGlobalOptionsMutex();
+    const std::lock_guard<std::mutex> lock(global_options_mutex);
+    auto &global_options = GetMutableGlobalOptions();
+    global_options.erase("ge.distributed_cluster_build");
+    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
+  });
+  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
+    GetThreadLocalContext().SetGraphOption(graph_options);
+  });
+  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
+    GetThreadLocalContext().SetSessionOption(sess_options);
+  });
+  GE_MAKE_GUARD(recover_global_cfg, [&global_options](){
+    GetThreadLocalContext().SetGlobalOption(global_options);
+  });
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  std::string parallel_json = AtcFileFactory::Generatefile1("--graph_parallel_option_path=", "parallel_json.json");
+  std::string pwd = __FILE__;
+  std::size_t idx = pwd.find_last_of("/");
+  pwd = pwd.substr(0, idx);
+  std::string om_file = pwd + "/" + "parallel_json.json";
+  std::string cmd1 = "touch " + om_file;
+  system(cmd1.c_str());
+  char *argv[] = {"atc",
+                  "--framework=3",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  const_cast<char *>(parallel_json.c_str()),
+                  "--soc_version=\"Ascend310\"",
+                  "--distributed_cluster_build=1",
+                  "--enable_graph_parallel=1",
+                  "--log=error",
+                  };
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  std::string cmd2 = "rm -rf " + om_file;
+  system(cmd2.c_str());
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_multiple_without_shared_dir_failed) {
+  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  GE_MAKE_GUARD(recover_context_cfg, [&](){
+    auto &global_options_mutex = GetGlobalOptionsMutex();
+    const std::lock_guard<std::mutex> lock(global_options_mutex);
+    auto &global_options = GetMutableGlobalOptions();
+    global_options.erase("ge.distributed_cluster_build");
+    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
+  });
+  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
+    GetThreadLocalContext().SetGraphOption(graph_options);
+  });
+  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
+    GetThreadLocalContext().SetSessionOption(sess_options);
+  });
+  GE_MAKE_GUARD(recover_global_cfg, [&global_options](){
+    GetThreadLocalContext().SetGlobalOption(global_options);
+  });
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--framework=3",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=\"Ascend310\"",
+                  "--distributed_cluster_build=1",
+                  "--allow_hf32=false",
+                  "--model_relation_config=./relation.json"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+}
+
+namespace {
+const std::string tp_relation_str = R"({
+  "deploy_config" :[
+    {
+      "submodel_name":"model1",
+      "deploy_device_id_list":"0:0:0"
+    },
+    {
+      "submodel_name":"model2",
+      "deploy_device_id_list":"0:0:1"
+    }
+  ],
+  "model_name_to_instance_id":[
+    {
+      "submodel_name":"model1",
+      "model_instance_id":0
+    },
+    {
+      "submodel_name":"model2",
+      "model_instance_id":1
+    }
+  ],
+  "comm_group":[{
+    "group_name":"tp_group_name_0",
+    "group_rank_list":"[0,1]"
+  }],
+  "rank_table":[
+  {
+    "rank_id":0,
+    "model_instance_id":0
+  },
+  {
+    "rank_id":1,
+    "model_instance_id":1
+  }
+  ]
+}
+)";
+
+const std::string kTpRelation = "./relation.json";
+}
+
+TEST_F(UtestMain, MainImplTest_multiple_air_graphs) {
+  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
+    GetThreadLocalContext().SetGraphOption(graph_options);
+  });
+  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
+    GetThreadLocalContext().SetSessionOption(sess_options);
+  });
+  GE_MAKE_GUARD(recover_global_cfg, [&global_options](){
+    GetThreadLocalContext().SetGlobalOption(global_options);
+  });
+  GE_MAKE_GUARD(recover_context_cfg, [&](){
+    auto &global_options_mutex = GetGlobalOptionsMutex();
+    const std::lock_guard<std::mutex> lock(global_options_mutex);
+    auto &global_options = GetMutableGlobalOptions();
+    global_options.erase("ge.distributed_cluster_build");
+    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
+  });
+  std::string opp_path = "./opp/";
+  system(("mkdir -p " + opp_path).c_str());
+  setenv(kEnvName, opp_path.c_str(), 1);
+
+  std::string scene_path = opp_path + "scene.info";
+  system(("touch " + scene_path).c_str());
+  system(("echo 'os=linux' > " + scene_path).c_str());
+  system(("echo 'arch=x86_64' >> " + scene_path).c_str());
+
+  system("pwd");
+
+  std::string path_vendors = opp_path + "vendors";
+  std::string path_config = path_vendors + "/config.ini";
+  system(("mkdir -p " + path_vendors).c_str());
+  system(("echo 'load_priority=customize' > " + path_config).c_str());
+
+  std::string inner_x86_proto_path = opp_path + kInner + kOpsProtoPath;
+  system(("mkdir -p " + inner_x86_proto_path).c_str());
+  inner_x86_proto_path += kOpsProto;
+  system(("touch " + inner_x86_proto_path).c_str());
+  system(("echo 'ops proto x86 ' > " + inner_x86_proto_path).c_str());
+
+  std::string inner_x86_tiling_path = opp_path + kInner + kOpMasterPath;
+  system(("mkdir -p " + inner_x86_tiling_path).c_str());
+  inner_x86_tiling_path += kOpMaster;
+  system(("touch " + inner_x86_tiling_path).c_str());
+  system(("echo 'op tiling_x86 ' > " + inner_x86_tiling_path).c_str());
+
+  std::string shared_dir = "./shared_dir/";
+  system(("mkdir -p " + shared_dir).c_str());
+  std::string model_1 = shared_dir + "model1";
+  std::string model_2 = shared_dir + "model2";
+  auto compute_graph = MakeGraph();
+  compute_graph->TopologicalSorting();
+  Graph graph = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  auto compute_graph1 = MakeGraph();
+  compute_graph1->TopologicalSorting();
+  Graph graph1 = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph1);
+  graph.SaveToFile(model_1.c_str());
+  graph1.SaveToFile(model_2.c_str());
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  const std::string relation_1 = "./relation_1.json";
+  std::ofstream tp_json(relation_1.c_str());
+  tp_json << tp_relation_str;
+  tp_json.close();
+  char *argv[] = {"atc",
+                  "--framework=1",
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=\"Ascend910\"",
+                  "--distributed_cluster_build=1",
+                  "--model_relation_config=./relation_1.json",
+                  "--shard_model_dir=./shared_dir",
+                  "--host_env_os=linux",
+                  "--host_env_cpu=x86_64",
+                  "--enable_graph_parallel=0",
+                  "--log=error"
+                  };
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+  remove(kTpRelation.c_str());
+  remove(shared_dir.c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_multiple_invalid_relation) {
+  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
+    GetThreadLocalContext().SetGraphOption(graph_options);
+  });
+  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
+    GetThreadLocalContext().SetSessionOption(sess_options);
+  });
+  GE_MAKE_GUARD(recover_global_cfg, [&global_options](){
+    GetThreadLocalContext().SetGlobalOption(global_options);
+  });
+  GE_MAKE_GUARD(recover_context_cfg, [&](){
+    auto &global_options_mutex = GetGlobalOptionsMutex();
+    const std::lock_guard<std::mutex> lock(global_options_mutex);
+    auto &global_options = GetMutableGlobalOptions();
+    global_options.erase("ge.distributed_cluster_build");
+    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
+  });
+  std::string opp_path = "./opp/";
+  system(("mkdir -p " + opp_path).c_str());
+  setenv(kEnvName, opp_path.c_str(), 1);
+
+  std::string scene_path = opp_path + "scene.info";
+  system(("touch " + scene_path).c_str());
+  system(("echo 'os=linux' > " + scene_path).c_str());
+  system(("echo 'arch=x86_64' >> " + scene_path).c_str());
+
+  system("pwd");
+
+  std::string path_vendors = opp_path + "vendors";
+  std::string path_config = path_vendors + "/config.ini";
+  system(("mkdir -p " + path_vendors).c_str());
+  system(("echo 'load_priority=customize' > " + path_config).c_str());
+
+  std::string inner_x86_proto_path = opp_path + kInner + kOpsProtoPath;
+  system(("mkdir -p " + inner_x86_proto_path).c_str());
+  inner_x86_proto_path += kOpsProto;
+  system(("touch " + inner_x86_proto_path).c_str());
+  system(("echo 'ops proto x86 ' > " + inner_x86_proto_path).c_str());
+
+  std::string inner_x86_tiling_path = opp_path + kInner + kOpMasterPath;
+  system(("mkdir -p " + inner_x86_tiling_path).c_str());
+  inner_x86_tiling_path += kOpMaster;
+  system(("touch " + inner_x86_tiling_path).c_str());
+  system(("echo 'op tiling_x86 ' > " + inner_x86_tiling_path).c_str());
+
+  std::string shared_dir = "./shared_dir/";
+  system(("mkdir -p " + shared_dir).c_str());
+  std::string model_1 = shared_dir + "model1";
+  std::string model_2 = shared_dir + "model2";
+  auto compute_graph = MakeGraph();
+  compute_graph->TopologicalSorting();
+  Graph graph = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  auto compute_graph1 = MakeGraph();
+  compute_graph1->TopologicalSorting();
+  Graph graph1 = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph1);
+  graph.SaveToFile(model_1.c_str());
+  graph1.SaveToFile(model_2.c_str());
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  const std::string relation_1 = "./relation_1.json";
+  std::ofstream tp_json(relation_1.c_str());
+  tp_json << "tp_relation_str";
+  tp_json.close();
+  char *argv[] = {"atc",
+                  "--framework=1",
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=\"Ascend910\"",
+                  "--distributed_cluster_build=1",
+                  "--model_relation_config=./relation_1.json",
+                  "--shard_model_dir=./shared_dir",
+                  "--host_env_os=linux",
+                  "--host_env_cpu=x86_64",
+                  "--enable_graph_parallel=0",
+                  "--log=error"
+                  };
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+  remove(kTpRelation.c_str());
+  remove(shared_dir.c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_multiple_pb_graphs) {
+  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  GE_MAKE_GUARD(recover_context_cfg, [&](){
+    auto &global_options_mutex = GetGlobalOptionsMutex();
+    const std::lock_guard<std::mutex> lock(global_options_mutex);
+    auto &global_options = GetMutableGlobalOptions();
+    global_options.erase("ge.distributed_cluster_build");
+    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
+  });
+  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
+    GetThreadLocalContext().SetGraphOption(graph_options);
+  });
+  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
+    GetThreadLocalContext().SetSessionOption(sess_options);
+  });
+  GE_MAKE_GUARD(recover_global_cfg, [&global_options](){
+    GetThreadLocalContext().SetGlobalOption(global_options);
+  });
+  std::string opp_path = "./opp/";
+  system(("mkdir -p " + opp_path).c_str());
+  setenv(kEnvName, opp_path.c_str(), 1);
+
+  std::string scene_path = opp_path + "scene.info";
+  system(("touch " + scene_path).c_str());
+  system(("echo 'os=linux' > " + scene_path).c_str());
+  system(("echo 'arch=x86_64' >> " + scene_path).c_str());
+
+  system("pwd");
+
+  std::string path_vendors = opp_path + "vendors";
+  std::string path_config = path_vendors + "/config.ini";
+  system(("mkdir -p " + path_vendors).c_str());
+  system(("echo 'load_priority=customize' > " + path_config).c_str());
+
+  std::string inner_x86_proto_path = opp_path + kInner + kOpsProtoPath;
+  system(("mkdir -p " + inner_x86_proto_path).c_str());
+  inner_x86_proto_path += kOpsProto;
+  system(("touch " + inner_x86_proto_path).c_str());
+  system(("echo 'ops proto x86 ' > " + inner_x86_proto_path).c_str());
+
+  std::string inner_x86_tiling_path = opp_path + kInner + kOpMasterPath;
+  system(("mkdir -p " + inner_x86_tiling_path).c_str());
+  inner_x86_tiling_path += kOpMaster;
+  system(("touch " + inner_x86_tiling_path).c_str());
+  system(("echo 'op tiling_x86 ' > " + inner_x86_tiling_path).c_str());
+
+  std::string shared_dir = "./shared_dir/";
+  system(("mkdir -p " + shared_dir).c_str());
+  std::string model_1 = shared_dir + "model1";
+  std::string model_2 = shared_dir + "model2";
+  system(("cp ../tests/st/st_run_data/origin_model/add.pb " + model_1).c_str());
+  system(("cp ../tests/st/st_run_data/origin_model/add.pb " + model_2).c_str());
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  const std::string relation_1 = "./relation_2.json";
+  std::ofstream tp_json(relation_1.c_str());
+  tp_json << tp_relation_str;
+  tp_json.close();
+  char *argv[] = {"atc",
+                  "--framework=3",
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=\"Ascend910\"",
+                  "--distributed_cluster_build=1",
+                  "--model_relation_config=./relation_2.json",
+                  "--shard_model_dir=./shared_dir",
+                  "--host_env_os=linux",
+                  "--log=error",
+                  "--host_env_cpu=x86_64",
+                  "--enable_graph_parallel=0"
+                  };
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+  remove(kTpRelation.c_str());
+  remove(shared_dir.c_str());
+  char *arg1[] = {"atc",
+                  "--framework=3",
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=\"Ascend910\"",
+                  "--distributed_cluster_build=0",
+                  "--model_relation_config=",
+                  "--model=./add.pb",
+                  "--host_env_os=linux",
+                  "--host_env_cpu=x86_64",
+                  "--log=error",
+                  "--enable_graph_parallel=0"
+                  };
+  ret = main_impl(sizeof(arg1) / sizeof(arg1[0]), arg1);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+}
+namespace ge {
+Status CallAmctInterface(ge::Graph &graph, std::map<std::string, std::string> &options);
+}
+TEST_F(UtestMain, MainImplTest_amct_interface) {
+  Graph graph;
+  std::map<std::string, std::string> options;
+  auto ret = CallAmctInterface(graph, options);
+  EXPECT_EQ(ret, 0);
+  options[COMPRESSION_OPTIMIZE_CONF] = "path_test";
+  ret = CallAmctInterface(graph, options);
+  EXPECT_NE(ret, 0);
+}

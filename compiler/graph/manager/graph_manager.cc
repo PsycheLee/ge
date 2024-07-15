@@ -1,0 +1,4869 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "graph/manager/graph_manager.h"
+
+#include <pthread.h>
+#include <future>
+#include <set>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <unordered_set>
+#include <openssl/sha.h>
+#include "common/checker.h"
+#include "common/math/math_util.h"
+#include "common/memory/mem_type_utils.h"
+#include "common/thread_pool.h"
+#include "common/dump/dump_manager.h"
+#include "common/file_constant_utils.h"
+#include "common/model/external_allocator_manager.h"
+#include "opt_info/ge_opt_info.h"
+#include "analyzer/analyzer.h"
+#include "common/ge_call_wrapper.h"
+#include "common/op/transop_util.h"
+#include "graph/ge_context.h"
+#include "graph/ge_global_options.h"
+#include "graph/ir_definitions_recover.h"
+#include "graph/manager/util/rt_context_util.h"
+#include "pne/partition/pipeline_partition/pipeline_partitioner.h"
+#include "graph/partition/dynamic_shape_partition.h"
+#include "graph/passes/control_flow_and_stream/enter_pass.h"
+#include "graph/partition/stage_partitioner.h"
+#include "graph/passes/feature/set_ffts_plus_attr_pass.h"
+#include "graph/passes/standard_optimize/addn_pass.h"
+#include "graph/passes/shape_optimize/bitcast_pass.h"
+#include "graph/passes/variable_optimize/assign_remove_pass.h"
+#include "graph/passes/memory_conflict/inplace_support_check_pass.h"
+#include "graph/passes/memory_conflict/atomic_addr_clean_pass.h"
+#include "graph/passes/control_flow_and_stream/attach_stream_label_pass.h"
+#include "graph/passes/feature/attached_resource_pass.h"
+#include "graph/passes/format_optimize/cast_remove_pass.h"
+#include "graph/passes/standard_optimize/common_subexpression_elimination_pass.h"
+#include "graph/passes/feature/compile_nodes_pass.h"
+#include "graph/passes/control_flow_and_stream/cond_remove_pass.h"
+#include "graph/passes/standard_optimize/constant_folding/constant_folding_pass.h"
+#include "graph/passes/feature/constant_clip_pass.h"
+#include "graph/passes/standard_optimize/constant_fuse_same_pass.h"
+#include "graph/passes/control_flow_and_stream/control_trigger_pass.h"
+#include "graph/passes/standard_optimize/ctrl_edge_transfer_pass.h"
+#include "graph/passes/standard_optimize/constant_folding/dimension_adjust_pass.h"
+#include "graph/passes/standard_optimize/constant_folding/dimension_compute_pass.h"
+#include "graph/passes/feature/engine_parallel_slicing_pass.h"
+#include "graph/passes/feature/data_flow_prepare_pass.h"
+#include "graph/passes/control_flow_and_stream/flow_ctrl_pass.h"
+#include "graph/passes/standard_optimize/fuse_data_nodes_with_common_input_pass.h"
+#include "graph/passes/feature/hccl_sequence_adjust_pass.h"
+#include "graph/passes/feature/hccl_tailing_optimization_pass.h"
+#include "graph/passes/memory_conflict/identity_pass.h"
+#include "graph/passes/feature/input_output_connection_identify_pass.h"
+#include "graph/passes/feature/iterator_op_pass.h"
+#include "graph/passes/feature/link_gen_mask_nodes_pass.h"
+#include "graph/passes/shape_optimize/mark_graph_unknown_status_pass.h"
+#include "graph/passes/control_flow_and_stream/merge_pass.h"
+#include "graph/passes/control_flow_and_stream/merge_input_memcpy_pass.h"
+#include "graph/passes/control_flow_and_stream/merge_to_stream_merge_pass.h"
+#include "graph/passes/shape_optimize/merge_unknown_shape_n_pass.h"
+#include "graph/passes/multi_batch/multi_batch_pass.h"
+#include "graph/passes/multi_batch/subgraph_multi_dims_pass.h"
+#include "graph/passes/control_flow_and_stream/next_iteration_pass.h"
+#include "graph/passes/standard_optimize/permute_pass.h"
+#include "graph/passes/standard_optimize/prune_pass.h"
+#include "graph/passes/variable_optimize/ref_identity_delete_op_pass.h"
+#include "graph/passes/standard_optimize/remove_same_const_pass.h"
+#include "graph/passes/shape_optimize/reshape_recovery_pass.h"
+#include "graph/passes/shape_optimize/reshape_remove_pass.h"
+#include "graph/passes/standard_optimize/same_transdata_breadth_fusion_pass.h"
+#include "graph/passes/memory_conflict/subgraph_pass.h"
+#include "graph/passes/control_flow_and_stream/switch_data_edges_bypass.h"
+#include "graph/passes/control_flow_and_stream/switch_dead_branch_elimination.h"
+#include "graph/passes/control_flow_and_stream/switch_logic_remove_pass.h"
+#include "graph/passes/control_flow_and_stream/switch_to_stream_switch_pass.h"
+#include "graph/passes/standard_optimize/start_of_sequence_pass.h"
+#include "graph/passes/format_optimize/transop_breadth_fusion_pass.h"
+#include "graph/passes/format_optimize/transop_nearby_allreduce_fusion_pass.h"
+#include "graph/passes/format_optimize/transop_symmetry_elimination_pass.h"
+#include "graph/passes/format_optimize/transop_without_reshape_fusion_pass.h"
+#include "graph/passes/format_optimize/transpose_transdata_pass.h"
+#include "graph/passes/standard_optimize/useless_control_out_remove_pass.h"
+#include "graph/passes/variable_optimize/variable_op_pass.h"
+#include "graph/passes/variable_optimize/variable_ref_delete_op_pass.h"
+#include "graph/passes/variable_optimize/variable_ref_useless_control_out_delete_pass.h"
+#include "graph/passes/standard_optimize/end_of_sequence_add_control_pass.h"
+#include "graph/passes/multi_batch/subexpression_migration_pass.h"
+#include "graph/passes/multi_batch/subgraph_const_migration_pass.h"
+#include "graph/passes/standard_optimize/unused_args_clean_pass.h"
+#include "graph/passes/feature/global_step_insert_pass.h"
+#include "graph/passes/memory_conflict/memcpy_addr_async_pass.h"
+#include "graph/passes/memory_conflict/hccl_continuous_memcpy_pass.h"
+#include "graph/passes/standard_optimize/constant_folding/replace_with_empty_const_pass.h"
+#include "graph/passes/feature/parallel_group_pass.h"
+#include "graph/passes/feature/buffer_pool_memory_pass.h"
+#include "graph/passes/memory_optimize/swap_space_pass.h"
+#include "graph/passes/feature/recompute_pass.h"
+#include "graph/passes/feature/graph_slicing_pass.h"
+#include "graph/passes/memory_conflict/hccl_memcpy_pass.h"
+#include "graph/build/label_allocator.h"
+#include "graph/build/graph_compile_summary_impl.h"
+#include "graph/build/stream/stream_utils.h"
+#include "graph/unfold/graph_unfolder.h"
+#include "graph/utils/tensor_adapter.h"
+#include "graph/utils/graph_utils_ex.h"
+#include "graph/utils/op_desc_utils_ex.h"
+#include "graph/utils/op_type_utils.h"
+#include "graph/utils/constant_utils.h"
+#include "inc/pass_manager.h"
+#include "ir_build/option_utils.h"
+#include "register/custom_pass_helper.h"
+#include "pne/npu/npu_process_node_engine.h"
+#include "pne/manager/process_node_engine_manager.h"
+#include "common/util/trace_manager/trace_manager.h"
+#include "common/helper/file_saver.h"
+#include "engine_manager/dnnengine_manager.h"
+#include "graph/utils/op_type_utils.h"
+#include "framework/executor/ge_executor.h"
+#include "graph/utils/math_util.h"
+#include "pne/partition/shard_graph_generator.h"
+#include "pne/partition/parallel_partition/parallel_option_parser.h"
+#include "pne/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"
+#include "plugin/graph_optimize/mdat_graph_optimize_plugin.h"
+#include "utils/extern_math_util.h"
+#include "graph/passes/memory_optimize/concat_notask_pass.h"
+
+namespace {
+const char *const kSummary = "Summary";
+const char *const kSave = "Save";
+const char *const kNetOutput = "NetOutput";
+const char *const kVariable = "Variable";
+const char *const kSend = "Send";
+const char *const kRecv = "Recv";
+const char *const kCheckPointForGetVar = "CheckPointGraphForGetVar";
+const char *const kCheckPointGraph = "checkpoint_graph";
+const char *const kVectorEngine = "VectorEngine";
+const char *const kAIcoreEngine = "AIcoreEngine";
+const char *const kVectorCore = "VectorCore";
+const int32_t kDynamicDimsTypeIsGetNext = 0;
+const int32_t kDynamicDimsTypeIsData = 1;
+const int32_t kBase = 10;
+const char *const kGetNextName = "IteratorV2";
+const uint32_t kInitGraphCount = 1;
+const uint32_t kNotAdded = 0;
+const uint32_t kStartAdd = 1;
+const uint32_t kDoneAdded = 2;
+constexpr uint32_t kDefaultThreadNum = 16U;
+constexpr char const *kUbOriginGraphAttrKey = "_original_fusion_graph";
+const std::unordered_set<std::string> kDataOpTypes { ge::DATA, ge::AIPPDATA };
+
+bool IsTailingOptimization() {
+  std::string is_tailing_optimization_option;
+  auto ret = ge::GetContext().GetOption(ge::OPTION_EXEC_ENABLE_TAILING_OPTIMIZATION, is_tailing_optimization_option);
+  if (ret == ge::GRAPH_SUCCESS) {
+    GELOGI("Option ge.exec.isTailingOptimization is %s", is_tailing_optimization_option.c_str());
+    // "1" means it's True from frontend option
+    return is_tailing_optimization_option == "1";
+  }
+  GELOGW("OPTION_EXEC_ENABLE_TAILING_OPTIMIZATION not set, use BFSTopologicalSorting by default.");
+  return false;
+}
+
+ge::Status CheckFpCeilingMode() {
+  static const std::set<std::string> kValidFpCeilingMode = {"0", "1", "2"};
+  std::string mode;
+  auto ret = ge::GetContext().GetOption("ge.fpCeilingMode", mode);
+  if (ret == ge::GRAPH_SUCCESS) {
+    if (kValidFpCeilingMode.count(mode) == 0) {
+      REPORT_INNER_ERROR("E19999", "Option ge.fpCeilingMode is invalid, value:%s", mode.c_str());
+      GELOGE(ge::GE_GRAPH_OPTIONS_INVALID, "[Get][Option] The fp_ceiling_mode %s is invalid, options are 0, 1, and 2.",
+             mode.c_str());
+      return ge::GE_GRAPH_OPTIONS_INVALID;
+    }
+    GELOGI("The parameter fp_ceiling_mode is set to %s.", mode.c_str());
+    return ge::SUCCESS;
+  }
+  GELOGW("The parameter fp_ceiling_mode is not set");
+  return ge::SUCCESS;
+}
+
+ge::Status RecoverIrDefinitionAndModifyAippData(const ge::ComputeGraphPtr &compute_graph) {
+  GE_CHECK_NOTNULL(compute_graph);
+  GE_CHK_GRAPH_STATUS_RET(ge::RecoverIrDefinitions(compute_graph, std::vector<std::string>{kUbOriginGraphAttrKey}),
+                          "Failed to recover ir definitions");
+  // modify aipp data index
+  uint32_t data_op_index = 0U;
+  for (ge::NodePtr &n : compute_graph->GetDirectNode()) {
+    if (kDataOpTypes.count(n->GetType()) == 0U) {
+      continue;
+    }
+    if (n->GetType() == ge::AIPPDATA) {
+      (void) ge::AttrUtils::SetInt(n->GetOpDesc(), ge::ATTR_NAME_INDEX, data_op_index);
+    }
+    ++data_op_index;
+  }
+  return ge::SUCCESS;
+}
+ge::Status NormalizeGeTensorOnComputeGraph(const ge::ComputeGraphPtr &compute_graph) {
+  for (const auto &node : compute_graph->GetDirectNode()) {
+    const auto &op_desc = node->GetOpDescBarePtr();
+    GE_ASSERT_NOTNULL(op_desc);
+    for (auto &input_desc : op_desc->GetAllInputsDescPtr()) {
+      GE_ASSERT_NOTNULL(input_desc, "Input desc %s of node %s is null", input_desc->GetName().c_str(),
+                        op_desc->GetNamePtr());
+      ge::TensorAdapter::NormalizeGeTensorDesc(*input_desc);
+    }
+    for (auto &output_desc : op_desc->GetAllOutputsDescPtr()) {
+      GE_ASSERT_NOTNULL(output_desc, "Output desc %s of node %s is null", output_desc->GetName().c_str(),
+                        op_desc->GetNamePtr());
+      ge::TensorAdapter::NormalizeGeTensorDesc(*output_desc);
+    }
+  }
+  return ge::SUCCESS;
+}
+}  // namespace
+namespace ge {
+Status SetNetOutputTensorInfo(const GraphId &graph_id, const GraphNodePtr &graph_node) {
+  if (graph_node->IsSavedNetOutputTensorInfoFlag()) {
+    return SUCCESS;
+  }
+  auto compute_graph = graph_node->GetComputeGraph();
+  auto net_output_node = compute_graph->FindFirstNodeMatchType(NETOUTPUT);
+  GE_ASSERT_NOTNULL(net_output_node, "netoutput node null, graph_id:%u.", graph_id);
+
+  auto ge_tensor_descs = net_output_node->GetOpDesc()->GetAllInputsDescPtr();
+  for (auto &ge_tensor_desc : ge_tensor_descs) {
+    size_t tensor_size = 0UL;
+    GeShape shape(ge_tensor_desc->GetShape().GetDims());
+    GE_ASSERT_SUCCESS(CalcTensorSizeByShape(shape, ge_tensor_desc->GetDataType(), tensor_size));
+    graph_node->SetTensorSize(tensor_size);
+    graph_node->SetGeTensorDescPtr(ge_tensor_desc);
+  }
+  graph_node->SetSavedNetOutputTensorInfoFlag(true);
+  return SUCCESS;
+}
+
+Status MallocConstMemory(const GraphId &graph_id, const GraphNodePtr &graph_node,
+                         const AllocatorPtr external_allocator, CompiledGraphSummaryPtr summary) {
+  // If the app is set, do not use external allocator
+  if (graph_node->IsAppRefreshConstMemory()) {
+    GELOGI("Const memory base has been set by app, graph_id:%u.", graph_id);
+    return SUCCESS;
+  }
+
+  // const memory only set once
+  auto const_mem = graph_node->GetConstMemoryBase();
+  if (const_mem.first != nullptr) {
+    GELOGI("Const memory base has been set by external allocator, graph_id:%u.", graph_id);
+    return SUCCESS;
+  }
+
+  size_t const_size = 0UL;
+  GE_ASSERT_SUCCESS(summary->GetConstMemorySize(const_size));
+  auto const_block = external_allocator->Malloc(const_size);
+  GE_ASSERT((const_block != nullptr), "malloc const memory failed by external allocator, graph_id:%u.", graph_id);
+
+  auto memory = const_block->GetAddr();
+  GE_ASSERT((memory != nullptr), "Get const address failed by external allocator, graph_id:%u.", graph_id);
+
+  graph_node->SetConstMemoryBase(memory, const_size);
+  graph_node->SetConstMemBlock(const_block);
+  GELOGI("Set graph const memory base success by external allocator, const_block:%p, memory:%p, size:%zu, graph_id:%u",
+         const_block, memory, const_size, graph_id);
+
+  return SUCCESS;
+}
+
+Status MallocFeatureMemory(const GraphId &graph_id, const GraphNodePtr &graph_node,
+                           const AllocatorPtr external_allocator, CompiledGraphSummaryPtr summary,
+                           Executor *executor) {
+  // If the app is set, do not use external allocator
+  if (graph_node->IsAppRefreshFeatureMemory()) {
+    GELOGI("Feature memory base has been set by app, graph_id:%u.", graph_id);
+    return SUCCESS;
+  }
+
+  bool is_refreshable = false;
+  GE_ASSERT_SUCCESS(summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
+  if (graph_node->GetLoadFlag() && (!is_refreshable)) {
+    GELOGI("Feature memory base only set once when ge.featureBaseRefreshable disabled, graph_id:%u.", graph_id);
+    return SUCCESS;
+  }
+
+  size_t feature_mem_size = 0UL;
+  size_t refreshable_feature_mem_size = 0UL;
+  GE_ASSERT_SUCCESS(summary->GetFeatureMemorySize(feature_mem_size));
+  GE_ASSERT_SUCCESS(summary->GetRefreshableFeatureMemorySize(refreshable_feature_mem_size));
+
+  /*
+   * 1 如果用户设置了refreshable_feature_memory，优先使用refreshable_feature_memory地址和size.
+   * 2 其次如果设置了feature_memory，就使用feature_memory地址和size
+   * 3 如果上面两个都没有设置，就使用feature_memory_size申请内存
+   */
+  size_t size = feature_mem_size;
+  auto feature_mem = graph_node->GetFeatureMemoryBase();
+  if (graph_node->GetRefreshableFeatureMemoryBase().first != nullptr) {
+    size = refreshable_feature_mem_size;
+    feature_mem = graph_node->GetRefreshableFeatureMemoryBase();
+  }
+
+  MemBlock *mem_block = nullptr;
+  if (feature_mem.first != nullptr) {
+    mem_block = external_allocator->MallocAdvise(size, const_cast<void *>(feature_mem.first));
+    GE_ASSERT((mem_block != nullptr),
+              "malloc advise feature memory failed by external allocator, graph_id:%u.", graph_id);
+  } else {
+    mem_block = external_allocator->Malloc(size);
+    GE_ASSERT((mem_block != nullptr), "malloc feature memory failed by external allocator, graph_id:%u.", graph_id);
+  }
+
+  auto memory = mem_block->GetAddr();
+  GE_ASSERT((memory != nullptr), "Get feature address failed by external allocator, graph_id:%u.", graph_id);
+
+  if (graph_node->GetLoadFlag()) {
+    GE_ASSERT_SUCCESS(executor->UpdateFeatureMemoryBase(graph_node, PtrToValue(memory), size), "update mem failed.");
+  }
+  if (graph_node->GetRefreshableFeatureMemoryBase().first != nullptr) {
+    graph_node->SetRefreshableFeatureMemoryBase(memory, size);
+  } else {
+    graph_node->SetFeatureMemoryBase(memory, size);
+  }
+  graph_node->SetFeatureMemBlock(mem_block);
+  GELOGI("Update graph feature memory base success by external allocator, block:%p, memory:%p, size:%zu, graph_id:%u, "
+         "refreshable_feature_mem_size:%zu, feature_mem_size:%zu",
+         mem_block, memory, size, graph_id, refreshable_feature_mem_size, feature_mem_size);
+  return SUCCESS;
+}
+
+Status CalcTensorSizeByShape(const GeShape &shape, DataType data_type, size_t &ret_tensor_size) {
+  constexpr uint64_t kAlignBytes = 32U;
+  auto shape_size = shape.GetShapeSize();
+  int64_t cal_size = 0;
+  if (data_type == ge::DT_STRING) {
+    uint32_t type_size = 0U;
+    GE_ASSERT_TRUE(ge::TypeUtils::GetDataTypeLength(data_type, type_size));
+    if (ge::MulOverflow(shape_size, static_cast<int64_t>(type_size), cal_size)) {
+      GELOGE(ge::GRAPH_FAILED, "[Calc][TensorSizeByShape] shape_size[%ld] multiplied by type_size[%u] overflowed!",
+             shape_size, type_size);
+      return ge::FAILED;
+    }
+  } else {
+    cal_size = ge::GetSizeInBytes(shape_size, data_type);
+  }
+  if (cal_size < 0) {
+    GELOGE(ge::GRAPH_FAILED, "[Calc][TensorSizeByShape] shape_size[%" PRId64 "] data_type[%s] failed", shape_size,
+           ge::TypeUtils::DataTypeToSerialString(data_type).c_str());
+    return ge::FAILED;
+  }
+
+  // 不可能溢出，因为ret最大值也只有int64的最大值
+  ret_tensor_size = ge::RoundUp(static_cast<uint64_t>(cal_size), kAlignBytes) + kAlignBytes;
+  return ge::SUCCESS;
+}
+
+Status CreateGertTensor(const GeTensorDescPtr ge_tensor_desc, gert::Tensor &gert_tensor)  {
+  gert_tensor.MutableStorageShape().SetDimNum(ge_tensor_desc->GetShape().GetDimNum());
+  for (size_t i = 0U; i < ge_tensor_desc->GetShape().GetMutableDims().size(); ++i) {
+    gert_tensor.MutableStorageShape().SetDim(i, ge_tensor_desc->GetShape().GetDim(i));
+  }
+
+  gert_tensor.MutableOriginShape().SetDimNum(ge_tensor_desc->GetOriginShape().GetDimNum());
+  for (size_t i = 0U; i < ge_tensor_desc->GetOriginShape().GetMutableDims().size(); ++i) {
+    gert_tensor.MutableOriginShape().SetDim(i, ge_tensor_desc->GetOriginShape().GetDim(i));
+  }
+
+  gert_tensor.SetPlacement(gert::kOnDeviceHbm);
+  gert_tensor.SetDataType(ge_tensor_desc->GetDataType());
+  gert_tensor.SetOriginFormat(ge_tensor_desc->GetOriginFormat());
+  gert_tensor.SetStorageFormat(ge_tensor_desc->GetFormat());
+
+  return SUCCESS;
+}
+
+Status MallocOutputsMemory(const GraphId &graph_id, const GraphNodePtr &graph_node,
+                           const AllocatorPtr external_allocator, std::vector<gert::Tensor> &outputs) {
+  // If the app is set, do not use external allocator
+  if (graph_node->IsAppRefreshFeatureMemory() || graph_node->IsAppRefreshConstMemory()) {
+    GELOGI("Outputs memory base has been set by app, graph_id:%u.", graph_id);
+    return SUCCESS;
+  }
+  GE_ASSERT_SUCCESS(SetNetOutputTensorInfo(graph_id, graph_node));
+  auto ret_tensor_size = graph_node->GetTensorSize();
+  auto ge_tensor_descs = graph_node->GetGeTensorDescPtr();
+  GE_ASSERT((ret_tensor_size.size() == ge_tensor_descs.size()), "tensor info invalid, graph_id:%u.", graph_id);
+  auto HbmManager = [](void *block, gert::TensorOperateType operate_type, void **out) -> ge::graphStatus {
+    GE_ASSERT_NOTNULL(block);
+    auto mem_block = reinterpret_cast<ge::MemBlock *>(block);
+    GE_ASSERT((operate_type == gert::kGetTensorAddress || operate_type == gert::kFreeTensor ||
+      operate_type == gert::kPlusShareCount), "Unexpected operate type %d", static_cast<int32_t>(operate_type));
+    if (operate_type == gert::kGetTensorAddress) {
+      GE_ASSERT_NOTNULL(out);
+      *out = mem_block->GetAddr();
+    }
+    if (operate_type == gert::kFreeTensor) {
+      mem_block->Free();
+    }
+    if (operate_type == gert::kPlusShareCount) {
+      mem_block->AddCount();
+    }
+    return ge::GRAPH_SUCCESS;
+  };
+  // the outputs is empty
+  if (outputs.size() == 0U) {
+    outputs.resize(ge_tensor_descs.size());
+    for (size_t i = 0UL; i < ge_tensor_descs.size(); i++) {
+      auto &gert_tensor = outputs[i];
+      CreateGertTensor(ge_tensor_descs[i], gert_tensor);
+      auto mem_block = external_allocator->Malloc(ret_tensor_size[i]);
+      GE_ASSERT((mem_block != nullptr), "malloc output memory failed by external allocator, graph_id:%u.", graph_id);
+      gert_tensor.SetData(gert::TensorData{mem_block, HbmManager, mem_block->GetSize(), gert_tensor.GetPlacement()});
+      GELOGI("Alloc output memory success by external allocator, mem_block:%p, addr:%p, size:%u.", mem_block,
+              mem_block->GetAddr(), ret_tensor_size[i]);
+    }
+    return SUCCESS;
+  }
+
+  GE_ASSERT((ret_tensor_size.size() == outputs.size()), "tensor info invalid, graph_id:%u.", graph_id);
+  // just device memory don't alloc
+  for (size_t i = 0UL; i < outputs.size(); i++) {
+    if (outputs[i].GetSize() != 0) {
+      continue;
+    }
+    auto mem_block = external_allocator->Malloc(ret_tensor_size[i]);
+    GE_ASSERT((mem_block != nullptr), "malloc output memory failed by external allocator, graph_id:%u.", graph_id);
+    outputs[i].SetData(gert::TensorData{mem_block, HbmManager, mem_block->GetSize(), gert::kOnDeviceHbm});
+    GELOGI("Alloc output memory success by external allocator, mem_block:%p, addr:%p, size:%u.", mem_block,
+           mem_block->GetAddr(), ret_tensor_size[i]);
+  }
+  return SUCCESS;
+}
+
+Status MallocOutputsMemory(const GraphId &graph_id, const GraphNodePtr &graph_node,
+                           const AllocatorPtr external_allocator, std::vector<GeTensor> &outputs) {
+  // If the app is set, do not use external allocator
+  if (graph_node->IsAppRefreshFeatureMemory() || graph_node->IsAppRefreshConstMemory()) {
+    GELOGI("Outputs memory base has been set by app, graph_id:%u.", graph_id);
+    return SUCCESS;
+  }
+  GE_ASSERT_SUCCESS(SetNetOutputTensorInfo(graph_id, graph_node));
+  auto ret_tensor_size = graph_node->GetTensorSize();
+  auto ge_tensor_descs = graph_node->GetGeTensorDescPtr();
+  GE_ASSERT((ret_tensor_size.size() == ge_tensor_descs.size()), "tensor info invalid, graph_id:%u.", graph_id);
+
+  // the outputs is empty
+  if (outputs.size() == 0U) {
+    for (size_t i = 0UL; i < ge_tensor_descs.size(); i++) {
+      GeTensor ge_tensor(*(ge_tensor_descs[i]));
+      auto mem_block = external_allocator->Malloc(ret_tensor_size[i]);
+      GE_ASSERT((mem_block != nullptr), "malloc output memory failed by external allocator, graph_id:%u.", graph_id);
+
+      const auto deleter = [mem_block](uint8_t *device_data) {
+        (void)device_data;
+        GELOGI("Free output memory which alloc by external allocator, mem_block:%p, addr:%p.", mem_block,
+               mem_block->GetAddr());
+        mem_block->Free();
+      };
+      GE_ASSERT_SUCCESS(ge_tensor.SetData(static_cast<uint8_t *>(mem_block->GetAddr()), ret_tensor_size[i],
+                                          deleter));
+      GELOGI("Alloc output memory success by external allocator, mem_block:%p, addr:%p, size:%u.", mem_block,
+             mem_block->GetAddr(), ret_tensor_size[i]);
+      outputs.emplace_back(std::move(ge_tensor));
+    }
+    return SUCCESS;
+  }
+
+  GE_ASSERT((ret_tensor_size.size() == outputs.size()), "tensor info invalid, graph_id:%u.", graph_id);
+  // just device memory don't alloc
+  for (size_t i = 0UL; i < outputs.size(); i++) {
+    if (outputs[i].GetData().GetSize() != 0) {
+      continue;
+    }
+    auto mem_block = external_allocator->Malloc(ret_tensor_size[i]);
+    GE_ASSERT((mem_block != nullptr), "malloc output memory failed by external allocator, graph_id:%u.", graph_id);
+
+    const auto deleter = [mem_block](uint8_t *device_data) {
+      (void)device_data;
+      GELOGI("Free output memory which alloc by external allocator, mem_block:%p, addr:%p.", mem_block,
+             mem_block->GetAddr());
+      mem_block->Free();
+    };
+    GE_ASSERT_SUCCESS(outputs[i].SetData(static_cast<uint8_t *>(mem_block->GetAddr()), ret_tensor_size[i], deleter));
+    GELOGI("Alloc output memory success by external allocator, mem_block:%p, addr:%p, size:%u.", mem_block,
+           mem_block->GetAddr(), ret_tensor_size[i]);
+  }
+  return SUCCESS;
+}
+
+void FreeFeatureMemory(const ge::GraphNodePtr &graph_node) {
+  auto mem_block = graph_node->GetFeatureMemBlock();
+  if (mem_block == nullptr) {
+    return;
+  }
+  mem_block->Free();
+  graph_node->SetFeatureMemBlock(nullptr);
+  return;
+}
+
+Status GraphManager::Initialize(const std::map<std::string, std::string> &options, Executor *executor) {
+  ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOther);
+  if (init_flag_) {
+    GELOGW("[Initialize] GraphManager already initialized.");
+    return SUCCESS;
+  }
+  // graph context
+  graph_context_ = MakeShared<GraphContext>();
+  if (graph_context_ == nullptr) {
+    REPORT_CALL_ERROR("E19999", "New GraphContext fail");
+    GELOGE(MEMALLOC_FAILED, "[New][GraphContext] failed.");
+    return MEMALLOC_FAILED;
+  }
+
+  // parse option parameters
+  Status ret = ParseOptions(options);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Parse][Options] failed.");
+    return ret;
+  }
+
+  ret = CheckFpCeilingMode();
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Check][FpCeilingMode] failed.");
+    return ret;
+  }
+
+  ret = graph_context_->Initialize(options);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Initialize][GraphContext] failed.");
+    return ret;
+  }
+
+  ret = flow_model_builder_.InitProcessNodeEngines(options, this, executor);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Initialize][ProcessNodeEngines] failed.");
+    return ret;
+  }
+
+  executor_ = executor;
+  init_flag_ = true;
+
+  thread_run_flag_ = true;
+  prerun_thread_ = std::thread(&GraphManager::PreRunThread, this);
+
+  return SUCCESS;
+}
+
+Status GraphManager::UnloadModel(FlowModelPtr flow_model, uint32_t graph_id) {
+  GE_CHECK_NOTNULL(executor_);
+  return executor_->UnloadGraph(flow_model, graph_id);
+}
+
+Status GraphManager::Finalize() {
+  if (!init_flag_) {
+    GELOGW("GraphManager has not been initialized.");
+    return SUCCESS;
+  }
+
+  StopQueue();
+  if (prerun_thread_.joinable()) {
+    prerun_thread_.join();
+  }
+
+  // check graph whether running or not
+  Status unload_model_ret = SUCCESS;
+  for (auto iter = graph_map_.cbegin(); iter != graph_map_.cend(); ++iter) {
+    GraphNodePtr graph_node = iter->second;
+    GE_CHECK_NOTNULL(graph_node);
+    GE_CHECK_NOTNULL(graph_node->GetGraph());
+    if (graph_node->GetRunFlag()) {
+      GELOGW("[GraphManager] finalize failed, graphId=%u.", iter->first);
+      unload_model_ret = GE_GRAPH_GRAPH_IS_RUNNING;
+      continue;
+    }
+    // unload model
+    auto flow_model = graph_node->GetFlowModel();
+    if (CheckModelLoad(flow_model, graph_node->GetLoadFlag())) {
+      Status ret = UnloadModel(flow_model, iter->first);
+      if (ret != SUCCESS) {
+        unload_model_ret = ret;
+        GELOGW("[GraphManager] unload model failed, graph_id=%u.", iter->first);
+      }
+    }
+
+    // clear analyzer saved info(graph level)
+    auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph_node->GetGraph());
+    GE_CHECK_NOTNULL(compute_graph);
+    auto session_id = compute_graph->GetSessionID();
+    auto graph_id = compute_graph->GetGraphID();
+    Analyzer::GetInstance()->DestroyGraphJsonObject(session_id, graph_id);
+  }
+  graph_map_.clear();
+  graph_ids_.clear();
+  graph_count_.clear();
+
+  flow_model_builder_.Finalize();
+
+  // graph context
+  if (graph_context_ != nullptr) {
+    Status ret_final = graph_context_->Finalize();
+    if (ret_final != SUCCESS) {
+      GELOGE(ret_final, "[Finalize][GraphContext] failed!");
+      unload_model_ret = ret_final;
+    }
+  }
+  resource_context_mgr_.ClearContext();
+
+  init_flag_ = false;
+  return unload_model_ret;
+}
+
+void GraphManager::UpdateDynamicParams(std::string &input_shape, std::string &dynamic_dims,
+                                       int32_t &dynamic_node_type,
+                                       const std::map<std::string, std::string> &graph_options) const {
+  dynamic_node_type = -1;
+  ParseOption(graph_options, INPUT_SHAPE, input_shape);
+  ParseOption(graph_options, kDynamicDims, dynamic_dims);
+  ParseOption(graph_options, DYNAMIC_NODE_TYPE, dynamic_node_type);
+  input_shape = input_shape.empty() ? options_.input_shape : input_shape;
+  dynamic_dims = dynamic_dims.empty() ? options_.dynamic_dims : dynamic_dims;
+  dynamic_node_type = dynamic_node_type == -1 ? options_.dynamic_node_type : dynamic_node_type;
+}
+
+Status GraphManager::InitDynamicParams(const ComputeGraphPtr &compute_graph,
+                                       const std::map<std::string, std::string> &graph_options) const {
+  GE_CHECK_NOTNULL(compute_graph);
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    GE_CHECK_NOTNULL(node);
+    auto op_desc = node->GetOpDesc();
+    if (op_desc == nullptr) {
+      continue;
+    }
+    GetLocalOmgContext().need_multi_batch = false;
+    std::string op_type;
+    auto ret = GetOriginalType(node, op_type);
+    if (ret != SUCCESS) {
+      REPORT_CALL_ERROR("E19999", "GetOriginalType from op:%s fail", node->GetName().c_str());
+      GELOGE(FAILED, "[Get][OriginalType] from op:%s failed.", node->GetName().c_str());
+      return FAILED;
+    }
+    if (OpTypeUtils::IsDataNode(op_desc->GetType()) || (op_type == kGetNextName)) {
+      GELOGI("Maybe need to process multi batch for compute graph %s, op_type:%s.",
+             compute_graph->GetName().c_str(), op_desc->GetType().c_str());
+      GetLocalOmgContext().need_multi_batch = true;
+      break;
+    }
+  }
+  std::string input_shape;
+  std::string dynamic_dims;
+  int32_t dynamic_node_type = -1;
+  UpdateDynamicParams(input_shape, dynamic_dims, dynamic_node_type, graph_options);
+  if (!input_shape.empty() && !dynamic_dims.empty()) {
+    if (!ge::ParseInputShape(input_shape, GetLocalOmgContext().input_dims,
+                             GetLocalOmgContext().user_input_dims, true)) {
+      GELOGE(GRAPH_PARAM_INVALID, "[Parse][InputShape] %s failed.", input_shape.c_str());
+      return GRAPH_PARAM_INVALID;
+    }
+    GetLocalOmgContext().dynamic_dims = dynamic_dims;
+  }
+  if (dynamic_node_type == kDynamicDimsTypeIsGetNext) {
+    GetLocalOmgContext().dynamic_node_type = GETNEXT;
+  }
+  if (dynamic_node_type == kDynamicDimsTypeIsData) {
+    GetLocalOmgContext().dynamic_node_type = DATA;
+  }
+  return SUCCESS;
+}
+
+void GraphManager::SetAddGraphCondition(GraphId graph_id, uint32_t cond) {
+  std::lock_guard<std::mutex> lock(add_graph_cond_mutex_);
+  graph_id_to_add_graph_cond_[graph_id] = cond;
+  GELOGD("Graph [id:%u] has been added.", graph_id);
+}
+
+uint32_t GraphManager::GetAddGraphCondition(GraphId graph_id) {
+  std::lock_guard<std::mutex> lock(add_graph_cond_mutex_);
+  std::map<GraphId, uint32_t>::const_iterator it = graph_id_to_add_graph_cond_.find(graph_id);
+  if (it != graph_id_to_add_graph_cond_.cend()) {
+    return it->second;
+  } else {
+    GELOGD("Graph [id:%u] has not been added.", graph_id);
+    return kNotAdded;
+  }
+}
+
+void GraphManager::RemoveAddGraphCondition(GraphId graph_id) {
+  std::lock_guard<std::mutex> lock(add_graph_cond_mutex_);
+  std::map<GraphId, uint32_t>::const_iterator it = graph_id_to_add_graph_cond_.find(graph_id);
+  if (it != graph_id_to_add_graph_cond_.cend()) {
+    (void)graph_id_to_add_graph_cond_.erase(it);
+    GELOGD("Successfully remove add_graph_cond of graph [id:%u].", graph_id);
+  } else {
+    GELOGD("Graph [id:%u] has not been added, no need to be removed.", graph_id);
+  }
+}
+
+Status GraphManager::CheckRepeatAdd(uint32_t graph_id, bool &is_added) {
+  uint32_t count = 0;
+  if (GetGraphCount(graph_id, count) != SUCCESS) {
+    GELOGE(INTERNAL_ERROR, "[Get][GraphCount] failed, graph[id:%u] might have not been added.", graph_id);
+    return INTERNAL_ERROR;
+  }
+  // previous thread owns same graph_id has been in the middle of the AddGraph procession
+  if (count > 1 && GetAddGraphCondition(graph_id) == kStartAdd) {
+    std::unique_lock<std::mutex> lock(add_graph_mutex_);
+    GELOGD("Waitting for build end of previous thread.");
+    while (GetAddGraphCondition(graph_id) != kDoneAdded) {
+      add_graph_cv_.wait(lock);
+    }
+    GraphNodePtr graph_node;
+    Status ret = GetGraphNode(graph_id, graph_node);
+    if (ret != SUCCESS) {
+      GELOGE(ret, "[Get][GraphNode] failed, graph_id = %u.", graph_id);
+      return ret;
+    }
+    is_added = true;
+  }
+  return SUCCESS;
+}
+
+void GraphManager::SetSessionGraphId(ComputeGraphPtr compute_graph, uint32_t graph_id) const {
+  GE_CHECK_NOTNULL_EXEC(compute_graph, return);
+  std::string session_graph_id;
+  if (!AttrUtils::GetStr(*compute_graph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id) || session_graph_id.empty()) {
+    session_graph_id = "-1_" + to_string(graph_id);
+    if (!AttrUtils::SetStr(*compute_graph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id)) {
+      GELOGW("Set attribute of compute graph failed.");
+    }
+    for (auto &subgraph : compute_graph->GetAllSubgraphs()) {
+      GE_CHECK_NOTNULL_EXEC(subgraph, return);
+      (void)AttrUtils::SetStr(*subgraph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id);
+    }
+    GELOGD("Get graph session_graph_id attr failed, set session id to default value: [0]");
+  }
+}
+
+Status GraphManager::NotifyWaittingGraph(uint32_t graph_id) {
+  uint32_t count = 0;
+  if (GetGraphCount(graph_id, count) != SUCCESS) {
+    GELOGE(INTERNAL_ERROR, "[Get][GraphCount] failed, graph[id:%u] might have not been added.", graph_id);
+    return INTERNAL_ERROR;
+  }
+  GELOGD("Add graph finished, graph_id:%u", graph_id);
+  if (count > 1) {
+    GELOGD("Finish addgraph, graph_id:%u, graph_count:%u, start to notify.", graph_id, count);
+    add_graph_cv_.notify_all();
+  }
+  return SUCCESS;
+}
+
+Status GraphManager::CreateGraphNode(uint32_t graph_id, const Graph &graph,
+                                     const std::map<std::string, std::string> &options) {
+  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
+  GE_IF_BOOL_EXEC(graph_node == nullptr,
+                  REPORT_CALL_ERROR("E19999", "New GraphNode fail, graph_id:%u", graph_id);
+                  GELOGE(FAILED, "[New][GraphNode] fail, graph_id:%u", graph_id);
+                  return FAILED);
+  std::shared_ptr<Graph> graph_ptr = MakeShared<ge::Graph>(graph);
+  GE_IF_BOOL_EXEC(graph_ptr == nullptr,
+                  REPORT_CALL_ERROR("E19999", "New Graph fail, graph_id:%u", graph_id);
+                  GELOGE(FAILED, "[New][Graph] fail, graph_id:%u", graph_id);
+                  return FAILED);
+  // update option about tuning graph
+  ParseOption(options, ir_option::INPUT_FORMAT, options_.input_format);
+  ParseOption(options, BUILD_MODE, options_.build_mode);
+  ParseOption(options, BUILD_STEP, options_.build_step);
+  ParseOption(options, TUNING_PATH, options_.tuning_path);
+  ParseOption(options, BUILD_INNER_MODEL, options_.build_inner_model);
+  graph_node->SetOptions(options);
+  graph_node->SetGraph(graph_ptr);
+  graph_node->IncreaseLoadCount();
+  AddGraphNode(graph_id, graph_node);
+  return SUCCESS;
+}
+
+Status GraphManager::SetStagesOptions(uint32_t graph_id) {
+  CompilerStages &stages = GetCompilerStages(graph_id);
+  auto refreshed_options = options_;
+  RefreshOptionByGraph(graph_id, refreshed_options);
+  stages.preparer.SetOptions(refreshed_options);
+  Status status = stages.optimizer.SetOptions(refreshed_options);
+  if (status != SUCCESS) {
+    GELOGE(status, "[Set][Options] for Graph optimizer failed, graph id:%u.", graph_id);
+    return status;
+  }
+  stages.builder.SetOptions(refreshed_options);
+  return SUCCESS;
+}
+
+Status GraphManager::ModifyDataIndex(const Graph &graph, const std::map<std::string,
+                                     std::string> &graph_option) const {
+  std::vector<OpDescPtr> data_desc;
+  std::set<int64_t> indexes;
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  GE_CHECK_NOTNULL(compute_graph);
+  for (auto &input_node : compute_graph->GetDirectNode()) {
+    GE_CHECK_NOTNULL(input_node);
+    auto op = input_node->GetOpDesc();
+    GE_CHECK_NOTNULL(op);
+    if (OpTypeUtils::IsDataNode(op->GetType())) {
+      int64_t index = std::numeric_limits<int64_t>::max();
+      (void) AttrUtils::GetInt(op, ATTR_NAME_INDEX, index);
+      (void)indexes.insert(index);
+      data_desc.emplace_back(op);
+    }
+  }
+  if (!indexes.empty()) {
+    auto first_iter = indexes.begin();
+    auto end_iter = indexes.end();
+    --end_iter;
+    auto data_size = static_cast<int64_t>(data_desc.size());
+    // The valid index starts with 0 and increases by 1, and num is equal to data_node.
+    if (indexes.size() != data_desc.size() || *first_iter != 0 || *end_iter != data_size - 1) {
+      auto iter = graph_option.find(OPTION_EXEC_DATA_INPUTS_SHAPE_RANGE);
+      if (iter != graph_option.end() && !iter->second.empty()) {
+        // If data inputs shape range is set, user must set valid data index.
+        std::string situation = "Data op index";
+        std::string reason = "Data index must be set continuous from 0 when data shape range enabled!";
+        REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"situation", "reason"}),
+                           std::vector<std::string>({situation, reason}));
+        GELOGE(GRAPH_PARAM_INVALID, "[COMP][AddGraph]Input data index is invalid when data shape range enabled.");
+        return GRAPH_PARAM_INVALID;
+      }
+      GELOGI("Graph[%s] input data index is invalid, set data index by topo order.", compute_graph->GetName().c_str());
+      int64_t index = 0;
+      for (auto &op : data_desc) {
+        (void) AttrUtils::SetInt(op, ATTR_NAME_INDEX, index++);
+      }
+    }
+  }
+  return SUCCESS;
+}
+
+void GraphManager::WarningForDeprecatedOptions(const std::map<std::string, std::string> &options) const {
+  const auto iter = options.find(OPTION_EXEC_DATA_INPUTS_SHAPE_RANGE);
+  if (iter != options.cend()) {
+    GELOGW("WARNING: Option %s is deprecated and will be remove in future version, no need set",
+        OPTION_EXEC_DATA_INPUTS_SHAPE_RANGE);
+  }
+}
+
+Status GraphManager::CheckOptionsValid(const ComputeGraphPtr &compute_graph,
+                                       const std::map<std::string, std::string> &options) const {
+  WarningForDeprecatedOptions(options);
+  GE_ASSERT_SUCCESS(CheckOptionValidValues(options, OPTION_FEATURE_BASE_REFRESHABLE, kFeatureMapRefreshOptions));
+  GE_ASSERT_SUCCESS(CheckOptionValidValues(options, OPTION_CONST_LIFECYCLE, kConstLifecycleOptions));
+  GE_ASSERT_SUCCESS(CheckIoReuseMemIndexesOption(compute_graph, options));
+  GE_ASSERT_SUCCESS(CheckOptionValidThreshold(options, OPTION_HOST_SCHEDULING_MAX_THRESHOLD));
+  GE_ASSERT_SUCCESS(CheckOptionValidValues(options, TILING_SCHEDULE_OPTIMIZE, kStateOptions));
+  return SUCCESS;
+}
+
+Status GraphManager::CheckGraphExisted(const GraphId &graph_id, bool &is_added) {
+  IncreaseGraphCount(graph_id);
+  // validation for adding graphs of same graph_id in multi-thread secenario
+  // 1.previous thread owns same graph_id has finished the AddGraph procession
+  if (GetAddGraphCondition(graph_id) == kDoneAdded) {
+    GraphNodePtr graph_node;
+    if (GetGraphNode(graph_id, graph_node) != SUCCESS) {
+      GELOGE(GE_GRAPH_GRAPH_NOT_EXIST, "[Get][GraphNode] failed, Graph not exist while done adding previously, "
+             "graph_id = %u.", graph_id);
+      return GE_GRAPH_GRAPH_NOT_EXIST;
+    }
+    is_added = true;
+    GELOGD("Graph %u has been added.", graph_id);
+    graph_node->IncreaseLoadCount();
+    return SUCCESS;
+  }
+  // In multi-thread scenario, former thread owns same graph_id has been
+  // in the middle of the AddGraph procession while following threads have to wait until
+  // done adding graph of the former graph, avoiding repeatively adding same graph.
+  is_added = false;
+  if (CheckRepeatAdd(graph_id, is_added) != SUCCESS) {
+    GELOGE(INTERNAL_ERROR, "[Check][RepeatAdd] for graph[id:%u] failed.", graph_id);
+    return INTERNAL_ERROR;
+  }
+  return SUCCESS;
+}
+
+Status GraphManager::AddGraph(const GraphId &graph_id, const Graph &graph,
+                              const std::map<std::string, std::string> &options,
+                              const OmgContext &omg_context) {
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  GE_CHECK_NOTNULL(compute_graph);
+  GE_ASSERT_SUCCESS(CheckOptionsValid(compute_graph, options));
+  bool is_added = false;
+  GE_ASSERT_SUCCESS(CheckGraphExisted(graph_id, is_added));
+  if (is_added) {
+    return SUCCESS;
+  }
+  // Do add graph
+  SetAddGraphCondition(graph_id, kStartAdd);
+  if (CheckGraphAdded(graph_id, graph) != SUCCESS) {
+    GELOGE(FAILED, "[Check][GraphAdded] failed, graph id:%u.", graph_id);
+    return FAILED;
+  }
+  GE_CHK_STATUS_RET(ModifyDataIndex(graph, options));
+  (void)AttrUtils::SetBool(*compute_graph, ATTR_NAME_GRAPH_HAS_BEEN_ADDED, true);
+  SetSessionGraphId(compute_graph, graph_id);
+
+  AddLocalOmgContext(graph_id, omg_context);
+  if (!options_.output_datatype.empty()) {
+    GetLocalOmgContext().output_type = options_.output_datatype;
+  }
+  if (InitDynamicParams(compute_graph, options) != SUCCESS) {
+    GELOGE(GRAPH_PARAM_INVALID, "[Init][Params] failed, when online infer is dynamic, graph id:%u.", graph_id);
+    return GRAPH_PARAM_INVALID;
+  }
+
+  GE_CHK_STATUS_RET_NOLOG(AddGraphForBuild(graph_id, compute_graph, options));
+
+  SetAddGraphCondition(graph_id, kDoneAdded);
+  // There are threads waitting for adding same graph
+  if (NotifyWaittingGraph(graph_id) != SUCCESS) {
+    GELOGE(INTERNAL_ERROR, "[Notify][WaittingGraph] failed, graph id:%u.", graph_id);
+    return INTERNAL_ERROR;
+  }
+  return SUCCESS;
+}
+
+Status GraphManager::AddGraphForBuild(const GraphId &graph_id,
+                                      const ComputeGraphPtr &compute_graph,
+                                      const std::map<std::string, std::string> &options,
+                                      bool graph_normalized) {
+  const auto &graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  if (CreateGraphNode(graph_id, {graph}, options) != SUCCESS) {
+    GELOGE(FAILED, "[Create][GraphNode] failed, graph id:%u.", graph_id);
+    return FAILED;
+  }
+
+  if (SetStagesOptions(graph_id) != SUCCESS) {
+    GELOGE(INTERNAL_ERROR, "[Set][StagesOptions] failed, graph id:%u.", graph_id);
+    return INTERNAL_ERROR;
+  }
+
+  if (graph_normalized) {
+    GetCompilerStages(graph_id).preparer.SetGraphNormalized(true);
+  }
+
+  graph_rebuild_state_ctrl_.AddGraph(graph_id, compute_graph);
+  return SUCCESS;
+}
+
+Status GraphManager::CheckGraphAdded(const GraphId &graph_id, const Graph &graph) {
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  if (compute_graph != nullptr) {
+    compute_graph->SetGraphID(graph_id);
+    bool graph_has_been_added = false;
+    if (AttrUtils::GetBool(*compute_graph, ATTR_NAME_GRAPH_HAS_BEEN_ADDED, graph_has_been_added)
+        && graph_has_been_added) {
+      REPORT_INNER_ERROR("E19999", "Get Attr:%s from graph:%u fail.",
+                         ATTR_NAME_GRAPH_HAS_BEEN_ADDED.c_str(), graph_id);
+      GELOGE(GE_GRAPH_GRAPH_ALREADY_EXIST,  "[Get][Attr] %s from graph:%u fail.",
+             ATTR_NAME_GRAPH_HAS_BEEN_ADDED.c_str(), graph_id);
+      return GE_GRAPH_GRAPH_ALREADY_EXIST;
+    }
+  } else {
+    REPORT_INNER_ERROR("E19999", "compute_graph from graph:%u is nullptr, check invalid", graph_id);
+    GELOGE(FAILED, "[Get][ComputeGraph] failed, compute graph from graph:%u is nullptr", graph_id);
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
+Status GraphManager::AddGraphWithCopy(const GraphId &graph_id, const Graph &graph,
+                                      const std::map<std::string, std::string> &options,
+                                      const OmgContext &omg_context) {
+  if (HasGraphNode(graph_id)) {
+    GELOGE(GE_GRAPH_GRAPH_ALREADY_EXIST, "[Has][GraphNode] graph exists, graph_id = %u", graph_id);
+    return GE_GRAPH_GRAPH_ALREADY_EXIST;
+  }
+  if (CheckGraphAdded(graph_id, graph) != SUCCESS) {
+    GELOGE(FAILED, "[Check][GraphAdded] failed, graph_id = %u", graph_id);
+    return FAILED;
+  }
+  IncreaseGraphCount(graph_id);
+  // Do add graph
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  std::vector<NodePtr> input_nodes;
+  std::vector<NodePtr> output_nodes;
+  auto new_compute_graph = GraphUtils::CloneGraph(compute_graph, "", input_nodes, output_nodes);
+  GE_CHECK_NOTNULL(new_compute_graph);
+  new_compute_graph->SetGraphID(graph_id);
+  SetSessionGraphId(new_compute_graph, graph_id);
+  std::shared_ptr<Graph> new_graph_ptr = GraphUtilsEx::CreateGraphPtrFromComputeGraph(new_compute_graph);
+  GE_CHECK_NOTNULL(new_graph_ptr);
+  if (CreateGraphNode(graph_id, {*new_graph_ptr}, options) != SUCCESS) {
+    GELOGE(FAILED, "[Create][GraphNode] failed, graph_id = %u", graph_id);
+    return FAILED;
+  }
+
+  AddLocalOmgContext(graph_id, omg_context);
+  if (!options_.output_datatype.empty()) {
+    GetLocalOmgContext().output_type = options_.output_datatype;
+  }
+  if (InitDynamicParams(new_compute_graph, options) != SUCCESS) {
+    GELOGE(GRAPH_PARAM_INVALID, "[Init][Params] failed, when online infer is dynamic, graph_id = %u", graph_id);
+    return GRAPH_PARAM_INVALID;
+  }
+
+  if (SetStagesOptions(graph_id) != SUCCESS) {
+    GELOGE(INTERNAL_ERROR, "[Set][StagesOptions] failed, graph_id = %u", graph_id);
+    return INTERNAL_ERROR;
+  }
+
+  graph_rebuild_state_ctrl_.AddGraph(graph_id, new_compute_graph);
+  return SUCCESS;
+}
+
+Status GraphManager::MergeSubGraph(ComputeGraphPtr &compute_graph, const ge::ComputeGraphPtr &original_compute_graph,
+                                   GraphId root_graph_id, EnginePartitioner::Mode mode) {
+  std::shared_ptr<GELib> instance_ptr = ge::GELib::GetInstance();
+  EnginePartitioner &partitioner = GetCompilerStages(root_graph_id).partitioner;
+  if (instance_ptr != nullptr && instance_ptr->InitFlag()) {
+    GE_ASSERT_SUCCESS(partitioner.MergeAfterSubGraphOptimization(compute_graph, original_compute_graph, mode),
+                      "[Merge][SubGraph] merge end and placeholder after subGraph optimization failed.");
+    GE_ASSERT_SUCCESS(compute_graph->TopologicalSorting(), "Failed to call TopologicalSorting, graph:%s",
+                      compute_graph->GetName().c_str());
+  } else {
+    auto subgraph_list = partitioner.GetSubGraphMap();
+    if (subgraph_list.find(original_compute_graph) != subgraph_list.end() &&
+        !subgraph_list[original_compute_graph].empty() && subgraph_list[original_compute_graph][0] != nullptr) {
+      compute_graph = subgraph_list[original_compute_graph][0]->GetSubGraph();
+    }
+  }
+  return SUCCESS;
+}
+
+Status GraphManager::OptimizeSubGraphWithMultiThreads(ComputeGraphPtr compute_graph,
+                                                      Graph2SubGraphInfoList &sub_graph_map, uint64_t session_id) {
+  GE_CHECK_NOTNULL(compute_graph);
+  // use default 16 multi thread
+  uint32_t thread_num = 16;
+  ThreadPool executor(thread_num);
+  std::vector<std::future<Status>> vector_future;
+  const auto &root_subgraph_list = sub_graph_map[compute_graph];
+  std::string op_compile_strategy;
+  (void)AttrUtils::GetStr(compute_graph, ATTR_NAME_OP_COMPILE_STRATEGY, op_compile_strategy);
+  GELOGD("OptimizeSubGraphWithMultiThreads Process op_compile_strategy:%s", op_compile_strategy.c_str());
+  for (const auto &subgraph : root_subgraph_list) {
+    GE_CHECK_NOTNULL(subgraph);
+    if (!op_compile_strategy.empty()) {
+      (void) AttrUtils::SetStr(subgraph->GetSubGraph(), ATTR_NAME_OP_COMPILE_STRATEGY, op_compile_strategy);
+    }
+    std::future<Status> f = executor.commit(GraphManager::ProcessSubGraphWithMultiThreads, this,
+                                            compute_graph->GetGraphID(), subgraph,
+                                            compute_graph->GetName(), session_id,
+                                            ErrorManager::GetInstance().GetErrorManagerContext(),
+                                            GetThreadLocalContext());
+    if (!f.valid()) {
+      GELOGE(FAILED, "[Call][Commit] failed, Future is invalid, session_id:%lu", session_id);
+      return FAILED;
+    }
+    vector_future.emplace_back(std::move(f));
+  }
+  for (auto &function_graph : compute_graph->GetAllSubgraphs()) {
+    auto subgraph_list = sub_graph_map[function_graph];
+    for (const auto &subgraph : subgraph_list) {
+      GE_CHECK_NOTNULL(subgraph);
+      if (!op_compile_strategy.empty()) {
+        (void) AttrUtils::SetStr(subgraph->GetSubGraph(), ATTR_NAME_OP_COMPILE_STRATEGY, op_compile_strategy);
+      }
+      std::future<Status> f = executor.commit(GraphManager::ProcessSubGraphWithMultiThreads, this,
+                                              compute_graph->GetGraphID(), subgraph,
+                                              compute_graph->GetName(), session_id,
+                                              ErrorManager::GetInstance().GetErrorManagerContext(),
+                                              GetThreadLocalContext());
+      if (!f.valid()) {
+        GELOGE(FAILED, "[Call][Commit] failed, Future is invalid, session_id:%lu", session_id);
+        return FAILED;
+      }
+      vector_future.emplace_back(std::move(f));
+    }
+  }
+  GELOGD("All sub graph num is %zu", vector_future.size());
+  for (size_t i = 0; i < vector_future.size(); ++i) {
+    Status ret_status = vector_future[i].get();
+    if (ret_status != SUCCESS) {
+      REPORT_CALL_ERROR("E19999", "subgraph %zu optimize failed", i);
+      GELOGE(ret_status, "[Check][Param] subgraph %zu optimize failed", i);
+      return ret_status;
+    }
+  }
+  return SUCCESS;
+}
+
+Status GraphManager::SetSubgraph(uint64_t session_id, ComputeGraphPtr compute_graph, EnginePartitioner &partitioner) {
+  GE_CHECK_NOTNULL(compute_graph);
+  auto sub_graph_map = partitioner.GetSubGraphMap();
+  GELOGD("Directly optimize subgraph with build mode:%s, and step:%s.",
+         options_.build_mode.c_str(),
+         options_.build_step.c_str());
+  Status ret = OptimizeSubGraphWithMultiThreads(compute_graph, sub_graph_map, session_id);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Call][OptimizeSubGraphWithMultiThreads] failed, ret:%d, session_id:%lu", ret, session_id);
+    return ret;
+  }
+  for (const auto &item : sub_graph_map) {
+    for (const auto &subgraph_info : item.second) {
+      GE_CHECK_NOTNULL(subgraph_info);
+      const auto &subgraph = subgraph_info->GetSubGraph();
+      GE_CHECK_NOTNULL(subgraph);
+      for (const auto &new_graph : subgraph->GetAllSubgraphs()) {
+        compute_graph->AddSubGraph(new_graph);
+      }
+    }
+  }
+  return SUCCESS;
+}
+
+#define GM_RUN_AND_DUMP_PERF(name, func, ...)                                                                    \
+  do {                                                                                                           \
+    GE_RUN_PERF(GraphManager, func, __VA_ARGS__);                                                                \
+    GE_DUMP(compute_graph, "PreRunAfter" name);                                                                  \
+    GELOGI("Run %s on graph %s(%u) success.", name, compute_graph->GetName().c_str(), graph_node->GetGraphId()); \
+  } while (0)
+
+Status GraphManager::PreRunOptimizeOriginalGraph(const GraphNodePtr &graph_node, const std::vector<GeTensor> &inputs,
+                                                 ge::ComputeGraphPtr &compute_graph, uint64_t session_id) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kPrepareOptimize);
+  GE_CHECK_NOTNULL(graph_node);
+  GE_CHECK_NOTNULL(compute_graph);
+
+  CompilerStages &stages = GetCompilerStages(graph_node->GetGraphId());
+  GM_RUN_AND_DUMP_PERF("InitPreparation", stages.preparer.PrepareInit, graph_node,
+                       session_id, &graph_rebuild_state_ctrl_, &resource_context_mgr_);
+  // summary 处理放到normalize里
+  GM_RUN_AND_DUMP_PERF("HandleSummaryOp", stages.optimizer.HandleSummaryOp, compute_graph);
+  GM_RUN_AND_DUMP_PERF("NormalizeGraph", stages.preparer.NormalizeGraph, compute_graph, graph_node->GetOptions(),
+                       inputs);
+  GM_RUN_AND_DUMP_PERF("OptimizeGraphInit", stages.optimizer.OptimizeGraphInit, compute_graph);
+  GM_RUN_AND_DUMP_PERF("OptimizeGraphPrepare", stages.optimizer.OptimizeOriginalGraphForQuantize, compute_graph);
+
+  int64_t graph_stage = static_cast<int64_t>(GraphStage::GRAPH_STAGE_RESERVED);
+  (void)AttrUtils::GetInt(compute_graph, kGraphDumpStage, graph_stage);
+  if (graph_stage == static_cast<int64_t>(GraphStage::GRAPH_STAGE_FUZZ)) {
+    GELOGD("graph_stage:%d.", static_cast<int32_t>(graph_stage));
+    return SUCCESS;
+  }
+
+  GM_RUN_AND_DUMP_PERF("Prepare", stages.preparer.PrepareDynShape);
+  std::string graph_slice_mode;
+  if ((GetContext().GetOption(GRAPH_SLICE_MODE, graph_slice_mode) == GRAPH_SUCCESS) && (!graph_slice_mode.empty())) {
+    PassManager graph_pass;
+    GE_CHK_STATUS_RET(graph_pass.AddPass("PreRun::GraphSlicingPass", new (std::nothrow) GraphSlicingPass));
+    GE_CHK_STATUS_RET(graph_pass.Run(compute_graph));
+  }
+
+  GE_CHK_STATUS_RET(ParallelOptionParser::Instance().ParseFromOption());
+  const auto &engine_parallel_option = ParallelOptionParser::Instance().GetEngineParallelOption();
+  GE_CHK_STATUS_RET_NOLOG(OptimizeByEngineParallel(graph_node, compute_graph, engine_parallel_option));
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOriginOptimize);
+  GM_RUN_AND_DUMP_PERF("OptimizeOriginalGraph", stages.optimizer.OptimizeOriginalGraph, compute_graph);
+
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kPrepareOptimize);
+  GM_RUN_AND_DUMP_PERF("PrepareRunningFormatRefiner", stages.preparer.PrepareRunningFormatRefiner);
+  GM_RUN_AND_DUMP_PERF("RefineRunningFormat", stages.optimizer.OptimizeOriginalGraphJudgeInsert, compute_graph);
+  GM_RUN_AND_DUMP_PERF("SubexpressionMigration", SubexpressionMigration, compute_graph);
+  GE_RUN(GraphManager, stages.preparer.RecordAIPPInfo, compute_graph);
+  if (IsTailingOptimization()) {
+    GM_RUN_AND_DUMP_PERF("OptimizeSwitchOp", stages.preparer.SwitchOpOptimize, compute_graph);
+  }
+  GE_CHK_STATUS_RET(stages.optimizer.IdentifyReference(compute_graph),
+                    "[Identify][Reference] failed, graph:%s.", compute_graph->GetName().c_str());
+  GM_RUN_AND_DUMP_PERF("Optimize1", OptimizeStage1, compute_graph);
+  GM_RUN_AND_DUMP_PERF("OptimizeAfterStage1", stages.optimizer.OptimizeAfterStage1, compute_graph);
+  GM_RUN_AND_DUMP_PERF("InferShape2", GraphUtilsEx::InferShapeInNeed, compute_graph);
+
+  PassManager graph_pass;
+  GE_CHK_STATUS_RET(graph_pass.AddPass("PreRun::CtrlEdgeTransferPass", new (std::nothrow) CtrlEdgeTransferPass));
+  GE_CHK_STATUS_RET(graph_pass.Run(compute_graph));
+  GEEVENT("PreRun:PreRunOptimizeOriginalGraph success.");
+  return SUCCESS;
+}
+
+Status GraphManager::PreRunOptimizeSubGraph(const GraphNodePtr &graph_node,
+                                            ge::ComputeGraphPtr &compute_graph,
+                                            uint64_t session_id) {
+  GE_CHECK_NOTNULL(graph_node);
+  GE_CHECK_NOTNULL(compute_graph);
+  GM_RUN_AND_DUMP_PERF("OptimizeSubgraph", OptimizeSubgraph, graph_node, compute_graph, session_id);
+
+  // Dump graph to tuning path
+  if ((GetBuildMode(graph_node) == BUILD_MODE_TUNING) && (GetBuildStep(graph_node) == BUILD_STEP_AFTER_UB_MATCH)) {
+    std::string tuning_path;
+    (void) GetContext().GetOption(TUNING_PATH, tuning_path);
+    GELOGD("Dump path:%s.", tuning_path.c_str());
+    GraphUtils::DumpGEGraph(compute_graph, "", true, tuning_path);
+  }
+  GEEVENT("PreRun:PreRunOptimizeSubGraph success.");
+  return SUCCESS;
+}
+
+Status GraphManager::PreRunAfterOptimizeSubGraph(const GraphNodePtr &graph_node, ComputeGraphPtr &compute_graph,
+                                                 GeRootModelPtr &ge_root_model, uint64_t session_id) {
+  GE_CHECK_NOTNULL(graph_node);
+  GE_CHECK_NOTNULL(compute_graph);
+
+  const auto build_step = GetBuildStep(graph_node);
+  GELOGD("PreRunAfterOptimizeSubGraph build step: %s.", build_step.c_str());
+  if (build_step != BUILD_STEP_AFTER_BUILD) {
+    ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kMergeGraphOptimize);
+    CompilerStages &stages = GetCompilerStages(graph_node->GetGraphId());
+    GM_RUN_AND_DUMP_PERF("ReplacePrecompiledNodeWithOmGraph", stages.optimizer.ReplacePrecompiledNodeWithOmGraph,
+                        compute_graph);
+    GM_RUN_AND_DUMP_PERF("OptimizeWholeGraph", stages.optimizer.OptimizeWholeGraph, compute_graph);
+    GM_RUN_AND_DUMP_PERF("Optimize2", OptimizeStage2, compute_graph);
+    GM_RUN_AND_DUMP_PERF("OptimizeGraphBeforeBuild",
+                        GetCompilerStages(graph_node->GetGraphId()).optimizer.OptimizeGraphBeforeBuild,
+                        compute_graph);
+    GM_RUN_AND_DUMP_PERF("MemConflictProc", MemConflictProc, compute_graph);
+    Status ret = compute_graph->TopologicalSorting();
+    if (ret != SUCCESS) {
+      REPORT_CALL_ERROR("E19999", "TopologicalSorting fail, graph_id:%u", compute_graph->GetGraphID());
+      GELOGE(ret, "[Call][TopologicalSorting] fail, graph_id:%u", compute_graph->GetGraphID());
+      return ret;
+    }
+  }
+
+  if (build_step == BUILD_STEP_BEFORE_BUILD) {
+    GE_DUMP(compute_graph, "GraphBeforeBuildForQos");
+    GELOGI("Dump graph before build in stpe: %s.", build_step.c_str());
+    return SUCCESS;
+  }
+
+  GE_ASSERT_SUCCESS(UnfoldDynamicShapeGraph(compute_graph));
+  GM_RUN_AND_DUMP_PERF("Build", Build, graph_node, compute_graph, ge_root_model, session_id);
+
+  const auto build_mode = GetBuildMode(graph_node);
+  const auto tuning_path = GetTuningPath(graph_node);
+  std::string recompute_mode;
+  (void)GetContext().GetOption(RECOMPUTE, recompute_mode);
+  if ((build_mode.empty() || (build_mode == BUILD_MODE_BASELINE)) && recompute_mode.empty() && !tuning_path.empty()) {
+    GraphUtils::DumpGEGraph(compute_graph, "", true, tuning_path);
+    GELOGD("Success to dump after build graph:%s to tuning path:%s.", compute_graph->GetName().c_str(),
+           tuning_path.c_str());
+  }
+
+  GEEVENT("PreRun:PreRunAfterOptimizeSubGraph success.");
+  return SUCCESS;
+}
+
+Status GraphManager::UnfoldDynamicShapeGraph(ComputeGraphPtr &compute_graph) const {
+  if (!StreamUtils::EnableDynamicShapeMultiStream()) {
+    return SUCCESS;
+  }
+  bool is_dynamic_shape = false;
+  // To be compatible with the old process, do not verify the return value temporarily.
+  (void)AttrUtils::GetBool(compute_graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, is_dynamic_shape);
+  if ((!is_dynamic_shape) && (!compute_graph->GetGraphUnknownFlag())) {
+    return SUCCESS;
+  }
+  GE_DUMP(compute_graph, "BeforeUnfoldSubgraphs");
+
+  // known shape input subgraph should also be unfolded
+  for (const auto &subgraph : compute_graph->GetAllSubgraphs()) {
+    GE_CHECK_NOTNULL(subgraph);
+    const auto parent_node = subgraph->GetParentNode();
+    if ((parent_node == nullptr) || (parent_node->GetType() != PARTITIONEDCALL)) {
+      continue;
+    }
+    if (gert::GraphUnfolder::IsGraphDynamicCompiled(subgraph)) {
+      continue;
+    }
+    const auto &sub_nodes = subgraph->GetDirectNode();
+    if (std::all_of(sub_nodes.begin(), sub_nodes.end(), [](const NodePtr &node) {
+          return ((node->GetType() == NETOUTPUT) ||
+                  (((node->GetType() == CONSTANT) || (node->GetType() == CONSTANTOP) || (node->GetType() == VARIABLE))
+                  && (node->GetInNodes().empty())));
+        })) {
+      subgraph->SetGraphUnknownFlag(true);
+    }
+  }
+
+  std::shared_ptr<ComputeGraph> merged_graph;
+  GE_ASSERT_SUCCESS(gert::GraphUnfolder::UnfoldSubgraphs(compute_graph, merged_graph));
+  compute_graph = std::move(merged_graph);
+  GE_DUMP(compute_graph, "AfterUnfoldSubgraphs");
+
+  return SUCCESS;
+}
+
+Status GraphManager::SetRtContext(rtContext_t rt_context, rtCtxMode_t mode, uint64_t session_id,
+                                  uint32_t graph_id) const {
+  GELOGD("Set rt_context: session id: %lu, graph id: %u, mode %d, device id:%u.",
+         session_id, graph_id, static_cast<int32_t>(mode), ge::GetContext().DeviceId());
+  GE_CHK_STATUS_RET(rtCtxCreate(&rt_context, mode, ge::GetContext().DeviceId()));
+  rtError_t rt_ret = rtCtxSetCurrent(rt_context);
+  if (rt_ret != RT_ERROR_NONE) {
+    REPORT_CALL_ERROR("E19999", "Call rtCtxSetCurrent failed, session_id:%lu, graph_id:%u, mode:%d",
+                      session_id, graph_id, mode);
+    GELOGE(FAILED, "[Call][RtCtxSetCurrent] failed, session_id:%lu, graph_id:%u, mode:%d", session_id, graph_id, mode);
+    return FAILED;
+  }
+  RtContextUtil::GetInstance().AddRtContext(session_id, graph_id, rt_context);
+  return SUCCESS;
+}
+
+Status GraphManager::RunCustomPass(ConstGraphPtr const_graph) const {
+  auto comp_graph = GraphUtilsEx::GetComputeGraph(*const_graph);
+  GE_DUMP(comp_graph, "RunCustomPassBegin");
+
+  GE_CHECK_NOTNULL(comp_graph);
+  GE_TIMESTAMP_START(RunCustomPass);
+  GraphPtr graph = std::const_pointer_cast<Graph>(const_graph);
+  GE_CHK_STATUS_RET(CustomPassHelper::Instance().Run(graph), "[Call][Run] for Graph[%s] fail.",
+                    comp_graph->GetName().c_str());
+  GE_TIMESTAMP_END(RunCustomPass, "GraphManager::RunCustomPass");
+  return SUCCESS;
+}
+
+Status GraphManager::PreRun(const GraphNodePtr &graph_node, const std::vector<GeTensor> &inputs,
+                            FlowModelPtr &flow_model, uint64_t session_id) {
+  GE_CHECK_NOTNULL(graph_node);
+  GE_CHECK_NOTNULL(graph_node->GetGraph());
+  GE_ASSERT_SUCCESS(RunCustomPass(graph_node->GetGraph()), "[Run][CustomPass] failed.");
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph_node->GetGraph());
+  GE_CHECK_NOTNULL(compute_graph);
+  compute_graph->SetSessionID(session_id);
+  GEEVENT("PreRun start: graph node size %zu, session id %lu, graph id %u, graph name %s.",
+          compute_graph->GetDirectNodesSize(), session_id, compute_graph->GetGraphID(),
+          compute_graph->GetName().c_str());
+  const uint32_t graph_id = graph_node->GetGraphId();
+  auto analyzer_instance = Analyzer::GetInstance();
+  GE_CHK_STATUS_RET(analyzer_instance->BuildJsonObject(session_id, graph_id),
+                    "[Build][JsonObject] Failed, session_id:%lu", session_id);
+  // rtContext_t
+  Status ret = SetRtContext(rtContext_t(), RT_CTX_GEN_MODE, session_id, graph_id);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Set][RtContext] failed, session_id:%lu, graph_id:%u.", session_id, graph_id);
+    return ret;
+  }
+
+  ret = GeOptInfo::SetOptInfo();
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Set][OptInfo] Set optional information failed.");
+    return ret;
+  }
+
+  auto &graph_preparer = GetCompilerStages(graph_id).preparer;
+  flow_model_builder_.Initialize(compute_graph, &graph_preparer, &(graph_rebuild_state_ctrl_));
+  GE_TIMESTAMP_START(BuildModel);
+  GE_CHK_STATUS_RET(flow_model_builder_.BuildModel(graph_node, inputs, flow_model),
+                    "[Build][Model] failed, session_id:%lu, graph_id:%u.", session_id, graph_id);
+  GE_TIMESTAMP_EVENT_END(BuildModel, "FlowModelBuild");
+  GEEVENT("[GEPERFTRACE] GE PreRun End");
+  return SUCCESS;
+}
+
+Status GraphManager::SubexpressionMigration(ComputeGraphPtr &compute_graph) const {
+  PassManager pass_manager;
+  GE_CHK_STATUS_RET(pass_manager.AddPass("SubexpressionMigrationPass", new (std::nothrow) SubexpressionMigrationPass));
+  GE_CHK_STATUS_RET(pass_manager.AddPass("UnusedArgsCleanPass", new (std::nothrow) UnusedArgsCleanPass));
+
+  GE_TIMESTAMP_START(SubexpressionMigrationPass);
+  auto ret = pass_manager.Run(compute_graph);
+  GE_TIMESTAMP_END(SubexpressionMigrationPass, "GraphManager::SubexpressionMigration");
+  if (ret != SUCCESS && ret != NOT_CHANGED) {
+    GELOGE(ret, "[Run][SubexpressionMigrationPass] failed, ret:%u.", ret);
+    return ret;
+  }
+
+  return SUCCESS;
+}
+
+Status GraphManager::StartForRunGraph(const GraphNodePtr &graph_node, const std::vector<GeTensor> &inputs,
+                                      FlowModelPtr &ge_root_model, uint64_t session_id, const rtStream_t stream) {
+  // it will not execute graph prreprocess, optimize, parition, build if the graph has built successful.
+  GE_CHECK_NOTNULL(graph_node);
+  GE_CHECK_NOTNULL(graph_node->GetGraph());
+  Status ret = SUCCESS;
+  if (IsGraphNeedBuild(graph_node)) {
+    ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+    if (graph_node->GetBuildFlag()) {
+      REPORT_INNER_ERROR("E19999", "Graph:%u has not build before, can't run directly, "
+                         "check invalid", graph_node->GetGraphId());
+      GELOGE(PARAM_INVALID,
+             "[Get][BuildFlag] The graph %u need to re-build, you should remove it from GE "
+             "first, then AddGraph again and rebuild it.",
+             graph_node->GetGraphId());
+      return PARAM_INVALID;
+    }
+    ret = PreRun(graph_node, inputs, ge_root_model, session_id);
+    // release rts generate context
+    RtContextUtil::GetInstance().DestroyRtContexts(session_id, graph_node->GetGraphId());
+    if (ret != SUCCESS) {
+      GELOGE(ret, "[Call][PreRun] Failed, graph_id:%u, session_id:%lu.", graph_node->GetGraphId(), session_id);
+      return ret;
+    }
+    graph_node->SetBuildFlag(true);
+    graph_rebuild_state_ctrl_.SetGraphBuildEnd(graph_node->GetGraphId());
+
+    auto compute_graph = GraphUtilsEx::GetComputeGraph(*(graph_node->GetGraph()));
+    GE_CHECK_NOTNULL(compute_graph);
+    int64_t graph_stage = static_cast<int64_t>(GraphStage::GRAPH_STAGE_RESERVED);
+    (void)AttrUtils::GetInt(compute_graph, kGraphDumpStage, graph_stage);
+    if (graph_stage == static_cast<int64_t>(GraphStage::GRAPH_STAGE_FUZZ)) {
+      GELOGD("graph_stage:%d.", static_cast<int32_t>(graph_stage));
+      return SUCCESS;
+    }
+    ret = LoadGraph(ge_root_model, graph_node, stream);
+    if (ret != SUCCESS) {
+      GELOGE(ret, "[Load][Graph] Failed, graph_id:%u.", graph_node->GetGraphId());
+      return ret;
+    }
+    return SUCCESS;
+  }
+  ge_root_model = graph_node->GetFlowModel();
+  GE_CHECK_NOTNULL(ge_root_model);
+  if (!graph_node->GetLoadFlag()) {
+    ret = LoadGraph(ge_root_model, graph_node, stream);
+    if (ret != SUCCESS) {
+      GELOGE(ret, "[Load][Graph] Failed, graph_id:%u.", graph_node->GetGraphId());
+      return ret;
+    }
+  }
+  return SUCCESS;
+}
+
+Status GraphManager::LoadGraph(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node,
+                               const rtStream_t stream) {
+  GE_CHECK_NOTNULL(graph_node);
+  GELOGI("[LoadGraph] run_graph_flag[%d], graph_id[%u]", options_.run_graph_flag, graph_node->GetGraphId());
+  if (!options_.run_graph_flag) {
+    return SUCCESS;
+  }
+  ErrorManager::GetInstance().SetStage(error_message::kModelLoad, error_message::kModelLoad);
+  GE_CHECK_NOTNULL(executor_);
+
+  Status ret = executor_->LoadGraph(flow_root_model, graph_node, stream);
+  if (ret != SUCCESS) {
+    return ret;
+  }
+  return SUCCESS;
+}
+
+Status GraphManager::InnerRunGraph(const GraphNodePtr &graph_node, const GraphId &graph_id,
+                                   const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) {
+  GE_CHECK_NOTNULL(executor_);
+  return executor_->RunGraph(graph_node, graph_id, inputs, outputs);
+}
+
+Status GraphManager::InnerRunGraphWithStream(const GraphNodePtr &graph_node, const GraphId &graph_id,
+                                             rtStream_t stream, const std::vector<GeTensor> &inputs,
+                                             std::vector<GeTensor> &outputs) {
+  GE_CHECK_NOTNULL(executor_);
+  return executor_->RunGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
+}
+
+Status GraphManager::InnerExecuteGraphWithStream(const GraphNodePtr &graph_node, const GraphId &graph_id,
+                                             rtStream_t stream, const std::vector<gert::Tensor> &inputs,
+                                             std::vector<gert::Tensor> &outputs) {
+  GE_CHECK_NOTNULL(executor_);
+  return executor_->ExecuteGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
+}
+
+Status GraphManager::NormalizeInputsOutputs(const ComputeGraphPtr &compute_graph,
+                                            const std::vector<GeTensor> &inputs,
+                                            const std::vector<GeTensor> &outputs,
+                                            std::vector<GeTensor> &normalized_inputs) const {
+  GELOGD("Start to normalize input ge tensors of graph %s", compute_graph->GetName().c_str());
+  normalized_inputs.reserve(inputs.size());
+  for (size_t i = 0U; i < inputs.size(); i++) {
+    normalized_inputs.emplace_back(TensorAdapter::NormalizeGeTensor(inputs[i]));
+    GELOGD("Normalize graph %s input %lu %s[%s] -> %s[%s] addr %lu size %lu", compute_graph->GetName().c_str(),
+           i, ge::TypeUtils::FormatToSerialString(inputs[i].GetTensorDesc().GetFormat()).c_str(),
+           inputs[i].GetTensorDesc().GetShape().ToString().c_str(),
+           ge::TypeUtils::FormatToSerialString(normalized_inputs.back().MutableTensorDesc().GetFormat()).c_str(),
+           normalized_inputs.back().MutableTensorDesc().GetShape().ToString().c_str(),
+           PtrToValue(normalized_inputs.back().GetData().GetData()),
+           normalized_inputs.back().GetData().GetSize());
+  }
+
+  GELOGD("Start to normalize output ge tensors of graph %s", compute_graph->GetName().c_str());
+  std::vector<GeTensor> normalized_outputs;
+  normalized_outputs.reserve(outputs.size());
+  for (size_t i = 0U; i < outputs.size(); i++) {
+    normalized_outputs.emplace_back(TensorAdapter::NormalizeGeTensor(outputs[i]));
+    GELOGD("Normalize graph %s output %lu %s[%s] -> %s[%s] addr %lu size %lu", compute_graph->GetName().c_str(),
+           i, ge::TypeUtils::FormatToSerialString(outputs[i].GetTensorDesc().GetFormat()).c_str(),
+           outputs[i].GetTensorDesc().GetShape().ToString().c_str(),
+           ge::TypeUtils::FormatToSerialString(normalized_outputs.back().MutableTensorDesc().GetFormat()).c_str(),
+           normalized_outputs.back().MutableTensorDesc().GetShape().ToString().c_str(),
+           PtrToValue(normalized_outputs.back().GetData().GetData()),
+           normalized_outputs.back().GetData().GetSize());
+  }
+  if (compute_graph->GetGraphOutNodesInfo().size() != normalized_outputs.size()) {
+    GELOGE(GE_GRAPH_GET_IN_OUT_FAILED, "Run graph with stream async output size mismatch expect %lu vs. %lu",
+           compute_graph->GetGraphOutNodesInfo().size(), normalized_outputs.size());
+    return GE_GRAPH_GET_IN_OUT_FAILED;
+  }
+
+  size_t output_index = 0U;
+  for (auto &retval : compute_graph->GetGraphOutNodesInfo()) {
+    GE_CHECK_NOTNULL(retval.first);
+    GE_CHECK_NOTNULL(retval.first->GetOpDesc());
+    GE_ASSERT_SUCCESS(retval.first->GetOpDesc()->UpdateOutputDesc(static_cast<uint32_t>(retval.second),
+        normalized_outputs[output_index++].MutableTensorDesc()),
+        "Update output desc size failed for op:%s(%s) index:0 ",
+        retval.first->GetOpDesc()->GetName().c_str(), retval.first->GetOpDesc()->GetType().c_str());
+  }
+  return SUCCESS;
+}
+
+Status GraphManager::CheckGraphBeforeExecute(const GraphId &graph_id, GraphNodePtr &graph_node) {
+  Status ret = GetGraphNode(graph_id, graph_node);
+  if (ret != SUCCESS) {
+    REPORT_INNER_ERROR("E19999", "graph id = %u not exist in graph_map, check invalid.", graph_id);
+    GELOGE(ret, "[Get][GraphNode] failed, Run graph with stream async, graph not exist, graph id = %u.", graph_id);
+    return ret;
+  }
+  if (graph_node == nullptr) {
+    REPORT_INNER_ERROR("E19999", "Graph node is nullptr in graph_map, graph id = %u, check invalid.", graph_id);
+    GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] Run graph with stream async, graph node is NULL, "
+           "graph id = %u.", graph_id);
+    return GE_GRAPH_GRAPH_NODE_NULL;
+  }
+  if (graph_node->GetRunFlag()) {
+    REPORT_INNER_ERROR("E19999", "Graph is already running, can't be run again, graph id = %u, "
+                       "check invalid.", graph_id);
+    GELOGE(GE_GRAPH_ALREADY_RUNNING, "[Get][RunFlag] Run graph with stream async graph already running, "
+           "graph id = %u.", graph_id);
+    return GE_GRAPH_ALREADY_RUNNING;
+  }
+
+  if (IsGraphNeedBuild(graph_node)) {
+    ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+    REPORT_INNER_ERROR("E19999", "Graph:%u has not build before, can't execute directly, check invalid",
+      graph_node->GetGraphId());
+    GELOGE(PARAM_INVALID, " The graph %u need to build", graph_node->GetGraphId());
+    return PARAM_INVALID;
+  }
+
+  if (!graph_node->GetLoadFlag()) {
+    ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+    REPORT_INNER_ERROR("E19999", "Graph:%u has not load before, can't execute directly, check invalid",
+      graph_node->GetGraphId());
+    GELOGE(PARAM_INVALID, "The graph %u need to load before execute.",graph_node->GetGraphId());
+    return PARAM_INVALID;
+  }
+  return SUCCESS;
+}
+
+
+Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const rtStream_t stream,
+                                                 const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  std::lock_guard<std::mutex> lock(run_mutex_);
+  GELOGI("Start to exe graph with stream async, graph id = %u, stream = %p.", graph_id, stream);
+
+  if (inputs.empty()) {
+    GELOGI("Exe graph with stream async, initialize sub graph has no inputs.");
+  }
+
+  // find graph
+  GraphNodePtr graph_node = nullptr;
+  Status checkStatus = CheckGraphBeforeExecute(graph_id, graph_node);
+  if (checkStatus != SUCCESS) {
+    return checkStatus;
+  }
+
+  UpdateLocalOmgContext(graph_id);
+  // set graph's run flag
+  graph_node->SetRunFlag(true);
+  graph_node->SetIsSpecificStream(true);
+  GE_CHECK_NOTNULL(graph_node->GetGraph());
+  ComputeGraphPtr compute_graph_tmp = GraphUtilsEx::GetComputeGraph(*(graph_node->GetGraph()));
+  GE_CHECK_NOTNULL(compute_graph_tmp);
+
+  bool is_refreshable = false;
+  AllocatorPtr external_allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
+  if (external_allocator != nullptr) {
+    GELOGD("RunGraphWithStreamAsync with external allocator = %p", external_allocator.get());
+    CompiledGraphSummaryPtr summary = graph_node->GetCompiledGraphSummary();
+    GE_ASSERT_NOTNULL(summary);
+    if (summary->IsStatic()) {
+      GE_ASSERT_SUCCESS(summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
+
+      // malloc const memory by external allocator
+      GE_ASSERT_SUCCESS(MallocConstMemory(graph_id, graph_node, external_allocator, summary),
+                        "malloc const memory failed, graph_id:%u.", graph_id);
+      // malloc feature memory by external allocator
+      GE_ASSERT_SUCCESS(MallocFeatureMemory(graph_id, graph_node, external_allocator, summary, executor_),
+                        "malloc feature memory failed, graph_id:%u.", graph_id);
+      // malloc outputs memory by external allocator
+      GE_ASSERT_SUCCESS(MallocOutputsMemory(graph_id, graph_node, external_allocator, outputs),
+                        "malloc outputs memory failed, graph_id:%u.", graph_id);
+    }
+  }
+
+  Status result = InnerExecuteGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
+  if (is_refreshable) {
+    FreeFeatureMemory(graph_node);
+  }
+  return result;
+}
+
+Status GraphManager::RunGraphWithStreamAsync(const GraphId &graph_id, const rtStream_t stream, uint64_t session_id,
+                                             const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  std::lock_guard<std::mutex> lock(run_mutex_);
+  GELOGI("Start to run graph with stream async, graph id = %u, stream = %p.", graph_id, stream);
+
+  if (inputs.empty()) {
+    GELOGI("Run graph with stream async, initialize sub graph has no inputs.");
+  }
+
+  // find graph
+  GraphNodePtr graph_node = nullptr;
+  Status ret = GetGraphNode(graph_id, graph_node);
+  if (ret != SUCCESS) {
+    REPORT_INNER_ERROR("E19999", "graph id = %u not exist in graph_map, check invalid.", graph_id);
+    GELOGE(ret, "[Get][GraphNode] failed, Run graph with stream async, graph not exist, graph id = %u.", graph_id);
+    return ret;
+  }
+  if (graph_node == nullptr) {
+    REPORT_INNER_ERROR("E19999", "Graph node is nullptr in graph_map, graph id = %u, check invalid.", graph_id);
+    GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] Run graph with stream async, graph node is NULL, "
+           "graph id = %u.", graph_id);
+    return GE_GRAPH_GRAPH_NODE_NULL;
+  }
+  if (graph_node->GetRunFlag()) {
+    REPORT_INNER_ERROR("E19999", "Graph is already running, can't be run again, graph id = %u, "
+                       "check invalid.", graph_id);
+    GELOGE(GE_GRAPH_ALREADY_RUNNING, "[Get][RunFlag] Run graph with stream async graph already running, "
+           "graph id = %u.", graph_id);
+    return GE_GRAPH_ALREADY_RUNNING;
+  }
+
+  UpdateLocalOmgContext(graph_id);
+  // set graph's run flag
+  graph_node->SetRunFlag(true);
+  graph_node->SetIsSpecificStream(true);
+  GE_CHECK_NOTNULL(graph_node->GetGraph());
+  ComputeGraphPtr compute_graph_tmp = GraphUtilsEx::GetComputeGraph(*(graph_node->GetGraph()));
+  GE_CHECK_NOTNULL(compute_graph_tmp);
+
+  if (options_.local_fmk_op_flag) {
+    GetCompilerStages(graph_id).optimizer.TranFrameOp(compute_graph_tmp);
+  }
+
+  bool is_refreshable = false;
+  AllocatorPtr external_allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
+  if (external_allocator != nullptr) {
+    GELOGD("RunGraphWithStreamAsync with external allocator = %p", external_allocator.get());
+    CompiledGraphSummaryPtr summary = graph_node->GetCompiledGraphSummary();
+    if (summary == nullptr) {
+      GE_ASSERT_SUCCESS(CompileGraph(graph_id, session_id));
+      GE_ASSERT_SUCCESS(GetCompiledGraphSummary(graph_id, summary));
+      GE_ASSERT_NOTNULL(summary);
+    }
+    if (summary->IsStatic()) {
+      GE_ASSERT_SUCCESS(summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
+
+      // malloc const memory by external allocator
+      GE_ASSERT_SUCCESS(MallocConstMemory(graph_id, graph_node, external_allocator, summary),
+                        "malloc const memory failed, graph_id:%u.", graph_id);
+      // malloc feature memory by external allocator
+      GE_ASSERT_SUCCESS(MallocFeatureMemory(graph_id, graph_node, external_allocator, summary, executor_),
+                        "malloc feature memory failed, graph_id:%u.", graph_id);
+      // malloc outputs memory by external allocator
+      GE_ASSERT_SUCCESS(MallocOutputsMemory(graph_id, graph_node, external_allocator, outputs),
+                        "malloc outputs memory failed, graph_id:%u.", graph_id);
+    }
+  }
+
+  FlowModelPtr ge_root_model = nullptr;
+  if (IsGraphNeedBuild(graph_node)) {
+    std::vector<GeTensor> normalized_inputs;
+    GE_ASSERT_SUCCESS(NormalizeInputsOutputs(compute_graph_tmp, inputs, outputs, normalized_inputs));
+    ret = StartForRunGraph(graph_node, normalized_inputs, ge_root_model, session_id);
+  } else {
+    ret = StartForRunGraph(graph_node, inputs, ge_root_model, session_id);
+  }
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Call][StartForRunGraph] failed, session_id:%lu", session_id);
+    graph_node->SetRunFlag(false);
+    return ret;
+  }
+  Status result = InnerRunGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
+  if (is_refreshable) {
+    FreeFeatureMemory(graph_node);
+  }
+  return result;
+}
+
+Status GraphManager::RunGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
+                              std::vector<GeTensor> &outputs, uint64_t session_id) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  std::lock_guard<std::mutex> lock(run_mutex_);
+  GELOGI("[RunGraph] start to run graph, graph_id = %u, is_train_graph: %d", graph_id, GetTrainFlag());
+
+  if (inputs.empty()) {
+    GELOGI("[RunGraph] initialize sub graph has no inputs");
+  }
+
+  // find graph
+  GraphNodePtr graph_node = nullptr;
+  Status ret = GetGraphNode(graph_id, graph_node);
+  if (ret != SUCCESS) {
+    REPORT_INNER_ERROR("E19999", "Graph:%u not exist in graph_map, check invalid", graph_id);
+    GELOGE(ret, "[Get][GraphNode] failed, graph not exist, graph_id = %u.", graph_id);
+    return ret;
+  }
+
+  if (graph_node == nullptr) {
+    REPORT_INNER_ERROR("E19999", "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
+    GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] graph node is NULL, graph_id = %u.", graph_id);
+    return GE_GRAPH_GRAPH_NODE_NULL;
+  }
+
+  if (graph_node->GetRunFlag()) {
+    REPORT_INNER_ERROR("E19999", "Graph is already running, can't be run again, graph_id:%u, check invalid", graph_id);
+    GELOGE(GE_GRAPH_ALREADY_RUNNING, "[Get][RunFlag] graph already running, graph id = %u", graph_id);
+    return GE_GRAPH_ALREADY_RUNNING;
+  }
+
+  if (graph_node->GetCompiledFlag()) {
+    REPORT_INNER_ERROR("E19999", "RunGraph is incompatible with CompileGraph, graph_id = %u", graph_id);
+    GELOGE(GE_GRAPH_UNSUPPORTED, "[Check][CompileFlag] Incompatible with API CompileGraph, graph_id = %u", graph_id);
+    return GE_GRAPH_UNSUPPORTED;
+  }
+
+  UpdateLocalOmgContext(graph_id);
+
+  // set graph's run flag
+  graph_node->SetRunFlag(true);
+  GE_CHECK_NOTNULL(graph_node->GetGraph());
+  ComputeGraphPtr compute_graph_tmp = GraphUtilsEx::GetComputeGraph(*(graph_node->GetGraph()));
+
+  GE_IF_BOOL_EXEC(GetTrainFlag(),
+                  GE_IF_BOOL_EXEC(compute_graph_tmp == nullptr,
+                                  REPORT_CALL_ERROR("E19999", "compute_graph is nullptr in graph_node, graph_id:%u, "
+                                                    "check invalid", graph_id);
+                                  GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Get][ComputeGraph] failed, "
+                                         "compute_graph_tmp is NULL, graph id = %u.", graph_id);
+                                  return GE_GRAPH_GRAPH_NODE_NULL;))
+
+  if (options_.local_fmk_op_flag) {
+    GetCompilerStages(graph_id).optimizer.TranFrameOp(compute_graph_tmp);
+  }
+
+  FlowModelPtr flow_model = nullptr;
+  ret = StartForRunGraph(graph_node, inputs, flow_model, session_id);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Call][StartForRunGraph] failed, session_id:%lu", session_id);
+    graph_node->SetRunFlag(false);
+    return ret;
+  }
+
+  ErrorManager::GetInstance().SetStage(error_message::kModelExecute, error_message::kModelExecute);
+  // excute graph
+  ret = InnerRunGraph(graph_node, graph_id, inputs, outputs);
+  if (ret != SUCCESS) {
+    return ret;
+  }
+
+  if (GetTrainFlag()) {
+    if (compute_graph_tmp->IsSummaryGraph()) {
+      ret = SummaryHandle(graph_id, outputs);
+      if (ret != SUCCESS) {
+        GELOGE(ret, "[Call][SummaryHandle] failed, graph_id:%u", graph_id);
+      }
+    }
+
+    auto flow_root_model = graph_node->GetFlowModel();
+    GE_CHECK_NOTNULL(flow_root_model);
+    for (auto &root_model : flow_root_model->GetSubmodels()) {
+      if (root_model.second != nullptr) {
+        GELOGI("Start CheckpointHandle.");
+        auto checkPointGraph = root_model.second->GetRootGraph();
+        if (IsCheckpointGraph(checkPointGraph)) {
+          ret = CheckpointHandle(graph_id, checkPointGraph, outputs);
+          if (ret != SUCCESS) {
+            GELOGE(ret, "[Check][PointHandle] failed, graph_id:%u", graph_id);
+          }
+        }
+      }
+    }
+  }
+
+  GELOGI("[RunGraph] run graph success, graph_id = %u.", graph_id);
+  return SUCCESS;
+}
+
+Status GraphManager::GenerateInfershapeGraph(GraphId &graph_id) {
+  GELOGI("[DumpInfershapeJson] start to DumpInfershapeJson graph, graph_id=%u.", graph_id);
+  // find graph
+  GraphNodePtr graph_node = nullptr;
+  Status ret = GetGraphNode(graph_id, graph_node);
+  if (ret != SUCCESS) {
+    REPORT_INNER_ERROR("E19999", "Graph:%u not exist in graph_map, check invalid", graph_id);
+    GELOGE(ret, "[Get][GraphNode] failed, graph not exist, graph_id = %u.", graph_id);
+    return ret;
+  }
+
+  if (graph_node == nullptr) {
+    REPORT_INNER_ERROR("E19999", "Graph node is nullptr in graph_map, graph_id:%u, check invalid",
+                       graph_id);
+    GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Get][GraphNode] graph node is NULL, graphId = %u.", graph_id);
+    return GE_GRAPH_GRAPH_NODE_NULL;
+  }
+
+  UpdateLocalOmgContext(graph_id);
+
+  ret = GetCompilerStages(graph_id).preparer.GenerateInfershapeGraph(graph_node->GetGraph());
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Get][CompilerStages] failed");
+    return ret;
+  }
+
+  GELOGI("[DumpInfershapeJson] Dump infershape json success, graph_id=%u.", graph_id);
+  return ret;
+}
+
+Status GraphManager::BuildGraphForUnregisteredOp(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
+                                                 FlowModelPtr &flow_model, uint64_t session_id) {
+  // find graph
+  GraphNodePtr graph_node = nullptr;
+  Status ret = GetGraphNode(graph_id, graph_node);
+  if (ret != SUCCESS) {
+    REPORT_INNER_ERROR("E19999", "Graph:%u not exist in graph_map, check invalid",
+                       graph_id);
+    GELOGE(ret, "[Get][GraphNode] graph not exist, graph_id = %u.", graph_id);
+    return ret;
+  }
+
+  if (graph_node == nullptr) {
+    REPORT_INNER_ERROR("E19999", "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
+    GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] graph node is NULL, graphId = %u.", graph_id);
+    return GE_GRAPH_GRAPH_NODE_NULL;
+  }
+
+  UpdateLocalOmgContext(graph_id);
+
+  GE_CHECK_NOTNULL(graph_node->GetGraph());
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph_node->GetGraph());
+  GE_CHECK_NOTNULL(compute_graph);
+
+  GM_RUN_AND_DUMP_PERF("PrepareInit", GetCompilerStages(graph_id).preparer.PrepareInit,
+                       graph_node, session_id);
+  GM_RUN_AND_DUMP_PERF("NormalizeGraph", GetCompilerStages(graph_id).preparer.NormalizeGraph, compute_graph,
+                       graph_node->GetOptions(), inputs);
+  GM_RUN_AND_DUMP_PERF("Prepare", GetCompilerStages(graph_id).preparer.PrepareDynShape);
+
+  for (auto &node : compute_graph->GetAllNodes()) {
+    GE_CHECK_NOTNULL(node);
+    OpDescPtr op_desc = node->GetOpDesc();
+    GE_CHECK_NOTNULL(op_desc);
+    if (op_desc->HasAttr(ATTR_NAME_UNREGST_OPPATH)) {
+      std::vector<ge::NodePtr> node_vec = {node};
+
+      auto instance_ptr = ge::GELib::GetInstance();
+      if (instance_ptr == nullptr || !instance_ptr->InitFlag()) {
+        REPORT_INNER_ERROR("E19999", "GELib is not init before, graph_id:%u, check invalid", graph_id);
+        GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Get][GELib] GELib is not init before, graph_id:%u", graph_id);
+        return GE_CLI_GE_NOT_INITIALIZED;
+      }
+
+      OpsKernelInfoStorePtr kernel_info =
+          instance_ptr->OpsKernelManagerObj().GetOpsKernelInfoStore(op_desc->GetOpKernelLibName());
+      if (kernel_info == nullptr) {
+        REPORT_INNER_ERROR("E19999", "GetOpsKernelInfoStore fail for op:%s(%s), kernel_lib_name:%s, graph_id:%u, "
+                           "check invalid", op_desc->GetName().c_str(), op_desc->GetType().c_str(),
+                           op_desc->GetOpKernelLibName().c_str(), graph_id);
+        GELOGE(FAILED, "[Get][OpsKernelInfoStore] fail for op:%s(%s), kernel_lib_name:%s, graph_id:%u",
+               op_desc->GetName().c_str(), op_desc->GetType().c_str(),
+               op_desc->GetOpKernelLibName().c_str(), graph_id);
+        return FAILED;
+      }
+
+      ret = kernel_info->CompileOp(node_vec);
+      if (ret != SUCCESS) {
+        REPORT_CALL_ERROR("E19999", "Call CompileOp fail for op:%s(%s), kernel_lib_name:%s, graph_id:%u, "
+                          "check invalid", op_desc->GetName().c_str(), op_desc->GetType().c_str(),
+                          op_desc->GetOpKernelLibName().c_str(), graph_id);
+        GELOGE(ret, "[Compile][Op] failed, op = %s, graph_id = %u.", op_desc->GetName().c_str(), graph_id);
+        return ret;
+     }
+    }
+  }
+  GeRootModelPtr ge_root_model = nullptr;
+  auto flow_root_model = ge::MakeShared<ge::FlowModel>(compute_graph);
+  GE_CHECK_NOTNULL(flow_root_model);
+  GM_RUN_AND_DUMP_PERF("Build", Build, graph_node, compute_graph, ge_root_model, session_id);
+  (void)flow_root_model->AddSubModel(ge_root_model);
+  graph_node->SetFlowModel(flow_root_model);
+  flow_model = flow_root_model;
+  return SUCCESS;
+}
+
+Status GraphManager::BuildGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
+                                FlowModelPtr &flow_model, uint64_t session_id, bool async) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  GELOGD("[BuildGraph] start to build graph, graph_id:%u", graph_id);
+  if (inputs.empty()) {
+    GELOGW("[BuildGraph] BuildGraph warning: empty GeTensor inputs");
+  }
+
+  // find graph
+  GraphNodePtr graph_node = nullptr;
+  Status ret = GetGraphNode(graph_id, graph_node);
+  if (ret != SUCCESS) {
+    REPORT_INNER_ERROR("E19999", "Graph:%u not exist in graph_map, check invalid", graph_id);
+    GELOGE(ret, "[Get][GraphNode] failed, graph not exist, graph_id = %u.", graph_id);
+    return ret;
+  }
+
+  if (graph_node == nullptr) {
+    REPORT_INNER_ERROR("E19999", "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
+    GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] graph node is NULL, graphId = %u.", graph_id);
+    return GE_GRAPH_GRAPH_NODE_NULL;
+  }
+
+  if (graph_node->GetRunFlag()) {
+    REPORT_INNER_ERROR("E19999", "Graph is already running, can't be run again, graph_id:%u, "
+                       "check invalid", graph_id);
+    GELOGE(GE_GRAPH_ALREADY_RUNNING, "[Get][RunFlag] graph already running, graph id = %u", graph_node->GetGraphId());
+    return GE_GRAPH_ALREADY_RUNNING;
+  }
+
+  if (graph_node->GetCompiledFlag()) {
+    REPORT_INNER_ERROR("E19999", "BuildGraph is incompatible with CompileGraph, graph_id = %u", graph_id);
+    GELOGE(GE_GRAPH_UNSUPPORTED, "[Check][CompileFlag] Incompatible with API CompileGraph, graph_id = %u", graph_id);
+    return GE_GRAPH_UNSUPPORTED;
+  }
+
+  UpdateLocalOmgContext(graph_id);
+
+  graph_node->SetAsync(async);
+  // set graph's run flag
+  graph_node->SetRunFlag(true);
+
+  ret = StartForRunGraph(graph_node, inputs, flow_model, session_id);
+  graph_node->SetRunFlag(false);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Call][StartForRunGraph] failed! graph_id:%u.", graph_id);
+    return ret;
+  }
+
+  GELOGI("[BuildGraph] build graph success, graph_id=%u.", graph_id);
+  return ret;
+}
+
+///
+/// @ingroup ge_graph
+/// @brief Save extra attribute to Model
+/// @param [in] model: Model attribues will save to.
+/// @param [in] type: type of OpDesc.
+/// @param [in] attrs: attributes of OpDesc.
+/// @param [in] inputs: inputs tensor.
+/// @param [in] outputs: outputs tensor.
+/// @return: Status
+///
+Status GraphManager::SaveParams(ge::GeModel &model, const std::string &type, const std::map<std::string,
+    GeAttrValue> &attrs, const std::vector<GeTensor> &inputs, const std::vector<GeTensor> &outputs) const {
+  GE_CHK_BOOL_EXEC(ge::AttrUtils::SetStr(&model, "ATTR_MODEL_OP_TYPE", type), return FAILED,
+                   "[Set][Str] model type[%s] fail", type.c_str());
+
+  for (const auto &it : attrs) {
+    GE_CHK_BOOL_EXEC(model.SetAttr("ATTR_MODEL_" + it.first, it.second) == GRAPH_SUCCESS, return FAILED,
+                     "[Set][Attr] OpDesc attribute[%s] fail", it.first.c_str());
+  }
+
+  GE_CHK_BOOL_EXEC(ge::AttrUtils::SetListTensor(&model, "ATTR_MODEL_TENSOR_INPUTS", inputs), return FAILED,
+                   "[Set][InputsTensor] list fail");
+  GE_CHK_BOOL_EXEC(ge::AttrUtils::SetListTensor(&model, "ATTR_MODEL_TENSOR_OUTPUTS", outputs), return FAILED,
+                   "[Set][OutputsTensor] list fail");
+
+  return SUCCESS;
+}
+
+bool GraphManager::CheckModelLoad(const FlowModelPtr &flow_model, bool load_flag) const {
+  return ((flow_model != nullptr) && load_flag);
+}
+
+Status GraphManager::RemoveGraph(const GraphId &graph_id) {
+  std::set<GraphId>::const_iterator it = to_be_deleted_graphs_.find(graph_id);
+  if (it != to_be_deleted_graphs_.cend()) {
+    (void)to_be_deleted_graphs_.erase(it);
+  }
+  GraphNodePtr graph_node = nullptr;
+  Status ret = GetGraphNode(graph_id, graph_node);
+  if (ret != SUCCESS || graph_node == nullptr) {
+    REPORT_INNER_ERROR("E19999", "Graph:%u not exist in graph_map, check invalid", graph_id);
+    GELOGE(GE_GRAPH_GRAPH_NOT_EXIST, "[Get][GraphNode] Id %u does not exists.", graph_id);
+    return GE_GRAPH_GRAPH_NOT_EXIST;
+  }
+  if (graph_node->GetRunFlag()) {
+    // only put graph into to-be-deleted list when exceptional scenario
+    (void)to_be_deleted_graphs_.insert(graph_id);
+    GELOGI("[GraphManager] Trying to remove running graph[Id:%u], added into to_be_deleted_graphs_.", graph_id);
+    return SUCCESS;
+  }
+
+  std::lock_guard<std::mutex> lock(unload_model_mutex_);
+
+  graph_rebuild_state_ctrl_.RemoveGraph(graph_id);
+  RemoveGraphNode(graph_id);
+  auto flow_root_model = graph_node->GetFlowModel();
+  if (CheckModelLoad(flow_root_model, graph_node->GetLoadFlag())) {
+    // Free const memory before unload model
+    auto mem_block = graph_node->GetConstMemBlock();
+    if (mem_block != nullptr) {
+      mem_block->Free();
+      graph_node->SetConstMemBlock(nullptr);
+    }
+    // Free feature memory before unload model when ge.featureBaseRefreshable disabled
+    FreeFeatureMemory(graph_node);
+
+    Status middle_ret = UnloadModel(flow_root_model, graph_id);
+    if (middle_ret != SUCCESS) {
+      REPORT_INNER_ERROR("E19999", "UnloadModel for graph:%u failed, check invalid", graph_id);
+      GELOGE(middle_ret, "[Unload][Model] model failed, graph_id=%u.", graph_id);
+      ret = middle_ret;
+    }
+  }
+
+  RemoveCompilerStages(graph_id);
+  RemoveGraphCount(graph_id);
+  RemoveAddGraphCondition(graph_id);
+
+  GE_CHK_STATUS_RET(ret, "[Remove][Graph] failed, graph_id=%u.", graph_id);
+  GELOGI("[GraphManager] remove graph success, graph_id=%u.", graph_id);
+  return SUCCESS;
+}
+
+Status GraphManager::ParseOptions(const std::map<std::string, std::string> &options) {
+  Status ret;
+
+  ParseOption(options, "ge.INPUT_NODES_SET_FP16", options_.input_nodes_set_fp16);
+  // parse streams max parallel num
+  ret = ParseOption(options, STREAM_MAX_PARALLEL_NUM, options_.stream_max_parallel_num);
+  if (ret != SUCCESS) {
+    GELOGE(GE_GRAPH_OPTIONS_INVALID,
+           "[Parse][Option] %s value failed, it must be same format as DNN_V100:2,DNN_HCCL:3",
+           STREAM_MAX_PARALLEL_NUM.c_str());
+    return GE_GRAPH_OPTIONS_INVALID;
+  }
+
+  // get stream num
+  ret = ParseOption(options, STREAM_NUM, options_.stream_num);
+  if ((ret != SUCCESS) || (options_.stream_num == 0)) {
+    GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Parse][Option] Key:ge.stream_num, its value %d is invalid, "
+           "must be not equal zero.", options_.stream_num);
+    return GE_GRAPH_OPTIONS_INVALID;
+  }
+
+  // get perf level, its value please see enum PerfLevel
+  ret = ParseOption(options, PERF_LEVEL, options_.perf_level);
+  if ((ret != SUCCESS) || IsPerfLevelInvalid(options_.perf_level)) {
+    GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Parse][Option] Key:ge.perfLevel, its value %d is invalid, "
+           "must be enum PerfLevel type.", options_.perf_level);
+    return GE_GRAPH_OPTIONS_INVALID;
+  }
+
+  // get encrypt mode
+  ret = ParseOption(options, ENCRYPT_MODE, options_.encrypt_mode);
+  GE_IF_BOOL_EXEC(ret != SUCCESS,
+                  GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Parse][Option] Key:ge.encryptMode value invalid.");
+                  return GE_GRAPH_OPTIONS_INVALID);
+
+  // get ek file
+  ParseOption(options, EK_FILE, options_.ek_file);
+
+  // get cert file
+  ParseOption(options, CERT_FILE, options_.cert_file);
+
+  // get hw key file
+  ParseOption(options, HW_KEY_FILE, options_.hw_key_file);
+
+  // get private file
+  ParseOption(options, PRIVATE_KEY_FILE, options_.private_key_file);
+
+  // get framework type, its value please see enum FrameworkType
+  ret = ParseOption(options, FRAMEWORK_TYPE, options_.framework_type);
+  if (ret != SUCCESS) {
+    // print error log in ParseOption
+    return GE_GRAPH_OPTIONS_INVALID;
+  }
+
+  // get calibration info file
+  ParseOption(options, CALIBRATION_CONF_FILE, options_.calibration_conf_file);
+
+  // get insert op info file
+  ParseOption(options, INSERT_OP_FILE, options_.insert_op_file);
+  auto iter = options.find(kDynamicImageSize);
+  if (iter != options.end()) {  // train
+    options_.dynamic_image_size = iter->second;
+  } else {                      // atc
+    options_.dynamic_image_size = domi::GetContext().dynamic_image_size;
+  }
+
+  // get output node name
+  ParseOption(options, OUTPUT_NODE_NAME, options_.output_node_name);
+
+  // get function bin path
+  ParseOption(options, "ge.func_bin_path", options_.func_bin_path);
+
+  // get core type
+  ParseOption(options, CORE_TYPE, options_.core_type);
+
+  // get weight compress flag
+  ret = ParseOption(options, COMPRESS_FLAG, options_.compress_flag);
+  GE_IF_BOOL_EXEC(ret != SUCCESS,
+                  GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Parse][Option] Key:ge.compressFlag value is invalid, "
+                         "must be 0 or 1.");
+                  return GE_GRAPH_OPTIONS_INVALID);
+  // Set Build model and step
+  ParseOption(options, BUILD_MODE, options_.build_mode);
+  ParseOption(options, BUILD_STEP, options_.build_step);
+  ParseOption(options, TUNING_PATH, options_.tuning_path);
+
+  // ge.graphType.
+  options_.run_graph_flag = true;
+  ret = ParseOption(options, RUN_FLAG, options_.run_graph_flag);
+  GE_IF_BOOL_EXEC(ret != SUCCESS,
+                  GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Parse][Option] Key:ge.runFlag value is invalid, must be 0 or 1.");
+                  return GE_GRAPH_OPTIONS_INVALID);
+
+  ret = CheckPrecisionModeParamValid(options);
+  if (ret != SUCCESS) {
+    GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][PrecisionMode] failed.");
+    return GE_GRAPH_OPTIONS_INVALID;
+  }
+  // ge.graphType
+  ret = ParseTrainGraphFlag(options_.train_graph_flag);
+  GE_IF_BOOL_EXEC(ret != SUCCESS,
+                  GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Parse][TrainGraphFlag] Key:ge.runFlag value is invalid");
+                  return GE_GRAPH_OPTIONS_INVALID);
+
+  // parse FmkOp
+  options_.local_fmk_op_flag = false;
+  ret = ParseOption(options, LOCAL_FMKOP_FLAG, options_.local_fmk_op_flag);
+  GE_IF_BOOL_EXEC(ret != SUCCESS,
+                  GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Parse][Option] Key:ge.localFmkopFlag value is invalid, "
+                         "must be 0 or 1.");
+                  return GE_GRAPH_OPTIONS_INVALID);
+  options_.enable_print_op_pass = true;
+  ret = ParseOption(options, ENABLE_PRINT_OP_PASS, options_.enable_print_op_pass);
+
+  options_.is_single_op = false;
+  ret = ParseOption(options, SINGLE_OP_FLAG, options_.is_single_op);
+  GE_IF_BOOL_EXEC(ret != SUCCESS,
+                  GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Parse][Option] Key:ge.enablePrintOpPass value is invalid, "
+                         "must be 0 or 1.");
+                  return GE_GRAPH_OPTIONS_INVALID);
+  // parse hcom parallel
+  options_.hcom_parallel = false;
+  ret = ParseOption(options, HCOM_PARALLEL, options_.hcom_parallel);
+  GE_IF_BOOL_EXEC(ret != SUCCESS,
+                  GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Parse][Option] Key:ge.hcomParallel value is invalid, "
+                         "must be 0 or 1.");
+                  return GE_GRAPH_OPTIONS_INVALID);
+  // net output node dataType
+  ParseOption(options, OUTPUT_DATATYPE, options_.output_datatype);
+
+  // Set save_original_model flag (ge.save_original_model)
+  ParseOption(options, SAVE_ORIGINAL_MODEL, options_.save_original_model);
+  // Original model file name
+  ParseOption(options, ORIGINAL_MODEL_FILE, options_.original_model_file);
+
+  ParseOption(options, INPUT_SHAPE, options_.input_shape);
+  ParseOption(options, kDynamicDims, options_.dynamic_dims);
+  ParseOption(options, DYNAMIC_NODE_TYPE, options_.dynamic_node_type);
+  ParseOption(options, EVENT, options_.event);
+  GELOGD("Dynamic dims params: input shape is %s, dynamic dims is %s, dynamic node type is %d",
+         options_.input_shape.c_str(), options_.dynamic_dims.c_str(), options_.dynamic_node_type);
+
+  return SUCCESS;
+}
+
+// OPTION_GRAPH_RUN_MODE is supposed to be a session-level option, but it used to be set to global-level in the past.
+// If can not parse from session, it can parse from global by GetContext().
+Status GraphManager::ParseTrainGraphFlag(bool &train_flag) {
+  train_flag = false;
+  std::string run_mode;
+  if (GetContext().GetOption(ge::OPTION_GRAPH_RUN_MODE, run_mode) == SUCCESS && !run_mode.empty()) {
+    if (GraphRunMode(std::strtol(run_mode.c_str(), nullptr, kBase)) >= TRAIN) {
+      train_flag = true;
+    }
+  }
+  domi::GetContext().train_flag = train_flag;
+  GELOGI("train flag is %d.", train_flag);
+  return SUCCESS;
+}
+
+bool GraphManager::IsPerfLevelInvalid(int32_t perf_level) {
+  return ((perf_level != static_cast<int32_t>(PerfLevel::GEN_TASK_WITHOUT_L2FUSION)) &&
+          (perf_level != static_cast<int32_t>(PerfLevel::GEN_TASK_WITHOUT_FUSION)) &&
+          (perf_level != -1));
+}
+
+void GraphManager::ParseOption(const std::map<std::string, std::string> &options, const std::string &key,
+                               std::string &option) {
+  auto iter = options.find(key);
+  if (iter != options.end()) {
+    GELOGD("Set option %s from value:[%s] to value:[%s]", key.c_str(), option.c_str(), iter->second.c_str());
+    option = iter->second;
+  }
+}
+
+Status GraphManager::ParseOption(const std::map<std::string, std::string> &options, const std::string &key,
+                                 bool &option) {
+  auto iter = options.find(key);
+  if (iter != options.end()) {
+    std::string flag = iter->second;
+    if (flag == "0") {
+      option = false;
+    } else if (flag == "1") {
+      option = true;
+    } else {
+      REPORT_INPUT_ERROR("E10006", std::vector<std::string>({"parameter", "value"}),
+                       std::vector<std::string>({key.c_str(), flag.c_str()}));
+      GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] Key:%s, its value %s is invalid, it must be 0 or 1.",
+             key.c_str(), flag.c_str());
+      return GE_GRAPH_OPTIONS_INVALID;
+    }
+  }
+  return SUCCESS;
+}
+
+Status GraphManager::ParseOption(const std::map<std::string, std::string> &options, const std::string &key,
+                                 int32_t &option) {
+  const int32_t kDecimal = 10;
+  char *ptr = nullptr;
+  auto iter = options.find(key);
+  if (iter != options.end()) {
+    option = static_cast<int32_t>(std::strtol(iter->second.c_str(), &ptr, kDecimal));
+    if (ptr != nullptr && *ptr != '\0') {
+      REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                       std::vector<std::string>({key.c_str(), iter->second.c_str(), " is not be int32_t type."}));
+      GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] Key:%s, its value %s is invalid, must be int32_t type.",
+             key.c_str(), iter->second.c_str());
+      return GE_GRAPH_OPTIONS_INVALID;
+    }
+  }
+  return SUCCESS;
+}
+
+void GraphManager::Trim(std::string &str) {
+  if (!str.empty()) {
+    auto it = str.find_first_not_of(" ");
+    if (it != std::string::npos) {
+      (void)str.erase(0, it);
+    }
+    it = str.find_last_not_of(" ");
+    if (it != std::string::npos) {
+      (void)str.erase(it + 1);
+    }
+  }
+}
+
+Status GraphManager::ParseOption(const std::map<std::string, std::string> &options, const std::string &key,
+                                 std::map<std::string, int32_t> &option) {
+  auto iter = options.find(key);
+  if (iter == options.end()) {
+    return SUCCESS;
+  }
+  GELOGI("Start to parse %s", key.c_str());
+  option.clear();
+  std::string op_num = iter->second;
+
+  // split std::string by ','
+  std::vector<std::string> split;
+  std::istringstream f(op_num);
+  std::string str_tmp;
+  while (getline(f, str_tmp, ',')) {
+    split.push_back(str_tmp);
+  }
+
+  for (const std::string &engine_parallel : split) {
+    // split engine and num by :
+    size_t pos = engine_parallel.find(':');
+    if (pos == std::string::npos) {
+      REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                       std::vector<std::string>({key.c_str(), engine_parallel.c_str(),
+                       " engine and num must be connected by :."}));
+      GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] engine and num must be connected by :, "
+             "while your input is %s", engine_parallel.c_str());
+      return GE_GRAPH_OPTIONS_INVALID;
+    }
+    std::string engine_name = engine_parallel.substr(0, pos);
+    std::string parallel_num = engine_parallel.substr(pos + 1);
+    Trim(engine_name);
+    Trim(parallel_num);
+
+    Status ret = CheckEngineName(engine_name, key, option);
+    if (ret != SUCCESS) {
+      GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][EngineName] %s failed", engine_name.c_str());
+      return GE_GRAPH_OPTIONS_INVALID;
+    }
+
+    int32_t num = 0;
+    ret = ParseParallelNum(parallel_num, key, num);
+    if (ret != SUCCESS) {
+      GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Parse][ParallelNum] %s failed", parallel_num.c_str());
+      return GE_GRAPH_OPTIONS_INVALID;
+    }
+
+    (void)option.insert(std::make_pair(engine_name, num));
+  }
+  GELOGI("Parse %s successfully", key.c_str());
+  return SUCCESS;
+}
+
+Status GraphManager::CheckEngineName(const std::string &engine_name, const std::string &key,
+                                     const std::map<std::string, int32_t> &option) {
+  if (engine_name.empty()) {
+    REPORT_INPUT_ERROR("E10004", std::vector<std::string>({"parameter"}),
+                       std::vector<std::string>({engine_name.c_str()}));
+    GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] engine name of %s is empty", key.c_str());
+    return GE_GRAPH_OPTIONS_INVALID;
+  }
+  // judge whether exist in engine list
+  GE_CHECK_NOTNULL(GELib::GetInstance());
+  if (!GELib::GetInstance()->DNNEngineManagerObj().IsEngineRegistered(engine_name)) {
+    GELOGW("engine : %s is not registered in %s", engine_name.c_str(), key.c_str());
+  }
+
+  auto it_stream_repeat = option.find(engine_name);
+  if (it_stream_repeat != option.end()) {
+    REPORT_INNER_ERROR("E19999", "Option:%s, param engine_name:%s is repeated, check invalid",
+                       ge::GetContext().GetReadableName(key).c_str(), engine_name.c_str());
+    GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] engine:%s of %s is repeated", engine_name.c_str(), key.c_str());
+    return GE_GRAPH_OPTIONS_INVALID;
+  }
+  return SUCCESS;
+}
+
+Status GraphManager::ParseParallelNum(const std::string &parallel_num, const std::string &key, int32_t &num) {
+  if (parallel_num.empty()) {
+    REPORT_INNER_ERROR("E19999", "Option:%s, param parallel num:%s is empty, check invalid",
+                       ge::GetContext().GetReadableName(key).c_str(), parallel_num.c_str());
+    GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] parallel num of %s is empty", key.c_str());
+    return GE_GRAPH_OPTIONS_INVALID;
+  }
+  for (char c : parallel_num) {
+    if (!isdigit(c)) {
+      REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                         std::vector<std::string>({key.c_str(), parallel_num.c_str(),
+                         " param parallel num is not digit."}));
+      GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] Option:%s, param parallel num:%s is not digit, check invalid",
+             key.c_str(), parallel_num.c_str());
+      return GE_GRAPH_OPTIONS_INVALID;
+    }
+  }
+
+  GE_CHK_STATUS_RET_NOLOG(ConvertToInt32(parallel_num, num));
+  if (num < 1) {
+    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                       std::vector<std::string>({key.c_str(), parallel_num.c_str(),
+                       " param parallel num < 1."}));
+    GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] parallel num:%s of %s must bigger than 0",
+           parallel_num.c_str(), key.c_str());
+    return GE_GRAPH_OPTIONS_INVALID;
+  }
+  return SUCCESS;
+}
+
+
+void GraphManager::AddGraphNode(GraphId graph_id, const GraphNodePtr &graph_node) {
+  std::lock_guard<std::mutex> lock(member_mutex_);
+  graph_map_.emplace(graph_id, graph_node);
+  graph_ids_.emplace_back(graph_id);
+}
+
+void GraphManager::RemoveGraphNode(GraphId graph_id) {
+  std::lock_guard<std::mutex> lock(member_mutex_);
+  (void)graph_map_.erase(graph_id);
+  (void)graph_ids_.erase(std::remove(graph_ids_.begin(), graph_ids_.end(), graph_id), graph_ids_.end());
+}
+
+bool GraphManager::HasGraphNode(GraphId graph_id) const {
+  std::lock_guard<std::mutex> lock(member_mutex_);
+  return graph_map_.find(graph_id) != graph_map_.end();
+}
+
+Status GraphManager::GetGraphNode(const GraphId &graph_id, GraphNodePtr &out) const {
+  std::lock_guard<std::mutex> lock(member_mutex_);
+  auto iter = graph_map_.find(graph_id);
+  if (iter == graph_map_.end()) {
+    out = nullptr;
+    REPORT_INNER_ERROR("E19999", "Graph:%u not exist in graph_map, check invalid", graph_id);
+    GELOGE(GE_GRAPH_GRAPH_NOT_EXIST, "[Check][Param] graph not exist, graph_id= %u.", graph_id);
+    return GE_GRAPH_GRAPH_NOT_EXIST;
+  }
+  out = iter->second;
+  return SUCCESS;
+}
+
+Status GraphManager::GetVariable(const std::string &name, Tensor &val) const {
+  GeTensorPtr ge_tensor_ptr = TensorAdapter::AsGeTensorPtr(val);
+  GE_CHECK_NOTNULL(ge_tensor_ptr);
+  GE_CHECK_NOTNULL(GetGraphContext());
+  return GetGraphContext()->GetVariableTensor(name, *(ge_tensor_ptr.get()));
+}
+
+Status GraphManager::SummaryHandle(const GraphId &graph_id, std::vector<GeTensor> &outputs) {
+  std::vector<GeTensor> without_summary_outputs;
+  std::set<int32_t> summary_output_index;
+  GELOGI("[GraphManager] SummaryHandle, outputsSize=%zu.", outputs.size());
+  const std::map<uint32_t, std::map<std::string, size_t>> &whole_summary_output_indexes =
+      GetCompilerStages(graph_id).optimizer.GetSummaryOutputIndexes();
+  if (whole_summary_output_indexes.find(graph_id) == whole_summary_output_indexes.end()) {
+    REPORT_INNER_ERROR("E19999", "Graph:%u not exist in whole_summary_output_indexes, check invalid", graph_id);
+    GELOGE(FAILED, "[Check][Param] Graph:%u not exist in whole_summary_output_indexes", graph_id);
+    return FAILED;
+  }
+  const std::map<std::string, size_t> &summary_output_indexes = whole_summary_output_indexes.at(graph_id);
+  GELOGI("[GraphManager] SummaryHandle, summaryOutputIndexesSize=%zu.", summary_output_indexes.size());
+  std::map<std::string, Tensor> summary_results;
+  for (auto iter = summary_output_indexes.begin(); iter != summary_output_indexes.end(); ++iter) {
+    GELOGI("[GraphManager] SummaryHandle, summaryName=%s, outputIndex=%zu.", iter->first.c_str(), iter->second);
+    summary_results.emplace(iter->first, TensorAdapter::AsTensor(outputs.at(iter->second)));
+    summary_output_index.emplace(iter->second);
+  }
+
+  // remove summary data from outputs
+  if (!summary_output_index.empty()) {
+    for (size_t j = 0; j < outputs.size(); ++j) {
+      if (summary_output_index.count(j) == 0) {
+        without_summary_outputs.emplace_back(outputs.at(j));
+      }
+    }
+    outputs.swap(without_summary_outputs);
+    GELOGI("[GraphManager] SummaryHandle, after swap outputsSize=%zu.", outputs.size());
+  }
+
+  if (!summary_results.empty()) {
+    return PushSummaryData2ME(graph_id, summary_results);
+  }
+
+  return SUCCESS;
+}
+
+Status GraphManager::CheckpointHandle(const GraphId &graph_id, const ComputeGraphPtr &compute_graph,
+                                      const std::vector<GeTensor> &outputs) {
+  GELOGI("[GraphManager] CheckpointHandle, outputsSize=%zu.", outputs.size());
+
+  GE_CHECK_NOTNULL(compute_graph);
+  std::map<std::string, Tensor> save_results;
+  NodePtr netoutput = nullptr;
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    GE_CHECK_NOTNULL(node);
+    if (node->GetType() == kNetOutput) {
+      netoutput = node;
+      break;
+    }
+  }
+  if (netoutput == nullptr) {
+    REPORT_INNER_ERROR("E19999", "No netoutput node in graph:%u, check invalid", graph_id);
+    GELOGE(FAILED, "[Check][Param] No netoutput node in graph:%u", graph_id);
+    return FAILED;
+  }
+  for (const auto &in : netoutput->GetAllInDataAnchors()) {
+    std::string desc_name;
+    GE_CHECK_NOTNULL(in);
+    auto out_anchor = in->GetPeerOutAnchor();
+    if (out_anchor == nullptr) {
+      REPORT_INNER_ERROR("E19999", "Peer anchor of op:%s(%s), in_index:%u is nullptr, graph_id:%u, check invalid",
+                         netoutput->GetName().c_str(), netoutput->GetType().c_str(), in->GetIdx(), graph_id);
+      GELOGE(FAILED, "[Get][PeerOutAnchor] Peer anchor of op:%s(%s), in_index:%u is nullptr, graph_id:%u",
+             netoutput->GetName().c_str(), netoutput->GetType().c_str(), in->GetIdx(), graph_id);
+      return FAILED;
+    }
+    ge::NodePtr peer_node = out_anchor->GetOwnerNode();
+    // find the variable node in graph
+    while (peer_node != nullptr && peer_node->GetType() != kVariable) {
+      if (peer_node->GetAllInDataAnchors().size() != 1) {
+        REPORT_INNER_ERROR("E19999", "More than one prior nodes of peer_node:%s(%s) in checkpoint Graph:%u, "
+                           "check invalid", peer_node->GetName().c_str(), peer_node->GetType().c_str(), graph_id);
+        GELOGE(FAILED, "[Check][Param] More than one prior nodes of peer_node:%s(%s) in checkpoint Graph:%u.",
+               peer_node->GetName().c_str(), peer_node->GetType().c_str(), graph_id);
+        return FAILED;
+      }
+      auto peer_node_in = peer_node->GetAllInDataAnchors().at(0);
+      GE_CHECK_NOTNULL(peer_node_in);
+      auto peer_node_out_anchor = peer_node_in->GetPeerOutAnchor();
+      if (peer_node_out_anchor != nullptr) {
+        peer_node = peer_node_out_anchor->GetOwnerNode();
+        GE_CHECK_NOTNULL(peer_node);
+        if (peer_node->GetType() == kVariable) {
+          break;
+        }
+      }
+    }
+    if (peer_node == nullptr) {
+      REPORT_INNER_ERROR("E19999", "Peer anchor node of op:%s(%s), in_index:%u is nullptr, graph_id:%u, check invalid",
+                         netoutput->GetName().c_str(), netoutput->GetType().c_str(), in->GetIdx(), graph_id);
+      GELOGE(FAILED, "[Check][Param] Peer anchor node of op:%s(%s), in_index:%u is nullptr, graph_id:%u",
+             netoutput->GetName().c_str(), netoutput->GetType().c_str(), in->GetIdx(), graph_id);
+      return FAILED;
+    }
+    desc_name = peer_node->GetName();
+    GELOGI("[GraphManager] CheckpointHandle, descName=%s.", desc_name.c_str());
+    if (in->GetIdx() >= static_cast<int32_t>(outputs.size())) {
+      REPORT_INNER_ERROR("E19999", "in index:%u of op:%s(%s) is out of outputs.size:%zu range, graph_id:%u, "
+                         "check invalid", in->GetIdx(), netoutput->GetName().c_str(),
+                         netoutput->GetType().c_str(), outputs.size(), graph_id);
+      GELOGE(FAILED, "[Check][Param] in index:%u of op:%s(%s) is out of outputs.size:%zu range, graph_id:%u",
+             in->GetIdx(), netoutput->GetName().c_str(), netoutput->GetType().c_str(), outputs.size(), graph_id);
+      return FAILED;
+    }
+    save_results.emplace(desc_name, TensorAdapter::AsTensor(outputs.at(in->GetIdx())));
+  }
+
+  if (!save_results.empty()) {
+    return PushSaveData2ME(graph_id, save_results);
+  }
+
+  return SUCCESS;
+}
+
+Status GraphManager::RegisterCallBackFunc(
+    const std::string &key,
+    const std::function<Status(uint32_t, const std::map<std::string, ge::Tensor> &)> &callback) {
+  std::lock_guard<std::mutex> lock(member_mutex_);
+  GELOGI("[GraphManager] RegisterCallBackFunc, key=%s.", key.c_str());
+  me_callback_map_[key] = callback;
+  return SUCCESS;
+}
+
+Status GraphManager::RegisterCallBackFunc(
+    const std::string &key,
+    const std::function<Status(uint32_t, const std::map<AscendString, ge::Tensor> &)> &callback) {
+  std::lock_guard<std::mutex> lock(member_mutex_);
+  GELOGI("[GraphManager] RegisterCallBackFunc, key=%s.", key.c_str());
+  callback_map_[key] = callback;
+  return SUCCESS;
+}
+
+Status GraphManager::PushSummaryData2ME(const GraphId &graph_id,
+                                        const std::map<std::string, ge::Tensor> &summary_data) {
+  std::lock_guard<std::mutex> lock(member_mutex_);
+  GELOGI("[GraphManager] PushSummaryData2ME, dataSize=%zu.", summary_data.size());
+  const auto itr = me_callback_map_.find(kSummary);
+  if (itr == me_callback_map_.cend()) {
+    const auto iter = callback_map_.find(kSummary);
+    if (iter != callback_map_.cend()) {
+      std::map<AscendString, ge::Tensor> tmp_summary_data;
+      for (auto &data : summary_data) {
+        AscendString tmp(data.first.c_str());
+        tmp_summary_data[tmp] = data.second;
+      }
+      return iter->second(graph_id, tmp_summary_data);
+    }
+    REPORT_INNER_ERROR("E19999", "No summary callback found, graph_id:%u, check invalid", graph_id);
+    GELOGE(FAILED, "[Check][Param] No summary callback found, graph_id:%u", graph_id);
+    return FAILED;
+  }
+  return itr->second(graph_id, summary_data);
+}
+
+Status GraphManager::PushSaveData2ME(const GraphId &graph_id, const std::map<std::string, ge::Tensor> &save_data) {
+  std::lock_guard<std::mutex> lock(member_mutex_);
+  GELOGI("[GraphManager] PushSaveData2ME, dataSize=%zu.", save_data.size());
+  const auto itr = me_callback_map_.find(kSave);
+  if (itr == me_callback_map_.cend()) {
+    const auto iter = callback_map_.find(kSave);
+    if (iter != callback_map_.cend()) {
+      std::map<AscendString, ge::Tensor> tmp_save_data;
+      for (auto &data : save_data) {
+        AscendString tmp(data.first.c_str());
+        tmp_save_data[tmp] = data.second;
+      }
+      return iter->second(graph_id, tmp_save_data);
+    }
+    GELOGW("[Check][Param] No checkpoint callback found, graph_id:%u", graph_id);
+    return SUCCESS;
+  }
+  return itr->second(graph_id, save_data);
+}
+
+bool GraphManager::CheckNetOutputForCheckpointGraph(const NodePtr &node) const {
+  GE_RT_FALSE_CHECK_NOTNULL(node);
+  size_t in_data_anchor_size = node->GetAllInDataAnchors().size();
+  for (size_t i = 0; i < in_data_anchor_size; ++i) {
+    auto in = node->GetInDataAnchor(i);
+    if (in == nullptr) {
+      return false;
+    }
+    auto peerin = in->GetPeerOutAnchor();
+    GE_RT_FALSE_CHECK_NOTNULL(peerin);
+    GE_RT_FALSE_CHECK_NOTNULL(peerin->GetOwnerNode());
+    if (peerin->GetOwnerNode()->GetType() != kVariable && (!TransOpUtil::IsTransOp(peerin->GetOwnerNode()))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool GraphManager::CheckVariableForCheckpointGraph(const NodePtr &node) const {
+  // this func is for mindspore checkpoint graph
+  if ((node == nullptr) || (node->GetOpDesc() == nullptr) || node->GetOpDesc()->HasAttr(kCheckPointForGetVar)) {
+    return false;
+  }
+  auto out = node->GetOutDataAnchor(0);
+  if (out == nullptr) {
+    REPORT_INNER_ERROR("E19999", "anchor index:0 of op:%s(%s) is nullptr, check invalid",
+                       node->GetName().c_str(), node->GetType().c_str());
+    GELOGE(GE_GRAPH_PARAM_NULLPTR, "[Get][OutDataAnchor] anchor index:0 of op:%s(%s) is nullptr",
+           node->GetName().c_str(), node->GetType().c_str());
+    return false;
+  }
+  auto peer_out = out->GetPeerInDataAnchors();
+  for (size_t i = 0; i < peer_out.size(); ++i) {
+    GE_RT_FALSE_CHECK_NOTNULL(peer_out.at(i));
+    GE_RT_FALSE_CHECK_NOTNULL(peer_out.at(i)->GetOwnerNode());
+    if (peer_out.at(i)->GetOwnerNode()->GetType() != kNetOutput &&
+        (!TransOpUtil::IsTransOp(peer_out.at(i)->GetOwnerNode()))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool GraphManager::CheckTransOpForCheckpointGraph(const NodePtr &node) const {
+  GE_RT_FALSE_CHECK_NOTNULL(node);
+  for (const auto &out_node : node->GetOutAllNodes()) {
+    GE_RT_FALSE_CHECK_NOTNULL(out_node);
+    if ((!TransOpUtil::IsTransOp(out_node)) && (out_node->GetType() != kNetOutput) && (out_node->GetType() != kSend)) {
+      return false;
+    }
+  }
+
+  for (const auto &in_node : node->GetInAllNodes()) {
+    GE_RT_FALSE_CHECK_NOTNULL(in_node);
+    if ((!TransOpUtil::IsTransOp(in_node)) && (in_node->GetType() != kVariable) && (in_node->GetType() != kRecv)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static inline bool CheckConstanOpForCheckpointGraph(const NodePtr &node) { return node->GetOutDataNodes().empty(); }
+
+bool GraphManager::IsCheckpointGraph(ComputeGraphPtr &compute_graph) {
+  if (compute_graph == nullptr) {
+    REPORT_INNER_ERROR("E19999", "Param compute_graph is nullptr, check invalid");
+    GELOGE(GE_GRAPH_PARAM_NULLPTR, "[Check][Param] computeGraph is nullptr.");
+    return false;
+  }
+  for (auto &node : compute_graph->GetAllNodes()) {
+    GE_RT_FALSE_CHECK_NOTNULL(node);
+    OpDescPtr op = node->GetOpDesc();
+    GE_RT_FALSE_CHECK_NOTNULL(op);
+    if (op->GetType() == kNetOutput) {
+      if (!CheckNetOutputForCheckpointGraph(node)) {
+        return false;
+      }
+    } else if (op->GetType() == kVariable) {
+      if (!CheckVariableForCheckpointGraph(node)) {
+        return false;
+      }
+    } else if ((TransOpUtil::IsTransOp(node))) {
+      if (!CheckTransOpForCheckpointGraph(node)) {
+        return false;
+      }
+    } else if (op->GetType() == CONSTANTOP) {
+      if (!CheckConstanOpForCheckpointGraph(node)) {
+        return false;
+      }
+    } else if (op->GetType() != kSend && op->GetType() != kRecv) {
+      GELOGI("this node is not allow in checkpoint sub graph, node_type: %s, node_name: %s.", op->GetType().c_str(),
+             op->GetName().c_str());
+      return false;
+    }
+  }
+  GELOGI("current graph:[%s] is checkpoint sub graph.", compute_graph->GetName().c_str());
+  return true;
+}
+
+bool GraphManager::IsBroadCastOpData(const ge::NodePtr &var_node) const {
+  GE_RT_FALSE_CHECK_NOTNULL(var_node);
+  for (auto &out_anchor : var_node->GetAllOutDataAnchors()) {
+    GE_RT_FALSE_CHECK_NOTNULL(out_anchor);
+    for (auto &in_anchor : out_anchor->GetPeerInDataAnchors()) {
+      GE_RT_FALSE_CHECK_NOTNULL(in_anchor);
+      ge::NodePtr dst_node = in_anchor->GetOwnerNode();
+      GE_RT_FALSE_CHECK_NOTNULL(dst_node);
+      if (dst_node->GetType() == HCOMBROADCAST || dst_node->GetType() == HVDCALLBACKBROADCAST) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+void GraphManager::SetAttrForHcomBroadCastOp(ge::ComputeGraphPtr &compute_graph) {
+  GE_RT_VOID_CHECK_NOTNULL(compute_graph);
+  // add variable attr for hccl broadcast,need to be removed after variable pass online
+  for (const ge::NodePtr &node : compute_graph->GetDirectNode()) {
+    GE_RT_VOID_CHECK_NOTNULL(node);
+    GE_RT_VOID_CHECK_NOTNULL(node->GetOpDesc());
+    if (node->GetOpDesc()->GetType() != ge::VARIABLE) {
+      continue;
+    }
+    if (IsBroadCastOpData(node)) {
+      AdjustBroadCastOpData(node);
+    }
+    if (IsAssignOpData(node)) {
+      AdjustAssignOpData(node);
+    }
+  }
+}
+
+void GraphManager::AdjustBroadCastOpData(const ge::NodePtr &var_node) const {
+  GE_RT_VOID_CHECK_NOTNULL(var_node);
+  if (!ge::AttrUtils::SetStr(var_node->GetOpDesc(), VAR_ATTR_VAR_IS_BROADCAST, "var_is_restore")) {
+    GELOGW("set var_is_restore failed");
+  }
+}
+
+bool GraphManager::IsAssignOpData(const ge::NodePtr &var_node) {
+  GE_RT_FALSE_CHECK_NOTNULL(var_node);
+  GELOGD("IsAssignOpData var_node:[%s]", var_node->GetName().c_str());
+  std::map<std::string, std::set<int32_t>> assign_ops = {{ASSIGN, {0}}};
+
+  ge::NodePtr assign_node = nullptr;
+  if (ConfirmUseOpAndIndexByNode(var_node, assign_ops, assign_node)) {
+    return true;
+  }
+
+  return false;
+}
+
+void GraphManager::AdjustAssignOpData(const ge::NodePtr &var_node) const {
+  GE_RT_VOID_CHECK_NOTNULL(var_node);
+  if (!ge::AttrUtils::SetStr(var_node->GetOpDesc(), VAR_ATTR_VAR_IS_RESTORE, "var_is_restore")) {
+    GELOGW("SetStr var_is_restore failed");
+  }
+}
+
+bool GraphManager::ConfirmUseOpAndIndexByAnchor(const InDataAnchorPtr &in_anchor,
+                                                const std::map<std::string, std::set<int32_t>> &confirm_ops,
+                                                NodePtr &use_node) const {
+  GE_RT_FALSE_CHECK_NOTNULL(in_anchor);
+  ge::NodePtr dst_node = in_anchor->GetOwnerNode();
+  GE_RT_FALSE_CHECK_NOTNULL(dst_node);
+  ge::OpDescPtr dst_op_desc = dst_node->GetOpDesc();
+  GE_RT_FALSE_CHECK_NOTNULL(dst_op_desc);
+  const std::string &dst_type = dst_op_desc->GetType();
+  int32_t input_index = in_anchor->GetIdx();
+
+  GELOGD("ConfirmUseOpAndIndex, var name:[%s], dst_type:[%s], input index:[%d]", dst_node->GetName().c_str(),
+         dst_type.c_str(), input_index);
+
+  if (confirm_ops.count(dst_type) > 0) {
+    if (confirm_ops.at(dst_type).count(input_index) > 0) {
+      use_node = dst_node;
+      return true;
+    }
+  }
+  return false;
+}
+
+bool GraphManager::ConfirmUseOpAndIndexByNode(const NodePtr &var_node,
+                                              const std::map<std::string, std::set<int32_t>> &confirm_ops,
+                                              NodePtr &use_node) const {
+  GE_RT_FALSE_CHECK_NOTNULL(var_node);
+  for (auto &out_anchor : var_node->GetAllOutDataAnchors()) {
+    GE_RT_FALSE_CHECK_NOTNULL(out_anchor);
+    for (auto &in_anchor : out_anchor->GetPeerInDataAnchors()) {
+      GE_RT_FALSE_CHECK_NOTNULL(in_anchor);
+      if (ConfirmUseOpAndIndexByAnchor(in_anchor, confirm_ops, use_node)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+Status GraphManager::RemoveIsolatedConstInThisGraph(const ge::ComputeGraphPtr &compute_graph) const {
+  GE_CHECK_NOTNULL(compute_graph);
+  for (ge::NodePtr &n : compute_graph->GetDirectNode()) {
+    GE_CHECK_NOTNULL(n);
+    auto op_desc = n->GetOpDesc();
+    if (op_desc == nullptr) {
+      continue;
+    }
+    if (op_desc->GetType() == CONSTANT || op_desc->GetType() == CONSTANTOP) {
+      // reset const type depend on train_flag
+      options_.train_graph_flag ? ge::OpDescUtilsEx::SetType(op_desc, CONSTANTOP)
+                                : ge::OpDescUtilsEx::SetType(op_desc, CONSTANT);
+      if (n->GetOutAllNodes().empty() && n->GetInAllNodes().empty()) {
+        // it is an isolated constant, just remove it
+        if (GraphUtils::RemoveJustNode(compute_graph, n) != GRAPH_SUCCESS) {
+          REPORT_CALL_ERROR("E19999", "Remove constant op:%s(%s) failed", n->GetName().c_str(), n->GetType().c_str());
+          GELOGE(FAILED, "[Call][RemoveJustNode] remove constant %s failed.", n->GetName().c_str());
+          return FAILED;
+        }
+      }
+    }
+  }
+  return SUCCESS;
+}
+
+Status GraphManager::RemoveIsolatedConst(ge::ComputeGraphPtr &compute_graph) {
+  GE_CHECK_NOTNULL(compute_graph);
+  GE_CHK_STATUS_RET(RemoveIsolatedConstInThisGraph(compute_graph));
+  for (auto &sub_graph : compute_graph->GetAllSubgraphs()) {
+    GE_CHK_STATUS_RET(RemoveIsolatedConstInThisGraph(sub_graph));
+  }
+  return SUCCESS;
+}
+
+Status GraphManager::OptimizeStage1(ge::ComputeGraphPtr &compute_graph) {
+  PassManager after_merge_passes;
+  GE_CHK_STATUS_RET(
+      after_merge_passes.AddPass("OptimizeStage1_1::MergeInputMemcpyPass", new (std::nothrow) MergeInputMemcpyPass));
+  GE_CHK_STATUS_RET(
+      after_merge_passes.AddPass("OptimizeStage1_1::SwitchDataEdgesBypass", new (std::nothrow) SwitchDataEdgesBypass));
+  GE_CHK_STATUS_RET(
+      after_merge_passes.AddPass("OptimizeStage1_1::ConstantFuseSamePass", new (std::nothrow) ConstantFuseSamePass));
+  /*
+   * Do CSE before FuseDataNodesWithCommonInputPass to resolve the scene in bertlarge as following:
+   *            const
+   *    /        |        \
+   * cast1      cast2     cast3
+   *    \         |         /
+   *             case
+   * the node `const` is the fused const node after ConstantFuseSamePass
+   * the nodes `cast1`, `cast2` and 'cast3' will be fused by CSE.
+   * in order to eliminate hard code in FuseDataNodesWithCommonInputPass,
+   * we do CSE before FuseDataNodesWithCommonInputPass
+   * But it is a temp solution, this CSE will be deleted after change pass from graph pass to node pass
+   */
+  GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage1_1::CSEBeforeFuseDataNodesWithCommonInputPass",
+                                               new (std::nothrow) CommonSubexpressionEliminationPass));
+  // FuseDataNodesWithCommonInputPass: fuse same data with common input in same graph
+  GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage1_1::FuseDataNodesWithCommonInputPass",
+                                               new (std::nothrow) FuseDataNodesWithCommonInputPass));
+  GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage1_1::CommonSubexpressionEliminationPass",
+                                               new (std::nothrow) CommonSubexpressionEliminationPass));
+  GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage1_1::PermutePass", new (std::nothrow) PermutePass));
+  /*
+   * The SameTransdataBreadthFusionPass should be called before VariableOpPass, because of the scene following:
+   *   node3
+   *    |
+   * transdata1   node2
+   *    |         |
+   *   cast1  transdata2
+   *      \    /
+   *        var
+   * the node `transdata1` should be moved to the front of the ndoe `cast1`,
+   * to ensure that `transdata1` and `transdata2` can be fusion with `var`.
+   * But it is a temp solution, because the `SameTransdataBreadthFusionPass`
+   * can only move `TransData` but not `Cast` nodes.
+   * So if we exchange Cast and TransData, the fusion mechanism will fail.
+   */
+  GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage1_1::SameTransdataBreadthFusionPass",
+                                               new (std::nothrow) SameTransdataBreadthFusionPass));
+  std::string options;
+  if (GetContext().GetOption("ge.exec.variable_acc", options) != SUCCESS) {
+    GELOGI("get attr ge.exec.variable_acc, no value has been set. set default value.");
+  }
+  if (options != "0") {
+    GELOGI("turn on variable accelerator");
+    GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage1_1::VariableOpPass",
+                                                 new (std::nothrow) VariableOpPass(&(graph_rebuild_state_ctrl_))));
+  }
+  GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage1_1::TransOpWithoutReshapeFusionPass",
+                                               new (std::nothrow) TransOpWithoutReshapeFusionPass));
+  GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage1_1::TransOpBreadthFusionPass",
+                                               new (std::nothrow) TransOpBreadthFusionPass));
+  GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage1_1::DataFlowPreparePass",
+                                               new (std::nothrow) DataFlowPreparePass));
+  GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage1_1::MergeUnknownShapeNPass",
+                                               new (std::nothrow) MergeUnknownShapeNPass));
+
+  GE_TIMESTAMP_START(after_merge_passes);
+  auto ret = after_merge_passes.Run(compute_graph);
+  GE_TIMESTAMP_EVENT_END(after_merge_passes, "GraphManager::OptimizeStage1_1");
+  if (ret != SUCCESS && ret != NOT_CHANGED) {
+    GELOGE(ret, "[Run][Passes] when OptimizeStage1_1 failed, ret:%u.", ret);
+    return ret;
+  }
+
+  GE_DUMP(compute_graph, "OptimizeStage1_1");
+
+  NamesToPass names_to_passes;
+  TransOpNearbyAllreduceFusionPass trans_op_nearby_allreduce_fusion_pass;
+  ConstantFoldingPass constant_folding_pass;
+  ConstantClipPass constant_clip_pass;
+  DimensionAdjustPass dimension_adjust_pass;
+  EnterPass enter_pass;
+  AddNPass addn_pass;
+  SwitchDeadBranchElimination switch_dead_branch_elimination;
+  SwitchLogicRemovePass switch_logic_remove_pass;
+  MergePass merge_pass;
+  CastRemovePass cast_remove_pass;
+  TransposeTransDataPass transpose_transdata_pass;
+  ReshapeRemovePass reshape_remove_pass;
+  TransOpSymmetryEliminationPass symmetry_elimination_pass;
+  DimensionComputePass dimension_compute_pass;
+  UselessControlOutRemovePass useless_control_out_remove_pass;
+  ReplaceWithEmptyConstPass replace_with_empty_const_pass;
+  names_to_passes.emplace_back("EnterPass", &enter_pass);
+  names_to_passes.emplace_back("AddNPass", &addn_pass);
+  names_to_passes.emplace_back("SwitchDeadBranchElimination", &switch_dead_branch_elimination);
+  names_to_passes.emplace_back("SwitchLogicRemovePass", &switch_logic_remove_pass);
+  names_to_passes.emplace_back("MergePass", &merge_pass);
+  names_to_passes.emplace_back("CastRemovePass", &cast_remove_pass);
+  names_to_passes.emplace_back("TransposeTransDataPass", &transpose_transdata_pass);
+  names_to_passes.emplace_back("ReshapeRemovePass", &reshape_remove_pass);
+  names_to_passes.emplace_back("TransOpSymmetryEliminationPass", &symmetry_elimination_pass);
+  names_to_passes.emplace_back("TransOpNearbyAllreduceFusionPass", &trans_op_nearby_allreduce_fusion_pass);
+  names_to_passes.emplace_back("ReplaceWithEmptyConstPass", &replace_with_empty_const_pass);
+  names_to_passes.emplace_back("DimensionComputePass", &dimension_compute_pass);
+  names_to_passes.emplace_back("ConstantClipPass", &constant_clip_pass);
+  names_to_passes.emplace_back("ConstantFoldingPass", &constant_folding_pass);
+  names_to_passes.emplace_back("DimensionAdjustPass", &dimension_adjust_pass);
+  names_to_passes.emplace_back("UselessControlOutRemovePass", &useless_control_out_remove_pass);
+  GE_TIMESTAMP_START(names_to_passes);
+  ret = GEPass(compute_graph).Run(names_to_passes);
+  GE_TIMESTAMP_EVENT_END(names_to_passes, "GraphManager::OptimizeStage1_2");
+  GE_CHK_STATUS_RET(ret, "[Run][Passes] when OptimizeStage1_2 failed, ret:%u.", ret);
+
+  // Calculate Op/Fe constantfolding cost
+  uint64_t op_constant_folding_cost = 0;
+  for (auto &it : constant_folding_pass.GetOpConstantFoldingPerfStatistic()) {
+    GE_CHK_STATUS_RET(CheckUint64AddOverflow(op_constant_folding_cost, it.second.second));
+    op_constant_folding_cost += it.second.second;
+    GELOGI("The time cost of %s constant folding is [%lu] micro second, calls is %lu.",
+           it.first.c_str(), it.second.second, it.second.first);
+  }
+  GEEVENT("[GEPERFTRACE] The time cost of extern constant folding is [%lu] micro second.", op_constant_folding_cost);
+  for (auto &it : constant_folding_pass.GetGeConstantFoldingPerfStatistic()) {
+    GE_CHK_STATUS_RET(CheckUint64AddOverflow(op_constant_folding_cost, it.second.second));
+    op_constant_folding_cost += it.second.second;
+    GELOGI("The time cost of %s constant folding is [%lu] micro second, calls is %lu.",
+           it.first.c_str(), it.second.second, it.second.first);
+  }
+
+  GE_DUMP(compute_graph, "OptimizeStage1_2");
+  PassManager graph_pass;
+  // the prune pass should between SwitchPass and SwitchToStreamSwitchPass
+  GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::Migration", new (std::nothrow) SubgraphConstMigrationPass));
+  GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::ArgsClean", new (std::nothrow) UnusedArgsCleanPass));
+  GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::PrunePass", new (std::nothrow) PrunePass));
+  GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::NextIterationPass", new (std::nothrow) NextIterationPass));
+  GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::ControlTriggerPass", new (std::nothrow) ControlTriggerPass));
+  GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::MergeToStreamMergePass",
+                                       new (std::nothrow) MergeToStreamMergePass));
+  GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::SwitchToStreamSwitchPass",
+                                       new (std::nothrow) SwitchToStreamSwitchPass));
+  GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::AttachStreamLabelPass",
+                                       new (std::nothrow) AttachStreamLabelPass));
+  GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::MultiBatchPass", new (std::nothrow) MultiBatchPass));
+  GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::SubgraphMultiDimsPass",
+                                       new (std::nothrow) SubgraphMultiDimsPass));
+  GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::IteratorOpPass", new (std::nothrow) IteratorOpPass));
+  GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::VariableRefUselessControlOutDeletePass",
+                                       new (std::nothrow) VariableRefUselessControlOutDeletePass));
+  GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::ReshapeRecoveryPass",
+                                       new (std::nothrow) ReshapeRecoveryPass));
+  GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::RemoveSameConstPass",
+                                       new (std::nothrow) RemoveSameConstPass));
+  // [临时方案] 对于带_mutable_input属性的算子，需要在其与输入const之前插identity。因此将HcclMemcpyPass在此处再做一次。
+  // [正式方案] 读写冲突pass需要放开在无子图场景下的处理。
+  GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::HcclMemcpyPass", new (std::nothrow) HcclMemcpyPass));
+  if (IsTailingOptimization()) {
+    GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::HcclSequenceAdjustPass",
+                                         new (std::nothrow) HcclSequenceAdjustPass));
+  }
+  if (options_.train_graph_flag) {
+    // Priority: The GlobalStepInsertPass should work before graph partitioner.
+    // Reason: Make sure that the var "global_step" can be partitioned to known sub graph and allocated memory
+    // tmp solution: Skip this pass when single op. Remove this solution when MS remove run_mode_option in single op and
+    // graph hybrid train process.
+    bool is_single_op = false;
+    (void)ge::AttrUtils::GetBool(compute_graph, ATTR_SINGLE_OP_SCENE, is_single_op);
+    if (!is_single_op) {
+      GE_CHK_STATUS_RET(
+          graph_pass.AddPass("OptimizeStage1_3::GlobalStepInsertPass", new (std::nothrow) GlobalStepInsertPass));
+    }
+
+    std::string hccl_tailing_optimize;
+    if (GetContext().GetOption("ge.exec.hccl_tailing_optimize", hccl_tailing_optimize) == SUCCESS &&
+        hccl_tailing_optimize == "1") {
+      GELOGI("Add hccl tailing optimize stage");
+      GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::HcclTailingOptimizationPass",
+                                           new (std::nothrow) HcclTailingOptimizationPass));
+    }
+  }
+  GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::AttachedResourcePass",
+                                       new (std::nothrow) AttachedResourcePass));
+  GE_TIMESTAMP_START(graph_pass);
+  ret = graph_pass.Run(compute_graph);
+  GE_TIMESTAMP_EVENT_END(graph_pass, "GraphManager::OptimizeStage1_3");
+  if (ret != SUCCESS && ret != NOT_CHANGED) {
+    GELOGE(ret, "[Run][Passes] when OptimizeStage1_3 failed, ret:%u.", ret);
+    return ret;
+  }
+
+  NamesToPass node_pass;
+  GE_TIMESTAMP_START(node_pass);
+  IdentityPass identity_force_pass(false);  // after SwitchToStreamSwitchPass
+  node_pass.emplace_back("IdentityPass", &identity_force_pass);
+  ret = GEPass(compute_graph).Run(node_pass);
+  GE_TIMESTAMP_EVENT_END(node_pass, "GraphPrepare::node_pass");
+  GE_CHK_STATUS_RET(ret, "[Run][Identity] remove pass for preprocess failed, ret:%u.", ret);
+  return SUCCESS;
+}
+
+Status GraphManager::OptimizeStage2(ge::ComputeGraphPtr &compute_graph) {
+  GELOGD("Start optimize after merge sub graph.");
+
+  PassManager after_merge_passes;
+  GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage2::AfterMergePasses::LinkGenMaskNodesPass",
+                                               new (std::nothrow)
+                                                   LinkGenMaskNodesPass(options_.stream_max_parallel_num)));
+  GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage2::HcclContinuousMemcpyPass",
+                                               new (std::nothrow) HcclContinuousMemcpyPass));
+  GE_TIMESTAMP_START(after_merge_passes);
+  auto ret = after_merge_passes.Run(compute_graph);
+  GE_TIMESTAMP_EVENT_END(after_merge_passes, "OptimizeStage2::AfterMergePasses");
+  if (ret != SUCCESS && ret != NOT_CHANGED) {
+    GELOGE(ret, "[Run][Passes] after merge sub graph failed, ret:%d.", ret);
+    return ret;
+  }
+  SetAttrForHcomBroadCastOp(compute_graph);
+
+  NamesToPass names_to_passes;
+  ConstantFoldingPass constant_folding_pass;
+  ReshapeRemovePass reshape_remove_pass;
+  CondRemovePass condition_remove_pass;
+  BitcastPass bitcast_pass;
+  AssignRemovePass assign_remove_pass;
+  InplaceSupportCheckPass inplace_support_check_pass;
+  DimensionAdjustPass dimension_adjust_pass;
+
+  names_to_passes.emplace_back("ConstantFoldingPass", &constant_folding_pass);
+  names_to_passes.emplace_back("ReshapeRemovePass", &reshape_remove_pass);
+  names_to_passes.emplace_back("CondRemovePass", &condition_remove_pass);
+  names_to_passes.emplace_back("BitcastPass", &bitcast_pass);
+  names_to_passes.emplace_back("AssignRemovePass", &assign_remove_pass);
+  names_to_passes.emplace_back("DimensionAdjustPass", &dimension_adjust_pass);
+  if (GetContext().GetHostExecFlag()) {
+    names_to_passes.emplace_back("InplaceSupportCheckPass", &inplace_support_check_pass);
+  }
+  GE_TIMESTAMP_START(names_to_passes);
+  ret = GEPass(compute_graph).Run(names_to_passes);
+  GE_TIMESTAMP_EVENT_END(names_to_passes, "OptimizeStage2::MergedGraphNameToPasses");
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Run][GEPasses] optimize for OptimizeAfterMergeSubGraph failed, ret:%d.", ret);
+    return ret;
+  }
+
+  GE_TIMESTAMP_START(RemoveIsolatedConst);
+  GE_CHK_STATUS_RET(RemoveIsolatedConst(compute_graph), "Failed to remove isolated const node");
+  GE_TIMESTAMP_EVENT_END(RemoveIsolatedConst, "OptimizeStage2::RemoveIsolatedConst");
+
+  PassManager pass_for_control_attr_optimize;
+  if (options_.train_graph_flag) {
+    GE_CHK_STATUS_RET(pass_for_control_attr_optimize.AddPass("OptimizeStage2::ControlAttrOptimize::FlowCtrlPass",
+                                                             new (std::nothrow) FlowCtrlPass));
+  }
+
+  GE_CHK_STATUS_RET(pass_for_control_attr_optimize.AddPass("OptimizeStage2::ControlAttrOptimize::MultiBatchPass",
+                                                           new (std::nothrow) MultiBatchPass));
+  GE_CHK_STATUS_RET(pass_for_control_attr_optimize.AddPass("OptimizeStage2::AfterMergePasses::RefIdentityDeleteOpPass",
+                                                           new (std::nothrow) RefIdentityDeleteOpPass));
+  // the value of the attr is the original variable name the ref-variable ref from.
+  // The attr will be used when allocating memory,
+  // the node marked attr will be output to a variable instead of new-allocated memory.
+  // Therefore, ComputeGraph should not delete nodes after `VariableRefDeleteOpPass`
+  // to prevent unexpected deletion of nodes marked with attr
+  GE_CHK_STATUS_RET(pass_for_control_attr_optimize.AddPass("OptimizeStage2::AfterMergePasses::VariableRefDeleteOpPass",
+                                                           new (std::nothrow) VariableRefDeleteOpPass));
+  GE_CHK_STATUS_RET(pass_for_control_attr_optimize.AddPass("OptimizeStage2::ControlAttrOptimize::CompileNodesPass",
+                                                           new (std::nothrow) CompileNodesPass));
+  GE_CHK_STATUS_RET(pass_for_control_attr_optimize.AddPass("OptimizeStage2::AfterMergePasses::SwapSpacePass",
+                                                           new (std::nothrow) SwapSpacePass));
+  GE_CHK_STATUS_RET(
+      pass_for_control_attr_optimize.AddPass("OptimizeStage2::AfterMergePasses::InputOutputConnectionIdentifyPass",
+                                             new (std::nothrow) InputOutputConnectionIdentifyPass));
+
+  std::string recompute_mode;
+  const std::string &kAutoRecompute = "auto";
+  if ((GetContext().GetOption(RECOMPUTE, recompute_mode) == SUCCESS) && (recompute_mode == kAutoRecompute)) {
+    GE_CHK_STATUS_RET(
+        pass_for_control_attr_optimize.AddPass("OptimizeStage2::RecomputePass", new (std::nothrow) RecomputePass));
+  }
+  // When the input node to be cleared is after a `Data` node, the atomic-clean-node should not be inserted.
+  // So The ComputeGraph should not delete nodes after `AtomicAddrCleanPass`
+  // to prevent unexpected deletion of nodes after a `Data` node
+  GE_CHK_STATUS_RET(pass_for_control_attr_optimize.AddPass("OptimizeStage2::AfterMergePasses::AtomicAddrCleanPass",
+                                                           new (std::nothrow) AtomicAddrCleanPass));
+  GE_CHK_STATUS_RET(pass_for_control_attr_optimize.AddPass("OptimizeStage2::AfterMergePasses::"
+                                                           "EndOfSequenceAddControlPass",
+                                                           new (std::nothrow) EndOfSequenceAddControlPass));
+#ifdef FWK_SUPPORT_TRAINING_TRACE
+  GE_CHK_STATUS_RET(pass_for_control_attr_optimize.AddPass("OptimizeStage2::AfterMergePasses::StartOfSequencePass",
+                                                           new (std::nothrow) StartOfSequencePass));
+#endif
+  // 'SubgraphPass' solves memory_assign_conflicts by insert MemcpyAsync node, which depends on multi attrs and
+  // graph-structure. Passes after 'SubgraphPass' MUST NOT remove MemcpyAsync/Identity nodes in subgraphs.
+  GE_CHK_STATUS_RET(pass_for_control_attr_optimize.AddPass("OptimizeStage2::ControlAttrOptimize::SubgraphPass",
+                                                           new (std::nothrow) SubgraphPass));
+  // 'AttachStreamLabelPass' modifies attr without changing structure of compute_graph
+  // All passes after 'AttachStreamLabelPass' MUST mark stream_label on new nodes by self.
+  GE_CHK_STATUS_RET(pass_for_control_attr_optimize.AddPass("OptimizeStage2::ControlAttrOptimize::AttachStreamLabelPass",
+                                                           new (std::nothrow) AttachStreamLabelPass(true)));
+  GE_TIMESTAMP_START(pass_for_control_attr_optimize);
+  ret = pass_for_control_attr_optimize.Run(compute_graph);
+  GE_TIMESTAMP_EVENT_END(pass_for_control_attr_optimize, "OptimizeStage2::ControlAttrOptimize");
+  if (ret != SUCCESS && ret != NOT_CHANGED) {
+    GELOGE(ret, "[Run][Passes] when optimize stage 2 failed");
+    return ret;
+  }
+
+  // Assign functional op labels.
+  GE_TIMESTAMP_START(AssignFunctionalLabels);
+  LabelAllocator label_allocator(compute_graph);
+  GE_CHK_STATUS_RET(label_allocator.AssignFunctionalLabels(), "[Assign][Label] failed.");
+  GE_TIMESTAMP_EVENT_END(AssignFunctionalLabels, "ModelBuilder::AssignFunctionalLabels");
+
+  // Add memcpy addr asynchronous node.
+  GE_TIMESTAMP_START(AddMemcpyAddrAsyncNode);
+  MemcpyAddrAsyncPass memcpy_addr;
+  GE_CHK_STATUS_RET(memcpy_addr.Run(compute_graph), "[Call][Run] Add memcpy_addr_async node failed.");
+  GE_TIMESTAMP_EVENT_END(AddMemcpyAddrAsyncNode, "MemcpyAddrAsyncPass::Run.");
+
+  // Process offset and dependency for buffer pool memory assigner.
+  GE_TIMESTAMP_START(BufferPoolMemoryPass);
+  BufferPoolMemoryPass buffer_pool_mem_pass;
+  GE_CHK_STATUS_RET(buffer_pool_mem_pass.Run(compute_graph),
+                    "[Call][Run] Failed to process for buffer pool allocator.");
+  GE_TIMESTAMP_EVENT_END(BufferPoolMemoryPass, "BufferPoolMemoryPass::Run.");
+
+  const auto &engine_parallel_option = ParallelOptionParser::Instance().GetEngineParallelOption();
+  if ((!engine_parallel_option.is_enabled) && (!MdatGraphOptimizePlugin().IsEnableMdeTopoSort(compute_graph))) {
+    // Handle parallel group .
+    GE_TIMESTAMP_START(ParallelGroup);
+    ParallelGroupPass parallel_group_pass;
+    GE_CHK_STATUS_RET(parallel_group_pass.Run(compute_graph), "[Handle][ParallelGroup] failed.");
+    GE_TIMESTAMP_EVENT_END(ParallelGroup, "ParallelGroupPass::Run.");
+  }
+
+  ChangeConstTypeWhenTraining(compute_graph);
+
+  ConcatNotaskPass concat_notask_pass;
+  GE_ASSERT_SUCCESS(concat_notask_pass.Run(compute_graph), "[Call][Run] concat notask failed");
+  GELOGI("End optimize after merge sub graph.");
+  return SUCCESS;
+}
+
+Status GraphManager::MemConflictProc(ge::ComputeGraphPtr &compute_graph) {
+  GE_TIMESTAMP_START(HandleMemoryRWConflict);
+  // After while sub graph handle, mark all node rw type
+  auto result = GetCompilerStages(compute_graph->GetGraphID()).optimizer.HandleMemoryRWConflict(compute_graph);
+  if (result != SUCCESS) {
+    GELOGW(
+        "Mark node rw type failed. It will take some effect on memory_assign_conflicts handling."
+        "Please pay attention to it.");
+  }
+  GE_TIMESTAMP_EVENT_END(HandleMemoryRWConflict, "HandleMemoryRWConflict");
+
+  GE_DUMP(compute_graph, "BeforeHandleMemoryLayoutConflict");
+  GE_TIMESTAMP_START(HandleMemLayoutConflict);
+  GE_CHK_STATUS_RET(GetCompilerStages(compute_graph->GetGraphID()).optimizer.HandleMemoryLayoutConflict(compute_graph),
+                    "[Call][Run] memory layout conflict proc failed.");
+  GE_TIMESTAMP_EVENT_END(HandleMemLayoutConflict, "MemLayoutConflictOptimizer::Run.");
+
+  PassManager last_passes;
+  // SetFftsPlusAttrPass is to-be-deleted
+  GE_CHK_STATUS_RET(last_passes.AddPass("OptimizeStage2::SetFftsPlusAttrPass", new (std::nothrow) SetFftsPlusAttrPass));
+  GE_RUN_PERF(SetFftsPlusAttrPass, last_passes.Run, compute_graph);
+  return SUCCESS;
+}
+
+void GraphManager::ChangeConstTypeWhenTraining(const ComputeGraphPtr &compute_graph) const {
+  // The constant for train is CONSTANTOP, and is CONSTANT for inference. They will be unified in future.
+  GE_RT_VOID_CHECK_NOTNULL(compute_graph);
+  if (options_.train_graph_flag) {
+    for (NodePtr &n : compute_graph->GetAllNodes()) {
+      GE_RT_VOID_CHECK_NOTNULL(n);
+      auto op_desc = n->GetOpDesc();
+      GE_RT_VOID_CHECK_NOTNULL(op_desc);
+      // This can ensure that n is not a null pointer
+      if (op_desc->GetType() == CONSTANT) {
+        ge::OpDescUtilsEx::SetType(op_desc, CONSTANTOP);
+      }
+    }
+  }
+}
+
+Status GraphManager::ProcessSubGraphWithMultiThreads(GraphManager *graph_manager, GraphId root_graph_id,
+                                                     const SubGraphInfoPtr &sub_graph_info_ptr,
+                                                     const std::string &root_graph_name,
+                                                     uint64_t session_id,
+                                                     const struct error_message::Context &error_context,
+                                                     const GEThreadLocalContext &ge_context) {
+  GE_CHECK_NOTNULL(graph_manager, ", Param of graph_manager is null");
+  GE_CHECK_NOTNULL(sub_graph_info_ptr, ", Param of sub_graph_info is null");
+  ErrorManager::GetInstance().SetErrorContext(error_context);
+  GetContext().SetSessionId(session_id);
+  GetThreadLocalContext() = ge_context;
+
+  {
+    graph_manager->UpdateLocalOmgContext(root_graph_id);
+    ComputeGraphPtr compute_graph_tmp = sub_graph_info_ptr->GetSubGraph();
+    GE_CHECK_NOTNULL(compute_graph_tmp);
+    const std::string &engine_name = sub_graph_info_ptr->GetEngineName();
+    GELOGD("ProcessSubGraphWithMultiThreads start, graph name is %s, engine_name is %s, thread id is %lu",
+           compute_graph_tmp->GetName().c_str(), engine_name.c_str(), pthread_self());
+    GE_DUMP(compute_graph_tmp, engine_name + "_OptimizeSubGraphBefore");
+    if (!AttrUtils::SetInt(*compute_graph_tmp, ATTR_NAME_ROOT_GRAPH_ID, root_graph_id)) {
+      REPORT_CALL_ERROR("E19999", "Set Attr:%s to graph:%u failed", ATTR_NAME_ROOT_GRAPH_ID.c_str(),
+                        compute_graph_tmp->GetGraphID());
+      GELOGE(FAILED, "[Set][Attr] %s to graph:%u failed", ATTR_NAME_ROOT_GRAPH_ID.c_str(),
+             compute_graph_tmp->GetGraphID());
+      return FAILED;
+    }
+    if (!AttrUtils::SetStr(*compute_graph_tmp, ATTR_NAME_ROOT_GRAPH_NAME, root_graph_name)) {
+      REPORT_CALL_ERROR("E19999", "Set Attr:%s to graph:%u failed", ATTR_NAME_ROOT_GRAPH_NAME.c_str(),
+                        compute_graph_tmp->GetGraphID());
+      GELOGE(FAILED, "[Set][Attr] %s to graph:%u failed", ATTR_NAME_ROOT_GRAPH_NAME.c_str(),
+             compute_graph_tmp->GetGraphID());
+      return FAILED;
+    }
+    compute_graph_tmp->SetSessionID(session_id);
+    GE_TIMESTAMP_START(EngineOptimizeSubGraph);
+    Status ret = graph_manager->GetCompilerStages(root_graph_id).optimizer.OptimizeSubGraph(compute_graph_tmp,
+                                                                                            engine_name);
+    GE_TIMESTAMP_END(EngineOptimizeSubGraph, engine_name.c_str());
+    if (ret != SUCCESS) {
+      GELOGE(ret, "[Optimize][SubGraph] Failed, engine:%s, graph:%s",
+             engine_name.c_str(), compute_graph_tmp->GetName().c_str());
+      return ret;
+    }
+    GELOGD("SubGraph optimize success %s", engine_name.c_str());
+    GE_DUMP(compute_graph_tmp, engine_name + "_OptimizeSubGraphAfter");
+    sub_graph_info_ptr->SetSubGraph(compute_graph_tmp);
+    GELOGD("ProcessSubGraphWithMultiThreads end, graph name is %s, engine_name is %s, thread id is %lu",
+           compute_graph_tmp->GetName().c_str(), engine_name.c_str(), pthread_self());
+  }
+
+  return SUCCESS;
+}
+
+// run graph async on session
+Status GraphManager::RunGraphAsync(const GraphId &graph_id, const std::vector<ge::Tensor> &inputs,
+                                   uint64_t session_id, RunAsyncCallback callback) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelExecute, error_message::kModelExecute);
+  GELOGI("[GraphManager] Start to run graph async, graph_id=%u, inputsSize=%zu.", graph_id, inputs.size());
+
+  GraphNodePtr graph_node = nullptr;
+  GE_CHK_BOOL_RET_STATUS(GetGraphNode(graph_id, graph_node) == SUCCESS, FAILED,
+                         "[Run][Graph]graph not exist, graph_id:%u", graph_id);
+
+  std::shared_ptr<RunArgs> args;
+  GE_MAKE_SHARED(args = std::make_shared<RunArgs>(), return FAILED);
+  args->graph_node = graph_node;
+  args->graph_id = graph_id;
+  args->session_id = session_id;
+  args->error_context = ErrorManager::GetInstance().GetErrorManagerContext();
+  args->input_tensor = inputs;
+  args->context = GetThreadLocalContext();
+  args->callback = callback;
+  const bool ret = prerun_args_q_.Push(args);
+  GE_CHK_BOOL_RET_STATUS(ret, FAILED, "[Call][Push] failed, graph_id:%u.", graph_id);
+
+  GELOGI("[GraphManager] run graph async submit success, graph_id=%u.", graph_id);
+  return SUCCESS;
+}
+
+Status GraphManager::CheckIncreBuildAndPreRun(const std::shared_ptr<RunArgs> &args,
+                                              GraphNodePtr &graph_node) {
+  GE_CHECK_NOTNULL(graph_node);
+  if (!IsGraphNeedBuild(graph_node)) {
+    return SUCCESS;
+  }
+  if (graph_node->GetBuildFlag()) {
+    ReturnError(args->callback, PARAM_INVALID,
+                "[Check][Param] The graph " + std::to_string(graph_node->GetGraphId()) +
+                " need to re-build, you should remove it"
+                " from GE first, then AddGraph again and rebuild it.");
+    return PARAM_INVALID;
+  }
+  // check need incre build.
+  std::vector<GeTensor> ge_inputs;
+  ge_inputs.reserve(args->input_tensor.size());
+  for (const auto &item: args->input_tensor) {
+    ge_inputs.emplace_back(TensorAdapter::AsGeTensor(item));
+  }
+  FlowModelPtr flow_model = nullptr;
+  Status ret = PreRun(graph_node, ge_inputs, flow_model, args->session_id);
+  // release rts generate context
+  RtContextUtil::GetInstance().DestroyRtContexts(args->session_id, graph_node->GetGraphId());
+  if (ret != SUCCESS) {
+    ReturnError(args->callback, ret, "[Call][PreRun] Failed.");
+    return ret;
+  }
+
+  graph_node->SetBuildFlag(true);
+  graph_rebuild_state_ctrl_.SetGraphBuildEnd(graph_node->GetGraphId());
+  return SUCCESS;
+}
+
+void GraphManager::PreRunThread() {
+  if (prctl(PR_SET_NAME, ("GE_PreRun")) != 0) {
+    GELOGW("Set thread name failed.");
+  }
+
+  std::shared_ptr<RunArgs> args;
+  while (thread_run_flag_) {
+    if (!prerun_args_q_.Pop(args)) {
+      continue;
+    }
+    const auto graph_id = args->graph_id;
+    GraphNodePtr graph_node = args->graph_node;
+
+    GELOGI("[PreRunThread] run graph async start, graph_id:%u.", graph_id);
+    ErrorManager::GetInstance().SetErrorContext(args->error_context);
+    ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+    GetContext().SetSessionId(args->session_id);
+
+    // more than one graph owns same graph_id
+    uint32_t count = 0;
+    if (GetGraphCount(graph_id, count) != SUCCESS) {
+      ReturnError(args->callback, INTERNAL_ERROR,
+                  "[Get][GraphCount] failed, graph_id=" + std::to_string(graph_id));
+      GELOGE(INTERNAL_ERROR, "[Get][GraphCount] failed, graph id:%u.", graph_id);
+      return;
+    }
+    // Avoid repeatively prerun for graphs owns same graph_id in online inference concurrency
+    if (count > 1 && graph_node->GetBuildFlag()) {
+      GELOGD("Avoid repeatively prerun, graph_id:%u.", graph_id);
+      // In online inference concurrency senario, graph_node is allowed to be locked for 'count' times
+      graph_node->SetSemSize(count);
+      graph_node->Lock();
+      PushRunArgs(args);
+      GELOGI("[PreRunThread] Loop end. Start to run with cached build model.");
+      continue;
+    }
+
+    GetThreadLocalContext() = args->context;
+    UpdateLocalOmgContext(graph_id);
+    // Cannot be put ahead of the repeatively prerun judgement
+    graph_node->Lock();
+
+    if (graph_node->GetRunFlag()) {
+      ReturnError(args->callback, GE_GRAPH_ALREADY_RUNNING,
+                  "[Check][Param] graph already running, graph id=" + std::to_string(graph_id));
+      graph_node->Unlock();
+      return;
+    }
+
+    if (graph_node->GetCompiledFlag()) {
+      ReturnError(args->callback, GE_GRAPH_UNSUPPORTED,
+                  "[Check][Compiled] Incompatible with API CompileGraph, graph_id=" +
+                  std::to_string(graph_id));
+      graph_node->Unlock();
+      return;
+    }
+    // set graph's run flag
+    graph_node->SetRunFlag(true);
+
+    if (graph_node->GetGraph() == nullptr) {
+      ReturnError(args->callback, GE_GRAPH_GRAPH_NODE_NULL,
+                  "[Get][Graph] from graph_node is nullptr");
+      graph_node->Unlock();
+      return;
+    }
+    ComputeGraphPtr compute_graph_tmp = GraphUtilsEx::GetComputeGraph(*(graph_node->GetGraph()));
+    if (compute_graph_tmp == nullptr) {
+      ReturnError(args->callback, GE_GRAPH_GRAPH_NODE_NULL,
+                  "[Get][ComputeGraph] compute_graph_tmp is NULL.");
+      graph_node->Unlock();
+      return;
+    }
+
+    if (options_.local_fmk_op_flag) {
+      GetCompilerStages(graph_node->GetGraphId()).optimizer.TranFrameOp(compute_graph_tmp);
+    }
+
+    // it will not execute graph preprocess, optimize, parition, build if the graph has built successful.
+    FlowModelPtr flow_model = nullptr;
+
+    Status ret = CheckIncreBuildAndPreRun(args, graph_node);
+    if (ret != SUCCESS) {
+      graph_node->SetRunFlag(false);
+      if (!ge::Analyzer::GetInstance()->IsEnableNetAnalyzeDebug()) {
+        GELOGE(ret, "[Check][IncreBuildAndPreRun] Failed, thread exit..");
+        graph_node->Unlock();
+        return;
+      } else {
+        GELOGE(ret, "[Check][IncreBuildAndPreRun] Failed, keep geop continue!");
+        graph_node->Unlock();
+        continue;
+      }
+    }
+
+    args->context = GetThreadLocalContext();
+    PushRunArgs(args);
+    GELOGI("[PreRunThread] Loop end.");
+  }
+}
+
+void GraphManager::PushRunArgs(const std::shared_ptr<RunArgs> &args) const {
+  if (executor_ == nullptr) {
+    GELOGW("Just compile model, not support execute.");
+    return;
+  }
+
+  (void)executor_->PushRunArgs(args);
+}
+
+Status GraphManager::SetRunContext(const GraphNodePtr &graph_node) {
+  OmeContext ome_context;
+  auto &omg_batch_shapes = GetLocalOmgContext().batch_shapes;
+  if ((!GetLocalOmgContext().dynamic_dims.empty()) && (!omg_batch_shapes.empty())) {
+    std::vector<std::vector<int32_t>> ome_batch_shapes;
+    ome_batch_shapes.resize(omg_batch_shapes.size());
+    for (size_t i = 0UL; i < omg_batch_shapes.size(); i++) {
+      std::for_each(omg_batch_shapes[i].begin(), omg_batch_shapes[i].end(),
+          [&ome_batch_shapes, i] (int64_t value) {
+            ome_batch_shapes[i].emplace_back(static_cast<int32_t>(value));
+          });
+    }
+    ome_context.dynamic_shape_dims = ome_batch_shapes;
+  }
+  ome_context.dynamic_node_type = GetLocalOmgContext().dynamic_node_type;
+  ome_context.user_input_dims = GetLocalOmgContext().user_input_dims;
+
+  ome_context.data_nodes = GetLocalOmgContext().data_nodes;
+  ome_context.getnext_nosink_nodes = GetLocalOmgContext().getnext_nosink_nodes;
+  ome_context.is_subgraph_multi_batch = GetLocalOmgContext().is_subgraph_multi_batch;
+
+  GE_CHECK_NOTNULL(graph_node);
+  graph_node->SetOmeContext(ome_context);
+  return SUCCESS;
+}
+
+void GraphManager::StopQueue() {
+  thread_run_flag_.store(false);
+  prerun_args_q_.Stop();
+}
+
+void GraphManager::ReturnError(RunAsyncCallback callback, Status ret, const std::string &log) {
+  GELOGE(ret, "%s.", log.c_str());
+  std::vector<ge::Tensor> outputs;
+  if (callback != nullptr) {
+    callback(ret, outputs);
+  }
+  StopQueue();
+}
+
+bool GraphManager::IsGraphNeedRebuild(uint32_t graph_id) {
+  // find graph
+  GraphNodePtr graph_node = nullptr;
+  Status ret = GetGraphNode(graph_id, graph_node);
+  if (ret != SUCCESS) {
+    REPORT_INNER_ERROR("E19999", "Graph:%u not exist in graph_map, check invalid", graph_id);
+    GELOGE(ret, "[Get][GraphNode] failed, graph not exist, graph_id:%u.", graph_id);
+    return true;
+  }
+
+  if (graph_node == nullptr) {
+    REPORT_INNER_ERROR("E19999", "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
+    GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] graph node is NULL, graph_id:%u.", graph_id);
+    return true;
+  }
+
+  return IsGraphNeedBuild(graph_node);
+}
+
+bool GraphManager::IsGraphNeedBuild(const GraphNodePtr &graph_node) const {
+  return !graph_node->GetBuildFlag() || graph_rebuild_state_ctrl_.IsGraphNeedRebuild(graph_node->GetGraphId());
+}
+const std::map<std::string, std::string> *GraphManager::GetGraphOptions(uint32_t graph_id) {
+  GraphNodePtr graph_node = nullptr;
+  Status ret = GetGraphNode(graph_id, graph_node);
+  if (ret != SUCCESS) {
+    REPORT_INNER_ERROR("E19999", "Graph:%u not exist in graph_map, check invalid", graph_id);
+    GELOGE(ret, "[Get][GraphNode] failed, graph not exist, graph_id:%u.", graph_id);
+    return nullptr;
+  }
+
+  if (!graph_node) {
+    REPORT_INNER_ERROR("E19999", "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
+    GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] graph node is NULL, graph_id:%u.", graph_id);
+    return nullptr;
+  }
+  return &(graph_node->GetOptions());
+}
+
+void GraphManager::SetOptionsRunGraphFlag(bool run_graph_flag) { options_.run_graph_flag = run_graph_flag; }
+
+bool GraphManager::GetOptionsRunGraphFlag() const {
+  return options_.run_graph_flag;
+}
+
+Status GraphManager::OptimizeSubgraph(const GraphNodePtr &graph_node, ComputeGraphPtr &compute_graph,
+                                      uint64_t session_id) {
+  GE_CHECK_NOTNULL(graph_node);
+  GE_CHECK_NOTNULL(compute_graph);
+  // graph partition
+  // Stage partition, only for root graph
+  GE_DUMP(compute_graph, "BeforeStagePartition");
+  GE_TIMESTAMP_START(StagePartition);
+  TraceOwnerGuard guard("GE", "StagePartitioner", compute_graph->GetName());
+  StagePartitioner stage_partitioner(compute_graph);
+  auto ret = stage_partitioner.Partition();
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Call][Partition] for Graph:%s by stage Failed", compute_graph->GetName().c_str());
+    return ret;
+  }
+  GE_TIMESTAMP_EVENT_END(StagePartition, "OptimizeSubgraph::StagePartition");
+  GE_DUMP(compute_graph, "AfterStagePartition");
+
+  // all sub graph list of root graph and sub graph
+  GE_TIMESTAMP_START(EnginePlacer1);
+  TraceOwnerGuard guard2("GE", "DynamicShapePartitioner", compute_graph->GetName());
+  auto &engine_placer = GetCompilerStages(graph_node->GetGraphId()).partitioner.GetEnginePlacer();
+  engine_placer.SetComputeGraph(compute_graph);
+  if (engine_placer.Run(false) != SUCCESS) {
+    GELOGE(FAILED, "[Call][Run] Engine placer run failed, graph:%s.", compute_graph->GetName().c_str());
+    return FAILED;
+  }
+  GE_TIMESTAMP_EVENT_END(EnginePlacer1, "OptimizeSubgraph::EnginePlacer1");
+  GE_DUMP(compute_graph, "AfterEnginePlacer");
+
+  // ffts+场景采用优先merge静态子图的策略
+  GE_TIMESTAMP_START(GraphPartitionDynamicShape);
+  bool ffts_flag = OpsKernelManager::GetInstance().GetEnableFftsFlag();
+  DynamicShapePartitioner dynamic_shape_partitioner(compute_graph, ffts_flag);
+  ret = dynamic_shape_partitioner.Partition();
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Call][Partition] for Graph:%s by dynamic shape Failed", compute_graph->GetName().c_str());
+    return ret;
+  }
+  GE_TIMESTAMP_EVENT_END(GraphPartitionDynamicShape, "OptimizeSubgraph::GraphPartitionDynamicShape");
+  GE_TIMESTAMP_START(EnginePlacer2);
+  if (engine_placer.ReAssignEngine() != SUCCESS) {
+    GELOGE(FAILED, "[Call][Run] Engine placer reassign failed, graph:%s.", compute_graph->GetName().c_str());
+    return FAILED;
+  }
+  GE_TIMESTAMP_EVENT_END(EnginePlacer2, "OptimizeSubgraph::EnginePlacer2");
+  GE_DUMP(compute_graph, "AfterDynamicShapePartition");
+
+  GE_TIMESTAMP_START(SubgraphPartitionAndOptimization_CompositeEngine);
+  TraceOwnerGuard guard3("GE", "SubgraphPartitionAndOptimization_CompositeEngine", compute_graph->GetName());
+  ret = SubgraphPartitionAndOptimization(graph_node, compute_graph, session_id,
+                                         EnginePartitioner::kCompositeEnginePartitioning);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[SubgraphPartitionAndOptimization][CompositeEngine] for graph:%s failed",
+           compute_graph->GetName().c_str());
+    return ret;
+  }
+  GE_TIMESTAMP_EVENT_END(SubgraphPartitionAndOptimization_CompositeEngine,
+                         "OptimizeSubgraph::SubgraphPartitionAndOptimization::CompositeEngine");
+  GE_DUMP(compute_graph, "MergedComputeGraphAfterCompositeEnginePartition");
+
+  GE_TIMESTAMP_START(SubgraphPartitionAndOptimization_AtomicEngine);
+  TraceOwnerGuard guard4("GE", "SubgraphPartitionAndOptimization_AtomicEngine", compute_graph->GetName());
+  ret = SubgraphPartitionAndOptimization(graph_node, compute_graph, session_id,
+                                         EnginePartitioner::kAtomicEnginePartitioning);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[SubgraphPartitionAndOptimization][AtomicEngine] for graph:%s failed",
+           compute_graph->GetName().c_str());
+    return ret;
+  }
+  GE_TIMESTAMP_EVENT_END(SubgraphPartitionAndOptimization_AtomicEngine,
+                         "OptimizeSubgraph::SubgraphPartitionAndOptimization::AtomicEngine");
+  GE_DUMP(compute_graph, "MergedComputeGraphAfterAtomicEnginePartition");
+
+  return SUCCESS;
+}
+
+Status GraphManager::SubgraphPartitionAndOptimization(const GraphNodePtr &graph_node, ComputeGraphPtr &compute_graph,
+                                                      uint64_t session_id, EnginePartitioner::Mode mode) {
+  GE_CHECK_NOTNULL(graph_node);
+  GE_CHECK_NOTNULL(compute_graph);
+  bool is_single_op = false;
+  (void)ge::AttrUtils::GetBool(compute_graph, ATTR_SINGLE_OP_SCENE, is_single_op);
+  const bool is_use_composite_engine = (mode == EnginePartitioner::kCompositeEnginePartitioning) &&
+      (OpsKernelManager::GetInstance().GetCompositeEngines().empty() || is_single_op);
+  if (is_use_composite_engine) {
+    GELOGI("No composite engine registers or single-op use ffts plus[flag:%d], "
+           "ignore subgraph partition and optimization for composite engine", is_single_op);
+    return SUCCESS;
+  }
+
+  GE_TIMESTAMP_START(GraphPartition);
+  TraceOwnerGuard guard("GE", "EnginePartitioner", compute_graph->GetName());
+  EnginePartitioner &partitioner = GetCompilerStages(graph_node->GetGraphId()).partitioner;
+  Status ret = partitioner.Partition(compute_graph, mode);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Call][Partition] for Graph:%s Failed", compute_graph->GetName().c_str());
+    return ret;
+  }
+  GE_TIMESTAMP_EVENT_END(GraphPartition, "OptimizeSubgraph::Partition1");
+
+  auto &optimizer = GetCompilerStages(compute_graph->GetGraphID()).optimizer;
+  GE_TIMESTAMP_START(SetSubgraphPreProc);
+  GE_ASSERT_SUCCESS(optimizer.OptimizeSubgraphPreProc(*compute_graph),
+                    "[Set][SubgraphPreProc] failed for graph:%s, session_id:%lu",
+                    compute_graph->GetName().c_str(), session_id);
+  GE_TIMESTAMP_EVENT_END(SetSubgraphPreProc, "OptimizeSubgraph::SetSubgraphPreProc");
+  GE_DUMP(compute_graph, "OptimizeSubgraphPreProc");
+
+  GE_TIMESTAMP_START(SetSubgraph);
+  TraceOwnerGuard guard1("GE", "SetSubgraph", compute_graph->GetName());
+  ret = SetSubgraph(session_id, compute_graph, partitioner);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Set][Subgraph] failed for graph:%s, session_id:%lu", compute_graph->GetName().c_str(), session_id);
+    return ret;
+  }
+  GE_TIMESTAMP_EVENT_END(SetSubgraph, "OptimizeSubgraph::SetSubGraph");
+
+  GE_TIMESTAMP_START(SetSubgraphPostProc);
+  GE_ASSERT_SUCCESS(optimizer.OptimizeSubgraphPostProc(*compute_graph),
+                    "[Set][SubgraphPostProc] failed for graph:%s, session_id:%lu",
+                    compute_graph->GetName().c_str(), session_id);
+  GE_TIMESTAMP_EVENT_END(SetSubgraphPostProc, "OptimizeSubgraph::SetSubgraphPostProc");
+  GE_DUMP(compute_graph, "OptimizeSubgraphPostProc");
+
+  if (mode == EnginePartitioner::kAtomicEnginePartitioning) {
+    std::set<std::string> build_steps = {BUILD_STEP_BEFORE_UB_MATCH, BUILD_STEP_AFTER_BUILDER,
+                                         BUILD_STEP_AFTER_BUILDER_SUB};
+    if ((GetBuildMode(graph_node) == BUILD_MODE_TUNING) && (build_steps.count(GetBuildStep(graph_node)) > 0)) {
+      GE_TIMESTAMP_START(ConvertGraphToFile);
+      std::string tuning_path;
+      (void) GetContext().GetOption(TUNING_PATH, tuning_path);
+      ret = ConvertGraphToFile(compute_graph, partitioner, tuning_path,
+                               (GetBuildStep(graph_node) == BUILD_STEP_AFTER_BUILDER));
+      if (ret != SUCCESS) {
+        GELOGE(ret, "[Convert][Graph] [%s] to file failed", compute_graph->GetName().c_str());
+        return ret;
+      }
+      GE_TIMESTAMP_EVENT_END(ConvertGraphToFile, "OptimizeSubgraph::ConvertGraphToFile");
+      return SUCCESS;
+    }
+  }
+  ComputeGraphPtr merged_compute_graph = nullptr;
+  GE_TIMESTAMP_START(MergeSubgraph);
+  TraceOwnerGuard guard2("GE", "MergeSubGraph", compute_graph->GetName());
+  ret = MergeSubGraph(merged_compute_graph, compute_graph, graph_node->GetGraphId(), mode);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Merge][SubGraph] Failed, graph:%s(id:%u)",
+           compute_graph->GetName().c_str(), graph_node->GetGraphId());
+    return ret;
+  }
+  GE_CHECK_NOTNULL(merged_compute_graph);
+  merged_compute_graph->SetSessionID(session_id);
+  merged_compute_graph->SetGraphID(graph_node->GetGraphId());
+  merged_compute_graph->SetNeedIteration(compute_graph->GetNeedIteration());
+  for (auto &sub_graph : merged_compute_graph->GetAllSubgraphs()) {
+    GE_CHECK_NOTNULL(sub_graph);
+    sub_graph->SetSessionID(session_id);
+    sub_graph->SetGraphID(graph_node->GetGraphId());
+  }
+
+  GE_TIMESTAMP_EVENT_END(MergeSubgraph, "OptimizeSubgraph::MergeSubGraph");
+  GE_DUMP(merged_compute_graph, "mergedComputeGraph");
+  compute_graph = merged_compute_graph;
+  GELOGD("graph [%s] merge finished.", compute_graph->GetName().c_str());
+  return SUCCESS;
+}
+
+Status GraphManager::ConvertGraphToFile(ComputeGraphPtr &compute_graph,
+                                        EnginePartitioner &partitioner,
+                                        std::string path,
+                                        bool exe_flag) const {
+  GE_CHECK_NOTNULL(compute_graph);
+  GELOGI("compute_graph [%s] path [%s] Enter ConvertGraphToFile.", compute_graph->GetName().c_str(), path.c_str());
+  std::vector<ComputeGraphPtr> non_tuning_subgraphs;
+  auto input_node_sub_graph_map = partitioner.graph_2_input_subgraph_;
+  auto iter = input_node_sub_graph_map.find(compute_graph);
+  if (iter != input_node_sub_graph_map.end()) {
+    GE_CHECK_NOTNULL(iter->second);
+    non_tuning_subgraphs.push_back(iter->second->GetSubGraph());
+  }
+  auto sub_graph_map = partitioner.GetSubGraphMap();
+  const auto &subgraph_infos = sub_graph_map[compute_graph];
+  std::vector<ComputeGraphPtr> tuning_subgraphs;
+  for (const auto &sub_graph_info_ptr: subgraph_infos) {
+    GE_CHECK_NOTNULL(sub_graph_info_ptr);
+    ComputeGraphPtr sub_graph_tmp = sub_graph_info_ptr->GetSubGraph();
+    // need to tuning
+    if (sub_graph_info_ptr->GetEngineName() == kVectorEngine || sub_graph_info_ptr->GetEngineName() == kAIcoreEngine) {
+      tuning_subgraphs.push_back(sub_graph_tmp);
+    } else {
+      non_tuning_subgraphs.push_back(sub_graph_tmp);
+    }
+  }
+  // for function graphs to tune
+  for (auto &function_graph : compute_graph->GetAllSubgraphs()) {
+    auto subgraph_list = sub_graph_map[function_graph];
+    auto it = input_node_sub_graph_map.find(function_graph);
+    if (it != input_node_sub_graph_map.end()) {
+      GE_CHECK_NOTNULL(it->second);
+      non_tuning_subgraphs.push_back(it->second->GetSubGraph());
+    }
+
+    for (const auto &sub_graph_info_ptr : subgraph_list) {
+      GE_CHECK_NOTNULL(sub_graph_info_ptr);
+      ComputeGraphPtr sub_graph_tmp = sub_graph_info_ptr->GetSubGraph();
+      // need to tuning
+      if (sub_graph_info_ptr->GetEngineName() == kVectorEngine ||
+          sub_graph_info_ptr->GetEngineName() == kAIcoreEngine) {
+        tuning_subgraphs.push_back(sub_graph_tmp);
+      } else {
+        non_tuning_subgraphs.push_back(sub_graph_tmp);
+      }
+    }
+  }
+  return TuningUtils::ConvertGraphToFile(tuning_subgraphs, non_tuning_subgraphs, exe_flag, path);
+}
+
+Status GraphManager::ComputeHashForConstNodes(const ComputeGraphPtr &compute_graph) {
+  ThreadPool thread_pool(kDefaultThreadNum);
+  std::vector<std::future<Status>> fut_rets;
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    if (!NodeUtils::IsConst(*node)) {
+      continue;
+    }
+    const auto &weights = OpDescUtils::MutableWeights(node);
+    if (weights.empty() || weights[0]->GetTensorDesc().GetShape().IsEmptyTensor()) {
+      GELOGW("Node:%s weight is null or empty tensor", node->GetName().c_str());
+      continue;
+    }
+    const auto &weight = weights[0];
+    auto fut = thread_pool.commit([node, weight]() -> Status {
+      const auto &data = weight->GetData().GetData();
+      const auto size = weight->GetData().GetSize();
+      unsigned char sha256[SHA256_DIGEST_LENGTH];
+      (void)SHA256(PtrToPtr<uint8_t, unsigned char>(data), size, sha256);
+      std::stringstream ss;
+      for (const auto item : sha256) {
+        ss << std::hex << static_cast<int32_t>(item);
+      }
+      GE_ASSERT_TRUE(AttrUtils::SetStr(node->GetOpDesc(), ATTR_NAME_WEIGHT_SHA256, ss.str()),
+                     "Failed to set _value_sha256 for const node:%s", node->GetName().c_str());
+      return SUCCESS;
+    });
+    fut_rets.emplace_back(std::move(fut));
+  }
+  for (auto &fut : fut_rets) {
+    GE_CHK_STATUS_RET(fut.get(), "Failed to set compute hash for const nodes");
+  }
+  return SUCCESS;
+}
+
+Status GraphManager::Build(const GraphNodePtr &graph_node, ComputeGraphPtr &compute_graph,
+                           GeRootModelPtr &ge_root_model, uint64_t session_id) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  GE_CHECK_NOTNULL(graph_node);
+  GE_CHECK_NOTNULL(compute_graph);
+
+  std::string external_weight = std::to_string(0);
+  (void)GetContext().GetOption(EXTERNAL_WEIGHT, external_weight);
+  GELOGI("Get option value success, %s = %s", EXTERNAL_WEIGHT.c_str(), external_weight.c_str());
+  if (external_weight == "1") {
+    std::string pne_id = PNE_ID_NPU;
+    (void) AttrUtils::GetStr(compute_graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, pne_id);
+    if (pne_id == PNE_ID_NPU) {
+      GE_TIMESTAMP_START(ComputeHashForConstNodes);
+      GE_CHK_STATUS_RET(ComputeHashForConstNodes(compute_graph), "Failed to compute hash for const nodes");
+      GE_TIMESTAMP_EVENT_END(ComputeHashForConstNodes, "GraphManager::ComputeHashForConstNodes");
+      GE_TIMESTAMP_START(ConvertConstToFileConst);
+      GE_CHK_STATUS_RET(FileConstantUtils::ConvertConstToFileConst(compute_graph),
+                        "Failed to convert const to fileconstant.");
+      GE_TIMESTAMP_EVENT_END(ConvertConstToFileConst, "FileConstantUtils::ConvertConstToFileConst");
+    }
+  }
+
+  // build
+  if ((!flow_model_builder_.IsFlowGraph()) && (compute_graph != nullptr)) {
+    std::string graph_name = compute_graph->GetName();
+    graph_name.append("_");
+    graph_name.append(std::to_string(graph_node->GetGraphId()));
+    compute_graph->SetName(graph_name);
+  }
+
+  // After recover, the node and the IR definition will not be changed
+  GE_TIMESTAMP_START(RecoverIrDefinitionAndModifyAippData);
+  GE_CHK_STATUS_RET(RecoverIrDefinitionAndModifyAippData(compute_graph));
+  GE_TIMESTAMP_EVENT_END(RecoverIrDefinitionAndModifyAippData, "GraphManager::RecoverIrDefinitionAndModifyAippData");
+
+  auto ret = GetCompilerStages(graph_node->GetGraphId()).builder.Build(compute_graph, ge_root_model, session_id);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Call][Build] failed, session_id:%lu.", session_id);
+    return ret;
+  }
+
+  bool is_always_dump = false;
+  if (!DumpManager::GetInstance().GetDumpProperties(session_id).GetDumpPath().empty()) {
+    is_always_dump = true;
+  }
+
+  GraphUtils::DumpGEGraph(compute_graph, "Build", is_always_dump);
+  GraphUtils::DumpGEGraphToOnnx(*compute_graph, "Build");
+  return SetRunContext(graph_node);
+}
+
+Status GraphManager::GenCheckPointGraph(const std::map<std::string, GeTensorDesc> &all_variables,
+                                        Graph &graph) const {
+  ge::ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>(kCheckPointGraph);
+  GE_CHECK_NOTNULL(compute_graph);
+  OpDescPtr save_desc = MakeShared<ge::OpDesc>(compute_graph->GetName() + "_" + kSave, kSave);
+  GE_CHECK_NOTNULL(save_desc);
+  uint32_t save_index = 0;
+  for (auto iter = all_variables.begin(); iter != all_variables.end(); ++iter) {
+    GE_CHK_GRAPH_STATUS_RET(save_desc->AddInputDesc(save_index, iter->second));
+    save_index++;
+  }
+  NodePtr save_node = compute_graph->AddNode(save_desc);
+
+  uint32_t index = 0;
+  for (auto iter = all_variables.begin(); iter != all_variables.end(); ++iter) {
+    OpDescPtr var_desc = MakeShared<ge::OpDesc>(iter->first, VARIABLE);
+    GE_CHECK_NOTNULL(var_desc);
+    if (!AttrUtils::SetBool(var_desc, kCheckPointForGetVar, true)) {
+      GELOGW("Set check point graph attr failed.");
+    }
+    GE_CHK_GRAPH_STATUS_RET(var_desc->AddOutputDesc(iter->second));
+    NodePtr var_node = compute_graph->AddNode(var_desc);
+    GE_CHK_STATUS(GraphUtils::AddEdge(var_node->GetOutDataAnchor(0), save_node->GetInDataAnchor(index)),
+                  "[Add][Edge][%s->%s] fail.", var_node->GetName().c_str(), save_node->GetName().c_str());
+    index++;
+  }
+  compute_graph->Dump();
+  graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  return SUCCESS;
+}
+
+Status GraphManager::SaveVariables(const Graph &graph, const std::vector<std::string> &var_names,
+                                   const std::vector<Tensor> &outputs, std::vector<Tensor> &var_values) const {
+  std::map<std::string, Tensor> var_results;
+  GE_CHK_STATUS_RET(SaveCheckPointResult(graph, outputs, var_results), "[Save][CheckPointResult] failed.");
+  if (!var_names.empty()) {
+    for (const auto &var_name : var_names) {
+      if (var_results.count(var_name) == 0) {
+        REPORT_INNER_ERROR("E19999", "Fetch Var:%s result value fail", var_name.c_str());
+        GELOGE(FAILED, "[Check][Param] Fetch var[%s] value failed.", var_name.c_str());
+        return FAILED;
+      } else {
+        auto var_tensor = var_results[var_name].GetTensorDesc();
+        var_tensor.SetName(var_name.c_str());
+        var_results[var_name].SetTensorDesc(var_tensor);
+        var_values.emplace_back(var_results[var_name]);
+      }
+    }
+  } else {
+    for (auto iter = var_results.begin(); iter != var_results.end(); ++iter) {
+      std::string var_name = iter->first;
+      auto var_tensor = iter->second.GetTensorDesc();
+      var_tensor.SetName(var_name.c_str());
+      iter->second.SetTensorDesc(var_tensor);
+      var_values.emplace_back(iter->second);
+    }
+  }
+  return SUCCESS;
+}
+
+Status FindVarNodeFromNetoutputIn(NodePtr &peer_node) {
+  while (peer_node->GetType() != VARIABLE) {
+    if (peer_node->GetAllInDataAnchors().size() != 1) {
+      REPORT_INNER_ERROR("E19999", "peer node:%s(%s) of netoutput has more than 1 input in checkpoint Graph, "
+                         "check invalid", peer_node->GetName().c_str(), peer_node->GetType().c_str());
+      GELOGE(FAILED, "[Check][Param] node:%s has more than 1 input.", peer_node->GetName().c_str());
+      return FAILED;
+    }
+    auto peer_node_in_anchor = peer_node->GetAllInDataAnchors().at(0);
+    GE_CHECK_NOTNULL(peer_node_in_anchor);
+    auto peer_node_out_anchor = peer_node_in_anchor->GetPeerOutAnchor();
+    if (peer_node_out_anchor != nullptr) {
+      peer_node = peer_node_out_anchor->GetOwnerNode();
+      GE_CHECK_NOTNULL(peer_node);
+      if (peer_node->GetType() == VARIABLE) {
+        break;
+      }
+    }
+  }
+  return SUCCESS;
+}
+
+Status GraphManager::SaveCheckPointResult(const Graph &graph, const std::vector<Tensor> &outputs,
+                                          std::map<std::string, Tensor> &var_results) const {
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  GE_CHECK_NOTNULL(compute_graph);
+  NodePtr netoutput_node = nullptr;
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    GE_CHECK_NOTNULL(node);
+    if (node->GetType() == NETOUTPUT) {
+      netoutput_node = node;
+      break;
+    }
+  }
+  GE_CHECK_NOTNULL(netoutput_node);
+  for (const auto &in : netoutput_node->GetAllInDataAnchors()) {
+    GE_CHECK_NOTNULL(in);
+    auto out_anchor = in->GetPeerOutAnchor();
+    GE_CHECK_NOTNULL(out_anchor);
+    auto peer_node = out_anchor->GetOwnerNode();
+    GE_CHECK_NOTNULL(peer_node);
+    if (FindVarNodeFromNetoutputIn(peer_node) != SUCCESS) {
+      return FAILED;
+    }
+    if (peer_node->GetType() != VARIABLE) {
+      REPORT_INNER_ERROR("E19999", "peer node:%s(%s) of netoutput is not variable in checkpoint Graph, "
+                         "check invalid", peer_node->GetName().c_str(), peer_node->GetType().c_str());
+      GELOGE(FAILED, "[Check][Param] peer_node %s is not variable in checkpoint Graph.", peer_node->GetName().c_str());
+      return FAILED;
+    }
+    auto var_name = peer_node->GetName();
+    GELOGI("[GraphManager] SaveVariables, varName is %s.", var_name.c_str());
+    if (in->GetIdx() >= static_cast<int32_t>(outputs.size())) {
+      REPORT_INNER_ERROR("E19999", "In index:%u of netoutput is out of outputs.size:%zu range in checkpoint Graph, "
+                         "check invalid", in->GetIdx(), outputs.size());
+      GELOGE(FAILED, "[Check][Param] variable index[%d] out of range[%zu].", in->GetIdx(), outputs.size());
+      return FAILED;
+    }
+    var_results.emplace(var_name, outputs.at(in->GetIdx()));
+  }
+  return SUCCESS;
+}
+
+void GraphManager::AddLocalOmgContext(GraphId graph_id, const OmgContext &omg_context) {
+  std::lock_guard<std::mutex> lock(member_mutex_);
+  omg_contexts_.emplace(graph_id, omg_context);
+  SetLocalOmgContext(omg_contexts_[graph_id]);
+}
+
+void GraphManager::UpdateLocalOmgContext(GraphId graph_id) {
+  std::lock_guard<std::mutex> lock(member_mutex_);
+  auto iter = omg_contexts_.find(graph_id);
+  if (iter != omg_contexts_.end()) {
+    SetLocalOmgContext(iter->second);
+  } else {
+    GELOGW("OmgContext of graph %u is not found.", graph_id);
+  }
+}
+
+GraphManager::CompilerStages &GraphManager::GetCompilerStages(GraphId graph_id) {
+  std::lock_guard<std::mutex> lock(member_mutex_);
+  return compiler_stages_[graph_id];
+}
+
+void GraphManager::RemoveCompilerStages(GraphId graph_id) {
+  std::lock_guard<std::mutex> lock(member_mutex_);
+  (void)compiler_stages_.erase(graph_id);
+}
+
+void GraphManager::IncreaseGraphCount(GraphId graph_id) {
+  std::lock_guard<std::mutex> lock(graph_count_mutex_);
+  std::map<GraphId, uint32_t>::const_iterator it = graph_count_.find(graph_id);
+  if (it == graph_count_.cend()) {
+    (void)graph_count_.insert({graph_id, kInitGraphCount});
+  } else {
+    if (CheckUint32AddOverflow(graph_count_[graph_id], 1) == SUCCESS) {
+      ++graph_count_[graph_id];
+    }
+  }
+  GELOGD("After increaseGraphCount, graph count of id[%u] is %u.", graph_id, graph_count_[graph_id]);
+}
+
+void GraphManager::RemoveGraphCount(GraphId graph_id) {
+  std::lock_guard<std::mutex> lock(graph_count_mutex_);
+  const auto it = graph_count_.find(graph_id);
+  if (it == graph_count_.cend()) {
+    GELOGW("Graph of id: %u has not been added, count cannot be decreased", graph_id);
+  } else {
+    GELOGD("RemoveGraphCount success, graph count of id[%u] is %u", graph_id, graph_count_[graph_id]);
+    (void)graph_count_.erase(it);
+  }
+}
+
+void GraphManager::DecreaseGraphCount(GraphId graph_id) {
+  std::lock_guard<std::mutex> lock(graph_count_mutex_);
+  auto it = graph_count_.find(graph_id);
+  if (it == graph_count_.end()) {
+    GELOGW("Graph of id: %u has not been added, count cannot be decreased.", graph_id);
+  } else {
+    if (CheckUint32SubOverflow(it->second, 1) == SUCCESS) {
+      --it->second;
+    }
+    GELOGD("After DecreaseGraphCount, graph count of id[%u] is %u.", graph_id, graph_count_[graph_id]);
+  }
+}
+
+Status GraphManager::GetGraphCount(GraphId graph_id, uint32_t &count) {
+  std::lock_guard<std::mutex> lock(graph_count_mutex_);
+  std::map<GraphId, uint32_t>::const_iterator it = graph_count_.find(graph_id);
+  if (it == graph_count_.cend()) {
+    GELOGW("Graph [id:%u] has not been added.", graph_id);
+    return FAILED;
+  }
+  count = it->second;
+  return SUCCESS;
+}
+
+Status GraphManager::OptimizeGraph(const std::vector<GeTensor> &inputs, ComputeGraphPtr &compute_graph) {
+  GE_CHECK_NOTNULL(compute_graph);
+  GraphNodePtr graph_node = nullptr;
+  Status ret = GetGraphNode(compute_graph->GetGraphID(), graph_node);
+  if (ret != SUCCESS) {
+    return ret;
+  }
+  GE_DUMP(compute_graph, "PreRunBegin");
+  const auto build_step = GetBuildStep(graph_node);
+  if (build_step == BUILD_STEP_AFTER_BUILD) {
+    GELOGD("Skip optimizegraph because build step is %s .", build_step.c_str());
+    return SUCCESS;
+  }
+
+  auto session_id = compute_graph->GetSessionID();
+  /// 1. BUILD_MODE_TUNING with BUILD_STEP_AFTER_UB_MATCH no need PreRunOptimizeOriginalGraph;
+  /// 2. BUILD_MODE_TUNING with BUILD_STEP_AFTER_MERGE no need PreRunOptimizeOriginalGraph.
+  /// 3. BUILD_MODE_TUNING with BUILD_STEP_AFTER_BUILDER_SUB no need PreRunOptimizeOriginalGraph.
+  bool run_optimize_original_graph = !((GetBuildMode(graph_node) == BUILD_MODE_TUNING) &&
+      ((build_step == BUILD_STEP_AFTER_UB_MATCH) ||
+       (build_step == BUILD_STEP_AFTER_MERGE) ||
+       (build_step == BUILD_STEP_AFTER_BUILDER_SUB)));
+  GELOGD("Graph name: %s, id: %u, build mode: %s, build step: %s.", compute_graph->GetName().c_str(),
+         compute_graph->GetGraphID(), GetBuildMode(graph_node).c_str(), build_step.c_str());
+
+  if (run_optimize_original_graph) {
+    ret = PreRunOptimizeOriginalGraph(graph_node, inputs, compute_graph, session_id);
+    if (ret != SUCCESS) {
+      GELOGE(ret, "[Run][PreRunOptimizeOriginalGraph] failed for graph:%s, session_id:%lu",
+             compute_graph->GetName().c_str(), session_id);
+      return ret;
+    }
+    int64_t graph_stage = static_cast<int64_t>(GraphStage::GRAPH_STAGE_RESERVED);
+    (void)AttrUtils::GetInt(compute_graph, kGraphDumpStage, graph_stage);
+    if (graph_stage == static_cast<int64_t>(GraphStage::GRAPH_STAGE_FUZZ)) {
+      GELOGD("graph_stage:%d.", static_cast<int32_t>(graph_stage));
+      return SUCCESS;
+    }
+  }
+
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kSubGraphOptimize);
+  bool run_optimize_subgraph = !((GetBuildMode(graph_node) == BUILD_MODE_TUNING) &&
+                               (build_step == BUILD_STEP_AFTER_MERGE));
+  if (run_optimize_subgraph) {
+    ret = PreRunOptimizeSubGraph(graph_node, compute_graph, session_id);
+    if (ret != SUCCESS) {
+      GELOGE(ret, "[Run][PreRunOptimizeSubGraph] failed for graph:%s, session_id:%lu.",
+          compute_graph->GetName().c_str(), session_id);
+      return ret;
+    }
+  }
+  return SUCCESS;
+}
+
+Status GraphManager::CreateGraphNode(const uint32_t graph_id,
+                                     const std::map<std::string, std::string> &options,
+                                     const FlowModelPtr flow_model) {
+  if ((flow_model == nullptr)) {
+    GELOGE(FAILED, "Flowmodel can not be nullptr.");
+    return FAILED;
+  }
+  const auto compute_graph = flow_model->GetRootGraph();
+  if ((compute_graph == nullptr)) {
+    GELOGE(FAILED, "compute graph and flow model can not be nullptr.");
+    return FAILED;
+  }
+  if (HasGraphNode(graph_id)) {
+    GELOGE(FAILED, "Graph id %u has already been set.", graph_id);
+    return FAILED;
+  }
+  // create GraphNode
+  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
+  GE_CHECK_NOTNULL(graph_node);
+  // update option about tuning graph
+  ParseOption(options, ir_option::INPUT_FORMAT, options_.input_format);
+  ParseOption(options, BUILD_MODE, options_.build_mode);
+  ParseOption(options, BUILD_STEP, options_.build_step);
+  ParseOption(options, TUNING_PATH, options_.tuning_path);
+  ParseOption(options, BUILD_INNER_MODEL, options_.build_inner_model);
+  graph_node->SetOptions(options);
+  graph_node->SetFlowModel(flow_model);
+  GE_CHECK_NOTNULL(compute_graph);
+  const auto graph_ptr = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
+  GE_CHECK_NOTNULL(graph_ptr);
+  graph_node->SetGraph(graph_ptr);
+  graph_node->IncreaseLoadCount();
+  graph_node->SetBuildFlag(true);
+  graph_node->SetLoadFlag(true);
+  AddGraphNode(graph_id, graph_node);
+  GELOGI("Create graph node by load graph success. Graph id:%u", graph_id);
+  return SUCCESS;
+}
+
+Status GraphManager::BuildGraph(ComputeGraphPtr &compute_graph, PneModelPtr &model) {
+  GE_CHECK_NOTNULL(compute_graph);
+  GraphNodePtr graph_node = nullptr;
+  Status ret = GetGraphNode(compute_graph->GetGraphID(), graph_node);
+  if (ret != SUCCESS) {
+    return ret;
+  }
+
+  GeRootModelPtr ge_root_model = nullptr;
+
+  /// 1. BUILD_MODE_TUNING with BUILD_STEP_BEFORE_UB_MATCH no need PreRunAfterOptimizeSubGraph;
+  /// 2. BUILD_MODE_TUNING with BUILD_STEP_AFTER_BUILDER no need PreRunAfterOptimizeSubGraph.
+  /// 3. BUILD_MODE_TUNING with BUILD_STEP_AFTER_BUILDER_SUB no need PreRunAfterOptimizeSubGraph.
+  const auto build_step = GetBuildStep(graph_node);
+  bool run_after_optimize_subgraph =
+      !((GetBuildMode(graph_node) == BUILD_MODE_TUNING) &&
+        ((build_step == BUILD_STEP_BEFORE_UB_MATCH) || (build_step == BUILD_STEP_AFTER_BUILDER) ||
+         (build_step == BUILD_STEP_AFTER_BUILDER_SUB)));
+  GELOGD("Graph name: %s, id: %u, build mode: %s, build step: %s.", compute_graph->GetName().c_str(),
+         compute_graph->GetGraphID(), GetBuildMode(graph_node).c_str(), build_step.c_str());
+  if (run_after_optimize_subgraph) {
+    ret = PreRunAfterOptimizeSubGraph(graph_node, compute_graph, ge_root_model, compute_graph->GetSessionID());
+    model = ge_root_model;
+  }
+  return ret;
+}
+
+std::string GraphManager::GetBuildMode(const GraphNodePtr &graph_node) const {
+  const auto it = graph_node->GetOptions().find(BUILD_MODE);
+  if (it != graph_node->GetOptions().end()) {
+    return it->second;
+  }
+  return "";
+}
+
+std::string GraphManager::GetBuildStep(const GraphNodePtr &graph_node) const {
+  const auto it = graph_node->GetOptions().find(BUILD_STEP);
+  if (it != graph_node->GetOptions().end()) {
+    return it->second;
+  }
+  return "";
+}
+
+std::string GraphManager::GetTuningPath(const GraphNodePtr &graph_node) const {
+  const auto it = graph_node->GetOptions().find(TUNING_PATH);
+  if (it != graph_node->GetOptions().end()) {
+    return it->second;
+  }
+  return "";
+}
+
+void GraphManager::GetExcludeEngines(const GraphNodePtr &graph_node,
+                                     GraphManagerOptions &refreshed_options) const {
+  // option EXCLUDE_ENGINES
+  auto it = graph_node->GetOptions().find(EXCLUDE_ENGINES);
+  if (it != graph_node->GetOptions().end()) {
+    DNNEngineManager::GetInstance().GetExcludeEngines(it->second, refreshed_options.exclude_engines);
+  }
+
+  const std::string &exclude_core_Type = (refreshed_options.core_type == kVectorCore) ? kAIcoreEngine : kVectorEngine;
+  refreshed_options.exclude_engines.insert(exclude_core_Type);
+}
+
+void GraphManager::RefreshOptionByGraph(uint32_t graph_id, GraphManagerOptions &refreshed_options) {
+  GraphNodePtr graph_node;
+  if (GetGraphNode(graph_id, graph_node) != SUCCESS) {
+    GELOGW("[Get][GraphNode] failed, Graph not exist while done adding previously, graph_id = %u", graph_id);
+    return;
+  }
+  refreshed_options.build_mode = GetBuildMode(graph_node);
+  refreshed_options.build_step = GetBuildStep(graph_node);
+  refreshed_options.tuning_path = GetTuningPath(graph_node);
+  UpdateDynamicParams(refreshed_options.input_shape,
+                      refreshed_options.dynamic_dims,
+                      refreshed_options.dynamic_node_type,
+                      graph_node->GetOptions());
+  GetExcludeEngines(graph_node, refreshed_options);
+}
+
+Status GraphManager::GetGraphsMemInfo(std::map<uint32_t, std::vector<uint64_t>> &graphs_mem_info) const {
+  graphs_mem_info.clear();
+  for (const auto &item : graph_map_) {
+    const auto &graph_node = item.second;
+    GE_CHECK_NOTNULL(graph_node);
+    const auto &flow_model = graph_node->GetFlowModel();
+    if (flow_model == nullptr) {
+      continue;
+    }
+    if (!CheckModelLoad(flow_model, graph_node->GetLoadFlag())) {
+      continue;
+    }
+    uint64_t graph_feature_map_size = 0UL;
+    uint64_t graph_weight_size = 0UL;
+    for (const auto &pne_model_pair : flow_model->GetSubmodels()) {
+      if (pne_model_pair.second->GetModelType() != PNE_ID_NPU) {
+        continue;
+      }
+      const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(pne_model_pair.second);
+      GE_CHECK_NOTNULL(ge_root_model);
+      for (const auto &name_to_model : ge_root_model->GetSubgraphInstanceNameToModel()) {
+        const auto &ge_model = name_to_model.second;
+        uint64_t model_mem_size = 0UL;
+        uint64_t model_weight_size = 0UL;
+        (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, model_mem_size);
+        (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_WEIGHT_SIZE, model_weight_size);
+        GE_CHK_STATUS_RET(CheckUint64AddOverflow(graph_feature_map_size, model_mem_size),
+                          "[OverFlow]Add uint64 overflow! graph_feature_map_size:%lu, model_mem_size:%lu",
+                          graph_feature_map_size, model_mem_size);
+        graph_feature_map_size += model_mem_size;
+        GE_CHK_STATUS_RET(CheckUint64AddOverflow(graph_weight_size, model_weight_size),
+                          "[OverFlow]Add uint64 overflow! graph_weight_size:%lu, model_weight_size:%lu",
+                          graph_weight_size, model_weight_size);
+        graph_weight_size += model_weight_size;
+      }
+    }
+    GELOGD("Graph:%u memory info: feature map size:%lu, weight size:%lu", item.first, graph_feature_map_size,
+           graph_weight_size);
+
+    std::vector<uint64_t> graph_mem_info{graph_feature_map_size, graph_weight_size};
+    graphs_mem_info.emplace(item.first, graph_mem_info);
+  }
+  return SUCCESS;
+}
+
+Status GraphManager::GetGraphModelId(uint32_t graph_id, uint32_t &model_id) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  FlowModelPtr flow_model = nullptr;
+  {
+    std::lock_guard<std::mutex> lock(run_mutex_);
+    // find graph
+    GraphNodePtr graph_node = nullptr;
+    Status ret = GetGraphNode(graph_id, graph_node);
+    if ((ret != SUCCESS) || (graph_node == nullptr)) {
+      REPORT_INNER_ERROR("E19999", "Graph:%u not exist in graph_map, check invalid", graph_id);
+      GELOGE(ret, "[Get][GraphNode] failed, graph not exist, graph_id = %u.", graph_id);
+      return ret;
+    }
+    flow_model = graph_node->GetFlowModel();
+  }
+
+  if ((flow_model == nullptr) || (flow_model->GetSubmodels().empty())) {
+    GELOGE(FAILED, "get flow model failed, graph_id:%u", graph_id);
+    return FAILED;
+  }
+
+  model_id = flow_model->GetModelId();
+  GELOGD("get graph model id success, graph_id:%u, model_id:%u", graph_id, model_id);
+  return SUCCESS;
+}
+
+Status GraphManager::SetConstMemoryBase(uint32_t graph_id, const void *const memory, size_t size) {
+  GraphNodePtr graph_node = nullptr;
+  GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "get graph failed, graph_id:%u.", graph_id);
+  GE_ASSERT_NOTNULL(graph_node, "graph_node is nullptr, graph_id:%u.", graph_id);
+
+  if (graph_node->GetRunFlag()) {
+    GELOGE(GE_GRAPH_GRAPH_IS_RUNNING, "[Check][RunFlag] Not allowed to set when running, graph_id:%u.", graph_id);
+    return GE_GRAPH_GRAPH_IS_RUNNING;
+  }
+  if (graph_node->GetLoadFlag()) {
+    GELOGE(GE_GRAPH_UNSUPPORTED, "[Check][LoadFlag] Not allowed to set const memory base after run graph, graph_id:%u.",
+        graph_id);
+    return GE_GRAPH_UNSUPPORTED;
+  }
+  if (!(graph_node->GetBuildFlag() && graph_node->GetCompiledFlag())) {
+    GELOGE(GE_GRAPH_NOT_BUILT, "[Check][CompiledFlag] Graph needs to be compiled first, graph_id:%u.", graph_id);
+    return GE_GRAPH_NOT_BUILT;
+  }
+
+  const auto compute_graph = graph_node->GetComputeGraph();
+  GE_ASSERT_NOTNULL(compute_graph, "graph_id:%u.", graph_id);
+  GE_ASSERT_TRUE(!compute_graph->GetGraphUnknownFlag(), "Not support for dynamic compiled graph.");
+
+  auto const_mem = graph_node->GetConstMemoryBase();
+  if (const_mem.first != nullptr) {
+    GELOGE(GE_GRAPH_REPEAT_OPERATION, "[Check][Memory] Const memory base has been set, graph_id:%u.", graph_id);
+    return GE_GRAPH_REPEAT_OPERATION;
+  }
+
+  if (memory == nullptr) {
+    GELOGE(PARAM_INVALID, "[Check][Param] invalid null memory ptr , graph_id:%u.", graph_id);
+    return PARAM_INVALID;
+  }
+
+  size_t required_size = 0UL;
+  CompiledGraphSummaryPtr summary = nullptr;
+  const auto ret = GetCompiledGraphSummary(graph_id, summary);
+  GE_ASSERT((ret == SUCCESS) && (summary != nullptr), "Get compiled graph summary failed, graph_id:%u.", graph_id);
+  GE_ASSERT_SUCCESS(summary->GetConstMemorySize(required_size));
+  if (size < required_size) {
+    GELOGE(PARAM_INVALID, "[Check][Param] Required const memory size is %zu while input size is %zu, graph_id:%u.",
+           required_size, size, graph_id);
+    return PARAM_INVALID;
+  }
+
+  graph_node->SetConstMemoryBase(memory, size);
+  graph_node->SetAppRefreshConstMemoryFlag();
+  GELOGI("Set graph const memory base success, memory:%p, size:%zu, graph_id:%u", memory, size, graph_id);
+  return SUCCESS;
+}
+
+Status GraphManager::UpdateFeatureMemoryBase(uint32_t graph_id, const void *const memory, size_t size) {
+  GraphNodePtr graph_node = nullptr;
+  GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "get graph failed, graph_id:%u.", graph_id);
+  GE_ASSERT_NOTNULL(graph_node, "graph_node is nullptr, graph_id:%u.", graph_id);
+
+  if (graph_node->GetRunFlag()) {
+    GELOGE(GE_GRAPH_GRAPH_IS_RUNNING, "[Check][RunFlag] Not allowed to set when running, graph_id:%u.", graph_id);
+    return GE_GRAPH_GRAPH_IS_RUNNING;
+  }
+  if (!(graph_node->GetBuildFlag() && graph_node->GetCompiledFlag())) {
+    GELOGE(GE_GRAPH_NOT_BUILT, "[Check][CompiledFlag] Graph needs to be compiled first, graph_id:%u.", graph_id);
+    return GE_GRAPH_NOT_BUILT;
+  }
+
+  const auto compute_graph = graph_node->GetComputeGraph();
+  GE_ASSERT_NOTNULL(compute_graph, "graph_id:%u.", graph_id);
+  GE_ASSERT_TRUE(!compute_graph->GetGraphUnknownFlag(), "Not support for dynamic compiled graph.");
+
+  bool has_been_set = false;
+  bool user_alloc = false;
+  void *fixed_mem = nullptr;
+  GE_ASSERT_SUCCESS(CheckFixFeatureMemoryBaseHasBeenSet(graph_node, RT_MEMORY_HBM, has_been_set,
+                                                        user_alloc, fixed_mem));
+  (void)has_been_set;
+  if (user_alloc) {
+    GELOGE(GE_GRAPH_UNSUPPORTED,
+           "[Check][Memory] after set fixed_feature_memory, the function UpdateGraphFeatureMemoryBase"
+           " can not be called, please refer to the guide, graph_id:%u.", graph_id);
+    return GE_GRAPH_UNSUPPORTED;
+  }
+
+  if (graph_node->IsAppRefreshFeatureMemory() && graph_node->GetRefreshableFeatureMemoryBase().first != nullptr) {
+    GELOGE(GE_GRAPH_UNSUPPORTED,
+           "[Check][Memory] after call UpdateGraphRefreshableFeatureMemoryBase, the function"
+           " UpdateGraphFeatureMemoryBase can not be called, please refer to the guide, graph_id:%u.", graph_id);
+    return GE_GRAPH_UNSUPPORTED;
+  }
+  if (memory == nullptr) {
+    GELOGE(PARAM_INVALID, "[Check][Param] invalid null memory ptr , graph_id:%u.", graph_id);
+    return PARAM_INVALID;
+  }
+
+  size_t required_size = 0UL;
+  CompiledGraphSummaryPtr summary = nullptr;
+  const auto ret = GetCompiledGraphSummary(graph_id, summary);
+  GE_ASSERT((ret == SUCCESS) && (summary != nullptr), "Get compiled graph summary failed, graph_id:%u.", graph_id);
+  GE_ASSERT_SUCCESS(summary->GetFeatureMemorySize(required_size));
+  if (size < required_size) {
+    GELOGE(PARAM_INVALID, "[Check][Param] Required feature memory size is %zu while input size is %zu, graph_id:%u.",
+           required_size, size, graph_id);
+    return PARAM_INVALID;
+  }
+
+  bool is_refreshable = false;
+  GE_ASSERT_SUCCESS(summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
+  const auto queryed = graph_node->GetFeatureMemoryBase();
+  if (graph_node->GetLoadFlag()) {
+    GE_ASSERT_TRUE(is_refreshable, "Not support for ge.featureBaseRefreshable disabled.");
+    GE_ASSERT_SUCCESS(executor_->UpdateFeatureMemoryBase(graph_node, PtrToValue(memory), size), "update mem failed.");
+  } else {
+    if ((queryed.first != nullptr) && !is_refreshable) {
+      GELOGE(GE_GRAPH_REPEAT_OPERATION, "[Check][Memory] Feature memory base has been set, graph_id:%u.", graph_id);
+      return GE_GRAPH_REPEAT_OPERATION;
+    }
+  }
+  graph_node->SetFeatureMemoryBase(memory, size);
+  graph_node->SetAppRefreshFeatureMemoryFlag();
+  GELOGI("Update graph feature memory base success, memory:%p, size:%zu, graph_id:%u", memory, size, graph_id);
+  return SUCCESS;
+}
+
+/*
+ * has_been_set为true，有可能是用户没有设置fixed，GE默认申请的; 想确认是不是用户申请的，用user_alloc
+ */
+Status GraphManager::CheckFixFeatureMemoryBaseHasBeenSet(const GraphNodePtr graph_node, const rtMemType_t rt_mem_type,
+                                                         bool &has_been_set, bool &user_alloc, void *&mem_base) const {
+  has_been_set = false;
+  user_alloc = false;
+  const auto &flow_model = graph_node->GetFlowModel();
+  GE_ASSERT_NOTNULL(flow_model);
+  GE_ASSERT(!flow_model->GetSubmodels().empty());
+  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+  GE_ASSERT_NOTNULL(ge_root_model);
+
+  const auto fixed_feature_mem = ge_root_model->GetFixedFeatureMemory();
+  for (const auto &feature_mem : fixed_feature_mem) {
+    if (feature_mem.first == rt_mem_type) {
+      has_been_set = true;
+      user_alloc = feature_mem.second.user_alloc;
+      mem_base = feature_mem.second.addr;
+      GELOGI("fixed_feature_memory has been set. %s", feature_mem.second.ToString().c_str());
+    }
+  }
+  return SUCCESS;
+}
+
+Status GraphManager::CheckFixedFeatureMemoryBase(const uint32_t graph_id, const MemoryType type,
+    const void *const memory, const size_t size, bool &fixed_mem_not_exist) {
+  rtMemType_t rt_mem_type;
+  if (MemTypeUtils::ExternalMemTypeToRtMemType(type, rt_mem_type) != GRAPH_SUCCESS) {
+    GELOGE(PARAM_INVALID,
+           "[Check][Param] Translate external memory type:%s to rts memory type failed, graph_id:%u.",
+           MemTypeUtils::ToString(type).c_str(), graph_id);
+    return PARAM_INVALID;
+  }
+  /*
+   * 用户可以设置地址为nullptr，且size为0，表示不需要GE 框架默认申请fixed feature memory
+   * 但是设置size大于0，地址为nullptr的属于无效入参
+   */
+  if ((size > 0U) && (memory == nullptr)) {
+    GELOGE(PARAM_INVALID,
+           "[Check][Param] invalid null memory ptr. type:%s, size:%zu, graph_id:%u.",
+           MemTypeUtils::ToString(type).c_str(), size, graph_id);
+    return PARAM_INVALID;
+  }
+
+  CompiledGraphSummaryPtr summary = nullptr;
+  const auto ret = GetCompiledGraphSummary(graph_id, summary);
+  GE_ASSERT((ret == SUCCESS) && (summary != nullptr), "Get compiled graph summary failed, graph_id:%u.", graph_id);
+
+  FeatureMemoryPtr summary_fixed_mem = nullptr;
+  const auto all_feature_memory = summary->GetAllFeatureMemoryTypeSize();
+  for (const auto &feature_memory : all_feature_memory) {
+    if (feature_memory->IsFixed() && (feature_memory->GetType() == type)) {
+      summary_fixed_mem = feature_memory;
+    }
+  }
+  if (summary_fixed_mem == nullptr) {
+    fixed_mem_not_exist = true;
+    GELOGW("[Check][Param] can not find fix feature memory for type:%s, graph_id:%u.",
+           MemTypeUtils::ToString(type).c_str(), graph_id);
+    return SUCCESS;
+  }
+  fixed_mem_not_exist = false;
+  if ((size > 0U) && (summary_fixed_mem->GetSize() > size)) {
+    GELOGE(PARAM_INVALID,
+           "[Check][Param] Required fix feature memory size is %zu while input size is %zu, type: %s, graph_id:%u.",
+           summary_fixed_mem->GetSize(), size, MemTypeUtils::ToString(type).c_str(), graph_id);
+    return PARAM_INVALID;
+  }
+  return SUCCESS;
+}
+
+Status GraphManager::SetFixedFeatureMemoryBase(uint32_t graph_id, MemoryType type, const void *const memory,
+                                               size_t size) {
+  GraphNodePtr graph_node = nullptr;
+  GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "get graph failed, graph_id:%u.", graph_id);
+  GE_ASSERT_NOTNULL(graph_node, "graph_node is nullptr, graph_id:%u.", graph_id);
+
+  if (graph_node->GetRunFlag()) {
+    GELOGE(GE_GRAPH_GRAPH_IS_RUNNING, "[Check][RunFlag] Not allowed to set when running, graph_id:%u.", graph_id);
+    return GE_GRAPH_GRAPH_IS_RUNNING;
+  }
+  if (graph_node->GetLoadFlag()) {
+    GELOGE(GE_GRAPH_UNSUPPORTED,
+           "[Check][LoadFlag] Not allowed to set fix feature memory base after run graph, graph_id:%u.",
+           graph_id);
+    return GE_GRAPH_UNSUPPORTED;
+  }
+
+  const bool set_p2p_fixed_refreshable = (type == MemoryType::MEMORY_TYPE_P2P) && (memory == nullptr) && (size == 0UL);
+  if (set_p2p_fixed_refreshable) {
+    GELOGE(GE_GRAPH_UNSUPPORTED,
+           "[Check][Memory] When the fixed memory type is MEMORY_TYPE_P2P, default behavior cannot be turned off,"
+           " graph_id:%u.", graph_id);
+    return GE_GRAPH_UNSUPPORTED;
+  }
+
+  if (!(graph_node->GetBuildFlag() && graph_node->GetCompiledFlag())) {
+    GELOGE(GE_GRAPH_NOT_BUILT, "[Check][CompiledFlag] Graph needs to be compiled first, graph_id:%u.", graph_id);
+    return GE_GRAPH_NOT_BUILT;
+  }
+
+  const auto queryed = graph_node->GetFeatureMemoryBase();
+  if ((queryed.first != nullptr) && (type == MemoryType::MEMORY_TYPE_DEFAULT)) {
+    GELOGE(GE_GRAPH_UNSUPPORTED,
+           "[Check][Memory] UpdateGraphFeatureMemoryBase has already been called, and SetGraphFixedFeatureMemoryBase"
+           " can not be called or SetGraphFixedFeatureMemoryBaseWithType can be called using the"
+           " MEMORY_TYPEDEFAULT parameter, please refer to the guide, graph_id:%u.", graph_id);
+    return GE_GRAPH_UNSUPPORTED;
+  }
+
+  bool fixed_mem_not_exist = false;
+  if (CheckFixedFeatureMemoryBase(graph_id, type, memory, size, fixed_mem_not_exist) != SUCCESS) {
+    GELOGE(PARAM_INVALID, "[Check][Param] failed.");
+    return PARAM_INVALID;
+  }
+  if (fixed_mem_not_exist) {
+    GELOGW("[Check][Param] can not find fix feature memory for type:%s, graph_id:%u.",
+           MemTypeUtils::ToString(type).c_str(), graph_id);
+    return SUCCESS;
+  }
+  rtMemType_t rt_mem_type;
+  if (MemTypeUtils::ExternalMemTypeToRtMemType(type, rt_mem_type) != GRAPH_SUCCESS) {
+    GELOGE(PARAM_INVALID,
+           "[Check][Param] Translate external memory type:%s to rts memory type failed, graph_id:%u.",
+           MemTypeUtils::ToString(type).c_str(), graph_id);
+    return PARAM_INVALID;
+  }
+  bool has_been_set = false;
+  bool user_alloc = false;
+  void *fixed_mem = nullptr;
+  GE_ASSERT_SUCCESS(CheckFixFeatureMemoryBaseHasBeenSet(graph_node, rt_mem_type, has_been_set, user_alloc, fixed_mem));
+  (void)user_alloc;
+  if (has_been_set) {
+    GELOGE(GE_GRAPH_REPEAT_OPERATION, "[Check][Memory] fixed feature memory base has been set, type:%s, graph_id:%u.",
+           MemTypeUtils::ToString(type).c_str(), graph_id);
+    return GE_GRAPH_REPEAT_OPERATION;
+  }
+
+  const auto &flow_model = graph_node->GetFlowModel();
+  GE_ASSERT_NOTNULL(flow_model);
+  GE_ASSERT(!flow_model->GetSubmodels().empty());
+  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+  GE_ASSERT_NOTNULL(ge_root_model);
+
+  FixedFeatureMemory fixed_feature_mem{rt_mem_type, const_cast<void *>(memory), size, true, false, nullptr};
+  ge_root_model->MutableFixedFeatureMemory().insert({rt_mem_type, fixed_feature_mem});
+  GELOGI("Set graph fix feature memory base success, type:%s, memory:%p, size:%zu, graph_id:%u",
+         MemTypeUtils::ToString(type).c_str(), memory, size, graph_id);
+  return SUCCESS;
+}
+
+Status GraphManager::UpdateRefreshableFeatureMemoryBase(uint32_t graph_id, const void *const memory, size_t size) {
+  GraphNodePtr graph_node = nullptr;
+  GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "get graph failed, graph_id:%u.", graph_id);
+  GE_ASSERT_NOTNULL(graph_node, "graph_node is nullptr, graph_id:%u.", graph_id);
+
+  if (graph_node->GetRunFlag()) {
+    GELOGE(GE_GRAPH_GRAPH_IS_RUNNING, "[Check][RunFlag] Not allowed to set when running, graph_id:%u.", graph_id);
+    return GE_GRAPH_GRAPH_IS_RUNNING;
+  }
+  if (!(graph_node->GetBuildFlag() && graph_node->GetCompiledFlag())) {
+    GELOGE(GE_GRAPH_NOT_BUILT, "[Check][CompiledFlag] Graph needs to be compiled first, graph_id:%u.", graph_id);
+    return GE_GRAPH_NOT_BUILT;
+  }
+
+  const auto compute_graph = graph_node->GetComputeGraph();
+  GE_ASSERT_NOTNULL(compute_graph, "graph_id:%u.", graph_id);
+  GE_ASSERT_TRUE(!compute_graph->GetGraphUnknownFlag(), "Not support for dynamic compiled graph.");
+
+  if (memory == nullptr) {
+    GELOGE(PARAM_INVALID, "[Check][Param] invalid null memory ptr , graph_id:%u.", graph_id);
+    return PARAM_INVALID;
+  }
+  size_t required_size = 0UL;
+  size_t required_fixed_size = 0UL;
+  CompiledGraphSummaryPtr summary = nullptr;
+  const auto ret = GetCompiledGraphSummary(graph_id, summary);
+  GE_ASSERT((ret == SUCCESS) && (summary != nullptr), "Get compiled graph summary failed, graph_id:%u.", graph_id);
+  GE_ASSERT_SUCCESS(summary->GetFixedFeatureMemorySize(required_fixed_size));
+  bool has_been_set = false;
+  bool user_alloc = false;
+  void *fixed_mem = nullptr;
+  GE_ASSERT_SUCCESS(CheckFixFeatureMemoryBaseHasBeenSet(graph_node, RT_MEMORY_HBM, has_been_set,
+                                                        user_alloc, fixed_mem));
+  (void)has_been_set;
+  // 用户已经设置Fixed Feature内存基地址，但是地址为nullptr，也报错
+  if (user_alloc && (fixed_mem == nullptr)) {
+    GELOGE(GE_GRAPH_UNSUPPORTED,
+           "[Check][Memory] updating refreshable feature memory requires setting fixed feature memory not null,"
+           " graph_id:%u.", graph_id);
+    return GE_GRAPH_UNSUPPORTED;
+  }
+  if (graph_node->IsAppRefreshFeatureMemory() && graph_node->GetFeatureMemoryBase().first != nullptr) {
+    GELOGE(GE_GRAPH_UNSUPPORTED,
+           "[Check][Memory] after call UpdateGraphFeatureMemoryBase, the function"
+           " UpdateGraphRefreshableFeatureMemoryBase can not be called, please refer to the guide, graph_id:%u.",
+           graph_id);
+    return GE_GRAPH_UNSUPPORTED;
+  }
+  GE_ASSERT_SUCCESS(summary->GetRefreshableFeatureMemorySize(required_size));
+  if (size < required_size) {
+    GELOGE(PARAM_INVALID,
+           "[Check][Param] Required refreshable feature memory size is %zu while input size is %zu, graph_id:%u.",
+           required_size, size, graph_id);
+    return PARAM_INVALID;
+  }
+
+  bool is_refreshable = false;
+  GE_ASSERT_SUCCESS(summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
+  const auto queryed = graph_node->GetRefreshableFeatureMemoryBase();
+  if (graph_node->GetLoadFlag()) {
+    GE_ASSERT_TRUE(is_refreshable, "Not support for ge.featureBaseRefreshable disabled.");
+    // 加载状态下复用UpdateFeatureMemoryBase, update Refreshable Feature Memory
+    GE_ASSERT_SUCCESS(executor_->UpdateFeatureMemoryBase(graph_node, PtrToValue(memory), size), "update mem failed.");
+  } else {
+    if ((queryed.first != nullptr) && !is_refreshable) {
+      GELOGE(GE_GRAPH_REPEAT_OPERATION, "[Check][Memory] Refreshable reature memory base has been set, graph_id:%u.",
+             graph_id);
+      return GE_GRAPH_REPEAT_OPERATION;
+    }
+  }
+  graph_node->SetRefreshableFeatureMemoryBase(memory, size);
+  graph_node->SetAppRefreshFeatureMemoryFlag();
+  GELOGI("Update graph refreshable feature memory base success, memory:%p, size:%zu, graph_id:%u",
+         memory, size, graph_id);
+  return SUCCESS;
+}
+
+Status GraphManager::ConstructInputTensors(const ComputeGraphPtr &compute_graph, std::vector<GeTensor> &inputs,
+                                           bool support_unknown_shape) const {
+  std::vector<GeTensor> inputs_temp;
+  for (const auto &node : compute_graph->GetInputNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    GE_ASSERT_NOTNULL(node->GetOpDesc());
+    const auto &tensor_desc = node->GetOpDesc()->GetOutputDesc(0U);
+    if (tensor_desc.IsValid()) {
+      GELOGE(FAILED, "The tensor desc of input node %s:%s is invalid", node->GetName().c_str(),
+             node->GetType().c_str());
+      return FAILED;
+    }
+
+    GELOGD("Set input node[%s] tensor desc original shape[%s], shape[%s]", node->GetNamePtr(),
+           tensor_desc.GetOriginShape().ToString().c_str(), tensor_desc.GetShape().ToString().c_str());
+    GeTensorDesc tensor_desc_tmp(tensor_desc);
+    if ((!support_unknown_shape) && tensor_desc.GetShape().IsUnknownShape()) {
+      tensor_desc_tmp.SetShape(GeShape());
+    }
+    inputs_temp.emplace_back(tensor_desc_tmp);
+  }
+
+  std::vector<GeTensor> outputs_temp;
+  for (const auto &output_info : compute_graph->GetGraphOutNodesInfo()) {
+    GE_ASSERT_NOTNULL(output_info.first);
+    GE_ASSERT_NOTNULL(output_info.first->GetOpDesc());
+    outputs_temp.emplace_back(output_info.first->GetOpDesc()->GetOutputDesc(static_cast<uint32_t>(output_info.second)));
+  }
+
+  GE_ASSERT_SUCCESS(NormalizeInputsOutputs(compute_graph, inputs_temp, outputs_temp, inputs));
+  return SUCCESS;
+}
+
+void GraphManager::UpdateGraphOption(const uint32_t graph_id,
+                                     const std::map<std::string, std::string> &ext_options) {
+  auto options = GetGraphOptions(graph_id);
+  if (options == nullptr) {
+    GELOGW("graph level options is null, id:%u.", graph_id);
+    GetThreadLocalContext().SetGraphOption(ext_options);
+  } else {
+    std::map<std::string, std::string> new_options(*options);
+    new_options.insert(ext_options.begin(), ext_options.end());
+    GetThreadLocalContext().SetGraphOption(new_options);
+  }
+}
+
+Status GraphManager::ShardGraphsToFile(const uint64_t session_id, const char_t *file_path) {
+  ShardGraphGenerator shard_graph_manager(this);
+  return shard_graph_manager.ShardGraphsToFile(session_id, file_path);
+}
+
+Status GraphManager::ShardGraphs(const uint64_t session_id) {
+  ShardGraphGenerator shard_graph_manager(this);
+  return shard_graph_manager.ShardGraphs(session_id);
+}
+
+Status GraphManager::SaveGraphsToPb(const char_t *file_path) {
+  ShardGraphGenerator shard_graph_manager(this);
+  GE_ASSERT_SUCCESS(shard_graph_manager.SaveGraphsToPb(file_path));
+  return SUCCESS;
+}
+
+Status GraphManager::ShardGraph(uint32_t graph_id, uint64_t session_id) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  std::map<std::string, std::string> ext_options;
+  ext_options.emplace(OPTION_EXEC_IS_IN_SHARD_GRAPH, "1");
+  UpdateGraphOption(graph_id, ext_options);
+  GraphNodePtr graph_node = nullptr;
+  GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "get graph failed, graph_id:%u.", graph_id);
+  GE_ASSERT_NOTNULL(graph_node, "graph_node is nullptr, graph_id:%u.", graph_id);
+  if (graph_node->GetBuildFlag()) {
+    GELOGW("[Check][BuildFlag] Graph is already compiled, graph_id:%u.", graph_id);
+    return SUCCESS;
+  }
+  GE_ASSERT_NOTNULL(graph_node->GetGraph(), "[Get][GraphNode] failed, graph id:%u", graph_id);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*(graph_node->GetGraph()));
+  GE_ASSERT_NOTNULL(compute_graph);
+  UpdateLocalOmgContext(graph_id);
+  std::vector<GeTensor> inputs;
+  GE_ASSERT_SUCCESS(ConstructInputTensors(compute_graph, inputs, true),
+                    "Construct model input tensor desc failed, maybe the input tensor desc is invalid.");
+  // normalize all ge tensor desc on root graph. to ensure mv storage format to attr on graph
+  GE_ASSERT_SUCCESS(NormalizeGeTensorOnComputeGraph(compute_graph), "Normalize ge_tensor_desc on graph failed.");
+
+  FlowModelPtr ge_root_model = nullptr;
+  const auto ret = PreRun(graph_node, inputs, ge_root_model, session_id);
+  GE_ASSERT_SUCCESS(ret, "[Call][PreRun] Failed, graph_id:%u, session_id:%lu.", graph_node->GetGraphId(), session_id);
+  return SUCCESS;
+}
+
+Status GraphManager::CompileGraph(uint32_t graph_id, uint64_t session_id) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  GraphNodePtr graph_node = nullptr;
+  GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "get graph failed, graph_id:%u.", graph_id);
+  GE_ASSERT_NOTNULL(graph_node, "graph_node is nullptr, graph_id:%u.", graph_id);
+
+  if (graph_node->GetBuildFlag()) {
+    GELOGW("[Check][BuildFlag] Graph is already compiled, graph_id:%u.", graph_id);
+    return SUCCESS;
+  }
+
+  GE_ASSERT_NOTNULL(graph_node->GetGraph());
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*(graph_node->GetGraph()));
+  GE_ASSERT_NOTNULL(compute_graph);
+
+  // check graph is invalid
+  GE_ASSERT_TRUE(!IsContainVariable(compute_graph), "Check failed, CompileGraph not support graph with variable.");
+
+  UpdateLocalOmgContext(graph_id);
+
+  std::vector<GeTensor> inputs;
+  GE_ASSERT_SUCCESS(ConstructInputTensors(compute_graph, inputs),
+                    "Construct model input tensor desc failed, maybe the input tensor desc is invalid.");
+  // normalize all ge tensor desc on root graph. to ensure mv storage format to attr on graph
+  GE_ASSERT_SUCCESS(NormalizeGeTensorOnComputeGraph(compute_graph), "Normalize ge_tensor_desc on graph failed.");
+
+  // ctx will be changed to gen mode, and clean on return
+  // save and restore ctx
+  rtContext_t ctx = nullptr;
+  (void)rtCtxGetCurrent(&ctx);
+  FlowModelPtr ge_root_model = nullptr;
+  const auto ret = PreRun(graph_node, inputs, ge_root_model, session_id);
+  // release rts generate context
+  RtContextUtil::GetInstance().DestroyRtContexts(session_id, graph_node->GetGraphId());
+  if (ctx != nullptr) {
+    (void)rtCtxSetCurrent(ctx);  // restore ctx
+  }
+
+  GE_ASSERT_SUCCESS(ret, "[Call][PreRun] Failed, graph_id:%u, session_id:%lu.", graph_node->GetGraphId(), session_id);
+
+  graph_node->SetCompiledFlag(true);
+  graph_node->SetBuildFlag(true);
+  graph_rebuild_state_ctrl_.SetGraphBuildEnd(graph_node->GetGraphId());
+
+  std::string refreshable = "0";  // default is not refreshable
+  (void)GetContext().GetOption(OPTION_FEATURE_BASE_REFRESHABLE, refreshable);
+  graph_node->SetFeatureBaseRefreshable(refreshable.compare("1") == 0);
+  GELOGI("compile graph success, graph_id:%u, session_id:%lu, is feature refreshable:%d.", graph_node->GetGraphId(),
+         session_id, graph_node->IsFeatureBaseRefreshable());
+  return SUCCESS;
+}
+
+bool GraphManager::IsContainVariable(const ComputeGraphPtr &compute_graph) const {
+  for (const auto &node : compute_graph->GetDirectNode()) {
+    if (OpTypeUtils::IsVariableNode(node->GetType())) {
+      GELOGI("graph contain variable op:%s", node->GetName().c_str());
+      return true;
+    }
+  }
+  return false;
+}
+
+Status GraphManager::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSummaryPtr &summary) {
+  GraphNodePtr graph_node = nullptr;
+  GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "get graph failed, graph_id:%u.", graph_id);
+  GE_ASSERT_NOTNULL(graph_node, "graph_node is nullptr, graph_id:%u.", graph_id);
+
+  if (!(graph_node->GetBuildFlag() || graph_node->GetCompiledFlag())) {
+    GELOGE(GE_GRAPH_NOT_BUILT, "[Check][CompiledFlag] Graph needs to be compiled first, graph_id:%u.", graph_id);
+    return GE_GRAPH_NOT_BUILT;
+  }
+  summary = graph_node->GetCompiledGraphSummary();
+  if (summary != nullptr) {
+    return SUCCESS;
+  }
+
+  const auto &flow_model = graph_node->GetFlowModel();
+  GE_ASSERT_NOTNULL(flow_model);
+  GE_ASSERT(!flow_model->GetSubmodels().empty());
+
+  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+  GE_ASSERT_NOTNULL(ge_root_model);
+  GE_ASSERT(!ge_root_model->GetSubgraphInstanceNameToModel().empty());
+  const auto &ge_model = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;
+  GE_ASSERT_NOTNULL(ge_model);
+
+  summary = CompiledGraphSummary::Builder::Build(ge_model, ge_root_model);
+  GE_ASSERT_NOTNULL(summary, "Get compiled graph summary failed, graph_id:%u.", graph_id);
+  graph_node->SaveCompiledGraphSummary(summary);
+  return SUCCESS;
+}
+
+Status GraphManager::OptimizeByEngineParallel(const GraphNodePtr &graph_node,
+                                              const ComputeGraphPtr &compute_graph,
+                                              const EngineParallelOption &engine_parallel_option) {
+  if (!engine_parallel_option.is_enabled) {
+    return SUCCESS;
+  }
+  auto run_pass_func = [&compute_graph, &engine_parallel_option]() -> Status {
+    PassManager graph_pass;
+    GE_CHK_STATUS_RET(graph_pass.AddPass("PreRun::EngineParallelSlicingPass",
+                                         new(std::nothrow) EngineParallelSlicingPass(engine_parallel_option)));
+    GE_CHK_STATUS_RET(graph_pass.Run(compute_graph),
+                      "Failed to run EngineParallelSlicingPass, graph = %s",
+                      compute_graph->GetName().c_str());
+    return SUCCESS;
+  };
+  GM_RUN_AND_DUMP_PERF("OptimizeByEngineParallel", run_pass_func);
+  return SUCCESS;
+}
+
+Status GraphManager::RunGraphDistribute(uint32_t graph_id,
+                                        const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
+                                        std::map<int32_t, std::vector<Tensor>> &device_to_outputs) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelExecute, error_message::kModelExecute);
+  std::lock_guard<std::mutex> lock(run_mutex_);
+  GE_CHECK_NOTNULL(executor_);
+  GELOGI("[RunGraphDistribute] start to run graph distribute, graph_id = %u, is_train_graph: %d", graph_id,
+         GetTrainFlag());
+
+  if (device_to_inputs.empty()) {
+    GELOGI("[RunGraphDistribute] initialize sub graph has no inputs");
+  }
+
+  // find graph
+  GraphNodePtr graph_node = nullptr;
+  GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "Graph:%u not exist in graph_map, check invalid", graph_id);
+  GE_ASSERT_NOTNULL(graph_node, "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
+
+  // todo 确认下flag
+  if (graph_node->GetRunFlag()) {
+    REPORT_INNER_ERROR("E19999", "Graph is already running, can't be run again, graph_id:%u, check invalid", graph_id);
+    GELOGE(GE_GRAPH_ALREADY_RUNNING, "[Get][RunFlag] graph already running, graph id = %u", graph_id);
+    return GE_GRAPH_ALREADY_RUNNING;
+  }
+
+  if (!graph_node->GetBuildFlag()) {
+    REPORT_INNER_ERROR("E19999", "Graph is not build, can't be run, graph_id:%u, check invalid", graph_id);
+    GELOGE(GE_GRAPH_UNSUPPORTED, "Graph is not build, can't be run, graph_id:%u, check invalid", graph_id);
+    return GE_GRAPH_UNSUPPORTED;
+  }
+
+  UpdateLocalOmgContext(graph_id);
+  GE_CHECK_NOTNULL(graph_node->GetGraph());
+  // set graph's run flag
+  graph_node->SetRunFlag(true);
+  // excute graph
+  const Status ret = executor_->RunGraphDistribute(graph_node, graph_id, device_to_inputs, device_to_outputs);
+  GELOGI("[RunGraphDistribute] run graph distribute finish ret = %u, graph_id = %u.", ret, graph_id);
+  return ret;
+}
+
+const std::vector<GraphId> &GraphManager::GetOrderedGraphIds() const {
+  return graph_ids_;
+}
+
+Status GraphManager::PaRemapped(const GraphId graph_id, const uint64_t va, const uint64_t new_pa,
+                                const uint64_t len, std::vector<std::pair<uint64_t, uint64_t>> &cross_ranges) const {
+  GraphNodePtr graph_node = nullptr;
+  GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "Graph:%u not exist in graph_map, check invalid", graph_id);
+  GE_ASSERT_NOTNULL(graph_node, "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
+
+  if (!(graph_node->GetBuildFlag() && graph_node->GetCompiledFlag())) {
+    GELOGE(GE_GRAPH_NOT_BUILT, "[Check][CompiledFlag] Graph needs to be compiled first, graph_id:%u.", graph_id);
+    return GE_GRAPH_NOT_BUILT;
+  }
+
+  const auto compute_graph = graph_node->GetComputeGraph();
+  GE_ASSERT_NOTNULL(compute_graph, "graph_id:%u.", graph_id);
+  if (compute_graph->GetGraphUnknownFlag()) {
+    GELOGW("[Check][PaRemapped] Not support for dynamic compiled graph, graph_id:%u.", graph_id);
+    return FAILED;
+  }
+
+  GE_CHECK_NOTNULL(executor_);
+  return executor_->PaRemapped(graph_node, va, new_pa, len, cross_ranges);
+}
+}  // namespace ge

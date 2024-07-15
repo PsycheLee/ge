@@ -1,0 +1,2476 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "graph/load/model_manager/task_info/kernel_task_info.h"
+
+#include <securec.h>
+#include "common/checker.h"
+#include "common/tbe_handle_store/tbe_handle_store.h"
+#include "aicpu/common/aicpu_task_struct.h"
+#include "framework/common/types.h"
+#include "graph/load/model_manager/memory_app_type_classifier.h"
+#include "graph/load/model_manager/model_manager.h"
+#include "graph/load/model_manager/model_utils.h"
+#include "graph/load/model_manager/task_info/super_kernel/super_kernel.h"
+#include "graph/load/model_manager/task_info/super_kernel/super_kernel_factory.h"
+#include "graph/manager/graph_var_manager.h"
+#include "common/tbe_handle_store/tbe_handle_store.h"
+#include "graph/utils/attr_utils.h"
+#include "graph/utils/op_desc_utils.h"
+#include "graph/utils/node_utils_ex.h"
+#include "common/op_tiling/op_tiling_rt2.h"
+#include "lib_qos_manager.h"
+#include "common/dump/dump_utils.h"
+#include "runtime/kernel.h"
+
+namespace {
+constexpr uint8_t kL2LoadToDdr = 1U;
+constexpr uint8_t kL2NotLoadToDdr = 0U;
+// for skt
+constexpr int64_t kInvalidGroupKey = -1;
+constexpr uint32_t kSKTSingleSize = 1U;
+const std::string kIsLastNode = "is_last_node";
+const std::string kAllShapeInAicpu = "_AllShape";
+const std::string kAttrNameAtomicWspMode = "wspMode";
+const std::string kWspFoldedMode = "folded";
+const std::string kWspUnfoldedMode = "unfolded";
+constexpr char_t const *kMaxTilingSize = "op_para_size";
+constexpr uint64_t kMaxTilingDataSize = 16UL * 1024UL;
+constexpr char_t const *kMaxAtomicCleanTilingSize = "atomic_op_para_size";
+
+constexpr uint32_t kAddressLen = static_cast<uint32_t>(sizeof(uint64_t));
+constexpr uint32_t kUBAlignedLen = 32U;
+constexpr size_t kArgsInputDesc = 0U;
+constexpr size_t kArgsInputAddr = 1U;
+constexpr size_t kArgsOutputDesc = 2U;
+constexpr size_t kArgsOutputAddr = 3U;
+constexpr size_t kArgsAttrHandle = 4U;
+constexpr uint32_t k2BitsMask = 0x00000003U;   // 2  bits, 0000,0011
+
+constexpr int64_t kDefaultDimInfo = 0x100000001;
+constexpr uint64_t kDefaultShapeNum = 0x100000000U;
+
+constexpr uint64_t kBitFlag8 = 0x00FFFFFFFFFFFFFFUL;
+constexpr uint64_t kLevel2BitFlagCustom = 0x0100000000000000UL;
+constexpr uint64_t kLevel2BitFlagWithShape = 0x0200000000000000UL;
+constexpr uint64_t kLevel2BitFlagTilingData = 0x0300000000000000UL;
+
+bool IsAllKernel(const rtModelTaskType_t task_type) {
+  return (task_type == RT_MODEL_TASK_ALL_KERNEL) || (task_type == RT_MODEL_TASK_VECTOR_ALL_KERNEL);
+}
+
+bool IsAICoreKernel(const ge::ccKernelType kernel_type) {
+  static std::set<ge::ccKernelType> aicore_kernel_type{ge::ccKernelType::TE, ge::ccKernelType::MIX_AICORE,
+                                                       ge::ccKernelType::MIX_VECTOR_CORE};
+  return aicore_kernel_type.count(kernel_type) > 0UL;
+}
+
+void AppendShapeDesc(const ge::GeTensorDesc &tensor_desc, std::vector<int64_t> &shape_infos) {
+  const auto &shape = tensor_desc.GetShape();
+  if (shape.IsScalar()) {
+    shape_infos.push_back(kDefaultDimInfo);
+    shape_infos.push_back(0x1);  // shape value [1]
+  } else {
+    uint64_t dim_info{kDefaultShapeNum};
+    dim_info |= (static_cast<uint64_t>(shape.GetDimNum()));
+    shape_infos.push_back(static_cast<int64_t>(dim_info));
+    for (const int64_t dim : shape.GetDims()) {
+      shape_infos.push_back(dim);
+    }
+  }
+}
+
+uint32_t CcKernelTypeToRtKernelType(const ge::ccKernelType cc_type) {
+  uint32_t rt_kernel_type = static_cast<uint32_t>(rtKernelType_t::KERNEL_TYPE_AICPU);
+  static const std::map<ge::ccKernelType, rtKernelType_t> cc_type_to_rt_type = {
+      {ge::ccKernelType::AI_CPU_KFC, rtKernelType_t::KERNEL_TYPE_AICPU_KFC},
+      {ge::ccKernelType::CUST_AI_CPU, rtKernelType_t::KERNEL_TYPE_AICPU_CUSTOM},
+      {ge::ccKernelType::AI_CPU, rtKernelType_t::KERNEL_TYPE_AICPU}};
+  const auto iter = cc_type_to_rt_type.find(cc_type);
+  if (iter != cc_type_to_rt_type.end()) {
+    rt_kernel_type = static_cast<uint32_t>(iter->second);
+  }
+  GELOGD("cc type:[%u], rt_type:[%u]", static_cast<uint32_t>(cc_type), rt_kernel_type);
+  return rt_kernel_type;
+}
+
+// 为了做到tensor.GetTensorData().GetAddr()返回地址的可刷新，这里需要做两次8字节对齐，即TensorData首地址对其以及Tensor大小的对齐
+void GetAddrAlignedGertTensorSize(size_t &io_aligned_offset, size_t &double_aliged_tensor_size) {
+  gert::Tensor tensor;
+  tensor.MutableTensorData();
+  const size_t raw_addr_offset =
+      static_cast<size_t>(ge::PtrToValue(&tensor.MutableTensorData()) - ge::PtrToValue(&tensor));
+  io_aligned_offset = ge::MemSizeAlign(raw_addr_offset, static_cast<uint32_t>(sizeof(uint64_t)));
+  double_aliged_tensor_size = sizeof(gert::Tensor) + io_aligned_offset;
+  double_aliged_tensor_size = ge::MemSizeAlign(double_aliged_tensor_size, static_cast<uint32_t>(sizeof(uint64_t)));
+}
+
+static bool IsL0ExceptionDumpFormat(const ge::ArgDesc &arg_desc) {
+  static const std::set<ge::AddrType> addr_types{ge::AddrType::INPUT_DESC, ge::AddrType::OUTPUT_DESC,
+                                                 ge::AddrType::INPUT, ge::AddrType::OUTPUT, ge::AddrType::WORKSPACE};
+  if (addr_types.count(arg_desc.addr_type) > 0UL) {
+    return true;
+  }
+  if ((arg_desc.addr_type == ge::AddrType::TILING_CONTEXT) &&
+      (arg_desc.ir_idx == static_cast<int32_t>(ge::TilingContextSubType::TILING_DATA))) {
+    return true;
+  }
+  return false;
+}
+}  // namespace
+
+namespace ge {
+bool KernelTaskInfo::IsSeparatelyCleanTask(const std::string &kernel_name) const {
+  const std::string attr_key_kernel_name = op_desc_->GetName() + "_atomic_kernelname";
+  std::string attr_val_kernel_name;
+  bool has_set_atomic_kernel_name =
+      AttrUtils::GetStr(op_desc_, attr_key_kernel_name, "_atomic_kernelname", attr_val_kernel_name) &&
+      (kernel_name.compare(attr_val_kernel_name) == 0);
+  // fe set atomic clean/memset kernel name into corresponding nodes
+  // as this, ge can use this attr to find separate atomic clean/memset op
+  has_set_atomic_kernel_name = has_set_atomic_kernel_name && (op_desc_->GetType() != ATOMICADDRCLEAN) &&
+                               (op_desc_->GetType() != MEMSET);
+  if (!has_set_atomic_kernel_name) {
+    return false;
+  }
+  const bool is_need_atomic_clean = davinci_model_->IsNeedAtomicCleanTask(op_desc_);
+  GELOGD("Node: %s has_set_atomic_kernel_name: %d, is_need_atomic_clean: %d.", op_desc_->GetName().c_str(),
+         static_cast<int32_t>(has_set_atomic_kernel_name), static_cast<int32_t>(is_need_atomic_clean));
+  return (is_need_atomic_clean || is_soft_sync_op_);
+}
+
+bool KernelTaskInfo::IsWspAddrFolded(const OpDescPtr &op_desc) const {
+  std::string wsp_mode = kWspUnfoldedMode;
+  return ge::AttrUtils::GetStr(op_desc, kAttrNameAtomicWspMode, wsp_mode) &&
+         (wsp_mode == kWspFoldedMode);
+}
+
+void KernelTaskInfo::UpdateIoAndWorkspaceAddrs(const IowAddrs &iow_addrs) {
+  // todo: model args manager功能适配完毕后, 此处新增input_data_addrs_和iow_addrs.input_logic_addrs相等的校验
+  for (size_t i = 0UL; i < input_data_addrs_.size(); i++) {
+    input_data_addrs_[i] = (iow_addrs.input_logic_addrs.empty())
+        ? input_data_addrs_[i] : iow_addrs.input_logic_addrs[i].logic_addr;
+    input_mem_types_[i] = (iow_addrs.input_logic_addrs.empty())
+        ? input_mem_types_[i] : iow_addrs.input_logic_addrs[i].memory_type;
+  }
+
+  for (size_t i = 0UL; i < output_data_addrs_.size(); i++) {
+    output_data_addrs_[i] = (iow_addrs.output_logic_addrs.empty())
+        ? output_data_addrs_[i] : iow_addrs.output_logic_addrs[i].logic_addr;
+    output_mem_types_[i] = (iow_addrs.output_logic_addrs.empty())
+        ? output_mem_types_[i] : iow_addrs.output_logic_addrs[i].memory_type;
+  }
+
+  for (size_t i = 0UL; i < workspace_addrs_.size(); i++) {
+    workspace_addrs_[i] = (iow_addrs.workspace_logic_addrs.empty())
+        ? workspace_addrs_[i] : iow_addrs.workspace_logic_addrs[i].logic_addr;
+    workspace_mem_types_[i] = (iow_addrs.workspace_logic_addrs.empty())
+        ? workspace_mem_types_[i] : iow_addrs.workspace_logic_addrs[i].memory_type;
+  }
+}
+
+Status KernelTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const davinci_model,
+                            const PisToArgs &args, const PisToPersistentWorkspace &persistent_workspace,
+                            const IowAddrs &iow_addrs) {
+  GE_CHECK_NOTNULL(davinci_model);
+  (void)persistent_workspace;
+  davinci_model_ = davinci_model;
+  GE_CHK_STATUS_RET_NOLOG(SetStream(task_def.stream_id(), davinci_model_->GetStreamList()));
+
+  UpdateIoAndWorkspaceAddrs(iow_addrs);
+  if (IsAllKernel(task_type_)) {
+    GE_CHK_STATUS_RET_NOLOG(InitKernelWithHandle(task_def, args));
+  } else {
+    GE_CHK_STATUS_RET_NOLOG(InitKernel(task_def, args));
+  }
+
+  io_addr_mem_types_.resize(io_addrs_.size(), static_cast<uint64_t>(MemoryAppType::kMemoryTypeFix));
+  GE_ASSERT_SUCCESS(args_io_addrs_updater_.Init(davinci_model_->GetLogicalMemAllocation(), io_addrs_,
+      io_addr_mem_types_, {op_desc_->GetName(), op_desc_->GetType()}));
+
+  if ((IsAICoreKernel(kernel_type_) && l2_buffer_on_) ||
+      (kernel_type_ == ccKernelType::AI_CPU) ||
+      (kernel_type_ == ccKernelType::CUST_AI_CPU) ||
+      (kernel_type_ == ccKernelType::AI_CPU_KFC)) {
+    uint32_t pls = static_cast<uint32_t>(args_placement_);
+    const errno_t sec_ret = memcpy_s(args[pls].host_addr, args[pls].len,
+      args_addr_.data(), static_cast<size_t>(args_size_));
+    GE_ASSERT_EOK(sec_ret, "[Call][Memcpy] failed, size:%zu, ret:%d", args[pls].len, sec_ret);
+  }
+
+  GELOGD("KernelTaskInfo init finish.");
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::InitKernel(const domi::TaskDef &task_def, const PisToArgs &args) {
+  const domi::KernelDef &kernel_def = task_def.kernel();
+  const domi::KernelContext &context = kernel_def.context();
+  op_index_ = context.op_index();
+  op_desc_ = davinci_model_->GetOpByIndex(op_index_);
+  GE_CHECK_NOTNULL(op_desc_);
+  (void)AttrUtils::GetBool(op_desc_, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, is_soft_sync_op_);
+
+  // Old model will not take this value, its default value is 0,need to convert to the real default value 1.
+  block_dim_ = (kernel_def.block_dim() == 0U) ? 1U : kernel_def.block_dim();
+  cfg_.blockDimOffset = kernel_def.block_dim_offset();
+  is_separately_clean_task_ = IsSeparatelyCleanTask(kernel_def.kernel_name());
+
+  is_addrs_folded_ = IsWspAddrFolded(op_desc_);
+  GE_CHK_STATUS_RET_NOLOG(InitKernelByContext(task_def, context, args));
+  Status ret = FAILED;
+  if (IsAICoreKernel(kernel_type_)) {
+    ret = InitTVMTask(kernel_def);
+  } else if (kernel_type_ == ccKernelType::CUSTOMIZED) {
+    ret = InitAICPUCustomTask(op_desc_, kernel_def);
+  } else if (kernel_type_ == ccKernelType::AI_CPU_KFC) {
+    ret = InitAicpuKfcTask(kernel_def);
+  } else if ((kernel_type_ == ccKernelType::AI_CPU) || (kernel_type_ == ccKernelType::CUST_AI_CPU)) {
+    ret = InitAicpuTask(op_desc_, kernel_def);
+  } else {
+    REPORT_INNER_ERROR("E19999", "Node op:%s(%s) kernel type invalid", op_desc_->GetName().c_str(),
+                       op_desc_->GetType().c_str());
+    GELOGE(FAILED, "[Check][Param] Node op:%s(%s) kernel type invalid", op_desc_->GetName().c_str(),
+           op_desc_->GetType().c_str());
+    return ret;
+  }
+  if (!is_separately_clean_task_) {
+    InitDumpArgs(io_addr_offset_);
+  }
+  GELOGD("KernelTaskInfo init finish, result=%u.", ret);
+  return ret;
+}
+
+Status KernelTaskInfo::InitKernelWithHandle(const domi::TaskDef &task_def, const PisToArgs &args) {
+  const domi::KernelDefWithHandle &kernel_def = task_def.kernel_with_handle();
+  const domi::KernelContext &context = kernel_def.context();
+  op_index_ = context.op_index();
+  op_desc_ = davinci_model_->GetOpByIndex(op_index_);
+  GE_CHECK_NOTNULL(op_desc_);
+  (void)AttrUtils::GetBool(op_desc_, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, is_soft_sync_op_);
+  const auto tiling_info = op_desc_->GetExtAttr<std::shared_ptr<optiling::utils::OpRunInfo>>(ge::ATTR_NAME_OP_RUN_INFO);
+  if ((tiling_info != nullptr) && (*tiling_info != nullptr)) {
+    tiling_key_ = (*tiling_info)->GetTilingKey();
+  }
+
+  // Old model will not take this value, its default value is 0,need to convert to the real default value 1.
+  block_dim_ = (kernel_def.block_dim() == 0U) ? 1U : kernel_def.block_dim();
+  cfg_.blockDimOffset = kernel_def.block_dim_offset();
+  GE_CHK_STATUS_RET_NOLOG(InitKernelByContext(task_def, context, args));
+
+  if (!IsAICoreKernel(kernel_type_)) {
+    GELOGE(FAILED, "Op[%s] kernel type[%d] invalid.", op_desc_->GetName().c_str(), static_cast<int32_t>(kernel_type_));
+    return FAILED;
+  }
+  GE_CHK_STATUS_RET_NOLOG(InitTVMTask(kernel_def));
+
+  InitDumpArgs(io_addr_offset_);
+  GELOGD("KernelTaskInfo init with handle finish.");
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::InitKernelByContext(const domi::TaskDef &task_def, const domi::KernelContext &context,
+                                           const PisToArgs &args) {
+  operator_ = davinci_model_->GetOperatorByIndex(context.op_index());
+  GE_CHECK_NOTNULL(operator_);
+
+  if (context.origin_op_index_size() > CC_FUSION_OP_MAX) {
+    REPORT_INNER_ERROR("E19999", "origin_op_index_size:%d is more than CC_FUSION_OP_MAX(%d), op:%s(%s), check invalid",
+        context.origin_op_index_size(), CC_FUSION_OP_MAX, op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
+    GELOGE(PARAM_INVALID, "[Check][Param]invalid, origin_op_index_size:%d is more than CC_FUSION_OP_MAX(%d), op:%s(%s)",
+           context.origin_op_index_size(), CC_FUSION_OP_MAX, op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
+    return PARAM_INVALID;
+  }
+
+  GELOGD("KernelTaskInfo init start, is_skt_enable: %d.", static_cast<int32_t>(davinci_model_->IsSuperKernelEnable()));
+  kernel_type_ = static_cast<ccKernelType>(context.kernel_type());
+  (void)AttrUtils::GetBool(op_desc_, ATTR_N_BATCH_SPILT, is_n_batch_spilt_);
+  GELOGD("node[%s] is_n_batch_spilt %d", op_desc_->GetName().c_str(), static_cast<int32_t>(is_n_batch_spilt_));
+  (void)AttrUtils::GetInt(op_desc_, ATTR_NAME_FUSION_GROUP_KEY, group_key_);
+  has_group_key_ = (group_key_ != kInvalidGroupKey);
+  GELOGD("node[%s] has_group_key_ %d, group key is [%ld]", op_desc_->GetName().c_str(),
+         static_cast<int32_t>(has_group_key_), group_key_);
+  ctx_.opIndex = context.op_index();
+
+  GE_ASSERT_TRUE((args[static_cast<size_t>(args_placement_)].dev_addr != 0U),
+                 "[Check][Param] Op:%s, dev addr is nullptr.", op_desc_->GetName().c_str());
+  args_ = ValueToPtr(args[static_cast<size_t>(args_placement_)].dev_addr);
+
+  GE_ASSERT_SUCCESS(CopyTilingDataIfNeeded(), "Copy tiling data to device failid.");
+
+  const bool assemble_by_args_manager =
+      (!args_format_holder_.arg_descs.empty()) && (kernel_type_ != ccKernelType::CUSTOMIZED) && (!is_addrs_folded_);
+  if (assemble_by_args_manager) {
+    GE_ASSERT_SUCCESS(AssembleIoByArgsFormat(), "[Assemble][Addresses] failed, op = %s.", op_desc_->GetNamePtr());
+  } else {
+    GE_ASSERT_SUCCESS(SetIoAddrs(), "[Set][Addresses] failed, op = %s.", op_desc_->GetName().c_str());
+  }
+  InitFusionDumpInfo(op_desc_, task_def);
+
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::SaveSKTDumpInfo() {
+  GE_CHECK_NOTNULL(davinci_model_);
+  if (skt_dump_flag_ == RT_KERNEL_DEFAULT) {
+    GELOGD("no need save skt dump info");
+    return SUCCESS;
+  }
+  // all op in super kernel share one taskid and streamid
+  const SuperKernelTaskInfo &skt_info = davinci_model_->GetSuperKernelTaskInfo();
+  for (size_t i = 0U; i < skt_info.op_desc_list.size(); i++) {
+    davinci_model_->SaveDumpTask({skt_info.last_task_id, skt_info.last_stream_id, 0U, 0U}, skt_info.op_desc_list[i],
+                                 skt_info.dump_args_list[i]);
+  }
+  return SUCCESS;
+}
+
+void KernelTaskInfo::UpdateSKTTaskId() {
+  if (davinci_model_ != nullptr) {
+    davinci_model_->SuperKernelUpdateTaskId(skt_id_);
+  }
+}
+
+void KernelTaskInfo::UpdateTaskId() {
+  if (davinci_model_ != nullptr) {
+    GE_CHK_RT_EXEC(rtModelGetTaskId(davinci_model_->GetRtModelHandle(), &task_id_, &stream_id_), return);
+    GELOGD("UpdateTaskId:UpdateTaskId [%u], stream id [%u]:", task_id_, stream_id_);
+  }
+}
+
+Status KernelTaskInfo::SKTFinalize() {
+  UpdateSKTTaskId();
+  GE_CHK_STATUS_RET(SaveSKTDumpInfo(), "[Save][SKTDumpInfo] failed");
+  GELOGI("SuperKernel Distribute [skt_id:%u]", skt_id_);
+  davinci_model_->SuperKernelFinalize(sm_desc_, kInvalidGroupKey);
+  return SUCCESS;
+}
+
+uint32_t KernelTaskInfo::GetDumpFlag() const {
+  const SuperKernelTaskInfo &skt_info = davinci_model_->GetSuperKernelTaskInfo();
+  for (const uint32_t flag : skt_info.dump_flag_list) {
+    if (flag == RT_KERNEL_DUMPFLAG) {
+      return RT_KERNEL_DUMPFLAG;
+    }
+  }
+  return RT_KERNEL_DEFAULT;
+}
+
+Status KernelTaskInfo::SuperKernelLaunch() {
+  const SuperKernelTaskInfo &skt_info = davinci_model_->GetSuperKernelTaskInfo();
+  if (skt_info.kernel_list.empty()) {
+    GELOGI("SuperKernelLaunch: Skt_kernel_list has no task, just return");
+    return SUCCESS;
+  }
+
+  auto &skt_kernel_list = skt_info.kernel_list;
+  auto &skt_arg_list = skt_info.arg_list;
+  GELOGI("SuperKernelLaunch: Skt_kernel_list size[%zu] skt_arg_list[%zu]", skt_kernel_list.size(), skt_arg_list.size());
+  if ((skt_kernel_list.size() == kSKTSingleSize) && (skt_arg_list.size() == kSKTSingleSize)) {
+    SetTaskTag(op_desc_->GetName().c_str());
+    rtArgsEx_t args_ex = {};
+    args_ex.args = skt_info.arg_list.front();
+    args_ex.argsSize = skt_info.last_args_size;
+    GE_CHK_RT_RET(rtKernelLaunchWithFlag(skt_info.kernel_list.front(), static_cast<uint32_t>(skt_info.last_block_dim),
+                                         &args_ex, PtrToPtr<void, rtSmDesc_t>(skt_info.last_sm_desc),
+                                         skt_info.last_stream, skt_info.last_dump_flag));
+    call_save_dump_ = true;
+    GE_CHK_STATUS_RET(SKTFinalize(), "[Call][SKTFinalize] failed");
+    return SUCCESS;
+  }
+  // Create super kernel factory
+  skt::SuperKernelFactory *const factory = &skt::SuperKernelFactory::GetInstance();
+  // Init super kernel factory
+  Status ge_ret = factory->Init();
+  if (ge_ret != SUCCESS) {
+    REPORT_CALL_ERROR("E19999", "Call SuperKernelFactory init fail, ret:0x%X", ge_ret);
+    GELOGE(ge_ret, "[Init][SuperKernelFactory] failed, ret:0x%X", ge_ret);
+    return ge_ret;
+  }
+  // Call the fuse API
+  std::unique_ptr<skt::SuperKernel> superKernel = nullptr;
+  ge_ret = factory->FuseKernels(skt_kernel_list, skt_arg_list, skt_info.last_block_dim, superKernel);
+  if (ge_ret != SUCCESS) {
+    REPORT_CALL_ERROR("E19999", "Call SuperKernelFactory FuseKernels fail, ret:0x%X", ge_ret);
+    GELOGE(ge_ret, "[Call][FuseKernels] failed, ret:0x%X", ge_ret);
+    return ge_ret;
+  }
+  // Launch a super kernel
+  skt_dump_flag_ = GetDumpFlag();
+  ge_ret = superKernel->Launch(skt_info.last_stream, skt_dump_flag_, op_desc_->GetName().c_str());
+  if (ge_ret != SUCCESS) {
+    REPORT_CALL_ERROR("E19999", "Call SuperKernelFactory Launch fail, ret:0x%X", ge_ret);
+    GELOGE(ge_ret, "[Call][Launch] failed, ret:0x%X", ge_ret);
+    return ge_ret;
+  }
+  GELOGI("SuperKernelLaunch: success[skt_kernel_list size[%zu] skt_arg_list[%zu]]", skt_kernel_list.size(),
+         skt_arg_list.size());
+  // record skt addr for release
+  superkernel_dev_nav_table_ = superKernel->GetNavTablePtr();
+  superkernel_device_args_addr_ = superKernel->GetDeviceArgsPtr();
+  GE_CHK_STATUS_RET(SKTFinalize(), "[Call][SKTFinalize] failed");
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::SaveSuperKernelInfo() {
+  const SktTaskInfo task_info {
+    stream_, sm_desc_, stub_func_, args_, args_size_, block_dim_, group_key_, dump_flag_,
+    static_cast<uintptr_t>(PtrToValue(skt_dump_args_))};
+  davinci_model_->SuperKernelSaveTask(op_desc_, task_info);
+
+  // last node in a stream, just launch
+  if (IsMarkedLastNode()) {
+    return SuperKernelLaunch();
+  }
+
+  return SUCCESS;
+}
+
+bool KernelTaskInfo::IsMarkedLastNode() const {
+  if (davinci_model_ == nullptr) {
+    REPORT_INNER_ERROR("E19999", "Check param davinci_model nullptr");
+    GELOGE(PARAM_INVALID, "[Check][Param] davinci_model is null!");
+    return false;
+  }
+  const OpDescPtr op_desc = davinci_model_->GetOpByIndex(ctx_.opIndex);
+  if (op_desc == nullptr) {
+    REPORT_INNER_ERROR("E19999", "Can't get op_desc from davinci_model by index:%u", ctx_.opIndex);
+    GELOGE(INTERNAL_ERROR, "[Get][Op] by index failed, index:%u is out of range!", ctx_.opIndex);
+    return false;
+  }
+  bool is_last_node = false;
+  (void)AttrUtils::GetBool(op_desc, kIsLastNode, is_last_node);
+  return is_last_node;
+}
+
+// current task 's block dim and stream and grouo key (if have) must same with last task,
+// then may be saved to skt task list; else
+// call skt launch those saved tasks before
+bool KernelTaskInfo::FirstCallSKTLaunchCheck() const {
+  const SuperKernelTaskInfo &skt_info = davinci_model_->GetSuperKernelTaskInfo();
+  return ((block_dim_ != skt_info.last_block_dim) || (stream_ != skt_info.last_stream) ||
+          (has_group_key_ && (group_key_ != skt_info.last_group_key)));
+}
+
+// current task has group_id or has n ATTR_N_BATCH_SPLIT then save it to skt task list; else
+// call skt launch those saved tasks and call rtlaunch for current task
+bool KernelTaskInfo::DoubleCallSKTSaveCheck() const {
+  return ((!is_n_batch_spilt_) && (!has_group_key_));
+}
+
+Status KernelTaskInfo::SuperKernelDistribute() {
+  Status ret;
+  if (FirstCallSKTLaunchCheck()) {
+    ret = SuperKernelLaunch();
+    if (ret != SUCCESS) {
+      GELOGE(FAILED, "[Call][SuperKernelLaunch] failed, taskid:%u", task_id_);
+      return FAILED;
+    }
+  }
+  if (DoubleCallSKTSaveCheck()) {
+    // 1.launch before
+    ret = SuperKernelLaunch();
+    if (ret != SUCCESS) {
+      GELOGE(ret, "[Call][SuperKernelLaunch] failed, taskid:%u", task_id_);
+      return ret;
+    }
+    // 2.launch current
+    SetTaskTag(op_desc_->GetName().c_str());
+    rtArgsEx_t args_ex = {};
+    args_ex.args = args_;
+    args_ex.argsSize =
+        customized_args_info_.customized_aligned ? customized_args_info_.kernel_def_args_size : args_size_;
+    GE_CHK_RT_RET(rtKernelLaunchWithFlag(stub_func_, block_dim_, &args_ex,
+                                         PtrToPtr<void, rtSmDesc_t>(sm_desc_), stream_, dump_flag_));
+    call_save_dump_ = true;
+    UpdateTaskId();
+    GELOGI("Current Common Task Distribute [taskid:%u]", task_id_);
+  } else {
+    ret = SaveSuperKernelInfo();
+    if (ret != SUCCESS) {
+      GELOGE(ret, "[Call][SaveSuperKernelInfo] failed, taskid:%u", task_id_);
+      return ret;
+    }
+  }
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::Distribute() {
+  GELOGI("KernelTaskInfo Distribute Start, op: %s", op_desc_->GetName().c_str());
+  const TaskProfGuarder prof_guarder(this);
+  const bool is_aicpu = (kernel_type_ == ccKernelType::AI_CPU) || (kernel_type_ == ccKernelType::CUST_AI_CPU);
+  if (is_aicpu) {
+    // Use the 5th and 6th bits of dump_flag_ indicate the value of topic_type.
+    // xxxxxxxx xxxxxxxx xxxxxxxx xx00xxxx: DEVICE_ONLY
+    // xxxxxxxx xxxxxxxx xxxxxxxx xx01xxxx: DEVICE_FIRST
+    // xxxxxxxx xxxxxxxx xxxxxxxx xx10xxxx: HOST_ONLY
+    // xxxxxxxx xxxxxxxx xxxxxxxx xx11xxxx: HOST_FIRST
+    dump_flag_ = dump_flag_ | static_cast<uint32_t>(deploy_type_flag_);
+    // Use the 9th-11th bits of dump_flag_ indicate the value of qos. 12th indicate qos on/off
+    // xxxxxxxx xxxxxxxx xxxx0000 xxxxxxxx: qos off
+    // xxxxxxxx xxxxxxxx xxxx1000 xxxxxxxx: qos on, level=0(min level)
+    // xxxxxxxx xxxxxxxx xxxx1111 xxxxxxxx: qos on, level=7(max level)
+    dump_flag_ = dump_flag_ | qos_level_flag_;
+    GELOGI("distribute task info kernel_type: %d, flag: %u", static_cast<int32_t>(kernel_type_), dump_flag_);
+    const auto ret = SuperKernelLaunch();
+    if (ret != SUCCESS) {
+      GELOGE(ret, "[Call][SuperKernelLaunch] failed, taskid:%u", task_id_);
+      return ret;
+    }
+    GE_RETURN_IF_ERROR(AssembleKernelNamesAndLaunch());
+    call_save_dump_ = true;
+  } else if (kernel_type_ == ccKernelType::AI_CPU_KFC) {
+    GE_CHK_STATUS_RET(LaunchAicpuKernelWithArgs(), "Launch aicpu kernel with args failed, op:[%s].",
+                      op_desc_->GetNamePtr());
+    call_save_dump_ = true;
+  } else {
+    const SuperKernelTaskInfo &skt_info = davinci_model_->GetSuperKernelTaskInfo();
+    GELOGD("KernelTaskInfo Distribute Start, sktenable:%d taskid:%u sktid:%u last_sktid:%u stubfunc_name:%s "
+           "stubfunc:%p blockdim:%u stream:%p",
+           static_cast<int32_t>(davinci_model_->IsSuperKernelEnable()), task_id_, skt_id_, skt_info.last_task_id,
+           stub_func_name_.c_str(), stub_func_, block_dim_, stream_);
+    if (davinci_model_->IsSuperKernelEnable()) {
+      GE_RETURN_IF_ERROR(SuperKernelDistribute());
+    } else {
+      GE_CHK_STATUS_RET(DistributeAicoreTask(), "Launch kernel of aicore task failed.");
+      call_save_dump_ = true;
+    }
+  }
+
+  // set for task_id_
+  UpdateTaskId();
+  if (is_blocking_aicpu_op_) {
+    if (DistributeWaitTaskForAicpuBlockingOp() != SUCCESS) {
+      GELOGE(FAILED, "[Call][DistributeWaitTaskForAicpuBlockingOp] Call DistributeWaitTaskForAicpuBlockingOp failed");
+      return FAILED;
+    }
+  }
+  GELOGD("KernelTaskInfo Distribute Success. taskid:%d sktid:%d stubfunc_name:%s stubfunc:%p blockdim:%d stream:%p",
+         task_id_, skt_id_, stub_func_name_.c_str(), stub_func_, block_dim_, stream_);
+  op_desc_.reset(); // Not hold OpDesc after distribute.
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::DistributeAicoreTask() {
+  GE_CHECK_NOTNULL(op_desc_);
+  GE_ASSERT_SUCCESS(ReportL0ExceptionDumpInfo(op_desc_, l0_dump_list_), "[%s] report l0 exception dump addr failed",
+                    op_desc_->GetNamePtr());
+  // call rtKernelLaunch for current task
+  const string op_name = op_desc_->GetName();
+  GELOGD("Start to launch kernel of %s.", op_name.c_str());
+  SetTaskTag(op_name.c_str());
+  args_ex_.args = args_;
+  args_ex_.argsSize =
+      customized_args_info_.customized_aligned ? customized_args_info_.kernel_def_args_size : args_size_;
+  GE_CHK_STATUS_RET_NOLOG(SetQosCfg());
+  cfg_.dumpflag = dump_flag_;
+
+  switch (task_type_) {
+    case RT_MODEL_TASK_KERNEL:
+      GE_CHK_RT_RET(rtKernelLaunchWithFlagV2(stub_func_, block_dim_, &args_ex_, PtrToPtr<void, rtSmDesc_t>(sm_desc_),
+                                             stream_, dump_flag_, &cfg_));
+      break;
+    case RT_MODEL_TASK_ALL_KERNEL:
+      GE_CHK_RT_RET(rtKernelLaunchWithHandleV2(handle_, tiling_key_, block_dim_, &args_ex_, nullptr, stream_, &cfg_));
+      break;
+    case RT_MODEL_TASK_VECTOR_KERNEL:
+      GE_CHK_RT_RET(rtVectorCoreKernelLaunch(stub_func_, block_dim_, &args_ex_, PtrToPtr<void, rtSmDesc_t>(sm_desc_),
+                                             stream_, dump_flag_, &cfg_));
+      break;
+    case RT_MODEL_TASK_VECTOR_ALL_KERNEL:
+      GE_CHK_RT_RET(
+          rtVectorCoreKernelLaunchWithHandle(handle_, tiling_key_, block_dim_, &args_ex_, nullptr, stream_, &cfg_));
+      break;
+    default:
+      // misra
+      break;
+  }
+
+  GE_CHK_RT_RET(rtModelGetTaskId(davinci_model_->GetRtModelHandle(), &task_id_, &stream_id_));
+  std::shared_ptr<TilingContextAddr> default_ctx_ptr = nullptr;
+  std::shared_ptr<TilingContextAddr> tiling_context_addr =
+      op_desc_->TryGetExtAttr(kTilingContextAddrs, default_ctx_ptr);
+  if (tiling_context_addr != nullptr) {
+    auto sink_info = MakeShared<TilingSinkTaskInfo>();
+    GE_ASSERT_NOTNULL(sink_info);
+    sink_info->task_id = task_id_;
+    sink_info->stream = stream_;
+    sink_info->ffts_task_handle = nullptr;
+    GE_ASSERT_TRUE(op_desc_->SetExtAttr(kTilingSinkTaskInfo, sink_info));
+  }
+
+  GELOGI(
+      "Node: %s launch kernel success, task_type:%u, args: %p, argsize: %u, tiling key: %lu, block dim: %u, "
+      "stream_id:%u, task_id:%u.",
+      op_desc_->GetName().c_str(), static_cast<uint32_t>(task_type_), args_ex_.args, args_ex_.argsSize, tiling_key_,
+      block_dim_, stream_id_, task_id_);
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::UpdateRunInfoByTilingResult(const optiling::utils::OpRunInfo *const run_info) {
+  block_dim_ = run_info->GetBlockDim();
+  tiling_key_ = run_info->GetTilingKey();
+  clear_atomic_ = run_info->GetClearAtomic();
+  const auto workspaces = run_info->GetAllWorkspaces();
+  op_desc_->SetWorkspaceBytes(workspaces);
+  GELOGI("Update run info of %s, block dim: %u, tiling key: %lu, clear atomic: %d, workspace size: %zu.",
+         op_desc_->GetName().c_str(), block_dim_, tiling_key_, static_cast<int32_t>(clear_atomic_), workspaces.size());
+
+  return SUCCESS;
+}
+
+void KernelTaskInfo::PostProcess(const domi::TaskDef &task_def) {
+  if (has_memory_log && (kernel_type_ == ccKernelType::CUST_AI_CPU)) {
+    davinci_model_->SetAiCpuCustFlag(true);
+  }
+
+  if (!IsAllKernel(task_type_)) {
+    if (!is_separately_clean_task_) {
+      const auto &context_def = task_def.kernel().context();
+      davinci_model_->SaveDfxInfo(context_def.op_index(), task_def, *this);
+    }
+  } else {
+    const auto &context_def = task_def.kernel_with_handle().context();
+    davinci_model_->SaveDfxInfo(context_def.op_index(), task_def, *this);
+  }
+
+  if (has_memory_log && (kernel_type_ == ccKernelType::CUST_AI_CPU)) {
+    davinci_model_->SetAiCpuCustFlag(false);
+  }
+  ResetArgsEx();
+}
+
+Status KernelTaskInfo::CheckDeviceSupportBlockingAicpuOpProcess(bool &is_support) const {
+  int32_t device_id = 0;
+  GE_CHK_RT_RET(rtGetDevice(&device_id));
+
+  int32_t val = 0;
+  GE_CHK_RT_RET(rtGetDeviceCapability(device_id, FEATURE_TYPE_BLOCKING_OPERATOR, RT_MODULE_TYPE_AICPU, &val));
+  if ((val != RT_AICPU_BLOCKING_OP_NOT_SUPPORT) && (val != RT_AICPU_BLOCKING_OP_SUPPORT)) {
+    REPORT_INNER_ERROR("E19999", "Value should be %d or %d but %d", RT_AICPU_BLOCKING_OP_NOT_SUPPORT,
+                       RT_AICPU_BLOCKING_OP_SUPPORT, val);
+    GELOGE(FAILED, "[Check][Value] Value should be %d or %d but %d", RT_AICPU_BLOCKING_OP_NOT_SUPPORT,
+           RT_AICPU_BLOCKING_OP_SUPPORT, val);
+    return FAILED;
+  }
+  is_support = (val == RT_AICPU_BLOCKING_OP_SUPPORT);
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::UpdateEventIdForAicpuBlockingOp(const hybrid::AicpuExtInfoHandler &ext_handle) const {
+  if (is_blocking_aicpu_op_) {
+    bool is_support = false;
+    if (CheckDeviceSupportBlockingAicpuOpProcess(is_support) != SUCCESS) {
+      GELOGE(FAILED, "[Call][CheckDeviceSupportBlockingAicpuOpProcess] Call CheckDeviceSupportBlockingAicpuOp failed");
+      return FAILED;
+    }
+    if (!is_support) {
+      GELOGD("Device not support blocking aicpu op process");
+      return SUCCESS;
+    }
+    uint32_t event_id = 0U;
+    if (davinci_model_->GetEventIdForBlockingAicpuOp(op_desc_, stream_, event_id) != SUCCESS) {
+      GELOGE(FAILED, "[Get][EventId] Get event id failed for op:%s(%s)", op_desc_->GetName().c_str(),
+             op_desc_->GetType().c_str());
+      return FAILED;
+    }
+    if (ext_handle.UpdateEventId(event_id) != SUCCESS) {
+      GELOGE(FAILED, "[Update][EventId] Update event id failed for op:%s(%s)", op_desc_->GetName().c_str(),
+             op_desc_->GetType().c_str());
+      return FAILED;
+    }
+    GELOGI("Update event_id=%u success", event_id);
+  }
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::DistributeWaitTaskForAicpuBlockingOp() const {
+  bool is_support = false;
+  if (CheckDeviceSupportBlockingAicpuOpProcess(is_support) != SUCCESS) {
+    GELOGE(FAILED, "[Call][CheckDeviceSupportBlockingAicpuOpProcess] Call CheckDeviceSupportBlockingAicpuOp failed");
+    return FAILED;
+  }
+  if (!is_support) {
+    GELOGD("device not support blocking aicpu op process.");
+    return SUCCESS;
+  }
+  GELOGD("Distribute wait task begin");
+  rtEvent_t rt_event = nullptr;
+  if (davinci_model_->GetEventByStream(stream_, rt_event) != SUCCESS) {
+    REPORT_CALL_ERROR("E19999", "Call GetEventByStream failed");
+    GELOGE(FAILED, "[Call][GetEventByStream] Call GetEventByStream failed");
+    return FAILED;
+  }
+
+  GE_CHK_RT_RET(rtStreamWaitEvent(stream_, rt_event));
+  GE_CHK_RT_RET(rtEventReset(rt_event, stream_));
+
+  return SUCCESS;
+}
+
+void KernelTaskInfo::GetAtomicOutAddrs(const std::vector<uint64_t> &output_data_addrs,
+                                       std::vector<uint64_t> &atomic_output_data_addrs) const {
+  std::vector<uint64_t> output_addr_mem_types;
+  std::vector<uint64_t> atomic_output_addr_mem_types;
+  output_addr_mem_types.reserve(output_data_addrs.size());
+  GetAtomicOutAddrs(output_data_addrs, output_addr_mem_types, atomic_output_data_addrs, atomic_output_addr_mem_types);
+}
+
+void KernelTaskInfo::GetAtomicOutAddrs(const std::vector<uint64_t> &output_data_addrs,
+                                       const std::vector<uint64_t> &output_addr_mem_types,
+                                       std::vector<uint64_t> &atomic_output_data_addrs,
+                                       std::vector<uint64_t> &atomic_output_addr_mem_types) const {
+  std::vector<int64_t> atomic_output_indices;
+  (void) AttrUtils::GetListInt(op_desc_, ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_indices);
+  for (const int64_t output_index : atomic_output_indices) {
+    if (output_index < static_cast<int64_t>(output_data_addrs.size())) {
+      atomic_output_data_addrs.push_back(output_data_addrs[static_cast<size_t>(output_index)]);
+      atomic_output_addr_mem_types.push_back(output_addr_mem_types[static_cast<size_t>(output_index)]);
+    }
+  }
+}
+
+
+void KernelTaskInfo::GetAtomicWorkspaceAddrs(const std::vector<uint64_t> &workspace_data_addrs,
+                                             std::vector<uint64_t> &atomic_workspace_data_addrs) const {
+  std::vector<uint64_t> workspace_addr_types;
+  std::vector<uint64_t> atomic_workspace_addr_types;
+  workspace_addr_types.reserve(workspace_data_addrs.size());
+  GetAtomicWorkspaceAddrs(workspace_data_addrs, workspace_addr_types, atomic_workspace_data_addrs,
+                          atomic_workspace_addr_types);
+}
+
+void KernelTaskInfo::GetAtomicWorkspaceAddrs(const std::vector<uint64_t> &workspace_data_addrs,
+                                             const std::vector<uint64_t> &workspace_addr_types,
+                                             std::vector<uint64_t> &atomic_workspace_data_addrs,
+                                             std::vector<uint64_t> &atomic_workspace_addr_types) const {
+  GeAttrValue::NAMED_ATTRS workspaces;
+  if (AttrUtils::GetNamedAttrs(op_desc_, EXT_ATTR_ATOMIC_WORKSPACE_INFO, workspaces)) {
+    std::vector<int64_t> value;
+    const std::string &op_name = op_desc_->GetName();
+    (void) AttrUtils::GetListInt(workspaces, op_name, value);
+    for (auto &index : value) {
+      if (index < static_cast<int64_t>(workspace_data_addrs.size())) {
+        atomic_workspace_data_addrs.push_back(workspace_data_addrs[static_cast<size_t>(index)]);
+        atomic_workspace_addr_types.push_back(workspace_addr_types[static_cast<size_t>(index)]);
+      }
+    }
+  }
+}
+
+Status KernelTaskInfo::SetIoAddrsForCustomized() {
+  if (kernel_type_ != ccKernelType::CUSTOMIZED) {
+    return SUCCESS;
+  }
+  std::vector<uint64_t> mem_types;
+  std::vector<uint64_t> tensor_device_addrs;
+  const size_t kernel_def_args_size_align =
+      MemSizeAlign(static_cast<size_t>(customized_args_info_.kernel_def_args_size), kAddressLen);
+  const size_t args_num = kernel_def_args_size_align / kAddressLen;
+  (void)tensor_device_addrs.insert(tensor_device_addrs.cend(), args_num, 0);
+  (void)mem_types.insert(mem_types.cend(), args_num, static_cast<uint64_t>(MemoryAppType::kMemoryTypeFix));
+  GELOGD("customized has kernel_def_args_size:%u, after align:%u, args num:%zu",
+         customized_args_info_.kernel_def_args_size, kernel_def_args_size_align, args_num);
+
+  (void)tensor_device_addrs.insert(tensor_device_addrs.cend(), input_data_addrs_.cbegin(), input_data_addrs_.cend());
+  (void)tensor_device_addrs.insert(tensor_device_addrs.cend(), output_data_addrs_.cbegin(), output_data_addrs_.cend());
+  (void)mem_types.insert(mem_types.cend(), input_mem_types_.cbegin(), input_mem_types_.cend());
+  (void)mem_types.insert(mem_types.cend(), output_mem_types_.cbegin(), output_mem_types_.cend());
+
+  io_addrs_.resize(tensor_device_addrs.size());
+  (void)io_addr_mem_types_.insert(io_addr_mem_types_.cend(), mem_types.cbegin(), mem_types.cend());
+  size_t args_size = 0UL;
+  GE_ASSERT_TRUE(!ge::MulOverflow(io_addrs_.size(), kAddressLen, args_size));
+  GE_ASSERT_SUCCESS(InitArgsAddr(tensor_device_addrs, PtrToPtr<uint64_t, uint8_t>(io_addrs_.data()),
+                                 io_addr_mem_types_, args_size));
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::SetIoAddrs() {
+  if (kernel_type_ == ccKernelType::CUSTOMIZED) {
+    return SetIoAddrsForCustomized();
+  }
+
+  std::vector<uint64_t> mem_types;
+  std::vector<uint64_t> tensor_device_addrs;
+  if (!is_separately_clean_task_) {
+    (void)tensor_device_addrs.insert(tensor_device_addrs.cend(), input_data_addrs_.cbegin(), input_data_addrs_.cend());
+    (void)tensor_device_addrs.insert(tensor_device_addrs.cend(), output_data_addrs_.cbegin(),
+                                     output_data_addrs_.cend());
+    (void)mem_types.insert(mem_types.cend(), input_mem_types_.cbegin(), input_mem_types_.cend());
+    (void)mem_types.insert(mem_types.cend(), output_mem_types_.cbegin(), output_mem_types_.cend());
+  } else {
+    GetAtomicOutAddrs(output_data_addrs_, output_mem_types_, tensor_device_addrs, mem_types);
+  }
+
+  if (IsAICoreKernel(kernel_type_)) {
+    if (!is_separately_clean_task_) {
+      (void)tensor_device_addrs.insert(tensor_device_addrs.cend(), workspace_addrs_.cbegin(), workspace_addrs_.cend());
+      (void)mem_types.insert(mem_types.cend(), workspace_mem_types_.cbegin(), workspace_mem_types_.cend());
+    } else {
+      GetAtomicWorkspaceAddrs(workspace_addrs_, workspace_mem_types_, tensor_device_addrs, mem_types);
+    }
+  }
+  SaveL0DumpList(tensor_device_addrs.size());
+
+  if (has_tiling_) {
+    tensor_device_addrs.emplace_back(PtrToValue(tiling_data_addr_));
+    mem_types.push_back(static_cast<uint64_t>(MemoryAppType::kMemoryTypeFix));
+    GELOGD("Node: %s needs to reserve a tiling data address.", op_desc_->GetName().c_str());
+  }
+
+  // Refresh the address for overflow detection
+  if (KernelTaskInfo::HasOverflowAddr(op_desc_)) {
+    tensor_device_addrs.push_back(PtrToValue(davinci_model_->GetOverflowAddr()));
+    mem_types.push_back(static_cast<uint64_t>(MemoryAppType::kMemoryTypeFix));
+  }
+
+  size_t io_addrs_element_num = tensor_device_addrs.size();
+  if (is_addrs_folded_) {
+    io_addrs_element_num += 1UL;
+  }
+  io_addrs_.resize(io_addrs_element_num);
+  (void)io_addr_mem_types_.insert(io_addr_mem_types_.cend(), mem_types.cbegin(), mem_types.cend());
+  size_t args_size = 0UL;
+  GE_ASSERT_TRUE(!ge::MulOverflow(io_addrs_.size(), kAddressLen, args_size));
+  GE_ASSERT_SUCCESS(InitArgsAddr(tensor_device_addrs, PtrToPtr<uint64_t, uint8_t>(io_addrs_.data()),
+                                 io_addr_mem_types_, args_size));
+  return SUCCESS;
+}
+
+void KernelTaskInfo::AppendIoAddr(const uint64_t addr, const uint64_t addr_type) {
+  io_addrs_.push_back(addr);
+  io_addr_mem_types_.push_back(addr_type);
+}
+
+void KernelTaskInfo::SaveL0DumpList(const size_t io_addr_size) {
+  if (is_addrs_folded_) {
+    uint64_t level_num = static_cast<uint64_t>(io_addr_size) & kBitFlag8;
+    level_num |= kLevel2BitFlagCustom;
+    l0_dump_list_.push_back(level_num);
+  }
+  if (!is_separately_clean_task_) {
+    const size_t level1_num = input_data_addrs_.size() + output_data_addrs_.size() + workspace_addrs_.size();
+    for (uint64_t i = 0UL; i < level1_num; ++i) {
+      l0_dump_list_.push_back(i);
+    }
+  } else {
+    size_t relevant_idx = input_data_addrs_.size();
+    std::vector<int64_t> atomic_output_indices;
+    (void)AttrUtils::GetListInt(op_desc_, ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_indices);
+    for (const int64_t idx : atomic_output_indices) {
+      if (static_cast<size_t>(idx) < output_data_addrs_.size()) {
+        l0_dump_list_.push_back(relevant_idx + static_cast<uint64_t>(idx));
+      }
+    }
+    relevant_idx += output_data_addrs_.size();
+    GeAttrValue::NAMED_ATTRS workspaces;
+    (void)AttrUtils::GetNamedAttrs(op_desc_, EXT_ATTR_ATOMIC_WORKSPACE_INFO, workspaces);
+    std::vector<int64_t> value;
+    const std::string &op_name = op_desc_->GetName();
+    (void)AttrUtils::GetListInt(workspaces, op_name, value);
+    for (const int64_t idx : value) {
+      if (static_cast<size_t>(idx) < workspace_addrs_.size()) {
+        l0_dump_list_.push_back(relevant_idx + static_cast<uint64_t>(idx));
+      }
+    }
+  }
+}
+
+Status KernelTaskInfo::ParseArgsFormat(const std::string &args_format) {
+  GE_ASSERT_SUCCESS(ArgsFormatDesc::Parse(op_desc_, args_format, args_format_holder_.arg_descs),
+                    "Formatted args [%s] parsed failed.", args_format.c_str());
+  GE_ASSERT_GRAPH_SUCCESS(OpDescUtils::GetIrInputInstanceDescRange(op_desc_, args_format_holder_.ir_input_2_range));
+  GE_ASSERT_GRAPH_SUCCESS(OpDescUtils::GetIrOutputDescRange(op_desc_, args_format_holder_.ir_output_2_range));
+  auto &arg_descs = args_format_holder_.arg_descs;
+  for (const auto &arg_format : arg_descs) {
+    if (arg_format.addr_type == AddrType::INPUT_DESC) {
+      GE_ASSERT(arg_format.ir_idx >= 0 &&
+                static_cast<size_t>(arg_format.ir_idx) < args_format_holder_.ir_input_2_range.size());
+      const auto &ir_range = args_format_holder_.ir_input_2_range[static_cast<size_t>(arg_format.ir_idx)];
+      args_format_holder_.offset_idx.push_back(args_format_holder_.shape_infos.size());
+      args_format_holder_.shape_infos.push_back(0);  // placeholder
+      args_format_holder_.level1_addr_cnt += ir_range.second;
+      for (size_t idx = 0UL; idx < ir_range.second; ++idx) {
+        auto input_desc = op_desc_->MutableInputDesc(static_cast<uint32_t>(ir_range.first + idx));
+        GE_ASSERT_NOTNULL(input_desc);
+        AppendShapeDesc(*input_desc, args_format_holder_.shape_infos);
+      }
+    } else if (arg_format.addr_type == AddrType::OUTPUT_DESC) {
+      GE_ASSERT(arg_format.ir_idx >= 0 &&
+                static_cast<size_t>(arg_format.ir_idx) < args_format_holder_.ir_output_2_range.size());
+      const auto &ir_range = args_format_holder_.ir_output_2_range[static_cast<size_t>(arg_format.ir_idx)];
+      args_format_holder_.offset_idx.push_back(args_format_holder_.shape_infos.size());
+      args_format_holder_.shape_infos.push_back(0);  // placeholder
+      args_format_holder_.level1_addr_cnt += ir_range.second;
+      for (size_t idx = 0UL; idx < ir_range.second; ++idx) {
+        auto output_desc = op_desc_->MutableOutputDesc(static_cast<uint32_t>(ir_range.first + idx));
+        GE_ASSERT_NOTNULL(output_desc);
+        AppendShapeDesc(*output_desc, args_format_holder_.shape_infos);
+      }
+    } else if (arg_format.addr_type == AddrType::TILING_CONTEXT &&
+               arg_format.ir_idx == static_cast<int32_t>(TilingContextSubType::TILING_CONTEXT)) {
+      const auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance()
+        .GetDefaultSpaceRegistry(op_desc_->GetOppImplVersion());
+      const auto op_impl = space_registry->GetOpImpl(op_desc_->GetType());
+      GE_ASSERT_NOTNULL(op_impl, "Failed to get op registry func for node %s.", op_desc_->GetNamePtr());
+      for (size_t i = 0UL; i < op_desc_->GetInputsSize(); ++i) {
+        size_t ir_index = 0UL;
+        GE_ASSERT_SUCCESS(ge::OpDescUtils::GetInputIrIndexByInstanceIndex(op_desc_, i, ir_index));
+        if (op_impl->IsTilingInputDataDependency(ir_index)) {
+          GELOGI("Node [%s]'s [%zu]th input has tiling dependency.", op_desc_->GetNamePtr(), i);
+          args_format_holder_.tiling_depends_input_idx.push_back(i);
+        }
+      }
+    } else {
+      // misra
+    }
+  }
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::AssembleShapeInfoAddrs(const std::vector<ArgDesc> &dynamic_args_desc,
+                                              const std::vector<size_t> &level2_addr_idx) {
+  // copy shape_infos
+  const size_t io_size = io_addrs_.size();
+  (void)io_addrs_.insert(io_addrs_.cend(), args_format_holder_.shape_infos.cbegin(),
+                         args_format_holder_.shape_infos.cend());
+  (void)io_addr_mem_types_.insert(io_addr_mem_types_.cend(), args_format_holder_.shape_infos.size(), kAbsoluteMemType);
+
+  std::map<size_t, std::pair<size_t, size_t>> &ir_input_2_range = args_format_holder_.ir_input_2_range;
+  std::map<size_t, std::pair<size_t, size_t>> &ir_output_2_range = args_format_holder_.ir_output_2_range;
+  // append additional level1 addr
+  GE_ASSERT(dynamic_args_desc.size() == args_format_holder_.offset_idx.size());
+  for (size_t i = 0UL; i < dynamic_args_desc.size(); ++i) {
+    GE_ASSERT(args_format_holder_.offset_idx[i] < args_format_holder_.shape_infos.size());
+    const size_t ptr_offset_idx = io_size + args_format_holder_.offset_idx[i];
+    GE_ASSERT(ptr_offset_idx < io_addrs_.size());
+    GE_ASSERT(level2_addr_idx[i] < io_addrs_.size());
+    // addr to ptr offset
+    io_addrs_[level2_addr_idx[i]] = PtrToValue(args_) + static_cast<uint64_t>(ptr_offset_idx * sizeof(uint64_t));
+    // ptr_offset to real addr
+    io_addrs_[ptr_offset_idx] = static_cast<uint64_t>((io_addrs_.size() - ptr_offset_idx) * sizeof(uint64_t));
+    GELOGD("Set ptr_offset idx:[%zu], addr:[%lx] value:[%lx]", ptr_offset_idx, io_addrs_[level2_addr_idx[i]],
+           io_addrs_[ptr_offset_idx]);
+    if (dynamic_args_desc[i].addr_type == AddrType::INPUT_DESC) {
+      const size_t ir_idx = static_cast<size_t>(dynamic_args_desc[i].ir_idx);
+      const auto &range_pair = ir_input_2_range[ir_idx];
+      size_t begin_idx = range_pair.first;
+      for (size_t idx = 0UL; idx < range_pair.second; ++idx) {
+        GE_ASSERT(begin_idx < input_data_addrs_.size(),
+                  "ir_idx:[%zu], begin_index [%zu] is out of range, max_size:[%zu].", ir_idx, begin_idx,
+                  input_data_addrs_.size());
+        cust_to_relevant_offset_[begin_idx] = io_addrs_.size();
+        AppendIoAddr(input_data_addrs_[begin_idx], input_mem_types_[begin_idx]);
+        ++begin_idx;
+      }
+    } else if (dynamic_args_desc[i].addr_type == AddrType::OUTPUT_DESC) {
+      const size_t ir_idx = static_cast<size_t>(dynamic_args_desc[i].ir_idx);
+      const auto &range_pair = ir_output_2_range[ir_idx];
+      size_t begin_idx = range_pair.first;
+      for (size_t idx = 0UL; idx < range_pair.second; ++idx) {
+        GE_ASSERT(begin_idx < output_data_addrs_.size(),
+                  "ir_idx:[%zu], begin_index [%zu] is out of range, max_size:[%zu].", ir_idx, begin_idx,
+                  output_data_addrs_.size());
+        cust_to_relevant_offset_[begin_idx + input_data_addrs_.size()] = io_addrs_.size();
+        AppendIoAddr(output_data_addrs_[begin_idx], output_mem_types_[begin_idx]);
+        ++begin_idx;
+      }
+    } else {
+      // misra
+    }
+  }
+
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::AssembleTilingContextArgs(const ArgDesc &arg_desc,
+                                                 std::map<size_t, gert::AddrRefreshedTensor> &index_to_tensor) {
+  std::shared_ptr<TilingContextAddr> default_ctx_ptr = nullptr;
+  std::shared_ptr<TilingContextAddr> tiling_context_addr =
+      op_desc_->TryGetExtAttr(kTilingContextAddrs, default_ctx_ptr);
+  const TilingContextSubType sub_type = static_cast<TilingContextSubType>(arg_desc.ir_idx);
+  tiling_key_ = std::numeric_limits<uint64_t>::max();
+  switch (sub_type) {
+    case TilingContextSubType::TILING_CONTEXT:
+      GE_ASSERT(kernel_type_ == ccKernelType::AI_CPU_KFC, "Only aicpu_kfc task is supported to do task sink.");
+      if (tiling_context_addr == nullptr) {
+        ConstNodePtr const_node = NodeUtilsEx::GetNodeFromOperator(*operator_);
+        GE_ASSERT_NOTNULL(const_node);
+        auto node = std::const_pointer_cast<Node>(const_node);
+        GE_ASSERT_NOTNULL(node);
+        GE_ASSERT_SUCCESS(ArgsFormatUtils::SinkTilingContext(node, *davinci_model_, index_to_tensor));
+        tiling_context_addr = op_desc_->TryGetExtAttr(kTilingContextAddrs, default_ctx_ptr);
+        GE_ASSERT_NOTNULL(tiling_context_addr, "Failed to sink tiling context.");
+      }
+      AppendIoAddr(tiling_context_addr->tiling_context_addr, kAbsoluteMemType);
+      break;
+    case TilingContextSubType::TILING_DATA:
+      GE_ASSERT_NOTNULL(tiling_context_addr, "Please check whether tiling task has been launched.");
+      AppendIoAddr(tiling_context_addr->tiling_data_addr, kAbsoluteMemType);
+      break;
+    case TilingContextSubType::TILING_KEY:
+      GE_ASSERT_NOTNULL(tiling_context_addr, "Please check whether tiling task has been launched.");
+      AppendIoAddr(tiling_context_addr->tiling_key_addr, kAbsoluteMemType);
+      break;
+    case TilingContextSubType::BLOCK_DIM:
+      GE_ASSERT_NOTNULL(tiling_context_addr, "Please check whether tiling task has been launched.");
+      AppendIoAddr(tiling_context_addr->block_dim_addr, kAbsoluteMemType);
+      break;
+    default:
+      GELOGE(FAILED, "ir index [%d] is invalid.", arg_desc.ir_idx);
+      break;
+  }
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::AssembleTilingSinkTensors(std::map<size_t, gert::AddrRefreshedTensor> &index_to_tensor) {
+  if (args_format_holder_.tiling_depends_input_idx.empty()) {
+    return SUCCESS;
+  }
+
+  size_t rt_tensor_offset{0UL};
+  size_t rt_tensor_size{0UL};
+  GetAddrAlignedGertTensorSize(rt_tensor_offset, rt_tensor_size);
+  GELOGI("IoAddr Offset:[%zu] double aligned tensor size:[%zu].", rt_tensor_offset, rt_tensor_size);
+  args_format_holder_.sink_tensor_size = rt_tensor_size * args_format_holder_.tiling_depends_input_idx.size();
+  const size_t addr_num = args_format_holder_.sink_tensor_size / sizeof(uint64_t);
+  io_addrs_.resize(addr_num);
+  io_addr_mem_types_.resize(addr_num, kAbsoluteMemType);
+  size_t tensor_cnt = 0UL;
+  for (auto tiling_idx : args_format_holder_.tiling_depends_input_idx) {
+    index_to_tensor[tiling_idx].device_addr = PtrToValue(args_) + rt_tensor_size * tensor_cnt + rt_tensor_offset;
+    gert::Tensor *host_tensor =
+        reinterpret_cast<gert::Tensor *>(PtrToValue(io_addrs_.data()) + rt_tensor_size * tensor_cnt + rt_tensor_offset);
+    GE_ASSERT_NOTNULL(host_tensor);
+    GE_ASSERT(tiling_idx < input_data_addrs_.size(), "Input index [%zu] is invalid, inputs size:[%zu]", tiling_idx,
+              input_data_addrs_.size());
+    host_tensor->MutableTensorData().SetAddr(ValueToPtr(input_data_addrs_[tiling_idx]), nullptr);
+    const size_t addr_offset =
+        static_cast<size_t>(PtrToValue(&host_tensor->MutableTensorData()) - PtrToValue(io_addrs_.data()));
+    const size_t addr_idx = addr_offset / sizeof(uintptr_t);
+    GE_ASSERT(addr_idx < io_addr_mem_types_.size(), "Tensor addr index [%zu] is invalid, io mem type size:[%zu].",
+              addr_idx, io_addr_mem_types_.size());
+    io_addr_mem_types_[addr_idx] = input_mem_types_[tiling_idx];
+    GELOGI("Set tensor addr index [%zu] memory type with [%lu] by input idx:[%zu]", addr_idx,
+           input_mem_types_[tiling_idx], tiling_idx);
+
+    index_to_tensor[tiling_idx].host_addr = host_tensor;
+    ++tensor_cnt;
+  }
+
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::AssembleIoByArgsFormat() {
+  const std::map<size_t, std::pair<size_t, size_t>> &ir_input_2_range = args_format_holder_.ir_input_2_range;
+  const std::map<size_t, std::pair<size_t, size_t>> &ir_output_2_range = args_format_holder_.ir_output_2_range;
+  const auto &arg_descs = args_format_holder_.arg_descs;
+  io_addrs_.reserve(arg_descs.size());
+  io_addr_mem_types_.reserve(arg_descs.size());
+  std::map<size_t, gert::AddrRefreshedTensor> idx_to_sink_tensor_map;
+  GE_ASSERT_SUCCESS(AssembleTilingSinkTensors(idx_to_sink_tensor_map));
+  std::vector<ArgDesc> dynamic_args_desc;
+  std::vector<size_t> level_addr_idx;
+  for (const auto &arg_format : arg_descs) {
+    switch (arg_format.addr_type) {
+      case AddrType::INPUT_DESC:
+      case AddrType::OUTPUT_DESC: {
+        level_addr_idx.push_back(io_addrs_.size());
+        dynamic_args_desc.push_back(arg_format);
+        AppendIoAddr(0UL, kAbsoluteMemType);
+        break;
+      }
+      case AddrType::INPUT: {
+        const size_t ir_idx = static_cast<size_t>(arg_format.ir_idx);
+        const auto iter = ir_input_2_range.find(ir_idx);
+        GE_ASSERT(iter != ir_input_2_range.end(), "input ir idx [%zu] is not found", ir_idx);
+        const auto &range_pair = iter->second;
+        if (range_pair.second == 0UL) {
+          // optional input placeholder
+          AppendIoAddr(0UL, kAbsoluteMemType);
+          break;
+        }
+        size_t begin_idx = range_pair.first;
+        for (size_t i = 0UL; i < range_pair.second; ++i) {
+          GE_ASSERT(begin_idx < input_data_addrs_.size(),
+                    "ir_idx:[%zu], begin_index [%zu] is out of range, max_size:[%zu].", ir_idx, begin_idx,
+                    input_data_addrs_.size());
+          cust_to_relevant_offset_[begin_idx] = io_addrs_.size();
+          AppendIoAddr(input_data_addrs_[begin_idx], input_mem_types_[begin_idx]);
+          ++begin_idx;
+        }
+        break;
+      }
+      case AddrType::OUTPUT: {
+        const size_t ir_idx = static_cast<size_t>(arg_format.ir_idx);
+        const auto iter = ir_output_2_range.find(ir_idx);
+        GE_ASSERT(iter != ir_output_2_range.end(), "output ir idx [%zu] is not found", ir_idx);
+        const auto &range_pair = iter->second;
+        size_t begin_idx = range_pair.first;
+        for (size_t i = 0UL; i < range_pair.second; ++i) {
+          GE_ASSERT(begin_idx < output_data_addrs_.size(),
+                    "ir_idx:[%zu], begin_index [%zu] is out of range, max_size:[%zu].", ir_idx, begin_idx,
+                    output_data_addrs_.size());
+          cust_to_relevant_offset_[begin_idx + input_data_addrs_.size()] = io_addrs_.size();
+          AppendIoAddr(output_data_addrs_[begin_idx], output_mem_types_[begin_idx]);
+          ++begin_idx;
+        }
+        break;
+      }
+      case AddrType::WORKSPACE: {
+        if (arg_format.ir_idx < 0) {
+          (void)io_addrs_.insert(io_addrs_.cend(), workspace_addrs_.cbegin(), workspace_addrs_.cend());
+          (void)io_addr_mem_types_.insert(io_addr_mem_types_.cend(), workspace_mem_types_.cbegin(),
+                                          workspace_mem_types_.cend());
+        } else {
+          const size_t ir_idx = static_cast<size_t>(arg_format.ir_idx);
+          GE_ASSERT(ir_idx < workspace_addrs_.size(), "workspace ir_idx:[%zu] is output of range, max_size:[%zu]",
+                    ir_idx, workspace_addrs_.size());
+          AppendIoAddr(workspace_addrs_[ir_idx], workspace_mem_types_[ir_idx]);
+        }
+        break;
+      }
+      case AddrType::HIDDEN_INPUT: {
+        if (static_cast<HiddenInputType>(arg_format.ir_idx) == HiddenInputType::HCOM) {
+          uint64_t context_addr{0UL};
+          GE_ASSERT_SUCCESS(ArgsFormatUtils::GetHcomHiddenInput(op_desc_, *davinci_model_, context_addr));
+          AppendIoAddr(context_addr, kAbsoluteMemType);
+        }
+        break;
+      }
+      case AddrType::TILING: {
+        AppendIoAddr(PtrToValue(tiling_data_addr_), kAbsoluteMemType);
+        GELOGD("Node: %s needs to reserve a tiling data addr [%p].", op_desc_->GetName().c_str(), tiling_data_addr_);
+        break;
+      }
+      case AddrType::OVERFLOW_ADDR: {
+        if (KernelTaskInfo::HasOverflowAddr(op_desc_)) {
+          AppendIoAddr(PtrToValue(davinci_model_->GetOverflowAddr()),
+                       static_cast<uint64_t>(MemoryAppType::kMemoryTypeFix));
+        }
+        break;
+      }
+      case AddrType::PLACEHOLDER: {
+        AppendIoAddr(0UL, kAbsoluteMemType);
+        break;
+      }
+      case AddrType::OP_TYPE: {
+        std::shared_ptr<TilingContextAddr> default_ctx_ptr = nullptr;
+        std::shared_ptr<TilingContextAddr> tiling_context_addr =
+            op_desc_->TryGetExtAttr(kTilingContextAddrs, default_ctx_ptr);
+        GE_ASSERT_NOTNULL(tiling_context_addr);
+        AppendIoAddr(tiling_context_addr->op_type_addr, kAbsoluteMemType);
+        break;
+      }
+      case AddrType::TILING_CONTEXT: {
+        GE_ASSERT_SUCCESS(AssembleTilingContextArgs(arg_format, idx_to_sink_tensor_map));
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  GE_ASSERT_SUCCESS(AssembleShapeInfoAddrs(dynamic_args_desc, level_addr_idx));
+  // l0 exception dump
+  GE_ASSERT_SUCCESS(SaveL0DumpListWithArgsFormat());
+
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::SaveL0DumpListWithArgsFormat() {
+  if (!IsAICoreKernel(kernel_type_)) {
+    return SUCCESS;
+  }
+  const auto &arg_descs = args_format_holder_.arg_descs;
+  if (arg_descs.empty()) {
+    return SUCCESS;
+  }
+
+  size_t begin = 0UL;
+  while ((begin < arg_descs.size()) && (!IsL0ExceptionDumpFormat(arg_descs[begin]))) {
+    ++begin;
+  }
+  int64_t end = static_cast<int64_t>(arg_descs.size()) - 1UL;
+  while ((end >= 0) && (!IsL0ExceptionDumpFormat(arg_descs[static_cast<size_t>(end)]))) {
+    --end;
+  }
+  // no need to gen.
+  if ((end < 0) || static_cast<size_t>(end) < begin) {
+    return SUCCESS;
+  }
+
+  GELOGI("Node need to save l0 exception dumpp list form [%zu] to [%ld].", begin, end);
+  const std::map<size_t, std::pair<size_t, size_t>> &ir_input_2_range = args_format_holder_.ir_input_2_range;
+  const std::map<size_t, std::pair<size_t, size_t>> &ir_output_2_range = args_format_holder_.ir_output_2_range;
+  for (size_t idx = begin; idx <= static_cast<size_t>(end); ++idx) {
+    switch (arg_descs[idx].addr_type) {
+      case AddrType::INPUT_DESC: {
+        const size_t ir_idx = static_cast<size_t>(arg_descs[idx].ir_idx);
+        const auto iter = ir_input_2_range.find(ir_idx);
+        GE_ASSERT(iter != ir_input_2_range.end(), "input ir idx [%zu] is not found", ir_idx);
+        // level2_addr
+        uint64_t level_num = iter->second.second & kBitFlag8;
+        level_num |= kLevel2BitFlagWithShape;
+        l0_dump_list_.push_back(level_num);
+        // level1
+        for (size_t i = 0UL; i < iter->second.second; ++i) {
+          l0_dump_list_.push_back(iter->second.first + i);
+        }
+        break;
+      }
+      case AddrType::OUTPUT_DESC: {
+        const size_t ir_idx = static_cast<size_t>(arg_descs[idx].ir_idx);
+        const auto iter = ir_output_2_range.find(ir_idx);
+        GE_ASSERT(iter != ir_output_2_range.end(), "input ir idx [%zu] is not found", ir_idx);
+        // level2_addr
+        uint64_t level_num = iter->second.second & kBitFlag8;
+        level_num |= kLevel2BitFlagWithShape;
+        l0_dump_list_.push_back(level_num);
+        // level1
+        for (size_t i = 0UL; i < iter->second.second; ++i) {
+          l0_dump_list_.push_back(input_data_addrs_.size() + iter->second.first + i);
+        }
+        break;
+      }
+      case AddrType::INPUT: {
+        const size_t ir_idx = static_cast<size_t>(arg_descs[idx].ir_idx);
+        const auto iter = ir_input_2_range.find(ir_idx);
+        GE_ASSERT(iter != ir_input_2_range.end(), "input ir idx [%zu] is not found", ir_idx);
+        const auto &range_pair = iter->second;
+        if (range_pair.second == 0UL) {
+          // optional input placeholder
+          l0_dump_list_.push_back(std::numeric_limits<uint64_t>::max());
+          break;
+        }
+        size_t begin_idx = range_pair.first;
+        for (size_t i = 0UL; i < range_pair.second; ++i) {
+          GE_ASSERT(begin_idx < input_data_addrs_.size(),
+                    "ir_idx:[%zu], begin_index [%zu] is out of range, max_size:[%zu].", ir_idx, begin_idx,
+                    input_data_addrs_.size());
+          l0_dump_list_.push_back(begin_idx);
+          ++begin_idx;
+        }
+        break;
+      }
+      case AddrType::OUTPUT: {
+        const size_t ir_idx = static_cast<size_t>(arg_descs[idx].ir_idx);
+        const auto iter = ir_output_2_range.find(ir_idx);
+        GE_ASSERT(iter != ir_output_2_range.end(), "output ir idx [%zu] is not found", ir_idx);
+        const auto &range_pair = iter->second;
+        size_t begin_idx = range_pair.first;
+        for (size_t i = 0UL; i < range_pair.second; ++i) {
+          GE_ASSERT(begin_idx < output_data_addrs_.size(),
+                    "ir_idx:[%zu], begin_index [%zu] is out of range, max_size:[%zu].", ir_idx, begin_idx,
+                    output_data_addrs_.size());
+          l0_dump_list_.push_back(begin_idx + input_data_addrs_.size());
+          ++begin_idx;
+        }
+        break;
+      }
+      case AddrType::WORKSPACE: {
+        const size_t input_output_size = input_data_addrs_.size() + output_data_addrs_.size();
+        if (arg_descs[idx].ir_idx < 0) {
+          for (size_t i = 0UL; i < workspace_addrs_.size(); ++i) {
+            l0_dump_list_.push_back(input_output_size + i);
+          }
+        } else {
+          const size_t ir_idx = static_cast<size_t>(arg_descs[idx].ir_idx);
+          GE_ASSERT(ir_idx < workspace_addrs_.size(), "workspace ir_idx:[%zu] is output of range, max_size:[%zu]",
+                    ir_idx, workspace_addrs_.size());
+          l0_dump_list_.push_back(input_output_size + ir_idx);
+        }
+        break;
+      }
+
+      case AddrType::TILING_CONTEXT: {
+        if (arg_descs[idx].ir_idx == static_cast<int32_t>(TilingContextSubType::TILING_DATA)) {
+          uint64_t tiling_data_size = kMaxTilingDataSize;
+          int64_t max_size = -1;
+          if (ge::AttrUtils::GetInt(op_desc_, kMaxTilingSize, max_size) && max_size > 0) {
+            tiling_data_size = static_cast<uint64_t>(max_size);
+          }
+          tiling_data_size &= kBitFlag8;
+          tiling_data_size |= kLevel2BitFlagTilingData;
+          l0_dump_list_.push_back(tiling_data_size);
+        } else {
+          l0_dump_list_.push_back(std::numeric_limits<uint64_t>::max());
+        }
+        break;
+      }
+      default:
+        l0_dump_list_.push_back(std::numeric_limits<uint64_t>::max());
+        break;
+    }
+  }
+
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::GetNoncontinuousArgsRefreshInfo(std::vector<TaskArgsRefreshInfo> &infos) {
+  args_io_addrs_updater_.GenArgsRefreshInfos(infos, io_addr_offset_, args_placement_);
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::GetcontinuousArgsRefreshInfo(std::vector<TaskArgsRefreshInfo> &infos) {
+  args_io_addrs_updater_.GenArgsRefreshInfos(infos, 0UL, args_placement_);
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::UpdateNoncontinuousArgs(const size_t offset, const std::vector<uint64_t> &active_mem_base_addr,
+                                               void *const host_args,
+                                               const size_t host_args_len) {
+  GELOGD("kernel_type:%d, task_id:%u, offset:%zu, io_addrs_size:%zu, args_size:%u, host_args_len:%zu.",
+      static_cast<int32_t>(kernel_type_), task_id_, offset, io_addrs_.size(), args_size_, host_args_len);
+  GE_ASSERT_TRUE(static_cast<size_t>(args_size_) > offset);
+  const size_t addr_size = static_cast<size_t>(args_size_) - offset;
+  GE_ASSERT_SUCCESS(args_io_addrs_updater_.SetArgIoAddrs(active_mem_base_addr, &args_addr_[offset], addr_size));
+  const errno_t sec_ret = memcpy_s(host_args, host_args_len, args_addr_.data(), static_cast<size_t>(args_size_));
+  GE_ASSERT_EOK(sec_ret, "[Call][Memcpy] failed, size:%zu, ret:%d", addr_size, sec_ret);
+
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::UpdateContinuousArgs(const std::vector<uint64_t> &active_mem_base_addr, void *const host_args,
+                                            const size_t host_args_len) {
+  GE_ASSERT_SUCCESS(args_io_addrs_updater_.SetArgIoAddrs(active_mem_base_addr, host_args, host_args_len));
+  std::vector<uint64_t> io_addrs_updated;
+  io_addrs_updated.reserve(io_addrs_.size());
+  uint64_t *host_args_tmp = PtrToPtr<void, uint64_t>(host_args);
+  GE_ASSERT_TRUE(io_addrs_.size() * sizeof(uint64_t) <= host_args_len);
+  for (size_t index = 0; index < io_addrs_.size(); ++index) {
+    io_addrs_updated.push_back(*host_args_tmp++);
+  }
+  davinci_model_->UpdateOpIOAddrs(task_id_, stream_id_, io_addrs_updated);
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::GetTaskArgsRefreshInfos(std::vector<TaskArgsRefreshInfo> &infos) {
+  GELOGI("KernelTaskInfo::GetTaskArgsRefreshInfos in.");
+  GE_CHECK_NOTNULL(davinci_model_);
+  if (IsAICoreKernel(kernel_type_)) {
+    return l2_buffer_on_ ? GetNoncontinuousArgsRefreshInfo(infos)
+                         : GetcontinuousArgsRefreshInfo(infos);
+  }
+
+  if ((kernel_type_ == ccKernelType::AI_CPU) || (kernel_type_ == ccKernelType::CUST_AI_CPU) ||
+      (kernel_type_ == ccKernelType::AI_CPU_KFC)) {
+    return GetNoncontinuousArgsRefreshInfo(infos);
+  }
+
+  if (kernel_type_ == ccKernelType::CUSTOMIZED) {
+    return GetcontinuousArgsRefreshInfo(infos);
+  }
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::UpdateDumpInfos(void *const host_args, const size_t host_args_max_len) {
+  GE_CHECK_NOTNULL(davinci_model_);
+  if ((IsAICoreKernel(kernel_type_) && !l2_buffer_on_) || kernel_type_ == ccKernelType::CUSTOMIZED) {
+    std::vector<uint64_t> io_addrs_updated;
+    io_addrs_updated.reserve(io_addrs_.size());
+    uint64_t *host_args_tmp = PtrToPtr<void, uint64_t>(host_args);
+    GE_ASSERT_TRUE(io_addrs_.size() * sizeof(uint64_t) <= host_args_max_len);
+    for (size_t index = 0; index < io_addrs_.size(); ++index) {
+      io_addrs_updated.push_back(*host_args_tmp++);
+    }
+    davinci_model_->UpdateOpIOAddrs(task_id_, stream_id_, io_addrs_updated);
+  }
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::UpdateHostArgs(const std::vector<uint64_t> &active_mem_base_addr,
+                                      void *const host_args,
+                                      const size_t host_args_max_len) {
+  GELOGI("KernelTaskInfo::UpdateArgs in.");
+  GE_CHECK_NOTNULL(davinci_model_);
+  if (IsAICoreKernel(kernel_type_)) {
+    return l2_buffer_on_ ? UpdateNoncontinuousArgs(io_addr_offset_, active_mem_base_addr, host_args, host_args_max_len)
+                         : UpdateContinuousArgs(active_mem_base_addr, host_args, host_args_max_len);
+  }
+
+  if ((kernel_type_ == ccKernelType::AI_CPU) || (kernel_type_ == ccKernelType::CUST_AI_CPU) ||
+      (kernel_type_ == ccKernelType::AI_CPU_KFC)) {
+    return UpdateNoncontinuousArgs(io_addr_offset_, active_mem_base_addr, host_args, host_args_max_len);
+  }
+
+  if (kernel_type_ == ccKernelType::CUSTOMIZED) {
+    return UpdateContinuousArgs(active_mem_base_addr, host_args, host_args_max_len);
+  }
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::Release() {
+  if (sm_desc_ != nullptr) {
+    GE_CHK_RT(rtMemFreeManaged(sm_desc_));
+    sm_desc_ = nullptr;
+  }
+
+  rtContext_t ctx = nullptr;
+  GE_CHK_RT(rtCtxGetCurrent(&ctx));
+
+  if (own_args_memory_) {
+    GE_FREE_RT_LOG(args_);
+  }
+  args_ = nullptr;
+
+  if (deploy_type_flag_ == static_cast<int32_t>(RT_KERNEL_HOST_ONLY)) {
+    GE_FREE_RT_LOG(kernel_name_arg_);
+    GE_FREE_RT_LOG(launch_addr_);
+  }
+
+  GE_FREE_RT_LOG(superkernel_device_args_addr_);
+  GE_FREE_RT_LOG(superkernel_dev_nav_table_);
+  GE_FREE_RT_LOG(custom_info_.input_descs);
+  GE_FREE_RT_LOG(custom_info_.output_descs);
+  GE_FREE_RT_LOG(custom_info_.attr_handle);
+  GE_FREE_RT_LOG(aicpu_ext_info_addr_);
+
+  ctx_.argsOffset.clear();
+
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::UpdateL2Data(const domi::KernelDefWithHandle &kernel_def) {
+  if (kernel_def.sm_desc().empty()) {
+    return SUCCESS;
+  }
+  std::vector<uint8_t> sm_desc(kernel_def.sm_desc().size());
+  GE_ASSERT_EOK(memcpy_s(sm_desc.data(), kernel_def.sm_desc().size(),
+                         kernel_def.sm_desc().data(), kernel_def.sm_desc().size()));
+  return UpdateL2DataWithSmDesc(sm_desc);
+}
+
+Status KernelTaskInfo::UpdateL2Data(const domi::KernelDef &kernel_def) {
+  if (kernel_def.sm_desc().empty()) {
+    return SUCCESS;
+  }
+  std::vector<uint8_t> sm_desc(kernel_def.sm_desc().size());
+  GE_ASSERT_EOK(memcpy_s(sm_desc.data(), kernel_def.sm_desc().size(),
+                         kernel_def.sm_desc().data(), kernel_def.sm_desc().size()));
+  return UpdateL2DataWithSmDesc(sm_desc);
+}
+
+Status KernelTaskInfo::UpdateL2DataWithSmDesc(std::vector<uint8_t> &sm_desc) {
+  GE_CHECK_GE(sm_desc.size(), sizeof(rtL2Ctrl_t));
+  auto *const l2_ctrl_info = PtrToPtr<uint8_t, rtL2Ctrl_t>(sm_desc.data());
+
+  // There is no weight for te op now. Update L2_mirror_addr by data memory base.
+  const uint64_t data_base_addr = davinci_model_->FeatureMapBase() - davinci_model_->GetRtBaseAddr();
+  constexpr uint32_t l2_ctrl_info_data_count = 8U;
+  for (uint32_t data_index = 0U; data_index < l2_ctrl_info_data_count; ++data_index) {
+    if (l2_ctrl_info->data[data_index].L2_mirror_addr != 0U) {
+      l2_ctrl_info->data[data_index].L2_mirror_addr += data_base_addr;
+      l2_ctrl_info->data[data_index].L2_load_to_ddr = IsL2CpToDDR(l2_ctrl_info->data[data_index].L2_load_to_ddr);
+    }
+  }
+
+  GE_CHK_RT_RET(rtMemAllocManaged(&sm_desc_, sm_desc.size(), RT_MEMORY_SPM, GE_MODULE_NAME_U16));
+  GE_CHK_RT_RET(rtMemcpy(sm_desc_, sm_desc.size(), sm_desc.data(), sm_desc.size(), RT_MEMCPY_HOST_TO_DEVICE));
+
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::CopyTilingDataIfNeeded() {
+  std::shared_ptr<optiling::utils::OpRunInfo> default_tiling = nullptr;
+  std::shared_ptr<optiling::utils::OpRunInfo> run_info = nullptr;
+  if (is_separately_clean_task_) {
+    run_info = op_desc_->TryGetExtAttr(ge::ATTR_NAME_ATOMIC_OP_RUN_INFO, default_tiling);
+  } else {
+    run_info = op_desc_->TryGetExtAttr(ge::ATTR_NAME_OP_RUN_INFO, default_tiling);
+  }
+
+  if (is_soft_sync_op_ && IsAllKernel(task_type_)) {
+    run_info = MakeShared<optiling::utils::OpRunInfo>(0, false, 0);
+    GE_CHECK_NOTNULL(run_info);
+    GE_CHK_STATUS_RET(optiling::SoftSyncOpRtParseAndTiling(*operator_, davinci_model_->MutablePlatformInfo(), *run_info,
+                                                           *davinci_model_->GetSpaceRegistries()),
+                      "Recall tiling for soft sync op: %s failed.", op_desc_->GetNamePtr());
+    GE_CHK_STATUS_RET(UpdateRunInfoByTilingResult(run_info.get()), "Update run info by tiling result failed.");
+    GELOGD("OpName: %s update schedule mode from tiling info: %u", op_desc_->GetNamePtr(),
+           static_cast<uint32_t>(cfg_.schemMode));
+  }
+
+  const auto &arg_descs = args_format_holder_.arg_descs;
+  for (const auto &arg_format : arg_descs) {
+    if ((arg_format.addr_type == AddrType::TILING) && (run_info == nullptr)) {
+      run_info = MakeShared<optiling::utils::OpRunInfo>(0, false, 0);
+      GE_CHECK_NOTNULL(run_info);
+      GE_CHK_STATUS_RET(optiling::RuntimeRtParseAndTiling(*operator_, davinci_model_->MutablePlatformInfo(), *run_info,
+                                                          *davinci_model_->GetSpaceRegistries()),
+                        "Recall tiling for op: %s failed.", op_desc_->GetNamePtr());
+    }
+  }
+
+  if (run_info != nullptr) {
+    cfg_.schemMode = static_cast<uint8_t>(run_info->GetScheduleMode() & k2BitsMask);
+    if (run_info->GetAllTilingData().str().empty()) {
+      GELOGD("Tiling data of %s is empty.", op_desc_->GetNamePtr());
+      return SUCCESS;
+    }
+    has_tiling_ = true;
+    const auto tiling_data = run_info->GetAllTilingData().str();
+    tiling_data_size_ = tiling_data.size();
+    tiling_data_addr_ = davinci_model_->MallocDynamicMemory(tiling_data_size_);
+    GE_CHECK_NOTNULL(tiling_data_addr_);
+    GE_CHK_RT_RET(rtMemcpy(tiling_data_addr_, tiling_data_size_, tiling_data.data(), tiling_data.size(),
+                           RT_MEMCPY_HOST_TO_DEVICE));
+    GELOGI("Success to update tiling data to io_addr of %s, addr: %p, size: %zu.", op_desc_->GetNamePtr(),
+           tiling_data_addr_, tiling_data.size());
+  }
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciModel *const davinci_model,
+                                         TaskRunParam &task_run_param) {
+  task_type_ = static_cast<rtModelTaskType_t>(task_def.type());
+  GE_CHECK_NOTNULL(davinci_model);
+  domi::KernelContext context;
+  bool sm_desc_empty = false;
+  if (IsAllKernel(task_type_)) {
+    const domi::KernelDefWithHandle &kernel_def = task_def.kernel_with_handle();
+    args_size_ = static_cast<uint32_t>(kernel_def.args().size());
+    context = kernel_def.context();
+    sm_desc_empty = kernel_def.sm_desc().empty();
+  } else {
+    const domi::KernelDef &kernel_def = task_def.kernel();
+    args_size_ = static_cast<uint32_t>(kernel_def.args().size());
+    customized_args_info_.kernel_def_args_size = args_size_;
+    context = kernel_def.context();
+    sm_desc_empty = kernel_def.sm_desc().empty();
+  }
+
+  // Called before Init. Assign necessary vaiables.
+  op_desc_ = davinci_model->GetOpByIndex(context.op_index());
+  GE_CHECK_NOTNULL(op_desc_);
+
+  if (!context.args_format().empty()) {
+    GELOGI("OP [%s] has formatted args_format:[%s].", op_desc_->GetNamePtr(), context.args_format().c_str());
+    GE_ASSERT_SUCCESS(ParseArgsFormat(context.args_format()), "ParseArgsFormat failed, op:[%s].",
+                      op_desc_->GetNamePtr());
+  }
+
+  const size_t extra_args_size =
+      GetExtraArgsSize(*davinci_model, op_desc_, static_cast<ccKernelType>(context.kernel_type()));
+  GELOGD("Op:[%s] args size from_task:[%u], extra_size:[%zu]", op_desc_->GetNamePtr(), args_size_, extra_args_size);
+  GE_ASSERT_TRUE(!AddOverflow(args_size_, static_cast<uint32_t>(extra_args_size), args_size_));
+
+  const RuntimeParam &rts_param = davinci_model->GetRuntimeParam();
+  input_data_addrs_ = ModelUtils::GetInputAddrsValue(rts_param, op_desc_, input_mem_types_);
+  output_data_addrs_ = ModelUtils::GetOutputAddrsValue(rts_param, op_desc_, output_mem_types_);
+  workspace_addrs_ = ModelUtils::GetWorkspaceDataAddrsValue(rts_param, op_desc_, workspace_mem_types_);
+  for (size_t i = 0UL; i < input_data_addrs_.size(); i++) {
+    task_run_param.parsed_input_addrs.push_back({input_data_addrs_[i], input_mem_types_[i], true, {0}});
+  }
+  for (size_t i = 0UL; i < output_data_addrs_.size(); i++) {
+    task_run_param.parsed_output_addrs.push_back({output_data_addrs_[i], output_mem_types_[i], true, {0}});
+  }
+  for (size_t i = 0UL; i < workspace_addrs_.size(); i++) {
+    task_run_param.parsed_workspace_addrs.push_back({workspace_addrs_[i], workspace_mem_types_[i], true, {0}});
+  }
+
+  kernel_type_ = static_cast<ccKernelType>(context.kernel_type());
+  if (IsAICoreKernel(kernel_type_)) {
+    l2_buffer_on_ = sm_desc_empty ? l2_buffer_on_ : true;
+  }
+  if ((kernel_type_ == ccKernelType::AI_CPU) || (kernel_type_ == ccKernelType::CUST_AI_CPU)) {
+    std::unique_ptr<hybrid::AicpuExtInfoHandler> ex_handle = nullptr;
+    const auto &kernel_def = task_def.kernel();
+    const auto &ext_info = kernel_def.kernel_ext_info();
+    GE_ASSERT_SUCCESS(ParseAicpuExtInfoHandler(op_desc_, ext_info, ex_handle));
+    if ((ex_handle != nullptr) && (ex_handle->GetDeployTypeFlag() == static_cast<int32_t>(RT_KERNEL_HOST_ONLY))) {
+      args_placement_ = ArgsPlacement::kArgsPlacementHostSvm;
+    }
+  }
+  if (kernel_type_ == ccKernelType::CUSTOMIZED) {
+    GE_ASSERT_SUCCESS(UpdateArgsSizeWithCustomized(op_desc_));
+  }
+  task_run_param.args_descs.push_back({static_cast<int64_t>(MemSizeAlign(static_cast<size_t>(args_size_),
+      static_cast<uint32_t>(sizeof(uintptr_t)))), args_placement_});
+  const bool is_wsp_addr_folded = IsWspAddrFolded(op_desc_);
+  GELOGD(
+      "Get args size[%u] of op[%s], is_wsp_addr_folded[%d], is known node[%d], task_type: %d, placement: %d.",
+      args_size_, op_desc_->GetName().c_str(), static_cast<int32_t>(is_wsp_addr_folded),
+      static_cast<int32_t>(davinci_model->IsFeatureBaseRefreshable()), static_cast<int32_t>(task_type_),
+      args_placement_);
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::InitTVMContext(const domi::KernelContext &context) {
+  if ((context.args_offset().size() / sizeof(uint16_t)) < 1U) {
+    REPORT_INNER_ERROR("E19999", "args_offset().size():%zu / sizeof(uint16_t) less than 1, op:%s(%s), check invalid",
+                       context.args_offset().size(), op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
+    GELOGE(FAILED, "[Check][Param]invalid, args_offset().size():%zu / sizeof(uint16_t) less than 1, op:%s(%s)",
+           context.args_offset().size(), op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
+    return FAILED;
+  }
+
+  uint16_t args_offset = 0U;
+  GE_ASSERT_EOK(memcpy_s(&args_offset, sizeof(uint16_t), context.args_offset().data(), sizeof(uint16_t)));
+  GE_CHECK_LE(args_offset, args_size_);
+  io_addr_offset_ = static_cast<size_t>(args_offset);
+  GELOGD("Get args_offset[%u] of op[%s]", static_cast<uint32_t>(args_offset), op_desc_->GetName().c_str());
+  return SUCCESS;
+}
+
+void KernelTaskInfo::UpdateAtomicCleanArgs(std::vector<uint64_t> &input_data_addrs,
+                                           std::vector<uint64_t> &output_data_addrs,
+                                           std::vector<uint64_t> &workspace_data_addrs) const {
+  input_data_addrs.clear();
+  std::vector<uint64_t> output_data_addrs_atomic;
+  GetAtomicOutAddrs(output_data_addrs, output_data_addrs_atomic);
+  output_data_addrs.clear();
+  (void)output_data_addrs.insert(output_data_addrs.cend(), output_data_addrs_atomic.cbegin(),
+                                 output_data_addrs_atomic.cend());
+
+  std::vector<uint64_t> atomic_workspace_data_addrs;
+  GetAtomicWorkspaceAddrs(workspace_data_addrs, atomic_workspace_data_addrs);
+  workspace_data_addrs.clear();
+  (void)workspace_data_addrs.insert(workspace_data_addrs.cend(), atomic_workspace_data_addrs.cbegin(),
+                                    atomic_workspace_data_addrs.cend());
+}
+
+Status KernelTaskInfo::InitArgsAddr(const std::vector<uint64_t> &tensor_device_addrs, uint8_t *io_addr,
+                                    std::vector<uint64_t> &io_addr_mem_types, const size_t args_size) {
+  if (tensor_device_addrs.empty()) {
+    return SUCCESS;
+  }
+  const size_t args_size_max = static_cast<size_t>(args_size) - io_addr_offset_;
+  size_t addr_size_max = kAddressLen * tensor_device_addrs.size();
+  if ((args_size <= io_addr_offset_) || (args_size_max < addr_size_max)) {
+    REPORT_INNER_ERROR("E19999", "offset:%zu >= argsSize:%zu or content:%zu beyond applied memory:%zu, check invalid",
+                       io_addr_offset_, args_size, addr_size_max, args_size_max);
+    GELOGE(FAILED, "[Check][Param] offset:%zu >= argsSize:%u or content:%zu beyond applied memory:%zu, check invalid",
+           io_addr_offset_, args_size, addr_size_max, args_size_max);
+    return FAILED;
+  }
+  errno_t sec_ret;
+  const bool has_overflow_addr = KernelTaskInfo::HasOverflowAddr(op_desc_);
+  GELOGI(
+      "Init op[%s], type[%s] args addr start, is_addrs_folded[%d], device_addrs size[%zu], has_overflow_addr[%d], "
+      "is_separately_clean_task[%d].",
+      op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), static_cast<int32_t>(is_addrs_folded_),
+      tensor_device_addrs.size(), static_cast<int32_t>(has_overflow_addr),
+      static_cast<int32_t>(is_separately_clean_task_));
+  if (!is_addrs_folded_) {
+    // unfolded mode(clear addr size < 192):
+    // ----------------------------------
+    // | wsl addr list | over flow addr |
+    // ----------------------------------
+    sec_ret = memcpy_s(&io_addr[io_addr_offset_], args_size_max, tensor_device_addrs.data(), addr_size_max);
+  } else {
+    // folded mode(clear addr size >= 192):
+    // --------------------------------------------------------------------------------------------------
+    // | point to wsl addr list | tiling data addr(optional) | over flow addr(optional) | wsl addr list |
+    // |          |_______________________________________________________________________|
+    // ---------------------------------------------------------------------------------------------------
+    const auto address_to_addrs_table = PtrToPtr<void, uint64_t>(static_cast<void *>(&io_addr[io_addr_offset_]));
+    // offset the first address for address_to_addrs_table(device memory address)
+    size_t addrs_table_offset = io_addr_offset_ + kAddressLen;
+    int32_t inner_offset = 0;
+    constexpr uint64_t mem_type = static_cast<uint64_t>(MemoryAppType::kMemoryTypeFix);
+    (void)io_addr_mem_types.insert(io_addr_mem_types.cbegin(), mem_type);
+    if (has_tiling_) {
+      // offset the second address for tiling data
+      inner_offset++;
+      *(address_to_addrs_table + inner_offset) = PtrToValue(tiling_data_addr_);
+      addrs_table_offset += kAddressLen;
+      addr_size_max -= kAddressLen;
+      (void)io_addr_mem_types.insert(io_addr_mem_types.cbegin(), mem_type);
+    }
+    if (has_overflow_addr) {
+      // offset the third address for overflow address
+      inner_offset++;
+      *(address_to_addrs_table + inner_offset) = PtrToValue(davinci_model_->GetOverflowAddr());
+      addrs_table_offset += kAddressLen;
+      addr_size_max -= kAddressLen;
+      (void)io_addr_mem_types.insert(io_addr_mem_types.cbegin(), mem_type);
+    }
+    const auto dev_addr_table = PtrToPtr<uint8_t, void>(
+        PtrAdd(PtrToPtr<void, uint8_t>(args_), static_cast<size_t>(args_size_), addrs_table_offset));
+    *address_to_addrs_table = PtrToValue(dev_addr_table);
+    sec_ret = memcpy_s(&io_addr[addrs_table_offset], args_size - addrs_table_offset,
+                       tensor_device_addrs.data(),
+                       addr_size_max);
+  }
+  GE_ASSERT_TRUE(sec_ret == EOK, "[Call][Memcpy] failed, size:%zu, ret:%#x, has_overflow_addr:%d.",
+                 args_size_max, sec_ret, static_cast<int32_t>(has_overflow_addr));
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::InitTVMTask(const domi::KernelDefWithHandle &kernel_def) {
+  GELOGD("Do InitTVMTask with handle of %s.", op_desc_->GetName().c_str());
+  GE_CHK_STATUS_RET_NOLOG(InitTVMContext(kernel_def.context()));
+
+  args_addr_.resize(static_cast<size_t>(args_size_));
+  const errno_t sec_ret = memcpy_s(args_addr_.data(), static_cast<size_t>(args_size_),
+                                   kernel_def.args().data(), static_cast<size_t>(kernel_def.args().size()));
+  if (sec_ret != EOK) {
+        REPORT_CALL_ERROR("E19999", "Call memcpy_s fail, size:%u, ret:0x%X", args_size_, sec_ret);
+    GELOGE(FAILED, "[Call][Memcpy] failed, size:%u, ret:0x%X", args_size_, sec_ret);
+    return FAILED;
+  }
+
+  GE_CHK_STATUS_RET_NOLOG(UpdateL2Data(kernel_def));
+  std::string prefix = is_separately_clean_task_ ? kAtomicPrefix : "";
+  std::string kernel_handle_name = davinci_model_->GetBinHandleKey(*op_desc_, prefix, is_separately_clean_task_);
+  GE_ASSERT_TRUE(TBEHandleStore::GetInstance().FindTBEHandle(kernel_handle_name, handle_),
+                 "Kernel bin is not founded for op :[%s] with  name:[%s]", op_desc_->GetNamePtr(),
+                 kernel_handle_name.c_str());
+  node_info_ = kernel_def.node_info() + "/";
+  cfg_.schemMode = static_cast<uint8_t>(kernel_def.schedule_mode() & k2BitsMask);
+  GELOGD("OpName: %s set schedule mode from kernel def: %u",
+      op_desc_->GetName().c_str(), static_cast<uint32_t>(cfg_.schemMode));
+  return InitTVMTask();
+}
+
+Status KernelTaskInfo::InitTVMTask(const domi::KernelDef &kernel_def) {
+  GELOGD("Do InitTVMTask of %s.", op_desc_->GetName().c_str());
+  GE_CHK_STATUS_RET_NOLOG(InitTVMContext(kernel_def.context()));
+  // get bin_file_key
+  std::string prefix = "";
+  if (is_separately_clean_task_) {
+    prefix = kAtomicPrefix;
+  }
+
+  const std::string bin_handle_key = davinci_model_->GetBinHandleKey(*op_desc_, prefix, is_separately_clean_task_);
+  void *tmp_stub_func = nullptr;
+  const rtError_t rt_ret = rtGetFunctionByName(bin_handle_key.c_str(), &tmp_stub_func);
+  if (rt_ret != RT_ERROR_NONE) {
+        REPORT_CALL_ERROR("E19999", "Call rtGetFunctionByName failed op:%s(%s), bin_file_key:%s, ret:0x%X",
+                          op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), bin_handle_key.c_str(), rt_ret);
+    GELOGE(RT_FAILED, "[Execute][RtGetFunctionByName] failed for op:%s(%s), bin_file_key:%s",
+           op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), bin_handle_key.c_str());
+    return RT_ERROR_TO_GE_STATUS(rt_ret);
+  }
+  stub_func_ = tmp_stub_func;
+
+  args_addr_.resize(static_cast<size_t>(args_size_));
+  errno_t sec_ret = memcpy_s(args_addr_.data(), static_cast<size_t>(args_size_),
+                             kernel_def.args().data(), static_cast<size_t>(kernel_def.args().size()));
+  if (sec_ret != EOK) {
+    REPORT_CALL_ERROR("E19999", "Call memcpy_s fail, size:%u, ret:0x%X", args_size_, sec_ret);
+    GELOGE(FAILED, "[Call][Memcpy] failed, size:%u, ret:0x%X", args_size_, sec_ret);
+    return FAILED;
+  }
+
+  GELOGI("io_addrs_size:%zu, args_size:%zu", io_addrs_.size(), kernel_def.args().size() / kAddressLen);
+  if ((io_addrs_.size() * kAddressLen) < kernel_def.args().size()) {
+    const size_t offset = io_addrs_.size() * kAddressLen;
+    const size_t len = kernel_def.args().size() - offset;
+    io_addrs_.resize(MemSizeAlign(static_cast<size_t>(kernel_def.args().size()), kAddressLen) / kAddressLen);
+    uint8_t *dst_addr = const_cast<uint8_t *>(reinterpret_cast<const uint8_t *>(io_addrs_.data())) + offset;
+    uint8_t *src_addr = const_cast<uint8_t *>(reinterpret_cast<const uint8_t *>(kernel_def.args().data())) + offset;
+    sec_ret = memcpy_s(dst_addr, len, src_addr, len);
+    GE_ASSERT_TRUE(sec_ret == EOK);
+    io_addr_mem_types_.resize(io_addrs_.size(), static_cast<uint64_t>(MemoryAppType::kMemoryTypeFix));
+  }
+
+  GE_CHK_STATUS_RET_NOLOG(UpdateL2Data(kernel_def));
+  cfg_.schemMode = static_cast<uint8_t>(kernel_def.schedule_mode() & k2BitsMask);
+  GELOGD("OpName: %s set schedule mode from kernel def: %u",
+      op_desc_->GetName().c_str(), static_cast<uint32_t>(cfg_.schemMode));
+  return InitTVMTask();
+}
+
+bool KernelTaskInfo::HasOverflowAddr(const OpDescPtr &op_desc) const {
+  return (davinci_model_->GetOverflowAddr() != nullptr) &&
+         AttrUtils::HasAttr(op_desc, GLOBALWORKSPACE_TYPE);
+}
+
+Status KernelTaskInfo::InitTVMTask() {
+  GE_CHECK_NOTNULL(davinci_model_);
+  // get bin_file_key
+  std::string prefix = is_separately_clean_task_ ? kAtomicPrefix : "";
+  // Update Stub
+  // When training, when the the second call to DavinciModel::init() comes here, stub_func_ is already valid,
+  // and does not need to be modified.
+  // When inferencing, stub_func_ is different from dynamic-registration to runtime, and needs to be modified.
+  const std::string bin_handle_key = davinci_model_->GetBinHandleKey(*op_desc_, prefix, is_separately_clean_task_);
+  const rtError_t rt_ret = rtQueryFunctionRegistered(bin_handle_key.c_str());
+  if (rt_ret != RT_ERROR_NONE) {
+    // why?
+    stub_func_ = bin_handle_key.c_str();
+  }
+
+  if (is_separately_clean_task_) {
+    UpdateAtomicCleanArgs(input_data_addrs_, output_data_addrs_, workspace_addrs_);
+  }
+
+  std::vector<uint64_t> tensor_device_addrs;
+  (void)tensor_device_addrs.insert(tensor_device_addrs.cend(), input_data_addrs_.cbegin(), input_data_addrs_.cend());
+  (void)tensor_device_addrs.insert(tensor_device_addrs.cend(), output_data_addrs_.cbegin(), output_data_addrs_.cend());
+  (void)tensor_device_addrs.insert(tensor_device_addrs.cend(), workspace_addrs_.cbegin(), workspace_addrs_.cend());
+  const bool has_overflow_addr = KernelTaskInfo::HasOverflowAddr(op_desc_);
+
+  if (has_tiling_) {
+    tensor_device_addrs.push_back(PtrToValue(tiling_data_addr_));
+    GELOGD("args_: %p, arg_tilng_data_addr: %p.", args_, tiling_data_addr_);
+  }
+  if (has_overflow_addr) {
+    tensor_device_addrs.push_back(PtrToValue(davinci_model_->GetOverflowAddr()));
+  }
+
+  std::vector<uint64_t> io_addr_mem_types;
+  GE_CHK_STATUS_RET(
+      InitArgsAddr(tensor_device_addrs, args_addr_.data(),
+                   io_addr_mem_types, static_cast<size_t>(args_size_)));
+
+  std::vector<uint64_t> virtual_io_addrs;  // use virtual address for zero copy key.
+  (void)virtual_io_addrs.insert(virtual_io_addrs.cend(), input_data_addrs_.cbegin(), input_data_addrs_.cend());
+  (void)virtual_io_addrs.insert(virtual_io_addrs.cend(), output_data_addrs_.cbegin(), output_data_addrs_.cend());
+  if (IsAtomicCleanTask()) {
+    (void)virtual_io_addrs.insert(virtual_io_addrs.cend(), workspace_addrs_.cbegin(), workspace_addrs_.cend());
+  }
+  GE_CHK_STATUS_RET(SetTvmTaskZeroCopy(op_desc_, virtual_io_addrs));
+  skt_dump_args_ = PtrAdd(PtrToPtr<void, uint8_t>(args_), static_cast<size_t>(args_size_), io_addr_offset_);
+  GELOGD("Do InitTVMTask end");
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::SetTvmTaskZeroCopy(const OpDescPtr &op_desc, const std::vector<uint64_t> &virtual_io_addrs) {
+  const auto zero_copy_args_index = davinci_model_->GetZeroCopyArgsIndex(virtual_io_addrs);
+  if (!zero_copy_args_index.empty()) {
+    const std::vector<bool> input_raw_data_list = ModelUtils::GetInputTensorNeedRawData(op_desc);
+    std::vector<bool> need_raw_data_list;
+    std::map<uintptr_t, std::set<size_t>> zero_copy_args_offset;
+    const auto &input_offsets = op_desc->GetInputOffset();
+    for (const auto args_index : zero_copy_args_index) {
+      if (args_index < input_offsets.size()) {
+        int64_t inner_offset = 0;
+        (void)AttrUtils::GetInt(op_desc->GetInputDesc(static_cast<uint32_t>(args_index)), ATTR_NAME_INNER_OFFSET,
+                                inner_offset);
+        const uint64_t session_id = davinci_model_->GetRuntimeParam().session_id;
+        if ((davinci_model_->GetRuntimeParam().var_size > 0U) &&
+            VarManager::Instance(session_id)->IsVarAddr(input_offsets[args_index] - inner_offset)) {
+          GELOGI("Node:%s input:%lu is var, no need zero copy refresh.", op_desc->GetName().c_str(), args_index);
+          continue;
+        }
+      }
+      const size_t args_offset_tmp = (args_index * kAddressLen) + io_addr_offset_;
+      (void)zero_copy_args_offset[static_cast<size_t>(virtual_io_addrs[args_index])].insert(args_offset_tmp);
+      if (args_index < input_raw_data_list.size()) {
+        need_raw_data_list.push_back(input_raw_data_list[args_index]);
+      }
+    }
+    need_raw_data_list.resize(zero_copy_args_index.size(), false);
+    GE_CHK_STATUS_RET(davinci_model_->Mapping2BundleZeroCopy(op_desc, zero_copy_args_offset, need_raw_data_list,
+                                                             static_cast<size_t>(args_size_), args_addr_.data(), args_,
+                                                             own_args_memory_,
+                                                             IsAllKernel(task_type_)),
+                      "Failed mapping zero copy task for %s to bundle task", op_desc->GetName().c_str());
+  }
+  return SUCCESS;
+}
+
+bool KernelTaskInfo::IsL1FusionOp(const OpDescPtr &op_desc) const {
+  std::vector<int64_t> input_memory_type;
+  (void)AttrUtils::GetListInt(op_desc, ATTR_NAME_INPUT_MEM_TYPE_LIST, input_memory_type);
+  for (const int64_t i : input_memory_type) {
+    if (i == static_cast<int64_t>(RT_MEMORY_L1)) {
+      return true;
+    }
+  }
+
+  std::vector<int64_t> output_memory_type;
+  (void)AttrUtils::GetListInt(op_desc, ATTR_NAME_OUTPUT_MEM_TYPE_LIST, output_memory_type);
+  for (const int64_t type : output_memory_type) {
+    if (type == static_cast<int64_t>(RT_MEMORY_L1)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+Status KernelTaskInfo::InitAICPUCustomTask(const OpDescPtr &op_desc, const domi::KernelDef &kernel_def) {
+  GELOGI("Do InitAICPUCustomTask");
+  const domi::KernelContext &context = kernel_def.context();
+  constexpr uint32_t kCustomAicpuArgsLen = 5U;
+  ctx_.argsOffset.resize(kCustomAicpuArgsLen);
+
+  if ((context.args_offset().size() / sizeof(uint16_t)) < kCustomAicpuArgsLen) {
+    REPORT_INNER_ERROR("E19999", "context.args_offset().size():%zu / sizeof(uint16_t) is less than "
+                       "kCustomAicpuArgsLen:%u, op:%s(%s), check invalid", context.args_offset().size(),
+                       kCustomAicpuArgsLen, op_desc->GetName().c_str(), op_desc->GetType().c_str());
+    GELOGE(PARAM_INVALID, "[Check][Param] context.args_offset().size():%zu / sizeof(uint16_t) is less than "
+           "kCustomAicpuArgsLen:%u, op:%s(%s)", context.args_offset().size(), kCustomAicpuArgsLen,
+           op_desc->GetName().c_str(), op_desc->GetType().c_str());
+    return PARAM_INVALID;
+  }
+
+  GE_ASSERT_EOK(memcpy_s(ctx_.argsOffset.data(), (sizeof(uint16_t) * kCustomAicpuArgsLen), context.args_offset().data(),
+      (sizeof(uint16_t) * kCustomAicpuArgsLen)));
+
+  const Status ret = StoreInputOutputTensor(input_data_addrs_, output_data_addrs_, ModelUtils::GetInputDescs(op_desc),
+                                            ModelUtils::GetOutputDescs(op_desc));
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Store][InputOutputTensor] Failed, op:%s(%s)", op_desc->GetName().c_str(), op_desc->GetType().c_str());
+    return ret;
+  }
+
+  // attrHandle
+  Buffer buffer;
+  if (!AttrUtils::GetBytes(op_desc, ATTR_NAME_OPATTR, buffer)) {
+    REPORT_INNER_ERROR("E19999", "Get Attr:%s in op:%s(%s) fail", ATTR_NAME_OPATTR.c_str(),
+                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
+    GELOGE(FAILED, "[Get][Attr] %s in op:%s(%s) fail", ATTR_NAME_OPATTR.c_str(),
+           op_desc->GetName().c_str(), op_desc->GetType().c_str());
+    return FAILED;
+  }
+
+  const uint64_t op_attr_size = static_cast<uint64_t>(buffer.GetSize());
+  if (op_attr_size == 0U) {
+    REPORT_INNER_ERROR("E19999", "Attr:%s in op:%s(%s) size is 0, check invalid",
+                       ATTR_NAME_OPATTR.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str());
+    GELOGE(PARAM_INVALID, "[Check][Param] param op_attr_size is out of range, op:%s", op_desc->GetName().c_str());
+    return PARAM_INVALID;
+  }
+
+  GE_CHK_RT_RET(rtMalloc(&custom_info_.attr_handle, op_attr_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+  GE_CHK_RT_RET(rtMemcpy(custom_info_.attr_handle, op_attr_size, buffer.GetData(), op_attr_size,
+                         RT_MEMCPY_HOST_TO_DEVICE));
+
+  GE_ASSERT_TRUE((io_addrs_.size() * kAddressLen) >= kernel_def.args().size());
+  const errno_t sec_ret =
+      memcpy_s(io_addrs_.data(), kernel_def.args().size(), kernel_def.args().data(), kernel_def.args().size());
+  if (sec_ret != EOK) {
+    REPORT_CALL_ERROR("E19999", "Call memcpy_s fail, size:%zu, ret:0x%X", kernel_def.args().size(), sec_ret);
+    GELOGE(FAILED, "[Call][Memcpy] failed, size:%zu, ret:0x%X", kernel_def.args().size(), sec_ret);
+    return FAILED;
+  }
+
+  for (uint32_t i = 0U; i < kCustomAicpuArgsLen; ++i) {
+    if (kernel_def.args().size() < (static_cast<size_t>(ctx_.argsOffset[static_cast<size_t>(i)]) + sizeof(uint64_t))) {
+      REPORT_INNER_ERROR("E19999", "ctx.argsOffset[%u]: %u + sizeof(uint64_t): %zu >= kernelDef.args().size():%zu, "
+                         "op:%s(%s) check invalid", i, static_cast<uint32_t>(ctx_.argsOffset[static_cast<size_t>(i)]),
+                         sizeof(uint64_t), kernel_def.args().size(),
+                         op_desc->GetName().c_str(), op_desc->GetType().c_str());
+      GELOGE(FAILED, "[Check][Param] ctx.argsOffset[%u]:%u + sizeof(uint64_t):%zu >= kernelDef.args().size():%zu", i,
+             static_cast<uint32_t>(ctx_.argsOffset[static_cast<size_t>(i)]), sizeof(uint64_t),
+             kernel_def.args().size());
+      return FAILED;
+    }
+  }
+  // arg 0
+  const size_t input_desc_pos = static_cast<size_t>(ctx_.argsOffset[kArgsInputDesc]) / kAddressLen;
+  io_addrs_[input_desc_pos] = PtrToValue(custom_info_.input_descs);
+  // arg 1
+  const size_t input_addr_pos = static_cast<size_t>(ctx_.argsOffset[kArgsInputAddr]) / kAddressLen;
+  io_addrs_[input_addr_pos] = PtrToValue(custom_info_.input_addrs);
+  // arg 2
+  const size_t output_desc_pos = static_cast<size_t>(ctx_.argsOffset[kArgsOutputDesc]) / kAddressLen;
+  io_addrs_[output_desc_pos] = PtrToValue(custom_info_.output_descs);
+  // arg 3
+  const size_t output_addr_pos = static_cast<size_t>(ctx_.argsOffset[kArgsOutputAddr]) / kAddressLen;
+  io_addrs_[output_addr_pos] = PtrToValue(custom_info_.output_addrs);
+  // arg 4
+  const size_t attr_handle_pos = static_cast<size_t>(ctx_.argsOffset[kArgsAttrHandle]) / kAddressLen;
+  io_addrs_[attr_handle_pos] = PtrToValue(custom_info_.attr_handle);
+  std::stringstream ss;
+  ss << "customized io_addrs info are size:" << io_addrs_.size()
+     << ", arg_0 offset/pos/addr:" << ctx_.argsOffset[kArgsInputDesc] << "/" << input_desc_pos << "/"
+     << io_addrs_[input_desc_pos]
+     << ", arg_1 offset/pos/addr:" << ctx_.argsOffset[kArgsInputAddr] << "/" << input_addr_pos << "/"
+     << io_addrs_[input_addr_pos]
+     << ", arg_2 offset/pos/addr:" << ctx_.argsOffset[kArgsOutputDesc] << "/" << output_desc_pos << "/"
+     << io_addrs_[output_desc_pos]
+     << ", arg_3 offset/pos/addr:" << ctx_.argsOffset[kArgsOutputAddr] << "/" << output_addr_pos << "/"
+     << io_addrs_[output_addr_pos]
+     << ", arg_4 offset/pos/addr:" << ctx_.argsOffset[kArgsAttrHandle] << "/" << attr_handle_pos << "/"
+     << io_addrs_[attr_handle_pos];
+  GELOGD("%s ", ss.str().c_str());
+
+  const std::vector<bool> need_raw_data_list = ModelUtils::GetInputTensorNeedRawData(op_desc);
+  davinci_model_->SetZeroCopyAddr(op_desc, input_data_addrs_, input_data_addrs_.data(),
+                                  static_cast<uintptr_t>(PtrToValue(custom_info_.input_addrs)),
+                                  input_data_addrs_.size() * kAddressLen, 0U,
+                                  need_raw_data_list);
+  davinci_model_->SetZeroCopyAddr(op_desc, output_data_addrs_, output_data_addrs_.data(),
+                                  static_cast<uintptr_t>(PtrToValue(custom_info_.output_addrs)),
+                                  output_data_addrs_.size() * kAddressLen, 0U,
+                                  {});
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::InitAicpuTask(const OpDescPtr &op_desc, const domi::KernelDef &kernel_def) {
+  GELOGI("Do InitAicpuTask");
+  so_name_ = kernel_def.so_name();
+  kernel_name_ = kernel_def.kernel_name();
+  GE_CHECK_GE(args_size_, sizeof(aicpu::AicpuParamHead));
+  io_addr_offset_ = sizeof(aicpu::AicpuParamHead);
+  GELOGI("node[%s] so name %s, kernel name %s", op_desc->GetName().c_str(), so_name_.c_str(), kernel_name_.c_str());
+
+  if (kernel_type_ == ccKernelType::CUST_AI_CPU) {
+    bool loaded = false;
+    auto &model_mgr = ModelManager::GetInstance();
+    GE_CHK_STATUS_RET(model_mgr.LoadCustAicpuSo(davinci_model_->GetCustAICPUKernel(op_desc), so_name_, loaded),
+                      "[Launch][CustAicpuSo] failed, node: %s", op_desc->GetName().c_str());
+  }
+
+  // copy args to new host memory
+  args_addr_.resize(static_cast<size_t>(args_size_));
+  GE_PRINT_DYNAMIC_MEMORY(new, "cce task physical memory.", sizeof(uint8_t) * args_size_);
+  const errno_t sec_ret = memcpy_s(args_addr_.data(), static_cast<size_t>(args_size_), kernel_def.args().data(),
+                                   static_cast<size_t>(kernel_def.args().size()));
+  if (sec_ret != EOK) {
+    REPORT_CALL_ERROR("E19999", "Call memcpy_s fail, size:%u, ret:0x%X", args_size_, sec_ret);
+    GELOGE(FAILED, "[Call][Memcpy] failed, size:%u, ret:0x%X", args_size_, sec_ret);
+    return FAILED;
+  }
+  const auto aicpu_param_head = PtrToPtr<uint8_t, aicpu::AicpuParamHead>(args_addr_.data());
+  const auto &ext_info = kernel_def.kernel_ext_info();
+  const auto init_ret = InitAicpuTaskExtInfo(ext_info);
+  if (init_ret != SUCCESS) {
+    GELOGE(init_ret, "[Init][AicpuTaskExtInfo] failed, ext_info size=%zu", ext_info.size());
+    return init_ret;
+  }
+  GELOGI("Node[%s] type[%s] kernel_ext_info size=%zu, aicpu_ext_info_addr_=%p", op_desc->GetName().c_str(),
+         op_desc->GetType().c_str(), ext_info.size(), aicpu_ext_info_addr_);
+
+  aicpu_param_head->extInfoAddr = PtrToValue(aicpu_ext_info_addr_);
+  aicpu_param_head->extInfoLength = static_cast<uint32_t>(ext_info.size());
+
+  if (!io_addrs_.empty()) {
+    // refresh io addrs
+    const size_t addrs_size = sizeof(uint64_t) * io_addrs_.size();
+    const size_t args_size_max = static_cast<size_t>(args_size_) - io_addr_offset_;
+    GE_ASSERT_EOK(memcpy_s(&(args_addr_[io_addr_offset_]), args_size_max, io_addrs_.data(), addrs_size));
+  }
+
+  GE_CHK_STATUS_RET(AssembleArgs(io_addrs_), "[Assemble][Addrs] failed, node: %s", op_desc_->GetName().c_str());
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::InitAicpuKfcTask(const domi::KernelDef &kernel_def) {
+  GELOGI("Do InitAicpuKfcTask, op:[%s].", op_desc_->GetNamePtr());
+  so_name_ = kernel_def.so_name();
+  kernel_name_ = kernel_def.kernel_name();
+  GELOGI("node[%s] so name %s, kernel name %s", op_desc_->GetName().c_str(), so_name_.c_str(), kernel_name_.c_str());
+
+  // copy args to new host memory
+  args_addr_.resize(static_cast<size_t>(args_size_));
+  args_addr_.assign(kernel_def.args().begin(), kernel_def.args().end());
+
+  size_t cur_offset = 0UL;
+  size_t args_size_max = static_cast<size_t>(args_size_);
+  if (!io_addrs_.empty()) {
+    // refresh io addrs
+    const size_t addrs_size = sizeof(uint64_t) * io_addrs_.size();
+    GE_ASSERT_EOK(memcpy_s(&(args_addr_[cur_offset]), args_size_max, io_addrs_.data(), addrs_size));
+    cur_offset += addrs_size;
+    args_size_max -= addrs_size;
+  }
+  // kernel_name
+  aicpu_args_ex_.kernelNameAddrOffset = static_cast<uint16_t>(cur_offset - args_format_holder_.sink_tensor_size);
+  const size_t kernel_name_size = kernel_name_.size() + 1UL;
+  GE_ASSERT(args_size_max >= kernel_name_size);
+  GE_ASSERT_EOK(strncpy_s(reinterpret_cast<char_t *>(&(args_addr_[cur_offset])), args_size_max, kernel_name_.c_str(),
+                          kernel_name_.size()));
+  cur_offset += kernel_name_size;
+  args_size_max -= kernel_name_size;
+
+  // so_name
+  aicpu_args_ex_.soNameAddrOffset = static_cast<uint16_t>(cur_offset - args_format_holder_.sink_tensor_size);
+  const size_t so_name_size = so_name_.size() + 1UL;
+  GE_ASSERT(args_size_max >= so_name_size);
+  GE_ASSERT_EOK(strncpy_s(reinterpret_cast<char_t *>(&(args_addr_[cur_offset])), args_size_max, so_name_.c_str(),
+                          so_name_.size()));
+  cur_offset += so_name_size;
+  args_size_max -= so_name_size;
+
+  args_ = ValueToPtr(PtrToValue(args_) + args_format_holder_.sink_tensor_size);
+
+  GELOGD(
+      "Init AicpuKfc Kernel successfully, Op:[%s], kernel_name_offset:[%u], so_name_offset:[%u], "
+      "sink_tensor_size:[%zu]. ",
+      op_desc_->GetNamePtr(), static_cast<uint32_t>(aicpu_args_ex_.kernelNameAddrOffset),
+      static_cast<uint32_t>(aicpu_args_ex_.soNameAddrOffset), args_format_holder_.sink_tensor_size);
+  GE_CHK_STATUS_RET(AssembleArgs(io_addrs_), "[Assemble][Addrs] failed, node: %s", op_desc_->GetName().c_str());
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::AssembleArgs(const std::vector<uint64_t> &io_addrs) {
+  std::vector<bool> need_raw_data_list = ModelUtils::GetInputTensorNeedRawData(op_desc_);
+  need_raw_data_list.resize(io_addrs.size(), false);
+  // copy args memory to device
+  davinci_model_->SetZeroCopyAddr(op_desc_, io_addrs, args_addr_.data(), static_cast<uintptr_t>(PtrToValue(args_)),
+                                  static_cast<size_t>(args_size_), io_addr_offset_, need_raw_data_list);
+  GELOGI("op %s use device mem %p for arg info with flag %d", op_desc_->GetName().c_str(), args_, deploy_type_flag_);
+  return SUCCESS;
+}
+
+void KernelTaskInfo::InitFusionDumpInfo(const OpDescPtr &op_desc, const domi::TaskDef &task_def) {
+  // fusion_op_info
+  std::vector<std::string> original_op_names;
+  (void)AttrUtils::GetListStr(op_desc, ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, original_op_names);
+  if (!original_op_names.empty()) {
+    FusionOpInfo fusion_op_info;
+    fusion_op_info.stream_id = task_def.stream_id();
+    fusion_op_info.op_index = ctx_.opIndex;
+    fusion_op_info.original_op_names = original_op_names;
+    fusion_op_info.op_name = op_desc->GetName();
+    fusion_op_info_.emplace_back(fusion_op_info);
+  }
+
+  if (davinci_model_->OpNeedDump(op_desc) && (!is_separately_clean_task_)) {
+    GELOGD("Op %s init dump flag", op_desc->GetName().c_str());
+    dump_flag_ = IsL1FusionOp(op_desc) ? static_cast<uint32_t>(RT_FUSION_KERNEL_DUMPFLAG)
+                                       : static_cast<uint32_t>(RT_KERNEL_DUMPFLAG);
+  }
+}
+
+void KernelTaskInfo::InitDumpArgs(const size_t offset) {
+  static const std::set<ccKernelType> dump_able{ccKernelType::TE,          ccKernelType::AI_CPU,
+                                                ccKernelType::CUST_AI_CPU, ccKernelType::AI_CPU_KFC,
+                                                ccKernelType::MIX_AICORE,  ccKernelType::MIX_VECTOR_CORE};
+  if (dump_able.count(kernel_type_) == 0U) {
+    return;
+  }
+
+  if (!args_format_holder_.arg_descs.empty() && cust_to_relevant_offset_.empty()) {
+    dump_flag_ = RT_KERNEL_DEFAULT;
+    return;
+  }
+
+  if (davinci_model_->OpNeedDump(op_desc_)) {
+    GELOGD("Op %s need dump in task info", op_desc_->GetName().c_str());
+    dump_args_ = PtrAdd(PtrToPtr<void, uint8_t>(args_), static_cast<size_t>(args_size_), offset);
+  }
+  if (davinci_model_->GetOpDugReg()) {
+    GELOGD("Op debug is open in kernel task info");
+    dump_args_ = PtrAdd(PtrToPtr<void, uint8_t>(args_), static_cast<size_t>(args_size_), offset);
+  }
+  if (kernel_type_ == ccKernelType::CUST_AI_CPU) {
+    dump_flag_ |= RT_KERNEL_CUSTOM_AICPU;
+  }
+}
+
+Status KernelTaskInfo::InitAicpuTaskExtInfo(const std::string &ext_info) {
+  if (ext_info.empty()) {
+    return SUCCESS;
+  }
+  std::unique_ptr<hybrid::AicpuExtInfoHandler> ex_handle = nullptr;
+  GE_ASSERT_SUCCESS(ParseAicpuExtInfoHandler(op_desc_, ext_info, ex_handle));
+  GE_ASSERT_NOTNULL(ex_handle);
+  GE_CHK_STATUS_RET(ex_handle->UpdateSessionInfoId(davinci_model_->GetSessionId()),
+                    "[Update][SessionInfoSessionId] failed, op:%s", op_desc_->GetName().c_str());
+  GELOGD("Update aicpu_task ext_info session_info session_id is %lu", davinci_model_->GetSessionId());
+  GE_CHK_STATUS_RET(ex_handle->UpdateExecuteMode(true), "[Update][ExecuteMode] failed, op:%s",
+                    op_desc_->GetName().c_str());
+  GELOGD("Update aicpu_task ext_info bit_map execute mode to 1.");
+  deploy_type_flag_ = ex_handle->GetDeployTypeFlag();
+  qos_level_flag_ = ex_handle->GeQosLevelFlag();
+
+  bool all_shape = false;
+  (void)AttrUtils::GetBool(op_desc_, kAllShapeInAicpu, all_shape);
+  if (all_shape) {
+    GELOGD("Aicpu all_shape kernel need to update io shape.");
+    for (uint32_t i = 0U; i < static_cast<uint32_t>(op_desc_->GetInputsSize()); i++) {
+      const auto input_desc = op_desc_->MutableInputDesc(i);
+      GE_CHECK_NOTNULL(input_desc);
+      GE_CHK_STATUS_RET(ex_handle->UpdateInputShapeAndType(i, *input_desc),
+                        "[Call][UpdateInputShapeAndType] Input[%u] update input shape failed, op:%s.",
+                        i, op_desc_->GetName().c_str());
+    }
+    for (uint32_t j = 0U; j < static_cast<uint32_t>(op_desc_->GetOutputsSize()); j++) {
+      const auto output_desc = op_desc_->MutableOutputDesc(j);
+      GE_CHECK_NOTNULL(output_desc);
+      GE_CHK_STATUS_RET(ex_handle->UpdateOutputShapeAndType(j, *output_desc),
+                        "[Call][UpdateOutputShapeAndType] Output[%u] update output shape failed, op:%s.",
+                        j, op_desc_->GetName().c_str());
+    }
+  }
+
+  std::vector<int64_t> space_type;
+  const bool has_space_type = ge::AttrUtils::GetListInt(op_desc_, ATTR_NAME_AICPU_WORKSPACE_TYPE, space_type);
+  GELOGI("Aicpu workspace_info has_space_type=%d", static_cast<int32_t>(has_space_type));
+  if (has_space_type) {
+    const auto result = std::find(space_type.begin(), space_type.end(), ge::AicpuWorkSpaceType::CUST_LOG);
+    if (result != space_type.end()) {
+      has_memory_log = true;
+    }
+  }
+  if (has_memory_log) {
+    const std::vector<int64_t> v_workspace_size = op_desc_->GetWorkspaceBytes();
+    if ((!workspace_addrs_.empty()) && (!v_workspace_size.empty())) {
+      GELOGI("workspace_info size&addr%lu %lu", static_cast<uint64_t>(v_workspace_size[0]), workspace_addrs_[0]);
+      GE_CHK_STATUS_RET(
+          ex_handle->UpdateWorkSpaceInfo(static_cast<uint64_t>(v_workspace_size[0]), workspace_addrs_[0]),
+          "[Call][UpdateWorkSpaceInfo] failed, op:%s.", op_desc_->GetName().c_str());
+    }
+  }
+
+  (void)AttrUtils::GetBool(op_desc_, ATTR_NAME_IS_BLOCKING_OP, is_blocking_aicpu_op_);
+  GELOGD("Get op:%s attribute(is_blocking_op), value:%d", op_desc_->GetName().c_str(),
+         static_cast<int32_t>(is_blocking_aicpu_op_));
+
+  if (UpdateEventIdForAicpuBlockingOp(*ex_handle) != SUCCESS) {
+    GELOGE(FAILED, "[Call][UpdateEventIdForAicpuBlockingOp] failed for op:%s(%s)", op_desc_->GetName().c_str(),
+           op_desc_->GetType().c_str());
+    return FAILED;
+  }
+  GE_CHK_STATUS_RET(UpdateExtraInfo(*ex_handle), "[Call][UpdateExtraInfo] failed, op:%s.", op_desc_->GetName().c_str());
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::UpdateExtraInfo(const hybrid::AicpuExtInfoHandler &ext_handle) {
+  if (deploy_type_flag_ == static_cast<int32_t>(RT_KERNEL_HOST_ONLY)) {
+    GE_CHK_RT_RET(rtMalloc(&aicpu_ext_info_addr_, ext_handle.GetExtInfoLen(), RT_MEMORY_HOST_SVM,
+                           GE_MODULE_NAME_U16));
+    GE_CHK_RT_RET(rtMemcpy(aicpu_ext_info_addr_, ext_handle.GetExtInfoLen(), ext_handle.GetExtInfo(),
+                           ext_handle.GetExtInfoLen(), RT_MEMCPY_HOST_TO_HOST));
+    GELOGI("op %s use host mem %p for ext info", op_desc_->GetName().c_str(), aicpu_ext_info_addr_);
+  } else {
+    GE_CHK_RT_RET(rtMalloc(&aicpu_ext_info_addr_, ext_handle.GetExtInfoLen(), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+    GE_CHK_RT_RET(rtMemcpy(aicpu_ext_info_addr_, ext_handle.GetExtInfoLen(), ext_handle.GetExtInfo(),
+                           ext_handle.GetExtInfoLen(), RT_MEMCPY_HOST_TO_DEVICE));
+    GELOGI("op %s use device mem %p for ext info with flag %d", op_desc_->GetName().c_str(), aicpu_ext_info_addr_,
+           deploy_type_flag_);
+  }
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::StoreInputOutputTensor(const std::vector<uint64_t> &input_data_addrs,
+                                              const std::vector<uint64_t> &output_data_addrs,
+                                              const std::vector<ccAICPUTensor> &input_descs,
+                                              const std::vector<ccAICPUTensor> &output_descs) {
+  if (!input_data_addrs.empty()) {
+    const auto input_size = input_descs.size();
+    const size_t total_desc_size = sizeof(ccAICPUTensor) * input_size;
+    // inputDescs
+    GE_CHK_RT_RET(rtMalloc(&custom_info_.input_descs, total_desc_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+    GE_CHK_RT_RET(rtMemcpy(custom_info_.input_descs, total_desc_size, input_descs.data(), total_desc_size,
+                           RT_MEMCPY_HOST_TO_DEVICE));
+
+    // inputAddrs
+    GE_ASSERT_TRUE(customized_args_info_.input_addr_offset <= args_size_);
+    uint64_t *const args_tmp = PtrToPtr<void, uint64_t>(args_);
+    custom_info_.input_addrs = ValueToPtr(args_tmp[customized_args_info_.input_addr_offset / kAddressLen]);
+  }
+
+  if (!output_data_addrs.empty()) {
+    const auto output_size = output_descs.size();
+    const size_t total_desc_size = sizeof(ccAICPUTensor) * output_size;
+    // outputDescs
+    GE_CHK_RT_RET(rtMalloc(&custom_info_.output_descs, total_desc_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+    GE_CHK_RT_RET(rtMemcpy(custom_info_.output_descs, total_desc_size, output_descs.data(),
+                           sizeof(ccAICPUTensor) * output_size, RT_MEMCPY_HOST_TO_DEVICE));
+
+    // outputAddrs
+    GE_ASSERT_TRUE(customized_args_info_.output_addr_offset <= args_size_);
+    uint64_t *const args_tmp = PtrToPtr<void, uint64_t>(args_);
+    custom_info_.output_addrs = ValueToPtr(args_tmp[customized_args_info_.output_addr_offset / kAddressLen]);
+  }
+
+  return SUCCESS;
+}
+
+uint8_t KernelTaskInfo::IsL2CpToDDR(const uint8_t origain_L2_load_to_ddr) const {
+  if (static_cast<int32_t>(origain_L2_load_to_ddr) == static_cast<int32_t>(kL2LoadToDdr)) {
+    return kL2LoadToDdr;
+  }
+
+  if (dump_flag_ == RT_KERNEL_DUMPFLAG) {
+    return kL2LoadToDdr;
+  }
+  return kL2NotLoadToDdr;
+}
+
+Status KernelTaskInfo::SetQosCfg() {
+  bool qos_is_enable = false;
+  QosErrorCode qos_ret = RT_GET_QOS_ENABLE_STATUS(&qos_is_enable);
+  if ((qos_ret == QosErrorCode::QOS_SUCCESS) && qos_is_enable) {
+    GE_CHECK_NOTNULL(op_desc_);
+    QosConfig info = {};
+    int32_t device_id = 0;
+    GE_CHK_RT_RET(rtGetDevice(&device_id));
+    uint32_t parallel_group_id = static_cast<uint32_t>(QosStreamGroupId::STREAM_DEFAULT_GROUP_ID);
+    (void)AttrUtils::GetInt(op_desc_, ATTR_NAME_PARALLEL_GROUP_ID, parallel_group_id);
+    GE_ASSERT_TRUE(ModelUtils::CheckOpParallelGroupIdValid(parallel_group_id, op_desc_));
+    qos_ret = RT_GET_QOS_CONFIG(parallel_group_id, device_id, &info);
+    if ((qos_ret != QosErrorCode::QOS_SUCCESS) && (qos_ret != QosErrorCode::QOS_NULL_FUNC)) {
+      REPORT_INNER_ERROR("E19999", "Call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
+                         parallel_group_id, device_id, static_cast<int32_t>(qos_ret));
+      GELOGE(INTERNAL_ERROR, "Call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
+             parallel_group_id, device_id, static_cast<int32_t>(qos_ret));
+      return FAILED;
+    }
+    GELOGI("Kernel task set qoscfg, opname:%s, group id:0x%x, qos:%u, mpamid:%u",
+           op_desc_->GetName().c_str(), parallel_group_id, info.qos, info.mpamId);
+    cfg_.qos = static_cast<uint8_t>(info.qos);
+    cfg_.partId = static_cast<uint8_t>(info.mpamId);
+  }
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::AssembleKernelNamesAndLaunch() {
+  rtKernelLaunchNames_t launch_name{};
+  const std::string op_name(op_desc_->GetName());
+  if (deploy_type_flag_ == static_cast<int32_t>(RT_KERNEL_HOST_ONLY)) {
+    if (ge::CheckSizeTAddOverflow(so_name_.size(), kernel_name_.size()) != ge::SUCCESS) {
+      return FAILED;
+    }
+    size_t total_launch_size = so_name_.size() + kernel_name_.size();
+    if (ge::CheckSizeTAddOverflow(total_launch_size, op_name.size()) != ge::SUCCESS) {
+      return FAILED;
+    }
+    total_launch_size += op_name.size();
+    const std::string launch_info = so_name_ + kernel_name_ + op_name;
+    GE_CHK_RT_RET(rtMalloc(&launch_addr_, total_launch_size, RT_MEMORY_HOST_SVM, GE_MODULE_NAME_U16));
+    GE_CHK_RT_RET(
+        rtMemcpy(launch_addr_, launch_info.size(), launch_info.c_str(), launch_info.size(), RT_MEMCPY_HOST_TO_HOST));
+    launch_name.soName = PtrToPtr<void, const char>(launch_addr_);
+    launch_name.kernelName = PtrAdd(PtrToPtr<void, const char>(launch_addr_), total_launch_size, so_name_.size());
+    launch_name.opName =
+        PtrAdd(PtrToPtr<void, const char>(launch_addr_), total_launch_size, so_name_.size() + kernel_name_.size());
+
+    GE_CHK_RT_RET(rtMalloc(&kernel_name_arg_, sizeof(rtKernelLaunchNames_t), RT_MEMORY_HOST_SVM, GE_MODULE_NAME_U16));
+    GELOGI("Using host mem info: kernel_name_arg_ %p, so_name_host_ %p, kernel_name_host_ %p, op_name_host_ %p",
+           kernel_name_arg_, launch_name.soName, launch_name.kernelName, launch_name.opName);
+    GE_CHK_RT_RET(rtMemcpy(kernel_name_arg_, sizeof(rtKernelLaunchNames_t),
+                           PtrToPtr<rtKernelLaunchNames_t, void>(&launch_name), sizeof(rtKernelLaunchNames_t),
+                           RT_MEMCPY_HOST_TO_HOST));
+  } else {
+    launch_name.soName = so_name_.c_str();
+    launch_name.kernelName = kernel_name_.c_str();
+    launch_name.opName = op_name.c_str();
+    kernel_name_arg_ = PtrToPtr<rtKernelLaunchNames_t, void>(&launch_name);
+  }
+  SetTaskTag(op_name.c_str());
+  args_ex_.args = args_;
+  args_ex_.argsSize = args_size_;
+  // blockDim is reserved parameter, set to 1
+  GE_CHK_RT_RET(rtAicpuKernelLaunchWithFlag(PtrToPtr<void, rtKernelLaunchNames_t>(kernel_name_arg_), block_dim_,
+                                            &args_ex_, nullptr, stream_, dump_flag_));
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::LaunchAicpuKernelWithArgs() {
+  aicpu_args_ex_.isNoNeedH2DCopy = true;
+  aicpu_args_ex_.args = args_;
+  aicpu_args_ex_.argsSize = args_size_;
+  aicpu_args_ex_.hostInputInfoPtr = nullptr;
+  aicpu_args_ex_.kernelOffsetInfoPtr = nullptr;
+  aicpu_args_ex_.hostInputInfoNum = 0U;
+  aicpu_args_ex_.kernelOffsetInfoNum = 0U;
+
+  uint32_t flag = RT_KERNEL_DEFAULT;
+  if (kernel_type_ == ccKernelType::CUST_AI_CPU) {
+    flag |= static_cast<uint32_t>(RT_KERNEL_CUSTOM_AICPU);
+  }
+  const uint32_t rt_kernel_type = CcKernelTypeToRtKernelType(kernel_type_);
+  GE_ASSERT_RT_OK(rtAicpuKernelLaunchExWithArgs(rt_kernel_type, op_desc_->GetNamePtr(), block_dim_, &aicpu_args_ex_,
+                                                nullptr, stream_, flag));
+  return SUCCESS;
+}
+
+int64_t KernelTaskInfo::ParseOpIndex(const domi::TaskDef &task_def) const {
+  const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
+  domi::KernelContext context;
+  if (!IsAllKernel(task_type)) {
+    const domi::KernelDef &kernel_def = task_def.kernel();
+    context = kernel_def.context();
+  } else {
+    const domi::KernelDefWithHandle &kernel_def = task_def.kernel_with_handle();
+    context = kernel_def.context();
+  }
+  return static_cast<int64_t>(context.op_index());
+}
+
+size_t KernelTaskInfo::GetExtraArgsSize(const DavinciModel &davinci_model, const OpDescPtr &op_desc,
+                                        const ccKernelType kernel_type) {
+  size_t extra_size = 0UL;
+  int32_t max_tiling_len{-1};
+  (void)AttrUtils::GetInt(op_desc, kMaxTilingSize, max_tiling_len);
+  int32_t max_atomic_tiling_len{-1};
+  (void)AttrUtils::GetInt(op_desc, kMaxAtomicCleanTilingSize, max_atomic_tiling_len);
+  if ((max_tiling_len > 0) || (max_atomic_tiling_len > 0)) {
+    extra_size += kAddressLen;
+  }
+
+  if ((davinci_model.GetOverflowAddr() != nullptr) && AttrUtils::HasAttr(op_desc, GLOBALWORKSPACE_TYPE)) {
+    extra_size += kAddressLen;
+  }
+
+  if (kernel_type == ccKernelType::TE) {
+    const auto is_wsp_addr_folded = IsWspAddrFolded(op_desc);
+    if (is_wsp_addr_folded) {
+      // kAddressLen: if folded mode, need add a memory for point to wsl addr list
+      // kUBAlignedLen:
+      // reserved 32B for aligned start with wsl addr list
+      // -----------------------------------------------------------
+      // | point to wsl addr list | over flow addr | wsl addr list |
+      // -----------------------------------------------------------
+      extra_size += kAddressLen + kUBAlignedLen;
+    }
+  }
+
+  // level2 addr
+  const size_t shape_info_size =
+      (args_format_holder_.shape_infos.size() + args_format_holder_.level1_addr_cnt) * sizeof(int64_t);
+  extra_size += shape_info_size;
+
+  // tiling sink tensor size
+  size_t rt_tensor_offset{0UL};
+  size_t rt_tensor_size{0UL};
+  GetAddrAlignedGertTensorSize(rt_tensor_offset, rt_tensor_size);
+  const size_t total_size = rt_tensor_size * args_format_holder_.tiling_depends_input_idx.size();
+  extra_size += total_size * args_format_holder_.tiling_depends_input_idx.size();
+
+  return extra_size;
+}
+
+Status KernelTaskInfo::UpdateArgsSizeWithCustomized(const OpDescPtr &op_desc) {
+  GE_ASSERT_NOTNULL(op_desc);
+  args_size_ = static_cast<uint32_t>(MemSizeAlign(static_cast<size_t>(args_size_)));
+  customized_args_info_.customized_aligned = true;
+
+  GE_ASSERT_TRUE(
+      !ge::MulOverflow(ModelUtils::GetInputDescs(op_desc).size(), kAddressLen, customized_args_info_.input_addr_size));
+  customized_args_info_.input_addr_offset = args_size_;
+  GE_ASSERT_TRUE(!AddOverflow(args_size_, customized_args_info_.input_addr_size, args_size_));
+
+  GE_ASSERT_TRUE(
+      !ge::MulOverflow(ModelUtils::GetOutputDescs(op_desc).size(),
+                       kAddressLen, customized_args_info_.output_addr_size));
+  customized_args_info_.output_addr_offset = args_size_;
+  GE_ASSERT_TRUE(!AddOverflow(args_size_, customized_args_info_.input_addr_size, args_size_));
+
+  std::stringstream ss;
+  ss << "customized_args_info: args/after_align:" << customized_args_info_.kernel_def_args_size << "/ " << args_size_
+     << ", is aligned: " << customized_args_info_.customized_aligned << ", input_addr_size/offset is "
+     << customized_args_info_.input_addr_size << " / " << customized_args_info_.input_addr_offset
+     << ", output_addr_size/offset is " << customized_args_info_.output_addr_size << " / "
+     << customized_args_info_.output_addr_offset;
+  GELOGD("%s ", ss.str().c_str());
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::ParseAicpuExtInfoHandler(const OpDescPtr &op_desc, const string &ext_info,
+                                                std::unique_ptr<hybrid::AicpuExtInfoHandler> &ex_handle) const {
+  if (ext_info.empty()) {
+    return SUCCESS;
+  }
+  int32_t unknown_shape_type_val = 0;
+  (void)AttrUtils::GetInt(op_desc, ATTR_NAME_UNKNOWN_SHAPE_TYPE, unknown_shape_type_val);
+  const auto unknown_type = static_cast<UnknowShapeOpType>(unknown_shape_type_val);
+  const uint32_t num_inputs = static_cast<uint32_t>(op_desc->GetInputsSize());
+  const uint32_t num_outputs = static_cast<uint32_t>(op_desc->GetOutputsSize());
+
+  ex_handle = MakeUnique<hybrid::AicpuExtInfoHandler>(op_desc->GetName(), num_inputs, num_outputs, unknown_type);
+  GE_CHECK_NOTNULL(ex_handle);
+  GE_CHK_STATUS_RET(ex_handle->Parse(ext_info), "[Parse][KernelExtInfo] failed, kernel_ext_info_size=%zu, op:%s.",
+                    ext_info.size(), op_desc_->GetName().c_str());
+  return SUCCESS;
+};
+
+REGISTER_TASK_INFO(RT_MODEL_TASK_KERNEL, KernelTaskInfo);
+REGISTER_TASK_INFO(RT_MODEL_TASK_ALL_KERNEL, KernelTaskInfo);
+REGISTER_TASK_INFO(RT_MODEL_TASK_VECTOR_KERNEL, KernelTaskInfo);
+REGISTER_TASK_INFO(RT_MODEL_TASK_VECTOR_ALL_KERNEL, KernelTaskInfo);
+}  // namespace ge

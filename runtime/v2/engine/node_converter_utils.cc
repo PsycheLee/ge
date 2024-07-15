@@ -1,0 +1,244 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "engine/node_converter_utils.h"
+#include "common/checker.h"
+#include "common/ge_common/util.h"
+#include "framework/common/taskdown_common.h"
+#include "framework/common/debug/ge_log.h"
+#include "framework/common/ge_types.h"
+#include "framework/runtime/subscriber/built_in_subscriber_definitions.h"
+#include "framework/runtime/subscriber/global_dumper.h"
+#include "graph_builder/value_holder_generator.h"
+#include "graph_builder/bg_memory.h"
+#include "graph_builder/bg_checker.h"
+#include "external/ge/ge_error_codes.h"
+#include "mmpa/mmpa_api.h" // 临时引用，待删除
+
+namespace gert {
+namespace {
+constexpr int64_t kUnknownDimNum = -2;
+const std::set<rtModelTaskType_t> TBE_TASK_SET = {
+    RT_MODEL_TASK_KERNEL,
+    RT_MODEL_TASK_VECTOR_KERNEL,
+    RT_MODEL_TASK_ALL_KERNEL,
+    RT_MODEL_TASK_VECTOR_ALL_KERNEL
+};
+}
+std::vector<bg::ValueHolderPtr> NodeConverterUtils::CreateOutputShapes(const ge::OpDescPtr &op_desc) {
+  std::vector<ge::ConstGeTensorDescPtr> output_tensor_descs;
+  for (size_t i = 0U; i < op_desc->GetOutputsSize(); ++i) {
+    const auto &output_desc = op_desc->GetOutputDescPtr(i);
+    output_tensor_descs.emplace_back(output_desc);
+  }
+  return CreateOutputShapes(output_tensor_descs);
+}
+
+std::vector<bg::ValueHolderPtr> NodeConverterUtils::CreateOutputShapes(
+    const std::vector<ge::ConstGeTensorDescPtr> &output_tensor_descs) {
+  std::vector<bg::ValueHolderPtr> outputs;
+  for (const auto &output_desc : output_tensor_descs) {
+    StorageShape shape;
+    if (output_desc != nullptr) {
+      shape.MutableStorageShape() = GetShapeFromGeShape(output_desc->GetShape());
+      shape.MutableOriginShape() = GetShapeFromGeShape(output_desc->GetOriginShape());
+    }
+    outputs.emplace_back(bg::ValueHolder::CreateConst(&shape, sizeof(shape)));
+  }
+  return outputs;
+}
+
+Shape NodeConverterUtils::GetShapeFromGeShape(const ge::GeShape &ge_shape) {
+  Shape shape;
+  if (ge_shape.IsUnknownDimNum()) {
+    shape.AppendDim(kUnknownDimNum);
+    return shape;
+  }
+  shape.SetDimNum(ge_shape.GetDimNum());
+  for (size_t i = 0U; i < ge_shape.GetDimNum(); ++i) {
+    shape.SetDim(i, ge_shape.GetDim(i));
+  }
+  return shape;
+}
+
+inline bool IsAICpuTaskdef(ge::ccKernelType kernel_type) {
+  return (kernel_type == ge::ccKernelType::AI_CPU) || (kernel_type == ge::ccKernelType::CUST_AI_CPU) ||
+      (kernel_type == ge::ccKernelType::HOST_CPU);
+}
+
+const domi::TaskDef *GetTaskdefByType(const ge::NodePtr &node, std::vector<const domi::TaskDef *> &aicore_task_defs,
+                                      std::vector<const domi::TaskDef *> &aicpu_task_defs, TaskDefType type) {
+  if (aicore_task_defs.size() > ge::kNumTaskWithAtomicAddrCleanTask) {
+    GELOGE(ge::INTERNAL_ERROR, "[NodeConverter][GetTaskDef][%s(%s)] At most %zu task was supported, but got %zu",
+           node->GetName().c_str(), node->GetType().c_str(), ge::kNumTaskWithAtomicAddrCleanTask,
+           aicore_task_defs.size());
+    return nullptr;
+  }
+  if (type == TaskDefType::kAICpu) {
+    const domi::TaskDef *ret = aicpu_task_defs.empty() ? nullptr : aicpu_task_defs[0];
+    return ret;
+  } else if (type == TaskDefType::kAICore) {
+    return aicore_task_defs.empty() ? nullptr : aicore_task_defs.back();
+  }
+  if (aicore_task_defs.size() != ge::kNumTaskWithAtomicAddrCleanTask) {
+    GELOGD("Node[%s] Expect %zu tasks, but got %zu",
+           node->GetName().c_str(), ge::kNumTaskWithAtomicAddrCleanTask, aicore_task_defs.size());
+    return nullptr;
+  }
+  return aicore_task_defs.front();
+}
+
+const domi::TaskDef *GetTaskDef(const ge::NodePtr &node, const LoweringGlobalData::NodeCompileResult *compile_result,
+                                TaskDefType type) {
+  GE_ASSERT_NOTNULL(compile_result);
+  std::vector<const domi::TaskDef *> aicore_task_defs;
+  std::vector<const domi::TaskDef *> aicpu_task_defs;
+  for (const auto &task_def : compile_result->GetTaskDefs()) {
+    const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
+    if (TBE_TASK_SET.count(task_type) == 1) {
+      bool is_sta_kernel = (task_type == RT_MODEL_TASK_KERNEL) || (task_type == RT_MODEL_TASK_VECTOR_KERNEL);
+      const auto &context =
+          is_sta_kernel ? task_def.kernel().context() : task_def.kernel_with_handle().context();
+      const auto kernel_type = static_cast<ge::ccKernelType>(context.kernel_type());
+      if (kernel_type == ge::ccKernelType::TE || kernel_type == ge::ccKernelType::MIX_AICORE ||
+          kernel_type == ge::ccKernelType::MIX_VECTOR_CORE) {
+        aicore_task_defs.emplace_back(&task_def);
+      } else if (IsAICpuTaskdef(kernel_type)) {
+        aicpu_task_defs.emplace_back(&task_def);
+      } else {
+        GELOGE(ACL_ERROR_GE_OP_KERNEL_TYPE_INVALID,
+               "[NodeConverter][GetTaskDef]Only TBE, AI_CPU, CUST_AI_CPU kernel are supported, but got %d",
+               static_cast<int32_t>(kernel_type));
+        return nullptr;
+      }
+    } else if (task_type == RT_MODEL_TASK_KERNEL_EX) {
+      aicpu_task_defs.emplace_back(&task_def);
+    } else {
+      GELOGE(ge::FAILED, "[NodeConverter][GetTaskDef]Only AI_CORE and AI_CPU support, but got task_type %u", task_type);
+      return nullptr;
+    }
+  }
+  return GetTaskdefByType(node, aicore_task_defs, aicpu_task_defs, type);
+}
+
+std::vector<bg::ValueHolderPtr> CreateOutputShapes(const ge::OpDescPtr &op_desc) {
+  std::vector<bg::ValueHolderPtr> outputs;
+  for (size_t i = 0U; i < op_desc->GetOutputsSize(); ++i) {
+    const auto &output_desc = op_desc->MutableOutputDesc(i);
+    StorageShape shape;
+    if (output_desc != nullptr) {
+      shape.MutableStorageShape() = NodeConverterUtils::GetShapeFromGeShape(output_desc->GetShape());
+      shape.MutableOriginShape() = NodeConverterUtils::GetShapeFromGeShape(output_desc->GetOriginShape());
+    }
+    outputs.emplace_back(bg::ValueHolder::CreateConst(&shape, sizeof(shape)));
+  }
+  return outputs;
+}
+
+std::vector<bg::ValueHolderPtr> CreateInputOutputShapes(bool is_input, bool is_orishape,
+                                                        const ge::OpDescPtr &op_desc) {
+  std::vector<bg::ValueHolderPtr> shapes;
+  size_t num = is_input ? op_desc->GetInputsSize() : op_desc->GetOutputsSize();
+  for (size_t i = 0U; i < num; ++i) {
+    const auto &desc = is_input ? op_desc->MutableInputDesc(i) : op_desc->MutableOutputDesc(i);
+    StorageShape shape;
+    if (desc != nullptr) {
+      if (is_orishape) {
+        shape.MutableOriginShape() = NodeConverterUtils::GetShapeFromGeShape(desc->GetOriginShape());
+      } else {
+        shape.MutableStorageShape() = NodeConverterUtils::GetShapeFromGeShape(desc->GetShape());
+      }
+    }
+    shapes.emplace_back(bg::ValueHolder::CreateConst(&shape, sizeof(shape)));
+  }
+  return shapes;
+}
+
+std::vector<bg::ValueHolderPtr> CalcInputOutputTensorSize(bool is_input, bool is_orishape,
+                                                          const ge::NodePtr &node,
+                                                          const std::vector<bg::ValueHolderPtr> &shapes) {
+  std::vector<bg::ValueHolderPtr> shapes_sizes;
+  for (size_t i = 0U; i < shapes.size(); ++i) {
+    const auto &td = is_input ? node->GetOpDescBarePtr()->GetInputDescPtr(static_cast<int32_t>(i)) :
+                     node->GetOpDescBarePtr()->GetOutputDescPtr(static_cast<int32_t>(i));
+    if (td == nullptr) {
+      return {};
+    }
+    auto shape_size = is_orishape ? bg::CalcTensorSizeFromShape(td->GetDataType(), shapes[i]) :
+                                    bg::CalcTensorSizeFromStorage(td->GetDataType(), shapes[i]);
+    if (shape_size == nullptr) {
+      return {};
+    }
+    shapes_sizes.emplace_back(std::move(shape_size));
+  }
+  return shapes_sizes;
+}
+
+bg::ValueHolderPtr ConvertWorkspaceSize(const ge::NodePtr &node) {
+  const std::vector<int64_t> &workspace_bytes = node->GetOpDescBarePtr()->GetWorkspaceBytes();
+  if (workspace_bytes.empty()) {
+    GELOGD("Node[%s] do not need workspace.", node->GetNamePtr());
+  }
+  return bg::CreateContVecHolder(workspace_bytes);
+}
+
+bool IsDataDumpOpen() {
+  for (uint32_t i = 0; i < static_cast<uint32_t>(gert::DumpType::kNum); ++i) {
+    auto i_type = static_cast<gert::DumpType>(i);
+    if (gert::GlobalDumper::GetInstance()->IsEnable(i_type)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool IsExceptionDumpOpen() {
+  if (gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump)) {
+    return true;
+  }
+  return false;
+}
+
+// todo 临时方案。需要完成ref属性转换为mutable input后，删除该判断
+// 本文件中涉及EnableHostCache的判断后加控制边为临时方案，等ref关系支持在执行图上表现为mutalbe input的时候删除。
+/**
+   * 规避方案：规避ge组件因ref输入没在图上表达的问题，因迭代结项原因合入规避方案。
+   * 方案详述：tiling节点的输出是ref自AllocRtArgs的输出，
+   *          该问题导致host cache特性把tiling节点冻结了，但是数据在init图上没有被冻结。多份缓存覆写同一个tiling data。
+   *          正式方案：去掉ref的属性表达，使用数据边在图上表达。
+  */
+bool EnableHostCache() {
+  ge::char_t enable_host_cache_env[MMPA_MAX_PATH] = {};
+  int32_t host_cache_capacity = 0;
+  const INT32 ret = mmGetEnv("HOST_CACHE_CAPACITY", &enable_host_cache_env[0], static_cast<uint32_t>(MMPA_MAX_PATH));
+  if (ret != EN_OK) {
+    GELOGD("HOST_CACHE_CAPACITY env is not exist. Turn off HOST CACHE");
+    return false;
+  }
+  GELOGD("HOST_CACHE_CAPACITY env is %s.", enable_host_cache_env);
+  if (ge::ConvertToInt32(std::string(enable_host_cache_env), host_cache_capacity) != ge::SUCCESS) {
+    return false;
+  }
+  if (host_cache_capacity <= 0) {
+    return false;
+  }
+  return true;
+}
+
+bool GetDfxOptFlagByType(const ge::NodePtr node, OpDfxOpt opt_type) {
+  std::vector<std::string> dfx_opts;
+  (void)ge::AttrUtils::GetListStr(node->GetOpDesc(), gert::kOpDfxOptions, dfx_opts);
+  std::string opt_type_str = opt_type == OpDfxOpt::PRINT ? kOpDfxPrintf : kOpDfxAssert;
+  if (std::find(dfx_opts.begin(), dfx_opts.end(), opt_type_str) != dfx_opts.end()) {
+    GELOGD("Node[%s] need [%s] dfx.", node->GetNamePtr(), opt_type_str.c_str());
+    return true;
+  }
+  return false;
+}
+} // namespace gert

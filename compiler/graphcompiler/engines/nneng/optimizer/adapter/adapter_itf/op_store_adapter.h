@@ -1,0 +1,180 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef FUSION_ENGINE_OPTIMIZER_ADAPTER_ADAPTER_ITF_OP_STORE_ADAPTER_H_
+#define FUSION_ENGINE_OPTIMIZER_ADAPTER_ADAPTER_ITF_OP_STORE_ADAPTER_H_
+
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+#include "nlohmann/json.hpp"
+#include "graph/node.h"
+#include "graph/op_desc.h"
+#include "graph/op_kernel_bin.h"
+#include "graph/utils/attr_utils.h"
+#include "graph/utils/node_utils.h"
+#include "common/op_info_common.h"
+#include "common/util/op_info_util.h"
+#include "common/aicore_util_types.h"
+#include "ops_store/op_kernel_info.h"
+#include "tensor_engine/tbe_op_info.h"
+
+namespace fe {
+using te::TbeOpInfoPtr;
+using ScopeNodeIdMap = std::map<int64_t, std::vector<ge::Node *>>;
+using CompileResultMap = std::map<int64_t, std::vector<CompileResultInfo>>;
+
+struct PreCompileNodePara {
+  ge::Node *node;
+  OpKernelInfoPtr op_kernel_info_ptr;
+  std::string imply_type_str;
+  std::string op_dsl_file_path;
+  std::string session_graph_id;
+  TbeOpInfoPtr tbe_op_info_ptr;
+};
+
+enum class CompileStrategy {
+  COMPILE_STRATEGY_OP_SPEC,
+  COMPILE_STRATEGY_KEEP_OPTUNE,
+  COMPILE_STRATEGY_NO_TUNE,
+  COMPILE_STRATEGY_ONLINE_FUZZ
+};
+
+struct CompileInfoParam {
+  std::vector<ge::NodePtr> &buff_fus_compile_failed_nodes;
+  std::vector<ge::NodePtr> buff_fus_to_del_nodes;
+  std::vector<ge::NodePtr> l1_fusion_failed_nodes;
+  ScopeNodeIdMap fusion_nodes_map;
+  CompileResultMap compile_ret_map;
+  CompileStrategy compile_strategy;
+  bool is_fusion_check;
+  explicit CompileInfoParam(std::vector<ge::NodePtr> &buff_fus_compile_failed_nodes_param)
+      : buff_fus_compile_failed_nodes(buff_fus_compile_failed_nodes_param),
+        compile_strategy(CompileStrategy::COMPILE_STRATEGY_OP_SPEC), is_fusion_check(false) {
+  }
+};
+
+struct CheckSupportParam {
+  OpKernelInfoPtr op_kernel_ptr;
+  UnSupportedReason unsupport_reason;
+  bool check_static = true;
+  bool all_impl_checked = false;
+  bool dynamic_compile_static = false;
+};
+
+using RootSet = std::unordered_set<ge::NodePtr>;
+
+struct NodeGeneralInfo {
+  bool is_found_in_opstore = false;
+  bool is_sub_graph_node = false;
+  bool is_support_dynamic_shape = false;
+  bool is_limited_range = false;
+  TbeOpInfoPtr op_info;
+  OpKernelInfoPtr op_kernel;
+  RootSet disjoint_root_set;
+  std::map<ge::GeTensorDescPtr, RootSet> inputs_root_map;
+};
+using NodeGeneralInfoPtr = std::shared_ptr<NodeGeneralInfo>;
+class OpStoreAdapter {
+ public:
+  virtual ~OpStoreAdapter() {}
+
+  /*
+   *  @ingroup fe
+   *  @brief   initialize op adapter
+   *  @return  SUCCESS or FAILED
+   */
+  virtual Status Initialize(const std::map<std::string, std::string> &options) = 0;
+
+  /*
+   *  @ingroup fe
+   *  @brief   finalize op adapter
+   *  @return  SUCCESS or FAILED
+   */
+  virtual Status Finalize() = 0;
+
+  /*
+   *  @ingroup fe
+   *  @brief   check op wether supported in ops store
+   *  @param   [in] op_desc   infomation of op in ge
+   *  @return  true or false
+   */
+  virtual bool CheckSupport(const ge::NodePtr &node, CheckSupportParam &check_param,
+                            const bool &is_dynamic_impl, std::string &reason) { return true; }
+
+  virtual Status CompileOp(ScopeNodeIdMap &fusion_nodes_map, map<int64_t, std::string> &json_path_map,
+                           std::vector<ge::NodePtr> &buff_fus_compile_failed_nodes,
+                           const std::vector<ge::NodePtr> &buff_fus_to_del_nodes) { return SUCCESS; }
+
+  virtual Status CompileOp(CompileInfoParam &compile_info) { return SUCCESS; }
+
+  virtual Status PreCompileOp(vector<PreCompileNodePara> &compile_para_vec) { return SUCCESS; }
+
+  virtual Status TaskFusion(const ScopeNodeIdMap &fusion_nodes_map, CompileResultMap &compile_ret_map) {
+    return SUCCESS;
+  }
+
+  virtual Status GetLXOpCoreType(const ge::NodePtr &node, const OpKernelInfoPtr &op_kernel_info_ptr,
+                                 const bool &is_dynamic_impl, std::string &lx_op_core_type_str) {
+    return SUCCESS;
+  }
+
+  virtual Status SelectOpFormat(const ge::NodePtr &node, const OpKernelInfoPtr &op_kernel_info_ptr,
+                                const bool &is_dynamic_impl, const HeavyFormatInfo &heavy_format_info,
+                                std::string &op_format_dtype_str) { return SUCCESS; }
+
+  virtual Status SetTbeOpSliceInfo(const ge::NodePtr &node_ptr, OpKernelInfoPtr &op_kernel_info_ptr) {
+    return SUCCESS;
+  }
+
+  virtual Status GeneralizeNode(const ge::NodePtr &node, const te::TbeOpInfo &op_info,
+                                te::TE_GENERALIZE_TYPE generalize_type) { return SUCCESS; }
+
+  virtual Status GetRangeLimitType(const ge::NodePtr &node_ptr,
+                                   const te::TbeOpInfo &tbe_op_info, bool &is_limited) const {
+    return SUCCESS;
+  }
+
+  virtual Status LimitedNodesCheck(bool &is_support, const te::TbeOpInfo &tbe_op_info,
+                                   std::vector<size_t> &upper_limited_input_indexs,
+                                   std::vector<size_t> &lower_limited_input_indexs) { return SUCCESS; }
+
+  virtual Status IsGeneralizeFuncRegistered(bool &is_registered, const te::TbeOpInfo &op_info) { return SUCCESS; }
+
+  virtual Status GetOpUniqueKeys(const ge::NodePtr &node, const OpKernelInfoPtr &op_kernel_info_ptr,
+                                 std::vector<std::string> &op_unique_keys) { return SUCCESS; }
+
+  virtual Status FeedNodeGeneralInfo(const ge::NodePtr &node_ptr, NodeGeneralInfoPtr &node_info_ptr) const {
+    return SUCCESS;
+  }
+
+  virtual Status FeedNodeGeneralInfoFromOpStore(const ge::NodePtr &node_ptr,
+                                                NodeGeneralInfoPtr &node_info_ptr) const {
+    return SUCCESS;
+  }
+
+  virtual Status GetRangeLimit(const NodeGeneralInfoPtr &node_info_ptr, const ge::NodePtr &node_ptr) const {
+    return SUCCESS;
+  }
+
+  virtual Status UpdatePrebuildPattern() {
+    return SUCCESS;
+  }
+
+  virtual Status GetDynamicPromoteType(const ge::NodePtr &node, const OpKernelInfoPtr &op_kernel_info_ptr,
+                                       std::string &promote_str) const {
+    return SUCCESS;
+  }
+
+  virtual void GetAllCompileStatisticsMsg(std::vector<std::string> &statistics_msg) const {}
+};
+using OpStoreAdapterPtr = std::shared_ptr<OpStoreAdapter>;
+}  // namespace fe
+#endif  // FUSION_ENGINE_OPTIMIZER_ADAPTER_ADAPTER_ITF_OP_STORE_ADAPTER_H_

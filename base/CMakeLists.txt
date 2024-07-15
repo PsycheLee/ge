@@ -1,0 +1,510 @@
+# Copyright (c) 2024 Huawei Technologies Co., Ltd.
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ======================================================================================================================
+
+add_subdirectory(slice)
+add_subdirectory(pne/data_flow)
+if (BUILD_METADEF)
+    add_subdirectory(metadef)
+endif()
+
+##################################################################
+set(SRC_FORMAT_TRANSFERS
+    "${AIR_CODE_DIR}/base/formats/format_transfers/format_transfer_c1hwncoc0_hwcn.cc"
+    "${AIR_CODE_DIR}/base/formats/format_transfers/format_transfer_dhwcn_fractal_z_3D.cc"
+    "${AIR_CODE_DIR}/base/formats/format_transfers/format_transfer_dhwnc_fractal_z_3D_transpose.cc"
+    "${AIR_CODE_DIR}/base/formats/format_transfers/format_transfer_fractal_nz.cc"
+    "${AIR_CODE_DIR}/base/formats/format_transfers/format_transfer_fractal_z.cc"
+    "${AIR_CODE_DIR}/base/formats/format_transfers/format_transfer_fractal_zz.cc"
+    "${AIR_CODE_DIR}/base/formats/format_transfers/format_transfer_fractal_z_tbe.cc"
+    "${AIR_CODE_DIR}/base/formats/format_transfers/format_transfer_fracz_hwcn.cc"
+    "${AIR_CODE_DIR}/base/formats/format_transfers/format_transfer_fracz_nchw.cc"
+    "${AIR_CODE_DIR}/base/formats/format_transfers/format_transfer_fracz_nhwc.cc"
+    "${AIR_CODE_DIR}/base/formats/format_transfers/format_transfer_hwcn_c1hwncoc0.cc"
+    "${AIR_CODE_DIR}/base/formats/format_transfers/format_transfer_nc1hwc0_nchw.cc"
+    "${AIR_CODE_DIR}/base/formats/format_transfers/format_transfer_nc1hwc0_nhwc.cc"
+    "${AIR_CODE_DIR}/base/formats/format_transfers/format_transfer_fz_c04.cc"
+    "${AIR_CODE_DIR}/base/formats/format_transfers/format_transfer_nchw_nc1hwc0.cc"
+    "${AIR_CODE_DIR}/base/formats/format_transfers/format_transfer_nhwc_nc1hwc0.cc"
+    "${AIR_CODE_DIR}/base/formats/format_transfers/format_transfer_transpose.cc"
+    "${AIR_CODE_DIR}/base/formats/formats.cc"
+    "${AIR_CODE_DIR}/base/formats/ge_format_util.cc"
+    "${AIR_CODE_DIR}/base/formats/register_format_transfer.cc"
+    "${AIR_CODE_DIR}/base/formats/utils/formats_trans_utils.cc"
+)
+
+set(SRC_LIST
+    "common/b_cast.cc"
+    "common/plugin/runtime_plugin_loader.cc"
+    "common/plugin/opp_so_manager.cc"
+    "common/plugin/plugin_caller.cc"
+    "common/context/local_context.cc"
+    "common/omg_util.cc"
+    "common/context/properties_manager.cc"
+    "common/op/transop_util.cc"
+    "common/single_op_parser.cc"
+    "common/platform_info_util.cc"
+    "common/op_tiling/op_tiling_rt2.cc"
+    "common/op_tiling/parse_context_cache_manager.cc"
+    "common/error_tracking/error_tracking.cc"
+    "graph/partition/default_subgraph_builder.cc"
+    "graph/partition/graph_partitioner.cc"
+    "graph/partition/graph_partitioner_builder.cc"
+    "graph/partition/graph_partitioner_cluster_dict.cc"
+    "graph/partition/nodes_cluster.cc"
+    "graph/partition/partition_utils.cc"
+    "graph/partition/subgraph_builder_for_optimization.cc"
+    "graph/partition/merge_adjacent_policy.cc"
+    "graph/bin_cache/node_bin_selector_factory.cc"
+    "graph/bin_cache/node_compile_cache_module.cc"
+    "graph/bin_cache/op_binary_cache.cc"
+    "local_engine/engine/host_cpu_engine.cc"
+    "common/option_supportion_checker.cc"
+)
+
+set(SRC_BASE_LIST
+    "common/context/ctx.cc"
+    "common/helper/file_saver.cc"
+    "common/tbe_handle_store/cust_aicpu_kernel_store.cc"
+    "common/debug/memory_dumper.cc"
+    "common/dump/dump_manager.cc"
+    "common/dump/dump_op.cc"
+    "common/dump/exception_dumper.cc"
+    "common/dump/dump_properties.cc"
+    "common/fmk_error_codes.cc"
+    "common/const_place_holder_utils.cc"
+    "common/datatype_transfer.cc"
+    "common/fp16_t.cc"
+    "common/plugin/datatype_util.cc"
+    "common/plugin/op_tiling_manager.cc"
+    "common/ge_inner_error_codes.cc"
+    "common/helper/model_helper.cc"
+    "common/helper/pre_model_helper.cc"
+    "common/helper/nano_model_save_helper.cc"
+    "common/helper/om_file_helper.cc"
+    "common/tbe_handle_store/kernel_store.cc"
+    "common/model/ge_model.cc"
+    "common/model/endpoint.cc"
+    "common/model/model_introduction.cc"
+    "common/model/model_compress_manager.cc"
+    "common/model/tlv/model_tensor_descs_value.cc"
+    "common/model/tlv/vec_int_int_value.cc"
+    "common/model/tlv/vec_int_value.cc"
+    "common/model/tlv/vec_str_value.cc"
+    "common/model/ge_root_model.cc"
+    "common/model/external_allocator_manager.cc"
+    "common/global_variables/diagnose_switch.cc"
+    "pne/model/flow_model.cc"
+    "pne/model/flow_model_om_loader.cc"
+    "pne/model/flow_model_om_saver.cc"
+    "common/model/model_relation.cc"
+    "common/helper/model_parser_base.cc"
+    "common/helper/model_saver.cc"
+    "common/helper/offline_model_config_parser.cc"
+    "common/op/ge_op_utils.cc"
+    "common/tbe_handle_store/tbe_kernel_store.cc"
+    "common/thread_pool.cc"
+    "common/types.cc"
+    "common/util.cc"
+    "common/proto_util.cc"
+    "common/file_constant_utils.cc"
+    "common/tbe_handle_store/tbe_handle_store.cc"
+    "common/tbe_handle_store/bin_register_utils.cc"
+    "graph/manager/graph_var_manager.cc"
+    "graph/manager/graph_external_weight_manager.cc"
+    "graph/manager/graph_manager_utils.cc"
+    "graph/build/memory/var_mem_assign_util.cc"
+    "graph/unfold/graph_unfolder.cc"
+    "common/profiling/profiling_properties.cc"
+    "common/profiling/global_profiler.cc"
+    "common/profiling/device_memory_recorder.cc"
+    "common/dump/global_dumper.cc"
+    "exec_runtime/deploy/deploy_planner.cc"
+    "exec_runtime/deploy/model_events_builder.cc"
+    "exec_runtime/execution_runtime.cc"
+    "common/profiling/profiling_definitions.cc"
+    "pne/manager/process_node_engine_manager.cc"
+    "pne/manager/heterogeneous_var_manager.cc"
+    "common/op_so_store/op_so_store.cc"
+    "common/preload/partition/model_partition_base.cc"
+    "common/preload/partition/model_desc_partition.cc"
+    "common/preload/partition/model_desc_extend_partition.cc"
+    "common/preload/partition/model_kernel_args_partition.cc"
+    "common/preload/partition/model_kernel_bin_partition.cc"
+    "common/preload/partition/model_task_desc_partition.cc"
+    "common/preload/partition/nano_task_desc_partition.cc"
+    "common/preload/task_info/pre_generate_task_registry.cc"
+    "common/preload/task_info/pre_task_status.cc"
+    "common/preload/task_info/aicore/aicore_task_info.cc"
+    "common/preload/task_info/aicore/nano_aicore_task_info.cc"
+    "common/preload/task_info/aicpu/nano_hostfunc_task_info.cc"
+    "common/preload/task_info/aicpu/nano_hostfunc_param.cc"
+    "common/preload/task_info/rts/nano_default_task_info.cc"
+    "common/preload/dbg/nano_dbg_data.cc"
+    "common/preload/model/pre_model_utils.cc"
+    "common/preload/model/pre_davinci_model.cc"
+    "common/preload/model/nano_davinci_model.cc"
+    "common/preload/model/pre_model_partition_utils.cc"
+    "common/allocator/stream_allocator.cc"
+    "common/allocator/notify_allocator.cc"
+    "common/allocator/event_allocator.cc"
+    "common/memory/mem_type_utils.cc"
+    "common/memory/feature_memory_impl.cc"
+    "common/host_resource_center/host_resource_center.cc"
+    "common/host_resource_center/weight_manager.cc"
+)
+
+if (NOT ENABLE_D AND NOT ENABLE_ACL)
+############ libge_common.so ############
+add_library(ge_common SHARED
+    ${SRC_LIST}
+)
+
+add_dependencies(ge_common
+    graphengine_protos
+)
+
+target_compile_definitions(ge_common PRIVATE
+    PROTOBUF_INLINE_NOT_IN_HEADERS=0
+    HOST_VISIBILITY
+    FMK_SUPPORT_DUMP
+    OS_CENTOS
+    google=ascend_private
+    FUNC_VISIBILITY
+    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+)
+
+target_compile_options(ge_common PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
+
+target_include_directories(ge_common PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/external
+    ${AIR_CODE_DIR}/inc/framework
+    ${CMAKE_BINARY_DIR}
+    ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+    ${METADEF_DIR}
+    ${METADEF_DIR}/inc
+)
+
+target_link_options(ge_common PRIVATE
+    -Wl,-Bsymbolic
+)
+
+target_link_libraries(ge_common
+    PRIVATE
+        intf_pub
+        msprof_headers
+        runtime_headers
+        datagw_headers
+        static_mmpa
+        -Wl,--no-as-needed
+        graph
+        ge_common_base
+        ascend_protobuf
+        c_sec
+        error_manager
+        slog
+        platform
+        -Wl,--as-needed
+        json
+        $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
+        -ldl
+    PUBLIC
+        air_headers
+)
+
+############ libge_common_base.so ############
+add_library(ge_common_base SHARED
+    ${SRC_BASE_LIST}
+    ${SRC_FORMAT_TRANSFERS}
+)
+
+add_dependencies(ge_common_base
+    graphengine_protos
+)
+
+target_compile_definitions(ge_common_base PRIVATE
+    PROTOBUF_INLINE_NOT_IN_HEADERS=0
+    HOST_VISIBILITY
+    FMK_SUPPORT_DUMP
+    OS_CENTOS
+    google=ascend_private
+    FUNC_VISIBILITY
+    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+)
+
+target_compile_options(ge_common_base PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
+
+target_include_directories(ge_common_base PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/external
+    ${AIR_CODE_DIR}/inc/framework
+    ${CMAKE_BINARY_DIR}
+    ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+    ${METADEF_DIR}
+    ${METADEF_DIR}/inc
+)
+
+target_link_options(ge_common_base PRIVATE
+    -Wl,-Bsymbolic
+)
+
+target_link_libraries(ge_common_base
+    PRIVATE
+        intf_pub
+        msprof_headers
+        runtime_headers
+        datagw_headers
+        static_mmpa
+        -Wl,--no-as-needed
+        runtime
+        graph_base
+        ascend_protobuf
+        c_sec
+        error_manager
+        slog
+        platform
+        exe_graph
+        -Wl,--as-needed
+        json
+        $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
+        -ldl
+    PUBLIC
+        air_headers
+)
+
+############ libge_common.a ############
+add_library(ge_common_static STATIC
+    ${SRC_LIST}
+    ${SRC_BASE_LIST}
+    ${SRC_FORMAT_TRANSFERS}
+)
+
+add_dependencies(ge_common_static
+    graphengine_protos
+)
+
+target_compile_definitions(ge_common_static PRIVATE
+    PROTOBUF_INLINE_NOT_IN_HEADERS=0
+    HOST_VISIBILITY
+    FMK_SUPPORT_DUMP
+    OS_CENTOS
+    google=ascend_private
+    $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,OS_TYPE=WIN,OS_TYPE=0>
+    $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:SECUREC_USING_STD_SECURE_LIB=0 NOMINMAX>
+    LOG_CPP
+    FUNC_VISIBILITY
+    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+)
+
+target_compile_options(ge_common_static PRIVATE
+    $<$<OR:$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>,$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:${AIR_COMMON_DYNAMIC_COMPILE_OPTION}>
+    $<$<AND:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,$<STREQUAL:${CMAKE_CONFIGURATION_TYPES},Debug>>:/MTd>
+    $<$<AND:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,$<STREQUAL:${CMAKE_CONFIGURATION_TYPES},Release>>:/MT>
+)
+
+target_include_directories(ge_common_static PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/external
+    ${AIR_CODE_DIR}/inc/framework
+    ${CMAKE_BINARY_DIR}
+    ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+)
+
+target_link_libraries(ge_common_static PRIVATE
+    intf_pub
+    slog_headers
+    msprof_headers
+    runtime_headers
+    mmpa_headers
+    metadef_headers
+    datagw_headers
+    ascend_protobuf_static
+    json
+    c_sec
+    $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
+    -ldl
+)
+
+else ()
+############ libge_common.so w/static protobuf ############
+add_library(ge_common SHARED
+    ${SRC_LIST}
+)
+add_dependencies(ge_common
+    graphengine_protos
+)
+
+target_compile_definitions(ge_common PRIVATE
+    PROTOBUF_INLINE_NOT_IN_HEADERS=0
+    HOST_VISIBILITY
+    FMK_SUPPORT_DUMP
+    OS_CENTOS
+    google=ascend_private
+    LOG_CPP
+    FUNC_VISIBILITY
+    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+)
+
+target_compile_options(ge_common PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
+
+target_include_directories(ge_common PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/external
+    ${AIR_CODE_DIR}/inc/framework
+    ${CMAKE_BINARY_DIR}
+    ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+)
+
+target_link_options(ge_common PRIVATE
+    -Wl,-Bsymbolic
+)
+
+target_link_libraries(ge_common
+    PRIVATE
+        intf_pub
+        msprof_headers
+        runtime_headers
+        datagw_headers
+        ascend_protobuf_static
+        -Wl,--no-as-needed
+        graph
+        ge_common_base
+        c_sec
+        error_manager
+        slog
+        platform
+        static_mmpa
+        -Wl,--as-needed
+        json
+        -lrt
+        -ldl
+    PUBLIC
+        air_headers
+)
+
+############ libge_common_base.so w/static protobuf ############
+add_library(ge_common_base SHARED
+    ${SRC_BASE_LIST}
+    ${SRC_FORMAT_TRANSFERS}
+)
+add_dependencies(ge_common_base
+    graphengine_protos
+)
+
+target_compile_definitions(ge_common_base PRIVATE
+    PROTOBUF_INLINE_NOT_IN_HEADERS=0
+    HOST_VISIBILITY
+    FMK_SUPPORT_DUMP
+    OS_CENTOS
+    google=ascend_private
+    LOG_CPP
+    FUNC_VISIBILITY
+    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+)
+
+target_compile_options(ge_common_base PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
+
+target_include_directories(ge_common_base PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/external
+    ${AIR_CODE_DIR}/inc/framework
+    ${CMAKE_BINARY_DIR}
+    ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+)
+
+target_link_options(ge_common_base PRIVATE
+    -Wl,-Bsymbolic
+)
+
+target_link_libraries(ge_common_base
+    PRIVATE
+        intf_pub
+        msprof_headers
+        runtime_headers
+        datagw_headers
+        ascend_protobuf_static
+        -Wl,--no-as-needed
+        runtime
+        graph_base
+        c_sec
+        error_manager
+        slog
+        platform
+        static_mmpa
+        -Wl,--as-needed
+        json
+        -lrt
+        -ldl
+    PUBLIC
+        air_headers
+)
+endif ()
+
+############ libge_common_stub.so w/static protobuf ############
+add_library(ge_common_stub SHARED
+    ${AIR_CODE_DIR}/base/stub/common_stub.cc
+)
+
+target_compile_definitions(ge_common_stub PRIVATE
+    PROTOBUF_INLINE_NOT_IN_HEADERS=0
+    HOST_VISIBILITY
+    FMK_SUPPORT_DUMP
+    OS_CENTOS
+    google=ascend_private
+    LOG_CPP
+    FUNC_VISIBILITY
+)
+
+target_compile_options(ge_common_stub PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
+
+target_include_directories(ge_common_stub PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/external
+    ${AIR_CODE_DIR}/inc/framework
+    ${CMAKE_BINARY_DIR}
+    ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+)
+
+target_link_options(ge_common_stub PRIVATE
+    -Wl,-Bsymbolic
+)
+
+target_link_libraries(ge_common_stub
+    PRIVATE
+        intf_pub
+        slog_headers
+        msprof_headers
+        mmpa_headers
+        runtime_headers
+        metadef_headers
+        ascend_protobuf_static
+        -Wl,--no-as-needed
+        c_sec
+        -Wl,--as-needed
+        json
+        -lrt
+        -ldl
+    PUBLIC
+        air_headers
+)
+
+set_target_properties(ge_common_stub PROPERTIES
+    OUTPUT_NAME ge_common
+    LIBRARY_OUTPUT_DIRECTORY stub
+)
+
+install(TARGETS ge_common_stub OPTIONAL
+    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}/${CMAKE_SYSTEM_PROCESSOR}/stub
+)

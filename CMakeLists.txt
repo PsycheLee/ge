@@ -1,0 +1,491 @@
+# Copyright (c) 2024 Huawei Technologies Co., Ltd.
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ======================================================================================================================
+
+cmake_minimum_required(VERSION 3.14)
+project(AIR[CXX])
+
+if (NOT DEFINED CMAKE_MODULE_PATH)
+    set(CMAKE_MODULE_PATH
+        ${CMAKE_CURRENT_LIST_DIR}/cmake/modules
+        ${ASCEND_3RD_LIB_PATH}/cmake/modules
+    )
+endif()
+
+if (NOT DEFINED CMAKE_PREFIX_PATH)
+    set(CMAKE_PREFIX_PATH
+        ${ASCEND_3RD_LIB_PATH}/json
+        ${ASCEND_3RD_LIB_PATH}/openssl
+        ${ASCEND_3RD_LIB_PATH}/protoc
+        ${ASCEND_3RD_LIB_PATH}/protoc_grpc
+        ${ASCEND_3RD_LIB_PATH}/grpc
+        ${ASCEND_3RD_LIB_PATH}/protobuf_static
+        ${ASCEND_3RD_LIB_PATH}/ascend_protobuf
+        ${ASCEND_3RD_LIB_PATH}/ascend_protobuf_static
+        ${ASCEND_3RD_LIB_PATH}/gtest_shared/lib64/cmake/GTest
+        ${ASCEND_3RD_LIB_PATH}/benchmark
+        ${ASCEND_3RD_LIB_PATH}/pybind11
+        ${ASCEND_INSTALL_PATH}
+    )
+endif()
+
+include(CMakePrintHelpers)
+message(STATUS "Variables in air project:")
+cmake_print_variables(ASCEND_INSTALL_PATH)
+cmake_print_variables(ASCEND_3RD_LIB_PATH)
+cmake_print_variables(CMAKE_BUILD_TYPE)
+cmake_print_variables(CMAKE_INSTALL_PREFIX)
+cmake_print_variables(CMAKE_PREFIX_PATH)
+cmake_print_variables(CMAKE_MODULE_PATH)
+
+# 新开关适配，完成后删除原开关，从外部传入
+if (ENABLE_TEST)
+    set(GE_DT TRUE)
+endif ()
+if (ENABLE_FE_LLT)
+    set(ENGINE_DT TRUE)
+endif ()
+if (ENABLE_GE_C_LLT)
+    set(GE_C_DT TRUE)
+endif ()
+
+cmake_print_variables(ENABLE_OPEN_SRC ENABLE_TEST ENABLE_GE_BENCHMARK ENABLE_GE_ST ENABLE_GE_UT MINDSPORE_MODE PLATFORM BUILD_METADEF ENABLE_GE_DT)
+cmake_print_variables(BUILD_OPEN_PROJECT ENABLE_LLT_COV ENABLE_FE_LLT ENABLE_FFTS_LLT ENABLE_AICPU_LLT ENABLE_DVPP_LLT ENABLE_UT ENABLE_ST)
+
+set(CMAKE_VERBOSE_MAKEFILE True)
+
+set(INSTALL_BASE_DIR "")
+set(INSTALL_LIBRARY_DIR lib)
+set(INSTALL_RUNTIME_DIR bin)
+set(INSTALL_INCLUDE_DIR include)
+set(INSTALL_CONFIG_DIR cmake)
+
+include(CMakePackageConfigHelpers)
+include(cmake/build_type.cmake)
+
+set(AIR_CODE_DIR ${CMAKE_CURRENT_LIST_DIR})
+set(CMAKE_SKIP_INSTALL_ALL_DEPENDENCY TRUE)
+
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/air_headers.cmake)
+
+option(BUILD_OPEN_PROJECT "Enable air compile in opensource." FALSE)
+
+# 第三方开源软件包
+include(cmake/find_3rd_party_packages.cmake)
+if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
+    find_package(GTest CONFIG REQUIRED)
+endif ()
+
+# CANN软件包
+include(cmake/find_common_cann_packages.cmake)
+if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
+    include(cmake/stub_test_mode_cann_packages.cmake)
+else ()
+    include(cmake/find_release_mode_cann_packages.cmake)
+endif ()
+
+if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
+    # 蓝区编译
+    set(HI_PYTHON python3)
+    set(TARGET_SYSTEM_NAME "Linux")
+    set(OP_PROTO_DIR ${AIR_CODE_DIR}/third_party/inc/ops)
+
+    set(METADEF_DIR ${AIR_CODE_DIR}/base/metadef)
+    set(PARSER_DIR ${AIR_CODE_DIR}/parser)
+
+    include(cmake/intf_pub_linux.cmake)
+    include(cmake/test_utils.cmake)
+else ()
+    # 黄区编译
+    set(PARSER_DIR ${TOP_DIR}/parser)
+    set(METADEF_DIR ${TOP_DIR}/metadef)
+    set(OP_PROTO_DIR ${TOP_DIR}/asl/ops/cann/ops/built-in/op_proto/inc)
+endif ()
+include(cmake/python_depends.cmake)
+
+set(METADEF_PROTO_DIR ${METADEF_DIR}/proto)
+message("metadef proto dir is ${METADEF_PROTO_DIR}")
+
+cmake_print_variables(METADEF_DIR)
+cmake_print_variables(PARSER_DIR)
+cmake_print_variables(METADEF_PROTO_DIR)
+
+add_subdirectory(base)
+add_subdirectory(runtime)
+add_subdirectory(compiler)
+add_subdirectory(executor)
+add_subdirectory(runner)
+add_subdirectory(executor_c)
+add_subdirectory(python)
+add_subdirectory(parser)
+
+if (GE_DT)
+    add_subdirectory(tests)
+endif ()
+if (GE_C_DT)
+    add_subdirectory(test_c)
+endif ()
+if (ENGINE_DT)
+    add_subdirectory(test)
+endif ()
+
+add_custom_target(select_targets)
+if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
+    # build dt
+    if (ENABLE_FE_LLT AND ENABLE_UT)
+        add_dependencies(select_targets te_fusion_stub graph_tuner_stub fe_ut)
+    endif()
+    if (ENABLE_FE_LLT AND ENABLE_ST)
+        add_dependencies(select_targets te_fusion_stub graph_tuner_stub fe_st)
+    endif()
+    if (ENABLE_FE_LLT AND ENABLE_ST_WHOLE_PROCESS)
+        add_dependencies(select_targets fe_st_whole_process)
+    endif()
+    if (ENABLE_FFTS_LLT AND ENABLE_UT)
+        add_dependencies(select_targets ffts_ut)
+    endif()
+    if (ENABLE_FFTS_LLT AND ENABLE_ST)
+        add_dependencies(select_targets ffts_st)
+    endif()
+    if (ENABLE_AICPU_LLT AND ENABLE_UT)
+        add_dependencies(select_targets aicpu_ut)
+    endif()
+    if (ENABLE_AICPU_LLT AND ENABLE_ST)
+        add_dependencies(select_targets aicpu_st)
+    endif()
+    if (ENABLE_DVPP_LLT AND (ENABLE_UT OR ENABLE_ST))
+        add_dependencies(select_targets dvpp_ut)
+    endif()
+
+    if (ENABLE_GE_BENCHMARK)
+        add_dependencies(select_targets ge_runtime_benchmark)
+    elseif(ENABLE_GE_ST)
+        if(ENABLE_RT2_ST AND ENABLE_RT3_ST AND ENABLE_PYTHON_ST)
+            add_dependencies(select_targets ge_graph_dsl_test
+                                            ge_running_env_test
+                                            graph_engine_test
+                                            hybrid_model_async_exec_test
+                                            helper_runtime_test
+                                            llm_engine_test
+                                            llm_wrapper
+                                            metadef_wrapper
+                                            ut_libge_kernel_utest
+                                            ut_libge_common_utest
+                                            graphtuner_executor
+                                            st_fast_runtime2_test
+                                            graphtuner_executor
+                                            st_parser)
+        else()
+            add_dependencies(select_targets graph_engine_test
+                                            graphtuner_executor)
+        endif()
+    elseif(ENABLE_RT2_ST)
+        add_dependencies(select_targets hybrid_model_async_exec_test
+                                        graphtuner_executor
+                                        st_fast_runtime2_test)
+    elseif(ENABLE_RT3_ST)
+        add_dependencies(select_targets ge_graph_dsl_test
+                                        ge_running_env_test
+                                        helper_runtime_test
+                                        llm_engine_test
+                                        ut_libge_kernel_utest
+                                        ut_libge_common_utest
+                                        graphtuner_executor)
+    elseif(ENABLE_PYTHON_ST)
+        add_dependencies(select_targets llm_wrapper
+                                        metadef_wrapper
+                                        graphtuner_executor)
+    elseif(ENABLE_PARSER_ST)
+        add_dependencies(select_targets graphtuner_executor st_parser)
+    elseif(ENABLE_GE_UT)
+        if(ENABLE_RT2_UT)
+            add_dependencies(select_targets ut_libgraph
+                                            ut_libge_multiparts_utest
+                                            ut_libge_others_utest
+                                            ut_libge_distinct_load_utest
+                                            ut_libge_kernel_utest
+                                            ut_libge_label_maker_utest
+                                            ut_libge_common_utest
+                                            graphtuner_executor
+                                            ut_libge_helper_utest
+                                            metadef_wrapper
+                                            llm_wrapper
+                                            ut_llm_engine_utest
+                                            ut_fast_runtime2_test
+                                            ut_parser)
+        else()
+            add_dependencies(select_targets ut_libgraph
+                                            ut_libge_multiparts_utest
+                                            ut_libge_others_utest
+                                            ut_libge_distinct_load_utest
+                                            ut_libge_kernel_utest
+                                            ut_libge_label_maker_utest
+                                            ut_libge_common_utest
+                                            graphtuner_executor)
+        endif()
+    elseif(ENABLE_RT2_UT)
+        add_dependencies(select_targets ut_libgraph
+                                        ut_libge_helper_utest
+                                        ut_llm_engine_utest
+                                        ut_fast_runtime2_test)
+    elseif(ENABLE_PYTHON_UT)
+        add_dependencies(select_targets ut_libgraph
+                                        metadef_wrapper
+                                        llm_wrapper)
+    elseif(ENABLE_PARSER_UT)
+        add_dependencies(select_targets ut_libgraph ut_parser)
+    elseif(ENABLE_GE_DT)
+        add_dependencies(select_targets ge_manual_test)
+    elseif(ENABLE_GE_C_LLT)
+        add_dependencies(select_targets ut_ge_executor_c_utest ut_ge_executor_c_liteos_utest ut_dbg_liteos_static_utest)
+    endif ()
+else ()
+    # build air run package
+    if (BUILD_METADEF)
+        add_dependencies(select_targets graph graph_base register exe_graph)
+    endif()
+
+    add_dependencies(select_targets fmk_parser parser_common _caffe_parser fmk_onnx_parser)
+
+    if (ENABLE_ENGINES_COMPILE)
+        add_dependencies(select_targets aicore_utils
+                                        opskernel
+                                        fe
+                                        ffts
+                                        ffts.ini
+                                        fe.ini
+                                        aicpu_engine_common
+                                        aicpu_ascend_engine
+                                        aicpu_tf_engine
+                                        dvpp_engine
+                                        host_cpu_engine
+                                        host_cpu_opskernel_builder)
+    endif ()
+
+    if (ENABLE_GE_COMPILE)
+        add_dependencies(select_targets ge_local_engine
+                                        ge_local_opskernel_builder
+                                        ge_common
+                                        ge_common_base
+                                        slice
+                                        engine
+                                        engine_conf.json
+                                        optimizer_priority.pbtxt
+                                        ge_runner
+                                        ge_compiler
+                                        fwk_atc.bin
+                                        atc_atc.bin
+                                        ge_executor_shared
+                                        davinci_executor
+                                        hybrid_executor
+                                        gert)
+    endif ()
+
+    if(MINDSPORE_MODE)
+        add_dependencies(select_targets ge_common ge_common_base graph graph_base)
+    endif ()
+
+    if (ENABLE_EXECUTOR_C_COMPILE)
+        add_dependencies(select_targets ge_dbg_c ge_executor_c_static)
+    endif ()
+endif ()
+
+if (NOT BUILD_OPEN_PROJECT)
+    # blue zone for ge
+    if (ENABLE_OPEN_SRC)
+        install(TARGETS gert ge_common ge_common_base ge_executor_shared davinci_executor hybrid_executor ge_runner
+                ge_compiler slice air_headers _caffe_parser fmk_onnx_parser fmk_parser parser_common
+                EXPORT air-targets
+                LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL COMPONENT opensdk
+                ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL COMPONENT opensdk
+                RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR} OPTIONAL COMPONENT opensdk
+                )
+    # yellow zone for ge/fe/others
+    else ()
+        install(TARGETS gert ge_common ge_common_base ge_executor_shared davinci_executor hybrid_executor ge_runner
+                ge_compiler aicore_utils slice air_headers
+                # 黄区某些没有下载parser目录
+                # _caffe_parser fmk_onnx_parser fmk_parser parser_common
+                EXPORT air-targets
+                LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL COMPONENT opensdk
+                ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL COMPONENT opensdk
+                RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR} OPTIONAL COMPONENT opensdk
+                )
+    endif ()
+
+    install(TARGETS fwk_stub_ge_runner
+        EXPORT air-targets
+        LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}/stub OPTIONAL COMPONENT opensdk
+        ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR}/stub OPTIONAL COMPONENT opensdk
+        RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR}/stub OPTIONAL COMPONENT opensdk
+    )
+    install(FILES   ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc/common/aicore_util_attr_define.h
+            ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc/common/aicore_util_types.h
+            ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc/common/fe_error_code.h
+            ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc/common/fe_log.h
+            ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc/common/lxfusion_json_util.h
+            ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc/common/base_config_parser.h
+            ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc/common/configuration.h
+    DESTINATION ${INSTALL_INCLUDE_DIR}/air/nneng/common COMPONENT opensdk EXCLUDE_FROM_ALL
+    )
+
+    install(DIRECTORY ${AIR_CODE_DIR}/inc/ DESTINATION ${INSTALL_INCLUDE_DIR}/air
+        COMPONENT opensdk EXCLUDE_FROM_ALL FILES_MATCHING PATTERN "*.h"
+    )
+endif()
+
+if (PACKAGE STREQUAL "opensdk")
+    install(EXPORT air-targets DESTINATION ${INSTALL_CONFIG_DIR}
+        FILE air-targets.cmake COMPONENT opensdk EXCLUDE_FROM_ALL
+    )
+    set(PKG_NAME air)
+    configure_package_config_file(${TOP_DIR}/cmake/config/pkg_config_template.cmake.in
+        ${CMAKE_CURRENT_BINARY_DIR}/air-config.cmake
+        INSTALL_DESTINATION ${INSTALL_CONFIG_DIR}
+        PATH_VARS INSTALL_BASE_DIR INSTALL_INCLUDE_DIR INSTALL_LIBRARY_DIR INSTALL_RUNTIME_DIR INSTALL_CONFIG_DIR
+        INSTALL_PREFIX ${CMAKE_INSTALL_PREFIX}
+    )
+    unset(PKG_NAME)
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/air-config.cmake
+        DESTINATION ${INSTALL_CONFIG_DIR} COMPONENT opensdk EXCLUDE_FROM_ALL
+    )
+endif()
+
+if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
+    if (ENABLE_ENGINES_COMPILE)
+        install(TARGETS aicore_utils
+                        aicpu_engine_common
+                        opskernel
+            LIBRARY DESTINATION compiler/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            ARCHIVE DESTINATION compiler/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+        )
+
+        install(TARGETS aicpu_ascend_engine
+                        aicpu_tf_engine
+                        dvpp_engine
+                        fe
+                        ffts
+                        host_cpu_engine
+                        host_cpu_opskernel_builder
+            LIBRARY DESTINATION compiler/lib64/plugin/opskernel OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            ARCHIVE DESTINATION compiler/lib64/plugin/opskernel OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+        )
+
+        install(FILES ${CMAKE_INSTALL_PREFIX}/${INSTALL_LIBRARY_DIR}/aicpu_ops_parallel_rule.json
+                      ${CMAKE_INSTALL_PREFIX}/${INSTALL_LIBRARY_DIR}/init.conf
+                      ${CMAKE_INSTALL_PREFIX}/${INSTALL_LIBRARY_DIR}/ir2tf_op_mapping_lib.json
+            DESTINATION compiler/lib64/plugin/opskernel/config OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+        )
+
+        install(FILES ${CMAKE_INSTALL_PREFIX}/${INSTALL_LIBRARY_DIR}/fe.ini
+            DESTINATION compiler/lib64/plugin/opskernel/fe_config OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+        )
+
+        install(FILES ${CMAKE_INSTALL_PREFIX}/${INSTALL_LIBRARY_DIR}/ffts.ini
+            DESTINATION compiler/lib64/plugin/opskernel/ffts_config OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+        )
+    endif ()
+
+    if (ENABLE_EXECUTOR_C_COMPILE)
+        install(TARGETS ge_dbg_c
+                        ge_executor_c_static
+            LIBRARY DESTINATION runtime/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            ARCHIVE DESTINATION runtime/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+        )
+    endif ()
+
+    if (ENABLE_GE_COMPILE)
+        install(TARGETS davinci_executor
+                        ge_common
+                        ge_common_base
+                        ge_executor_shared
+                        gert
+                        hybrid_executor
+            LIBRARY DESTINATION runtime/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            ARCHIVE DESTINATION runtime/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            RUNTIME DESTINATION runtime/bin OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+        )
+
+        install(TARGETS davinci_executor
+                        ge_common
+                        ge_common_base
+                        ge_executor_shared
+                        gert
+                        hybrid_executor
+                        atc_atc.bin
+                        ge_compiler
+                        ge_runner
+                        slice
+            LIBRARY DESTINATION compiler/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            ARCHIVE DESTINATION compiler/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            RUNTIME DESTINATION compiler/bin OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+        )
+
+        install(TARGETS _caffe_parser fmk_onnx_parser fmk_parser parser_common
+                LIBRARY DESTINATION compiler/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+                ARCHIVE DESTINATION compiler/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+                RUNTIME DESTINATION compiler/bin OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+        )
+
+        install(TARGETS engine
+            LIBRARY DESTINATION compiler/lib64/plugin/nnengine OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+        )
+
+        install(TARGETS ge_local_engine
+                        ge_local_opskernel_builder
+            LIBRARY DESTINATION compiler/lib64/plugin/opskernel OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+        )
+
+        install(FILES ${CMAKE_INSTALL_PREFIX}/${INSTALL_LIBRARY_DIR}/engine_conf.json
+            DESTINATION compiler/lib64/plugin/nnengine/ge_config OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+        )
+
+        install(FILES ${CMAKE_INSTALL_PREFIX}/${INSTALL_LIBRARY_DIR}/optimizer_priority.pbtxt
+            DESTINATION compiler/lib64/plugin/opskernel OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+        )
+
+        install(DIRECTORY ${AIR_CODE_DIR}/base/metadef/inc/external/
+                          ${AIR_CODE_DIR}/inc/parser/external/
+                          ${AIR_CODE_DIR}/inc/external/
+            DESTINATION compiler/include
+            FILE_PERMISSIONS OWNER_EXECUTE OWNER_READ GROUP_READ
+            COMPONENT packages EXCLUDE_FROM_ALL
+            PATTERN "inc/external/OWNERS" EXCLUDE
+        )
+    endif ()
+
+    set(install_script_dir ${CMAKE_CURRENT_BINARY_DIR}/install_scripts/)
+
+    add_custom_target(generate_install_script_air ALL
+        COMMAND rm -rf ${install_script_dir}
+        COMMAND cp -rf ${ASCEND_INSTALL_PATH}/toolkit/tools/ascend_project/open_install_scripts ${install_script_dir}
+        COMMAND chmod -R u+w ${install_script_dir}
+        COMMAND echo "base_package=runtime\;compiler" > ${install_script_dir}/version.info
+        COMMAND echo "backup_dir=air" >> ${install_script_dir}/version.info
+    )
+
+    install(DIRECTORY ${install_script_dir}
+        DESTINATION . OPTIONAL
+        FILE_PERMISSIONS OWNER_EXECUTE OWNER_READ GROUP_READ
+        COMPONENT . EXCLUDE_FROM_ALL
+    )
+
+    set(CPACK_COMPONENTS_ALL ".;packages")
+    set(CPACK_PACKAGE_NAME ${CMAKE_PROJECT_NAME})
+    set(CPACK_PACKAGE_VERSION ${CMAKE_PROJECT_VERSION})
+    set(CPACK_PACKAGE_DESCRIPTION "CPack air project")
+    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "CPack air project")
+    set(CPACK_PACKAGE_DIRECTORY ${CMAKE_INSTALL_PREFIX}/package)
+    set(CPACK_PACKAGE_FILE_NAME "CANN-air-linux.${CMAKE_SYSTEM_PROCESSOR}.run")
+    set(CPACK_GENERATOR External)
+    set(CPACK_CMAKE_GENERATOR "Unix Makefiles")
+    set(CPACK_EXTERNAL_ENABLE_STAGING TRUE)
+    set(CPACK_EXTERNAL_PACKAGE_SCRIPT ${ASCEND_INSTALL_PATH}/toolkit/tools/ascend_project/cmake/makeself.cmake)
+    set(CPACK_EXTERNAL_BUILT_PACKAGES ${CPACK_PACKAGE_DIRECTORY}/_CPack_Packages/Linux/External/${CPACK_PACKAGE_FILE_NAME}/${CPACK_PACKAGE_FILE_NAME})
+    include(CPack)
+endif()

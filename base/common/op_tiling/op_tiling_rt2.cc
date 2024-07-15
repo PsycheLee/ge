@@ -1,0 +1,718 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "nlohmann/json.hpp"
+#include "op_tiling_rt2.h"
+
+#include "common/checker.h"
+#include "common/plugin/ge_util.h"
+#include "common/sgt_slice_type.h"
+#include "graph/def_types.h"
+#include "graph/op_desc.h"
+#include "graph/compute_graph.h"
+#include "graph/debug/ge_log.h"
+#include "graph/ir_definitions_recover.h"
+#include "graph/utils/op_desc_utils.h"
+#include "graph/utils/tensor_utils.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/utils/node_utils_ex.h"
+#include "graph/utils/node_utils_ex.h"
+#include "graph/utils/math_util.h"
+#include "graph/debug/ge_util.h"
+#include "graph/debug/ge_attr_define.h"
+#include "exe_graph/runtime/tensor_data.h"
+#include "exe_graph/runtime/kernel_context.h"
+#include "exe_graph/runtime/kernel_run_context_builder.h"
+#include "exe_graph/runtime/tiling_context_builder.h"
+#include "register/op_tiling/op_tiling_constants.h"
+#include "register/op_tiling_registry.h"
+#include "runtime/mem.h"
+#include "parse_context_cache_manager.h"
+#include "graph/ge_local_context.h"
+
+namespace optiling {
+namespace {
+constexpr char_t const *kCompileInfoJson = "compile_info_json";
+constexpr size_t kMaxTilingDataSize = 16UL * 1024UL;
+constexpr size_t kMaxWorkspaceCount = 16;
+constexpr char_t const *kMaxTilingSize = "op_para_size";
+constexpr char_t const *kMaxAtomicCleanTilingSize = "atomic_op_para_size";
+constexpr char_t const *kMemSetAttrKey = "tbe_op_atomic_dtypes";
+constexpr char_t const *kDefaultCoreType = "Aicore";
+constexpr char_t const *kMemSetOpType = "MemSet";
+
+gert::KernelContextHolder BuildTilingParseContextHolder(const ge::OpDescPtr &op_desc, const char_t * const compile_info,
+    const fe::PlatFormInfos &platform_infos, const gert::OpImplKernelRegistry::OpImplFunctions * const funcs) {
+  std::vector<std::pair<void *, gert::Chain::Deleter>> tiling_parse_outputs(1, std::make_pair(nullptr, nullptr));
+  tiling_parse_outputs[0].first = funcs->compile_info_creator();
+  tiling_parse_outputs[0].second = funcs->compile_info_deleter;
+  return gert::KernelRunContextBuilder()
+      .Inputs({const_cast<ge::char_t *>(compile_info)})
+      .Inputs({reinterpret_cast<void *>(const_cast<fe::PlatFormInfos *>(&platform_infos))})
+      .Inputs({const_cast<ge::char_t *>(op_desc->GetType().c_str())})
+      .Outputs(tiling_parse_outputs)
+      .Build(op_desc);
+}
+
+ge::graphStatus FindImplFuncs(const char * const op_type, const gert::OpImplKernelRegistry::OpImplFunctions *&funcs,
+                              const gert::OpImplSpaceRegistryPtr &space_registry) {
+  if (space_registry == nullptr) {
+    GELOGE(ge::GRAPH_FAILED, "Invalid space registry!");
+    return ge::GRAPH_FAILED;
+  }
+  funcs = space_registry->GetOpImpl(op_type);
+  if ((funcs == nullptr) || (funcs->tiling == nullptr) || (funcs->tiling_parse == nullptr)) {
+    funcs = space_registry->GetOpImpl("DefaultImpl");
+    GELOGD("funcs/tiling/tiling_parse is null. op type is %s. Try auto tiling", op_type);
+    if ((funcs == nullptr) || (funcs->tiling == nullptr) || (funcs->tiling_parse == nullptr)) {
+      GELOGE(ge::GRAPH_FAILED, "auto funcs/tiling/tiling_parse is null. op type is %s.", op_type);
+      REPORT_CALL_ERROR("E19999", "auto funcs/tiling/tiling_parse is null. op type is %s.", op_type);
+      return ge::GRAPH_FAILED;
+    }
+  }
+  GELOGD("Found rt2 tiling func. op type is %s.", op_type);
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus ConvertFromContextToRunInfo(gert::KernelContext *kernel_context, OpRunInfoV2 &run_info) {
+  auto tiling_context = reinterpret_cast<gert::TilingContext *>(kernel_context);
+  run_info.SetTilingKey(tiling_context->GetTilingKey());
+  run_info.SetBlockDim(tiling_context->GetBlockDim());
+  run_info.SetClearAtomic(tiling_context->NeedAtomic());
+  auto tiling_data = tiling_context->GetRawTilingData();
+  run_info.AddTilingData(reinterpret_cast<ge::char_t *>(tiling_data->GetData()), tiling_data->GetDataSize());
+  auto ws = kernel_context->GetOutputPointer<gert::ContinuousVector>(gert::TilingContext::kOutputWorkspace);
+  std::vector<int64_t> workspaces(reinterpret_cast<const size_t *>(ws->GetData()),
+                                  reinterpret_cast<const size_t *>(ws->GetData()) + ws->GetSize());
+  run_info.SetWorkspaces(workspaces);
+  run_info.SetTilingCond(tiling_context->GetTilingCond());
+  run_info.SetScheduleMode(tiling_context->GetScheduleMode());
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus RtTilingParse(const ge::OpDescPtr &op_desc, const char_t *const compile_info,
+                              const fe::PlatFormInfos &platform_infos, ParseContextHolderPtr &context_holder,
+                              const gert::OpImplSpaceRegistryArray &space_registries) {
+  bool is_soft_sync = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, is_soft_sync);
+  context_holder = ParseContextCacheManager::Instance().GetParseContext(compile_info);
+  if ((context_holder != nullptr) && (!is_soft_sync)) {
+    return ge::GRAPH_SUCCESS;
+  }
+
+  const gert::OpImplKernelRegistry::OpImplFunctions *funcs;
+  auto opp_impl_version = static_cast<size_t>(op_desc->GetOppImplVersion());
+  GE_ASSERT_TRUE(opp_impl_version < space_registries.size());
+  auto space_registry = space_registries.at(opp_impl_version);
+  GE_ASSERT_GRAPH_SUCCESS(FindImplFuncs(op_desc->GetType().c_str(), funcs, space_registry));
+
+  auto parse_context_holder = BuildTilingParseContextHolder(op_desc, compile_info, platform_infos, funcs);
+  context_holder = ge::MakeShared<gert::KernelContextHolder>(std::move(parse_context_holder));
+  GE_ASSERT_NOTNULL(context_holder);
+  GE_ASSERT_NOTNULL(context_holder->context_);
+  GE_ASSERT_GRAPH_SUCCESS((funcs->tiling_parse)(context_holder->context_), "Op %s tiling parse failed",
+                          op_desc->GetType().c_str());
+  ParseContextCacheManager::Instance().AddParseContext(compile_info, context_holder);
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::Status GetCleanIndexes(const ge::NodePtr &node, std::vector<int64_t> &clean_workspace_indexes,
+                           std::vector<int64_t> &clean_output_indexes) {
+  const auto &op_desc = node->GetOpDesc();
+  GELOGI("Begin to do Atomic optiling for op[%s, %s].", op_desc->GetName().c_str(), op_desc->GetType().c_str());
+  (void)ge::AttrUtils::GetListInt(op_desc, ge::ATOMIC_ATTR_OUTPUT_INDEX, clean_output_indexes);
+  std::map<string, std::map<int64_t, int64_t>> atomic_workspace_info;
+  atomic_workspace_info = op_desc->TryGetExtAttr(ge::EXT_ATTR_ATOMIC_WORKSPACE_INFO, atomic_workspace_info);
+  if (!atomic_workspace_info.empty()) {
+    const std::map<int64_t, int64_t> &workspace_idx = atomic_workspace_info[op_desc->GetName()];
+    for (const auto &ws_index : workspace_idx) {
+      clean_workspace_indexes.emplace_back(ws_index.first);
+    }
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status GetCleanOutputSizes(const ge::NodePtr &origin_node, const std::vector<int64_t> &outputs_indexes,
+                               std::vector<int64_t> &output_clean_sizes) {
+  const auto origin_op_desc = origin_node->GetOpDesc();
+  for (const int64_t idx : outputs_indexes) {
+    const ge::ConstGeTensorDescPtr tensor = origin_op_desc->GetOutputDescPtr(static_cast<uint32_t>(idx));
+    GE_ASSERT_NOTNULL(tensor, "Get atomic_output_indice failed. op_type: DynamicAtomicAddrClean, op_name:%s",
+                      origin_op_desc->GetName().c_str());
+
+    int64_t clean_size = 0;
+    GE_ASSERT_GRAPH_SUCCESS(ge::TensorUtils::GetSize(*tensor, clean_size),
+                            "Get size of tensor desc failed. op_type: DynamicAtomicAddrClean, op_name:%s",
+                            origin_op_desc->GetName().c_str());
+    output_clean_sizes.push_back(clean_size);
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status AddDataNodeForAtomic(ge::ComputeGraphPtr &graph, ge::NodePtr &clean_node, size_t output_size) {
+  // add data node for workspace
+  auto workspace_data_op_desc = std::make_shared<ge::OpDesc>(clean_node->GetName() + "_Data_0", "Data");
+  GE_CHECK_NOTNULL(workspace_data_op_desc);
+  if (workspace_data_op_desc->AddOutputDesc(ge::GeTensorDesc()) != ge::SUCCESS) {
+    GELOGE(ge::FAILED, "workspace_data_op_desc add output desc failed");
+    return ge::FAILED;
+  }
+  const auto workspace_data_node = graph->AddNode(workspace_data_op_desc);
+  GE_CHECK_NOTNULL(workspace_data_node);
+  ge::graphStatus ret = ge::GraphUtils::AddEdge(workspace_data_node->GetOutDataAnchor(0),
+                                                clean_node->GetInDataAnchor(0));
+  if (ret != ge::SUCCESS) {
+    GELOGE(ge::FAILED, "add edge between [%s] and [%s] failed", workspace_data_node->GetName().c_str(),
+           clean_node->GetName().c_str());
+    return ge::FAILED;
+  }
+
+  // add data node for output
+  for (size_t i = 0U; i < output_size; ++i) {
+    auto data_op_desc = std::make_shared<ge::OpDesc>(clean_node->GetName() + "_Data_" + std::to_string(i + 1), "Data");
+    GE_CHECK_NOTNULL(data_op_desc);
+    if (data_op_desc->AddOutputDesc(ge::GeTensorDesc()) != ge::SUCCESS) {
+      GELOGE(ge::FAILED, "data_op_desc add output desc failed, i = %zu", i);
+      return ge::FAILED;
+    }
+    auto data_node = graph->AddNode(data_op_desc);
+    GE_CHECK_NOTNULL(data_node);
+    ret = ge::GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), clean_node->GetInDataAnchor(i + 1));
+    if (ret != ge::SUCCESS) {
+      GELOGE(ge::FAILED, "add edge between [%s] and [%s] failed", data_node->GetName().c_str(),
+             clean_node->GetName().c_str());
+      return ge::FAILED;
+    }
+  }
+  return ge::SUCCESS;
+}
+
+ge::NodePtr BuildAtomicNode(const ge::NodePtr &origin_node, std::vector<int64_t> &output_clean_sizes,
+                            ge::ComputeGraphPtr &graph) {
+  GELOGD("Generate atomic logic for node %s type %s", origin_node->GetName().c_str(), origin_node->GetType().c_str());
+  std::vector<int64_t> workspace_indexes;
+  std::vector<int64_t> outputs_indexes;
+  GE_ASSERT_SUCCESS(GetCleanIndexes(origin_node, workspace_indexes, outputs_indexes), "Fail to get clean index of %s",
+                    origin_node->GetName().c_str());
+  GE_ASSERT_SUCCESS(GetCleanOutputSizes(origin_node, outputs_indexes, output_clean_sizes),
+                    "Fail to get output clean size of %s", origin_node->GetName().c_str());
+
+  std::shared_ptr<ge::OpDesc> atomic_op_desc;
+  if (origin_node->GetOpDesc()->HasAttr(kMemSetAttrKey)) {
+    atomic_op_desc = std::make_shared<ge::OpDesc>(origin_node->GetName() + "_MemSet", "MemSet");
+  } else {
+    atomic_op_desc = std::make_shared<ge::OpDesc>(origin_node->GetName() + "_AtomicClean", "DynamicAtomicAddrClean");
+  }
+  GE_ASSERT_NOTNULL(atomic_op_desc);
+
+  atomic_op_desc->AppendIrInput("workspace", ge::kIrInputRequired);
+  atomic_op_desc->AppendIrInput("output", ge::kIrInputDynamic);
+
+  GE_ASSERT_SUCCESS(atomic_op_desc->AddInputDesc("workspace", ge::GeTensorDesc()));
+  for (size_t i = 0U; i < outputs_indexes.size(); ++i) {
+    GE_ASSERT_SUCCESS(atomic_op_desc->AddInputDesc("output" + std::to_string(i + 1U), ge::GeTensorDesc()));
+  }
+  if (!ge::AttrUtils::SetListInt(atomic_op_desc, "WorkspaceIndexes", workspace_indexes)) {
+    return nullptr;
+  }
+  auto clean_node = graph->AddNode(atomic_op_desc);
+  if (clean_node == nullptr) {
+    GELOGE(ge::FAILED, "add node failed");
+    return nullptr;
+  }
+  if (AddDataNodeForAtomic(graph, clean_node, outputs_indexes.size()) != ge::SUCCESS) {
+    GELOGE(ge::FAILED, "add data node for atomic clean node failed, outputs_indexes size = %zu",
+           outputs_indexes.size());
+    return nullptr;
+  }
+  return clean_node;
+}
+
+ge::NodePtr BuildMemsetNode(const ge::NodePtr &node, std::vector<int64_t> &workspace_bytes,
+                            ge::ComputeGraphPtr &graph) {
+  GELOGD("Generate atomic logic for node %s type %s", node->GetName().c_str(), node->GetType().c_str());
+  const auto &op_desc = node->GetOpDesc();
+  workspace_bytes = op_desc->GetWorkspaceBytes();
+  const std::vector<int64_t> workspaces = op_desc->GetWorkspace();
+
+  const auto atomic_op_desc = std::make_shared<ge::OpDesc>(node->GetName(), "MemSet");
+  GE_ASSERT_NOTNULL(atomic_op_desc);
+
+  atomic_op_desc->AppendIrInput("workspace", ge::kIrInputRequired);
+  atomic_op_desc->AppendIrInput("output", ge::kIrInputDynamic);
+
+  GE_ASSERT_SUCCESS(atomic_op_desc->AddInputDesc("workspace", ge::GeTensorDesc()));
+  for (size_t i = 0U; i < workspace_bytes.size(); ++i) {
+    GE_ASSERT_SUCCESS(atomic_op_desc->AddInputDesc("output" + std::to_string(i + 1U), ge::GeTensorDesc()));
+  }
+  auto clean_node = graph->AddNode(atomic_op_desc);
+  GE_ASSERT_NOTNULL(clean_node);
+  GE_ASSERT_SUCCESS(AddDataNodeForAtomic(graph, clean_node, workspaces.size()));
+
+  return clean_node;
+}
+
+ge::Status AssembleAtomicCompileInfoJson(const ge::OpDescPtr &op_desc, std::string &op_compile_info_json) {
+  nlohmann::json compile_info_json;
+  try {
+    compile_info_json = nlohmann::json::parse(op_compile_info_json);
+  } catch (nlohmann::json::parse_error &ex) {
+    REPORT_CALL_ERROR("E19999", "Failed to set compile_info_value to json of op[%s]. op_compile_info_json:%s",
+                      op_desc->GetName().c_str(), op_compile_info_json.c_str());
+    GELOGE(ge::FAILED, "Failed to set compile_info_value to json of op[%s]. op_compile_info_json:%s",
+           op_desc->GetName().c_str(), op_compile_info_json.c_str());
+    return ge::FAILED;
+  }
+  std::vector<int64_t> atomic_workspace_indices;
+  (void)ge::AttrUtils::GetListInt(op_desc, "WorkspaceIndexes", atomic_workspace_indices);
+  compile_info_json["_workspace_index_list"] = atomic_workspace_indices;
+  op_compile_info_json = compile_info_json.dump();
+  return ge::SUCCESS;
+}
+
+ge::graphStatus UpdateNodeShapeBySliceInfo(const ffts::ThreadSliceMapDyPtr &slice_info_ptr,
+                                           const ge::OpDescPtr &op_desc,
+                                           const uint32_t thread_id, vector<int64_t> &ori_shape, bool &same_shape) {
+  if ((thread_id >= slice_info_ptr->input_tensor_slice.size()) ||
+      (thread_id >= slice_info_ptr->output_tensor_slice.size())) {
+    REPORT_CALL_ERROR("E19999", "Update node shape thread id(%u) err.", thread_id);
+    return ge::GRAPH_FAILED;
+  }
+  ge::GeTensorDescPtr tensor_ptr = nullptr;
+  for (auto &index : slice_info_ptr->input_tensor_indexes) {
+    tensor_ptr = op_desc->MutableInputDesc(index);
+    GE_CHECK_NOTNULL(tensor_ptr);
+    ge::GeShape &shape = tensor_ptr->MutableShape();
+    auto &tmp_dim = slice_info_ptr->input_tensor_slice[static_cast<size_t>(thread_id)][index];
+    if (tmp_dim.empty()) {
+      return ge::GRAPH_FAILED;
+    }
+    if (thread_id == 0U) {
+      ori_shape.emplace_back(shape.GetDim(0));
+      auto &tail_dim = slice_info_ptr->input_tensor_slice[slice_info_ptr->slice_instance_num - 1][index];
+      if (tail_dim.empty()) {
+        return ge::GRAPH_FAILED;
+      }
+      if (tail_dim[0] != tmp_dim[0]) {
+        same_shape = false;
+      }
+    }
+    (void)shape.SetDim(0, tmp_dim[0]);
+  }
+  for (auto &index : slice_info_ptr->output_tensor_indexes) {
+    tensor_ptr = op_desc->MutableOutputDesc(index);
+    GE_CHECK_NOTNULL(tensor_ptr);
+    ge::GeShape &shape = tensor_ptr->MutableShape();
+    if (thread_id == 0U) {
+      ori_shape.emplace_back(shape.GetDim(0));
+    }
+    auto &tmp_dim = slice_info_ptr->output_tensor_slice[static_cast<size_t>(thread_id)][index];
+    if (tmp_dim.empty()) {
+      return ge::GRAPH_FAILED;
+    }
+    (void)shape.SetDim(0, tmp_dim[0]);
+    GELOGD("Output anchor:%u set dim 0 to %ld", index, tmp_dim[0]);
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus UpdateNodeShapeBack(const ge::OpDescPtr &op_desc, const ffts::ThreadSliceMapDyPtr &slice_info_ptr,
+                                    const vector<int64_t> &ori_shape) {
+  if (ori_shape.size() !=
+      (slice_info_ptr->input_tensor_indexes.size() + slice_info_ptr->output_tensor_indexes.size())) {
+    REPORT_CALL_ERROR("E19999", "Update back node shape size err.");
+    return ge::GRAPH_FAILED;
+  }
+  size_t idx = 0;
+  for (auto &index : slice_info_ptr->input_tensor_indexes) {
+    ge::GeTensorDescPtr tensor_ptr = op_desc->MutableInputDesc(index);
+    GE_CHECK_NOTNULL(tensor_ptr);
+    ge::GeShape &shape = tensor_ptr->MutableShape();
+    (void)shape.SetDim(0, ori_shape[idx++]);
+  }
+  for (auto &index : slice_info_ptr->output_tensor_indexes) {
+    ge::GeTensorDescPtr tensor_ptr = op_desc->MutableOutputDesc(index);
+    GE_CHECK_NOTNULL(tensor_ptr);
+    ge::GeShape &shape = tensor_ptr->MutableShape();
+    (void)shape.SetDim(0, ori_shape[idx++]);
+  }
+  GELOGD("Update node shape back success.");
+  return ge::GRAPH_SUCCESS;
+}
+
+void UpdateCoreNumByCoreType(const ge::OpDescPtr &op_desc, fe::PlatFormInfos &platform_infos) {
+  const std::string * const core_type = ge::AttrUtils::GetStr(op_desc, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE);
+  // The old OM model does not have cube_vector_core_type attribute, only has sgt_cube_vector attribute,
+  // so make it compatible here. By default, all OM models are AIC.
+#ifdef __GNUC__
+  if (core_type == nullptr) {
+    platform_infos.SetCoreNumByCoreType(kDefaultCoreType);
+    GELOGI("Set core num [%u] by core type: AIC, node: %s.", platform_infos.GetCoreNum(), op_desc->GetNamePtr());
+  } else {
+    platform_infos.SetCoreNumByCoreType(*core_type);
+    GELOGI("Set core num [%u] by core type: %s, node: %s.", platform_infos.GetCoreNum(), core_type->c_str(),
+           op_desc->GetNamePtr());
+  }
+#endif
+}
+} // namespace
+
+bool EnableRt2Tiling(const ge::OpDescPtr &op_desc) {
+  const std::string op_type = op_desc->GetType();
+  if (op_desc->GetTilingFuncInfo() != nullptr) {
+    GELOGD("RT1 optiling function is found by op type[%s].", op_type.c_str());
+    return false;
+  }
+
+  auto &op_func_map = OpTilingFuncRegistry::RegisteredOpFuncInfo();
+  auto iter = op_func_map.find(op_type);
+  if (iter != op_func_map.end()) {
+    GELOGD("RT1 optiling function is found by op type[%s].", op_type.c_str());
+    return false;
+  }
+
+  const auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance()
+    .GetDefaultSpaceRegistry(op_desc->GetOppImplVersion());
+  if ((space_registry != nullptr) && (space_registry->GetOpImpl(op_type) != nullptr) &&
+      (space_registry->GetOpImpl(op_type)->tiling != nullptr) &&
+      (space_registry->GetOpImpl(op_type)->tiling_parse != nullptr)) {
+    GELOGD("RT2 optiling function is found by op type[%s].", op_type.c_str());
+    return true;
+  }
+
+  iter = op_func_map.find(OP_TYPE_AUTO_TILING);
+  if (iter != op_func_map.end()) {
+    GELOGD("RT1 Optiling function of op type[%s] is found by Autotiling.", op_type.c_str());
+    return false;
+  }
+  GELOGD("RT1 Optiling function of op type[%s] not found, go with rt2.", op_type.c_str());
+  return true;
+}
+
+bool EnableAtomicRt2Tiling(const ge::OpDescPtr &op_desc) {
+  const std::string op_type = op_desc->GetType();
+  if (op_desc->GetAtomicTilingFuncInfo() != nullptr) {
+    GELOGD("RT1 atomic optiling function is found by op type[%s].", op_type.c_str());
+    return false;
+  }
+
+  auto &op_func_map = OpTilingFuncRegistry::RegisteredOpFuncInfo();
+  auto iter = op_func_map.find("DynamicAtomicAddrClean");
+  if (iter != op_func_map.end()) {
+    GELOGD("RT1 atomic optiling function is found by op type[DynamicAtomicAddrClean].");
+    return false;
+  }
+  GELOGD("RT1 Optiling function of op type[DynamicAtomicAddrClean] not found, go with rt2.");
+  return true;
+}
+
+ge::graphStatus PostProcMemoryCheck(const ge::OpDescPtr &op_desc,
+                                    gert::KernelContext *kernel_context) {
+  const auto tiling_context = reinterpret_cast<gert::TilingContext *>(kernel_context);
+  const auto tiling_data = tiling_context->GetRawTilingData();
+  GE_ASSERT_NOTNULL(tiling_data);
+  bool value = false;
+  if ((!ge::AttrUtils::GetBool(op_desc, kMemoryCheck, value)) || (!value)) {
+    GELOGD("Memcheck is not enable, op name: %s", op_desc->GetName().c_str());
+    return ge::GRAPH_SUCCESS;
+  }
+  int64_t ori_para_size = 0LL;
+  (void)ge::AttrUtils::GetInt(op_desc, "ori_op_para_size", ori_para_size);
+  if (ori_para_size > 0LL) {
+    // tik场景下TilingAppendMem添加的数据需要从偏移为ori_param_size的地址开始添加，此处需要将DataSize设置成ori_param_size
+    GELOGD("Current tiling data size: %zu, ori_para_size: %lld, op_name: %s",
+           tiling_data->GetDataSize(), ori_para_size, op_desc->GetName().c_str());
+    GE_ASSERT_TRUE(tiling_data->GetDataSize() <= static_cast<size_t>(ori_para_size));
+  } else {
+    ori_para_size = ((tiling_data->GetDataSize() + sizeof(int64_t) - 1UL) / sizeof(int64_t)) * sizeof(int64_t);
+  }
+  tiling_data->SetDataSize(static_cast<size_t>(ori_para_size));
+  // tensor size
+  std::vector<int64_t> tiling_vec;
+  for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); ++i) {
+    const ge::GeTensorDescPtr tensor = op_desc->MutableInputDesc(static_cast<uint32_t>(i));
+    if (tensor == nullptr) {
+      continue;
+    }
+    int64_t tensor_size = 0LL;
+    GE_ASSERT_SUCCESS(ge::TensorUtils::GetSize(*tensor, tensor_size));
+    GELOGD("Op name[%s] input tensor[%zu] size is %ld.", op_desc->GetName().c_str(), i, tensor_size);
+    tiling_vec.emplace_back(tensor_size);
+  }
+  for (size_t i = 0UL; i < op_desc->GetOutputsSize(); ++i) {
+    const ge::GeTensorDescPtr tensor = op_desc->MutableOutputDesc(static_cast<uint32_t>(i));
+    if (tensor == nullptr) {
+      continue;
+    }
+    int64_t tensor_size = 0LL;
+    GE_ASSERT_SUCCESS(ge::TensorUtils::GetSize(*tensor, tensor_size));
+    GELOGD("Op name[%s] output tensor[%zu] size is %ld.", op_desc->GetName().c_str(), i, tensor_size);
+    tiling_vec.emplace_back(tensor_size);
+  }
+  const auto ws = kernel_context->GetOutputPointer<gert::ContinuousVector>(gert::TilingContext::kOutputWorkspace);
+  const std::vector<int64_t> workspaces(reinterpret_cast<const size_t *>(ws->GetData()),
+                                        reinterpret_cast<const size_t *>(ws->GetData()) + ws->GetSize());
+  (void)tiling_vec.insert(tiling_vec.cend(), workspaces.cbegin(), workspaces.cend());
+  GE_ASSERT_SUCCESS(tiling_data->Append(tiling_vec.data(), tiling_vec.size()));
+  GELOGD("Op name[%s] append tiling data size: %lld", op_desc->GetName().c_str(), tiling_data->GetDataSize());
+  GE_ASSERT_SUCCESS(tiling_data->Append(static_cast<int64_t>(tiling_data->GetDataSize())));
+  GELOGD("Op name[%s] total tiling data size: %lld", op_desc->GetName().c_str(), tiling_data->GetDataSize());
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus AtomicCleanRtParseAndTiling(const ge::NodePtr &origin_node, const ge::Operator &op,
+                                            const fe::PlatFormInfos &platform_infos,
+                                            const std::vector<int64_t> &output_clean_size,
+                                            const OutputsConvertorFun &callback) {
+  ParseContextHolderPtr parse_context_holder = nullptr;
+  const auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
+  std::string op_compile_info_json;
+  const std::string origin_op_type = origin_node->GetOpDesc()->GetType();
+  std::string json_attr_name = optiling::ATOMIC_COMPILE_INFO_JSON;
+  std::string max_size_attr_name = kMaxAtomicCleanTilingSize;
+  if (origin_op_type == kMemSetOpType) {
+    json_attr_name = optiling::COMPILE_INFO_JSON;
+    max_size_attr_name = kMaxTilingSize;
+  }
+  GE_ASSERT_TRUE(ge::AttrUtils::GetStr(op_desc, json_attr_name, op_compile_info_json));
+  const auto &space_registries = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
+  GE_ASSERT_GRAPH_SUCCESS(RtTilingParse(op_desc, op_compile_info_json.c_str(), platform_infos, parse_context_holder,
+                                        space_registries));
+
+  // alloc tiling data & workspace
+  int64_t max_size = -1;
+  if ((!ge::AttrUtils::GetInt(origin_node->GetOpDesc(), max_size_attr_name, max_size)) || (max_size < 0)) {
+    GELOGI("No atomic max tiling size attr in opdesc %s.", origin_node->GetName().c_str());
+    return ge::GRAPH_SUCCESS;
+  }
+  const auto aligned_max_size = ge::RoundUp(static_cast<uint64_t>(max_size), sizeof(uintptr_t));
+  const auto tiling_data = gert::TilingData::CreateCap(aligned_max_size);
+  const auto workspace_size = gert::ContinuousVector::Create<size_t>(kMaxWorkspaceCount);
+
+  // get origin node worksapce
+  const auto origin_op_desc = origin_node->GetOpDesc();
+  const std::vector<int64_t> origin_workspace_bytes = origin_op_desc->GetWorkspaceBytes();
+  const auto clean_workspace_size = gert::ContinuousVector::Create<size_t>(origin_workspace_bytes.size());
+  const auto clean_workspace = reinterpret_cast<gert::TypedContinuousVector<size_t> *>(clean_workspace_size.get());
+  GE_ASSERT_GRAPH_SUCCESS(clean_workspace->SetSize(origin_workspace_bytes.size()));
+  GELOGD("Atomic node: %s tiling data size: %ld, workspace size: %zu.", op_desc->GetName().c_str(), aligned_max_size,
+         origin_workspace_bytes.size());
+  for (size_t i = 0; i < origin_workspace_bytes.size(); ++i) {
+    *(clean_workspace->MutableData() + i) = origin_workspace_bytes[i];
+  }
+  const gert::KernelContextHolder tiling_context_holder =
+      gert::AtomicTilingContextBuilder()
+        .CompileInfo(*parse_context_holder->context_->GetOutputPointer<void **>(0))
+        .CleanWorkspaceSizes(reinterpret_cast<gert::ContinuousVector *>(clean_workspace_size.get()))
+        .CleanOutputSizes(output_clean_size)
+        .TilingData(tiling_data.get())
+        .Workspace(reinterpret_cast<gert::ContinuousVector *>(workspace_size.get()))
+        .Build(op);
+
+  const gert::OpImplKernelRegistry::OpImplFunctions *funcs;
+  GE_ASSERT_GRAPH_SUCCESS(FindImplFuncs(op_desc->GetType().c_str(), funcs,
+                                        space_registries[static_cast<size_t>(op_desc->GetOppImplVersion())]));
+  GE_CHECK_NOTNULL(tiling_context_holder.context_);
+  GE_ASSERT_GRAPH_SUCCESS((funcs->tiling)(reinterpret_cast<gert::TilingContext *>(tiling_context_holder.context_)));
+  GE_ASSERT_GRAPH_SUCCESS(PostProcMemoryCheck(op_desc, tiling_context_holder.context_));
+  GE_ASSERT_GRAPH_SUCCESS(callback(tiling_context_holder.context_));
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const compile_info,
+                                 const fe::PlatFormInfos &platform_infos, const OutputsConvertorFun &callback,
+                                 const gert::OpImplSpaceRegistryArray &space_registries) {
+  ParseContextHolderPtr parse_context_holder = nullptr;
+  const auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
+  GE_ASSERT_GRAPH_SUCCESS(RtTilingParse(op_desc, compile_info, platform_infos, parse_context_holder, space_registries));
+
+  // tiling
+  int64_t max_size = -1;
+  if (!ge::AttrUtils::GetInt(op_desc, kMaxTilingSize, max_size) || max_size < 0) {
+    GELOGI("No max tiling size in opdesc.");
+    max_size = static_cast<int64_t>(kMaxTilingDataSize);
+  }
+  const auto aligned_max_size = ge::RoundUp(static_cast<uint64_t>(max_size), sizeof(uintptr_t));
+  const auto tiling_data = gert::TilingData::CreateCap(aligned_max_size);
+  const auto workspace_size = gert::ContinuousVector::Create<size_t>(kMaxWorkspaceCount);
+  std::string deterministic_str = "";
+  (void)ge::GetThreadLocalContext().GetOption(ge::DETERMINISTIC, deterministic_str);
+  int32_t deterministic = deterministic_str == "1" ? 1 : 0;
+  auto context_builder = gert::TilingContextBuilder();
+  const gert::KernelContextHolder tiling_context_holder =
+      context_builder
+          .CompileInfo(*parse_context_holder->context_->GetOutputPointer<void **>(0))
+          .PlatformInfo(reinterpret_cast<void *>(const_cast<fe::PlatFormInfos *>(&platform_infos)))
+          .TilingData(tiling_data.get())
+          .Deterministic(deterministic)
+          .Workspace(reinterpret_cast<gert::ContinuousVector *>(workspace_size.get()))
+          .SpaceRegistries(space_registries)
+          .Build(op);
+
+  const gert::OpImplKernelRegistry::OpImplFunctions *funcs;
+  GE_ASSERT(op_desc->GetOppImplVersion() < ge::OppImplVersion::kVersionEnd);
+  GE_ASSERT_GRAPH_SUCCESS(FindImplFuncs(op_desc->GetType().c_str(), funcs,
+                                        space_registries[static_cast<size_t>(op_desc->GetOppImplVersion())]));
+  GE_CHECK_NOTNULL(tiling_context_holder.context_);
+  GE_ASSERT_GRAPH_SUCCESS((funcs->tiling)(reinterpret_cast<gert::TilingContext *>(tiling_context_holder.context_)));
+  GE_ASSERT_GRAPH_SUCCESS(PostProcMemoryCheck(op_desc, tiling_context_holder.context_));
+  GE_ASSERT_GRAPH_SUCCESS(callback(tiling_context_holder.context_));
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus AicoreRtParseAndTiling(const ge::Operator &op, const fe::PlatFormInfos &platform_infos,
+                                       OpRunInfoV2 &run_info) {
+  const auto callback = [&run_info](gert::KernelContext *kernel_context)->ge::graphStatus {
+    return ConvertFromContextToRunInfo(kernel_context, run_info);
+  };
+  auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
+  const std::string *op_compile_info_json = ge::AttrUtils::GetStr(op_desc, COMPILE_INFO_JSON);
+  if (op_compile_info_json == nullptr) {
+    GE_LOGE("Op[%s] does not have attr[%s].", op_desc->GetName().c_str(), COMPILE_INFO_JSON.c_str());
+    return ge::GRAPH_FAILED;
+  }
+  const auto &space_registries = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
+  return RtParseAndTiling(op, op_compile_info_json->c_str(), platform_infos, callback, space_registries);
+}
+
+// for static shape op
+ge::graphStatus RuntimeRtParseAndTiling(const ge::Operator &op, fe::PlatFormInfos &platform_infos,
+                                        OpRunInfoV2 &run_info,
+                                        const gert::OpImplSpaceRegistryArray &space_registries) {
+  const auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
+  GE_CHECK_NOTNULL(op_desc);
+  GELOGD("Call runtime tiling for op: %s, type: %s.", op_desc->GetName().c_str(), op_desc->GetType().c_str());
+
+  const std::string * const op_compile_info_json = ge::AttrUtils::GetStr(op_desc, kCompileInfoJson);
+  const char_t *const compile_info = (op_compile_info_json == nullptr) ? "" : op_compile_info_json->c_str();
+  const auto callback = [&run_info](gert::KernelContext *kernel_context)->ge::graphStatus {
+    return ConvertFromContextToRunInfo(kernel_context, run_info);
+  };
+
+  const auto node = ge::NodeUtilsEx::GetNodeFromOperator(op);
+  GE_CHECK_NOTNULL(node);
+  const auto graph = node->GetOwnerComputeGraph();
+  GE_CHECK_NOTNULL(graph);
+  GE_ASSERT_GRAPH_SUCCESS(ge::RecoverIrDefinitions(graph));
+  UpdateCoreNumByCoreType(op_desc, platform_infos);
+  return RtParseAndTiling(op, compile_info, platform_infos, callback, space_registries);
+}
+
+// for soft sync op
+ge::graphStatus SoftSyncOpRtParseAndTiling(const ge::Operator &op, fe::PlatFormInfos &platform_infos,
+                                           OpRunInfoV2 &run_info,
+                                           const gert::OpImplSpaceRegistryArray &space_registries) {
+  const auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
+  GE_CHECK_NOTNULL(op_desc);
+  bool is_soft_sync = false;
+  if (!ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, is_soft_sync) || !is_soft_sync) {
+    return ge::GRAPH_SUCCESS;
+  }
+  GELOGD("Call tiling for soft sync op: %s, type: %s.", op_desc->GetName().c_str(), op_desc->GetType().c_str());
+  UpdateCoreNumByCoreType(op_desc, platform_infos);
+  const std::string * const op_compile_info_json = ge::AttrUtils::GetStr(op_desc, kCompileInfoJson);
+  GE_CHECK_NOTNULL(op_compile_info_json);
+
+  const auto callback = [&run_info](gert::KernelContext *kernel_context)->ge::graphStatus {
+    return ConvertFromContextToRunInfo(kernel_context, run_info);
+  };
+
+  const auto node = ge::NodeUtilsEx::GetNodeFromOperator(op);
+  GE_CHECK_NOTNULL(node);
+  const auto graph = node->GetOwnerComputeGraph();
+  GE_CHECK_NOTNULL(graph);
+  GE_ASSERT_GRAPH_SUCCESS(ge::RecoverIrDefinitions(graph));
+
+  return RtParseAndTiling(op, op_compile_info_json->c_str(), platform_infos, callback, space_registries);
+}
+
+ge::graphStatus AtomicRtParseAndTiling(const ge::Operator &op, const fe::PlatFormInfos &platform_infos,
+                                       OpRunInfoV2 &run_info) {
+  // build dynamic atomic node
+  auto tmp_graph = std::make_shared<ge::ComputeGraph>("tmp-graph");
+  if (tmp_graph == nullptr) {
+    return ge::GRAPH_FAILED;
+  }
+  const auto origin_node = ge::NodeUtilsEx::GetNodeFromOperator(op);
+  const auto node = const_cast<ge::Node *>(origin_node.get())->shared_from_this();
+  std::vector<int64_t> output_clean_size;
+  ge::NodePtr atomic_clean_node = nullptr;
+  ge::AscendString origin_op_type;
+  GE_ASSERT_GRAPH_SUCCESS(op.GetOpType(origin_op_type));
+  std::string attr_name;
+  if (origin_op_type == kMemSetOpType) {
+    // 这里传入的node不是元算子，是memset节点本身
+    atomic_clean_node = BuildMemsetNode(node, output_clean_size, tmp_graph);
+    attr_name = optiling::COMPILE_INFO_JSON;
+  } else {
+    // 这里传入的node是元算子
+    atomic_clean_node = BuildAtomicNode(node, output_clean_size, tmp_graph);
+    attr_name = optiling::ATOMIC_COMPILE_INFO_JSON;
+  }
+  GE_ASSERT_NOTNULL(atomic_clean_node);
+  // parse compile info
+  std::string op_compile_info_json;
+  const auto atomic_op_desc = atomic_clean_node->GetOpDesc();
+  GE_ASSERT_TRUE(
+      ge::AttrUtils::GetStr(origin_node->GetOpDesc(), attr_name, op_compile_info_json),
+      "Op[%s] does not have attr[%s].", origin_node->GetName().c_str(), attr_name.c_str());
+  GE_ASSERT_SUCCESS(AssembleAtomicCompileInfoJson(atomic_op_desc, op_compile_info_json));
+  GE_ASSERT_TRUE(ge::AttrUtils::SetStr(atomic_op_desc, attr_name, op_compile_info_json));
+
+  const auto atomic_clean_op = ge::OpDescUtils::CreateOperatorFromNode(atomic_clean_node);
+  // parse and tiling
+  const auto callback = [&run_info](gert::KernelContext *kernel_context)->ge::graphStatus {
+    return ConvertFromContextToRunInfo(kernel_context, run_info);
+  };
+  return AtomicCleanRtParseAndTiling(node, atomic_clean_op, platform_infos, output_clean_size, callback);
+}
+
+ge::graphStatus FftsRtParseAndTiling(const ge::Operator &op, const fe::PlatFormInfos &platform_infos,
+                                     std::vector<OpRunInfoV2> &op_run_infos) {
+  const auto node = ge::NodeUtilsEx::GetNodeFromOperator(op);
+  GE_CHECK_NOTNULL(node);
+  const auto op_desc = node->GetOpDesc();
+  GE_CHECK_NOTNULL(op_desc);
+  GELOGD("[OpFftsPlusCalculate]Op_type:%s, op_name:%s", op_desc->GetType().c_str(), op_desc->GetName().c_str());
+  ffts::ThreadSliceMapDyPtr slice_info_ptr = nullptr;
+  slice_info_ptr = op_desc->TryGetExtAttr(ffts::kAttrSgtStructInfoDy, slice_info_ptr);
+  GE_CHECK_NOTNULL(slice_info_ptr);
+  if (slice_info_ptr->slice_instance_num != slice_info_ptr->input_tensor_slice.size() ||
+      slice_info_ptr->slice_instance_num != slice_info_ptr->output_tensor_slice.size()) {
+    REPORT_CALL_ERROR("E19999", "Slice num not equal.");
+    return ge::GRAPH_FAILED;
+  }
+  vector<int64_t> ori_shape; // save original shape
+  uint32_t thread_id = 0U;
+  op_run_infos.resize(ffts::kSgtTillingNum);
+  bool same_shape = true;
+  for (size_t i = 0U; i < static_cast<size_t>(ffts::kSgtTillingNum); i++) {
+    // update node shape by thread slice info
+    if (UpdateNodeShapeBySliceInfo(slice_info_ptr, op_desc, thread_id, ori_shape, same_shape) == ge::GRAPH_FAILED) {
+      REPORT_CALL_ERROR("E19999", "Update shape failed.");
+      return ge::GRAPH_FAILED;
+    }
+    // call original interface
+    const ge::graphStatus rc = AicoreRtParseAndTiling(op, platform_infos, op_run_infos[i]);
+    if (rc != ge::GRAPH_SUCCESS) {
+      REPORT_CALL_ERROR("E19999", "OpParaCalculateV2 failed, op_type:%s, op_name:%s", op_desc->GetType().c_str(),
+                        op_desc->GetName().c_str());
+      return rc;
+    }
+    if (same_shape) {
+      op_run_infos[1] = op_run_infos[0];
+      break;
+    }
+    thread_id = slice_info_ptr->slice_instance_num - 1U;
+  }
+  // node shape write_back
+  (void)UpdateNodeShapeBack(op_desc, slice_info_ptr, ori_shape);
+  return ge::GRAPH_SUCCESS;
+}
+}  // namespace optiling

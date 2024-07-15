@@ -1,0 +1,141 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include <gtest/gtest.h>
+#include "common/mem_conflict_share_graph.h"
+#include "graph/compute_graph.h"
+#include "compiler/graph/optimize/mem_layout_conflict_optimize/mem_layout_conflict_util.h"
+
+namespace ge {
+class UtestMemLayoutConflictUtil : public testing::Test {
+ protected:
+  void SetUp() {}
+  void TearDown() {}
+};
+/*
+ *    var  const
+ *     \    /
+ *     assign
+ *       |
+ *   hcombroadcast
+ *       |
+ *       a
+ *       |
+ *     netoutput
+ */
+TEST_F(UtestMemLayoutConflictUtil, IdentityCannotHasRefVarNameAttr) {
+  auto graph = MemConflictShareGraph::BuildImmutableOutAndRtsSpecailInByAssignGraph();
+  auto assign_node = graph->FindNode("assign");
+  ASSERT_NE(assign_node, nullptr);
+  auto tensor_desc = assign_node->GetOpDesc()->MutableOutputDesc(0);
+  AttrUtils::SetStr(tensor_desc, REF_VAR_SRC_VAR_NAME, "var");
+
+  auto hcombroadcast = graph->FindNode("hcombroadcast");
+  ASSERT_NE(hcombroadcast, nullptr);
+  ASSERT_NE(hcombroadcast->GetInDataAnchor(0), nullptr);
+
+  OpDescPtr identity_op = nullptr;
+  ASSERT_EQ(MemLayoutConflictUtil::CreateIdentityOpDesc({hcombroadcast->GetInDataAnchor(0)}, identity_op), SUCCESS);
+  ASSERT_NE(identity_op, nullptr);
+  ASSERT_NE(identity_op->MutableOutputDesc(0), nullptr);
+
+  EXPECT_FALSE(AttrUtils::HasAttr(identity_op->MutableOutputDesc(0), REF_VAR_SRC_VAR_NAME));
+}
+
+TEST_F(UtestMemLayoutConflictUtil, UnknownShpae_SkipInsert) {
+  auto graph = MemConflictShareGraph::BuildUnknowShapeGraph();
+  auto netoutput_node = graph->FindNode("netoutput");
+  ASSERT_NE(netoutput_node, nullptr);
+
+  ASSERT_TRUE(MemLayoutConflictUtil::IsSkipInsert(netoutput_node->GetInDataAnchor(0)));
+}
+
+TEST_F(UtestMemLayoutConflictUtil, GetRefInput_ReturnDumyNode) {
+  auto out_anchor = NodeIndexIO(static_cast<Node *>(nullptr), 0, kOut);
+  auto in_anchor = MemLayoutConflictUtil::GetRefInput(out_anchor, {});
+  EXPECT_EQ(in_anchor.node_, nullptr);
+}
+
+TEST_F(UtestMemLayoutConflictUtil, Get_while_conflict_anchors_failed) {
+  auto graph = MemConflictShareGraph::BuildWhileInNodeConnectToMultiNodesGraph();
+  EXPECT_FALSE(MemLayoutConflictUtil::IsCtrlNodeSubgraphExistMemConflictSymbol(graph));
+}
+
+TEST_F(UtestMemLayoutConflictUtil, Get_while_conflict_anchors_success) {
+  auto graph = MemConflictShareGraph::BuildWhileDataMulNetoutputGraph();
+  EXPECT_TRUE(MemLayoutConflictUtil::IsCtrlNodeSubgraphExistMemConflictSymbol(graph));
+}
+
+TEST_F(UtestMemLayoutConflictUtil, Get_while_conflict_anchors_success_02) {
+  auto graph = MemConflictShareGraph::BuildWhileTwoDataToNetoutputExchangeGraph();
+  EXPECT_TRUE(MemLayoutConflictUtil::IsCtrlNodeSubgraphExistMemConflictSymbol(graph));
+}
+
+TEST_F(UtestMemLayoutConflictUtil, Get_if_conflict_anchors_success) {
+  auto graph = MemConflictShareGraph::BuildIfSingleOutMultiRefToNetoutputSubGraphWithPartitionedCall();
+  auto netoutput_node = graph->FindNode("netoutput");
+  ASSERT_NE(netoutput_node, nullptr);
+  EXPECT_TRUE(MemLayoutConflictUtil::IsCtrlNodeSubgraphExistMemConflictSymbol(graph));
+}
+
+/*
+ *  data1 data2 data3
+ *     \    |    /
+ *      \   |   /
+ *         case
+ *          |
+ *         op3
+ *          |
+ *       netoutput
+ *
+ * subgraph x
+ * +----------------------+ 
+ * | datax_1--netoutputx |
+ * | datax_2             |
+ * | datax_3             |
+ * +----------------------+
+ *
+ */
+TEST_F(UtestMemLayoutConflictUtil, Get_case_conflict_anchors_success) {
+  const auto data1_1 = OP_CFG(DATA).ParentNodeIndex(0);
+  const auto data1_2 = OP_CFG(DATA).ParentNodeIndex(1);
+  const auto data1_3 = OP_CFG(DATA).ParentNodeIndex(2);
+  DEF_GRAPH(subgraph1) {
+                        CHAIN(NODE("data1_1", data1_1)->NODE("netoutput1", NETOUTPUT));
+                        CHAIN(NODE("data1_2", data1_2));
+                        CHAIN(NODE("data1_3", data1_3));
+                      };
+  const auto data2_1 = OP_CFG(DATA).ParentNodeIndex(0);
+  const auto data2_2 = OP_CFG(DATA).ParentNodeIndex(1);
+  const auto data2_3 = OP_CFG(DATA).ParentNodeIndex(2);
+  DEF_GRAPH(subgraph2) {
+                        CHAIN(NODE("data2_1", data2_1));
+                        CHAIN(NODE("data2_2", data2_2)->NODE("netoutput2", NETOUTPUT));
+                        CHAIN(NODE("data2_3", data2_3));
+                      };
+  const auto data3_1 = OP_CFG(DATA).ParentNodeIndex(0);
+  const auto data3_2 = OP_CFG(DATA).ParentNodeIndex(1);
+  const auto data3_3 = OP_CFG(DATA).ParentNodeIndex(2);
+  DEF_GRAPH(subgraph3) {
+                        CHAIN(NODE("data3_1", data3_1));
+                        CHAIN(NODE("data3_2", data3_2));
+                        CHAIN(NODE("data3_3", data3_3)->NODE("netoutput3", NETOUTPUT));
+                      };
+
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("case", CASE, subgraph1, subgraph2, subgraph3)
+                            ->EDGE(0, 0)->NODE("op3", ADD)->EDGE(0, 0)->NODE("netoutput0", NETOUTPUT));
+                  CHAIN(NODE("data2", DATA)->EDGE(0, 1)->NODE("case", CASE, subgraph1, subgraph2, subgraph3));
+                  CHAIN(NODE("data3", DATA)->EDGE(0, 2)->NODE("case", CASE, subgraph1, subgraph2, subgraph3));
+                };
+  auto graph = ToComputeGraph(g1);
+
+  EXPECT_TRUE(MemLayoutConflictUtil::IsCtrlNodeSubgraphExistMemConflictSymbol(graph));
+}
+} // namespace ge

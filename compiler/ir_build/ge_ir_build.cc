@@ -1,0 +1,1348 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "external/ge/ge_ir_build.h"
+
+#include <vector>
+#include "graph/utils/graph_utils_ex.h"
+#include "common/helper/file_saver.h"
+#include "common/model/ge_model.h"
+#include "common/plugin/plugin_manager.h"
+#include "common/screen_printer.h"
+#include "external/ge/ge_api_types.h"
+#include "external/register/register_types.h"
+#include "framework/common/debug/ge_log.h"
+#include "framework/common/ge_inner_error_codes.h"
+#include "framework/common/string_util.h"
+#include "framework/common/types.h"
+#include "framework/common/util.h"
+#include "framework/common/ge_types.h"
+#include "framework/generator/ge_generator.h"
+#include "framework/omg/omg_inner_types.h"
+#include "graph/compute_graph.h"
+#include "graph/ge_global_options.h"
+#include "graph/ge_tensor.h"
+#include "graph/opsproto_manager.h"
+#include "common/plugin/opp_so_manager.h"
+#include "graph/passes/control_flow_and_stream/data_pass.h"
+#include "graph/passes/feature/net_output_pass.h"
+#include "graph/shape_refiner.h"
+#include "graph/utils/type_utils.h"
+#include "graph/utils/type_utils_inner.h"
+#include "graph/utils/tensor_adapter.h"
+#include "inc/pass_manager.h"
+#include "init/gelib.h"
+#include "ir_build/attr_options/attr_options.h"
+#include "ir_build/option_utils.h"
+#include "common/single_op_parser.h"
+#include "framework/common/helper/model_helper.h"
+#include "graph/utils/op_type_utils.h"
+#include "common/helper/offline_model_config_parser.h"
+#include "graph/preprocess/hccl_offline_option_builder.h"
+#include "pne/model/flow_model_om_saver.h"
+#include "pne/model/flow_model_om_loader.h"
+#include "common/file_constant_utils.h"
+#include "graph/preprocess/root_graph_builder.h"
+#include "common/option_supportion_checker.h"
+
+namespace ge {
+namespace {
+const std::string IR_OPTION_TARGET = "target";
+const std::string IR_OPTION_MODE = "mode";
+const std::string IR_OP_CONF_DELIMITER = ":";
+const std::string IR_OPTION_LOG_LEVEL_DEFAULT = "default";
+const std::string IR_OPTION_BUFFER_OPTIMIZE_DEFAULT = "l2_optimize";
+const std::string IR_OPTION_DISABLE_DEFAULT = "0";
+const std::string IR_OPTION_ENABLE_DEFAULT = "1";
+const std::string IR_OPTION_ENABLE_COMPRESS_WEIGHT_DEFAULT = "false";
+const std::string IR_OPTION_SPARSITY_DEFAULT = "0";
+const std::string KEEP_DTYPE_OPTION = "keep_dtype";
+const std::string kInputFormat = "input_format";
+const std::string kShapeGeneralized = "shape_generalized";
+const std::string kShapePrecise = "shape_precise";
+const std::string kOffline = "offline";
+/**
+ * @name  SetOpAttrFun
+ * @brief set attribute for operators in the configuration file
+ * @param graph      [IN/OUT] compute graph
+ * @param cfg_path   [IN] the config file path
+ * @return graphStatus
+ */
+using SetOpAttrFun = graphStatus (*)(const ComputeGraphPtr &graph, const std::string &cfg_path);
+
+const std::map<aclgrphAttrType, SetOpAttrFun> kAttrTypeFuncMap = {
+    {ATTR_TYPE_KEEP_DTYPE, KeepDtypeFunc},
+    {ATTR_TYPE_WEIGHT_COMPRESS, WeightCompressFunc}
+};
+
+const std::map<aclgrphAttrType, std::string> kAttrTypeToStringMap = {
+    {ATTR_TYPE_KEEP_DTYPE, KEEP_DTYPE_OPTION},
+    {ATTR_TYPE_WEIGHT_COMPRESS, ge::ir_option::COMPRESS_WEIGHT_CONF}
+};
+
+// ge ir场景，将jit_compile默认值设置为1
+void SetJitCompileTrue(std::map<std::string, std::string> &options) {
+  if (options.find(JIT_COMPILE) != options.cend()) {
+    GELOGI("jit_compile option exists, value: %s", options[JIT_COMPILE].c_str());
+    return;
+  }
+  GELOGI("jit_compile option does not exist, use default value: \"1\"");
+  options[JIT_COMPILE] = "1";
+}
+
+void SetBuildGraphModeOffline(std::map<std::string, std::string> &options) {
+  GELOGI("build graph mode option set value to offset");
+  options[OPTION_BUILD_GRAPH_MODE] = kOffline;
+}
+}  // namespace
+
+static graphStatus CheckGlobalOptions(std::map<std::string, std::string> &global_options) {
+  // check param disable_reuse_memory
+  std::string disable_reuse_memory = global_options.find(ge::ir_option::EXEC_DISABLE_REUSED_MEMORY) ==
+                                         global_options.end()
+                                         ? IR_OPTION_DISABLE_DEFAULT
+                                         : global_options[ge::ir_option::EXEC_DISABLE_REUSED_MEMORY];
+  GE_CHK_BOOL_EXEC(ge::CheckDisableReuseMemoryParamValid(disable_reuse_memory) == ge::SUCCESS,
+      return ge::GRAPH_PARAM_INVALID, "[Check][DisableReuseMemory] failed!");
+  global_options[ge::ir_option::EXEC_DISABLE_REUSED_MEMORY] = disable_reuse_memory;
+  // check buffer_optimize
+  std::string buffer_optimize = global_options.find(ge::ir_option::BUFFER_OPTIMIZE) == global_options.end()
+                                    ? IR_OPTION_BUFFER_OPTIMIZE_DEFAULT
+                                    : global_options[ge::ir_option::BUFFER_OPTIMIZE];
+  GE_CHK_BOOL_EXEC(ge::CheckBufferOptimizeParamValid(buffer_optimize) == ge::SUCCESS,
+      return ge::GRAPH_PARAM_INVALID, "[Check][BufferOptimize] failed!");
+  global_options[ge::ir_option::BUFFER_OPTIMIZE] = buffer_optimize;
+  // check enable_single_stream
+  std::string enable_single_stream = global_options.find(ge::ir_option::ENABLE_SINGLE_STREAM) == global_options.end()
+                                         ? ""
+                                         : global_options[ge::ir_option::ENABLE_SINGLE_STREAM];
+  GE_CHK_BOOL_EXEC(ge::CheckEnableSingleStreamParamValid(enable_single_stream) == ge::SUCCESS,
+      return ge::GRAPH_PARAM_INVALID, "[Check][EnableSingleStream] failed!");
+
+  // check ac_parallel_enable
+  std::string ac_parallel_enable = global_options.find(ge::ir_option::AC_PARALLEL_ENABLE) == global_options.end()
+                                       ? ""
+                                       : global_options[ge::ir_option::AC_PARALLEL_ENABLE];
+  GE_CHK_BOOL_EXEC(ge::CheckAcParallelEnableParamValid(ac_parallel_enable) == ge::SUCCESS,
+                   return ge::GRAPH_PARAM_INVALID, "[Check][AcParallelEnable] failed!");
+  // check tiling_schedule_optimize
+  std::string tiling_schedule_optimize = global_options.find(ge::ir_option::TILING_SCHEDULE_OPTIMIZE) ==
+                                             global_options.end()
+                                             ? ""
+                                             : global_options[ge::ir_option::TILING_SCHEDULE_OPTIMIZE];
+  GE_CHK_BOOL_EXEC(ge::CheckTilingScheduleOptimizeParamValid(tiling_schedule_optimize) == ge::SUCCESS,
+                    return ge::GRAPH_PARAM_INVALID, "[Check][TilingScheduleOptimize] failed!");
+
+  // check quant_dumpable
+  std::string quant_dumpable = global_options.find(ge::ir_option::QUANT_DUMPABLE) == global_options.end()
+                                   ? ""
+                                   : global_options[ge::ir_option::QUANT_DUMPABLE];
+  GE_ASSERT_SUCCESS(CheckQuantDumpableParamValid(quant_dumpable), "[Check][QuantDumpable] failed!");
+
+  // check compress_weight
+  std::string enable_compress_weight = global_options.find(ge::ir_option::ENABLE_COMPRESS_WEIGHT) ==
+                                           global_options.end()
+                                           ? IR_OPTION_ENABLE_COMPRESS_WEIGHT_DEFAULT
+                                           : global_options[ge::ir_option::ENABLE_COMPRESS_WEIGHT];
+  std::string compress_weight_conf = global_options.find(ge::ir_option::COMPRESS_WEIGHT_CONF) == global_options.cend()
+                                         ? ""
+                                         : global_options[ge::ir_option::COMPRESS_WEIGHT_CONF];
+  GE_CHK_BOOL_EXEC(ge::CheckCompressWeightParamValid(enable_compress_weight, compress_weight_conf) == ge::SUCCESS,
+      return ge::GRAPH_PARAM_INVALID, "[Check][CompressWeight] failed!");
+  global_options[ge::ir_option::ENABLE_COMPRESS_WEIGHT] = (enable_compress_weight == "true") ?
+                                                     ge::kEnableCompressWeightTrue :
+                                                     ge::kEnableCompressWeightFalse;
+  // check sparsity option
+  if (global_options.find(ir_option::SPARSITY) == global_options.end()) {
+    global_options[ir_option::SPARSITY] = IR_OPTION_SPARSITY_DEFAULT;
+  }
+  GE_CHK_BOOL_EXEC(CheckSparseParamValid(global_options[ir_option::SPARSITY]) == SUCCESS,
+      return GRAPH_PARAM_INVALID, "[Check][Sparsity] failed!");
+  // check optypelist_for_implmode and op_select_implmode
+  std::string optypelist_for_implmode = global_options.find(ge::ir_option::OPTYPELIST_FOR_IMPLMODE) ==
+                                            global_options.end()
+                                            ? ""
+                                            : global_options[ge::ir_option::OPTYPELIST_FOR_IMPLMODE];
+  std::string op_select_implmode = global_options.find(ge::ir_option::OP_SELECT_IMPL_MODE) ==
+                                       global_options.cend()
+                                       ? ""
+                                       : global_options[ge::ir_option::OP_SELECT_IMPL_MODE];
+  GE_CHK_BOOL_EXEC(
+      ge::CheckImplmodeParamValid(optypelist_for_implmode, op_select_implmode) == ge::SUCCESS,
+      return ge::GRAPH_PARAM_INVALID, "[Check][Implmode] failed!");
+  global_options[ge::ir_option::OP_SELECT_IMPL_MODE] = op_select_implmode;
+
+  // set precision mode default value
+  const std::string precision_mode = global_options.find(ge::ir_option::PRECISION_MODE) ==
+                                     global_options.end()
+                                     ? ""
+                                     : global_options[ge::ir_option::PRECISION_MODE];
+  const std::string precision_mode_v2 = global_options.find(ge::ir_option::PRECISION_MODE_V2) ==
+                                        global_options.end()
+                                        ? ""
+                                        : global_options[ge::ir_option::PRECISION_MODE_V2];
+
+  // check allow_hf32
+  GE_ASSERT_SUCCESS(CheckAllowHF32ParamValid(global_options[ir_option::ALLOW_HF32]),
+                    "[Check][AllowHF32]failed!");
+  // check modify_mixlist
+  std::string modify_mixlist = global_options.find(ge::ir_option::MODIFY_MIXLIST) ==
+                               global_options.cend()
+                               ? ""
+                               : global_options[ge::ir_option::MODIFY_MIXLIST];
+
+  GE_ASSERT_SUCCESS(CheckPrecisionModeParamValid(precision_mode), "[Check][PrecisionMode]failed!");
+  GE_ASSERT_SUCCESS(CheckPrecisionModeV2ParamValid(precision_mode_v2), "[Check][PrecisionModeV2]failed!");
+  GE_ASSERT_SUCCESS(CheckPrecisionModeV2Conflict(precision_mode, precision_mode_v2),
+                    "[Check][PrecisionModeV2Conflict]failed!");
+  if (ge::CheckModifyMixlistParamValid(precision_mode, precision_mode_v2, modify_mixlist) !=
+      ge::SUCCESS) {
+    return ge::GRAPH_PARAM_INVALID;
+  }
+  global_options[ge::ir_option::MODIFY_MIXLIST] = modify_mixlist;
+  global_options[ge::OPTION_EXEC_HCCL_FLAG] = IR_OPTION_ENABLE_DEFAULT;
+  if (CheckHostEnvOsAndHostEnvCpuValid(global_options[OPTION_HOST_ENV_OS], global_options[OPTION_HOST_ENV_CPU])
+      != SUCCESS) {
+    return GRAPH_PARAM_INVALID;
+  }
+  GE_ASSERT_SUCCESS(CheckScreenPrinterOption(global_options), "[Check][ge.screen_print_mode]failed!");
+  return GRAPH_SUCCESS;
+}
+
+static void LoadOpsProto() {
+  std::string opsproto_path;
+  Status ret = PluginManager::GetOpsProtoPath(opsproto_path);
+  if (ret != SUCCESS) {
+    GELOGW("Failed to get ops proto path!");
+  }
+  GELOGI("Get opsproto path is %s", opsproto_path.c_str());
+  OpsProtoManager *manager = OpsProtoManager::Instance();
+  std::map<std::string, std::string> option_tmp;
+  option_tmp.emplace(std::pair<std::string, std::string>(string("ge.opsProtoLibPath"), opsproto_path));
+  (void)manager->Initialize(option_tmp);
+  OppSoManager::GetInstance().LoadOppPackage();
+}
+
+graphStatus aclgrphBuildInitializeImpl(std::map<std::string, std::string> &global_options) {
+  GELOGD("Enter aclgrphInitialize start!");
+  SetDefaultHostEnvOsAndHostEnvCpu(global_options[OPTION_HOST_ENV_OS], global_options[OPTION_HOST_ENV_CPU]);
+  SetJitCompileTrue(global_options);
+  SetBuildGraphModeOffline(global_options);
+  // check suppored global options
+  if (IrbuildCheckSupportedGlobalOptions(global_options) != GRAPH_SUCCESS) {
+    GELOGW("[Check][Supported Global Options] falied!");
+  }
+
+  // check global options
+  if (CheckGlobalOptions(global_options) != GRAPH_SUCCESS) {
+    GELOGE(GRAPH_PARAM_INVALID, "[Check][Global Options] falied!");
+    return GRAPH_PARAM_INVALID;
+  }
+  ScreenPrinter::GetInstance().Init(global_options[OPTION_SCREEN_PRINT_MODE]);
+
+  auto iter = global_options.find("ge.autoTuneMode");
+  if (iter != global_options.end() && !iter->second.empty()) {
+    const std::string reason = "Check parameter's options unsupport, The Auto Tune function has been discarded. "
+                               "Please use the AOE tool for tuning.";
+    REPORT_INPUT_ERROR("E10055", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
+    GELOGE(GRAPH_FAILED,
+           "[Check][Param]Options unsupport, The Auto Tune function has been discarded. Please use the AOE tool for "
+           "tuning.");
+    return GRAPH_FAILED;
+  }
+  // print global option map
+  ge::PrintOptionMap(global_options, "global option");
+
+  LoadOpsProto();
+
+  std::shared_ptr<ge::GELib> instance_ptr = ge::GELib::GetInstance();
+  if (instance_ptr == nullptr || !instance_ptr->InitFlag()) {
+    GELOGI("aclgrphInitialize start!");
+    auto ret = ge::GELib::Initialize(global_options);
+    if (ret != ge::SUCCESS) {
+      GELOGE(ret, "[Init][GELib] failed!");
+      return GRAPH_FAILED;
+    }
+  }
+  GELOGW("gelib has been initialized!");
+
+  std::string path_base = ge::GELib::GetPath();
+  int32_t ret = ErrorManager::GetInstance().Init(path_base);
+  if (ret != 0) {
+    DOMI_LOGE("ErrorManager init fail !");
+    return GRAPH_FAILED;
+  }
+  std::string soc_version;
+  (void)GetThreadLocalContext().GetOption(SOC_VERSION, soc_version);
+  std::string target_numa_config;
+  (void)GetThreadLocalContext().GetOption(CLUSTER_CONFIG, target_numa_config);
+  GELOGD("Start initial hccl offline option by soc version :%s, target numa config path :%s",
+         soc_version.c_str(), target_numa_config.c_str());
+  GE_ASSERT_SUCCESS(HcclOfflineOptionBuilder::Instance().Initialize(soc_version, target_numa_config),
+                    "Hccl offline option build failed.");
+  return GRAPH_SUCCESS;
+}
+
+graphStatus aclgrphBuildInitialize(std::map<std::string, std::string> global_options) {
+  ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOther);
+  return aclgrphBuildInitializeImpl(global_options);
+}
+
+graphStatus aclgrphBuildInitialize(std::map<AscendString, AscendString> &global_options) {
+  ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOther);
+  std::map<std::string, std::string> tmp_global_options;
+  for (auto &option : global_options) {
+    if (option.first.GetString() == nullptr || option.second.GetString() == nullptr) {
+      GELOGE(GRAPH_FAILED, "[Check][Options]AclgrphBuildInitialize option is nullptr.");
+      return GRAPH_FAILED;
+    }
+    std::string key = option.first.GetString();
+    std::string val = option.second.GetString();
+    tmp_global_options[key] = val;
+  }
+  return aclgrphBuildInitializeImpl(tmp_global_options);
+}
+
+void aclgrphBuildFinalize() {
+  ErrorManager::GetInstance().SetStage(error_message::kFinalize, error_message::kFinalize);
+  if (ge::GELib::GetInstance() != nullptr && ge::GELib::GetInstance()->InitFlag()) {
+    (void)ge::GELib::GetInstance()->Finalize();
+    return;
+  }
+  GELOGW("[Notice] gelib has not been initialized!do nothing!");
+}
+
+class Impl {
+ public:
+  Impl() {
+    omg_context_ = domi::GetContext();
+    omg_context_.format = domi::DOMI_TENSOR_ND;
+    omg_context_.input_nodes_format_map.clear();
+    omg_context_.output_formats.clear();
+    omg_context_.user_input_dims.clear();
+    omg_context_.input_dims.clear();
+    omg_context_.op_conf_map.clear();
+    omg_context_.out_nodes_map.clear();
+    omg_context_.user_out_nodes.clear();
+    omg_context_.net_format = domi::DOMI_TENSOR_RESERVED;
+    omg_context_.type = domi::FRAMEWORK_RESERVED;
+    omg_context_.run_mode = RunMode::ONLY_PRE_CHECK;
+    omg_context_.train_flag = false;
+    omg_context_.output_type.clear();
+    omg_context_.is_dynamic_input = false;
+    omg_context_.dynamic_batch_size.clear();
+    omg_context_.dynamic_image_size.clear();
+    omg_context_.dynamic_dims.clear();
+    omg_context_.user_attr_index_valid = false;
+  };
+  ~Impl() { (void)generator_.Finalize(); };
+  graphStatus CheckBuildModeAndBuildStep();
+  graphStatus GetSupportedOptions(const std::map<std::string, std::string> &in,
+                                  std::map<std::string, std::string> &out) const;
+  graphStatus CheckOptions(const std::map<std::string, std::string> &options);
+  graphStatus CreateInputsForIRBuild(const std::vector<ge::Graph> &graphs, std::vector<ge::GeTensor> &inputs);
+  graphStatus CreateInputsForIRBuild(const ge::Graph &graph, std::vector<ge::GeTensor> &inputs);
+  graphStatus SetInputs(std::vector<ge::GeTensor> &inputs, const std::vector<ge::NodePtr> &data_nodes);
+  graphStatus UpdateDataOpAttr(const Graph &graph,
+                               const std::string &input_shape,
+                               const std::string &input_shape_range,
+                               const std::string &input_format);
+  graphStatus UpdateDataOpAttr(const Graph &graph);
+  graphStatus CheckDataOpAttrIndexValid(const Graph &graph, const std::string &input_shape_range);
+  graphStatus Init(const Graph &graph, const std::map<std::string, std::string> &options);
+  graphStatus CheckAutoTuneMode(const std::map<std::string, std::string> &options) const;
+  graphStatus BuildModel(const std::vector<Graph> &graphs, const std::map<std::string, std::string> &options,
+                         ModelBufferData &model);
+  graphStatus BuildModel(const Graph &graph, const std::map<std::string, std::string> &options,
+                         ModelBufferData &model);
+  graphStatus CheckAndInitForDistributeBuild(const std::vector<Graph> &graphs,
+                                             const std::map<std::string, std::string> options,
+                                             Graph &graph);
+  graphStatus InitDomiOmgContext(const std::string &input_shape, const std::string &input_format,
+                                 bool is_dynamic_input);
+  graphStatus GetInputShapeRange(const std::string &input_shape_range,
+                                 std::map<std::string, std::vector<std::pair<int64_t, int64_t>>> &name_shape_range_map,
+                                 std::vector<std::vector<std::pair<int64_t, int64_t>>> &index_shape_range_map) const;
+  static graphStatus InferShapePrepare(const ComputeGraphPtr &compute_graph);
+  bool GetUsrAttrIndexValidFlag();
+  bool IsAttrIndexSetByUser(const ComputeGraphPtr &compute_graph, size_t &data_num,
+                            std::vector<int64_t> &attr_index) const;
+  void SetRtSocVersion() const;
+  void UpdateThreadContext();
+  void LoadOpsProto();
+  std::string GetParam(const std::string &param);
+ public:
+  ge::GeGenerator generator_;
+  std::map<std::string, std::string> options_;
+  bool is_dynamic_input_ = false;
+  OmgContext omg_context_;
+};
+
+graphStatus Impl::InferShapePrepare(const ComputeGraphPtr &compute_graph) {
+  GE_CHECK_NOTNULL(compute_graph);
+
+  PassManager prepare_infershape;
+  prepare_infershape.AddPass("PrepareNetoutput", new(std::nothrow) NetOutputPass);
+  prepare_infershape.AddPass("PrepareSubGraphReflection", new (std::nothrow) DataPass);
+
+  auto ret = prepare_infershape.Run(compute_graph);
+  if ((ret != SUCCESS) && (ret != NOT_CHANGED)) {
+    GELOGE(ret, "[Prepair][InferShape] failed, ret:%d", ret);
+    return ret;
+  }
+  GELOGD("Prepair for infershape success!");
+  return GRAPH_SUCCESS;
+}
+
+bool Impl::GetUsrAttrIndexValidFlag() {
+  return omg_context_.user_attr_index_valid;
+}
+
+bool Impl::IsAttrIndexSetByUser(const ComputeGraphPtr &compute_graph,
+                                size_t &data_num,
+                                std::vector<int64_t> &attr_index) const {
+  bool all_zero_flag = true;
+  for (ge::NodePtr &input_node : compute_graph->GetDirectNode()) {
+    GE_CHECK_NOTNULL(input_node);
+    ge::OpDescPtr op = input_node->GetOpDesc();
+    GE_CHECK_NOTNULL(op);
+    if (OpTypeUtils::IsDataNode(op->GetType())) {
+      data_num++;
+      int64_t index = 0;
+      if (AttrUtils::GetInt(op, ATTR_NAME_INDEX, index)) {
+        if (index != 0) {
+          all_zero_flag = false;
+        }
+        attr_index.push_back(index);
+      } else {
+        GELOGW("[Get][AttrIndex] Get index[%ld] failed for op[%s].", index, op->GetName().c_str());
+      }
+    }
+  }
+  if (data_num > 1 && attr_index.size() == data_num && all_zero_flag) {
+    GELOGI("Attr indexes are not set by user.");
+    return false;
+  }
+  return true;
+}
+
+graphStatus Impl::GetInputShapeRange(
+    const std::string &input_shape_range,
+    std::map<std::string, std::vector<std::pair<int64_t, int64_t>>> &name_shape_range_map,
+    std::vector<std::vector<std::pair<int64_t, int64_t>>> &index_shape_range_map) const {
+  if (input_shape_range.empty()) {
+    GELOGI("Input shape range is empty.");
+    return GRAPH_SUCCESS;
+  }
+  Status ret = GRAPH_PARAM_INVALID;
+  if (input_shape_range.find(":") != std::string::npos) {
+    ret = ParseInputShapeRange(input_shape_range, name_shape_range_map);
+  } else {
+    ret = ParseInputShapeRange(input_shape_range, index_shape_range_map);
+  }
+  if (ret != SUCCESS) {
+    GELOGE(GRAPH_PARAM_INVALID, "[Parse][InputShapeRange] parse shape range[%s] failed.", input_shape_range.c_str());
+    return GRAPH_PARAM_INVALID;
+  }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus Impl::CheckDataOpAttrIndexValid(const Graph &graph, const std::string &input_shape_range) {
+  auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(graph);
+  GE_CHECK_NOTNULL(compute_graph);
+
+  // when set input shape range by index, user must set data attr index, eg. "[1, 3, 3, -1],[1, 3~5, 6, -1]"
+  bool index_input_shape_range_flag = !input_shape_range.empty() && (input_shape_range.find(":") == std::string::npos);
+  size_t data_num = 0;
+  std::vector<int64_t> attr_index;
+  if (!IsAttrIndexSetByUser(compute_graph, data_num, attr_index)) {
+    if (index_input_shape_range_flag) {
+      std::string situation = "Data op index";
+      std::string reason = "it must be set by user, total data op num[" + std::to_string(data_num) + "], "
+                           "when set input shape range by index.";
+      REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"situation", "reason"}),
+                         std::vector<std::string>({situation, reason}));
+      GELOGE(GRAPH_FAILED, "[Check][AttrIndex] Data op index is not set, total data op num[%ld], "
+             "when set input shape range by index.", data_num);
+      return GRAPH_FAILED;
+    }
+    return GRAPH_SUCCESS;
+  }
+
+  omg_context_.user_attr_index_valid = true;
+  for (size_t i = 0; i < data_num; ++i) {
+    if (std::find(attr_index.begin(), attr_index.end(), i) == attr_index.end()) {
+      omg_context_.user_attr_index_valid = false;
+      if (index_input_shape_range_flag) {
+        std::string situation = "Data op index[" + std::to_string(i) + "]";
+        std::string reason = "it must be set by user, total data op num[" + std::to_string(data_num) + "], "
+                             "when set input shape range by index";
+        REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"situation", "reason"}),
+                           std::vector<std::string>({situation, reason}));
+        GELOGE(GRAPH_FAILED, "[Check][AttrIndex] Attr index [%ld] is not set, total data op num[%ld], "
+               "when set input shape range by index", i, data_num);
+        return GRAPH_FAILED;
+      } else {
+        GELOGW("[Check][AttrIndex] Attr index [%ld] is not set, total data op num[%ld].", i, data_num);
+      }
+    }
+  }
+  GELOGI("Data op attr indexes are set by user and valid.");
+  return GRAPH_SUCCESS;
+}
+
+graphStatus Impl::UpdateDataOpAttr(const Graph &graph) {
+  std::string input_shape = GetParam(ge::ir_option::INPUT_SHAPE);
+  std::string input_format = GetParam(ge::ir_option::INPUT_FORMAT);
+  std::string input_shape_range = GetParam(ge::INPUT_SHAPE_RANGE);
+  std::string dynamic_batch_size = GetParam(ge::ir_option::DYNAMIC_BATCH_SIZE);
+  std::string dynamic_image_size = GetParam(ge::ir_option::DYNAMIC_IMAGE_SIZE);
+  std::string dynamic_dims = GetParam(ge::ir_option::DYNAMIC_DIMS);
+  if (CheckAndTransferInputShapeToRange(input_shape, input_shape_range,
+      dynamic_batch_size, dynamic_image_size, dynamic_dims) != SUCCESS) {
+    GELOGE(GRAPH_PARAM_INVALID, "[Check][TransferShapeAndRange] failed!");
+    return GRAPH_PARAM_INVALID;
+  }
+
+  return UpdateDataOpAttr(graph, input_shape, input_shape_range, input_format);
+}
+
+graphStatus Impl::UpdateDataOpAttr(const Graph &graph,
+                                   const std::string &input_shape,
+                                   const std::string &input_shape_range,
+                                   const std::string &input_format) {
+  GELOGD("Enter Update Data Attr Process!");
+  graphStatus ret = CheckDataOpAttrIndexValid(graph, input_shape_range);
+  if (ret != GRAPH_SUCCESS) {
+    GELOGE(GRAPH_FAILED, "[Check][DataOpAttrIndex] fail, shape range[%s].", input_shape_range.c_str());
+    return GRAPH_FAILED;
+  }
+  std::map<std::string, std::vector<int64_t>> shape_map;
+  std::vector<std::pair<std::string, std::vector<int64_t>>> user_shape_map;
+  if (!input_shape.empty()) {
+    GE_CHK_BOOL_EXEC(ParseInputShape(input_shape, shape_map, user_shape_map, true),
+                     return GRAPH_PARAM_INVALID, "[Parse][InputShape] failed!");
+  }
+  std::map<std::string, std::vector<std::pair<int64_t, int64_t>>> name_shape_range_map;
+  std::vector<std::vector<std::pair<int64_t, int64_t>>> index_shape_range_map;
+  auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(graph);
+  GE_CHECK_NOTNULL(compute_graph);
+  ret = GetInputShapeRange(input_shape_range, name_shape_range_map, index_shape_range_map);
+  if (ret != GRAPH_SUCCESS) {
+    GELOGE(GRAPH_FAILED, "[Get][InputShapeRange] fail, shape range[%s].", input_shape_range.c_str());
+    return GRAPH_FAILED;
+  }
+  for (ge::NodePtr &input_node : compute_graph->GetDirectNode()) {
+    GE_CHECK_NOTNULL(input_node);
+    ge::OpDescPtr op = input_node->GetOpDesc();
+    GE_CHECK_NOTNULL(op);
+    if (OpTypeUtils::IsDataNode(op->GetType())) {
+      if (UpdateDataOpShape(op, shape_map) != SUCCESS) {
+        GELOGE(GRAPH_FAILED, "[Update][DataOpShape] fail for op:%s.", op->GetName().c_str());
+        return GRAPH_FAILED;
+      }
+      if (UpdateDataOpShapeRange(op, name_shape_range_map) != SUCCESS) {
+        GELOGE(GRAPH_FAILED, "[Update][DataOpShapeRange] fail for op:%s.", op->GetName().c_str());
+        return GRAPH_FAILED;
+      }
+      if (UpdateDataOpShapeRange(op, index_shape_range_map) != SUCCESS) {
+        GELOGE(GRAPH_FAILED, "[Update][DataOpShapeRange] fail for op:%s.", op->GetName().c_str());
+        return GRAPH_FAILED;
+      }
+      UpdateDataOpFormat(op, input_format);
+    }
+  }
+
+  return GRAPH_SUCCESS;
+}
+
+graphStatus Impl::CheckBuildModeAndBuildStep() {
+  std::string build_mode;
+  auto it = options_.find(BUILD_MODE);
+  if (it != options_.end() && !(it->second.empty())) {
+    if (build_mode_options.find(it->second) == build_mode_options.end()) {
+      REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+          std::vector<std::string>({BUILD_MODE, it->second, "value is unsupported. Please check!"}));
+      GELOGE(GRAPH_PARAM_INVALID, "[Check][BuildMode]:%s is unsupported. Please check!", it->second.c_str());
+      return GRAPH_PARAM_INVALID;
+    }
+    build_mode = it->second;
+  }
+  it = options_.find(BUILD_STEP);
+  if (it != options_.end() && !(it->second.empty())) {
+    if (build_step_options.find(it->second) == build_step_options.end()) {
+      REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+          std::vector<std::string>({BUILD_STEP, it->second, "value is unsupported. Please check!"}));
+      GELOGE(GRAPH_PARAM_INVALID, "[Check][BuildStep]:%s is unsupported. Please check!", it->second.c_str());
+      return GRAPH_PARAM_INVALID;
+    }
+  } else {
+    if (build_mode == BUILD_MODE_TUNING) {
+      REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+          std::vector<std::string>({BUILD_STEP, "null", "tuning must specify build step. Please check!"}));
+      GELOGE(GRAPH_PARAM_INVALID, "[Check][BUILD_STEP] tuning must specify build step. Please check!");
+      return GRAPH_PARAM_INVALID;
+    }
+  }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus Impl::GetSupportedOptions(const std::map<std::string, std::string> &in,
+                                      std::map<std::string, std::string> &out) const {
+  for (auto &ele : in) {
+    std::set<std::string>::const_iterator it = ge::ir_option::ir_builder_suppported_options.find(ele.first);
+    if (it == ge::ir_option::ir_builder_suppported_options.cend()) {
+      const std::set<std::string>::const_iterator it_lx_fusion =
+          ir_builder_supported_options_for_lx_fusion.find(ele.first);
+      if (it_lx_fusion == ir_builder_supported_options_for_lx_fusion.cend()) {
+        std::set<std::string>::const_iterator it_inner = ge::ir_builder_suppported_options_inner.find(ele.first);
+        if (it_inner == ge::ir_builder_suppported_options_inner.cend()) {
+          GELOGE(GRAPH_PARAM_INVALID, "[Check][Options] unsupported option(%s), Please check!",
+                 ele.first.c_str());
+          return GRAPH_PARAM_INVALID;
+        }
+      }
+    }
+    out.insert(ele);
+  }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus Impl::CheckOptions(const std::map<std::string, std::string> &options) {
+  auto ret = GetSupportedOptions(options, options_);
+  if (ret != GRAPH_SUCCESS) {
+    return ret;
+  }
+
+  // Check options build_mode and build_step.
+  ret = CheckBuildModeAndBuildStep();
+  if (ret != GRAPH_SUCCESS) {
+    return ret;
+  }
+  // Check option EXEC_DISABLE_REUSED_MEMORY
+  auto it = options_.find(ge::ir_option::EXEC_DISABLE_REUSED_MEMORY);
+  if (it != options_.end() && (CheckDisableReuseMemoryParamValid(it->second) != GRAPH_SUCCESS)) {
+    return GRAPH_PARAM_INVALID;
+  }
+  GE_ASSERT_SUCCESS(CheckPrecisionModeParamValid(options_));
+  // Check option modify_mixlist
+  if (ge::CheckModifyMixlistParamValid(options_) != GRAPH_SUCCESS) {
+    return GRAPH_PARAM_INVALID;
+  }
+  // Check option OP_PRECISION_MODE
+  it = options_.find(ge::ir_option::OP_PRECISION_MODE);
+  if (it != options_.end() && !it->second.empty() && !ge::CheckInputPathValid(it->second)) {
+    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+        std::vector<std::string>({ge::ir_option::OP_PRECISION_MODE, it->second, "path is not found"}));
+    GELOGE(GRAPH_PARAM_INVALID, "[Check][OP_PRECISION_MODE] %s not found", it->second.c_str());
+    return GRAPH_PARAM_INVALID;
+  }
+  if (it != options_.end()) {
+    GELOGI("Option set successfully, option_key=%s, option_value=%s",
+           ge::ir_option::OP_PRECISION_MODE, it->second.c_str());
+  }
+  // Check Input Format
+  if (options_.find(kInputFormat) != options_.end()) {
+    return CheckInputFormat(options_[kInputFormat]);
+  }
+  const std::map<std::string, std::string>::const_iterator build_mode_iter =
+      options_.find(ge::ir_option::SHAPE_GENERALIZED_BUILD_MODE);
+  if (build_mode_iter != options_.cend()) {
+    GELOG_DEPRECATED(ge::ir_option::SHAPE_GENERALIZED_BUILD_MODE);
+  }
+  bool mode_is_invalid = build_mode_iter != options_.cend() &&
+                         build_mode_iter->second != kShapeGeneralized && build_mode_iter->second != kShapePrecise;
+  if (mode_is_invalid) {
+    REPORT_INNER_ERROR("E19999", "Value[%s] of SHAPE_GENERALIZED_BUILD_MODE is invalid, must be shape_generalized "
+                                 "or shape_precise.", build_mode_iter->second.c_str());
+    GELOGE(GRAPH_PARAM_INVALID, "[Check][SHAPE_GENERALIZED_BUILD_MODE]Shape generalized build mode %s is invalid, "
+                                "only support shape_generalized or shape_precise", build_mode_iter->second.c_str());
+    return GRAPH_PARAM_INVALID;
+  }
+  return GRAPH_SUCCESS;
+}
+
+std::string Impl::GetParam(const std::string &param) {
+  return options_.find(param) == options_.end() ? "" : options_[param];
+}
+
+graphStatus Impl::CheckAndInitForDistributeBuild(const std::vector<Graph> &graphs,
+                                                 const std::map<std::string, std::string> options,
+                                                 Graph &graph) {
+  GE_ASSERT_TRUE(graphs.size() > 1UL, "There should be at least two graphs for distribute mode.");
+  std::vector<std::string> graph_names;
+  std::vector<ComputeGraphPtr> compute_graphs;
+  for (const auto &subgraph : graphs) {
+    AscendString ascend_graph_name;
+    GE_ASSERT_SUCCESS(subgraph.GetName(ascend_graph_name), "Get subgraph name failed");
+    GE_CHECK_NOTNULL(ascend_graph_name.GetString());
+    GELOGI("Get subgraph name:%s to build flow model.", ascend_graph_name.GetString());
+    graph_names.emplace_back(ascend_graph_name.GetString());
+    compute_graphs.emplace_back(ge::GraphUtilsEx::GetComputeGraph(subgraph));
+  }
+  if (options_.find(DISTRIBUTED_CLUSTER_BUILD) == options_.end()) {
+    GELOGE(GRAPH_FAILED, "Multiple graphs only support heterogeneous model build.");
+    return GRAPH_FAILED;
+  }
+  if (options_.find(MODEL_RELATION_CONFIG) == options_.end()) {
+    GELOGE(GRAPH_FAILED, "Build heterogeneous model with Multiple graphs must set model relation");
+    return GRAPH_FAILED;
+  }
+  if (OfflineModelConfigParser::Instance().ParserOfflineModelConfig(
+      options_[MODEL_RELATION_CONFIG], graph_names) != SUCCESS) {
+    GELOGE(GRAPH_FAILED, "Parser offline model relation config failed");
+    return GRAPH_FAILED;
+  }
+  SetLocalOmgContext(omg_context_);
+  RootGraphBuilder root_graph_builder(compute_graphs);
+  const auto ret = root_graph_builder.BuildRootGraph(options);
+  if (ret != SUCCESS) {
+    GELOGE(GRAPH_FAILED, "Combine root graph by multiple subgraphs failed.");
+    return GRAPH_FAILED;
+  }
+  const auto root_graph = root_graph_builder.GetComputeGraphPtr();
+  GE_CHECK_NOTNULL(root_graph);
+  graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
+  return GRAPH_SUCCESS;
+}
+
+graphStatus Impl::Init(const Graph &graph, const std::map<std::string, std::string> &options) {
+  // 1. check options
+  graphStatus ret = CheckOptions(options);
+  if (ret != GRAPH_SUCCESS) {
+    GELOGE(ret, "[Check][Options] options are illegal! Please check!");
+    return ret;
+  }
+  std::string input_shape = GetParam(ge::ir_option::INPUT_SHAPE);
+  std::string input_format = GetParam(ge::ir_option::INPUT_FORMAT);
+  std::string input_shape_range = GetParam(ge::INPUT_SHAPE_RANGE);
+  std::string dynamic_batch_size = GetParam(ge::ir_option::DYNAMIC_BATCH_SIZE);
+  std::string dynamic_image_size = GetParam(ge::ir_option::DYNAMIC_IMAGE_SIZE);
+  std::string dynamic_dims = GetParam(ge::ir_option::DYNAMIC_DIMS);
+  if (CheckAndTransferInputShapeToRange(input_shape, input_shape_range,
+      dynamic_batch_size, dynamic_image_size, dynamic_dims) != SUCCESS) {
+    GELOGE(GRAPH_PARAM_INVALID, "[Check][TransferShapeAndRange] failed!");
+    return GRAPH_PARAM_INVALID;
+  }
+
+  ret = UpdateDataOpAttr(graph, input_shape, input_shape_range, input_format);
+  if (ret != GRAPH_SUCCESS) {
+    return ret;
+  }
+  std::string build_mode = (options_.find(BUILD_MODE) == options_.cend() || options_[BUILD_MODE] == BUILD_MODE_NORMAL)
+                           ? "" : options_[BUILD_MODE];
+  options_[BUILD_MODE] = build_mode;
+  // set log level
+  std::string log = options_.find(ge::ir_option::LOG_LEVEL) == options_.end()
+                        ? IR_OPTION_LOG_LEVEL_DEFAULT
+                        : options_[ge::ir_option::LOG_LEVEL];
+  GE_CHK_BOOL_RET_STATUS_NOLOG(ge::CheckLogParamValidAndSetLogLevel(log) == 0, GRAPH_PARAM_INVALID);
+  options_[ge::ir_option::LOG_LEVEL] = log;
+
+  auto status = CheckDynamicInputParamValid(dynamic_batch_size, dynamic_image_size, dynamic_dims, input_shape,
+                                            input_shape_range, input_format, is_dynamic_input_);
+  if (status != ge::SUCCESS) {
+    GELOGE(GRAPH_PARAM_INVALID, "[Check][DynamicInput] failed!");
+    return GRAPH_PARAM_INVALID;
+  }
+  GELOGD("User input dynamic_batch_size:%s, dynamic_image_size:%s, dynamic_dims:%s.", dynamic_batch_size.c_str(),
+         dynamic_image_size.c_str(), dynamic_dims.c_str());
+  omg_context_.dynamic_batch_size = dynamic_batch_size;
+  omg_context_.dynamic_image_size = dynamic_image_size;
+  omg_context_.dynamic_dims = dynamic_dims;
+
+  // check output_type
+  std::string output_type = GetParam(ge::ir_option::OUTPUT_TYPE);
+  GE_CHK_BOOL_EXEC(ge::CheckOutputTypeParamValid(output_type) == ge::SUCCESS,
+      return ge::GRAPH_PARAM_INVALID, "[Check][OutputType] failed!");
+
+  // check insert_op_conf
+  std::string insert_op_conf = GetParam(ge::ir_option::INSERT_OP_FILE);
+  GE_CHK_BOOL_EXEC(ge::CheckInsertOpConfParamValid(std::string(insert_op_conf)) == ge::SUCCESS,
+      return ge::GRAPH_PARAM_INVALID, "[Check][InsertOpConf] failed!");
+
+  GE_CHK_BOOL_EXEC(insert_op_conf.empty() || dynamic_dims.empty(),
+                   return ge::GRAPH_PARAM_INVALID, "[Check][Data]dynamic dims function does not support aipp");
+
+  // for IR builder.Only support om mode, so here fixed;
+  options_.insert(std::pair<std::string, std::string>(string(IR_OPTION_MODE), to_string(0)));
+  options_.insert(std::pair<std::string, std::string>(string(IR_OPTION_TARGET), "mini"));
+  options_.insert(std::pair<std::string, std::string>(string(ge::RUN_FLAG), to_string(0)));
+  options_.insert(std::pair<std::string, std::string>(string(ge::TRAIN_FLAG), to_string(0)));
+  options_.insert(std::pair<std::string, std::string>(string(ge::SAVE_ORIGINAL_MODEL), to_string(0)));
+  options_.insert(std::pair<std::string, std::string>(string(ge::OPTION_GRAPH_RUN_MODE), to_string(0)));
+
+  // ge ir场景，将jit_compile默认值设置为1
+  SetJitCompileTrue(options_);
+
+  SetBuildGraphModeOffline(options_);
+
+  // print ge option map
+  ge::PrintOptionMap(options_, "ge option");
+
+  SetRtSocVersion();
+  UpdateThreadContext();
+  // 3. init generator with options_
+  ret = generator_.Initialize(options_, omg_context_);
+  if (ret != GRAPH_SUCCESS) {
+    GELOGE(ret, "[Init][Generator]failed!");
+    return ret;
+  }
+  // 4.parse and init Context with input shape format and net format info
+  ret = this->InitDomiOmgContext(input_shape, input_format, is_dynamic_input_);
+  if (ret != GRAPH_SUCCESS) {
+    GELOGE(ret, "[Init][DomiOmgContext]failed!");
+    return ret;
+  }
+  return GRAPH_SUCCESS;
+}
+
+void Impl::SetRtSocVersion() const {
+  auto &global_options_mutex = GetGlobalOptionsMutex();
+  const std::lock_guard<std::mutex> lock(global_options_mutex);
+  const auto &global_options = GetMutableGlobalOptions();
+  auto it = global_options.find(ge::SOC_VERSION);
+  if (it != global_options.end()) {
+    const char *soc_version = it->second.c_str();
+    rtError_t rt_ret = rtSetSocVersion(soc_version);
+    if (rt_ret != RT_ERROR_NONE) {
+      GELOGW("Set soc version %s failed. ret:0x%X", soc_version, rt_ret);
+    }
+    GELOGD("Set soc version %s success.", soc_version);
+  }
+}
+
+void Impl::UpdateThreadContext() {
+  auto &global_options_mutex = GetGlobalOptionsMutex();
+  const std::lock_guard<std::mutex> lock(global_options_mutex);
+  GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
+  GetThreadLocalContext().SetGraphOption(options_);
+}
+
+graphStatus Impl::CreateInputsForIRBuild(const std::vector<ge::Graph> &graphs, std::vector<ge::GeTensor> &inputs) {
+  const size_t single_num = 1UL;
+  // All graphs input are same in TP split
+  const size_t graph_num = OfflineModelConfigParser::Instance().IsTensorParallel() ? single_num : graphs.size();
+  int64_t index = 0;
+  std::vector<ge::NodePtr> data_nodes;
+  for (size_t i = 0UL; i < graph_num; ++i) {
+    auto &graph = graphs[i];
+    auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(graph);
+    GE_CHECK_NOTNULL(compute_graph);
+
+    for (ge::NodePtr &input_node : compute_graph->GetDirectNode()) {
+      GE_CHECK_NOTNULL(input_node);
+      ge::OpDescPtr op = input_node->GetOpDesc();
+      GE_CHECK_NOTNULL(op);
+      if (OpTypeUtils::IsDataNode(input_node->GetType())) {
+        if (!GetUsrAttrIndexValidFlag()) {
+          (void)AttrUtils::SetInt(op, ATTR_NAME_INDEX, index);
+        }
+        std::map<uint32_t, uint32_t> related_indices;
+        OfflineModelConfigParser::Instance().GetModelInputIndices(compute_graph->GetName(), related_indices);
+        if ((!OfflineModelConfigParser::Instance().IsTensorParallel()) &&(related_indices.count(index) == 0UL)) {
+          GELOGD("submodel [%s] op name [%s] is not connected to root model.",
+                 compute_graph->GetName().c_str(), op->GetName().c_str());
+          continue;
+        }
+        data_nodes.push_back(input_node);
+        ++index;
+      }
+    }
+  }
+  inputs.resize(data_nodes.size());
+  return SetInputs(inputs, data_nodes);
+}
+
+graphStatus Impl::CreateInputsForIRBuild(const ge::Graph &graph, std::vector<ge::GeTensor> &inputs) {
+  auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(graph);
+  GE_CHECK_NOTNULL(compute_graph);
+  std::vector<ge::NodePtr> data_nodes;
+  for (ge::NodePtr &input_node : compute_graph->GetDirectNode()) {
+    GE_CHECK_NOTNULL(input_node);
+    if (OpTypeUtils::IsDataNode(input_node->GetType())) {
+      data_nodes.push_back(input_node);
+    }
+  }
+  inputs.resize(data_nodes.size());
+  return SetInputs(inputs, data_nodes);
+}
+
+graphStatus Impl::SetInputs(std::vector<ge::GeTensor> &inputs, const std::vector<ge::NodePtr> &data_nodes) {
+  int64_t index = 0;
+  for (const ge::NodePtr &data_node : data_nodes) {
+    const auto op_desc = data_node->GetOpDesc();
+    GE_CHECK_NOTNULL(op_desc);
+    if (!GetUsrAttrIndexValidFlag()) {
+      (void)AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, index);
+      ++index;
+    }
+    int64_t id_index;
+    (void)AttrUtils::GetInt(op_desc, ATTR_NAME_INDEX, id_index);
+    const auto tensor_desc = op_desc->GetInputDescPtr(0);
+    GE_CHECK_NOTNULL(tensor_desc);
+    const std::string &data_op_name = op_desc->GetName();
+    ge::GeShape data_shape;
+    auto iter = omg_context_.input_dims.find(data_op_name);
+    if (iter != omg_context_.input_dims.end()) {
+      data_shape = ge::GeShape(iter->second);
+      GELOGD("Data op: %s get shape from Context.", data_op_name.c_str());
+    } else {
+      data_shape = tensor_desc->GetShape();
+      GELOGD("Data op: %s get shape from InputDesc in ge ir graph.", data_op_name.c_str());
+    }
+    // If user point input format, do work for all data ops; else do according to tensor_desc
+    const auto data_format = omg_context_.format != domi::DOMI_TENSOR_ND ?
+                             ge::TypeUtilsInner::DomiFormatToFormat(omg_context_.format) : tensor_desc->GetFormat();
+    const ge::DataType data_type = tensor_desc->GetDataType();
+    GELOGD("Data op get data type:%s from InputDesc in ge ir graph.",
+           ge::TypeUtils::DataTypeToSerialString(data_type).c_str());
+
+    ge::GeTensorDesc desc = tensor_desc->Clone();
+    desc.SetShape(data_shape);
+    desc.SetFormat(ge::Format(data_format));
+    desc.SetDataType(data_type);
+    ge::GeTensor input_tensor;
+    input_tensor.SetTensorDesc(desc);
+    inputs[id_index] = input_tensor;
+  }
+  GELOGD("CreateInputsForIRBuild, inputs size: %zu", inputs.size());
+  return GRAPH_SUCCESS;
+}
+
+graphStatus Impl::CheckAutoTuneMode(const std::map<std::string, std::string> &options) const {
+  auto iter = options.find("ge.autoTuneMode");
+  if ((iter != options.end()) && (!iter->second.empty())) {
+    const std::string reason = "Check parameter's options unsupport, The Auto Tune function has been discarded. "
+                               "Please use the AOE tool for tuning.";
+    REPORT_INPUT_ERROR("E10055", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
+    GELOGE(
+        GRAPH_FAILED,
+        "[Check][Param]Options[%s] unsupport, The Auto Tune function has been discarded. Please use the AOE tool for "
+        "tuning.",
+        iter->first.c_str());
+    return GRAPH_FAILED;
+  }
+  return SUCCESS;
+}
+
+graphStatus Impl::BuildModel(const Graph &graph, const std::map<std::string, std::string> &options,
+                             ModelBufferData &model) {
+  graphStatus ret = CheckAutoTuneMode(options);
+  if (ret != GRAPH_SUCCESS) {
+    GELOGE(ret, "[Check][option] AutoTune mode is not supported!");
+    return ret;
+  }
+
+  // 1. init GeGenerator with user optios
+  ret = Init(graph, options);
+  if (ret != GRAPH_SUCCESS) {
+    GELOGE(ret, "[Init][GeGenerator]Build ir model Init failed!");
+    return ret;
+  }
+
+  // 2. construct input
+  std::vector<GeTensor> inputs;
+  if (!omg_context_.is_dynamic_input) {  // if dynamic input , no need to creat inputs
+    ret = CreateInputsForIRBuild(graph, inputs);
+    if (ret != GRAPH_SUCCESS) {
+      GELOGE(ret, "[Create][InputsForIRBuild] failed!");
+      return ret;
+    }
+  }
+
+  // 3. build IR model
+  ret = generator_.GenerateOnlineModel(graph, inputs, model);
+  if (ret != GRAPH_SUCCESS) {
+    GELOGE(ret, "[Generate][OnlineModel] failed!");
+    return ret;
+  }
+
+  return GRAPH_SUCCESS;
+}
+
+graphStatus Impl::BuildModel(const std::vector<Graph> &graphs, const std::map<std::string, std::string> &options,
+                             ModelBufferData &model) {
+  GE_ASSERT_TRUE(graphs.size() > 1UL, "[Check][Graph] number failed. Graph vector size must greater than 1.");
+  GE_ASSERT_SUCCESS(CheckAutoTuneMode(options), "[Check][option] AutoTune mode is not supported!");
+  // 1. init GeGenerator with user optios
+  auto ret = Init(graphs[0UL], options);
+  if (ret != GRAPH_SUCCESS) {
+    GELOGE(ret, "[Init][GeGenerator]Build ir model Init failed!");
+    return ret;
+  }
+  for (size_t i = 1UL; i < graphs.size(); ++i) {
+    GE_ASSERT_SUCCESS(UpdateDataOpAttr(graphs[i]), "[Update][Graph]Data op failed!");
+  }
+  Graph graph;
+  ret = CheckAndInitForDistributeBuild(graphs, options, graph);
+  if (ret != GRAPH_SUCCESS) {
+    GELOGE(ret, "[Check][Init] DistributeBuild failed");
+    return ret;
+  }
+  // 2. construct input
+  std::vector<GeTensor> inputs;
+  if (!omg_context_.is_dynamic_input) {  // if dynamic input , no need to creat inputs
+    GE_ASSERT_SUCCESS(CreateInputsForIRBuild(graph, inputs), "[Create][Inputs] for ir build process success.");
+  }
+  // 3. build IR model
+  ret = generator_.GenerateOnlineModel(graph, inputs, model);
+  if (ret != SUCCESS) {
+    GELOGE(GRAPH_FAILED, "[Generate][OnlineModel] failed!");
+    return GRAPH_FAILED;
+  }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus Impl::InitDomiOmgContext(const std::string &input_shape, const std::string &input_format,
+                                     bool is_dynamic_input) {
+  // Clear omgcontext data first
+  omg_context_.input_dims.clear();
+  omg_context_.user_input_dims.clear();
+  omg_context_.is_dynamic_input = is_dynamic_input;
+  // the default value is ND
+  omg_context_.format = domi::DOMI_TENSOR_ND;
+  if (!input_format.empty()) {
+    std::map<std::string, domi::domiTensorFormat_t>::const_iterator iter =
+        ge::input_format_str_to_geformat.find(input_format);
+    if (iter != ge::input_format_str_to_geformat.cend()) {
+      omg_context_.format = iter->second;
+    } else {
+      GELOGE(GRAPH_PARAM_INVALID,
+             "[Check][Param:InputForamt] %s not support , expect ND/NCHW/NHWC/CHWN/NC1HWC0/NHWC1C0.",
+             input_format.c_str());
+      return GRAPH_PARAM_INVALID;
+    }
+  }
+  // Input is empty, do not process
+  if (input_shape.empty()) {
+    return GRAPH_SUCCESS;
+  }
+
+  if (!ParseInputShape(input_shape, omg_context_.input_dims, omg_context_.user_input_dims, is_dynamic_input)) {
+    GELOGE(GRAPH_PARAM_INVALID, "[Parse][InputShape:InputShape] Failed, shape: %s", input_shape.c_str());
+    return GRAPH_PARAM_INVALID;
+  }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus aclgrphBuildModel(const ge::Graph &graph, const std::map<std::string, std::string> &build_options,
+                              ModelBufferData &model) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  GELOGD("Enter aclmdlBuildModel process!");
+  Impl builder;
+  return builder.BuildModel(graph, build_options, model);
+}
+
+graphStatus aclgrphBuildModel(const ge::Graph &graph, const std::map<AscendString, AscendString> &build_options,
+                              ModelBufferData &model) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  GELOGD("Enter aclmdlBuildModel process!");
+  std::map<std::string, std::string> tmp_build_options;
+  for (auto &option : build_options) {
+    if (option.first.GetString() == nullptr || option.second.GetString() == nullptr) {
+      GELOGE(GRAPH_FAILED, "[Check][Options]AclgrphBuildInitialize option is nullptr.");
+      return GRAPH_FAILED;
+    }
+    std::string key = option.first.GetString();
+    std::string val = option.second.GetString();
+    tmp_build_options[key] = val;
+  }
+
+  Impl builder;
+  return builder.BuildModel(graph, tmp_build_options, model);
+}
+
+graphStatus aclgrphBuildModel(const std::vector<ge::Graph> &graphs,
+                              const std::map<std::string, std::string> &build_options,
+                              ModelBufferData &model) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  GELOGD("Enter aclmdlBuildModel process!");
+  Impl builder;
+  return builder.BuildModel(graphs, build_options, model);
+}
+
+graphStatus aclgrphBuildModel(const std::vector<ge::Graph> &graphs,
+                              const std::map<AscendString, AscendString> &build_options,
+                              ModelBufferData &model) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  GELOGD("Enter aclmdlBuildModel process!");
+  std::map<std::string, std::string> tmp_build_options;
+  for (auto &option : build_options) {
+    std::string key = option.first.GetString();
+    GE_ASSERT_TRUE(!key.empty());
+    std::string val = option.second.GetString();
+    GE_ASSERT_TRUE(!val.empty());
+    tmp_build_options[key] = val;
+  }
+
+  Impl builder;
+  return builder.BuildModel(graphs, tmp_build_options, model);
+}
+
+graphStatus aclgrphSaveModelImpl(const std::string &output_file, const ModelBufferData &model) {
+  ModelData model_data;
+  model_data.model_data = model.data.get();
+  model_data.model_len = model.length;
+  ModelHelper model_helper;
+  const ModelFileHeader *model_header = nullptr;
+  auto ret = model_helper.GetModelFileHead(model_data, model_header);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Get][ModelHeader] Get model header failed.");
+    return ret;
+  }
+  GE_CHECK_NOTNULL(model_header);
+  if (model_header->modeltype == ge::MODEL_TYPE_FLOW_MODEL) {
+    FlowModelOmLoader flow_model_om_loader;
+    FlowModelPtr flow_model;
+    ret = flow_model_om_loader.LoadToFlowModel(model_data, flow_model);
+    if (ret != SUCCESS) {
+      GELOGE(ret, "[Load][FlowModel] from data buffer failed.");
+      return ret;
+    }
+    FlowModelOmSaver flow_model_om_saver(flow_model);
+    GE_ASSERT_SUCCESS(FileConstantUtils::ChangeFilePath(flow_model, output_file),
+                      "[Change][Fileconstant] path failed.");
+    return flow_model_om_saver.SaveToOm(output_file);
+  } else {
+    model_helper.SetRepackSoFlag(true);
+    return model_helper.LoadModelDataAndPackSo(model_data, output_file + ".om");
+  }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus aclgrphSaveModel(const std::string &output_file, const ModelBufferData &model) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  GELOGD("Enter aclmdlSaveModel process!");
+  if (model.data.get() == nullptr || model.length == 0) {
+    GELOGE(GRAPH_PARAM_INVALID, "[Check][ModelBufferData] model is illegal");
+    return GRAPH_PARAM_INVALID;
+  }
+  return aclgrphSaveModelImpl(output_file, model);
+}
+
+graphStatus aclgrphSaveModel(const char_t *output_file, const ModelBufferData &model) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  GELOGD("Enter aclmdlSaveModel process!");
+  if (model.data.get() == nullptr || model.length == 0) {
+    GELOGE(GRAPH_PARAM_INVALID, "[Check][ModelBufferData]model is illegal");
+    return GRAPH_PARAM_INVALID;
+  }
+  if (output_file == nullptr) {
+    GELOGE(GRAPH_PARAM_INVALID, "[Check][OutputFile]file is nullptr.");
+    return GRAPH_PARAM_INVALID;
+  }
+  std::string str_output_file = output_file;
+  return aclgrphSaveModelImpl(output_file, model);
+}
+
+graphStatus aclgrphGetIRVersion(int32_t *major_version, int32_t *minor_version, int32_t *patch_version) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  GELOGD("Enter aclgrphGetIRVersion process!");
+  GE_CHECK_NOTNULL(major_version);
+  GE_CHECK_NOTNULL(minor_version);
+  GE_CHECK_NOTNULL(patch_version);
+  *major_version = IR_MAJOR_VERSION;
+  *minor_version = IR_MINOR_VERSION;
+  *patch_version = IR_PATCH_VERSION;
+  return GRAPH_SUCCESS;
+}
+
+graphStatus aclgrphDumpGraph(const ge::Graph &graph, const char_t *file, const size_t len) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  GE_CHECK_NOTNULL(file);
+
+  if (len > PATH_MAX || len != strlen(file) || strlen(file) == 0) {
+    GELOGE(GRAPH_PARAM_INVALID, "[Check][FilePath]file invalid.");
+    return GRAPH_PARAM_INVALID;
+  }
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  GE_CHECK_NOTNULL(compute_graph);
+
+  std::string full_path(file, len);
+  for (size_t i = 0; i < len; i++) {
+    if (full_path[i] == '\\') {
+      full_path.replace(i, 1, "/");
+    }
+  }
+
+  std::string suffix;
+  std::string file_path;
+  int32_t pos = full_path.rfind("/");
+  if (pos != -1) {
+    suffix = full_path.substr(pos + 1, -1);
+    file_path = full_path.substr(0, pos);
+  } else {
+    suffix = full_path;
+    file_path = "./";
+  }
+
+  if (suffix.empty()) {
+    suffix = compute_graph->GetName();
+    if (suffix.empty()) {
+      suffix = "graph";
+    }
+  }
+
+  char path[PATH_MAX] = {0};
+  if (realpath(file_path.c_str(), path) == nullptr) {
+    GELOGE(GRAPH_PARAM_INVALID, "[Check][DumpFile] path:%s is invalid.", file);
+    return GRAPH_PARAM_INVALID;
+  }
+
+  GraphUtils::DumpGEGrph(compute_graph, std::string(path), suffix);
+  GraphUtils::DumpGrphToOnnx(*compute_graph, std::string(path), suffix);
+  uint64_t i = 0;
+  for (const auto &sub_graph_func : compute_graph->GetAllSubgraphs()) {
+    auto sub_graph_func_name = suffix + std::string("_sub_graph_") + std::to_string(i++);
+    GraphUtils::DumpGEGrph(sub_graph_func, std::string(path), sub_graph_func_name);
+    GraphUtils::DumpGrphToOnnx(*sub_graph_func, std::string(path), sub_graph_func_name);
+  }
+
+  return GRAPH_SUCCESS;
+}
+
+static graphStatus BuildGraphForSigleOp(const OpDescPtr &op_desc, const std::vector<ge::GeTensor> &input_tensors,
+                                        const std::vector<ge::GeTensor> &output_tensors, Graph &graph) {
+  // call api to get graph
+  ge::GeGenerator generator;
+  std::string graph_name = ge::CurrentTimeInStr() + "_graph";
+  GeGenerator::InOutTensorRef inputs_outputs = {input_tensors, output_tensors};
+  std::vector<std::pair<std::string, std::string>> inputs_name_type;
+  GE_ASSERT_SUCCESS(generator.BuildSingleOpGraph(op_desc, inputs_outputs, graph_name, graph, inputs_name_type),
+                    "[Make][Graph] fail.");
+  return GRAPH_SUCCESS;
+}
+
+static graphStatus aclgrphGenerateForOp(const OpDescPtr &op_desc, const std::vector<TensorDesc> &inputs,
+                                        const std::vector<TensorDesc> &outputs, Graph &graph) {
+  // convert input tensordesc to getensor
+  std::vector<ge::GeTensor> input_tensors;
+  for (const auto &input : inputs) {
+    ge::GeTensorDesc tensor_desc(ge::GeShape(input.GetShape().GetDims()), input.GetFormat(), input.GetDataType());
+
+    tensor_desc.SetOriginFormat(input.GetOriginFormat());
+    tensor_desc.SetOriginShape(ge::GeShape(input.GetOriginShape().GetDims()));
+    ge::TensorUtils::SetRealDimCnt(tensor_desc, static_cast<uint32_t>(input.GetShape().GetDims().size()));
+    ge::TensorUtils::SetInputTensor(tensor_desc, true);
+    ge::TensorUtils::SetOutputTensor(tensor_desc, false);
+
+    uint8_t *const_data_buffer = nullptr;
+    size_t const_data_len = 0;
+    (void)input.GetConstData(&const_data_buffer, const_data_len);
+    if (const_data_buffer != nullptr) {
+      GELOGD("Get const data is not null, will create const input later");
+      if (!AttrUtils::SetBool(tensor_desc, ge::CONST_ATTR_NAME_INPUT, true)) {
+        GELOGE(ge::FAILED, "[Set][Attr]set attr CONST_ATTR_NAME_INPUT failed.");
+        return ge::FAILED;
+      }
+      ge::ConstGeTensorPtr const_tensor =
+          MakeShared<GeTensor>(tensor_desc, const_data_buffer, const_data_len);
+      if (const_tensor == nullptr) {
+        GELOGE(ge::FAILED, "[Malloc]make shared failed.");
+        return ge::FAILED;
+      }
+      if (!AttrUtils::SetTensor(tensor_desc, ge::ATTR_NAME_WEIGHTS, const_tensor)) {
+        GELOGE(ge::FAILED, "[Set][Attr]set attr ATTR_NAME_WEIGHTS failed.");
+        return ge::FAILED;
+      }
+    }
+
+    AscendString input_name;
+    GE_CHK_STATUS_RET(input.GetName(input_name), "Get input name failed.");
+    if (input_name.GetLength() == 0U) {
+      GE_CHK_STATUS_RET(op_desc->AddInputDesc(tensor_desc), "Add input desc failed.");
+    } else {
+      GE_CHK_STATUS_RET(op_desc->AddInputDesc(input_name.GetString(), tensor_desc), "Add input desc failed.");
+    }
+    input_tensors.emplace_back(tensor_desc);
+  }
+
+  // convert output tensordesc to getensor
+  std::vector<ge::GeTensor> output_tensors;
+  for (const auto &output : outputs) {
+    ge::GeTensorDesc tensor_desc(ge::GeShape(output.GetShape().GetDims()), output.GetFormat(), output.GetDataType());
+
+    tensor_desc.SetOriginFormat(output.GetOriginFormat());
+    tensor_desc.SetOriginShape(ge::GeShape(output.GetOriginShape().GetDims()));
+    ge::TensorUtils::SetRealDimCnt(tensor_desc, static_cast<uint32_t>(output.GetShape().GetDims().size()));
+    ge::TensorUtils::SetInputTensor(tensor_desc, false);
+    ge::TensorUtils::SetOutputTensor(tensor_desc, true);
+
+    AscendString output_name;
+    GE_CHK_STATUS_RET(output.GetName(output_name), "Get output name failed.");
+    if (output_name.GetLength() == 0U) {
+      GE_CHK_STATUS_RET(op_desc->AddOutputDesc(tensor_desc), "Add output desc failed.");
+    } else {
+      GE_CHK_STATUS_RET(op_desc->AddOutputDesc(output_name.GetString(), tensor_desc), "Add output desc failed.");
+    }
+    output_tensors.emplace_back(tensor_desc);
+  }
+  return BuildGraphForSigleOp(op_desc, input_tensors, output_tensors, graph);
+}
+
+graphStatus aclgrphGenerateForOp(const AscendString &op_type, const std::vector<TensorDesc> &inputs,
+                                 const std::vector<TensorDesc> &outputs, Graph &graph) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  GE_CHECK_NOTNULL(op_type.GetString());
+  const auto op_type_str = std::string(op_type.GetString());
+  const auto op_name = op_type_str + "_" + std::to_string(ge::GetCurrentTimestamp());
+  const auto op_desc = ge::MakeShared<ge::OpDesc>(op_name, op_type_str);
+  GE_CHECK_NOTNULL(op_desc);
+  return aclgrphGenerateForOp(op_desc, inputs, outputs, graph);
+}
+
+graphStatus aclgrphGenerateForOp(const AscendString &json_path, std::vector<Graph> &graphs) {
+  std::vector<SingleOpBuildParam> build_params;
+  if (SingleOpParser::ParseSingleOpList(json_path.GetString(), build_params) != SUCCESS) {
+    GELOGE(GRAPH_FAILED, "[Parse][Singleop] fail.");
+    return GRAPH_FAILED;
+  }
+
+  for (const auto &param : build_params) {
+    Graph graph;
+    GE_ASSERT_SUCCESS(BuildGraphForSigleOp(param.op_desc, param.inputs, param.outputs, graph));
+    graphs.emplace_back(graph);
+  }
+
+  return GRAPH_SUCCESS;
+}
+
+static std::string AttrTypeToSerialString(aclgrphAttrType attr_type) {
+  auto it = kAttrTypeToStringMap.find(attr_type);
+  if (it != kAttrTypeToStringMap.end()) {
+    return it->second;
+  } else {
+    const std::string reason = "attr_type not suppor. ";
+    REPORT_INPUT_ERROR("E10055", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
+    GELOGE(GRAPH_FAILED, "[Check][AclgrphAttrType] attr_type not support %u", attr_type);
+    return "UNDEFINED";
+  }
+}
+
+graphStatus aclgrphSetOpAttr(Graph &graph, aclgrphAttrType attr_type, const char_t *cfg_path) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  GE_CHECK_NOTNULL(compute_graph);
+  if (cfg_path == nullptr) {
+    return GRAPH_SUCCESS;
+  }
+
+  auto iter = kAttrTypeFuncMap.find(attr_type);
+  if (iter == kAttrTypeFuncMap.end()) {
+    GELOGE(GRAPH_FAILED, "[Check][AclgrphAttrType]%s is not support", AttrTypeToSerialString(attr_type).c_str());
+    return GRAPH_FAILED;
+  }
+
+  std::string path = cfg_path;
+  return iter->second(compute_graph, path);
+}
+
+}  // namespace ge
