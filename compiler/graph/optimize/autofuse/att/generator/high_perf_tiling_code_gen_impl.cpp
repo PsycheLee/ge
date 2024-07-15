@@ -17,12 +17,14 @@
 #include "high_perf_tiling_code_gen_impl.h"
 #include "args_manager.h"
 #include "solver_pass_manager.h"
+#include "log.h"
 
 namespace att {
 Status HighPerfTilingCodeGenImpl::GenTilingSolver(const ModelInfo &modelInfo) {
   ArgsManager argsManager(modelInfo);
   auto status = argsManager.Process();
   if (status != SUCCESS) {
+    ATTLOGE(status, "Args manager process failed.");
     return status;
   }
   SolverPassManager solverPassManager(argsManager);
@@ -30,6 +32,7 @@ Status HighPerfTilingCodeGenImpl::GenTilingSolver(const ModelInfo &modelInfo) {
   tilingFunc_.Print(codes.first);
   status = GenDerivedTilingCaseImplBefore(modelInfo);
   if (status != SUCCESS) {
+    ATTLOGE(status, "Generate derived tiling case impl before failed.");
     return status;
   }
   tilingFunc_.Print(codes.second);
@@ -41,6 +44,7 @@ Status HighPerfTilingCodeGenImpl::GenDerivedTilingCaseImplBefore(const ModelInfo
   ArgsManager argsManager(modelInfo);
   const auto status = argsManager.Process();
   if (status != SUCCESS) {
+    ATTLOGE(status, "Args manager process failed.");
     return status;
   }
   tilingFunc_.Print(std::string("class TilingCase") + std::to_string(argsManager.GetTilingCaseId())

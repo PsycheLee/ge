@@ -17,6 +17,7 @@
 #include "tiling_code_gen_impl.h"
 #include <set>
 #include "args_manager.h"
+#include "log.h"
 
 namespace att {
 namespace {
@@ -30,6 +31,7 @@ TilingCodeGenImpl::TilingCodeGenImpl(const std::string &tilingPath) :
 Status TilingCodeGenImpl::GenTiling(const TilingModelInfo &tilingModelInfo) {
   auto status = GenTilingData(tilingModelInfo);
   if (status != SUCCESS) {
+    ATTLOGE(status,"Generate tiling data failed.");
     return status;
   }
   tilingFunc_.Print("#include \"tiling_data.h\"");
@@ -37,16 +39,19 @@ Status TilingCodeGenImpl::GenTiling(const TilingModelInfo &tilingModelInfo) {
   tilingFunc_.Print("namespace att {");
   status = GenCommonCode();
   if (status != SUCCESS) {
+    ATTLOGE(status, "Generate common code failed.");
     return status;
   }
   for (const auto &modelInfo : tilingModelInfo) {
     status = GenTilingSolver(modelInfo);
     if (status != SUCCESS) {
+      ATTLOGE(status, "Generate solver code failed.");
       return status;
     }
   }
   status = GenEntrance(tilingModelInfo);
   if (status != SUCCESS) {
+    ATTLOGE(status, "Generate entrance code failed.");
     return status;
   }
   tilingFunc_.Print("} // namespace att");
@@ -68,6 +73,7 @@ Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tilingModelInfo) 
     ArgsManager argsManager(modelInfo);
     const auto status = argsManager.Process();
     if (status != SUCCESS) {
+      ATTLOGE(status, "Args manager process failed.");
       return status;
     }
     for (const auto &var : argsManager.GetInputVars()) {
@@ -83,6 +89,7 @@ Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tilingModelInfo) 
     ArgsManager argsManager(modelInfo);
     const auto status = argsManager.Process();
     if (status != SUCCESS) {
+      ATTLOGE(status, "Args manager process failed");
       return status;
     }
     for (const auto &var : argsManager.GetSearchableVars()) {
@@ -117,6 +124,7 @@ Status TilingCodeGenImpl::GenEntrance(const TilingModelInfo &tilingModelInfo) {
     ArgsManager argsManager(modelInfo);
     const auto status = argsManager.Process();
     if (status != SUCCESS) {
+      ATTLOGE(status, "Args manager process failed.");
       return status;
     }
     tilingFunc_.Print(std::string("    case ") + std::to_string(argsManager.GetTilingCaseId()) + std::string("u:"));

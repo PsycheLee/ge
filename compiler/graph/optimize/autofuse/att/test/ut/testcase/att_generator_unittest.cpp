@@ -16,10 +16,13 @@
 
 #include <cstdlib>
 #include <iostream>
+#include <gtest/gtest.h>
 #include "tiling_code_generator.h"
 
-using namespace att;
-int main() {
+namespace att {
+class GeneratorUT : public testing::Test {};
+
+TEST(GeneratorUT, Normal) {
   TilingModelInfo modelInfos;
   ModelInfo modelInfo;
   modelInfo.vars.emplace_back("x");
@@ -31,31 +34,30 @@ int main() {
   config.path = "./";
   config.type = TilingImplType::HIGH_PERF;
   TilingCodeGenerator generator;
-  if (generator.GenTilingCode(modelInfos, config) != SUCCESS) {
-    std::cout << "GenTilingCode failed!" << std::endl;
-    return 0;
-  }
-  std::cout << "Gen tiling code success!" << std::endl;
+  EXPECT_EQ(generator.GenTilingCode(modelInfos, config), SUCCESS);
   
-  auto ret = std::system("cp ../tiling_func_main.cpp ./");
-  if (ret != 0) {
-    std::cout << "Copy tiling_func_main.cpp failed!" << std::endl;
-    return 0;
-  }
-  std::cout << "Copy tiling_func_main.cpp success!" << std::endl;
+  auto ret = std::system("cp ../test/st/testcase/tiling_func_main.cpp ./ -f");
+  EXPECT_EQ(ret, 0);
 
   ret = std::system("g++ tiling_func_main.cpp tiling_func.cpp -o tiling_func_main");
-  if (ret != 0) {
-    std::cout << "Compile tiling_func.cpp failed!" << std::endl;
-    return 0;
-  }
-  std::cout << "Compile tiling_func.cpp success!" << std::endl;
+  EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main");
-  if (ret != 0) {
-    std::cout << "execute tiling func failed!" << std::endl;
-    return 0;
-  }
-  std::cout << "execute tiling func success!" << std::endl;
-  return 0;
+  EXPECT_EQ(ret, 0);
+}
+
+TEST(GeneratorUT, InvalidConfig) {
+  TilingModelInfo modelInfos;
+  ModelInfo modelInfo;
+  modelInfo.vars.emplace_back("x");
+  modelInfo.vars.emplace_back("y");
+  modelInfo.vars.emplace_back("z");
+  modelInfo.tilingCaseId = 1u;
+  modelInfos.emplace_back(modelInfo);
+  TilingCodeGenConfig config;
+  config.path = "./";
+  config.type = TilingImplType::MAX;
+  TilingCodeGenerator generator;
+  EXPECT_EQ(generator.GenTilingCode(modelInfos, config), FAILED);
+}
 }

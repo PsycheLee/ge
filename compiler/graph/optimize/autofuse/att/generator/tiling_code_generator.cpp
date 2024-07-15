@@ -24,9 +24,11 @@ Status TilingCodeGenerator::GenTilingCode(const TilingModelInfo &modelInfos, con
   if (config.type == TilingImplType::HIGH_PERF) {
     impl = std::make_shared<HighPerfTilingCodeGenImpl>(config.path);
   } else {
+    ATTLOGE(FAILED, "Invalid tiling impl type[%d].", static_cast<int32_t>(config.type));
     return FAILED;
   }
   if (impl == nullptr) {
+    ATTLOGE(FAILED, "New tiling code gen impl failed.");
     return FAILED;
   }
   return impl->GenTiling(modelInfos);

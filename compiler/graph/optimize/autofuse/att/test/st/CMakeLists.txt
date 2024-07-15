@@ -9,13 +9,16 @@
 
 add_definitions(-DRUN_TEST)
 
+set (CMAKE_CXX_FLAGS "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack")
+set (CMAKE_C_FLAGS   "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack")
+
 SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 
 add_executable(att_st
-        att_main.cpp
-        ${TOP_DIR}/generator/high_perf_tiling_code_gen_impl.cpp
-        ${TOP_DIR}/generator/tiling_code_gen_impl.cpp
-        ${TOP_DIR}/generator/tiling_code_generator.cpp
+        testcase/test_generator.cpp
+        # ${TOP_DIR}/generator/high_perf_tiling_code_gen_impl.cpp
+        # ${TOP_DIR}/generator/tiling_code_gen_impl.cpp
+        # ${TOP_DIR}/generator/tiling_code_generator.cpp
         )
 
 target_include_directories(att_st PRIVATE
@@ -25,7 +28,7 @@ target_include_directories(att_st PRIVATE
         )
 
 target_compile_options(att_st PRIVATE
-        -g
+        -g --coverage -fprofile-arcs -ftest-coverage
         -fPIC
         -fno-common
         -Wextra
@@ -41,4 +44,6 @@ target_link_options(att_st PRIVATE
         )
 
 target_link_libraries(att_st PRIVATE
+        GTest::gtest GTest::gtest_main -lgcov
+        att
         )
