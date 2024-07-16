@@ -56,8 +56,15 @@ HeterogeneousExchangeService::~HeterogeneousExchangeService() {
 
 Status HeterogeneousExchangeService::Initialize(int32_t device_id) {
   HeterogeneousProfiler::Instance().InitHeterogeneousPoriler();
-  GE_CHK_STATUS_RET(EnsureInitialized(device_id), "Init queue failed, device_id = %d", device_id);
-  GE_CHK_STATUS_RET(InitializeEvents(device_id), "Init event failed, device id = %d", device_id);
+  rtMemQueueSetInputPara para = {};
+  (void) rtMemQueueSet(device_id, RT_MQ_QUEUE_ENABLE_LOCAL_QUEUE, &para);
+  auto ret = rtMemQueueInit(device_id);
+  //It is normal return ACL_ERROR_RT_FEATURE_NOT_SUPPORT, in offline compile scenario,
+  // because driver so is stub, rtMemQueueInit get driver version is always 0.
+  if (ret != ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {
+    GE_CHK_STATUS_RET(EnsureInitialized(device_id), "Init queue failed, device_id = %d", device_id);
+    GE_CHK_STATUS_RET(InitializeEvents(device_id), "Init event failed, device id = %d", device_id);
+  }
   return SUCCESS;
 }
 

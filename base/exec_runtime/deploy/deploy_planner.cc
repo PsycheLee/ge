@@ -1200,13 +1200,14 @@ Status DeployPlannerBase::GetOrCreateMappingEntry(const int32_t endpoint_idx,
   auto entry_info = queue_info;
   entry_info.device_info = mapping_queue_info.device_info;
   int32_t queue_index = 0;
+  auto mapping_desc = mapping_queue_info.device_info.GetDesc();
   GE_CHK_STATUS_RET(CreateGroupQueueEntry(entry_info, queue_index, mapping_idx),
                     "Failed to create group entity.");
   if (get_from_cache) {
     endpoint_device_mapping_[mapping_key] = mapping_idx;
   }
   GELOGI("Endpoint[%d] add mapping endpoint[%d] success, mapping device = %s",
-         endpoint_idx, queue_index, mapping_queue_info.device_info.GetDesc().c_str());
+         endpoint_idx, queue_index, mapping_desc.c_str());
   return SUCCESS;
 }
 
@@ -1216,7 +1217,9 @@ Status DeployPlannerBase::PrepareDiffNodeRelation(const int32_t src_endpoint_idx
                                                   const DeployPlan::QueueInfo &queue_info,
                                                   const InputGroupAttr &input_group_attr) {
   auto deploy_location_key = queue_info.device_info.GetKey() + "_" + std::to_string(queue_info.process_id);
-  const auto &src_queue_info = deploy_plan_.queues_[src_endpoint_idx];
+  // create endpoint may cause vector of deploy_plan_.queues_ memory expansion.
+  // As a result, the referenced endpoint becomes invalid, use copy
+  const auto src_queue_info = deploy_plan_.queues_[src_endpoint_idx];
   auto src_queue_index = src_endpoint_idx;
   auto dst_queue_index = dst_endpoint_idx;
   if (src_queue_info.device_info.WithProxy()) {
@@ -1289,7 +1292,9 @@ Status DeployPlannerBase::PrepareSameNodeRelation(const int32_t src_endpoint_idx
                                                   const DeployPlan::QueueInfo &queue_info,
                                                   const InputGroupAttr &input_group_attr) {
   auto deploy_location_key = queue_info.device_info.GetKey() + "_" + std::to_string(queue_info.process_id);
-  const auto &src_queue_info = deploy_plan_.queues_[src_endpoint_idx];
+  // create endpoint may cause vector of deploy_plan_.queues_ memory expansion.
+  // As a result, the referenced endpoint becomes invalid, use copy
+  const auto src_queue_info = deploy_plan_.queues_[src_endpoint_idx];
    // Queue -> Queue
   if (CanConnectWithLocalQ(src_queue_info.device_info, queue_info.device_info)) {
     GE_CHK_STATUS_RET(PrepareQueuesRelation(src_endpoint_idx,
@@ -1454,7 +1459,9 @@ void DeployPlannerBase::AddEndpointBindings(int32_t src_index, int32_t dst_index
 Status DeployPlannerBase::BindRemoteOutputGroupToInput() {
   for (const auto &it : input_groups_) {
     const auto endpoint_index = it.first;
-    const auto &input_endpoint_info = deploy_plan_.queues_[endpoint_index];
+    // create endpoint may cause vector of deploy_plan_.queues_ memory expansion.
+    // As a result, the referenced endpoint becomes invalid, use copy
+    const auto input_endpoint_info = deploy_plan_.queues_[endpoint_index];
     const auto &group_attr = input_groups_attr_[endpoint_index];
     DeployPlan::QueueInfo group_info{};
     group_info.device_info = input_endpoint_info.device_info;
@@ -1502,7 +1509,9 @@ Status DeployPlannerBase::BindOutputToRemoteInputs() {
       const auto &model_queue_loc = grouped_peer_inputs.first;
       const auto &grouped_inputs = grouped_peer_inputs.second;
       DeployPlan::QueueInfo group_info{};
-      const auto &output_endpoint_info = deploy_plan_.queues_[endpoint_index];
+      // create endpoint may cause vector of deploy_plan_.queues_ memory expansion.
+      // As a result, the referenced endpoint becomes invalid, use copy
+      const auto output_endpoint_info = deploy_plan_.queues_[endpoint_index];
       group_info.name = output_endpoint_info.name;
       group_info.device_info = output_endpoint_info.device_info;
       group_info.model_instance_name = output_endpoint_info.model_instance_name;
