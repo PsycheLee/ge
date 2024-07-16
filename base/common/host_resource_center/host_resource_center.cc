@@ -12,11 +12,17 @@
 #include "common/plugin/ge_util.h"
 #include "graph/compute_graph.h"
 #include "common/host_resource_center/weight_manager.h"
+#include "common/host_resource_center/kernel_bin_manager.h"
 namespace ge {
 Status HostResourceCenter::Initialize() {
   auto weight_manager = MakeUnique<WeightManager>();
   GE_ASSERT_NOTNULL(weight_manager);
   resource_managers_[static_cast<size_t>(HostResourceType::kWeight)] = std::move(weight_manager);
+
+  auto kernel_bin_manager = MakeUnique<KernelBinManager>();
+  GE_ASSERT_NOTNULL(kernel_bin_manager);
+  resource_managers_[static_cast<size_t>(HostResourceType::kKernelBin)] = std::move(kernel_bin_manager);
+
   // todo tiling data
   return SUCCESS;
 }
