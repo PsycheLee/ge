@@ -23,7 +23,7 @@
 namespace att {
 class TilingCodeGenerator {
  public:
-  Status GenTilingCode(const TilingModelInfo &modelInfos, const TilingCodeGenConfig &config);
+  Status GenTilingCode(const TilingModelInfo &model_infos, const TilingCodeGenConfig &config);
 };
 } // namespace att
 #endif

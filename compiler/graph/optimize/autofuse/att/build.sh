@@ -1,0 +1,124 @@
+#!/bin/bash
+# Copyright (c) 2024 Huawei Technologies Co., Ltd.
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ======================================================================================================================
+
+set -e
+
+BASEPATH=$(cd "$(dirname $0)"; pwd)
+OUTPUT_PATH="${BASEPATH}/output"
+BUILD_RELATIVE_PATH="build"
+
+# print usage message
+usage() {
+  echo "Usage:"
+  echo "  sh run_test.sh [-h | --help] [-v | --verbose] [-j<N>] [-u | --ut] [-b | --benchmark] [-c | --cov]"
+  echo "                 [--ascend_install_path=<PATH>] [--ascend_3rd_lib_path=<PATH>]"
+  echo ""
+  echo "Options:"
+  echo "    -h, --help       Print usage"
+  echo "    -v, --verbose    Display build command"
+  echo "    -j<N>            Set the number of threads used for building Att, default 8"
+  echo "    -u, --ut         Build and execute ut"
+  echo "    -b, --benchmark  Run Benchmark test"
+  echo "    -c, --cov        Build ut with coverage tag"
+  echo "                     Please ensure that the environment has correctly installed lcov, gcov, and genhtml."
+  echo "                     and the version matched gcc/g++."
+  echo "        --ascend_install_path=<PATH>"
+  echo "                     Set ascend package install path, default /usr/local/Ascend/ascend-toolkit/latest"
+  echo "        --ascend_3rd_lib_path=<PATH>"
+  echo "                     Set ascend third_party package install path, default ./output/third_party"
+  echo ""
+}
+
+# parse and set options
+checkopts() {
+  THREAD_NUM=8
+  # Process the options
+  parsed_args=$(getopt -a -o usbcj:hv -l ut,benchmark,cov,help,verbose,ascend_install_path:,ascend_3rd_lib_path: -- "$@") || {
+    usage
+    exit 1
+  }
+
+  eval set -- "$parsed_args"
+
+  while true; do
+    case "$1" in
+      -h | --help)
+        usage
+        exit 0
+        ;;
+      -j)
+        THREAD_NUM="$2"
+        shift 2
+        ;;
+      --)
+        shift
+        break
+        ;;
+      *)
+        echo "Undefined option: $1"
+        usage
+        exit 1
+        ;;
+    esac
+  done
+}
+
+mk_dir() {
+  local create_dir="$1"  # the target to make
+  mkdir -pv "${create_dir}"
+  echo "created ${create_dir}"
+}
+
+# Att build start
+cmake_generate_make() {
+  local build_path="$1"
+  local cmake_args="$2"
+  mk_dir "${build_path}"
+  cd "${build_path}"
+  cmake ${cmake_args} ..
+  if [ 0 -ne $? ]; then
+    echo "execute command: cmake ${cmake_args} .. failed."
+    exit 1
+  fi
+}
+
+# create build path
+build_att() {
+  echo "create build directory and build Att"
+  cd "${BASEPATH}"
+
+  BUILD_PATH="${BASEPATH}/${BUILD_RELATIVE_PATH}/"
+  CMAKE_ARGS=""
+
+  echo "CMAKE_ARGS is: $CMAKE_ARGS"
+  cmake_generate_make "${BUILD_PATH}" "${CMAKE_ARGS}"
+
+  make att
+
+  if [ 0 -ne $? ]; then
+    echo "execute command: cmake && make failed."
+    return 1
+  fi
+  echo "Att build success!"
+}
+
+main() {
+  cd "${BASEPATH}"
+  checkopts "$@"
+
+  g++ -v
+  mk_dir ${OUTPUT_PATH}
+  echo "---------------- Att build start ----------------"
+  build_att || { echo "Att build failed."; exit 1; }
+  echo "---------------- Att build finished ----------------"
+  echo "---------------- Att compile finished ----------------"
+}
+
+main "$@"

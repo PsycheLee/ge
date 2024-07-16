@@ -27,18 +27,27 @@ project (Att[CXX])
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-add_definitions(-DRUN_TEST)
-
-set (CMAKE_CXX_FLAGS "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack")
-set (CMAKE_C_FLAGS   "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack")
+if(DEFINED RUN_TEST)
+    add_definitions(-DRUN_TEST)
+    set (CMAKE_CXX_FLAGS "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack")
+    set (CMAKE_C_FLAGS   "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack")
+endif()
 
 SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 
-add_library(att SHARED
-        ${TOP_DIR}/generator/high_perf_tiling_code_gen_impl.cpp
-        ${TOP_DIR}/generator/tiling_code_gen_impl.cpp
-        ${TOP_DIR}/generator/tiling_code_generator.cpp
-        )
+if(DEFINED RUN_TEST)
+  add_library(att SHARED
+      ${TOP_DIR}/generator/high_perf_tiling_code_gen_impl.cpp
+      ${TOP_DIR}/generator/tiling_code_gen_impl.cpp
+      ${TOP_DIR}/generator/tiling_code_generator.cpp
+      )
+else()
+  add_executable(att
+      ${TOP_DIR}/generator/high_perf_tiling_code_gen_impl.cpp
+      ${TOP_DIR}/generator/tiling_code_gen_impl.cpp
+      ${TOP_DIR}/generator/tiling_code_generator.cpp
+      )
+endif() 
 
 target_include_directories(att PRIVATE
         ${TOP_DIR}/base
@@ -46,6 +55,7 @@ target_include_directories(att PRIVATE
         ${TOP_DIR}/generator
         )
 
+if(DEFINED RUN_TEST)
 target_compile_options(att PRIVATE
         -g --coverage -fprofile-arcs -ftest-coverage
         -fPIC
@@ -54,6 +64,15 @@ target_compile_options(att PRIVATE
         -Wfloat-equal
         -Werror
         )
+else()
+target_compile_options(att PRIVATE
+        -fPIC
+        -fno-common
+        -Wextra
+        -Wfloat-equal
+        -Werror
+        )
+endif()
 add_compile_options(-std=c++11)
 
 target_link_options(att PRIVATE
@@ -62,9 +81,9 @@ target_link_options(att PRIVATE
         -Wl,--exclude-libs,All
         )
 
-target_link_libraries(att PRIVATE
-        # GTest::gtest -lgcov
+if(DEFINED RUN_TEST)
+    target_link_libraries(att PRIVATE
         -lgcov
         )
-
-add_subdirectory(test)
+    add_subdirectory(test)
+endif()

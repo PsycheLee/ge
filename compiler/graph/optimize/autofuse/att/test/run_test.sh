@@ -41,9 +41,7 @@ checkopts() {
   THREAD_NUM=8
   ENABLE_ATT_UT="off"
   ENABLE_ATT_ST="off"
-  ENABLE_ATT_COV="off"
   ASCEND_3RD_LIB_PATH="$BASEPATH/output/third_party"
-  CMAKE_BUILD_TYPE="Release"
 
   # Process the options
   parsed_args=$(getopt -a -o usbcj:hv -l ut,benchmark,cov,help,verbose,ascend_install_path:,ascend_3rd_lib_path: -- "$@") || {
@@ -61,10 +59,6 @@ checkopts() {
         ;;
       -s | --st)
         ENABLE_ATT_ST="on"
-        shift
-        ;;
-      -c | --cov)
-        ENABLE_ATT_COV="on"
         shift
         ;;
       -h | --help)
@@ -104,10 +98,6 @@ cmake_generate_make() {
   local cmake_args="$2"
   mk_dir "${build_path}"
   cd "${build_path}"
-  echo "jiangrun"
-  echo "${build_path}"
-  echo "${cmake_args}"
-  echo "jiangrun"
   cmake ${cmake_args} ..
   if [ 0 -ne $? ]; then
     echo "execute command: cmake ${cmake_args} .. failed."
@@ -120,18 +110,10 @@ build_att() {
   echo "create build directory and build Att llt"
   cd "${BASEPATH}"
 
-  if [[ "X$ENABLE_ATT_UT" = "Xon" || "X$ENABLE_ATT_ST" = "Xon" ]]; then
-    BUILD_RELATIVE_PATH="build_gcov"
-    CMAKE_BUILD_TYPE="GCOV"
-  fi
-
   BUILD_PATH="${BASEPATH}/${BUILD_RELATIVE_PATH}/"
-  CMAKE_ARGS="-D ENABLE_ATT_UT=${ENABLE_ATT_UT} \
-              -D ENABLE_ATT_ST=${ENABLE_ATT_ST} \
-              -D ENABLE_ATT_COV=${ENABLE_ATT_COV} \
-              -D ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH} \
-              -D CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} \
-              -D CMAKE_INSTALL_PREFIX=${OUTPUT_PATH}"
+  CMAKE_ARGS="-D ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH} \
+              -D CMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
+              -D RUN_TEST=0"
 
   echo "CMAKE_ARGS is: $CMAKE_ARGS"
   cmake_generate_make "${BUILD_PATH}" "${CMAKE_ARGS}"

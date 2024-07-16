@@ -21,132 +21,126 @@
 
 namespace att {
 namespace {
-const std::string tilingDataFileName = "tiling_data.h";
-const std::string tilingFuncFileName = "tiling_func.cpp";
+const std::string kTilingDataFileName = "tiling_data.h";
+const std::string kTilingFuncFileName = "tiling_func.cpp";
 }
 
-TilingCodeGenImpl::TilingCodeGenImpl(const std::string &tilingPath) :
-  tilingData_(tilingPath + tilingDataFileName), tilingFunc_(tilingPath + tilingFuncFileName) {}
+TilingCodeGenImpl::TilingCodeGenImpl(const std::string &tiling_path) :
+  tiling_data_(tiling_path + kTilingDataFileName), tiling_func_(tiling_path + kTilingFuncFileName) {}
 
-Status TilingCodeGenImpl::GenTiling(const TilingModelInfo &tilingModelInfo) {
-  auto status = GenTilingData(tilingModelInfo);
+Status TilingCodeGenImpl::GenTiling(const TilingModelInfo &tiling_model_info) {
+  auto status = GenTilingData(tiling_model_info);
   if (status != SUCCESS) {
     ATTLOGE(status,"Generate tiling data failed.");
     return status;
   }
-  tilingFunc_.Print("#include \"tiling_data.h\"");
-  tilingFunc_.Print("#include <memory>");
-  tilingFunc_.Print("namespace att {");
+  tiling_func_.Print("#include \"tiling_data.h\"");
+  tiling_func_.Print("#include <memory>");
+  tiling_func_.Print("namespace att {");
   status = GenCommonCode();
   if (status != SUCCESS) {
     ATTLOGE(status, "Generate common code failed.");
     return status;
   }
-  for (const auto &modelInfo : tilingModelInfo) {
-    status = GenTilingSolver(modelInfo);
+  for (const auto &model_info : tiling_model_info) {
+    status = GenTilingSolver(model_info);
     if (status != SUCCESS) {
       ATTLOGE(status, "Generate solver code failed.");
       return status;
     }
   }
-  status = GenEntrance(tilingModelInfo);
+  status = GenEntrance(tiling_model_info);
   if (status != SUCCESS) {
     ATTLOGE(status, "Generate entrance code failed.");
     return status;
   }
-  tilingFunc_.Print("} // namespace att");
+  tiling_func_.Print("} // namespace att");
   return SUCCESS;
 }
 
-Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tilingModelInfo) {
-  tilingData_.Print("#ifndef ATT_TILING_DATA_H_");
-  tilingData_.Print("#define ATT_TILING_DATA_H_");
-  tilingData_.Print("#include <stdint.h>");
-  tilingData_.Print("namespace att {");
-  tilingData_.Print("#define Status uint64_t");
-  tilingData_.Print("#define SUCCESS 0U");
-  tilingData_.Print("#define FAILED 1U");
-  tilingData_.Print("struct TilingData {");
-  std::set<std::string> tilingDataVars;
-  tilingData_.Print("// input of tilingData");
-  for (const auto &modelInfo : tilingModelInfo) {
-    ArgsManager argsManager(modelInfo);
-    const auto status = argsManager.Process();
+Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info) {
+  tiling_data_.Print("#ifndef ATT_TILING_DATA_H_");
+  tiling_data_.Print("#define ATT_TILING_DATA_H_");
+  tiling_data_.Print("#include <stdint.h>");
+  tiling_data_.Print("namespace att {");
+  tiling_data_.Print("#define Status uint64_t");
+  tiling_data_.Print("#define SUCCESS 0U");
+  tiling_data_.Print("#define FAILED 1U");
+  tiling_data_.Print("struct TilingData {");
+  std::set<std::string> tiling_data_vars;
+  for (const auto &model_info : tiling_model_info) {
+    ArgsManager args_manager(model_info);
+    const auto status = args_manager.Process();
     if (status != SUCCESS) {
       ATTLOGE(status, "Args manager process failed.");
       return status;
     }
-    for (const auto &var : argsManager.GetInputVars()) {
-      const auto iter = tilingDataVars.find(var.Str());
-      if (iter == tilingDataVars.end()) {
-        tilingData_.Print(std::string("uint32_t ") + var.Str() + ";");
-        tilingDataVars.insert(var.Str());
+    tiling_data_.Print(std::string("  // input of tilingData") +
+      std::to_string(args_manager.GetTilingCaseId()));
+    for (const auto &var : args_manager.GetInputVars()) {
+      const auto iter = tiling_data_vars.find(var.Str());
+      if (iter == tiling_data_vars.end()) {
+        tiling_data_.Print(std::string("  uint32_t ") + var.Str() + ";");
+        tiling_data_vars.insert(var.Str());
+      }
+    }
+    tiling_data_.Print(std::string("  // output of tilingData") +
+      std::to_string(args_manager.GetTilingCaseId()));
+    for (const auto &var : args_manager.GetSearchableVars()) {
+      const auto iter = tiling_data_vars.find(var.Str());
+      if (iter == tiling_data_vars.end()) {
+        tiling_data_.Print(std::string("  uint32_t ") + var.Str() + ";");
+        tiling_data_vars.insert(var.Str());
       }
     }
   }
-  tilingData_.Print("// output of tilingData");
-  for (const auto &modelInfo : tilingModelInfo) {
-    ArgsManager argsManager(modelInfo);
-    const auto status = argsManager.Process();
-    if (status != SUCCESS) {
-      ATTLOGE(status, "Args manager process failed");
-      return status;
-    }
-    for (const auto &var : argsManager.GetSearchableVars()) {
-      const auto iter = tilingDataVars.find(var.Str());
-      if (iter == tilingDataVars.end()) {
-        tilingData_.Print(std::string("uint32_t ") + var.Str() + ";");
-        tilingDataVars.insert(var.Str());
-      }
-    }
-  }
-  tilingData_.Print("};");
-  tilingData_.Print("Status GetTiling(TilingData &tilingData, uint32_t tilingCaseId);");
-  tilingData_.Print("} // namespace att");
-  tilingData_.Print("#endif");
+  tiling_data_.Print("};");
+  tiling_data_.Print("Status GetTiling(TilingData &tilingData, uint32_t tilingCaseId);");
+  tiling_data_.Print("} // namespace att");
+  tiling_data_.Print("#endif");
   return SUCCESS;
 }
 
 Status TilingCodeGenImpl::GenCommonCode() {
-  tilingFunc_.Print("class TilingCaseImpl {");
-  tilingFunc_.Print(" public:");
-  tilingFunc_.Print("  virtual Status DoTiling(TilingData &tilingData) = 0;");
-  tilingFunc_.Print("};");
-  tilingFunc_.Print("using TilingCaseImplPtr = std::shared_ptr<TilingCaseImpl>;");
+  tiling_func_.Print("class TilingCaseImpl {");
+  tiling_func_.Print(" public:");
+  tiling_func_.Print("  virtual Status DoTiling(TilingData &tilingData) = 0;");
+  tiling_func_.Print("};");
+  tiling_func_.Print("using TilingCaseImplPtr = std::shared_ptr<TilingCaseImpl>;");
   return SUCCESS;
 }
 
-Status TilingCodeGenImpl::GenEntrance(const TilingModelInfo &tilingModelInfo) {
-  tilingFunc_.Print("Status GetTiling(TilingData &tilingData, uint32_t tilingCaseId) {");
-  tilingFunc_.Print("  TilingCaseImplPtr tilingCaseImplPtr;");
-  tilingFunc_.Print("  switch(tilingCaseId) {");
-  for (const auto &modelInfo : tilingModelInfo) {
-    ArgsManager argsManager(modelInfo);
-    const auto status = argsManager.Process();
+Status TilingCodeGenImpl::GenEntrance(const TilingModelInfo &tiling_model_info) {
+  tiling_func_.Print("Status GetTiling(TilingData &tilingData, uint32_t tilingCaseId) {");
+  tiling_func_.Print("  TilingCaseImplPtr tilingCaseImplPtr;");
+  tiling_func_.Print("  switch(tilingCaseId) {");
+  for (const auto &model_info : tiling_model_info) {
+    ArgsManager args_manager(model_info);
+    const auto status = args_manager.Process();
     if (status != SUCCESS) {
       ATTLOGE(status, "Args manager process failed.");
       return status;
     }
-    tilingFunc_.Print(std::string("    case ") + std::to_string(argsManager.GetTilingCaseId()) + std::string("u:"));
-    tilingFunc_.Print("      tilingCaseImplPtr = std::make_shared<TilingCase" +
-      std::to_string(argsManager.GetTilingCaseId()) + "Impl>();");
-    tilingFunc_.Print("      break;");
+    tiling_func_.Print(std::string("    case ") + std::to_string(args_manager.GetTilingCaseId()) + std::string("u:"));
+    tiling_func_.Print("      tilingCaseImplPtr = std::make_shared<TilingCase" +
+      std::to_string(args_manager.GetTilingCaseId()) + "Impl>();");
+    tiling_func_.Print("      break;");
   }
-  tilingFunc_.Print("    default:");
-  tilingFunc_.Print("      return FAILED;");
+  tiling_func_.Print("    default:");
+  tiling_func_.Print("      return FAILED;");
 
-  tilingFunc_.Print("  }");
+  tiling_func_.Print("  }");
 
-  tilingFunc_.Print("  if (tilingCaseImplPtr == nullptr) {");
-  tilingFunc_.Print("    return FAILED;");
-  tilingFunc_.Print("  }");
-  tilingFunc_.Print("  const auto ret = tilingCaseImplPtr->DoTiling(tilingData);");
-  tilingFunc_.Print("  if (ret != SUCCESS) {");
-  tilingFunc_.Print("    return ret;");
-  tilingFunc_.Print("  }");
-  tilingFunc_.Print("  return SUCCESS;");
+  tiling_func_.Print("  if (tilingCaseImplPtr == nullptr) {");
+  tiling_func_.Print("    return FAILED;");
+  tiling_func_.Print("  }");
+  tiling_func_.Print("  const auto ret = tilingCaseImplPtr->DoTiling(tilingData);");
+  tiling_func_.Print("  if (ret != SUCCESS) {");
+  tiling_func_.Print("    return ret;");
+  tiling_func_.Print("  }");
+  tiling_func_.Print("  return SUCCESS;");
 
-  tilingFunc_.Print("}");
+  tiling_func_.Print("}");
   return SUCCESS;
 }
 } // namespace att

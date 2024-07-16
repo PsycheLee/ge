@@ -26,17 +26,17 @@
 namespace att {
 class TilingCodeGenImpl {
  public:
-  explicit TilingCodeGenImpl(const std::string &tilingPath);
-  Status GenTiling(const TilingModelInfo &tilingModelInfo);
+  explicit TilingCodeGenImpl(const std::string &tiling_path);
+  Status GenTiling(const TilingModelInfo &tiling_model_info);
 
  protected:
-  virtual Status GenTilingSolver(const ModelInfo &modelInfo) = 0;
-  CodePrinter tilingData_;
-  CodePrinter tilingFunc_;
+  virtual Status GenTilingSolver(const ModelInfo &model_info) = 0;
+  CodePrinter tiling_data_;
+  CodePrinter tiling_func_;
  private:
-  Status GenTilingData(const TilingModelInfo &tilingModelInfo);
+  Status GenTilingData(const TilingModelInfo &tiling_model_info);
   Status GenCommonCode();
-  Status GenEntrance(const TilingModelInfo &tilingModelInfo);
+  Status GenEntrance(const TilingModelInfo &tiling_model_info);
 };
 
 using TilingCodeGenImplPtr = std::shared_ptr<TilingCodeGenImpl>;

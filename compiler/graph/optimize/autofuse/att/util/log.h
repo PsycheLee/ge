@@ -20,9 +20,6 @@
 #include <stdio.h>
 #include <stdbool.h>
 #include <stdint.h>
-#if !defined (RUN_TEST)
-#include "toolchain/slog.h"
-#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -32,6 +29,7 @@ extern "C" {
 #define ATT_GET_ERROR_LOG_HEADER "[ATT][MODULE]"
 //日志模块码需与日志模块对齐
 #define ATT_MODULE_NAME 46
+#define DlogRecord(model_id, level, fmt, ...)
 
 //后续删除
 static inline uint64_t mmGetTaskId(void) {

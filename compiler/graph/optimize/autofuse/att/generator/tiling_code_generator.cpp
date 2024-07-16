@@ -18,7 +18,7 @@
 #include "high_perf_tiling_code_gen_impl.h"
 #include "log.h"
 namespace att {
-Status TilingCodeGenerator::GenTilingCode(const TilingModelInfo &modelInfos, const TilingCodeGenConfig &config) {
+Status TilingCodeGenerator::GenTilingCode(const TilingModelInfo &model_infos, const TilingCodeGenConfig &config) {
   ATTLOGI("Start to gen tiling code.");
   TilingCodeGenImplPtr impl;
   if (config.type == TilingImplType::HIGH_PERF) {
@@ -31,6 +31,19 @@ Status TilingCodeGenerator::GenTilingCode(const TilingModelInfo &modelInfos, con
     ATTLOGE(FAILED, "New tiling code gen impl failed.");
     return FAILED;
   }
-  return impl->GenTiling(modelInfos);
+  return impl->GenTiling(model_infos);
 }
 } // namespace att
+
+// just for compile task, delete after
+#if !defined (RUN_TEST)
+int32_t main(int32_t argc, char* argv[]) {
+  (void)argc;
+  (void)argv;
+  att::TilingModelInfo model_infos;
+  att::TilingCodeGenConfig config;
+  att::TilingCodeGenerator tiling_code_generator;
+  (void)tiling_code_generator.GenTilingCode(model_infos, config);
+  return 0;
+}
+#endif

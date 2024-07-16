@@ -23,13 +23,13 @@
 namespace att {
 class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
  public:
-  explicit HighPerfTilingCodeGenImpl(const std::string &tilingPath) :
-    TilingCodeGenImpl(tilingPath) {}
+  explicit HighPerfTilingCodeGenImpl(const std::string &tiling_path) :
+    TilingCodeGenImpl(tiling_path) {}
  protected:
-  Status GenTilingSolver(const ModelInfo &modelInfo) override;
+  Status GenTilingSolver(const ModelInfo &model_info) override;
  private:
-  Status GenDerivedTilingCaseImplBefore(const ModelInfo &modelInfo);
-  Status GenDerivedTilingCaseImplAfter(const ModelInfo &modelInfo);
+  Status GenDerivedTilingCaseImplBefore(const ModelInfo &model_info);
+  Status GenDerivedTilingCaseImplAfter(const ModelInfo &model_info);
 };
 }
 #endif
