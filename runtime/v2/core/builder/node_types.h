@@ -15,151 +15,158 @@
 #include "exe_graph/lowering/builtin_node_types.h"
 
 namespace gert {
-inline bool IsFeedType(const std::string &node_type) {
-  return node_type == ge::DATA_TYPE || node_type == ge::AIPP_DATA_TYPE;
+inline bool IsFeedType(const char *const node_type) {
+  return (strcmp(node_type, ge::DATA_TYPE.c_str()) == 0) || (strcmp(node_type, ge::AIPP_DATA_TYPE.c_str()) == 0);
 }
-inline bool IsConstFeedType(const std::string &node_type) {
-  return node_type == kConstData;
+inline bool IsConstFeedType(const char *const node_type) {
+  return (strcmp(node_type, kConstData) == 0);
 }
-inline bool IsInnerDataType(const std::string &node_type) {
-  return IsTypeInnerData(node_type.c_str());
+inline bool IsInnerDataType(const char *const node_type) {
+  return IsTypeInnerData(node_type);
 }
-inline bool IsInnerOutput(const std::string &node_type) {
-  return IsTypeInnerNetOutput(node_type.c_str());
+inline bool IsInnerOutput(const char *const node_type) {
+  return IsTypeInnerNetOutput(node_type);
 }
-inline bool IsOutputType(const std::string &node_type) {
-  return node_type == ge::NETOUTPUT;
+inline bool IsOutputType(const char *const node_type) {
+  return (strcmp(node_type, ge::NETOUTPUT) == 0);
 }
-inline bool IsConstType(const std::string &node_type) {
-  return node_type == ge::CONSTANT || node_type == ge::CONSTANTOP;
+inline bool IsConstType(const char *const node_type) {
+  return (strcmp(node_type, ge::CONSTANT) == 0) || (strcmp(node_type, ge::CONSTANTOP) == 0);
 }
-inline bool IsIfOrCaseType(const std::string &node_type) {
-  return (ge::kIfOpTypes.count(node_type) != 0U) || (ge::kCaseOpTypes.count(node_type) != 0U);
+inline bool IsIfOrCaseType(const char *const node_type) {
+  auto func = [&node_type](const std::string &type) { return (strcmp(node_type, type.c_str()) == 0); };
+  return std::any_of(ge::kIfOpTypes.begin(), ge::kIfOpTypes.end(), func) ||
+         std::any_of(ge::kCaseOpTypes.begin(), ge::kCaseOpTypes.end(), func);
 }
-inline bool IsWhileType(const std::string &node_type) {
-  return (ge::kWhileOpTypes.count(node_type) != 0U);
+inline bool IsWhileType(const char *const node_type) {
+  auto func = [&node_type](const std::string &type) { return (strcmp(node_type, type.c_str()) == 0); };
+  return std::any_of(ge::kWhileOpTypes.begin(), ge::kWhileOpTypes.end(), func);
 }
-inline bool IsWaitAnyone(const std::string &node_type) {
-  return node_type == "WaitAnyone";
+inline bool IsWaitAnyone(const char *const node_type) {
+  return (strcmp(node_type, "WaitAnyone") == 0);
 }
-inline bool IsInferShapeNode(const std::string &node_type) {
-  return node_type == "InferShape" || node_type == "CompatibleInferShape";
+inline bool IsInferShapeNode(const char *const node_type) {
+  return (strcmp(node_type, "InferShape") == 0) || (strcmp(node_type, "CompatibleInferShape") == 0);
 }
-inline bool IsPureInferShapeNode(const std::string &node_type) {
-  return node_type == "InferShape";
+inline bool IsPureInferShapeNode(const char *const node_type) {
+  return (strcmp(node_type, "InferShape") == 0);
 }
-inline bool IsLaunchWithHandleNode(const std::string &node_type) {
-  return (node_type == "LaunchKernelWithHandle") || (node_type == "LaunchMixKernelWithHandle");
+inline bool IsLaunchWithHandleNode(const char *const node_type) {
+  return (strcmp(node_type, "LaunchKernelWithHandle") == 0) || (strcmp(node_type, "LaunchMixKernelWithHandle") == 0);
 }
-inline bool IsLaunchWithFlagNode(const std::string &node_type) {
-  return (node_type == "LaunchKernelWithFlag") || (node_type == "LaunchMixKernelWithFlag");
+inline bool IsLaunchWithFlagNode(const char *const node_type) {
+  return (strcmp(node_type, "LaunchKernelWithFlag") == 0) || (strcmp(node_type, "LaunchMixKernelWithFlag") == 0);
 }
-inline bool IsLaunchFFTSPlusTaskNode(const std::string &node_type) {
-  return node_type == "LaunchFFTSPlusTask" || node_type == "LaunchFFTSPlusTaskNoCopy";
+inline bool IsLaunchFFTSPlusTaskNode(const char *const node_type) {
+  return (strcmp(node_type, "LaunchFFTSPlusTask") == 0) || (strcmp(node_type, "LaunchFFTSPlusTaskNoCopy") == 0);
 }
-inline bool IsFFTSUpdateAICoreArgsNode(const std::string &node_type) {
-  return node_type == "FFTSUpdateAICoreArgs";
+inline bool IsFFTSUpdateAICoreArgsNode(const char *const node_type) {
+  return (strcmp(node_type, "FFTSUpdateAICoreArgs") == 0);
 }
-inline bool IsAICoreUpdateContextNode(const std::string &node_type) {
-  return node_type == "AICoreUpdateContext";
+inline bool IsAICoreUpdateContextNode(const char *const node_type) {
+  return (strcmp(node_type, "AICoreUpdateContext") == 0);
 }
-inline bool IsAICpuUpdateContextNode(const std::string &node_type) {
-  return node_type == "AICpuUpdateContext";
+inline bool IsAICpuUpdateContextNode(const char *const node_type) {
+  return (strcmp(node_type, "AICpuUpdateContext") == 0);
 }
-inline bool IsFFTSUpdateAutoAICoreArgsNode(const std::string &node_type) {
-  return node_type == "FFTSUpdateAutoAICoreArgs";
+inline bool IsFFTSUpdateAutoAICoreArgsNode(const char *const node_type) {
+  return (strcmp(node_type, "FFTSUpdateAutoAICoreArgs") == 0);
 }
-inline bool IsStaAutoUpdateContext(const std::string &node_type) {
-  return node_type == "StaAutoUpdateContext";
+inline bool IsStaAutoUpdateContext(const char *const node_type) {
+  return (strcmp(node_type, "StaAutoUpdateContext") == 0);
 }
-inline bool IsMixL2UpdateContext(const std::string &node_type) {
-  return node_type == "MixL2UpdateContext";
+inline bool IsMixL2UpdateContext(const char *const node_type) {
+  return (strcmp(node_type, "MixL2UpdateContext") == 0);
 }
-inline bool IsUpdateContext(const std::string &node_type) {
-  return IsAICoreUpdateContextNode(node_type) ||
-         IsAICpuUpdateContextNode(node_type) ||
-         IsStaAutoUpdateContext(node_type) ||
-         IsMixL2UpdateContext(node_type);
+inline bool IsUpdateContext(const char *const node_type) {
+  return IsAICoreUpdateContextNode(node_type) || IsAICpuUpdateContextNode(node_type) ||
+         IsStaAutoUpdateContext(node_type) || IsMixL2UpdateContext(node_type);
 }
-inline bool IsAtomicLaunchNode(const std::string &node_type) {
-  return node_type == "AtomicLaunchKernelWithFlag";
+inline bool IsAtomicLaunchNode(const char *const node_type) {
+  return (strcmp(node_type, "AtomicLaunchKernelWithFlag") == 0);
 }
-inline bool IsAiCoreLaunchNode(const std::string &node_type) {
+inline bool IsAiCoreLaunchNode(const char *const node_type) {
   return IsLaunchWithHandleNode(node_type) || IsLaunchWithFlagNode(node_type) || IsAtomicLaunchNode(node_type);
 }
-inline bool IsAiCpuLaunchTfNode(const std::string &node_type) {
-  return node_type == "AicpuLaunchTfKernel";
+inline bool IsAiCpuLaunchTfNode(const char *const node_type) {
+  return (strcmp(node_type, "AicpuLaunchTfKernel") == 0);
 }
-inline bool IsAiCpuLaunchCCNode(const std::string &node_type) {
-  return node_type == "AicpuLaunchCCKernel";
+inline bool IsAiCpuLaunchCCNode(const char *const node_type) {
+  return (strcmp(node_type, "AicpuLaunchCCKernel") == 0);
 }
-inline bool IsHcomLaunchNode(const std::string &node_type) {
-  return node_type == "LaunchHcomKernel";
+inline bool IsHcomLaunchNode(const char *const node_type) {
+  return (strcmp(node_type, "LaunchHcomKernel") == 0);
 }
-inline bool IsAiCpuLaunchNode(const std::string &node_type) {
+inline bool IsAiCpuLaunchNode(const char *const node_type) {
   return IsAiCpuLaunchTfNode(node_type) || IsAiCpuLaunchCCNode(node_type);
 }
-inline bool IsHostAicpuCpuLaunchNode(const std::string &node_type) {
-  return node_type == "AicpuHostCompute";
+inline bool IsHostAicpuCpuLaunchNode(const char *const node_type) {
+  return (strcmp(node_type, "AicpuHostCompute") == 0);
 }
-inline bool IsDavinciModelExecuteNode(const std::string &node_type) {
-  return node_type == "DavinciModelExecute";
+inline bool IsDavinciModelExecuteNode(const char *const node_type) {
+  return (strcmp(node_type, "DavinciModelExecute") == 0);
 }
-inline bool IsSendEventsNode(const std::string &node_type) {
-  return node_type == "SendEvents";
+inline bool IsSendEventsNode(const char *const node_type) {
+  return (strcmp(node_type, "SendEvents") == 0);
 }
-inline bool IsExecuteOpFuncNode(const std::string &node_type) {
-  return node_type == "ExecuteOpFunc";
-}
-
-inline bool IsLaunchNode(const std::string &node_type) {
-  return IsAiCoreLaunchNode(node_type) || IsAiCpuLaunchNode(node_type) || node_type == "StarsTaskLaunchKernel" ||
-         IsLaunchFFTSPlusTaskNode(node_type) || IsHcomLaunchNode(node_type) || IsDavinciModelExecuteNode(node_type) ||
-         IsExecuteOpFuncNode(node_type);
+inline bool IsExecuteOpFuncNode(const char *const node_type) {
+  return (strcmp(node_type, "ExecuteOpFunc") == 0);
 }
 
-inline bool IsCalcSizeNode(const std::string &node_type) {
-  return node_type == "CalcTensorSizeFromShape" || node_type == "CalcTensorSizeFromStorage" ||
-         node_type == "CalcUnalignedTensorSizeFromStorage";
+inline bool IsLaunchNode(const char *const node_type) {
+  return IsAiCoreLaunchNode(node_type) || IsAiCpuLaunchNode(node_type) ||
+         (strcmp(node_type, "StarsTaskLaunchKernel") == 0) || IsLaunchFFTSPlusTaskNode(node_type) ||
+         IsHcomLaunchNode(node_type) || IsDavinciModelExecuteNode(node_type) || IsExecuteOpFuncNode(node_type);
 }
 
-inline bool IsModelOutZeroCopyEnabledAllocNode(const std::string &node_type) {
-  return node_type == "AllocMemory" || node_type == "AllocMemHbm" || node_type == "AllocMemHost";
+inline bool IsCalcSizeNode(const char *const node_type) {
+  return (strcmp(node_type, "CalcTensorSizeFromShape") == 0) || (strcmp(node_type, "CalcTensorSizeFromStorage") == 0) ||
+         (strcmp(node_type, "CalcUnalignedTensorSizeFromStorage") == 0);
 }
 
-inline bool IsAllocNode(const std::string &node_type) {
-  static std::set<std::string> kAllocKernels = {"AllocMemory", "AllocMemHbm", "AllocMemHost", "AllocBatchHbm",
-                                               "AllocateFftsMem", "AllocateBatchFftsMems"};
-  return kAllocKernels.count(node_type) > 0UL;
+inline bool IsModelOutZeroCopyEnabledAllocNode(const char *const node_type) {
+  return (strcmp(node_type, "AllocMemory") == 0) || (strcmp(node_type, "AllocMemHbm") == 0) ||
+         (strcmp(node_type, "AllocMemHost") == 0);
 }
-inline bool IsFreeNode(const std::string &node_type) {
-  static std::set<std::string> kFreeKernels = {"FreeMemory", "FreeMemHbm", "FreeBatchHbm", "FreeTensorMemory",
-                                               "FreeFftsMem", "FreeBatchFftsMems"};
-  return kFreeKernels.count(node_type) > 0UL;
+
+inline bool IsAllocNode(const char *const node_type) {
+  static std::vector<const char *> kAllocKernels = {"AllocMemory",   "AllocMemHbm",     "AllocMemHost",
+                                                    "AllocBatchHbm", "AllocateFftsMem", "AllocateBatchFftsMems"};
+  auto func = [&node_type](const char *const type) { return (strcmp(node_type, type) == 0); };
+  return std::any_of(kAllocKernels.begin(), kAllocKernels.end(), func);
 }
-inline bool IsInitNode(const std::string &node_type) {
-  return node_type == "Init";
+inline bool IsFreeNode(const char *const node_type) {
+  static std::vector<const char *> kFreeKernels = {"FreeMemory",       "FreeMemHbm",  "FreeBatchHbm",
+                                                   "FreeTensorMemory", "FreeFftsMem", "FreeBatchFftsMems"};
+  auto func = [&node_type](const char *const type) { return (strcmp(node_type, type) == 0); };
+  return std::any_of(kFreeKernels.begin(), kFreeKernels.end(), func);
 }
-inline bool IsTilingNode(const std::string &node_type) {
-  return node_type == "Tiling" || node_type == "CompatibleTiling";
+inline bool IsInitNode(const char *const node_type) {
+  return (strcmp(node_type, "Init") == 0);
 }
-inline bool IsTilingAppendWorkspace(const std::string &node_type) {
-  return node_type == "TilingAppendWorkspace";
+inline bool IsTilingNode(const char *const node_type) {
+  return (strcmp(node_type, "Tiling") == 0) || (strcmp(node_type, "CompatibleTiling") == 0);
 }
-inline bool IsSwitchNotifyNode(const std::string &node_type) {
-  return node_type == "SwitchNotify";
+inline bool IsTilingAppendWorkspace(const char *const node_type) {
+  return (strcmp(node_type, "TilingAppendWorkspace") == 0);
 }
-inline bool IsCondSwitchNotifyNode(const std::string &node_type) {
-  return node_type == "CondSwitchNotify";
+inline bool IsSwitchNotifyNode(const char *const node_type) {
+  return (strcmp(node_type, "SwitchNotify") == 0);
 }
-inline bool IsWatcherPlaceholderNode(const std::string &node_type) {
-  return node_type == "WatcherPlaceholder";
+inline bool IsCondSwitchNotifyNode(const char *const node_type) {
+  return (strcmp(node_type, "CondSwitchNotify") == 0);
 }
-inline bool IsBranchPivot(const std::string &node_type) {
-  return node_type == "BranchPivot";
+inline bool IsWatcherPlaceholderNode(const char *const node_type) {
+  return (strcmp(node_type, "WatcherPlaceholder") == 0);
 }
-inline bool IsSyncStreamNode(const std::string &node_type) {
-  return node_type == "SyncStream";
+inline bool IsBranchPivot(const char *const node_type) {
+  return (strcmp(node_type, "BranchPivot") == 0);
+}
+inline bool IsSyncStreamNode(const char *const node_type) {
+  return (strcmp(node_type, "SyncStream") == 0);
+}
+inline bool IsSubgraphCall(const char *const node_type) {
+  return (strcmp(node_type, "SubgraphCall") == 0);
 }
 }  // namespace gert
 #endif  // AIR_CXX_RUNTIME_V2_CORE_BUILDER_NODE_TYPES_H_

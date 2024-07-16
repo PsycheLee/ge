@@ -251,7 +251,7 @@ ge::FastNode *CreateConstNode(ge::ExecuteGraph *const graph, const std::string n
 bool IsCopyNodeHasOtherConsumer(const CopyNode &copy_node) {
   // with guarder
   for (const auto out_node : copy_node.copy_node->GetOutDataNodes()) {
-    if (!IsFreeNode(out_node->GetType())) {
+    if (!IsFreeNode(out_node->GetTypePtr())) {
       return true;
     }
   }

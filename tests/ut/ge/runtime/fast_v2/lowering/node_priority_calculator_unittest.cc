@@ -241,13 +241,13 @@ class NodePriorityCalculatorUT : public bg::BgTest {
     InitLaunchNodesPrioritiesIfNeed(graph);
 
     for (const auto free_node : graph->GetAllNodes()) {
-      if (!IsFreeNode(free_node->GetType())) {
+      if (!IsFreeNode(free_node->GetTypePtr())) {
         continue;
       }
       // 找到本此Free所依赖的、优先级最低的那个launch
       std::set<int64_t> all_depend_launch_node_priorities;
       for (const auto depend_node : free_node->GetAllInNodes()) {
-        if (IsLaunchNode(depend_node->GetType())) {
+        if (IsLaunchNode(depend_node->GetTypePtr())) {
           all_depend_launch_node_priorities.insert(GetPriority(depend_node));
         }
       }
@@ -263,10 +263,10 @@ class NodePriorityCalculatorUT : public bg::BgTest {
 
       for (const auto next_launch_node : iter->second) {
         for (const auto alloc_node : next_launch_node->GetAllInNodes()) {
-          if (IsAllocNode(alloc_node->GetType())) {
+          if (IsAllocNode(alloc_node->GetTypePtr())) {
             std::set<int64_t> all_use_launch_nodes_priorities;
             for (const auto use_launch_node : alloc_node->GetAllOutNodes()) {
-              if (IsLaunchNode(use_launch_node->GetType())) {
+              if (IsLaunchNode(use_launch_node->GetTypePtr())) {
                 all_use_launch_nodes_priorities.insert(GetPriority(use_launch_node));
               }
             }
@@ -287,7 +287,7 @@ class NodePriorityCalculatorUT : public bg::BgTest {
   // Free节点自底向上单独标注，优先级（数值）应该取所有祖先中的最大值
   void CheckFreeNodeLowestPriority(const ge::ExecuteGraph *const graph) {
     for (const auto free_node : graph->GetAllNodes()) {
-      if (!IsFreeNode(free_node->GetType())) {
+      if (!IsFreeNode(free_node->GetTypePtr())) {
         continue;
       }
       std::queue<ge::FastNode *> nodes;
@@ -316,13 +316,13 @@ class NodePriorityCalculatorUT : public bg::BgTest {
     InitLaunchNodesPrioritiesIfNeed(graph);
 
     for (const auto alloc_node : graph->GetAllNodes()) {
-      if (!IsAllocNode(alloc_node->GetType())) {
+      if (!IsAllocNode(alloc_node->GetTypePtr())) {
         continue;
       }
       auto alloc_priority = GetPriority(alloc_node);
       std::map<int64_t, std::vector<ge::FastNode *>> all_priorities_to_use_launch_nodes;
       for (const auto use_launch_node : alloc_node->GetAllOutNodes()) {
-        if (IsLaunchNode(use_launch_node->GetType()) ||
+        if (IsLaunchNode(use_launch_node->GetTypePtr()) ||
             !use_launch_node->GetOpDescBarePtr()->GetSubgraphInstanceNames().empty()) {
           all_priorities_to_use_launch_nodes[GetPriority(use_launch_node)].push_back(use_launch_node);
         }
@@ -376,7 +376,7 @@ class NodePriorityCalculatorUT : public bg::BgTest {
     }
     all_priorities_to_launch_nodes_ = std::make_unique<std::map<int64_t, std::vector<ge::FastNode *>>>();
     for (const auto node : graph->GetAllNodes()) {
-      if (IsLaunchNode(node->GetType()) || !node->GetOpDescBarePtr()->GetSubgraphInstanceNames().empty()) {
+      if (IsLaunchNode(node->GetTypePtr()) || !node->GetOpDescBarePtr()->GetSubgraphInstanceNames().empty()) {
         (*all_priorities_to_launch_nodes_)[GetPriority(node)].push_back(node);
       }
     }
@@ -407,7 +407,7 @@ TEST_F(NodePriorityCalculatorUT, CalcPriority_PriorityCorrect_ThreeLaunch) {
   // kernel launch nodes should have the different priorities
   std::map<int64_t, ge::FastNode *> priorities_to_launch_node;
   for (const auto node : graph->GetAllNodes()) {
-    if (IsLaunchNode(node->GetType())) {
+    if (IsLaunchNode(node->GetTypePtr())) {
       auto priority = GetPriority(node);
       ASSERT_EQ(priorities_to_launch_node.count(priority), 0)
           << "The launch node " << node->GetName() << " has the same priority with "

@@ -60,7 +60,7 @@ ge::FastNode *FindInferShapeNode(const ge::FastNode *copy_node) {
     return nullptr;
   }
 
-  if (!IsInferShapeNode(in_node->GetType())) {
+  if (!IsInferShapeNode(in_node->GetTypePtr())) {
     return nullptr;
   }
 
@@ -238,7 +238,7 @@ ge::graphStatus PrepareDeleteSizeNodes(ge::FastNode *output_data_node, ge::FastN
   if (calc_size_node == nullptr) {
     return ge::GRAPH_SUCCESS;
   }
-  if (!IsCalcSizeNode(calc_size_node->GetType())) {
+  if (!IsCalcSizeNode(calc_size_node->GetTypePtr())) {
     return ge::GRAPH_SUCCESS;
   }
   if (calc_size_node->GetOutEdgesSizeByIndex(calc_size_src_index) > 1U) {

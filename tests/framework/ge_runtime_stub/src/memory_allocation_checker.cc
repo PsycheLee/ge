@@ -87,7 +87,7 @@ MemoryAllocationChecker::MemoryAllocationChecker(ge::ExecuteGraphPtr exe_graph) 
   for (const auto &alloc_node : exe_graph_->GetAllNodes()) {
     auto &free_nodes = alloc_nodes_to_free_nodes_[alloc_node->GetName()];
     auto &normal_nodes = alloc_nodes_to_normal_nodes_[alloc_node->GetName()];
-    if (IsAllocNode(alloc_node->GetType())) {
+    if (IsAllocNode(alloc_node->GetTypePtr())) {
       for (const auto &out_node : alloc_node->GetOutDataNodes()) {
         if (bg::IsGuarderOf(alloc_node, out_node)) {
           free_nodes.insert(out_node->GetName());
@@ -95,7 +95,7 @@ MemoryAllocationChecker::MemoryAllocationChecker(ge::ExecuteGraphPtr exe_graph) 
           normal_nodes.insert(out_node->GetName());
         }
 
-        if(IsLaunchNode(out_node->GetType())) {
+        if(IsLaunchNode(out_node->GetTypePtr())) {
           launch_nodes_to_relevant_alloc_nodes_[out_node->GetName()].insert(alloc_node->GetName());
         }
       }

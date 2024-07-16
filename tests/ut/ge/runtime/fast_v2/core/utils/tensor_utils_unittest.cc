@@ -35,9 +35,13 @@ TEST_F(TensorUtilsUT, CheckShape_Ok_WithUnknownDimInShape) {
   EXPECT_EQ(TensorUtils::CheckShapeByShapeRange(shape, {min_shape, max_shape}), ge::SUCCESS);
 }
 TEST_F(TensorUtilsUT, CheckShape_Fail_WithInvalidShapeRange) {
-  Shape min_shape = {-1, 5, 6};
-  Shape max_shape = {4, 5, 4};
-  Shape shape({3, 4, 5});
+  Shape min_shape1 = {-1, 4, 5};
+  Shape max_shape1 = {4, 4, 5};
+  Shape shape1({3, 4, 5});
+  EXPECT_NE(TensorUtils::CheckShapeByShapeRange(shape1, {min_shape1, max_shape1}), ge::SUCCESS);
+  Shape min_shape = {2, 4, 5};
+  Shape max_shape = {4, 2, 5};
+  Shape shape({3, 3, 5});
   EXPECT_NE(TensorUtils::CheckShapeByShapeRange(shape, {min_shape, max_shape}), ge::SUCCESS);
 }
 TEST_F(TensorUtilsUT, CheckShape_Fail_WithDimBiggerThanMaxRange) {

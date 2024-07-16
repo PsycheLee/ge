@@ -103,7 +103,8 @@ ge::graphStatus DeleteNode(bool is_resource_alloc, ge::FastNode *const node) {
 }
 
 bool IsComputableOp(const ge::FastNode *const node) {
-  if (IsInnerDataType(node->GetType()) || (node->GetType() == ge::DATA) || (node->GetType() == ge::NETOUTPUT)) {
+  if (IsInnerDataType(node->GetTypePtr()) || (strcmp(node->GetTypePtr(), ge::DATA) == 0) ||
+      (strcmp(node->GetTypePtr(), ge::NETOUTPUT) == 0)) {
     return false;
   }
   return node->GetOpDescBarePtr()->GetSubgraphInstanceNames().empty();
@@ -132,13 +133,13 @@ ge::EdgeSrcEndpoint GetParentInputSrcEndpoint(const ge::FastNode *const node) {
 
 ge::graphStatus GetNodeInputFromInit(ge::FastNode *const node, uint32_t index, ge::FastNode *&peer_node) {
   GE_ASSERT_NOTNULL(node);
-  GE_ASSERT_TRUE((IsInnerDataType(node->GetType())) && ((index <= node->GetDataInNum())));
+  GE_ASSERT_TRUE((IsInnerDataType(node->GetTypePtr())) && ((index <= node->GetDataInNum())));
   peer_node = node;
   GE_ASSERT_NOTNULL(peer_node);
   int32_t peer_out_src_index = -1;
 
   while (!IsComputableOp(peer_node)) {
-    if (IsInnerDataType(peer_node->GetType())) {
+    if (IsInnerDataType(peer_node->GetTypePtr())) {
       const auto parent_node_src_endpoint = GetParentInputSrcEndpoint(peer_node);
       // parent_node_src_endpoint.index must be the index of one data edge
       if ((parent_node_src_endpoint.node == nullptr) && (parent_node_src_endpoint.index < 0)) {
@@ -152,7 +153,7 @@ ge::graphStatus GetNodeInputFromInit(ge::FastNode *const node, uint32_t index, g
       continue;
     }
 
-    if (!IsInitNode(peer_node->GetType())) {
+    if (!IsInitNode(peer_node->GetTypePtr())) {
       if (peer_node->GetOpDescBarePtr()->GetSubgraphInstanceNames().empty()) {
         GELOGI("Node [%s] type [%s], real peer in node [%s] type[%s].", node->GetNamePtr(), node->GetTypePtr(),
                peer_node->GetNamePtr(), peer_node->GetTypePtr());
@@ -246,7 +247,7 @@ ge::graphStatus Pruner::PruneFromNodes(const vector<ge::FastNode *> &start_nodes
     }
     changed = true;
     // 处理子图场景，子图内部，一个InnerData节点被多个引用的场景不再往Init图里面找
-    if ((IsInnerDataType(node.first->GetType())) && (IsSingleOutAndRef(node.first))) {
+    if ((IsInnerDataType(node.first->GetTypePtr())) && (IsSingleOutAndRef(node.first))) {
       GE_ASSERT_GRAPH_SUCCESS(DealWithInnerData(node.first));
     } else {
       for (const auto in_node : node.first->GetInDataNodes()) {

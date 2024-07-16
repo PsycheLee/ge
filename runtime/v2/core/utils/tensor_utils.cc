@@ -12,7 +12,33 @@
 #include "graph/types.h"
 #include "kernel/memory/block_alloc_type.h"
 #include "kernel/memory/ti_block_allocator.h"
+namespace {
+ge::Status CheckDimInRange(int64_t cur_dim, int64_t lower_bound, int64_t upper_bound) {
+  if (lower_bound < 0) {
+    GELOGE(ge::FAILED, "lower bound[%ld] is less than 0", lower_bound);
+    REPORT_INPUT_ERROR("E19025", {"reason"}, {"please check input shape range, lower bound[" +
+                                              std::to_string(lower_bound) + "] is less than 0"});
+    return ge::PARAM_INVALID;
+  }
 
+  if (lower_bound > upper_bound) {
+    GELOGE(ge::FAILED, "lower bound[%ld] is larger than upper bound[%ld]", lower_bound, upper_bound);
+    REPORT_INPUT_ERROR("E19025", {"reason"}, {"please check input shape range, lower bound[" +
+                                              std::to_string(lower_bound) + "] is larger than upper bound[" +
+                                              std::to_string(upper_bound) + "]"});
+    return ge::PARAM_INVALID;
+  }
+
+  if ((cur_dim > upper_bound) || (cur_dim < lower_bound)) {
+    GELOGE(ge::FAILED, "cur dim[%ld] is not in shape range[%ld, %ld]", cur_dim, lower_bound, upper_bound);
+    REPORT_INPUT_ERROR("E19025", {"reason"}, {"please check input shape, cur dim[" + std::to_string(cur_dim) +
+                                              "] is not in shape range[" + std::to_string(lower_bound) + ", " +
+                                              std::to_string(upper_bound) + "]"});
+    return ge::PARAM_INVALID;
+  }
+  return ge::SUCCESS;
+}
+}
 namespace gert {
 ge::Status TensorUtils::CheckShapeByShapeRange(const Shape &shape, const ShapeRange &shape_range) {
   if (shape.IsScalar() || shape_range.GetMax().IsScalar() || shape_range.GetMin().IsScalar()) {
@@ -20,11 +46,18 @@ ge::Status TensorUtils::CheckShapeByShapeRange(const Shape &shape, const ShapeRa
     return ge::SUCCESS;
   }
 
-  GE_ASSERT_TRUE((shape.GetDimNum() == shape_range.GetMax().GetDimNum()) &&
-                     (shape.GetDimNum() == shape_range.GetMin().GetDimNum()),
-                 "Shape size %zu is different from min shape size %zu or max shape size %zu", shape.GetDimNum(),
-                 shape_range.GetMin().GetDimNum(), shape_range.GetMax().GetDimNum());
-  for (size_t idx = 0UL; idx < shape.GetDimNum(); idx++) {
+  const auto shape_dim_num = shape.GetDimNum();
+  const auto shape_range_max_dim_num = shape_range.GetMax().GetDimNum();
+  const auto shape_range_min_dum_num = shape_range.GetMin().GetDimNum();
+  if ((shape_dim_num != shape_range_max_dim_num) || (shape_dim_num != shape_range_min_dum_num)) {
+    GELOGE(ge::FAILED, "Shape size %zu is different from min shape size %zu or max shape size %zu", shape_dim_num,
+           shape_range_min_dum_num, shape_range_max_dim_num);
+    const std::string reason = "Shape size " + std::to_string(shape_dim_num) + " is different from min shape size " +
+      std::to_string(shape_range_min_dum_num) + " or max shape size " + std::to_string(shape_range_max_dim_num);
+    REPORT_INPUT_ERROR("E19025", {"reason"}, {reason});
+    return ge::PARAM_INVALID;
+  }
+  for (size_t idx = 0UL; idx < shape_dim_num; idx++) {
     const auto cur_dim = shape.GetDim(idx);
     if (cur_dim == ge::UNKNOWN_DIM) {
       GELOGD("[Check][InputShape]cur shape dim idx [%zu] is -1, no need to check.", idx);
@@ -37,10 +70,7 @@ ge::Status TensorUtils::CheckShapeByShapeRange(const Shape &shape, const ShapeRa
       GELOGD("[Check][InputShape]All range does not check");
       continue;
     }
-    GE_ASSERT_TRUE(lower_bound >= 0, "Lower bound is %ld", lower_bound);
-    GE_ASSERT_TRUE(lower_bound <= upper_bound, "lower bound is %ld, upper bound is %ld", lower_bound, upper_bound);
-    GE_ASSERT_TRUE((cur_dim <= upper_bound) && (cur_dim >= lower_bound),
-                   "Cur dim is %ld, lower bound is %ld, upper bound is %ld", cur_dim, lower_bound, upper_bound);
+    GE_ASSERT_SUCCESS(CheckDimInRange(cur_dim, lower_bound, upper_bound));
   }
   return ge::SUCCESS;
 }

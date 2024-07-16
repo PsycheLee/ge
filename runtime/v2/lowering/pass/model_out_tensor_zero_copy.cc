@@ -69,11 +69,11 @@ ge::graphStatus FindAllocNodesInSubgraph(const std::pair<ge::FastNode *, int32_t
         alloc_node = peer_out_node_and_index.first;
         GE_ASSERT_NOTNULL(alloc_node);
       }
-      if (IsModelOutZeroCopyEnabledAllocNode(alloc_node->GetType())) {
+      if (IsModelOutZeroCopyEnabledAllocNode(alloc_node->GetTypePtr())) {
         inner_alloc_nodes.emplace_back(alloc_node);
         continue;
       }
-      if (IsIfOrCaseType(alloc_node->GetType())) {
+      if (IsIfOrCaseType(alloc_node->GetTypePtr())) {
         s.push(peer_out_node_and_index);
       }
     }
@@ -94,11 +94,11 @@ ge::graphStatus GetAllAllocNodes(const ge::FastNode *copy_node, std::vector<ge::
   }
 
   // 当前只对AllocMemory、AllocMemHbm、AllocMemHost在条件算子子图内的场景做了零拷贝优化
-  if (IsIfOrCaseType(alloc_node->GetType())) {
+  if (IsIfOrCaseType(alloc_node->GetTypePtr())) {
     GE_ASSERT_SUCCESS(FindAllocNodesInSubgraph(peer_out_node_and_index, alloc_nodes));
     return ge::GRAPH_SUCCESS;
   }
-  if (IsModelOutZeroCopyEnabledAllocNode(alloc_node->GetType())) {
+  if (IsModelOutZeroCopyEnabledAllocNode(alloc_node->GetTypePtr())) {
     alloc_nodes.emplace_back(alloc_node);
   }
   return ge::GRAPH_SUCCESS;

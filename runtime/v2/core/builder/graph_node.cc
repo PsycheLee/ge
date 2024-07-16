@@ -16,7 +16,7 @@
 namespace gert {
 namespace {
 bool IsZeroInDegree(const ge::FastNode *const n) {
-  const auto &op_type = n->GetType();
+  const auto op_type = n->GetTypePtr();
   return (IsInnerDataType(op_type) || IsConstType(op_type));
 }
 
@@ -195,11 +195,11 @@ ge::graphStatus ReadInSubgraphCall(const ge::FastNode *const node) {
 }  // namespace
 
 ge::graphStatus GraphNode::ReadInNodeHasSubgraph(const ge::FastNode *const node) {
-  if (IsIfOrCaseType(node->GetType())) {
+  if (IsIfOrCaseType(node->GetTypePtr())) {
     return ReadInIfOrCase(node);
-  } else if (IsWhileType(node->GetType())) {
+  } else if (IsWhileType(node->GetTypePtr())) {
     return ReadInWhile(node);
-  } else if (node->GetType() == "SubgraphCall") {
+  } else if (IsSubgraphCall(node->GetTypePtr())) {
     return ReadInSubgraphCall(node);
   }
   return ge::GRAPH_FAILED;

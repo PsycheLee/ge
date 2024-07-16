@@ -116,7 +116,7 @@ bool IsStateful(const ge::FastNode *const node) {
 //   对于控制算子的场景，应该在load方案中完成
 bool IsConnectedToNetOutput(const ge::FastNode *const node) {
   for (const auto dst_node : node->GetOutDataNodes()) {
-    if (IsOutputType(dst_node->GetType()) || IsInnerOutput(dst_node->GetType())) {
+    if (IsOutputType(dst_node->GetTypePtr()) || IsInnerOutput(dst_node->GetTypePtr())) {
       return true;
     }
   }
@@ -124,7 +124,7 @@ bool IsConnectedToNetOutput(const ge::FastNode *const node) {
 }
 
 bool IsStart(ge::FastNode *const node, size_t variant_num, ConstantExpressionMotion &cem, CeNode &ce_node) {
-  const auto node_type = node->GetType();
+  const auto node_type = node->GetTypePtr();
   if (IsConstType(node_type)) {
     ce_node = {node, CeStartNodeType::kConst};
     return true;
@@ -147,7 +147,7 @@ bool IsStart(ge::FastNode *const node, size_t variant_num, ConstantExpressionMot
 }
 
 bool IsStop(const ge::FastNode *const node) {
-  const auto node_type = node->GetType();
+  const auto node_type = node->GetTypePtr();
   return IsStateful(node) || IsOutputType(node_type) || IsInnerOutput(node_type) || IsAllocNode(node_type) ||
          IsConnectedToNetOutput(node);
 }
@@ -156,7 +156,7 @@ ge::graphStatus CollectCeAndInnerData(ConstantExpressionMotion &cem, ge::Execute
   const auto parent_node = graph->GetParentNodeBarePtr();
   GE_ASSERT_NOTNULL(parent_node);
   size_t loop_variant_range = std::numeric_limits<size_t>::max();
-  if (IsWhileType(parent_node->GetType())) {
+  if (IsWhileType(parent_node->GetTypePtr())) {
     loop_variant_range = parent_node->GetDataOutNum();
   }
   /*
@@ -211,7 +211,7 @@ ge::graphStatus CollectCeGuarders(const ge::ExecuteGraph *const graph, const CeN
         return IsCeGuarderStart(node, ce_nodes.GetAllCollectedSet(), c_node);
       },
       [](ge::FastNode *const node) {
-        return IsStateful(node) || IsOutputType(node->GetType()) || IsInnerOutput(node->GetType());
+        return IsStateful(node) || IsOutputType(node->GetTypePtr()) || IsInnerOutput(node->GetTypePtr());
       });
 }
 
@@ -226,7 +226,7 @@ ge::graphStatus CollectInputEdges(const ConstantExpressionMotion &cem, const ge:
     auto src_node = src_endpoint.node;
     GE_ASSERT_NOTNULL(src_node);
 
-    if (IsInnerDataType(src_node->GetType())) {
+    if (IsInnerDataType(src_node->GetTypePtr())) {
       in_edges.push_back({dst_endpoint, src_node, cem.GetInitOut(src_node)});
       continue;
     }
@@ -418,7 +418,7 @@ bool NeedCem(const ge::ExecuteGraph *const subgraph) {
   auto parent_node = subgraph->GetParentNodeBarePtr();
   GE_ASSERT_NOTNULL(parent_node);
 
-  auto parent_node_type = parent_node->GetType();
+  auto parent_node_type = parent_node->GetTypePtr();
   // If/Case/While的第0张图是control frame图，是固定结构的，不参与本优化
   if (IsWhileType(parent_node_type) || IsIfOrCaseType(parent_node_type)) {
     if (parent_node->GetOpDescBarePtr()->GetSubgraphInstanceName(0) == subgraph->GetName()) {
@@ -428,7 +428,7 @@ bool NeedCem(const ge::ExecuteGraph *const subgraph) {
     }
   }
 
-  while (strcmp(parent_node_type.c_str(), GetSubExeGraphTypeStr(kMainExeGraph)) != 0) {
+  while (strcmp(parent_node_type, GetSubExeGraphTypeStr(kMainExeGraph)) != 0) {
     const auto parent_graph = parent_node->GetExtendInfo()->GetOwnerGraphBarePtr();
     GE_ASSERT_NOTNULL(parent_graph);
     parent_node = parent_graph->GetParentNodeBarePtr();
@@ -436,7 +436,7 @@ bool NeedCem(const ge::ExecuteGraph *const subgraph) {
       GELOGD("The subgraph %s is not Main or subgraph of Main, skip CEM", subgraph->GetName().c_str());
       return false;  // 遍历到根图了，说明这个subgraph不是Main图的子图，对于Init和DeInit的子图，不做CEM
     }
-    parent_node_type = parent_node->GetType();
+    parent_node_type = parent_node->GetTypePtr();
   }
 
   return true;
@@ -506,13 +506,13 @@ ge::graphStatus CollectNoOpDstNodes(ConstantExpressionMotion &cem, const std::ve
   }
   // 收集dst ce nodes
   for (const auto &node : ce_nodes) {
-    if (IsConstType(node->GetType())) {
+    if (IsConstType(node->GetTypePtr())) {
       continue;
     }
     // 判断是否是no op的控制边连接的目的节点，只连接ce node的首层计算节点
     bool is_first_layer_ce_node = true;
     for (const auto &in_node : node->GetInDataNodes()) {
-      const auto &data_type = in_node->GetType();
+      const auto data_type = in_node->GetTypePtr();
       // 连接了除ce start node之外的其他节点说明不是首层节点
       if (!IsInnerDataType(data_type) && !IsConstType(data_type) &&
           (cem.GetEquivalantNodesInInit(in_node) == nullptr)) {
@@ -542,7 +542,7 @@ ge::graphStatus CollectNoOpSrcNodesFromCeNodes(std::vector<ge::FastNode *> &ce_n
   for (const auto &edge : out_edges) {
     auto node = edge.src_endpoint.node;
     GE_ASSERT_NOTNULL(node);
-    if (IsConstType(node->GetType())) {
+    if (IsConstType(node->GetTypePtr())) {
       continue;
     }
     no_op_src_nodes.emplace_back(node);
@@ -621,7 +621,7 @@ ge::graphStatus ConstantExpressionMotion::CollectNoOpSrcNodesFromInitGraph() {
 
   // 查找叶子节点
   for (const auto &node : init_graph->GetDirectNode()) {
-    if (IsInnerOutput(node->GetType())) {
+    if (IsInnerOutput(node->GetTypePtr())) {
       cached_netoutput_from_init_ = node;
       continue;
     }
@@ -635,7 +635,7 @@ ge::graphStatus ConstantExpressionMotion::CollectNoOpSrcNodesFromInitGraph() {
   auto collect_src_nodes = [this](const ge::FastEdge *const in_edge) {
     if (in_edge != nullptr) {
       auto src_node = in_edge->src;
-      if (IsConstType(src_node->GetType()) || IsConstFeedType(src_node->GetType())) {
+      if (IsConstType(src_node->GetTypePtr()) || IsConstFeedType(src_node->GetTypePtr())) {
         return;
       }
       no_op_src_nodes_.emplace_back(src_node);
@@ -745,8 +745,8 @@ ge::EdgeSrcEndpoint ConstantExpressionMotion::GetSrcFromInitGraph(ge::FastNode *
     auto src_node = parent_in_data_edge->src;
     auto src_index = parent_in_data_edge->src_output;
 
-    auto src_node_type = src_node->GetType();
-    if (strcmp(src_node_type.c_str(), GetSubExeGraphTypeStr(kInitExeGraph)) == 0) {
+    const auto src_node_type = src_node->GetTypePtr();
+    if (strcmp(src_node_type, GetSubExeGraphTypeStr(kInitExeGraph)) == 0) {
       auto netoutput = GetInitNetOutput();
       GE_ASSERT_NOTNULL(netoutput);
       auto netout_in_data_edge = netoutput->GetInDataEdgeByIndex(src_index);

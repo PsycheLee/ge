@@ -341,7 +341,7 @@ ge::graphStatus ValidateExeGraph(const std::vector<ge::FastNode *> &main_graph_n
   // check main graph can not hold ConstData
   for (const auto node : main_graph_nodes) {
     GE_ASSERT_NOTNULL(node);
-    if (IsConstFeedType(node->GetType())) {
+    if (IsConstFeedType(node->GetTypePtr())) {
       GELOGE(ge::INTERNAL_ERROR,
              "Main graph can not hold ConstData %s. Because ConstData only can held by init graph. Please check "
              "lowering logic.",
@@ -818,7 +818,7 @@ const LowerResult *ConvertComputeSubgraphToExecuteGraph(const ge::ComputeGraphPt
   for (const auto node : graph->GetDirectNodePtr()) {
     const auto op_desc = node->GetOpDescBarePtr();
     GE_ASSERT_NOTNULL(op_desc);
-    const auto &op_type = node->GetType();
+    const auto op_type = node->GetTypePtr();
     if (IsFeedType(op_type) && !op_desc->HasAttr("_ge_attr_lowering_func")) {
       (void)ge::AttrUtils::SetStr(op_desc, "_ge_attr_lowering_func", ge::kSubgraphInput);
       (void)ge::AttrUtils::SetInt(op_desc, "_inner_data_start_index", start_index);
