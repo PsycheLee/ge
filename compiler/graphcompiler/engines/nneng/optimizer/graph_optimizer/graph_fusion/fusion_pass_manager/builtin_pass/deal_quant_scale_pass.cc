@@ -54,10 +54,10 @@ Status DealQuantScalePass::Fusion(ge::ComputeGraph &graph, Mapping &mapping,
     REPORT_FE_ERROR("[GraphOpt][GraphFusion][DealQauntSqrtMode] Get quant scale failed!");
     return FAILED;
   }
-  if ((scale > 0) && ((scale < MIN_SCALE_VALUE) || (scale >= MAX_SCALE_VALUE))) {
+  if ((scale > 0) && ((scale < MIN_SCALE_VALUE) || (scale > MAX_SCALE_VALUE))) {
     do {
       scale = sqrt(scale);
-    } while ((scale < MIN_SCALE_VALUE) || (scale >= MAX_SCALE_VALUE));
+    } while ((scale < MIN_SCALE_VALUE) || (scale > MAX_SCALE_VALUE));
     if (!ge::AttrUtils::SetFloat(op_desc, ATTR_SCALE, scale)) {
       REPORT_FE_ERROR("[GraphOpt][GraphFusion][DealQauntSqrtMode] Set quant scale failed!");
       return FAILED;
