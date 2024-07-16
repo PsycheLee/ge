@@ -442,7 +442,6 @@ ge::graphStatus FuseCopyNodes(ge::FastNode *const launch_node, std::vector<CopyN
     GELOGD("no need fuse host inputs node");
     return ge::GRAPH_SUCCESS;
   }
-  ge::DumpGraph(graph, "after_remove_ctrl");
 
   auto copy_flow_launch_node = CreateCopyFlowLaunchNode(graph, copy_nodes);
   GE_ASSERT_NOTNULL(copy_flow_launch_node);
