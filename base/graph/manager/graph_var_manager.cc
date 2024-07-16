@@ -101,6 +101,9 @@ Status VarResource::GetFileConstantReuseAddr(const OpDescPtr &op_desc,
   const auto &var_addr_mgr = reuse_var->second;
   *dev_ptr = const_cast<uint8_t *>(var_addr_mgr.address);
   memory_type = var_addr_mgr.memory_type;
+  GELOGI("[IMAS]AssignVarMem Set session_%" PRIu64 " name[%s] output[%d] offset to [%" PRIu64
+         "] , reuse address of node: %s.",
+         session_id_, op_desc->GetName().c_str(), 0, var_addr_mgr.offset, var_addr_mgr.op_desc->GetName().c_str());
   return SUCCESS;
 }
 
