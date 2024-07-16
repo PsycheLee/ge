@@ -1172,6 +1172,28 @@ TEST_F(AtcCommonSTest, pb_model_input_shape_range) {
   };
 }
 
+TEST_F(AtcCommonSTest, pb_model_input_shape_with_invalid_input_op) {
+  auto om_path = PathJoin(GetRunPath().c_str(), "temp");
+  Mkdir(om_path.c_str());
+  om_path = PathJoin(om_path.c_str(), "pb_common_1");
+  std::string model_arg = "--model=st_run_data/origin_model/add.pb";
+  std::string output_arg = "--output="+om_path;
+
+  char *argv[] = {"atc",
+                  const_cast<char *>(model_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--framework=3", // FrameworkType
+                  "--input_shape=add_test_1:[-1]",
+                  "--soc_version=Ascend310",
+                  "--output_type=FP32",
+                  "--out_nodes=add_test_1:0",
+                  "--input_shape_range=add_test_1:[-1]",
+  };
+  auto ret = main_impl(sizeof(argv)/sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, -1);
+  ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
+}
+
 TEST_F(AtcCommonSTest, pb_model_input_shape_range_node_not_exist) {
   auto om_path = PathJoin(GetRunPath().c_str(), "temp");
   Mkdir(om_path.c_str());

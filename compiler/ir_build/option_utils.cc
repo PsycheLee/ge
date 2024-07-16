@@ -840,7 +840,7 @@ Status CheckCompressWeightParamValid(const std::string &enable_compress_weight,
   }
   if ((enable_compress_weight != "") && (enable_compress_weight != "true") && (enable_compress_weight != "false")) {
     ErrorManager::GetInstance().ATCReportErrMessage("E10005", {"parameter", "value"},
-                                                    {"--enable_compress_weight", enable_compress_weight});
+                                                    {"enable_compress_weight", enable_compress_weight});
     GELOGE(ge::PARAM_INVALID, "[Check][Param:enable_compress_weight]"
            "Input parameter[--enable_compress_weight]'s value:%s must be true or false.",
            enable_compress_weight.c_str());
@@ -849,7 +849,7 @@ Status CheckCompressWeightParamValid(const std::string &enable_compress_weight,
 
   if ((enable_compress_weight == "true") && (!compress_weight_conf.empty())) {
     ErrorManager::GetInstance().ATCReportErrMessage("E10047", {"parameter0", "parameter1"},
-                                                    {"--enable_compress_weight", "compress_weight_conf"});
+                                                    {"enable_compress_weight", "compress_weight_conf"});
     GELOGE(ge::PARAM_INVALID,
            "[Check][CompressWeight]enable_compress_weight and compress_weight_conf can not both exist!!");
     return ge::PARAM_INVALID;
@@ -921,7 +921,7 @@ Status CheckInsertOpConfParamValid(const std::string &insert_op_conf) {
 Status CheckDisableReuseMemoryParamValid(const std::string &disable_reuse_memory) {
   if ((disable_reuse_memory != "") && (disable_reuse_memory != "0") && (disable_reuse_memory != "1")) {
     REPORT_INPUT_ERROR("E10006", std::vector<std::string>({"parameter", "value"}),
-                       std::vector<std::string>({"--disable_reuse_memory", disable_reuse_memory}));
+                       std::vector<std::string>({"disable_reuse_memory", disable_reuse_memory}));
     GELOGE(ge::PARAM_INVALID, "[Check][DisableReuseMemory]disable_reuse_memory must be 1 or 0.");
     return ge::PARAM_INVALID;
   }
@@ -1294,8 +1294,8 @@ static Status CheckInputShapeRangeNode(const ComputeGraphPtr &compute_graph,
     }
     if (!OpTypeUtils::IsDataNode(node->GetType())) {
       REPORT_INPUT_ERROR("E10017", std::vector<std::string>({"parameter", "opname"}),
-                         std::vector<std::string>({"--input_shape_range", node_name}));
-      GELOGE(PARAM_INVALID, "[Check][InputNode]Input parameter[--input_shape_range]'s opname[%s] is not a input opname",
+                         std::vector<std::string>({"input_shape", node_name}));
+      GELOGE(PARAM_INVALID, "[Check][InputNode]Input parameter[--input_shape]'s opname[%s] is not a input opname",
              node_name.c_str());
       return PARAM_INVALID;
     }
