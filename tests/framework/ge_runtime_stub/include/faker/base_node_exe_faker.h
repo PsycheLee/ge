@@ -12,6 +12,8 @@
 #include "exe_graph/runtime/tensor.h"
 #include "exe_graph/runtime/kernel_context.h"
 #include "graph/node.h"
+#include "graph/fast_node.h"
+
 namespace gert {
 class BaseNodeExeFaker {
  public:
@@ -19,7 +21,7 @@ class BaseNodeExeFaker {
   virtual TensorPlacement GetOutPlacement() const = 0;
   virtual ge::graphStatus RunFunc(KernelContext *context) = 0;
 
-  virtual ge::graphStatus OutputCreator(const ge::Node *node, KernelContext *context) const;
+  virtual ge::graphStatus OutputCreator(const ge::FastNode *node, KernelContext *context) const;
 };
 }
 

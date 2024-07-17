@@ -51,7 +51,7 @@ UINT32 MoveToOutputImpl(gert::KernelContext *context) {
   g_kernel_trace.emplace_back(reinterpret_cast<ExtendedKernelContext *>(context)->GetKernelName());
   return kStatusSuccess;
 }
-UINT32 OutputCreator(const ge::Node *, KernelContext *context) {
+UINT32 OutputCreator(const ge::FastNode *, KernelContext *context) {
   context->GetOutput(0)->SetWithDefaultDeleter(new int64_t);
   return kStatusSuccess;
 }
@@ -179,9 +179,9 @@ class ExecutorUT : public bg::BgTestAutoCreate3StageFrame {
     auto exe_graph = BuildGraph();
     auto mld = ExeGraphModelLevelDataFaker(exe_graph.GetMainGraph()).Build();
     GertRuntimeStub stub;
-    stub.GetKernelStub().SetUp("Foo", {FooImpl, nullptr, OutputCreator, nullptr});
-    stub.GetKernelStub().SetUp("Add", {AddImpl, nullptr, OutputCreator, nullptr});
-    stub.GetKernelStub().SetUp("MoveToOutput", {MoveToOutputImpl, nullptr, OutputCreator, nullptr});
+    stub.GetKernelStub().SetUp("Foo", {FooImpl, OutputCreator, nullptr, nullptr});
+    stub.GetKernelStub().SetUp("Add", {AddImpl, OutputCreator, nullptr, nullptr});
+    stub.GetKernelStub().SetUp("MoveToOutput", {MoveToOutputImpl, OutputCreator, nullptr, nullptr});
 
     ExeGraphExecutor executor;
     ASSERT_EQ(GraphExecutorBuilder(mld.GetModelLevelData(), exe_graph.GetMainGraph(), &mld.symbols_to_value).Build(et, executor),
@@ -209,9 +209,9 @@ class ExecutorUT : public bg::BgTestAutoCreate3StageFrame {
     auto exe_graph = BuildGraph(&expect_names);
     auto mld = ExeGraphModelLevelDataFaker(exe_graph.GetMainGraph()).Build();
     GertRuntimeStub stub;
-    stub.GetKernelStub().SetUp("Foo", {FooImpl, nullptr, OutputCreator, nullptr});
-    stub.GetKernelStub().SetUp("Add", {AddImpl, nullptr, OutputCreator, nullptr});
-    stub.GetKernelStub().SetUp("MoveToOutput", {MoveToOutputImpl, nullptr, OutputCreator, nullptr});
+    stub.GetKernelStub().SetUp("Foo", {FooImpl, OutputCreator, nullptr, nullptr});
+    stub.GetKernelStub().SetUp("Add", {AddImpl, OutputCreator, nullptr, nullptr});
+    stub.GetKernelStub().SetUp("MoveToOutput", {MoveToOutputImpl, OutputCreator, nullptr, nullptr});
 
     ExeGraphExecutor executor;
     ASSERT_EQ(GraphExecutorBuilder(mld.GetModelLevelData(), exe_graph.GetMainGraph(), &mld.symbols_to_value).Build(et, executor),
@@ -322,11 +322,11 @@ class ExecutorUT : public bg::BgTestAutoCreate3StageFrame {
     ge::DumpGraph(exe_graph.GetMainGraph().get(), "TestMultipleNodeFailedThenSuccess");
     auto mld = ExeGraphModelLevelDataFaker(exe_graph.GetMainGraph()).Build();
     GertRuntimeStub stub;
-    stub.GetKernelStub().SetUp("Foo_x", {FooImpl, nullptr, OutputCreator, nullptr});
-    stub.GetKernelStub().SetUp("Foo_y", {AddSuccOrFailImpl, nullptr, OutputCreator, nullptr});
-    stub.GetKernelStub().SetUp("Foo_z", {FooImpl, nullptr, OutputCreator, nullptr});
-    stub.GetKernelStub().SetUp("Add", {AddImpl, nullptr, OutputCreator, nullptr});
-    stub.GetKernelStub().SetUp("MoveToOutput", {MoveToOutputImpl, nullptr, OutputCreator, nullptr});
+    stub.GetKernelStub().SetUp("Foo_x", {FooImpl, OutputCreator, nullptr, nullptr});
+    stub.GetKernelStub().SetUp("Foo_y", {AddSuccOrFailImpl, OutputCreator, nullptr, nullptr});
+    stub.GetKernelStub().SetUp("Foo_z", {FooImpl, OutputCreator, nullptr, nullptr});
+    stub.GetKernelStub().SetUp("Add", {AddImpl, OutputCreator, nullptr, nullptr});
+    stub.GetKernelStub().SetUp("MoveToOutput", {MoveToOutputImpl, OutputCreator, nullptr, nullptr});
 
     ExeGraphExecutor executor;
     ASSERT_EQ(GraphExecutorBuilder(mld.GetModelLevelData(), exe_graph.GetMainGraph(), &mld.symbols_to_value).Build(et, executor),
