@@ -50,6 +50,7 @@
 #include "external/ge/ge_api.h"
 #include "init_ge.h"
 #include "graph/preprocess/hccl_offline_option_builder.h"
+#include "inc/framework/common/host_resource_center/tiling_resource_manager.h"
 
 namespace ge {
 namespace {
@@ -1640,9 +1641,9 @@ TEST_F(GeIrBuildTest, RecoverIrDefinition_graph_ub) {
   model_data.om_path = "./saved_model_linux_x86_64.om";
   EXPECT_EQ(model_helper.LoadRootModel(model_data), GRAPH_SUCCESS);
   auto root_model = model_helper.GetGeRootModel();
-  EXPECT_NE(root_model, nullptr);
+  ASSERT_NE(root_model, nullptr);
   auto root_graph = root_model->GetRootGraph();
-  EXPECT_NE(root_graph, nullptr);
+  ASSERT_NE(root_graph, nullptr);
   NodePtr fused_node = nullptr;
   for (const auto &node : root_graph->GetAllNodes()){
     if (node->GetName() == "fused_op") {
@@ -1650,11 +1651,11 @@ TEST_F(GeIrBuildTest, RecoverIrDefinition_graph_ub) {
       break;
     }
   }
-  EXPECT_NE(fused_node, nullptr);
+  ASSERT_NE(fused_node, nullptr);
   ComputeGraphPtr ub_graph = nullptr;
   AttrUtils::GetGraph(fused_node->GetOpDesc(),  "_original_fusion_graph", ub_graph);
   auto conv2d = ub_graph->FindNode("conv2d");
-  EXPECT_NE(conv2d, nullptr);
+  ASSERT_NE(conv2d, nullptr);
   auto ir_inputs = conv2d->GetOpDesc()->GetIrInputs();
   auto ir_attr_names = conv2d->GetOpDesc()->GetIrAttrNames();
   const std::vector<std::string> target_ir_input = {"x", "filter", "bias", "offset_w"};
@@ -1669,6 +1670,247 @@ TEST_F(GeIrBuildTest, RecoverIrDefinition_graph_ub) {
   }
   aclgrphBuildFinalize();
   unsetenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM");
+}
+
+static Graph ConstructBinReuseGraph() {
+  DEF_GRAPH(g1) {
+    OpDescPtr data[5];
+    for (size_t i = 0U; i < 5U; ++i) {
+      data[i] =
+          OP_CFG(DATA).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT, {4, 4}).Build("data" + std::to_string(i));
+    }
+
+    OpDescPtr add[2];
+    for (size_t i = 0U; i < 2U; ++i) {
+      add[i] = OP_CFG(ADD).InCnt(2).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT, {4, 1}).Build("add" + std::to_string(i));
+      add[i]->SetOpKernelLibName("AiCoreLib");
+      add[i]->SetOpEngineName(kEngineNameAiCore);
+    }
+
+    OpDescPtr reduce[5];
+    for (size_t i = 0U; i < 5U; ++i) {
+      reduce[i] = OP_CFG(REDUCESUM)
+                      .InCnt(1)
+                      .OutCnt(1)
+                      .TensorDesc(FORMAT_ND, DT_FLOAT, {4, 1})
+                      .Build("reduce" + std::to_string(i));
+      reduce[i]->SetOpKernelLibName("AiCoreLib");
+      reduce[i]->SetOpEngineName(kEngineNameAiCore);
+    }
+
+    CHAIN(NODE(data[0])->EDGE(0, 0)->NODE(reduce[0]));
+    CHAIN(NODE(data[1])->EDGE(0, 0)->NODE(reduce[1]));
+    CHAIN(NODE(data[2])->EDGE(0, 0)->NODE(reduce[2]));
+    CHAIN(NODE(data[3])->EDGE(0, 0)->NODE(reduce[3]));
+    CHAIN(NODE(data[4])->EDGE(0, 0)->NODE(reduce[4])->EDGE(0, 2)->NODE("net_output", "NetOutput"));
+    CHAIN(NODE(reduce[0])->EDGE(0, 0)->NODE(add[0])->EDGE(0, 0)->NODE("net_output", "NetOutput"));
+    CHAIN(NODE(reduce[1])->EDGE(0, 1)->NODE(add[0]));
+    CHAIN(NODE(reduce[2])->EDGE(0, 0)->NODE(add[1])->EDGE(0, 1)->NODE("net_output", "NetOutput"));
+    CHAIN(NODE(reduce[3])->EDGE(0, 1)->NODE(add[1]));
+  };
+  auto graph = ToComputeGraph(g1);
+  std::string tiling_data = "reduce_td";
+  std::shared_ptr<optiling::utils::OpRunInfo> reduce_sum_run_info = std::make_shared<optiling::utils::OpRunInfo>();
+  reduce_sum_run_info->AddTilingData(tiling_data.data(), tiling_data.size());
+  reduce_sum_run_info->SetWorkspaces({1000});
+
+  std::string atomic_tiling_data = "reduce_atomic_td";
+  std::shared_ptr<optiling::utils::OpRunInfo> reduce_sum_atomic_run_info =
+      std::make_shared<optiling::utils::OpRunInfo>();
+  reduce_sum_atomic_run_info->AddTilingData(atomic_tiling_data.data(), atomic_tiling_data.size());
+
+  std::string add_tiling_data = "add_td";
+  std::shared_ptr<optiling::utils::OpRunInfo> add_run_info = std::make_shared<optiling::utils::OpRunInfo>();
+  add_run_info->AddTilingData(add_tiling_data.data(), add_tiling_data.size());
+
+  for (auto node : graph->GetAllNodesPtr()) {
+    if (node->GetType() == "ReduceSum") {
+      node->GetOpDescBarePtr()->SetExtAttr(ATTR_NAME_OP_RUN_INFO, reduce_sum_run_info);
+      node->GetOpDescBarePtr()->SetExtAttr(ATTR_NAME_ATOMIC_OP_RUN_INFO, reduce_sum_atomic_run_info);
+    }
+    if (node->GetType() == "Add") {
+      node->GetOpDescBarePtr()->SetExtAttr(ATTR_NAME_OP_RUN_INFO, add_run_info);
+    }
+  }
+  return GraphUtilsEx::CreateGraphFromComputeGraph(graph);
+}
+
+TEST_F(GeIrBuildTest, recover_op_runinfo_static_graph) {
+  GeRunningEnvFaker ge_env;
+  ge_env.InstallDefault();
+  auto graph = ConstructBinReuseGraph();
+  std::map<AscendString, AscendString> init_options;
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+  std::map<AscendString, AscendString> build_options;
+  ModelBufferData model_buffer_data{};
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  std::string output_file = "./saved_model_bin_reuse";
+  EXPECT_EQ(aclgrphSaveModel(output_file, model_buffer_data), SUCCESS);
+  ModelData model_data;
+  GE_MAKE_GUARD(model_guard, [&model_data]() {
+    if (model_data.model_data != nullptr) {
+      delete[] static_cast<char_t *>(model_data.model_data);
+      model_data.model_data = nullptr;
+    }
+  });
+  EXPECT_EQ(ModelParserBase::LoadFromFile("./saved_model_bin_reuse.om", 1, model_data), SUCCESS);
+  ModelHelper model_helper;
+  model_data.om_path = "./saved_model_bin_reuse.om";
+  EXPECT_EQ(model_helper.LoadRootModel(model_data), GRAPH_SUCCESS);
+  auto root_model = model_helper.GetGeRootModel();
+  ASSERT_NE(root_model, nullptr);
+  auto root_graph = root_model->GetRootGraph();
+  ASSERT_NE(root_graph, nullptr);
+  ASSERT_NE(root_model->GetHostResourceCenterPtr(), nullptr);
+  auto manager = root_model->GetHostResourceCenterPtr()->GetHostResourceMgr(HostResourceType::kTilingData);
+  const TilingResourceManager *tiling_resource_manager = dynamic_cast<const TilingResourceManager *>(manager);
+  ASSERT_NE(tiling_resource_manager, nullptr);
+  // unique size.
+  EXPECT_EQ(tiling_resource_manager->GetResourceToKeys().size(), 3U);
+
+  // check recovered attrs
+  for (auto node : root_graph->GetAllNodesPtr()) {
+    if (node->GetType() == "ReduceSum") {
+      std::shared_ptr<optiling::utils::OpRunInfo> reduce_sum_run_info;
+      std::shared_ptr<optiling::utils::OpRunInfo> reduce_sum_atomic_run_info;
+      reduce_sum_run_info = node->GetOpDescBarePtr()->TryGetExtAttr(ATTR_NAME_OP_RUN_INFO, reduce_sum_run_info);
+      reduce_sum_atomic_run_info =
+          node->GetOpDescBarePtr()->TryGetExtAttr(ATTR_NAME_ATOMIC_OP_RUN_INFO, reduce_sum_atomic_run_info);
+      ASSERT_NE(reduce_sum_run_info.get(), nullptr);
+      EXPECT_EQ(reduce_sum_run_info->GetAllTilingData().str(), "reduce_td");
+      ASSERT_NE(reduce_sum_atomic_run_info.get(), nullptr);
+      EXPECT_EQ(reduce_sum_atomic_run_info->GetAllTilingData().str(), "reduce_atomic_td");
+    }
+    if (node->GetType() == "Add") {
+      std::shared_ptr<optiling::utils::OpRunInfo> add_run_info;
+      add_run_info = node->GetOpDescBarePtr()->TryGetExtAttr(ATTR_NAME_OP_RUN_INFO, add_run_info);
+      ASSERT_NE(add_run_info.get(), nullptr);
+      EXPECT_EQ(add_run_info->GetAllTilingData().str(), "add_td");
+    }
+  }
+
+  aclgrphBuildFinalize();
+  ReInitGe();
+  system(("rm -f " + model_data.om_path).c_str());
+}
+
+static Graph ConstructDynamicBinReuseGraph() {
+  DEF_GRAPH(sub) {
+    OpDescPtr data = OP_CFG(DATA)
+                         .InCnt(1)
+                         .OutCnt(1)
+                         .TensorDesc(FORMAT_ND, DT_FLOAT, {4, 4})
+                         .Attr(ATTR_NAME_PARENT_NODE_INDEX, 0)
+                         .Attr(ATTR_NAME_INDEX, 0)
+                         .Build("sub_data");
+    OpDescPtr reduce = OP_CFG(REDUCESUM).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT, {4, 1}).Build("reduce");
+    auto sub_output = OP_CFG(ge::NETOUTPUT)
+                          .TensorDesc(FORMAT_NCHW, DT_FLOAT, {4, 1})
+                          .InCnt(1)
+                          .OutCnt(1)
+                          .Build("sub_output");
+
+    AttrUtils::SetInt(sub_output->MutableInputDesc(0), ATTR_NAME_PARENT_NODE_INDEX, 0);
+
+    reduce->SetOpKernelLibName("AiCoreLib");
+    reduce->SetOpEngineName(kEngineNameAiCore);
+    CHAIN(NODE(data)->EDGE(0, 0)->NODE(reduce)->EDGE(0, 0)->NODE(sub_output));
+  };
+
+  DEF_GRAPH(root) {
+    OpDescPtr data = OP_CFG(DATA).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT, {-1, -1}).Build("data0");
+    OpDescPtr reduce = OP_CFG(REDUCESUM).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT, {4, 4}).Build("reduce1");
+    reduce->SetOpKernelLibName("AiCoreLib");
+    reduce->SetOpEngineName(kEngineNameAiCore);
+
+    auto root_netoutput =
+        OP_CFG(ge::NETOUTPUT).TensorDesc(FORMAT_NCHW, DT_FLOAT, {-1, -1}).InCnt(2).OutCnt(1).Build("root_netoutput");
+    root_netoutput->SetSrcName({"known_op", "reduce1"});
+    root_netoutput->SetSrcIndex({0, 1});
+    auto known_op =
+        OP_CFG(ge::PARTITIONEDCALL).TensorDesc(FORMAT_NCHW, DT_FLOAT, {4, 4}).InCnt(1).OutCnt(1).Build("known_op");
+
+    CHAIN(NODE(data)->NODE(known_op)->EDGE(0, 0)->NODE(root_netoutput));
+    CHAIN(NODE(data)->NODE(reduce)->EDGE(0, 1)->NODE(root_netoutput));
+  };
+
+  auto graph = ToGeGraph(root);
+  auto root_graph = ge::GraphUtilsEx::GetComputeGraph(graph);
+  root_graph->SetGraphUnknownFlag(true);
+
+  auto sub_graph1 = ToGeGraph(sub);
+  auto compute_graph1 = ge::GraphUtilsEx::GetComputeGraph(sub_graph1);
+  compute_graph1->SetGraphUnknownFlag(false);
+  auto net_output = compute_graph1->FindNode("sub_output");
+  net_output->GetOpDesc()->SetSrcName({"reduce"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+
+  auto known_node = root_graph->FindNode("known_op");
+  known_node->GetOpDesc()->RegisterSubgraphIrName("f", SubgraphType::kStatic);
+
+  size_t index = known_node->GetOpDesc()->GetSubgraphInstanceNames().size();
+  known_node->GetOpDesc()->AddSubgraphName(compute_graph1->GetName());
+  known_node->GetOpDesc()->SetSubgraphInstanceName(index, compute_graph1->GetName());
+  compute_graph1->SetParentNode(known_node);
+  compute_graph1->SetParentGraph(root_graph);
+  root_graph->AddSubgraph(compute_graph1->GetName(), compute_graph1);
+
+  std::string tiling_data = "reduce_td";
+  std::shared_ptr<optiling::utils::OpRunInfo> reduce_sum_run_info = std::make_shared<optiling::utils::OpRunInfo>();
+  reduce_sum_run_info->AddTilingData(tiling_data.data(), tiling_data.size());
+  reduce_sum_run_info->SetWorkspaces({1000});
+
+  std::string atomic_tiling_data = "reduce_atomic_td";
+  std::shared_ptr<optiling::utils::OpRunInfo> reduce_sum_atomic_run_info =
+      std::make_shared<optiling::utils::OpRunInfo>();
+  reduce_sum_atomic_run_info->AddTilingData(atomic_tiling_data.data(), atomic_tiling_data.size());
+
+  for (auto node : root_graph->GetAllNodesPtr()) {
+    if (node->GetType() == "ReduceSum") {
+      node->GetOpDescBarePtr()->SetExtAttr(ATTR_NAME_OP_RUN_INFO, reduce_sum_run_info);
+      node->GetOpDescBarePtr()->SetExtAttr(ATTR_NAME_ATOMIC_OP_RUN_INFO, reduce_sum_atomic_run_info);
+    }
+  }
+  return graph;
+}
+
+TEST_F(GeIrBuildTest, recover_op_runinfo_dyn_graph) {
+  GeRunningEnvFaker ge_env;
+  ge_env.InstallDefault();
+  auto graph = ConstructDynamicBinReuseGraph();
+  std::map<AscendString, AscendString> init_options;
+
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+  std::map<AscendString, AscendString> build_options;
+  ModelBufferData model_buffer_data{};
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+  std::string output_file = "./saved_dyn_model_bin_reuse";
+  EXPECT_EQ(aclgrphSaveModel(output_file, model_buffer_data), SUCCESS);
+  ModelData model_data;
+  GE_MAKE_GUARD(model_guard, [&model_data]() {
+    if (model_data.model_data != nullptr) {
+      delete[] static_cast<char_t *>(model_data.model_data);
+      model_data.model_data = nullptr;
+    }
+  });
+  EXPECT_EQ(ModelParserBase::LoadFromFile("./saved_dyn_model_bin_reuse_linux_x86_64.om", 1, model_data), SUCCESS);
+  ModelHelper model_helper;
+  model_data.om_path = "./saved_dyn_model_bin_reuse_linux_x86_64.om";
+  EXPECT_EQ(model_helper.LoadRootModel(model_data), GRAPH_SUCCESS);
+  auto root_model = model_helper.GetGeRootModel();
+  ASSERT_NE(root_model, nullptr);
+  auto root_graph = root_model->GetRootGraph();
+  ASSERT_NE(root_graph, nullptr);
+  EXPECT_NE(root_model->GetHostResourceCenterPtr(), nullptr);
+  auto manager = root_model->GetHostResourceCenterPtr()->GetHostResourceMgr(HostResourceType::kTilingData);
+  const TilingResourceManager *tiling_resource_manager = dynamic_cast<const TilingResourceManager *>(manager);
+  ASSERT_NE(tiling_resource_manager, nullptr);
+  // unique size.
+  EXPECT_EQ(tiling_resource_manager->GetResourceToKeys().size(), 2U);
+
+  aclgrphBuildFinalize();
+  ReInitGe();
+  system(("rm -f " + model_data.om_path).c_str());
 }
 
 TEST_F(GeIrBuildTest, aclgrphGenerateForOp_singleop_test) {

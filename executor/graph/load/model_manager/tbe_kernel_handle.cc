@@ -64,6 +64,14 @@ bool IsAllKernelTask(const OpDescPtr &op_desc) {
          op_desc->HasAttr(kMixAllKernel);
 }
 
+bool IsNeedAtomicCleanTask(const OpDescPtr &op_desc) {
+  bool need_gentask_atomic = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_NEED_GENTASK_ATOMIC, need_gentask_atomic);
+  bool is_soft_sync = false;
+  (void)AttrUtils::GetBool(op_desc, ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, is_soft_sync);
+  return need_gentask_atomic || is_soft_sync;
+}
+
 std::string GetKernelName(const OpDesc &op_desc, const std::string &prefix) {
   std::string kernel_name;
   // mix

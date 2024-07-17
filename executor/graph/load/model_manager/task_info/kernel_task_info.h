@@ -125,8 +125,6 @@ class KernelTaskInfo : public TaskInfo {
            is_separately_clean_task_;
   }
 
-  bool IsSeparatelyCleanTask(const std::string &kernel_name) const;
-  bool IsWspAddrFolded(const OpDescPtr &op_desc) const;
   int64_t ParseOpIndex(const domi::TaskDef &task_def) const override;
 
   std::map<uint64_t, uint64_t> GetCustToRelevantOffset() const override {

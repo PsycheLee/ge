@@ -177,7 +177,7 @@ struct FixedFeatureMemory {
   bool all_feature_memory_init_flag_ = false;
   std::vector<FeatureMemoryPtr> all_feature_memory_;
   std::map<rtMemType_t, FixedFeatureMemory> fixed_feature_mems_;
-  HostResourceCenterPtr host_resource_center_ = nullptr;
+  HostResourceCenterPtr host_resource_center_ = ge::MakeShared<HostResourceCenter>();;
 };
 using GeRootModelPtr = std::shared_ptr<ge::GeRootModel>;
 }  // namespace ge
