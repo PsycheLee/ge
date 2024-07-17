@@ -424,19 +424,17 @@ vector<int64_t> StrideHoistingPass::GetConvAttrs(ge::NodePtr node) const {
   ge::OpDescPtr op_desc = node->GetOpDesc();
   ge::Format format = static_cast<ge::Format>(ge::GetPrimaryFormat(op_desc->GetInputDesc(0).GetFormat()));
   vector<size_t> h_w_dim;
-  FE_CHECK(GetHWDim(format, h_w_dim) != SUCCESS,
-           REPORT_FE_ERROR("[GraphOpt][StrideHoist][GetConvAttr] Get H and W dim failed"),
+  FE_CHECK(GetHWDim(format, h_w_dim) != SUCCESS, FE_LOGW("[GraphOpt][StrideHoist][GetConvAttr] Get H and W dim failed"),
            return result);
-  FE_CHECK(h_w_dim.size() != HW_DIM_SIZE,
-           REPORT_FE_ERROR("[GraphOpt][StrideHoist][GetConvAttr] Get H and W dim failed"), return result);
+  FE_CHECK(h_w_dim.size() != HW_DIM_SIZE, FE_LOGW("[GraphOpt][StrideHoist][GetConvAttr] Get H and W dim failed"),
+           return result);
   size_t h_dim = h_w_dim[0];
   size_t w_dim = h_w_dim[1];
   ge::GeTensorDesc filter = op_desc->GetInputDesc(1);
   ge::Format filter_format = static_cast<ge::Format>(ge::GetPrimaryFormat(filter.GetFormat()));
   vector<size_t> filter_h_w_dim;
   FE_CHECK(GetHWDim(filter_format, filter_h_w_dim) != SUCCESS,
-           REPORT_FE_ERROR("[GraphOpt][StrideHoist][GetConvAttr] Fail to get H and W dim."),
-           return result);
+           FE_LOGW("[GraphOpt][StrideHoist][GetConvAttr] Fail to get H and W dim."), return result);
   FE_CHECK(filter_h_w_dim.size() != 2, REPORT_FE_ERROR("[GraphOpt][StrideHoist][GetConvAttr] Get H and W dim failed"),
            return result);
   size_t filter_h_dim = filter_h_w_dim[0];
@@ -467,8 +465,8 @@ vector<int64_t> StrideHoistingPass::GetConvAttrs(ge::NodePtr node) const {
     FE_LOGW("Cannot get dilation of node %s", node->GetName().c_str());
     return result;
   }
-  FE_CHECK(h_dim >= pad.size(), REPORT_FE_ERROR("[GraphOpt][StrideHoist][GetConvAttr]H dim over size."), return result);
-  FE_CHECK(w_dim >= pad.size(), REPORT_FE_ERROR("[GraphOpt][StrideHoist][GetConvAttr]W dim over size."), return result);
+  FE_CHECK(h_dim >= pad.size(), FE_LOGW("[GraphOpt][StrideHoist][GetConvAttr]H dim over size."), return result);
+  FE_CHECK(w_dim >= pad.size(), FE_LOGW("[GraphOpt][StrideHoist][GetConvAttr]W dim over size."), return result);
   result = {filter_shape.GetDim(filter_h_dim),
             filter_shape.GetDim(filter_w_dim),
             stride[h_dim],
