@@ -10,6 +10,7 @@
 #ifndef GE_GRAPH_PASSES_HOSTCPU_ENGINE_UPDATE_PASS_H_
 #define GE_GRAPH_PASSES_HOSTCPU_ENGINE_UPDATE_PASS_H_
 
+#include <unordered_map>
 #include "inc/graph_pass.h"
 #include "graph/partition/engine_place.h"
 
@@ -21,8 +22,10 @@ public:
              NodeEngineMap &node_composite_engine_map) override;
 
 private:
-  bool IsExecOnHost(const NodePtr &node) const ;
-  bool CheckInputForHostExec(const NodePtr &node, const size_t idx) const;
+  void ClearNodeMapSource();
+  bool IsExecOnHost(const NodePtr &node);
+  NodePtr GetParentNode(const NodePtr &node);
+  bool CheckInputForHostExec(const NodePtr &node, const size_t idx);
 
   bool CheckAndMarkHostExec(const NodePtr &node, NodeEngineMap &node_atomic_engine_map,
                             NodeEngineMap &node_composite_engine_map);
@@ -35,6 +38,8 @@ private:
                              NodeEngineMap &node_composite_engine_map, bool is_partition_call = false);
 
   std::set<NodePtr> host_exe_ops_;
+  std::unordered_map<NodePtr, NodePtr> node_to_parent_node_;
+  std::unordered_map<NodePtr, bool> is_node_execute_on_host_;
 };
 }  // namespace ge
 #endif  // GE_GRAPH_PASSES_HOSTCPU_ENGINE_UPDATE_PASS_H_
