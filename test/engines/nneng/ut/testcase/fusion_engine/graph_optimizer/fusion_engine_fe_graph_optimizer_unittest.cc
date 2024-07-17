@@ -2489,33 +2489,6 @@ TEST_F(UTEST_fusion_engine_fe_graph_optimizer, alloc_resouce_test2)
   EXPECT_EQ(bn_node->GetOpDesc()->HasAttr(ATTR_NAME_DISABLE_MIX_VECTOR_CORE), true);
 }
 
-TEST_F(UTEST_fusion_engine_fe_graph_optimizer, dfx_buffer_size_test)
-{
-  auto fe_graph_optimizer_ptr = std::make_shared<FEGraphOptimizer>(ops_kernel_info_store_ptr_, AI_CORE_NAME);
-  auto graph = std::make_shared<ComputeGraph>("test");
-  CreateTwoOpDescGraph(graph);
-  ge::NodePtr bn_node = graph->FindNode("batchnormal");
-  ge::NodePtr relu = graph->FindNode("relu");
-  graph->SetGraphUnknownFlag(true);
-  graph->SetParentNode(bn_node);
-  int64_t buffer_size = 2345;
-  ge::AttrUtils::SetInt(bn_node->GetOpDesc(), kOpDfxBufferSize, buffer_size);
-  // dynamic dont proc
-  fe_graph_optimizer_ptr->ProcDfxBufferSize(*graph);
-  auto new_workspaces = bn_node->GetOpDesc()->GetWorkspaceBytes();
-  EXPECT_EQ(new_workspaces.size(), 0);
-  // no workspace
-  graph->SetGraphUnknownFlag(false);
-  fe_graph_optimizer_ptr->ProcDfxBufferSize(*graph);
-  EXPECT_EQ(new_workspaces.size(), 0);
-
-  //
-  bn_node->GetOpDesc()->SetWorkspaceBytes({1111, 2222});
-  fe_graph_optimizer_ptr->ProcDfxBufferSize(*graph);
-  new_workspaces = bn_node->GetOpDesc()->GetWorkspaceBytes();
-  EXPECT_EQ(new_workspaces[0], 3456);
-}
-
 TEST_F(UTEST_fusion_engine_fe_graph_optimizer, optimize_fused_graph_after_graph_slice_success)
 {
   auto graph = std::make_shared<ComputeGraph>("test");

@@ -47,11 +47,13 @@
 #include "register/op_ext_calc_param_registry.h"
 #include "common/sgt_slice_type.h"
 #include "common/ffts_plus_type.h"
-
+#include "register/op_impl_space_registry.h"
 #include "graph/model_serialize.h"
 #include "graph/ge_attr_value.h"
 #include "graph/detail/model_serialize_imp.h"
-
+#include "register/op_ct_impl_registry.h"
+#include "register/op_impl_space_registry.h"
+#include "register/op_impl_registry_base.h"
 #define protected public
 #define private public
 #include "common/fe_log.h"
@@ -65,7 +67,8 @@
 #include "ops_kernel_builder/task_builder/task_builder.h"
 #include "param_calculate/tensorsize_calculator.h"
 #include "graph_optimizer/stream_graph_optimizer/l2_optimizer/l2_optimizer.h"
-
+#include "register/op_impl_registry_holder_manager.h"
+#include "register/op_ext_gentask_registry.h"
 #include "common/fe_inner_attr_define.h"
 #include "common/platform_utils.h"
 #include "ge/ge_api_types.h"
@@ -170,6 +173,17 @@ ge::Status tilingSinkFail(const ge::Node &node) {
   return ge::FAILED;
 }
 
+ge::graphStatus CalcParamKernelFunc(gert::ExeResGenerationContext *context) {
+  context->SetWorkspaceBytes({22});
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus GenTaskKernelFunc(const gert::ExeResGenerationContext *context,
+                                  std::vector<std::vector<uint8_t>> &tasks) {
+  const_cast<gert::ExeResGenerationContext *>(context)->SetWorkspaceBytes({33, 44});
+  return ge::GRAPH_SUCCESS;
+}
+
 class STEST_TaskBuilder: public testing::Test {
 protected:
 
@@ -225,6 +239,8 @@ protected:
         aicore_ops_kernel_builder_ptr->Initialize(options);
         dsa_ops_kernel_builder_ptr_ = std::shared_ptr<DsaOpsKernelBuilder>(new DsaOpsKernelBuilder());
         dsa_ops_kernel_builder_ptr_->Initialize(options);
+        auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+        gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
     }
 
     void TearDown()
@@ -1124,6 +1140,46 @@ TEST_F(STEST_TaskBuilder, tiling_sink_fail)
   REGISTER_NODE_EXT_CALC_PARAM("A", tilingSinkFail);
   ret = aicore_ops_kernel_builder_ptr->CalcExtOpRunningParam(*src_node);
   EXPECT_EQ(fe::FAILED, ret);
+}
+
+TEST_F(STEST_TaskBuilder, op_open_interface_test) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  OpDescPtr src_op = std::make_shared<OpDesc>("FIA", "FIA");
+  GeTensorDesc src_tensor_desc(GeShape({1, 2, 3, 3, 2}), ge::FORMAT_NC1HWC0, ge::DT_FLOAT16);
+  src_tensor_desc.SetOriginShape(GeShape({6, 11, 3, 13}));
+  src_tensor_desc.SetOriginFormat(ge::FORMAT_NHWC);
+  ge::AttrUtils::SetInt(src_op, fe::FE_IMPLY_TYPE, 6);
+  ge::AttrUtils::SetStr(src_op, "tvm_magic", "RT_DEV_BINARY_MAGIC_ELF");
+  src_op->AddOutputDesc(src_tensor_desc);
+  src_op->AddOutputDesc(src_tensor_desc);
+  src_op->SetWorkspace({1});
+  src_op->SetWorkspaceBytes({1});
+  src_op->AddInputDesc(src_tensor_desc);
+  (void)ge::AttrUtils::SetStr(src_op, fe::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIC");
+  (void)ge::AttrUtils::SetListInt(src_op, TBE_OP_ATOMIC_OUTPUT_INDEX, {1, 0});
+  (void)ge::AttrUtils::SetListInt(src_op, TBE_OP_ATOMIC_WORKSPACE_INDEX, {1});
+  OpExtGenTaskRegistry::GetInstance().names_to_register_func_.clear();
+  auto src_node = graph->AddNode(src_op);
+  SetOpDecSize(src_node);
+  IMPL_OP_CT(FIA).CalcOpParam(CalcParamKernelFunc).GenerateTask(GenTaskKernelFunc);
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  auto funcs = gert::OpCtImplRegistry::GetInstance().GetOpImpl("FIA");
+  auto &ct_impl = registry_holder->GetTypesToCtImpl();
+  ct_impl["FIA"] = *funcs;
+  space_registry->AddRegistry(registry_holder);
+  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  Status ret = aicore_ops_kernel_builder_ptr->CalcExtOpRunningParam(*src_node);
+  EXPECT_EQ(fe::SUCCESS, ret);
+  auto workspace_bytes = src_op->GetWorkspaceBytes();
+  EXPECT_EQ(workspace_bytes.size(), 1);
+  EXPECT_EQ(workspace_bytes[0], 22);
+  std::vector<domi::TaskDef> tasks;
+  ret = aicore_ops_kernel_builder_ptr->GenerateTask(*src_node, context_, tasks);
+  EXPECT_EQ(fe::SUCCESS, ret);
+  workspace_bytes = src_op->GetWorkspaceBytes();
+  EXPECT_EQ(workspace_bytes.size(), 2);
+  EXPECT_EQ(workspace_bytes[1], 44);
 }
 
 TEST_F(STEST_TaskBuilder, parse_mix_impl_suc)

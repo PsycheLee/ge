@@ -32,7 +32,7 @@
 #include "runtime/kernel.h"
 #include "runtime/mem.h"
 #include "../fe_test_utils.h"
-
+#include "register/op_impl_space_registry.h"
 using namespace std;
 using namespace fe;
 using namespace ffts;
@@ -47,6 +47,8 @@ protected:
     nodedy_ = CreateDyNode();
     slice_info_ptr_ = node_->GetOpDesc()->TryGetExtAttr(ffts::kAttrSgtStructInfo, slice_info_ptr_);
     aicore_ops_kernel_builder_ptr_ = make_shared<fe::AICoreOpsKernelBuilder>();
+    auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+    gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
 	}
 	void TearDown() {
 

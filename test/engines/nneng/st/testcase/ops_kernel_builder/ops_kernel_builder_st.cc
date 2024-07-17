@@ -11,7 +11,7 @@
 #include <nlohmann/json.hpp>
 #include <iostream>
 #include <list>
-
+#include "register/op_impl_space_registry.h"
 #include "inc/ffts_type.h"
 #include "common/sgt_slice_type.h"
 
@@ -41,6 +41,8 @@ class AICoreOpsKernelBuilderSTest : public testing::Test{
   }
   // Some expensive resource shared by all tests.
   virtual void SetUp(){
+    auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+    gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
     aicore_ops_kernel_builder_ptr = make_shared<AICoreOpsKernelBuilder>();
     std::map<std::string, std::string> options;
     aicore_ops_kernel_builder_ptr->Initialize(options);
@@ -90,6 +92,27 @@ class AICoreOpsKernelBuilderSTest : public testing::Test{
  public:
   AICoreOpsKernelBuilderPtr aicore_ops_kernel_builder_ptr;
 };
+
+namespace fe {
+extern void ProcDfxBufferSize(const ge::OpDescPtr op_desc);
+}
+TEST_F(AICoreOpsKernelBuilderSTest, dfx_buffer_size_test)
+{
+  ge::ComputeGraphPtr graph = make_shared<ge::ComputeGraph>("test_graph");
+  OpDescPtr op_desc_ptr = GreateOpDesc();
+  NodePtr node = graph->AddNode(op_desc_ptr);
+
+  int64_t buffer_size = 2345;
+  ge::AttrUtils::SetInt(op_desc_ptr, kOpDfxBufferSize, buffer_size);
+  ProcDfxBufferSize(op_desc_ptr);
+  auto new_workspaces = op_desc_ptr->GetWorkspaceBytes();
+  EXPECT_EQ(new_workspaces.size(), 0);
+
+  op_desc_ptr->SetWorkspaceBytes({1111, 2222});
+  ProcDfxBufferSize(op_desc_ptr);
+  new_workspaces = op_desc_ptr->GetWorkspaceBytes();
+  EXPECT_EQ(new_workspaces[0], 3456);
+}
 
 TEST_F(AICoreOpsKernelBuilderSTest, calcoprunningparam_success_1){
   ge::ComputeGraphPtr graph = make_shared<ge::ComputeGraph>("test_graph");
