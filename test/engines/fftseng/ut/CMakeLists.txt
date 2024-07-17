@@ -29,6 +29,7 @@ add_executable(ffts_ut
         ${FE_ROOT_PATH}/utils/common/config_parser/op_debug_config_parser.cc
         ${FE_ROOT_PATH}/utils/common/platform_utils.cc
         ${FE_ROOT_PATH}/utils/common/fe_report_error.cc
+        ${FE_ROOT_PATH}/utils/common/fe_gentask_utils.cc
         ${FE_ROOT_PATH}/utils/common/config_parser/op_impl_mode_config_parser.cc
         ${FE_ROOT_PATH}/utils/common/config_parser/op_cust_dtypes_config_parser.cc
         ${FE_ROOT_PATH}/utils/common/config_parser/modify_mixlist_config_parser.cc

@@ -45,6 +45,7 @@ set(FE_SRC_CC_LIST
         ${FE_ROOT_PATH}/utils/common/config_parser/op_impl_mode_config_parser.cc
         ${FE_ROOT_PATH}/utils/common/config_parser/op_debug_config_parser.cc
         ${FE_ROOT_PATH}/utils/common/aicore_util_attr_define.cc
+        ${FE_ROOT_PATH}/utils/common/fe_gentask_utils.cc
         ${FE_ROOT_PATH}/utils/common/platform_utils.cc
         ${FE_ROOT_PATH}/utils/common/configuration.cc
         ${FE_ROOT_PATH}/utils/common/fe_context_utils.cc

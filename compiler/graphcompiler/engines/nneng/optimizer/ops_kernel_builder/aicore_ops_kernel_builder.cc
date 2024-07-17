@@ -10,11 +10,14 @@
 #include "ops_kernel_builder/aicore_ops_kernel_builder.h"
 
 #include "common/fe_log.h"
+#include "common/fe_utils.h"
 #include "common/op_tensor_utils.h"
 #include "common/aicore_util_attr_define.h"
 #include "common/aicore_util_constants.h"
 #include "common/scope_allocator.h"
+#include "common/math/math_util.h"
 #include "common/util/op_info_util.h"
+#include "common/fe_gentask_utils.h"
 #include "param_calculate/tensorsize_calculator.h"
 #include "ops_kernel_builder/task_builder/task_builder.h"
 #include "ops_kernel_builder/task_builder/ffts_task_builder.h"
@@ -27,6 +30,8 @@
 #include "register/ops_kernel_builder_registry.h"
 #include "register/op_ext_gentask_registry.h"
 #include "register/op_ext_calc_param_registry.h"
+#include "exe_graph/lowering/exe_res_generation_ctx_builder.h"
+#include "register/op_impl_space_registry.h"
 
 namespace fe {
 REGISTER_OPS_KERNEL_BUILDER(AI_CORE_NAME, AICoreOpsKernelBuilder);
@@ -39,6 +44,57 @@ AICoreOpsKernelBuilder::~AICoreOpsKernelBuilder() {}
 Status AICoreOpsKernelBuilder::Initialize(const std::map<std::string, std::string> &options) { return SUCCESS; }
 
 Status AICoreOpsKernelBuilder::Finalize() { return SUCCESS; }
+
+// ascendc dfx expand first workspace size
+void ProcDfxBufferSize(const ge::OpDescPtr op_desc) {
+  int64_t buffer_size = 0;
+  if (!ge::AttrUtils::GetInt(op_desc, kOpDfxBufferSize, buffer_size)) {
+    return;
+  }
+  auto new_workspaces = op_desc->GetWorkspaceBytes();
+  if (new_workspaces.empty()) {
+    FE_LOGW("Op[%s] need dfx buffer but not has workspace.", op_desc->GetNamePtr());
+    return;
+  }
+  if (ge::CheckInt64AddOverflow(new_workspaces[0], buffer_size) != SUCCESS) {
+    FE_LOGW("Op[%s] workspace size over flow int64.", op_desc->GetNamePtr());
+    return;
+  }
+  FE_LOGW("Op[%s] workspace[0] size [%ld] expand with [%ld].", op_desc->GetNamePtr(), new_workspaces[0], buffer_size);
+  new_workspaces[0] = new_workspaces[0] + buffer_size;
+  op_desc->SetWorkspaceBytes(new_workspaces);
+  return;
+}
+
+Status CalcAutoThreadParam(const ge::NodePtr nodePtr) {
+  ffts::ThreadSliceMapPtr slice_info_ptr = nullptr;
+  slice_info_ptr = nodePtr->GetOpDesc()->TryGetExtAttr(ffts::kAttrSgtStructInfo, slice_info_ptr);
+  if (slice_info_ptr == nullptr) {
+    FE_LOGI("[GenTask][CalcAutoThreadParam] There must have slice info in Node: %s.", nodePtr->GetName().c_str());
+    return SUCCESS;
+  }
+
+  if (slice_info_ptr->thread_mode == 0) {
+    FE_LOGI("[GenTask][CalcAutoThreadParam] Node: %s This has to be auto thread mode.", nodePtr->GetName().c_str());
+    return SUCCESS;
+  }
+
+  if (slice_info_ptr->slice_instance_num == 0) {
+    REPORT_FE_ERROR("[GenTask][CalcAutoThreadParam] Node: %s slice num is zero.",
+                    nodePtr->GetName().c_str());
+    return FAILED;
+  }
+  vector<vector<vector<int64_t>>> tensor_slice;
+  vector<uint64_t> task_addr_offset;
+  ffts::ParamCalculator::ConvertTensorSlice(slice_info_ptr->output_tensor_slice, tensor_slice);
+  if (ffts::ParamCalculator::CalcAutoThreadOutput(nodePtr, tensor_slice, task_addr_offset,
+                                                  slice_info_ptr->output_tensor_indexes) != SUCCESS) {
+    REPORT_FE_ERROR("[GenTask][CalcAutoThreadParam] Node: %s calculate thread output failed.",
+                    nodePtr->GetName().c_str());
+    return FAILED;
+  }
+  return SUCCESS;
+}
 
 Status AICoreOpsKernelBuilder::CalcOpRunningParam(ge::Node &node) {
   ge::OpDescPtr op_desc_ptr = node.GetOpDesc();
@@ -76,38 +132,31 @@ Status AICoreOpsKernelBuilder::CalcOpRunningParam(ge::Node &node) {
     REPORT_FE_ERROR("[GenTask][CalcOpRunningParam] CalcExtOpRunningParam failed.");
     return FAILED;
   }
-  ffts::ThreadSliceMapPtr slice_info_ptr = nullptr;
-  slice_info_ptr = opDescPtr->TryGetExtAttr(ffts::kAttrSgtStructInfo, slice_info_ptr);
-  if (slice_info_ptr == nullptr) {
-    FE_LOGI("[GenTask][CalcOpRunningParam] There must have slice info in Node: %s.", nodePtr->GetName().c_str());
-    return SUCCESS;
-  }
-
-  if (slice_info_ptr->thread_mode == 0) {
-    FE_LOGI("[GenTask][CalcOpRunningParam] Node: %s This has to be auto thread mode.", nodePtr->GetName().c_str());
-    return SUCCESS;
-  }
-
-  if (slice_info_ptr->slice_instance_num == 0) {
-    REPORT_FE_ERROR("[GenTask][CalcOpRunningParam] Node: %s slice num is zero.",
-                    nodePtr->GetName().c_str());
-    return FAILED;
-  }
-  vector<vector<vector<int64_t>>> tensor_slice;
-  vector<uint64_t> task_addr_offset;
-
-  ffts::ParamCalculator::ConvertTensorSlice(slice_info_ptr->output_tensor_slice, tensor_slice);
-  if (ffts::ParamCalculator::CalcAutoThreadOutput(nodePtr, tensor_slice, task_addr_offset,
-                                                  slice_info_ptr->output_tensor_indexes) != SUCCESS) {
-    REPORT_FE_ERROR("[GenTask][CalcOpRunningParam] Node: %s calculate thread output failed.",
-                    nodePtr->GetName().c_str());
-    return FAILED;
-  }
-
-  return SUCCESS;
+  ProcDfxBufferSize(opDescPtr);
+  return CalcAutoThreadParam(nodePtr);
 }
 
 Status AICoreOpsKernelBuilder::CalcExtOpRunningParam(ge::Node &node) {
+  const auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance()
+                                  .GetDefaultSpaceRegistry(node.GetOpDesc()->GetOppImplVersion());
+  if (space_registry != nullptr) {
+    auto funcs_ptr = space_registry->GetOpCtImpl(node.GetType());
+    if (funcs_ptr != nullptr && funcs_ptr->calc_op_param != nullptr) {
+      FE_TIMECOST_START(CalcNewExtOpRunningParam);
+      FE_LOGD("Node[%s] type[%s] find new calc param func.", node.GetNamePtr(), node.GetTypePtr());
+      gert::ExeResGenerationCtxBuilder exe_ctx_builder;
+      auto res_ptr_holder = exe_ctx_builder.CreateOpExeContext(node);
+      FE_CHECK_NOTNULL(res_ptr_holder);
+      auto op_exe_res_ctx = reinterpret_cast<gert::ExeResGenerationContext *>(res_ptr_holder->context_);
+      if (funcs_ptr->calc_op_param(op_exe_res_ctx) != ge::GRAPH_SUCCESS) {
+        REPORT_FE_ERROR("[GenTask][CalcExtOpRunningParam] Op[%s][%s] failed calc exe running param.",
+                        node.GetNamePtr(), node.GetTypePtr());
+        return FAILED;
+      }
+      FE_TIMECOST_END(CalcNewExtOpRunningParam, "CalcNewExtOpRunningParam");
+      return SUCCESS;
+    }
+  }
   auto func = OpExtCalcParamRegistry::GetInstance().FindRegisterFunc(node.GetType());
   if (func == nullptr) {
     FE_LOGD("Node[%s] type[%s] do not register self op running param.", node.GetNamePtr(), node.GetTypePtr());
@@ -116,7 +165,7 @@ Status AICoreOpsKernelBuilder::CalcExtOpRunningParam(ge::Node &node) {
   FE_LOGD("Node[%s] type[%s] calc self op running param.", node.GetNamePtr(), node.GetTypePtr());
   auto ret = func(node);
   if (ret != ge::SUCCESS) {
-    REPORT_FE_ERROR("[GenTask][GenerateExtTask] Op[%s][%s] failed calc self op running param.",
+    REPORT_FE_ERROR("[GenTask][CalcExtOpRunningParam] Op[%s][%s] failed calc self op running param.",
                     node.GetNamePtr(), node.GetTypePtr());
     return FAILED;
   }
@@ -124,6 +173,17 @@ Status AICoreOpsKernelBuilder::CalcExtOpRunningParam(ge::Node &node) {
 }
 
 Status GenerateExtTask(const ge::Node &node, ge::RunContext &context, std::vector<domi::TaskDef> &task_defs) {
+  bool reg_flag = false;
+  FE_TIMECOST_START(GenerateOpExtTask);
+  if (GenerateOpExtTask(node, task_defs, reg_flag) != SUCCESS) {
+    REPORT_FE_ERROR("[GenTask][GenerateOpExtTask] Op[%s][%s] failed gen extra task.",
+                    node.GetNamePtr(), node.GetTypePtr());
+    return FAILED;
+  }
+  if (reg_flag) {
+    FE_TIMECOST_END(GenerateOpExtTask, "GenerateOpExtTask.");
+    return SUCCESS;
+  }
   auto func = OpExtGenTaskRegistry::GetInstance().FindRegisterFunc(node.GetType());
   if (func == nullptr) {
     return SUCCESS;
