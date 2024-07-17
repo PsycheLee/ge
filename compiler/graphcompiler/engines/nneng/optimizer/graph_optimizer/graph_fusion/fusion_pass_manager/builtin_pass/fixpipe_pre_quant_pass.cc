@@ -166,8 +166,8 @@ ge::NodePtr FixPipePreQuantPass::DealDequantInput(ge::OpDescPtr op_desc_tmp, ge:
     return nullptr;
   }
   ge::OpDescPtr newopdesc = nullptr;
-  FE_MAKE_SHARED(newopdesc = std::make_shared<ge::OpDesc>("VectorMulScalar" + dequant->GetName(), "VectorMulScalar"),
-                 return nullptr);
+  std::string newop_name = "VectorMulScalar" + dequant->GetName() + "_" + std::to_string(GetAtomicId());
+  FE_MAKE_SHARED(newopdesc = std::make_shared<ge::OpDesc>(newop_name, "VectorMulScalar"), return nullptr);
   (void)ge::AttrUtils::SetBool(newopdesc, "_is_single_op", ATTRTRUE);
   ge::GeTensorDesc cur_tensor_desc = dequant->GetOpDesc()->MutableInputDesc(1)->Clone();
   cur_tensor_desc.SetDataType(ge::DT_FLOAT);
