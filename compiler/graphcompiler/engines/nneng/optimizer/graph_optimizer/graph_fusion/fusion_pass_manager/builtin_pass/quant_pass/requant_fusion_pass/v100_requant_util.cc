@@ -49,7 +49,7 @@ Status SetDequantNodeAttr(ge::NodePtr &dequant_node, ge::NodePtr &host_node, con
 
   bool need_sqrt = false;
   for (int j = 0; j < scale_size; ++j) {
-    if (scale_data[j] < pow(SCALE_BASE, MIN_SCALE_EXPONENT) || scale_data[j] >= pow(SCALE_BASE, MAX_SCALE_EXPONENT)) {
+    if (scale_data[j] < MIN_SCALE_VALUE || scale_data[j] > MAX_SCALE_VALUE) {
       need_sqrt = true;
       break;
     }

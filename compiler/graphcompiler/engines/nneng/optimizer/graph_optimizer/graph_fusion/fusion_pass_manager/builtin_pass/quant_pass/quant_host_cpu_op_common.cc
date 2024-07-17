@@ -311,7 +311,7 @@ Status DealQauntNotRequant(const ge::NodePtr &quant_node, vector<ge::NodePtr> &f
     REPORT_FE_ERROR("[GraphOpt][NotReqntFus][DealQauntNotReqnt] Get quant scale failed!");
     return FAILED;
   }
-  if ((scale < MIN_SCALE_VALUE) || (scale >= MAX_SCALE_VALUE)) {
+  if ((scale < MIN_SCALE_VALUE) || (scale > MAX_SCALE_VALUE)) {
     scale = sqrt(scale);
     (void)ge::AttrUtils::SetFloat(op_desc, ATTR_SCALE, scale);
     (void)ge::AttrUtils::SetBool(op_desc, ATTR_SQRT_MODE, true);

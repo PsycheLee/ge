@@ -337,7 +337,7 @@ Status FixPipeAddInputBase::CreateAndRelinkCastNode(ge::ComputeGraph &graph,
   }
   newopdesc->AddOutputDesc("y", *(outnode_inputdesc));
   newopdesc->AddInputDesc(X1INPUTNAME, *(prenode_outputdesc));
-  ge::NodePtr newopnode = graph.AppendNodeKeepTopo(inputnode, newopdesc);
+  ge::NodePtr newopnode = graph.InsertNode(inputnode, newopdesc);
   if (newopnode == nullptr) {
     return FAILED;
   }
