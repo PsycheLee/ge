@@ -112,8 +112,8 @@ ge::graphStatus TopologicalExecutionDataBuilder::CreateWatchers(GraphNode &graph
     return ge::GRAPH_SUCCESS;
   };
   for (const auto node : all_nodes) {
-    const auto &op_type = node->GetType();
-    if (IsFeedType(op_type) || IsInnerDataType(op_type) || IsTypeOutputData(op_type.c_str())) {
+    const auto op_type = node->GetTypePtr();
+    if (IsFeedType(op_type) || IsInnerDataType(op_type) || IsTypeOutputData(op_type)) {
       continue;
     }
     std::vector<NodeIdentity> watch_nodes;

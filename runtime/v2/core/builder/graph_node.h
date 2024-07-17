@@ -46,7 +46,7 @@ struct GraphNode {
       return ge::GRAPH_FAILED;
     }
     indexes_to_feed_input[feed_index] = output_values[0];
-    if (IsFeedType(node->GetType())) {
+    if (IsFeedType(node->GetTypePtr())) {
       feed_nodes.emplace_back(node);
     }
     GELOGD("Loaded feed input index %d, node name %s", feed_index, node->GetNamePtr());
@@ -98,9 +98,9 @@ struct GraphNode {
       if (edge == nullptr) {
         return;
       }
-      const auto &node_type = edge->src->GetType();
+      const auto node_type = edge->src->GetTypePtr();
       if (IsFeedType(node_type) || IsInnerDataType(node_type) || IsConstType(node_type) || IsConstFeedType(node_type) ||
-          IsTypeOutputData(node_type.c_str())) {
+          IsTypeOutputData(node_type)) {
         return;
       }
       ++indegree;
@@ -109,13 +109,13 @@ struct GraphNode {
     std::for_each(node->GetAllInControlEdgesRef().begin(), node->GetAllInControlEdgesRef().end(), incre_indegree);
 
     // todo 新增loader机制解决此类定制问题
-    if (IsWaitAnyone(node->GetType())) {
+    if (IsWaitAnyone(node->GetTypePtr())) {
       return std::min(indegree, static_cast<int64_t>(1L)); // tiny下编译需要强转
     }
     return indegree;
   }
   bool IsStartNode(const ge::FastNode *node) const {
-    if (IsFeedType(node->GetType()) || IsConstType(node->GetType())) {
+    if (IsFeedType(node->GetTypePtr()) || IsConstType(node->GetTypePtr())) {
       return false;
     }
     return CalcIndegree(node) == 0;

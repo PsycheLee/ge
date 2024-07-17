@@ -49,7 +49,7 @@ const char *const kModeSupport = "only support 0(model to framework model), "
                                  "1(framework model to json), 3(only pre-check), "
                                  "5(pbtxt to json), 6(display model info),"
                                  "30(model to execute-om for nano)";
-const char *const kModelToJsonSupport = "only support 0(Caffe) 3(TensorFlow) 5(Onnx) when model set 1";
+const char *const kModelToJsonSupport = "only support 0(Caffe) 3(TensorFlow) 5(Onnx) when mode set 1";
 const char *const kCaffeFormatSupport = "only support NCHW, ND in Caffe model, you must choose one of them";
 const char *const kCaffeSupport = "Caffe is not supported in the current soc version";
 const char *const kTFFormatSupport =
@@ -1994,7 +1994,7 @@ Status CheckAndRunSingleOp() {
 Status CheckRet(Status ret) {
   static std::map<int32_t, string> flags_mode_info_map = {
     {RunMode::GEN_OM_MODEL, "ATC generate offline model "},
-    {RunMode::MODEL_TO_JSON, "ATC convert mode to json file "},
+    {RunMode::MODEL_TO_JSON, "ATC convert model to json file "},
     {RunMode::ONLY_PRE_CHECK, "ATC precheck "},
     {RunMode::PBTXT_TO_JSON, "ATC convert pbtxt to json file "},
     {RunMode::GEN_EXE_OM, "ATC generate execute-om "},

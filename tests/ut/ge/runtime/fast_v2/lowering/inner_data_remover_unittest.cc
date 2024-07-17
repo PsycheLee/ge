@@ -105,7 +105,7 @@ class InnerDataRemoverForSubgraphsUT : public BgTestAutoCreateFrame {
   static void AllInnerDataIndexesContinuous(const ge::ExecuteGraph *graph) {
     std::set<int32_t> indexes;
     for (const auto &node : graph->GetDirectNode()) {
-      if (!IsInnerDataType(node->GetType())) {
+      if (!IsInnerDataType(node->GetTypePtr())) {
         continue;
       }
       int32_t index;
@@ -117,7 +117,7 @@ class InnerDataRemoverForSubgraphsUT : public BgTestAutoCreateFrame {
   static void InnerDataNumMatch(const ge::ExecuteGraph *graph, size_t expect_num) {
     std::set<int32_t> indexes;
     for (const auto &node : graph->GetDirectNode()) {
-      if (!IsInnerDataType(node->GetType())) {
+      if (!IsInnerDataType(node->GetTypePtr())) {
         continue;
       }
       int32_t index;

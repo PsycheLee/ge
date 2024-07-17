@@ -251,7 +251,7 @@ ge::FastNode *CreateConstNode(ge::ExecuteGraph *const graph, const std::string n
 bool IsCopyNodeHasOtherConsumer(const CopyNode &copy_node) {
   // with guarder
   for (const auto out_node : copy_node.copy_node->GetOutDataNodes()) {
-    if (!IsFreeNode(out_node->GetType())) {
+    if (!IsFreeNode(out_node->GetTypePtr())) {
       return true;
     }
   }
@@ -442,7 +442,6 @@ ge::graphStatus FuseCopyNodes(ge::FastNode *const launch_node, std::vector<CopyN
     GELOGD("no need fuse host inputs node");
     return ge::GRAPH_SUCCESS;
   }
-  ge::DumpGraph(graph, "after_remove_ctrl");
 
   auto copy_flow_launch_node = CreateCopyFlowLaunchNode(graph, copy_nodes);
   GE_ASSERT_NOTNULL(copy_flow_launch_node);

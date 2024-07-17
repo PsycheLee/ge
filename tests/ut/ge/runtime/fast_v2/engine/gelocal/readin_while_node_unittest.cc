@@ -32,7 +32,7 @@ struct NodeFrame {
 };
 
 const auto kIsZeroInDegree = [](const ge::FastNode *const n) {
-  auto op_type = n->GetType();
+  auto op_type = n->GetTypePtr();
   return (IsInnerDataType(op_type) || IsConstType(op_type));
 };
 // anonymous function to determine weather branch node should be active by branch pivot
