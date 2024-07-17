@@ -13,6 +13,7 @@
 #include <string>
 #include "common/plugin/ge_util.h"
 #include "common/checker.h"
+#include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"
 
 namespace ge {
@@ -70,7 +71,13 @@ Status BitcastPass::Run(NodePtr &node) {
 
   auto owner_graph = node->GetOwnerComputeGraphBarePtr();
   GE_ASSERT_NOTNULL(owner_graph);
-  return owner_graph->GetGraphUnknownFlag() ? ge::SUCCESS : IsolateAndDeleteNode(node, {0});
+  if (!owner_graph->GetGraphUnknownFlag()) {
+    const auto &output_desc = op_desc->MutableOutputDesc(0);
+    GE_ASSERT_NOTNULL(output_desc);
+    ge::TensorUtils::SetReuseInput(*output_desc, true);
+    ge::TensorUtils::SetReuseInputIndex(*output_desc, 0);
+  }
+  return ge::SUCCESS;
 }
 
 Status BitcastPass::CheckDstDataType(const OpDescPtr op_desc, ge::DataType &dst_data_type) const {

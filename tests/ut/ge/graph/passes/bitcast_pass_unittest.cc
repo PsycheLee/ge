@@ -92,7 +92,7 @@ TEST_F(UtestBitCastPass, keep_dtype_succ) {
   ge::AttrUtils::SetDataType(bitcast_opdesc, "type", ge::DT_INT16);
 
   EXPECT_EQ(pass_.Run(bitcast_node_), SUCCESS);
-  EXPECT_EQ(graph_->GetDirectNodesSize(), 2);
+  EXPECT_EQ(graph_->GetDirectNodesSize(), 3);
 }
 
 TEST_F(UtestBitCastPass, dst_dtype_invalid_fail) {
@@ -137,7 +137,10 @@ TEST_F(UtestBitCastPass, compress_dim_succ) {
   bitcast_opdesc->MutableOutputDesc(0)->SetShape(GeShape({2,2,2}));
 
   EXPECT_EQ(pass_.Run(bitcast_node_), SUCCESS);
-  EXPECT_EQ(graph_->GetDirectNodesSize(), 2);
+  EXPECT_EQ(graph_->GetDirectNodesSize(), 3);
+  bool reuse_input_flag = false;
+  TensorUtils::GetReuseInput(bitcast_opdesc->GetOutputDesc(0), reuse_input_flag);
+  EXPECT_EQ(reuse_input_flag, true);
 }
 
 TEST_F(UtestBitCastPass, compress_dim_fail_1) {
@@ -201,7 +204,10 @@ TEST_F(UtestBitCastPass, extend_dim_succ) {
   bitcast_opdesc->MutableOutputDesc(0)->SetShape(GeShape({2,2,2,2,2}));
 
   EXPECT_EQ(pass_.Run(bitcast_node_), SUCCESS);
-  EXPECT_EQ(graph_->GetDirectNodesSize(), 2);
+  EXPECT_EQ(graph_->GetDirectNodesSize(), 3);
+  bool reuse_input_flag = false;
+  TensorUtils::GetReuseInput(bitcast_opdesc->GetOutputDesc(0), reuse_input_flag);
+  EXPECT_EQ(reuse_input_flag, true);
 }
 
 TEST_F(UtestBitCastPass, extend_dim_fail_1) {
@@ -265,7 +271,10 @@ TEST_F(UtestBitCastPass, StaticGraph_Int16ToInt4_ExtendDimAndDeleteBitcast) {
   bitcast_opdesc->MutableOutputDesc(0)->SetShape(GeShape({2,2,2,2,4}));
 
   EXPECT_EQ(pass_.Run(bitcast_node_), ge::SUCCESS);
-  EXPECT_EQ(graph_->GetDirectNodesSize(), 2);
+  EXPECT_EQ(graph_->GetDirectNodesSize(), 3);
+  bool reuse_input_flag = false;
+  TensorUtils::GetReuseInput(bitcast_opdesc->GetOutputDesc(0), reuse_input_flag);
+  EXPECT_EQ(reuse_input_flag, true);
 }
 
 TEST_F(UtestBitCastPass, DynamicGraph_Int16ToInt4_ExtendDimAndNotDeleteBitcast) {
@@ -299,7 +308,13 @@ TEST_F(UtestBitCastPass, ScalarToVec_Int16ToInt4_ExtendDimAndDeleteBitcast) {
   bitcast_opdesc->MutableOutputDesc(0)->SetShape(GeShape({4}));
 
   EXPECT_EQ(pass_.Run(bitcast_node_), ge::SUCCESS);
-  EXPECT_EQ(graph_->GetDirectNodesSize(), 2);
+  EXPECT_EQ(graph_->GetDirectNodesSize(), 3);
+  bool reuse_input_flag = false;
+  TensorUtils::GetReuseInput(bitcast_opdesc->GetOutputDesc(0), reuse_input_flag);
+  EXPECT_EQ(reuse_input_flag, true);
+  uint32_t reuse_idx = 1;
+  TensorUtils::GetReuseInputIndex(bitcast_opdesc->GetOutputDesc(0), reuse_idx);
+  EXPECT_EQ(reuse_idx, 0);
 }
 
 TEST_F(UtestBitCastPass, Scalar_Int4ToInt16_BitcastFailed) {

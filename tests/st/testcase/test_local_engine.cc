@@ -21,6 +21,7 @@
 #include "ge_graph_dsl/assert/graph_assert.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/graph_utils.h"
+#include "graph/utils/tensor_utils.h"
 #include "common/debug/ge_log.h"
 #include "ge_context.h"
 #include "common/summary_checker.h"
@@ -232,9 +233,17 @@ TEST_F(GeLocalEngineTest, StaticGraph_BitcastInt32ToInt4_ExpandDimAndDeleteBitca
     EXPECT_EQ(gert::SummaryChecker(graph).StrictDirectNodeTypes({
               {"Data", 2},
               {"Add", 1},
+              {"Bitcast", 1},
               {"NetOutput", 1}}),
               "success");
   };
+  auto bitcast_node = compute_graph->FindFirstNodeMatchType(BITCAST);
+  ASSERT_NE(bitcast_node, nullptr);
+  auto bitcast_opdesc = bitcast_node->GetOpDesc();
+  ASSERT_NE(bitcast_opdesc, nullptr);
+  bool reuse_input_flag = false;
+  TensorUtils::GetReuseInput(bitcast_opdesc->GetOutputDesc(0), reuse_input_flag);
+  EXPECT_EQ(reuse_input_flag, true);
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
 
