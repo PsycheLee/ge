@@ -726,6 +726,7 @@ TEST_F(ExecutorDumperUT, SaveSessionId_Ok_LoadWithSession) {
   EXPECT_EQ(dumper->GetSessionId(), 0);
   GlobalDumper::GetInstance()->SetEnableFlags(BuiltInSubscriberUtil::EnableBit<DumpType>(DumpType::kDataDump));
   ExecutorDumper::OnExecuteEvent(0, dumper, kModelStart, nullptr, kStatusSuccess);
+  ExecutorDumper::OnExecuteEvent(0, dumper, kModelEnd, nullptr, kStatusSuccess);
   GlobalDumper::GetInstance()->SetEnableFlags(0);
   EXPECT_EQ(dumper->GetSessionId(), 1);
 }
@@ -749,6 +750,7 @@ TEST_F(ExecutorDumperUT, OverflowDumpModelStart_SaveSessionIdAndRtStreamSuccess_
   ExecutorDumper::OnExecuteEvent(SubExeGraphType::kMainExeGraph, dumper, kModelStart, nullptr, kStatusSuccess);
   EXPECT_EQ(dumper->GetSessionId(), 1);
   EXPECT_EQ(reinterpret_cast<const rtStream_t *>(dumper->streams_->GetData())[0], reinterpret_cast<rtStream_t>(0x11));
+  ExecutorDumper::OnExecuteEvent(SubExeGraphType::kMainExeGraph, dumper, kModelEnd, nullptr, kStatusSuccess);
   ge::diagnoseSwitch::DisableDumper();
 }
 

@@ -844,6 +844,7 @@ Status DataDumper::ReLoadDumpInfo() {
   }
 
   const auto dump_path = dump_properties_.GetDumpPath() + std::to_string(device_id_) + "/";
+  GELOGI("Reload Dump path is %s, dump step is %s", dump_path.c_str(), dump_properties_.GetDumpStep().c_str());
   op_mapping_info_.set_dump_path(dump_path);
   op_mapping_info_.set_dump_step(dump_properties_.GetDumpStep());
   SetOpMappingLoopAddr(global_step_, loop_per_iter_, loop_cond_, op_mapping_info_);
