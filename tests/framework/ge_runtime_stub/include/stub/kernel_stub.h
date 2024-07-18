@@ -19,8 +19,7 @@ namespace gert {
 struct StubKernelRegistry : KernelRegistryImpl {
   explicit StubKernelRegistry(KernelRegistryImpl &registry) : KernelRegistryImpl(registry) {}
   const KernelFuncs *FindKernelFuncs(const std::string &kernel_type) const override {
-    static KernelRegistry::KernelFuncs always_success_kernels{SuccessKernelFunc, SuccessCreateOutput,
-                                                              SuccessCreateOutput};
+    static KernelRegistry::KernelFuncs always_success_kernels{SuccessKernelFunc, SuccessCreateOutput};
     if (always_return_success_kernel && always_return_success_kernel_excluded.count(kernel_type) == 0U) {
       return &always_success_kernels;
     } else {
@@ -29,10 +28,6 @@ struct StubKernelRegistry : KernelRegistryImpl {
   }
 
   static ge::graphStatus SuccessKernelFunc(KernelContext *run_context) {
-    return ge::GRAPH_SUCCESS;
-  }
-
-  static ge::graphStatus SuccessCreateOutput(const ge::Node *node, KernelContext *run_context) {
     return ge::GRAPH_SUCCESS;
   }
 

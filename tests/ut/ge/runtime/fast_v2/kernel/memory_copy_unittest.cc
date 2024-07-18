@@ -662,7 +662,7 @@ TEST_F(MemCopyKernelTest, CalcStringTensorSize_FromDevice) {
 
   auto funcs = KernelRegistry::GetInstance().FindKernelFuncs("CalcStringTensorSize");
   ASSERT_NE(funcs, nullptr);
-  ASSERT_EQ(funcs->outputs_creator, nullptr);
+  ASSERT_NE(funcs->outputs_creator, nullptr);
   ASSERT_NE(funcs->run_func, nullptr);
 
   EXPECT_EQ(funcs->run_func(run_context), ge::GRAPH_SUCCESS);
@@ -691,7 +691,7 @@ TEST_F(MemCopyKernelTest, CalcStringTensorSize_FromHost) {
 
   auto funcs = KernelRegistry::GetInstance().FindKernelFuncs("CalcStringTensorSize");
   ASSERT_NE(funcs, nullptr);
-  ASSERT_EQ(funcs->outputs_creator, nullptr);
+  ASSERT_NE(funcs->outputs_creator, nullptr);
   ASSERT_NE(funcs->run_func, nullptr);
 
   EXPECT_EQ(funcs->run_func(run_context), ge::GRAPH_SUCCESS);
@@ -720,7 +720,7 @@ TEST_F(MemCopyKernelTest, CalcStringTensorSize_DtypeNotStringError) {
 
   auto funcs = KernelRegistry::GetInstance().FindKernelFuncs("CalcStringTensorSize");
   ASSERT_NE(funcs, nullptr);
-  ASSERT_EQ(funcs->outputs_creator, nullptr);
+  ASSERT_NE(funcs->outputs_creator, nullptr);
   ASSERT_NE(funcs->run_func, nullptr);
 
   EXPECT_NE(funcs->run_func(run_context), ge::GRAPH_SUCCESS);
@@ -747,7 +747,7 @@ TEST_F(MemCopyKernelTest, CalcStringTensorSize_SizeExceedError) {
 
   auto funcs = KernelRegistry::GetInstance().FindKernelFuncs("CalcStringTensorSize");
   ASSERT_NE(funcs, nullptr);
-  ASSERT_EQ(funcs->outputs_creator, nullptr);
+  ASSERT_NE(funcs->outputs_creator, nullptr);
   ASSERT_NE(funcs->run_func, nullptr);
 
   EXPECT_NE(funcs->run_func(run_context), ge::GRAPH_SUCCESS);

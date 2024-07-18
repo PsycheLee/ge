@@ -86,7 +86,7 @@ TEST_F(AicpuFFTSUpdateKernelST, test_ffts_aicpu_cal_thread_param) {
 
   AICpuThreadParam thread_param;
   run_context.value_holder[5].Set(&thread_param, nullptr);
-  ASSERT_EQ(registry.FindKernelFuncs("AICpuGetAutoThreadParam")->outputs_creator_func(nullptr, run_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(registry.FindKernelFuncs("AICpuGetAutoThreadParam")->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
   ASSERT_EQ(registry.FindKernelFuncs("AICpuGetAutoThreadParam")->run_func(run_context), ge::GRAPH_SUCCESS);
 }
 

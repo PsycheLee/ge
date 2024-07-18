@@ -126,13 +126,6 @@ TEST_F(AicpuFFTSArgsST, test_ffts_update_aicpu_cc_args) {
   run_context.value_holder[16].Set(&in_data, nullptr);
   run_context.value_holder[17].Set(&out_data, nullptr);
 
-  auto tmp_graph = std::make_shared<ge::ComputeGraph>("tmp_graph");
-  auto tmp_op_desc = std::make_shared<ge::OpDesc>("tmp_opdesc", "Add");
-  ASSERT_NE(tmp_graph, nullptr);
-  ASSERT_NE(tmp_op_desc, nullptr);
-  auto node = tmp_graph->AddNode(tmp_op_desc);
-  ASSERT_NE(node, nullptr);
-
   AICpuSubTaskFlush flush_data;
   run_context.value_holder[18].Set(&flush_data, nullptr);
   NodeMemPara arg_addr;
@@ -145,7 +138,7 @@ TEST_F(AicpuFFTSArgsST, test_ffts_update_aicpu_cc_args) {
 
   run_context.value_holder[19].Set(&arg_addr, nullptr);
 
-  ASSERT_EQ(registry.FindKernelFuncs("FFTSUpdateAICpuCCArgs")->outputs_creator_func(node.get(), run_context),
+  ASSERT_EQ(registry.FindKernelFuncs("FFTSUpdateAICpuCCArgs")->outputs_creator(nullptr, run_context),
             ge::GRAPH_SUCCESS);
   ASSERT_EQ(registry.FindKernelFuncs("FFTSUpdateAICpuCCArgs")->run_func(run_context), ge::GRAPH_SUCCESS);
   EXPECT_FALSE(registry.FindKernelFuncs("FFTSUpdateAICpuCCArgs")->trace_printer(run_context).empty());
@@ -153,7 +146,7 @@ TEST_F(AicpuFFTSArgsST, test_ffts_update_aicpu_cc_args) {
 
   NodeMemPara arg_addr_null;
   run_context.value_holder[19].Set(&arg_addr_null, nullptr);
-  ASSERT_EQ(registry.FindKernelFuncs("FFTSUpdateAICpuCCArgs")->outputs_creator_func(node.get(), run_context),
+  ASSERT_EQ(registry.FindKernelFuncs("FFTSUpdateAICpuCCArgs")->outputs_creator(nullptr, run_context),
             ge::GRAPH_SUCCESS);
   ASSERT_EQ(registry.FindKernelFuncs("FFTSUpdateAICpuCCArgs")->run_func(run_context), ge::GRAPH_FAILED);
 }
@@ -245,13 +238,6 @@ TEST_F(AicpuFFTSArgsST, test_ffts_update_aicpu_tf_args) {
   run_context.value_holder[17].Set(&out_data, nullptr);
   run_context.value_holder[18].Set(reinterpret_cast<void *>(step_id), nullptr);
 
-  auto tmp_graph = std::make_shared<ge::ComputeGraph>("tmp_graph");
-  auto tmp_op_desc = std::make_shared<ge::OpDesc>("tmp_opdesc", "Add");
-  ASSERT_NE(tmp_graph, nullptr);
-  ASSERT_NE(tmp_op_desc, nullptr);
-  auto node = tmp_graph->AddNode(tmp_op_desc);
-  ASSERT_NE(node, nullptr);
-
   AICpuSubTaskFlush flush_data;
   run_context.value_holder[19].Set(&flush_data, nullptr);
   NodeMemPara arg_addr;
@@ -264,7 +250,7 @@ TEST_F(AicpuFFTSArgsST, test_ffts_update_aicpu_tf_args) {
 
   run_context.value_holder[20].Set(&arg_addr, nullptr);
 
-  ASSERT_EQ(registry.FindKernelFuncs("FFTSUpdateAICpuTfArgs")->outputs_creator_func(node.get(), run_context),
+  ASSERT_EQ(registry.FindKernelFuncs("FFTSUpdateAICpuTfArgs")->outputs_creator(nullptr, run_context),
             ge::GRAPH_SUCCESS);
   ASSERT_EQ(registry.FindKernelFuncs("FFTSUpdateAICpuTfArgs")->run_func(run_context), ge::GRAPH_SUCCESS);
   EXPECT_FALSE(registry.FindKernelFuncs("FFTSUpdateAICpuTfArgs")->trace_printer(run_context).empty());
@@ -272,7 +258,7 @@ TEST_F(AicpuFFTSArgsST, test_ffts_update_aicpu_tf_args) {
 
   NodeMemPara arg_addr_null;
   run_context.value_holder[20].Set(&arg_addr_null, nullptr);
-  ASSERT_EQ(registry.FindKernelFuncs("FFTSUpdateAICpuTfArgs")->outputs_creator_func(node.get(), run_context),
+  ASSERT_EQ(registry.FindKernelFuncs("FFTSUpdateAICpuTfArgs")->outputs_creator(nullptr, run_context),
             ge::GRAPH_SUCCESS);
   ASSERT_EQ(registry.FindKernelFuncs("FFTSUpdateAICpuTfArgs")->run_func(run_context), ge::GRAPH_FAILED);
 }
