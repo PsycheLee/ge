@@ -57,7 +57,7 @@ ge::graphStatus TprtGraphScheduler::Prepare(const void *execution_data) {
   for (size_t i = 0UL; i < sequential_exe_data.node_num; ++i) {
     Node *node = sequential_exe_data.nodes[i];
     const auto kernel_type = GetKernelExtInfo(node)[kKernelTypeIndex];
-    if (IsWatcherPlaceholderNode(kernel_type)) {
+    if (IsWatcherPlaceholderNode(kernel_type.c_str())) {
       continue;
     }
     tprt::task_attr attr;
@@ -83,7 +83,7 @@ ge::graphStatus TprtGraphScheduler::Prepare(const void *execution_data) {
       auto watch_node = sequential_exe_data.nodes[node_id];
       const auto watch_kernel_info = GetKernelExtInfo(watch_node);
       // WatherPlaceholder not add to tprt graph
-      if (IsWatcherPlaceholderNode(watch_kernel_info[kKernelTypeIndex])) {
+      if (IsWatcherPlaceholderNode(watch_kernel_info[kKernelTypeIndex].c_str())) {
         continue;
       }
       succ_tprt_nodes.emplace_back(exe_node_to_tprt_node[node_id]);
@@ -98,7 +98,7 @@ ge::graphStatus TprtGraphScheduler::Prepare(const void *execution_data) {
 
 tprt::task_func TprtGraphScheduler::GetTaskFuncWrapper(Node *node, tprt::graph *graph) {
   const auto kernel_type = GetKernelExtInfo(node)[kKernelTypeIndex];
-  if (IsSwitchNotifyNode(kernel_type)) {
+  if (IsSwitchNotifyNode(kernel_type.c_str())) {
     return [node, graph](tprt_task_result *result) -> tprtErr_t {
       auto kernel_context = reinterpret_cast<const KernelContext *>(&node->context);
       tprtErr_t tprt_error = 0;
@@ -107,7 +107,7 @@ tprt::task_func TprtGraphScheduler::GetTaskFuncWrapper(Node *node, tprt::graph *
     };
   }
 
-  if (IsCondSwitchNotifyNode(kernel_type)) {
+  if (IsCondSwitchNotifyNode(kernel_type.c_str())) {
     return [node, graph](tprt_task_result *result) -> tprtErr_t {
       auto kernel_context = reinterpret_cast<const KernelContext *>(&node->context);
       size_t branch_index = kernel_context->GetInputValue<bool>(0) ? 0U : 1U;
@@ -171,23 +171,23 @@ ge::graphStatus TprtGraphScheduler::SetTprtTaskAttr(const Node *node, tprt::task
     attr.set_parallel_constraint(constraint);
   }
 
-  if (IsWaitAnyone(kernel_type)) {
+  if (IsWaitAnyone(kernel_type.c_str())) {
     attr.set_wait_any();
     return ge::GRAPH_SUCCESS;
   }
 
-  if (IsFreeNode(kernel_type)) {
+  if (IsFreeNode(kernel_type.c_str())) {
     attr.set_priority(static_cast<uint8_t>(tprt::TaskPriority::HIGH));
     return ge::GRAPH_SUCCESS;
   }
 
-  if (IsSwitchNotifyNode(kernel_type)) {
+  if (IsSwitchNotifyNode(kernel_type.c_str())) {
     auto branch_node_num = GetBranchNodeNum(node);
     attr.set_branch_node_num(branch_node_num);
     return ge::GRAPH_SUCCESS;
   }
 
-  if (IsCondSwitchNotifyNode(kernel_type)) {
+  if (IsCondSwitchNotifyNode(kernel_type.c_str())) {
     attr.set_branch_node_num(kCondSwitchNotifyBranchNum);
     return ge::GRAPH_SUCCESS;
   }
@@ -211,7 +211,7 @@ std::vector<std::string> TprtGraphScheduler::GetKernelExtInfo(const Node *node) 
 uint32_t TprtGraphScheduler::GetBranchNodeNum(const Node *node) const {
   uint32_t branch_node_num = 0U;
   const auto kernel_type = GetKernelExtInfo(node)[kKernelTypeIndex];
-  if (!IsSwitchNotifyNode(kernel_type)) {
+  if (!IsSwitchNotifyNode(kernel_type.c_str())) {
     return branch_node_num;
   }
 
@@ -221,7 +221,7 @@ uint32_t TprtGraphScheduler::GetBranchNodeNum(const Node *node) const {
     NodeIdentity node_id = watchers->node_ids[i];
     auto watch_node = top_exe_data->base_ed.nodes[node_id];
     const auto watch_kernel_type = GetKernelExtInfo(watch_node)[kKernelTypeIndex];
-    if (IsBranchPivot(watch_kernel_type)) {
+    if (IsBranchPivot(watch_kernel_type.c_str())) {
       branch_node_num++;
     }
   }

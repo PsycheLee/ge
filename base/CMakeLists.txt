@@ -157,6 +157,7 @@ set(SRC_BASE_LIST
     "common/memory/feature_memory_impl.cc"
     "common/host_resource_center/host_resource_center.cc"
     "common/host_resource_center/weight_manager.cc"
+    "common/host_resource_center/kernel_bin_manager.cc"
 )
 
 if (NOT ENABLE_D AND NOT ENABLE_ACL)

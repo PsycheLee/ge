@@ -430,6 +430,8 @@ Status FileConstantUtils::ConvertToFileConstants(const ConstNodeWeightHashMap &c
     const auto &weight = const_and_weight_hash.second.first;
     const auto weight_length = weight->GetData().GetSize();
     const auto &weight_hash = const_and_weight_hash.second.second;
+    const std::string new_name = const_node->GetName() + "_" + weight_hash;
+    const_op->SetName(new_name);
     weight->ClearData();
     OpDescUtilsEx::SetType(const_op, FILECONSTANT);
     (void)const_op->DelAttr(ATTR_NAME_WEIGHTS);

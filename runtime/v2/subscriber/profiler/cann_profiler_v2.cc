@@ -669,7 +669,7 @@ void CannProfilerV2::InitLaunchApi(const uint64_t name_hash, const char *kernel_
 
 void CannProfilerV2::SetEngineType(const std::string &kernel_type, const DfxExtendInfo *dfx_extend_info,
                                    ProfExtendInfo &info) const {
-  if (IsAiCoreLaunchNode(kernel_type)) {
+  if (IsAiCoreLaunchNode(kernel_type.c_str())) {
     uint32_t engine_type = static_cast<uint32_t>(MSPROF_GE_TASK_TYPE_AI_CORE);
     if (dfx_extend_info != nullptr) {
       const auto attr_engine_type = dfx_extend_info->GetTaskTypeAddr();
@@ -679,11 +679,11 @@ void CannProfilerV2::SetEngineType(const std::string &kernel_type, const DfxExte
     }
     info.engine_type = engine_type;
     info.block_dim_input_idx = static_cast<uint32_t>(kernel::InputCommon::kBlockDim);
-  } else if (IsAiCpuLaunchNode(kernel_type)) {
+  } else if (IsAiCpuLaunchNode(kernel_type.c_str())) {
     info.engine_type = static_cast<uint32_t>(MSPROF_GE_TASK_TYPE_AI_CPU);
-  } else if (IsHcomLaunchNode(kernel_type)) {
+  } else if (IsHcomLaunchNode(kernel_type.c_str())) {
     info.engine_type = static_cast<uint32_t>(MSPROF_GE_TASK_TYPE_HCCL);
-  } else if (IsHostAicpuCpuLaunchNode(kernel_type)) {
+  } else if (IsHostAicpuCpuLaunchNode(kernel_type.c_str())) {
     info.engine_type = static_cast<uint32_t>(MSPROF_GE_TASK_TYPE_AI_CPU);
   } else {
     info.engine_type = std::numeric_limits<uint32_t>::max();

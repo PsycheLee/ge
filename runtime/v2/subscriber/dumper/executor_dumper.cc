@@ -158,13 +158,13 @@ ge::Status UpdateAddrsForExceptionDump(const NodeDumpUnit &dump_unit, const bool
   return ge::SUCCESS;
 }
 
-bool IsDavinciModelCreate(const std::string &kernel_type) {
-  return kernel_type == "DavinciModelCreate";
+bool IsDavinciModelCreate(const char *const kernel_type) {
+  return (strcmp(kernel_type, "DavinciModelCreate") == 0);
 }
-bool IsDavinciModelExecute(const std::string &kernel_type) {
-  return kernel_type == "DavinciModelExecute";
+bool IsDavinciModelExecute(const char *const kernel_type) {
+  return (strcmp(kernel_type, "DavinciModelExecute") == 0);
 }
-bool IsNeedCheckOverflowNode(const std::string &node_type) {
+bool IsNeedCheckOverflowNode(const char *const node_type) {
   return IsAiCoreLaunchNode(node_type) || IsAiCpuLaunchNode(node_type) || IsLaunchFFTSPlusTaskNode(node_type);
 }
 ge::Status CheckOverflow(const Node &node, const rtStream_t stream, bool &is_overflow) {
@@ -199,16 +199,16 @@ bool GetKeyAndCallbackByKernel(const std::string &kernel_type, const KernelConte
   const auto aicpu_callback = [] (rtFftsPlusComCtx_t *addr) {
     reinterpret_cast<rtFftsPlusAiCpuCtx_t *>(addr)->dumpSwitch = true;
   };
-  if (IsAICoreUpdateContextNode(kernel_type)) {
+  if (IsAICoreUpdateContextNode(kernel_type.c_str())) {
     *task_info = context->GetInputPointer<rtFftsPlusTaskInfo_t>(static_cast<size_t>(kernel::UpdateKey::TASK_INFO));
     *ctx_info = context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(kernel::UpdateKey::AICORE_CTX));
     set_ctx_dump_flag_callback = aicore_callback;
-  } else if (IsStaAutoUpdateContext(kernel_type)) {
+  } else if (IsStaAutoUpdateContext(kernel_type.c_str())) {
     *task_info = context->GetInputPointer<rtFftsPlusTaskInfo_t>(static_cast<size_t>(kernel::AutoUpdateKey::TASK_INFO));
     *ctx_info =
         context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(kernel::AutoUpdateKey::AICORE_CTX));
     set_ctx_dump_flag_callback = aicore_callback;
-  } else if (IsAICpuUpdateContextNode(kernel_type)) {
+  } else if (IsAICpuUpdateContextNode(kernel_type.c_str())) {
     *task_info = context->GetOutputPointer<rtFftsPlusTaskInfo_t>(0);
     *ctx_info =
         context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(kernel::UpdateContextInputIndex::kCtxIds));
@@ -499,7 +499,7 @@ ge::Status ExecutorDumper::InitDumpUnits() {
   GE_ASSERT_NOTNULL(compute_graph);
   GE_ASSERT_TRUE(compute_graph->GetName() != kInvalidGraphName);
   for (const auto &node : compute_graph->GetAllNodes()) {
-    if (IsOutputType(node->GetType())) {
+    if (IsOutputType(node->GetTypePtr())) {
       continue;
     }
     auto placed_lower_result =
@@ -921,7 +921,7 @@ ge::Status ExecutorDumper::SetDumpFlagForMixl2(const Node *node) const {
 }
 
 ge::Status ExecutorDumper::SetDumpFlagForFfts(const std::string &kernel_type, const Node *node) const {
-  if (IsMixL2UpdateContext(kernel_type)) {
+  if (IsMixL2UpdateContext(kernel_type.c_str())) {
     return SetDumpFlagForMixl2(node);
   }
 

@@ -42,11 +42,10 @@ const char_t *GetExecutorTypeStr(ExecutorType e_type) {
 struct ExecutorSelectionArgs {
   bool has_ctrl_node;
   size_t launch_num;
-  size_t sync_num;
 };
 void ExtractImportantInfo(const ge::ExecuteGraphPtr &exe_graph, ExecutorSelectionArgs &arg) {
   for (const auto node : exe_graph->GetAllNodes()) {
-    const auto &node_type = node->GetType();
+    const auto node_type = node->GetTypePtr();
     if (!arg.has_ctrl_node) {
       if (IsIfOrCaseType(node_type) || IsWhileType(node_type)) {
         arg.has_ctrl_node = true;
@@ -57,9 +56,6 @@ void ExtractImportantInfo(const ge::ExecuteGraphPtr &exe_graph, ExecutorSelectio
       arg.launch_num++;
       continue;
     }
-    if (IsSyncStreamNode(node_type)) {
-      arg.sync_num++;
-    }
   }
 }
 ExecutorType SelectExecutor(const ge::ExecuteGraphPtr &exe_graph, const ExecutorOption *executor_option) {
@@ -67,8 +63,8 @@ ExecutorType SelectExecutor(const ge::ExecuteGraphPtr &exe_graph, const Executor
       (executor_option->GetExecutorType() != ExecutorType::kTprt)) {
     return executor_option->GetExecutorType();
   }
-  constexpr size_t kLaunchNumLimit = 5U;
-  ExecutorSelectionArgs arg = {false, 0U, 0U};
+  constexpr size_t kLaunchNumLimit = 5UL;
+  ExecutorSelectionArgs arg = {false, 0UL};
   ExtractImportantInfo(exe_graph, arg);
 
   if (executor_option && (executor_option->GetExecutorType() == ExecutorType::kTprt)) {

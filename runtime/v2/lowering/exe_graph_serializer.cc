@@ -233,7 +233,7 @@ ge::graphStatus ExeGraphSerializer::SerializeComputeNodeInfo(const std::vector<g
     // 且序列化后的value属性在执行时也不会使用，因此考虑const计算结点的ir属性做特殊处理不做序列化
     // 正式方案：应该对const的weight(tensor)进行共享内存，全局使用同一份内存避免内存浪费
     std::unique_ptr<uint8_t[]> compute_node_info;
-    if (IsConstType(compute_node->GetType())) {
+    if (IsConstType(compute_node->GetTypePtr())) {
       compute_node_info = CreateComputeNodeInfoWithoutIrAttr(compute_node, buffer_pool, private_attrs, total_size);
     } else {
       compute_node_info = CreateComputeNodeInfo(compute_node, buffer_pool, private_attrs, total_size);

@@ -39,7 +39,7 @@ ValueHolderPtr CreateInnerData(int32_t index) {
 }
 
 std::string GetGuarderOutside(const ge::FastNode *node) {
-  if (!IsInnerDataType(node->GetType())) {
+  if (!IsInnerDataType(node->GetTypePtr())) {
     return "";
   }
   std::string outside_guarder_type;
@@ -53,7 +53,7 @@ GuarderInfo FindGuarder(const ge::EdgeSrcEndpoint &edge_src_point) {
   auto src_node = edge_src_point.node;
   const auto guarder_type = GetGuarderOutside(src_node);
   if (!guarder_type.empty()) {
-    if (!IsFreeNode(guarder_type)) {
+    if (!IsFreeNode(guarder_type.c_str())) {
       GELOGE(ge::PARAM_INVALID, "get guarder type of node %s[%s] failed, guarder type = %s",
              src_node->GetNamePtr(), src_node->GetTypePtr(),
              guarder_type.c_str());
@@ -270,7 +270,7 @@ ge::graphStatus CalcChainConflictSolvePolicy(const ge::FastNode * const node,
     size_t output_index = 0U;
     for (const auto &in_node : netoutput->GetInDataNodes()) {
       GE_ASSERT_TRUE(output_index < output_indexes_to_input_indexes.size());
-      if (IsInnerDataType(in_node->GetType())) {
+      if (IsInnerDataType(in_node->GetTypePtr())) {
         int32_t data_index;
         GE_ASSERT_TRUE(ge::AttrUtils::GetInt(in_node->GetOpDescBarePtr(), kFeedIndex, data_index));
         output_indexes_to_input_indexes[output_index++].insert(data_index);

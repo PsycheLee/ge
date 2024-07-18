@@ -44,7 +44,7 @@ struct NodePriorities {
   std::vector<bool> seen_nodes;
 };
 bool IsTargetNode(const ge::FastNode *const node) {
-  if (IsLaunchNode(node->GetType())) {
+  if (IsLaunchNode(node->GetTypePtr())) {
     return true;
   }
   const auto &subgraph_names = node->GetOpDescBarePtr()->GetSubgraphInstanceNames();
@@ -114,7 +114,7 @@ void MarkFreeAndEventNodeAncestorsPriority(ge::FastNode *const priority_node, No
 
   for (auto &node_id_to_node : unset_ancestors_to_node) {
     int64_t priority = lowest_priority;
-    if (IsSendEventsNode(node_id_to_node.second->GetType())) {
+    if (IsSendEventsNode(node_id_to_node.second->GetTypePtr())) {
       priority = lowest_priority + 1;
     }
     GELOGD("Set priority %" PRId64 " to node %s for priority node %s", priority, node_id_to_node.second->GetNamePtr(),
@@ -184,12 +184,12 @@ ge::graphStatus NodePriorityCalculator::CalcNodeExecutionPriorities(const std::v
 
         // 将launch的优先级设置为node_id * 10 + 9，即该区间里最低的优先级
         launch_priority = (compute_node_id * kPriorityExpansion) + (kPriorityExpansion - 1);
-        if (IsAtomicLaunchNode(node->GetType())) {
+        if (IsAtomicLaunchNode(node->GetTypePtr())) {
           launch_priority -= kPriorityDecrease;
         }
       }
       (void)launch_priority_to_launch_node.emplace(launch_priority++, node);
-    } else if (IsFreeNode(node->GetType()) || IsSendEventsNode(node->GetType())) {
+    } else if (IsFreeNode(node->GetTypePtr()) || IsSendEventsNode(node->GetTypePtr())) {
       pending_mark_nodes.emplace_back(node);
     } else {
       // do nothing

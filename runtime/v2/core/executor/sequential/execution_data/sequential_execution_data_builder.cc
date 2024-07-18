@@ -133,8 +133,8 @@ SequentialExecutionDataBuilder &SequentialExecutionDataBuilder::ReOrderByPriorit
 }
 ge::graphStatus SequentialExecutionDataBuilder::ReadInOneNode(ge::FastNode *const node, GraphNode &graph_nodes,
                                                               ResourceGuard *resource_guard) {
-  auto node_type = node->GetType();
-  if (IsInnerDataType(node_type) || IsInnerOutput(node_type) || IsTypeOutputData(node_type.c_str())) {
+  const auto node_type = node->GetTypePtr();
+  if (IsInnerDataType(node_type) || IsInnerOutput(node_type) || IsTypeOutputData(node_type)) {
     return ge::GRAPH_SUCCESS;
   }
   if (IsFeedType(node_type) || IsConstFeedType(node_type)) {

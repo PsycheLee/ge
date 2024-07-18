@@ -116,7 +116,7 @@ ge::graphStatus SubgraphNodeInnerDataRemover::UpdateInnerDataIndex(const std::ve
 
 ge::graphStatus SubgraphNodeInnerDataRemover::Init() {
   GE_ASSERT_NOTNULL(parent_fast_node_);
-  if (IsWhileType(parent_fast_node_->GetType())) {
+  if (IsWhileType(parent_fast_node_->GetTypePtr())) {
     variant_num_ = parent_fast_node_->GetDataOutNum();
   }
   auto input_num = parent_fast_node_->GetDataInNum();

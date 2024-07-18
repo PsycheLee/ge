@@ -15,7 +15,7 @@ namespace ge {
 using HostResourceMgrPtr = std::unique_ptr<HostResourceManager>;
 enum class HostResourceType {
   kWeight  = 0, // including const/constant
-  // kKernelBin,
+  kKernelBin,
   // kTilingData,
   kNum,
 };

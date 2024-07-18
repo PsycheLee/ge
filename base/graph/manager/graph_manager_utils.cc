@@ -19,18 +19,19 @@
 namespace ge {
 GraphNode::GraphNode(const GraphId graph_id) : graph_id_(graph_id), sem_(1U), const_mem_(), feature_mem_() {
   std::string opt;
-  (void)GetContext().GetOption("ge.graphMaxParallelModelNum", opt);
+  (void)GetContext().GetOption(GRAPH_MAX_PARALLEL_MODEL_NUM, opt);
   int32_t max_num = 0;
   try {
     max_num = std::stoi(opt);
     if (max_num > 0) {
       max_load_record_ = max_num;
     } else {
-      GELOGW("Option ge.instanceMaxParallelNum param failed:%s", opt.c_str());
+      GELOGW("Option %s param failed:%s", GRAPH_MAX_PARALLEL_MODEL_NUM.c_str(), opt.c_str());
     }
   } catch (...) {
-    GELOGW("Option ge.instanceMaxParallelNum param failed:%s", opt.c_str());
+    GELOGW("Option %s param failed:%s", GRAPH_MAX_PARALLEL_MODEL_NUM.c_str(), opt.c_str());
   }
+  GELOGD("[GraphManager] graphMaxParallelModelNum is %u", max_load_record_);
 }
 
 GraphNode::~GraphNode() = default;
