@@ -147,6 +147,16 @@ Status FlowGwClient::StartFlowGwFromTsd(uint32_t device_id, const std::string &g
   return SUCCESS;
 }
 
+Status FlowGwClient::ToVisibleDeviceId(const std::vector<int32_t> &logical_device_ids,
+                                       std::vector<int32_t> &visible_device_ids) {
+  for (auto logical_device_id : logical_device_ids) {
+    int32_t visible_device_id = logical_device_id;
+    GE_CHK_RT_RET(rtGetVisibleDeviceIdByLogicDeviceId(logical_device_id, &visible_device_id));
+    visible_device_ids.emplace_back(visible_device_id);
+  }
+  return SUCCESS;
+}
+
 Status FlowGwClient::StartFlowGw() {
   if (is_proxy_) {
     const auto &mem_group_name = MemoryGroupManager::GetInstance().GetRemoteMemGroupName(device_id_);
@@ -161,7 +171,8 @@ Status FlowGwClient::StartFlowGw() {
   param.device_id = device_id_;
   param.group_name = mem_group_name;
   param.res_ids = res_ids_;
-  param.dev_ids = node_config.proxy_device_ids;
+  GE_CHK_STATUS_RET(ToVisibleDeviceId(node_config.proxy_device_ids, param.dev_ids),
+                    "Failed to covert logical device id to visible device id");
   GE_CHK_STATUS_RET(InnerStartFlowGw(param),
                     "Failed to start flowgw, device_id = %d, memory group = %s.",
                     device_id_, mem_group_name.c_str());
