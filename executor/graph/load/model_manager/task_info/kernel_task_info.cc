@@ -126,29 +126,28 @@ static bool IsL0ExceptionDumpFormat(const ge::ArgDesc &arg_desc) {
 }  // namespace
 
 namespace ge {
-bool KernelTaskInfo::IsSeparatelyCleanTask(const std::string &kernel_name) const {
-  const std::string attr_key_kernel_name = op_desc_->GetName() + "_atomic_kernelname";
+static bool IsSeparatelyCleanTask(const OpDescPtr &op_desc, const std::string &kernel_name) {
+  const std::string attr_key_kernel_name = op_desc->GetName() + "_atomic_kernelname";
   std::string attr_val_kernel_name;
   bool has_set_atomic_kernel_name =
-      AttrUtils::GetStr(op_desc_, attr_key_kernel_name, "_atomic_kernelname", attr_val_kernel_name) &&
+      ge::AttrUtils::GetStr(op_desc, attr_key_kernel_name, "_atomic_kernelname", attr_val_kernel_name) &&
       (kernel_name.compare(attr_val_kernel_name) == 0);
   // fe set atomic clean/memset kernel name into corresponding nodes
   // as this, ge can use this attr to find separate atomic clean/memset op
-  has_set_atomic_kernel_name = has_set_atomic_kernel_name && (op_desc_->GetType() != ATOMICADDRCLEAN) &&
-                               (op_desc_->GetType() != MEMSET);
+  has_set_atomic_kernel_name =
+      has_set_atomic_kernel_name && (op_desc->GetType() != ge::ATOMICADDRCLEAN) && (op_desc->GetType() != ge::MEMSET);
   if (!has_set_atomic_kernel_name) {
     return false;
   }
-  const bool is_need_atomic_clean = davinci_model_->IsNeedAtomicCleanTask(op_desc_);
-  GELOGD("Node: %s has_set_atomic_kernel_name: %d, is_need_atomic_clean: %d.", op_desc_->GetName().c_str(),
+  const bool is_need_atomic_clean = IsNeedAtomicCleanTask(op_desc);
+  GELOGD("Node: %s has_set_atomic_kernel_name: %d, is_need_atomic_clean: %d.", op_desc->GetNamePtr(),
          static_cast<int32_t>(has_set_atomic_kernel_name), static_cast<int32_t>(is_need_atomic_clean));
-  return (is_need_atomic_clean || is_soft_sync_op_);
+  return is_need_atomic_clean;
 }
 
-bool KernelTaskInfo::IsWspAddrFolded(const OpDescPtr &op_desc) const {
+static bool IsWspAddrFolded(const OpDescPtr &op_desc) {
   std::string wsp_mode = kWspUnfoldedMode;
-  return ge::AttrUtils::GetStr(op_desc, kAttrNameAtomicWspMode, wsp_mode) &&
-         (wsp_mode == kWspFoldedMode);
+  return ge::AttrUtils::GetStr(op_desc, kAttrNameAtomicWspMode, wsp_mode) && (wsp_mode == kWspFoldedMode);
 }
 
 void KernelTaskInfo::UpdateIoAndWorkspaceAddrs(const IowAddrs &iow_addrs) {
@@ -219,7 +218,7 @@ Status KernelTaskInfo::InitKernel(const domi::TaskDef &task_def, const PisToArgs
   // Old model will not take this value, its default value is 0,need to convert to the real default value 1.
   block_dim_ = (kernel_def.block_dim() == 0U) ? 1U : kernel_def.block_dim();
   cfg_.blockDimOffset = kernel_def.block_dim_offset();
-  is_separately_clean_task_ = IsSeparatelyCleanTask(kernel_def.kernel_name());
+  is_separately_clean_task_ = IsSeparatelyCleanTask(op_desc_, kernel_def.kernel_name());
 
   is_addrs_folded_ = IsWspAddrFolded(op_desc_);
   GE_CHK_STATUS_RET_NOLOG(InitKernelByContext(task_def, context, args));
@@ -1496,17 +1495,6 @@ Status KernelTaskInfo::CopyTilingDataIfNeeded() {
            static_cast<uint32_t>(cfg_.schemMode));
   }
 
-  const auto &arg_descs = args_format_holder_.arg_descs;
-  for (const auto &arg_format : arg_descs) {
-    if ((arg_format.addr_type == AddrType::TILING) && (run_info == nullptr)) {
-      run_info = MakeShared<optiling::utils::OpRunInfo>(0, false, 0);
-      GE_CHECK_NOTNULL(run_info);
-      GE_CHK_STATUS_RET(optiling::RuntimeRtParseAndTiling(*operator_, davinci_model_->MutablePlatformInfo(), *run_info,
-                                                          *davinci_model_->GetSpaceRegistries()),
-                        "Recall tiling for op: %s failed.", op_desc_->GetNamePtr());
-    }
-  }
-
   if (run_info != nullptr) {
     cfg_.schemMode = static_cast<uint8_t>(run_info->GetScheduleMode() & k2BitsMask);
     if (run_info->GetAllTilingData().str().empty()) {
@@ -1720,7 +1708,7 @@ Status KernelTaskInfo::InitTVMTask(const domi::KernelDefWithHandle &kernel_def) 
   std::string prefix = is_separately_clean_task_ ? kAtomicPrefix : "";
   std::string kernel_handle_name = davinci_model_->GetBinHandleKey(*op_desc_, prefix, is_separately_clean_task_);
   GE_ASSERT_TRUE(TBEHandleStore::GetInstance().FindTBEHandle(kernel_handle_name, handle_),
-                 "Kernel bin is not founded for op :[%s] with  name:[%s]", op_desc_->GetNamePtr(),
+                 "Kernel bin is not found for op :[%s] with  name:[%s]", op_desc_->GetNamePtr(),
                  kernel_handle_name.c_str());
   node_info_ = kernel_def.node_info() + "/";
   cfg_.schemMode = static_cast<uint8_t>(kernel_def.schedule_mode() & k2BitsMask);

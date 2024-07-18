@@ -67,15 +67,9 @@ ge::graphStatus TprtExecutionDataBuilder::CreateKernelOutputs(
     auto kernel_funcs = KernelRegistry::GetInstance().FindKernelFuncs(org_node->GetType());
     GE_ASSERT_NOTNULL(kernel_funcs);
 
-    // todo:这里处理是基于主体代码已上库，引擎再修改
     if (kernel_funcs->outputs_creator != nullptr) {
       GE_ASSERT_GRAPH_SUCCESS(
           kernel_funcs->outputs_creator(org_node, reinterpret_cast<KernelContext *>(&exe_node->context)));
-    } else {
-      if (kernel_funcs->outputs_creator_func != nullptr) {
-        GE_ASSERT_GRAPH_SUCCESS(
-            kernel_funcs->outputs_creator_func(nullptr, reinterpret_cast<KernelContext *>(&exe_node->context)));
-      }
     }
   }
   return ge::GRAPH_SUCCESS;

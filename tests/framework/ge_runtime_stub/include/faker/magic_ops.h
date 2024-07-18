@@ -38,7 +38,7 @@ class MagicOpFaker : public BaseNodeExeFaker {
     return kernel_(context);
   }
 
-  ge::graphStatus OutputCreator(const ge::Node *node, KernelContext *context) const override {
+  ge::graphStatus OutputCreator(const ge::FastNode *node, KernelContext *context) const override {
     auto output_num = context->GetOutputNum();
 
     size_t output_index = 0;

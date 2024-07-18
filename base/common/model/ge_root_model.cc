@@ -13,6 +13,7 @@
 #include "common/op_tiling/op_tiling_rt2.h"
 #include "common/checker.h"
 #include "inc/graph/ge_context.h"
+#include "common/host_resource_center/host_resource_serializer.h"
 
 namespace ge {
 namespace {
@@ -38,9 +39,7 @@ Status GetP2pFixedFeatureMemorySize(const GeRootModel *ge_root_model, size_t &p2
 }
 Status GeRootModel::Initialize(const ComputeGraphPtr &root_graph) {
   SetRootGraph(root_graph);
-  host_resource_center_ = ge::MakeShared<HostResourceCenter>();
   GE_ASSERT_NOTNULL(host_resource_center_);
-  GE_ASSERT_SUCCESS(host_resource_center_->Initialize());
   GE_ASSERT_SUCCESS(host_resource_center_->TakeOverHostResources(root_graph));
   return SUCCESS;
 }
@@ -170,14 +169,6 @@ bool GeRootModel::CheckAndSetNeedSoInOM() {
 
   bool stc_to_dyn_soft_sync = false;
   for (const auto &node : comp_graph->GetAllNodes()) {
-    const auto tiling_info =
-        node->GetOpDesc()->GetExtAttr<std::shared_ptr<optiling::utils::OpRunInfo>>(ge::ATTR_NAME_OP_RUN_INFO);
-    const auto atomic_tiling_info =
-        node->GetOpDesc()->GetExtAttr<std::shared_ptr<optiling::utils::OpRunInfo>>(ge::ATTR_NAME_ATOMIC_OP_RUN_INFO);
-    if ((tiling_info != nullptr) || (atomic_tiling_info != nullptr)) {
-      so_in_om_ = true;
-      return true;
-    }
     (void)ge::AttrUtils::GetBool(node->GetOpDesc(), "_static_to_dynamic_softsync_op", stc_to_dyn_soft_sync);
     if (stc_to_dyn_soft_sync) {
       so_in_om_ = true;

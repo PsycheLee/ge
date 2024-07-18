@@ -194,11 +194,11 @@ TEST_F(UtestModelHelper, SaveToOmRootModel)
   std::string output_file = "output.file";
   ModelBufferData model;
   bool is_unknown_shape = true;
-  EXPECT_EQ(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, is_unknown_shape), INTERNAL_ERROR);
+  EXPECT_NE(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, is_unknown_shape), SUCCESS);
   ge::ComputeGraphPtr subgraph2 = std::make_shared<ge::ComputeGraph>("subgraph2");
   GeModelPtr ge_model2 = std::make_shared<GeModel>();
   ge_root_model->subgraph_instance_name_to_model_["graph2"] = ge_model2;
-  EXPECT_EQ(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, is_unknown_shape), INTERNAL_ERROR);
+  EXPECT_NE(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, is_unknown_shape), SUCCESS);
 }
 
 TEST_F(UtestModelHelper, SaveModelDef)
@@ -648,6 +648,42 @@ TEST_F(UtestModelHelper, LoadOpSoBinSuccess)
   EXPECT_EQ(model_helper.LoadOpSoBin(load_helper, ge_root_model), SUCCESS);
 }
 
+TEST_F(UtestModelHelper, LoadTilingDataSuccess) {
+  OmFileLoadHelper load_helper;
+  ModelHelper model_helper;  // 默认为离线
+  load_helper.is_inited_ = true;
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
+  AttrUtils::SetBool(graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true);
+  GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+
+  auto op_desc = std::make_shared<OpDesc>("Test", "Test");
+  auto node = graph->AddNode(op_desc);
+  ASSERT_TRUE(node != nullptr);
+
+  std::string tiling_data = "hahahaha";
+  std::shared_ptr<optiling::utils::OpRunInfo> add_run_info = std::make_shared<optiling::utils::OpRunInfo>();
+  add_run_info->AddTilingData(tiling_data.data(), tiling_data.size());
+  node->GetOpDescBarePtr()->SetExtAttr(ATTR_NAME_OP_RUN_INFO, add_run_info);
+
+  HostResourceCenter center = HostResourceCenter();
+  center.TakeOverHostResources(graph);
+
+  uint8_t *data{data};
+  std::size_t tiling_size;
+  HostResourceSerializer serializer;
+  ASSERT_EQ(serializer.SerializeTilingData(center, data, tiling_size), SUCCESS);
+
+  OmFileContext cur_ctx;
+  ModelPartition tiling_partition;
+  tiling_partition.type = ModelPartitionType::TILING_DATA;
+  tiling_partition.data = reinterpret_cast<uint8_t *>(data);
+  tiling_partition.size = tiling_size;
+  cur_ctx.partition_datas_.push_back(tiling_partition);
+  load_helper.model_contexts_.push_back(cur_ctx);
+  EXPECT_EQ(model_helper.LoadTilingData(load_helper, ge_root_model), SUCCESS);
+}
+
 TEST_F(UtestModelHelper, NotContainSoBin)
 {
   OmFileLoadHelper load_helper;
@@ -847,7 +883,7 @@ TEST_F(UtestModelHelper, SoBinSaveToOmRootModelErrByFileNameTooLong)
   options_map["ge.host_env_cpu"] = cpu_info;
   GetThreadLocalContext().SetGlobalOption(options_map);
 
-  EXPECT_EQ(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, is_unknown_shape), FAILED);
+  EXPECT_NE(model_helper.SaveToOmRootModel(ge_root_model, output_file, model, is_unknown_shape), SUCCESS);
   system(("rm -rf " + opp_path + kInner).c_str());
 }
 

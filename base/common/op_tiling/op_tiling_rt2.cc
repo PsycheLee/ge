@@ -581,29 +581,6 @@ ge::graphStatus AicoreRtParseAndTiling(const ge::Operator &op, const fe::PlatFor
   return RtParseAndTiling(op, op_compile_info_json->c_str(), platform_infos, callback, space_registries);
 }
 
-// for static shape op
-ge::graphStatus RuntimeRtParseAndTiling(const ge::Operator &op, fe::PlatFormInfos &platform_infos,
-                                        OpRunInfoV2 &run_info,
-                                        const gert::OpImplSpaceRegistryArray &space_registries) {
-  const auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
-  GE_CHECK_NOTNULL(op_desc);
-  GELOGD("Call runtime tiling for op: %s, type: %s.", op_desc->GetName().c_str(), op_desc->GetType().c_str());
-
-  const std::string * const op_compile_info_json = ge::AttrUtils::GetStr(op_desc, kCompileInfoJson);
-  const char_t *const compile_info = (op_compile_info_json == nullptr) ? "" : op_compile_info_json->c_str();
-  const auto callback = [&run_info](gert::KernelContext *kernel_context)->ge::graphStatus {
-    return ConvertFromContextToRunInfo(kernel_context, run_info);
-  };
-
-  const auto node = ge::NodeUtilsEx::GetNodeFromOperator(op);
-  GE_CHECK_NOTNULL(node);
-  const auto graph = node->GetOwnerComputeGraph();
-  GE_CHECK_NOTNULL(graph);
-  GE_ASSERT_GRAPH_SUCCESS(ge::RecoverIrDefinitions(graph));
-  UpdateCoreNumByCoreType(op_desc, platform_infos);
-  return RtParseAndTiling(op, compile_info, platform_infos, callback, space_registries);
-}
-
 // for soft sync op
 ge::graphStatus SoftSyncOpRtParseAndTiling(const ge::Operator &op, fe::PlatFormInfos &platform_infos,
                                            OpRunInfoV2 &run_info,

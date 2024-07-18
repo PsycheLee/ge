@@ -12,20 +12,15 @@
 #include "common/plugin/ge_util.h"
 #include "graph/compute_graph.h"
 #include "common/host_resource_center/weight_manager.h"
+#include "common/host_resource_center/tiling_resource_manager.h"
 #include "common/host_resource_center/kernel_bin_manager.h"
 namespace ge {
-Status HostResourceCenter::Initialize() {
-  auto weight_manager = MakeUnique<WeightManager>();
-  GE_ASSERT_NOTNULL(weight_manager);
-  resource_managers_[static_cast<size_t>(HostResourceType::kWeight)] = std::move(weight_manager);
-
-  auto kernel_bin_manager = MakeUnique<KernelBinManager>();
-  GE_ASSERT_NOTNULL(kernel_bin_manager);
-  resource_managers_[static_cast<size_t>(HostResourceType::kKernelBin)] = std::move(kernel_bin_manager);
-
-  // todo tiling data
-  return SUCCESS;
+HostResourceCenter::HostResourceCenter() {
+  resource_managers_[static_cast<size_t>(HostResourceType::kWeight)] = MakeUnique<WeightManager>();
+  resource_managers_[static_cast<size_t>(HostResourceType::kKernelBin)] = MakeUnique<KernelBinManager>();
+  resource_managers_[static_cast<size_t>(HostResourceType::kTilingData)] = MakeUnique<TilingResourceManager>();
 }
+
 const HostResourceManager *HostResourceCenter::GetHostResourceMgr(HostResourceType type) const {
   GE_ASSERT_TRUE(static_cast<size_t>(type) < resource_managers_.size());
   return resource_managers_[static_cast<size_t>(type)].get();
@@ -35,9 +30,10 @@ Status HostResourceCenter::TakeOverHostResources(const ComputeGraphPtr &root_gra
   GE_ASSERT_TRUE(!resource_managers_.empty());
   for (const auto &node : root_graph->GetAllNodes()) {
     for (auto &resource_mgr : resource_managers_) {
+      GE_ASSERT_NOTNULL(resource_mgr);
       GE_ASSERT_GRAPH_SUCCESS(resource_mgr->TakeoverResources(node->GetOpDesc()));
     }
   }
   return SUCCESS;
 }
-} // namespace ge
+}  // namespace ge

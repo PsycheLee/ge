@@ -1377,7 +1377,12 @@ TEST_F(UtestFftsPlusTaskInfo, sucess_ffts_plus_task_info_hardware_aicaiv_ctx_wit
   g_host = malloc(g_arg_len);
   args[0U].host_addr = g_host;
   args[0U].dev_addr = PtrToValue(g_dev);
-  EXPECT_EQ(task_info.Init(task_def, &davinci_model, args), SUCCESS);
+
+  PisToPersistentWorkspace persistant_workspace;
+  int64_t persist_dev[512] = {0};
+  persistant_workspace[0].dev_addr = reinterpret_cast<uint64_t>(persist_dev);
+  persistant_workspace[0].len = 512;
+  EXPECT_EQ(task_info.Init(task_def, &davinci_model, args, persistant_workspace), SUCCESS);
   task_info.Release();
 }
 
@@ -1647,7 +1652,11 @@ TEST_F(UtestFftsPlusTaskInfo, sucess_ffts_plus_task_info_hardware_auto_mixaicaiv
   g_host = malloc(g_arg_len);
   args[0U].host_addr = g_host;
   args[0U].dev_addr = PtrToValue(g_dev);
-  EXPECT_EQ(task_info.Init(task_def, &davinci_model, args), SUCCESS);
+  PisToPersistentWorkspace persistant_workspace;
+  int64_t persist_dev[512] = {0};
+  persistant_workspace[0].dev_addr = reinterpret_cast<uint64_t>(persist_dev);
+  persistant_workspace[0].len = 512;
+  EXPECT_EQ(task_info.Init(task_def, &davinci_model, args, persistant_workspace), SUCCESS);
   task_info.Release();
 }
 
@@ -1714,7 +1723,11 @@ TEST_F(UtestFftsPlusTaskInfo, sucess_ffts_plus_task_info_hardware_mixaicaiv_ctx_
   g_host = malloc(g_arg_len);
   args[0U].host_addr = g_host;
   args[0U].dev_addr = PtrToValue(g_dev);
-  EXPECT_EQ(task_info.Init(task_def, &davinci_model, args), SUCCESS);
+  PisToPersistentWorkspace persistant_workspace;
+  int64_t persist_dev[512] = {0};
+  persistant_workspace[0].dev_addr = reinterpret_cast<uint64_t>(persist_dev);
+  persistant_workspace[0].len = 512;
+  EXPECT_EQ(task_info.Init(task_def, &davinci_model, args, persistant_workspace), SUCCESS);
   task_info.Release();
 }
 
@@ -2885,7 +2898,11 @@ TEST_F(UtestFftsPlusTaskInfo, manual_ffts_subgraph_args_init) {
   g_host = malloc(g_arg_len);
   args[0U].host_addr = g_host;
   args[0U].dev_addr = PtrToValue(g_dev);
-  EXPECT_EQ(task_info.Init(task_def, &davinci_model, args), SUCCESS);
+  PisToPersistentWorkspace persistant_workspace;
+  int64_t persist_dev[512] = {0};
+  persistant_workspace[0].dev_addr = reinterpret_cast<uint64_t>(persist_dev);
+  persistant_workspace[0].len = 512;
+  EXPECT_EQ(task_info.Init(task_def, &davinci_model, args, persistant_workspace), SUCCESS);
   task_info.Release();
 }
 
@@ -3523,25 +3540,6 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_profiling) {
   ASSERT_EQ(model_executor.Finalize(), SUCCESS);
 }
 
-static uint32_t IFATiling(gert::TilingContext *context) {
-  context->SetNeedAtomic(false);
-  context->SetTilingKey(666U);
-  context->SetBlockDim(666U);
-  size_t *workspace_size = context->GetWorkspaceSizes(1);
-  *workspace_size = 64U;
-  return ge::GRAPH_SUCCESS;
-}
-
-static uint32_t IFATilingParse(gert::KernelContext *context) {
-  (void)context;
-  return ge::GRAPH_SUCCESS;
-}
-
-static void* IFACompileInfoCreator() {
-  auto tmp =  ge::MakeShared<char>();
-  return tmp.get();
-}
-
 TEST_F(UtestFftsPlusTaskInfo, load_mixl2_with_args_format_successfully) {
   auto hcom_hidden_func = [](const ge::OpDescPtr &op_desc, void *&addr) {
     addr = reinterpret_cast<void *>(0xf1);
@@ -3574,19 +3572,6 @@ TEST_F(UtestFftsPlusTaskInfo, load_mixl2_with_args_format_successfully) {
 
   auto root_graph = std::make_shared<ComputeGraph>("root_graph");
   const auto &op_desc = CreateOpDesc("ifa", "IFAFake");
-
-  gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-  auto &space_registry_array = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  gert::OpImplKernelRegistry::OpImplFunctions funcs;
-  funcs.tiling = IFATiling;
-  funcs.tiling_parse = IFATilingParse;
-  funcs.compile_info_creator = IFACompileInfoCreator;
-  funcs.compile_info_deleter = nullptr;
-  types_to_impl["IFAFake"] = funcs;
-  space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp))->AddRegistry(registry_holder);
-  davinci_model.SetSpaceRegistries(ge::MakeShared<gert::OpImplSpaceRegistryArray>(space_registry_array));
 
   ASSERT_NE(op_desc, nullptr);
   GeShape shape({1, 40, 1024, 256});
@@ -3662,72 +3647,6 @@ TEST_F(UtestFftsPlusTaskInfo, load_mixl2_with_args_format_successfully) {
   rtStreamDestroy(stream);
 }
 
-TEST_F(UtestFftsPlusTaskInfo, rt_tiling_for_atomic) {
-  DavinciModel davinci_model(0, nullptr);
-  domi::TaskDef task_def;
-  FftsPlusTaskInfo task_info;
-  rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
-  davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
-  davinci_model.stream_list_ = {stream};
-  davinci_model.runtime_param_.mem_size = 0x45678;
-  task_def.set_stream_id(0);
-
-  domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
-  auto root_graph = std::make_shared<ComputeGraph>("root_graph");
-  const auto &op_desc = CreateOpDesc("ifa", "IFAFake");
-  gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-  auto &space_registry_array = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  gert::OpImplKernelRegistry::OpImplFunctions funcs;
-  funcs.tiling = IFATiling;
-  funcs.tiling_parse = IFATilingParse;
-  funcs.compile_info_creator = IFACompileInfoCreator;
-  funcs.compile_info_deleter = nullptr;
-  types_to_impl["IFAFake"] = funcs;
-  space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp))->AddRegistry(registry_holder);
-  davinci_model.SetSpaceRegistries(ge::MakeShared<gert::OpImplSpaceRegistryArray>(space_registry_array));
-
-  ASSERT_NE(op_desc, nullptr);
-
-  auto ifa_node = root_graph->AddNode(op_desc);
-  std::vector<std::string> name_prefix = {"_mix_aiv"};
-  AttrUtils::SetListStr(op_desc, ATTR_NAME_KERNEL_NAMES_PREFIX, name_prefix);
-  AttrUtils::SetBool(op_desc, "_kernel_list_first_name", true);
-  davinci_model.op_list_[0] = op_desc;
-  davinci_model.operator_list_[0] =
-      MakeShared<Operator>(OpDescUtils::CreateOperatorFromNode(ifa_node));
-  AttrUtils::SetInt(op_desc, ATTR_NAME_ATTACHED_STREAM_ID, 0);
-  rtStream_t stream1 = nullptr;
-  davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream1, 0, 0, 0);
-  rtStream_t stream2 = nullptr;
-  davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream2, 0, 0, 0);
-  davinci_model.stream_list_ = {stream1, stream2};
-
-  (void)AttrUtils::SetStr(op_desc, "_mix_aiv" + ATTR_NAME_TBE_KERNEL_NAME, "mix_aiv_kernel");
-  TBEHandleStore::GetInstance().StoreTBEHandle("_mix_aivtbeKernel_test", nullptr, nullptr);
-  ffts_plus_task_def->set_op_index(0);
-  ffts_plus_task_def->set_addr_size(43);
-  InitTaskSQEInfo(ffts_plus_task_def);
-  InitTaskAdditionalDataInfo(ffts_plus_task_def);
-
-  domi::FftsPlusCtxDef *mixaicaivctx = ffts_plus_task_def->add_ffts_plus_ctx();
-  mixaicaivctx->set_op_index(0);
-  mixaicaivctx->set_context_id(0);
-  mixaicaivctx->set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_MIX_AIV));
-  InitMixL2DefForIFA(root_graph, *mixaicaivctx, "ifa");
-  mixaicaivctx->set_op_type(domi::FftsPlusCtxDef::ATOMIC);
-  TaskRunParam task_run_param = {};
-  EXPECT_EQ(task_info.ParseTaskRunParam(task_def, &davinci_model, task_run_param), SUCCESS);
-
-  std::shared_ptr<optiling::utils::OpRunInfo> tiling_info = nullptr;
-  tiling_info = op_desc->TryGetExtAttr(ATTR_NAME_ATOMIC_OP_RUN_INFO, tiling_info);
-  EXPECT_TRUE(tiling_info != nullptr);
-  task_info.Release();
-  rtStreamDestroy(stream);
-}
-
 TEST_F(UtestFftsPlusTaskInfo, load_ifa_with_tiling_dependence_successfully) {
   DavinciModel davinci_model(0, nullptr);
   domi::TaskDef task_def;
@@ -3766,19 +3685,6 @@ TEST_F(UtestFftsPlusTaskInfo, load_ifa_with_tiling_dependence_successfully) {
 
   auto root_graph = std::make_shared<ComputeGraph>("root_graph");
   const auto &op_desc = CreateOpDesc("ifa", "IFAFake");
-
-  gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-  auto &space_registry_array = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  gert::OpImplKernelRegistry::OpImplFunctions funcs;
-  funcs.tiling = IFATiling;
-  funcs.tiling_parse = IFATilingParse;
-  funcs.compile_info_creator = IFACompileInfoCreator;
-  funcs.compile_info_deleter = nullptr;
-  types_to_impl["IFAFake"] = funcs;
-  space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp))->AddRegistry(registry_holder);
-  davinci_model.SetSpaceRegistries(ge::MakeShared<gert::OpImplSpaceRegistryArray>(space_registry_array));
 
   ASSERT_NE(op_desc, nullptr);
   GeShape shape({1, 40, 1024, 256});
@@ -3907,20 +3813,6 @@ TEST_F(UtestFftsPlusTaskInfo, load_mixl2_with_args_format_with_l0_exception_dump
 
   auto root_graph = std::make_shared<ComputeGraph>("root_graph");
   const auto &op_desc = CreateOpDesc("ifa", "IFAFake");
-
-  gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-  auto &space_registry_array = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  gert::OpImplKernelRegistry::OpImplFunctions funcs;
-  funcs.tiling = IFATiling;
-  funcs.tiling_parse = IFATilingParse;
-  funcs.compile_info_creator = IFACompileInfoCreator;
-  funcs.compile_info_deleter = nullptr;
-  types_to_impl["IFAFake"] = funcs;
-  space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp))->AddRegistry(registry_holder);
-  davinci_model.SetSpaceRegistries(ge::MakeShared<gert::OpImplSpaceRegistryArray>(space_registry_array));
-
   ASSERT_NE(op_desc, nullptr);
   GeShape shape({1, 40, 1024, 256});
   GeTensorDesc desc(shape);

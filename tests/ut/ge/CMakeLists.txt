@@ -208,6 +208,8 @@ set(COMMON_SRC_FILES
     "${AIR_CODE_DIR}/base/common/memory/feature_memory_impl.cc"
     "${AIR_CODE_DIR}/base/common/option_supportion_checker.cc"
     "${AIR_CODE_DIR}/base/common/host_resource_center/host_resource_center.cc"
+    "${AIR_CODE_DIR}/base/common/host_resource_center/host_resource_serializer.cc"
+    "${AIR_CODE_DIR}/base/common/host_resource_center/tiling_resource_manager.cc"
     "${AIR_CODE_DIR}/base/common/host_resource_center/weight_manager.cc"
 )
 
@@ -1205,6 +1207,7 @@ set(BASE_COMMON_TEST_FILES
     "common/preload/pre_model_utils_unittest.cc"
     "common/preload/pre_davinci_model_unittest.cc"
     "common/preload/pre_model_partition_utils_unittest.cc"
+    "common/tiling_resource_manager_unittest.cc"
     "common/weight_manager_unittest.cc"
     "common/kernel_bin_manager_unittest.cc"
 )

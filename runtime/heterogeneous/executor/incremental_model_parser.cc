@@ -13,10 +13,12 @@
 #include "common/proto_util.h"
 #include "proto/task.pb.h"
 #include "common/host_resource_center/host_resource_center.h"
+#include "common/host_resource_center/host_resource_serializer.h"
 
 namespace ge {
 namespace {
 constexpr uint64_t kBlockSize = 1024U * 1024U * 10U;
+constexpr uint32_t kMaxIncreasePartitionNum = 2U;
 }
 
 IncrementalModelParser::IncrementalModelParser(uint64_t model_size) : model_size_(model_size) {}
@@ -187,6 +189,9 @@ Status IncrementalModelParser::OnSubmodelParsed(bool &has_next) {
     GE_ASSERT_SUCCESS(root_model_->Initialize(model_->GetGraph()));
     root_model_->SetModelName(model_->GetGraph()->GetName());
     GELOGD("Set model name success, model_name is %s", model_->GetGraph()->GetName().c_str());
+    GE_ASSERT_SUCCESS(HostResourceSerializer::RecoverOpRunInfoToExtAttrs(*root_model_->GetHostResourceCenterPtr(),
+                                                                         model_->GetGraph()),
+                      "Recover op_run_info to exe attr failed.");
   }
   if (root_model_->GetSubgraphInstanceNameToModel().size() < num_models_) {
     // more submodel to parse
@@ -269,8 +274,14 @@ Status IncrementalModelParser::ParsePartitionTableNum() {
   partition.type = ParsePartitionType::kPartitionTable;
   partition_descs_.emplace_back(partition);
 
-  if (!(IsPartitionTableNumValid(num_partitions_, 0) ||
-      IsPartitionTableNumValid(num_partitions_, 1))) {
+  bool is_partition_num_valid = false;
+  for (uint32_t i = 0U; i <= kMaxIncreasePartitionNum; ++i) {
+    if (IsPartitionTableNumValid(num_partitions_, i)) {
+      is_partition_num_valid = true;
+      break;
+    }
+  }
+  if (!is_partition_num_valid) {
     GELOGE(PARAM_INVALID, "Invalid partition_table->num:%u", num_partitions_);
     return PARAM_INVALID;
   }
@@ -341,6 +352,15 @@ Status IncrementalModelParser::ParseCurrentPartition() {
       GELOGD("[Load][ModelInOutInfo] success");  // need do nothing
       break;
     }
+    case ParsePartitionType::kTilingData: {
+      GE_ASSERT_NOTNULL(root_model_);
+      GE_ASSERT_NOTNULL(root_model_->GetHostResourceCenterPtr());
+      GE_ASSERT_SUCCESS(
+          HostResourceSerializer::DeSerializeTilingData(*root_model_->GetHostResourceCenterPtr(), buf, size),
+          "Failed to deserialize tiling data.");
+      GELOGD("[Load][TilingData] success");
+      break;
+    }
     default: {
       ret = UNSUPPORTED;
       GELOGE(UNSUPPORTED, "[Load][Partition] failed, unexpected partition type: %d",
@@ -381,6 +401,9 @@ IncrementalModelParser::ParsePartitionType IncrementalModelParser::ToParsePartit
       break;
     case ModelPartitionType::MODEL_INOUT_INFO:
       ret = ParsePartitionType::kModelInOutInfo;
+      break;
+    case ModelPartitionType::TILING_DATA:
+      ret = ParsePartitionType::kTilingData;
       break;
     default:
       ret = ParsePartitionType::kInvalid;

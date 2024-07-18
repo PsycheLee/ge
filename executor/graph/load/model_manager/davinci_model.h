@@ -703,11 +703,6 @@ class DavinciModel {
     return rt_model_stream_;
   }
 
-  bool IsNeedAtomicCleanTask(const OpDescPtr &op_desc) const {
-    bool need_gentask_atomic = false;
-    (void)ge::AttrUtils::GetBool(op_desc, "need_gentask_atomic", need_gentask_atomic);
-    return need_gentask_atomic;
-  }
   Status MallocExMem();
   void *MallocDynamicMemory(const size_t size, const rtMemType_t mem_type = RT_MEMORY_HBM);
   void FreeDynamicWorkspaceMemory();

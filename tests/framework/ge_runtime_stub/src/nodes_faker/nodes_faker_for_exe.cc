@@ -54,7 +54,7 @@ LowerResult FakedConverter(const ge::NodePtr &node, const LowerInput &lower_inpu
           {outputs.begin() + output_size, outputs.end()}};   // addr
 }
 
-ge::graphStatus FakeExecuteNodeOutputsCreator(const ge::Node *node, KernelContext *context) {
+ge::graphStatus FakeExecuteNodeOutputsCreator(const ge::FastNode *node, KernelContext *context) {
   auto node_type = context->GetInputValue<const char *>(0);
   auto faker = NodesFakerForExe::GetNodeExeFaker(node_type);
   GE_ASSERT_NOTNULL(faker);
@@ -72,8 +72,7 @@ ge::graphStatus FakeExecuteNode(KernelContext *context) {
 }  // namespace
 void NodesFakerForExe::FakeNode(const string &node_type, GertRuntimeStub *stub, int32_t placement) {
   stub->GetConverterStub().Register(node_type, FakedConverter, placement);
-  stub->GetKernelStub().SetUp("FakeExecuteNode", {FakeExecuteNode, nullptr,
-                                                  FakeExecuteNodeOutputsCreator, nullptr});
+  stub->GetKernelStub().SetUp("FakeExecuteNode", {FakeExecuteNode, FakeExecuteNodeOutputsCreator, nullptr, nullptr});
 }
 
 std::list<std::pair<std::string, std::shared_ptr<BaseNodeExeFaker>>> ctx_fakers;

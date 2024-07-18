@@ -19,6 +19,7 @@
 #include "graph/model.h"
 #include "platform/platform_info.h"
 #include "common/op_so_store/op_so_store.h"
+#include "common/host_resource_center/host_resource_serializer.h"
 
 namespace ge {
 class GeModel;
@@ -120,6 +121,7 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
   bool is_need_compress_ = true;
   static std::string output_file_name_;
   std::unordered_set<std::string> custom_compiler_versions_{};
+  HostResourceSerializer host_serializer_;
 
   bool IsPartitionedGraph(const GeModelPtr &cur_model) const;
 
@@ -148,7 +150,8 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
                               Buffer &model_buffer, Buffer &task_buffer, const size_t model_index = 0U) const;
 
   Status LoadOpSoBin(const OmFileLoadHelper &om_load_helper, const GeRootModelPtr &ge_root_model) const;
-
+  Status LoadTilingData(const OmFileLoadHelper &om_load_helper, const GeRootModelPtr &ge_root_model) const;
+  Status SaveTilingData(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper, const GeRootModelPtr &ge_root_model);
   void SaveOpSoInfo(const GeRootModelPtr &ge_root_model) const;
   Status SetModelCompilerVersion(const GeModelPtr &first_ge_model);
   Status LoadAndStoreOppSo(const string &path, bool is_split);

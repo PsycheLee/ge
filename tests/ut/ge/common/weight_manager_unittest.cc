@@ -107,7 +107,6 @@ TEST_F(WeightManagerUT, GetResourceBeforeTakeover_GotNullptr) {
 
 TEST_F(WeightManagerUT, TakeoverResourceSuccess_GetHostResourceMgr) {
   HostResourceCenter center;
-  EXPECT_EQ(center.Initialize(), SUCCESS);
   auto graph = gert::ShareGraph::BuildCtrlToConstGraph();
   auto const_node = graph->FindFirstNodeMatchType("Const");
 

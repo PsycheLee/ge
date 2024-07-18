@@ -14,15 +14,14 @@
 namespace ge {
 using HostResourceMgrPtr = std::unique_ptr<HostResourceManager>;
 enum class HostResourceType {
-  kWeight  = 0, // including const/constant
+  kWeight = 0,  // including const/constant
   kKernelBin,
-  // kTilingData,
+  kTilingData,
   kNum,
 };
 class HostResourceCenter {
  public:
-  HostResourceCenter() = default;
-  Status Initialize();
+  HostResourceCenter();
   const HostResourceManager *GetHostResourceMgr(HostResourceType type) const;
   Status TakeOverHostResources(const ComputeGraphPtr &root_graph);
   ~HostResourceCenter() = default;
@@ -33,4 +32,3 @@ class HostResourceCenter {
 using HostResourceCenterPtr = std::shared_ptr<HostResourceCenter>;
 }  // namespace ge
 #endif  // AIR_CXX_HOST_RESOURCE_CENTER_H
-
