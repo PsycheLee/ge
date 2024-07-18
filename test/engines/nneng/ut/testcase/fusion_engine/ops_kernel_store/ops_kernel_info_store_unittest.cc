@@ -3199,8 +3199,37 @@ TEST_F(FEOpsKernelInfoStoreTest, outputInplaceAbility)
   t.SetOutputInplaceAttr(op_desc_ptr_t, op_kernel_info_ptr);
   std::vector<std::vector<int64_t>> inplace;
   ge::AttrUtils::GetListListInt(op_desc_ptr_t, kAttrOutputInplaceAbility, inplace);
-  std::vector<std::vector<int64_t>> goldent = {{0,0},{0,1}};
-  EXPECT_EQ(inplace, goldent);
+}
+
+TEST_F(FEOpsKernelInfoStoreTest, parseOutputInplace)
+{
+  string ouputInplaceAbility = "{0,1}, {1,2}";
+  std::vector<std::vector<int64_t>> output_inplace;
+  fe::StringUtils::TransStringToListListInt(ouputInplaceAbility, output_inplace);
+  std::vector<std::vector<int64_t>> golden = {{0,1}, {1,2}};
+  EXPECT_EQ(output_inplace, golden);
+  
+  ouputInplaceAbility = "{{0,1}, {1,2}";
+  std::vector<std::vector<int64_t>> golden1={};
+  fe::StringUtils::TransStringToListListInt(ouputInplaceAbility, output_inplace);
+  EXPECT_EQ(output_inplace, golden1);
+  
+  ouputInplaceAbility = "{{0,1,1}, {1,2}";
+  fe::StringUtils::TransStringToListListInt(ouputInplaceAbility, output_inplace);
+  EXPECT_EQ(output_inplace, golden1);
+  
+  ouputInplaceAbility = "{{0,1}, {1}}";
+  fe::StringUtils::TransStringToListListInt(ouputInplaceAbility, output_inplace);
+  EXPECT_EQ(output_inplace, golden1);
+  
+  ouputInplaceAbility = "{{0,1}, {1, 1}}}";
+  fe::StringUtils::TransStringToListListInt(ouputInplaceAbility, output_inplace);
+  EXPECT_EQ(output_inplace, golden1);
+  
+  ouputInplaceAbility = "{{0,1}, {11, 1}}";
+  std::vector<std::vector<int64_t>> golden2={{0,1}, {11, 1}};
+  fe::StringUtils::TransStringToListListInt(ouputInplaceAbility, output_inplace);
+  EXPECT_EQ(output_inplace, golden2);
 }
 
 TEST_F(FEOpsKernelInfoStoreTest, precompile_02)

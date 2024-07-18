@@ -226,6 +226,15 @@ class TbeInfoAssembler {
   void SetOpImplMode(const std::string &engine_name, const ge::OpDescPtr &op_desc_ptr, te::TbeOpInfo &op_info) const;
 
  private:
+  bool SetOutputRealIndexInplaceAttr(const vector<vector<int64_t>> &output_inplace,
+                                     std::map<size_t, std::pair<size_t, size_t>> &input_ir_real_index,
+                                     std::map<size_t, std::pair<size_t, size_t>> &output_ir_real_index,
+                                     vector<vector<int64_t>> &real_output_inplace) const;
+
+  void TransIOIrIndxToRealIndex(const std::vector<size_t> &output_real_idex,
+                                const std::vector<size_t> &input_real_idex,
+                                vector<vector<int64_t>> &real_output_inplace) const;
+
   void GetPrivateAttrsList(const ge::OpDesc &op_desc, std::vector<te::TbeAttrValue> &private_attrs_list) const;
                            
   void GenerateTbePrivateAttrValue(const ge::OpDesc &op_desc,

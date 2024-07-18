@@ -79,6 +79,10 @@ std::string GetStrTaskIdByMap(const std::map<uint64_t, int64_t> &task_scope_id_m
 
 void PrintOutputInplace(const ge::OpDescPtr &opdesc, const vector<vector<int64_t>> &inplace);
 
+void GetIrIdexInstance(const ge::OpDescPtr &opdesc, 
+                       std::map<size_t, std::pair<size_t, size_t>> &input_ir_real_index,
+                       std::map<size_t, std::pair<size_t, size_t>> &output_ir_real_index);
+
 template <typename T, typename... Args>
 static inline std::shared_ptr<T> FeComGraphMakeShared(Args &&... args) {
   using T_nc = typename std::remove_const<T>::type;
