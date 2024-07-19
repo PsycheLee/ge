@@ -16,7 +16,7 @@
 
 #include "macro_utils/dt_public_scope.h"
 #include "graph/load/model_manager/davinci_model.h"
-#include "graph/load/model_manager/task_info/hccl_task_info.h"
+#include "graph/load/model_manager/task_info/hccl/hccl_task_info.h"
 #include "opskernel_executor/ops_kernel_executor_manager.h"
 #include <iostream>
 extern std::string g_qos_manager_stub_mock;

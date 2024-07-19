@@ -15,8 +15,8 @@
 
 #include "macro_utils/dt_public_scope.h"
 #include "graph/load/model_manager/davinci_model.h"
-#include "graph/load/model_manager/task_info/hccl_task_info.h"
-#include "graph/load/model_manager/task_info/dsa_task_info.h"
+#include "graph/load/model_manager/task_info/hccl/hccl_task_info.h"
+#include "graph/load/model_manager/task_info/fe/dsa_task_info.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
 #include "opskernel_executor/ops_kernel_executor_manager.h"
 #include "macro_utils/dt_public_unscope.h"
@@ -42,7 +42,7 @@ class HcclOpsKernelInfoStore : public OpsKernelInfoStore {
 
 class HcclTaskInfoTest : public testing::Test {
  protected:
-  void SetUp() { 
+  void SetUp() {
   }
   void TearDown() {
   }

@@ -20,7 +20,7 @@
 #include "hybrid/executor/resource_manager.h"
 #include "hybrid/node_executor/compiledsubgraph/known_node_executor.h"
 #include "common/dump/dump_manager.h"
-#include "graph/load/model_manager/task_info/kernel_task_info.h"
+#include "graph/load/model_manager/task_info/fe/kernel_task_info.h"
 #include "graph/passes/graph_builder_utils.h"
 
 using namespace std;

@@ -9,7 +9,7 @@
 
 #include <gtest/gtest.h>
 #include "macro_utils/dt_public_scope.h"
-#include "graph/load/model_manager/task_info/cmo_task_info.h"
+#include "graph/load/model_manager/task_info/fe/cmo_task_info.h"
 #include "graph/load/model_manager/davinci_model.h"
 
 namespace ge {

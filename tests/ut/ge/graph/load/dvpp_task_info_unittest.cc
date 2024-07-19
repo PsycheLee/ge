@@ -6,11 +6,11 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
- 
+
 #include <gtest/gtest.h>
 
 #include "macro_utils/dt_public_scope.h"
-#include "graph/load/model_manager/task_info/dvpp_task_info.h"
+#include "graph/load/model_manager/task_info/dvpp/dvpp_task_info.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
 #include "compiler/opskernel_manager/ops_kernel_manager.h"

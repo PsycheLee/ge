@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 
 #include "macro_utils/dt_public_scope.h"
-#include "graph/load/model_manager/task_info/event_record_task_info.h"
+#include "graph/load/model_manager/task_info/rts/event_record_task_info.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
 
