@@ -10,7 +10,7 @@
 #ifndef AIR_CXX_TESTS_FRAMEWORK_GE_RUNTIME_STUB_INCLUDE_COMMON_EXE_GRAPH_H_
 #define AIR_CXX_TESTS_FRAMEWORK_GE_RUNTIME_STUB_INCLUDE_COMMON_EXE_GRAPH_H_
 #include "graph/compute_graph.h"
-#include "graph/execute_graph.h"
+#include "graph/fast_graph/execute_graph.h"
 #include "graph/node.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/graph_dump_utils.h"

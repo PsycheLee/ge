@@ -17,7 +17,7 @@
 #include "exe_graph/lowering/exe_graph_attrs.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/node_utils.h"
-#include "graph/execute_graph.h"
+#include "graph/fast_graph/execute_graph.h"
 #include "exe_graph/lowering/value_holder_utils.h"
 #include "graph/utils/execute_graph_utils.h"
 

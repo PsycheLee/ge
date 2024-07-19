@@ -10,7 +10,7 @@
 #ifndef AIR_CXX_RUNTIME_V2_CORE_EQUIVALENT_DATA_EDGES_H_
 #define AIR_CXX_RUNTIME_V2_CORE_EQUIVALENT_DATA_EDGES_H_
 
-#include "graph/execute_graph.h"
+#include "graph/fast_graph/execute_graph.h"
 #include "graph/ge_error_codes.h"
 
 namespace gert {

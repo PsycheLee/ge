@@ -12,7 +12,7 @@
 #include "exe_graph/lowering/graph_frame.h"
 #include "exe_graph/lowering/buffer_pool.h"
 #include "lowering/model_converter.h"
-#include "graph/fast_node.h"
+#include "graph/fast_graph/fast_node.h"
 namespace gert {
 enum class ExeGraphPhase {
   kWholeGraph,

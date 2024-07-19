@@ -10,7 +10,7 @@
 #ifndef AIR_CXX_RUNTIME_V2_LOWERING_PASS_PRUNER_H_
 #define AIR_CXX_RUNTIME_V2_LOWERING_PASS_PRUNER_H_
 #include "graph/node.h"
-#include "graph/fast_node.h"
+#include "graph/fast_graph/fast_node.h"
 namespace gert {
 namespace bg {
 class Pruner {

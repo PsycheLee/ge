@@ -12,7 +12,7 @@
 #include <memory>
 #include <cstdlib>
 #include "graph/compute_graph.h"
-#include "graph/execute_graph.h"
+#include "graph/fast_graph/execute_graph.h"
 #include "graph/ge_error_codes.h"
 #include "model_desc.h"
 #include "runtime/stream.h"

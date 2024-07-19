@@ -16,7 +16,7 @@
 #include <mutex>
 
 #include "framework/common/ge_types.h"
-#include "graph/object_pool.h"
+#include "graph/utils/object_pool.h"
 #include "graph/ge_tensor.h"
 #include "runtime/base.h"
 

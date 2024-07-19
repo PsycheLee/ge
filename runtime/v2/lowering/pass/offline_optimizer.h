@@ -17,7 +17,7 @@
 #include "copy_flow_launch_fuse.h"
 #include "engine/aicpu/pass/aicpu_host_inputs_fuse_pass.h"
 #include "trust_out_tensor.h"
-#include "graph/execute_graph.h"
+#include "graph/fast_graph/execute_graph.h"
 namespace gert {
 namespace bg {
 class OfflineOptimizer {

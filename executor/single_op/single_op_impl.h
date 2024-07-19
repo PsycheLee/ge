@@ -10,7 +10,7 @@
 #ifndef GE_SINGLE_OP_SINGLE_OP_IMPL_H_
 #define GE_SINGLE_OP_SINGLE_OP_IMPL_H_
 
-#include "graph/object_pool.h"
+#include "graph/utils/object_pool.h"
 #include "single_op/task/op_task.h"
 #include "hybrid/executor/hybrid_model_executor.h"
 #include "hybrid/executor/hybrid_model_rt_v1_executor.h"

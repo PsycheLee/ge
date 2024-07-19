@@ -15,7 +15,7 @@
 #include "ge_graph_dsl/ge.h"
 #include "ge_graph_dsl/op_desc/op_desc_node_builder.h"
 #include "external/graph/graph.h"
-#include "graph/execute_graph.h"
+#include "graph/fast_graph/execute_graph.h"
 
 GE_NS_BEGIN
 

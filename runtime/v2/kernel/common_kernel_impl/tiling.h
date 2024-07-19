@@ -14,7 +14,7 @@
 #include "exe_graph/runtime/tiling_context.h"
 #include "exe_graph/runtime/continuous_vector.h"
 #include "exe_graph/runtime/dfx_info_filler.h"
-#include "graph/fast_node.h"
+#include "graph/fast_graph/fast_node.h"
 
 namespace gert {
 namespace kernel {

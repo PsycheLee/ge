@@ -15,7 +15,7 @@
 #include "exe_graph/runtime/range.h"
 #include "common/checker.h"
 #include "graph/utils/type_utils.h"
-#include "graph/fast_node.h"
+#include "graph/fast_graph/fast_node.h"
 
 namespace gert {
 namespace kernel {

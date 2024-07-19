@@ -10,7 +10,7 @@
 #ifndef AIR_CXX_RUNTIME_V2_LOWERING_PASS_PASS_H_
 #define AIR_CXX_RUNTIME_V2_LOWERING_PASS_PASS_H_
 #include "graph/compute_graph.h"
-#include "graph/execute_graph.h"
+#include "graph/fast_graph/execute_graph.h"
 #include "runtime/gert_api.h"
 namespace gert {
 namespace bg {

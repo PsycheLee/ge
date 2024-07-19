@@ -13,7 +13,7 @@
 #include <queue>
 #include "common/checker.h"
 #include "graph/compute_graph.h"
-#include "graph/execute_graph.h"
+#include "graph/fast_graph/execute_graph.h"
 namespace gert {
 namespace bg {
 template <typename CNode, typename CNodes>
