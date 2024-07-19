@@ -20,7 +20,7 @@ class GE_FUNC_VISIBILITY ModelPp : public InnerPp {
  public:
   ModelPp(const char_t *pp_name, const char_t *model_path);
   ~ModelPp() override = default;
-
+  ModelPp &SetCompileConfig(const char_t *json_file_path);
  protected:
   void InnerSerialize(std::map<ge::AscendString, ge::AscendString> &serialize_map) const override;
 

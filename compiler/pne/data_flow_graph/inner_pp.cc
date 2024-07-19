@@ -47,7 +47,7 @@ void InnerPp::Serialize(ge::AscendString &str) const {
   dataflow::ProcessPoint process_point;
   process_point.set_name(this->GetProcessPointName());
   process_point.set_type(dataflow::ProcessPoint_ProcessPointType_INNER);
-
+  process_point.set_compile_cfg_file(this->GetCompileConfig());
   std::map<ge::AscendString, ge::AscendString> serialize_map;
   InnerSerialize(serialize_map);
   auto *const pp_extend_attrs = process_point.mutable_pp_extend_attrs();

@@ -13,6 +13,7 @@
 #include <thread>
 #include <functional>
 #include "common/thread_pool.h"
+#include "external/ge/ge_data_flow_api.h"
 #include "exec_runtime/deploy/exchange_service.h"
 #include "framework/common/ge_types.h"
 #include "graph/ge_tensor.h"
@@ -38,6 +39,15 @@ class HeterogeneousModelIoHelper {
   Status Feed(const std::map<size_t, size_t> &indexes,
               const std::vector<GeTensor> &inputs,
               const ExchangeService::ControlInfo &control_info);
+
+  /// @ingroup ge
+  /// @brief Feed tensor to queue
+  /// @param [in]  raw_data_list   raw data list, can be 1 or n
+  /// @param [in]  index           input index
+  /// @param [in]  control_info    control info
+  /// @return SUCCESS success / others failure
+  Status FeedRawData(const std::vector<RawData> &raw_data_list, const uint32_t index,
+                     const ExchangeService::ControlInfo &control_info);
 
  private:
   Status ExecuteEnqueueTask(const EnqueueTask &enqueue_task,

@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "pne/data_flow_graph/inner_pp_loader.h"
+#include "pne/data_flow_graph/compile_config_json.h"
 #include "common/model/model_relation.h"
 #include "common/file_constant_utils.h"
 #include "common/plugin/ge_util.h"
@@ -16,6 +17,9 @@
 #include "pne/flow_model_helper.h"
 
 namespace ge {
+namespace {
+const std::string kModelPpFusionInputs = "INVOKED_MODEL_FUSION_INPUTS";
+}
 Status InnerPpLoader::LoadProcessPoint(const dataflow::ProcessPoint &process_point, DataFlowGraph &data_flow_graph,
                                        const NodePtr &node) {
   const auto &pp_extend_attrs = process_point.pp_extend_attrs();
@@ -46,7 +50,8 @@ Status InnerPpLoader::LoadModelPp(const dataflow::ProcessPoint &process_point, D
   }
   const std::string &model_path = find_ret->second;
   const std::string &pp_name = process_point.name();
-  std::function<Status()> load_task = [&data_flow_graph, model_path, pp_name, node]() {
+  const std::string &compile_file = process_point.compile_cfg_file();
+  std::function<Status()> load_task = [&data_flow_graph, model_path, pp_name, node, compile_file]() {
     FlowModelPtr flow_model = nullptr;
     GE_CHK_STATUS_RET(LoadModel(data_flow_graph, model_path, flow_model), "load model failed, model_path=%s.",
                       model_path.c_str());
@@ -58,6 +63,16 @@ Status InnerPpLoader::LoadModelPp(const dataflow::ProcessPoint &process_point, D
       GE_CHK_STATUS_RET(ModelRelationBuilder().BuildForSingleModel(*root_graph, *model_relation),
                         "Failed to build model relation for graph[%s].", pp_name.c_str());
       flow_model->SetModelRelation(std::shared_ptr<ModelRelation>(model_relation.release()));
+    }
+    if (!compile_file.empty()) {
+      CompileConfigJson::ModelPpConfig model_pp_cfg = {};
+      GE_CHK_STATUS_RET(CompileConfigJson::ReadModelPpConfigFromJsonFile(compile_file, model_pp_cfg),
+                        "Failed to read process point[%s] compile config.", compile_file.c_str());
+      if (!model_pp_cfg.invoke_model_fusion_inputs.empty()) {
+        (void)AttrUtils::SetStr(root_graph, kModelPpFusionInputs, model_pp_cfg.invoke_model_fusion_inputs);
+      }
+      GELOGI("Parse compile comfig file [%s] success. fusion inputs config [%s]", compile_file.c_str(),
+             model_pp_cfg.invoke_model_fusion_inputs.c_str());
     }
     GE_CHK_STATUS_RET(data_flow_graph.AddLoadedModel(node->GetName(), pp_name, flow_model),
                       "Failed to add loaded model, pp_name:%s", pp_name.c_str());

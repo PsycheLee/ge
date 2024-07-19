@@ -1899,6 +1899,21 @@ Status GraphManager::BuildGraphForUnregisteredOp(const GraphId &graph_id, const 
   return SUCCESS;
 }
 
+FlowModelPtr GraphManager::GetFlowModel(const GraphId &graph_id) const {
+  // find graph
+  GraphNodePtr graph_node = nullptr;
+  Status ret = GetGraphNode(graph_id, graph_node);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Get][GraphNode] failed, graph not exist, graph_id = %u.", graph_id);
+    return nullptr;
+  }
+  if (graph_node == nullptr) {
+    GELOGE(FAILED, "Graph node is nullptr for graph_id = %u.", graph_id);
+    return nullptr;
+  }
+  return graph_node->GetFlowModel();
+}
+
 Status GraphManager::BuildGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
                                 FlowModelPtr &flow_model, uint64_t session_id, bool async) {
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);

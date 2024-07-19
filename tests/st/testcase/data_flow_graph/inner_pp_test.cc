@@ -107,6 +107,44 @@ Graph BuildGraphWithInvokeModelPp(const std::string &name, const std::string &mo
   return flow_graph.ToGeGraph();
 }
 
+Graph BuildGraphWithInvokeModelPpWithConfig(const std::string &name, const std::string &model_path, int32_t type = 0) {
+  // type 0: correct ;1 invalid path ;2 invalid json
+  auto data0 = dflow::FlowData("Data0", 0);
+  auto node0 = dflow::FlowNode("node0", 1, 1).SetInput(0, data0);
+  std::string pp_config_file = "./config.json";
+  {
+    nlohmann::json pp1_cfg_json = {{"invoke_model_fusion_inputs", "0~7"}};
+    std::ofstream json_file(pp_config_file);
+    json_file << pp1_cfg_json << std::endl;
+  }
+  std::string pp_config_file1 = "./config1.json";
+  {
+    nlohmann::json pp1_cfg_json = {{"invoke_model_fusion_inputs", 10}};
+    std::ofstream json_file(pp_config_file1);
+    json_file << pp1_cfg_json << std::endl;
+  }
+  auto invoked_model_pp0 = dflow::ModelPp("invoked_graph_pp0", model_path.c_str());
+  if (type == 0) {
+    invoked_model_pp0.SetCompileConfig(pp_config_file.c_str());
+  } else if (type == 1) {
+    invoked_model_pp0.SetCompileConfig(nullptr).SetCompileConfig("invlid_file");
+  } else {
+    invoked_model_pp0.SetCompileConfig(pp_config_file1.c_str());
+  }
+  // function pp
+  auto udf_pp = dflow::FunctionPp("udf_pp")
+                    .SetCompileConfig("./model_pp_udf/model_pp_udf_config_file.json")
+                    .AddInvokedClosure("invoke_model_pp0", invoked_model_pp0);
+  node0.AddPp(udf_pp);
+
+  std::vector<dflow::FlowOperator> inputsOperator{data0};
+  std::vector<dflow::FlowOperator> outputsOperator{node0};
+
+  dflow::FlowGraph flow_graph(name.c_str());
+  flow_graph.SetInputs(inputsOperator).SetOutputs(outputsOperator);
+  return flow_graph.ToGeGraph();
+}
+
 Graph BuildGraphWithInvokeCustomInnerPp(const std::string &name, const std::string &inner_pp_type) {
   auto data0 = dflow::FlowData("Data0", 0);
   auto node0 = dflow::FlowNode("node0", 1, 1).SetInput(0, data0);
@@ -332,6 +370,42 @@ TEST_F(InnerPpTest, model_pp_with_ge_root_model) {
   session.AddGraph(1, g1, options);
   auto ret = session.BuildGraph(1, inputs);
   EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST_F(InnerPpTest, model_pp_with_ge_root_model_with_config_succ) {
+  map<AscendString, AscendString> options = {};
+  std::vector<InputTensorInfo> inputs;
+  Graph g1 = BuildGraphWithInvokeModelPpWithConfig(
+      "single_model_pp_ge_root_graph",
+      PathUtils::Join({EnvPath().GetAirBasePath(), "/tests/st/"}) + "st_run_data/origin_model/root_model.om", 0);
+  Session session(options);
+  session.AddGraph(1, g1, options);
+  auto ret = session.BuildGraph(1, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST_F(InnerPpTest, model_pp_with_ge_root_model_with_config_file_not_exist) {
+  map<AscendString, AscendString> options = {};
+  std::vector<InputTensorInfo> inputs;
+  Graph g1 = BuildGraphWithInvokeModelPpWithConfig(
+      "single_model_pp_ge_root_graph",
+      PathUtils::Join({EnvPath().GetAirBasePath(), "/tests/st/"}) + "st_run_data/origin_model/root_model.om", 1);
+  Session session(options);
+  session.AddGraph(1, g1, options);
+  auto ret = session.BuildGraph(1, inputs);
+  EXPECT_EQ(ret, FAILED);
+}
+
+TEST_F(InnerPpTest, model_pp_with_ge_root_model_with_config_file_format_err) {
+  map<AscendString, AscendString> options = {};
+  std::vector<InputTensorInfo> inputs;
+  Graph g1 = BuildGraphWithInvokeModelPpWithConfig(
+      "single_model_pp_ge_root_graph",
+      PathUtils::Join({EnvPath().GetAirBasePath(), "/tests/st/"}) + "st_run_data/origin_model/root_model.om", 2);
+  Session session(options);
+  session.AddGraph(1, g1, options);
+  auto ret = session.BuildGraph(1, inputs);
+  EXPECT_EQ(ret, FAILED);
 }
 
 TEST_F(InnerPpTest, model_pp_with_flow_model) {

@@ -56,6 +56,10 @@ class CompileConfigJson {
     std::vector<TensorDescConfig> inputs_tensor_desc_config;
   };
 
+  struct ModelPpConfig {
+    std::string invoke_model_fusion_inputs;
+  };
+
   struct FlowNodeDeployInfo {
     std::string flow_node_name;
     std::string logic_device_id;
@@ -75,6 +79,7 @@ class CompileConfigJson {
 
   static Status ReadFunctionPpConfigFromJsonFile(const std::string &file_path, FunctionPpConfig &function_pp_config);
   static Status ReadGraphPpConfigFromJsonFile(const std::string &file_path, GraphPpConfig &graph_pp_config);
+  static Status ReadModelPpConfigFromJsonFile(const std::string &file_path, ModelPpConfig &model_pp_config);
   static Status ReadToolchainFromJsonFile(const std::string &file_path,
                                           std::map<std::string, std::string> &toolchain_map);
   static Status ReadDeployInfoFromJsonFile(const std::string &file_path,
@@ -96,6 +101,7 @@ class CompileConfigJson {
 void from_json(const nlohmann::json &json_buff, CompileConfigJson::FunctionPpConfig &func_pp_config);
 void from_json(const nlohmann::json &json_buff, CompileConfigJson::FunctionDesc &func_desc);
 void from_json(const nlohmann::json &json_buff, CompileConfigJson::GraphPpConfig &graph_pp_config);
+void from_json(const nlohmann::json &json_buff, CompileConfigJson::ModelPpConfig &model_pp_config);
 void from_json(const nlohmann::json &json_buff, CompileConfigJson::FlowNodeDeployInfo &deploy_info);
 void from_json(const nlohmann::json &json_buff, CompileConfigJson::FlowNodeBatchDeployInfo &batch_deploy_info);
 void from_json(const nlohmann::json &json_buff, CompileConfigJson::TensorDescConfig &tensor_desc_config);
