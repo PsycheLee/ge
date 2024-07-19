@@ -18,7 +18,7 @@
 #include "graph/anchor.h"
 #include "framework/common/profiling_definitions.h"
 #include "runtime/base.h"
-#include "graph/execute_graph.h"
+#include "graph/fast_graph/execute_graph.h"
 
 namespace ge {
 class GeRootModel;

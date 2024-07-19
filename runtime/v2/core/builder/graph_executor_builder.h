@@ -9,7 +9,7 @@
 
 #ifndef AIR_CXX_RUNTIME_V2_CORE_BUILDER_GRAPH_EXECUTOR_BUILDER_H_
 #define AIR_CXX_RUNTIME_V2_CORE_BUILDER_GRAPH_EXECUTOR_BUILDER_H_
-#include "graph/execute_graph.h"
+#include "graph/fast_graph/execute_graph.h"
 #include "exe_graph/runtime/continuous_buffer.h"
 #include "runtime/exe_graph_executor.h"
 #include "graph_async_value.h"

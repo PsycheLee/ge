@@ -13,7 +13,7 @@
 #include "ge_graph_dsl/vistor/execute_graph_visitor.h"
 #include "easy_graph/infra/status.h"
 #include "ge_graph_dsl/ge.h"
-#include "graph/execute_graph.h"
+#include "graph/fast_graph/execute_graph.h"
 
 GE_NS_BEGIN
 

@@ -13,7 +13,7 @@
 #include <iostream>
 #include <mutex>
 #include <unordered_map>
-#include "graph/profiler.h"
+#include "graph/utils/profiler.h"
 #include "external/ge/ge_api_types.h"
 #include "toolchain/prof_api.h"
 namespace gert {

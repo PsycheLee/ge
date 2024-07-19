@@ -16,8 +16,8 @@
 #include "common/checker.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/math_util.h"
-#include "graph/fast_node.h"
-#include "graph/execute_graph.h"
+#include "graph/fast_graph/fast_node.h"
+#include "graph/fast_graph/execute_graph.h"
 
 #include "core/builder/node_types.h"
 namespace gert {

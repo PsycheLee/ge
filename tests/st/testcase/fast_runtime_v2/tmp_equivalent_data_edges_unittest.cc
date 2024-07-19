@@ -16,7 +16,7 @@
 #include "faker/space_registry_faker.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "exe_graph/lowering/value_holder.h"
-#include "graph/edge.h"
+#include "graph/fast_graph/edge.h"
 #include "graph_builder/bg_condition.h"
 #include "graph/utils/execute_graph_utils.h"
 #include "kernel/launch_kernel/rt_kernel_launch_args_ex.h"
