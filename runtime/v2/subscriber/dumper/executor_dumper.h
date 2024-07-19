@@ -177,6 +177,8 @@ private:
   ge::Status FillDumpInfoByKernel(const Node &node, bool is_exception_dump = false);
   void LoadDumpTaskForDavinciModels(const bool dump_enable) const;
   bool IsDavinciModelExist() const;
+  ge::Status SetGlobalStepAddr();
+  ge::Status DestroyGlobalStepResource();
 
 protected:
   std::unordered_map<std::string, ge::ExtraOpInfo> node_names_to_extra_ops_{};
@@ -201,6 +203,8 @@ private:
   std::vector<std::shared_ptr<ge::OpdebugRegister>> op_debug_registers_;
   bool is_op_debug_reg_;
   bool is_dumper_switch_reg_{false};
+  uintptr_t global_step_addr_{0U};
+  bool need_free_global_step_addr_{false};
 };
 }  // namespace gert
 #endif

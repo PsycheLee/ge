@@ -37,7 +37,7 @@ TEST(ConditionCalc, ConditionCalc) {
 
   auto run_context = BuildKernelRunContext(0, 1);
   auto kernel_context = run_context.GetContext<KernelContext>();
-  EXPECT_EQ(kernel->outputs_creator, nullptr);
+  EXPECT_NE(kernel->outputs_creator, nullptr);
   EXPECT_NE(kernel->run_func(kernel_context), ge::GRAPH_SUCCESS);  // output num mismatch
 
   const static size_t kInputNum = 1U;
@@ -45,14 +45,14 @@ TEST(ConditionCalc, ConditionCalc) {
   kernel_context = run_context.GetContext<KernelContext>();
   *const_cast<KernelRegistry::KernelFunc *>(kernel_context->GetInputPointer<KernelRegistry::KernelFunc>(
       kInputNum - 1)) = [](KernelContext *context) { return ge::GRAPH_FAILED; };
-  EXPECT_EQ(kernel->outputs_creator, nullptr);
+  EXPECT_NE(kernel->outputs_creator, nullptr);
   EXPECT_NE(kernel->run_func(kernel_context), ge::GRAPH_SUCCESS);  // kernel func error
 
   run_context = BuildKernelRunContext(kInputNum, 1);
   kernel_context = run_context.GetContext<KernelContext>();
   *const_cast<KernelRegistry::KernelFunc *>(kernel_context->GetInputPointer<KernelRegistry::KernelFunc>(
       kInputNum - 1)) = [](KernelContext *context) { return ge::GRAPH_SUCCESS; };
-  EXPECT_EQ(kernel->outputs_creator, nullptr);
+  EXPECT_NE(kernel->outputs_creator, nullptr);
   EXPECT_EQ(kernel->run_func(kernel_context), ge::GRAPH_SUCCESS);
 }
 TEST(ConditionCalc, FindKernelFunc) {

@@ -214,7 +214,7 @@ TEST_F(MemoryKernelUT, BatchAllocFreeSuccess) {
   ASSERT_NE(registry.FindKernelFuncs("AllocBatchHbm"), nullptr);
   ASSERT_NE(registry.FindKernelFuncs("AllocBatchHbm")->outputs_creator, nullptr);
   ASSERT_NE(registry.FindKernelFuncs("AllocBatchHbm")->run_func, nullptr);
-  ASSERT_EQ(registry.FindKernelFuncs("FreeBatchHbm")->outputs_creator, nullptr);
+  ASSERT_NE(registry.FindKernelFuncs("FreeBatchHbm")->outputs_creator, nullptr);
   ASSERT_NE(registry.FindKernelFuncs("FreeBatchHbm")->run_func, nullptr);
 
   ASSERT_EQ(registry.FindKernelFuncs("AllocBatchHbm")->outputs_creator(nullptr, alloc_context), ge::GRAPH_SUCCESS);
@@ -231,7 +231,7 @@ TEST_F(MemoryKernelUT, BatchAllocFreeSuccess) {
 
   auto free_context_holder = KernelRunContextFaker().KernelIONum(1, 1).Inputs({addresses}).Build();
   auto free_context = free_context_holder.GetContext<KernelContext>();
-  ASSERT_EQ(registry.FindKernelFuncs("FreeBatchHbm")->outputs_creator, nullptr);
+  EXPECT_NE(registry.FindKernelFuncs("FreeBatchHbm")->outputs_creator, nullptr);
   GertRuntimeStub runtime_stub;
   runtime_stub.GetSlogStub().SetLevelInfo();
   ASSERT_EQ(registry.FindKernelFuncs("FreeBatchHbm")->run_func(free_context), ge::GRAPH_SUCCESS);
@@ -313,7 +313,7 @@ TEST_F(MemoryKernelUT, FreeTensorMemory) {
 
 TEST_F(MemoryKernelUT, CreateAllocator_Success_DeviceHbmOutput) {
   ASSERT_NE(registry.FindKernelFuncs("CreateL1Allocator"), nullptr);
-  ASSERT_EQ(registry.FindKernelFuncs("CreateL1Allocator")->outputs_creator, nullptr);
+  ASSERT_NE(registry.FindKernelFuncs("CreateL1Allocator")->outputs_creator, nullptr);
   ASSERT_NE(registry.FindKernelFuncs("CreateL1Allocator")->run_func, nullptr);
 
   auto hbm_context_holder =
@@ -333,7 +333,7 @@ TEST_F(MemoryKernelUT, CreateAllocator_Success_DeviceHbmOutput) {
 
 TEST_F(MemoryKernelUT, CreateAllocator_Success_DeviceP2pOutput) {
   ASSERT_NE(registry.FindKernelFuncs("CreateL1Allocator"), nullptr);
-  ASSERT_EQ(registry.FindKernelFuncs("CreateL1Allocator")->outputs_creator, nullptr);
+  ASSERT_NE(registry.FindKernelFuncs("CreateL1Allocator")->outputs_creator, nullptr);
   ASSERT_NE(registry.FindKernelFuncs("CreateL1Allocator")->run_func, nullptr);
 
   auto hbm_context_holder =
@@ -360,7 +360,7 @@ TEST_F(MemoryKernelUT, SelectL1Allocator_SelectExternal_HostExternalNotNull) {
                    reinterpret_cast<void *>(created_allocator.get()), reinterpret_cast<void *>(1)})
           .Build();
   auto host_context = host_context_holder.GetContext<KernelContext>();
-  ASSERT_EQ(registry.FindKernelFuncs("SelectL1Allocator")->outputs_creator, nullptr);
+  ASSERT_NE(registry.FindKernelFuncs("SelectL1Allocator")->outputs_creator, nullptr);
   ASSERT_EQ(registry.FindKernelFuncs("SelectL1Allocator")->run_func(host_context), ge::GRAPH_SUCCESS);
   auto ret = host_context->GetOutput(0)->GetValue<ge::Allocator *>();
   ASSERT_EQ(ret, allocators->GetAllocator(kOnHost, 0));
@@ -604,7 +604,7 @@ TEST_F(MemoryKernelUT, SelectL1Allocator_SelectExternal_DeviceExternalNotNull) {
                    reinterpret_cast<void *>(allocators.get()), reinterpret_cast<void *>(created_allocator.get())})
           .Build();
   auto device_context = host_context_holder.GetContext<KernelContext>();
-  ASSERT_EQ(registry.FindKernelFuncs("SelectL1Allocator")->outputs_creator, nullptr);
+  ASSERT_NE(registry.FindKernelFuncs("SelectL1Allocator")->outputs_creator, nullptr);
   ASSERT_EQ(registry.FindKernelFuncs("SelectL1Allocator")->run_func(device_context), ge::GRAPH_SUCCESS);
   auto ret = device_context->GetOutput(0)->GetValue<ge::Allocator *>();
   ASSERT_EQ(ret, allocators->GetAllocator(kOnDeviceHbm, 0));
@@ -617,7 +617,7 @@ TEST_F(MemoryKernelUT, SelectL1Allocator_WorkspaceAndOutputUseSameALlocator) {
                reinterpret_cast<void *>(allocators.get()), nullptr})
       .Build();
   auto context1 = context_node_output.GetContext<KernelContext>();
-  ASSERT_EQ(registry.FindKernelFuncs("SelectL1Allocator")->outputs_creator, nullptr);
+  ASSERT_NE(registry.FindKernelFuncs("SelectL1Allocator")->outputs_creator, nullptr);
   ASSERT_EQ(registry.FindKernelFuncs("SelectL1Allocator")->run_func(context1), ge::GRAPH_SUCCESS);
   auto allocator_node_output = context1->GetOutput(0)->GetValue<memory::SingleStreamL2Allocator *>();
   auto context_workspace = KernelRunContextFaker()
@@ -626,7 +626,7 @@ TEST_F(MemoryKernelUT, SelectL1Allocator_WorkspaceAndOutputUseSameALlocator) {
                reinterpret_cast<void *>(allocators.get()), nullptr})
       .Build();
   auto context2 = context_workspace.GetContext<KernelContext>();
-  ASSERT_EQ(registry.FindKernelFuncs("SelectL1Allocator")->outputs_creator, nullptr);
+  EXPECT_NE(registry.FindKernelFuncs("SelectL1Allocator")->outputs_creator, nullptr);
   ASSERT_EQ(registry.FindKernelFuncs("SelectL1Allocator")->run_func(context2), ge::GRAPH_SUCCESS);
   auto allocator_workspace = context2->GetOutput(0)->GetValue<memory::SingleStreamL2Allocator *>();
 
@@ -666,7 +666,7 @@ TEST_F(MemoryKernelUT, SelectL1Allocator_SelectInner_HostInnerNotNull) {
                    reinterpret_cast<void *>(allocators.get()), reinterpret_cast<void *>(created_allocator.get())})
           .Build();
   auto host_context = host_context_holder.GetContext<KernelContext>();
-  ASSERT_EQ(registry.FindKernelFuncs("SelectL1Allocator")->outputs_creator, nullptr);
+  ASSERT_NE(registry.FindKernelFuncs("SelectL1Allocator")->outputs_creator, nullptr);
   ASSERT_EQ(registry.FindKernelFuncs("SelectL1Allocator")->run_func(host_context), ge::GRAPH_SUCCESS);
   ASSERT_EQ(host_context->GetOutput(0)->GetValue<ge::Allocator *>(),
             created_allocator.get());
@@ -685,7 +685,7 @@ TEST_F(MemoryKernelUT, SelectL1Allocator_SelectInner_DeviceInnerNotNull) {
                    reinterpret_cast<void *>(allocators.get()), reinterpret_cast<void *>(created_allocator.get())})
           .Build();
   auto host_context = host_context_holder.GetContext<KernelContext>();
-  ASSERT_EQ(registry.FindKernelFuncs("SelectL1Allocator")->outputs_creator, nullptr);
+  ASSERT_NE(registry.FindKernelFuncs("SelectL1Allocator")->outputs_creator, nullptr);
   ASSERT_EQ(registry.FindKernelFuncs("SelectL1Allocator")->run_func(host_context), ge::GRAPH_SUCCESS);
   ASSERT_EQ(host_context->GetOutput(0)->GetValue<ge::Allocator *>(), created_allocator.get());
 }
@@ -705,7 +705,7 @@ TEST_F(MemoryKernelUT, SelectL1Allocator_ExternalCachingMemAllocator_SetStreamSu
                    reinterpret_cast<void *>(allocators.get()), reinterpret_cast<void *>(created_allocator.get()), stream})
           .Build();
   auto context = host_context_holder.GetContext<KernelContext>();
-  ASSERT_EQ(registry.FindKernelFuncs("SelectL1Allocator")->outputs_creator, nullptr);
+  ASSERT_NE(registry.FindKernelFuncs("SelectL1Allocator")->outputs_creator, nullptr);
   ASSERT_EQ(registry.FindKernelFuncs("SelectL1Allocator")->run_func(context), ge::GRAPH_SUCCESS);
   ASSERT_EQ(context->GetOutput(0)->GetValue<ge::Allocator *>(), created_allocator.get());
 
@@ -737,7 +737,7 @@ TEST_F(MemoryKernelUT, SelectL1Allocator_SelectInner_ExternalNull) {
                    reinterpret_cast<void *>(allocators.get()), reinterpret_cast<void *>(created_allocator.get())})
           .Build();
   auto host_context = host_context_holder.GetContext<KernelContext>();
-  ASSERT_EQ(registry.FindKernelFuncs("SelectL1Allocator")->outputs_creator, nullptr);
+  ASSERT_NE(registry.FindKernelFuncs("SelectL1Allocator")->outputs_creator, nullptr);
   ASSERT_EQ(registry.FindKernelFuncs("SelectL1Allocator")->run_func(host_context), ge::GRAPH_SUCCESS);
   ASSERT_EQ(host_context->GetOutput(0)->GetValue<ge::Allocator *>(), created_allocator.get());
 }
@@ -876,7 +876,7 @@ TEST_F(MemoryKernelUT, GetAllocator_GetAllocatorSuccess) {
                reinterpret_cast<void *>(allocators.get())})
       .Build();
   auto context1 = context_node_output.GetContext<KernelContext>();
-  ASSERT_EQ(registry.FindKernelFuncs("GetExternalL1Allocator")->outputs_creator, nullptr);
+  ASSERT_NE(registry.FindKernelFuncs("GetExternalL1Allocator")->outputs_creator, nullptr);
   ASSERT_EQ(registry.FindKernelFuncs("GetExternalL1Allocator")->run_func(context1), ge::GRAPH_SUCCESS);
   auto out_allocator = context1->GetOutput(0)->GetValue<ge::Allocator *>();
 
@@ -891,7 +891,7 @@ TEST_F(MemoryKernelUT, GetAllocator_GetAllocatorFailed) {
                reinterpret_cast<void *>(allocators1.get())})
       .Build();
   auto context = context_node_output.GetContext<KernelContext>();
-  ASSERT_EQ(registry.FindKernelFuncs("GetExternalL1Allocator")->outputs_creator, nullptr);
+  ASSERT_NE(registry.FindKernelFuncs("GetExternalL1Allocator")->outputs_creator, nullptr);
   ASSERT_NE(registry.FindKernelFuncs("GetExternalL1Allocator")->run_func(context), ge::GRAPH_SUCCESS);
   auto chain = context->GetOutput(0);
   chain->Set(nullptr, nullptr);
@@ -905,7 +905,7 @@ TEST_F(MemoryKernelUT, GetAllocator_GetExternalAllocatorFailed) {
                reinterpret_cast<void *>(allocators1.get())})
       .Build();
   auto context = context_node_output.GetContext<KernelContext>();
-  ASSERT_EQ(registry.FindKernelFuncs("GetExternalL1Allocator")->outputs_creator, nullptr);
+  ASSERT_NE(registry.FindKernelFuncs("GetExternalL1Allocator")->outputs_creator, nullptr);
   ASSERT_NE(registry.FindKernelFuncs("GetExternalL1Allocator")->run_func(context), ge::GRAPH_SUCCESS);
   auto chain = context->GetOutput(0);
   chain->Set(nullptr, nullptr);

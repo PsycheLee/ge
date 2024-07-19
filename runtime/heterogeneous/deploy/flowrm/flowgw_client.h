@@ -216,6 +216,9 @@ class FlowGwClient {
 
   Status SetHcclProtocol() const;
 
+  static Status ToVisibleDeviceId(const std::vector<int32_t> &logical_device_ids,
+                                  std::vector<int32_t> &visible_device_ids);
+
   Status GrantQueueForRoute(const std::pair<const ExchangeEndpoint *,
                                             const ExchangeEndpoint *> &queue_route) const;
 

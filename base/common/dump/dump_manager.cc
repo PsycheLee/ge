@@ -99,7 +99,6 @@ void DumpManager::SetDumpDebugConf(const DumpConfig &dump_config, DumpProperties
     dump_properties.InitInferOpDebug();
     dump_properties.SetOpDebugMode(kAllOverFlow);
     dump_properties.SetDumpStep(dump_config.dump_step);
-    diagnoseSwitch::EnableOverflowDump();
     if_acl_dump_set_ = true;
   }
 }
@@ -186,7 +185,6 @@ Status DumpManager::SetNormalDumpConf(const DumpConfig &dump_config, DumpPropert
       REPORT_INNER_ERROR("E10001", dump_config.dump_data.c_str(), "--dump_data", "The value must be tensor or stats");
       return PARAM_INVALID;
     }
-    diagnoseSwitch::EnableDataDump();
     if_acl_dump_set_ = true;
   }
   return SUCCESS;
@@ -235,6 +233,12 @@ Status DumpManager::SetDumpConf(const DumpConfig &dump_config) {
     GELOGW("Set dump by options and acl simultaneously, will use the acl setting.");
   }
   dump_flag_ = true;
+  if ((dump_config.dump_status == kDumpOn || dump_config.dump_status == kDeviceDumpOn) &&
+      dump_config.dump_exception != kLiteExceptionDumpEnable && dump_config.dump_exception != kDumpEnable) {
+    diagnoseSwitch::EnableDataDump();
+  } else if (dump_config.dump_debug == kDumpOn) {
+    diagnoseSwitch::EnableOverflowDump();
+  }
   return SUCCESS;
 }
 
