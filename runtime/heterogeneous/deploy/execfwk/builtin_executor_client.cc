@@ -195,7 +195,7 @@ Status BuiltinExecutorClient::UnloadModel(uint32_t model_id) {
     return SUCCESS;
   }
   deployer::ExecutorResponse executor_response;
-  constexpr int64_t kTimeoutSec = 90; // s
+  constexpr int64_t kTimeoutSec = 300; // s
   GE_CHK_STATUS_RET(message_client_->SendRequest(executor_request, executor_response, kTimeoutSec),
                     "[Unload][Model] Failed to send request to executor, device_id = %d", GetDeviceId());
   if (executor_response.error_code() != SUCCESS) {
