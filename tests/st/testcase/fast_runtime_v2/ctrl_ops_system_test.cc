@@ -256,12 +256,11 @@ TEST_F(CtrlOpST, IfOp_ExecuteCorrectBranch_WhenTrue) {
 
   pred_holder = TensorFaker().Placement(kOnHost).DataType(ge::DT_INT32).Shape({1, 1}).Value<int32_t>({1}).Build();
   RunIfGraph2(pred_holder, true);
-
-  pred_holder = TensorFaker().Placement(kOnHost).DataType(ge::DT_INT32).Shape({1, 0, 1}).Build();
-  RunIfGraph2(pred_holder, true);
 }
 TEST_F(CtrlOpST, IfOp_ExecuteCorrectBranch_WhenFalse) {
   auto pred_holder = TensorFaker().Placement(kOnHost).DataType(ge::DT_INT32).Value<int32_t>({0}).Build();
+  RunIfGraph2(pred_holder, false);
+  pred_holder = TensorFaker().Placement(kOnHost).DataType(ge::DT_INT32).Shape({1, 0, 1}).Build();
   RunIfGraph2(pred_holder, false);
 }
 TEST_F(CtrlOpST, IfOp_CopyH2D_DifferentPlacemenetBranchs) {

@@ -74,7 +74,7 @@ TEST_F(IfOrCaseKernelUT, GenIndexForIf_ReturnTrue_WhenZeroLenTensor) {
   ASSERT_EQ(GenIndexForIf(context_holder.GetContext<KernelContext>()), ge::GRAPH_SUCCESS);
   auto branch_index = context->GetOutputPointer<uint32_t>(0);
   ASSERT_NE(branch_index, nullptr);
-  ASSERT_EQ(*branch_index, 0);
+  ASSERT_EQ(*branch_index, 1);
 }
 TEST_F(IfOrCaseKernelUT, GenIndexForIf_ReturnTrue_WhenInt1) {
   auto tensor = TensorFaker().Shape({}).DataType(ge::DT_INT32).Value<int32_t>({1}).Placement(kOnHost).Build();
