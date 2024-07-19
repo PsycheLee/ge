@@ -21,6 +21,7 @@
 namespace ge {
 bool IsTbeTask(const OpDescPtr &op_desc);
 bool IsAllKernelTask(const OpDescPtr &op_desc);
+bool IsNeedAtomicCleanTask(const OpDescPtr &op_desc);
 
 class TBEKernelHandle {
  public:

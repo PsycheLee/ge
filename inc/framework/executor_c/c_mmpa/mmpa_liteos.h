@@ -19,7 +19,6 @@
 #include "los_mux.h"
 #include "los_task.h"
 #include "file_if.h"
-#include "med_drv_uart.h"
 
 #ifdef __cplusplus
 #if __cplusplus

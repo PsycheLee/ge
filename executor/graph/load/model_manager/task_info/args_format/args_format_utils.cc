@@ -52,7 +52,7 @@ Status ArgsFormatUtils::GetHcomHiddenInput(const OpDescPtr &op_desc, const Davin
   GELOGI("Op %s %s set attached stream %zu stream handle %p and stream type %ld successfully.", op_desc->GetNamePtr(),
          op_desc->GetTypePtr(), stream_id, stream_list[stream_id], stream_type);
   auto hidden_func = HiddenInputFuncRegistry::GetInstance().FindHiddenInputFunc(HiddenInputType::HCOM);
-  GE_ASSERT_NOTNULL(hidden_func, "Hidden func for type HCOM is not founded.");
+  GE_ASSERT_NOTNULL(hidden_func, "Hidden func for type HCOM is not found.");
   void *addr = nullptr;
   GE_ASSERT_SUCCESS(hidden_func(op_desc, addr), "Call hcom hidden input failed, op:[%s].", op_desc->GetNamePtr());
   hidden_addr = PtrToValue(addr);

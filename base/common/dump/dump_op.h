@@ -71,7 +71,7 @@ class DumpOp {
   Status DumpInput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_desc,
                    const std::vector<uintptr_t> &addrs, bool ffts_flag = false) const;
   void DumpTask(toolkit::aicpu::dump::Task &task, const uint32_t task_id);
-  Status SetDumpModelName(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info);
+  Status SetDumpModelName();
   Status ProtoMallocAndMemcpy(const size_t proto_size, const std::string &proto_msg);
   Status LaunchDump(toolkit::aicpu::dump::Task &task);
   Status BuildFftsSubOpTask(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info);

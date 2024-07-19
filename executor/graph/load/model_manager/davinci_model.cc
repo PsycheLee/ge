@@ -5981,9 +5981,7 @@ Status DavinciModel::InitTbeHandle(const OpDescPtr &op_desc) {
   }
 
   std::string atomic_kernel_name;
-  bool is_soft_sync = false;
-  (void)AttrUtils::GetBool(op_desc, ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, is_soft_sync);
-  if ((IsNeedAtomicCleanTask(op_desc) || is_soft_sync) &&
+  if (IsNeedAtomicCleanTask(op_desc) &&
       AttrUtils::GetStr(op_desc, ATOMIC_ATTR_TBE_KERNEL_NAME, atomic_kernel_name)) {
     GE_CHK_STATUS_RET_NOLOG(
         bin_kernel_handle_.RegisterStaticHandle(op_desc, kAtomicPrefix, ge_model_->GetTBEKernelStore(), true));

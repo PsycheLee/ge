@@ -11,7 +11,7 @@
 #include "exe_graph/runtime/gert_tensor_data.h"
 
 namespace gert {
-ge::graphStatus BaseNodeExeFaker::OutputCreator(const ge::Node *node, KernelContext *context) const {
+ge::graphStatus BaseNodeExeFaker::OutputCreator(const ge::FastNode *node, KernelContext *context) const {
   auto output_num = context->GetOutputNum();
 
   size_t output_index = 0;

@@ -45,15 +45,6 @@ const std::set<rtFftsPlusContextType_t> kUnsupportedDumpCtxTypes = {
     RT_CTX_TYPE_WRITEBACK_DATA,
 };
 
-bool HasTilingArgs(const std::vector<ge::ArgDesc> &arg_descs) {
-  for (const auto &arg_desc : arg_descs) {
-    if ((arg_desc.addr_type == ge::AddrType::TILING) || (arg_desc.addr_type == ge::AddrType::TILING_FFTS)) {
-      return true;
-    }
-  }
-  return false;
-}
-
 void DumpFftsPlusTask(const void *const desc_buf, const size_t desc_buf_len, const uint32_t stream_id,
                       const uint32_t task_id) {
   if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
@@ -233,32 +224,6 @@ Status FftsPlusTaskInfo::ParseArgsFormat(const domi::FftsPlusCtxDef &ctx_def) co
   GE_ASSERT_GRAPH_SUCCESS(OpDescUtils::GetIrInputInstanceDescRange(op_desc_, holder.ir_input_2_range));
   GE_ASSERT_GRAPH_SUCCESS(OpDescUtils::GetIrOutputDescRange(op_desc_, holder.ir_output_2_range));
   ffts_flus_args_helper_->SaveArgsFormats(static_cast<int64_t>(ctx_def.op_index()), holder);
-  // tmp code for om scene
-  if (HasTilingArgs(holder.arg_descs)) {
-    const bool is_atomic_op_type = (ctx_def.op_type() == domi::FftsPlusCtxDef::ATOMIC);
-    std::shared_ptr<optiling::utils::OpRunInfo> tiling_info = nullptr;
-    if (is_atomic_op_type) {
-      tiling_info = op_desc->TryGetExtAttr(ATTR_NAME_ATOMIC_OP_RUN_INFO, tiling_info);
-    } else {
-      tiling_info = op_desc->TryGetExtAttr(ATTR_NAME_OP_RUN_INFO, tiling_info);
-    }
-    if (tiling_info != nullptr) {
-      return SUCCESS;
-    }
-    tiling_info = MakeShared<optiling::utils::OpRunInfo>(0, false, 0);
-    GE_CHECK_NOTNULL(tiling_info);
-    const auto op = davinci_model_->GetOperatorByIndex(ctx_def.op_index());
-    GE_CHECK_NOTNULL(op);
-    GE_CHK_STATUS_RET(optiling::RuntimeRtParseAndTiling(*op, davinci_model_->MutablePlatformInfo(), *tiling_info,
-                                                        *davinci_model_->GetSpaceRegistries()),
-                      "Recall tiling for op: %s failed.", op_desc_->GetNamePtr());
-
-    if (is_atomic_op_type) {
-      GE_ASSERT_TRUE(op_desc->SetExtAttr(ATTR_NAME_ATOMIC_OP_RUN_INFO, tiling_info));
-    } else {
-      GE_ASSERT_TRUE(op_desc->SetExtAttr(ATTR_NAME_OP_RUN_INFO, tiling_info));
-    }
-  }
   return SUCCESS;
 }
 

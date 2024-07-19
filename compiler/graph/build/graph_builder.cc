@@ -257,10 +257,11 @@ Status GraphBuilder::Build(ComputeGraphPtr &comp_graph, GeRootModelPtr &ge_root_
   if (ge_root_model_ptr == nullptr) {
     return MEMALLOC_FAILED;
   }
-  GE_ASSERT_SUCCESS(ge_root_model_ptr->Initialize(comp_graph));
   if (IsCompoundGraph(comp_graph)) {
     ge_root_model_ptr->SetModelName(comp_graph->GetName());
-    return BuildForCompoundGraph(session_id, comp_graph, ge_root_model_ptr);
+    GE_ASSERT_SUCCESS(BuildForCompoundGraph(session_id, comp_graph, ge_root_model_ptr));
+    GE_ASSERT_SUCCESS(ge_root_model_ptr->Initialize(comp_graph));
+    return SUCCESS;
   }
 
   // when Constant's memory is large, can be converted to Const,
@@ -276,12 +277,14 @@ Status GraphBuilder::Build(ComputeGraphPtr &comp_graph, GeRootModelPtr &ge_root_
     GE_CHK_STATUS_RET(
         BuildForDynamicShapeGraph(comp_graph, ge_root_model_ptr, ge_model_ptr, session_id, true),
         "[Build][DynamicShapeGraph] failed, graph:%s, session id:%lu.", comp_graph->GetName().c_str(), session_id);
+    GE_ASSERT_SUCCESS(ge_root_model_ptr->Initialize(comp_graph));
     return SUCCESS;
   }
 
   GE_CHK_STATUS_RET(BuildForKnownShapeGraph(comp_graph, ge_model_ptr, session_id, true),
                     "[Build][KnownShapeGraph] failed, graph:%s, session id:%lu.",
                     comp_graph->GetName().c_str(), session_id);
+  GE_ASSERT_SUCCESS(ge_root_model_ptr->Initialize(comp_graph));
   ge_root_model_ptr->SetModelName(ge_model_ptr->GetName());
   ge_root_model_ptr->SetSubgraphInstanceNameToModel(comp_graph->GetName(), ge_model_ptr);
   return SUCCESS;

@@ -2126,7 +2126,7 @@ TEST_F(UtestKernelTaskInfo, soft_sync_op_tiling) {
   }
 }
 
-TEST_F(UtestKernelTaskInfo, mc2_runtime_tiling_success) {
+TEST_F(UtestKernelTaskInfo, mc2_static_bin_reuse) {
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   auto hcom_hidden_func = [](const ge::OpDescPtr &op_desc, void *&addr) {
     addr = reinterpret_cast<void *>(0xf1);
@@ -2184,9 +2184,10 @@ TEST_F(UtestKernelTaskInfo, mc2_runtime_tiling_success) {
   op_desc->SetWorkspace({7000});
   op_desc->SetWorkspaceBytes({512});
   (void)AttrUtils::SetInt(op_desc, GLOBALWORKSPACE_TYPE, 1);
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("MatmulAllReduce").tiling = StubTiling;
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("MatmulAllReduce").tiling_parse = StubTilingParse;
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("MatmulAllReduce").compile_info_creator = CompileInfoCreator;
+
+  auto run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
+  run_info->AddTilingData("11111111");
+  op_desc->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
 
   auto &aicpu_task = *model_task_def->add_task();
   aicpu_task.set_type(RT_MODEL_TASK_KERNEL);
@@ -2239,11 +2240,13 @@ TEST_F(UtestKernelTaskInfo, mc2_runtime_tiling_success) {
   uint8_t host_data[2048] = {0};
   args[0].len = 2048;
   args[0].host_addr = host_data;
-  const PisToPersistentWorkspace persistant_workspace = {};
+  PisToPersistentWorkspace persistant_workspace;
+  int64_t persist_dev[512] = {0};
+  persistant_workspace[0].dev_addr = reinterpret_cast<uint64_t>(persist_dev);
+  persistant_workspace[0].len = 512;
   IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
                         std::move(task_run_param.parsed_workspace_addrs)};
   EXPECT_EQ(kernel_task_info.Init(aicpu_task, &model, args, persistant_workspace, iow_addrs), SUCCESS);
-  EXPECT_NE(model.platform_infos_.core_num_, 0U);
 
   HiddenInputFuncRegistry::GetInstance().type_to_funcs_.clear();
   free((void*)args[0].dev_addr);
@@ -2309,7 +2312,6 @@ TEST_F(UtestKernelTaskInfo, No_soft_sync_op_with_2_tasks) {
   const PisToPersistentWorkspace persistant_workspace = {};
   IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
                         std::move(task_run_param.parsed_workspace_addrs)};
-
   PisToArgs args0 = {};
   args0[0] = {reinterpret_cast<uint64_t>(atomic_args.data()), nullptr, (int64_t)atomic_args.size()};
   EXPECT_EQ(kernel_task_info.Init(atomic_task, &model, args0, persistant_workspace, iow_addrs), SUCCESS);
@@ -2319,7 +2321,7 @@ TEST_F(UtestKernelTaskInfo, No_soft_sync_op_with_2_tasks) {
   string kernel_name = "kernel";
   const std::string attr_key_kernel_name = op_desc->GetName() + "_atomic_kernelname";
   AttrUtils::SetStr(op_desc, attr_key_kernel_name, kernel_name);
-  EXPECT_EQ(kernel_task_info.IsSeparatelyCleanTask(kernel_name), false);
+  EXPECT_EQ(kernel_task_info.is_separately_clean_task_, false);
   free((void*)args[0].dev_addr);
 }
 
@@ -2978,7 +2980,10 @@ TEST_F(UtestKernelTaskInfo, ifa_with_args_format_graph_load_and_success) {
   args[0].dev_addr = (uint64_t)malloc(512);
   args[0].host_addr = host_data;
   args[0].len = 512;
-  const PisToPersistentWorkspace persistant_workspace = {};
+  PisToPersistentWorkspace persistant_workspace;
+  int64_t persist_dev[512] = {0};
+  persistant_workspace[0].dev_addr = reinterpret_cast<uint64_t>(persist_dev);
+  persistant_workspace[0].len = 512;
   IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
                         std::move(task_run_param.parsed_workspace_addrs)};
 

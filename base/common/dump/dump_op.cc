@@ -312,19 +312,19 @@ Status DumpOp::ExecutorDumpOp(bool need_device_args) {
   return SUCCESS;
 }
 
-Status DumpOp::SetDumpModelName(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info) {
+Status DumpOp::SetDumpModelName() {
   if (dynamic_model_name_.empty() && dynamic_om_name_.empty()) {
     GELOGI("Single op dump, no need set model name");
     return SUCCESS;
   }
-  op_mapping_info.set_model_id(dynamic_model_id_);
+  op_mapping_info_.set_model_id(dynamic_model_id_);
   std::set<std::string> model_list = dump_properties_.GetAllDumpModel();
   const bool not_find_by_omname = model_list.find(dynamic_om_name_) == model_list.end();
   const bool not_find_by_modelname = model_list.find(dynamic_model_name_) == model_list.cend();
   const std::string dump_model_name = not_find_by_omname ? dynamic_model_name_ : dynamic_om_name_;
   if ((!dump_model_name.empty()) && (dump_properties_.IsOpDebugOpen())) {
     GELOGI("Debug dump model name is %s", dump_model_name.c_str());
-    op_mapping_info.set_model_name(dump_model_name);
+    op_mapping_info_.set_model_name(dump_model_name);
     return SUCCESS;
   }
   if ((model_list.find(DUMP_ALL_MODEL) == model_list.end()) &&
@@ -340,7 +340,7 @@ Status DumpOp::SetDumpModelName(toolkit::aicpu::dump::OpMappingInfo &op_mapping_
   }
   if ((!dump_model_name.empty()) && dump_properties_.IsDumpOpen()) {
     GELOGI("Dump model name is %s", dump_model_name.c_str());
-    op_mapping_info.set_model_name(dump_model_name);
+    op_mapping_info_.set_model_name(dump_model_name);
   }
   return SUCCESS;
 }
@@ -494,28 +494,27 @@ Status DumpOp::GenerateFftsDump(const DumpProperties &dump_properties, void *&lo
   GE_RETURN_WITH_LOG_IF_TRUE(device_id < 0, "Check device_id %d failed", device_id);
   dump_properties_ = dump_properties;
 
-  toolkit::aicpu::dump::OpMappingInfo op_mapping_info;
   const auto dump_path = dump_properties_.GetDumpPath() + std::to_string(device_id) + "/";
-  op_mapping_info.set_dump_path(dump_path);
-  op_mapping_info.set_flag(kAiCpuLoadFlag);
-  op_mapping_info.set_dump_step(dump_properties_.GetDumpStep());
+  op_mapping_info_.set_dump_path(dump_path);
+  op_mapping_info_.set_flag(kAiCpuLoadFlag);
+  op_mapping_info_.set_dump_step(dump_properties_.GetDumpStep());
   const auto dump_data = (dump_properties_.GetDumpData() == kDumpDataDefaultValue)
                              ? toolkit::aicpu::dump::DumpData::STATS_DUMP_DATA
                              : toolkit::aicpu::dump::DumpData::TENSOR_DUMP_DATA;
-  op_mapping_info.set_dump_data(dump_data);
+  op_mapping_info_.set_dump_data(dump_data);
 
-  if (SetDumpModelName(op_mapping_info) != SUCCESS) {
+  if (SetDumpModelName() != SUCCESS) {
     return SUCCESS;
   }
-  SetLoopAddrToOpMapping(global_step_, loop_per_iter_, loop_cond_, op_mapping_info);
+  SetLoopAddrToOpMapping(global_step_, loop_per_iter_, loop_cond_, op_mapping_info_);
   GELOGI("Dump step is %s ,dump path is %s in Launch dump op", dump_properties_.GetDumpStep().c_str(),
          dump_path.c_str());
 
-  GE_CHK_RT_RET(BuildFftsSubOpTask(op_mapping_info));
+  GE_CHK_RT_RET(BuildFftsSubOpTask(op_mapping_info_));
 
   std::string proto_msg;
-  const size_t proto_size = op_mapping_info.ByteSizeLong();
-  GE_CHK_BOOL_RET_STATUS(op_mapping_info.SerializeToString(&proto_msg), FAILED,
+  const size_t proto_size = op_mapping_info_.ByteSizeLong();
+  GE_CHK_BOOL_RET_STATUS(op_mapping_info_.SerializeToString(&proto_msg), FAILED,
                          "op_mapping_info serialize to string failed.");
 
   if (proto_dev_mem_ != nullptr) {
@@ -537,8 +536,7 @@ Status DumpOp::GenerateFftsDump(const DumpProperties &dump_properties, void *&lo
 
 Status DumpOp::BuildUnLoadFftsDumpInfo(void *&unload_dump_info, uint32_t &unload_dump_len) {
   GELOGI("UnloadDumpInfo start.");
-  toolkit::aicpu::dump::OpMappingInfo op_mapping_info;
-  op_mapping_info.set_flag(0);
+  op_mapping_info_.set_flag(0);
 
   for (const auto &op_iter : ffts_sub_op_list_) {
     toolkit::aicpu::dump::Task task;
@@ -550,12 +548,12 @@ Status DumpOp::BuildUnLoadFftsDumpInfo(void *&unload_dump_info, uint32_t &unload
       ffts_context.set_thread_id(context.thread_id);
       task.mutable_context()->Add(std::move(ffts_context));
     }
-    op_mapping_info.mutable_task()->Add(std::move(task));
+    op_mapping_info_.mutable_task()->Add(std::move(task));
   }
 
   std::string proto_str;
-  const size_t proto_size = op_mapping_info.ByteSizeLong();
-  GE_CHK_BOOL_RET_STATUS(op_mapping_info.SerializeToString(&proto_str), FAILED,
+  const size_t proto_size = op_mapping_info_.ByteSizeLong();
+  GE_CHK_BOOL_RET_STATUS(op_mapping_info_.SerializeToString(&proto_str), FAILED,
                          "op_mapping_info serialize to string failed.");
 
   if (dev_mem_unload_ != nullptr) {
@@ -599,7 +597,7 @@ Status DumpOp::LaunchDumpOp(const bool is_single_op_dump, bool need_device_args)
                              : toolkit::aicpu::dump::DumpData::TENSOR_DUMP_DATA;
   op_mapping_info_.set_dump_data(dump_data);
 
-  if ((!is_single_op_dump) && (SetDumpModelName(op_mapping_info_) != SUCCESS)) {
+  if ((!is_single_op_dump) && (SetDumpModelName() != SUCCESS)) {
     return SUCCESS;
   }
   SetLoopAddrToOpMapping(global_step_, loop_per_iter_, loop_cond_, op_mapping_info_);

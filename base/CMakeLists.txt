@@ -156,6 +156,8 @@ set(SRC_BASE_LIST
     "common/memory/mem_type_utils.cc"
     "common/memory/feature_memory_impl.cc"
     "common/host_resource_center/host_resource_center.cc"
+    "common/host_resource_center/host_resource_serializer.cc"
+    "common/host_resource_center/tiling_resource_manager.cc"
     "common/host_resource_center/weight_manager.cc"
     "common/host_resource_center/kernel_bin_manager.cc"
 )

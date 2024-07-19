@@ -22,6 +22,7 @@
 #include "generator/ge_generator.h"
 #include "ge/ge_api.h"
 #include "graph/ge_attr_value.h"
+#include "register/op_tiling_info.h"
 
 using namespace std;
 
@@ -61,7 +62,17 @@ class IncrementalModelParserTest : public testing::Test {
     aicpu_kernel_store.AddCustAICPUKernel(aicpu_kernel);
     aicpu_kernel_store.Build();
     ge_model->SetCustAICPUKernelStore(aicpu_kernel_store);
+
+    std::string tiling_data = "hahahaha";
+    std::shared_ptr<optiling::utils::OpRunInfo> run_info = std::make_shared<optiling::utils::OpRunInfo>();
+    run_info->AddTilingData(tiling_data.data(), tiling_data.size());
+    auto  add_node = compute_graph->FindNode("add_1");
+    ASSERT_TRUE(add_node != nullptr);
+    add_node->GetOpDescBarePtr()->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
+    root_model->host_resource_center_->TakeOverHostResources(compute_graph);
+
     EXPECT_EQ(FlowModelSender::SerializeModel(root_model, model_buffer_data), SUCCESS);
+    add_node->GetOpDescBarePtr()->DelExtAttr(ATTR_NAME_OP_RUN_INFO);
   }
 };
 
@@ -109,6 +120,12 @@ TEST_F(IncrementalModelParserTest, TestParseStaticModelSuccess) {
   EXPECT_EQ(parser.ParseAndDeserialize(0, model_buffer_data.data.get(), model_buffer_data.length), SUCCESS);
   GeRootModelPtr root_model;
   EXPECT_EQ(parser.GetModel(root_model), SUCCESS);
+
+  auto add_node = root_model->GetRootGraph()->FindNode("add_1");
+  ASSERT_NE(add_node, nullptr);
+  std::shared_ptr<optiling::utils::OpRunInfo> tmp_op_run_info;
+  tmp_op_run_info = add_node->GetOpDescBarePtr()->TryGetExtAttr(ATTR_NAME_OP_RUN_INFO, tmp_op_run_info);
+  ASSERT_NE(tmp_op_run_info, nullptr);
 }
 
 TEST_F(IncrementalModelParserTest, TestParseAfterComplete) {

@@ -39,6 +39,7 @@ class IncrementalModelParser {
     kTbeKernels,
     kCustAiCpuKernels,
     kModelInOutInfo,
+    kTilingData,
     kPartitionTableHeader = 100,
     kPartitionTable,
     kInvalid,

@@ -28,6 +28,7 @@
 #include "common/helper/file_saver.h"
 #include "common/model/model_introduction.h"
 #include "common/model/model_compress_manager.h"
+#include "common/host_resource_center/host_resource_serializer.h"
 
 namespace {
 constexpr uint32_t kOriginalOmPartitionNum = 1U;
@@ -66,6 +67,7 @@ Status ModelHelper::SaveModelPartition(std::shared_ptr<OmFileSaveHelper> &om_fil
         {TBE_KERNELS, "tbe kernels"},
         {CUST_AICPU_KERNELS, "aicput kernels"},
         {SO_BINS, "so bins"},
+        {TILING_DATA, "tiling data"},
         {MODEL_INOUT_INFO, "model introductions"},
         {STATIC_TASK_DESC, "static task desc"},
         {DYNAMIC_TASK_DESC, "dynamic task desc"},
@@ -480,6 +482,21 @@ Status ModelHelper::SaveSoStoreModelPartitionInfo(std::shared_ptr<OmFileSaveHelp
   return SUCCESS;
 }
 
+Status ModelHelper::SaveTilingData(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
+                                   const GeRootModelPtr &ge_root_model) {
+  const HostResourceCenterPtr &host_resource_center = ge_root_model->GetHostResourceCenterPtr();
+  GE_ASSERT_NOTNULL(host_resource_center);
+  uint8_t *data{nullptr};
+  size_t data_len{0UL};
+  GE_ASSERT_SUCCESS(host_serializer_.SerializeTilingData(*host_resource_center, data, data_len));
+  if (data_len > 0UL) {
+    GELOGI("Tiling data partition size: %zu.", data_len);
+    GE_ASSERT_SUCCESS(SaveModelPartition(om_file_save_helper, ModelPartitionType::TILING_DATA, data, data_len, 0U),
+                      "Save tiling data to model failed.");
+  }
+  return SUCCESS;
+}
+
 Status ModelHelper::SaveAllModelPartiton(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
                                          const GeModelPtr &ge_model, ge::Buffer &model_buffer, ge::Buffer &task_buffer,
                                          const size_t model_index) const {
@@ -552,9 +569,12 @@ Status ModelHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::string 
   }
 
   string output_file_name = output_file;
-  if ((ge_root_model != nullptr) && (is_offline_)) {
-    GE_ASSERT_SUCCESS(SaveSoStoreModelPartitionInfo(om_file_save_helper, ge_root_model,
-        output_file_name, ge_model), "[SaveSoStoreModelPartition]Failed");
+  if (ge_root_model != nullptr) {
+    if (is_offline_) {
+      GE_ASSERT_SUCCESS(SaveSoStoreModelPartitionInfo(om_file_save_helper, ge_root_model, output_file_name, ge_model),
+                        "[SaveSoStoreModelPartition]Failed");
+    }
+    GE_ASSERT_SUCCESS(SaveTilingData(om_file_save_helper, ge_root_model), "Save tiling data to model failed.");
   }
 
   GE_IF_BOOL_EXEC(SaveModelIntroduction(om_file_save_helper, ge_model) != SUCCESS,
@@ -594,20 +614,10 @@ Status ModelHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::string 
 
 Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const std::string &output_file,
                                       ModelBufferData &model, const bool is_unknown_shape) {
-  GE_IF_BOOL_EXEC(ge_root_model == nullptr,
-                  GELOGE(FAILED, "[Check][GERootModel]Ge_root_model is nullptr");
-                  REPORT_INNER_ERROR("E19999", "Ge_root_model check failed, it is nullptr");
-                  return FAILED);
-
+  GE_ASSERT_NOTNULL(ge_root_model, "[Check][GERootModel]Ge_root_model is nullptr");
+  GE_ASSERT_TRUE(!output_file.empty(), "[Save][Model]GraphBuilder SaveModel received invalid file name prefix.");
   const auto &name_to_ge_model = ge_root_model->GetSubgraphInstanceNameToModel();
-  GE_IF_BOOL_EXEC(name_to_ge_model.empty(),
-                  GELOGE(FAILED, "[Get][SubModel]Ge_root_model has no sub model");
-                  REPORT_INNER_ERROR("E19999", "Ge_root_model has no sub model");
-                  return FAILED);
-  GE_IF_BOOL_EXEC(output_file.empty(),
-                  GELOGE(FAILED, "[Save][Model]GraphBuilder SaveModel received invalid file name prefix");
-                  REPORT_INNER_ERROR("E19999", "GraphBuilder SaveModel received invalid file name prefix");
-                  return FAILED);
+  GE_ASSERT_TRUE(!name_to_ge_model.empty(), "[Get][SubModel]Ge_root_model has no sub model.");
   if (!is_unknown_shape) {
     auto &model_root = name_to_ge_model.begin()->second;
     return SaveToOmModel(model_root, output_file, model, ge_root_model);
@@ -650,6 +660,7 @@ Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const
     GE_ASSERT_SUCCESS(SaveSoStoreModelPartitionInfo(om_file_save_helper, ge_root_model,
         output_file_name, first_ge_model), "[SaveSoStoreModelPartitionInfo]Failed");
   }
+  GE_ASSERT_SUCCESS(SaveTilingData(om_file_save_helper, ge_root_model));
 
   size_t cur_index = 0U;
   bool is_partitioned = false;
@@ -667,12 +678,8 @@ Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const
                                              task_buffers[cur_index], cur_index));
     }
     is_need_compress_ = false;
-
-    GE_IF_BOOL_EXEC(SaveModelIntroduction(om_file_save_helper, first_ge_model, cur_index) != SUCCESS,
-                  GELOGE(FAILED, "[Save][ModelIntroduction]Failed, cur_index %zu", cur_index);
-                  REPORT_INNER_ERROR("E1999", "Save model introduction failed, cur_index %zu", cur_index);
-                  return FAILED);
-
+    GE_ASSERT_SUCCESS(SaveModelIntroduction(om_file_save_helper, first_ge_model, cur_index),
+                      "[Save][ModelIntroduction]Failed, cur_index %zu", cur_index);
     ++cur_index;
   }
 
@@ -680,31 +687,17 @@ Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const
     const auto model_name = model_names[cur_index];
     GELOGD("cur model %s index is %zu", model_name.c_str(), cur_index);
     const GeModelPtr &ge_model = name_to_ge_model.at(model_name);
-    const auto ret = SaveAllModelPartiton(om_file_save_helper, ge_model, model_buffers[cur_index],
-                                          task_buffers[cur_index], cur_index);
-    if (ret != SUCCESS) {
-      GELOGE(INTERNAL_ERROR, "[Save][AllModelPartition]Failed, model name %s, cur_index %zu",
-             model_name.c_str(), cur_index);
-      REPORT_CALL_ERROR("E19999", "Save all model %s partition failed, cur_index %zu",
-                        model_name.c_str(), cur_index);
-      return INTERNAL_ERROR;
-    }
+    GE_ASSERT_SUCCESS(SaveAllModelPartiton(om_file_save_helper, ge_model, model_buffers[cur_index],
+                                           task_buffers[cur_index], cur_index),
+                      "[Save][AllModelPartition]Failed, model name %s, cur_index %zu", model_name.c_str(), cur_index);
   }
 
-  auto ret = SaveModelHeader(om_file_save_helper, first_ge_model, model_names.size(), is_so_store_, is_unknown_shape);
-  GE_IF_BOOL_EXEC(ret != SUCCESS,
-                  GELOGE(INTERNAL_ERROR, "[Save][ModelHeader]Failed, model name %s", first_ge_model->GetName().c_str());
-                  REPORT_CALL_ERROR("E19999", "Save model %s header failed", first_ge_model->GetName().c_str());
-                  return INTERNAL_ERROR);
+  GE_ASSERT_SUCCESS(
+      SaveModelHeader(om_file_save_helper, first_ge_model, model_names.size(), is_so_store_, is_unknown_shape),
+      "[Save][ModelHeader]Failed, model name %s", first_ge_model->GetName().c_str());
 
-  ret = om_file_save_helper->SaveModel(output_file_name.c_str(), model, is_offline_);
-  if (ret != SUCCESS) {
-    GELOGE(FAILED, "[Save][Model]OmFileSaveHelper save model eturn fail, output_file %s",
-           output_file_name.c_str());
-    REPORT_CALL_ERROR("E19999", "OmFileSaveHelper save model return fail, output_file %s",
-                      output_file_name.c_str());
-    return FAILED;
-  }
+  GE_ASSERT_SUCCESS(om_file_save_helper->SaveModel(output_file_name.c_str(), model, is_offline_),
+                    "[Save][Model]OmFileSaveHelper save model eturn fail, output_file %s", output_file_name.c_str());
   return SUCCESS;
 }
 
@@ -1077,6 +1070,7 @@ Status ModelHelper::GenerateGeRootModel(const OmFileLoadHelper &om_load_helper, 
     GE_ASSERT_SUCCESS(root_model_->Initialize(model_->GetGraph()));
     root_model_->SetModelName(model_->GetName());
     GE_CHK_STATUS_RET(LoadOpSoBin(om_load_helper, root_model_), "[Generate][LoadOpSoBin]Failed");
+    GE_CHK_STATUS_RET(LoadTilingData(om_load_helper, root_model_), "[Generate][LoadTilingData]Failed");
     root_model_->SetSubgraphInstanceNameToModel(model_->GetGraph()->GetName(), model_);
     return SUCCESS;
   }
@@ -1088,6 +1082,7 @@ Status ModelHelper::GenerateGeRootModel(const OmFileLoadHelper &om_load_helper, 
       root_model_->SetModelName(cur_model->GetName());
       model_ = cur_model;
       GE_CHK_STATUS_RET(LoadOpSoBin(om_load_helper, root_model_), "[Generate][LoadOpSoBin]Failed");
+      GE_CHK_STATUS_RET(LoadTilingData(om_load_helper, root_model_), "[Generate][LoadTilingData]Failed");
       if (IsPartitionedGraph(cur_model)) {
         if (!gert::GraphUnfolder::IsGraphNeedUnfold(cur_model->GetGraph())) {
           root_model_->SetSubgraphInstanceNameToModel(cur_model->GetGraph()->GetName(), cur_model);
@@ -1244,6 +1239,22 @@ Status ModelHelper::LoadOpSoBin(const OmFileLoadHelper &om_load_helper,
     } else {
       GELOGW("Load so bin store failed");
     }
+  }
+  return SUCCESS;
+}
+
+Status ModelHelper::LoadTilingData(const OmFileLoadHelper &om_load_helper, const GeRootModelPtr &ge_root_model) const {
+  ModelPartition partition_kernel_def;
+  (void)om_load_helper.GetModelPartition(ModelPartitionType::TILING_DATA, partition_kernel_def, 0U);
+  GELOGI("Tiling data partition size:%" PRIu64 "", partition_kernel_def.size);
+  if (partition_kernel_def.size > 0UL) {
+    GE_ASSERT_NOTNULL(ge_root_model->GetRootGraph());
+    const HostResourceCenterPtr &host_resource_center = ge_root_model->GetHostResourceCenterPtr();
+    GE_ASSERT_NOTNULL(host_resource_center);
+    GE_ASSERT_SUCCESS(HostResourceSerializer::DeSerializeTilingData(*host_resource_center, partition_kernel_def.data,
+                                                                    partition_kernel_def.size));
+    GE_ASSERT_SUCCESS(
+        HostResourceSerializer::RecoverOpRunInfoToExtAttrs(*host_resource_center, ge_root_model->GetRootGraph()));
   }
   return SUCCESS;
 }

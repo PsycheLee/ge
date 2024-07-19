@@ -87,9 +87,13 @@ Status OmFileLoadHelper::GetModelPartition(const ModelPartitionType type,
     }
   }
 
-  if ((type != ModelPartitionType::TBE_KERNELS) && (type != ModelPartitionType::WEIGHTS_DATA) &&
-      (type != ModelPartitionType::CUST_AICPU_KERNELS) && (type != ModelPartitionType::SO_BINS) &&
-      (type != ModelPartitionType::MODEL_INOUT_INFO) && (type != ModelPartitionType::TASK_INFO)) {
+  static const std::set<ModelPartitionType> model_partitions = {
+      ModelPartitionType::TBE_KERNELS, ModelPartitionType::WEIGHTS_DATA,     ModelPartitionType::CUST_AICPU_KERNELS,
+      ModelPartitionType::SO_BINS,     ModelPartitionType::MODEL_INOUT_INFO, ModelPartitionType::TASK_INFO,
+      ModelPartitionType::TILING_DATA,
+  };
+
+  if (model_partitions.count(type) == 0UL) {
     GELOGE(FAILED, "GetModelPartition:type:%d is not in partition_datas!", static_cast<int32_t>(type));
     return FAILED;
   }
