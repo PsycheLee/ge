@@ -84,7 +84,8 @@ class UdfExecutorClient : public PneExecutorClient {
   Status SerializeLoadModelMessageToFile(const deployer::ExecutorRequest_BatchLoadModelMessage &load_model_desc,
                                          const std::string &base_dir, std::string &file_path);
 
-  Status GenSerializeFilePath(const std::string &model_path, const std::string &base_dir, std::string &file_path);
+  Status GenLoadModelFile(const std::string &model_path, const std::string &base_dir,
+                          const std::string &load_model_message, std::string &file_path);
 
   static Status DistributeModel(const deployer::ExecutorRequest_BatchLoadModelMessage &load_model_desc,
                                 std::vector<deployer::ExecutorRequest_BatchLoadModelMessage> &load_model_descs);
