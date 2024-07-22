@@ -10,7 +10,7 @@
 #ifndef AIR_CXX_TESTS_UT_GE_RUNTIME_V2_GRAPH_BUILDER_EXE_GRAPH_COMPARER_H_
 #define AIR_CXX_TESTS_UT_GE_RUNTIME_V2_GRAPH_BUILDER_EXE_GRAPH_COMPARER_H_
 #include "graph/compute_graph.h"
-#include "graph/execute_graph.h"
+#include "graph/fast_graph/execute_graph.h"
 namespace gert {
 class ExeGraphComparer {
  public:

@@ -12,7 +12,7 @@
 #include <cstdint>
 #include "graph/node.h"
 #include "graph/utils/node_utils.h"
-#include "graph/fast_node.h"
+#include "graph/fast_graph/fast_node.h"
 #include "graph/utils/fast_node_utils.h"
 #include "exe_graph/lowering/exe_graph_attrs.h"
 

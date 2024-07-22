@@ -21,7 +21,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/node_utils.h"
 #include "graph_builder/value_holder_generator.h"
-#include "graph/execute_graph.h"
+#include "graph/fast_graph/execute_graph.h"
 
 namespace gert {
 namespace bg {

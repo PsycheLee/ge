@@ -15,7 +15,7 @@
 #include <iostream>
 #include <cstdlib>
 #include "graph/compute_graph.h"
-#include "graph/execute_graph.h"
+#include "graph/fast_graph/execute_graph.h"
 #include "pretty_table.h"
 namespace gert {
 class SummaryChecker {

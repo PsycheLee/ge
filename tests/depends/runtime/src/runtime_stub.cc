@@ -800,6 +800,10 @@ rtError_t rtGetDeviceInfo(uint32_t device_id, int32_t module_type, int32_t info_
 
 rtError_t rtDeviceReset(int32_t device) { return RT_ERROR_NONE; }
 
+rtError_t rtGetVisibleDeviceIdByLogicDeviceId(const int32_t logicDeviceId, int32_t * const visibleDeviceId) {
+  return RT_ERROR_NONE;
+}
+
 rtError_t rtEventElapsedTime(float *time, rtEvent_t start, rtEvent_t end) {
   *time = 10.0f;
   return RT_ERROR_NONE;

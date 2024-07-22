@@ -11,7 +11,7 @@
 #define AIR_CXX_TESTS_FRAMEWORK_GE_GRAPH_DSL_INCLUDE_GE_GRAPH_DSL_VISITOR_EXECUTE_GRAPH_VISITOR_H_
 
 #include "easy_graph/graph/graph_visitor.h"
-#include "graph/execute_graph.h"
+#include "graph/fast_graph/execute_graph.h"
 #include "ge_graph_dsl/ge.h"
 
 GE_NS_BEGIN

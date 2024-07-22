@@ -11,7 +11,7 @@
 #define AIR_CXX_TESTS_FRAMEWORK_GE_RUNTIME_STUB_INCLUDE_FAKER_NODE_FAKER_H_
 #include "graph/node.h"
 #include "graph/compute_graph.h"
-#include "graph/execute_graph.h"
+#include "graph/fast_graph/execute_graph.h"
 namespace gert {
 class ComputeNodeFaker {
  public:

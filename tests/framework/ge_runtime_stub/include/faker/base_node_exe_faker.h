@@ -12,7 +12,7 @@
 #include "exe_graph/runtime/tensor.h"
 #include "exe_graph/runtime/kernel_context.h"
 #include "graph/node.h"
-#include "graph/fast_node.h"
+#include "graph/fast_graph/fast_node.h"
 
 namespace gert {
 class BaseNodeExeFaker {

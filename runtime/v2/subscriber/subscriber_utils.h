@@ -11,7 +11,7 @@
 #define AIR_CXX_RUNTIME_V2_SUBSCRIBER_SUBSCRIBER_UTILS_H_
 
 #include <limits>
-#include "graph/fast_node.h"
+#include "graph/fast_graph/fast_node.h"
 #include "utils/execute_graph_utils.h"
 #include "toolchain/prof_common.h"
 

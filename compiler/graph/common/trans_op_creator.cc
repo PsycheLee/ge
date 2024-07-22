@@ -18,7 +18,7 @@
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/debug/ge_attr_define.h"
-#include "graph/hash_utils.h"
+#include "graph/utils/hash_utils.h"
 #include "common/plugin/ge_util.h"
 #include "init/gelib.h"
 

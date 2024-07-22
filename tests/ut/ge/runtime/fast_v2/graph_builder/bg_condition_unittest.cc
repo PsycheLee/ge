@@ -18,7 +18,7 @@
 #include "utils/graph_utils.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/execute_graph_adapter.h"
-#include "graph/execute_graph.h"
+#include "graph/fast_graph/execute_graph.h"
 #include "graph/utils/execute_graph_utils.h"
 
 namespace gert {

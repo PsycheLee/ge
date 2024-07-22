@@ -14,7 +14,7 @@
 #include "transfer_shape_according_to_format.h"
 #include "graph/utils/type_utils.h"
 #include "common/checker.h"
-#include "graph/fast_node.h"
+#include "graph/fast_graph/fast_node.h"
 
 namespace gert {
 namespace kernel {

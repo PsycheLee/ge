@@ -20,7 +20,7 @@
 #include "single_op/single_op.h"
 #include "hybrid/executor/node_done_manager.h"
 #include "hybrid/executor/callback_manager.h"
-#include "graph/object_pool.h"
+#include "graph/utils/object_pool.h"
 #include "graph/load/model_manager/task_info/task_info.h"
 #include "common/thread_pool.h"
 #include "framework/runtime/mem_allocator.h"

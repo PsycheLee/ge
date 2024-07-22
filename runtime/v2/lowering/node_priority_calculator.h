@@ -10,7 +10,7 @@
 #ifndef AIR_CXX_RUNTIME_V2_LOWERING_NODE_PRIORITY_CALCULATOR_H_
 #define AIR_CXX_RUNTIME_V2_LOWERING_NODE_PRIORITY_CALCULATOR_H_
 #include "graph/compute_graph.h"
-#include "graph/execute_graph.h"
+#include "graph/fast_graph/execute_graph.h"
 #include "exe_graph/lowering/graph_frame.h"
 namespace gert {
 namespace bg {

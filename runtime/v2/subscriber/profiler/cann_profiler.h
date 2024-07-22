@@ -13,7 +13,7 @@
 #include "exe_graph/lowering/graph_frame.h"
 #include "toolchain/prof_common.h"
 #include "core/execution_data.h"
-#include "graph/fast_node.h"
+#include "graph/fast_graph/fast_node.h"
 
 namespace gert {
 struct MsprofGeProfTensorDataWrapper {

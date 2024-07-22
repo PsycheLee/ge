@@ -9,7 +9,7 @@
 
 #ifndef AIR_CXX_RUNTIME_V2_KERNEL_MEMORY_GERT_MEM_BLOCK_POOL_H_
 #define AIR_CXX_RUNTIME_V2_KERNEL_MEMORY_GERT_MEM_BLOCK_POOL_H_
-#include "graph/object_pool.h"
+#include "graph/utils/object_pool.h"
 #include "exe_graph/runtime/gert_mem_allocator.h"
 #include "multi_stream_mem_block.h"
 #include "ref_object_pool.h"

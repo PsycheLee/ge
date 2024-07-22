@@ -11,7 +11,7 @@
 #define AIR_CXX_RUNTIME_V2_CORE_BUILDER_GRAPH_NODE_H_
 #include <vector>
 #include <map>
-#include "graph/fast_node.h"
+#include "graph/fast_graph/fast_node.h"
 #include "core/execution_data.h"
 #include "common/debug/ge_log.h"
 #include "graph_async_value.h"

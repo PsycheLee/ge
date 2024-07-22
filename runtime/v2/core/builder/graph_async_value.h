@@ -12,7 +12,7 @@
 #include <cstddef>
 #include <memory>
 #include <map>
-#include "graph/fast_node.h"
+#include "graph/fast_graph/fast_node.h"
 #include "core/execution_data.h"
 #include "runtime/model_v2_executor.h"
 

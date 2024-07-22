@@ -577,6 +577,8 @@ void ExecutorDumper::LoadDumpTaskForDavinciModels(const bool dump_enable) const 
     }
 
     // reload task when set dump, unload task when finalize dump
+    const auto &dump_properties = ge::DumpManager::GetInstance().GetDumpProperties(session_id_);
+    davinci_model->SetDumpProperties(dump_properties);
     dump_enable ? davinci_model->ReLoadDumpInfo() : davinci_model->UnloadDumpInfo();
   }
 }
@@ -621,7 +623,6 @@ ge::Status ExecutorDumper::Init() {
   GE_ASSERT_SUCCESS(InitByGraphType(kMainExeGraph));
   GE_ASSERT_SUCCESS(InitByGraphType(kInitExeGraph));
   GE_ASSERT_SUCCESS(InitDumpUnits());
-  GE_ASSERT_SUCCESS(SetForDumpDebug());
   is_inited_ = true;
   GELOGD("[Dumper] Init dumper successfully.");
   return ge::SUCCESS;
@@ -776,7 +777,7 @@ ge::Status ExecutorDumper::UpdateFftsplusLaunchTask(const Node *node) {
   if ((!ffts_dump_op_.IsFftsDumpInfoEmpty()) && (IsLaunchFFTSPlusTaskNode(kernel_type))) {
     ffts_dump_op_.SetDynamicModelInfo(extend_info_->model_name, extend_info_->model_data.om_name,
                                       extend_info_->model_id);
-    ffts_dump_op_.SetLoopAddr(0U, 0U, 0U);
+    ffts_dump_op_.SetLoopAddr(global_step_addr_, 0U, 0U);
     void *load_dump_info = nullptr;
     uint32_t load_dump_len = 0U;
     void *unload_dump_info = nullptr;
@@ -815,16 +816,13 @@ ge::Status ExecutorDumper::DoDataDump(NodeDumpUnit &dump_unit, const ge::DumpPro
 
   std::vector<void *> allocated_input_mem{};
   std::vector<void *> allocated_output_mem{};
-  void *step_id = nullptr;
-  GE_ASSERT_RT_OK(rtMalloc(&step_id, sizeof(uint64_t), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
-  const auto callback = [&allocated_input_mem, &allocated_output_mem, &dump_unit, &step_id]() {
+  const auto callback = [&allocated_input_mem, &allocated_output_mem, &dump_unit]() {
     for (auto &mem : allocated_input_mem) {
       GE_CHK_RT(rtFree(mem));
     }
     for (auto &mem : allocated_output_mem) {
       GE_CHK_RT(rtFree(mem));
     }
-    GE_CHK_RT(rtFree(step_id));
     dump_unit.Clear();
   };
   GE_MAKE_GUARD(dump_release, callback);
@@ -873,8 +871,7 @@ ge::Status ExecutorDumper::DoDataDump(NodeDumpUnit &dump_unit, const ge::DumpPro
   dump_op.SetWorkspaceAddrs(dump_unit.workspace_info);
   // single_op does not have step, 0U is default value which is different from graph
   if (!dump_properties.IsSingleOpNeedDump()) {
-    GE_ASSERT_RT_OK(rtMemcpy(step_id, sizeof(uint64_t), &iteration_num_, sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE));
-    dump_op.SetLoopAddr(reinterpret_cast<uintptr_t>(step_id), 0U, 0U);
+    dump_op.SetLoopAddr(global_step_addr_, 0U, 0U);
   }
   GELOGD("[Dumper] Is single op %d", static_cast<int32_t>(dump_properties.IsSingleOpNeedDump()));
   GE_ASSERT_SUCCESS(dump_op.LaunchDumpOp(dump_properties.IsSingleOpNeedDump()),
@@ -988,12 +985,36 @@ ge::Status ExecutorDumper::FillDumpInfoByKernel(const Node &node, bool is_except
   return ret;
 }
 
+ge::Status ExecutorDumper::SetGlobalStepAddr() {
+  if (ge::ValueToPtr(static_cast<uint64_t>(global_step_addr_)) != nullptr) {
+    GE_CHK_RT(rtFree(ge::ValueToPtr(static_cast<uint64_t>(global_step_addr_))));
+    global_step_addr_ = 0U;
+  }
+  void *step_id = nullptr;
+  GE_CHK_RT_RET(rtMalloc(&step_id, sizeof(uint64_t), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+  GE_ASSERT_RT_OK(rtMemcpy(step_id, sizeof(uint64_t), &iteration_num_, sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE));
+  global_step_addr_ = static_cast<uintptr_t>(ge::PtrToValue(step_id));
+  GELOGI("Update global_step_addr: %u", iteration_num_);
+  need_free_global_step_addr_ = true;
+  return ge::SUCCESS;
+}
+
+ge::Status ExecutorDumper::DestroyGlobalStepResource() {
+  if (need_free_global_step_addr_) {
+    GE_CHK_RT(rtFree(ge::ValueToPtr(static_cast<uint64_t>(global_step_addr_))));
+    global_step_addr_ = 0U;
+  }
+  return ge::SUCCESS;
+}
+
 ge::Status ExecutorDumper::DataDump(const Node *node, ExecutorEvent event) {
   if (event == ExecutorEvent::kModelStart) {
     SaveSessionId();
+    SetGlobalStepAddr();
     return Init();
   } else if (event == ExecutorEvent::kModelEnd) {
     CountIterNum();
+    DestroyGlobalStepResource();
     return ge::SUCCESS;
   }
 
@@ -1076,6 +1097,7 @@ ge::Status ExecutorDumper::ExceptionDump(const Node *node, ExecutorEvent event, 
   if (event == ExecutorEvent::kModelStart) {
     GE_ASSERT_SUCCESS(Init());
     SaveSessionId();
+    SetGlobalStepAddr();
     SaveExceptionDumperOfDavinciModels();
   }
   if (event == ExecutorEvent::kExecuteEnd && is_inited_) {
@@ -1083,6 +1105,7 @@ ge::Status ExecutorDumper::ExceptionDump(const Node *node, ExecutorEvent event, 
   }
   if (event == ExecutorEvent::kModelEnd) {
     CountIterNum();
+    DestroyGlobalStepResource();
   }
   return ge::SUCCESS;
 }
@@ -1226,14 +1249,10 @@ ge::Status ExecutorDumper::DumpOpDebug() {
       GE_ASSERT_TRUE(device_id >= 0);
       data_dumper->SetDeviceId(static_cast<uint32_t>(device_id));
 
-      void *step_id = nullptr;
-      GE_CHK_RT_RET(rtMalloc(&step_id, sizeof(uint64_t), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
-      const auto callback = [&step_id]() { GE_CHK_RT(rtFree(step_id)); };
-      GE_MAKE_GUARD(step_id_release, callback);
-      GE_CHK_RT_RET(rtMemcpy(step_id, sizeof(uint64_t), &iteration_num_, sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE));
-      data_dumper->SetLoopAddr(reinterpret_cast<uintptr_t>(step_id), 0U, 0U);
       if (dump_properties.IsSingleOpNeedDump()) {
         data_dumper->SetSingleOpDebug();
+      } else {
+        data_dumper->SetLoopAddr(global_step_addr_, 0U, 0U);
       }
 
       GE_CHK_STATUS_RET(data_dumper->LoadDumpInfo(), "[Invoke][LoadDumpInfo] failed in hybrid engine, model_id = %u.",
@@ -1250,13 +1269,20 @@ ge::Status ExecutorDumper::DumpOpDebug() {
 ge::Status ExecutorDumper::OverflowDump(const Node *node, ExecutorEvent event) {
   if (event == ExecutorEvent::kModelStart) {
     GE_ASSERT_SUCCESS(Init());
+    GE_ASSERT_SUCCESS(SetForDumpDebug());
     GE_ASSERT_SUCCESS(SaveSessionId());
+    GE_ASSERT_SUCCESS(SetGlobalStepAddr());
     GE_ASSERT_SUCCESS(SaveRtStream());
     GE_ASSERT_SUCCESS(DumpOpDebug());
   }
   const auto &dump_properties = ge::DumpManager::GetInstance().GetDumpProperties(session_id_);
-  GE_ASSERT_TRUE(dump_properties.IsOpDebugOpen(),
-                 "[Overflow][Dumper]Processing overflow dump, while op debug status is not open, please check.");
+  if (!dump_properties.IsOpDebugOpen()) {
+    DestroyGlobalStepResource();
+    REPORT_INNER_ERROR("E19999", 
+                       "[Overflow][Dumper]Processing overflow dump, while op debug status is not open, please check.");                                                                \
+    GELOGE(ge::FAILED, "[Overflow][Dumper]Processing overflow dump, while op debug status is not open, please check.");
+    return ge::FAILED;
+  }
 
   GE_ASSERT_SUCCESS(OnUpdateDumpUnit(event, *node, true));
   if (event == ExecutorEvent::kExecuteStart) {
@@ -1268,6 +1294,7 @@ ge::Status ExecutorDumper::OverflowDump(const Node *node, ExecutorEvent event) {
   if (event == ExecutorEvent::kModelEnd) {
     ClearDumpUnits();
     CountIterNum();
+    DestroyGlobalStepResource();
     if (is_op_debug_reg_) {
       GE_ASSERT_TRUE(streams_->GetSize() == data_dumpers_.size());
       GE_ASSERT_TRUE(op_debug_registers_.size() == streams_->GetSize());
