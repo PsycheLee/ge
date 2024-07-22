@@ -987,6 +987,14 @@ Status GeExecutor::LoadModelFromData(uint32_t &model_id, const ModelData &model_
   return GraphLoader::LoadModelFromData(model_data, model_param, model_id);
 }
 
+Status GeExecutor::LoadModelFromDataWithArgs(uint32_t &model_id, const ModelData &model_data,
+                                             const ModelLoadArg &load_arg) {
+  (void)model_id;
+  (void)model_data;
+  (void)load_arg;
+  return SUCCESS;
+}
+
 /**
  * @ingroup ge
  * @brief Load task list from ModelData with queue.

@@ -1891,5 +1891,14 @@ TEST_F(GeExecutorTest, run_with_fail) {
   model.ModelRunStop();
   unsetenv(kEnvRecordPath);
 }
+
+// 头文件上库补充覆盖率，待正式代码上库后删除
+TEST_F(GeExecutorTest, stub_test) {
+  GeExecutor executor;
+  uint32_t model_id;
+  ModelData data;
+  ModelLoadArg arg;
+  EXPECT_EQ(executor.LoadModelFromDataWithArgs(model_id, data, arg), SUCCESS);
+}
 } // namespace ge
 
