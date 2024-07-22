@@ -47,6 +47,4 @@ add_dependencies(select_targets
         symengine_build
         )
 
-install(DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/scripts/modules
-        DESTINATION ${CMAKE_INSTALL_PREFIX}/cmake
-        )
+install(CODE "MESSAGE(\"Finish compile.\")")
