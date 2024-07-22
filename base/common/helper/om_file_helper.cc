@@ -19,10 +19,33 @@
 
 namespace {
 constexpr uint32_t kOptionalNum = 2U;
+constexpr uint32_t kMaxIncreasePartitionNum = 2U;  // 新增partition类型时需要修改
 constexpr const char_t *kSocVersion = "soc_version";
 constexpr const char_t *kArchType = "arch_type";
 }
 namespace ge {
+bool IsPartitionTableNumValid(const uint32_t partition_num, const uint32_t increase_partition_num) {
+  if ((partition_num != (PARTITION_SIZE + increase_partition_num)) &&
+      (partition_num != (PARTITION_SIZE - 1U + increase_partition_num)) &&
+      (partition_num != (PARTITION_SIZE - kOptionalNum + increase_partition_num)) &&
+      (partition_num != (1U + increase_partition_num))) {
+    GELOGW("Invalid partition_table->num:%u", partition_num);
+    return false;
+  }
+  return true;
+}
+
+bool OmFileLoadHelper::CheckPartitionTableNum(const uint32_t partition_num) {
+  bool is_partition_num_valid = false;
+  for (uint32_t i = 0U; i <= kMaxIncreasePartitionNum; ++i) {
+    if (IsPartitionTableNumValid(partition_num, i)) {
+      is_partition_num_valid = true;
+      break;
+    }
+  }
+  return is_partition_num_valid;
+}
+
 // For Load
 Status OmFileLoadHelper::Init(const ModelData &model) {
   uint64_t model_len = 0UL;
@@ -127,18 +150,6 @@ static Status ConvertToModelPartitionTable(const TinyModelPartitionTable * const
   return SUCCESS;
 }
 
-bool OmFileLoadHelper::IsPartitionTableNumValid(const uint32_t partition_num,
-                                                const uint32_t increase_partition_num) const {
-  if ((partition_num != (PARTITION_SIZE + increase_partition_num)) &&
-      (partition_num != (PARTITION_SIZE - 1U + increase_partition_num)) &&
-      (partition_num != (PARTITION_SIZE - kOptionalNum + increase_partition_num)) &&
-      (partition_num != (1U + increase_partition_num))) {
-      GELOGW("Invalid partition_table->num:%u", partition_num);
-      return false;
-  }
-  return true;
-}
-
 Status OmFileLoadHelper::LoadModelPartitionTable(const uint8_t *const model_data,
                                                  const uint64_t model_data_size,
                                                  const size_t model_index,
@@ -167,8 +178,7 @@ Status OmFileLoadHelper::LoadModelPartitionTable(const uint8_t *const model_data
   } else {
     TinyModelPartitionTable * const tiny_partition_table =
         PtrToPtr<void, TinyModelPartitionTable>(ValueToPtr(PtrToValue(model_data) + mem_offset));
-    if (!(IsPartitionTableNumValid(tiny_partition_table->num, 0U) ||
-        IsPartitionTableNumValid(tiny_partition_table->num, 1U))) {
+    if (!CheckPartitionTableNum(tiny_partition_table->num)) {
       GELOGE(ACL_ERROR_GE_PARAM_INVALID, "Invalid tiny_partition_table->num:%u", tiny_partition_table->num);
       return ACL_ERROR_GE_PARAM_INVALID;
     }
@@ -187,7 +197,7 @@ Status OmFileLoadHelper::LoadModelPartitionTable(const uint8_t *const model_data
   } else {
     // Davinici model partition include graph-info  weight-info  task-info  tbe-kernel :
     // Original model partition include graph-info
-    if (!(IsPartitionTableNumValid(partition_table->num, 0U) || IsPartitionTableNumValid(partition_table->num, 1U))) {
+    if (!CheckPartitionTableNum(partition_table->num)) {
       GELOGE(ACL_ERROR_GE_PARAM_INVALID, "Invalid partition_table->num:%u", partition_table->num);
       return ACL_ERROR_GE_PARAM_INVALID;
     }
