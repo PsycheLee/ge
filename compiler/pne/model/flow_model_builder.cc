@@ -666,9 +666,7 @@ Status FlowModelBuilder::PostProcessSubFlowModel(const DataFlowGraph &data_flow_
       if (!invoked_model_attrs.empty()) {
         const auto graph = sub_flow_model->GetRootGraph();
         GE_CHECK_NOTNULL(graph);
-        if (!invoked_model_attrs.empty()) {
-          (void)AttrUtils::SetStr(graph, kAttrNameInvokedModelFusionInputs, invoked_model_attrs);
-        }
+        (void)AttrUtils::SetStr(graph, kAttrNameInvokedModelFusionInputs, invoked_model_attrs);
         GELOGI("Set fusion attr size[%zu] for graph [%s] success.", invoked_model_attrs.size(), graph_name.c_str());
       }
     }
