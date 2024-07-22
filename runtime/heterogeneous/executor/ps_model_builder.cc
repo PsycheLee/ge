@@ -62,8 +62,10 @@ constexpr uint32_t kUpdateInputNum = 4U;
 constexpr uint32_t kOtherUpdateInputNum = 3U;
 // output num for update subgraph
 constexpr uint32_t kUpdateOutputNum = 0U;
-// input num for save subgraph
-constexpr uint32_t kSaveInputNum = 1U;
+// input num for save and restore subgraph
+constexpr uint32_t kSaveInputNum = 2U;
+// input num for evict subgraph
+constexpr uint32_t kEvictInputNum = 1U;
 // output num for save subgraph
 constexpr uint32_t kSaveOutputNum = 0U;
 // comm op desc num for save subgraph
@@ -74,12 +76,16 @@ constexpr size_t kPaddingInputCount = 64UL;
 constexpr size_t kPaddingInput = 4096UL;
 // default root rank
 constexpr uint32_t kDefaultRootRank = 0U;
-// input num for save subgraph
-constexpr uint32_t kSaveInBuffPoolSize = 1U;
+// input num for save and restore subgraph
+constexpr uint32_t kSavePsIdInBuffPoolSize = 1U;
+constexpr uint32_t kSaveStepInBuffPoolSize = 1U;
 constexpr uint16_t kSaveOutBuffPoolSize = 0U;
+// input num for evict subgraph
+constexpr uint32_t kEvictInBuffPoolSize = 1U;
 // lookup model inputBuffSize should multiply by 2 when use counter filter
 constexpr int32_t kCounterFilterInputSize = 2;
 constexpr int32_t kUseCounterFilter = 1;
+constexpr uint32_t MAX_SAVE_BUFF_LEN = 8U;
 
 struct PrepareMemTaskParam {
   uint32_t model_id;       // model id
@@ -129,7 +135,8 @@ struct CpuZeroCpyParam {
 
 struct RemoteCommParam {
   uint64_t hcom_op_desc_addr;
-  uint64_t buff_addr;
+  uint64_t buff_addr[MAX_SAVE_BUFF_LEN];
+  uint32_t buff_len = 0U;
 };
 }  // namespace
 
@@ -171,7 +178,8 @@ Status PsModelBuilder::GenModelCfg(const GeRootModelPtr &root_model) {
   GELOGD("Begin to generate model config, root_graph name is %s, embedding_graph_flag_ = %d.",
          root_graph->GetName().c_str(), static_cast<int32_t>(embedding_graph_flag_));
   return ((embedding_graph_flag_ == EmbeddingGraphFlag::kExportGraphFlag) ||
-          (embedding_graph_flag_ == EmbeddingGraphFlag::kEvictGraphFlag)) ?
+          (embedding_graph_flag_ == EmbeddingGraphFlag::kEvictGraphFlag) ||
+          (embedding_graph_flag_ == EmbeddingGraphFlag::kImportGraphFlag)) ?
           GenModelCfgForSaveOrEvictGraph(root_model) : GenModelCfgForLookupOrUpdateGraph(root_model);
 }
 
@@ -222,7 +230,8 @@ Status PsModelBuilder::CalculateBuffSize(::ModelCfgInfo &model_cfg, size_t max_n
 
 Status PsModelBuilder::Build() {
   return ((embedding_graph_flag_ == EmbeddingGraphFlag::kExportGraphFlag) ||
-          (embedding_graph_flag_ == EmbeddingGraphFlag::kEvictGraphFlag)) ?
+          (embedding_graph_flag_ == EmbeddingGraphFlag::kEvictGraphFlag) ||
+          (embedding_graph_flag_ == EmbeddingGraphFlag::kImportGraphFlag)) ?
           BuildForSaveOrEvictGraph() : BuildForLookupOrUpdateGraph();
 }
 
@@ -327,11 +336,14 @@ Status PsModelBuilder::AddSetRemoteResp(uint32_t stream_id) {
   return SUCCESS;
 }
 
-Status PsModelBuilder::AddCollRemoteCommTask(uint32_t stream_id, size_t index) {
+Status PsModelBuilder::AddCollRemoteCommTask(uint32_t stream_id, size_t index, uint32_t len) {
   const char_t *kernel_name = kCpuSdTaskRemoteComm;
   auto task_param = reinterpret_cast<RemoteCommParam *>(NewTask(kernel_name, sizeof(RemoteCommParam), stream_id));
   task_param->hcom_op_desc_addr = PtrToValue(static_cast<void *>(hcom_op_descs_.data() + index));
-  task_param->buff_addr = input_infos_.empty() ? 0UL : input_infos_[0UL];
+  task_param->buff_len = len;
+  for (uint32_t i = 0U; i < len; i++) {
+    task_param->buff_addr[i] = input_infos_.empty() ? 0UL : input_infos_[i];
+  }
   return SUCCESS;
 }
 
@@ -367,15 +379,23 @@ Status PsModelBuilder::GenModelCfgForSaveOrEvictGraph(const GeRootModelPtr &root
   const auto root_graph = root_model->GetRootGraph();
   auto &model_cfg = model_.model_cfg_;
   model_cfg.modelType = static_cast<uint32_t>(ModelType::kModelWithSyncEvent);
-  in_buf_pool_sizes_.emplace_back(kSaveInBuffPoolSize);
+  if (embedding_graph_flag_ == EmbeddingGraphFlag::kEvictGraphFlag) {
+    in_buf_pool_sizes_.emplace_back(kEvictInBuffPoolSize);
+    in_buf_sizes_.emplace_back(sizeof(RuntimeTensorDesc) + sizeof(int32_t));
+    model_cfg.inputNum = kEvictInputNum;
+  } else {
+    in_buf_pool_sizes_.emplace_back(kSavePsIdInBuffPoolSize);
+    in_buf_pool_sizes_.emplace_back(kSaveStepInBuffPoolSize);
+    in_buf_sizes_.emplace_back(sizeof(RuntimeTensorDesc) + sizeof(int32_t));
+    in_buf_sizes_.emplace_back(sizeof(RuntimeTensorDesc) + sizeof(int64_t));
+    model_cfg.inputNum = kSaveInputNum;
+  }
   out_buf_pool_sizes_.emplace_back(kSaveOutBuffPoolSize);
-  in_buf_sizes_.emplace_back(sizeof(RuntimeTensorDesc) + sizeof(int32_t));
   out_buf_sizes_.emplace_back(0UL);
   model_cfg.inBuffSizeAddr = ge::PtrToValue(in_buf_sizes_.data());
   model_cfg.outBuffSizeAddr = ge::PtrToValue(out_buf_sizes_.data());
   model_cfg.inBuffPoolSizeAddr = ge::PtrToValue(in_buf_pool_sizes_.data());
   model_cfg.outBuffPoolSizeAddr = ge::PtrToValue(out_buf_pool_sizes_.data());
-  model_cfg.inputNum = kSaveInputNum;
   model_cfg.outputNum = kSaveOutputNum;
   model_cfg.memoryRegister = true;
   model_cfg.tagId = -1;
@@ -467,7 +487,8 @@ Status PsModelBuilder::CreateCommOpList(::ModelCfgInfo &model_cfg) {
   broadcast_op_desc.info.coll.inputAddr = PtrToPtr<void, uint64_t>(ValueToPtr(offset_addr));
   broadcast_op_desc.info.coll.outputAddr = nullptr;
   broadcast_op_desc.info.coll.count = kPaddingInputCount; // padding to 64
-  broadcast_op_desc.info.coll.dataType = HcclDataType::HCCL_DATA_TYPE_UINT64;
+  broadcast_op_desc.info.coll.dataType = (embedding_graph_flag_ == EmbeddingGraphFlag::kEvictGraphFlag) ?
+                                         HcclDataType::HCCL_DATA_TYPE_UINT64 : HcclDataType::HCCL_DATA_TYPE_INT64;
   broadcast_op_desc.info.coll.root = kDefaultRootRank;
   // create gather op desc
   ::HcomOpDesc &gather_op_desc = hcom_op_descs_[1UL];
@@ -480,7 +501,8 @@ Status PsModelBuilder::CreateCommOpList(::ModelCfgInfo &model_cfg) {
   gather_op_desc.info.coll.inputAddr = PtrToPtr<void, uint64_t>(ValueToPtr(offset_addr + kPaddingInput));
   gather_op_desc.info.coll.outputAddr = nullptr;
   gather_op_desc.info.coll.count = kPaddingInputCount;
-  gather_op_desc.info.coll.dataType = HcclDataType::HCCL_DATA_TYPE_UINT64;
+  gather_op_desc.info.coll.dataType = (embedding_graph_flag_ == EmbeddingGraphFlag::kEvictGraphFlag) ?
+                                      HcclDataType::HCCL_DATA_TYPE_UINT64 : HcclDataType::HCCL_DATA_TYPE_INT64;
   gather_op_desc.info.coll.root = kDefaultRootRank;
 
   comm_ops_info_.commOpDescsListAddr = reinterpret_cast<uint64_t>(hcom_op_descs_.data());
@@ -605,10 +627,11 @@ Status PsModelBuilder::BuildForSaveOrEvictGraph() {
   model_info.queues = model_.queues_.data();
 
   uint32_t stream_id = GenerateStreamId();
-  GE_CHK_STATUS_RET(AddCollRemoteCommTask(stream_id, 0), "Add hcom broadcast task failed.");
+  uint32_t len = (embedding_graph_flag_ == EmbeddingGraphFlag::kEvictGraphFlag) ? 1 : 2;
+  GE_CHK_STATUS_RET(AddCollRemoteCommTask(stream_id, 0, len), "Add hcom broadcast task failed.");
   AddActivateTask(stream_id);
   AddWaitEndGraph(stream_id);
-  GE_CHK_STATUS_RET(AddCollRemoteCommTask(stream_id, 1), "Add hcom gather task failed.");
+  GE_CHK_STATUS_RET(AddCollRemoteCommTask(stream_id, 1, len), "Add hcom gather task failed.");
   GE_CHK_STATUS_RET(AddStreamRepeat(stream_id), "Add stream repeat task failed.");
 
   model_.streams_.resize(1UL);
