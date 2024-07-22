@@ -62,16 +62,21 @@ const std::vector<std::function<bool(const void *)>> kBoolConverter = []() noexc
 
 ge::graphStatus GetCondState(const void *tensor_addr, const StorageShape &shape, const ge::DataType &data_type,
                              bool &cond_state) {
-  if (!shape.GetOriginShape().IsScalar()) {
-    // todo If/While的行为比较特别，当不是Scalar时，表示为true
-    //      对非scalar场景，理论上不需要将Tensor数据同步回Host，因此这个分支存在浪费，placement机制完善后，拷贝的逻辑移动到kernel内部
-    cond_state = true;
-  } else {
+  if (shape.GetOriginShape().IsScalar()) {
     const auto numeral_dtype = static_cast<size_t>(data_type);
     GE_ASSERT_TRUE(numeral_dtype < kBoolConverter.size(), "Unsupported cond data type %s(%zu)",
                    ge::TypeUtils::DataTypeToSerialString(data_type).c_str(), numeral_dtype);
     GE_ASSERT_NOTNULL(tensor_addr, "Failed to generate index as tensor data is nullptr");
     cond_state = kBoolConverter[numeral_dtype](tensor_addr);
+  } else {
+    // if it is not scalar, non-empty tensor means true, otherwise false
+    cond_state = true;
+    for (size_t i = 0U; i < shape.GetOriginShape().GetDimNum(); ++i) {
+      if (shape.GetOriginShape().GetDim(i) == 0) {
+        cond_state = false;
+        break;
+      }
+    }
   }
   return ge::GRAPH_SUCCESS;
 }

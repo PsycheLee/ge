@@ -121,4 +121,51 @@ Status HeterogeneousModelIoHelper::Feed(const std::map<size_t, size_t> &indexes,
   GE_CHK_STATUS(ret, "Failed to execute multi-thread enqueue task.");
   return ret;
 }
+
+Status HeterogeneousModelIoHelper::FeedRawData(const std::vector<RawData> &raw_data_list, const uint32_t index,
+                                               const ExchangeService::ControlInfo &control_info) {
+  std::map<size_t, std::vector<size_t>> input_idx_to_tensor_list_idx;
+  Status ret = SUCCESS;
+  {
+    std::vector<std::future<Status>> fut_rets;
+    // make sure all thread execute end
+    GE_MAKE_GUARD(future_ret, ([&fut_rets, &ret]() {
+      for (auto &fut : fut_rets) {
+        auto fut_ret = fut.get();
+        if (fut_ret != SUCCESS) {
+          ret = fut_ret;
+        }
+      }
+    }));
+    GE_CHK_BOOL_RET_STATUS((index < input_queue_attrs_.size()), FAILED,
+                           "idx must be less than input num, idx=%u, "
+                           "input queue attr size = %zu, broadcast input attr size = %zu.",
+                           index, input_queue_attrs_.size(), broadcast_input_queue_attrs_.size());
+      EnqueueTask enqueue_task = [this, &control_info, &raw_data_list, index](
+          const DeployQueueAttr &queue_attr) -> Status {
+        std::vector<ExchangeService::BuffInfo> fusion_buffs;
+        for (const auto raw_data : raw_data_list) {
+          ExchangeService::BuffInfo buff_info = {.addr = const_cast<void *>(raw_data.addr),
+                                                 .len = raw_data.len};
+          fusion_buffs.push_back(buff_info);
+        }
+        GE_CHK_STATUS_RET(exchange_service_->Enqueue(queue_attr.device_id, queue_attr.queue_id,
+            fusion_buffs, control_info), "Failed to enqueue input, queue id=%u", queue_attr.queue_id);
+        GELOGI("Enqueue input[%u] successfully, queue id=%u, size=%zu",
+               index, queue_attr.queue_id, fusion_buffs.size());
+        return SUCCESS;
+      };
+      if ((index < broadcast_input_queue_attrs_.size()) && (!broadcast_input_queue_attrs_[index].empty())) {
+        for (const auto &broadcast_input : broadcast_input_queue_attrs_[index]) {
+          GE_CHK_STATUS_RET(ExecuteEnqueueTask(enqueue_task, broadcast_input, fut_rets, true),
+                            "Failed to execute enqueue task, input index = %zu", index);
+        }
+      } else {
+        GE_CHK_STATUS_RET(ExecuteEnqueueTask(enqueue_task, input_queue_attrs_[index], fut_rets),
+                          "Failed to execute enqueue task, input index = %zu", index);
+      }
+  }
+  GE_CHK_STATUS(ret, "Failed to execute multi-thread enqueue task.");
+  return ret;
+}
 }  // namespace ge

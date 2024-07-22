@@ -18,6 +18,11 @@ enum class DataFlowFlag : uint32_t {
   DATA_FLOW_FLAG_SEG = (1U << 1U)   // segment flag for discontinuous
 };
 
+struct RawData {
+  const void *addr;
+  size_t len;
+};
+
 class DataFlowInfoImpl;
 class GE_FUNC_VISIBILITY DataFlowInfo {
  public:

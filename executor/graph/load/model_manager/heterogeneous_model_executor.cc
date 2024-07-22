@@ -45,6 +45,7 @@ constexpr int32_t kDynamicSchedDuration = 100 * kMicrosecondToNanosecond; // 100
 constexpr int32_t kAttachTimeOut = 3000;
 constexpr int32_t kDequeueSize = 1U;
 constexpr size_t kDevModelIndex = 2U;
+constexpr uint16_t kRawDataMsg = 1U;
 
 const std::vector<int32_t> GetLogicDevId(const std::string &device_id_list_str) {
   const auto normalized = StringUtils::ReplaceAll(device_id_list_str, " ", "");
@@ -2286,6 +2287,39 @@ Status HeterogeneousModelExecutor::GetRedeployStatus() {
     return FAILED;
   }
   return SUCCESS;
+}
+
+Status HeterogeneousModelExecutor::FeedRawData(const std::vector<RawData> &raw_data_list,
+                                               const uint32_t index, const DataFlowInfo &info,
+                                               const int32_t timeout) {
+  GE_CHK_STATUS_RET_NOLOG(GetRedeployStatus());
+  GE_CHK_BOOL_RET_STATUS(timeout >= kQueueNeverTimeout, FAILED, "timeout is invalid, must be >=%d, timeout=%d",
+                         kQueueNeverTimeout, timeout);
+  GELOGD("Start to feed raw data for index:%u, raw list size:%zu, timeout:%d", index, raw_data_list.size(), timeout);
+  GE_CHK_BOOL_RET_STATUS(ExecutionRuntime::IsHeterogeneous(), FAILED, "Feed data is only support Heterogeneous.");
+  ExchangeService::MsgInfo msg_info{};
+  msg_info.start_time = info.GetStartTime();
+  msg_info.end_time = info.GetEndTime();
+  msg_info.flags = info.GetFlowFlags();
+  msg_info.msg_type = kRawDataMsg;
+  ExchangeService::ControlInfo control_info{};
+  control_info.timeout = timeout;
+  control_info.msg_info = &msg_info;
+  GE_CHK_STATUS_RET(info.GetUserData(control_info.user_data, kMaxUserDataSize), "Failed to get user data.");
+  if (raw_data_list.empty()) {
+    GE_CHK_STATUS_RET_NOLOG(FeedEmptyEosData(control_info));
+  } else {
+    GE_CHK_STATUS_RET(io_helper_.FeedRawData(raw_data_list, index, control_info),
+                      "Failed to raw data for index %u failed.", index);
+  }
+  for (size_t i = 0UL; i < control_input_queue_attrs_.size(); ++i) {
+    const int32_t control_value = 0;
+    GE_CHK_STATUS_RET(exchange_service_->Enqueue(control_input_queue_attrs_[i].device_id,
+        control_input_queue_attrs_[i].queue_id, &control_value, sizeof(control_value), control_info),
+        "Failed to enqueue control input[%zu], model id=%u, queue id=%u",
+        i, model_id_, control_input_queue_attrs_[i].queue_id);
+  }
+  return deploy_state_.load() == kCallbackRedeployDone ? ACL_ERROR_GE_SUBHEALTHY : SUCCESS;
 }
 
 Status HeterogeneousModelExecutor::FeedData(const std::vector<uint32_t> &indexes, const std::vector<GeTensor> &inputs,

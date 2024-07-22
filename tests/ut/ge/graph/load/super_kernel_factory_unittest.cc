@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 
 #include "macro_utils/dt_public_scope.h"
-#include "graph/load/model_manager/task_info/super_kernel/super_kernel_factory.h"
+#include "graph/load/model_manager/task_info/fe/super_kernel/super_kernel_factory.h"
 #include "runtime/kernel.h"
 #include "macro_utils/dt_public_unscope.h"
 

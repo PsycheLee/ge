@@ -62,6 +62,7 @@ constexpr const char_t *kAttrNameInvokedByBuiltIn = "_dflow_invoked_by_built_in"
 const char *const kShapeDataName = "ascend_mbatch_shape_data";
 const char *const kSubstrOfGetNextNosinkName = "IteratorGetNext";
 constexpr const char *kShardSuspendGraph = "_shard_suspend_graph";
+constexpr const char_t *kAttrNameInvokedModelFusionInputs = "_invoked_model_fusion_inputs";
 std::string GetInputStr(const std::map<int32_t, std::string> &inputs_info) {
   std::stringstream ss;
   for (const auto &info : inputs_info) {
@@ -660,6 +661,14 @@ Status FlowModelBuilder::PostProcessSubFlowModel(const DataFlowGraph &data_flow_
     if (!invoke_keys.empty()) {
       GE_CHK_STATUS_RET(SetUdfInvokeKeysRecurively(sub_flow_model, sub_flow_model->GetModelRelation(), 0),
                         "Failed to set udf invoke key, graph[%s].", graph_name.c_str());
+      std::string invoked_model_attrs;
+      data_flow_graph.GetInvokedModelFusionAttrs(invoke_keys, invoked_model_attrs);
+      if (!invoked_model_attrs.empty()) {
+        const auto graph = sub_flow_model->GetRootGraph();
+        GE_CHECK_NOTNULL(graph);
+        (void)AttrUtils::SetStr(graph, kAttrNameInvokedModelFusionInputs, invoked_model_attrs);
+        GELOGI("Set fusion attr size[%zu] for graph [%s] success.", invoked_model_attrs.size(), graph_name.c_str());
+      }
     }
     GE_CHK_STATUS_RET(flow_model->AddSubModel(sub_flow_model, pne_id), "Faield to add sub flow model[%s].",
                       graph_name.c_str());

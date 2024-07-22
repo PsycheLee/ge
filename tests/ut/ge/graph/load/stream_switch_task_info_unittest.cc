@@ -14,7 +14,7 @@
 #include "macro_utils/dt_public_scope.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/load/model_manager/davinci_model.h"
-#include "graph/load/model_manager/task_info/stream_switch_task_info.h"
+#include "graph/load/model_manager/task_info/rts/stream_switch_task_info.h"
 #include "graph/load/model_manager/memory_app_type_classifier.h"
 #include "macro_utils/dt_public_unscope.h"
 

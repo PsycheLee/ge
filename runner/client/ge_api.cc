@@ -1155,6 +1155,30 @@ Status Session::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t>
   return ret;
 }
 
+Status Session::FeedRawData(uint32_t graph_id, const std::vector<RawData> &raw_data_list, const uint32_t index,
+                            const DataFlowInfo &info, int32_t timeout) {
+  if (!g_ge_initialized) {
+    GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Feed][RawData]Failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Feed raw data failed because lack GEInitialize call before.");
+    return FAILED;
+  }
+
+  const SessionPtr inner_session = g_session_manager->GetSession(sessionId_);
+  GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
+
+  ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(sessionId_, static_cast<uint64_t>(graph_id));
+
+  GELOGI("Feed raw data to data flow graph, graph_id: %u, timeout: %d ms", graph_id, timeout);
+  const Status ret = inner_session->FeedRawData(graph_id, raw_data_list, index, info, timeout);
+  if (ret != SUCCESS && ret != ACL_ERROR_GE_REDEPLOYING && ret != ACL_ERROR_GE_SUBHEALTHY) {
+    GELOGE(ret, "[Feed][Data]Failed, error code:%u, session_id:%lu, graph_id:%u.", ret, sessionId_, graph_id);
+    REPORT_CALL_ERROR("E19999", "Feed data flow graph failed , error code:%u, session_id:%lu, graph_id:%u", ret,
+                      sessionId_, graph_id);
+    return (ret > kExternalErrorCodeMaxValue) ? FAILED : ret;
+  }
+  return ret;
+}
+
 Status Session::FetchDataFlowGraph(uint32_t graph_id, std::vector<Tensor> &outputs, DataFlowInfo &info,
                                    int32_t timeout) {
   return FetchDataFlowGraph(graph_id, {}, outputs, info, timeout);

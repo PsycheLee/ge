@@ -127,6 +127,12 @@ TEST_F(CompileConfigJsonTest, ReadGraphPpConfigFromJsonFile_InvalidInputsTensorD
   remove("./graph_pp_config.json");
 }
 
+
+TEST_F(CompileConfigJsonTest, ReadModelPpConfigFromJsonFileWithoutFile) {
+  CompileConfigJson::ModelPpConfig  model_pp_config = {};
+  EXPECT_EQ(CompileConfigJson::ReadModelPpConfigFromJsonFile("", model_pp_config), SUCCESS);
+}
+
 TEST_F(CompileConfigJsonTest, ReadDeployInfoFromJsonFile) {
   constexpr const char *file_name = "./deploy_info.json";
   std::ofstream json_file(file_name);

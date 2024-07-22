@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 #include "macro_utils/dt_public_scope.h"
 #include "graph/compute_graph.h"
-#include "graph/load/model_manager/task_info/update_pc_task_info.h"
+#include "graph/load/model_manager/task_info/fe/update_pc_task_info.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/task_info/args_format/args_format_utils.h"
 #include "proto/task.pb.h"

@@ -87,7 +87,8 @@ class DataFlowGraph {
   }
 
   Status CommitPreprocessTask(const std::string &name, std::function<Status()> &task);
-
+  Status GetInvokedModelFusionAttrs(const std::vector<std::string> &invoke_keys,
+                                    std::string &invoked_model_attrs) const;
  private:
   friend class ProcessPointLoader;
   Status CheckGraph() const;

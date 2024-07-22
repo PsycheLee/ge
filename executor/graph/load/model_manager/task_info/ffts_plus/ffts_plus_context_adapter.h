@@ -15,7 +15,7 @@
 #include "runtime/rt.h"
 #include "proto/task.pb.h"
 #include "graph/load/model_manager/task_info/task_info.h"
-#include "graph/load/model_manager/task_info/ffts_plus_args_helper.h"
+#include "graph/load/model_manager/task_info/ffts_plus/ffts_plus_args_helper.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
 #include "common/op_tiling/op_tiling_rt2.h"

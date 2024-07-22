@@ -9,7 +9,6 @@
 
 #include "udf_executor_client.h"
 
-#include <fstream>
 #include <regex>
 #include <sys/file.h>
 #include "runtime/base.h"
@@ -515,8 +514,8 @@ void UdfExecutorClient::GetAbnormalModelInsName(std::map<uint32_t,
   return;
 }
 
-Status UdfExecutorClient::GenSerializeFilePath(const std::string &model_path, const std::string &base_dir,
-                                               std::string &file_path) {
+Status UdfExecutorClient::GenLoadModelFile(const std::string &model_path, const std::string &base_dir,
+                                           const std::string &load_model_message, std::string &file_path) {
   std::string dir;
   auto pos = model_path.rfind('/');
   if (pos != std::string::npos) {
@@ -529,18 +528,22 @@ Status UdfExecutorClient::GenSerializeFilePath(const std::string &model_path, co
   }
   dir += "/";
   const std::string full_dir = base_dir + dir;
-  GE_CHK_BOOL_RET_STATUS((mmAccess2(full_dir.c_str(), M_F_OK) == EN_OK),
-                         FAILED, "Can not access the directory: %s", full_dir.c_str());
   file_path = dir + "load_model_message_" + std::to_string(load_model_message_id_++);
   const mmMode_t kAccess = static_cast<mmMode_t>(M_UMASK_USRREAD | M_UMASK_USRWRITE | M_UMASK_GRPREAD);
   const std::string full_file_path = base_dir + file_path;
   const int32_t fd = mmOpen2(full_file_path.c_str(), (M_WRONLY | M_CREAT | O_TRUNC), kAccess);
   GE_CHK_BOOL_RET_STATUS((fd >= 0), FAILED, "Failed to open file, path = %s", full_file_path.c_str());
+  ScopeGuard file_guard([fd]() { (void)mmClose(fd); });
+
+  graphStatus write_status = WriteBinToFile(fd, load_model_message.c_str(), load_model_message.size());
+  if (write_status != GRAPH_SUCCESS) {
+    GELOGE(GRAPH_FAILED, "Write data to file: %s failed, write_status=%u.", full_file_path.c_str(), write_status);
+    return FAILED;
+  }
   {
     std::unique_lock<std::mutex> guard(mutex_);
     load_model_message_paths_.emplace_back(full_file_path);
   }
-  (void)mmClose(fd);
   return SUCCESS;
 }
 
@@ -549,13 +552,11 @@ Status UdfExecutorClient::SerializeLoadModelMessageToFile(
     std::string &file_path) {
   auto &model = load_model_desc.models(0);
   const std::string &model_path = model.model_path();
-  GE_CHK_STATUS_RET(GenSerializeFilePath(model_path, base_dir, file_path),
-                    "Failed to gen serialize file path from model path: %s", model_path.c_str());
   std::string load_model_message;
   GE_CHK_BOOL_RET_STATUS(load_model_desc.SerializeToString(&load_model_message), FAILED,
                          "ExecutorRequest_BatchLoadModelMessage serialize to string failed.");
-  std::ofstream output_file(base_dir + file_path, std::ios::out | std::ios::binary);
-  output_file << load_model_message;
+  GE_CHK_STATUS_RET(GenLoadModelFile(model_path, base_dir, load_model_message, file_path),
+                    "Failed to gen serialize file path from model path: %s", model_path.c_str());
   return SUCCESS;
 }
 

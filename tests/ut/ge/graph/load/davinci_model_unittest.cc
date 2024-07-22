@@ -26,9 +26,9 @@
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/manager/graph_var_manager.h"
 #include "graph/manager/mem_manager.h"
-#include "graph/load/model_manager/task_info/profiler_trace_task_info.h"
-#include "graph/load/model_manager/task_info/ffts_plus_task_info.h"
-#include "graph/load/model_manager/task_info/kernel_task_info.h"
+#include "graph/load/model_manager/task_info/ge/profiler_trace_task_info.h"
+#include "graph/load/model_manager/task_info/ffts_plus/ffts_plus_task_info.h"
+#include "graph/load/model_manager/task_info/fe/kernel_task_info.h"
 #include "exec_runtime/runtime_tensor_desc.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
 #include "exec_runtime/execution_runtime.h"
@@ -5103,7 +5103,7 @@ TEST_F(UtestDavinciModel, test_copy_model_data) {
     op_desc->SetSrcIndex( { 0 } );
     NodePtr node = graph->AddNode(op_desc);  // op_index = 3
   }
-  
+
   model.Assign(ge_model);
   EXPECT_EQ(model.GetGlobalStep(), 0U);
   EXPECT_EQ(model.Init(), SUCCESS);
@@ -5136,13 +5136,13 @@ TEST_F(UtestDavinciModel, test_copy_model_data) {
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   InputData input_data;
   OutputData output_data;
-  
+
   std::vector<std::vector<int64_t>> tensor_input_dims;
   model.run_context_.dynamic_node_type = DATA;
   model.run_context_.user_input_dims.push_back(std::make_pair(std::string("data"), std::vector<int64_t>({-1, -2})));
   tensor_input_dims.push_back(std::vector<int64_t>({1, 2}));
   model.run_context_.dynamic_shape_dims.push_back(std::vector<int32_t>({1, 2}));
-  
+
   EXPECT_NE(model.CopyModelData(input_tensor, output_tensor), SUCCESS);
 }
 
