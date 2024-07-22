@@ -2018,13 +2018,15 @@ void MakeContinuousReuseGraphDiffStream(ge::ComputeGraphPtr graph) {
     return SUCCESS;
   }
 
-  bool GetOffsetAndSize(const ge::ComputeGraphPtr &graph, const std::string node_name, uint32_t out_index,
-                        int64_t &offset, int64_t &size) {
-    auto node = graph->FindNode(node_name);
-    if (node == nullptr) {
+  bool GetOffsetAndSize(const std::map<std::string, const ge::Node *> &name_to_node_map, const std::string node_name,
+      uint32_t out_index, int64_t &offset, int64_t &size) {
+    auto node_iter = name_to_node_map.find(node_name);
+    ge::Node *node = nullptr;
+    if (node_iter == name_to_node_map.end()) {
       std::cerr << "can not find node " << node_name << std::endl;
       return false;
     }
+    node = const_cast<ge::Node *>(node_iter->second);
     auto a_offsets = node->GetOpDescBarePtr()->GetOutputOffset();
     TensorUtils::GetSize(node->GetOpDescBarePtr()->GetOutputDesc(out_index), size);
     if (out_index >= a_offsets.size()) {
@@ -2040,13 +2042,17 @@ void MakeContinuousReuseGraphDiffStream(ge::ComputeGraphPtr graph) {
                      const std::string &b, uint32_t b_out_index) {
     int64_t a_offset;
     int64_t a_size;
-    if (!GetOffsetAndSize(graph, a, a_out_index, a_offset, a_size)) {
+    std::map<std::string, const ge::Node *> name_to_node_map;
+    for (auto node : graph->GetAllNodesPtr()) {
+      name_to_node_map[node->GetName()] = node;
+    }
+    if (!GetOffsetAndSize(name_to_node_map, a, a_out_index, a_offset, a_size)) {
       std::cerr << "get " << a << " offset and size failed" << std::endl;
       return false;
     }
     int64_t b_offset;
     int64_t b_size;
-    if (!GetOffsetAndSize(graph, b, b_out_index, b_offset, b_size)) {
+    if (!GetOffsetAndSize(name_to_node_map, b, b_out_index, b_offset, b_size)) {
       std::cerr << "get " << b << " offset and size failed" << std::endl;
       return false;
     }
@@ -2105,6 +2111,26 @@ TEST_F(UtestMemoryAssignerTest, graph_mark_life_time_for_ref_mem_in_diff_stream)
 
   EXPECT_EQ(offset, 10240);
   GetThreadLocalContext().SetGraphOption(options_backup);
+}
+
+/*
+ *                     sub_graph
+ *   partitioned_call  +---------------+
+ *                     |    a          |
+ *                     |    |          |
+ *                     |    b          |
+ *                     |    |          |
+ *                     |  sub_netoutput|
+ *                     +---------------+
+ * partitioned_call output suspended
+ */
+TEST_F(UtestMemoryAssignerTest, PartitionedCallSuspendOut_Reuse_Ok) {
+  auto graph = block_mem_ut::BuildPartitionedCallSuspendOut();
+  MemoryAssigner memory_assigner(graph);
+  map<uint64_t, size_t> mem_offset;
+  size_t zero_memory_size = 0;
+  EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
+  EXPECT_TRUE(CheckNotReuse(graph, "partitioned_call", 0, "a", 0));
 }
 
 TEST_F(UtestMemoryAssignerTest, graph_memory_assign_continuous_input) {
@@ -2840,7 +2866,6 @@ TEST_F(UtestMemoryAssignerTest, DiffMergeInputNodesNotReuse) {
   root_graph->TopologicalSorting();
   node_d->GetOpDescBarePtr()->SetStreamId(1);
   node_stream_merge2->GetOpDescBarePtr()->SetStreamId(2);
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   MemoryAssigner memory_assigner(root_graph);
   map<uint64_t, size_t> mem_offset;
   size_t zero_memory_size = 0;
@@ -2864,7 +2889,6 @@ TEST_F(UtestMemoryAssignerTest, DiffStreamNoPaddingContinuousInputNotReuse) {
   MemoryAssigner memory_assigner(graph);
   map<uint64_t, size_t> mem_offset;
   size_t zero_memory_size = 0;
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
   EXPECT_TRUE(CheckNotReuse(graph, "A", 1, "B", 0));
 }
