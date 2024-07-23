@@ -19,6 +19,8 @@
 
 namespace gert {
 namespace {
+constexpr size_t kAlignBytes4 = 4U;
+
 ge::Status ParseMergedCopyInfoFromArgsInfo(const ArgsInfosDesc &args_info_desc, size_t &back_fill_secondary_addr_num,
                                            size_t &merged_copy_size) {
   back_fill_secondary_addr_num = 0U;
@@ -293,7 +295,8 @@ ge::graphStatus RtKernelLaunchArgsEx::UpdateHostInputArgs(HostInputInfo &host_me
       ++base.hostInputInfoNum;
     }
   }
-  host_input_data_size_ += tensor_size;
+  size_t align_size = ge::RoundUp(static_cast<uint64_t>(tensor_size), kAlignBytes4);
+  host_input_data_size_ += align_size;
   return ge::GRAPH_SUCCESS;
 }
 /*
