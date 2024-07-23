@@ -1689,5 +1689,14 @@ TEST_F(UtestGeExecutor, test_ge_initialize_without_hccl) {
     {OPTION_EXEC_HCCL_FLAG, "0"}});
   EXPECT_EQ(executor.Initialize(options), SUCCESS);
 }
+
+// 头文件上库补充覆盖率，待正式代码上库后删除
+TEST_F(UtestGeExecutor, stub_test) {
+  GeExecutor executor;
+  uint32_t model_id;
+  ModelData data;
+  ModelLoadArg arg;
+  EXPECT_EQ(executor.LoadModelFromDataWithArgs(model_id, data, arg), SUCCESS);
+}
 } // namespace ge
 

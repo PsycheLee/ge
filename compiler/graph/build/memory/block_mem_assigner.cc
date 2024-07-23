@@ -3849,6 +3849,9 @@ void BlockMemAssigner::CheckAndReleaseSuspendedBlock(const NodePtr &node, uint32
   if (node == nullptr || node->GetOpDescBarePtr() == nullptr || block == nullptr) {
     return;
   }
+  if ((!IsNodeDepsAnalyzerInit()) && (!node->GetOpDescBarePtr()->GetSubgraphInstanceNames().empty())) {
+    return;
+  }
   auto out_data_anchor = node->GetOutDataAnchor(static_cast<int32_t>(idx));
   bool is_suspended = (out_data_anchor != nullptr) && (out_data_anchor->GetPeerInDataNodesSize() == 0);
   if (is_suspended) {

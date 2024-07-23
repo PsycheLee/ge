@@ -136,4 +136,13 @@ TEST_F(UtestOmFileHelper, AddPartition)
   EXPECT_EQ(saver.AddPartition(partition), SUCCESS);
 }
 
+TEST_F(UtestOmFileHelper, TestInvalidPartitionNumber) {
+  std::vector<ModelPartitionType> valid0{MODEL_DEF};
+  EXPECT_EQ(OmFileLoadHelper::CheckPartitionTableNum(valid0.size()), true);
+
+  std::vector<ModelPartitionType> valid1{MODEL_DEF, WEIGHTS_DATA,       TASK_INFO,  TBE_KERNELS,
+                                         SO_BINS,   CUST_AICPU_KERNELS, TILING_DATA};
+  EXPECT_EQ(OmFileLoadHelper::CheckPartitionTableNum(valid1.size()), true);
+}
+
 }  // namespace ge

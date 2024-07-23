@@ -315,7 +315,7 @@ Status MultiBatchClonePass::CheckAndParseDynamicData() {
   if ((!getnext_sink_dynamic_dims_) && (unknown_shape_count == 0) &&
       (GetLocalOmgContext().dynamic_dims.empty())) {
     ErrorManager::GetInstance().ATCReportErrMessage("E10040");
-    GELOGE(PARAM_INVALID, "[Check][Param] Need unknow shape data "
+    GELOGE(PARAM_INVALID, "[Check][Param] Need unknown shape data "
            "when user set --dynamic_batch_size, --dynamic_image_size or --dynamic_dims");
     return PARAM_INVALID;
   }

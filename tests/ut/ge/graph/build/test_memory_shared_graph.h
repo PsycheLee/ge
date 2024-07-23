@@ -43,6 +43,7 @@ class GraphBuilder {
  private:
   ComputeGraphPtr graph_;
 };
+ComputeGraphPtr BuildPartitionedCallSuspendOut();
 ComputeGraphPtr BuildFftsGraphPartitionCall(bool auto_thread = false, bool inner_subgrah_reuse = false);
 ComputeGraphPtr BuildFftsGraphForFftsDataCannotBeChild();
 ComputeGraphPtr BuildFftsGraphForReuseDataNetoutput();
