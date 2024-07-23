@@ -1203,32 +1203,6 @@ void FEGraphOptimizer::AllocMixResource(ge::ComputeGraph& graph) const {
   return;
 }
 
-void FEGraphOptimizer::ProcDfxBufferSize(ge::ComputeGraph& graph) const {
-  bool is_in_dyn_graph = (graph.GetParentNode() != nullptr) && graph.GetGraphUnknownFlag();
-  if (is_in_dyn_graph) {
-    return;
-  }
-  for (auto &node : graph.GetDirectNode()) {
-    int64_t buffer_size = 0;
-    if (!ge::AttrUtils::GetInt(node->GetOpDesc(), kOpDfxBufferSize, buffer_size)) {
-      continue;
-    }
-    auto new_workspaces = node->GetOpDesc()->GetWorkspaceBytes();
-    if (new_workspaces.empty()) {
-      FE_LOGW("Op[%s] need dfx buffer but not has workspace.", node->GetNamePtr());
-      continue;
-    }
-    if (CheckInt64AddOverflow(new_workspaces[0], buffer_size) != SUCCESS) {
-      FE_LOGW("Op[%s] workspace size over flow int64.", node->GetNamePtr());
-      continue;
-    }
-    FE_LOGW("Op[%s] workspace[0] size [%ld] expand with [%ld].", node->GetNamePtr(), new_workspaces[0], buffer_size);
-    new_workspaces[0] = new_workspaces[0] + buffer_size;
-    node->GetOpDesc()->SetWorkspaceBytes(new_workspaces);
-  }
-  return;
-}
-
 Status FEGraphOptimizer::PostProcessAfterCompilingOp(ge::ComputeGraph& graph,
                                                      const BufferFusionPtr& buffer_fusion_ptr) {
   if (WeightPrefetchUtils::HandleWeightPrefetch(graph) != SUCCESS) {
@@ -1271,7 +1245,6 @@ Status FEGraphOptimizer::PostProcessAfterCompilingOp(ge::ComputeGraph& graph,
   // set task fusion scopeid
   MatchSuperkernelPlusNodes(graph);
 
-  ProcDfxBufferSize(graph);
   FE_LOGI("Optimize fused graph successfully.");
   return SUCCESS;
 }

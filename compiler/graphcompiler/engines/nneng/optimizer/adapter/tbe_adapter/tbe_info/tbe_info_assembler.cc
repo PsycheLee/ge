@@ -1569,11 +1569,67 @@ Status TbeInfoAssembler::AssembleTbeInfo(const ge::NodePtr &node, const OpKernel
   return AssembleTbeInfo(node, op_kernel_info_ptr, heavy_format_info, engine_name, tbe_op_info);
 }
 
+void TbeInfoAssembler::TransIOIrIndxToRealIndex(const std::vector<size_t> &output_real_idex,
+                                                const std::vector<size_t> &input_real_idex,
+                                                vector<vector<int64_t>> &real_output_inplace) const{
+  for (auto &real_out : output_real_idex) {
+    for (auto &real_input : input_real_idex) {
+      real_output_inplace.push_back({static_cast<int64_t>(real_out), static_cast<int64_t>(real_input)});
+    }
+  }
+}
+
+bool TbeInfoAssembler::SetOutputRealIndexInplaceAttr(const vector<vector<int64_t>> &output_inplace,
+                                                     std::map<size_t, std::pair<size_t, size_t>> &input_ir_real_index,
+                                                     std::map<size_t, std::pair<size_t, size_t>> &output_ir_real_index,
+                                                     vector<vector<int64_t>> &real_output_inplace) const{
+  for (auto &inplace_pair : output_inplace) {
+    size_t output_ir_indx = static_cast<size_t>(inplace_pair[0]);
+    size_t input_ir_indx = static_cast<size_t>(inplace_pair[1]);
+
+    // check ir index to real index
+    auto output_it = output_ir_real_index.find(output_ir_indx);
+    if (output_it == output_ir_real_index.end()) {
+      FE_LOGW("the current out ir idex[%u] is invalid", output_ir_indx);
+      return false;
+    }
+
+    auto input_it = input_ir_real_index.find(input_ir_indx);
+    if (input_it == input_ir_real_index.end()) {
+      FE_LOGW("the current input ir idex[%u] is invalid", input_ir_indx);
+      return false;
+    }
+
+    // trans ir index to real index
+    std::vector<size_t> output_real_idex;
+    for (size_t i = 0; i < output_it->second.second; i++) {
+      output_real_idex.emplace_back(output_it->second.first + i);
+    }
+    FE_LOGD("The output ir_idex is[%lld], trans to real_index is [%s]",
+            output_ir_indx, StringUtils::IntegerVecToString(output_real_idex).c_str());
+
+    std::vector<size_t> input_real_idex;
+    for (size_t i = 0; i < input_it->second.second; i++) {
+      input_real_idex.emplace_back(input_it->second.first + i);
+    }
+    FE_LOGD("The input ir_idex[%lld], trans to real_index is [%s]", 
+            input_ir_indx, StringUtils::IntegerVecToString(input_real_idex).c_str());
+    TransIOIrIndxToRealIndex(output_real_idex, input_real_idex, real_output_inplace);
+  }
+  return true;
+}
+
 void TbeInfoAssembler::SetOutputInplaceAttr(ge::OpDescPtr &op_desc, const OpKernelInfoPtr &op_kernel_info_ptr) const {
   vector<vector<int64_t>> output_inplace = op_kernel_info_ptr->GetOutputIplaceInfo();
   if (output_inplace.size() > 0) {
-    ge::AttrUtils::SetListListInt(op_desc, kAttrOutputInplaceAbility, output_inplace);
-    PrintOutputInplace(op_desc, output_inplace);
+    std::map<size_t, std::pair<size_t, size_t>> input_ir_real_index;
+    std::map<size_t, std::pair<size_t, size_t>> output_ir_real_index;
+    vector<vector<int64_t>> real_output_inplace;
+    GetIrIdexInstance(op_desc, input_ir_real_index, output_ir_real_index);
+    if (SetOutputRealIndexInplaceAttr(output_inplace, input_ir_real_index, output_ir_real_index, real_output_inplace)) {
+      ge::AttrUtils::SetListListInt(op_desc, kAttrOutputInplaceAbility, real_output_inplace);
+      PrintOutputInplace(op_desc, real_output_inplace);
+    }
   } else {
     FE_LOGD("Op[%s, %s] without outputInplaceAbility", op_desc->GetTypePtr(), op_desc->GetNamePtr());
   }

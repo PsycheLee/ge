@@ -508,3 +508,21 @@ TEST_F(STEST_TbeInfoAssembler, feed_fusion_output_tensor3) {
   te::TbeOpTensor output_tensor;
   tbe_info_assembler.FeedFusionOutputTensor(fusion_info, op_desc, output_idx_name_map, index_in_opdesc, output_tensor);
 }
+
+TEST_F(STEST_TbeInfoAssembler, getOutputInplaceAttr) {
+  TbeInfoAssembler tbe_info_assembler;
+  vector<vector<int64_t>> output_inplace ={{0, 0}, {0,1}};
+  std::map<size_t, std::pair<size_t, size_t>> output_ir_real_index = {{0, {0,1}}};
+  std::map<size_t, std::pair<size_t, size_t>> input_ir_real_index = {{0, {0,1}}, {1, {1, 1}}};
+  vector<vector<int64_t>> real_output_inplace={};
+  bool ret = tbe_info_assembler.SetOutputRealIndexInplaceAttr(output_inplace, input_ir_real_index, output_ir_real_index, real_output_inplace);
+  EXPECT_EQ(ret, true);
+  EXPECT_EQ(real_output_inplace, output_inplace);
+  output_ir_real_index = {{1, {0,1}}};
+  ret = tbe_info_assembler.SetOutputRealIndexInplaceAttr(output_inplace, input_ir_real_index, output_ir_real_index, real_output_inplace);
+  EXPECT_EQ(ret, false);
+  output_ir_real_index = {{0, {0,1}}};
+  input_ir_real_index = {{2, {0,1}}};
+  ret = tbe_info_assembler.SetOutputRealIndexInplaceAttr(output_inplace, input_ir_real_index, output_ir_real_index, real_output_inplace);
+  EXPECT_EQ(ret, false);
+}

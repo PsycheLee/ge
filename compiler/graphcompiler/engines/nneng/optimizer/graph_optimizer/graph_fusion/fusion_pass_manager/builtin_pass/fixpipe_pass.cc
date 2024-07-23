@@ -1228,7 +1228,7 @@ ge::NodePtr FixPipePass::CreateFixpipeNode(const FixPipePassInfo &match_pass, co
   fixpipenodedesc->AddOutputDesc("output", *(last_tofuzednode.GetNode()->GetOpDesc()->MutableOutputDesc(0)));
   FE_LOGD("CreateFixpipeNode node_name = %s.", op_name.c_str());
 
-  ge::NodePtr fixpipenode = graph.AppendNodeKeepTopo(head_node.GetNode(), fixpipenodedesc);
+  ge::NodePtr fixpipenode = graph.InsertNode(head_node.GetNode(), fixpipenodedesc);
   return fixpipenode;
 }
 

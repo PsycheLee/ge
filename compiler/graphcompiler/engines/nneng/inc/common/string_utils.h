@@ -25,6 +25,70 @@ using std::string;
 
 class StringUtils {
  public:
+  static void TransStringToListListInt(const string &outputInplaceAbility, std::vector<std::vector<int64_t>> &res) {
+    bool num_flag = false;
+    std::vector<int64_t> output_inplace;
+    size_t i = 0;
+    int64_t data = 0;
+    uint32_t left_brace_num = 0;
+    while (i < outputInplaceAbility.size()) {
+      if (outputInplaceAbility[i] == '{') {
+        left_brace_num++;
+      }
+      // trans digit to num
+      while (i < outputInplaceAbility.size() && isdigit(outputInplaceAbility[i])) {
+        int64_t tmp_data = outputInplaceAbility[i++] - '0';
+        data = data * NUM_TEN + tmp_data;
+        num_flag = true;
+      }
+      // get num push to inplace
+      if (num_flag) {
+        output_inplace.emplace_back(data);
+        num_flag = false;
+        data = 0;
+      }
+      // when inplace size is 2 push to res to assember listlistint
+      char right_brace = outputInplaceAbility[i];
+      if (!IsValidOutputInplace(right_brace, output_inplace, res, left_brace_num)) {
+        res.clear();
+        FE_LOGW("The value of outputInplaceAbility %s is invalid, and valid value is {{a,b},{c,d}....}",
+                outputInplaceAbility.c_str());
+        return;
+      }
+      i++;
+    }
+    IsOutputPair(left_brace_num, res, outputInplaceAbility);
+  }
+
+  static void IsOutputPair(uint32_t &left_brace_num, std::vector<std::vector<int64_t>> &res,
+                           const string &outputInplaceAbility) {
+    if (left_brace_num != 0) {
+      res.clear();
+      FE_LOGW("The pair value of outputInplaceAbility %s is invalid, and valid value is {{a,b},{c,d}....}",
+              outputInplaceAbility.c_str());
+    }
+  }
+
+  static bool IsValidOutputInplace(char &ch, std::vector<int64_t> &output_inplace,
+                                   std::vector<std::vector<int64_t>> &res, uint32_t &left_brace_num) {                      
+    if (ch != '}') {
+      return true;
+    }
+    if (left_brace_num > 0) {
+      left_brace_num--;
+      if (output_inplace.size() == INPLACE_SIZE) {
+        res.emplace_back(output_inplace);
+        output_inplace.clear();
+        return true;
+      }
+      if (left_brace_num == 0) {
+        return true;
+      }
+      return false;
+    }
+    return false;
+  }
+
   /** @ingroup domi_common
    *  @brief split string
    *  @link http://stackoverflow.com/questions/236129/how-to-split-a-string-in-c
@@ -32,35 +96,6 @@ class StringUtils {
    *  @param [in] pattern : separator
    *  @return string vector after split
    */
-  static void TransStringToListListInt(const string &outputInplaceAbility, std::vector<std::vector<int64_t>> &res) {
-    bool flag = false;
-    std::vector<int64_t> tmp;
-    size_t i = 0;
-    int64_t data = 0;
-    while (i < outputInplaceAbility.size()) {
-      // trans digit to num
-      while (i < outputInplaceAbility.size() && isdigit(outputInplaceAbility[i])) {
-        int64_t tmp_data = outputInplaceAbility[i++] - '0';
-        data = data * NUM_TEN + tmp_data;
-        flag = true;
-      }
-      // get num push to inplace
-      if (flag) {
-        tmp.push_back(data);
-        flag = false;
-        data = 0;
-      }
-      // when inplace size is 2 push to res to assember listlistint
-      if (tmp.size() == INPLACE_SIZE) {
-        res.push_back(tmp);
-        tmp.clear();
-      }
-      while (i < outputInplaceAbility.size() && !isdigit(outputInplaceAbility[i])) {
-        i++;
-      }
-    }
-  }
-
   static std::vector<string> Split(const string &str, char pattern) {
     std::vector<string> res_vec;
     string str_pattern;

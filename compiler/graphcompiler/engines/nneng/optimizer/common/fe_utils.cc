@@ -21,6 +21,7 @@
 #include "runtime/rt.h"
 #include "ffts_type.h"
 #include "ops_store/ops_kernel_manager.h"
+#include "graph/utils/op_desc_utils.h"
 
 namespace fe {
 namespace {
@@ -298,6 +299,14 @@ void PrintOutputInplace(const ge::OpDescPtr &opdesc, const vector<vector<int64_t
   }
   str.back() = '}';
   FE_LOGD("Node[%s, %s] with outputPlaceAbility: %s", opdesc->GetTypePtr(), opdesc->GetNamePtr(), str.c_str());
+}
+
+void GetIrIdexInstance(const ge::OpDescPtr &opdesc, 
+                       std::map<size_t, std::pair<size_t, size_t>> &input_ir_real_index,
+                       std::map<size_t, std::pair<size_t, size_t>> &output_ir_real_index) {
+  FE_LOGD("Get ir_index to real_index from GE");
+  (void)ge::OpDescUtils::GetIrInputInstanceDescRange(opdesc, input_ir_real_index);
+  (void)ge::OpDescUtils::GetIrOutputDescRange(opdesc, output_ir_real_index);
 }
 
 }  // namespace fe

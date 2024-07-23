@@ -12,6 +12,7 @@
 #include "fe_llt_utils.h"
 #include "common/op_info_common.h"
 #include "common/scope_allocator.h"
+#include "register/op_impl_space_registry.h"
 #include "ops_kernel_builder/aicore_ops_kernel_builder.h"
 #include "itf_handler/itf_handler.h"
 #define protected public
@@ -27,6 +28,8 @@ namespace fe {
 class SuperkernelPlusProcessTest: public testing::Test {
  protected:
   static void SetUpTestCase() {
+    auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+    gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
     cout << "SuperkernelPlusProcessTest SetUp" << endl;
     InitWithSocVersion("Ascend035", "force_fp16");
     FEGraphOptimizerPtr graph_optimizer_ptr = FusionManager::Instance(AI_CORE_NAME).graph_opt_;

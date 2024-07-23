@@ -293,8 +293,6 @@ class FEGraphOptimizer : public ge::GraphOptimizer {
 
   void AllocMixResource(ge::ComputeGraph& graph) const;
 
-  void ProcDfxBufferSize(ge::ComputeGraph& graph) const;
-
   bool IsProcessBlockedByFusionSwitchCfg(const std::string &process_name);
 
   Status CompileMemSetOp(ge::ComputeGraph& graph) const;

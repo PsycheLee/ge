@@ -19,6 +19,7 @@
 #include "inc/ffts_param_calculator.h"
 #include "inc/ffts_configuration.h"
 #include "common/string_utils.h"
+#include "common/fe_gentask_utils.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "register/op_ext_gentask_registry.h"
 namespace ffts {
@@ -954,6 +955,17 @@ Status FFTSPlusOpsKernelBuilder::GenNewSubGraphTaskDef(const ge::Node &node,
 Status FFTSPlusOpsKernelBuilder::GenerateExtTask(const ge::Node &node, ge::RunContext &context,
                                                  std::vector<domi::TaskDef> &task_defs) {
   if (!node.GetOpDesc()->HasAttr(ATTR_NAME_ALIAS_ENGINE_NAME)) {
+    return SUCCESS;
+  }
+  bool reg_flag = false;
+  FFTS_TIMECOST_START(GenerateOpExtTask);
+  if (fe::GenerateOpExtTask(node, task_defs, reg_flag) != SUCCESS) {
+    REPORT_FFTS_ERROR("[FFTSPlusOpsKernelBuilder][GenerateExtTask] Op[%s][%s] failed gen extra task.",
+                    node.GetNamePtr(), node.GetTypePtr());
+    return FAILED;
+  }
+  if (reg_flag) {
+    FFTS_TIMECOST_END(GenerateOpExtTask, "GenerateOpExtTask.");
     return SUCCESS;
   }
   auto func = fe::OpExtGenTaskRegistry::GetInstance().FindRegisterFunc(node.GetType());

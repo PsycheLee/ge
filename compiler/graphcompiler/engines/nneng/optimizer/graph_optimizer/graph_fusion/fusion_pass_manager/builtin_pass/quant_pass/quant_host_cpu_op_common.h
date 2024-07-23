@@ -9,14 +9,16 @@
 
 #ifndef FUSION_ENGINE_OPTIMIZER_GRAPH_OPTIMIZER_GRAPH_FUSION_FUSION_PASS_MANAGER_BUILTIN_PASS_QUANT_PASS_QUANT_HOST_CUP_OP_COMMON_H_
 #define FUSION_ENGINE_OPTIMIZER_GRAPH_OPTIMIZER_GRAPH_FUSION_FUSION_PASS_MANAGER_BUILTIN_PASS_QUANT_PASS_QUANT_HOST_CUP_OP_COMMON_H_
+
 #include <string>
 #include <vector>
+#include <cmath>
 #include "common/fe_log.h"
 #include "external/graph/types.h"
 #include "graph/compute_graph.h"
 #include "register/graph_optimizer/graph_optimize_register_error_codes.h"
-namespace fe {
 
+namespace fe {
 const string CONCAT               = "Concat";
 const string CONCATV2             = "ConcatV2";
 /* Op type of new Host Cpu Op */
@@ -64,11 +66,7 @@ const std::string ATTR_RELU_FLAG          = "relu_flag";
 const std::string ATTR_NEGATIVE_SLOPE     = "negative_slope";
 const std::string ATTR_CIN_COUT_REVERSE   = "quant_cin_cout_reverse";
 const std::string ATTR_BIAS_SIZE          = "bias_size";
-const std::string ATTR_OFFSET_QUANT       = "offset_quant";
 const std::string ATTR_BIAS_VALUE         = "bias_value";
-
-
-
 const std::string OUTPUTS16               = "output_s16";
 const std::string DEQ_N_VALUE             = "deq_n_value";
 
@@ -80,10 +78,9 @@ const int32_t LAST_AXIS_INDEX = 3;
 
 const int SCALE_BASE = 2;
 const int MIN_SCALE_EXPONENT = -14;
-const int MAX_SCALE_EXPONENT = 16;
 const uint32_t SCALE_BIT_OFFSET = 32;
-const float MIN_SCALE_VALUE = 0.00006103515625;
-const float MAX_SCALE_VALUE = 65536.0;
+const float MIN_SCALE_VALUE = std::pow(SCALE_BASE, MIN_SCALE_EXPONENT);
+const float MAX_SCALE_VALUE = 65504.0;
 
 constexpr const char* kAippQuantNeedAdjust = "_aipp_quant_need_adjust";
 constexpr const char* kAippQuantMeanVec = "_aipp_quant_mean_vec";
@@ -95,8 +92,8 @@ const std::vector<std::tuple<std::string, std::string, std::string>> kAippKey {
   {"mean_chn_3", "min_chn_3", "var_reci_chn_3"}
 };
 constexpr const int32_t kBaseOffset = 128;
-constexpr const int32_t kMeanMinNum = 8;
 constexpr const int32_t kMaxChnNum = 4;
+
 #define GET_DEQUANT_SCALE_DEQ(dequant_scale_date) (((dequant_scale_date) & 0x00000000ffffffff))
 
 #define GET_DEQUANT_N(dequant_scale_date) (((dequant_scale_date) & 0x000000ff00000000) >> 32)
@@ -107,6 +104,11 @@ constexpr const int32_t kMaxChnNum = 4;
 
 #define SET_REQUANT_N_FLAG_TRUE(requant_scale_date) (((requant_scale_date) | 0x0000001000000000))
 
+struct AippChnInfo {
+  std::vector<int64_t> mean_chn_vec;
+  std::vector<float> min_chn_vec;
+  std::vector<float> var_reci_chn_vec;
+};
 
 void AippGetInt64Value(ge::NamedAttrs &aipp_attr, const std::string &key, int64_t &value);
 void AippGetFloatValue(ge::NamedAttrs &aipp_attr, const std::string &key, float &value);
@@ -143,12 +145,5 @@ Status DealRelu(ge::ComputeGraph &graph, vector<ge::NodePtr> &relu_nodes, const 
 Status TagNodes(vector<ge::NodePtr> &quant_nodes, vector<ge::NodePtr> &dequant_nodes, const int &attr_value);
 
 Status DealQauntNotRequant(const ge::NodePtr &quant_node, vector<ge::NodePtr> &fusion_nodes);
-
-struct AippChnInfo {
-  std::vector<int64_t> mean_chn_vec;
-  std::vector<float> min_chn_vec;
-  std::vector<float> var_reci_chn_vec;
-};
-
 }  // namespace fe
 #endif  // FUSION_ENGINE_OPTIMIZER_GRAPH_OPTIMIZER_GRAPH_FUSION_FUSION_PASS_MANAGER_BUILTIN_PASS_QUANT_PASS_QUANT_HOST_CUP_OP_COMMON_H_
