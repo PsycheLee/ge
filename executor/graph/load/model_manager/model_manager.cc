@@ -1473,16 +1473,11 @@ Status ModelManager::LoadModelWithoutQ(uint32_t &model_id, const GeRootModelPtr 
 Status ModelManager::ExecuteModelAsync(const uint32_t model_id, const rtStream_t stream, const bool async_mode,
                                        const std::vector<gert::Tensor> &input_tensor,
                                        std::vector<gert::Tensor> &output_tensor) {
-  Status status = SUCCESS;
   const auto &davinci_model = GetModel(model_id);
   GE_CHK_BOOL_RET_STATUS(davinci_model != nullptr, ACL_ERROR_GE_EXEC_MODEL_ID_INVALID,
                          "[Get][Model] Invalid model id %u, check whether model has been loaded or not.", model_id);
 
-  status = davinci_model->NnExecute(stream, async_mode, input_tensor, output_tensor);
-  if (status == SUCCESS) {
-    GELOGD("Execute model %u success.", model_id);
-  }
-  return status;
+  return davinci_model->NnExecute(stream, async_mode, input_tensor, output_tensor);
 }
 
 ///
@@ -1501,25 +1496,16 @@ Status ModelManager::ExecuteModel(const uint32_t model_id, const rtStream_t stre
                                   OutputData &output_data, std::vector<GeTensorDesc> &output_desc,
                                   const std::vector<GeTensor> &input_tensor,
                                   const std::vector<GeTensor> &output_tensor) {
-  Status status = SUCCESS;
   const auto &hybrid_davinci_model = GetHybridModel(model_id);
   if (hybrid_davinci_model != nullptr) {
-    status = hybrid_davinci_model->Execute(input_data.blobs, input_desc, output_data.blobs, output_desc, stream);
-    if (status == SUCCESS) {
-      GELOGI("Execute model %u success.", model_id);
-    }
-    return status;
+    return hybrid_davinci_model->Execute(input_data.blobs, input_desc, output_data.blobs, output_desc, stream);
   }
 
   const auto &davinci_model = GetModel(model_id);
   GE_CHK_BOOL_RET_STATUS(davinci_model != nullptr, ACL_ERROR_GE_EXEC_MODEL_ID_INVALID,
                          "[Get][Model] Invalid model id %u, check whether model has been loaded or not.", model_id);
 
-  status = davinci_model->NnExecute(stream, async_mode, input_data, output_data, input_tensor, output_tensor);
-  if (status == SUCCESS) {
-    GELOGD("Execute model %u success.", model_id);
-  }
-  return status;
+  return davinci_model->NnExecute(stream, async_mode, input_data, output_data, input_tensor, output_tensor);
 }
 
 Status ModelManager::UpdateFeatureMemoryBase(const uint32_t model_id, const uintptr_t mem_base, const size_t size) {

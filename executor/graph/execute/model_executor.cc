@@ -526,16 +526,13 @@ Status ModelExecutor::RunGraphWithStream(const GraphNodePtr &graph_node, const G
   }
   const auto ge_root_model =
       std::dynamic_pointer_cast<GeRootModel>(graph_node->GetFlowModel()->GetSubmodels().begin()->second);
-  const auto ret = graph_executor_.ExecuteGraphWithStream(graph_id, stream,
-                                                          ge_root_model,
-                                                          inputs, outputs);
+  const auto ret = graph_executor_.ExecuteGraphWithStream(stream, ge_root_model, inputs, outputs);
   graph_node->SetRunFlag(false);
   graph_node->SetIsSpecificStream(false);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Execute][Graph] With Stream failed, graph id = %u, stream = %p.", graph_id, stream);
     return ret;
   }
-  GELOGI("[Run][GraphWithStreamAsync] run graph success, graph id = %u, stream = %p.", graph_id, stream);
   return SUCCESS;
 }
 
@@ -548,16 +545,13 @@ Status ModelExecutor::ExecuteGraphWithStream(const GraphNodePtr &graph_node, con
   }
   const auto ge_root_model =
       std::dynamic_pointer_cast<GeRootModel>(graph_node->GetFlowModel()->GetSubmodels().begin()->second);
-  const auto ret = graph_executor_.ExecuteGraphWithStream(graph_id, stream,
-                                                          ge_root_model,
-                                                          inputs, outputs);
+  const auto ret = graph_executor_.ExecuteGraphWithStream(stream, ge_root_model, inputs, outputs);
   graph_node->SetRunFlag(false);
   graph_node->SetIsSpecificStream(false);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Execute][Graph] With Stream failed, graph id = %u, stream = %p.", graph_id, stream);
     return ret;
   }
-  GELOGI("[Run][GraphWithStreamAsync] run graph success, graph id = %u, stream = %p.", graph_id, stream);
   return SUCCESS;
 }
 

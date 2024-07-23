@@ -1325,7 +1325,7 @@ TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_dynam
   graph->TopologicalSorting();
   GeModelBuilder builder(graph);
   auto ge_root_model = builder.BuildGeRootModel();
-
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   HybridModel hybrid_model(ge_root_model);
   hybrid_model.root_graph_item_.reset(new GraphItem);
   hybrid_model.root_graph_ = ge_root_model->GetRootGraph();

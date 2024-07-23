@@ -748,9 +748,6 @@ Status DavinciModel::InitSpaceRegistry(const GeRootModelPtr &root_model) {
 Status DavinciModel::Init(const ModelParam &param, void *outer_fm_mem) {
   InitModelProf(); // 优先初始化
   GELOGI("Priority is %d.", priority_);
-  if (logLevel_ == DLOG_ERROR) {
-    logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
-  }
 
   SetProfileTime(ModelProcStage::MODEL_LOAD_START, MsprofSysCycleTime());
   if ((priority_ < 0) || (priority_ > 7)) {
@@ -3546,7 +3543,6 @@ Status DavinciModel::HandleInputData(InputData &input_data) {
 
 Status DavinciModel::UpdateStepInfo() {
   // iterator_count_ used both in tran and inferance, to get(or manager) resouces between diffrence run times
-  GELOGI("update step info, model id:%u", model_id_);
   if ((global_step_addr_ != 0U) && (global_step_size_ != 0U)) {
     GE_CHK_RT_RET(rtMemcpy(ValueToPtr(static_cast<uint64_t>(global_step_addr_)), global_step_size_, &iterator_count_,
                            sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE));
@@ -3556,7 +3552,6 @@ Status DavinciModel::UpdateStepInfo() {
 
 Status DavinciModel::UpdateStepInfoWithStream() {
   // iterator_count_ used both in tran and inferance, to get(or manager) resouces between diffrence run times
-  GELOGI("update step info with stream, model id:%u", model_id_);
   if ((global_step_addr_ != 0U) && (global_step_size_ != 0U)) {
     if (is_async_mode_) {
       GE_CHK_RT_RET(rtMemcpyAsync(ValueToPtr(static_cast<uint64_t>(global_step_addr_)), global_step_size_,
@@ -3876,10 +3871,12 @@ Status DavinciModel::CopyOutputForNoZeroCopy(const std::vector<GeTensor> &output
                    id, allocation_ids_to_active_base_addr_.size());
     const void *const src_addr = ValueToPtr(allocation_ids_to_active_base_addr_[id] + offset);
     const auto kind = (buffer_placement == kPlaceHostData) ? RT_MEMCPY_DEVICE_TO_HOST : RT_MEMCPY_DEVICE_TO_DEVICE;
-    GELOGI("[ForceCopy%s] model_id:%u, output_index:%zu, id:%zu, offset:0x%lx, base:0x%lx, dst_addr:%p, dst_size:%lu, "
-           "src_addr:%p, src_size:%lu, async_mode:%d, kind:%d", ((src_addr == data) ? " skip" : ""),
-           model_id_, output_idx, id, offset, allocation_ids_to_active_base_addr_[id], data, buffer_length,
-           src_addr, data_size, static_cast<int32_t>(is_async_mode_), static_cast<int32_t>(kind));
+    if (logLevel_ <= DLOG_INFO) {
+      GELOGI("[ForceCopy%s] model_id:%u, output_index:%zu, id:%zu, offset:0x%lx, base:0x%lx, dst_addr:%p, dst_size:%lu, "
+             "src_addr:%p, src_size:%lu, async_mode:%d, kind:%d", ((src_addr == data) ? " skip" : ""),
+             model_id_, output_idx, id, offset, allocation_ids_to_active_base_addr_[id], data, buffer_length,
+             src_addr, data_size, static_cast<int32_t>(is_async_mode_), static_cast<int32_t>(kind));
+    }
     if (src_addr == data) {
       continue;
     }
@@ -3927,10 +3924,12 @@ Status DavinciModel::CopyOutputForNoZeroCopy(const std::vector<gert::Tensor> &ou
                    id, allocation_ids_to_active_base_addr_.size());
     const void *const src_addr = ValueToPtr(allocation_ids_to_active_base_addr_[id] + offset);
     const auto kind = (buffer_placement == static_cast<uint32_t>(gert::kOnDeviceHbm)) ? RT_MEMCPY_DEVICE_TO_HOST : RT_MEMCPY_DEVICE_TO_DEVICE;
-    GELOGI("[ForceCopy%s] model_id:%u, output_index:%zu, id:%zu, offset:0x%lx, base:0x%lx, dst_addr:%p, dst_size:%lu, "
-           "src_addr:%p, src_size:%lu, async_mode:%d, kind:%d", ((src_addr == data) ? " skip" : ""),
-           model_id_, output_idx, id, offset, allocation_ids_to_active_base_addr_[id], data, buffer_length,
-           src_addr, data_size, static_cast<int32_t>(is_async_mode_), static_cast<int32_t>(kind));
+    if (logLevel_ <= DLOG_INFO) {
+      GELOGI("[ForceCopy%s] model_id:%u, output_index:%zu, id:%zu, offset:0x%lx, base:0x%lx, dst_addr:%p, dst_size:%lu, "
+             "src_addr:%p, src_size:%lu, async_mode:%d, kind:%d", ((src_addr == data) ? " skip" : ""),
+             model_id_, output_idx, id, offset, allocation_ids_to_active_base_addr_[id], data, buffer_length,
+             src_addr, data_size, static_cast<int32_t>(is_async_mode_), static_cast<int32_t>(kind));
+    }
     if (src_addr == data) {
       continue;
     }
@@ -4622,9 +4621,7 @@ Status DavinciModel::UpdateKnownNodeArgs(const std::vector<uint64_t> &inputs,
   if (known_node_) {
     args_manager_.InitDfxStage1Begin();
   }
-  if (logLevel_ <= DLOG_INFO) {
-    GELOGI("DavinciModel::UpdateKnownNodeArgs begin");
-  }
+
   GE_ASSERT_SUCCESS(ConstructActiveMemBaseAddrs(inputs, outputs));
   GE_ASSERT_SUCCESS(args_manager_.UpdateForExecute(allocation_ids_to_active_base_addr_, rt_model_stream_));
   if (known_node_) {
@@ -5251,7 +5248,7 @@ bool DavinciModel::CheckUserAndModelSize(const int64_t size, const int64_t op_si
   // Judge overflow first
   if (size > (kOverflowUserSize)) {
     GELOGI("The user %s size [%ld] is smaller than model size [%ld] and is in the range of 64 bytes",
-           model_io_type, size, op_size);
+            model_io_type, size, op_size);
     return true;
   }
   // The input and model input size can not be exactly equal because user input is not definite.
@@ -5613,15 +5610,13 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
     const std::string reason = "The number of IO tensor from user and the number of tensor in the model are not equal.";
     REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}),
                        std::vector<std::string>({reason}));
-    if (logLevel_ <= DLOG_ERROR) {
-      GELOGE(ACL_ERROR_GE_PARAM_INVALID,
-            "[Check][Param] data size:%zu from model and input blobs.size:%zu are not equal "
-            "or output size:%zu from model and output blobs size:%zu are not equal."
-            "or input size:%zu from model and input tensor size:%zu are not equal."
-            "or output size:%zu from model and output tensor size:%zu are not equal.",
-            input_index_to_allocation_ids_.size(), input_data.blobs.size(),
-            output_index_to_allocation_ids_.size(), output_data.blobs.size());
-    }
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID,
+          "[Check][Param] data size:%zu from model and input blobs.size:%zu are not equal "
+          "or output size:%zu from model and output blobs size:%zu are not equal."
+          "or input size:%zu from model and input tensor size:%zu are not equal."
+          "or output size:%zu from model and output tensor size:%zu are not equal.",
+          input_index_to_allocation_ids_.size(), input_data.blobs.size(),
+          output_index_to_allocation_ids_.size(), output_data.blobs.size());
     return ACL_ERROR_GE_PARAM_INVALID;
   }
 
@@ -5630,13 +5625,11 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
     const std::string reason = "The number of IO tensor from user and the number of tensor in the model are not equal.";
     REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}),
                         std::vector<std::string>({reason}));
-    if (logLevel_ <= DLOG_ERROR) {
-      GELOGE(ACL_ERROR_GE_PARAM_INVALID,
-            "[Check][Param] input size:%zu from model and input tensor size:%zu are not equal."
-            "or output size:%zu from model and output tensor size:%zu are not equal.",
-            input_index_to_allocation_ids_.size(), input_tensor.size(),
-            output_index_to_allocation_ids_.size(), output_tensor.size());
-    }
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID,
+          "[Check][Param] input size:%zu from model and input tensor size:%zu are not equal."
+          "or output size:%zu from model and output tensor size:%zu are not equal.",
+          input_index_to_allocation_ids_.size(), input_tensor.size(),
+          output_index_to_allocation_ids_.size(), output_tensor.size());
     return ACL_ERROR_GE_PARAM_INVALID;
   }
 
@@ -5665,15 +5658,13 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
     const std::string reason = "The number of IO tensor from user and the number of tensor in the model are not equal.";
     REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}),
                         std::vector<std::string>({reason}));
-    if (logLevel_ <= DLOG_ERROR) {
-      GELOGE(ACL_ERROR_GE_PARAM_INVALID,
-            "[Check][Param] data size:%zu from model and input blobs.size:%zu are not equal "
-            "or output size:%zu from model and output blobs size:%zu are not equal."
-            "or input size:%zu from model and input tensor size:%zu are not equal."
-            "or output size:%zu from model and output tensor size:%zu are not equal.",
-            input_index_to_allocation_ids_.size(), input_data.blobs.size(),
-            output_index_to_allocation_ids_.size(), output_data.blobs.size());
-    }
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID,
+          "[Check][Param] data size:%zu from model and input blobs.size:%zu are not equal "
+          "or output size:%zu from model and output blobs size:%zu are not equal."
+          "or input size:%zu from model and input tensor size:%zu are not equal."
+          "or output size:%zu from model and output tensor size:%zu are not equal.",
+          input_index_to_allocation_ids_.size(), input_data.blobs.size(),
+          output_index_to_allocation_ids_.size(), output_data.blobs.size());
     return ACL_ERROR_GE_PARAM_INVALID;
   }
 
@@ -5682,13 +5673,11 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
     const std::string reason = "The number of IO tensor from user and the number of tensor in the model are not equal.";
     REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}),
                         std::vector<std::string>({reason}));
-    if (logLevel_ <= DLOG_ERROR) {
-      GELOGE(ACL_ERROR_GE_PARAM_INVALID,
-            "[Check][Param] input size:%zu from model and input tensor size:%zu are not equal."
-            "or output size:%zu from model and output tensor size:%zu are not equal.",
-            input_index_to_allocation_ids_.size(), input_tensor.size(),
-            output_index_to_allocation_ids_.size(), output_tensor.size());
-    }
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID,
+          "[Check][Param] input size:%zu from model and input tensor size:%zu are not equal."
+          "or output size:%zu from model and output tensor size:%zu are not equal.",
+          input_index_to_allocation_ids_.size(), input_tensor.size(),
+          output_index_to_allocation_ids_.size(), output_tensor.size());
     return ACL_ERROR_GE_PARAM_INVALID;
   }
 
@@ -6172,11 +6161,11 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
                                const std::vector<gert::Tensor> &input_tensor,
                                const std::vector<gert::Tensor> &output_tensor) {
   is_async_mode_ = async_mode;
+  logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
   if (logLevel_ <= DLOG_INFO) {
     GELOGD("Model Run start, model id:%u, data index:%u, flag:%d.",
          model_id_, 0, static_cast<int32_t>(is_async_mode_));
   }
-
   // gert::tensor入参的Nnexecute由ExecuteGraphWithStreamAsync调用，只支持异步场景
   GE_ASSERT_TRUE(is_async_mode_);
 
@@ -6199,19 +6188,13 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
       GELOGD("update step[%lu] info to device", iterator_count_);
       GE_CHK_STATUS_RET(UpdateStepInfoWithStream(), "UpdateStepInfoWithStream failed");
     }
-    // tag_id 0 means step begin, 1 meas step end.
-    if (logLevel_ == DLOG_DEBUG) {
-      GELOGD("rtModelExecute start, model id:%u.", model_id_);
-    }
+
     GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_START));
     CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 0U, rt_model_stream_);
     const rtError_t rt_ret = rtModelExecute(rt_model_handle_, rt_model_stream_, 0U);
     CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 1U, rt_model_stream_);
     GE_CHK_RT_EXEC(rt_ret, return RT_ERROR_TO_GE_STATUS(rt_ret));
     GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_END));
-    if (logLevel_ == DLOG_DEBUG) {
-      GELOGD("rtModelExecute finished, model id:%u.", model_id_);
-    }
     iterator_count_++;
   }
 
@@ -6226,9 +6209,7 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
   if (!task_list_.empty()) {
     SinkTimeProfile(0, iterator_count_ - 1UL);
   }
-  if (logLevel_== DLOG_DEBUG) {
-    GELOGD("Model run success, model id:%u.", model_id_);
-  }
+
   return SUCCESS;
 }
 
@@ -6244,6 +6225,7 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode, c
                                OutputData &output_data, const std::vector<GeTensor> &input_tensor,
                                const std::vector<GeTensor> &output_tensor) {
   is_async_mode_ = async_mode;
+  logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
   if (logLevel_ <= DLOG_INFO) {
     GELOGD("Model Run start, model id:%u, data index:%u, flag:%d.",
          model_id_, input_data.index, static_cast<int32_t>(is_async_mode_));
@@ -6260,30 +6242,23 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode, c
     return ret;
   }
 
-  if (logLevel_ == DLOG_DEBUG) {
-    GELOGD("The current_data.index=%u.", input_data.index);
-  }
   GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_PRE_PROC_END));
 
   if (!task_list_.empty()) {
     // used for debug resource manager
     if (GetDumpProperties().IsDumpOpen() || GetDumpProperties().IsOpDebugOpen()) {
-      GELOGD("update step[%lu] info to device", iterator_count_);
+      if (logLevel_ <= DLOG_DEBUG) {
+        GELOGD("update step[%lu] info to device", iterator_count_);
+      }
       GE_CHK_STATUS_RET(UpdateStepInfoWithStream(), "UpdateStepInfoWithStream failed");
     }
     // tag_id 0 means step begin, 1 meas step end.
-    if (logLevel_ == DLOG_DEBUG) {
-      GELOGD("rtModelExecute start, model id:%u.", model_id_);
-    }
     GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_START));
     CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 0U, rt_model_stream_);
     const rtError_t rt_ret = rtModelExecute(rt_model_handle_, rt_model_stream_, 0U);
     CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 1U, rt_model_stream_);
     GE_CHK_RT_EXEC(rt_ret, return RT_ERROR_TO_GE_STATUS(rt_ret));
     GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_END));
-    if (logLevel_ == DLOG_DEBUG) {
-      GELOGD("rtModelExecute finished, model id:%u.", model_id_);
-    }
     iterator_count_++;
   }
   if ((is_prof_enabled || (ProfilingManager::Instance().ProfilingSubscribeOn()) || (!is_forbidden_stream_)) &&
@@ -6316,9 +6291,6 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode, c
   // report model time data
   if (!task_list_.empty()) {
     SinkTimeProfile(input_data.index, iterator_count_ - 1UL);
-  }
-  if (logLevel_== DLOG_DEBUG) {
-    GELOGD("Model run success, model id:%u.", model_id_);
   }
   return SUCCESS;
 }
@@ -6898,7 +6870,6 @@ Status DavinciModel::UpdateOpInputValue(const OpDescPtr &op_desc, const int32_t 
 ///
 Status DavinciModel::GetCurDynamicDims(const std::vector<std::vector<int64_t>> &tensor_input_dims,
                                        std::vector<int32_t> &cur_dynamic_dims) const {
-  GELOGD("Start get cur dynamic dims.");
   // parse inputs.dims to std::vector<std::vector<uint64_t>> dynamic_dims
   std::vector<vector<int64_t>> user_real_input_dims;
   if (ParseInputsDims(tensor_input_dims, user_real_input_dims) != SUCCESS) {
@@ -6933,7 +6904,10 @@ Status DavinciModel::GetCurDynamicDims(const std::vector<std::vector<int64_t>> &
       }
     }
   }
-  GELOGD("Cur dynamic dims is %s.", ToString(cur_dynamic_dims).c_str());
+  if (logLevel_ <= DLOG_DEBUG) {
+    GELOGD("Cur dynamic dims is %s.", ToString(cur_dynamic_dims).c_str());
+  }
+  
   for (const auto &dynamic_dim : run_context_.dynamic_shape_dims) {
     if (dynamic_dim == cur_dynamic_dims) {
       return SUCCESS;
@@ -6990,7 +6964,9 @@ Status DavinciModel::ParseInputsDimsForGetNextNoSinkAndData(const std::vector<No
 
 Status DavinciModel::ParseInputsDims(const std::vector<std::vector<int64_t>> &tensor_input_dims,
                                      std::vector<std::vector<int64_t>> &real_input_dims) const {
-  GELOGI("Start parse input dims of %zu input tensor.", tensor_input_dims.size());
+  if (logLevel_ <= DLOG_INFO) {
+    GELOGI("Start parse input dims of %zu input tensor.", tensor_input_dims.size());
+  }
   if (run_context_.dynamic_node_type.empty()) {
     return SUCCESS;
   }

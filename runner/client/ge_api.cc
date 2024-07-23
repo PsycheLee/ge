@@ -812,9 +812,6 @@ Status Session::RunGraphWithStreamAsync(uint32_t graph_id, void *stream, const s
                          sessionId_);
 
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
-  GELOGI("Session run graph with stream async, session_id: %lu, graph_id: %u, input size %zu,"
-         " output size %zu",
-         sessionId_, graph_id, inputs.size(), outputs.size());
   ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(sessionId_, static_cast<uint64_t>(graph_id));
 
   const Status ret = inner_session->RunGraphWithStreamAsync(graph_id, stream, inputs, outputs);
@@ -835,21 +832,16 @@ Status Session::ExecuteGraphWithStreamAsync(uint32_t graph_id, void *stream, con
   }
 
   const SessionPtr inner_session = g_session_manager->GetSession(sessionId_);
-  GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Run graph with stream async failed, session_id:%lu.",
+  GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Execute graph with stream async failed, session_id:%lu.",
                          sessionId_);
 
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
-  GELOGI("Session execute graph with stream async, session_id: %lu, graph_id: %u, input size %zu,"
-         " output size %zu",
-         sessionId_, graph_id, inputs.size(), outputs.size());
   ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(sessionId_, static_cast<uint64_t>(graph_id));
 
   const Status ret = inner_session->ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED,
                          "Execute graph with stream async failed, error code:%u, session_id:%lu, graph_id:%u, stream:%p.",
                          ret, sessionId_, graph_id, stream);
-
-  GELOGI("Session execute graph with stream async finished.");
   return SUCCESS;
 }
 

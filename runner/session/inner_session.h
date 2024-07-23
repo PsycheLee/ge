@@ -135,6 +135,7 @@ class InnerSession {
 
   bool init_flag_;
   uint64_t session_id_;
+  uint8_t logLevel_ = DLOG_DEBUG;
   std::map<std::string, std::string> options_;
   GraphManager graph_manager_;
   ModelExecutor model_executor_;
@@ -147,8 +148,6 @@ class InnerSession {
                                std::vector<std::pair<uint64_t, uint64_t>> &cross_ranges) const;
   Status InitializeVarManager();
   static bool is_dump_server_inited_;
-  uint8_t logLevel_ = DLOG_ERROR;
-  bool first_run_graph_async_flag_ = true;
 };
 
 void CopyGeOutputsMemToUserOutputs(const rtStream_t stream, const std::vector<GeTensor> &ge_outputs,

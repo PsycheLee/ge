@@ -174,6 +174,7 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
   std::unique_ptr<ProfilerCollector> profiler_collector_;
   GraphExecutionContext context_;
   GEThreadLocalContext ge_context_;
+  uint8_t logLevel_ = DLOG_DEBUG;
 };
 }  // namespace hybrid
 }  // namespace ge

@@ -260,9 +260,9 @@ Status MallocConstMemory(const GraphId &graph_id, const GraphNodePtr &graph_node
 
   graph_node->SetConstMemoryBase(memory, const_size);
   graph_node->SetConstMemBlock(const_block);
+  
   GELOGI("Set graph const memory base success by external allocator, const_block:%p, memory:%p, size:%zu, graph_id:%u",
          const_block, memory, const_size, graph_id);
-
   return SUCCESS;
 }
 
@@ -502,6 +502,7 @@ Status GraphManager::Initialize(const std::map<std::string, std::string> &option
     GELOGW("[Initialize] GraphManager already initialized.");
     return SUCCESS;
   }
+
   // graph context
   graph_context_ = MakeShared<GraphContext>();
   if (graph_context_ == nullptr) {
@@ -1457,31 +1458,36 @@ Status GraphManager::NormalizeInputsOutputs(const ComputeGraphPtr &compute_graph
                                             const std::vector<GeTensor> &inputs,
                                             const std::vector<GeTensor> &outputs,
                                             std::vector<GeTensor> &normalized_inputs) const {
-  GELOGD("Start to normalize input ge tensors of graph %s", compute_graph->GetName().c_str());
+  if (logLevel_ <= DLOG_DEBUG) {
+    GELOGD("Start to normalize input ge tensors of graph %s", compute_graph->GetName().c_str());
+  }
   normalized_inputs.reserve(inputs.size());
   for (size_t i = 0U; i < inputs.size(); i++) {
     normalized_inputs.emplace_back(TensorAdapter::NormalizeGeTensor(inputs[i]));
-    GELOGD("Normalize graph %s input %lu %s[%s] -> %s[%s] addr %lu size %lu", compute_graph->GetName().c_str(),
-           i, ge::TypeUtils::FormatToSerialString(inputs[i].GetTensorDesc().GetFormat()).c_str(),
-           inputs[i].GetTensorDesc().GetShape().ToString().c_str(),
-           ge::TypeUtils::FormatToSerialString(normalized_inputs.back().MutableTensorDesc().GetFormat()).c_str(),
-           normalized_inputs.back().MutableTensorDesc().GetShape().ToString().c_str(),
-           PtrToValue(normalized_inputs.back().GetData().GetData()),
-           normalized_inputs.back().GetData().GetSize());
+    if (logLevel_ <= DLOG_DEBUG) {
+      GELOGD("Normalize graph %s input %lu %s[%s] -> %s[%s] addr %lu size %lu", compute_graph->GetName().c_str(),
+             i, ge::TypeUtils::FormatToSerialString(inputs[i].GetTensorDesc().GetFormat()).c_str(),
+             inputs[i].GetTensorDesc().GetShape().ToString().c_str(),
+             ge::TypeUtils::FormatToSerialString(normalized_inputs.back().MutableTensorDesc().GetFormat()).c_str(),
+             normalized_inputs.back().MutableTensorDesc().GetShape().ToString().c_str(),
+             PtrToValue(normalized_inputs.back().GetData().GetData()),
+             normalized_inputs.back().GetData().GetSize());
+    }
   }
 
-  GELOGD("Start to normalize output ge tensors of graph %s", compute_graph->GetName().c_str());
   std::vector<GeTensor> normalized_outputs;
   normalized_outputs.reserve(outputs.size());
   for (size_t i = 0U; i < outputs.size(); i++) {
     normalized_outputs.emplace_back(TensorAdapter::NormalizeGeTensor(outputs[i]));
-    GELOGD("Normalize graph %s output %lu %s[%s] -> %s[%s] addr %lu size %lu", compute_graph->GetName().c_str(),
-           i, ge::TypeUtils::FormatToSerialString(outputs[i].GetTensorDesc().GetFormat()).c_str(),
-           outputs[i].GetTensorDesc().GetShape().ToString().c_str(),
-           ge::TypeUtils::FormatToSerialString(normalized_outputs.back().MutableTensorDesc().GetFormat()).c_str(),
-           normalized_outputs.back().MutableTensorDesc().GetShape().ToString().c_str(),
-           PtrToValue(normalized_outputs.back().GetData().GetData()),
-           normalized_outputs.back().GetData().GetSize());
+    if (logLevel_ <= DLOG_DEBUG) {
+      GELOGD("Normalize graph %s output %lu %s[%s] -> %s[%s] addr %lu size %lu", compute_graph->GetName().c_str(),
+             i, ge::TypeUtils::FormatToSerialString(outputs[i].GetTensorDesc().GetFormat()).c_str(),
+             outputs[i].GetTensorDesc().GetShape().ToString().c_str(),
+             ge::TypeUtils::FormatToSerialString(normalized_outputs.back().MutableTensorDesc().GetFormat()).c_str(),
+             normalized_outputs.back().MutableTensorDesc().GetShape().ToString().c_str(),
+             PtrToValue(normalized_outputs.back().GetData().GetData()),
+             normalized_outputs.back().GetData().GetSize());
+    }
   }
   if (compute_graph->GetGraphOutNodesInfo().size() != normalized_outputs.size()) {
     GELOGE(GE_GRAPH_GET_IN_OUT_FAILED, "Run graph with stream async output size mismatch expect %lu vs. %lu",
@@ -1545,10 +1551,12 @@ Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const 
                                                  const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) {
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   std::lock_guard<std::mutex> lock(run_mutex_);
-  GELOGI("Start to exe graph with stream async, graph id = %u, stream = %p.", graph_id, stream);
 
+  logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
   if (inputs.empty()) {
-    GELOGI("Exe graph with stream async, initialize sub graph has no inputs.");
+    if (logLevel_ <= DLOG_INFO) {
+      GELOGI("Execute graph with stream async, initialize sub graph has no inputs.");
+    }
   }
 
   // find graph
@@ -1569,7 +1577,9 @@ Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const 
   bool is_refreshable = false;
   AllocatorPtr external_allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
   if (external_allocator != nullptr) {
-    GELOGD("RunGraphWithStreamAsync with external allocator = %p", external_allocator.get());
+    if (logLevel_ <= DLOG_DEBUG) {
+      GELOGD("ExecuteGraphWithStreamAsync with external allocator = %p", external_allocator.get());
+    }
     CompiledGraphSummaryPtr summary = graph_node->GetCompiledGraphSummary();
     GE_ASSERT_NOTNULL(summary);
     if (summary->IsStatic()) {
@@ -1598,10 +1608,12 @@ Status GraphManager::RunGraphWithStreamAsync(const GraphId &graph_id, const rtSt
                                              const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) {
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   std::lock_guard<std::mutex> lock(run_mutex_);
-  GELOGI("Start to run graph with stream async, graph id = %u, stream = %p.", graph_id, stream);
+  logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
 
   if (inputs.empty()) {
-    GELOGI("Run graph with stream async, initialize sub graph has no inputs.");
+    if (logLevel_ <= DLOG_INFO) {
+      GELOGI("Run graph with stream async, initialize sub graph has no inputs.");
+    }
   }
 
   // find graph
@@ -1641,7 +1653,10 @@ Status GraphManager::RunGraphWithStreamAsync(const GraphId &graph_id, const rtSt
   bool is_refreshable = false;
   AllocatorPtr external_allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
   if (external_allocator != nullptr) {
-    GELOGD("RunGraphWithStreamAsync with external allocator = %p", external_allocator.get());
+    if (logLevel_ <= DLOG_DEBUG) {
+      GELOGD("RunGraphWithStreamAsync with external allocator = %p", external_allocator.get());
+    }
+    
     CompiledGraphSummaryPtr summary = graph_node->GetCompiledGraphSummary();
     if (summary == nullptr) {
       GE_ASSERT_SUCCESS(CompileGraph(graph_id, session_id));

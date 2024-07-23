@@ -775,8 +775,9 @@ TEST_F(FmMemoryRefreshTest, fm_memory_refresh_with_check_tensor_size) {
 
   ge::Tensor output_tensor_1;
   outputs.emplace_back(output_tensor_1);
-
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   EXPECT_NE(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
 
 /* 用例描述: 混用
@@ -5565,7 +5566,7 @@ TEST_F(FmMemoryRefreshTest, UnknownGraphUserNotSetFixedFeatureMemory_GeMallocHbm
   outputs.emplace_back(output_tensor_2);
 
   // 通过info日志检查执行过程的正确性
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
+  dlog_setlevel(GE_MODULE_NAME, 0, 0);
   runtime_stub.GetSlogStub().Clear();
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
   auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemIfNeed:need to malloc fixed_feature_memory base. type: RT_MEMORY_HBM");

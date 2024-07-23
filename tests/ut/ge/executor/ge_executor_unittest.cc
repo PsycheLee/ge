@@ -1256,10 +1256,10 @@ TEST_F(UtestGeExecutor, execute_graph_with_stream) {
 
   ge_root_model->SetModelId(1001U);
   ModelManager::GetInstance().InsertModel(ge_root_model->GetModelId(), model);
-  EXPECT_EQ(graph_executer.ExecuteGraphWithStream(0, nullptr, ge_root_model, input_tensor, output_tensor), PARAM_INVALID);
+  EXPECT_EQ(graph_executer.ExecuteGraphWithStream(nullptr, ge_root_model, input_tensor, output_tensor), PARAM_INVALID);
   std::vector<gert::Tensor> gert_input_tensor;
   std::vector<gert::Tensor> gert_output_tensor;
-  EXPECT_EQ(graph_executer.ExecuteGraphWithStream(0, nullptr, ge_root_model, gert_input_tensor,
+  EXPECT_EQ(graph_executer.ExecuteGraphWithStream(nullptr, ge_root_model, gert_input_tensor,
             gert_output_tensor), PARAM_INVALID);
   EXPECT_EQ(ModelManager::GetInstance().DeleteModel(ge_root_model->GetModelId()), SUCCESS);
   unsetenv("SKT_ENABLE");
