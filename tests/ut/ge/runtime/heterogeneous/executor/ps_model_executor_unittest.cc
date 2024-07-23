@@ -251,37 +251,6 @@ TEST_F(PsModelExecutorTest, GenModelCfgForUpdate_EmbeddingPsUpdateModel_Success)
   GetThreadLocalContext().SetGraphOption(graph_options);
 }
 
-TEST_F(PsModelExecutorTest, LoadModel_EmbeddingEvictModel_Success) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  auto &dispatcher = CpuSchedEventDispatcher::GetInstance();
-  EXPECT_EQ(dispatcher.Initialize(0, false), SUCCESS);
-  {
-    auto root_model = BuildRootModel({-1});
-    const auto &root_graph = root_model->GetRootGraph();
-    (void) AttrUtils::SetInt(root_graph, ATTR_NAME_EMBEDDING_GRAPH_FLAG, 4);
-    std::map<std::string, std::string> graph_options = GetThreadLocalContext().GetAllGraphOptions();
-    graph_options[OPTION_EXEC_RANK_TABLE_ADDR] = "10";
-    graph_options[OPTION_EXEC_RANK_TABLE_LEN] = "10";
-    graph_options[OPTION_EXEC_RANK_ID] = "10";
-    graph_options[OPTION_EXEC_ROLE_TABLE_ADDR] = "10";
-    graph_options[OPTION_EXEC_ROLE_TABLE_LEN] = "10";
-    graph_options[OPTION_EXEC_HCOM_GROUPLIST] = "[{\"group_name\":\"test1\", \"group_rank_list\":[1, 2]},"\
-        "{\"group_name\":\"test2\", \"group_rank_list\":[1, 2]}]";
-    GetThreadLocalContext().SetGraphOption(graph_options);
-
-    MockPsModelExecutor executor(0);
-    executor.aicpu_handle_ = (void *) 0x12345678;
-    ModelQueueParam model_queue_param{};
-    EXPECT_EQ(executor.LoadModel(root_model, model_queue_param), SUCCESS);
-    rtStreamDestroy(executor.stream_);
-    executor.UnloadModel();
-
-    graph_options.clear();
-    GetThreadLocalContext().SetGraphOption(graph_options);
-  }
-  dispatcher.Finalize();
-}
-
 TEST_F(PsModelExecutorTest, LoadModel_EmbeddingSaveModel_Success) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
   auto &dispatcher = CpuSchedEventDispatcher::GetInstance();
@@ -347,6 +316,56 @@ TEST_F(PsModelExecutorTest, CalculateBuffSize_Success_UpdateGraph) {
   ps_model_builder.prepare_output_infos_ = {};
   EXPECT_EQ(ps_model_builder.AddCpuZeroCpyForInput(1), SUCCESS);
   EXPECT_EQ(ps_model_builder.AddCpuZeroCpyForOutput(1), SUCCESS);
+}
+
+TEST_F(PsModelExecutorTest, ReplacePsIdConstValue_Success) {
+  GeTensor zero_tensor(GeTensorDesc(GeShape(std::vector<int64_t>{}), FORMAT_ND, DT_INT32));
+  zero_tensor.SetData(std::vector<uint8_t>{0});
+  DEF_GRAPH(g1) {
+    auto const_0 = OP_CFG(CONSTANT).InCnt(0).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {16});
+
+    auto const_1 = OP_CFG(CONSTANT).InCnt(0).OutCnt(1).Attr(ATTR_NAME_WEIGHTS, zero_tensor)
+                       .TensorDesc(FORMAT_ND, DT_INT32, {16});
+
+    auto embedding_op = OP_CFG("EmbeddingTableImport").InCnt(3).OutCnt(1)
+                            .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "PS")
+                            .TensorDesc(FORMAT_ND, DT_INT32, {16});
+
+    auto net_output = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {-1});
+
+    CHAIN(NODE("file_path", const_0)->NODE("EmbeddingTableImport", embedding_op)->NODE("Node_Output", net_output));
+    CHAIN(NODE("ps_id", const_1)->NODE("EmbeddingTableImport", embedding_op)->NODE("Node_Output", net_output));
+  };
+  auto root_graph = ToComputeGraph(g1);
+  auto root_model = std::make_shared<GeRootModel>();
+  root_model->SetRootGraph(root_graph);
+  MockPsModelExecutor executor(0);
+  ModelQueueParam model_queue_param{};
+  model_queue_param.input_queues.clear();
+  model_queue_param.output_queues.clear();
+
+  GeModelPtr ge_model = std::make_shared<GeModel>();
+  ge_model->SetName(root_graph->GetName());
+  ge_model->SetGraph(root_graph);
+  std::vector<uint64_t> weights_value(10, 1024);
+  size_t weight_size = weights_value.size() * sizeof(uint64_t);
+  ge_model->SetWeight(Buffer::CopyFrom((uint8_t *)weights_value.data(), weight_size));
+  root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
+  EXPECT_EQ(executor.ReplacePsIdConstValue(root_model), SUCCESS);
+
+  auto node = root_graph->FindFirstNodeMatchType("EmbeddingTableImport");
+  auto in_anchor = node->GetInDataAnchor(1);
+  auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
+  auto ps_id_node = peer_out_anchor->GetOwnerNode();
+  auto ps_id_op_desc = ps_id_node->GetOpDesc();
+  ConstGeTensorPtr const_tensor = nullptr;
+  (void)AttrUtils::GetTensor(ps_id_op_desc, ATTR_NAME_WEIGHTS, const_tensor);
+  EXPECT_EQ(*(const_tensor->GetData().data()), *(zero_tensor.GetData().data()));
+
+  auto wrong_root_model = BuildRootModel({-1});
+  EXPECT_EQ(executor.SelectNodeWithPsId(wrong_root_model), nullptr);
+  executor.ClearOutputs();
+  executor.Finalize();
 }
 
 TEST_F(PsModelExecutorTest, ExecuteDirectly_Unsupported) {

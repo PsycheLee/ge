@@ -53,6 +53,7 @@ Status PsModelExecutor::LoadModel(const GeRootModelPtr &root_model,
   output_mbuf_addresses_.resize(num_outputs_);
   output_runtime_tensor_descs_.resize(num_outputs_);
 
+  GE_CHK_STATUS_RET_NOLOG(ReplacePsIdConstValue(root_model));
   GE_CHK_STATUS_RET_NOLOG(ParseModelDesc(root_model));
   GE_CHK_STATUS_RET(CreateFakeAicpuModelAndStream(), "Failed to create aicpu model and stream");
   GE_CHK_STATUS_RET_NOLOG(DoLoadModel(root_model));
@@ -203,6 +204,61 @@ NodePtr PsModelExecutor::SelectNodeWithPsId(const GeRootModelPtr &root_model) co
   }
   GELOGD("No node needs refresh ps_id, root_graph name = %s.", root_graph->GetName().c_str());
   return nullptr;
+}
+
+Status PsModelExecutor::ReplacePsIdConstValue(const GeRootModelPtr &root_model) {
+  // replace constant value with psId
+  NodePtr node = SelectNodeWithPsId(root_model);
+  if (node == nullptr) {
+    return SUCCESS;
+  }
+  const auto &root_graph = root_model->GetRootGraph();
+  auto in_anchor = node->GetInDataAnchor(1);
+  GE_CHECK_NOTNULL(in_anchor);
+  auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
+  GE_CHECK_NOTNULL(peer_out_anchor);
+  auto ps_id_node = peer_out_anchor->GetOwnerNode();
+  GE_CHECK_NOTNULL(ps_id_node);
+  auto ps_id_op_desc = ps_id_node->GetOpDesc();
+  GE_CHECK_NOTNULL(ps_id_op_desc);
+  GE_CHK_BOOL_RET_STATUS(NodeUtils::IsConst(*ps_id_node),
+                         UNSUPPORTED,
+                         "Op:%s is not constant op.", ps_id_op_desc->GetName().c_str());
+  ConstGeTensorPtr const_tensor = nullptr;
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::GetTensor(ps_id_op_desc, ATTR_NAME_WEIGHTS, const_tensor),
+                         FAILED,
+                         "Get attr %s from op:%s(%s) failed.", ATTR_NAME_WEIGHTS.c_str(),
+                         ps_id_op_desc->GetName().c_str(), ps_id_op_desc->GetType().c_str());
+  GeTensor tensor = const_tensor->Clone();
+  GE_CHK_GRAPH_STATUS_RET(tensor.SetData(PtrToPtr<int32_t, const uint8_t>(&ps_id_), sizeof(int32_t)),
+                          "Set ps_id:%d to op:%s failed.", ps_id_, ps_id_op_desc->GetName().c_str());
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetTensor(ps_id_op_desc, ATTR_NAME_WEIGHTS, tensor),
+                         FAILED,
+                         "Set attr %s to op:%s(%s) failed.", ATTR_NAME_WEIGHTS.c_str(),
+                         ps_id_op_desc->GetName().c_str(), ps_id_op_desc->GetName().c_str());
+  if (ps_id_node->GetType() == CONSTANT) {
+    int64_t data_offset = 0;
+    const GeTensorDesc &tensor_desc = const_tensor->GetTensorDesc();
+    GE_CHK_GRAPH_STATUS_RET(TensorUtils::GetDataOffset(tensor_desc, data_offset),
+                            "[Invoke][GetDataOffset][%s(%s)] Failed to get data offset",
+                            ps_id_node->GetName().c_str(), ps_id_node->GetType().c_str());
+    GE_CHECK_GE(data_offset, 0);
+    const auto &name_to_ge_model = root_model->GetSubgraphInstanceNameToModel();
+    if (!name_to_ge_model.empty()) {
+      const auto &subgraph_model = name_to_ge_model.begin()->second;
+      GE_CHECK_NOTNULL(subgraph_model);
+      const auto weight_data = subgraph_model->GetWeightData();
+      GE_CHECK_NOTNULL(weight_data);
+      const size_t weight_size = subgraph_model->GetWeightSize();
+      GE_CHECK_LE(static_cast<size_t>(data_offset), weight_size - sizeof(int32_t));
+      GE_CHK_BOOL_RET_STATUS(memcpy_s(ValueToPtr(PtrToValue(weight_data) + static_cast<size_t>(data_offset)),
+          sizeof(int32_t), tensor.GetData().data(), sizeof(int32_t)) == EOK, FAILED, "Copy weight data failed.");
+      GELOGD("Update constant value for ps_id[%d] success.", ps_id_);
+    }
+  }
+  GELOGD("Replace ps_id for import/export subgraph, ps_id = %d, root_graph name = %s.",
+         ps_id_, root_graph->GetName().c_str());
+  return SUCCESS;
 }
 
 Status PsModelExecutor::ExecuteDirectly(const GeRootModelPtr &root_model) {

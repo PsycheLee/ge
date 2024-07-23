@@ -150,7 +150,7 @@ class EmbeddingServicePass : public GraphPass {
 
   static Status CreateNetOutputForSave(const ComputeGraphPtr &graph, const int32_t save_index, NodePtr &netoutput_node);
 
-  static Status CreateRemoteSaveNode(const ComputeGraphPtr &graph, const std::string &name_suffix,
+  static Status CreateRemoteSaveNode(const ComputeGraphPtr &graph, const int32_t save_index,
                                      const std::string &node_type, const std::string &group,
                                      NodePtr &node);
 
@@ -176,13 +176,10 @@ class EmbeddingServicePass : public GraphPass {
 
   static Status SetLookupStreamLabel(NodePtr &new_node, const int32_t tag_id);
 
-  static Status BuildSaveEvictRestoreSubgraph(const ComputeGraphPtr &graph, const NodePtr &save_or_evict_node);
+  static Status BuildSaveEvictSubgraph(const ComputeGraphPtr &graph, const NodePtr &save_or_evict_node);
 
-  static Status CreateAndLinkInputNodeForSaveRestore(const ComputeGraphPtr &graph, const NodePtr &input_node,
-                                                     const int32_t index);
-
-  static Status CreateNpuSubgraphForSave(const ComputeGraphPtr &graph,  const NodePtr &new_node,
-                                         const int32_t index, const std::string &group, const std::string &type);
+  static Status CreateNpuSubgraphForSave(const ComputeGraphPtr &graph, const int32_t index,
+                                         const std::string &group);
 
   static Status SetStreamLabelForFM(const NodePtr &feature_mapping_node, int32_t node_id);
 

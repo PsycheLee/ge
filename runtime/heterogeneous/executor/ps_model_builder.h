@@ -25,7 +25,6 @@ enum class EmbeddingGraphFlag {
   kCollUpdateGraphFlag,  // coll update graph flag: only for training
   kExportGraphFlag,      // export graph flag
   kEvictGraphFlag,       // evict graph flag
-  kImportGraphFlag,      // import graph flag
   kOtherFlag
 };
 
@@ -51,7 +50,7 @@ class PsModelBuilder : public CpuSchedModelBuilder {
   Status AddSetRemoteResp(uint32_t stream_id);
   Status AddCpuZeroCpyForInput(uint32_t stream_id);
   Status AddCpuZeroCpyForOutput(uint32_t stream_id);
-  Status AddCollRemoteCommTask(uint32_t stream_id, size_t index, uint32_t len);
+  Status AddCollRemoteCommTask(uint32_t stream_id, size_t index);
 
  private:
   Status GetInt32ValueFromOption(const char *option_name, int32_t &value) const;

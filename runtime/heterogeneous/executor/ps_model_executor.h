@@ -30,6 +30,7 @@ class PsModelExecutor : public DynamicModelExecutor {
   void ClearOutputs() override;
 
  private:
+  Status ReplacePsIdConstValue(const GeRootModelPtr &root_model);
   NodePtr SelectNodeWithPsId(const GeRootModelPtr &root_model) const;
 
  protected:

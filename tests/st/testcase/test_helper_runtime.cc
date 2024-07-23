@@ -4378,7 +4378,7 @@ TEST_F(STEST_helper_runtime, DeployPsModel_OK_ExecuteDirectly) {
   ge::ProcessNodeEngineRegisterar ps_engine_register __attribute__((unused)) (
       "PS", []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::PsProcessNodeEngine(); });
 
-  auto graph = BuildEmbeddingGraph();
+  auto graph = BuildEmbeddingPsGraph();
   const map<AscendString, AscendString> session_options{};
   Session session(session_options);
 

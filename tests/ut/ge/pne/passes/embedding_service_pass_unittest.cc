@@ -175,35 +175,10 @@ static ComputeGraphPtr BuildEmbeddingSaveGraph() {
   GeTensorDesc tensor_desc(GeShape(), FORMAT_ND, DT_UINT32);
   GeTensorPtr const_tensor = MakeShared<GeTensor>(tensor_desc, reinterpret_cast<uint8_t *>(&value), sizeof(uint32_t));
   const auto const_op = OP_CFG(CONSTANTOP).OutCnt(1).Weight(const_tensor);
-  const auto data = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 0);
   DEF_GRAPH(root_graph_def) {
-    auto save = OP_CFG(EMBEDDING_TABLE_EXPORT).InCnt(4).OutCnt(2);
-    auto var_export = OP_CFG(EMBEDDING_COMPUTE_VAR_EXPORT).InCnt(4).OutCnt(1);
-    CHAIN(NODE("file_path", const_op)->EDGE(0, 0)->NODE("save", save)->EDGE(0,0)->
-          NODE("var_export", var_export)->EDGE(0,0)->NODE("node_output", NETOUTPUT));
-    CHAIN(NODE("ps_id", const_op)->EDGE(0, 1)->NODE("save", save));
-    CHAIN(NODE("ps_id", const_op)->EDGE(1, 1)->NODE("var_export", var_export));
-    CHAIN(NODE("table_id", const_op)->EDGE(0, 2)->NODE("save", save));
-    CHAIN(NODE("table_id", const_op)->EDGE(1, 2)->NODE("var_export", var_export));
-    CHAIN(NODE("global_step", data)->EDGE(0, 3)->NODE("save", save));
-    CHAIN(NODE("global_step", data)->EDGE(0, 3)->NODE("var_export", var_export));
-  };
-  auto root_graph = ToComputeGraph(root_graph_def);
-  return root_graph;
-}
-
-static ComputeGraphPtr BuildEmbeddingRestoreGraph() {
-  uint32_t value = 1;
-  GeTensorDesc tensor_desc(GeShape(), FORMAT_ND, DT_UINT32);
-  GeTensorPtr const_tensor = MakeShared<GeTensor>(tensor_desc, reinterpret_cast<uint8_t *>(&value), sizeof(uint32_t));
-  const auto const_op = OP_CFG(CONSTANTOP).OutCnt(1).Weight(const_tensor);
-  const auto data = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 0);
-  DEF_GRAPH(root_graph_def) {
-    auto import = OP_CFG(EMBEDDING_TABLE_IMPORT).InCnt(4).OutCnt(1);
-    CHAIN(NODE("file_path", const_op)->EDGE(0, 0)->NODE("import", import)->EDGE(0,0)->NODE("node_output", NETOUTPUT));
-    CHAIN(NODE("ps_id", const_op)->EDGE(0, 1)->NODE("import", import));
-    CHAIN(NODE("table_id", const_op)->EDGE(0, 2)->NODE("import", import));
-    CHAIN(NODE("global_step", data)->EDGE(0, 3)->NODE("import", import));
+    auto save = OP_CFG(EMBEDDING_TABLE_EXPORT).InCnt(2).OutCnt(1);
+    CHAIN(NODE("file_path", const_op)->EDGE(0, 0)->NODE("save", save)->EDGE(0,0)->NODE("node_output", NETOUTPUT));
+    CHAIN(NODE("table_id", const_op)->EDGE(0, 1)->NODE("save", save));
   };
   auto root_graph = ToComputeGraph(root_graph_def);
   return root_graph;
@@ -1051,35 +1026,13 @@ TEST_F(EmbeddingServicePassTest, EmbeddingSave_Success) {
   auto graph = BuildEmbeddingSaveGraph();
   EmbeddingServicePass embedding_service_pass;
   EXPECT_EQ(embedding_service_pass.Run(graph), SUCCESS);
-  NodePtr broadcast_node = graph->FindFirstNodeMatchType(HCOMBROADCAST);
-  EXPECT_NE(broadcast_node, nullptr);
-  EXPECT_EQ(broadcast_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), DATA);
+  EXPECT_NE(graph->FindFirstNodeMatchType(HCOMBROADCAST), nullptr);
   EXPECT_NE(graph->FindFirstNodeMatchType(HCOMGATHER), nullptr);
-  EXPECT_EQ(graph->GetAllNodesSize(), 11);
-  EXPECT_EQ(graph->GetDirectNodesSize(), 11);
+  EXPECT_EQ(graph->GetAllNodesSize(), 8);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 8);
   NodePtr export_node = graph->FindFirstNodeMatchType(EMBEDDING_TABLE_EXPORT);
   EXPECT_NE(export_node, nullptr);
   EXPECT_EQ(export_node->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), DATA);
-  EXPECT_EQ(export_node->GetInDataAnchor(3)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), DATA);
-  NodePtr var_export_node = graph->FindFirstNodeMatchType(EMBEDDING_COMPUTE_VAR_EXPORT);
-  EXPECT_EQ(export_node->GetInDataAnchor(3)->GetPeerOutAnchor()->GetOwnerNode(),
-            var_export_node->GetInDataAnchor(3)->GetPeerOutAnchor()->GetOwnerNode());
-}
-
-TEST_F(EmbeddingServicePassTest, EmbeddingRestore_Success) {
-  auto graph = BuildEmbeddingRestoreGraph();
-  EmbeddingServicePass embedding_service_pass;
-  EXPECT_EQ(embedding_service_pass.Run(graph), SUCCESS);
-  NodePtr broadcast_node = graph->FindFirstNodeMatchType(HCOMBROADCAST);
-  EXPECT_NE(broadcast_node, nullptr);
-  EXPECT_EQ(broadcast_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), DATA);
-  EXPECT_NE(graph->FindFirstNodeMatchType(HCOMGATHER), nullptr);
-  EXPECT_EQ(graph->GetAllNodesSize(), 10);
-  EXPECT_EQ(graph->GetDirectNodesSize(), 10);
-  NodePtr import_node = graph->FindFirstNodeMatchType(EMBEDDING_TABLE_IMPORT);
-  EXPECT_NE(import_node, nullptr);
-  EXPECT_EQ(import_node->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), DATA);
-  EXPECT_EQ(import_node->GetInDataAnchor(3)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), DATA);
 }
 
 TEST_F(EmbeddingServicePassTest, EmbeddingEvict_Success) {
