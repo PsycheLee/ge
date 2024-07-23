@@ -34,6 +34,7 @@
 #include "common/profiling/profiling_init.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "common/model/external_allocator_manager.h"
+#include "graph/manager/active_memory_allocator.h"
 #include "graph/load/graph_loader.h"
 #include "exec_runtime/execution_runtime.h"
 #include "runtime/local_execution_runtime.h"
@@ -222,6 +223,8 @@ Status InnerSession::Finalize() {
   GE_CHK_RT(rtDeviceReset(static_cast<int32_t>(GetContext().DeviceId())));
   GE_CHK_STATUS_RET(RemoveDumpProperties(), "[Remove][DumpProperties] failed.");
   VarManagerPool::Instance().RemoveVarManager(session_id_);
+  SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().RemoveAllocator(session_id_);
+  SessionMemAllocator<ActiveMemoryAllocator>::Instance().RemoveAllocator(session_id_);
   return ret;
 }
 

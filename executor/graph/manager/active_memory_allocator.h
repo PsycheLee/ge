@@ -272,7 +272,7 @@ class SessionMemAllocator {
     return session_allocator;
   }
 
-  T *GetMemAllocator(const uint64_t session_id, const uint32_t device_id = 0U) {
+  std::shared_ptr<T> GetMemAllocator(const uint64_t session_id, const uint32_t device_id = 0U) {
     const std::lock_guard<std::mutex> lock(map_mutex_);
     const auto iter = session_allocator_map_.find(session_id);
     if (iter != session_allocator_map_.end()) {
@@ -287,18 +287,45 @@ class SessionMemAllocator {
     return mem_allocator;
   }
 
+  void RemoveAllocator(const uint64_t session_id, const uint32_t device_id) {
+    const std::lock_guard<std::mutex> lock(map_mutex_);
+    const auto iter = session_allocator_map_.find(session_id);
+    if (iter == session_allocator_map_.end()) {
+      return;
+    }
+    const auto device_iter = iter->second.find(device_id);
+    if (device_iter == iter->second.end()) {
+      return;
+    }
+    iter->second.erase(device_iter);
+    if (iter->second.empty()) {
+      session_allocator_map_.erase(iter);
+    }
+    GELOGI("remove session allocator, session_id: %llu, device_id: %lu", session_id, device_id);
+  }
+
+  void RemoveAllocator(const uint64_t session_id) {
+    const std::lock_guard<std::mutex> lock(map_mutex_);
+    const auto iter = session_allocator_map_.find(session_id);
+    if (iter == session_allocator_map_.end()) {
+      return;
+    }
+    session_allocator_map_.erase(iter);
+    GELOGI("remove session allocator, session_id: %llu", session_id);
+  }
+
  private:
-  T *GetMemAllocator(const uint32_t device_id, std::unordered_map<uint32_t, std::shared_ptr<T>> &allocator_map) const {
+  std::shared_ptr<T> GetMemAllocator(const uint32_t device_id, std::unordered_map<uint32_t, std::shared_ptr<T>> &allocator_map) const {
     const auto iter = allocator_map.find(device_id);
     if (iter != allocator_map.end()) {
-      return iter->second.get();
+      return iter->second;
     }
 
     const auto mem_allocator = std::make_shared<T>(device_id);
     if (mem_allocator != nullptr) {
       allocator_map[device_id] = mem_allocator;
     }
-    return mem_allocator.get();
+    return mem_allocator;
   }
 
  private:

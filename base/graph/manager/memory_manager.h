@@ -35,7 +35,7 @@ class ExpandableMemoryAllocator {
 
   virtual Status FreeMemory() = 0;
 };
-
+using ExpandableMemoryAllocatorPtr = std::shared_ptr<ExpandableMemoryAllocator>;
 class MemoryManager {
  public:
   MemoryManager() = default;

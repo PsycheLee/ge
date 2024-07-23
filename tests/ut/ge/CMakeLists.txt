@@ -1297,6 +1297,7 @@ set(MULTI_PARTS_TEST_FILES
     "graph/preprocess/multi_batch_copy_graph_unittest.cc"
     "graph/preprocess/insert_op/ge_aipp_op_unittest.cc"
     "graph/manager/hcom_util_unittest.cc"
+    "graph/manager/active_memory_allocator_unittest.cc"
     "graph/manager/graph_caching_allocator_unittest.cc"
     "graph/manager/host_mem_allocator_unittest.cc"
     "graph/manager/host_mem_manager_unittest.cc"
