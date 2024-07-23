@@ -18,16 +18,6 @@
 cmake_minimum_required(VERSION 3.14)
 project (Att[CXX])
 
-if (NOT DEFINED CMAKE_PREFIX_PATH)
-    set(CMAKE_PREFIX_PATH
-        ${ASCEND_3RD_LIB_PATH}/gtest_shared/lib64/cmake/GTest
-    )
-endif()
-
-include(CMakePrintHelpers)
-message(STATUS "Variables in Att project:")
-cmake_print_variables(CMAKE_PREFIX_PATH)
-
 set(INSTALL_BASE_DIR "")
 set(INSTALL_LIBRARY_DIR lib)
 set(INSTALL_RUNTIME_DIR bin)
@@ -36,6 +26,9 @@ set(INSTALL_CONFIG_DIR cmake)
 
 include(CMakePackageConfigHelpers)
 
+set(CMAKE_PREFIX_PATH
+    ${ASCEND_3RD_LIB_PATH}/gtest_shared/lib64/cmake/GTest
+    )
 find_package(GTest CONFIG REQUIRED)
 
 add_subdirectory(ut)

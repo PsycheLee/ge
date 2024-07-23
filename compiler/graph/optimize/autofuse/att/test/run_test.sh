@@ -41,7 +41,7 @@ checkopts() {
   THREAD_NUM=8
   ENABLE_ATT_UT="off"
   ENABLE_ATT_ST="off"
-  ASCEND_3RD_LIB_PATH="$BASEPATH/output/third_party"
+  ASCEND_3RD_LIB_PATH="$BASEPATH/../output/third_party"
 
   # Process the options
   parsed_args=$(getopt -a -o usbcj:hv -l ut,benchmark,cov,help,verbose,ascend_install_path:,ascend_3rd_lib_path: -- "$@") || {

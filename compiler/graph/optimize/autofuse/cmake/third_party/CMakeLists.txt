@@ -40,11 +40,13 @@ endif ()
 
 find_package(boost MODULE REQUIRED)
 find_package(symengine MODULE REQUIRED)
+find_package(gtest_shared MODULE REQUIRED)
 
 add_custom_target(select_targets)
 add_dependencies(select_targets
         boost_build
         symengine_build
+        gtest_shared_build
         )
 
 install(CODE "MESSAGE(\"Finish compile.\")")

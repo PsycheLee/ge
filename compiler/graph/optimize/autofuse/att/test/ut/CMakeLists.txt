@@ -46,4 +46,6 @@ target_link_options(att_ut PRIVATE
 target_link_libraries(att_ut PRIVATE
         GTest::gtest GTest::gtest_main -lgcov
         att
+        # symengine
+        # Boost::boost
         )
