@@ -30,7 +30,7 @@
 #include "toolchain/prof_data_config.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "opskernel_executor/ops_kernel_executor_manager.h"
-#include "graph/load/model_manager/task_info/profiler_trace_task_info.h"
+#include "graph/load/model_manager/task_info/ge/profiler_trace_task_info.h"
 #include "framework/common/ge_model_inout_types.h"
 #include "ut/ge/graph/passes/graph_builder_utils.h"
 #include "depends/runtime/src/runtime_stub.h"

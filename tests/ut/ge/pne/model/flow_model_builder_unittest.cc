@@ -1589,6 +1589,13 @@ TEST_F(FlowModelBuilderTest, BuildModel_Invoke_modelpp_SUCCESS) {
 
   auto invoked_model_pp0 =
       dflow::ModelPp("invoked_graph_pp0", PathUtils::Join({run_data_path, "origin_model/root_model.om"}).c_str());
+  std::string pp_config_file = "./config.json";
+  {
+    nlohmann::json pp1_cfg_json = {{"invoke_model_fusion_inputs","0"}};
+    std::ofstream json_file(pp_config_file);
+    json_file << pp1_cfg_json << std::endl;
+  }
+  invoked_model_pp0.SetCompileConfig(pp_config_file.c_str());
   // function pp
   auto udf_pp = dflow::FunctionPp("udf_pp")
                     .SetCompileConfig(udf_pp_config_file)
@@ -1625,6 +1632,7 @@ TEST_F(FlowModelBuilderTest, BuildModel_Invoke_modelpp_SUCCESS) {
   EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model), SUCCESS);
   ge_context.SetGraphOption(old_graph_options);
   mock_handle = nullptr;
+  (void)system("rm -rf pp_config_file");
 }
 
 TEST_F(FlowModelBuilderTest, DisableOptimizationsForTensorParallel_DefaultOption) {

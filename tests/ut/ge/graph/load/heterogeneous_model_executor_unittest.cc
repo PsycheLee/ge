@@ -181,8 +181,9 @@ class HeterogeneousModelExecutorTest : public testing::Test {
     DeployResult deploy_result;
     deploy_result.model_id = 777;
     deploy_result.input_queue_attrs = {{1, 0, 0}, {2, 0, 0}};
-    deploy_result.broadcast_input_queue_attrs= {{{1, 0, 0}}, {{2, 0, 0}}};
+    deploy_result.broadcast_input_queue_attrs= {{{1, 0, 0}}};
     deploy_result.output_queue_attrs = {{5, 0, 0}};
+    deploy_result.control_input_queue_attrs = {{6, 0, 0}};
     deploy_result.input_model_name = default_root_model_->GetModelName();
     deploy_result.dev_abnormal_callback = []() -> Status { return SUCCESS; };
     deploy_result.deploy_with_flow = true;
@@ -598,6 +599,48 @@ TEST_F(HeterogeneousModelExecutorTest, TestFeedDataSuccess) {
   default_executor_->is_fusion_input_[1] = true;
   default_executor_->input_queue_attrs_[0].queue_id = UINT32_MAX;
   Status ret = default_executor_->FeedData(feed_indexes, input_tensors, info, 1000);
+  ASSERT_EQ(ret, SUCCESS);
+  info.SetFlowFlags(1U);
+  ret = default_executor_->FeedData({}, {}, info, 1000);
+  ExecutionRuntime::handle_ = original_handle;
+  ASSERT_EQ(ret, SUCCESS);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestFeedRawDataSuccess) {
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  std::vector<GeTensor> input_tensors;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_size = default_executor_->input_tensor_sizes_[i];
+    default_executor_->input_is_no_tiling_[i] = true;
+    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+    input_tensors.emplace_back(tensor);
+  }
+
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  void *data = nullptr;
+  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<const void*>(Enqueue3VoidMatcher(data)), _, _))
+      .WillRepeatedly(Return(SUCCESS));
+  DataFlowInfo info;
+  info.SetStartTime(1UL);
+  info.SetEndTime(2UL);
+  info.SetFlowFlags(0U);
+
+  auto original_handle = ExecutionRuntime::handle_;
+  ExecutionRuntime::handle_ = (void*)0x12345678;
+  std::vector<uint32_t> feed_indexes;
+  feed_indexes.resize(input_tensors.size());
+  // genertate feed indexes from 0
+  std::iota(feed_indexes.begin(), feed_indexes.end(), 0U);
+  default_executor_->is_fusion_input_[1] = true;
+  default_executor_->input_queue_attrs_[0].queue_id = UINT32_MAX;
+  Status ret = default_executor_->FeedRawData({}, 0, info, 1000);
+  ASSERT_EQ(ret, FAILED);
+  uint64_t sample_data = 100;
+  RawData raw_data = {.addr = reinterpret_cast<void *>(&sample_data), .len = sizeof(uint64_t)};
+  ret = default_executor_->FeedRawData({raw_data}, 0, info, 1000);
+  ASSERT_EQ(ret, SUCCESS);
+  ret = default_executor_->FeedRawData({raw_data}, 1, info, 1000);
   ASSERT_EQ(ret, SUCCESS);
   info.SetFlowFlags(1U);
   ret = default_executor_->FeedData({}, {}, info, 1000);

@@ -113,6 +113,9 @@ class HeterogeneousModelExecutor {
   Status FetchData(const std::vector<uint32_t> &indexes, std::vector<GeTensor> &outputs, DataFlowInfo &info,
                    const int32_t timeout);
 
+  Status FeedRawData(const std::vector<RawData> &raw_data_list, const uint32_t index,
+                     const DataFlowInfo &info, const int32_t timeout);
+
   Status SynchronizeFlowModel() const;
 
   FlowModelPtr GetFlowModel() const { return flow_model_; }

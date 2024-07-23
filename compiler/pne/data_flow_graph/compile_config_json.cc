@@ -36,6 +36,7 @@ constexpr char const *kFunctionPpConfigOptionBuiltInFlowFunc = "built_in_flow_fu
 
 // GraphPpConfig json key
 constexpr char const *kGraphPpConfigOptionBuildOptions = "build_options";
+constexpr char const *kModelPpFusionInputs = "invoke_model_fusion_inputs";
 constexpr char const *kGraphPpConfigInputsTensorDesc = "inputs_tensor_desc";
 constexpr char const *kGraphPpConfigInputsTensorDescDatatype = "data_type";
 constexpr char const *kGraphPpConfigInputsTensorDescShape = "shape";
@@ -60,6 +61,22 @@ Status CompileConfigJson::ReadFunctionPpConfigFromJsonFile(const std::string &fi
                            kFunctionPpConfigOptionWorkspace);
     GE_CHK_BOOL_RET_STATUS(!function_pp_config.target_bin.empty(), FAILED, "Failed to get config option[%s].",
                            kFunctionPpConfigOptionTargetBin);
+  }
+  return SUCCESS;
+}
+
+Status CompileConfigJson::ReadModelPpConfigFromJsonFile(const std::string &file_path, ModelPpConfig &model_pp_config) {
+  if (file_path.empty()) {
+    GELOGI("Not set graph pp config json.");
+    return SUCCESS;
+  }
+  nlohmann::json json_buff;
+  GE_CHK_STATUS_RET_NOLOG(ReadCompileConfigJsonFile(file_path, json_buff));
+  try {
+    model_pp_config = json_buff;
+  } catch (const nlohmann::json::exception &e) {
+    GELOGE(FAILED, "Failed to read graph pp config from json[%s].", json_buff.dump().c_str());
+    return FAILED;
   }
   return SUCCESS;
 }
@@ -331,6 +348,10 @@ void from_json(const nlohmann::json &json_buff, CompileConfigJson::RunningResour
 void from_json(const nlohmann::json &json_buff, CompileConfigJson::GraphPpConfig &graph_pp_config) {
   Assign(graph_pp_config.build_options, kGraphPpConfigOptionBuildOptions, json_buff);
   Assign(graph_pp_config.inputs_tensor_desc_config, kGraphPpConfigInputsTensorDesc, json_buff);
+}
+
+void from_json(const nlohmann::json &json_buff, CompileConfigJson::ModelPpConfig &model_pp_config) {
+  Assign(model_pp_config.invoke_model_fusion_inputs, kModelPpFusionInputs, json_buff);
 }
 
 void from_json(const nlohmann::json &json_buff, CompileConfigJson::TensorDescConfig &tensor_desc_config) {

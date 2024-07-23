@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "pne/data_flow_graph/data_flow_graph.h"
+#include "nlohmann/json.hpp"
 #include "common/ge_call_wrapper.h"
 #include "framework/common/types.h"
 #include "graph/debug/ge_attr_define.h"
@@ -20,6 +21,9 @@
 #include "graph/utils/op_type_utils.h"
 
 namespace ge {
+namespace {
+constexpr const char *kModelPpFusionInputs = "INVOKED_MODEL_FUSION_INPUTS";
+}
 const std::vector<std::string> &DataFlowGraph::GetInvokeKeys(const std::string &graph_name) const {
   const std::map<std::string, std::vector<std::string>>::const_iterator it = invokes_.find(graph_name);
   if (it != invokes_.cend()) {
@@ -377,6 +381,43 @@ Status DataFlowGraph::CommitPreprocessTask(const std::string &name, std::functio
   std::future<Status> f = thread_pool_.commit(task);
   GE_CHK_BOOL_RET_STATUS(f.valid(), FAILED, "Failed to commit process task, name[%s].", name.c_str());
   preprocess_tasks_[name] = std::move(f);
+  return SUCCESS;
+}
+
+Status DataFlowGraph::GetInvokedModelFusionAttrs(const std::vector<std::string> &invoke_keys,
+                                                 std::string &invoked_model_attrs) const {
+  std::map<std::string, std::string> invoked_and_attr;
+  for (const auto &invoke_key : invoke_keys) {
+    const auto iter = invoked_graphs_.find(invoke_key);
+    if (iter == invoked_graphs_.cend()) {
+      continue;
+    }
+    const auto &invoked_graph = iter->second;
+    const auto model_iter = loaded_models_.find(invoked_graph);
+    if (model_iter == loaded_models_.cend()) {
+      continue;
+    }
+    const auto &flow_mdoel = model_iter->second;
+    GE_CHECK_NOTNULL(flow_mdoel);
+    const auto root_graph = flow_mdoel->GetRootGraph();
+    GE_CHECK_NOTNULL(root_graph);
+    std::string fusion_inputs;
+    (void)AttrUtils::GetStr(root_graph, kModelPpFusionInputs, fusion_inputs);
+    if (!fusion_inputs.empty()) {
+      invoked_and_attr[invoke_key] = fusion_inputs;
+      GELOGD("Find fusion attr[%s] for invokde key[%s]", fusion_inputs.c_str(), invoke_key.c_str());
+    }
+  }
+  if (invoked_and_attr.empty()) {
+    return SUCCESS;
+  }
+  try {
+    const nlohmann::json js = invoked_and_attr;
+    invoked_model_attrs = js.dump();
+  } catch (const nlohmann::json::exception &e) {
+    GELOGE(FAILED, "Failed to dump invoke attrs, err = %s", e.what());
+    return FAILED;
+  }
   return SUCCESS;
 }
 

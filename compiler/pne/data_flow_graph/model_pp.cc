@@ -45,5 +45,17 @@ void ModelPp::InnerSerialize(std::map<ge::AscendString, ge::AscendString> &seria
   }
   serialize_map[INNER_PP_CUSTOM_ATTR_MODEL_PP_MODEL_PATH] = impl_->GetModelPath().c_str();
 }
+
+ModelPp &ModelPp::SetCompileConfig(const char_t *json_file_path) {
+  if (json_file_path == nullptr) {
+    GELOGE(ge::FAILED, "[Check][Param] ProcessPoint(%s)'s compile config json is nullptr.",
+           this->GetProcessPointName());
+    return *this;
+  }
+
+  ProcessPoint::SetCompileConfigFile(json_file_path);
+  GELOGI("SetCompileConfig, json_file_path=%s.", json_file_path);
+  return *this;
+}
 }  // namespace dflow
 }  // namespace ge

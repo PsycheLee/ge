@@ -13,8 +13,8 @@
 #include "macro_utils/dt_public_scope.h"
 #include "ge_graph_dsl/graph_dsl.h"
 
-#include "graph/load/model_manager/task_info/ffts_plus_task_info.h"
-#include "graph/load/model_manager/task_info/ffts_plus_args_helper.h"
+#include "graph/load/model_manager/task_info/ffts_plus/ffts_plus_task_info.h"
+#include "graph/load/model_manager/task_info/ffts_plus/ffts_plus_args_helper.h"
 #include "graph/load/model_manager/task_info/args_format/args_format_utils.h"
 #include "graph/load/model_manager/tbe_kernel_handle.h"
 #include "depends/runtime/src/runtime_stub.h"

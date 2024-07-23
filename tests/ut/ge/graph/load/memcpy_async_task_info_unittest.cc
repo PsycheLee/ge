@@ -12,7 +12,7 @@
 #include "macro_utils/dt_public_scope.h"
 
 #include "graph/load/model_manager/davinci_model.h"
-#include "graph/load/model_manager/task_info/memcpy_async_task_info.h"
+#include "graph/load/model_manager/task_info/rts/memcpy_async_task_info.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
 #include "graph/load/model_manager/memory_app_type_classifier.h"
 

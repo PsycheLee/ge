@@ -1013,6 +1013,38 @@ Status InnerSession::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint
   return ret;
 }
 
+Status InnerSession::FeedRawData(uint32_t graph_id, const std::vector<RawData> &raw_data_list, const uint32_t index,
+                                 const DataFlowInfo &info, int32_t timeout) {
+  if (!init_flag_) {
+    GELOGE(GE_SESS_INIT_FAILED, "[Feed][RawData]failed because GraphManager not Init, InnerSession:%lu, graph_id:%u.",
+           session_id_, graph_id);
+    REPORT_INNER_ERROR("E19999",
+                       "FeedRawData failed because GraphManager not Init, InnerSession:%lu, graph_id:%u.",
+                       session_id_, graph_id);
+    return GE_SESS_INIT_FAILED;
+  }
+  FlowModelPtr flow_model = graph_manager_.GetFlowModel(graph_id);
+  if (flow_model == nullptr) {
+    GELOGE(FAILED, "[Get][FlowModel] failed. Please make sure graph has been build before feed raw data, "
+                   "InnerSession:%lu graph_id=%u.", session_id_, graph_id);
+    REPORT_INNER_ERROR("E19999", "[Get][FlowModel] failed. Please make sure graph has been build before feed raw data, "
+                       "InnerSession:%lu graph_id=%u.", session_id_, graph_id);
+    return FAILED;
+  }
+  GE_CHECK_NOTNULL(flow_model, ", InnerSession:%lu graph_id=%u.", session_id_, graph_id);
+  auto model_id = flow_model->GetModelId();
+  auto heterogeneous_executor = ModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
+  GE_CHECK_NOTNULL(heterogeneous_executor, ",  model_id:%u.", model_id);
+  const auto ret = heterogeneous_executor->FeedRawData(raw_data_list, index, info, timeout);
+  if (ret != SUCCESS && ret != ACL_ERROR_GE_REDEPLOYING && ret != ACL_ERROR_GE_SUBHEALTHY) {
+    GELOGE(FAILED, "[Feed][Data]failed, InnerSession:%lu, graph_id=%u, model_id=%u.", session_id_, graph_id, model_id);
+    return ret;
+  }
+
+  GELOGI("[InnerSession:%lu] feed raw data flow graph success, graph_id=%u, model_id=%u.", session_id_, graph_id, model_id);
+  return ret;
+}
+
 Status InnerSession::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
                                         std::vector<Tensor> &outputs, DataFlowInfo &info, int32_t timeout) {
   if (!init_flag_) {

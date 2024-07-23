@@ -23,7 +23,6 @@ class GE_FUNC_VISIBILITY InnerPp : public ProcessPoint {
   InnerPp(const char_t *pp_name, const char_t *inner_type);
   ~InnerPp() override = default;
   void Serialize(ge::AscendString &str) const override;
-
  protected:
   virtual void InnerSerialize(std::map<ge::AscendString, ge::AscendString> &serialize_map) const = 0;
 

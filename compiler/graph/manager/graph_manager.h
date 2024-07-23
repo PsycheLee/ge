@@ -129,6 +129,8 @@ class GraphManager : public ProcessNodeEngineImpl {
   Status BuildGraphForUnregisteredOp(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
                                      FlowModelPtr &flow_model, uint64_t session_id);
 
+  FlowModelPtr GetFlowModel(const GraphId &graph_id) const;
+
   /// @ingroup ge_graph
   /// @brief Save extra attribute to Model
   /// @param [in] model: Model attribues will save to.

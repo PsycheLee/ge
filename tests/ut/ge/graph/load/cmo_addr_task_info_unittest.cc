@@ -11,7 +11,7 @@
 #include "macro_utils/dt_public_scope.h"
 #include "exec_runtime/execution_runtime.h"
 #include "graph/compute_graph.h"
-#include "graph/load/model_manager/task_info/cmo_addr_task_info.h"
+#include "graph/load/model_manager/task_info/rts/cmo_addr_task_info.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "proto/task.pb.h"
 

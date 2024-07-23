@@ -4851,6 +4851,12 @@ TEST_F(UtestGraphManagerTest, UnfoldDynamicShapeGraph_Ok_DisableMultiStream) {
   unsetenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM");
 }
 
+TEST_F(UtestGraphManagerTest, GetFlowModelNodeIsNull) {
+  GraphManager graph_manager;
+  graph_manager.AddGraphNode(1, nullptr);
+  EXPECT_EQ(graph_manager.GetFlowModel(1), nullptr);
+}
+
 TEST_F(UtestGraphManagerTest, RunGraphDistributeFailed) {
   GraphId graph_id = 1;
   GraphManager graph_manager;
