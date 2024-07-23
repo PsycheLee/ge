@@ -20,6 +20,7 @@ class GE_FUNC_VISIBILITY GeLocalOpsKernelBuilderCalcOpParam {
  public:
   static graphStatus CalcPhonyConcatNodeOffset(const Node &node);
   static graphStatus CalcPhonySplitNodeOffset(const Node &node);
+  static graphStatus CalcBitcastNodeOffset(const Node &node);
 
  private:
   static Status CheckDimAttrValid(const std::vector<int64_t> &dim_list, const std::vector<int64_t> &num_list,

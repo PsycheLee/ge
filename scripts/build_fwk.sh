@@ -474,6 +474,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
         mv ${BUILD_PATH}/.coverage ${BASEPATH}/cov/
       fi
       lcov -c -d ${BUILD_PATH}/tests/framework/CMakeFiles/graphengine.dir \
+              -d ${BUILD_PATH}/tests/framework/CMakeFiles/local_engine.dir \
               -d ${BUILD_PATH}/tests/framework/CMakeFiles/helper_runtime.dir \
               -d ${BUILD_PATH}/tests/ut/ge/CMakeFiles/ut_libge_kernel_utest.dir \
               -d ${BUILD_PATH}/tests/ut/ge/CMakeFiles/ge_ut_common_format.dir \

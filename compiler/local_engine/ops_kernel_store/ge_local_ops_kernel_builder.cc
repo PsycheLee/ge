@@ -30,7 +30,8 @@ REGISTER_OPS_KERNEL_BUILDER(kGeLocalOpKernelLibName, GeLocalOpsKernelBuilder);
 using CalcOpParamCall = std::function<graphStatus(const Node &node)>;
 std::map<std::string, CalcOpParamCall> GeLocalOpsKernelBuilder::calc_op_param_call = {
   {PHONYCONCAT, GeLocalOpsKernelBuilderCalcOpParam::CalcPhonyConcatNodeOffset},
-  {PHONYSPLIT, GeLocalOpsKernelBuilderCalcOpParam::CalcPhonySplitNodeOffset}
+  {PHONYSPLIT, GeLocalOpsKernelBuilderCalcOpParam::CalcPhonySplitNodeOffset},
+  {"Bitcast", GeLocalOpsKernelBuilderCalcOpParam::CalcBitcastNodeOffset}
 };
 
 namespace {

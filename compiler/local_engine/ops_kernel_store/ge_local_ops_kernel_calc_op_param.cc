@@ -349,5 +349,19 @@ graphStatus GeLocalOpsKernelBuilderCalcOpParam::CalcPhonySplitNodeOffset(const N
   return SUCCESS;
 }
 
+graphStatus GeLocalOpsKernelBuilderCalcOpParam::CalcBitcastNodeOffset(const Node &node) {
+  auto owner_graph = node.GetOwnerComputeGraphBarePtr();
+  GE_ASSERT_NOTNULL(owner_graph);
+  if (!owner_graph->GetGraphUnknownFlag()) {
+    auto op_desc = node.GetOpDescBarePtr();
+    GE_ASSERT_NOTNULL(op_desc);
+    const auto &output_desc = op_desc->MutableOutputDesc(0);
+    GE_ASSERT_NOTNULL(output_desc);
+    ge::TensorUtils::SetReuseInput(*output_desc, true);
+    ge::TensorUtils::SetReuseInputIndex(*output_desc, 0);
+  }
+  return ge::SUCCESS;
+}
+
 }  // namespace ge_local
 }  // namespace ge

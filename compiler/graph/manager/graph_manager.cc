@@ -38,7 +38,6 @@
 #include "graph/partition/stage_partitioner.h"
 #include "graph/passes/feature/set_ffts_plus_attr_pass.h"
 #include "graph/passes/standard_optimize/addn_pass.h"
-#include "graph/passes/shape_optimize/bitcast_pass.h"
 #include "graph/passes/variable_optimize/assign_remove_pass.h"
 #include "graph/passes/memory_conflict/inplace_support_check_pass.h"
 #include "graph/passes/memory_conflict/atomic_addr_clean_pass.h"
@@ -3055,7 +3054,6 @@ Status GraphManager::OptimizeStage2(ge::ComputeGraphPtr &compute_graph) {
   ConstantFoldingPass constant_folding_pass;
   ReshapeRemovePass reshape_remove_pass;
   CondRemovePass condition_remove_pass;
-  BitcastPass bitcast_pass;
   AssignRemovePass assign_remove_pass;
   InplaceSupportCheckPass inplace_support_check_pass;
   DimensionAdjustPass dimension_adjust_pass;
@@ -3063,7 +3061,6 @@ Status GraphManager::OptimizeStage2(ge::ComputeGraphPtr &compute_graph) {
   names_to_passes.emplace_back("ConstantFoldingPass", &constant_folding_pass);
   names_to_passes.emplace_back("ReshapeRemovePass", &reshape_remove_pass);
   names_to_passes.emplace_back("CondRemovePass", &condition_remove_pass);
-  names_to_passes.emplace_back("BitcastPass", &bitcast_pass);
   names_to_passes.emplace_back("AssignRemovePass", &assign_remove_pass);
   names_to_passes.emplace_back("DimensionAdjustPass", &dimension_adjust_pass);
   if (GetContext().GetHostExecFlag()) {
