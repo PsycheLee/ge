@@ -264,7 +264,7 @@ class LLMDataDist(object):
         check_isinstance("options", options, dict)
         self._engine_options = options
         self._engine_options['llm.Role'] = self._role_to_str(self._role)
-        EngineConfig.gen_cluster_info_if_not_exist(self._cluster_id, self._role == LLMRole.PROMPT, self._engine_options)
+        EngineConfig.gen_cluster_info_if_not_exist(self._cluster_id, self._role, self._engine_options)
         log.info('options = %s', self._engine_options)
         # 统计全量空闲的token数
         self._token_manager = TokenManager(
