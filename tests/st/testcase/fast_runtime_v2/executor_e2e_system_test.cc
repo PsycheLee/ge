@@ -329,6 +329,31 @@ TEST_F(GraphExecutorWithKernelUnitTest, SingleNodeAiCore_ExecuteSuccess) {
   rtStreamDestroy(stream);
 }
 
+TEST_F(GraphExecutorWithKernelUnitTest, SingleNodeAiCore_GetOutNodeNameSuccess) {
+  auto graph = ShareGraph::BuildSingleNodeGraph();
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
+  EXPECT_EQ(ge_root_model->GetSubgraphInstanceNameToModel().size(), 1);
+  AttrUtils::SetListStr(ge_root_model->GetSubgraphInstanceNameToModel().begin()->second, ge::ATTR_MODEL_OUT_NODES_NAME, {"add"});
+  bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
+  ASSERT_NE(exe_graph, nullptr);
+  ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
+  ge::DumpGraph(exe_graph.get(), "E2EAddGraph");
+
+  GertRuntimeStub runtime_stub;
+  runtime_stub.GetKernelStub().StubTiling();
+
+  auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
+  ASSERT_NE(model_executor, nullptr);
+
+  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  EXPECT_NE(model_executor->GetModelDesc().GetOutputDesc(0), nullptr);
+  EXPECT_STREQ(model_executor->GetModelDesc().GetOutputDesc(0)->GetName(), "add:0");
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+}
+
 TEST_F(GraphExecutorWithKernelUnitTest, ExecuteModel_HostInput) {
   const auto back_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
   auto new_options = back_options;

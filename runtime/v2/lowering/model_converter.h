@@ -62,11 +62,18 @@ class ModelDescHolder {
   const string &GetFileConstantWeightDir() const {
     return file_constant_weight_dir_;
   }
+  void SetOutputNodeName(const std::vector<std::string> &out_node_name) {
+    out_node_name_ = out_node_name;
+  }
+  const std::vector<std::string> &GetOutputNodeName() const {
+    return out_node_name_;
+  }
 
  private:
   ModelDesc model_desc_;
   std::string file_constant_weight_dir_;
   OpImplSpaceRegistryArrayPtr space_registries_;
+  std::vector<std::string> out_node_name_;
 };
 
 class VISIBILITY_EXPORT ModelConverter {
