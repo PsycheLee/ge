@@ -344,7 +344,10 @@ class DeployPlannerBase {
   bool CanBeFused(const std::string &fusion_name, const std::string &endpoint_name);
   void UpdateFusionOffset(int32_t src_index, int32_t dst_index);
   Status ResolveInvokedFusion();
-  static Status ParseInputIndexWithRange(const std::string &fusion_input_str, std::vector<size_t> &fusion_input_index_list);
+  static Status GetInvokedModelFusionInputs(const PneModelPtr model,
+                                            std::map<std::string, std::string> &fusion_inputs);
+  static Status ParseInputIndexWithRange(const std::string &fusion_input_str,
+                                         std::vector<size_t> &fusion_input_index_list);
   static Status ParseInvokedModelFusionInputs(const std::string &fusion_inputs_str,
                                               std::vector<std::vector<size_t>> &fusion_inputs_list);
   Status ResolveModelInvokedFusion(const std::string &model_instance_name,
