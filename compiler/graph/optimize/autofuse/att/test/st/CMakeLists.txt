@@ -20,6 +20,7 @@ target_include_directories(att_st PRIVATE
         ${TOP_DIR}/generator
         ${TOP_DIR}/generator/preprocess
         ${TOP_DIR}/generator/solver_pass_gen
+        ${TOP_DIR}/test/st/testcase
         )
 
 target_compile_options(att_st PRIVATE
