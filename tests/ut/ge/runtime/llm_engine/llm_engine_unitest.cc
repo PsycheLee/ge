@@ -2107,6 +2107,10 @@ TEST_F(LLMEngineUTest, RunLlmGeApiSuccess) {
   std::vector<ge::Tensor> outputs;
   EXPECT_EQ(llm::GeApi::GetInstance().FetchDataFlowGraph(1, std::vector<uint32_t>{}, outputs, data_flow_info, 300),
             ge::FAILED);
+  ge::Tensor input_tensor;
+  llm::LLMUtils::BuildInput(input_tensor, {4096, 8192}, 4096 * 8192);
+  EXPECT_EQ(llm::GeApi::GetInstance().FeedRawData(1U, 1U, std::vector<ge::Tensor>{input_tensor}, data_flow_info, 300),
+            ge::FAILED);
 
   EXPECT_EQ(llm::GeApi::GetInstance().Finalize(), ge::SUCCESS);
   llm::GeApi::instance_.reset(new GeApiStub());
@@ -4032,5 +4036,191 @@ TEST_F(LLMEngineUTest, InitializeDecoderWithFlowModelOmSuccessTest) {
   llm::GeApi::instance_.reset(new GeApiStub());
   EXPECT_EQ(decoder_engine.LLMReqComplete(req), ge::SUCCESS);
   EXPECT_EQ(decoder_engine.LLMEngineFinalize(), ge::SUCCESS);
+}
+
+TEST_F(LLMEngineUTest, DecoderInputFusionTest) {
+  llm::GeApi::instance_.reset(new GeApiStub1());
+  uint64_t prompt_cluster_id = 0U;
+  uint64_t decoder_cluster_id = 1U;
+  std::string model_name = "model_" + std::to_string(0);
+  // 测试 LLMEngine 类的初始化
+  std::vector<int64_t> dim{8192, 8192};
+  char_t numa_config_path[4096];
+  (void)realpath("../tests/st/testcase/llm_engine/json_file/numa_config_decoder.json", numa_config_path);
+  std::string deploy_cluster_path =
+      "{\"cluster_id\":0,\"logic_device_id\":[\"0:0:0:0\"],\"listen_ip_info\":[{\"ip\":176163329,\"port\":6000}]}";
+  GELOGI("numa_config_path:%s", numa_config_path);
+  // 构建选项参数
+  const uint32_t kv_size = 2;
+  std::string ref_shapes;
+  std::string ref_dtype;
+  for (uint32_t i = 0U; i < kv_size; i++) {
+    if (i < kv_size - 1U) {
+      ref_shapes.append("8192,8192;");
+      ref_dtype.append("1;");
+    } else {
+      ref_shapes.append("8192,8192");
+      ref_dtype.append("1");
+    }
+  }
+  std::map<ge::AscendString, ge::AscendString> llm_options = {
+      {"ge.exec.deviceId", "0"},
+      {"ge.socVersion", "Ascend910B1"},
+      {"ge.graphRunMode", "0"},
+      {llm::LLM_OPTION_ROLE, "Decoder"},
+      {llm::LLM_OPTION_OM_CACHE_PATH, "./"},
+      {llm::LLM_OPTION_CLUSTER_INFO, deploy_cluster_path.c_str()},
+      {llm::LLM_OPTION_MODEL_INPUTS_SHAPES, "2,8192,8192;2,8192,8192;2,8192,8192;2,8192,8192"},
+      {llm::LLM_OPTION_MODEL_INPUTS_DTYPES, "0;0;0;0"},
+      {llm::LLM_OPTION_MODEL_KV_CACHE_SHAPES, ref_shapes.c_str()},
+      {llm::LLM_OPTION_MODEL_KV_CACHE_DTYPES, ref_dtype.c_str()},
+      {llm::LLM_OPTION_OUTPUT_NUM, "1"},
+      {"ge.distributed_cluster_build", "1"},
+      {"RESOURCE_CONFIG_PATH", numa_config_path},
+      {llm::LLM_OPTION_INPUTS_BATCH_DIM_INDEX, "0;0;0;0"},
+      {llm::LLM_OPTION_INPUT_WAIT_TIME, "1"},
+      {llm::LLM_OPTION_PROCESS_REQUEST_WAIT_TIME, "1000"},
+      {llm::LLM_OPTION_SYNC_KV_CACHE_WAIT_TIME, "20"},
+      {llm::LLM_OPTION_NN_EXECUTE_WAIT_TIME, "100"},
+      {llm::LLM_OPTION_BATCH_MODE, llm::LLM_BATCH_MODE_MANUAL},
+      {llm::LLM_OPTION_ENABLE_NN_INPUT_FUSION, "1"}};
+
+  // 初始化之前设置
+  ModelBufferData model_buffer_data;
+  FlowModelPtr flow_model = nullptr;
+  FlowModelHelper flow_model_helper;
+
+  char_t om_path[4096];
+  (void)realpath("../tests/st/testcase/llm_engine/om_path/llm_model_buff.om", om_path);
+  EXPECT_EQ(flow_model_helper.LoadToFlowModel(std::string(om_path), flow_model), ge::SUCCESS);
+  FlowModelOmSaver flow_saver(flow_model);
+  EXPECT_EQ(flow_saver.SaveToModelData(model_buffer_data), ge::SUCCESS);
+  std::vector<ge::ModelBufferData> model_buffer_datas;
+  model_buffer_datas.emplace_back(model_buffer_data);
+  llm::LLMEngine decoder_engine(decoder_cluster_id);
+  uint64_t model_id;
+  std::map<ge::AscendString, std::vector<ge::ModelBufferData>> model_type_to_model_buffer_datas;
+  model_type_to_model_buffer_datas[llm::LLM_MODEL_TYPE_INFERENCE].emplace_back(model_buffer_data);
+  decoder_engine.AddLLMModel(model_type_to_model_buffer_datas, llm_options, model_id);
+  std::map<ge::AscendString, std::vector<ge::ModelBufferData>> empty_model;
+  EXPECT_EQ(decoder_engine.LLMEngineInitializeV2(empty_model, llm_options), ge::SUCCESS);
+
+  ge::Tensor input_tensor;
+  llm::LLMUtils::BuildInput(input_tensor, {2, 8192, 8192}, 8192 * 8192);
+  std::vector<ge::Tensor> inputs{input_tensor, input_tensor, input_tensor, input_tensor};
+  std::vector<ge::Tensor> outputs;
+  llm::LLMReq req0{};
+  req0.SetReqId(0);
+  req0.SetPromptLength(7);
+  req0.SetPromptClusterId(prompt_cluster_id);
+  req0.SetDecoderClusterId(decoder_cluster_id);
+  req0.SetSequenceLen(7);
+  llm::LLMReq req1 = req0;
+  req1.SetReqId(1);
+  EXPECT_EQ(decoder_engine.PullKv(req0), SUCCESS);
+  EXPECT_EQ(decoder_engine.MergeKv(req0.GetReqId(), 0), SUCCESS);
+  EXPECT_EQ(decoder_engine.PullKv(req1), SUCCESS);
+  EXPECT_EQ(decoder_engine.MergeKv(req1.GetReqId(), 1), SUCCESS);
+  std::vector<llm::LLMReq> reqs;
+  req0.SetSequenceLen(req0.GetSequenceLen() + 1);
+  req1.SetSequenceLen(req1.GetSequenceLen() + 1);
+  reqs = {req0, req1};
+  EXPECT_EQ(decoder_engine.RunDecoder(reqs, inputs, outputs), SUCCESS);
+  EXPECT_EQ(decoder_engine.LLMReqComplete(req0), ge::SUCCESS);
+  EXPECT_EQ(decoder_engine.LLMReqComplete(req1), ge::SUCCESS);
+  // 保证资源得到释放
+  EXPECT_EQ(decoder_engine.LLMEngineFinalize(), ge::SUCCESS);
+  llm::GeApi::instance_.reset(new GeApiStub());
+}
+
+TEST_F(LLMEngineUTest, PromptInputFusionTest) {
+  llm::GeApi::instance_.reset(new GeApiStub1());
+  uint64_t prompt_cluster_id = 0U;
+  uint64_t decoder_cluster_id = 1U;
+  std::string model_name = "model_" + std::to_string(0);
+  // 测试 LLMEngine 类的初始化
+  std::vector<int64_t> dim{8192, 8192};
+  char_t numa_config_path[4096];
+  (void)realpath("../tests/st/testcase/llm_engine/json_file/numa_config_decoder.json", numa_config_path);
+  std::string deploy_cluster_path =
+      "{\"cluster_id\":0,\"logic_device_id\":[\"0:0:0:0\"],\"listen_ip_info\":[{\"ip\":176163329,\"port\":6000}]}";
+  GELOGI("numa_config_path:%s", numa_config_path);
+  // 构建选项参数
+  const uint32_t kv_size = 2;
+  std::string ref_shapes;
+  std::string ref_dtype;
+  for (uint32_t i = 0U; i < kv_size; i++) {
+    if (i < kv_size - 1U) {
+      ref_shapes.append("8192,8192;");
+      ref_dtype.append("1;");
+    } else {
+      ref_shapes.append("8192,8192");
+      ref_dtype.append("1");
+    }
+  }
+  std::map<ge::AscendString, ge::AscendString> llm_options = {
+      {"ge.exec.deviceId", "0"},
+      {"ge.socVersion", "Ascend910B1"},
+      {"ge.graphRunMode", "0"},
+      {llm::LLM_OPTION_ROLE, "Prompt"},
+      {llm::LLM_OPTION_OM_CACHE_PATH, "./"},
+      {llm::LLM_OPTION_CLUSTER_INFO, deploy_cluster_path.c_str()},
+      {llm::LLM_OPTION_MODEL_INPUTS_SHAPES, "2,8192,8192;2,8192,8192;2,8192,8192;2,8192,8192"},
+      {llm::LLM_OPTION_MODEL_INPUTS_DTYPES, "0;0;0;0"},
+      {llm::LLM_OPTION_MODEL_KV_CACHE_SHAPES, ref_shapes.c_str()},
+      {llm::LLM_OPTION_MODEL_KV_CACHE_DTYPES, ref_dtype.c_str()},
+      {llm::LLM_OPTION_OUTPUT_NUM, "1"},
+      {"ge.distributed_cluster_build", "1"},
+      {"RESOURCE_CONFIG_PATH", numa_config_path},
+      {llm::LLM_OPTION_INPUTS_BATCH_DIM_INDEX, "0;0;0;0"},
+      {llm::LLM_OPTION_INPUT_WAIT_TIME, "1"},
+      {llm::LLM_OPTION_PROCESS_REQUEST_WAIT_TIME, "1000"},
+      {llm::LLM_OPTION_SYNC_KV_CACHE_WAIT_TIME, "20"},
+      {llm::LLM_OPTION_NN_EXECUTE_WAIT_TIME, "100"},
+      {llm::LLM_OPTION_BATCH_MODE, llm::LLM_BATCH_MODE_MANUAL},
+      {llm::LLM_OPTION_ENABLE_NN_INPUT_FUSION, "1"}};
+
+  // 初始化之前设置
+  ModelBufferData model_buffer_data;
+  FlowModelPtr flow_model = nullptr;
+  FlowModelHelper flow_model_helper;
+
+  char_t om_path[4096];
+  (void)realpath("../tests/st/testcase/llm_engine/om_path/llm_model_buff.om", om_path);
+  EXPECT_EQ(flow_model_helper.LoadToFlowModel(std::string(om_path), flow_model), ge::SUCCESS);
+  FlowModelOmSaver flow_saver(flow_model);
+  EXPECT_EQ(flow_saver.SaveToModelData(model_buffer_data), ge::SUCCESS);
+  std::vector<ge::ModelBufferData> model_buffer_datas;
+  model_buffer_datas.emplace_back(model_buffer_data);
+  llm::LLMEngine prompt_engine(prompt_cluster_id);
+  uint64_t model_id;
+  std::map<ge::AscendString, std::vector<ge::ModelBufferData>> model_type_to_model_buffer_datas;
+  model_type_to_model_buffer_datas[llm::LLM_MODEL_TYPE_INFERENCE].emplace_back(model_buffer_data);
+  prompt_engine.AddLLMModel(model_type_to_model_buffer_datas, llm_options, model_id);
+  std::map<ge::AscendString, std::vector<ge::ModelBufferData>> empty_model;
+  EXPECT_EQ(prompt_engine.LLMEngineInitializeV2(empty_model, llm_options), ge::SUCCESS);
+
+  ge::Tensor input_tensor;
+  llm::LLMUtils::BuildInput(input_tensor, {2, 8192, 8192}, 8192 * 8192);
+  std::vector<ge::Tensor> inputs{input_tensor, input_tensor, input_tensor, input_tensor};
+  std::vector<ge::Tensor> outputs;
+  llm::LLMReq req0{};
+  req0.SetReqId(0);
+  req0.SetPromptLength(7);
+  req0.SetPromptClusterId(prompt_cluster_id);
+  req0.SetDecoderClusterId(decoder_cluster_id);
+  req0.SetSequenceLen(7);
+  llm::LLMReq req1 = req0;
+  req1.SetReqId(1);
+  std::vector<llm::LLMReq> reqs;
+  req0.SetSequenceLen(req0.GetSequenceLen() + 1);
+  req1.SetSequenceLen(req1.GetSequenceLen() + 1);
+  reqs = {req0, req1};
+  EXPECT_EQ(prompt_engine.RunPrompt(reqs, inputs, outputs), SUCCESS);
+  EXPECT_EQ(prompt_engine.LLMReqComplete(req0), ge::SUCCESS);
+  EXPECT_EQ(prompt_engine.LLMReqComplete(req1), ge::SUCCESS);
+  // 保证资源得到释放
+  EXPECT_EQ(prompt_engine.LLMEngineFinalize(), ge::SUCCESS);
+  llm::GeApi::instance_.reset(new GeApiStub());
 }
 }  // namespace ge

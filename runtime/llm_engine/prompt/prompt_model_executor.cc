@@ -16,12 +16,26 @@
 namespace llm {
 namespace {
 constexpr uint32_t kDefaultGraphId = 0U;
+constexpr size_t kDefaultInputFusionInputNum = 2UL;
 }  // namespace
 ge::Status PromptModelExecutor::ExecuteModelAsync(const std::vector<RunArgs> &run_args_list,
                                                   std::vector<ge::Tensor> &inputs) {
   ge::DataFlowInfo data_flow_info;
-  std::vector<uint32_t> input_indices;
   ge::Tensor req_tensor = GenerateLLmReqInfoTensor(run_args_list);
+  if (enable_input_fusion_) {
+    GE_CHK_BOOL_RET_STATUS(nn_input_indices_.size() == kDefaultInputFusionInputNum, ge::LLM_PARAM_INVALID,
+                           "input num should be 2 when enable input fusion");
+    GELOGI("Begin to feed tensor data, inputs_indices:%u", nn_input_indices_.front());
+    // enable input fusion, nn input num is 1
+    auto ret = GeApi::GetInstance().FeedRawData(kDefaultGraphId, nn_input_indices_.front(), inputs, data_flow_info,
+                                                wait_time_info_.nn_execute_wait_time);
+    GE_CHK_STATUS_RET(ret, "Failed to feed data, inputs_indices:%u", nn_input_indices_.front());
+    GELOGI("Begin to feed data, inputs_indices:%u", nn_input_indices_.back());
+    ret = GeApi::GetInstance().FeedDataFlowGraph(kDefaultGraphId, {nn_input_indices_.back()}, {req_tensor},
+                                                 data_flow_info, wait_time_info_.nn_execute_wait_time);
+    GE_CHK_STATUS_RET(ret, "Failed to feed data, inputs_indices:%u", nn_input_indices_.back());
+    return ge::SUCCESS;
+  }
   inputs.emplace_back(std::move(req_tensor));
   GELOGI("Begin to feed data, inputs_indices:%s", ge::ToString(nn_input_indices_).c_str());
   auto ret = GeApi::GetInstance().FeedDataFlowGraph(kDefaultGraphId,
@@ -119,6 +133,10 @@ void PromptModelExecutor::SetPrefixResultOutputIndices(const std::vector<uint32_
 
 void PromptModelExecutor::SetNnOutputsIndices(const vector<uint32_t> &nn_outputs_indices) {
   nn_outputs_indices_ = nn_outputs_indices;
+}
+
+void PromptModelExecutor::SetEnableInputFusionInfo(const bool enable_input_fusion) {
+  enable_input_fusion_ = enable_input_fusion;
 }
 
 ge::Status InferenceTask::ExecuteAsync(PromptModelExecutor &prompt_model) {

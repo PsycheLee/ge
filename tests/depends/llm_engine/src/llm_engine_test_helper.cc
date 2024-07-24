@@ -254,6 +254,12 @@ ge::Status DefaultGeApiStub::FeedDataFlowGraph(uint32_t graph_id,
   return ge::SUCCESS;
 }
 
+ge::Status DefaultGeApiStub::FeedRawData(uint32_t graph_id, const uint32_t &index, const std::vector<ge::Tensor> &inputs,
+                                         const ge::DataFlowInfo &info, int32_t timeout) {
+  GELOGI("Stub FeedRawData");
+  return ge::SUCCESS;
+}
+
 ge::Status DefaultGeApiStub::FetchDataFlowGraph(uint32_t graph_id,
                                                 const vector<uint32_t> &indexes,
                                                 vector<ge::Tensor> &outputs,

@@ -31,6 +31,7 @@ struct ModelDesc {
   std::vector<uint32_t> merge_kv_out_indices;
   DecoderWaitTimeInfo wait_time_info;
   std::vector<ge::Tensor> control_input_tensors;
+  bool enable_inputs_fusion;
 };
 
 class BatchInputAssembler {

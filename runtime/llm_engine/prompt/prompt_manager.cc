@@ -20,7 +20,6 @@
 #include "common/llm_ge_api.h"
 #include "common/llm_notification.h"
 #include "common/checker.h"
-#include "framework/pne/data_flow/model_pp.h"
 
 namespace llm {
 namespace {
@@ -38,16 +37,16 @@ void SetFunctionPpInitParam(const FlowGraphManager &flow_graph_manager, const in
   std::vector<ge::DataType> all_model_data_types;
   std::vector<ge::AscendString> depend_keys;
   std::vector<int64_t> kv_sizes;
+  std::vector<bool> enable_input_fusions(nn_model_io_infos.size());
   for (size_t i = 0; i < nn_model_io_infos.size(); i++) {
-    all_model_data_shapes.emplace_back(nn_model_io_infos[i].GetInputsRefDataShape()[0UL]);
-    all_model_data_types.emplace_back(nn_model_io_infos[i].GetInputsRefDataDtypes()[0UL]);
-    const auto &flow_model_om_path = flow_graph_manager.GetInferenceModelOmPath(i)[device_id];
-    std::ostringstream oss;
-    oss << "invoke_prompt_modelpp_device" << device_id << "_model" << i;
-    auto invoke_prompt_modelpp = ge::dflow::ModelPp(oss.str().c_str(), flow_model_om_path.c_str());
-    pp.AddInvokedClosure(oss.str().c_str(), invoke_prompt_modelpp);
-    depend_keys.emplace_back(oss.str().c_str());
-    kv_sizes.emplace_back(nn_model_io_infos[i].GetInputRefDataNum(prompt_flow_funcs_info.pipeline_stage_ids[i]));
+    const auto &nn_model_io_info = nn_model_io_infos[i];
+    all_model_data_shapes.emplace_back(nn_model_io_info.GetInputsRefDataShape()[0UL]);
+    all_model_data_types.emplace_back(nn_model_io_info.GetInputsRefDataDtypes()[0UL]);
+    const std::string &modelpp_depend_key =
+        llm::LLMUtils::AddModelPpClosure(flow_graph_manager, i, device_id, cluster_id, pp);
+    depend_keys.emplace_back(modelpp_depend_key.c_str());
+    kv_sizes.emplace_back(nn_model_io_info.GetInputRefDataNum(prompt_flow_funcs_info.pipeline_stage_ids[i]));
+    enable_input_fusions[i] = nn_model_io_info.EnableInputFusion();
   }
   std::vector<std::vector<int64_t>> all_nn_output_indices;
   for (const auto &nn_execute_indices : prompt_flow_funcs_info.nn_execute_output_indices) {
@@ -75,6 +74,7 @@ void SetFunctionPpInitParam(const FlowGraphManager &flow_graph_manager, const in
   pp.SetInitParam("port", ip_and_port.second);
   pp.SetInitParam("cluster_id", cluster_id);
   pp.SetInitParam("device_index", static_cast<int64_t>(device_id));
+  pp.SetInitParam("enable_input_fusion", enable_input_fusions);
 }
 
 }  // namespace
@@ -373,6 +373,7 @@ void PromptManager::InitModelExecutor() {
     prompt_models_[i].SetNnOutputsIndices(flow_graph_io_info_.nn_outputs_indices_[i]);
     prompt_models_[i].SetPrefixResultOutputIndices(flow_graph_io_info_.prefix_result_output_indices_[i]);
     prompt_models_[i].SetWaitTimeInfo(wait_time_info_);
+    prompt_models_[i].SetEnableInputFusionInfo(flow_graph_manager_.GetNnModelIoInfos()[i].EnableInputFusion());
   }
 }
 
