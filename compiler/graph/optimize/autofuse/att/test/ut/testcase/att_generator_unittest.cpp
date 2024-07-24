@@ -19,8 +19,49 @@
 #include <gtest/gtest.h>
 #include "tiling_code_generator.h"
 
+#include <symengine/symengine_rcp.h>
+#include <symengine/basic.h>
+#include <symengine/symbol.h>
+#include <symengine/add.h>
+#include <symengine/mul.h>
+#include <symengine/integer.h>
+
 namespace att {
 class GeneratorUT : public testing::Test {};
+
+TEST(GeneratorUT, TestSymengine) {
+  using namespace SymEngine;
+  using SymEngine::RCP;
+  using SymEngine::make_rcp;
+  using SymEngine::Basic;
+  using SymEngine::Symbol;
+  const RCP<const Basic> x = make_rcp<SymEngine::Symbol>("x");
+  EXPECT_EQ(x->__str__(), "x");
+}
+
+TEST(GeneratorUT, TestSymengine2) {
+  using namespace SymEngine;
+  RCP<const Basic> x1 = symbol("x1");
+  RCP<const Basic> x2 = symbol("x2");
+  RCP<const Basic> int1 = integer(1);
+  RCP<const Basic> int2 = integer(2);
+  RCP<const Basic> y = mul(x2, add(x1, int1));
+  RCP<const Basic> z = mul(add(int1, x1), x2);
+  EXPECT_EQ(x1->__str__(), "x1");
+  EXPECT_EQ(x2->__str__(), "x2");
+  EXPECT_EQ(y->__str__(), "x2*(1 + x1)");
+  EXPECT_EQ(z->__str__(), "x2*(1 + x1)");
+  EXPECT_EQ(is_a<Symbol>(*x1), true);
+  EXPECT_EQ(is_a<Symbol>(*x2), true);
+  EXPECT_EQ(is_a<Symbol>(*y), false);
+  EXPECT_EQ(is_a<Symbol>(*z), false);
+  EXPECT_EQ(is_a<Integer>(*int1), true);
+  RCP<const Basic> multi_add = add(add(int1, x1), int2);
+  EXPECT_EQ(multi_add->__str__(), "3 + x1");
+  RCP<const Basic> m = add(mul(add(int1, x1), x2), int2);
+  EXPECT_EQ(m->get_args()[0]->__str__(), "2");
+  EXPECT_EQ(m->get_args()[1]->__str__(), "x2*(1 + x1)");
+}
 
 TEST(GeneratorUT, Normal) {
   TilingModelInfo modelInfos;

@@ -16,9 +16,6 @@ SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 
 add_executable(att_ut
         testcase/att_generator_unittest.cpp
-        # ${TOP_DIR}/generator/high_perf_tiling_code_gen_impl.cpp
-        # ${TOP_DIR}/generator/tiling_code_gen_impl.cpp
-        # ${TOP_DIR}/generator/tiling_code_generator.cpp
         )
 
 target_include_directories(att_ut PRIVATE
@@ -46,6 +43,6 @@ target_link_options(att_ut PRIVATE
 target_link_libraries(att_ut PRIVATE
         GTest::gtest GTest::gtest_main -lgcov
         att
-        # symengine
-        # Boost::boost
+        symengine
+        Boost::boost
         )

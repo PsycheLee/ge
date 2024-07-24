@@ -31,17 +31,17 @@ add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
 
 if (NOT DEFINED CMAKE_PREFIX_PATH)
     set(CMAKE_PREFIX_PATH
-        # /home/jiangrun/root_code_davinci/ascgen-dev/output/third_party/symengine/lib/cmake/symengine
-        # /home/jiangrun/root_code_davinci/ascgen-dev/output/third_party/boost/lib/cmake/Boost-1.82.0/
+        ${ASCEND_3RD_LIB_PATH}/symengine/lib/cmake/symengine
+        ${ASCEND_3RD_LIB_PATH}/boost/lib/cmake/Boost-1.82.0
     )
 endif()
-
-# find_package(SymEngine CONFIG REQUIRED)
-# find_package(Boost CONFIG REQUIRED)
 
 include(CMakePrintHelpers)
 message(STATUS "Variables in Att project:")
 cmake_print_variables(CMAKE_PREFIX_PATH)
+
+find_package(SymEngine CONFIG REQUIRED)
+find_package(Boost CONFIG REQUIRED)
 
 if(DEFINED RUN_TEST)
     add_definitions(-DRUN_TEST)
@@ -97,13 +97,13 @@ target_link_options(att PRIVATE
 if(DEFINED RUN_TEST)
     target_link_libraries(att PRIVATE
         -lgcov
-        # symengine
-        # Boost::boost
+        symengine
+        Boost::boost
         )
     add_subdirectory(test)
 else()
     target_link_libraries(att PRIVATE
-        # symengine
-        # Boost::boost
+        symengine
+        Boost::boost
     )
 endif()
