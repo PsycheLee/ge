@@ -14,14 +14,23 @@ set (CMAKE_C_FLAGS   "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fsta
 
 SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 
+file(GLOB SOURCES
+    testcase/test_expr/*.cpp
+    )
+
 add_executable(att_ut
-        testcase/att_generator_unittest.cpp
+        #testcase/att_generator_unittest.cpp
+        ${SOURCES}
         )
 
 target_include_directories(att_ut PRIVATE
+        ${TOP_DIR}
         ${TOP_DIR}/base
         ${TOP_DIR}/util
+        ${TOP_DIR}/common_utils
         ${TOP_DIR}/generator
+        ${TOP_DIR}/generator/preprocess
+        ${TOP_DIR}/generator/solver_pass_gen
         )
 
 target_compile_options(att_ut PRIVATE

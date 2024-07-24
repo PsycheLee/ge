@@ -1,0 +1,128 @@
+#include "gtest/gtest.h"
+#include "base/base_expr.h"
+#include "base/model_info.h"
+#include "generator/solver_pass_gen/l2_solver/l2_solver_gen.h"
+#include <symengine/functions.h>
+#include <symengine/simplify.h>
+#include <symengine/integer.h>
+#include <symengine/real_double.h>
+using namespace att;
+
+class TestL2SolverGen : public ::testing::Test {
+ public:
+  static void TearDownTestCase()
+  {
+    std::cout << "Test end." << std::endl;
+  }
+  static void SetUpTestCase()
+  {
+    std::cout << "Test begin." << std::endl;
+  }
+  void SetUp() override {
+     // Code here will be called immediately after the constructor (right
+     // before each test).
+  }
+
+  void TearDown() override {
+     // Code here will be called immediately after each test (right
+     // before the destructor).
+  }
+};
+
+TEST_F(TestL2SolverGen, TEST_CASE_01)
+{
+  Expr m = Var("m");
+  Expr n = Var("n");
+  Expr k = Var("k");
+
+  Expr basem = Var("basem");
+  Expr basen = Var("basen");
+
+  Expr tilem = Var("tilem");
+  Expr tilen = Var("tilen");
+
+  std::vector<att::Expr> input_args;
+  std::vector<att::Expr> l0_args;
+  std::vector<att::Expr> l2_args;
+  std::map<att::Expr, std::string, att::ExprCmp> ori_arg_map;
+  std::map<att::Expr, uint32_t, att::ExprCmp> arg_align_map;
+
+  input_args.emplace_back(m);
+  input_args.emplace_back(n);
+  input_args.emplace_back(k);
+  ori_arg_map[basem] = "m";
+  ori_arg_map[basen] = "n";
+  ori_arg_map[tilem] = "m";
+  ori_arg_map[tilen] = "n";
+  arg_align_map[tilem] = 16;
+  arg_align_map[tilen] = 16;
+
+  l0_args.emplace_back(basem);
+  l0_args.emplace_back(basen);
+
+  l2_args.emplace_back(tilem);
+  l2_args.emplace_back(tilen);
+
+  att::Expr l2_use_expr = Mul(Add(Add(Mul(tilem, k), Mul(tilen, k)), Mul(tilem, tilen)), IntImm(2));
+
+  att::L2TileSolverGen *solver_gen = new att::L2TileSolverGen("Case0");
+  solver_gen->SetArgAlignMap(arg_align_map);
+  solver_gen->SetL0Args(l0_args);
+  solver_gen->SetL2Args(l2_args);
+  solver_gen->SetL2Use(l2_use_expr);
+  solver_gen->SetOriArgMap(ori_arg_map);
+  solver_gen->SetInputArgs(input_args);
+  std::string impl_code = solver_gen->GenSolverImpl();
+  std::string invoke_code = solver_gen->GenSolverInvoke();
+  EXPECT_NE(impl_code, "");
+  EXPECT_NE(invoke_code, "");
+}
+
+TEST_F(TestL2SolverGen, TEST_CASE_02)
+{
+  Expr m = Var("m");
+  Expr n = Var("n");
+  Expr k = Var("k");
+
+  Expr basem = Var("basem");
+  Expr basen = Var("basen");
+
+  Expr tilem = Var("tilem");
+  Expr tilen = Var("tilen");
+
+  std::vector<att::Expr> input_args;
+  std::vector<att::Expr> l0_args;
+  std::vector<att::Expr> l2_args;
+  std::map<att::Expr, std::string, att::ExprCmp> ori_arg_map;
+  std::map<att::Expr, uint32_t, att::ExprCmp> arg_align_map;
+
+  input_args.emplace_back(m);
+  input_args.emplace_back(n);
+  input_args.emplace_back(k);
+  ori_arg_map[basem] = "m";
+  ori_arg_map[basen] = "n";
+  ori_arg_map[tilem] = "m";
+  ori_arg_map[tilen] = "n";
+  arg_align_map[tilem] = 16;
+  arg_align_map[tilen] = 256;
+
+  l0_args.emplace_back(basem);
+  l0_args.emplace_back(basen);
+
+  l2_args.emplace_back(tilem);
+  l2_args.emplace_back(tilen);
+
+  att::Expr l2_use_expr = Mul(Add(Add(Mul(tilem, k), Mul(tilen, k)), Mul(tilem, tilen)), IntImm(2));
+
+  att::L2TileSolverGen *solver_gen = new att::L2TileSolverGen("Case0");
+  solver_gen->SetArgAlignMap(arg_align_map);
+  solver_gen->SetL0Args(l0_args);
+  solver_gen->SetL2Args(l2_args);
+  solver_gen->SetL2Use(l2_use_expr);
+  solver_gen->SetOriArgMap(ori_arg_map);
+  solver_gen->SetInputArgs(input_args);
+  std::string impl_code = solver_gen->GenSolverImpl();
+  std::string invoke_code = solver_gen->GenSolverInvoke();
+  EXPECT_NE(impl_code, "");
+  EXPECT_NE(invoke_code, "");
+}

@@ -1,0 +1,636 @@
+#include "gtest/gtest.h"
+#include "gmock/gmock.h"
+#include "base/base_expr.h"
+#include "base/att_expr.h"
+#include "base/model_info.h"
+#include "generator/preprocess/var_info.h"
+#include <iostream>
+#ifdef RUN_TEST
+#define private public
+#include "generator/preprocess/args_replace.h"
+#include "generator/preprocess/args_manager.h"
+#endif 
+using namespace att;
+using namespace testing;
+
+class ArgsManagerUtest : public ::testing::Test {
+ public:
+  static void TearDownTestCase()
+  {
+    std::cout << "Test end." << std::endl;
+  }
+  static void SetUpTestCase()
+  {
+    std::cout << "Test begin." << std::endl;
+  }
+  void SetUp() override {
+  }
+
+  void TearDown() override {
+  }
+  void dumps(const std::string& res)
+  {
+    std::cout << res << std::endl;
+  }
+};
+
+TEST_F(ArgsManagerUtest, test_set_size_info)
+{
+  VarInfo info;
+  SymVarInfoPtr sym_var = std::make_shared<SymVarInfo>(Var("basem_size"));
+  SymVarInfoPtr sym_var1 = std::make_shared<SymVarInfo>(Var("stepm_size"));
+  SymVarInfoPtr sym_var2 = std::make_shared<SymVarInfo>(Var("tilem_size"));
+  AttAxisPtr axis = std::make_shared<AttAxis>();
+  axis->name = "basem";
+  AttAxisPtr ori_axis1 = std::make_shared<AttAxis>();
+  ori_axis1->name = "stepm";
+  AttAxisPtr ori_axis2 = std::make_shared<AttAxis>();
+  ori_axis2->name = "tilem";
+  info = SetSizeInfo(info, sym_var, axis);
+  EXPECT_TRUE(info.max_value == nullptr);
+  axis->orig_axis.emplace_back(ori_axis1);
+  info = SetSizeInfo(info, sym_var, axis);
+  EXPECT_TRUE(info.max_value == nullptr);
+  axis->orig_axis.clear();
+  ori_axis1->size = sym_var1;
+  axis->orig_axis.emplace_back(ori_axis1);
+  info = SetSizeInfo(info, sym_var, axis);
+  EXPECT_TRUE(info.max_value != nullptr);
+  EXPECT_TRUE(info.max_value->Eq(Var("stepm_size")));
+  ori_axis2->size = sym_var2;
+  axis->orig_axis.emplace_back(ori_axis2);
+  info = SetSizeInfo(info, sym_var, axis);
+  EXPECT_TRUE(info.max_value != nullptr);
+  EXPECT_TRUE(info.max_value->Eq(Mul(Var("stepm_size"), Var("tilem_size"))));
+}
+
+TEST_F(ArgsManagerUtest, test_set_init_info)
+{
+  VarInfo info;
+  info.is_const_var = true;
+  info.const_value = 1u;
+  info = SetInitSize(info, false);
+  EXPECT_TRUE(info.init_value->Eq(IntImm(1)));
+  info = SetInitSize(info, true);
+  EXPECT_TRUE(info.init_value->Eq(IntImm(1)));
+  info.is_const_var = false;
+  info.max_value = Var("m");
+  info.align = 16u;
+  info = SetInitSize(info, false);
+  EXPECT_TRUE(info.init_value->Eq(IntImm(16)));
+  info = SetInitSize(info, true);
+  EXPECT_TRUE(info.init_value->Eq(Var("m")));
+}
+
+ModelInfo StubModelInfo()
+{
+  ModelInfo model_info;
+  // set m
+  Expr expr_m = Var("m_size");
+  Expr expr_tilem = Var("tilem_size");
+  Expr expr_stepm = Var("stepm_size");
+  Expr expr_basem = Var("basem_size");
+  SymVarInfoPtr sym_m = std::make_shared<SymVarInfo>(expr_m);
+  SymVarInfoPtr sym_tilem = std::make_shared<SymVarInfo>(expr_tilem);
+  sym_tilem->align = 16;
+  sym_tilem->related_scope = {HardwareDef::L2};
+  SymVarInfoPtr sym_stepm = std::make_shared<SymVarInfo>(expr_stepm);
+  sym_stepm->align = 16;
+  sym_stepm->related_scope = {HardwareDef::L1, HardwareDef::CORENUM};
+  SymVarInfoPtr sym_basem = std::make_shared<SymVarInfo>(expr_basem);
+  sym_basem->align = 16;
+  sym_basem->related_scope = {HardwareDef::L0A, HardwareDef::L0C};
+  AttAxisPtr m = std::make_shared<AttAxis>();
+  AttAxisPtr tilem = std::make_shared<AttAxis>();
+  AttAxisPtr stepm = std::make_shared<AttAxis>();
+  AttAxisPtr basem = std::make_shared<AttAxis>();
+  m->name = "m";
+  m->axis_pos = AxisPosition::ORIGIN;
+  m->bind_multicore = false;
+  m->is_last = false;
+  m->is_node_innerest_dim = false;
+  m->size = sym_m;
+  
+  tilem->name = "tilem";
+  tilem->axis_pos = AxisPosition::INNER;
+  tilem->bind_multicore = false;
+  tilem->is_last = false;
+  tilem->is_node_innerest_dim = true;
+  tilem->size = sym_tilem;
+  tilem->orig_axis.push_back(m);
+  tilem->parent_axis = m;
+
+  stepm->name = "stepm";
+  stepm->axis_pos = AxisPosition::INNER;
+  stepm->bind_multicore = true;
+  stepm->is_last = false;
+  stepm->is_node_innerest_dim = true;
+  stepm->size = sym_stepm;
+  stepm->orig_axis.push_back(m);
+  stepm->parent_axis = tilem;
+
+  basem->name = "basem";
+  basem->axis_pos = AxisPosition::INNER;
+  basem->bind_multicore = false;
+  basem->is_last = true;
+  basem->is_node_innerest_dim = true;
+  basem->size = sym_basem;
+  basem->orig_axis.push_back(m);
+  basem->parent_axis = stepm;
+  model_info.arg_list.emplace_back(m);
+  model_info.arg_list.emplace_back(tilem);
+  model_info.arg_list.emplace_back(stepm);
+  model_info.arg_list.emplace_back(basem);
+
+
+  Expr l0a_occupy =  Mul(Mul(expr_basem, IntImm(2)), IntImm(2));
+  Expr l0c_occupy =  Mul(expr_basem, IntImm(4));
+  Expr l1_occupy =  Mul(expr_stepm, IntImm(4));
+  Expr l2_occupy =  Mul(expr_tilem, IntImm(2));
+  Expr core_num = Div(expr_tilem, expr_stepm);
+  std::map<HardwareDef, Expr> hardware_cons;
+  model_info.hardware_cons[HardwareDef::L0A] = l0a_occupy;
+  model_info.hardware_cons[HardwareDef::L0C] = l0c_occupy;
+  model_info.hardware_cons[HardwareDef::L1] = l1_occupy;
+  model_info.hardware_cons[HardwareDef::L2] = l2_occupy;
+  model_info.hardware_cons[HardwareDef::CORENUM] = core_num;
+  
+  Expr mac = Div(expr_basem,IntImm(256));
+  model_info.objects[PipeType::AIC_MAC] = mac;
+  model_info.tiling_case_id = 0;
+  model_info.eq_exprs[g_father_to_child_no_tail].push_back(Div(expr_stepm, expr_basem));
+  model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilem, expr_stepm));
+  return model_info;
+}
+
+TEST_F(ArgsManagerUtest, test_set_ori_exprs)
+{
+  ModelInfo info = StubModelInfo();
+  ArgsManager args_manager(info);
+  args_manager.vars_infos_ = GetOrigVarInfos(info);
+  args_manager.SetOrigExprs();
+  EXPECT_EQ(args_manager.hardware_cons_.size(), 5u);
+  EXPECT_EQ(args_manager.cut_leq_cons_.size(), 1u);
+  EXPECT_EQ(args_manager.cut_eq_cons_.size(), 0);
+}
+
+TEST_F(ArgsManagerUtest, test_replace_vars)
+{
+  ModelInfo info = StubModelInfo();
+  ArgsManager args_manager(info);
+  args_manager.vars_infos_ = GetOrigVarInfos(info);
+  args_manager.SetOrigExprs();
+  ExprExprMap replaced_vars;
+  ExprExprMap replacements;
+  auto res = args_manager.ReplaceVars(replaced_vars, replacements);
+  EXPECT_TRUE(res);
+  EXPECT_EQ(replaced_vars.size(), 3u);
+  EXPECT_EQ(replacements.size(), 3u);
+  EXPECT_TRUE(replacements.find(Var("basem_size")) != replacements.end());
+  EXPECT_TRUE(replacements[Var("basem_size")] -> Eq(Mul(IntImm(16), Pow(IntImm(2), Var("basem_size_base")))));
+  EXPECT_TRUE(replacements.find(Var("stepm_size")) != replacements.end());
+  EXPECT_TRUE(replacements[Var("stepm_size")] -> Eq( Mul(Max(Mul(IntImm(16), Pow(IntImm(2), Var("basem_size_base"))), IntImm(16)), Var("stepm_size_div_align")) ));
+  for (auto hard_cons : args_manager.hardware_cons_) {
+    dumps("scope: " + std::to_string(static_cast<int32_t>(hard_cons.first)) + " --- " + hard_cons.second->Str());
+  }
+  for (auto obj : args_manager.objs_) {
+    dumps("Pipe: " + std::to_string(static_cast<int32_t>(obj.first)) + " --- " + obj.second->Str());
+  }
+  for (auto leq_cons : args_manager.cut_leq_cons_) {
+    dumps("Leq: " + leq_cons->Str());
+  }
+  for (auto eq_cons : args_manager.cut_eq_cons_) {
+    dumps("Eq: " + eq_cons->Str());
+  }
+}
+
+TEST_F(ArgsManagerUtest, test_update_vars)
+{
+  ModelInfo model_info;
+  ArgsManager args_manager(model_info);
+  ExprExprMap replaced_vars;
+  ExprExprMap replacements;
+  replaced_vars.emplace(Var("basem_base"), Var("basem"));
+  replacements.emplace(Var("basem"), Mul(IntImm(16), Pow(IntImm(2), Var("basem"))));
+  replaced_vars.emplace(Var("stepm_align"), Var("stepm"));
+  replacements.emplace(Var("stepm"), Mul(Max(Mul(IntImm(16), Pow(IntImm(2), Var("basem"))), IntImm(16)),
+                                         Var("stepm_align")));
+  VarInfo basem_info;
+  VarInfo stepm_info;
+  VarInfo m_info;
+  basem_info.do_search = true;
+  basem_info.align = 16u;
+  basem_info.max_value = Var("m");
+  stepm_info.do_search = true;
+  stepm_info.align = 16u;
+  stepm_info.init_value = Var("m");
+  args_manager.vars_infos_.emplace(Var("basem"), basem_info);
+  args_manager.vars_infos_.emplace(Var("stepm"), stepm_info);
+  args_manager.vars_infos_.emplace(Var("m"), m_info);
+  auto res = args_manager.UpdateVarInfos(replaced_vars, replacements);
+  EXPECT_TRUE(res);
+  EXPECT_FALSE(args_manager.vars_infos_[Var("basem")].do_search);
+  EXPECT_TRUE(args_manager.vars_infos_[Var("basem_base")].do_search);
+  EXPECT_FALSE(args_manager.vars_infos_[Var("stepm")].do_search);
+  EXPECT_TRUE(args_manager.vars_infos_[Var("stepm_align")].do_search);
+  EXPECT_TRUE(args_manager.vars_infos_[Var("stepm_align")].init_value != nullptr);
+  EXPECT_TRUE(args_manager.vars_infos_[Var("basem_base")].init_value == nullptr);
+  EXPECT_TRUE(args_manager.vars_infos_[Var("stepm_align")].max_value == nullptr);
+  EXPECT_TRUE(args_manager.vars_infos_[Var("basem_base")].max_value != nullptr);
+  dumps(args_manager.vars_infos_[Var("stepm_align")].init_value->Str());
+  dumps(args_manager.vars_infos_[Var("basem_base")].max_value->Str());
+}
+
+TEST_F(ArgsManagerUtest, test_process_true)
+{
+  ModelInfo info = StubModelInfo();
+  ArgsManager args_manager(info);
+  auto res = args_manager.Process(true);
+  EXPECT_TRUE(res);
+  EXPECT_TRUE(args_manager.replacement_done_);
+}
+
+TEST_F(ArgsManagerUtest, test_process_false)
+{
+  ModelInfo info = StubModelInfo();
+  ArgsManager args_manager(info);
+  auto res = args_manager.Process(false);
+  EXPECT_TRUE(res);
+  EXPECT_FALSE(args_manager.replacement_done_);
+}
+
+TEST_F(ArgsManagerUtest, test_do_var_replace)
+{
+  ModelInfo info = StubModelInfo();
+  ArgsManager args_manager(info);
+  auto res = args_manager.DoVarsReplace();
+  EXPECT_FALSE(res);
+  EXPECT_FALSE(args_manager.replacement_done_);
+}
+
+TEST_F(ArgsManagerUtest, test_do_var_replace_success)
+{
+  ModelInfo info = StubModelInfo();
+  ArgsManager args_manager(info);
+  args_manager.Process(false);
+  auto res = args_manager.DoVarsReplace();
+  EXPECT_TRUE(res);
+  EXPECT_TRUE(args_manager.replacement_done_);
+}
+
+TEST_F(ArgsManagerUtest, test_get_orig_var_info)
+{
+  ModelInfo info = StubModelInfo();
+  auto expr_infos = GetOrigVarInfos(info);
+  EXPECT_EQ(expr_infos.size(), 4);
+  auto m_info = expr_infos[Var("m_size")];
+  EXPECT_EQ(m_info.cut_eq_cons.size(), 0);
+  EXPECT_EQ(m_info.cut_leq_cons.size(), 0);
+  auto basem_info = expr_infos[Var("basem_size")];
+  EXPECT_EQ(basem_info.cut_eq_cons.size(), 1);
+  EXPECT_EQ(basem_info.cut_leq_cons.size(), 0);
+  auto stepm_info = expr_infos[Var("stepm_size")];
+  EXPECT_EQ(stepm_info.cut_eq_cons.size(), 1);
+  EXPECT_EQ(stepm_info.cut_leq_cons.size(), 1);
+  auto tilem_info = expr_infos[Var("tilem_size")];
+  EXPECT_EQ(tilem_info.cut_eq_cons.size(), 0);
+  EXPECT_EQ(tilem_info.cut_leq_cons.size(), 1);
+}
+
+TEST_F(ArgsManagerUtest, test_naive_var_info)
+{
+  ModelInfo model_info;
+  ArgsManager args_manager(model_info);
+  AttAxisPtr axis = std::make_shared<AttAxis>();
+  auto info = GetNaiveVarInfo(axis);
+  EXPECT_TRUE(info.scopes.empty());
+  SymVarInfoPtr var_size = std::make_shared<SymVarInfo>(Var("m"));
+  SymConstInfoPtr const_size = std::make_shared<SymConstInfo>(Var("m"));
+  const_size->const_value = 16u;
+  axis->size = var_size;
+  // MOCK_METHOD3(SetSizeInfo).stubs().will(invoke(StubSetSizeInfo));
+  // MOCK_METHOD2(SetInitSize).stubs().will(invoke(StubSetInitSize));
+  info = GetNaiveVarInfo(axis);
+  EXPECT_FALSE(info.do_search);
+  axis->axis_pos = AxisPosition::ORIGIN;
+  axis->size = var_size;
+  info = GetNaiveVarInfo(axis);
+  EXPECT_FALSE(info.do_search);
+  EXPECT_TRUE(info.is_input_var);
+  axis->axis_pos = AxisPosition::INNER;
+  axis->size = var_size;
+  info = GetNaiveVarInfo(axis);
+  EXPECT_TRUE(info.do_search);
+  EXPECT_TRUE(info.parent_size == nullptr);
+  axis->size = const_size;
+  info = GetNaiveVarInfo(axis);
+  EXPECT_TRUE(info.is_const_var);
+  EXPECT_EQ(info.const_value, 16u);
+  EXPECT_FALSE(info.do_search);
+
+  axis->parent_axis = std::make_shared<AttAxis>();
+  axis->parent_axis->name = "ori_m";
+  axis->parent_axis->axis_pos = AxisPosition::ORIGIN;
+  info = GetNaiveVarInfo(axis);
+  EXPECT_TRUE(info.parent_size == nullptr);
+  axis->parent_axis->size = std::make_shared<SymVarInfo>(Var("ori_m_size"));
+  info = GetNaiveVarInfo(axis);
+  EXPECT_EQ(info.parent_size->Str(), "ori_m_size");
+  EXPECT_TRUE(info.orig_axis_name.empty());
+  axis->orig_axis.emplace_back(axis->parent_axis);
+  info = GetNaiveVarInfo(axis);
+  EXPECT_EQ(info.orig_axis_name, "ori_m");
+  info = GetNaiveVarInfo(axis->parent_axis);
+  EXPECT_EQ(info.orig_axis_name, "ori_m");
+}
+
+TEST_F(ArgsManagerUtest, test_update_expr_value)
+{
+  Expr max_value = Mul(Var("m"), Var("k"));
+  Expr replace_value = Mul(Max(IntImm(16), Pow(IntImm(2), Var("new_m"))), Var("new_k"));
+  auto updated_expr = UpdateExprValue(max_value, replace_value);
+  dumps(updated_expr->Str());
+  Expr replace_value1 = Max(IntImm(16), Pow(IntImm(2), Var("new_m")));
+  auto updated_expr1 = UpdateExprValue(max_value, replace_value1);
+  EXPECT_EQ(updated_expr1, nullptr);
+  Expr replace_value2 = Mul(Var("x"), Pow(IntImm(2), Var("new_m")));
+  auto updated_expr2 = UpdateExprValue(max_value, replace_value2);
+  EXPECT_NE(updated_expr2, nullptr);
+  dumps(updated_expr2->Str());
+
+  Expr replace_value3 = Mul(Max(Var("m"), IntImm(16)), Pow(IntImm(2), Var("new_m")));
+  auto updated_expr3 = UpdateExprValue(max_value, replace_value3);
+  EXPECT_NE(updated_expr3, nullptr);
+  dumps(updated_expr3->Str());
+}
+
+TEST_F(ArgsManagerUtest, test_get_searchable_vars)
+{
+  ModelInfo info;
+  ArgsManager args_manager(info);
+  VarInfo var_info1;
+  var_info1.do_search = true;
+  VarInfo var_info2;
+  var_info2.do_search = false;
+  args_manager.vars_infos_.emplace(Var("m"), var_info1);
+  args_manager.vars_infos_.emplace(Var("n"), var_info2);
+  auto exprs = args_manager.GetSearchableVars();
+  EXPECT_EQ(exprs.size(), 1u);
+  EXPECT_TRUE(exprs[0]->Eq(Var("m")));
+}
+
+TEST_F(ArgsManagerUtest, test_get_searchable_vars2)
+{
+  ModelInfo info;
+  ArgsManager args_manager(info);
+  VarInfo var_info1;
+  var_info1.do_search = true;
+  var_info1.scopes.push_back(HardwareDef::L0A);
+  VarInfo var_info2;
+  var_info2.do_search = false;
+  var_info2.scopes.push_back(HardwareDef::L0A);
+  args_manager.vars_infos_.emplace(Var("m"), var_info1);
+  args_manager.vars_infos_.emplace(Var("n"), var_info2);
+  auto exprs = args_manager.GetSearchableVars(HardwareDef::L0A);
+  EXPECT_EQ(exprs.size(), 1u);
+  EXPECT_TRUE(exprs[0]->Eq(Var("m")));
+  exprs = args_manager.GetSearchableVars(HardwareDef::L0B);
+  EXPECT_EQ(exprs.size(), 0);
+}
+
+TEST_F(ArgsManagerUtest, test_get_replaced_vars)
+{
+  ModelInfo info;
+  ArgsManager args_manager(info);
+  VarInfo var_info1;
+  var_info1.do_search = true;
+  var_info1.replacement.orig_expr = nullptr;
+  VarInfo var_info2;
+  var_info2.do_search = false;
+  var_info2.replacement.orig_expr = Var("n");
+  args_manager.vars_infos_.emplace(Var("new_m"), var_info1);
+  args_manager.vars_infos_.emplace(Var("new_n"), var_info2);
+  auto exprs_map = args_manager.GetVarsRelations();
+  EXPECT_EQ(exprs_map.size(), 1u);
+  for (auto expr_pair : exprs_map) {
+    EXPECT_EQ(expr_pair.first->Str(), "new_n");
+    EXPECT_EQ(expr_pair.second->Str(), "n");
+  }
+}
+
+TEST_F(ArgsManagerUtest, test_get_replaced_exprs)
+{
+  ModelInfo info;
+  ArgsManager args_manager(info);
+  VarInfo var_info1;
+  var_info1.do_search = true;
+  var_info1.replacement.orig_expr = nullptr;
+  VarInfo var_info2;
+  var_info2.do_search = false;
+  var_info2.replacement.new_replaced_expr = Pow(IntImm(2), Var("new_n"));
+  args_manager.vars_infos_.emplace(Var("m"), var_info1);
+  args_manager.vars_infos_.emplace(Var("n"), var_info2);
+  auto exprs_map = args_manager.GetExprRelations();
+  EXPECT_EQ(exprs_map.size(), 1u);
+  for (auto expr_pair : exprs_map) {
+    EXPECT_EQ(expr_pair.first->Str(), "n");
+    EXPECT_TRUE(expr_pair.second->Eq(Pow(IntImm(2), Var("new_n"))));
+  }
+}
+
+TEST_F(ArgsManagerUtest, test_get_input_vars)
+{
+  ModelInfo info;
+  ArgsManager args_manager(info);
+  VarInfo var_info1;
+  var_info1.is_input_var = true;
+  VarInfo var_info2;
+  var_info2.is_input_var = false;
+  args_manager.vars_infos_.emplace(Var("m"), var_info1);
+  args_manager.vars_infos_.emplace(Var("n"), var_info2);
+  auto exprs = args_manager.GetInputVars();
+  EXPECT_EQ(exprs.size(), 1u);
+  EXPECT_TRUE(exprs[0]->Eq(Var("m")));
+}
+
+TEST_F(ArgsManagerUtest, test_get_const_vars)
+{
+  ModelInfo info;
+  ArgsManager args_manager(info);
+  VarInfo var_info1;
+  var_info1.is_const_var = true;
+  VarInfo var_info2;
+  var_info2.is_const_var = false;
+  args_manager.vars_infos_.emplace(Var("m"), var_info1);
+  args_manager.vars_infos_.emplace(Var("n"), var_info2);
+  auto exprs = args_manager.GetConstVars();
+  EXPECT_EQ(exprs.size(), 1u);
+  for (auto expr_pair : exprs) {
+    EXPECT_EQ(expr_pair.first->Str(), "m");
+    EXPECT_EQ(expr_pair.second, 0);
+  }
+}
+
+TEST_F(ArgsManagerUtest, test_get_related_scope)
+{
+  ModelInfo info;
+  ArgsManager args_manager(info);
+  VarInfo var_info1;
+  var_info1.scopes = {HardwareDef::L0A};
+  args_manager.vars_infos_.emplace(Var("m"), var_info1);
+  auto scopes = args_manager.GetRelatedHardware(Var("m"));
+  EXPECT_EQ(scopes.size(), 1u);
+  EXPECT_TRUE(scopes[0] == HardwareDef::L0A);
+  scopes = args_manager.GetRelatedHardware(Var("n"));
+  EXPECT_TRUE(scopes.empty());
+}
+
+TEST_F(ArgsManagerUtest, test_total_scope)
+{
+  ModelInfo info;
+  ArgsManager args_manager(info);
+  auto scopes = args_manager.GetTotalHardwareCons();
+  EXPECT_TRUE(scopes.empty());
+  args_manager.hardware_cons_[HardwareDef::L0A] = Mul(Var("m"), IntImm(2));
+  scopes = args_manager.GetTotalHardwareCons();
+  EXPECT_EQ(scopes.size(), 1u);
+}
+
+TEST_F(ArgsManagerUtest, test_used_scope)
+{
+  ModelInfo info;
+  ArgsManager args_manager(info);
+  auto scopes = args_manager.GetUsedHardwareInfo(HardwareDef::L0A);
+  EXPECT_TRUE(scopes == nullptr);
+  args_manager.hardware_cons_[HardwareDef::L0A] = Mul(Var("m"), IntImm(2));
+  scopes = args_manager.GetUsedHardwareInfo(HardwareDef::L0A);
+  EXPECT_TRUE(scopes != nullptr);
+}
+
+TEST_F(ArgsManagerUtest, test_get_obj)
+{
+  ModelInfo info;
+  ArgsManager args_manager(info);
+  Expr mac = Div(Var("m"), IntImm(16));
+  Expr mte = Div(Var("n"), IntImm(256));
+  args_manager.objs_.emplace(PipeType::AIC_MAC, mac);
+  args_manager.objs_.emplace(PipeType::AIC_MTE2, mte);
+  auto obj = args_manager.GetObjectFunc();
+  EXPECT_TRUE(obj->GetOpType() == OperationType::OP_MAX);
+  dumps(obj->Str());
+}
+
+TEST_F(ArgsManagerUtest, test_get_ancestor)
+{
+  ModelInfo info;
+  ArgsManager args_manager(info);
+  VarInfo info1;
+  info1.orig_axis_name = "m";
+  args_manager.vars_infos_.emplace(Var("m"), info1);
+  auto m_ori_name = args_manager.GetAncestor(Var("m"));
+  EXPECT_EQ(m_ori_name, "m");
+  m_ori_name = args_manager.GetAncestor(Var("n"));
+  EXPECT_TRUE(m_ori_name.empty());
+}
+
+TEST_F(ArgsManagerUtest, test_get_max_value)
+{
+  ModelInfo info;
+  ArgsManager args_manager(info);
+  VarInfo info1;
+  info1.max_value = Var("m");
+  args_manager.vars_infos_.emplace(Var("tilem"), info1);
+  auto m_ori_name = args_manager.GetMaxValue(Var("tilem"));
+  EXPECT_TRUE(m_ori_name->Eq(Var("m")));
+  m_ori_name = args_manager.GetMaxValue(Var("m"));
+  EXPECT_TRUE(m_ori_name == nullptr);
+}
+
+TEST_F(ArgsManagerUtest, test_get_init_value)
+{
+  ModelInfo info;
+  ArgsManager args_manager(info);
+  VarInfo info1;
+  info1.init_value = Var("m");
+  args_manager.vars_infos_.emplace(Var("tilem"), info1);
+  auto m_ori_name = args_manager.GetDefaultInitValue(Var("tilem"));
+  EXPECT_TRUE(m_ori_name->Eq(Var("m")));
+  m_ori_name = args_manager.GetDefaultInitValue(Var("m"));
+  EXPECT_TRUE(m_ori_name == nullptr);
+}
+
+TEST_F(ArgsManagerUtest, test_get_align_value)
+{
+  ModelInfo info;
+  ArgsManager args_manager(info);
+  VarInfo info1;
+  info1.align = 16u;
+  args_manager.vars_infos_.emplace(Var("tilem"), info1);
+  auto align_value = args_manager.GetVarAlignValue(Var("tilem"));
+  EXPECT_EQ(align_value, 16u);
+  align_value = args_manager.GetVarAlignValue(Var("m"));
+  EXPECT_EQ(align_value, 0);
+}
+
+TEST_F(ArgsManagerUtest, test_set_solved_vars)
+{
+  ModelInfo info;
+  ArgsManager args_manager(info);
+  VarInfo info1;
+  info1.align = 16u;
+  info1.do_search = true;
+  args_manager.vars_infos_.emplace(Var("tilem"), info1);
+  args_manager.vars_infos_.emplace(Var("basem"), info1);
+  std::vector<Expr> solved_vars{Var("basem")};
+  args_manager.SetSolvedVars(solved_vars);
+  EXPECT_TRUE(args_manager.solved_vars_.size() == 1u);
+  EXPECT_TRUE(args_manager.solved_vars_[0]->Eq(Var("basem")));
+  EXPECT_FALSE(args_manager.vars_infos_[Var("basem")].do_search);
+  EXPECT_TRUE(args_manager.vars_infos_[Var("tilem")].do_search);
+  auto vars = args_manager.GetSolvedVars();
+  EXPECT_TRUE(vars.size() == 1u);
+  EXPECT_TRUE(vars[0]->Eq(Var("basem")));
+}
+
+TEST_F(ArgsManagerUtest, test_get_total_cut_cons)
+{
+  ModelInfo info;
+  ArgsManager args_manager(info);
+  args_manager.cut_leq_cons_.push_back(Var("m"));
+  auto leq_exprs = args_manager.GetTotalCutCons();
+  EXPECT_TRUE(leq_exprs.size() == 1u);
+  EXPECT_TRUE(leq_exprs[0]->Eq(Var("m")));
+}
+
+TEST_F(ArgsManagerUtest, test_get_parent_var)
+{
+  ModelInfo info;
+  ArgsManager args_manager(info);
+  VarInfo info1;
+  args_manager.vars_infos_.emplace(Var("m"), info1);
+  auto parent_m = args_manager.GetParentVar(Var("m"));
+  EXPECT_TRUE(parent_m == nullptr);
+  auto parent_n = args_manager.GetParentVar(Var("n"));
+  EXPECT_TRUE(parent_n == nullptr);
+  VarInfo info2;
+  info2.parent_size = Var("k");
+  args_manager.vars_infos_.emplace(Var("k"), info2);
+  auto parent_k = args_manager.GetParentVar(Var("k"));
+  EXPECT_TRUE(parent_k != nullptr);
+}
+
+TEST_F(ArgsManagerUtest, test_get_innerest_var)
+{
+  ModelInfo info;
+  ArgsManager args_manager(info);
+  VarInfo info1;
+  info1.is_node_innerest_dim_size = true;
+  VarInfo info2;
+  info2.is_node_innerest_dim_size = true;
+  info2.do_search = true;
+  args_manager.vars_infos_.emplace(Var("m"), info1);
+  args_manager.vars_infos_.emplace(Var("k"), info2);
+  auto innerest_vars = args_manager.GetNodeInnerestDimSizes();
+  EXPECT_EQ(innerest_vars.size(), 1u);
+  EXPECT_TRUE(innerest_vars[0]->Eq(Var("k")));
+}

@@ -22,6 +22,7 @@
 #include "code_printer.h"
 #include "error_code.h"
 #include "model_info.h"
+#include "generator_config.h"
 
 namespace att {
 class TilingCodeGenImpl {

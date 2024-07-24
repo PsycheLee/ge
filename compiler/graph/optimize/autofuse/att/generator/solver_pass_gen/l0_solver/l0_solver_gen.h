@@ -1,0 +1,69 @@
+/**
+ * Copyright (C) Huawei Technologies Co., Ltd. 2024 All rights reserved.
+ *
+ * Licensed unde the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the license is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#ifndef ATT_L0_SOLVER_GEN_H_
+#define ATT_L0_SOLVER_GEN_H_
+#ifdef GTEST
+#define private public
+#define protected public
+#endif
+#include <iostream>
+#include <limits>
+#include <map>
+#include <string>
+#include <vector>
+#include "base/base_expr.h"
+#include "base/base_types.h"
+#include "common_utils/log.h"
+#include "generator/solver_pass_gen/solver_gen.h"
+#include "util/base_types_printer.h"
+
+namespace att {
+class L0TileSolverGen : public SolverGen {
+public:
+  L0TileSolverGen(std::string tiling_case_id) : SolverGen(tiling_case_id) {}
+  ~L0TileSolverGen() = default;
+  std::string GenSolverImpl() override;
+  std::string GenSolverInvoke() override;
+  void SetL0Args(std::vector<Expr> l0_args) { l0_args_ = l0_args; }
+  void SetBufferUseAlg(std::map<HardwareDef, Expr> buffer_use_map) {
+    buffer_use_map_ = buffer_use_map;
+  }
+  void SetMulticoreArgs(std::vector<Expr> mc_args) { mc_args_ = mc_args; }
+  void SetFatherArgsMap(std::map<Expr, Expr, ExprCmp> father_args_map) {
+    father_args_map_ = father_args_map;
+  }
+  void SetArgAlignMap(std::map<Expr, uint32_t, ExprCmp> arg_align_map) {
+    arg_align_map_ = arg_align_map;
+  }
+  void SetOriArgMap(std::map<Expr, std::string, ExprCmp> ori_arg_map) {
+    ori_arg_map_ = ori_arg_map;
+  }
+
+private:
+  void GetLargestAlign(Expr arg, uint32_t &max_align);
+  bool IsBindMulticore(Expr arg);
+  bool IsMulticoreArg(Expr arg);
+  std::vector<Expr> l0_args_;
+  std::map<HardwareDef, Expr> buffer_use_map_;
+  std::vector<Expr> mc_args_;
+  std::map<Expr, Expr, ExprCmp> father_args_map_;
+  std::map<Expr, uint32_t, ExprCmp> arg_align_map_;
+  std::map<Expr, std::string, ExprCmp> ori_arg_map_;
+  std::string impl_codes_;
+  std::string invoke_codes_;
+};
+} // namespace att
+#endif

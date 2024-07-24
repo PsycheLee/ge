@@ -19,6 +19,7 @@
 
 #include "model_info.h"
 #include "tiling_code_gen_impl.h"
+#include "generator_config.h"
 
 namespace att {
 class TilingCodeGenerator {

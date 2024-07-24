@@ -49,29 +49,46 @@ endif()
 
 SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 
+file(GLOB SOURCES
+    ${TOP_DIR}/base/*.cpp
+    ${TOP_DIR}/generator/preprocess/*.cpp
+    ${TOP_DIR}/generator/solver_pass/*.cpp
+    ${TOP_DIR}/generator/solver_pass_gen/*.cpp
+    ${TOP_DIR}/generator/solver_pass_gen/general_solver/*.cpp
+    ${TOP_DIR}/generator/solver_pass_gen/l0_solver/*.cpp
+    ${TOP_DIR}/generator/solver_pass_gen/l2_solver/*.cpp
+    ${TOP_DIR}/util/*.cpp
+    )
+
 if(DEFINED RUN_TEST)
   add_library(att SHARED
       ${TOP_DIR}/generator/high_perf_tiling_code_gen_impl.cpp
       ${TOP_DIR}/generator/tiling_code_gen_impl.cpp
       ${TOP_DIR}/generator/tiling_code_generator.cpp
+      ${SOURCES}
       )
 else()
   add_executable(att
       ${TOP_DIR}/generator/high_perf_tiling_code_gen_impl.cpp
       ${TOP_DIR}/generator/tiling_code_gen_impl.cpp
       ${TOP_DIR}/generator/tiling_code_generator.cpp
+      ${SOURCES}
       )
 endif() 
 
 target_include_directories(att PRIVATE
+        ${TOP_DIR}
         ${TOP_DIR}/base
         ${TOP_DIR}/util
+        ${TOP_DIR}/common_utils
         ${TOP_DIR}/generator
+        ${TOP_DIR}/generator/preprocess
+        ${TOP_DIR}/generator/solver_pass_gen
         )
 
 if(DEFINED RUN_TEST)
 target_compile_options(att PRIVATE
-        -g --coverage -fprofile-arcs -ftest-coverage
+        -g
         -fPIC
         -fno-common
         -Wextra

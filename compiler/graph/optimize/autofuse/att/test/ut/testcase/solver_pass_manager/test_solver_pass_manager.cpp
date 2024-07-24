@@ -1,0 +1,86 @@
+#include "gtest/gtest.h"
+#include "base/base_expr.h"
+#include "base/model_info.h"
+#include "generator/solver_pass_gen/solver_pass_manager.h"
+#include "test/st/testcase/test_expr/stub_model_info.h"
+#include <symengine/functions.h>
+#include <symengine/simplify.h>
+#include <symengine/integer.h>
+#include <symengine/real_double.h>
+using namespace att;
+
+class TestSolverPassManager : public ::testing::Test {
+ public:
+  static void TearDownTestCase()
+  {
+    std::cout << "Test end." << std::endl;
+  }
+  static void SetUpTestCase()
+  {
+    std::cout << "Test begin." << std::endl;
+  }
+  void SetUp() override {
+     // Code here will be called immediately after the constructor (right
+     // before each test).
+  }
+
+  void TearDown() override {
+     // Code here will be called immediately after each test (right
+     // before the destructor).
+  }
+};
+
+TEST_F(TestSolverPassManager, TEST_CHECK_ARG_EXIST)
+{
+  ModelInfo modelInfo = CreateModelInfo();
+  ArgsManager args_manager(modelInfo);
+  att::SolverPassManager manager(args_manager, 0);
+  std::vector<Expr> args;
+  Expr arg0 = Var("arg0");
+  Expr arg1 = Var("arg1");
+  Expr arg2 = Var("arg2");
+  args.emplace_back(arg0);
+  args.emplace_back(arg1);
+  bool case0 = manager.CheckArgExist(arg2, args);
+  EXPECT_EQ(case0, false);
+  bool case1 = manager.CheckArgExist(arg0, args);
+  EXPECT_EQ(case1, true);
+}
+
+TEST_F(TestSolverPassManager, TEST_GET_L0_ARGS)
+{
+  ModelInfo modelInfo = CreateModelInfo();
+  ArgsManager args_manager(modelInfo);
+  att::SolverPassManager manager(args_manager, 0);
+  args_manager.Process(false);
+  auto l0_args = manager.GetL0Args(args_manager);
+  EXPECT_EQ(l0_args.size(), 2);
+}
+
+TEST_F(TestSolverPassManager, TEST_IS_NEED_SOLVER)
+{
+  ModelInfo modelInfo = CreateModelInfo();
+  ArgsManager args_manager(modelInfo);
+  std::vector<ArgsManager> args_managers;
+  args_managers.emplace_back(args_manager);
+  att::SolverPassManager manager(args_manager, 0);
+  args_manager.Process(false);
+  bool is_need = manager.IsNeedSolver(args_managers, SolverType::L0_TILE);
+  EXPECT_EQ(is_need, true);
+}
+
+TEST_F(TestSolverPassManager, case0)
+{
+  ModelInfo modelInfo = CreateModelInfo();
+  ArgsManager args_manager(modelInfo);
+  att::SolverPassManager manager(args_manager, 0);
+  std::vector<att::ArgsManager> args_managers;
+  args_managers.emplace_back(args_manager);
+  auto res = manager.GenPass();
+  std::string base_class = manager.GenCommonBaseClasses(args_managers);
+  EXPECT_NE(base_class, "");
+  std::string impl_code = res.first;
+  std::string invoke_code = res.second;
+  EXPECT_NE(impl_code, "");
+  EXPECT_NE(invoke_code, "");
+}
