@@ -615,6 +615,16 @@ ge::graphStatus ModelConverter::CreateModelDesc(const ge::GeRootModelPtr &root_m
   GE_ASSERT_SUCCESS(ge::ModelUtils::GetSpaceRegistries(root_model, space_registries));
   model_desc_holder_.SetSpaceRegistries(space_registries);
   model_desc_holder_.SetFileConstantWeightDir(root_model->GetFileConstantWeightDir());
+  // 模型编译后序列化时，root_model可能没有GeModel,编译期造了一个空的GeModel给到了root_model，因此此处遍历一把去取模型上的属性(与子图无关属性）
+  for (const auto &ge_model : root_model->GetSubgraphInstanceNameToModel()) {
+    std::vector<std::string> out_node_name;
+    if (ge::AttrUtils::GetListStr(ge_model.second, ge::ATTR_MODEL_OUT_NODES_NAME, out_node_name)) {
+      GELOGD("Get model out node names success, size = %zu", out_node_name.size());
+      model_desc_holder_.SetOutputNodeName(out_node_name);
+      // 从ge_model里面找到了就返回
+      break;
+    }
+  }
   return ge::SUCCESS;
 }
 }  // namespace gert

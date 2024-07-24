@@ -321,7 +321,7 @@ class VarManager {
   Status MallocVarMemory(const uint64_t memory_size = kMemoryVarManagerMallocSize,
                          const uint32_t device_id = kDefaultDeviceId);
 
-  Status InitExpandableMemoryAllocator(ExpandableMemoryAllocator *const var_memory_allocator);
+  Status InitExpandableMemoryAllocator(ExpandableMemoryAllocatorPtr var_memory_allocator);
 
   Status FreeVarMemory();
 
@@ -495,7 +495,7 @@ class VarManager {
   std::map<rtMemType_t, std::shared_ptr<MemResource>> mem_resource_map_;
   mutable std::recursive_mutex mutex_;
   MemoryManager *mem_manager_{nullptr};
-  ExpandableMemoryAllocator *var_memory_allocator_{nullptr};
+  ExpandableMemoryAllocatorPtr var_memory_allocator_{nullptr};
   std::map<std::string, GraphVarMemStatistic> graph_var_mem_statistic_;
 };
 

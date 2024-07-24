@@ -22,6 +22,8 @@
 #include "graph/manager/graph_var_manager.h"
 #include "graph/manager/graph_external_weight_manager.h"
 #include "graph/manager/host_mem_manager.h"
+#include "graph/manager/active_memory_allocator.h"
+#include "graph/ge_context.h"
 #include "single_op/single_op_manager.h"
 #include "common/plugin/plugin_manager.h"
 #include "graph/opsproto_manager.h"
@@ -683,12 +685,18 @@ Status GeExecutor::UnloadModel(const uint32_t model_id) {
     const uint64_t session_id = hybrid_davinci_model->GetSessionId();
     VarManagerPool::Instance().RemoveVarManager(session_id);
     ExternalWeightManagerPool::Instance().RemoveManager(session_id);
+    SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().RemoveAllocator(session_id,
+                                                                                     GetContext().DeviceId());
+    SessionMemAllocator<ActiveMemoryAllocator>::Instance().RemoveAllocator(session_id, GetContext().DeviceId());
   } else {
     const auto davinci_model = ModelManager::GetInstance().GetModel(model_id);
     if (davinci_model != nullptr) {
       const uint64_t session_id = davinci_model->GetSessionId();
       VarManagerPool::Instance().RemoveVarManager(session_id);
       ExternalWeightManagerPool::Instance().RemoveManager(session_id);
+      SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().RemoveAllocator(session_id,
+                                                                                       GetContext().DeviceId());
+      SessionMemAllocator<ActiveMemoryAllocator>::Instance().RemoveAllocator(session_id, GetContext().DeviceId());
     }
   }
   ret = GraphLoader::UnloadModel(model_id);

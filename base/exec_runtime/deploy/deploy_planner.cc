@@ -9,6 +9,8 @@
 
 #include "exec_runtime/deploy/deploy_planner.h"
 #include <algorithm>
+#include <exception>
+#include "nlohmann/json.hpp"
 #include "common/model/endpoint.h"
 #include "graph/ge_context.h"
 #include "framework/common/types.h"
@@ -454,17 +456,36 @@ Status DeployPlannerBase::AssignEnqueueQueues() {
   return SUCCESS;
 }
 
+Status DeployPlannerBase::GetInvokedModelFusionInputs(const PneModelPtr model,
+                                                      std::map<std::string, std::string> &fusion_inputs) {
+  std::string invoked_model_fusion_inputs_str;
+  if (model != nullptr && model->GetRootGraph() != nullptr) {
+    (void) AttrUtils::GetStr(model->GetRootGraph(), kAttrNameInvokedModelFusionInputs, invoked_model_fusion_inputs_str);
+  }
+  if (invoked_model_fusion_inputs_str.empty()) {
+    return SUCCESS;
+  }
+
+  nlohmann::json js;
+  try {
+    js = nlohmann::json::parse(invoked_model_fusion_inputs_str);
+    for (const auto &item : js.items()) {
+      fusion_inputs[item.key()] = item.value().get<std::string>();
+    }
+  } catch (const nlohmann::json::exception &e) {
+    GELOGE(FAILED, "Invalid json format of invoked model fusion inputs, exception:%s", e.what());
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
 Status DeployPlannerBase::ResolveInvokedFusion() {
   for (const auto &it : model_relation_.submodel_endpoint_infos) {
     const auto &model_instance_name = it.first;
     auto &submodel_info = MutableSubmodelInfo(model_instance_name);
     std::map<std::string, std::string> invoked_model_fusion_inputs;
-    if (submodel_info.model != nullptr && submodel_info.model->GetRootGraph() != nullptr) {
-      auto graph = submodel_info.model->GetRootGraph();
-      invoked_model_fusion_inputs =
-        graph->TryGetExtAttr<std::map<std::string, std::string>>(kAttrNameInvokedModelFusionInputs, {});
-    }
-
+    GE_CHK_STATUS_RET(GetInvokedModelFusionInputs(submodel_info.model, invoked_model_fusion_inputs),
+                      "Failed to get invoked model fusion inputs");
     if (invoked_model_fusion_inputs.empty()) {
       GELOGI("Model[%s] is no need fusion invoked inputs without attr[%s].",
              model_instance_name.c_str(), kAttrNameInvokedModelFusionInputs);

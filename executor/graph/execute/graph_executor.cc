@@ -243,12 +243,10 @@ Status GraphExecutor::ExecuteGraphAsync(const GraphId graph_id, const GeRootMode
   return SUCCESS;
 }
 
-Status GraphExecutor::ExecuteGraphWithStream(const GraphId graph_id,
-                                             rtStream_t const stream,
+Status GraphExecutor::ExecuteGraphWithStream(rtStream_t const stream,
                                              const GeRootModelPtr &ge_root_model,
                                              const std::vector<gert::Tensor> &input_tensor,
                                              std::vector<gert::Tensor> &output_tensor) const {
-  GELOGI("[GraphExecutor] Start to execute graph with stream, graph id = %u, stream = %p.", graph_id, stream);
   GE_CHECK_NOTNULL(ge_root_model);
   const auto model_id = ge_root_model->GetModelId();
   const auto ret =
@@ -257,16 +255,13 @@ Status GraphExecutor::ExecuteGraphWithStream(const GraphId graph_id,
     return ret;
   }
 
-  GELOGI("[GraphExecutor] Async execute graph with stream success graph id = %u, stream = %p.", graph_id, stream);
   return SUCCESS;
 }
 
-Status GraphExecutor::ExecuteGraphWithStream(const GraphId graph_id,
-                                             rtStream_t const stream,
+Status GraphExecutor::ExecuteGraphWithStream(rtStream_t const stream,
                                              const GeRootModelPtr &ge_root_model,
                                              const std::vector<GeTensor> &input_tensor,
                                              std::vector<GeTensor> &output_tensor) const {
-  GELOGI("[GraphExecutor] Start to execute graph with stream, graph id = %u, stream = %p.", graph_id, stream);
   GE_CHECK_NOTNULL(ge_root_model);
   const auto model_id = ge_root_model->GetModelId();
   const auto ret =
@@ -275,7 +270,6 @@ Status GraphExecutor::ExecuteGraphWithStream(const GraphId graph_id,
     return ret;
   }
 
-  GELOGI("[GraphExecutor] Async execute graph with stream success graph id = %u, stream = %p.", graph_id, stream);
   return SUCCESS;
 }
 

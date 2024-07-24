@@ -13,6 +13,7 @@
 import json
 import os
 from typing import Dict
+from llm_datadist.configs import LLMRole
 from llm_datadist.utils import log
 from llm_datadist.utils.utils import check_isinstance
 from llm_datadist.status import raise_if_false
@@ -142,14 +143,14 @@ class EngineConfig:
         return json.dumps(numa_config)
 
     @staticmethod
-    def gen_cluster_info_if_not_exist(cluster_id: int, is_prompt: bool, engine_options: Dict[str, str]) -> None:
+    def gen_cluster_info_if_not_exist(cluster_id: int, role: LLMRole, engine_options: Dict[str, str]) -> None:
         if 'llm.ClusterInfo' in engine_options:
             return
         cluster_info = {
             'cluster_id': cluster_id,
             'logic_device_id': ['0:0:0:0']
         }
-        if is_prompt:
+        if role == LLMRole.PROMPT:
             raise_if_false('llm.listenIpInfo' in engine_options,
                            'neither llm.ClusterInfo nor llm.listenIp was specified')
             listen_ip_info = engine_options['llm.listenIpInfo']
@@ -171,7 +172,7 @@ class EngineConfig:
             raise_if_false(device_id.isdigit(), f'ge.exec.deviceId is invalid, value = "{device_id}"')
             deploy_res_path = engine_options.get('llm.deployResPath', None)
             numa_config_str = EngineConfig.gen_numa_config(int(device_id), deploy_res_path)
-            numa_config_path = f'stub_numa_config_{device_id}.json'
+            numa_config_path = os.path.realpath(f'stub_numa_config_{role.name.lower()}_{device_id}.json')
             with open(numa_config_path, 'w') as f:
                 f.write(numa_config_str)
             os.environ['RESOURCE_CONFIG_PATH'] = numa_config_path

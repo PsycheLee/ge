@@ -808,6 +808,7 @@ void VarManager::Destory() {
   device_id_ = kDefaultDeviceId;
   session_id_ = 0U;
   mem_resource_map_.clear();
+  var_memory_allocator_ = nullptr;
   LogGraphVarMemInfo();
 }
 
@@ -1278,10 +1279,10 @@ void VarManager::SetMemManager(MemoryManager *const mem_manager) {
   mem_manager_ = mem_manager;
 }
 
-Status VarManager::InitExpandableMemoryAllocator(ExpandableMemoryAllocator *const var_memory_allocator) {
+Status VarManager::InitExpandableMemoryAllocator(ExpandableMemoryAllocatorPtr var_memory_allocator) {
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (var_memory_allocator_ == nullptr) {
-    var_memory_allocator_ = var_memory_allocator;
+    var_memory_allocator_ = std::move(var_memory_allocator);
   }
   return SUCCESS;
 }

@@ -744,7 +744,7 @@ Status Session::RunGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, s
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Run graph failed, session_id:%lu.", sessionId_);
 
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
-  GELOGT(TRACE_INIT, "Session RunGraph start, session_id: %lu, graph_id: %u, input size %zu, output size %zu",
+  GELOGI("Session RunGraph start, session_id: %lu, graph_id: %u, input size %zu, output size %zu",
          sessionId_, graph_id, inputs.size(), outputs.size());
 
   ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(sessionId_, static_cast<uint64_t>(graph_id));
@@ -778,7 +778,7 @@ Status Session::RunGraph(uint32_t graph_id, const ContinuousTensorList &inputs, 
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Run graph failed, session_id:%lu.", sessionId_);
 
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
-  GELOGT(TRACE_INIT, "Session RunGraph start, session_id: %lu, graph_id: %u, output size %zu",
+  GELOGI("Session RunGraph start, session_id: %lu, graph_id: %u, output size %zu",
          sessionId_, graph_id, outputs.size());
 
   ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(sessionId_, static_cast<uint64_t>(graph_id));
@@ -812,9 +812,6 @@ Status Session::RunGraphWithStreamAsync(uint32_t graph_id, void *stream, const s
                          sessionId_);
 
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
-  GELOGI("Session run graph with stream async, session_id: %lu, graph_id: %u, input size %zu,"
-         " output size %zu",
-         sessionId_, graph_id, inputs.size(), outputs.size());
   ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(sessionId_, static_cast<uint64_t>(graph_id));
 
   const Status ret = inner_session->RunGraphWithStreamAsync(graph_id, stream, inputs, outputs);
@@ -835,21 +832,16 @@ Status Session::ExecuteGraphWithStreamAsync(uint32_t graph_id, void *stream, con
   }
 
   const SessionPtr inner_session = g_session_manager->GetSession(sessionId_);
-  GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Run graph with stream async failed, session_id:%lu.",
+  GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Execute graph with stream async failed, session_id:%lu.",
                          sessionId_);
 
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
-  GELOGI("Session execute graph with stream async, session_id: %lu, graph_id: %u, input size %zu,"
-         " output size %zu",
-         sessionId_, graph_id, inputs.size(), outputs.size());
   ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(sessionId_, static_cast<uint64_t>(graph_id));
 
   const Status ret = inner_session->ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED,
                          "Execute graph with stream async failed, error code:%u, session_id:%lu, graph_id:%u, stream:%p.",
                          ret, sessionId_, graph_id, stream);
-
-  GELOGI("Session execute graph with stream async finished.");
   return SUCCESS;
 }
 
@@ -865,7 +857,7 @@ Status Session::RunGraphDistribute(uint32_t graph_id, const std::map<int32_t, st
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
 
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
-  GELOGT(TRACE_INIT, "Session RunGraphDistribute start, session_id: %lu, graph_id: %u, input size %zu, output size %zu",
+  GELOGI("Session RunGraphDistribute start, session_id: %lu, graph_id: %u, input size %zu, output size %zu",
          sessionId_, graph_id, device_to_inputs.size(), device_to_outputs.size());
 
   ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(sessionId_, static_cast<uint64_t>(graph_id));
@@ -1006,7 +998,7 @@ Status Session::RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tensor> &
 
   GRAPH_PROFILING_REG(gert::GeProfInfoType::kRunGraphAsync);
   ErrorManager::GetInstance().SetStage(error_message::kModelExecute, error_message::kModelExecute);
-  GELOGT(TRACE_INIT, "start to run graph async, session_id: %lu, graph_id: %u, input size %zu",
+  GELOGI("start to run graph async, session_id: %lu, graph_id: %u, input size %zu",
          sessionId_, graph_id, inputs.size());
   ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(sessionId_, static_cast<uint64_t>(graph_id));
 
@@ -1036,7 +1028,7 @@ Status Session::RunGraphAsync(uint32_t graph_id, const ContinuousTensorList &inp
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Run graph async failed, session_id:%lu.", sessionId_);
 
   ErrorManager::GetInstance().SetStage(error_message::kModelExecute, error_message::kModelExecute);
-  GELOGT(TRACE_INIT, "start to run graph async, session_id: %lu, graph_id: %u", sessionId_, graph_id);
+  GELOGI("start to run graph async, graph_id: %u", graph_id);
   ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(sessionId_, static_cast<uint64_t>(graph_id));
 
   GELOGI("The callback function will not be checked. Please ensure that the implementation of the function is trusted,"
@@ -1063,7 +1055,7 @@ Status Session::GetVariables(const std::vector<std::string> &var_names, std::vec
     return FAILED;
   }
 
-  GELOGT(TRACE_RUNNING, "Get Variables");
+  GELOGI("Get Variables");
   const Status ret = g_session_manager->GetVariables(sessionId_, var_names, var_values);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Get][Variables]Failed, error code:%u, session_id:%lu.", ret, sessionId_);
@@ -1082,7 +1074,7 @@ Status Session::GetVariables(const std::vector<AscendString> &var_names, std::ve
     return FAILED;
   }
 
-  GELOGT(TRACE_RUNNING, "Get Variables");
+  GELOGI("Get Variables");
   std::vector<std::string> str_var_names;
   for (auto &var_name : var_names) {
     if (var_name.GetString() == nullptr) {
@@ -1144,7 +1136,7 @@ Status Session::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t>
 
   ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(sessionId_, static_cast<uint64_t>(graph_id));
 
-  GELOGT(TRACE_RUNNING, "Feed data flow graph, graph_id: %u, timeout: %d ms", graph_id, timeout);
+  GELOGI("Feed data flow graph, graph_id: %u, timeout: %d ms", graph_id, timeout);
   const Status ret = inner_session->FeedDataFlowGraph(graph_id, indexes, inputs, info, timeout);
   if (ret != SUCCESS && ret != ACL_ERROR_GE_REDEPLOYING && ret != ACL_ERROR_GE_SUBHEALTHY) {
     GELOGE(ret, "[Feed][Data]Failed, error code:%u, session_id:%lu, graph_id:%u.", ret, sessionId_, graph_id);
@@ -1197,7 +1189,7 @@ Status Session::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t
 
   ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(sessionId_, static_cast<uint64_t>(graph_id));
 
-  GELOGT(TRACE_RUNNING, "Fetch data flow graph, graph_id: %u, timeout: %d ms", graph_id, timeout);
+  GELOGI("Fetch data flow graph, graph_id: %u, timeout: %d ms", graph_id, timeout);
   Status ret = inner_session->FetchDataFlowGraph(graph_id, indexes, outputs, info, timeout);
   const bool need_convert_error_code = ((ret == RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY)) && timeout != 0);
   ret = need_convert_error_code ? ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT : ret;

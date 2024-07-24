@@ -46,17 +46,15 @@ class GraphExecutor {
 
   Status ExecuteGraphAsync(const GeRootModelPtr &ge_root_model, const std::shared_ptr<RunArgs> &args);
 
-  Status ExecuteGraphWithStream(const GraphId graph_id,
-                                rtStream_t const stream,
+  Status ExecuteGraphWithStream(rtStream_t const stream,
                                 const GeRootModelPtr &ge_root_model,
                                 const std::vector<GeTensor> &input_tensor,
                                 std::vector<GeTensor> &output_tensor) const;
   
-  Status ExecuteGraphWithStream(const GraphId graph_id,
-                                            rtStream_t const stream,
-                                            const GeRootModelPtr &ge_root_model,
-                                            const std::vector<gert::Tensor> &input_tensor,
-                                            std::vector<gert::Tensor> &output_tensor) const;
+  Status ExecuteGraphWithStream(rtStream_t const stream,
+                                const GeRootModelPtr &ge_root_model,
+                                const std::vector<gert::Tensor> &input_tensor,
+                                std::vector<gert::Tensor> &output_tensor) const;
 
   static Status SetDynamicSize(const uint32_t model_id, const std::vector<uint64_t> &batch_num,
                                const int32_t dynamic_type);

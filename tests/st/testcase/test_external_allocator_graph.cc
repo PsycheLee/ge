@@ -433,6 +433,7 @@ TEST_F(ExternalAllocatorGraphTest, dynamic_multi_batch_run_and_execute_success) 
   EXPECT_EQ(SUCCESS, session.RegisterExternalAllocator(stream, external_allocator));
 
   runtime_stub.Clear();
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, stream, inputs, outputs));
   EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocCnt(), 0);
   EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocAdviseCnt(), 0);
@@ -447,6 +448,7 @@ TEST_F(ExternalAllocatorGraphTest, dynamic_multi_batch_run_and_execute_success) 
 
   EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, stream, gert_inputs, gert_outputs));
   EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocAdviseCnt(), 0);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
   EXPECT_EQ(SUCCESS, session.RemoveGraph(graph_id));
   EXPECT_EQ(SUCCESS, session.UnregisterExternalAllocator(stream));
   MemManager::Instance().Finalize();

@@ -4794,6 +4794,7 @@ ge::ComputeGraphPtr ShareGraph::BuildWithKnownSubgraphWithRefNode() {
   auto netoutput = OP_CFG("NetOutput").TensorDesc(FORMAT_NCHW, DT_FLOAT, shape).InCnt(3).OutCnt(3).Build("netoutput");
   netoutput->SetSrcName({ge::PARTITIONEDCALL, ge::PARTITIONEDCALL, ge::PARTITIONEDCALL});
   netoutput->SetSrcIndex({0});
+  netoutput->SetSrcIndex({0, 1, 2});
 
   DEF_GRAPH(g1) {
     CHAIN(NODE(data_a)->NODE(known_subgraph)->NODE(netoutput));
@@ -4903,6 +4904,7 @@ ge::ComputeGraphPtr ShareGraph::BuildWithMulitKnownSubgraphs() {
   auto netoutput = OP_CFG("NetOutput").TensorDesc(FORMAT_NCHW, DT_FLOAT, shape).InCnt(3).OutCnt(3).Build("netoutput");
   netoutput->SetSrcName({ge::PARTITIONEDCALL, ge::PARTITIONEDCALL, ge::PARTITIONEDCALL});
   netoutput->SetSrcIndex({0});
+  netoutput->SetSrcIndex({0, 1, 2});
 
   DEF_GRAPH(g1) {
     CHAIN(NODE(data_a)->NODE(known_subgraph)->NODE(known_subgraph2)->NODE(netoutput));

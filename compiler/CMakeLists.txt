@@ -199,7 +199,6 @@ set(COMPILER_SRC_LIST
     "graph/passes/control_flow_and_stream/attach_stream_label_pass.cc"
     "graph/passes/feature/attached_resource_pass.cc"
     "graph/passes/base_pass.cc"
-    "graph/passes/shape_optimize/bitcast_pass.cc"
     "graph/passes/feature/buffer_pool_memory_pass.cc"
     "graph/passes/format_optimize/cast_remove_pass.cc"
     "graph/passes/standard_optimize/common_subexpression_elimination_pass.cc"

@@ -299,31 +299,25 @@ ge::graphStatus ExeGraphSerializer::SerializeModelDesc(bg::BufferPool &model_des
     } else if (op_type == ge::NETOUTPUT) {
       const std::vector<std::string> &src_name = op_desc->GetSrcName();
       const std::vector<int64_t> &src_index = op_desc->GetSrcIndex();
-      for (const auto in_data_anchor : node->GetAllInDataAnchorsPtr()) {
-        const auto &peer_out_anchor = in_data_anchor->GetPeerOutAnchor();
-        if (peer_out_anchor == nullptr) {
-          continue;
-        }
-        const auto in_node = peer_out_anchor->GetOwnerNodeBarePtr();
-        GE_CHECK_NOTNULL(in_node);
-        const auto &input_desc = op_desc->GetInputDesc(static_cast<uint32_t>(in_data_anchor->GetIdx()));
-        std::string tensor_name;
-        const bool has_tensor_name =
-            ge::AttrUtils::GetStr(input_desc, ge::ATTR_NAME_ORIGIN_OUTPUT_TENSOR_NAME, tensor_name);
+      const auto &out_size = op_desc->GetInputsSize();
+      const auto &out_node_names = model_desc_holder_->GetOutputNodeName();
+      GELOGD("Get output name success, size = %zu", out_node_names.size());
+      for (size_t index = 0U; index < out_size; ++index) {
         std::string output_name;
-        if (has_tensor_name && (!tensor_name.empty())) {
-          output_name = in_node->GetName() + ":" + std::to_string(peer_out_anchor->GetIdx()) + ":" + tensor_name;
+        if (out_size == out_node_names.size()) {
+          const bool contains_colon = out_node_names[static_cast<size_t>(index)].find(":") != std::string::npos;
+          output_name = contains_colon ? out_node_names[static_cast<size_t>(index)]
+                                       : out_node_names[static_cast<size_t>(index)] + ":" +
+                                             std::to_string(src_index[static_cast<size_t>(index)]);
         } else {
-          auto index = in_data_anchor->GetIdx();
-          GE_ASSERT(static_cast<size_t>(index) < src_name.size());
-          GE_ASSERT(static_cast<size_t>(index) < src_index.size());
+          GE_ASSERT(index < src_name.size());
+          GE_ASSERT(index < src_index.size());
           output_name = std::string("output_") + std::to_string(index) + "_" + src_name[static_cast<size_t>(index)] +
                         "_" + std::to_string(src_index[static_cast<size_t>(index)]);
         }
-        GELOGD("Serialize model output, index = %d, in_node name = %s, output name = %s", in_data_anchor->GetIdx(),
-               in_node->GetNamePtr(), output_name.c_str());
+        GELOGD("Serialize model output, index = %d, output name = %s", index, output_name.c_str());
         output_names.push_back(output_name);
-        output_descs.emplace_back(input_desc);
+        output_descs.emplace_back(op_desc->GetInputDesc(index));
       }
     }
   }

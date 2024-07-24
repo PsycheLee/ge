@@ -492,6 +492,7 @@ class GraphManager : public ProcessNodeEngineImpl {
   std::map<GraphId, uint32_t> graph_count_;
   std::mutex graph_count_mutex_;
   FlowModelBuilder flow_model_builder_;
+  uint8_t logLevel_ = DLOG_DEBUG;
 };
 
 Status MallocConstMemory(const GraphId &graph_id, const GraphNodePtr &graph_node,

@@ -1493,7 +1493,7 @@ class DavinciModel {
 
   // dynamic sched info
   uint32_t model_uuid_ = 0U;
-  uint8_t logLevel_ = DLOG_ERROR;
+  uint8_t logLevel_ = DLOG_DEBUG;
   QueueAttrs status_output_queue_;
   bool need_report_status_ = false;
 
