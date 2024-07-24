@@ -30,7 +30,6 @@ class IncrementalModelParser {
   Status ParseAndDeserialize(uint64_t offset, const void *model_buffer, uint64_t buffer_size);
   Status GetModel(GeRootModelPtr &model) const;
   Status ParseModel(const std::string &model_path);
-  bool IsPartitionTableNumValid(uint32_t partition_num, uint32_t increase_partition_num) const;
  private:
   enum class ParsePartitionType {
     kModelDef,

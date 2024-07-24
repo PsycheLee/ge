@@ -19,6 +19,7 @@
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/ge_types.h"
 #include "framework/common/types.h"
+#include "framework/runtime/rt_session.h"
 #include "graph/tensor.h"
 #include "graph/ge_tensor.h"
 #include "framework/common/ge_model_inout_types.h"
@@ -39,6 +40,14 @@ struct RunModelData {
   uint64_t dynamic_image_height = 0UL;   // Dynamic image size scene, set image height, not supported by default:0
   uint64_t dynamic_image_width = 0UL;    // Dynamic image size scene, set image width, not supported by default:0
   std::vector<uint64_t> dynamic_dims;  // Dynamic dims scene, set dynamic dims, not supported by default:empty
+};
+
+struct ModelLoadArg {
+  void *dev_ptr;
+  size_t mem_size;
+  void *weight_ptr;
+  size_t weight_size;
+  gert::RtSession *rt_session = nullptr;
 };
 
 class GE_FUNC_VISIBILITY GeExecutor {
@@ -212,6 +221,8 @@ class GE_FUNC_VISIBILITY GeExecutor {
   ///
   Status LoadModelFromData(uint32_t &model_id, const ModelData &model_data, void *const dev_ptr,
                            const size_t mem_size, void *const weight_ptr, const size_t weight_size);
+
+  Status LoadModelFromDataWithArgs(uint32_t &model_id, const ModelData &model_data, const ModelLoadArg &load_arg);
 
   ///
   /// @ingroup ge

@@ -18,7 +18,6 @@
 namespace ge {
 namespace {
 constexpr uint64_t kBlockSize = 1024U * 1024U * 10U;
-constexpr uint32_t kMaxIncreasePartitionNum = 2U;
 }
 
 IncrementalModelParser::IncrementalModelParser(uint64_t model_size) : model_size_(model_size) {}
@@ -238,19 +237,6 @@ Status IncrementalModelParser::ResetParseState() {
   return SUCCESS;
 }
 
-bool IncrementalModelParser::IsPartitionTableNumValid(uint32_t partition_num,
-                                                      uint32_t increase_partition_num) const {
-  const uint32_t optional_num = 2U;
-  if ((partition_num != (PARTITION_SIZE + increase_partition_num)) &&
-      (partition_num != (PARTITION_SIZE - 1U + increase_partition_num)) &&
-      (partition_num != (PARTITION_SIZE - optional_num + increase_partition_num)) &&
-      (partition_num != (1U + increase_partition_num))) {
-      GELOGW("Invalid partition_table->num:%u", partition_num);
-      return false;
-  }
-  return true;
-}
-
 Status IncrementalModelParser::ParsePartitionTableNum() {
   size_t table_size = 0U;
   uint64_t partition_size = 0UL;
@@ -274,14 +260,7 @@ Status IncrementalModelParser::ParsePartitionTableNum() {
   partition.type = ParsePartitionType::kPartitionTable;
   partition_descs_.emplace_back(partition);
 
-  bool is_partition_num_valid = false;
-  for (uint32_t i = 0U; i <= kMaxIncreasePartitionNum; ++i) {
-    if (IsPartitionTableNumValid(num_partitions_, i)) {
-      is_partition_num_valid = true;
-      break;
-    }
-  }
-  if (!is_partition_num_valid) {
+  if (!OmFileLoadHelper::CheckPartitionTableNum(num_partitions_)) {
     GELOGE(PARAM_INVALID, "Invalid partition_table->num:%u", num_partitions_);
     return PARAM_INVALID;
   }

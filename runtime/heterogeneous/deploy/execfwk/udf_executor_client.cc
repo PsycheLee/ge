@@ -151,13 +151,14 @@ Status UdfExecutorClient::SyncVarManager(deployer::ExecutorRequest_SyncVarManage
 Status UdfExecutorClient::DistributeModel(
     const deployer::ExecutorRequest_BatchLoadModelMessage &load_model_desc,
     std::vector<deployer::ExecutorRequest_BatchLoadModelMessage> &load_model_descs) {
+  load_model_descs.reserve(load_model_desc.models_size());
   for (int32_t i = 0; i < load_model_desc.models_size(); ++i) {
     deployer::ExecutorRequest_BatchLoadModelMessage load_model_desc_buff;
     load_model_desc_buff.set_root_model_id(load_model_desc.root_model_id());
     auto model_desc = load_model_desc_buff.add_models();
     GE_CHECK_NOTNULL(model_desc);
     *model_desc = load_model_desc.models(i);
-    load_model_descs.emplace_back(load_model_desc_buff);
+    load_model_descs.emplace_back(std::move(load_model_desc_buff));
   }
   return SUCCESS;
 }
@@ -171,6 +172,7 @@ Status UdfExecutorClient::StartUdfProcess(
                                    kMaxThreadNum : load_model_descs.size();
   ThreadPool thread_pool(final_thread_num);
   std::vector<std::future<Status>> process_futures;
+  process_futures.reserve(load_model_descs.size());
   for (size_t i = 0UL; i < load_model_descs.size(); ++i) {
     const auto &load_model_desc = load_model_descs[i];
     const auto &msg_file_path = msg_file_paths[i];
@@ -292,7 +294,7 @@ Status UdfExecutorClient::LoadModel(deployer::ExecutorRequest_BatchLoadModelMess
   std::vector<deployer::ExecutorRequest_BatchLoadModelMessage> load_model_descs;
   std::vector<std::string> msg_file_paths;
   GE_CHK_STATUS_RET(DistributeAndSerializeModelDescs(load_model_desc, load_model_descs, msg_file_paths),
-                    "Distibute and seialize model desc failed.");
+                    "Distribute and serialize model desc failed.");
   GE_TIMESTAMP_START(StartUdfProcess);
   GE_CHK_STATUS_RET(StartUdfProcess(load_model_descs, msg_file_paths),
                     "Pre process udf model and startup udf procedure failed.");
@@ -306,8 +308,9 @@ Status UdfExecutorClient::DistributeAndSerializeModelDescs(
     std::vector<deployer::ExecutorRequest_BatchLoadModelMessage> &load_model_descs,
     std::vector<std::string> &msg_file_paths) {
   GE_CHK_BOOL_RET_STATUS((load_model_desc.models_size() > 0), FAILED, "No model in BatchLoadModelMessage.");
-  GE_CHK_STATUS_RET(DistributeModel(load_model_desc, load_model_descs), "Faild to distribute model.");
+  GE_CHK_STATUS_RET(DistributeModel(load_model_desc, load_model_descs), "Failed to distribute model.");
   const auto &context = GetContext();
+  msg_file_paths.reserve(load_model_descs.size());
   for (const auto &model_desc : load_model_descs) {
     GE_CHK_BOOL_RET_STATUS((model_desc.models_size() != 0), FAILED, "No model in BatchLoadModelMessage.");
     if (load_model_desc.models(0).saved_model_file_path().empty()) {
