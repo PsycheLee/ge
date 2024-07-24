@@ -14,26 +14,30 @@
  * limitations under the License.
  */
 
-#ifndef ATT_CODE_PRINTER_H_
-#define ATT_CODE_PRINTER_H_
-
-#include <fstream>
-#include <string>
 
 namespace att {
-class CodePrinter {
- public:
-  CodePrinter(const std::string &file_path) {
-    outfile_.open(file_path.c_str(), std::ios::out);
-  }
-  ~CodePrinter() {
-    outfile_.close();
-  }
-  void Print(const std::string &code) {
-    outfile_ << code << "\n";
-  }
- private:
-  std::ofstream outfile_;
-};
-} // namespace att
-#endif
+  class CodePrinter {
+  public:
+    std::string OutputFilePath;
+    explicit CodePrinter(std::string FilePath){
+      OutputFilePath = FilePath;
+    }
+    void AddInclude(const std::string& IncludeName);
+    void AddNamespaceBegin(const std::string& Namespacename);
+    void AddNamespaceEnd(const std::string& NamespaceName);
+    void AddClassBegin(const std::string& Classname);
+    void AddClassEnd();
+    void AddSubClassBegin(const std::string& SubClassName, const std::string& Permission, const std::string& ParentClassName);
+    void AddSubClassEnd();
+    void AddStructBegin(const std::string& StructName);
+    void AddStructEnd();
+    void AddFuncBegin(const std::string& ReturnType, const std::string& FuncName, const std::string& ParaName);
+    void AddFuncEnd();
+    void EnterAddLine(const std::string& InputString);
+    void AddLine(const std::string& InputString);
+    void AddLineEnter(const std::string& InputString);
+    void EnterAddLineEnter(const std::string& InputString);
+    void AppendFile(const std::string& InputFilePath);
+    void CoverFile(const std::string& InputFilePath);
+  };
+} //namespace att
