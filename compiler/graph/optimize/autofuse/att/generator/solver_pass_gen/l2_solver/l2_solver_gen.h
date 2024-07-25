@@ -34,7 +34,7 @@
 namespace att {
 class L2TileSolverGen : public SolverGen {
 public:
-  L2TileSolverGen(std::string tiling_case_id) : SolverGen(tiling_case_id) {}
+  explicit L2TileSolverGen(std::string tiling_case_id) : SolverGen(tiling_case_id) {}
   ~L2TileSolverGen() = default;
   std::string GenSolverImpl() override;
   std::string GenSolverInvoke() override;
@@ -51,8 +51,8 @@ public:
 
 private:
   Expr GetRelateL0Arg(const Expr &l2_arg);
-  bool IsRepeatArgs(const Expr &arg);
-  bool IsClashPossible();
+  const bool IsRepeatArgs(const Expr &arg);
+  const bool IsClashPossible();
   std::vector<Expr> l0_args_;
   std::vector<Expr> l2_args_;
   std::vector<Expr> input_args_;
