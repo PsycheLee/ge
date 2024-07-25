@@ -15,12 +15,12 @@
  */
 #ifndef ATT_GENERAL_SOLVER_GEN_H_
 #define ATT_GENERAL_SOLVER_GEN_H_
-#include "generator/solver_pass_gen/solver_gen.h"
-#include "base/base_types.h"
-#include "util/base_types_printer.h"
-#include "base/base_expr.h"
 #include <map>
 #include <vector>
+#include "base/base_expr.h"
+#include "base/base_types.h"
+#include "util/base_types_printer.h"
+#include "generator/solver_pass_gen/solver_gen.h"
 
 namespace att {
 enum class FuncType {
@@ -31,7 +31,7 @@ enum class FuncType {
 
 class GeneralSolverGen : public SolverGen {
 public:
-  GeneralSolverGen(std::string tiling_caseId) : SolverGen(tiling_caseId) {}
+  explicit GeneralSolverGen(std::string tiling_caseId) : SolverGen(tiling_caseId) {}
   ~GeneralSolverGen() = default;
   std::string GenSolverImpl() override;
   std::string GenSolverInvoke() override;

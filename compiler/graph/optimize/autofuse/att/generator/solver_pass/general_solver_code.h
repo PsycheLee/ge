@@ -20,7 +20,7 @@ namespace att {
 static std::string GetGeneralSolver() {
   std::string general_solver = "";
   general_solver += "#include <iostream>\n";
-  general_solver += "#include <stdint.h>\n";
+  general_solver += "#include <cstdint>\n";
   general_solver += "\n";
   general_solver += "enum class Locality\n";
   general_solver += "{\n";
@@ -134,7 +134,7 @@ static std::string GetGeneralSolver() {
   general_solver += "    }\n";
   general_solver += "    void GetVarInfo(double &obj, double &cons) const;\n";
   general_solver += "    void GetVars(uint32_t *vars);\n";
-  general_solver += "    bool SetVarVal(int var_num, double obj, double cons, "
+  general_solver += "    bool SetVarVal(int32_t var_num, double obj, double cons, "
                     "uint32_t *varval);\n";
   general_solver += "\n";
   general_solver += "private:\n";

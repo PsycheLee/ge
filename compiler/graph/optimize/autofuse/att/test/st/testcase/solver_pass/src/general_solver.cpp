@@ -1,5 +1,5 @@
 #include <iostream>
-#include <stdint.h>
+#include <cstdint>
 
 enum class Locality
 {
@@ -36,12 +36,12 @@ enum class UpdateDirection
 
 struct UpdateInfo
 {
-    int idx{0};
+    int32_t idx{0};
     uint32_t thres{0};
     UpdateDirection update_direction{UpdateDirection::NONE};
     double init_obj{0};
     double init_cons{0};
-    UpdateInfo(int idx, uint32_t thres, UpdateDirection direction, double obj = 0, double cons = 0) : idx(idx), thres(thres), update_direction(direction), init_obj(obj), init_cons(cons) {}
+    UpdateInfo(int32_t idx, uint32_t thres, UpdateDirection direction, double obj = 0, double cons = 0) : idx(idx), thres(thres), update_direction(direction), init_obj(obj), init_cons(cons) {}
 };
 
 struct Node
@@ -57,7 +57,7 @@ struct Node
 class VisitedNode
 {
 public:
-    explicit VisitedNode(int var_num) : depth(var_num)
+    explicit VisitedNode(int32_t var_num) : depth(var_num)
     {
         head = new Node(0);
         tail = head;
@@ -76,15 +76,15 @@ public:
     Node *GetVarVal(uint32_t *vars);
 
 private:
-    int depth{0};
+    int32_t depth{0};
     Node *head{nullptr};
     Node *tail{nullptr};
 };
 
 struct SolverInput
 {
-    int var_num{0};
-    int leq_num{0};
+    int32_t var_num{0};
+    int32_t leq_num{0};
     uint32_t *upper_bound{nullptr};
     uint32_t *cur_vars{nullptr};
     bool *update_last{nullptr};
@@ -92,9 +92,9 @@ struct SolverInput
 
 struct SolverConfig
 {
-    int top_num{5};
-    int search_length{1};
-    int iterations{500};
+    int32_t top_num{5};
+    int32_t search_length{1};
+    int32_t iterations{500};
     bool simple_ver{false};
     bool get_log{true};
     double momentum_factor{0.9};
@@ -109,10 +109,10 @@ public:
     }
     void GetVarInfo(double &obj, double &cons) const;
     void GetVars(uint32_t *vars);
-    bool SetVarVal(int var_num, double obj, double cons, uint32_t *varval);
+    bool SetVarVal(int32_t var_num, double obj, double cons, uint32_t *varval);
 
 private:
-    int var_num_{0};
+    int32_t var_num_{0};
     double obj_{0};
     double cons_{0};
     uint32_t *vars_{nullptr};
@@ -123,27 +123,27 @@ class Result
 public:
     ~Result()
     {
-        for (int i = 0; i < solution_num_; i++)
+        for (int32_t i = 0; i < solution_num_; i++)
         {
             delete solution_[i];
         }
         delete[] solution_;
     }
-    bool SetResult(int top_num, int var_num);
+    bool SetResult(int32_t top_num, int32_t var_num);
     bool AddVarVal(uint32_t *vars, double obj, double cons);
-    bool GetResult(int &solution_num, uint32_t *solution);
+    bool GetResult(int32_t &solution_num, uint32_t *solution);
 
 private:
-    int top_n_{0};
-    int var_num_{0};
-    int solution_num_{0};
+    int32_t top_n_{0};
+    int32_t var_num_{0};
+    int32_t solution_num_{0};
     VarVal **solution_{nullptr};
 };
 
 struct VarInfo
 {
-    int var_num{0};
-    int chosen_var_idx{-1};
+    int32_t var_num{0};
+    int32_t chosen_var_idx{-1};
     uint32_t *upper_bound{nullptr};
     uint32_t *history_vars{nullptr};
     uint32_t *rec_vars{nullptr};
@@ -163,7 +163,7 @@ struct VarInfo
 
 struct ConsInfo
 {
-    int leq_num{0};
+    int32_t leq_num{0};
     double *leqs{nullptr};
     ~ConsInfo()
     {
@@ -201,56 +201,56 @@ public:
     }
 
     bool Init(const SolverInput &input);
-    bool Run(int &solution_num, uint32_t *solutions);
+    bool Run(int32_t &solution_num, uint32_t *solutions);
 
-    int GetVarNum() const;
+    int32_t GetVarNum() const;
     bool SetCurVars(uint32_t *vars);
     bool SetUpperBound(uint32_t *upper_bound);
 
-    void PrintCurVars(int iter);
+    void PrintCurVars(int32_t iter);
 
     double GetFuncVal(uint32_t *vars, FuncInfo func_info);
-    UpdateDirection GetDescent(uint32_t *vars, int idx, FuncInfo func_info);
+    UpdateDirection GetDescent(uint32_t *vars, int32_t idx, FuncInfo func_info);
 
     virtual void MapVarVal(uint32_t *vars) = 0;
     virtual double GetObj(uint32_t *vars) = 0;
     virtual double GetBuffCost(uint32_t *vars) = 0;
     virtual double GetLeqCost(uint32_t *vars) = 0;
-    virtual bool CheckLocalValid(double *leqs, int idx) = 0;
-    virtual void UpdateLeqs(uint32_t *vars, int idx, double *leqs) = 0;
+    virtual bool CheckLocalValid(double *leqs, int32_t idx) = 0;
+    virtual void UpdateLeqs(uint32_t *vars, int32_t idx, double *leqs) = 0;
 
 private:
     bool SetVarInfo(const SolverInput &input);
-    bool SetConsInfo(int leq_num);
-    bool SetMomentum(int var_num);
-    bool SetResult(int top_num, int var_num);
+    bool SetConsInfo(int32_t leq_num);
+    bool SetMomentum(int32_t var_num);
+    bool SetResult(int32_t top_num, int32_t var_num);
 
     bool SetSolverInput(const SolverInput &input);
     bool SearchVars(uint32_t *vars) const;
-    bool UpdateCurVarVal(uint32_t value, int idx);
+    bool UpdateCurVarVal(uint32_t value, int32_t idx);
 
-    Locality GetLocality(int idx, UpdateDirection update_direction);
+    Locality GetLocality(int32_t idx, UpdateDirection update_direction);
     bool GetCoarseLoc(const UpdateInfo *update_info, uint32_t &step, Locality &cur_locality);
     bool GetFineLoc(const UpdateInfo *update_info, uint32_t &step, Locality &cur_locality);
     bool GetPeerLoc(const UpdateInfo *update_info, Locality &cur_locality);
     bool LocateLoc(const UpdateInfo *update_info, uint32_t &step, Locality &cur_locality, Locality &best_locality);
-    bool TryLocate(int idx, double init_obj, Locality &best_locality);
+    bool TryLocate(int32_t idx, double init_obj, Locality &best_locality);
 
-    TunePriority GetTunePriority(int idx, double rec_obj, double &cur_obj);
+    TunePriority GetTunePriority(int32_t idx, double rec_obj, double &cur_obj);
     bool SearchLoc(const UpdateInfo *update_info, uint32_t &step, double &cur_obj, TunePriority &cur_priority);
     bool GetHarmlessLoc(const UpdateInfo *update_info, uint32_t &step, double &cur_obj);
     bool GetDilatedLoc(const UpdateInfo *update_info, uint32_t &step);
     bool TuneLoc(const UpdateInfo *update_info, double cur_obj, uint32_t &step, TunePriority &cur_priority, TunePriority &best_priority);
-    bool TryTune(int idx, UpdateDirection update_direction, double init_obj, double init_cons, TunePriority &best_priority);
+    bool TryTune(int32_t idx, UpdateDirection update_direction, double init_obj, double init_cons, TunePriority &best_priority);
 
     bool CheckValid() const;
     void ResetMomentum();
-    void UpdateMomentum(int idx, double update_value, Locality cur_locality, Locality &best_locality);
-    void UpdateMomentum(int idx, double update_value, TunePriority cur_priority, TunePriority &best_priority);
+    void UpdateMomentum(int32_t idx, double update_value, Locality cur_locality, Locality &best_locality);
+    void UpdateMomentum(int32_t idx, double update_value, TunePriority cur_priority, TunePriority &best_priority);
     bool GetBestChoice();
     bool UpdateBestVar();
 
-    void Initialize(int iter);
+    void Initialize(int32_t iter);
     bool LocateRegion();
     bool FineTune();
     bool RecordBestVarVal(double obj);
@@ -282,11 +282,11 @@ inline bool IsEqual(double a, double b)
     return abs < epsilon;
 }
 
-inline int GetValue(UpdateDirection update_direction)
+inline int32_t GetValue(UpdateDirection update_direction)
 {
-    const int positive = 1;
-    const int none = 0;
-    const int negative = -1;
+    const int32_t positive = 1;
+    const int32_t none = 0;
+    const int32_t negative = -1;
     return (update_direction == UpdateDirection::POSITIVE) ? positive : (update_direction == UpdateDirection::NEGATIVE ? negative : none);
 }
 
