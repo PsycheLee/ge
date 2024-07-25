@@ -29,6 +29,7 @@ void DecoderModelExecutor::Initialize(const std::vector<ModelDesc> &model_desces
   control_input_tensors_.resize(model_desces.size());
   batch_id_tensors_.resize(model_desces.size());
   execution_timeout_in_ms_ = model_desces[0UL].wait_time_info.nn_execute_wait_time;
+  enable_inputs_fusion_.resize(model_desces.size(), false);
   for (size_t i = 0; i < model_desces.size(); ++i) {
     batch_sizes_[i] = model_desces[i].batch_size;
     decoder_inputs_token_indices_[i] = model_desces[i].decoder_inputs_token_indices;
@@ -42,6 +43,7 @@ void DecoderModelExecutor::Initialize(const std::vector<ModelDesc> &model_desces
         batch_id_tensors_[i].emplace_back(std::move(tensor));
       }
     }
+    enable_inputs_fusion_[i] = model_desces[i].enable_inputs_fusion;
   }
   fetch_ths_.emplace_back(&DecoderModelExecutor::CallbackThread, this, 0UL);
   output_tensor_sizes_.resize(model_desces.size());
@@ -62,7 +64,7 @@ void DecoderModelExecutor::Finalize() {
 
 ge::Status DecoderModelExecutor::ExecuteModelAsync(const std::vector<ge::Tensor> &inputs, int32_t batch_id,
                                                    uint64_t model_id) {
-  ge::DataFlowInfo dataFlowInfo;
+  ge::DataFlowInfo data_flow_info;
   GELOGI("decoder_inputs_token_indices_ size:%zu, tensor size:%zu", decoder_inputs_token_indices_[model_id].size(),
          inputs.size());
   auto input_tensors = inputs;
@@ -78,8 +80,26 @@ ge::Status DecoderModelExecutor::ExecuteModelAsync(const std::vector<ge::Tensor>
     ge::Tensor req_tensor(req_tensor_desc, ge::PtrToPtr<DecoderReqInfo, uint8_t>(&info), sizeof(DecoderReqInfo));
     input_tensors.emplace_back(req_tensor);
   }
-  auto ret = GeApi::GetInstance().FeedDataFlowGraph(kGraphId, decoder_inputs_token_indices_[model_id],
-                                               input_tensors, dataFlowInfo, execution_timeout_in_ms_);
+  if (enable_inputs_fusion_[model_id]) {
+    const auto &input_indices = decoder_inputs_token_indices_[model_id];
+    // enable input fusion, nn input num is 1
+    auto ret = GeApi::GetInstance().FeedRawData(kGraphId, input_indices.front(), inputs, data_flow_info,
+                                                execution_timeout_in_ms_);
+    GE_CHK_STATUS_RET(ret, "decoder graph feed raw data failed.");
+    // enable input fusion, nn input num is 1
+    std::vector<uint32_t> not_nn_indices(input_indices.begin() + 1, input_indices.end());
+    if (not_nn_indices.empty()) {
+      return ge::SUCCESS;
+    }
+    std::vector<ge::Tensor> not_nn_inputs(input_tensors.begin() + inputs.size(), input_tensors.end());
+    ret = GeApi::GetInstance().FeedDataFlowGraph(kGraphId, not_nn_indices, not_nn_inputs, data_flow_info,
+                                                 execution_timeout_in_ms_);
+    GE_CHK_STATUS_RET(ret, "decoder graph feed data failed.");
+    return ge::SUCCESS;
+  }
+
+  auto ret = GeApi::GetInstance().FeedDataFlowGraph(kGraphId, decoder_inputs_token_indices_[model_id], input_tensors,
+                                                    data_flow_info, execution_timeout_in_ms_);
   GE_CHK_STATUS_RET(ret, "decoder graph feed data failed.");
   GELOGI("Decoder model feed inputs successfully");
   return ge::SUCCESS;
@@ -96,12 +116,9 @@ void DecoderModelExecutor::CallbackThread(int64_t model_id) {
       break;
     }
     std::vector<ge::Tensor> outputs;
-    ge::DataFlowInfo dataFlowInfo;
-    auto ret = GeApi::GetInstance().FetchDataFlowGraph(kGraphId,
-                                                       decoder_out_token_indices_[model_id],
-                                                       outputs,
-                                                       dataFlowInfo,
-                                                       execution_timeout_in_ms_);
+    ge::DataFlowInfo data_flow_info;
+    auto ret = GeApi::GetInstance().FetchDataFlowGraph(kGraphId, decoder_out_token_indices_[model_id], outputs,
+                                                       data_flow_info, execution_timeout_in_ms_);
     if (ret == ge::SUCCESS) {
       ret = CacheOutputTensorDescs(outputs);
     }
@@ -111,9 +128,9 @@ void DecoderModelExecutor::CallbackThread(int64_t model_id) {
 }
 
 ge::Status DecoderModelExecutor::GetModelOutput(std::vector<ge::Tensor> &outputs, uint64_t model_id) {
-  ge::DataFlowInfo dataFlowInfo;
+  ge::DataFlowInfo data_flow_info;
   const auto ret = GeApi::GetInstance().FetchDataFlowGraph(kGraphId, decoder_out_token_indices_[model_id], outputs,
-                                                           dataFlowInfo, execution_timeout_in_ms_);
+                                                           data_flow_info, execution_timeout_in_ms_);
   GE_CHK_STATUS_RET(ret, "decoder graph fetch data failed.");
   return ge::SUCCESS;
 }

@@ -153,4 +153,9 @@ TEST_F(FlowGraphManagerTest, ModelContainsPostprocess_ParamCheckFailed) {
   EXPECT_EQ(nn_model_io_info.ParsePostProcessModelOutputs(postprocess_options), LLM_PARAM_INVALID);
 }
 
+TEST_F(FlowGraphManagerTest, CreateModelPpCompileConfigFailed) {
+  const std::string &compile_config_file = "/abc/1/1.json";
+  auto ret = ProcessPointCompileConfig::CreateModelPpCompileConfig(compile_config_file, 1, 1);
+  EXPECT_EQ(ret, LLM_PARAM_INVALID);
+}
 }  // namespace ge

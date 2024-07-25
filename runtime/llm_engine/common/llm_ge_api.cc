@@ -9,6 +9,7 @@
 
 #include "llm_ge_api.h"
 #include "ge_log.h"
+#include "external/ge/ge_data_flow_api.h"
 #include "common/plugin/ge_util.h"
 #include "common/checker.h"
 #include "runner/session/session_utils.h"
@@ -67,6 +68,17 @@ ge::Status GeApi::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_
                                     const std::vector<ge::Tensor> &inputs, const ge::DataFlowInfo &info,
                                     int32_t timeout) {
   return sess_->FeedDataFlowGraph(graph_id, indices, inputs, info, timeout);
+}
+
+ge::Status GeApi::FeedRawData(uint32_t graph_id, const uint32_t &index, const std::vector<ge::Tensor> &inputs,
+                              const ge::DataFlowInfo &info, int32_t timeout) {
+  std::vector<ge::RawData> raw_datas;
+  for (const auto &input : inputs) {
+    ge::RawData usr_raw_data = {.addr = static_cast<const void *>(input.GetData()), .len = input.GetSize()};
+    raw_datas.emplace_back(std::move(usr_raw_data));
+  }
+
+  return sess_->FeedRawData(graph_id, raw_datas, index, info, timeout);
 }
 
 ge::Status GeApi::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indices,

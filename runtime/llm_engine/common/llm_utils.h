@@ -112,6 +112,9 @@ class LLMUtils {
   static bool ParseEnableSwitchRole(const std::map<ge::AscendString, ge::AscendString> &options);
 
   static std::string DebugString(const CacheKey &cache_key);
+
+  static std::string AddModelPpClosure(const FlowGraphManager &flow_graph_manager, const size_t model_id,
+                                       const int32_t device_id, const int64_t cluster_id, ge::dflow::FunctionPp &pp);
 };
 template <typename T>
 std::string ToString(const std::vector<std::vector<T>> &v) {

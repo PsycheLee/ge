@@ -136,6 +136,8 @@ class DefaultGeApiStub : public llm::GeApi {
   ge::Status FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indices,
                                const std::vector<ge::Tensor> &inputs, const ge::DataFlowInfo &info,
                                int32_t timeout) override;
+  ge::Status FeedRawData(uint32_t graph_id, const uint32_t &index, const std::vector<ge::Tensor> &inputs,
+                         const ge::DataFlowInfo &info, int32_t timeout) override;
   ge::Status FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
                                 std::vector<ge::Tensor> &outputs, ge::DataFlowInfo &info, int32_t timeout) override;
   ge::Status RunGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs,

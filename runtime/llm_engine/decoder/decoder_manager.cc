@@ -408,8 +408,8 @@ void DecoderManager::SetFunctionPpInitParam(int64_t device_id, const DecoderFlow
 void DecoderManager::SetMultipleModelInitParams(const DecoderFlowFuncsInfo &decoder_flow_funcs_info,
                                                 ge::dflow::FunctionPp &pp, int64_t device_id) {
   const auto &nn_model_io_infos = flow_graph_manager_.GetNnModelIoInfos();
-  std::vector<std::vector<int64_t>> all_model_data_shapes(model_num_);
-  std::vector<ge::DataType> all_model_data_types(model_num_);
+  std::vector<std::vector<int64_t>> all_model_refdata_shapes(model_num_);
+  std::vector<ge::DataType> all_model_refdata_types(model_num_);
   std::vector<ge::AscendString> depend_keys(model_num_);
   std::vector<int64_t> kv_sizes(model_num_);
   std::vector<int64_t> batch_nums(model_num_, 1L);
@@ -417,28 +417,28 @@ void DecoderManager::SetMultipleModelInitParams(const DecoderFlowFuncsInfo &deco
   std::vector<int64_t> cached_tensor_sizes(model_num_);
   std::vector<std::vector<int64_t>> all_nn_output_indices(model_num_);
   std::vector<bool> enable_page_attentions(model_num_);
+  std::vector<bool> enable_input_fusions(model_num_);
   for (size_t i = 0U; i < nn_model_io_infos.size(); i++) {
-    all_model_data_shapes[i] = nn_model_io_infos[i].GetInputsRefDataShape()[0UL];
-    all_model_data_types[i] = nn_model_io_infos[i].GetInputsRefDataDtypes()[0UL];
-    const auto &flow_model_om_path = flow_graph_manager_.GetInferenceModelOmPath(i)[device_id];
-    std::ostringstream oss;
-    oss << "invoke_decoder_modelpp_device" << device_id << "_model" << i;
-    auto invoke_decoder_modelpp = ge::dflow::ModelPp(oss.str().c_str(), flow_model_om_path.c_str());
-    pp.AddInvokedClosure(oss.str().c_str(), invoke_decoder_modelpp);
-    depend_keys[i] = oss.str().c_str();
-    kv_sizes[i] = nn_model_io_infos[i].GetInputRefDataNum(decoder_flow_funcs_info.pipeline_stage_ids[i]);
+    const auto nn_model_io_info = nn_model_io_infos[i];
+    all_model_refdata_shapes[i] = nn_model_io_info.GetInputsRefDataShape()[0UL];
+    all_model_refdata_types[i] = nn_model_io_info.GetInputsRefDataDtypes()[0UL];
+    const std::string &modelpp_depend_key =
+        llm::LLMUtils::AddModelPpClosure(flow_graph_manager_, i, device_id, cluster_id_, pp);
+    depend_keys[i] = modelpp_depend_key.c_str();
+    kv_sizes[i] = nn_model_io_info.GetInputRefDataNum(decoder_flow_funcs_info.pipeline_stage_ids[i]);
     if (!input_batch_id_shapes_[i].empty()) {
       batch_nums[i] = static_cast<int64_t>(flow_graph_manager_.GetPipelineStageNum(i));
     }
-    cached_tensor_sizes[i] = static_cast<int64_t>(nn_model_io_infos[i].GetKvCacheShapeSize() / batch_sizes_[i]);
+    cached_tensor_sizes[i] = static_cast<int64_t>(nn_model_io_info.GetKvCacheShapeSize() / batch_sizes_[i]);
     nn_input_nums[i] = flow_graph_io_info_.NnInputNum(i, decoder_flow_funcs_info.pipeline_stage_ids[i]);
     all_nn_output_indices[i] = std::vector<int64_t>(decoder_flow_funcs_info.nn_execute_output_indices[i].begin(),
                                                     decoder_flow_funcs_info.nn_execute_output_indices[i].end());
     enable_page_attentions[i] = all_paged_attention_options_[i]->enable;
+    enable_input_fusions[i] = nn_model_io_info.EnableInputFusion();
   }
   pp.SetInitParam("depend_key", depend_keys);
-  pp.SetInitParam("kv_in_data_shape", all_model_data_shapes);
-  pp.SetInitParam("kv_in_data_type", all_model_data_types);
+  pp.SetInitParam("kv_in_data_shape", all_model_refdata_shapes);
+  pp.SetInitParam("kv_in_data_type", all_model_refdata_types);
   pp.SetInitParam("cached_kv_max_tensor_size", cached_tensor_sizes);
   // 使用交错式执行时, 通过该参数设置给udf
   pp.SetInitParam("batch_num", batch_nums);
@@ -446,6 +446,7 @@ void DecoderManager::SetMultipleModelInitParams(const DecoderFlowFuncsInfo &deco
   pp.SetInitParam("enable_paged_attention", enable_page_attentions);
   pp.SetInitParam("kv_size", kv_sizes);
   pp.SetInitParam("nn_output_indices", all_nn_output_indices);
+  pp.SetInitParam("enable_input_fusion", enable_input_fusions);
 }
 
 void DecoderManager::SetPostInitParams(const DecoderFlowFuncsInfo &decoder_flow_funcs_info, ge::dflow::FunctionPp &pp,
@@ -550,6 +551,9 @@ ge::Status DecoderManager::Initialize(
     if (model_desc.inputs_batch_dim_index.empty()) {
       model_desc.inputs_batch_dim_index.resize(input_shapes_[i].size(), -1L);
     }
+    model_desc.enable_inputs_fusion = flow_graph_manager_.GetNnModelIoInfos()[i].EnableInputFusion();
+    GE_CHK_BOOL_RET_STATUS(!(all_paged_attention_options_[i]->enable && model_desc.enable_inputs_fusion),
+                           ge::LLM_PARAM_INVALID, "Enable input fusion is not support in PA");
   }
   if (auto_batching_) {
     // auto batching just support one model now.

@@ -53,6 +53,7 @@ class DecoderModelExecutor {
   std::vector<std::vector<size_t>> full_batch_output_tensor_sizes_;
   std::vector<std::vector<ge::Tensor>> control_input_tensors_;
   std::vector<std::vector<ge::Tensor>> batch_id_tensors_;
+  std::vector<bool> enable_inputs_fusion_;
 };
 }  // namespace
 #endif  // AIR_RUNTIME_LLM_ENGINE_DECODER_DECODER_MODEL_EXECUTOR_H_
