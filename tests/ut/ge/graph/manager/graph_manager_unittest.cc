@@ -62,6 +62,7 @@
 #include "common/env_path.h"
 #include "stub/gert_runtime_stub.h"
 #include "ge_running_env/ge_running_env_faker.h"
+#include "ge_running_env/fake_op.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/model_manager.h"
 
@@ -871,6 +872,22 @@ ge::ComputeGraphPtr CreateGraphWithIsolatedConst() {
 
   builder.AddDataEdge(data, 0, relu, 0);
   builder.AddDataEdge(relu, 0, netoutput, 0);
+  return builder.GetGraph();
+}
+
+/*
+ * netoutput
+ *   |
+ * aipp_data
+ * */
+ComputeGraphPtr BuildAippDataGraph() {
+  ge::ut::GraphBuilder builder("aipp_graph");
+  auto aipp_data = builder.AddNode("aipp_data", ge::AIPPDATA, 1, 1);
+  auto netoutput = builder.AddNode("Node_Output", ge::NETOUTPUT, 1, 0);
+  builder.AddDataEdge(aipp_data, 0, netoutput, 0);
+  aipp_data->GetOpDesc()->SetOpKernelLibName(kKernelLibName);
+  aipp_data->GetOpDesc()->SetOutputOffset({1});
+  netoutput->GetOpDesc()->SetInputOffset({1});
   return builder.GetGraph();
 }
 
@@ -4904,5 +4921,27 @@ TEST_F(UtestGraphManagerTest, RunGraphDistributeFailed) {
   EXPECT_EQ(graph_manager.RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs), GE_GRAPH_UNSUPPORTED);
   graph_node->SetBuildFlag(true);
   EXPECT_EQ(graph_manager.RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs), SUCCESS);
+}
+
+TEST_F(UtestGraphManagerTest, BuildGraph_Ok_GraphWithAippData) {
+  InitGeLib();
+  GraphId graph_id = 1;
+  GraphManager graph_manager;
+  StubExecutor executor;
+  OmgContext omg_context;
+  graph_manager.executor_ = &executor;
+  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
+  graph_node->SetRunFlag(false);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  std::map<std::string, std::string> options;
+  options["ge.buildStep"] = BUILD_STEP_AFTER_BUILD;
+  graph_node->SetOptions(options);
+
+  ComputeGraphPtr compute_graph = BuildAippDataGraph();
+  compute_graph->SetGraphID(graph_id);
+  AttrUtils::SetStr(compute_graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU);
+  AttrUtils::SetStr(compute_graph, ATTR_NAME_SESSION_GRAPH_ID, "1");
+  PneModelPtr pne_model = nullptr;
+  EXPECT_EQ(graph_manager.BuildGraph(compute_graph, pne_model), ge::SUCCESS);
 }
 } // namespace ge

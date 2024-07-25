@@ -189,10 +189,18 @@ ge::Status CheckFpCeilingMode() {
   return ge::SUCCESS;
 }
 
-ge::Status RecoverIrDefinition(const ge::ComputeGraphPtr &compute_graph) {
-  GE_CHECK_NOTNULL(compute_graph);
-  GE_CHK_GRAPH_STATUS_RET(ge::RecoverIrDefinitions(compute_graph, std::vector<std::string>{kUbOriginGraphAttrKey}),
-                          "Failed to recover ir definitions");
+ge::Status ModifyAippData(const ge::ComputeGraphPtr &compute_graph) {
+  // modify aipp data index, the AIPPDATA node inserted at AippOp::InsertAippToGraph has no attribute name "index"
+  uint32_t data_op_index = 0U;
+  for (const ge::NodePtr &n : compute_graph->GetDirectNode()) {
+    if (kDataOpTypes.count(n->GetType()) == 0U) {
+      continue;
+    }
+    if (n->GetType() == ge::AIPPDATA) {
+      (void)ge::AttrUtils::SetInt(n->GetOpDesc(), ge::ATTR_NAME_INDEX, data_op_index);
+    }
+    ++data_op_index;
+  }
   return ge::SUCCESS;
 }
 ge::Status NormalizeGeTensorOnComputeGraph(const ge::ComputeGraphPtr &compute_graph) {
@@ -3815,9 +3823,11 @@ Status GraphManager::Build(const GraphNodePtr &graph_node, ComputeGraphPtr &comp
   }
 
   // After recover, the node and the IR definition will not be changed
-  GE_TIMESTAMP_START(RecoverIrDefinition);
-  GE_CHK_STATUS_RET(RecoverIrDefinition(compute_graph));
-  GE_TIMESTAMP_EVENT_END(RecoverIrDefinition, "GraphManager::RecoverIrDefinition");
+  GE_TIMESTAMP_START(RecoverIrDefinitionAndModifyAippData);
+  GE_CHK_GRAPH_STATUS_RET(ge::RecoverIrDefinitions(compute_graph, std::vector<std::string>{kUbOriginGraphAttrKey}),
+                          "Failed to recover ir definitions");
+  GE_CHK_STATUS_RET(ModifyAippData(compute_graph));
+  GE_TIMESTAMP_EVENT_END(RecoverIrDefinitionAndModifyAippData, "GraphManager::RecoverIrDefinitionAndModifyAippData");
 
   auto ret = GetCompilerStages(graph_node->GetGraphId()).builder.Build(compute_graph, ge_root_model, session_id);
   if (ret != SUCCESS) {
