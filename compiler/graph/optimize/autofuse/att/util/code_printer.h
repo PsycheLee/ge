@@ -13,7 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
+#ifndef ATT_CODE_PRINTER_H_
+#define ATT_CODE_PRINTER_H_
 
 namespace att {
   class CodePrinter {
@@ -41,3 +42,5 @@ namespace att {
     void CoverFile(const std::string& InputFilePath);
   };
 } //namespace att
+
+#endif  // ATT_CODE_PRINTER_H_

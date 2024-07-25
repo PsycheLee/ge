@@ -51,8 +51,13 @@ public:
 
 private:
   Expr GetRelateL0Arg(const Expr &l2_arg);
+<<<<<<< Updated upstream
   bool IsRepeatArgs(const Expr &arg);
   bool IsClashPossible();
+=======
+  bool IsRepeatArgs(const Expr &arg) const;
+  bool IsClashPossible() const;
+>>>>>>> Stashed changes
   std::vector<Expr> l0_args_;
   std::vector<Expr> l2_args_;
   std::vector<Expr> input_args_;
