@@ -763,7 +763,7 @@ Status Session::RunGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, s
   }
 
   // return
-  GELOGT(TRACE_STOP, "Session RunGraph finished");
+  GELOGI("Session RunGraph finished");
   return ret;
 }
 
@@ -794,7 +794,7 @@ Status Session::RunGraph(uint32_t graph_id, const ContinuousTensorList &inputs, 
   }
 
   // return
-  GELOGT(TRACE_STOP, "Session RunGraph finished");
+  GELOGI("Session RunGraph finished");
   return ret;
 }
 
@@ -873,7 +873,7 @@ Status Session::RunGraphDistribute(uint32_t graph_id, const std::map<int32_t, st
   }
 
   // return
-  GELOGT(TRACE_STOP, "Session RunGraphDistribute finished");
+  GELOGI("Session RunGraphDistribute finished");
   return ret;
 }
 

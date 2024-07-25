@@ -509,7 +509,8 @@ Status GraphManager::Initialize(const std::map<std::string, std::string> &option
     GELOGE(MEMALLOC_FAILED, "[New][GraphContext] failed.");
     return MEMALLOC_FAILED;
   }
-
+  graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  GE_ASSERT_NOTNULL(graph_rebuild_state_ctrl_);
   // parse option parameters
   Status ret = ParseOptions(options);
   if (ret != SUCCESS) {
@@ -542,6 +543,13 @@ Status GraphManager::Initialize(const std::map<std::string, std::string> &option
   prerun_thread_ = std::thread(&GraphManager::PreRunThread, this);
 
   return SUCCESS;
+}
+
+void GraphManager::SetExternalGraphRebuildStateCtrl(std::shared_ptr<GraphRebuildStateCtrl> &rebuild_ctrl) {
+  if (rebuild_ctrl != nullptr) {
+    GELOGI("graph rebuild state ctrl is set from external");
+    graph_rebuild_state_ctrl_ = rebuild_ctrl;
+  }
 }
 
 Status GraphManager::UnloadModel(FlowModelPtr flow_model, uint32_t graph_id) {
@@ -935,8 +943,8 @@ Status GraphManager::AddGraphForBuild(const GraphId &graph_id,
   if (graph_normalized) {
     GetCompilerStages(graph_id).preparer.SetGraphNormalized(true);
   }
-
-  graph_rebuild_state_ctrl_.AddGraph(graph_id, compute_graph);
+  GE_ASSERT_NOTNULL(graph_rebuild_state_ctrl_);
+  graph_rebuild_state_ctrl_->AddGraph(graph_id, compute_graph);
   return SUCCESS;
 }
 
@@ -1001,8 +1009,8 @@ Status GraphManager::AddGraphWithCopy(const GraphId &graph_id, const Graph &grap
     GELOGE(INTERNAL_ERROR, "[Set][StagesOptions] failed, graph_id = %u", graph_id);
     return INTERNAL_ERROR;
   }
-
-  graph_rebuild_state_ctrl_.AddGraph(graph_id, new_compute_graph);
+  GE_ASSERT_NOTNULL(graph_rebuild_state_ctrl_);
+  graph_rebuild_state_ctrl_->AddGraph(graph_id, new_compute_graph);
   return SUCCESS;
 }
 
@@ -1122,7 +1130,7 @@ Status GraphManager::PreRunOptimizeOriginalGraph(const GraphNodePtr &graph_node,
 
   CompilerStages &stages = GetCompilerStages(graph_node->GetGraphId());
   GM_RUN_AND_DUMP_PERF("InitPreparation", stages.preparer.PrepareInit, graph_node,
-                       session_id, &graph_rebuild_state_ctrl_, &resource_context_mgr_);
+                       session_id, graph_rebuild_state_ctrl_.get(), &resource_context_mgr_);
   // summary 处理放到normalize里
   GM_RUN_AND_DUMP_PERF("HandleSummaryOp", stages.optimizer.HandleSummaryOp, compute_graph);
   GM_RUN_AND_DUMP_PERF("NormalizeGraph", stages.preparer.NormalizeGraph, compute_graph, graph_node->GetOptions(),
@@ -1337,7 +1345,7 @@ Status GraphManager::PreRun(const GraphNodePtr &graph_node, const std::vector<Ge
   }
 
   auto &graph_preparer = GetCompilerStages(graph_id).preparer;
-  flow_model_builder_.Initialize(compute_graph, &graph_preparer, &(graph_rebuild_state_ctrl_));
+  flow_model_builder_.Initialize(compute_graph, &graph_preparer, graph_rebuild_state_ctrl_.get());
   GE_TIMESTAMP_START(BuildModel);
   GE_CHK_STATUS_RET(flow_model_builder_.BuildModel(graph_node, inputs, flow_model),
                     "[Build][Model] failed, session_id:%lu, graph_id:%u.", session_id, graph_id);
@@ -1387,7 +1395,8 @@ Status GraphManager::StartForRunGraph(const GraphNodePtr &graph_node, const std:
       return ret;
     }
     graph_node->SetBuildFlag(true);
-    graph_rebuild_state_ctrl_.SetGraphBuildEnd(graph_node->GetGraphId());
+    GE_ASSERT_NOTNULL(graph_rebuild_state_ctrl_);
+    graph_rebuild_state_ctrl_->SetGraphBuildEnd(graph_node->GetGraphId());
 
     auto compute_graph = GraphUtilsEx::GetComputeGraph(*(graph_node->GetGraph()));
     GE_CHECK_NOTNULL(compute_graph);
@@ -2022,8 +2031,8 @@ Status GraphManager::RemoveGraph(const GraphId &graph_id) {
   }
 
   std::lock_guard<std::mutex> lock(unload_model_mutex_);
-
-  graph_rebuild_state_ctrl_.RemoveGraph(graph_id);
+  GE_ASSERT_NOTNULL(graph_rebuild_state_ctrl_);
+  graph_rebuild_state_ctrl_->RemoveGraph(graph_id);
   RemoveGraphNode(graph_id);
   auto flow_root_model = graph_node->GetFlowModel();
   if (CheckModelLoad(flow_root_model, graph_node->GetLoadFlag())) {
@@ -2886,7 +2895,7 @@ Status GraphManager::OptimizeStage1(ge::ComputeGraphPtr &compute_graph) {
   if (options != "0") {
     GELOGI("turn on variable accelerator");
     GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage1_1::VariableOpPass",
-                                                 new (std::nothrow) VariableOpPass(&(graph_rebuild_state_ctrl_))));
+                                                 new (std::nothrow) VariableOpPass(graph_rebuild_state_ctrl_.get())));
   }
   GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage1_1::TransOpWithoutReshapeFusionPass",
                                                new (std::nothrow) TransOpWithoutReshapeFusionPass));
@@ -3322,7 +3331,8 @@ Status GraphManager::CheckIncreBuildAndPreRun(const std::shared_ptr<RunArgs> &ar
   }
 
   graph_node->SetBuildFlag(true);
-  graph_rebuild_state_ctrl_.SetGraphBuildEnd(graph_node->GetGraphId());
+  GE_ASSERT_NOTNULL(graph_rebuild_state_ctrl_);
+  graph_rebuild_state_ctrl_->SetGraphBuildEnd(graph_node->GetGraphId());
   return SUCCESS;
 }
 
@@ -3495,7 +3505,8 @@ bool GraphManager::IsGraphNeedRebuild(uint32_t graph_id) {
 }
 
 bool GraphManager::IsGraphNeedBuild(const GraphNodePtr &graph_node) const {
-  return !graph_node->GetBuildFlag() || graph_rebuild_state_ctrl_.IsGraphNeedRebuild(graph_node->GetGraphId());
+  GE_ASSERT_NOTNULL(graph_rebuild_state_ctrl_);
+  return !graph_node->GetBuildFlag() || graph_rebuild_state_ctrl_->IsGraphNeedRebuild(graph_node->GetGraphId());
 }
 const std::map<std::string, std::string> *GraphManager::GetGraphOptions(uint32_t graph_id) {
   GraphNodePtr graph_node = nullptr;
@@ -4747,7 +4758,8 @@ Status GraphManager::CompileGraph(uint32_t graph_id, uint64_t session_id) {
 
   graph_node->SetCompiledFlag(true);
   graph_node->SetBuildFlag(true);
-  graph_rebuild_state_ctrl_.SetGraphBuildEnd(graph_node->GetGraphId());
+  GE_ASSERT_NOTNULL(graph_rebuild_state_ctrl_);
+  graph_rebuild_state_ctrl_->SetGraphBuildEnd(graph_node->GetGraphId());
 
   std::string refreshable = "0";  // default is not refreshable
   (void)GetContext().GetOption(OPTION_FEATURE_BASE_REFRESHABLE, refreshable);
