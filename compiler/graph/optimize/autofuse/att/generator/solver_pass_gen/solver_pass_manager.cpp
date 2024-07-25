@@ -51,7 +51,6 @@ std::vector<Expr> SolverPassManager::GetL0Args(ArgsManager args_manager) {
 }
 
 std::pair<std::string, std::string> SolverPassManager::L0SolverPassGen() {
-
   std::string impl_codes = "";
   std::string invoke_codes = "";
   std::pair<std::string, std::string> codes;
@@ -102,7 +101,6 @@ std::pair<std::string, std::string> SolverPassManager::L0SolverPassGen() {
 }
 
 std::pair<std::string, std::string> SolverPassManager::L2SolverPassGen() {
-
   std::string impl_codes = "";
   std::string invoke_codes = "";
   std::pair<std::string, std::string> codes;

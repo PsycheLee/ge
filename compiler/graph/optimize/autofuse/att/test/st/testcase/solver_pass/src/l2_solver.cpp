@@ -12,7 +12,7 @@
 #define L2_LOG(log)
 #endif
 
-uint32_t CeilDivision(uint32_t a, uint32_t b) {
+uint32_t CeilDivision(uint32_t &a, uint32_t &b) {
   if (b == 0) {
     return 0;
   }
@@ -35,7 +35,7 @@ struct L2TileInput {
 
 class L2TileSolver {
 public:
-  explicit L2TileSolver(L2TileInput input) : input_(input) {};
+  explicit L2TileSolver(L2TileInput &input) : input_(input) {};
   L2TileSolver() {}
   ~L2TileSolver() {
     delete[] blocknum_per_tile_;
@@ -48,7 +48,7 @@ public:
 
 protected:
   virtual uint32_t GetL2Use() = 0;
-  virtual bool IsClash(uint32_t idx) = 0;
+  virtual bool IsClash(uint32_t &idx) = 0;
   L2TileInput input_;
   uint32_t used_corenum_{1};
   uint32_t *blocknum_per_tile_{nullptr};

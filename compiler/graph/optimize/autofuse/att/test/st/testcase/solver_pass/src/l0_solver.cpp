@@ -45,7 +45,7 @@ static bool L0VarCmp(L0Var a, L0Var b) {
 
 class L0TileSolver {
 public:
-  explicit L0TileSolver(L0TileInput input) : input_(input) {}
+  explicit L0TileSolver(L0TileInput &input) : input_(input) {}
   L0TileSolver() {}
   ~L0TileSolver() {
     delete[] sortedvars_;
@@ -64,16 +64,16 @@ private:
   void InitInput();
   bool CheckOutput();
   void UpdateAlign();
-  uint32_t GetBestAlign(uint32_t i);
-  void IterativeRun(uint32_t loop_num, uint32_t *best_var_value);
-  int32_t MaxCoreNum(const L0Var *l0_vars, uint32_t core_num);
+  uint32_t GetBestAlign(uint32_t &i);
+  void IterativeRun(uint32_t &loop_num, uint32_t *best_var_value);
+  int32_t MaxCoreNum(const L0Var *l0_vars, uint32_t &core_num);
   uint32_t GetMacUse() const;
   L0Var *sortedvars_{nullptr};
   int32_t max_corenum_{-1};
   int32_t max_macuse_{-1};
 };
 
-uint32_t L0TileSolver::GetBestAlign(uint32_t i) {
+uint32_t L0TileSolver::GetBestAlign(uint32_t &i) {
   uint32_t ori_value = input_.l0_vars[i].max_value;
   uint32_t min_align = input_.l0_vars[i].align;
   uint32_t max_align = input_.l0_vars[i].prompt_align;
@@ -112,7 +112,7 @@ uint32_t L0TileSolver::GetMacUse() const {
   return usage;
 }
 
-void L0TileSolver::IterativeRun(uint32_t loop_num, uint32_t *best_var_value) {
+void L0TileSolver::IterativeRun(uint32_t &loop_num, uint32_t *best_var_value) {
   for (uint32_t i = 0; i < candidate_size; i++) {
     uint32_t candi_value = candidate_value[i];
     auto &l0_tile = sortedvars_[loop_num];

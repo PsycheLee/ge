@@ -1,10 +1,10 @@
-#include "gtest/gtest.h"
-#include "base/base_expr.h"
 #include <symengine/functions.h>
 #include <symengine/simplify.h>
 #include <symengine/integer.h>
 #include <symengine/real_double.h>
-#include "generator/solver_pass/src/l2_solver.cpp"
+#include "gtest/gtest.h"
+#include "base/base_expr.h"
+#include "solver_pass/src/l2_solver.cpp"
 using namespace att;
 
 class MockStL2TileSolver : public L2TileSolver {
