@@ -15,10 +15,6 @@
  */
 #ifndef ATT_L0_SOLVER_GEN_H_
 #define ATT_L0_SOLVER_GEN_H_
-#ifdef GTEST
-#define private public
-#define protected public
-#endif
 #include <iostream>
 #include <limits>
 #include <map>
