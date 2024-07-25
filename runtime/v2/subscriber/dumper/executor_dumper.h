@@ -149,6 +149,7 @@ private:
                                                 const KernelNameAndIdx &kernel_name_and_idx) const;
   ge::Status InsertHcclDumpOp(const KernelRunContext &context, ExecutorEvent event);
   ge::Status DumpOpDebug();
+  ge::Status ClearDumpOpDebug();
   void GetLastKernelDumpUnits(const Node &node, std::vector<NodeDumpUnit *> &dump_nodes);
   ge::Status SetOverflowDumpFlag(ExecutorEvent event, const Node &node);
   ge::Status OnUpdateDumpUnit(ExecutorEvent event, const Node &node, bool overflow_flag = false);
