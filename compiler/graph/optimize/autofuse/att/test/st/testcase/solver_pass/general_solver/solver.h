@@ -15,8 +15,8 @@
 #ifndef SOLVER_H
 #define SOLVER_H
 #include <vector>
+#include <cstdint>
 #include <iostream>
-#include <stdint.h>
 #include "gtest/gtest.h"
 
 enum class Locality

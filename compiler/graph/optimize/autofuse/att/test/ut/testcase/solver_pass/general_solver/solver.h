@@ -16,7 +16,7 @@
 #define SOLVER_H
 #include <vector>
 #include <iostream>
-#include <stdint.h>
+#include <cstdint>
 #include "gtest/gtest.h"
 
 #define private public
