@@ -221,7 +221,7 @@ TEST_F(UtestModelCompressManager, Compress_Decompress_With_Duplicate_Attrs) {
 
   ret = ModelCompressManager::Decompress(ge_model);
   EXPECT_EQ(ret, SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
 
 TEST_F(UtestModelCompressManager, Compress_Decompress_With_Kernelname) {

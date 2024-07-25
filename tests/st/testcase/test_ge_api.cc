@@ -469,6 +469,7 @@ void RunSession(bool compile, int threadId) {
       EXPECT_EQ(SUCCESS, args_checker->SetModelInputAddr({0, 1}, inputs));
       EXPECT_EQ(SUCCESS, args_checker->SetModelOutputAddr({0}, outputs));
       EXPECT_EQ(SUCCESS, args_checker->TaskIoAddressesAreCorrect());
+      dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
     } else {
       std::vector<ge::Tensor> inputs;
       std::vector<ge::Tensor> outputs;
@@ -901,6 +902,7 @@ TEST_F(GeApiTest, test_RunGraphWithStreamAsync_fail_log) {
   Status ret = sess.RunGraphWithStreamAsync(10000, nullptr, inputs, outputs);  // invalid graph id
   EXPECT_NE(ret, SUCCESS);
   ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, kKeyLogOnFial) >= 0);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
   runtime_stub.Clear();
 }
 

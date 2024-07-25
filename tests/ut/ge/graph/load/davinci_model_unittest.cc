@@ -133,6 +133,7 @@ void TestNnExecute() {
   input_data.blobs[0].length = 128;  // 128 not enough.
   EXPECT_NE(model.NnExecute(stream, false, input_data, output_data,
             input_tensor, output_tensor), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
 
 void TestNnExecuteWithGertTensor() {
@@ -4618,9 +4619,7 @@ TEST_F(UtestDavinciModel, TestCheckUserAndModelSize) {
   EXPECT_EQ(model.CheckUserAndModelSize(size, op_size, "output"), true);
 
   EXPECT_EQ(model.CheckUserAndModelSize(size, op_size, "output"), true);
-
-
-
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
 
 TEST_F(UtestDavinciModel, TestSktEnable) {
@@ -5144,6 +5143,7 @@ TEST_F(UtestDavinciModel, test_copy_model_data) {
   model.run_context_.dynamic_shape_dims.push_back(std::vector<int32_t>({1, 2}));
 
   EXPECT_NE(model.CopyModelData(input_tensor, output_tensor), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
 
 TEST_F(UtestDavinciModel, NnExecute_ffts_zcpy) {

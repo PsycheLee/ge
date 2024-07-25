@@ -1480,6 +1480,7 @@ TEST_F(UtestStreamAllocator, insert_sync_events_with_attached_stream_ok_v2) {
   EXPECT_EQ(allocator.InsertSyncEventsWithAttachedStream(EventType::kEvent), SUCCESS);
   EXPECT_EQ(allocator.attached_node_to_send_events_[b_node].size(), 1U);
   EXPECT_EQ(allocator.attached_node_to_recv_events_[c_node].size(), 1U);
+  dlog_setlevel(0, 3, 0);
 }
 
 TEST_F(UtestStreamAllocator, insert_sync_events_with_attached_stream_with_ref_data_ok) {

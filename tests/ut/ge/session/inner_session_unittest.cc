@@ -398,6 +398,7 @@ TEST_F(UtestInnerSession, RunGraphWithStreamAsync) {
   std::vector<Tensor> outputs;
   dlog_setlevel(0, 0, 0);
   EXPECT_EQ(inner_session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs), GE_SESS_INIT_FAILED);
+  dlog_setlevel(0, 3, 0);
 }
 
 TEST_F(UtestInnerSession, ExecuteGraphWithStreamAsync) {
@@ -411,6 +412,7 @@ TEST_F(UtestInnerSession, ExecuteGraphWithStreamAsync) {
   std::vector<gert::Tensor> outputs;
   dlog_setlevel(0, 0, 0);
   EXPECT_EQ(inner_session.ExecuteGraphWithStreamAsync(graph_id, nullptr, inputs, outputs), GE_SESS_INIT_FAILED);
+  dlog_setlevel(0, 3, 0);
 }
 
 TEST_F(UtestInnerSession, RunGraphAsync) {

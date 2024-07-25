@@ -2159,6 +2159,7 @@ TEST_F(UtestGraphManagerTest, test_ExecuteGraphWithStreamAsync3) {
   rtStream_t stream = (void*)0x01;
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   EXPECT_EQ(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(UtestGraphManagerTest, test_RunGraphWithStreamAsync3) {
@@ -2183,6 +2184,7 @@ TEST_F(UtestGraphManagerTest, test_RunGraphWithStreamAsync3) {
   uint64_t session_id = 1;
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   EXPECT_EQ(graph_manager.RunGraphWithStreamAsync(graph_id, stream, session_id, inputs, outputs), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(UtestGraphManagerTest, test_ExecuteGraphWithStreamAsync) {
@@ -2212,6 +2214,7 @@ TEST_F(UtestGraphManagerTest, test_ExecuteGraphWithStreamAsync) {
   std::vector<gert::Tensor> gert_outputs;
   EXPECT_EQ(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream,
             gert_inputs, gert_outputs), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(UtestGraphManagerTest, test_ExecuteGraphWithStreamAsyncHybridModel) {
@@ -2239,6 +2242,7 @@ TEST_F(UtestGraphManagerTest, test_ExecuteGraphWithStreamAsyncHybridModel) {
   std::vector<gert::Tensor> gert_outputs;
   EXPECT_EQ(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream,
             gert_inputs, gert_outputs), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(UtestGraphManagerTest, test_RunGraph1) {
