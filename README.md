@@ -83,8 +83,8 @@ GE支持源码编译，在源码编译前，请确保环境满足如下要求：
 ## 源码下载
 
   ```bash
-  git clone https://gitee.com/cann/air.git
-  cd air
+  git clone https://gitee.com/ascend/cann-graph-engine.git
+  cd cann-graph-engine
   git submodule init && git submodule update
   ```
 
@@ -115,7 +115,7 @@ GE支持源码编译，在源码编译前，请确保环境满足如下要求：
 
 ## 编译第三方库
 
-`Air`仓依赖一些第三方库, 在正式编译`Air`之前，需要首先完成依赖的三方库编译：
+`cann-graph-engine`仓依赖一些第三方库, 在正式编译`cann-graph-engine`之前，需要首先完成依赖的三方库编译：
 
   ```bash
   bash build_third_party.sh --output_path=${3RD_LIB_PATH}
@@ -123,7 +123,7 @@ GE支持源码编译，在源码编译前，请确保环境满足如下要求：
 
 此命令下载所有依赖的第三方库源码，并完成编译，编译生成的三方库结果会输出到${3RD_LIB_PATH}目录。如果不指定任何选项，上述脚本从`gitee`下载三方库源代码，完成编译后，二进制生成到`./output/third_party`目录。
 
-您可以通过`-h`查看脚本选项，选择期望的下载方式和生成路径。该脚本仅需在编译`Air`前调用一次，生成的二进制目录不会被其他脚本删除。
+您可以通过`-h`查看脚本选项，选择期望的下载方式和生成路径。该脚本仅需在编译`cann-graph-engine`前调用一次，生成的二进制目录不会被其他脚本删除。
 
 当指定源代码目录为本地目录时，本地目录的组织形式为：
 
@@ -162,10 +162,10 @@ some-path-name
 GE提供一键式编译能力，可通过如下命令进行编译：
 
 ```shell
-  bash build.sh --ascend_install_path=${CANN_INSTALL_PATH} --ascend_3rd_lib_path==${3RD_LIB_PATH}
+  bash build.sh --ascend_install_path=${CANN_INSTALL_PATH} --ascend_3rd_lib_path=${3RD_LIB_PATH}
 ```
 
-`--ascend_install_path`选项的默认值为`/usr/local/Ascend/ascend-tools/latest`，编译完成后会在`output/package`目录下生成`CANN-air-linux.{x86_64/aarch64}.run`软件包。
+`--ascend_install_path`选项的默认值为`/usr/local/Ascend/ascend-toolkit/latest`，编译完成后会在`output/package`目录下生成`CANN-graph-engine-linux.{x86_64/aarch64}.run`软件包。
 
 `build.sh`脚本默认从`./output/third_party`下查找三方库，若在执行`build_third_party.sh`时，指定了其他生成三方库的目录，可以通过`build.sh --ascend_3rd_lib_path=<指定的三方库路径>`选项做配置。
 
@@ -180,17 +180,17 @@ GE提供一键式编译能力，可通过如下命令进行编译：
 - 编译执行所有的UT/ST测试用例：
 
   ```shell
-  bash tests/run_test.sh --ascend_install_path=${CANN_INSTALL_PATH} --ascend_3rd_lib_path==${3RD_LIB_PATH}
+  bash tests/run_test.sh --ascend_install_path=${CANN_INSTALL_PATH} --ascend_3rd_lib_path=${3RD_LIB_PATH}
   ````
 
 - 编译执行所有的UT测试用例：
   ```shell
-  bash tests/run_test.sh --ut --ascend_install_path=${CANN_INSTALL_PATH} --ascend_3rd_lib_path==${3RD_LIB_PATH}
+  bash tests/run_test.sh --ut --ascend_install_path=${CANN_INSTALL_PATH} --ascend_3rd_lib_path=${3RD_LIB_PATH}
   ````
 
 - 编译执行所有的ST测试用例：
   ```shell
-  bash tests/run_test.sh --st --ascend_install_path=${CANN_INSTALL_PATH} --ascend_3rd_lib_path==${3RD_LIB_PATH}
+  bash tests/run_test.sh --st --ascend_install_path=${CANN_INSTALL_PATH} --ascend_3rd_lib_path=${3RD_LIB_PATH}
   ```
 
 UT、ST测试用例编译输出目录分别为build_ut、build_st，如果想清除历史编译记录，可以如下操作：
@@ -206,7 +206,7 @@ rm -rf build_ut/ build_st/ output/ build/
 本地验证完成后，可执行如下命令安装编译生成的Graph Engine软件包。
 
 ```shell
-./CANN-air-linux.{x86_64/aarch64}.run --full
+./CANN-graph-engine-linux.{x86_64/aarch64}.run --full
 ```
 
 ## 回滚
@@ -214,14 +214,14 @@ rm -rf build_ut/ build_st/ output/ build/
 若您想回退安装的自定义Graph Engine软件包，恢复到安装`Ascend-cann-toolkit`后的状态，可执行如下命令。
 
 ```shell
-./CANN-air-linux.{x86_64/aarch64}.run --rollback
+./CANN-graph-engine-linux.{x86_64/aarch64}.run --rollback
 ```
 
 ## 贡献指南
 
-Air仓欢迎广大开发者体验并参与贡献，在参与社区贡献前，请参见[cann-community](https://gitee.com/ascend/cann-community/blob/master/README.md)了解行为准则，进行CLA协议签署，了解参与贡献的详细流程。
+`cann-graph-engine`仓欢迎广大开发者体验并参与贡献，在参与社区贡献前，请参见[cann-community](https://gitee.com/ascend/cann-community/blob/master/README.md)了解行为准则，进行CLA协议签署，了解参与贡献的详细流程。
 
-针对Air仓，开发者准备本地代码与提交PR时需要重点关注如下几点：
+针对`cann-graph-engine`仓，开发者准备本地代码与提交PR时需要重点关注如下几点：
 
 1. 请输出满足Google编程规范的代码，详细可参见[Google 开源项目风格指南 ](https://zh-google-styleguide.readthedocs.io/en/latest/)。
 2. 提交PR时，请按照PR模板仔细填写本次PR的业务背景、目的、方案等信息。
