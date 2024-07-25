@@ -41,7 +41,7 @@ class CacheDesc(object):
         >>> tensor_shape = [4, 256]
         >>> tensor_data_type = DataType.DT_FLOAT16
         >>> cache_desc_1 = CacheDesc(tensor_num, tensor_shape, tensor_data_type)
-        >>> # 指定 batch_din_index = 0, seq_len_dim_index = 1
+        >>> # 指定 batch_dim_index = 0, seq_len_dim_index = 1
         >>> cache_desc_2 = CacheDesc(tensor_num, tensor_shape, tensor_data_type, 0, 1)
     """
 
