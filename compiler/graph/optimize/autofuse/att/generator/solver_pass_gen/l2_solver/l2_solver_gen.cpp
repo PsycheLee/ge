@@ -18,14 +18,14 @@
 namespace att {
 const uint32_t SUCCESS = 0;
 const uint32_t FAILED = 1;
-const bool L2TileSolverGen::IsRepeatArgs(const Expr &arg) {
+bool L2TileSolverGen::IsRepeatArgs(const Expr &arg) {
   if (l2_use_->ContainVar(arg)) {
     return true;
   }
   return false;
 }
 
-const bool L2TileSolverGen::IsClashPossible() {
+bool L2TileSolverGen::IsClashPossible() {
   for (uint32_t i = 0; i < input_args_.size(); i++) {
     bool has_repeat_input_arg = true;
     for (auto l2_arg : l2_args_) {
