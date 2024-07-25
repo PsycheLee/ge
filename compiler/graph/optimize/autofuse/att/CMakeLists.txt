@@ -88,7 +88,7 @@ target_include_directories(att PRIVATE
 
 if(DEFINED RUN_TEST)
 target_compile_options(att PRIVATE
-        -g
+        -g --coverage -fprofile-arcs -ftest-coverage
         -fPIC
         -fno-common
         -Wextra
