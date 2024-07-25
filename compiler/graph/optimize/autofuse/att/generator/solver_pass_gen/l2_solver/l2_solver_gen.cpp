@@ -42,7 +42,7 @@ bool L2TileSolverGen::IsClashPossible() {
   return false;
 }
 
-const std::string L2TileSolverGen::GenSolverImpl() {
+std::string L2TileSolverGen::GenSolverImpl() {
   std::stringstream ss;
   ss <<
       "class " + tiling_case_id_ + "L2TileSolver : public L2TileSolver {\n";
@@ -106,7 +106,7 @@ Expr L2TileSolverGen::GetRelateL0Arg(const Expr &l2_arg) {
   return nullptr;
 }
 
-const std::string L2TileSolverGen::GenSolverInvoke() {
+std::string L2TileSolverGen::GenSolverInvoke() {
   std::stringstream ss;
   ss << "  L2TileInput input;\n";
   ss <<

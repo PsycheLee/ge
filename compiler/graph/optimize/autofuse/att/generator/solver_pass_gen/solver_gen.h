@@ -25,8 +25,8 @@ public:
   virtual ~SolverGen() = default;
 
 protected:
-  virtual const std::string GenSolverImpl() = 0;
-  virtual const std::string GenSolverInvoke() = 0;
+  virtual std::string GenSolverImpl() = 0;
+  virtual std::string GenSolverInvoke() = 0;
   std::string tiling_case_id_;
 };
 } // namespace att

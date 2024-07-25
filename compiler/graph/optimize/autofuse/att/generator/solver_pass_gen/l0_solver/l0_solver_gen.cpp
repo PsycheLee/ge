@@ -18,7 +18,7 @@
 namespace att {
 const uint32_t SUCCESS = 0;
 const uint32_t FAILED = 1;
-const std::string L0TileSolverGen::GenSolverImpl() {
+std::string L0TileSolverGen::GenSolverImpl() {
   std::stringstream ss;
   ss <<
       "class " + tiling_case_id_ + "L0TileSolver : public L0TileSolver {\n";
@@ -98,7 +98,7 @@ bool L0TileSolverGen::IsBindMulticore(const Expr &arg) {
   return IsBindMulticore(father_args_map_[arg]);
 }
 
-const std::string L0TileSolverGen::GenSolverInvoke() {
+std::string L0TileSolverGen::GenSolverInvoke() {
   std::stringstream ss;
   ss << "  L0TileInput input;\n";
   ss <<

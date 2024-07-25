@@ -33,7 +33,7 @@ class GeneralSolverGen : public SolverGen {
 public:
   explicit GeneralSolverGen(std::string tiling_caseId) : SolverGen(tiling_caseId) {}
   ~GeneralSolverGen() = default;
-  std::string GenSolverImpl() override;
+   std::string GenSolverImpl() override;
   std::string GenSolverInvoke() override;
 
   void SetSearchArgs(std::vector<Expr> search_args);
