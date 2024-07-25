@@ -115,9 +115,9 @@ Status EngineDaemon::InitializeExecutor() {
 void EngineDaemon::Finalize() {
   MemoryStatisticManager::Instance().Finalize();
   (void)FinalizeMaintenance();
-  CpuSchedEventDispatcher::GetInstance().Finalize();
   (void)ge_executor_.Finalize();
   event_handler_.Finalize();
+  CpuSchedEventDispatcher::GetInstance().Finalize();
   if (rt_context_ != nullptr) {
     is_finish_ = false;
     std::thread th(&EngineDaemon::FinalizeThread, this);
