@@ -435,7 +435,7 @@ class GFlagUtils {
         "                       E.g.: \"dims1_n1,dims1_n2;dims2_n1,dims2_n2\"\n"
         "  --singleop          Single op definition file. atc will generate offline."
         "model(s) for single op if --singleop is set.\n"
-        "  --shard_model_dir              dictionary of split models\n"
+        "  --shard_model_dir              directory of split models\n"
         "  --model_relation_config        relation of split models\n"
         "  --enable_graph_parallel        whether to enable parallel\n"
         "  --graph_parallel_option_path   parallel strategy configuration file\n"
@@ -661,6 +661,10 @@ class GFlagUtils {
 
   static bool CheckDistributeConfig(bool &is_need_check_model) {
     is_need_check_model = true;
+    if (CheckDistributeParamValid(std::string(FLAGS_distributed_cluster_build)) != SUCCESS) {
+      GELOGE(FAILED, "[Check][DistributeBuild] failed!");
+      return false;
+    }
     // cluster_build is to build flow model
     if (FLAGS_distributed_cluster_build == "1") {
       // relation and shared dir should be set at the same time
@@ -708,7 +712,7 @@ class GFlagUtils {
     }
     bool is_need_check_model = true;
     GE_ASSERT_TRUE(CheckDistributeConfig(is_need_check_model),
-                   "Distribute build is enabled and related paramters are invalid");
+                   "Distribute build parameter or related parameters are invalid");
     if (is_need_check_model) {
       GE_CHK_BOOL_RET_STATUS_NOLOG(IsRequiredParameterExists("--model", FLAGS_model), FAILED);
       GE_CHK_BOOL_RET_STATUS(CheckInputPathValid(FLAGS_model, "--model"), FAILED,
