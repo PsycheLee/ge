@@ -1,0 +1,119 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024 All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "buf_occupy_expr.h"
+#include "arg_list_manager.h"
+#include "api_perf_register/ascendc_api_perf.h"
+
+namespace att {
+const std::unordered_map<HardwareDef, std::string> Scope2Str = {
+  {HardwareDef::L1, "L1"},
+  {HardwareDef::UB, "UB"},
+  {HardwareDef::L0A, "L0A"},
+  {HardwareDef::L0B, "L0B"},
+  {HardwareDef::L0C, "L0C"},
+  {HardwareDef::BTBUF, "BTBUF"},
+  {HardwareDef::GM, "GM"},
+  {HardwareDef::HARDWAREERR, "INVALID"}
+};
+
+void BufOccupyExpr::SummaryBufferOccup(std::unordered_map<HardwareDef, Expr> &current_occup,
+                                       const HardwareDef scope, Expr &new_occup) {
+  if (current_occup.find(scope) == current_occup.end()) {
+    current_occup[scope] = new_occup;
+  } else {
+    auto &a = current_occup[scope];
+    current_occup[scope] = att::UpdateExpr(a, new_occup, OP_ADD);
+  }
+}
+
+Status BufOccupyExpr::GetCoTensorSizeExpr(const std::vector<std::vector<TensorPtr>> &co_tensors, Expr &expr) {
+  for (const auto &tensors : co_tensors) {
+    Expr total_size{nullptr};
+    for (const auto &tensor : tensors) {
+      Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(tensor->name);
+      ATT_CHECK_NOTNULL(tensor_size_expr, "Tensor [%s] has no expr.", tensor->name.c_str());
+      if (total_size!= nullptr) {
+        total_size = att::UpdateExpr(total_size, tensor_size_expr, OP_ADD);
+      } else {
+        total_size = tensor_size_expr;
+      }
+    }
+    if (expr == nullptr) {
+      expr = total_size;
+    } else {
+      expr = att::UpdateExpr(expr, total_size, OP_MAX);
+    }
+  }
+  return SUCCESS;
+}
+
+Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareDef, Expr> &buffer_occup) {
+  for (auto &container : tuning_space_->containers) {
+    Expr container_occup_expr;
+    std::set<TensorPtr> co_tensors;  // 收集所用有同存节点的tensor
+    for (const auto &tensors : container->GetCoTensors()) {
+      for (const auto &tensor : tensors) {
+        co_tensors.insert(tensor);
+      }
+    }
+    // 获取共存tensor size total
+    ATT_CHK_STATUS_RET(GetCoTensorSizeExpr(container->GetCoTensors(), container_occup_expr),
+                       "Get tensor size failed.");
+    for (const auto &tensor :container->allocated_tensors) {
+      if (co_tensors.find(tensor) != co_tensors.end()) {
+        continue;
+      }
+      // 对于单个container内的占用，取max
+      Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(tensor->name);
+      ATT_CHECK_NOTNULL(tensor_size_expr, "Tensor [%s] has no expr.", tensor->name.c_str());
+      if (container_occup_expr != nullptr) {
+        container_occup_expr = att::UpdateExpr(container_occup_expr, tensor_size_expr, OP_MAX);
+      } else {
+        container_occup_expr = tensor_size_expr;
+      }
+    }
+    // 最大tensor_size * buffer_num
+    Expr buffer_num_expr = ArgListManager::GetInstance().GetArgExpr(container->name);
+    if (buffer_num_expr != nullptr) {
+      container_occup_expr = att::UpdateExpr(container_occup_expr, buffer_num_expr, OP_MUL);
+      ATT_CHECK_NOTNULL(container_occup_expr, "Container [%s] has no expr.", container->name.c_str());
+      ATTLOGD("Get container [%s] occupy : [%s]", container->name.c_str(),
+              container_occup_expr->ToString().c_str());
+    }
+    for (const auto &scope : container->buf_location) {
+      SummaryBufferOccup(buffer_occup, scope, container_occup_expr);
+      ATTLOGD("Get scope [%d] occupy : [%s]", scope, buffer_occup[scope]->ToString().c_str());
+    }
+  }
+  return SUCCESS;
+}
+
+Status BufOccupyExpr::GetTotalBufferOccup(std::unordered_map<HardwareDef, Expr> &buffer_occup) {
+  // 获取queue的buffer占用
+  GetBufferOccupInContainer(buffer_occup);
+  for (auto &bufferOccupItem : buffer_occup) {
+    auto scopeIter = Scope2Str.find(bufferOccupItem.first);
+    if (scopeIter == Scope2Str.end()) {
+      continue;
+    }
+    ArgListManager::GetInstance().SetArgExpr(scopeIter->second, bufferOccupItem.second);
+  }
+  return SUCCESS;
+}
+
+} // namespace att
+

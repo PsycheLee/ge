@@ -1,0 +1,234 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024 All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "gen_model_info.h"
+#include <fstream>
+#include "parser/tuning_space.h"
+#include "expr_gen/generate_tiling_expr.h"
+#include "parser/ascend_graph_parser.h"
+#include "pass/pass_mgr.h"
+#include "nlohmann/json.hpp"
+
+namespace att {
+constexpr uint32_t PATH_MAX = 4096U;
+const std::string LINUX_FILE_SEPERATOR = "/";
+const std::string MODEL_INFO_FILE_NAME = "model_info.json";
+
+
+Status GeneralModelInfo(const ascir::Graph &graph, ModelInfo &model_info) {
+  // step1: get tuningspace from compute graph
+  TuningSpacePtr tuning_space = MakeShared<TuningSpace>();
+  ATT_CHECK_NOTNULL(tuning_space, "Create tuning space failed.");
+  att::AscendGraphParser ascend_graph_parser(tuning_space);
+  ATT_CHK_STATUS_RET(ascend_graph_parser.GraphParser(graph),
+                     "Get tuning space failed.");
+  // step2: get basic expr constraint
+  att::GenerateTilingExpr tiling_expr(tuning_space);
+  ATT_CHK_STATUS_RET(tiling_expr.Generate(model_info),
+                    "Get basic expr constraint failed.");
+  // step3: call passes to get configs
+  ATTConfig att_config;
+  std::vector<PassFunc> pass_funcs;
+  ATTPassMgr::Instance().GetPassList(pass_funcs);
+  for (auto &pass_func : pass_funcs) {
+    std::map<std::string, std::string> config_str;
+    if (!pass_func(tuning_space, config_str)) {
+      ATTLOGE("Run pass failed.");
+      return FAILED;
+    }
+    for (auto &config : config_str) {
+      ATTLOGD("Exe pass: config[%s], value[%s].", config.first.c_str(), config.second.c_str());
+    }
+    for (auto &config : config_str) {
+      att_config.config_names.emplace_back(config.first);
+      att_config.config_value.insert(config);
+    }
+  }
+  ATTLOGD("Exe passes success.");
+  model_info.tiling_case_id = 0U;
+  return SUCCESS;
+}
+
+Status GeneralModelInfo(std::vector<ascir::Graph> &graph_list, std::vector<ModelInfo> &model_info_list) {
+  uint32_t tiling_key = 0U;
+  // 这里打桩
+  for (auto &graph : graph_list) {
+    ModelInfo model_info;
+    model_info.tiling_case_id = tiling_key;
+    ATT_CHK_STATUS_RET(GeneralModelInfo(graph, model_info), "General model info failed.");
+    model_info_list.emplace_back(model_info);
+    tiling_key++;
+  }
+  if (model_info_list.empty()) {
+    ATTLOGE("No graph need convert.");
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
+void to_json(nlohmann::json &j, const Expr &arg) {
+  j = nlohmann::json{
+    {"expr", arg->ToString()},
+  };
+}
+
+void to_json(nlohmann::json &j, const SymVarInfo &arg) {
+  j = nlohmann::json{
+    {"align", arg.align},
+    {"related_scope", arg.related_scope},
+    {"max_value", arg.max_value},
+  };
+}
+
+void to_json(nlohmann::json &j, const SymConstInfo &arg) {
+  j = nlohmann::json{
+    {"const_value", arg.const_value},
+  };
+}
+
+void to_json(nlohmann::json &j, const SymInfoPtr &arg) {
+  j = nlohmann::json{
+    {"symbol_expr", arg->symbol_expr->ToString()},
+  };
+}
+
+void to_json(nlohmann::json &j, const std::shared_ptr<AttAxis> &arg) {
+  std::string orig_axis;
+  for (auto axis : arg->orig_axis) {
+    orig_axis += axis->name;
+    orig_axis += ",";
+  }
+  std::string parent_axis = arg->parent_axis == nullptr ? "" : arg->parent_axis->name;
+  j = nlohmann::json{
+    {"name", arg->name},
+    {"axis_pos", arg->axis_pos},
+    {"bind_multicore", arg->bind_multicore},
+    {"is_last", arg->is_last},
+    {"is_node_innerest_dim", arg->is_node_innerest_dim},
+    {"size", arg->size},
+    {"orig_axis", orig_axis},
+    {"parent_axis", parent_axis},
+  };
+}
+
+#ifdef OPEN_SPARSE
+void to_json(nlohmann::json &j, const SparseArg &arg) {
+  j = nlohmann::json{
+    {"name", arg.name},
+    {"sparse_type", arg.sparse_group.sparse_type},
+    {"group_id", arg.sparse_group.group_id},
+    {"sparse_idx", arg.sparse_group.sparse_idx},
+    {"token", arg.sparse_group.token},
+    {"basic", arg.basic},
+  };
+}
+#endif
+
+void to_json(nlohmann::json &j, const ATTConfig &info) {
+  j = nlohmann::json{
+    {"config_inputs", info.config_names},
+    {"align_config", info.config_value},
+  };
+}
+
+void to_json(nlohmann::json &j, const ModelInfo &info) {
+  j = nlohmann::json{
+    {"tiling_case_id", info.tiling_case_id},
+    {"hardware_cons", info.hardware_cons},
+    {"eq_exprs", info.eq_exprs},
+    {"leq_exprs", info.leq_exprs},
+    {"objects", info.objects},
+    {"arg_list", info.arg_list},
+#ifdef OPEN_SPARSE
+    {"sparse_args", info.sparse_args},
+    {"sparse_args_name", info.sparse_args_name},
+#endif
+  };
+}
+
+std::string RealPath(const std::string &path) {
+  std::string res;
+  if (path.empty()) {
+    ATTLOGW("Path string is nullptr.");
+    return res;
+  }
+  if (path.size() >= PATH_MAX) {
+    ATTLOGW("File path %s is too long! ", path.c_str());
+    return res;
+  }
+
+  // PATH MAX is the system macro, indicate the maximum length for file path
+  char resolved_path[PATH_MAX] = {0x00};
+
+  // path not exists or not allowed to read, return nullptr
+  // path exists and readable, return the resoved path
+  if (realpath(path.c_str(), resolved_path) != nullptr) {
+    res = resolved_path;
+  } else {
+    ATTLOGW("Path %s is not exist.", path.c_str());
+  }
+
+  return res;
+}
+
+std::string GetRealPath(const std::string &path) {
+  if (path.empty()) {
+    ATTLOGW("Path is empty.");
+    return "";
+  }
+  std::string root_path = RealPath(path);
+  if (root_path.empty()) {
+    ATTLOGW("Invalid path: %s", path.c_str());
+    return "";
+  }
+  if (!LINUX_FILE_SEPERATOR.empty() && (root_path[root_path.size() - 1U] != LINUX_FILE_SEPERATOR.back())) {
+    root_path += LINUX_FILE_SEPERATOR;
+  }
+
+  return root_path;
+}
+
+Status MakeJsonIner(const std::vector<ModelInfo> &model_info_list, std::string &json_info) {
+  nlohmann::json j = nlohmann::json {
+    {"model_info", model_info_list},
+  };
+  json_info = j.dump();
+  std::string file_path = "./";
+  std::ofstream file_stream;
+  std::string model_file = MODEL_INFO_FILE_NAME;
+  model_file = GetRealPath(file_path) + model_file;
+  file_stream.open(model_file, std::ios::out | std::ios::trunc);
+  if (file_stream.is_open()) {
+    file_stream << j.dump();
+    file_stream.close();
+  }
+  return SUCCESS;
+}
+
+Status MakeJson(std::vector<ModelInfo> &model_info_list, std::string &json_info) {
+  ATT_CHK_STATUS_RET(MakeJsonIner(model_info_list, json_info), "Make json failed.");
+  return SUCCESS;
+}
+
+Status MakeJson(ModelInfo &model_info, std::string &json_info) {
+  std::vector<ModelInfo> model_info_list;
+  model_info_list.push_back(model_info);
+  ATT_CHK_STATUS_RET(MakeJson(model_info_list, json_info), "Make json failed.");
+  return SUCCESS;
+}
+
+}  // namespace
+
