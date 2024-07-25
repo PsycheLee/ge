@@ -24,7 +24,7 @@
 namespace att {
 class BufOccupyExpr {
 public:
-  BufOccupyExpr(const TuningSpacePtr &tuning_space) : tuning_space_(tuning_space) {}
+  explicit BufOccupyExpr(const TuningSpacePtr &tuning_space) : tuning_space_(tuning_space) {}
   ~BufOccupyExpr() = default;
   // 按照hardware类型获取需要内存值总和，MAX(tensor_size) * buff_num
   Status GetTotalBufferOccup(std::unordered_map<HardwareDef, Expr> &buffer_occup);

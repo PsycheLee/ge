@@ -30,7 +30,7 @@ struct ScheduleAttr {
 
 class AscendGraphParser {
 public:
-  AscendGraphParser(TuningSpacePtr tuning_space) : tuning_space_(tuning_space) {}
+  explicit AscendGraphParser(TuningSpacePtr tuning_space) : tuning_space_(tuning_space) {}
   virtual ~AscendGraphParser() = default;
 
   Status GraphParser(const ascir::Graph &graph);
@@ -54,13 +54,15 @@ private:
   // 解析tensor内存信息
   Status ParseTensorMemInfo(const ascir::TensorAttr &ascir_tensor_info, const TensorPtr &tensor);
 
+  void ComputeTensorOrigIdx(TensorPtr &tensor);
+
   // 计算tensor大小
   void ComputeTensorSizes(TensorPtr &tensor, ascir::TensorView &tensor_view, const ascir::Graph &graph,
                           bool &inside_loop, int64_t &loop_axis);
 
   // 获取tensor的大小
-  void GetTensorSizes(TensorPtr &tensor, ascir::TensorView &tensor_view, const ascir::Graph &graph,
-                      std::unordered_set<int64_t> &valid_axis, int64_t &loop_axis);
+  Status GetTensorSizes(TensorPtr &tensor, ascir::TensorView &tensor_view, const ascir::Graph &graph,
+                        std::unordered_set<int64_t> &valid_axis, int64_t &loop_axis);
 
   // 获取tensor属性信息
   Status GetTensorAttrs(const ge::NodePtr &node, const TensorPtr &tensor,

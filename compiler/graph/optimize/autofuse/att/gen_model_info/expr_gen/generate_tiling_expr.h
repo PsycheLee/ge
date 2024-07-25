@@ -27,7 +27,7 @@
 namespace att {
 class GenerateTilingExpr {
 public:
-  GenerateTilingExpr(TuningSpacePtr tuning_space) : tuning_space_(tuning_space) {}
+  explicit GenerateTilingExpr(TuningSpacePtr tuning_space) : tuning_space_(tuning_space) {}
   virtual ~GenerateTilingExpr() = default;
 
   Status Generate(ModelInfo &model_info);

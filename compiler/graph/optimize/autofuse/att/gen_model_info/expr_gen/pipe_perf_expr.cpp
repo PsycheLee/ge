@@ -126,13 +126,14 @@ bool PipePerfExpr::CheckInputL2ApiNodes(const NodeInfo &node, std::vector<Tensor
     if (input_tensor->loc == HardwareDef::GM) {
       auto node_type = input_tensor->node_type;
       ATTLOGD("Owner node type is [%s].", node_type.c_str());
-      if (node_type == GTC_DATA) {
-        for (auto &stride_info : input_tensor->ori_stride) {
-          if (stride_info.is_zero) {
-            tensor_ids[idx++] = i;
-            l2_inputs.emplace_back(input_tensor);
-            break;
-          }
+      if (node_type != GTC_DATA) {
+        continue;
+      }
+      for (auto &stride_info : input_tensor->ori_stride) {
+        if (stride_info.is_zero) {
+          tensor_ids[idx++] = i;
+          l2_inputs.emplace_back(input_tensor);
+          break;
         }
       }
     }
@@ -166,21 +167,22 @@ void PipePerfExpr::GetTensorRange(std::vector<std::unordered_map<uint32_t, Tenso
         auto repeat_info = input_tensor->ori_repeat[i];
         dim_range.lower_bound = IntImm(BIT_32, 0U);
         dim_range.upper_bound = StringImm(repeat_info.GetSize());
-        ori_dim_range = dim_range;
-      } else {
-        dim_range.lower_bound = IntImm(BIT_32, 0U);
-        dim_range.upper_bound = IntImm(BIT_32, 1U);
-        auto dim_info = input_tensor->ori_dim_info[i];
-        auto repeat_info = input_tensor->ori_repeat[i];
-        auto axis_name = dim_info->name;
-        // 如果stride==0计算性能是需要考虑dim repeat范围
-        for (auto &output_tensor : node.outputs) {
-          for (uint32_t j = 0U; j < output_tensor->ori_stride.size(); j++) {
-            if (output_tensor->ori_dim_info[j]->name == axis_name) {
-              ori_dim_range.lower_bound = IntImm(BIT_32, 0U);
-              ori_dim_range.upper_bound = StringImm(output_tensor->ori_repeat[j].GetSize());
-              break;
-            }
+        coordinate.emplace_back(dim_range);
+        ori_coordinate.emplace_back(dim_range);
+        continue;
+      }
+      dim_range.lower_bound = IntImm(BIT_32, 0U);
+      dim_range.upper_bound = IntImm(BIT_32, 1U);
+      auto dim_info = input_tensor->ori_dim_info[i];
+      auto repeat_info = input_tensor->ori_repeat[i];
+      auto axis_name = dim_info->name;
+      // 如果stride==0计算性能是需要考虑dim repeat范围
+      for (auto &output_tensor : node.outputs) {
+        for (uint32_t j = 0U; j < output_tensor->ori_stride.size(); j++) {
+          if (output_tensor->ori_dim_info[j]->name == axis_name) {
+            ori_dim_range.lower_bound = IntImm(BIT_32, 0U);
+            ori_dim_range.upper_bound = StringImm(output_tensor->ori_repeat[j].GetSize());
+            break;
           }
         }
       }

@@ -216,7 +216,7 @@ struct Container {
 using ContainerPtr = std::shared_ptr<Container>;
 
 struct Queue : public Container {
-  Queue(const std::string &name) : Container(name) {}
+  explicit Queue(const std::string &name) : Container(name) {}
   int32_t GetBufferNum()
   {
     return buffer_num;
@@ -225,7 +225,7 @@ struct Queue : public Container {
 };
 
 struct Buf : public Container {
-  Buf(const std::string &name) : Container(name) {}
+  explicit Buf(const std::string &name) : Container(name) {}
   int32_t GetBufferNum()
   {
     return buffer_num;

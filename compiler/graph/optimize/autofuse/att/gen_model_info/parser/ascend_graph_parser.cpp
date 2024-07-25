@@ -289,41 +289,9 @@ Status AscendGraphParser::ParseTensorMemInfo(const ascir::TensorAttr &ascir_tens
   return SUCCESS;
 }
 
-void AscendGraphParser::ComputeTensorSizes(TensorPtr &tensor, ascir::TensorView &tensor_view,
-                                           const ascir::Graph &graph,
-                                           bool &inside_loop, int64_t &loop_axis) {
-  std::unordered_map<int64_t, int64_t> rec_idx;
-  int64_t last_axis = -1;
-
-  for (auto &axis_id : tensor_view.vectorized_axis()) {
-    for (size_t i = 0U; i < tensor_view.axis().size(); i++) {
-      if (axis_id == tensor_view.axis()[i]) {
-        // 记录向量轴信息
-        if (!tensor_view.strides()[i].is_zero) {
-          tensor->repeat.emplace_back(ConvertAscirSize(tensor_view.repeats()[i], graph));
-          tensor->stride.emplace_back(ConvertAscirSize(tensor_view.strides()[i], graph));
-          tensor->dim_info.emplace_back(sub_axes_info_[axis_id]);
-          tensor->loop_info.emplace_back(inside_loop);
-          for (size_t j = 0U; j < i; j++) {
-            if ((rec_idx.find(j) != rec_idx.end()) && (orig_axes_info_[axis_id] == orig_axes_info_[rec_idx[j]])) {
-              tensor->orig_idx.emplace_back(j);
-              break;
-            }
-          }
-          if (tensor->orig_idx.size() < tensor->repeat.size()) {
-            tensor->orig_idx.emplace_back(i);
-          }
-          rec_idx[i] = axis_id;
-          last_axis = axis_id;
-        }
-        break;
-      }
-    }
-    inside_loop = inside_loop || (axis_id == loop_axis);
-  }
-
+void AscendGraphParser::ComputeTensorOrigIdx(TensorPtr &tensor) {
   for (int32_t i = tensor->orig_idx.size() - 1; i >= 0; i--) {
-    if ((i > 0) && tensor->orig_idx[i] <= tensor->orig_idx[i - 1]) {
+    if ((i > 0) && (tensor->orig_idx[i] <= tensor->orig_idx[i - 1])) {
       int64_t idx = tensor->orig_idx[i];
       for (int32_t j = 0; j < i; j++) {
         if (tensor->orig_idx[j] == idx) {
@@ -337,8 +305,44 @@ void AscendGraphParser::ComputeTensorSizes(TensorPtr &tensor, ascir::TensorView 
   }
 }
 
-void AscendGraphParser::GetTensorSizes(TensorPtr &tensor, ascir::TensorView &tensor_view, const ascir::Graph &graph,
-                                       std::unordered_set<int64_t> &valid_axis, int64_t &loop_axis) {
+void AscendGraphParser::ComputeTensorSizes(TensorPtr &tensor, ascir::TensorView &tensor_view,
+                                           const ascir::Graph &graph,
+                                           bool &inside_loop, int64_t &loop_axis) {
+  std::unordered_map<int64_t, int64_t> rec_idx;
+  int64_t last_axis = -1;
+
+  for (auto &axis_id : tensor_view.vectorized_axis()) {
+    for (size_t i = 0U; i < tensor_view.axis().size(); i++) {
+      if (axis_id != tensor_view.axis()[i]) {
+        continue;
+      }
+      // 记录向量轴信息
+      if (tensor_view.strides()[i].is_zero) {
+        break;
+      }
+      tensor->repeat.emplace_back(ConvertAscirSize(tensor_view.repeats()[i], graph));
+      tensor->stride.emplace_back(ConvertAscirSize(tensor_view.strides()[i], graph));
+      tensor->dim_info.emplace_back(sub_axes_info_[axis_id]);
+      tensor->loop_info.emplace_back(inside_loop);
+      for (size_t j = 0U; j < i; j++) {
+        if ((rec_idx.find(j) != rec_idx.end()) && (orig_axes_info_[axis_id] == orig_axes_info_[rec_idx[j]])) {
+          tensor->orig_idx.emplace_back(j);
+          break;
+        }
+      }
+      if (tensor->orig_idx.size() < tensor->repeat.size()) {
+        tensor->orig_idx.emplace_back(i);
+      }
+      rec_idx[i] = axis_id;
+      last_axis = axis_id;
+      break;
+    }
+    inside_loop = inside_loop || (axis_id == loop_axis);
+  }
+}
+
+Status AscendGraphParser::GetTensorSizes(TensorPtr &tensor, ascir::TensorView &tensor_view, const ascir::Graph &graph,
+                                         std::unordered_set<int64_t> &valid_axis, int64_t &loop_axis) {
   // 目前tensor axis等同node的axis
   auto axis_num = tensor_view.axis().size();
   auto vectorized_axis = tensor_view.vectorized_axis();
@@ -356,33 +360,36 @@ void AscendGraphParser::GetTensorSizes(TensorPtr &tensor, ascir::TensorView &ten
     }
   }
   // 获取vectorized轴之外包含stride==0的repeat信息
-  if (vectorized_axis.size() != 0U) {
-    bool enter_block = false;
-    for (size_t i = 0U; i < axis_num; i++) {
-      if (find(vectorized_axis.begin(), vectorized_axis.end(), tensor_view.axis()[i]) == vectorized_axis.end()) {
-        if (sub_axes_info_[tensor_view.axis()[i]]->is_bind_multi_core) {
-          enter_block = true;
-        }
-        if (!enter_block) {
-          continue;
-        }
-        // 非向量轴且是block inner轴
-        tensor->ori_dim_info.emplace_back(sub_axes_info_[tensor_view.axis()[i]]);
-        tensor->ori_repeat.emplace_back(ConvertAscirSize(tensor_view.repeats()[i], graph));
-        if (tensor_view.strides()[i].is_zero) {
-          SizeInfo size_info;
-          size_info.is_zero = true;
-          tensor->ori_stride.emplace_back(size_info);
-        } else {
-          tensor->ori_stride.emplace_back(ConvertAscirSize(tensor_view.strides()[i], graph));
-        }
-        if (tensor_view.axis()[i] == loop_axis) {
-          break;
-        }
+  if (vectorized_axis.size() == 0U) {
+    ATTLOGE("Get tensor [%s] info failed.",  tensor->name.c_str());
+    return FAILED;
+  }
+  bool enter_block = false;
+  for (size_t i = 0U; i < axis_num; i++) {
+    if (find(vectorized_axis.begin(), vectorized_axis.end(), tensor_view.axis()[i]) == vectorized_axis.end()) {
+      if (sub_axes_info_[tensor_view.axis()[i]]->is_bind_multi_core) {
+        enter_block = true;
+      }
+      if (!enter_block) {
+        continue;
+      }
+      // 非向量轴且是block inner轴
+      tensor->ori_dim_info.emplace_back(sub_axes_info_[tensor_view.axis()[i]]);
+      tensor->ori_repeat.emplace_back(ConvertAscirSize(tensor_view.repeats()[i], graph));
+      if (tensor_view.strides()[i].is_zero) {
+        SizeInfo size_info;
+        size_info.is_zero = true;
+        tensor->ori_stride.emplace_back(size_info);
+      } else {
+        tensor->ori_stride.emplace_back(ConvertAscirSize(tensor_view.strides()[i], graph));
+      }
+      if (tensor_view.axis()[i] == loop_axis) {
+        break;
       }
     }
   }
   ComputeTensorSizes(tensor, tensor_view, graph, inside_loop, loop_axis);
+  ComputeTensorOrigIdx(tensor);
 }
 
 Status AscendGraphParser::GetTensorAttrs(const ge::NodePtr &node, const TensorPtr &tensor, size_t id, bool input) {
@@ -489,7 +496,8 @@ Status AscendGraphParser::ParserNodeOutputInfos(const ge::NodePtr &ge_node, cons
       tensor->loc = HardwareDef::UB;
     }
 
-    GetTensorSizes(tensor, output_tensor, graph, valid_axis, loop_axis);
+    ATT_CHK_STATUS_RET(GetTensorSizes(tensor, output_tensor, graph, valid_axis, loop_axis),
+                       "Get tensor size[%s] failed.", tensor->name.c_str());
 
     ATT_CHK_STATUS_RET(GetTensorAttrs(node, tensor, out_id, false),
                        "Get node[%s] output [%d] attrs failed.", node_info.name.c_str(), out_id);
@@ -555,7 +563,8 @@ Status AscendGraphParser::ParserNodeInputInfos(const ge::NodePtr &ge_node, const
     ATTLOGD("Get node [%s] input[%d] datatype [%s] name[%s]", node_info.name.c_str(), in_id,
             DtypeToStr(node->GetOpDesc()->GetInputDesc(in_id).GetDataType()).c_str(), tensor->name.c_str());
     // 取vectorized axis作为tensor dim, 认为vectorized axis的size才会占用local buffer
-    GetTensorSizes(tensor, *node.inputs[in_id].operator->(), graph, valid_axis, loop_axis);
+    ATT_CHK_STATUS_RET(GetTensorSizes(tensor, *node.inputs[in_id].operator->(), graph, valid_axis, loop_axis),
+                       "Get tensor size[%s] failed.", tensor->name.c_str());
 
     // 只有data类型的输入 tensor才有mem信息
     auto peer_out = node->GetInDataAnchor(in_id)->GetPeerOutAnchor();
