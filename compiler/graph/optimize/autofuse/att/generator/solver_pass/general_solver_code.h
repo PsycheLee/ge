@@ -57,14 +57,14 @@ static std::string GetGeneralSolver() {
   general_solver += "\n";
   general_solver += "struct UpdateInfo\n";
   general_solver += "{\n";
-  general_solver += "    int idx{0};\n";
+  general_solver += "    int32_t idx{0};\n";
   general_solver += "    uint32_t thres{0};\n";
   general_solver +=
       "    UpdateDirection update_direction{UpdateDirection::NONE};\n";
   general_solver += "    double init_obj{0};\n";
   general_solver += "    double init_cons{0};\n";
   general_solver +=
-      "    UpdateInfo(int idx, uint32_t thres, UpdateDirection direction, "
+      "    UpdateInfo(int32_t idx, uint32_t thres, UpdateDirection direction, "
       "double obj = 0, double cons = 0) : idx(idx), thres(thres), "
       "update_direction(direction), init_obj(obj), init_cons(cons) {}\n";
   general_solver += "};\n";
@@ -82,7 +82,7 @@ static std::string GetGeneralSolver() {
   general_solver += "class VisitedNode\n";
   general_solver += "{\n";
   general_solver += "public:\n";
-  general_solver += "    explicit VisitedNode(int var_num) : depth(var_num)\n";
+  general_solver += "    explicit VisitedNode(int32_t var_num) : depth(var_num)\n";
   general_solver += "    {\n";
   general_solver += "        head = new Node(0);\n";
   general_solver += "        tail = head;\n";
@@ -101,15 +101,15 @@ static std::string GetGeneralSolver() {
   general_solver += "    Node *GetVarVal(uint32_t *vars);\n";
   general_solver += "\n";
   general_solver += "private:\n";
-  general_solver += "    int depth{0};\n";
+  general_solver += "    int32_t depth{0};\n";
   general_solver += "    Node *head{nullptr};\n";
   general_solver += "    Node *tail{nullptr};\n";
   general_solver += "};\n";
   general_solver += "\n";
   general_solver += "struct SolverInput\n";
   general_solver += "{\n";
-  general_solver += "    int var_num{0};\n";
-  general_solver += "    int leq_num{0};\n";
+  general_solver += "    int32_t var_num{0};\n";
+  general_solver += "    int32_t leq_num{0};\n";
   general_solver += "    uint32_t *upper_bound{nullptr};\n";
   general_solver += "    uint32_t *cur_vars{nullptr};\n";
   general_solver += "    bool *update_last{nullptr};\n";
@@ -117,9 +117,9 @@ static std::string GetGeneralSolver() {
   general_solver += "\n";
   general_solver += "struct SolverConfig\n";
   general_solver += "{\n";
-  general_solver += "    int top_num{5};\n";
-  general_solver += "    int search_length{1};\n";
-  general_solver += "    int iterations{500};\n";
+  general_solver += "    int32_t top_num{5};\n";
+  general_solver += "    int32_t search_length{1};\n";
+  general_solver += "    int32_t iterations{500};\n";
   general_solver += "    bool simple_ver{false};\n";
   general_solver += "    bool get_log{true};\n";
   general_solver += "    double momentum_factor{0.9};\n";
@@ -138,7 +138,7 @@ static std::string GetGeneralSolver() {
                     "uint32_t *varval);\n";
   general_solver += "\n";
   general_solver += "private:\n";
-  general_solver += "    int var_num_{0};\n";
+  general_solver += "    int32_t var_num_{0};\n";
   general_solver += "    double obj_{0};\n";
   general_solver += "    double cons_{0};\n";
   general_solver += "    uint32_t *vars_{nullptr};\n";
@@ -149,29 +149,29 @@ static std::string GetGeneralSolver() {
   general_solver += "public:\n";
   general_solver += "    ~Result()\n";
   general_solver += "    {\n";
-  general_solver += "        for (int i = 0; i < solution_num_; i++)\n";
+  general_solver += "        for (int32_t i = 0; i < solution_num_; i++)\n";
   general_solver += "        {\n";
   general_solver += "            delete solution_[i];\n";
   general_solver += "        }\n";
   general_solver += "        delete[] solution_;\n";
   general_solver += "    }\n";
-  general_solver += "    bool SetResult(int top_num, int var_num);\n";
+  general_solver += "    bool SetResult(int32_t top_num, int32_t var_num);\n";
   general_solver +=
       "    bool AddVarVal(uint32_t *vars, double obj, double cons);\n";
   general_solver +=
-      "    bool GetResult(int &solution_num, uint32_t *solution);\n";
+      "    bool GetResult(int32_t &solution_num, uint32_t *solution);\n";
   general_solver += "\n";
   general_solver += "private:\n";
-  general_solver += "    int top_n_{0};\n";
-  general_solver += "    int var_num_{0};\n";
-  general_solver += "    int solution_num_{0};\n";
+  general_solver += "    int32_t top_n_{0};\n";
+  general_solver += "    int32_t var_num_{0};\n";
+  general_solver += "    int32_t solution_num_{0};\n";
   general_solver += "    VarVal **solution_{nullptr};\n";
   general_solver += "};\n";
   general_solver += "\n";
   general_solver += "struct VarInfo\n";
   general_solver += "{\n";
-  general_solver += "    int var_num{0};\n";
-  general_solver += "    int chosen_var_idx{-1};\n";
+  general_solver += "    int32_t var_num{0};\n";
+  general_solver += "    int32_t chosen_var_idx{-1};\n";
   general_solver += "    uint32_t *upper_bound{nullptr};\n";
   general_solver += "    uint32_t *history_vars{nullptr};\n";
   general_solver += "    uint32_t *rec_vars{nullptr};\n";
@@ -191,7 +191,7 @@ static std::string GetGeneralSolver() {
   general_solver += "\n";
   general_solver += "struct ConsInfo\n";
   general_solver += "{\n";
-  general_solver += "    int leq_num{0};\n";
+  general_solver += "    int32_t leq_num{0};\n";
   general_solver += "    double *leqs{nullptr};\n";
   general_solver += "    ~ConsInfo()\n";
   general_solver += "    {\n";
@@ -229,17 +229,17 @@ static std::string GetGeneralSolver() {
   general_solver += "    }\n";
   general_solver += "\n";
   general_solver += "    bool Init(const SolverInput &input);\n";
-  general_solver += "    bool Run(int &solution_num, uint32_t *solutions);\n";
+  general_solver += "    bool Run(int32_t &solution_num, uint32_t *solutions);\n";
   general_solver += "\n";
-  general_solver += "    int GetVarNum() const;\n";
+  general_solver += "    int32_t GetVarNum() const;\n";
   general_solver += "    bool SetCurVars(uint32_t *vars);\n";
   general_solver += "    bool SetUpperBound(uint32_t *upper_bound);\n";
   general_solver += "\n";
-  general_solver += "    void PrintCurVars(int iter);\n";
+  general_solver += "    void PrintCurVars(int32_t iter);\n";
   general_solver += "\n";
   general_solver +=
       "    double GetFuncVal(uint32_t *vars, FuncInfo func_info);\n";
-  general_solver += "    UpdateDirection GetDescent(uint32_t *vars, int idx, "
+  general_solver += "    UpdateDirection GetDescent(uint32_t *vars, int32_t idx, "
                     "FuncInfo func_info);\n";
   general_solver += "\n";
   general_solver += "    virtual void MapVarVal(uint32_t *vars) = 0;\n";
@@ -247,22 +247,22 @@ static std::string GetGeneralSolver() {
   general_solver += "    virtual double GetBuffCost(uint32_t *vars) = 0;\n";
   general_solver += "    virtual double GetLeqCost(uint32_t *vars) = 0;\n";
   general_solver +=
-      "    virtual bool CheckLocalValid(double *leqs, int idx) = 0;\n";
-  general_solver += "    virtual void UpdateLeqs(uint32_t *vars, int idx, "
+      "    virtual bool CheckLocalValid(double *leqs, int32_t idx) = 0;\n";
+  general_solver += "    virtual void UpdateLeqs(uint32_t *vars, int32_t idx, "
                     "double *leqs) = 0;\n";
   general_solver += "\n";
   general_solver += "private:\n";
   general_solver += "    bool SetVarInfo(const SolverInput &input);\n";
-  general_solver += "    bool SetConsInfo(int leq_num);\n";
-  general_solver += "    bool SetMomentum(int var_num);\n";
-  general_solver += "    bool SetResult(int top_num, int var_num);\n";
+  general_solver += "    bool SetConsInfo(int32_t leq_num);\n";
+  general_solver += "    bool SetMomentum(int32_t var_num);\n";
+  general_solver += "    bool SetResult(int32_t top_num, int32_t var_num);\n";
   general_solver += "\n";
   general_solver += "    bool SetSolverInput(const SolverInput &input);\n";
   general_solver += "    bool SearchVars(uint32_t *vars) const;\n";
-  general_solver += "    bool UpdateCurVarVal(uint32_t value, int idx);\n";
+  general_solver += "    bool UpdateCurVarVal(uint32_t value, int32_t idx);\n";
   general_solver += "\n";
   general_solver +=
-      "    Locality GetLocality(int idx, UpdateDirection update_direction);\n";
+      "    Locality GetLocality(int32_t idx, UpdateDirection update_direction);\n";
   general_solver += "    bool GetCoarseLoc(const UpdateInfo *update_info, "
                     "uint32_t &step, Locality &cur_locality);\n";
   general_solver += "    bool GetFineLoc(const UpdateInfo *update_info, "
@@ -272,10 +272,10 @@ static std::string GetGeneralSolver() {
   general_solver +=
       "    bool LocateLoc(const UpdateInfo *update_info, uint32_t &step, "
       "Locality &cur_locality, Locality &best_locality);\n";
-  general_solver += "    bool TryLocate(int idx, double init_obj, Locality "
+  general_solver += "    bool TryLocate(int32_t idx, double init_obj, Locality "
                     "&best_locality);\n";
   general_solver += "\n";
-  general_solver += "    TunePriority GetTunePriority(int idx, double rec_obj, "
+  general_solver += "    TunePriority GetTunePriority(int32_t idx, double rec_obj, "
                     "double &cur_obj);\n";
   general_solver +=
       "    bool SearchLoc(const UpdateInfo *update_info, uint32_t &step, "
@@ -288,20 +288,20 @@ static std::string GetGeneralSolver() {
                     "cur_obj, uint32_t &step, TunePriority &cur_priority, "
                     "TunePriority &best_priority);\n";
   general_solver +=
-      "    bool TryTune(int idx, UpdateDirection update_direction, double "
+      "    bool TryTune(int32_t idx, UpdateDirection update_direction, double "
       "init_obj, double init_cons, TunePriority &best_priority);\n";
   general_solver += "\n";
   general_solver += "    bool CheckValid() const;\n";
   general_solver += "    void ResetMomentum();\n";
-  general_solver += "    void UpdateMomentum(int idx, double update_value, "
+  general_solver += "    void UpdateMomentum(int32_t idx, double update_value, "
                     "Locality cur_locality, Locality &best_locality);\n";
   general_solver +=
-      "    void UpdateMomentum(int idx, double update_value, TunePriority "
+      "    void UpdateMomentum(int32_t idx, double update_value, TunePriority "
       "cur_priority, TunePriority &best_priority);\n";
   general_solver += "    bool GetBestChoice();\n";
   general_solver += "    bool UpdateBestVar();\n";
   general_solver += "\n";
-  general_solver += "    void Initialize(int iter);\n";
+  general_solver += "    void Initialize(int32_t iter);\n";
   general_solver += "    bool LocateRegion();\n";
   general_solver += "    bool FineTune();\n";
   general_solver += "    bool RecordBestVarVal(double obj);\n";
@@ -333,11 +333,11 @@ static std::string GetGeneralSolver() {
   general_solver += "    return abs < epsilon;\n";
   general_solver += "}\n";
   general_solver += "\n";
-  general_solver += "inline int GetValue(UpdateDirection update_direction)\n";
+  general_solver += "inline int32_t GetValue(UpdateDirection update_direction)\n";
   general_solver += "{\n";
-  general_solver += "    const int positive = 1;\n";
-  general_solver += "    const int none = 0;\n";
-  general_solver += "    const int negative = -1;\n";
+  general_solver += "    const int32_t positive = 1;\n";
+  general_solver += "    const int32_t none = 0;\n";
+  general_solver += "    const int32_t negative = -1;\n";
   general_solver +=
       "    return (update_direction == UpdateDirection::POSITIVE) ? positive : "
       "(update_direction == UpdateDirection::NEGATIVE ? negative : none);\n";
