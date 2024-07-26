@@ -22,9 +22,7 @@ class SlogStub {
   }
   static SlogStub *GetInstance();
   static void SetInstance(std::shared_ptr<SlogStub> stub);
-  virtual ~SlogStub() {
-    log_init = false;
-  };
+  virtual ~SlogStub();
 
   virtual void Log(int module_id, int level, const char *fmt, va_list args) = 0;
   int Format(char *buff, size_t buff_len, int module_id, int level, const char *fmt, va_list args);
@@ -54,9 +52,7 @@ class SlogStub {
   int GetLevel() const {
     return log_level_;
   }
-  void SetLevel(int level) {
-    log_level_ = level;
-  }
+  void SetLevel(int level);
   void SetLevelDebug() {
     SetLevel(DLOG_DEBUG);
   }

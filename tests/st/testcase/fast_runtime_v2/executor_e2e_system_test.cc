@@ -54,6 +54,7 @@ class GraphExecutorWithKernelUnitTest : public bg::BgTest {
     std::string opp_path = "./";
     std::string opp_version = "version.info";
     setenv("ASCEND_OPP_PATH", opp_path.c_str(), 1);
+    setenv("GE_USE_STATIC_MEMORY", "3", 1);
     system(("touch " + opp_version).c_str());
     system(("echo 'Version=3.20.T100.0.B356' > " + opp_version).c_str());
     memory::RtsCachingMemAllocator::GetAllocator(0, RT_MEMORYINFO_HBM)->Recycle();
@@ -64,6 +65,7 @@ class GraphExecutorWithKernelUnitTest : public bg::BgTest {
     Test::TearDown();
     system("rm -f ./version.info");
     unsetenv("ASCEND_OPP_PATH");
+    unsetenv("GE_USE_STATIC_MEMORY");
     while (bg::ValueHolder::PopGraphFrame() != nullptr) {}
   }
 };

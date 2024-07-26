@@ -26,6 +26,7 @@
 #include "runtime_stub.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
 #include "graph/load/model_manager/davinci_model.h"
+#include "graph/manager/active_memory_allocator.h"
 
 using namespace testing;
 using namespace ge;
@@ -113,7 +114,12 @@ class UtestMemoryAssignerManualTest : public testing::Test {
       if (lxfusion_engine_name.empty()) {
         (void)AttrUtils::GetStr(op_desc, ATTR_NAME_ENGINE_TYPE, lxfusion_engine_name);
         if (lxfusion_engine_name.empty()) {
-          lxfusion_engine_name = lxfusion_op_kernel_lib_name;
+          auto pos = lxfusion_op_kernel_lib_name.find("_OP_STORE");
+          if (pos != std::string::npos) {
+            lxfusion_engine_name = lxfusion_op_kernel_lib_name.substr(0U, pos);
+          } else {
+            lxfusion_engine_name = lxfusion_op_kernel_lib_name;
+          }
           GELOGI("Set %s engine_name to %s", op_desc->GetName().c_str(), lxfusion_engine_name.c_str());
         }
         (void)AttrUtils::SetStr(op_desc, ATTR_NAME_ENGINE_NAME_FOR_LX, lxfusion_engine_name);
@@ -300,6 +306,7 @@ TEST_F(UtestMemoryAssignerManualTest, memory_assign_with_report) {
         clock_gettime(CLOCK_REALTIME, &t_end);
         total_time += interval(t_begin, t_end).tv_nsec;
       }
+      memorys.erase(it);
     }
   };
 
@@ -366,9 +373,16 @@ TEST_F(UtestMemoryAssignerManualTest, memory_assign_with_report) {
       }
     }
     memorys.clear();
+    std::string ex_info;
+    for (auto allocator : allocators) {
+      if (allocator.second->GetScalableAllocator() != nullptr) {
+        ex_info.append(allocator.second->GetScalableAllocator()->GetStatics());
+      }
+    }
     if (total_count != 0U) {
       std::cout<<"step:"<<step<<" total_time:"<<total_time<<"ns total_count:"<<total_count<<" average:"
-          <<total_time/total_count<<"ns"<<std::endl;
+          <<total_time/total_count<<"ns "<<ex_info<<" page size:"
+          <<ge::ActiveMemoryUtil::SizeToString(kLargePageSize)<<std::endl;
       total_count = 0U;
       total_time = 0U;
     }

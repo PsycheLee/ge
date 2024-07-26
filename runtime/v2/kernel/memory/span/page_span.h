@@ -33,6 +33,11 @@ class PageSpan : public ge::MemBlock, public LinkNode<PageSpan> {
     page_len_ = 0;
     link_.next_ = nullptr;
     link_.prev_ = nullptr;
+    ref_span_ = nullptr;
+    try_split_page_len_ = 0;
+    real_size_ = 0U;
+    new_va_span_ = false;
+    pa_list_.clear();
   }
 
   void Alloc(PageLen page_len) {
@@ -83,6 +88,33 @@ class PageSpan : public ge::MemBlock, public LinkNode<PageSpan> {
 
   bool IsSplitable(const PageLen page_len);
 
+  void SetRealSize(size_t real_size) {
+    real_size_ = real_size;
+  }
+
+  size_t GetRealSize() const {
+    return real_size_;
+  }
+
+  void SetRefSpan(PageSpan *ref_span) {
+    ref_span_ = ref_span;
+  }
+
+  PageSpan *GetRefSpan() const {
+    return ref_span_;
+  }
+
+  bool IsNewVaSpan() const {
+    return new_va_span_;
+  }
+
+  void SetNewVaSpan(bool new_va_span) {
+    new_va_span_ = new_va_span;
+  }
+
+  std::vector<size_t> &GetPaList() {
+    return pa_list_;
+  }
  private:
   BlockAddr block_addr_{nullptr};
   PageLen page_len_{0};
@@ -90,6 +122,10 @@ class PageSpan : public ge::MemBlock, public LinkNode<PageSpan> {
 
   SpanBuddyLink buddy_link_;
   ScalableAllocator &scalable_allocator_;
+  std::vector<size_t> pa_list_;
+  size_t real_size_{0U};
+  PageSpan *ref_span_{nullptr};
+  bool new_va_span_{false};
 };
 }
 

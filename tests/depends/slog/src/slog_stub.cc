@@ -19,6 +19,7 @@
 #include <unistd.h>
 
 namespace ge {
+int ge_log_level = DLOG_ERROR;
 class DefaultSlogStub : public SlogStub {
  public:
   DefaultSlogStub() : SlogStub() {
@@ -40,6 +41,17 @@ class DefaultSlogStub : public SlogStub {
     }
   }
 };
+
+SlogStub::~SlogStub() {
+  log_init = false;
+  ge_log_level = DLOG_ERROR;
+}
+
+void SlogStub::SetLevel(int level) {
+  log_level_ = level;
+  ge_log_level = level;
+}
+
 std::shared_ptr<SlogStub> stub_ins = nullptr;
 SlogStub *SlogStub::GetInstance() {
   static DefaultSlogStub stub;
@@ -165,6 +177,9 @@ int dlog_setlevel(int module_id, int level, int enable_event) {
   // 设置环境变量时忽略用例代码里的设置
   if (log_level == nullptr) {
     ge::SlogStub::GetInstance()->SetLevel(level);
+    if (module_id == GE) {
+      ge::ge_log_level = level;
+    }
   }
   return 0;
 }
@@ -176,6 +191,9 @@ int dlog_getlevel(int module_id, int *enable_event) {
 int CheckLogLevel(int moduleId, int log_level_check) {
   if (moduleId & RUN_LOG_MASK) {
     return 1;
+  }
+  if (moduleId == GE) {
+    return log_level_check >= ge::ge_log_level;
   }
   return log_level_check >= dlog_getlevel(moduleId, nullptr);
 }

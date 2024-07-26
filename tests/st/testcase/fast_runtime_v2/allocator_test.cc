@@ -441,4 +441,52 @@ TEST_F(Runtime2AllocatorSystemTest, ExternalAllocator_AllwaysExternalAllocator) 
   ge::RuntimeStub::Reset();
 }
 
+TEST_F(Runtime2AllocatorSystemTest, expandable_memory_allocator_hole) {
+  std::map<std::string, std::string> graph_options;
+  graph_options[ge::STATIC_MEMORY_POLICY] = "3";
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+  size_t alloc_size = 12U * 1024U * 1024U;
+  auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
+  auto scalable_allocator = caching_allocator->GetScalableAllocator();
+
+  auto span1 = caching_allocator->Malloc(alloc_size);
+  // va |--11|1111|
+  ASSERT_NE(span1, nullptr);
+  auto span2 = caching_allocator->Malloc(4U * 1024U *1024U);
+  // va |2211|1111|
+  ASSERT_NE(span2, nullptr);
+
+  span1->Free();
+  // va |22--|----|
+  auto span3 = caching_allocator->Malloc(24U * 1024U * 1024U);
+  // new_va |3333|3333|3333|
+  // va |3333|3333|22--|3333|
+  auto addr3 = span3->GetAddr();
+  auto span4 = caching_allocator->Malloc(4U * 1024U * 1024U);
+  // new_va |3333|3333|3333|
+  // va |3333|3333|2244|3333|
+  span3->Free();
+  // new_va |----|----|----|
+  // va |----|----|2244|----|
+  auto span5 = caching_allocator->Malloc(16U * 1024U * 1024U);
+  // new_va |5555|5555|----|
+  // va |5555|5555|2244|----|
+  auto span6 = caching_allocator->Malloc(24U * 1024U * 1024U);
+  // new_va |5555|5555|----|
+  // new_va |6666|6666|6666|
+  // va |6666|6666|5555|5555|2244|6666|
+  auto addr6 = span5->GetAddr();
+  ASSERT_NE(addr3, addr6);
+
+  ASSERT_EQ(scalable_allocator->GetReachTheoryRate(), static_cast<float>(ge::kRatioBase));
+  span2->Free();
+  span4->Free();
+  span5->Free();
+  span6->Free();
+  ASSERT_EQ(scalable_allocator->GetStatics().empty(), false);
+  scalable_allocator->Finalize(false);
+  caching_allocator.reset(nullptr);
+  graph_options[ge::STATIC_MEMORY_POLICY] = "0";
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+}
 }  // namespace gert
