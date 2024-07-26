@@ -19,7 +19,7 @@ int32_t SMAX(int32_t a, int32_t b)
     return (a > b) ? a : b;
 }
 
-int32_t SMIN(int32_t a, int32_t b)
+uint32_t SMIN(int32_t a, int32_t b)
 {
     return (a < b) ? a : b;
 }
