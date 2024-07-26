@@ -3404,6 +3404,7 @@ TEST_F(DynamicGraphTest, TestDynamicInput_size_fail) {
   EXPECT_EQ(session.BuildGraph(graph_id, inputs), FAILED);
   EXPECT_EQ(stub.GetSlogStub().FindLog(DLOG_ERROR, "Dynamic input shape range size is"), 0);
   EXPECT_NE(stub.GetSlogStub().FindLog(DLOG_DEBUG, "Option ge.exec.dataInputsShapeRange's readable name"), -1);
+  stub.GetSlogStub().SetLevel(DLOG_ERROR);
 }
 
 TEST_F(DynamicGraphTest, TestDynamicInput_single_stream_succ) {

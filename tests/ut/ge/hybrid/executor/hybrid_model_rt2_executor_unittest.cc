@@ -1414,7 +1414,7 @@ TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_dynam
   }
   // 内存合理释放
   EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetFreeCnt(), 0);
-
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   RuntimeStub::Reset();
   ExternalAllocatorManager::DeleteExternalAllocator(stream);
 }

@@ -1154,5 +1154,6 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleHostCopyToTwoAiCoreN
                                             }),
             "success");
   rtStreamDestroy(stream);
+  dlog_setlevel(GE_MODULE_NAME, 3, 0);
 }
 }  // namespace gert

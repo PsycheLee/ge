@@ -2252,6 +2252,7 @@ TEST_F(UtestKernelTaskInfo, mc2_static_bin_reuse) {
   free((void*)args[0].dev_addr);
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   rtFree((void*)model.globalworkspace_overflow_addr_);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(UtestKernelTaskInfo, No_soft_sync_op_with_2_tasks) {

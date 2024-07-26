@@ -50,6 +50,10 @@
 #include "common/file_constant_utils.h"
 #include "graph/preprocess/root_graph_builder.h"
 #include "common/option_supportion_checker.h"
+#include "graph/manager/session_id_manager.h"
+#include "graph/manager/util/rt_context_util.h"
+#include "analyzer/analyzer.h"
+#include "graph/utils/type_utils.h"
 
 namespace ge {
 namespace {
@@ -359,6 +363,26 @@ class Impl {
   graphStatus CheckAutoTuneMode(const std::map<std::string, std::string> &options) const;
   graphStatus BuildModel(const std::vector<Graph> &graphs, const std::map<std::string, std::string> &options,
                          ModelBufferData &model);
+  graphStatus SplitForVariableInferGraph(const ComputeGraphPtr &origin_graph,
+                                         const std::vector<std::string> &var_names,
+                                         WeightRefreshableGraphs &weight_refreshable_graphs);
+  graphStatus GenerateVariableInferGraph(const ComputeGraphPtr &origin_graph,
+                                          const vector<std::string> &const_names, Graph &infer_graph,
+                                          std::vector<ge::NodePtr> &const_nodes,
+                                          std::vector<ge::NodePtr> &var_nodes);
+  graphStatus GenerateVariableInitGraph(const std::vector<ge::NodePtr> &var_nodes,
+                                        const std::vector<ge::NodePtr> &const_nodes, Graph &init_graph);
+  graphStatus GenerateVariableUpdateGraph(const std::vector<ge::NodePtr> &var_nodes, Graph &update_graph);
+
+  NodePtr InsertOp(ComputeGraphPtr &compute_graph, const std::string &node_type,
+                   const std::string &node_name,
+                   const std::vector<GeTensorDesc> &input_list,
+                   const std::vector<GeTensorDesc> &output_list);
+
+  NodePtr InsertIfNode(const ge::NodePtr &var_node, ComputeGraphPtr &compute_graph);
+
+  graphStatus ConstructIfSubgraphs(const ge::NodePtr &var_node, ge::NodePtr &if_node, ComputeGraphPtr &compute_graph);
+
   graphStatus BuildModel(const Graph &graph, const std::map<std::string, std::string> &options,
                          ModelBufferData &model);
   graphStatus CheckAndInitForDistributeBuild(const std::vector<Graph> &graphs,
@@ -382,6 +406,8 @@ class Impl {
   std::map<std::string, std::string> options_;
   bool is_dynamic_input_ = false;
   OmgContext omg_context_;
+  uint64_t session_id_ = UINT64_MAX;
+  std::shared_ptr<GraphRebuildStateCtrl> rebuild_state_ctrl_;
 };
 
 graphStatus Impl::InferShapePrepare(const ComputeGraphPtr &compute_graph) {
@@ -939,14 +965,17 @@ graphStatus Impl::BuildModel(const Graph &graph, const std::map<std::string, std
     GELOGE(ret, "[Check][option] AutoTune mode is not supported!");
     return ret;
   }
-
-  // 1. init GeGenerator with user optios
   ret = Init(graph, options);
   if (ret != GRAPH_SUCCESS) {
     GELOGE(ret, "[Init][GeGenerator]Build ir model Init failed!");
     return ret;
   }
-
+  if (session_id_ != UINT64_MAX) {
+    generator_.SetCurrentSessionId(session_id_);
+  }
+  if (rebuild_state_ctrl_ != nullptr) {
+    generator_.SetExternalGraphRebuildStateCtrl(rebuild_state_ctrl_.get());
+  }
   // 2. construct input
   std::vector<GeTensor> inputs;
   if (!omg_context_.is_dynamic_input) {  // if dynamic input , no need to creat inputs
@@ -963,7 +992,6 @@ graphStatus Impl::BuildModel(const Graph &graph, const std::map<std::string, std
     GELOGE(ret, "[Generate][OnlineModel] failed!");
     return ret;
   }
-
   return GRAPH_SUCCESS;
 }
 
@@ -1031,6 +1059,213 @@ graphStatus Impl::InitDomiOmgContext(const std::string &input_shape, const std::
   }
   return GRAPH_SUCCESS;
 }
+graphStatus Impl::SplitForVariableInferGraph(const ComputeGraphPtr &origin_graph,
+                                             const vector<std::string> &const_names,
+                                             WeightRefreshableGraphs &weight_refreshable_graphs) {
+  std::vector<ge::NodePtr> const_nodes;
+  std::vector<ge::NodePtr> var_nodes;
+  GE_ASSERT_SUCCESS(GenerateVariableInferGraph(origin_graph, const_names, weight_refreshable_graphs.infer_graph,
+                                                const_nodes, var_nodes));
+  GE_ASSERT_SUCCESS(GenerateVariableInitGraph(var_nodes, const_nodes, weight_refreshable_graphs.var_init_graph));
+  GE_ASSERT_SUCCESS(GenerateVariableUpdateGraph(var_nodes, weight_refreshable_graphs.var_update_graph));
+  return GRAPH_SUCCESS;
+}
+graphStatus Impl::GenerateVariableInferGraph(const ComputeGraphPtr &origin_graph,
+                                             const vector<std::string> &const_names, Graph &infer_graph,
+                                             vector<ge::NodePtr> &const_nodes, vector<ge::NodePtr> &var_nodes) {
+  std::string infer_graph_name = "var_infer_graph";
+  auto infer_compute_graph = MakeShared<ComputeGraph>(infer_graph_name);
+  GE_ASSERT_NOTNULL(infer_compute_graph);
+  GE_ASSERT_SUCCESS(GraphUtils::CopyComputeGraph(origin_graph, infer_compute_graph));
+  std::unordered_map<std::string, NodePtr> const_nodes_map;
+  for (auto &node : infer_compute_graph->GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    if (node->GetType() != ge::CONSTANT) {
+      continue;
+    } else {
+      const_nodes_map.insert({node->GetName(), node});
+    }
+  }
+  for (const auto &cur_name : const_names) {
+    auto it = const_nodes_map.find(cur_name);
+    GE_ASSERT_TRUE((it != const_nodes_map.end()), "can not find const node by name %s", cur_name.c_str());
+    GELOGI("find const node %s need to be change to var", cur_name.c_str());
+    const_nodes.emplace_back(it->second);
+  }
+  for (auto &const_node : const_nodes) {
+    // get const tensor desc
+    const auto &const_op_desc = const_node->GetOpDesc();
+    GE_ASSERT_NOTNULL(const_op_desc);
+    GeTensorPtr weight;
+    (void)AttrUtils::MutableTensor(const_op_desc, ATTR_NAME_WEIGHTS, weight);
+    GE_ASSERT_NOTNULL(weight);
+    auto const_tensor_desc = weight->GetTensorDesc();
+
+    // construct variable node
+    std::string var_name = const_op_desc->GetName() + "_var";
+    auto var_node = InsertOp(infer_compute_graph, ge::VARIABLE, var_name, {const_tensor_desc}, {const_tensor_desc});
+    GE_ASSERT_NOTNULL(var_node);
+    var_nodes.emplace_back(var_node);
+    GELOGI("insert variable node %s success", var_node->GetNamePtr());
+    // replace const node by variable node
+    std::vector<int32_t> output_map(const_node->GetAllOutDataAnchorsSize());
+    for (size_t i = 0U; i < const_node->GetAllOutDataAnchorsSize(); ++i) {
+      output_map[i] = i;
+    }
+    GE_ASSERT_SUCCESS(GraphUtils::ReplaceNodeAnchors(var_node, const_node, {}, output_map));
+    NodeUtils::UnlinkAll(*const_node);
+    GE_ASSERT_SUCCESS(GraphUtils::RemoveNodeWithoutRelink(infer_compute_graph, const_node));
+    GELOGI("insert variable node %s replace %s success", var_node->GetNamePtr(), const_node->GetNamePtr());
+  }
+  infer_graph = GraphUtilsEx::CreateGraphFromComputeGraph(infer_compute_graph);
+  return GRAPH_SUCCESS;
+}
+
+NodePtr Impl::InsertOp(ComputeGraphPtr &compute_graph, const string &node_type, const string &node_name,
+                       const vector<GeTensorDesc> &input_list, const vector<GeTensorDesc> &output_list) {
+  auto op_desc = MakeShared<OpDesc>(node_name, node_type);
+  GE_ASSERT_NOTNULL(op_desc);
+
+  for (const auto &input_desc : input_list) {
+    GE_ASSERT_SUCCESS(op_desc->AddInputDesc(input_desc));
+  }
+
+  for (const auto &output_desc : output_list) {
+    GE_ASSERT_SUCCESS(op_desc->AddOutputDesc(output_desc));
+  }
+
+  GE_ASSERT_NOTNULL(compute_graph);
+  NodePtr node = compute_graph->AddNode(op_desc);
+  GE_ASSERT_NOTNULL(node);
+  GELOGI("Insert op success, name:%s, type:%s.", node_name.c_str(), node_type.c_str());
+  return node;
+}
+
+// var_1  const_1   var_2   const_2
+//    \     /         \      /
+//    assign_1         assign_2
+graphStatus Impl::GenerateVariableInitGraph(const vector<ge::NodePtr> &var_nodes,
+                                            const vector<ge::NodePtr> &const_nodes,
+                                            Graph &init_graph) {
+  GE_ASSERT_TRUE(var_nodes.size() == const_nodes.size());
+  std::string init_graph_name = "var_init_graph";
+  auto init_compute_graph = MakeShared<ComputeGraph>(init_graph_name);
+  GE_ASSERT_NOTNULL(init_compute_graph);
+  for (size_t i = 0; i < var_nodes.size(); ++i) {
+    auto copy_var_desc = GraphUtils::CopyOpDesc(var_nodes[i]->GetOpDesc());
+    GE_ASSERT_NOTNULL(copy_var_desc);
+    auto copy_var_node = init_compute_graph->AddNode(copy_var_desc);
+    GE_ASSERT_NOTNULL(copy_var_node);
+    auto copy_const_desc = GraphUtils::CopyOpDesc(const_nodes[i]->GetOpDesc());
+    GE_ASSERT_NOTNULL(copy_const_desc);
+    auto copy_const_node = init_compute_graph->AddNode(copy_const_desc);
+    GE_ASSERT_NOTNULL(copy_const_node);
+
+    // construct assign node
+    std::string assign_name = copy_const_node->GetName() + "_assign";
+    GeTensorDesc ref_tensor_desc = copy_var_desc->GetOutputDesc(0);
+    GeTensorDesc val_tensor_desc = copy_const_node->GetOpDesc()->GetOutputDesc(0);
+    std::vector<GeTensorDesc> input_desc_list = {ref_tensor_desc, val_tensor_desc};
+    std::vector<GeTensorDesc> output_desc_list = {ref_tensor_desc};
+    auto assign_node = InsertOp(init_compute_graph, ge::ASSIGN, assign_name, input_desc_list, output_desc_list);
+    GE_ASSERT_NOTNULL(assign_node);
+
+    GE_ASSERT_SUCCESS(GraphUtils::AddEdge(copy_var_node->GetOutDataAnchor(0), assign_node->GetInDataAnchor(0)));
+    GE_ASSERT_SUCCESS(GraphUtils::AddEdge(copy_const_node->GetOutDataAnchor(0), assign_node->GetInDataAnchor(1)));
+  }
+  init_graph = GraphUtilsEx::CreateGraphFromComputeGraph(init_compute_graph);
+  return GRAPH_SUCCESS;
+}
+
+//                    +--------then graph--------------+
+//   data1     data2  | var_1  data_1   var_2   data_2 |
+//     |         |    |   \     /         \      /     |
+//    if1       if2   |  assign_1         assign_2     |
+//                    +--------------------------------+
+graphStatus Impl::GenerateVariableUpdateGraph(const vector<ge::NodePtr> &var_nodes, Graph &update_graph) {
+  std::string update_graph_name = "var_update_graph";
+  auto update_compute_graph = MakeShared<ComputeGraph>(update_graph_name);
+  GE_ASSERT_NOTNULL(update_compute_graph);
+  for (size_t i = 0; i < var_nodes.size(); ++i) {
+    GeTensorDesc var_tensor_desc = var_nodes[i]->GetOpDesc()->GetOutputDesc(0);
+    // set -2 dim to support empty tensor
+    var_tensor_desc.SetUnknownDimNumShape();
+    std::string data_name = var_nodes[i]->GetOpDesc()->GetName() + "_data";
+    auto data_op = InsertOp(update_compute_graph, ge::DATA, data_name, {var_tensor_desc}, {var_tensor_desc});
+    GE_ASSERT_NOTNULL(data_op);
+    GE_ASSERT_TRUE(AttrUtils::SetInt(data_op->GetOpDesc(), ATTR_NAME_INDEX, i));
+
+    auto if_node = InsertIfNode(var_nodes[i], update_compute_graph);
+    GE_ASSERT_NOTNULL(if_node);
+    GE_ASSERT_SUCCESS(ConstructIfSubgraphs(var_nodes[i], if_node, update_compute_graph));
+    GE_ASSERT_SUCCESS(GraphUtils::AddEdge(data_op->GetOutDataAnchor(0), if_node->GetInDataAnchor(0)));
+    GE_ASSERT_SUCCESS(GraphUtils::AddEdge(data_op->GetOutDataAnchor(0), if_node->GetInDataAnchor(1)));
+    GELOGI("insert if %s link data %s index %zu successfully", if_node->GetNamePtr(), data_op->GetNamePtr(), i);
+  }
+  update_graph = GraphUtilsEx::CreateGraphFromComputeGraph(update_compute_graph);
+  return GRAPH_SUCCESS;
+}
+
+NodePtr Impl::InsertIfNode(const NodePtr &var_node, ComputeGraphPtr &compute_graph) {
+  std::string if_name = var_node->GetOpDesc()->GetName() + "_if";
+  OpDescBuilder op_builder(if_name, ge::IF);
+  uint32_t input_num = 1U;
+  op_builder.AddInput("cond").AddDynamicInput("input", input_num);
+  auto if_op_desc = op_builder.Build();
+  GE_ASSERT_NOTNULL(if_op_desc);
+  if_op_desc->RegisterSubgraphIrName("then_branch", kDynamic);
+  if_op_desc->RegisterSubgraphIrName("else_branch", kDynamic);
+  auto if_node = compute_graph->AddNode(if_op_desc);
+  GE_ASSERT_NOTNULL(if_node);
+  return if_node;
+}
+
+graphStatus Impl::ConstructIfSubgraphs(const NodePtr &var_node, NodePtr &if_node, ComputeGraphPtr &compute_graph) {
+  auto if_op_desc = if_node->GetOpDesc();
+  std::string then_graph_name = var_node->GetOpDesc()->GetName() + "_then_graph";
+  auto then_graph = MakeShared<ComputeGraph>(then_graph_name);
+  GE_ASSERT_NOTNULL(then_graph);
+
+  // construct var node
+  auto copy_var_desc = GraphUtils::CopyOpDesc(var_node->GetOpDesc());
+  auto copy_var_node = then_graph->AddNode(copy_var_desc);
+  GE_ASSERT_NOTNULL(copy_var_node);
+  // construct inner data node
+  std::string then_data_name = copy_var_desc->GetName() + "_then_data";
+  GeTensorDesc tensor_desc = copy_var_desc->GetOutputDesc(0);
+  auto then_data_node = InsertOp(then_graph, ge::DATA, then_data_name, {tensor_desc}, {tensor_desc});
+  GE_ASSERT_NOTNULL(then_data_node);
+  GE_ASSERT_TRUE(AttrUtils::SetInt(then_data_node->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, 1));
+  // construct assign node
+  std::string assign_name = var_node->GetName() + "_then_assign";
+  auto assign_node = InsertOp(then_graph, ge::ASSIGN, assign_name, {tensor_desc, tensor_desc}, {tensor_desc});
+  GE_ASSERT_NOTNULL(assign_node);
+  GE_ASSERT_SUCCESS(GraphUtils::AddEdge(copy_var_node->GetOutDataAnchor(0), assign_node->GetInDataAnchor(0)));
+  GE_ASSERT_SUCCESS(GraphUtils::AddEdge(then_data_node->GetOutDataAnchor(0), assign_node->GetInDataAnchor(1)));
+
+  GE_ASSERT_SUCCESS(if_op_desc->AddSubgraphName("then_graph"));
+  GE_ASSERT_SUCCESS(if_op_desc->SetSubgraphInstanceName(0, then_graph->GetName()));
+  then_graph->SetParentGraph(compute_graph);
+  then_graph->SetParentNode(if_node);
+  GE_ASSERT_SUCCESS(compute_graph->AddSubgraph(then_graph->GetName(), then_graph));
+  GELOGI("construct then graph %s successfully", then_graph->GetName().c_str());
+
+  std::string else_graph_name = var_node->GetOpDesc()->GetName() + "_else_graph";
+  auto else_graph = MakeShared<ComputeGraph>(else_graph_name);
+  GE_ASSERT_NOTNULL(else_graph);
+  // construct inner data node
+  std::string else_data_name = copy_var_desc->GetName() + "_else_data";
+  auto else_data_node = InsertOp(else_graph, ge::DATA, else_data_name, {tensor_desc}, {tensor_desc});
+  GE_ASSERT_NOTNULL(else_data_node);
+  GE_ASSERT_TRUE(AttrUtils::SetInt(else_data_node->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, 1));
+  GE_ASSERT_SUCCESS(if_op_desc->AddSubgraphName("else_graph"));
+  GE_ASSERT_SUCCESS(if_op_desc->SetSubgraphInstanceName(1, else_graph->GetName()));
+  else_graph->SetParentGraph(compute_graph);
+  else_graph->SetParentNode(if_node);
+  GE_ASSERT_SUCCESS(compute_graph->AddSubgraph(else_graph->GetName(), else_graph));
+  GELOGI("construct else graph %s successfully", else_graph->GetName().c_str());
+  return GRAPH_SUCCESS;
+}
 
 graphStatus aclgrphBuildModel(const ge::Graph &graph, const std::map<std::string, std::string> &build_options,
                               ModelBufferData &model) {
@@ -1086,6 +1321,125 @@ graphStatus aclgrphBuildModel(const std::vector<ge::Graph> &graphs,
   return builder.BuildModel(graphs, tmp_build_options, model);
 }
 
+graphStatus CheckVarDesc(const vector<ge::GraphWithOptions> &graph_with_options) {
+  std::map<std::string, GeTensorDesc> var_desc_map;
+  for (const auto &graph_options : graph_with_options) {
+    auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(graph_options.graph);
+    GE_ASSERT_NOTNULL(compute_graph);
+    for (const auto &node : compute_graph->GetAllNodesPtr()) {
+      GE_ASSERT_NOTNULL(node);
+      if (node->GetType() != ge::VARIABLE) {
+        continue;
+      }
+      auto op_desc = node->GetOpDescBarePtr();
+      GE_ASSERT_NOTNULL(op_desc);
+      auto out_tensor_desc = op_desc->GetOutputDesc(0);
+      const std::string var_name = op_desc->GetName();
+      GELOGD("verify var %s, dt %s, format %s", var_name.c_str(),
+             TypeUtils::DataTypeToSerialString(out_tensor_desc.GetDataType()).c_str(),
+             TypeUtils::FormatToSerialString(out_tensor_desc.GetFormat()).c_str());
+      auto it = var_desc_map.find(var_name);
+      if (it == var_desc_map.end()) {
+        var_desc_map[var_name] = out_tensor_desc;
+      } else {
+        bool is_same = ((out_tensor_desc.GetFormat() == it->second.GetFormat()) &&
+                        (out_tensor_desc.GetDataType() == it->second.GetDataType()) &&
+                        (out_tensor_desc.GetShape() == it->second.GetShape()));
+        GE_ASSERT_TRUE(is_same, "var node %s verified fail, current format %s, dt %s, old format %s, dt %s",
+                       var_name.c_str(),
+                       TypeUtils::FormatToSerialString(out_tensor_desc.GetFormat()).c_str(),
+                       TypeUtils::DataTypeToSerialString(out_tensor_desc.GetDataType()).c_str(),
+                       TypeUtils::FormatToSerialString(it->second.GetFormat()).c_str(),
+                       TypeUtils::DataTypeToSerialString(it->second.GetDataType()).c_str());
+      }
+    }
+  }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus aclgrphBundleBuildModel(const std::vector<ge::GraphWithOptions> &graph_with_options,
+                                    ModelBufferData &model) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  GELOGD("Enter aclgrphBundleBuildModel process!");
+  if (graph_with_options.size() <= 1U) {
+    GELOGE(GRAPH_PARAM_INVALID, "graph_with_options size can not be smaller than 1");
+    return GRAPH_PARAM_INVALID;
+  }
+  std::vector<std::shared_ptr<Impl>> builders;
+  auto session_id = SessionIdManager::GetNextSessionId();
+  auto graph_rebuild_state_ctrl = MakeShared<GraphRebuildStateCtrl>();
+  GE_ASSERT_NOTNULL(graph_rebuild_state_ctrl);
+  GE_MAKE_GUARD(destroy_session_resource, [&session_id]() {
+    RtContextUtil::GetInstance().DestroyRtContexts(session_id);
+    Analyzer::GetInstance()->DestroySessionJsonObject(session_id);
+    VarManagerPool::Instance().RemoveVarManager(session_id);
+  });
+  std::vector<ModelBufferData> models;
+  for (size_t i = 0; i < graph_with_options.size(); ++i) {
+    std::map<std::string, std::string> tmp_build_options;
+    for (auto &option : graph_with_options[i].build_options) {
+      std::string key = option.first.GetString();
+      GE_ASSERT_TRUE(!key.empty());
+      std::string val = option.second.GetString();
+      GE_ASSERT_TRUE(!val.empty());
+      tmp_build_options[key] = val;
+    }
+    ModelBufferData current_model;
+    auto impl = MakeShared<Impl>();
+    GE_ASSERT_NOTNULL(impl);
+    impl->session_id_ = session_id;
+    impl->rebuild_state_ctrl_ = graph_rebuild_state_ctrl;
+    GE_ASSERT_SUCCESS(impl->BuildModel(graph_with_options[i].graph, tmp_build_options, current_model));
+    builders.emplace_back(std::move(impl));
+    models.emplace_back(current_model);
+  }
+  GE_ASSERT_SUCCESS(CheckVarDesc(graph_with_options));
+  // gather bundle model
+  (void) model;
+  return GRAPH_SUCCESS;
+}
+
+graphStatus aclgrphConvertToWeightRefreshableGraphs(const ge::Graph &origin_graph,
+                                                    const std::vector<AscendString> &const_names,
+                                                    WeightRefreshableGraphs &weight_refreshable_graphs) {
+  GELOGI("start to execute aclgrphConvertToWeightRefreshableGraphs");
+  if (const_names.empty()) {
+    GELOGE(GRAPH_PARAM_INVALID, "const_names can not be empty");
+    return GRAPH_PARAM_INVALID;
+  }
+  std::vector<std::string> const_names_tmp;
+  std::set<std::string> const_names_tmp_set;
+  auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(origin_graph);
+  GE_ASSERT_NOTNULL(compute_graph);
+  std::unordered_map<std::string, NodePtr> const_nodes_map;
+  for (auto &node : compute_graph->GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    if (node->GetType() != ge::CONSTANT) {
+      continue;
+    } else {
+      const_nodes_map.insert({node->GetName(), node});
+    }
+  }
+  for (auto &const_name : const_names) {
+    std::string tmp_name = const_name.GetString();
+    GE_ASSERT_TRUE(!tmp_name.empty());
+    // check const name in graph
+    auto it = const_nodes_map.find(tmp_name);
+    if (it == const_nodes_map.end()) {
+      GELOGE(GRAPH_PARAM_INVALID, "can not find const name %s in graph", tmp_name.c_str());
+      return GRAPH_PARAM_INVALID;
+    }
+    const_names_tmp.emplace_back(tmp_name);
+    // check repeated name
+    if (!const_names_tmp_set.insert(tmp_name).second) {
+      GELOGE(GRAPH_PARAM_INVALID, "can not insert repeat name %s", tmp_name.c_str());
+      return GRAPH_PARAM_INVALID;
+    }
+  }
+  Impl builder;
+  return builder.SplitForVariableInferGraph(compute_graph, const_names_tmp, weight_refreshable_graphs);
+}
+
 graphStatus aclgrphSaveModelImpl(const std::string &output_file, const ModelBufferData &model) {
   ModelData model_data;
   model_data.model_data = model.data.get();
@@ -1125,6 +1479,12 @@ graphStatus aclgrphSaveModel(const std::string &output_file, const ModelBufferDa
     return GRAPH_PARAM_INVALID;
   }
   return aclgrphSaveModelImpl(output_file, model);
+}
+
+graphStatus aclgrphBundleSaveModel(const char_t *output_file, const ModelBufferData &model) {
+  (void)output_file;
+  (void)model;
+  return GRAPH_SUCCESS;
 }
 
 graphStatus aclgrphSaveModel(const char_t *output_file, const ModelBufferData &model) {

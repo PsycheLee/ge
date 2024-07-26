@@ -62,6 +62,7 @@
 #include "common/env_path.h"
 #include "stub/gert_runtime_stub.h"
 #include "ge_running_env/ge_running_env_faker.h"
+#include "ge_running_env/fake_op.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/model_manager.h"
 
@@ -874,6 +875,22 @@ ge::ComputeGraphPtr CreateGraphWithIsolatedConst() {
   return builder.GetGraph();
 }
 
+/*
+ * netoutput
+ *   |
+ * aipp_data
+ * */
+ComputeGraphPtr BuildAippDataGraph() {
+  ge::ut::GraphBuilder builder("aipp_graph");
+  auto aipp_data = builder.AddNode("aipp_data", ge::AIPPDATA, 1, 1);
+  auto netoutput = builder.AddNode("Node_Output", ge::NETOUTPUT, 1, 0);
+  builder.AddDataEdge(aipp_data, 0, netoutput, 0);
+  aipp_data->GetOpDesc()->SetOpKernelLibName(kKernelLibName);
+  aipp_data->GetOpDesc()->SetOutputOffset({1});
+  netoutput->GetOpDesc()->SetInputOffset({1});
+  return builder.GetGraph();
+}
+
 ge::ComputeGraphPtr CreateGraphWithFrameworkOp() {
   ge::ut::GraphBuilder builder("graph");
   auto data = builder.AddNode("data1", "FrameworkOp", 1, 1);
@@ -1062,6 +1079,7 @@ ge::ComputeGraphPtr CreateGraphPipelineParitioned() {
 TEST_F(UtestGraphManagerTest, test_add_graph_sub) {
   GraphId graph_id = 1;
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   // create graph
   Graph graph("test_graph");
   CreateGraph(graph);
@@ -1253,6 +1271,7 @@ TEST_F(UtestGraphManagerTest, set_and_get_add_graph_flag) {
 TEST_F(UtestGraphManagerTest, test_add_graph_1) {
   GraphId graph_id = 1;
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   // create graph
   Graph graph("test_graph");
   CreateGraph(graph);
@@ -1266,6 +1285,7 @@ TEST_F(UtestGraphManagerTest, test_add_graph_1) {
 TEST_F(UtestGraphManagerTest, test_add_graph_2) {
   GraphId graph_id = 1;
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
   graph_manager.AddGraphNode(graph_id, graph_node);
   graph_manager.SetAddGraphCondition(graph_id, kDoneAdded);
@@ -1280,6 +1300,7 @@ TEST_F(UtestGraphManagerTest, test_add_graph_2) {
 TEST_F(UtestGraphManagerTest, test_add_graph_3) {
   GraphId graph_id = 1;
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   Graph graph("test_graph");
   CreateGraph(graph);
 
@@ -1340,12 +1361,14 @@ TEST_F(UtestGraphManagerTest, test_add_graph_5) {
   OmgContext context;
   GraphId graph_id = 1;
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   EXPECT_EQ(graph_manager.AddGraph(graph_id, graph, options, context), GRAPH_PARAM_INVALID);
 }
 
 TEST_F(UtestGraphManagerTest, test_add_graph_6) {
   GraphId graph_id = 1;
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   // create graph
   Graph graph("test_graph");
   CreateGraph(graph);
@@ -1361,6 +1384,7 @@ TEST_F(UtestGraphManagerTest, test_add_graph_6) {
 TEST_F(UtestGraphManagerTest, test_add_graph_with_copy_1) {
   GraphId graph_id = 1;
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
 
   // create graph
   Graph graph("test_graph");
@@ -1377,6 +1401,7 @@ TEST_F(UtestGraphManagerTest, test_add_graph_with_copy_1) {
 TEST_F(UtestGraphManagerTest, test_remove_graph_1) {
   GraphId graph_id = 1;
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
   Status status = graph_manager.RemoveGraph(graph_id);
   EXPECT_EQ(status, ge::GE_GRAPH_GRAPH_NOT_EXIST);
@@ -1389,6 +1414,7 @@ TEST_F(UtestGraphManagerTest, test_remove_graph_1) {
 TEST_F(UtestGraphManagerTest, test_remove_graph_2) {
   GraphId graph_id = 1;
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   StubExecutor stub_executor;
   graph_manager.executor_ = &stub_executor;
 
@@ -1409,6 +1435,7 @@ TEST_F(UtestGraphManagerTest, test_decrease_graph_count) {
   GraphId graph_id = 1;
   GraphId graph_id1 = 2;
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
   Graph graph("test_graph");
   CreateGraph(graph);
@@ -1422,6 +1449,7 @@ TEST_F(UtestGraphManagerTest, test_decrease_graph_count) {
 TEST_F(UtestGraphManagerTest, test_save_checkpoint1) {
   GraphId graph_id = 1;
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   graph_manager.options_.train_graph_flag = true;
   auto compute_graph = CreateGraphWithVariableOutput();
   Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
@@ -1442,6 +1470,7 @@ TEST_F(UtestGraphManagerTest, test_save_checkpoint1) {
 TEST_F(UtestGraphManagerTest, test_save_checkpoint2) {
   GraphId graph_id = 1;
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   graph_manager.options_.train_graph_flag = true;
   auto compute_graph = CreateGraphWithVariableOutput1();
   Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
@@ -2147,6 +2176,7 @@ TEST_F(UtestGraphManagerTest, test_ExecuteGraphWithStreamAsync3) {
   rtStream_t stream = (void*)0x01;
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   EXPECT_EQ(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(UtestGraphManagerTest, test_RunGraphWithStreamAsync3) {
@@ -2171,6 +2201,7 @@ TEST_F(UtestGraphManagerTest, test_RunGraphWithStreamAsync3) {
   uint64_t session_id = 1;
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   EXPECT_EQ(graph_manager.RunGraphWithStreamAsync(graph_id, stream, session_id, inputs, outputs), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(UtestGraphManagerTest, test_ExecuteGraphWithStreamAsync) {
@@ -2200,6 +2231,7 @@ TEST_F(UtestGraphManagerTest, test_ExecuteGraphWithStreamAsync) {
   std::vector<gert::Tensor> gert_outputs;
   EXPECT_EQ(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream,
             gert_inputs, gert_outputs), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(UtestGraphManagerTest, test_ExecuteGraphWithStreamAsyncHybridModel) {
@@ -2227,6 +2259,7 @@ TEST_F(UtestGraphManagerTest, test_ExecuteGraphWithStreamAsyncHybridModel) {
   std::vector<gert::Tensor> gert_outputs;
   EXPECT_EQ(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream,
             gert_inputs, gert_outputs), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(UtestGraphManagerTest, test_RunGraph1) {
@@ -2411,6 +2444,7 @@ TEST_F(UtestGraphManagerTest, test_check_incre_build_and_pre_run_1) {
   // no need to build
   GraphId graph_id = 1;
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
   FlowModelPtr ge_root_model = MakeShared<FlowModel>(compute_graph);
   std::shared_ptr<RunArgs> arg;
@@ -2435,7 +2469,8 @@ TEST_F(UtestGraphManagerTest, test_check_incre_build_and_pre_run_2) {
   GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
   graph_node->SetBuildFlag(true);
   graph_node->Lock();
-  graph_manager.graph_rebuild_state_ctrl_.graph_ids_need_rebuild_.insert(graph_id);
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  graph_manager.graph_rebuild_state_ctrl_->graph_ids_need_rebuild_.insert(graph_id);
   Status status = graph_manager.CheckIncreBuildAndPreRun(arg, graph_node);
   EXPECT_EQ(status, ge::PARAM_INVALID);
   AttrUtils::SetStr(compute_graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU);
@@ -2445,6 +2480,7 @@ TEST_F(UtestGraphManagerTest, test_check_incre_build_and_pre_run_3) {
   // need build while buildflag is false, var format unchanged
   GraphId graph_id = 1;
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
   FlowModelPtr ge_root_model = MakeShared<FlowModel>(compute_graph);
   std::shared_ptr<RunArgs> arg;
@@ -2461,6 +2497,7 @@ TEST_F(UtestGraphManagerTest, test_check_incre_build_and_pre_run_3) {
 TEST_F(UtestGraphManagerTest, test_add_graph_with_copy_success) {
   GraphId graph_id = 1;
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   // create graph
   ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
   Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
@@ -2474,6 +2511,7 @@ TEST_F(UtestGraphManagerTest, test_add_graph_with_copy_success) {
 TEST_F(UtestGraphManagerTest, test_add_graph_with_copy_fail) {
   GraphId graph_id = 1;
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   // create graph
   ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
   Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
@@ -2514,7 +2552,8 @@ TEST_F(UtestGraphManagerTest, test_prerunthread_failed_1) {
   graph_manager.options_.local_fmk_op_flag = false;
   // need build while buildflag is true, var format changed
   graph_node->SetBuildFlag(true);
-  graph_manager.graph_rebuild_state_ctrl_.graph_ids_need_rebuild_.insert(graph_id);
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  graph_manager.graph_rebuild_state_ctrl_->graph_ids_need_rebuild_.insert(graph_id);
 
   graph_manager.graph_map_.insert({graph_id, graph_node});
   graph_manager.graph_count_.insert({graph_id, 1});
@@ -2556,7 +2595,8 @@ TEST_F(UtestGraphManagerTest, test_prerunthread_failed_2) {
   graph_manager.options_.local_fmk_op_flag = false;
   // need build while buildflag is true, var format changed
   graph_node->SetBuildFlag(true);
-  graph_manager.graph_rebuild_state_ctrl_.graph_ids_need_rebuild_.insert(graph_id);
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  graph_manager.graph_rebuild_state_ctrl_->graph_ids_need_rebuild_.insert(graph_id);
 
   graph_manager.graph_map_.insert({graph_id, graph_node});
   graph_manager.graph_count_.insert({graph_id, 1});
@@ -3316,6 +3356,7 @@ TEST_F(UtestGraphManagerTest, RunGraphWithStreamAsync_external_allocator_invalid
 TEST_F(UtestGraphManagerTest, MallocConstMemory_has_been_set) {
   std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   GeModelPtr ge_model;
   GraphNodePtr graph_node;
   GraphId graph_id = 1;
@@ -3336,6 +3377,7 @@ TEST_F(UtestGraphManagerTest, MallocConstMemory_has_been_set) {
 TEST_F(UtestGraphManagerTest, MallocConstMemory_success) {
   std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   GeModelPtr ge_model;
   GraphNodePtr graph_node;
   GraphId graph_id = 1;
@@ -4879,5 +4921,27 @@ TEST_F(UtestGraphManagerTest, RunGraphDistributeFailed) {
   EXPECT_EQ(graph_manager.RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs), GE_GRAPH_UNSUPPORTED);
   graph_node->SetBuildFlag(true);
   EXPECT_EQ(graph_manager.RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs), SUCCESS);
+}
+
+TEST_F(UtestGraphManagerTest, BuildGraph_Ok_GraphWithAippData) {
+  InitGeLib();
+  GraphId graph_id = 1;
+  GraphManager graph_manager;
+  StubExecutor executor;
+  OmgContext omg_context;
+  graph_manager.executor_ = &executor;
+  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
+  graph_node->SetRunFlag(false);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  std::map<std::string, std::string> options;
+  options["ge.buildStep"] = BUILD_STEP_AFTER_BUILD;
+  graph_node->SetOptions(options);
+
+  ComputeGraphPtr compute_graph = BuildAippDataGraph();
+  compute_graph->SetGraphID(graph_id);
+  AttrUtils::SetStr(compute_graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU);
+  AttrUtils::SetStr(compute_graph, ATTR_NAME_SESSION_GRAPH_ID, "1");
+  PneModelPtr pne_model = nullptr;
+  EXPECT_EQ(graph_manager.BuildGraph(compute_graph, pne_model), ge::SUCCESS);
 }
 } // namespace ge

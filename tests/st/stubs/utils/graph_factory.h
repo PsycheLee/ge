@@ -18,6 +18,7 @@ struct GraphFactory{
   static Graph SingeOpGraph();
   static Graph SingeOpGraph2();
   static Graph SingeOpGraph3();
+  static Graph BuildRefreshWeight();
   static Graph GraphDataToNetoutput();
   static Graph SingeOpGraphWithSkipAttr();
   static Graph HybridSingeOpGraph();

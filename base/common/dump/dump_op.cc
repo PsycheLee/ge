@@ -531,12 +531,14 @@ Status DumpOp::GenerateFftsDump(const DumpProperties &dump_properties, void *&lo
 
   GE_ASSERT_SUCCESS(BuildUnLoadFftsDumpInfo(unload_dump_info, unload_dump_len));
   ffts_sub_op_list_.clear();
+  op_mapping_info_.clear_task(); // clear current task to avoid repetitive dump in next iteration
   return SUCCESS;
 }
 
 Status DumpOp::BuildUnLoadFftsDumpInfo(void *&unload_dump_info, uint32_t &unload_dump_len) {
   GELOGI("UnloadDumpInfo start.");
   op_mapping_info_.set_flag(0);
+  op_mapping_info_.clear_model_id();
 
   for (const auto &op_iter : ffts_sub_op_list_) {
     toolkit::aicpu::dump::Task task;

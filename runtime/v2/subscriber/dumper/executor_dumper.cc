@@ -1266,6 +1266,22 @@ ge::Status ExecutorDumper::DumpOpDebug() {
   return ge::SUCCESS;
 }
 
+ge::Status ExecutorDumper::ClearDumpOpDebug() {
+  if (is_op_debug_reg_) {
+    GE_ASSERT_TRUE(streams_->GetSize() == data_dumpers_.size());
+    GE_ASSERT_TRUE(op_debug_registers_.size() == streams_->GetSize());
+    for (size_t i = 0U; i < streams_->GetSize(); ++i) {
+      auto rt_stream = *(reinterpret_cast<const rtStream_t *>(streams_->GetData()) + i);
+      op_debug_registers_[i]->UnregisterDebugForStream(rt_stream);
+      if (!IsDavinciModelExist()) {
+        // Unload dump info by model_id when there is no static subgraph in model
+        GE_ASSERT_SUCCESS(data_dumpers_[i]->UnloadDumpInfoByModel(extend_info_->model_id));
+      }
+    }
+  }
+  return ge::SUCCESS;
+}
+
 ge::Status ExecutorDumper::OverflowDump(const Node *node, ExecutorEvent event) {
   if (event == ExecutorEvent::kModelStart) {
     GE_ASSERT_SUCCESS(Init());
@@ -1295,15 +1311,7 @@ ge::Status ExecutorDumper::OverflowDump(const Node *node, ExecutorEvent event) {
     ClearDumpUnits();
     CountIterNum();
     DestroyGlobalStepResource();
-    if (is_op_debug_reg_) {
-      GE_ASSERT_TRUE(streams_->GetSize() == data_dumpers_.size());
-      GE_ASSERT_TRUE(op_debug_registers_.size() == streams_->GetSize());
-      for (size_t i = 0U; i < streams_->GetSize(); ++i) {
-        auto rt_stream = *(reinterpret_cast<const rtStream_t *>(streams_->GetData()) + i);
-        op_debug_registers_[i]->UnregisterDebugForStream(rt_stream);
-        GE_ASSERT_SUCCESS(data_dumpers_[i]->UnloadDumpInfoByModel(extend_info_->model_id));
-      }
-    }
+    GE_ASSERT_SUCCESS(ClearDumpOpDebug());
     data_dumpers_.clear();
     op_debug_registers_.clear();
   }

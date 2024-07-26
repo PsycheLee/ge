@@ -1874,5 +1874,6 @@ TEST_F(UtestModelExecutorTest, test_run_graph_distribute) {
   model_executor.StartRunThread();
   test_run_graph_distribute(model_executor);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
 } // namespace ge

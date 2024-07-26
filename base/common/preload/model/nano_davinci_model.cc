@@ -370,24 +370,30 @@ Status NanoDavinciModel::UpdateFifoWindowCacheRefOffset(const ge::NodePtr &node)
   auto op_desc = node->GetOpDesc();
   auto input_offset_list = op_desc->GetInputOffset();
   auto output_offset_list = op_desc->GetOutputOffset();
-  for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
-    int32_t reuse_in_index = -1;
-    const bool reuse_input = GraphUtils::IsRefFromInput(out_anchor, reuse_in_index);
-    // FIFO算子在fm内存申请阶段不划分内存，需要更新FIFO算子输入输出相关的ref节点
-    if (reuse_input && reuse_in_index >= 0 && static_cast<size_t>(reuse_in_index) < input_offset_list.size()) {
-      offset = static_cast<uint32_t>(input_offset_list[static_cast<size_t>(reuse_in_index)]);
-      const auto out_index = out_anchor->GetIdx();
-      GE_ASSERT_TRUE(static_cast<size_t>(out_index) < output_offset_list.size(), "node[%s] output index[%u] overflow",
-                     node->GetName().c_str(), out_index);
-      // 非FIFO相关的ref节点，无需更新
-      GE_IF_BOOL_EXEC(offset == static_cast<uint32_t>(output_offset_list[static_cast<size_t>(out_index)]),
-                      GELOGD("ref node[%s] is not fifo node, no need to update offset", node->GetName().c_str());
-                      continue);
-      // FIFO算子为ref节点，获取输出对应ref的input index
-      GELOGI("ref node[%s] set output index[%u] offset [%u]", node->GetName().c_str(), out_index, offset);
-      GE_ASSERT_SUCCESS(SetAnchorsOffset(node, static_cast<uint32_t>(out_index), false, offset));
-      // 同时设置该ref节点输出对端的input的offset
-      GE_ASSERT_SUCCESS(SetPeerInDataOffset(out_anchor, offset));
+  bool no_need_update = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_NOTASK, no_need_update);
+  // no_task节点（split、concact）非FIFO相关的节点，无需更新
+  if (!no_need_update) {
+    for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
+      int32_t reuse_in_index = -1;
+      const bool reuse_input = GraphUtils::IsRefFromInput(out_anchor, reuse_in_index);
+      // FIFO算子在fm内存申请阶段不划分内存，需要更新FIFO算子输入输出相关的ref节点
+      if (reuse_input && reuse_in_index >= 0 && static_cast<size_t>(reuse_in_index) < input_offset_list.size()) {
+        offset = static_cast<uint32_t>(input_offset_list[static_cast<size_t>(reuse_in_index)]);
+        const auto out_index = out_anchor->GetIdx();
+        GE_ASSERT_TRUE(static_cast<size_t>(out_index) < output_offset_list.size(),
+                       "node[%s] output index[%u] overflow",
+                       node->GetName().c_str(), out_index);
+        // 非FIFO相关的ref节点，无需更新
+        GE_IF_BOOL_EXEC(offset == static_cast<uint32_t>(output_offset_list[static_cast<size_t>(out_index)]),
+                        GELOGD("ref node[%s] is not fifo node, no need to update offset", node->GetName().c_str());
+                        continue);
+        // FIFO算子为ref节点，获取输出对应ref的input index
+        GELOGI("ref node[%s] set output index[%u] offset [%u]", node->GetName().c_str(), out_index, offset);
+        GE_ASSERT_SUCCESS(SetAnchorsOffset(node, static_cast<uint32_t>(out_index), false, offset));
+        // 同时设置该ref节点输出对端的input的offset
+        GE_ASSERT_SUCCESS(SetPeerInDataOffset(out_anchor, offset));
+      }
     }
   }
   return SUCCESS;

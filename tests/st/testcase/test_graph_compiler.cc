@@ -1521,6 +1521,7 @@ TEST_F(GraphCompilerTest, test_graph_with_transdata) {
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("transdata_graph");
   BuildGraphHasTrans(graph);
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   auto ret = graph_manager.OptimizeStage1(graph);
   EXPECT_EQ(ret, SUCCESS);
   EXPECT_EQ(graph->TopologicalSorting(), SUCCESS); // topo success, no cycle

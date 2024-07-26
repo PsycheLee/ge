@@ -414,6 +414,7 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_EnginePartitioned) {
   root_graph->SetGraphID(graph_id);
 
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
 
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
@@ -553,6 +554,7 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_ParallelPartitioned) {
   root_graph->SetGraphID(graph_id);
 
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
 
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
@@ -612,6 +614,7 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_NoPartition) {
   root_graph->SetGraphID(graph_id);
 
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
 
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
@@ -672,6 +675,7 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_NoPartition_but_with_flow_a
   root_graph->SetGraphID(graph_id);
 
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
 
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
@@ -720,6 +724,7 @@ TEST_F(FlowModelBuilderTest, BuildGeModel) {
   root_graph->SetGraphID(graph_id);
 
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
 
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
@@ -795,6 +800,7 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithSubgraph) {
   flow_model_builder.enable_heterogeneous_ = true;
 
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
   auto cpu_engine = std::make_shared<CPUProcessNodeEngine>();
@@ -863,6 +869,7 @@ TEST_F(FlowModelBuilderTest, FlowModelBuild) {
   flow_model_builder.enable_heterogeneous_ = true;
 
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
   auto cpu_engine = std::make_shared<CPUProcessNodeEngine>();
@@ -1323,6 +1330,7 @@ TEST_F(FlowModelBuilderTest, BuildWithSemiAutoDeploy) {
   flow_model_builder.graph_parallel_manager_->build_graph_func_(init_graph, graph_node, flow_model);
 
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   NPUProcessNodeEngine npu_engine;
   npu_engine.SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
   PneModelBuilder pne_model_builder(npu_engine, init_graph, options_map);
@@ -1499,6 +1507,7 @@ TEST_F(FlowModelBuilderTest, BuildModel_DataFlowGraph_SUCCESS) {
   root_graph->SetGraphID(graph_id);
 
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
 
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
@@ -1611,7 +1620,8 @@ TEST_F(FlowModelBuilderTest, BuildModel_Invoke_modelpp_SUCCESS) {
   const auto &comput_graph = GraphUtilsEx::GetComputeGraph(graph);
   (void) AttrUtils::SetStr(comput_graph, ATTR_NAME_SESSION_GRAPH_ID, "0");
   GraphManager graph_manager;
-    uint32_t graph_id = 1U;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  uint32_t graph_id = 1U;
   EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, comput_graph, {}), SUCCESS);
 
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
@@ -1782,6 +1792,7 @@ TEST_F(FlowModelBuilderTest, BuildModel_Failed) {
   root_graph->SetGraphID(graph_id);
 
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
 
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
@@ -1911,6 +1922,7 @@ TEST_F(FlowModelBuilderTest, BuildWithSemiAutoDeployO2CheckCallFunc) {
   };
 
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   NPUProcessNodeEngine npu_engine;
   npu_engine.SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
   PneModelBuilder pne_model_builder(npu_engine, init_graph, options_map);

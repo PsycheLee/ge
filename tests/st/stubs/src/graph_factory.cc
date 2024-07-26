@@ -110,6 +110,74 @@ Graph GraphFactory::SingeOpGraph3(){
   return ToGeGraph(dynamic_op);
 }
 
+Graph GraphFactory::BuildRefreshWeight() {
+  std::vector<int64_t> shape = {2,2,3,2};
+  auto data_tensor = GenerateTensor(shape);
+  DEF_GRAPH(const_refresh) {
+    auto const1 = OP_CFG(CONSTANT)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, shape)
+        .Weight(data_tensor)
+        .InCnt(1)
+        .OutCnt(1)
+        .Attr("_ge_attr_op_kernel_lib_name", "DNN_VM_GE_LOCAL_OP_STORE")
+        .Build("const1");
+    auto const2 = OP_CFG(CONSTANT)
+        .Weight(data_tensor).TensorDesc(FORMAT_ND, DT_FLOAT, shape)
+        .InCnt(1)
+        .OutCnt(1)
+        .Attr("_ge_attr_op_kernel_lib_name", "DNN_VM_GE_LOCAL_OP_STORE")
+        .Build("const2");
+    auto cast1 = OP_CFG(CAST)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, shape)
+        .InCnt(1)
+        .OutCnt(1)
+        .Attr("_ge_attr_op_kernel_lib_name", "AIcoreEngine")
+        .Attr("dst_type", DT_FLOAT16)
+        .Build("cast1");
+    cast1->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
+    auto cast2 = OP_CFG(CAST)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, shape)
+        .InCnt(1)
+        .OutCnt(1)
+        .Attr("_ge_attr_op_kernel_lib_name", "AIcoreEngine")
+        .Attr("dst_type", DT_FLOAT16)
+        .Build("cast2");
+    cast2->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
+
+     auto trans1 = OP_CFG(TRANSDATA)
+         .TensorDesc(FORMAT_ND, DT_FLOAT16, shape)
+         .InCnt(1)
+         .OutCnt(1)
+         .Attr("_ge_attr_op_kernel_lib_name", "AIcoreEngine")
+         .Build("trans1");
+     trans1->MutableOutputDesc(0)->SetFormat(FORMAT_FRACTAL_NZ);
+     auto trans2 = OP_CFG(TRANSDATA)
+         .TensorDesc(FORMAT_ND, DT_FLOAT16, shape)
+         .InCnt(1)
+         .OutCnt(1)
+         .Attr("_ge_attr_op_kernel_lib_name", "AIcoreEngine")
+         .Build("trans2");
+     trans2->MutableOutputDesc(0)->SetFormat(FORMAT_FRACTAL_NZ);
+     auto matmul = OP_CFG(MATMUL)
+         .TensorDesc(FORMAT_ND, DT_FLOAT16, shape)
+         .InCnt(2)
+         .OutCnt(1)
+         .Attr("_ge_attr_op_kernel_lib_name", "AIcoreEngine")
+         .Build("matmul");
+
+    CHAIN(NODE(const1)->NODE(cast1));
+    CHAIN(NODE(const2)->NODE(cast2));
+    CHAIN(NODE(cast1)->NODE(trans1));
+    CHAIN(NODE(cast2)->NODE(trans2));
+    CHAIN(NODE(trans1)->EDGE(0, 0)->NODE(matmul));
+    CHAIN(NODE(trans2)->EDGE(0, 1)->NODE(matmul));
+
+    ADD_OUTPUT(matmul, 0);
+  };
+
+  return ToGeGraph(const_refresh);
+}
+
 /**
  *             data
  *              |
