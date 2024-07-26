@@ -329,6 +329,31 @@ TEST_F(GraphExecutorWithKernelUnitTest, SingleNodeAiCore_ExecuteSuccess) {
   rtStreamDestroy(stream);
 }
 
+TEST_F(GraphExecutorWithKernelUnitTest, SingleNodeAiCore_GetOutNodeNameSuccess) {
+  auto graph = ShareGraph::BuildSingleNodeGraph();
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
+  EXPECT_EQ(ge_root_model->GetSubgraphInstanceNameToModel().size(), 1);
+  AttrUtils::SetListStr(ge_root_model->GetSubgraphInstanceNameToModel().begin()->second, ge::ATTR_MODEL_OUT_NODES_NAME, {"add"});
+  bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
+  ASSERT_NE(exe_graph, nullptr);
+  ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
+  ge::DumpGraph(exe_graph.get(), "E2EAddGraph");
+
+  GertRuntimeStub runtime_stub;
+  runtime_stub.GetKernelStub().StubTiling();
+
+  auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
+  ASSERT_NE(model_executor, nullptr);
+
+  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  EXPECT_NE(model_executor->GetModelDesc().GetOutputDesc(0), nullptr);
+  EXPECT_STREQ(model_executor->GetModelDesc().GetOutputDesc(0)->GetName(), "add:0");
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+}
+
 TEST_F(GraphExecutorWithKernelUnitTest, ExecuteModel_HostInput) {
   const auto back_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
   auto new_options = back_options;
@@ -1504,6 +1529,15 @@ TEST_F(GraphExecutorWithKernelUnitTest, TopologicalExecuteFailThenSuccess) {
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
 }
+
+// 头文件上库添加的打桩，正式代码上库时删除
+TEST_F(GraphExecutorWithKernelUnitTest, api_stub) {
+  ModelData model_data;
+  graphStatus error_code;
+  RtSession session;
+  auto executor_model = gert::LoadExecutorFromModelDataWithRtSession(model_data, &session, error_code);
+}
+
 /**
  * 用例描述：构造PriorityTopological执行器,第一次执行时有kernel执行失败第二次执行时kernel执行成功的场景
  * 执行时走PriorityTopological执行器的条件是：执行图中有控制结点且launch节点数大于等于5

@@ -29,6 +29,8 @@ class GeApi {
   virtual ge::Status FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indices,
                                        const std::vector<ge::Tensor> &inputs, const ge::DataFlowInfo &info,
                                        int32_t timeout);
+  virtual ge::Status FeedRawData(uint32_t graph_id, const uint32_t &index, const std::vector<ge::Tensor> &inputs,
+                                 const ge::DataFlowInfo &info, int32_t timeout);
   virtual ge::Status FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indices,
                                         std::vector<ge::Tensor> &outputs, ge::DataFlowInfo &info, int32_t timeout);
   virtual ge::Status RunGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs,

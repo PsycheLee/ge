@@ -457,9 +457,10 @@ void RunSession(bool compile, int threadId) {
                               ge::DT_INT32,                              // data type
                               (void *) output_data_1.data()};
       ge::diagnoseSwitch::DisableDumper();
+      dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
       runtime_stub.Clear();
       EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, nullptr, gert_inputs, gert_outputs));
-
+      
       CHECK_GRAPH(PreRunAfterBuild) {
         args_checker = std::make_unique<ArgsChecker>(graph, graph_id, session.GetSessionId(), runtime_stub);
       };
@@ -468,7 +469,7 @@ void RunSession(bool compile, int threadId) {
       EXPECT_EQ(SUCCESS, args_checker->SetModelInputAddr({0, 1}, inputs));
       EXPECT_EQ(SUCCESS, args_checker->SetModelOutputAddr({0}, outputs));
       EXPECT_EQ(SUCCESS, args_checker->TaskIoAddressesAreCorrect());
-
+      dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
     } else {
       std::vector<ge::Tensor> inputs;
       std::vector<ge::Tensor> outputs;
@@ -862,18 +863,32 @@ TEST_F(GeApiTest, session_execute_invalid) {
   inputs.resize(2);
   outputs.resize(1);
   
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   // incorrect input
   EXPECT_NE(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, ge_inputs, ge_outputs));
   EXPECT_NE(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
   
+  // 空tensor输入
+  std::vector<gert::Tensor> empty_inputs;
+  std::vector<gert::Tensor> empty_outputs;
+  EXPECT_NE(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, nullptr, empty_inputs, empty_outputs));
+  
+  // 构造与图model io size不同的tensor
+  inputs.resize(5);
+  outputs.resize(5);
+  EXPECT_NE(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
+  inputs.resize(7);
+  outputs.resize(6);
   Session session1(options);
   const auto compute_graph1 = MakeShared<ComputeGraph>("test_graph");
   // empty graph
   session1.AddGraph(3, GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph1));
   EXPECT_NE(SUCCESS, session1.ExecuteGraphWithStreamAsync(4, nullptr, inputs, outputs));
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
 
 TEST_F(GeApiTest, test_RunGraphWithStreamAsync_fail_log) {
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   // key log for RunGraphWithStreamAsync failed for tool analyze
   const char_t *kKeyLogOnFial = "Run graph with stream async failed";
   GertRuntimeStub runtime_stub;
@@ -887,6 +902,7 @@ TEST_F(GeApiTest, test_RunGraphWithStreamAsync_fail_log) {
   Status ret = sess.RunGraphWithStreamAsync(10000, nullptr, inputs, outputs);  // invalid graph id
   EXPECT_NE(ret, SUCCESS);
   ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, kKeyLogOnFial) >= 0);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
   runtime_stub.Clear();
 }
 

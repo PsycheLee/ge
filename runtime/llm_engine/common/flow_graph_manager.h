@@ -135,6 +135,10 @@ class NnModelIoInfo {
   bool GetHasPostProcessModel() const {
     return has_postprocess_model_;
   }
+
+  bool EnableInputFusion() const {
+    return enable_input_fusion_;
+  }
  private:
   ge::Status ParserPostProcessModelIoInfo(const std::map<ge::AscendString, ge::AscendString> &options);
   ge::Status ParsePostProcessModelInputs(const std::map<ge::AscendString, ge::AscendString> &options);
@@ -161,6 +165,7 @@ class NnModelIoInfo {
   size_t pipeline_stage_num_ = 1U;
   std::vector<int64_t> num_ref_data_by_stage_id_;
   bool has_postprocess_model_{false};
+  bool enable_input_fusion_{false};
 };
 
 struct UdfFuncInfo {
@@ -196,6 +201,8 @@ class ProcessPointCompileConfig {
   ge::Status CreateFuncPpCompileConfig(const std::string &compile_config_file);
   void AddUdfFuncInfo(const std::string &func_name, const std::vector<uint32_t> &input_indices,
                       const std::vector<uint32_t> &output_indices);
+  static ge::Status CreateModelPpCompileConfig(const std::string &compile_config_file, const uint32_t nn_input_num,
+                                               const uint32_t kv_num);
 
  private:
   uint32_t input_num_;

@@ -117,6 +117,7 @@ TEST_F(ModelConverterUT, LoadModelDescFromRootModel) {
   ge::AttrUtils::SetInt(root_model, ge::ATTR_MODEL_EVENT_NUM, 3);
   ge::AttrUtils::SetInt(root_model, ge::ATTR_MODEL_NOTIFY_NUM, 2);
   ge::AttrUtils::SetInt(root_model, "_attached_stream_num", 1);
+  ge::AttrUtils::SetListStr(root_model, ge::ATTR_MODEL_OUT_NODES_NAME, {"Add:0"});
 
   ModelConverter model_converter;
   auto exe_graph = model_converter.ConvertGeModelToExecuteGraph(ge_root_model);
@@ -130,6 +131,8 @@ TEST_F(ModelConverterUT, LoadModelDescFromRootModel) {
   EXPECT_EQ(model_desc->GetReusableEventNum(), 3);
   EXPECT_EQ(model_desc->GetReusableNotifyNum(), 2);
   EXPECT_EQ(model_desc->GetAttachedStreamNum(), 1);
+  EXPECT_NE(model_desc->GetOutputDesc(0), nullptr);
+  EXPECT_NE(model_desc->GetOutputDesc(0)->GetName(), nullptr);
 
   gert::DestroyVersionInfo();
 }

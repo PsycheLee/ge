@@ -26,12 +26,11 @@ TEST_F(ExeGraphSerializerUT, SerializeModelDesc_Success) {
   auto netout_node = compute_graph->FindNode("NetOutput");
   const auto &op_desc = netout_node->GetOpDesc();
   auto input_desc = op_desc->MutableInputDesc(static_cast<uint32_t>(0U));
-  const std::string out_tensor_name = "out_tensor_name";
-  ge::AttrUtils::SetStr(input_desc, ge::ATTR_NAME_ORIGIN_OUTPUT_TENSOR_NAME, out_tensor_name);
 
   auto frame = bg::ValueHolder::GetCurrentFrame();
   bg::BufferPool bp;
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build(2, 1);
+  model_desc_holder.SetOutputNodeName({"add:0"});
   ASSERT_EQ(ExeGraphSerializer(*frame).SetComputeGraph(compute_graph).SetModelDescHolder(&model_desc_holder).SerializeModelDesc(bp), ge::GRAPH_SUCCESS);
   ASSERT_TRUE(bp.GetSize() >= 1);
   auto model_desc = reinterpret_cast<const ModelDesc *>(bp.GetBufById(bp.GetSize() - 1));
@@ -73,7 +72,7 @@ TEST_F(ExeGraphSerializerUT, SerializeModelDesc_Success) {
   auto output0 = model_desc->GetOutputDesc(0);
   ASSERT_NE(output0, nullptr);
   index = reinterpret_cast<size_t>(output0->GetName());
-  ASSERT_STREQ(bp.GetBufById(index), "add1:0:out_tensor_name");
+  ASSERT_STREQ(bp.GetBufById(index), "add:0");
   EXPECT_EQ(output0->GetDataType(), ge::DT_FLOAT);
   EXPECT_EQ(output0->GetOriginFormat(), ge::FORMAT_ND);
   EXPECT_EQ(output0->GetStorageFormat(), ge::FORMAT_ND);
@@ -92,6 +91,7 @@ TEST_F(ExeGraphSerializerUT, SerializeModelDesc_Success_Without_ATTR_NAME_ORIGIN
   auto frame = bg::ValueHolder::GetCurrentFrame();
   bg::BufferPool bp;
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build(2, 1);
+  model_desc_holder.SetOutputNodeName({"add:0"});
   ASSERT_EQ(ExeGraphSerializer(*frame).SetComputeGraph(compute_graph).SetModelDescHolder(&model_desc_holder).SerializeModelDesc(bp), ge::GRAPH_SUCCESS);
   ASSERT_TRUE(bp.GetSize() >= 1);
   auto model_desc = reinterpret_cast<const ModelDesc *>(bp.GetBufById(bp.GetSize() - 1));
@@ -103,7 +103,7 @@ TEST_F(ExeGraphSerializerUT, SerializeModelDesc_Success_Without_ATTR_NAME_ORIGIN
   auto output0 = model_desc->GetOutputDesc(0);
   ASSERT_NE(output0, nullptr);
   auto index = reinterpret_cast<size_t>(output0->GetName());
-  ASSERT_STREQ(bp.GetBufById(index), "output_0_add1_0");
+  ASSERT_STREQ(bp.GetBufById(index), "add:0");
   EXPECT_EQ(output0->GetDataType(), ge::DT_FLOAT);
   EXPECT_EQ(output0->GetOriginFormat(), ge::FORMAT_ND);
   EXPECT_EQ(output0->GetStorageFormat(), ge::FORMAT_ND);
@@ -137,7 +137,7 @@ TEST_F(ExeGraphSerializerUT, SerializeModelDesc_Failed) {
   ASSERT_NE(model_desc, nullptr);
 
   ASSERT_EQ(model_desc->GetInputNum(), 2);
-  ASSERT_EQ(model_desc->GetOutputNum(), 0);
+  ASSERT_EQ(model_desc->GetOutputNum(), 1);
 }
 
 TEST_F(ExeGraphSerializerUT, SerializeModelDesc_CheckInputOrder) {

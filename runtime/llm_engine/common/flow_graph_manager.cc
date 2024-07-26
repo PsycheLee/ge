@@ -49,7 +49,9 @@ constexpr const char kCompileConfigFuncName[] = "func_name";
 constexpr const char kCompileConfigInputsIndex[] = "inputs_index";
 constexpr const char kCompileConfigOutputsIndex[] = "outputs_index";
 constexpr const char kFlowNodeNameSuffix[] = "_pp";
+constexpr const char kInvokeModelFusionInputs[] = "invoke_model_fusion_inputs";
 constexpr ge::float32_t kDefaultFloatValue = 0.0f;
+constexpr const char kEnableFlag[] = "1";
 constexpr uint32_t kDefaultGraphId = 0U;
 
 ge::Status GetDataFlowDeployInfoPath(const std::map<std::string, std::vector<std::string>> &logic_dev_id_to_flow_nodes,
@@ -129,6 +131,7 @@ ge::Status DeployInfo::ParserDeployInfo(const std::map<ge::AscendString, ge::Asc
     GE_CHK_BOOL_RET_STATUS(logical_device_id.is_string(), ge::LLM_PARAM_INVALID, "logical_device_id must be string");
     logical_device_ids_.emplace_back(logical_device_id);
   }
+
   iter = options.find(LLM_OPTION_ROLE);
   GE_ASSERT_TRUE(iter != options.end(), "[DeployInfo] not find %s.", LLM_OPTION_ROLE);
   const std::string &role = iter->second.GetString();
@@ -342,14 +345,20 @@ ge::Status NnModelIoInfo::ParserInferenceModelIoInfo(const std::map<ge::AscendSt
       ge::LLM_PARAM_INVALID, "do not get the %s or %s option", LLM_OPTION_MODEL_KV_CACHE_SHAPES,
       LLM_OPTION_MODEL_KV_CACHE_DTYPES);
 
-  const auto &iter = options.find(LLM_OPTION_OUTPUT_NUM);
+  auto iter = options.find(LLM_OPTION_OUTPUT_NUM);
   GE_CHK_BOOL_RET_STATUS(iter != options.cend(), ge::LLM_PARAM_INVALID, "do not get the %s option",
                          LLM_OPTION_OUTPUT_NUM);
   int64_t out_num = 0L;
   GE_CHK_BOOL_RET_STATUS(LLMUtils::ToNumber(iter->second.GetString(), out_num) == ge::SUCCESS, ge::LLM_PARAM_INVALID,
                          "%s is not a int64 value.", iter->second.GetString());
   inference_output_num_ = static_cast<uint32_t>(out_num);
-  inference_input_num_ = static_cast<uint32_t>(inputs_data_dtypes_.size());
+  iter = options.find(LLM_OPTION_ENABLE_NN_INPUT_FUSION);
+  if (iter != options.cend() && iter->second == kEnableFlag) {
+    inference_input_num_ = 1U; // nn input fusion, num input is 1
+    enable_input_fusion_ = true;
+  } else {
+    inference_input_num_ = static_cast<uint32_t>(inputs_data_dtypes_.size());
+  }
   GELOGI("Model input_num:%u, output_num:%u, kv cache num:%zu", inference_input_num_, inference_output_num_,
          inputs_refdata_dtypes_.size());
   GE_CHK_BOOL_RET_STATUS(
@@ -414,6 +423,27 @@ ge::Status NnModelIoInfo::ParserIoInfo(const std::map<ge::AscendString, ge::Asce
   if (GetHasPostProcessModel()) {
     GE_CHK_BOOL_RET_STATUS(ParserPostProcessModelIoInfo(options) == ge::SUCCESS, ge::LLM_PARAM_INVALID,
                            "parser post process model io info failed");
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status ProcessPointCompileConfig::CreateModelPpCompileConfig(const std::string &compile_config_file,
+                                                                 const uint32_t nn_input_num, const uint32_t kv_num) {
+  GELOGI("nn input num:%u, kv num:%u", nn_input_num, kv_num);
+  // start index 从0开始，end index需要输入num - 1
+  const std::string &nn_indices = "0~" + std::to_string(nn_input_num - 1);
+  const uint32_t total_num = nn_input_num + kv_num;
+  const std::string &kv_indices = std::to_string(nn_input_num) + "~" + std::to_string(total_num - 1);
+  nlohmann::ordered_json invoke_document;
+  invoke_document[kInvokeModelFusionInputs] = nn_indices + ";" + kv_indices;
+  std::ofstream file(compile_config_file);
+  if (file.is_open()) {
+    file << invoke_document;
+    file.close();
+    GELOGI("modelpp compile config already write to %s success.", compile_config_file.c_str());
+  } else {
+    GELOGE(ge::LLM_PARAM_INVALID, "can not open:%s to write data.", compile_config_file.c_str());
+    return ge::LLM_PARAM_INVALID;
   }
   return ge::SUCCESS;
 }

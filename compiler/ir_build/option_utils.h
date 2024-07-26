@@ -92,6 +92,7 @@ Status CheckPrecisionModeParamValid(const std::string &precision_mode);
 Status CheckPrecisionModeV2ParamValid(const std::string &precision_mode_v2);
 Status CheckPrecisionModeV2Conflict(const std::string &precision_mode, const std::string &precision_mode_v2);
 Status CheckEnableSingleStreamParamValid(const std::string &enable_single_stream);
+Status CheckDistributeParamValid(const std::string &enable_distribute_flag);
 Status CheckIsWeightClipParamValid(const std::string &is_weight_clip);
 Status CheckAcParallelEnableParamValid(const std::string &ac_parallel_enable);
 Status CheckTilingScheduleOptimizeParamValid(const std::string &tiling_schedule_optimize);

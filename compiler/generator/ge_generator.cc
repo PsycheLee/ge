@@ -17,6 +17,7 @@
 #include "common/plugin/plugin_manager.h"
 #include "common/model/ge_model.h"
 #include "common/util/error_manager/error_manager.h"
+#include "graph/def_types.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/debug/log.h"
 #include "framework/common/helper/model_helper.h"
@@ -31,6 +32,7 @@
 #include "graph/manager/graph_external_weight_manager.h"
 #include "graph/manager/util/rt_context_util.h"
 #include "graph/manager/session_id_manager.h"
+#include "graph/manager/util/graph_rebuild_state_ctrl.h"
 #include "graph/operator_factory_impl.h"
 #include "graph/opsproto_manager.h"
 #include "common/plugin/opp_so_manager.h"
@@ -420,6 +422,8 @@ class GeGenerator::Impl {
   std::string build_mode_;
   std::string build_step_;
   static std::mutex mutex_;
+  uint64_t session_id_ = UINT64_MAX;
+  std::shared_ptr<GraphRebuildStateCtrl> rebuild_ctrl_;
 
  private:
   Status BuildModelWithGraphId(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
@@ -441,7 +445,6 @@ Status GeGenerator::Initialize(const std::map<std::string, std::string> &options
     GELOGE(MEMALLOC_FAILED, "[Create][Impl] Make shared failed");
     return MEMALLOC_FAILED;
   }
-
   ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOpsProtoInit);
   std::string opsproto_path;
   Status ret = PluginManager::GetOpsProtoPath(opsproto_path);
@@ -1481,6 +1484,20 @@ Status GeGenerator::CheckEngineTypeSupport(const NodePtr &node, OpEngineType eng
   return FAILED;
 }
 
+Status GeGenerator::SetCurrentSessionId(const uint64_t session_id) const {
+  GE_ASSERT_NOTNULL(impl_);
+  impl_->session_id_ = session_id;
+  return SUCCESS;
+}
+
+Status GeGenerator::SetExternalGraphRebuildStateCtrl(void *rebuild_ctrl) const {
+  GE_ASSERT_NOTNULL(impl_);
+  impl_->rebuild_ctrl_.reset(PtrToPtr<void, GraphRebuildStateCtrl>(rebuild_ctrl),
+      [] (GraphRebuildStateCtrl *rebuild_ctrl) { (void)rebuild_ctrl; GELOGI("no delete rebuild"); });
+  impl_->graph_manager_.SetExternalGraphRebuildStateCtrl(impl_->rebuild_ctrl_);
+  return SUCCESS;
+}
+
 Status GeGenerator::Impl::SaveParams(GeModelPtr &ge_model, const std::string &type,
                                      const std::map<std::string, GeAttrValue> &attrs,
                                      const std::vector<GeTensor> &inputs, const std::vector<GeTensor> &outputs) {
@@ -1583,7 +1600,8 @@ Status GeGenerator::Impl::BuildModel(const Graph &graph, const std::vector<GeTen
 Status GeGenerator::Impl::BuildModelWithGraphId(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
                                                 FlowModelPtr &flow_model,
                                                 const std::map<std::string, std::string> &options) {
-  SessionId session_id = SessionIdManager::GetNextSessionId();
+  // if session_id_ is default value, current session_id need to be generated internal
+  SessionId session_id = (session_id_ == UINT64_MAX) ? SessionIdManager::GetNextSessionId() : session_id_;
   // This is a temporary add for graph with variable
   auto version = static_cast<int32_t>(SessionVersion::ClOUD_VERSION);
   const auto manager = VarManager::Instance(session_id);
@@ -1608,10 +1626,11 @@ Status GeGenerator::Impl::BuildModelWithGraphId(const GraphId &graph_id, const s
     REPORT_CALL_ERROR("E19999", "build graph failed, graph id:%u, ret:%d", graph_id, ret);
     GELOGE(GE_GENERATOR_GRAPH_MANAGER_BUILD_GRAPH_FAILED, "[Build][Graph] fail, graph id: %u", graph_id);
   }
-
-  RtContextUtil::GetInstance().DestroyRtContexts(session_id);
-  Analyzer::GetInstance()->DestroySessionJsonObject(session_id);
-  VarManagerPool::Instance().RemoveVarManager(session_id);
+  if (session_id_ == UINT64_MAX) { // default session_id_ need to destroy session resource internal
+    RtContextUtil::GetInstance().DestroyRtContexts(session_id);
+    Analyzer::GetInstance()->DestroySessionJsonObject(session_id);
+    VarManagerPool::Instance().RemoveVarManager(session_id);
+  }
   return ret;
 }
 

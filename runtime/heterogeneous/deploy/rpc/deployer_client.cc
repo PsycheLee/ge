@@ -58,10 +58,10 @@ Status DeployerClient::GrpcClient::SendRequest(const deployer::DeployerRequest &
                                                deployer::DeployerResponse &response,
                                                const int64_t timeout_sec,
                                                const int32_t retry_times) {
-  GEEVENT("[Send][Request] start, client_id = %ld, type = %s, peer_address = %s",
-          request.client_id(),
-          deployer::DeployerRequestType_Name(request.type()).c_str(),
-          address_.c_str());
+  GELOGI("[Send][Request] start, client_id = %ld, type = %s, peer_address = %s",
+         request.client_id(),
+         deployer::DeployerRequestType_Name(request.type()).c_str(),
+         address_.c_str());
   int32_t try_times = (retry_times <= 0) ? 1 : retry_times + 1;
   constexpr uint32_t kTryWaitInterval = 1000U; // millisconds
   ::grpc::Status status;
@@ -85,8 +85,6 @@ Status DeployerClient::GrpcClient::SendRequest(const deployer::DeployerRequest &
       status.ok(), FAILED, "RPC failed, gRPC error code =%d, type = %s, error message=%s, peer_address = %s",
       status.error_code(), deployer::DeployerRequestType_Name(request.type()).c_str(),
       status.error_message().c_str(), address_.c_str());
-  GEEVENT("[Send][Request] succeeded, client_id = %ld, type = %s, peer_address = %s", request.client_id(),
-          deployer::DeployerRequestType_Name(request.type()).c_str(), address_.c_str());
   return SUCCESS;
 }
 

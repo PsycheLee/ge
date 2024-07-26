@@ -899,7 +899,7 @@ Status HybridModelRtV2Executor::PostProcResult(std::vector<GeTensor> &outputs) c
 }
 
 Status InputTensorValidate(const std::vector<gert::Tensor> &inputs, size_t inputs_num,
-                           bool host_exec_flag) {
+                           bool host_exec_flag, uint8_t logLevel) {
   GE_ASSERT_EQ(inputs.size(), inputs_num);
   for (size_t i = 0U; i < inputs_num; ++i) {
     size_t size = inputs[i].GetSize();
@@ -907,23 +907,30 @@ Status InputTensorValidate(const std::vector<gert::Tensor> &inputs, size_t input
     if (host_exec_flag) {
       GE_ASSERT_EQ(inputs[i].GetPlacement(), gert::kOnHost);
     } else if (gert::TensorPlacementUtils::IsOnDevice(inputs[i].GetPlacement())) {
-      GELOGD(
-          "input[%zu] addres = %p, size = %zu, placement = %u, which is on device, no need do alloc memory and "
-          "rtmemcpy", i, address, size, inputs[i].GetPlacement());
+      if (logLevel <= DLOG_DEBUG) {
+        GELOGD(
+            "input[%zu] addres = %p, size = %zu, placement = %u, which is on device, no need do alloc memory and "
+            "rtmemcpy", i, address, size, inputs[i].GetPlacement());
+      }
     } else {
       GE_ASSERT(gert::TensorPlacementUtils::IsOnHostNotFollowing(inputs[i].GetPlacement()),
                 "Input %zu has unexpected placement %d", i, inputs[i].GetPlacement());
       GE_ASSERT(inputs[i].GetStorageShape().GetDimNum() <= 1U, "Input %zu %s on host must be scalar or list-scalar", i,
                 DebugString(inputs[i]).c_str());
     }
-    GELOGI("  Input %zu %s", i, DebugString(inputs[i]).c_str());
+    if (logLevel <= DLOG_INFO) {
+      GELOGI("  Input %zu %s", i, DebugString(inputs[i]).c_str());
+    }
   }
   return SUCCESS;
 }
 
 Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<gert::Tensor> &inputs,
                                                        std::vector<gert::Tensor> &outputs, const rtStream_t stream) {
-  GELOGI("Start execute ExecuteWithStreamAsync with rtv2 executor of graph %s", name_.c_str());
+  logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
+  if (logLevel_ <= DLOG_INFO) {
+    GELOGI("Start execute ExecuteWithStreamAsync with rtv2 executor of graph %s", name_.c_str());
+  }
   gert::ModelExecuteArg model_args;
   model_args.stream = stream == nullptr ? stream_ : stream;
   const auto allocators = allocator_manager_.GetAllocator(run_ctx_.graph_name_, model_args.stream);
@@ -931,7 +938,7 @@ Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<gert::T
   auto *allocator =
       allocators->GetAllocator(gert::kOnDeviceHbm, static_cast<size_t>(gert::AllocatorUsage::kAllocNodeOutput));
   GE_ASSERT_NOTNULL(allocator, "Failed get scalable allocator");
-  GE_ASSERT_SUCCESS(InputTensorValidate(inputs, num_inputs_, run_ctx_.host_exec_flag_));
+  GE_ASSERT_SUCCESS(InputTensorValidate(inputs, num_inputs_, run_ctx_.host_exec_flag_, logLevel_));
 
   model_args.external_allocator = allocators;
   ProfilerCollector *profiler_collector = nullptr;
@@ -955,12 +962,14 @@ Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<gert::T
                                       rt_outputs_.size(), config);
 
   GE_ASSERT_SUCCESS(ret, "Failed to execute rt v2 model for graph %s, model_id %u.", name_.c_str(), model_id_);
-  GELOGI("ExecuteWithStreamAsync with rtv2 executor for graph %s succeed!", name_.c_str());
 
   for (size_t i = 0U; i < num_outputs_; i++) {
-    auto &desc = output_descs_[i];
+    auto &desc = output_descs_[i]; 
     if (desc->GetDataType() != ge::DT_STRING) {
       rt_outputs_[i]->SetSize(GetSizeInBytes(rt_outputs_[i]->GetShapeSize(), desc->GetDataType()));
+    }
+    if (logLevel_ <= DLOG_INFO) {
+      GELOGI("  Output %zu %s", i, DebugString(*rt_outputs_[i]).c_str());
     }
   }
 
@@ -969,7 +978,10 @@ Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<gert::T
 
 Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<GeTensor> &inputs,
                                                        std::vector<GeTensor> &outputs, const rtStream_t stream) {
-  GELOGI("Start execute ExecuteWithStreamAsync with rtv2 executor of graph %s", name_.c_str());
+  logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
+  if (logLevel_ <= DLOG_INFO) {
+    GELOGI("Start execute ExecuteWithStreamAsync with rtv2 executor of graph %s", name_.c_str());
+  }
   gert::ModelExecuteArg model_args;
   model_args.stream = stream == nullptr ? stream_ : stream;
   const auto allocators = allocator_manager_.GetAllocator(run_ctx_.graph_name_, model_args.stream);
@@ -995,9 +1007,11 @@ Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<GeTenso
           placement == ge::kPlacementHost ? gert::TensorPlacement::kOnHost : gert::TensorPlacement::kOnDeviceHbm;
       rt_input->SetPlacement(rt_placement);
     }
-    GELOGI("input %zu has placement %s, and executor expect placement %s", i,
-           DebugString(inputs[i].GetTensorDesc().GetPlacement()).c_str(),
-           DebugString(rt_input->GetPlacement()).c_str());
+    if (logLevel_ <= DLOG_INFO) {
+      GELOGI("input %zu has placement %s, and executor expect placement %s", i,
+            DebugString(inputs[i].GetTensorDesc().GetPlacement()).c_str(),
+            DebugString(rt_input->GetPlacement()).c_str());
+    }
 
     size_t size = inputs[i].GetData().size();
     auto address = reinterpret_cast<const void*>(inputs[i].GetData().data());
@@ -1016,7 +1030,9 @@ Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<GeTenso
     }
     GE_ASSERT_GRAPH_SUCCESS(rt_input->MutableTensorData().SetAddr(const_cast<void *>(address), nullptr));
     rt_input->MutableTensorData().SetSize(size);
-    GELOGI("  Input %zu %s", i, DebugString(*rt_input).c_str());
+    if (logLevel_ <= DLOG_INFO) {
+      GELOGI("  Input %zu %s", i, DebugString(*rt_input).c_str());
+    }
   }
 
   GE_ASSERT_EQ(outputs.size(), rt_outputs_.size());
@@ -1029,9 +1045,11 @@ Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<GeTenso
             (outputs[i].GetTensorDesc().GetPlacement() == kPlacementDevice) ? gert::kOnDeviceHbm : gert::kOnHost;
         rt_outputs_[i]->SetPlacement(placement);
       }
-
-      GELOGD("The user did specify output memory when index = %zu, address = %p, size = %zu, placement = %d",
-             i, address, size, static_cast<int32_t>(rt_outputs_[i]->GetPlacement()));
+      
+      if (logLevel_ <= DLOG_DEBUG) {
+        GELOGD("The user did specify output memory when index = %zu, address = %p, size = %zu, placement = %d",
+              i, address, size, static_cast<int32_t>(rt_outputs_[i]->GetPlacement()));
+      }
       GE_ASSERT_GRAPH_SUCCESS(rt_outputs_[i]->MutableTensorData().SetAddr(address, nullptr));
       rt_outputs_[i]->MutableTensorData().SetSize(size);
     } else {
@@ -1053,7 +1071,6 @@ Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<GeTenso
                                       rt_outputs_.size(), config);
 
   GE_ASSERT_SUCCESS(ret, "Failed to execute rt v2 model for graph %s, model_id %u.", name_.c_str(), model_id_);
-  GELOGI("ExecuteWithStreamAsync with rtv2 executor for graph %s succeed!", name_.c_str());
 
   // Reference count decrement 1 when ExecuteWithStreamAsync finished
   ge::ScopeGuard guarder([this]() { StepDone(); });

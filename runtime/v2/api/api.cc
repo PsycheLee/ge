@@ -93,6 +93,16 @@ std::unique_ptr<ModelV2Executor> LoadExecutorFromModelData(const ge::ModelData &
   return LoadExecutorFromModelData(model_data, {}, error_code);
 }
 
+
+std::unique_ptr<ModelV2Executor> LoadExecutorFromModelDataWithRtSession(const ge::ModelData &model_data,
+                                                                        RtSession *const rt_session,
+                                                                        ge::graphStatus &error_code) {
+  (void)model_data;
+  (void)rt_session;
+  (void)error_code;
+  return nullptr;
+}
+
 std::unique_ptr<ModelV2Executor> LoadExecutorFromModelData(const ge::ModelData &model_data,
                                                            const ExecutorOption &executor_option,
                                                            ge::graphStatus &error_code) {

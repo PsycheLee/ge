@@ -144,7 +144,8 @@ ge::graphStatus CopyFlowLaunch(KernelContext *context) {
       } else {
         auto inputs_index_cv = inputs_index_cvv->Get(i);
         GE_ASSERT_NOTNULL(inputs_index_cv);
-        RtKernelLaunchArgsEx::HostInputInfo host_input{tensor_data->GetAddr(), inputs_index_cv, align_size};
+        RtKernelLaunchArgsEx::HostInputInfo host_input{tensor_data->GetAddr(), inputs_index_cv,
+                                                       static_cast<size_t>(host_tensor_size)};
         GE_ASSERT_SUCCESS(args->UpdateHostInputArgs(host_input));
       }
     } else {

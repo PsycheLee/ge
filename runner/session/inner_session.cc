@@ -34,6 +34,7 @@
 #include "common/profiling/profiling_init.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "common/model/external_allocator_manager.h"
+#include "graph/manager/active_memory_allocator.h"
 #include "graph/load/graph_loader.h"
 #include "exec_runtime/execution_runtime.h"
 #include "runtime/local_execution_runtime.h"
@@ -47,8 +48,6 @@ void CopyGeOutputsMemToUserOutputs(const rtStream_t stream, const std::vector<Ge
     return;
   }
 
-  GELOGI("Start to return outputs memory malloc by external allocator, ge_outputs size:%u, outputs size:%u",
-         ge_outputs.size(), outputs.size());
   if (outputs.size() == 0U) {
     outputs.reserve(ge_outputs.size());
     for (size_t i = 0UL; i < ge_outputs.size(); i++) {
@@ -149,7 +148,8 @@ Status InnerSession::Initialize() {
     GELOGW("[InnerSession:%lu] session already initialize.", session_id_);
     return SUCCESS;
   }
-
+  
+  logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
   // If the global options and the session options are duplicated, the session options is preferred.
   auto all_options = options_;
   {
@@ -222,6 +222,8 @@ Status InnerSession::Finalize() {
   GE_CHK_RT(rtDeviceReset(static_cast<int32_t>(GetContext().DeviceId())));
   GE_CHK_STATUS_RET(RemoveDumpProperties(), "[Remove][DumpProperties] failed.");
   VarManagerPool::Instance().RemoveVarManager(session_id_);
+  SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().RemoveAllocator(session_id_);
+  SessionMemAllocator<ActiveMemoryAllocator>::Instance().RemoveAllocator(session_id_);
   return ret;
 }
 
@@ -532,18 +534,14 @@ void InnerSession::UpdateThreadContextOptimize(uint32_t graph_id) {
 Status InnerSession::ExecuteGraphWithStreamAsync(uint32_t graph_id, rtStream_t stream,
                                              const std::vector<gert::Tensor> &inputs,
                                              std::vector<gert::Tensor> &outputs) {
-  if (logLevel_ == DLOG_ERROR) {
-    logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
-  }
-
   if (logLevel_ <= DLOG_INFO) {
-    GELOGI("Exe graph with stream begin, session id = %lu, graph id = %u,"
+    GELOGI("Execute graph with stream begin, session id = %lu, graph id = %u,"
           "stream = %p, input size = %zu, output size = %zu",
           session_id_, graph_id, stream, inputs.size(), outputs.size());
   }
   std::lock_guard<std::mutex> lock(build_run_mutex_);
   if (!init_flag_) {
-    GELOGE(GE_SESS_INIT_FAILED, "[Exe][GraphWithStream]failed because GraphManager not Init,"
+    GELOGE(GE_SESS_INIT_FAILED, "[Execute][GraphWithStream]failed because GraphManager not Init,"
             "session id = %lu, graph id = %u, stream = %p.", session_id_, graph_id, stream);
     REPORT_INNER_ERROR("E19999", "ExecuteGraphWithStreamAsync failed because GraphManager not Init,"
                         "session id = %lu, graph id = %u, stream = %p.", session_id_, graph_id, stream);
@@ -554,27 +552,23 @@ Status InnerSession::ExecuteGraphWithStreamAsync(uint32_t graph_id, rtStream_t s
   domi::GetContext().out_nodes_map.clear();
   domi::GetContext().user_out_nodes.clear();
   if (res != SUCCESS) {
-    GELOGE(res, "[Exe][GraphWithStreamAsync]failed,"
+    GELOGE(res, "[Execute][GraphWithStreamAsync]failed,"
             "session id = %lu, graph id = %u, stream = %p.", session_id_, graph_id, stream);
-    REPORT_CALL_ERROR("E19999", "GraphManager ExeGrapWithStreamhAsync failed,"
+    REPORT_CALL_ERROR("E19999", "GraphManager ExecuteGrapWithStreamhAsync failed,"
                       "session id = %lu, graph id = %u, stream = %p.", session_id_, graph_id, stream);
     return res;
   }
 
-  // if alloc output memory by external allocator, should return to user.
   if (logLevel_ <= DLOG_INFO) {
-    GELOGI("Exe graph with stream async success, session id = %lu, graph id = %u, stream = %p.",
+    GELOGI("Execute graph with stream async success, session id = %lu, graph id = %u, stream = %p.",
           session_id_, graph_id, stream);
   }
+
   return SUCCESS;
 }
 
 Status InnerSession::RunGraphWithStreamAsync(uint32_t graph_id, rtStream_t stream,
                                              const std::vector<Tensor> &inputs, std::vector<Tensor> &outputs) {
-  if (logLevel_ == DLOG_ERROR) {
-    logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
-  }
-
   if (logLevel_ <= DLOG_INFO) {
     GELOGI("Run graph with stream begin, session id = %lu, graph id = %u,"
           "stream = %p, input size = %zu, output size = %zu",

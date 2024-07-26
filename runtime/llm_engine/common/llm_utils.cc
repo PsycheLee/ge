@@ -22,6 +22,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/tensor_adapter.h"
 #include "graph/utils/tensor_utils.h"
+#include "pne/data_flow/model_pp.h"
 
 namespace llm {
 namespace {
@@ -603,5 +604,25 @@ std::string LLMUtils::DebugString(const CacheKey &cache_key) {
        << ", prompt_batch_index=" << cache_key.prompt_batch_index;
   }
   return ss.str();
+}
+std::string LLMUtils::AddModelPpClosure(const FlowGraphManager &flow_graph_manager, const size_t model_id,
+                                        const int32_t device_id, const int64_t cluster_id, ge::dflow::FunctionPp &pp) {
+  std::string modelpp_depend_key =
+      "invoke_prompt_modelpp_device" + std::to_string(device_id) + "_model" + std::to_string(model_id);
+  const auto &flow_model_om_path = flow_graph_manager.GetInferenceModelOmPath(model_id)[device_id];
+  auto invoke_prompt_modelpp = ge::dflow::ModelPp(modelpp_depend_key.c_str(), flow_model_om_path.c_str());
+  const auto &nn_model_io_info = flow_graph_manager.GetNnModelIoInfos()[model_id];
+  if (nn_model_io_info.EnableInputFusion()) {
+    const std::string &compile_config_file = "./invoke_model_inputs_fusion_" + std::to_string(cluster_id) + "_" +
+                                             std::to_string(model_id) + "_" + std::to_string(device_id) + ".json";
+    ProcessPointCompileConfig::CreateModelPpCompileConfig(compile_config_file,
+                                                          nn_model_io_info.GetInputsDataDtypes().size(),
+                                                          nn_model_io_info.GetInputsRefDataDtypes().size());
+    invoke_prompt_modelpp.SetCompileConfig(compile_config_file.c_str());
+    pp.SetInitParam(("inputs_data_shape_" + std::to_string(model_id)).c_str(), nn_model_io_info.GetInputsDataShape());
+    pp.SetInitParam(("inputs_data_type_" + std::to_string(model_id)).c_str(), nn_model_io_info.GetInputsDataDtypes());
+  }
+  pp.AddInvokedClosure(modelpp_depend_key.c_str(), invoke_prompt_modelpp);
+  return modelpp_depend_key;
 }
 }  // namespace llm

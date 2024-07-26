@@ -104,6 +104,10 @@ class GE_FUNC_VISIBILITY GeGenerator {
                                 const std::vector<GeTensor> &outputs, const std::string &model_file_name,
                                 bool is_offline, GraphStage graph_stage, Graph &graph, ComputeGraphPtr &compute_graph,
                                 std::vector<std::pair<std::string, std::string>> &inputs_name_type);
+  // temp solution, ge_ir should share one session between some generators, delete after ge_ir use session manager
+  Status SetCurrentSessionId(const uint64_t session_id) const;
+  // temp solution, ge_ir should share one rebuild_ctrl between some generators, delete after ge_ir use session manager
+  Status SetExternalGraphRebuildStateCtrl(void *rebuild_ctrl) const;
 
  private:
   Status GenerateModel(const Graph &graph, const std::string &file_name_prefix,

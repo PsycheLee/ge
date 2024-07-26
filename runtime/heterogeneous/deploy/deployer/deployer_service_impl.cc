@@ -143,8 +143,8 @@ Status DeployerServiceImpl::Process(DeployContext &context,
                                     const deployer::DeployerRequest &request,
                                     deployer::DeployerResponse &response) {
   auto type = request.type();
-  GEEVENT("[Process][Request] start, client = %s, type = %s",
-          context.GetName().c_str(), deployer::DeployerRequestType_Name(type).c_str());
+  GELOGI("[Process][Request] start, client = %s, type = %s",
+         context.GetName().c_str(), deployer::DeployerRequestType_Name(type).c_str());
   auto it = process_fns_.find(type);
   if (it == process_fns_.end()) {
     REPORT_INNER_ERROR("E19999", "Find api type[%d]  failed.", type);
@@ -166,8 +166,8 @@ Status DeployerServiceImpl::Process(DeployContext &context,
   process_fn(context, request, response);
   GE_CHK_STATUS(response.error_code(), "[Process][Request] failed, client = %s, type = %s, ret = %u",
                 context.GetName().c_str(), deployer::DeployerRequestType_Name(type).c_str(), response.error_code());
-  GEEVENT("[Process][Request] end, client = %s, type = %s, ret = %u",
-          context.GetName().c_str(), deployer::DeployerRequestType_Name(type).c_str(), response.error_code());
+  GELOGI("[Process][Request] end, client = %s, type = %s, ret = %u",
+         context.GetName().c_str(), deployer::DeployerRequestType_Name(type).c_str(), response.error_code());
   return SUCCESS;
 }
 

@@ -26,6 +26,7 @@ class PromptModelExecutor {
   void SetCheckNnOutputIndices(const vector<uint32_t> &check_nn_output_indices);
   void SetPrefixResultOutputIndices(const vector<uint32_t> &prefix_result_output_indices);
   void SetNnOutputsIndices(const vector<uint32_t> &nn_outputs_indices);
+  void SetEnableInputFusionInfo(const bool enable_input_fusion);
 
  private:
   static ge::Tensor GenerateLLmReqInfoTensor(const std::vector<RunArgs> &arg_list);
@@ -39,6 +40,7 @@ class PromptModelExecutor {
   std::vector<uint32_t> check_nn_output_indices_;
   std::vector<uint32_t> prefix_result_output_indices_;
   std::vector<uint32_t> nn_outputs_indices_;
+  bool enable_input_fusion_{false};
 };
 
 class InferenceTask {

@@ -482,15 +482,12 @@ TEST_F(DeployPlannerTest, TestBuildDynamicSchedDeployPlan_WithoutQueueBindings) 
 }
 
 TEST_F(DeployPlannerTest, TestWithFusionInvokeModel) {
-  std::map<std::string, std::string> graph_inputs_fusion;
-  graph_inputs_fusion["invoke_model_key2"] = "0~2;3,4";
-  graph_inputs_fusion["invoke_model_key3"] = "1,2";
-  graph_inputs_fusion["invoke_model_key5"] = "0";
+  std::string graph_inputs_fusion = "{\"invoke_model_key2\":\"0~2;3,4\", \"invoke_model_key3\":\"1,2\", \"invoke_model_key5\":\"0\"}";
   auto flow_model = make_shared<FlowModel>();
   auto submodel_1 = make_shared<GeRootModel>();
   submodel_1->SetModelName("subgraph-1");
   auto graph_1 = ge::MakeShared<ComputeGraph>("graph-1");
-  (void)graph_1->SetExtAttr("_invoked_model_fusion_inputs", graph_inputs_fusion);
+  AttrUtils::SetStr(graph_1, "_invoked_model_fusion_inputs", graph_inputs_fusion);
   submodel_1->SetRootGraph(graph_1);
   auto submodel_2 = make_shared<GeRootModel>();
   submodel_2->SetModelName("subgraph-2");
@@ -618,6 +615,18 @@ TEST_F(DeployPlannerTest, TestParseInvalidFusionInputs) {
 
   fusion_inputs_string = "3~1;4,5,6";
   ret = DeployPlannerBase::ParseInvokedModelFusionInputs(fusion_inputs_string, fusion_inputs_list);
+  ASSERT_NE(ret, SUCCESS);
+}
+
+TEST_F(DeployPlannerTest, TestGetInvalidFusionInputs) {
+  std::string graph_inputs_fusion = "{\"invoke_model_key2\":\"0~2;3,4\", invalid_json}";
+  auto submodel_1 = make_shared<GeRootModel>();
+  submodel_1->SetModelName("subgraph-1");
+  auto graph_1 = ge::MakeShared<ComputeGraph>("graph-1");
+  AttrUtils::SetStr(graph_1, "_invoked_model_fusion_inputs", graph_inputs_fusion);
+  submodel_1->SetRootGraph(graph_1);
+  std::map<std::string, std::string> fusion_inputs;
+  auto ret = DeployPlannerBase::GetInvokedModelFusionInputs(submodel_1, fusion_inputs);
   ASSERT_NE(ret, SUCCESS);
 }
 }  // namespace ge

@@ -11,6 +11,7 @@
 #include <gmock/gmock.h>
 #include <vector>
 #include "inc/common/ge_common/ge_inner_error_codes.h"
+#include "common/checker.h"
 
 #include "macro_utils/dt_public_scope.h"
 #include "local_engine/ops_kernel_store/ge_local_ops_kernel_builder.h"
@@ -26,6 +27,55 @@ using namespace testing;
 
 namespace ge {
 namespace ge_local{
+namespace {
+/*
+ *    data0   data1
+ *       \    /
+ *       add_0
+ *         |
+ *      bitcast_0
+ *         |
+ *      netoutput
+ */
+ComputeGraphPtr GetBitcastGraph(const std::vector<int64_t> &input_shape, const ge::DataType input_dtype,
+                                const std::vector<int64_t> &bitcast_out_shape, const ge::DataType bitcast_out_dtype) {
+  auto data_0 = OP_CFG("Data").TensorDesc(FORMAT_NCHW, input_dtype, input_shape);
+  auto data_1 = OP_CFG("Data").TensorDesc(FORMAT_NCHW, input_dtype, input_shape);
+  auto add_0 = OP_CFG("Add").TensorDesc(FORMAT_NCHW, input_dtype, input_shape);
+
+  auto bitcast_0 =
+      OP_CFG("Bitcast").TensorDesc(FORMAT_NCHW, bitcast_out_dtype, bitcast_out_shape).Attr("type", bitcast_out_dtype);
+
+  DEF_GRAPH(g) {
+                 CHAIN(NODE("data_0", data_0)->EDGE(0, 0)->NODE("add", add_0));
+                 CHAIN(NODE("data_1", data_1)->EDGE(0, 1)->NODE("add", add_0));
+                 CHAIN(NODE("add", add_0)->NODE("bitcast", bitcast_0)->NODE("netoutput", "Netoutput"));
+               };
+
+  auto graph = ToGeGraph(g);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  return compute_graph;
+}
+
+Status TestBitcastWhenCalcOpRunningParam(const std::vector<int64_t> &input_shape, const ge::DataType input_dtype,
+                                         const std::vector<int64_t> &bitcast_out_shape,
+                                         const ge::DataType bitcast_out_dtype, const bool graph_unknown_flag = false) {
+  auto compute_graph = GetBitcastGraph(input_shape, input_dtype, bitcast_out_shape, bitcast_out_dtype);
+  if (graph_unknown_flag) {
+    compute_graph->SetGraphUnknownFlag(true);
+  }
+  auto node_bitcast = compute_graph->FindNode("bitcast");
+  GE_ASSERT_NOTNULL(node_bitcast);
+  auto p = std::make_shared<GeLocalOpsKernelBuilder>();
+  GE_ASSERT_SUCCESS(p->CalcOpRunningParam(*node_bitcast));
+  auto bitcast_opdesc = node_bitcast->GetOpDesc();
+  GE_ASSERT_NOTNULL(bitcast_opdesc);
+  bool reuse_input_flag = false;
+  TensorUtils::GetReuseInput(bitcast_opdesc->GetOutputDesc(0), reuse_input_flag);
+  GE_ASSERT_EQ(reuse_input_flag, !graph_unknown_flag);
+  return SUCCESS;
+}
+} // namespace
 
 class UtestGeLocalOpsKernelBuilder : public testing::Test {
  protected:
@@ -129,6 +179,28 @@ TEST_F(UtestGeLocalOpsKernelBuilder, SetSizeForStringInput) {
 
   EXPECT_EQ(ge::AttrUtils::SetListInt(node->GetOpDesc(), "_op_max_size", {1000, 1000}), true);
   EXPECT_EQ(p->SetSizeForStringInput(*node_data, output_tensor, 0), SUCCESS);
+}
+
+TEST_F(UtestGeLocalOpsKernelBuilder, StaticGraph_Bitcast_OutputReuseInput) {
+  const std::vector<int64_t> input_shape = {1, 5, 4, 4};
+  const ge::DataType input_dtype = DT_INT32;
+  const std::vector<int64_t> bitcast_out_shape = {1, 5, 4, 4, 8};
+  const ge::DataType bitcast_out_dtype = DT_INT4;
+  bool graph_unknown_flag = false;
+  EXPECT_EQ(TestBitcastWhenCalcOpRunningParam(input_shape, input_dtype, bitcast_out_shape, bitcast_out_dtype,
+                                              graph_unknown_flag),
+            SUCCESS);
+}
+
+TEST_F(UtestGeLocalOpsKernelBuilder, DynamicGraph_Bitcast_OutputNotReuseInput) {
+  const std::vector<int64_t> input_shape = {-1, 5, 4, -1};
+  const ge::DataType input_dtype = DT_INT4;
+  const std::vector<int64_t> bitcast_out_shape = {-1, 5, 4};
+  const ge::DataType bitcast_out_dtype = DT_INT32;
+  bool graph_unknown_flag = true;
+  EXPECT_EQ(TestBitcastWhenCalcOpRunningParam(input_shape, input_dtype, bitcast_out_shape, bitcast_out_dtype,
+                                              graph_unknown_flag),
+            SUCCESS);
 }
 
 /*

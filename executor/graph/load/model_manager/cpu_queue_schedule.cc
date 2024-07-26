@@ -307,8 +307,9 @@ Status CpuTaskProcessOutput::Init(const uintptr_t addr, const uint32_t size, con
       tensor_desc.shape[i + 1UL] = output_desc->shape_info.dims[i];
       tensor_desc.original_shape[i + 1UL] = output_desc->shape_info.dims[i];
     }
-    GELOGD("Tensordesc type = %d, shape = original shape = %s", static_cast<int32_t>(tensor_desc.dtype),
-           ToString(output_desc->shape_info.dims).c_str());
+    tensor_desc.data_size = static_cast<uint64_t>(size);
+    GELOGD("Tensordesc type = %d, shape = original shape = %s, data size = %u", static_cast<int32_t>(tensor_desc.dtype),
+           ToString(output_desc->shape_info.dims).c_str(), size);
     GE_CHK_RT_RET(rtMemcpy(ValueToPtr(PtrToValue(args_) + sizeof(ProcessOutputInfo)),
                            (static_cast<uint64_t>(args_size_) - static_cast<uint64_t>(sizeof(ProcessOutputInfo))),
                            &tensor_desc, static_cast<uint64_t>(sizeof(RuntimeTensorDesc)), RT_MEMCPY_HOST_TO_DEVICE));

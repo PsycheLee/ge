@@ -69,6 +69,7 @@ TEST_F(PsProcessNodeEngineTest, BuildGraph_Success_PsNodeEngine) {
   root_graph->SetGraphID(graph_id);
 
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
 
   std::map<std::string, std::string> graph_option = GetThreadLocalContext().GetAllGraphOptions();
@@ -112,6 +113,7 @@ TEST_F(PsProcessNodeEngineTest, BuildGraph_Success_PsNodeEngine1) {
   root_graph->SetGraphID(graph_id);
 
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
 
   std::map<std::string, std::string> graph_option = GetThreadLocalContext().GetAllGraphOptions();
@@ -153,6 +155,7 @@ TEST_F(PsProcessNodeEngineTest, BuildGraph_Success_NotEmbeddingNode) {
   root_graph->SetGraphID(graph_id);
 
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
 
   std::map<std::string, std::string> graph_option = GetThreadLocalContext().GetAllGraphOptions();
@@ -188,6 +191,7 @@ TEST_F(PsProcessNodeEngineTest, BuildGraph_EmbeddingTableExport_Success) {
   root_graph->SetGraphID(graph_id);
 
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
   auto ps_engine = std::make_shared<PsProcessNodeEngine>();
   ps_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
@@ -214,6 +218,7 @@ TEST_F(PsProcessNodeEngineTest, BuildGraph_EmbeddingTableEvict_Success) {
   root_graph->SetGraphID(graph_id);
 
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
   auto ps_engine = std::make_shared<PsProcessNodeEngine>();
   ps_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
@@ -249,6 +254,7 @@ TEST_F(PsProcessNodeEngineTest, BuildGraph_EmbeddingApplyAdam_Success) {
   GetThreadLocalContext().SetGraphOption(graph_option);
 
   GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
   EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
   auto ps_engine = std::make_shared<PsProcessNodeEngine>();
   ps_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));

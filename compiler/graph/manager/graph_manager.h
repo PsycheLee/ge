@@ -245,6 +245,8 @@ class GraphManager : public ProcessNodeEngineImpl {
 
   Status PaRemapped(const GraphId graph_id, const uint64_t va, const uint64_t new_pa, const uint64_t len,
                     std::vector<std::pair<uint64_t, uint64_t>> &cross_ranges) const;
+  // temporary solution, set rebuild_ctrl from external to share variable change between different graph_manager object
+  void SetExternalGraphRebuildStateCtrl(std::shared_ptr<GraphRebuildStateCtrl> &rebuild_ctrl);
 
  private:
   struct CompilerStages {
@@ -472,7 +474,7 @@ class GraphManager : public ProcessNodeEngineImpl {
   GraphContextPtr graph_context_ = nullptr;
   std::map<GraphId, OmgContext> omg_contexts_;
 
-  GraphRebuildStateCtrl graph_rebuild_state_ctrl_;
+  std::shared_ptr<GraphRebuildStateCtrl> graph_rebuild_state_ctrl_;
   ResourceContextMgr resource_context_mgr_;
   std::map<GraphId, CompilerStages> compiler_stages_;
   Executor *executor_{nullptr};
@@ -492,6 +494,7 @@ class GraphManager : public ProcessNodeEngineImpl {
   std::map<GraphId, uint32_t> graph_count_;
   std::mutex graph_count_mutex_;
   FlowModelBuilder flow_model_builder_;
+  uint8_t logLevel_ = DLOG_DEBUG;
 };
 
 Status MallocConstMemory(const GraphId &graph_id, const GraphNodePtr &graph_node,

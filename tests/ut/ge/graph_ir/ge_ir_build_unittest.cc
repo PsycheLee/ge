@@ -44,6 +44,10 @@ const string kOpMasterPath = "/op_impl/ai_core/tbe/op_tiling/lib/linux/x86_64/";
 #include "framework/omg/ge_init.h"
 
 using namespace ge;
+
+namespace ge {
+  extern graphStatus CheckVarDesc(const vector<ge::GraphWithOptions> &graph_and_options);
+}
 class UtestIrCommon : public testing::Test {
  protected:
   void SetUp() {}
@@ -95,6 +99,58 @@ static ComputeGraphPtr BuildComputeGraph1() {
   builder.AddDataEdge(addn1, 0,netoutput, 0);
 
   return builder.GetGraph();
+}
+
+static Graph BuildIrConstGraph1() {
+  auto builder = ut::GraphBuilder("g1");
+  auto const_node_1 = builder.AddNode("const1", CONSTANT, 0, 1, FORMAT_ND, DT_FLOAT, {4, 4});
+  auto const_node_2 = builder.AddNode("const2", CONSTANT, 0, 1, FORMAT_ND, DT_FLOAT, {4, 4});
+  auto cast1 = builder.AddNode("cast1", CAST, 1, 1, FORMAT_ND, DT_FLOAT, std::vector<int64_t>({4, 4}));
+  cast1->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
+  AttrUtils::SetInt(cast1->GetOpDesc(), "dst_type", DT_FLOAT16);
+
+  auto cast2 = builder.AddNode("cast2", CAST, 1, 1, FORMAT_ND, DT_FLOAT, std::vector<int64_t>({4, 4}));
+  cast2->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
+  AttrUtils::SetInt(cast2->GetOpDesc(), "dst_type", DT_FLOAT16);
+
+  auto matmul = builder.AddNode("matmul", MATMUL, 2, 1, FORMAT_ND, DT_FLOAT, {});
+  GeTensorDesc weight_desc(GeShape({4, 4}), FORMAT_ND, DT_FLOAT);
+
+  GeTensorPtr tensor = nullptr;
+  float value_tmp[16] = {1.0};
+  tensor = std::make_shared<GeTensor>(weight_desc, (uint8_t *) (&value_tmp[0]), sizeof(value_tmp));
+  OpDescUtils::SetWeights(const_node_1, {tensor});
+  OpDescUtils::SetWeights(const_node_2, {tensor});
+
+  builder.AddDataEdge(const_node_1, 0, cast1, 0);
+  builder.AddDataEdge(const_node_2, 0, cast2, 0);
+  builder.AddDataEdge(cast1, 0, matmul, 0);
+  builder.AddDataEdge(cast2, 0, matmul, 1);
+  auto compute_graph = builder.GetGraph();
+  return GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+}
+
+static Graph BuildIrVariableGraph1() {
+  auto builder = ut::GraphBuilder("g1");
+  auto var1 = builder.AddNode("var1", VARIABLE, 0, 1, FORMAT_ND, DT_FLOAT, {4, 4});
+  auto var2 = builder.AddNode("var2", CONSTANT, 0, 1, FORMAT_ND, DT_FLOAT, {4, 4});
+  auto cast1 = builder.AddNode("cast1", CAST, 1, 1, FORMAT_ND, DT_FLOAT, std::vector<int64_t>({4, 4}));
+  cast1->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
+  AttrUtils::SetInt(cast1->GetOpDesc(), "dst_type", DT_FLOAT16);
+
+  auto cast2 = builder.AddNode("cast2", CAST, 1, 1, FORMAT_ND, DT_FLOAT, std::vector<int64_t>({4, 4}));
+  cast2->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
+  AttrUtils::SetInt(cast2->GetOpDesc(), "dst_type", DT_FLOAT16);
+
+  auto matmul = builder.AddNode("matmul", MATMUL, 2, 1, FORMAT_ND, DT_FLOAT, {});
+  GeTensorDesc weight_desc(GeShape({4, 4}), FORMAT_ND, DT_FLOAT);
+
+  builder.AddDataEdge(var1, 0, cast1, 0);
+  builder.AddDataEdge(var2, 0, cast2, 0);
+  builder.AddDataEdge(cast1, 0, matmul, 0);
+  builder.AddDataEdge(cast2, 0, matmul, 1);
+  auto compute_graph = builder.GetGraph();
+  return GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
 }
 
 // data not set attr index;
@@ -523,6 +579,158 @@ TEST(UtestIrCommon, check_param_failed) {
   EXPECT_EQ(ret, PARAM_INVALID);
 
   ret = CheckLogParamValidAndSetLogLevel(param_invalid);
+}
+
+TEST(UtestIrBuild, aclgrphConvertToWeightRefreshableGraphs) {
+  Graph graph = BuildIrConstGraph1();
+  EXPECT_EQ(graph.GetAllNodes().size(), 5);
+  WeightRefreshableGraphs split_graphs;
+  std::vector<AscendString> lora_names;
+  // empty test
+  graphStatus ret = aclgrphConvertToWeightRefreshableGraphs(graph, lora_names, split_graphs);
+  EXPECT_EQ(ret, GRAPH_PARAM_INVALID);
+  // error name test
+  lora_names.clear();
+  lora_names.emplace_back(AscendString("const11"));
+  ret = aclgrphConvertToWeightRefreshableGraphs(graph, lora_names, split_graphs);
+  EXPECT_EQ(ret, GRAPH_PARAM_INVALID);
+  // repeated name
+  lora_names.clear();
+  lora_names.emplace_back(AscendString("const1"));
+  lora_names.emplace_back(AscendString("const1"));
+  ret = aclgrphConvertToWeightRefreshableGraphs(graph, lora_names, split_graphs);
+  EXPECT_EQ(ret, GRAPH_PARAM_INVALID);
+
+  // non const name
+  lora_names.clear();
+  lora_names.emplace_back(AscendString("matmul"));
+  ret = aclgrphConvertToWeightRefreshableGraphs(graph, lora_names, split_graphs);
+  EXPECT_EQ(ret, GRAPH_PARAM_INVALID);
+
+  lora_names.clear();
+  lora_names.emplace_back(AscendString("const1"));
+  lora_names.emplace_back(AscendString("const2"));
+  ret = aclgrphConvertToWeightRefreshableGraphs(graph, lora_names, split_graphs);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  size_t variable_cnt = 0;
+  size_t assign_cnt = 0;
+  size_t if_cnt = 0;
+  for (auto &node : split_graphs.infer_graph.GetAllNodes()) {
+    AscendString tmp_name;
+    node.GetName(tmp_name);
+    AscendString tmp_type;
+    node.GetType(tmp_type);
+    if (std::string(tmp_type.GetString()) == "Variable") {
+      ++variable_cnt;
+    }
+    if (std::string(tmp_type.GetString()) == "Assign") {
+      ++assign_cnt;
+    }
+    if (std::string(tmp_type.GetString()) == "If") {
+      ++if_cnt;
+    }
+  }
+  EXPECT_EQ(variable_cnt, 2);
+  EXPECT_EQ(assign_cnt, 0);
+  EXPECT_EQ(if_cnt, 0);
+
+  for (auto &node : split_graphs.var_init_graph.GetAllNodes()) {
+    AscendString tmp_name;
+    node.GetName(tmp_name);
+    AscendString tmp_type;
+    node.GetType(tmp_type);
+    if (std::string(tmp_type.GetString()) == "Variable") {
+      ++variable_cnt;
+    }
+    if (std::string(tmp_type.GetString()) == "Assign") {
+      ++assign_cnt;
+    }
+    if (std::string(tmp_type.GetString()) == "If") {
+      ++if_cnt;
+    }
+  }
+  EXPECT_EQ(variable_cnt, 4);
+  EXPECT_EQ(assign_cnt, 2);
+  EXPECT_EQ(if_cnt, 0);
+
+  for (auto &node : split_graphs.var_update_graph.GetAllNodes()) {
+    AscendString tmp_name;
+    node.GetName(tmp_name);
+    AscendString tmp_type;
+    node.GetType(tmp_type);
+    if (std::string(tmp_type.GetString()) == "Variable") {
+      ++variable_cnt;
+    }
+    if (std::string(tmp_type.GetString()) == "Assign") {
+      ++assign_cnt;
+    }
+    if (std::string(tmp_type.GetString()) == "If") {
+      ++if_cnt;
+    }
+  }
+  EXPECT_EQ(variable_cnt, 6);
+  EXPECT_EQ(assign_cnt, 4);
+  EXPECT_EQ(if_cnt, 2);
+}
+
+TEST(UtestIrBuild, check_aclgrphBundle) {
+  Graph graph = BuildIrConstGraph1();
+  WeightRefreshableGraphs split_graphs;
+  std::vector<AscendString> lora_names;
+  lora_names.emplace_back(AscendString("const1"));
+  lora_names.emplace_back(AscendString("const2"));
+  auto ret = aclgrphConvertToWeightRefreshableGraphs(graph, lora_names, split_graphs);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+
+  std::vector<GraphWithOptions> graph_and_options;
+  std::map<AscendString, AscendString> options;
+  options.insert({AscendString("input_format"), AscendString("ND")});
+  ModelBufferData model;
+  ret = aclgrphBundleBuildModel(graph_and_options, model);
+  EXPECT_EQ(ret, GRAPH_PARAM_INVALID);
+  graph_and_options.emplace_back(GraphWithOptions{split_graphs.infer_graph, options});
+  graph_and_options.emplace_back(GraphWithOptions{split_graphs.var_init_graph, options});
+  graph_and_options.emplace_back(GraphWithOptions{split_graphs.var_update_graph, options});
+  ret = aclgrphBundleBuildModel(graph_and_options, model);
+  EXPECT_NE(ret, GRAPH_SUCCESS);
+}
+
+TEST(UtestIrBuild, check_aclgrphBundleSaveModel) {
+  ModelBufferData model;
+  auto ret = aclgrphBundleSaveModel("./test", model);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+}
+
+TEST(UtestIrBuild, check_CheckVarDesc) {
+  Graph graph_1 = BuildIrVariableGraph1();
+  Graph graph_2 = BuildIrVariableGraph1();
+
+  std::vector<GraphWithOptions> graph_and_options;
+  std::map<AscendString, AscendString> options;
+  graph_and_options.emplace_back(GraphWithOptions{graph_1, options});
+  graph_and_options.emplace_back(GraphWithOptions{graph_2, options});
+  auto ret = CheckVarDesc(graph_and_options);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+
+  // check dtype
+  auto compute_graph_2 = ge::GraphUtilsEx::GetComputeGraph(graph_2);
+  EXPECT_NE(compute_graph_2, nullptr);
+  auto var_1 = compute_graph_2->FindNode("var1");
+  EXPECT_NE(var_1, nullptr);
+  auto var_1_opdesc = var_1->GetOpDesc();
+  EXPECT_NE(var_1_opdesc, nullptr);
+  EXPECT_NE(var_1_opdesc->MutableOutputDesc(0), nullptr);
+  EXPECT_EQ(var_1_opdesc->MutableOutputDesc(0)->GetDataType(), DT_FLOAT);
+  var_1_opdesc->MutableOutputDesc(0)->SetDataType(DT_BOOL);
+  ret = CheckVarDesc(graph_and_options);
+  EXPECT_NE(ret, GRAPH_SUCCESS);
+
+  // check format
+  EXPECT_EQ(var_1_opdesc->MutableOutputDesc(0)->GetFormat(), FORMAT_ND);
+  var_1_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
+  var_1_opdesc->MutableOutputDesc(0)->SetFormat(FORMAT_NC1HWC0);
+  ret = CheckVarDesc(graph_and_options);
+  EXPECT_NE(ret, GRAPH_SUCCESS);
 }
 
 // Get attr index failed, when set input shape range

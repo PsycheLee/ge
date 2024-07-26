@@ -9,6 +9,7 @@
 
 #include <gtest/gtest.h>
 #include "local_engine/engine/host_cpu_engine.h"
+#include "local_engine/common/constant/constant.h"
 #include "external/ge/ge_api.h"
 #include "framework/common/types.h"
 
@@ -201,7 +202,7 @@ class GeLocalEngineTest : public testing::Test {
 };
 
 
-TEST_F(GeLocalEngineTest, StaticGraph_BitcastInt32ToInt4_ExpandDimAndDeleteBitcast) {
+TEST_F(GeLocalEngineTest, StaticGraph_BitcastInt32ToInt4_ExpandDim) {
   auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
@@ -210,6 +211,9 @@ TEST_F(GeLocalEngineTest, StaticGraph_BitcastInt32ToInt4_ExpandDimAndDeleteBitca
   registry_holder->AddTypesToImpl(BITCAST, op_impl_func);
   space_registry->AddRegistry(registry_holder);
   gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+
+  ge::OpsKernelBuilderRegistry::GetInstance().Unregister(ge::ge_local::kGeLocalOpKernelLibName);
+  REGISTER_OPS_KERNEL_BUILDER(ge::ge_local::kGeLocalOpKernelLibName, ge_local::GeLocalOpsKernelBuilder);
 
   const std::vector<int64_t> input_shape = {1, 5, 4, 4};
   const ge::DataType input_dtype = DT_INT32;
@@ -224,30 +228,29 @@ TEST_F(GeLocalEngineTest, StaticGraph_BitcastInt32ToInt4_ExpandDimAndDeleteBitca
   uint32_t graph_id = 1;
   auto ret = session.AddGraph(graph_id, graph, options);
   EXPECT_EQ(ret, SUCCESS);
-  DUMP_GRAPH_WHEN("PreRunAfterOptimize2");
   std::vector<InputTensorInfo> inputs;
   ret = session.BuildGraph(graph_id, inputs); // we only care about compile stage
   EXPECT_EQ(ret, SUCCESS);
 
-  CHECK_GRAPH(PreRunAfterOptimize2) {
-    EXPECT_EQ(gert::SummaryChecker(graph).StrictDirectNodeTypes({
-              {"Data", 2},
-              {"Add", 1},
-              {"Bitcast", 1},
-              {"NetOutput", 1}}),
-              "success");
-  };
+  EXPECT_EQ(gert::SummaryChecker(compute_graph)
+                .StrictDirectNodeTypes({{"Data", 2},
+                                        {"Add", 1},
+                                        {"Bitcast", 1},
+                                        {"NetOutput", 1}}),
+            "success");
   auto bitcast_node = compute_graph->FindFirstNodeMatchType(BITCAST);
   ASSERT_NE(bitcast_node, nullptr);
   auto bitcast_opdesc = bitcast_node->GetOpDesc();
   ASSERT_NE(bitcast_opdesc, nullptr);
+  EXPECT_EQ(bitcast_opdesc->MutableOutputDesc(0)->GetDataType(), bitcast_out_dtype);
+  EXPECT_EQ(bitcast_opdesc->MutableOutputDesc(0)->GetShape().GetDims(), bitcast_out_shape);
   bool reuse_input_flag = false;
   TensorUtils::GetReuseInput(bitcast_opdesc->GetOutputDesc(0), reuse_input_flag);
   EXPECT_EQ(reuse_input_flag, true);
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
 
-TEST_F(GeLocalEngineTest, DynamicGraph_BitcastInt4ToInt32_SqueezeDimAndNotDeleteBitcast) {
+TEST_F(GeLocalEngineTest, DynamicGraph_BitcastInt4ToInt32_SqueezeDim) {
   auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
@@ -256,6 +259,9 @@ TEST_F(GeLocalEngineTest, DynamicGraph_BitcastInt4ToInt32_SqueezeDimAndNotDelete
   registry_holder->AddTypesToImpl(BITCAST, op_impl_func);
   space_registry->AddRegistry(registry_holder);
   gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+
+  ge::OpsKernelBuilderRegistry::GetInstance().Unregister("DNN_VM_GE_LOCAL_OP_STORE");
+  REGISTER_OPS_KERNEL_BUILDER("DNN_VM_GE_LOCAL_OP_STORE", ge_local::GeLocalOpsKernelBuilder);
 
   const std::vector<int64_t> input_shape = {-1, 5, 4, -1};
   const ge::DataType input_dtype = DT_INT4;
@@ -270,24 +276,24 @@ TEST_F(GeLocalEngineTest, DynamicGraph_BitcastInt4ToInt32_SqueezeDimAndNotDelete
   uint32_t graph_id = 1;
   auto ret = session.AddGraph(graph_id, graph, options);
   EXPECT_EQ(ret, SUCCESS);
-  DUMP_GRAPH_WHEN("PreRunAfterOptimize2");
   std::vector<InputTensorInfo> inputs;
   ret = session.BuildGraph(graph_id, inputs); // we only care about compile stage
   EXPECT_EQ(ret, SUCCESS);
 
-  CHECK_GRAPH(PreRunAfterOptimize2) {
-    EXPECT_EQ(gert::SummaryChecker(graph).StrictDirectNodeTypes({
-              {"Data", 2},
-              {"PartitionedCall", 1},
-              {"NetOutput", 1}}),
-              "success");
-  };
+  EXPECT_EQ(gert::SummaryChecker(compute_graph)
+                .StrictDirectNodeTypes({{"Data", 2},
+                                        {"PartitionedCall", 1},
+                                        {"NetOutput", 1}}),
+            "success");
   bool is_bitcast_found = false;
   for (const auto &node : compute_graph->GetAllNodes()) {
     if (node->GetType() == BITCAST) {
       is_bitcast_found = true;
       EXPECT_EQ(node->GetOpDesc()->MutableOutputDesc(0)->GetDataType(), bitcast_out_dtype);
       EXPECT_EQ(node->GetOpDesc()->MutableOutputDesc(0)->GetShape().GetDims(), bitcast_out_shape);
+      bool reuse_input_flag = false;
+      TensorUtils::GetReuseInput(node->GetOpDesc()->GetOutputDesc(0), reuse_input_flag);
+      EXPECT_EQ(reuse_input_flag, false);
     }
   }
   EXPECT_EQ(is_bitcast_found, true);

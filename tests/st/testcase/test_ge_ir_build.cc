@@ -67,6 +67,64 @@ class GeIrBuildTest : public testing::Test {
   }
 };
 
+TEST_F(GeIrBuildTest, TestWeightRefreshableGraphs) {
+  auto graph = GraphFactory::BuildRefreshWeight();
+  WeightRefreshableGraphs weight_refreshable_graphs;
+  std::vector<AscendString> lora_names;
+  lora_names.emplace_back(AscendString("const1"));
+  lora_names.emplace_back(AscendString("const2"));
+  auto ret = aclgrphConvertToWeightRefreshableGraphs(graph, lora_names, weight_refreshable_graphs);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+
+  auto infer_compute_graph = ge::GraphUtilsEx::GetComputeGraph(weight_refreshable_graphs.infer_graph);
+  EXPECT_NE(infer_compute_graph, nullptr);
+  auto var1_node = infer_compute_graph->FindNode("const1_var");
+  EXPECT_NE(var1_node, nullptr);
+  auto dt = var1_node->GetOpDesc()->MutableOutputDesc(0)->GetDataType();
+  EXPECT_EQ(dt, DT_FLOAT);
+  auto format = var1_node->GetOpDesc()->MutableOutputDesc(0)->GetFormat();
+  EXPECT_EQ(format, FORMAT_ND);
+
+  std::vector<GraphWithOptions> graph_and_options;
+  std::map<AscendString, AscendString> options;
+  options.insert({AscendString("input_format"), AscendString("ND")});
+  graph_and_options.emplace_back(GraphWithOptions{weight_refreshable_graphs.infer_graph, options});
+  graph_and_options.emplace_back(GraphWithOptions{weight_refreshable_graphs.var_init_graph, options});
+  graph_and_options.emplace_back(GraphWithOptions{weight_refreshable_graphs.var_update_graph, options});
+  ModelBufferData model;
+  ret = aclgrphBundleBuildModel(graph_and_options, model);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  infer_compute_graph = ge::GraphUtilsEx::GetComputeGraph(weight_refreshable_graphs.infer_graph);
+  EXPECT_NE(infer_compute_graph, nullptr);
+  var1_node = infer_compute_graph->FindNode("const1_var");
+  EXPECT_NE(var1_node, nullptr);
+  dt = var1_node->GetOpDesc()->MutableOutputDesc(0)->GetDataType();
+  EXPECT_EQ(dt, DT_FLOAT16);
+  format = var1_node->GetOpDesc()->MutableOutputDesc(0)->GetFormat();
+  EXPECT_EQ(format, FORMAT_FRACTAL_NZ);
+
+  auto var_init_compute_graph = ge::GraphUtilsEx::GetComputeGraph(weight_refreshable_graphs.var_init_graph);
+  EXPECT_NE(infer_compute_graph, nullptr);
+  var1_node = infer_compute_graph->FindNode("const1_var");
+  EXPECT_NE(var1_node, nullptr);
+  dt = var1_node->GetOpDesc()->MutableOutputDesc(0)->GetDataType();
+  EXPECT_EQ(dt, DT_FLOAT16);
+  format = var1_node->GetOpDesc()->MutableOutputDesc(0)->GetFormat();
+  EXPECT_EQ(format, FORMAT_FRACTAL_NZ);
+
+  auto var_update_compute_graph = ge::GraphUtilsEx::GetComputeGraph(weight_refreshable_graphs.var_update_graph);
+  EXPECT_NE(infer_compute_graph, nullptr);
+  var1_node = infer_compute_graph->FindNode("const1_var");
+  EXPECT_NE(var1_node, nullptr);
+  dt = var1_node->GetOpDesc()->MutableOutputDesc(0)->GetDataType();
+  EXPECT_EQ(dt, DT_FLOAT16);
+  format = var1_node->GetOpDesc()->MutableOutputDesc(0)->GetFormat();
+  EXPECT_EQ(format, FORMAT_FRACTAL_NZ);
+
+  ret = aclgrphBundleSaveModel("./test", model);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+}
+
 TEST_F(GeIrBuildTest, TestBuildModel) {
   BenchEnv::Init();
   std::map<AscendString, AscendString> init_options;

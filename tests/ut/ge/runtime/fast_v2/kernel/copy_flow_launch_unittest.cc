@@ -773,4 +773,56 @@ TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_3H3D) {
   context_holder.FreeAll();
 }
 
+// 1 host输入，满足随路拷贝条件，datatype为DT_INT8, 输入size不满足4字节对齐，可以正常随路拷贝
+TEST_F(CopyFlowLaunchKernelTest, CopyFlowLaunch_HostNotAlign4Byte) {
+  // 这里构造输入host tensor, shape为{3}，不满足4字节对齐，同时tensordata构造了4个字节，用于最终校验是否会按照实际shape拷贝
+  auto tensor_holder1 = TensorFaker().Placement(kOnHost).Shape({3}).DataType(ge::DT_INT8).Value<char>({'1', '2', '3', '4'}).Build();
+  auto shape1 = tensor_holder1.GetTensor()->GetShape();
+  auto data_type1 = tensor_holder1.GetTensor()->GetDataType();
+  auto size1 = ge::RoundUp(ge::GetSizeInBytes(shape1.GetStorageShape().GetShapeSize(), data_type1), 32);
+  auto outputs = OutputsHolder::Fake(2);
+
+  std::vector<std::vector<int32_t>> host_inputs_addr_index = {{0}};
+  size_t cvv_total_size = 0U;
+  auto const_index_data = GetContinuousVector2DByVector2D(host_inputs_addr_index, cvv_total_size);
+  // 这里指的是addr 的input out 个数，和 CopyFlowLaunch 输入输出有区别
+  size_t input_num = 1;
+  size_t output_num = 1;
+  GertTensorData input_tensor_data1;
+  TensorUtils::RefTdToGtd(tensor_holder1.GetTensor()->GetTensorData(), -1, input_tensor_data1);
+  auto context_holder =
+      KernelRunContextFaker()
+          .KernelIONum(8, 2)
+          .Inputs(std::vector<void *>({reinterpret_cast<void *>(input_num),
+                                       reinterpret_cast<void *>(const_index_data.get()), reinterpret_cast<void *>(0x11),
+                                       &single_stream_l2_allocator_, &input_tensor_data1, reinterpret_cast<void *>(size1),
+                                       &shape1, reinterpret_cast<void *>(data_type1)}))
+          .Outputs(outputs.pointer)
+          .Build();
+
+  std::unique_ptr<uint8_t[]> launch_args = CreateKernelLaunchArgs(input_num, output_num);
+  context_holder.value_holder[8].Set(launch_args.get(), nullptr);
+  auto run_context = context_holder.GetContext<KernelContext>();
+  auto funcs = KernelRegistry::GetInstance().FindKernelFuncs(kernel::kCopyFlowLaunch);
+  ASSERT_NE(funcs, nullptr);
+  ASSERT_NE(funcs->outputs_creator, nullptr);
+  ASSERT_NE(funcs->run_func, nullptr);
+
+  ASSERT_EQ(funcs->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(funcs->run_func(run_context), ge::GRAPH_SUCCESS);
+
+  auto args = run_context->GetOutputPointer<gert::RtKernelLaunchArgsEx>(
+      static_cast<size_t>(kernel::CopyFlowLaunchOutputs::kRtArg));
+  ASSERT_NE(args, nullptr);
+  EXPECT_EQ(args->GetBase()->hostInputInfoNum, 1);
+  EXPECT_EQ(args->GetBase()->hostInputInfoPtr[0].dataOffset,
+            GetOffset(args->GetArgBase(), args->GetArgsPointer<void>(RtKernelLaunchArgsEx::ArgsType::kHostInputData)));
+
+  std::string intput0_vale =
+      std::string(reinterpret_cast<char *>(args->GetArgsPointer<void>(RtKernelLaunchArgsEx::ArgsType::kHostInputData)));
+  // 按照实际shape来拷贝，只拷贝3个字节
+  EXPECT_EQ(intput0_vale, "123");
+
+  context_holder.FreeAll();
+}
 }  // namespace gert

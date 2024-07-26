@@ -206,6 +206,7 @@ class TestRunner {
     model_desc.pull_kv_out_indices = {1, 3, 5, 7};
     model_desc.merge_kv_out_indices = {2, 4, 6, 8};
     model_desc.inference_input_num = 7;
+    model_desc.enable_inputs_fusion = false;
     return model_desc;
   }
 
@@ -224,6 +225,7 @@ class TestRunner {
     model_desc.pull_kv_indices = {9};
     model_desc.pull_kv_out_indices = {1, 3, 5, 7};
     model_desc.merge_kv_out_indices = {2, 4, 6, 8};
+    model_desc.enable_inputs_fusion = false;
     // 多pipeline stage, 但是不使用交错执行, 会增加control输入
     if (batch_num == 1) {
       model_desc.input_shapes.emplace_back();

@@ -803,7 +803,8 @@ TEST_F(HybridModelAsyncTest, Test_run_with_stream_async_with_int4) {
 TEST_F(HybridModelAsyncTest, Test_execute_with_stream_async_with_int4) {
   auto graph = ShareGraph::AicoreGraph();
   GertRuntimeStub runtime_stub;
-  runtime_stub.GetSlogStub().SetLevelInfo();
+  runtime_stub.GetSlogStub().SetLevel(DLOG_INFO);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   auto netoutput = graph->FindFirstNodeMatchType(ge::NETOUTPUT);
   ASSERT_NE(netoutput, nullptr);
   auto desc = netoutput->GetOpDesc()->MutableInputDesc(0);
@@ -857,6 +858,7 @@ TEST_F(HybridModelAsyncTest, Test_execute_with_stream_async_with_int4) {
     EXPECT_EQ(output_tensors[i].GetSize(), 1536);
   }
   runtime_stub.GetSlogStub().SetLevel(DLOG_ERROR);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
 
 TEST_F(HybridModelAsyncTest, Test_multi_thread_executor_with_invalid_value) {
