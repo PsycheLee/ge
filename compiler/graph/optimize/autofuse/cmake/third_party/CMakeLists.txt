@@ -41,12 +41,16 @@ endif ()
 find_package(boost MODULE REQUIRED)
 find_package(symengine MODULE REQUIRED)
 find_package(gtest_shared MODULE REQUIRED)
+find_package(json MODULE REQUIRED)
 
 add_custom_target(select_targets)
 add_dependencies(select_targets
         boost_build
         symengine_build
         gtest_shared_build
+        json_build
         )
 
-install(CODE "MESSAGE(\"Finish compile.\")")
+install(DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/scripts/modules
+        DESTINATION ${CMAKE_INSTALL_PREFIX}/cmake
+)

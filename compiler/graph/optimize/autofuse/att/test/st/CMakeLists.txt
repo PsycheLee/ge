@@ -43,5 +43,6 @@ target_link_libraries(att_st PRIVATE
         GTest::gtest GTest::gtest_main -lgcov
         symengine
         Boost::boost
+        json
         att
         )

@@ -19,7 +19,7 @@ file(GLOB SOURCES
     )
 
 add_executable(att_ut
-        #testcase/att_generator_unittest.cpp
+        # testcase/att_generator_unittest.cpp
         ${SOURCES}
         )
 
@@ -54,4 +54,5 @@ target_link_libraries(att_ut PRIVATE
         att
         symengine
         Boost::boost
+        json
         )

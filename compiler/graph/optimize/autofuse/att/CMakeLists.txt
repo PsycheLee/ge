@@ -29,19 +29,29 @@ project (Att[CXX])
 add_compile_options(-std=c++14)
 add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
 
+if (NOT DEFINED CMAKE_MODULE_PATH)
+    set(CMAKE_MODULE_PATH
+        ${CMAKE_CURRENT_LIST_DIR}/cmake/modules
+        ${ASCEND_3RD_LIB_PATH}/cmake/modules
+    )
+endif()
+
 if (NOT DEFINED CMAKE_PREFIX_PATH)
     set(CMAKE_PREFIX_PATH
         ${ASCEND_3RD_LIB_PATH}/symengine/lib/cmake/symengine
         ${ASCEND_3RD_LIB_PATH}/boost/lib/cmake/Boost-1.82.0
+        ${ASCEND_3RD_LIB_PATH}/json
     )
 endif()
 
 include(CMakePrintHelpers)
 message(STATUS "Variables in Att project:")
 cmake_print_variables(CMAKE_PREFIX_PATH)
+cmake_print_variables(CMAKE_MODULE_PATH)
 
 find_package(SymEngine CONFIG REQUIRED)
 find_package(Boost CONFIG REQUIRED)
+find_package(json MODULE REQUIRED)
 
 if(DEFINED RUN_TEST)
     add_definitions(-DRUN_TEST)
@@ -116,11 +126,13 @@ if(DEFINED RUN_TEST)
         -lgcov
         symengine
         Boost::boost
+        json
         )
     add_subdirectory(test)
 else()
     target_link_libraries(att PRIVATE
         symengine
         Boost::boost
+        json
     )
 endif()
