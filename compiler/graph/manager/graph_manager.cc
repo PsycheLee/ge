@@ -3182,8 +3182,6 @@ Status GraphManager::OptimizeStage2(ge::ComputeGraphPtr &compute_graph) {
     GE_TIMESTAMP_EVENT_END(ParallelGroup, "ParallelGroupPass::Run.");
   }
 
-  ChangeConstTypeWhenTraining(compute_graph);
-
   ConcatNotaskPass concat_notask_pass;
   GE_ASSERT_SUCCESS(concat_notask_pass.Run(compute_graph), "[Call][Run] concat notask failed");
   GELOGI("End optimize after merge sub graph.");

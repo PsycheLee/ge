@@ -37,6 +37,7 @@
 using domi::BuildMode;
 
 namespace {
+const int32_t kDecimalBase = 10;
 const int32_t kInvalidPerfLevel = -1;
 const int64_t kProfilingArStep = 2;
 const int64_t kProfilingArStartLogid = 10000;
@@ -104,28 +105,45 @@ Status HandleSubgraphDataNode(NodePtr &src_node, OutDataAnchorPtr &src_out_ancho
   return SUCCESS;
 }
 
+void ConvertOpType(const ge::ComputeGraphPtr &compute_graph, const std::string &old_type, const std::string &new_type) {
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    auto op_desc = node->GetOpDesc();
+    if (op_desc->GetType() == old_type) {
+      ge::OpDescUtilsEx::SetType(op_desc, new_type);
+    }
+  }
+}
+
 void ConvertConstOrConstantByLifecycle(const ge::ComputeGraphPtr &compute_graph) {
+  bool train_flag = false;
+  std::string run_mode;
+  if ((GetContext().GetOption(ge::OPTION_GRAPH_RUN_MODE, run_mode) == SUCCESS) && (!run_mode.empty())) {
+    if (GraphRunMode(std::strtol(run_mode.c_str(), nullptr, kDecimalBase)) >= TRAIN) {
+      train_flag = true;
+    }
+  }
+
   std::string memory_optimization_policy;
   ge::GetContext().GetOption(ge::MEMORY_OPTIMIZATION_POLICY, memory_optimization_policy);
   std::string const_lifecycle;
   (void)ge::GetContext().GetOption(ge::OPTION_CONST_LIFECYCLE, const_lifecycle);
-  if (((memory_optimization_policy == ge::kMemoryPriority) || (const_lifecycle == kConstLifecycleGraph))) {
-    GELOGI("Convert Constant to Const in memory priority");
-    for (ge::NodePtr &n : compute_graph->GetAllNodes()) {
-      auto op_desc = n->GetOpDesc();
-      if (op_desc->GetType() == ge::CONSTANTOP) {
-        ge::OpDescUtilsEx::SetType(op_desc, ge::CONSTANT);
-      }
-    }
-  }
-  if (const_lifecycle == kConstLifecycleSession) {
-    GELOGI("Convert Const to Constant");
-    for (ge::NodePtr &n : compute_graph->GetAllNodes()) {
-      auto op_desc = n->GetOpDesc();
-      if (op_desc->GetType() == ge::CONSTANT) {
-        ge::OpDescUtilsEx::SetType(op_desc, ge::CONSTANTOP);
-      }
-    }
+  const bool enable_lifecycle_graph =
+      ((memory_optimization_policy == ge::kMemoryPriority) || (const_lifecycle == kConstLifecycleGraph));
+
+  /* 使用 Session 级 Const 生命周期: 1)在线推理场景权重复用；2）训练场景且不使能内存优先和图级 Const 生命周期;
+   * 使用 Graph 级 Const 生命周期: 使能内存优先，或者通过 OPTION_CONST_LIFECYCLE 指定图级 Const 生命周期
+   */
+  if ((const_lifecycle == kConstLifecycleSession) || (train_flag && (!enable_lifecycle_graph))) {
+    GELOGI(
+        "Convert Const to Constant, OPTION_GRAPH_RUN_MODE=%s, MEMORY_OPTIMIZATION_POLICY=%s, OPTION_CONST_LIFECYCLE=%s",
+        run_mode.c_str(), memory_optimization_policy.c_str(), const_lifecycle.c_str());
+    ConvertOpType(compute_graph, ge::CONSTANT, ge::CONSTANTOP);
+  } else if (enable_lifecycle_graph) {
+    GELOGI(
+        "Convert Constant to Const in memory priority, OPTION_GRAPH_RUN_MODE=%s, MEMORY_OPTIMIZATION_POLICY=%s, "
+        "OPTION_CONST_LIFECYCLE=%s",
+        run_mode.c_str(), memory_optimization_policy.c_str(), const_lifecycle.c_str());
+    ConvertOpType(compute_graph, ge::CONSTANTOP, ge::CONSTANT);
   }
 }
 

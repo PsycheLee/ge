@@ -920,4 +920,81 @@ TEST_F(GraphBuilderTest, get_graph_available_mem) {
   EXPECT_EQ(available_mem1, 25769803744);
   FinalizeGeLib();
 }
+
+TEST_F(GraphBuilderTest, Build_Ok_OnlineInferWithSessionLevelConst) {
+  GraphBuilder graph_builder;
+  // graph with Const
+  auto root_graph = BuildGraphWithConst();
+  EXPECT_EQ(GraphUtils::FindNodesByTypeFromAllNodes(root_graph, ge::CONSTANT).size(), 1UL);
+  AttrUtils::SetStr(root_graph, ATTR_NAME_SESSION_GRAPH_ID, kSessionId);
+  GeRootModelPtr root_model;
+  // 在线推理，同时开启内存优先和session级Const生命周期，预期图中Const转化为Constant
+  std::map<std::string, std::string> options_map;
+  options_map.emplace(ge::MEMORY_OPTIMIZATION_POLICY, ge::kMemoryPriority);
+  options_map.emplace(ge::OPTION_GRAPH_RUN_MODE, "0");
+  options_map.emplace(ge::OPTION_CONST_LIFECYCLE, "session");
+  GetThreadLocalContext().SetGraphOption(options_map);
+  VarManager::Instance(0UL)->Init(0U, 0UL, 0UL, 0UL);
+  auto ret = graph_builder.Build(root_graph, root_model);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(GraphUtils::FindNodesByTypeFromAllNodes(root_graph, ge::CONSTANT).size(), 0UL);
+  EXPECT_EQ(GraphUtils::FindNodesByTypeFromAllNodes(root_graph, ge::CONSTANTOP).size(), 1UL);
+  std::map<std::string, std::string> options_map_recovery;
+  GetThreadLocalContext().SetGraphOption(options_map_recovery);
+}
+
+TEST_F(GraphBuilderTest, Build_Ok_OnlineInferWithMemoryPriority) {
+  GraphBuilder graph_builder;
+  // graph with Constant
+  auto root_graph = BuildGraphWithConst();
+  AttrUtils::SetStr(root_graph, ATTR_NAME_SESSION_GRAPH_ID, kSessionId);
+  const auto const_nodes = GraphUtils::FindNodesByTypeFromAllNodes(root_graph, ge::CONSTANT);
+  EXPECT_EQ(const_nodes.size(), 1UL);
+  for (const auto &node : const_nodes) {
+    auto opdesc = node->GetOpDesc();
+    ge::OpDescUtilsEx::SetType(opdesc, ge::CONSTANTOP);
+  }
+  GeRootModelPtr root_model;
+  // 在线推理，开启内存优先，预期图中Constant转化为Const
+  std::map<std::string, std::string> options_map;
+  options_map.emplace(ge::MEMORY_OPTIMIZATION_POLICY, ge::kMemoryPriority);
+  options_map.emplace(ge::OPTION_GRAPH_RUN_MODE, "0");
+
+  GetThreadLocalContext().SetGraphOption(options_map);
+  VarManager::Instance(0UL)->Init(0U, 0UL, 0UL, 0UL);
+  auto ret = graph_builder.Build(root_graph, root_model);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(GraphUtils::FindNodesByTypeFromAllNodes(root_graph, ge::CONSTANTOP).size(), 0UL);
+  EXPECT_EQ(GraphUtils::FindNodesByTypeFromAllNodes(root_graph, ge::CONSTANT).size(), 1UL);
+  std::map<std::string, std::string> options_map_recovery;
+  GetThreadLocalContext().SetGraphOption(options_map_recovery);
+}
+
+TEST_F(GraphBuilderTest, Build_Ok_TrainingWithMemoryPriority) {
+  GraphBuilder graph_builder;
+  // graph with Constant
+  auto root_graph = BuildGraphWithConst();
+  AttrUtils::SetStr(root_graph, ATTR_NAME_SESSION_GRAPH_ID, kSessionId);
+  const auto const_nodes = GraphUtils::FindNodesByTypeFromAllNodes(root_graph, ge::CONSTANT);
+  EXPECT_EQ(const_nodes.size(), 1UL);
+  for (const auto &node : const_nodes) {
+    auto opdesc = node->GetOpDesc();
+    ge::OpDescUtilsEx::SetType(opdesc, ge::CONSTANTOP);
+  }
+  GeRootModelPtr root_model;
+  // 训练场景，开启内存优先，预期图中Constant转化为Const
+  std::map<std::string, std::string> options_map;
+  options_map.emplace(ge::MEMORY_OPTIMIZATION_POLICY, ge::kMemoryPriority);
+  options_map.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+
+  GetThreadLocalContext().SetGraphOption(options_map);
+  VarManager::Instance(0UL)->Init(0U, 0UL, 0UL, 0UL);
+  auto ret = graph_builder.Build(root_graph, root_model);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(GraphUtils::FindNodesByTypeFromAllNodes(root_graph, ge::CONSTANTOP).size(), 0UL);
+  EXPECT_EQ(GraphUtils::FindNodesByTypeFromAllNodes(root_graph, ge::CONSTANT).size(), 1UL);
+  std::map<std::string, std::string> options_map_recovery;
+  GetThreadLocalContext().SetGraphOption(options_map_recovery);
+}
+
 }  // namespace ge
