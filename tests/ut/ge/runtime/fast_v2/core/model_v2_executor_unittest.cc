@@ -529,6 +529,15 @@ TEST_F(ExecutorUnitTest, TestHostCacheCapacityEnv_nook) {
   unsetenv(kEnableHostCache);
 }
 
+// 头文件上库添加的打桩，正式代码上库时删除
+TEST_F(ExecutorUnitTest, api_stub) {
+  ge::ModelData model_data;
+  ge::graphStatus error_code;
+  RtSession session;
+  auto executor_model = gert::LoadExecutorFromModelDataWithRtSession(model_data, &session, error_code);
+}
+
+
 TEST_F(ExecutorUnitTest, TprtGraphExecutor_Success){
   auto exe_graph_with_root_model = BuildExeGraphFromSingleNode();
   auto exe_graph = exe_graph_with_root_model.exe_graph;

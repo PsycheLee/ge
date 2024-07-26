@@ -18,6 +18,7 @@
 #include "exe_graph/lowering/lowering_opt.h"
 #include "stream_allocator.h"
 #include "event_allocator.h"
+#include "rt_session.h"
 
 namespace gert {
 /**
@@ -38,6 +39,19 @@ std::unique_ptr<ModelV2Executor> LoadExecutorFromFile(const ge::char_t *model_pa
 VISIBILITY_EXPORT
 std::unique_ptr<ModelV2Executor> LoadExecutorFromModelData(const ge::ModelData &model_data,
                                                            ge::graphStatus &error_code);
+
+/**
+ * 将ModelData加载为Executor，  使用该接口创建executor时, 用户需要保证调用executor->Load传入相同的RtSession
+ * @param model_data model_data从文件中读取后的内容
+ * @param rt_session session对象，变量等资源会通过sesion共享
+ * @param error_code 如果load失败（返回了空指针），那么本变量返回对应错误码
+ * @return 成功时返回StreamExecutor的指针，失败时返回空指针。
+ *         返回值类型是unique_ptr，因此返回的StreamExecutor生命周期由外部管理。
+ */
+VISIBILITY_EXPORT
+std::unique_ptr<ModelV2Executor> LoadExecutorFromModelDataWithRtSession(const ge::ModelData &model_data,
+                                                                        RtSession *const rt_session,
+                                                                        ge::graphStatus &error_code);
 
 VISIBILITY_EXPORT
 std::unique_ptr<ModelV2Executor> LoadExecutorFromModelData(const ge::ModelData &model_data,

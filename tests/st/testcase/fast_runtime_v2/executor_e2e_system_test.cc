@@ -1529,6 +1529,15 @@ TEST_F(GraphExecutorWithKernelUnitTest, TopologicalExecuteFailThenSuccess) {
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
 }
+
+// 头文件上库添加的打桩，正式代码上库时删除
+TEST_F(GraphExecutorWithKernelUnitTest, api_stub) {
+  ModelData model_data;
+  graphStatus error_code;
+  RtSession session;
+  auto executor_model = gert::LoadExecutorFromModelDataWithRtSession(model_data, &session, error_code);
+}
+
 /**
  * 用例描述：构造PriorityTopological执行器,第一次执行时有kernel执行失败第二次执行时kernel执行成功的场景
  * 执行时走PriorityTopological执行器的条件是：执行图中有控制结点且launch节点数大于等于5
