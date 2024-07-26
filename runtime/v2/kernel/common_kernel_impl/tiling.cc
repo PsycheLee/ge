@@ -13,6 +13,7 @@
 #include "graph/utils/math_util.h"
 #include "graph/args_format_desc.h"
 #include "common/checker.h"
+#include "engine/node_converter_utils.h"
 #include "exe_graph/runtime/shape_utils.h"
 #include "common/dump/kernel_tracing_utils.h"
 
@@ -105,8 +106,7 @@ ge::graphStatus BuildTilingOutputsAppendWorkspace(const ge::FastNode *node, Kern
   auto workspace_av = context->GetOutput(0U);
   GE_ASSERT_NOTNULL(workspace_av);
 
-  constexpr int64_t kMaxWorkspaceCount = 16;
-  auto workspace_size = ContinuousVector::Create<size_t>(kMaxWorkspaceCount);
+  auto workspace_size = ContinuousVector::Create<size_t>(gert::kDefaultWorkspaceCap);
   GE_ASSERT_NOTNULL(workspace_size);
   workspace_av->SetWithDefaultDeleter<uint8_t[]>(workspace_size.release());
   return ge::GRAPH_SUCCESS;

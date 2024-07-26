@@ -91,9 +91,9 @@ TEST_F(GraphExecutorWithOverflowKernelUnitTest, SingleNodeAiCore_SupportOverflow
   auto add_launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsByStubName("te_add_12345");
   ASSERT_NE(add_launch_args, nullptr);
   EXPECT_EQ(add_launch_args->GetStream(), stream);
-  EXPECT_EQ(add_launch_args->GetArgsEx()->argsSize, 112);
+  EXPECT_EQ(add_launch_args->GetArgsEx()->argsSize, 176);
   EXPECT_EQ(add_launch_args->GetArgsEx()->tilingAddrOffset, 32);
-  EXPECT_EQ(add_launch_args->GetArgsEx()->tilingDataOffset, 104);
+  EXPECT_EQ(add_launch_args->GetArgsEx()->tilingDataOffset, 168);
   auto args_host_buffer = reinterpret_cast<TensorAddress *>(add_launch_args->GetArgsEx()->args);
   ASSERT_NE(args_host_buffer, nullptr);
   EXPECT_NE(args_host_buffer[add_launch_args->GetArgsEx()->tilingAddrOffset / 8 + 1U], nullptr);
@@ -155,9 +155,9 @@ TEST_F(GraphExecutorWithOverflowKernelUnitTest, SingleNodeAiCore_SupportOverflow
   auto add_launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsByStubName("te_add_12345");
   ASSERT_NE(add_launch_args, nullptr);
   EXPECT_EQ(add_launch_args->GetStream(), stream);
-  EXPECT_EQ(add_launch_args->GetArgsEx()->argsSize, 112);
+  EXPECT_EQ(add_launch_args->GetArgsEx()->argsSize, 176);
   EXPECT_EQ(add_launch_args->GetArgsEx()->tilingAddrOffset, 32);
-  EXPECT_EQ(add_launch_args->GetArgsEx()->tilingDataOffset, 104);
+  EXPECT_EQ(add_launch_args->GetArgsEx()->tilingDataOffset, 168);
   auto args_host_buffer = reinterpret_cast<TensorAddress *>(add_launch_args->GetArgsEx()->args);
   ASSERT_NE(args_host_buffer, nullptr);
   EXPECT_NE(args_host_buffer[add_launch_args->GetArgsEx()->tilingAddrOffset / 8 + 1U], nullptr);

@@ -38,11 +38,10 @@ enum class OpDfxOpt {
 constexpr const ge::char_t *kOpDfxAssert = "assert";
 constexpr const ge::char_t *kOpDfxPrintf = "printf";
 
-#define DEFAULT_WORKSPACE_CAP 8
 using HistoryNodeMemInfo = std::vector<bg::ValueHolderPtr>;
 using HistoryMemInfo = std::vector<HistoryNodeMemInfo>;
 using HistoryMemInfoPtr = std::shared_ptr<HistoryMemInfo>;
-constexpr size_t kDefaultWorkspaceCap = 8;
+constexpr size_t kDefaultWorkspaceCap = 16;
 const domi::TaskDef *GetTaskDef(const ge::NodePtr &node, const LoweringGlobalData::NodeCompileResult *compile_result,
                                 TaskDefType type);
 
