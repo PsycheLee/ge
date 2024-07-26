@@ -33,6 +33,7 @@ set(PROTO_LIST
         "${METADEF_DIR}/proto/tensorflow/node_def.proto"
         "${METADEF_DIR}/proto/onnx/ge_onnx.proto"
         "${METADEF_DIR}/proto/var_manager.proto"
+        "${METADEF_DIR}/proto/attr_group_base.proto"
         )
 
 protobuf_generate(ge PROTO_SRCS PROTO_HDRS ${PROTO_LIST})
