@@ -3906,7 +3906,7 @@ Status DavinciModel::CopyOutputForNoZeroCopy(const std::vector<gert::Tensor> &ou
                   output_tensor.size());
 
     uint64_t buffer_length = output_tensor.at(output_idx).GetSize();
-    uint32_t buffer_placement = static_cast<uint32_t>(gert::kOnDeviceHbm);
+    uint32_t buffer_placement = output_tensor.at(output_idx).GetPlacement();
     void *data = ValueToPtr(PtrToValue(output_tensor[output_idx].GetAddr()));
 
     std::vector<int64_t> output_shape;
@@ -3923,7 +3923,7 @@ Status DavinciModel::CopyOutputForNoZeroCopy(const std::vector<gert::Tensor> &ou
     GE_ASSERT_TRUE((id < allocation_ids_to_active_base_addr_.size()), "invalid id:%zu, active_allocations size:%zu",
                    id, allocation_ids_to_active_base_addr_.size());
     const void *const src_addr = ValueToPtr(allocation_ids_to_active_base_addr_[id] + offset);
-    const auto kind = (buffer_placement == static_cast<uint32_t>(gert::kOnDeviceHbm)) ? RT_MEMCPY_DEVICE_TO_HOST : RT_MEMCPY_DEVICE_TO_DEVICE;
+    const auto kind = (buffer_placement == static_cast<uint32_t>(gert::kOnDeviceHbm)) ? RT_MEMCPY_DEVICE_TO_DEVICE : RT_MEMCPY_DEVICE_TO_HOST;
     if (logLevel_ <= DLOG_INFO) {
       GELOGI("[ForceCopy%s] model_id:%u, output_index:%zu, id:%zu, offset:0x%lx, base:0x%lx, dst_addr:%p, dst_size:%lu, "
              "src_addr:%p, src_size:%lu, async_mode:%d, kind:%d", ((src_addr == data) ? " skip" : ""),
@@ -5312,7 +5312,9 @@ void DavinciModel::GetGeTensorBlobs(InputData &input_data, const std::vector<ger
         input_data.blobs[i].length = input_tensor[i].GetSize();
         input_data.blobs[i].isDataSupportMemShare = false;
         // In case the user does not set the placement.
-        input_data.blobs[i].placement = static_cast<uint32_t>(Placement::kPlacementDevice);
+        input_data.blobs[i].placement =
+          static_cast<uint32_t>(input_tensor[i].GetPlacement() == gert::kOnHost ?
+          Placement::kPlacementHost : Placement::kPlacementDevice);
       }
     }
 }
@@ -5413,7 +5415,8 @@ Status DavinciModel::CopyInputForNoZeroCopy(const std::vector<DataBuffer> &blobs
     uint64_t buffer_length = !isBlobsEmpty ? blobs.at(input_idx).length :
         tensors.at(input_idx).GetSize();
     uint32_t buffer_placement = !isBlobsEmpty ? blobs.at(input_idx).placement :
-        static_cast<uint32_t>(Placement::kPlacementDevice);
+        static_cast<uint32_t>(tensors[input_idx].GetPlacement() == gert::kOnHost ?
+        Placement::kPlacementHost : Placement::kPlacementDevice);
     void *data = !isBlobsEmpty ? blobs.at(input_idx).data :
         ValueToPtr(PtrToValue(tensors[input_idx].GetAddr()));
 
@@ -5567,7 +5570,9 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(const std::vector<uint32
     uint64_t buffer_length = !isBlobsEmpty ? blobs.at(static_cast<size_t>(io_idx)).length :
         tensors.at(io_idx).GetSize();
     uint32_t pls = !isBlobsEmpty ? blobs[io_idx].placement :
-        static_cast<uint32_t>(Placement::kPlacementDevice);
+         static_cast<uint32_t>(tensors[io_idx].GetPlacement() == gert::kOnHost ?
+         Placement::kPlacementHost : Placement::kPlacementDevice);
+        
     void *data = !isBlobsEmpty ? ValueToPtr(PtrToValue(blobs.at(static_cast<size_t>(io_idx)).data)) :
         ValueToPtr(PtrToValue(tensors[io_idx].GetAddr()));
 
@@ -5611,10 +5616,10 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
     REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}),
                        std::vector<std::string>({reason}));
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
-          "[Check][Param] data size:%zu from model and input blobs.size:%zu are not equal "
-          "or output size:%zu from model and output blobs size:%zu are not equal."
-          "or input size:%zu from model and input tensor size:%zu are not equal."
-          "or output size:%zu from model and output tensor size:%zu are not equal.",
+          "[Check][Param] data size:%zu from model and input blobs.size:%zu are not equal. "
+          "Or output size:%zu from model and output blobs size:%zu are not equal. "
+          "Or input size:%zu from model and input tensor size:%zu are not equal. "
+          "Or output size:%zu from model and output tensor size:%zu are not equal.",
           input_index_to_allocation_ids_.size(), input_data.blobs.size(),
           output_index_to_allocation_ids_.size(), output_data.blobs.size());
     return ACL_ERROR_GE_PARAM_INVALID;
@@ -5626,8 +5631,8 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
     REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}),
                         std::vector<std::string>({reason}));
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
-          "[Check][Param] input size:%zu from model and input tensor size:%zu are not equal."
-          "or output size:%zu from model and output tensor size:%zu are not equal.",
+          "[Check][Param] input size:%zu from model and input tensor size:%zu are not equal. "
+          "Or output size:%zu from model and output tensor size:%zu are not equal.",
           input_index_to_allocation_ids_.size(), input_tensor.size(),
           output_index_to_allocation_ids_.size(), output_tensor.size());
     return ACL_ERROR_GE_PARAM_INVALID;
@@ -5659,10 +5664,10 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
     REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}),
                         std::vector<std::string>({reason}));
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
-          "[Check][Param] data size:%zu from model and input blobs.size:%zu are not equal "
-          "or output size:%zu from model and output blobs size:%zu are not equal."
-          "or input size:%zu from model and input tensor size:%zu are not equal."
-          "or output size:%zu from model and output tensor size:%zu are not equal.",
+          "[Check][Param] data size:%zu from model and input blobs.size:%zu are not equal. "
+          "Or output size:%zu from model and output blobs size:%zu are not equal. "
+          "Or input size:%zu from model and input tensor size:%zu are not equal. "
+          "Or output size:%zu from model and output tensor size:%zu are not equal.",
           input_index_to_allocation_ids_.size(), input_data.blobs.size(),
           output_index_to_allocation_ids_.size(), output_data.blobs.size());
     return ACL_ERROR_GE_PARAM_INVALID;
@@ -5674,8 +5679,8 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
     REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}),
                         std::vector<std::string>({reason}));
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
-          "[Check][Param] input size:%zu from model and input tensor size:%zu are not equal."
-          "or output size:%zu from model and output tensor size:%zu are not equal.",
+          "[Check][Param] input size:%zu from model and input tensor size:%zu are not equal. "
+          "Or output size:%zu from model and output tensor size:%zu are not equal.",
           input_index_to_allocation_ids_.size(), input_tensor.size(),
           output_index_to_allocation_ids_.size(), output_tensor.size());
     return ACL_ERROR_GE_PARAM_INVALID;

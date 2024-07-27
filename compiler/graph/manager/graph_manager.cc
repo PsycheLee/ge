@@ -425,7 +425,7 @@ Status MallocOutputsMemory(const GraphId &graph_id, const GraphNodePtr &graph_no
   GE_ASSERT((ret_tensor_size.size() == outputs.size()), "tensor info invalid, graph_id:%u.", graph_id);
   // just device memory don't alloc
   for (size_t i = 0UL; i < outputs.size(); i++) {
-    if (outputs[i].GetSize() != 0) {
+    if (outputs[i].GetSize() != 0 && outputs[i].GetAddr() != nullptr) {
       continue;
     }
     auto mem_block = external_allocator->Malloc(ret_tensor_size[i]);
