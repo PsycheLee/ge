@@ -41,6 +41,7 @@
 #include "mmpa/mmpa_api.h"
 #include "common/error_tracking/error_tracking.h"
 #include "common/model/executor.h"
+#include "framework/runtime/model_rt_var_manager.h"
 
 namespace ge {
 namespace {
@@ -820,6 +821,9 @@ Status DavinciModel::Init(const ModelParam &param, void *outer_fm_mem) {
   std::vector<NodePtr> variable_nodes;
   GetStageTimestampStart(kInitIoNodes);
   GE_CHK_STATUS_RET(InitIoNodes(compute_graph, variable_nodes), "[Init][InitIoNodes] failed, name: %s", name_.c_str());
+  // recover variables
+  GE_ASSERT_SUCCESS(RestoreDeviceVarMem(variable_nodes));
+
   GetStageTimestampEnd(kInitIoNodes);
 
   GE_ASSERT_SUCCESS(InitStreamInfoOfTask(compute_graph));
@@ -1104,6 +1108,20 @@ Status DavinciModel::UpdateSessionId(const uint64_t session_id) {
   return SUCCESS;
 }
 
+Status DavinciModel::RestoreDeviceVarMem(const std::vector<NodePtr> &variable_nodes) {
+  if (variable_nodes.empty()) {
+    return SUCCESS;
+  }
+  const auto &rt_var_manager = gert::ModelRtVarManager::Instance(session_id_);
+  GE_ASSERT_NOTNULL(rt_var_manager);
+  GE_ASSERT_SUCCESS(rt_var_manager->Init(device_id_, runtime_param_.logic_var_base, runtime_param_.var_size),
+                    "Failed to init runtime var_manager.");
+  GE_ASSERT_SUCCESS(
+      rt_var_manager->RestoreDeviceVariables(variable_nodes, runtime_param_.graph_id, GetDeviceId(), false),
+      "Restore device variables failed.");
+  return SUCCESS;
+}
+
 Status DavinciModel::InitIoNodes(const ComputeGraphPtr &compute_graph, std::vector<NodePtr> &variable_nodes) {
   uint32_t data_op_index = 0U;
   std::map<uint32_t, OpDescPtr> index_to_data;
@@ -1146,10 +1164,6 @@ Status DavinciModel::PreProcessFileConstants(const ComputeGraphPtr &compute_grap
     GE_CHK_STATUS_RET(FileConstantUtils::SetExternalPath(compute_graph, file_constant_weight_dir_),
                       "Failed to set external path:%s.", file_constant_weight_dir_.c_str());
   }
-  if (VarManager::Instance(session_id_)->IsVarResourceInited()) {
-    GELOGI("Var resource has been inited. FileConstants need not be preprocess.");
-    return SUCCESS;
-  }
 
   const auto &nodes = compute_graph->GetAllNodes();
   for (size_t i = 0UL; i < nodes.size(); ++i) {
@@ -1157,6 +1171,10 @@ Status DavinciModel::PreProcessFileConstants(const ComputeGraphPtr &compute_grap
     if (op_desc->GetType() != FILECONSTANT) {
       continue;
     }
+    if (VarManager::Instance(session_id_)->IsVarExist(op_desc->GetName(), op_desc->GetOutputDesc(0U))) {
+      continue;
+    }
+
     const size_t outputs_size = op_desc->GetOutputsSize();
     const std::vector<int64_t> v_output_offset = op_desc->GetOutputOffset();
     if (outputs_size != v_output_offset.size()) {

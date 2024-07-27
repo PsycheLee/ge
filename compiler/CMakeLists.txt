@@ -156,7 +156,6 @@ set(COMPILER_SRC_LIST
     "graph/manager/graph_context.cc"
     "graph/manager/graph_manager.cc"
     "graph/manager/util/rt_context_util.cc"
-    "graph/manager/session_id_manager.cc"
     "graph/manager/util/graph_rebuild_state_ctrl.cc"
     "graph/manager/util/graph_optimize_utility.cc"
     "graph/optimize/graph_optimize.cc"

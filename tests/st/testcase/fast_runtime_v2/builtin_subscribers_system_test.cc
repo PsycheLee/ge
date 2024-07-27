@@ -58,6 +58,7 @@
 #include "graph/operator_factory_impl.h"
 #include "depends/profiler/src/dump_stub.h"
 #include "core/utils/tensor_utils.h"
+#include "graph/manager/graph_var_manager.h"
 
 namespace gert {
 namespace {
@@ -205,7 +206,9 @@ void TestFallibleTiling(bool rollback) {
     return 0;
   };
   ge::ProfilingTestUtil::Instance().SetProfFunc(check_func);
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  RtSession session{ge::kInferSessionId};
+  ModelLoadArg load_arg(&session, {nullptr, 0});
+  EXPECT_EQ(model_executor->Load({}, load_arg), ge::GRAPH_SUCCESS);
 
   auto inputs = FakeTensors({1, 2, 3, 4}, 2);
   auto outputs = FakeTensors({1, 2, 3, 4}, 1);
@@ -478,7 +481,9 @@ class BuiltinSubscribersST : public bg::BgTest {
     setenv("NPU_COLLECT_PATH_EXE", "dump", true);
     ge::diagnoseSwitch::EnableExceptionDump();
     auto model_executor = BuildExecutor();
-    EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+    RtSession session{ge::kInferSessionId};
+    ModelLoadArg load_arg(&session, {nullptr, 0});
+    EXPECT_EQ(model_executor->Load({}, load_arg), ge::GRAPH_SUCCESS);
     auto mem_block = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
     auto outputs = FakeTensors({2048}, 1);
     auto inputs = FakeTensors{{2048}, 2, mem_block.get()};
@@ -526,7 +531,9 @@ class BuiltinSubscribersST : public bg::BgTest {
 };
 TEST_F(BuiltinSubscribersST, ProfilingOk) {
   auto model_executor = BuildExecutor();
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  RtSession session{ge::kInferSessionId};
+  ModelLoadArg load_arg(&session, {nullptr, 0});
+  EXPECT_EQ(model_executor->Load({}, load_arg), ge::GRAPH_SUCCESS);
 
   auto outputs = FakeTensors({2048}, 1);
   auto inputs = FakeTensors({2048}, 2);
@@ -567,7 +574,9 @@ TEST_F(BuiltinSubscribersST, SetAscendWorkPath_ProfilingOk) {
   getcwd(current_path, MMPA_MAX_PATH);
   mmSetEnv("ASCEND_WORK_PATH", current_path, 1);
   auto model_executor = BuildExecutor();
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  RtSession session{ge::kInferSessionId};
+  ModelLoadArg load_arg(&session, {nullptr, 0});
+  EXPECT_EQ(model_executor->Load({}, load_arg), ge::GRAPH_SUCCESS);
 
   auto outputs = FakeTensors({2048}, 1);
   auto inputs = FakeTensors({2048}, 2);
@@ -608,10 +617,15 @@ TEST_F(BuiltinSubscribersST, SetAscendWorkPath_ProfilingOk) {
   unsetenv("ASCEND_WORK_PATH");
 }
 
-TEST_F(BuiltinSubscribersST, DataDump_Ok) {
+TEST_F(BuiltinSubscribersST, DataDump_Ok)  {
   ge::diagnoseSwitch::MutableDumper().SetEnableFlag(0);
   auto model_executor = BuildExecutor();
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  RtSession session;
+  session.SetSessionId(9);
+  ModelExecuteArg exec_args;
+  gert::OuterWeightMem weight = {nullptr, 0};
+  ModelLoadArg load_arg(&session, weight);
+  EXPECT_EQ(model_executor->Load(exec_args, load_arg), ge::GRAPH_SUCCESS);
   auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
   auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
   auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
@@ -627,13 +641,14 @@ TEST_F(BuiltinSubscribersST, DataDump_Ok) {
   ge::DumpProperties dump_properties;
   dump_properties.AddPropertyValue("ALL_MODEL_NEED_DUMP_AND_IT_IS_NOT_A_MODEL_NAME", {"test"});
   dump_properties.SetDumpMode("all");
-  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
+  ge::DumpManager::GetInstance().AddDumpProperties(session.GetSessionId(), dump_properties);
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
                                     reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
             ge::GRAPH_SUCCESS);
 
   // check dump_op
   auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("DumpDataInfo");
+  ASSERT_NE(cpu_args, nullptr);
   EXPECT_EQ(cpu_args->GetStream(), stream);
   EXPECT_EQ(cpu_args->GetKernelName(), "DumpDataInfo");
   EXPECT_EQ(cpu_args->GetArgSize(), sizeof(aicpu::AicpuParamHead) + (2UL * sizeof(uint64_t)));
@@ -979,7 +994,13 @@ TEST_F(BuiltinSubscribersST, OverflowDump_NoDataDump_ComputeNodeInfoIsNullptr) {
 TEST_F(BuiltinSubscribersST, DataDump_Ok_EnableAlwaysZeroCopy) {
   ge::diagnoseSwitch::MutableDumper().SetEnableFlag(0);
   auto model_executor = BuildExecutor({.trust_shape_on_out_tensor = true, .always_zero_copy = true});
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+
+  RtSession session;
+  session.SetSessionId(9);
+  ModelExecuteArg exec_args;
+  gert::OuterWeightMem weight = {nullptr, 0};
+  ModelLoadArg load_arg(&session, weight);
+  EXPECT_EQ(model_executor->Load(exec_args, load_arg), ge::GRAPH_SUCCESS);
   auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
   auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
   auto mem_block_3 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
@@ -998,7 +1019,7 @@ TEST_F(BuiltinSubscribersST, DataDump_Ok_EnableAlwaysZeroCopy) {
   ge::DumpProperties dump_properties;
   dump_properties.AddPropertyValue("ALL_MODEL_NEED_DUMP_AND_IT_IS_NOT_A_MODEL_NAME", {"test"});
   dump_properties.SetDumpMode("all");
-  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
+  ge::DumpManager::GetInstance().AddDumpProperties(session.GetSessionId(), dump_properties);
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.data(), inputs.size(),
                                     reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
             ge::GRAPH_SUCCESS);
@@ -1034,7 +1055,12 @@ TEST_F(BuiltinSubscribersST, DataDump_Ok_EnableAlwaysZeroCopy) {
 TEST_F(BuiltinSubscribersST, DataDump_Ok_WithHostAddr) {
   ge::diagnoseSwitch::MutableDumper().SetEnableFlag(0);
   auto model_executor = BuildExecutor();
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  RtSession session;
+  session.SetSessionId(9);
+  ModelExecuteArg exec_args;
+  gert::OuterWeightMem weight = {nullptr, 0};
+  ModelLoadArg load_arg(&session, weight);
+  EXPECT_EQ(model_executor->Load(exec_args, load_arg), ge::GRAPH_SUCCESS);
   auto outputs = FakeTensors({2048}, 1);
   auto mem_block2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
   auto inputs = FakeTensors({2048}, 2, mem_block2.get(), kOnHost);
@@ -1048,13 +1074,14 @@ TEST_F(BuiltinSubscribersST, DataDump_Ok_WithHostAddr) {
   ge::DumpProperties dump_properties;
   dump_properties.AddPropertyValue("ALL_MODEL_NEED_DUMP_AND_IT_IS_NOT_A_MODEL_NAME", {"test"});
   dump_properties.SetDumpMode("all");
-  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
+  ge::DumpManager::GetInstance().AddDumpProperties(session.GetSessionId(), dump_properties);
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
                                     reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
             ge::GRAPH_SUCCESS);
 
   // check dump_op
   auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("DumpDataInfo");
+  ASSERT_NE(cpu_args, nullptr);
   EXPECT_EQ(cpu_args->GetStream(), stream);
   EXPECT_EQ(cpu_args->GetKernelName(), "DumpDataInfo");
   EXPECT_EQ(cpu_args->GetArgSize(), sizeof(aicpu::AicpuParamHead) + (2UL * sizeof(uint64_t)));
@@ -1087,7 +1114,12 @@ TEST_F(BuiltinSubscribersST, ExceptionDump_Ok) {
 TEST_F(BuiltinSubscribersST, DataDump_Workspace_Ok) {
   ge::diagnoseSwitch::MutableDumper().SetEnableFlag(0);
   auto model_executor = BuildExecutorSpace();
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  RtSession session;
+  session.SetSessionId(9);
+  ModelExecuteArg exec_args;
+  gert::OuterWeightMem weight = {nullptr, 0};
+  ModelLoadArg load_arg(&session, weight);
+  EXPECT_EQ(model_executor->Load(exec_args, load_arg), ge::GRAPH_SUCCESS);
   auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
   auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
   auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
@@ -1103,7 +1135,7 @@ TEST_F(BuiltinSubscribersST, DataDump_Workspace_Ok) {
   ge::DumpProperties dump_properties;
   dump_properties.AddPropertyValue("ALL_MODEL_NEED_DUMP_AND_IT_IS_NOT_A_MODEL_NAME", {"test"});
   dump_properties.SetDumpMode("all");
-  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
+  ge::DumpManager::GetInstance().AddDumpProperties(session.GetSessionId(), dump_properties);
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
                                     reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
             ge::GRAPH_SUCCESS);
@@ -1137,7 +1169,9 @@ TEST_F(BuiltinSubscribersST, ExceptionDump_Workspace_Ok) {
   setenv("NPU_COLLECT_PATH_EXE", "dump", true);
   ge::diagnoseSwitch::DisableDumper();
   auto model_executor = BuildExecutorSpace();
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  RtSession session{ge::kInferSessionId};
+  ModelLoadArg load_arg(&session, {nullptr, 0});
+  EXPECT_EQ(model_executor->Load({}, load_arg), ge::GRAPH_SUCCESS);
   auto mem_block = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
 
   auto outputs = FakeTensors({2048}, 1);
@@ -1171,7 +1205,9 @@ TEST_F(BuiltinSubscribersST, ExceptionDump_Host_Ok) {
   setenv("NPU_COLLECT_PATH_EXE", "dump", true);
   ge::diagnoseSwitch::DisableDumper();
   auto model_executor = BuildExecutorSpace();
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  RtSession session{ge::kInferSessionId};
+  ModelLoadArg load_arg(&session, {nullptr, 0});
+  EXPECT_EQ(model_executor->Load({}, load_arg), ge::GRAPH_SUCCESS);
   auto mem_block = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
 
   auto outputs = FakeTensors({2048}, 1, nullptr, kOnHost);
@@ -1238,7 +1274,9 @@ TEST_F(BuiltinSubscribersST, ExceptionDump_DumpStaticNode_WithStaticSubGraph) {
   auto model_executor = BuildModelV2ExecutorWithStaticSubGraph(ge_root_model, faker, graph);
   ASSERT_NE(model_executor, nullptr);
   ge::diagnoseSwitch::EnableExceptionDump();
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  RtSession session{ge::kInferSessionId};
+  ModelLoadArg load_arg(&session, {nullptr, 0});
+  EXPECT_EQ(model_executor->Load({}, load_arg), ge::GRAPH_SUCCESS);
 
   auto mem_block = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
   auto outputs = FakeTensors({2, 2}, 3);
@@ -1701,7 +1739,9 @@ TEST_F(BuiltinSubscribersST, DataDumpForFfts_Ok) {
   ASSERT_NE(exe_graph, nullptr);
 
   auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  RtSession session{ge::kInferSessionId};
+  ModelLoadArg load_arg(&session, {nullptr, 0});
+  EXPECT_EQ(model_executor->Load({}, load_arg), ge::GRAPH_SUCCESS);
   FakeTensors inputs = FakeTensors({4, 4, 4, 4}, 3);
   auto output = TensorFaker().Shape({4, 4, 4, 4}).DataType(ge::DT_INT64).Build();
   std::vector<Tensor *> outputs{output.GetTensor()};
@@ -1875,7 +1915,9 @@ void TestFFTSAutoStaticLowering(ge::ComputeGraphPtr &graph, LoweringGlobalData &
 
   auto ess = StartExecutorStatistician(model_executor);
 
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  RtSession session{ge::kInferSessionId};
+  ModelLoadArg load_arg(&session, {nullptr, 0});
+  EXPECT_EQ(model_executor->Load({}, load_arg), ge::GRAPH_SUCCESS);
   FakeTensors inputs = FakeTensors({6, 4, 4, 4}, 2);
   auto output = TensorFaker().Shape({3,4,4,4}).DataType(ge::DT_INT64).Build();
   std::vector<Tensor *> outputs{output.GetTensor()};
@@ -1945,7 +1987,9 @@ TEST_F(BuiltinSubscribersST, OverflowDumpForFfts_Ok) {
   ASSERT_NE(exe_graph, nullptr);
 
   auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  RtSession session{ge::kInferSessionId};
+  ModelLoadArg load_arg(&session, {nullptr, 0});
+  EXPECT_EQ(model_executor->Load({}, load_arg), ge::GRAPH_SUCCESS);
   FakeTensors inputs = FakeTensors({4, 4, 4, 4}, 3);
   auto output = TensorFaker().Shape({4, 4, 4, 4}).DataType(ge::DT_INT64).Build();
   std::vector<Tensor *> outputs{output.GetTensor()};
@@ -2014,7 +2058,9 @@ TEST_F(BuiltinSubscribersST, ExceptionDumpForFfts_Ok) {
   ASSERT_NE(exe_graph, nullptr);
 
   auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  RtSession session{ge::kInferSessionId};
+  ModelLoadArg load_arg(&session, {nullptr, 0});
+  EXPECT_EQ(model_executor->Load({}, load_arg), ge::GRAPH_SUCCESS);
   FakeTensors inputs = FakeTensors({4, 4, 4, 4}, 3);
   auto output = TensorFaker().Shape({4, 4, 4, 4}).DataType(ge::DT_INT64).Build();
   std::vector<Tensor *> outputs{output.GetTensor()};
@@ -2089,7 +2135,9 @@ TEST_F(BuiltinSubscribersST, OverflowDumpForMixl2) {
   auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
   ASSERT_NE(model_executor, nullptr);
 
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  RtSession session{ge::kInferSessionId};
+  ModelLoadArg load_arg(&session, {nullptr, 0});
+  EXPECT_EQ(model_executor->Load({}, load_arg), ge::GRAPH_SUCCESS);
   FakeTensors inputs = FakeTensors({4, 4, 4, 4}, 2);
   FakeTensors outputs = FakeTensors({4, 4, 4, 4}, 1);
 
@@ -2138,7 +2186,9 @@ TEST_F(BuiltinSubscribersST, DataDumpForMixl2) {
   auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
   ASSERT_NE(model_executor, nullptr);
 
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  RtSession session{ge::kInferSessionId};
+  ModelLoadArg load_arg(&session, {nullptr, 0});
+  EXPECT_EQ(model_executor->Load({}, load_arg), ge::GRAPH_SUCCESS);
   FakeTensors inputs = FakeTensors({4, 4, 4, 4}, 2);
   FakeTensors outputs = FakeTensors({4, 4, 4, 4}, 1);
 
@@ -2172,7 +2222,9 @@ TEST_F(BuiltinSubscribersST, DataDumpForMixl2) {
 TEST_F(BuiltinSubscribersST, HostDump_Ok) {
   ge::diagnoseSwitch::MutableDumper().SetEnableFlag(0);
   auto model_executor = BuildExecutor();
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  RtSession session{ge::kInferSessionId};
+  ModelLoadArg load_arg(&session, {nullptr, 0});
+  EXPECT_EQ(model_executor->Load({}, load_arg), ge::GRAPH_SUCCESS);
   auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
   auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
   auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
@@ -2210,7 +2262,9 @@ TEST_F(BuiltinSubscribersST, HostDump_Ok) {
 TEST_F(BuiltinSubscribersST, HostDump_NotInStep ) {
   ge::diagnoseSwitch::MutableDumper().SetEnableFlag(0);
   auto model_executor = BuildExecutor();
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  RtSession session{ge::kInferSessionId};
+  ModelLoadArg load_arg(&session, {nullptr, 0});
+  EXPECT_EQ(model_executor->Load({}, load_arg), ge::GRAPH_SUCCESS);
   auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
   auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
   auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
@@ -2249,7 +2303,9 @@ TEST_F(BuiltinSubscribersST, HostDump_NotInStep ) {
 TEST_F(BuiltinSubscribersST, HostDump_Workspace_Ok) {
   ge::diagnoseSwitch::MutableDumper().SetEnableFlag(0);
   auto model_executor = BuildExecutorSpace();
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  RtSession session{ge::kInferSessionId};
+  ModelLoadArg load_arg(&session, {nullptr, 0});
+  EXPECT_EQ(model_executor->Load({}, load_arg), ge::GRAPH_SUCCESS);
   auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
   auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
   auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
@@ -2290,7 +2346,9 @@ TEST_F(BuiltinSubscribersST, ExceptionDump_L0_Ok) {
   ge::DumpStub::GetInstance().Clear();
   auto model_executor = BuildExecutor();
   GertRuntimeStub runtime_stub;
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  RtSession session{ge::kInferSessionId};
+  ModelLoadArg load_arg(&session, {nullptr, 0});
+  EXPECT_EQ(model_executor->Load({}, load_arg), ge::GRAPH_SUCCESS);
 
   auto outputs = FakeTensors({2048}, 1);
   auto inputs = FakeTensors({2048}, 2);
@@ -2315,7 +2373,9 @@ TEST_F(BuiltinSubscribersST, ExceptionDump_L0_Ok) {
 TEST_F(BuiltinSubscribersST, DataDump_Ok_ByAclSet) {
   ge::diagnoseSwitch::MutableDumper().SetEnableFlag(0);
   auto model_executor = BuildExecutor();
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  RtSession session{ge::kInferSessionId};
+  ModelLoadArg load_arg(&session, {nullptr, 0});
+  EXPECT_EQ(model_executor->Load({}, load_arg), ge::GRAPH_SUCCESS);
   auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
   auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
   auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());

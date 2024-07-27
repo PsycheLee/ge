@@ -116,6 +116,7 @@ set(SRC_BASE_LIST
     "common/tbe_handle_store/tbe_handle_store.cc"
     "common/tbe_handle_store/bin_register_utils.cc"
     "graph/manager/graph_var_manager.cc"
+    "graph/manager/session_id_manager.cc"
     "graph/manager/graph_external_weight_manager.cc"
     "graph/manager/graph_manager_utils.cc"
     "graph/build/memory/var_mem_assign_util.cc"

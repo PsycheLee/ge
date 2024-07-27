@@ -31,6 +31,10 @@
 #include "framework/runtime/executor_option/multi_thread_executor_option.h"
 #include "graph/utils/fast_node_utils.h"
 #include "graph/utils/execute_graph_utils.h"
+#include "graph/debug/ge_attr_define.h"
+#include "graph/utils//attr_utils.h"
+#include "framework/runtime/model_rt_var_manager.h"
+#include "graph/manager/session_id_manager.h"
 
 namespace gert {
 namespace {
@@ -110,8 +114,7 @@ std::unique_ptr<ModelV2Executor> ModelV2ExecutorBuilder::Build(const ExecutorOpt
   GE_ASSERT_GRAPH_SUCCESS(eq_data_edges.UpdateEquivalentEdges(exe_graph_.get()));
   GE_TIMESTAMP_EVENT_END(UpdateEquivalentEdges, "ModelV2ExecutorBuilderBuild::UpdateEquivalentEdges");
   GE_TIMESTAMP_START(AllocRootGraphAnyValues);
-  GE_ASSERT_GRAPH_SUCCESS(
-      AllocRootGraphAnyValues(exe_graph_, symbols_to_value, &(executor->resource_guard_)));
+  GE_ASSERT_GRAPH_SUCCESS(AllocRootGraphAnyValues(exe_graph_, symbols_to_value, &(executor->resource_guard_)));
   GE_TIMESTAMP_EVENT_END(AllocRootGraphAnyValues, "ModelV2ExecutorBuilderBuild::AllocRootGraphAnyValues");
 
   GE_TIMESTAMP_START(ReadInBuffer);
@@ -138,7 +141,7 @@ std::unique_ptr<ModelV2Executor> ModelV2ExecutorBuilder::Build(const ExecutorOpt
   /**
    * 规避方案：因版本尚未决策该特性在acl侧如何对外开放，先使用环境变量使能
    * 方案详述：后续在acl侧调用ge接口时传入开关
-  */
+   */
   bool enable_host_cache = EnableHostCache();
 
   const ModelLevelData model_level_data = {compute_node_info, kernel_extend_info};
@@ -148,8 +151,7 @@ std::unique_ptr<ModelV2Executor> ModelV2ExecutorBuilder::Build(const ExecutorOpt
 
     ge::graphStatus ret;
     if (i != static_cast<SubExeGraphType>(kMainExeGraph)) {
-      ret = GraphExecutorBuilder(model_level_data, subgraph, &symbols_to_value)
-                .Build(executor->graphs_[i]);
+      ret = GraphExecutorBuilder(model_level_data, subgraph, &symbols_to_value).Build(executor->graphs_[i]);
     } else {
       if (enable_host_cache) {
         ret = GraphExecutorBuilder(model_level_data, subgraph, &symbols_to_value)
@@ -164,26 +166,27 @@ std::unique_ptr<ModelV2Executor> ModelV2ExecutorBuilder::Build(const ExecutorOpt
                       GetSubExeGraphTypeStr(static_cast<SubExeGraphType>(i)));
   }
   GE_TIMESTAMP_EVENT_END(BuildGraph, "ModelV2ExecutorBuilderBuild::BuildGraph");
+  GE_ASSERT_NOTNULL(root_model_);
 
-  ge::ComputeGraphPtr root_graph = (root_model_ != nullptr ? root_model_->GetRootGraph() : nullptr);
-  uint32_t cur_model_id = (root_model_ != nullptr ? root_model_->GetCurModelId() : 0U);
-  std::string model_name = (root_model_ != nullptr ? root_model_->GetModelName() : "");
+  ge::ComputeGraphPtr root_graph = root_model_->GetRootGraph();
+  GE_ASSERT_NOTNULL(root_graph);
+  GE_ASSERT_GRAPH_SUCCESS(RestoreDeviceVarMem(*executor));
+  uint32_t cur_model_id = root_model_->GetCurModelId();
+  std::string model_name = root_model_->GetModelName();
   // Init Aipp
-  if (root_model_ != nullptr) {
-    executor->InitAipp(root_model_->GetRootGraph());
-  }
+  GE_ASSERT_SUCCESS(executor->InitAipp(root_graph));
   GE_TIMESTAMP_START(SubscribersSchedulerInit);
   const auto &subscriber_extend_info = ge::MakeShared<const SubscriberExtendInfo>(
-      executor.get(), exe_graph_, root_graph, model_data_, root_model_,
-      symbols_to_value, cur_model_id, model_name, nullptr, std::unordered_map<std::string, TraceAttr>{});
+      executor.get(), exe_graph_, root_graph, model_data_, root_model_, symbols_to_value, cur_model_id, model_name,
+      nullptr, std::unordered_map<std::string, TraceAttr>{});
   GE_ASSERT_NOTNULL(subscriber_extend_info);
   executor->subscribers_.Init(subscriber_extend_info);
   GE_TIMESTAMP_EVENT_END(SubscribersSchedulerInit, "ModelV2ExecutorBuilderBuild::SubscribersSchedulerInit");
   GE_TIMESTAMP_EVENT_END(ModelV2ExecutorBuilderBuild, "ModelV2ExecutorBuilderBuild::All");
-  GE_ASSERT_NOTNULL(root_model_);
   executor->host_resource_center_ = root_model_->GetHostResourceCenterPtr();
   return executor;
 }
+
 const ContinuousBuffer *ModelV2ExecutorBuilder::ReadInBuffer(ModelV2Executor &executor) const {
   auto buffer_data = ReadBufferFromAttr(kBuffer);
   if (buffer_data == nullptr) {
@@ -270,6 +273,57 @@ ge::graphStatus ModelV2ExecutorBuilder::ReadInModelDesc(ModelV2Executor &executo
     GE_ASSERT_NOTNULL(name);
     io_desc.SetName(name);
   }
+
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus ModelV2ExecutorBuilder::RestoreDeviceVarMem(ModelV2Executor &executor) const {
+  if (session_ == nullptr) {
+    //   离线场景需要通过session管理资源时必须使用LoadExecutorFromModelDataWithRtSession创建executor
+    return ge::GRAPH_SUCCESS;
+  }
+  const auto &models = root_model_->GetSubgraphInstanceNameToModel();
+  uint32_t graph_id = root_model_->GetRootGraph()->GetGraphID();
+  uint64_t logic_var_base;
+  int64_t total_var_size;
+  std::vector<ge::NodePtr> device_variables;
+  for (const auto &iter : models) {
+    int64_t model_var_size{0};
+    (void)ge::AttrUtils::GetInt(models.begin()->second.get(), ge::ATTR_MODEL_VAR_SIZE, total_var_size);
+    if (model_var_size > 0) {
+      total_var_size = model_var_size;
+    }
+    int64_t model_var_logic_base{0};
+    (void)ge::AttrUtils::GetInt(models.begin()->second.get(), ge::ATTR_MODEL_TASK_GEN_VAR_ADDR, model_var_logic_base);
+    if (model_var_logic_base > 0) {
+      logic_var_base = static_cast<uint64_t>(model_var_logic_base);
+    }
+    const auto &graph = iter.second->GetGraph();
+    GE_ASSERT_NOTNULL(graph);
+    for (const auto &node : graph->GetAllNodes()) {
+      if (node->GetType() != ge::VARIABLE) {
+        continue;
+      }
+      std::string placement;
+      (void)ge::AttrUtils::GetStr(node->GetOpDesc(), ge::ATTR_VARIABLE_PLACEMENT, placement);
+      if (placement == "host") {
+        continue;
+      }
+      device_variables.push_back(node);
+    }
+  }
+
+  if (device_variables.empty()) {
+    return ge::GRAPH_SUCCESS;
+  }
+
+  executor.load_session_id_ = session_->GetSessionId();
+  int32_t device_id{0};
+  GE_ASSERT_RT_OK(rtGetDevice(&device_id));
+  auto rt_var_manager = ModelRtVarManager::Instance(executor.load_session_id_);
+  GE_ASSERT_NOTNULL(rt_var_manager);
+  GE_ASSERT_SUCCESS(rt_var_manager->Init(device_id, logic_var_base, total_var_size));
+  GE_ASSERT_SUCCESS(rt_var_manager->RestoreDeviceVariables(device_variables, graph_id, device_id));
 
   return ge::GRAPH_SUCCESS;
 }

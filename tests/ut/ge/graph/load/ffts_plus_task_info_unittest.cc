@@ -3535,6 +3535,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_profiling) {
   model_executor.StartRunThread();
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
   const auto davinci_model = ModelManager::GetInstance().GetModel(ge_root_model->GetModelId());
+  ASSERT_NE(davinci_model, nullptr);
   EXPECT_EQ(davinci_model->node_basic_infos_.size(), 3);
   EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
   ASSERT_EQ(model_executor.Finalize(), SUCCESS);

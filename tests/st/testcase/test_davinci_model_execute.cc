@@ -85,6 +85,7 @@ class DavinciModelTest : public testing::Test {
     char runtime2_env[MMPA_MAX_PATH] = {'1'};
     mmSetEnv("ENABLE_RUNTIME_V2", &(runtime2_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
     g_qos_manager_stub_mock = "";
+//    VarManagerPool::Instance().Destory();
   }
 };
 

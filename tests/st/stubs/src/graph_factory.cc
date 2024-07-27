@@ -80,6 +80,47 @@ Graph GraphFactory::SingeOpGraph2(){
   return ToGeGraph(dynamic_op);
 }
 
+Graph GraphFactory::VariableAddGraph() {
+  DEF_GRAPH(dynamic_op) {
+    auto op_ptr =
+        OP_CFG(DATA).InCnt(1).OutCnt(1).Attr("_ge_attr_op_kernel_lib_name", "DNN_VM_GE_LOCAL_OP_STORE").Build("data1");
+    auto var1 = OP_CFG(VARIABLE)
+                    .InCnt(0)
+                    .OutCnt(1)
+                    .Attr("_ge_attr_op_kernel_lib_name", "DNN_VM_GE_LOCAL_OP_STORE")
+                    .Build("var1");
+    auto var2 = OP_CFG(VARIABLE)
+                    .InCnt(0)
+                    .OutCnt(1)
+                    .Attr("_ge_attr_op_kernel_lib_name", "DNN_VM_GE_LOCAL_OP_STORE")
+                    .Build("var2");
+    auto var3 = OP_CFG(VARIABLE)
+                    .InCnt(0)
+                    .OutCnt(1)
+                    .Attr("_ge_attr_op_kernel_lib_name", "DNN_VM_GE_LOCAL_OP_STORE")
+                    .Build("var3");
+    auto var4 = OP_CFG(VARIABLE)
+                    .InCnt(0)
+                    .OutCnt(1)
+                    .Attr("_ge_attr_op_kernel_lib_name", "DNN_VM_GE_LOCAL_OP_STORE")
+                    .Build("var4");
+    auto add1 = OP_CFG(ADDN)
+                    .InCnt(5)
+                    .OutCnt(1)
+                    .Attr("_ge_attr_op_kernel_lib_name", "aicpu_tf_kernel")
+                    .Attr("op_para_size", 1)
+                    .Build("add1");
+
+    auto netoutput = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(1).Build("netoutput");
+    CHAIN(NODE(op_ptr)->NODE(add1)->NODE(netoutput));
+    CHAIN(NODE(var1)->NODE(add1));
+    CHAIN(NODE(var2)->NODE(add1));
+    CHAIN(NODE(var3)->NODE(add1));
+    CHAIN(NODE(var4)->NODE(add1));
+  };
+  return ToGeGraph(dynamic_op);
+}
+
 Graph GraphFactory::SingeOpGraph3(){
   DEF_GRAPH(dynamic_op) {
     auto op_ptr = OP_CFG(DATA)

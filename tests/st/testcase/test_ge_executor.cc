@@ -264,6 +264,8 @@ void BuildSampleGraph(ComputeGraphPtr &graph, uint32_t &mem_offset) {
     CHAIN(NODE("_arg_1", DATA)->NODE("Less")->NODE("Less_Cast", CAST)->CTRL_EDGE()->NODE("Less_StreamActive", active_s));
     CHAIN(NODE("_arg_2", DATA)->NODE("mul", MUL)->EDGE(0, 1)->NODE("add_n", ADDN)->NODE(NODE_NAME_NET_OUTPUT, NETOUTPUT));
     CHAIN(NODE("_arg_3", DATA)->NODE("aipp", AIPP)->NODE("shape", SHAPE)->EDGE(0, 0)->NODE("add_n"));
+    CHAIN(NODE("var1", VARIABLE)->EDGE(0, 2)->NODE("add_n"));
+    CHAIN(NODE("var2", VARIABLE)->EDGE(0, 3)->NODE("add_n"));
     CHAIN(NODE("_cst_string", CONSTANTOP)->NODE("shape", SHAPE));
     CHAIN(NODE("_arg_1")->NODE("mul"));
 
@@ -324,6 +326,21 @@ void BuildSampleGraph(ComputeGraphPtr &graph, uint32_t &mem_offset) {
     GeTensorDesc input_desc(GeShape({2, 4, 8, 2}), FORMAT_FRACTAL_Z, DT_FLOAT);
     node->GetOpDesc()->UpdateInputDesc(0, input_desc);
     mem_offset += (2 * 4 * 8 * 2 * sizeof(float));
+  }
+
+  {
+    GeTensorDesc output_desc(GeShape({2, 4, 8, 2}), FORMAT_FRACTAL_Z, DT_FLOAT);
+    const auto &var1 = graph->FindNode("var1");
+    ASSERT_NE(var1, nullptr);
+    var1->GetOpDescBarePtr()->UpdateOutputDesc(0, output_desc);
+    ge::TensorUtils::SetSize(*var1->GetOpDescBarePtr()->MutableOutputDesc(0), 512);
+    var1->GetOpDescBarePtr()->SetOutputOffset({137438953472U});
+
+    const auto &var2 = graph->FindNode("var2");
+    ASSERT_NE(var2, nullptr);
+    var2->GetOpDescBarePtr()->UpdateOutputDesc(0, output_desc);
+    ge::TensorUtils::SetSize(*var2->GetOpDescBarePtr()->MutableOutputDesc(0), 512);
+    var2->GetOpDescBarePtr()->SetOutputOffset({137438956472U});
   }
 
   {
@@ -423,7 +440,7 @@ void BuildGraphModel(ComputeGraphPtr &graph, GeModelPtr &ge_model, uint32_t mem_
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, MODEL_ATTR_TASK_GEN_BASE_ADDR, 0));
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_TASK_GEN_VAR_ADDR, logic_var_base));
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, MODEL_ATTR_TASK_GEN_WEIGHT_ADDR, logic_var_base));
-  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_VAR_SIZE, 5120));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_VAR_SIZE, 10240));
 
   EXPECT_TRUE(AttrUtils::SetListInt(ge_model, ATTR_MODEL_HUGE_STREAM_LIST, {2}));
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_P2P_MEMORY_SIZE, 256));
@@ -728,6 +745,14 @@ TEST_F(GeExecutorTest, ge_executor_not_inited) {
   EXPECT_EQ(ge_executor_.LoadDataFromFile(path, model_data), ACL_ERROR_GE_EXEC_NOT_INIT);
 
   EXPECT_EQ(ge_executor_.LoadModelFromData(model_id, model_data, nullptr, 0U, nullptr, 0U), ACL_ERROR_GE_EXEC_NOT_INIT);
+
+  gert::RtSession session(199);
+  ge::ModelLoadArg load_arg;
+  load_arg.dev_ptr = nullptr;
+  load_arg.mem_size = 0;
+  load_arg.weight_ptr = nullptr;
+  load_arg.rt_session = &session;
+  EXPECT_EQ(ge_executor_.LoadModelFromDataWithArgs(model_id, model_data, load_arg), ACL_ERROR_GE_EXEC_NOT_INIT);
 
   std::vector<uint32_t> input_queue_ids;
   std::vector<uint32_t> output_queue_ids;
@@ -1201,7 +1226,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_dynamic_memory) {
   {
     // Test LoadModelOnline: GraphModelListener
     const auto ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+    EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
     auto flow_root_model = MakeShared<FlowModel>(graph);
     flow_root_model->AddSubModel(ge_root_model);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
@@ -1288,6 +1313,15 @@ TEST_F(GeExecutorTest, sample_davinci_model_dynamic_memory) {
   DelStaticForOffline(graph, mem_offset); // Offline model will set new session_id, static var invalid.
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, mem_offset));
   {
+    auto var1 = ge_model->GetGraph()->FindNode("var1");
+    auto var2 = ge_model->GetGraph()->FindNode("var2");
+    ASSERT_NE(var1, nullptr);
+    ASSERT_NE(var2, nullptr);
+    ge::TensorUtils::SetSize(*var1->GetOpDescBarePtr()->MutableOutputDesc(0), 512);
+    var1->GetOpDescBarePtr()->SetOutputOffset({137438953472U});
+    ge::TensorUtils::SetSize(*var2->GetOpDescBarePtr()->MutableOutputDesc(0), 512);
+    var2->GetOpDescBarePtr()->SetOutputOffset({137438954472U});
+
     // Test LoadModelOffline
     ModelHelper model_helper;
     model_helper.SetSaveMode(true);  // Save to file.
@@ -1333,6 +1367,35 @@ TEST_F(GeExecutorTest, sample_davinci_model_dynamic_memory) {
       ProfileCommandFini(ge_executor_, model_id);
       EXPECT_EQ(ge_executor_.UnloadModel(model_id), SUCCESS);
     }
+
+    {
+      uint32_t model_id = 0U;
+      ProfileCommandInit(ge_executor_);
+      gert::RtSession session(199);
+      ge::ModelLoadArg load_arg;
+      load_arg.dev_ptr = nullptr;
+      load_arg.mem_size = 0;
+      load_arg.weight_ptr = nullptr;
+      load_arg.rt_session = &session;
+      EXPECT_EQ(ge_executor_.LoadModelFromDataWithArgs(model_id, model_data, load_arg), SUCCESS);
+      ProfileCommandProf(ge_executor_, model_id);
+      model_ids.emplace_back(model_id);
+
+      // Run: Asynchronize
+      EXPECT_EQ(ge_executor_.ExecModel(model_id, nullptr, run_input_data, run_output_data, true), SUCCESS);
+
+      EXPECT_EQ(actual_info_type.find("id_map_info"), actual_info_type.end());
+      for (auto &info : actual_info_type) {
+        const static std::set<std::string> expect_info_type{
+            "task_desc_info", "tensor_data_info", "model_load_info", "fusion_op_info", "step_info", "model_time_info"
+        };
+        EXPECT_NE(expect_info_type.find(info.substr(0, info.find("info") + strlen("info"))), expect_info_type.end());
+      }
+
+      ProfileCommandFini(ge_executor_, model_id);
+      EXPECT_EQ(ge_executor_.UnloadModel(model_id), SUCCESS);
+    }
+
 
     {
       unsetenv("GE_PROFILING_TO_STD_OUT");
@@ -1890,15 +1953,6 @@ TEST_F(GeExecutorTest, run_with_fail) {
   sleep(5);
   model.ModelRunStop();
   unsetenv(kEnvRecordPath);
-}
-
-// 头文件上库补充覆盖率，待正式代码上库后删除
-TEST_F(GeExecutorTest, stub_test) {
-  GeExecutor executor;
-  uint32_t model_id;
-  ModelData data;
-  ModelLoadArg arg;
-  EXPECT_EQ(executor.LoadModelFromDataWithArgs(model_id, data, arg), SUCCESS);
 }
 } // namespace ge
 

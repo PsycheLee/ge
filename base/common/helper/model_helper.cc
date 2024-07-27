@@ -29,6 +29,7 @@
 #include "common/model/model_introduction.h"
 #include "common/model/model_compress_manager.h"
 #include "common/host_resource_center/host_resource_serializer.h"
+#include "graph/utils/math_util.h"
 
 namespace {
 constexpr uint32_t kOriginalOmPartitionNum = 1U;
@@ -601,7 +602,7 @@ Status ModelHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::string 
     return ret;
   }
 
-  ret = om_file_save_helper->SaveModel(output_file_name.c_str(), model, is_offline_);
+  ret = om_file_save_helper->SaveModel(output_file_name.c_str(), model, is_offline_ && save_to_file_);
   if (ret != SUCCESS) {
     GELOGE(FAILED, "[Save][Model]Failed, model %s, output file %s",
            ge_model->GetName().c_str(), output_file.c_str());
@@ -696,7 +697,7 @@ Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const
       SaveModelHeader(om_file_save_helper, first_ge_model, model_names.size(), is_so_store_, is_unknown_shape),
       "[Save][ModelHeader]Failed, model name %s", first_ge_model->GetName().c_str());
 
-  GE_ASSERT_SUCCESS(om_file_save_helper->SaveModel(output_file_name.c_str(), model, is_offline_),
+  GE_ASSERT_SUCCESS(om_file_save_helper->SaveModel(output_file_name.c_str(), model, is_offline_ && save_to_file_),
                     "[Save][Model]OmFileSaveHelper save model eturn fail, output_file %s", output_file_name.c_str());
   return SUCCESS;
 }
@@ -775,8 +776,48 @@ Status ModelHelper::SaveOriginalGraphToOmModel(const ge::Graph &graph, const std
     return FAILED;
   }
   ModelBufferData model;
-  const Status ret = om_file_save_helper->SaveModel(output_file.c_str(), model, is_offline_);
+  const Status ret = om_file_save_helper->SaveModel(output_file.c_str(), model, is_offline_ && save_to_file_);
   return ((ret == SUCCESS) ? SUCCESS : FAILED);
+}
+
+Status ModelHelper::SaveBundleModelBufferToMem(const std::vector<ModelBufferData> &model_buffers,
+                                               ModelBufferData &output_buffer) {
+  const size_t model_num = model_buffers.size();
+  const size_t header_size =
+      sizeof(ModelFileHeader) + sizeof(ModelPartitionTable) + sizeof(ModelPartitionMemInfo) * model_num;
+  size_t sub_model_size{0UL};
+  for (size_t i = 0UL; i < model_num; ++i) {
+    sub_model_size += model_buffers[i].length;
+  }
+  const size_t total_size = header_size + sub_model_size;
+  auto buff_data = MakeUnique<uint8_t[]>(total_size);
+  ModelFileHeader *header = PtrToPtr<uint8_t, ModelFileHeader>(buff_data.get());
+  GE_ASSERT_NOTNULL(header);
+  header->modeltype = MODEL_TYPE_BUNDLE_MODEL;
+  header->model_num = model_num;
+  header->model_length = total_size;
+  ModelPartitionTable *table = PtrToPtr<uint8_t, ModelPartitionTable>(&buff_data[sizeof(ModelFileHeader)]);
+  GE_ASSERT_NOTNULL(table);
+  table->num = model_num;
+  size_t offset{sizeof(ModelPartitionTable) + sizeof(ModelPartitionMemInfo) * model_num};
+  uint8_t *copy_begin = &buff_data[sizeof(ModelFileHeader)];
+  for (size_t i = 0UL; i < model_num; ++i) {
+    table->partition[i].type = BUNDLE_MODEL_INFO;
+    table->partition[i].mem_size = model_buffers[i].length;
+    table->partition[i].mem_offset = offset;
+    GE_ASSERT_SUCCESS(
+        ge::GeMemcpy(copy_begin + offset, sub_model_size, model_buffers[i].data.get(), model_buffers[i].length),
+        "Copy model buffer failed.");
+    sub_model_size -= model_buffers[i].length;
+    offset += model_buffers[i].length;
+  }
+
+  // save bundle models.
+  output_buffer.data.reset(buff_data.release(), std::default_delete<uint8_t[]>());
+  output_buffer.length = total_size;
+  GELOGI("Gathering bundle model successfully, total size: %[%zu]", total_size);
+
+  return SUCCESS;
 }
 
 Status ModelHelper::LoadModel(const ge::ModelData &model_data) {
@@ -1534,23 +1575,30 @@ void ModelHelper::SetRepackSoFlag(const bool val) {
   is_repack_so_ = val;
 }
 
-Status ModelHelper::LoadModelDataAndPackSo(const ModelData &model_data, const std::string &output_file) {
-  GE_ASSERT_SUCCESS(LoadRootModel(model_data), "Load Root Model fail");
-  GELOGD("LoadRootModel success.");
+Status ModelHelper::PackSoToModelData(const ModelData &model_data, const std::string &output_file,
+                                      ModelBufferData &model_buffer, const bool save_to_file) {
+  GE_ASSERT_NOTNULL(root_model_);
   const auto &compute_graph = root_model_->GetRootGraph();
   GE_CHECK_NOTNULL(compute_graph);
   GE_CHK_STATUS_RET(FileConstantUtils::ChangeFilePath(compute_graph, output_file),
                     "Failed to change file path, graph name:%s", compute_graph->GetName().c_str());
-
-  ModelBufferData model_buff;
+  save_to_file_ = save_to_file;
   is_offline_ = true;
   if (!root_model_->CheckAndSetNeedSoInOM()) {
-    const Status ret = FileSaver::SaveToFile(output_file, static_cast<void *>(model_data.model_data),
-                                             model_data.model_len);
-    if (ret == SUCCESS) {
-      FileSaver::PrintModelSaveLog();
+    if (save_to_file) {
+      const Status ret =
+          FileSaver::SaveToFile(output_file, static_cast<void *>(model_data.model_data), model_data.model_len);
+      if (ret == SUCCESS) {
+        FileSaver::PrintModelSaveLog();
+      }
+      return ret;
+    } else {
+      // zero copy.
+      model_buffer.length = model_data.model_len;
+      model_buffer.data = std::shared_ptr<uint8_t>(PtrToPtr<void, uint8_t>(model_data.model_data),
+                                                   [](const uint8_t *const pointer) { (void)pointer; });
+      return SUCCESS;
     }
-    return ret;
   }
 
   const auto &root_graph = root_model_->GetRootGraph();
@@ -1560,8 +1608,8 @@ Status ModelHelper::LoadModelDataAndPackSo(const ModelData &model_data, const st
     root_model_->SetSubgraphInstanceNameToModel(root_graph->GetName(), root_ge_model);
   }
 
-  GE_ASSERT_SUCCESS(SaveToOmRootModel(root_model_, output_file, model_buff, is_unknown_shape_model_),
-      "SaveToOmRootModel fail");
+  GE_ASSERT_SUCCESS(SaveToOmRootModel(root_model_, output_file, model_buffer, is_unknown_shape_model_),
+                    "SaveToOmRootModel fail");
   GELOGD("SaveToOmRootModel success.");
   return SUCCESS;
 }

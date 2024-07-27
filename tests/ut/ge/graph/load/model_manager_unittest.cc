@@ -342,6 +342,25 @@ TEST_F(UtestModelManagerModelManager, case_load_model_data_success) {
   delete [] (uint8_t *)data.model_data;
 }
 
+TEST_F(UtestModelManagerModelManager, case_load_model_data_with_rtsession_success) {
+  ModelData data;
+  LoadStandardModelData(data);
+  ModelFileHeader &header = *static_cast<ModelFileHeader *>(data.model_data);
+  EXPECT_EQ(header.model_num, 1U);
+
+  {
+    gert::RtSession rt_session;
+    rt_session.session_id_ = 889900UL;
+    ModelManager mm;
+    uint32_t model_id = std::numeric_limits<uint32_t>::max();
+    const ModelParam param;
+    EXPECT_EQ(mm.LoadModelOffline(data, param, model_id, &rt_session), SUCCESS);
+  }
+
+  delete [] (uint8_t *)data.model_data;
+}
+
+
 TEST_F(UtestModelManagerModelManager, load_unknown_shape_model_data_success) {
   ModelData data;
   LoadStandardModelData(data, 1024U, 2U);
