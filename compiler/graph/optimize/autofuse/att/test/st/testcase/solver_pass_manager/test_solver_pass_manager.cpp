@@ -2,7 +2,7 @@
 #include "base/base_expr.h"
 #include "base/model_info.h"
 #include "generator/solver_pass_gen/solver_pass_manager.h"
-#include "test/st/testcase/test_expr/stub_model_info.h"
+#include "stub/stub_model_info.h"
 #include <symengine/functions.h>
 #include <symengine/simplify.h>
 #include <symengine/integer.h>
@@ -39,9 +39,10 @@ TEST_F(TestSolverPassManager, case0)
   args_managers.emplace_back(args_manager);
   auto res = manager.GenPass();
   std::string base_class = manager.GenCommonBaseClasses(args_managers);
-  // std::cout << base_class << std::endl;
   std::string impl_code = res.first;
   std::string invoke_code = res.second;
-  std::cout << impl_code << std::endl;
-  std::cout << invoke_code << std::endl;
+  EXPECT_NE(base_class, "");
+  EXPECT_NE(impl_code, "");
+  EXPECT_NE(invoke_code, "");
+  
 }

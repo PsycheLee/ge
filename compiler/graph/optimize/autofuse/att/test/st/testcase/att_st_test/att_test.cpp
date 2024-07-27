@@ -1,0 +1,50 @@
+#include "gtest/gtest.h"
+#include "base/base_expr.h"
+#include "base/att_expr.h"
+#include "base/model_info.h"
+#include "generator/preprocess/args_manager.h"
+#include "test_expr/test_stub.h"
+#include "stub/stub_model_info.h"
+#include "tiling_code_generator.h"
+
+using namespace att;
+
+class TestAtt : public ::testing::Test {
+ public:
+  static void SetUpTestCase()
+  {
+    std::cout << "Test begin." << std::endl;
+  }
+  static void TearDownTestCase()
+  {
+    std::cout << "Test end." << std::endl;
+  }
+  
+  void SetUp() override {
+    model_info_ = CreateModelInfo();
+  }
+
+  void TearDown() override {
+  }
+ ModelInfo model_info_;
+};
+
+TEST_F(TestAtt, test_generator)
+{
+  TilingModelInfo modelInfos;
+  modelInfos.emplace_back(model_info_);
+  TilingCodeGenConfig config;
+  config.path = "./";
+  config.type = TilingImplType::HIGH_PERF;
+  TilingCodeGenerator generator;
+  EXPECT_EQ(generator.GenTilingCode(modelInfos, config), SUCCESS);
+  
+  // auto ret = std::system("cp ../test/st/testcase/tiling_func_main.cpp ./ -f");
+  // EXPECT_EQ(ret, 0);
+
+  // ret = std::system("g++ tiling_func_main.cpp tiling_func.cpp -o tiling_func_main");
+  // EXPECT_EQ(ret, 0);
+
+  // ret = std::system("./tiling_func_main");
+  // EXPECT_EQ(ret, 0);
+}

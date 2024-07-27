@@ -24,10 +24,6 @@ static std::string GetL0Solver() {
   ss << "#include <cstdlib>\n";
   ss << "#include <iostream>\n";
   ss << "#include <memory.h>\n";
-  ss << "#ifdef GTEST\n";
-  ss << "#define private public\n";
-  ss << "#define protected public\n";
-  ss << "#endif\n";
   ss << "#ifdef DEBUG\n";
   ss << "#define L0_LOG(log)                                            "
                "                \\n";
@@ -96,7 +92,7 @@ static std::string GetL0Solver() {
   ss <<
       "  void IterativeRun(uint32_t loop_num, uint32_t *best_var_value);\n";
   ss <<
-      "  int32_t MaxCoreNum(const L0Var *l0_vars, uint32_t core_num);\n";
+      "  int32_t MaxCoreNum(const L0Var *l0_vars, const uint32_t &core_num);\n";
   ss << "  uint32_t GetMacUse() const;\n";
   ss << "  L0Var *sortedvars_{nullptr};\n";
   ss << "  int32_t max_corenum_{-1};\n";
@@ -119,7 +115,7 @@ static std::string GetL0Solver() {
   ss << "}\n";
   ss << "\n";
   ss << "int32_t L0TileSolver::MaxCoreNum(const L0Var *l0_vars, "
-               "uint32_t core_num) {\n";
+               "const uint32_t &core_num) {\n";
   ss << "  uint32_t total_block_size = 1u;\n";
   ss << "  for (uint32_t i = 0; i < input_.size; i++) {\n";
   ss << "    auto var = l0_vars[i];\n";

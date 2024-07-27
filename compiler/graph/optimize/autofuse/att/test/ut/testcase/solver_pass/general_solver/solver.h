@@ -112,9 +112,9 @@ struct SolverInput
 
 struct SolverConfig
 {
-    int32_t top_num{5};
-    int32_t search_length{1};
-    int32_t iterations{500};
+    uint32_t top_num{5};
+    uint32_t search_length{1};
+    uint32_t iterations{500};
     bool simple_ver{false};
     bool get_log{true};
     double momentum_factor{0.9};
@@ -285,12 +285,49 @@ private:
     VisitedNode *visited_node_{nullptr};
 };
 
-int32_t SMAX(int32_t a, int32_t b);
-int32_t SMIN(int32_t a, int32_t b);
-bool IsEqual(double a, double b);
-int32_t GetValue(UpdateDirection update_direction);
-uint32_t Bound(uint32_t upper_bound, uint32_t lower_bound, uint32_t val, uint32_t step, UpdateDirection direction);
+inline int32_t SMAX(int32_t a, int32_t b)
+{
+    return (a > b) ? a : b;
+}
 
+inline uint32_t SMAX(uint32_t a, uint32_t b)
+{
+    return (a > b) ? a : b;
+}
+
+inline int32_t SMIN(int32_t a, int32_t b)
+{
+    return (a < b) ? a : b;
+}
+
+inline uint32_t SMIN(uint32_t a, uint32_t b)
+{
+    return (a < b) ? a : b;
+}
+
+inline bool IsEqual(double a, double b)
+{
+    const double epsilon = 0.001;
+    double abs = (a > b) ? (a - b) : (b - a);
+    return abs < epsilon;
+}
+
+inline int32_t GetValue(UpdateDirection update_direction)
+{
+    const int32_t positive = 1;
+    const int32_t none = 0;
+    const int32_t negative = -1;
+    return (update_direction == UpdateDirection::POSITIVE) ? positive : (update_direction == UpdateDirection::NEGATIVE ? negative : none);
+}
+
+inline uint32_t Bound(uint32_t upper_bound, uint32_t lower_bound, uint32_t val, uint32_t step, UpdateDirection direction)
+{
+    if (direction == UpdateDirection::POSITIVE)
+    {
+        return (step + val > upper_bound) ? upper_bound : (step + val);
+    }
+    return (step > val) ? lower_bound : ((val - step < lower_bound) ? lower_bound : (val - step));
+}
 #undef private
 
 #endif

@@ -1,7 +1,10 @@
 #include "gtest/gtest.h"
 #include "base/base_expr.h"
 #include "base/model_info.h"
+#ifdef RUN_TEST
+#define private public
 #include "generator/solver_pass_gen/l2_solver/l2_solver_gen.h"
+#endif
 #include <symengine/functions.h>
 #include <symengine/simplify.h>
 #include <symengine/integer.h>

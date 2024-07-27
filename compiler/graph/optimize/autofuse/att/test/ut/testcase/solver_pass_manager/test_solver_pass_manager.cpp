@@ -1,8 +1,11 @@
 #include "gtest/gtest.h"
 #include "base/base_expr.h"
 #include "base/model_info.h"
+#ifdef RUN_TEST
+#define private public
 #include "generator/solver_pass_gen/solver_pass_manager.h"
-#include "test/st/testcase/test_expr/stub_model_info.h"
+#endif
+#include "solver_pass_manager/stub_model_info.h"
 #include <symengine/functions.h>
 #include <symengine/simplify.h>
 #include <symengine/integer.h>

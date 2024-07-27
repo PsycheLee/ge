@@ -1,8 +1,4 @@
 #include <iostream>
-#ifdef GTEST
-#define private public
-#define protected public
-#endif
 #ifdef DEBUG
 #define L2_LOG(log)                                                            \
   do {                                                                         \

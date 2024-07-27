@@ -1,5 +1,5 @@
-std::string expect_codes = R"(#include <iostream>
-#include <cstdint>
+std::string expect_codes = R"(#include <cstdint>
+#include <iostream>
 
 enum class Locality
 {
@@ -92,9 +92,9 @@ struct SolverInput
 
 struct SolverConfig
 {
-    int32_t top_num{5};
-    int32_t search_length{1};
-    int32_t iterations{500};
+    uint32_t top_num{5};
+    uint32_t search_length{1};
+    uint32_t iterations{500};
     bool simple_ver{false};
     bool get_log{true};
     double momentum_factor{0.9};
@@ -184,14 +184,14 @@ struct Momentum
     }
 };
 
-class general_solver
+class GeneralSolver
 {
 public:
-    explicit general_solver(const SolverConfig &config)
+    explicit GeneralSolver(const SolverConfig &config)
     {
         solver_config_ = config;
     }
-    ~general_solver()
+    ~GeneralSolver()
     {
         delete var_info_;
         delete cons_info_;
@@ -270,7 +270,17 @@ inline int32_t SMAX(int32_t a, int32_t b)
     return (a > b) ? a : b;
 }
 
+inline uint32_t SMAX(uint32_t a, uint32_t b)
+{
+    return (a > b) ? a : b;
+}
+
 inline int32_t SMIN(int32_t a, int32_t b)
+{
+    return (a < b) ? a : b;
+}
+
+inline uint32_t SMIN(uint32_t a, uint32_t b)
 {
     return (a < b) ? a : b;
 }
@@ -446,7 +456,7 @@ bool Result::GetResult(int32_t &solution_num, uint32_t *solution)
     return true;
 }
 
-double general_solver::GetFuncVal(uint32_t *vars, FuncInfo func_info)
+double GeneralSolver::GetFuncVal(uint32_t *vars, FuncInfo func_info)
 {
     if (func_info == FuncInfo::BUFFER)
     {
@@ -459,7 +469,7 @@ double general_solver::GetFuncVal(uint32_t *vars, FuncInfo func_info)
     return 0;
 }
 
-UpdateDirection general_solver::GetDescent(uint32_t *vars, int32_t idx, FuncInfo func_info)
+UpdateDirection GeneralSolver::GetDescent(uint32_t *vars, int32_t idx, FuncInfo func_info)
 {
     uint32_t rec = vars[idx];
     double cur_val = GetFuncVal(vars, func_info);
@@ -486,7 +496,7 @@ UpdateDirection general_solver::GetDescent(uint32_t *vars, int32_t idx, FuncInfo
     return UpdateDirection::NONE;
 }
 
-bool general_solver::SetVarInfo(const SolverInput &input)
+bool GeneralSolver::SetVarInfo(const SolverInput &input)
 {
     if (input.var_num > 0)
     {
@@ -505,7 +515,7 @@ bool general_solver::SetVarInfo(const SolverInput &input)
     return false;
 }
 
-bool general_solver::SetConsInfo(int32_t leq_num)
+bool GeneralSolver::SetConsInfo(int32_t leq_num)
 {
     if (leq_num > 0)
     {
@@ -517,7 +527,7 @@ bool general_solver::SetConsInfo(int32_t leq_num)
     return false;
 }
 
-bool general_solver::SetMomentum(int32_t var_num)
+bool GeneralSolver::SetMomentum(int32_t var_num)
 {
     if (var_num > 0)
     {
@@ -530,7 +540,7 @@ bool general_solver::SetMomentum(int32_t var_num)
     return false;
 }
 
-bool general_solver::SetSolverInput(const SolverInput &input)
+bool GeneralSolver::SetSolverInput(const SolverInput &input)
 {
     if (input.var_num <= 0)
     {
@@ -548,7 +558,7 @@ bool general_solver::SetSolverInput(const SolverInput &input)
     return false;
 }
 
-bool general_solver::Init(const SolverInput &input)
+bool GeneralSolver::Init(const SolverInput &input)
 {
     result_ = new Result();
     if (!SetSolverInput(input))
@@ -562,7 +572,7 @@ bool general_solver::Init(const SolverInput &input)
     return true;
 }
 
-bool general_solver::SetCurVars(uint32_t *vars)
+bool GeneralSolver::SetCurVars(uint32_t *vars)
 {
     for (int32_t i = 0; i < var_info_->var_num; i++)
     {
@@ -571,7 +581,7 @@ bool general_solver::SetCurVars(uint32_t *vars)
     return true;
 }
 
-bool general_solver::SetUpperBound(uint32_t *upper_bound)
+bool GeneralSolver::SetUpperBound(uint32_t *upper_bound)
 {
     for (int32_t i = 0; i < var_info_->var_num; i++)
     {
@@ -580,14 +590,14 @@ bool general_solver::SetUpperBound(uint32_t *upper_bound)
     return true;
 }
 
-void general_solver::PrintCurVars(int32_t iter)
+void GeneralSolver::PrintCurVars(int32_t iter)
 {
     std::cout << "iter = " << iter << std::endl;
     MapVarVal(var_info_->cur_vars);
 }
 
 // 仅用于更新特定变量
-bool general_solver::UpdateCurVarVal(uint32_t value, int32_t idx)
+bool GeneralSolver::UpdateCurVarVal(uint32_t value, int32_t idx)
 {
     if (value <= 0)
     {
@@ -598,13 +608,13 @@ bool general_solver::UpdateCurVarVal(uint32_t value, int32_t idx)
     return true;
 }
 
-bool general_solver::SearchVars(uint32_t *vars) const
+bool GeneralSolver::SearchVars(uint32_t *vars) const
 {
     Node *cur_node = visited_node_->GetVarVal(vars);
     return cur_node->searched;
 }
 
-bool general_solver::CheckValid() const
+bool GeneralSolver::CheckValid() const
 {
     for (int32_t i = 0; i < cons_info_->leq_num; i++)
     {
@@ -616,7 +626,7 @@ bool general_solver::CheckValid() const
     return true;
 }
 
-void general_solver::ResetMomentum()
+void GeneralSolver::ResetMomentum()
 {
     for (int32_t i = 0; i < var_info_->var_num; i++)
     {
@@ -624,7 +634,7 @@ void general_solver::ResetMomentum()
     }
 }
 
-void general_solver::Initialize(int32_t iter)
+void GeneralSolver::Initialize(int32_t iter)
 {
     var_info_->chosen_var_idx = -1;
     UpdateLeqs(var_info_->cur_vars, -1, cons_info_->leqs);
@@ -637,7 +647,7 @@ void general_solver::Initialize(int32_t iter)
     }
 }
 
-Locality general_solver::GetLocality(int32_t idx, UpdateDirection update_direction)
+Locality GeneralSolver::GetLocality(int32_t idx, UpdateDirection update_direction)
 {
     UpdateDirection cur_direction = GetDescent(var_info_->cur_vars, idx, FuncInfo::LEQ);
     if (CheckValid())
@@ -655,7 +665,7 @@ Locality general_solver::GetLocality(int32_t idx, UpdateDirection update_directi
     return Locality::INVALID;
 }
 
-bool general_solver::GetCoarseLoc(const UpdateInfo *update_info, uint32_t &step, Locality &cur_locality)
+bool GeneralSolver::GetCoarseLoc(const UpdateInfo *update_info, uint32_t &step, Locality &cur_locality)
 {
     uint32_t update_value;
 
@@ -680,7 +690,7 @@ bool general_solver::GetCoarseLoc(const UpdateInfo *update_info, uint32_t &step,
     return thres != 0;
 }
 
-bool general_solver::GetFineLoc(const UpdateInfo *update_info, uint32_t &step, Locality &cur_locality)
+bool GeneralSolver::GetFineLoc(const UpdateInfo *update_info, uint32_t &step, Locality &cur_locality)
 {
     uint32_t update_value;
     Locality rec_locality;
@@ -703,7 +713,7 @@ bool general_solver::GetFineLoc(const UpdateInfo *update_info, uint32_t &step, L
     return true;
 }
 
-bool general_solver::GetPeerLoc(const UpdateInfo *update_info, Locality &cur_locality)
+bool GeneralSolver::GetPeerLoc(const UpdateInfo *update_info, Locality &cur_locality)
 {
     uint32_t left_value;
     uint32_t right_value;
@@ -715,7 +725,7 @@ bool general_solver::GetPeerLoc(const UpdateInfo *update_info, Locality &cur_loc
     UpdateDirection update_direction = update_info->update_direction;
     UpdateCurVarVal((update_direction == UpdateDirection::NEGATIVE) ? 1 : var_info_->upper_bound[idx], idx);
     rec_locality = GetLocality(idx, update_direction);
-    if (rec_locality > Locality::LOCALVALID)
+    if (rec_locality <= Locality::LOCALVALID)
     {
         var_info_->cur_vars[idx] = rec_value;
     }
@@ -728,7 +738,7 @@ bool general_solver::GetPeerLoc(const UpdateInfo *update_info, Locality &cur_loc
             mid_value = (left_value + right_value) >> 1;
             UpdateCurVarVal(mid_value, idx);
             rec_locality = GetLocality(idx, update_direction);
-            if (rec_locality <= Locality::LOCALVALID)
+            if (rec_locality > Locality::LOCALVALID)
             {
                 left_value = mid_value + 1;
             }
@@ -743,7 +753,7 @@ bool general_solver::GetPeerLoc(const UpdateInfo *update_info, Locality &cur_loc
     return true;
 }
 
-void general_solver::UpdateMomentum(int32_t idx, double update_value, Locality cur_locality, Locality &best_locality)
+void GeneralSolver::UpdateMomentum(int32_t idx, double update_value, Locality cur_locality, Locality &best_locality)
 {
     double cur_obj;
     if (!SearchVars(var_info_->cur_vars))
@@ -762,7 +772,7 @@ void general_solver::UpdateMomentum(int32_t idx, double update_value, Locality c
     }
 }
 
-bool general_solver::GetBestChoice()
+bool GeneralSolver::GetBestChoice()
 {
     bool better_choice;
     bool make_sense;
@@ -788,7 +798,7 @@ bool general_solver::GetBestChoice()
     return var_info_->chosen_var_idx != -1;
 }
 
-bool general_solver::UpdateBestVar()
+bool GeneralSolver::UpdateBestVar()
 {
     for (int32_t idx = 0; idx < var_info_->var_num; idx++)
     {
@@ -806,7 +816,7 @@ bool general_solver::UpdateBestVar()
     return true;
 }
 
-bool general_solver::LocateLoc(const UpdateInfo *update_info, uint32_t &step, Locality &cur_locality, Locality &best_locality)
+bool GeneralSolver::LocateLoc(const UpdateInfo *update_info, uint32_t &step, Locality &cur_locality, Locality &best_locality)
 {
     int32_t idx = update_info->idx;
     double init_obj = update_info->init_obj;
@@ -824,7 +834,7 @@ bool general_solver::LocateLoc(const UpdateInfo *update_info, uint32_t &step, Lo
     return false;
 }
 
-bool general_solver::TryLocate(int32_t idx, double init_obj, Locality &best_locality)
+bool GeneralSolver::TryLocate(int32_t idx, double init_obj, Locality &best_locality)
 {
     Locality cur_locality;
     uint32_t step = 0;
@@ -848,7 +858,7 @@ bool general_solver::TryLocate(int32_t idx, double init_obj, Locality &best_loca
     return true;
 }
 
-bool general_solver::LocateRegion()
+bool GeneralSolver::LocateRegion()
 {
     Locality best_locality = Locality::REJECT;
     double init_obj = GetObj(var_info_->cur_vars);
@@ -877,7 +887,7 @@ bool general_solver::LocateRegion()
     return true;
 }
 
-TunePriority general_solver::GetTunePriority(int32_t idx, double rec_obj, double &cur_obj)
+TunePriority GeneralSolver::GetTunePriority(int32_t idx, double rec_obj, double &cur_obj)
 {
     cur_obj = GetObj(var_info_->cur_vars);
     int32_t last_update = var_info_->rec_vars[idx] - var_info_->history_vars[idx];
@@ -900,7 +910,7 @@ TunePriority general_solver::GetTunePriority(int32_t idx, double rec_obj, double
     return solver_config_.simple_ver ? TunePriority::REFUSE : TunePriority::OTHER;
 }
 
-bool general_solver::SearchLoc(const UpdateInfo *update_info, uint32_t &step, double &cur_obj, TunePriority &cur_priority)
+bool GeneralSolver::SearchLoc(const UpdateInfo *update_info, uint32_t &step, double &cur_obj, TunePriority &cur_priority)
 {
     TunePriority rec_priority;
     int32_t idx = update_info->idx;
@@ -922,7 +932,7 @@ bool general_solver::SearchLoc(const UpdateInfo *update_info, uint32_t &step, do
     return rec_priority == cur_priority;
 }
 
-bool general_solver::GetHarmlessLoc(const UpdateInfo *update_info, uint32_t &step, double &cur_obj)
+bool GeneralSolver::GetHarmlessLoc(const UpdateInfo *update_info, uint32_t &step, double &cur_obj)
 {
     double rec_obj;
     int32_t update_value;
@@ -947,7 +957,7 @@ bool general_solver::GetHarmlessLoc(const UpdateInfo *update_info, uint32_t &ste
     return true;
 }
 
-bool general_solver::GetDilatedLoc(const UpdateInfo *update_info, uint32_t &step)
+bool GeneralSolver::GetDilatedLoc(const UpdateInfo *update_info, uint32_t &step)
 {
     int32_t idx = update_info->idx;
     uint32_t update_value;
@@ -975,7 +985,7 @@ bool general_solver::GetDilatedLoc(const UpdateInfo *update_info, uint32_t &step
     return true;
 }
 
-void general_solver::UpdateMomentum(int32_t idx, double update_value, TunePriority cur_priority, TunePriority &best_priority)
+void GeneralSolver::UpdateMomentum(int32_t idx, double update_value, TunePriority cur_priority, TunePriority &best_priority)
 {
     if (!SearchVars(var_info_->cur_vars))
     {
@@ -996,7 +1006,7 @@ void general_solver::UpdateMomentum(int32_t idx, double update_value, TunePriori
     }
 }
 
-bool general_solver::TuneLoc(const UpdateInfo *update_info, double cur_obj, uint32_t &step, TunePriority &cur_priority, TunePriority &best_priority)
+bool GeneralSolver::TuneLoc(const UpdateInfo *update_info, double cur_obj, uint32_t &step, TunePriority &cur_priority, TunePriority &best_priority)
 {
     if (cur_priority <= best_priority)
     {
@@ -1029,7 +1039,7 @@ bool general_solver::TuneLoc(const UpdateInfo *update_info, double cur_obj, uint
     return false;
 }
 
-bool general_solver::TryTune(int32_t idx, UpdateDirection update_direction, double init_obj, double init_cons, TunePriority &best_priority)
+bool GeneralSolver::TryTune(int32_t idx, UpdateDirection update_direction, double init_obj, double init_cons, TunePriority &best_priority)
 {
     uint32_t step = 0;
     uint32_t pos_thres = var_info_->upper_bound[idx] - var_info_->cur_vars[idx];
@@ -1053,7 +1063,7 @@ bool general_solver::TryTune(int32_t idx, UpdateDirection update_direction, doub
     return cur_priority >= TunePriority::NORMAL;
 }
 
-bool general_solver::FineTune()
+bool GeneralSolver::FineTune()
 {
     double init_obj = GetObj(var_info_->cur_vars);
     double init_cons = GetBuffCost(var_info_->cur_vars);
@@ -1074,7 +1084,7 @@ bool general_solver::FineTune()
     return true;
 }
 
-bool general_solver::RecordBestVarVal(double obj)
+bool GeneralSolver::RecordBestVarVal(double obj)
 {
     if (is_feasible_)
     {
@@ -1085,9 +1095,9 @@ bool general_solver::RecordBestVarVal(double obj)
     return false;
 }
 
-bool general_solver::Run(int32_t &solution_num, uint32_t *solutions)
+bool GeneralSolver::Run(int32_t &solution_num, uint32_t *solutions)
 {
-    int32_t iter = 1;
+    uint32_t iter = 1;
     has_feasible_ = false;
     while (iter <= solver_config_.iterations)
     {
@@ -1121,7 +1131,7 @@ bool general_solver::Run(int32_t &solution_num, uint32_t *solutions)
     return solution_num > 0;
 }
 
-int32_t general_solver::GetVarNum() const
+int32_t GeneralSolver::GetVarNum() const
 {
     return var_info_->var_num;
 }

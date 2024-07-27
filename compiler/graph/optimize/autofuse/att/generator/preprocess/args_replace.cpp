@@ -38,9 +38,9 @@ inline bool IsPowerOfTwo(int32_t n)
 }
 
 // 调用此函数需要事先保证调用的expr类型为mod
-std::array<Expr, g_size_two> GetModArgs(const Expr& mod_expr)
+std::array<Expr, kSizeTwo> GetModArgs(const Expr& mod_expr)
 {
-  std::array<Expr, g_size_two> num_base;
+  std::array<Expr, kSizeTwo> num_base;
   auto args = mod_expr->GetNonNegArgs();
   if (args.front().empty() || args.front().empty()) {
     return num_base;
@@ -82,7 +82,7 @@ bool ArgsReplacer::DoReplace(const std::map<std::string, std::vector<Expr>>& eq_
 Expr ArgsReplacer::ReplaceCommonExpr(const Expr& e, uint32_t align,
                                      ExprExprMap& new_expr_ori_expr_map)
 {
-  if (align <= g_min_dim_length) {
+  if (align <= kMinDimLength) {
     new_expr_ori_expr_map.emplace(e, e);
     return e;
   }
@@ -98,7 +98,7 @@ bool ArgsReplacer::IsSupportedEqCons(const Expr& eq_expr)
     return false;
   }
   auto args = eq_expr->GetNonNegArgs();
-  if (args.back().size() != g_num_one || args.front().size() != g_num_one) {
+  if (args.back().size() != kNumOne || args.front().size() != kNumOne) {
     ATTLOGW("Replacement only supports operation like num/dens.");
     return false;
   }
@@ -149,7 +149,7 @@ bool ArgsReplacer::GetLeafExprs()
           return false;
         }
         uint32_t factor_align = vars_infos_.at(factor).align;
-        if (factor_align <= g_min_dim_length ||
+        if (factor_align <= kMinDimLength ||
             vars_infos_.at(factor).do_search == false) {
           GetSelfReplacedVars(factor);
           continue;
@@ -165,7 +165,7 @@ bool ArgsReplacer::GetLeafExprs()
         }
         // 对于存在变量整除关系的子节点，变量替换规则为align * 2^new_var
         Expr new_variable = Var(factor->Str() + g_pow_base);
-        Expr new_factor_expr = Mul(IntImm(factor_align), Pow(IntImm(g_base_two), new_variable));
+        Expr new_factor_expr = Mul(IntImm(factor_align), Pow(IntImm(kBaseTwo), new_variable));
         new_expr_ori_expr_map_.emplace(new_variable, factor);
         ori_expr_new_expr_map_.emplace(factor, new_factor_expr);
         replaced_expr_queue_.push(factor);
@@ -204,7 +204,7 @@ void ArgsReplacer::GetFactorReplacedVars(const Expr& expr)
       new_expr = Mul(new_align_expr, new_variable);
     } else {
       new_variable = Var(expr->Str() + g_pow_base);
-      new_expr = Mul(new_align_expr, Pow(IntImm(g_base_two), new_variable));
+      new_expr = Mul(new_align_expr, Pow(IntImm(kBaseTwo), new_variable));
     }
     new_expr_ori_expr_map_.emplace(new_variable, expr);
     ori_expr_new_expr_map_.emplace(expr, new_expr);

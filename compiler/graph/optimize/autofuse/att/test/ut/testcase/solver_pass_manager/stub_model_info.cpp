@@ -1,4 +1,4 @@
-#include "test_expr/stub_model_info.h"
+#include "solver_pass_manager/stub_model_info.h"
 namespace att {
 ModelInfo CreateModelInfo()
 {

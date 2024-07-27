@@ -124,12 +124,12 @@ public:
     }
 };
 
-void GetSolutionNum(int top_num, int& solution_num)
+void GetSolutionNum(uint32_t top_num, int32_t& solution_num)
 {
     uint32_t a = 10;
 
-    int32_t search_length = 1;
-    int32_t iterations = 3;
+    uint32_t search_length = 1;
+    uint32_t iterations = 3;
     bool get_log = false;
     bool simple_ver = false;
     double momentum_factor = 0.9;

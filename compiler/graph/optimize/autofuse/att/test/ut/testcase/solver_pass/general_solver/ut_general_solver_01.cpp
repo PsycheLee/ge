@@ -81,9 +81,9 @@ public:
     }
     void SetUp() override
     {
-        int32_t top_num = 1;
-        int32_t search_length = 1;
-        int32_t iterations = 500;
+        uint32_t top_num = 1;
+        uint32_t search_length = 1;
+        uint32_t iterations = 500;
         bool simple_ver = false;
         bool get_log = false;
         double momentum_factor = 0.9;

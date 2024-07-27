@@ -213,10 +213,10 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_gen_class_def)
 
     solver -> GenClassDef();
     std::string expect_codes = "";
-    expect_codes += "class Case0GeneralSolver : public GeneralSolver\n";
+    expect_codes += "class GeneralSolverCase0 : public GeneralSolver\n";
     expect_codes += "{\n";
     expect_codes += "    public:\n";
-    expect_codes += "        Case0GeneralSolver(const SolverConfig& config, const TilingData& tilingData) : GeneralSolver(config) {\n";
+    expect_codes += "        GeneralSolverCase0(const SolverConfig& config, const TilingData& tilingData) : GeneralSolver(config) {\n";
     expect_codes += "            a = tilingData.get_a();\n";
     expect_codes += "        }\n\n";
     expect_codes += "        void MapVarVal(uint32_t vars[]) override;\n";

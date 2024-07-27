@@ -1,12 +1,12 @@
 #include <iostream>
 #include "solver.h"
 
-const uint32_t all = -1;
-const uint32_t x = 0;
-const uint32_t leq0 = 0;
-const uint32_t two = 2;
-const uint32_t four = 4;
-const uint32_t ten = 10;
+const int32_t all = -1;
+const int32_t x = 0;
+const int32_t leq0 = 0;
+const int32_t two = 2;
+const int32_t four = 4;
+const int32_t ten = 10;
 
 struct Params
 {
@@ -125,10 +125,10 @@ public:
     }
 };
 
-std::vector<std::vector<uint32_t>> TestSearchLength(uint32_t a, int32_t search_length)
+std::vector<std::vector<uint32_t>> TestSearchLength(uint32_t a, uint32_t search_length)
 {
-    int32_t top_num = 1;
-    int32_t iterations = 500;
+    uint32_t top_num = 1;
+    uint32_t iterations = 500;
     bool simple_ver = true;
     bool get_log = false;
     double momentum_factor = 0.9;

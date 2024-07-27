@@ -1,12 +1,12 @@
 /**
  * Copyright (C) Huawei Technologies Co., Ltd. 2024 All rights reserved.
- * 
+ *
  * Licensed unde the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
- * 
+ *
  * http://www.apache.org/licenses/LICENSE-2.0
- * 
+ *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the license is distributed on an "AS IS" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
@@ -21,34 +21,38 @@
 
 #define private public
 
-namespace att {
-enum class FuncType {
-    OBJ,
-    LEQ,
-    BUFFER,
-};
+namespace att
+{
+    enum class FuncType
+    {
+        OBJ,
+        LEQ,
+        BUFFER,
+    };
 
-class GeneralSolverGen : public SolverGen{
+    class GeneralSolverGen : public SolverGen
+    {
     public:
         GeneralSolverGen(std::string tiling_caseId) : SolverGen(tiling_caseId) {}
         ~GeneralSolverGen() = default;
         std::string GenSolverImpl() override;
         std::string GenSolverInvoke() override;
-        
-        void SetSearchArgs(std::vector<Expr> search_args);
-        void SetConstArgs(std::map<Expr, uint32_t> const_args);
 
-        void SetObj(Expr obj);
-        void SetBufferCons(std::map<HardwareDef, Expr> buffer_cons);
-        void SetCutCons(std::vector<Expr> cut_cons);
-        void SetExprRelation(std::map<Expr, Expr> expr_relation);
-        void SetMaxValue(std::map<Expr, Expr> max_value);
-        void SetInitValue(std::map<Expr, Expr> init_value);
-        void SetInnestDim(std::vector<Expr> innest_dim);
+        void SetSearchArgs(const std::vector<Expr> &search_args);
+        void SetConstArgs(const std::map<Expr, uint32_t> &const_args);
 
-        void SetClassName(std::string class_name);
+        void SetObj(const Expr &obj);
+        void SetBufferCons(const std::map<HardwareDef, Expr> &buffer_cons);
+        void SetCutCons(const std::vector<Expr> &cut_cons);
+        void SetExprRelation(const std::map<Expr, Expr> &expr_relation);
+        void SetMaxValue(const std::map<Expr, Expr> &max_value);
+        void SetInitValue(const std::map<Expr, Expr> &init_value);
+        void SetInnestDim(const std::vector<Expr> &innest_dim);
+
+        void SetClassName(const std::string &class_name);
+
     private:
-        bool GetLeqInfo(int i, std::string& local_valid_func, std::string& update_func);
+        bool GetLeqInfo(int i, std::string &local_valid_func, std::string &update_func);
         std::string GetDoubleVars(std::string indent);
 
         bool GenConstVars();
@@ -76,7 +80,7 @@ class GeneralSolverGen : public SolverGen{
 
         std::string implCodes_ = "";
         std::string invokeCodes_ = "";
-};
+    };
 }
 
 #undef private

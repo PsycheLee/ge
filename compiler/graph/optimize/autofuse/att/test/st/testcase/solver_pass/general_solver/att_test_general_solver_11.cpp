@@ -126,9 +126,9 @@ public:
 
 void GetPref(uint32_t a, double momentum_factor, double& pref)
 {
-    int32_t top_num = 1;
-    int32_t search_length = 1;
-    int32_t iterations = 500;
+    uint32_t top_num = 1;
+    uint32_t search_length = 1;
+    uint32_t iterations = 500;
     bool get_log = false;
     bool simple_ver = false;
     

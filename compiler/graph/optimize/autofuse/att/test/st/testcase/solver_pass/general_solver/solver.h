@@ -110,9 +110,9 @@ struct SolverInput
 
 struct SolverConfig
 {
-    int32_t top_num{5};
-    int32_t search_length{1};
-    int32_t iterations{500};
+    uint32_t top_num{5};
+    uint32_t search_length{1};
+    uint32_t iterations{500};
     bool simple_ver{false};
     bool get_log{true};
     double momentum_factor{0.9};
@@ -288,7 +288,17 @@ inline int32_t SMAX(int32_t a, int32_t b)
     return (a > b) ? a : b;
 }
 
+inline uint32_t SMAX(uint32_t a, uint32_t b)
+{
+    return (a > b) ? a : b;
+}
+
 inline int32_t SMIN(int32_t a, int32_t b)
+{
+    return (a < b) ? a : b;
+}
+
+inline uint32_t SMIN(uint32_t a, uint32_t b)
 {
     return (a < b) ? a : b;
 }

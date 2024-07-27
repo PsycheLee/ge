@@ -17,9 +17,9 @@ class UTExpr : public BaseExpr
   virtual bool Contains(const Expr& e) override { return false; }
   virtual bool Eq(const Expr& e) override { return false; }
   virtual std::vector<Expr> GetArgs() override { std::vector<Expr> res; return res; }
-  virtual std::array<std::vector<Expr>, g_size_two> GetNonNegArgs() override
+  virtual std::array<std::vector<Expr>, kSizeTwo> GetNonNegArgs() override
   {
-    std::array<std::vector<Expr>, g_size_two> res;
+    std::array<std::vector<Expr>, kSizeTwo> res;
     return res;
   }
   virtual bool ContainVar(const Expr& e) override { return false; }

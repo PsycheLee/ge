@@ -14,40 +14,6 @@
  */
 #include "solver.h"
 
-int32_t SMAX(int32_t a, int32_t b)
-{
-    return (a > b) ? a : b;
-}
-
-uint32_t SMIN(int32_t a, int32_t b)
-{
-    return (a < b) ? a : b;
-}
-
-bool IsEqual(double a, double b)
-{
-    const double epsilon = 0.001;
-    double abs = (a > b) ? (a - b) : (b - a);
-    return abs < epsilon;
-}
-
-int32_t GetValue(UpdateDirection update_direction)
-{
-    const int32_t positive = 1;
-    const int32_t none = 0;
-    const int32_t negative = -1;
-    return (update_direction == UpdateDirection::POSITIVE) ? positive : (update_direction == UpdateDirection::NEGATIVE ? negative : none);
-}
-
-uint32_t Bound(uint32_t upper_bound, uint32_t lower_bound, uint32_t val, uint32_t step, UpdateDirection direction)
-{
-    if (direction == UpdateDirection::POSITIVE)
-    {
-        return (step + val > upper_bound) ? upper_bound : (step + val);
-    }
-    return (step > val) ? lower_bound : ((val - step < lower_bound) ? lower_bound : (val - step));
-}
-
 void VarVal::GetVarInfo(double &obj, double &cons) const
 {
     obj = obj_;
@@ -836,7 +802,7 @@ bool GeneralSolver::RecordBestVarVal(double obj)
 
 bool GeneralSolver::Run(int32_t &solution_num, uint32_t *solutions)
 {
-    int32_t iter = 1;
+    uint32_t iter = 1;
     has_feasible_ = false;
     while (iter <= solver_config_.iterations)
     {
@@ -873,10 +839,4 @@ bool GeneralSolver::Run(int32_t &solution_num, uint32_t *solutions)
 int32_t GeneralSolver::GetVarNum() const
 {
     return var_info_->var_num;
-}
-
-int main()
-{
-    ::testing::InitGoogleTest();
-    return RUN_ALL_TESTS();
 }

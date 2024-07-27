@@ -25,21 +25,21 @@
 #include "base/att_const_values.h"
 
 namespace att {
-const std::string g_print_add = " + ";
-const std::string g_print_sub = " - ";
-const std::string g_print_mul = " * ";
-const std::string g_print_div = " / ";
-const std::string g_print_mod = " % ";
-const std::string g_print_pow = "pow";
-const std::string g_print_log = "log";
-const std::string g_print_max = "max";
-const std::string g_print_min = "min";
-const std::string g_print_exp = "exp";
-const std::string g_print_sqrt = "sqrt";
-const std::string g_print_err = "error";
-const std::string g_print_delim = ", ";
-const std::string g_print_bracket_L = "(";
-const std::string g_print_bracket_R = ")";
+const std::string kPrintAdd = " + ";
+const std::string kPrintSub = " - ";
+const std::string kPrintMul = " * ";
+const std::string kPrintDiv = " / ";
+const std::string kPrintMod = " % ";
+const std::string kPrintPow = "pow";
+const std::string kPrintLog = "log";
+const std::string kPrintMax = "max";
+const std::string kPrintMin = "min";
+const std::string kPrintExp = "exp";
+const std::string kPrintSqrt = "sqrt";
+const std::string kPrintErr = "error";
+const std::string kPrintDelim = ", ";
+const std::string kPrintBracket_L = "(";
+const std::string kPrintBracket_R = ")";
 
 
 std::string PrintArgs(const std::vector<Expr>& args, const std::string& delim)
@@ -67,21 +67,21 @@ std::string DefaultAddPrinter(const std::vector<Expr>& args)
   for (const auto& arg : args) {
     if (arg->GetOpType() == OperationType::OP_MUL) {
       if (arg->IsNegative()) {
-        negative_args.push_back(Mul(arg, IntImm(g_minus_one)));
+        negative_args.push_back(Mul(arg, IntImm(kMinusOne)));
         continue;
       }
     }
     positive_args.push_back(arg);
   }
-  std::string res_str = g_print_bracket_L;
+  std::string res_str = kPrintBracket_L;
   if (!positive_args.empty()) {
-    res_str += PrintArgs(positive_args, g_print_add);
+    res_str += PrintArgs(positive_args, kPrintAdd);
   }
   if (!negative_args.empty()) {
-    res_str += g_print_sub;
-    res_str += PrintArgs(negative_args, g_print_sub);
+    res_str += kPrintSub;
+    res_str += PrintArgs(negative_args, kPrintSub);
   }
-  res_str += g_print_bracket_R;
+  res_str += kPrintBracket_R;
   return res_str;
 }
 REGISTER_EXPR_DEFAULT_PRINTER(OP_ADD, DefaultAddPrinter);
@@ -94,23 +94,23 @@ std::string DefaultMulPrinter(const std::vector<Expr>& args)
   for (const auto& arg : args) {
     if (arg->GetOpType() == OperationType::OP_POW) {
       if (arg->IsNegative()) {
-        negative_args.push_back(Div(IntImm(g_const_one), arg));
+        negative_args.push_back(Div(IntImm(kConstOne), arg));
         continue;
       }
     }
     positive_args.push_back(arg);
   }
-  std::string res_str = g_print_bracket_L;
+  std::string res_str = kPrintBracket_L;
   if (!positive_args.empty()) {
-    res_str += PrintArgs(positive_args, g_print_mul);
+    res_str += PrintArgs(positive_args, kPrintMul);
   } else {
-    res_str += std::to_string(g_const_one);
+    res_str += std::to_string(kConstOne);
   }
   if (!negative_args.empty()) {
-    res_str += g_print_div;
-    res_str += g_print_bracket_L + PrintArgs(negative_args, g_print_mul) + g_print_bracket_R;
+    res_str += kPrintDiv;
+    res_str += kPrintBracket_L + PrintArgs(negative_args, kPrintMul) + kPrintBracket_R;
   }
-  res_str += g_print_bracket_R;
+  res_str += kPrintBracket_R;
   return res_str;
 }
 REGISTER_EXPR_DEFAULT_PRINTER(OP_MUL, DefaultMulPrinter);
@@ -118,15 +118,15 @@ REGISTER_EXPR_DEFAULT_PRINTER(OP_MUL, DefaultMulPrinter);
 std::string DefaultMaxPrinter(const std::vector<Expr>& args)
 {
   std::string res_str;
-  if (args.size() >= g_size_two) {
-    res_str = g_print_max + g_print_bracket_L
-              + args[0]->Str() + g_print_delim + args[1]->Str()
-              + g_print_bracket_R;
+  if (args.size() >= kSizeTwo) {
+    res_str = kPrintMax + kPrintBracket_L
+              + args[0]->Str() + kPrintDelim + args[1]->Str()
+              + kPrintBracket_R;
   }
-  for (size_t i = g_size_two; i < args.size(); ++i) {
-    res_str = g_print_max + g_print_bracket_L
-              + res_str + g_print_delim + args[i]->Str()
-              + g_print_bracket_R;
+  for (size_t i = kSizeTwo; i < args.size(); ++i) {
+    res_str = kPrintMax + kPrintBracket_L
+              + res_str + kPrintDelim + args[i]->Str()
+              + kPrintBracket_R;
   }
   return res_str;
 }
@@ -135,15 +135,15 @@ REGISTER_EXPR_DEFAULT_PRINTER(OP_MAX, DefaultMaxPrinter);
 std::string DefaultMinPrinter(const std::vector<Expr>& args)
 {
   std::string res_str;
-  if (args.size() >= g_size_two) {
-    res_str = g_print_min + g_print_bracket_L
-              + args[0]->Str() + g_print_delim + args[1]->Str()
-              + g_print_bracket_R;
+  if (args.size() >= kSizeTwo) {
+    res_str = kPrintMin + kPrintBracket_L
+              + args[0]->Str() + kPrintDelim + args[1]->Str()
+              + kPrintBracket_R;
   }
-  for (size_t i = g_size_two; i < args.size(); ++i) {
-    res_str = g_print_min + g_print_bracket_L
-              + res_str + g_print_delim + args[i]->Str()
-              + g_print_bracket_R;
+  for (size_t i = kSizeTwo; i < args.size(); ++i) {
+    res_str = kPrintMin + kPrintBracket_L
+              + res_str + kPrintDelim + args[i]->Str()
+              + kPrintBracket_R;
   }
   return res_str;
 }
@@ -153,15 +153,15 @@ std::string DefaultPowPrinter(const std::vector<Expr>& args)
 {
   const size_t base_idx = 0;
   const size_t exp_idx = 1;
-  return g_print_pow + g_print_bracket_L
-         + args[base_idx]->Str() + g_print_delim + args[exp_idx]->Str()
-         + g_print_bracket_R;
+  return kPrintPow + kPrintBracket_L
+         + args[base_idx]->Str() + kPrintDelim + args[exp_idx]->Str()
+         + kPrintBracket_R;
 }
 REGISTER_EXPR_DEFAULT_PRINTER(OP_POW, DefaultPowPrinter);
 
 std::string DefaultLogPrinter(const std::vector<Expr>& args)
 {
-  return g_print_log + g_print_bracket_L + PrintArgs(args, g_print_delim) + g_print_bracket_R;
+  return kPrintLog + kPrintBracket_L + PrintArgs(args, kPrintDelim) + kPrintBracket_R;
 }
 REGISTER_EXPR_DEFAULT_PRINTER(OP_LOG, DefaultLogPrinter);
 

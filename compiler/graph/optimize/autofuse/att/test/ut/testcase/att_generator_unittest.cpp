@@ -26,8 +26,6 @@
 #include <symengine/mul.h>
 #include <symengine/integer.h>
 
-#include "nlohmann/json.hpp"
-
 namespace att {
 class GeneratorUT : public testing::Test {};
 

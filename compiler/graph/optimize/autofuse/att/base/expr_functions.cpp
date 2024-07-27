@@ -204,7 +204,7 @@ Expr IntImm(const uint32_t value)
 
 Expr Var(const std::string& value, bool positive, bool isInteger)
 {
-  if (value == g_null_str) {
+  if (value == kNullStr) {
     ATTLOGW("Create null variable");
     return nullptr;
   }

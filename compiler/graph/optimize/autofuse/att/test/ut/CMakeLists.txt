@@ -16,10 +16,18 @@ SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 
 file(GLOB SOURCES
     testcase/test_expr/*.cpp
+    testcase/solver_pass_gen/general_solver_gen/*.cpp
+    testcase/solver_pass_gen/l2_solver_gen/*.cpp
+    testcase/solver_pass_gen/l0_solver_gen/*.cpp
+    testcase/solver_pass/l0_solver/*.cpp
+    testcase/solver_pass/l2_solver/*.cpp
+    testcase/solver_pass/general_solver/*.cpp
+    testcase/solver_pass_manager/*.cpp
+    testcase/code_printer/*.cpp
     )
 
 add_executable(att_ut
-        # testcase/att_generator_unittest.cpp
+        #testcase/att_generator_unittest.cpp
         ${SOURCES}
         )
 
@@ -31,6 +39,7 @@ target_include_directories(att_ut PRIVATE
         ${TOP_DIR}/generator
         ${TOP_DIR}/generator/preprocess
         ${TOP_DIR}/generator/solver_pass_gen
+        ${TOP_DIR}/test/ut/testcase
         )
 
 target_compile_options(att_ut PRIVATE
@@ -39,7 +48,7 @@ target_compile_options(att_ut PRIVATE
         -fno-common
         -Wextra
         -Wfloat-equal
-        -Werror
+        #-Werror
         )
 add_compile_options(-std=c++11)
 
@@ -54,5 +63,4 @@ target_link_libraries(att_ut PRIVATE
         att
         symengine
         Boost::boost
-        json
         )

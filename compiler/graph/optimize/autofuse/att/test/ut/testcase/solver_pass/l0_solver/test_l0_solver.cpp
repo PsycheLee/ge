@@ -1,7 +1,11 @@
 #include "gtest/gtest.h"
 #include "gmock/gmock.h"
 #include "base/base_expr.h"
-#include "generator/solver_pass/src/l0_solver.cpp"
+#ifdef RUN_TEST
+#define private public
+#define protected public
+#include "solver_pass/src/l0_solver.cpp"
+#endif
 #include <symengine/functions.h>
 #include <symengine/simplify.h>
 #include <symengine/integer.h>

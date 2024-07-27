@@ -21,64 +21,65 @@
 #include "base/base_types.h"
 #include "util/base_types_printer.h"
 #include "generator/solver_pass_gen/solver_gen.h"
+namespace att
+{
+  enum class FuncType
+  {
+    OBJ,
+    LEQ,
+    BUFFER,
+  };
 
-namespace att {
-enum class FuncType {
-  OBJ,
-  LEQ,
-  BUFFER,
-};
+  class GeneralSolverGen : public SolverGen
+  {
+  public:
+    explicit GeneralSolverGen(std::string tiling_caseId) : SolverGen(tiling_caseId) {}
+    ~GeneralSolverGen() = default;
+    std::string GenSolverImpl() override;
+    std::string GenSolverInvoke() override;
 
-class GeneralSolverGen : public SolverGen {
-public:
-  explicit GeneralSolverGen(std::string tiling_caseId) : SolverGen(tiling_caseId) {}
-  ~GeneralSolverGen() = default;
-   std::string GenSolverImpl() override;
-  std::string GenSolverInvoke() override;
+    void SetSearchArgs(const std::vector<Expr> &search_args);
+    void SetConstArgs(const std::map<Expr, uint32_t> &const_args);
 
-  void SetSearchArgs(std::vector<Expr> search_args);
-  void SetConstArgs(std::map<Expr, uint32_t> const_args);
+    void SetObj(const Expr &obj);
+    void SetBufferCons(const std::map<HardwareDef, Expr> &buffer_cons);
+    void SetCutCons(const std::vector<Expr> &cut_cons);
+    void SetExprRelation(const std::map<Expr, Expr> &expr_relation);
+    void SetMaxValue(const std::map<Expr, Expr> &max_value);
+    void SetInitValue(const std::map<Expr, Expr> &init_value);
+    void SetInnestDim(const std::vector<Expr> &innest_dim);
 
-  void SetObj(Expr obj);
-  void SetBufferCons(std::map<HardwareDef, Expr> buffer_cons);
-  void SetCutCons(std::vector<Expr> cut_cons);
-  void SetExprRelation(std::map<Expr, Expr> expr_relation);
-  void SetMaxValue(std::map<Expr, Expr> max_value);
-  void SetInitValue(std::map<Expr, Expr> init_value);
-  void SetInnestDim(std::vector<Expr> innest_dim);
+    void SetClassName(const std::string &class_name);
 
-  void SetClassName(std::string class_name);
+  private:
+    bool GetLeqInfo(int i, std::string &local_valid_func, std::string &update_func);
+    std::string GetDoubleVars(std::string indent);
 
-private:
-  bool GetLeqInfo(int i, std::string &local_valid_func,
-                  std::string &update_func);
-  std::string GetDoubleVars(std::string indent);
+    bool GenConstVars();
+    bool GenClassDef();
+    bool GenGetFunc(FuncType func_type);
+    bool GenLeqInfo();
+    bool GenMapVarVal();
+    bool GenGetResult();
 
-  bool GenConstVars();
-  bool GenClassDef();
-  bool GenGetFunc(FuncType func_type);
-  bool GenLeqInfo();
-  bool GenMapVarVal();
-  bool GenGetResult();
+    bool CreateInput();
+    bool CreateConfig();
+    bool RunSolver();
 
-  bool CreateInput();
-  bool CreateConfig();
-  bool RunSolver();
+    std::vector<Expr> search_args_;
+    std::vector<Expr> const_args_;
+    std::vector<bool> innest_dim_;
+    std::map<Expr, Expr> expr_relation_;
+    std::map<Expr, Expr> max_value_;
+    std::map<Expr, Expr> init_value_;
 
-  std::vector<Expr> search_args_;
-  std::vector<Expr> const_args_;
-  std::vector<bool> innest_dim_;
-  std::map<Expr, Expr> expr_relation_;
-  std::map<Expr, Expr> max_value_;
-  std::map<Expr, Expr> init_value_;
+    Expr obj_{IntImm(0)};
+    Expr buffer_cost_{IntImm(0)};
+    Expr leq_cost_{IntImm(0)};
+    std::vector<Expr> leqs_;
 
-  Expr obj_{IntImm(0)};
-  Expr buffer_cost_{IntImm(0)};
-  Expr leq_cost_{IntImm(0)};
-  std::vector<Expr> leqs_;
-
-  std::string implCodes_ = "";
-  std::string invokeCodes_ = "";
-};
+    std::string implCodes_ = "";
+    std::string invokeCodes_ = "";
+  };
 } // namespace att
 #endif

@@ -4,7 +4,7 @@
 #include "base/model_info.h"
 #include "generator/preprocess/args_manager.h"
 #include "test_expr/test_stub.h"
-#include "test_expr/stub_model_info.h"
+#include "stub/stub_model_info.h"
 
 using namespace att;
 

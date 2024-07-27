@@ -1,10 +1,6 @@
 #include <cstdlib>
 #include <iostream>
 #include <memory.h>
-#ifdef GTEST
-#define private public
-#define protected public
-#endif
 #ifdef DEBUG
 #define L0_LOG(log)                                                            \
   do {                                                                         \
@@ -65,8 +61,8 @@ private:
   bool CheckOutput();
   void UpdateAlign();
   uint32_t GetBestAlign(uint32_t &i);
-  void IterativeRun(uint32_t &loop_num, uint32_t *best_var_value);
-  int32_t MaxCoreNum(const L0Var *l0_vars, uint32_t &core_num);
+  void IterativeRun(uint32_t loop_num, uint32_t *best_var_value);
+  int32_t MaxCoreNum(const L0Var *l0_vars, const uint32_t &core_num);
   uint32_t GetMacUse() const;
   L0Var *sortedvars_{nullptr};
   int32_t max_corenum_{-1};
@@ -88,7 +84,7 @@ uint32_t L0TileSolver::GetBestAlign(uint32_t &i) {
   return std::max(1u, ori_align >> 1);
 }
 
-int32_t L0TileSolver::MaxCoreNum(const L0Var *l0_vars, uint32_t core_num) {
+int32_t L0TileSolver::MaxCoreNum(const L0Var *l0_vars, const uint32_t &core_num) {
   uint32_t total_block_size = 1u;
   for (uint32_t i = 0; i < input_.size; i++) {
     auto var = l0_vars[i];
@@ -112,7 +108,7 @@ uint32_t L0TileSolver::GetMacUse() const {
   return usage;
 }
 
-void L0TileSolver::IterativeRun(uint32_t &loop_num, uint32_t *best_var_value) {
+void L0TileSolver::IterativeRun(uint32_t loop_num, uint32_t *best_var_value) {
   for (uint32_t i = 0; i < candidate_size; i++) {
     uint32_t candi_value = candidate_value[i];
     auto &l0_tile = sortedvars_[loop_num];

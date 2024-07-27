@@ -27,7 +27,7 @@
 #include "base/att_const_values.h"
 #include "common_utils/log.h"
 namespace att {
-const std::string g_null_expr = "null";
+const std::string kNullExpr = "null";
 
 SymExpr GetExpr(const SymEngine::RCP<const SymEngine::Basic>& expr)
 {
@@ -46,7 +46,7 @@ bool AttExpr::Contains(const Expr& e)
 }
 
 inline std::vector<Expr> GetTotalExprs(
-  const std::array<std::vector<Expr>, g_size_two>& args)
+  const std::array<std::vector<Expr>, kSizeTwo>& args)
 {
   std::vector<Expr> total_exprs;
   for (auto& arg : args[0]) {
@@ -169,7 +169,7 @@ Expr AttExpr::Simplify()
 std::string AttExpr::Str()
 {
   if (expr_.is_null()) {
-    return g_null_expr;
+    return kNullExpr;
   }
   if (GetExprType() == ExprType::EXPR_OPERATION) {
     if (GetOpType() == OperationType::OP_NONE) {
@@ -216,9 +216,9 @@ bool AttExpr::IsNegative()
   return false;
 }
 
-std::array<std::vector<Expr>, g_size_two> AttExpr::GetNonNegArgs()
+std::array<std::vector<Expr>, kSizeTwo> AttExpr::GetNonNegArgs()
 {
-  std::array<std::vector<Expr>, g_size_two> args;
+  std::array<std::vector<Expr>, kSizeTwo> args;
   auto& positive_args = args.front();
   auto& neg_args = args.back();
   auto total_args = GetArgs();
@@ -302,10 +302,10 @@ std::string PrintAttPowExpr(const std::vector<Expr>& base_args)
   if (args[base_idx]->expr_->__eq__(*(SymEngine::E))) {
     return "exp(" + args[exp_idx]->Str() + ")";
   }
-  if (args[exp_idx]->expr_->__eq__(*SymEngine::rational(g_num_one, g_num_two))) {
+  if (args[exp_idx]->expr_->__eq__(*SymEngine::rational(kNumOne, kNumTwo))) {
     return "sqrt(" + args[base_idx]->Str() + ")";
   }
-  if (args[exp_idx]->expr_->__eq__(*SymEngine::integer(g_num_one))) {
+  if (args[exp_idx]->expr_->__eq__(*SymEngine::integer(kNumOne))) {
     return "(" + args[base_idx]->Str() + ")";
   }
   if (SymEngine::is_a<SymEngine::Integer>(*(args[exp_idx]->expr_))) {

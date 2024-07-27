@@ -16,15 +16,12 @@
 #ifndef ATT_L2_SOLVER_H_
 #define ATT_L2_SOLVER_H_
 #include <string>
+#include <sstream>
 
 namespace att {
 static std::string GetL2Solver() {
   std::stringstream ss;
   ss << "#include <iostream>\n";
-  ss << "#ifdef GTEST\n";
-  ss << "#define private public\n";
-  ss << "#define protected public\n";
-  ss << "#endif\n";
   ss << "#ifdef DEBUG\n";
   ss << "#define L2_LOG(log)                                            "
                "                \\n";

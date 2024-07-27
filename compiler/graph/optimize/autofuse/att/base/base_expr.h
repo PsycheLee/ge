@@ -25,7 +25,7 @@
 #include <array>
 
 namespace att{
-const uint32_t g_size_two = 2;
+const uint32_t kSizeTwo = 2;
 enum ExprType : size_t {
   EXPR_CONSTANT = 0,
   EXPR_VARIABLE,
@@ -92,7 +92,7 @@ class BaseExpr {
    * @brief 获取当前Expr的参数中的参数，区分正负参数
    * @return array, 第一项为系数为正的参数，第二项为系数为负的参数
    */
-  virtual std::array<std::vector<std::shared_ptr<BaseExpr>>, g_size_two> GetNonNegArgs() = 0;
+  virtual std::array<std::vector<std::shared_ptr<BaseExpr>>, kSizeTwo> GetNonNegArgs() = 0;
   /**
    * @brief 判断当前表达式的系数是否为负数。例如 -1 * x, -1 * (x+y), pow(x, -1), pow(log(x), -1/2)
    *        只支持pow和mul两种表达式的判断。其他表达式返回false；

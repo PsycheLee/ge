@@ -1,10 +1,10 @@
-#include "base/base_expr.h"
-#include "generator/solver_pass/src/l2_solver.cpp"
 #include "gtest/gtest.h"
-#include <symengine/functions.h>
-#include <symengine/integer.h>
-#include <symengine/real_double.h>
-#include <symengine/simplify.h>
+#include "base/base_expr.h"
+#ifdef RUN_TEST
+#define private public
+#define protected public
+#include "solver_pass/src/l2_solver.cpp"
+#endif
 using namespace att;
 
 class MockUtL2TileSolver : public L2TileSolver {
@@ -18,7 +18,7 @@ public:
     uint32_t l2Use = tilel2m * k * 2 + k * tilel2n * 2 + tilel2m * tilel2n * 2;
     return l2Use;
   }
-  bool IsClash(uint32_t idx) override {
+  bool IsClash(uint32_t &idx) override {
     if (blocknum_per_tile_[idx] % (used_corenum_ / 2) == 0) {
       return true;
     }

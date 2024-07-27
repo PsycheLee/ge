@@ -18,7 +18,7 @@ public:
     uint32_t l2Use = tilel2m * k * 2 + k * tilel2n * 2 + tilel2m * tilel2n * 2;
     return l2Use;
   }
-  bool IsClash(uint32_t idx) override {
+  bool IsClash(uint32_t &idx) override {
     if (blocknum_per_tile_[idx] % (used_corenum_ / 2) == 0) {
       return true;
     }

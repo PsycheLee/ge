@@ -125,10 +125,10 @@ public:
     }
 };
 
-std::vector<std::vector<uint32_t>> TestTopNum(uint32_t a, int32_t top_num)
+std::vector<std::vector<uint32_t>> TestTopNum(uint32_t a, uint32_t top_num)
 {
-    int32_t search_length = 1;
-    int32_t iterations = 500;
+    uint32_t search_length = 1;
+    uint32_t iterations = 500;
     bool simple_ver = false;
     bool get_log = false;
     double momentum_factor = 0.9;

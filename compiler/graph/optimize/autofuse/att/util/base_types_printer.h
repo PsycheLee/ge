@@ -32,9 +32,6 @@ class BaseTypeUtils {
  public:
   static std::string DumpHardware(const HardwareDef hardware)
   {
-    if (g_hardware_name_map.find(hardware) == g_hardware_name_map.end()) {
-      return g_hardware_name_map.at(HardwareDef::HARDWAREERR);
-    }
     return g_hardware_name_map.at(hardware);
   }
 }; 

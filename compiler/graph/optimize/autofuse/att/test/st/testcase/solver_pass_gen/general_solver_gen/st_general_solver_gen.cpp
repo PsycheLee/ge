@@ -25,7 +25,6 @@ public:
 
         std::map<Expr, Expr> expr_relation;
         expr_relation[x0] = x0;
-        expr_relation[x1] = x1;
         solver_ -> SetExprRelation(expr_relation);
 
         std::map<Expr, uint32_t> const_args;
@@ -56,14 +55,13 @@ public:
 
 TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl)
 {
-    solver_ -> implCodes_ = "";
-    solver_ -> GenSolverImpl();
+    std::string codes = solver_ -> GenSolverImpl();
     std::string expect_codes = "";
 
-    expect_codes += "class Case0GeneralSolver : public GeneralSolver\n";
+    expect_codes += "class GeneralSolverCase0 : public GeneralSolver\n";
     expect_codes += "{\n";
     expect_codes += "    public:\n";
-    expect_codes += "        Case0GeneralSolver(const SolverConfig& config, const TilingData& tilingData) : GeneralSolver(config) {\n";
+    expect_codes += "        GeneralSolverCase0(const SolverConfig& config, const TilingData& tilingData) : GeneralSolver(config) {\n";
     expect_codes += "            a = tilingData.get_a();\n";
     expect_codes += "            GM = tilingData.get_GM();\n";
     expect_codes += "        }\n\n";
@@ -81,25 +79,28 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl)
     expect_codes += "        uint32_t GM;\n";
     expect_codes += "};\n";
 
-    expect_codes += "double Case0GeneralSolver::GetObj(uint32_t vars[])\n";
+    expect_codes += "double GeneralSolverCase0::GetObj(uint32_t vars[])\n";
     expect_codes += "{\n";
-    expect_codes += solver_ -> GetDoubleVars("    ");
+    expect_codes += "    double x0 = static_cast<double>(vars[x0_idx]);\n";
+    expect_codes += "    double x1 = static_cast<double>(vars[x1_idx]);\n";
     expect_codes += "    return (x0 + x1);\n";
     expect_codes += "}\n";
 
-    expect_codes += "double Case0GeneralSolver::GetBuffCost(uint32_t vars[])\n";
+    expect_codes += "double GeneralSolverCase0::GetBuffCost(uint32_t vars[])\n";
     expect_codes += "{\n";
-    expect_codes += solver_ -> GetDoubleVars("    ");
+    expect_codes += "    double x0 = static_cast<double>(vars[x0_idx]);\n";
+    expect_codes += "    double x1 = static_cast<double>(vars[x1_idx]);\n";
     expect_codes += "    return (min(0, (x0 + x1 - GM)) * min(0, (x0 + x1 - GM)));\n";
     expect_codes += "}\n";
 
-    expect_codes += "double Case0GeneralSolver::GetLeqCost(uint32_t vars[])\n";
+    expect_codes += "double GeneralSolverCase0::GetLeqCost(uint32_t vars[])\n";
     expect_codes += "{\n";
-    expect_codes += solver_ -> GetDoubleVars("    ");
+    expect_codes += "    double x0 = static_cast<double>(vars[x0_idx]);\n";
+    expect_codes += "    double x1 = static_cast<double>(vars[x1_idx]);\n";
     expect_codes += "    return ((max(0, (x0 + x1 - GM)) * max(0, (x0 + x1 - GM))) + (max(0, (x0 + x1 - a)) * max(0, (x0 + x1 - a))));\n";
     expect_codes += "}\n";
 
-    expect_codes += "bool Case0GeneralSolver::CheckLocalValid(double leqs[], int32_t idx)\n";
+    expect_codes += "bool GeneralSolverCase0::CheckLocalValid(double leqs[], int32_t idx)\n";
     expect_codes += "{\n";
     expect_codes += "    if (idx == 0) {\n";
     expect_codes += "        return leqs[0] <= 0 && leqs[1] <= 0;\n";
@@ -109,9 +110,10 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl)
     expect_codes += "}\n";
     expect_codes += "\n";
 
-    expect_codes += "void Case0GeneralSolver::UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[])\n";
+    expect_codes += "void GeneralSolverCase0::UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[])\n";
     expect_codes += "{\n";
-    expect_codes += solver_ -> GetDoubleVars("    ");
+    expect_codes += "    double x0 = static_cast<double>(vars[x0_idx]);\n";
+    expect_codes += "    double x1 = static_cast<double>(vars[x1_idx]);\n";
     expect_codes += "    if (idx == 0) {\n";
     expect_codes += "        leqs[0] = (x0 + x1 - GM);\n";
     expect_codes += "        leqs[1] = (x0 + x1 - a);\n";
@@ -125,15 +127,15 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl)
     expect_codes += "}\n";
     expect_codes += "\n";
 
-    expect_codes += "void Case0GeneralSolver::MapVarVal(uint32_t vars[])\n";
+    expect_codes += "void GeneralSolverCase0::MapVarVal(uint32_t vars[])\n";
     expect_codes += "{\n";
-    expect_codes += solver_ -> GetDoubleVars("    ");
+    expect_codes += "    double x0 = static_cast<double>(vars[x0_idx]);\n";
+    expect_codes += "    double x1 = static_cast<double>(vars[x1_idx]);\n";
     expect_codes += "    std::cout << \"x0 = \" << x0 << std::endl;\n";
-    expect_codes += "    std::cout << \"x1 = \" << x1 << std::endl;\n";
     expect_codes += "}\n";
     expect_codes += "\n";
 
-    expect_codes += "void Case0GeneralSolver::GetResult(int32_t solution_num, uint32_t* solution)\n{\n";
+    expect_codes += "void GeneralSolverCase0::GetResult(int32_t solution_num, uint32_t* solution)\n{\n";
     expect_codes += "    std::cout << \"solution num = \" << solution_num << std::endl;\n";
     expect_codes += "    for (int32_t i = 0; i < solution_num; i++) {\n";
     expect_codes += "        std::cout << \"Top\" << (i + 1) << \":\" << std::endl;\n";
@@ -142,13 +144,12 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl)
     expect_codes += "    }\n";
     expect_codes += "}\n\n";
 
-    EXPECT_EQ(solver_ -> implCodes_, expect_codes);
+    EXPECT_EQ(codes, expect_codes);
 }
 
 TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_invoke)
 {
-    solver_ -> invokeCodes_ = "";
-    solver_ -> GenSolverInvoke();
+    std::string codes = solver_ -> GenSolverInvoke();
     std::string expect_codes = "";
 
     expect_codes += "bool GenGeneralSolver(TilingData& tilingData)\n";
@@ -174,7 +175,7 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_invoke)
     expect_codes += "    uint32_t* solution = new uint32_t[num_var * top_num];\n";
     expect_codes += "    SolverInput input = {num_var, num_leq, upper_bound, init_vars, update_last};\n\n";
 
-    expect_codes += "    Case0GeneralSolver* solver = new Case0GeneralSolver(cfg, tilingData);\n";
+    expect_codes += "    GeneralSolverCase0* solver = new GeneralSolverCase0(cfg, tilingData);\n";
     expect_codes += "    if (solver -> Init(input)) {\n";
     expect_codes += "        if (solver -> Run(solution_num, solution)) {\n";
     expect_codes += "            solver -> GetResult(solution_num, solution);\n";
@@ -188,5 +189,5 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_invoke)
     expect_codes += "}\n";
     expect_codes += "\n";
 
-    EXPECT_EQ(solver_ -> invokeCodes_, expect_codes);
+    EXPECT_EQ(codes, expect_codes);
 }

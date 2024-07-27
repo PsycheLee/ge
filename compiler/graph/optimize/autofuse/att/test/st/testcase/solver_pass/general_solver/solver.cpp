@@ -802,7 +802,7 @@ bool GeneralSolver::RecordBestVarVal(double obj)
 
 bool GeneralSolver::Run(int32_t &solution_num, uint32_t *solutions)
 {
-    int32_t iter = 1;
+    uint32_t iter = 1;
     has_feasible_ = false;
     while (iter <= solver_config_.iterations)
     {
@@ -839,10 +839,4 @@ bool GeneralSolver::Run(int32_t &solution_num, uint32_t *solutions)
 int32_t GeneralSolver::GetVarNum() const
 {
     return var_info_->var_num;
-}
-
-int main()
-{
-    ::testing::InitGoogleTest();
-    return RUN_ALL_TESTS();
 }
