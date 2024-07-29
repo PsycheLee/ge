@@ -331,7 +331,7 @@ void RtFFTSKernelLaunchArgs::SetDynOutAddr(size_t out_index, size_t &arg_index, 
   }
   auto dyn_host_ptr = GetArgsPointer<void>(kDyOutputsHostAddr);
   SetDynShape(shape, static_cast<uint8_t*>(dyn_host_ptr), dyn_desc, shape_offset_);
-  auto tmp_addr = static_cast<void *>(GetArgsPointer<uint8_t>(kDyInputsHostAddr) + dyn_desc.group_offset);
+  auto tmp_addr = static_cast<void *>(GetArgsPointer<uint8_t>(kDyOutputsHostAddr) + dyn_desc.group_offset);
   auto io_addr_ptr = &(static_cast<uintptr_t*>(tmp_addr)[dyn_desc.ptr_offset / sizeof(TensorAddress)]);
   io_addr_ptr[dyn_desc.io_group_id] = data_base;
   return;

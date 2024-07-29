@@ -126,7 +126,9 @@ bg::ValueHolderPtr CopyAtomicKernelTilingdata(const FFTSLowerInput &lower_input,
   std::vector<bg::ValueHolderPtr> inputs;
   auto &tiling_data = atomic_tiling_info->GetAllTilingData();
   inputs.emplace_back(lower_input.args_para);
-  inputs.emplace_back(bg::ValueHolder::CreateConst(tiling_data.str().c_str(), tiling_data.str().size() + 1, true));
+  size_t size = tiling_data.str().size();
+  inputs.emplace_back(bg::ValueHolder::CreateConst(tiling_data.str().c_str(), size + 1, true));
+  inputs.emplace_back(bg::ValueHolder::CreateConst(&size, sizeof(size)));
   return bg::ValueHolder::CreateVoid<bg::ValueHolder>("CopyAtomicTilingdata", inputs);
 }
 

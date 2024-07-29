@@ -473,20 +473,18 @@ ge::graphStatus CopyTilingdata(KernelContext *context) {
   GELOGD("Copy tilingdata begin");
   auto args_para = context->GetInputPointer<NodeMemPara>(0);
   auto data_str = context->GetInputStrPointer(1);
+  auto data_size = context->GetInputValue<size_t>(2);
   FE_ASSERT_NOTNULL(data_str);
   FE_ASSERT_NOTNULL(args_para);
   FE_ASSERT_NOTNULL(args_para->host_addr);
   auto rt_args = reinterpret_cast<RtFFTSKernelLaunchArgs *>(args_para->host_addr);
   auto &tilingData = rt_args->GetTilingData();
   auto des_data_ptr = tilingData.GetData();
-  size_t len = strlen(data_str);
   FE_ASSERT_NOTNULL(des_data_ptr);
-  GELOGD("data_str_len lenth is: %zu.", len);
-  GELOGD("des_data lenth is: %zu.", tilingData.GetCapacity());
-  ret = memcpy_s(des_data_ptr, tilingData.GetCapacity(), data_str, len);
-  GELOGD("memcpy_s ret:%d.", ret);
+  GELOGD("Des cap:%zu with src size:%zu.", tilingData.GetCapacity(), data_size);
+  ret = memcpy_s(des_data_ptr, tilingData.GetCapacity(), data_str, data_size);
   GE_ASSERT_EOK(ret, "Copy tilingdata failed.");
-  tilingData.SetDataSize(len);
+  tilingData.SetDataSize(data_size);
   return ge::GRAPH_SUCCESS;
 }
 REGISTER_KERNEL(CopyTilingdata).RunFunc(CopyTilingdata);
@@ -496,18 +494,16 @@ ge::graphStatus CopyAtomicTilingdata(KernelContext *context) {
   GELOGD("Copy atomic tilingdata begin");
   auto args_para = context->GetInputPointer<NodeMemPara>(0);
   auto data_str = context->GetInputStrPointer(1);
+  auto data_size = context->GetInputValue<size_t>(2);
   FE_ASSERT_NOTNULL(args_para);
   FE_ASSERT_NOTNULL(args_para->host_addr);
   auto rt_args = reinterpret_cast<RtFFTSKernelLaunchArgs *>(args_para->host_addr);
   auto &tilingData = rt_args->GetAtomTilingData();
   auto des_data_ptr = tilingData.GetData();
-  size_t len = strlen(data_str);
-  GELOGD("data_str lenth is: %zu.", len);
-  GELOGD("des_data lenth is: %zu.", tilingData.GetCapacity());
-  ret = memcpy_s(des_data_ptr, tilingData.GetCapacity(), data_str, len);
-  GELOGD("memcpy_s ret:%d.", ret);
+  GELOGD("Des cap:%zu with src size:%zu.", tilingData.GetCapacity(), data_size);
+  ret = memcpy_s(des_data_ptr, tilingData.GetCapacity(), data_str, data_size);
   GE_ASSERT_EOK(ret, "Copy atomic tilingdata failed.");
-  tilingData.SetDataSize(len);
+  tilingData.SetDataSize(data_size);
   return ge::GRAPH_SUCCESS;
 }
 REGISTER_KERNEL(CopyAtomicTilingdata).RunFunc(CopyAtomicTilingdata);
