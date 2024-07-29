@@ -132,7 +132,7 @@ Status FlowModelBuilder::CheckCacheGraphIoNodesWithGraphAdded(const ComputeGraph
   }
   GE_CHK_BOOL_RET_STATUS(cached_input_info.size() == added_input_info.size(), FAILED, "Cache input info %s and added"
       " input info %s are mismatch.", GetInputStr(cached_input_info).c_str(), GetInputStr(added_input_info).c_str());
-  for (const auto cached_input : cached_input_info) {
+  for (const auto &cached_input : cached_input_info) {
     const auto iter = added_input_info.find(cached_input.first);
     if ((iter == added_input_info.cend()) || (iter->second != cached_input.second)) {
       GELOGE(FAILED, "Cache input info %s and added input info %s are mismatch.",
