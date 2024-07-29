@@ -15,32 +15,47 @@
  */
 #ifndef ATT_CODE_PRINTER_H_
 #define ATT_CODE_PRINTER_H_
+#include <string> 
+#include <sstream>
+#include "error_code.h"
 
 namespace att {
-  class CodePrinter {
-  public:
-    std::string OutputFilePath;
-    explicit CodePrinter(std::string FilePath){
-      OutputFilePath = FilePath;
-    }
-    void AddInclude(const std::string& IncludeName);
-    void AddNamespaceBegin(const std::string& Namespacename);
-    void AddNamespaceEnd(const std::string& NamespaceName);
-    void AddClassBegin(const std::string& Classname);
-    void AddClassEnd();
-    void AddSubClassBegin(const std::string& SubClassName, const std::string& Permission, const std::string& ParentClassName);
-    void AddSubClassEnd();
-    void AddStructBegin(const std::string& StructName);
-    void AddStructEnd();
-    void AddFuncBegin(const std::string& ReturnType, const std::string& FuncName, const std::string& ParaName);
-    void AddFuncEnd();
-    void EnterAddLine(const std::string& InputString);
-    void AddLine(const std::string& InputString);
-    void AddLineEnter(const std::string& InputString);
-    void EnterAddLineEnter(const std::string& InputString);
-    void AppendFile(const std::string& InputFilePath);
-    void CoverFile(const std::string& InputFilePath);
-  };
+class CodePrinter {
+ public:
+  // 默认无函数构造
+  CodePrinter() = default;
+  ~CodePrinter() = default;
+  /**
+   * 将拼接好的字符串输出
+   */
+  std::string GetOutputStr() const;
+  /**
+   * 清空之前的内容
+   */
+  void Reset();
+  /**
+   * 将拼接好的字符串写入文件
+   */
+  Status SaveToFile(const std::string& output_file_path);
+    /**
+   * 添加一行，自动换行
+   */
+  void AddLine(const std::string& input_string);
+ public:
+  void AddInclude(const std::string& include_name);
+  void AddNamespaceBegin(const std::string& namespace_name);
+  void AddNamespaceEnd(const std::string& namespace_name);
+  void DefineClassBegin(const std::string& class_name);
+  void DefineClassEnd();
+  void AddStructBegin(const std::string& struct_name);
+  void AddStructEnd();
+  void DefineFuncBegin(const std::string& return_type, const std::string& func_name,
+                    const std::string& param_name);
+  void DefineFuncEnd();
+private:
+  std::stringstream output_;
+  std::string output_file_path_;
+};
 } //namespace att
 
 #endif  // ATT_CODE_PRINTER_H_

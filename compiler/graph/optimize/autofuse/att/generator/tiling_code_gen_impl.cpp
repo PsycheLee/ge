@@ -26,7 +26,7 @@ const std::string kTilingFuncFileName = "tiling_func.cpp";
 }
 
 TilingCodeGenImpl::TilingCodeGenImpl(const std::string &tiling_path) :
-  tiling_data_(tiling_path + kTilingDataFileName), tiling_func_(tiling_path + kTilingFuncFileName) {}
+  tiling_data_(), tiling_func_(), output_path_(tiling_path) {}
 
 Status TilingCodeGenImpl::GenTiling(const TilingModelInfo &tiling_model_info) {
   auto status = GenTilingData(tiling_model_info);
@@ -47,6 +47,7 @@ Status TilingCodeGenImpl::GenTiling(const TilingModelInfo &tiling_model_info) {
   }
   GenEntrance(tiling_model_info);
   tiling_func_.AddLine("} // namespace att");
+  tiling_func_.SaveToFile(output_path_ + kTilingFuncFileName);
   return SUCCESS;
 }
 
@@ -90,6 +91,7 @@ Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info
   tiling_data_.AddLine("Status GetTiling(TilingData &tilingData, uint32_t tilingCaseId);");
   tiling_data_.AddLine("} // namespace att");
   tiling_data_.AddLine("#endif");
+  tiling_data_.SaveToFile(output_path_ + kTilingDataFileName);
   return SUCCESS;
 }
 

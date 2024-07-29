@@ -12,144 +12,87 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and limitations under the License.
  */
-#include <iostream>
-#include <fstream>
-#include <sstream>
-#include <vector>
 #include "code_printer.h"
+
+#include <fstream>
+#include <vector>
+
+#include "log.h"
+
 namespace att {
-void CodePrinter::AddInclude(const std::string& IncludeName){
-    std::string IncludeLine = "#include <" + IncludeName + ">";
-    AddLineEnter(IncludeLine);
-    return;
+void CodePrinter::AddInclude(const std::string& include_name)
+{
+  output_ << "#include \"" << include_name << "\"" << std::endl;
 }
-void CodePrinter::AddNamespaceBegin(const std::string& NamespaceName){
-    std::string NamespaceLine = "namespace " + NamespaceName + " {";
-    AddLineEnter(NamespaceLine);
-    return;
+
+void CodePrinter::AddNamespaceBegin(const std::string& namespace_name)
+{
+  output_ << "namespace " << namespace_name << " {" << std::endl;
 }
-void CodePrinter::AddNamespaceEnd(const std::string& NamespaceName){
-    std::string NamespaceEndLine = "} // namespace " + NamespaceName;
-    AddLineEnter(NamespaceEndLine);
-    return;
+
+void CodePrinter::AddNamespaceEnd(const std::string& namespace_name)
+{
+  output_ << "} // namespace " <<  namespace_name << std::endl;
 }
-void CodePrinter::AddClassBegin(const std::string& ClassName){
-    std::string ClassLine = "class " + ClassName + " {";
-    AddLineEnter(ClassLine);
-    return;
+
+void CodePrinter::DefineClassBegin(const std::string& class_name)
+{
+  output_ << "class " << class_name << " {" << std::endl;
 }
-void CodePrinter::AddClassEnd(){
-    AddLineEnter("};");
-    return;
+
+void CodePrinter::DefineClassEnd()
+{
+  output_ << "};" << std::endl;
 }
-void CodePrinter::AddSubClassBegin(const std::string& SubClassName, const std::string& Permission, const std::string& ParentClassName){
-    std::string SubClassLine = "class " + SubClassName + ":" + Permission + " " + ParentClassName + "{";
-    AddLineEnter(SubClassLine);
-    return;
+
+void CodePrinter::AddStructBegin(const std::string& struct_name)
+{
+  output_ << "struct " << struct_name << " {" << std::endl;
 }
-void CodePrinter::AddSubClassEnd(){
-    AddLineEnter("};");
-    return;
+
+void CodePrinter::AddStructEnd()
+{
+  output_ << "};" << std::endl;
 }
-void CodePrinter::AddStructBegin(const std::string& StructName){
-    std::string StructLine = "struct " + StructName + " {";
-    AddLineEnter(StructLine);
-    return;
+
+void CodePrinter::DefineFuncBegin(const std::string& return_type, const std::string& func_name,
+                               const std::string& param)
+{
+  output_ << return_type << " " << func_name << "(" << param << ")" << std::endl
+          << "{" << std::endl;
 }
-void CodePrinter::AddStructEnd(){
-    AddLineEnter("}");
+
+void CodePrinter::DefineFuncEnd()
+{
+    output_ << "}" << std::endl;
 }
-void CodePrinter::AddFuncBegin(const std::string& ReturnType, const std::string& FuncName, const std::string& ParaName){
-    std::string FuncLine = ReturnType + " " + FuncName + "(" + ParaName + ")" + "{";
-    AddLineEnter(FuncLine);
-    return;
+
+void CodePrinter::AddLine(const std::string& input_string)
+{
+  output_ << input_string << std::endl;
 }
-void CodePrinter::AddFuncEnd(){
-    AddLineEnter("}");
-    return;
+
+Status CodePrinter::SaveToFile(const std::string& output_file_path)
+{
+  std::ofstream out_file(output_file_path);
+  if (out_file.is_open()) {
+    out_file << output_.str();
+    out_file.close();
+    return SUCCESS;
+  }
+  ATTLOGE(FAILED, "Open [%s] failed.", output_file_path.c_str());
+  return FAILED;
 }
-void CodePrinter::EnterAddLine(const std::string& InputString){
-    std::string InputString1 = "\n" + InputString;
-    std::ofstream outputFile(OutputFilePath, std::ios_base::app);
-    if (outputFile.is_open()){
-        outputFile << InputString1;
-        outputFile.close();
-        std::cout << "String appended to file with enter at beginning successfully." << std::endl;
-    }
-    else{
-        std::cout << "Cannot open the File" << std::endl;
-    }
-    return;
+
+
+std::string CodePrinter::GetOutputStr() const
+{
+  return output_.str();
 }
-void CodePrinter::AddLine(const std::string& InputString){
-    std::ofstream outputFile(OutputFilePath, std::ios_base::app);
-    if (outputFile.is_open()){
-        outputFile << InputString;
-        outputFile.close();
-        std::cout << "String appended to file without enter successfully" << std::endl;
-    }
-    else{
-        std::cout << "Canmnot open the File" << std::endl;
-    }
-}
-void CodePrinter::AddLineEnter(const std::string& InputString){
-    std::string InputString1 = InputString + "\n";
-    std::ofstream outputFile(OutputFilePath, std::ios_base::app);
-    if (outputFile.is_open()){
-        outputFile << InputString1;
-        outputFile.close();
-        std::cout << "String appended to file with enter at the end successfully." << std::endl;
-    }
-    else{
-        std::cout << "Cannot open the File" << std::endl;
-    }
-    return;
-}
-void CodePrinter::EnterAddLineEnter(const std::string& InputString){
-    std::string InputString1 = "\n" + InputString + "\n";
-    std::ofstream outputFile(OutputFilePath, std::ios_base::app);
-    if (outputFile.is_open()){
-        outputFile << InputString1;
-        outputFile.close();
-        std::cout << "String appended to file with enter at both beginning and end successfully." << std::endl;
-    }
-    else{
-        std::cout << "Cannot open the File" << std::endl;
-    }
-    return;
-}
-void CodePrinter::AppendFile(const std::string& InputFilePath){
-    std::ifstream InputFile(InputFilePath);
-    std::ofstream OutputFile(OutputFilePath, std::ios::app);
-    if(InputFile.is_open() && OutputFile.is_open()){
-        std::string line;
-        while(std::getline(InputFile, line)){
-            OutputFile << line << std::endl;
-        }
-        std::cout << "File appended successfully!" << std::endl;
-    }
-    else{
-        std::cerr << "Error opening files!" << std::endl;
-    }
-    InputFile.close();
-    OutputFile.close();
-    return;
-}
-void CodePrinter::CoverFile(const std::string& InputFilePath){
-    std::ifstream InputFile(InputFilePath);
-    std::ofstream OutputFile(OutputFilePath);
-    if(InputFile.is_open() && OutputFile.is_open()){
-        std::string line;
-        while(std::getline(InputFile, line)){
-            OutputFile << line << std::endl;
-        }
-        std::cout << "File overwritten successfully!" << std::endl;
-    }
-    else{
-        std::cerr << "Error opening files!" << std::endl;
-    }
-    InputFile.close();
-    OutputFile.close();
-    return;
+
+void CodePrinter::Reset()
+{
+  std::stringstream new_output;
+  output_.swap(new_output);
 }
 } //namespace att

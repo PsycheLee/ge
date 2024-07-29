@@ -14,6 +14,7 @@ file(GLOB SOURCES
     testcase/solver_pass_manager/*.cpp
     testcase/stub/*.cpp
     testcase/att_st_test/att_test.cpp
+    testcase/utils_test/*.cpp
     )
 
 add_executable(att_st

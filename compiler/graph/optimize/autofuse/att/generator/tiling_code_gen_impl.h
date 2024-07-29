@@ -34,6 +34,7 @@ class TilingCodeGenImpl {
   virtual Status GenTilingSolver(const ModelInfo &model_info) = 0;
   CodePrinter tiling_data_;
   CodePrinter tiling_func_;
+  std::string output_path_;
  private:
   Status GenTilingData(const TilingModelInfo &tiling_model_info);
   void GenCommonCode();
