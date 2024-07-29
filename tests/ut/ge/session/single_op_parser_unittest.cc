@@ -20,10 +20,24 @@
 #include "graph/operator_factory_impl.h"
 
 #include "macro_utils/dt_public_unscope.h"
+#include "graph/operator_reg.h"
 
 using namespace std;
 
 namespace ge {
+namespace {
+REG_OP(AddN)
+    .DYNAMIC_INPUT(x, TensorType::NumberType())
+        .OUTPUT(y, TensorType::NumberType())
+        .REQUIRED_ATTR(N, Int)
+        .OP_END_FACTORY_REG(AddN);
+
+REG_OP(DummyOP)
+    .INPUT(x, TensorType::NumberType())
+        .DYNAMIC_OUTPUT(y, TensorType::NumberType())
+        .REQUIRED_ATTR(N, Int)
+        .OP_END_FACTORY_REG(DummyOP);
+}
 class UtestOmg : public testing::Test {
  protected:
   void SetUp() override {}
@@ -702,4 +716,114 @@ TEST_F(UtestOmg, TransConstValueTest) {
   EXPECT_NE(desc.const_value_size, 0);
 }
 
+TEST_F(UtestOmg, ParseSingleOpListTest_TestDynamicInputConfig) {
+  std::string file = __FILE__;
+  file = file.substr(0, file.rfind("/") + 1) + "AddN_int32_1.json";
+  stringstream sstream;
+  sstream << R"(cat - << EOF > )" << file;
+  sstream << R"(
+[
+    {
+      "op": "AddN",
+      "name": "TestAddN",
+      "input_desc": [
+        {
+          "format": "ND",
+          "shape": [-1,-1],
+          "shape_range": [[-1,-1],[-1,-1]],
+          "type": "int32"
+        },
+        {
+          "format": "ND",
+          "shape": [-1,-1],
+          "shape_range": [[-1,-1],[-1,-1]],
+          "type": "int32"
+        }
+      ],
+      "output_desc": [
+        {
+          "format": "ND",
+          "shape": [-1,-1],
+          "shape_range": [[-1,-1],[-1,-1]],
+          "type": "int32"
+        }
+      ]
+    }
+])" << endl << R"(EOF)";
+  system(sstream.str().c_str());
+  std::vector<SingleOpBuildParam> op_list;
+  Status ret = SingleOpParser::ParseSingleOpList(file, op_list);
+  EXPECT_NE(ret, SUCCESS);
+  system(("rm " + file).c_str());
+}
+
+TEST_F(UtestOmg, ParseSingleOpListTest_TestDynamicOutputConfig) {
+  std::string file = __FILE__;
+  file = file.substr(0, file.rfind("/") + 1) + "AddN_int32_1.json";
+  stringstream sstream;
+  sstream << R"(cat - << EOF > )" << file;
+  sstream << R"(
+[
+    {
+      "op": "DummyOP",
+      "name": "TestDummyOP",
+      "input_desc": [
+        {
+          "format": "ND",
+          "shape": [-1,-1],
+          "shape_range": [[-1,-1],[-1,-1]],
+          "type": "int32"
+        }
+      ],
+      "output_desc": [
+        {
+          "format": "ND",
+          "shape": [-1,-1],
+          "shape_range": [[-1,-1],[-1,-1]],
+          "type": "int32"
+        },
+        {
+          "format": "ND",
+          "shape": [-1,-1],
+          "shape_range": [[-1,-1],[-1,-1]],
+          "type": "int32"
+        }
+      ]
+    }
+])" << endl << R"(EOF)";
+  system(sstream.str().c_str());
+  std::vector<SingleOpBuildParam> op_list;
+  Status ret = SingleOpParser::ParseSingleOpList(file, op_list);
+  EXPECT_NE(ret, SUCCESS);
+  system(("rm " + file).c_str());
+}
+
+TEST_F(UtestOmg, ParseSingleOpListTest_TestRequireInputConfig) {
+  std::string file = __FILE__;
+  file = file.substr(0, file.rfind("/") + 1) + "AddN_int32_1.json";
+  stringstream sstream;
+  sstream << R"(cat - << EOF > )" << file;
+  sstream << R"(
+[
+    {
+      "op": "DummyOP",
+      "name": "TestDummyOP",
+      "input_desc": [
+      ],
+      "output_desc": [
+        {
+          "format": "ND",
+          "shape": [-1,-1],
+          "shape_range": [[-1,-1],[-1,-1]],
+          "type": "int32"
+        }
+      ]
+    }
+])" << endl << R"(EOF)";
+  system(sstream.str().c_str());
+  std::vector<SingleOpBuildParam> op_list;
+  Status ret = SingleOpParser::ParseSingleOpList(file, op_list);
+  EXPECT_NE(ret, SUCCESS);
+  system(("rm " + file).c_str());
+}
 } // namespace
