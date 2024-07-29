@@ -28,8 +28,8 @@ class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
  protected:
   Status GenTilingSolver(const ModelInfo &model_info) override;
  private:
-  Status GenDerivedTilingCaseImplBefore(const ModelInfo &model_info);
-  Status GenDerivedTilingCaseImplAfter(const ModelInfo &model_info);
+  void GenDerivedTilingCaseImplBefore(const ModelInfo &model_info);
+  void GenDerivedTilingCaseImplAfter();
 };
 }
 #endif

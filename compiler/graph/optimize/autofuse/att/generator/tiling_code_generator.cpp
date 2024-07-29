@@ -20,18 +20,23 @@
 namespace att {
 Status TilingCodeGenerator::GenTilingCode(const TilingModelInfo &model_infos, const TilingCodeGenConfig &config) {
   ATTLOGI("Start to gen tiling code.");
-  TilingCodeGenImplPtr impl;
-  if (config.type == TilingImplType::HIGH_PERF) {
-    impl = std::make_shared<HighPerfTilingCodeGenImpl>(config.path);
-  } else {
-    ATTLOGE(FAILED, "Invalid tiling impl type[%d].", static_cast<int32_t>(config.type));
-    return FAILED;
-  }
+  TilingCodeGenImplPtr impl = CreateTilingCodeGenImpl(config);
   if (impl == nullptr) {
-    ATTLOGE(FAILED, "New tiling code gen impl failed.");
+    ATTLOGE(FAILED, "Create tiling code gen impl failed, type[%d].",
+      static_cast<int32_t>(config.type));
     return FAILED;
   }
   return impl->GenTiling(model_infos);
+}
+
+TilingCodeGenImplPtr TilingCodeGenerator::CreateTilingCodeGenImpl(
+  const TilingCodeGenConfig &config) {
+  TilingCodeGenImplPtr impl;
+  if (config.type == TilingImplType::HIGH_PERF) {
+    impl = std::shared_ptr<HighPerfTilingCodeGenImpl>(
+      new (std::nothrow) HighPerfTilingCodeGenImpl(config.path));
+  }
+  return impl;
 }
 } // namespace att
 

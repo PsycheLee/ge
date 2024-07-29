@@ -25,6 +25,8 @@ namespace att {
 class TilingCodeGenerator {
  public:
   Status GenTilingCode(const TilingModelInfo &model_infos, const TilingCodeGenConfig &config);
+  protected:
+    virtual TilingCodeGenImplPtr CreateTilingCodeGenImpl(const TilingCodeGenConfig &config);
 };
 } // namespace att
 #endif

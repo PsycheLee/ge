@@ -36,8 +36,8 @@ class TilingCodeGenImpl {
   CodePrinter tiling_func_;
  private:
   Status GenTilingData(const TilingModelInfo &tiling_model_info);
-  Status GenCommonCode();
-  Status GenEntrance(const TilingModelInfo &tiling_model_info);
+  void GenCommonCode();
+  void GenEntrance(const TilingModelInfo &tiling_model_info);
 };
 
 using TilingCodeGenImplPtr = std::shared_ptr<TilingCodeGenImpl>;

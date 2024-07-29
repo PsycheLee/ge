@@ -24,10 +24,10 @@ file(GLOB SOURCES
     testcase/solver_pass/general_solver/*.cpp
     testcase/solver_pass_manager/*.cpp
     testcase/code_printer/*.cpp
+    testcase/att_generator_unittest.cpp
     )
 
 add_executable(att_ut
-        #testcase/att_generator_unittest.cpp
         ${SOURCES}
         )
 
@@ -59,7 +59,7 @@ target_link_options(att_ut PRIVATE
         )
 
 target_link_libraries(att_ut PRIVATE
-        GTest::gtest GTest::gtest_main -lgcov
+        GTest::gtest GTest::gmock GTest::gtest_main -lgcov
         att
         symengine
         Boost::boost

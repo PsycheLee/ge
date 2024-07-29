@@ -37,11 +37,7 @@ Status TilingCodeGenImpl::GenTiling(const TilingModelInfo &tiling_model_info) {
   tiling_func_.AddLine("#include \"tiling_data.h\"");
   tiling_func_.AddLine("#include <memory>");
   tiling_func_.AddLine("namespace att {");
-  status = GenCommonCode();
-  if (status != SUCCESS) {
-    ATTLOGE(status, "Generate common code failed.");
-    return status;
-  }
+  GenCommonCode();
   for (const auto &model_info : tiling_model_info) {
     status = GenTilingSolver(model_info);
     if (status != SUCCESS) {
@@ -49,11 +45,7 @@ Status TilingCodeGenImpl::GenTiling(const TilingModelInfo &tiling_model_info) {
       return status;
     }
   }
-  status = GenEntrance(tiling_model_info);
-  if (status != SUCCESS) {
-    ATTLOGE(status, "Generate entrance code failed.");
-    return status;
-  }
+  GenEntrance(tiling_model_info);
   tiling_func_.AddLine("} // namespace att");
   return SUCCESS;
 }
@@ -70,9 +62,9 @@ Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info
   std::set<std::string> tiling_data_vars;
   for (const auto &model_info : tiling_model_info) {
     ArgsManager args_manager(model_info);
-    const auto status = args_manager.Process();
-    if (status != true) {
-      ATTLOGE(status, "Args manager process failed.");
+    const auto status = args_manager.Process(false);
+    if (!status) {
+      ATTLOGE(FAILED, "Args manager process failed.");
       return FAILED;
     }
     tiling_data_.AddLine(std::string("  // input of tilingData") +
@@ -101,26 +93,20 @@ Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info
   return SUCCESS;
 }
 
-Status TilingCodeGenImpl::GenCommonCode() {
+void TilingCodeGenImpl::GenCommonCode() {
   tiling_func_.AddLine("class TilingCaseImpl {");
   tiling_func_.AddLine(" public:");
   tiling_func_.AddLine("  virtual Status DoTiling(TilingData &tilingData) = 0;");
   tiling_func_.AddLine("};");
   tiling_func_.AddLine("using TilingCaseImplPtr = std::shared_ptr<TilingCaseImpl>;");
-  return SUCCESS;
 }
 
-Status TilingCodeGenImpl::GenEntrance(const TilingModelInfo &tiling_model_info) {
+void TilingCodeGenImpl::GenEntrance(const TilingModelInfo &tiling_model_info) {
   tiling_func_.AddLine("Status GetTiling(TilingData &tilingData, uint32_t tilingCaseId) {");
   tiling_func_.AddLine("  TilingCaseImplPtr tilingCaseImplPtr;");
   tiling_func_.AddLine("  switch(tilingCaseId) {");
   for (const auto &model_info : tiling_model_info) {
     ArgsManager args_manager(model_info);
-    const auto status = args_manager.Process();
-    if (status != true) {
-      ATTLOGE(status, "Args manager process failed.");
-      return FAILED;
-    }
     tiling_func_.AddLine(std::string("    case ") + std::to_string(args_manager.GetTilingCaseId()) + std::string("u:"));
     tiling_func_.AddLine("      tilingCaseImplPtr = std::make_shared<TilingCase" +
       std::to_string(args_manager.GetTilingCaseId()) + "Impl>();");
@@ -141,6 +127,5 @@ Status TilingCodeGenImpl::GenEntrance(const TilingModelInfo &tiling_model_info) 
   tiling_func_.AddLine("  return SUCCESS;");
 
   tiling_func_.AddLine("}");
-  return SUCCESS;
 }
 } // namespace att

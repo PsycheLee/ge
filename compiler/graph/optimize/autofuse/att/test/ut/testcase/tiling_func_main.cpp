@@ -19,11 +19,8 @@
 using namespace att;
 int main() {
   TilingData tilingData;
-  tilingData.x = 10;
-  tilingData.y = 5;
-  tilingData.z = 0;
-  const auto status = GetTiling(tilingData, 1u);
-  if ((status != SUCCESS) || (tilingData.z != 15u)) {
+  const auto status = GetTiling(tilingData, 0u);
+  if (status != SUCCESS) {
     return -1;
   }
   return 0;

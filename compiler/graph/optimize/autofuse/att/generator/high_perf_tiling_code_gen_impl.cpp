@@ -22,43 +22,26 @@
 namespace att {
 Status HighPerfTilingCodeGenImpl::GenTilingSolver(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
-  auto args_process_status = args_manager.Process();
-  if (args_process_status != true) {
-    ATTLOGE(args_process_status, "Args manager process failed.");
-    return FAILED;
-  }
   SolverPassManager solver_pass_manager(args_manager, 0);
   const auto codes = solver_pass_manager.GenPass();
   tiling_func_.AddLine(codes.first);
-  auto status = GenDerivedTilingCaseImplBefore(model_info);
-  if (status != SUCCESS) {
-    ATTLOGE(status, "Generate derived tiling case impl before failed.");
-    return status;
-  }
+  GenDerivedTilingCaseImplBefore(model_info);
   tiling_func_.AddLine(codes.second);
-  status = GenDerivedTilingCaseImplAfter(model_info);
-  return status;
+  GenDerivedTilingCaseImplAfter();
+  return SUCCESS;
 }
 
-Status HighPerfTilingCodeGenImpl::GenDerivedTilingCaseImplBefore(const ModelInfo &model_info) {
+void HighPerfTilingCodeGenImpl::GenDerivedTilingCaseImplBefore(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
-  const auto status = args_manager.Process();
-  if (status != true) {
-    ATTLOGE(status, "Args manager process failed.");
-    return FAILED;
-  }
   tiling_func_.AddLine(std::string("class TilingCase") + std::to_string(args_manager.GetTilingCaseId())
     + "Impl : public TilingCaseImpl {");
   tiling_func_.AddLine(" public:");
   tiling_func_.AddLine("  Status DoTiling(TilingData &tilingData) override {");
-  return SUCCESS;
 }
 
-Status HighPerfTilingCodeGenImpl::GenDerivedTilingCaseImplAfter(const ModelInfo &model_info) {
+void HighPerfTilingCodeGenImpl::GenDerivedTilingCaseImplAfter() {
     tiling_func_.AddLine("    return SUCCESS;");
     tiling_func_.AddLine("  }");
     tiling_func_.AddLine("};");
-    (void)model_info;
-    return SUCCESS;
 }
 }
