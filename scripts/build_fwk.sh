@@ -482,6 +482,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
               -d ${BUILD_PATH}/runtime/v2/CMakeFiles/gert.dir \
               -d ${BUILD_PATH}/tests/st/testcase/CMakeFiles/llm_engine_test.dir \
               -d ${BUILD_PATH}/tests/parser/st \
+              -d ${BUILD_PATH}/executor/CMakeFiles/davinci_executor.dir \
               -o cov/tmp.info
       lcov -r cov/tmp.info '*/deployer/proto/*' '*/output/*' '*/inc/*' '*/op_impl/*' '*/${BUILD_RELATIVE_PATH}/opensrc/*' '*/${BUILD_RELATIVE_PATH}/proto/*' '*/${BUILD_RELATIVE_PATH}/grpc_*' '*/third_party/*' '*/tests/*' '/usr/local/*' '/usr/include/*' '*/metadef/*' -o cov/coverage.info
       cd ${BASEPATH}/cov

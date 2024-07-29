@@ -17,6 +17,7 @@ FAKE_NS_BEGIN
 struct GraphFactory{
   static Graph SingeOpGraph();
   static Graph SingeOpGraph2();
+  static Graph VariableAddGraph();
   static Graph SingeOpGraph3();
   static Graph BuildRefreshWeight();
   static Graph GraphDataToNetoutput();

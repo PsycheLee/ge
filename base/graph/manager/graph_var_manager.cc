@@ -804,6 +804,7 @@ std::shared_ptr<VarManager> VarManager::Instance(const uint64_t session_id) {
 void VarManager::Destory() {
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   GELOGI("VarManager::Destory, session id = %" PRIu64 ".", session_id_);
+  (void)FreeVarMemory();
   version_ = SessionVersion::OTHER_VERSION;
   device_id_ = kDefaultDeviceId;
   session_id_ = 0U;
@@ -935,16 +936,7 @@ ge::Status VarManager::AssignVarMem(const std::string &var_name, const OpDescPtr
     return result;
   }
 
-  std::shared_ptr<MemResource> mem_resource = nullptr;
-  const auto it = mem_resource_map_.find(memory_type);
-  if (it == mem_resource_map_.end()) {
-    mem_resource = MemResource::BuildMemResourceFromType(memory_type);
-    GE_CHECK_NOTNULL(mem_resource);
-    mem_resource_map_[memory_type] = mem_resource;
-  } else {
-    mem_resource = it->second;
-  }
-
+  std::shared_ptr<MemResource> mem_resource = GetOrCreateMemoryResourceByType(memory_type);
   GE_CHECK_NOTNULL(mem_resource);
   GE_CHECK_NOTNULL(var_resource_);
 
@@ -1005,6 +997,51 @@ ge::Status VarManager::AssignVarMem(const std::string &var_name, const OpDescPtr
     var_resource_->SetVarAddr(var_name, tensor_desc, mem_offset, memory_type, op_desc);
   }
 
+  return SUCCESS;
+}
+
+Status VarManager::RestoreVarMem(const std::string &var_name, const OpDescPtr &op_desc, const GeTensorDesc &tensor_desc,
+                                 rtMemType_t memory_type) {
+  const std::lock_guard<std::recursive_mutex> lock(mutex_);
+  GELOGI("VarManager::RestoreVarMem var_name = %s, data_type = %s, data_format = %s.", var_name.c_str(),
+         ge::TypeUtils::DataTypeToSerialString(tensor_desc.GetDataType()).c_str(),
+         ge::TypeUtils::FormatToSerialString(tensor_desc.GetFormat()).c_str());
+  GE_CHECK_NOTNULL(var_resource_);
+  int64_t tensor_desc_size = -1;
+  GE_ASSERT_SUCCESS(TensorUtils::GetSize(tensor_desc, tensor_desc_size),
+                    "Get size from tensor fail, var_name:%s, memory_type:%d, session_id:%" PRIu64 "", var_name.c_str(),
+                    memory_type, session_id_);
+  GE_ASSERT(tensor_desc_size >= 0, "Var [%s]'s tensor_size [%ld] is invalid.", var_name.c_str(), tensor_desc_size);
+
+  ge::GeTensorDesc cur_tensor_desc;
+  Status result = var_resource_->GetCurVarDesc(var_name, cur_tensor_desc);
+  if (result == SUCCESS) {
+    const bool format_changed = (cur_tensor_desc.GetFormat() != tensor_desc.GetFormat()) ||
+                                (cur_tensor_desc.GetDataType() != tensor_desc.GetDataType()) ||
+                                (cur_tensor_desc.GetShape().GetDims() != tensor_desc.GetShape().GetDims());
+    if (format_changed) {
+      GELOGE(FAILED,
+             "Restore variables based on offsets does not support format changes， please recompile the models under "
+             "the same session.");
+      return FAILED;
+    }
+  } else {
+    std::vector<int64_t> output_offset = op_desc->GetOutputOffset();
+    GE_ASSERT(!output_offset.empty());
+    int64_t logic_offset = output_offset[0UL] - var_mem_logic_base_;
+    GE_ASSERT_TRUE(logic_offset >= 0, "The output offset [%ld] of [%s] is invalid.", output_offset[0UL],
+                   var_name.c_str());
+    uint64_t total_size = static_cast<uint64_t>(logic_offset + tensor_desc_size);
+    GE_ASSERT_TRUE(total_size <= var_mem_max_size_,
+                   "Variable offset overflow max_size:[%lu], offset:[%ld], tensor_size:[%ld].", var_mem_max_size_,
+                   logic_offset, tensor_desc_size);
+    uint8_t *mem_offset = nullptr;
+    mem_offset = PtrToPtr<void, uint8_t>(ValueToPtr(logic_offset));
+    GE_ASSERT_SUCCESS(var_resource_->SaveVarAddr(var_name, tensor_desc, mem_offset, memory_type, op_desc),
+                      "[Save][VarAddr] by offset failed, memory type:%u, session_id:%" PRIu64 ".", memory_type,
+                      session_id_);
+    var_resource_->SetVarAddr(var_name, tensor_desc, mem_offset, memory_type, op_desc);
+  }
   return SUCCESS;
 }
 
@@ -1132,22 +1169,8 @@ ge::Status VarManager::VarManagerToDeserial(const uint64_t session_id, const dep
 
   for (const auto &x : info.mem_resource_map()) {
     const rtMemType_t memory_type = x.first;
-    std::shared_ptr<MemResource> mem_resource = nullptr;
-    const auto it = mem_resource_map_.find(memory_type);
-    if (it == mem_resource_map_.end()) {
-      mem_resource = MemResource::BuildMemResourceFromType(memory_type);
-      if (mem_resource == nullptr) {
-        REPORT_INNER_ERROR("E19999", "Failed to build mem_resource, memory_type:%d, session_id:"
-			   "%" PRIu64 ".", memory_type, session_id_);
-        GELOGE(ge::INTERNAL_ERROR, "Failed to build mem_resource, memory_type:%d, session_id:"
-			           "%" PRIu64 ".", memory_type, session_id_);
-        return INTERNAL_ERROR;
-      } else {
-        mem_resource_map_[memory_type] = mem_resource;
-      }
-    } else {
-      mem_resource = it->second;
-    }
+    std::shared_ptr<MemResource> mem_resource = GetOrCreateMemoryResourceByType(memory_type);
+    GE_ASSERT_NOTNULL(mem_resource);
     mem_resource->UpdateVarMemSize(static_cast<int64_t>(x.second.var_mem_size()));
   }
   GELOGD("[VarManager] Success to deserial var manager objection, the session id is "
@@ -1433,6 +1456,7 @@ uint8_t *VarManager::GetAutoMallocVarAddr(const std::string &graph_name,
     GELOGE(FAILED, "[Malloc] Malloc var caching mem failed. size:%ld", variable_size);
     return nullptr;
   }
+
   var_malloc_mem_size_ += variable_size;
   (void)var_resource_->SetVarMgrDevAddr(device_id, static_cast<int64_t>(logic_addr_tmp), var_dev_addr);
   if (!graph_name.empty()) {
@@ -1452,6 +1476,17 @@ void VarManager::LogGraphVarMemInfo() const {
   }
 }
 
+std::shared_ptr<MemResource> VarManager::GetOrCreateMemoryResourceByType(rtMemType_t memory_type) {
+  const auto it = mem_resource_map_.find(memory_type);
+  if (it != mem_resource_map_.end()) {
+    return it->second;
+  }
+  auto mem_resource = MemResource::BuildMemResourceFromType(memory_type);
+  GE_ASSERT_NOTNULL(mem_resource);
+  mem_resource_map_[memory_type] = mem_resource;
+  return mem_resource;
+}
+
 ge::Status VarManager::FreeVarMemory() {
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (mem_manager_ == nullptr) {
@@ -1460,9 +1495,12 @@ ge::Status VarManager::FreeVarMemory() {
   }
 
   if (IsVarMemAutoMalloc()) {
-    GE_CHECK_NOTNULL(var_resource_);
     if (var_memory_allocator_ != nullptr) {
         (void)var_memory_allocator_->FreeMemory();
+    }
+    if (var_resource_ == nullptr) {
+      GELOGD("VarResource is nullptr no need to free var manager.");
+      return SUCCESS;
     }
     for (const auto &dev_and_infos : var_resource_->GetAllDevVarMgrInfo()) {
       const uint32_t device_id = dev_and_infos.first;

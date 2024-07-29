@@ -30,7 +30,7 @@
 #include "graph/operator_reg.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/ge_context.h"
-
+#include "graph_builder/bg_memory.h"
 #include "register/op_tiling/op_tiling_constants.h"
 #include "faker/aicpu_taskdef_faker.h"
 #include "faker/model_data_faker.h"
@@ -54,6 +54,7 @@ class GraphExecutorWithKernelUnitTest : public bg::BgTest {
     std::string opp_path = "./";
     std::string opp_version = "version.info";
     setenv("ASCEND_OPP_PATH", opp_path.c_str(), 1);
+    setenv("GE_USE_STATIC_MEMORY", "3", 1);
     system(("touch " + opp_version).c_str());
     system(("echo 'Version=3.20.T100.0.B356' > " + opp_version).c_str());
     memory::RtsCachingMemAllocator::GetAllocator(0, RT_MEMORYINFO_HBM)->Recycle();
@@ -64,6 +65,7 @@ class GraphExecutorWithKernelUnitTest : public bg::BgTest {
     Test::TearDown();
     system("rm -f ./version.info");
     unsetenv("ASCEND_OPP_PATH");
+    unsetenv("GE_USE_STATIC_MEMORY");
     while (bg::ValueHolder::PopGraphFrame() != nullptr) {}
   }
 };
@@ -229,6 +231,50 @@ TEST_F(GraphExecutorWithKernelUnitTest, save_and_load_static_model) {
   executor_model = gert::LoadExecutorFromFile(save_om_file_name.c_str(), error_code);
   ASSERT_NE(error_code, ge::GRAPH_SUCCESS);
   ASSERT_EQ(executor_model, nullptr);
+}
+
+LowerResult LoweringAdd(const ge::NodePtr &node, const LowerInput &lower_input) {
+  size_t output_size = 8U;
+  gert::StorageShape shape;
+  auto size_holder = bg::ValueHolder::CreateConst(&output_size, sizeof(output_size));
+  auto output_addrs = bg::AllocOutputMemory(kOnDeviceHbm, node, {size_holder}, *(lower_input.global_data));
+  auto compute_holder = bg::ValueHolder::CreateVoid<bg::ValueHolder>(
+      "LaunchKernelWithHandle", {lower_input.input_addrs[1], output_addrs[0], lower_input.global_data->GetStream()});
+
+  return {HyperStatus::Success(), {compute_holder}, {lower_input.input_shapes[0]}, output_addrs};
+}
+REGISTER_NODE_CONVERTER("_lower_add", LoweringAdd);
+
+TEST_F(GraphExecutorWithKernelUnitTest, LoadExecutorFromModelDataWithRtSession_exec_successfully) {
+  auto graph = ShareGraph::SimpleVariableAddGraph();
+  graph->TopologicalSorting();
+
+  auto add = graph->FindNode("add");
+  ASSERT_NE(add, nullptr);
+  ge::AttrUtils::SetStr(add->GetOpDesc(), "_ge_attr_lowering_func", "_lower_add");
+
+  GeModelBuilder builder(graph);
+  auto ge_root_model =
+      builder.AddTaskDef("Add", AiCoreTaskDefFaker("AdsStubName")).FakeTbeBin({"Add"}).BuildGeRootModel();
+
+  auto model_data = ModelDataFaker().GeRootModel(ge_root_model).BuildUnknownShape();
+  GertStreamStub rts_stub;
+  ge::graphStatus error_code;
+  RtSession session(999);
+  auto executor = gert::LoadExecutorFromModelDataWithRtSession(model_data.Get(), &session, error_code);
+  ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
+  ASSERT_NE(executor, nullptr);
+
+  gert::ModelLoadArg load_arg(&session);
+  EXPECT_EQ(executor->Load({}, load_arg), ge::GRAPH_SUCCESS);
+
+  auto executor1 = gert::LoadExecutorFromModelDataWithRtSession(model_data.Get(), &session, error_code);
+  ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
+  ASSERT_NE(executor1, nullptr);
+  // session id mis match
+  RtSession session1(888);
+  gert::ModelLoadArg load_arg1(&session1);
+  EXPECT_NE(executor1->Load({}, load_arg1), ge::GRAPH_SUCCESS);
 }
 
 TEST_F(GraphExecutorWithKernelUnitTest, check_is_dynamic_model)
@@ -1528,14 +1574,6 @@ TEST_F(GraphExecutorWithKernelUnitTest, TopologicalExecuteFailThenSuccess) {
 
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
-}
-
-// 头文件上库添加的打桩，正式代码上库时删除
-TEST_F(GraphExecutorWithKernelUnitTest, api_stub) {
-  ModelData model_data;
-  graphStatus error_code;
-  RtSession session;
-  auto executor_model = gert::LoadExecutorFromModelDataWithRtSession(model_data, &session, error_code);
 }
 
 /**

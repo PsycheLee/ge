@@ -46,7 +46,8 @@ class FileSaver {
                                          const std::vector<std::vector<ModelPartition>> &all_partition_datas,
                                          ge::ModelBufferData &model);
 
-  static Status SaveToFile(const std::string &file_path, const void * const data, const uint64_t len);
+  static Status SaveToFile(const std::string &file_path, const void *const data, const uint64_t len,
+                           const bool append = false);
 
   static void PrintModelSaveLog();
 
@@ -62,7 +63,7 @@ class FileSaver {
 
   static Status WriteData(const void * const data, uint64_t size, const int32_t fd);
 
-  static Status OpenFile(int32_t &fd, const std::string &file_path);
+  static Status OpenFile(int32_t &fd, const std::string &file_path, const bool append = false);
 
   /// @ingroup domi_common
   /// @brief save model to file

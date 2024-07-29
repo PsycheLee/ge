@@ -84,7 +84,7 @@ class GE_FUNC_VISIBILITY OmFileSaveHelper {
 
   Status AddPartition(const ModelPartition &partition, const size_t cur_index);
 
-  Status SaveModel(const char_t *const output_file, ModelBufferData &model, const bool is_offline = true);
+  Status SaveModel(const char_t *const output_file, ModelBufferData &model, const bool save_to_file = true);
 
   ModelPartitionTable *GetPartitionTable(const size_t cur_ctx_index);
 

@@ -17,6 +17,7 @@
 #include <mutex>
 #include <string>
 #include <unordered_map>
+#include <list>
 
 #include "framework/common/debug/ge_log.h"
 #include "graph/node.h"
@@ -25,10 +26,31 @@
 #include "graph/manager/mem_manager.h"
 #include "common/util/mem_utils.h"
 
+// 提高日志级别判断性能
+#define HP_LOGD(fmt, ...)                    \
+  do {                                       \
+    if (DLOG_DEBUG >= log_level_) {          \
+      GELOGD(fmt, ##__VA_ARGS__);            \
+    }                                        \
+  } while (false)
+
 namespace ge {
 constexpr int32_t kSizeWidth = 10;
 constexpr int32_t kAddrWidth = 15;
-constexpr size_t kLargePageSize = 2U * 1024U * 1024U;
+constexpr size_t kLargePageSizeBits = 23U;
+constexpr size_t kLargePageSize = 1U << kLargePageSizeBits; // 8U * 1024U * 1024U
+constexpr size_t kLargePageSizeMask = kLargePageSize - 1U;
+constexpr size_t kDrvPageSizeBits = 21U;
+constexpr size_t kDrvPageSize = 1U << kDrvPageSizeBits; // 2U * 1024U * 1024U
+constexpr int32_t PHYSICAL_MEM_USING = 2;
+constexpr int32_t NEW_VA = 3;
+constexpr size_t kRatioBase = 100U;
+constexpr size_t kTheoryRatio = 99U;
+
+class ActiveMemoryUtil {
+ public:
+  static std::string SizeToString(size_t size);
+};
 
 struct LogicalMemoryBlock {
   int64_t logical_addr;
@@ -149,20 +171,26 @@ class ActiveMemoryAllocator {
   std::recursive_mutex mutex_;
 };
 
-
 struct PhysicalMemoryInfo {
-  size_t ref_count = 0U;
   rtDrvMemHandle_t *handle = nullptr;
+  size_t ref_count = 0U;
+  size_t index = 0U;
+  size_t physical_map_count = 0U;
+  bool in_free_list = false;
+  bool is_using = false;
+  bool is_physical_recycle = false;
 };
 
 class ExpandableActiveMemoryAllocatorImp {
  public:
-  explicit ExpandableActiveMemoryAllocatorImp()
+  explicit ExpandableActiveMemoryAllocatorImp(size_t page_size_bits)
       : device_id_(0U),
         virtual_memory_addr_base_(nullptr),
         virtual_memory_size_(0U),
         physical_memory_size_(0U),
-        page_size_(kLargePageSize) {}
+        page_size_bits_(page_size_bits),
+        page_size_(1U << page_size_bits_),
+        page_size_mask_(page_size_ - 1U) {}
 
   ~ExpandableActiveMemoryAllocatorImp();
 
@@ -176,10 +204,20 @@ class ExpandableActiveMemoryAllocatorImp {
 
   Status MallocPhysicalMemory(const std::string &purpose,
                               const uint8_t *const virtual_memory_addr,
-                              const size_t virtual_memory_size);
+                              const size_t virtual_memory_size,
+                              size_t &reuse_size);
+
+  Status MallocPhysicalMemory(uint8_t *const virtual_memory_addr,
+                              const std::vector<size_t> &pa_list,
+                              bool need_map = false);
 
   Status FreePhysicalMemory(const uint8_t *const virtual_memory_addr,
                             const size_t virtual_memory_size,
+                            const bool reduce_ref = true,
+                            const bool release = true);
+
+  Status FreePhysicalMemory(uint8_t *const virtual_memory_addr,
+                            const std::vector<size_t> &pa_list,
                             const bool reduce_ref = true,
                             const bool release = true);
 
@@ -194,18 +232,49 @@ class ExpandableActiveMemoryAllocatorImp {
         && (static_cast<size_t>(virtual_active_addr - virtual_memory_addr_base_) < virtual_memory_size_);
   }
 
+  std::vector<size_t> &GetPaList() {
+    return pa_list_;
+  }
+  size_t theory_size_ = 0U;
+  size_t theory_min_size_ = 0U;
  private:
   Status GetIndex(const uint8_t *const virtual_memory_addr,
-                  const size_t virtual_memory_size, size_t &index_begin, size_t &index_end) const;
+                  const size_t virtual_memory_size, size_t &index_begin, size_t &index_end,
+                  size_t &end_remain_size) const;
   void ReleasePhysicalMemoryByIndex(const size_t index);
+  void PutToFreeList(PhysicalMemoryInfo &physical_memory);
+  bool PopFromFreeList(size_t &index);
+  Status ProcessPhysicalMemoryUsing(size_t index_begin, size_t index_end, size_t index_using, size_t end_remain_size,
+                                    size_t &reuse_size);
+  Status ProcessNewVa(size_t index_end, size_t end_remain_size, size_t new_va_size, size_t &reuse_size);
+  size_t RecyclePhysicalMemory(size_t new_va_count, size_t end_remain_size, size_t index_end, size_t &index_begin,
+                               bool &recycle);
+  Status MallocPhysicalMemoryByIndex(const std::string &purpose, size_t index, size_t index_end, bool need_alloc_pa,
+                                     size_t &reuse_size);
+  void ReleasePhysicalMemory(PhysicalMemoryInfo &physical_memory);
+
+  inline bool NeedAllocPa(size_t index_begin) const {
+    return (physical_memorys_[index_begin].handle == nullptr);
+  }
+
+  inline bool IsBoundary(int64_t index, size_t index_begin, size_t index_end) const {
+    return (static_cast<size_t>(index) == index_begin) || (static_cast<size_t>(index) == index_end);
+  }
+
  private:
   uint32_t device_id_;
   uint8_t *virtual_memory_addr_base_;
   size_t virtual_memory_size_;
   size_t physical_memory_size_;
+  size_t page_size_bits_;
   size_t page_size_;
+  size_t page_size_mask_;
   DrvMemProp prop_;
   std::vector<PhysicalMemoryInfo> physical_memorys_;
+  std::vector<size_t> free_physical_memorys_;
+  std::vector<size_t> pa_list_;
+  size_t map_count_;
+  int32_t log_level_;
 };
 
 class ExpandableActiveMemoryAllocator : public ExpandableMemoryAllocator {
@@ -246,7 +315,7 @@ class ExpandableActiveMemoryAllocator : public ExpandableMemoryAllocator {
   size_t virtual_memory_size_;
   size_t used_memory_size_;
   bool support_reserve_mem_address_;
-  ExpandableActiveMemoryAllocatorImp active_memory_allocator_;
+  ExpandableActiveMemoryAllocatorImp active_memory_allocator_{kDrvPageSizeBits};
   std::vector<std::pair<uint8_t *, size_t>> mapped_memory_addrs_;
 };
 
@@ -332,7 +401,6 @@ class SessionMemAllocator {
   std::mutex map_mutex_;
   std::unordered_map<uint64_t, std::unordered_map<uint32_t, std::shared_ptr<T>>> session_allocator_map_;
 };
-
 }  // namespace ge
 
 #endif  // GE_GRAPH_MANAGER_GRAPH_MEM_ALLOCATOR_H_

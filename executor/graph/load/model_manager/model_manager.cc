@@ -30,6 +30,7 @@
 #include "register/op_impl_registry_holder_manager.h"
 #include "pne/model/flow_model_om_loader.h"
 #include "adump_api.h"
+#include "framework/runtime/rt_session.h"
 
 namespace ge {
 namespace {
@@ -37,7 +38,6 @@ constexpr size_t kCmdParSize = 2U;
 constexpr size_t kDumpCmdPairSize = 2U;
 constexpr size_t kProfCmdParaMaxSize = 1000U;
 constexpr size_t kProfStartCmdParaSize = 2U;
-constexpr int32_t kTimeSpecMiro = 1000000;
 constexpr size_t kOpNameMaxSize = 100U;
 constexpr uint64_t kOfflineSessionId = 0U;
 constexpr uint32_t kTriggerScanIntervalMs = 5U; // millisconds
@@ -1170,34 +1170,12 @@ Status ModelManager::GetAippType(const uint32_t model_id, const uint32_t index,
   return davinci_model->GetAippType(index, type, aipp_index);
 }
 
-void ModelManager::GenSessionId(uint64_t &session_id) {
-  constexpr uint64_t kSessionTimeMask = 0xFFFFFFFFFFFF0000UL;
-  constexpr uint64_t kSessionPidMask  = 0x000000000000FF00UL;
-  constexpr uint64_t kSessionBiasMask = 0x00000000000000FFUL;
-
-  constexpr uint64_t kMaskPerOffset = 8UL;
-
-  const std::lock_guard<std::mutex> lk(session_id_create_mutex_);
-
-  mmTimeval tv;
-  (void)mmGetTimeOfDay(&tv, nullptr);
-  const int64_t timestamp = (tv.tv_sec * kTimeSpecMiro) + tv.tv_usec;  // 1000000us
-
-  static const uint64_t pid = static_cast<uint64_t>(mmGetPid());
-  session_id_bias_++;
-
-  session_id = (((static_cast<uint64_t>(timestamp) << kMaskPerOffset) << kMaskPerOffset) & kSessionTimeMask) +
-               ((pid << kMaskPerOffset) & kSessionPidMask) + (session_id_bias_ & kSessionBiasMask);
-
-  GELOGD("Generate new session id: %lu.", session_id);
-}
-
 Status ModelManager::LoadFlowModelOffline(const ModelData &model, uint32_t &model_id,
                                           const uint64_t session_id, const uint32_t graph_id) {
   domi::GetContext().is_online_model = false;
   ProfilingProperties::Instance().SetProfilingLoadOfflineFlag(true);
   GenModelId(model_id);
-  GE_CHK_BOOL_RET_STATUS(session_id != INVALID_SESSION_ID, FAILED, "Seesion id can not be invalid value.");
+  GE_CHK_BOOL_RET_STATUS(session_id != INVALID_SESSION_ID, FAILED, "Session id can not be invalid value.");
   GE_CHK_BOOL_RET_STATUS(graph_id != INVALID_GRAPH_ID, FAILED, "Graph id can not be invalid value.");
   // 1.load flow model
   FlowModelPtr flow_model;
@@ -1236,7 +1214,8 @@ Status ModelManager::LoadFlowModelOffline(const ModelData &model, uint32_t &mode
   return SUCCESS;
 }
 
-Status ModelManager::LoadModelOffline(const ModelData &model, const ModelParam &model_param, uint32_t &model_id) {
+Status ModelManager::LoadModelOffline(const ModelData &model, const ModelParam &model_param, uint32_t &model_id,
+                                      const gert::RtSession *rt_session) {
   domi::GetContext().is_online_model = false;
   ProfilingProperties::Instance().SetProfilingLoadOfflineFlag(true);
   GenModelId(model_id);
@@ -1256,10 +1235,14 @@ Status ModelManager::LoadModelOffline(const ModelData &model, const ModelParam &
   /// These session_ids come from the same model, so the values of session_id are the same.
   /// Update session_id for infer in load model to avoid the same session_id.
   uint64_t new_session_id;
-  GenSessionId(new_session_id);
+  if (rt_session != nullptr) {
+    new_session_id = rt_session->GetSessionId();
+  } else {
+    new_session_id = SessionIdManager::GetNextSessionId();
+  }
 
   ProfilingManager::Instance().SetGraphIdToModelMap(model_id, model_id);
-  GELOGI("Set graph id to model map, model_id: %u.", model_id);
+  GELOGI("Set graph id to model map, model_id: %u, runtime session_id: %lu.", model_id, new_session_id);
 
   if (model_helper.GetModelType()) {
     bool is_shape_unknown = false;
@@ -1370,8 +1353,7 @@ Status ModelManager::LoadModelWithQueueParam(uint32_t &model_id,
     /// In multi-threaded inference,  using the same session_id among multiple threads may cause some threads to fail.
     /// These session_ids come from the same model, so the values of session_id are the same.
     /// Update session_id for infer in load model to avoid the same session_id.
-    uint64_t new_session_id;
-    GenSessionId(new_session_id);
+    uint64_t new_session_id = SessionIdManager::GetNextSessionId();
     ret = davinci_model->UpdateSessionId(new_session_id);
     if (ret != SUCCESS) {
       GELOGE(FAILED, "[Update][SessionId] for infer failed, SessionId:%lu.", new_session_id);

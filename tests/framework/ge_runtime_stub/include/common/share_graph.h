@@ -52,6 +52,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr MatmulV2Graph(bool with_bias, bool with_offset);
   static ge::ComputeGraphPtr SimpleFooGraph();
   static ge::ComputeGraphPtr SimpleVariableGraph(const std::string &var_name = "variable");
+  static ge::ComputeGraphPtr SimpleVariableAddGraph();
   static ge::ComputeGraphPtr SimpleFileConstantGraph(const std::string &var_name = "variable",
                                                      const std::string &file_constant_name = "file_constant",
                                                      const std::string &location = "test_file_constant.bin");
@@ -159,6 +160,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr AicoreWithRtsDebugOverflowGraph();
   static ge::ComputeGraphPtr BuildInputDirectlyConnectedToOutputGraph();
   static ge::ComputeGraphPtr MultiStreamTwoNodeGraph(int64_t &stream_num, int64_t &event_num);
+  static ge::ComputeGraphPtr GraphDynamicAndStaticGraphWithVariables(int64_t &stream_num, int64_t &event_num);
   static ge::ComputeGraphPtr MultiStreamGraphConsumersInAndCrossStream(int64_t &stream_num, int64_t &event_num);
   static ge::ComputeGraphPtr MultiStreamWithHostMemAccessCrossStream(int64_t &stream_num, int64_t &event_num);
   static ge::ComputeGraphPtr MultiStreamGraphAccessRefMemCrossStream(int64_t &stream_num, int64_t &event_num);

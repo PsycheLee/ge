@@ -115,6 +115,9 @@ TEST_F(StaticCompiledGraphTest, KnownSubgraph_WithVariable_And_SubMemInfo_Execut
   auto const1 = sub_graph->FindNode("const1");
   auto op_desc = const1->GetOpDesc();
   ge::OpDescUtilsEx::SetType(op_desc, "Variable");
+  ge::TensorUtils::SetSize(*op_desc->MutableOutputDesc(0), 64);
+  op_desc->SetOutputOffset({137438959572U});
+
   UtestRt2VarManager manager;
   Rt2VarManagerFaker rt2_var_manager_faker(manager);
   rt2_var_manager_faker.AddVar("const1", {2, 2});
@@ -126,7 +129,8 @@ TEST_F(StaticCompiledGraphTest, KnownSubgraph_WithVariable_And_SubMemInfo_Execut
   auto global_data = faker.FakeWithoutHandleAiCore("Conv2d", false).EnableSubMemInfo().Build();
   const uint64_t session_id = 1U;
 
-  ge::VarManager::Instance(session_id)->Init(0, 0, 0, 0);
+  ge::VarManager::Instance(session_id)->Init(0, session_id, 0, 0);
+  ge::VarManager::Instance(session_id)->SetVarMemLogicBase(137438959572U);
   VarManager::Instance(session_id)->SetAllocatedGraphId("const1", sub_graph->GetGraphID());
 
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();

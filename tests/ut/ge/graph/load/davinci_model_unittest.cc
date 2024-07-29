@@ -670,6 +670,8 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
   {
     const auto &node = graph->FindNode("_var_0");
     const auto &op_desc = node->GetOpDesc();
+    op_desc->SetOutputOffset(
+        {static_cast<int64_t>(1024 + VarManager::Instance(graph->GetSessionID())->GetVarMemLogicBase())});
     AttrUtils::SetBool(op_desc, VAR_ATTR_VAR_IS_BROADCAST, true);
     VarManager::Instance(graph->GetSessionID())->SetAllocatedGraphId(op_desc->GetName(), graph->GetGraphID());
   }
@@ -1165,16 +1167,16 @@ TEST_F(UtestDavinciModel, Init_variable_op) {
   OpDescPtr var1 = CreateOpDesc("var1", VARIABLE);
   var1->AddInputDesc(tensor);
   var1->AddOutputDesc(tensor);
-  var1->SetInputOffset({1024});
-  var1->SetOutputOffset({1024});
+  var1->SetInputOffset({1024 + kMemoryVarLogicBase});
+  var1->SetOutputOffset({1024 + kMemoryVarLogicBase});
   AttrUtils::SetBool(var1, VAR_ATTR_VAR_IS_BROADCAST, true);
   graph->AddNode(var1);
 
   OpDescPtr var2 = CreateOpDesc(NODE_NAME_GLOBAL_STEP, VARIABLE);
   var2->AddInputDesc(tensor);
   var2->AddOutputDesc(tensor);
-  var2->SetInputOffset({1024});
-  var2->SetOutputOffset({1024});
+  var2->SetInputOffset({1024 + kMemoryVarLogicBase});
+  var2->SetOutputOffset({1024 + kMemoryVarLogicBase});
   graph->AddNode(var2);
 
   EXPECT_EQ(model.InitNodes(graph), SUCCESS);
@@ -6108,6 +6110,24 @@ TEST_F(UtestDavinciModel, expandable_memory_allocator_fail) {
   ge::RuntimeStub::Reset();
 }
 
+TEST_F(UtestDavinciModel, test_restore_variable) {
+  DavinciModel model(0, nullptr);
+  model.session_id_ = 8765U;
+  auto var_op = std::make_shared<OpDesc>("var1", VARIABLE);
+  ASSERT_NE(var_op, nullptr);
+  GeTensorDesc desc;
+  ge::TensorUtils::SetSize(desc, 64);
+  var_op->AddOutputDesc(desc);
+  var_op->SetOutputOffset({137438959572U});
+  auto node = NodeUtils::CreatNodeWithoutGraph(var_op);
+  ASSERT_NE(node, nullptr);
+  std::vector<NodePtr> variable_nodes{node};
+  model.runtime_param_.logic_var_base = 137438959572U;
+  model.runtime_param_.var_size = 1024U;
+  EXPECT_EQ(model.RestoreDeviceVarMem(variable_nodes), SUCCESS);
+  VarManager::Instance(model.session_id_)->Destory();
+}
+
 TEST_F(UtestDavinciModel, davinci_dump_by_original_name) {
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
   uint32_t mem_offset = 0U;
@@ -6158,6 +6178,7 @@ TEST_F(UtestDavinciModel, davinci_dump_by_original_name) {
   {
     const auto &node = graph->FindNode("_var_0");
     const auto &op_desc = node->GetOpDesc();
+    op_desc->SetInputOffset({1024 + kMemoryVarLogicBase});
     AttrUtils::SetBool(op_desc, VAR_ATTR_VAR_IS_BROADCAST, true);
     VarManager::Instance(graph->GetSessionID())->SetAllocatedGraphId(op_desc->GetName(), graph->GetGraphID());
   }

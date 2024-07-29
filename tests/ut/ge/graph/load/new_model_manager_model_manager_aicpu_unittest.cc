@@ -8,21 +8,11 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
-#include <sys/time.h>
-#include <unistd.h>
-
-#include "common/debug/log.h"
-#include "common/util.h"
-#include "common/helper/model_parser_base.h"
 #include "common/types.h"
 
 #include "macro_utils/dt_public_scope.h"
-#include "common/helper/om_file_helper.h"
 #include "common/op/ge_op_utils.h"
-#include "graph/load/graph_loader.h"
-#include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/model_manager.h"
-#include "macro_utils/dt_public_unscope.h"
 
 using namespace std;
 using namespace testing;
@@ -60,24 +50,5 @@ TEST_F(UtestModelManagerModelManagerAicpu, DestroyAicpuKernel) {
   model_manager.DestroyAicpuKernel(0,0,0);
   // Load allow listener is null
   // EXPECT_EQ(ge::FAILED, mm.LoadModelOffline(model_id, data, nullptr, nullptr));
-}
-
-// test GenSessionId
-TEST_F(UtestModelManagerModelManagerAicpu, gen_session_id) {
-  ModelManager manager;
-  uint64_t session_id;
-  manager.GenSessionId(session_id);
-
-  struct timeval tv;
-  gettimeofday(&tv, nullptr);
-
-  const uint64_t kSessionPidMask  = 0x000000000000ff00;
-  const uint64_t kSessionBiasMask = 0x00000000000000ff;
-
-  uint32_t pid = getpid();
-
-  EXPECT_EQ(1, kSessionBiasMask & session_id);
-  EXPECT_EQ(pid<<8 & kSessionPidMask, kSessionPidMask & session_id);
-  //EXPECT_EQ(timestamp<<16 & kSessionTimeMask, kSessionTimeMask & session_id);
 }
 }  // namespace ge

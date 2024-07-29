@@ -15,7 +15,12 @@
 namespace gert {
 void SpanLayer::Recycle(SpanAllocator &span_allocator, DeviceAllocator &device) {
   for (auto span = free_link_.begin(), tmp_span = ++free_link_.begin(); span != free_link_.end();) {
-    if (device.GetExpandableAllocator().IsValidVirtualAddr(reinterpret_cast<MemAddr>(span->GetAddr()))) {
+    if (span->IsNewVaSpan()) {
+      (void) device.GetExpandableAllocator().FreePhysicalMemory(reinterpret_cast<MemAddr>(span->GetAddr()),
+                                                                span->GetPaList(), false, true);
+      free_link_.remove(*span);
+      span_allocator.Free(*span);
+    } else if (device.GetExpandableAllocator().IsValidVirtualAddr(reinterpret_cast<MemAddr>(span->GetAddr()))) {
       (void) device.GetExpandableAllocator().FreePhysicalMemory(reinterpret_cast<MemAddr>(span->GetAddr()),
                                                                 span->GetSize(), false, true);
     } else {
@@ -38,7 +43,10 @@ void SpanLayer::Release(SpanAllocator &span_allocator, DeviceAllocator &device) 
              "[SpanLayer]: releasing splited span [addr : %p, len : %u]", span->GetBlockAddr(), span->GetPageLen());
     }
     if (span->IsBuddyHeader()) {
-      if (device.GetExpandableAllocator().IsValidVirtualAddr(reinterpret_cast<MemAddr>(span->GetAddr()))) {
+      if (span->IsNewVaSpan()) {
+        (void) device.GetExpandableAllocator().FreePhysicalMemory(reinterpret_cast<MemAddr>(span->GetAddr()),
+                                                                  span->GetPaList());
+      } else if (device.GetExpandableAllocator().IsValidVirtualAddr(reinterpret_cast<MemAddr>(span->GetAddr()))) {
         (void) device.GetExpandableAllocator().FreePhysicalMemory(reinterpret_cast<MemAddr>(span->GetAddr()),
                                                                   span->GetSize());
       } else {

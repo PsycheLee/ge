@@ -4183,6 +4183,31 @@ ComputeGraphPtr ShareGraph::SimpleVariableGraph(const std::string &var_name) {
   return main_graph;
 }
 
+ComputeGraphPtr ShareGraph::SimpleVariableAddGraph() {
+  DEF_GRAPH(g) {
+    CHAIN(NODE("var1", "Variable")->NODE("add", "Add"));
+    CHAIN(NODE("var2", "Variable")->EDGE(0, 1)->NODE("add", "Add")->NODE("NetOutput", "NetOutput"));
+  };
+
+  auto root_graph = ToComputeGraph(g);
+
+  auto var1 = root_graph->FindNode("var1");
+  var1->GetOpDescBarePtr()->SetOutputOffset({137438953472});
+  TensorUtils::SetSize(*var1->GetOpDescBarePtr()->MutableOutputDesc(0), 64);
+  auto var2 = root_graph->FindNode("var2");
+  var2->GetOpDescBarePtr()->SetOutputOffset({137438953572});
+  TensorUtils::SetSize(*var2->GetOpDescBarePtr()->MutableOutputDesc(0), 64);
+
+  auto add = root_graph->FindNode("add");
+  AddCompileResult(add, false);
+
+  auto netoutput = root_graph->FindFirstNodeMatchType(ge::NETOUTPUT);
+  netoutput->GetOpDesc()->SetSrcName({"add"});
+  netoutput->GetOpDesc()->SetSrcIndex({0});
+
+  return root_graph;
+}
+
 ComputeGraphPtr ShareGraph::SimpleFileConstantGraph(const std::string &var_name, const std::string &file_constant_name,
                                                     const std::string &location) {
   auto main_graph = [&var_name, &file_constant_name]() {
@@ -8813,6 +8838,142 @@ ComputeGraphPtr ShareGraph::MultiStreamTwoNodeGraph(int64_t &stream_num, int64_t
   SetGraphOutShapeRange(graph);
   graph->SetGraphUnknownFlag(true);
   return graph;
+}
+
+/*
+
+     ┌──────────────────────────────────────────────┐
+     │                                              │
+     │   ┌──────┐                                   │
+     │   │data_i├───┐                               │
+     │   └──────┘   │ ┌───┐     ┌───────────────┐   │
+     │              │►│add├────►│sub_1_netoutput│   │
+     |              | |s1 |     |               |   |
+     │   ┌───────┐  │ └───┘     └───────────────┘   │
+     │   │var_1  ├──┘                               │
+     │   └───────┘                                  │
+     │                                              │
+     └─────────────────────────┬────────────────────┘
+                               │
+ ┌───────┐     ┌────┐     ┌────▼───┐
+ │ data_1├────►│relu├────►│known_op├───┐
+ |s0     |     | s1 |     |  s0    |   |
+ └───────┘     └────┘     └────────┘   │  ┌──────────────┐
+                                       ├─►│root_netoutput|
+                                       │  |   s0         |
+ ┌───────┐               ┌──────────┐  │  └──────────────┘
+ │ data_2├──────────────►│transdata ├──┘
+ |  s0   |               |    s0    |
+ └───────┘               └────-─────┘
+*/
+ComputeGraphPtr ShareGraph::GraphDynamicAndStaticGraphWithVariables(int64_t &stream_num, int64_t &event_num) {
+  std::vector<int64_t> shape = {2, 2};  // NCHW
+  // sub1
+  auto data_i = OP_CFG("Data")
+                    .TensorDesc(FORMAT_NCHW, DT_FLOAT, shape)
+                    .InCnt(1)
+                    .OutCnt(1)
+                    .Attr(ATTR_NAME_PARENT_NODE_INDEX, 0)
+                    .Attr(ATTR_NAME_INDEX, 0)
+                    .Build("data_i");
+  data_i->SetOutputOffset({32});
+
+  auto var1 = OP_CFG("Variable")
+                  .TensorDesc(FORMAT_NCHW, DT_FLOAT, shape)
+                  .InCnt(1)
+                  .OutCnt(1)
+                  .Attr(ATTR_NAME_PARENT_NODE_INDEX, 0)
+                  .Attr(ATTR_NAME_INDEX, 0)
+                  .Build("var1");
+  var1->SetOutputOffset({137438953472});
+  TensorUtils::SetSize(*var1->MutableOutputDesc(0), 64);
+  ge::AttrUtils::SetStr(var1, ge::ATTR_VARIABLE_PLACEMENT, "host");
+
+  auto add = OP_CFG("Add").TensorDesc(FORMAT_NCHW, DT_FLOAT, shape).InCnt(2).OutCnt(1).Build("add");
+  add->SetOpKernelLibName(ge::kEngineNameAiCpu.c_str());
+  add->SetOpEngineName(ge::kEngineNameAiCpu.c_str());
+  add->SetInputOffset({0, 16});
+  add->SetOutputOffset({32});
+
+  auto sub_1_netoutput = OP_CFG(ge::NETOUTPUT)
+                             .TensorDesc(FORMAT_NCHW, DT_FLOAT, shape)
+                             .InCnt(1)
+                             .OutCnt(1)
+                             .InputAttr(0, ATTR_NAME_PARENT_NODE_INDEX, 0)
+                             .Build("sub_1_netoutput");
+  sub_1_netoutput->SetInputOffset({0, 16});
+
+  // root
+  auto data_1 = OP_CFG("Data")
+                    .TensorDesc(FORMAT_NCHW, DT_FLOAT, shape)
+                    .InCnt(1)
+                    .OutCnt(1)
+                    .Attr(ATTR_NAME_INDEX, 0)
+                    .Build("data_1");
+  data_1->SetStreamId(0);
+  auto var_2 = OP_CFG("Variable")
+                   .TensorDesc(FORMAT_NCHW, DT_FLOAT, shape)
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .Attr(ATTR_NAME_INDEX, 1)
+                   .Build("var2");
+  var_2->SetStreamId(0);
+  var_2->SetOutputOffset({137438953572});
+  TensorUtils::SetSize(*var_2->MutableOutputDesc(0), 64);
+
+  auto relu = OP_CFG("Relu").TensorDesc(FORMAT_NCHW, DT_FLOAT, shape).InCnt(1).OutCnt(1).Build("relu");
+  relu->SetOpKernelLibName(ge::kEngineNameAiCore);
+  relu->SetOpEngineName(kEngineNameAiCore);
+  relu->SetStreamId(0);
+
+  auto known_op =
+      OP_CFG(ge::PARTITIONEDCALL).TensorDesc(FORMAT_NCHW, DT_FLOAT, shape).InCnt(1).OutCnt(1).Build("known_op");
+  known_op->SetStreamId(0);
+
+  auto transdata = OP_CFG("TransData").TensorDesc(FORMAT_NCHW, DT_FLOAT, shape).InCnt(1).OutCnt(1).Build("transdata");
+  transdata->SetOpKernelLibName(ge::kEngineNameAiCore.c_str());
+  transdata->SetStreamId(0);
+  auto root_netoutput =
+      OP_CFG(ge::NETOUTPUT).TensorDesc(FORMAT_NCHW, DT_FLOAT, shape).InCnt(2).OutCnt(1).Build("root_netoutput");
+  root_netoutput->SetSrcName({"known_op", "transdata"});
+  root_netoutput->SetSrcIndex({0, 1});
+  root_netoutput->SetStreamId(0);
+
+  DEF_GRAPH(sub_1) {
+    CHAIN(NODE(data_i)->NODE(add)->NODE(sub_1_netoutput));
+    CHAIN(NODE(var1)->NODE(add));
+  };
+
+  DEF_GRAPH(root) {
+    CHAIN(NODE(data_1)->NODE(relu)->NODE(known_op)->NODE(root_netoutput));
+    CHAIN(NODE(var_2)->NODE(transdata)->EDGE(0, 1)->NODE(root_netoutput));
+  };
+
+  auto graph = ToGeGraph(root);
+  auto root_graph = ge::GraphUtilsEx::GetComputeGraph(graph);
+  root_graph->SetGraphUnknownFlag(true);
+
+  auto sub_graph1 = ToGeGraph(sub_1);
+  auto compute_graph1 = ge::GraphUtilsEx::GetComputeGraph(sub_graph1);
+  compute_graph1->SetGraphUnknownFlag(false);
+  auto net_output = compute_graph1->FindNode("sub_1_netoutput");
+  net_output->GetOpDesc()->SetSrcName({"add"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+
+  auto relu_node = root_graph->FindNode("relu");
+  AddCompileResult(relu_node, false);
+  SetNoStorage(relu_node->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1 - 1, -1});
+  SetShapeRangeNoStorage(relu_node->GetOpDesc(), {1, 1}, {-1, -1});
+  auto transdata_node = root_graph->FindNode("transdata");
+  SetShapeRangeNoStorage(transdata_node->GetOpDesc(), {1, 1}, {-1, -1});
+  AddCompileResult(transdata_node, false);
+  SetNoStorage(transdata_node->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1 - 1, -1});
+
+  auto known_node = root_graph->FindNode("known_op");
+  SetSubGraph(root_graph, known_node, compute_graph1);
+
+  AddCompileResult(known_node, false);
+  return root_graph;
 }
 
 /*

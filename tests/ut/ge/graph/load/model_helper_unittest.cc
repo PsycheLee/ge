@@ -483,7 +483,9 @@ TEST_F(UtestModelHelper, RepackSoToOm)
     model_data.model_data = model.data.get();
     model_data.model_len = model.length;
     model_helper.SetRepackSoFlag(true);
-    EXPECT_EQ(model_helper.LoadModelDataAndPackSo(model_data, output_file), SUCCESS);
+    ModelBufferData buffer;
+    EXPECT_EQ(model_helper.LoadRootModel(model_data), SUCCESS);
+    EXPECT_EQ(model_helper.PackSoToModelData(model_data, output_file, buffer), SUCCESS);
     system("rm -rf outputfile_linux_x86_64.om");
   }
 
@@ -498,11 +500,29 @@ TEST_F(UtestModelHelper, RepackSoToOm)
     model_data.model_data = model.data.get();
     model_data.model_len = model.length;
     model_helper.SetRepackSoFlag(true);
-    EXPECT_EQ(model_helper.LoadModelDataAndPackSo(model_data, output_file), SUCCESS);
+    ModelBufferData buffer;
+    EXPECT_EQ(model_helper.LoadRootModel(model_data), SUCCESS);
+    EXPECT_EQ(model_helper.PackSoToModelData(model_data, output_file, buffer), SUCCESS);
     system(("rm -rf " + output_file).c_str());
   }
   system(("rm -rf " + path_vendors).c_str());
   system(("rm -rf " + opp_path + kInner).c_str());
+}
+
+TEST_F(UtestModelHelper, RepackSoToOmWithZeroCopyAddr) {
+  ModelHelper helper;
+  uint8_t data[64];
+  ModelData model_data;
+  model_data.model_data = data;
+  model_data.model_len = 64;
+  GeRootModelPtr ge_root_model = ConstructGeRootModel(false);
+  ASSERT_NE(ge_root_model, nullptr);
+  helper.root_model_ = ge_root_model;
+  ModelBufferData buffer_data;
+  EXPECT_EQ(helper.PackSoToModelData(model_data, "./tmp", buffer_data, false), SUCCESS);
+
+  EXPECT_EQ(buffer_data.data.get(), data);
+  EXPECT_EQ(buffer_data.length, 64);
 }
 
 TEST_F(UtestModelHelper, LoadRootModel_GetFileConstantWeightDirOK) {

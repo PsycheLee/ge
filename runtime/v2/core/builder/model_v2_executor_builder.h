@@ -18,6 +18,7 @@ namespace gert {
 class ModelV2ExecutorBuilder {
  public:
   ModelV2ExecutorBuilder() = default;
+  ModelV2ExecutorBuilder(RtSession *rt_session) :session_(rt_session) {}
   explicit ModelV2ExecutorBuilder(const ge::ExecuteGraphPtr &exe_graph);
   std::unique_ptr<ModelV2Executor> Build() const;
   std::unique_ptr<ModelV2Executor> Build(ExecutorType executor_type) const;
@@ -32,11 +33,13 @@ class ModelV2ExecutorBuilder {
   const ContinuousBuffer *ReadInKernelExtendInfo(const ContinuousBuffer &buffer, ModelV2Executor &executor) const;
   ge::graphStatus ReadInModelDesc(ModelV2Executor &executor) const;
   std::unique_ptr<uint8_t[]> ReadBufferFromAttr(const char *attr_name) const;
+  ge::graphStatus RestoreDeviceVarMem(ModelV2Executor &executor) const;
 
  private:
   ge::ExecuteGraphPtr exe_graph_;
   ge::ModelData model_data_;
   ge::GeRootModelPtr root_model_;
+  RtSession *session_{nullptr};
 };
 }  // namespace gert
 

@@ -63,7 +63,7 @@ Status UpdatePCTaskInfo::GetKernelHandle(void *&handle) {
 
   std::string kernel_handle_name = davinci_model_->GetBinHandleKey(*op_desc_, prefix, false);
   GE_ASSERT_TRUE(TBEHandleStore::GetInstance().FindTBEHandle(kernel_handle_name, handle),
-                 "Kernel bin is not founded for op :[%s] with kernel name:[%s]", op_desc_->GetNamePtr(),
+                 "Kernel bin is not found for op :[%s] with kernel name:[%s]", op_desc_->GetNamePtr(),
                  kernel_handle_name.c_str());
 
   return SUCCESS;

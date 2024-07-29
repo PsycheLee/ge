@@ -271,6 +271,7 @@ ge::graphStatus FFTSUpdateMixL2Args(KernelContext *context) {
     return ge::GRAPH_FAILED;
   }
   size_t work_size = workspace->GetSize();
+  FE_ASSERT_TRUE(work_size <= gert::kDefaultWorkspaceCap);
   size_t add_addr_size = (need_mode_addr == 1U);
   GELOGD("Update args size: add addr[%zu] io[%zu], workspace[%zu].", add_addr_size, io_addr_num, work_size);
   uintptr_t *args_base_addr = static_cast<uintptr_t*>(rt_args->GetArgBase());

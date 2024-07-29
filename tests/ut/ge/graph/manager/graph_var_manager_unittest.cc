@@ -149,6 +149,7 @@ TEST_F(UtestGraphVarManagerTest, test_var_manager_addr_and_free) {
       RT_MEMORY_HBM), nullptr);
   logic_value = 0;
   EXPECT_EQ(VarManager::Instance(5)->GetVarMemoryAddr(reinterpret_cast<uint8_t *>(&logic_value), RT_MEMORY_HBM), nullptr);
+  VarManager::Instance(5)->var_resource_->device_id_to_var_dev_addr_mgr_map_.clear();
 }
 
 TEST_F(UtestGraphVarManagerTest, test_var_manager_serial_deserial) {
@@ -488,5 +489,40 @@ TEST_F(UtestGraphVarManagerTest, test_check_and_set_var_loaded) {
   EXPECT_EQ(VarManager::Instance(0)->CheckAndSetVarLoaded(const1, 0), false);
   // Load again
   EXPECT_EQ(VarManager::Instance(0)->CheckAndSetVarLoaded(const1, 0), true);
+}
+
+TEST_F(UtestGraphVarManagerTest, test_var_manager_restore_var_mem) {
+  const std::vector<rtMemType_t> memory_types({RT_MEMORY_HBM, RT_MEMORY_P2P_DDR});
+  EXPECT_EQ(MemManager::Instance().Initialize(memory_types), SUCCESS);
+  uint32_t session_id = 9887U;
+  auto var_manager = VarManager::Instance(session_id);
+  var_manager->SetMemManager(&MemManager::Instance());
+  EXPECT_EQ(var_manager->Init(0, session_id, 0, 0), SUCCESS);
+
+  const map<string, string> options{{"ge.graphMemoryMaxSize", "536870912"}};
+  var_manager->SetVarMemAutoMalloc(false);
+  EXPECT_EQ(var_manager->SetMemoryMallocSize(options, 1024UL * 1024UL * 1024UL), SUCCESS);
+
+  OpDescPtr desc = std::make_shared<OpDesc>("tmp_var", VARIABLE);
+  std::vector<int64_t> s = {1, 2, 3, 4};
+  GeShape shape(s);
+  GeTensorDesc tensor_desc(shape);
+  TensorUtils::SetSize(tensor_desc, shape.GetShapeSize());
+  desc->AddOutputDesc(tensor_desc);
+  desc->SetOutputOffset({137438953472U});
+  EXPECT_EQ(var_manager->RestoreVarMem("tmp_var", desc, tensor_desc, RT_MEMORY_HBM), SUCCESS);
+
+  uint8_t *var_logic{nullptr};
+  EXPECT_EQ(var_manager->GetVarAddr("tmp_var", tensor_desc, var_logic), SUCCESS);
+  int64_t logic_value = 137438953472U;
+  EXPECT_EQ(var_manager->GetVarMemoryAddr(reinterpret_cast<uint8_t *>(&logic_value), RT_MEMORY_HBM), nullptr);
+
+  std::vector<int64_t> s2 = {16, 2, 3, 4};
+  GeShape shape2(s);
+  GeTensorDesc tensor_desc2(shape2);
+  tensor_desc2.SetDataType(DT_COMPLEX64);
+  TensorUtils::SetSize(tensor_desc2, shape2.GetShapeSize());
+  EXPECT_NE(var_manager->RestoreVarMem("tmp_var", desc, tensor_desc2, RT_MEMORY_HBM), SUCCESS);
+  var_manager->Destory();
 }
 } // namespace ge

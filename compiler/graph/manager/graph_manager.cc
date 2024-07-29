@@ -425,7 +425,7 @@ Status MallocOutputsMemory(const GraphId &graph_id, const GraphNodePtr &graph_no
   GE_ASSERT((ret_tensor_size.size() == outputs.size()), "tensor info invalid, graph_id:%u.", graph_id);
   // just device memory don't alloc
   for (size_t i = 0UL; i < outputs.size(); i++) {
-    if (outputs[i].GetSize() != 0) {
+    if (outputs[i].GetSize() != 0 && outputs[i].GetAddr() != nullptr) {
       continue;
     }
     auto mem_block = external_allocator->Malloc(ret_tensor_size[i]);
@@ -3181,8 +3181,6 @@ Status GraphManager::OptimizeStage2(ge::ComputeGraphPtr &compute_graph) {
     GE_CHK_STATUS_RET(parallel_group_pass.Run(compute_graph), "[Handle][ParallelGroup] failed.");
     GE_TIMESTAMP_EVENT_END(ParallelGroup, "ParallelGroupPass::Run.");
   }
-
-  ChangeConstTypeWhenTraining(compute_graph);
 
   ConcatNotaskPass concat_notask_pass;
   GE_ASSERT_SUCCESS(concat_notask_pass.Run(compute_graph), "[Call][Run] concat notask failed");

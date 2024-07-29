@@ -26,6 +26,8 @@
 #include "utils/utils.h"
 #include "graph/load/model_manager/aipp_utils.h"
 #include "subscriber/profiler/cann_profiler_v2.h"
+#include "framework/runtime/model_rt_var_manager.h"
+#include "graph/manager/session_id_manager.h"
 
 namespace gert {
 namespace {
@@ -75,9 +77,9 @@ inline ge::graphStatus CheckModelInputsNum(const void *void_ed, size_t tensor_nu
 using ge::Status;
 ge::graphStatus ModelV2Executor::ArrangeModelLoadArg(const ModelLoadArg &arg, std::vector<void *> &const_inputs) const {
   // 默认sessionid为0的session
-  static RtSession default_session;
   if (arg.rt_session == nullptr) {
-    const_inputs.emplace_back(&default_session);
+    GE_ASSERT_NOTNULL(default_session_);
+    const_inputs.emplace_back(default_session_.get());
   } else {
     const_inputs.emplace_back(arg.rt_session);
   }
@@ -147,6 +149,28 @@ ge::graphStatus ModelV2Executor::SpecifyArgsInputs(const ModelExecuteArg &arg, s
   GE_RETURN_IF_ERROR(graph_executor.SpecifyInput(notifies, input_num++));
   return ge::GRAPH_SUCCESS;
 }
+
+ge::Status ModelV2Executor::InitRtVarManager(const ModelLoadArg &load_arg) {
+  RtSession *rt_session = load_arg.rt_session;
+  if (rt_session != nullptr) {
+    if (load_session_id_ != std::numeric_limits<uint64_t>::max()) {
+      GE_ASSERT(rt_session->GetSessionId() == load_session_id_,
+                "Session id [%ld] from load arg mismatch with created value [%ld]， this scene is not supported.",
+                rt_session->GetSessionId(), load_session_id_);
+      if (rt_session->GetVarManager() == nullptr) {
+        auto rt_var_manager = ModelRtVarManager::Instance(rt_session->GetSessionId());
+        GE_ASSERT_NOTNULL(rt_var_manager);
+        rt_session->SetVarManager(rt_var_manager.get());
+      }
+    }
+  } else {
+    uint64_t session_id = ge::SessionIdManager::GetNextSessionId();
+    default_session_ = ge::MakeUnique<RtSession>(session_id);
+    GE_ASSERT_NOTNULL(default_session_);
+  }
+  return ge::SUCCESS;
+}
+
 ge::graphStatus ModelV2Executor::Load(const ModelExecuteArg &arg, const ModelLoadArg &load_arg) {
   if (state_ != ExecutorState::kInit) {
     GELOGE(ge::PARAM_INVALID, "Can not load now, the model has been loaded(%d)", static_cast<int32_t>(state_));
@@ -157,6 +181,8 @@ ge::graphStatus ModelV2Executor::Load(const ModelExecuteArg &arg, const ModelLoa
 
   auto ret = init_executor.Load();
   GE_ASSERT_SUCCESS(ret, "Failed to load init graph");
+
+  GE_ASSERT_SUCCESS(InitRtVarManager(load_arg));
   std::vector<void *> const_inputs;
   GE_RETURN_IF_ERROR(ArrangeModelLoadArg(load_arg, const_inputs));
   GE_RETURN_IF_ERROR(CheckModelInputsNum(init_executor.GetExecutionData(), const_inputs.size(), kArgCount));
@@ -199,6 +225,10 @@ ge::graphStatus ModelV2Executor::UnLoad() {
   ret = graphs_[kDeInitExeGraph].UnLoad();
   GE_ASSERT_SUCCESS(ret, "Failed to unload de-init graph");
   state_ = ExecutorState::kInit;
+
+  if (load_session_id_ != std::numeric_limits<uint64_t>::max()) {
+    gert::RtVarManagerPool::Instance().RemoveRtVarManager(load_session_id_);
+  }
 
   OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
   return ge::GRAPH_SUCCESS;

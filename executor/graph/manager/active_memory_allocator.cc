@@ -13,17 +13,18 @@
 #include "common/checker.h"
 
 namespace {
-void AlignSize(size_t &size) {
-  size = (size + ge::kLargePageSize - 1U) / ge::kLargePageSize * ge::kLargePageSize;
+// align_size是2的n次方
+size_t AlignSize(const size_t size, const size_t align_size) {
+  return ((size + align_size - 1U) & (~(align_size - 1U)));
 }
 
 uint8_t *Malloc(const std::string &purpose, const rtMemType_t memory_type, const uint32_t device_id,
-                size_t &malloc_size) {
+                const size_t align_size, size_t &malloc_size) {
   void *memory_addr = nullptr;
   // 2M对齐减少内存浪费，如果不对齐，比如申请大小2.1M，最终驱动会申请4M内存，后面1.9M没使用
   // 对齐后这里就会申请4M，实际使用2.1M剩余的可以继续被复用
-  if (malloc_size > ge::kLargePageSize) {
-    AlignSize(malloc_size);
+  if (malloc_size > align_size) {
+    malloc_size = AlignSize(malloc_size, align_size);
   }
 
   if (rtMalloc(&memory_addr, malloc_size, memory_type, GE_MODULE_NAME_U16) != RT_ERROR_NONE) {
@@ -157,7 +158,7 @@ void ActiveMemoryAllocator::MallocActiveMemorys(const std::string &purpose, Logi
     // Malloc memory
     if (logical_memory.alloc) {
       size_t malloc_size = static_cast<size_t>(logical_memory.memory_size);
-      logical_memory.active_addr = Malloc(purpose, memory_type_, device_id_, malloc_size);
+      logical_memory.active_addr = Malloc(purpose, memory_type_, device_id_, kDrvPageSize, malloc_size);
       if (logical_memory.active_addr == nullptr) {
         return;
       }
@@ -263,8 +264,9 @@ Status ExpandableActiveMemoryAllocator::MallocPhysicalMemoryAndMap(const std::st
                                                                    const size_t memory_size) {
   if (memory_size > used_memory_size_) {
     auto virtual_active_addr = virtual_active_addr_ + used_memory_size_;
+    size_t reuse_size = 0U;
     GE_ASSERT_SUCCESS(active_memory_allocator_.MallocPhysicalMemory(purpose, virtual_active_addr,
-                                                                    memory_size - used_memory_size_));
+                                                                    memory_size - used_memory_size_, reuse_size));
     mapped_memory_addrs_.emplace_back(virtual_active_addr, memory_size - used_memory_size_);
   }
   return SUCCESS;
@@ -280,11 +282,11 @@ uint8_t *ExpandableActiveMemoryAllocatorImp::ReserveVirtualMemory(size_t &virtua
     return virtual_memory_addr_base_;
   }
 
-  AlignSize(virtual_memory_size);
+  virtual_memory_size = AlignSize(virtual_memory_size, page_size_);
   virtual_memory_size_ = virtual_memory_size;
 
-  GE_ASSERT_TRUE((virtual_memory_size_ % page_size_) == 0U);
-  const size_t memory_block_count = virtual_memory_size_ / page_size_;
+  GE_ASSERT_EQ((virtual_memory_size_ & page_size_mask_), 0U);
+  const size_t memory_block_count = virtual_memory_size_ >> page_size_bits_;
   physical_memorys_.resize(memory_block_count);
   device_id_ = device_id;
   prop_.side = 1U; // device memory
@@ -293,13 +295,16 @@ uint8_t *ExpandableActiveMemoryAllocatorImp::ReserveVirtualMemory(size_t &virtua
   prop_.pg_type = 1U; // huge page
   prop_.mem_type = 0U;
   prop_.reserve = 0U;
-
+  free_physical_memorys_.reserve(memory_block_count);
+  pa_list_.reserve(memory_block_count);
+  map_count_ = 0U;
   void *virtual_addr = nullptr;
   GE_WARN_ASSERT(rtReserveMemAddress(&virtual_addr, virtual_memory_size_, 0U, nullptr, 1U) == RT_ERROR_NONE);
   virtual_memory_addr_base_ = reinterpret_cast<uint8_t *>(virtual_addr);
   GE_WARN_ASSERT(virtual_memory_addr_base_ != nullptr);
-  GEEVENT("virtual_active_addr_base:%p virtual_memory_size:%zu device_id:%u.",
-          virtual_memory_addr_base_, virtual_memory_size_, device_id_);
+  log_level_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
+  GEEVENT("virtual_active_addr_base:%p virtual_memory_size:%s device_id:%u.",
+          virtual_memory_addr_base_, ActiveMemoryUtil::SizeToString(virtual_memory_size_).c_str(), device_id_);
   return virtual_memory_addr_base_;
 }
 
@@ -311,92 +316,379 @@ void ExpandableActiveMemoryAllocatorImp::ReleaseVirtualMemory() noexcept {
             virtual_memory_addr_base_, virtual_memory_size_, device_id_);
     virtual_memory_size_ = 0U;
     virtual_memory_addr_base_ = nullptr;
+    for (auto physical_memorys : physical_memorys_) {
+      if (physical_memorys.is_using || (physical_memorys.ref_count != 0U)
+          || (physical_memorys.physical_map_count != 0U) || (physical_memorys.handle != nullptr)) {
+        GELOGE(ge::FAILED, "index:%zu is_using:%d ref_count:%zu physical_map_count:%zu handle:%p",
+               physical_memorys.index, physical_memorys.is_using, physical_memorys.ref_count,
+               physical_memorys.physical_map_count, physical_memorys.handle);
+      }
+    }
   }
 }
 
 Status ExpandableActiveMemoryAllocatorImp::GetIndex(const uint8_t *const virtual_memory_addr,
                                                     const size_t virtual_memory_size,
                                                     size_t &index_begin,
-                                                    size_t &index_end) const {
+                                                    size_t &index_end,
+                                                    size_t &end_remain_size) const {
   const size_t
       offset_begin = static_cast<size_t>(PtrToValue(virtual_memory_addr) - PtrToValue(virtual_memory_addr_base_));
-  index_begin = offset_begin / page_size_;
-  index_end = (offset_begin + virtual_memory_size) / page_size_;
+  index_begin = offset_begin >> page_size_bits_;
+  index_end = (offset_begin + virtual_memory_size) >> page_size_bits_;
 
   // |****|****|****|****|
   //           |****|
   //         begin end
   // end恰好处于边界点时，实际上用的是index - 1对应的物理内存
-  if ((index_end >= 1U) && ((offset_begin + virtual_memory_size) % page_size_) == 0U) {
+  if ((index_end >= 1U) && ((offset_begin + virtual_memory_size) & page_size_mask_) == 0U) {
     index_end -= 1U;
   }
 
   // |****|****|****|****|
   //              |******|
-  if ((index_end >= physical_memorys_.size()) && (physical_memorys_.size() > 0U)) {
-    if ((offset_begin + virtual_memory_size) > (page_size_ * physical_memorys_.size())) {
+  const size_t physical_memorys_counts = physical_memorys_.size();
+  if ((index_end >= physical_memorys_counts) && (physical_memorys_counts > 0U)) {
+    if ((offset_begin + virtual_memory_size) > (physical_memorys_counts << page_size_bits_)) {
       GELOGE(FAILED, "virtual_memory_addr:%p virtual_memory_size:%zu is invalid.",
              virtual_memory_addr, virtual_memory_size);
       return FAILED;
     }
-    index_end = physical_memorys_.size() - 1U;
+    index_end = physical_memorys_counts - 1U;
   }
-  GE_ASSERT_TRUE(index_end < physical_memorys_.size());
+  // 这里保证index合法性，后续使用时不需要再校验
+  GE_ASSERT_TRUE(index_begin < physical_memorys_counts);
+  GE_ASSERT_TRUE(index_end < physical_memorys_counts);
+
+  // end_remain_size非0需要多申请一块
+  if (index_begin < index_end) {
+    // ref_count为0表示尾块空闲可以当一个完整块使用
+    if (physical_memorys_[index_end].ref_count == 0U) {
+      end_remain_size = 0U;
+    } else {
+      end_remain_size = (offset_begin + virtual_memory_size) & page_size_mask_;
+    }
+    GELOGI("index_begin:%zu index_end:%zu begin_remain_size:%zu end_remain_size:%zu ref_count:%zu", index_begin,
+           index_end, offset_begin & page_size_mask_, end_remain_size, physical_memorys_[index_end].ref_count);
+  }
+  return SUCCESS;
+}
+
+void ExpandableActiveMemoryAllocatorImp::PutToFreeList(PhysicalMemoryInfo &physical_memory) {
+  if ((!physical_memory.in_free_list) && (physical_memory.ref_count == 0U) && (!physical_memory.is_using)
+      && (physical_memory.handle != nullptr)) {
+    free_physical_memorys_.emplace_back(physical_memory.index);
+    physical_memory.in_free_list = true;
+  }
+}
+
+bool ExpandableActiveMemoryAllocatorImp::PopFromFreeList(size_t &index) {
+  while(!free_physical_memorys_.empty()) {
+    auto &physical_memory = physical_memorys_[free_physical_memorys_.back()];
+    free_physical_memorys_.pop_back();
+    physical_memory.in_free_list = false;
+    if ((physical_memory.ref_count == 0U) && (!physical_memory.is_using) && (physical_memory.handle != nullptr)) {
+      index = physical_memory.index;
+      return true;
+    }
+  }
+  return false;
+}
+
+Status ExpandableActiveMemoryAllocatorImp::MallocPhysicalMemory(uint8_t *const virtual_memory_addr,
+    const std::vector<size_t> &pa_list, bool need_map) {
+  const size_t pa_list_size = pa_list.size();
+  GELOGI("pa_list_size:%zu index_begin:%zu index_end:%zu", pa_list_size, pa_list.front(), pa_list.back());
+
+  auto unmap_func = [&pa_list, virtual_memory_addr, this](const size_t index) {
+    for (size_t i = 0U; i < index; ++i) {
+      auto &physical_memory = physical_memorys_[pa_list[i]];
+      if (physical_memory.physical_map_count > 0U) {
+        physical_memory.physical_map_count--;
+      }
+      physical_memory.is_using = false;
+      void *map_addr = reinterpret_cast<void *>(virtual_memory_addr + (i << page_size_bits_));
+      (void) rtUnmapMem(map_addr);
+    }
+  };
+
+  for (size_t index = 0U; index < pa_list_size; ++index) {
+    auto &physical_memory = physical_memorys_[pa_list[index]];
+    if (!physical_memory.is_using) {
+      physical_memory.is_using = true;
+      if (!need_map) {
+        continue;
+      }
+      void *map_addr = reinterpret_cast<void *>(virtual_memory_addr + (index << page_size_bits_));
+      if (rtMapMem(map_addr, page_size_, 0U, physical_memory.handle, 0U) != RT_ERROR_NONE) {
+        REPORT_INNER_ERROR("E19999", "call rtMapMem failed, map_addr:%p", map_addr);
+        GELOGE(FAILED, "call rtMapMem failed, map_addr:%p", map_addr);
+        unmap_func(index);
+        return FAILED;
+      }
+      HP_LOGD("MapMem addr:%p index:%zu size:%zu success, virtual_memory_addr:%p.",
+              map_addr, physical_memory.index, page_size_, virtual_memory_addr);
+      map_count_++;
+      physical_memory.physical_map_count++;
+      continue;
+    }
+    GELOGI("PHYSICAL_MEM_USING index:%zu ref_count:%zu is_using:%d", pa_list[index],
+           physical_memory.ref_count, physical_memory.is_using);
+    // index对应的物理内存被占用，回滚未被占用的物理内存状态
+    for (size_t i = 0U; i < index; ++i) {
+      auto &physical_memory = physical_memorys_[pa_list[i]];
+      if (physical_memory.is_using) {
+        physical_memory.is_using = false;
+      }
+      PutToFreeList(physical_memory);
+    }
+    return PHYSICAL_MEM_USING;
+  }
+  return SUCCESS;
+}
+
+Status ExpandableActiveMemoryAllocatorImp::ProcessPhysicalMemoryUsing(size_t index_begin, size_t index_end,
+    size_t index_using, size_t end_remain_size, size_t &reuse_size) {
+  size_t roll_back_end = index_end;
+  if ((roll_back_end > 0U) && (end_remain_size > 0U)) {
+    roll_back_end--;
+    // 回滚尾块内存状态
+    auto &physical_memory = physical_memorys_[index_end];
+    if (physical_memory.ref_count > 0U) {
+      physical_memory.ref_count--;
+    }
+  }
+
+  // 低地址没分内存，高地址内存被占用，跳过已经分配的内存块
+  if (NeedAllocPa(index_begin)) {
+    reuse_size = 0U;
+    for (int64_t index = static_cast<int64_t>(roll_back_end);
+         (index >= 0) && (physical_memorys_[index].handle != nullptr); --index) {
+      reuse_size += page_size_;
+    }
+    reuse_size += end_remain_size;
+  }
+
+  // 回滚其它内存块状态
+  size_t roll_back_size = end_remain_size;
+  for (size_t index = roll_back_end; ((index > index_using) && (roll_back_size < reuse_size)); --index) {
+    auto &free_physical_memory = physical_memorys_[index];
+    if ((free_physical_memory.ref_count > 0U) && (free_physical_memory.is_using)) {
+      free_physical_memory.ref_count--;
+      free_physical_memory.is_using = false;
+      if (!free_physical_memory.in_free_list) {
+        PutToFreeList(free_physical_memory);
+      }
+    }
+    roll_back_size += page_size_;
+  }
+  return PHYSICAL_MEM_USING;
+}
+
+Status ExpandableActiveMemoryAllocatorImp::ProcessNewVa(size_t index_end, size_t end_remain_size, size_t new_va_size,
+    size_t &reuse_size) {
+  for (const auto index : pa_list_) {
+    auto &physical_memory = physical_memorys_[index];
+    if (physical_memory.ref_count > 0U) {
+      physical_memory.ref_count--;
+    }
+    if (physical_memory.is_using) {
+      physical_memory.is_using = false;
+    }
+  }
+
+  if (end_remain_size > 0U) {
+    auto &physical_memory = physical_memorys_[index_end];
+    if (physical_memory.ref_count > 0U) {
+      physical_memory.ref_count--;
+    }
+  }
+
+  reuse_size += end_remain_size;
+  GE_ASSERT_EQ(new_va_size, pa_list_.size());
+  GELOGI("pa_list_size:%zu", pa_list_.size());
+  return NEW_VA;
+}
+
+size_t ExpandableActiveMemoryAllocatorImp::RecyclePhysicalMemory(size_t new_va_count, size_t end_remain_size,
+    size_t index_end, size_t &index_begin, bool &recycle) {
+  size_t index = 0U;
+  size_t recycle_count = 0U;
+  recycle = (((theory_min_size_ * kRatioBase) / (physical_memory_size_ + page_size_)) < kTheoryRatio);
+  while(recycle && (pa_list_.size() < new_va_count) && PopFromFreeList(index)) {
+    auto &free_physical_memory = physical_memorys_[index];
+    free_physical_memory.is_using = true;
+    pa_list_.emplace_back(free_physical_memory.index);
+    recycle_count++;
+  }
+
+  if (recycle_count > 0U) {
+    index_begin = index_end - (new_va_count - recycle_count);
+    // 尾块完整可用
+    if ((end_remain_size == 0U) && (index_begin < index_end)) {
+      index_begin++;
+    }
+  }
+  GELOGI("Current physical_memory_size:%zu theory_size:%zu page_size:%zu reach theory rate:%.2f%s recycle:%d "
+         "new_va_count:%zu recycle_count:%zu", physical_memory_size_, theory_size_, page_size_,
+         (kRatioBase * static_cast<float>(theory_min_size_)) / static_cast<float>(physical_memory_size_ + page_size_),
+         "%", recycle, new_va_count, recycle_count);
+  return recycle_count;
+}
+
+void ExpandableActiveMemoryAllocatorImp::ReleasePhysicalMemory(PhysicalMemoryInfo &physical_memory) {
+  if (physical_memory.ref_count > 0U) {
+    physical_memory.ref_count--;
+    if (physical_memory.ref_count == 0U) {
+      ReleasePhysicalMemoryByIndex(physical_memory.index);
+    }
+  }
+  if (physical_memory.ref_count == 0U) {
+    physical_memory.is_using = false;
+  }
+}
+
+Status ExpandableActiveMemoryAllocatorImp::MallocPhysicalMemoryByIndex(const std::string &purpose, size_t index,
+    size_t index_end, bool need_alloc_pa, size_t &reuse_size) {
+  auto release_func = [index_end, this](const size_t index) {
+    for (size_t i = index_end; i > index; --i) {
+      ReleasePhysicalMemory(physical_memorys_[i]);
+    }
+
+    // 释放回收的空洞对应的物理内存
+    for (const auto index : pa_list_) {
+      ReleasePhysicalMemory(physical_memorys_[index]);
+    }
+  };
+
+  rtDrvMemHandle_t *handle = nullptr;
+  if (rtMallocPhysical(&handle, page_size_, &prop_, 0U) != RT_ERROR_NONE) {
+    release_func(index);
+    REPORT_INNER_ERROR("E19999", "call rtMallocPhysical failed, size:%zu", page_size_);
+    GELOGE(FAILED, "call rtMallocPhysical failed, size:%zu", page_size_);
+    return FAILED;
+  }
+
+  void *map_addr = reinterpret_cast<void *>(virtual_memory_addr_base_ + (index << page_size_bits_));
+  if (rtMapMem(map_addr, page_size_, 0U, handle, 0U) != RT_ERROR_NONE) {
+    (void) rtFreePhysical(handle);
+    REPORT_INNER_ERROR("E19999", "call rtMapMem failed, map_addr:%p", map_addr);
+    GELOGE(FAILED, "call rtMapMem failed, map_addr:%p", map_addr);
+    release_func(index);
+    return FAILED;
+  }
+  map_count_++;
+  auto &malloc_physical_memory = physical_memorys_[index];
+  malloc_physical_memory.index = index;
+  malloc_physical_memory.handle = handle;
+  malloc_physical_memory.ref_count = 1UL;
+  malloc_physical_memory.is_using = true;
+  malloc_physical_memory.physical_map_count = 1U;
+  malloc_physical_memory.is_physical_recycle = false;
+  HP_LOGD("MapMem addr:%p index:%zu size:%zu success, total physical_memory_size:%zu.",
+         map_addr, index, page_size_, physical_memory_size_);
+
+  physical_memory_size_ += page_size_;
+  reuse_size += page_size_;
+  if (need_alloc_pa) {
+    pa_list_.emplace_back(index);
+  }
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, ToMallocMemInfo(purpose, map_addr, device_id_, GE_MODULE_NAME_U16).c_str(),
+                          page_size_);
   return SUCCESS;
 }
 
 Status ExpandableActiveMemoryAllocatorImp::MallocPhysicalMemory(const std::string &purpose,
-                                                                const uint8_t *const virtual_memory_addr,
-                                                                const size_t virtual_memory_size) {
+    const uint8_t *const virtual_memory_addr, const size_t virtual_memory_size, size_t &reuse_size) {
   if (!IsValidVirtualAddr(virtual_memory_addr)) {
     return SUCCESS;
   }
   size_t index_begin = 0U;
   size_t index_end = 0U;
-  GE_ASSERT_SUCCESS(GetIndex(virtual_memory_addr, virtual_memory_size, index_begin, index_end));
+  size_t end_remain_size = 0U;
+  GE_ASSERT_SUCCESS(GetIndex(virtual_memory_addr, virtual_memory_size, index_begin, index_end, end_remain_size));
 
-  auto release_func = [index_begin, this] (const size_t index) {
-    for (size_t i = index_begin; i < index; ++i) {
-      if (physical_memorys_[i].ref_count > 0U) {
-        physical_memorys_[i].ref_count--;
-        if (physical_memorys_[i].ref_count == 0U) {
-          ReleasePhysicalMemoryByIndex(i);
-        }
+  pa_list_.clear();
+  size_t recycle_count = 0U;
+  bool recycle = false;
+  size_t new_va_count = AlignSize(virtual_memory_size, page_size_) >> page_size_bits_;
+  for (int64_t index = static_cast<int64_t>(index_end); index >= static_cast<int64_t>(index_begin); --index) {
+    auto &physical_memory = physical_memorys_[index];
+    if (physical_memory.handle == nullptr) {
+      // 物理内存被回收后会，需要直接给VA分配内存并绑定，不能创建NEW_VA
+      if ((!physical_memory.is_physical_recycle) && (!recycle)) {
+        recycle_count = RecyclePhysicalMemory(new_va_count, end_remain_size, index_end, index_begin, recycle);
       }
-    }
-  };
-  for (size_t index = index_begin; index <= index_end; ++index) {
-    if (physical_memorys_[index].handle == nullptr) {
-      rtDrvMemHandle_t *handle = nullptr;
-      if (rtMallocPhysical(&handle, page_size_, &prop_, 0U) != RT_ERROR_NONE) {
-        release_func(index);
-        REPORT_INNER_ERROR("E19999", "call rtMallocPhysical failed, size:%zu", page_size_);
-        GELOGE(FAILED, "call rtMallocPhysical failed, size:%zu", page_size_);
-        return FAILED;
+      // 连续可用内存块加回收的内存块已经满足申请内存大小直接退出，否则会多分一块内存
+      if ((pa_list_.size() == new_va_count) || (index < static_cast<int64_t>(index_begin))) {
+        break;
       }
-      void *map_addr = reinterpret_cast<void *>(virtual_memory_addr_base_ + index * page_size_);
-      if (rtMapMem(map_addr, page_size_, 0U, handle, 0U) != RT_ERROR_NONE) {
-        (void) rtFreePhysical(handle);
-        release_func(index);
-        REPORT_INNER_ERROR("E19999", "call rtMapMem failed, map_addr:%p", map_addr);
-        GELOGE(FAILED, "call rtMapMem failed, map_addr:%p", map_addr);
-        return FAILED;
-      }
-      physical_memorys_[index].handle = handle;
-      physical_memorys_[index].ref_count = 1UL;
-      physical_memory_size_ += page_size_;
-      GELOGD("MapMem addr:%p size:%zu success, total physical_memory_size:%zu.",
-             map_addr, page_size_, physical_memory_size_);
-      GE_PRINT_DYNAMIC_MEMORY(rtMalloc, ToMallocMemInfo(purpose, map_addr, device_id_, GE_MODULE_NAME_U16).c_str(),
-                              page_size_);
+      GE_ASSERT_SUCCESS(MallocPhysicalMemoryByIndex(purpose, index, index_end, NeedAllocPa(index_begin), reuse_size));
     } else {
-      physical_memorys_[index].ref_count++;
+      // end_remain_size 不为0 ref_count为0，整个尾块也可用，否则部分可用
+      HP_LOGD("index:%zu ref_count:%zu, is_using:%d, total physical_memory_size:%zu.",
+              index, physical_memory.ref_count, physical_memory.is_using, physical_memory_size_);
+      if ((physical_memory.ref_count > 0U) && IsBoundary(index, index_begin, index_end)) {
+        physical_memory.ref_count++;
+        continue;
+      }
+      if (physical_memory.is_using) {
+        HP_LOGD("PHYSICAL_MEM_USING index:%zu ref_count:%zu.", index, physical_memory.ref_count);
+        // 默认跳过整个需要分配的内存大小
+        reuse_size = virtual_memory_size;
+        return ProcessPhysicalMemoryUsing(index_begin, index_end, index, end_remain_size, reuse_size);
+      }
+
+      physical_memory.is_using = true;
+      physical_memory.ref_count++;
+      reuse_size += page_size_;
+      if (NeedAllocPa(index_begin)) {
+        pa_list_.emplace_back(index);
+      }
     }
-    GELOGD("index:%zu ref_count:%zu, total physical_memory_size:%zu.",
-           index, physical_memorys_[index].ref_count, physical_memory_size_);
   }
   GELOGI("virtual_memory_addr:%p virtual_memory_size:%zu success, total physical_memory_size:%zu.",
          virtual_memory_addr, virtual_memory_size, physical_memory_size_);
+  if (recycle && (recycle_count > 0U)) {
+    return ProcessNewVa(index_end, end_remain_size, new_va_count, reuse_size);
+  }
+  return SUCCESS;
+}
+
+Status ExpandableActiveMemoryAllocatorImp::FreePhysicalMemory(uint8_t *const virtual_memory_addr,
+                                                              const std::vector<size_t> &pa_list,
+                                                              const bool reduce_ref,
+                                                              const bool release) {
+  size_t pa_list_size = pa_list.size();
+  GELOGI("pa_list_size:%zu index_begin:%zu index_end:%zu reduce_ref:%d release:%d",
+         pa_list_size, pa_list.front(), pa_list.back(), reduce_ref, release);
+  for (size_t index = 0U; index < pa_list_size; ++index) {
+    const auto malloc_index = pa_list[index];
+    auto &physical_memory = physical_memorys_[malloc_index];
+    if (physical_memory.handle == nullptr) {
+      GELOGW("index:%zu physical_memory.handle is nullptr", malloc_index);
+      continue;
+    }
+    if (reduce_ref && physical_memory.is_using) {
+      physical_memory.is_using = false;
+    }
+    if (release) {
+      // new va需要用新的index
+      void *map_addr = reinterpret_cast<void *>(virtual_memory_addr + (index << page_size_bits_));
+      (void) rtUnmapMem(map_addr);
+      map_count_--;
+      if (physical_memory.physical_map_count > 0U) {
+        physical_memory.physical_map_count--;
+      }
+    } else {
+      PutToFreeList(physical_memory);
+    }
+  }
+  if (release) {
+    (void) rtReleaseMemAddress(virtual_memory_addr);
+    GEEVENT("virtual_memory_addr:%p virtual_memory_size:%zu device_id:%u", virtual_memory_addr,
+            pa_list.size() * page_size_, device_id_);
+  }
   return SUCCESS;
 }
 
@@ -409,18 +701,29 @@ Status ExpandableActiveMemoryAllocatorImp::FreePhysicalMemory(const uint8_t *con
   }
   size_t index_begin = 0U;
   size_t index_end = 0U;
-  GE_ASSERT_SUCCESS(GetIndex(virtual_memory_addr, virtual_memory_size, index_begin, index_end));
+  size_t end_remain_size = 0U;
+  GE_ASSERT_SUCCESS(GetIndex(virtual_memory_addr, virtual_memory_size, index_begin, index_end, end_remain_size));
   for (size_t index = index_begin; index <= index_end; ++index) {
-    if (physical_memorys_[index].handle == nullptr) {
+    auto &physical_memory = physical_memorys_[index];
+    if (physical_memory.handle == nullptr) {
       continue;
     }
-    if (reduce_ref && (physical_memorys_[index].ref_count > 0U)) {
-      physical_memorys_[index].ref_count--;
-      GELOGD("Reduce reference count index:%zu ref_count:%zu, total physical_memory_size:%zu.",
-             index, physical_memorys_[index].ref_count, physical_memory_size_);
+    if (reduce_ref && (physical_memory.ref_count > 0U)) {
+      physical_memory.ref_count--;
+      HP_LOGD("Reduce reference count index:%zu ref_count:%zu, is_using:%d, total physical_memory_size:%zu.",
+             index, physical_memory.ref_count, physical_memory.is_using, physical_memory_size_);
+      if (physical_memory.ref_count > 0U) {
+        continue;
+      }
+      if (physical_memory.is_using) {
+        physical_memory.is_using = false;
+      }
+      if (!physical_memory.in_free_list) {
+        PutToFreeList(physical_memory);
+      }
     }
 
-    if (release && (physical_memorys_[index].ref_count == 0U)) {
+    if (release && (physical_memory.ref_count == 0U)) {
       ReleasePhysicalMemoryByIndex(index);
     }
   }
@@ -432,12 +735,61 @@ Status ExpandableActiveMemoryAllocatorImp::FreePhysicalMemory(const uint8_t *con
 }
 
 void ExpandableActiveMemoryAllocatorImp::ReleasePhysicalMemoryByIndex(const size_t index) {
-  void *map_addr = reinterpret_cast<void *>(virtual_memory_addr_base_ + index * page_size_);
-  (void) rtUnmapMem(map_addr);
-  (void) rtFreePhysical(physical_memorys_[index].handle);
-  physical_memory_size_ -= page_size_;
-  physical_memorys_[index].handle = nullptr;
-  GELOGI("Unmap and free addr:%p size:%zu success, total physical_memory_size:%zu.", map_addr, page_size_,
-         physical_memory_size_);
+  auto &physical_memory = physical_memorys_[index];
+  GELOGD("index:%zu malloc index:%zu.", index, physical_memory.index);
+  if (physical_memory.physical_map_count > 0U) {
+    physical_memory.physical_map_count--;
+  }
+  if (physical_memory.handle == nullptr) {
+    return;
+  }
+
+  void *map_addr = nullptr;
+  if (physical_memory.physical_map_count == 0U) {
+    map_addr = reinterpret_cast<void *>(virtual_memory_addr_base_ + (index << page_size_bits_));
+    (void) rtUnmapMem(map_addr);
+    map_count_--;
+    (void) rtFreePhysical(physical_memory.handle);
+    physical_memory_size_ -= page_size_;
+    physical_memory.handle = nullptr;
+    physical_memory.is_physical_recycle = true;
+    GELOGI("Unmap and free addr:%p size:%zu success, total physical_memory_size:%zu index:%zu physical_map_count:%zu.",
+           map_addr, page_size_, physical_memory_size_, index, physical_memory.physical_map_count);
+  }
+}
+
+std::string ActiveMemoryUtil::SizeToString(size_t size) {
+  const size_t kG = 1024UL * 1024UL * 1024UL;
+  const size_t kM = 1024UL * 1024UL;
+  const size_t kK = 1024UL;
+  const size_t kPrecision = 2U;
+  std::string return_value;
+  std::stringstream ss;
+  ss << std::fixed << std::setprecision(kPrecision);
+  if (size > kG) {
+    double sizeG = static_cast<double>(size) / static_cast<double>(kG);
+    ss << sizeG;
+    return_value = std::to_string(size);
+    return_value.append("(");
+    return_value.append(ss.str());
+    return_value.append("G)");
+  } else if (size > kM) {
+    double sizeM = static_cast<double>(size) / static_cast<double>(kM);
+    ss << sizeM;
+    return_value = std::to_string(size);
+    return_value.append("(");
+    return_value.append(ss.str());
+    return_value.append("M)");
+  } else if (size > kK) {
+    double sizeK = static_cast<double>(size) / static_cast<double>(kK);
+    ss << sizeK;
+    return_value = std::to_string(size);
+    return_value.append("(");
+    return_value.append(ss.str());
+    return_value.append("K)");
+  } else {
+    return_value = std::to_string(size);
+  }
+  return return_value;
 }
 }  // namespace ge
