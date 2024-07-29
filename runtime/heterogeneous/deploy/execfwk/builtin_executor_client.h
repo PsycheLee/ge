@@ -53,6 +53,8 @@ class BuiltinExecutorClient : public PneExecutorClient {
   virtual pid_t GetPid() const { return pid_; }
   Status DoGrantQueues(int32_t pid, const std::vector<DeployQueueAttr> &queue_attrs) override;
 
+  Status DoBindHostPid(const int32_t pid) override;
+
  private:
   Status GrantQueues(const deployer::ExecutorRequest_BatchLoadModelMessage &load_model_desc);
   Status GrantDynamicSchedQueues(const deployer::ExecutorRequest_BatchLoadModelMessage &load_model_desc);
@@ -71,6 +73,9 @@ class BuiltinExecutorClient : public PneExecutorClient {
   std::mutex mutex_;
   // key: pid, value: queue_attr key
   std::map<int32_t, std::set<std::string>> grant_queues_map_;
+  // guard bind pids
+  std::mutex pid_mutex_;
+  std::set<int32_t> bind_pids_;
 };
 
 class HostCpuExecutorClient : public BuiltinExecutorClient {

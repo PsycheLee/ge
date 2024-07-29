@@ -374,5 +374,15 @@ void BuiltinExecutorClient::PrepareNpuExecutorEnvs(std::map<std::string, std::st
   }
 }
 
+Status BuiltinExecutorClient::DoBindHostPid(const int32_t pid) {
+  std::lock_guard<std::mutex> guard(pid_mutex_);
+  const auto &it = bind_pids_.find(pid);
+  if (it == bind_pids_.cend()) {
+    GE_CHK_STATUS_RET(BindHostPid(pid), "Failed to bind host pid");
+    bind_pids_.emplace(pid);
+  }
+  return SUCCESS;
+}
+
 HostCpuExecutorClient::HostCpuExecutorClient(int32_t device_id) : BuiltinExecutorClient(device_id, true) {}
 }  // namespace ge
