@@ -81,7 +81,7 @@ class DeviceAllocator {
   size_t alloc_count_{0};
   size_t free_count_{0};
   DeviceMemAllocator &mem_allocator_;
-  ge::ExpandableActiveMemoryAllocatorImp active_memory_allocator_;
+  ge::ExpandableActiveMemoryAllocatorImp active_memory_allocator_{ge::kLargePageSizeBits};
 };
 }
 

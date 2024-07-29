@@ -321,7 +321,7 @@ Status OmFileSaveHelper::AddPartition(const ModelPartition &partition, const siz
   return SUCCESS;
 }
 
-Status OmFileSaveHelper::SaveModel(const char_t *const output_file, ModelBufferData &model, const bool is_offline) {
+Status OmFileSaveHelper::SaveModel(const char_t *const output_file, ModelBufferData &model, const bool save_to_file) {
   if (model_contexts_.empty()) {
     GELOGE(FAILED, "mode contexts empty");
     return FAILED;
@@ -350,7 +350,7 @@ Status OmFileSaveHelper::SaveModel(const char_t *const output_file, ModelBufferD
            cur_model_data_len, ctx_index);
   }
   Status ret;
-  if (is_offline) {
+  if (save_to_file) {
     ret = FileSaver::SaveToFile(output_file, model_header_, model_partition_tabels, all_model_partitions);
   } else {
     ret = FileSaver::SaveToBuffWithFileHeader(model_header_, model_partition_tabels, all_model_partitions, model);

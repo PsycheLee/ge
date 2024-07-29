@@ -7,18 +7,11 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef GE_COMPILER_GRAPH_MANAGER_SESSION_ID_MANAGER_H_
-#define GE_COMPILER_GRAPH_MANAGER_SESSION_ID_MANAGER_H_
-
-#include <atomic>
+#include "session_id_manager.h"
 
 namespace ge {
-using SessionId = uint64_t;
-
-class SessionIdManager {
- public:
-  static SessionId GetNextSessionId();
-};
+SessionId SessionIdManager::GetNextSessionId() {
+  static std::atomic<uint64_t> atomic_session_id(0);
+  return atomic_session_id.fetch_add(1);
+}
 }  // namespace ge
-
-#endif  // GE_COMPILER_GRAPH_MANAGER_SESSION_ID_MANAGER_H_

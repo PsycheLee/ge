@@ -592,6 +592,108 @@ TEST_F(GeIrBuildTest, test_build_and_save_flow_model_pp) {
   OfflineModelConfigParser::Instance().Reset();
 }
 
+TEST_F(GeIrBuildTest, test_build_and_bundlesave_flow_model_pp) {
+  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  GE_MAKE_GUARD(recover_context_cfg, [&]() {
+    auto &global_options_mutex = GetGlobalOptionsMutex();
+    const std::lock_guard<std::mutex> lock(global_options_mutex);
+    auto &global_options = GetMutableGlobalOptions();
+    global_options.erase("ge.distributed_cluster_build");
+    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
+    OfflineModelConfigParser::Instance().Reset();
+  });
+  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options]() { GetThreadLocalContext().SetGraphOption(graph_options); });
+  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options]() { GetThreadLocalContext().SetSessionOption(sess_options); });
+  GE_MAKE_GUARD(recover_global_cfg, [&global_options]() { GetThreadLocalContext().SetGlobalOption(global_options); });
+  BenchEnv::Init();
+  std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  aclgrphBuildInitialize(init_options);
+  const auto graph1 = BuildGraph1();
+  const auto graph2 = BuildGraph2();
+  std::map<string, string> build_options{};
+  std::ofstream pp_json(kPpRelation.c_str());
+  pp_json << pp_relation_str;
+  pp_json.close();
+  build_options["ge.distributed_cluster_build"] = "1";
+  build_options["ge.offline_model_relation"] = "./relation.json";
+  ModelBufferData model_buffer_data1{};
+  EXPECT_EQ(aclgrphBuildModel({graph1, graph2}, build_options, model_buffer_data1), SUCCESS);
+
+  ModelBufferData bundle_buffer;
+  EXPECT_EQ(ModelHelper::SaveBundleModelBufferToMem({model_buffer_data1, model_buffer_data1}, bundle_buffer), SUCCESS);
+  EXPECT_NE(aclgrphBundleSaveModel(nullptr, bundle_buffer), SUCCESS);
+  EXPECT_EQ(aclgrphBundleSaveModel("bundle_flow_model", bundle_buffer), SUCCESS);
+
+  OfflineModelConfigParser::Instance().Reset();
+  aclgrphBuildFinalize();
+  remove(kPpRelation.c_str());
+  OfflineModelConfigParser::Instance().Reset();
+  system("rm -f ./bundle_flow_model.om");
+}
+
+TEST_F(GeIrBuildTest, test_build_and_bundle_save_variable_modle) {
+  std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::VariableAddGraph();
+  std::map<string, string> build_options = {{"input_shape", "1,1,-1,-1"}};
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  AttrUtils::SetInt(op_desc, "_static_to_dynamic_softsync_op", true);
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+
+  ModelBufferData bundle_buffer;
+  EXPECT_EQ(ModelHelper::SaveBundleModelBufferToMem({model_buffer_data, model_buffer_data}, bundle_buffer), SUCCESS);
+  EXPECT_NE(aclgrphBundleSaveModel(nullptr, bundle_buffer), SUCCESS);
+  EXPECT_EQ(aclgrphBundleSaveModel("bundle_var_model", bundle_buffer), SUCCESS);
+
+  // load bundle model
+  std::ifstream fs("./bundle_var_model_linux_x86_64.om", std::ifstream::binary);
+  GE_MAKE_GUARD(free, [&fs]() {
+    fs.close();
+    system("rm -f ./bundle_var_model_linux_x86_64.om");
+  });
+  ASSERT_TRUE(fs.is_open());
+  fs.seekg(0, std::ifstream::end);
+  const uint64_t len = static_cast<uint64_t>(fs.tellg());
+  fs.seekg(0, std::ifstream::beg);
+  auto data_bin = std::unique_ptr<char_t[]>(new (std::nothrow) char_t[len]);
+  fs.read(data_bin.get(), static_cast<std::streamsize>(len));
+  ModelData data;
+  data.model_data = data_bin.get();
+  data.model_len = len;
+
+  const ModelFileHeader *bundle_header{nullptr};
+  ModelHelper::GetModelFileHead(data, bundle_header);
+  ASSERT_NE(bundle_header, nullptr);
+  EXPECT_EQ(bundle_header->modeltype, MODEL_TYPE_BUNDLE_MODEL);
+  EXPECT_EQ(bundle_header->model_length, len);
+  EXPECT_EQ(bundle_header->model_num, 2U);
+  ModelPartitionTable *table = reinterpret_cast<ModelPartitionTable*>(&data_bin[sizeof(ModelFileHeader)]);
+  ASSERT_NE(table, nullptr);
+  for (uint32_t i = 0U; i < 2;++i) {
+    ModelData sub_model;
+    sub_model.model_data = data_bin.get() + sizeof(ModelFileHeader) + table->partition[i].mem_offset;
+    sub_model.model_len = table->partition[i].mem_size;
+    const ModelFileHeader *sub_header{nullptr};
+    ModelHelper::GetModelFileHead(sub_model, sub_header);
+    ASSERT_NE(sub_header, nullptr);
+    EXPECT_EQ(sub_header->modeltype, MODEL_TYPE_IR_MODEL);
+  }
+
+  aclgrphBuildFinalize();
+}
+
 TEST_F(GeIrBuildTest, TestGenerateForOp) {
   BenchEnv::Init();
   std::map<AscendString, AscendString> init_options;

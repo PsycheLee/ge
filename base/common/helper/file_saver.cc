@@ -55,7 +55,7 @@ static bool CopyModelBuffer(void *dst_addr, const std::size_t dst_len,
 }  //  namespace
 
 bool FileSaver::host_platform_param_initialized_ = false;
-Status FileSaver::OpenFile(int32_t &fd, const std::string &file_path) {
+Status FileSaver::OpenFile(int32_t &fd, const std::string &file_path, const bool append) {
   if (CheckPathValid(file_path) != SUCCESS) {
     GELOGE(FAILED, "[Check][FilePath]Check output file failed, file_path:%s.",
            file_path.c_str());
@@ -69,10 +69,14 @@ Status FileSaver::OpenFile(int32_t &fd, const std::string &file_path) {
                   GELOGI("File %s is not exist, it will be created.", file_path.c_str()));
   // Open file
   constexpr mmMode_t mode = static_cast<mmMode_t>(static_cast<uint32_t>(M_IRUSR) | static_cast<uint32_t>(M_IWUSR));
-  constexpr int32_t open_flag = static_cast<int32_t>(static_cast<uint32_t>(M_RDWR) |
-                                                     static_cast<uint32_t>(M_CREAT) |
-                                                     static_cast<uint32_t>(O_TRUNC));
-  fd = mmOpen2(&real_path[0], open_flag, mode);
+  uint32_t open_flag = static_cast<uint32_t>(M_RDWR) | static_cast<uint32_t>(M_CREAT);
+  if (append) {
+    open_flag |= static_cast<uint32_t>(O_APPEND);
+  } else {
+    open_flag |= static_cast<uint32_t>(O_TRUNC);
+  }
+
+  fd = mmOpen2(&real_path[0], static_cast<int32_t>(open_flag), mode);
   if ((fd == EN_INVALID_PARAM) || (fd == EN_ERROR)) {
     // -1: Failed to open file; - 2: Illegal parameter
     std::array<char_t, kMaxErrStrLen + 1U> err_buf = {};
@@ -414,7 +418,8 @@ Status FileSaver::SaveWithFileHeader(const std::string &file_path, const ModelFi
   return ret;
 }
 
-Status FileSaver::SaveToFile(const std::string &file_path, const void * const data, const uint64_t len) {
+Status FileSaver::SaveToFile(const std::string &file_path, const void *const data, const uint64_t len,
+                             const bool append) {
   if ((data == nullptr) || (len <= 0)) {
     GELOGE(FAILED, "[Check][Param]Failed, model_data is null or the "
            "length[%lu] is less than 1.", len);
@@ -425,7 +430,7 @@ Status FileSaver::SaveToFile(const std::string &file_path, const void * const da
 
   // Open file
   int32_t fd = 0;
-  if (OpenFile(fd, file_path) != SUCCESS) {
+  if (OpenFile(fd, file_path, append) != SUCCESS) {
     GELOGE(FAILED, "OpenFile FAILED");
     return FAILED;
   }

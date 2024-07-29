@@ -40,6 +40,8 @@
 #include "runtime/subscriber/global_dumper.h"
 #include "runtime/context.h"
 #include "runtime/rt.h"
+#include "framework/runtime/rt_session.h"
+#include "graph/manager/session_id_manager.h"
 
 namespace ge {
 struct CustAICPUKernelHolder {
@@ -64,11 +66,12 @@ class ModelManager {
   /// @brief load and init model
   /// @param [in] model_id model id
   /// @param [in] model including model ptr and size
-  /// @param [in] listener used to return result
+  /// @param [in] rt_session runtime context
   /// @param [in/out] info model task generate info
   /// @return Status run result
   /// @author
-  Status LoadModelOffline(const ModelData &model, const ModelParam &model_param, uint32_t &model_id);
+  Status LoadModelOffline(const ModelData &model, const ModelParam &model_param, uint32_t &model_id,
+                          const gert::RtSession *rt_session = nullptr);
 
   /// @ingroup domi_ome
   /// @brief load and init model
@@ -309,8 +312,6 @@ class ModelManager {
 
   Status GetOrigInputInfo(const uint32_t model_id, const uint32_t index, OriginInputInfo &orig_input_info);
 
-  void GenSessionId(uint64_t &session_id);
-
   Status GetAllAippInputOutputDims(const uint32_t model_id, const uint32_t index,
                                    std::vector<InputOutputDims> &input_dims,
                                    std::vector<InputOutputDims> &output_dims);
@@ -446,9 +447,7 @@ class ModelManager {
   std::map<std::string, std::vector<uint64_t>> model_aicpu_kernel_;
   uint32_t max_model_id_ = 0U;
   std::recursive_mutex map_mutex_;
-  std::mutex session_id_create_mutex_;
   std::mutex exception_infos_mutex_;
-  uint64_t session_id_bias_ = 0U;
   std::map<uint64_t, std::set<uint32_t>> sess_id_to_device_ids_;
   std::vector<rtExceptionInfo> exception_infos_;
   std::mutex cust_aicpu_mutex_;

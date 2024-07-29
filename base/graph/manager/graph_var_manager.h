@@ -298,6 +298,9 @@ class VarManager {
   Status AssignVarMem(const std::string &var_name, const OpDescPtr &op_desc, const GeTensorDesc &tensor_desc,
                       rtMemType_t memory_type);
 
+  Status RestoreVarMem(const std::string &var_name, const OpDescPtr &op_desc, const GeTensorDesc &tensor_desc,
+                       rtMemType_t memory_type);
+
   Status SetVarAddr(const std::string &var_name, const GeTensorDesc &tensor_desc, const uint8_t *const dev_ptr,
                     const rtMemType_t memory_type, const OpDescPtr &op_desc);
 
@@ -397,6 +400,14 @@ class VarManager {
 
   const uint64_t &GetVarMemLogicBase() const { return var_mem_logic_base_; }
 
+  void SetVarMemLogicBase(const uint64_t var_mem_logic_base) {
+    var_mem_logic_base_ = var_mem_logic_base;
+  }
+
+  void SetVarMemMaxSize(const uint64_t var_max_size) {
+    var_mem_max_size_ = var_max_size;
+  }
+
   uint64_t GetUseMaxMemorySize() const {
     if (GetEvaluateMode()) {
       return std::numeric_limits<uint64_t>::max();
@@ -481,6 +492,7 @@ class VarManager {
   static ge::Status GetVarMallocSize(const ge::GeTensorDesc &var_desc, int64_t &malloc_size);
 
  private:
+  std::shared_ptr<MemResource> GetOrCreateMemoryResourceByType(rtMemType_t memory_type);
   int64_t var_malloc_mem_size_ = 0LL;
   bool var_mem_auto_malloc_ = true;
   SessionVersion version_ = SessionVersion::OTHER_VERSION;

@@ -46,7 +46,6 @@ class ScalableAllocator : public MemoryPool {
   ge::MemBlock *ConvertToRootBlock(ge::MemBlock *block) override;
   void InitExpandableAllocator(ge::Allocator &allocator);
 
- public:
   size_t GetIdleSpanCountOfLayer(const SpanLayerId layer_id) const;
   size_t GetIdlePageCountOfLayer(const SpanLayerId layer_id) const;
   MemSize GetIdleMemSizeOfLayer(const SpanLayerId layer_id) const;
@@ -63,6 +62,8 @@ class ScalableAllocator : public MemoryPool {
   const ScalableConfig &GetScalableConfig() const { return config_; }
   const std::string &GetId() const override;
   size_t GetAllocatorId() const;
+  const std::string GetStatics() const;
+  float GetReachTheoryRate() const;
 
  protected:
   virtual BlockAddr DevAlloc(const MemSize size);
@@ -75,7 +76,7 @@ class ScalableAllocator : public MemoryPool {
  private:
   PageSpan *FetchLayerSpan(const SpanLayerId layer_id);
   PageSpan *FetchSplitedSpan(ge::Allocator &allocator, const SpanLayerId fix_layer_id, const SpanLayerId fit_layer_id,
-                             const MemSize size);
+                             const MemSize size, int32_t &ret);
   PageSpan *PickOutBuddy(PageSpan *const buddy_span);
   PageSpan *TryMergePrev(PageSpan &span);
   PageSpan *TryMergeNext(PageSpan &span);
@@ -86,11 +87,17 @@ class ScalableAllocator : public MemoryPool {
 
   void OccupySpan(PageSpan &span, PageLen page_len);
   void FreeSpan(PageSpan &span);
-
- private:
+  PageSpan *AllocImp(ge::Allocator &allocator, const MemSize size, int32_t &ret);
+  PageSpan *FetchNewVaSpan(ge::Allocator &allocator, const MemSize size, std::vector<size_t> &pa_list);
+  PageSpan *FetchNewVaLayerSpan(const SpanLayerId layer_id);
+  SpanLayer *FetchNewVaSpanLayer(const SpanLayerId layer_id);
+  void FreeSpanEx(PageSpan *span);
+  PageSpan *ProcessNewVaSpan(ge::Allocator &allocator, PageSpan *span, const MemSize size, size_t reuse_size,
+                             const MemSize alloc_size);
+  PageSpan *ProcessPaUsingSpan(ge::Allocator &allocator, PageSpan *span, const MemSize size, size_t reuse_size,
+                               const MemSize alloc_size);
+  void PrintDetailsNewVa(const int32_t level) const;
   SpanLayer *FetchSpanLayer(const SpanLayerId layer_id);
-
- private:
   MemSize GetAllocSize(const MemSize size) const;
   PageLen GetlayerSpanCapacity(const SpanLayerId layer_id) const;
   bool IsLayerCacheable(const SpanLayerId layer_id) const;
@@ -106,23 +113,26 @@ class ScalableAllocator : public MemoryPool {
   SpanLayerId span_layer_capacity_;
   SpanLayerId uncacheable_layer_start_;
   PageLen span_layer_page_capacity_;
-
- private:
   size_t recycle_count_{0U};
   size_t alloc_succ_count_{0U};
   size_t free_succ_count_{0U};
-
- private:
   Link<PageSpan> occupied_spans_;
   std::vector<SpanLayer *> span_layers_;
+  std::vector<SpanLayer *> new_span_layers_;
   std::unique_ptr<SpanLayerLut> span_layer_lut_;
-
- private:
   SpanAllocator &span_allocator_;
   SpanLayerAllocator layer_allocator_;
   static std::atomic_size_t global_allocator_id_;
   std::string graph_name_;
   MemSize max_occupied_size_{0U};
+  void *base_addr_{nullptr};
+  size_t theory_size_{0U};
+  size_t theory_min_size_{0U};
+  size_t real_theory_size_{0U};
+  size_t real_theory_min_size_{0U};
+  size_t try_count_{0U};
+  size_t set_try_count_{10U};
+  size_t new_va_size_{0U};
 };
 }
 

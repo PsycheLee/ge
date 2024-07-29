@@ -28,6 +28,7 @@
 #include "graph/ge_context.h"
 #include "depends/tprt/src/tprt_stub.h"
 #include "graph/utils/graph_dump_utils.h"
+#include "framework/runtime/model_rt_var_manager.h"
 
 // using namespace ge;
 namespace gert {
@@ -417,6 +418,10 @@ TEST_F(ExecutorUnitTest, TestAippShapeV2SetAndGetSuccess_When_Set_ATTR_NAME_INPU
   ASSERT_NE(stream_executor, nullptr);
   Shape tmp_shape({1, 2, 3, 4});
   EXPECT_EQ(stream_executor->GetModelDesc().GetInputDesc(0)->GetAippShape(), tmp_shape);
+
+  RtSession session(999);
+  auto executor2 = gert::LoadExecutorFromModelDataWithRtSession(model_data.Get(), &session, error_code);
+  ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
 }
 
 /*
@@ -528,15 +533,6 @@ TEST_F(ExecutorUnitTest, TestHostCacheCapacityEnv_nook) {
   ASSERT_NE(model_executor2, nullptr);
   unsetenv(kEnableHostCache);
 }
-
-// 头文件上库添加的打桩，正式代码上库时删除
-TEST_F(ExecutorUnitTest, api_stub) {
-  ge::ModelData model_data;
-  ge::graphStatus error_code;
-  RtSession session;
-  auto executor_model = gert::LoadExecutorFromModelDataWithRtSession(model_data, &session, error_code);
-}
-
 
 TEST_F(ExecutorUnitTest, TprtGraphExecutor_Success){
   auto exe_graph_with_root_model = BuildExeGraphFromSingleNode();
@@ -674,6 +670,52 @@ TEST_F(ExecutorUnitTest, LoadExecutorFromModelDataWithOnlyExternalStreamAllocato
     ASSERT_EQ(executor->Execute(arg, inputs.GetTensorList(), inputs.size(), outputs.GetTensorList(), outputs.size()),
               ge::PARAM_INVALID);
   }
+}
+
+TEST_F(ExecutorUnitTest, LoadExecutorFromModelDataWithVariableGraph_session_mismatch) {
+  setenv("MOCK_AVAIL_STREAM_NUM", "1", 0); // only has 1 stream
+  int64_t stream_num = 1;
+  int64_t event_num = 0;
+  auto graph = ShareGraph::GraphDynamicAndStaticGraphWithVariables(stream_num, event_num);
+  graph->TopologicalSorting();
+  ASSERT_EQ(stream_num, 1);
+
+  auto relu = graph->FindFirstNodeMatchType("Relu");
+  ASSERT_NE(relu, nullptr);
+
+  ge::OperatorFactoryImpl::RegisterInferShapeFunc("Relu", [](ge::Operator &op) {return ge::GRAPH_SUCCESS;});
+  AddCompileResult(relu, false);
+  relu->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  relu->GetOpDesc()->SetOpEngineName(ge::kEngineNameAiCore);
+  relu->GetOpDescBarePtr()->SetStreamId(0);
+
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.AddTaskDef("TransData", AiCoreTaskDefFaker("TransDataStubName"))
+      .FakeTbeBin({"TransData"})
+      .AddTaskDef("Relu", AiCoreTaskDefFaker("ReluStubName"))
+      .FakeTbeBin({"Relu"})
+      .SetRootModelStreamNum(stream_num)
+      .SetRootModelEventNum(event_num)
+      .BuildGeRootModel();
+
+  auto model_data = ModelDataFaker().GeRootModel(ge_root_model).BuildUnknownShape();
+  GertStreamStub rts_stub;
+  ge::graphStatus error_code;
+  RtSession session(999);
+  auto executor = gert::LoadExecutorFromModelDataWithRtSession(model_data.Get(), &session, error_code);
+  ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
+  ASSERT_NE(executor, nullptr);
+  StorageShape shape;
+  TensorData memory;
+  ASSERT_EQ(ModelRtVarManager::Instance(999)->GetVarShapeAndMemory("var2", shape, memory), ge::GRAPH_SUCCESS);
+
+  // session id mis match
+  RtSession session1(888);
+  gert::ModelLoadArg load_arg1(&session1);
+  EXPECT_NE(executor->Load({}, load_arg1), ge::GRAPH_SUCCESS);
+
+  unsetenv("MOCK_AVAIL_STREAM_NUM");
+  ASSERT_EQ(rts_stub.GetAllRtStreams().size(), 0);
 }
 
 TEST_F(ExecutorUnitTest, LoadExecutorFromModelDataWithRollbackSingleStream) {

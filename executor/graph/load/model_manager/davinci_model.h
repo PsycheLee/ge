@@ -769,6 +769,9 @@ class DavinciModel {
                     std::vector<std::pair<uint64_t, uint64_t>> &overlap_range) {
     return args_manager_.PaRemapped(va, new_pa, len, overlap_range);
   }
+
+  Status RestoreDeviceVarMem(const std::vector<NodePtr> &variable_nodes);
+
  private:
   friend class DavinciModelFaker;  // for DT
   // memory address of weights

@@ -39,6 +39,7 @@
 #include "runtime/subscriber/global_profiler.h"
 #include "common/ge_model_inout_types.h"
 #include "common/error_tracking/error_tracking.h"
+#include "framework/runtime/model_rt_var_manager.h"
 
 namespace {
 constexpr size_t kDynamicBatchSizeVecSize = 1U;
@@ -693,6 +694,7 @@ Status GeExecutor::UnloadModel(const uint32_t model_id) {
     if (davinci_model != nullptr) {
       const uint64_t session_id = davinci_model->GetSessionId();
       VarManagerPool::Instance().RemoveVarManager(session_id);
+      gert::RtVarManagerPool::Instance().RemoveRtVarManager(session_id);
       ExternalWeightManagerPool::Instance().RemoveManager(session_id);
       SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().RemoveAllocator(session_id,
                                                                                        GetContext().DeviceId());
@@ -997,9 +999,17 @@ Status GeExecutor::LoadModelFromData(uint32_t &model_id, const ModelData &model_
 
 Status GeExecutor::LoadModelFromDataWithArgs(uint32_t &model_id, const ModelData &model_data,
                                              const ModelLoadArg &load_arg) {
-  (void)model_id;
-  (void)model_data;
-  (void)load_arg;
+  if (!is_inited_) {
+    REPORT_INNER_ERROR("E19999", "GeExecutor has not been initialized!");
+    GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not inited yet!");
+    return ACL_ERROR_GE_EXEC_NOT_INIT;
+  }
+
+  const ModelParam model_param{model_data.priority, reinterpret_cast<uintptr_t>(load_arg.dev_ptr), load_arg.mem_size,
+                               reinterpret_cast<uintptr_t>(load_arg.weight_ptr), load_arg.weight_size};
+  GE_ASSERT_SUCCESS(
+      ModelManager::GetInstance().LoadModelOffline(model_data, model_param, model_id, load_arg.rt_session),
+      "Load model offline failed.");
   return SUCCESS;
 }
 

@@ -20,6 +20,7 @@ set(EXECUTOR_SRC_LIST
 )
 
 set(DAVINCI_SRC_LIST
+    ${AIR_CODE_DIR}/executor/common/runtime/model_rt_var_manager.cc
     ${AIR_CODE_DIR}/executor/common/dump/opdebug_register.cc
     ${AIR_CODE_DIR}/executor/common/dump/data_dumper.cc
     ${AIR_CODE_DIR}/executor/common/runtime_api_wrapper.cc

@@ -198,6 +198,31 @@ TEST_F(UtestGeExecutor, load_model_from_data) {
   EXPECT_EQ(retStatus, ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID);
 }
 
+TEST_F(UtestGeExecutor, load_model_from_data_with_Arg) {
+  GeExecutor ge_executor;
+  ModelData model_data;
+  Status retStatus;
+  uint32_t model_id = 0;
+  ModelLoadArg arg;
+  gert::RtSession session;
+  arg.rt_session = &session;
+  arg.dev_ptr = nullptr;
+  arg.mem_size = 0U;
+  arg.weight_ptr = nullptr;
+  arg.weight_size = 0U;
+  ge_executor.is_inited_ = false;
+  retStatus = ge_executor.LoadModelFromDataWithArgs(model_id, model_data, arg);
+  EXPECT_EQ(retStatus, ACL_ERROR_GE_EXEC_NOT_INIT);
+
+  ge_executor.is_inited_ = true;
+  model_id = std::numeric_limits<uint32_t>::max();
+  retStatus = ge_executor.LoadModelFromDataWithArgs(model_id, model_data, arg);
+  EXPECT_NE(retStatus, SUCCESS);
+  model_data.model_data = (void *) &model_data;
+  retStatus = ge_executor.LoadModelFromDataWithArgs(model_id, model_data, arg);
+  EXPECT_NE(retStatus, SUCCESS);
+}
+
 TEST_F(UtestGeExecutor, load_model_with_Q) {
   GeExecutor ge_executor;
   ModelData model_data;
@@ -1688,15 +1713,6 @@ TEST_F(UtestGeExecutor, test_ge_initialize_without_hccl) {
     {OPTION_EXEC_PROFILING_OPTIONS, ""},
     {OPTION_EXEC_HCCL_FLAG, "0"}});
   EXPECT_EQ(executor.Initialize(options), SUCCESS);
-}
-
-// 头文件上库补充覆盖率，待正式代码上库后删除
-TEST_F(UtestGeExecutor, stub_test) {
-  GeExecutor executor;
-  uint32_t model_id;
-  ModelData data;
-  ModelLoadArg arg;
-  EXPECT_EQ(executor.LoadModelFromDataWithArgs(model_id, data, arg), SUCCESS);
 }
 } // namespace ge
 

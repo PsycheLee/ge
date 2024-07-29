@@ -172,8 +172,5 @@ TEST_F(RtSessionSystemTest,  OneConstData_Load_Execute_Success) {
                               1, reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
       ge::GRAPH_SUCCESS);
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  // 3. 校验main图输出value为GetSessionId，即0.
-  ret_session_id = outputs.at(0).GetData<uint64_t>();
-  EXPECT_EQ(*ret_session_id, 0);
 }
 }  // namespace gert

@@ -32,6 +32,9 @@
 #include "framework/common/scope_guard.h"
 #include "framework/common/types.h"
 #include "common/helper/offline_model_config_parser.h"
+#include "faker/model_data_faker.h"
+#include "faker/ge_model_builder.h"
+#include "faker/aicore_taskdef_faker.h"
 
 const string AddNYes = "AddNYes";
 const char *const kEnvName = "ASCEND_OPP_PATH";
@@ -188,6 +191,26 @@ static Graph BuildIrGraphCopy1() {
   auto add = op::Add("add").set_input_x1(data1).set_input_x2(data2);
   std::vector<Operator> inputs {data1, data2};
   std::vector<Operator> outputs {add};
+
+  Graph graph("test_graph_copy1");
+  graph.SetInputs(inputs).SetOutputs(outputs);
+  return graph;
+}
+
+static Graph BuildIrGraphWithVar() {
+  auto data1 = op::Data("data1").set_attr_index(0);
+  auto var1 = op::Variable("var1").set_attr_index(0);
+  auto add1 = op::Add("add1").set_input_x1(data1).set_input_x2(var1);
+
+  auto data2 = op::Data("data2").set_attr_index(1);
+  auto var2 = op::Variable("var2").set_attr_index(0);
+  auto add2 = op::Add("add2").set_input_x1(data2).set_input_x2(var2);
+
+  auto var3 = op::Variable("var3").set_attr_index(0);
+  auto var4 = op::Variable("var4").set_attr_index(0);
+  auto add3 = op::Add("add3").set_input_x1(var3).set_input_x2(var4);
+  std::vector<Operator> inputs{data1, data2};
+  std::vector<Operator> outputs{add1, add2, add3};
 
   Graph graph("test_graph_copy1");
   graph.SetInputs(inputs).SetOutputs(outputs);
@@ -511,7 +534,7 @@ TEST(UtestIrCommon, check_modify_mixlist_param) {
   precision_mode_v2 = "";
   ret = CheckModifyMixlistParamValid(precision_mode, precision_mode_v2, modify_mixlist);
   EXPECT_EQ(ret, ge::PARAM_INVALID);
- 
+
   precision_mode = "";
   precision_mode_v2 = "fp16";
   ret = CheckModifyMixlistParamValid(precision_mode, precision_mode_v2, modify_mixlist);
@@ -693,12 +716,6 @@ TEST(UtestIrBuild, check_aclgrphBundle) {
   graph_and_options.emplace_back(GraphWithOptions{split_graphs.var_update_graph, options});
   ret = aclgrphBundleBuildModel(graph_and_options, model);
   EXPECT_NE(ret, GRAPH_SUCCESS);
-}
-
-TEST(UtestIrBuild, check_aclgrphBundleSaveModel) {
-  ModelBufferData model;
-  auto ret = aclgrphBundleSaveModel("./test", model);
-  EXPECT_EQ(ret, GRAPH_SUCCESS);
 }
 
 TEST(UtestIrBuild, check_CheckVarDesc) {
@@ -1345,7 +1362,7 @@ TEST(UtestIrBuild, aclgrphBuildInitialize_test) {
   }
   ge::aclgrphBuildFinalize();
   EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
-  
+
   std::map<std::string, std::string> global_options5;
   global_options5[ge::ALLOW_HF32] = "1";
   ret = ge::aclgrphBuildInitialize(global_options5);
@@ -1723,4 +1740,143 @@ TEST(UtestIrBuild, check_cpu_err) {
   ge::graphStatus ret = ge::aclgrphBuildInitialize(global_options2);
   ge::aclgrphBuildFinalize();
   EXPECT_EQ(ret, ge::GRAPH_PARAM_INVALID);
+}
+
+TEST(UtestIrBuild, bundle_save_successfully) {
+  auto graph = BuildIrGraphWithVar();
+  auto root_graph = GraphUtilsEx::GetComputeGraph(graph);
+
+  auto var1 = root_graph->FindNode("var1");
+  ASSERT_NE(var1, nullptr);
+  GeTensorDesc desc(GeShape({1, 1, 4, 4}));
+  ge::TensorUtils::SetSize(*var1->GetOpDescBarePtr()->MutableOutputDesc(0), 64);
+  var1->GetOpDescBarePtr()->SetOutputOffset({137438953472U});
+
+  auto var2 = root_graph->FindNode("var2");
+  ASSERT_NE(var2, nullptr);
+  ge::TensorUtils::SetSize(*var2->GetOpDescBarePtr()->MutableOutputDesc(0), 64);
+  var2->GetOpDescBarePtr()->SetOutputOffset({137438953572U});
+
+  gert::GeModelBuilder builder(root_graph);
+  auto ge_root_model =
+      builder.AddTaskDef("Add", gert::AiCoreTaskDefFaker("AddStubName")).FakeTbeBin({"Add"}).BuildGeRootModel();
+  auto model_data = gert::ModelDataFaker().GeRootModel(ge_root_model).BuildUnknownShape();
+  auto buff_data = MakeUnique<uint8_t[]>(model_data.Get().model_len);
+  memcpy_s(buff_data.get(), model_data.Get().model_len, model_data.Get().model_data, model_data.Get().model_len);
+
+  std::vector<ModelBufferData> model_datas;
+  ModelBufferData buffer;
+  buffer.data.reset(buff_data.release(), std::default_delete<uint8_t[]>());
+  buffer.length = model_data.Get().model_len;
+  model_datas.push_back(buffer);
+  model_datas.push_back(buffer);
+
+  ModelBufferData bundle_model;
+  EXPECT_EQ(ModelHelper::SaveBundleModelBufferToMem(model_datas, bundle_model), SUCCESS);
+
+  EXPECT_NE(aclgrphBundleSaveModel(nullptr, bundle_model), SUCCESS);
+
+  std::string output_file = "saved_bundle_model";
+  EXPECT_EQ(aclgrphBundleSaveModel(output_file.c_str(), bundle_model), SUCCESS);
+
+  std::string single_model_out = "saved_single_model";
+  EXPECT_EQ(aclgrphSaveModel(single_model_out.c_str(), model_datas[0]), SUCCESS);
+
+  aclgrphBuildFinalize();
+  system("rm -f ./saved_bundle_model.om");
+  system("rm -f ./saved_single_model.om");
+
+}
+
+namespace ge{
+extern Status VerifyVarOffset(const ComputeGraphPtr &root_graph,
+                              std::map<std::string, std::pair<int64_t, GeTensorDesc>> &var_name_to_verify_info);
+}
+
+TEST(UtestIrBuild, var_desc_verified_failed) {
+  auto graph1 = BuildIrGraphWithVar();
+  auto root_graph1 = GraphUtilsEx::GetComputeGraph(graph1);
+
+  auto graph2 = BuildIrGraphWithVar();
+  auto root_graph2 = GraphUtilsEx::GetComputeGraph(graph2);
+
+  auto var11 = root_graph1->FindNode("var1");
+  ASSERT_NE(var11, nullptr);
+  ge::TensorUtils::SetSize(*var11->GetOpDescBarePtr()->MutableOutputDesc(0), 64);
+  var11->GetOpDescBarePtr()->SetOutputOffset({137438959572U});
+
+  auto var12 = root_graph1->FindNode("var2");
+  ASSERT_NE(var12, nullptr);
+  ge::TensorUtils::SetSize(*var12->GetOpDescBarePtr()->MutableOutputDesc(0), 64);
+  var12->GetOpDescBarePtr()->SetOutputOffset({137438959572U});
+
+  auto var21 = root_graph2->FindNode("var1");
+  ASSERT_NE(var21, nullptr);
+  ge::TensorUtils::SetSize(*var21->GetOpDescBarePtr()->MutableOutputDesc(0), 64);
+  var21->GetOpDescBarePtr()->SetOutputOffset({137438959572U});
+
+  auto var22 = root_graph2->FindNode("var2");
+  ASSERT_NE(var22, nullptr);
+  ge::TensorUtils::SetSize(*var22->GetOpDescBarePtr()->MutableOutputDesc(0), 64);
+  var22->GetOpDescBarePtr()->SetOutputOffset({137438959572U});
+  var11->GetOpDescBarePtr()->MutableOutputDesc(0)->SetDataType(DT_COMPLEX128);
+  std::map<std::string, std::pair<int64_t, GeTensorDesc>> var_name_to_verify_info;
+  EXPECT_EQ(VerifyVarOffset(root_graph1, var_name_to_verify_info), SUCCESS);
+  EXPECT_NE(VerifyVarOffset(root_graph2, var_name_to_verify_info), SUCCESS);
+}
+
+TEST(UtestIrBuild, varoffset_verified_failed) {
+  auto graph1 = BuildIrGraphWithVar();
+  auto root_graph1 = GraphUtilsEx::GetComputeGraph(graph1);
+
+  auto graph2 = BuildIrGraphWithVar();
+  auto root_graph2 = GraphUtilsEx::GetComputeGraph(graph2);
+
+  auto var11 = root_graph1->FindNode("var1");
+  ASSERT_NE(var11, nullptr);
+  ge::TensorUtils::SetSize(*var11->GetOpDescBarePtr()->MutableOutputDesc(0), 64);
+  var11->GetOpDescBarePtr()->SetOutputOffset({137438959572U});
+
+  auto var12 = root_graph1->FindNode("var2");
+  ASSERT_NE(var12, nullptr);
+  ge::TensorUtils::SetSize(*var12->GetOpDescBarePtr()->MutableOutputDesc(0), 64);
+  var12->GetOpDescBarePtr()->SetOutputOffset({137438959572U});
+
+  auto var21 = root_graph2->FindNode("var1");
+  ASSERT_NE(var21, nullptr);
+  ge::TensorUtils::SetSize(*var21->GetOpDescBarePtr()->MutableOutputDesc(0), 64);
+  var21->GetOpDescBarePtr()->SetOutputOffset({137438953472U});
+
+  auto var22 = root_graph2->FindNode("var2");
+  ASSERT_NE(var22, nullptr);
+  ge::TensorUtils::SetSize(*var22->GetOpDescBarePtr()->MutableOutputDesc(0), 64);
+  var22->GetOpDescBarePtr()->SetOutputOffset({137438953572U});
+  std::map<std::string, std::pair<int64_t, GeTensorDesc>> var_name_to_verify_info;
+  EXPECT_EQ(VerifyVarOffset(root_graph1, var_name_to_verify_info), SUCCESS);
+  EXPECT_NE(VerifyVarOffset(root_graph2, var_name_to_verify_info), SUCCESS);
+}
+
+TEST(UtestIrBuild, bundle_save_flow_model_invalid_buffer) {
+  ModelBufferData model_1;
+  model_1.length = sizeof(ModelFileHeader);
+  auto buff_data1 = std::make_unique<uint8_t[]>(model_1.length);
+  model_1.data.reset(buff_data1.release(), std::default_delete<uint8_t[]>());
+  auto *header1 = reinterpret_cast<ModelFileHeader *>(model_1.data.get());
+  header1->modeltype = ge::MODEL_TYPE_FLOW_MODEL;
+
+  ModelBufferData model_2;
+  model_2.length = sizeof(ModelFileHeader);
+  auto buff_data = std::make_unique<uint8_t[]>(model_2.length);
+  model_2.data.reset(buff_data.release(), std::default_delete<uint8_t[]>());
+  auto *header = reinterpret_cast<ModelFileHeader *>(model_2.data.get());
+  header->modeltype = ge::MODEL_TYPE_FLOW_MODEL;
+
+  std::vector<ModelBufferData> model_datas{model_1, model_2};
+
+  ModelBufferData bundle_model;
+  EXPECT_EQ(ModelHelper::SaveBundleModelBufferToMem(model_datas, bundle_model), SUCCESS);
+
+  std::string output_file = "saved_bundle_flow_model";
+  EXPECT_NE(aclgrphBundleSaveModel(output_file.c_str(), bundle_model), SUCCESS);
+  aclgrphBuildFinalize();
 }

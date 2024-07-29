@@ -106,6 +106,49 @@ void SetBuildGraphModeOffline(std::map<std::string, std::string> &options) {
 }
 }  // namespace
 
+Status VerifyVarOffset(const ComputeGraphPtr &root_graph,
+                       std::map<std::string, std::pair<int64_t, GeTensorDesc>> &var_name_to_verify_info) {
+  GE_ASSERT_NOTNULL(root_graph);
+  for (auto node : root_graph->GetAllNodesPtr()) {
+    GE_ASSERT_NOTNULL(node);
+    auto op_desc = node->GetOpDescBarePtr();
+    GE_ASSERT_NOTNULL(op_desc);
+    if (op_desc->GetType() != VARIABLE) {
+      continue;
+    }
+    std::string placement;
+    (void)AttrUtils::GetStr(node->GetOpDesc(), ATTR_VARIABLE_PLACEMENT, placement);
+    GE_ASSERT_TRUE(placement != "host", "Bundle model only supports variables in device memory.");
+    GE_ASSERT_TRUE(!op_desc->GetOutputOffset().empty(), "Variable [%s] has not been correctly compiled.",
+                   op_desc->GetNamePtr());
+    auto iter = var_name_to_verify_info.find(op_desc->GetName());
+    if (iter == var_name_to_verify_info.end()) {
+      var_name_to_verify_info[op_desc->GetName()] = {op_desc->GetOutputOffset()[0UL], op_desc->GetOutputDesc(0U)};
+      return SUCCESS;
+    }
+    if (iter->second.first != op_desc->GetOutputOffset()[0UL]) {
+      GELOGE(FAILED,
+             "Models shared the same variable [%s] but have different offsets, please ensure that the models within "
+             "the bundle model are compiled within the same session.",
+             op_desc->GetNamePtr());
+      return FAILED;
+    }
+    const GeTensorDesc &lhs = iter->second.second;
+    const GeTensorDesc &rhs = op_desc->GetOutputDesc(0U);
+    const bool equal_flag = (lhs.GetShape() == rhs.GetShape()) && (lhs.GetDataType() == rhs.GetDataType()) &&
+                            (lhs.GetFormat() == rhs.GetFormat());
+    if (!equal_flag) {
+      GELOGE(FAILED,
+             "Models shared the same variable [%s] but have different tensor_descs, please ensure that the models "
+             "within the bundle model are compiled within the same session.",
+             op_desc->GetNamePtr());
+      return FAILED;
+    }
+  }
+
+  return SUCCESS;
+}
+
 static graphStatus CheckGlobalOptions(std::map<std::string, std::string> &global_options) {
   // check param disable_reuse_memory
   std::string disable_reuse_memory = global_options.find(ge::ir_option::EXEC_DISABLE_REUSED_MEMORY) ==
@@ -1395,7 +1438,8 @@ graphStatus aclgrphBundleBuildModel(const std::vector<ge::GraphWithOptions> &gra
   }
   GE_ASSERT_SUCCESS(CheckVarDesc(graph_with_options));
   // gather bundle model
-  (void) model;
+  GE_ASSERT_SUCCESS(ModelHelper::SaveBundleModelBufferToMem(models, model), "Save models to bundle model failed.");
+
   return GRAPH_SUCCESS;
 }
 
@@ -1466,8 +1510,90 @@ graphStatus aclgrphSaveModelImpl(const std::string &output_file, const ModelBuff
     return flow_model_om_saver.SaveToOm(output_file);
   } else {
     model_helper.SetRepackSoFlag(true);
-    return model_helper.LoadModelDataAndPackSo(model_data, output_file + ".om");
+    GE_ASSERT_SUCCESS(model_helper.LoadRootModel(model_data), "Load root model failed.");
+    ModelBufferData model_buffer;
+    return model_helper.PackSoToModelData(model_data, output_file + ".om", model_buffer);
   }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus aclgrphBundleSaveModelImpl(const std::string &output_file, const ModelBufferData &model) {
+  ModelData model_data;
+  model_data.model_data = model.data.get();
+  model_data.model_len = model.length;
+  const ModelFileHeader *model_header = nullptr;
+  GE_ASSERT_SUCCESS(ModelHelper::GetModelFileHead(model_data, model_header),
+                    "[Get][ModelHeader] Get model header failed.");
+  GE_CHECK_NOTNULL(model_header);
+  GE_ASSERT_TRUE(model_header->modeltype == MODEL_TYPE_BUNDLE_MODEL, "Model is not BundleModel");
+  size_t sub_model_num = model_header->model_num;
+
+  std::vector<ModelBufferData> repacked_buffers;
+  repacked_buffers.resize(sub_model_num);
+  std::map<std::string, std::pair<int64_t, GeTensorDesc>> var_name_to_verify_info;
+  std::string output_file_name = output_file + ".om";
+
+  const size_t header_size =
+      sizeof(ModelFileHeader) + sizeof(ModelPartitionTable) + sizeof(ModelPartitionMemInfo) * sub_model_num;
+  GE_ASSERT_TRUE(model.length >= header_size, "Bundle model len is invalid.");
+  auto *partition_table = PtrToPtr<uint8_t, ModelPartitionTable>(model.data.get() + sizeof(ModelFileHeader));
+
+  size_t current_offset{header_size};
+  for (size_t i = 0UL; i < sub_model_num; ++i) {
+    ModelData sub_model_data;
+    sub_model_data.model_data = model.data.get() + current_offset;
+    sub_model_data.model_len = partition_table->partition[i].mem_size;
+    current_offset += partition_table->partition[i].mem_size;
+    ModelHelper model_helper;
+    const ModelFileHeader *sub_model_header = nullptr;
+    GE_ASSERT_SUCCESS(model_helper.GetModelFileHead(sub_model_data, sub_model_header),
+                      "[Get][ModelHeader] Get model header failed.");
+    GE_CHECK_NOTNULL(sub_model_header);
+
+    if (sub_model_header->modeltype == ge::MODEL_TYPE_FLOW_MODEL) {
+      FlowModelOmLoader flow_model_om_loader;
+      FlowModelPtr flow_model;
+      GE_ASSERT_SUCCESS(flow_model_om_loader.LoadToFlowModel(sub_model_data, flow_model),
+                        "[Load][FlowModel] from data buffer failed");
+      GE_ASSERT_SUCCESS(FileConstantUtils::ChangeFilePath(flow_model, output_file),
+                        "[Change][Fileconstant] path failed.");
+      FlowModelOmSaver flow_model_om_saver(flow_model);
+      GE_ASSERT_SUCCESS(flow_model_om_saver.SaveToModelData(repacked_buffers[i]), "Save flowmodel to buffer failed.");
+    } else {
+      model_helper.SetRepackSoFlag(true);
+      GE_ASSERT_SUCCESS(model_helper.LoadRootModel(sub_model_data), "Load root model failed.");
+      auto root_model = model_helper.GetGeRootModel();
+      GE_ASSERT_NOTNULL(root_model);
+      GE_ASSERT_SUCCESS(
+          VerifyVarOffset(root_model->GetRootGraph(), var_name_to_verify_info),
+          "Variable validation failed. Please ensure that the variables has been compiled under the same session.");
+      model_helper.GetGeRootModel()->GetRootGraph();
+      GELOGD("Load root model successfully.");
+      GE_ASSERT_SUCCESS(
+          model_helper.PackSoToModelData(sub_model_data, output_file + ".om", repacked_buffers[i], false));
+      if (model_helper.IsSoStore()) {
+        output_file_name = ModelHelper::GetOutputFileName();
+      }
+    }
+  }
+
+  // bundle save
+  ModelFileHeader *bundle_header = const_cast<ModelFileHeader *>(model_header);
+  size_t offset{sizeof(ModelPartitionTable) + sizeof(ModelPartitionMemInfo) * sub_model_num};
+  bundle_header->model_length = header_size;
+  for (size_t i = 0UL; i < sub_model_num; ++i) {
+    partition_table->partition[i].mem_size = repacked_buffers[i].length;
+    partition_table->partition[i].mem_offset = offset;
+    bundle_header->model_length += repacked_buffers[i].length;
+    offset += repacked_buffers[i].length;
+  }
+  GE_ASSERT_SUCCESS(FileSaver::SaveToFile(output_file_name, model.data.get(), header_size));
+  for (size_t i = 0UL; i < sub_model_num; ++i) {
+    GE_ASSERT_SUCCESS(
+        FileSaver::SaveToFile(output_file_name, repacked_buffers[i].data.get(), repacked_buffers[i].length, true));
+  }
+
+  GELOGD("Save bundle model [%s] successfully.", output_file_name.c_str());
   return GRAPH_SUCCESS;
 }
 
@@ -1479,12 +1605,6 @@ graphStatus aclgrphSaveModel(const std::string &output_file, const ModelBufferDa
     return GRAPH_PARAM_INVALID;
   }
   return aclgrphSaveModelImpl(output_file, model);
-}
-
-graphStatus aclgrphBundleSaveModel(const char_t *output_file, const ModelBufferData &model) {
-  (void)output_file;
-  (void)model;
-  return GRAPH_SUCCESS;
 }
 
 graphStatus aclgrphSaveModel(const char_t *output_file, const ModelBufferData &model) {
@@ -1500,6 +1620,17 @@ graphStatus aclgrphSaveModel(const char_t *output_file, const ModelBufferData &m
   }
   std::string str_output_file = output_file;
   return aclgrphSaveModelImpl(output_file, model);
+}
+
+graphStatus aclgrphBundleSaveModel(const char_t *output_file, const ModelBufferData &model) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  GELOGD("Enter aclgrphBundleSaveModel process!");
+  if (output_file == nullptr) {
+    GELOGE(GRAPH_PARAM_INVALID, "[Check][OutputFile]file is nullptr.");
+    return GRAPH_PARAM_INVALID;
+  }
+  std::string output_file_str = output_file;
+  return aclgrphBundleSaveModelImpl(output_file_str, model);
 }
 
 graphStatus aclgrphGetIRVersion(int32_t *major_version, int32_t *minor_version, int32_t *patch_version) {

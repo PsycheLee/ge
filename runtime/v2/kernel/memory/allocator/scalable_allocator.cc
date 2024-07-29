@@ -12,6 +12,7 @@
 #include <map>
 
 namespace gert {
+constexpr size_t kSafeTryCount = 1000U;
 std::atomic_size_t ScalableAllocator::global_allocator_id_(0U);
 
 ScalableAllocator::ScalableAllocator(SpanAllocator &span_allocator, DeviceMemAllocator &device_allocator,
@@ -30,6 +31,7 @@ ScalableAllocator::ScalableAllocator(SpanAllocator &span_allocator, DeviceMemAll
       layer_allocator_{cfg.span_layer_prepared_count},
       graph_name_(graph_name) {
   span_layers_.resize(span_layer_capacity_);
+  new_span_layers_.resize(span_layer_capacity_);
   auto layer_lut = config_.enable_quick_layer_mode
                            ? static_cast<SpanLayerLut *>(new SpanLayerQuickLut{span_layers_})
                            : static_cast<SpanLayerLut *>(new SpanLayerSeqLut{span_layers_});
@@ -41,6 +43,7 @@ ScalableAllocator::ScalableAllocator(SpanAllocator &span_allocator, DeviceMemAll
 ScalableAllocator::~ScalableAllocator() {
   Finalize(true);
   span_layers_.clear();
+  new_span_layers_.clear();
 }
 
 ge::Status ScalableAllocator::Finalize(bool no_log) {
@@ -61,6 +64,14 @@ ge::Status ScalableAllocator::Finalize(bool no_log) {
     LOG_BY_TYPE(DLOG_EVENT, "model_metrics:name=%s, max_alloc_dev_mem=%lu B, device_id=%u",
                 graph_name_.c_str(), max_occupied_size_, device_allocator_.GetDeviceId());
   }
+
+  for (auto layer : new_span_layers_) {
+    if (layer != nullptr) {
+      layer->Release(span_allocator_, device_allocator_);
+      delete layer;
+    }
+  }
+  new_span_layers_.clear();
 
   if (!span_layers_.empty()) {
     occupied_spans_.clear();
@@ -121,6 +132,33 @@ PageSpan *ScalableAllocator::FetchLayerSpan(const SpanLayerId layer_id) {
   return span;
 }
 
+PageSpan *ScalableAllocator::FetchNewVaLayerSpan(const SpanLayerId layer_id) {
+  if (new_span_layers_.empty() || (layer_id > span_layer_capacity_) || (new_span_layers_[layer_id] == nullptr)) {
+    return nullptr;
+  }
+
+  auto span = new_span_layers_[layer_id]->PopSpan();
+  if (span != nullptr) {
+    OccupySpan(*span, layer_id);
+  }
+  return span;
+}
+
+SpanLayer *ScalableAllocator::FetchNewVaSpanLayer(const SpanLayerId layer_id) {
+  if (new_span_layers_.empty() || (layer_id >= span_layer_capacity_)) {
+    return nullptr;
+  }
+  if (new_span_layers_[layer_id] != nullptr) {
+    return new_span_layers_[layer_id];
+  }
+  auto new_layer = new(layer_allocator_.Alloc()) SpanLayer(layer_id, GetlayerSpanCapacity(layer_id));
+  if (new_layer == nullptr) {
+    return nullptr;
+  }
+  new_span_layers_[layer_id] = new_layer;
+  return new_layer;
+}
+
 BlockAddr ScalableAllocator::DevAlloc(const MemSize size) {
   return device_allocator_.Alloc(size);
 }
@@ -128,6 +166,65 @@ BlockAddr ScalableAllocator::DevAlloc(const MemSize size) {
 PageSpan *ScalableAllocator::BlockAlloc(ge::Allocator &allocator, const BlockAddr block_addr, const MemAddr addr,
                                         const size_t size) {
   auto span = new(span_allocator_.Alloc()) PageSpan{allocator, *this, block_addr, addr, size};
+  return span;
+}
+
+PageSpan *ScalableAllocator::FetchNewVaSpan(ge::Allocator &allocator, const MemSize size,
+                                            std::vector<size_t> &pa_list) {
+  size_t alloc_size = pa_list.size() << ge::kLargePageSizeBits;
+  SpanLayerId fix_layer_id = SpanLayerId_GetIdFromSize(alloc_size, config_.page_idem_num);
+  PageSpan *span = nullptr;
+  std::list<PageSpan *> spans;
+  bool reuse = false;
+  size_t try_count = 0U;
+  while ((try_count < kSafeTryCount) && ((span = FetchNewVaLayerSpan(fix_layer_id)) != nullptr)) {
+    try_count++;
+    if (ge::SUCCESS == device_allocator_.GetExpandableAllocator().MallocPhysicalMemory(
+        reinterpret_cast<MemAddr>(span->GetAddr()), span->GetPaList())) {
+      reuse = true;
+      break;
+    }
+    spans.push_back(span);
+  }
+  for (auto s : spans) {
+    LOG_BY_TYPE(DLOG_INFO, "Free using block device_id:%u size:%llu alloc_size:%zu mem_addr:%p.",
+                device_allocator_.GetDeviceId(), size, s->GetSize(), s->GetAddr());
+    FreeSpanEx(s);
+  }
+
+  if (reuse) {
+    LOG_BY_TYPE(DLOG_INFO, "reuse new_va_span try_count:%zu size:%zu span_size:%zu mem_addr_:%p",
+                try_count, size, span->GetSize(), span->GetAddr());
+    // 复用已有的span，释放新占用的内存
+    device_allocator_.GetExpandableAllocator().FreePhysicalMemory(reinterpret_cast<MemAddr>(span->GetAddr()),
+                                                                  pa_list, false, false);
+    return span;
+  }
+  // 新的span需要新预留虚拟地址并做map
+  void *addr = nullptr;
+  rtReserveMemAddress(&addr, alloc_size, 0U, nullptr, 1U);
+  if (addr == nullptr) {
+    // 返回nullptr，上层触发回收释放空闲new_va
+    return nullptr;
+  }
+
+  new_va_size_ += alloc_size;
+  span = BlockAlloc(allocator, nullptr, reinterpret_cast<MemAddr>(addr), alloc_size);
+  if (span == nullptr) {
+    rtReleaseMemAddress(addr);
+    return nullptr;
+  }
+
+  span->GetPaList().insert(span->GetPaList().begin(), pa_list.begin(), pa_list.end());
+  if (device_allocator_.GetExpandableAllocator().MallocPhysicalMemory(reinterpret_cast<MemAddr>(span->GetAddr()),
+                                                                      span->GetPaList(), true) != ge::SUCCESS) {
+    span_allocator_.Free(*span);
+    rtReleaseMemAddress(addr);
+    return nullptr;
+  }
+  OccupySpan(*span, fix_layer_id);
+  LOG_BY_TYPE(DLOG_INFO, "block device_id:%u size:%llu alloca_size:%zu mem_addr:%p",
+              device_allocator_.GetDeviceId(), size, span->GetSize(), span->GetAddr());
   return span;
 }
 
@@ -176,7 +273,7 @@ SpanLayer *ScalableAllocator::FetchSpanLayer(const SpanLayerId layer_id) {
 }
 
 PageSpan *ScalableAllocator::FetchSplitedSpan(ge::Allocator &allocator, const SpanLayerId fix_layer_id,
-                                              const SpanLayerId fit_layer_id, const MemSize size) {
+                                              const SpanLayerId fit_layer_id, const MemSize size, int32_t &ret) {
   if (span_layers_.empty() || (fit_layer_id <= fix_layer_id)) {
     return nullptr;
   }
@@ -189,6 +286,12 @@ PageSpan *ScalableAllocator::FetchSplitedSpan(ge::Allocator &allocator, const Sp
     return nullptr;
   }
 
+  if ((try_count_ > set_try_count_) && (span->GetAddr() != base_addr_)) {
+    OccupySpan(*span, fit_layer_id);
+    ret = ge::PHYSICAL_MEM_USING;
+    try_count_ = 0U;
+    return span;
+  }
   if ((!device_allocator_.GetExpandableAllocator().IsValidVirtualAddr(reinterpret_cast<MemAddr>(span->GetAddr())))
       && (!span->IsSplitable(fix_layer_id))) {
     const auto layer = FetchSpanLayer(fit_layer_id);
@@ -226,6 +329,121 @@ PageSpan *ScalableAllocator::SplitSpan(ge::Allocator &allocator, const SpanLayer
   return buddy_span;
 }
 
+PageSpan *ScalableAllocator::ProcessNewVaSpan(ge::Allocator &allocator, PageSpan *span, const MemSize size,
+                                              size_t reuse_size, const MemSize alloc_size) {
+  while (span->GetCount() > 0U) {
+    span->SubCount();
+  }
+  occupied_spans_.remove(*span);
+  span = TryMergeNext(*span);
+  span = TryMergePrev(*span);
+  PageSpan *free_span = nullptr;
+  auto free_size = reuse_size & ge::kLargePageSizeMask;
+  // |********physical page**********|********physical page**********|
+  // |********************span**********************|
+  // |********using_span*************|**free_span***|
+  // 最后一块物理内存对齐部分大小，切成一小块free_span继续使用,using_span关联到new_var_span，最后一起释放
+  if ((reuse_size > ge::kLargePageSize) && (free_size > 0U)) {
+    SpanLayerId free_fix_layer_id = SpanLayerId_GetIdFromSize(free_size, config_.page_idem_num);
+    SpanLayerId free_fit_layer_id = SpanLayerId_GetIdFromSize(span->GetSize(), config_.page_idem_num);
+    free_span = SplitSpan(allocator, free_fix_layer_id, free_fit_layer_id, span, free_size);
+    LOG_BY_TYPE(DLOG_INFO, "free span size:%zu realsize:%zu left_size:%zu next_size:%zu",
+                free_span->GetSize(), free_size, span->GetSize(), reuse_size - free_size);
+  } else {
+    free_size = 0U;
+  }
+
+  SpanLayerId using_fix_layer_id = SpanLayerId_GetIdFromSize(reuse_size - free_size, config_.page_idem_num);
+  SpanLayerId using_fit_layer_id = SpanLayerId_GetIdFromSize(span->GetSize(), config_.page_idem_num);
+
+  if (free_span != nullptr) {
+    span = PopSpanFromLayer(*span_layers_[using_fit_layer_id]);
+  }
+  auto using_span = SplitSpan(allocator, using_fix_layer_id, using_fit_layer_id, span, reuse_size - free_size);
+  LOG_BY_TYPE(DLOG_INFO, "using span size:%zu realsize:%zu memaddr:%p index:%zu offset:%zu",
+              using_span->GetSize(), reuse_size - free_size, using_span->GetAddr(),
+              (reinterpret_cast<MemAddr>(using_span->GetAddr()) - reinterpret_cast<MemAddr>(base_addr_))
+                  / ge::kLargePageSize,
+              (reinterpret_cast<MemAddr>(using_span->GetAddr()) - reinterpret_cast<MemAddr>(base_addr_))
+                  & ge::kLargePageSizeMask);
+
+  auto new_va_span = FetchNewVaSpan(allocator, alloc_size, device_allocator_.GetExpandableAllocator().GetPaList());
+  if (free_span != nullptr) {
+    FreeSpanEx(free_span);
+  }
+  if (new_va_span == nullptr) {
+    FreeSpanEx(using_span);
+  } else {
+    new_va_span->SetNewVaSpan(true);
+    new_va_span->SetRealSize(size);
+    new_va_span->SetRefSpan(using_span);
+  }
+  return new_va_span;
+}
+PageSpan *ScalableAllocator::ProcessPaUsingSpan(ge::Allocator &allocator, PageSpan *span, const MemSize size,
+                                                size_t reuse_size, const MemSize alloc_size) {
+  if (reuse_size > 0U) {
+    while (span->GetCount() > 0U) {
+      span->SubCount();
+    }
+    occupied_spans_.remove(*span);
+    span = TryMergeNext(*span);
+    span = TryMergePrev(*span);
+    SpanLayerId using_fix_layer_id = SpanLayerId_GetIdFromSize(reuse_size, config_.page_idem_num);
+    SpanLayerId using_fit_layer_id = SpanLayerId_GetIdFromSize(span->GetSize(), config_.page_idem_num);
+    span = SplitSpan(allocator, using_fix_layer_id, using_fit_layer_id, span, reuse_size);
+    span->SetRealSize(reuse_size);
+    LOG_BY_TYPE(DLOG_INFO, "using span size:%zu realsize:%zu alloc_size:%zu", span->GetSize(), reuse_size,
+                alloc_size);
+    return span;
+  }
+  span->SetRealSize(size);
+  return span;
+}
+
+PageSpan *ScalableAllocator::AllocImp(ge::Allocator &allocator, const MemSize size, int32_t &ret) {
+  try_count_++;
+  MemSize alloc_size = GetAllocSize(size);
+  SpanLayerId fix_layer_id = SpanLayerId_GetIdFromSize(alloc_size, config_.page_idem_num);
+  if ((fix_layer_id >= span_layer_capacity_) || (span_layer_lut_ == nullptr)) {
+    return nullptr;
+  }
+  auto span = FetchLayerSpan(fix_layer_id);
+  SpanLayerId fit_layer_id = 0U;
+  if (span == nullptr) {
+    fit_layer_id = span_layer_lut_->FindFitLayerId(fix_layer_id + 1, config_.span_layer_lift_max);
+    if (fit_layer_id >= span_layer_capacity_) {
+      span = FetchNewSpan(allocator, alloc_size, fix_layer_id);
+    } else {
+      span = FetchSplitedSpan(allocator, fix_layer_id, fit_layer_id, alloc_size, ret);
+    }
+  }
+
+  if (span != nullptr) {
+    LOG_BY_TYPE(DLOG_INFO, "try_count:%zu size:%zu block_size:%zu", try_count_, size, span->GetSize());
+    if (ret == ge::PHYSICAL_MEM_USING) {
+      span->SetRealSize(size);
+      return span;
+    }
+    static const std::string purpose = "page caching";
+    size_t reuse_size = 0U;
+    ret = device_allocator_.GetExpandableAllocator().MallocPhysicalMemory(purpose,
+        reinterpret_cast<MemAddr>(span->GetAddr()), alloc_size, reuse_size);
+    if (ret != ge::SUCCESS) {
+      if (ret == ge::NEW_VA) {
+        ret = ge::SUCCESS;
+        return ProcessNewVaSpan(allocator, span, size, reuse_size, alloc_size);
+      } else if (ret == ge::PHYSICAL_MEM_USING) {
+        return ProcessPaUsingSpan(allocator, span, size, reuse_size, alloc_size);
+      } else {}
+      FreeSpanEx(span);
+      return nullptr;
+    }
+    span->SetRealSize(size);
+  }
+  return span;
+}
+
 PageSpan *ScalableAllocator::Alloc(ge::Allocator &allocator, const MemSize size) {
   if (size > config_.page_mem_size_total_threshold) {
     GELOGE(ge::FAILED, "%s [ScalableAllocator]: size:%lu > mem_size_total_thresold:%lu", GetId().c_str(), size,
@@ -233,40 +451,49 @@ PageSpan *ScalableAllocator::Alloc(ge::Allocator &allocator, const MemSize size)
     return nullptr;
   }
 
-  MemSize alloc_size = GetAllocSize(size);
-  SpanLayerId fix_layer_id = SpanLayerId_GetIdFromSize(alloc_size, config_.page_idem_num);
-  if ((fix_layer_id >= span_layer_capacity_) || (span_layer_lut_ == nullptr)) {
-    return nullptr;
-  }
-
-  auto span = FetchLayerSpan(fix_layer_id);
-  if (span == nullptr) {
-    SpanLayerId fit_layer_id = span_layer_lut_->FindFitLayerId(fix_layer_id + 1, config_.span_layer_lift_max);
-    if (fit_layer_id >= span_layer_capacity_) {
-      span = FetchNewSpan(allocator, alloc_size, fix_layer_id);
-    } else {
-      span = FetchSplitedSpan(allocator, fix_layer_id, fit_layer_id, alloc_size);
+  try_count_ = 0U;
+  size_t total_try_count = 0U;
+  std::vector<PageSpan *> spans;
+  PageSpan *span = nullptr;
+  while ((total_try_count < kSafeTryCount)) {
+    int32_t ret = ge::SUCCESS;
+    span = AllocImp(allocator, size, ret);
+    if (ret != ge::PHYSICAL_MEM_USING) {
+      break;
     }
+    if (span != nullptr) {
+      spans.emplace_back(span);
+    }
+    total_try_count++;
   }
-
+  for (auto s : spans) {
+    LOG_BY_TYPE(DLOG_INFO, "Free using block device_id:%u size:%llu allocate_size:%zu mem_addr:%p.",
+                device_allocator_.GetDeviceId(), size, s->GetSize(), s->GetAddr());
+    FreeSpanEx(s);
+  }
   if (span != nullptr) {
-    auto ret = device_allocator_.GetExpandableAllocator().MallocPhysicalMemory("page caching",
-        reinterpret_cast<MemAddr>(span->GetAddr()), alloc_size);
-    if (ret != ge::SUCCESS) {
-      occupied_spans_.remove(*span);
-      span = TryMergeNext(*span);
-      span = TryMergePrev(*span);
-      FreeSpan(*span);
-      return nullptr;
+    if (!spans.empty()) {
+      LOG_BY_TYPE(DLOG_INFO, "Free using block device_id:%u size:%llu allocate_size:%zu mem_addr:%p count:%zu.",
+                  device_allocator_.GetDeviceId(), size, span->GetSize(), span->GetAddr(), spans.size());
     }
 
+    theory_size_ += span->GetSize();
+    real_theory_size_ += span->GetRealSize();
+    device_allocator_.GetExpandableAllocator().theory_size_ = theory_size_;
+    if (real_theory_size_ > real_theory_min_size_) {
+      real_theory_min_size_ = real_theory_size_;
+    }
+
+    if (theory_size_ > theory_min_size_) {
+      theory_min_size_ = theory_size_;
+      device_allocator_.GetExpandableAllocator().theory_min_size_ = theory_min_size_;
+    }
+    if ((device_allocator_.GetOccupiedSize() > max_occupied_size_) || span->IsNewVaSpan()) {
+      max_occupied_size_ = device_allocator_.GetOccupiedSize();
+      PrintDetails(DLOG_INFO);
+    }
     LOG_BY_TYPE(DLOG_INFO, "Malloc block device_id:%u size:%llu allocate_size:%zu mem_addr:%p. span addr %p",
                 device_allocator_.GetDeviceId(), size, span->GetSize(), span->GetAddr(), span);
-  }
-
-  if (device_allocator_.GetOccupiedSize() > max_occupied_size_) {
-    max_occupied_size_ = device_allocator_.GetOccupiedSize();
-    PrintDetails(DLOG_INFO);
   }
   return span;
 }
@@ -317,11 +544,32 @@ void ScalableAllocator::Free(ge::MemBlock *block) {
   if ((span == nullptr) || (span_layer_lut_ == nullptr)) {
     return;
   }
-  LOG_BY_TYPE(DLOG_INFO, "Free block device_id:%u allock_size:%zu mem_addr:%p.",
-              device_allocator_.GetDeviceId(), span->GetSize(), span->GetAddr());
-  // 减物理内存引用计数，不真正释放
-  (void) device_allocator_.GetExpandableAllocator().FreePhysicalMemory(reinterpret_cast<MemAddr>(span->GetAddr()),
-                                                                       span->GetSize(), true, false);
+
+  if (theory_size_ >= span->GetRealSize()) {
+    real_theory_size_ -= span->GetRealSize();
+    theory_size_ -= span->GetSize();
+    device_allocator_.GetExpandableAllocator().theory_size_ = theory_size_;
+  }
+  LOG_BY_TYPE(DLOG_INFO, "Free block device_id:%u theory_size_:%zu theory_min_size_:%zu allock_size:%zu mem_addr:%p.",
+              device_allocator_.GetDeviceId(), theory_size_, theory_min_size_, span->GetSize(), span->GetAddr());
+
+  if (span->IsNewVaSpan()) {
+    (void) device_allocator_.GetExpandableAllocator().FreePhysicalMemory(reinterpret_cast<MemAddr>(span->GetAddr()),
+                                                                         span->GetPaList(), true, false);
+  } else {
+    // 减物理内存引用计数，不真正释放
+    (void) device_allocator_.GetExpandableAllocator().FreePhysicalMemory(reinterpret_cast<MemAddr>(span->GetAddr()),
+                                                                         span->GetSize(), true, false);
+  }
+
+  auto ref_span = span->GetRefSpan();
+  if (ref_span != nullptr) {
+    LOG_BY_TYPE(DLOG_INFO, "Free ref span device_id:%u allocate_size:%zu mem_addr:%p.",
+                device_allocator_.GetDeviceId(), ref_span->GetSize(), ref_span->GetAddr());
+    FreeSpanEx(ref_span);
+    span->SetRefSpan(nullptr);
+  }
+
   occupied_spans_.remove(*span);
   span = TryMergeNext(*span);
   span = TryMergePrev(*span);
@@ -351,7 +599,16 @@ void ScalableAllocator::OccupySpan(PageSpan &span, PageLen page_len) {
 }
 
 void ScalableAllocator::FreeSpan(PageSpan &span) {
-  auto layer = FetchSpanLayer(span.GetPageLen());
+  SpanLayer *layer = nullptr;
+  if (span.IsNewVaSpan()) {
+    layer = FetchNewVaSpanLayer(span.GetPageLen());
+    if (layer != nullptr) {
+      layer->PushSpan(span);
+    }
+    return;
+  } else {
+    layer = FetchSpanLayer(span.GetPageLen());
+  }
   if (layer == nullptr) {
     return;
   }
@@ -360,11 +617,29 @@ void ScalableAllocator::FreeSpan(PageSpan &span) {
   free_succ_count_++;
 }
 
+void ScalableAllocator::FreeSpanEx(PageSpan *span) {
+  while (span->GetCount() > 0U) {
+    span->SubCount();
+  }
+  occupied_spans_.remove(*span);
+  span = TryMergeNext(*span);
+  span = TryMergePrev(*span);
+  FreeSpan(*span);
+}
+
 void ScalableAllocator::Recycle() {
   if (span_layer_lut_ == nullptr) {
     return;
   }
-  GELOGI("Total count:%zu", span_layer_lut_->size());
+  size_t new_span_count = 0U;
+  // 必须先回收new_va，物理内存释放是在va回收时处理
+  for (auto layer : new_span_layers_) {
+    if (layer != nullptr) {
+      layer->Recycle(span_allocator_, device_allocator_);
+      new_span_count++;
+    }
+  }
+  GELOGI("Total count:%zu new_va count:%zu", span_layer_lut_->size() + new_span_count, new_span_count);
   span_layer_lut_->Recycle(span_allocator_, device_allocator_);
   recycle_count_++;
 }
@@ -432,20 +707,26 @@ MemSize ScalableAllocator::GetOccupiedMemSize() const {
 }
 
 void ScalableAllocator::PrintDetails(const int32_t level) const {
-  if ((level != DLOG_EVENT) && (!IsLogEnable(GE_MODULE_NAME, level))) {
+  if (((level != DLOG_EVENT) && (!IsLogEnable(GE_MODULE_NAME, level))) || (device_allocator_.GetOccupiedSize() == 0)) {
     return;
   }
 
-  LOG_BY_TYPE(level, "Device memory   : [alloc count:%zu free count:%zu total size:%llu]",
-              device_allocator_.GetAllocCount(), device_allocator_.GetFreeCount(), device_allocator_.GetOccupiedSize());
+  LOG_BY_TYPE(level, "Device memory   : [alloc count:%zu free count:%zu total size:%s new_va_size:%s real_theory_min:%s"
+      " theory_min:%s reach theory rate:%.2f%s]", device_allocator_.GetAllocCount(), device_allocator_.GetFreeCount(),
+      ge::ActiveMemoryUtil::SizeToString(device_allocator_.GetOccupiedSize()).c_str(),
+      ge::ActiveMemoryUtil::SizeToString(new_va_size_).c_str(),
+      ge::ActiveMemoryUtil::SizeToString(real_theory_min_size_).c_str(),
+      ge::ActiveMemoryUtil::SizeToString(theory_min_size_).c_str(), GetReachTheoryRate(), "%");
   LOG_BY_TYPE(level, "Allocator memory: [alloc count:%zu free count:%zu recycle count:%zu]", alloc_succ_count_,
               free_succ_count_, recycle_count_);
 
   std::map<size_t, size_t> occupied_span_stat;
   size_t total_page_count = 0U;
   for (const auto &span : occupied_spans_) {
-    total_page_count += span.GetPageLen();
-    occupied_span_stat[span.GetPageLen()]++;
+    if (!span.IsNewVaSpan()) {
+      total_page_count += span.GetPageLen();
+      occupied_span_stat[span.GetPageLen()]++;
+    }
   }
 
   LOG_BY_TYPE(level, "Using: [span count:%zu page count:%zu total size:%llu]",
@@ -477,6 +758,48 @@ void ScalableAllocator::PrintDetails(const int32_t level) const {
                   span_layers_[layer_id]->GetSize());
     }
   }
+
+  PrintDetailsNewVa(level);
+}
+
+void ScalableAllocator::PrintDetailsNewVa(const int32_t level) const {
+  std::map<size_t, size_t> occupied_span_stat;
+  size_t total_page_count = 0U;
+  size_t total_count = 0U;
+  for (const auto &span : occupied_spans_) {
+    if (span.IsNewVaSpan()) {
+      total_page_count += span.GetPageLen();
+      occupied_span_stat[span.GetPageLen()]++;
+    }
+  }
+
+  LOG_BY_TYPE(level, "Using: [new_va_span count:%zu page count:%zu total size:%llu]",
+              total_count, total_page_count, PageLen_GetMemSize(total_page_count, config_.page_idem_num));
+  for (const auto &stat : occupied_span_stat) {
+    LOG_BY_TYPE(level, "    |-new_va_span: [size:%-11llu count:%-5zu]",
+                PageLen_GetMemSize(stat.first, config_.page_idem_num), stat.second);
+  }
+
+  size_t total_span_count = 0U;
+  MemSize total_mem_size = 0U;
+  total_page_count = 0U;
+  for (auto layer : new_span_layers_) {
+    if (layer != nullptr) {
+      total_span_count += layer->GetSize();
+      total_page_count += layer->GetPageSize();
+      total_mem_size += PageLen_GetMemSize(layer->GetPageSize(), config_.page_idem_num);
+    }
+  }
+  LOG_BY_TYPE(level, "Freed new_va_span layers: [level:%u, count:%zu]", span_layer_capacity_, total_span_count);
+  LOG_BY_TYPE(level, "Freed: [new_va_span count:%zu page count:%zu total size:%llu]", total_span_count, total_page_count,
+              total_mem_size);
+  for (auto layer : new_span_layers_) {
+    if (layer != nullptr) {
+      LOG_BY_TYPE(level, "    |-new_va_layer: [id:%-5u capacity:%-5zu size:%-11llu count:%-5zu]", layer->GetLayerId(),
+                  layer->GetCapacity(), PageLen_GetMemSize(layer->GetLayerId(), config_.page_idem_num),
+                  layer->GetSize());
+    }
+  }
 }
 
 size_t ScalableAllocator::GetAllocatorId() const {
@@ -494,6 +817,8 @@ void ScalableAllocator::InitExpandableAllocator(ge::Allocator &allocator) {
   if (virtual_active_addr != nullptr) {
     const auto span = BlockAlloc(allocator, nullptr, virtual_active_addr, virtual_memory_size);
     if (span != nullptr) {
+      base_addr_ = span->GetAddr();
+      LOG_BY_TYPE(DLOG_INFO, "base_addr:%p size:%zu", base_addr_, span->GetSize());
       // span is idle, so the usage count needs to be 0
       while (span->GetCount() > 0U) {
         span->SubCount();
@@ -512,5 +837,23 @@ void ScalableAllocator::InitExpandableAllocator(ge::Allocator &allocator) {
     device_allocator_.GetExpandableAllocator().ReleaseVirtualMemory();
   }
   return;
+}
+
+const std::string ScalableAllocator::GetStatics() const {
+  return "new_va_size:" + ge::ActiveMemoryUtil::SizeToString(new_va_size_);
+}
+
+float ScalableAllocator::GetReachTheoryRate() const {
+  if (device_allocator_.GetOccupiedSize() != 0U) {
+    if (device_allocator_.GetOccupiedSize() >= real_theory_min_size_) {
+      return (ge::kRatioBase * static_cast<float>(real_theory_min_size_))
+          / static_cast<float>(device_allocator_.GetOccupiedSize());
+    } else {
+      // 回收后实际占用会比理论最小值小
+      return static_cast<float>(ge::kRatioBase);
+    }
+  } else {
+    return 0.0;
+  }
 }
 }

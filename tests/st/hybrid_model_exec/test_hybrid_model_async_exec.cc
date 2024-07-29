@@ -1323,6 +1323,7 @@ TEST_F(StestHybridRt2Executor, run_graph_with_ref_variable_success) {
   ASSERT_NE(variable, nullptr);
   ASSERT_NE(foo, nullptr);
 
+  ge::TensorUtils::SetSize(*variable->GetOpDescBarePtr()->MutableOutputDesc(0), 64);
   ge::AttrUtils::SetStr(foo->GetOpDesc(), "_ge_attr_lowering_func", "_lower_foo");
   ge::AttrUtils::SetStr(foo->GetOpDesc()->MutableOutputDesc(0), ASSIGN_VAR_NAME, variable->GetName());
 
@@ -1911,6 +1912,7 @@ TEST_F(StestHybridRt2Executor, run_graph_with_ref_fileconstant_success) {
   ASSERT_NE(variable, nullptr);
   ASSERT_NE(foo, nullptr);
 
+  ge::TensorUtils::SetSize(*variable->GetOpDescBarePtr()->MutableOutputDesc(0), 64);
   ge::AttrUtils::SetStr(foo->GetOpDesc(), "_ge_attr_lowering_func", "_lower_foo");
   ge::AttrUtils::SetStr(foo->GetOpDesc()->MutableOutputDesc(0), ASSIGN_VAR_NAME, variable->GetName());
 
