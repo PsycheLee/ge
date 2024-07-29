@@ -208,9 +208,9 @@ ge::Status LLMDataDist::Impl::RunModelDistribute(
   GE_CHK_STATUS_RET(OfflineModelManager::ExecuteModelDistribute(model_id, device_id_to_inputs, output),
                     "[Request: %s] Failed to execute model", req_desc.c_str());
   const auto tp_end = std::chrono::steady_clock::now();
-  GEEVENT("[LlmPerf] [%s] execute end, execute_time_us = %ld",
-          req_desc.c_str(),
-          std::chrono::duration_cast<std::chrono::microseconds>(tp_end - tp_start).count());
+  GELOGI("[LlmPerf] [%s] execute end, execute_time_us = %ld",
+         req_desc.c_str(),
+         std::chrono::duration_cast<std::chrono::microseconds>(tp_end - tp_start).count());
   return ge::SUCCESS;
 }
 
