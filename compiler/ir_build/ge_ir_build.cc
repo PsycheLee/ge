@@ -1234,6 +1234,7 @@ graphStatus Impl::GenerateVariableUpdateGraph(const vector<ge::NodePtr> &var_nod
     // set -2 dim to support empty tensor
     var_tensor_desc.SetUnknownDimNumShape();
     std::string data_name = var_nodes[i]->GetOpDesc()->GetName() + "_data";
+    var_tensor_desc.SetOriginShape(GeShape({UNKNOWN_DIM_NUM}));
     auto data_op = InsertOp(update_compute_graph, ge::DATA, data_name, {var_tensor_desc}, {var_tensor_desc});
     GE_ASSERT_NOTNULL(data_op);
     GE_ASSERT_TRUE(AttrUtils::SetInt(data_op->GetOpDesc(), ATTR_NAME_INDEX, i));
