@@ -1602,7 +1602,7 @@ Status InferShapeUtils::UpdateGraphDataOutTensorByIndex(const ComputeGraphPtr &s
                                                         const int32_t index) {
   GE_CHECK_NOTNULL(subgraph);
   for (const auto &node : subgraph->GetDirectNode()) {
-    if (node->GetType() == DATA) {
+    if (OpTypeUtils::IsDataNode(node->GetType())) {
       int32_t data_index = 0;
       bool has_attr = ge::AttrUtils::GetInt(node->GetOpDesc(), ATTR_NAME_INDEX, data_index);
       GELOGD("Update subgraph[%s] parent node index=%d, peer_idx=%d, has_attr=%d", subgraph->GetName().c_str(),

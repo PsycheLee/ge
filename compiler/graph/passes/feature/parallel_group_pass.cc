@@ -16,6 +16,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/node_utils.h"
+#include "graph/utils/op_type_utils.h"
 
 namespace ge {
 namespace {
@@ -141,7 +142,7 @@ Status ParallelGroupPass::AddCtrlEdge(NodePtr pre_node, NodePtr cur_node) const 
     GELOGD("Pre_node and cur_node are same, no need add anchor");
     return SUCCESS;
   }
-  if (cur_node->GetType() == DATA) {
+  if (OpTypeUtils::IsDataNode(cur_node->GetType())) {
     return SUCCESS;
   }
   auto in_nodes = cur_node->GetInAllNodes();

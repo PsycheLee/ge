@@ -178,7 +178,7 @@ InputRWType GetInputRwTypeInConflict(const std::set<int32_t> &rw_type_set) {
 }
 
 bool IsSubgraphInputNode(const NodePtr &node) {
-  if ((node == nullptr) || (node->GetOpDesc() == nullptr) || (node->GetType() != DATA) ||
+  if ((node == nullptr) || (node->GetOpDesc() == nullptr) || (!OpTypeUtils::IsDataNode(node->GetType())) ||
       (node->GetOwnerComputeGraph() == nullptr) || (node->GetOwnerComputeGraph()->GetParentNode() == nullptr)) {
     return false;
   }
@@ -302,7 +302,13 @@ InputRWType GetInputRWTypeByIndex(const NodePtr &node, uint32_t index, bool use_
     return InputRWType::kInvalidRWType;
   }
   if (kWhileOpTypes.count(op_desc->GetType()) > 0U) {
-    return InputRWType::kScopeWriteable;
+    auto peer_in_node = node->GetInDataAnchor(index)->GetPeerOutAnchor()->GetOwnerNodeBarePtr();
+    GE_ASSERT_NOTNULL(peer_in_node);
+    if (peer_in_node->GetType() == REFDATA) {
+      return InputRWType::kWriteable;
+    } else {
+      return InputRWType::kScopeWriteable;
+    }
   }
   std::vector<std::string> subgraph_names = op_desc->GetSubgraphInstanceNames();
   if (subgraph_names.empty()) {
@@ -501,7 +507,7 @@ Status MarkRWTypeForSubgraph(const ComputeGraphPtr &sub_graph) {
   for (const auto &node : sub_graph->GetDirectNode()) {
     GE_CHECK_NOTNULL(node);
     GE_CHECK_NOTNULL(node->GetOpDesc());
-    if (node->GetType() == DATA) {
+    if (OpTypeUtils::IsDataNode(node->GetType())) {
       GE_CHK_STATUS_RET(MarkRWTypeForSubgraphInput(node), "Data node %s mark failed in subgraph %s",
                         node->GetName().c_str(), sub_graph_name.c_str());
       int32_t parent_node_index = INT32_MAX;

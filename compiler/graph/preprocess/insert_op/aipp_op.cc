@@ -27,6 +27,7 @@
 #include "graph/utils/type_utils.h"
 #include "common/context/local_context.h"
 #include "common/checker.h"
+#include "graph/utils/op_type_utils.h"
 
 #define SAVE_AIPP_ATTR(AIPP_ATTRS, KEY, SAVE_TYPE)                                           \
   do {                                                                                       \
@@ -433,7 +434,7 @@ Status AippOp::FindDataNodeInSubgraph(const ComputeGraphPtr &graph, uint32_t in_
   // find the data node inside PARTITIONEDCALL
   // in_tensor_idx describe the idx of PARTITIONEDCALL input node
   for (const auto &node : graph->GetDirectNode()) {
-    if (node->GetType() != DATA) {
+    if (!OpTypeUtils::IsDataNode(node->GetType())) {
       continue;
     }
     GE_CHECK_NOTNULL(node->GetOpDesc());
@@ -511,7 +512,7 @@ Status AippOp::FindInSubGraph(const std::shared_ptr<Node> &node,
 NodePtr AippOp::FindDataByIndex(const ComputeGraphPtr &graph, int32_t rank) const {
   int64_t data_index = 0;
   for (auto &node : graph->GetDirectNode()) {
-    if (node->GetType() != DATA) {
+    if (!OpTypeUtils::IsDataNode(node->GetType())) {
       continue;
     }
     GELOGD("node:[%s] data_index:[%ld].", node->GetName().c_str(), data_index);

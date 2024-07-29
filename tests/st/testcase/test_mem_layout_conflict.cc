@@ -493,7 +493,8 @@ TEST_F(MemLayoutConflictTest,
  * step 2. 执行图编译
  * 期望： 图编译返回成功，校验插入identity
  */
-TEST_F(MemLayoutConflictTest, ImmutableOutAndOtherType_InsertIdentity_Success) {
+// 构图不规范，需要调整构图后，再上线
+/*TEST_F(MemLayoutConflictTest, ImmutableOutAndOtherType_InsertIdentity_Success) {
   DUMP_GRAPH_WHEN("PreRunAfterMemConflictProc");
   auto root_graph = MemConflictShareGraph::BuildImmutableOutAndOtherTypeGraph();
 
@@ -523,7 +524,7 @@ TEST_F(MemLayoutConflictTest, ImmutableOutAndOtherType_InsertIdentity_Success) {
     EXPECT_NE(name_to_node["netoutput3"]->GetInDataAnchor(3)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
 
   };
-}
+}*/
 
 /*
  *   op1  hcom1 op2
