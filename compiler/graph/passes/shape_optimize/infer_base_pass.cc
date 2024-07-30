@@ -17,6 +17,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"
+#include "graph/utils/op_type_utils.h"
 
 namespace ge {
 namespace {
@@ -194,18 +195,10 @@ graphStatus InferBasePass::UpdateTensorDescToSubgraphData(const NodePtr &node) {
   auto op_desc = node->GetOpDesc();
   for (const auto &sub_graph : GetCurNodeSubgraphs(node)) {
     for (const auto &node_sub : sub_graph->GetDirectNode()) {
-      if (node_sub->GetType() != DATA) {
+      if (!OpTypeUtils::IsDataNode(node_sub->GetType())) {
         continue;
       }
-
       const auto &data_opdesc = node_sub->GetOpDesc();
-      if (data_opdesc == nullptr) {
-        REPORT_INNER_ERROR("E19999", "Invalid data node on the sub graph %s parent node %s, no OpDesc",
-                           sub_graph->GetName().c_str(), node->GetName().c_str());
-        GELOGE(GRAPH_FAILED, "[Get][OpDesc] Invalid data node on the sub graph %s parent node %s, no OpDesc",
-               sub_graph->GetName().c_str(), node->GetName().c_str());
-        return GRAPH_FAILED;
-      }
       int32_t ref_i;
       if (!AttrUtils::GetInt(data_opdesc, ATTR_NAME_PARENT_NODE_INDEX, ref_i)) {
         REPORT_INNER_ERROR("E19999", "Invalid data node on the sub graph %s parent node %s, no ref-index attribute",

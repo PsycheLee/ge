@@ -498,7 +498,7 @@ Status DeployPlannerBase::ResolveInvokedFusion() {
       if (it == invoked_model_fusion_inputs.cend()) {
         GELOGI("Invoked model[invoke key:%s] is no need fusion invoked inputs without attr[%s].",
                model_instance_name.c_str(), kAttrNameInvokedModelFusionInputs);
-        return SUCCESS;
+        continue;
       }
       const auto &fusion_inputs = it->second;
       auto invoked_model_queue_info = relation_reader_->GetInvokedModelQueueInfo(invoke_model_key);

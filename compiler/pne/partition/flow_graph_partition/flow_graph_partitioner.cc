@@ -273,7 +273,7 @@ graphStatus FlowGraphPartitioner::AddPartitionedCallInputDescAttr(const ComputeG
   const auto &partition_op_desc = partition_node->GetOpDesc();
   GE_ASSERT_NOTNULL(partition_op_desc);
   for (auto &node : graph->GetDirectNode()) {
-    if (node->GetType() == DATA) {
+    if (OpTypeUtils::IsDataNode(node->GetType())) {
       uint32_t parent_index = 0;
       const auto &op_desc = node->GetOpDesc();
       GE_ASSERT_NOTNULL(op_desc);
@@ -353,7 +353,7 @@ graphStatus FlowGraphPartitioner::AddFlowAttrToParentNode(const ComputeGraphPtr 
     return GRAPH_SUCCESS;
   }
   for (const auto &node : graph->GetDirectNode()) {
-    if (node->GetType() == DATA) {
+    if (OpTypeUtils::IsDataNode(node->GetType())) {
       auto peer_in_anchors = node->GetOutDataAnchor(0)->GetPeerInDataAnchors();
       for (const auto &anchor : peer_in_anchors) {
         const auto &peer_in_node = anchor->GetOwnerNode();

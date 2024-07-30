@@ -96,13 +96,15 @@ class EngineConfig:
 
     @staticmethod
     def gen_numa_config(device_id: int, deploy_res_path: str) -> str:
+        node_type = 'FakeNodeType'
+        item_type = 'FakeItemType'
         numa_config = {
             'cluster': [
                 {
                     'cluster_nodes': [
                         {
                             'node_id': 0,
-                            'node_type': 'FakeNode',
+                            'node_type': node_type,
                             'ipaddr': '127.0.0.1',
                             'port': -1,
                             'is_local': True,
@@ -122,15 +124,15 @@ class EngineConfig:
             ],
             'node_def': [
                 {
-                    'node_type': 'FakeNode',
+                    'node_type': node_type,
                     'resource_type': 'Aarch',
                     'support_links': '[HCCS,PCIE,ROCE]',
-                    'item_type': 'FakeItemType'
+                    'item_type': item_type
                 }
             ],
             'item_def': [
                 {
-                    'item_type': 'FakeNode',
+                    'item_type': item_type,
                     'resource_type': 'Ascend',
                     'memory': '[DDR:64GB]',
                     'aic_type': '[FakeAicType]',

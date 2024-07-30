@@ -23,6 +23,8 @@ from llm_datadist.v2.llm_types import ModelRunner, KvCache
 from llm_datadist.v2.llm_utils import build_npu_tensors
 from llm_datadist.v2.config import ClusterConfig
 
+_KEY_PREFIX_KV_CACHE = 'prefix_kv_cache'
+
 
 class OfflineModelRunner(ModelRunner, ABC):
     def __init__(self, llm_engine: LLMDataDistWrapper, cluster_config: ClusterConfig, model_id: int):
@@ -39,8 +41,8 @@ class OfflineModelRunner(ModelRunner, ABC):
         return output_tensors
 
     def append_prefix_kv_cache(self, device_id_to_inputs, **kwargs):
-        if 'prefix_kv_cache' in kwargs and kwargs['prefix_kv_cache'] is not None:
-            prefix_kv_cache = kwargs['prefix_kv_cache']
+        if _KEY_PREFIX_KV_CACHE in kwargs and kwargs[_KEY_PREFIX_KV_CACHE] is not None:
+            prefix_kv_cache = kwargs[_KEY_PREFIX_KV_CACHE]
             raise_if_false(len(prefix_kv_cache.per_device_tensor_addrs) == len(self._device_ids),
                            "unexpected prefix_kv_cache length.")
             for index in range(len(self._device_ids)):

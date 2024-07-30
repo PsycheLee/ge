@@ -132,7 +132,7 @@ Status RootGraphBuilder::MakePartitionedCallNode(const ComputeGraphPtr &subgraph
   for (const auto &node : subgraph->GetDirectNode()) {
     const auto op_desc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
-    if (node->GetType() == DATA) {
+    if (OpTypeUtils::IsDataNode(node->GetType())) {
       const auto anchor = node->GetOutDataAnchor(0);
       GE_ASSERT_NOTNULL(anchor);
       GE_ASSERT_SUCCESS(partitioned_call_op->AddInputDesc(node->GetOpDesc()->GetOutputDesc(anchor->GetIdx())),

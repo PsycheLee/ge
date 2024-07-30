@@ -441,11 +441,11 @@ ge::Status LlmFlowService::Allocate(const CacheDesc &cache_desc,
   const auto &feed_end = per_device_task_context.front().time_points.front();
   const auto &tp_end = is_spmd_ ? per_device_task_context.front().time_points.back() :
                        std::chrono::steady_clock::now();
-  GEEVENT("[LlmPerf] [cache_id:%ld] [Allocate] ended, num_tensors = %u, shape = %s, dtype = %d, "
-          "feed_elapsed_us = %ld, total_elapsed_us = %ld", cache.cache_id, cache_desc.num_tensors,
-          ge::ToString(dims).c_str(), static_cast<int32_t>(cache_desc.data_type),
-          std::chrono::duration_cast<std::chrono::microseconds>(feed_end - tp_start).count(),
-          std::chrono::duration_cast<std::chrono::microseconds>(tp_end - tp_start).count());
+  GELOGI("[LlmPerf] [cache_id:%ld] [Allocate] ended, num_tensors = %u, shape = %s, dtype = %d, "
+         "feed_elapsed_us = %ld, total_elapsed_us = %ld", cache.cache_id, cache_desc.num_tensors,
+         ge::ToString(dims).c_str(), static_cast<int32_t>(cache_desc.data_type),
+         std::chrono::duration_cast<std::chrono::microseconds>(feed_end - tp_start).count(),
+         std::chrono::duration_cast<std::chrono::microseconds>(tp_end - tp_start).count());
   for (size_t i = 0U; i < per_device_task_context.size(); ++i) {
     auto &result = per_device_task_context[i].output;
     GE_CHK_BOOL_RET_STATUS(result.tensor_addrs.size() == static_cast<size_t>(cache_desc.num_tensors), ge::FAILED,
@@ -540,13 +540,13 @@ ge::Status LlmFlowService::PullCache(int64_t cache_id,
   const auto &feed_end = per_device_task_context.front().time_points.front();
   const auto &tp_end = is_spmd_ ? per_device_task_context.front().time_points.back() :
                        std::chrono::steady_clock::now();
-  GEEVENT("[LlmPerf] Request[%lu] [Pull] ended, %s, cache_id = %ld, "
-          "num_tensors = %u, size = %ld, "
-          "feed_elapsed_us = %ld, total_elapsed_us = %ld",
-          cache_key.req_id, LLMUtils::DebugString(cache_key).c_str(), cache_id,
-          num_tensors, pull_cache_param.size,
-          std::chrono::duration_cast<std::chrono::microseconds>(feed_end - tp_start).count(),
-          std::chrono::duration_cast<std::chrono::microseconds>(tp_end - tp_start).count());
+  GELOGI("[LlmPerf] Request[%lu] [Pull] ended, %s, cache_id = %ld, "
+         "num_tensors = %u, size = %ld, "
+         "feed_elapsed_us = %ld, total_elapsed_us = %ld",
+         cache_key.req_id, LLMUtils::DebugString(cache_key).c_str(), cache_id,
+         num_tensors, pull_cache_param.size,
+         std::chrono::duration_cast<std::chrono::microseconds>(feed_end - tp_start).count(),
+         std::chrono::duration_cast<std::chrono::microseconds>(tp_end - tp_start).count());
   return ge::SUCCESS;
 }
 
@@ -580,13 +580,13 @@ ge::Status LlmFlowService::CopyCache(const CopyCacheParam &copy_cache_param) con
   GE_CHK_STATUS_RET(ret, "[Copy] Failed to run flow func");
   const auto feed_end = per_device_task_context.front().time_points.front();
   const auto fetch_end = per_device_task_context.front().time_points.back();
-  GEEVENT("[LlmPerf] Request[%s] [Copy][%ld->%ld] ended, size = %ld, feed_elapsed_us = %ld, total_elapsed_us = %ld",
-          copy_cache_param.req_id == UINT64_MAX ? "-1" : std::to_string(copy_cache_param.req_id).c_str(),
-          copy_cache_param.src_cache_id,
-          copy_cache_param.dst_cache_id,
-          copy_cache_param.size,
-          std::chrono::duration_cast<std::chrono::microseconds>(feed_end - tp_start).count(),
-          std::chrono::duration_cast<std::chrono::microseconds>(fetch_end - tp_start).count());
+  GELOGI("[LlmPerf] Request[%s] [Copy][%ld->%ld] ended, size = %ld, feed_elapsed_us = %ld, total_elapsed_us = %ld",
+         copy_cache_param.req_id == UINT64_MAX ? "-1" : std::to_string(copy_cache_param.req_id).c_str(),
+         copy_cache_param.src_cache_id,
+         copy_cache_param.dst_cache_id,
+         copy_cache_param.size,
+         std::chrono::duration_cast<std::chrono::microseconds>(feed_end - tp_start).count(),
+         std::chrono::duration_cast<std::chrono::microseconds>(fetch_end - tp_start).count());
   return ge::SUCCESS;
 }
 

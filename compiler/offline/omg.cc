@@ -93,9 +93,10 @@ static domi::Status CheckInputShapeNode(const ComputeGraphPtr &graph, bool is_dy
           if (dim < 0) {
             GELOGE(PARAM_INVALID, "[Check][Param]Input op [%s] shape %ld is negative, "
                    "maybe you should set input_shape to specify its shape", node->GetName().c_str(), dim);
-            const std::string reason = "maybe you should set input_shape to specify its shape";
+            const std::string reason =
+                "The shapes of Inputs contain -1 in model, maybe you should set input_shape to specify its shape";
             ErrorManager::GetInstance().ATCReportErrMessage("E10001", {"parameter", "value", "reason"},
-                                                            {node->GetName(), to_string(dim), reason});
+                                                            {"--input_shape", "NULL", reason});
             return PARAM_INVALID;
           }
         }

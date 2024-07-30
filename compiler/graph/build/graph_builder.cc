@@ -54,7 +54,7 @@ enum class NodeType : uint32_t {
 namespace ge {
 NodeType TransferNodeType(const NodePtr &node) {
   const std::string type = node->GetType();
-  if (type == ge::DATA) {
+  if (type == ge::DATA || type == ge::REFDATA) {
     if (node->GetOwnerComputeGraph()->GetParentNode() == nullptr) {
       GELOGD("access src data node:%s", node->GetName().c_str());
       return NodeType::kOthers;
@@ -1052,7 +1052,7 @@ Status GraphBuilder::BuildForCompoundGraph(uint64_t session_id,
 Status GraphBuilder::DivideSubgraphFromRootGraph(const ComputeGraphPtr &root_graph, const ComputeGraphPtr &sub_root_graph) {
   for (const auto &node : sub_root_graph->GetDirectNode()) {
     GE_CHECK_NOTNULL(node);
-    if (node->GetType() == DATA) {
+    if (OpTypeUtils::IsDataNode(node->GetType())) {
       auto op_desc = node->GetOpDesc();
       int64_t input_index = -1;
       (void) AttrUtils::GetInt(op_desc, ATTR_NAME_PARENT_NODE_INDEX, input_index);

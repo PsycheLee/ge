@@ -9,6 +9,7 @@
 
 #include "framework/runtime/notify_allocator.h"
 
+#include "common/checker.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/ge_inner_error_codes.h"
 

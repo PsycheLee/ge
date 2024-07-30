@@ -37,6 +37,7 @@
 #include "graph/unfold/graph_unfolder.h"
 #include "graph/ge_context.h"
 #include "common/model/ge_root_model.h"
+#include "graph/utils/op_type_utils.h"
 
 namespace gert {
 namespace {
@@ -395,7 +396,7 @@ ge::Status CollectGraphInputsAndNetOutput(const ge::ComputeGraphPtr &graph, std:
                                           ge::NodePtr &net_output) {
   std::map<uint32_t, ge::NodePtr> index_to_data_nodes;
   for (auto &node : graph->GetDirectNode()) {
-    if (node->GetType() == ge::DATA) {
+    if (ge::OpTypeUtils::IsDataNode(node->GetType())) {
       uint32_t index = 0U;
       const auto op_desc = node->GetOpDescBarePtr();
       GE_ASSERT_NOTNULL(op_desc);

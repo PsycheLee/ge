@@ -25,6 +25,7 @@
 #include "graph/passes/graph_builder_utils.h"
 #include "framework/omg/parser/model_parser.h"
 #include "framework/omg/parser/weights_parser.h"
+#include "ge_graph_dsl/graph_dsl.h"
 
 #include "macro_utils/dt_public_unscope.h"
 
@@ -708,6 +709,67 @@ TEST_F(UtestOmg, ParseGraphParseOutNodesTest) {
   EXPECT_EQ(ret, PARAM_INVALID);
 
   ret = ParseGraph(out_graph, atc_params2, model_file, weights_file, type, op_conf, target, run_mode, is_dynamic_input);
+  EXPECT_EQ(ret, PARAM_INVALID);
+
+  domi::ModelParserFactory::Instance()->creator_map_.clear();
+  domi::WeightsParserFactory::Instance()->creator_map_.clear();
+  system("rm -rf ./ut_graph1.txt");
+  system("rm -rf ./ut_graph2.txt");
+}
+
+class FakeModelParser : public domi::ModelParser {
+  public:
+    FakeModelParser(){}
+    ~FakeModelParser(){}
+    domi::Status Parse(const char *file, ge::Graph &graph){
+      (void)file;
+      std::vector<int64_t> shape{8, 4, -1};
+      DEF_GRAPH(test_graph) {
+        auto data = OP_CFG(DATA).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT, shape).Attr(ATTR_NAME_INDEX, 0);
+        auto square = OP_CFG(ADD).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_FLOAT, shape);
+        auto netoutput = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(0).TensorDesc(FORMAT_ND, DT_FLOAT, shape);
+        CHAIN(NODE("Data", data)->NODE("Square", square)->NODE("NetOutput", netoutput));
+      };
+      auto cgp = ToComputeGraph(test_graph);
+
+      graph = ge::GraphUtilsEx::CreateGraphFromComputeGraph(cgp);
+      return SUCCESS;
+    }
+    domi::Status ParseFromMemory(const char *data, uint32_t size, ge::ComputeGraphPtr &graph){return SUCCESS;}
+    domi::Status ParseFromMemory(const char *data, uint32_t size, ge::Graph &graph){return SUCCESS;}
+    domi::Status ParseProto(const google::protobuf::Message *proto, ge::ComputeGraphPtr &graph){return SUCCESS;}
+    domi::Status ParseProtoWithSubgraph(const google::protobuf::Message *proto, GetGraphCallback callback,
+                                              ge::ComputeGraphPtr &graph){return SUCCESS;}
+    ge::DataType ConvertToGeDataType(const uint32_t type){return DT_FLOAT;}
+    domi::Status ParseAllGraph(const google::protobuf::Message *root_proto,
+                                              ge::ComputeGraphPtr &root_graph){return SUCCESS;}
+};
+
+TEST_F(UtestOmg, CheckInputShapeNodeINVALID) {
+  Graph out_graph;
+  ComputeGraphPtr cgp = BuildComputeGraph();
+  Graph graph = ge::GraphUtilsEx::CreateGraphFromComputeGraph(cgp);
+  graph.SaveToFile("./ut_graph1.txt");
+  graph.SaveToFile("./ut_graph2.txt");
+
+  std::map<std::string, std::string> atc_params = {{"in_nodes", ""}};
+
+  const char *model_file = "./ut_graph1.txt";
+  const char *weights_file = "./ut_graph2.txt";
+
+  domi::FrameworkType type = domi::ONNX;
+  domi::ModelParserFactory::Instance()->RegisterCreator(type, FuncTest);
+  domi::ModelParserFactory::Instance()->creator_map_[type] = []() { 
+    std::shared_ptr<domi::ModelParser> ptr = std::make_shared<FakeModelParser>();
+    return ptr;
+  };
+  domi::WeightsParserFactory::Instance()->creator_map_[type] = WeightsFuncTest;
+
+  const char *op_conf = nullptr;
+  const char *target = "stub";
+  RunMode run_mode = RunMode::GEN_OM_MODEL;
+  bool is_dynamic_input = false;
+  Status ret = ParseGraph(out_graph, atc_params, model_file, weights_file, type, op_conf, target, run_mode, is_dynamic_input);
   EXPECT_EQ(ret, PARAM_INVALID);
 
   domi::ModelParserFactory::Instance()->creator_map_.clear();
