@@ -118,7 +118,11 @@ const auto ConcatV2Infer = [](Operator &op) {
 INFER_FUNC_REG(ConcatV2, ConcatV2Infer);
 
 // Assign infer
-REG_OP(Assign).OP_END_FACTORY_REG(Assign)
+REG_OP(Assign)
+    .INPUT(resource, TensorType::ALL())
+    .INPUT(value, TensorType::ALL())
+    .OUTPUT(resource, TensorType::ALL())
+    .OP_END_FACTORY_REG(Assign)
 
 // OneInOneOutDynamicInfer function
 const auto AssignInfer = [](Operator &op) {

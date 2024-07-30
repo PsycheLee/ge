@@ -360,10 +360,10 @@ Status VarMemAssignUtil::SetOutTransNodeToAssign(const ge::NodePtr &node, const 
                          index, out_list_size, node->GetName().c_str());
 
   // final_trans_node outputOffset[0] to assign_node outputOffset[0]
-  GELOGI("final_trans_node outputOffset[0] is: %ld", final_trans_output_list[0U]);
+  GELOGI("final_trans_node %s output offset[0] is: %ld", final_trans_node->GetNamePtr(), final_trans_output_list[0U]);
 
   output_list[index] = final_trans_output_list[0U];
-  GELOGI("Assign node outputOffset[0] is: %ld", output_list[index]);
+  GELOGI("Assign node %s output offset[0] is: %ld", node->GetNamePtr(), output_list[index]);
   node->GetOpDesc()->SetOutputOffset(output_list);
 
   return SUCCESS;

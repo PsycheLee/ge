@@ -64,6 +64,22 @@ Status HybridMemAssigner::AssignMemory(BlockMemAssigner *block_assigner, size_t 
   return SUCCESS;
 }
 
+Status HybridMemAssigner::ReuseCheckerInit() {
+  reuse_checker_ = MakeUnique<ReuseChecker>(mem_assist_info_.compute_graph, mem_assist_info_.anchor_to_symbol,
+                                            mem_assist_info_.symbol_to_anchors);
+  GE_ASSERT_NOTNULL(reuse_checker_);
+  const auto ret = reuse_checker_->Init();
+  if (ret != SUCCESS) {
+    GELOGW("reuse checker init failed, set reuse checker nullptr.");
+    reuse_checker_ = nullptr;
+  }
+  return SUCCESS;
+}
+
+void HybridMemAssigner::ReuseCheckerDeInit() {
+  reuse_checker_ = nullptr;
+}
+
 Status HybridMemAssigner::Assign() {
   if (GraphUtils::GetRefMapping(compute_graph_, mem_assist_info_.symbol_to_anchors,
                                 mem_assist_info_.anchor_to_symbol) != GRAPH_SUCCESS) {
@@ -79,13 +95,15 @@ Status HybridMemAssigner::Assign() {
   GE_CHECK_NOTNULL(binary_assigner);
   const bool memory_priority_mode = binary_assigner->IsMemoryPriorityMode();
   binary_assigner->SetReuseStrategy({false, true, false, memory_priority_mode});
-
+  std::future<void> reuse_checker_init_future;
   // 对于ffts+子图，内存优先模式会分配sub_stream，不走根据依赖关系内存复用
   const bool has_ffts_sub_graph = HasFftsSubGraph(compute_graph_);
   const bool reuse_by_dependency = ((!memory_priority_mode) && has_ffts_sub_graph);
   if (reuse_by_dependency) {
     mem_assist_info_.node_deps_analyzer.Init(compute_graph_, mem_assist_info_.anchor_to_symbol,
                                              mem_assist_info_.symbol_to_anchors);
+  } else {
+    reuse_checker_init_future = std::async(std::launch::async, [this] () { (void)ReuseCheckerInit(); });
   }
   binary_assigner->PreparationForAssign();
   memory_assigners.emplace_back(std::make_pair("binary-block", std::make_pair(std::move(binary_assigner), 0U)));
@@ -137,7 +155,9 @@ Status HybridMemAssigner::Assign() {
   for (size_t i = 0U; i < vector_future.size(); ++i) {
     GE_CHK_STATUS_RET(vector_future[i].get(), "[Assign][Memory] Fail!");
   }
-
+  if (!reuse_by_dependency) {
+    reuse_checker_init_future.get();
+  }
   // ascending sort by memory size, so assigner 0 is priority assigner
   std::sort(memory_assigners.begin(), memory_assigners.end(), CompareMemorySize);
   for (const auto &memory_assigner : memory_assigners) {

@@ -86,7 +86,7 @@ int64_t GetSymbolOutputOffset(const ge::AnchorToSymbol &anchor_to_symbol, const 
       if (node_index_io.index_ >= symbol_output_list.size()) {
         return ge::kInvalidOffset;
       }
-      GELOGD("Node %s %uth output offset is %ld, Symbol %s output offset is %ld.", node->GetName().c_str(), i,
+      GELOGI("Node %s %uth output offset is %ld, Symbol %s output offset is %ld.", node->GetName().c_str(), i,
              output_list[i], iter2->first.c_str(), symbol_output_list.at(node_index_io.index_));
       return symbol_output_list.at(node_index_io.index_);
     }
@@ -1425,6 +1425,8 @@ Status GraphMemoryAssigner::AssignContinuousInputMemory(const ge::NodePtr &node,
       }
       nopadding_size = offsets_of_fusion[peer_out_data_anchor->GetIdx()];
       tensor_desc_size = nopadding_size;
+      GELOGI("node %s(%lld) has %s attr, get size: %lld", peer_op_desc->GetName().substr(0, kMaxLogLen).c_str(),
+             peer_op_desc->GetId(), ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION.c_str(), nopadding_size);
     } else if (has_offset_list && !offset_list.empty()) {
       GE_ASSERT_TRUE(peer_out_data_anchor->GetIdx() < static_cast<int32_t>(offset_list.size()),
                      "Peer node:[%s] anchor_index:[%d] is out of range:[%u]",
@@ -2147,6 +2149,27 @@ Status GraphMemoryAssigner::AssignFusionAtomicWorkspaceMemory(
 }
 
 Status GraphMemoryAssigner::CheckOffset() const {
+  const auto ret = OffsetValidCheck();
+  if (ret != SUCCESS) {
+    return ret;
+  }
+  auto reuse_checker = mem_assigner_->GetReuseChecker();
+  if (reuse_checker != nullptr) {
+    size_t max_offset = 0U;
+    for (auto type_2_offset : memory_offset_) {
+      if (type_2_offset.second.mem_offset_ > max_offset) {
+        max_offset = type_2_offset.second.mem_offset_;
+      }
+    }
+    GELOGI("set max feature offset  %zu for memory reuse checker", max_offset);
+    reuse_checker->SetMaxOffset(max_offset);
+    GE_ASSERT_SUCCESS(reuse_checker->Check());
+    mem_assigner_->ReuseCheckerDeInit();
+  }
+  return SUCCESS;
+}
+
+Status GraphMemoryAssigner::OffsetValidCheck() const {
   GE_CHECK_NOTNULL(mem_assigner_);
   const AnchorToSymbol &anchor_to_symbol = mem_assigner_->GetAnchorToSymbol();
   const SymbolToAnchors &symbol_to_anchors = mem_assigner_->GetSymbolToAnchors();
@@ -2156,7 +2179,7 @@ Status GraphMemoryAssigner::CheckOffset() const {
     for (auto input : input_list) {
       if (input == ge::kInvalidOffset) {
         std::string error = "Invalid input offset" + FmtToStr(ge::kInvalidOffset) +
-            + " in node" + FmtToStr(node->GetName());
+                            + " in node" + FmtToStr(node->GetName());
         GE_ERRORLOG_AND_ERRORMSG(FAILED, error.c_str());
         return FAILED;
       }
@@ -2167,7 +2190,7 @@ Status GraphMemoryAssigner::CheckOffset() const {
     for (uint32_t i = 0; i < output_list.size(); ++i) {
       if (output_list[i] == ge::kInvalidOffset) {
         std::string error = "Invalid output offset" + FmtToStr(ge::kInvalidOffset) +
-            + " in node" + FmtToStr(node->GetName());
+                            + " in node" + FmtToStr(node->GetName());
         GE_ERRORLOG_AND_ERRORMSG(FAILED, error.c_str());
         return FAILED;
       }
@@ -2187,7 +2210,7 @@ Status GraphMemoryAssigner::CheckOffset() const {
     for (auto workspace : workspace_list) {
       if (workspace == ge::kInvalidOffset) {
         std::string error = "Invalid workspace" + FmtToStr(ge::kInvalidOffset) +
-            + " in node" + FmtToStr(node->GetName());
+                            + " in node" + FmtToStr(node->GetName());
         GE_ERRORLOG_AND_ERRORMSG(FAILED, error.c_str());
         return FAILED;
       }
@@ -2195,7 +2218,6 @@ Status GraphMemoryAssigner::CheckOffset() const {
     // check reuse input and output
     GE_CHK_STATUS_RET(CheckRefNodeOffset(node), "[Check][Offset]fail for node: %s", node->GetName().c_str());
   }
-
   return SUCCESS;
 }
 
@@ -2345,6 +2367,9 @@ ge::Status GraphMemoryAssigner::UpdateConstArgsOffset(const NodePtr &node, std::
   if (NodeUtils::GetConstOpType(in_node, op_type) || OpTypeUtils::IsVariableNode(in_node->GetType())) {
     input_list = in_node->GetOpDesc()->GetOutputOffset();
     node->GetOpDesc()->SetOutputOffset(input_list);  // Set Data output same as const output.
+    if (!input_list.empty()) {
+      GELOGI("update node %s output offset to [%lld]", node->GetNamePtr(), input_list[0U]);
+    }
     return SUCCESS;                                  // Constant/Variable input.
   }
 
@@ -2360,6 +2385,9 @@ ge::Status GraphMemoryAssigner::UpdateConstArgsOffset(const NodePtr &node, std::
 
   input_list = {parent_inputs[parent_index]};
   node->GetOpDesc()->SetOutputOffset(input_list);   // Set Data output same as parent input.
+  if (!input_list.empty()) {
+    GELOGI("update node %s output offset to [%lld]", node->GetNamePtr(), input_list[0U]);
+  }
   return SUCCESS;
 }
 

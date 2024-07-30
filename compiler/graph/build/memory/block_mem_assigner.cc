@@ -3864,7 +3864,7 @@ void BlockMemAssigner::CheckAndReleaseSuspendedBlock(const NodePtr &node, uint32
 }
 
 Status BlockMemAssigner::GetTensorSize(const GeTensorDesc &tensor_desc, int64_t &size,
-                                       const bool need_split_size) const {
+                                       const bool need_split_size) {
   int64_t ffts_size = -1;
   if (need_split_size && AttrUtils::GetInt(&tensor_desc, ATTR_NAME_FFTS_SUB_TASK_TENSOR_SIZE, ffts_size)
       && (ffts_size != -1)) {

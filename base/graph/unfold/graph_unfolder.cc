@@ -383,11 +383,17 @@ bool GraphUnfolder::IsGraphDynamicCompiled(const ge::ComputeGraphPtr &graph) {
 }
 
 bool GraphUnfolder::IsDataNotNeedRefConst(const ge::NodePtr &node) {
+  GE_ASSERT_NOTNULL(node);
+  return IsDataNotNeedRefConst(node.get());
+}
+
+bool GraphUnfolder::IsDataNotNeedRefConst(const ge::Node *node) {
+  GE_ASSERT_NOTNULL(node);
   if (!ge::OpTypeUtils::IsDataNode(node->GetType())) {
     GELOGD("Node %s is not DATA type.", node->GetName().c_str());
     return false;
   }
-  const auto &parent_input_node = NodeUtils::GetParentInput(node);
+  const auto &parent_input_node = NodeUtils::GetParentInput(*node);
   std::string const_type;
   if (!NodeUtils::GetConstOpType(parent_input_node, const_type)) {
     GELOGD("Parent input node %s is not const type.", parent_input_node->GetName().c_str());

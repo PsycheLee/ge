@@ -24,6 +24,8 @@ namespace ge {
 struct MemLayoutConflictUtil {
   static bool HasRefVarName(const OutDataAnchorPtr &out_data_anchor, std::string &ref_var_src_var_name);
 
+  static bool HasRefVarName(const OutDataAnchor *out_data_anchor, std::string &ref_var_src_var_name);
+
   static AnchorPtr GetAnchorFromIndexIo(const ge::NodeIndexIO &node);
 
   static std::string GetAnchorName(std::string name, IOType io_type, int32_t index);
@@ -60,7 +62,10 @@ struct MemLayoutConflictUtil {
 
   static bool IsNoPaddingContinuousInput(const NodePtr &node);
   static bool IsNoPaddingContinuousOutput(const NodePtr &node);
+  static bool IsNoPaddingContinuousInput(const Node *node);
+  static bool IsNoPaddingContinuousOutput(const Node *node);
   static bool IsContinuousInput(const NodePtr &node);
+  static bool IsContinuousInput(const Node *node);
   static bool IsContinuousOutput(const NodePtr &node);
   static bool IsContainTargetType(const SmallVector<AnchorAttribute, ATTR_BIT_MAX_LEN> &type,
                                   const AnchorAttribute &target_type);

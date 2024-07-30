@@ -496,7 +496,6 @@ ge::Graph ShareGraph::MultiBatchGraph() {
   data4->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
   data4->GetOpDesc()->MutableAllOutputName() = {{"y", 0}};
   ge::GeTensorDesc data_tensor(GeShape({1,1,1}), FORMAT_ND, DT_FLOAT);
-  data4->GetOpDesc()->AddOutputDesc(data_tensor);
   data4->GetOpDesc()->AddInputDesc(data_tensor);
 
   auto add1 = compute_graph->FindNode("add1");
