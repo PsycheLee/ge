@@ -15,6 +15,7 @@
 #include "graph/manager/graph_var_manager.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/tensor_utils.h"
+#include "exec_runtime/execution_runtime.h"
 
 using namespace std;
 using namespace gert;
@@ -78,8 +79,9 @@ TEST(UtestRtVarManager, restore_varibles_auto_malloc) {
   EXPECT_EQ(rt_var_manager->Init(0, 0, 204800), SUCCESS);
 
   auto var_manager = VarManager::Instance(default_session_id);
-  var_manager->SetVarMemAutoMalloc(true);
   ASSERT_NE(var_manager, nullptr);
+  var_manager->SetVarMemAutoMalloc(true);
+  ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
   ModelRtVarManager::VarInfo tmp;
   rt_var_manager->name_to_var_info_["var0"] = tmp;
   std::vector<NodePtr> var_nodes;
@@ -103,6 +105,45 @@ TEST(UtestRtVarManager, restore_varibles_auto_malloc) {
   gert::TensorData rt_tensor_data;
   EXPECT_EQ(rt_var_manager->GetVarShapeAndMemory("var0", rt_shape, rt_tensor_data), SUCCESS);
   EXPECT_NE(rt_var_manager->GetVarShapeAndMemory("constant", rt_shape, rt_tensor_data), SUCCESS);
+  auto var_mem_base = var_manager->GetVarMemoryBase(RT_MEMORY_HBM, 0);
+  EXPECT_EQ(var_mem_base, nullptr);
+  VarManager::Instance(default_session_id)->Destory();
+}
+
+TEST(UtestRtVarManager, restore_varibles_auto_malloc_helper_enable) {
+  auto rt_var_manager = ModelRtVarManager::Instance(default_session_id);
+  ASSERT_NE(rt_var_manager, nullptr);
+  EXPECT_EQ(rt_var_manager->Init(0, 0, 204800), SUCCESS);
+
+  auto var_manager = VarManager::Instance(default_session_id);
+  ASSERT_NE(var_manager, nullptr);
+  var_manager->SetVarMemAutoMalloc(true);
+  ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+  ModelRtVarManager::VarInfo tmp;
+  rt_var_manager->name_to_var_info_["var0"] = tmp;
+  std::vector<NodePtr> var_nodes;
+  for (int i = 0; i < 10; ++i) {
+    ge::OpDescPtr op_desc_i = std::make_shared<OpDesc>("var" + std::to_string(i), "Variable");
+    GeTensorDesc desc(GeShape({1, 1, 4, 4}));
+    ge::TensorUtils::SetSize(desc, 64);
+    op_desc_i->AddOutputDesc(desc);
+    op_desc_i->SetOutputOffset({static_cast<int64_t>(var_manager->GetVarMemLogicBase() + 2048 * i)});
+    var_nodes.push_back(NodeUtils::CreatNodeWithoutGraph(op_desc_i));
+  }
+
+  ge::OpDescPtr op_desc_i = std::make_shared<OpDesc>("constant", "CONSTANTOP");
+  GeTensorDesc desc(GeShape({1, 1, 4, 4}));
+  op_desc_i->AddOutputDesc(desc);
+  op_desc_i->SetOutputOffset({static_cast<int64_t>(var_manager->GetVarMemLogicBase() + 20480)});
+  var_nodes.push_back(NodeUtils::CreatNodeWithoutGraph(op_desc_i));
+
+  EXPECT_EQ(rt_var_manager->RestoreDeviceVariables(var_nodes, 0, 0), SUCCESS);
+  gert::StorageShape rt_shape;
+  gert::TensorData rt_tensor_data;
+  EXPECT_EQ(rt_var_manager->GetVarShapeAndMemory("var0", rt_shape, rt_tensor_data), SUCCESS);
+  EXPECT_NE(rt_var_manager->GetVarShapeAndMemory("constant", rt_shape, rt_tensor_data), SUCCESS);
+  auto var_mem_base = var_manager->GetVarMemoryBase(RT_MEMORY_HBM, 0);
+  EXPECT_EQ(var_mem_base, nullptr);
   VarManager::Instance(default_session_id)->Destory();
 }
 }  // namespace ge
