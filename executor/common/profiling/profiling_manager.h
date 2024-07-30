@@ -138,7 +138,12 @@ class ProfilingManager {
   int64_t GetStepInfoIndex() const { return index_id_; }
   void RecordLoadedModelId(const uint32_t model_id_) {
     const std::lock_guard<std::mutex> lock(mutex_);
-    loaded_model_id_.push_back(model_id_);
+    loaded_model_id_.insert(model_id_);
+  }
+
+  void RemoveUnloadedModelId(const uint32_t model_id) {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    loaded_model_id_.erase(model_id);
   }
 
   void RemoveFromGraphIdMap(const uint32_t model_id);
@@ -187,7 +192,7 @@ class ProfilingManager {
   std::map<uint32_t, uint32_t> device_id_map_; // key: graph_id, value: device_id
   std::map<uint32_t, uint32_t> model_id_map_; // key: graph_id, value: model_id
   std::unordered_set<uint32_t> reported_graph_id_;
-  std::vector<uint32_t> loaded_model_id_;
+  std::set<uint32_t> loaded_model_id_;
 };
 
 class ProfilerCollector {

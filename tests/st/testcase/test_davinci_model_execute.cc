@@ -2584,7 +2584,7 @@ TEST_F(DavinciModelTest, davinci_model_error_tracking_test) {
   {
     // Test LoadModelOnline
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  ge_root_model->Initialize(graph);
+    ge_root_model->Initialize(graph);
     auto flow_root_model = MakeShared<FlowModel>(graph);
     flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
@@ -2599,7 +2599,13 @@ TEST_F(DavinciModelTest, davinci_model_error_tracking_test) {
     EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
     model_executor.StartRunThread();
     EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+    OpDescPtr op_desc = nullptr;
+    ErrorTracking::GetInstance().GetGraphTaskOpdescInfo(0, 0, op_desc);
+    EXPECT_NE(op_desc, nullptr);
     EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    op_desc = nullptr;
+    ErrorTracking::GetInstance().GetGraphTaskOpdescInfo(0, 0, op_desc);
+    EXPECT_EQ(op_desc, nullptr);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   GetThreadLocalContext().SetGraphOption(std::map<std::string, std::string>{{OPTION_EXEC_REUSE_ZERO_COPY_MEMORY, "1"}});

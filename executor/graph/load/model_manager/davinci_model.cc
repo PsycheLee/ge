@@ -253,6 +253,10 @@ void DavinciModel::DestroyResources() {
   ClearTaskAddrs();
 
   gert::GlobalDumper::GetInstance()->RemoveInnerExceptionDumpers(&exception_dumper_);
+  ProfilingManager::Instance().RemoveUnloadedModelId(model_id_);
+  if (!known_node_) {
+    ErrorTracking::GetInstance().ClearUnloadedModelOpdescInfo(model_id_);
+  }
 
   op_list_.clear();
   operator_list_.clear();
@@ -4982,22 +4986,26 @@ void DavinciModel::SaveDfxInfo(const int64_t op_idx, const TaskInfo &task_info) 
   const auto stream_id = task_info.GetStreamId();
   const auto task_id = task_info.GetTaskID();
 
-  GELOGD("Save dfx info, task_id=%u, stream_id=%u, op_idx=%lld.", task_id, stream_id, op_idx);
-  if ((stream_id == 0xFFFFFFFFU) || (task_id == 0xFFFFFFFFU) || (op_idx == -1)) {
-    return;
+  if (!known_node_) {
+    GELOGD("Save dfx info, task_id=%u, stream_id=%u, op_idx=%lld.", task_id, stream_id, op_idx);
+    if ((stream_id == 0xFFFFFFFFU) || (task_id == 0xFFFFFFFFU) || (op_idx == -1)) {
+      return;
+    }
+    const auto &op_desc = GetOpByIndex(static_cast<uint32_t>(op_idx));
+    
+    ErrorTracking::GetInstance().SaveGraphTaskOpdescInfo(op_desc, task_id, stream_id, model_id_);
   }
-  const auto &op_desc = GetOpByIndex(static_cast<uint32_t>(op_idx));
-
-  ErrorTracking::GetInstance().SaveGraphTaskOpdescInfo(op_desc, task_id, stream_id);
   return;
 }
 
 void DavinciModel::SaveFftsDfxInfo(const domi::FftsPlusCtxDef &ctx_def, const OpDescPtr &op_desc,
                                        const TaskInfo &task_info) {
   uint32_t context_id;
-  (void)AttrUtils::GetInt(op_desc, "current_context_id", context_id);
-  const TaskKey key(task_info.GetTaskID(), task_info.GetStreamId(), context_id, GetThreadId(ctx_def));
-  ErrorTracking::GetInstance().SaveGraphTaskOpdescInfo(op_desc, key);
+  if (!known_node_) {
+    (void)AttrUtils::GetInt(op_desc, "current_context_id", context_id);
+    const TaskKey key(task_info.GetTaskID(), task_info.GetStreamId(), context_id, GetThreadId(ctx_def));
+    ErrorTracking::GetInstance().SaveGraphTaskOpdescInfo(op_desc, key, model_id_);
+  }
 }
 
 void DavinciModel::InitExceptionDumpInfo(const OpDescPtr &op_desc, uintptr_t args, size_t arg_size,
