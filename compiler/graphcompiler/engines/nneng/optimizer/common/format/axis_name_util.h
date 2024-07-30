@@ -51,14 +51,12 @@ class AxisNameUtil {
                                          const ge::Format &current_format, const ge::GeShape &origin_shape,
                                          std::vector<int64_t> &axis_index_vec);
 
-  static std::map<ge::Format, GetAxisNameByAxisValueInfoPtr> GetAxisNameExceptFunMap();
-
   static Status CheckFormatConveByExpect(const ge::Format &ori_format, const std::string &reshape_type,
                                          const vector<int64_t> axis_values);
 
   static std::vector<std::string> GetAxisNames(
       vector<int64_t> axis_values,
-      const std::map<ge::Format, GetAxisNameByAxisValueInfoPtr>::iterator &iter_get_axis_func);
+      const std::map<ge::Format, GetAxisNameByAxisValueInfoPtr>::const_iterator &iter_get_axis_func);
 
  private:
   /**
