@@ -950,6 +950,17 @@ Status CheckDistributeParamValid(const std::string &enable_distribute_flag) {
   return ge::SUCCESS;
 }
 
+Status CheckEnableParallelParamValid(const std::string &enable_graph_parallel) {
+  if ((enable_graph_parallel != "") && (enable_graph_parallel != "1") && (enable_graph_parallel != "0")) {
+    ErrorManager::GetInstance().ATCReportErrMessage("E10006", {"parameter", "value"},
+                                                    {"enable_graph_parallel", enable_graph_parallel});
+    GELOGE(ge::PARAM_INVALID, "[Check][Param:--enable_graph_parallel] value:%s must be 1 or 0.",
+           enable_graph_parallel.c_str());
+    return ge::PARAM_INVALID;
+  }
+  return ge::SUCCESS;
+}
+
 Status CheckIsWeightClipParamValid(const std::string &is_weight_clip) {
   if ((is_weight_clip != "0") && (is_weight_clip != "1")) {
     REPORT_INPUT_ERROR("E10006", std::vector<std::string>({"parameter", "value"}),
