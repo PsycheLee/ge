@@ -18,6 +18,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/node_utils.h"
+#include "graph/utils/op_type_utils.h"
 
 namespace {
 const uint32_t kDimensionShapeIndex = 0U;
@@ -106,10 +107,10 @@ Status KernelUtils::CheckDimensionNodeInfo(const NodePtr &node_ptr) {
   std::vector<ConstGeTensorPtr> const_ge_tensor;
   if ((dim_node->GetType() == CONSTANT) || (dim_node->GetType() == CONSTANTOP)) {
     const_ge_tensor = OpDescUtils::GetWeights(dim_node);
-  } else if (dim_node->GetType() == DATA) {
+  } else if (OpTypeUtils::IsDataNode(dim_node->GetType())) {
     auto parent_node_anchor = NodeUtils::GetParentInputAndAnchor(dim_node);
     auto parent_node = parent_node_anchor.first;
-    while ((parent_node != nullptr) && (parent_node->GetType() == DATA)) {
+    while ((parent_node != nullptr) && OpTypeUtils::IsDataNode(parent_node->GetType())) {
       parent_node_anchor = NodeUtils::GetParentInputAndAnchor(parent_node);
       parent_node = parent_node_anchor.first;
     }

@@ -12,6 +12,7 @@
 #include "framework/common/debug/log.h"
 #include "framework/common/types.h"
 #include "graph/partition/base_partitioner.h"
+
 namespace ge {
 Status AsynchronousBaseCluster::SetDataIndex() const {
   if (IsData() || IsNetOutput() || IsIndependent()) {

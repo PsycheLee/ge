@@ -2364,7 +2364,7 @@ ge::Status GraphMemoryAssigner::UpdateConstArgsOffset(const NodePtr &node, std::
 }
 
 ge::Status GraphMemoryAssigner::UpdateOpInputDescOffset(const NodePtr &node) const {
-  if (node->GetType() == DATA) {
+  if (OpTypeUtils::IsDataNode(node->GetType())) {
     int32_t parent_index;
     auto op_desc = node->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);

@@ -10,6 +10,7 @@
 #include "graph/passes/standard_optimize/unused_args_clean_pass.h"
 
 #include "graph/utils/node_utils.h"
+#include "graph/utils/op_type_utils.h"
 
 namespace ge {
 Status UnusedArgsCleanPass::Run(ComputeGraphPtr graph) {
@@ -104,7 +105,7 @@ Status UnusedArgsCleanPass::ClassifyDataNodes(const ComputeGraphPtr &graph, cons
 
     auto &data_nodes = graph_nodes[subgraph];
     for (auto &data : subgraph->GetDirectNode()) {
-      if (data->GetType() != DATA) {
+      if (!OpTypeUtils::IsDataNode(data->GetType())) {
         continue;
       }
 

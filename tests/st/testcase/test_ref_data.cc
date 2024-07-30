@@ -397,8 +397,8 @@ void RunAndCheckTrainGraphWithUserDefinedStorageFormat(Session &session) {
                              |      netoutput     |
                              +--------------------+
 */
-ComputeGraphPtr BuildGraphVarPartitionedCallWithUnknownShapeSubgraph() {
-  std::vector<int64_t> shape = {8, -1, 16, 16};  // HWCN
+ComputeGraphPtr BuildGraphVarPartitionedCallWithSubgraph(bool main_graph_dynamic_flag, bool partition_dynamic_flag,
+                                                         const std::vector<int64_t> &shape) {
   auto variable = OP_CFG(REFDATA)
       .TensorDesc(FORMAT_ND, DT_FLOAT, shape)
       .InCnt(1)
@@ -406,9 +406,14 @@ ComputeGraphPtr BuildGraphVarPartitionedCallWithUnknownShapeSubgraph() {
       .InNames({"x"})
       .OutNames({"y"})
       .Build("variable");
+  auto partition = OP_CFG(PARTITIONEDCALL)
+      .TensorDesc(FORMAT_ND, DT_FLOAT, shape)
+      .InCnt(1)
+      .OutCnt(2)
+      .Build("partitioncall");
   auto main_graph = [&]() {
     DEF_GRAPH(g) {
-                   CHAIN(NODE(variable)->NODE("partitioncall", PARTITIONEDCALL)->NODE("NetOutput", "NetOutput"));
+                   CHAIN(NODE(variable)->NODE(partition)->NODE("NetOutput", "NetOutput"));
                  };
     return ToComputeGraph(g);
   }();
@@ -416,13 +421,13 @@ ComputeGraphPtr BuildGraphVarPartitionedCallWithUnknownShapeSubgraph() {
 
   auto p_node = main_graph->FindFirstNodeMatchType(PARTITIONEDCALL);
 
-  auto cast1 = OP_CFG(CAST).TensorDesc(FORMAT_ND, DT_FLOAT, shape).InCnt(1).OutCnt(1).Build("cast1");
+  auto cast1 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT, shape).InCnt(1).OutCnt(1).Build("cast1");
   auto cast2 = OP_CFG(CAST).TensorDesc(FORMAT_ND, DT_FLOAT, shape).InCnt(1).OutCnt(1).Build("cast2");
 
   auto sub_graph = [&]() {
     DEF_GRAPH(g) {
                    CHAIN(NODE("data", "Data")->NODE(cast1)->NODE("NetOutput1", "NetOutput"));
-                   CHAIN(NODE("data", "Data")->EDGE(0, 0)->NODE(cast2)->NODE("NetOutput1", "NetOutput"));
+                   CHAIN(NODE("data", "Data")->EDGE(0, 0)->NODE(cast2)->EDGE(0, 1)->NODE("NetOutput1", "NetOutput"));
                  };
     return ToComputeGraph(g);
   }();
@@ -442,8 +447,8 @@ ComputeGraphPtr BuildGraphVarPartitionedCallWithUnknownShapeSubgraph() {
   p_node->GetOpDesc()->SetSubgraphInstanceName(0, "sub");
   main_graph->TopologicalSorting();
 
-  main_graph->SetGraphUnknownFlag(false);
-  sub_graph->SetGraphUnknownFlag(true);
+  main_graph->SetGraphUnknownFlag(main_graph_dynamic_flag);
+  sub_graph->SetGraphUnknownFlag(partition_dynamic_flag);
 
   auto net_output = main_graph->FindNode("NetOutput");
   net_output->GetOpDesc()->SetSrcName({"partitioncall"});
@@ -983,7 +988,8 @@ TEST_F(RefDataSt, refdata_connect_unknownshape_parittion_skip_split) {
   // 1.预置校验
   DUMP_GRAPH_WHEN("PreRunAfterNormalizeGraph");
   // 2.构图
-  auto compute_graph = BuildGraphVarPartitionedCallWithUnknownShapeSubgraph();
+  std::vector<int64_t> shape = {8, -1, 16, 16};  // HWCN
+  auto compute_graph = BuildGraphVarPartitionedCallWithSubgraph(false, true, shape);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 7);
   auto train_graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
 
@@ -998,5 +1004,57 @@ TEST_F(RefDataSt, refdata_connect_unknownshape_parittion_skip_split) {
   // 5.1 check offset
   CHECK_GRAPH(PreRunAfterNormalizeGraph) {
     EXPECT_EQ(graph->GetAllNodesSize(), 7);
+  };
+}
+
+/*
+      refdata                +--------------------+
+         |                   |         data       |
+    partitioncall            |         /   \      |
+         |                   |       cast1  cast2 |
+      netoutput              |         |          |
+                             |      netoutput     |
+                             +--------------------+
+*/
+TEST_F(RefDataSt, refdata_in_dynamic_graph_connect_knownshape_parittion) {
+  std::map<AscendString, AscendString> options;
+  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+  Session session(options);
+
+  // 1.预置校验
+  DUMP_GRAPH_WHEN("Build");
+  // 2.构图
+  std::vector<int64_t> shape = {8, 8, 16, 16};  // HWCN
+  auto compute_graph = BuildGraphVarPartitionedCallWithSubgraph(true, false, shape);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 7);
+  auto train_graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  // 3.add graph
+  auto ret = session.AddGraph(3, train_graph);
+  EXPECT_EQ(ret, SUCCESS);
+
+  // 4.compile graph
+  ret = session.CompileGraph(3); // dont care about result
+
+  // 5.校验结果
+  // 5.1 check offset
+  CHECK_GRAPH(Build) {
+    EXPECT_EQ(graph->GetGraphUnknownFlag(), true);
+    // check attrs on node of graph
+    auto ref_data_main = graph->FindNode("variable");
+    EXPECT_NE(ref_data_main, nullptr);
+    auto subgraph = graph->GetSubgraph("sub");
+    EXPECT_NE(subgraph, nullptr);
+    EXPECT_EQ(subgraph->GetGraphUnknownFlag(), false);
+
+    auto partition_node = graph->FindNode("partitioncall");
+    auto ref_data_sub = subgraph->FindNode("variable");
+    EXPECT_NE(ref_data_sub, nullptr);
+
+    auto partition_node_in_offsets = partition_node->GetOpDesc()->GetInputOffset();
+    auto ref_data_offsets = ref_data_sub->GetOpDesc()->GetOutputOffset();
+    EXPECT_EQ(partition_node_in_offsets.size(), ref_data_offsets.size());
+    EXPECT_EQ(partition_node_in_offsets.size(), 1);
+    EXPECT_EQ(partition_node_in_offsets[0], ref_data_offsets[0]);
   };
 }

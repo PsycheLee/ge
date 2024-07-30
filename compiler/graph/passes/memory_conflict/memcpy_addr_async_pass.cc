@@ -165,7 +165,7 @@ Status MemcpyAddrAsyncPass::AddMemcpyAddrAsyncNode(const ComputeGraphPtr &graph,
     GE_IF_BOOL_EXEC(peer_out_anchor == nullptr, continue);
     NodePtr in_node = peer_out_anchor->GetOwnerNode();
 
-    if (in_node->GetType() == DATA) {
+    if (OpTypeUtils::IsDataNode(in_node->GetType())) {
       ComputeGraphPtr owner_graph = in_node->GetOwnerComputeGraph();
       // Data is in parent_graph
       if (owner_graph->GetParentGraph() == nullptr) {
@@ -266,7 +266,7 @@ void MemcpyAddrAsyncPass::FindUserDataForNonDynamic(const ge::NodePtr &parent_no
                   return);
   NodePtr in_node = out_anchor->GetOwnerNode();
   GELOGI("in_node of parent_node is %s.", in_node->GetName().c_str());
-  if (in_node->GetType() == DATA) {
+  if (OpTypeUtils::IsDataNode(in_node->GetType())) {
     if (in_node->GetOwnerComputeGraph()->GetParentGraph() != nullptr) {
       // DATA is in sub graph again, update user_data of known firstly
       user_data_for_known_ = in_node;

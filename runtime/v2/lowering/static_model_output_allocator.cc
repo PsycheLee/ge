@@ -36,7 +36,7 @@ NodeTypeToMemoryBaseType kNodeType2MemoryBaseTypeMap = {
 ge::Status GetDataNodes(const ge::ComputeGraph &graph, std::map<int64_t, int32_t> &data_address_2_index) {
   std::map<int32_t, int64_t> ordered_data_nodes;
   for (const auto &node : graph.GetDirectNode()) {
-    if (node->GetType() == ge::DATA) {
+    if (ge::OpTypeUtils::IsDataNode(node->GetType())) {
       int32_t index = -1;
       const auto op_desc = node->GetOpDescBarePtr();
       GE_ASSERT_NOTNULL(op_desc);

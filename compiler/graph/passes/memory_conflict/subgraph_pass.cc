@@ -25,7 +25,7 @@ Status SubgraphPass::Run(ComputeGraphPtr graph) {
   GE_ASSERT_NOTNULL(graph);
   const bool is_sub_graph = graph->GetParentNode() != nullptr;
   for (const NodePtr &node : graph->GetDirectNode()) {
-    if (is_sub_graph && (node->GetType() == DATA)) {
+    if (is_sub_graph && OpTypeUtils::IsDataNode(node->GetType())) {
       if (SubgraphInputNode(graph, node) != SUCCESS) {
         GELOGE(FAILED, "[Handle][Input] %s of subgraph:%s failed.",
                node->GetName().c_str(), graph->GetName().c_str());
@@ -198,7 +198,7 @@ Status SubgraphPass::SubgraphOutputNode(const ComputeGraphPtr &graph, const Node
     bool insert_flag =
         (NodeUtils::GetConstOpType(in_node, op_type) && !graph->GetParentGraph()->GetGraphUnknownFlag()) ||
         IsAtomicRequired(in_node, peer_out_anchor->GetIdx()) || IsOutputContinuesRequired(in_node) ||
-        ((in_node->GetType() == DATA) && (kWhileOpTypes.count(graph->GetParentNode()->GetType()) == 0)) ||
+        (OpTypeUtils::IsDataNode(in_node->GetType()) && (kWhileOpTypes.count(graph->GetParentNode()->GetType()) == 0)) ||
         (!graph->GetGraphUnknownFlag() && NodeUtils::IsDynamicShape(node) &&
         (kWhileOpTypes.count(in_node->GetType()) != 0));
     if (insert_flag) {
@@ -287,6 +287,8 @@ Status SubgraphPass::WhileBodySubgraph(const ComputeGraphPtr &graph, const NodeP
   NodePtr output_node = nullptr;
   for (const auto &n : while_body->GetDirectNode()) {
     const std::string &type = n->GetType();
+    // if refdata need assign in while, should not insert identity
+    // so here only check Data type.
     if (type == DATA) {
       if (CheckInsertInputMemcpy(n, bypass_index)) {
         data_nodes.emplace_back(n);

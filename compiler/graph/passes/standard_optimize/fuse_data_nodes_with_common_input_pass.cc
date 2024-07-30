@@ -18,7 +18,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/node_utils.h"
-
+#include "graph/utils/op_type_utils.h"
 
 namespace ge {
 Status FuseDataNodesWithCommonInputPass::Run(ge::ComputeGraphPtr graph) {
@@ -73,7 +73,7 @@ Status FuseDataNodesWithCommonInputPass::FuseDataNodes(
       // key: out anchor, value: data nodes with common input will be fused
       std::map<OutDataAnchorPtr, std::vector<NodePtr>> peer_out_anchors_to_need_fuse_nodes;
       for (const auto &node : subgraph->GetDirectNode()) {
-        if (node->GetType() != DATA) {
+        if (!OpTypeUtils::IsDataNode(node->GetType())) {
           continue;
         }
         GE_CHECK_NOTNULL(node->GetOpDesc());

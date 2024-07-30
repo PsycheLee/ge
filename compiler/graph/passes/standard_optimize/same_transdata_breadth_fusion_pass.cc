@@ -22,6 +22,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "init/gelib.h"
 #include "formats/utils/formats_trans_utils.h"
+#include "graph/utils/op_type_utils.h"
 
 namespace ge {
 namespace {
@@ -325,7 +326,7 @@ graphStatus ConnetToFusedAnchors(std::vector<InDataAnchorPtr> &fused_anchors, co
   while (iter != fused_anchors.end()) {
     auto fused_in_anchor = *iter;
     if ((fused_in_anchor->GetOwnerNode()->GetOwnerComputeGraphBarePtr() == sub_graph)
-        && (fused_in_anchor->GetPeerOutAnchor()->GetOwnerNodeBarePtr()->GetType() == DATA)) {
+        && (OpTypeUtils::IsDataNode(fused_in_anchor->GetPeerOutAnchor()->GetOwnerNodeBarePtr()->GetType()))) {
       GE_ASSERT_SUCCESS(fused_in_anchor->Unlink(fused_in_anchor->GetPeerOutAnchor()));
       GE_ASSERT_SUCCESS(new_data_out_anchor->LinkTo(fused_in_anchor));
       iter = fused_anchors.erase(iter);
@@ -434,7 +435,7 @@ graphStatus SameTransdataBreadthFusionPass::CollectAllSubgraphDataNodesMap() {
     auto &data_nodes = graph_nodes_[sub_graph];
     for (const auto &data : sub_graph->GetDirectNode()) {
       GE_CHECK_NOTNULL(data->GetOpDesc());
-      if (data->GetType() != DATA) {
+      if (!OpTypeUtils::IsDataNode(data->GetType())) {
         continue;
       }
       uint32_t parent_index = 0;

@@ -421,7 +421,9 @@ ge::NodePtr VariablePrepareOpPass::CreateVariableRef(const std::string &variable
     return nullptr;
   }
 
-  OpDescPtr var_ref_op_desc = MakeShared<OpDesc>(variable_ref_name.c_str(), var_op_desc->GetType());
+  // 不管原始变量是variable还是refdata，var_ref类型统一为variable
+  // 避免子图中同时出现作为输入的refdata和作为回边的refdata。产生歧义
+  OpDescPtr var_ref_op_desc = MakeShared<OpDesc>(variable_ref_name.c_str(), VARIABLE);
   if (var_ref_op_desc == nullptr) {
     REPORT_CALL_ERROR("E19999", "New OpDesc failed");
     GELOGE(FAILED, "New OpDesc failed");

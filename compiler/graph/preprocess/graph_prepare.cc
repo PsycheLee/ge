@@ -789,7 +789,7 @@ Status UpdateSubgraphDataOfCase(const NodePtr &mbatch_node, const DataType &dt_s
     GE_CHECK_NOTNULL(subgraph);
     for (auto &sub_node : subgraph->GetDirectNode()) {
       GE_CHECK_NOTNULL(sub_node);
-      if (sub_node->GetType() != DATA) {
+      if (!OpTypeUtils::IsDataNode(sub_node->GetType())) {
         continue;
       }
 

@@ -80,6 +80,16 @@ REG_OP(FakeOpForSingleOp)
         .ATTR(offset_x, Int, 0)
         .OP_END_FACTORY_REG(FakeOpForSingleOp);
 
+REG_OP(FakeDynamicInputOpForSingleOp)
+    .DYNAMIC_INPUT(x, TensorType({DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT8}))
+    .OUTPUT(y, TensorType({DT_FLOAT, DT_FLOAT16, DT_INT32}))
+    .OP_END_FACTORY_REG(FakeDynamicInputOpForSingleOp);
+
+REG_OP(FakeDynamicOutputOpForSingleOp)
+    .INPUT(x, TensorType({DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT8}))
+    .DYNAMIC_OUTPUT(y, TensorType({DT_FLOAT, DT_FLOAT16, DT_INT32}))
+    .OP_END_FACTORY_REG(FakeDynamicOutputOpForSingleOp);
+
 namespace {
 using GenerateTaskFun = std::function<Status(const Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks)>;
 constexpr size_t kHostMemInputIndex = 0U;
@@ -1423,6 +1433,13 @@ TEST_F(SingleOpTest, TestOpUnregstAttrs) {
   EXPECT_NE(CompileSingleOpByAtc("st_run_data/json/single_op/op_unregst_oppath_attrs.json"), SUCCESS);
 }
 
+TEST_F(SingleOpTest, TestOpNoDynamicInputInstance) {
+  EXPECT_NE(CompileSingleOpByAtc("st_run_data/json/single_op/exception/invalid_dynamic_input.json"), SUCCESS);
+}
+
+TEST_F(SingleOpTest, TestOpNoDynamicOutputInstance) {
+  EXPECT_NE(CompileSingleOpByAtc("st_run_data/json/single_op/exception/invalid_dynamic_output.json"), SUCCESS);
+}
 /**
  * 用例描述：so进om后，解除执行时原型依赖，单算子模式在线流程 + 加载符合预期
  *

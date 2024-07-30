@@ -132,7 +132,7 @@ Status FlowModelBuilder::CheckCacheGraphIoNodesWithGraphAdded(const ComputeGraph
   }
   GE_CHK_BOOL_RET_STATUS(cached_input_info.size() == added_input_info.size(), FAILED, "Cache input info %s and added"
       " input info %s are mismatch.", GetInputStr(cached_input_info).c_str(), GetInputStr(added_input_info).c_str());
-  for (const auto cached_input : cached_input_info) {
+  for (const auto &cached_input : cached_input_info) {
     const auto iter = added_input_info.find(cached_input.first);
     if ((iter == added_input_info.cend()) || (iter->second != cached_input.second)) {
       GELOGE(FAILED, "Cache input info %s and added input info %s are mismatch.",
@@ -1602,7 +1602,7 @@ Status InferShapeUtils::UpdateGraphDataOutTensorByIndex(const ComputeGraphPtr &s
                                                         const int32_t index) {
   GE_CHECK_NOTNULL(subgraph);
   for (const auto &node : subgraph->GetDirectNode()) {
-    if (node->GetType() == DATA) {
+    if (OpTypeUtils::IsDataNode(node->GetType())) {
       int32_t data_index = 0;
       bool has_attr = ge::AttrUtils::GetInt(node->GetOpDesc(), ATTR_NAME_INDEX, data_index);
       GELOGD("Update subgraph[%s] parent node index=%d, peer_idx=%d, has_attr=%d", subgraph->GetName().c_str(),
