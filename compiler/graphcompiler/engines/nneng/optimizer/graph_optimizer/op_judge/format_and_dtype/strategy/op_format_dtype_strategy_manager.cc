@@ -10,6 +10,7 @@
 #include "op_format_dtype_strategy_manager.h"
 #include "common/configuration.h"
 #include "common/fe_context_utils.h"
+#include "graph/utils/op_type_utils.h"
 
 namespace fe {
 OpFormatDtypeStrategyManager::OpFormatDtypeStrategyManager(
@@ -304,7 +305,7 @@ bool OpFormatDtypeStrategyManager::IsInputHeavyOpData(const ge::NodePtr &node, c
     return false;
   }
   ge::NodePtr peer_node = in_data_anchor->GetPeerOutAnchor()->GetOwnerNode();
-  if (!IsRootGraphData(peer_node->GetType())) {
+  if (!ge::OpTypeUtils::IsDataNode(peer_node->GetType())) {
     return false;
   }
   bool is_heavy_op = false;

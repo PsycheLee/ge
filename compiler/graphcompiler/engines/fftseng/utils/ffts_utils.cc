@@ -22,6 +22,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "runtime/rt.h"
 #include "framework/common/types.h"
+#include "graph/utils/op_type_utils.h"
 
 
 namespace ffts {
@@ -131,7 +132,7 @@ bool IsSubGraphData(const ge::OpDescPtr &op_desc_ptr) {
   if (op_desc_ptr->GetType() == CONSTANTOP || op_desc_ptr->GetType() == CONSTANT) {
     return true;
   }
-  if (op_desc_ptr->GetType() != DATA) {
+  if (!ge::OpTypeUtils::IsDataNode(op_desc_ptr->GetType())) {
     return false;
   }
   return op_desc_ptr->HasAttr(ge::ATTR_NAME_PARENT_NODE_INDEX);
@@ -170,7 +171,7 @@ bool IsSubGraphDataWithControlEdge(const ge::NodePtr &node, uint32_t recurise_cn
     return true;
   }
 
-  if (op_desc_ptr->GetType() != DATA) {
+  if (!ge::OpTypeUtils::IsDataNode(op_desc_ptr->GetType())) {
     return false;
   }
   return op_desc_ptr->HasAttr(ge::ATTR_NAME_PARENT_NODE_INDEX);
@@ -419,15 +420,6 @@ bool IsMemoryEmpty(const ge::GeTensorDesc &tensor_desc) {
   auto memory_size_calc_type = static_cast<int64_t>(ge::MemorySizeCalcType::NORMAL);
   (void)ge::AttrUtils::GetInt(tensor_desc, ge::ATTR_NAME_MEMORY_SIZE_CALC_TYPE, memory_size_calc_type);
   return memory_size_calc_type == static_cast<int64_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY);
-}
-
-const std::vector<std::string> kRootGraphDataOpSet = {"Data", "RefData"};
-bool IsRootGraphData(const std::string &op_node_type) {
-  auto iter = std::find(kRootGraphDataOpSet.begin(), kRootGraphDataOpSet.end(), op_node_type);
-  if (iter != kRootGraphDataOpSet.end()) {
-    return true;
-  }
-  return false;
 }
 
 void CalcAllTensorSize(const ge::NodePtr &node, int64_t &cache_size) {

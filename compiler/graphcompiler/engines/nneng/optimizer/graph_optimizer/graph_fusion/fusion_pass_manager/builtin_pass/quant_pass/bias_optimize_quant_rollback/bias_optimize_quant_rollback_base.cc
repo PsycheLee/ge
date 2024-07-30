@@ -15,6 +15,7 @@
 #include "common/platform_utils.h"
 #include "common/graph/fe_graph_utils.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
+#include "graph/utils/op_type_utils.h"
 
 namespace fe {
 namespace {
@@ -928,7 +929,7 @@ Status BiasOptimizeQuantRollbackBase::GetWeightNodesOfCubeNode(const ge::NodePtr
   auto cube_weight_input_node_first_input_anchor = cube_weight_input_node->GetInDataAnchor(0);
   // if dynamic batch or dynamic shape, cube_weight_input_node will be a Data node
   if (cube_weight_input_node_first_input_anchor == nullptr ||
-      IsRootGraphData(cube_weight_input_node->GetOpDesc()->GetType())) {
+      ge::OpTypeUtils::IsDataNode(cube_weight_input_node->GetOpDesc()->GetType())) {
     // caffe case
     FE_LOGD("in caffe case, set ascend_weight_quant_node = nullptr");
     ascend_weight_quant_node = nullptr;

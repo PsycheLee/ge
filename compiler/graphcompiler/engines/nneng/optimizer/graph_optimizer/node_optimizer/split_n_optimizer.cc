@@ -16,6 +16,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "runtime/mem.h"
+#include "graph/utils/op_type_utils.h"
 
 using namespace ge;
 namespace fe {
@@ -71,7 +72,7 @@ bool SplitNOptimizer::InputCheck(ge::NodePtr split_node) const {
         return false;
       }
       auto pre_in_node = peerOutAnchor->GetOwnerNode();
-      if (pre_in_node != nullptr && IsRootGraphData(pre_in_node->GetType())) {
+      if (pre_in_node != nullptr && ge::OpTypeUtils::IsDataNode(pre_in_node->GetType())) {
         FE_LOGD("Data->TransData/Reshape->split. Data: pre_in_node[%s], %s can not optimize.",
                 pre_in_node->GetName().c_str(), split_node->GetName().c_str());
         return false;
