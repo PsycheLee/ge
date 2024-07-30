@@ -138,7 +138,7 @@ Status ConstantClipPass::InsertClipByValueBetweenCastAndConst(const NodePtr &nod
   return SUCCESS;
 }
 
-NodePtr ConstantClipPass::CreateClipMinMaxNode(const NodePtr &node, const bool &is_min) {
+NodePtr ConstantClipPass::CreateClipMinMaxNode(const NodePtr &node, const bool &is_min) const {
   const DataType src_dt = node->GetOpDesc()->MutableInputDesc(0)->GetDataType();
   const DataType dst_dt = node->GetOpDesc()->MutableOutputDesc(0)->GetDataType();
   GeShape shape;

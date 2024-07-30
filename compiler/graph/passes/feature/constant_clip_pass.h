@@ -40,7 +40,7 @@ class ConstantClipPass : public BaseNodePass {
 
   Status InsertClipByValueBetweenCastAndConst(const NodePtr &node);
 
-  NodePtr CreateClipMinMaxNode(const NodePtr &node, const bool &is_min);
+  NodePtr CreateClipMinMaxNode(const NodePtr &node, const bool &is_min) const;
 
   NodePtr CreateClipNode(const NodePtr &node);
 };
