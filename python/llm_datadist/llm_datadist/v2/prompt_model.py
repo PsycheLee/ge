@@ -60,7 +60,8 @@ class PromptModel:
                        f"llm.kvTensorFormat:{kv_tensor_format} not match kv shape:{cache_shape}")
         batch_value = cache_shape[kv_tensor_format.index("B")]
         seq_value = cache_shape[kv_tensor_format.index("S")]
-        return cache_desc.size / (batch_value * seq_value)
+        # per token size include k tensor and v tensor size all layers
+        return (cache_desc.size / (batch_value * seq_value)) * cache_desc.num_tensors
 
     def init(self, model_runner: ModelRunner, kv_cache_manager: KvCacheManager, token_manager: TokenManager):
         self._model_runner = model_runner
