@@ -142,7 +142,8 @@ private:
    * @param replacements 参数输出 保存替换前符号变量与替换后符号表达式的映射
    * @return bool 如果变量替换成功，则返回true，否则返回false
   */
-  bool ReplaceVars(ExprExprMap& replaced_vars, ExprExprMap& replacements);
+  bool ReplaceVars(ExprExprMap& replaced_vars, ExprExprMap& replacements,
+                   ExprExprMap& new_expr_replacements);
   /**
    * @brief 将类的成员变量置空
    */
@@ -153,7 +154,7 @@ private:
    * @param replacements 参数输出 保存替换前符号变量与替换后符号表达式的映射
    */
   bool UpdateVarInfos(const ExprExprMap& replaced_vars,
-    const ExprExprMap& replacement);
+    const ExprExprMap& replacement, const ExprExprMap& new_expr_replacement);
   void SetOrigExprs();
   bool replacement_done_{false};
   ExprInfoMap vars_infos_;
@@ -163,6 +164,8 @@ private:
   std::map<PipeType, Expr> objs_;
   const ModelInfo& model_info_;
   std::vector<Expr> solved_vars_;
+  std::map<Expr, Expr> ori_expr_init_values_;
+  std::map<Expr, Expr> ori_expr_max_values_;
 };
 
 #ifdef RUN_TEST
@@ -171,7 +174,7 @@ VarInfo& SetSizeInfo(VarInfo& info, const SymVarInfoPtr& var_info,
 VarInfo& SetInitSize(VarInfo& info, const bool is_last);
 VarInfo GetNaiveVarInfo(const AttAxisPtr& arg_axis);
 ExprInfoMap GetOrigVarInfos(const ModelInfo& model_info);
-Expr UpdateExprValue(const Expr& orig_value, const Expr& replaced_expr);
+void ReplaceNewExpr(ExprExprMap& new_expr_replacements);
 #endif
 }  // namespace att
 #endif  // ATT_CODE_GEN_PREPROCESS_ARGS_MANAGER_H_

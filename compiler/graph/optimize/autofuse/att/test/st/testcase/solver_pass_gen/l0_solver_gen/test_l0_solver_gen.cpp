@@ -37,7 +37,7 @@ TEST_F(TestL0SolverGen, TEST_CASE_01)
   std::vector<Expr> mc_args;
   std::map<Expr, Expr, ExprCmp> father_args_map;
   std::map<Expr, uint32_t, ExprCmp> arg_align_map;
-  std::map<Expr, std::string, ExprCmp> ori_arg_map;
+  std::map<Expr, Expr, ExprCmp> ori_arg_map;
 
   Expr m = Var("m");
   Expr n = Var("n");
@@ -64,9 +64,9 @@ TEST_F(TestL0SolverGen, TEST_CASE_01)
   mc_args.emplace_back(tilem);
   mc_args.emplace_back(tilen);
 
-  ori_arg_map[basem] = "m";
-  ori_arg_map[basen] = "n";
-  ori_arg_map[basek] = "k";
+  ori_arg_map[basem] = m;
+  ori_arg_map[basen] = n;
+  ori_arg_map[basek] = k;
 
   father_args_map[basem] = tilem;
   father_args_map[basen] = tilen;
@@ -80,7 +80,7 @@ TEST_F(TestL0SolverGen, TEST_CASE_01)
   solver_gen.SetMulticoreArgs(mc_args);
   solver_gen.SetFatherArgsMap(father_args_map);
   solver_gen.SetArgAlignMap(arg_align_map);
-  solver_gen.SetOriArgMap(ori_arg_map);
+  solver_gen.SetArgtMaxValueMap(ori_arg_map);
   solver_gen.SetL0Args(l0_args);
   solver_gen.SetBufferUseAlg(buffer_use_map);
   std::string impl_code = solver_gen.GenSolverImpl();
@@ -100,7 +100,7 @@ TEST_F(TestL0SolverGen, TEST_CASE_02)
   std::vector<Expr> mc_args;
   std::map<Expr, Expr, ExprCmp> father_args_map;
   std::map<Expr, uint32_t, ExprCmp> arg_align_map;
-  std::map<Expr, std::string, ExprCmp> ori_arg_map;
+  std::map<Expr, Expr, ExprCmp> ori_arg_map;
 
   Expr m = Var("m");
   Expr n = Var("n");
@@ -127,9 +127,9 @@ TEST_F(TestL0SolverGen, TEST_CASE_02)
   mc_args.emplace_back(tilem);
   mc_args.emplace_back(tilen);
 
-  ori_arg_map[basem] = "m";
-  ori_arg_map[basen] = "n";
-  ori_arg_map[basek] = "k";
+  ori_arg_map[basem] = m;
+  ori_arg_map[basen] = n;
+  ori_arg_map[basek] = k;
 
   father_args_map[basem] = tilem;
   father_args_map[basen] = tilen;
@@ -143,7 +143,7 @@ TEST_F(TestL0SolverGen, TEST_CASE_02)
   solver_gen.SetMulticoreArgs(mc_args);
   solver_gen.SetFatherArgsMap(father_args_map);
   solver_gen.SetArgAlignMap(arg_align_map);
-  solver_gen.SetOriArgMap(ori_arg_map);
+  solver_gen.SetArgtMaxValueMap(ori_arg_map);
   solver_gen.SetL0Args(l0_args);
   solver_gen.SetBufferUseAlg(buffer_use_map);
   std::string impl_code = solver_gen.GenSolverImpl();

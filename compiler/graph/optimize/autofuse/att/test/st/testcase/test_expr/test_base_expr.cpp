@@ -67,7 +67,7 @@ TEST_F(TestExpr, printer)
   EXPECT_EQ(r6->Str(), "(x * z / ((y * y)))");
 
   auto r7 = Log(Var("x"), Var("y"));
-  EXPECT_EQ(r7->Str(), "(log(y) / (log(x)))");
+  EXPECT_EQ(r7->Str(), "(Log(y) / (Log(x)))");
 
   auto r8 = Add(Pow(Var("x"), IntImm(-2)), Var("y"));
   EXPECT_EQ(r8->Str(), "(pow(x, -2) + y)");
@@ -79,13 +79,13 @@ TEST_F(TestExpr, printer)
   EXPECT_EQ(r10->Str(), "(pow(x, -1) - y)");
 
   auto r11 = Max(Max(Var("x"), Var("y")), Var("z"));
-  EXPECT_EQ(r11->Str(), "max(max(x, y), z)");
+  EXPECT_EQ(r11->Str(), "Max(Max(x, y), z)");
 
   auto r12 = Min(Min(Var("x"), Var("y")), Var("z"));
-  EXPECT_EQ(r12->Str(), "min(min(x, y), z)");
+  EXPECT_EQ(r12->Str(), "Min(Min(x, y), z)");
 
   auto r13 = Max(Mul(Var("x"), IntImm(4)), Mul(Var("x"), IntImm(2)));
-  EXPECT_EQ(r13->Str(), "max((2 * x), (4 * x))");
+  EXPECT_EQ(r13->Str(), "Max((2 * x), (4 * x))");
 
   auto r14 = Sub(Var("x"), Mul(IntImm(-2), Var("y")));
   EXPECT_EQ(r14->Str(), "((2 * y) + x)");
@@ -113,7 +113,7 @@ TEST_F(TestExpr, vars_replace)
 
   auto r2 = Max(Max(Var("x"), Add(Var("y"), IntImm(2))), Var("z"));
   auto new_r2 = r2->Replace({{Var("x"), Add(Var("y"), IntImm(2))}});
-  EXPECT_EQ(new_r2->Str(), "max(z, (2 + y))");
+  EXPECT_EQ(new_r2->Str(), "Max(z, (2 + y))");
 
   auto r3 = Mul(Add(Var("x"), Var("y")), Add(Var("y"), Var("z")));
   auto new_r3 = r3->Replace({{Var("y"), Var("m")}});

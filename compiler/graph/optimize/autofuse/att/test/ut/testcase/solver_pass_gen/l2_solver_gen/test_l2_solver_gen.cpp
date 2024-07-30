@@ -47,16 +47,16 @@ TEST_F(TestL2SolverGen, TEST_GEN_SOLVER)
   std::vector<att::Expr> input_args;
   std::vector<att::Expr> l0_args;
   std::vector<att::Expr> l2_args;
-  std::map<att::Expr, std::string, att::ExprCmp> ori_arg_map;
+  std::map<att::Expr, Expr, att::ExprCmp> ori_arg_map;
   std::map<att::Expr, uint32_t, att::ExprCmp> arg_align_map;
 
   input_args.emplace_back(m);
   input_args.emplace_back(n);
   input_args.emplace_back(k);
-  ori_arg_map[basem] = "m";
-  ori_arg_map[basen] = "n";
-  ori_arg_map[tilem] = "m";
-  ori_arg_map[tilen] = "n";
+  ori_arg_map[basem] = m;
+  ori_arg_map[basen] = n;
+  ori_arg_map[tilem] = m;
+  ori_arg_map[tilen] = n;
   arg_align_map[tilem] = 16;
   arg_align_map[tilen] = 16;
 
@@ -73,7 +73,7 @@ TEST_F(TestL2SolverGen, TEST_GEN_SOLVER)
   solver_gen->SetL0Args(l0_args);
   solver_gen->SetL2Args(l2_args);
   solver_gen->SetL2Use(l2_use_expr);
-  solver_gen->SetOriArgMap(ori_arg_map);
+  solver_gen->SetArgtMaxValueMap(ori_arg_map);
   solver_gen->SetInputArgs(input_args);
   std::string impl_code = solver_gen->GenSolverImpl();
   std::string invoke_code = solver_gen->GenSolverInvoke();
@@ -96,16 +96,16 @@ TEST_F(TestL2SolverGen, TEST_IS_CLASH_POSSIBLE)
   std::vector<att::Expr> input_args;
   std::vector<att::Expr> l0_args;
   std::vector<att::Expr> l2_args;
-  std::map<att::Expr, std::string, att::ExprCmp> ori_arg_map;
+  std::map<att::Expr, Expr, att::ExprCmp> ori_arg_map;
   std::map<att::Expr, uint32_t, att::ExprCmp> arg_align_map;
 
   input_args.emplace_back(m);
   input_args.emplace_back(n);
   input_args.emplace_back(k);
-  ori_arg_map[basem] = "m";
-  ori_arg_map[basen] = "n";
-  ori_arg_map[tilem] = "m";
-  ori_arg_map[tilen] = "n";
+  ori_arg_map[basem] = m;
+  ori_arg_map[basen] = n;
+  ori_arg_map[tilem] = m;
+  ori_arg_map[tilen] = n;
   arg_align_map[tilem] = 16;
   arg_align_map[tilen] = 16;
 
@@ -122,7 +122,7 @@ TEST_F(TestL2SolverGen, TEST_IS_CLASH_POSSIBLE)
   solver_gen->SetL0Args(l0_args);
   solver_gen->SetL2Args(l2_args);
   solver_gen->SetL2Use(l2_use_expr);
-  solver_gen->SetOriArgMap(ori_arg_map);
+  solver_gen->SetArgtMaxValueMap(ori_arg_map);
   solver_gen->SetInputArgs(input_args);
   EXPECT_EQ(solver_gen->IsClashPossible(), true);
   // Expr mock_l2_use = Mul(tilem, tilen);
@@ -145,16 +145,16 @@ TEST_F(TestL2SolverGen, TEST_GET_RELATED_L0_ARGS)
   std::vector<att::Expr> input_args;
   std::vector<att::Expr> l0_args;
   std::vector<att::Expr> l2_args;
-  std::map<att::Expr, std::string, att::ExprCmp> ori_arg_map;
+  std::map<att::Expr, Expr, att::ExprCmp> ori_arg_map;
   std::map<att::Expr, uint32_t, att::ExprCmp> arg_align_map;
 
   input_args.emplace_back(m);
   input_args.emplace_back(n);
   input_args.emplace_back(k);
-  ori_arg_map[basem] = "m";
-  ori_arg_map[basen] = "n";
-  ori_arg_map[tilem] = "m";
-  ori_arg_map[tilen] = "n";
+  ori_arg_map[basem] = m;
+  ori_arg_map[basen] = n;
+  ori_arg_map[tilem] = m;
+  ori_arg_map[tilen] = n;
   arg_align_map[tilem] = 16;
   arg_align_map[tilen] = 16;
 
@@ -171,10 +171,10 @@ TEST_F(TestL2SolverGen, TEST_GET_RELATED_L0_ARGS)
   solver_gen->SetL0Args(l0_args);
   solver_gen->SetL2Args(l2_args);
   solver_gen->SetL2Use(l2_use_expr);
-  solver_gen->SetOriArgMap(ori_arg_map);
+  solver_gen->SetArgtMaxValueMap(ori_arg_map);
   solver_gen->SetInputArgs(input_args);
   EXPECT_EQ(solver_gen->GetRelateL0Arg(tilem), basem);
-  ori_arg_map[basem] = "mock";
-  solver_gen->SetOriArgMap(ori_arg_map);
+  ori_arg_map[basem] = Var("mock");
+  solver_gen->SetArgtMaxValueMap(ori_arg_map);
   EXPECT_EQ(solver_gen->GetRelateL0Arg(tilem), nullptr);
 }

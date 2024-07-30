@@ -50,12 +50,14 @@ std::array<Expr, kSizeTwo> GetModArgs(const Expr& mod_expr)
   return num_base;
 }
 
-void ArgsReplacer::GetReplaceResult(ExprExprMap& replaced_vars, ExprExprMap& replacements)
+void ArgsReplacer::GetReplaceResult(ExprExprMap& replaced_vars, ExprExprMap& replacements,
+                                    ExprExprMap& new_expr_replacements)
 {
   for (auto& new_to_ori_expr : new_expr_ori_expr_map_) {
     if (new_to_ori_expr.first->Str() != new_to_ori_expr.second->Str()) {
       replaced_vars.emplace(new_to_ori_expr.first, new_to_ori_expr.second);
       replacements.emplace(new_to_ori_expr.second, ori_expr_new_expr_map_[new_to_ori_expr.second]);
+      new_expr_replacements.emplace(new_to_ori_expr.first, new_expr_replacements_[new_to_ori_expr.first]);
     }
   }
 }
@@ -80,15 +82,19 @@ bool ArgsReplacer::DoReplace(const std::map<std::string, std::vector<Expr>>& eq_
 
 // 按对齐值来做变量替换，如果对齐值为1，那么不需要做变量替换，否则替换为x_div_align*align
 Expr ArgsReplacer::ReplaceCommonExpr(const Expr& e, uint32_t align,
-                                     ExprExprMap& new_expr_ori_expr_map)
+                                     ExprExprMap& new_expr_ori_expr_map,
+                                     ExprExprMap& new_expr_replacements)
 {
   if (align <= kMinDimLength) {
     new_expr_ori_expr_map.emplace(e, e);
+    new_expr_replacements.emplace(e, e);
     return e;
   }
   Expr new_epxr = Var(e->Str() + g_align_delim);
   new_expr_ori_expr_map.emplace(new_epxr, e);
-  return Mul(IntImm(align), new_epxr);
+  auto replace_var = Mul(IntImm(align), new_epxr);
+  new_expr_replacements.emplace(new_epxr, Div(e, IntImm(align)));
+  return replace_var;
 }
 
 bool ArgsReplacer::IsSupportedEqCons(const Expr& eq_expr)
@@ -166,6 +172,8 @@ bool ArgsReplacer::GetLeafExprs()
         // 对于存在变量整除关系的子节点，变量替换规则为align * 2^new_var
         Expr new_variable = Var(factor->Str() + g_pow_base);
         Expr new_factor_expr = Mul(IntImm(factor_align), Pow(IntImm(kBaseTwo), new_variable));
+        new_expr_replacements_.emplace(new_variable, Log(IntImm(kBaseTwo),
+          Div(factor, IntImm(factor_align))));
         new_expr_ori_expr_map_.emplace(new_variable, factor);
         ori_expr_new_expr_map_.emplace(factor, new_factor_expr);
         replaced_expr_queue_.push(factor);
@@ -177,6 +185,7 @@ bool ArgsReplacer::GetLeafExprs()
 
 void ArgsReplacer::GetSelfReplacedVars(const Expr& expr)
 {
+  new_expr_replacements_.emplace(expr, expr);
   new_expr_ori_expr_map_.emplace(expr, expr);
   ori_expr_new_expr_map_.emplace(expr, expr);
   replaced_expr_queue_.push(expr);
@@ -184,7 +193,8 @@ void ArgsReplacer::GetSelfReplacedVars(const Expr& expr)
 
 void ArgsReplacer::GetAlignReplacedVars(const Expr& expr)
 {
-  Expr replaced_expr = ReplaceCommonExpr(expr, vars_infos_.at(expr).align, new_expr_ori_expr_map_);
+  Expr replaced_expr = ReplaceCommonExpr(expr, vars_infos_.at(expr).align,
+                                         new_expr_ori_expr_map_, new_expr_replacements_);
   ori_expr_new_expr_map_.emplace(expr, replaced_expr);
   replaced_expr_queue_.push(expr);
 }
@@ -202,9 +212,11 @@ void ArgsReplacer::GetFactorReplacedVars(const Expr& expr)
     if (factor_expr_map_.find(expr) == factor_expr_map_.end()) {
       new_variable = Var(expr->Str() + g_align_delim);
       new_expr = Mul(new_align_expr, new_variable);
+      new_expr_replacements_.emplace(new_variable, Div(expr, new_align_expr));
     } else {
       new_variable = Var(expr->Str() + g_pow_base);
       new_expr = Mul(new_align_expr, Pow(IntImm(kBaseTwo), new_variable));
+      new_expr_replacements_.emplace(new_variable, Log(IntImm(kBaseTwo), Div(expr, new_align_expr)));
     }
     new_expr_ori_expr_map_.emplace(new_variable, expr);
     ori_expr_new_expr_map_.emplace(expr, new_expr);
@@ -244,7 +256,8 @@ void ArgsReplacer::ReplaceNaiveExpr()
         ori_expr_new_expr_map_.emplace(expr_info.first, expr_info.first);
         continue;
       }
-      Expr new_expr = ReplaceCommonExpr(expr_info.first, expr_info.second.align, new_expr_ori_expr_map_);
+      Expr new_expr = ReplaceCommonExpr(expr_info.first, expr_info.second.align,
+                                        new_expr_ori_expr_map_, new_expr_replacements_);
       ori_expr_new_expr_map_.emplace(expr_info.first, new_expr);
     }
   }
@@ -254,6 +267,7 @@ void ArgsReplacer::Reset()
 {
   ori_expr_new_expr_map_.clear();
   new_expr_ori_expr_map_.clear();
+  new_expr_replacements_.clear();
   factor_expr_map_.clear();
   std::queue<Expr> empty_queue;
   replaced_expr_queue_.swap(empty_queue);  

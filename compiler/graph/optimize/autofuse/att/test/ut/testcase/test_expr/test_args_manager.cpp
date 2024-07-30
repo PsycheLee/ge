@@ -182,7 +182,8 @@ TEST_F(ArgsManagerUtest, test_replace_vars)
   args_manager.SetOrigExprs();
   ExprExprMap replaced_vars;
   ExprExprMap replacements;
-  auto res = args_manager.ReplaceVars(replaced_vars, replacements);
+  ExprExprMap new_expr_replacements;
+  auto res = args_manager.ReplaceVars(replaced_vars, replacements, new_expr_replacements);
   EXPECT_TRUE(res);
   EXPECT_EQ(replaced_vars.size(), 3u);
   EXPECT_EQ(replacements.size(), 3u);
@@ -210,11 +211,16 @@ TEST_F(ArgsManagerUtest, test_update_vars)
   ArgsManager args_manager(model_info);
   ExprExprMap replaced_vars;
   ExprExprMap replacements;
+  ExprExprMap new_expr_replacements;
   replaced_vars.emplace(Var("basem_base"), Var("basem"));
-  replacements.emplace(Var("basem"), Mul(IntImm(16), Pow(IntImm(2), Var("basem"))));
+  replacements.emplace(Var("basem"), Mul(IntImm(16), Pow(IntImm(2), Var("basem_base"))));
   replaced_vars.emplace(Var("stepm_align"), Var("stepm"));
-  replacements.emplace(Var("stepm"), Mul(Max(Mul(IntImm(16), Pow(IntImm(2), Var("basem"))), IntImm(16)),
+  replacements.emplace(Var("stepm"), Mul(Max(Mul(IntImm(16), Pow(IntImm(2), Var("basem_base"))), IntImm(16)),
                                          Var("stepm_align")));
+  new_expr_replacements.emplace(Var("basem_base"), Log(IntImm(2), Div(Var("basem"), IntImm(16))));
+  new_expr_replacements.emplace(Var("stepm_align"), Div(Var("stepm"), Max(Mul(IntImm(16), Pow(IntImm(2), Var("basem_base"))), IntImm(16))));
+  args_manager.ori_expr_init_values_ = {{Var("basem"), IntImm(16)}, {Var("stepm"), IntImm(16)}};
+  args_manager.ori_expr_max_values_ = {{Var("basem"), Var("m")}, {Var("stepm"), Var("m")}};
   VarInfo basem_info;
   VarInfo stepm_info;
   VarInfo m_info;
@@ -227,18 +233,20 @@ TEST_F(ArgsManagerUtest, test_update_vars)
   args_manager.vars_infos_.emplace(Var("basem"), basem_info);
   args_manager.vars_infos_.emplace(Var("stepm"), stepm_info);
   args_manager.vars_infos_.emplace(Var("m"), m_info);
-  auto res = args_manager.UpdateVarInfos(replaced_vars, replacements);
+  auto res = args_manager.UpdateVarInfos(replaced_vars, replacements, new_expr_replacements);
   EXPECT_TRUE(res);
   EXPECT_FALSE(args_manager.vars_infos_[Var("basem")].do_search);
   EXPECT_TRUE(args_manager.vars_infos_[Var("basem_base")].do_search);
   EXPECT_FALSE(args_manager.vars_infos_[Var("stepm")].do_search);
   EXPECT_TRUE(args_manager.vars_infos_[Var("stepm_align")].do_search);
   EXPECT_TRUE(args_manager.vars_infos_[Var("stepm_align")].init_value != nullptr);
-  EXPECT_TRUE(args_manager.vars_infos_[Var("basem_base")].init_value == nullptr);
-  EXPECT_TRUE(args_manager.vars_infos_[Var("stepm_align")].max_value == nullptr);
+  EXPECT_FALSE(args_manager.vars_infos_[Var("basem_base")].init_value == nullptr);
+  EXPECT_FALSE(args_manager.vars_infos_[Var("stepm_align")].max_value == nullptr);
   EXPECT_TRUE(args_manager.vars_infos_[Var("basem_base")].max_value != nullptr);
   dumps(args_manager.vars_infos_[Var("stepm_align")].init_value->Str());
   dumps(args_manager.vars_infos_[Var("basem_base")].max_value->Str());
+  dumps(args_manager.vars_infos_[Var("basem_base")].init_value->Str());
+  dumps(args_manager.vars_infos_[Var("stepm_align")].max_value->Str());
 }
 
 TEST_F(ArgsManagerUtest, test_process_true)
@@ -344,25 +352,25 @@ TEST_F(ArgsManagerUtest, test_naive_var_info)
   EXPECT_EQ(info.orig_axis_name, "ori_m");
 }
 
-TEST_F(ArgsManagerUtest, test_update_expr_value)
-{
-  Expr max_value = Mul(Var("m"), Var("k"));
-  Expr replace_value = Mul(Max(IntImm(16), Pow(IntImm(2), Var("new_m"))), Var("new_k"));
-  auto updated_expr = UpdateExprValue(max_value, replace_value);
-  dumps(updated_expr->Str());
-  Expr replace_value1 = Max(IntImm(16), Pow(IntImm(2), Var("new_m")));
-  auto updated_expr1 = UpdateExprValue(max_value, replace_value1);
-  EXPECT_EQ(updated_expr1, nullptr);
-  Expr replace_value2 = Mul(Var("x"), Pow(IntImm(2), Var("new_m")));
-  auto updated_expr2 = UpdateExprValue(max_value, replace_value2);
-  EXPECT_NE(updated_expr2, nullptr);
-  dumps(updated_expr2->Str());
+// TEST_F(ArgsManagerUtest, test_update_expr_value)
+// {
+//   Expr max_value = Mul(Var("m"), Var("k"));
+//   Expr replace_value = Mul(Max(IntImm(16), Pow(IntImm(2), Var("new_m"))), Var("new_k"));
+//   auto updated_expr = UpdateExprValue(max_value, replace_value);
+//   dumps(updated_expr->Str());
+//   Expr replace_value1 = Max(IntImm(16), Pow(IntImm(2), Var("new_m")));
+//   auto updated_expr1 = UpdateExprValue(max_value, replace_value1);
+//   EXPECT_EQ(updated_expr1, nullptr);
+//   Expr replace_value2 = Mul(Var("x"), Pow(IntImm(2), Var("new_m")));
+//   auto updated_expr2 = UpdateExprValue(max_value, replace_value2);
+//   EXPECT_NE(updated_expr2, nullptr);
+//   dumps(updated_expr2->Str());
 
-  Expr replace_value3 = Mul(Max(Var("m"), IntImm(16)), Pow(IntImm(2), Var("new_m")));
-  auto updated_expr3 = UpdateExprValue(max_value, replace_value3);
-  EXPECT_NE(updated_expr3, nullptr);
-  dumps(updated_expr3->Str());
-}
+//   Expr replace_value3 = Mul(Max(Var("m"), IntImm(16)), Pow(IntImm(2), Var("new_m")));
+//   auto updated_expr3 = UpdateExprValue(max_value, replace_value3);
+//   EXPECT_NE(updated_expr3, nullptr);
+//   dumps(updated_expr3->Str());
+// }
 
 TEST_F(ArgsManagerUtest, test_get_searchable_vars)
 {
@@ -543,7 +551,7 @@ TEST_F(ArgsManagerUtest, test_get_max_value)
   auto m_ori_name = args_manager.GetMaxValue(Var("tilem"));
   EXPECT_TRUE(m_ori_name->Eq(Var("m")));
   m_ori_name = args_manager.GetMaxValue(Var("m"));
-  EXPECT_TRUE(m_ori_name == nullptr);
+  EXPECT_TRUE(m_ori_name->Eq(IntImm(1)));
 }
 
 TEST_F(ArgsManagerUtest, test_get_init_value)
@@ -556,7 +564,7 @@ TEST_F(ArgsManagerUtest, test_get_init_value)
   auto m_ori_name = args_manager.GetDefaultInitValue(Var("tilem"));
   EXPECT_TRUE(m_ori_name->Eq(Var("m")));
   m_ori_name = args_manager.GetDefaultInitValue(Var("m"));
-  EXPECT_TRUE(m_ori_name == nullptr);
+  EXPECT_TRUE(m_ori_name->Eq(IntImm(1)));
 }
 
 TEST_F(ArgsManagerUtest, test_get_align_value)
@@ -633,4 +641,22 @@ TEST_F(ArgsManagerUtest, test_get_innerest_var)
   auto innerest_vars = args_manager.GetNodeInnerestDimSizes();
   EXPECT_EQ(innerest_vars.size(), 1u);
   EXPECT_TRUE(innerest_vars[0]->Eq(Var("k")));
+}
+
+TEST_F(ArgsManagerUtest, test_replace_new_expr)
+{
+  ExprExprMap new_expr_replacements;
+  Expr new_m = Var("new_m");
+  Expr m = Var("m");
+  Expr stepm = Var("stepm");
+  Expr new_stepm = Var("new_stepm");
+  Expr new_m_expr = Div(m, IntImm(16));
+  Expr new_stepm_expr = Log(IntImm(2), Div(stepm, new_m));
+  new_expr_replacements.emplace(new_m, new_m_expr);
+  new_expr_replacements.emplace(new_stepm, new_stepm_expr);
+  ReplaceNewExpr(new_expr_replacements);
+  EXPECT_FALSE(new_expr_replacements[new_stepm]->ContainVar(new_m));
+  for (auto expr : new_expr_replacements) {
+    dumps(expr.first->Str() + "---------" + expr.second->Str());
+  }
 }

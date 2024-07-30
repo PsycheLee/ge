@@ -38,12 +38,15 @@ std::string L0TileSolverGen::GenSolverImpl() {
     ss <<
         "    uint32_t " << BaseTypeUtils::DumpHardware(hardware) << "_;\n";
   }
+  for (auto const_var : const_vars_) {
+    ss <<"    uint32_t " << const_var.first->Str() << "{" << const_var.second << "};\n";
+  }
   ss << "};\n";
   ss <<
       "bool " << tiling_case_id_ << "L0TileSolver::CheckBufferUseValid() {\n";
   for (uint32_t i = 0; i < l0_args_.size(); i++) {
     ss << "  uint32_t " << l0_args_[i]->Str() << " = input_.l0_vars[" <<
-                   std::to_string(i) << "];\n";
+                   std::to_string(i) << "].value;\n";
   }
   for (auto buffer_use : buffer_use_map_) {
     auto hardware = buffer_use.first;
@@ -61,6 +64,7 @@ std::string L0TileSolverGen::GenSolverImpl() {
   }
   ss << "  return true;\n";
   ss << "}\n";
+  ss << GenSolverInvokeFunc();
   return ss.str();
 }
 
@@ -98,23 +102,30 @@ bool L0TileSolverGen::IsBindMulticore(const Expr &arg) {
   return IsBindMulticore(father_args_map_[arg]);
 }
 
-std::string L0TileSolverGen::GenSolverInvoke() {
+std::string L0TileSolverGen::GenSolverInvoke()
+{
+  return "GenL0Solver(tilingData);\n";
+}
+
+std::string L0TileSolverGen::GenSolverInvokeFunc() {
   std::stringstream ss;
-  ss << "  L0TileInput input;\n";
+  ss << "bool GenL0Solver(TilingData& tilingData)\n";
+  ss << "{\n";
+  ss << "  L0TileInput l0_input;\n";
   ss <<
-      "  input.l0_vars = new(std::nothrow) L0Var[" << std::to_string(l0_args_.size()) << "];\n";
-  ss << "  input.size = " << std::to_string(l0_args_.size()) << ";\n";
+      "  l0_input.l0_vars = new(std::nothrow) L0Var[" << std::to_string(l0_args_.size()) << "];\n";
+  ss << "  l0_input.size = " << std::to_string(l0_args_.size()) << ";\n";
 
   for (uint32_t i = 0; i < l0_args_.size(); i++) {
     auto l0_arg = l0_args_[i];
     ss << "  L0Var " << l0_arg->Str() << ";\n";
-    if (ori_arg_map_.find(l0_arg) == ori_arg_map_.end()) {
+    if (arg_max_value_map_.find(l0_arg) == arg_max_value_map_.end()) {
       ATTLOGE(FAILED, "Ori arg map does not find l0 arg [%s]",
               l0_arg->Str().c_str());
       return SOLVER_GEN_ERROR;
     }
-    ss << "  " << l0_arg->Str() << ".maxValue = tilingData.get_" <<
-                     ori_arg_map_[l0_arg] << "();\n";
+    ss << "  " << l0_arg->Str() << ".max_value = tilingData.get_" <<
+                     arg_max_value_map_[l0_arg]->Str() << "();\n";
     if (IsBindMulticore(l0_arg)) {
       ss << "  " << l0_arg->Str() << ".bind_multicore = 1;\n";
     } else {
@@ -141,15 +152,15 @@ std::string L0TileSolverGen::GenSolverInvoke() {
     ss << "  " << l0_arg->Str() <<
                      ".prompt_align = " << std::to_string(max_align) << ";\n";
     ss <<
-        "  input.l0_vars[" << std::to_string(i) << "] = " << l0_arg->Str() << ";\n";
+        "  l0_input.l0_vars[" << std::to_string(i) << "] = " << l0_arg->Str() << ";\n";
   }
 
-  ss << "  " << tiling_case_id_ << "L0TileSolver solver(input);\n";
+  ss << "  " << tiling_case_id_ << "L0TileSolver solver(l0_input);\n";
   for (auto buffer_use : buffer_use_map_) {
     auto hardware = buffer_use.first;
     auto expr = buffer_use.second;
     ss << "  solver.Set" << BaseTypeUtils::DumpHardware(hardware) <<
-                     "(tilingData.harwareInfo." <<
+                     "(tilingData." <<
                      BaseTypeUtils::DumpHardware(hardware) << ");\n";
   }
   ss << "  solver.Run();\n";
@@ -159,6 +170,8 @@ std::string L0TileSolverGen::GenSolverInvoke() {
     ss << "  tilingData.set_" << l0_arg->Str() << "(output[" <<
                      std::to_string(i) << "]);\n";
   }
+  ss << "return true;\n";
+  ss << "}\n";
   return ss.str();
 }
 } // namespace att

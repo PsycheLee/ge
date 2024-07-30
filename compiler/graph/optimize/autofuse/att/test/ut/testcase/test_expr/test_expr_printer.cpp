@@ -75,9 +75,9 @@ TEST_F(ExprPrintUTest, test_print_max)
   std::vector<Expr> args;
   args.emplace_back(Var("x"));
   args.emplace_back(Var("y"));
-  EXPECT_EQ(DefaultMaxPrinter(args), "max(x, y)");
+  EXPECT_EQ(DefaultMaxPrinter(args), "Max(x, y)");
   args.emplace_back(Var("z"));
-  EXPECT_EQ(DefaultMaxPrinter(args), "max(max(x, y), z)");
+  EXPECT_EQ(DefaultMaxPrinter(args), "Max(Max(x, y), z)");
 }
 
 TEST_F(ExprPrintUTest, test_print_min)
@@ -85,16 +85,16 @@ TEST_F(ExprPrintUTest, test_print_min)
   std::vector<Expr> args;
   args.emplace_back(Var("x"));
   args.emplace_back(Var("y"));
-  EXPECT_EQ(DefaultMinPrinter(args), "min(x, y)");
+  EXPECT_EQ(DefaultMinPrinter(args), "Min(x, y)");
   args.emplace_back(Var("z"));
-  EXPECT_EQ(DefaultMinPrinter(args), "min(min(x, y), z)");
+  EXPECT_EQ(DefaultMinPrinter(args), "Min(Min(x, y), z)");
 }
 
 TEST_F(ExprPrintUTest, test_print_log)
 {
   std::vector<Expr> args;
   args.emplace_back(Var("x"));
-  EXPECT_EQ(DefaultLogPrinter(args), "log(x)");
+  EXPECT_EQ(DefaultLogPrinter(args), "Log(x)");
 }
 
 TEST_F(ExprPrintUTest, test_print_pow)

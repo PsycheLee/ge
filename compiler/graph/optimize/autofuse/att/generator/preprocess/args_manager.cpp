@@ -31,14 +31,15 @@ const int32_t g_defualt_align = 1;
 // 2.多级连场景(例如x%y, y%z),要求底层变量对齐值为2的幂次，且变量替换以后z的取值为2的幂次。例如要求z，y都是2的幂次
 //   但是允许x为非2的幂次项。
 // 替换规则：x = max(m_align, y)*n_x, y = max(y_align, z)*2^n_y, z = z_align * 2^n_z
-bool ArgsManager::ReplaceVars(ExprExprMap& replaced_vars, ExprExprMap& replacements)
+bool ArgsManager::ReplaceVars(ExprExprMap& replaced_vars, ExprExprMap& replacements,
+                              ExprExprMap& new_expr_replacements)
 {
   ArgsReplacer replacer(vars_infos_);
   if (!replacer.DoReplace(model_info_.eq_exprs)) {
     ATTLOGW("Replace failed.");
     return false;
   }
-  replacer.GetReplaceResult(replaced_vars, replacements);
+  replacer.GetReplaceResult(replaced_vars, replacements, new_expr_replacements);
   // 变量替换后的结果用于替换约束和目标表达式
   // 对所有表达式做变量替换
   std::map<Expr, Expr> old_to_new_expr_replacement;
@@ -176,33 +177,44 @@ ExprInfoMap GetOrigVarInfos(const ModelInfo& model_info)
   return expr_var_map;
 }
 
-// 传入的表达式形式为align * new_expr 或者 align*pow(2, new_expr), align为max或者Int,内部逻辑保证
-Expr UpdateExprValue(const Expr& orig_value, const Expr& replaced_expr)
+bool GetNewVarsInExpr(const Expr& expr, const ExprExprMap& new_expr_replacements, std::vector<Expr>& expr_args)
 {
-  Expr new_value;
-  if (replaced_expr->GetOpType() == OperationType::OP_MUL) {
-    auto args = replaced_expr->GetArgs();
-    for (size_t i = 0; i < args.size(); ++i) {
-      if (args[i]->GetExprType() == ExprType::EXPR_VARIABLE) {
-        new_value = Div(orig_value, args[i ^ 1]);
-        return new_value;
-      } else if (args[i]->GetOpType() == OperationType::OP_POW) {
-        auto base = args[i]->GetArgs()[0];
-        new_value = Log(base, Div(orig_value, args[i ^ 1]));
-        return new_value;
-      }
+  std::vector<Expr> expr_args_local;
+  expr_args.swap(expr_args_local);
+  auto args = expr->GetPrimaryArgs();
+  for (const auto& arg : args) {
+    if (new_expr_replacements.find(arg) != new_expr_replacements.end()) {
+      expr_args.emplace_back(arg);
     }
   }
-  ATTLOGW("Replaced expr is not expected true.");
-  return new_value;
+  return (!expr_args.empty());
 }
 
-bool ArgsManager::UpdateVarInfos(const ExprExprMap& replaced_vars, const ExprExprMap& replacement)
+void ReplaceNewExpr(ExprExprMap& new_expr_replacements)
+{
+  for (auto& new_expr_replace : new_expr_replacements) {
+    auto& new_var = new_expr_replace.first;
+    auto& new_var_expr = new_expr_replace.second;
+    std::vector<Expr> expr_args;
+    while(GetNewVarsInExpr(new_var_expr, new_expr_replacements, expr_args)) {
+      std::map<Expr, Expr> replace_vars;
+      for (auto arg : expr_args) {
+        replace_vars.emplace(arg, new_expr_replacements[arg]);
+      }
+      new_var_expr = new_var_expr->Replace(replace_vars);
+    }
+  }
+}
+
+bool ArgsManager::UpdateVarInfos(const ExprExprMap& replaced_vars, const ExprExprMap& replacement,
+                                 const ExprExprMap& new_expr_replacements)
 {
   ExprExprMap ori_to_new_vars_map;
   for (const auto& new_to_ori_var_pair : replaced_vars) {
     ori_to_new_vars_map.emplace(new_to_ori_var_pair.second, new_to_ori_var_pair.first);
   }
+  ExprExprMap local_new_expr_replacements{new_expr_replacements};
+  ReplaceNewExpr(local_new_expr_replacements);
   ExprInfoMap replaced_var_infos;
   for (auto& ori_var_info : vars_infos_) {
     auto ori_var = ori_var_info.first;
@@ -230,10 +242,8 @@ bool ArgsManager::UpdateVarInfos(const ExprExprMap& replaced_vars, const ExprExp
           new_var_info.cut_eq_cons.emplace_back(eq_expr);
         }
       }
-      new_var_info.init_value = UpdateExprValue(ori_var_info.second.init_value,
-                                                ori_var_info.second.replacement.new_replaced_expr);
-      new_var_info.max_value = UpdateExprValue(ori_var_info.second.max_value,
-                                                ori_var_info.second.replacement.new_replaced_expr);
+      new_var_info.init_value = local_new_expr_replacements.at(new_var)->Replace(ori_expr_init_values_);
+      new_var_info.max_value = local_new_expr_replacements.at(new_var)->Replace(ori_expr_max_values_);
       if ((new_var_info.parent_size != nullptr) and
           (replacement.find(new_var_info.parent_size) != replacement.end())) {
         new_var_info.parent_size = replacement.at(new_var_info.parent_size);
@@ -252,12 +262,13 @@ bool ArgsManager::DoVarsReplace()
   }
   ExprExprMap replaced_vars;
   ExprExprMap replacement;
-  if (!ReplaceVars(replaced_vars, replacement)) {
+  ExprExprMap new_expr_replacement;
+  if (!ReplaceVars(replaced_vars, replacement, new_expr_replacement)) {
     ATTLOGW("Replace vars failed.");
     return false;
   }
   replacement_done_ = true;
-  if (!UpdateVarInfos(replaced_vars, replacement)) {
+  if (!UpdateVarInfos(replaced_vars, replacement, new_expr_replacement)) {
     ATTLOGE(FAILED, "Create var after replacement failed.");
     return false;
   }
@@ -268,6 +279,12 @@ void ArgsManager::SetOrigExprs()
 {
   hardware_cons_ = model_info_.hardware_cons;
   objs_ = model_info_.objects;
+  for (auto var_info : vars_infos_) {
+    if (var_info.second.is_input_var == false) {
+      ori_expr_init_values_[var_info.first] = GetDefaultInitValue(var_info.first);
+      ori_expr_max_values_[var_info.first] = GetMaxValue(var_info.first); 
+    }
+  }
   for (const auto& leq_exprs : model_info_.leq_exprs) {
     cut_leq_cons_.insert(cut_leq_cons_.end(), 
                          leq_exprs.second.begin(), leq_exprs.second.end());
@@ -281,15 +298,16 @@ bool ArgsManager::Process(bool do_var_replace)
   SetOrigExprs();
   ExprExprMap replaced_vars;
   ExprExprMap replacement;
+  ExprExprMap new_expr_replacement;
   if (do_var_replace) {
-    if (!ReplaceVars(replaced_vars, replacement)) {
+    if (!ReplaceVars(replaced_vars, replacement, new_expr_replacement)) {
       ATTLOGW("Replace vars failed.");
       return false;
     }
     replacement_done_ = true;
   }
   // 根据变量替换的结果以及原始变量的信息，新增替换后的变量信息
-  if (!UpdateVarInfos(replaced_vars, replacement)) {
+  if (!UpdateVarInfos(replaced_vars, replacement, new_expr_replacement)) {
     ATTLOGE(FAILED, "Create var after replacement failed.");
     return false;
   }
@@ -418,8 +436,8 @@ Expr ArgsManager::GetMaxValue(const Expr& var) const
   if (vars_infos_.find(var) != vars_infos_.end()) {
     return vars_infos_.at(var).max_value;
   }
-  ATTLOGW("Var : [%s] has no max value", var->Str().c_str());
-  return nullptr;
+  ATTLOGW("Var : [%s] has no max value, set default value 1.", var->Str().c_str());
+  return IntImm(1);
 }
 
 Expr ArgsManager::GetDefaultInitValue(const Expr& var) const
@@ -427,8 +445,8 @@ Expr ArgsManager::GetDefaultInitValue(const Expr& var) const
   if (vars_infos_.find(var) != vars_infos_.end()) {
     return vars_infos_.at(var).init_value;
   }
-  ATTLOGW("Var : [%s] has no init value", var->Str().c_str());
-  return nullptr;
+  ATTLOGW("Var : [%s] has no init value, set default value 1.", var->Str().c_str());
+  return IntImm(1);
 }
 
 uint32_t ArgsManager::GetVarAlignValue(const Expr& var) const

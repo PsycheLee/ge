@@ -22,6 +22,10 @@ static std::string GetGeneralSolver() {
     general_solver += "#include <cstdint>\n";
     general_solver += "#include <iostream>\n";
     general_solver += "\n";
+    general_solver += "#define Max(a, b) (double)(a) > (double)(b) ? (a) : (b)\n";
+    general_solver += "#define Min(a, b) (double)(a) < (double)(b) ? (a) : (b)\n";
+    general_solver += "#define Log(a) log((double)(a))\n";
+    general_solver += "namespace att{\n";
     general_solver += "enum class Locality\n";
     general_solver += "{\n";
     general_solver += "    GLOBALVALID,\n";
@@ -1156,6 +1160,7 @@ static std::string GetGeneralSolver() {
     general_solver += "{\n";
     general_solver += "    return var_info_->var_num;\n";
     general_solver += "}\n";
+    general_solver += "}  // namepspace att\n";
     return general_solver;
 }
 

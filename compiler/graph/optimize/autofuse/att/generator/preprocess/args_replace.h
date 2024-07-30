@@ -30,12 +30,14 @@ class ArgsReplacer {
  public:
   explicit ArgsReplacer(const ExprInfoMap& var_infos) : vars_infos_(var_infos) {}
   ~ArgsReplacer() = default;
-  void GetReplaceResult(ExprExprMap& replaced_vars, ExprExprMap& replacements);
+  void GetReplaceResult(ExprExprMap& replaced_vars, ExprExprMap& replacements,
+                        ExprExprMap& new_expr_replacements);
   bool DoReplace(const std::map<std::string, std::vector<Expr>>& eq_exprs);
 
  private:
   // 按对齐值来做变量替换，如果对齐值为1，那么不需要做变量替换，否则替换为x_div_align*align
-  Expr ReplaceCommonExpr(const Expr& e, uint32_t align, ExprExprMap& new_expr_ori_expr_map);
+  Expr ReplaceCommonExpr(const Expr& e, uint32_t align, ExprExprMap& new_expr_ori_expr_map,
+                         ExprExprMap& new_expr_replacements);
   bool IsSupportedEqCons(const Expr& eq_expr);
 
   bool IsAllFactorReplaced(const ExprExprMap& replaced_vars, std::vector<Expr>& factors);
@@ -50,10 +52,14 @@ class ArgsReplacer {
   void Reset();
 
  private:
+  // 原始变量到新变量的表达式：例如 m = 16 * m_div_align
   ExprExprMap ori_expr_new_expr_map_;
+  // 新变量到原始变量：例如 m_div_align -- m
   ExprExprMap new_expr_ori_expr_map_;
+  // 切分轴之间的关联关系；例如 basem -- stepm
   ExprExprMap factor_expr_map_;
-  // std::map<Expr, Expr> parent_vars_;
+  // 新变量到原始变量的表达式 例如 m_div_align = m / 16
+  ExprExprMap new_expr_replacements_;
   std::queue<Expr> replaced_expr_queue_;
   std::map<Expr, std::vector<Expr>, ExprCmp> expr_factors_map_;
   const ExprInfoMap& vars_infos_;

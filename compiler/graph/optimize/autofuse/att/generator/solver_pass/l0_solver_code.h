@@ -24,18 +24,17 @@ static std::string GetL0Solver() {
   ss << "#include <cstdlib>\n";
   ss << "#include <iostream>\n";
   ss << "#include <memory.h>\n";
+  ss << "#include <algorithm>\n";
   ss << "#ifdef DEBUG\n";
-  ss << "#define L0_LOG(log)                                            "
-               "                \\n";
-  ss << "  do {                                                         "
-               "                \\n";
-  ss << "    std::cout << \"[L0 SOLVER ERROR]\" << log << std::endl;    "
-               "                  \\n";
+  ss << "#define L0_LOG(log)        \\\n";
+  ss << "  do {                     \\\n";
+  ss << "    std::cout << \"[L0 SOLVER ERROR]\" << log << std::endl;    \\\n";
   ss << "  } while (0)\n";
   ss << "#else\n";
   ss << "#define L0_LOG(log)\n";
   ss << "#endif\n";
   ss << "\n";
+  ss << "namespace att {\n";
   ss << "static uint32_t candidate_size = 7;\n";
   ss << "static uint32_t candidate_value[] = {16, 32, 64, 128, 256, "
                "512, 1024};\n";
@@ -264,6 +263,7 @@ static std::string GetL0Solver() {
   ss << "  }\n";
   ss << "  return true;\n";
   ss << "}\n";
+  ss << "}  // namespace att\n";
   return ss.str();
 }
 

@@ -39,11 +39,11 @@ TEST_F(TestAtt, test_generator)
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode(modelInfos, config), SUCCESS);
   
-  // auto ret = std::system("cp ../test/st/testcase/tiling_func_main.cpp ./ -f");
-  // EXPECT_EQ(ret, 0);
+  auto ret = std::system("cp ../test/st/testcase/tiling_func_main.cpp ./ -f");
+  EXPECT_EQ(ret, 0);
 
-  // ret = std::system("g++ tiling_func_main.cpp tiling_func.cpp -o tiling_func_main");
-  // EXPECT_EQ(ret, 0);
+  ret = std::system("g++ tiling_func_main.cpp tiling_func.cpp -o tiling_func_main");
+  EXPECT_EQ(ret, 0);
 
   // ret = std::system("./tiling_func_main");
   // EXPECT_EQ(ret, 0);

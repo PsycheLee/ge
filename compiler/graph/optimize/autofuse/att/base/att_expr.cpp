@@ -58,21 +58,14 @@ inline std::vector<Expr> GetTotalExprs(
   return total_exprs;
 }
 
-bool AttExpr::ContainVar(const Expr& e)
+std::vector<std::shared_ptr<BaseExpr>> AttExpr::GetPrimaryArgs()
 {
-  if (e == nullptr) {
-    return false;
-  }
-  auto e_args = GetTotalExprs(e->GetNonNegArgs());
-  if (e_args.size() != 0u) {
-    return false;
-  }
+  std::vector<Expr> single_args;
   auto total_args = GetTotalExprs(GetNonNegArgs());
   std::queue<Expr> args_queue;
   for (auto& arg : total_args) {
     args_queue.push(arg);
   }
-  std::vector<Expr> single_args;
   while (!args_queue.empty()) {
     auto arg = args_queue.front();
     args_queue.pop();
@@ -84,6 +77,19 @@ bool AttExpr::ContainVar(const Expr& e)
       args_queue.push(element);
     }
   }
+  return single_args;
+}
+
+bool AttExpr::ContainVar(const Expr& e)
+{
+  if (e == nullptr) {
+    return false;
+  }
+  auto e_args = GetTotalExprs(e->GetNonNegArgs());
+  if (e_args.size() != 0u) {
+    return false;
+  }
+  auto single_args = GetPrimaryArgs();
   for (auto& arg : single_args) {
     if (arg->Eq(e)) {
       return true;

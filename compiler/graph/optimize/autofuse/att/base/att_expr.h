@@ -79,6 +79,7 @@ class AttExpr : public BaseExpr {
    * @return array, 第一项为系数为正的参数，第二项为系数为负的参数
    */
   virtual std::array<std::vector<Expr>, kSizeTwo> GetNonNegArgs() override;
+  std::vector<std::shared_ptr<BaseExpr>> GetPrimaryArgs() override;
   /**
    * @brief 判断当前表达式的系数是否为负数。例如 -1 * x, -1 * (x+y), pow(x, -1), pow(log(x), -1/2)
    *        只支持pow和mul两种表达式的判断。其他表达式返回false；

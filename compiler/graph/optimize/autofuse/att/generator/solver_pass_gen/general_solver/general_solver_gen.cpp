@@ -26,6 +26,11 @@ namespace att
         }
     }
 
+    void GeneralSolverGen::SetInputArgs(const std::vector<Expr>& input_args)
+    {
+        input_args_ = input_args;
+    }
+
     void GeneralSolverGen::SetConstArgs(const std::map<Expr, uint32_t> &const_args)
     {
         for (const auto &pair : const_args)
@@ -248,7 +253,7 @@ namespace att
         {
             update_func += "        leqs[" + std::to_string(j) + "] = " + leqs_[j]->Str() + ";\n";
         }
-        local_valid_func += "    }\n}\n\n";
+        local_valid_func += "    }\n return true;\n}\n\n";
         update_func += "    }\n}\n\n";
         implCodes_ += local_valid_func;
         implCodes_ += update_func;
@@ -295,6 +300,10 @@ namespace att
             str_arg = const_arg->Str();
             invokeCodes_ += "    uint32_t " + str_arg + " = tilingData.get_" + str_arg + "();\n";
         }
+        for (const auto& input_arg : input_args_) {
+            auto input_arg_str = input_arg->Str();
+            invokeCodes_ += "    uint32_t " + input_arg_str + " = tilingData.get_" + input_arg_str + "();\n";
+        }
         invokeCodes_ += "    int32_t num_var = " + std::to_string(search_args_.size()) + ";\n";
         invokeCodes_ += "    int32_t num_leq = " + std::to_string(leqs_.size()) + ";\n";
 
@@ -306,8 +315,11 @@ namespace att
                 init_expr += ", ";
                 update_last += ", ";
             }
-            upper_expr += max_value_[search_args_[i]]->Str();
-            init_expr += init_value_.size() > 0 ? init_value_[search_args_[i]]->Str() : max_value_[search_args_[i]]->Str();
+            std::string max_value_str = "static_cast<uint32_t>(";
+            max_value_str += max_value_[search_args_[i]]->Str();
+            max_value_str += ")";
+            upper_expr += max_value_str;
+            init_expr += init_value_.size() > 0 ? ("static_cast<uint32_t>(" + init_value_[search_args_[i]]->Str() + ")") : max_value_str;
             update_last += innest_dim_[i] ? "true" : "false";
         }
         invokeCodes_ += "    uint32_t init_vars[num_var] = {" + init_expr + "};\n";
@@ -343,9 +355,9 @@ namespace att
 
     bool GeneralSolverGen::CreateConfig()
     {
-        invokeCodes_ += "    int32_t top_num = 5;\n";
-        invokeCodes_ += "    int32_t search_length = 1;\n";
-        invokeCodes_ += "    int32_t iterations = 3;\n";
+        invokeCodes_ += "    uint32_t top_num = 5;\n";
+        invokeCodes_ += "    uint32_t search_length = 1;\n";
+        invokeCodes_ += "    uint32_t iterations = 3;\n";
         invokeCodes_ += "    bool get_log = false;\n";
         invokeCodes_ += "    bool simple_ver = false;\n";
         invokeCodes_ += "    double momentum_factor = 0.9;\n";
@@ -364,21 +376,27 @@ namespace att
         GenLeqInfo();
         GenMapVarVal();
         GenGetResult();
+        // 调用函数
+        implCodes_ += GenSolverInvokeFunc();
         return implCodes_;
     }
 
-    std::string GeneralSolverGen::GenSolverInvoke()
+    std::string GeneralSolverGen::GenSolverInvokeFunc()
     {
         invokeCodes_ += "bool GenGeneralSolver(TilingData& tilingData)\n";
         invokeCodes_ += "{\n";
-
         CreateConfig();
         CreateInput();
         RunSolver();
-
         invokeCodes_ += "    return false;\n";
         invokeCodes_ += "}\n";
         invokeCodes_ += "\n";
         return invokeCodes_;
+    }
+
+    std::string GeneralSolverGen::GenSolverInvoke()
+    {
+        std::string invoke_func = "GenGeneralSolver(tilingData);\n";
+        return invoke_func;
     }
 }

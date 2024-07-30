@@ -18,6 +18,8 @@
 #include <set>
 #include "args_manager.h"
 #include "log.h"
+#include "base_types_printer.h"
+#include "solver_pass_manager.h"
 
 namespace att {
 namespace {
@@ -36,7 +38,10 @@ Status TilingCodeGenImpl::GenTiling(const TilingModelInfo &tiling_model_info) {
   }
   tiling_func_.AddLine("#include \"tiling_data.h\"");
   tiling_func_.AddLine("#include <memory>");
+  tiling_func_.AddLine("#include <cmath>");
+  GenCommonSolver(tiling_model_info);
   tiling_func_.AddLine("namespace att {");
+  tiling_func_.AddLine("using namespace std;");
   GenCommonCode();
   for (const auto &model_info : tiling_model_info) {
     status = GenTilingSolver(model_info);
@@ -49,6 +54,62 @@ Status TilingCodeGenImpl::GenTiling(const TilingModelInfo &tiling_model_info) {
   tiling_func_.AddLine("} // namespace att");
   tiling_func_.SaveToFile(output_path_ + kTilingFuncFileName);
   return SUCCESS;
+}
+
+inline void DefineSetValue(CodePrinter& printer, const std::string& var_name)
+{
+  printer.DefineFuncBegin("void", "set_" + var_name, "const uint32_t value");
+  printer.AddLine(var_name + " = value;");
+  printer.DefineFuncEnd();
+}
+
+inline void DefineGetValue(CodePrinter& printer, const std::string& var_name)
+{
+  printer.AddLine("uint32_t get_" + var_name + "() const");
+  printer.AddLine("{");
+  printer.AddLine("  return " + var_name + ";");
+  printer.AddLine("}");
+}
+
+inline std::vector<std::string> GetVarsNames(const std::vector<Expr>& vars)
+{
+  std::vector<std::string> var_names;
+  for (const auto& var : vars) {
+    var_names.emplace_back(var->Str());
+  }
+  return var_names;
+}
+
+inline std::vector<std::string> GetHardwareNames(const std::map<HardwareDef, Expr>& scopes)
+{
+  std::vector<std::string> scope_names;
+  for (const auto& scope : scopes) {
+    scope_names.emplace_back(BaseTypeUtils::DumpHardware(scope.first));
+  }
+  return scope_names;
+}
+
+inline std::vector<std::string> GetConstVarNames(const std::map<Expr, uint32_t>& const_vars)
+{
+  std::vector<std::string> const_var_names;
+  for (const auto& const_var : const_vars) {
+    const_var_names.emplace_back(const_var.first->Str());
+  }
+  return const_var_names;
+}
+
+void WriteTilingDataELement(CodePrinter& printer, std::set<std::string>& tiling_data_vars,
+                            const std::vector<std::string>& var_names)
+{
+  for (const auto& var_name : var_names) {
+    const auto iter = tiling_data_vars.find(var_name);
+    if (iter == tiling_data_vars.end()) {
+      printer.AddLine(std::string("  uint32_t ") + var_name + ";");
+      DefineSetValue(printer, var_name);
+      DefineGetValue(printer, var_name);
+      tiling_data_vars.insert(var_name);
+    }
+  }
 }
 
 Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info) {
@@ -70,22 +131,16 @@ Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info
     }
     tiling_data_.AddLine(std::string("  // input of tilingData") +
       std::to_string(args_manager.GetTilingCaseId()));
-    for (const auto &var : args_manager.GetInputVars()) {
-      const auto iter = tiling_data_vars.find(var->Str());
-      if (iter == tiling_data_vars.end()) {
-        tiling_data_.AddLine(std::string("  uint32_t ") + var->Str() + ";");
-        tiling_data_vars.insert(var->Str());
-      }
-    }
+    auto input_vars = GetVarsNames(args_manager.GetInputVars());
+    WriteTilingDataELement(tiling_data_, tiling_data_vars, input_vars);
     tiling_data_.AddLine(std::string("  // output of tilingData") +
       std::to_string(args_manager.GetTilingCaseId()));
-    for (const auto &var : args_manager.GetSearchableVars()) {
-      const auto iter = tiling_data_vars.find(var->Str());
-      if (iter == tiling_data_vars.end()) {
-        tiling_data_.AddLine(std::string("  uint32_t ") + var->Str() + ";");
-        tiling_data_vars.insert(var->Str());
-      }
-    }
+    auto search_vars = GetVarsNames(args_manager.GetSearchableVars());
+    WriteTilingDataELement(tiling_data_, tiling_data_vars, search_vars);
+    auto scope_names = GetHardwareNames(args_manager.GetTotalHardwareCons());
+    WriteTilingDataELement(tiling_data_, tiling_data_vars, scope_names);
+    auto const_vars = GetConstVarNames(args_manager.GetConstVars());
+    WriteTilingDataELement(tiling_data_, tiling_data_vars, const_vars);
   }
   tiling_data_.AddLine("};");
   tiling_data_.AddLine("Status GetTiling(TilingData &tilingData, uint32_t tilingCaseId);");

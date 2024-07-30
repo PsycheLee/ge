@@ -22,6 +22,11 @@ class UTExpr : public BaseExpr
     std::array<std::vector<Expr>, kSizeTwo> res;
     return res;
   }
+  virtual std::vector<Expr> GetPrimaryArgs() override
+  {
+    std::vector<Expr> res;
+    return res;
+  }
   virtual bool ContainVar(const Expr& e) override { return false; }
   virtual bool IsNegative() override { return false; }
  private:
@@ -98,19 +103,19 @@ TEST_F(ExprFuncUTest, test_create_div)
 TEST_F(ExprFuncUTest, test_create_max)
 {
   EXPECT_TRUE(Max(stub_x, y) != nullptr);
-  EXPECT_EQ(Max(stub_x, y)->Str(), "max(y, test)");
+  EXPECT_EQ(Max(stub_x, y)->Str(), "Max(y, test)");
   EXPECT_TRUE(Max(stub_x, null_y) == nullptr);
   EXPECT_TRUE(Max(x, y) != nullptr);
-  EXPECT_EQ(Max(x, y)->Str(), "max(x, y)");
+  EXPECT_EQ(Max(x, y)->Str(), "Max(x, y)");
 }
 
 TEST_F(ExprFuncUTest, test_create_min)
 {
   EXPECT_TRUE(Min(stub_x, y) != nullptr);
-  EXPECT_EQ(Min(stub_x, y)->Str(), "min(y, test)");
+  EXPECT_EQ(Min(stub_x, y)->Str(), "Min(y, test)");
   EXPECT_TRUE(Min(stub_x, null_y) == nullptr);
   EXPECT_TRUE(Min(x, y) != nullptr);
-  EXPECT_EQ(Min(x, y)->Str(), "min(x, y)");
+  EXPECT_EQ(Min(x, y)->Str(), "Min(x, y)");
 }
 
 TEST_F(ExprFuncUTest, test_create_pow)
@@ -125,11 +130,11 @@ TEST_F(ExprFuncUTest, test_create_pow)
 TEST_F(ExprFuncUTest, test_create_log)
 {
   EXPECT_TRUE(Log(stub_x) != nullptr);
-  EXPECT_EQ(Log(stub_x)->Str(), "log(test)");
+  EXPECT_EQ(Log(stub_x)->Str(), "Log(test)");
   EXPECT_TRUE(Log(stub_x, y) != nullptr);
-  EXPECT_EQ(Log(stub_x, y)->Str(), "(log(y) / (log(test)))");
+  EXPECT_EQ(Log(stub_x, y)->Str(), "(Log(y) / (Log(test)))");
   EXPECT_TRUE(Log(stub_x, null_y) == nullptr);
   EXPECT_TRUE(Log(x, y) != nullptr);
-  EXPECT_EQ(Log(x, y)->Str(), "(log(y) / (log(x)))");
+  EXPECT_EQ(Log(x, y)->Str(), "(Log(y) / (Log(x)))");
 }
 } // namespace att

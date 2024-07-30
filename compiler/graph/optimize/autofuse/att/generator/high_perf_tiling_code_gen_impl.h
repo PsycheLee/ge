@@ -27,6 +27,7 @@ class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
     TilingCodeGenImpl(tiling_path) {}
  protected:
   Status GenTilingSolver(const ModelInfo &model_info) override;
+  void GenCommonSolver(const TilingModelInfo &tiling_model_info) override;
  private:
   void GenDerivedTilingCaseImplBefore(const ModelInfo &model_info);
   void GenDerivedTilingCaseImplAfter();

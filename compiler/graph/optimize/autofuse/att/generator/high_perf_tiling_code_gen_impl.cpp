@@ -31,6 +31,17 @@ Status HighPerfTilingCodeGenImpl::GenTilingSolver(const ModelInfo &model_info) {
   return SUCCESS;
 }
 
+void HighPerfTilingCodeGenImpl::GenCommonSolver(const TilingModelInfo &tiling_model_info)
+{
+  std::vector<ArgsManager> total_models;
+  for (const auto &model_info : tiling_model_info) {
+    ArgsManager args_manager(model_info);
+    total_models.emplace_back(args_manager);
+  }
+  auto basic_solvers = SolverPassManager::GenCommonBaseClasses(total_models);
+  tiling_func_.AddLine(basic_solvers);
+}
+
 void HighPerfTilingCodeGenImpl::GenDerivedTilingCaseImplBefore(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
   tiling_func_.AddLine(std::string("class TilingCase") + std::to_string(args_manager.GetTilingCaseId())

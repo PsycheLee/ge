@@ -64,7 +64,7 @@ std::pair<std::string, std::string> SolverPassManager::L0SolverPassGen() {
   std::vector<Expr> mc_args;
   std::map<Expr, Expr, ExprCmp> father_args_map;
   std::map<Expr, uint32_t, ExprCmp> arg_align_map;
-  std::map<Expr, std::string, ExprCmp> ori_arg_map;
+  std::map<Expr, Expr, ExprCmp> arg_max_value_map;
 
   buffer_use_map = args_manager_.GetTotalHardwareCons();
   mc_args = args_manager_.GetSearchableVars(HardwareDef::CORENUM);
@@ -76,7 +76,7 @@ std::pair<std::string, std::string> SolverPassManager::L0SolverPassGen() {
     }
     uint32_t align = args_manager_.GetVarAlignValue(arg);
     arg_align_map[arg] = align;
-    ori_arg_map[arg] = args_manager_.GetAncestor(arg);
+    arg_max_value_map[arg] = args_manager_.GetMaxValue(arg);
   }
   for (auto it : father_args_map) {
     auto father_arg = it.second;
@@ -92,7 +92,8 @@ std::pair<std::string, std::string> SolverPassManager::L0SolverPassGen() {
   solverGen.SetMulticoreArgs(mc_args);
   solverGen.SetFatherArgsMap(father_args_map);
   solverGen.SetArgAlignMap(arg_align_map);
-  solverGen.SetOriArgMap(ori_arg_map);
+  solverGen.SetConstVars(args_manager_.GetConstVars());
+  solverGen.SetArgtMaxValueMap(arg_max_value_map);
   impl_codes = solverGen.GenSolverImpl();
   invoke_codes = solverGen.GenSolverInvoke();
   codes = std::make_pair(impl_codes, invoke_codes);
@@ -113,18 +114,19 @@ std::pair<std::string, std::string> SolverPassManager::L2SolverPassGen() {
 
   auto search_args = args_manager_.GetSearchableVars();
   std::map<Expr, uint32_t, ExprCmp> arg_align_map;
-  std::map<Expr, std::string, ExprCmp> ori_arg_map;
+  std::map<Expr, Expr, ExprCmp> arg_max_value_map;
   for (auto arg : search_args) {
     uint32_t align = args_manager_.GetVarAlignValue(arg);
     arg_align_map[arg] = align;
-    ori_arg_map[arg] = args_manager_.GetAncestor(arg);
+    arg_max_value_map[arg] = args_manager_.GetMaxValue(arg);
   }
   L2TileSolverGen solverGen("case" + std::to_string(case_id_));
   solverGen.SetArgAlignMap(arg_align_map);
   solverGen.SetL0Args(l0_args);
   solverGen.SetL2Args(l2_args);
   solverGen.SetL2Use(l2_use);
-  solverGen.SetOriArgMap(ori_arg_map);
+  solverGen.SetConstVars(args_manager_.GetConstVars());
+  solverGen.SetArgtMaxValueMap(arg_max_value_map);
   solverGen.SetInputArgs(input_args);
   impl_codes = solverGen.GenSolverImpl();
   invoke_codes = solverGen.GenSolverInvoke();
@@ -235,6 +237,7 @@ std::pair<std::string, std::string> SolverPassManager::GeneralSolverPassGen() {
   solver_gen.SetConstArgs(const_args);
   solver_gen.SetObj(obj);
   solver_gen.SetBufferCons(buffer_cons);
+  solver_gen.SetInputArgs(args_manager_.GetInputVars());
   solver_gen.SetCutCons(cut_cons);
   solver_gen.SetMaxValue(max_value);
   solver_gen.SetInnestDim(innest_dim);

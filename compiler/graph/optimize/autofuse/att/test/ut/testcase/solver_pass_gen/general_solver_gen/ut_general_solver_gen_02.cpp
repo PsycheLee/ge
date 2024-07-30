@@ -72,7 +72,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_func)
     expect_codes = "double GeneralSolverCase0::GetBuffCost(uint32_t vars[])\n";
     expect_codes += "{\n";
     expect_codes += solver_ -> GetDoubleVars("    ");
-    expect_codes += "    return (min(0, (x0 + x1 - GM)) * min(0, (x0 + x1 - GM)));\n";
+    expect_codes += "    return (Min(0, (x0 + x1 - GM)) * Min(0, (x0 + x1 - GM)));\n";
     expect_codes += "}\n";
     EXPECT_EQ(solver_ -> implCodes_, expect_codes);
 
@@ -81,7 +81,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_func)
     expect_codes = "double GeneralSolverCase0::GetLeqCost(uint32_t vars[])\n";
     expect_codes += "{\n";
     expect_codes += solver_ -> GetDoubleVars("    ");
-    expect_codes += "    return ((max(0, (x0 + x1 - GM)) * max(0, (x0 + x1 - GM))) + (max(0, (x0 + x1 - a)) * max(0, (x0 + x1 - a))));\n";
+    expect_codes += "    return ((Max(0, (x0 + x1 - GM)) * Max(0, (x0 + x1 - GM))) + (Max(0, (x0 + x1 - a)) * Max(0, (x0 + x1 - a))));\n";
     expect_codes += "}\n";
     EXPECT_EQ(solver_ -> implCodes_, expect_codes);
 }

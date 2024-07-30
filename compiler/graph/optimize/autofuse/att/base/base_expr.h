@@ -94,6 +94,10 @@ class BaseExpr {
    */
   virtual std::array<std::vector<std::shared_ptr<BaseExpr>>, kSizeTwo> GetNonNegArgs() = 0;
   /**
+   * @brief 获取表达式最基础的元素。例如x - (y * z)，返回{x, y, z}
+   */
+  virtual std::vector<std::shared_ptr<BaseExpr>> GetPrimaryArgs() = 0;
+  /**
    * @brief 判断当前表达式的系数是否为负数。例如 -1 * x, -1 * (x+y), pow(x, -1), pow(log(x), -1/2)
    *        只支持pow和mul两种表达式的判断。其他表达式返回false；
    */

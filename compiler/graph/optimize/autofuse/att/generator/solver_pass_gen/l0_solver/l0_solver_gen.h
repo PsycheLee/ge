@@ -35,6 +35,7 @@ public:
   std::string GenSolverImpl() override;
   std::string GenSolverInvoke() override;
   void SetL0Args(const std::vector<Expr> &l0_args) { l0_args_ = l0_args; }
+  void SetConstVars(const std::map<Expr, uint32_t>& const_vars) {const_vars_ = const_vars;}
   void SetBufferUseAlg(const std::map<HardwareDef, Expr> &buffer_use_map) {
     buffer_use_map_ = buffer_use_map;
   }
@@ -45,20 +46,22 @@ public:
   void SetArgAlignMap(const std::map<Expr, uint32_t, ExprCmp> &arg_align_map) {
     arg_align_map_ = arg_align_map;
   }
-  void SetOriArgMap(const std::map<Expr, std::string, ExprCmp> &ori_arg_map) {
-    ori_arg_map_ = ori_arg_map;
+  void SetArgtMaxValueMap(const std::map<Expr, Expr, ExprCmp> &arg_max_value_map) {
+    arg_max_value_map_ = arg_max_value_map;
   }
 
 private:
+  std::string GenSolverInvokeFunc();
   void GetLargestAlign(const Expr &arg, uint32_t &max_align);
   bool IsBindMulticore(const Expr &arg);
   bool IsMulticoreArg(const Expr &arg);
   std::vector<Expr> l0_args_;
   std::map<HardwareDef, Expr> buffer_use_map_;
+  std::map<Expr, uint32_t> const_vars_;
   std::vector<Expr> mc_args_;
   std::map<Expr, Expr, ExprCmp> father_args_map_;
   std::map<Expr, uint32_t, ExprCmp> arg_align_map_;
-  std::map<Expr, std::string, ExprCmp> ori_arg_map_;
+  std::map<Expr, Expr, ExprCmp> arg_max_value_map_;
 };
 } // namespace att
 #endif

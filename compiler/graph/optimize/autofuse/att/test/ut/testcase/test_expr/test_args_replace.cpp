@@ -333,8 +333,10 @@ TEST_F(ArgsReplaceUtest, test_get_result)
   args_replacer.ReplaceNaiveExpr();
   ExprExprMap replaced_vars;
   ExprExprMap replacements;
-  args_replacer.GetReplaceResult(replaced_vars, replacements);
+  ExprExprMap new_expr_replacements;
+  args_replacer.GetReplaceResult(replaced_vars, replacements, new_expr_replacements);
   EXPECT_EQ(replacements.size(), 1u);
+  EXPECT_EQ(new_expr_replacements.size(), 1u);
   EXPECT_TRUE(replacements.find(stepm) != replacements.end());
 }
 
@@ -356,7 +358,9 @@ TEST_F(ArgsReplaceUtest, test_do_replace)
   EXPECT_TRUE(res);
   ExprExprMap replaced_vars;
   ExprExprMap replacements;
-  args_replacer.GetReplaceResult(replaced_vars, replacements);
+  ExprExprMap new_expr_replacements;
+  args_replacer.GetReplaceResult(replaced_vars, replacements, new_expr_replacements);
   EXPECT_EQ(replacements.size(), 1u);
+  EXPECT_EQ(new_expr_replacements.size(), 1u);
   EXPECT_TRUE(replacements.find(stepm) != replacements.end());
 }

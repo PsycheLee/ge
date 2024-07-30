@@ -23,17 +23,15 @@ static std::string GetL2Solver() {
   std::stringstream ss;
   ss << "#include <iostream>\n";
   ss << "#ifdef DEBUG\n";
-  ss << "#define L2_LOG(log)                                            "
-               "                \\n";
-  ss << "  do {                                                         "
-               "                \\n";
-  ss << "    std::cout << \"[L2 SOLVER ERROR]\" << log << std::endl;    "
-               "                  \\n";
+  ss << "#define L2_LOG(log)                    \\\n";
+  ss << "  do {                                 \\\n";
+  ss << "    std::cout << \"[L2 SOLVER ERROR]\" << log << std::endl;  \\\n";
   ss << "  } while (0)\n";
   ss << "#else\n";
   ss << "#define L2_LOG(log)\n";
   ss << "#endif\n";
   ss << "\n";
+  ss << "namespace att {\n";
   ss << "uint32_t CeilDivision(uint32_t a, uint32_t b) {\n";
   ss << "  if (b == 0) {\n";
   ss << "    return 0;\n";
@@ -205,6 +203,7 @@ static std::string GetL2Solver() {
   ss << "  }\n";
   ss << "  return true;\n";
   ss << "}\n";
+  ss << "}  // namespace att\n";
   return ss.str();
 }
 

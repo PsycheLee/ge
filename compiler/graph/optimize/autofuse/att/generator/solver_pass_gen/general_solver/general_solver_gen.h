@@ -47,11 +47,13 @@ namespace att
     void SetExprRelation(const std::map<Expr, Expr> &expr_relation);
     void SetMaxValue(const std::map<Expr, Expr> &max_value);
     void SetInitValue(const std::map<Expr, Expr> &init_value);
+    void SetInputArgs(const std::vector<Expr>& input_args);
     void SetInnestDim(const std::vector<Expr> &innest_dim);
 
     void SetClassName(const std::string &class_name);
 
   private:
+    std::string GenSolverInvokeFunc();
     bool GetLeqInfo(int i, std::string &local_valid_func, std::string &update_func);
     std::string GetDoubleVars(std::string indent);
 
@@ -68,6 +70,7 @@ namespace att
 
     std::vector<Expr> search_args_;
     std::vector<Expr> const_args_;
+    std::vector<Expr> input_args_;
     std::vector<bool> innest_dim_;
     std::map<Expr, Expr> expr_relation_;
     std::map<Expr, Expr> max_value_;

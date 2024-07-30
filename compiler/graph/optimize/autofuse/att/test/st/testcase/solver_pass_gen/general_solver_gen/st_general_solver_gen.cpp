@@ -90,14 +90,14 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl)
     expect_codes += "{\n";
     expect_codes += "    double x0 = static_cast<double>(vars[x0_idx]);\n";
     expect_codes += "    double x1 = static_cast<double>(vars[x1_idx]);\n";
-    expect_codes += "    return (min(0, (x0 + x1 - GM)) * min(0, (x0 + x1 - GM)));\n";
+    expect_codes += "    return (Min(0, (x0 + x1 - GM)) * Min(0, (x0 + x1 - GM)));\n";
     expect_codes += "}\n";
 
     expect_codes += "double GeneralSolverCase0::GetLeqCost(uint32_t vars[])\n";
     expect_codes += "{\n";
     expect_codes += "    double x0 = static_cast<double>(vars[x0_idx]);\n";
     expect_codes += "    double x1 = static_cast<double>(vars[x1_idx]);\n";
-    expect_codes += "    return ((max(0, (x0 + x1 - GM)) * max(0, (x0 + x1 - GM))) + (max(0, (x0 + x1 - a)) * max(0, (x0 + x1 - a))));\n";
+    expect_codes += "    return ((Max(0, (x0 + x1 - GM)) * Max(0, (x0 + x1 - GM))) + (Max(0, (x0 + x1 - a)) * Max(0, (x0 + x1 - a))));\n";
     expect_codes += "}\n";
 
     expect_codes += "bool GeneralSolverCase0::CheckLocalValid(double leqs[], int32_t idx)\n";
