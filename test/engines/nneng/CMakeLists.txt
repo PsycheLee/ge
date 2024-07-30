@@ -373,6 +373,7 @@ set(FFTS_SRC_CC_LIST
         ${FFTS_ROOT_PATH}/task_builder/thread_ctx/runtime_ops_manual_task_builder.cc
         ${FFTS_ROOT_PATH}/task_builder/thread_ctx/runtime_ops_auto_task_builder.cc
         ${FFTS_ROOT_PATH}/task_builder/mixl2_ctx/mix_l2_task_builder.cc)
+
 add_subdirectory(depends/slog)
 add_subdirectory(depends/mmpa)
 add_subdirectory(depends/runtime)
@@ -381,6 +382,7 @@ add_subdirectory(depends/graph_tuner)
 add_subdirectory(depends/cann_kb)
 add_subdirectory(depends/op_tiling)
 add_subdirectory(depends/trace)
+
 if (ENABLE_FE_BENCHMARK)
     add_subdirectory(benchmark)
 else()
