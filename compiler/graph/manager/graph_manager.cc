@@ -1216,8 +1216,6 @@ Status GraphManager::PreRunAfterOptimizeSubGraph(const GraphNodePtr &graph_node,
   if (build_step != BUILD_STEP_AFTER_BUILD) {
     ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kMergeGraphOptimize);
     CompilerStages &stages = GetCompilerStages(graph_node->GetGraphId());
-    GM_RUN_AND_DUMP_PERF("ReplacePrecompiledNodeWithOmGraph", stages.optimizer.ReplacePrecompiledNodeWithOmGraph,
-                        compute_graph);
     GM_RUN_AND_DUMP_PERF("OptimizeWholeGraph", stages.optimizer.OptimizeWholeGraph, compute_graph);
     GM_RUN_AND_DUMP_PERF("Optimize2", OptimizeStage2, compute_graph);
     GM_RUN_AND_DUMP_PERF("OptimizeGraphBeforeBuild",

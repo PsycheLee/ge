@@ -48,7 +48,6 @@ class GraphOptimize {
   // for fe prepare optimize in quantize scene
   Status OptimizeOriginalGraphForQuantize(const ComputeGraphPtr &compute_graph) const;
 
-  Status ReplacePrecompiledNodeWithOmGraph(ComputeGraphPtr &compute_graph) const;
   // for engine to optimize merged whole graph before ge Optimize2
   Status OptimizeWholeGraph(const ComputeGraphPtr &compute_graph) const;
 
