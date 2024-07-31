@@ -8,6 +8,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
+set -e
 export BASEPATH=$(cd "$(dirname $0)"; pwd)
 export THIRD_PARTY_CMAKE_DIR="base/metadef/cmake/third_party"
 if [ ! -f "$BASEPATH/base/metadef/build_third_party.sh" ]; then

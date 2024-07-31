@@ -365,9 +365,10 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       lcov -c -d ${BUILD_PATH}/runtime/v2/CMakeFiles/gert.dir -d ${BUILD_PATH}/executor/CMakeFiles/davinci_executor.dir \
               -d ${BUILD_PATH}/tests/ut/ge -d ${BUILD_PATH}/tests/ut/common/graph/ -d ${BUILD_PATH}/tests/parser/ut/parser \
               -d ${BUILD_PATH}/tests/framework/CMakeFiles/graphengine.dir -o cov/tmp.info
-      lcov -r cov/tmp.info '*/output/*' '*/${BUILD_RELATIVE_PATH}/opensrc/*' '*/${BUILD_RELATIVE_PATH}/proto/*' \
-                           '*/op_impl/*' '*/${BUILD_RELATIVE_PATH}/grpc_*' '*/third_party/*' '*/op_impl/*' '*/tests/*' \
-                           '/usr/local/*' '/usr/include/*' '*/metadef/*' -o cov/coverage.info
+      lcov -r cov/tmp.info '*/output/*' "*/${BUILD_RELATIVE_PATH}/opensrc/*" "*/${BUILD_RELATIVE_PATH}/proto/*" \
+                           '*/op_impl/*' "*/${BUILD_RELATIVE_PATH}/grpc_*" '*/third_party/*' '*/op_impl/*' '*/tests/*' \
+                           '/usr/local/*' '/usr/include/*' '*/metadef/*' \
+                           "${ASCEND_INSTALL_PATH}/*" "${ASCEND_3RD_LIB_PATH}/*" -o cov/coverage.info
       cd ${BASEPATH}/cov
       genhtml coverage.info
 
@@ -489,7 +490,11 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
               -d ${BUILD_PATH}/tests/parser/st \
               -d ${BUILD_PATH}/executor/CMakeFiles/davinci_executor.dir \
               -o cov/tmp.info
-      lcov -r cov/tmp.info '*/deployer/proto/*' '*/output/*' '*/inc/*' '*/op_impl/*' '*/${BUILD_RELATIVE_PATH}/opensrc/*' '*/${BUILD_RELATIVE_PATH}/proto/*' '*/${BUILD_RELATIVE_PATH}/grpc_*' '*/third_party/*' '*/tests/*' '/usr/local/*' '/usr/include/*' '*/metadef/*' -o cov/coverage.info
+      lcov -r cov/tmp.info '*/deployer/proto/*' '*/output/*' '*/inc/*' '*/op_impl/*' \
+                           "*/${BUILD_RELATIVE_PATH}/opensrc/*" "*/${BUILD_RELATIVE_PATH}/proto/*" \
+                           "*/${BUILD_RELATIVE_PATH}/grpc_*" '*/third_party/*' '*/tests/*' '/usr/local/*' \
+                           '/usr/include/*' '*/metadef/*' \
+                           "${ASCEND_INSTALL_PATH}/*" "${ASCEND_3RD_LIB_PATH}/*" -o cov/coverage.info
       cd ${BASEPATH}/cov
       genhtml coverage.info
 
