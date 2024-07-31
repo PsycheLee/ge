@@ -230,14 +230,10 @@ Status AxisNameUtil::GetDHWNCAxisExceptName(std::vector<int64_t> &axis_values, s
   return SUCCESS;
 }
 
-std::map<ge::Format, GetAxisNameByAxisValueInfoPtr> AxisNameUtil::GetAxisNameExceptFunMap() {
-  return get_axis_name_except_func_map;
-}
-
 Status AxisNameUtil::CheckFormatConveByExpect(const ge::Format &ori_format, const std::string &reshape_type,
                                               const vector<int64_t> axis_values) {
-  auto iter_get_axis_func = GetAxisNameExceptFunMap().find(ori_format);
-  if (iter_get_axis_func != GetAxisNameExceptFunMap().end() && reshape_type.empty() && !axis_values.empty()) {
+  auto iter_get_axis_func = get_axis_name_except_func_map.find(ori_format);
+  if (iter_get_axis_func != get_axis_name_except_func_map.end() && reshape_type.empty() && !axis_values.empty()) {
     const auto axis_names = GetAxisNames(axis_values, iter_get_axis_func);
     if (!axis_names.empty()) {
       return FAILED;
@@ -248,7 +244,7 @@ Status AxisNameUtil::CheckFormatConveByExpect(const ge::Format &ori_format, cons
 
 std::vector<std::string> AxisNameUtil::GetAxisNames(
     vector<int64_t> axis_values,
-    const std::map<ge::Format, GetAxisNameByAxisValueInfoPtr>::iterator &iter_get_axis_func) {
+    const std::map<ge::Format, GetAxisNameByAxisValueInfoPtr>::const_iterator &iter_get_axis_func) {
   vector<std::string> axis_names;
   const GetAxisNameByAxisValueInfoPtr get_axis_func = iter_get_axis_func->second;
   if (get_axis_func == nullptr) {
