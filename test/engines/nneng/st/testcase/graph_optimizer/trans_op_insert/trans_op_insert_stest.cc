@@ -3349,3 +3349,36 @@ TEST_F(STEST_FE_TRANSOP_INSERT, insert_cast_and_add_control_edge_2)
   EXPECT_EQ(netoutput_node->GetInControlNodes().size(), 2);
 }
 
+TEST_F(STEST_FE_TRANSOP_INSERT, trans_hwcn_to_c1hwc0)
+{
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
+  ComputeGraphPtr graph_check =  std::make_shared<ComputeGraph>("test_graph_check");
+  OpDescPtr src_op = std::make_shared<OpDesc>("A", "A");
+  GeTensorDesc src_tensor_desc(GeShape({100,200}), ge::FORMAT_HWCN, ge::DT_FLOAT16);
+  src_tensor_desc.SetOriginShape(GeShape({100,200}));
+  src_tensor_desc.SetOriginFormat(ge::FORMAT_HWCN);
+  src_op->AddOutputDesc(src_tensor_desc);
+  src_op->AddInputDesc(src_tensor_desc);
+  auto src_node = graph->AddNode(src_op);
+  ge::AttrUtils::SetInt(src_op, FE_IMPLY_TYPE, 6);
+
+  OpDescPtr dst_op = std::make_shared<OpDesc>("BB", "BB");
+  GeTensorDesc dst_tensor_desc(GeShape({1,2,4,8,16}), ge::FORMAT_C1HWC0, ge::DT_FLOAT16);
+  dst_tensor_desc.SetOriginShape(GeShape({100, 200}));
+  dst_tensor_desc.SetOriginFormat(ge::FORMAT_HWCN);
+  dst_op->AddInputDesc(dst_tensor_desc);
+  dst_op->AddOutputDesc(dst_tensor_desc);
+  auto dst_node = graph->AddNode(dst_op);
+  ge::AttrUtils::SetInt(dst_op, FE_IMPLY_TYPE, 6);
+  vector<bool> input_const_vector = {false};
+  dst_op->SetIsInputConst(input_const_vector);
+
+  GraphUtils::AddEdge(src_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(0));
+
+  TransNodeManager trans_op_insert(fe_ops_kernel_info_store_ptr_);
+  trans_op_insert.Initialize();
+  EXPECT_EQ(graph->GetAllNodesSize(), 2);
+  Status status = trans_op_insert.InsertTransNodes(*(graph.get()), dst_node);
+  ASSERT_EQ(fe::SUCCESS, status);
+  EXPECT_EQ(graph->GetAllNodesSize(), 4);
+}
