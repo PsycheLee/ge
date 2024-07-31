@@ -1567,28 +1567,29 @@ TEST_F(UtestDynamicShapePartition, not_single_op_scene_success_stable_topo_bfs) 
   GetThreadLocalContext().SetGraphOption(graph_options);
   DynamicShapePartitioner partitioner(compute_graph);
   EXPECT_EQ(partitioner.Partition(), SUCCESS);
-  compute_graph->TopologicalSortingGraph();
   EXPECT_EQ(compute_graph->GetAllSubgraphs().size(), 4);
-  std::map<std::string, std::set<std::string>> subgraph_to_node = {
-      {"g1_sub_0_unknow", {"add1", "relu4", "relu5", "relu6", "relu1", "relu2", "relu3", "cast1", "cast2"}},
-      {"g1_sub_1_input", {"const3", "const2"}},
-      {"g1_sub_2_know", {"add2", "relu11", "relu10", "relu12", "relu7", "relu8", "relu9", "cast3", "cast4"}},
-      {"g1_sub_3_unknow", {"add3", "add4", "variable1", "ref_data"}}};
+  std::map<std::string, std::vector<std::string>> subgraph_to_node = {
+      {"g1_sub_0_unknow", {"cast1", "relu1", "relu2", "relu3", "cast2", "relu4", "relu5", "relu6", "add1"}},
+      {"g1_sub_1_input", {"const2", "const3"}},
+      {"g1_sub_2_know", {"cast3", "relu7", "relu8", "relu9", "cast4", "relu10", "relu11", "relu12", "add2"}},
+      {"g1_sub_3_unknow", {"add3", "variable1", "add4", "ref_data"}}};
 
   for (const auto &node : compute_graph->GetDirectNode()) {
     if (node->GetType() == PARTITIONEDCALL) {
       auto subgraph = compute_graph->GetSubgraph(node->GetOpDesc()->GetSubgraphInstanceName(0U));
       ASSERT_NE(subgraph, nullptr);
-      int32_t subgraph_node_num = 0;
       EXPECT_NE(subgraph_to_node.find(subgraph->GetName()), subgraph_to_node.end());
+      std::vector<std::string> actual_node_name;
       for (const auto &sub_node : subgraph->GetDirectNode()) {
         if (sub_node->GetType() != DATA && sub_node->GetType() != NETOUTPUT) {
-          subgraph_node_num++;
-          EXPECT_NE(subgraph_to_node[subgraph->GetName()].find(sub_node->GetName()),
-              subgraph_to_node[subgraph->GetName()].end());
+          actual_node_name.push_back(sub_node->GetName());
         }
       }
-      EXPECT_EQ(subgraph_node_num, subgraph_to_node[subgraph->GetName()].size());
+      EXPECT_EQ(actual_node_name.size(), subgraph_to_node[subgraph->GetName()].size());
+      for (size_t i = 0UL; i < actual_node_name.size(); i++) {
+        std::cout << "sub graph node name: " << actual_node_name[i] << std::endl;
+        EXPECT_EQ(subgraph_to_node[subgraph->GetName()][i], actual_node_name[i]);
+      }
     }
   }
   graph_options = GetThreadLocalContext().GetAllGraphOptions();
@@ -1636,25 +1637,26 @@ TEST_F(UtestDynamicShapePartition, not_single_op_scene_success_stable_topo_bfs2)
   GetThreadLocalContext().SetGraphOption(graph_options);
   DynamicShapePartitioner partitioner(compute_graph);
   EXPECT_EQ(partitioner.Partition(), SUCCESS);
-  compute_graph->TopologicalSortingGraph();
   EXPECT_EQ(compute_graph->GetAllSubgraphs().size(), 1);
-  std::map<std::string, std::set<std::string>> subgraph_to_node = {
-      {"g1_sub_0_unknow", {"addn", "relu1", "relu2", "relu3", "cast3", "cast1", "cast2"}}};
+  std::map<std::string, std::vector<std::string>> subgraph_to_node = {
+      {"g1_sub_0_unknow", {"cast1", "relu1", "cast2", "relu2", "cast3", "relu3", "addn"}}};
 
   for (const auto &node : compute_graph->GetDirectNode()) {
     if (node->GetType() == PARTITIONEDCALL) {
       auto subgraph = compute_graph->GetSubgraph(node->GetOpDesc()->GetSubgraphInstanceName(0U));
       ASSERT_NE(subgraph, nullptr);
-      int32_t subgraph_node_num = 0;
       EXPECT_NE(subgraph_to_node.find(subgraph->GetName()), subgraph_to_node.end());
+      std::vector<std::string> actual_node_name;
       for (const auto &sub_node : subgraph->GetDirectNode()) {
         if (sub_node->GetType() != DATA && sub_node->GetType() != NETOUTPUT) {
-          subgraph_node_num++;
-          EXPECT_NE(subgraph_to_node[subgraph->GetName()].find(sub_node->GetName()),
-              subgraph_to_node[subgraph->GetName()].end());
+          actual_node_name.push_back(sub_node->GetName());
         }
       }
-      EXPECT_EQ(subgraph_node_num, subgraph_to_node[subgraph->GetName()].size());
+      EXPECT_EQ(actual_node_name.size(), subgraph_to_node[subgraph->GetName()].size());
+      for (size_t i = 0UL; i < actual_node_name.size(); i++) {
+        std::cout << "sub graph node name: " << actual_node_name[i] << std::endl;
+        EXPECT_EQ(subgraph_to_node[subgraph->GetName()][i], actual_node_name[i]);
+      }
     }
   }
   graph_options = GetThreadLocalContext().GetAllGraphOptions();
@@ -1704,23 +1706,25 @@ TEST_F(UtestDynamicShapePartition, not_single_op_scene_success_stable_topo_dfs) 
   EXPECT_EQ(partitioner.Partition(), SUCCESS);
   compute_graph->TopologicalSortingGraph();
   EXPECT_EQ(compute_graph->GetAllSubgraphs().size(), 1);
-  std::map<std::string, std::set<std::string>> subgraph_to_node = {
-      {"g1_sub_0_unknow", {"addn", "relu1", "relu2", "relu3", "cast3", "cast1", "cast2"}}};
+  std::map<std::string, std::vector<std::string>> subgraph_to_node = {
+      {"g1_sub_0_unknow", {"cast1", "relu1", "cast2", "relu2", "cast3", "relu3", "addn"}}};
 
   for (const auto &node : compute_graph->GetDirectNode()) {
     if (node->GetType() == PARTITIONEDCALL) {
       auto subgraph = compute_graph->GetSubgraph(node->GetOpDesc()->GetSubgraphInstanceName(0U));
       ASSERT_NE(subgraph, nullptr);
-      int32_t subgraph_node_num = 0;
       EXPECT_NE(subgraph_to_node.find(subgraph->GetName()), subgraph_to_node.end());
+      std::vector<std::string> actual_node_name;
       for (const auto &sub_node : subgraph->GetDirectNode()) {
         if (sub_node->GetType() != DATA && sub_node->GetType() != NETOUTPUT) {
-          subgraph_node_num++;
-          EXPECT_NE(subgraph_to_node[subgraph->GetName()].find(sub_node->GetName()),
-              subgraph_to_node[subgraph->GetName()].end());
+          actual_node_name.push_back(sub_node->GetName());
         }
       }
-      EXPECT_EQ(subgraph_node_num, subgraph_to_node[subgraph->GetName()].size());
+      EXPECT_EQ(actual_node_name.size(), subgraph_to_node[subgraph->GetName()].size());
+      for (size_t i = 0UL; i < actual_node_name.size(); i++) {
+        std::cout << "sub graph node name: " << actual_node_name[i] << std::endl;
+        EXPECT_EQ(subgraph_to_node[subgraph->GetName()][i], actual_node_name[i]);
+      }
     }
   }
   graph_options = GetThreadLocalContext().GetAllGraphOptions();
@@ -1770,23 +1774,25 @@ TEST_F(UtestDynamicShapePartition, not_single_op_scene_success_stable_topo_rdfs)
   EXPECT_EQ(partitioner.Partition(), SUCCESS);
   compute_graph->TopologicalSortingGraph();
   EXPECT_EQ(compute_graph->GetAllSubgraphs().size(), 1);
-  std::map<std::string, std::set<std::string>> subgraph_to_node = {
-      {"g1_sub_0_unknow", {"addn", "relu1", "relu2", "relu3", "cast3", "cast1", "cast2"}}};
+  std::map<std::string, std::vector<std::string>> subgraph_to_node = {
+      {"g1_sub_0_unknow", {"cast1", "relu1", "cast2", "relu2", "cast3", "relu3", "addn"}}};
 
   for (const auto &node : compute_graph->GetDirectNode()) {
     if (node->GetType() == PARTITIONEDCALL) {
       auto subgraph = compute_graph->GetSubgraph(node->GetOpDesc()->GetSubgraphInstanceName(0U));
       ASSERT_NE(subgraph, nullptr);
-      int32_t subgraph_node_num = 0;
       EXPECT_NE(subgraph_to_node.find(subgraph->GetName()), subgraph_to_node.end());
+      std::vector<std::string> actual_node_name;
       for (const auto &sub_node : subgraph->GetDirectNode()) {
         if (sub_node->GetType() != DATA && sub_node->GetType() != NETOUTPUT) {
-          subgraph_node_num++;
-          EXPECT_NE(subgraph_to_node[subgraph->GetName()].find(sub_node->GetName()),
-              subgraph_to_node[subgraph->GetName()].end());
+          actual_node_name.push_back(sub_node->GetName());
         }
       }
-      EXPECT_EQ(subgraph_node_num, subgraph_to_node[subgraph->GetName()].size());
+      EXPECT_EQ(actual_node_name.size(), subgraph_to_node[subgraph->GetName()].size());
+      for (size_t i = 0UL; i < actual_node_name.size(); i++) {
+        std::cout << "sub graph node name: " << actual_node_name[i] << std::endl;
+        EXPECT_EQ(subgraph_to_node[subgraph->GetName()][i], actual_node_name[i]);
+      }
     }
   }
   graph_options = GetThreadLocalContext().GetAllGraphOptions();
@@ -1836,23 +1842,25 @@ TEST_F(UtestDynamicShapePartition, not_single_op_scene_success_stable_topo_cente
   EXPECT_EQ(partitioner.Partition(), SUCCESS);
   compute_graph->TopologicalSortingGraph();
   EXPECT_EQ(compute_graph->GetAllSubgraphs().size(), 1);
-  std::map<std::string, std::set<std::string>> subgraph_to_node = {
-      {"g1_sub_0_unknow", {"addn", "relu1", "relu2", "relu3", "cast3", "cast1", "cast2"}}};
+  std::map<std::string, std::vector<std::string>> subgraph_to_node = {
+      {"g1_sub_0_unknow", {"cast1", "relu1", "cast3", "relu3", "cast2", "relu2", "addn"}}};
 
   for (const auto &node : compute_graph->GetDirectNode()) {
     if (node->GetType() == PARTITIONEDCALL) {
       auto subgraph = compute_graph->GetSubgraph(node->GetOpDesc()->GetSubgraphInstanceName(0U));
       ASSERT_NE(subgraph, nullptr);
-      int32_t subgraph_node_num = 0;
       EXPECT_NE(subgraph_to_node.find(subgraph->GetName()), subgraph_to_node.end());
+      std::vector<std::string> actual_node_name;
       for (const auto &sub_node : subgraph->GetDirectNode()) {
         if (sub_node->GetType() != DATA && sub_node->GetType() != NETOUTPUT) {
-          subgraph_node_num++;
-          EXPECT_NE(subgraph_to_node[subgraph->GetName()].find(sub_node->GetName()),
-              subgraph_to_node[subgraph->GetName()].end());
+          actual_node_name.push_back(sub_node->GetName());
         }
       }
-      EXPECT_EQ(subgraph_node_num, subgraph_to_node[subgraph->GetName()].size());
+      EXPECT_EQ(actual_node_name.size(), subgraph_to_node[subgraph->GetName()].size());
+      for (size_t i = 0UL; i < actual_node_name.size(); i++) {
+        std::cout << "sub graph node name: " << actual_node_name[i] << std::endl;
+        EXPECT_EQ(subgraph_to_node[subgraph->GetName()][i], actual_node_name[i]);
+      }
     }
   }
   graph_options = GetThreadLocalContext().GetAllGraphOptions();
@@ -1900,23 +1908,25 @@ TEST_F(UtestDynamicShapePartition, not_single_op_scene_success_stable_topo_tail_
   EXPECT_EQ(partitioner.Partition(), SUCCESS);
   compute_graph->TopologicalSortingGraph();
   EXPECT_EQ(compute_graph->GetAllSubgraphs().size(), 1);
-  std::map<std::string, std::set<std::string>> subgraph_to_node = {
-      {"g1_sub_0_unknow", {"addn", "relu1", "relu2", "relu3", "cast3", "cast1", "cast2", "cast4", "relu4"}}};
+  std::map<std::string, std::vector<std::string>> subgraph_to_node = {
+      {"g1_sub_0_unknow", {"cast1", "relu1", "cast2", "relu2", "cast3", "relu3", "addn", "cast4", "relu4"}}};
 
   for (const auto &node : compute_graph->GetDirectNode()) {
     if (node->GetType() == PARTITIONEDCALL) {
       auto subgraph = compute_graph->GetSubgraph(node->GetOpDesc()->GetSubgraphInstanceName(0U));
       ASSERT_NE(subgraph, nullptr);
-      int32_t subgraph_node_num = 0;
       EXPECT_NE(subgraph_to_node.find(subgraph->GetName()), subgraph_to_node.end());
+      std::vector<std::string> actual_node_name;
       for (const auto &sub_node : subgraph->GetDirectNode()) {
         if (sub_node->GetType() != DATA && sub_node->GetType() != NETOUTPUT) {
-          subgraph_node_num++;
-          EXPECT_NE(subgraph_to_node[subgraph->GetName()].find(sub_node->GetName()),
-              subgraph_to_node[subgraph->GetName()].end());
+          actual_node_name.push_back(sub_node->GetName());
         }
       }
-      EXPECT_EQ(subgraph_node_num, subgraph_to_node[subgraph->GetName()].size());
+      EXPECT_EQ(actual_node_name.size(), subgraph_to_node[subgraph->GetName()].size());
+      for (size_t i = 0UL; i < actual_node_name.size(); i++) {
+        std::cout << "sub graph node name: " << actual_node_name[i] << std::endl;
+        EXPECT_EQ(subgraph_to_node[subgraph->GetName()][i], actual_node_name[i]);
+      }
     }
   }
   graph_options = GetThreadLocalContext().GetAllGraphOptions();

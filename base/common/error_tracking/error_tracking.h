@@ -68,8 +68,8 @@ public:
 
   static ErrorTracking &GetInstance();
 
-  void SaveGraphTaskOpdescInfo(const OpDescPtr &op, const uint32_t task_id, const uint32_t stream_id);
-  void SaveGraphTaskOpdescInfo(const OpDescPtr &op, const TaskKey &key);
+  void SaveGraphTaskOpdescInfo(const OpDescPtr &op, const uint32_t task_id, const uint32_t stream_id, const uint32_t model);
+  void SaveGraphTaskOpdescInfo(const OpDescPtr &op, const TaskKey &key, const uint32_t model);
   void SaveSingleOpTaskOpdescInfo(const OpDescPtr &op, const uint32_t task_id, const uint32_t stream_id);
 
   void GetGraphTaskOpdescInfo(const uint32_t task_id, const uint32_t stream_id, OpDescPtr &op) {
@@ -86,13 +86,22 @@ public:
     GetTaskOpdescInfo(op, key, single_op_task_to_opdesc_);
   }
 
+  void ClearUnloadedModelOpdescInfo(const uint32_t model) {
+    const std::lock_guard<std::mutex> lk(mutex_);
+    auto it = graph_task_to_opdesc_.find(model);
+    if (it != graph_task_to_opdesc_.end()) {
+        graph_task_to_opdesc_.erase(it);
+    }
+  }
+
 private:
 ErrorTracking();
 void AddTaskOpdescInfo(const OpDescPtr &op, const TaskKey &key, std::map<TaskKey, OpDescPtr> &map, uint32_t max_count);
 void GetTaskOpdescInfo(OpDescPtr &op, const TaskKey &key, std::map<TaskKey, OpDescPtr> &map);
+void GetTaskOpdescInfo(OpDescPtr &op, const TaskKey &key, std::map<uint32_t, std::map<TaskKey, OpDescPtr>> &map);
 std::mutex mutex_;
 uint32_t single_op_max_count_{4096U};
-std::map<TaskKey, OpDescPtr> graph_task_to_opdesc_;
+std::map<uint32_t, std::map<TaskKey, OpDescPtr>> graph_task_to_opdesc_;
 std::map<TaskKey, OpDescPtr> single_op_task_to_opdesc_;
 };
 

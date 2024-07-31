@@ -275,6 +275,11 @@ generate_inc_coverage() {
 
 g++ -v
 mk_dir ${OUTPUT_PATH}
+report_dir="${OUTPUT_PATH}/report"
+mk_dir ${report_dir}/ut
+mk_dir ${report_dir}/st
+mk_dir ${report_dir}/benchmark
+
 build_graphengine || { echo "GraphEngine build failed."; return; }
 echo "---------------- GraphEngine build finished ----------------"
 rm -f ${OUTPUT_PATH}/libgmock*.so
@@ -299,13 +304,13 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       cp -rf ${BUILD_PATH}/tests/depends/hccl/libhccl_stub.so ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/depends/graph_tuner/libgraphtuner_executor.so ${OUTPUT_PATH}
       echo "Begin to run tests with leaks check"
-      RUN_TEST_CASE=${OUTPUT_PATH}/ut_libgraph && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE=${OUTPUT_PATH}/ut_libge_kernel_utest && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE=${OUTPUT_PATH}/ut_libge_label_maker_utest && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE=${OUTPUT_PATH}/ut_libge_common_utest && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE=${OUTPUT_PATH}/ut_libge_others_utest && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE=${OUTPUT_PATH}/ut_libge_distinct_load_utest && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE=${OUTPUT_PATH}/ut_libge_multiparts_utest && ${RUN_TEST_CASE}
+      RUN_TEST_CASE="${OUTPUT_PATH}/ut_libgraph --gtest_output=xml:${report_dir}/ut/ut_libgraph.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_kernel_utest --gtest_output=xml:${report_dir}/ut/ut_libge_kernel_utest.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_label_maker_utest --gtest_output=xml:${report_dir}/ut/ut_libge_label_maker_utest.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_common_utest --gtest_output=xml:${report_dir}/ut/ut_libge_common_utest.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_others_utest --gtest_output=xml:${report_dir}/ut/ut_libge_others_utest.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_distinct_load_utest --gtest_output=xml:${report_dir}/ut/ut_libge_distinct_load_utest.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_multiparts_utest --gtest_output=xml:${report_dir}/ut/ut_libge_multiparts_utest.xml" && ${RUN_TEST_CASE}
       if [[ "$?" -ne 0 ]]; then
         echo "!!! UT FAILED, PLEASE CHECK YOUR CHANGES !!!"
         echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
@@ -317,9 +322,9 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       cp -rf ${BUILD_PATH}/tests/ut/ge/ut_llm_engine_utest ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/ut/ge/runtime/fast_v2/ut_fast_runtime2_test ${OUTPUT_PATH}
       echo "Begin to run tests with leaks check"
-      RUN_TEST_CASE=${OUTPUT_PATH}/ut_llm_engine_utest && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE=${OUTPUT_PATH}/ut_libge_helper_utest && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE=${OUTPUT_PATH}/ut_fast_runtime2_test && ${RUN_TEST_CASE}
+      RUN_TEST_CASE="${OUTPUT_PATH}/ut_llm_engine_utest --gtest_output=xml:${report_dir}/ut/ut_llm_engine_utest.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_helper_utest --gtest_output=xml:${report_dir}/ut/ut_libge_helper_utest.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${OUTPUT_PATH}/ut_fast_runtime2_test --gtest_output=xml:${report_dir}/ut/ut_fast_runtime2_test.xml" && ${RUN_TEST_CASE}
       if [[ "$?" -ne 0 ]]; then
         echo "!!! UT FAILED, PLEASE CHECK YOUR CHANGES !!!"
         echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
@@ -340,7 +345,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
     if [[ "X$ENABLE_PARSER_UT" = "Xon" ]]; then
       echo "---------------- Parser UT Run Start ----------------"
       cp ${BUILD_PATH}/tests/parser/ut/parser/ut_parser ${OUTPUT_PATH}
-      RUN_TEST_CASE=${OUTPUT_PATH}/ut_parser && ${RUN_TEST_CASE}
+      RUN_TEST_CASE="${OUTPUT_PATH}/ut_parser --gtest_output=xml:${report_dir}/ut/ut_parser.xml" && ${RUN_TEST_CASE}
       if [[ "$?" -ne 0 ]]; then
         echo "!!! UT FAILED, PLEASE CHECK YOUR CHANGES !!!"
         echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
@@ -385,7 +390,7 @@ if [[ "X$ENABLE_GE_DT" = "Xon" ]]; then
     #execute ut testcase
     export ASAN_OPTIONS=detect_leaks=0
     echo "Begin to run tests WITHOUT leaks check"
-    RUN_TEST_CASE=${OUTPUT_PATH}/ge_manual_test && ${RUN_TEST_CASE} &&
+    RUN_TEST_CASE="${OUTPUT_PATH}/ge_manual_test --gtest_output=xml:${report_dir}/ut/ge_manual_test.xml" && ${RUN_TEST_CASE} &&
     if [[ "$?" -ne 0 ]]; then
         echo "!!! UT FAILED, PLEASE CHECK YOUR CHANGES !!!"
         echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
@@ -394,7 +399,7 @@ if [[ "X$ENABLE_GE_DT" = "Xon" ]]; then
 fi
 
 if [[ "X$ENABLE_GE_BENCHMARK" = "Xon" ]]; then
-    RUN_TEST_CASE=${BUILD_PATH}/tests/benchmark/ge_runtime_benchmark && ${RUN_TEST_CASE}
+    RUN_TEST_CASE="${BUILD_PATH}/tests/benchmark/ge_runtime_benchmark --gtest_output=xml:${report_dir}/benchmark/ge_runtime_benchmark.xml" && ${RUN_TEST_CASE}
     if [[ "$?" -ne 0 ]]; then
         echo "!!! runtime benchmark failed  please check!!!"
         echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
@@ -407,7 +412,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
     #execute st testcase with memory leak detection by default
     if [[ "X$ENABLE_GE_ST" = "Xon" ]];then
       echo "Run tests with leaks check"
-      RUN_TEST_CASE=${BUILD_PATH}/tests/st/testcase/graph_engine_test && ${RUN_TEST_CASE}
+      RUN_TEST_CASE="${BUILD_PATH}/tests/st/testcase/graph_engine_test --gtest_output=xml:${report_dir}/st/graph_engine_test.xml" && ${RUN_TEST_CASE}
       if [[ "$?" -ne 0 ]]; then
         echo "!!! ST FAILED, PLEASE CHECK YOUR CHANGES !!!"
         echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
@@ -417,12 +422,12 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
 
     if [[ "X$ENABLE_RT3_ST" = "Xon" ]]; then
       echo "Run tests with leaks check"
-      RUN_TEST_CASE=${BUILD_PATH}/tests/framework/ge_running_env/tests/ge_running_env_test && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE=${BUILD_PATH}/tests/framework/ge_graph_dsl/tests/ge_graph_dsl_test && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE=${BUILD_PATH}/tests/st/testcase/helper_runtime_test && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE=${BUILD_PATH}/tests/st/testcase/llm_engine_test && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE=${BUILD_PATH}/tests/ut/ge/ut_libge_kernel_utest && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE=${BUILD_PATH}/tests/ut/ge/ut_libge_common_utest && ${RUN_TEST_CASE}
+      RUN_TEST_CASE="${BUILD_PATH}/tests/framework/ge_running_env/tests/ge_running_env_test --gtest_output=xml:${report_dir}/st/ge_running_env_test.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${BUILD_PATH}/tests/framework/ge_graph_dsl/tests/ge_graph_dsl_test --gtest_output=xml:${report_dir}/st/ge_graph_dsl_test.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${BUILD_PATH}/tests/st/testcase/helper_runtime_test --gtest_output=xml:${report_dir}/st/helper_runtime_test.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${BUILD_PATH}/tests/st/testcase/llm_engine_test --gtest_output=xml:${report_dir}/st/llm_engine_test.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${BUILD_PATH}/tests/ut/ge/ut_libge_kernel_utest --gtest_output=xml:${report_dir}/st/ut_libge_kernel_utest.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${BUILD_PATH}/tests/ut/ge/ut_libge_common_utest --gtest_output=xml:${report_dir}/st/ut_libge_common_utest.xml" && ${RUN_TEST_CASE}
       if [[ "$?" -ne 0 ]]; then
           echo "!!! ST FAILED, PLEASE CHECK YOUR CHANGES !!!"
           echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
@@ -432,8 +437,8 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
 
     if [[ "X$ENABLE_RT2_ST" = "Xon" ]]; then
       echo "Run tests with leaks check"
-      RUN_TEST_CASE=${BUILD_PATH}/tests/st/hybrid_model_exec/hybrid_model_async_exec_test && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE=${BUILD_PATH}/tests/st/testcase/fast_runtime_v2/st_fast_runtime2_test && ${RUN_TEST_CASE}
+      RUN_TEST_CASE="${BUILD_PATH}/tests/st/hybrid_model_exec/hybrid_model_async_exec_test --gtest_output=xml:${report_dir}/st/hybrid_model_async_exec_test.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${BUILD_PATH}/tests/st/testcase/fast_runtime_v2/st_fast_runtime2_test --gtest_output=xml:${report_dir}/st/st_fast_runtime2_test.xml" && ${RUN_TEST_CASE}
       if [[ "$?" -ne 0 ]]; then
           echo "!!! ST FAILED, PLEASE CHECK YOUR CHANGES !!!"
           echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
@@ -456,7 +461,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       echo "---------------- Parser ST Run Start ----------------"
       cp ${BUILD_PATH}/tests/parser/st/st_parser ${OUTPUT_PATH}
 
-      RUN_TEST_CASE=${OUTPUT_PATH}/st_parser && ${RUN_TEST_CASE}
+      RUN_TEST_CASE="${OUTPUT_PATH}/st_parser --gtest_output=xml:${report_dir}/st/st_parser.xml" && ${RUN_TEST_CASE}
       if [[ "$?" -ne 0 ]]; then
         echo "!!! ST FAILED, PLEASE CHECK YOUR CHANGES !!!"
         echo -e "\033[31m${RUN_TEST_CASE}\033[0m"

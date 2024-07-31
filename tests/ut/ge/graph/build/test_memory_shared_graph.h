@@ -49,12 +49,20 @@ ComputeGraphPtr BuildFftsGraphForFftsDataCannotBeChild();
 ComputeGraphPtr BuildFftsGraphForReuseDataNetoutput();
 ComputeGraphPtr BuildFftsGraphForFftsNetoutputConnectToMultiFftsData();
 ComputeGraphPtr BuildFftsGraphForFftsNetoutputReuseFftsData();
+ComputeGraphPtr BuildFftsGraphForFftsNetoutputNotReuseFftsData();
 ComputeGraphPtr BuildFftsGraphForFftsNetoutputReuseFftsNetoutput();
 ComputeGraphPtr BuildFftsGraphWithPreReuseFalseNode();
 ComputeGraphPtr BuildGraphWithTwoFftsSubGraphsWithPhonyConcat();
 ComputeGraphPtr BuildGraphWithTwoFftsSubGraphs();
 ComputeGraphPtr BuildSubGraphWithDiffStream();
+ComputeGraphPtr BuildDataRefConst();
 ComputeGraphPtr BuildGraphWithDtVariant();
+ComputeGraphPtr BuildGraphWithStreamMerge();
+ComputeGraphPtr BuildGraphWithRefVarSrcVarName();
+ComputeGraphPtr BuildGraphWithRefVarSrcVarNameAbsent();
+ComputeGraphPtr BuildContinuousInputAndOutputOffsetForBufferFusion();
+ComputeGraphPtr BuildPhonyConcatCascated();
+ComputeGraphPtr BuildHcomWithP2pMemoryType();
 } // namespace block_mem_ut
 } // namespace ge
 #endif  // AIR_CXX_TEST_MEMORY_SHARED_GRAPH_H

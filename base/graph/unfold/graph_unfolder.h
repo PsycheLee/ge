@@ -23,6 +23,7 @@ class GraphUnfolder {
   static bool IsGraphDynamicCompiled(const ge::ComputeGraphPtr &graph);
 
   static bool IsDataNotNeedRefConst(const ge::NodePtr &node);
+  static bool IsDataNotNeedRefConst(const ge::Node *node);
 
  private:
     static ge::Status DoUnlinkDataAnchors(const ge::OutDataAnchorPtr &out_data_anchor,

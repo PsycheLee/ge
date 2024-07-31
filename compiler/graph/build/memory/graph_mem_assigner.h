@@ -136,6 +136,8 @@ class GraphMemoryAssigner {
   }
 
  private:
+  Status OffsetValidCheck() const;
+
   Status ReAssignAtomicMemory();
 
   Status TryGetNodeRefIndexes(const NodePtr &node, std::map<int32_t, int32_t> &out2ins) const;

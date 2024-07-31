@@ -1060,7 +1060,7 @@ TEST_F(UtestMain, MainImplTest_single_air_graph_invalid_distribute_param) {
   remove(model_1.c_str());
 }
 
-TEST_F(UtestMain, MainImplTest_multiple_without_parallel_json_failed) {
+TEST_F(UtestMain, MainImplTest_multiple_without_parallel_param_invalid) {
    map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
   map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
   map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
@@ -1090,6 +1090,42 @@ TEST_F(UtestMain, MainImplTest_multiple_without_parallel_json_failed) {
                   "--distributed_cluster_build=1",
                   "--log=error",
                   "--enable_graph_parallel=1"
+                  };
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+}
+
+TEST_F(UtestMain, MainImplTest_multiple_without_parallel_json_failed) {
+   map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  GE_MAKE_GUARD(recover_context_cfg, [&](){
+    auto &global_options_mutex = GetGlobalOptionsMutex();
+    const std::lock_guard<std::mutex> lock(global_options_mutex);
+    auto &global_options = GetMutableGlobalOptions();
+    global_options.erase("ge.distributed_cluster_build");
+    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
+  });
+  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
+    GetThreadLocalContext().SetGraphOption(graph_options);
+  });
+  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
+    GetThreadLocalContext().SetSessionOption(sess_options);
+  });
+  GE_MAKE_GUARD(recover_global_cfg, [&global_options](){
+    GetThreadLocalContext().SetGlobalOption(global_options);
+  });
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--framework=3",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=\"Ascend310\"",
+                  "--distributed_cluster_build=1",
+                  "--log=error",
+                  "--enable_graph_parallel=3"
                   };
   int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
   EXPECT_NE(ret, 0);

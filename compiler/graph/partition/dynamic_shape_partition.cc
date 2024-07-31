@@ -872,7 +872,11 @@ Status DynamicShapePartitioner::MergeIdConsistantCluster() {
       // 当last_cluster的type是静态，且个数小于static_model_ops_lower_limit_时，需要将其做合并
       if ((last_cluster->GetTypeIndex() == kKnownShapeTypeIndex) &&
           (static_cluster_num < static_cast<size_t>(static_model_ops_lower_limit_))) {
-        MergeClusters(cluster, last_cluster);
+        // 需要调一下顺序，否则topo序会乱掉
+        MergeClusters(last_cluster, cluster);
+        // 静态cluster在个数少于static_model_ops_lower_limit_时，需要变成动态cluster
+        last_cluster->SetTypeIndex(kUnknownShapeTypeIndex);
+        cluster = last_cluster;
         cluster_num++;
         auto last_dynamic_cluster =
             i < cluster_num ? nullptr : unique_cluster[i - cluster_num];
@@ -887,7 +891,8 @@ Status DynamicShapePartitioner::MergeIdConsistantCluster() {
     }
     // type一致时融合
     if (last_cluster->GetTypeIndex() == cluster->GetTypeIndex()) {
-      MergeClusters(cluster, last_cluster);
+      MergeClusters(last_cluster, cluster);
+      cluster = last_cluster;
       cluster_num++;
       continue;
     }

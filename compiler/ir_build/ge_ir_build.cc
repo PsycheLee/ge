@@ -407,7 +407,7 @@ class Impl {
   graphStatus BuildModel(const std::vector<Graph> &graphs, const std::map<std::string, std::string> &options,
                          ModelBufferData &model);
   graphStatus SplitForVariableInferGraph(const ComputeGraphPtr &origin_graph,
-                                         const std::vector<std::string> &var_names,
+                                         const std::vector<std::string> &const_names,
                                          WeightRefreshableGraphs &weight_refreshable_graphs);
   graphStatus GenerateVariableInferGraph(const ComputeGraphPtr &origin_graph,
                                           const vector<std::string> &const_names, Graph &infer_graph,
@@ -420,9 +420,9 @@ class Impl {
   NodePtr InsertOp(ComputeGraphPtr &compute_graph, const std::string &node_type,
                    const std::string &node_name,
                    const std::vector<GeTensorDesc> &input_list,
-                   const std::vector<GeTensorDesc> &output_list);
+                   const std::vector<GeTensorDesc> &output_list) const;
 
-  NodePtr InsertIfNode(const ge::NodePtr &var_node, ComputeGraphPtr &compute_graph);
+  NodePtr InsertIfNode(const ge::NodePtr &var_node, ComputeGraphPtr &compute_graph) const;
 
   graphStatus ConstructIfSubgraphs(const ge::NodePtr &var_node, ge::NodePtr &if_node, ComputeGraphPtr &compute_graph);
 
@@ -1165,7 +1165,7 @@ graphStatus Impl::GenerateVariableInferGraph(const ComputeGraphPtr &origin_graph
 }
 
 NodePtr Impl::InsertOp(ComputeGraphPtr &compute_graph, const string &node_type, const string &node_name,
-                       const vector<GeTensorDesc> &input_list, const vector<GeTensorDesc> &output_list) {
+                       const vector<GeTensorDesc> &input_list, const vector<GeTensorDesc> &output_list) const {
   auto op_desc = MakeShared<OpDesc>(node_name, node_type);
   GE_ASSERT_NOTNULL(op_desc);
 
@@ -1250,7 +1250,7 @@ graphStatus Impl::GenerateVariableUpdateGraph(const vector<ge::NodePtr> &var_nod
   return GRAPH_SUCCESS;
 }
 
-NodePtr Impl::InsertIfNode(const NodePtr &var_node, ComputeGraphPtr &compute_graph) {
+NodePtr Impl::InsertIfNode(const NodePtr &var_node, ComputeGraphPtr &compute_graph) const {
   std::string if_name = var_node->GetOpDesc()->GetName() + "_if";
   OpDescBuilder op_builder(if_name, ge::IF);
   uint32_t input_num = 1U;

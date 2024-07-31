@@ -25,6 +25,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "runtime/rt_error_codes.h"
+#include "graph/load/model_manager/davinci_model.h"
 #define private public
 #include "common/error_tracking/error_tracking.h"
 #undef private
@@ -74,12 +75,15 @@ TEST_F(UTEST_error_tracking, SaveSingleOpTaskOpdescInfo_key_test) {
   auto add = std::make_shared<OpDesc>("Add", ADD);
   AttrUtils::SetListStr(add, ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, {"op1", "op2", "op3"});
   const TaskKey key1(1, 1, 9, 0);
-  ErrorTracking::GetInstance().SaveGraphTaskOpdescInfo(add, key1);
+  ErrorTracking::GetInstance().SaveGraphTaskOpdescInfo(add, key1, 1);
 
   auto add2 = std::make_shared<OpDesc>("Add2", ADD);
   AttrUtils::SetListStr(add2, ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, {"op1"});
   const TaskKey key2(1, 1, 10, 1);
-  ErrorTracking::GetInstance().SaveGraphTaskOpdescInfo(add2, key2);
+  ErrorTracking::GetInstance().SaveGraphTaskOpdescInfo(add2, key2, 1);
+  OpDescPtr op_desc = nullptr;
+  ErrorTracking::GetInstance().GetGraphTaskOpdescInfo(key1, op_desc);
+  EXPECT_NE(op_desc, nullptr);
   rtExceptionInfo rt_exception_info;
   rt_exception_info.streamid = 1;
   rt_exception_info.taskid = 1;
@@ -87,7 +91,9 @@ TEST_F(UTEST_error_tracking, SaveSingleOpTaskOpdescInfo_key_test) {
   rt_exception_info.expandInfo.u.fftsPlusInfo.contextId = 10;
   rt_exception_info.expandInfo.u.fftsPlusInfo.threadId = 1;
   ErrorTrackingCallback(&rt_exception_info);
-  EXPECT_EQ(ErrorTracking::GetInstance().graph_task_to_opdesc_.size(), 2UL);
+  EXPECT_EQ(ErrorTracking::GetInstance().graph_task_to_opdesc_[1].size(), 2UL);
+  ErrorTracking::GetInstance().ClearUnloadedModelOpdescInfo(1);
+  EXPECT_EQ(ErrorTracking::GetInstance().graph_task_to_opdesc_.size(), 0UL);
 }
 
 TEST_F(UTEST_error_tracking, overflow_case_test) {

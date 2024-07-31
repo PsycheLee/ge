@@ -29,9 +29,8 @@ const std::map<std::string, llm::RunMode> run_mode_map = {{"PrioritySchedule", R
 constexpr size_t kMaxModelSize = 2UL;
 }  // namespace
 
-LLMEngine::LlmEngineImpl::LlmEngineImpl(const uint64_t cluster_id) {
-  cluster_id_ = cluster_id;
-}
+LLMEngine::LlmEngineImpl::LlmEngineImpl(const uint64_t cluster_id) : cluster_id_(cluster_id) {}
+
 LLMEngine::LlmEngineImpl::~LlmEngineImpl() {
   if (is_finalized_.load()) {
     return;

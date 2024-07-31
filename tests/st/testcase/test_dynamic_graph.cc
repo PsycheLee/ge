@@ -71,6 +71,7 @@
 #include "faker/global_data_faker.h"
 #include "framework/ge_runtime_stub/include/stub/gert_runtime_stub.h"
 #include "depends/profiler/src/profiling_test_util.h"
+#include "executor/graph/manager/host_mem_manager.h"
 
 namespace ge {
 namespace {
@@ -1842,6 +1843,13 @@ TEST_F(DynamicGraphTest, TestHostCpu) {
   options["ge.exec.placement"] = "HOST";
   Session session(options);
   GraphId graph_id = 1;
+
+  SharedMemInfo shm_info("_arg_0", 64);
+  ASSERT_EQ(HostMemManager::Instance().Initialize(), SUCCESS);
+  ASSERT_EQ(HostMemManager::Instance().MallocHostSharedMemory(shm_info), SUCCESS);
+  SharedMemInfo shm_info_malloced;
+  ASSERT_TRUE(HostMemManager::Instance().QueryVarMemInfo("_arg_0", shm_info_malloced));
+
   EXPECT_EQ(session.AddGraph(graph_id, graph), SUCCESS);
 
   std::vector<Tensor> inputs;
@@ -1894,6 +1902,12 @@ TEST_F(DynamicGraphTest, TestDtResourceHostCpu) {
     CHAIN(NODE("_arg_0", var_0)->NODE("assign", assign)->NODE("Node_Output", net_output));
     CHAIN(NODE("const_0", const_0)->NODE("assign", assign));
   };
+
+  SharedMemInfo shm_info("_arg_0", 64);
+  ASSERT_EQ(HostMemManager::Instance().Initialize(), SUCCESS);
+  ASSERT_EQ(HostMemManager::Instance().MallocHostSharedMemory(shm_info), SUCCESS);
+  SharedMemInfo shm_info_malloced;
+  ASSERT_TRUE(HostMemManager::Instance().QueryVarMemInfo("_arg_0", shm_info_malloced));
 
   Graph graph = ToGeGraph(host_cpu_graph);
   std::map<AscendString, AscendString> options;
