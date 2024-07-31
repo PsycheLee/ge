@@ -160,8 +160,7 @@ Status DumpOp::DumpOutput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_
     }
     GELOGD("Get output size in lanch dump op is %ld", output_size);
     output.set_size(static_cast<uint64_t>(output_size));
-    GELOGD("[Dumper] Node [%s] output %zu addr is %p.", op_desc->GetName().c_str(), i,
-           reinterpret_cast<void *>(addrs[i]));
+    GELOGD("[Dumper] Node [%s] output %zu addr is %p.", op_desc->GetName().c_str(), i, addrs[i]);
     output.set_address(static_cast<uint64_t>(addrs[i]));
     output.set_offset(std::numeric_limits<uint64_t>::max());
     output.set_addr_type(GetAddrType(task, output_descs.at(i)));
@@ -207,8 +206,7 @@ Status DumpOp::DumpInput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_d
     }
     GELOGD("Get input size in launch dump op is %ld.", input_size);
     input.set_size(static_cast<uint64_t>(input_size));
-    GELOGD("[Dumper] Node [%s] input %zu addr is %p.", op_desc->GetName().c_str(), idx,
-           reinterpret_cast<void *>(addrs[idx]));
+    GELOGD("[Dumper] Node [%s] input %zu addr is %p.", op_desc->GetName().c_str(), idx, addrs[idx]);
     input.set_address(static_cast<uint64_t>(addrs[idx]));
     input.set_offset(std::numeric_limits<uint64_t>::max());
     input.set_addr_type(GetAddrType(task, input_descs.at(i)));
