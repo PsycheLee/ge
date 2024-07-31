@@ -112,7 +112,7 @@ class VISIBILITY_EXPORT ModelDesc {
   void SetReusableEventNum(size_t event_num);
 
   size_t GetReusableNotifyNum() const;
-  void SetReusableNotifyNum(size_t notify_num);
+  void SetReusableNotifyNum(const size_t notify_num);
 
   size_t GetAttachedStreamNum() const;
   void SetAttachedStreamNum(const size_t stream_num);
