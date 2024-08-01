@@ -536,7 +536,7 @@ void SetDynShape(const Shape &shape, uint8_t *host_addr, const DynDesc &dyn_desc
   static_cast<uint32_t *>(base_addr)[1] = 1; // cnt
   for (size_t i = 0; i < dim_num; ++i) {
     GELOGD("Io:%ld dim[%zu] val[%ld].", dyn_desc.io_index, i, shape.GetDim(i));
-    base_in_64[1 + i] = shape.GetDim(i);
+    base_in_64[1 + i] = shape.IsScalar() ? 1 : shape.GetDim(i);
   }
   shape_offset += (dim_num + 1);
   return;
