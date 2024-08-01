@@ -248,14 +248,14 @@ size_t ModelDesc::GetReusableNotifyNum() const {
   return reusable_notify_num_;
 }
 
-void ModelDesc::SetReusableNotifyNum(size_t notify) {
-  reusable_notify_num_ = notify;
+void ModelDesc::SetReusableNotifyNum(const size_t notify_num) {
+  reusable_notify_num_ = notify_num;
 }
 
 size_t ModelDesc::GetAttachedStreamNum() const {
   return attached_stream_num_;
 }
-void ModelDesc::SetAttachedStreamNum(size_t stream_num) {
+void ModelDesc::SetAttachedStreamNum(const size_t stream_num) {
   attached_stream_num_ = stream_num;
 }
 }  // namespace gert

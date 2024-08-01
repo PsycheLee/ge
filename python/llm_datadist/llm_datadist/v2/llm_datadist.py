@@ -267,9 +267,7 @@ class LLMDataDist(object):
         EngineConfig.gen_cluster_info_if_not_exist(self._cluster_id, self._role, self._engine_options)
         log.info('options = %s', self._engine_options)
         # 统计全量空闲的token数
-        self._token_manager = TokenManager(
-            self._get_flow_graph_max_size(
-                options)) if self._role == LLMRole.PROMPT or self._role == LLMRole.MIX else None
+        self._token_manager = TokenManager(self._get_flow_graph_max_size(options))
 
         ret = self._llm_engine.init(self._engine_options)
         handle_llm_status(ret, '[LLMDataDist.init]', f'Failed to initialize llm engine, options = {options}')

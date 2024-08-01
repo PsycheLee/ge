@@ -317,7 +317,7 @@ void ExceptionDumper::LogExceptionArgs(const OpDescInfo &op_desc_info) const {
   std::stringstream ss;
   ss << "args after execute: ";
   gert::PrintHex(reinterpret_cast<void **>(host_addr), op_desc_info.args_size / sizeof(void *), ss);
-  GEEVENT("[AIC_INFO] %s, addr:%p", ss.str().c_str(), reinterpret_cast<void *>(op_desc_info.args));
+  GEEVENT("[AIC_INFO] %s, addr:%p", ss.str().c_str(), op_desc_info.args);
 }
 
 void ExceptionDumper::LogExceptionTvmOpInfo(const OpDescInfo &op_desc_info) const {
