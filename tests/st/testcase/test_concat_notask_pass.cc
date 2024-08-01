@@ -93,6 +93,26 @@ graphStatus infer_fun(Operator &op){
       *op_desc->MutableOutputDesc(0) = *op_desc->GetInputDescPtr(0);
       return GRAPH_SUCCESS;
 }
+graphStatus infer_fun_concat(Operator &op){
+  // info shape实现
+  auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
+  *op_desc->MutableOutputDesc(0) = *op_desc->GetInputDescPtr(0);
+
+  int64_t dim_0 = 0;
+  for (size_t i = 0U; i < op_desc->GetInputsSize(); ++i) {
+    const auto input_shape = op_desc->GetInputDescPtr(i)->GetShape();
+    if (!input_shape.GetDims().empty()) {
+      dim_0 += input_shape.GetDim(0);
+    }
+  }
+  auto out_shape = op_desc->MutableOutputDesc(0)->GetShape().GetDims();
+  if (!out_shape.empty()) {
+    out_shape[0] = dim_0;
+  }
+
+  op_desc->MutableOutputDesc(0)->SetShape(GeShape(out_shape));
+  return GRAPH_SUCCESS;
+}
 class MockConcatNotaskPass {
  public:
   explicit MockConcatNotaskPass() {
@@ -123,7 +143,7 @@ class MockConcatNotaskPass {
          .Install(FakeOp("Identity").InfoStoreAndBuilder("AiCoreLib"))
          .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
          .Install(FakeOp(ADD).InfoStoreAndBuilder("AiCoreLib").InferShape(infer_fun))
-         .Install(FakeOp("ConcatD").InfoStoreAndBuilder("AiCoreLib"))
+         .Install(FakeOp("ConcatD").InfoStoreAndBuilder("AiCoreLib").InferShape(infer_fun_concat))
          .Install(FakeOp(HCOMALLGATHER).InfoStoreAndBuilder(kEngineNameHccl).InferShape(allgather_infer_fun))
          .Install(FakeOp("Send").InfoStoreAndBuilder(kEngineNameRts))
          .Install(FakeOp("Recv").InfoStoreAndBuilder(kEngineNameRts))

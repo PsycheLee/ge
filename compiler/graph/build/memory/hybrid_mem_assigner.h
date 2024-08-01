@@ -18,6 +18,7 @@
 
 #include "framework/common/types.h"
 #include "framework/common/util.h"
+#include "checker/reuse_checker.h"
 
 namespace ge {
 using BlockMemAssignerPtr = std::shared_ptr<BlockMemAssigner>;
@@ -45,9 +46,12 @@ class HybridMemAssigner : public MemAssigner {
   const AnchorToSymbol &GetAnchorToSymbol() const { return mem_assist_info_.anchor_to_symbol; }
 
   const SymbolToAnchors &GetSymbolToAnchors() const { return mem_assist_info_.symbol_to_anchors; }
+
+  ReuseChecker *GetReuseChecker() { return reuse_checker_.get(); }
+  void ReuseCheckerDeInit();
  private:
   static Status AssignMemory(BlockMemAssigner *block_assigner, size_t &mem_size, const GEThreadLocalContext &context);
-
+  Status ReuseCheckerInit();
   std::map<uint64_t, size_t> mem_offsets_;
   std::map<uint64_t, MemoryStat> memory_stat_;
 
@@ -56,6 +60,7 @@ class HybridMemAssigner : public MemAssigner {
   BlockMemAssignerPtr priority_assigner_;
 
   MemAssistInfo mem_assist_info_;
+  std::unique_ptr<ReuseChecker> reuse_checker_ = nullptr;
 };
 }  // namespace ge
 #endif  // GE_GRAPH_BUILD_MEMORY_HYBRID_MEM_ASSIGNER_H_

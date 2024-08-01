@@ -432,8 +432,8 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserInAndOtherConflictTypeGraph() {
                          CHAIN(NODE("data10", data10)->NODE("netoutput4", NETOUTPUT));
                        };
 
-  vector<int64_t> perm1{0, 3, 1, 2};
-  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{4}));
+  vector<int64_t> perm1(1 * 1 * 224 * 224, 0);
+  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{1, 1, 224, 224}));
   GeTensorPtr const_tensor1 =
       std::make_shared<GeTensor>(tensor_desc1, reinterpret_cast<uint8_t *>(perm1.data()) , sizeof(int64_t)*perm1.size());
   auto constant1 = OP_CFG(CONSTANTOP).Weight(const_tensor1);
@@ -469,6 +469,16 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserInAndOtherConflictTypeGraph() {
   // 如果不设置，会被设置为动态shape图
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
 
+  auto data11_node = graph->FindNode("data11");
+  auto shape = data11_node->GetOpDescBarePtr()->GetOutputDesc(0).GetShape();
+  for (auto node : graph->GetAllNodesPtr()) {
+    for (size_t i = 0U; i < node->GetOpDescBarePtr()->GetOutputsSize(); ++i) {
+      node->GetOpDescBarePtr()->MutableOutputDesc(i)->SetShape(shape);
+    }
+    for (size_t i = 0U; i < node->GetOpDescBarePtr()->GetInputsSize(); ++i) {
+      node->GetOpDescBarePtr()->MutableInputDesc(i)->SetShape(shape);
+    }
+  }
   return graph;
 }
 
@@ -560,8 +570,8 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserInAndUnRefreshableInputAndConstI
                        };
 
   const auto data3 = OP_CFG(DATA).ParentNodeIndex(1);
-  vector<int64_t> perm1{0, 3, 1, 2};
-  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{4}));
+  vector<int64_t> perm1(1 * 1 * 224 * 224, 0);
+  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{1, 1, 224, 224}));
   GeTensorPtr const_tensor1 =
       std::make_shared<GeTensor>(tensor_desc1, reinterpret_cast<uint8_t *>(perm1.data()) , sizeof(int64_t)*perm1.size());
   auto constant1 = OP_CFG(CONSTANTOP).Weight(const_tensor1);
@@ -691,8 +701,8 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserInConnectNoPaddingContinuousOutp
  *                    netoutput                         +---------+
  */
 ComputeGraphPtr MemConflictShareGraph::BuildUserInOutConnectContinuousInAndOutGraph() {
-  vector<int64_t> perm1{0, 3, 1, 2};
-  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{4}));
+  vector<int64_t> perm1(1 * 1 * 224 * 224, 0);
+  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{1, 1, 224, 224}));
   GeTensorPtr const_tensor1 =
       std::make_shared<GeTensor>(tensor_desc1, reinterpret_cast<uint8_t *>(perm1.data()) , sizeof(int64_t)*perm1.size());
   auto const1 = OP_CFG(CONSTANTOP).Weight(const_tensor1);
@@ -746,8 +756,8 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserInOutConnectContinuousInAndOutGr
  *                    netoutput                         +---------+
  */
 ComputeGraphPtr MemConflictShareGraph::BuildUserInOutConnectNoPaddingContinuousInAndOutGraph() {
-  vector<int64_t> perm1{0, 3, 1, 2};
-  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{4}));
+  vector<int64_t> perm1(1 * 1 * 224 * 224, 0);
+  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{1, 1, 224, 224}));
   GeTensorPtr const_tensor1 =
       std::make_shared<GeTensor>(tensor_desc1, reinterpret_cast<uint8_t *>(perm1.data()) , sizeof(int64_t)*perm1.size());
   auto const1 = OP_CFG(CONSTANTOP).Weight(const_tensor1);
@@ -772,6 +782,8 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserInOutConnectNoPaddingContinuousI
   auto graph = ToComputeGraph(g1);
   AddParentIndexForSubGraphNetoutput(graph);
   SetNoPaddingContinuousInput(graph, "phonyconcat1");
+  auto phonyconcat1_node = graph->FindNode("phonyconcat1");
+  phonyconcat1_node->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(vector<int64_t>{1, 3, 224, 224}));
   /*
    * 由于其他用例中会设置PhonyConcat的引擎or注册optimizer?，导致会走到 GeLocalGraphOptimizer::OptimizeOriginalGraphJudgeInsert，
    * 里面会对PhonyConcat设置Nopadding连续输入,单独跑一个用例，和全量跑所有ST用例可能不一致.
@@ -872,8 +884,8 @@ ComputeGraphPtr MemConflictShareGraph::BuildConstantConnectNetoutputSubGraph() {
  *                                                                └───────────────────────────────────────┘
  */
 ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndOtherTypeGraph() {
-  vector<int64_t> perm1{0, 3, 1, 2};
-  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{4}));
+  vector<int64_t> perm1(1 * 1 * 224 * 224, 0);
+  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{1, 1, 224, 224}));
   GeTensorPtr const_tensor1 =
       std::make_shared<GeTensor>(tensor_desc1, reinterpret_cast<uint8_t *>(perm1.data()) , sizeof(int64_t)*perm1.size());
   auto const1 = OP_CFG(CONSTANTOP).Weight(const_tensor1);
@@ -953,8 +965,8 @@ ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndOtherTypeGraph() {
  *                                  +---------------------------------+
  */
 ComputeGraphPtr MemConflictShareGraph::BuildRefDataGraph() {
-  vector<int64_t> perm1{0, 3, 1, 2};
-  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{4}));
+  vector<int64_t> perm1(1 * 1 * 224 * 224, 0);
+  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{1, 1, 224, 224}));
   GeTensorPtr const_tensor1 =
       std::make_shared<GeTensor>(tensor_desc1, reinterpret_cast<uint8_t *>(perm1.data()) , sizeof(int64_t)*perm1.size());
   auto const1 = OP_CFG(CONSTANTOP).Weight(const_tensor1);
@@ -1171,8 +1183,8 @@ ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndContinuousOutput(){
  *     netoutput
  */
 ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndContinuousByAssignOutput() {
-  vector<int64_t> perm1{0, 3, 1, 2};
-  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{4}));
+  vector<int64_t> perm1(1 * 1 * 224 * 224, 0);
+  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{1, 1, 224, 224}));
   GeTensorPtr const_tensor1 =
       std::make_shared<GeTensor>(tensor_desc1, reinterpret_cast<uint8_t *>(perm1.data()) , sizeof(int64_t)*perm1.size());
   auto constant = OP_CFG(CONSTANT).Weight(const_tensor1);
@@ -1203,8 +1215,8 @@ ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndContinuousByAssignOut
  *   +---netoutput---+
  */
 ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndNoPaddingAndContinuousByRefOutput() {
-  vector<int64_t> perm1{0, 3, 1, 2};
-  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{4}));
+  vector<int64_t> perm1(1 * 1 * 224 * 224, 0);
+  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{1, 1, 224, 224}));
   GeTensorPtr const_tensor1 =
       std::make_shared<GeTensor>(tensor_desc1, reinterpret_cast<uint8_t *>(perm1.data()) , sizeof(int64_t)*perm1.size());
   auto constant1 = OP_CFG(CONSTANT).Weight(const_tensor1);
@@ -1543,8 +1555,8 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserOutAndOtherConflictTypeGraph() {
                                  CHAIN(NODE("data1", data1)->NODE("netoutput1", NETOUTPUT));
                                };
 
-  vector<int64_t> perm1{0, 3, 1, 2};
-  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{4}));
+  vector<int64_t> perm1(1 * 1 * 224 * 224, 0);
+  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{1, 1, 224, 224}));
   GeTensorPtr const_tensor1 =
       std::make_shared<GeTensor>(tensor_desc1, reinterpret_cast<uint8_t *>(perm1.data()) , sizeof(int64_t)*perm1.size());
   auto constant1 = OP_CFG(CONSTANTOP).Weight(const_tensor1);
@@ -1802,8 +1814,8 @@ ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndRtsSpecailInGraph() {
  *     netoutput
  */
 ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndRtsSpecailInByAssignGraph() {
-  vector<int64_t> perm1{0, 3, 1, 2};
-  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{4}));
+  vector<int64_t> perm1(1 * 1 * 224 * 224, 0);
+  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{1, 1, 224, 224}));
   GeTensorPtr const_tensor1 =
       std::make_shared<GeTensor>(tensor_desc1, reinterpret_cast<uint8_t *>(perm1.data()) , sizeof(int64_t)*perm1.size());
   auto constant = OP_CFG(CONSTANT).Weight(const_tensor1);
@@ -1872,8 +1884,8 @@ ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndRtsSpecailOutGraph() 
  *     netoutput
  */
 ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAnRtsSpecailOutByAssignOutput() {
-  vector<int64_t> perm1{0, 3, 1, 2};
-  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{4}));
+  vector<int64_t> perm1(1 * 1 * 224 * 224, 0);
+  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{1, 1, 224, 224}));
   GeTensorPtr const_tensor1 =
       std::make_shared<GeTensor>(tensor_desc1, reinterpret_cast<uint8_t *>(perm1.data()) , sizeof(int64_t)*perm1.size());
   auto constant = OP_CFG(CONSTANT).Weight(const_tensor1);
@@ -1908,8 +1920,8 @@ ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAnRtsSpecailOutByAssignO
  *     netoutput
  */
 ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAnRtsSpecailOutContinuousInOutByAssignGraph() {
-  vector<int64_t> perm1{0, 3, 1, 2};
-  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{4}));
+  vector<int64_t> perm1(1 * 1 * 224 * 224, 0);
+  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{1, 1, 224, 224}));
   GeTensorPtr const_tensor1 =
       std::make_shared<GeTensor>(tensor_desc1, reinterpret_cast<uint8_t *>(perm1.data()), sizeof(int64_t)*perm1.size());
   auto constant = OP_CFG(CONSTANT).Weight(const_tensor1);

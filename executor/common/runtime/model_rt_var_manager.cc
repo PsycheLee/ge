@@ -39,14 +39,19 @@ ge::Status ModelRtVarManager::Init(const uint64_t device_id, const uint64_t logi
         var_manager->Init(static_cast<int32_t>(ge::SessionVersion::ClOUD_VERSION), session_id_, device_id, 0U));
     var_manager->SetVarMemLogicBase(logic_var_base);
     var_manager->SetVarMemMaxSize(total_var_size);
+    GELOGI("Reinit var manager in session:[%lu], logic_base:[%lu], total_size:[%ld].", session_id_, logic_var_base,
+           total_var_size);
   }
   if (!var_manager->HasMemoryManager()) {
     var_manager->SetMemManager(&ge::MemManager::Instance());
   }
-  if (var_manager->IsVarMemAutoMalloc() && (!ge::ExecutionRuntime::IsInHeterogeneousExecutor())) {
-    auto allocator =
-        ge::SessionMemAllocator<ge::ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(session_id_);
-    GE_ASSERT_SUCCESS(var_manager->InitExpandableMemoryAllocator(allocator));
+  if (var_manager->IsVarMemAutoMalloc()) {
+    GELOGI("[Init] Variable mem auto malloc, no need to malloc var max size mem.");
+    if (!ge::ExecutionRuntime::IsInHeterogeneousExecutor()) {
+      auto allocator = ge::SessionMemAllocator<ge::ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(
+          session_id_, device_id);
+      (void)var_manager->InitExpandableMemoryAllocator(allocator);
+    }
     return ge::SUCCESS;
   }
   auto var_mem_base = ge::PtrToValue(var_manager->GetVarMemoryBase(RT_MEMORY_HBM, device_id));

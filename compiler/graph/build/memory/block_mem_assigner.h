@@ -583,6 +583,7 @@ class BlockMemAssigner : public MemAssigner {
   bool CanAReuseBByNodeTypeIndex(const NodeTypeIndex &a, const NodeTypeIndex &b, OpMemoryType mem_type) const;
   bool IsNodeDepsAnalyzerInit() const { return node_deps_analyzer_.IsInit(); }
   bool HasSameOutAnchorWithDiffStream(const Node *n, const uint32_t index) const;
+  static Status GetTensorSize(const GeTensorDesc &tensor_desc, int64_t &size, const bool need_split_size = false);
  protected:
   /// @ingroup domi
   /// @brief traverse all memory size, resize, and calculate offset
@@ -722,7 +723,6 @@ class BlockMemAssigner : public MemAssigner {
 
   Status AssignWorkSpaceMemoryWithReuse(const NodePtr &node, std::vector<int64_t> &ranges);
 
-  Status GetTensorSize(const GeTensorDesc &tensor_desc, int64_t &size, const bool need_split_size = false) const;
   /// @ingroup GE
   /// @brief Traversing the compute_graph_ to apply for output description memory
   /// @param [in] n: node in compute_graph_

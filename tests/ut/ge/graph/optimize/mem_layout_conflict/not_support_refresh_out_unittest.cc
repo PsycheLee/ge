@@ -53,7 +53,6 @@ TEST_F(UtestMemLayoutConflictNotSupportRefreshOut, NotSupportRefreshOutAndRtsSpe
  *  这个用例主要时验证在节点output index 1后面插入identity，功能正确不报错
  */
 TEST_F(UtestMemLayoutConflictNotSupportRefreshOut, NotSupportRefreshOut_AnchorIndex1_UnknowGraph_InsertIdentity_Success) {
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   auto graph = MemConflictShareGraph::BuildNotSupportRefreshOutAnchorIndex1Graph();
   MemLayoutConflictOptimizer mem_check_pass;
   ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);

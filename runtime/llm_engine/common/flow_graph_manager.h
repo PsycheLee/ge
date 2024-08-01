@@ -319,7 +319,7 @@ class FlowGraphManager {
                                      const std::string &compile_config, const FunctionPpSetter &pp_setter) const;
   ge::Status PreparePostProcessFlowModel(const std::vector<ge::ModelBufferData> &model_buffer_datas,
                                          const std::map<ge::AscendString, ge::AscendString> &options,
-                                         std::vector<std::string> &flow_model_paths, size_t model_index);
+                                         std::vector<std::string> &flow_model_paths, size_t model_index) const;
 
   uint64_t cluster_id_;
   bool cache_engine_mode_ = false;

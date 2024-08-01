@@ -476,4 +476,16 @@ TEST_F(UtestHybridMemAssigner, ProcessInplace_three_add_nodes_Success) {
   (void)TensorUtils::GetReuseInputIndex(op_desc->GetOutputDesc(0), idx);
   ASSERT_TRUE(idx == 0U); // 1表示复用第一个输入
 }
+
+TEST_F(UtestHybridMemAssigner, ReuseCheckerInit_Failed_ReuseCheckerNull) {
+  auto graph = gert::ShareGraph::BuildThreeAddNodeGraph();
+  graph->TopologicalSorting();
+  auto add1 = graph->FindNode("add1");
+  ASSERT_NE(add1, nullptr);
+  add1->GetOpDescBarePtr()->SetId(100); // dependency_analyzer init will failed
+
+  HybridMemAssigner assigner(graph);
+  ASSERT_TRUE(assigner.Assign() == SUCCESS);
+  EXPECT_EQ(assigner.GetReuseChecker(), nullptr);
+}
 } // namespace ge

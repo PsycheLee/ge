@@ -562,7 +562,7 @@ ge::Status FlowGraphManager::ParserModelBufferDataToFlowModel(
 ge::Status FlowGraphManager::PreparePostProcessFlowModel(const std::vector<ge::ModelBufferData> &model_buffer_datas,
                                                          const std::map<ge::AscendString, ge::AscendString> &options,
                                                          std::vector<std::string> &flow_model_paths,
-                                                         size_t model_index) {
+                                                         size_t model_index) const {
   const auto &it = options.find(LLM_OPTION_POSTPROCESS_MODEL_OM_CACHE_PATH);
   GE_CHK_BOOL_RET_STATUS(it != options.cend(), ge::LLM_PARAM_INVALID,
                          "options of llm engine initialize must contain %s.",

@@ -143,6 +143,10 @@ bool MemLayoutConflictUtil::PeerIsIdentityOrMemcpyAsync(const OutDataAnchorPtr &
 }
 
 bool MemLayoutConflictUtil::HasRefVarName(const OutDataAnchorPtr &out_data_anchor, std::string &ref_var_src_var_name) {
+  return HasRefVarName(out_data_anchor.get(), ref_var_src_var_name);
+}
+
+bool MemLayoutConflictUtil::HasRefVarName(const OutDataAnchor *out_data_anchor, std::string &ref_var_src_var_name) {
   const auto owner_node = out_data_anchor->GetOwnerNode();
   const auto out_desc = owner_node->GetOpDesc()->GetOutputDescPtr(static_cast<uint32_t>(out_data_anchor->GetIdx()));
   GE_ASSERT_NOTNULL(out_desc);
@@ -405,6 +409,11 @@ ge::NodeIndexIO MemLayoutConflictUtil::GetRefInput(const ge::NodeIndexIO &out_an
 
 bool MemLayoutConflictUtil::IsNoPaddingContinuousInput(const NodePtr &node) {
   GE_ASSERT_NOTNULL(node);
+  return IsNoPaddingContinuousInput(node.get());
+}
+
+bool MemLayoutConflictUtil::IsNoPaddingContinuousInput(const Node *node) {
+  GE_ASSERT_NOTNULL(node);
   const auto op_desc = node->GetOpDescBarePtr();
   GE_ASSERT_NOTNULL(op_desc);
   bool is_nopading_input_continuous = false;
@@ -412,7 +421,7 @@ bool MemLayoutConflictUtil::IsNoPaddingContinuousInput(const NodePtr &node) {
   return is_nopading_input_continuous && (node->GetAllInDataAnchorsSize() > 1U);
 }
 
-bool MemLayoutConflictUtil::IsNoPaddingContinuousOutput(const NodePtr &node) {
+bool MemLayoutConflictUtil::IsNoPaddingContinuousOutput(const Node *node) {
   GE_ASSERT_NOTNULL(node);
   const auto op_desc = node->GetOpDescBarePtr();
   GE_ASSERT_NOTNULL(op_desc);
@@ -421,7 +430,17 @@ bool MemLayoutConflictUtil::IsNoPaddingContinuousOutput(const NodePtr &node) {
   return is_nopading_output_continuous && (node->GetAllOutDataAnchorsSize() > 1U);
 }
 
+bool MemLayoutConflictUtil::IsNoPaddingContinuousOutput(const NodePtr &node) {
+  GE_ASSERT_NOTNULL(node);
+  return IsNoPaddingContinuousOutput(node.get());
+}
+
 bool MemLayoutConflictUtil::IsContinuousInput(const NodePtr &node) {
+  GE_ASSERT_NOTNULL(node);
+  return IsContinuousInput(node.get());
+}
+
+bool MemLayoutConflictUtil::IsContinuousInput(const Node *node) {
   GE_ASSERT_NOTNULL(node);
   const auto op_desc = node->GetOpDescBarePtr();
   GE_ASSERT_NOTNULL(op_desc);

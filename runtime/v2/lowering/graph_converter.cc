@@ -748,7 +748,7 @@ ge::graphStatus GraphConverter::AppendGraphLevelData(const bg::GraphFrame &frame
                         .SaveSerialization(root_graph_nodes));
   return ge::GRAPH_SUCCESS;
 }
-
+ 
 HyperStatus ConstructInputs(const ge::NodePtr &node, int32_t inputs_placement, LowerInput &lower_input,
                             OrderInputs &order_inputs) {
   auto ret = CollectLowerResultOfInDataNodes(node, inputs_placement, lower_input, order_inputs);

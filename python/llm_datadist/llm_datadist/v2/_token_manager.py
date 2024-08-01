@@ -70,15 +70,17 @@ class TokenManager:
 
     def allocate(self, req_group: RequestGroup) -> None:
         with self._lock:
-            raise_if_false(self._free_token_size > 0, "Out of memory! No free tokens are available",
-                           status_code=LLMStatusCode.LLM_DEVICE_OUT_OF_MEMORY)
             allocate_size = req_group.max_size
             logical_token_size = LogicalTokenSize(allocate_size)
             logical_token_size.ref_count = req_group.num_valid_reqs
+            batch_allocate_size = logical_token_size.size * req_group.batch_size
+            raise_if_false(((self._free_token_size > 0) and (self._free_token_size > batch_allocate_size)),
+                           "Out of memory! No free tokens are available",
+                           status_code=LLMStatusCode.LLM_DEVICE_OUT_OF_MEMORY)
             for key in req_group.keys:
                 self._token_tables[key] = logical_token_size
-            log.info("llm reqs allocate size:%d", logical_token_size.size * req_group.batch_size)
-            self._free_token_size -= logical_token_size.size * req_group.batch_size
+            log.info("llm reqs allocate size:%d", batch_allocate_size)
+            self._free_token_size -= batch_allocate_size
 
     def _free_token_table(self, logical_token_size: int, batch_size: int) -> None:
         raise_if_false(logical_token_size.ref_count != 0, f"Double free! {logical_token_size} is already freed")

@@ -665,6 +665,10 @@ class GFlagUtils {
       GELOGE(FAILED, "[Check][DistributeBuild] failed!");
       return false;
     }
+    if (CheckEnableParallelParamValid(std::string(FLAGS_enable_graph_parallel)) != SUCCESS) {
+      GELOGE(FAILED, "[Check][EnableParallel] failed!");
+      return false;
+    }
     // cluster_build is to build flow model
     if (FLAGS_distributed_cluster_build == "1") {
       // relation and shared dir should be set at the same time

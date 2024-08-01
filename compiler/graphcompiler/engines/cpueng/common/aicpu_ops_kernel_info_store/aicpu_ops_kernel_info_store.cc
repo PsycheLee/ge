@@ -153,8 +153,8 @@ bool AicpuOpsKernelInfoStore::CheckSupported(const OpDescPtr &op_desc_ptr,
   // check whether the op is in aicpu ops kernel info store
   auto iter = op_full_infos_.find(op_type);
   if (iter == op_full_infos_.end()) {
-    AICPUE_LOG_RUN_INFO("Internal kernel info store not include this op[%s].",
-                        op_type.c_str());
+    AICPUE_LOGI("Internal kernel info store not include this op[%s].",
+                op_type.c_str());
     unsupported_reason = "Aicpu kernel info store not include this op ";
     unsupported_reason.append(op_type);
     return false;

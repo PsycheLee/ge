@@ -45,13 +45,25 @@ void ErrorTracking::GetTaskOpdescInfo(OpDescPtr &op, const TaskKey &key, std::ma
     }
 }
 
-void ErrorTracking::SaveGraphTaskOpdescInfo(const OpDescPtr &op, const uint32_t task_id, const uint32_t stream_id) {
-    TaskKey key(task_id, stream_id);
-    AddTaskOpdescInfo(op, key, graph_task_to_opdesc_, kMaxGraphOpDescInfoNum);
+void ErrorTracking::GetTaskOpdescInfo(OpDescPtr &op, const TaskKey &key, std::map<uint32_t, std::map<TaskKey, OpDescPtr>> &map)
+{
+  const std::lock_guard<std::mutex> lk(mutex_);
+  for (const auto& pair : map) {
+    auto iter = pair.second.find(key);
+    if (iter != pair.second.end()) {
+      op = iter->second;
+    }
+  }
 }
 
-void ErrorTracking::SaveGraphTaskOpdescInfo(const OpDescPtr &op, const TaskKey &key) {
-    AddTaskOpdescInfo(op, key, graph_task_to_opdesc_, kMaxGraphOpDescInfoNum);
+void ErrorTracking::SaveGraphTaskOpdescInfo(const OpDescPtr &op, const uint32_t task_id, const uint32_t stream_id,
+  const uint32_t model) {
+    TaskKey key(task_id, stream_id);
+    AddTaskOpdescInfo(op, key, graph_task_to_opdesc_[model], kMaxGraphOpDescInfoNum);
+}
+
+void ErrorTracking::SaveGraphTaskOpdescInfo(const OpDescPtr &op, const TaskKey &key, const uint32_t model) {
+    AddTaskOpdescInfo(op, key, graph_task_to_opdesc_[model], kMaxGraphOpDescInfoNum);
 }
 
 void ErrorTracking::SaveSingleOpTaskOpdescInfo(const OpDescPtr &op, const uint32_t task_id, const uint32_t stream_id) {

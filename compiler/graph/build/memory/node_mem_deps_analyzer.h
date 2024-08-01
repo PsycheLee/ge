@@ -24,27 +24,27 @@
 #include "graph/utils/graph_utils.h"
 #include "common/large_bm.h"
 
-
 namespace ge {
 struct NodeIndexIO;
 
 class ReusableOutAnchorIterator {
  public:
-  ReusableOutAnchorIterator (const LargeBitmap &reusable_nodes_bit_map,
-                             const std::vector<OutDataAnchorPtr> &id_2_out_data_anchor_table) :
-      index_(0U), reusable_nodes_bit_map_(reusable_nodes_bit_map),
+  ReusableOutAnchorIterator(const LargeBitmap &reusable_anchor_bit_map,
+                            const std::vector<OutDataAnchorPtr> &id_2_out_data_anchor_table)
+      : index_(0U),
+        reusable_anchor_bit_map_(reusable_anchor_bit_map),
         id_2_out_data_anchor_table_(id_2_out_data_anchor_table) {
     for (; index_ < id_2_out_data_anchor_table_.size(); ++index_) {
-      if (reusable_nodes_bit_map_.GetBit(index_)) {
+      if (reusable_anchor_bit_map_.GetBit(index_)) {
         break;
       }
     }
   }
 
-  ReusableOutAnchorIterator (const ReusableOutAnchorIterator &src) :
-    ReusableOutAnchorIterator(src.reusable_nodes_bit_map_, src.id_2_out_data_anchor_table_) {}
-  ReusableOutAnchorIterator (const ReusableOutAnchorIterator &&src) :
-      ReusableOutAnchorIterator(src.reusable_nodes_bit_map_, src.id_2_out_data_anchor_table_) {}
+  ReusableOutAnchorIterator(const ReusableOutAnchorIterator &src)
+      : ReusableOutAnchorIterator(src.reusable_anchor_bit_map_, src.id_2_out_data_anchor_table_) {}
+  ReusableOutAnchorIterator(const ReusableOutAnchorIterator &&src)
+      : ReusableOutAnchorIterator(src.reusable_anchor_bit_map_, src.id_2_out_data_anchor_table_) {}
 
   const OutDataAnchorPtr &operator*() {
     static OutDataAnchorPtr dumy_anchor_ptr = nullptr;
@@ -57,15 +57,16 @@ class ReusableOutAnchorIterator {
   ReusableOutAnchorIterator &operator++() {
     ++index_;
     for (; index_ < id_2_out_data_anchor_table_.size(); ++index_) {
-      if (reusable_nodes_bit_map_.GetBit(index_)) {
+      if (reusable_anchor_bit_map_.GetBit(index_)) {
         break;
       }
     }
     return *this;
   }
+
  private:
   size_t index_;
-  const LargeBitmap &reusable_nodes_bit_map_;
+  const LargeBitmap &reusable_anchor_bit_map_;
   const std::vector<OutDataAnchorPtr> &id_2_out_data_anchor_table_;
 };
 

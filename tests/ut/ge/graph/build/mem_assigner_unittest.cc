@@ -303,6 +303,7 @@ class UtestMemoryAssignerTest : public testing::Test {
     op_def_d->SetStreamId(1);
 
     ge::AttrUtils::SetBool(op_def_d, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+    (void)ge::AttrUtils::SetBool(op_def_d, ATTR_NAME_OUTPUT_REUSE_INPUT, true);
     (void)ge::AttrUtils::SetInt(op_def_d, ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
     auto output_tensordesc = op_def_d->MutableOutputDesc(0);
     ge::TensorUtils::SetReuseInput(*output_tensordesc, true);
@@ -368,6 +369,7 @@ class UtestMemoryAssignerTest : public testing::Test {
     op_def_d->SetStreamId(2);
 
     ge::AttrUtils::SetBool(op_def_d, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+    ge::AttrUtils::SetBool(op_def_d, ATTR_NAME_OUTPUT_REUSE_INPUT, true);
     (void)ge::AttrUtils::SetInt(op_def_d, ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
     auto output_tensordesc = op_def_d->MutableOutputDesc(0);
     ge::TensorUtils::SetReuseInput(*output_tensordesc, true);
@@ -424,7 +426,7 @@ class UtestMemoryAssignerTest : public testing::Test {
     op_def_b->SetStreamId(0);
     ge::OpDescPtr op_def_c = CreateOpWithWsSize("C", 0, type, 2048);
     op_def_c->SetStreamId(1);
-    ge::OpDescPtr op_def_d = CreateOpWithWsSize("D", 0, type, 2048);
+    ge::OpDescPtr op_def_d = CreateOpWithWsSize("D", 0, type, 4096);
     op_def_d->SetStreamId(0);
 
     ge::AttrUtils::SetBool(op_def_d, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
@@ -513,6 +515,7 @@ class UtestMemoryAssignerTest : public testing::Test {
     ge::OpDescPtr op_def_d = CreateOpWithWsSize("D", 1024, type, 2048);
     op_def_d->SetStreamId(1);
     ge::AttrUtils::SetBool(op_def_d, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+    (void)ge::AttrUtils::SetBool(op_def_d, ATTR_NAME_OUTPUT_REUSE_INPUT, true);
     (void)ge::AttrUtils::SetInt(op_def_d, ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
     auto output_tensordesc = op_def_d->MutableOutputDesc(0);
     ge::TensorUtils::SetReuseInput(*output_tensordesc, true);
@@ -771,6 +774,7 @@ class UtestMemoryAssignerTest : public testing::Test {
     ge::OpDescPtr op_def_j = CreateOpWithWsSize("J", 1024, type, 2048);
     op_def_j->SetStreamId(1);
     ge::AttrUtils::SetBool(op_def_j, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+    (void)ge::AttrUtils::SetBool(op_def_j, ATTR_NAME_OUTPUT_REUSE_INPUT, true);
     (void)ge::AttrUtils::SetInt(op_def_j, ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
     output_tensordesc = op_def_j->MutableOutputDesc(0);
     ge::TensorUtils::SetReuseInput(*output_tensordesc, true);
@@ -838,6 +842,7 @@ class UtestMemoryAssignerTest : public testing::Test {
     ge::OpDescPtr op_def_h = CreateOpWithWsSize("H", 1024, type, 2048);
     op_def_h->SetStreamId(1);
     ge::AttrUtils::SetBool(op_def_h, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+    (void)ge::AttrUtils::SetBool(op_def_h, ATTR_NAME_OUTPUT_REUSE_INPUT, true);
     (void)ge::AttrUtils::SetInt(op_def_h, ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
     auto output_tensordesc = op_def_h->MutableOutputDesc(0);
     ge::TensorUtils::SetReuseInput(*output_tensordesc, true);
@@ -856,6 +861,7 @@ class UtestMemoryAssignerTest : public testing::Test {
     ge::OpDescPtr op_def_j = CreateOpWithWsSize("J", 1024, type, 2048);
     op_def_j->SetStreamId(1);
     ge::AttrUtils::SetBool(op_def_j, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+    (void)ge::AttrUtils::SetBool(op_def_j, ATTR_NAME_OUTPUT_REUSE_INPUT, true);
     (void)ge::AttrUtils::SetInt(op_def_j, ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
     output_tensordesc = op_def_j->MutableOutputDesc(0);
     ge::TensorUtils::SetReuseInput(*output_tensordesc, true);
@@ -917,6 +923,8 @@ class UtestMemoryAssignerTest : public testing::Test {
     ge::OpDescPtr op_def_b = CreateOpWithWsSize("B", 1024, type, 2048);
     op_def_b->SetStreamId(0);
     ge::AttrUtils::SetBool(op_def_b, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+
+    (void)ge::AttrUtils::SetBool(op_def_b, ATTR_NAME_OUTPUT_REUSE_INPUT, true);
     (void)ge::AttrUtils::SetInt(op_def_b, ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
     auto output_tensordesc = op_def_b->MutableOutputDesc(0);
     ge::TensorUtils::SetReuseInput(*output_tensordesc, true);
@@ -932,6 +940,7 @@ class UtestMemoryAssignerTest : public testing::Test {
     ge::OpDescPtr op_def_e = CreateOpWithWsSize("E", 1024, type, 2048);
     op_def_e->SetStreamId(0);
     ge::AttrUtils::SetBool(op_def_e, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+    (void)ge::AttrUtils::SetBool(op_def_e, ATTR_NAME_OUTPUT_REUSE_INPUT, true);
     (void)ge::AttrUtils::SetInt(op_def_e, ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
     auto output_tensordesc_e = op_def_e->MutableOutputDesc(0);
     ge::TensorUtils::SetReuseInput(*output_tensordesc_e, true);
@@ -1000,6 +1009,7 @@ class UtestMemoryAssignerTest : public testing::Test {
     ge::OpDescPtr op_def_h = CreateOpWithWsSize("H", 1024, type, 6144);
     op_def_h->SetStreamId(1);
     ge::AttrUtils::SetBool(op_def_h, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+    (void)ge::AttrUtils::SetBool(op_def_h, ATTR_NAME_OUTPUT_REUSE_INPUT, true);
     (void)ge::AttrUtils::SetInt(op_def_h, ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
     auto output_tensordesc = op_def_h->MutableOutputDesc(0);
     ge::TensorUtils::SetReuseInput(*output_tensordesc, true);
@@ -1085,6 +1095,7 @@ class UtestMemoryAssignerTest : public testing::Test {
     op_def_d->SetStreamId(1);
     if (is_no_padding) {
       ge::AttrUtils::SetBool(op_def_d, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+      (void)ge::AttrUtils::SetBool(op_def_d, ATTR_NAME_OUTPUT_REUSE_INPUT, true);
       (void)ge::AttrUtils::SetInt(op_def_d, ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
       auto d_output_tensordesc = op_def_d->MutableOutputDesc(0);
       ge::TensorUtils::SetReuseInput(*d_output_tensordesc, true);
@@ -1163,6 +1174,20 @@ class UtestMemoryAssignerTest : public testing::Test {
     graph->TopologicalSorting();
   }
 
+  /*
+   *   A
+   *   |
+   *   B
+   *   |
+   *   C (REF)
+   *   |
+   *   D (REF)
+   *   |
+   *   E
+   *   |
+   *   F
+   *
+   */
   void MakeRefReuseGraph(ge::ComputeGraphPtr graph) {
     ge::OpDescPtr op_def_a = CreateOpWithWsSize("A", 1024, "some", 6656);
     ge::OpDescPtr op_def_b = CreateOpWithWsSize("B", 1024);
@@ -1197,10 +1222,12 @@ class UtestMemoryAssignerTest : public testing::Test {
     auto netoutput = builder.AddNode("netoutput", "NetOutput", 2, 0);
 
     ge::AttrUtils::SetBool(concat1->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+    (void)ge::AttrUtils::SetBool(concat1->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
     ge::AttrUtils::SetBool(concat1->GetOpDesc(), ATTR_NAME_CONTINUOUS_INPUT_ALLOC, true);
     ge::AttrUtils::SetBool(concat1->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
 
     ge::AttrUtils::SetBool(concat2->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+    (void)ge::AttrUtils::SetBool(concat2->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
     ge::AttrUtils::SetBool(concat2->GetOpDesc(), ATTR_NAME_CONTINUOUS_INPUT_ALLOC, true);
     ge::AttrUtils::SetBool(concat2->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
 
@@ -1444,10 +1471,14 @@ class UtestMemoryAssignerTest : public testing::Test {
     ge::NodePtr node_e = graph->AddNode(op_def_e);
     ge::NodePtr node_f = graph->AddNode(op_def_f);
     ge::NodePtr node_g = graph->AddNode(op_def_g);
-
+    /*
+     *    A B C
+     *    |
+     *    D
+     *   /|\
+     *  E F G
+     */
     ge::GraphUtils::AddEdge(node_a->GetOutDataAnchor(0), node_d->GetInDataAnchor(0));
-    ge::GraphUtils::AddEdge(node_b->GetOutDataAnchor(0), node_d->GetInDataAnchor(0));
-    ge::GraphUtils::AddEdge(node_c->GetOutDataAnchor(0), node_d->GetInDataAnchor(0));
     ge::GraphUtils::AddEdge(node_d->GetOutDataAnchor(0), node_e->GetInDataAnchor(0));
     ge::GraphUtils::AddEdge(node_d->GetOutDataAnchor(0), node_f->GetInDataAnchor(0));
     ge::GraphUtils::AddEdge(node_d->GetOutDataAnchor(0), node_g->GetInDataAnchor(0));

@@ -36,12 +36,10 @@ constexpr float FLOAT_DELTA = 1e-6F;
 class UtestGraphPassesConstantClipPass : public testing::Test {
 protected:
   void SetUp() {
-    dlog_setlevel(0, 0, 0);
     std::map<std::string, std::string> options{{"ge.is_weight_clip", "1"}};
     GetThreadLocalContext().SetGlobalOption(options);
   }
   void TearDown() {
-    dlog_setlevel(3, 3, 3);
     std::map<std::string, std::string> options{{"ge.is_weight_clip", "0"}};
     GetThreadLocalContext().SetGlobalOption(options);
     for (auto &name_to_pass : names_to_pass) {
