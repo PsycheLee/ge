@@ -278,7 +278,7 @@ Status CondPass::InsertNode(const OutDataAnchorPtr &peer_out_anchor,
 /// @return NodePtr
 ///
 OpDescPtr CondPass::AddCastOpDesc(const std::string &name, const GeTensorDesc &tensor,
-                                  DataType src, DataType dst) {
+                                  DataType src, DataType dst) const {
   GELOGI("Begin to create cast op: %s, from %d to %d", name.c_str(), src, dst);
 
   GeTensorDesc in_tensor = tensor;
