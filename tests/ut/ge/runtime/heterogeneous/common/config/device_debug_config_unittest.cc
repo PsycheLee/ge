@@ -43,9 +43,7 @@ namespace {
 const std::string kLogLevelEnvName = "ASCEND_GLOBAL_LOG_LEVEL";
 const std::string kLogEventEnableEnvName = "ASCEND_GLOBAL_EVENT_ENABLE";
 const std::string kLogHostFileNumEnvName = "ASCEND_HOST_LOG_FILE_NUM";
-const std::string kLogProcessLogPathEnvName = "ASCEND_PROCESS_LOG_PATH";
-const std::vector<std::string> kLogEnvNames = {kLogLevelEnvName, kLogEventEnableEnvName, kLogHostFileNumEnvName,
-                                               kLogProcessLogPathEnvName};
+const std::vector<std::string> kLogEnvNames = {kLogLevelEnvName, kLogEventEnableEnvName, kLogHostFileNumEnvName};
 const char_t *const kDumpoff = "off";
 const char_t *const kDumpOn = "on";
 constexpr const char_t *kExceptionDumpPath = "NPU_COLLECT_PATH_EXE";
@@ -185,7 +183,6 @@ TEST_F(UtDeviceDebugConfig, DeviceDebugConfigUtilsEncodeDecode) {
       {kLogLevelEnvName, "1"},
       {kLogEventEnableEnvName, "2"},
       {kLogHostFileNumEnvName, "3"},
-      {kLogProcessLogPathEnvName, "4"},
       {"InvalidEnv", "4"},
   };
   std::map<std::string, std::string> args_option = {
@@ -198,7 +195,6 @@ TEST_F(UtDeviceDebugConfig, DeviceDebugConfigUtilsEncodeDecode) {
   setenv(kLogLevelEnvName.c_str(), env_option[kLogLevelEnvName].c_str(), 1);
   setenv(kLogEventEnableEnvName.c_str(), env_option[kLogEventEnableEnvName].c_str(), 1);
   setenv(kLogHostFileNumEnvName.c_str(), env_option[kLogHostFileNumEnvName].c_str(), 1);
-  setenv(kLogProcessLogPathEnvName.c_str(), env_option[kLogProcessLogPathEnvName].c_str(), 1);
 
   char_t * level_val = std::getenv(kLogLevelEnvName.c_str());
   EXPECT_EQ(atoi(level_val), 1);
@@ -206,8 +202,7 @@ TEST_F(UtDeviceDebugConfig, DeviceDebugConfigUtilsEncodeDecode) {
   EXPECT_EQ(atoi(log_enable), 2);
   char_t * log_host_file_num = std::getenv(kLogHostFileNumEnvName.c_str());
   EXPECT_EQ(atoi(log_host_file_num), 3);
-  char_t * log_path_env = std::getenv(kLogProcessLogPathEnvName.c_str());
-  EXPECT_EQ(atoi(log_path_env), 4);
+
   // set args option
   const auto &args_array = DevMaintenanceCfgUtils::TransArgsOption2Array(args_option);
   // variable args

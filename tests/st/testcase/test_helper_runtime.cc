@@ -5055,12 +5055,11 @@ TEST_F(STEST_helper_runtime, TestRedeployWithMulModelInstance) {
   // init log/dump/profiling cfg
   std::map<std::string, std::string> kLogEnvs =
       {{"ASCEND_GLOBAL_LOG_LEVEL", "1"}, {"ASCEND_GLOBAL_EVENT_ENABLE", "1"},
-       {"ASCEND_HOST_LOG_FILE_NUM", "1"}, {"ASCEND_PROCESS_LOG_PATH", "/"}};
+       {"ASCEND_HOST_LOG_FILE_NUM", "1"}};
 
   setenv("ASCEND_GLOBAL_LOG_LEVEL", kLogEnvs["ASCEND_GLOBAL_LOG_LEVEL"].c_str(), 1);
   setenv("ASCEND_GLOBAL_EVENT_ENABLE", kLogEnvs["ASCEND_GLOBAL_EVENT_ENABLE"].c_str(), 1);
   setenv("ASCEND_HOST_LOG_FILE_NUM", kLogEnvs["ASCEND_HOST_LOG_FILE_NUM"].c_str(), 1);
-  setenv("ASCEND_PROCESS_LOG_PATH", kLogEnvs["ASCEND_PROCESS_LOG_PATH"].c_str(), 1);
   DumpProperties dump_properties;
   dump_properties.enable_dump_ = kEnableFlag;
   DumpManager::GetInstance().AddDumpProperties(0, dump_properties);
@@ -5151,12 +5150,11 @@ TEST_F(STEST_helper_runtime, TestDeployHeterogeneousModelMaintenanceCfg) {
   // init log/dump/profiling cfg
   std::map<std::string, std::string> kLogEnvs =
       {{"ASCEND_GLOBAL_LOG_LEVEL", "1"}, {"ASCEND_GLOBAL_EVENT_ENABLE", "1"},
-       {"ASCEND_HOST_LOG_FILE_NUM", "1"}, {"ASCEND_PROCESS_LOG_PATH", "/"}};
+       {"ASCEND_HOST_LOG_FILE_NUM", "1"}};
 
   setenv("ASCEND_GLOBAL_LOG_LEVEL", kLogEnvs["ASCEND_GLOBAL_LOG_LEVEL"].c_str(), 1);
   setenv("ASCEND_GLOBAL_EVENT_ENABLE", kLogEnvs["ASCEND_GLOBAL_EVENT_ENABLE"].c_str(), 1);
   setenv("ASCEND_HOST_LOG_FILE_NUM", kLogEnvs["ASCEND_HOST_LOG_FILE_NUM"].c_str(), 1);
-  setenv("ASCEND_PROCESS_LOG_PATH", kLogEnvs["ASCEND_PROCESS_LOG_PATH"].c_str(), 1);
   DumpProperties dump_properties;
   dump_properties.enable_dump_ = kEnableFlag;
   DumpManager::GetInstance().AddDumpProperties(0, dump_properties);
