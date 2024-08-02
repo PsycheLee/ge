@@ -136,4 +136,13 @@ TEST_F(STEST_refresh_int64_to_int32_fusion_pass, success_case1) {
   PlatformUtils::Instance().soc_version_ = old_version;
   PlatformUtils::Instance().soc_version_ = old_version;
 }
+
+TEST_F(STEST_refresh_int64_to_int32_fusion_pass, refresh_int64_to_int32_coverage) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  InitGraph(graph);
+  PlatformUtils::Instance().soc_version_ = "Ascend310P";
+  RefreshInt64ToInt32FusionPass pass;
+  vector<GraphPass*> passes = {&pass};
+  Status status = PassManager::Run(*graph, passes);
+}
 }  // namespace fe

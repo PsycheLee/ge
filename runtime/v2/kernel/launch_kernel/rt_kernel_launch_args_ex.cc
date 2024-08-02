@@ -82,17 +82,20 @@ void DebugForIoArgsInfo(const IoArgsInfo &io_args_info) {
     return;
   }
   std::stringstream ss;
-  ss << "\nPrint io args info, total num[" << io_args_info.GetIoArgNum() << "]:";
+  ss << "Print io args info, total num[" << io_args_info.GetIoArgNum() << "].";
+  GELOGD("%s", ss.str().c_str());
+  ss.str("");
   for (size_t idx = 0U; idx < io_args_info.GetIoArgNum(); ++idx) {
     auto io_arg = io_args_info.GetIoArgByIndex(idx);
     if (io_arg) {
-      ss << "\nIo args info[" << idx << "]: arg offset[" << io_arg->arg_offset << "], start index["
+      ss << "Io args info[" << idx << "]: arg offset[" << io_arg->arg_offset << "], start index["
          << io_arg->start_index << "], arg num[" << io_arg->arg_num << "], is input[" << io_arg->is_input
          << "], is need merged copy[" << io_arg->is_need_merged_copy << "], folded_first[." << io_arg->folded_first
          << "]";
+      GELOGD("%s", ss.str().c_str());
+      ss.str("");
     }
   }
-  GELOGD("%s", ss.str().c_str());
 }
 }  // namespace
 bool RtKernelLaunchArgsEx::ComputeNodeDesc::ArgsCountValid() const {
@@ -246,11 +249,8 @@ ge::graphStatus RtKernelLaunchArgsEx::UpdateMergedCopyInfo() {
   auto cur_host_input_data_offset = static_cast<int16_t>(GetArgsOffset(RtKernelLaunchArgsEx::ArgsType::kHostInputData));
   int16_t relative_offset = 0;
   GE_ASSERT_TRUE(!ge::AddOverflow(cur_host_input_data_offset, (0 - pre_host_input_data_offset), relative_offset));
-  GELOGD(
-      "\nBefore tiling data update, host input offset:%d.\n"
-      "After tiling data update, host input offset:%d.\n"
-      "Host input offset shift:%d.",
-      pre_host_input_data_offset, cur_host_input_data_offset, relative_offset);
+  GELOGD("Host input offset from [%d] to [%d] with shift [%d].", pre_host_input_data_offset, cur_host_input_data_offset,
+         relative_offset);
   GE_ASSERT_SUCCESS(UpdateIoArgsInfo(*this, relative_offset));
   GE_ASSERT_SUCCESS(UpdateHostInputInfo(*this, relative_offset));
   GELOGD("after update, tiling data offset %zu , tiling data size %zu, host input data offset %zu",
