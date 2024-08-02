@@ -30,7 +30,6 @@ void ErrorTracking::AddTaskOpdescInfo(const OpDescPtr &op, const TaskKey &key,
     GELOGD("Add task opdesc info, opname %s, task_id=%u, stream_id=%u, thread_id %u, context_id %u.",
       (op != nullptr) ? op->GetName().c_str() : "null",
       key.GetTaskId(), key.GetStreamId(), key.GetThreadId(), key.GetContextId());
-    const std::lock_guard<std::mutex> lk(mutex_);
     if (map.size() >= max_count) {
       map.erase(map.begin());
     }
@@ -59,15 +58,18 @@ void ErrorTracking::GetTaskOpdescInfo(OpDescPtr &op, const TaskKey &key, std::ma
 void ErrorTracking::SaveGraphTaskOpdescInfo(const OpDescPtr &op, const uint32_t task_id, const uint32_t stream_id,
   const uint32_t model) {
     TaskKey key(task_id, stream_id);
+    const std::lock_guard<std::mutex> lk(mutex_);
     AddTaskOpdescInfo(op, key, graph_task_to_opdesc_[model], kMaxGraphOpDescInfoNum);
 }
 
 void ErrorTracking::SaveGraphTaskOpdescInfo(const OpDescPtr &op, const TaskKey &key, const uint32_t model) {
+    const std::lock_guard<std::mutex> lk(mutex_);
     AddTaskOpdescInfo(op, key, graph_task_to_opdesc_[model], kMaxGraphOpDescInfoNum);
 }
 
 void ErrorTracking::SaveSingleOpTaskOpdescInfo(const OpDescPtr &op, const uint32_t task_id, const uint32_t stream_id) {
     TaskKey key(task_id, stream_id);
+    const std::lock_guard<std::mutex> lk(mutex_);
     AddTaskOpdescInfo(op, key, single_op_task_to_opdesc_, single_op_max_count_);
 }
 

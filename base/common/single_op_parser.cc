@@ -17,14 +17,12 @@
 
 #include "framework/common/debug/ge_log.h"
 #include "common/plugin/ge_util.h"
-#include "common/checker.h"
 #include "framework/common/util.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/type_utils_inner.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/operator_factory_impl.h"
-#include "graph/ir_definitions_recover.h"
 
 using Json = nlohmann::json;
 
@@ -231,62 +229,6 @@ void SetAttrValue(const Json &j, SingleOpAttr &attr) {
     return;
   }
   (void)attr.value.SetValue<T>(j.at(kKeyValue).get<T>());
-}
-
-Status VerifyOpDynamicIOInstanceByIr(const OpDescPtr &current_op_desc) {
-  // check dynamic input ins
-  GE_ASSERT_GRAPH_SUCCESS(RecoverOpDescIrDefinition(current_op_desc));
-  auto in_ir_index_to_instance_index_pair_map
-      = ge::OpDescUtils::GetInputIrIndexes2InstanceIndexesPairMap(current_op_desc);
-  auto iter = in_ir_index_to_instance_index_pair_map.cbegin();
-  while(iter != in_ir_index_to_instance_index_pair_map.cend()) {
-    // no ins of ir input
-    if (iter->second.second == 0U) {
-      auto ir_index = iter->first;
-      GE_ASSERT_TRUE(ir_index < current_op_desc->GetIrInputsSize());
-      const auto &ir_inputs = current_op_desc->GetIrInputs();
-      auto ir_input_name = ir_inputs.at(ir_index).first;
-      auto ir_input_type = ir_inputs.at(ir_index).second;
-      if (ir_input_type == kIrInputDynamic) {
-        const std::string ir_input_name_string = "DynamicInput:" + ir_input_name;
-        const std::string reason = ir_input_name_string + " has no instance input. Please check config json file";
-        ErrorManager::GetInstance().ATCReportErrMessage(
-            "E14001", {"value", "opname", "optype", "reason"},
-            {ir_input_name_string, current_op_desc->GetNamePtr(), current_op_desc->GetTypePtr(), reason});
-        GELOGE(PARAM_INVALID,
-               "Invalid ir input[%s] of op %s. %s.",
-               ir_input_name_string.c_str(), current_op_desc->GetNamePtr(), reason.c_str());
-        return PARAM_INVALID;
-      }
-    }
-    ++iter;
-  }
-  auto out_ir_index_to_instance_index_pair_map
-      = ge::OpDescUtils::GetOutputIrIndexes2InstanceIndexesPairMap(current_op_desc);
-  iter = out_ir_index_to_instance_index_pair_map.cbegin();
-  while(iter != out_ir_index_to_instance_index_pair_map.cend()) {
-    // no ins of ir output
-    if (iter->second.second == 0U) {
-      auto ir_index = iter->first;
-      const auto &ir_outputs = current_op_desc->GetIrOutputs();
-      GE_ASSERT_TRUE(ir_index < ir_outputs.size());
-      auto ir_output_name = ir_outputs.at(ir_index).first;
-      auto ir_output_type = ir_outputs.at(ir_index).second;
-      if (ir_output_type == kIrOutputDynamic) {
-        const std::string ir_output_name_string = "DynamicOutput:" + ir_output_name;
-        const std::string reason = ir_output_name_string + " has no instance output. Please check config json file";
-        ErrorManager::GetInstance().ATCReportErrMessage(
-            "E14001", {"value", "opname", "optype", "reason"},
-            {ir_output_name_string, current_op_desc->GetNamePtr(), current_op_desc->GetTypePtr(), reason});
-        GELOGE(PARAM_INVALID,
-               "Invalid ir output[%s] of op %s. %s.",
-               ir_output_name_string.c_str(), current_op_desc->GetNamePtr(), reason.c_str());
-        return PARAM_INVALID;
-      }
-    }
-    ++iter;
-  }
-  return SUCCESS;
 }
 }  // namespace
 
@@ -540,9 +482,9 @@ bool SingleOpParser::Validate(const SingleOpDesc &op_desc) {
   return true;
 }
 
-std::shared_ptr<OpDesc> SingleOpParser::CreateOpDesc(const std::string &name, const std::string &op_type) {
+std::unique_ptr<OpDesc> SingleOpParser::CreateOpDesc(const std::string &name, const std::string &op_type) {
   const auto &ret = name.empty() ? op_type : name;
-  return MakeShared<OpDesc>(ret, op_type);
+  return MakeUnique<OpDesc>(ret, op_type);
 }
 
 Status SingleOpParser::UpdateDynamicTensorName(std::vector<SingleOpTensorDesc> &desc) {
@@ -624,47 +566,46 @@ Status SingleOpParser::ConvertToBuildParam(int32_t index,
     (void)op_desc->SetAttr(attr.name, attr.value);
   }
 
-  if (VerifyOpInputOutputSizeByIr(op_desc) != SUCCESS) {
+  if (VerifyOpInputOutputSizeByIr(*op_desc) != SUCCESS) {
     GELOGE(PARAM_INVALID, "[Verify][OpInputOutputSize] fail for input op [%s] invalid.", op_desc->GetType().c_str());
     return PARAM_INVALID;
   }
 
   build_param.file_name = GenerateFileName(single_op_desc, index);
-  build_param.op_desc = op_desc;
+  build_param.op_desc.reset(op_desc.release());
   return SUCCESS;
 }
 
-Status SingleOpParser::VerifyOpInputOutputSizeByIr(const OpDescPtr &current_op_desc) {
+Status SingleOpParser::VerifyOpInputOutputSizeByIr(const OpDesc &current_op_desc) {
   const ge::Operator operator_ir = ge::OperatorFactory::CreateOperator("tmp_operator",
-                                                                       current_op_desc->GetType().c_str());
+                                                                       current_op_desc.GetType().c_str());
   if (!operator_ir.IsEmpty()) {
     const auto opdesc_ir = ge::OpDescUtils::GetOpDescFromOperator(operator_ir);
     GE_CHECK_NOTNULL(opdesc_ir);
-    const size_t current_opdesc_inputs_num = current_op_desc->GetInputsSize();
+    const size_t current_opdesc_inputs_num = current_op_desc.GetInputsSize();
     const size_t ir_opdesc_inputs_num = opdesc_ir->GetInputsSize();
     if (current_opdesc_inputs_num < ir_opdesc_inputs_num) {
       const std::string reason = "is smaller than the ir needed input size " + std::to_string(ir_opdesc_inputs_num);
       ErrorManager::GetInstance().ATCReportErrMessage("E19014", {"opname", "value", "reason"},
-          {current_op_desc->GetName(), "input size " + std::to_string(current_opdesc_inputs_num), reason});
+          {current_op_desc.GetName(), "input size " + std::to_string(current_opdesc_inputs_num), reason});
       GELOGE(PARAM_INVALID,
           "[Verify][OpInputOutputSize]This op:%s input size %zu is smaller than the ir needed input size %zu",
-          current_op_desc->GetName().c_str(), current_opdesc_inputs_num, ir_opdesc_inputs_num);
+          current_op_desc.GetName().c_str(), current_opdesc_inputs_num, ir_opdesc_inputs_num);
       return PARAM_INVALID;
     }
-    const size_t current_opdesc_outputs_num = current_op_desc->GetOutputsSize();
+    const size_t current_opdesc_outputs_num = current_op_desc.GetOutputsSize();
     const size_t ir_opdesc_outputs_num = opdesc_ir->GetOutputsSize();
     if (current_opdesc_outputs_num < ir_opdesc_outputs_num) {
       const std::string reason = "is smaller than the ir needed output size " + std::to_string(ir_opdesc_outputs_num);
       ErrorManager::GetInstance().ATCReportErrMessage("E19014", {"opname", "value", "reason"},
-          {current_op_desc->GetName(), "output size " + std::to_string(current_opdesc_outputs_num), reason});
+          {current_op_desc.GetName(), "output size " + std::to_string(current_opdesc_outputs_num), reason});
       GELOGE(PARAM_INVALID,
           "[Verify][OpInputOutputSize]This op:%s output size %zu is smaller than the ir needed output size %zu",
-          current_op_desc->GetName().c_str(), current_opdesc_outputs_num, ir_opdesc_outputs_num);
+          current_op_desc.GetName().c_str(), current_opdesc_outputs_num, ir_opdesc_outputs_num);
       return PARAM_INVALID;
     }
   }
-
-  return VerifyOpDynamicIOInstanceByIr(current_op_desc);
+  return SUCCESS;
 }
 
 Status SingleOpParser::SetShapeRange(const std::string &op_name,

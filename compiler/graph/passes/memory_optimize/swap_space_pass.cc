@@ -236,7 +236,7 @@ Status SwapSpacePass::CheckNodeCouldSwap(const NodePtr &node) {
 }
 
 Status SwapSpacePass::SwapOutProcess(const std::pair<NodePtr, SwapInfo> &swapping_candidate,
-                                     std::vector<NodePtr> &d2h_mem_cpy_nodes) {
+                                     std::vector<NodePtr> &d2h_mem_cpy_nodes) const {
   const auto &node = swapping_candidate.first;
   const auto &swap_info = swapping_candidate.second;
   for (auto &out_anchor : node->GetAllOutDataAnchors()) {

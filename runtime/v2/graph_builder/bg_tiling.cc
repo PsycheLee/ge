@@ -309,11 +309,12 @@ std::vector<ValueHolderPtr> BuildCompatibleTilingInputs(const ge::NodePtr &node,
 void AddTilingFunc(std::vector<ValueHolderPtr> &inputs, const std::string &type_str,
                    ge::OppImplVersion opp_impl_version, LoweringGlobalData &global_data) {
   auto builder = [&type_str, &opp_impl_version, &global_data]() -> std::vector<bg::ValueHolderPtr> {
-    return bg::FrameSelector::OnInitRoot([&]() -> std::vector<bg::ValueHolderPtr> {
-      auto node_type = ValueHolder::CreateConst(type_str.c_str(), type_str.size() + 1, true);
-      auto space_registry = bg::HolderOnInit(bg::GetSpaceRegistry(global_data, opp_impl_version));
-      return {ValueHolder::CreateSingleDataOutput("FindTilingFunc", {node_type, space_registry})};
-    });
+    return bg::FrameSelector::OnInitRoot(
+        [&type_str, &opp_impl_version, &global_data]() -> std::vector<bg::ValueHolderPtr> {
+          auto node_type = ValueHolder::CreateConst(type_str.c_str(), type_str.size() + 1, true);
+          auto space_registry = bg::HolderOnInit(bg::GetSpaceRegistry(global_data, opp_impl_version));
+          return {ValueHolder::CreateSingleDataOutput("FindTilingFunc", {node_type, space_registry})};
+        });
   };
   auto tiling_func = global_data.GetOrCreateUniqueValueHolder(type_str + "_FindTilingFunc_", builder)[0];
   inputs.emplace_back(tiling_func);

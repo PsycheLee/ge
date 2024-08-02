@@ -135,8 +135,8 @@ class KvCacheManager(object):
         check_isinstance("cache_desc", cache_desc, CacheDesc)
         check_isinstance("cache_keys", cache_keys, [list, tuple], CacheKey)
         log.info('[allocate_cache] start, cache_desc = %s, cache_keys = %s', cache_desc, cache_keys)
-        if self._role == LLMRole.DECODER:
-            raise_if_false(len(cache_keys) == 0, 'cache_keys is not supported by DECODER')
+        if self._role != LLMRole.PROMPT:
+            raise_if_false(len(cache_keys) == 0, 'cache_keys is not supported by {0}', self._role.name)
         wrapped_cache_keys = [cache_key.wrapped_cache_key for cache_key in cache_keys]
         ret, wrapped_kv_cache = self._llm_engine.allocate_cache(cache_desc.wrapped_cache_desc, wrapped_cache_keys)
         handle_llm_status(ret, '[allocate_cache]', cache_desc)

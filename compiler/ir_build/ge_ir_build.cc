@@ -1406,7 +1406,7 @@ graphStatus aclgrphBundleBuildModel(const std::vector<ge::GraphWithOptions> &gra
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGD("Enter aclgrphBundleBuildModel process!");
   if (graph_with_options.size() <= 1U) {
-    GELOGE(GRAPH_PARAM_INVALID, "graph_with_options size can not be smaller than 1");
+    GELOGE(GRAPH_PARAM_INVALID, "graph_with_options size should be larger than 1");
     return GRAPH_PARAM_INVALID;
   }
   std::vector<std::shared_ptr<Impl>> builders;

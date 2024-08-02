@@ -77,10 +77,10 @@ class SingleOpParser {
  private:
   static Status ReadJsonFile(const std::string &file, nlohmann::json &json_obj);
   static bool Validate(const SingleOpDesc &op_desc);
-  static std::shared_ptr<OpDesc> CreateOpDesc(const std::string &name, const std::string &op_type);
+  static std::unique_ptr<OpDesc> CreateOpDesc(const std::string &name, const std::string &op_type);
   static Status ConvertToBuildParam(int32_t index, const SingleOpDesc &single_op_desc, SingleOpBuildParam &build_param);
   static Status UpdateDynamicTensorName(std::vector<SingleOpTensorDesc> &desc);
-  static Status VerifyOpInputOutputSizeByIr(const OpDescPtr &current_op_desc);
+  static Status VerifyOpInputOutputSizeByIr(const OpDesc &current_op_desc);
   static Status SetShapeRange(const std::string &op_name,
                               const SingleOpTensorDesc &tensor_desc,
                               GeTensorDesc &ge_tensor_desc);
