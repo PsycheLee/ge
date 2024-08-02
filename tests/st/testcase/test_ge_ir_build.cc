@@ -88,10 +88,12 @@ TEST_F(GeIrBuildTest, TestWeightRefreshableGraphs) {
   std::vector<GraphWithOptions> graph_and_options;
   std::map<AscendString, AscendString> options;
   options.insert({AscendString("input_format"), AscendString("ND")});
+  ModelBufferData model;
+  ret = aclgrphBundleBuildModel(graph_and_options, model);
+  EXPECT_EQ(ret, GRAPH_PARAM_INVALID);
   graph_and_options.emplace_back(GraphWithOptions{weight_refreshable_graphs.infer_graph, options});
   graph_and_options.emplace_back(GraphWithOptions{weight_refreshable_graphs.var_init_graph, options});
   graph_and_options.emplace_back(GraphWithOptions{weight_refreshable_graphs.var_update_graph, options});
-  ModelBufferData model;
   ret = aclgrphBundleBuildModel(graph_and_options, model);
   EXPECT_EQ(ret, GRAPH_SUCCESS);
   infer_compute_graph = ge::GraphUtilsEx::GetComputeGraph(weight_refreshable_graphs.infer_graph);

@@ -87,7 +87,7 @@ class CondPass : public BaseNodePass {
   /// @param [in] dst
   /// @return NodePtr
   OpDescPtr AddCastOpDesc(const std::string &name, const GeTensorDesc &tensor,
-                          DataType src, DataType dst);
+                          DataType src, DataType dst) const;
 };
 }  // namespace ge
 #endif  // GE_GRAPH_PASSES_COND_PASS_H

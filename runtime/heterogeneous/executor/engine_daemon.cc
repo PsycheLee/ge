@@ -343,9 +343,7 @@ void EngineDaemon::GetGlobalEnvOptions(std::map<std::string, std::string> &env_o
   const std::string kLogLevelEnvName = "ASCEND_GLOBAL_LOG_LEVEL";
   const std::string kLogEventEnableEnvName = "ASCEND_GLOBAL_EVENT_ENABLE";
   const std::string kLogHostFileNumEnvName = "ASCEND_HOST_LOG_FILE_NUM";
-  const std::string kLogProcessLogPathEnvName = "ASCEND_PROCESS_LOG_PATH";
-  const std::vector<std::string> kLogEnvNames = {kLogLevelEnvName, kLogEventEnableEnvName, kLogHostFileNumEnvName,
-                                                 kLogProcessLogPathEnvName};
+  const std::vector<std::string> kLogEnvNames = {kLogLevelEnvName, kLogEventEnableEnvName, kLogHostFileNumEnvName};
   for (const auto &log_name : kLogEnvNames) {
     constexpr size_t kMaxClusterEnvStrLen = 1024UL;
     char_t env_value[kMaxClusterEnvStrLen] = {};

@@ -27,7 +27,7 @@ class SwapSpacePass : public GraphPass {
   };
   Status GetAllSwapCandidates(const ComputeGraphPtr &graph, std::map<NodePtr, SwapInfo> &swapping_candidates) const;
   Status SwapOutProcess(const std::pair<NodePtr, SwapInfo> &swapping_candidate,
-                        std::vector<NodePtr> &d2h_mem_cpy_nodes);
+                        std::vector<NodePtr> &d2h_mem_cpy_nodes) const;
   Status SwapInProcess(const ComputeGraphPtr &graph, const NodePtr &node);
   Status InsertSpaceCopyNodes(const ComputeGraphPtr &graph, const std::map<NodePtr, SwapInfo> &swapping_candidates);
   static Status PrepareForMemAssign(const NodePtr &mem_copy_node, const rtMemcpyKind_t rt_memcpy_kind);

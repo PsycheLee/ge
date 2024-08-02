@@ -692,9 +692,7 @@ TEST_F(DeployContextTest, DownloadDevMaintenanceCfg) {
   const std::string kLogLevelEnvName = "ASCEND_GLOBAL_LOG_LEVEL";
   const std::string kLogEventEnableEnvName = "ASCEND_GLOBAL_EVENT_ENABLE";
   const std::string kLogHostFileNumEnvName = "ASCEND_HOST_LOG_FILE_NUM";
-  const std::string kLogProcessLogPathEnvName = "ASCEND_PROCESS_LOG_PATH";
-  const std::vector<std::string> kLogEnvNames = {kLogLevelEnvName, kLogEventEnableEnvName, kLogHostFileNumEnvName,
-                                                 kLogProcessLogPathEnvName};
+  const std::vector<std::string> kLogEnvNames = {kLogLevelEnvName, kLogEventEnableEnvName, kLogHostFileNumEnvName};
   for (size_t id = 0; id < kLogEnvNames.size(); id++) {
     std::string env_set = kLogEnvNames[id] + "=" + std::to_string(env_val);
     (void) strncpy(env[id], env_set.c_str(), env_set.size());
