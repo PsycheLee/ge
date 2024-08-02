@@ -197,6 +197,7 @@ Status IncrementalModelParser::OnSubmodelParsed(bool &has_next) {
     GE_CHK_STATUS_RET(ResetParseState(), "Failed to reset parse state");
     has_next = true;
   } else {
+    GE_ASSERT_SUCCESS(root_model_->ModifyOwnerGraphForSubModels());
     has_next = false;
   }
   return SUCCESS;

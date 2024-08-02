@@ -203,6 +203,37 @@ TEST_F(UtestGeRootModel, IsNeedMallocFixedFeatureMemByType_ReturnFalseByDefault)
   EXPECT_FALSE(ge_root_model.IsNeedMallocFixedFeatureMemByType(RT_MEMORY_HBM));
 }
 
+TEST_F(UtestGeRootModel, ModifySubgraphPtr) {
+  auto root_graph = std::make_shared<ComputeGraph>("root-graph");
+  for (int i = 0; i < 4; ++i) {
+    auto sub = std::make_shared<ComputeGraph>("sub_" + std::to_string(i));
+    root_graph->AddSubGraph(sub);
+  }
+  auto root_model = std::make_shared<GeRootModel>();
+  auto ge_model = std::make_shared<GeModel>();
+  ge_model->SetGraph(root_graph);
+  ge_model->SetName(root_graph->GetName());
+  root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
+
+  EXPECT_EQ(root_model->Initialize(root_graph), SUCCESS);
+
+  for (int i = 0; i < 4; ++i) {
+    auto sub_model = std::make_shared<GeModel>();
+    auto sub = std::make_shared<ComputeGraph>("sub_" + std::to_string(i));
+    sub_model->SetGraph(sub);
+    sub_model->SetName(sub->GetName());
+    root_model->SetSubgraphInstanceNameToModel(sub->GetName(), sub_model);
+  }
+  EXPECT_EQ(root_model->ModifyOwnerGraphForSubModels(), SUCCESS);
+
+  for (const auto &iter : root_model->GetSubgraphInstanceNameToModel()) {
+    auto sub_graph = root_graph->GetSubgraph(iter.first);
+    if (sub_graph != nullptr) {
+      EXPECT_EQ(sub_graph.get(), iter.second->GetGraph().get());
+    }
+  }
+}
+
 TEST_F(UtestGeRootModel, IsNeedMallocFixedFeatureMemByType_ReturnFalse_IfUnknow) {
   GeRootModel ge_root_model;
   auto root_graph = std::make_shared<ComputeGraph>("root-graph");

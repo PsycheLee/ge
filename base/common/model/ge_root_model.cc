@@ -43,6 +43,19 @@ Status GeRootModel::Initialize(const ComputeGraphPtr &root_graph) {
   GE_ASSERT_SUCCESS(host_resource_center_->TakeOverHostResources(root_graph));
   return SUCCESS;
 }
+
+Status GeRootModel::ModifyOwnerGraphForSubModels() {
+  const auto &root_graph = GetRootGraph();
+  GE_ASSERT_NOTNULL(root_graph);
+  for (auto &iter : subgraph_instance_name_to_model_) {
+    auto sub_graph = root_graph->GetSubgraph(iter.first);
+    if (sub_graph != nullptr) {
+      iter.second->SetGraph(sub_graph);
+    }
+  }
+  return SUCCESS;
+}
+
 void GeRootModel::SetSubgraphInstanceNameToModel(const std::string &instance_name, const GeModelPtr &ge_model) {
   (void)subgraph_instance_name_to_model_.insert(std::pair<std::string, GeModelPtr>(instance_name, ge_model));
 }
