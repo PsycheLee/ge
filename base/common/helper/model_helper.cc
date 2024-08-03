@@ -1010,6 +1010,9 @@ Status ModelHelper::LoadRootModel(const ge::ModelData &model_data) {
     return ACL_ERROR_GE_EXEC_LOAD_MODEL_REPEATED;
   }
   GE_CHK_STATUS_RET(GetModelFileHead(model_data, file_header_), "[Get][ModelFileHead] failed.");
+  // check file header
+  GE_ASSERT_TRUE(file_header_->modeltype < static_cast<uint8_t>(MODEL_TYPE_BUNDLE_MODEL),
+                 "Model type [%u] is invalid, please check the model.", file_header_->modeltype);
   // model verison 1.0 file header does not have model_num member
   is_unknown_shape_model_ = ModelParserBase::IsDynamicModel(*file_header_);
   GELOGD("Cur om model is ge root model or no %d, model version %u, model num: %u.",
@@ -1118,6 +1121,7 @@ Status ModelHelper::GenerateGeRootModel(const OmFileLoadHelper &om_load_helper, 
   for (size_t mode_index = 0U;  mode_index < file_header_->model_num; ++mode_index) {
     GeModelPtr cur_model;
     GE_CHK_STATUS_RET_NOLOG(GenerateGeModel(om_load_helper, cur_model, first_ge_model, mode_index, mode_index == 0U));
+    GE_ASSERT_NOTNULL(cur_model->GetGraph());
     if (mode_index == 0U) {
       GE_ASSERT_SUCCESS(root_model_->Initialize(cur_model->GetGraph()));
       root_model_->SetModelName(cur_model->GetName());
@@ -1134,7 +1138,7 @@ Status ModelHelper::GenerateGeRootModel(const OmFileLoadHelper &om_load_helper, 
     cur_model->SetOmName(model_data.om_name);
     root_model_->SetSubgraphInstanceNameToModel(cur_model->GetGraph()->GetName(), cur_model);
   }
-
+  GE_ASSERT_SUCCESS(root_model_->ModifyOwnerGraphForSubModels());
   return SUCCESS;
 }
 

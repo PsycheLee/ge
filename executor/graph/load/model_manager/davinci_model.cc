@@ -3894,7 +3894,7 @@ Status DavinciModel::CopyOutputForNoZeroCopy(const std::vector<GeTensor> &output
     const void *const src_addr = ValueToPtr(allocation_ids_to_active_base_addr_[id] + offset);
     const auto kind = (buffer_placement == kPlaceHostData) ? RT_MEMCPY_DEVICE_TO_HOST : RT_MEMCPY_DEVICE_TO_DEVICE;
     if (logLevel_ <= DLOG_INFO) {
-      GELOGI("[ForceCopy%s] model_id:%u, output_index:%zu, id:%zu, offset:0x%lx, base:0x%lx, dst_addr:%p, dst_size:%lu, "
+      GELOGI("[ForceCopy%s] model_id:%u, output_index:%u, id:%zu, offset:0x%lx, base:0x%lx, dst_addr:%p, dst_size:%lu, "
              "src_addr:%p, src_size:%lu, async_mode:%d, kind:%d", ((src_addr == data) ? " skip" : ""),
              model_id_, output_idx, id, offset, allocation_ids_to_active_base_addr_[id], data, buffer_length,
              src_addr, data_size, static_cast<int32_t>(is_async_mode_), static_cast<int32_t>(kind));
@@ -5598,7 +5598,7 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(const std::vector<uint32
     uint32_t pls = !isBlobsEmpty ? blobs[io_idx].placement :
          static_cast<uint32_t>(tensors[io_idx].GetPlacement() == gert::kOnHost ?
          Placement::kPlacementHost : Placement::kPlacementDevice);
-        
+
     void *data = !isBlobsEmpty ? ValueToPtr(PtrToValue(blobs.at(static_cast<size_t>(io_idx)).data)) :
         ValueToPtr(PtrToValue(tensors[io_idx].GetAddr()));
 
@@ -6938,7 +6938,7 @@ Status DavinciModel::GetCurDynamicDims(const std::vector<std::vector<int64_t>> &
   if (logLevel_ <= DLOG_DEBUG) {
     GELOGD("Cur dynamic dims is %s.", ToString(cur_dynamic_dims).c_str());
   }
-  
+
   for (const auto &dynamic_dim : run_context_.dynamic_shape_dims) {
     if (dynamic_dim == cur_dynamic_dims) {
       return SUCCESS;

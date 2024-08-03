@@ -149,13 +149,15 @@ static graphStatus SerializeTilingDataToIds(const std::stringstream &tiling_stre
   head += sizeof(uint32_t);
   remaining_size -= sizeof(uint32_t);
 
-  (void)tiling_stream.rdbuf()->pubseekoff(0U, std::ios_base::beg);  // rewind
-  const auto rd_len =
-      tiling_stream.rdbuf()->sgetn(PtrToPtr<uint8_t, char>(head), static_cast<int64_t>(tiling_data_len));
-  GE_ASSERT_TRUE(static_cast<size_t>(rd_len) == tiling_data_len,
-                 "Copy tiling data failed, tiling data size: %zu, copied len: %ld.", tiling_data_len, rd_len);
-  head += tiling_data_len;
-  remaining_size -= tiling_data_len;
+  if (tiling_data_len > 0U) {
+    (void)tiling_stream.rdbuf()->pubseekoff(0U, std::ios_base::beg);  // rewind
+    const auto rd_len =
+        tiling_stream.rdbuf()->sgetn(PtrToPtr<uint8_t, char>(head), static_cast<int64_t>(tiling_data_len));
+    GE_ASSERT_TRUE(static_cast<size_t>(rd_len) == tiling_data_len,
+                   "Copy tiling data failed, tiling data size: %zu, copied len: %ld.", tiling_data_len, rd_len);
+    head += tiling_data_len;
+    remaining_size -= tiling_data_len;
+  }
 
   // serialize tiling ids
   const uint32_t len_ids = static_cast<uint32_t>(tiling_ids.size() * sizeof(int64_t));
@@ -196,23 +198,21 @@ graphStatus HostResourceSerializer::SerializeTilingData(HostResourceCenter &host
   TilingHeader *tiling_head = PtrToPtr<uint8_t, TilingHeader>(head);
   tiling_head->version = kTilingSerializeVersion;
   tiling_head->magic = kTilingDataMagic;
-  tiling_head->data_len = remaining_size - head_len;
   head += head_len;
   remaining_size -= head_len;
+  tiling_head->data_len = remaining_size;
   for (const auto &iter : resource_to_keys) {
     const optiling::utils::OpRunInfo *const op_run_info = PtrToPtr<void, optiling::utils::OpRunInfo>(iter.first);
     GE_ASSERT_NOTNULL(op_run_info);
 
     const std::stringstream &tiling_stream = op_run_info->GetAllTilingData();
     const uint32_t tiling_data_len = static_cast<uint32_t>(tiling_stream.str().size());
-    if (tiling_data_len == 0U) {
-      continue;
-    }
-
     GE_ASSERT_SUCCESS(SerializeTilingStruct(op_run_info, tiling_data_len, head, remaining_size));
     GE_ASSERT_SUCCESS(SerializeTilingDataToIds(tiling_stream, tiling_data_len, iter.second, head, remaining_size));
   }
-  GELOGI("SerializeTilingData successfully, total size:[%zu].", total_size);
+
+  tiling_head->data_len -= remaining_size;
+  GELOGI("SerializeTilingData successfully, total size:[%zu], data_len:[%u].", total_size, tiling_head->data_len);
   return GRAPH_SUCCESS;
 }
 
@@ -227,7 +227,8 @@ static graphStatus InitNewOpRunInfo(std::shared_ptr<optiling::utils::OpRunInfo> 
   op_run_info->SetScheduleMode(run_info_msg->schedule_mode);
   size_t ws_num = run_info_msg->workspace_num;
   const size_t check_size = sizeof(OpRunInfoMsg) + ws_num * sizeof(int64_t);
-  GE_ASSERT_TRUE(check_size <= part_len);
+  GE_ASSERT_TRUE(check_size <= part_len, "Tiling struct length mismatch, need size:[%zu], value_len:[%u]", check_size,
+                 part_len);
   std::vector<int64_t> workspaces(ws_num, 0);
   for (uint32_t i = 0U; i < ws_num; ++i) {
     workspaces[i] = run_info_msg->workspace[i];
@@ -269,9 +270,11 @@ graphStatus HostResourceSerializer::DeSerializeTilingData(HostResourceCenter &ho
         break;
       }
       case TilingSerializeType::kTilingData: {
-        GE_ASSERT_NOTNULL(op_run_info);
-        const char_t *tiling_data = PtrToPtr<uint8_t, char_t>(&head[pos]);
-        op_run_info->AddTilingData(tiling_data, len);
+        if (len > 0U) {
+          GE_ASSERT_NOTNULL(op_run_info);
+          const char_t *tiling_data = PtrToPtr<uint8_t, char_t>(&head[pos]);
+          op_run_info->AddTilingData(tiling_data, len);
+        }
         break;
       }
       case TilingSerializeType::kTilingIds: {
