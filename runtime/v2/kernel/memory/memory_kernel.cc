@@ -376,7 +376,7 @@ ge::graphStatus AllocHbmMem(KernelContext *context) {
     KERNEL_CHECK_NOTNULL(gert_tensor_data);
     auto gert_mem_block = reinterpret_cast<memory::MultiStreamMemBlock *>(gert_allocator->Malloc(tensor_size));
     KERNEL_CHECK((gert_mem_block != nullptr) && (gert_mem_block->GetAddr() != nullptr),
-                 "malloc failed, stream %\" PRId64 \", tensor size=%zu, index=%zu",
+                 "malloc failed, stream %" PRId64 ", tensor size=%zu, index=%zu",
                  stream_id, tensor_size, i);
     *gert_tensor_data = TensorUtils::ToGertTensorData(gert_mem_block, placement, stream_id);
     KERNEL_TRACE(TRACE_STR_ALLOC_MEM ", tensor size %zu, index %zu", stream_id, gert_mem_block,
