@@ -258,4 +258,27 @@ TEST_F(UtestReuseChecker, ReuseCheckFailed) {
 
   EXPECT_NE(hybrid_mem_assigner.GetReuseChecker()->Check(), SUCCESS);
 }
+
+
+//     const
+//      |
+//      a
+//      |                +-----------+
+//  partitioncall0-------| data      |
+//      |                |  |        |
+//      d                |  b        |
+//      |                |  |        |
+//  netoutput            |  c        |
+//                       |  |        |
+//                       |netoutput1 |
+//                       +-----------+
+//
+TEST_F(UtestReuseChecker, ReuseWithOutputNodeWrapper) {
+  auto graph = block_mem_ut::BuildReuseWithOutNodeWrapper();
+  MemoryAssigner memory_assigner(graph);
+  map<uint64_t, size_t> mem_offset;
+  size_t zero_memory_size = 0;
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
+  EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
+}
 } // namespace ge

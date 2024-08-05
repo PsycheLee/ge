@@ -57,6 +57,7 @@ ComputeGraphPtr BuildGraphWithTwoFftsSubGraphsWithPhonyConcat();
 ComputeGraphPtr BuildGraphWithTwoFftsSubGraphs();
 ComputeGraphPtr BuildSubGraphWithDiffStream();
 ComputeGraphPtr BuildDataRefConst();
+ComputeGraphPtr BuildReuseWithOutNodeWrapper();
 ComputeGraphPtr BuildGraphWithDtVariant();
 ComputeGraphPtr BuildGraphWithStreamMerge();
 ComputeGraphPtr BuildGraphWithRefVarSrcVarName();
