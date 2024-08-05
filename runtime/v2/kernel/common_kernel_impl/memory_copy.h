@@ -77,6 +77,7 @@ enum class SinkWeightDataInputs {
   kWeightData,
   kDeviceBaseAddr,
   kStreamId,
+  kStream,
   kNum
 };
 
