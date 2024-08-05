@@ -227,11 +227,102 @@ TEST_F(MixL2KernelTestUT, test_mixl2_dyn_update_args) {
   auto dyn_dev_ptr = static_cast<void*>(&(mem_2[dev_pos]));
   auto src_addr = rt_args->GetArgsPointer<uintptr_t>(RtFFTSKernelLaunchArgs::kArgsHostAddr)[2];
   ASSERT_EQ(src_addr, reinterpret_cast<uintptr_t>(dyn_dev_ptr));
-
+  size_t offset = static_cast<char*>(dyn_dev_ptr) -  mem_2;
+  ASSERT_EQ(offset % sizeof(uint64_t), 0);
   delete[] mem_1;
   delete[] mem_2;
 }
 
+TEST_F(MixL2KernelTestUT, test_mixl2_dyn_update_args_align) {
+  // update args
+  constexpr uint64_t stub_mem_hbm_addr = 0x22;
+  memory::CachingMemAllocator stub_allocator{0, 1};
+  ge::MemBlock mem_block(stub_allocator, reinterpret_cast<void *>(stub_mem_hbm_addr), 3);
+  memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
+  memory::MultiStreamMemBlock ms_block;
+  ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kMain, 0U));
+  auto work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(3);
+  auto work_space_vector = reinterpret_cast<ContinuousVector *>(work_space.get());
+  work_space_vector->SetSize(3);
+  auto work_space_ptr = reinterpret_cast<memory::MultiStreamMemBlock **>(work_space_vector->MutableData());
+  for (size_t i = 0; i < work_space_vector->GetSize(); i++) {
+  work_space_ptr[i] = &ms_block;
+  }
+
+  auto io_addr = ContinuousVector::Create<uintptr_t>(3);
+  uint32_t need_mode_addr = 1;
+  uint32_t io_addr_num = 6;
+  AICoreSinkRet sink_ret;
+  auto device_data = std::vector<int8_t>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+  GertTensorData tensor_data = {(uint8_t *)device_data.data(), 0U, kTensorPlacementEnd, -1};
+
+  auto run_context = BuildKernelRunContext(static_cast<size_t>(MixL2ArgsInKey::kNUM) + 11, static_cast<size_t>(MixL2ArgsOutKey::kNUM));
+  run_context.value_holder[static_cast<size_t>(MixL2ArgsInKey::WORKSPACE)].Set(work_space_vector, nullptr);
+  run_context.value_holder[static_cast<size_t>(MixL2ArgsInKey::NEED_MODE_ADDR)].Set(reinterpret_cast<void *>(need_mode_addr), nullptr);
+  run_context.value_holder[static_cast<size_t>(MixL2ArgsInKey::SINK_RET)].Set(&sink_ret, nullptr);
+  run_context.value_holder[static_cast<size_t>(MixL2ArgsInKey::SHAPE_BUFFER)].Set(&tensor_data, nullptr);
+  run_context.value_holder[static_cast<size_t>(MixL2ArgsInKey::IO_ADDR_NUM)].Set(reinterpret_cast<void *>(io_addr_num), nullptr);
+
+  gert::StorageShape in_shape = {{5,2,3,4}, {5, 1, 1, 1, 1}};
+  run_context.value_holder[static_cast<size_t>(MixL2ArgsInKey::IO_START)].Set(&in_shape, nullptr);
+  run_context.value_holder[static_cast<size_t>(MixL2ArgsInKey::IO_START) + 1].Set(&in_shape, nullptr);
+  run_context.value_holder[static_cast<size_t>(MixL2ArgsInKey::IO_START) + 2].Set(&in_shape, nullptr);
+  run_context.value_holder[static_cast<size_t>(MixL2ArgsInKey::IO_START) + 3].Set(&in_shape, nullptr);
+  run_context.value_holder[static_cast<size_t>(MixL2ArgsInKey::IO_START) + 4].Set(&in_shape, nullptr);
+  run_context.value_holder[static_cast<size_t>(MixL2ArgsInKey::IO_START) + 5].Set(&in_shape, nullptr);
+  auto device_data1 = std::vector<int8_t>{10};
+  GertTensorData tensor_data1 = {(uint8_t *)device_data1.data(), 0U, kTensorPlacementEnd, -1};
+  GertTensorData tensor_data2 = {(uint8_t *)device_data1.data(), 0U, kTensorPlacementEnd, -1};
+  run_context.value_holder[static_cast<size_t>(MixL2ArgsInKey::IO_START) + 6].Set(&tensor_data, nullptr);
+  run_context.value_holder[static_cast<size_t>(MixL2ArgsInKey::IO_START) + 7].Set(&tensor_data1, nullptr);
+  run_context.value_holder[static_cast<size_t>(MixL2ArgsInKey::IO_START) + 8].Set(&tensor_data2, nullptr);
+  run_context.value_holder[static_cast<size_t>(MixL2ArgsInKey::IO_START) + 9].Set(&tensor_data, nullptr);
+  run_context.value_holder[static_cast<size_t>(MixL2ArgsInKey::IO_START) + 10].Set(&tensor_data1, nullptr);
+  run_context.value_holder[static_cast<size_t>(MixL2ArgsInKey::IO_START) + 11].Set(&tensor_data2, nullptr);
+
+  RtFFTSKernelLaunchArgs::ComputeNodeDesc node_desc{};
+  node_desc.max_tiling_data = 64;
+  node_desc.max_tail_tiling_data = 63;
+  node_desc.input_num = 4;
+  node_desc.output_num = 2;
+  node_desc.addr_num = 3;
+  node_desc.workspace_cap = 8;
+  node_desc.thread_num_max = 1;
+  node_desc.dynamic_folded = true;
+  size_t size = 0;
+  auto graph = BuildMixl2NodeGraph();
+  auto tmp_node = graph->FindNode("add1");
+  std::vector<std::vector<int64_t>> dyn_in_vv = {{1}};
+  (void)ge::AttrUtils::SetListListInt(tmp_node->GetOpDesc(), kDynamicInputsIndexes, dyn_in_vv);
+  std::vector<std::vector<int64_t>> dyn_out_vv = {{1}};
+  (void)ge::AttrUtils::SetListListInt(tmp_node->GetOpDesc(), kDynamicOutputsIndexes, dyn_out_vv);
+  auto rt_arg = RtFFTSKernelLaunchArgs::Create(tmp_node, node_desc, size);
+
+  NodeMemPara node_para;
+  node_para.size = size;
+  char *mem_1 = new char[size];
+  char *mem_2 = new char[size];
+  node_para.host_addr = (void*)mem_1;
+  node_para.dev_addr = (void*)mem_2;
+  memcpy_s(node_para.host_addr, node_para.size, rt_arg.get(), node_para.size);
+
+  run_context.value_holder[static_cast<size_t>(MixL2ArgsInKey::IO_START) + 13].Set(&node_para, nullptr);
+  ASSERT_EQ(registry.FindKernelFuncs("FFTSUpdateMixL2Args")->outputs_creator(nullptr, run_context),
+  ge::GRAPH_SUCCESS);
+  ASSERT_EQ(registry.FindKernelFuncs("FFTSUpdateMixL2Args")->run_func(run_context),
+      ge::GRAPH_SUCCESS);
+  EXPECT_FALSE(registry.FindKernelFuncs("FFTSUpdateMixL2Args")->trace_printer(run_context).empty());
+  auto rt_args = reinterpret_cast<RtFFTSKernelLaunchArgs *>(mem_1);
+  size_t dev_pos = rt_args->GetArgsPointer<uint8_t>(RtFFTSKernelLaunchArgs::kDyInputsHostAddr) - reinterpret_cast<uint8_t*>(rt_args);
+  auto dyn_dev_ptr = static_cast<void*>(&(mem_2[dev_pos]));
+  auto src_addr = rt_args->GetArgsPointer<uintptr_t>(RtFFTSKernelLaunchArgs::kArgsHostAddr)[2];
+  ASSERT_EQ(src_addr, reinterpret_cast<uintptr_t>(dyn_dev_ptr));
+  size_t offset = static_cast<char*>(dyn_dev_ptr) -  mem_2;
+  ASSERT_EQ(offset % sizeof(uint64_t), 0);
+
+  delete[] mem_1;
+  delete[] mem_2;
+}
 TEST_F(MixL2KernelTestUT, test_aicore_update_context) {
 
   AICoreSubTaskFlush flush_data{};

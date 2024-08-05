@@ -12625,6 +12625,18 @@
                     "dstInOutputName":"offset_id",
                     "isRef":false
                 }
+            ],
+            "outputAttrMapDesc":[
+                {
+                    "srcFieldName":"feature_id",
+                    "dstFieldName":"feature_id",
+                    "parserExpress":"list"
+                },
+                {
+                    "srcFieldName":"offset_id",
+                    "dstFieldName":"offset_id",
+                    "parserExpress":"list"
+                }
             ]
         },
         {
@@ -12640,7 +12652,19 @@
         },
         {
             "srcOpType": "EmbeddingFeatureMappingInsert",
-            "dstOpType": "EmbeddingFeatureMappingInsert"
+            "dstOpType": "EmbeddingFeatureMappingInsert",
+            "inputAttrMapDesc":[
+                {
+                    "srcFieldName":"feature_id",
+                    "dstFieldName":"feature_id",
+                    "parserExpress":"list"
+                },
+                {
+                    "srcFieldName":"offset_id",
+                    "dstFieldName":"offset_id",
+                    "parserExpress":"list"
+                }
+            ]
         }
     ]
 }

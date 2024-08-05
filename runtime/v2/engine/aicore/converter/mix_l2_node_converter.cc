@@ -425,6 +425,7 @@ bg::ValueHolderPtr CopyKernelTilingdata(const ge::NodePtr &node, MixProcArgs &pr
   size_t size = tiling_data.size();
   inputs.emplace_back(proc_args.args_para);
   inputs.emplace_back(bg::ValueHolder::CreateConst(tiling_data.c_str(), size + 1, true));
+  inputs.emplace_back(bg::ValueHolder::CreateConst(&size, sizeof(size)));
   return bg::ValueHolder::CreateVoid<bg::ValueHolder>("CopyTilingdata", inputs);
 }
 

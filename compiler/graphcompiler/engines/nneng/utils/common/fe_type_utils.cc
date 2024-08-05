@@ -21,6 +21,7 @@
 #include "graph/utils/type_utils.h"
 #include "graph/utils/attr_utils.h"
 #include "common/util/error_manager/error_manager.h"
+#include "graph/utils/op_type_utils.h"
 
 namespace fe {
 std::string GetRealPath(const std::string &path) {
@@ -164,7 +165,7 @@ bool IsMemoryEmpty(const ge::GeTensorDesc &tensor_desc) {
 }
 
 bool IsSubGraphData(const ge::OpDescPtr &op_desc_ptr) {
-  if (op_desc_ptr == nullptr || op_desc_ptr->GetType() != "Data") {
+  if (op_desc_ptr == nullptr || !ge::OpTypeUtils::IsDataNode(op_desc_ptr->GetType())) {
     return false;
   }
   return op_desc_ptr->HasAttr(ge::ATTR_NAME_PARENT_NODE_INDEX);

@@ -15,6 +15,7 @@
 #include "graph/ge_local_context.h"
 #include "graph/utils/type_utils_inner.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
+#include "graph/utils/op_type_utils.h"
 
 namespace {
 constexpr const char* kCannKbOpFormatType = "format_type";
@@ -38,7 +39,7 @@ Status OpCompilerFormatTune::SetTuneFormatReq(ge::ComputeGraph& graph) {
   FE_LOGD("Start to get format solutionspace");
   auto nodes = graph.GetDirectNode();
   for (auto &node : nodes) {
-    if (IsRootGraphData(node->GetType()) || node->GetType() == CONSTANT || node->GetType() == CONSTANTOP ||
+    if (ge::OpTypeUtils::IsDataNode(node->GetType()) || node->GetType() == CONSTANT || node->GetType() == CONSTANTOP ||
         node->GetType() == NETOUTPUT || node->GetType() == OP_TYPE_PLACE_HOLDER) {
       continue;
     }

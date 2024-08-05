@@ -102,7 +102,7 @@ static bool IsConstNode(const ge::NodePtr &node) {
 Status RefreshInt64ToInt32FusionPass::RefreshInt64ToInt32(const ge::ComputeGraph &graph) const {
   FE_LOGD("Begin to refresh data type from int64 to int32.");
   if (!PlatformUtils::Instance().IsLhisiSoc()) {
-    FE_LOGD("SocVersion is not lhisi, graph not change");
+    FE_LOGD("SocVersion is not support, graph not change");
     return SUCCESS;
   }
 
@@ -120,7 +120,7 @@ Status RefreshInt64ToInt32FusionPass::RefreshInt64ToInt32(const ge::ComputeGraph
       return FAILED;
     }
   }
-  FE_LOGD("Refresh int64 data type for lhisi successfully");
+  FE_LOGD("Refresh int64 data type successfully");
   return SUCCESS;
 }
 

@@ -332,7 +332,7 @@ const strategy_id_map STRATEGY_CONSECUTIVE_PRINCIPLE = {
     /* HWCN to NC1HWC0 */
     {CalcStrategyId(ge::FORMAT_HWCN, ge::FORMAT_NC1HWC0, kStrategyIdExtDeft), {UNSQUEEZE_V2_INDEX, TRANSPOSE_INDEX, TRANSDATA_INDEX}},
     /* HWCN to C1HWC0 */
-    {CalcStrategyId(ge::FORMAT_NHWC, ge::FORMAT_C1HWC0, kStrategyIdExtDeft), {UNSQUEEZE_V2_INDEX, TRANSDATA_INDEX}},
+    {CalcStrategyId(ge::FORMAT_HWCN, ge::FORMAT_C1HWC0, kStrategyIdExtDeft), {UNSQUEEZE_V2_INDEX, TRANSDATA_INDEX}},
     /* HWCN to Fractal_Z */
     {CalcStrategyId(ge::FORMAT_HWCN, ge::FORMAT_FRACTAL_Z, kStrategyIdExtDeft), {UNSQUEEZE_V2_INDEX, TRANSDATA_INDEX, RESHAPE_INDEX}},
     /* HWCN to Fractal_Z_WINO */

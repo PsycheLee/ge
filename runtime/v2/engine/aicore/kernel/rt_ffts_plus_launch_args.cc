@@ -73,10 +73,26 @@ ge::graphStatus RtFFTSKernelLaunchArgs::CalcAtomicArgsSize(const RtFFTSKernelLau
   return ge::GRAPH_SUCCESS;
 }
 
+ge::graphStatus SetDynamicArgsSize(RtFFTSKernelLaunchArgs::ArgsDesc &args_desc, bool is_input, size_t desc_size,
+                                   size_t all_size) {
+  desc_size = desc_size * sizeof(DynDesc);
+  desc_size = ge::MemSizeAlign(desc_size, static_cast<uint32_t>(sizeof(uint64_t)));
+  GELOGD("Calc dynamic %s io desc_size:%zu all_size %zu.", is_input ? "input" : "output", desc_size, all_size);
+  if (is_input) {
+    FE_ASSERT_TRUE(args_desc.SetSize(RtFFTSKernelLaunchArgs::kDyInputsDescData, desc_size));
+    FE_ASSERT_TRUE(args_desc.SetSize(RtFFTSKernelLaunchArgs::kDyInputsHostAddr, all_size));
+  } else {
+    FE_ASSERT_TRUE(args_desc.SetSize(RtFFTSKernelLaunchArgs::kDyOutputsDescData, desc_size));
+    FE_ASSERT_TRUE(args_desc.SetSize(RtFFTSKernelLaunchArgs::kDyOutputsHostAddr, all_size));
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
 ge::graphStatus RtFFTSKernelLaunchArgs::CalcDynamicArgsSize(const ge::NodePtr &node,
     RtFFTSKernelLaunchArgs::ArgsDesc &args_desc, std::vector<std::vector<int64_t>> &dyn_io_vv,
     bool is_input, DynDescInfo &dyn_desc_v) {
   auto dyn_num = dyn_io_vv.size();
+  GELOGD("Calc dynamic %s group num:%zu.", is_input ? "input" : "output", dyn_num);
   size_t all_size = 0;
   size_t desc_size = 0;
   for (size_t i = 0; i < dyn_num; ++i) {
@@ -116,25 +132,7 @@ ge::graphStatus RtFFTSKernelLaunchArgs::CalcDynamicArgsSize(const ge::NodePtr &n
     }
     FE_ASSERT_TRUE(!ge::AddOverflow(all_size, group_size, all_size));
   }
-  desc_size = desc_size * sizeof(DynDesc);
-  GELOGD("Calc dynamic %s io desc_size:%zu all_size %zu, dyn_num:%zu.", is_input ? "input" : "output", desc_size,
-         all_size, dyn_num);
-  if (is_input) {
-    if (!args_desc.SetSize(kDyInputsDescData, desc_size)) {
-      return ge::GRAPH_FAILED;
-    }
-    if (!args_desc.SetSize(kDyInputsHostAddr, all_size)) {
-      return ge::GRAPH_FAILED;
-    }
-  } else {
-    if (!args_desc.SetSize(kDyOutputsDescData, desc_size)) {
-      return ge::GRAPH_FAILED;
-    }
-    if (!args_desc.SetSize(kDyOutputsHostAddr, all_size)) {
-      return ge::GRAPH_FAILED;
-    }
-  }
-  return ge::GRAPH_SUCCESS;
+  return SetDynamicArgsSize(args_desc, is_input, desc_size, all_size);
 }
 
 ge::graphStatus RtFFTSKernelLaunchArgs::CalcTotalSize(const ge::NodePtr &node,
@@ -331,7 +329,7 @@ void RtFFTSKernelLaunchArgs::SetDynOutAddr(size_t out_index, size_t &arg_index, 
   }
   auto dyn_host_ptr = GetArgsPointer<void>(kDyOutputsHostAddr);
   SetDynShape(shape, static_cast<uint8_t*>(dyn_host_ptr), dyn_desc, shape_offset_);
-  auto tmp_addr = static_cast<void *>(GetArgsPointer<uint8_t>(kDyInputsHostAddr) + dyn_desc.group_offset);
+  auto tmp_addr = static_cast<void *>(GetArgsPointer<uint8_t>(kDyOutputsHostAddr) + dyn_desc.group_offset);
   auto io_addr_ptr = &(static_cast<uintptr_t*>(tmp_addr)[dyn_desc.ptr_offset / sizeof(TensorAddress)]);
   io_addr_ptr[dyn_desc.io_group_id] = data_base;
   return;
