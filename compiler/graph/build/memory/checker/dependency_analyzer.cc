@@ -18,6 +18,7 @@
 
 namespace ge {
 namespace {
+constexpr size_t kPrintMaxNameLen = 350U;
 std::string kOutNodeMeaning =
     "the output node refers to all nodes that use this memory as input, not only directly connected output "
     "nodes, but also consider RefNode, continuous memory";
@@ -30,14 +31,14 @@ int64_t GetTopoId(const Node *node) {
 
 std::string NodeNameOut(const ge::Node *n, const uint32_t out_index) {
   std::stringstream ss;
-  ss << n->GetName().substr(0, kMaxLogLen) << "_out_" << out_index << "(" << n->GetType()
+  ss << n->GetName().substr(0, kPrintMaxNameLen) << "_out_" << out_index << "(" << n->GetType()
      << ", stream:" << MemReuseUtils::GetStreamId(n->GetOpDescBarePtr()) << ", topo:" << GetTopoId(n) << ")";
   return ss.str();
 }
 
 std::string NodeName(const ge::Node *n) {
   std::stringstream ss;
-  ss << n->GetName().substr(0, kMaxLogLen) << "(" << n->GetType()
+  ss << n->GetName().substr(0, kPrintMaxNameLen) << "(" << n->GetType()
      << ", stream:" << MemReuseUtils::GetStreamId(n->GetOpDescBarePtr()) << ", topo:" << GetTopoId(n) << ")";
   return ss.str();
 }
@@ -592,6 +593,9 @@ void DependencyAnalyzer::InitWrapperInfo() {
     if ((parent_node->GetOpDescBarePtr() == nullptr) || (parent_node->GetOwnerComputeGraphBarePtr() == nullptr) ||
         parent_node->GetOpDescBarePtr()->GetSubgraphInstanceNames().empty()) {
       continue;
+    }
+    if (debug_mode) {
+      GELOGI("parent_node: %s, topo_id: %lld", parent_node->GetNamePtr(), GetTopoId(parent_node));
     }
     for (const auto &sub_graph_name : parent_node->GetOpDescBarePtr()->GetSubgraphInstanceNames()) {
       const auto &sub_graph = root_graph_->GetSubgraph(sub_graph_name);

@@ -3352,6 +3352,58 @@ TEST_F(GraphCompilerTest, test_build_memory_output_continuous_nopading_fail) {
 }
 
 /**
+ *       data  data
+ *         \  /
+ *         add
+ *          |
+ *        SLICE
+ *        |   \
+ *     CONV2D CONV2D
+ */
+TEST_F(GraphCompilerTest, TestMemoryCheckWithMemorySizeCalcTypeAttrAndMemoryTypeL1) {
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
+  auto slice = OP_CFG(SLICE)
+      .TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224})
+      .Attr(ATTR_NAME_OUTPUT_REUSE_INPUT, true)
+      .Attr(ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0)
+      .Attr(ATTR_NAME_NOPADDING_CONTINUOUS_OUTPUT, true);
+  auto data1 = OP_CFG(DATA);
+  auto data2 = OP_CFG(DATA);
+  auto conv1 = OP_CFG(CONV2D);
+  auto conv2 = OP_CFG(CONV2D);
+
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
+                  CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add1));
+                  CHAIN(NODE("add_1", slice)->EDGE(0, 0)->NODE("slice_1", slice));
+                  CHAIN(NODE("slice_1", slice)->EDGE(0, 0)->NODE("conv_1", conv1));
+                  CHAIN(NODE("slice_1", slice)->EDGE(1, 0)->NODE("conv_2", conv2));
+                };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto node = compute_graph->FindNode("slice_1");
+  auto op_desc = node->GetOpDesc();
+  op_desc->MutableOutputDesc(0)->MutableShape().SetDimNum(1);
+  op_desc->MutableOutputDesc(0)->MutableShape().SetDim(0, 1);
+  op_desc->MutableOutputDesc(1)->MutableShape().SetDimNum(1);
+  op_desc->MutableOutputDesc(1)->MutableShape().SetDim(0, 1);
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  auto add_1_node = compute_graph->FindNode("add_1");
+  ge::AttrUtils::SetInt(node->GetOpDesc()->MutableOutputDesc(0), ATTR_NAME_MEMORY_SIZE_CALC_TYPE, 1);
+  ge::AttrUtils::SetInt(add_1_node->GetOpDescBarePtr()->MutableOutputDesc(0), ATTR_NAME_TENSOR_MEM_TYPE, RT_MEMORY_L1);
+
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
  *      data  data
  *        \   /
  *         add

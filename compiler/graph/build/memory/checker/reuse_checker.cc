@@ -21,6 +21,7 @@
 namespace ge {
 namespace {
 constexpr size_t kPrintErrorReuseMaxNum = 5U;
+constexpr size_t kPrintMaxNameLen = 350U;
 bool IsDataRefConstOrVariable(const Node *node) {
   if (!OpTypeUtils::IsDataNode(node->GetType())) {
     return false;
@@ -78,19 +79,36 @@ bool NoNeedToCheck(const Node *node) {
   return false;
 }
 
+bool IsSkip(const GeTensorDescPtr &output_tensor_desc, const int64_t memory_type, const int64_t mem_size) {
+  int32_t calc_type = 0;
+  const bool ret = ge::AttrUtils::GetInt(output_tensor_desc, ATTR_NAME_MEMORY_SIZE_CALC_TYPE, calc_type);
+  if (ret && (calc_type == static_cast<int32_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY))) {
+    return true;
+  }
+
+  if (memory_type == RT_MEMORY_L1) {
+    return true;
+  }
+  if (mem_size <= 0) {
+    return true;
+  }
+  return false;
+}
+
+
 bool IsRef(const ReuseNodeMem &lh, const ReuseNodeMem &rh) {
   return lh.symbol_index == rh.symbol_index;
 }
 
 std::string NodeOutMemStr(const ReuseNodeMem &n) {
   std::stringstream ss;
-  ss << "node: " << n.node->GetName().substr(0, kMaxLogLen) << "(" << n.node->GetType() << ")"
+  ss << "node: " << n.node->GetName().substr(0, kPrintMaxNameLen) << "(" << n.node->GetType() << ")"
      << ", stream: " << MemReuseUtils::GetStreamId(n.node->GetOpDescBarePtr()) << ", topo_id: " << n.topo_id
      << ", out_index: " << n.out_index << ", offset: " << n.offset << ", size: " << n.mem_size
      << ", symbol_id: " << n.symbol_index;
   return ss.str();
 }
-}  // namespace
+}  // namespacekMaxLogLen
 
 ReuseChecker::ReuseChecker(ComputeGraphPtr &graph, AnchorToSymbol anchor_to_symbol, SymbolToAnchors symbol_to_anchors)
     : graph_(graph),
@@ -220,14 +238,14 @@ Status ReuseChecker::CollectNodeOffset() {
       if (static_cast<size_t>(offset) > max_offset_) {
         continue;
       }
+      const auto memory_type = GetMemoryType(op_desc, out_anchor_ptr->GetIdx(), output_memory_types);
       const auto symbol_index = GetSymbolIndex(node_ptr, static_cast<uint32_t>(out_anchor_ptr->GetIdx()));
       const auto output_tensor_desc = op_desc->MutableOutputDesc(static_cast<uint32_t>(out_anchor_ptr->GetIdx()));
       int64_t mem_size = 0;
       BlockMemAssigner::GetTensorSize(*output_tensor_desc, mem_size);
-      if (mem_size <= 0) {
+      if (IsSkip(output_tensor_desc, memory_type, mem_size)) {
         continue;
       }
-      const auto memory_type = GetMemoryType(op_desc, out_anchor_ptr->GetIdx(), output_memory_types);
       reuse_nodes_[batch_label][memory_type][offset].insert({node_ptr, IOType::kOut,
                                                              static_cast<size_t>(out_anchor_ptr->GetIdx()),
                                                              symbol_index, mem_size, op_desc->GetId(), offset});

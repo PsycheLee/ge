@@ -105,6 +105,47 @@ ComputeGraphPtr BuildPartitionedCallSuspendOut() {
 }
 
 /*
+ *                     sub_graph
+ *   partitioned_call  +---------------+
+ *                     |    a          |
+ *                     |    |          |
+ *                     |    b          |
+ *                     |    |          |
+ *                     |  sub_netoutput|
+ *                     +---------------+
+ *
+ */
+ComputeGraphPtr BuildNodeWithMemoSizeCalcTypeAndMemoryTypeL1() {
+  // root graph builder
+  auto root_builder = block_mem_ut::GraphBuilder("root_graph");
+  const auto &partitioned_call = root_builder.AddNode("partitioned_call", PARTITIONEDCALL, 0, 1);
+
+  const auto &root_graph = root_builder.GetGraph();
+
+  // partitioncall_0 sub graph build
+  auto sub_builder = block_mem_ut::GraphBuilder("partitioned_call_sub");
+  const auto &a = sub_builder.AddNode("a", ADD, 0, 1);
+  const auto &b = sub_builder.AddNode("b", ADD, 1, 1);
+  ge::AttrUtils::SetInt(a->GetOpDesc()->MutableOutputDesc(0), ATTR_NAME_MEMORY_SIZE_CALC_TYPE, 1);
+  ge::AttrUtils::SetInt(b->GetOpDescBarePtr()->MutableOutputDesc(0), ATTR_NAME_TENSOR_MEM_TYPE, RT_MEMORY_L1);
+  const auto &sub_netoutput = sub_builder.AddNode("sub_netoutput", NETOUTPUT, 1, 1);
+  sub_builder.AddDataEdge(a, 0, b, 0);
+  sub_builder.AddDataEdge(b, 0, sub_netoutput, 0);
+
+  AttrUtils::SetInt(sub_netoutput->GetOpDesc()->MutableInputDesc(0), "_parent_node_index", 0);
+
+  const auto &sub_graph = sub_builder.GetGraph();
+  sub_graph->SetParentNode(partitioned_call);
+  sub_graph->SetParentGraph(root_graph);
+  partitioned_call->GetOpDesc()->AddSubgraphName("partitioned_call_sub");
+  partitioned_call->GetOpDesc()->SetSubgraphInstanceName(0, "partitioned_call_sub");
+
+  root_graph->AddSubgraph(sub_graph->GetName(), sub_graph);
+  root_graph->TopologicalSorting();
+  return root_graph;
+}
+
+/*
  *                       data
  *                        |
  *                        a

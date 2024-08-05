@@ -178,6 +178,68 @@ TEST_F(UtestReuseChecker, MemoryTypeOfP2p) {
 //      d (stream 0)     | netoutput1    |
 //      |                +---------------+
 //   netoutput
+// 带有这个属性ATTR_NAME_MEMORY_SIZE_CALC_TYPE，且属性数值为1的，不分配内存，所以其offset会为0.，检查内存需要跳过
+//
+TEST_F(UtestReuseChecker, SkipWithAttr_ATTR_NAME_MEMORY_SIZE_CALC_TYPE) {
+  auto graph = block_mem_ut::BuildDataRefConst();
+  const auto c = graph->FindNode("c");
+  ASSERT_NE(c, nullptr);
+  ge::AttrUtils::SetInt(c->GetOpDesc()->MutableOutputDesc(0), ATTR_NAME_MEMORY_SIZE_CALC_TYPE, 1);
+  const auto netoutput = graph->FindNode("NETOUTPUT");
+  ASSERT_NE(netoutput, nullptr);
+  netoutput->GetOpDescBarePtr()->SetType("Add");
+  graph->TopologicalSorting();
+  HybridMemAssigner hybrid_mem_assigner(graph);
+  ASSERT_EQ(hybrid_mem_assigner.Assign(), SUCCESS);
+  ASSERT_NE(hybrid_mem_assigner.GetReuseChecker(), nullptr);
+
+  const auto d = graph->FindNode("d");
+  ASSERT_NE(d, nullptr);
+  d->GetOpDescBarePtr()->SetOutputOffset({0});
+  c->GetOpDescBarePtr()->SetOutputOffset({0});
+  EXPECT_EQ(hybrid_mem_assigner.GetReuseChecker()->Check(), SUCCESS);
+}
+
+//    const
+//      |                +---------------+
+//  partitioncall0-------| data          |
+//      |                |  |            |
+//      c (stream 0)     |  b (stream 1) |
+//      |                |  |            |
+//      d (stream 0)     | netoutput1    |
+//      |                +---------------+
+//   netoutput
+//
+TEST_F(UtestReuseChecker, SkipMemoryTypeOfL1) {
+  auto graph = block_mem_ut::BuildDataRefConst();
+  const auto c = graph->FindNode("c");
+  ASSERT_NE(c, nullptr);
+  int64_t memory_type = RT_MEMORY_L1;
+  ge::AttrUtils::SetInt(c->GetOpDescBarePtr()->MutableOutputDesc(0), ATTR_NAME_TENSOR_MEM_TYPE, memory_type);
+  const auto netoutput = graph->FindNode("NETOUTPUT");
+  ASSERT_NE(netoutput, nullptr);
+  netoutput->GetOpDescBarePtr()->SetType("Add");
+  graph->TopologicalSorting();
+  HybridMemAssigner hybrid_mem_assigner(graph);
+  ASSERT_EQ(hybrid_mem_assigner.Assign(), SUCCESS);
+  ASSERT_NE(hybrid_mem_assigner.GetReuseChecker(), nullptr);
+
+  const auto d = graph->FindNode("d");
+  ASSERT_NE(d, nullptr);
+  d->GetOpDescBarePtr()->SetOutputOffset({0});
+  c->GetOpDescBarePtr()->SetOutputOffset({0});
+  EXPECT_EQ(hybrid_mem_assigner.GetReuseChecker()->Check(), SUCCESS);
+}
+
+//    const
+//      |                +---------------+
+//  partitioncall0-------| data          |
+//      |                |  |            |
+//      c (stream 0)     |  b (stream 1) |
+//      |                |  |            |
+//      d (stream 0)     | netoutput1    |
+//      |                +---------------+
+//   netoutput
 //
 TEST_F(UtestReuseChecker, ReuseCheckFailed) {
   auto graph = block_mem_ut::BuildDataRefConst();
