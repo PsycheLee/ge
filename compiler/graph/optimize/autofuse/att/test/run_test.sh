@@ -17,7 +17,7 @@ BUILD_RELATIVE_PATH="build"
 # print usage message
 usage() {
   echo "Usage:"
-  echo "  sh run_test.sh [-h | --help] [-v | --verbose] [-j<N>] [-u | --ut] [-b | --benchmark] [-c | --cov]"
+  echo "  sh run_test.sh [-h | --help] [-v | --verbose] [-j<N>] [-u | --ut] [-b | --benchmark] [-c | --cov] [-ascir]"
   echo "                 [--ascend_install_path=<PATH>] [--ascend_3rd_lib_path=<PATH>]"
   echo ""
   echo "Options:"
@@ -29,6 +29,7 @@ usage() {
   echo "    -c, --cov        Build ut with coverage tag"
   echo "                     Please ensure that the environment has correctly installed lcov, gcov, and genhtml."
   echo "                     and the version matched gcc/g++."
+  echo "    -ascir           Support ascir graph"
   echo "        --ascend_install_path=<PATH>"
   echo "                     Set ascend package install path, default /usr/local/Ascend/ascend-toolkit/latest"
   echo "        --ascend_3rd_lib_path=<PATH>"
@@ -41,10 +42,11 @@ checkopts() {
   THREAD_NUM=8
   ENABLE_ATT_UT="off"
   ENABLE_ATT_ST="off"
+  ENABLE_ASCIR="off"
   ASCEND_3RD_LIB_PATH="$BASEPATH/../output/third_party"
 
   # Process the options
-  parsed_args=$(getopt -a -o usbcj:hv -l ut,benchmark,cov,help,verbose,ascend_install_path:,ascend_3rd_lib_path: -- "$@") || {
+  parsed_args=$(getopt -a -o usbcj:hv -l ut,benchmark,cov,help,verbose,ascir,ascend_install_path:,ascend_3rd_lib_path: -- "$@") || {
     usage
     exit 1
   }
@@ -76,6 +78,10 @@ checkopts() {
       --)
         shift
         break
+        ;;
+      -ascir | --ascir)
+        ENABLE_ASCIR="on"
+        shift
         ;;
       *)
         echo "Undefined option: $1"
@@ -114,6 +120,9 @@ build_att() {
   CMAKE_ARGS="-D ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH} \
               -D CMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
               -D RUN_TEST=0"
+  if [[ "X$ENABLE_ASCIR" = "Xon" ]]; then
+      CMAKE_ARGS+=" -D DEFINE_ASCIR=0"
+  fi
 
   echo "CMAKE_ARGS is: $CMAKE_ARGS"
   cmake_generate_make "${BUILD_PATH}" "${CMAKE_ARGS}"

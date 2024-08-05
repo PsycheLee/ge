@@ -14,6 +14,7 @@ set (CMAKE_C_FLAGS   "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fsta
 
 SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 
+if(DEFINED DEFINE_ASCIR)
 file(GLOB SOURCES
     testcase/test_expr/*.cpp
     testcase/solver_pass_gen/general_solver_gen/*.cpp
@@ -31,6 +32,20 @@ file(GLOB SOURCES
     testcase/gen_model_info/pass/*.cpp
     testcase/gen_model_info/*.cpp
     )
+else()
+file(GLOB SOURCES
+    testcase/test_expr/*.cpp
+    testcase/solver_pass_gen/general_solver_gen/*.cpp
+    testcase/solver_pass_gen/l2_solver_gen/*.cpp
+    testcase/solver_pass_gen/l0_solver_gen/*.cpp
+    testcase/solver_pass/l0_solver/*.cpp
+    testcase/solver_pass/l2_solver/*.cpp
+    testcase/solver_pass/general_solver/*.cpp
+    testcase/solver_pass_manager/*.cpp
+    testcase/code_printer/*.cpp
+    testcase/att_generator_unittest.cpp
+    )
+endif()
 
 add_executable(att_ut
         ${SOURCES}

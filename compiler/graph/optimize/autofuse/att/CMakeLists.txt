@@ -50,6 +50,7 @@ if(DEFINED RUN_TEST)
     add_definitions(-DRUN_TEST)
 endif()
 
+if(DEFINED DEFINE_ASCIR)
 file(GLOB SOURCES
     ${TOP_DIR}/base/*.cpp
     ${TOP_DIR}/generator/preprocess/*.cpp
@@ -66,6 +67,19 @@ file(GLOB SOURCES
     ${TOP_DIR}/gen_model_info/*.cpp
     ${TOP_DIR}/gen_model_info/inc/*.cpp
     )
+else()
+file(GLOB SOURCES
+    ${TOP_DIR}/base/*.cpp
+    ${TOP_DIR}/generator/preprocess/*.cpp
+    ${TOP_DIR}/generator/solver_pass/*.cpp
+    ${TOP_DIR}/generator/solver_pass_gen/*.cpp
+    ${TOP_DIR}/generator/solver_pass_gen/general_solver/*.cpp
+    ${TOP_DIR}/generator/solver_pass_gen/l0_solver/*.cpp
+    ${TOP_DIR}/generator/solver_pass_gen/l2_solver/*.cpp
+    ${TOP_DIR}/util/*.cpp
+    )
+endif()
+
 
 if(DEFINED RUN_TEST)
   add_library(att SHARED
