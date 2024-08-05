@@ -97,6 +97,7 @@ target_link_options(att_ut PRIVATE
         -L ${INSTALL_BASE_DIR}/lib
         )
 
+if(DEFINED DEFINE_ASCIR)
 target_link_libraries(att_ut PRIVATE
         GTest::gtest GTest::gmock GTest::gtest_main -lgcov
         att
@@ -107,3 +108,11 @@ target_link_libraries(att_ut PRIVATE
         exe_graph
         nlohmann_json
         )
+else()
+target_link_libraries(att_ut PRIVATE
+        GTest::gtest GTest::gmock GTest::gtest_main -lgcov
+        att
+        symengine
+        Boost::boost
+        )
+endif()

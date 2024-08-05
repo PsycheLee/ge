@@ -85,6 +85,7 @@ target_link_options(att_st PRIVATE
         -L ${INSTALL_BASE_DIR}/lib
         )
 
+if(DEFINED DEFINE_ASCIR)
 target_link_libraries(att_st PRIVATE
         GTest::gtest GTest::gtest_main -lgcov
         symengine
@@ -95,3 +96,11 @@ target_link_libraries(att_st PRIVATE
         exe_graph
         nlohmann_json
         )
+else()
+target_link_libraries(att_st PRIVATE
+        GTest::gtest GTest::gtest_main -lgcov
+        symengine
+        Boost::boost
+        att
+        )
+endif()
