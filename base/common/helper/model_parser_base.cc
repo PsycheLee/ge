@@ -92,7 +92,7 @@ Status ModelParserBase::ParseModelContent(const ModelData &model, uint8_t *&mode
 
   // Model length too small
   GE_CHK_BOOL_EXEC(model.model_len >= sizeof(ModelFileHeader),
-                   REPORT_INPUT_ERROR("E10003", std::vector<std::string>({"parameter", "value", "reason"}),
+                   REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
                                       std::vector<std::string>({"om", model.om_name.c_str(), "invalid om file"}));
                    GELOGE(ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID,
                           "[Check][Param] Invalid model. Model data size %" PRIu64 " must be"
@@ -106,7 +106,7 @@ Status ModelParserBase::ParseModelContent(const ModelData &model, uint8_t *&mode
       (file_header->model_length == 0UL) ? static_cast<uint64_t>(file_header->length) : file_header->model_length;
   GE_CHK_BOOL_EXEC((model_len == (model.model_len - sizeof(ModelFileHeader))) &&
                    (file_header->magic == MODEL_FILE_MAGIC_NUM),
-                   REPORT_INPUT_ERROR("E10003", std::vector<std::string>({"parameter", "value", "reason"}),
+                   REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
                                       std::vector<std::string>({"om", model.om_name.c_str(), "invalid om file"}));
                    GELOGE(ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID,
                           "[Check][Param] Invalid model, file_header->(model)length[%" PRIu64 "]"

@@ -909,13 +909,13 @@ Status ModelHelper::LoadPartInfoFromModel(const ge::ModelData &model_data, Model
 
 Status ModelHelper::GetModelFileHead(const ge::ModelData &model_data, const ModelFileHeader *&file_header) {
   if (model_data.model_data == nullptr) {
-    REPORT_INPUT_ERROR("E10003", std::vector<std::string>({"parameter", "value", "reason"}),
+    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
                        std::vector<std::string>({"om", model_data.om_name, "model data can not be nullptr"}));
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Param] Invalid model. Model data can not be nullptr.");
     return ACL_ERROR_GE_PARAM_INVALID;
   }
   if (model_data.model_len < sizeof(ModelFileHeader)) {
-    REPORT_INPUT_ERROR("E10003", std::vector<std::string>({"parameter", "value", "reason"}),
+    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
                        std::vector<std::string>({"om", model_data.om_name, "invalid om file"}));
     GELOGE(ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID,
            "[Check][Param] Invalid model. Model data size %" PRIu64 " must be greater than or equal to %zu.",
@@ -1428,8 +1428,8 @@ Status ModelHelper::GetHardwareInfo(std::map<std::string, std::string> &options)
   std::stringstream platform_option;
   platform_option << "ai_core_cnt:" << std::to_string(platform_info.soc_info.ai_core_cnt) << ";vector_core_cnt:"
                   << std::to_string(platform_info.soc_info.vector_core_cnt) << ";l2_size:"
-                  << std::to_string(platform_info.soc_info.l2_size) << ";memory_size:"
-                  << std::to_string(platform_info.soc_info.memory_size);
+                  << std::to_string(platform_info.soc_info.l2_size) << "bytes" << ";memory_size:"
+                  << std::to_string(platform_info.soc_info.memory_size) << "bytes";
   (void)options.emplace(std::make_pair(kHardwareInfo, platform_option.str()));
   GELOGI("Soc_version: %s, set attr %s, value: %s.", soc_version.c_str(), kHardwareInfo, platform_option.str().c_str());
 
@@ -1530,18 +1530,19 @@ Status ModelHelper::GetPlatformInfo(int32_t device_id, const std::string &soc_ve
 
   rtAiCoreMemorySize_t aicore_memory_size;
   GE_CHK_RT_RET(rtAiCoreMemorySizes(&aicore_memory_size));
-  GELOGI("Change l2_size from platform %lu to rts %u.", platform_info.soc_info.l2_size, aicore_memory_size.l2Size);
+  GELOGI("Change l2_size from platform %lu to rts %u bytes.",
+         platform_info.soc_info.l2_size, aicore_memory_size.l2Size);
   platform_info.soc_info.l2_size = aicore_memory_size.l2Size;
 
   size_t free_mem = 0U;
   size_t total_mem_size = 0U;
   GE_CHK_RT_RET(rtMemGetInfoEx(RT_MEMORYINFO_HBM, &free_mem, &total_mem_size));
-  GELOGI("Change memory_size from platform %lu to rts %zu.", platform_info.soc_info.memory_size, total_mem_size);
+  GELOGI("Change memory_size from platform %lu to rts %zu bytes.", platform_info.soc_info.memory_size, total_mem_size);
   platform_info.soc_info.memory_size = total_mem_size;
 
-  GELOGI("Get platform info of device id: %d, aicore num: %ld, vector core num: %ld, l2size: %u, memory_size: %zu, "
-         "virtual_type: %d.", device_id, aic_core_cnt, vector_core_cnt, aicore_memory_size.l2Size, total_mem_size,
-         virtual_type);
+  GELOGI("Get platform info of device id: %d, aicore num: %ld, vector core num: %ld,"
+         "l2size: %u bytes, memory_size: %zu bytes, virtual_type: %d.",
+         device_id, aic_core_cnt, vector_core_cnt, aicore_memory_size.l2Size, total_mem_size, virtual_type);
 
   return SUCCESS;
 }

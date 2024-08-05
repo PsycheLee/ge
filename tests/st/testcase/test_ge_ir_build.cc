@@ -697,6 +697,20 @@ TEST_F(GeIrBuildTest, test_build_and_bundle_save_variable_modle) {
   aclgrphBuildFinalize();
 }
 
+TEST_F(GeIrBuildTest, test_get_model_file_head_failed) {
+  auto len = 10U;
+  auto data_bin = std::unique_ptr<char_t[]>(new (std::nothrow) char_t[len]);
+  ModelData data;
+  data.model_data = nullptr;
+
+  const ModelFileHeader *bundle_header{nullptr};
+  EXPECT_EQ(ModelHelper::GetModelFileHead(data, bundle_header), ACL_ERROR_GE_PARAM_INVALID);
+
+  data.model_data = data_bin.get();
+  data.model_len = 0;
+  EXPECT_EQ(ModelHelper::GetModelFileHead(data, bundle_header), ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID);
+}
+
 TEST_F(GeIrBuildTest, TestGenerateForOp) {
   BenchEnv::Init();
   std::map<AscendString, AscendString> init_options;
