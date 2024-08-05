@@ -18,6 +18,7 @@ from typing import Union
 from .data_type import DataType
 from .llm_wrapper import LLMClusterInfoWrapper, LLMReqWrapper
 from .utils.utils import check_isinstance, check_dict
+from .status import raise_if_false
 
 _INVALID_ID = 2 ** 64 - 1
 
@@ -229,7 +230,7 @@ class LlmConfig(object):
             self._options["llm.OutputMaxSize"] = str(self.output_max_size)
         if self._enable_switch_role:
             self._options["llm.EnableSwitchRole"] = "1"
-        if self._mem_utilization:
+        if self._mem_utilization is not None:
             self._options["llm.MemoryUtilization"] = str(self.mem_utilization)
         return self.options
 
@@ -286,6 +287,8 @@ class LlmConfig(object):
     @mem_utilization.setter
     def mem_utilization(self, mem_utilization):
         check_isinstance("mem_utilization", mem_utilization, float)
+        raise_if_false(((mem_utilization >= 0.0) and (mem_utilization <= 1.0)),
+                       f"mem_utilization must be in range [0,1], current:{mem_utilization}")
         self._mem_utilization = mem_utilization
 
     @property
