@@ -1844,8 +1844,8 @@ map<std::string, std::string> TbeInfoAssembler::GetAllOptionsForTBE(const ge::Op
     options.insert(std::pair<string, string>(TBE_DETERMINISTIC, kStrTrue));
   }
 
-  string append_args_mode_str = Configuration::Instance(AI_CORE_NAME).IsEnableL2Buffer() ? "1" : "0";
-  options.insert(std::pair<string, string>(TBE_APPEND_ARGS_MODE, append_args_mode_str));
+  string l2_mode_str = Configuration::Instance(AI_CORE_NAME).IsEnableL2Buffer() ? "1" : "0";
+  options.insert(std::pair<string, string>(TBE_L2_MODE, l2_mode_str));
 
   options.insert(std::pair<string, string>(kFeEngineType, engine_name));
   FE_LOGD("fe.engineType is %s", engine_name.c_str());
