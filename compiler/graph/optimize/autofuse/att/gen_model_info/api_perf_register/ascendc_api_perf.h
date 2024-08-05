@@ -20,41 +20,33 @@
 #include <map>
 #include <unordered_map>
 #include <sstream>
-#include "expr.h"
+#include "base_expr.h"
 #include "base_types.h"
+#include "error_code.h"
 
 namespace att {
-inline Expr IntExpr(int64_t num)
-{
-  return UIntImm(BITNUM::BIT_64, num);
-}
-
-inline Expr FloatExpr(float num)
-{
-  return MakeShared<FloatImmExpr>(num);
-}
-
 struct TensorShapeInfo {
-  std::string GetDimExpr() const
+#ifndef FORMULAS_PERF
+  inline std::string GetDimExpr() const
   {
     std::stringstream ss;
     for (size_t i = 0U; i < dims.size(); i++) {
-      if (i == (dims.size() - 1)) {
-        ss << dims[i]->ToString();
+      if (i == (dims.size() - 1U)) {
+        ss << dims[i]->Str();
       } else {
-        ss << dims[i]->ToString() << ",";
+        ss << dims[i]->Str() << ",";
       }
     }
     return ss.str();
   }
 
-  std::string GetHashKey() const
+  inline std::string GetHashKey() const
   {
     std::stringstream ss;
     ss << "D" << data_type_size << "P" << static_cast<uint32_t>(loc) << "L" << dims.size();
     return ss.str();
   }
-
+#endif
   uint32_t data_type_size;
   std::string data_type;
   HardwareDef loc;
@@ -104,6 +96,8 @@ public:
   }
   ~FuncRegister() = default;
 };
+
+perf GetPerfFunc(const std::string &op_type);
 
 #define REGISTER_EVAL_FUNC(op_type, func_name) \
   FuncRegister eval_##op_type(op_type, func_name)

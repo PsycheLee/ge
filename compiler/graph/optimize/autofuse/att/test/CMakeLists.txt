@@ -18,7 +18,7 @@
 cmake_minimum_required(VERSION 3.14)
 project (Att[CXX])
 
-set(INSTALL_BASE_DIR "")
+set(INSTALL_BASE_DIR "/usr/local/Ascend/latest/opensdk/opensdk")
 set(INSTALL_LIBRARY_DIR lib)
 set(INSTALL_RUNTIME_DIR bin)
 set(INSTALL_INCLUDE_DIR include)

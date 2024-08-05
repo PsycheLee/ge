@@ -16,10 +16,11 @@
 
 #include "pass/pass_mgr.h"
 #include "nlohmann/json.hpp"
+#include "error_code.h"
 
 namespace att {
-const std::string LOAD_TO_L1 = "loadTcsm";
-const uint32_t ND_2_NZ_ALIGN = 128;
+const std::string kLoadToL1 = "loadTcsm";
+const uint32_t kNd2NzAlign = 128U;
 
 struct MatmulConfigItem {
   std::map<std::string, uint32_t> align_true;
@@ -28,6 +29,7 @@ struct MatmulConfigItem {
 
 using MatmulConfig = std::map<std::string, MatmulConfigItem>;
 
+#ifdef OPEN_ATT_CONFIG
 void ToJson(nlohmann::json &j, const MatmulConfigItem &p) {
   j = nlohmann::json{
     {"0", p.align_false},
@@ -37,11 +39,11 @@ void ToJson(nlohmann::json &j, const MatmulConfigItem &p) {
 
 bool GetMatmulAlignConfig(const TuningSpacePtr &tuning_space, std::map<std::string, std::string> &matmul_config) {
   for (const auto &node : tuning_space->node_infos) {
-    if ((node.node_type != LOAD_TO_L1) && node.trans_config.empty()) {
+    if ((node.node_type != kLoadToL1) && node.trans_config.empty()) {
       continue;
     }
     if (node.outputs.empty()) {
-      ATTLOGE("Node [%s] is LoadL1 but has no output.", node.name.c_str());
+      ATTLOGE(FAILED, "Node [%s] is LoadL1 but has no output.", node.name.c_str());
       return false;
     }
     MatmulConfigItem config;
@@ -55,18 +57,20 @@ bool GetMatmulAlignConfig(const TuningSpacePtr &tuning_space, std::map<std::stri
     }
     size_t dim_size = node.outputs[0]->dim_info.size();
     if (dim_size > 0U) {
-      config.align_false.emplace(node.outputs[0]->dim_info[dim_size - 1]->name, ND_2_NZ_ALIGN);
+      config.align_false.emplace(node.outputs[0]->dim_info[dim_size - 1]->name, kNd2NzAlign);
     }
     if (dim_size > 1U) {
-      config.align_true.emplace(node.outputs[0]->dim_info[dim_size - 2]->name, ND_2_NZ_ALIGN);
+      config.align_true.emplace(node.outputs[0]->dim_info[dim_size - 2]->name, kNd2NzAlign);
     }
     nlohmann::json j;
     ToJson(j, config);
     matmul_config.emplace(node.trans_config, nlohmann::to_string(j));
   }
+
   return true;
 }
 
 static std::string matmul_align_pass = "matmul_align_pass";
 REGISTER_GTC_PASS(matmul_align_pass, GetMatmulAlignConfig)
+#endif
 }  // namespace att

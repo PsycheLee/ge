@@ -19,7 +19,8 @@
 
 #include <unordered_map>
 #include "parser/tuning_space.h"
-#include "expr.h"
+#include "base_expr.h"
+#include "error_code.h"
 
 namespace att {
 class BufOccupyExpr {

@@ -24,8 +24,8 @@
 
 namespace att {
 
-const std::string INPUT_NAME_PREFIX = "_input_";
-const std::string OUTPUT_NAME_PREFIX = "_output_";
+const std::string kInputNamePrefix = "_input_";
+const std::string kOutputNamePrefix = "_output_";
 
 AxisPosition ConvertAxisType(const ascir::Axis::Type &type) {
   static const std::map<ascir::Axis::Type, AxisPosition> axis_type_map = {
@@ -37,7 +37,7 @@ AxisPosition ConvertAxisType(const ascir::Axis::Type &type) {
     {ascir::Axis::AXIS_TYPE_MERGED, AxisPosition::MERGED},
   };
   if (axis_type_map.find(type) == axis_type_map.end()) {
-    ATTLOGE("Convert ascir axis type[%d] failed.", type);
+    ATTLOGE(FAILED, "Convert ascir axis type[%d] failed.", type);
     return AxisPosition::POSERR;
   }
   return axis_type_map.at(type);
@@ -188,7 +188,7 @@ void AscendGraphParser::ParserSubAxis(const ascir::Axis &axis, const ascir::Grap
   if (!axis.size.nums.empty() && (graph.size_var[axis.size.nums[0]].type == ascir::SizeVar::SIZE_TYPE_CONST)) {
     sub_axis_ptr->value = graph.size_var[axis.size.nums[0]].value;
   } else {
-    sub_axis_ptr->value = -1;
+    sub_axis_ptr->value = kVarValue;
   }
 
   for (auto &num : axis.size.nums) {
@@ -290,7 +290,7 @@ Status AscendGraphParser::ParseTensorMemInfo(const ascir::TensorAttr &ascir_tens
 }
 
 void AscendGraphParser::ComputeTensorOrigIdx(TensorPtr &tensor) {
-  for (int32_t i = tensor->orig_idx.size() - 1; i >= 0; i--) {
+  for (int32_t i = static_cast<int32_t>(tensor->orig_idx.size()) - 1; i >= 0; i--) {
     if ((i > 0) && (tensor->orig_idx[i] <= tensor->orig_idx[i - 1])) {
       int64_t idx = tensor->orig_idx[i];
       for (int32_t j = 0; j < i; j++) {
@@ -361,8 +361,10 @@ Status AscendGraphParser::GetTensorSizes(TensorPtr &tensor, ascir::TensorView &t
   }
   // 获取vectorized轴之外包含stride==0的repeat信息
   if (vectorized_axis.size() == 0U) {
-    ATTLOGE("Get tensor [%s] info failed.",  tensor->name.c_str());
-    return FAILED;
+    ATTLOGW("Get tensor [%s] vectorized axis num==0.",  tensor->name.c_str());
+    ComputeTensorSizes(tensor, tensor_view, graph, inside_loop, loop_axis);
+    ComputeTensorOrigIdx(tensor);
+    return SUCCESS;
   }
   bool enter_block = false;
   for (size_t i = 0U; i < axis_num; i++) {
@@ -390,19 +392,20 @@ Status AscendGraphParser::GetTensorSizes(TensorPtr &tensor, ascir::TensorView &t
   }
   ComputeTensorSizes(tensor, tensor_view, graph, inside_loop, loop_axis);
   ComputeTensorOrigIdx(tensor);
+  return SUCCESS;
 }
 
 Status AscendGraphParser::GetTensorAttrs(const ge::NodePtr &node, const TensorPtr &tensor, size_t id, bool input) {
   if (input) {
     if (id >= node->GetAllInDataAnchorsSize()) {
-      ATTLOGE("Get tensor [%d] info failed.", id);
+      ATTLOGE(FAILED, "Get tensor [%zu] info failed.", id);
       return PARAM_INVALID;
     }
     auto ascir_tensor_info = ascir::InputsView(node)[id].operator->();
     ATT_CHK_STATUS_RET(ParseTensorMemInfo(*ascir_tensor_info, tensor), "Parse tensor info failed.");
   } else {
     if (id >= node->GetAllOutDataAnchorsSize()) {
-      ATTLOGE("Get tensor [%d] info failed.", id);
+      ATTLOGE(FAILED, "Get tensor [%zu] info failed.", id);
       return PARAM_INVALID;
     }
     auto ascir_tensor_info = ascir::OutputsView(node)[id];
@@ -477,14 +480,14 @@ Status AscendGraphParser::ParserNodeOutputInfos(const ge::NodePtr &ge_node, cons
     auto output_tensor = ascir::OutputsView(node)[out_id];
     // 向量轴为空不需要创建tensor
     if (output_tensor.vectorized_axis().empty()) {
-      ATTLOGD("Node [%s] output [%d] output vectorized size empty.", node_info.name.c_str(), out_id);
+      ATTLOGD("Node [%s] output [%zu] output vectorized size empty.", node_info.name.c_str(), out_id);
       continue;
     }
 
     TensorPtr tensor = MakeShared<Tensor>();
     ATT_CHECK_NOTNULL(tensor, "Create tensor failed.");
-    tensor->name = node->GetName() + OUTPUT_NAME_PREFIX + std::to_string(out_id);
-    ATTLOGD("Get node [%s] output[%d] output datatype [%s] name[%s]", node_info.name.c_str(), out_id,
+    tensor->name = node->GetName() + kOutputNamePrefix + std::to_string(out_id);
+    ATTLOGD("Get node [%s] output[%zu] output datatype [%s] name[%s]", node_info.name.c_str(), out_id,
              DtypeToStr(node->GetOpDesc()->GetOutputDesc(out_id).GetDataType()).c_str(), tensor->name.c_str());
 
     tensor->owner_node = node->GetName();
@@ -500,7 +503,7 @@ Status AscendGraphParser::ParserNodeOutputInfos(const ge::NodePtr &ge_node, cons
                        "Get tensor size[%s] failed.", tensor->name.c_str());
 
     ATT_CHK_STATUS_RET(GetTensorAttrs(node, tensor, out_id, false),
-                       "Get node[%s] output [%d] attrs failed.", node_info.name.c_str(), out_id);
+                       "Get node[%s] output [%zu] attrs failed.", node_info.name.c_str(), out_id);
 
     if (output_tensor.mem.alloc_type == ascir::ALLOC_TYPE_QUEUE) {
       depth = depth > output_tensor.que.depth ? depth : output_tensor.que.depth;
@@ -524,7 +527,7 @@ void AscendGraphParser::UpdateTensorLocType(const ge::NodePtr &ge_node, size_t &
   if (peer_ptr->mem.hardware == ascir::MEM_HARDWARE_GM) {
     tensor->loc = HardwareDef::GM;
     if (peer_out != nullptr) {
-      if (peer_out->GetOwnerNode()->GetType() == "Data") {
+      if (peer_out->GetOwnerNode()->GetType() == kNodeData) {
         tensor->loc = HardwareDef::GM;
       } else {
         tensor->loc = HardwareDef::L2;
@@ -535,7 +538,7 @@ void AscendGraphParser::UpdateTensorLocType(const ge::NodePtr &ge_node, size_t &
   }
   if (node->GetType() == "Load") {
     if (peer_out != nullptr) {
-      if (peer_out->GetOwnerNode()->GetType() == "Data") {
+      if (peer_out->GetOwnerNode()->GetType() == kNodeData) {
         tensor->loc = HardwareDef::GM;
       } else {
         tensor->loc = HardwareDef::L2;
@@ -559,8 +562,8 @@ Status AscendGraphParser::ParserNodeInputInfos(const ge::NodePtr &ge_node, const
     }
     TensorPtr tensor = MakeShared<Tensor>();
     ATT_CHECK_NOTNULL(tensor, "Create tensor failed.");
-    tensor->name = node->GetName() + INPUT_NAME_PREFIX + std::to_string(in_id);
-    ATTLOGD("Get node [%s] input[%d] datatype [%s] name[%s]", node_info.name.c_str(), in_id,
+    tensor->name = node->GetName() + kInputNamePrefix + std::to_string(in_id);
+    ATTLOGD("Get node [%s] input[%zu] datatype [%s] name[%s]", node_info.name.c_str(), in_id,
             DtypeToStr(node->GetOpDesc()->GetInputDesc(in_id).GetDataType()).c_str(), tensor->name.c_str());
     // 取vectorized axis作为tensor dim, 认为vectorized axis的size才会占用local buffer
     ATT_CHK_STATUS_RET(GetTensorSizes(tensor, *node.inputs[in_id].operator->(), graph, valid_axis, loop_axis),
@@ -569,9 +572,9 @@ Status AscendGraphParser::ParserNodeInputInfos(const ge::NodePtr &ge_node, const
     // 只有data类型的输入 tensor才有mem信息
     auto peer_out = node->GetInDataAnchor(in_id)->GetPeerOutAnchor();
     if (peer_out != nullptr) {
-      if (peer_out->GetOwnerNode()->GetType() == "Data") {
+      if (peer_out->GetOwnerNode()->GetType() == kNodeData) {
         ATT_CHK_STATUS_RET(GetTensorAttrs(node, tensor, in_id, true),
-                           "Get node[%s] input [%d] attrs failed.", node_info.name.c_str(), in_id);
+                           "Get node[%s] input [%zu] attrs failed.", node_info.name.c_str(), in_id);
       }
       tensor->node_type = peer_out->GetOwnerNode()->GetType();
     }
@@ -620,7 +623,6 @@ Status AscendGraphParser::ConvertNodeInfos(const ge::NodePtr &ge_node, const Sch
   node_info.name = node->GetName();
   node_info.node_type = node->GetType();
   node_info.trans_config = "";
-  std::cout << "************" << node->GetType() << "*********";
 
   std::unordered_set<int64_t> valid_axis;   // 把stride为0的排除后的轴
   int64_t loop_axis = attrs.loop_axis_id;
@@ -729,8 +731,7 @@ Status AscendGraphParser::ConvertToTuningSpace(const ascir::Graph &graph) {
 }
 
 #ifdef OPEN_SPARSE
-void AscendGraphParser::FIndOrigAxisFirstVecAxis(std::vector<int64_t> vec)
-{
+void AscendGraphParser::FIndOrigAxisFirstVecAxis(std::vector<int64_t> vec) {
   // 理论上耗时可以压缩，这边先不做优化
   std::unordered_map<int64_t, bool> axis_status;
   for (auto &pair : orig_to_first_vec_id_) {
@@ -757,7 +758,8 @@ void AscendGraphParser::FIndOrigAxisFirstVecAxis(std::vector<int64_t> vec)
 void AscendGraphParser::GetAxisInfoForSparse() {
   for (auto &node_order : exc_order_node_) {
     auto node = (ascir::NodeView)node_order.second;
-    if ((node->GetType() == "Data") || (node->GetType() == "Workspace") || (node->GetType() == "TbufData")) {
+    if ((node->GetType() == kNodeData) || (node->GetType() == kNodeWorkspace) ||
+        (node->GetType() == kNodeTbufData)) {
       continue;
     }
     for (size_t in_id = 0U; in_id < node->GetOpDesc()->GetAllInputsSize(); in_id++) {
@@ -777,12 +779,12 @@ Status AscendGraphParser::ParserSparseInfos(const ascir::Graph &graph) {
   int64_t sparse_group = sparse_info.size();
 
   if (sparse_group > 1) {
-    ATTLOGE("Only support 1 group of sparse axis!");
+    ATTLOGE(FAILED, "Only support 1 group of sparse axis!");
     return FAILED;
   }
   auto sparse_val = sparse_info[0];
   if (sparse_val.type != ascir::Sparse::SPARSE_TYPE_OBLIQUE_BAND) {
-    ATTLOGE("Only support SPARSE_TYPE_OBLIQUE_BAND!");
+    ATTLOGE(FAILED, "Only support SPARSE_TYPE_OBLIQUE_BAND!");
     return FAILED;
   }
 
@@ -790,7 +792,7 @@ Status AscendGraphParser::ParserSparseInfos(const ascir::Graph &graph) {
   auto next_axis = sparse_val.value.ob.next;
   if ((axes_info_[pre_axis.id].type != ascir::Axis::AXIS_TYPE_ORIGINAL) &&
       (axes_info_[next_axis.id].type != ascir::Axis::AXIS_TYPE_ORIGINAL)) {
-    ATTLOGE("The sparse axis is not an original axis!");
+    ATTLOGE(FAILED, "The sparse axis is not an original axis!");
     return FAILED;
   }
   sub_axes_info_[pre_axis.id]->sparse_group.sparse_type = 1;

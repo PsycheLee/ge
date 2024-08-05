@@ -197,6 +197,12 @@ Expr IntImm(const int value)
   return GetExpr(expr);
 }
 
+Expr IntImm(const int64_t value)
+{
+  auto expr = SymEngine::integer(value);
+  return GetExpr(expr);
+}
+
 Expr IntImm(const uint32_t value)
 {
   return IntImm(static_cast<int32_t>(value));

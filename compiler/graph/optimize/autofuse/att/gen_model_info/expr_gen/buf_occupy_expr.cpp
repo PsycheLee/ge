@@ -19,7 +19,7 @@
 #include "api_perf_register/ascendc_api_perf.h"
 
 namespace att {
-const std::unordered_map<HardwareDef, std::string> Scope2Str = {
+const std::unordered_map<HardwareDef, std::string> kScope2Str = {
   {HardwareDef::L1, "L1"},
   {HardwareDef::UB, "UB"},
   {HardwareDef::L0A, "L0A"},
@@ -36,7 +36,7 @@ void BufOccupyExpr::SummaryBufferOccup(std::unordered_map<HardwareDef, Expr> &cu
     current_occup[scope] = new_occup;
   } else {
     auto &a = current_occup[scope];
-    current_occup[scope] = att::UpdateExpr(a, new_occup, OP_ADD);
+    current_occup[scope] = att::Add(a, new_occup);
   }
 }
 
@@ -47,7 +47,7 @@ Status BufOccupyExpr::GetCoTensorSizeExpr(const std::vector<std::vector<TensorPt
       Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(tensor->name);
       ATT_CHECK_NOTNULL(tensor_size_expr, "Tensor [%s] has no expr.", tensor->name.c_str());
       if (total_size!= nullptr) {
-        total_size = att::UpdateExpr(total_size, tensor_size_expr, OP_ADD);
+        total_size = att::Add(total_size, tensor_size_expr);
       } else {
         total_size = tensor_size_expr;
       }
@@ -55,7 +55,7 @@ Status BufOccupyExpr::GetCoTensorSizeExpr(const std::vector<std::vector<TensorPt
     if (expr == nullptr) {
       expr = total_size;
     } else {
-      expr = att::UpdateExpr(expr, total_size, OP_MAX);
+      expr = att::Max(expr, total_size);
     }
   }
   return SUCCESS;
@@ -81,7 +81,7 @@ Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareDef, 
       Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(tensor->name);
       ATT_CHECK_NOTNULL(tensor_size_expr, "Tensor [%s] has no expr.", tensor->name.c_str());
       if (container_occup_expr != nullptr) {
-        container_occup_expr = att::UpdateExpr(container_occup_expr, tensor_size_expr, OP_MAX);
+        container_occup_expr = att::Max(container_occup_expr, tensor_size_expr);
       } else {
         container_occup_expr = tensor_size_expr;
       }
@@ -89,14 +89,14 @@ Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareDef, 
     // 最大tensor_size * buffer_num
     Expr buffer_num_expr = ArgListManager::GetInstance().GetArgExpr(container->name);
     if (buffer_num_expr != nullptr) {
-      container_occup_expr = att::UpdateExpr(container_occup_expr, buffer_num_expr, OP_MUL);
+      container_occup_expr = att::Mul(container_occup_expr, buffer_num_expr);
       ATT_CHECK_NOTNULL(container_occup_expr, "Container [%s] has no expr.", container->name.c_str());
       ATTLOGD("Get container [%s] occupy : [%s]", container->name.c_str(),
-              container_occup_expr->ToString().c_str());
+              container_occup_expr->Str().c_str());
     }
     for (const auto &scope : container->buf_location) {
       SummaryBufferOccup(buffer_occup, scope, container_occup_expr);
-      ATTLOGD("Get scope [%d] occupy : [%s]", scope, buffer_occup[scope]->ToString().c_str());
+      ATTLOGD("Get scope [%d] occupy : [%s]", static_cast<int32_t>(scope), buffer_occup[scope]->Str().c_str());
     }
   }
   return SUCCESS;
@@ -106,8 +106,8 @@ Status BufOccupyExpr::GetTotalBufferOccup(std::unordered_map<HardwareDef, Expr> 
   // 获取queue的buffer占用
   GetBufferOccupInContainer(buffer_occup);
   for (auto &bufferOccupItem : buffer_occup) {
-    auto scopeIter = Scope2Str.find(bufferOccupItem.first);
-    if (scopeIter == Scope2Str.end()) {
+    auto scopeIter = kScope2Str.find(bufferOccupItem.first);
+    if (scopeIter == kScope2Str.end()) {
       continue;
     }
     ArgListManager::GetInstance().SetArgExpr(scopeIter->second, bufferOccupItem.second);

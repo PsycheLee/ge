@@ -54,6 +54,7 @@ enum class AxisPosition {
   ORIGIN = 0,
   INNER,
   OUTER,
+  MERGED,
   POSERR = std::numeric_limits<int32_t>::max()
 };
 }  // namespace

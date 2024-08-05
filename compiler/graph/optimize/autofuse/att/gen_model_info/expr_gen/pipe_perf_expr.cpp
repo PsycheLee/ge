@@ -20,11 +20,6 @@
 #include "log.h"
 
 namespace att {
-static std::string GTC_DATA = "Data";
-static std::string GTC_WORKSPACE = "Workspace";
-static std::string GTC_OUTPUT = "Output";
-static std::string GTC_TMP_INPUT = "TbufData";
-
 void PipePerfExpr::GetTensorShapes(const NodeInfo &node, std::vector<TensorShapeInfo> &input_dims,
                                    std::vector<TensorShapeInfo> &output_dims) {
   auto get_tensor_shapes = [this](const std::vector<TensorPtr> &tensors) {
@@ -34,7 +29,7 @@ void PipePerfExpr::GetTensorShapes(const NodeInfo &node, std::vector<TensorShape
       size_t dim_num = tensor->repeat.size();
       for (int32_t i = dim_num - 1; i >= 0; i--) {
         if (tensor->loop_info[i]) {
-          if (tensor->orig_idx[i] == (i - dim_num)) {
+          if (tensor->orig_idx[i] == (i - static_cast<int32_t>(dim_num))) {
             tensor_shape.dims.insert(tensor_shape.dims.begin(), GetTensorSize(tensor->repeat[i]));
           } else {
             tensor_shape.dims[tensor->orig_idx[i] + tensor_shape.dims.size()] = Mul(
@@ -55,27 +50,27 @@ void PipePerfExpr::GetTensorShapes(const NodeInfo &node, std::vector<TensorShape
 }
 
 Expr PipePerfExpr::GetTensorSize(SizeInfo &size_info) {
-  Expr tensor_size_expr{nullptr};
+  Expr tensor_size_expr = IntImm(1U);
   Expr cur_var;
   if (size_info.nums.size() == 0U) {
-    tensor_size_expr = UIntImm(BIT_32, 1U);
+    tensor_size_expr = IntImm(1U);
   } else {
     for (auto &num : size_info.nums) {
       cur_var = ArgListManager::GetInstance().GetArgExpr(num);
       if (cur_var == nullptr) {
-        cur_var = StringImm(num);
+        cur_var = Var(num);
         ArgListManager::GetInstance().SetArgExpr(num, cur_var);
       }
-      tensor_size_expr = UpdateExpr(tensor_size_expr, cur_var, OP_MUL);
+      tensor_size_expr = Mul(tensor_size_expr, cur_var);
     }
   }
   for (auto &den : size_info.dens) {
     cur_var = ArgListManager::GetInstance().GetArgExpr(den);
     if (cur_var == nullptr) {
-      cur_var = StringImm(den);
+      cur_var = Var(den);
       ArgListManager::GetInstance().SetArgExpr(den, cur_var);
     }
-    tensor_size_expr = UpdateExpr(tensor_size_expr, cur_var, OP_DIV);
+    tensor_size_expr = Div(tensor_size_expr, cur_var);
   }
   return tensor_size_expr;
 }
@@ -126,7 +121,7 @@ bool PipePerfExpr::CheckInputL2ApiNodes(const NodeInfo &node, std::vector<Tensor
     if (input_tensor->loc == HardwareDef::GM) {
       auto node_type = input_tensor->node_type;
       ATTLOGD("Owner node type is [%s].", node_type.c_str());
-      if (node_type != GTC_DATA) {
+      if (node_type != kNodeData) {
         continue;
       }
       for (auto &stride_info : input_tensor->ori_stride) {
@@ -165,14 +160,14 @@ void PipePerfExpr::GetTensorRange(std::vector<std::unordered_map<uint32_t, Tenso
       if (!input_tensor->ori_stride[i].is_zero) {
         auto dim_info = input_tensor->ori_dim_info[i];
         auto repeat_info = input_tensor->ori_repeat[i];
-        dim_range.lower_bound = IntImm(BIT_32, 0U);
-        dim_range.upper_bound = StringImm(repeat_info.GetSize());
+        dim_range.lower_bound = IntImm(0U);
+        dim_range.upper_bound = Var(repeat_info.GetSize());
         coordinate.emplace_back(dim_range);
         ori_coordinate.emplace_back(dim_range);
         continue;
       }
-      dim_range.lower_bound = IntImm(BIT_32, 0U);
-      dim_range.upper_bound = IntImm(BIT_32, 1U);
+      dim_range.lower_bound = IntImm(0U);
+      dim_range.upper_bound = IntImm(1U);
       auto dim_info = input_tensor->ori_dim_info[i];
       auto repeat_info = input_tensor->ori_repeat[i];
       auto axis_name = dim_info->name;
@@ -180,8 +175,8 @@ void PipePerfExpr::GetTensorRange(std::vector<std::unordered_map<uint32_t, Tenso
       for (auto &output_tensor : node.outputs) {
         for (uint32_t j = 0U; j < output_tensor->ori_stride.size(); j++) {
           if (output_tensor->ori_dim_info[j]->name == axis_name) {
-            ori_dim_range.lower_bound = IntImm(BIT_32, 0U);
-            ori_dim_range.upper_bound = StringImm(output_tensor->ori_repeat[j].GetSize());
+            ori_dim_range.lower_bound = IntImm(0U);
+            ori_dim_range.upper_bound = Var(output_tensor->ori_repeat[j].GetSize());
             break;
           }
         }
@@ -240,17 +235,21 @@ Status PipePerfExpr::GetL2PerfExpr(std::map<PipeType, Expr> &pipe_costs, const N
     Expr node_exe_times = SetOperation::SetComputation(intersection_range);
     TensorRangePrint(intersection_range, "Intersection range");
     ATT_CHECK_NOTNULL(node_exe_times, "Create node exe times expr failed.");
-    ATTLOGD("Get node [%s] exe times [%s]", node.name.c_str(), node_exe_times->ToString().c_str());
+    ATTLOGD("Get node [%s] exe times [%s]", node.name.c_str(), node_exe_times->Str().c_str());
     std::map<PipeType, Expr> node_perf;
     ATT_CHK_STATUS_RET(GetNodePerfWithL2(node, node_perf, buffer_map),
                         "Get node [%s] perf failed.", node.name.c_str());
     for (auto &pipe_cost : node_perf) {
       ATT_CHECK_NOTNULL(pipe_cost.second, "Get node perf expr failed.");
-      ATTLOGD("Get node [%s] perf times [%s]", node.name.c_str(), pipe_cost.second->ToString().c_str());
-      auto node_total_perf = att::UpdateExpr(node_exe_times, pipe_cost.second, OperationType::OP_MUL);
+      ATTLOGD("Get node [%s] perf times [%s]", node.name.c_str(), pipe_cost.second->Str().c_str());
+      auto node_total_perf = att::Mul(node_exe_times, pipe_cost.second);
       ATT_CHECK_NOTNULL(node_total_perf, "Create node total perf expr failed.");
-      pipe_costs[pipe_cost.first] = att::UpdateExpr(pipe_costs[pipe_cost.first],
-                                                    node_total_perf, OperationType::OP_ADD);
+      auto iter = pipe_costs.find(pipe_cost.first);
+      if (iter == pipe_costs.end()) {
+        pipe_costs[pipe_cost.first] = node_total_perf;
+      } else {
+        pipe_costs[pipe_cost.first] = att::Add(pipe_costs[pipe_cost.first], node_total_perf);
+      }
     }
   }
   return SUCCESS;
@@ -270,7 +269,7 @@ void PipePerfExpr::TensorRangePrint(TensorRange &tensor_range, const string &nam
 }
 
 Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs) {
-  std::unordered_set<std::string> skip_node_types = {GTC_DATA, GTC_WORKSPACE, GTC_OUTPUT, GTC_TMP_INPUT};
+  std::unordered_set<std::string> skip_node_types = {kNodeData, kNodeWorkspace, kNodeOutput, kNodeTbufData};
   for (const auto &node : tuning_space_->node_infos) {
     // 跳过不算pipe性能的node
     if (skip_node_types.count(node.node_type) != 0U) {
@@ -286,17 +285,21 @@ Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs) {
       Expr node_exe_times{nullptr};
       ATT_CHK_STATUS_RET(GetNodeExeTime(node, node_exe_times),
                          "Get node [%s] exec times failed.", node.name.c_str());
-      ATTLOGD("Get node [%s] exe times [%s]", node.name.c_str(), node_exe_times->ToString().c_str());
+      ATTLOGD("Get node [%s] exe times [%s]", node.name.c_str(), node_exe_times->Str().c_str());
       std::map<PipeType, Expr> node_perf;
       ATT_CHK_STATUS_RET(GetNodePerf(node, node_perf),
                          "Get node [%s] perf failed.", node.name.c_str());
       for (auto &pipe_cost : node_perf) {
         ATT_CHECK_NOTNULL(pipe_cost.second, "Get node total perf expr failed.");
-        ATTLOGD("Get node [%s] perf times [%s]", node.name.c_str(), pipe_cost.second->ToString().c_str());
-        auto node_total_perf = att::UpdateExpr(node_exe_times, pipe_cost.second, OperationType::OP_MUL);
+        ATTLOGD("Get node [%s] perf times [%s]", node.name.c_str(), pipe_cost.second->Str().c_str());
+        auto node_total_perf = att::Mul(node_exe_times, pipe_cost.second);
         ATT_CHECK_NOTNULL(node_total_perf, "Create node total perf expr failed.");
-        pipe_costs[pipe_cost.first] = att::UpdateExpr(pipe_costs[pipe_cost.first],
-                                                      node_total_perf, OperationType::OP_ADD);
+        auto iter = pipe_costs.find(pipe_cost.first);
+        if (iter == pipe_costs.end()) {
+          pipe_costs[pipe_cost.first] = node_total_perf;
+        } else {
+          pipe_costs[pipe_cost.first] = att::Add(pipe_costs[pipe_cost.first], node_total_perf);
+        }
       }
     }
   }

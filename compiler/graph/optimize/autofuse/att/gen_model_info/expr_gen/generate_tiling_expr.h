@@ -23,6 +23,7 @@
 #include "parser/tuning_space.h"
 #include "base_types.h"
 #include "gen_model_info.h"
+#include "error_code.h"
 
 namespace att {
 class GenerateTilingExpr {

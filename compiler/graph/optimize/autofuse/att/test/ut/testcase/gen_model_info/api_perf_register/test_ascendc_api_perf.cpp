@@ -1,0 +1,212 @@
+#include <iostream>
+#include "gtest/gtest.h"
+#include "api_perf_register/ascendc_api_perf.h"
+#include "expr_gen/pipe_perf_expr.h"
+
+using namespace att;
+class TestAscendcApiPerf : public ::testing::Test {
+ public:
+  static void TearDownTestCase()
+  {
+    std::cout << "Test end." << std::endl;
+  }
+  static void SetUpTestCase()
+  {
+    std::cout << "Test begin." << std::endl;
+  }
+  void SetUp() override
+  {
+  }
+  void TearDown() override
+  {
+  }
+};
+
+TEST_F(TestAscendcApiPerf, case0)
+{
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  std::map<att::HardwareDef, att::Expr> left_space;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::L0C;
+  att::Expr dim0 = IntImm(20);
+  att::Expr dim1 = IntImm(10);
+  input.dims.push_back(dim0);
+  input.dims.push_back(dim1);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::GM;
+  dim0 = IntImm(20);
+  dim1 = IntImm(10);
+  output.dims.push_back(dim0);
+  output.dims.push_back(dim1);
+  output_shapes.emplace_back(output);
+
+  std::string op_type = "CopyL0CToL2";
+  auto perf = GetPerfFunc(op_type);
+  auto ret = perf(op_type, input_shapes, output_shapes, left_space);
+  std::cout << ret.begin()->second->Str() << std::endl;
+  EXPECT_EQ(ret.begin()->second->Str(), "51200/387");
+}
+
+TEST_F(TestAscendcApiPerf, case1)
+{
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  std::map<att::HardwareDef, att::Expr> left_space;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::L0C;
+  att::Expr dim0 = IntImm(30);
+  att::Expr dim1 = IntImm(100);
+  input.dims.push_back(dim0);
+  input.dims.push_back(dim1);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::GM;
+  dim0 = IntImm(20);
+  dim1 = IntImm(10);
+  output.dims.push_back(dim0);
+  output.dims.push_back(dim1);
+  output_shapes.emplace_back(output);
+
+  std::string op_type = "LoadTscm";
+  auto perf = GetPerfFunc(op_type);
+  auto ret = perf(op_type, input_shapes, output_shapes, left_space);
+  std::cout << ret.begin()->second->Str() << std::endl;
+  EXPECT_EQ(ret.begin()->second->Str(), "56960/9");
+}
+
+TEST_F(TestAscendcApiPerf, case2)
+{
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  std::map<att::HardwareDef, att::Expr> left_space;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::L0C;
+  att::Expr dim0 = IntImm(30);
+  att::Expr dim1 = IntImm(100);
+  input.dims.push_back(dim0);
+  input.dims.push_back(dim1);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::GM;
+  dim0 = IntImm(20);
+  dim1 = IntImm(100);
+  output.dims.push_back(dim0);
+  output.dims.push_back(dim1);
+  output_shapes.emplace_back(output);
+
+  std::string op_type = "LoadA";
+  auto perf = GetPerfFunc(op_type);
+  auto ret = perf(op_type, input_shapes, output_shapes, left_space);
+  std::cout << ret.begin()->second->Str() << std::endl;
+  EXPECT_EQ(ret.begin()->second->Str(), "8656/99");
+}
+
+TEST_F(TestAscendcApiPerf, case3)
+{
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  std::map<att::HardwareDef, att::Expr> left_space;
+  att::TensorShapeInfo input1;
+  input1.data_type_size = 2U;
+  input1.loc = att::HardwareDef::L0C;
+  att::Expr dim0 = IntImm(30);
+  att::Expr dim1 = IntImm(100);
+  input1.dims.push_back(dim0);
+  input1.dims.push_back(dim1);
+  input_shapes.emplace_back(input1);
+
+  att::TensorShapeInfo input2;
+  input2.data_type_size = 2U;
+  input2.loc = att::HardwareDef::L0C;
+  dim0 = IntImm(100);
+  dim1 = IntImm(30);
+  input2.dims.push_back(dim0);
+  input2.dims.push_back(dim1);
+  input_shapes.emplace_back(input2);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::GM;
+  dim0 = IntImm(220);
+  dim1 = IntImm(10);
+  output.dims.push_back(dim0);
+  output.dims.push_back(dim1);
+  output_shapes.emplace_back(output);
+
+  std::string op_type = "Mmad";
+  auto perf = GetPerfFunc(op_type);
+  auto ret = perf(op_type, input_shapes, output_shapes, left_space);
+  std::cout << ret.begin()->second->Str() << std::endl;
+  EXPECT_EQ(ret.begin()->second->Str(), "232875/4096");
+}
+
+TEST_F(TestAscendcApiPerf, case4)
+{
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  std::map<att::HardwareDef, att::Expr> left_space;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::L0C;
+  att::Expr dim0 = IntImm(30);
+  att::Expr dim1 = IntImm(100);
+  input.dims.push_back(dim0);
+  input.dims.push_back(dim1);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::GM;
+  dim0 = IntImm(200);
+  dim1 = IntImm(10);
+  output.dims.push_back(dim0);
+  output.dims.push_back(dim1);
+  output_shapes.emplace_back(output);
+
+  std::string op_type = "VectorCompute";
+  auto perf = GetPerfFunc(op_type);
+  auto ret = perf(op_type, input_shapes, output_shapes, left_space);
+  std::cout << ret.begin()->second->Str() << std::endl;
+  EXPECT_EQ(ret.begin()->second->Str(), "8036/9");
+}
+
+TEST_F(TestAscendcApiPerf, case5)
+{
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  std::map<att::HardwareDef, att::Expr> left_space;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::L0C;
+  att::Expr dim0 = IntImm(30);
+  att::Expr dim1 = IntImm(100);
+  input.dims.push_back(dim0);
+  input.dims.push_back(dim1);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::GM;
+  dim0 = IntImm(200);
+  dim1 = IntImm(10);
+  output.dims.push_back(dim0);
+  output.dims.push_back(dim1);
+  output_shapes.emplace_back(output);
+
+  std::string op_type = "Sigmoid";
+  auto perf = GetPerfFunc(op_type);
+  auto ret = perf(op_type, input_shapes, output_shapes, left_space);
+  std::cout << ret.begin()->second->Str() << std::endl;
+  EXPECT_EQ(ret.begin()->second->Str(), "8036/3");
+}

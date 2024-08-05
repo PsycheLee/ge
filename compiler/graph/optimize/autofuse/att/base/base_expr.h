@@ -139,6 +139,6 @@ Expr Rational(const int32_t, const int32_t);  // 分数
 Expr DoubleImm(const double);
 Expr IntImm(const int32_t);
 Expr IntImm(const uint32_t);
-
+Expr IntImm(const int64_t);
 }  // namepsace att
 #endif  // ATTT_BASIC_EXPR_H_

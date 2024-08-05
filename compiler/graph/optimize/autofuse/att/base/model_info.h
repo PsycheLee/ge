@@ -64,6 +64,13 @@ struct AttAxis {
 
 using AttAxisPtr = std::shared_ptr<AttAxis>;
 
+#ifdef OPEN_ATT_CONFIG
+struct ATTConfig {
+  std::vector<std::string> config_names;
+  std::map<std::string, std::string> config_value;
+};
+#endif
+
 struct ModelInfo {
   uint32_t tiling_case_id;
   std::map<HardwareDef, Expr> hardware_cons;  // 用于描述硬件约束

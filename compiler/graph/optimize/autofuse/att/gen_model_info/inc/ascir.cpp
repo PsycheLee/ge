@@ -14,7 +14,7 @@ const char* SizeVar::TypeStr(Type type) {
       [SIZE_TYPE_CONST] = "CONST"
   };
 
-  if (type >= sizeof(TypeToStr) / sizeof(TypeToStr[0])) {
+  if (static_cast<uint32_t>(type) >= sizeof(TypeToStr) / sizeof(TypeToStr[0])) {
     return "";
   }
   return TypeToStr[type];
@@ -135,7 +135,7 @@ const char *Axis::TypeStr(Type type) {
       [AXIS_TYPE_TILE_INNER] = "TILE_INNER",
       [AXIS_TYPE_MERGED] = "MERGED"
   };
-  if (type >= sizeof(TypeToStr) / sizeof(TypeToStr[0])) {
+  if (static_cast<uint32_t>(type) >= sizeof(TypeToStr) / sizeof(TypeToStr[0])) {
     return "";
   }
   return TypeToStr[type];
@@ -332,7 +332,7 @@ void Graph::ApplySplit(NodeView &node, AxisId outter_id, AxisId inner_id, AxisId
   node.attr.sched.axis = new_axis;
 
   bool found = false;
-  for (int i = 0; i < node->GetAllOutDataAnchorsSize(); i++) {
+  for (uint32_t i = 0; i < node->GetAllOutDataAnchorsSize(); i++) {
     vector<AxisId> new_axis;
     vector<SizeExpr> new_repeat;
     vector<SizeExpr> new_strides;
@@ -341,7 +341,7 @@ void Graph::ApplySplit(NodeView &node, AxisId outter_id, AxisId inner_id, AxisId
     auto const repeat = node.outputs[i].repeats();
     auto const strides = node.outputs[i].strides();
 
-    for (int a = 0; a < axis.size(); a++) {
+    for (uint32_t a = 0; a < axis.size(); a++) {
       if (axis[a] != original) {
         new_axis.push_back(axis[a]);
         new_repeat.push_back(repeat[a]);
@@ -416,7 +416,7 @@ void Graph::ApplyMerge(NodeView &node, AxisId merged_axis_id, const std::vector<
 
   node.attr.sched.axis = new_axis;
 
-  for (int i = 0; i < node->GetAllOutDataAnchorsSize(); i++) {
+  for (uint32_t i = 0; i < node->GetAllOutDataAnchorsSize(); i++) {
     vector<AxisId> new_axis;
     vector<SizeExpr> new_repeat;
     vector<SizeExpr> new_strides;
@@ -428,7 +428,7 @@ void Graph::ApplyMerge(NodeView &node, AxisId merged_axis_id, const std::vector<
     SizeExpr merge_repeat;
 
     auto cur = original.begin();
-    for (int a = 0; a < axis.size(); a++) {
+    for (uint32_t a = 0; a < axis.size(); a++) {
       if (axis[a] != *cur && cur != original.begin() && cur != original.end()) {
         throw std::runtime_error("Miss some axis in merge");
       }

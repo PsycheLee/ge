@@ -2,6 +2,7 @@ set (CMAKE_CXX_FLAGS "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fsta
 set (CMAKE_C_FLAGS   "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack")
 
 SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../..)
+set(CMAKE_BUILD_TYPE Debug)
 
 file(GLOB SOURCES
     testcase/test_expr/*.cpp
@@ -15,12 +16,24 @@ file(GLOB SOURCES
     testcase/stub/*.cpp
     testcase/att_st_test/att_test.cpp
     testcase/utils_test/*.cpp
+    testcase/gen_model_info/*.cpp
+    testcase/utils_test/*.cpp
     )
 
 add_executable(att_st
         #testcase/test_generator.cpp
         ${SOURCES}
         )
+
+set(ASCEND_ROOT $ENV{ASCEND_AICPU_PATH}) # e.g. /usr/local/Ascend/ascend-toolkit/latest
+set(ASCEND_OPENSDK $ENV{ASCEND_CUSTOM_PATH}/opensdk/opensdk) # e.g. /usr/local/Ascend/latest/opensdk/opensdk
+set(CMAKE_FIND_ROOT_PATH
+        ${ASCEND_OPENSDK}/cmake
+        ${ASCEND_OPENSDK}/gtest
+        ${ASCEND_OPENSDK}/json)
+
+find_package(slog)
+find_package(nlohmann_json)
 
 target_include_directories(att_st PRIVATE
         ${TOP_DIR}
@@ -30,7 +43,14 @@ target_include_directories(att_st PRIVATE
         ${TOP_DIR}/generator
         ${TOP_DIR}/generator/preprocess
         ${TOP_DIR}/generator/solver_pass_gen
+        ${TOP_DIR}/gen_model_info/inc
+        ${TOP_DIR}/gen_model_info
         ${TOP_DIR}/test/st/testcase
+        ${INSTALL_BASE_DIR}/include/metadef/external
+        ${INSTALL_BASE_DIR}/include/metadef/graph
+        ${INSTALL_BASE_DIR}/include/metadef
+        ${INSTALL_BASE_DIR}/include/metadef/graph/utils
+        ${INSTALL_BASE_DIR}/json/include
         )
 
 target_compile_options(att_st PRIVATE
@@ -39,14 +59,15 @@ target_compile_options(att_st PRIVATE
         -fno-common
         -Wextra
         -Wfloat-equal
-        # -Werror
+        -Werror
         )
-add_compile_options(-std=c++11)
+add_compile_options(-std=c++14)
 
 target_link_options(att_st PRIVATE
         -rdynamic
         -Wl,-Bsymbolic
         -Wl,--exclude-libs,All
+        -L ${INSTALL_BASE_DIR}/lib
         )
 
 target_link_libraries(att_st PRIVATE
@@ -54,4 +75,8 @@ target_link_libraries(att_st PRIVATE
         symengine
         Boost::boost
         att
+        register
+        graph graph_base gert
+        exe_graph
+        nlohmann_json
         )

@@ -41,7 +41,7 @@ static std::string ComputeTypeToStr(ascir::ComputeType compute_type) {
     [ascir::COMPUTE_TRANPOSE] = "transpose"
   };
 
-  if (compute_type >= sizeof(TypeName) / sizeof(TypeName[0])) {
+  if (static_cast<uint32_t>(compute_type) >= sizeof(TypeName) / sizeof(TypeName[0])) {
     return "unknown";
   }
   return TypeName[compute_type];
@@ -53,7 +53,7 @@ static std::string ApiTypeToStr(ascir::ApiType compute_type) {
     [ascir::API_TYPE_COMPUTE] = "Compute",
   };
 
-  if (compute_type >= sizeof(TypeName) / sizeof(TypeName[0])) {
+  if (static_cast<uint32_t>(compute_type) >= sizeof(TypeName) / sizeof(TypeName[0])) {
       return "unknown";
   }
   return TypeName[compute_type];
@@ -68,7 +68,7 @@ static std::string ComputeUnitToStr(ascir::ComputeUnit compute_unit) {
     [ascir::UNIT_CUBE] = "Cube",
   };
 
-  if (compute_unit >= sizeof(TypeName) / sizeof(TypeName[0])) {
+  if (static_cast<uint32_t>(compute_unit) >= sizeof(TypeName) / sizeof(TypeName[0])) {
       return "unknown";
   }
   return TypeName[compute_unit];
@@ -81,7 +81,7 @@ static std::string AllocTypeToStr(ascir::AllocType alloc_type) {
     [ascir::ALLOC_TYPE_QUEUE] = "Queue",
   };
 
-  if (alloc_type >= sizeof(TypeName) / sizeof(TypeName[0])) {
+  if (static_cast<uint32_t>(alloc_type) >= sizeof(TypeName) / sizeof(TypeName[0])) {
       return "unknown";
   }
   return TypeName[alloc_type];
@@ -93,7 +93,7 @@ static std::string MemHardwareToStr(ascir::MemHardware mem_hardware) {
     [ascir::MEM_HARDWARE_UB] = "UB",
   };
 
-  if (mem_hardware >= sizeof(TypeName) / sizeof(TypeName[0])) {
+  if (static_cast<uint32_t>(mem_hardware) >= sizeof(TypeName) / sizeof(TypeName[0])) {
       return "unknown";
   }
   return TypeName[mem_hardware];
@@ -106,7 +106,7 @@ static std::string PositionToStr(ascir::Position position) {
     [ascir::POSITION_VECOUT] = "VECOUT",
   };
 
-  if (position >= sizeof(TypeName) / sizeof(TypeName[0])) {
+  if (static_cast<uint32_t>(position) >= sizeof(TypeName) / sizeof(TypeName[0])) {
       return "unknown";
   }
   return TypeName[position];
@@ -131,7 +131,7 @@ static std::string SizeExprStr(const ascir::Graph &graph, const ascir::SizeExpr 
     ss << "1";
   } else {
     ss << graph.size_var[size_expr.nums[0]].name;
-    for (int i = 1; i < size_expr.nums.size(); ++i) {
+    for (uint32_t i = 1; i < size_expr.nums.size(); ++i) {
       ss << '*' << graph.size_var[size_expr.nums[i]].name;
     }
   }
@@ -252,7 +252,7 @@ static std::stringstream &NodeAttrStr(std::stringstream &ss, const ascir::Graph 
   if (verbose) {
     const auto loop_axis = node.attr.sched.loop_axis;
     const auto axis = graph.axis();
-    if ((loop_axis >= 0) && (loop_axis < axis.size())) {
+    if ((loop_axis >= 0) && (static_cast<uint32_t>(loop_axis) < axis.size())) {
       ss << "    .loop_axis = " << axis[loop_axis].name << std::endl;
     }
   }

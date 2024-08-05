@@ -18,7 +18,8 @@
 #define EXPR_GEN_SET_OPERATION_H_
 
 #include <vector>
-#include "expr.h"
+#include "base_expr.h"
+#include "error_code.h"
 
 namespace att {
 // 表示取值范围的集合
@@ -26,8 +27,8 @@ struct DimRange {
   Expr upper_bound;
   Expr lower_bound;
   bool operator== (const DimRange &v) const {
-    return (this->upper_bound->ToString() == v.upper_bound->ToString()) &&
-           (this->lower_bound->ToString() == v.lower_bound->ToString());
+    return (this->upper_bound->Str() == v.upper_bound->Str()) &&
+           (this->lower_bound->Str() == v.lower_bound->Str());
   }
 };
 using Coordinates = std::vector<DimRange>;

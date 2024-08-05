@@ -21,8 +21,8 @@
 namespace att {
 std::vector<DimRange> SetOperation::Diff(DimRange &range1, DimRange &range2) {
   std::vector<DimRange> new_dim_ranges;
-  if ((range1.lower_bound->ToString() == range2.lower_bound->ToString()) &&
-      (range1.upper_bound->ToString() == range2.upper_bound->ToString())) {
+  if ((range1.lower_bound->Str() == range2.lower_bound->Str()) &&
+      (range1.upper_bound->Str() == range2.upper_bound->Str())) {
     return new_dim_ranges;
   }
   Expr ori_lower_bound = range1.lower_bound;
@@ -37,11 +37,11 @@ std::vector<DimRange> SetOperation::Diff(DimRange &range1, DimRange &range2) {
   upper_range.lower_bound = upper_bound;
   upper_range.upper_bound = ori_upper_bound;
 
-  if (lower_range.lower_bound->ToString() == lower_range.upper_bound->ToString()) {
+  if (lower_range.lower_bound->Str() == lower_range.upper_bound->Str()) {
     new_dim_ranges.emplace_back(upper_range);
     return new_dim_ranges;
   }
-  if (upper_range.lower_bound->ToString() == upper_range.upper_bound->ToString()) {
+  if (upper_range.lower_bound->Str() == upper_range.upper_bound->Str()) {
     new_dim_ranges.emplace_back(lower_range);
     return new_dim_ranges;
   }
@@ -148,11 +148,11 @@ void SetOperation::ProductImplement(std::vector<std::vector<uint32_t>> &seq,
 }
 
 Expr SetOperation::SetComputation(TensorRange &range) {
-  Expr totalNum = IntImm(BIT_32, 0U);
+  Expr totalNum = IntImm(0U);
   for (auto &coordinate : range) {
-    Expr num = IntImm(BIT_32, 1U);
+    Expr num = IntImm(1U);
     for (auto &dim_range : coordinate) {
-      num = Mul(num, Max(IntImm(BIT_32, 0U), Sub(dim_range.upper_bound, dim_range.lower_bound)));
+      num = Mul(num, Max(IntImm(0U), Sub(dim_range.upper_bound, dim_range.lower_bound)));
     }
     totalNum = Add(totalNum, num);
   }

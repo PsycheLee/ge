@@ -16,108 +16,99 @@
 
 #include "ascendc_api_perf.h"
 #include <string>
+#include <algorithm>
+#include <numeric>
 #include "log.h"
 
 namespace att {
-static std::string g_move_gm_to_l1 = "T_LoadTscm";
-static std::string g_move_l2_to_l1 = "CopyL2ToL1";
-static std::string g_move_l1_to_l0a = "T_LoadA";
-static std::string g_move_l1_to_l0b = "T_LoadB";
-static std::string g_move_l0c_to_l2 = "CopyL0CToL2";
-static std::string g_move_l0c_to_gm = "T_FixPipeTrans";
-static std::string g_compute_vector = "VectorCompute";
-static std::string g_compute_cube = "T_Mmad";
+static std::string kMoveGmToL1 = "LoadTscm";
+static std::string kMoveL2ToL1 = "CopyL2ToL1";
+static std::string kMoveL1ToL0a = "LoadA";
+static std::string kMoveL1ToL0b = "LoadB";
+static std::string kMoveL0cToL2 = "CopyL0CToL2";
+static std::string kMoveL0cToGm = "FixPipeTrans";
+static std::string kComputeVector = "VectorCompute";
+static std::string kComputeCube = "Mmad";
+static std::string kMoveGmToUb = "Load";
+static std::string kMoveUbToGm = "Store";
+static std::string kAbs = "Abs";
+static std::string kSub = "Sub";
+static std::string kDiv = "Div";
+static std::string kExp = "Exp";
+static std::string kMax = "Max";
+static std::string kSum = "Sum";
+static std::string kCast = "Cast";
+static std::string kBroadcast = "Broadcast";
+static std::string kMul = "Mul";
+static std::string kAdd = "Add";
+static std::string kWhere = "Where";
+static std::string kNeg = "Neg";
+static std::string kRsqrt = "Rsqrt";
+static std::string kConstant = "Constant";
+static std::string kReduction = "Reduction";
+static std::string kStoreReduce = "StoreReduction";
+static std::string kToType = "ToType";
+static std::string kSigmoid = "Sigmoid";
+static std::string kMuls = "Muls";
+static std::string kFlashSoftmax = "FlashSoftmax";
+static std::string kDropOut = "Dropout";
+static std::string kMatMul = "MatMul";
+static std::string kSelect = "Select";
 
-// auto fuse case: abs
-static std::string g_move_gm_to_ub = "Load";
-static std::string g_move_ub_to_gm = "Store";
-static std::string g_abs = "Abs";
-
-// auto fuse case:softmax
-static std::string g_sub = "Sub";
-static std::string g_div = "Div";
-static std::string g_exp = "Exp";
-static std::string g_max = "Max";
-static std::string g_sum = "Sum";
-static std::string g_cast = "Cast";
-static std::string g_broadcast = "Broadcast";
-
-// auto fuse case:
-static std::string g_mul = "Mul";
-static std::string g_add = "Add";
-static std::string g_where = "Where";
-static std::string g_neg = "Neg";
-static std::string g_rsqrt = "Rsqrt";
-static std::string g_constant = "Constant";
-static std::string g_reduction = "Reduction";
-static std::string g_store_reduce = "Store_Reduction";
-static std::string g_to_type = "To_Type";
-static std::string g_sigmoid = "Sigmoid";
-static std::string g_muls = "Muls";
-static std::string g_flash_softmax = "FlashSoftmax";
-static std::string g_drop_out = "Dropout";
-static std::string g_matmul = "MatMul";
-static std::string g_select = "Select";
-
-const std::map<std::string, Expr> BANDWIDTH_MAP = {
-  {g_move_gm_to_l1, IntExpr(32U)},
-  {g_move_l2_to_l1, IntExpr(110U)},
-  {g_move_l1_to_l0a, IntExpr(512U)},
-  {g_move_l1_to_l0b, IntExpr(256U)},
-  {g_move_l0c_to_l2, IntExpr(86U)},
-  {g_move_l0c_to_gm, IntExpr(32U)},
-  {g_move_gm_to_ub, IntExpr(32U)},
-  {g_move_ub_to_gm, IntExpr(32U)}
+const std::map<std::string, Expr> kBandwidthMap = {
+  {kMoveGmToL1, IntImm(32U)},
+  {kMoveL2ToL1, IntImm(110U)},
+  {kMoveL1ToL0a, IntImm(512U)},
+  {kMoveL1ToL0b, IntImm(256U)},
+  {kMoveL0cToL2, IntImm(86U)},
+  {kMoveL0cToGm, IntImm(32U)},
+  {kMoveGmToUb, IntImm(32U)},
+  {kMoveUbToGm, IntImm(32U)}
 };
 
-const std::map<std::string, PipeType> PIPELINE_MAP = {
-  {g_move_gm_to_l1, PipeType::AICORE_MTE2},
-  {g_move_l2_to_l1, PipeType::AICORE_MTE2},
-  {g_move_l1_to_l0a, PipeType::AICORE_MTE1},
-  {g_move_l1_to_l0b, PipeType::AICORE_MTE1},
-  {g_move_l0c_to_l2, PipeType::AIC_FIXPIPE },
-  {g_move_l0c_to_gm, PipeType::AIC_FIXPIPE },
-  {g_compute_vector, PipeType::AICORE_VEC },
-  {g_compute_cube, PipeType::AICORE_CUBE },
-
-  // auto fuse case: abs
-  {g_move_gm_to_ub, PipeType::AIV_MTE2},
-  {g_move_ub_to_gm, PipeType::AIV_MTE3},
-  {g_abs, PipeType::AICORE_VEC},
-
-  // auto fuse case: softmax
-  {g_sub, PipeType::AICORE_VEC},
-  {g_div, PipeType::AICORE_VEC},
-  {g_exp, PipeType::AICORE_VEC},
-  {g_max, PipeType::AICORE_VEC},
-  {g_sum, PipeType::AICORE_VEC},
-  {g_cast, PipeType::AICORE_VEC},
-  {g_broadcast, PipeType::AICORE_VEC},
-  {g_muls, PipeType::AICORE_VEC},
-  {g_flash_softmax, PipeType::AICORE_VEC},
-  {g_drop_out, PipeType::AICORE_VEC},
-  {g_select, PipeType::AICORE_VEC},
-  {g_matmul, PipeType::AIC_MTE2},
-
-  // auto fuse case:
-  {g_mul, PipeType::AICORE_VEC},
-  {g_add, PipeType::AICORE_VEC},
-  {g_where, PipeType::AICORE_VEC},
-  {g_neg, PipeType::AICORE_VEC},
-  {g_rsqrt, PipeType::AICORE_VEC},
-  {g_constant, PipeType::AICORE_VEC},
-  {g_reduction, PipeType::AICORE_VEC},
-  {g_store_reduce, PipeType::AICORE_VEC},
-  {g_to_type, PipeType::AICORE_VEC},
-  {g_sigmoid, PipeType::AICORE_VEC},
+const std::map<std::string, PipeType> kPipelineMap = {
+  {kMoveGmToL1, PipeType::AICORE_MTE2},
+  {kMoveL2ToL1, PipeType::AICORE_MTE2},
+  {kMoveL1ToL0a, PipeType::AICORE_MTE1},
+  {kMoveL1ToL0b, PipeType::AICORE_MTE1},
+  {kMoveL0cToL2, PipeType::AIC_FIXPIPE },
+  {kMoveL0cToGm, PipeType::AIC_FIXPIPE },
+  {kComputeVector, PipeType::AICORE_VEC },
+  {kComputeCube, PipeType::AICORE_CUBE },
+  {kMoveGmToUb, PipeType::AIV_MTE2},
+  {kMoveUbToGm, PipeType::AIV_MTE3},
+  {kAbs, PipeType::AICORE_VEC},
+  {kSub, PipeType::AICORE_VEC},
+  {kDiv, PipeType::AICORE_VEC},
+  {kExp, PipeType::AICORE_VEC},
+  {kMax, PipeType::AICORE_VEC},
+  {kSum, PipeType::AICORE_VEC},
+  {kCast, PipeType::AICORE_VEC},
+  {kBroadcast, PipeType::AICORE_VEC},
+  {kMuls, PipeType::AICORE_VEC},
+  {kFlashSoftmax, PipeType::AICORE_VEC},
+  {kDropOut, PipeType::AICORE_VEC},
+  {kSelect, PipeType::AICORE_VEC},
+  {kMatMul, PipeType::AIC_MTE2},
+  {kMul, PipeType::AICORE_VEC},
+  {kAdd, PipeType::AICORE_VEC},
+  {kWhere, PipeType::AICORE_VEC},
+  {kNeg, PipeType::AICORE_VEC},
+  {kRsqrt, PipeType::AICORE_VEC},
+  {kConstant, PipeType::AICORE_VEC},
+  {kReduction, PipeType::AICORE_VEC},
+  {kStoreReduce, PipeType::AICORE_VEC},
+  {kToType, PipeType::AICORE_VEC},
+  {kSigmoid, PipeType::AICORE_VEC},
 };
 
-const auto nd_2_nz_start_cost = IntExpr(210U);
-const auto mte1_start_cost = IntExpr(26U); // 1971
-const auto head_cost = IntExpr(4U);
-const auto a = IntExpr(1U);
-const auto b = IntExpr(1U);
+const auto kNd2NzStartCost = IntImm(210U);
+const auto kMte1StartCost = IntImm(26U);
+const auto kHeadCost = IntImm(4U);
+const auto kInitA = IntImm(1U);
+const auto kInitB = IntImm(1U);
 
+#ifndef FORMULAS_PERF
 std::string GetPerfFuncKey(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                            const std::vector<TensorShapeInfo> &output_shapes) {
   std::stringstream ss;
@@ -130,7 +121,7 @@ std::string GetPerfFuncKey(const std::string &op_type, const std::vector<TensorS
   }
   ss << "(";
   for (size_t i = 0U; i < input_shapes.size(); ++i) {
-    if (i == (input_shapes.size() - 1)) {
+    if (i == (input_shapes.size() - 1U)) {
       ss << input_shapes[i].GetDimExpr();
     } else {
       ss << input_shapes[i].GetDimExpr() << ",";
@@ -138,7 +129,7 @@ std::string GetPerfFuncKey(const std::string &op_type, const std::vector<TensorS
   }
   ss << ",";
   for (size_t i = 0U; i < output_shapes.size(); ++i) {
-    if (i == (output_shapes.size() - 1)) {
+    if (i == (output_shapes.size() - 1U)) {
       ss << output_shapes[i].GetDimExpr();
     } else {
       ss << output_shapes[i].GetDimExpr() << ",";
@@ -147,25 +138,33 @@ std::string GetPerfFuncKey(const std::string &op_type, const std::vector<TensorS
   ss << ")";
   return ss.str();
 }
+#endif
+
+perf GetPerfFunc(const std::string &op_type) {
+  return EvalCosts::Instance().GetFunc(op_type);
+}
 
 std::map<PipeType, Expr> Copy(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                               const std::vector<TensorShapeInfo> &output_shapes,
                               const std::map<HardwareDef, Expr> &left_space) {
   std::map<PipeType, Expr> perf;
+  (void)left_space;
+  if (input_shapes.size() == 0U || output_shapes.size() == 0U) {
+    return perf;
+  }
   auto data_type_size = input_shapes[0].data_type_size;
   auto dims = output_shapes[0].dims;
   auto input_dims = input_shapes[0].dims;
-  auto cur_left_space = left_space;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), IntExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
-  Expr inputDimProduct = accumulate(input_dims.begin(), input_dims.end(), IntExpr(1),
+  Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
+  Expr inputDimProduct = accumulate(input_dims.begin(), input_dims.end(), IntImm(1),
                                     [](Expr a, Expr b) { return Mul(a, b); });
-  if (op_type == g_move_l0c_to_gm) {
+  if (op_type == kMoveL0cToGm) {
     dim_product = inputDimProduct;
   }
-  Expr data_size = Mul(dim_product, IntExpr(data_type_size));
-  auto cycles = Div(data_size, BANDWIDTH_MAP.at(op_type));
-  auto weight = Div(IntExpr(256), Sub(Mul(dims.back(), a), b));
-  perf[PIPELINE_MAP.at(op_type)] = Mul(cycles, weight);
+  Expr data_size = Mul(dim_product, IntImm(data_type_size));
+  auto cycles = Div(data_size, kBandwidthMap.at(op_type));
+  auto weight = Div(IntImm(256), Sub(Mul(dims.back(), kInitA), kInitB));
+  perf[kPipelineMap.at(op_type)] = Mul(cycles, weight);
   return perf;
 }
 
@@ -173,65 +172,63 @@ std::map<PipeType, Expr> CopyGMtoL1(const std::string &op_type, const std::vecto
                                     const std::vector<TensorShapeInfo> &output_shapes,
                                     const std::map<HardwareDef, Expr> &left_space) {
   std::map<PipeType, Expr> perf;
+  (void)left_space;
+  if (input_shapes.size() == 0U || output_shapes.size() == 0U) {
+    return perf;
+  }
   auto data_type_size = input_shapes[0].data_type_size;
   auto dims = output_shapes[0].dims;
-  auto cur_left_space = left_space;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), IntExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
-  Expr data_size = Mul(dim_product, IntExpr(data_type_size));
-  auto cycles = Div(data_size, BANDWIDTH_MAP.at(op_type));
-  cycles = Add(cycles, nd_2_nz_start_cost);
-  auto weight = Div(IntExpr(256), Sub(Mul(dims.back(), a), b));
-  perf[PIPELINE_MAP.at(op_type)] = Mul(cycles, weight);
+  Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
+  Expr data_size = Mul(dim_product, IntImm(data_type_size));
+  auto cycles = Div(data_size, kBandwidthMap.at(op_type));
+  cycles = Add(cycles, kNd2NzStartCost);
+  auto weight = Div(IntImm(256), Sub(Mul(dims.back(), kInitA), kInitB));
+  perf[kPipelineMap.at(op_type)] = Mul(cycles, weight);
   return perf;
 }
 
-std::map<PipeType, Expr> CopyfromL1(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+std::map<PipeType, Expr> CopyFromL1(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                     const std::vector<TensorShapeInfo> &output_shapes,
                                     const std::map<HardwareDef, Expr> &left_space) {
   std::map<PipeType, Expr> perf;
+  (void)left_space;
+  if (input_shapes.size() == 0U || output_shapes.size() == 0U) {
+    return perf;
+  }
   auto data_type_size = input_shapes[0].data_type_size;
   auto dims = output_shapes[0].dims;
-  auto cur_left_space = left_space;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), IntExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
-  Expr data_size = Mul(dim_product, IntExpr(data_type_size));
-  auto cycles = Div(data_size, BANDWIDTH_MAP.at(op_type));
-  cycles = Add(cycles, mte1_start_cost);
-  auto weight = Div(IntExpr(256), Sub(Mul(dims.back(), a), b));
-  perf[PIPELINE_MAP.at(op_type)] = Mul(cycles, weight);
+  Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
+  Expr data_size = Mul(dim_product, IntImm(data_type_size));
+  auto cycles = Div(data_size, kBandwidthMap.at(op_type));
+  cycles = Add(cycles, kMte1StartCost);
+  auto weight = Div(IntImm(256), Sub(Mul(dims.back(), kInitA), kInitB));
+  perf[kPipelineMap.at(op_type)] = Mul(cycles, weight);
   return perf;
 }
 
 std::map<PipeType, Expr> CubeCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                      const std::vector<TensorShapeInfo> &output_shapes,
-                                    const std::map<HardwareDef, Expr> &left_space) {
+                                     const std::map<HardwareDef, Expr> &left_space) {
   std::map<PipeType, Expr> perf;
-  auto aShape = input_shapes[0].dims;
-  auto bShape = input_shapes[1].dims;
+  (void)left_space;
+  if (input_shapes.size() < 2U || output_shapes.size() == 0U) {
+    return perf;
+  }
+  auto a_shape = input_shapes[0].dims;
+  auto b_shape = input_shapes[1].dims;
   auto output_dims = output_shapes[0].dims;
-  auto cur_left_space = left_space;
-  auto cycles = IntExpr(1);
-  // 假设BsMK，weight为KN，Bs*M*K*N
-  if (aShape.size() >= 2U) {
-    for (uint32_t i = 0U; i < aShape.size(); i++) {
+  auto cycles = IntImm(1);
+  if (a_shape.size() >= 2U) {
+    for (uint32_t i = 0U; i < a_shape.size(); i++) {
       auto length = input_shapes[0].dims[i];
-      cycles = Mul(cycles, Div(Add(length, IntExpr(15)), IntExpr(16)));
+      cycles = Mul(cycles, Div(Add(length, IntImm(15)), IntImm(16)));
     }
-    for (uint32_t i = 1U; i < bShape.size(); i++) {
+    for (uint32_t i = 1U; i < b_shape.size(); i++) {
       auto length = input_shapes[1].dims[i];
-      cycles = Mul(cycles, Div(Add(length, IntExpr(15)), IntExpr(16)));
+      cycles = Mul(cycles, Div(Add(length, IntImm(15)), IntImm(16)));
     }
   }
-  perf[PIPELINE_MAP.at(op_type)] = cycles;
-  return perf;
-}
-
-std::map<PipeType, Expr> MatmulCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                       const std::vector<TensorShapeInfo> &output_shapes,
-                                       const std::map<HardwareDef, Expr> &left_space) {
-  std::map<PipeType, Expr> perf;
-  auto funcKey = GetPerfFuncKey(op_type, input_shapes, output_shapes);
-  auto funcKeyExpr = StringImm(funcKey);
-  perf[PipeType::AIC_MTE2] = funcKeyExpr;
+  perf[kPipelineMap.at(op_type)] = cycles;
   return perf;
 }
 
@@ -239,332 +236,451 @@ std::map<PipeType, Expr> VectorCompute(const std::string &op_type, const std::ve
                                        const std::vector<TensorShapeInfo> &output_shapes,
                                        const std::map<HardwareDef, Expr> &left_space) {
   std::map<PipeType, Expr> perf;
+  (void)left_space;
+  if (input_shapes.size() == 0U || output_shapes.size() == 0U) {
+    return perf;
+  }
   auto dims = input_shapes[0].dims.size() > output_shapes[0].dims.size() ?
               input_shapes[0].dims : output_shapes[0].dims;
   auto data_type_size = input_shapes[0].data_type_size > output_shapes[0].data_type_size ?
                         input_shapes[0].data_type_size : output_shapes[0].data_type_size;
-  auto cur_left_space = left_space;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), IntExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
-  Expr data_size = Mul(dim_product, IntExpr(data_type_size));
-  auto cycles = Div(data_size, IntExpr(128));
-  auto weight = Div(IntExpr(256), Sub(Mul(dims.back(), a), b));
+  Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
+  Expr data_size = Mul(dim_product, IntImm(data_type_size));
+  auto cycles = Div(data_size, IntImm(128));
+  auto weight = Div(IntImm(256), Sub(Mul(dims.back(), kInitA), kInitB));
   cycles = Mul(cycles, weight);
-  perf[PIPELINE_MAP.at(op_type)] = Add(cycles, head_cost);
+  perf[kPipelineMap.at(op_type)] = Add(cycles, kHeadCost);
   return perf;
 }
 
-std::map<PipeType, Expr> AddCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                    const std::vector<TensorShapeInfo> &output_shapes,
-                                    const std::map<HardwareDef, Expr> &left_space) {
-  Expr t, a, b, c, h;
-  if (input_shapes[0].data_type == "float32") {
-    t = FloatExpr(62.17f);
-    a = FloatExpr(0.0f);
-    b = FloatExpr(0.0f);
-    c = FloatExpr(0.81f);
-    h = FloatExpr(34.94f);
-  }
-  std::map<PipeType, Expr> perf;
-  auto dims = input_shapes[0].dims;
-  auto data_type_size = input_shapes[0].data_type_size;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), IntExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
-  auto cycles = Div(dim_product, t);
-  auto weight = Add(Div(a, Add(dims.back(), b)), c);
-  cycles = Mul(cycles, weight);
-  perf[PIPELINE_MAP.at(op_type)] = Add(cycles, h);
-  return perf;
-}
-
-std::map<PipeType, Expr> MulsCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                     const std::vector<TensorShapeInfo> &output_shapes,
-                                     const std::map<HardwareDef, Expr> &left_space) {
-  Expr t, a, b, c, h;
-  if (input_shapes[0].data_type == "float32") {
-    t = FloatExpr(2425.89f);
-    a = FloatExpr(0.02f);
-    b = FloatExpr(-64.0f);
-    c = FloatExpr(13.13f);
-    h = FloatExpr(54.00f);
-  }
-  std::map<PipeType, Expr> perf;
-  auto dims = input_shapes[0].dims;
-  auto data_type_size = input_shapes[0].data_type_size;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), IntExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
-  auto cycles = Div(dim_product, t);
-  auto weight = Add(Div(a, Add(dims.back(), b)), c);
-  cycles = Mul(cycles, weight);
-  perf[PIPELINE_MAP.at(op_type)] = Add(cycles, h);
-  return perf;
-}
-
-std::map<PipeType, Expr> MulCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                    const std::vector<TensorShapeInfo> &output_shapes,
-                                    const std::map<HardwareDef, Expr> &left_space) {
-  Expr t, a, b, c, h;
-  if (input_shapes[0].data_type == "float32") {
-    t = FloatExpr(483.11f);
-    a = FloatExpr(0.0f);
-    b = FloatExpr(0.0f);
-    c = FloatExpr(6.29f);
-    h = FloatExpr(37.93f);
-  }
-  std::map<PipeType, Expr> perf;
-  auto dims = input_shapes[0].dims;
-  auto data_type_size = input_shapes[0].data_type_size;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), IntExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
-  auto cycles = Div(dim_product, t);
-  auto weight = Add(Div(a, Add(dims.back(), b)), c);
-  cycles = Mul(cycles, weight);
-  perf[PIPELINE_MAP.at(op_type)] = Add(cycles, h);
-  return perf;
-}
-
-std::map<PipeType, Expr> DropoutCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                        const std::vector<TensorShapeInfo> &output_shapes,
-                                        const std::map<HardwareDef, Expr> &left_space) {
-  Expr t, a, b, c, h;
-  if (input_shapes[0].data_type == "float32") {
-    t = FloatExpr(50.05f);
-    a = FloatExpr(0.0f);
-    b = FloatExpr(0.0f);
-    c = FloatExpr(0.99f);
-    h = FloatExpr(74.52f);
-  }
-  std::map<PipeType, Expr> perf;
-  auto dims = input_shapes[0].dims;
-  auto data_type_size = input_shapes[0].data_type_size;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), IntExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
-  auto cycles = Div(dim_product, t);
-  auto weight = Add(Div(a, Add(dims.back(), b)), c);
-  cycles = Mul(cycles, weight);
-  perf[PIPELINE_MAP.at(op_type)] = Add(cycles, h);
-  return perf;
-}
-
-std::map<PipeType, Expr> SelectCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                       const std::vector<TensorShapeInfo> &output_shapes,
-                                       const std::map<HardwareDef, Expr> &left_space) {
-  Expr t, a, b, c, h;
-  if (input_shapes[0].data_type == "float32") {
-    t = FloatExpr(4.75f);
-    a = FloatExpr(1.05f);
-    b = FloatExpr(-47.27f);
-    c = FloatExpr(0.06f);
-    h = FloatExpr(101.88f);
-  }
-  std::map<PipeType, Expr> perf;
-  auto dims = input_shapes[0].dims;
-  auto data_type_size = input_shapes[0].data_type_size;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), IntExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
-  auto cycles = Div(dim_product, t);
-  auto weight = Add(Div(a, Add(dims.back(), b)), c);
-  cycles = Mul(cycles, weight);
-  perf[PIPELINE_MAP.at(op_type)] = Add(cycles, h);
-  return perf;
-}
-
-std::map<PipeType, Expr> DivCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                    const std::vector<TensorShapeInfo> &output_shapes,
-                                    const std::map<HardwareDef, Expr> &left_space) {
-  Expr t, a, b, c, h;
-  if (input_shapes[0].data_type == "float32") {
-    t = FloatExpr(0.80f);
-    a = FloatExpr(4.10f);
-    b = FloatExpr(174.38f);
-    c = FloatExpr(0.02f);
-    h = FloatExpr(55.06f);
-  }
-  std::map<PipeType, Expr> perf;
-  auto dims = input_shapes[0].dims;
-  auto data_type_size = input_shapes[0].data_type_size;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), IntExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
-  auto cycles = Div(dim_product, t);
-  auto weight = Add(Div(a, Add(dims.back(), b)), c);
-  cycles = Mul(cycles, weight);
-  perf[PIPELINE_MAP.at(op_type)] = Add(cycles, h);
-  return perf;
-}
-
-std::map<PipeType, Expr> CastCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                     const std::vector<TensorShapeInfo> &output_shapes,
-                                    const std::map<HardwareDef, Expr> &left_space) {
-  Expr constant = IntExpr(18);
-  std::map<PipeType, Expr> perf;
-  perf[PIPELINE_MAP.at(op_type)] = constant;
-  return perf;
-}
-
-std::map<PipeType, Expr> SoftmaxFlashV2(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                        const std::vector<TensorShapeInfo> &output_shapes,
-                                        const std::map<HardwareDef, Expr> &left_space) {
-  Expr t, a, b, c, h;
-  if (input_shapes[0].data_type == "float32") {
-    t = FloatExpr(0.89f);
-    a = FloatExpr(6.14f);
-    b = FloatExpr(-5.60f);
-    c = FloatExpr(0.06f);
-    h = FloatExpr(44.39f);
-  }
-  std::map<PipeType, Expr> perf;
-  auto dims = input_shapes[0].dims;
-  auto data_type_size = input_shapes[0].data_type_size;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), IntExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
-  auto cycles = Div(dim_product, t);
-  auto weight = Add(Div(a, Add(dims.back(), b)), c);
-  cycles = Mul(cycles, weight);
-  perf[PIPELINE_MAP.at(op_type)] = Add(cycles, h);
-  return perf;
-}
 
 std::map<PipeType, Expr> Sigmoid(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                  const std::vector<TensorShapeInfo> &output_shapes,
                                  const std::map<HardwareDef, Expr> &left_space) {
   std::map<PipeType, Expr> perf;
   perf = VectorCompute(op_type, input_shapes, output_shapes, left_space);
-  perf[PIPELINE_MAP.at(op_type)] = Mul(perf[PIPELINE_MAP.at(op_type)], IntExpr(3));
+  perf[kPipelineMap.at(op_type)] = Mul(perf[kPipelineMap.at(op_type)], IntImm(3));
   return perf;
 }
 
-std::map<PipeType, Expr> CopyBase(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                  const std::vector<TensorShapeInfo> &output_shapes,
-                                  const std::map<HardwareDef, Expr> &left_space) {
+std::map<PipeType, Expr> MatmulCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                       const std::vector<TensorShapeInfo> &output_shapes,
+                                       const std::map<HardwareDef, Expr> &left_space) {
   std::map<PipeType, Expr> perf;
-  auto shapes = output_shapes;
-  if (PIPELINE_MAP.at(op_type) == PipeType::AIV_MTE3) {
-    shapes = input_shapes;
+#ifdef FORMULAS_PERF
+  (void)left_space;
+  if (input_shapes.size() < 2U || output_shapes.size() == 0U) {
+    return perf;
   }
-  auto data_type_size = shapes[0].data_type_size;
-  auto dims = shapes[0].dims;
-  auto output_dims = output_shapes[0].dims;
-  auto cur_left_space = left_space;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), IntExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
-  Expr data_size = Mul(dim_product, IntExpr(data_type_size));
-  auto cycles = Div(data_size, BANDWIDTH_MAP.at(op_type));
-  if (output_dims.size() > 0U) {
-    auto weight = Div(IntExpr(256), Sub(Mul(dims.back(), a), b));
-    cycles = Mul(cycles, weight);
-    perf[PIPELINE_MAP.at(op_type)] = Add(cycles, IntExpr(32));
-  } else {
-    perf[PIPELINE_MAP.at(op_type)] = cycles;
+  auto a_shape = input_shapes[0].dims;
+  auto b_shape = input_shapes[1].dims;
+  auto c_shape = output_shapes[0].dims;
+  (void) op_type;
+  auto input_size = a_shape.size();
+  auto output_size = c_shape.size();
+  if (input_size < 2U || output_size < 2U) {
+      ATTLOGW("MatMul input/output shape is not valid.");
+      return perf;
   }
+  auto m = c_shape[output_size - 2U];
+  auto k = a_shape[input_size - 1U];
+  auto n = c_shape[output_size - 1U];
+  m = Div(m, IntImm(16));
+  k = Div(k, IntImm(16));
+  n = Div(n, IntImm(16));
+  auto bw_gm = DoubleImm(4.7087f);
+  auto bw_l2 = DoubleImm(62.2890f);
+  auto alpha_a = DoubleImm(0.9504f);
+  auto beta_a = DoubleImm(20.0944f);
+  auto gamma_a = DoubleImm(1.2069f);
+  auto alpha_b = DoubleImm(0.8999f);
+  auto beta_b = DoubleImm(0.3985f);
+  auto gamma_b = DoubleImm(0.9217f);
+  auto eps_a = DoubleImm(0.0000000014f);
+  auto eps_b = DoubleImm(0.0000000026f);
+  auto factor_a = Add(Mul(k, gamma_a), eps_a);
+  auto factor_b = Add(Mul(n, gamma_b), eps_b);
+  auto repeat_a = Add(Mul(n, alpha_a), beta_a);
+  auto repeatB = Add(Mul(m, alpha_b), beta_b);
+  auto load_a_gm = Div(Mul(m, k), bw_gm);
+  auto load_a_l2 = Mul(Div(Mul(m, k), bw_l2), repeat_a);
+  auto load_b_gm = Div(Mul(k, n), bw_gm);
+  auto load_b_l2 = Mul(Div(Mul(k, n), bw_l2), repeatB);
+  auto mte2_cycle = Add(Mul(Add(load_a_gm, load_a_l2), factor_a), Mul(Add(load_b_gm, load_b_l2), factor_b));
+  auto factor1 = DoubleImm(0.005784f);
+  auto factor2 = DoubleImm(0.003456f);
+  auto factor3 = DoubleImm(0.009211f);
+  auto ratio_m = Mul(m, factor1);
+  auto ratio_n = Mul(n, factor2);
+  auto ratio_k = Mul(k, factor3);
+  auto factor4 = DoubleImm(37316800400.0f);
+  auto factor5 = DoubleImm(172892216000.0f);
+  auto factor6 = DoubleImm(87941155700.0f);
+  auto ratio_a = Div(Mul(m, k), factor4);
+  auto ratio_b = Div(Mul(n, k), factor6);
+  auto ratio_c = Div(Mul(m, n), factor5);
+  auto ratio = Add(Add(ratio_a, ratio_b), ratio_c);
+  ratio = Add(ratio, Add(Add(ratio_m, ratio_n), ratio_k));
+  mte2_cycle = Div(mte2_cycle, ratio);
+  perf[PipeType::AIC_MTE2] = mte2_cycle;
+#else
+  auto func_key = GetPerfFuncKey(op_type, input_shapes, output_shapes);
+  auto func_key_expr = Var(func_key);
+  perf[PipeType::AIC_MTE2] = func_key_expr;
+#endif
+  return perf;
+}
+
+std::map<PipeType, Expr> AddCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                    const std::vector<TensorShapeInfo> &output_shapes,
+                                    const std::map<HardwareDef, Expr> &left_space) {
+  Expr t;
+  Expr a;
+  Expr b;
+  Expr c;
+  Expr h;
+  if (input_shapes[0].data_type == "float32") {
+    t = DoubleImm(62.17f);
+    a = DoubleImm(0.0f);
+    b = DoubleImm(0.0f);
+    c = DoubleImm(0.81f);
+    h = DoubleImm(34.94f);
+  }
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  auto dims = input_shapes[0].dims;
+  auto data_type_size = input_shapes[0].data_type_size;
+  Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
+  auto cycles = Div(dim_product, t);
+  auto weight = Add(Div(a, Add(dims.back(), b)), c);
+  cycles = Mul(cycles, weight);
+  perf[kPipelineMap.at(op_type)] = Add(cycles, h);
+  return perf;
+}
+
+std::map<PipeType, Expr> MulsCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                     const std::vector<TensorShapeInfo> &output_shapes,
+                                     const std::map<HardwareDef, Expr> &left_space) {
+  Expr t;
+  Expr a;
+  Expr b;
+  Expr c;
+  Expr h;
+  if (input_shapes[0].data_type == "float32") {
+    t = DoubleImm(2425.89f);
+    a = DoubleImm(0.02f);
+    b = DoubleImm(-64.0f);
+    c = DoubleImm(13.13f);
+    h = DoubleImm(54.00f);
+  }
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  auto dims = input_shapes[0].dims;
+  auto data_type_size = input_shapes[0].data_type_size;
+  Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
+  auto cycles = Div(dim_product, t);
+  auto weight = Add(Div(a, Add(dims.back(), b)), c);
+  cycles = Mul(cycles, weight);
+  perf[kPipelineMap.at(op_type)] = Add(cycles, h);
+  return perf;
+}
+
+std::map<PipeType, Expr> MulCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                    const std::vector<TensorShapeInfo> &output_shapes,
+                                    const std::map<HardwareDef, Expr> &left_space) {
+  Expr t;
+  Expr a;
+  Expr b;
+  Expr c;
+  Expr h;
+  if (input_shapes[0].data_type == "float32") {
+    t = DoubleImm(483.11f);
+    a = DoubleImm(0.0f);
+    b = DoubleImm(0.0f);
+    c = DoubleImm(6.29f);
+    h = DoubleImm(37.93f);
+  }
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  auto dims = input_shapes[0].dims;
+  auto data_type_size = input_shapes[0].data_type_size;
+  Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
+  auto cycles = Div(dim_product, t);
+  auto weight = Add(Div(a, Add(dims.back(), b)), c);
+  cycles = Mul(cycles, weight);
+  perf[kPipelineMap.at(op_type)] = Add(cycles, h);
+  return perf;
+}
+
+std::map<PipeType, Expr> DropoutCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                        const std::vector<TensorShapeInfo> &output_shapes,
+                                        const std::map<HardwareDef, Expr> &left_space) {
+  Expr t;
+  Expr a;
+  Expr b;
+  Expr c;
+  Expr h;
+  if (input_shapes[0].data_type == "float32") {
+    t = DoubleImm(50.05f);
+    a = DoubleImm(0.0f);
+    b = DoubleImm(0.0f);
+    c = DoubleImm(0.99f);
+    h = DoubleImm(74.52f);
+  }
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  auto dims = input_shapes[0].dims;
+  auto data_type_size = input_shapes[0].data_type_size;
+  Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
+  auto cycles = Div(dim_product, t);
+  auto weight = Add(Div(a, Add(dims.back(), b)), c);
+  cycles = Mul(cycles, weight);
+  perf[kPipelineMap.at(op_type)] = Add(cycles, h);
+  return perf;
+}
+
+std::map<PipeType, Expr> SelectCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                       const std::vector<TensorShapeInfo> &output_shapes,
+                                       const std::map<HardwareDef, Expr> &left_space) {
+  Expr t;
+  Expr a;
+  Expr b;
+  Expr c;
+  Expr h;
+  if (input_shapes[0].data_type == "float32") {
+    t = DoubleImm(4.75f);
+    a = DoubleImm(1.05f);
+    b = DoubleImm(-47.27f);
+    c = DoubleImm(0.06f);
+    h = DoubleImm(101.88f);
+  }
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  auto dims = input_shapes[0].dims;
+  auto data_type_size = input_shapes[0].data_type_size;
+  Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
+  auto cycles = Div(dim_product, t);
+  auto weight = Add(Div(a, Add(dims.back(), b)), c);
+  cycles = Mul(cycles, weight);
+  perf[kPipelineMap.at(op_type)] = Add(cycles, h);
+  return perf;
+}
+
+std::map<PipeType, Expr> DivCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                    const std::vector<TensorShapeInfo> &output_shapes,
+                                    const std::map<HardwareDef, Expr> &left_space) {
+  Expr t;
+  Expr a;
+  Expr b;
+  Expr c;
+  Expr h;
+  if (input_shapes[0].data_type == "float32") {
+    t = DoubleImm(0.80f);
+    a = DoubleImm(4.10f);
+    b = DoubleImm(174.38f);
+    c = DoubleImm(0.02f);
+    h = DoubleImm(55.06f);
+  }
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  auto dims = input_shapes[0].dims;
+  auto data_type_size = input_shapes[0].data_type_size;
+  Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
+  auto cycles = Div(dim_product, t);
+  auto weight = Add(Div(a, Add(dims.back(), b)), c);
+  cycles = Mul(cycles, weight);
+  perf[kPipelineMap.at(op_type)] = Add(cycles, h);
+  return perf;
+}
+
+std::map<PipeType, Expr> CastCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                     const std::vector<TensorShapeInfo> &output_shapes,
+                                    const std::map<HardwareDef, Expr> &left_space) {
+  Expr constant = IntImm(18);
+  std::map<PipeType, Expr> perf;
+  perf[kPipelineMap.at(op_type)] = constant;
+  return perf;
+}
+
+std::map<PipeType, Expr> SoftmaxFlashV2(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                        const std::vector<TensorShapeInfo> &output_shapes,
+                                        const std::map<HardwareDef, Expr> &left_space) {
+  Expr t;
+  Expr a;
+  Expr b;
+  Expr c;
+  Expr h;
+  if (input_shapes[0].data_type == "float32") {
+    t = DoubleImm(0.89f);
+    a = DoubleImm(6.14f);
+    b = DoubleImm(-5.60f);
+    c = DoubleImm(0.06f);
+    h = DoubleImm(44.39f);
+  }
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  auto dims = input_shapes[0].dims;
+  auto data_type_size = input_shapes[0].data_type_size;
+  Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
+  auto cycles = Div(dim_product, t);
+  auto weight = Add(Div(a, Add(dims.back(), b)), c);
+  cycles = Mul(cycles, weight);
+  perf[kPipelineMap.at(op_type)] = Add(cycles, h);
   return perf;
 }
 
 std::map<PipeType, Expr> LoadApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                  const std::vector<TensorShapeInfo> &output_shapes,
                                  const std::map<HardwareDef, Expr> &left_space) {
-  Expr t, a, b, c, h;
+  Expr t;
+  Expr a;
+  Expr b;
+  Expr c;
+  Expr h;
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  if (output_shapes.size() == 0U) {
+    return perf;
+  }
   if (input_shapes[0].loc == HardwareDef::GM) {
     if (output_shapes[0].data_type == "float16") {
-      t = FloatExpr(51.17f);
-      a = FloatExpr(1.12f);
-      b = FloatExpr(41.40f);
-      c = FloatExpr(0.89f);
-      h = FloatExpr(11.50f);
+      t = DoubleImm(51.17f);
+      a = DoubleImm(1.12f);
+      b = DoubleImm(41.40f);
+      c = DoubleImm(0.89f);
+      h = DoubleImm(11.50f);
     } else if (output_shapes[0].data_type == "float32") {
-      t = FloatExpr(30421.24f);
-      a = FloatExpr(5.01f);
-      b = FloatExpr(27240.69f);
-      c = FloatExpr(1051.66f);
-      h = FloatExpr(13.12f);
+      t = DoubleImm(30421.24f);
+      a = DoubleImm(5.01f);
+      b = DoubleImm(27240.69f);
+      c = DoubleImm(1051.66f);
+      h = DoubleImm(13.12f);
     } else if (output_shapes[0].data_type == "uint8") {
-      t = FloatExpr(43072.54f);
-      a = FloatExpr(0.01f);
-      b = FloatExpr(-64.00f);
-      c = FloatExpr(377.21f);
-      h = FloatExpr(7.79f);
+      t = DoubleImm(43072.54f);
+      a = DoubleImm(0.01f);
+      b = DoubleImm(-64.00f);
+      c = DoubleImm(377.21f);
+      h = DoubleImm(7.79f);
     }
   } else if (input_shapes[0].loc == HardwareDef::L2) {
     if (output_shapes[0].data_type == "float16") {
-      t = FloatExpr(862.13f);
-      a = FloatExpr(0.00f);
-      b = FloatExpr(0.00f);
-      c = FloatExpr(6.30f);
-      h = FloatExpr(7.97f);
+      t = DoubleImm(862.13f);
+      a = DoubleImm(0.00f);
+      b = DoubleImm(0.00f);
+      c = DoubleImm(6.30f);
+      h = DoubleImm(7.97f);
     } else if (output_shapes[0].data_type == "float32") {
-      t = FloatExpr(19.91f);
-      a = FloatExpr(1.35f);
-      b = FloatExpr(1377.44f);
-      c = FloatExpr(0.29f);
-      h = FloatExpr(4.85f);
+      t = DoubleImm(19.91f);
+      a = DoubleImm(1.35f);
+      b = DoubleImm(1377.44f);
+      c = DoubleImm(0.29f);
+      h = DoubleImm(4.85f);
     } else if (output_shapes[0].data_type == "uint8") {
-      t = FloatExpr(290.75f);
-      a = FloatExpr(2.16f);
-      b = FloatExpr(478.44f);
-      c = FloatExpr(1.04f);
-      h = FloatExpr(9.90f);
+      t = DoubleImm(290.75f);
+      a = DoubleImm(2.16f);
+      b = DoubleImm(478.44f);
+      c = DoubleImm(1.04f);
+      h = DoubleImm(9.90f);
     }
   }
-  std::map<PipeType, Expr> perf;
   auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), IntExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
+  Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
   auto cycles = Div(dim_product, t);
   auto weight = Add(Div(a, Add(dims.back(), b)), c);
   cycles = Mul(cycles, weight);
-  perf[PIPELINE_MAP.at(op_type)] = Add(cycles, h);
+  perf[kPipelineMap.at(op_type)] = Add(cycles, h);
   return perf;
 }
 
 std::map<PipeType, Expr> StoreApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                   const std::vector<TensorShapeInfo> &output_shapes,
                                   const std::map<HardwareDef, Expr> &left_space) {
-  Expr t, a, b, c, h;
-  if (input_shapes[0].data_type == "float16") {
-    t = FloatExpr(9453.09f);
-    a = FloatExpr(0.00f);
-    b = FloatExpr(0.00f);
-    c = FloatExpr(164.63f);
-    h = FloatExpr(0.22f);
-  } else if (input_shapes[0].data_type == "float32") {
-    t = FloatExpr(4232.45f);
-    a = FloatExpr(0.0f);
-    b = FloatExpr(0.0f);
-    c = FloatExpr(146.72f);
-    h = FloatExpr(1.04f);
-  }
+  Expr t;
+  Expr a;
+  Expr b;
+  Expr c;
+  Expr h;
   std::map<PipeType, Expr> perf;
+  (void)left_space;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (input_shapes[0].data_type == "float16") {
+    t = DoubleImm(9453.09f);
+    a = DoubleImm(0.00f);
+    b = DoubleImm(0.00f);
+    c = DoubleImm(164.63f);
+    h = DoubleImm(0.22f);
+  } else if (input_shapes[0].data_type == "float32") {
+    t = DoubleImm(4232.45f);
+    a = DoubleImm(0.0f);
+    b = DoubleImm(0.0f);
+    c = DoubleImm(146.72f);
+    h = DoubleImm(1.04f);
+  }
   auto dims = input_shapes[0].dims;
   auto data_type_size = input_shapes[0].data_type_size;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), IntExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
+  Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
   auto cycles = Div(dim_product, t);
   auto weight = Add(Div(a, Add(dims.back(), b)), c);
   cycles = Mul(cycles, weight);
-  perf[PIPELINE_MAP.at(op_type)] = Add(cycles, h);
+  perf[kPipelineMap.at(op_type)] = Add(cycles, h);
   return perf;
 }
 
-REGISTER_EVAL_FUNC(g_move_gm_to_l1, CopyGMtoL1);
-REGISTER_EVAL_FUNC(g_move_l2_to_l1, Copy);
-REGISTER_EVAL_FUNC(g_move_l1_to_l0a, CopyfromL1);
-REGISTER_EVAL_FUNC(g_move_l1_to_l0b, CopyfromL1);
-REGISTER_EVAL_FUNC(g_move_l0c_to_l2, Copy);
-REGISTER_EVAL_FUNC(g_move_l0c_to_gm, Copy);
-REGISTER_EVAL_FUNC(g_compute_vector, VectorCompute);
-REGISTER_EVAL_FUNC(g_compute_cube, CubeCompute);
-REGISTER_EVAL_FUNC(g_abs, VectorCompute);
-REGISTER_EVAL_FUNC(g_move_ub_to_gm, StoreApi);
-REGISTER_EVAL_FUNC(g_move_gm_to_ub, LoadApi);
-REGISTER_EVAL_FUNC(g_exp, VectorCompute);
-REGISTER_EVAL_FUNC(g_sub, VectorCompute);
-REGISTER_EVAL_FUNC(g_div, DivCompute);
-REGISTER_EVAL_FUNC(g_max, VectorCompute);
-REGISTER_EVAL_FUNC(g_sum, VectorCompute);
-REGISTER_EVAL_FUNC(g_cast, CastCompute);
-REGISTER_EVAL_FUNC(g_broadcast, VectorCompute);
-REGISTER_EVAL_FUNC(g_mul, MulCompute);
-REGISTER_EVAL_FUNC(g_neg, VectorCompute);
-REGISTER_EVAL_FUNC(g_add, AddCompute);
-REGISTER_EVAL_FUNC(g_where, VectorCompute);
-REGISTER_EVAL_FUNC(g_rsqrt, VectorCompute);
-REGISTER_EVAL_FUNC(g_constant, VectorCompute);
-REGISTER_EVAL_FUNC(g_reduction, VectorCompute);
-REGISTER_EVAL_FUNC(g_store_reduce, VectorCompute);
-REGISTER_EVAL_FUNC(g_to_type, VectorCompute);
-REGISTER_EVAL_FUNC(g_sigmoid, Sigmoid);
-REGISTER_EVAL_FUNC(g_muls, MulsCompute);
-REGISTER_EVAL_FUNC(g_flash_softmax, SoftmaxFlashV2);
-REGISTER_EVAL_FUNC(g_drop_out, DropoutCompute);
-REGISTER_EVAL_FUNC(g_select, SelectCompute);
-REGISTER_EVAL_FUNC(g_matmul, MatmulCompute);
+REGISTER_EVAL_FUNC(kMoveGmToL1, CopyGMtoL1);
+REGISTER_EVAL_FUNC(kMoveL2ToL1, Copy);
+REGISTER_EVAL_FUNC(kMoveL1ToL0a, CopyFromL1);
+REGISTER_EVAL_FUNC(kMoveL1ToL0b, CopyFromL1);
+REGISTER_EVAL_FUNC(kMoveL0cToL2, Copy);
+REGISTER_EVAL_FUNC(kMoveL0cToGm, Copy);
+REGISTER_EVAL_FUNC(kComputeVector, VectorCompute);
+REGISTER_EVAL_FUNC(kComputeCube, CubeCompute);
+REGISTER_EVAL_FUNC(kAbs, VectorCompute);
+REGISTER_EVAL_FUNC(kMoveUbToGm, StoreApi);
+REGISTER_EVAL_FUNC(kMoveGmToUb, LoadApi);
+REGISTER_EVAL_FUNC(kExp, VectorCompute);
+REGISTER_EVAL_FUNC(kSub, VectorCompute);
+REGISTER_EVAL_FUNC(kDiv, DivCompute);
+REGISTER_EVAL_FUNC(kMax, VectorCompute);
+REGISTER_EVAL_FUNC(kSum, VectorCompute);
+REGISTER_EVAL_FUNC(kCast, CastCompute);
+REGISTER_EVAL_FUNC(kBroadcast, VectorCompute);
+REGISTER_EVAL_FUNC(kMul, MulCompute);
+REGISTER_EVAL_FUNC(kNeg, VectorCompute);
+REGISTER_EVAL_FUNC(kAdd, AddCompute);
+REGISTER_EVAL_FUNC(kWhere, VectorCompute);
+REGISTER_EVAL_FUNC(kRsqrt, VectorCompute);
+REGISTER_EVAL_FUNC(kConstant, VectorCompute);
+REGISTER_EVAL_FUNC(kReduction, VectorCompute);
+REGISTER_EVAL_FUNC(kStoreReduce, VectorCompute);
+REGISTER_EVAL_FUNC(kToType, VectorCompute);
+REGISTER_EVAL_FUNC(kSigmoid, Sigmoid);
+REGISTER_EVAL_FUNC(kMuls, MulsCompute);
+REGISTER_EVAL_FUNC(kFlashSoftmax, SoftmaxFlashV2);
+REGISTER_EVAL_FUNC(kDropOut, DropoutCompute);
+REGISTER_EVAL_FUNC(kSelect, SelectCompute);
+REGISTER_EVAL_FUNC(kMatMul, MatmulCompute);
 } // namespace att
 

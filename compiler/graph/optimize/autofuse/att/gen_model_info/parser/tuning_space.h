@@ -27,6 +27,13 @@
 #include "base_types.h"
 
 namespace att {
+constexpr int32_t kVarValue = -1;
+constexpr int64_t kDefaultSizeValue = -1;
+const std::string kNodeData = "Data";
+const std::string kNodeWorkspace = "Workspace";
+const std::string kNodeOutput = "Output";
+const std::string kNodeTbufData = "TbufData";
+
 const std::unordered_map<AxisPosition, std::string> AxisType2Str = {
   {AxisPosition::OUTER, "OUTER"},
   {AxisPosition::INNER, "INNER"},
@@ -54,7 +61,7 @@ struct SizeInfo {
     return ss.str();
   }
 
-  int64_t value = -1;
+  int64_t value = kDefaultSizeValue;
   bool is_zero = false;
   std::vector<std::string> nums;
   std::vector<std::string> dens;
@@ -117,7 +124,7 @@ struct SubAxis {
   bool is_node_innerest_dim = false; // 是否是某个node的最内轴，用于决定轴的搜索优先级
   uint32_t align = 1U; // 轴对齐要求
   SizeInfo repeat; // 轴大小
-  int32_t value = -1; // 添加一个value字段，如果该轴shape是常量，设置该值，-1表示变量
+  int32_t value = kVarValue; // 添加一个value字段，如果该轴shape是常量，设置该值，-1表示变量
 
   //轴关联信息
   std::vector<std::string> orig_axis_name; // 原始轴信息
@@ -184,7 +191,7 @@ struct Tensor {
   std::vector<SubAxisPtr> ori_dim_info; // tensor 非向量轴且是block inner的轴
   std::vector<SizeInfo> ori_repeat; // ori_dim_info repeat
   std::vector<SizeInfo> ori_stride; // ori_dim_info stride, stride可能是0
-  std::vector<int64_t> orig_idx; // 向量轴对应原始轴index（位置信息）
+  std::vector<int32_t> orig_idx; // 向量轴对应原始轴index（位置信息）
   std::vector<bool> loop_info; // 记录向量轴哪些在loop里面
   HardwareDef loc = HardwareDef::GM; // tensor 物理位置
 };

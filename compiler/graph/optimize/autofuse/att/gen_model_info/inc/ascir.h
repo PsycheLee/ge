@@ -199,7 +199,7 @@ struct Sparse {
     if (type == SPARSE_TYPE_OBLIQUE_BAND) {
       this->value.ob.~ObliqueBand();
     } else {
-      throw std::runtime_error("invalid sparse type.");
+      //throw std::runtime_error("invalid sparse type.");
     }
   }
   SparseId id;
@@ -1012,7 +1012,7 @@ struct TensorView : public TensorAttr, public ge::OutDataAnchorPtr {
     return this->get()->GetOwnerNode();
   }
 
-  inline const uint32_t Index() {
+  inline uint32_t Index() {
     if (this->get() == nullptr) {
       return -1;
     }
@@ -1043,7 +1043,7 @@ struct TensorPtr : public ge::InDataAnchorPtr {
   }
 };
 
-inline bool operator==(TensorPtr &a, typeof(nullptr) b) {
+inline bool operator==(TensorPtr &a, TensorPtr &b) {
   if (a.get() == nullptr) {
     return true;
   }
@@ -1078,7 +1078,7 @@ struct InputsView {
 
   inline std::vector<TensorPtr> GetAll() const {
     std::vector<TensorPtr> views;
-    for (int i = 0; i < _node->GetAllInDataAnchorsSize(); ++i) {
+    for (uint32_t i = 0; i < _node->GetAllInDataAnchorsSize(); ++i) {
       views.push_back(TensorPtr{_node->GetInDataAnchor(i)});
     }
 
@@ -1093,7 +1093,7 @@ struct InputsView {
     return GetAll();
   }
 
-  inline TensorPtr operator[](int index) const {
+  inline TensorPtr operator[](uint32_t index) const {
     if (index >= _node->GetAllInDataAnchorsSize()) {
       throw std::out_of_range(std::to_string(index));
     }
@@ -1109,7 +1109,7 @@ struct OutputsView {
 
   inline std::vector<TensorView> GetAll() const {
     std::vector<TensorView> views;
-    for (int i = 0; i < _node->GetAllOutDataAnchorsSize(); ++i) {
+    for (uint32_t i = 0; i < _node->GetAllOutDataAnchorsSize(); ++i) {
       views.push_back(TensorView{_node->GetOutDataAnchor(i)});
     }
 
@@ -1124,7 +1124,7 @@ struct OutputsView {
      return GetAll();
   }
 
-  inline TensorView operator[](int index) {
+  inline TensorView operator[](uint32_t index) {
     if (index >= _node->GetAllOutDataAnchorsSize()) {
       throw std::out_of_range(std::to_string(index));
     }

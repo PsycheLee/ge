@@ -26,8 +26,11 @@ project (Att[CXX])
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
-add_compile_options(-std=c++14)
+add_compile_options(-std=c++17)
 add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
+
+SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR})
+SET(INSTALL_BASE_DIR "/usr/local/Ascend/latest/opensdk/opensdk")
 
 if (NOT DEFINED CMAKE_PREFIX_PATH)
     set(CMAKE_PREFIX_PATH
@@ -47,8 +50,6 @@ if(DEFINED RUN_TEST)
     add_definitions(-DRUN_TEST)
 endif()
 
-SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR})
-
 file(GLOB SOURCES
     ${TOP_DIR}/base/*.cpp
     ${TOP_DIR}/generator/preprocess/*.cpp
@@ -58,6 +59,12 @@ file(GLOB SOURCES
     ${TOP_DIR}/generator/solver_pass_gen/l0_solver/*.cpp
     ${TOP_DIR}/generator/solver_pass_gen/l2_solver/*.cpp
     ${TOP_DIR}/util/*.cpp
+    ${TOP_DIR}/gen_model_info/api_perf_register/*.cpp
+    ${TOP_DIR}/gen_model_info/expr_gen/*.cpp
+    ${TOP_DIR}/gen_model_info/parser/*.cpp
+    ${TOP_DIR}/gen_model_info/pass/*.cpp
+    ${TOP_DIR}/gen_model_info/*.cpp
+    ${TOP_DIR}/gen_model_info/inc/*.cpp
     )
 
 if(DEFINED RUN_TEST)
@@ -84,7 +91,16 @@ target_include_directories(att PRIVATE
         ${TOP_DIR}/generator
         ${TOP_DIR}/generator/preprocess
         ${TOP_DIR}/generator/solver_pass_gen
+        ${TOP_DIR}/gen_model_info/inc
+        ${TOP_DIR}/gen_model_info
+        ${INSTALL_BASE_DIR}/include/metadef/external
+        ${INSTALL_BASE_DIR}/include/metadef/graph
+        ${INSTALL_BASE_DIR}/include/metadef
+        ${INSTALL_BASE_DIR}/include/metadef/graph/utils
+        ${INSTALL_BASE_DIR}/json/include
         )
+
+add_definitions(-DFORMULAS_PERF)
 
 if(DEFINED RUN_TEST)
 target_compile_options(att PRIVATE

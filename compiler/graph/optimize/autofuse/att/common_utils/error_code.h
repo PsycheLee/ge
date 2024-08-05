@@ -19,8 +19,11 @@
 
 namespace att {
 enum Status {
-    SUCCESS,
-    FAILED,
+  SUCCESS,
+  FAILED,
+  INPUT_PARAM_NULL,
+  PARAM_INVALID,
+  MEM_ALLOC_FAILED,
 };
 } // namespace att
 #endif

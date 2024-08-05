@@ -20,6 +20,16 @@
 #include <stdio.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <memory>
+#include <unistd.h>
+
+template <typename _Tp, typename... _Args>
+static inline std::shared_ptr<_Tp> MakeShared(_Args &&... __args) {
+  using _Tp_nc = typename std::remove_const<_Tp>::type;
+  const std::shared_ptr<_Tp> ret(new (std::nothrow) _Tp_nc(std::forward<_Args>(__args)...));
+  return ret;
+}
+
 
 #ifdef __cplusplus
 extern "C" {
@@ -99,6 +109,35 @@ do {                                                                            
               ATT_GET_ERRORNO_STR, ATT_GET_ERROR_LOG_HEADER, ##__VA_ARGS__);                         \
   } while (false)
 #endif
+
+
+// If expr is not SUCCESS, print the log and return the same value
+#define ATT_CHK_STATUS_RET(expr, ...)        \
+  do {                                      \
+    const att::Status _chk_status = (expr);  \
+    if (_chk_status != att::SUCCESS) {       \
+      ATTLOGE(_chk_status, __VA_ARGS__);    \
+      return _chk_status;                   \
+    }                                       \
+  } while (false)
+
+// If expr is not SUCCESS, print the log and do not execute return
+#define ATT_CHK_STATUS(expr, ...)            \
+  do {                                      \
+    const att::Status _chk_status = (expr);  \
+    if (_chk_status != att::SUCCESS) {       \
+      ATTLOGE(_chk_status, __VA_ARGS__);     \
+    }                                       \
+  } while (false)
+
+
+#define ATT_CHECK_NOTNULL(val, ...)                                                          \
+  do {                                                                                      \
+    if ((val) == nullptr) {                                                                 \
+      ATTLOGE(att::FAILED, __VA_ARGS__);             \
+      return att::PARAM_INVALID;                                                             \
+    }                                                                                       \
+  } while (false)
 
 #ifdef __cplusplus
 }

@@ -25,11 +25,26 @@ file(GLOB SOURCES
     testcase/solver_pass_manager/*.cpp
     testcase/code_printer/*.cpp
     testcase/att_generator_unittest.cpp
+    testcase/gen_model_info/api_perf_register/*.cpp
+    testcase/gen_model_info/expr_gen/*.cpp
+    testcase/gen_model_info/parser/*.cpp
+    testcase/gen_model_info/pass/*.cpp
+    testcase/gen_model_info/*.cpp
     )
 
 add_executable(att_ut
         ${SOURCES}
         )
+
+set(ASCEND_ROOT $ENV{ASCEND_AICPU_PATH}) # e.g. /usr/local/Ascend/ascend-toolkit/latest
+set(ASCEND_OPENSDK $ENV{ASCEND_CUSTOM_PATH}/opensdk/opensdk) # e.g. /usr/local/Ascend/latest/opensdk/opensdk
+set(CMAKE_FIND_ROOT_PATH
+        ${ASCEND_OPENSDK}/cmake
+        ${ASCEND_OPENSDK}/gtest
+        ${ASCEND_OPENSDK}/json)
+
+find_package(slog)
+find_package(nlohmann_json)
 
 target_include_directories(att_ut PRIVATE
         ${TOP_DIR}
@@ -40,6 +55,14 @@ target_include_directories(att_ut PRIVATE
         ${TOP_DIR}/generator/preprocess
         ${TOP_DIR}/generator/solver_pass_gen
         ${TOP_DIR}/test/ut/testcase
+        ${TOP_DIR}/gen_model_info/inc
+        ${TOP_DIR}/gen_model_info
+        testcase/gen_model_info
+        ${INSTALL_BASE_DIR}/include/metadef/external
+        ${INSTALL_BASE_DIR}/include/metadef/graph
+        ${INSTALL_BASE_DIR}/include/metadef
+        ${INSTALL_BASE_DIR}/include/metadef/graph/utils
+        ${INSTALL_BASE_DIR}/json/include
         )
 
 target_compile_options(att_ut PRIVATE
@@ -50,12 +73,13 @@ target_compile_options(att_ut PRIVATE
         -Wfloat-equal
         #-Werror
         )
-add_compile_options(-std=c++11)
+add_compile_options(-std=c++14)
 
 target_link_options(att_ut PRIVATE
         -rdynamic
         -Wl,-Bsymbolic
         -Wl,--exclude-libs,All
+        -L ${INSTALL_BASE_DIR}/lib
         )
 
 target_link_libraries(att_ut PRIVATE
@@ -63,4 +87,8 @@ target_link_libraries(att_ut PRIVATE
         att
         symengine
         Boost::boost
+        register
+        graph graph_base gert
+        exe_graph
+        nlohmann_json
         )

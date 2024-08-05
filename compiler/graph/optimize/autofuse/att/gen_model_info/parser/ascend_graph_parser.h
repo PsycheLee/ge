@@ -19,6 +19,7 @@
 
 #include "tuning_space.h"
 #include "graph/compute_graph.h"
+#include "error_code.h"
 
 namespace att {
 struct ScheduleAttr {

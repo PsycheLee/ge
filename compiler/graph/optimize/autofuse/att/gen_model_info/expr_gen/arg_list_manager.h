@@ -20,8 +20,9 @@
 #include <unordered_map>
 #include <vector>
 #include "parser/tuning_space.h"
-#include "expr.h"
+#include "base_expr.h"
 #include "log.h"
+#include "error_code.h"
 
 namespace att {
 class ArgListManager {
@@ -45,25 +46,25 @@ public:
   // 添加表达式
   Status AddArgExpr(const std::string &name, const SizeInfo &size_info)
   {
-    Expr arg;
+    Expr arg = IntImm(1U);
     Expr cur_var;
-    if (size_info.value > -1) {
-      arg = IntImm(BIT_64, size_info.value);
+    if (size_info.value > kDefaultSizeValue) {
+      arg = IntImm(size_info.value);
       return SetArgExpr(name, arg);
     }
     if (size_info.nums.size() == 0U) {
-      arg = UIntImm(BIT_32, 1U);
+      arg = IntImm(1U);
     } else {
       for (auto &num : size_info.nums) {
-        cur_var = StringImm(num);
+        cur_var = Var(num);
         SetArgExpr(num, cur_var);
-        arg = UpdateExpr(arg, cur_var, OP_MUL);
+        arg = Mul(arg, cur_var);
       }
     }
     for (auto &den : size_info.dens) {
-      cur_var = StringImm(den);
+      cur_var = Var(den);
       SetArgExpr(den, cur_var);
-      arg = UpdateExpr(arg, cur_var, OP_DIV);
+      arg = Div(arg, cur_var);
     }
     return SetArgExpr(name, arg);
   }
@@ -79,12 +80,12 @@ public:
   
   Expr GetArgExpr(const std::vector<std::string> &names)
   {
-    Expr cur_var = UIntImm(BIT_32, 1U);
+    Expr cur_var = IntImm(1U);
     for (auto &name : names) {
       if (arg_list_map_.find(name) == arg_list_map_.end()) {
         return nullptr;
       }
-      cur_var = UpdateExpr(arg_list_map_[name], cur_var, OP_MUL);
+      cur_var = Mul(arg_list_map_[name], cur_var);
     }
     return cur_var;
   }
@@ -104,7 +105,7 @@ public:
     arg_list.clear();
     for (const auto &name : names) {
       if (arg_list_map_.find(name) == arg_list_map_.end()) {
-        ATTLOGE("Variable [%s] has no expr.", name.c_str());
+        ATTLOGE(FAILED, "Variable [%s] has no expr.", name.c_str());
         return FAILED;
       }
       arg_list.emplace_back(arg_list_map_[name]);
