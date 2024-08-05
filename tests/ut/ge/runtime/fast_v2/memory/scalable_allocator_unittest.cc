@@ -63,6 +63,16 @@ struct ScaleAllocatorTest : public testing::Test {
   void TearDown() {
   }
 
+  timespec interval(const timespec &start, const timespec &end) {
+    timespec temp_time;
+    if ((end.tv_nsec - start.tv_nsec) < 0) {
+      temp_time.tv_nsec = 1000000000 + end.tv_nsec - start.tv_nsec;
+    } else {
+      temp_time.tv_nsec = end.tv_nsec - start.tv_nsec;
+    }
+    return temp_time;
+  }
+
  protected:
   size_t pageIdem{PAGE_SIZE_IDEM_DEFAULT};
   MemSize pageSize{PageLen_GetMemSize(1, pageIdem)};
@@ -984,6 +994,15 @@ TEST_F(ScaleAllocatorTest, test_init_fail) {
   ASSERT_EQ(span, nullptr);
   caching_allocator->GetScalableAllocator()->Recycle();
   ASSERT_EQ(caching_allocator->GetScalableAllocator()->Finalize(), ge::FAILED);
+}
+
+TEST_F(ScaleAllocatorTest, test_recycle_time) {
+  struct timespec t_begin;
+  struct timespec t_end;
+  clock_gettime(CLOCK_REALTIME, &t_begin);
+  caching_allocator->GetScalableAllocator()->Recycle();
+  clock_gettime(CLOCK_REALTIME, &t_end);
+  ASSERT_LE(interval(t_begin, t_end).tv_nsec, 100000U);
 }
 
 TEST_F(ScaleAllocatorTest, convert_span_to_root_block_success) {
