@@ -1007,6 +1007,25 @@ ge::Status ExecutorDumper::DestroyGlobalStepResource() {
   return ge::SUCCESS;
 }
 
+ge::Status ExecutorDumper::DoStreamSyncAfterFftsTask(const Node *node) {
+  const auto kernel_type =
+    reinterpret_cast<const KernelExtendInfo *>(node->context.kernel_extend_info)->GetKernelType();
+  if (!IsLaunchFFTSPlusTaskNode(kernel_type)) {
+    return ge::SUCCESS;
+  }
+
+  const auto execution_data = static_cast<const ExecutionData *>(
+      extend_info_->executor->GetExeGraphExecutor(kMainExeGraph)->GetExecutionData());
+  const auto stream_idx = CalcArgIndex(execution_data->base_ed.input_num, ExecuteArgIndex::kStream);
+  auto rt_streams =
+      reinterpret_cast<Chain *>(execution_data->base_ed.input_values[stream_idx])->GetValue<ContinuousVector *>();
+  GE_ASSERT_NOTNULL(rt_streams);
+  auto stream = *(reinterpret_cast<rtStream_t *>(rt_streams->MutableData()) + 0U);
+  GE_ASSERT_SUCCESS(GetKernelStream(node, stream));
+  GE_ASSERT_SUCCESS(DoRtStreamSyncWithTimeout(stream));
+  return ge::SUCCESS;
+}
+
 ge::Status ExecutorDumper::DataDump(const Node *node, ExecutorEvent event) {
   if (event == ExecutorEvent::kModelStart) {
     SaveSessionId();
@@ -1028,6 +1047,7 @@ ge::Status ExecutorDumper::DataDump(const Node *node, ExecutorEvent event) {
   if (event == ExecutorEvent::kExecuteEnd) {
     GE_ASSERT_SUCCESS(SetDumpFlagForFfts(kernel_type, node));
     GE_ASSERT_SUCCESS(FillDumpInfoByKernel(*node));
+    GE_ASSERT_SUCCESS(DoStreamSyncAfterFftsTask(node));
   }
   GE_ASSERT_SUCCESS(OnUpdateDumpUnit(event, *node));
   if (event == ExecutorEvent::kExecuteStart) {

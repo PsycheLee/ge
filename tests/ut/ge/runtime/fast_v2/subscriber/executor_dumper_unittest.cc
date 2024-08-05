@@ -2197,4 +2197,51 @@ TEST_F(ExecutorDumperUT, SetMixl2DataDumpFlag) {
   EXPECT_EQ(dumper->DataDump(launch_node, kExecuteEnd), ge::SUCCESS);
   free(launch_node);
 }
+
+TEST_F(ExecutorDumperUT, CheckFftsplusDataDump_PostSync) {
+  GlobalDumper::GetInstance()->SetEnableFlags(1UL);
+  auto executor = BuildExecutorFromSingleNodeForDump();
+  ASSERT_NE(executor, nullptr);
+  ExecutorRun(executor.get());
+  auto dumper = executor->GetSubscribers().MutableBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper);
+  ASSERT_NE(dumper, nullptr);
+  uint64_t id = FindFirstNonEmptyId(dumper);
+
+  ge::DumpProperties dump_properties;
+  dump_properties.AddPropertyValue("ALL_MODEL_NEED_DUMP_AND_IT_IS_NOT_A_MODEL_NAME", {"test"});
+  dump_properties.SetDumpMode("all");
+  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
+
+  rtStream_t stream_ = reinterpret_cast<void *>(0x12);
+  NodeMemPara node_para;
+  size_t descBufLen = sizeof(rtFftsPlusComCtx_t) * static_cast<size_t>(10);
+  size_t total_size = sizeof(TransTaskInfo) + descBufLen + sizeof(rtFftsPlusSqe_t);
+  auto holder = ge::MakeUnique<uint8_t[]>(total_size);
+  TransTaskInfo *pre_data_ptr = reinterpret_cast<TransTaskInfo *>(holder.get());
+  size_t buf_offset = sizeof(rtFftsPlusSqe_t);
+  pre_data_ptr->offsets[static_cast<size_t>(InfoStType::kDescBuf)] = buf_offset;
+  pre_data_ptr->rt_task_info.descBufLen = descBufLen;
+  pre_data_ptr->rt_task_info.descBuf = holder.get() + sizeof(TransTaskInfo);
+  node_para.host_addr = pre_data_ptr;
+  node_para.dev_addr = pre_data_ptr;
+  auto context_holder = KernelRunContextFaker()
+                            .NodeName(std::move("add1"))
+                            .KernelIONum(2, 0)
+                            .Inputs({reinterpret_cast<void *>(stream_), &node_para})
+                            .KernelType("LaunchFFTSPlusTask")
+                            .KernelName("LaunchFFTSPlusTask")
+                            .Build();
+  size_t size = sizeof(Node) + sizeof(AsyncAnyValue *) * 2;
+  Node *launch_node = (Node *)malloc(size);
+  launch_node->node_id = id;
+  memcpy(&launch_node->context, context_holder.context, sizeof(KernelRunContext) + 2 * sizeof(AsyncAnyValue *));
+  launch_node->func = nullptr;
+
+  // dynamic dump ffts_plus
+  EXPECT_EQ(dumper->DataDump(launch_node, kModelStart), ge::SUCCESS);
+  EXPECT_EQ(dumper->DataDump(launch_node, kExecuteStart), ge::SUCCESS);
+  EXPECT_EQ(dumper->DataDump(launch_node, kExecuteEnd), ge::SUCCESS);
+  EXPECT_EQ(dumper->DataDump(launch_node, kModelEnd), ge::SUCCESS);
+  free(launch_node);
+}
 }  // namespace gert
