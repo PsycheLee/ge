@@ -364,6 +364,7 @@ main() {
   checkopts "$@"
 
   create_metadef_softlink
+  #cd base;  git submodule update --init metadef
 
   env
   g++ -v
