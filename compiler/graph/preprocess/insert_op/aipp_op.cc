@@ -266,53 +266,9 @@ Status AippOp::InsertAippToGraph(ComputeGraphPtr &graph, std::string &aippConfig
 }
 
 NodePtr AippOp::CreateAipp(const OutDataAnchorPtr &out_anchor,
-                           const uint32_t &index) {
-  const auto &node = out_anchor->GetOwnerNode();
-  std::string current_name = node->GetName() + "_" + std::to_string(out_anchor->GetIdx()) + "_huawei_aipp";
-  auto aipp_opdesc_ptr = MakeShared<OpDesc>(current_name, AIPP);
-  if (aipp_opdesc_ptr == nullptr) {
-    REPORT_CALL_ERROR("E19999", "New OpDesc failed");
-    GELOGE(OUT_OF_MEMORY, "[New][OpDesc] failed, name %s", current_name.c_str());
-    return nullptr;
-  }
-
-  // Update attributes
-  if (AddAippAttrbutes(aipp_opdesc_ptr, index) != SUCCESS) {
-    return nullptr;
-  }
-
-  // Update input desc, the output desc will be flushed when InferShape
-  auto node_desc = out_anchor->GetOwnerNode()->GetOpDesc();
-  if (node_desc == nullptr) {
-    return nullptr;
-  }
-  auto opdesc_src_data = node_desc->GetOutputDesc(out_anchor->GetIdx());
-  if (opdesc_src_data.GetDataType() != DT_FLOAT) {
-    GELOGW("The datatype of data node %s is not FP32", node_desc->GetName().c_str());
-    opdesc_src_data.SetDataType(DT_FLOAT);
-  }
-
-  // We must get the TensorDesc from the output anchor on the Data node,
-  // and update the TensorDesc to the input anchor on the Aipp node.
-  // Because the InferShape function for the Aipp node needs the input tensor format,
-  // but the InferFormat process before InferShape can not infer the format
-  // if the tensor on the Aipp has an unknown shape
-  if (aipp_opdesc_ptr->UpdateInputDesc(kAippImageInputIndex, opdesc_src_data) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Update the output desc from node:%s(%s) to aipp:%s(%s) failed",
-                      node_desc->GetName().c_str(), node_desc->GetType().c_str(),
-                      aipp_opdesc_ptr->GetName().c_str(), aipp_opdesc_ptr->GetType().c_str());
-    GELOGE(INTERNAL_ERROR, "[Call][UpdateInputDesc] Failed to update the output desc from node %s to aipp %s",
-           node_desc->GetName().c_str(), aipp_opdesc_ptr->GetName().c_str());
-    return nullptr;
-  }
-
-  return node->GetOwnerComputeGraph()->AddNode(aipp_opdesc_ptr);
-}
-
-NodePtr AippOp::CreateAipp(const OutDataAnchorPtr &out_anchor,
                            const uint32_t index, const InDataAnchorPtr &in_anchor) {
   const auto &node = out_anchor->GetOwnerNode();
-  std::string current_name = node->GetName() + "_" + std::to_string(out_anchor->GetIdx()) + "_huawei_aipp";
+  std::string current_name = node->GetName() + "_" + std::to_string(out_anchor->GetIdx()) + "_aipp";
   auto aipp_opdesc_ptr = MakeShared<OpDesc>(current_name, AIPP);
   if (aipp_opdesc_ptr == nullptr) {
     REPORT_CALL_ERROR("E19999", "New OpDesc failed");
