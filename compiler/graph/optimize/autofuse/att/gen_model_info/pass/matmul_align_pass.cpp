@@ -57,10 +57,10 @@ bool GetMatmulAlignConfig(const TuningSpacePtr &tuning_space, std::map<std::stri
     }
     size_t dim_size = node.outputs[0]->dim_info.size();
     if (dim_size > 0U) {
-      config.align_false.emplace(node.outputs[0]->dim_info[dim_size - 1]->name, kNd2NzAlign);
+      config.align_false.emplace(node.outputs[0]->dim_info[dim_size - 1U]->name, kNd2NzAlign);
     }
     if (dim_size > 1U) {
-      config.align_true.emplace(node.outputs[0]->dim_info[dim_size - 2]->name, kNd2NzAlign);
+      config.align_true.emplace(node.outputs[0]->dim_info[dim_size - 2U]->name, kNd2NzAlign);
     }
     nlohmann::json j;
     ToJson(j, config);

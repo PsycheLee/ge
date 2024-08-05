@@ -51,7 +51,6 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_search_args)
     EXPECT_EQ(solver->search_args_, search_args);
 }
 
-#if 0
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_const_args)
 {
     GeneralSolverGen *solver;
@@ -81,7 +80,6 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_const_args)
     EXPECT_EQ(solver->const_args_.size(), 3);
     EXPECT_EQ(solver->const_args_, args);
 }
-#endif
 
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_obj)
 {

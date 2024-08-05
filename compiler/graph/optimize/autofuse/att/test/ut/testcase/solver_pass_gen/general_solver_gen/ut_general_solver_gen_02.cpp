@@ -145,7 +145,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_leq_info)
     solver_ -> GenLeqInfo();
     EXPECT_EQ(solver_ -> implCodes_, expect_codes);
 }
-#if 0
+
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_map_varval)
 {
     std::string expect_codes = "";
@@ -161,7 +161,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_map_varval)
     solver_ -> GenMapVarVal();
     EXPECT_EQ(solver_ -> implCodes_, expect_codes);
 }
-#endif
+
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_result)
 {
     std::string expect_codes = "";
