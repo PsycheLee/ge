@@ -95,6 +95,7 @@ Status HybridMemAssigner::Assign() {
   GE_CHECK_NOTNULL(binary_assigner);
   const bool memory_priority_mode = binary_assigner->IsMemoryPriorityMode();
   binary_assigner->SetReuseStrategy({false, true, false, memory_priority_mode});
+  binary_assigner->PreparationForAssign();
   std::future<void> reuse_checker_init_future;
   // 对于ffts+子图，内存优先模式会分配sub_stream，不走根据依赖关系内存复用
   const bool has_ffts_sub_graph = HasFftsSubGraph(compute_graph_);
@@ -105,7 +106,7 @@ Status HybridMemAssigner::Assign() {
   } else {
     reuse_checker_init_future = std::async(std::launch::async, [this] () { (void)ReuseCheckerInit(); });
   }
-  binary_assigner->PreparationForAssign();
+
   memory_assigners.emplace_back(std::make_pair("binary-block", std::make_pair(std::move(binary_assigner), 0U)));
 
   if (!has_ffts_sub_graph) {
