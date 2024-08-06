@@ -33,6 +33,13 @@ struct WrapperInfo {
   LargeBitmap subgraph_all_nodes_bitmap;
 };
 
+struct MemCheckParam {
+  const ge::Node *const a;
+  uint32_t a_output_index;
+  const ge::Node *const b;
+  uint32_t b_output_index;
+};
+
 class DependencyAnalyzer {
  public:
   /// @ingroup ge
@@ -65,7 +72,8 @@ class DependencyAnalyzer {
   /// @param [in] b
   /// @param [in] b_output_index, output index of b
   /// @return td::string
-  std::string WhyACannotReuseB(const Node *const a, uint32_t a_output_index, const Node *const b, uint32_t b_output_index);
+  std::string WhyACannotReuseB(const Node *const a, uint32_t a_output_index, const Node *const b,
+                               uint32_t b_output_index);
 
   /// @ingroup GE
   /// @brief rebuild reach nodes table, and print log.
@@ -129,7 +137,9 @@ class DependencyAnalyzer {
 
   bool CheckParam(const Node *const a, uint32_t a_output_index, const Node *const b, uint32_t b_output_index) const;
   bool IsOutNodeSkip(const Node *const node) const;
-
+  void DebugWrapperInfo() const;
+  void WhyACannotReuseBInner(const MemCheckParam &param, const std::list<const Node *> &b_output_nodes,
+                             std::stringstream &ss);
  private:
   ComputeGraphPtr compute_graph_;
   ComputeGraphPtr root_graph_;
@@ -153,7 +163,7 @@ class DependencyAnalyzer {
   std::map<const Node *, std::vector<WrapperInfo>> wrapper_info_holder_;
   // 父节点到所在子图内父节点的映射
   std::map<const Node *, std::vector<const Node *>> parent_2_childs_map_;
-  std::vector<const Node *> parents_on_root_graph_;
+  std::unordered_set<const Node *> parents_on_root_graph_;
   vector_bit_t is_wrapper_;
   std::vector<int64_t> wrapper_ids_;
 

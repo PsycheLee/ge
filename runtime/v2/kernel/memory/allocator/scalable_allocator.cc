@@ -632,11 +632,13 @@ void ScalableAllocator::Recycle() {
     return;
   }
   size_t new_span_count = 0U;
-  // 必须先回收new_va，物理内存释放是在va回收时处理
-  for (auto layer : new_span_layers_) {
-    if (layer != nullptr) {
-      layer->Recycle(span_allocator_, device_allocator_);
-      new_span_count++;
+  if (new_va_size_ > 0U) {
+    // 必须先回收new_va，物理内存释放是在va回收时处理
+    for (auto layer : new_span_layers_) {
+      if (layer != nullptr) {
+        layer->Recycle(span_allocator_, device_allocator_);
+        new_span_count++;
+      }
     }
   }
   GELOGI("Total count:%zu new_va count:%zu", span_layer_lut_->size() + new_span_count, new_span_count);
@@ -758,8 +760,9 @@ void ScalableAllocator::PrintDetails(const int32_t level) const {
                   span_layers_[layer_id]->GetSize());
     }
   }
-
-  PrintDetailsNewVa(level);
+  if (new_va_size_ > 0U) {
+    PrintDetailsNewVa(level);
+  }
 }
 
 void ScalableAllocator::PrintDetailsNewVa(const int32_t level) const {

@@ -540,6 +540,7 @@ ge::graphStatus SinkWeightData(KernelContext *context) {
   auto src_info = context->GetInputPointer<GertTensorData>(static_cast<size_t>(SinkWeightDataInputs::kWeightData));
   auto dest_mem_info =
       context->GetInputPointer<gert::GertTensorData>(static_cast<size_t>(SinkWeightDataInputs::kDeviceBaseAddr));
+  auto stream = context->GetInputValue<rtStream_t>(static_cast<size_t>(SinkWeightDataInputs::kStream));
   GE_ASSERT_NOTNULL(src_info);
   GE_ASSERT_NOTNULL(dest_mem_info);
 
@@ -553,7 +554,7 @@ ge::graphStatus SinkWeightData(KernelContext *context) {
     return ge::GRAPH_FAILED;
   }
   if (src_size > 0U) {
-    GE_CHK_RT_RET(rtMemcpy(dest_addr, dest_size, src_addr, src_size, RT_MEMCPY_HOST_TO_DEVICE));
+    GE_CHK_RT_RET(rtMemcpyAsync(dest_addr, dest_size, src_addr, src_size, RT_MEMCPY_HOST_TO_DEVICE_EX, stream));
   }
   auto device_gtd =
       context->GetOutputPointer<gert::GertTensorData>(static_cast<size_t>(SinkWeightDataOutputs::kTensorData));

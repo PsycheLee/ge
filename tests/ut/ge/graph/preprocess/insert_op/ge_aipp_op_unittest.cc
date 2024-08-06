@@ -585,29 +585,6 @@ TEST_F(UtestGeAipp, test_Insert_Aipp_ToGraph1) {
   domi::GetContext().data_tensor_names = data_tensor_names_old;
 }
 
-TEST_F(UtestGeAipp, test_Create_Aipp) {
-  // Set global context
-  auto data_tensor_names_old = domi::GetContext().data_tensor_names;
-  domi::GetContext().data_tensor_names.push_back("data0");
-
-  ge::ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
-  ge::NodePtr aipp1 = NodeBuilder("aipp1", AIPP)
-                    .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
-                    .AddOutputDesc({1}, FORMAT_NCHW, DT_FLOAT)
-                    .Build(graph);
-
-  AippOp aipp_op;
-  domi::AippOpParams params;
-  uint32_t index;
-  OutDataAnchorPtr outptr = std::make_shared<OutDataAnchor>(aipp1, 0);
-  std::vector<std::pair<OutDataAnchorPtr, InDataAnchorPtr>> target_edges;
-  params.set_aipp_mode(domi::AippOpParams::static_);
-  auto ret = aipp_op.Init(&params);
-  ASSERT_EQ(ret, SUCCESS);
-  aipp_op.CreateAipp(outptr, index);
-  domi::GetContext().data_tensor_names = data_tensor_names_old;
-}
-
 TEST_F(UtestGeAipp, test_CreateAippData5) {
   ge::ut::GraphBuilder builder("graph");
   auto data1 = builder.AddNode("data1", "Data", 1, 1);

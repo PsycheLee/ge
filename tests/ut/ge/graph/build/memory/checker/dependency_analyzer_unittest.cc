@@ -1330,6 +1330,14 @@ TEST_F(UtestDependencyAnalyzer, GetReusable_Success_MultiSubGraph) {
                            {"p5", nodes_group_p3}, {"G", nodes_group_p3},  {"p4", nodes_group_p4},
                            {"K", nodes_group_p4},  {"p6", nodes_group_p6}, {"I", nodes_group_p6}};
   EXPECT_TRUE(CheckAllReusableNodes(root_graph, reusable_map));
+  SymbolToAnchors symbol_to_anchors;
+  AnchorToSymbol anchor_to_symbol;
+  auto ret = GraphUtils::GetRefMapping(root_graph, symbol_to_anchors, anchor_to_symbol);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+
+  DependencyAnalyzer nmda = DependencyAnalyzer(root_graph, anchor_to_symbol, symbol_to_anchors);
+  nmda.Init();
+  nmda.Debug();
 }
 
 /*

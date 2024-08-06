@@ -84,7 +84,7 @@ TEST_F(NetworkLstmpST, Lstmp_LoadUseDefaultStream) {
   EXPECT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
 
   auto &records = stub.GetRtsRuntimeStub().GetRtMemcpyRecords();
-  ASSERT_EQ(records.size(), 0);
+  ASSERT_EQ(records.size(), 3);
   for (const auto &rec : records) {
     ASSERT_EQ(rec.copy_type, ge::MemoryCopyType::kRtMemcpyAsync);
     ASSERT_EQ(rec.stream, nullptr);
@@ -104,7 +104,7 @@ TEST_F(NetworkLstmpST, Lstmp_LoadUseParameterStream) {
   EXPECT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
 
   auto &records = stub.GetRtsRuntimeStub().GetRtMemcpyRecords();
-  ASSERT_EQ(records.size(), 0);
+  ASSERT_EQ(records.size(), 3);
   for (const auto &rec : records) {
     ASSERT_EQ(rec.copy_type, ge::MemoryCopyType::kRtMemcpyAsync);
     ASSERT_EQ(rec.stream, (void *)1024);

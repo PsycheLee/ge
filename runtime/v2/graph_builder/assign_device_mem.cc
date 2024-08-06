@@ -112,7 +112,8 @@ ge::graphStatus SinkWeightData(const ge::Node* const_node, LoweringGlobalData &g
   auto assign_mem_holder = bg::ValueHolder::CreateSingleDataOutput(
       kernel::kAssignWeightMemory, {weight_offset_holder, bg::HolderOnInit(get_or_create), stream_id_holder});
   auto sink_weight_data = bg::DevMemValueHolder::CreateSingleDataOutput(
-      "SinkWeightData", {src.address, assign_mem_holder, stream_id_holder}, logic_stream_id);
+      "SinkWeightData", {src.address, assign_mem_holder, stream_id_holder,
+                         global_data.GetStreamById(logic_stream_id)}, logic_stream_id);
 
   for (const auto &src_ordered_holder : src.order_holders) {
     bg::ValueHolder::AddDependency(src_ordered_holder, sink_weight_data);

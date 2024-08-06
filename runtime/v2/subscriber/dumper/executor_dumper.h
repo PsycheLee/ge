@@ -180,6 +180,7 @@ private:
   bool IsDavinciModelExist() const;
   ge::Status SetGlobalStepAddr();
   ge::Status DestroyGlobalStepResource();
+  ge::Status DoStreamSyncAfterFftsTask(const Node *node);
 
 protected:
   std::unordered_map<std::string, ge::ExtraOpInfo> node_names_to_extra_ops_{};

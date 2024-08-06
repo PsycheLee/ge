@@ -101,7 +101,7 @@ void STestOnnxParser::RegisterCustomOp() {
   domi::OpRegistry::Instance()->registrationDatas.clear();
 }
 
-ge::onnx::GraphProto CreateOnnxGraph() {
+ge::onnx::GraphProto CreateOnnxGraph(const std::string &op_type = "Add") {
   ge::onnx::GraphProto onnx_graph;
   (void)onnx_graph.add_input();
   (void)onnx_graph.add_output();
@@ -110,7 +110,7 @@ ge::onnx::GraphProto CreateOnnxGraph() {
   ::ge::onnx::NodeProto* node_add = onnx_graph.add_node();
   node_const1->set_op_type(kOpTypeConstant);
   node_const2->set_op_type(kOpTypeConstant);
-  node_add->set_op_type("Add");
+  node_add->set_op_type(op_type);
 
   ::ge::onnx::AttributeProto* attr = node_const1->add_attribute();
   attr->set_name(ge::kAttrNameValue);
@@ -225,10 +225,13 @@ TEST_F(STestOnnxParser, onnx_test_ModelParseToGraph)
   ge::onnx::ModelProto model_proto;
   auto onnx_graph = model_proto.mutable_graph();
   *onnx_graph = CreateOnnxGraph();
+  ge::onnx::OperatorSetIdProto* op_st = model_proto.add_opset_import();
+  op_st->set_domain("ai.onnx");
+  op_st->set_version(11);
   ge::Graph graph;
 
   Status ret = modelParser.ModelParseToGraph(model_proto, graph);
-  EXPECT_EQ(ret, FAILED);
+  EXPECT_EQ(ret, INTERNAL_ERROR);
 }
 
 TEST_F(STestOnnxParser, FileConstantParseParam)
@@ -257,5 +260,22 @@ TEST_F(STestOnnxParser, FileConstantParseParam)
   string_proto3->set_value("16");
   Status ret = parser.ParseParams(reinterpret_cast<Message *>(&input_node), op);
   EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST_F(STestOnnxParser, onnx_test_PreChecker_not_support)
+{
+  OnnxModelParser modelParser;
+  ge::onnx::ModelProto model_proto;
+  auto onnx_graph = model_proto.mutable_graph();
+  *onnx_graph = CreateOnnxGraph("Test");
+  ge::onnx::OperatorSetIdProto* op_st = model_proto.add_opset_import();
+  op_st->set_domain("ai.onnx");
+  op_st->set_version(11);
+  ge::Graph graph;
+
+  Status ret = modelParser.ModelParseToGraph(model_proto, graph);
+  EXPECT_EQ(ret, FAILED);
+
+  EXPECT_EQ(PreChecker::Instance().HasError(), true);
 }
 } // namespace ge

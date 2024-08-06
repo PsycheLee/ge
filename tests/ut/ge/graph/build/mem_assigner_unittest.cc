@@ -2164,6 +2164,25 @@ TEST_F(UtestMemoryAssignerTest, PartitionedCallSuspendOut_Reuse_Ok) {
   EXPECT_TRUE(CheckNotReuse(graph, "partitioned_call", 0, "a", 0));
 }
 
+/*
+ *                     sub_graph
+ *   partitioned_call  +---------------+
+ *                     |    a          |
+ *                     |    |          |
+ *                     |    b          |
+ *                     |    |          |
+ *                     |  sub_netoutput|
+ *                     +---------------+
+ * partitioned_call output suspended
+ */
+TEST_F(UtestMemoryAssignerTest, MemorySizeCalctypeAttr_And_MemoryTypeL1_SkipCheck) {
+  auto graph = block_mem_ut::BuildNodeWithMemoSizeCalcTypeAndMemoryTypeL1();
+  MemoryAssigner memory_assigner(graph);
+  map<uint64_t, size_t> mem_offset;
+  size_t zero_memory_size = 0;
+  EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
+}
+
 TEST_F(UtestMemoryAssignerTest, graph_memory_assign_continuous_input) {
   ge::ComputeGraphPtr graph = MakeCascadeContinuousMemoryGraph();
   auto addn1 = graph->FindNode("addn1");

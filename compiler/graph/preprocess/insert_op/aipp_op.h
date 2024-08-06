@@ -79,7 +79,6 @@ class AippOp : public BaseInsertOp {
   Status GetAndCheckTarget(const ComputeGraphPtr &graph, int32_t rank, NodePtr &target,
                            std::set<uint32_t> &edge_indexes);
   Status GetStaticTargetNode(NodePtr &data_node, NodePtr &target);
-  NodePtr CreateAipp(const OutDataAnchorPtr &out_anchor, const uint32_t &index);
   NodePtr CreateAipp(const OutDataAnchorPtr &out_anchor, const uint32_t index,
                      const InDataAnchorPtr &in_anchor);
   Status CreateAippData(const NodePtr &aipp_node);

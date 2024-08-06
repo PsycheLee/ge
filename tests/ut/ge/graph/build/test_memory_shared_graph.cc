@@ -105,6 +105,47 @@ ComputeGraphPtr BuildPartitionedCallSuspendOut() {
 }
 
 /*
+ *                     sub_graph
+ *   partitioned_call  +---------------+
+ *                     |    a          |
+ *                     |    |          |
+ *                     |    b          |
+ *                     |    |          |
+ *                     |  sub_netoutput|
+ *                     +---------------+
+ *
+ */
+ComputeGraphPtr BuildNodeWithMemoSizeCalcTypeAndMemoryTypeL1() {
+  // root graph builder
+  auto root_builder = block_mem_ut::GraphBuilder("root_graph");
+  const auto &partitioned_call = root_builder.AddNode("partitioned_call", PARTITIONEDCALL, 0, 1);
+
+  const auto &root_graph = root_builder.GetGraph();
+
+  // partitioncall_0 sub graph build
+  auto sub_builder = block_mem_ut::GraphBuilder("partitioned_call_sub");
+  const auto &a = sub_builder.AddNode("a", ADD, 0, 1);
+  const auto &b = sub_builder.AddNode("b", ADD, 1, 1);
+  ge::AttrUtils::SetInt(a->GetOpDesc()->MutableOutputDesc(0), ATTR_NAME_MEMORY_SIZE_CALC_TYPE, 1);
+  ge::AttrUtils::SetInt(b->GetOpDescBarePtr()->MutableOutputDesc(0), ATTR_NAME_TENSOR_MEM_TYPE, RT_MEMORY_L1);
+  const auto &sub_netoutput = sub_builder.AddNode("sub_netoutput", NETOUTPUT, 1, 1);
+  sub_builder.AddDataEdge(a, 0, b, 0);
+  sub_builder.AddDataEdge(b, 0, sub_netoutput, 0);
+
+  AttrUtils::SetInt(sub_netoutput->GetOpDesc()->MutableInputDesc(0), "_parent_node_index", 0);
+
+  const auto &sub_graph = sub_builder.GetGraph();
+  sub_graph->SetParentNode(partitioned_call);
+  sub_graph->SetParentGraph(root_graph);
+  partitioned_call->GetOpDesc()->AddSubgraphName("partitioned_call_sub");
+  partitioned_call->GetOpDesc()->SetSubgraphInstanceName(0, "partitioned_call_sub");
+
+  root_graph->AddSubgraph(sub_graph->GetName(), sub_graph);
+  root_graph->TopologicalSorting();
+  return root_graph;
+}
+
+/*
  *                       data
  *                        |
  *                        a
@@ -1348,6 +1389,64 @@ ComputeGraphPtr BuildDataRefConst() {
   partitioncall0->GetOpDesc()->SetSubgraphInstanceName(0, "partitioncall0_sub");
   for (auto node : sub_graph0->GetDirectNode()) {
     node->GetOpDesc()->SetStreamId(1);
+  }
+  root_graph->AddSubGraph(sub_graph0);
+  root_graph->TopologicalSorting();
+  return root_graph;
+}
+
+//     const
+//      |
+//      a
+//      |                +-----------+
+//  partitioncall0-------| data      |
+//      |                |  |        |
+//      d                |  b        |
+//      |                |  |        |
+//  netoutput            |  c        |
+//                       |  |        |
+//                       |netoutput1 |
+//                       +-----------+
+//
+ComputeGraphPtr BuildReuseWithOutNodeWrapper() {
+  auto root_builder = block_mem_ut::GraphBuilder("root_graph");
+  const auto &const_node = root_builder.AddNode("const", CONSTANT, 0, 1, 1, {1, 1, 448, 448});
+  const auto &a = root_builder.AddNode("a", ADD, 1, 1, 1, {1, 1, 448, 448});
+  const auto &partitioncall0 = root_builder.AddNode("partitioncall0", PARTITIONEDCALL, 1, 1, 1, {1, 1, 448, 448});
+  const auto &d = root_builder.AddNode("d", ADD, 1, 1, 1, {1, 1, 448, 448});
+  const auto &netout = root_builder.AddNode("NETOUTPUT", NETOUTPUT, 1, 0, 1, {1, 1, 448, 448});
+
+  root_builder.AddDataEdge(a, 0, partitioncall0, 0);
+  root_builder.AddDataEdge(partitioncall0, 0, d, 0);
+  root_builder.AddDataEdge(d, 0, netout, 0);
+
+  const auto &root_graph = root_builder.GetGraph();
+  for (auto node : root_graph->GetDirectNode()) {
+    node->GetOpDesc()->SetStreamId(0);
+  }
+  // 1.build partitioncall_0 sub graph
+  //   data
+  //   b
+  //   netoutput1
+  auto p0_sub_builder = block_mem_ut::GraphBuilder("partitioncall0_sub");
+  const auto &partitioncall_0_data = p0_sub_builder.AddNode("partitioncall_0_data", DATA, 1, 1, 1, {1, 1, 448, 448});
+  const auto &b = p0_sub_builder.AddNode("b", ADD, 1, 1, 1, {1, 1, 448, 448});
+  const auto &c = p0_sub_builder.AddNode("c", ADD, 1, 1, 1, {1, 1, 448, 448});
+  const auto &partitioncall_0_netoutput = p0_sub_builder.AddNode("partitioncall_0_netoutput", NETOUTPUT, 1, 0, 1, {1, 1, 448, 448});
+  AttrUtils::SetInt(partitioncall_0_data->GetOpDesc(), "_parent_node_index", 0);
+  AttrUtils::SetInt(partitioncall_0_netoutput->GetOpDesc()->MutableInputDesc(0), "_parent_node_index", 0);
+
+  // workspace memory size
+  p0_sub_builder.AddDataEdge(partitioncall_0_data, 0, b, 0);
+  p0_sub_builder.AddDataEdge(b, 0, c, 0);
+  p0_sub_builder.AddDataEdge(c, 0, partitioncall_0_netoutput, 0);
+  const auto &sub_graph0 = p0_sub_builder.GetGraph();
+  sub_graph0->SetParentNode(partitioncall0);
+  sub_graph0->SetParentGraph(root_graph);
+  partitioncall0->GetOpDesc()->AddSubgraphName("partitioncall_0");
+  partitioncall0->GetOpDesc()->SetSubgraphInstanceName(0, "partitioncall0_sub");
+  for (auto node : sub_graph0->GetDirectNode()) {
+    node->GetOpDesc()->SetStreamId(0);
   }
   root_graph->AddSubGraph(sub_graph0);
   root_graph->TopologicalSorting();
