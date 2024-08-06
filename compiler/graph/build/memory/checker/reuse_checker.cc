@@ -46,10 +46,13 @@ bool IsDataRefConstOrVariable(const Node *node) {
   return true;
 }
 
-bool IsNoTaskOp(const ge::Node *node) {
+bool NoNeedToCheckByAttr(const ge::Node *node) {
   bool no_task = false;
   (void)ge::AttrUtils::GetBool(node->GetOpDesc(), ge::ATTR_NAME_NOTASK, no_task);
-  return no_task;
+  const bool buffer_pool = node->GetOpDescBarePtr()->HasAttr(ge::ATTR_NAME_BUFFER_POOL_ID) &&
+                           node->GetOpDescBarePtr()->HasAttr(ge::ATTR_NAME_BUFFER_POOL_SIZE);
+
+  return no_task || buffer_pool;
 }
 
 bool NoNeedToCheck(const Node *node) {
@@ -69,11 +72,11 @@ bool NoNeedToCheck(const Node *node) {
   if (IsDataRefConstOrVariable(node)) {
     return true;
   }
-  if (IsNoTaskOp(node)) {
+  if (NoNeedToCheckByAttr(node)) {
     return true;
   }
   // 不分配流，建立的到达关系受限，会产生误判
-  if (MemReuseUtils::GetStreamId(node->GetOpDescBarePtr()) == ge::kInvalidStreamId) {
+  if (node->GetOpDescBarePtr()->GetStreamId() == ge::kInvalidStreamId) {
     return true;
   }
   return false;
@@ -103,7 +106,7 @@ bool IsRef(const ReuseNodeMem &lh, const ReuseNodeMem &rh) {
 std::string NodeOutMemStr(const ReuseNodeMem &n) {
   std::stringstream ss;
   ss << "node: " << n.node->GetName().substr(0, kPrintMaxNameLen) << "(" << n.node->GetType() << ")"
-     << ", stream: " << MemReuseUtils::GetStreamId(n.node->GetOpDescBarePtr()) << ", topo_id: " << n.topo_id
+     << ", stream: " << n.node->GetOpDescBarePtr()->GetStreamId() << ", topo_id: " << n.topo_id
      << ", out_index: " << n.out_index << ", offset: " << n.offset << ", size: " << n.mem_size
      << ", symbol_id: " << n.symbol_index;
   return ss.str();

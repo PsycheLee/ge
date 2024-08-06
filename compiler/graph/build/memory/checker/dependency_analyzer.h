@@ -136,7 +136,7 @@ class DependencyAnalyzer {
   void ErrorLogSymbol(const NodeIndexIO &node_index_io) const;
 
   bool CheckParam(const Node *const a, uint32_t a_output_index, const Node *const b, uint32_t b_output_index) const;
-  bool IsOutNodeSkip(const Node *const node) const;
+  bool IsOutNodeSkip(const Node *const node, const Node *const origin_node) const;
   void DebugWrapperInfo() const;
   void WhyACannotReuseBInner(const MemCheckParam &param, const std::list<const Node *> &b_output_nodes,
                              std::stringstream &ss);
