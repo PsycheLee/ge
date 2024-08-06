@@ -176,12 +176,15 @@ TEST_F(UtestDnnengineManager, GetHostCpuEngineName) {
     std::vector<OpInfo> op_infos;
     op_infos.push_back(OpInfo());
     OpDescPtr odp = std::make_shared<OpDesc>("name", "type");
-    EXPECT_EQ(instance.GetHostCpuEngineName(op_infos, odp), "");
+    OpInfo matched_op_info;
+    EXPECT_EQ(instance.GetHostCpuEngineName(op_infos, odp, matched_op_info), "");
+    EXPECT_EQ(matched_op_info.opKernelLib, "");
     auto oi = OpInfo();
     oi.engine = "DNN_VM_HOST_CPU";
     oi.opKernelLib = "DNN_VM_HOST_CPU_OP_STORE";
     op_infos.push_back(oi);
-    EXPECT_EQ(instance.GetHostCpuEngineName(op_infos, odp), "DNN_VM_HOST_CPU");
+    EXPECT_EQ(instance.GetHostCpuEngineName(op_infos, odp, matched_op_info), "DNN_VM_HOST_CPU");
+    EXPECT_EQ(matched_op_info.opKernelLib, "DNN_VM_HOST_CPU_OP_STORE");
 }
 
 TEST_F(UtestDnnengineManager, ReadJsonFile) {

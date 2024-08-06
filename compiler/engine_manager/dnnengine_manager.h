@@ -86,7 +86,8 @@ class DNNEngineManager {
   Status ParserEngineMessage(const json engines_json, const std::string &scheduler_mark,
                              std::map<std::string, EngineConfPtr> &engines) const;
   Status CheckJsonFile() const;
-  std::string GetHostCpuEngineName(const std::vector<OpInfo> &op_infos, const OpDescPtr &op_desc) const;
+  std::string GetHostCpuEngineName(const std::vector<OpInfo> &op_infos, const OpDescPtr &op_desc,
+                                   OpInfo &matched_op_info) const;
   void GetOpInfos(std::vector<OpInfo> &op_infos, const OpDescPtr &op_desc,
 		  bool &is_op_specified_engine) const;
   void InitAtomicCompositeMapping();
