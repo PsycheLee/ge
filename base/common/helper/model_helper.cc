@@ -1428,8 +1428,8 @@ Status ModelHelper::GetHardwareInfo(std::map<std::string, std::string> &options)
   std::stringstream platform_option;
   platform_option << "ai_core_cnt:" << std::to_string(platform_info.soc_info.ai_core_cnt) << ";vector_core_cnt:"
                   << std::to_string(platform_info.soc_info.vector_core_cnt) << ";l2_size:"
-                  << std::to_string(platform_info.soc_info.l2_size) << "bytes" << ";memory_size:"
-                  << std::to_string(platform_info.soc_info.memory_size) << "bytes";
+                  << std::to_string(platform_info.soc_info.l2_size) << ";memory_size:"
+                  << std::to_string(platform_info.soc_info.memory_size);
   (void)options.emplace(std::make_pair(kHardwareInfo, platform_option.str()));
   GELOGI("Soc_version: %s, set attr %s, value: %s.", soc_version.c_str(), kHardwareInfo, platform_option.str().c_str());
 
