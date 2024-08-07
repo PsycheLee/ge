@@ -1715,5 +1715,31 @@ ComputeGraphPtr BuildHcomWithP2pMemoryType() {
   return root_graph;
 }
 
+//    a   b
+//     \ /
+//     hcom
+//      |
+//  netoutput
+//
+ComputeGraphPtr BuildHcomWithBufferPoolId() {
+  auto builder = block_mem_ut::GraphBuilder("root_graph");
+  const auto &a = builder.AddNode("a", ADD, 0, 1, 1, {1, 1, 48, 448});
+  const auto &b = builder.AddNode("b", ADD, 0, 1, 1, {1, 1, 448, 448});
+  const auto &hcom = builder.AddNode("hcom", "hcom", 2, 1, 1, {1, 1, 448, 448});
+  const auto &netoutput = builder.AddNode("partitioncall_0_netoutput", NETOUTPUT, 1, 0, 1, {1, 1, 448, 448});
+
+  // workspace memory size
+  builder.AddDataEdge(a, 0, hcom, 0);
+  builder.AddDataEdge(b, 0, hcom, 1);
+  builder.AddDataEdge(hcom, 0, netoutput, 0);
+
+  ge::AttrUtils::SetInt(hcom->GetOpDescBarePtr(), ATTR_NAME_BUFFER_POOL_ID, 1);
+  ge::AttrUtils::SetInt(hcom->GetOpDescBarePtr(), ATTR_NAME_BUFFER_POOL_SIZE, 803840);
+  ge::AttrUtils::SetListInt(hcom->GetOpDescBarePtr(), ATTR_NAME_BUFFER_POOL_NODE_SIZE_AND_OFFSET, {803840, 0});
+  const auto &root_graph = builder.GetGraph();
+  root_graph->TopologicalSorting();
+  return root_graph;
+}
+
 }  // namespace block_mem_ut
 } // namespace ge

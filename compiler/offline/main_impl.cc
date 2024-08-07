@@ -43,8 +43,11 @@ namespace {
 using json = nlohmann::json;
 
 static bool is_dynamic_input = false;
-const std::set<std::string> kUnsupportedVersion = {"Ascend910B1", "Ascend910B2", "Ascend910B3", "Ascend910B4",
-    "Ascend910B4-1", "Ascend910C1", "Ascend910C2", "Ascend910C3", "Ascend910C4", "Ascend910C4-1", "Ascend910B2C"};
+const std::set<std::string> kUnsupportedVersion = {
+    "Ascend910B1", "Ascend910B2", "Ascend910B3", "Ascend910B4", "Ascend910B4-1", "Ascend910B2C", "Ascend910_7391",
+    "Ascend910_7381", "Ascend910_7372", "Ascend910_7361", "Ascend910_7392", "Ascend910_7382",
+    // Legacy SocVersions will be deleted
+    "Ascend910C1", "Ascend910C2", "Ascend910C3", "Ascend910C4", "Ascend910C4-1"};
 const char *const kModeSupport = "only support 0(model to framework model), "
                                  "1(framework model to json), 3(only pre-check), "
                                  "5(pbtxt to json), 6(display model info),"

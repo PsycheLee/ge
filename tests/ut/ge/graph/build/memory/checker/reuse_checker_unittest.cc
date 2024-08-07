@@ -259,7 +259,6 @@ TEST_F(UtestReuseChecker, ReuseCheckFailed) {
   EXPECT_NE(hybrid_mem_assigner.GetReuseChecker()->Check(), SUCCESS);
 }
 
-
 //     const
 //      |
 //      a
@@ -279,6 +278,20 @@ TEST_F(UtestReuseChecker, ReuseWithOutputNodeWrapper) {
   map<uint64_t, size_t> mem_offset;
   size_t zero_memory_size = 0;
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
+  EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
+}
+
+//    a   b
+//     \ /
+//     hcom
+//      |
+//  netoutput
+//
+TEST_F(UtestReuseChecker, SkipNodeWithBufferPoolId) {
+  auto graph = block_mem_ut::BuildHcomWithBufferPoolId();
+  MemoryAssigner memory_assigner(graph);
+  map<uint64_t, size_t> mem_offset;
+  size_t zero_memory_size = 0;
   EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
 }
 } // namespace ge
