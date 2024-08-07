@@ -85,8 +85,8 @@ TEST_F(TestL0SolverGen, TEST_CASE_01)
   solver_gen.SetBufferUseAlg(buffer_use_map);
   std::string impl_code = solver_gen.GenSolverImpl();
   std::string invoke_code = solver_gen.GenSolverInvoke();
-  std::cout<<impl_code<<std::endl;
-  std::cout<<invoke_code<<std::endl;
+  // std::cout<<impl_code<<std::endl;
+  // std::cout<<invoke_code<<std::endl;
   EXPECT_NE(impl_code, "");
   EXPECT_NE(invoke_code, "");
 }

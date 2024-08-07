@@ -21,17 +21,8 @@
 namespace att {
 static std::string GetL2Solver() {
   std::stringstream ss;
-  ss << "#include <iostream>\n";
-  ss << "#ifdef DEBUG\n";
-  ss << "#define L2_LOG(log)                    \\\n";
-  ss << "  do {                                 \\\n";
-  ss << "    std::cout << \"[L2 SOLVER ERROR]\" << log << std::endl;  \\\n";
-  ss << "  } while (0)\n";
-  ss << "#else\n";
-  ss << "#define L2_LOG(log)\n";
-  ss << "#endif\n";
-  ss << "\n";
   ss << "namespace att {\n";
+  ss << "const uint32_t EMPIRIC_L2_SIZE = 128 * 1024 * 1024u;\n";
   ss << "uint32_t CeilDivision(uint32_t a, uint32_t b) {\n";
   ss << "  if (b == 0) {\n";
   ss << "    return 0;\n";
@@ -59,10 +50,18 @@ static std::string GetL2Solver() {
       "  explicit L2TileSolver(L2TileInput input) : input_(input) {};\n";
   ss << "  L2TileSolver() {}\n";
   ss << "  ~L2TileSolver() {\n";
-  ss << "    delete[] blocknum_per_tile_;\n";
-  ss << "    delete[] size_per_tile_;\n";
-  ss << "    delete[] tilenum_;\n";
-  ss << "    delete[] total_blocknum_;\n";
+  ss << "    if (blocknum_per_tile_ != nullptr) {\n";
+  ss << "      delete[] blocknum_per_tile_;\n";
+  ss << "    }\n";
+  ss << "    if (size_per_tile_ != nullptr) {\n";
+  ss << "      delete[] size_per_tile_;\n";
+  ss << "    }\n";
+  ss << "    if (tilenum_ != nullptr) {\n";
+  ss << "      delete[] tilenum_;\n";
+  ss << "    }\n";
+  ss << "    if (total_blocknum_ != nullptr) {\n";
+  ss << "      delete[] total_blocknum_;\n";
+  ss << "    }\n";
   ss << "  }\n";
   ss << "  bool Run();\n";
   ss << "  uint32_t *GetL2Tile() { return size_per_tile_; }\n";
@@ -85,12 +84,12 @@ static std::string GetL2Solver() {
   ss << "\n";
   ss << "bool L2TileSolver::CheckInput() {\n";
   ss << "  if (input_.l2_vars == nullptr) {\n";
-  ss << "    L2_LOG(\"Input l2var is null\");\n";
+  ss << "    ATT_LOG(\"Input l2var is null\");\n";
   ss << "    return false;\n";
   ss << "  }\n";
   ss << "  if (input_.size == 0 || input_.core_num == 0 || "
                "input_.l2_size == 0) {\n";
-  ss << "    L2_LOG(\"Exist input 0, please check size, core_num and "
+  ss << "    ATT_LOG(\"Exist input 0, please check size, core_num and "
                "l2_size\");\n";
   ss << "    return false;\n";
   ss << "  }\n";
@@ -99,7 +98,7 @@ static std::string GetL2Solver() {
   ss <<
       "    if (var.align == 0 || var.base_val == 0 || var.max_value == 0) {\n";
   ss <<
-      "      L2_LOG(\"Input [\" + std::to_string(i) + \"] exists 0\");\n";
+      "      ATT_LOG(\"Input [\" + std::to_string(i) + \"] exists 0\");\n";
   ss << "      return false;\n";
   ss << "    }\n";
   ss << "  }\n";
@@ -112,7 +111,7 @@ static std::string GetL2Solver() {
   ss << "    var.value = var.align;\n";
   ss << "  }\n";
   ss << "  if (GetL2Use() > input_.l2_size) {\n";
-  ss << "    L2_LOG(\"No solution, l2 size is too small\");\n";
+  ss << "    ATT_LOG(\"No solution, l2 size is too small\");\n";
   ss << "    return false;\n";
   ss << "  }\n";
   ss << "  return true;\n";
@@ -135,11 +134,11 @@ static std::string GetL2Solver() {
   ss << "\n";
   ss << "bool L2TileSolver::Run() {\n";
   ss << "  if (!CheckInput()) {\n";
-  ss << "    L2_LOG(\"Check input failed\");\n";
+  ss << "    ATT_LOG(\"Check input failed\");\n";
   ss << "    return false;\n";
   ss << "  }\n";
   ss << "  if (!CheckSolvable()) {\n";
-  ss << "    L2_LOG(\"Check Solvable failed\");\n";
+  ss << "    ATT_LOG(\"Check Solvable failed\");\n";
   ss << "    return false;\n";
   ss << "  }\n";
   ss << "  InitInput();\n";
@@ -153,8 +152,8 @@ static std::string GetL2Solver() {
   ss << "  while (GetL2Use() > l2_size) {\n";
   ss << "    for (uint32_t i = 0; i < input_.size; i++) {\n";
   ss << "      auto &var = input_.l2_vars[i];\n";
-  ss << "      var.value = var.align < var.value ? var.value - "
-               "var.align : var.align;\n";
+  ss << "      var.value = (var.align < var.value) ? (var.value - "
+               "var.align) : var.align;\n";
   ss << "    }\n";
   ss << "  }\n";
   ss << "\n";

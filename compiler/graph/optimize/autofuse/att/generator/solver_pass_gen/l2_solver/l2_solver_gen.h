@@ -27,37 +27,41 @@
 #include "common_utils/log.h"
 #include "base/base_expr.h"
 
-namespace att {
-class L2TileSolverGen : public SolverGen {
-public:
-  explicit L2TileSolverGen(std::string tiling_case_id) : SolverGen(tiling_case_id) {}
-  ~L2TileSolverGen() = default;
-  std::string GenSolverImpl() override;
-  std::string GenSolverInvoke() override;
-  void SetInputArgs(const std::vector<Expr> &input_args) { input_args_ = input_args; }
-  void SetConstVars(const std::map<Expr, uint32_t>& const_vars) {const_vars_ = const_vars;}
-  void SetL0Args(const std::vector<Expr> &l0_args) { l0_args_ = l0_args; }
-  void SetL2Args(const std::vector<Expr> &l2_args) { l2_args_ = l2_args; }
-  void SetL2Use(const Expr &expr) { l2_use_ = expr; }
-  void SetArgtMaxValueMap(const std::map<Expr, Expr, ExprCmp> &arg_max_value_map) {
-    arg_max_value_map_ = arg_max_value_map;
-  }
-  void SetArgAlignMap(const std::map<Expr, uint32_t, ExprCmp> &arg_align_map) {
-    arg_align_map_ = arg_align_map;
-  }
+namespace att
+{
+  class L2TileSolverGen : public SolverGen
+  {
+  public:
+    explicit L2TileSolverGen(std::string tiling_case_id) : SolverGen(tiling_case_id) {}
+    ~L2TileSolverGen() = default;
+    std::string GenSolverImpl() override;
+    std::string GenSolverInvoke() override;
+    void SetInputArgs(const std::vector<Expr> &input_args) { input_args_ = input_args; }
+    void SetConstVars(const std::map<Expr, uint32_t> &const_vars) { const_vars_ = const_vars; }
+    void SetL0Args(const std::vector<Expr> &l0_args) { l0_args_ = l0_args; }
+    void SetL2Args(const std::vector<Expr> &l2_args) { l2_args_ = l2_args; }
+    void SetL2Use(const Expr &expr) { l2_use_ = expr; }
+    void SetArgtMaxValueMap(const std::map<Expr, Expr, ExprCmp> &arg_max_value_map)
+    {
+      arg_max_value_map_ = arg_max_value_map;
+    }
+    void SetArgAlignMap(const std::map<Expr, uint32_t, ExprCmp> &arg_align_map)
+    {
+      arg_align_map_ = arg_align_map;
+    }
 
-private:
-  std::string GenSolverInvokeFunc();
-  Expr GetRelateL0Arg(const Expr &l2_arg);
-  bool IsRepeatArgs(const Expr &arg);
-  bool IsClashPossible();
-  std::vector<Expr> l0_args_;
-  std::map<Expr, uint32_t> const_vars_;
-  std::vector<Expr> l2_args_;
-  std::vector<Expr> input_args_;
-  Expr l2_use_;
-  std::map<Expr, Expr, ExprCmp> arg_max_value_map_;
-  std::map<Expr, uint32_t, ExprCmp> arg_align_map_;
-};
+  private:
+    std::string GenSolverInvokeFunc();
+    Expr GetRelateL0Arg(const Expr &l2_arg);
+    bool IsRepeatArgs(const Expr &arg) const;
+    bool IsClashPossible() const;
+    std::vector<Expr> l0_args_;
+    std::map<Expr, uint32_t> const_vars_;
+    std::vector<Expr> l2_args_;
+    std::vector<Expr> input_args_;
+    Expr l2_use_;
+    std::map<Expr, Expr, ExprCmp> arg_max_value_map_;
+    std::map<Expr, uint32_t, ExprCmp> arg_align_map_;
+  };
 } // namespace att
 #endif

@@ -94,7 +94,7 @@ TEST_F(ExprPrintUTest, test_print_log)
 {
   std::vector<Expr> args;
   args.emplace_back(Var("x"));
-  EXPECT_EQ(DefaultLogPrinter(args), "Log(x)");
+  EXPECT_EQ(DefaultLogPrinter(args), "log(x)");
 }
 
 TEST_F(ExprPrintUTest, test_print_pow)

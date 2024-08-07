@@ -1,5 +1,9 @@
-#include <iostream>
-#include "general_solver_gen.h"
+#include "gtest/gtest.h"
+#include "base/base_expr.h"
+#ifdef RUN_TEST
+#define private public
+#include "generator/solver_pass_gen/general_solver/general_solver_gen.h"
+#endif
 
 using namespace att;
 
@@ -51,6 +55,29 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_search_args)
     EXPECT_EQ(solver->search_args_, search_args);
 }
 
+
+TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_solved_args)
+{
+    GeneralSolverGen *solver;
+    std::vector<Expr> solved_args;
+    Expr x0 = Var("x0", true, true);
+    Expr x1 = Var("x1", true, true);
+    Expr x2 = Var("x2", true, true);
+    solver = new GeneralSolverGen("Case0");
+
+    solver->const_args_.clear();
+    solved_args = {x0, x1};
+    solver -> SetSolvedArgs(solved_args);
+    EXPECT_EQ(solver->const_args_.size(), 2);
+    EXPECT_EQ(solver->const_args_, solved_args);
+
+    solver->const_args_.clear();
+    solved_args = {x0, x2};
+    solver -> SetSolvedArgs(solved_args);
+    EXPECT_EQ(solver->const_args_.size(), 2);
+    EXPECT_EQ(solver->const_args_, solved_args);
+}
+
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_const_args)
 {
     GeneralSolverGen *solver;
@@ -64,20 +91,17 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_const_args)
     const_args.clear();
     solver->const_args_.clear();
     const_args[x0] = 1;
-    const_args[x1] = 2;
-    args = {x0, x1};
+    args = {x0};
     solver -> SetConstArgs(const_args);
-    EXPECT_EQ(solver->const_args_.size(), 2);
+    EXPECT_EQ(solver->const_args_.size(), 1);
     EXPECT_EQ(solver->const_args_, args);
 
     const_args.clear();
     solver->const_args_.clear();
-    const_args[x0] = 1;
     const_args[x1] = 2;
-    const_args[x2] = 3;
-    args = {x0, x1, x2};
+    args = {x1};
     solver -> SetConstArgs(const_args);
-    EXPECT_EQ(solver->const_args_.size(), 3);
+    EXPECT_EQ(solver->const_args_.size(), 1);
     EXPECT_EQ(solver->const_args_, args);
 }
 
@@ -117,6 +141,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_buff_cons)
 {
     GeneralSolverGen *solver;
     std::map<HardwareDef, Expr> buffer_cons;
+    std::vector<Expr> search_args;
     Expr x0 = Var("x0", true, true);
     Expr x1 = Var("x1", true, true);
     Expr gm = Var("GM", true, true);
@@ -124,6 +149,8 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_buff_cons)
     solver = new GeneralSolverGen("Case0");
 
     buffer_cons[HardwareDef::GM] = capacity;
+    search_args = {x0, x1};
+    solver -> SetSearchArgs(search_args);
     solver -> SetBufferCons(buffer_cons);
 
     Expr cons_expr = Sub(capacity, gm);
@@ -143,12 +170,15 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_cut_cons)
 {
     GeneralSolverGen *solver;
     std::vector<Expr> cut_cons;
+    std::vector<Expr> search_args;
     Expr x0 = Var("x0", true, true);
     Expr x1 = Var("x1", true, true);
     Expr cons_expr = Sub(Add(x0, x1), IntImm(3));
     solver = new GeneralSolverGen("Case0");
 
     cut_cons = {cons_expr};
+    search_args = {x0, x1};
+    solver -> SetSearchArgs(search_args);
     solver -> SetCutCons(cut_cons);
 
     Expr penalty = Max(cons_expr, IntImm(0));
@@ -216,16 +246,16 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_gen_class_def)
     expect_codes += "class GeneralSolverCase0 : public GeneralSolver\n";
     expect_codes += "{\n";
     expect_codes += "    public:\n";
-    expect_codes += "        GeneralSolverCase0(const SolverConfig& config, const TilingData& tilingData) : GeneralSolver(config) {\n";
-    expect_codes += "            a = tilingData.get_a();\n";
+    expect_codes += "        explicit GeneralSolverCase0(const SolverConfig& config, const TilingData& tiling_data) : GeneralSolver(config) {\n";
+    expect_codes += "            a = tiling_data.get_a();\n";
     expect_codes += "        }\n\n";
-    expect_codes += "        void MapVarVal(uint32_t vars[]) override;\n";
-    expect_codes += "        double GetObj(uint32_t vars[]) override;\n";
-    expect_codes += "        double GetBuffCost(uint32_t vars[]) override;\n";
-    expect_codes += "        double GetLeqCost(uint32_t vars[]) override;\n";
-    expect_codes += "        bool CheckLocalValid(double leqs[], int32_t idx) override;\n";
-    expect_codes += "        void UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[]) override;\n";
-    expect_codes += "        void GetResult(int32_t solution_num, uint32_t* solution);\n";
+    expect_codes += "        void MapVarVal(uint32_t* vars, TilingData& tiling_data) override;\n";
+    expect_codes += "        double GetObj(uint32_t* vars) override;\n";
+    expect_codes += "        double GetBuffCost(uint32_t* vars) override;\n";
+    expect_codes += "        double GetLeqCost(uint32_t* vars) override;\n";
+    expect_codes += "        bool CheckLocalValid(double* leqs, int32_t idx) override;\n";
+    expect_codes += "        void UpdateLeqs(uint32_t* vars, int32_t idx, double* leqs) override;\n";
+    expect_codes += "        void GetResult(int32_t solution_num, uint32_t* solution, TilingData& tiling_data);\n";
     expect_codes += "    private:\n";
     expect_codes += "        const uint32_t x0_idx = 0;\n";
     expect_codes += "        uint32_t a;\n";

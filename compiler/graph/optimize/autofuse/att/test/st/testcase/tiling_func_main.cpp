@@ -19,15 +19,25 @@
 using namespace att;
 int main() {
   TilingData tilingData;
-  // tilingData.x = 10;
-  // tilingData.y = 5;
+  tilingData.m_size = 1024;
+  tilingData.n_size = 2048;
+  tilingData.CORENUM = 20;
+  tilingData.L1 = 1024 * 1024;
+  tilingData.L0A = 64 * 1024;
+  tilingData.L0B = 64 * 1024;
+  tilingData.L0C = 128 * 1024;
   // tilingData.z = 0;
-  const auto status = GetTiling(tilingData, 1u);
-  // if ((status != SUCCESS) || (tilingData.z != 15u)) {
-  //   // std::cout << "status: " << status << ", " << "z: " << tilingData.z << std::endl;
-  //   // std::cout << "tiling func execute failed." << std::endl;
-  //   return -1;
-  // }
-  // std::cout << "tiling func execute success." << std::endl;
-  return 0;
+  const auto status = GetTiling(tilingData, 0u);
+  if ((status == SUCCESS)) {
+    std::cout << "basem"<< " = " << tilingData.basem_size << std::endl;
+    std::cout << "basen"<< " = " << tilingData.basen_size << std::endl;
+    std::cout << "tilem"<< " = " << tilingData.tilem_size << std::endl;
+    std::cout << "tilen"<< " = " << tilingData.tilen_size << std::endl;
+    std::cout << "stepn"<< " = " << tilingData.stepn_size << std::endl;
+    std::cout << "stepm"<< " = " << tilingData.stepm_size << std::endl;
+    std::cout << "tiling func execute success." << std::endl;
+    return 0;
+  }
+  std::cout << "tiling func execute failed." << std::endl;
+  return -1;
 }

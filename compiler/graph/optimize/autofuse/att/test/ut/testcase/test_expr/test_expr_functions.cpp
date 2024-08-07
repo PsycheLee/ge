@@ -9,26 +9,26 @@ class UTExpr : public BaseExpr
   UTExpr() : BaseExpr() {}
   explicit UTExpr(const std::string& name) : BaseExpr(), name_(name) {}
   virtual ~UTExpr() {}
-  virtual std::string Str() override { return name_;}
+  virtual std::string Str() const override { return name_;}
   virtual ExprType GetExprType() const override { return ExprType::EXPR_NONE; }
   virtual OperationType GetOpType() const override { return OperationType::OP_NONE; }
-  Expr Replace(const std::map<Expr, Expr>& replaceVarsMap) override { return nullptr;}
-  virtual Expr Simplify() override { return nullptr; }
-  virtual bool Contains(const Expr& e) override { return false; }
-  virtual bool Eq(const Expr& e) override { return false; }
-  virtual std::vector<Expr> GetArgs() override { std::vector<Expr> res; return res; }
-  virtual std::array<std::vector<Expr>, kSizeTwo> GetNonNegArgs() override
+  Expr Replace(const std::map<Expr, Expr>& replaceVarsMap) const override { return nullptr;}
+  virtual Expr Simplify() const override { return nullptr; }
+  virtual bool Contains(const Expr& e) const override { return false; }
+  virtual bool Eq(const Expr& e) const override { return false; }
+  virtual std::vector<Expr> GetArgs() const override { std::vector<Expr> res; return res; }
+  virtual std::array<std::vector<Expr>, kSizeTwo> GetNonNegArgs() const override
   {
     std::array<std::vector<Expr>, kSizeTwo> res;
     return res;
   }
-  virtual std::vector<Expr> GetPrimaryArgs() override
+  virtual std::vector<Expr> GetPrimaryArgs() const override
   {
     std::vector<Expr> res;
     return res;
   }
-  virtual bool ContainVar(const Expr& e) override { return false; }
-  virtual bool IsNegative() override { return false; }
+  virtual bool ContainVar(const Expr& e) const override { return false; }
+  virtual bool IsNegative() const override { return false; }
  private:
   std::string name_;
 };
@@ -130,11 +130,11 @@ TEST_F(ExprFuncUTest, test_create_pow)
 TEST_F(ExprFuncUTest, test_create_log)
 {
   EXPECT_TRUE(Log(stub_x) != nullptr);
-  EXPECT_EQ(Log(stub_x)->Str(), "Log(test)");
+  EXPECT_EQ(Log(stub_x)->Str(), "log(test)");
   EXPECT_TRUE(Log(stub_x, y) != nullptr);
-  EXPECT_EQ(Log(stub_x, y)->Str(), "(Log(y) / (Log(test)))");
+  EXPECT_EQ(Log(stub_x, y)->Str(), "(log(y) / (log(test)))");
   EXPECT_TRUE(Log(stub_x, null_y) == nullptr);
   EXPECT_TRUE(Log(x, y) != nullptr);
-  EXPECT_EQ(Log(x, y)->Str(), "(Log(y) / (Log(x)))");
+  EXPECT_EQ(Log(x, y)->Str(), "(log(y) / (log(x)))");
 }
 } // namespace att

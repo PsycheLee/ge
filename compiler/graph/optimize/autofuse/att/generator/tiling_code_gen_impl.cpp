@@ -39,6 +39,20 @@ Status TilingCodeGenImpl::GenTiling(const TilingModelInfo &tiling_model_info) {
   tiling_func_.AddLine("#include \"tiling_data.h\"");
   tiling_func_.AddLine("#include <memory>");
   tiling_func_.AddLine("#include <cmath>");
+  tiling_func_.AddLine("#include <cstdlib>");
+  tiling_func_.AddLine("#include <memory.h>");
+  tiling_func_.AddLine("#include <iostream>");
+  tiling_func_.AddLine("#include <algorithm>");
+
+  tiling_func_.AddLine("#ifdef DEBUG");
+  tiling_func_.AddLine("#define ATT_LOG(log)");
+  tiling_func_.AddLine("  do {");
+  tiling_func_.AddLine("    std::cout << \"[ERROR]\" << log << std::endl;");
+  tiling_func_.AddLine("  } while (0)");
+  tiling_func_.AddLine("#else");
+  tiling_func_.AddLine("#define ATT_LOG(log)");
+  tiling_func_.AddLine("#endif");
+
   GenCommonSolver(tiling_model_info);
   tiling_func_.AddLine("namespace att {");
   tiling_func_.AddLine("using namespace std;");
@@ -129,11 +143,11 @@ Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info
       ATTLOGE(FAILED, "Args manager process failed.");
       return FAILED;
     }
-    tiling_data_.AddLine(std::string("  // input of tilingData") +
+    tiling_data_.AddLine(std::string("  // input of tiling_data") +
       std::to_string(args_manager.GetTilingCaseId()));
     auto input_vars = GetVarsNames(args_manager.GetInputVars());
     WriteTilingDataELement(tiling_data_, tiling_data_vars, input_vars);
-    tiling_data_.AddLine(std::string("  // output of tilingData") +
+    tiling_data_.AddLine(std::string("  // output of tiling_data") +
       std::to_string(args_manager.GetTilingCaseId()));
     auto search_vars = GetVarsNames(args_manager.GetSearchableVars());
     WriteTilingDataELement(tiling_data_, tiling_data_vars, search_vars);
@@ -143,7 +157,7 @@ Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info
     WriteTilingDataELement(tiling_data_, tiling_data_vars, const_vars);
   }
   tiling_data_.AddLine("};");
-  tiling_data_.AddLine("Status GetTiling(TilingData &tilingData, uint32_t tilingCaseId);");
+  tiling_data_.AddLine("Status GetTiling(TilingData &tiling_data, uint32_t tilingCaseId);");
   tiling_data_.AddLine("} // namespace att");
   tiling_data_.AddLine("#endif");
   tiling_data_.SaveToFile(output_path_ + kTilingDataFileName);
@@ -153,13 +167,13 @@ Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info
 void TilingCodeGenImpl::GenCommonCode() {
   tiling_func_.AddLine("class TilingCaseImpl {");
   tiling_func_.AddLine(" public:");
-  tiling_func_.AddLine("  virtual Status DoTiling(TilingData &tilingData) = 0;");
+  tiling_func_.AddLine("  virtual Status DoTiling(TilingData &tiling_data) = 0;");
   tiling_func_.AddLine("};");
   tiling_func_.AddLine("using TilingCaseImplPtr = std::shared_ptr<TilingCaseImpl>;");
 }
 
 void TilingCodeGenImpl::GenEntrance(const TilingModelInfo &tiling_model_info) {
-  tiling_func_.AddLine("Status GetTiling(TilingData &tilingData, uint32_t tilingCaseId) {");
+  tiling_func_.AddLine("Status GetTiling(TilingData &tiling_data, uint32_t tilingCaseId) {");
   tiling_func_.AddLine("  TilingCaseImplPtr tilingCaseImplPtr;");
   tiling_func_.AddLine("  switch(tilingCaseId) {");
   for (const auto &model_info : tiling_model_info) {
@@ -177,7 +191,7 @@ void TilingCodeGenImpl::GenEntrance(const TilingModelInfo &tiling_model_info) {
   tiling_func_.AddLine("  if (tilingCaseImplPtr == nullptr) {");
   tiling_func_.AddLine("    return FAILED;");
   tiling_func_.AddLine("  }");
-  tiling_func_.AddLine("  const auto ret = tilingCaseImplPtr->DoTiling(tilingData);");
+  tiling_func_.AddLine("  const auto ret = tilingCaseImplPtr->DoTiling(tiling_data);");
   tiling_func_.AddLine("  if (ret != SUCCESS) {");
   tiling_func_.AddLine("    return ret;");
   tiling_func_.AddLine("  }");

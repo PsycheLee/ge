@@ -56,7 +56,7 @@ class BaseExpr {
   /**
    * @brief 将表达式转换成字符串
    */
-  virtual std::string Str() = 0;
+  virtual std::string Str() const = 0;
   /**
    * @brief 获取表达式的类型
    */
@@ -70,38 +70,38 @@ class BaseExpr {
    * @param map<Expr, Epxr> key被替换的表达式，value待替换的表达式 
    */
   virtual std::shared_ptr<BaseExpr> Replace(const std::map<std::shared_ptr<BaseExpr>,
-                                    std::shared_ptr<BaseExpr>>& replaceVarsMap) = 0;
+                                    std::shared_ptr<BaseExpr>>& replaceVarsMap) const = 0;
   /**
    * @brief 对当前表达式进行化简。例如2+x+4 -> 6+x
    */
-  virtual std::shared_ptr<BaseExpr> Simplify() = 0;
+  virtual std::shared_ptr<BaseExpr> Simplify() const = 0;
   /**
    * @brief 判断当前表达式字符串中是否含有表达式e的子字符串，例如max((x+2), (4*y)) 含有 x和y
    */
-  virtual bool Contains(const std::shared_ptr<BaseExpr>& e) = 0;
-  virtual bool ContainVar(const std::shared_ptr<BaseExpr>& e) = 0;
+  virtual bool Contains(const std::shared_ptr<BaseExpr>& e) const = 0;
+  virtual bool ContainVar(const std::shared_ptr<BaseExpr>& e) const = 0;
   /**
    * @brief 判断两个Expr是否相等
    */
-  virtual bool Eq(const std::shared_ptr<BaseExpr>& e) = 0;
+  virtual bool Eq(const std::shared_ptr<BaseExpr>& e) const = 0;
   /**
    * @brief 返回当前Expr的参数，例如 x+y 返回{x, y}
    */
-  virtual std::vector<std::shared_ptr<BaseExpr>> GetArgs() = 0;
+  virtual std::vector<std::shared_ptr<BaseExpr>> GetArgs() const = 0;
   /**
    * @brief 获取当前Expr的参数中的参数，区分正负参数
    * @return array, 第一项为系数为正的参数，第二项为系数为负的参数
    */
-  virtual std::array<std::vector<std::shared_ptr<BaseExpr>>, kSizeTwo> GetNonNegArgs() = 0;
+  virtual std::array<std::vector<std::shared_ptr<BaseExpr>>, kSizeTwo> GetNonNegArgs() const = 0;
   /**
    * @brief 获取表达式最基础的元素。例如x - (y * z)，返回{x, y, z}
    */
-  virtual std::vector<std::shared_ptr<BaseExpr>> GetPrimaryArgs() = 0;
+  virtual std::vector<std::shared_ptr<BaseExpr>> GetPrimaryArgs() const = 0;
   /**
    * @brief 判断当前表达式的系数是否为负数。例如 -1 * x, -1 * (x+y), pow(x, -1), pow(log(x), -1/2)
    *        只支持pow和mul两种表达式的判断。其他表达式返回false；
    */
-  virtual bool IsNegative() = 0;
+  virtual bool IsNegative() const = 0;
 };
 
 using Expr = std::shared_ptr<BaseExpr>;

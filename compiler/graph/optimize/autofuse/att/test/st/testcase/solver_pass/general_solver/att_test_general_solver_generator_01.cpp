@@ -1,6 +1,6 @@
 #include "gtest/gtest.h"
 #include "general_solver.h"
-#include "general_solver_code.h"
+#include "generator/solver_pass/general_solver_code.h"
 
 class ATT_TEST_GENERAL_SOLVER_GENERATOR_01 : public ::testing::Test
 {
@@ -28,5 +28,5 @@ public:
 
 TEST_F(ATT_TEST_GENERAL_SOLVER_GENERATOR_01, test_code_generator)
 {
-    EXPECT_EQ(GENERAL_SOLVER_CODE, expect_codes);
+    EXPECT_EQ(att::GENERAL_SOLVER_CODE, expect_codes);
 }

@@ -154,8 +154,11 @@ ModelInfo CreateModelInfo()
   model_info.tiling_case_id = 0;
   model_info.eq_exprs[g_father_to_child_no_tail].push_back(Div(expr_stepm, expr_basem));
   model_info.eq_exprs[g_father_to_child_no_tail].push_back(Div(expr_stepn, expr_basen));
-  model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilem, expr_stepm));
-  model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilen, expr_stepn));
+  model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilem, expr_m));
+  model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_stepm, expr_tilem));
+  model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilen, expr_n));
+  model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_stepn, expr_tilen));
+
   return model_info;
 }
 }  // namespace att

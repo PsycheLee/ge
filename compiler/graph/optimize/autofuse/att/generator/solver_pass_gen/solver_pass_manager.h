@@ -15,12 +15,9 @@
  */
 #ifndef ATT_SOLVER_PASS_MANAGER_H_
 #define ATT_SOLVER_PASS_MANAGER_H_
-#ifdef GTEST
-#define private public
-#define protected public
-#endif
 #include <string>
 #include <utility>
+#include <algorithm>
 #include "base/base_types.h"
 #include "generator/preprocess/args_manager.h"
 #include "generator/solver_pass/solver.h"
@@ -29,29 +26,31 @@
 #include "generator/solver_pass_gen/l2_solver/l2_solver_gen.h"
 #include "util/base_types_printer.h"
 
-namespace att {
-class SolverPassManager {
-public:
-  static std::string
-  GenCommonBaseClasses(std::vector<ArgsManager> args_managers);
-  SolverPassManager(ArgsManager args_manager, uint32_t case_id)
-      : args_manager_(args_manager), case_id_(case_id) {}
-  std::pair<std::string, std::string> GenPass();
+namespace att
+{
+  class SolverPassManager
+  {
+  public:
+    static std::string
+    GenCommonBaseClasses(std::vector<ArgsManager> args_managers);
+    SolverPassManager(ArgsManager args_manager, uint32_t case_id)
+        : args_manager_(args_manager), case_id_(case_id) {}
+    std::pair<std::string, std::string> GenPass();
 
-private:
-  // solver pass
-  static bool CheckArgExist(Expr newArg, std::vector<Expr> args);
-  static std::vector<Expr> GetL0Args(ArgsManager args_manager);
-  static bool IsNeedSolver(std::vector<ArgsManager> args_managers,
-                           SolverType type);
-  static std::string GenBaseClass(SolverType type);
+  private:
+    // solver pass
+    static bool CheckArgExist(Expr newArg, std::vector<Expr> args);
+    static std::vector<Expr> GetL0Args(ArgsManager args_manager, bool is_solved);
+    static bool IsNeedSolver(std::vector<ArgsManager> args_managers,
+                             SolverType type);
+    static std::string GenBaseClass(SolverType type);
 
-  std::pair<std::string, std::string> SolverPassGen(SolverType type);
-  std::pair<std::string, std::string> L0SolverPassGen();
-  std::pair<std::string, std::string> L2SolverPassGen();
-  std::pair<std::string, std::string> GeneralSolverPassGen();
-  ArgsManager args_manager_;
-  uint32_t case_id_;
-};
+    std::pair<std::string, std::string> SolverPassGen(SolverType type);
+    std::pair<std::string, std::string> L0SolverPassGen();
+    std::pair<std::string, std::string> L2SolverPassGen();
+    std::pair<std::string, std::string> GeneralSolverPassGen();
+    ArgsManager args_manager_;
+    uint32_t case_id_;
+  };
 } // namespace att
 #endif

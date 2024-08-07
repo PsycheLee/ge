@@ -27,41 +27,47 @@
 #include "generator/solver_pass_gen/solver_gen.h"
 #include "util/base_types_printer.h"
 
-namespace att {
-class L0TileSolverGen : public SolverGen {
-public:
-  explicit L0TileSolverGen(std::string tiling_case_id) : SolverGen(tiling_case_id) {}
-  ~L0TileSolverGen() = default;
-  std::string GenSolverImpl() override;
-  std::string GenSolverInvoke() override;
-  void SetL0Args(const std::vector<Expr> &l0_args) { l0_args_ = l0_args; }
-  void SetConstVars(const std::map<Expr, uint32_t>& const_vars) {const_vars_ = const_vars;}
-  void SetBufferUseAlg(const std::map<HardwareDef, Expr> &buffer_use_map) {
-    buffer_use_map_ = buffer_use_map;
-  }
-  void SetMulticoreArgs(const std::vector<Expr> &mc_args) { mc_args_ = mc_args; }
-  void SetFatherArgsMap(const std::map<Expr, Expr, ExprCmp> &father_args_map) {
-    father_args_map_ = father_args_map;
-  }
-  void SetArgAlignMap(const std::map<Expr, uint32_t, ExprCmp> &arg_align_map) {
-    arg_align_map_ = arg_align_map;
-  }
-  void SetArgtMaxValueMap(const std::map<Expr, Expr, ExprCmp> &arg_max_value_map) {
-    arg_max_value_map_ = arg_max_value_map;
-  }
+namespace att
+{
+  class L0TileSolverGen : public SolverGen
+  {
+  public:
+    explicit L0TileSolverGen(std::string tiling_case_id) : SolverGen(tiling_case_id) {}
+    ~L0TileSolverGen() = default;
+    std::string GenSolverImpl() override;
+    std::string GenSolverInvoke() override;
+    void SetL0Args(const std::vector<Expr> &l0_args) { l0_args_ = l0_args; }
+    void SetConstVars(const std::map<Expr, uint32_t> &const_vars) { const_vars_ = const_vars; }
+    void SetBufferUseAlg(const std::map<HardwareDef, Expr> &buffer_use_map)
+    {
+      buffer_use_map_ = buffer_use_map;
+    }
+    void SetMulticoreArgs(const std::vector<Expr> &mc_args) { mc_args_ = mc_args; }
+    void SetFatherArgsMap(const std::map<Expr, Expr, ExprCmp> &father_args_map)
+    {
+      father_args_map_ = father_args_map;
+    }
+    void SetArgAlignMap(const std::map<Expr, uint32_t, ExprCmp> &arg_align_map)
+    {
+      arg_align_map_ = arg_align_map;
+    }
+    void SetArgtMaxValueMap(const std::map<Expr, Expr, ExprCmp> &arg_max_value_map)
+    {
+      arg_max_value_map_ = arg_max_value_map;
+    }
 
-private:
-  std::string GenSolverInvokeFunc();
-  void GetLargestAlign(const Expr &arg, uint32_t &max_align);
-  bool IsBindMulticore(const Expr &arg);
-  bool IsMulticoreArg(const Expr &arg);
-  std::vector<Expr> l0_args_;
-  std::map<HardwareDef, Expr> buffer_use_map_;
-  std::map<Expr, uint32_t> const_vars_;
-  std::vector<Expr> mc_args_;
-  std::map<Expr, Expr, ExprCmp> father_args_map_;
-  std::map<Expr, uint32_t, ExprCmp> arg_align_map_;
-  std::map<Expr, Expr, ExprCmp> arg_max_value_map_;
-};
+  private:
+    std::string GenSolverInvokeFunc();
+    void GetLargestAlign(const Expr &arg, uint32_t &max_align);
+    bool IsBindMulticore(const Expr &arg);
+    bool IsMulticoreArg(const Expr &arg);
+    std::vector<Expr> l0_args_;
+    std::map<HardwareDef, Expr> buffer_use_map_;
+    std::map<Expr, uint32_t> const_vars_;
+    std::vector<Expr> mc_args_;
+    std::map<Expr, Expr, ExprCmp> father_args_map_;
+    std::map<Expr, uint32_t, ExprCmp> arg_align_map_;
+    std::map<Expr, Expr, ExprCmp> arg_max_value_map_;
+  };
 } // namespace att
 #endif

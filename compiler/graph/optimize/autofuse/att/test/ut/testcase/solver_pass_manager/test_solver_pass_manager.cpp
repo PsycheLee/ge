@@ -3,6 +3,7 @@
 #include "base/model_info.h"
 #ifdef RUN_TEST
 #define private public
+#define protected public
 #include "generator/solver_pass_gen/solver_pass_manager.h"
 #endif
 #include "solver_pass_manager/stub_model_info.h"
@@ -56,7 +57,7 @@ TEST_F(TestSolverPassManager, TEST_GET_L0_ARGS)
   ArgsManager args_manager(modelInfo);
   att::SolverPassManager manager(args_manager, 0);
   args_manager.Process(false);
-  auto l0_args = manager.GetL0Args(args_manager);
+  auto l0_args = manager.GetL0Args(args_manager, false);
   EXPECT_EQ(l0_args.size(), 2);
 }
 
@@ -64,10 +65,10 @@ TEST_F(TestSolverPassManager, TEST_IS_NEED_SOLVER)
 {
   ModelInfo modelInfo = CreateModelInfo();
   ArgsManager args_manager(modelInfo);
+  args_manager.Process(false);
   std::vector<ArgsManager> args_managers;
   args_managers.emplace_back(args_manager);
   att::SolverPassManager manager(args_manager, 0);
-  args_manager.Process(false);
   bool is_need = manager.IsNeedSolver(args_managers, SolverType::L0_TILE);
   EXPECT_EQ(is_need, true);
 }
@@ -77,9 +78,10 @@ TEST_F(TestSolverPassManager, case0)
   ModelInfo modelInfo = CreateModelInfo();
   ArgsManager args_manager(modelInfo);
   att::SolverPassManager manager(args_manager, 0);
-  std::vector<att::ArgsManager> args_managers;
-  args_managers.emplace_back(args_manager);
   auto res = manager.GenPass();
+  std::vector<att::ArgsManager> args_managers;
+  args_manager.Process(false);
+  args_managers.emplace_back(args_manager);
   std::string base_class = manager.GenCommonBaseClasses(args_managers);
   EXPECT_NE(base_class, "");
   std::string impl_code = res.first;

@@ -25,9 +25,9 @@ namespace att
 {
   enum class FuncType
   {
-    OBJ,
-    LEQ,
-    BUFFER,
+    OBJ = 0,
+    LEQ = 1,
+    BUFFER = 2,
   };
 
   class GeneralSolverGen : public SolverGen
@@ -39,6 +39,7 @@ namespace att
     std::string GenSolverInvoke() override;
 
     void SetSearchArgs(const std::vector<Expr> &search_args);
+    void SetSolvedArgs(const std::vector<Expr> &solved_args);
     void SetConstArgs(const std::map<Expr, uint32_t> &const_args);
 
     void SetObj(const Expr &obj);
@@ -47,15 +48,17 @@ namespace att
     void SetExprRelation(const std::map<Expr, Expr> &expr_relation);
     void SetMaxValue(const std::map<Expr, Expr> &max_value);
     void SetInitValue(const std::map<Expr, Expr> &init_value);
-    void SetInputArgs(const std::vector<Expr>& input_args);
+    void SetInputArgs(const std::vector<Expr> &input_args);
     void SetInnestDim(const std::vector<Expr> &innest_dim);
 
     void SetClassName(const std::string &class_name);
+    std::string GenSolverInvokeFunc();
 
   private:
-    std::string GenSolverInvokeFunc();
     bool GetLeqInfo(int i, std::string &local_valid_func, std::string &update_func);
-    std::string GetDoubleVars(std::string indent);
+    std::string GetDoubleVars(std::string &indent);
+    bool GenVarDef();
+    bool GenFuncDef();
 
     bool GenConstVars();
     bool GenClassDef();
@@ -67,6 +70,8 @@ namespace att
     bool CreateInput();
     bool CreateConfig();
     bool RunSolver();
+
+    bool IsRelated(const Expr &expr);
 
     std::vector<Expr> search_args_;
     std::vector<Expr> const_args_;

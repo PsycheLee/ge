@@ -190,6 +190,7 @@ bool GetNewVarsInExpr(const Expr& expr, const ExprExprMap& new_expr_replacements
   return (!expr_args.empty());
 }
 
+// 把表达式中的替换后变量替换成替换前的变量。例如new_B = B / max(16, 128*2^new_A) -> new_B = B / max(16, A)
 void ReplaceNewExpr(ExprExprMap& new_expr_replacements)
 {
   for (auto& new_expr_replace : new_expr_replacements) {
@@ -204,6 +205,54 @@ void ReplaceNewExpr(ExprExprMap& new_expr_replacements)
       new_var_expr = new_var_expr->Replace(replace_vars);
     }
   }
+}
+
+// 对于形如B / max(16, A)的表达式，其最大值为max_B/max(16, min_A), min_A = A_align
+Expr ArgsManager::GetNewExprMaxValueReplaced(const Expr& ori_expr, const Expr& max_value)
+{
+  std::map<Expr, Expr> replace_vars;
+  replace_vars.emplace(ori_expr, ori_expr_max_values_[ori_expr]);
+  for (const auto& ori_var_align : ori_expr_align_values_) {
+    if (vars_infos_[ori_var_align.first].do_search == false) {
+      continue;
+    }
+    if (ori_var_align.first->Str() == ori_expr->Str()) {
+      continue;
+    }
+    replace_vars.insert(ori_var_align);
+  }
+  return max_value->Replace(replace_vars);
+}
+
+bool ArgsManager::SetNewVarInfoAttrs(const Expr& old_expr, const ExprExprMap& replacement,
+  const ExprExprMap ori_to_new_vars_map, const ExprExprMap local_new_expr_replacements, VarInfo& new_var_info)
+{
+  if (ori_to_new_vars_map.find(old_expr) == ori_to_new_vars_map.end()) {
+    ATTLOGE(FAILED, "Var replacement loss");
+    return false;
+  }
+  new_var_info.align = g_defualt_align;
+  auto new_var = ori_to_new_vars_map.at(old_expr);
+  new_var_info.replacement.orig_expr = old_expr;
+  new_var_info.cut_leq_cons.clear();
+  new_var_info.cut_eq_cons.clear();
+  for (const auto& leq_expr : cut_leq_cons_) {
+    if (leq_expr->ContainVar(new_var)) {
+      new_var_info.cut_leq_cons.emplace_back(leq_expr);
+    }
+  }
+  for (const auto& eq_expr : cut_eq_cons_) {
+    if (eq_expr->ContainVar(new_var)) {
+      new_var_info.cut_eq_cons.emplace_back(eq_expr);
+    }
+  }
+  new_var_info.init_value = local_new_expr_replacements.at(new_var)->Replace(ori_expr_init_values_);
+  new_var_info.max_value = GetNewExprMaxValueReplaced(old_expr, local_new_expr_replacements.at(new_var));
+  if ((new_var_info.parent_size != nullptr) and
+      (replacement.find(new_var_info.parent_size) != replacement.end())) {
+    new_var_info.parent_size = replacement.at(new_var_info.parent_size);
+  }
+ return true;
 }
 
 bool ArgsManager::UpdateVarInfos(const ExprExprMap& replaced_vars, const ExprExprMap& replacement,
@@ -223,31 +272,13 @@ bool ArgsManager::UpdateVarInfos(const ExprExprMap& replaced_vars, const ExprExp
       ori_var_info.second.replacement.new_replaced_expr = replacement.at(ori_var);
       // 变量替换以后，原变量移出待求解变量
       ori_var_info.second.do_search = false;
-      if (ori_to_new_vars_map.find(ori_var) == ori_to_new_vars_map.end()) {
-        ATTLOGE(FAILED, "Var replacement loss");
+      auto set_new_var_status = SetNewVarInfoAttrs(ori_var, replacement, ori_to_new_vars_map,
+                                                   local_new_expr_replacements, new_var_info);
+      if (!set_new_var_status) {
+        ATTLOGE(FAILED, "Set new var info failed.");
         return false;
       }
-      new_var_info.align = g_defualt_align;
       auto new_var = ori_to_new_vars_map.at(ori_var);
-      new_var_info.replacement.orig_expr = ori_var;
-      new_var_info.cut_leq_cons.clear();
-      new_var_info.cut_eq_cons.clear();
-      for (const auto& leq_expr : cut_leq_cons_) {
-        if (leq_expr->ContainVar(new_var)) {
-          new_var_info.cut_leq_cons.emplace_back(leq_expr);
-        }
-      }
-      for (const auto& eq_expr : cut_eq_cons_) {
-        if (eq_expr->ContainVar(new_var)) {
-          new_var_info.cut_eq_cons.emplace_back(eq_expr);
-        }
-      }
-      new_var_info.init_value = local_new_expr_replacements.at(new_var)->Replace(ori_expr_init_values_);
-      new_var_info.max_value = local_new_expr_replacements.at(new_var)->Replace(ori_expr_max_values_);
-      if ((new_var_info.parent_size != nullptr) and
-          (replacement.find(new_var_info.parent_size) != replacement.end())) {
-        new_var_info.parent_size = replacement.at(new_var_info.parent_size);
-      }
       replaced_var_infos.emplace(new_var, new_var_info);
     }
   }
@@ -282,7 +313,8 @@ void ArgsManager::SetOrigExprs()
   for (auto var_info : vars_infos_) {
     if (var_info.second.is_input_var == false) {
       ori_expr_init_values_[var_info.first] = GetDefaultInitValue(var_info.first);
-      ori_expr_max_values_[var_info.first] = GetMaxValue(var_info.first); 
+      ori_expr_max_values_[var_info.first] = GetMaxValue(var_info.first);
+      ori_expr_align_values_[var_info.first] = IntImm(var_info.second.align);
     }
   }
   for (const auto& leq_exprs : model_info_.leq_exprs) {
@@ -510,6 +542,10 @@ void ArgsManager::Reset()
   hardware_cons_.clear();
   cut_leq_cons_.clear();
   objs_.clear();
+  ori_expr_init_values_.clear();
+  ori_expr_max_values_.clear();
+  ori_expr_align_values_.clear();
+  solved_vars_.clear();
 }
     
 }  // namespace att

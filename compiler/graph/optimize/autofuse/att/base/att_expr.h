@@ -34,7 +34,7 @@ class AttExpr : public BaseExpr {
   /**
    * @brief 将表达式转换成字符串
    */
-  virtual std::string Str() override;
+  virtual std::string Str() const override;
   /**
    * @brief 获取表达式的类型
    */
@@ -47,21 +47,21 @@ class AttExpr : public BaseExpr {
    * @brief 对当前表达式中的表达式进行替换，例如 y= x+2. y.replace({x, 2*x}) -> y = 2*x + 2
    * @param map<Expr, Epxr> key被替换的表达式，value待替换的表达式 
    */
-  Expr Replace(const std::map<Expr, Expr>& replaceVarsMap) override;
+  Expr Replace(const std::map<Expr, Expr>& replaceVarsMap) const override;
   /**
    * @brief 对当前表达式进行化简。例如2+x+4 -> 6+x
    */
-  virtual Expr Simplify() override;
+  virtual Expr Simplify() const override;
   /**
    * @brief 判断当前表达式中是否含有子表达式e，例如max((x+2), (4*y)) 含有 x和y
    *        注意，子表达式要一一对应。
    */
-  virtual bool Contains(const Expr& e) override;
-  bool ContainVar(const Expr& e) override;
+  virtual bool Contains(const Expr& e) const override;
+  bool ContainVar(const Expr& e) const override;
   /**
    * @brief 判断两个Expr是否相等
    */
-  virtual bool Eq(const Expr& e) override;
+  virtual bool Eq(const Expr& e) const override;
   /**
    * @brief 返回当前Expr的参数，例如 x+y 返回{x, y}
    *        注意 - 1. 与symengine能力保持同步，GetArgs不保序。例如x/y 返回可能为{y/x}
@@ -69,7 +69,7 @@ class AttExpr : public BaseExpr {
    *                  具体而言， x-y 返回{(-1*y), x}, x/y 返回 (pow(y, -1), x), logx(y)返回(log(y), pow(log(x), -1))
    *               3. 参数个数：add/mul/max/min 参数个数由任意个(>=1), pow参数只有两个(base, exp)，log参数只有一个
    */
-  virtual std::vector<Expr> GetArgs() override;
+  virtual std::vector<Expr> GetArgs() const override;
   /**
    * @brief 获取当前Expr的参数中的参数，区分正负参数
    *  主要处理以下三种情况：
@@ -78,13 +78,13 @@ class AttExpr : public BaseExpr {
    *  3. logx(y)实际表达为mul(log(x), pow(log(y), -1)), 返回{{log(x)}, {log(y)}}
    * @return array, 第一项为系数为正的参数，第二项为系数为负的参数
    */
-  virtual std::array<std::vector<Expr>, kSizeTwo> GetNonNegArgs() override;
-  std::vector<std::shared_ptr<BaseExpr>> GetPrimaryArgs() override;
+  virtual std::array<std::vector<Expr>, kSizeTwo> GetNonNegArgs() const override;
+  std::vector<std::shared_ptr<BaseExpr>> GetPrimaryArgs() const override;
   /**
    * @brief 判断当前表达式的系数是否为负数。例如 -1 * x, -1 * (x+y), pow(x, -1), pow(log(x), -1/2)
    *        只支持pow和mul两种表达式的判断。其他表达式返回false；
    */
-  virtual bool IsNegative() override;
+  virtual bool IsNegative() const override;
   SymEngine::RCP<const SymEngine::Basic> expr_;
   // 用来断言字符的属性，例如字符对应的取值是正整数。
   SymEngine::set_basic expr_attrs_;

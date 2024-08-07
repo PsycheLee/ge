@@ -34,7 +34,7 @@ SymExpr GetExpr(const SymEngine::RCP<const SymEngine::Basic>& expr)
   return std::make_shared<AttExpr>(expr);
 }
 
-bool AttExpr::Contains(const Expr& e)
+bool AttExpr::Contains(const Expr& e) const
 {
   std::string cur_str = this->Str();
   std::string sub_str = e->Str();
@@ -58,7 +58,7 @@ inline std::vector<Expr> GetTotalExprs(
   return total_exprs;
 }
 
-std::vector<std::shared_ptr<BaseExpr>> AttExpr::GetPrimaryArgs()
+std::vector<std::shared_ptr<BaseExpr>> AttExpr::GetPrimaryArgs() const
 {
   std::vector<Expr> single_args;
   auto total_args = GetTotalExprs(GetNonNegArgs());
@@ -80,7 +80,7 @@ std::vector<std::shared_ptr<BaseExpr>> AttExpr::GetPrimaryArgs()
   return single_args;
 }
 
-bool AttExpr::ContainVar(const Expr& e)
+bool AttExpr::ContainVar(const Expr& e) const
 {
   if (e == nullptr) {
     return false;
@@ -138,7 +138,7 @@ OperationType AttExpr::GetOpType() const
   return OperationType::OP_NONE;
 }
 
-bool AttExpr::Eq(const Expr& e)
+bool AttExpr::Eq(const Expr& e) const
 {
   auto sym_expr = std::dynamic_pointer_cast<AttExpr>(e);
   if (sym_expr == nullptr) {
@@ -147,7 +147,7 @@ bool AttExpr::Eq(const Expr& e)
   return expr_->__eq__(*(sym_expr->expr_));
 }
 
-Expr AttExpr::Replace(const std::map<Expr, Expr>& replace_vars_map)
+Expr AttExpr::Replace(const std::map<Expr, Expr>& replace_vars_map) const
 {
   std::map<SymExpr, SymExpr> sym_replace_vars;
   for (const auto& old_to_new_expr : replace_vars_map) {
@@ -165,17 +165,25 @@ Expr AttExpr::Replace(const std::map<Expr, Expr>& replace_vars_map)
   return GetExpr(replaced_expr);
 }
 
-Expr AttExpr::Simplify()
+Expr AttExpr::Simplify() const
 {
   SymEngine::Assumptions cons = SymEngine::Assumptions(expr_attrs_);
   SymEngine::RCP<const SymEngine::Basic> simplified_expr = SymEngine::simplify(expr_, &cons);
   return GetExpr(simplified_expr);
 }
 
-std::string AttExpr::Str()
+std::string AttExpr::Str() const
 {
   if (expr_.is_null()) {
     return kNullExpr;
+  }
+  if (GetExprType() == ExprType::EXPR_CONSTANT) {
+    if (SymEngine::is_a<SymEngine::Rational>(*expr_)) {
+      const SymEngine::Rational& x = SymEngine::down_cast<const SymEngine::Rational &>(*expr_);
+      auto dens = x.get_den();
+      auto nums = x.get_num();
+      return "(double)(" + nums->__str__() +")/(double)(" + dens->__str__() + ")";
+    }
   }
   if (GetExprType() == ExprType::EXPR_OPERATION) {
     if (GetOpType() == OperationType::OP_NONE) {
@@ -189,7 +197,7 @@ std::string AttExpr::Str()
   return expr_->__str__();
 }
 
-std::vector<Expr> AttExpr::GetArgs()
+std::vector<Expr> AttExpr::GetArgs() const 
 {
   std::vector<Expr> args;
   if (expr_.is_null()) {
@@ -202,7 +210,7 @@ std::vector<Expr> AttExpr::GetArgs()
   return args;
 }
 
-bool AttExpr::IsNegative()
+bool AttExpr::IsNegative() const
 {
   if (GetOpType() == OperationType::OP_MUL) {
     const SymEngine::Mul& x = SymEngine::down_cast<const SymEngine::Mul &>(*expr_);
@@ -222,7 +230,7 @@ bool AttExpr::IsNegative()
   return false;
 }
 
-std::array<std::vector<Expr>, kSizeTwo> AttExpr::GetNonNegArgs()
+std::array<std::vector<Expr>, kSizeTwo> AttExpr::GetNonNegArgs() const
 {
   std::array<std::vector<Expr>, kSizeTwo> args;
   auto& positive_args = args.front();

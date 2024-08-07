@@ -122,7 +122,7 @@ TEST_F(TestArgManager, process_no_replace)
   EXPECT_TRUE(l0b_occupy->Contains(Var("basen_size")));
 
   auto total_cut_cons = args_manager.GetTotalCutCons();
-  EXPECT_EQ(total_cut_cons.size(), 2);
+  EXPECT_EQ(total_cut_cons.size(), 4);
   DUMPS(total_cut_cons[0]->Str());
   EXPECT_EQ(total_cut_cons[0]->GetOpType(), OperationType::OP_ADD);
 
@@ -250,7 +250,7 @@ TEST_F(TestArgManager, process_do_replace)
   EXPECT_TRUE(l0b_occupy->Contains(Var("basen_size_base")));
 
   auto total_cut_cons = args_manager.GetTotalCutCons();
-  EXPECT_EQ(total_cut_cons.size(), 2);
+  EXPECT_EQ(total_cut_cons.size(), 4);
   DUMPS(total_cut_cons[0]->Str());
   EXPECT_EQ(total_cut_cons[0]->GetOpType(), OperationType::OP_ADD);
 

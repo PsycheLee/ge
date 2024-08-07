@@ -46,7 +46,7 @@ TEST_F(TestExpr, printer)
   EXPECT_EQ(expr->Str(), "(x + y)");
 
   auto r = Div(IntImm(12), Pow(IntImm(195), Div(IntImm(1), IntImm(2))));
-  EXPECT_EQ(r->Str(), "(4/65 * sqrt(195))");
+  EXPECT_EQ(r->Str(), "((double)(4)/(double)(65) * sqrt(195))");
 
   auto r1 = Add(Mul(IntImm(-1), Var("x")), Var("y"));
   EXPECT_EQ(r1->Str(), "(y - x)");
@@ -67,7 +67,7 @@ TEST_F(TestExpr, printer)
   EXPECT_EQ(r6->Str(), "(x * z / ((y * y)))");
 
   auto r7 = Log(Var("x"), Var("y"));
-  EXPECT_EQ(r7->Str(), "(Log(y) / (Log(x)))");
+  EXPECT_EQ(r7->Str(), "(log(y) / (log(x)))");
 
   auto r8 = Add(Pow(Var("x"), IntImm(-2)), Var("y"));
   EXPECT_EQ(r8->Str(), "(pow(x, -2) + y)");

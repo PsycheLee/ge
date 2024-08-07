@@ -155,7 +155,13 @@ private:
    */
   bool UpdateVarInfos(const ExprExprMap& replaced_vars,
     const ExprExprMap& replacement, const ExprExprMap& new_expr_replacement);
+  /**
+   * @brief 设置原始model info中的信息，例如变量的最大值初始值等
+   */
   void SetOrigExprs();
+  bool SetNewVarInfoAttrs(const Expr& old_expr, const ExprExprMap& replacement,
+     const ExprExprMap ori_to_new_vars_map, const ExprExprMap local_new_expr_replacements, VarInfo& new_var_info);
+  Expr GetNewExprMaxValueReplaced(const Expr& ori_expr, const Expr& max_value);
   bool replacement_done_{false};
   ExprInfoMap vars_infos_;
   std::map<HardwareDef, Expr> hardware_cons_;  // 硬件相关约束
@@ -166,6 +172,7 @@ private:
   std::vector<Expr> solved_vars_;
   std::map<Expr, Expr> ori_expr_init_values_;
   std::map<Expr, Expr> ori_expr_max_values_;
+  std::map<Expr, Expr> ori_expr_align_values_;
 };
 
 #ifdef RUN_TEST

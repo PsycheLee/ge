@@ -23,41 +23,41 @@
 
 enum class Locality
 {
-    GLOBALVALID,
-    LOCALVALID,
-    CROSSREGION,
-    INVALID,
-    ALTERNATIVE,
-    REJECT,
+    GLOBALVALID = 0,
+    LOCALVALID = 1,
+    CROSSREGION = 2,
+    INVALID = 3,
+    ALTERNATIVE = 4,
+    REJECT = 5,
 };
 
 enum class TunePriority
 {
-    HARMLESS,
-    DILATED,
-    NORMAL,
-    OTHER,
-    TABU,
-    REFUSE,
+    HARMLESS = 0,
+    DILATED = 1,
+    NORMAL = 2,
+    OTHER = 3,
+    TABU = 4,
+    REFUSE = 5,
 };
 
 enum class FuncInfo
 {
-    LEQ,
-    BUFFER,
+    LEQ = 0,
+    BUFFER = 1,
 };
 
 enum class UpdateDirection
 {
-    POSITIVE,
-    NONE,
-    NEGATIVE,
+    POSITIVE = 0,
+    NONE = 1,
+    NEGATIVE = 2,
 };
 
 struct UpdateInfo
 {
     int32_t idx{0};
-    uint32_t thres{0};
+    uint32_t thres{0u};
     UpdateDirection update_direction{UpdateDirection::NONE};
     double init_obj{0};
     double init_cons{0};
@@ -66,7 +66,7 @@ struct UpdateInfo
 
 struct Node
 {
-    uint32_t value{0};
+    uint32_t value{0u};
     bool searched{false};
     Node *next_val{nullptr};
     Node *next_var{nullptr};
@@ -112,9 +112,9 @@ struct SolverInput
 
 struct SolverConfig
 {
-    uint32_t top_num{5};
-    uint32_t search_length{1};
-    uint32_t iterations{500};
+    uint32_t top_num{5u};
+    uint32_t search_length{1u};
+    uint32_t iterations{500u};
     bool simple_ver{false};
     bool get_log{true};
     double momentum_factor{0.9};
