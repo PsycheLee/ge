@@ -18,6 +18,7 @@
 
 namespace ge {
 namespace {
+constexpr size_t kPrintMaxNameLen = 350U;
 std::string kOutNodeMeaning =
     "the output node refers to all nodes that use this memory as input, not only directly connected output "
     "nodes, but also consider RefNode, continuous memory";
@@ -30,27 +31,40 @@ int64_t GetTopoId(const Node *node) {
 
 std::string NodeNameOut(const ge::Node *n, const uint32_t out_index) {
   std::stringstream ss;
-  ss << n->GetName().substr(0, kMaxLogLen) << "_out_" << out_index << "(" << n->GetType()
+  ss << n->GetName().substr(0, kPrintMaxNameLen) << "_out_" << out_index << "(" << n->GetType()
      << ", stream:" << MemReuseUtils::GetStreamId(n->GetOpDescBarePtr()) << ", topo:" << GetTopoId(n) << ")";
   return ss.str();
 }
 
 std::string NodeName(const ge::Node *n) {
   std::stringstream ss;
-  ss << n->GetName().substr(0, kMaxLogLen) << "(" << n->GetType()
+  ss << n->GetName().substr(0, kPrintMaxNameLen) << "(" << n->GetType()
      << ", stream:" << MemReuseUtils::GetStreamId(n->GetOpDescBarePtr()) << ", topo:" << GetTopoId(n) << ")";
   return ss.str();
 }
 
 std::string TopoIdTypeOutIndex(const ge::Node *n, const uint32_t out_index) {
   std::stringstream ss;
-  ss << GetTopoId(n) << "(" << n->GetType() << ")[out:" << out_index << "]";
+  int64_t offset = -1;
+  const auto outputs_offset = n->GetOpDescBarePtr()->GetOutputOffset();
+  if (out_index < outputs_offset.size()) {
+    offset = outputs_offset[out_index];
+  }
+  const auto output_tensor_desc = n->GetOpDescBarePtr()->MutableOutputDesc(static_cast<uint32_t>(out_index));
+  int64_t mem_size = -1;
+  if (output_tensor_desc != nullptr) {
+    BlockMemAssigner::GetTensorSize(*output_tensor_desc, mem_size);
+  }
+  const auto stream = MemReuseUtils::GetStreamId(n->GetOpDescBarePtr());
+  ss << GetTopoId(n) << "(" << n->GetType() << ")[out:" << out_index << ", s:" << stream << ", offset:" << offset
+     << ", size:" << mem_size << "]";
   return ss.str();
 }
 
 std::string TopoIdTypeInIndex(const ge::Node *n, const uint32_t in_index) {
   std::stringstream ss;
-  ss << GetTopoId(n) << "(" << n->GetType() << ")[in:" << in_index << "]";
+  const auto stream = MemReuseUtils::GetStreamId(n->GetOpDescBarePtr());
+  ss << GetTopoId(n) << "(" << n->GetType() << ")[in:" << in_index << ", s:" << stream << "]";
   return ss.str();
 }
 
@@ -206,8 +220,11 @@ bool DependencyAnalyzer::CanReachAllSameBlockAnchor(const Node *const a, const u
           (out_anchor->GetOwnerNodeBarePtr()->GetOpDescBarePtr() == nullptr)) {
         return true;
       }
-
-      if (!reach_nodes_bit_map_table_[out_node_id].GetBit(GetTopoId(out_anchor->GetOwnerNodeBarePtr()))) {
+      const auto dst_id = GetTopoId(out_anchor->GetOwnerNodeBarePtr());
+      if (IsOutNodeSkip(out_anchor->GetOwnerNodeBarePtr())) {
+        continue;
+      }
+      if (!reach_nodes_bit_map_table_[out_node_id].GetBit(dst_id)) {
         return false;
       }
     }
@@ -252,32 +269,40 @@ std::string DependencyAnalyzer::WhyACannotReuseB(const ge::Node *a, uint32_t a_o
       return ss.str();
     }
   }
-  const auto same_out_anchors = GetAllUseSameOutBlockAnchors(a, a_output_index);
+  WhyACannotReuseBInner({a, a_output_index, b, b_output_index}, b_output_nodes, ss);
+  return ss.str();
+}
+
+void DependencyAnalyzer::WhyACannotReuseBInner(const MemCheckParam &param,
+                                               const std::list<const Node *> &b_output_nodes, std::stringstream &ss) {
+  const auto same_out_anchors = GetAllUseSameOutBlockAnchors(param.a, param.a_output_index);
   ErrorLogDependNodes(same_out_anchors);
   for (const auto out_node : b_output_nodes) {
     if (IsOutNodeSkip(out_node)) {
       continue;
     }
     for (const auto &dst_anchor : same_out_anchors) {
+      if (IsOutNodeSkip(dst_anchor->GetOwnerNodeBarePtr())) {
+        continue;
+      }
       if (!reach_nodes_bit_map_table_[GetTopoId(out_node)].GetBit(GetTopoId(dst_anchor->GetOwnerNodeBarePtr()))) {
-        if (out_node != b) {
-          ss << GetTopoId(b) << "\'s output ";
+        if (out_node != param.b) {
+          ss << GetTopoId(param.b) << "\'s output ";
         }
         ss << "node " << NodeName(out_node) << " can not reach "
            << NodeNameOut(dst_anchor->GetOwnerNodeBarePtr(), dst_anchor->GetIdx());
-        if (dst_anchor->GetOwnerNodeBarePtr() != a) {
-          ss << ", which use same memory block with " << NodeNameOut(a, a_output_index);
+        if (dst_anchor->GetOwnerNodeBarePtr() != param.a) {
+          ss << ", which use same memory block with " << NodeNameOut(param.a, param.a_output_index);
         }
-        if (out_node != b) {
+        if (out_node != param.b) {
           ss << ", " << kOutNodeMeaning;
         }
-        ErrorLogOutSymbol(b, b_output_index);
-        ErrorLogOutSymbol(a, a_output_index);
-        return ss.str();
+        ErrorLogOutSymbol(param.b, param.b_output_index);
+        ErrorLogOutSymbol(param.a, param.a_output_index);
+        return;
       }
     }
   }
-  return ss.str();
 }
 
 void DependencyAnalyzer::Debug() {
@@ -593,6 +618,9 @@ void DependencyAnalyzer::InitWrapperInfo() {
         parent_node->GetOpDescBarePtr()->GetSubgraphInstanceNames().empty()) {
       continue;
     }
+    if (debug_mode) {
+      GELOGI("parent_node: %s, topo_id: %lld", parent_node->GetNamePtr(), GetTopoId(parent_node));
+    }
     for (const auto &sub_graph_name : parent_node->GetOpDescBarePtr()->GetSubgraphInstanceNames()) {
       const auto &sub_graph = root_graph_->GetSubgraph(sub_graph_name);
       if (sub_graph != nullptr) {
@@ -601,17 +629,13 @@ void DependencyAnalyzer::InitWrapperInfo() {
         if (grand_parent_node != nullptr) {
           parent_2_childs_map_[grand_parent_node].emplace_back(parent_node);
         } else {
-          parents_on_root_graph_.emplace_back(parent_node);
+          parents_on_root_graph_.insert(parent_node);
         }
       }
     }
   }
   if (debug_mode) {
-    for (const auto &parent_2_childs : parent_2_childs_map_) {
-      GELOGI("parent node: %lld(type: %s), children: [%lld-%lld]", GetTopoId(parent_2_childs.first),
-             parent_2_childs.first->GetTypePtr(), GetTopoId(parent_2_childs.second.front()),
-             GetTopoId(parent_2_childs.second.back()));
-    }
+    DebugWrapperInfo();
   }
 }
 
@@ -704,9 +728,14 @@ void DependencyAnalyzer::ExtendReachNodesMapCrossSubGraph() {
     }
     const auto owner_graph = parent_node->GetOwnerComputeGraphBarePtr();
     for (const auto &node : owner_graph->GetDirectNode()) {
-      if ((node->GetOpDesc() != nullptr) && reach_nodes_bit_map_table_[GetTopoId(node.get())].GetBit(parent_id)) {
-        for (const auto &wrapper_info : wrapper_info_holder_[parent_node]) {
-          reach_nodes_bit_map_table_[GetTopoId(node.get())].Or(wrapper_info.subgraph_all_nodes_bitmap);
+      if (!reach_nodes_bit_map_table_[GetTopoId(node.get())].GetBit(parent_id)) {
+        continue;
+      }
+      for (const auto &wrapper_info : wrapper_info_holder_[parent_node]) {
+        reach_nodes_bit_map_table_[GetTopoId(node.get())].Or(wrapper_info.subgraph_all_nodes_bitmap);
+        if (debug_mode) {
+          GELOGI("%lld reach %lld(%s), extend to reach[%lld-%lld]", GetTopoId(node.get()), parent_id,
+                 parent_node->GetTypePtr(), wrapper_info.direct_nodes.front(), wrapper_info.direct_nodes.back());
         }
       }
     }
@@ -935,7 +964,7 @@ void DependencyAnalyzer::ErrorLogSymbol(const NodeIndexIO &node_index_io) const 
   if (anchors_iter == symbol_to_anchors_.end()) {
     return;
   }
-  GELOGE(FAILED, "print anchors in same symbol with %s, start*****************************",
+  GELOGE(FAILED, "print anchors in same symbol with %s, start-----------------------------",
          TopoIdTypeIndex(node_index_io).c_str());
   for (const auto &anchor : anchors_iter->second) {
     if (anchor.node_ptr_ == nullptr) {
@@ -961,7 +990,7 @@ void DependencyAnalyzer::ErrorLogSymbol(const NodeIndexIO &node_index_io) const 
       }
     }
   }
-  GELOGE(FAILED, "print anchors in same symbol with %s, end*******************************",
+  GELOGE(FAILED, "print anchors in same symbol with %s, end-------------------------------",
          TopoIdTypeIndex(node_index_io).c_str());
 }
 
@@ -995,5 +1024,37 @@ bool DependencyAnalyzer::IsOutNodeSkip(const Node *const node) const {
     return true;
   }
   return false;
+}
+
+void DependencyAnalyzer::DebugWrapperInfo() const {
+  std::stringstream ss;
+  for (const auto root_parent : parents_on_root_graph_) {
+    ss << GetTopoId(root_parent) << "(" << root_parent->GetType() << ")"
+       << ", ";
+  }
+  GELOGI("parent nodes on root graph: [%s]", ss.str().c_str());
+  ss.str("");
+  ss.clear();
+  for (const auto &parent_to_childs : parent_2_childs_map_) {
+    for (const auto child : parent_to_childs.second) {
+      ss << GetTopoId(child) << "(" << child->GetType() << ")"
+         << ", ";
+    }
+    GELOGI("parent node: %lld(type: %s), children: [%s]", GetTopoId(parent_to_childs.first),
+           parent_to_childs.first->GetTypePtr(), ss.str().c_str());
+  }
+  ss.str("");
+  ss.clear();
+  for (const auto &parent_2_childs : wrapper_info_holder_) {
+    size_t sub_graph_num = 1U;
+    for (const auto &child : parent_2_childs.second) {
+      if (!child.direct_nodes.empty()) {
+        GELOGI("parent node: %lld(type: %s), subgraph:%zu, children: [%lld-%lld]", GetTopoId(parent_2_childs.first),
+               parent_2_childs.first->GetTypePtr(), sub_graph_num, child.direct_nodes.front(),
+               child.direct_nodes.back());
+      }
+      ++sub_graph_num;
+    }
+  }
 }
 }  // namespace ge

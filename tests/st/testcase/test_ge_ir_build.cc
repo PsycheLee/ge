@@ -629,6 +629,7 @@ TEST_F(GeIrBuildTest, test_build_and_bundlesave_flow_model_pp) {
   EXPECT_EQ(ModelHelper::SaveBundleModelBufferToMem({model_buffer_data1, model_buffer_data1}, bundle_buffer), SUCCESS);
   EXPECT_NE(aclgrphBundleSaveModel(nullptr, bundle_buffer), SUCCESS);
   EXPECT_EQ(aclgrphBundleSaveModel("bundle_flow_model", bundle_buffer), SUCCESS);
+  EXPECT_NE(aclgrphSaveModel("./test1", bundle_buffer), SUCCESS); // type not support
 
   OfflineModelConfigParser::Instance().Reset();
   aclgrphBuildFinalize();
@@ -694,6 +695,20 @@ TEST_F(GeIrBuildTest, test_build_and_bundle_save_variable_modle) {
   }
 
   aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, test_get_model_file_head_failed) {
+  auto len = 10U;
+  auto data_bin = std::unique_ptr<char_t[]>(new (std::nothrow) char_t[len]);
+  ModelData data;
+  data.model_data = nullptr;
+
+  const ModelFileHeader *bundle_header{nullptr};
+  EXPECT_EQ(ModelHelper::GetModelFileHead(data, bundle_header), ACL_ERROR_GE_PARAM_INVALID);
+
+  data.model_data = data_bin.get();
+  data.model_len = 0;
+  EXPECT_EQ(ModelHelper::GetModelFileHead(data, bundle_header), ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID);
 }
 
 TEST_F(GeIrBuildTest, TestGenerateForOp) {
@@ -1880,10 +1895,21 @@ static Graph ConstructBinReuseGraph() {
   std::shared_ptr<optiling::utils::OpRunInfo> reduce_sum_atomic_run_info =
       std::make_shared<optiling::utils::OpRunInfo>();
   reduce_sum_atomic_run_info->AddTilingData(atomic_tiling_data.data(), atomic_tiling_data.size());
+  reduce_sum_atomic_run_info->SetTilingKey(10U);
+  reduce_sum_atomic_run_info->SetBlockDim(10U);
+  reduce_sum_atomic_run_info->SetWorkspaces({1000, 1000});
 
   std::string add_tiling_data = "add_td";
   std::shared_ptr<optiling::utils::OpRunInfo> add_run_info = std::make_shared<optiling::utils::OpRunInfo>();
   add_run_info->AddTilingData(add_tiling_data.data(), add_tiling_data.size());
+  add_run_info->SetTilingKey(20U);
+  add_run_info->SetBlockDim(20U);
+  add_run_info->SetWorkspaces({2000, 2000});
+
+  std::shared_ptr<optiling::utils::OpRunInfo> empty_run_info = std::make_shared<optiling::utils::OpRunInfo>();
+  empty_run_info->SetTilingKey(30U);
+  empty_run_info->SetBlockDim(30U);
+  empty_run_info->SetWorkspaces({3000, 3000});
 
   for (auto node : graph->GetAllNodesPtr()) {
     if (node->GetType() == "ReduceSum") {
@@ -1892,6 +1918,7 @@ static Graph ConstructBinReuseGraph() {
     }
     if (node->GetType() == "Add") {
       node->GetOpDescBarePtr()->SetExtAttr(ATTR_NAME_OP_RUN_INFO, add_run_info);
+      node->GetOpDescBarePtr()->SetExtAttr(ATTR_NAME_ATOMIC_OP_RUN_INFO, empty_run_info);
     }
   }
   return GraphUtilsEx::CreateGraphFromComputeGraph(graph);
@@ -1928,7 +1955,7 @@ TEST_F(GeIrBuildTest, recover_op_runinfo_static_graph) {
   const TilingResourceManager *tiling_resource_manager = dynamic_cast<const TilingResourceManager *>(manager);
   ASSERT_NE(tiling_resource_manager, nullptr);
   // unique size.
-  EXPECT_EQ(tiling_resource_manager->GetResourceToKeys().size(), 3U);
+  EXPECT_EQ(tiling_resource_manager->GetResourceToKeys().size(), 4U);
 
   // check recovered attrs
   for (auto node : root_graph->GetAllNodesPtr()) {
@@ -1942,12 +1969,31 @@ TEST_F(GeIrBuildTest, recover_op_runinfo_static_graph) {
       EXPECT_EQ(reduce_sum_run_info->GetAllTilingData().str(), "reduce_td");
       ASSERT_NE(reduce_sum_atomic_run_info.get(), nullptr);
       EXPECT_EQ(reduce_sum_atomic_run_info->GetAllTilingData().str(), "reduce_atomic_td");
+
+      EXPECT_EQ(reduce_sum_atomic_run_info->GetTilingKey(), 10U);
+      EXPECT_EQ(reduce_sum_atomic_run_info->GetBlockDim(), 10U);
+      std::vector<int64_t> reduce_workspace{1000, 1000};
+      EXPECT_EQ(reduce_sum_atomic_run_info->GetAllWorkspaces(), reduce_workspace);
+
     }
     if (node->GetType() == "Add") {
       std::shared_ptr<optiling::utils::OpRunInfo> add_run_info;
       add_run_info = node->GetOpDescBarePtr()->TryGetExtAttr(ATTR_NAME_OP_RUN_INFO, add_run_info);
       ASSERT_NE(add_run_info.get(), nullptr);
       EXPECT_EQ(add_run_info->GetAllTilingData().str(), "add_td");
+      EXPECT_EQ(add_run_info->GetTilingKey(), 20U);
+      EXPECT_EQ(add_run_info->GetBlockDim(), 20U);
+      std::vector<int64_t> add_workspace{2000, 2000};
+      EXPECT_EQ(add_run_info->GetAllWorkspaces(), add_workspace);
+
+      std::shared_ptr<optiling::utils::OpRunInfo> empty_run_info;
+      empty_run_info = node->GetOpDescBarePtr()->TryGetExtAttr(ATTR_NAME_ATOMIC_OP_RUN_INFO, empty_run_info);
+      ASSERT_NE(empty_run_info.get(), nullptr);
+      EXPECT_EQ(empty_run_info->GetAllTilingData().str(), "");
+      EXPECT_EQ(empty_run_info->GetTilingKey(), 30U);
+      EXPECT_EQ(empty_run_info->GetBlockDim(), 30U);
+      std::vector<int64_t> golden_workspace{3000, 3000};
+      EXPECT_EQ(empty_run_info->GetAllWorkspaces(), golden_workspace);
     }
   }
 
@@ -1986,7 +2032,7 @@ static Graph ConstructDynamicBinReuseGraph() {
     reduce->SetOpEngineName(kEngineNameAiCore);
 
     auto root_netoutput =
-        OP_CFG(ge::NETOUTPUT).TensorDesc(FORMAT_NCHW, DT_FLOAT, {-1, -1}).InCnt(2).OutCnt(1).Build("root_netoutput");
+        OP_CFG(ge::NETOUTPUT).TensorDesc(FORMAT_NCHW, DT_FLOAT, {-1, -1}).InCnt(2).OutCnt(1).Build("NetOutput");
     root_netoutput->SetSrcName({"known_op", "reduce1"});
     root_netoutput->SetSrcIndex({0, 1});
     auto known_op =
@@ -2046,6 +2092,7 @@ TEST_F(GeIrBuildTest, recover_op_runinfo_dyn_graph) {
   std::map<AscendString, AscendString> build_options;
   ModelBufferData model_buffer_data{};
   EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
+
   std::string output_file = "./saved_dyn_model_bin_reuse";
   EXPECT_EQ(aclgrphSaveModel(output_file, model_buffer_data), SUCCESS);
   ModelData model_data;
@@ -2069,6 +2116,27 @@ TEST_F(GeIrBuildTest, recover_op_runinfo_dyn_graph) {
   ASSERT_NE(tiling_resource_manager, nullptr);
   // unique size.
   EXPECT_EQ(tiling_resource_manager->GetResourceToKeys().size(), 2U);
+
+  for (auto &iter : root_model->GetSubgraphInstanceNameToModel()) {
+    for (auto &node : iter.second->GetGraph()->GetDirectNode()) {
+      if (node->GetName() == "reduce1") {
+        std::shared_ptr<optiling::utils::OpRunInfo> default_run_info;
+        std::shared_ptr<optiling::utils::OpRunInfo> add_run_info;
+        add_run_info = node->GetOpDescBarePtr()->TryGetExtAttr(ATTR_NAME_OP_RUN_INFO, default_run_info);
+        EXPECT_NE(add_run_info, nullptr);
+      }
+    }
+  }
+
+  for (auto &node : root_graph->GetAllNodes()) {
+    if (node->GetName() == "reduce1") {
+      std::shared_ptr<optiling::utils::OpRunInfo> default_run_info;
+      std::shared_ptr<optiling::utils::OpRunInfo> add_run_info;
+      add_run_info = node->GetOpDescBarePtr()->TryGetExtAttr(ATTR_NAME_OP_RUN_INFO, default_run_info);
+      EXPECT_NE(add_run_info, nullptr);
+    }
+  }
+
 
   aclgrphBuildFinalize();
   ReInitGe();

@@ -484,6 +484,7 @@ TEST_F(Runtime2AllocatorSystemTest, expandable_memory_allocator_hole) {
   span5->Free();
   span6->Free();
   ASSERT_EQ(scalable_allocator->GetStatics().empty(), false);
+  scalable_allocator->Recycle();
   scalable_allocator->Finalize(false);
   caching_allocator.reset(nullptr);
   graph_options[ge::STATIC_MEMORY_POLICY] = "0";

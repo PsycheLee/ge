@@ -39,6 +39,11 @@ const char *const kConstantOpType = "Constant";
 const char *const kFileConstantOpType = "FileConstant";
 const char *const kConstOpType = "Const";
 const std::unordered_set<std::string> kDependComputeOps = {"StackPop"};
+const int64_t kMemAlignSize = 32;
+int64_t AlignOutputMemSize(const int64_t mem_size) {
+  GE_ASSERT_TRUE(mem_size < std::numeric_limits<int64_t>::max() - kMemAlignSize);
+  return (mem_size + kMemAlignSize - 1) / kMemAlignSize * kMemAlignSize + kMemAlignSize;
+}
 }  // namespace
 
 GeLocalOpsKernelBuilder::~GeLocalOpsKernelBuilder() {
@@ -74,7 +79,11 @@ graphStatus GeLocalOpsKernelBuilder::CalcMemSizeByNodeType(OpDescPtr &op_desc, G
   if (is_no_tiling) {
     return TensorUtils::CalcTensorMemSizeForNoTiling(output_tensor, format, data_type, output_mem_size);
   }
-  return TensorUtils::CalcTensorMemSize(output_shape, format, data_type, output_mem_size);
+  GE_ASSERT_SUCCESS(TensorUtils::CalcTensorMemSize(output_shape, format, data_type, output_mem_size));
+  if (node_type == PHONYCONCAT) {
+    output_mem_size = AlignOutputMemSize(output_mem_size);
+  }
+  return SUCCESS;
 }
 
 graphStatus GeLocalOpsKernelBuilder::SetSizeForStringInput(Node &node, GeTensorDesc &output_tensor,

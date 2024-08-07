@@ -10,7 +10,7 @@
 #include "kernel/common_kernel_impl/memory_copy.h"
 
 #include <gtest/gtest.h>
-
+#include <gmock/gmock.h>
 #include "faker/kernel_run_context_facker.h"
 #include "register/kernel_registry.h"
 #include "kernel/memory/mem_block.h"
@@ -26,8 +26,16 @@
 #include "checker/memory_profiling_log_matcher.h"
 #include "core/utils/tensor_utils.h"
 #include "kernel/memory/single_stream_l2_allocator.h"
+#include "tests/depends/runtime/src/runtime_stub.h"
 
 namespace gert {
+namespace {
+class MyMockRuntime : public ge::RuntimeStub {
+ public:
+  MOCK_METHOD6(rtMemcpyAsync, int32_t(void *dst, uint64_t dest_max, const void *src, uint64_t count,
+                                      rtMemcpyKind_t kind, rtStream_t stream));
+};
+}
 namespace kernel {
 ge::graphStatus CopyD2H(KernelContext *context);
 }
@@ -765,10 +773,11 @@ TEST_F(MemCopyKernelTest, SinkWeightDataTestFail) {
 
   GertTensorData tensor_data1 = {device_mem1, smaill_size, kOnDeviceHbm, -1};
 
+  rtStream_t stream;
   auto context_holder = KernelRunContextFaker()
                             .KernelIONum(static_cast<size_t>(kernel::SinkWeightDataInputs::kNum),
                                          static_cast<size_t>(kernel::SinkWeightDataOutputs::kNum))
-                            .Inputs({&weight_info, &tensor_data1, &single_stream_l2_allocator_})
+                            .Inputs({&weight_info, &tensor_data1, &single_stream_l2_allocator_, &stream})
                             .Build();
   auto invalid_context = context_holder.GetContext<KernelContext>();
   ASSERT_EQ(registry.FindKernelFuncs("SinkWeightData")->outputs_creator(nullptr, invalid_context),
@@ -787,16 +796,31 @@ TEST_F(MemCopyKernelTest, SinkWeightDataTestSuccess) {
   // weight_size < big_size ,success
   GertTensorData tensor_data1 = {device_mem2, big_size, kOnDeviceHbm, -1};
 
+  bool memcpy_async_has_been_called = false;
+  auto MockRtMemcpyAsync = [&memcpy_async_has_been_called] (void *dst, uint64_t dest_max, const void *src,
+                                                             uint64_t count, rtMemcpyKind_t kind,
+                                                             rtStream_t stream) {
+    if (kind == RT_MEMCPY_HOST_TO_DEVICE_EX) {
+      memcpy_async_has_been_called = true;
+    }
+    return 0;
+  };
+  auto runtime_stub = std::make_shared<MyMockRuntime>();
+  ge::RuntimeStub::SetInstance(runtime_stub);
+  EXPECT_CALL(*runtime_stub, rtMemcpyAsync).WillRepeatedly(testing::Invoke(MockRtMemcpyAsync));
+
+  rtStream_t stream;
   auto context_holder = KernelRunContextFaker()
                             .KernelIONum(static_cast<size_t>(kernel::SinkWeightDataInputs::kNum),
                                          static_cast<size_t>(kernel::SinkWeightDataOutputs::kNum))
-                            .Inputs({&weight_info, &tensor_data1, &single_stream_l2_allocator_})
+                            .Inputs({&weight_info, &tensor_data1, &single_stream_l2_allocator_, &stream})
                             .Build();
   auto valid_context = context_holder.GetContext<KernelContext>();
   ASSERT_EQ(registry.FindKernelFuncs("SinkWeightData")->outputs_creator(nullptr, valid_context),
             ge::GRAPH_SUCCESS);
   ASSERT_EQ(registry.FindKernelFuncs("SinkWeightData")->run_func(valid_context), ge::GRAPH_SUCCESS);
   free(device_mem2);
+  ASSERT_TRUE(memcpy_async_has_been_called);
 }
 
 TEST_F(MemCopyKernelTest, SinkWeightDataZeroStillSuccess) {
@@ -808,11 +832,11 @@ TEST_F(MemCopyKernelTest, SinkWeightDataZeroStillSuccess) {
   void *device_mem2 = malloc(big_size);
   // weight_size(0) < big_size , skip memcopy
   GertTensorData tensor_data1 = {device_mem2, big_size, kOnDeviceHbm, -1};
-
+  rtStream_t stream;
   auto context_holder = KernelRunContextFaker()
                             .KernelIONum(static_cast<size_t>(kernel::SinkWeightDataInputs::kNum),
                                          static_cast<size_t>(kernel::SinkWeightDataOutputs::kNum))
-                            .Inputs({&weight_info, &tensor_data1, &single_stream_l2_allocator_})
+                            .Inputs({&weight_info, &tensor_data1, &single_stream_l2_allocator_, &stream})
                             .Build();
   auto valid_context = context_holder.GetContext<KernelContext>();
   ASSERT_EQ(registry.FindKernelFuncs("SinkWeightData")->outputs_creator(nullptr, valid_context),

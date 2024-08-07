@@ -49,7 +49,7 @@ ge::Status LinkManager::CheckClusterInfo(const std::vector<ClusterInfo> &cluster
   GE_CHK_BOOL_RET_STATUS(!clusters.empty(), ge::LLM_PARAM_INVALID, "clusters info is empty");
   const auto local_ip_infos = clusters.front().local_ip_infos;
   for (const auto &cluster : clusters) {
-    GELOGI("Link remote cluster:%lu， remote role type:%d", cluster.remote_cluster_id, cluster.remote_role_type);
+    GELOGI("Link remote cluster:%lu, remote role type:%d", cluster.remote_cluster_id, cluster.remote_role_type);
     GE_CHK_BOOL_RET_STATUS(((!cluster.local_ip_infos.empty()) && (!cluster.remote_ip_infos.empty())),
                            ge::LLM_PARAM_INVALID, "clusters info is empty");
     GE_CHK_BOOL_RET_STATUS(cluster.local_ip_infos.size() == cluster.remote_ip_infos.size(), ge::LLM_PARAM_INVALID,

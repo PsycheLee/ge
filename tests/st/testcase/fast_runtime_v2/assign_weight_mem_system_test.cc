@@ -16,6 +16,9 @@
 #include "faker/fake_value.h"
 #include "runtime/rt.h"
 #include "exe_graph/lowering/value_holder.h"
+#include "register/op_tiling_info.h"
+#include "graph/debug/ge_attr_define.h"
+#include "faker/aicore_taskdef_faker.h"
 
 namespace gert {
 class AssignWeightMemST : public testing::Test {
@@ -71,6 +74,57 @@ TEST_F(AssignWeightMemST, BigMemSinkWeightSUCCESS) {
   rt_ret = rtFree(weight_mem);
   ASSERT_EQ(rt_ret, RT_ERROR_NONE);
 }
+
+TEST_F(AssignWeightMemST, BigMemSinkWeightSUCCESS_bin_Reuse) {
+  auto graph = ShareGraph::BuildDynamicAndStaticGraph();
+  graph->TopologicalSorting();
+  for (auto node : graph->GetAllNodes()) {
+    if (node->GetName() == "add") {
+      std::string tiling_data = "add_td";
+      std::shared_ptr<optiling::utils::OpRunInfo> add_run_info = std::make_shared<optiling::utils::OpRunInfo>();
+      add_run_info->AddTilingData(tiling_data.data(), tiling_data.size());
+      add_run_info->SetWorkspaces({1000});
+      node->GetOpDescBarePtr()->SetExtAttr(ge::ATTR_NAME_OP_RUN_INFO, add_run_info);
+
+      node->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+      node->GetOpDesc()->SetOpEngineName(ge::kEngineNameAiCore);
+    }
+  }
+  auto ge_root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto model_data_holder = ModelDataFaker().GeRootModel(ge_root_model).BuildUnknownShape();
+
+  // malloc device mem
+  size_t weight_size = 10U;  // require 8
+  void *weight_mem = nullptr;
+  auto rt_ret = rtMalloc(&weight_mem, weight_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16);
+  ASSERT_EQ(rt_ret, RT_ERROR_NONE);
+  ge::ModelData model_data = model_data_holder.Get();
+
+  GELOGI("alloc weight size[%zu], addr[%p]", weight_size, weight_mem);
+
+  // execuge
+  ge::graphStatus ret = ge::GRAPH_SUCCESS;
+  auto executor = LoadExecutorFromModelData(model_data, ret);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+
+  uint64_t session_id = 100U;
+  auto session = gert::RtSession(session_id);
+  gert::OuterWeightMem weight = {weight_mem, weight_size};
+  ModelExecuteArg arg = {(void *)2};
+  ModelLoadArg load_arg(&session, weight);
+  ret = executor->Load(&arg, load_arg);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+
+  auto outputs = FakeTensors({2, 2}, 2);
+  auto inputs = FakeTensors({2, 2}, 2);
+
+  ret = executor->ExecuteSync(inputs.GetTensorList(), inputs.size(), outputs.GetTensorList(), outputs.size());
+  executor->UnLoad();
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+  rt_ret = rtFree(weight_mem);
+  ASSERT_EQ(rt_ret, RT_ERROR_NONE);
+}
+
 TEST_F(AssignWeightMemST, SmallMemSinkWeight_FreeBeforeRun_StillRunOK) {
   auto graph = ShareGraph::BuildDynamicAndStaticGraph();
   graph->TopologicalSorting();

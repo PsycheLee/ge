@@ -500,7 +500,7 @@ void HcclTaskInfo::UpdateIoAndWorkspaceAddrs(const IowAddrs &iow_addrs) {
   (void)io_addr_mem_types_.insert(io_addr_mem_types_.cend(), output_mem_types_.cbegin(), output_mem_types_.cend());
   (void)io_addr_mem_types_.insert(io_addr_mem_types_.cend(), workspace_mem_types_.cbegin(),
                                   workspace_mem_types_.cend());
-  GELOGI("HcclTaskInfo::is fixed addr op:%d.", is_refresh_addr_op_);
+  GELOGI("HcclTaskInfo::is refresh addr op:%d.", is_refresh_addr_op_);
 }
 
 Status HcclTaskInfo::UpdateHostArgs(const std::vector<uint64_t> &active_mem_base_addr,

@@ -484,7 +484,7 @@ TEST_F(UtestModelHelper, RepackSoToOm)
     model_data.model_len = model.length;
     model_helper.SetRepackSoFlag(true);
     ModelBufferData buffer;
-    EXPECT_EQ(model_helper.LoadRootModel(model_data), SUCCESS);
+    ASSERT_EQ(model_helper.LoadRootModel(model_data), SUCCESS);
     EXPECT_EQ(model_helper.PackSoToModelData(model_data, output_file, buffer), SUCCESS);
     system("rm -rf outputfile_linux_x86_64.om");
   }

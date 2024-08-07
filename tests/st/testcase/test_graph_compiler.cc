@@ -1227,6 +1227,7 @@ class GraphCompilerTest : public testing::Test {
     const std::vector<rtMemType_t> mem_type{RT_MEMORY_HBM, RT_MEMORY_P2P_DDR};
     (void) ge::MemManager::Instance().Initialize(mem_type);
     MockGenerateTask();
+    setenv("GE_MEMORY_REUSE_CHECK", "1", 1);
   }
   void TearDown() {
     char runtime2_env[MMPA_MAX_PATH] = {'1'};
@@ -3351,6 +3352,58 @@ TEST_F(GraphCompilerTest, test_build_memory_output_continuous_nopading_fail) {
 }
 
 /**
+ *       data  data
+ *         \  /
+ *         add
+ *          |
+ *        SLICE
+ *        |   \
+ *     CONV2D CONV2D
+ */
+TEST_F(GraphCompilerTest, TestMemoryCheckWithMemorySizeCalcTypeAttrAndMemoryTypeL1) {
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
+  auto slice = OP_CFG(SLICE)
+      .TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224})
+      .Attr(ATTR_NAME_OUTPUT_REUSE_INPUT, true)
+      .Attr(ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0)
+      .Attr(ATTR_NAME_NOPADDING_CONTINUOUS_OUTPUT, true);
+  auto data1 = OP_CFG(DATA);
+  auto data2 = OP_CFG(DATA);
+  auto conv1 = OP_CFG(CONV2D);
+  auto conv2 = OP_CFG(CONV2D);
+
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
+                  CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add1));
+                  CHAIN(NODE("add_1", slice)->EDGE(0, 0)->NODE("slice_1", slice));
+                  CHAIN(NODE("slice_1", slice)->EDGE(0, 0)->NODE("conv_1", conv1));
+                  CHAIN(NODE("slice_1", slice)->EDGE(1, 0)->NODE("conv_2", conv2));
+                };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto node = compute_graph->FindNode("slice_1");
+  auto op_desc = node->GetOpDesc();
+  op_desc->MutableOutputDesc(0)->MutableShape().SetDimNum(1);
+  op_desc->MutableOutputDesc(0)->MutableShape().SetDim(0, 1);
+  op_desc->MutableOutputDesc(1)->MutableShape().SetDimNum(1);
+  op_desc->MutableOutputDesc(1)->MutableShape().SetDim(0, 1);
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  auto add_1_node = compute_graph->FindNode("add_1");
+  ge::AttrUtils::SetInt(node->GetOpDesc()->MutableOutputDesc(0), ATTR_NAME_MEMORY_SIZE_CALC_TYPE, 1);
+  ge::AttrUtils::SetInt(add_1_node->GetOpDescBarePtr()->MutableOutputDesc(0), ATTR_NAME_TENSOR_MEM_TYPE, RT_MEMORY_L1);
+
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
  *      data  data
  *        \   /
  *         add
@@ -4301,6 +4354,65 @@ TEST_F(GraphCompilerTest, test_build_with_after_qos) {
   EXPECT_EQ(ret, SUCCESS);
 }
 
+TEST_F(GraphCompilerTest, GE_MEMORY_REUSE_CHECK_NotSet) {
+  unsetenv("GE_MEMORY_REUSE_CHECK");
+  auto graph_optimizer = MockGraphOptimizer(kGraphOptimizerOption::kMockSameMemSetAttrs);
+  DEF_GRAPH(ge_graph) {
+                        auto data0 = OP_CFG(DATA)
+                            .InCnt(1)
+                            .OutCnt(1)
+                            .TensorDesc(FORMAT_ND, DT_INT32, {16});
+                        auto data1 = OP_CFG(DATA)
+                            .InCnt(1)
+                            .OutCnt(1)
+                            .TensorDesc(FORMAT_ND, DT_INT32, {16});
+
+                        auto node1 = OP_CFG(ADD)
+                            .InCnt(2)
+                            .OutCnt(1)
+                            .TensorDesc(FORMAT_ND, DT_INT32, {16});
+                        auto node2 = OP_CFG(ADD)
+                            .InCnt(2)
+                            .OutCnt(1)
+                            .TensorDesc(FORMAT_ND, DT_INT32, {16});
+                        auto node3 = OP_CFG(ADD)
+                            .InCnt(2)
+                            .OutCnt(1)
+                            .TensorDesc(FORMAT_ND, DT_INT32, {16});
+                        auto cast = OP_CFG(CAST)
+                            .InCnt(2)
+                            .OutCnt(1)
+                            .TensorDesc(FORMAT_ND, DT_INT32, {16});
+
+                        auto net_output = OP_CFG(NETOUTPUT)
+                            .InCnt(1)
+                            .OutCnt(1)
+                            .TensorDesc(FORMAT_ND, DT_INT32, {16});
+
+                        CHAIN(NODE("data0", data0)->NODE("add1", node1));
+                        CHAIN(NODE("data1", data1)->NODE("add1", node1));
+                        CHAIN(NODE("data0", data0)->NODE("add2", node2));
+                        CHAIN(NODE("data1", data1)->NODE("add2", node2));
+                        CHAIN(NODE("data0", data0)->NODE("add3", node3));
+                        CHAIN(NODE("data1", data1)->NODE("add3", node3));
+                        CHAIN(NODE("add1", node1)->NODE("cast", cast));
+                        CHAIN(NODE("add2", node2)->NODE("cast", cast));
+                        CHAIN(NODE("add3", node3)->NODE("cast", cast));
+                        CHAIN(NODE("cast", cast)->NODE(NODE_NAME_NET_OUTPUT, net_output));
+                      };
+  auto graph = ToGeGraph(ge_graph);
+  auto graph1 = ToComputeGraph(ge_graph);
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<InputTensorInfo> inputs;
+  dlog_setlevel(GE_MODULE_NAME, 1, 0); // 接口无法返回error，需要校验日志。
+  auto ret = session.BuildGraph(1, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, 3, 0); // 接口无法返回error，需要校验日志。
+}
+
 /**
  *      data0  data1
  *        \   / |   \
@@ -4778,6 +4890,93 @@ TEST_F(GraphCompilerTest, GraphPrepare_UpdateConstPlaceHolderByStorageFormat_ok)
       }
     }
   };
+}
+
+// 异常场景覆盖
+TEST_F(GraphCompilerTest, NoPaddingContinuousInputsHasMultiOutCheckReusOthers) {
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("A", "A")
+                            ->NODE("B", "B")
+                            ->NODE("C", "C")
+                            ->NODE("PhonyConcat", "PhonyConcat")
+                            ->NODE("NetOutput", "NetOutput"));
+                  CHAIN(NODE("D", "D")->NODE("PhonyConcat", "PhonyConcat"));
+                  CHAIN(NODE("C", "C")->NODE("E", "E")->NODE("NetOutput", "NetOutput"));
+                };
+
+  auto graph1 = ToGeGraph(g1);
+  auto graph = ge::GraphUtilsEx::GetComputeGraph(graph1);
+  graph->TopologicalSortingGraph();
+  int64_t stream_id = 0;
+  for (const auto &node : graph->GetAllNodes()) {
+    node->GetOpDescBarePtr()->SetStreamId(stream_id++);
+  }
+
+  // no pading continuous inputs
+  auto node = graph->FindNode("PhonyConcat");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  (void)AttrUtils::SetBool(op_desc, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+  (void)AttrUtils::SetBool(op_desc, ATTR_NAME_OUTPUT_REUSE_INPUT, true);
+
+  SymbolToAnchors symbol_to_anchors;
+  AnchorToSymbol anchor_to_symbol;
+  auto ret = GraphUtils::GetRefMapping(graph, symbol_to_anchors, anchor_to_symbol);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+
+  DependencyAnalyzer nmda = DependencyAnalyzer(graph, anchor_to_symbol, symbol_to_anchors);
+  nmda.Init();
+
+  std::unordered_map<std::string, NodePtr> name_to_node;
+  for (const auto &a : graph->GetAllNodes()) {
+    name_to_node[a->GetName()] = a;
+  }
+
+  ASSERT_TRUE(nmda.CanAReuseB(name_to_node["C"].get(), 1U, name_to_node["A"].get(), 0U));
+  ASSERT_FALSE(nmda.CanAReuseB(name_to_node["C"].get(), 0U, name_to_node["A"].get(), 0U));
+  nmda.WhyACannotReuseB(name_to_node["C"].get(), 0U, name_to_node["A"].get(), 0U);
+  nmda.Debug();
+}
+
+// 异常场景覆盖
+TEST_F(GraphCompilerTest, CheckReusalbe_Success_WithOneSubgraph) {
+  const auto sub_data = OP_CFG(DATA).ParentNodeIndex(0);
+  DEF_GRAPH(sub_1) {
+                     CHAIN(NODE("sub_data", sub_data)
+                               ->NODE("B", "B")
+                               ->EDGE(0, 0)
+                               ->NODE("C", "C")
+                               ->NODE("E", "E")
+                               ->NODE("sub_netoutput", NETOUTPUT));
+                     CHAIN(NODE("B", "B")->EDGE(0, 0)->NODE("D", "D")->NODE("E", "E"));
+                   };
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("data", DATA)
+                            ->NODE("A", "A")
+                            ->NODE("partitioned_call", PARTITIONEDCALL, sub_1)
+                            ->NODE("F", "F")
+                            ->NODE("netoutput", NETOUTPUT));
+                };
+
+  sub_1.Layout();
+  auto graph = ToComputeGraph(g1);
+  graph->TopologicalSorting();
+  SymbolToAnchors symbol_to_anchors;
+  AnchorToSymbol anchor_to_symbol;
+  auto ret = GraphUtils::GetRefMapping(graph, symbol_to_anchors, anchor_to_symbol);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+
+  DependencyAnalyzer nmda = DependencyAnalyzer(graph, anchor_to_symbol, symbol_to_anchors);
+  nmda.Init();
+
+  std::unordered_map<std::string, NodePtr> name_to_node;
+  for (const auto &a : graph->GetAllNodes()) {
+    name_to_node[a->GetName()] = a;
+  }
+
+  nmda.WhyACannotReuseB(name_to_node["E"].get(), 0U, name_to_node["C"].get(), 0U);
+  nmda.Debug();
 }
 
 TEST_F(GraphCompilerTest, CheckEngineTypeSupport_invalid_case) {

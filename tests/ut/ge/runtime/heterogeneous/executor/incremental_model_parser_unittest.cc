@@ -50,6 +50,7 @@ class IncrementalModelParserTest : public testing::Test {
     auto graph = ToGeGraph(g1);
     auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
     auto root_model = StubModels::BuildRootModel(compute_graph, false);
+    root_model->Initialize(compute_graph);
     auto ge_model = root_model->GetSubgraphInstanceNameToModel().at(compute_graph->GetName());
     TBEKernelStore tbe_kernel_store;
     auto kernel = std::make_shared<OpKernelBin>("hello", std::vector<char>(128));

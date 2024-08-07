@@ -552,5 +552,18 @@ TEST_F(UtestGeLocalOpsKernelBuilder, PhonyConcatSplitInDynamicGraph) {
   EXPECT_NE(p->CalcOpRunningParam(*node_phony_concat), SUCCESS);
 }
 
+TEST_F(UtestGeLocalOpsKernelBuilder, PhonyConcat_CheckSize_32Padding) {
+  auto p = std::make_shared<GeLocalOpsKernelBuilder>();
+  auto compute_graph = GetPhonyConcatComputeGraph();
+  auto node_phony_concat = compute_graph->FindNode("phony_concat");
+  node_phony_concat->GetOpDesc()->MutableOutputDesc(0)->SetFormat(FORMAT_ND);
+  node_phony_concat->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
+  node_phony_concat->GetOpDesc()->MutableOutputDesc(0)->SetShape(GeShape({4, 2, 2, 4, 8}));
+  EXPECT_EQ(p->CalcOpRunningParam(*node_phony_concat), SUCCESS);
+  const auto output_tensor_desc = node_phony_concat->GetOpDescBarePtr()->MutableOutputDesc(static_cast<uint32_t>(0));
+  int64_t mem_size = 0;
+  ge::TensorUtils::GetSize(*output_tensor_desc, mem_size);
+  EXPECT_EQ(mem_size, 1056);
+}
 }
 } // namespace ge

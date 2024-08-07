@@ -909,13 +909,13 @@ Status ModelHelper::LoadPartInfoFromModel(const ge::ModelData &model_data, Model
 
 Status ModelHelper::GetModelFileHead(const ge::ModelData &model_data, const ModelFileHeader *&file_header) {
   if (model_data.model_data == nullptr) {
-    REPORT_INPUT_ERROR("E10003", std::vector<std::string>({"parameter", "value", "reason"}),
+    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
                        std::vector<std::string>({"om", model_data.om_name, "model data can not be nullptr"}));
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Param] Invalid model. Model data can not be nullptr.");
     return ACL_ERROR_GE_PARAM_INVALID;
   }
   if (model_data.model_len < sizeof(ModelFileHeader)) {
-    REPORT_INPUT_ERROR("E10003", std::vector<std::string>({"parameter", "value", "reason"}),
+    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
                        std::vector<std::string>({"om", model_data.om_name, "invalid om file"}));
     GELOGE(ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID,
            "[Check][Param] Invalid model. Model data size %" PRIu64 " must be greater than or equal to %zu.",
@@ -1010,6 +1010,9 @@ Status ModelHelper::LoadRootModel(const ge::ModelData &model_data) {
     return ACL_ERROR_GE_EXEC_LOAD_MODEL_REPEATED;
   }
   GE_CHK_STATUS_RET(GetModelFileHead(model_data, file_header_), "[Get][ModelFileHead] failed.");
+  // check file header
+  GE_ASSERT_TRUE(file_header_->modeltype < static_cast<uint8_t>(MODEL_TYPE_BUNDLE_MODEL),
+                 "Model type [%u] is invalid, please check the model.", file_header_->modeltype);
   // model verison 1.0 file header does not have model_num member
   is_unknown_shape_model_ = ModelParserBase::IsDynamicModel(*file_header_);
   GELOGD("Cur om model is ge root model or no %d, model version %u, model num: %u.",
@@ -1118,6 +1121,7 @@ Status ModelHelper::GenerateGeRootModel(const OmFileLoadHelper &om_load_helper, 
   for (size_t mode_index = 0U;  mode_index < file_header_->model_num; ++mode_index) {
     GeModelPtr cur_model;
     GE_CHK_STATUS_RET_NOLOG(GenerateGeModel(om_load_helper, cur_model, first_ge_model, mode_index, mode_index == 0U));
+    GE_ASSERT_NOTNULL(cur_model->GetGraph());
     if (mode_index == 0U) {
       GE_ASSERT_SUCCESS(root_model_->Initialize(cur_model->GetGraph()));
       root_model_->SetModelName(cur_model->GetName());
@@ -1134,7 +1138,7 @@ Status ModelHelper::GenerateGeRootModel(const OmFileLoadHelper &om_load_helper, 
     cur_model->SetOmName(model_data.om_name);
     root_model_->SetSubgraphInstanceNameToModel(cur_model->GetGraph()->GetName(), cur_model);
   }
-
+  GE_ASSERT_SUCCESS(root_model_->ModifyOwnerGraphForSubModels());
   return SUCCESS;
 }
 
@@ -1526,18 +1530,19 @@ Status ModelHelper::GetPlatformInfo(int32_t device_id, const std::string &soc_ve
 
   rtAiCoreMemorySize_t aicore_memory_size;
   GE_CHK_RT_RET(rtAiCoreMemorySizes(&aicore_memory_size));
-  GELOGI("Change l2_size from platform %lu to rts %u.", platform_info.soc_info.l2_size, aicore_memory_size.l2Size);
+  GELOGI("Change l2_size from platform %lu to rts %u bytes.",
+         platform_info.soc_info.l2_size, aicore_memory_size.l2Size);
   platform_info.soc_info.l2_size = aicore_memory_size.l2Size;
 
   size_t free_mem = 0U;
   size_t total_mem_size = 0U;
   GE_CHK_RT_RET(rtMemGetInfoEx(RT_MEMORYINFO_HBM, &free_mem, &total_mem_size));
-  GELOGI("Change memory_size from platform %lu to rts %zu.", platform_info.soc_info.memory_size, total_mem_size);
+  GELOGI("Change memory_size from platform %lu to rts %zu bytes.", platform_info.soc_info.memory_size, total_mem_size);
   platform_info.soc_info.memory_size = total_mem_size;
 
-  GELOGI("Get platform info of device id: %d, aicore num: %ld, vector core num: %ld, l2size: %u, memory_size: %zu, "
-         "virtual_type: %d.", device_id, aic_core_cnt, vector_core_cnt, aicore_memory_size.l2Size, total_mem_size,
-         virtual_type);
+  GELOGI("Get platform info of device id: %d, aicore num: %ld, vector core num: %ld,"
+         "l2size: %u bytes, memory_size: %zu bytes, virtual_type: %d.",
+         device_id, aic_core_cnt, vector_core_cnt, aicore_memory_size.l2Size, total_mem_size, virtual_type);
 
   return SUCCESS;
 }
