@@ -370,4 +370,15 @@ TEST_F(LLMDataDistV2STest, Init_WithDeviceIdAndRankId) {
   };
   EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::SUCCESS);
 }
+
+TEST_F(LLMDataDistV2STest, Init_WithDeviceId) {
+  ge::LlmEngineOptionBuilder builder;
+  llm::LLMDataDist llm_engine(0);
+  std::map<AscendString, AscendString> options {
+      {OPTION_EXEC_DEVICE_ID, "1"},
+      {llm::LLM_OPTION_ROLE, "Decoder"},
+      {llm::LLM_OPTION_CLUSTER_INFO, R"({"cluster_id": 0, "logic_device_id": ["0:0:0:0"]})"},
+  };
+  EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::SUCCESS);
+}
 }  // namespace ge
