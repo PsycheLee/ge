@@ -55,19 +55,6 @@ const std::string kStageGeneralizeGraph = "[GraphOptimizePrepare][ShapeAndValueG
 
 const std::map<std::string, std::string> TBE_INIT_OPTION_KEY_MAP {
     {ge::OPTION_EXEC_DEVICE_ID, TBE_DEVICE_ID},
-    {ge::SOC_VERSION, ge::SOC_VERSION},
-    {ge::CORE_TYPE, ge::CORE_TYPE},
-    {ge::AICORE_NUM, ge::AICORE_NUM},
-    {ge::OP_SELECT_IMPL_MODE, ge::OP_SELECT_IMPL_MODE},
-    {ge::OPTYPELIST_FOR_IMPLMODE, ge::OPTYPELIST_FOR_IMPLMODE},
-    {ge::OP_DEBUG_LEVEL, ge::OP_DEBUG_LEVEL},
-    {ge::DEBUG_DIR, ge::DEBUG_DIR},
-    {ge::OP_COMPILER_CACHE_DIR, ge::OP_COMPILER_CACHE_DIR},
-    {ge::OP_COMPILER_CACHE_MODE, ge::OP_COMPILER_CACHE_MODE},
-    {kVectorFpCeiling, kVectorFpCeiling},
-    {ge::MDL_BANK_PATH_FLAG, ge::MDL_BANK_PATH_FLAG},
-    {ge::OP_BANK_PATH_FLAG, ge::OP_BANK_PATH_FLAG},
-    {ge::PERFORMANCE_MODE, ge::PERFORMANCE_MODE},
     {ge::DETERMINISTIC, TBE_DETERMINISTIC}};
 
 const std::map<CompileStrategy, std::string> kCompileStrategyStrMap {
@@ -1682,7 +1669,7 @@ Status TbeOpStoreAdapter::InitializeInner(const std::map<std::string, std::strin
     REPORT_FE_ERROR("[GraphOpt][InitializeInner][InitTbeFunc]: Failed to initialize TbeFunctions.");
     return FAILED;
   }
-  std::map<std::string, std::string> new_options;
+  std::map<std::string, std::string> new_options = options;
   for (auto key_map_iter = TBE_INIT_OPTION_KEY_MAP.begin(); key_map_iter != TBE_INIT_OPTION_KEY_MAP.end();
        key_map_iter++) {
     auto option_iter = options.find(key_map_iter->first);
@@ -1700,8 +1687,8 @@ Status TbeOpStoreAdapter::InitializeInner(const std::map<std::string, std::strin
   ParseHardwareInfos(options, new_options);
   new_options.emplace("short_soc_version", PlatformUtils::Instance().GetShortSocVersion());
 
-  string append_args_mode_str = Configuration::Instance(engine_name_).IsEnableL2Buffer() ? "1" : "0";
-  new_options.insert(std::pair<string, string>(TBE_APPEND_ARGS_MODE, append_args_mode_str));
+  string l2_mode_str = Configuration::Instance(engine_name_).IsEnableL2Buffer() ? "1" : "0";
+  new_options.insert(std::pair<string, string>(TBE_L2_MODE, l2_mode_str));
   new_options[kFeEngineType] = engine_name_;
   ChangeBufferOptimize(options, new_options);
 
@@ -1751,14 +1738,8 @@ void TbeOpStoreAdapter::ChangeBufferOptimize(const std::map<std::string, std::st
                                              std::map<std::string, std::string> &new_options) {
   auto iter = options.find(ge::BUFFER_OPTIMIZE);
   if (iter != options.end()) {
-    if (iter->second == L2_OPTIMIZE) {
-      if (Configuration::Instance(engine_name_).EnableL2Fusion()) {
-        new_options.insert(std::pair<string, string>(ge::BUFFER_OPTIMIZE, L2_OPTIMIZE));
-      } else {
-        new_options.insert(std::pair<string, string>(ge::BUFFER_OPTIMIZE, OFF_OPTIMIZE));
-      }
-    } else {
-      new_options.insert(std::pair<string, string>(ge::BUFFER_OPTIMIZE, iter->second));
+    if (iter->second == L2_OPTIMIZE && !Configuration::Instance(engine_name_).EnableL2Fusion()) {
+      new_options[ge::BUFFER_OPTIMIZE] = OFF_OPTIMIZE;
     }
   } else {
     new_options.insert(std::pair<string, string>(ge::BUFFER_OPTIMIZE, OFF_OPTIMIZE));

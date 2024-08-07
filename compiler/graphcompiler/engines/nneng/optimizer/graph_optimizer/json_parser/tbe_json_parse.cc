@@ -868,7 +868,7 @@ Status TbeJsonFileParse::PackageTvmBinFile() {
   (void)SetRelatedNodesStr(GetAttrPrefix() + ge::ATTR_NAME_TBE_KERNEL_NAME,
                            tbe_kernel_ptr->GetName());
   if (FEContextUtils::IsOpTuneMode()) {
-    FE_LOGI("Turing mode, need save bytes bin.");
+    FE_LOGI("Tuning mode, need save bytes bin.");
     ge::Buffer tbe_kernel_buffer(tbe_kernel_ptr->GetBinDataSize());
     tbe_kernel_buffer = ge::Buffer::CopyFrom(tbe_kernel_ptr->GetBinData(), tbe_kernel_ptr->GetBinDataSize());
     (void)SetRelatedNodesBytes(GetAttrPrefix() + ge::ATTR_NAME_TBE_KERNEL_BUFFER,
