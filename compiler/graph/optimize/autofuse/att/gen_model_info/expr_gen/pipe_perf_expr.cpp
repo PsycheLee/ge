@@ -112,6 +112,7 @@ Status PipePerfExpr::GetNodePerfWithL2(const NodeInfo &node, std::map<PipeType, 
 // 如果node类型是data且输入tensor是gm，此时如果tensor有stride==0情况就认为数据来源是L2, broadcast场景
 bool PipePerfExpr::CheckInputL2ApiNodes(const NodeInfo &node, std::vector<TensorPtr> &l2_inputs,
                                         std::map<uint32_t, uint32_t> &tensor_ids) {
+#if OPEN_L2_PERF
   uint32_t idx = 0U;
 
   ATTLOGD("Check node[%s] input is l2.", node.name.c_str());
@@ -137,6 +138,9 @@ bool PipePerfExpr::CheckInputL2ApiNodes(const NodeInfo &node, std::vector<Tensor
     return false;
   }
   return true;
+#else
+  return false;
+#endif
 }
 
 Status PipePerfExpr::GetNodeExeTime(const NodeInfo &node, Expr &exe_time) {

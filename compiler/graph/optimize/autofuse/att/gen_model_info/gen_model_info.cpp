@@ -87,7 +87,7 @@ Status GeneralModelInfo(std::vector<ascir::Graph> &graph_list, std::vector<Model
 void to_json(nlohmann::json &j, const Expr &arg) {
   auto expr = arg == nullptr ? "" : arg->Str();
   j = nlohmann::json{
-    {"expr", expr},
+    {expr},
   };
 }
 

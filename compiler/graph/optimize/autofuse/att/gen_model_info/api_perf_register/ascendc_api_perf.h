@@ -26,7 +26,6 @@
 
 namespace att {
 struct TensorShapeInfo {
-#ifndef FORMULAS_PERF
   inline std::string GetDimExpr() const
   {
     std::stringstream ss;
@@ -39,7 +38,7 @@ struct TensorShapeInfo {
     }
     return ss.str();
   }
-
+#ifndef FORMULAS_PERF
   inline std::string GetHashKey() const
   {
     std::stringstream ss;

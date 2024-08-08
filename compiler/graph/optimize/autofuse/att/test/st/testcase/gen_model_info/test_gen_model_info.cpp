@@ -270,7 +270,7 @@ void FaBeforeAutoFuse(ascir::Graph &graph) {
   storeVec1Res.y.dtype = ge::DT_FLOAT16;
   storeVec1Res.y.axis = bmm1ResAxis;
   storeVec1Res.y.repeats = vec1ResRepeat;
-  storeVec1Res.y.strides = vec1ResRepeat;
+  storeVec1Res.y.strides = vec1ResStride;
 
   Data value("value");
   value.attr.sched.exec_order = exec_order++;
@@ -878,7 +878,7 @@ void FaAfterQueBufAlloc(ascir::Graph &graph) {
   auto load1 = graph.Find("load1");
   load1.outputs[0].mem.tensor_id = tensorID++;
   load1.outputs[0].mem.alloc_type = ascir::ALLOC_TYPE_QUEUE;
-  load1.outputs[0].mem.hardware = ascir::ALLOC_TYPE_QUEUE;
+  load1.outputs[0].mem.hardware = ascir::MEM_HARDWARE_UB;
   load1.outputs[0].mem.position = ascir::POSITION_VECIN;
   load1.outputs[0].buf.id = ascir::ID_NONE;
   load1.outputs[0].que.id = stage1Que;

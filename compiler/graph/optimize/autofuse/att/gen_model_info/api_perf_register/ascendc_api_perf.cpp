@@ -21,14 +21,14 @@
 #include "log.h"
 
 namespace att {
-static std::string kMoveGmToL1 = "LoadTscm";
+static std::string kMoveGmToL1 = "T_LoadTscm";
 static std::string kMoveL2ToL1 = "CopyL2ToL1";
-static std::string kMoveL1ToL0a = "LoadA";
-static std::string kMoveL1ToL0b = "LoadB";
+static std::string kMoveL1ToL0a = "T_LoadA";
+static std::string kMoveL1ToL0b = "T_LoadB";
 static std::string kMoveL0cToL2 = "CopyL0CToL2";
-static std::string kMoveL0cToGm = "FixPipeTrans";
+static std::string kMoveL0cToGm = "T_FixPipeTrans";
 static std::string kComputeVector = "VectorCompute";
-static std::string kComputeCube = "Mmad";
+static std::string kComputeCube = "T_Mmad";
 static std::string kMoveGmToUb = "Load";
 static std::string kMoveUbToGm = "Store";
 static std::string kAbs = "Abs";
@@ -46,8 +46,8 @@ static std::string kNeg = "Neg";
 static std::string kRsqrt = "Rsqrt";
 static std::string kConstant = "Constant";
 static std::string kReduction = "Reduction";
-static std::string kStoreReduce = "StoreReduction";
-static std::string kToType = "ToType";
+static std::string kStoreReduce = "Store_Reduction";
+static std::string kToType = "To_Type";
 static std::string kSigmoid = "Sigmoid";
 static std::string kMuls = "Muls";
 static std::string kFlashSoftmax = "FlashSoftmax";
