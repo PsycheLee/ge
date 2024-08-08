@@ -999,7 +999,7 @@ Status ModelExecutor::CheckAndReleaseMemory(const FlowModelPtr &flow_model, cons
     }
   }
 
-  // unload unkonwn shape model
+  // unload unknown shape model
   (void)MemManager::Instance().CachingInstance(RT_MEMORY_HBM).TryFreeBlocks();
   (void)hybrid::NpuMemoryAllocator::FreeCachedMem();
   return SUCCESS;
