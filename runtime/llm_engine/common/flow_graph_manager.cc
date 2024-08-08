@@ -730,7 +730,8 @@ ge::Status FlowGraphManager::ConstructFlowGraph(const std::vector<FlowDataInfo> 
 ge::Status FlowGraphManager::BuildFlowGraph(const std::map<ge::AscendString, ge::AscendString> &options,
                                             GeApi *ge_api) {
   std::string dataflow_deploy_info_path;
-  std::string deploy_node_file_name = std::string(flow_graph_->GetName()) + kDataFlowDeployFileSuffix;
+  std::string
+      deploy_node_file_name = std::string(flow_graph_->GetName()) + unique_path_str_ + kDataFlowDeployFileSuffix;
   GE_CHK_STATUS_RET(GetDataFlowDeployInfoPath(deploy_info_.GetLogicalDeviceIdToFlowNodes(), deploy_node_file_name,
                                               dataflow_deploy_info_path),
                     "[GetDataFlowDeployInfoPath] failed, flow_graph: %s.", flow_graph_->GetName());
@@ -790,9 +791,8 @@ ge::Status FlowGraphManager::ConstructFlowGraph(const FlowNodeDef &flow_node_def
   GE_CHK_STATUS_RET(deploy_info_.ParserDeployInfo(options, cluster_id_));
   std::map<std::string, ge::dflow::FlowOperator> flow_nodes;
   std::vector<ge::dflow::FlowOperator> outputs_operator;
-
-  const std::string &compile_config_file = "./invoke_decoder_func_" + std::to_string(cluster_id_) + "_" +
-      to_string(flow_node_def.logical_device_index) + ".json";
+  GE_CHK_STATUS_RET(GenerateUniquePathStr(flow_node_def, options));
+  const std::string &compile_config_file = std::string("./invoke_func") + unique_path_str_ + ".json";
   ProcessPointCompileConfig process_point_compile_config = ProcessPointCompileConfig(
       flow_node_def.NumInputs(), flow_node_def.NumOutputs());
   for (const auto &flow_func_def : flow_node_def.flow_func_defs) {
@@ -845,5 +845,20 @@ void FlowGraphManager::SetCacheEngineMode(bool cache_engine_mode) {
 
 void FlowGraphManager::SetParseModelIo(bool parse_model_io) {
   parse_model_io_ = parse_model_io;
+}
+
+ge::Status FlowGraphManager::GenerateUniquePathStr(const FlowNodeDef &flow_node_def,
+                                                   const std::map<ge::AscendString, ge::AscendString> &options) {
+  uint32_t index = flow_node_def.logical_device_index;
+  const auto it = options.find(ge::OPTION_EXEC_DEVICE_ID);
+  if (it != options.cend()) {
+    GE_CHK_STATUS_RET(LLMUtils::ToNumber(it->second.GetString(), index), "%s is invalid, value = %s",
+                      ge::OPTION_EXEC_DEVICE_ID, it->second.GetString());
+  }
+  unique_path_str_ += (flow_node_def.is_prompt ? "_prompt_" : "_decoder_");
+  unique_path_str_ += std::to_string(cluster_id_);
+  unique_path_str_ += "_";
+  unique_path_str_ += to_string(index);
+  return ge::SUCCESS;
 }
 }  // namespace llm

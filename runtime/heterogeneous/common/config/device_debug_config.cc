@@ -146,7 +146,7 @@ Status DeviceMaintenanceMasterCfg::InitLogConfig() {
 }
 
 Status DeviceMaintenanceMasterCfg::GetJsonDataByType(ConfigType config_type, std::string &data) const {
-  GELOGD("Get device debug config json data, config_type=%d.", config_type);
+  GELOGD("Get device maintenance config json data, config_type=%d.", config_type);
   nlohmann::json js;
   // check global config
   if (config_type == ConfigType::kLogConfigType) {
@@ -189,7 +189,7 @@ void DeviceMaintenanceMasterCfg::InitDevMaintenanceConfigs() {
 
 Status DeviceMaintenanceClientCfg::LoadJsonData(const std::string &data) {
   nlohmann::json config;
-  GELOGI("Parse device debug config to json, data size=%zu.", data.size());
+  GELOGI("Parse device maintenance config to json, data size=%zu.", data.size());
   // get json
   try {
     config = nlohmann::json::parse(data);
@@ -220,7 +220,7 @@ Status DeviceMaintenanceClientCfg::LoadJsonData(const std::string &data) {
     GELOGW("[Check][Config]The message of config is not array in %s", data.c_str());
     return FAILED;
   }
-  GELOGI("Parse device debug config to json, type=%s.", type.c_str());
+  GELOGI("Parse device maintenance config to json, type=%s.", type.c_str());
   if (type == std::string(kLogConfName)) {
     DeviceDebugConfig::global_configs_[kTypeName] = kLogConfName;
     DeviceDebugConfig::global_configs_[kParamListName] = param_list;
@@ -424,7 +424,8 @@ void DeviceMaintenanceCfgManager::CloseDevMaintenanceConfig(int32_t device_id) {
     GELOGW("Can not find device config, device id[%d].", device_id);
     return;
   }
+  
   device_configs_.erase(device_id);
-  GELOGI("Successfully close device debug config, device id[%d]", device_id);
+  GELOGI("Successfully close device maintenance config, device id[%d]", device_id);
 }
 } // namespace ge
