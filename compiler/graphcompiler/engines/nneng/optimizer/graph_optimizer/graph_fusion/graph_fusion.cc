@@ -505,7 +505,7 @@ bool IsCastOptimizable(ge::ComputeGraph &graph, ge::NodePtr cast, CastOptimizati
     return CheckCastSpecicalDtypeIsOptimizable(special_cast_dtype, trans_data_output->GetFormat());
   } else if (type == CastOptimizationType::OPTIMIZE_WITH_TRANSDATA_IN_FRONT) {
     if (input_node->GetType() != TRANSDATA || input_node->GetOutDataNodesSize() > 1) {
-      FE_LOGD("Cast %s’s input is not TransData.", cast_name.c_str());
+      FE_LOGD("Cast %s's input is not TransData.", cast_name.c_str());
       return false;
     }
     transdata = input_node;

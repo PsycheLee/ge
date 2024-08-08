@@ -167,7 +167,7 @@ bg::ValueHolderPtr BuildBinDataZeroCopy(const ge::NodePtr &node, const domi::Tas
     auto stub_name = bg::ValueHolder::CreateConst(kernel_bin_id.c_str(), kernel_bin_id.size() + 1, true);
     std::string metadata_str;
     if (!ge::AttrUtils::GetStr(node->GetOpDesc(), keys.meta_data_key, metadata_str)) {
-      GELOGD("get metadata from node is empty for node：%s", node->GetName().c_str());
+      GELOGD("get metadata from node is empty for node: %s", node->GetName().c_str());
     }
     auto metadata = bg::ValueHolder::CreateConst(metadata_str.c_str(), metadata_str.size() + 1, true);
     std::string kernel_name_str;

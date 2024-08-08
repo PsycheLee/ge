@@ -142,8 +142,9 @@ TEST_F(STEST_FE_TBE_SGT_JSON_PARSER, case_ParseTvm_0_success) {
           {CompileResultInfo(GetCodeDir() + "/test/engines/nneng/ut/testcase/fusion_engine/ffts/json/te_sigmoid_suc.json"),
            CompileResultInfo(GetCodeDir() + "/test/engines/nneng/ut/testcase/fusion_engine/ffts/json/te_sigmoid_suc.json")};
   Status ret = json_file_parse.PackageTvmJsonInfo(compile_results);
+  // ratio is string, FFTS+ need clean
   ret = json_file_parse.ParseTvmTaskRatio();
-  EXPECT_EQ(fe::SUCCESS, ret);
+  EXPECT_NE(fe::SUCCESS, ret);
   ret = json_file_parse.ParseConvCompressParameters();
   EXPECT_EQ(fe::SUCCESS, ret);
   ret = json_file_parse.ParseTvmWorkSpace();

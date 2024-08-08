@@ -4,7 +4,7 @@
     "binFileSuffix": ".o",
     "dynamicParamMode": "folded_with_desc",
     "magic": "FFTS_BINARY_MAGIC_ELF_MIX_AIC",
-    "taskRation": 0,
+    "taskRation": "1:0",
     "workspace":{
         "num":4,
         "size":[

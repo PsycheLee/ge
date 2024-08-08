@@ -27,6 +27,13 @@
 namespace fe {
 namespace {
 const std::string kStageParseTvmMgc = "[SubGraphOpt][ParseJson][ParseTvmMgc]";
+const std::unordered_map<std::string, std::string> kCoreTypeMapping {
+    {VECTOR_CORE_TYPE, kCoreTypeAIV},
+    {CUBE_CORE_TYPE, kCoreTypeAIC},
+    {AI_CORE_TYPE, kCoreTypeAIC},
+    {kCoreTypeMixVectorCore, kCoreTypeMixVectorCore},
+    {kCoreTypeMixAICore, kCoreTypeMixAICore}
+};
 }
 TbeJsonFileParse::TbeJsonFileParse(ge::Node& node) : node_(node), op_desc_(node.GetOpDesc()) {
   json_parser_impl_ = std::unique_ptr<TbeJsonFileParseImpl>(new (std::nothrow) TbeJsonFileParseImpl());
@@ -212,27 +219,6 @@ Status TbeJsonFileParse::ParseTvmMagic() {
                     kStageParseTvmMgc.c_str());
     return FAILED;
   }
-  bool is_mix = false;
-  // accord to magic, judge cube type
-  if (magic == "FFTS_BINARY_MAGIC_ELF_MIX_AIC") {
-    is_mix = true;
-    (void)SetRelatedNodesStr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kCoreTypeMixAIC);
-  } else if (magic == "FFTS_BINARY_MAGIC_ELF_MIX_AIV") {
-    is_mix = true;
-    (void)SetRelatedNodesStr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kCoreTypeMixAIV);
-  }
-  if (magic.compare("RT_DEV_BINARY_MAGIC_ELF") == 0 && IsEnhancedMixAiCore()) {
-    FE_LOGD("set node:%s is mix_with_enhanced_kernel", op_desc_->GetName().c_str());
-    attr_prefix_ = kTbeMixEnhancedPrefix;
-    FE_LOGD("Set attr prefix[%s] for node[%s]", attr_prefix_.c_str(), op_desc_->GetName().c_str());
-    (void)SetRelatedNodesBool(kMixEnhancedKernel, true);
-  }
-  bool ffts_node = false;
-  (void)ge::AttrUtils::GetBool(op_desc_, kTypeFFTSPlus, ffts_node);
-  if (is_mix && !ffts_node) {
-    (void)SetRelatedNodesStr(ATTR_NAME_ALIAS_ENGINE_NAME, "ffts_plus");
-  }
-
   (void)SetRelatedNodesStr(ge::TVM_ATTR_NAME_MAGIC, magic);
   return SUCCESS;
 }
@@ -240,7 +226,7 @@ Status TbeJsonFileParse::ParseTvmMagic() {
 Status TbeJsonFileParse::ParseTvmOldCoreType() {
   std::string core_type;
   if (json_parser_impl_->ParseJsonAttr(false, kKeyOldCoreType, core_type, core_type) == FAILED) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmCoreType] get the core_type for node[%s] failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmOldCoreType] get the core_type for node[%s] failed.",
                     op_desc_->GetName().c_str());
     return FAILED;
   }
@@ -250,12 +236,30 @@ Status TbeJsonFileParse::ParseTvmOldCoreType() {
   }
 
   if ((core_type != "AIC" && core_type != "AIV")) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmCoreType] Core type %s is invalid, which should be AIC or AIV.",
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmOldCoreType]Core type %s is invalid, which should be AIC or AIV.",
                     core_type.c_str());
     return FAILED;
   }
   (void)SetRelatedNodesStr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
   return SUCCESS;
+}
+
+void TbeJsonFileParse::ProcMixCoreType() {
+  FE_LOGD("Op[%s] is MIX core type.", op_desc_->GetNamePtr());
+  attr_prefix_ = kTbeMixEnhancedPrefix;
+  (void)SetRelatedNodesListStr(kKernelNamesPrefix, {kTbeMixEnhancedPrefix});
+  if ((cube_ratio_ == 0) || (vector_ratio_ != 0 && cube_ratio_ > vector_ratio_)) {
+    (void)SetRelatedNodesStr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kCoreTypeMixAIV);
+  } else {
+    (void)SetRelatedNodesStr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kCoreTypeMixAIC);
+  }
+  (void)SetRelatedNodesBool(kMixEnhancedKernel, true);
+  bool ffts_node = false;
+  (void)ge::AttrUtils::GetBool(op_desc_, kTypeFFTSPlus, ffts_node);
+  if (!ffts_node) {
+    (void)SetRelatedNodesStr(ATTR_NAME_ALIAS_ENGINE_NAME, "ffts_plus");
+  }
+  return;
 }
 
 Status TbeJsonFileParse::ParseTvmCoreType() {
@@ -269,116 +273,55 @@ Status TbeJsonFileParse::ParseTvmCoreType() {
   if (core_type.empty()) {
     return SUCCESS;
   }
-  std::string attr_core_type;
-  if (core_type == VECTOR_CORE_TYPE) {
-    attr_core_type = kCoreTypeAIV;
-  } else if (core_type == CUBE_CORE_TYPE || core_type == AI_CORE_TYPE) {
-    attr_core_type = kCoreTypeAIC;
-  } else if (core_type == kCoreTypeMixVectorCore || core_type == kCoreTypeMixAICore) {
-    attr_core_type = core_type;
-  }
-  (void)SetRelatedNodesStr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, attr_core_type);
-  FE_LOGD("Set core type attr[%s] for op[%s].", attr_core_type.c_str(), op_desc_->GetNamePtr());
-  return SUCCESS;
-}
-
-Status TbeJsonFileParse::ParseTvmStrTaskRatio() {
-  int32_t cube_ratio = 0;
-  int32_t vector_ratio = 0;
-  bool dyn_ratio = false;
-  if (json_parser_impl_->ParseTvmTaskRatio(cube_ratio, vector_ratio, dyn_ratio) == FAILED) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmTaskRatio] get task_ratio for node[%s] failed.",
-                    op_desc_->GetName().c_str());
-    return FAILED;
-  }
-  if (dyn_ratio) {
-    (void)SetRelatedNodesBool(kMixDynamicRatio, true);
-  }
-  if (dyn_ratio && !IsEnhancedMixAiCore()) {
-    FE_LOGD("Not MIX Op[%s] no need proc.", op_desc_->GetNamePtr());
-    return SUCCESS;
-  }
-  vector<std::string> kernel_prefix_list;
-  if (IsEnhancedMixAiCore()) {
-    kernel_prefix_list.emplace_back(kTbeMixEnhancedPrefix);
-  } else {
-    if (cube_ratio != 0) {
-      kernel_prefix_list.emplace_back(kTbeMixCubePrefix);
-    }
-    if (vector_ratio != 0) {
-      kernel_prefix_list.emplace_back(kTbeMixVectorPrefix);
-    }
-  }
-  (void)SetRelatedNodesListStr(kKernelNamesPrefix, kernel_prefix_list);
-  int32_t ratio = 0;
-  if (cube_ratio == 0) {
-    (void)SetRelatedNodesStr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kCoreTypeMixAIV);
-  } else if (vector_ratio == 0) {
-    (void)SetRelatedNodesStr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kCoreTypeMixAIC);
-  } else if (cube_ratio > vector_ratio) {
-    ratio = static_cast<int32_t>(cube_ratio / vector_ratio);
-    (void)SetRelatedNodesStr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kCoreTypeMixAIV);
-  } else {
-    ratio = static_cast<int32_t>(vector_ratio / cube_ratio);
-    (void)SetRelatedNodesStr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kCoreTypeMixAIC);
-  }
-
-  (void)SetRelatedNodesInt(kTaskRadio, ratio);
-  bool ffts_node = false;
-  (void)ge::AttrUtils::GetBool(op_desc_, kTypeFFTSPlus, ffts_node);
-  if (!ffts_node) {
-    (void)SetRelatedNodesStr(ATTR_NAME_ALIAS_ENGINE_NAME, "ffts_plus");
+  const auto iter = kCoreTypeMapping.find(core_type);
+  if (iter != kCoreTypeMapping.end()) {
+    (void)SetRelatedNodesStr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, iter->second);
+    FE_LOGD("Set core type attr[%s] for op[%s].", iter->second.c_str(), op_desc_->GetNamePtr());
+  } else if (core_type == kCoreTypeMixEnhance) {
+    ProcMixCoreType();
   }
   return SUCCESS;
 }
 
 Status TbeJsonFileParse::ParseTvmTaskRatio() {
-  if (IsEnhancedMixAiCore() || IsDynamicTaskRatio()) {
-    return ParseTvmStrTaskRatio();
-  }
-
-  uint32_t task_ratio = kInvalidTaskRatio;
-  if (json_parser_impl_->ParseJsonAttr(false, kKeyTaskRation, task_ratio, task_ratio) == FAILED) {
+  bool dyn_ratio = false;
+  if (json_parser_impl_->ParseTvmTaskRatio(cube_ratio_, vector_ratio_, dyn_ratio) == FAILED) {
     REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmTaskRatio] get task_ratio for node[%s] failed.",
                     op_desc_->GetName().c_str());
     return FAILED;
   }
-
-  if (task_ratio == kInvalidTaskRatio) {
-    FE_LOGD("Node[%s] task ratio is empty.", op_desc_->GetName().c_str());
-    if (core_type_.empty()) {
-      // empty means old json
-      return SUCCESS;
-    } else {
-      task_ratio = 0;
+  if (cube_ratio_ == 0 && vector_ratio_ == 0) {
+    return SUCCESS;
+  }
+  if (dyn_ratio) {
+    (void)SetRelatedNodesBool(kMixDynamicRatio, true);
+    TilingWithRatio tiling_ratio;
+    if (json_parser_impl_->ParseListTilingRatio(tiling_ratio) == FAILED) {
+      REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmTaskRatio]ParseListTaskRatio get ratio failed, node[%s].",
+                      op_desc_->GetName().c_str());
+      return FAILED;
     }
-  }
-  FE_LOGD("Op[%s] Parse task_ratio[%u].", op_desc_->GetName().c_str(), task_ratio);
-  if (!SetRelatedNodesInt(kTaskRadio, task_ratio)) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmTaskRatio] Set attr task_ratio for node[%s] failed.",
-                    op_desc_->GetName().c_str());
-    return FAILED;
-  }
-  string core_type;
-  vector<std::string> kernel_prefix_list;
-  (void)ge::AttrUtils::GetStr(op_desc_, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
-  if (task_ratio == 0) {
-    if (core_type == kCoreTypeMixAIV) {
-      attr_prefix_ = kTbeMixVectorPrefix;
-      FE_LOGD("Set attr prefix[%s] for node[%s]", attr_prefix_.c_str(), op_desc_->GetName().c_str());
-      kernel_prefix_list.emplace_back(kTbeMixVectorPrefix);
-    } else if (core_type == kCoreTypeMixAIC) {
-      attr_prefix_ = kTbeMixCubePrefix;
-      FE_LOGD("Set attr prefix[%s] for node[%s]", attr_prefix_.c_str(), op_desc_->GetName().c_str());
-      kernel_prefix_list.emplace_back(kTbeMixCubePrefix);
+    if (!tiling_ratio.tiling_key_vec.empty()) {
+      ge::GeAttrValue::NAMED_ATTRS tiling_with_ratio;
+      tiling_with_ratio.SetAttr(kDynRatioTiling, ge::GeAttrValue::CreateFrom<std::vector<std::string>>(
+          tiling_ratio.tiling_key_vec));
+      tiling_with_ratio.SetAttr(kDynRatioCRatio, ge::GeAttrValue::CreateFrom<std::vector<int64_t>>(
+          tiling_ratio.c_ratio_vec));
+      tiling_with_ratio.SetAttr(kDynRatioVRatio, ge::GeAttrValue::CreateFrom<std::vector<int64_t>>(
+          tiling_ratio.v_ratio_vec));
+      (void)ge::AttrUtils::SetNamedAttrs(op_desc_, kDynRatioAttr, tiling_with_ratio);
     }
-    (void)SetRelatedNodesListStr(kKernelNamesPrefix, kernel_prefix_list);
-  } else if (core_type == kCoreTypeMixAIV || core_type == kCoreTypeMixAIC) {
-    kernel_prefix_list.emplace_back(kTbeMixCubePrefix);
-    kernel_prefix_list.emplace_back(kTbeMixVectorPrefix);
-    (void)SetRelatedNodesListStr(kKernelNamesPrefix, kernel_prefix_list);
+    return SUCCESS;
   }
-
+  int32_t ratio = 0;
+  if (cube_ratio_ == 0 || vector_ratio_ == 0) {
+    ratio = 0;
+  } else if (cube_ratio_ > vector_ratio_) {
+    ratio = static_cast<int32_t>(cube_ratio_ / vector_ratio_);
+  } else {
+    ratio = static_cast<int32_t>(vector_ratio_ / cube_ratio_);
+  }
+  (void)SetRelatedNodesInt(kTaskRadio, ratio);
   return SUCCESS;
 }
 
@@ -416,7 +359,6 @@ Status TbeJsonFileParse::ParseTvmInterCoreSync() {
 
 Status TbeJsonFileParse::ParseTvmKernelList() {
   std::string kernel_list_first;
-  TilingWithRatio tiling_ratio;
   if (json_parser_impl_->ParseTvmKernelList(kernel_list_first) == FAILED) {
     REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmKernList] ParseTvmKernelList get kernelList failed, node[%s].",
                     op_desc_->GetName().c_str());
@@ -424,26 +366,6 @@ Status TbeJsonFileParse::ParseTvmKernelList() {
   }
   if (!kernel_list_first.empty()) {
     (void)SetRelatedNodesStr(GetAttrPrefix() + ATTR_NAME_KERNEL_LIST_FIRST_NAME, kernel_list_first);
-  }
-
-  if (!IsMixDynamicTaskRatio()) {
-    return SUCCESS;
-  }
-  if (json_parser_impl_->ParseListTilingRatio(tiling_ratio) == FAILED) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmKernList] ParseListTilingRatio get task_ratio failed, node[%s].",
-                    op_desc_->GetName().c_str());
-    return FAILED;
-  }
-  if (!tiling_ratio.tiling_key_vec.empty()) {
-    FE_LOGD("Set mix tilingKey num:%zu.", tiling_ratio.tiling_key_vec.size());
-    ge::GeAttrValue::NAMED_ATTRS tiling_with_ratio;
-    tiling_with_ratio.SetAttr(kDynRatioTiling, ge::GeAttrValue::CreateFrom<std::vector<std::string>>(
-                              tiling_ratio.tiling_key_vec));
-    tiling_with_ratio.SetAttr(kDynRatioCRatio, ge::GeAttrValue::CreateFrom<std::vector<int64_t>>(
-                              tiling_ratio.c_ratio_vec));
-    tiling_with_ratio.SetAttr(kDynRatioVRatio, ge::GeAttrValue::CreateFrom<std::vector<int64_t>>(
-                              tiling_ratio.v_ratio_vec));
-    (void)ge::AttrUtils::SetNamedAttrs(op_desc_, kDynRatioAttr, tiling_with_ratio);
   }
   return SUCCESS;
 }
@@ -934,29 +856,6 @@ bool TbeJsonFileParse::IsModelBinaryReuse(const CompileResultInfo &compile_resul
     SetRelatedNodesStr(ge::ATTR_NAME_OM_BINARY_PATH, compile_result.bin_file_path);
   }
   return ret;
-}
-
-bool TbeJsonFileParse::IsEnhancedMixAiCore() {
-  if (!core_type_.empty()) {
-    FE_LOGD("IsEnhancedMixAiCore coretype is %s", core_type_.c_str());
-    return core_type_ == kCoreTypeMixEnhance ;
-  }
-  (void)json_parser_impl_->ParseJsonAttr(false, kKeyCoreType, core_type_, core_type_);
-  FE_LOGD("Op[%s] Get Core Type: %s", op_desc_->GetName().c_str(), core_type_.c_str());
-  return core_type_ == kCoreTypeMixEnhance ;
-}
-
-bool TbeJsonFileParse::IsDynamicTaskRatio() const{
-  std::string task_ratio;
-  (void)json_parser_impl_->ParseJsonAttr(false, kKeyTaskRation, task_ratio, task_ratio);
-  FE_LOGD("Op[%s] Get task_ration: %s", op_desc_->GetName().c_str(), task_ratio.c_str());
-  return task_ratio == kDynRatioTilingKey;
-}
-
-bool TbeJsonFileParse::IsMixDynamicTaskRatio() const {
-  bool dyn_ratio = false;
-  (void)ge::AttrUtils::GetBool(op_desc_, kMixDynamicRatio, dyn_ratio);
-  return dyn_ratio;
 }
 
 const std::string& TbeJsonFileParse::GetAttrPrefix() const {
