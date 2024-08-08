@@ -18,7 +18,7 @@ namespace gert {
 class ModelV2ExecutorBuilder {
  public:
   ModelV2ExecutorBuilder() = default;
-  ModelV2ExecutorBuilder(RtSession *rt_session) :session_(rt_session) {}
+  explicit ModelV2ExecutorBuilder(RtSession *rt_session) :session_(rt_session) {}
   explicit ModelV2ExecutorBuilder(const ge::ExecuteGraphPtr &exe_graph);
   std::unique_ptr<ModelV2Executor> Build() const;
   std::unique_ptr<ModelV2Executor> Build(ExecutorType executor_type) const;

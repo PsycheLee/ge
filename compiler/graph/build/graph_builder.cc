@@ -585,7 +585,7 @@ Status GraphBuilder::BuildForDynamicShapeGraph(ComputeGraphPtr &comp_graph,
 }
 
 Status GraphBuilder::AssignAttachedResourceForAllDynamicGraph(const ComputeGraphPtr &comp_graph,
-                                                              GeRootModelPtr &ge_root_model) {
+                                                              GeRootModelPtr &ge_root_model) const {
   const auto &ge_models = ge_root_model->GetSubgraphInstanceNameToModel();
   const auto iter_root = ge_models.find(comp_graph->GetName());
   int64_t stream_num = 1;
