@@ -1909,7 +1909,7 @@ void DsaTask::GetIoAddr(uintptr_t *&arg_base, size_t &arg_count) {
   arg_count = io_addr_.size();
 }
 
-Status DsaTask::UpdateDsaSqe() {
+Status DsaTask::UpdateDsaSqe(rtStream_t const stream) {
   if (io_addr_.size() != (input_size_ + output_size_ + workspace_size_)) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "io_addr size is not right");
     return ACL_ERROR_GE_INTERNAL_ERROR;
@@ -1937,11 +1937,18 @@ Status DsaTask::UpdateDsaSqe() {
         ((input_size_ == kDSAArgsInputAddrSize) && (workspace_size_ == kDSAWorkspaceAddrSize))) {
       input_addr.push_back(PtrToValue(io_addr_[3U]));
     }
-    GE_CHK_RT_RET(rtMemcpy(ValueToPtr(workspace_input_addr), sizeof(uint64_t) * 2U, input_addr.data(),
-                           sizeof(uint64_t) * input_addr.size(), RT_MEMCPY_HOST_TO_DEVICE));
+    GELOGD("Try to do async memory copy, dst_addr = %p, dst_size = %zu, src_addr = %d, src_size = %zu, stream = %p",
+           workspace_input_addr, sizeof(uint64_t) * 2U, input_addr.data(), sizeof(uint64_t) * input_addr.size(),
+           stream);
+    // 此处无需校验，可以保证原地址非空且src_size > 0
+    GE_CHK_RT_RET(rtMemcpyAsync(ValueToPtr(workspace_input_addr), sizeof(uint64_t) * 2U, input_addr.data(),
+                                sizeof(uint64_t) * input_addr.size(), RT_MEMCPY_HOST_TO_DEVICE_EX, stream));
   } else {
-    GE_CHK_RT_RET(rtMemcpy(ValueToPtr(workspace_input_addr), sizeof(uint64_t) * 2U, input_data_, sizeof(input_data_),
-                           RT_MEMCPY_HOST_TO_DEVICE));
+    GELOGD("Try to do async memory copy, dst_addr = %p, dst_size = %zu, src_addr = %d, src_size = %zu, stream = %p",
+           workspace_input_addr, sizeof(uint64_t) * 2U, input_data_, sizeof(input_data_), stream);
+    // 此处无需校验，可以保证原地址非空且src_size > 0
+    GE_CHK_RT_RET(rtMemcpyAsync(ValueToPtr(workspace_input_addr), sizeof(uint64_t) * 2U, input_data_,
+                                sizeof(input_data_), RT_MEMCPY_HOST_TO_DEVICE_EX, stream));
   }
 
   if (seed_value_or_ptr_ == kDSASetInputAddr) {
@@ -1958,7 +1965,7 @@ Status DsaTask::UpdateDsaSqe() {
 
 Status DsaTask::LaunchKernel(rtStream_t const stream) {
   GELOGD("DSATask Distribute Start.");
-  GE_CHK_STATUS_RET(UpdateDsaSqe(), "Update dsa sqe failed");
+  GE_CHK_STATUS_RET(UpdateDsaSqe(stream), "Update dsa sqe failed");
   GE_CHK_RT_RET(ge::rtStarsTaskLaunchWithFlag(&dsa_sqe_, static_cast<uint32_t>(sizeof(dsa_sqe_)), stream, 0U));
   return SUCCESS;
 }
