@@ -19,7 +19,7 @@ public:
   Status Run(ComputeGraphPtr graph);
 private:
   // concat dim轴校验
-  bool CheckConcatDim(const ge::OpDescPtr &op_desc);
+  bool CheckConcatDim(const ge::OpDescPtr &op_desc) const;
   bool CheckRealConcatDim(const ge::OpDescPtr &op_desc, const gert::Shape &src_shape,
     const int64_t &reshape_type_mask, const int64_t &concat_dim) const;
   void PrintTransferDims(const std::string name, const std::vector<std::vector<int32_t>> &transfer_dims) const;
@@ -50,7 +50,7 @@ private:
   bool IsUnknownShapeOp(const ge::OpDescPtr &op_desc) const;
 
   // LxFusion校验
-  bool LxFusionCheck(const ge::NodePtr &node);
+  bool LxFusionCheck(const ge::NodePtr &node) const;
   bool IsLxFusionMem(const ge::OpDescPtr &op_desc) const;
   bool IsLxFusionOp(const ge::NodePtr &node) const;
 
