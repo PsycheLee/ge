@@ -23,27 +23,24 @@
 #include "base/base_expr.h"
 
 namespace att{
-typedef std::string (*OpPrinter)(const std::vector<Expr>& args);
+typedef std::string (*OpPrinter)(const std::vector<Expr> &args);
 
 class ExprManager {
  public:
-  static ExprManager& GetInstance()
-  {
+  static ExprManager &GetInstance() {
     static ExprManager instance;
     return instance;
   }
   
-  void RegisterOpPrinter(const OperationType& opType, const OpPrinter& operation)
-  {
+  void RegisterOpPrinter(const OperationType &opType, const OpPrinter &operation) {
     opPrinters_[opType] = operation;
   }
 
-  void RegisterDefaultOpPrinter(const OperationType& opType, const OpPrinter& operation)
-  {
+  void RegisterDefaultOpPrinter(const OperationType &opType, const OpPrinter &operation) {
     defaultOpPrinters_[opType] = operation;
   }
 
-  OpPrinter GetPrinter(const OperationType& type)
+  OpPrinter GetPrinter(const OperationType &type)
   {
     auto printer = GetPrinterHelper(type, opPrinters_);
     if (printer == nullptr) {
@@ -56,9 +53,8 @@ class ExprManager {
   ExprManager() = default;
   ~ExprManager() = default;
   ExprManager(const ExprManager&) = delete;
-  ExprManager& operator=(const ExprManager&) = delete;
-  OpPrinter GetPrinterHelper(const OperationType op, const std::map<OperationType, OpPrinter>& printerMap)
-  {
+  ExprManager &operator=(const ExprManager&) = delete;
+  OpPrinter GetPrinterHelper(const OperationType op, const std::map<OperationType, OpPrinter> &printerMap) {
     if (printerMap.find(op) == printerMap.end()) {
       return nullptr;
     }
@@ -72,8 +68,7 @@ class ExprManager {
 class ExprManagerRegister
 {
  public:
-  ExprManagerRegister(const OperationType op, const OpPrinter& printer, bool isDefault)
-  {
+  ExprManagerRegister(const OperationType op, const OpPrinter &printer, bool isDefault) {
     if (!isDefault) {
       ExprManager::GetInstance().RegisterOpPrinter(op, printer);
     } else {
@@ -85,13 +80,13 @@ class ExprManagerRegister
 };
 
 #ifdef RUN_TEST
-std::string PrintArgs(const std::vector<Expr>& args, const std::string& delim);
-std::string DefaultAddPrinter(const std::vector<Expr>& args);
-std::string DefaultMulPrinter(const std::vector<Expr>& args);
-std::string DefaultMaxPrinter(const std::vector<Expr>& args);
-std::string DefaultMinPrinter(const std::vector<Expr>& args);
-std::string DefaultPowPrinter(const std::vector<Expr>& args);
-std::string DefaultLogPrinter(const std::vector<Expr>& args);
+std::string PrintArgs(const std::vector<Expr> &args, const std::string &delim);
+std::string DefaultAddPrinter(const std::vector<Expr> &args);
+std::string DefaultMulPrinter(const std::vector<Expr> &args);
+std::string DefaultMaxPrinter(const std::vector<Expr> &args);
+std::string DefaultMinPrinter(const std::vector<Expr> &args);
+std::string DefaultPowPrinter(const std::vector<Expr> &args);
+std::string DefaultLogPrinter(const std::vector<Expr> &args);
 #endif
 } // namespace att
 

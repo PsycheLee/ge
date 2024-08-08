@@ -70,7 +70,7 @@ class BaseExpr {
    * @param map<Expr, Epxr> key被替换的表达式，value待替换的表达式 
    */
   virtual std::shared_ptr<BaseExpr> Replace(const std::map<std::shared_ptr<BaseExpr>,
-                                    std::shared_ptr<BaseExpr>>& replaceVarsMap) const = 0;
+    std::shared_ptr<BaseExpr>> &replaceVarsMap) const = 0;
   /**
    * @brief 对当前表达式进行化简。例如2+x+4 -> 6+x
    */
@@ -78,12 +78,12 @@ class BaseExpr {
   /**
    * @brief 判断当前表达式字符串中是否含有表达式e的子字符串，例如max((x+2), (4*y)) 含有 x和y
    */
-  virtual bool Contains(const std::shared_ptr<BaseExpr>& e) const = 0;
-  virtual bool ContainVar(const std::shared_ptr<BaseExpr>& e) const = 0;
+  virtual bool Contains(const std::shared_ptr<BaseExpr> &e) const = 0;
+  virtual bool ContainVar(const std::shared_ptr<BaseExpr> &e) const = 0;
   /**
    * @brief 判断两个Expr是否相等
    */
-  virtual bool Eq(const std::shared_ptr<BaseExpr>& e) const = 0;
+  virtual bool Eq(const std::shared_ptr<BaseExpr> &e) const = 0;
   /**
    * @brief 返回当前Expr的参数，例如 x+y 返回{x, y}
    */
@@ -107,8 +107,14 @@ class BaseExpr {
 using Expr = std::shared_ptr<BaseExpr>;
 
 struct ExprCmp {
-  bool operator()(const Expr& lhs, const Expr& rhs) const
+  bool operator()(const Expr &lhs, const Expr &rhs) const
   {
+    if (lhs == nullptr) {
+      return true;
+    }
+    if (rhs == nullptr) {
+      return false;
+    }
     std::string lhs_str = lhs->Str();
     std::string rhs_str = rhs->Str();
     auto cmp_res = lhs_str.compare(rhs_str);
@@ -119,19 +125,19 @@ struct ExprCmp {
   }
 };
 
-std::ostream& operator<<(std::ostream& os, const Expr& e);
-Expr Add(const Expr& a, const Expr& b);
-Expr Sub(const Expr& a, const Expr& b);
-Expr Mul(const Expr& a, const Expr& b);
-Expr Div(const Expr& a, const Expr& b);
-Expr Max(const Expr& a, const Expr& b);
-Expr Min(const Expr& a, const Expr& b);
-Expr Pow(const Expr& base, const Expr& arg);
+std::ostream &operator<<(std::ostream &os, const Expr &e);
+Expr Add(const Expr &a, const Expr &b);
+Expr Sub(const Expr &a, const Expr &b);
+Expr Mul(const Expr &a, const Expr &b);
+Expr Div(const Expr &a, const Expr &b);
+Expr Max(const Expr &a, const Expr &b);
+Expr Min(const Expr &a, const Expr &b);
+Expr Pow(const Expr &base, const Expr &arg);
 // 默认以E为底
-Expr Log(const Expr& arg);
-Expr Log(const Expr& base, const Expr& arg);
+Expr Log(const Expr &arg);
+Expr Log(const Expr &base, const Expr &arg);
 // 创建一个空的符号，symengine并不会报错，即程序不会崩溃，但是结果不对，当前会报warning
-Expr Var(const std::string& name, bool positive = true, bool isInteger = true);
+Expr Var(const std::string &name, bool positive = true, bool isInteger = true);
 Expr Rational(const int32_t, const int32_t);  // 分数
 /**
  * @brief 创建一个double类型的AttExpr的智能指针

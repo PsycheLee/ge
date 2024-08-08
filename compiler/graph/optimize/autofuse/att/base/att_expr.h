@@ -29,7 +29,7 @@ namespace att {
 class AttExpr : public BaseExpr {
  public:
   AttExpr() : BaseExpr() {}
-  explicit AttExpr(const SymEngine::RCP<const SymEngine::Basic>& e) : BaseExpr(), expr_(e) {}
+  explicit AttExpr(const SymEngine::RCP<const SymEngine::Basic> &e) : BaseExpr(), expr_(e) {}
   virtual ~AttExpr() {}
   /**
    * @brief 将表达式转换成字符串
@@ -47,7 +47,7 @@ class AttExpr : public BaseExpr {
    * @brief 对当前表达式中的表达式进行替换，例如 y= x+2. y.replace({x, 2*x}) -> y = 2*x + 2
    * @param map<Expr, Epxr> key被替换的表达式，value待替换的表达式 
    */
-  Expr Replace(const std::map<Expr, Expr>& replaceVarsMap) const override;
+  Expr Replace(const std::map<Expr, Expr> &replaceVarsMap) const override;
   /**
    * @brief 对当前表达式进行化简。例如2+x+4 -> 6+x
    */
@@ -56,12 +56,12 @@ class AttExpr : public BaseExpr {
    * @brief 判断当前表达式中是否含有子表达式e，例如max((x+2), (4*y)) 含有 x和y
    *        注意，子表达式要一一对应。
    */
-  virtual bool Contains(const Expr& e) const override;
-  bool ContainVar(const Expr& e) const override;
+  virtual bool Contains(const Expr &e) const override;
+  bool ContainVar(const Expr &e) const override;
   /**
    * @brief 判断两个Expr是否相等
    */
-  virtual bool Eq(const Expr& e) const override;
+  virtual bool Eq(const Expr &e) const override;
   /**
    * @brief 返回当前Expr的参数，例如 x+y 返回{x, y}
    *        注意 - 1. 与symengine能力保持同步，GetArgs不保序。例如x/y 返回可能为{y/x}
@@ -91,7 +91,7 @@ class AttExpr : public BaseExpr {
 };
 
 using SymExpr = std::shared_ptr<AttExpr>;
-SymExpr GetExpr(const SymEngine::RCP<const SymEngine::Basic>& expr);
+SymExpr GetExpr(const SymEngine::RCP<const SymEngine::Basic> &expr);
 }  // namespace att
 
 #endif  // ATT_BASE_ATT_EXPR_H_

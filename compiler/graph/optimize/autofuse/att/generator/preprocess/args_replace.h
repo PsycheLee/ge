@@ -28,24 +28,24 @@
 namespace att {
 class ArgsReplacer {
  public:
-  explicit ArgsReplacer(const ExprInfoMap& var_infos) : vars_infos_(var_infos) {}
+  explicit ArgsReplacer(const ExprInfoMap &var_infos) : vars_infos_(var_infos) {}
   ~ArgsReplacer() = default;
-  void GetReplaceResult(ExprExprMap& replaced_vars, ExprExprMap& replacements,
-                        ExprExprMap& new_expr_replacements);
-  bool DoReplace(const std::map<std::string, std::vector<Expr>>& eq_exprs);
+  void GetReplaceResult(ExprExprMap &replaced_vars, ExprExprMap &replacements,
+                        ExprExprMap &new_expr_replacements);
+  bool DoReplace(const std::map<std::string, std::vector<Expr>> &eq_exprs);
 
  private:
   // 按对齐值来做变量替换，如果对齐值为1，那么不需要做变量替换，否则替换为x_div_align*align
-  Expr ReplaceCommonExpr(const Expr& e, uint32_t align, ExprExprMap& new_expr_ori_expr_map,
-                         ExprExprMap& new_expr_replacements);
-  bool IsSupportedEqCons(const Expr& eq_expr);
+  Expr ReplaceCommonExpr(const Expr &e, uint32_t align, ExprExprMap &new_expr_ori_expr_map,
+                         ExprExprMap &new_expr_replacements);
+  bool IsSupportedEqCons(const Expr &eq_expr);
 
-  bool IsAllFactorReplaced(const ExprExprMap& replaced_vars, std::vector<Expr>& factors);
-  bool InitWithEqCons(const std::map<std::string, std::vector<Expr>>& eq_exprs);
+  bool IsAllFactorReplaced(const ExprExprMap &replaced_vars, std::vector<Expr> &factors);
+  bool InitWithEqCons(const std::map<std::string, std::vector<Expr>> &eq_exprs);
   bool GetLeafExprs();
-  void GetAlignReplacedVars(const Expr& expr);
-  void GetFactorReplacedVars(const Expr& expr);
-  void GetSelfReplacedVars(const Expr& expr);
+  void GetAlignReplacedVars(const Expr &expr);
+  void GetFactorReplacedVars(const Expr &expr);
+  void GetSelfReplacedVars(const Expr &expr);
 
   bool ReplaceParentExprs();
   void ReplaceNaiveExpr();
@@ -62,7 +62,7 @@ class ArgsReplacer {
   ExprExprMap new_expr_replacements_;
   std::queue<Expr> replaced_expr_queue_;
   std::map<Expr, std::vector<Expr>, ExprCmp> expr_factors_map_;
-  const ExprInfoMap& vars_infos_;
+  const ExprInfoMap &vars_infos_;
 };
 }  // namespace att
 

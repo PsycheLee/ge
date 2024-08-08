@@ -42,16 +42,15 @@ const std::string kPrintBracket_L = "(";
 const std::string kPrintBracket_R = ")";
 
 
-std::string PrintArgs(const std::vector<Expr>& args, const std::string& delim)
-{
+std::string PrintArgs(const std::vector<Expr> &args, const std::string &delim) {
   std::string res;
   std::set<std::string> arg_str_set;
-  for (size_t i = 0; i < args.size(); ++i) {
+  for (size_t i = 0u; i < args.size(); ++i) {
     arg_str_set.insert(args[i]->Str());
   }
   std::vector<std::string> arg_strs(arg_str_set.begin(), arg_str_set.end());
-  for (size_t i = 0; i < arg_strs.size(); ++i) {
-    if (i > 0) {
+  for (size_t i = 0u; i < arg_strs.size(); ++i) {
+    if (i > 0u) {
       res += delim + arg_strs[i];
       continue; 
     }
@@ -60,11 +59,10 @@ std::string PrintArgs(const std::vector<Expr>& args, const std::string& delim)
   return res;
 }
 
-std::string DefaultAddPrinter(const std::vector<Expr>& args)
-{
+std::string DefaultAddPrinter(const std::vector<Expr> &args) {
   std::vector<Expr> positive_args;
   std::vector<Expr> negative_args;
-  for (const auto& arg : args) {
+  for (const auto &arg : args) {
     if (arg->GetOpType() == OperationType::OP_MUL) {
       if (arg->IsNegative()) {
         negative_args.push_back(Mul(arg, IntImm(kMinusOne)));
@@ -86,12 +84,11 @@ std::string DefaultAddPrinter(const std::vector<Expr>& args)
 }
 REGISTER_EXPR_DEFAULT_PRINTER(OP_ADD, DefaultAddPrinter);
 
-std::string DefaultMulPrinter(const std::vector<Expr>& args)
-{
+std::string DefaultMulPrinter(const std::vector<Expr> &args) {
   // split mul to num and dens
   std::vector<Expr> positive_args;
   std::vector<Expr> negative_args;
-  for (const auto& arg : args) {
+  for (const auto &arg : args) {
     if (arg->GetOpType() == OperationType::OP_POW) {
       if (arg->IsNegative()) {
         negative_args.push_back(Div(IntImm(kConstOne), arg));
@@ -115,8 +112,7 @@ std::string DefaultMulPrinter(const std::vector<Expr>& args)
 }
 REGISTER_EXPR_DEFAULT_PRINTER(OP_MUL, DefaultMulPrinter);
 
-std::string DefaultMaxPrinter(const std::vector<Expr>& args)
-{
+std::string DefaultMaxPrinter(const std::vector<Expr> &args) {
   std::string res_str;
   if (args.size() >= kSizeTwo) {
     res_str = kPrintMax + kPrintBracket_L
@@ -132,8 +128,7 @@ std::string DefaultMaxPrinter(const std::vector<Expr>& args)
 }
 REGISTER_EXPR_DEFAULT_PRINTER(OP_MAX, DefaultMaxPrinter);
 
-std::string DefaultMinPrinter(const std::vector<Expr>& args)
-{
+std::string DefaultMinPrinter(const std::vector<Expr> &args) {
   std::string res_str;
   if (args.size() >= kSizeTwo) {
     res_str = kPrintMin + kPrintBracket_L
@@ -149,18 +144,16 @@ std::string DefaultMinPrinter(const std::vector<Expr>& args)
 }
 REGISTER_EXPR_DEFAULT_PRINTER(OP_MIN, DefaultMinPrinter);
 
-std::string DefaultPowPrinter(const std::vector<Expr>& args)
-{
-  const size_t base_idx = 0;
-  const size_t exp_idx = 1;
+std::string DefaultPowPrinter(const std::vector<Expr> &args) {
+  const size_t base_idx = 0u;
+  const size_t exp_idx = 1u;
   return kPrintPow + kPrintBracket_L
          + args[base_idx]->Str() + kPrintDelim + args[exp_idx]->Str()
          + kPrintBracket_R;
 }
 REGISTER_EXPR_DEFAULT_PRINTER(OP_POW, DefaultPowPrinter);
 
-std::string DefaultLogPrinter(const std::vector<Expr>& args)
-{
+std::string DefaultLogPrinter(const std::vector<Expr> &args) {
   return kPrintLog + kPrintBracket_L + PrintArgs(args, kPrintDelim) + kPrintBracket_R;
 }
 REGISTER_EXPR_DEFAULT_PRINTER(OP_LOG, DefaultLogPrinter);

@@ -23,8 +23,7 @@
 #include "common_utils/log.h"
 
 namespace att {
-inline bool IsInExprInfo(const ExprInfoMap& expr_infos, const Expr& expr)
-{
+inline bool IsInExprInfo(const ExprInfoMap &expr_infos, const Expr &expr) {
   if (expr == nullptr) {
     ATTLOGW("Input expr is null.");
     return false;

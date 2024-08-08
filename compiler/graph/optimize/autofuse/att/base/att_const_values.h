@@ -32,8 +32,6 @@ const size_t kSizeNumTwo = 2u;
 const size_t kIndexOne = 1u;
 const size_t kIndexTwo = 2u;
 const int32_t kBaseTwo = 2;
-const uint32_t SUCCESS = 0;
-const uint32_t FAILED = 1;
 const int32_t kMinDimLength = 1;
 }  // namespace att
 

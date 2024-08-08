@@ -27,7 +27,7 @@
 namespace att {
 class ArgsManager {
 public:
-  ArgsManager(const ModelInfo& model_info) : model_info_(model_info) {}
+  explicit ArgsManager(const ModelInfo &model_info) : model_info_(model_info) {}
   ~ArgsManager() = default;
   uint32_t GetTilingCaseId() const;
   /**
@@ -43,7 +43,7 @@ public:
    * @brief 设置变量的取值。调用该接口，待搜索变量中会剔除vars中的变量
    * @return bool 返回设置变量的值是否成功
    */
-  bool SetSolvedVars(const std::vector<Expr>& vars);
+  bool SetSolvedVars(const std::vector<Expr> &vars);
   /**
    * @brief 获取待搜索变量，带搜索变量不包含常量以及运行时输入参数
    * @return 输出，所有待运行时搜索变量
@@ -85,7 +85,7 @@ public:
    * @param var 输入， 带搜参数
    * @return vector 相关硬件
    */
-  std::vector<HardwareDef> GetRelatedHardware(const Expr& var) const;
+  std::vector<HardwareDef> GetRelatedHardware(const Expr &var) const;
   /**
    * @brief 获取所有硬件约束表达式
    */
@@ -110,27 +110,27 @@ public:
    * @param var 输入，带搜索参数
    * @return string 祖先轴的名称
    */
-  std::string GetAncestor(const Expr& var) const;
+  std::string GetAncestor(const Expr &var) const;
   /**
    * @brief 获取给定变量的最大值表达式
    * @param var 输入，待搜索参数
    * @return 输出，最大值表达式
    */
-  Expr GetMaxValue(const Expr& var) const;
+  Expr GetMaxValue(const Expr &var) const;
   /**
    * @brief 获取给定待搜参数的默认初始值表达式，通常切分轴的给最内轴大小初始值为1，最内轴初始值为原始值大小
    * @param var 输入，带搜索参数
    * @return 输出，初始值表达式
    */
-  Expr GetDefaultInitValue(const Expr& var) const;
+  Expr GetDefaultInitValue(const Expr &var) const;
   /**
    * @brief 获取var的对齐值。
    */
-  uint32_t GetVarAlignValue(const Expr& var) const;
+  uint32_t GetVarAlignValue(const Expr &var) const;
   /**
    * @brief 获取var的父亲轴，原始轴的父亲轴为空
    */
-  Expr GetParentVar(const Expr& var) const;
+  Expr GetParentVar(const Expr &var) const;
   /**
    * @brief 获取处于node最内轴的size表达式
    */
@@ -142,8 +142,8 @@ private:
    * @param replacements 参数输出 保存替换前符号变量与替换后符号表达式的映射
    * @return bool 如果变量替换成功，则返回true，否则返回false
   */
-  bool ReplaceVars(ExprExprMap& replaced_vars, ExprExprMap& replacements,
-                   ExprExprMap& new_expr_replacements);
+  bool ReplaceVars(ExprExprMap &replaced_vars, ExprExprMap &replacements,
+                   ExprExprMap &new_expr_replacements);
   /**
    * @brief 将类的成员变量置空
    */
@@ -153,22 +153,22 @@ private:
    * @param replaced_vars 参数输出 返回替换后的符号变量与替换前的符号变量的映射
    * @param replacements 参数输出 保存替换前符号变量与替换后符号表达式的映射
    */
-  bool UpdateVarInfos(const ExprExprMap& replaced_vars,
-    const ExprExprMap& replacement, const ExprExprMap& new_expr_replacement);
+  bool UpdateVarInfos(const ExprExprMap &replaced_vars,
+    const ExprExprMap &replacement, const ExprExprMap &new_expr_replacement);
   /**
    * @brief 设置原始model info中的信息，例如变量的最大值初始值等
    */
   void SetOrigExprs();
-  bool SetNewVarInfoAttrs(const Expr& old_expr, const ExprExprMap& replacement,
-     const ExprExprMap ori_to_new_vars_map, const ExprExprMap local_new_expr_replacements, VarInfo& new_var_info);
-  Expr GetNewExprMaxValueReplaced(const Expr& ori_expr, const Expr& max_value);
+  bool SetNewVarInfoAttrs(const Expr &old_expr, const ExprExprMap &replacement,
+     const ExprExprMap ori_to_new_vars_map, const ExprExprMap local_new_expr_replacements, VarInfo &new_var_info);
+  Expr GetNewExprMaxValueReplaced(const Expr &ori_expr, const Expr &max_value);
   bool replacement_done_{false};
   ExprInfoMap vars_infos_;
   std::map<HardwareDef, Expr> hardware_cons_;  // 硬件相关约束
   std::vector<Expr> cut_leq_cons_;  // 变量替换以及花间之后的不等式
   std::vector<Expr> cut_eq_cons_;  // 变量替换以及化简之后的等式约束
   std::map<PipeType, Expr> objs_;
-  const ModelInfo& model_info_;
+  const ModelInfo &model_info_;
   std::vector<Expr> solved_vars_;
   std::map<Expr, Expr> ori_expr_init_values_;
   std::map<Expr, Expr> ori_expr_max_values_;
@@ -176,12 +176,12 @@ private:
 };
 
 #ifdef RUN_TEST
-VarInfo& SetSizeInfo(VarInfo& info, const SymVarInfoPtr& var_info,
-                     const AttAxisPtr& arg_axis);
-VarInfo& SetInitSize(VarInfo& info, const bool is_last);
-VarInfo GetNaiveVarInfo(const AttAxisPtr& arg_axis);
-ExprInfoMap GetOrigVarInfos(const ModelInfo& model_info);
-void ReplaceNewExpr(ExprExprMap& new_expr_replacements);
+VarInfo &SetSizeInfo(VarInfo &info, const SymVarInfoPtr &var_info,
+                     const AttAxisPtr &arg_axis);
+VarInfo &SetInitSize(VarInfo &info, const bool is_last);
+VarInfo GetNaiveVarInfo(const AttAxisPtr &arg_axis);
+ExprInfoMap GetOrigVarInfos(const ModelInfo &model_info);
+void ReplaceNewExpr(ExprExprMap &new_expr_replacements);
 #endif
 }  // namespace att
 #endif  // ATT_CODE_GEN_PREPROCESS_ARGS_MANAGER_H_

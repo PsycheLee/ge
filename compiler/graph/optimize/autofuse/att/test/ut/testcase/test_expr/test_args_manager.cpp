@@ -47,10 +47,10 @@ TEST_F(ArgsManagerUtest, test_set_size_info)
   AttAxisPtr ori_axis2 = std::make_shared<AttAxis>();
   ori_axis2->name = "tilem";
   info = SetSizeInfo(info, sym_var, axis);
-  EXPECT_TRUE(info.max_value == nullptr);
+  EXPECT_TRUE(info.max_value->Eq(IntImm(1)));
   axis->orig_axis.emplace_back(ori_axis1);
   info = SetSizeInfo(info, sym_var, axis);
-  EXPECT_TRUE(info.max_value == nullptr);
+  EXPECT_TRUE(info.max_value->Eq(IntImm(1)));
   axis->orig_axis.clear();
   ori_axis1->size = sym_var1;
   axis->orig_axis.emplace_back(ori_axis1);

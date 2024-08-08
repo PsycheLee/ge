@@ -29,14 +29,14 @@ const std::string g_father_to_child_larger = "NORMAL";
 
 struct SymInfo {
   SymInfo() = default;
-  explicit SymInfo(const Expr& e) : symbol_expr(e) {}
+  explicit SymInfo(const Expr &e) : symbol_expr(e) {}
   virtual ~SymInfo() = default;
   Expr symbol_expr;
 };
 using SymInfoPtr = std::shared_ptr<SymInfo>;
 
 struct SymVarInfo : public SymInfo {
-  explicit SymVarInfo(const Expr& e) : SymInfo(e) {}
+  explicit SymVarInfo(const Expr &e) : SymInfo(e) {}
   ~SymVarInfo() = default;
   uint32_t align{1u};
   std::vector<HardwareDef> related_scope;
@@ -45,7 +45,7 @@ struct SymVarInfo : public SymInfo {
 using SymVarInfoPtr = std::shared_ptr<SymVarInfo>;
 
 struct SymConstInfo : public SymInfo {
-  explicit SymConstInfo(const Expr& e) : SymInfo(e) {}
+  explicit SymConstInfo(const Expr &e) : SymInfo(e) {}
   ~SymConstInfo() = default;
   uint32_t const_value{0u};
 };
