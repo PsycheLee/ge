@@ -383,6 +383,10 @@ static ComputeGraphPtr BuildApplyAdamComputeGraph(bool is_contains_lookup, bool 
                             .Attr(ATTR_NAME_EXECUTE_TIMES, 9);
 
     const auto grad = OP_CFG("FakeOpNpu").InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {16});
+    const auto global_step_vari = OP_CFG(VARIABLE)
+                                 .InCnt(0)
+                                 .OutCnt(1)
+                                 .TensorDesc(FORMAT_ND, DT_INT64, {});
     if (is_ok_graph) {
       CHAIN(NODE("table_id1", table_id1)->EDGE(0, 0)->
             NODE("table_to_resource", table_to_res)->EDGE(0, 0)->
@@ -401,8 +405,9 @@ static ComputeGraphPtr BuildApplyAdamComputeGraph(bool is_contains_lookup, bool 
     CHAIN(NODE("epsilon", float_const_op)->EDGE(0, 6)->NODE("adam", apply_adam));
     CHAIN(NODE("grad", grad)->EDGE(0, 7)->NODE("adam", apply_adam));
     CHAIN(NODE("keys", keys)->EDGE(0, 8)->NODE("adam", apply_adam));
-    CHAIN(NODE("global_step", global_step)->EDGE(0, 9)->NODE("adam", apply_adam));
+    CHAIN(NODE("global_step1", global_step)->EDGE(0, 9)->NODE("adam", apply_adam));
 
+    CHAIN(NODE("global_step", global_step_vari)->CTRL_EDGE()->NODE("node_output", NETOUTPUT));
     CHAIN(NODE("key2", keys2)->EDGE(0, 0)->NODE("fm", feature_map)->EDGE(0, 0)->
           NODE("fm_insert", feature_map_insert)->CTRL_EDGE()->NODE("node_output", NETOUTPUT));
     if (is_contains_lookup) {

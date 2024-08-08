@@ -66,6 +66,7 @@ namespace {
   constexpr int64_t kPsSegmentsShape = 512L;
   constexpr int32_t kDefaultInsertOption = 0;
   constexpr const char *kTFGlobalStep = "global_step";
+  constexpr const char *kTFGlobalStepCast = "tf_global_step_cast64";
   constexpr const char *kOpTagAttr = "tag";
   constexpr const char *kHcclWorldGroup = "hccl_world_group";
   constexpr const char *kUseCounterFilter = "use_counter_filter";
@@ -990,13 +991,30 @@ Status EmbeddingServicePass::BuildGlobalStepNodeForUpdate(const ComputeGraphPtr 
                                                           const NodePtr &update_node,
                                                           const NodePtr &remote_update_node) {
   NodePtr global_step_node;
+  NodePtr cast_node;
   GELOGI("Success to find update node_name:%s", update_node->GetName().c_str());
   global_step_node = graph->FindNode(kTFGlobalStep);
   if (global_step_node != nullptr) {
-    GE_CHK_STATUS_RET(GraphUtils::AddEdge(global_step_node->GetOutDataAnchor(0),
+    cast_node = graph->FindNode(kTFGlobalStepCast);
+    if (cast_node == nullptr) {
+      // add cast to ensure that the data type of global step is int64
+      OpDescPtr cast_op_desc = MakeShared<OpDesc>(kTFGlobalStepCast, CAST);
+      GE_CHECK_NOTNULL(cast_op_desc);
+      GeTensorDesc tensor_desc(GeShape({1}), FORMAT_ND, DT_INT64);
+      cast_op_desc->AddInputDesc(tensor_desc);
+      cast_op_desc->AddOutputDesc(tensor_desc);
+      cast_node = graph->AddNode(cast_op_desc);
+      GE_CHECK_NOTNULL(cast_node);
+      GE_CHK_STATUS_RET(GraphUtils::AddEdge(global_step_node->GetOutDataAnchor(0),
+                                            cast_node->GetInDataAnchor(0)),
+                        "Failed to add edge between op:%s(%s) and op:%s(%s).",
+                        global_step_node->GetName().c_str(), global_step_node->GetType().c_str(),
+                        cast_node->GetName().c_str(), cast_node->GetType().c_str());
+    }
+    GE_CHK_STATUS_RET(GraphUtils::AddEdge(cast_node->GetOutDataAnchor(0),
                                           remote_update_node->GetInDataAnchor(kRemoteUpdateGlobalStepIndex)),
                       "Failed to add edge between op:%s(%s) and op:%s(%s).",
-                      global_step_node->GetName().c_str(), global_step_node->GetType().c_str(),
+                      cast_node->GetName().c_str(), cast_node->GetType().c_str(),
                       remote_update_node->GetName().c_str(), remote_update_node->GetType().c_str());
   }
   return SUCCESS;
