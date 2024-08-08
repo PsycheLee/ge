@@ -2364,14 +2364,34 @@ TEST_F(HeterogeneousRuntimeTest, ContainsExportNode_Success) {
   EXPECT_EQ(graph->GetDirectNodesSize(), 8);
 }
 
-TEST_F(HeterogeneousRuntimeTest, ContainsEvictNode_Success) {
+TEST_F(HeterogeneousRuntimeTest, ContainsEvictNode_Rank0_Success) {
   auto graph = BuildEmbeddingEvictGraph();
   EmbeddingServicePass embedding_service_pass;
+  std::map<std::string, std::string> options;
+  options[OPTION_EXEC_RANK_ID] = "0";
+  setenv("RANK_SIZE", "2", 1);
+  ge::GetThreadLocalContext().SetGlobalOption(options);
   EXPECT_EQ(embedding_service_pass.Run(graph), SUCCESS);
   EXPECT_NE(graph->FindFirstNodeMatchType(HCOMBROADCAST), nullptr);
   EXPECT_NE(graph->FindFirstNodeMatchType(HCOMGATHER), nullptr);
-  EXPECT_EQ(graph->GetAllNodesSize(), 9);
-  EXPECT_EQ(graph->GetDirectNodesSize(), 9);
+  EXPECT_EQ(graph->GetAllNodesSize(), 11);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 11);
+  std::map<std::string, std::string> null_options;
+  ge::GetThreadLocalContext().SetGlobalOption(null_options);
+  unsetenv("RANK_ID");
+}
+
+TEST_F(HeterogeneousRuntimeTest, ContainsEvictNode_NonRank0_Success) {
+  auto graph = BuildEmbeddingEvictGraph();
+  EmbeddingServicePass embedding_service_pass;
+  std::map<std::string, std::string> options;
+  options[OPTION_EXEC_RANK_ID] = "1";
+  setenv("RANK_SIZE", "2", 1);
+  ge::GetThreadLocalContext().SetGlobalOption(options);
+  EXPECT_EQ(embedding_service_pass.Run(graph), SUCCESS);
+  std::map<std::string, std::string> null_options;
+  ge::GetThreadLocalContext().SetGlobalOption(null_options);
+  unsetenv("RANK_ID");
 }
 
 TEST_F(HeterogeneousRuntimeTest, TestDeployDynamicSchedModelNoTiling) {

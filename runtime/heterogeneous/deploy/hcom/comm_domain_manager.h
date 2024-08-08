@@ -80,6 +80,10 @@ class CommDomainManager {
     return group_ranks_;
   }
 
+  const std::vector<uint32_t> &GetEvictAllGatherGroupRanks() {
+    return all_gather_group_ranks_;
+  }
+
  private:
   static void TransClusterNodes(const std::vector<ClusterNodeInfo> &nodes,
                                 std::vector<DeviceInfo> &cluster_devices);
@@ -100,6 +104,7 @@ class CommDomainManager {
   std::string role_table_;
   // group rank list: root rank(0) + all ps ranks
   std::vector<uint32_t> group_ranks_;
+  std::vector<uint32_t> all_gather_group_ranks_;
   // key: device key, value: {key : process_id, value: rank_id}
   std::map<std::string, std::vector<uint32_t>> rank_map_;
   std::vector<DeviceInfo> device_list_;

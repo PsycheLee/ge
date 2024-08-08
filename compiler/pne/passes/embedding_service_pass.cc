@@ -1578,11 +1578,13 @@ Status EmbeddingServicePass::BuildSaveEvictSubgraph(const ComputeGraphPtr &graph
   std::string group(kGroupNamePrefix);
   group.append(std::to_string(current_save_evict_index));
   GELOGI("Generate group:%s for graph:%s.", group.c_str(), graph->GetName().c_str());
-  std::vector<std::string> comm_group_names {group};
-  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetListStr(graph, ATTR_NAME_COMM_GROUP_NAMES, comm_group_names), FAILED,
-                         "Failed to set attr:%s value:%s for graph:%s.",
-                         ATTR_NAME_COMM_GROUP_NAMES.c_str(), group.c_str(), graph->GetName().c_str());
-  GE_CHK_STATUS_RET_NOLOG(CreateNpuSubgraphForSave(graph, current_save_evict_index, group));
+
+  const auto type = save_or_evict_node->GetType();
+  if (type != EMBEDDING_TABLE_EVICT) {
+    GE_CHK_STATUS_RET_NOLOG(CreateNpuSubgraphForSave(graph, current_save_evict_index, group));
+  } else {
+    GE_CHK_STATUS_RET_NOLOG(CreateNpuSubgraphForEvict(graph, current_save_evict_index, group));
+  }
   // replace ps_id const node with data node
   GE_CHK_STATUS_RET_NOLOG(ReplaceConstantInputNodeToData(graph, current_save_evict_index,
                                                          1,save_or_evict_node, false));
@@ -1591,6 +1593,10 @@ Status EmbeddingServicePass::BuildSaveEvictSubgraph(const ComputeGraphPtr &graph
 
 Status EmbeddingServicePass::CreateNpuSubgraphForSave(const ComputeGraphPtr &graph,
                                                       const int32_t index, const std::string &group) {
+  std::vector<std::string> comm_group_names {group};
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetListStr(graph, ATTR_NAME_COMM_GROUP_NAMES, comm_group_names), FAILED,
+                         "Failed to set attr:%s value:%s for graph:%s.",
+                         ATTR_NAME_COMM_GROUP_NAMES.c_str(), group.c_str(), graph->GetName().c_str());
   NodePtr const_node;
   GE_CHK_STATUS_RET_NOLOG(CreateConstNodeForSave(graph, index, const_node));
   NodePtr broadcast_node;
@@ -1608,13 +1614,101 @@ Status EmbeddingServicePass::CreateNpuSubgraphForSave(const ComputeGraphPtr &gra
                     const_node->GetName().c_str(), const_node->GetType().c_str(),
                     gather_node->GetName().c_str(), gather_node->GetType().c_str());
   GE_CHK_STATUS_RET(GraphUtils::AddEdge(broadcast_node->GetOutControlAnchor(), gather_node->GetInControlAnchor()),
+                    "Failed to add edge between op:%s(%s) and op:%s(%s).", broadcast_node->GetName().c_str(),
+                    broadcast_node->GetType().c_str(), gather_node->GetName().c_str(), gather_node->GetType().c_str());
+  GE_CHK_STATUS_RET(GraphUtils::AddEdge(gather_node->GetOutControlAnchor(), netoutput_node->GetInControlAnchor()),
+                    "Failed to add edge between op:%s(%s) and op:%s(%s).", gather_node->GetName().c_str(),
+                    gather_node->GetType().c_str(), netoutput_node->GetName().c_str(),
+                    netoutput_node->GetType().c_str());
+  return SUCCESS;
+}
+
+Status EmbeddingServicePass::CreateNpuSubgraphForEvict(const ComputeGraphPtr &graph, const int32_t index,
+                                                       const std::string &group) {
+  char_t rank_size_value[MMPA_MAX_PATH] = {};
+  int32_t rank_size = -1;
+  if (mmGetEnv(kEnvRankSize, rank_size_value, MMPA_MAX_PATH) == EN_OK) {
+    GE_CHK_STATUS(ConvertToInt32(rank_size_value, rank_size));
+  }
+  if (rank_size == 1) {
+    GE_CHK_STATUS_RET(CreateNpuSubgraphForSave(graph, index, group), "Failed to create npu graph");
+  } else {
+    GE_CHK_STATUS_RET(CreateNpuGraphWithAllgather(graph, index, group, rank_size), "Failed to create npu graph");
+  }
+  return SUCCESS;
+}
+
+Status EmbeddingServicePass::CreateAndLinkHcomNode(const ComputeGraphPtr &graph, const int32_t index,
+                                                   const std::string &group, NodePtr &const_node,
+                                                   NodePtr &all_gather_node) {
+  NodePtr broadcast_node;
+  NodePtr gather_node;
+  NodePtr const_for_allgather_node;
+  GE_CHK_STATUS_RET_NOLOG(CreateRemoteSaveNode(graph, index, HCOMBROADCAST, group, broadcast_node));
+  GE_CHK_STATUS_RET_NOLOG(CreateRemoteSaveNode(graph, index, HCOMGATHER, group, gather_node));
+  GE_CHK_STATUS_RET(GraphUtils::AddEdge(const_node->GetOutDataAnchor(0), broadcast_node->GetInDataAnchor(0)),
+                    "Failed to add edge between op:%s(%s) and op:%s(%s).",
+                    const_node->GetName().c_str(), const_node->GetType().c_str(),
+                    broadcast_node->GetName().c_str(), broadcast_node->GetType().c_str());
+  GE_CHK_STATUS_RET(GraphUtils::AddEdge(const_node->GetOutDataAnchor(1), gather_node->GetInDataAnchor(0)),
+                    "Failed to add edge between op:%s(%s) and op:%s(%s).",
+                    const_node->GetName().c_str(), const_node->GetType().c_str(),
+                    gather_node->GetName().c_str(), gather_node->GetType().c_str());
+  GE_CHK_STATUS_RET(GraphUtils::AddEdge(broadcast_node->GetOutControlAnchor(), gather_node->GetInControlAnchor()),
                     "Failed to add edge between op:%s(%s) and op:%s(%s).",
                     broadcast_node->GetName().c_str(), broadcast_node->GetType().c_str(),
                     gather_node->GetName().c_str(), gather_node->GetType().c_str());
-  GE_CHK_STATUS_RET(GraphUtils::AddEdge(gather_node->GetOutControlAnchor(), netoutput_node->GetInControlAnchor()),
+  GE_CHK_STATUS_RET_NOLOG(CreateConstNodeForSave(graph, index + 1, const_for_allgather_node));
+  GE_CHK_STATUS_RET(GraphUtils::AddEdge(gather_node->GetOutControlAnchor(),
+                                        const_for_allgather_node->GetInControlAnchor()),
+                    "Failed to add control edge between op:%s(%s) and op:%s(%s).", gather_node->GetName().c_str(),
+                    gather_node->GetType().c_str(), const_for_allgather_node->GetName().c_str(),
+                    const_for_allgather_node->GetType().c_str());
+  GE_CHK_STATUS_RET(GraphUtils::AddEdge(const_for_allgather_node->GetOutDataAnchor(0), all_gather_node->GetInDataAnchor(0)),
                     "Failed to add edge between op:%s(%s) and op:%s(%s).",
-                    gather_node->GetName().c_str(), gather_node->GetType().c_str(),
-                    netoutput_node->GetName().c_str(), netoutput_node->GetType().c_str());
+                    const_for_allgather_node->GetName().c_str(), const_for_allgather_node->GetType().c_str(),
+                    all_gather_node->GetName().c_str(), all_gather_node->GetType().c_str());
+  return SUCCESS;
+}
+
+Status EmbeddingServicePass::CreateNpuGraphWithAllgather(const ComputeGraphPtr &graph, const int32_t index,
+                                                         const std::string &group, const int32_t rank_size) {
+  std::string option_rank_id;
+  if ((GetContext().GetOption(OPTION_EXEC_RANK_ID, option_rank_id) != GRAPH_SUCCESS) || option_rank_id.empty()) {
+    GELOGE(FAILED, "Get option: %s", OPTION_EXEC_RANK_ID);
+    return FAILED;
+  }
+  int32_t rank_id_value;
+  (void)ConvertToInt32(option_rank_id, rank_id_value);
+
+  std::string evict_group = "_set_evict_group_0";
+  GELOGI("Generate group:%s for graph:%s.", evict_group.c_str(), graph->GetName().c_str());
+
+  std::vector<std::string> comm_group_names {group, evict_group};
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetListStr(graph, ATTR_NAME_COMM_GROUP_NAMES, comm_group_names), FAILED,
+                         "Failed to set attr:%s value:%s for graph:%s.",
+                         ATTR_NAME_COMM_GROUP_NAMES.c_str(), group.c_str(), graph->GetName().c_str());
+  NodePtr const_node;
+  GE_CHK_STATUS_RET_NOLOG(CreateConstNodeForSave(graph, index, const_node));
+  NodePtr netoutput_node;
+  GE_CHK_STATUS_RET_NOLOG(CreateNetOutputForSave(graph, index, netoutput_node));
+  NodePtr all_gather_node;
+  GE_CHK_STATUS_RET_NOLOG(CreateRemoteAllGatherNode(graph, index, HCOMALLGATHER, all_gather_node, rank_size));
+  if (rank_id_value == 0) {
+    // const -> bcast  -> gather -> allgather
+    GE_CHK_STATUS_RET_NOLOG(CreateAndLinkHcomNode(graph, index, group, const_node, all_gather_node));
+  } else {
+    // const  -> allgather
+    GE_CHK_STATUS_RET(GraphUtils::AddEdge(const_node->GetOutDataAnchor(0), all_gather_node->GetInDataAnchor(0)),
+                      "Failed to add edge between op:%s(%s) and op:%s(%s).",
+                      const_node->GetName().c_str(), const_node->GetType().c_str(),
+                      all_gather_node->GetName().c_str(), all_gather_node->GetType().c_str());
+  }
+  // allgather  ->  netoutput
+  GE_CHK_STATUS_RET(GraphUtils::AddEdge(all_gather_node->GetOutControlAnchor(), netoutput_node->GetInControlAnchor()),
+                    "Failed to add edge between op:%s(%s) and op:%s(%s).", all_gather_node->GetName().c_str(),
+                    all_gather_node->GetType().c_str(), netoutput_node->GetName().c_str(),
+                    netoutput_node->GetType().c_str());
   return SUCCESS;
 }
 
@@ -1648,6 +1742,32 @@ Status EmbeddingServicePass::CreateNetOutputForSave(const ComputeGraphPtr &graph
   GE_CHECK_NOTNULL(op_desc);
   netoutput_node = graph->AddNode(op_desc);
   GE_CHECK_NOTNULL(netoutput_node);
+  return SUCCESS;
+}
+
+Status EmbeddingServicePass::CreateRemoteAllGatherNode(const ComputeGraphPtr &graph, const int32_t evict_index,
+                                                       const std::string &node_type, NodePtr &node,
+                                                       const int32_t rank_size) {
+  std::string node_name = node_type + std::to_string(evict_index);
+  OpDescPtr op_desc = MakeShared<OpDesc>(node_name, node_type);
+  GE_CHECK_NOTNULL(op_desc);
+  op_desc->AddInputDesc(GeTensorDesc(GeShape({1}), FORMAT_ND, DT_UINT64));
+  op_desc->AddOutputDesc(GeTensorDesc(GeShape({1}), FORMAT_ND, DT_UINT64));
+  constexpr const char *kRankSize = "rank_size";
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetInt(op_desc, kRankSize, rank_size), FAILED,
+                         "Failed to set attr:%s value:%d for op:%s.",
+                         kRankSize, kDefaultRankSize, node_name.c_str());
+  std::string group = "_set_evict_group_0";
+  constexpr const char *kGroup = "group";
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(op_desc, kGroup, group), FAILED,
+                         "Failed to set attr:%s value:%s for op:%s.",
+                         kGroup, group.c_str(), node_name.c_str());
+  node = graph->AddNode(op_desc);
+  GE_CHECK_NOTNULL(node);
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(node->GetOpDesc(), ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU),
+                         FAILED, "Failed to set attr[%s] value[%s] for op[%s].",
+                         ATTR_NAME_PROCESS_NODE_ENGINE_ID.c_str(), PNE_ID_NPU.c_str(),
+                         node->GetOpDesc()->GetName().c_str());
   return SUCCESS;
 }
 

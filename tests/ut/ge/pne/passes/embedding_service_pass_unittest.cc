@@ -1040,8 +1040,48 @@ TEST_F(EmbeddingServicePassTest, EmbeddingSave_Success) {
   EXPECT_EQ(export_node->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), DATA);
 }
 
-TEST_F(EmbeddingServicePassTest, EmbeddingEvict_Success) {
+TEST_F(EmbeddingServicePassTest, EmbeddingEvict_Rank0Success) {
   auto graph = BuildEmbeddingEvictGraph();
+  std::map<std::string, std::string> options;
+  options[OPTION_EXEC_RANK_ID] = "0";
+  setenv("RANK_SIZE", "2", 1);
+  ge::GetThreadLocalContext().SetGlobalOption(options);
+  EmbeddingServicePass embedding_service_pass;
+  EXPECT_EQ(embedding_service_pass.Run(graph), SUCCESS);
+  EXPECT_NE(graph->FindFirstNodeMatchType(HCOMBROADCAST), nullptr);
+  EXPECT_NE(graph->FindFirstNodeMatchType(HCOMGATHER), nullptr);
+  EXPECT_EQ(graph->GetAllNodesSize(), 11);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 11);
+  NodePtr evict_node = graph->FindFirstNodeMatchType(EMBEDDING_TABLE_EVICT);
+  EXPECT_NE(evict_node, nullptr);
+  EXPECT_EQ(evict_node->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), DATA);
+  std::map<std::string, std::string> null_options;
+  ge::GetThreadLocalContext().SetGlobalOption(null_options);
+  unsetenv("RANK_ID");
+}
+
+TEST_F(EmbeddingServicePassTest, EmbeddingEvict_NonRank0Success) {
+  auto graph = BuildEmbeddingEvictGraph();
+  std::map<std::string, std::string> options;
+  options[OPTION_EXEC_RANK_ID] = "1";
+  setenv("RANK_SIZE", "2", 1);
+  ge::GetThreadLocalContext().SetGlobalOption(options);
+  EmbeddingServicePass embedding_service_pass;
+  EXPECT_EQ(embedding_service_pass.Run(graph), SUCCESS);
+  NodePtr evict_node = graph->FindFirstNodeMatchType(EMBEDDING_TABLE_EVICT);
+  EXPECT_NE(evict_node, nullptr);
+  EXPECT_EQ(evict_node->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), DATA);
+  std::map<std::string, std::string> null_options;
+  ge::GetThreadLocalContext().SetGlobalOption(null_options);
+  unsetenv("RANK_ID");
+}
+
+TEST_F(EmbeddingServicePassTest, EmbeddingEvict_SingleRankSuccess) {
+  auto graph = BuildEmbeddingEvictGraph();
+  std::map<std::string, std::string> options;
+  options[OPTION_EXEC_RANK_ID] = "0";
+  setenv("RANK_SIZE", "1", 1);
+  ge::GetThreadLocalContext().SetGlobalOption(options);
   EmbeddingServicePass embedding_service_pass;
   EXPECT_EQ(embedding_service_pass.Run(graph), SUCCESS);
   EXPECT_NE(graph->FindFirstNodeMatchType(HCOMBROADCAST), nullptr);
@@ -1051,6 +1091,9 @@ TEST_F(EmbeddingServicePassTest, EmbeddingEvict_Success) {
   NodePtr evict_node = graph->FindFirstNodeMatchType(EMBEDDING_TABLE_EVICT);
   EXPECT_NE(evict_node, nullptr);
   EXPECT_EQ(evict_node->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), DATA);
+  std::map<std::string, std::string> null_options;
+  ge::GetThreadLocalContext().SetGlobalOption(null_options);
+  unsetenv("RANK_ID");
 }
 
 } // namespace ge

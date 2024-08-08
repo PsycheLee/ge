@@ -336,6 +336,7 @@ Status CommDomainManager::CreateNodesForWorker(std::vector<CommDomainNode> &node
       // record mapping relation between device key and rank_id
       std::string key = node_ip + "_" + std::to_string(DeviceType::NPU) + "_" + rank.device_id;
       rank_map_[key].emplace_back(rank_id);
+      all_gather_group_ranks_.emplace_back(rank_id);
       GELOGD("Create worker node success, key = %s, rank_id = %u.", key.c_str(), rank_id);
     }
   }
