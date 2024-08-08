@@ -2,7 +2,7 @@
   "kernelList":{
     "kernelName":"123"
   },
-  "taskRation":1,
+  "taskRation":"1:1",
   "compress_parameters":[
     2048,
     2304,

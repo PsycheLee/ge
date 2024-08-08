@@ -88,7 +88,7 @@ TEST_F(UTEST_FE_TBE_SGT_JSON_PARSER, case_ParseTvm_0_success) {
 
   Status ret = json_file_parse.PackageTvmJsonInfo(compile_results);
   ret = json_file_parse.ParseTvmTaskRatio();
-  EXPECT_EQ(fe::SUCCESS, ret);
+  EXPECT_NE(fe::SUCCESS, ret);
   ret = json_file_parse.ParseConvCompressParameters();
   EXPECT_EQ(fe::SUCCESS, ret);
   ret = json_file_parse.ParseTvmWorkSpace();

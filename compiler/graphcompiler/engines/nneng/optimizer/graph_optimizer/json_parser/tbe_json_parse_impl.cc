@@ -399,7 +399,7 @@ Status TbeJsonFileParseImpl::ParseTvmTaskRatio(int32_t &cube_ratio, int32_t &vec
     return FAILED;
   }
   if (task_ratio.empty()) {
-    return FAILED;
+    return SUCCESS;
   }
   FE_LOGD("Parse TvmTaskRatio:[%s]", task_ratio.c_str());
   if (task_ratio == kDynRatioTilingKey) {

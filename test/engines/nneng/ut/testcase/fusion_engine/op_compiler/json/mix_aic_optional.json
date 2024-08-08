@@ -4,7 +4,7 @@
     "binFileSuffix": ".o",
     "optionalInputMode": "gen_placeholder",
     "magic": "FFTS_BINARY_MAGIC_ELF_MIX_AIC",
-    "taskRation": 0,
+    "taskRation": "0:1",
     "workspace":{
         "num":4,
         "size":[

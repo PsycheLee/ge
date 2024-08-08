@@ -40,18 +40,19 @@ class TbeJsonFileParse {
  private:
   ge::Node& node_;
   ge::OpDescPtr op_desc_;
+  int32_t cube_ratio_{0};
+  int32_t vector_ratio_{0};
   std::shared_ptr<std::vector<ge::NodePtr>> ffts_related_thread_nodes_;
   TbeJsonFileParseImplPtr json_parser_impl_;
-  std::string core_type_;
   std::string attr_prefix_;
   using ParseFunc = Status(TbeJsonFileParse::*)();
   std::vector<std::pair<std::string, ParseFunc>> parse_func_map_ = {
+      {kKeyTaskRation, &TbeJsonFileParse::ParseTvmTaskRatio},
       {kKeyOldCoreType, &TbeJsonFileParse::ParseTvmOldCoreType},
       {kKeyCoreType, &TbeJsonFileParse::ParseTvmCoreType},
       {kKeyMagic, &TbeJsonFileParse::ParseTvmMagic},
       {kKeyBlockDim, &TbeJsonFileParse::ParseTvmBlockDim},
       {kKeyScheduleMode, &TbeJsonFileParse::ParseScheduleMode},
-      {kKeyTaskRation, &TbeJsonFileParse::ParseTvmTaskRatio},
       {kKeyModeInArgsFirstField, &TbeJsonFileParse::ParseTvmModeInArgsFirstField},
       {kKeyIntercoreSync, &TbeJsonFileParse::ParseTvmInterCoreSync},
       {kKeyBatchBindOnly, &TbeJsonFileParse::ParseBatchBindOnly},
@@ -108,7 +109,7 @@ class TbeJsonFileParse {
   Status ParseOpKBHitrate();
   Status ParseCompileResult();
   Status ParseOpDfxOptions();
-
+  void ProcMixCoreType();
   void GetWorkspaceAtomicFlagAndOutputIndexFlag(const std::vector<int64_t> &parameters_index,
                                                 const NodeBaseInfo &node_info,
                                                 std::vector<int64_t> &output_index,
