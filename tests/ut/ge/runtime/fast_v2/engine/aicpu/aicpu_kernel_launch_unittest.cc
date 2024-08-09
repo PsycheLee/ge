@@ -263,6 +263,6 @@ TEST_F(AicpuKernelLaunchUT, test_creat_event) {
   ASSERT_NE(event, nullptr);
   auto run_context2 = BuildKernelRunContext(1, 0);
   run_context2.value_holder[0].Set(*event, nullptr);
-  ASSERT_EQ(registry.FindKernelFuncs("DstroyEvent")->run_func(run_context2), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(registry.FindKernelFuncs("DestroyEvent")->run_func(run_context2), ge::GRAPH_SUCCESS);
 }
 }  // namespace gert

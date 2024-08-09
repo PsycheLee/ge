@@ -77,7 +77,7 @@ BlockInfo InitBlockInfo(const ge::OpDescPtr &op_desc, const bool &is_memcpy_task
     (void)CheckDeviceSupportBlockingAicpuOpProcess(is_device_support);
     if (is_device_support) {
       auto event_holder = bg::ValueHolder::CreateDataOutput("CreateEvent", {}, 2U); // rt_event & event_id
-      bg::ValueHolder::CreateVoidGuarder("DstroyEvent", event_holder[0], {});
+      bg::ValueHolder::CreateVoidGuarder("DestroyEvent", event_holder[0], {});
       block_info.rt_event = event_holder[0];
       block_info.event_id = event_holder[1];
     }
