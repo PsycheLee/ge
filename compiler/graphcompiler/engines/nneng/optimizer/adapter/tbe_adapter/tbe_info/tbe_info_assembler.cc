@@ -1564,6 +1564,28 @@ void TbeInfoAssembler::SetOpJitCompile(const OpKernelInfoPtr &op_kernel_info_ptr
   }
 }
 
+void TbeInfoAssembler::SetNeedPreCompile(const ge::OpDescPtr &op_desc_ptr, const OpKernelInfoPtr &op_kernel_info_ptr,
+                                         te::TbeOpInfo &op_info) const
+{
+  if (op_kernel_info_ptr->GetCoreTypeVec().size() > 1 ||
+      (op_kernel_info_ptr->GetCoreTypeVec().size() == 0 && IsCustomOp(*op_desc_ptr))) {
+    op_info.SetNeedPreCompile(true);
+    FE_LOGD("Set need pre compile for op[%s, %s].", op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
+  }
+}
+
+void TbeInfoAssembler::SetOpDebugConfig(const std::string &engine_name, const ge::OpDescPtr &op_desc_ptr,
+                                        te::TbeOpInfo &op_info) const
+{
+  bool is_debug_compile = false;
+  if ((ge::AttrUtils::SetBool(op_desc_ptr, kOpDebugCompile, is_debug_compile) && is_debug_compile) ||
+      Configuration::Instance(engine_name).IsConfigDebugListOp(op_desc_ptr)) {
+    op_info.SetOpDebugConfig(Configuration::Instance(engine_name).GetOpDebugConfig());
+    FE_LOGD("Set op debug config[%s] for op[%s, %s].", Configuration::Instance(engine_name).GetOpDebugConfig().c_str(),
+            op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
+  }
+}
+
 Status TbeInfoAssembler::AssembleTbeInfo(const ge::NodePtr &node, const OpKernelInfoPtr &op_kernel_info_ptr,
                                          const std::string &engine_name, te::TbeOpInfo &tbe_op_info) {
   HeavyFormatInfo heavy_format_info;
@@ -1675,6 +1697,8 @@ Status TbeInfoAssembler::AssembleTbeInfo(const ge::NodePtr &node, const OpKernel
   SetOpStorePattern(op_kernel_info_ptr, tbe_op_info);
   SetOpImplSwitch(op_desc_ptr, tbe_op_info);
   SetOpJitCompile(op_kernel_info_ptr, tbe_op_info);
+  SetNeedPreCompile(op_desc_ptr, op_kernel_info_ptr, tbe_op_info);
+  SetOpDebugConfig(engine_name, op_desc_ptr, tbe_op_info);
 
   IndexNameMap input_map;
   IndexNameMap output_map;
@@ -1949,6 +1973,8 @@ Status TbeInfoAssembler::AssembleTbeInfo(ge::Node *node, const OpKernelInfoPtr &
   SetOpStorePattern(op_kernel_info_ptr, tbe_op_info);
   SetOpImplSwitch(op, tbe_op_info);
   SetOpJitCompile(op_kernel_info_ptr, tbe_op_info);
+  SetNeedPreCompile(op, op_kernel_info_ptr, tbe_op_info);
+  SetOpDebugConfig(engine_name, op, tbe_op_info);
   ToOpStructPtr l1_info;
   FE_MAKE_SHARED(l1_info = std::make_shared<ToOpStruct_t>(), return FAILED);
   ToOpStructPtr l2_info;
