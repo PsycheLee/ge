@@ -799,12 +799,12 @@ Status DataDumper::LoadDumpInfo() {
   const auto dump_path = dump_properties_.GetDumpPath() + std::to_string(device_id_) + "/";
   op_mapping_info.set_dump_path(dump_path);
   if (!is_single_op_debug_) {
-    GELOGD("Set model name and model id for model.");
+    GELOGD("Set model name, model id and dump step for model.");
     op_mapping_info.set_model_name(dump_list_key);
     op_mapping_info.set_model_id(model_id_);
+    op_mapping_info.set_dump_step(dump_properties_.GetDumpStep());
   }
   op_mapping_info.set_flag(kAicpuLoadFlag);
-  op_mapping_info.set_dump_step(dump_properties_.GetDumpStep());
   const toolkit::aicpu::dump::DumpData dump_data = (dump_properties_.GetDumpData() == kDumpDataDefaultValue)
                                                  ? toolkit::aicpu::dump::DumpData::STATS_DUMP_DATA
                                                  : toolkit::aicpu::dump::DumpData::TENSOR_DUMP_DATA;
@@ -846,7 +846,9 @@ Status DataDumper::ReLoadDumpInfo() {
   const auto dump_path = dump_properties_.GetDumpPath() + std::to_string(device_id_) + "/";
   GELOGI("Reload Dump path is %s, dump step is %s", dump_path.c_str(), dump_properties_.GetDumpStep().c_str());
   op_mapping_info_.set_dump_path(dump_path);
-  op_mapping_info_.set_dump_step(dump_properties_.GetDumpStep());
+  if (!is_single_op_debug_) {
+    op_mapping_info_.set_dump_step(dump_properties_.GetDumpStep());
+  }
   SetOpMappingLoopAddr(global_step_, loop_per_iter_, loop_cond_, op_mapping_info_);
   auto ret = UpdateOpMappingInfo();
   GE_ASSERT_SUCCESS(ret, "[Execute][UpdateOpMappingInfo] failed, ret:%u", ret);

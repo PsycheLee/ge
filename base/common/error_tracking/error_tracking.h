@@ -96,7 +96,8 @@ public:
 
 private:
 ErrorTracking();
-void AddTaskOpdescInfo(const OpDescPtr &op, const TaskKey &key, std::map<TaskKey, OpDescPtr> &map, uint32_t max_count);
+void AddTaskOpdescInfo(const OpDescPtr &op, const TaskKey &key,
+  std::map<TaskKey, OpDescPtr> &map, uint32_t max_count) const;
 void GetTaskOpdescInfo(OpDescPtr &op, const TaskKey &key, std::map<TaskKey, OpDescPtr> &map);
 void GetTaskOpdescInfo(OpDescPtr &op, const TaskKey &key, std::map<uint32_t, std::map<TaskKey, OpDescPtr>> &map);
 std::mutex mutex_;

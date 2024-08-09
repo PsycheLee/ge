@@ -63,3 +63,9 @@ TEST_F(UtestGraphPassesFoldingKernelkernelUtils, KernelUtilsFailed) {
   ret = KernelUtils::CheckSizeForTransOp(const_weight_ptr, op_desc_ptr);
   EXPECT_EQ(false, ret);
 }
+
+TEST_F(UtestGraphPassesFoldingKernelkernelUtils, IsUnknownShape) {
+  std::vector<int64_t> shape = {-1, 256, 256};
+  GeShape dynamic_shape(shape);
+  EXPECT_EQ(KernelUtils::IsUnknownShape(dynamic_shape), true);
+}

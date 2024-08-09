@@ -336,7 +336,7 @@ Status DependencyAnalyzer::Init() {
   InitReachNodesMap();
   GELOGI("init finish.");
   const auto end_time = GetCurrentTimestamp();
-  GELOGT(TRACE_RUNNING, "cost time: %llu microseconds, graph: %s has %zu nodes and %zu out data anchors",
+  GELOGI("cost time: %llu microseconds, graph: %s has %zu nodes and %zu out data anchors",
          end_time - start_time, compute_graph_->GetName().c_str(), id_max_, id_2_out_data_anchor_table_.size());
   return SUCCESS;
 }

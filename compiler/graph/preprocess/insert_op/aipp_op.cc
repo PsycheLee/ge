@@ -700,48 +700,48 @@ Status AippOp::ValidateParams() {
                           "When insert AIPP op, aipp_mode must be configured as static or dynamic ");
 
   GE_CHK_LOG_AND_ERRORMSG(aipp_params_->var_reci_chn_0_size() <= 1, PARAM_INVALID,
-                          "The parameter var_reci_chn_0 can not be configed repeatedly");
+                          "The parameter var_reci_chn_0 can not be configured repeatedly");
   GE_CHK_LOG_AND_ERRORMSG(aipp_params_->var_reci_chn_1_size() <= 1, PARAM_INVALID,
-                          "The parameter var_reci_chn_1 can not be configed repeatedly");
+                          "The parameter var_reci_chn_1 can not be configured repeatedly");
   GE_CHK_LOG_AND_ERRORMSG(aipp_params_->var_reci_chn_2_size() <= 1, PARAM_INVALID,
-                          "The parameter var_reci_chn_2 can not be configed repeatedly");
+                          "The parameter var_reci_chn_2 can not be configured repeatedly");
   GE_CHK_LOG_AND_ERRORMSG(aipp_params_->var_reci_chn_3_size() <= 1, PARAM_INVALID,
-                          "The parameter var_reci_chn_3 can not be configed repeatedly");
+                          "The parameter var_reci_chn_3 can not be configured repeatedly");
 
   GE_CHK_LOG_AND_ERRORMSG(aipp_params_->matrix_r0c0_size() <= 1, PARAM_INVALID,
-                          "The parameter matrix_r0c0 can not be configed repeatedly");
+                          "The parameter matrix_r0c0 can not be configured repeatedly");
   GE_CHK_LOG_AND_ERRORMSG(aipp_params_->matrix_r0c1_size() <= 1, PARAM_INVALID,
-                          "The parameter matrix_r0c1 can not be configed repeatedly");
+                          "The parameter matrix_r0c1 can not be configured repeatedly");
   GE_CHK_LOG_AND_ERRORMSG(aipp_params_->matrix_r0c2_size() <= 1, PARAM_INVALID,
-                          "The parameter matrix_r0c2 can not be configed repeatedly");
+                          "The parameter matrix_r0c2 can not be configured repeatedly");
 
   GE_CHK_LOG_AND_ERRORMSG(aipp_params_->matrix_r1c0_size() <= 1, PARAM_INVALID,
-                          "The parameter matrix_r1c0 can not be configed repeatedly");
+                          "The parameter matrix_r1c0 can not be configured repeatedly");
   GE_CHK_LOG_AND_ERRORMSG(aipp_params_->matrix_r1c1_size() <= 1, PARAM_INVALID,
-                          "The parameter matrix_r1c1 can not be configed repeatedly");
+                          "The parameter matrix_r1c1 can not be configured repeatedly");
   GE_CHK_LOG_AND_ERRORMSG(aipp_params_->matrix_r1c2_size() <= 1, PARAM_INVALID,
-                          "The parameter matrix_r1c2 can not be configed repeatedly");
+                          "The parameter matrix_r1c2 can not be configured repeatedly");
 
   GE_CHK_LOG_AND_ERRORMSG(aipp_params_->matrix_r2c0_size() <= 1, PARAM_INVALID,
-                          "The parameter matrix_r2c0 can not be configed repeatedly");
+                          "The parameter matrix_r2c0 can not be configured repeatedly");
   GE_CHK_LOG_AND_ERRORMSG(aipp_params_->matrix_r2c1_size() <= 1, PARAM_INVALID,
-                          "The parameter matrix_r2c1 can not be configed repeatedly");
+                          "The parameter matrix_r2c1 can not be configured repeatedly");
   GE_CHK_LOG_AND_ERRORMSG(aipp_params_->matrix_r2c2_size() <= 1, PARAM_INVALID,
-                          "The parameter matrix_r2c2 can not be configed repeatedly");
+                          "The parameter matrix_r2c2 can not be configured repeatedly");
 
   GE_CHK_LOG_AND_ERRORMSG(aipp_params_->output_bias_0_size() <= 1, PARAM_INVALID,
-                          "The parameter output_bias_0 can not be configed repeatedly");
+                          "The parameter output_bias_0 can not be configured repeatedly");
   GE_CHK_LOG_AND_ERRORMSG(aipp_params_->output_bias_1_size() <= 1, PARAM_INVALID,
-                          "The parameter output_bias_1 can not be configed repeatedly");
+                          "The parameter output_bias_1 can not be configured repeatedly");
   GE_CHK_LOG_AND_ERRORMSG(aipp_params_->output_bias_2_size() <= 1, PARAM_INVALID,
-                          "The parameter output_bias_2 can not be configed repeatedly");
+                          "The parameter output_bias_2 can not be configured repeatedly");
 
   GE_CHK_LOG_AND_ERRORMSG(aipp_params_->input_bias_0_size() <= 1, PARAM_INVALID,
-                          "The parameter input_bias_0 can not be configed repeatedly");
+                          "The parameter input_bias_0 can not be configured repeatedly");
   GE_CHK_LOG_AND_ERRORMSG(aipp_params_->input_bias_1_size() <= 1, PARAM_INVALID,
-                          "The parameter input_bias_1 can not be configed repeatedly");
+                          "The parameter input_bias_1 can not be configured repeatedly");
   GE_CHK_LOG_AND_ERRORMSG(aipp_params_->input_bias_2_size() <= 1, PARAM_INVALID,
-                          "The parameter input_bias_2 can not be configed repeatedly");
+                          "The parameter input_bias_2 can not be configured repeatedly");
 
   const domi::AippOpParams::AippMode aipp_mode = aipp_params_->aipp_mode();
   if (aipp_mode == domi::AippOpParams::dynamic) {
@@ -750,30 +750,30 @@ Status AippOp::ValidateParams() {
         "For dynamic AIPP params, max_src_image_size must be set which number should be greater than 0");
   } else {
     GE_CHK_LOG_AND_ERRORMSG(aipp_params_->input_format() != domi::AippOpParams::UNDEFINED, PARAM_INVALID,
-                            "Input format of AIPP conf is undefined");
+                            "Input format of AIPP conf must be set in static aipp");
 
     GE_CHK_LOG_AND_ERRORMSG(aipp_params_->src_image_size_w() >= 0, PARAM_INVALID,
-                            "Src_image_size_w must not be configed smaller than 0");
+                            "Src_image_size_w must not be configured smaller than 0");
     GE_CHK_LOG_AND_ERRORMSG(aipp_params_->src_image_size_h() >= 0, PARAM_INVALID,
-                            "Src_image_size_h must not be configed smaller than 0");
+                            "Src_image_size_h must not be configured smaller than 0");
     GE_CHK_LOG_AND_ERRORMSG(aipp_params_->load_start_pos_w() >= 0, PARAM_INVALID,
-                            "Load_start_pos_w must not be configed smaller than 0");
+                            "Load_start_pos_w must not be configured smaller than 0");
     GE_CHK_LOG_AND_ERRORMSG(aipp_params_->load_start_pos_h() >= 0, PARAM_INVALID,
-                            "Load_start_pos_h must not be configed smaller than 0");
+                            "Load_start_pos_h must not be configured smaller than 0");
     GE_CHK_LOG_AND_ERRORMSG(aipp_params_->crop_size_w() >= 0, PARAM_INVALID,
-                            "Crop_size_w must not be configed smaller than 0");
+                            "Crop_size_w must not be configured smaller than 0");
     GE_CHK_LOG_AND_ERRORMSG(aipp_params_->resize_output_w() >= 0, PARAM_INVALID,
-                            "Resize_output_w must not be configed smaller than 0");
+                            "Resize_output_w must not be configured smaller than 0");
     GE_CHK_LOG_AND_ERRORMSG(aipp_params_->resize_output_h() >= 0, PARAM_INVALID,
-                            "Resize_output_h must not be configed smaller than 0");
+                            "Resize_output_h must not be configured smaller than 0");
     GE_CHK_LOG_AND_ERRORMSG(aipp_params_->left_padding_size() >= 0, PARAM_INVALID,
-                            "Left_padding_size must not be configed smaller than 0");
+                            "Left_padding_size must not be configured smaller than 0");
     GE_CHK_LOG_AND_ERRORMSG(aipp_params_->right_padding_size() >= 0, PARAM_INVALID,
-                            "Right_padding_size must not be configed smaller than 0");
+                            "Right_padding_size must not be configured smaller than 0");
     GE_CHK_LOG_AND_ERRORMSG(aipp_params_->top_padding_size() >= 0, PARAM_INVALID,
-                            "Top_padding_size must not be configed smaller than 0");
+                            "Top_padding_size must not be configured smaller than 0");
     GE_CHK_LOG_AND_ERRORMSG(aipp_params_->bottom_padding_size() >= 0, PARAM_INVALID,
-                            "Bottom_padding_size must not be configed smaller than 0");
+                            "Bottom_padding_size must not be configured smaller than 0");
   }
 
   return SUCCESS;

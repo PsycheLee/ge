@@ -221,7 +221,7 @@ bool ConcatNotaskPass::CheckRealConcatDim(const ge::OpDescPtr &op_desc, const ge
 }
 
 // 当前只支持0轴和1轴notask优化
-bool ConcatNotaskPass::CheckConcatDim(const ge::OpDescPtr &op_desc) {
+bool ConcatNotaskPass::CheckConcatDim(const ge::OpDescPtr &op_desc) const {
   int64_t concat_dim = 0;
   ge::GeTensorDesc input_tensor = op_desc->GetInputDesc(0);
   auto input_format = input_tensor.GetFormat();
@@ -329,7 +329,7 @@ bool ConcatNotaskPass::IsNodeOfUnknownGraph(const ge::NodePtr &concat_node) cons
   return root_graph->GetGraphUnknownFlag();
 }
 
-bool ConcatNotaskPass::LxFusionCheck(const ge::NodePtr &node) {
+bool ConcatNotaskPass::LxFusionCheck(const ge::NodePtr &node) const {
   const auto op_desc = node->GetOpDesc();
   return !IsLxFusionMem(op_desc) && !IsLxFusionOp(node);
 }

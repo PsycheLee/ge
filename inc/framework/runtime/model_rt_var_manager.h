@@ -24,7 +24,7 @@ class ModelRtVarManager : public RtVarManager {
  public:
   static std::shared_ptr<ModelRtVarManager> Instance(const uint64_t session_id);
   ModelRtVarManager(uint64_t session_id) : session_id_(session_id) {}
-  ge::Status Init(const uint64_t device_id, const uint64_t logic_var_base, const int64_t total_var_size);
+  ge::Status Init(const uint64_t device_id, const uint64_t logic_var_base, const int64_t total_var_size) const;
   ge::Status RestoreDeviceVariables(const std::vector<ge::NodePtr> &variables, const uint32_t graph_id,
                                     const uint32_t device_id, const bool need_collect = true);
   ge::Status GetVarShapeAndMemory(const std::string &id, StorageShape &shape, TensorData &memory) const override;

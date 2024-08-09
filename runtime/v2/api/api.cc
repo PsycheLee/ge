@@ -96,7 +96,6 @@ std::unique_ptr<ModelV2Executor> LoadExecutorFromModelData(const ge::ModelData &
 std::unique_ptr<ModelV2Executor> LoadExecutorFromModelDataWithRtSession(const ge::ModelData &model_data,
                                                                         RtSession *const rt_session,
                                                                         ge::graphStatus &error_code) {
-  GE_ASSERT_NOTNULL(rt_session);
   ModelV2ExecutorBuilder builder(rt_session);
   error_code = LoadToModelV2ExecutorBuilder(model_data, {}, nullptr, nullptr, nullptr, builder);
   GE_ASSERT_SUCCESS(error_code);

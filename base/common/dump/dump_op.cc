@@ -495,13 +495,15 @@ Status DumpOp::GenerateFftsDump(const DumpProperties &dump_properties, void *&lo
   const auto dump_path = dump_properties_.GetDumpPath() + std::to_string(device_id) + "/";
   op_mapping_info_.set_dump_path(dump_path);
   op_mapping_info_.set_flag(kAiCpuLoadFlag);
-  op_mapping_info_.set_dump_step(dump_properties_.GetDumpStep());
+  if (!dump_properties_.IsSingleOpNeedDump()) {
+    op_mapping_info_.set_dump_step(dump_properties_.GetDumpStep());
+  }
   const auto dump_data = (dump_properties_.GetDumpData() == kDumpDataDefaultValue)
                              ? toolkit::aicpu::dump::DumpData::STATS_DUMP_DATA
                              : toolkit::aicpu::dump::DumpData::TENSOR_DUMP_DATA;
   op_mapping_info_.set_dump_data(dump_data);
 
-  if (SetDumpModelName() != SUCCESS) {
+  if ((!dump_properties_.IsSingleOpNeedDump()) && (SetDumpModelName() != SUCCESS)) {
     return SUCCESS;
   }
   SetLoopAddrToOpMapping(global_step_, loop_per_iter_, loop_cond_, op_mapping_info_);
@@ -591,7 +593,9 @@ Status DumpOp::LaunchDumpOp(const bool is_single_op_dump, bool need_device_args)
   op_mapping_info_.clear_task();
   op_mapping_info_.set_dump_path(dump_path);
   op_mapping_info_.set_flag(kAiCpuLoadFlag);
-  op_mapping_info_.set_dump_step(dump_properties_.GetDumpStep());
+  if (!is_single_op_dump) {
+    op_mapping_info_.set_dump_step(dump_properties_.GetDumpStep());
+  }
   const auto dump_data = (dump_properties_.GetDumpData() == kDumpDataDefaultValue)
                              ? toolkit::aicpu::dump::DumpData::STATS_DUMP_DATA
                              : toolkit::aicpu::dump::DumpData::TENSOR_DUMP_DATA;
