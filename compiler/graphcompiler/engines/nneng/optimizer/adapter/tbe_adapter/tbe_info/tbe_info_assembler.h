@@ -225,6 +225,11 @@ class TbeInfoAssembler {
 
   void SetOpImplMode(const std::string &engine_name, const ge::OpDescPtr &op_desc_ptr, te::TbeOpInfo &op_info) const;
 
+  void SetNeedPreCompile(const ge::OpDescPtr &op_desc_ptr, const OpKernelInfoPtr &op_kernel_info_ptr,
+                         te::TbeOpInfo &op_info) const;
+
+  void SetOpDebugConfig(const std::string &engine_name, const ge::OpDescPtr &op_desc_ptr, te::TbeOpInfo &op_info) const;
+
  private:
   bool SetOutputRealIndexInplaceAttr(const vector<vector<int64_t>> &output_inplace,
                                      std::map<size_t, std::pair<size_t, size_t>> &input_ir_real_index,
