@@ -23,7 +23,7 @@ namespace fe {
 static const int64_t kNetEdgeDdrType = 2;
 
 Status TensorSizeCalculator::CalculateOpTensorSize(ge::NodePtr node) {
-  FE_LOGD("Begin to calculate tenosor size of op[%s, %s].", node->GetNamePtr(),
+  FE_LOGD("Begin to calculate tensor size of op[%s, %s].", node->GetNamePtr(),
           node->GetTypePtr());
   int32_t output_real_calc_flag = 0;
   (void)CalcInputOpTensorSize(node, output_real_calc_flag);

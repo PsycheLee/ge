@@ -232,7 +232,7 @@ Status GraphFusion::FusionEachPruningPass(ge::ComputeGraph &graph) {
       continue;
     }
     FE_TIMECOST_START(RunOnePassFusion);
-    FE_LOGD("Start pruning passs fusion:%s, owner:%s, priority:%d.", pass_or_rule.name.c_str(),
+    FE_LOGD("Start running pass fusion:%s, owner:%s, priority:%d.", pass_or_rule.name.c_str(),
             GetPassTypeString(static_cast<GraphFusionPassType>(pass_or_rule.type)).c_str(),
             FusionPriorityManager::GetRealPriority(pass_or_rule.priority));
     Status ret = RunOnePassFusion(graph, pass_or_rule);
