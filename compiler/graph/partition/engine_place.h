@@ -39,6 +39,7 @@ class EnginePlacer {
 
   Status SelectEngine(const NodePtr &node, const std::set<std::string> &exclude_engines,
                       bool &is_check_support_success, OpInfo &matched_op_info);
+  Status RunAllSubgraphs();
   Status Run(bool direct_node_flag = true);
   Status AssignCompositeEngine();
   Status ReAssignEngine();

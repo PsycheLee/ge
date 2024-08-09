@@ -222,6 +222,12 @@ const std::map<std::string, uint64_t> &DNNEngineManager::GetCheckSupportCost() c
   return checksupport_cost_;
 }
 
+void DNNEngineManager::LogCheckSupportCost() const {
+  for (auto &it : DNNEngineManager::GetInstance().GetCheckSupportCost()) {
+    GEEVENT("The time cost of %s::CheckSupported is [%lu] micro second.", it.first.c_str(), it.second);
+  }
+}
+
 void DNNEngineManager::GetOpInfos(std::vector<OpInfo> &op_infos, const OpDescPtr &op_desc,
                                   bool &is_op_specified_engine) const {
   std::string engine_name;

@@ -117,15 +117,20 @@ void EnginePlacer::UpdateOpdescWithAttr(const OpDescPtr &op_desc, const std::str
   }
 }
 
+Status EnginePlacer::RunAllSubgraphs() {
+  // Assign engine for each node in the graph
+  DNNEngineManager::GetInstance().InitPerformanceStatistic();
+  GE_ASSERT_SUCCESS(Run(false), "RunAllSubgraphs failed, graph=%s.", compute_graph_->GetName().c_str());
+  DNNEngineManager::GetInstance().LogCheckSupportCost();
+  return SUCCESS;
+}
+
 Status EnginePlacer::Run(bool direct_node_flag) {
   std::lock_guard<std::mutex> lock(check_support_cost_mutex);
-
   GELOGD("Engine placer starts.");
   if (Check() != SUCCESS) {
     return FAILED;
   }
-  // Assign engine for each node in the graph
-  DNNEngineManager::GetInstance().InitPerformanceStatistic();
   ThreadPool thread_pool(kDefaultThreadNum);
   std::vector<std::future<Status>> fut_rets;
   std::set<std::string> exclude_engines;
@@ -160,9 +165,6 @@ Status EnginePlacer::Run(bool direct_node_flag) {
     }
   }
   DNNEngineManager::UpdateOpDescsWithOpInfos(nodes_op_infos);
-  for (auto &it : DNNEngineManager::GetInstance().GetCheckSupportCost()) {
-    GEEVENT("The time cost of %s::CheckSupported is [%lu] micro second.", it.first.c_str(), it.second);
-  }
   GELOGD("Engine placer ends.");
   return result;
 }
