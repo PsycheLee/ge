@@ -154,7 +154,7 @@ Status AssignAttachedEventPass::SetAttachedEventV2(const OpDescPtr &op_desc, con
       continue;
     }
     GE_ASSERT_TRUE(AttrUtils::SetInt(attr, ATTR_NAME_ATTACHED_RESOURCE_ID, event_id));
-    GE_ASSERT_TRUE(AttrUtils::SetInt(attr, ATTR_NAME_ATTACHED_RESOURCE_IS_VALID, true));
+    GE_ASSERT_TRUE(AttrUtils::SetBool(attr, ATTR_NAME_ATTACHED_RESOURCE_IS_VALID, true));
     GELOGI("Assign attached event [%ld] for node {%s %s} with main stream [%ld] and reuse_key [%s] successfully",
            event_id, op_desc->GetNamePtr(), op_desc->GetTypePtr(), op_desc->GetStreamId(), reuse_key.c_str());
   }

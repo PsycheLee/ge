@@ -240,7 +240,8 @@ class KernelTaskInfo : public TaskInfo {
   Status ParseAicpuExtInfoHandler(const OpDescPtr &op_desc, const std::string &ext_info,
                                   std::unique_ptr<hybrid::AicpuExtInfoHandler> &ex_handle) const;
   Status SetIoAddrsForCustomized();
-  Status ParseArgsFormat(const std::string &args_format);
+  Status ParseArgsFormat();
+  size_t GetArgsSizeByFormat() const;
   Status AssembleShapeInfoAddrs(const std::vector<ArgDesc> &dynamic_args_desc,
                                 const std::vector<size_t> &level2_addr_idx);
   Status AssembleIoByArgsFormat();
@@ -250,6 +251,8 @@ class KernelTaskInfo : public TaskInfo {
   Status AssembleTilingSinkTensors(std::map<size_t, gert::AddrRefreshedTensor> &index_to_tensor);
   void SaveL0DumpList(const size_t io_addr_size);
   void AppendIoAddr(const uint64_t addr, const uint64_t addr_type);
+  Status AppendWorkspaceAddr(int32_t ir_idx);
+  Status AppendInputOutputAddr(size_t ir_idx, bool is_input);
   rtArgsEx_t args_ex_{};
   rtAicpuArgsEx_t aicpu_args_ex_{};
   const void *stub_func_{nullptr};
