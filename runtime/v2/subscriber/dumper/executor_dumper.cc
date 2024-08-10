@@ -777,12 +777,14 @@ ge::Status ExecutorDumper::UpdateFftsplusLaunchTask(const Node *node) {
   if ((!ffts_dump_op_.IsFftsDumpInfoEmpty()) && (IsLaunchFFTSPlusTaskNode(kernel_type))) {
     ffts_dump_op_.SetDynamicModelInfo(extend_info_->model_name, extend_info_->model_data.om_name,
                                       extend_info_->model_id);
-    ffts_dump_op_.SetLoopAddr(global_step_addr_, 0U, 0U);
+    const auto dump_properties = ge::DumpManager::GetInstance().GetDumpProperties(ge::kInferSessionId);
+    if (!dump_properties.IsSingleOpNeedDump()) {
+      ffts_dump_op_.SetLoopAddr(global_step_addr_, 0U, 0U);
+    }
     void *load_dump_info = nullptr;
     uint32_t load_dump_len = 0U;
     void *unload_dump_info = nullptr;
     uint32_t unload_dump_len = 0U;
-    const auto dump_properties = ge::DumpManager::GetInstance().GetDumpProperties(ge::kInferSessionId);
     ffts_dump_op_.GenerateFftsDump(dump_properties, load_dump_info, load_dump_len,
                                    unload_dump_info, unload_dump_len);
     const auto context = reinterpret_cast<const KernelContext *>(&node->context);

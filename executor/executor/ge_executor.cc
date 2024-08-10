@@ -321,7 +321,7 @@ Status GeExecutor::FinalizeEx() {
 
   hybrid::NpuMemoryAllocator::Finalize();
   // Stop profiling
-  GELOGI("Begin to finalize ge executor. Report uinit to msprof if profiling status[%d] is on",
+  GELOGI("Begin to finalize ge executor. Report uninit to MsProf while profiling status[%d] is on",
          static_cast<int32_t>(ProfilingProperties::Instance().ProfilingOn()));
   if (ProfilingProperties::Instance().ProfilingOn()) {
     ProfilingManager::Instance().PluginUnInit();

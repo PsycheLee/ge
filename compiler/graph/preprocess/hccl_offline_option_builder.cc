@@ -153,7 +153,7 @@ Status HcclOfflineOptionBuilder::ParseLogicNumaConfig() {
     numa_config_str_ = js.dump();
     GELOGI("Get logic numa config %s success.", numa_config_str_.c_str());
     auto json_obj = js.find("cluster");
-    GE_ASSERT_TRUE(json_obj != js.end(), "Json config cluster is empty.");
+    GE_ASSERT_TRUE(json_obj != js.end(), "Cluster node is missing in JSON config file.");
     const auto clusters = json_obj->get<std::vector<ConfigClusters>>();
     for (const auto &cluster : clusters) {
       for (const auto &node : cluster.node_list) {
@@ -164,7 +164,7 @@ Status HcclOfflineOptionBuilder::ParseLogicNumaConfig() {
       }
     }
     json_obj = js.find("item_def");
-    GE_ASSERT_TRUE(json_obj != js.end(), "Json config item def is empty.");
+    GE_ASSERT_TRUE(json_obj != js.end(), "Item def node is missing in JSON config file.");
     const auto item_defs = json_obj->get<std::vector<ConfigItemDefList>>();
     for (const auto &item_def : item_defs) {
       GELOGD("Parser item type is :%s", item_def.item_type.c_str());

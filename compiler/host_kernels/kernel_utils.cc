@@ -212,7 +212,7 @@ bool KernelUtils::IsUnknownShape(const ge::GeShape &shape) {
   const std::vector<int64_t> dims = shape.GetDims();
   for (const auto dim : dims) {
     if (dim < 0) {
-      GELOGW("Shape kernel recoginze unknown shape.Ignore shape kernel.");
+      GELOGW("Shape kernel recognize unknown shape. Ignore shape kernel.");
       return true;
     }
   }

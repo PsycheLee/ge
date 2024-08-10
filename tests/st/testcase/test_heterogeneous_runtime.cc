@@ -382,6 +382,10 @@ static ComputeGraphPtr BuildTwoApplyAdamComputeGraph(bool contains_noop) {
                                .Attr(ATTR_NAME_EXECUTE_TIMES, 1)
                                .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "PS");
       const auto grad1 = OP_CFG("FakeOpNpu").InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {16});
+      const auto global_step_vari = OP_CFG(VARIABLE)
+                                 .InCnt(0)
+                                 .OutCnt(1)
+                                 .TensorDesc(FORMAT_ND, DT_INT64, {});
       if (contains_noop) {
         CHAIN(NODE("table_id3", table_id3)->EDGE(0, 0)->
             NODE("table_to_resource1", table_to_res1)->EDGE(0, 0)->
@@ -406,6 +410,7 @@ static ComputeGraphPtr BuildTwoApplyAdamComputeGraph(bool contains_noop) {
 
       CHAIN(NODE("table_id4", table_id4)->EDGE(0, 0)->NODE("lookup1", lookup1)->EDGE(0, 0)->NODE("grad1", grad1));
       CHAIN(NODE("keys1", keys1)->EDGE(0, 1)->NODE("lookup1", lookup1));
+      CHAIN(NODE("global_step", global_step_vari)->CTRL_EDGE()->NODE("node_output", NETOUTPUT));
     };
   auto root_graph = ToComputeGraph(root_graph_def);
   (void)SetNodeListAttr(root_graph);
@@ -2359,14 +2364,34 @@ TEST_F(HeterogeneousRuntimeTest, ContainsExportNode_Success) {
   EXPECT_EQ(graph->GetDirectNodesSize(), 8);
 }
 
-TEST_F(HeterogeneousRuntimeTest, ContainsEvictNode_Success) {
+TEST_F(HeterogeneousRuntimeTest, ContainsEvictNode_Rank0_Success) {
   auto graph = BuildEmbeddingEvictGraph();
   EmbeddingServicePass embedding_service_pass;
+  std::map<std::string, std::string> options;
+  options[OPTION_EXEC_RANK_ID] = "0";
+  setenv("RANK_SIZE", "2", 1);
+  ge::GetThreadLocalContext().SetGlobalOption(options);
   EXPECT_EQ(embedding_service_pass.Run(graph), SUCCESS);
   EXPECT_NE(graph->FindFirstNodeMatchType(HCOMBROADCAST), nullptr);
   EXPECT_NE(graph->FindFirstNodeMatchType(HCOMGATHER), nullptr);
-  EXPECT_EQ(graph->GetAllNodesSize(), 9);
-  EXPECT_EQ(graph->GetDirectNodesSize(), 9);
+  EXPECT_EQ(graph->GetAllNodesSize(), 11);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 11);
+  std::map<std::string, std::string> null_options;
+  ge::GetThreadLocalContext().SetGlobalOption(null_options);
+  unsetenv("RANK_ID");
+}
+
+TEST_F(HeterogeneousRuntimeTest, ContainsEvictNode_NonRank0_Success) {
+  auto graph = BuildEmbeddingEvictGraph();
+  EmbeddingServicePass embedding_service_pass;
+  std::map<std::string, std::string> options;
+  options[OPTION_EXEC_RANK_ID] = "1";
+  setenv("RANK_SIZE", "2", 1);
+  ge::GetThreadLocalContext().SetGlobalOption(options);
+  EXPECT_EQ(embedding_service_pass.Run(graph), SUCCESS);
+  std::map<std::string, std::string> null_options;
+  ge::GetThreadLocalContext().SetGlobalOption(null_options);
+  unsetenv("RANK_ID");
 }
 
 TEST_F(HeterogeneousRuntimeTest, TestDeployDynamicSchedModelNoTiling) {

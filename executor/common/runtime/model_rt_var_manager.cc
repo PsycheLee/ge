@@ -31,7 +31,7 @@ std::shared_ptr<ModelRtVarManager> ModelRtVarManager::Instance(const uint64_t se
 }
 
 ge::Status ModelRtVarManager::Init(const uint64_t device_id, const uint64_t logic_var_base,
-                                   const int64_t total_var_size) {
+                                   const int64_t total_var_size) const {
   std::shared_ptr<ge::VarManager> var_manager = ge::VarManager::Instance(session_id_);
   GE_ASSERT_NOTNULL(var_manager);
   if (!var_manager->IsVarResourceInited()) {

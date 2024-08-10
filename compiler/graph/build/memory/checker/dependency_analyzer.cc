@@ -32,14 +32,14 @@ int64_t GetTopoId(const Node *node) {
 std::string NodeNameOut(const ge::Node *n, const uint32_t out_index) {
   std::stringstream ss;
   ss << n->GetName().substr(0, kPrintMaxNameLen) << "_out_" << out_index << "(" << n->GetType()
-     << ", stream:" << MemReuseUtils::GetStreamId(n->GetOpDescBarePtr()) << ", topo:" << GetTopoId(n) << ")";
+     << ", stream:" << n->GetOpDescBarePtr()->GetStreamId() << ", topo:" << GetTopoId(n) << ")";
   return ss.str();
 }
 
 std::string NodeName(const ge::Node *n) {
   std::stringstream ss;
   ss << n->GetName().substr(0, kPrintMaxNameLen) << "(" << n->GetType()
-     << ", stream:" << MemReuseUtils::GetStreamId(n->GetOpDescBarePtr()) << ", topo:" << GetTopoId(n) << ")";
+     << ", stream:" << n->GetOpDescBarePtr()->GetStreamId() << ", topo:" << GetTopoId(n) << ")";
   return ss.str();
 }
 
@@ -55,7 +55,7 @@ std::string TopoIdTypeOutIndex(const ge::Node *n, const uint32_t out_index) {
   if (output_tensor_desc != nullptr) {
     BlockMemAssigner::GetTensorSize(*output_tensor_desc, mem_size);
   }
-  const auto stream = MemReuseUtils::GetStreamId(n->GetOpDescBarePtr());
+  const auto stream = n->GetOpDescBarePtr()->GetStreamId();
   ss << GetTopoId(n) << "(" << n->GetType() << ")[out:" << out_index << ", s:" << stream << ", offset:" << offset
      << ", size:" << mem_size << "]";
   return ss.str();
@@ -63,7 +63,7 @@ std::string TopoIdTypeOutIndex(const ge::Node *n, const uint32_t out_index) {
 
 std::string TopoIdTypeInIndex(const ge::Node *n, const uint32_t in_index) {
   std::stringstream ss;
-  const auto stream = MemReuseUtils::GetStreamId(n->GetOpDescBarePtr());
+  const auto stream = n->GetOpDescBarePtr()->GetStreamId();
   ss << GetTopoId(n) << "(" << n->GetType() << ")[in:" << in_index << ", s:" << stream << "]";
   return ss.str();
 }
@@ -190,7 +190,7 @@ bool DependencyAnalyzer::CanAReuseBInner(const Node *const a, uint32_t a_output_
     }
     const auto out_node_id = GetTopoId(b_out_node.node_ptr_);
 
-    if (IsOutNodeSkip(b_out_node.node_ptr_)) {
+    if (IsOutNodeSkip(b_out_node.node_ptr_, b)) {
       continue;
     }
     suspended = false;
@@ -221,7 +221,7 @@ bool DependencyAnalyzer::CanReachAllSameBlockAnchor(const Node *const a, const u
         return true;
       }
       const auto dst_id = GetTopoId(out_anchor->GetOwnerNodeBarePtr());
-      if (IsOutNodeSkip(out_anchor->GetOwnerNodeBarePtr())) {
+      if (IsOutNodeSkip(out_anchor->GetOwnerNodeBarePtr(), a)) {
         continue;
       }
       if (!reach_nodes_bit_map_table_[out_node_id].GetBit(dst_id)) {
@@ -258,7 +258,7 @@ std::string DependencyAnalyzer::WhyACannotReuseB(const ge::Node *a, uint32_t a_o
   }
 
   for (const auto out_node : b_output_nodes) {
-    if (IsOutNodeSkip(out_node)) {
+    if (IsOutNodeSkip(out_node, b)) {
       continue;
     }
     if (!reach_nodes_bit_map_table_[GetTopoId(out_node)].GetBit(GetTopoId(a))) {
@@ -278,11 +278,11 @@ void DependencyAnalyzer::WhyACannotReuseBInner(const MemCheckParam &param,
   const auto same_out_anchors = GetAllUseSameOutBlockAnchors(param.a, param.a_output_index);
   ErrorLogDependNodes(same_out_anchors);
   for (const auto out_node : b_output_nodes) {
-    if (IsOutNodeSkip(out_node)) {
+    if (IsOutNodeSkip(out_node, param.b)) {
       continue;
     }
     for (const auto &dst_anchor : same_out_anchors) {
-      if (IsOutNodeSkip(dst_anchor->GetOwnerNodeBarePtr())) {
+      if (IsOutNodeSkip(dst_anchor->GetOwnerNodeBarePtr(), param.a)) {
         continue;
       }
       if (!reach_nodes_bit_map_table_[GetTopoId(out_node)].GetBit(GetTopoId(dst_anchor->GetOwnerNodeBarePtr()))) {
@@ -336,7 +336,7 @@ Status DependencyAnalyzer::Init() {
   InitReachNodesMap();
   GELOGI("init finish.");
   const auto end_time = GetCurrentTimestamp();
-  GELOGT(TRACE_RUNNING, "cost time: %llu microseconds, graph: %s has %zu nodes and %zu out data anchors",
+  GELOGI("cost time: %llu microseconds, graph: %s has %zu nodes and %zu out data anchors",
          end_time - start_time, compute_graph_->GetName().c_str(), id_max_, id_2_out_data_anchor_table_.size());
   return SUCCESS;
 }
@@ -566,7 +566,7 @@ void DependencyAnalyzer::InitPreAndNextNodeOnSameStreamTable() {
   std::map<int64_t, std::vector<int64_t>> stream_2_ids;
   for (const auto node : id_2_node_table_) {
     const auto id = GetTopoId(node);
-    const auto stream_id = MemReuseUtils::GetStreamId(node->GetOpDescBarePtr());
+    const auto stream_id = node->GetOpDescBarePtr()->GetStreamId();
     if (debug_mode) {
       stream_2_ids[stream_id].push_back(id);
     }
@@ -813,7 +813,7 @@ void DependencyAnalyzer::PushPreNode(const Node *node, std::stack<const Node *> 
     node_stack.push(pre_node_on_same_stream);
     if (debug_mode) {
       GELOGI("%lld prev node %lld on stream %lld ", GetTopoId(node), GetTopoId(pre_node_on_same_stream),
-             MemReuseUtils::GetStreamId(node->GetOpDescBarePtr()));
+             node->GetOpDescBarePtr()->GetStreamId());
     }
   }
 }
@@ -830,7 +830,7 @@ void DependencyAnalyzer::PushNextNode(const Node *node, std::stack<const Node *>
     nodes_stack.push(next_node_on_same_stream);
     if (debug_mode) {
       GELOGI("%lld next node %lld on stream %lld ", GetTopoId(node), GetTopoId(next_node_on_same_stream),
-             MemReuseUtils::GetStreamId(node->GetOpDescBarePtr()));
+             node->GetOpDescBarePtr()->GetStreamId());
     }
   }
 }
@@ -981,12 +981,12 @@ void DependencyAnalyzer::ErrorLogSymbol(const NodeIndexIO &node_index_io) const 
                TopoIdTypeOutIndex(peer_out_anchor->GetOwnerNodeBarePtr(), peer_out_anchor->GetIdx()).c_str(),
                TopoIdTypeIndex(anchor).c_str());
       } else {
-        GELOGE(FAILED, "depended in data anchor: %s", TopoIdTypeIndex(anchor).c_str());
+        GELOGE(FAILED, "suspended in data anchor: %s", TopoIdTypeIndex(anchor).c_str());
       }
     } else {
       const auto out_anchor = anchor.node_ptr_->GetOutDataAnchor(anchor.index_);
       if ((out_anchor != nullptr) && (out_anchor->GetPeerInDataAnchorsPtr().empty())) {
-        GELOGE(FAILED, "depended out data anchor: %s", TopoIdTypeIndex(anchor).c_str());
+        GELOGE(FAILED, "suspended out data anchor: %s", TopoIdTypeIndex(anchor).c_str());
       }
     }
   }
@@ -1009,7 +1009,7 @@ bool DependencyAnalyzer::CheckParam(const ge::Node *a, uint32_t a_output_index, 
   return true;
 }
 
-bool DependencyAnalyzer::IsOutNodeSkip(const Node *const node) const {
+bool DependencyAnalyzer::IsOutNodeSkip(const Node *const node, const Node *const origin_node) const {
   const auto node_id = GetTopoId(node);
   // 父节点无法到达子图内节点，这里去掉父节点，否则会出现子图内节点无法复用子图输入的问题
   if ((static_cast<size_t>(node_id) < id_max_) && is_wrapper_[node_id]) {
@@ -1020,7 +1020,14 @@ bool DependencyAnalyzer::IsOutNodeSkip(const Node *const node) const {
     return true;
   }
   // 不分配流，建立的到达关系受限，会产生误判
-  if (MemReuseUtils::GetStreamId(node->GetOpDescBarePtr()) == ge::kInvalidStreamId) {
+  if (node->GetOpDescBarePtr()->GetStreamId() == ge::kInvalidStreamId) {
+    return true;
+  }
+  std::string batch_label;
+  (void)ge::AttrUtils::GetStr(node->GetOpDescBarePtr(), ATTR_NAME_BATCH_LABEL, batch_label);
+  std::string origin_node_batch_label;
+  (void)ge::AttrUtils::GetStr(origin_node->GetOpDescBarePtr(), ATTR_NAME_BATCH_LABEL, origin_node_batch_label);
+  if (batch_label != origin_node_batch_label) {
     return true;
   }
   return false;

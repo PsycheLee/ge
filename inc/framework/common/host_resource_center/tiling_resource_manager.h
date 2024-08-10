@@ -23,7 +23,7 @@ enum class TilingResourceType : uint8_t { kAiCore = 0x0U, kAtomic = 0xFFU };
 class TilingResource : public HostResource {
  public:
   explicit TilingResource(const std::shared_ptr<optiling::utils::OpRunInfo> &op_run_info) : op_run_info_(op_run_info) {}
-  ~TilingResource() = default;
+  ~TilingResource() override = default;
   const std::shared_ptr<optiling::utils::OpRunInfo> GetOpRunInfo() const {
     return op_run_info_;
   }

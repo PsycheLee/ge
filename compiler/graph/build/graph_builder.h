@@ -57,7 +57,8 @@ class GraphBuilder {
   Status BuildForDynamicShapeGraph(ComputeGraphPtr &comp_graph, GeRootModelPtr &ge_root_model_ptr,
                                    GeModelPtr &ge_model_ptr, const uint64_t session_id = INVALID_SESSION_ID,
                                    const bool has_assigned_var_mem = false);
-  Status AssignAttachedResourceForAllDynamicGraph(const ComputeGraphPtr &comp_graph, GeRootModelPtr &ge_root_model);
+  Status AssignAttachedResourceForAllDynamicGraph(const ComputeGraphPtr &comp_graph,
+                                                  GeRootModelPtr &ge_root_model) const;
   Status BuildForUnknownShapeAllGraphs(ComputeGraphPtr &comp_graph, GeRootModelPtr &ge_root_model_ptr,
                                        GeModelPtr &ge_model_ptr, const uint64_t session_id = INVALID_SESSION_ID,
                                        const bool has_assigned_var_mem = false);

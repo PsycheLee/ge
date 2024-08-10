@@ -38,6 +38,8 @@ constexpr const char_t *kCpuSdTaskNotifyRecord = "recordNotify";
 constexpr const char_t *kCpuSdTaskNotifyWait = "waitNotify";
 // save: aicpu task
 constexpr const char_t *kCpuSdTaskRemoteComm = "remoteComm";
+// evict hcom group name
+constexpr const char *kEvictGroupName = "_set_evict_group_0";
 // reserve param num
 constexpr size_t kReservedParamsNum = 32UL;
 // input buff pool size for lookup subgraph
@@ -507,6 +509,9 @@ Status PsModelBuilder::CreateCommGroups(::ModelCfgInfo &model_cfg) {
   }
   // trans to aicpu comm groups
   for (auto &group : hcom_comm_groups_) {
+    if (group.group_name == kEvictGroupName) {
+      break;
+    }
     ::CommGroup comm_group = {
       .groupName = group.group_name.c_str(),
       .rankNum = static_cast<uint32_t>(group.group_rank_list.size()),
@@ -516,7 +521,7 @@ Status PsModelBuilder::CreateCommGroups(::ModelCfgInfo &model_cfg) {
     GELOGD("Comm group name is %s, rank num is %u.", comm_group.groupName, comm_group.rankNum);
   }
   GE_CHK_BOOL_RET_STATUS(!comm_groups_.empty(), FAILED, "Comm group is not exist. Please check.");
-  comm_groups_info_.groupNum = static_cast<uint32_t>(hcom_comm_groups_.size());
+  comm_groups_info_.groupNum = static_cast<uint32_t>(comm_groups_.size());
   comm_groups_info_.groups = comm_groups_.data();
   model_cfg.commGroupsAddr = reinterpret_cast<uint64_t>(&comm_groups_info_);
   return SUCCESS;

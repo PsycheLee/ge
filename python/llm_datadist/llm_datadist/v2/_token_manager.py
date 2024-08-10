@@ -74,7 +74,7 @@ class TokenManager:
             logical_token_size = LogicalTokenSize(allocate_size)
             logical_token_size.ref_count = req_group.num_valid_reqs
             batch_allocate_size = logical_token_size.size * req_group.batch_size
-            raise_if_false(((self._free_token_size > 0) and (self._free_token_size > batch_allocate_size)),
+            raise_if_false(((self._free_token_size > 0) and (self._free_token_size >= batch_allocate_size)),
                            "Out of memory! No free tokens are available",
                            status_code=LLMStatusCode.LLM_DEVICE_OUT_OF_MEMORY)
             for key in req_group.keys:
@@ -106,4 +106,4 @@ class TokenManager:
         max_token_num = int(self._max_token_size // per_token_size)
         with self._lock:
             free_token_num = int(self._free_token_size // per_token_size)
-            return CapacityState(seq_len < free_token_num, free_token_num, max_token_num)
+            return CapacityState(seq_len <= free_token_num, free_token_num, max_token_num)

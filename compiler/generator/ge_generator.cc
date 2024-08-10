@@ -1235,7 +1235,7 @@ Status GeGenerator::ResetInputOutputShape(const ComputeGraphPtr &graph,
         }
         if (std::any_of(dims.begin(), dims.end(), [](int64_t val) { return val == UNKNOWN_DIM_NUM || \
                                                                     val == UNKNOWN_DIM; })) {
-          // refresh output shape range for UNKONW_DIM
+          // refresh output shape range for UNKNOW_DIM
           std::vector<std::pair<int64_t, int64_t>> shape_range;
           ResetOutputShapeRange(op_desc, index, shape_range);
           GE_CHK_STATUS_RET_NOLOG(ResetTensorDesc(index, data_shape, outputs_dynamic, shape_range));
@@ -1529,14 +1529,9 @@ Status GeGenerator::Impl::SaveModel(const std::string &file_name_prefix, GeModel
 Status GeGenerator::Impl::SaveRootModel(const std::string &file_name_prefix, const GeRootModelPtr &ge_root_model,
                                         ModelBufferData &model_buff, OfflineModelFormat om_format) const {
   bool is_unknown_shape = false;
-  auto ret = ge_root_model->CheckIsUnknownShape(is_unknown_shape);
-  if (ret != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "root model(id:%u) CheckIsUnknownShape failed, ret:%d",
-                      ge_root_model->GetModelId(), ret);
-    GELOGE(FAILED, "[Check][RootModel] is unkonwn shape failed, ret:%d", ret);
-    return FAILED;
-  }
-  GELOGD("begin save root model, cur model is unkonwn shape model ? : %d", is_unknown_shape);
+  GE_ASSERT_SUCCESS(ge_root_model->CheckIsUnknownShape(is_unknown_shape),
+                    "root model(id:%u) CheckIsUnknownShape failed", ge_root_model->GetModelId());
+  GELOGD("begin save root model, cur model is unknown shape model ? : %d", is_unknown_shape);
   GE_CHK_BOOL_EXEC(!ge_root_model->GetSubgraphInstanceNameToModel().empty(),
                    REPORT_CALL_ERROR("E19999", "root model(id:%u) has no sub model.", ge_root_model->GetModelId());
                    return FAILED, "[Get][SubModel] ge root model has no sub model");
@@ -1558,14 +1553,8 @@ Status GeGenerator::Impl::SaveRootModel(const std::string &file_name_prefix, con
   const auto model_save_helper = ModelSaveHelperFactory::Instance().Create(om_format);
   GE_CHECK_NOTNULL(model_save_helper);
   model_save_helper->SetSaveMode(is_offline_);
-  ret = model_save_helper->SaveToOmRootModel(ge_root_model, file_name_prefix, model_buff, is_unknown_shape);
-  if (ret != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "SaveToOmRootModel failed, ret:%d, model id:%u, om_format:%d",
-                      ret, ge_root_model->GetModelId(), om_format);
-    GELOGE(ret, "[Call][SaveToOmRootModel] failed, ret:%d, model id:%u, om_format:%d",
-           ret, ge_root_model->GetModelId(), om_format);
-    return ret;
-  }
+  GE_ASSERT_SUCCESS(model_save_helper->SaveToOmRootModel(ge_root_model, file_name_prefix, model_buff, is_unknown_shape),
+                    "SaveToOmRootModel failed, model id:%u, om_format:%d", ge_root_model->GetModelId(), om_format);
   return SUCCESS;
 }
 

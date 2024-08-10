@@ -355,14 +355,14 @@ ge::graphStatus CreateEvent(KernelContext *context) {
 }
 REGISTER_KERNEL(CreateEvent).RunFunc(CreateEvent);
 
-ge::graphStatus DstroyEvent(KernelContext *context) {
+ge::graphStatus DestroyEvent(KernelContext *context) {
   auto rt_event = context->GetInputValue<rtEvent_t>(0U);
   GE_ASSERT_NOTNULL(rt_event);
 
   GE_ASSERT_RT_OK(rtEventDestroy(rt_event));
   return ge::GRAPH_SUCCESS;
 }
-REGISTER_KERNEL(DstroyEvent).RunFunc(DstroyEvent);
+REGISTER_KERNEL(DestroyEvent).RunFunc(DestroyEvent);
 
 ge::graphStatus AllocHostCpuOutputMemory(KernelContext *context) {
   const auto size = context->GetInputValue<size_t>(static_cast<size_t>(AllocHostCpuOutputMemoryInputs::kSize));

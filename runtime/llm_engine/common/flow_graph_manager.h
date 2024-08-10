@@ -320,11 +320,14 @@ class FlowGraphManager {
   ge::Status PreparePostProcessFlowModel(const std::vector<ge::ModelBufferData> &model_buffer_datas,
                                          const std::map<ge::AscendString, ge::AscendString> &options,
                                          std::vector<std::string> &flow_model_paths, size_t model_index) const;
+  ge::Status GenerateUniquePathStr(const FlowNodeDef &flow_node_def,
+                                   const std::map<ge::AscendString, ge::AscendString> &options);
 
   uint64_t cluster_id_;
   bool cache_engine_mode_ = false;
   bool parse_model_io_ = true;
   DeployInfo deploy_info_;
+  std::string unique_path_str_;
   std::vector<NnModelIoInfo> nn_model_io_infos_;
   std::vector<std::vector<std::string>> inference_model_paths_;
   std::vector<std::vector<std::string>> pp_model_paths_;

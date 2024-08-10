@@ -145,7 +145,7 @@ bool MemoryStatisticManager::ReadRssValue(uint64_t &vm_rss, uint64_t &vm_hwm) co
 
   vm_rss = static_cast<uint64_t>(vm_rss_value);
   vm_hwm = static_cast<uint64_t>(vm_hwm_value);
-  GELOGI("vm_rss=%lu, vm_hwm=%lu.", vm_rss, vm_hwm);
+  GELOGI("vm_rss=%lu kB, vm_hwm=%lu kB.", vm_rss, vm_hwm);
   return true;
 }
 
@@ -175,7 +175,7 @@ void MemoryStatisticManager::StatisticXsmem() {
                  real_size * (static_cast<double>(1) / (xsmem_statistic_count_ + 1));
   }
   ++xsmem_statistic_count_;
-  GELOGI("xsmem_statistic_count=%lu, xsmem_avg=%ld, xsmem_hwm=%lu.", xsmem_statistic_count_,
+  GELOGI("xsmem_statistic_count=%lu, xsmem_avg=%ld B, xsmem_hwm=%lu B.", xsmem_statistic_count_,
          static_cast<int64_t>(xsmem_avg_), xsmem_hwm_);
 }
 
@@ -231,7 +231,7 @@ bool MemoryStatisticManager::ReadXsmemValue(uint64_t &real_size, uint64_t &peak_
     return false;
   }
 
-  GELOGI("xsmem pool_id_and_name=%s, alloc_size=%lu, real_size=%lu, peak_size=%lu, statistic_str=[%s].",
+  GELOGI("xsmem pool_id_and_name=%s, alloc_size=%lu B, real_size=%lu B, peak_size=%lu B, statistic_str=[%s].",
          pool_id_and_name, alloc_size, real_size, peak_size, statistic_str.c_str());
   if (real_size == 0) {
     GELOGI("xsmem real_size is 0, ignore it.");

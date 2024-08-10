@@ -629,7 +629,7 @@ class DsaTask : public OpTask {
  private:
   friend class DsaTaskBuilder;
 
-  Status UpdateDsaSqe();
+  Status UpdateDsaSqe(rtStream_t const stream);
   std::vector<void *> io_addr_;
   rtStarsDsaSqe_t dsa_sqe_;
   size_t input_size_{0UL};

@@ -332,10 +332,13 @@ Status RankDeployPlanner::UpdateRankInfoForClusterSpec(DeployPlan &deploy_plan) 
 Status RankDeployPlanner::UpdateGroupRanksForClusterSpec(const FlowModel &flow_model, DeployPlan &deploy_plan) {
   const auto &group_name_to_ranks = flow_model.GetGroupNameToRankIds();
   auto &group_ranks = CommDomainManager::GetInstance().GetGroupRanks();
+  auto &evict_group_ranks = CommDomainManager::GetInstance().GetEvictAllGatherGroupRanks();
   for (auto &iter : group_name_to_ranks) {
     HcomCommGroup group;
     group.group_name = iter.first;
-    const std::vector<uint32_t> &ranks = iter.second.empty() ? group_ranks : iter.second;
+    const std::vector<uint32_t> &ranks =
+        (group.group_name == "_set_evict_group_0")
+            ? evict_group_ranks :(iter.second.empty() ? group_ranks : iter.second);
     group.group_rank_list.assign(ranks.begin(), ranks.end());
     deploy_plan.AddCommGroup(kDefaultClusterName, group);
     GELOGD("Add comm group to deploy plan, group name = %s, group ranks = %s.",

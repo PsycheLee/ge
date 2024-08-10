@@ -19,7 +19,6 @@
 #include "graph/load/model_manager/davinci_model.h"
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
 #include "common/op_tiling/op_tiling_rt2.h"
-#include "lib_qos_manager.h"
 
 namespace ge {
 class FftsPlusContextAdapter {
