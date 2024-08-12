@@ -30,6 +30,7 @@
 #include <symengine/mul.h>
 #include <symengine/integer.h>
 #include "solver_pass_manager/stub_model_info.h"
+#include <nlohmann/json.hpp>
 
 namespace att {
 class MockHighPerfTilingCodeGenImpl : public HighPerfTilingCodeGenImpl {

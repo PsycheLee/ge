@@ -48,7 +48,6 @@ set(CMAKE_FIND_ROOT_PATH
         ${ASCEND_OPENSDK}/json)
 
 find_package(slog)
-find_package(nlohmann_json)
 
 target_include_directories(att_st PRIVATE
         ${TOP_DIR}
@@ -94,7 +93,7 @@ target_link_libraries(att_st PRIVATE
         register
         graph graph_base gert
         exe_graph
-        nlohmann_json
+        json
         )
 else()
 target_link_libraries(att_st PRIVATE
@@ -102,5 +101,6 @@ target_link_libraries(att_st PRIVATE
         symengine
         Boost::boost
         att
+        json
         )
 endif()

@@ -32,10 +32,18 @@ add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
 SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 SET(INSTALL_BASE_DIR "/usr/local/Ascend/latest/opensdk/opensdk")
 
+if (NOT DEFINED CMAKE_MODULE_PATH)
+    set(CMAKE_MODULE_PATH
+        ${ASCEND_3RD_LIB_PATH}/cmake/modules
+        ${CMAKE_CURRENT_LIST_DIR}/cmake/modules
+    )
+endif()
+
 if (NOT DEFINED CMAKE_PREFIX_PATH)
     set(CMAKE_PREFIX_PATH
         ${ASCEND_3RD_LIB_PATH}/symengine/lib/cmake/symengine
         ${ASCEND_3RD_LIB_PATH}/boost/lib/cmake/Boost-1.82.0
+        ${ASCEND_3RD_LIB_PATH}/json
     )
 endif()
 
@@ -45,6 +53,7 @@ cmake_print_variables(CMAKE_PREFIX_PATH)
 
 find_package(SymEngine CONFIG REQUIRED)
 find_package(Boost CONFIG REQUIRED)
+find_package(json MODULE REQUIRED)
 
 if(DEFINED RUN_TEST)
     add_definitions(-DRUN_TEST)
@@ -146,11 +155,13 @@ if(DEFINED RUN_TEST)
         -lgcov
         symengine
         Boost::boost
+        json
         )
     add_subdirectory(test)
 else()
     target_link_libraries(att PRIVATE
         symengine
         Boost::boost
+        json
     )
 endif()

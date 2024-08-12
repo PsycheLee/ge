@@ -15,6 +15,7 @@
  */
 
 #include "tiling_code_generator.h"
+#include <nlohmann/json.hpp>
 #include "high_perf_tiling_code_gen_impl.h"
 #include "log.h"
 namespace att {
