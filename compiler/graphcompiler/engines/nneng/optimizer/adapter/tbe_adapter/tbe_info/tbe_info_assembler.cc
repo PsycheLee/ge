@@ -1578,7 +1578,7 @@ void TbeInfoAssembler::SetOpDebugConfig(const std::string &engine_name, const ge
                                         te::TbeOpInfo &op_info) const
 {
   bool is_debug_compile = false;
-  if ((ge::AttrUtils::SetBool(op_desc_ptr, kOpDebugCompile, is_debug_compile) && is_debug_compile) ||
+  if ((ge::AttrUtils::GetBool(op_desc_ptr, kOpDebugCompile, is_debug_compile) && is_debug_compile) ||
       Configuration::Instance(engine_name).IsConfigDebugListOp(op_desc_ptr)) {
     op_info.SetOpDebugConfig(Configuration::Instance(engine_name).GetOpDebugConfig());
     FE_LOGD("Set op debug config[%s] for op[%s, %s].", Configuration::Instance(engine_name).GetOpDebugConfig().c_str(),
