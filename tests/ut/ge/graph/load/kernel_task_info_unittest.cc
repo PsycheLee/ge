@@ -31,6 +31,7 @@
 #include "framework/runtime/subscriber/global_dumper.h"
 #include "aicpu/common/aicpu_task_struct.h"
 #include "ge_graph_dsl/graph_dsl.h"
+#include "register/hidden_inputs_func_registry.h"
 
 extern std::string g_qos_manager_stub_mock;
 
@@ -2196,7 +2197,7 @@ TEST_F(UtestKernelTaskInfo, mc2_static_bin_reuse) {
   aicpu_context.set_kernel_type(static_cast<int32_t>(ccKernelType::AI_CPU_KFC));
   aicpu_context.set_op_id(op_desc->GetId());
   aicpu_context.set_op_index(op_desc->GetId());
-  aicpu_context.set_args_format("{i0}{i1}{}{o0}{o1}{hi.hcom}{ws*}{overflow_addr}{ws0}{t}");
+  aicpu_context.set_args_format("{i0}{i1}{}{o0}{o1}{hi.hcom0*}{ws*}{overflow_addr}{ws0}{t}");
   aicpu_context.set_args_count(10);
   aicpu_kernel->set_so_name("libmc2_aicpu.so");
   aicpu_kernel->set_kernel_name("mc2_aicpu");
@@ -2732,11 +2733,13 @@ TEST_F(UtestKernelTaskInfo, CopyNoncontinuousArgs_Succes) {
 }
 
 TEST_F(UtestKernelTaskInfo, init_mc2_cust_aicpu_success) {
-  auto hcom_hidden_func = [](const ge::OpDescPtr &op_desc, void *&addr) {
-    addr = reinterpret_cast<void *>(0xf1);
+  auto hcom_hidden_funcs = [](const ge::OpDescPtr &op_desc, std::vector<void *> &addrs) {
+    addrs.push_back(reinterpret_cast<void *>(0xf1));
+    addrs.push_back(reinterpret_cast<void *>(0xf2));
     return ge::GRAPH_SUCCESS;
   };
-  REG_HIDDEN_INPUT_FUNC(HiddenInputType::HCOM, hcom_hidden_func);
+
+  REG_HIDDEN_INPUTS_FUNC(HiddenInputsType::HCOM, hcom_hidden_funcs);
 
   DavinciModel model(0, nullptr);
   model.runtime_param_.mem_size = 10000UL;
@@ -2782,8 +2785,8 @@ TEST_F(UtestKernelTaskInfo, init_mc2_cust_aicpu_success) {
   aicpu_context.set_kernel_type(static_cast<int32_t>(ccKernelType::AI_CPU_KFC));
   aicpu_context.set_op_id(op_desc->GetId());
   aicpu_context.set_op_index(op_desc->GetId());
-  aicpu_context.set_args_format("{i0}{i1}{}{o0}{o1}{hi.hcom}{ws*}{overflow_addr}{ws0}{t}");
-  aicpu_context.set_args_count(10);
+  aicpu_context.set_args_format("{#123}{i0}{i1}{}{o0}{o1}{hi.hcom0*}{hi.hcom1*}{ws*}{overflow_addr}{ws0}{t}");
+  aicpu_context.set_args_count(12);
   aicpu_kernel->set_so_name("libmc2_aicpu.so");
   aicpu_kernel->set_kernel_name("mc2_aicpu");
   size_t aicpu_args_size = 128UL;
@@ -2821,10 +2824,11 @@ TEST_F(UtestKernelTaskInfo, init_mc2_cust_aicpu_success) {
   IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
                         std::move(task_run_param.parsed_workspace_addrs)};
   EXPECT_EQ(kernel_task_info.Init(aicpu_task, &model, args, persistant_workspace, iow_addrs), SUCCESS);
-  EXPECT_EQ(kernel_task_info.io_addrs_.size(), 9UL);
-  EXPECT_EQ(kernel_task_info.io_addrs_[1], 0UL);   // input1 optional
-  EXPECT_EQ(kernel_task_info.io_addrs_[2], 0UL);  // placeholder
-  EXPECT_EQ(kernel_task_info.io_addrs_[5], 0xf1);  // hidden_input
+  EXPECT_EQ(kernel_task_info.io_addrs_.size(), 11UL);
+  EXPECT_EQ(kernel_task_info.io_addrs_[2], 0UL);   // input1 optional
+  EXPECT_EQ(kernel_task_info.io_addrs_[3], 0UL);  // placeholder
+  EXPECT_EQ(kernel_task_info.io_addrs_[6], 0xf1);  // hidden_input
+  EXPECT_EQ(kernel_task_info.io_addrs_[7], 0xf2);  // hidden_input
 
   auto resource_list = op_desc->GetExtAttr<shared_ptr<std::vector<void *>>>("_rt_resource_list");
   EXPECT_NE(resource_list, nullptr);

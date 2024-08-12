@@ -3609,11 +3609,10 @@ TEST_F(UtestFftsPlusTaskInfo, load_mixl2_with_args_format_successfully) {
 
   (void)AttrUtils::SetStr(op_desc, "_mix_aiv" + ATTR_NAME_TBE_KERNEL_NAME, "00_0_kernel_mix_aiv");
   AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, "00_0_kernel");
-//  TBEHandleStore::GetInstance().StoreTBEHandle("00_0_kernel_mix_aiv", nullptr);
   std::string mix_aiv_handle_name = davinci_model.GetBinHandleKey(*op_desc, "_mix_aiv", false);
   TBEHandleStore::GetInstance().StoreTBEHandle(mix_aiv_handle_name, nullptr, nullptr);
   ffts_plus_task_def->set_op_index(0);
-  ffts_plus_task_def->set_addr_size(43);
+  ffts_plus_task_def->set_addr_size(44);
   InitTaskSQEInfo(ffts_plus_task_def);
   InitTaskAdditionalDataInfo(ffts_plus_task_def);
 
@@ -3641,7 +3640,7 @@ TEST_F(UtestFftsPlusTaskInfo, load_mixl2_with_args_format_successfully) {
   EXPECT_EQ(offset_idx[2], 19);
 
   auto cust_to_relevant = task_info.ffts_flus_args_helper_->cust_to_relevant_offset_;
-  std::map<uint64_t, uint64_t> golden = {{0, 1}, {1, 36}, {2, 37}, {3, 38}, {4, 39}, {6, 5}, {7, 40}, {8, 41}};
+  std::map<uint64_t, uint64_t> golden = {{0, 2}, {1, 37}, {2, 38}, {3, 39}, {4, 40}, {6, 6}, {7, 41}, {8, 42}};
   EXPECT_EQ(golden, cust_to_relevant);
   HiddenInputFuncRegistry::GetInstance().type_to_funcs_.clear();
   task_info.Release();

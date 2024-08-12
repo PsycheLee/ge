@@ -176,12 +176,15 @@ TEST_F(UtestDnnengineManager, GetHostCpuEngineName) {
     std::vector<OpInfo> op_infos;
     op_infos.push_back(OpInfo());
     OpDescPtr odp = std::make_shared<OpDesc>("name", "type");
-    EXPECT_EQ(instance.GetHostCpuEngineName(op_infos, odp), "");
+    OpInfo matched_op_info;
+    EXPECT_EQ(instance.GetHostCpuEngineName(op_infos, odp, matched_op_info), "");
+    EXPECT_EQ(matched_op_info.opKernelLib, "");
     auto oi = OpInfo();
     oi.engine = "DNN_VM_HOST_CPU";
     oi.opKernelLib = "DNN_VM_HOST_CPU_OP_STORE";
     op_infos.push_back(oi);
-    EXPECT_EQ(instance.GetHostCpuEngineName(op_infos, odp), "DNN_VM_HOST_CPU");
+    EXPECT_EQ(instance.GetHostCpuEngineName(op_infos, odp, matched_op_info), "DNN_VM_HOST_CPU");
+    EXPECT_EQ(matched_op_info.opKernelLib, "DNN_VM_HOST_CPU_OP_STORE");
 }
 
 TEST_F(UtestDnnengineManager, ReadJsonFile) {
@@ -321,13 +324,5 @@ TEST_F(UtestDnnengineManager, GetDNNEngineName_not_support_dynamic_shape) {
   std::map<std::string, std::string> options;
   okm.ops_kernel_store_["kernel_name"] = std::make_shared<SubOpsKernelInfoStore2>();
   EXPECT_EQ(instance.GetDNNEngineName(node), "");
-}
-
-TEST_F(UtestDnnengineManager, GetDNNEngineName_matched_op_info) {
-  auto &instance = DNNEngineManager::GetInstance();
-  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
-  NodePtr node;
-  OpInfo matched_op_info;
-  EXPECT_EQ(instance.GetDNNEngineName(node, matched_op_info), "");
 }
 } // namespace ge

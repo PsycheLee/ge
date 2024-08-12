@@ -181,6 +181,8 @@ Status ge::EnginePartitioner::MergeOverflowAttr(const ge::ComputeGraphPtr &sub_g
 Status ge::EnginePartitioner::MergeAfterSubGraphOptimization(ge::ComputeGraphPtr &output_merged_compute_graph,
                                                              const ge::ComputeGraphPtr &original_compute_graph,
                                                              EnginePartitioner::Mode mode) {
+  // Assign engine for each node in the graph
+  DNNEngineManager::GetInstance().InitPerformanceStatistic();
   (void)mode;
   Status real_ret = SUCCESS;
   auto ret = MergeSubGraph(output_merged_compute_graph, original_compute_graph);
@@ -247,6 +249,7 @@ Status ge::EnginePartitioner::MergeAfterSubGraphOptimization(ge::ComputeGraphPtr
                             "[Call][AddSubgraph] failed, subgraph:%s, merged subgraph:%s.",
                             sub_graph->GetName().c_str(), merged_sub_graph->GetName().c_str());
   }
+  DNNEngineManager::GetInstance().LogCheckSupportCost();
   ClearAllPartitionData();
   if (real_ret != SUCCESS) {
     auto root_graph = ge::GraphUtils::FindRootGraph(original_compute_graph);
@@ -1293,7 +1296,6 @@ void ge::EnginePartitioner::ClearAllPartitionData() {
   graph_2_subgraph_list_.clear();
   graph_2_input_subgraph_.clear();
   GELOGD("Clear all partition data success.");
-  return;
 }
 
 const NodeEngineMap &EnginePartitioner::GetNodeEngineMap() const {

@@ -3558,7 +3558,7 @@ Status GraphManager::OptimizeSubgraph(const GraphNodePtr &graph_node, ComputeGra
   TraceOwnerGuard guard2("GE", "DynamicShapePartitioner", compute_graph->GetName());
   auto &engine_placer = GetCompilerStages(graph_node->GetGraphId()).partitioner.GetEnginePlacer();
   engine_placer.SetComputeGraph(compute_graph);
-  if (engine_placer.Run(false) != SUCCESS) {
+  if (engine_placer.RunAllSubgraphs() != SUCCESS) {
     GELOGE(FAILED, "[Call][Run] Engine placer run failed, graph:%s.", compute_graph->GetName().c_str());
     return FAILED;
   }
