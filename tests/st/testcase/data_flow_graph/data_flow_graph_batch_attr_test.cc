@@ -20,7 +20,6 @@
 #include "base/pne/manager/process_node_engine_manager.h"
 #include "pne/udf/udf_process_node_engine.h"
 #include "init_ge.h"
-#include "depends/mmpa/src/mmpa_stub.h"
 #include "macro_utils/dt_public_scope.h"
 #include "exec_runtime/execution_runtime.h"
 #include "macro_utils/dt_public_unscope.h"
@@ -153,33 +152,6 @@ class RuntimeMock : public RuntimeStub {
 };
 
 namespace {
-Status GenDataFlowDeployPlan(const std::map<std::string, std::string> &compileOptions,
-                         const ComputeGraphPtr &compute_graph) {
-  return SUCCESS;
-}
-
-class MockMmpa : public MmpaStubApiGe {
- public:
-  void *DlSym(void *handle, const char *func_name) override {
-    if (std::string(func_name) == "GenDataFlowDeployPlan") {
-      return (void *) &GenDataFlowDeployPlan;
-    }
-    return dlsym(handle, func_name);
-  }
-
-  void *DlOpen(const char *file_name, int32_t mode) override {
-    if (std::string(file_name).find("libauto_data_flow_plan.so") != std::string::npos) {
-      return (void *) 0xFFFFFFFF;
-    }
-    return dlopen(file_name, mode);
-  }
-  int32_t DlClose(void *handle) override {
-    return 0L;
-  }
-};
-} //namespace
-
-namespace {
 Graph BuildGeGraph() {
   DEF_GRAPH(graph_def) {
     auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
@@ -223,7 +195,6 @@ TEST_F(ConvertBatchAttrToUdfPassTest, TimeBatch_CountBatch_Run_Success) {
   session.AddGraph(1, flow_graph.ToGeGraph());
   std::vector<InputTensorInfo> inputs;
   RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
   auto ret = session.BuildGraph(1, inputs);
   ASSERT_EQ(ret, SUCCESS);
   EXPECT_EQ(graph->GetDirectNode().size(), 6);
@@ -238,7 +209,6 @@ TEST_F(ConvertBatchAttrToUdfPassTest, TimeBatch_CountBatch_Run_Success) {
   auto node_data1 = graph->FindNode("Data1");
   ASSERT_EQ(node_data1->GetOutDataAnchor(0)->IsLinkedWith(node_node0_count_batch->GetInDataAnchor(0)), true);
   ASSERT_EQ(node_node0_count_batch->GetOutDataAnchor(0)->IsLinkedWith(node_node0->GetInDataAnchor(1)), true);
-  MmpaStub::GetInstance().Reset();
 }
 
 // batch deploy with attr node
@@ -287,7 +257,6 @@ TEST_F(ConvertBatchAttrToUdfPassTest, TimeBatch_CountBatch_with_deploy_info) {
   session.AddGraph(1, flow_graph.ToGeGraph(), graph_options);
   std::vector<InputTensorInfo> inputs;
   RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
   auto ret = session.BuildGraph(1, inputs);
   ASSERT_EQ(ret, SUCCESS);
   EXPECT_EQ(graph->GetDirectNode().size(), 6);
@@ -303,6 +272,5 @@ TEST_F(ConvertBatchAttrToUdfPassTest, TimeBatch_CountBatch_with_deploy_info) {
   logic_device_id.clear();
   EXPECT_TRUE(AttrUtils::GetStr(node_node0_count_batch->GetOpDesc(), ATTR_NAME_LOGIC_DEV_ID, logic_device_id));
   EXPECT_EQ(logic_device_id, "0:0:1");
-  MmpaStub::GetInstance().Reset();
 }
 }  // namespace ge

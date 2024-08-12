@@ -16,7 +16,6 @@
 #include "graph/ge_local_context.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "pne/data_flow_graph/data_flow_graph.h"
-#include "depends/mmpa/src/mmpa_stub.h"
 
 using namespace testing;
 namespace ge {
@@ -156,37 +155,7 @@ ComputeGraphPtr BuildFlowGraphWithTwoGraphPoints() {
   return root_graph;
 }
 
-void *mock_handle = nullptr;
-std::function<Status(const std::map<std::string, std::string> &options,
-                     const ComputeGraphPtr &compute_graph)> mock_gen_deploy_plan;
 
-Status GenDataFlowDeployPlan(const std::map<std::string, std::string> &options,
-                     const ComputeGraphPtr &compute_graph) {
-  if (mock_gen_deploy_plan != nullptr) {
-    return mock_gen_deploy_plan(options, compute_graph);
-  }
-  return SUCCESS;
-}
-
-class MockMmpa : public MmpaStubApiGe {
- public:
-  void *DlSym(void *handle, const char *func_name) override {
-    if (std::string(func_name) == "GenDataFlowDeployPlan") {
-      return (void *) &GenDataFlowDeployPlan;
-    }
-    return dlsym(handle, func_name);
-  }
-
-  void *DlOpen(const char *file_name, int32_t mode) override {
-    if (std::string(file_name).find("libauto_data_flow_plan.so") != std::string::npos) {
-      return (void *) mock_handle;
-    }
-    return dlopen(file_name, mode);
-  }
-  int32_t DlClose(void *handle) override {
-    return 0L;
-  }
-};
 }  // namespace
 
 class DataFlowGraphAutoDeployerTest : public Test {
@@ -208,8 +177,6 @@ class DataFlowGraphAutoDeployerTest : public Test {
       cmakefile << "unset(CMAKE_C_COMPILER_FORCED)\n";
       cmakefile << "unset(CMAKE_CXX_COMPILER_FORCED)\n";
     }
-    MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-    mock_handle = (void *) 0xFFFFFFFF;
   }
 
   void TearDown() {
@@ -217,30 +184,17 @@ class DataFlowGraphAutoDeployerTest : public Test {
     (void) system(cmd.c_str());
     cmd = "rm -rf ./pp0_config.json";
     (void) system(cmd.c_str());
-    MmpaStub::GetInstance().Reset();
-    mock_handle = nullptr;
-    mock_gen_deploy_plan = nullptr;
   }
 };
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployerSuccess) {
   DataFlowGraph data_flow_graph(BuildFlowGraphWithOneGraphPoint());
   EXPECT_EQ(data_flow_graph.Initialize(), SUCCESS);
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  mock_handle = (void *) 0xFFFFFFFF;
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
   EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), SUCCESS);
   EXPECT_EQ(DataFlowGraphAutoDeployer::UpdateFlowFuncDeployInfo(data_flow_graph), SUCCESS);
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_deploy_config) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUSPEND;
-  };
   constexpr const char *cfg_file_name = "./deploy_info.json";
   std::ofstream json_file(cfg_file_name);
   std::string content = R"(
@@ -273,10 +227,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_deploy_conf
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_redundant_deploy_config) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUSPEND;
-  };
   constexpr const char *cfg_file_name = "./deploy_info.json";
   std::ofstream json_file(cfg_file_name);
   std::string content = R"(
@@ -313,39 +263,8 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_redundant_d
   EXPECT_EQ(redundant_logic_device_id, "0:0:2:0");
 }
 
-TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_auto_refresh_failed) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return 160001;
-  };
-  constexpr const char *cfg_file_name = "./deploy_info.json";
-  std::ofstream json_file(cfg_file_name);
-  std::string content = R"(
-      {
-        "deploy_info": [
-          {
-            "flow_node_name":"node0",
-            "logic_device_id":"0:0:0:0,0:0:1:0"
-          }
-        ]
-      })";
-  json_file << content << std::endl;
-  json_file.close();
-
-  DataFlowGraph data_flow_graph(BuildFlowGraphWithOneGraphPoint());
-  EXPECT_EQ(data_flow_graph.Initialize(), SUCCESS);
-
-  std::map<std::string, std::string> graph_options = {{"ge.experiment.data_flow_deploy_info_path", cfg_file_name}};
-  GetThreadLocalContext().SetGraphOption(graph_options);
-  EXPECT_EQ(DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(data_flow_graph), 160001);
-  remove(cfg_file_name);
-}
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_host_udf_call_nn) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUSPEND;
-  };
   constexpr const char *cfg_file_name = "./deploy_info.json";
   {
     std::ofstream json_file(cfg_file_name);
@@ -413,10 +332,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_host_udf_call_nn
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_server_udf_call_nn_heavy_load) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUSPEND;
-  };
   setenv("RESOURCE_CONFIG_PATH", "./stub_resource_config_path.json", 0);
   constexpr const char *cfg_file_name = "./deploy_info.json";
   {
@@ -484,10 +399,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_server_udf_call_
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_server_udf_call_nn_heavy_load_assign_host) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
   setenv("RESOURCE_CONFIG_PATH", "./stub_resource_config_path.json", 0);
   constexpr const char *cfg_file_name = "./deploy_info.json";
   {
@@ -545,10 +456,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_server_udf_call_
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_server_heavy_load_failed_no_deploy_info) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
   setenv("RESOURCE_CONFIG_PATH", "./stub_resource_config_path.json", 0);
   constexpr const char *udf_pp_name = "udf_pp";
   constexpr const char *udf_pp_config = "./host_udf_config.json";
@@ -590,10 +497,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_server_heavy_loa
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_batch_deploy_config) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
   constexpr const char *cfg_file_name = "./deploy_info.json";
   std::ofstream json_file(cfg_file_name);
   std::string content = R"(
@@ -628,10 +531,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_batch_deplo
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_both_deploy_config) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
   constexpr const char *cfg_file_name = "./deploy_info.json";
   std::ofstream json_file(cfg_file_name);
   std::string content = R"(
@@ -687,10 +586,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_both_deploy
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_repeat_deploy_config) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
   constexpr const char *cfg_file_name = "./deploy_info.json";
   std::ofstream json_file(cfg_file_name);
   std::string content = R"(
@@ -723,10 +618,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_repeat_depl
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_mis_part_flow_node_deploy_info) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
   constexpr const char *cfg_file_name = "./deploy_info.json";
   std::ofstream json_file(cfg_file_name);
   std::string content = R"(
@@ -751,10 +642,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_mis_part_flow_no
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_mis_node_deploy_info_with_affinity) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
   DEF_GRAPH(flow_graph) {
     auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
     auto data1 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
@@ -834,10 +721,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_mis_node_deploy_
 
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_affinity_node_mis_node_deploy_info) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
   DEF_GRAPH(flow_graph) {
     auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
     auto data1 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
@@ -916,10 +799,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_affinity_node_mi
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_repeat_deploy_config_batch) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
   constexpr const char *cfg_file_name = "./deploy_info.json";
   std::ofstream json_file(cfg_file_name);
   std::string content = R"(
@@ -950,10 +829,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_repeat_depl
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_deploy_config_not_suitable) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
   DEF_GRAPH(flow_graph) {
     auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
     auto data1 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
@@ -1017,10 +892,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_deploy_config_no
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_config_range_limit) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
   constexpr const char *cfg_file_name = "./deploy_info.json";
   std::ofstream json_file(cfg_file_name);
   std::string content = R"(
@@ -1044,10 +915,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_con
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_config_range_num_invalid) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
   constexpr const char *cfg_file_name = "./deploy_info.json";
   std::ofstream json_file(cfg_file_name);
   std::string content = R"(
@@ -1071,10 +938,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_con
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_config_host_format_error) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
   constexpr const char *cfg_file_name = "./deploy_info.json";
   std::ofstream json_file(cfg_file_name);
   std::string content = R"(
@@ -1098,10 +961,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_con
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_config_ascend_format_error) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
   constexpr const char *cfg_file_name = "./deploy_info.json";
   std::ofstream json_file(cfg_file_name);
   std::string content = R"(
@@ -1125,10 +984,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_con
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_config_range_over) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
   constexpr const char *cfg_file_name = "./deploy_info.json";
   std::ofstream json_file(cfg_file_name);
   std::string content = R"(
@@ -1152,10 +1007,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_con
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_config_no_range) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
   constexpr const char *cfg_file_name = "./deploy_info.json";
   std::ofstream json_file(cfg_file_name);
   std::string content = R"(
@@ -1179,10 +1030,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_con
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_config_range_invalid) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
   constexpr const char *cfg_file_name = "./deploy_info.json";
   std::ofstream json_file(cfg_file_name);
   std::string content = R"(
@@ -1206,10 +1053,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_con
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_config_too_much) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
   constexpr const char *cfg_file_name = "./deploy_info.json";
   std::ofstream json_file(cfg_file_name);
   std::string content = R"(
@@ -1233,10 +1076,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_con
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_config_format_error) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
   constexpr const char *cfg_file_name = "./deploy_info.json";
   std::ofstream json_file(cfg_file_name);
   std::string content = R"(
@@ -1260,10 +1099,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_batch_deploy_con
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployerFailed) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
   DEF_GRAPH(flow_graph) {
     auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
     auto data1 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3});
@@ -1287,10 +1122,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployerFailed) {
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_mem_limit) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
   constexpr const char *cfg_file_name = "./deploy_info.json";
   std::ofstream json_file(cfg_file_name);
   std::string content = R"(
@@ -1352,10 +1183,6 @@ TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_mem_limit) 
 }
 
 TEST_F(DataFlowGraphAutoDeployerTest, DataFlowGraphAutoDeployer_with_mem_limit_err_config) {
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-       const ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
   constexpr const char *cfg_file_name = "./deploy_info.json";
   std::ofstream json_file(cfg_file_name);
   std::string content = R"(
