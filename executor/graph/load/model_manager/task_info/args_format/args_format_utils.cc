@@ -11,6 +11,7 @@
 
 #include "graph/ge_local_context.h"
 #include "register/hidden_input_func_registry.h"
+#include "register/hidden_inputs_func_registry.h"
 #include "graph/args_format_desc.h"
 #include "exe_graph/lowering/bg_kernel_context_extend.h"
 
@@ -27,8 +28,8 @@ enum StreamType : int64_t {
   kEnd,
 };
 
-Status ArgsFormatUtils::GetHcomHiddenInput(const OpDescPtr &op_desc, const DavinciModel &davinci_model,
-                                           uint64_t &hidden_addr) {
+Status ArgsFormatUtils::GetHcomHiddenInputs(const OpDescPtr &op_desc, const DavinciModel &davinci_model,
+                                            std::vector<void *> &hidden_addrs) {
   GE_ASSERT_NOTNULL(op_desc);
   shared_ptr<std::vector<void *>> rt_resource_list = MakeShared<std::vector<void *>>();
   GE_CHECK_NOTNULL(rt_resource_list);
@@ -51,11 +52,15 @@ Status ArgsFormatUtils::GetHcomHiddenInput(const OpDescPtr &op_desc, const Davin
   GE_ASSERT_EQ(rt_resource_list->size(), resource_type_list->size());
   GELOGI("Op %s %s set attached stream %zu stream handle %p and stream type %ld successfully.", op_desc->GetNamePtr(),
          op_desc->GetTypePtr(), stream_id, stream_list[stream_id], stream_type);
+  const auto hiddens_func = HiddenInputsFuncRegistry::GetInstance().FindHiddenInputsFunc(HiddenInputsType::HCOM);
+  if (hiddens_func != nullptr) {
+    return hiddens_func(op_desc, hidden_addrs);
+  }
   auto hidden_func = HiddenInputFuncRegistry::GetInstance().FindHiddenInputFunc(HiddenInputType::HCOM);
   GE_ASSERT_NOTNULL(hidden_func, "Hidden func for type HCOM is not found.");
   void *addr = nullptr;
   GE_ASSERT_SUCCESS(hidden_func(op_desc, addr), "Call hcom hidden input failed, op:[%s].", op_desc->GetNamePtr());
-  hidden_addr = PtrToValue(addr);
+  hidden_addrs.push_back(addr);
   return SUCCESS;
 }
 

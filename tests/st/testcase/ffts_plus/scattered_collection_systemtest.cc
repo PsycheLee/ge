@@ -23,7 +23,7 @@
 #include "framework/executor/ge_executor.h"
 #include "framework/common/types.h"
 #include "graph/execute/model_executor.h"
-#include "register/hidden_input_func_registry.h"
+#include "register/hidden_inputs_func_registry.h"
 #include "aicpu/common/aicpu_task_struct.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_registry_base.h"
@@ -190,11 +190,11 @@ TEST_F(StestScatteredCollection, mixl2_graph_load_and_success) {
 }
 
 TEST_F(StestScatteredCollection, mixl2_with_args_format_graph_load_and_success) {
-  auto hcom_hidden_func = [](const ge::OpDescPtr &op_desc, void *&addr) {
-    addr = reinterpret_cast<void *>(0xf1);
+  auto hcom_hidden_func = [](const ge::OpDescPtr &op_desc, std::vector<void *> &addr) {
+    addr.push_back(reinterpret_cast<void *>(0xf1));
     return ge::GRAPH_SUCCESS;
   };
-  REG_HIDDEN_INPUT_FUNC(HiddenInputType::HCOM, hcom_hidden_func);
+  REG_HIDDEN_INPUTS_FUNC(HiddenInputsType::HCOM, hcom_hidden_func);
 
   RuntimeStub::SetInstance(std::make_shared<MyRuntimeMock>());
   DEF_GRAPH(g1) {
@@ -334,11 +334,11 @@ TEST_F(StestScatteredCollection, mixl2_with_args_format_graph_l0_exception_dump_
   gert::GlobalDumper::GetInstance()->SetEnableFlags(
       gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kLiteExceptionDump}));
 
-  auto hcom_hidden_func = [](const ge::OpDescPtr &op_desc, void *&addr) {
-    addr = reinterpret_cast<void *>(0xf1);
+  auto hcom_hidden_func = [](const ge::OpDescPtr &op_desc, std::vector<void *> &addr) {
+    addr.push_back(reinterpret_cast<void *>(0xf1));
     return ge::GRAPH_SUCCESS;
   };
-  REG_HIDDEN_INPUT_FUNC(HiddenInputType::HCOM, hcom_hidden_func);
+  REG_HIDDEN_INPUTS_FUNC(HiddenInputsType::HCOM, hcom_hidden_func);
 
   gert::GertRuntimeStub runtime_stub;
   // RuntimeStub::SetInstance(std::make_shared<MyRuntimeMock>());
@@ -476,27 +476,28 @@ TEST_F(StestScatteredCollection, mixl2_with_args_format_graph_l0_exception_dump_
 
     // check size info
     uint64_t *size_info = (uint64_t *)runtime_stub.GetRtsRuntimeStub().GetLiteEceptionArgs()[0];
-    EXPECT_EQ(*(size_info + 1), 20U);  // all size
+    EXPECT_EQ(*(size_info + 1), 21U);  // all size
     EXPECT_EQ(*(size_info + 2), 0U);   // context id
-    EXPECT_EQ(*(size_info + 3), 304U); // args table len
-    EXPECT_EQ(*(size_info + 4), 17U);  // size num
+    EXPECT_EQ(*(size_info + 3), 312U); // args table len
+    EXPECT_EQ(*(size_info + 4), 18U);  // size num
     EXPECT_EQ(*(size_info + 5), 0U);   // FFTS_ADDR
     EXPECT_EQ(*(size_info + 6), 0U);   // PLACEHOLDER
-    EXPECT_EQ(*(size_info + 7), 1024U);  // input 0
-    EXPECT_EQ(*(size_info + 8), 0x200000000000002U); // INPUT_DESC
-    EXPECT_EQ(*(size_info + 9), 1024U);  // input 1
-    EXPECT_EQ(*(size_info + 10), 1024U); // input 2
-    EXPECT_EQ(*(size_info + 11), 0x200000000000002U); // INPUT_DESC
-    EXPECT_EQ(*(size_info + 12), 4U); // input 3
-    EXPECT_EQ(*(size_info + 13), 4U); // input 4
-    EXPECT_EQ(*(size_info + 14), 4U); // input 6
-    EXPECT_EQ(*(size_info + 15), 4U); // output 0
-    EXPECT_EQ(*(size_info + 16), 0x200000000000002U); // OUTPUT_DESC
-    EXPECT_EQ(*(size_info + 17), 4U); // output1
-    EXPECT_EQ(*(size_info + 18), 4U); // output2
-    EXPECT_EQ(*(size_info + 19), 100U); // WORKSPACE
-    EXPECT_EQ(*(size_info + 20), 0x300000000000009U); // tiling ，该值和单算子有冲突，包含了空格
-    EXPECT_EQ(*(size_info + 21), 0); // HIDDEN_INPUT
+    EXPECT_EQ(*(size_info + 7), 0U);   // custom value
+    EXPECT_EQ(*(size_info + 8), 1024U);  // input 0
+    EXPECT_EQ(*(size_info + 9), 0x200000000000002U); // INPUT_DESC
+    EXPECT_EQ(*(size_info + 10), 1024U);  // input 1
+    EXPECT_EQ(*(size_info + 11), 1024U); // input 2
+    EXPECT_EQ(*(size_info + 12), 0x200000000000002U); // INPUT_DESC
+    EXPECT_EQ(*(size_info + 13), 4U); // input 3
+    EXPECT_EQ(*(size_info + 14), 4U); // input 4
+    EXPECT_EQ(*(size_info + 15), 4U); // input 6
+    EXPECT_EQ(*(size_info + 16), 4U); // output 0
+    EXPECT_EQ(*(size_info + 17), 0x200000000000002U); // OUTPUT_DESC
+    EXPECT_EQ(*(size_info + 18), 4U); // output1
+    EXPECT_EQ(*(size_info + 19), 4U); // output2
+    EXPECT_EQ(*(size_info + 20), 100U); // WORKSPACE
+    EXPECT_EQ(*(size_info + 21), 0x300000000000009U); // tiling ，该值和单算子有冲突，包含了空格
+    EXPECT_EQ(*(size_info + 22), 0); // HIDDEN_INPUT
 
     EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
@@ -509,11 +510,11 @@ TEST_F(StestScatteredCollection, mixl2_with_args_format_graph_l0_exception_dump_
 
 
 TEST_F(StestScatteredCollection, ifa_aicore_with_args_format_graph_load_and_success) {
-  auto hcom_hidden_func = [](const ge::OpDescPtr &op_desc, void *&addr) {
-    addr = reinterpret_cast<void *>(0xf1);
+  auto hcom_hidden_func = [](const ge::OpDescPtr &op_desc, std::vector<void *> &addr) {
+    addr.push_back(reinterpret_cast<void *>(0xf1));
     return ge::GRAPH_SUCCESS;
   };
-  REG_HIDDEN_INPUT_FUNC(HiddenInputType::HCOM, hcom_hidden_func);
+  REG_HIDDEN_INPUTS_FUNC(HiddenInputsType::HCOM, hcom_hidden_func);
 
   RuntimeStub::SetInstance(std::make_shared<MyRuntimeMock>());
   DEF_GRAPH(g1) {
@@ -887,11 +888,11 @@ TEST_F(StestScatteredCollection, mc2kernel_runtime_tiling_success) {
   gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("MC2_T").compile_info_creator = CompileInfoCreatorMC2;
 
   RuntimeStub::SetInstance(std::make_shared<MyRuntimeMock>());
-  auto hcom_hidden_func = [](const ge::OpDescPtr &op_desc, void *&addr) {
-    addr = reinterpret_cast<void *>(0xf1);
+  auto hcom_hidden_func = [](const ge::OpDescPtr &op_desc, std::vector<void *> &addr) {
+    addr.push_back(reinterpret_cast<void *>(0xf1));
     return ge::GRAPH_SUCCESS;
   };
-  REG_HIDDEN_INPUT_FUNC(HiddenInputType::HCOM, hcom_hidden_func);
+  REG_HIDDEN_INPUTS_FUNC(HiddenInputsType::HCOM, hcom_hidden_func);
 
   DEF_GRAPH(g1) {
           auto data_0 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 0);  // x1
@@ -957,7 +958,7 @@ TEST_F(StestScatteredCollection, mc2kernel_runtime_tiling_success) {
   aicpu_context.set_kernel_type(static_cast<int32_t>(ccKernelType::AI_CPU_KFC));
   aicpu_context.set_op_id(mc2_node->GetOpDescBarePtr()->GetId());
   aicpu_context.set_op_index(mc2_node->GetOpDescBarePtr()->GetId());
-  aicpu_context.set_args_format("{i0}{}{}{o0}{o1}{hi.hcom}{ws0}{t}");
+  aicpu_context.set_args_format("{i0}{}{}{o0}{o1}{hi.hcom0*}{ws0}{t}");
   aicpu_context.set_args_count(8);
 
   aicpu_kernel->set_so_name("libmc2_aicpu.so");
@@ -1028,11 +1029,11 @@ TEST_F(StestScatteredCollection, mc2kernel_runtime_tiling_success) {
 
 TEST_F(StestScatteredCollection, mc2kernel_graph_load_and_success) {
   RuntimeStub::SetInstance(std::make_shared<MyRuntimeMock>());
-  auto hcom_hidden_func = [](const ge::OpDescPtr &op_desc, void *&addr) {
-    addr = reinterpret_cast<void *>(0xf1);
+  auto hcom_hidden_func = [](const ge::OpDescPtr &op_desc, std::vector<void *> &addr) {
+    addr.push_back(reinterpret_cast<void *>(0xf1));
     return ge::GRAPH_SUCCESS;
   };
-  REG_HIDDEN_INPUT_FUNC(HiddenInputType::HCOM, hcom_hidden_func);
+  REG_HIDDEN_INPUTS_FUNC(HiddenInputsType::HCOM, hcom_hidden_func);
 
   DEF_GRAPH(g1) {
     auto data_0 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 0);  // x1
@@ -1102,7 +1103,7 @@ TEST_F(StestScatteredCollection, mc2kernel_graph_load_and_success) {
   aicpu_context.set_kernel_type(static_cast<int32_t>(ccKernelType::AI_CPU_KFC));
   aicpu_context.set_op_id(mc2_node->GetOpDescBarePtr()->GetId());
   aicpu_context.set_op_index(mc2_node->GetOpDescBarePtr()->GetId());
-  aicpu_context.set_args_format("{i0}{}{}{o0}{o1}{hi.hcom}{ws0}{t}");
+  aicpu_context.set_args_format("{i0}{}{}{o0}{o1}{hi.hcom0*}{ws0}{t}");
   aicpu_context.set_args_count(8);
 
   aicpu_kernel->set_so_name("libmc2_aicpu.so");

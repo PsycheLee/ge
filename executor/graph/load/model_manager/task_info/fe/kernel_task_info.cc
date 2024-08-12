@@ -881,9 +881,7 @@ void KernelTaskInfo::SaveL0DumpList(const size_t io_addr_size) {
   }
 }
 
-Status KernelTaskInfo::ParseArgsFormat(const std::string &args_format) {
-  GE_ASSERT_SUCCESS(ArgsFormatDesc::Parse(op_desc_, args_format, args_format_holder_.arg_descs),
-                    "Formatted args [%s] parsed failed.", args_format.c_str());
+Status KernelTaskInfo::ParseArgsFormat() {
   GE_ASSERT_GRAPH_SUCCESS(OpDescUtils::GetIrInputInstanceDescRange(op_desc_, args_format_holder_.ir_input_2_range));
   GE_ASSERT_GRAPH_SUCCESS(OpDescUtils::GetIrOutputDescRange(op_desc_, args_format_holder_.ir_output_2_range));
   auto &arg_descs = args_format_holder_.arg_descs;
@@ -931,6 +929,15 @@ Status KernelTaskInfo::ParseArgsFormat(const std::string &args_format) {
     }
   }
   return SUCCESS;
+}
+
+size_t KernelTaskInfo::GetArgsSizeByFormat() const {
+  const auto &arg_descs = args_format_holder_.arg_descs;
+  size_t tmp_size = 0U;
+  for (const auto &arg_desc : arg_descs) {
+    (void)ArgsFormatDesc::GetArgSize(op_desc_, arg_desc, tmp_size);
+  }
+  return tmp_size;
 }
 
 Status KernelTaskInfo::AssembleShapeInfoAddrs(const std::vector<ArgDesc> &dynamic_args_desc,
@@ -1066,9 +1073,45 @@ Status KernelTaskInfo::AssembleTilingSinkTensors(std::map<size_t, gert::AddrRefr
   return SUCCESS;
 }
 
+Status KernelTaskInfo::AppendWorkspaceAddr(int32_t ir_idx) {
+  if (ir_idx < 0) {
+    (void)io_addrs_.insert(io_addrs_.cend(), workspace_addrs_.cbegin(), workspace_addrs_.cend());
+    (void)io_addr_mem_types_.insert(io_addr_mem_types_.cend(), workspace_mem_types_.cbegin(),
+                                    workspace_mem_types_.cend());
+  } else {
+    const size_t idx = static_cast<size_t>(ir_idx);
+    GE_ASSERT(idx < workspace_addrs_.size(), "workspace idx:[%zu] is output of range, max_size:[%zu]",
+              idx, workspace_addrs_.size());
+    AppendIoAddr(workspace_addrs_[idx], workspace_mem_types_[idx]);
+  }
+  return SUCCESS;
+}
+
+Status KernelTaskInfo::AppendInputOutputAddr(size_t ir_idx, bool is_input) {
+  const std::map<size_t, std::pair<size_t, size_t>> &ir_2_range =
+      is_input ? args_format_holder_.ir_input_2_range : args_format_holder_.ir_output_2_range;
+  const auto iter = ir_2_range.find(ir_idx);
+  GE_ASSERT(iter != ir_2_range.end(), "Ir idx [%zu] is not found, input flag %u.", ir_idx, is_input);
+  const auto &range_pair = iter->second;
+  if (is_input && range_pair.second == 0UL) {
+    // optional input placeholder
+    AppendIoAddr(0UL, kAbsoluteMemType);
+    return SUCCESS;
+  }
+  size_t begin_idx = range_pair.first;
+  std::vector<uint64_t> &addrs = is_input ? input_data_addrs_ : output_data_addrs_;
+  std::vector<uint64_t> &types = is_input ? input_mem_types_ : output_mem_types_;
+  const size_t cust_offset = is_input ? 0U : input_data_addrs_.size();
+  for (size_t i = 0UL; i < range_pair.second; ++i, ++begin_idx) {
+    GE_ASSERT(begin_idx < addrs.size(), "ir_idx:[%zu], begin_index [%zu] is out of range, max_size:[%zu].",
+              ir_idx, begin_idx, addrs.size());
+    cust_to_relevant_offset_[begin_idx + cust_offset] = io_addrs_.size();
+    AppendIoAddr(addrs[begin_idx], types[begin_idx]);
+  }
+  return SUCCESS;
+}
+
 Status KernelTaskInfo::AssembleIoByArgsFormat() {
-  const std::map<size_t, std::pair<size_t, size_t>> &ir_input_2_range = args_format_holder_.ir_input_2_range;
-  const std::map<size_t, std::pair<size_t, size_t>> &ir_output_2_range = args_format_holder_.ir_output_2_range;
   const auto &arg_descs = args_format_holder_.arg_descs;
   io_addrs_.reserve(arg_descs.size());
   io_addr_mem_types_.reserve(arg_descs.size());
@@ -1076,6 +1119,7 @@ Status KernelTaskInfo::AssembleIoByArgsFormat() {
   GE_ASSERT_SUCCESS(AssembleTilingSinkTensors(idx_to_sink_tensor_map));
   std::vector<ArgDesc> dynamic_args_desc;
   std::vector<size_t> level_addr_idx;
+  std::vector<void *> context_addrs;
   for (const auto &arg_format : arg_descs) {
     switch (arg_format.addr_type) {
       case AddrType::INPUT_DESC:
@@ -1086,60 +1130,25 @@ Status KernelTaskInfo::AssembleIoByArgsFormat() {
         break;
       }
       case AddrType::INPUT: {
-        const size_t ir_idx = static_cast<size_t>(arg_format.ir_idx);
-        const auto iter = ir_input_2_range.find(ir_idx);
-        GE_ASSERT(iter != ir_input_2_range.end(), "input ir idx [%zu] is not found", ir_idx);
-        const auto &range_pair = iter->second;
-        if (range_pair.second == 0UL) {
-          // optional input placeholder
-          AppendIoAddr(0UL, kAbsoluteMemType);
-          break;
-        }
-        size_t begin_idx = range_pair.first;
-        for (size_t i = 0UL; i < range_pair.second; ++i) {
-          GE_ASSERT(begin_idx < input_data_addrs_.size(),
-                    "ir_idx:[%zu], begin_index [%zu] is out of range, max_size:[%zu].", ir_idx, begin_idx,
-                    input_data_addrs_.size());
-          cust_to_relevant_offset_[begin_idx] = io_addrs_.size();
-          AppendIoAddr(input_data_addrs_[begin_idx], input_mem_types_[begin_idx]);
-          ++begin_idx;
-        }
+        GE_ASSERT_SUCCESS(AppendInputOutputAddr(static_cast<size_t>(arg_format.ir_idx), true));
         break;
       }
       case AddrType::OUTPUT: {
-        const size_t ir_idx = static_cast<size_t>(arg_format.ir_idx);
-        const auto iter = ir_output_2_range.find(ir_idx);
-        GE_ASSERT(iter != ir_output_2_range.end(), "output ir idx [%zu] is not found", ir_idx);
-        const auto &range_pair = iter->second;
-        size_t begin_idx = range_pair.first;
-        for (size_t i = 0UL; i < range_pair.second; ++i) {
-          GE_ASSERT(begin_idx < output_data_addrs_.size(),
-                    "ir_idx:[%zu], begin_index [%zu] is out of range, max_size:[%zu].", ir_idx, begin_idx,
-                    output_data_addrs_.size());
-          cust_to_relevant_offset_[begin_idx + input_data_addrs_.size()] = io_addrs_.size();
-          AppendIoAddr(output_data_addrs_[begin_idx], output_mem_types_[begin_idx]);
-          ++begin_idx;
-        }
+        GE_ASSERT_SUCCESS(AppendInputOutputAddr(static_cast<size_t>(arg_format.ir_idx), false));
         break;
       }
       case AddrType::WORKSPACE: {
-        if (arg_format.ir_idx < 0) {
-          (void)io_addrs_.insert(io_addrs_.cend(), workspace_addrs_.cbegin(), workspace_addrs_.cend());
-          (void)io_addr_mem_types_.insert(io_addr_mem_types_.cend(), workspace_mem_types_.cbegin(),
-                                          workspace_mem_types_.cend());
-        } else {
-          const size_t ir_idx = static_cast<size_t>(arg_format.ir_idx);
-          GE_ASSERT(ir_idx < workspace_addrs_.size(), "workspace ir_idx:[%zu] is output of range, max_size:[%zu]",
-                    ir_idx, workspace_addrs_.size());
-          AppendIoAddr(workspace_addrs_[ir_idx], workspace_mem_types_[ir_idx]);
-        }
+        GE_ASSERT_SUCCESS(AppendWorkspaceAddr(arg_format.ir_idx));
         break;
       }
       case AddrType::HIDDEN_INPUT: {
-        if (static_cast<HiddenInputType>(arg_format.ir_idx) == HiddenInputType::HCOM) {
-          uint64_t context_addr{0UL};
-          GE_ASSERT_SUCCESS(ArgsFormatUtils::GetHcomHiddenInput(op_desc_, *davinci_model_, context_addr));
-          AppendIoAddr(context_addr, kAbsoluteMemType);
+        if (*reinterpret_cast<const HiddenInputType *>(arg_format.reserved) == HiddenInputType::HCOM) {
+          if (context_addrs.empty()) {
+            GE_ASSERT_SUCCESS(ArgsFormatUtils::GetHcomHiddenInputs(op_desc_, *davinci_model_, context_addrs));
+          }
+          const size_t ir_idx = static_cast<size_t>(arg_format.ir_idx);
+          GE_ASSERT_TRUE(ir_idx < context_addrs.size());
+          AppendIoAddr(reinterpret_cast<uint64_t>(context_addrs[ir_idx]), kAbsoluteMemType);
         }
         break;
       }
@@ -1169,6 +1178,10 @@ Status KernelTaskInfo::AssembleIoByArgsFormat() {
       }
       case AddrType::TILING_CONTEXT: {
         GE_ASSERT_SUCCESS(AssembleTilingContextArgs(arg_format, idx_to_sink_tensor_map));
+        break;
+      }
+      case AddrType::CUSTOM_VALUE: {
+        AppendIoAddr(*reinterpret_cast<const uint64_t *>(arg_format.reserved), kAbsoluteMemType);
         break;
       }
       default:
@@ -1520,17 +1533,22 @@ Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
   GE_CHECK_NOTNULL(davinci_model);
   domi::KernelContext context;
   bool sm_desc_empty = false;
+  size_t extra_name_size = 0U;
   if (IsAllKernel(task_type_)) {
     const domi::KernelDefWithHandle &kernel_def = task_def.kernel_with_handle();
     args_size_ = static_cast<uint32_t>(kernel_def.args().size());
     context = kernel_def.context();
     sm_desc_empty = kernel_def.sm_desc().empty();
+    kernel_type_ = static_cast<ccKernelType>(context.kernel_type());
   } else {
     const domi::KernelDef &kernel_def = task_def.kernel();
     args_size_ = static_cast<uint32_t>(kernel_def.args().size());
-    customized_args_info_.kernel_def_args_size = args_size_;
     context = kernel_def.context();
     sm_desc_empty = kernel_def.sm_desc().empty();
+    kernel_type_ = static_cast<ccKernelType>(context.kernel_type());
+    if (kernel_type_ == ccKernelType::AI_CPU_KFC) {
+      extra_name_size = kernel_def.so_name().size() + 1UL + kernel_def.kernel_name().size() + 1UL;
+    }
   }
 
   // Called before Init. Assign necessary vaiables.
@@ -1538,13 +1556,16 @@ Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
   GE_CHECK_NOTNULL(op_desc_);
 
   if (!context.args_format().empty()) {
-    GELOGI("OP [%s] has formatted args_format:[%s].", op_desc_->GetNamePtr(), context.args_format().c_str());
-    GE_ASSERT_SUCCESS(ParseArgsFormat(context.args_format()), "ParseArgsFormat failed, op:[%s].",
-                      op_desc_->GetNamePtr());
+    GE_ASSERT_SUCCESS(ArgsFormatDesc::Parse(op_desc_, context.args_format(), args_format_holder_.arg_descs),
+                      "Formatted args [%s] parsed failed.", context.args_format().c_str());
+    GE_ASSERT_SUCCESS(ParseArgsFormat(), "ParseArgsFormat failed, op:[%s].", op_desc_->GetNamePtr());
+    const size_t format_args_size = GetArgsSizeByFormat() + extra_name_size;
+    args_size_ = std::max(args_size_, static_cast<uint32_t>(format_args_size));
+    GELOGI("OP [%s] has formatted args_format:[%s], args size by format is [%lu], final size is [%u]",
+           op_desc_->GetNamePtr(), context.args_format().c_str(), format_args_size, args_size_);
   }
 
-  const size_t extra_args_size =
-      GetExtraArgsSize(*davinci_model, op_desc_, static_cast<ccKernelType>(context.kernel_type()));
+  const size_t extra_args_size = GetExtraArgsSize(*davinci_model, op_desc_, kernel_type_);
   GELOGD("Op:[%s] args size from_task:[%u], extra_size:[%zu]", op_desc_->GetNamePtr(), args_size_, extra_args_size);
   GE_ASSERT_TRUE(!AddOverflow(args_size_, static_cast<uint32_t>(extra_args_size), args_size_));
 
@@ -1562,11 +1583,9 @@ Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
     task_run_param.parsed_workspace_addrs.push_back({workspace_addrs_[i], workspace_mem_types_[i], true, {0}});
   }
 
-  kernel_type_ = static_cast<ccKernelType>(context.kernel_type());
   if (IsAICoreKernel(kernel_type_)) {
     l2_buffer_on_ = sm_desc_empty ? l2_buffer_on_ : true;
-  }
-  if ((kernel_type_ == ccKernelType::AI_CPU) || (kernel_type_ == ccKernelType::CUST_AI_CPU)) {
+  } else if ((kernel_type_ == ccKernelType::AI_CPU) || (kernel_type_ == ccKernelType::CUST_AI_CPU)) {
     std::unique_ptr<hybrid::AicpuExtInfoHandler> ex_handle = nullptr;
     const auto &kernel_def = task_def.kernel();
     const auto &ext_info = kernel_def.kernel_ext_info();
@@ -1574,8 +1593,8 @@ Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
     if ((ex_handle != nullptr) && (ex_handle->GetDeployTypeFlag() == static_cast<int32_t>(RT_KERNEL_HOST_ONLY))) {
       args_placement_ = ArgsPlacement::kArgsPlacementHostSvm;
     }
-  }
-  if (kernel_type_ == ccKernelType::CUSTOMIZED) {
+  } else if (kernel_type_ == ccKernelType::CUSTOMIZED) {
+    customized_args_info_.kernel_def_args_size = args_size_;
     GE_ASSERT_SUCCESS(UpdateArgsSizeWithCustomized(op_desc_));
   }
   task_run_param.args_descs.push_back({static_cast<int64_t>(MemSizeAlign(static_cast<size_t>(args_size_),

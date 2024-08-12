@@ -552,10 +552,11 @@ Status FftsPlusProtoTransfer::ConstructArgsFromFormat(const domi::FftsPlusMixAic
 
   std::vector<size_t> level0_addr_idx;
   std::vector<size_t> level1_addr_cnt;
+  std::vector<void *> context_addrs;
   for (const auto &arg_desc : format_holder.arg_descs) {
+    const size_t ir_idx = static_cast<size_t>(arg_desc.ir_idx);
     switch (arg_desc.addr_type) {
       case AddrType::INPUT_DESC: {
-        const size_t ir_idx = static_cast<size_t>(arg_desc.ir_idx);
         auto iter = ir_input_2_range.find(ir_idx);
         GE_ASSERT(iter != ir_input_2_range.end());
         level0_addr_idx.push_back(ffts_plus_args_helper_->GetIoAddrSize());
@@ -577,7 +578,6 @@ Status FftsPlusProtoTransfer::ConstructArgsFromFormat(const domi::FftsPlusMixAic
         break;
       }
       case AddrType::OUTPUT_DESC: {
-        const size_t ir_idx = static_cast<size_t>(arg_desc.ir_idx);
         auto iter = ir_output_2_range.find(ir_idx);
         GE_ASSERT(iter != ir_output_2_range.end());
         level0_addr_idx.push_back(ffts_plus_args_helper_->GetIoAddrSize());
@@ -613,17 +613,19 @@ Status FftsPlusProtoTransfer::ConstructArgsFromFormat(const domi::FftsPlusMixAic
         break;
       }
       case AddrType::HIDDEN_INPUT: {
-        if (static_cast<HiddenInputType>(arg_desc.ir_idx) == HiddenInputType::HCOM) {
-          uint64_t context_addr{0UL};
-          GE_ASSERT_SUCCESS(ArgsFormatUtils::GetHcomHiddenInput(op_desc_, *davinci_model_, context_addr));
-          ffts_plus_args_helper_->AppendAbsoluteAddrs(context_addr, "hidden input");
+        if (*reinterpret_cast<const HiddenInputType *>(arg_desc.reserved) == HiddenInputType::HCOM) {
+          if (context_addrs.empty()) {
+            GE_ASSERT_SUCCESS(ArgsFormatUtils::GetHcomHiddenInputs(op_desc_, *davinci_model_, context_addrs));
+          }
+          GE_ASSERT_TRUE(ir_idx < context_addrs.size());
+          ffts_plus_args_helper_->AppendAbsoluteAddrs(
+              reinterpret_cast<uint64_t>(context_addrs[ir_idx]), "hidden input");
           l0_dump_list_.push_back(std::numeric_limits<uint64_t>::max());
         }
         ++addr_idx;
         break;
       }
       case AddrType::INPUT: {
-        const size_t ir_idx = static_cast<size_t>(arg_desc.ir_idx);
         auto iter = ir_input_2_range.find(ir_idx);
         GE_ASSERT(iter != ir_input_2_range.end());
         const auto &range_pair = iter->second;
@@ -649,7 +651,6 @@ Status FftsPlusProtoTransfer::ConstructArgsFromFormat(const domi::FftsPlusMixAic
         break;
       }
       case AddrType::OUTPUT: {
-        const size_t ir_idx = static_cast<size_t>(arg_desc.ir_idx);
         auto iter = ir_output_2_range.find(ir_idx);
         GE_ASSERT(iter != ir_output_2_range.end());
         const auto &range_pair = iter->second;
@@ -684,6 +685,13 @@ Status FftsPlusProtoTransfer::ConstructArgsFromFormat(const domi::FftsPlusMixAic
         tiling_data_size &= kBitFlag8;
         tiling_data_size |= kLevel2BitFlagTilingData;
         l0_dump_list_.push_back(tiling_data_size);
+        ++addr_idx;
+        break;
+      }
+      case AddrType::CUSTOM_VALUE: {
+        ffts_plus_args_helper_->AppendAbsoluteAddrs(
+            *reinterpret_cast<const uint64_t *>(arg_desc.reserved), "custom_value");
+        l0_dump_list_.push_back(std::numeric_limits<uint64_t>::max());
         ++addr_idx;
         break;
       }

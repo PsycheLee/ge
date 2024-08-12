@@ -277,7 +277,7 @@ Status GraphOptimize::OptimizeGraphBeforeBuild(const ComputeGraphPtr &compute_gr
   }
 
   EnginePlacer engine_place(compute_graph);
-  Status ret = engine_place.Run();
+  Status ret = engine_place.RunAllSubgraphs();
   if (ret != SUCCESS) {
     REPORT_CALL_ERROR("E19999", "Assign atomic engine for graph %s failed", compute_graph->GetName().c_str());
     GELOGE(ret, "[Assign][Engine] Assign atomic engine for graph %s failed", compute_graph->GetName().c_str());

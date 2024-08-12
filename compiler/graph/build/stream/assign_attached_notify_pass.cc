@@ -168,7 +168,7 @@ Status AssignAttachedNotifyPass::SetAttachedNotifyV2(const OpDescPtr &op_desc, c
       continue;
     }
     GE_ASSERT_TRUE(AttrUtils::SetInt(attr, ATTR_NAME_ATTACHED_RESOURCE_ID, notify_id));
-    GE_ASSERT_TRUE(AttrUtils::SetInt(attr, ATTR_NAME_ATTACHED_RESOURCE_IS_VALID, true));
+    GE_ASSERT_TRUE(AttrUtils::SetBool(attr, ATTR_NAME_ATTACHED_RESOURCE_IS_VALID, true));
     GELOGI("Assign attached notify [%ld] for node {%s %s} with main stream [%ld] and reuse_key [%s] successfully",
            notify_id, op_desc->GetNamePtr(), op_desc->GetTypePtr(), op_desc->GetStreamId(), reuse_key.c_str());
   }
