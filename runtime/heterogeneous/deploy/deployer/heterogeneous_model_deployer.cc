@@ -51,7 +51,7 @@ Status HeterogeneousModelDeployer::DoDeployModelWithFlow(DeployContext &deploy_c
   GE_TIMESTAMP_START(ResolveFlowRoutePlans);
   GE_CHK_BOOL_RET_STATUS(FlowRoutePlanner::ResolveFlowRoutePlans(deploy_state) == SUCCESS,
                          FAILED, "Failed to build FlowRoutePlan");
-  GE_TIMESTAMP_EVENT_END(ResolveFlowRoutePlans, "deploying in ResolveFlowRoutePlans statge");
+  GE_TIMESTAMP_EVENT_END(ResolveFlowRoutePlans, "deploying in ResolveFlowRoutePlans stage");
 
   // 3. fork executor process and deploy hcom rank table
   GE_TIMESTAMP_START(DeployDevMaintenanceCfg);

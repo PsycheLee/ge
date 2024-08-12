@@ -82,7 +82,7 @@ Status ProxyDynamicModelExecutor::SetNpuModelLoaderOutputInfo() {
       } else {
         filtered_tensor_sizes.emplace_back(output_tensor_sizes_[i]);
         filtered_output_dynamic_flags.emplace_back(static_cast<uint32_t>(is_output_dynamic_[i]));
-        GELOGD("Set output[%zu] tesor size[%d] and dynamic flag[%u].",
+        GELOGD("Set output[%zu] tensor size[%d] and dynamic flag[%u].",
                i, output_tensor_sizes_[i], static_cast<uint32_t>(is_output_dynamic_[i]));
       }
       filtered_output_queue_ids.emplace_back(output_queue_attrs_[i].queue_id);
