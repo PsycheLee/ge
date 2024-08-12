@@ -287,7 +287,6 @@ Status EngineDaemon::FinalizeMaintenance() {
 }
 
 Status EngineDaemon::HandleEvent(deployer::ExecutorRequest &request, deployer::ExecutorResponse &response) {
-  GELOGD("On event: %s", request.DebugString().c_str());
   event_handler_.HandleEvent(request, response);
   if (response.error_code() == SUCCESS) {
     GELOGD("[Handle][Event] succeeded");

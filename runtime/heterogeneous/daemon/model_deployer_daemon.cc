@@ -237,7 +237,7 @@ Status ModelDeployerDaemon::WaitDeployRequest() {
 }
 
 void ModelDeployerDaemon::ProcessDeployRequest(const deployer::DeployerRequest &request) {
-  GELOGD("On event: %s", request.DebugString().c_str());
+  GELOGD("On event: %s", deployer::DeployerRequestType_Name(request.type()).c_str());
   deployer::DeployerResponse response;
   response.set_message_id(request.message_id());
   (void)DeployerServiceImpl::GetInstance().Process(context_, request, response);
