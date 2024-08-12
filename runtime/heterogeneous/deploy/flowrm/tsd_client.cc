@@ -13,7 +13,6 @@
 #include "runtime/dev.h"
 #include "mmpa/mmpa_api.h"
 #include "toolchain/plog.h"
-#include "toolchain/prof_common.h"
 #include "common/debug/log.h"
 #include "pne/pne_model.h"
 #include "common/data_flow/event/proxy_event_manager.h"
@@ -128,10 +127,6 @@ Status TsdClient::SetDevice(int32_t device_id) {
   GELOGI("Set device begin, device_id = %d.", device_id);
   if (!DeployLocation::IsNpu()) {
     GE_CHK_RT_RET(LoadPackages(device_id));
-    // 1971 helper host config set
-    MsprofConfigParam param = {};
-    param.deviceId = static_cast<uint32_t>(device_id);
-    (void) MsprofSetConfig(0, reinterpret_cast<const char *>(&param), sizeof(param));
   }
   GE_CHK_RT_RET(rtSetDevice(device_id));
   std::unique_lock<std::mutex> map_guard(map_mutex_);

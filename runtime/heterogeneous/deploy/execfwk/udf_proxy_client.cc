@@ -15,6 +15,7 @@
 #include "pne/pne_model.h"
 #include "common/mem_grp/memory_group_manager.h"
 #include "toolchain/prof_api.h"
+#include "toolchain/prof_common.h"
 #include "common/ge_call_wrapper.h"
 #include "graph/utils/file_utils.h"
 
@@ -29,6 +30,12 @@ UdfProxyClient::UdfProxyClient(int32_t device_id) : UdfExecutorClient(device_id)
 }
 
 Status UdfProxyClient::Initialize() {
+  // 1971 helper host config set
+  MsprofConfigParam param = {};
+  param.deviceId = static_cast<uint32_t>(GetDeviceId());
+  param.type = MsprofConfigParamType::HELPER_HOST_SERVER;
+  param.value = 1;
+  (void) MsprofSetConfig(0, reinterpret_cast<const char *>(&param), sizeof(param));
   return SUCCESS;
 }
 
