@@ -3,5 +3,6 @@
 #include "base/model_info.h"
 namespace att {
 ModelInfo CreateModelInfo();
+ModelInfo GetMatmulL2TileInfo();
 }
 #endif

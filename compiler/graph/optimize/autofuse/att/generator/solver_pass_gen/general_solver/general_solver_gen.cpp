@@ -470,12 +470,12 @@ namespace att
 
     std::string GeneralSolverGen::GenSolverInvoke()
     {
-        return "    GenGeneralSolver(tiling_data);\n";
+        return "    Gen" + tiling_case_id_ + "GeneralSolver(tiling_data);\n";
     }
 
     std::string GeneralSolverGen::GenSolverInvokeFunc()
     {
-        invokeCodes_ += "bool GenGeneralSolver(TilingData& tiling_data)\n";
+        invokeCodes_ += "bool Gen" + tiling_case_id_ + "GeneralSolver(TilingData& tiling_data)\n";
         invokeCodes_ += "{\n";
 
         CreateConfig();

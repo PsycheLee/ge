@@ -32,6 +32,8 @@ class TestAtt : public ::testing::Test {
 TEST_F(TestAtt, test_generator)
 {
   TilingModelInfo modelInfos;
+  auto model_info = GetMatmulL2TileInfo();
+  modelInfos.emplace_back(model_info);
   modelInfos.emplace_back(model_info_);
   TilingCodeGenConfig config;
   config.path = "./";

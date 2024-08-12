@@ -52,6 +52,13 @@ namespace att
     std::vector<Expr> l0A_args = args_manager.GetSearchableVars(HardwareDef::L0A);
     std::vector<Expr> l0B_args = args_manager.GetSearchableVars(HardwareDef::L0B);
     std::vector<Expr> l0C_args = args_manager.GetSearchableVars(HardwareDef::L0C);
+    for (auto arg : l0C_args)
+    {
+      if (!CheckArgExist(arg, l0_args))
+      {
+        l0_args.emplace_back(arg);
+      }
+    }
     for (auto arg : l0A_args)
     {
       if (!CheckArgExist(arg, l0_args))
@@ -60,13 +67,6 @@ namespace att
       }
     }
     for (auto arg : l0B_args)
-    {
-      if (!CheckArgExist(arg, l0_args))
-      {
-        l0_args.emplace_back(arg);
-      }
-    }
-    for (auto arg : l0C_args)
     {
       if (!CheckArgExist(arg, l0_args))
       {

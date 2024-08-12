@@ -135,13 +135,13 @@ namespace att
 
   std::string L2TileSolverGen::GenSolverInvoke()
   {
-    return "    GenL2Solver(tiling_data);\n";
+    return "    Gen" + tiling_case_id_ + "L2Solver(tiling_data);\n";
   }
 
   std::string L2TileSolverGen::GenSolverInvokeFunc()
   {
     std::stringstream ss;
-    ss << "bool GenL2Solver(TilingData& tiling_data)\n";
+    ss << "bool Gen" << tiling_case_id_ << "L2Solver(TilingData& tiling_data)\n";
     ss << "{\n";
     ss << "  L2TileInput l2_input;\n";
     ss << "  l2_input.l2_vars = new(std::nothrow) L2Var[" << std::to_string(l2_args_.size()) << "];\n";

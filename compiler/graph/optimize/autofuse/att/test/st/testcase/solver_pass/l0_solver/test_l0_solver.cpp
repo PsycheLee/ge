@@ -30,6 +30,42 @@ class MockStL0TileSolver : public L0TileSolver {
     uint32_t L0C_;
 };
 
+class case1L0TileSolver : public L0TileSolver {
+  public:
+    explicit case1L0TileSolver(L0TileInput &input) : L0TileSolver(input) {};
+    void SetL1(uint32_t &value) { L1_ = value; }
+    void SetL2(uint32_t &value) { L2_ = value; }
+    void SetL0A(uint32_t &value) { L0A_ = value; }
+    void SetL0B(uint32_t &value) { L0B_ = value; }
+    void SetL0C(uint32_t &value) { L0C_ = value; }
+    bool CheckBufferUseValid() override;
+  private:
+    uint32_t L1_;
+    uint32_t L2_;
+    uint32_t L0A_;
+    uint32_t L0B_;
+    uint32_t L0C_;
+};
+bool case1L0TileSolver::CheckBufferUseValid() {
+  uint32_t basek_size = input_.l0_vars[0].value;
+  uint32_t basem_size = input_.l0_vars[1].value;
+  uint32_t basen_size = input_.l0_vars[2].value;
+  
+  uint32_t L0A =  (4 * basek_size * basem_size);
+  if (L0A > L0A_) {
+    return false;
+   };
+  uint32_t L0B =  (4 * basek_size * basen_size);
+  if (L0B > L0B_) {
+    return false;
+   };
+  uint32_t L0C =  (4 * basem_size * basen_size);
+  if (L0C > L0C_) {
+    return false;
+   };
+  return true;
+}
+
 class TestL0SolverSt : public ::testing::Test {
  public:
   static void TearDownTestCase()
@@ -216,3 +252,85 @@ TEST_F(TestL0SolverSt, TEST_CASE_04)
   EXPECT_EQ(output[1], 16);
   EXPECT_EQ(output[2], 16);
 }
+
+TEST_F(TestL0SolverSt, TEST_CASE_05)
+{
+  L0TileInput l0_input;
+  l0_input.l0_vars = new(std::nothrow) L0Var[3];
+  l0_input.size = 3;
+  l0_input.core_num = 20;
+  L0Var basek_size;
+  basek_size.max_value = 1024;
+  basek_size.bind_multicore = false;
+  basek_size.align = 16;
+  basek_size.prompt_align = 16;
+  l0_input.l0_vars[0] = basek_size;
+  L0Var basem_size;
+  basem_size.max_value = 1024;
+  basem_size.bind_multicore = false;
+  basem_size.align = 16;
+  basem_size.prompt_align = 16;
+  l0_input.l0_vars[1] = basem_size;
+  L0Var basen_size;
+  basen_size.max_value = 2048;
+  basen_size.bind_multicore = false;
+  basen_size.align = 16;
+  basen_size.prompt_align = 16;
+  l0_input.l0_vars[2] = basen_size;
+  case1L0TileSolver solver(l0_input);
+  uint32_t L0A = 64 * 1024;
+  uint32_t L0B = 64 * 1024;
+  uint32_t L0C = 128 * 1024;
+  solver.SetL0A(L0A);
+  solver.SetL0B(L0B);
+  solver.SetL0C(L0C);
+  EXPECT_EQ(solver.Run(), true);
+  uint32_t *output = solver.GetOutput();
+  EXPECT_NE(output, nullptr);
+  EXPECT_EQ(output[0], 128);
+  EXPECT_EQ(output[1], 128);
+  EXPECT_EQ(output[2], 128);
+}
+
+TEST_F(TestL0SolverSt, TEST_CASE_06)
+{
+  L0Var M;
+  L0Var N;
+  L0Var K;
+
+  M.max_value = 1024;
+  M.bind_multicore = 0;
+  M.align = 16;
+  M.prompt_align = 16;
+
+  N.max_value = 2048;
+  N.bind_multicore = 0;
+  N.align = 16;
+  N.prompt_align = 16;
+
+  K.max_value = 1024;
+  K.bind_multicore = 0;
+  K.align = 16;
+  K.prompt_align = 16;
+
+  L0TileInput input;
+  input.l0_vars = new L0Var[3];
+  input.l0_vars[0] = K;
+  input.l0_vars[1] = M;
+  input.l0_vars[2] = N;
+  input.size = 3;
+  input.core_num = 20;
+  uint32_t *best_value = new uint32_t[input.size];
+  solver = MockStL0TileSolver(input);
+  solver.SetL0A(64 * 1024);
+  solver.SetL0B(64 * 1024);
+  solver.SetL0C(128 * 1024);
+  EXPECT_EQ(solver.Run(), true);
+  uint32_t *output = solver.GetOutput();
+  EXPECT_NE(output, nullptr);
+  EXPECT_EQ(output[0], 256);
+  EXPECT_EQ(output[1], 128);
+  EXPECT_EQ(output[2], 64);
+}
+
+

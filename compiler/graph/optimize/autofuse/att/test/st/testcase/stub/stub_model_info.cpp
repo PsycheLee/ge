@@ -161,4 +161,201 @@ ModelInfo CreateModelInfo()
 
   return model_info;
 }
+
+ModelInfo GetMatmulL2TileInfo() {
+  ModelInfo model_info;
+  Expr expr_corenum = Var("CORENUM");
+  SymVarInfoPtr sym_corenum = std::make_shared<SymVarInfo>(expr_corenum);
+  AttAxisPtr core = std::make_shared<AttAxis>();
+  core->name = "corenum";
+  core->axis_pos = AxisPosition::ORIGIN;
+  core->bind_multicore = false;
+  core->is_last = false;
+  core->is_node_innerest_dim = false;
+  core->size = sym_corenum;
+  model_info.arg_list.emplace_back(core);
+  // set m
+  Expr expr_m = Var("m_size");
+  Expr expr_tilem = Var("tilem_size");
+  Expr expr_basem = Var("basem_size");
+  SymVarInfoPtr sym_m = std::make_shared<SymVarInfo>(expr_m);
+  SymVarInfoPtr sym_tilem = std::make_shared<SymVarInfo>(expr_tilem);
+  sym_tilem->align = 16;
+  sym_tilem->related_scope = {HardwareDef::L2};
+  SymVarInfoPtr sym_basem = std::make_shared<SymVarInfo>(expr_basem);
+  sym_basem->align = 16;
+  sym_basem->related_scope = {HardwareDef::L0A, HardwareDef::L0C, HardwareDef::L1};
+  AttAxisPtr m = std::make_shared<AttAxis>();
+  AttAxisPtr tilem = std::make_shared<AttAxis>();
+  AttAxisPtr basem = std::make_shared<AttAxis>();
+  m->name = "m";
+  m->axis_pos = AxisPosition::ORIGIN;
+  m->bind_multicore = false;
+  m->is_last = false;
+  m->is_node_innerest_dim = false;
+  m->size = sym_m;
+  
+  tilem->name = "tilem";
+  tilem->axis_pos = AxisPosition::INNER;
+  tilem->bind_multicore = false;
+  tilem->is_last = false;
+  tilem->is_node_innerest_dim = true;
+  tilem->size = sym_tilem;
+  tilem->orig_axis.push_back(m);
+  tilem->parent_axis = m;
+
+  basem->name = "basem";
+  basem->axis_pos = AxisPosition::INNER;
+  basem->bind_multicore = false;
+  basem->is_last = true;
+  basem->is_node_innerest_dim = true;
+  basem->size = sym_basem;
+  basem->orig_axis.push_back(m);
+  basem->parent_axis = tilem;
+  model_info.arg_list.emplace_back(m);
+  model_info.arg_list.emplace_back(tilem);
+  model_info.arg_list.emplace_back(basem);
+  
+  // set n
+  Expr expr_n = Var("n_size");
+  Expr expr_tilen = Var("tilen_size");
+  Expr expr_basen = Var("basen_size");
+  SymVarInfoPtr sym_n = std::make_shared<SymVarInfo>(expr_n);
+  SymVarInfoPtr sym_tilen = std::make_shared<SymVarInfo>(expr_tilen);
+  sym_tilen->align = 16;
+  sym_tilen->related_scope = {HardwareDef::L2};
+  SymVarInfoPtr sym_basen = std::make_shared<SymVarInfo>(expr_basen);
+  sym_basen->align = 16;
+  sym_basen->related_scope = {HardwareDef::L0B, HardwareDef::L0C, HardwareDef::L1};
+  AttAxisPtr n = std::make_shared<AttAxis>();
+  AttAxisPtr tilen = std::make_shared<AttAxis>();
+  AttAxisPtr basen = std::make_shared<AttAxis>();
+  n->name = "n";
+  n->axis_pos = AxisPosition::ORIGIN;
+  n->bind_multicore = false;
+  n->is_last = false;
+  n->is_node_innerest_dim = false;
+  n->size = sym_n;
+  
+  tilen->name = "tilen";
+  tilen->axis_pos = AxisPosition::INNER;
+  tilen->bind_multicore = false;
+  tilen->is_last = false;
+  tilen->is_node_innerest_dim = true;
+  tilen->size = sym_tilen;
+  tilen->orig_axis.push_back(n);
+  tilen->parent_axis = n;
+
+  basen->name = "basen";
+  basen->axis_pos = AxisPosition::INNER;
+  basen->bind_multicore = false;
+  basen->is_last = true;
+  basen->is_node_innerest_dim = true;
+  basen->size = sym_basen;
+  basen->orig_axis.push_back(n);
+  basen->parent_axis = tilen;
+
+
+  model_info.arg_list.emplace_back(n);
+  model_info.arg_list.emplace_back(tilen);
+  model_info.arg_list.emplace_back(basen);
+
+  // setk
+  Expr expr_k = Var("k_size");
+  Expr expr_stepka = Var("stepka_size");
+  Expr expr_stepkb = Var("stepkb_size");
+  Expr expr_basek = Var("basek_size");
+  SymVarInfoPtr sym_k = std::make_shared<SymVarInfo>(expr_k);
+  SymVarInfoPtr sym_stepka = std::make_shared<SymVarInfo>(expr_stepka);
+  sym_stepka->align = 16;
+  sym_stepka->related_scope = {HardwareDef::L1};
+  SymVarInfoPtr sym_stepkb = std::make_shared<SymVarInfo>(expr_stepkb);
+  sym_stepkb->align = 16;
+  sym_stepkb->related_scope = {HardwareDef::L1};
+  SymVarInfoPtr sym_basek = std::make_shared<SymVarInfo>(expr_basek);
+  sym_basek->align = 16;
+  sym_basek->related_scope = {HardwareDef::L0A, HardwareDef::L0B};
+  AttAxisPtr k = std::make_shared<AttAxis>();
+  k->name = "k";
+  k->axis_pos = AxisPosition::ORIGIN;
+  k->bind_multicore = false;
+  k->is_last = false;
+  k->is_node_innerest_dim = false;
+  k->size = sym_k;
+
+  AttAxisPtr stepka = std::make_shared<AttAxis>();
+  stepka->name = "stepka";
+  stepka->axis_pos = AxisPosition::INNER;
+  stepka->bind_multicore = false;
+  stepka->is_last = false;
+  stepka->is_node_innerest_dim = true;
+  stepka->size = sym_stepka;
+  stepka->orig_axis.push_back(k);
+  stepka->parent_axis = k;
+
+  AttAxisPtr stepkb = std::make_shared<AttAxis>();
+  stepkb->name = "stepkb";
+  stepkb->axis_pos = AxisPosition::INNER;
+  stepkb->bind_multicore = false;
+  stepkb->is_last = false;
+  stepkb->is_node_innerest_dim = true;
+  stepkb->size = sym_stepkb;
+  stepkb->orig_axis.push_back(k);
+  stepkb->parent_axis = stepka;
+
+  AttAxisPtr basek = std::make_shared<AttAxis>();
+  basek->name = "basek";
+  basek->axis_pos = AxisPosition::INNER;
+  basek->bind_multicore = false;
+  basek->is_last = true;
+  basek->is_node_innerest_dim = true;
+  basek->size = sym_basek;
+  basek->orig_axis.push_back(k);
+  basek->parent_axis = stepkb;
+
+
+  model_info.arg_list.emplace_back(k);
+  model_info.arg_list.emplace_back(stepka);
+  model_info.arg_list.emplace_back(stepkb);
+  model_info.arg_list.emplace_back(basek);
+
+
+  Expr l0a_occupy =  Mul(Mul(Mul(expr_basem, expr_basek), IntImm(2)), IntImm(2));
+  Expr l0b_occupy =  Mul(Mul(Mul(expr_basek, expr_basen), IntImm(2)), IntImm(2));
+  Expr l0c_occupy =  Mul(Mul(expr_basem, expr_basen), IntImm(4));
+  Expr l1_occupy =  Add(Mul(Mul(expr_stepka, expr_basem), IntImm(4)), Mul(Mul(expr_stepkb, expr_basen), IntImm(4)));
+  Expr l2_occupy =  Add(Mul(Mul(expr_tilen, expr_tilem), IntImm(2)), Mul(Mul(Add(expr_tilen, expr_tilem), expr_k), IntImm(2)));
+  std::map<HardwareDef, Expr> hardware_cons;
+  model_info.hardware_cons[HardwareDef::L0A] = l0a_occupy;
+  model_info.hardware_cons[HardwareDef::L0B] = l0b_occupy;
+  model_info.hardware_cons[HardwareDef::L0C] = l0c_occupy;
+  model_info.hardware_cons[HardwareDef::L1] = l1_occupy;
+  model_info.hardware_cons[HardwareDef::L2] = l2_occupy;
+  
+  Expr tile_cnt = Mul(Div(expr_n, expr_tilen), Div(expr_m, expr_tilem));
+  Expr base_cnt = Max(IntImm(1), Div(Div(Mul(expr_tilem, expr_tilen), Mul(expr_basem, expr_basen)), Var("CORENUM")));
+  Expr al1_cnt = Div(expr_k, expr_stepka);
+  Expr bl1_cnt = Div(expr_stepka, expr_stepkb);
+  Expr l0_cnt = Div(expr_stepkb, expr_basek);
+  Expr l1_cnt = Mul(al1_cnt, bl1_cnt);
+  Expr base_fixpipe_cost = Div(Mul(Mul(expr_basem, expr_basen), IntImm(4)), IntImm(32));
+  Expr al1_mte2 = Add(Mul(Mul(Mul(expr_basem, expr_stepka), IntImm(2)), Div(IntImm(32), Max(IntImm(1), Div(IntImm(256), expr_stepka)))), IntImm(210));
+  Expr bl1_mte2 = Add(Mul(Mul(Mul(expr_basen, expr_stepkb), IntImm(2)), Div(IntImm(32), Max(IntImm(1), Div(IntImm(256), expr_basen)))), IntImm(210));
+  Expr mac = Mul(Mul(Mul(tile_cnt, base_cnt), Mul(l1_cnt, l0_cnt)), Div(Mul(Mul(expr_basem, expr_basen),expr_k), Mul(IntImm(16), IntImm(256))));
+  Expr mte2 = Mul(Mul(Mul(tile_cnt, base_cnt), al1_cnt), Add(al1_mte2, Mul(bl1_cnt, bl1_mte2)));
+  Expr fixpipe = Mul(Mul(tile_cnt, base_cnt), base_fixpipe_cost);
+  model_info.objects[PipeType::AIC_MAC] = mac;
+  model_info.objects[PipeType::AIC_MTE2] = mte2;
+  model_info.objects[PipeType::AIC_FIXPIPE] = fixpipe;
+  model_info.tiling_case_id = 1;
+  model_info.eq_exprs[g_father_to_child_no_tail].push_back(Div(expr_stepka, expr_stepkb));
+  model_info.eq_exprs[g_father_to_child_no_tail].push_back(Div(expr_tilen, expr_basen));
+  model_info.eq_exprs[g_father_to_child_no_tail].push_back(Div(expr_tilem, expr_basem));
+  model_info.eq_exprs[g_father_to_child_no_tail].push_back(Div(expr_stepkb, expr_basek));
+  model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilem, expr_m));
+  model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilen, expr_n));
+  model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_stepka, expr_k));
+
+  return model_info;
+}
 }  // namespace att

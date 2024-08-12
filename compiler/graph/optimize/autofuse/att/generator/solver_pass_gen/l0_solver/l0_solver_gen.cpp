@@ -113,13 +113,13 @@ namespace att
 
   std::string L0TileSolverGen::GenSolverInvoke()
   {
-    return "    GenL0Solver(tiling_data);\n";
+    return "    Gen" + tiling_case_id_ + "L0Solver(tiling_data);\n";
   }
 
   std::string L0TileSolverGen::GenSolverInvokeFunc()
   {
     std::stringstream ss;
-    ss << "bool GenL0Solver(TilingData& tiling_data)\n" << "{\n" << "  L0TileInput l0_input;\n" << "  l0_input.l0_vars = new(std::nothrow) L0Var[" << std::to_string(l0_args_.size()) << "];\n" << "  l0_input.size = " << std::to_string(l0_args_.size()) << ";\n" << "  l0_input.core_num = tiling_data.get_CORENUM();\n";
+    ss << "bool Gen" << tiling_case_id_ << "L0Solver(TilingData& tiling_data)\n" << "{\n" << "  L0TileInput l0_input;\n" << "  l0_input.l0_vars = new(std::nothrow) L0Var[" << std::to_string(l0_args_.size()) << "];\n" << "  l0_input.size = " << std::to_string(l0_args_.size()) << ";\n" << "  l0_input.core_num = tiling_data.get_CORENUM();\n";
     for (uint32_t i = 0; i < l0_args_.size(); i++)
     {
       auto l0_arg = l0_args_[i];

@@ -147,7 +147,7 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl)
     expect_codes += "    }\n";
     expect_codes += "}\n\n";
 
-    expect_codes += "bool GenGeneralSolver(TilingData& tiling_data)\n";
+    expect_codes += "bool GenCase0GeneralSolver(TilingData& tiling_data)\n";
     expect_codes += "{\n";
 
     expect_codes += "    uint32_t top_num = 5;\n";
@@ -197,7 +197,7 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_invoke)
     std::string codes = solver_ -> GenSolverInvokeFunc();
     std::string expect_codes = "";
 
-    expect_codes += "bool GenGeneralSolver(TilingData& tiling_data)\n";
+    expect_codes += "bool GenCase0GeneralSolver(TilingData& tiling_data)\n";
     expect_codes += "{\n";
 
     expect_codes += "    uint32_t top_num = 5;\n";
