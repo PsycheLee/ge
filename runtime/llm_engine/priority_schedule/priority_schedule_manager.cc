@@ -148,7 +148,7 @@ ge::Status PriorityScheduleManager::Initialize(const std::map<ge::AscendString, 
   GE_ASSERT_SUCCESS(InitGraphs(options));
 
   InitThread();
-  GEEVENT("[PriorityScheduleManager][Initialize] success to initialize.");
+  GELOGI("[PriorityScheduleManager][Initialize] success to initialize.");
   return ge::SUCCESS;
 }
 
@@ -467,7 +467,7 @@ ge::Status PriorityScheduleManager::DoExecutePrompt(const RunArgs &run_args, con
     run_args.callback(ge::SUCCESS, output->second);
   }
   const auto end = std::chrono::steady_clock::now();
-  GEEVENT(
+  GELOGI(
       "[LlmPerf]success to run prompt index:%zu [req_id,batch_index]:[%lu,%ld], cost time:%zu [%zu:%zu:%zu] us, "
       "BlockTable[%s]",
       prompt_index, req_id, batch_index, std::chrono::duration_cast<std::chrono::microseconds>(end - start).count(),
@@ -512,8 +512,8 @@ ge::Status PriorityScheduleManager::AppendSlotForReq(
     GELOGI("req_id:%lu will be free when callback arrive.", last_enqueue_req.GetReqId());
   }
 
-  GEEVENT("[FreeBlock]req_id:%lu will be free as no free block, block_table info:%s.", last_enqueue_req.GetReqId(),
-          block_space_manager_.GetBlockTableInfo(last_enqueue_req).c_str());
+  GELOGI("[FreeBlock]req_id:%lu will be free as no free block, block_table info:%s.", last_enqueue_req.GetReqId(),
+         block_space_manager_.GetBlockTableInfo(last_enqueue_req).c_str());
   GE_ASSERT_SUCCESS(LLMReqComplete(last_enqueue_req), "Complete req:%lu failed.", last_enqueue_req.GetReqId());
 
   if (last_enqueue_req.GetReqId() == req.GetReqId()) {
@@ -692,12 +692,12 @@ ge::Status PriorityScheduleManager::ExecuteDecoder(
   // 拆分并返回输出
   GE_ASSERT_SUCCESS(OutputDecoderResult(active_batch_index_callback, device_to_outputs[-1]));
   const auto end = std::chrono::steady_clock::now();
-  GEEVENT("[LlmPerf]success to run decoder:%zu, cost time:%ld [%ld:%ld:%ld] us, batch_occupied_info:[%s]",
-          decoder_index, std::chrono::duration_cast<std::chrono::microseconds>(end - start).count(),
-          std::chrono::duration_cast<std::chrono::microseconds>(assemble_end - start).count(),
-          std::chrono::duration_cast<std::chrono::microseconds>(run_end - assemble_end).count(),
-          std::chrono::duration_cast<std::chrono::microseconds>(end - run_end).count(),
-          ge::StringUtils::Join(batch_occupied_info.cbegin(), batch_occupied_info.cend(), ",").c_str());
+  GELOGI("[LlmPerf]success to run decoder:%zu, cost time:%ld [%ld:%ld:%ld] us, batch_occupied_info:[%s]",
+         decoder_index, std::chrono::duration_cast<std::chrono::microseconds>(end - start).count(),
+         std::chrono::duration_cast<std::chrono::microseconds>(assemble_end - start).count(),
+         std::chrono::duration_cast<std::chrono::microseconds>(run_end - assemble_end).count(),
+         std::chrono::duration_cast<std::chrono::microseconds>(end - run_end).count(),
+         ge::StringUtils::Join(batch_occupied_info.cbegin(), batch_occupied_info.cend(), ",").c_str());
   return ge::SUCCESS;
 }
 
@@ -852,8 +852,8 @@ ge::Status PriorityScheduleManager::BuildPromptGraphAndInitRefTensor() {
   PrintTensorDescInfo(prompt_inputs, "PromptBuild");
   GE_ASSERT_SUCCESS(GeApi().GetInstance().BuildGraph(kPromptGraphId, prompt_inputs), "build prompt graph failed");
   const auto end_prompt = std::chrono::steady_clock::now();
-  GEEVENT("[PriorityScheduleInputThread][BuildGraph]build prompt graph success, cost time:%zu us",
-          std::chrono::duration_cast<std::chrono::microseconds>(end_prompt - start).count());
+  GELOGI("[PriorityScheduleInputThread][BuildGraph]build prompt graph success, cost time:%zu us",
+         std::chrono::duration_cast<std::chrono::microseconds>(end_prompt - start).count());
 
   return ge::SUCCESS;
 }
@@ -870,8 +870,8 @@ ge::Status PriorityScheduleManager::BuildDecoderGraphAndInitRefTensor() {
   PrintTensorDescInfo(decoder_inputs, "DecoderBuild");
   GE_ASSERT_SUCCESS(GeApi().GetInstance().BuildGraph(kDecoderGraphId, decoder_inputs), "run decoder graph failed");
   const auto end_decoder = std::chrono::steady_clock::now();
-  GEEVENT("[PriorityScheduleInputThread][BuildGraph]build decoder graph success, cost time:%zu us",
-          std::chrono::duration_cast<std::chrono::microseconds>(end_decoder - start_decoder).count());
+  GELOGI("[PriorityScheduleInputThread][BuildGraph]build decoder graph success, cost time:%zu us",
+         std::chrono::duration_cast<std::chrono::microseconds>(end_decoder - start_decoder).count());
 
   auto compile_graph_summary = GeApi().GetInstance().GetCompiledGraphSummary(kDecoderGraphId);
   GE_ASSERT_NOTNULL(compile_graph_summary);
@@ -887,8 +887,8 @@ ge::Status PriorityScheduleManager::BuildDecoderGraphAndInitRefTensor() {
   }
   GE_ASSERT_SUCCESS(InitDistributedRefDataTensors(refdata_device_to_dim_slices_shape));
   const auto end_init_kv = std::chrono::steady_clock::now();
-  GEEVENT("[PriorityScheduleInputThread][InitRefData]init refdata tensor success, cost time:%zu us",
-          std::chrono::duration_cast<std::chrono::microseconds>(end_init_kv - end_decoder).count());
+  GELOGI("[PriorityScheduleInputThread][InitRefData]init refdata tensor success, cost time:%zu us",
+         std::chrono::duration_cast<std::chrono::microseconds>(end_init_kv - end_decoder).count());
 
   return ge::SUCCESS;
 }
@@ -901,8 +901,8 @@ ge::Status PriorityScheduleManager::BuildGraphAndInitRefDataTensor() {
     const auto start_init_kv = std::chrono::steady_clock::now();
     const auto ret = FrontShardInitRefDataTensor();
     const auto end_init_kv = std::chrono::steady_clock::now();
-    GEEVENT("[PriorityScheduleInputThread][InitRefData]init refdata tensor success, cost time:%zu us",
-            std::chrono::duration_cast<std::chrono::microseconds>(end_init_kv - start_init_kv).count());
+    GELOGI("[PriorityScheduleInputThread][InitRefData]init refdata tensor success, cost time:%zu us",
+           std::chrono::duration_cast<std::chrono::microseconds>(end_init_kv - start_init_kv).count());
     return ret;
   }
 
@@ -930,7 +930,7 @@ void PriorityScheduleManager::LlmPriorityScheduleInputThread() {
     }
 
     for (size_t i = 0UL; i < prompt_m_; ++i) {
-      GEEVENT("[PriorityScheduleInputThread][RunPrompt]begin to run prompt:%zu", i);
+      GELOGI("[PriorityScheduleInputThread][RunPrompt]begin to run prompt:%zu", i);
       if (!cache_info_.IsIdle() || role_type_to_thread_args_q_[static_cast<size_t>(RoleType::kPrompt)].Empty()) {
         continue;
       }
@@ -943,7 +943,7 @@ void PriorityScheduleManager::LlmPriorityScheduleInputThread() {
     }
 
     for (size_t i = 0UL; i < decoder_n_; ++i) {
-      GEEVENT("[PriorityScheduleInputThread][RunDecoder]begin to run decoder:%zu", i);
+      GELOGI("[PriorityScheduleInputThread][RunDecoder]begin to run decoder:%zu", i);
       if (role_type_to_thread_args_q_[static_cast<size_t>(RoleType::kDecoder)].Empty()) {
         continue;
       }
@@ -965,8 +965,8 @@ void PriorityScheduleManager::LlmPriorityScheduleInputThread() {
 
     if ((cache_info_.idle_size_ >= decoder_n_) || (cache_info_.idle_size_ >= cache_info_.GetBatchSize() / 2UL)) {
       is_prompt_already_warmup_ = false;
-      GEEVENT("Warm up later, as idle size:%zu is larger than deocder_n:%zu or batch_size:%zu / 2.",
-              cache_info_.idle_size_, decoder_n_, cache_info_.GetBatchSize());
+      GELOGI("Warm up later, as idle size:%zu is larger than deocder_n:%zu or batch_size:%zu / 2.",
+             cache_info_.idle_size_, decoder_n_, cache_info_.GetBatchSize());
     }
   }
 }
@@ -1006,8 +1006,8 @@ ge::Status PriorityScheduleManager::RunPriorityScheduleAsync(const RoleType role
   const auto &input_args = RunArgs{req, inputs, callback, std::chrono::steady_clock::now(), 0UL};
   bool ret = role_type_to_thread_args_q_[static_cast<size_t>(role_type)].Push(input_args);
   GE_ASSERT_TRUE(ret, "[Call][Push] failed, req_id:%lu", req.GetReqId());
-  GEEVENT("[PriorityScheduleManager] RunPriorityScheduleAsync end, req_id:%lu, role_type:%u.", req.GetReqId(),
-          role_type);
+  GELOGI("[PriorityScheduleManager] RunPriorityScheduleAsync end, req_id:%lu, role_type:%u.", req.GetReqId(),
+         role_type);
   return ge::SUCCESS;
 }
 
@@ -1030,7 +1030,7 @@ ge::Status PriorityScheduleManager::RunPrioritySchedule(const RoleType role_type
   };
   GE_ASSERT_SUCCESS(RunPriorityScheduleAsync(role_type, req, inputs, callback));
   notification.WaitForNotification();
-  GEEVENT("[PriorityScheduleManager] RunPrioritySchedule end, req_id:%lu, role_type:%u.", req.GetReqId(), role_type);
+  GELOGI("[PriorityScheduleManager] RunPrioritySchedule end, req_id:%lu, role_type:%u.", req.GetReqId(), role_type);
   return ret;
 }
 
@@ -1050,7 +1050,7 @@ ge::Status PriorityScheduleManager::LLMReqComplete(const LLMReq &req) {
   if (paged_attention_options_.enable) {
     GE_ASSERT_SUCCESS(decoder_non_user_inputs_data_.InitBatchData(ret.second), "Init Decoder non user inputs failed.");
   }
-  GEEVENT("[ReqComplete]req id:%lu is competed", req.GetReqId());
+  GELOGI("[ReqComplete]req id:%lu is competed", req.GetReqId());
   return ge::SUCCESS;
 }
 
