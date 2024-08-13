@@ -36,7 +36,7 @@ ModelInfo CreateModelInfo()
   tilem->is_node_innerest_dim = true;
   tilem->size = sym_tilem;
   tilem->orig_axis.push_back(m);
-  tilem->parent_axis = m;
+  tilem->from_axis = {m};
 
   stepm->name = "stepm";
   stepm->axis_pos = AxisPosition::INNER;
@@ -45,7 +45,7 @@ ModelInfo CreateModelInfo()
   stepm->is_node_innerest_dim = true;
   stepm->size = sym_stepm;
   stepm->orig_axis.push_back(m);
-  stepm->parent_axis = tilem;
+  stepm->from_axis = {tilem};
 
   basem->name = "basem";
   basem->axis_pos = AxisPosition::INNER;
@@ -54,7 +54,7 @@ ModelInfo CreateModelInfo()
   basem->is_node_innerest_dim = true;
   basem->size = sym_basem;
   basem->orig_axis.push_back(m);
-  basem->parent_axis = stepm;
+  basem->from_axis = {stepm};
   model_info.arg_list.emplace_back(m);
   model_info.arg_list.emplace_back(tilem);
   model_info.arg_list.emplace_back(stepm);
@@ -93,7 +93,7 @@ ModelInfo CreateModelInfo()
   tilen->is_node_innerest_dim = true;
   tilen->size = sym_tilen;
   tilen->orig_axis.push_back(n);
-  tilen->parent_axis = n;
+  tilen->from_axis = {n};
 
   stepn->name = "stepn";
   stepn->axis_pos = AxisPosition::INNER;
@@ -102,7 +102,7 @@ ModelInfo CreateModelInfo()
   stepn->is_node_innerest_dim = true;
   stepn->size = sym_stepn;
   stepn->orig_axis.push_back(n);
-  stepn->parent_axis = tilen;
+  stepn->from_axis = {tilen};
 
   basen->name = "basen";
   basen->axis_pos = AxisPosition::INNER;
@@ -111,7 +111,7 @@ ModelInfo CreateModelInfo()
   basen->is_node_innerest_dim = true;
   basen->size = sym_basen;
   basen->orig_axis.push_back(n);
-  basen->parent_axis = stepn;
+  basen->from_axis = {stepn};
 
 
   model_info.arg_list.emplace_back(n);
@@ -202,7 +202,7 @@ ModelInfo GetMatmulL2TileInfo() {
   tilem->is_node_innerest_dim = true;
   tilem->size = sym_tilem;
   tilem->orig_axis.push_back(m);
-  tilem->parent_axis = m;
+  tilem->from_axis = {m};
 
   basem->name = "basem";
   basem->axis_pos = AxisPosition::INNER;
@@ -211,7 +211,7 @@ ModelInfo GetMatmulL2TileInfo() {
   basem->is_node_innerest_dim = true;
   basem->size = sym_basem;
   basem->orig_axis.push_back(m);
-  basem->parent_axis = tilem;
+  basem->from_axis = {tilem};
   model_info.arg_list.emplace_back(m);
   model_info.arg_list.emplace_back(tilem);
   model_info.arg_list.emplace_back(basem);
@@ -244,7 +244,7 @@ ModelInfo GetMatmulL2TileInfo() {
   tilen->is_node_innerest_dim = true;
   tilen->size = sym_tilen;
   tilen->orig_axis.push_back(n);
-  tilen->parent_axis = n;
+  tilen->from_axis = {n};
 
   basen->name = "basen";
   basen->axis_pos = AxisPosition::INNER;
@@ -253,7 +253,7 @@ ModelInfo GetMatmulL2TileInfo() {
   basen->is_node_innerest_dim = true;
   basen->size = sym_basen;
   basen->orig_axis.push_back(n);
-  basen->parent_axis = tilen;
+  basen->from_axis = {tilen};
 
 
   model_info.arg_list.emplace_back(n);
@@ -291,7 +291,7 @@ ModelInfo GetMatmulL2TileInfo() {
   stepka->is_node_innerest_dim = true;
   stepka->size = sym_stepka;
   stepka->orig_axis.push_back(k);
-  stepka->parent_axis = k;
+  stepka->from_axis = {k};
 
   AttAxisPtr stepkb = std::make_shared<AttAxis>();
   stepkb->name = "stepkb";
@@ -301,7 +301,7 @@ ModelInfo GetMatmulL2TileInfo() {
   stepkb->is_node_innerest_dim = true;
   stepkb->size = sym_stepkb;
   stepkb->orig_axis.push_back(k);
-  stepkb->parent_axis = stepka;
+  stepkb->from_axis = {stepka};
 
   AttAxisPtr basek = std::make_shared<AttAxis>();
   basek->name = "basek";
@@ -311,7 +311,7 @@ ModelInfo GetMatmulL2TileInfo() {
   basek->is_node_innerest_dim = true;
   basek->size = sym_basek;
   basek->orig_axis.push_back(k);
-  basek->parent_axis = stepkb;
+  basek->from_axis = {stepkb};
 
 
   model_info.arg_list.emplace_back(k);

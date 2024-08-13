@@ -35,7 +35,7 @@ VarInfo StubVarInfo(const uint32_t align,
 {
   VarInfo info;
   info.align = align;
-  info.parent_size = parent_size;
+  info.from_axis_size = {parent_size};
   info.do_search = do_search;
   return info;
 }

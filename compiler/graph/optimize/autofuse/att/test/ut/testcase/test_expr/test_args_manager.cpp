@@ -118,7 +118,7 @@ ModelInfo StubModelInfo()
   tilem->is_node_innerest_dim = true;
   tilem->size = sym_tilem;
   tilem->orig_axis.push_back(m);
-  tilem->parent_axis = m;
+  tilem->from_axis = {m};
 
   stepm->name = "stepm";
   stepm->axis_pos = AxisPosition::INNER;
@@ -127,7 +127,7 @@ ModelInfo StubModelInfo()
   stepm->is_node_innerest_dim = true;
   stepm->size = sym_stepm;
   stepm->orig_axis.push_back(m);
-  stepm->parent_axis = tilem;
+  stepm->from_axis = {tilem};
 
   basem->name = "basem";
   basem->axis_pos = AxisPosition::INNER;
@@ -136,7 +136,7 @@ ModelInfo StubModelInfo()
   basem->is_node_innerest_dim = true;
   basem->size = sym_basem;
   basem->orig_axis.push_back(m);
-  basem->parent_axis = stepm;
+  basem->from_axis = {stepm};
   model_info.arg_list.emplace_back(m);
   model_info.arg_list.emplace_back(tilem);
   model_info.arg_list.emplace_back(stepm);
@@ -329,26 +329,27 @@ TEST_F(ArgsManagerUtest, test_naive_var_info)
   axis->size = var_size;
   info = GetNaiveVarInfo(axis);
   EXPECT_TRUE(info.do_search);
-  EXPECT_TRUE(info.parent_size == nullptr);
+  EXPECT_TRUE(info.from_axis_size.empty());
   axis->size = const_size;
   info = GetNaiveVarInfo(axis);
   EXPECT_TRUE(info.is_const_var);
   EXPECT_EQ(info.const_value, 16u);
   EXPECT_FALSE(info.do_search);
 
-  axis->parent_axis = std::make_shared<AttAxis>();
-  axis->parent_axis->name = "ori_m";
-  axis->parent_axis->axis_pos = AxisPosition::ORIGIN;
+  auto parent_axis = std::make_shared<AttAxis>();
+  parent_axis->name = "ori_m";
+  parent_axis->axis_pos = AxisPosition::ORIGIN;
+  axis->from_axis.emplace_back(parent_axis);
   info = GetNaiveVarInfo(axis);
-  EXPECT_TRUE(info.parent_size == nullptr);
-  axis->parent_axis->size = std::make_shared<SymVarInfo>(Var("ori_m_size"));
+  EXPECT_TRUE(info.from_axis_size.empty());
+  axis->from_axis[0]->size = std::make_shared<SymVarInfo>(Var("ori_m_size"));
   info = GetNaiveVarInfo(axis);
-  EXPECT_EQ(info.parent_size->Str(), "ori_m_size");
+  EXPECT_EQ(info.from_axis_size[0]->Str(), "ori_m_size");
   EXPECT_TRUE(info.orig_axis_name.empty());
-  axis->orig_axis.emplace_back(axis->parent_axis);
+  axis->orig_axis = axis->from_axis;
   info = GetNaiveVarInfo(axis);
   EXPECT_EQ(info.orig_axis_name, "ori_m");
-  info = GetNaiveVarInfo(axis->parent_axis);
+  info = GetNaiveVarInfo(axis->from_axis[0]);
   EXPECT_EQ(info.orig_axis_name, "ori_m");
 }
 
@@ -616,15 +617,15 @@ TEST_F(ArgsManagerUtest, test_get_parent_var)
   ArgsManager args_manager(info);
   VarInfo info1;
   args_manager.vars_infos_.emplace(Var("m"), info1);
-  auto parent_m = args_manager.GetParentVar(Var("m"));
-  EXPECT_TRUE(parent_m == nullptr);
-  auto parent_n = args_manager.GetParentVar(Var("n"));
-  EXPECT_TRUE(parent_n == nullptr);
+  auto parent_m = args_manager.GetParentVars(Var("m"));
+  EXPECT_TRUE(parent_m.empty());
+  auto parent_n = args_manager.GetParentVars(Var("n"));
+  EXPECT_TRUE(parent_n.empty());
   VarInfo info2;
-  info2.parent_size = Var("k");
+  info2.from_axis_size.emplace_back(Var("k"));
   args_manager.vars_infos_.emplace(Var("k"), info2);
-  auto parent_k = args_manager.GetParentVar(Var("k"));
-  EXPECT_TRUE(parent_k != nullptr);
+  auto parent_k = args_manager.GetParentVars(Var("k"));
+  EXPECT_FALSE(parent_k.empty());
 }
 
 TEST_F(ArgsManagerUtest, test_get_innerest_var)

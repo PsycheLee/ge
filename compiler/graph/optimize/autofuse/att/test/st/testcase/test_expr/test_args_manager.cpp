@@ -144,12 +144,12 @@ TEST_F(TestArgManager, process_no_replace)
   EXPECT_TRUE(args_manager.GetDefaultInitValue(Var("tilem_size"))->Eq(IntImm(16)));   // align
   EXPECT_TRUE(args_manager.GetDefaultInitValue(Var("k_size"))->Eq(IntImm(128)));
 
-  EXPECT_TRUE(args_manager.GetParentVar(Var("basem_size"))->Eq(Var("stepm_size")));
-  DUMPS(args_manager.GetParentVar(Var("basem_size"))->Str());
-  EXPECT_TRUE(args_manager.GetParentVar(Var("stepm_size"))->Eq(Var("tilem_size")));
-  DUMPS(args_manager.GetParentVar(Var("stepm_size"))->Str());
-  EXPECT_TRUE(args_manager.GetParentVar(Var("tilem_size"))->Eq(Var("m_size")));
-  EXPECT_TRUE(args_manager.GetParentVar(Var("m_size")) == nullptr);
+  EXPECT_TRUE(args_manager.GetParentVars(Var("basem_size"))[0]->Eq(Var("stepm_size")));
+  DUMPS(args_manager.GetParentVars(Var("basem_size"))[0]->Str());
+  EXPECT_TRUE(args_manager.GetParentVars(Var("stepm_size"))[0]->Eq(Var("tilem_size")));
+  DUMPS(args_manager.GetParentVars(Var("stepm_size"))[0]->Str());
+  EXPECT_TRUE(args_manager.GetParentVars(Var("tilem_size"))[0]->Eq(Var("m_size")));
+  EXPECT_TRUE(args_manager.GetParentVars(Var("m_size")).empty());
 
   auto innerest_dims = args_manager.GetNodeInnerestDimSizes();
   auto innerest_dims_set = GetVarsName(innerest_dims);
@@ -276,14 +276,14 @@ TEST_F(TestArgManager, process_do_replace)
   DUMPS(args_manager.GetDefaultInitValue(Var("tilem_size_div_align"))->Str());
   EXPECT_TRUE(args_manager.GetDefaultInitValue(Var("k_size"))->Eq(IntImm(128)));
 
-  EXPECT_TRUE(args_manager.GetParentVar(Var("basem_size"))->Eq(Var("stepm_size")));
-  DUMPS(args_manager.GetParentVar(Var("basem_size"))->Str());
-  EXPECT_TRUE(args_manager.GetParentVar(Var("stepm_size"))->Eq(Var("tilem_size")));
-  DUMPS(args_manager.GetParentVar(Var("stepm_size"))->Str());
-  EXPECT_TRUE(args_manager.GetParentVar(Var("tilem_size"))->Eq(Var("m_size")));
-  EXPECT_TRUE(args_manager.GetParentVar(Var("m_size")) == nullptr);
-  EXPECT_FALSE(args_manager.GetParentVar(Var("basem_size_base"))->Eq(Var("stepm_size")));
-  DUMPS(args_manager.GetParentVar(Var("basem_size_base"))->Str());
+  EXPECT_TRUE(args_manager.GetParentVars(Var("basem_size"))[0]->Eq(Var("stepm_size")));
+  DUMPS(args_manager.GetParentVars(Var("basem_size"))[0]->Str());
+  EXPECT_TRUE(args_manager.GetParentVars(Var("stepm_size"))[0]->Eq(Var("tilem_size")));
+  DUMPS(args_manager.GetParentVars(Var("stepm_size"))[0]->Str());
+  EXPECT_TRUE(args_manager.GetParentVars(Var("tilem_size"))[0]->Eq(Var("m_size")));
+  EXPECT_TRUE(args_manager.GetParentVars(Var("m_size")).empty());
+  EXPECT_FALSE(args_manager.GetParentVars(Var("basem_size_base"))[0]->Eq(Var("stepm_size")));
+  DUMPS(args_manager.GetParentVars(Var("basem_size_base"))[0]->Str());
 
   auto innerest_dims = args_manager.GetNodeInnerestDimSizes();
   auto innerest_dims_set = GetVarsName(innerest_dims);

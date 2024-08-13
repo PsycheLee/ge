@@ -216,20 +216,22 @@ bool ArgsReplacer::ReplaceParentExprs() {
   while (!replaced_expr_queue_.empty()) {
     Expr current_expr = replaced_expr_queue_.front();
     replaced_expr_queue_.pop();
-    const Expr parent_expr = vars_infos_.at(current_expr).parent_size;
-    if (!IsInExprInfo(vars_infos_, parent_expr)) {
-      continue;
-    }
-    if (!vars_infos_.at(parent_expr).do_search) {  // 只替换待搜索变量
-      GetSelfReplacedVars(parent_expr);
-      continue;
-    }
-    // 如果当前已经被替换了的变量的父节点与当前轴没有整除约束，
-    // 那么只需要判断当前变量是否做关于对齐值的变量替换
-    if (expr_factors_map_.find(parent_expr) == expr_factors_map_.end()) {
-      GetAlignReplacedVars(parent_expr);
-    } else {
-      GetFactorReplacedVars(parent_expr);
+    const std::vector<Expr> parent_exprs = vars_infos_.at(current_expr).from_axis_size;
+    for (const auto &parent_expr : parent_exprs) {
+      if (!IsInExprInfo(vars_infos_, parent_expr)) {
+        continue;
+      }
+      if (!vars_infos_.at(parent_expr).do_search) {  // 只替换待搜索变量
+        GetSelfReplacedVars(parent_expr);
+        continue;
+      }
+      // 如果当前已经被替换了的变量的父节点与当前轴没有整除约束，
+      // 那么只需要判断当前变量是否做关于对齐值的变量替换
+      if (expr_factors_map_.find(parent_expr) == expr_factors_map_.end()) {
+        GetAlignReplacedVars(parent_expr);
+      } else {
+        GetFactorReplacedVars(parent_expr);
+      }
     }
   }
   return true;

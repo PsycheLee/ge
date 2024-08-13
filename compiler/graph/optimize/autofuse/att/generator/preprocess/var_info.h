@@ -44,7 +44,7 @@ struct VarInfo {
   bool is_node_innerest_dim_size{false};
   Expr init_value;
   Expr max_value;
-  Expr parent_size;
+  std::vector<Expr> from_axis_size;
   uint32_t const_value{0u};
   std::string orig_axis_name;
 };

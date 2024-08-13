@@ -95,10 +95,9 @@ namespace att
     auto search_args = args_manager_.GetSearchableVars();
     for (auto arg : search_args)
     {
-      auto father_arg = args_manager_.GetParentVar(arg);
-      if (father_arg != nullptr)
-      {
-        father_args_map[arg] = father_arg;
+      auto father_arg = args_manager_.GetParentVars(arg);
+      if (!father_arg.empty()) {
+        father_args_map[arg] = father_arg[0];
       }
       uint32_t align = args_manager_.GetVarAlignValue(arg);
       arg_align_map[arg] = align;

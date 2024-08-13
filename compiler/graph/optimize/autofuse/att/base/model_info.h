@@ -59,7 +59,7 @@ struct AttAxis {
   bool is_node_innerest_dim;  // 是否是某个node的最内轴，用于决定轴的搜索优先级
   SymInfoPtr size;  // 用于表达轴的size
   std::vector<std::shared_ptr<AttAxis>> orig_axis;  // 原始轴的信息
-  std::shared_ptr<AttAxis> parent_axis;  // 父轴的信息
+  std::vector<std::shared_ptr<AttAxis>> from_axis;  // 父轴的信息
 };
 
 using AttAxisPtr = std::shared_ptr<AttAxis>;

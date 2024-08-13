@@ -128,9 +128,9 @@ public:
    */
   uint32_t GetVarAlignValue(const Expr &var) const;
   /**
-   * @brief 获取var的父亲轴，原始轴的父亲轴为空
+   * @brief 获取var的父亲轴，原始轴的父亲轴为空,如果某根轴来源于多根轴合并而来，这里返回多个父亲节点。
    */
-  Expr GetParentVar(const Expr &var) const;
+  std::vector<Expr> GetParentVars(const Expr &var) const;
   /**
    * @brief 获取处于node最内轴的size表达式
    */

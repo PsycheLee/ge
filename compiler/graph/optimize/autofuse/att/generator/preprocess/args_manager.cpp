@@ -133,8 +133,10 @@ VarInfo GetNaiveVarInfo(const AttAxisPtr &arg_axis) {
     ATTLOGE(FAILED, "Arg [%s] size type is not defined.", arg_axis->name.c_str());
   }
   info.is_node_innerest_dim_size = arg_axis->is_node_innerest_dim;
-  if (arg_axis->parent_axis != nullptr && arg_axis->parent_axis->size != nullptr) {
-    info.parent_size = arg_axis->parent_axis->size->symbol_expr;
+  for (const auto &from_axis : arg_axis->from_axis) {
+    if (from_axis != nullptr && from_axis->size != nullptr) {
+      info.from_axis_size.emplace_back(from_axis->size->symbol_expr);
+    }
   }
   // 获取原始轴的名称
   if (!arg_axis->orig_axis.empty() && arg_axis->orig_axis[0] != nullptr) {
@@ -245,9 +247,10 @@ bool ArgsManager::SetNewVarInfoAttrs(const Expr &old_expr, const ExprExprMap &re
   }
   new_var_info.init_value = local_new_expr_replacements.at(new_var)->Replace(ori_expr_init_values_);
   new_var_info.max_value = GetNewExprMaxValueReplaced(old_expr, local_new_expr_replacements.at(new_var));
-  if ((new_var_info.parent_size != nullptr) and
-      (replacement.find(new_var_info.parent_size) != replacement.end())) {
-    new_var_info.parent_size = replacement.at(new_var_info.parent_size);
+  for (auto &from_axis : new_var_info.from_axis_size) {
+    if ((from_axis != nullptr) and (replacement.find(from_axis) != replacement.end())) {
+      from_axis = replacement.at(from_axis);
+    }
   }
  return true;
 }
@@ -487,11 +490,12 @@ std::vector<Expr> ArgsManager::GetTotalCutCons() const {
   return res;
 }
 
-Expr ArgsManager::GetParentVar(const Expr &var) const {
+std::vector<Expr> ArgsManager::GetParentVars(const Expr &var) const {
+  std::vector<Expr> parent_vars;
   if (vars_infos_.find(var) == vars_infos_.end()) {
-    return nullptr;
+    return parent_vars;
   }
-  return vars_infos_.at(var).parent_size;
+  return vars_infos_.at(var).from_axis_size;
 }
 
 std::vector<Expr> ArgsManager::GetNodeInnerestDimSizes() const {
