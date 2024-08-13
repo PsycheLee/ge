@@ -1011,8 +1011,8 @@ Status ModelHelper::LoadRootModel(const ge::ModelData &model_data) {
   }
   GE_CHK_STATUS_RET(GetModelFileHead(model_data, file_header_), "[Get][ModelFileHead] failed.");
   // check file header
-  GE_ASSERT_TRUE(file_header_->modeltype < static_cast<uint8_t>(MODEL_TYPE_BUNDLE_MODEL),
-                 "Model type [%u] is invalid, please check the model.", file_header_->modeltype);
+  GE_ASSERT_TRUE(file_header_->modeltype != static_cast<uint8_t>(MODEL_TYPE_BUNDLE_MODEL),
+                 "The bundle model does not support loading through non-bundle interfaces.");
   // model verison 1.0 file header does not have model_num member
   is_unknown_shape_model_ = ModelParserBase::IsDynamicModel(*file_header_);
   GELOGD("Cur om model is ge root model or no %d, model version %u, model num: %u.",
