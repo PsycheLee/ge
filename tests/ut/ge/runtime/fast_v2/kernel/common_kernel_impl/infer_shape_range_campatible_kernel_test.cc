@@ -228,9 +228,17 @@ TEST_F(InferShapeRangeCompatibleKernelTest, test_infershape_InferShapeRangeFuncV
                          .NodeInputTd(0, ge::DT_INT64, ge::FORMAT_ND, ge::FORMAT_NCHW)
                          .NodeOutputTd(0, ge::DT_INT64, ge::FORMAT_ND, ge::FORMAT_NCHW)
                          .Build();
-  Shape min1_range{1, 1, 1, 1};
-  Shape max1_range{16, 64, 64, 64};
-  Range<Shape> input_range{&min1_range, &max1_range};
+  gert::Tensor min_range_tensor = {{{1, 1, 1, 1}, {1, 1, 1, 1}},        // shape
+                                   {ge::FORMAT_ND, ge::FORMAT_ND, {}},  // format
+                                   kOnDeviceHbm,                        // placement
+                                   ge::DT_FLOAT16,                      // data type
+                                   (void *)0x0};
+  gert::Tensor max_range_tensor = {{{16, 64, 64, 64}, {16, 64, 64, 64}},   // shape
+                                   {ge::FORMAT_ND, ge::FORMAT_ND, {}},     // format
+                                   kOnDeviceHbm,                           // placement
+                                   ge::DT_FLOAT16,                         // data type
+                                   (void *)0x0};
+  TensorRange input_range{&min_range_tensor, &max_range_tensor};
 
   // build input shape & input tensor
   size_t total_size;
@@ -260,27 +268,23 @@ TEST_F(InferShapeRangeCompatibleKernelTest, test_infershape_InferShapeRangeFuncV
   for (auto &s : registry.FindKernelFuncs("CompatibleInferShapeRange")->trace_printer(run_context)) {
     std::cout << s << std::endl;
   }
-  auto out1 = run_context.value_holder[4].GetPointer<Range<Shape>>();
-  auto out2 = run_context.value_holder[5].GetPointer<Shape>();
-  auto out3 = run_context.value_holder[6].GetPointer<Shape>();
-  ASSERT_NE(out1, nullptr);
-  ASSERT_NE(out2, nullptr);
-  ASSERT_NE(out3, nullptr);
-  EXPECT_EQ(out1->GetMin(), out2);
-  EXPECT_EQ(out1->GetMax(), out3);
 
-  // 校验相等
-  EXPECT_EQ(min1_range.GetDimNum(), out2->GetDimNum());
-  for (size_t i = 0; i < min1_range.GetDimNum(); ++i) {
-    EXPECT_EQ(min1_range.GetDim(i) + 2, out2->GetDim(i));
-  }
-  EXPECT_EQ(max1_range.GetDimNum(), out3->GetDimNum());
-  for (size_t i = 0; i < max1_range.GetDimNum(); ++i) {
-    EXPECT_EQ(max1_range.GetDim(i) + 2, out3->GetDim(i));
-  }
+  StorageShape expect_out_min_shape({3, 3, 3, 3}, {3, 3, 3, 3});
+  StorageShape expect_out_max_shape({18, 66, 66, 66}, {18, 66, 66, 66});
+  auto infer_range_context = run_context.GetContext<KernelContext>();
+  auto shape_range = infer_range_context->GetOutputPointer<Range<Shape>>(0UL);
+  ASSERT_NE(shape_range, nullptr);
+  EXPECT_EQ(shape_range->GetMin()->GetDims(), expect_out_min_shape.GetOriginShape().GetDims());
+  EXPECT_EQ(shape_range->GetMax()->GetDims(), expect_out_max_shape.GetOriginShape().GetDims());
 
-  run_context.FreeValue(4);
-  run_context.FreeValue(5);
-  run_context.FreeValue(6);
+  auto tensor_range = infer_range_context->GetOutputPointer<TensorRange>(0UL);
+  ASSERT_NE(tensor_range, nullptr);
+  EXPECT_EQ(tensor_range->GetMin()->GetOriginShape().GetDims(), expect_out_min_shape.GetOriginShape().GetDims());
+  EXPECT_EQ(tensor_range->GetMin()->GetStorageShape().GetDims().size(), 0UL);
+  EXPECT_EQ(tensor_range->GetMin()->GetAddr(), nullptr);
+  EXPECT_EQ(tensor_range->GetMax()->GetOriginShape().GetDims(), expect_out_max_shape.GetOriginShape().GetDims());
+  EXPECT_EQ(tensor_range->GetMax()->GetStorageShape().GetDims(), expect_out_max_shape.GetStorageShape().GetDims());
+  EXPECT_EQ(tensor_range->GetMax()->GetAddr(), nullptr);
+  run_context.FreeAll();
 }
 }

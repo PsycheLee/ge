@@ -221,7 +221,7 @@ TEST_F(AicpuSequenceKernelUT, test_free_specified_mem) {
 }
 
 TEST_F(AicpuSequenceKernelUT, test_get_sequence_handle_shape) {
-  auto run_context = BuildKernelRunContext(0, 1);
+  auto run_context = KernelRunContextFaker().KernelIONum(0, 1).NodeIoNum(1, 1).IrInputNum(1).Build();
   auto kernel_funcs = registry.FindKernelFuncs("GetSequenceHandleShape");
   ASSERT_EQ(kernel_funcs->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
   ASSERT_EQ(kernel_funcs->run_func(run_context), ge::GRAPH_SUCCESS);
@@ -238,21 +238,32 @@ TEST_F(AicpuSequenceKernelUT, test_BuildInferShapeFromTensorCompute) {
   input_tensor->SetOriginFormat(ge::FORMAT_ND);
   input_tensor->SetStorageFormat(ge::FORMAT_ND);
   input_tensor->SetPlacement(gert::kFollowing);
-  input_tensor->MutableOriginShape() = {};
-  input_tensor->MutableStorageShape() = {};
+  input_tensor->MutableOriginShape() = {10, 20};
+  input_tensor->MutableStorageShape() = {10, 20};
 
   auto input_tensor_data = reinterpret_cast<uint64_t*>(input_tensor->GetAddr());
   input_tensor_data[0] = 0x55aa;
   input_tensor->SetData(gert::TensorData{input_tensor_data, nullptr});
 
-  auto kernelHolder = gert::KernelRunContextFaker()
+  auto kernel_holder = gert::KernelRunContextFaker()
                           .KernelIONum(1, 1)
+                          .NodeIoNum(1, 1)
                           .Inputs({reinterpret_cast<void*>(input_tensor)})
                           .Build();
-  auto context = kernelHolder.GetContext<KernelContext>();
+  auto context = kernel_holder.GetContext<KernelContext>();
   auto kernel_funcs = registry.FindKernelFuncs("BuildInferShapeFromTensorCompute");
   ASSERT_EQ(kernel_funcs->outputs_creator(nullptr, context), ge::GRAPH_SUCCESS);
   ASSERT_EQ(kernel_funcs->run_func(context), ge::GRAPH_SUCCESS);
+  auto shape = context->GetOutputPointer<StorageShape>(0UL);
+  ASSERT_NE(shape, nullptr);
+  EXPECT_EQ(shape->GetOriginShape(), Shape({10, 20}));
+  EXPECT_EQ(shape->GetStorageShape(), Shape({10, 20}));
+  auto tensor = context->GetOutputPointer<Tensor>(0UL); 
+  ASSERT_NE(tensor, nullptr);
+  EXPECT_EQ(tensor->GetOriginShape(), Shape({10, 20}));
+  EXPECT_EQ(tensor->GetStorageShape(), Shape({10, 20}));
+  EXPECT_EQ(tensor->GetAddr(), nullptr);
+  kernel_holder.FreeAll();
 }
 
 TEST_F(AicpuSequenceKernelUT, test_BuildAddrFromTensorCompute) {

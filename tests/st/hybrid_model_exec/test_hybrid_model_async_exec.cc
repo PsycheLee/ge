@@ -1110,7 +1110,6 @@ REGISTER_NODE_CONVERTER("_lower_foo_with_stream_sync", LoweringFooWithStreamSync
 ge::graphStatus LaunchFooAssignAdd(KernelContext *context) {
   auto value = context->GetInputPointer<gert::GertTensorData>(0U);
   auto variable = context->GetInputPointer<gert::GertTensorData>(1U);
-
   GE_ASSERT_NOTNULL(value);
   GE_ASSERT_NOTNULL(value->GetAddr());
   GE_ASSERT_NOTNULL(variable);
