@@ -1032,8 +1032,8 @@ static void BuildMixL2NodeGraph(ge::ComputeGraphPtr &root_graph, ge::NodePtr &no
   ge::AttrUtils::SetStr(conv2d_desc, optiling::ATOMIC_COMPILE_INFO_JSON, op_compile_info_json);
   (void)ge::AttrUtils::SetStr(conv2d_desc, ge::TVM_ATTR_NAME_MAGIC, "FFTS_BINARY_MAGIC_ELF_MIX_AIC");
   ge::AttrUtils::SetBool(conv2d_desc, "support_dynamicshape", true);
-  ge::AttrUtils::SetInt(conv2d_desc, "op_para_size", 32);
-  ge::AttrUtils::SetInt(conv2d_desc, "atomic_op_para_size", 32);
+  ge::AttrUtils::SetInt(conv2d_desc, "op_para_size", 512);
+  ge::AttrUtils::SetInt(conv2d_desc, "atomic_op_para_size", 512);
   (void)ge::AttrUtils::SetStr(conv2d_desc, optiling::COMPILE_INFO_KEY, compile_info_key);
   (void)ge::AttrUtils::SetStr(conv2d_desc, optiling::COMPILE_INFO_JSON, compile_info_json);
   (void)ge::AttrUtils::SetListInt(conv2d_desc, "_atomic_context_id_list", {0});

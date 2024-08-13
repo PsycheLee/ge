@@ -211,7 +211,7 @@ void TestMixL2TaskBuilder(std::function<void(MixL2OpTask &)> extend_check_func =
   AttrUtils::SetListStr(op_desc, ATTR_NAME_KERNEL_NAMES_PREFIX, name_prefix);
 
   (void)AttrUtils::SetBool(op_desc, "support_dynamicshape", false);
-  (void)AttrUtils::SetInt(op_desc, "op_para_size", 4 * sizeof(uintptr_t));
+  (void)AttrUtils::SetInt(op_desc, "op_para_size", 18 * sizeof(uintptr_t));
 
   // set tbe kernel
   AttrUtils::SetStr(op_desc, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
@@ -268,7 +268,8 @@ TEST_F(UtestTbeTaskBuilder, Mixl2Task_GetValidTilingKeyAndTilingData_WithExcepti
     std::string tiling_data;
     op_task.GetTilingKeyAndData(tiling_key, tiling_data);
     EXPECT_EQ(tiling_key, 666);
-    EXPECT_EQ(tiling_data, "0x64 0x00 0x00 0x00 0x00 0x00 0x00 0x00 ");
+    std::string tiling_data_head = tiling_data.substr(0, 40);
+    EXPECT_EQ(tiling_data_head, "0x64 0x00 0x00 0x00 0x00 0x00 0x00 0x00 ");
     uintptr_t args = 0;
     size_t args_size = 0;
     op_task.GetHostArgsAndSize(args, args_size);

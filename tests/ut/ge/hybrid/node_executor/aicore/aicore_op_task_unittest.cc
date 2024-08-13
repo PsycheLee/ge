@@ -296,12 +296,13 @@ TEST_F(UtestAiCoreOpTask, TestUpdateTilingInfo) {
 
   ge::AttrUtils::SetStr(add_op_desc, "compile_info_key", "op_compile_info_key");
   ge::AttrUtils::SetStr(add_op_desc, "compile_info_json", "op_compile_info_json");
+  ge::AttrUtils::SetInt(add_op_desc, "op_para_size", 2 * sizeof(DummyTilingParams) + 18 * sizeof(int64_t));
 
   EXPECT_EQ(task->UpdateTilingInfo(task_ctx), ACL_ERROR_GE_MEMORY_OPERATE_FAILED);
-  task->args_size_ = sizeof(uintptr_t) * 3 + 64;
+  task->args_size_ = sizeof(uintptr_t) * 3 + 160;
   task->args_ = std::unique_ptr<uint8_t[]>(new uint8_t[task->args_size_]);
   task->arg_base_ = reinterpret_cast<uintptr_t *>(task->args_.get());
-  task->max_tiling_size_ = 64;
+  task->max_tiling_size_ = 160;
   EXPECT_EQ(task->UpdateTilingInfo(task_ctx), SUCCESS);
 }
 

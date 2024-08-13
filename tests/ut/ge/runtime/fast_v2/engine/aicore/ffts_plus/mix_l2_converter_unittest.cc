@@ -153,13 +153,13 @@ static void BuildMixL2NodeGraph(ComputeGraphPtr &root_graph, ge::NodePtr &node, 
   (void)ge::AttrUtils::SetStr(conv2d_desc, ge::ATOMIC_ATTR_TVM_MAGIC, "RT_DEV_BINARY_MAGIC_ELF_AIVEC");
   std::vector<int64_t> clean_output_indexes = {0};
   (void)ge::AttrUtils::SetListInt(conv2d_desc, ge::ATOMIC_ATTR_OUTPUT_INDEX, clean_output_indexes);
-  int64_t atom_max_size = 32;
+  int64_t atom_max_size = 512;
   (void)ge::AttrUtils::SetInt(conv2d_desc, bg::kMaxAtomicCleanTilingSize, atom_max_size);
   std::string op_compile_info_json = R"({"_workspace_size_list":[32], "vars":{"ub_size": 12, "core_num": 2}})";
   ge::AttrUtils::SetStr(conv2d_desc, optiling::ATOMIC_COMPILE_INFO_JSON, op_compile_info_json);
   (void)ge::AttrUtils::SetStr(conv2d_desc, ge::TVM_ATTR_NAME_MAGIC, "FFTS_BINARY_MAGIC_ELF_MIX_AIC");
   AttrUtils::SetBool(conv2d_desc, "support_dynamicshape", true);
-  AttrUtils::SetInt(conv2d_desc, "op_para_size", 32);
+  AttrUtils::SetInt(conv2d_desc, "op_para_size", 512);
   (void)ge::AttrUtils::SetStr(conv2d_desc, optiling::COMPILE_INFO_KEY, compile_info_key);
   (void)ge::AttrUtils::SetStr(conv2d_desc, optiling::COMPILE_INFO_JSON, compile_info_json);
   std::vector<std::string> names_prefix;
@@ -238,7 +238,7 @@ static void BuildMixL2NewNodeGraph(ComputeGraphPtr &root_graph, ge::NodePtr &nod
   (void)ge::AttrUtils::SetStr(conv2d_desc, ge::TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
   AttrUtils::SetBool(conv2d_desc, "support_dynamicshape", true);
   AttrUtils::SetBool(conv2d_desc, "_mix_with_enhanced_kernel", true);
-  AttrUtils::SetInt(conv2d_desc, "op_para_size", 32);
+  AttrUtils::SetInt(conv2d_desc, "op_para_size", 512);
   (void)ge::AttrUtils::SetStr(conv2d_desc, optiling::COMPILE_INFO_KEY, compile_info_key);
   (void)ge::AttrUtils::SetStr(conv2d_desc, optiling::COMPILE_INFO_JSON, compile_info_json);
   std::vector<std::string> names_prefix;
@@ -310,7 +310,7 @@ static void BuildMixL2NewDynNodeGraph(ComputeGraphPtr &root_graph, ge::NodePtr &
   (void)ge::AttrUtils::SetStr(ifa_desc, ge::TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
   AttrUtils::SetBool(ifa_desc, "support_dynamicshape", true);
   AttrUtils::SetBool(ifa_desc, "_mix_with_enhanced_kernel", true);
-  AttrUtils::SetInt(ifa_desc, "op_para_size", 32);
+  AttrUtils::SetInt(ifa_desc, "op_para_size", 512);
   (void)ge::AttrUtils::SetStr(ifa_desc, optiling::COMPILE_INFO_KEY, compile_info_key);
   (void)ge::AttrUtils::SetStr(ifa_desc, optiling::COMPILE_INFO_JSON, compile_info_json);
   std::vector<std::string> names_prefix;

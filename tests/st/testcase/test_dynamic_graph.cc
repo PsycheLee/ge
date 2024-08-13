@@ -3296,7 +3296,7 @@ TEST_F(DynamicGraphTest, load_KnownSubgraph_WithSoftsyncop_ExecuteSuccess) {
     AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
     std::string json_str = R"({"_sgt_cube_vector_core_type": "AiCore"})";
     AttrUtils::SetStr(op_desc, "compile_info_json", json_str);
-    AttrUtils::SetInt(op_desc, "op_para_size", 16);
+    AttrUtils::SetInt(op_desc, "op_para_size", 512);
     op_desc->SetIsInputConst({false});
     op_desc->SetInputOffset({0});
     op_desc->SetOutputOffset({128});
