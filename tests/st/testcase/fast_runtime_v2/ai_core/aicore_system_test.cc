@@ -128,6 +128,7 @@ ge::ComputeGraphPtr BuildFallibleTilingNodeComputeGraph(bool is_mix = false) {
   GE_ASSERT_TRUE(ge::AttrUtils::SetBool(add_node->GetOpDesc(), ge::kPartiallySupported, true));
   GE_ASSERT_TRUE(ge::AttrUtils::SetStr(add_node->GetOpDesc(), ge::kAICpuKernelLibName, "aicpu_tf_kernel"));
   GE_ASSERT_TRUE(ge::AttrUtils::SetStr(add_node->GetOpDesc(), optiling::COMPILE_INFO_KEY, "HelloWorld"));
+  (void)ge::AttrUtils::SetStr(add_node->GetOpDesc(), optiling::COMPILE_INFO_JSON, "testst");
   if (is_mix) {
     (void)ge::AttrUtils::SetInt(graph, ge::ATTR_MODEL_NOTIFY_NUM, 2);
     (void)ge::AttrUtils::SetStr(add_node->GetOpDesc(), ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, kCoreTypeMixVectorCore);
