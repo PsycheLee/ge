@@ -21,6 +21,7 @@
 #include "exec_runtime/deploy/deploy_planner.h"
 #include "deploy/flowrm/tsd_client.h"
 #include "deploy/flowrm/flowgw_client.h"
+#include "toolchain/prof_common.h"
 
 namespace ge {
 namespace {
@@ -50,6 +51,15 @@ Status BuiltinExecutorClient::Initialize() {
   if (DeployLocation::IsNpu()) {
     GE_CHK_STATUS_RET(TsdClient::GetInstance().CheckSupportNnStartByTsd(GetDeviceId(), start_by_tsd_),
                       "[Check] support tsd start nn failed");
+  } else {
+    if (GetContext().device_type != static_cast<int32_t>(CPU)) {
+      // 1971 helper host config set
+      MsprofConfigParam param = {};
+      param.deviceId = static_cast<uint32_t>(GetDeviceId());
+      param.type = MsprofConfigParamType::DEV_CHANNEL_RESOURCE;
+      param.value = 1;
+      (void) MsprofSetConfig(0, reinterpret_cast<const char *>(&param), sizeof(param));
+    }
   }
   GE_CHK_STATUS_RET(ForAndInit(GetDeviceId(), message_client_), "Failed to fork and init");
   heartbeat_listening_ = true;

@@ -27,7 +27,6 @@ const char *const kAICPUKernelLibName = "aicpu_tf_kernel";
 
 namespace ge {
 graphStatus CompileNodesPass::Run(ComputeGraphPtr graph) {
-  GE_TIMESTAMP_START(CompileNodesPass);
   GELOGD("[CompileNodesPass]: optimize begin.");
   if (graph == nullptr) {
     return GRAPH_SUCCESS;
@@ -78,7 +77,6 @@ graphStatus CompileNodesPass::Run(ComputeGraphPtr graph) {
     return result;
   }
   GELOGD("[CompileNodesPass]: Optimize success.");
-  GE_TIMESTAMP_EVENT_END(CompileNodesPass, "OptimizeStage2::ControlAttrOptimize::CompileNodesPass");
   return GRAPH_SUCCESS;
 }
 

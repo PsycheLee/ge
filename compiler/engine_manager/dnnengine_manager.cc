@@ -394,14 +394,10 @@ std::string DNNEngineManager::GetDNNEngineName(const ge::NodePtr &node_ptr,
     reason += it.first + ":" + it.second + ";";
     ErrorManager::GetInstance().ATCReportErrMessage(
         "EZ3002", {"optype", "opskernel", "reason"}, {op_desc->GetType(), it.first, it.second});
-    size_t index = 0;
-    constexpr size_t kMaxLenPerOneLog = 750UL;
-    while (index <= it.second.size()) {
-      GELOGE(GE_GRAPH_ASSIGN_ENGINE_FAILED, "[Check][OpSupported]Op type %s of ops kernel %s "
-                                            "is unsupported, reason : %s",
-             op_desc->GetType().c_str(), it.first.c_str(), it.second.substr(index, kMaxLenPerOneLog).c_str());
-      index += kMaxLenPerOneLog;
-    }
+    GELOGE(GE_GRAPH_ASSIGN_ENGINE_FAILED,
+           "[Check][OpSupported]Op type %s of ops kernel %s "
+           "is unsupported, reason : %s",
+           op_desc->GetType().c_str(), it.first.c_str(), it.second.c_str());
   }
 
   auto root_graph = ge::GraphUtils::FindRootGraph(node_ptr->GetOwnerComputeGraph());

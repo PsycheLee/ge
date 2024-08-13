@@ -29,36 +29,7 @@ constexpr const char *ATTR_NAME_DATA_FLOW_HEAVY_LOAD = "_dflow_heavy_load";
 constexpr const char *OPTION_DATA_FLOW_DEPLOY_INFO_PATH = "ge.experiment.data_flow_deploy_info_path";
 constexpr const char *ATTR_NAME_DATA_FLOW_DEVICE_MEM_CFG = "_dflow_logic_device_memory_config";
 constexpr const char *ATTR_NAME_DATA_FLOW_DYNAMIC_SCHEDULE_CFG = "dynamic_schedule_enable";
-constexpr const char *kAutoDeployDataFlowFuncName = "GenDataFlowDeployPlan";
-constexpr const char *kAutoDeployDataFlowSoName = "libauto_data_flow_plan.so";
 }  // namespace
-
-Status DataFlowGraphAutoDeployer::AutoDeployDataFlowGraphRefreshSet(const DataFlowGraph &data_flow_graph,
-                                                                    const std::string deploy_info_path) {
-  const auto &root_graph = data_flow_graph.GetRootGraph();
-  GE_CHECK_NOTNULL(root_graph);
-  const auto handle = mmDlopen(kAutoDeployDataFlowSoName, static_cast<int32_t>(static_cast<uint32_t>(MMPA_RTLD_NOW) |
-  static_cast<uint32_t>(MMPA_RTLD_GLOBAL)));
-  GE_CHK_BOOL_RET_STATUS(handle != nullptr, FAILED, "dlopen %s failed, %s", kAutoDeployDataFlowSoName, mmDlerror());
-  GE_MAKE_GUARD(not_used_var, [&handle] {
-    if (mmDlclose(handle) != 0) {
-      GELOGW("AutoDeployDataFlowGraphRefreshSet Failed to close handle %s", mmDlerror());
-    }
-  });
-  const auto auto_deploy_func =
-      reinterpret_cast<AutoDeployFunc>(mmDlsym(handle, kAutoDeployDataFlowFuncName));
-  GE_CHECK_NOTNULL(auto_deploy_func, ", dlsym %s failed, %s", kAutoDeployDataFlowFuncName, mmDlerror());
-  auto compile_options = GetThreadLocalContext().GetAllGraphOptions();
-  std::string numa_config;
-  (void)GetContext().GetOption(OPTION_NUMA_CONFIG, numa_config);
-  compile_options[OPTION_DATA_FLOW_DEPLOY_INFO_PATH] = deploy_info_path;
-  compile_options[OPTION_NUMA_CONFIG] = numa_config;
-  const auto ret = auto_deploy_func(compile_options, root_graph);
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(ret == SUSPEND, SUCCESS, "Deploy data flow graph without refreshing plan.");
-  GE_CHK_STATUS_RET(ret, "Set new data flow plan failed, ret: %u.", ret);
-  GELOGI("AutoDeployDataFlowGraphRefreshSet refresh success");
-  return SUCCESS;
-}
 
 Status DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(const DataFlowGraph &data_flow_graph) {
   const auto &root_graph = data_flow_graph.GetRootGraph();
@@ -67,8 +38,8 @@ Status DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(const DataFlowGraph &d
   // key device_id; value: std_mem && shared_mem
   std::map<std::string, std::pair<uint32_t, uint32_t>> device_id_to_mem_cfg;
   bool dynamic_schedule_enable = false;
-  GE_CHK_STATUS_RET(GetConfigDeployInfo(deploy_logic_device_map, device_id_to_mem_cfg, dynamic_schedule_enable,
-                                        data_flow_graph), "Get data flow config deploy info failed.");
+  GE_CHK_STATUS_RET(GetConfigDeployInfo(deploy_logic_device_map, device_id_to_mem_cfg, dynamic_schedule_enable),
+                                        "Get data flow config deploy info failed.");
   (void)root_graph->SetExtAttr(ATTR_NAME_DATA_FLOW_DEVICE_MEM_CFG, device_id_to_mem_cfg);
   (void)AttrUtils::SetBool(root_graph, ATTR_NAME_DATA_FLOW_DYNAMIC_SCHEDULE_CFG, dynamic_schedule_enable);
   for (const NodePtr &node : root_graph->GetDirectNode()) {
@@ -451,15 +422,12 @@ Status DataFlowGraphAutoDeployer::GetDeployLogicDeviceFromBatchInfo(
 
 Status DataFlowGraphAutoDeployer::GetConfigDeployInfo(
   std::map<std::string, std::pair<std::string, std::string>> &deploy_logic_device_map,
-  std::map<std::string, std::pair<uint32_t, uint32_t>> &device_id_to_mem_cfg, bool &dynamic_schedule_enable,
-  const DataFlowGraph &data_flow_graph) {
+  std::map<std::string, std::pair<uint32_t, uint32_t>> &device_id_to_mem_cfg, bool &dynamic_schedule_enable) {
   std::string deploy_info_path;
   if (GetContext().GetOption(OPTION_DATA_FLOW_DEPLOY_INFO_PATH, deploy_info_path) != GRAPH_SUCCESS) {
     GELOGD("data flow deploy info path option[%s] is not exist.", OPTION_DATA_FLOW_DEPLOY_INFO_PATH);
     return SUCCESS;
   }
-  GE_CHK_STATUS_RET(AutoDeployDataFlowGraphRefreshSet(data_flow_graph, deploy_info_path),
-      "Auto deploy data flow graph failed.");
   std::vector<CompileConfigJson::FlowNodeDeployInfo> deploy_info_list;
   std::vector<CompileConfigJson::FlowNodeBatchDeployInfo> batch_deploy_info_list;
   std::vector<CompileConfigJson::FlowNodeBatchMemCfg> mem_size_cfg;

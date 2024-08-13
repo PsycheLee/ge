@@ -76,7 +76,7 @@ Status EngineThread::SendRequest(const std::shared_ptr<deployer::ExecutorRequest
                                  int32_t timeout_ms) {
   ResetResponse();
   GE_CHK_BOOL_RET_STATUS(task_queue_.Push(request), INTERNAL_ERROR, "Failed to enqueue request");
-  GELOGD("[Send][Request] succeeded");
+  GELOGD("[Send][Request] succeeded.");
   GE_CHK_STATUS_RET_NOLOG(WaitResponse(rsp, timeout_ms));
   return SUCCESS;
 }
@@ -86,12 +86,12 @@ Status EngineThread::SendResponse(const std::shared_ptr<deployer::ExecutorRespon
   response_ = rsp;
   is_finished_ = true;
   condition_.notify_all();
-  GELOGD("[Send][Response] succeeded");
+  GELOGD("[Send][Response] succeeded.");
   return SUCCESS;
 }
 
 Status EngineThread::Run() {
-  GELOGD("Engine thread started, device_id = %d", device_id_);
+  GELOGD("Engine thread started, device_id = %d.", device_id_);
   ExecutionRuntime::EnableInHeterogeneousExecutor();
   GE_CHK_STATUS_RET_NOLOG(RtsApiUtils::SetDevice(device_id_));
   GE_CHK_RT(rtCtxCreate(&rt_context_, RT_CTX_NORMAL_MODE, device_id_));
@@ -110,12 +110,12 @@ Status EngineThread::Run() {
     GE_CHK_STATUS_RET_NOLOG(HandleEvent(*request, *response));
     GE_CHK_STATUS_RET(SendResponse(response), "[Handle][Event] send response failed.");
   }
-  GELOGD("Engine thread exit");
+  GELOGD("Engine thread exit.");
   return SUCCESS;
 }
 
 Status EngineThread::HandleEvent(deployer::ExecutorRequest &request, deployer::ExecutorResponse &response) {
-  GELOGD("On event: %s", request.DebugString().c_str());
+  GELOGD("On event: %s", deployer::ExecutorRequestType_Name(request.type()).c_str());
   event_handler_.HandleEvent(request, response);
   if (response.error_code() == SUCCESS) {
     GELOGD("[Handle][Event] succeeded");

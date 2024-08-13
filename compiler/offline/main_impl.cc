@@ -2023,7 +2023,7 @@ Status CheckRet(Status ret) {
     if (result != 0) {
       DOMI_LOGE("ErrorManager outputErrMessage fail !");
     }
-    GELOGI("Current mem available mem is [%lu kB]", GetMemInfo("MemAvailable"));
+    GELOGI("Current available mem is [%lu kB]", GetMemInfo("MemAvailable"));
     return ret;
   } else {
     GELOGI("%s", (info + "success.").c_str());
@@ -2048,12 +2048,12 @@ Status UpdateCheckReportPath() {
 int32_t main_impl(int32_t argc, char* argv[]) {
   ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOther);
   Status ret = SUCCESS;
+  std::cout << "ATC start working now, please wait for a moment." << std::endl;
   // Initialize
   const flgs::GfStatus flag = GFlagUtils::InitGFlag(argc, argv);
   if (flag == flgs::GF_HELP) {
     return 0;
   }
-  std::cout << "ATC start working now, please wait for a moment." << std::endl;
   if ((flag != flgs::GF_SUCCESS) || (init() != 0)) {
     std::cout << "ATC run failed, Please check the detail log, Try \'atc --help\' for more information" << std::endl;
     return -1;

@@ -307,10 +307,6 @@ Status GenCustomDeployPlan(const std::map<std::string, std::string> &options, Gr
   return SUCCESS;
 }
 
-Status GenDataFlowDeployPlan(const std::map<std::string, std::string> &options,
-                             const ComputeGraphPtr &compute_graph) {
-  return SUCCESS;
-}
 
 void *mock_handle = nullptr;
 
@@ -335,17 +331,13 @@ class MockMmpa : public MmpaStubApiGe {
     if (std::string(func_name) == "GenCustomDeployPlan") {
       return (void *) &GenCustomDeployPlan;
     }
-    if (std::string(func_name) == "GenDataFlowDeployPlan") {
-      return (void *) &GenDataFlowDeployPlan;
-    }
 
     return dlsym(handle, func_name);
   }
 
   void *DlOpen(const char *file_name, int32_t mode) override {
     if (std::string(file_name).find("libauto_deploy.so") != std::string::npos ||
-        std::string(file_name).find("libmdat.so") != std::string::npos ||
-        std::string(file_name).find("libauto_data_flow_plan.so") != std::string::npos) {
+        std::string(file_name).find("libmdat.so") != std::string::npos) {
       return (void *) mock_handle;
     }
     return dlopen(file_name, mode);
@@ -1534,8 +1526,6 @@ TEST_F(FlowModelBuilderTest, BuildModel_DataFlowGraph_SUCCESS) {
 }
 
 TEST_F(FlowModelBuilderTest, BuildModel_Invoke_modelpp_SUCCESS) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  mock_handle = reinterpret_cast<void *>(0xFFFFFFFF);
   {
     auto &global_options_mutex = GetGlobalOptionsMutex();
     const std::lock_guard<std::mutex> lock(global_options_mutex);
@@ -1641,7 +1631,6 @@ TEST_F(FlowModelBuilderTest, BuildModel_Invoke_modelpp_SUCCESS) {
   FlowModelPtr flow_model;
   EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model), SUCCESS);
   ge_context.SetGraphOption(old_graph_options);
-  mock_handle = nullptr;
   (void)system("rm -rf pp_config_file");
 }
 
