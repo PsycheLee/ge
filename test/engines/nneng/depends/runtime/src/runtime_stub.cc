@@ -604,6 +604,11 @@ rtError_t rtModelCreate(rtModel_t *model, uint32_t flag) {
   return RT_ERROR_NONE;
 }
 
+rtError_t rtSetModelName(rtModel_t model, const char_t *mdlName)
+{
+    return RT_ERROR_NONE;
+}
+
 rtError_t rtModelDestroy(rtModel_t model) {
   uint32_t *stub = static_cast<uint32_t *>(model);
   delete stub;
