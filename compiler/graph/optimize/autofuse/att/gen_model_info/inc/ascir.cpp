@@ -176,6 +176,8 @@ SizeVar Graph::CreateSizeVar(const std::string &name, SizeVar::Type type, int64_
   new_size.name = name;
   new_size.type = type;
   new_size.value = value;
+  new_size.value_range.first = 0;
+  new_size.value_range.second = 0;
 
   vector<string> size_names;
   vector<Axis::Type> size_types;
@@ -204,6 +206,13 @@ SizeVar Graph::CreateSizeVar(const std::string &name) {
 
 SizeVar Graph::CreateSizeVar(const std::string &name, const int64_t value) {
   return Graph::CreateSizeVar(name, SizeVar::SIZE_TYPE_CONST, value);
+}
+
+SizeVar Graph::CreateSizeVar(const std::string &name, const int64_t min_value, const int64_t max_value) {
+  SizeVar var = Graph::CreateSizeVar(name, SizeVar::SIZE_TYPE_VAR, 0);
+  var.value_range.first = min_value;
+  var.value_range.second = max_value;
+  return var;
 }
 
 Axis Graph::CreateAxis(const std::string &name, Axis::Type type, const SizeExpr &size, const vector<AxisId> &from) {

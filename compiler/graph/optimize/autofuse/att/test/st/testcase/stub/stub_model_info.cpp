@@ -27,6 +27,8 @@ ModelInfo CreateModelInfo()
   m->bind_multicore = false;
   m->is_last = false;
   m->is_node_innerest_dim = false;
+  sym_m->value_range.first = -100;
+  sym_m->value_range.second = 10000;
   m->size = sym_m;
   
   tilem->name = "tilem";

@@ -77,12 +77,14 @@ struct SizeVar {
 
   Type type;
   int64_t value; /**< for SIZE_TYPE_CONST */
+  std::pair<int64_t, int64_t> value_range;
 };
 
 struct SizeExpr {
   bool is_zero = false;
   std::vector<SizeVarId> nums;
   std::vector<SizeVarId> dens;
+  std::pair<int64_t, int64_t> value_range;
 
   SizeExpr operator/(const SizeExpr &rhs) const;
   SizeExpr &operator/=(const SizeExpr &rhs);
@@ -94,6 +96,7 @@ struct SizeExpr {
 
   inline SizeExpr() {};
   inline SizeExpr(const SizeVar &size) {
+    this->value_range = size.value_range;
     this->nums.push_back(size.id);
   };
   explicit SizeExpr(const SizeVarId &size) {
@@ -1201,6 +1204,7 @@ class Graph : public ge::Graph {
   SizeVar CreateSizeVar(const std::string &name, SizeVar::Type type, int64_t value);
   SizeVar CreateSizeVar(const std::string &name);
   SizeVar CreateSizeVar(const std::string &name, const int64_t value);
+  SizeVar CreateSizeVar(const std::string &name, const int64_t min_value, const int64_t max_value);
 
   /**
    * Construct a new ORIGINAL axis.

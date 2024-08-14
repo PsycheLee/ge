@@ -65,6 +65,7 @@ VarInfo &SetSizeInfo(VarInfo &info, const SymVarInfoPtr &var_info,
                      const AttAxisPtr &arg_axis) {
   info.align = var_info->align;
   info.scopes = var_info->related_scope;
+  info.value_range = var_info->value_range;
   if (var_info->max_value != nullptr) {
     info.max_value = var_info->max_value;
   } else {
@@ -394,6 +395,16 @@ std::vector<Expr> ArgsManager::GetInputVars() const {
     }
   }
   return input_vars;
+}
+
+std::vector<std::pair<Expr, std::pair<int64_t, int64_t>>> ArgsManager::GetInputVarsRange() const {
+  std::vector<std::pair<Expr, std::pair<int64_t, int64_t>>> input_vars_range;
+  for (const auto &var_info : vars_infos_) {
+    if (var_info.second.is_input_var) {
+      input_vars_range.emplace_back(std::make_pair(var_info.first, var_info.second.value_range));
+    }
+  }
+  return input_vars_range;
 }
 
 std::map<Expr, uint32_t> ArgsManager::GetConstVars() const {

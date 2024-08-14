@@ -128,6 +128,7 @@ Status GenerateTilingExpr::MakeArg(const SubAxisPtr &sub_axis,
     auto size = MakeShared<SymVarInfo>(expr);
     ATT_CHECK_NOTNULL(size, "Create sym var info failed.");
     size->align = sub_axis->align;
+    size->value_range = sub_axis->repeat.value_range;
     if (related_scopes.find(sub_axis) != related_scopes.end()) {
       for (auto &scope: related_scopes[sub_axis]) {
         size->related_scope.emplace_back(scope);
@@ -167,13 +168,9 @@ Status GenerateTilingExpr::GetSubAxisArgs(std::vector<AttAxisPtr> &arg_lists) {
       }
     }
     for (auto axis : iter.first->parent_axis) {
-      // 如果是merged轴不需要设置父轴
-      if (iter.first->axis_type == AxisPosition::MERGED) {
-        continue;
-      }
       auto att = relation.find(axis);
       if (att != relation.end()) {
-        iter.second->parent_axis = att->second;
+        iter.second->from_axis.emplace_back(att->second);
       }
     }
   }

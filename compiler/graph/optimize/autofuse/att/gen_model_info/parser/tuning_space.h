@@ -65,6 +65,7 @@ struct SizeInfo {
   bool is_zero = false;
   std::vector<std::string> nums;
   std::vector<std::string> dens;
+  std::pair<int64_t, int64_t> value_range;
 };
 
 struct SparseInfo {

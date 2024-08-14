@@ -197,6 +197,7 @@ void AscendGraphParser::ParserSubAxis(const ascir::Axis &axis, const ascir::Grap
   for (auto &den : axis.size.dens) {
     sub_axis_ptr->repeat.dens.emplace_back(graph.size_var[den].name);
   }
+  sub_axis_ptr->repeat.value_range = axis.size.value_range;
 }
 
 void AscendGraphParser::MakeSubAxisRelation(void) {

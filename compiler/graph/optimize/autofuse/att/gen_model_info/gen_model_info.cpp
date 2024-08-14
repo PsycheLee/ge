@@ -107,11 +107,13 @@ void to_json(nlohmann::json &j, const SymInfoPtr &arg) {
   std::vector<HardwareDef> related_scope;
   Expr max_value = IntImm(0);
   auto var_arg = std::dynamic_pointer_cast<SymVarInfo>(arg);
+  std::pair<int64_t, int64_t> value_range;
   if (var_arg != nullptr) {
     type = kVarType;
     max_value = var_arg->max_value;
     related_scope = var_arg->related_scope;
     align = var_arg->align;
+    value_range = var_arg->value_range;
   }
   j = nlohmann::json{
     {"type", type},
@@ -120,6 +122,8 @@ void to_json(nlohmann::json &j, const SymInfoPtr &arg) {
     {"max_value", max_value},
     {"related_scope", related_scope},
     {"align", align},
+    {"min_value", value_range.first},
+    {"max_value", value_range.second},
   };
 }
 
@@ -132,7 +136,11 @@ void to_json(nlohmann::json &j, const std::shared_ptr<AttAxis> &arg) {
     orig_axis += axis->name;
     orig_axis += ",";
   }
-  std::string parent_axis = arg->parent_axis == nullptr ? "" : arg->parent_axis->name;
+  std::string from_axis;
+  for (auto axis : arg->from_axis) {
+    from_axis += axis->name;
+    from_axis += ",";
+  }
   j = nlohmann::json{
     {"name", arg->name},
     {"axis_pos", arg->axis_pos},
@@ -141,7 +149,7 @@ void to_json(nlohmann::json &j, const std::shared_ptr<AttAxis> &arg) {
     {"is_node_innerest_dim", arg->is_node_innerest_dim},
     {"size", arg->size},
     {"orig_axis", orig_axis},
-    {"parent_axis", parent_axis},
+    {"from_axis", from_axis},
   };
 }
 

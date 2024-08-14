@@ -41,6 +41,7 @@ struct SymVarInfo : public SymInfo {
   uint32_t align{1u};
   std::vector<HardwareDef> related_scope;
   Expr max_value;
+  std::pair<int64_t, int64_t> value_range;
 };
 using SymVarInfoPtr = std::shared_ptr<SymVarInfo>;
 

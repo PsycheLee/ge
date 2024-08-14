@@ -72,6 +72,11 @@ public:
    */
   std::vector<Expr> GetInputVars() const;
   /**
+   * @brief 获取运行时输入参数
+   * @return 运行时输入的有效值范围
+   */
+  std::vector<std::pair<Expr, std::pair<int64_t, int64_t>>> GetInputVarsRange() const;
+  /**
    * @brief 获取常量变量
    * @return 所有常量变量, key:变量， value：变量的取值
    */

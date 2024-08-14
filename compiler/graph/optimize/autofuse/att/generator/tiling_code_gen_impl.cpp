@@ -64,6 +64,7 @@ Status TilingCodeGenImpl::GenTiling(const TilingModelInfo &tiling_model_info) {
       return status;
     }
   }
+  tiling_func_.AddLine(tiling_data_check_func_.GetOutputStr());
   GenEntrance(tiling_model_info);
   tiling_func_.AddLine("} // namespace att");
   tiling_func_.SaveToFile(output_path_ + kTilingFuncFileName);
@@ -92,6 +93,21 @@ inline std::vector<std::string> GetVarsNames(const std::vector<Expr>& vars)
     var_names.emplace_back(var->Str());
   }
   return var_names;
+}
+
+inline std::vector<std::string> GetVarsValidCond(const std::vector<std::pair<Expr,
+                                                                             std::pair<int64_t, int64_t>>> &vars_range)
+{
+  std::vector<std::string> var_cond;
+  for (const auto &var : vars_range) {
+    if ((var.second.first != var.second.second) && (var.second.first < var.second.second)) {
+      auto var_name = "tiling_data." + var.first->Str();
+      auto valid_cond = "(" + var_name + " < " + std::to_string(var.second.first) + ") || (" +
+                        var_name + " > " + std::to_string(var.second.second) + ")";
+      var_cond.emplace_back(valid_cond);
+    }
+  }
+  return var_cond;
 }
 
 inline std::vector<std::string> GetHardwareNames(const std::map<HardwareDef, Expr>& scopes)
@@ -126,6 +142,19 @@ void WriteTilingDataELement(CodePrinter& printer, std::set<std::string>& tiling_
   }
 }
 
+void WriteVarsCheckFunc(CodePrinter& printer, const std::vector<std::string>& var_conds, uint32_t tiling_id)
+{
+  printer.AddLine("Status TilingVarsValidCheck" + std::to_string(tiling_id) + "(TilingData &tiling_data)");
+  printer.AddLine("{");
+  for (const auto &var_cond : var_conds) {
+    printer.AddLine("  if (" + var_cond + ") {");
+    printer.AddLine("    return FAILED;");
+    printer.AddLine("  }");
+  }
+  printer.AddLine("  return SUCCESS;");
+  printer.AddLine("}");
+}
+
 Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info) {
   tiling_data_.AddLine("#ifndef ATT_TILING_DATA_H_");
   tiling_data_.AddLine("#define ATT_TILING_DATA_H_");
@@ -155,6 +184,9 @@ Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info
     WriteTilingDataELement(tiling_data_, tiling_data_vars, scope_names);
     auto const_vars = GetConstVarNames(args_manager.GetConstVars());
     WriteTilingDataELement(tiling_data_, tiling_data_vars, const_vars);
+    // 获取输入数据有效值
+    auto input_vars_cond = GetVarsValidCond(args_manager.GetInputVarsRange());
+    WriteVarsCheckFunc(tiling_data_check_func_, input_vars_cond, args_manager.GetTilingCaseId());
   }
   tiling_data_.AddLine("};");
   tiling_data_.AddLine("Status GetTiling(TilingData &tiling_data, uint32_t tilingCaseId);");
@@ -178,9 +210,13 @@ void TilingCodeGenImpl::GenEntrance(const TilingModelInfo &tiling_model_info) {
   tiling_func_.AddLine("  switch(tilingCaseId) {");
   for (const auto &model_info : tiling_model_info) {
     ArgsManager args_manager(model_info);
-    tiling_func_.AddLine(std::string("    case ") + std::to_string(args_manager.GetTilingCaseId()) + std::string("u:"));
+    auto tiling_id_str = std::to_string(args_manager.GetTilingCaseId());
+    tiling_func_.AddLine(std::string("    case ") + tiling_id_str + std::string("u:"));
+    tiling_func_.AddLine("      if (TilingVarsValidCheck" + tiling_id_str + "(tiling_data) != SUCCESS) {");
+    tiling_func_.AddLine("        return FAILED;");
+    tiling_func_.AddLine("      }");
     tiling_func_.AddLine("      tilingCaseImplPtr = std::make_shared<TilingCase" +
-      std::to_string(args_manager.GetTilingCaseId()) + "Impl>();");
+      tiling_id_str + "Impl>();");
     tiling_func_.AddLine("      break;");
   }
   tiling_func_.AddLine("    default:");

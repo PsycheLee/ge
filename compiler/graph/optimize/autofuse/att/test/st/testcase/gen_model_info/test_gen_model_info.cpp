@@ -3,7 +3,7 @@
 #include "gen_model_info.h"
 #include "ascir_ops.h"
 #include "ascir_utils.h"
-
+#include "tiling_code_generator.h"
 
 using namespace ascir::ops;
 using namespace att;
@@ -1181,4 +1181,10 @@ TEST_F(TestGenModelInfo, case0)
   att::GeneralModelInfo(graphs, model_info_list);
   att::MakeJson(model_info_list, json_info);
   std::cout << json_info << std::endl;
+
+  TilingCodeGenConfig config;
+  config.path = "./";
+  config.type = TilingImplType::HIGH_PERF;
+  TilingCodeGenerator generator;
+  EXPECT_EQ(generator.GenTilingCode(model_info_list, config), SUCCESS);
 }
