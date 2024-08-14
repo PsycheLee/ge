@@ -499,7 +499,7 @@ void UdfExecutorClient::UpdateModelInsNameByPid(pid_t pid) {
   const auto &pid_to_model_instances_name = pid_to_model_instances_name_.find(pid);
   if (pid_to_model_instances_name != pid_to_model_instances_name_.end()) {
     GELOGI("AbnormalStatus, update model ins name by pid[%d]", pid);
-    std::lock_guard<std::mutex> lk(abnormal_model_mutex_);
+    std::lock_guard<std::mutex> abnormal_lk(abnormal_model_mutex_);
     abnormal_model_instances_name_[root_model_id].insert(abnormal_model_instances_name_[root_model_id].end(),
                                                          pid_to_model_instances_name->second.begin(),
                                                          pid_to_model_instances_name->second.end());

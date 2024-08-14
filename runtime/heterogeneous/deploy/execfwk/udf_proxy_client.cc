@@ -58,9 +58,9 @@ Status UdfProxyClient::LoadModel(deployer::ExecutorRequest_BatchLoadModelMessage
   GE_CHK_STATUS_RET(TsdClient::GetInstance().CheckSupportBuiltinUdfLaunch(device_id, is_support_builtin_udf_launch_),
                     "Failed to check tsd support builtin udf launch, device_id=%d.", device_id);
   for (size_t i = 0U; i < load_model_descs.size(); ++i) {
-    const auto &load_model_desc = load_model_descs[i];
+    const auto &model_desc = load_model_descs[i];
     const auto &msg_file_path = msg_file_paths[i];
-    GE_CHK_STATUS_RET(LoadProcess(load_model_desc, msg_file_path, group_name),
+    GE_CHK_STATUS_RET(LoadProcess(model_desc, msg_file_path, group_name),
                       "Failed to load model.");
   }
   GE_TIMESTAMP_EVENT_END(LoadProcess, "starting poxy udf and loading models during deploying");
