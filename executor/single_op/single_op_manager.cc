@@ -14,6 +14,7 @@
 
 #include "graph/manager/mem_manager.h"
 #include "hybrid/common/npu_memory_allocator.h"
+#include "runtime/stream.h"
 
 namespace ge {
 Status SingleOpManager::GetOpFromModel(const std::string &model_name, const ModelData &model_data,
@@ -47,7 +48,7 @@ Status SingleOpManager::GetOpFromModel(const std::string &model_name, const Mode
 Status SingleOpManager::ReleaseResource(const void *const stream) {
   const uintptr_t resource_id = static_cast<uintptr_t>(PtrToValue(stream));
   GELOGI("ReleaseResource in. resource id = 0x%lx", static_cast<uint64_t>(resource_id));
-  const std::lock_guard<std::mutex> lk(mutex_);
+  const std::lock_guard<std::recursive_mutex> lk(mutex_);
   const auto it = stream_resources_.find(resource_id);
   if (it == stream_resources_.end()) {
     MemManager::Instance().CachingInstance(RT_MEMORY_HBM).TryFreeBlocks();
@@ -61,7 +62,7 @@ Status SingleOpManager::ReleaseResource(const void *const stream) {
 }
 
 StreamResource *SingleOpManager::GetResource(const uintptr_t resource_id, rtStream_t const stream) {
-  const std::lock_guard<std::mutex> lk(mutex_);
+  const std::lock_guard<std::recursive_mutex> lk(mutex_);
   const auto it = stream_resources_.find(resource_id);
   StreamResource *res = nullptr;
   if (it == stream_resources_.end()) {
@@ -109,7 +110,7 @@ Status SingleOpManager::GetDynamicOpFromModel(const std::string &model_name, con
 }
 
 Status SingleOpManager::DeleteSingleOp(const uint64_t op_id) {
-  const std::lock_guard<std::mutex> lk(mutex_);
+  const std::lock_guard<std::recursive_mutex> lk(mutex_);
   for (const auto &it : stream_resources_) {
     GE_CHECK_NOTNULL(it.second);
     GE_CHK_STATUS_RET(it.second->DeleteOperator(op_id));
@@ -118,7 +119,7 @@ Status SingleOpManager::DeleteSingleOp(const uint64_t op_id) {
 }
 
 Status SingleOpManager::DeleteDynamicSingleOp(const uint64_t op_id) {
-  const std::lock_guard<std::mutex> lk(mutex_);
+  const std::lock_guard<std::recursive_mutex> lk(mutex_);
   for (const auto &it : stream_resources_) {
     GE_CHECK_NOTNULL(it.second);
     GE_CHK_STATUS_RET(it.second->DeleteDynamicOperator(op_id));
@@ -127,7 +128,7 @@ Status SingleOpManager::DeleteDynamicSingleOp(const uint64_t op_id) {
 }
 
 void SingleOpManager::RegisterTilingFunc() {
-  const std::lock_guard<std::mutex> lk(mutex_);
+  const std::lock_guard<std::recursive_mutex> lk(mutex_);
   if (tiling_func_registered_) {
     return;
   }
@@ -139,12 +140,11 @@ void SingleOpManager::RegisterTilingFunc() {
 Status SingleOpManager::GetResourceId(rtStream_t const stream, uintptr_t &resource_id) {
   // runtime uses NULL to denote a default stream for each device
   if (stream == nullptr) {
-    // get current context
-    rtContext_t rt_cur_ctx = nullptr;
-    GE_CHK_RT_RET(rtCtxGetCurrent(&rt_cur_ctx));
-    // use current context as resource key instead
-    GELOGI("use context as resource key instead when default stream.");
-    resource_id = static_cast<uintptr_t>(PtrToValue(rt_cur_ctx));
+    // get current context default stream
+    rtStream_t curCtxDefaultStream = nullptr;
+    GE_CHK_RT_RET(rtCtxGetCurrentDefaultStream(&curCtxDefaultStream));
+    GELOGI("use current context default stream as resource index");
+    resource_id = static_cast<uintptr_t>(PtrToValue(curCtxDefaultStream));
   } else {
     GELOGI("use stream as resource key instead when create stream");
     resource_id = static_cast<uintptr_t>(PtrToValue(stream));

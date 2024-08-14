@@ -273,6 +273,8 @@ class RuntimeStub {
     (void)bSupport;
     return RT_ERROR_NONE;
   }
+  
+  virtual rtError_t rtCtxGetCurrentDefaultStream(rtStream_t* stm);
 
  private:
   static std::mutex mutex_;
