@@ -33,7 +33,6 @@ class TopologicalExecutionDataBuilder : public ExecutionDataBuilder {
   }
 
  private:
-  ge::graphStatus CreateWatchers(GraphNode &graph_nodes, ResourceGuard *resource_guard);
   ge::graphStatus CreateExecutionData(GraphNode &graph_node, TopologicalExecutionData *execution_data,
                                       ResourceGuard *resource_guard) const;
 

@@ -14,6 +14,7 @@
 
 #include "engine/gelocal/inputs_converter.h"
 #include "graph/utils/graph_utils.h"
+#include "graph/utils/graph_dump_utils.h"
 #include "graph_builder/value_holder_generator.h"
 #include "common/share_graph.h"
 #include "faker/global_data_faker.h"
@@ -29,17 +30,8 @@
 using namespace ge;
 namespace gert {
 namespace {
-struct NodeFrame {
-  explicit NodeFrame(const ge::FastNode *const node) {
-    num_all_inputs = node->GetAllInNodes().size();
-    num_all_outputs = node->GetAllOutNodes().size();
-  }
-  size_t num_all_inputs;
-  size_t num_all_outputs;
-};
-}  // namespace
-const static std::string kStubLowerFunc = "_stub_lower_func";
-
+const std::string kStubLowerFunc = "_stub_lower_func";
+}
 class ReadInIfOrCaseNodeUT : public bg::BgTestAutoCreate3StageFrame {
  public:
   // 获取BranchPivot或者BranchDone对应的subgraph
@@ -54,13 +46,8 @@ class ReadInIfOrCaseNodeUT : public bg::BgTestAutoCreate3StageFrame {
   }
 
   void LoadIfAndCheck(const ge::FastNode *lower_if_node) {
-    NodeFrame node_frame(lower_if_node);
     GraphNode graph_node;
-    EXPECT_EQ(GraphNode::ReadInNodeHasSubgraph(lower_if_node), ge::GRAPH_SUCCESS);
-    EXPECT_TRUE(lower_if_node->GetInDataNodes().empty());
-    EXPECT_TRUE(lower_if_node->GetInControlNodes().empty());
-    EXPECT_TRUE(lower_if_node->GetOutDataNodes().empty());
-    EXPECT_TRUE(lower_if_node->GetOutControlNodes().empty());
+    EXPECT_EQ(graph_node.ReadInNodeHasSubgraph(lower_if_node), ge::GRAPH_SUCCESS);
 
     auto cond_graph = ge::FastNodeUtils::GetSubgraphFromNode(lower_if_node, 0);
     auto then_graph = ge::FastNodeUtils::GetSubgraphFromNode(lower_if_node, 1);
@@ -69,10 +56,31 @@ class ReadInIfOrCaseNodeUT : public bg::BgTestAutoCreate3StageFrame {
     EXPECT_NE(then_graph, nullptr);
     EXPECT_NE(else_graph, nullptr);
 
+    const auto is_no_need_update = [](const char *node_type) {
+      return IsGraphInputNode(node_type) || IsGraphOutputNode(node_type) || IsUsrOutputNode(node_type) ||
+             IsMemTransferNode(node_type) || IsStroreConstDataNode(node_type);
+    };
     auto switch_notify = ge::ExecuteGraphUtils::FindFirstNodeMatchType(cond_graph, "SwitchNotify");
     auto wait_anyone = ge::ExecuteGraphUtils::FindFirstNodeMatchType(cond_graph, "WaitAnyone");
-    EXPECT_EQ(switch_notify->GetInControlNodes().size(), node_frame.num_all_inputs);
-    EXPECT_EQ(wait_anyone->GetOutControlNodes().size(), node_frame.num_all_outputs);
+    int64_t incre_indegree = 0;
+    for (auto in_node : lower_if_node->GetAllInNodes()) {
+      if (is_no_need_update(in_node->GetTypePtr())) {
+        continue;
+      }
+      ++incre_indegree;
+      auto &nodes = graph_node.additional_add_info[in_node];
+      EXPECT_TRUE(std::find(nodes.begin(), nodes.end(), switch_notify) != nodes.end());
+    }
+    EXPECT_EQ(incre_indegree, graph_node.additional_indegree_info[switch_notify]);
+
+    for (auto out_node : lower_if_node->GetAllOutNodes()) {
+      if (is_no_need_update(out_node->GetTypePtr())) {
+        continue;
+      }
+      auto &nodes = graph_node.additional_add_info[wait_anyone];
+      EXPECT_TRUE(std::find(nodes.begin(), nodes.end(), out_node) != nodes.end());
+      EXPECT_GE(graph_node.additional_indegree_info[out_node], 0);
+    }
 
     const static auto kIsZeroInDegree = [](const ge::FastNode *const n) {
       auto op_type = n->GetTypePtr();
@@ -95,17 +103,34 @@ class ReadInIfOrCaseNodeUT : public bg::BgTestAutoCreate3StageFrame {
       ASSERT_NE(branch, nullptr);
       if (n->GetType() == "BranchPivot") {
         for (auto &node : branch->GetDirectNode()) {
-          if (!kPivotGuard(node)) {
+          if (!kPivotGuard(node) || is_no_need_update(node->GetTypePtr())) {
             continue;
           }
-          auto nodes = n->GetOutControlNodes();
+          auto &nodes = graph_node.additional_add_info[n];
           EXPECT_TRUE(std::find(nodes.begin(), nodes.end(), node) != nodes.end());
+          EXPECT_GT(graph_node.additional_indegree_info[node], 0);
         }
+
       } else if (n->GetType() == "BranchDone") {
-        auto nodes = n->GetInControlNodes();
         auto net_output = ge::ExecuteGraphUtils::FindFirstNodeMatchType(branch, "InnerNetOutput");
         for (auto &node : net_output->GetInDataNodes()) {
-          EXPECT_TRUE(std::find(nodes.begin(), nodes.end(), node) != nodes.end());
+          if (is_no_need_update(node->GetTypePtr())) {
+            continue;
+          }
+          auto &nodes = graph_node.additional_add_info[node];
+          EXPECT_TRUE(std::find(nodes.begin(), nodes.end(), n) != nodes.end());
+          EXPECT_GT(graph_node.additional_indegree_info[n], 0);
+        }
+        for (const auto node : branch->GetDirectNode()) {
+          // 除InnerNetOutput之外的所有叶子节点
+          if ((node->GetAllOutNodes().empty()) && (node->GetType() != "InnerNetOutput")) {
+            if (is_no_need_update(node->GetTypePtr())) {
+              continue;
+            }
+            auto &nodes = graph_node.additional_add_info[node];
+            EXPECT_TRUE(std::find(nodes.begin(), nodes.end(), n) != nodes.end());
+            EXPECT_GT(graph_node.additional_indegree_info[n], 0);
+          }
         }
       }
     }
@@ -142,6 +167,7 @@ TEST_F(ReadInIfOrCaseNodeUT, ReadInIf_Success_TwoGraphs) {
   auto execute_graph =
       bg::ValueHolder::PopGraphFrame(ConvertDevMemValueHoldersToValueHolders(if_lower_result.out_addrs), if_lower_result.order_holders)->GetExecuteGraph();
   ASSERT_NE(execute_graph, nullptr);
+
   auto lower_if_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(execute_graph.get(), "If");
   EXPECT_NE(lower_if_node, nullptr);
 

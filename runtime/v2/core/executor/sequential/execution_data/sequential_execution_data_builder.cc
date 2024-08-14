@@ -134,18 +134,23 @@ SequentialExecutionDataBuilder &SequentialExecutionDataBuilder::ReOrderByPriorit
 ge::graphStatus SequentialExecutionDataBuilder::ReadInOneNode(ge::FastNode *const node, GraphNode &graph_nodes,
                                                               ResourceGuard *resource_guard) {
   const auto node_type = node->GetTypePtr();
-  if (IsInnerDataType(node_type) || IsInnerOutput(node_type) || IsTypeOutputData(node_type)) {
+  // 处理3类和4类节点
+  if (IsMemTransferNode(node_type) || IsUsrOutputNode(node_type)) {
     return ge::GRAPH_SUCCESS;
   }
-  if (IsFeedType(node_type) || IsConstFeedType(node_type)) {
+  // 处理1类节点：图输入
+  if (IsGraphInputNode(node_type)) {
     return graph_nodes.ReadInFeed(node, graph_async_value_);
   }
-  if (IsOutputType(node_type)) {
+  // 处理2类节点：图输出
+  if (IsGraphOutputNode(node_type)) {
     return graph_nodes.ReadInNetOutput(node, graph_async_value_);
   }
-  if (!node->GetOpDescBarePtr()->GetSubgraphNameIndexes().empty()) {
-    return GraphNode::ReadInNodeHasSubgraph(node);
+  // 处理5类节点：含子图节点
+  if (IsHasSubGraphNode(node_type)) {
+    return graph_nodes.ReadInNodeHasSubgraph(node);
   }
+  // 6类和7类节点在图上有执行节点，需要创建执行node
   Node *exe_node = graph_nodes.ReadInNode(node, graph_async_value_);
   GE_ASSERT_NOTNULL(exe_node);
 

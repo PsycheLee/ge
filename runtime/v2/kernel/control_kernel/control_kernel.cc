@@ -197,7 +197,6 @@ ge::graphStatus CondSwitchNotifyKernel(KernelContext *context) {
   size_t branch_index = context->GetInputValue<bool>(0) ? 0U : 1U;
   GE_ASSERT_TRUE(signal->receiver_num > branch_index);
   signal->target_receiver = signal->receivers[branch_index];
-
   return ge::GRAPH_SUCCESS;
 }
 

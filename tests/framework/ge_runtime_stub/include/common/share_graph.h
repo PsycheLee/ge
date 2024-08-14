@@ -38,6 +38,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr WhileGraph2(bool instance_name_as_graph_name = false);
   static ge::ComputeGraphPtr WhileGraph3(bool instance_name_as_graph_name = false);
   static ge::ComputeGraphPtr WhileGraphXBody(bool instance_name_as_graph_name = false);
+  static ge::ComputeGraphPtr WhileGraphCascade(bool instance_name_as_graph_name = false);
   static ge::ComputeGraphPtr WhileGraphInPartitionCall(bool instance_name_as_graph_name);
   static ge::ComputeGraphPtr BuildGraphRefdataWhile();
   static ge::ComputeGraphPtr IfOneBranchGraph();
