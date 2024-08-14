@@ -33,8 +33,11 @@ class TensorSizeCalculator {
       const string &direction, size_t i, bool output_real_calc_flag, int64_t &tensor_size);
 
   static Status CalcInputOpTensorSize(const ge::NodePtr &node, const int32_t &output_real_calc_flag);
+  
+  static bool IsEndNoteOuputNode(const ge::OutDataAnchorPtr &anchor);
 
-  static Status CalcOutputOpTensorSize(const ge::OpDesc &op_desc, const int32_t &output_real_calc_flag);
+  static Status CalcOutputOpTensorSize(const ge::OpDesc &op_desc, const int32_t &output_real_calc_flag,
+                                       const ge::Node::Vistor<ge::OutDataAnchorPtr> &output_data_anchors);
 };
 }  // namespace fe
 
