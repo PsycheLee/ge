@@ -63,7 +63,7 @@ TEST_F(TestAscendcApiPerf, case0)
   auto perf = GetPerfFunc(op_type);
   auto ret = perf(op_type, input_shapes, output_shapes, left_space);
   std::cout << ret.begin()->second->Str() << std::endl;
-  EXPECT_EQ(ret.begin()->second->Str(), "51200/387");
+  EXPECT_EQ(ret.begin()->second->Str(), "(double)(51200)/(double)(387)");
 }
 
 TEST_F(TestAscendcApiPerf, case1)
@@ -93,7 +93,7 @@ TEST_F(TestAscendcApiPerf, case1)
   auto perf = GetPerfFunc(op_type);
   auto ret = perf(op_type, input_shapes, output_shapes, left_space);
   std::cout << ret.begin()->second->Str() << std::endl;
-  EXPECT_EQ(ret.begin()->second->Str(), "56960/9");
+  EXPECT_EQ(ret.begin()->second->Str(), "(double)(56960)/(double)(9)");
 }
 
 TEST_F(TestAscendcApiPerf, case2)
@@ -123,7 +123,7 @@ TEST_F(TestAscendcApiPerf, case2)
   auto perf = GetPerfFunc(op_type);
   auto ret = perf(op_type, input_shapes, output_shapes, left_space);
   std::cout << ret.begin()->second->Str() << std::endl;
-  EXPECT_EQ(ret.begin()->second->Str(), "8656/99");
+  EXPECT_EQ(ret.begin()->second->Str(), "(double)(8656)/(double)(99)");
 }
 
 TEST_F(TestAscendcApiPerf, case3)
@@ -162,7 +162,7 @@ TEST_F(TestAscendcApiPerf, case3)
   auto perf = GetPerfFunc(op_type);
   auto ret = perf(op_type, input_shapes, output_shapes, left_space);
   std::cout << ret.begin()->second->Str() << std::endl;
-  EXPECT_EQ(ret.begin()->second->Str(), "232875/4096");
+  EXPECT_EQ(ret.begin()->second->Str(), "(double)(232875)/(double)(4096)");
 }
 
 TEST_F(TestAscendcApiPerf, case4)
@@ -192,7 +192,7 @@ TEST_F(TestAscendcApiPerf, case4)
   auto perf = GetPerfFunc(op_type);
   auto ret = perf(op_type, input_shapes, output_shapes, left_space);
   std::cout << ret.begin()->second->Str() << std::endl;
-  EXPECT_EQ(ret.begin()->second->Str(), "8036/9");
+  EXPECT_EQ(ret.begin()->second->Str(), "(double)(8036)/(double)(9)");
 }
 
 TEST_F(TestAscendcApiPerf, case5)
@@ -222,5 +222,5 @@ TEST_F(TestAscendcApiPerf, case5)
   auto perf = GetPerfFunc(op_type);
   auto ret = perf(op_type, input_shapes, output_shapes, left_space);
   std::cout << ret.begin()->second->Str() << std::endl;
-  EXPECT_EQ(ret.begin()->second->Str(), "8036/3");
+  EXPECT_EQ(ret.begin()->second->Str(), "(double)(8036)/(double)(3)");
 }
