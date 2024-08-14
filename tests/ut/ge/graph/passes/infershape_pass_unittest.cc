@@ -170,7 +170,13 @@ static NodePtr CreateNode(ComputeGraph &graph, const string &name, const string 
 }
 
 TEST_F(UtestGraphInfershapePass, infershape_pass_failed) {
+  int event_log_level;
+  int log_level_backup = dlog_getlevel(GE_MODULE_NAME, &event_log_level);
+  dlog_setlevel(GE_MODULE_NAME, 1, event_log_level);
   GeTensorDesc ge_tensor_desc(GeShape({-2, 2, 3, 4}), ge::FORMAT_NCHW, DT_FLOAT16);
+  std::vector<std::pair<int64_t, int64_t>> shape_range = {{0,-1},{2,2},{3,3},{4,4}};
+  ge_tensor_desc.SetShapeRange(shape_range);
+  ge_tensor_desc.SetOriginShapeRange(shape_range);
   string type = "AddN";
   auto addn_op_desc = std::make_shared<OpDesc>("AddN", type);
   addn_op_desc->AddInputDesc(ge_tensor_desc);
@@ -181,6 +187,7 @@ TEST_F(UtestGraphInfershapePass, infershape_pass_failed) {
 
   InferShapePass infershape_pass;
   EXPECT_EQ(infershape_pass.Run(addn_node), GRAPH_FAILED);
+  dlog_setlevel(GE_MODULE_NAME, log_level_backup, event_log_level);
 }
 
 TEST_F(UtestGraphInfershapePass, stop_node_for_while_loop) {

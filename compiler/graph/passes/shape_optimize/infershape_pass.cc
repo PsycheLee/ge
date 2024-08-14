@@ -29,23 +29,27 @@ namespace ge {
 namespace {
 constexpr int32_t kSwitchExitAnchorIndex = 0;
 constexpr int32_t kSwitchPredAnchorIndex = 1;
-void SerialShapeRange(const GeTensorDescPtr &desc, std::string &desc_str) {
-  desc_str += "[";
+void SerialSingleShapeRange(const std::vector<std::pair<int64_t, int64_t>> &shape_range, std::stringstream &desc_str) {
+  if (!shape_range.empty()) {
+    desc_str << "{" << shape_range[0].first << "," << shape_range[0].second << "}";
+    for (size_t i = 1U; i < shape_range.size(); ++i) {
+      desc_str << ",{";
+      desc_str << std::to_string(shape_range[i].first) << "," << std::to_string(shape_range[i].second);
+      desc_str << "}";
+    }
+  }
+}
+void SerialShapeRange(const GeTensorDescPtr &desc, std::stringstream &desc_str) {
+  desc_str << "[";
   std::vector<std::pair<int64_t, int64_t>> shape_range;
   (void)desc->GetShapeRange(shape_range);
-  for (const auto &pair : shape_range) {
-    desc_str += "{";
-    desc_str += std::to_string(pair.first) + "," + std::to_string(pair.second);
-    desc_str += "},";
-  }
-  desc_str += "]";
+  SerialSingleShapeRange(shape_range, desc_str);
+  desc_str << "],origin_shape_range:[";
   shape_range.clear();
+
   (void)desc->GetOriginShapeRange(shape_range);
-  for (const auto &pair : shape_range) {
-    desc_str += ",{";
-    desc_str += std::to_string(pair.first) + "," + std::to_string(pair.second);
-    desc_str += "},";
-  }
+  SerialSingleShapeRange(shape_range, desc_str);
+  desc_str << "]";
 }
 void UpdateShapeAndDType(const GeTensorDescPtr &src, const GeTensorDescPtr &dst) {
   dst->SetOriginShape(src->GetOriginShape());
@@ -71,9 +75,9 @@ std::string InferShapePass::SerialTensorInfo(const GeTensorDescPtr &tensor_desc)
   ss << "origin_shape:[" << tensor_desc->GetOriginShape().ToString() << "],";
   ss << "origin_format:" << TypeUtils::FormatToSerialString(tensor_desc->GetOriginFormat()) << ",";
   ss << "origin_dtype:" << TypeUtils::DataTypeToSerialString(tensor_desc->GetOriginDataType()) << ",";
-  std::string range_str;
+  std::stringstream range_str;
   SerialShapeRange(tensor_desc, range_str);
-  ss << "(shape_range:" << range_str << ")";
+  ss << "shape_range:" << range_str.str();
   return ss.str();
 }
 Status InferShapePass::SuspendV1LoopExitNodes(const NodePtr &node) {

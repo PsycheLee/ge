@@ -658,10 +658,6 @@ Status InitializeHeterogeneousRuntime(const std::map<std::string, std::string> &
   return SUCCESS;
 }
 
-Status GenDataFlowDeployPlan(const std::map<std::string, std::string> &compileOptions,
-                         const ComputeGraphPtr &compute_graph) {
-  return SUCCESS;
-}
 
 class MockMmpa : public MmpaStubApiGe {
  public:
@@ -671,8 +667,6 @@ class MockMmpa : public MmpaStubApiGe {
   void *DlSym(void *handle, const char *func_name) override {
     if (std::string(func_name) == "InitializeHeterogeneousRuntime") {
       return (void *) &InitializeHeterogeneousRuntime;
-    } else if (std::string(func_name) == "GenDataFlowDeployPlan") {
-      return (void *) &GenDataFlowDeployPlan;
     }
     return dlsym(handle, func_name);
   }

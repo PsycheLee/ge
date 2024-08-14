@@ -25,7 +25,7 @@ class DataFlowGraphAutoDeployer {
  private:
   static Status GetConfigDeployInfo(std::map<std::string, std::pair<std::string, std::string>> &deploy_logic_device_map,
                                     std::map<std::string, std::pair<uint32_t, uint32_t>> &device_id_to_mem_cfg,
-                                    bool &dynamic_schedule_enable, const DataFlowGraph &data_flow_graph);
+                                    bool &dynamic_schedule_enable);
   static Status GetDeployLogicDeviceFromBatchInfo(
       std::map<std::string, std::pair<std::string, std::string>> &deploy_logic_device_map,
       std::set<std::string> &logic_device_ids,
@@ -56,8 +56,6 @@ class DataFlowGraphAutoDeployer {
   static Status SetMemCfgRecord(const uint32_t &std_mem_size, const uint32_t &shared_mem_size,
                                 const std::vector<std::string> &expand_logic_device_ids,
                                 std::map<std::string, std::pair<uint32_t, uint32_t>> &device_id_to_mem_cfg);
-  static Status AutoDeployDataFlowGraphRefreshSet(const DataFlowGraph &data_flow_graph,
-                                                  const std::string deploy_info_path);
 };
 }  // namespace ge
 #endif  // AIR_COMPILER_PNE_DATA_FLOW_GRAPH_DATA_FLOW_GRAPH_AUTO_DEPLOYER_H

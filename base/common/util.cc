@@ -173,11 +173,22 @@ uint32_t GetCurrentSecondTimestap() {
   return static_cast<uint32_t>(total_use_time);
 }
 
+void RemoveDoubleHyphen(std::string &str) {
+  size_t pos = 2UL;
+  if (!str.empty()) {
+    if (str.substr(0, pos) == "--") {
+      str.erase(0, pos);
+    }
+  }
+}
+
 bool CheckInputPathValid(const std::string &file_path, const std::string &atc_param) {
   // The specified path is empty
   if (file_path.empty()) {
     if (!atc_param.empty()) {
-      REPORT_INPUT_ERROR("E10004", std::vector<std::string>({"parameter"}), std::vector<std::string>({atc_param}));
+      std::string para = atc_param;
+      RemoveDoubleHyphen(para);
+      REPORT_INPUT_ERROR("E10004", std::vector<std::string>({"parameter"}), std::vector<std::string>({para}));
     } else {
       const std::string &err_msg = "File path is invalid.";
       REPORT_INPUT_ERROR("E19000", std::vector<std::string>({"patch", "errmsg"}),

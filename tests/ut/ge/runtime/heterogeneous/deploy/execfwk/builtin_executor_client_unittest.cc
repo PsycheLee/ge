@@ -122,6 +122,24 @@ TEST_F(BuiltinExecutorClientTest, TestInitAndFinalize) {
   EXPECT_EQ(client.Finalize(), SUCCESS);
 }
 
+TEST_F(BuiltinExecutorClientTest, TestNpuOnHostInitAndFinalize) {
+  std::string PNE_ID_NPU = "NPU";
+  SubprocessManager::GetInstance().executable_paths_[PNE_ID_NPU] = "npu_executor";
+  auto mock_runtime = std::make_shared<MockRuntime>();
+  RuntimeStub::SetInstance(mock_runtime);
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
+
+  auto is_npu = DeployLocation::IsNpu();
+  GE_MAKE_GUARD(recover, [is_npu]() { DeployLocation::is_npu_ = is_npu; });
+  DeployLocation::is_npu_ = false;
+  PneExecutorClient::ClientContext context = {};
+  context.device_id = 0;
+  context.device_type = static_cast<int32_t>(NPU);
+  BuiltinExecutorClient client(0);
+  EXPECT_EQ(client.Initialize(), SUCCESS);
+  EXPECT_EQ(client.Finalize(), SUCCESS);
+}
+
 TEST_F(BuiltinExecutorClientTest, TestInitAndFinalize_StartByTsd) {
   auto is_npu = DeployLocation::IsNpu();
   DeployLocation::is_npu_ = true;

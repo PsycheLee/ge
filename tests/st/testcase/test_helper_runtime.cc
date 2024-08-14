@@ -2047,10 +2047,6 @@ int32_t InitCpuSchedulerStub(const CpuSchedInitParam *const initParam) {
   return 0;
 }
 
-Status GenDataFlowDeployPlan(const std::map<std::string, std::string> &options,
-                             const ComputeGraphPtr &compute_graph) {
-  return SUCCESS;
-}
 
 class MockMmpaForHeterogeneousRuntime : public MmpaStubApiGe {
  public:
@@ -2060,8 +2056,7 @@ class MockMmpaForHeterogeneousRuntime : public MmpaStubApiGe {
         std::string(file_name) == "libaicpu_scheduler.so" ||
         std::string(file_name) == "libhost_aicpu_scheduler.so" ||
         std::string(file_name) == "libtsdclient.so" ||
-        std::string(file_name) == "libdataflow_auth.so" ||
-        std::string(file_name) == "libauto_data_flow_plan.so") {
+        std::string(file_name) == "libdataflow_auth.so") {
       return (void *) 0x8888;
     } else if (std::string(file_name).find("libhcom_graph_adaptor.so") != std::string::npos ||
         std::string(file_name).find("libhccl_heterog.so") != std::string::npos) {
@@ -2117,8 +2112,6 @@ class MockMmpaForHeterogeneousRuntime : public MmpaStubApiGe {
       return (void *) &DataFlowAuthSign;
     } else if (std::string(func_name) == "DataFlowAuthVerify") {
       return (void *) &DataFlowAuthVerify;
-    } else if (std::string(func_name) == "GenDataFlowDeployPlan") {
-      return (void *) &GenDataFlowDeployPlan;
     } else if (std::string(func_name) == "CheckKernelSupported") {
       return (void *) &AICPUModelCheckKernelSupportedStub;
     } else if (std::string(func_name) == "HcomDestroy") {

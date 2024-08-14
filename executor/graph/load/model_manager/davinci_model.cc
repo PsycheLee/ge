@@ -2917,7 +2917,7 @@ Status DavinciModel::CpuModelRepeat() {
 
 Status DavinciModel::CpuStaticInputShapeValidate() {
   if (!aicpu_resources_.GetStaticModelShapeConfigRet() || model_queue_param_.no_need_check_inputs) {
-    GELOGI("GetStaticModelShapeConfigRet is Failed or no need check inputs[%d], skip.",
+    GELOGI("GetStaticModelShapeConfigRet is not support or no need check inputs[%d], skip.",
            static_cast<int32_t>(model_queue_param_.no_need_check_inputs));
     return SUCCESS;
   }
