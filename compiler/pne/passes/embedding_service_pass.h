@@ -19,7 +19,7 @@ class EmbeddingServicePass : public GraphPass {
   Status Run(ComputeGraphPtr graph);
 
  private:
-  Status SetMaxNumAndExecuteTimes(const ComputeGraphPtr &graph);
+  Status SetMaxNumAndExecuteTimes(const ComputeGraphPtr &graph) const;
 
   Status GetLookupAttrsFromNode(const NodePtr &node, int32_t &max_num_limit, int32_t &embedding_dim_limit) const;
 
