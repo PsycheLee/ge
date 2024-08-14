@@ -279,7 +279,6 @@ void RunAndCheckTrainGraph(Session &session) {
 
   // 5.run graph with stream async
   rtStream_t stream = 0;// todo
-  Synchronizer sync;
   std::vector<ge::Tensor> g1_inputs;
   std::vector<ge::Tensor> g1_outputs;
   g1_inputs.emplace_back(TensorAdapter::AsTensor(*GenerateTensor({8,3,16,16}))); // data1
@@ -289,7 +288,6 @@ void RunAndCheckTrainGraph(Session &session) {
   g1_outputs.emplace_back(TensorAdapter::AsTensor(*GenerateTensor({8,3,16,16}))); // output
   ret = session.RunGraphWithStreamAsync(3, stream, g1_inputs, g1_outputs);
   EXPECT_EQ(ret, SUCCESS);
-  sync.WaitFor(30);
 
   // 6.校验结果
   // 6.1 check offset
@@ -721,6 +719,7 @@ TEST_F(RefDataSt, refdata_in_subgraph_compile) {
     return GRAPH_SUCCESS;
   };
   ge_env.InstallDefault().Install(FakeOp(CAST).InfoStoreAndBuilder("AicoreLib").InferShape(infer_fun));
+  ge_env.InstallDefault().Install(FakeOp(RELU).InfoStoreAndBuilder("AicoreLib").InferShape(infer_fun));
   ge_env.InstallDefault().Install(FakeOp(IDENTITY).InfoStoreAndBuilder("AicoreLib").InferShape(infer_fun));
 
   std::map<AscendString, AscendString> options;
@@ -804,7 +803,7 @@ TEST_F(RefDataSt, refdata_has_transdata_assign_in_subgraph_compile) {
   // 1.预置校验
   DUMP_GRAPH_WHEN("AfterBuildModel");
   // 2.构图
-  auto compute_graph = gert::ShareGraph::IfGraphWithRefData();
+  auto compute_graph = gert::ShareGraph::IfGraphWithRefData1();
   auto train_graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
 
   // 3.add graph

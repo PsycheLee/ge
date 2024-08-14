@@ -45,6 +45,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr IfOneBranchGraph2();
   static ge::ComputeGraphPtr IfGraphShapeChangedOneBranch();
   static ge::ComputeGraphPtr IfGraphWithRefData();
+  static ge::ComputeGraphPtr IfGraphWithRefData1();
   static ge::ComputeGraphPtr IfGraphWithRefDataAssignInsideSubgraph();
   static ge::ComputeGraphPtr IfWithDifferentPlacementSubgraph();
   static ge::ComputeGraphPtr BinaryKernelTypicalGraph();
