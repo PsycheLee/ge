@@ -94,7 +94,7 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   ASSERT_EQ(split_variable->GetDataInNum(), input_num);
   ASSERT_EQ(split_variable->GetDataOutNum(), output_num);
 
-  auto run_context = BuildKernelRunContext(input_num, output_num);
+  auto run_context = KernelRunContextFaker().KernelIONum(input_num, output_num).NodeIoNum(0, 1).Build();
 
   auto kernel_context = run_context.GetContext<KernelContext>();
   auto var_id = (char *)"VAR_VariableUtest.SplitVariable";
@@ -130,9 +130,14 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto storage_shape = kernel_context->GetOutputPointer<StorageShape>(0);
   ASSERT_EQ(storage_shape->GetOriginShape(), GeShapeToGertShape(var_desc.GetOriginShape()));
   ASSERT_EQ(storage_shape->GetStorageShape(), GeShapeToGertShape(var_desc.GetShape()));
+  auto storage_shape_tensor = kernel_context->GetOutputPointer<Tensor>(0);
+  ASSERT_EQ(storage_shape_tensor->GetOriginShape(), GeShapeToGertShape(var_desc.GetOriginShape()));
+  ASSERT_EQ(storage_shape_tensor->GetStorageShape(), GeShapeToGertShape(var_desc.GetShape()));
+  ASSERT_EQ(storage_shape_tensor->GetAddr(), nullptr);
 
   auto gert_td = kernel_context->GetOutputPointer<GertTensorData>(1);
   ASSERT_EQ(gert_td->GetAddr(), tensor_data.GetAddr());
   ASSERT_EQ(gert_td->GetPlacement(), TensorPlacement::kOnDeviceHbm);
+  run_context.FreeAll();
 }
 }  // namespace gert

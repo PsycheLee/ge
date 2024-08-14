@@ -27,6 +27,13 @@
 #include "value_holder_generator.h"
 #include "bg_model_desc.h"
 #include "bg_memory.h"
+#include "graph/ge_local_context.h"
+#include "exe_graph/runtime/data_dependent_interpreter.h"
+#include "register/op_impl_registry.h"
+#include "graph/ge_context.h"
+#include "common/context/local_context.h"
+#include "runtime/dev.h"
+#include "runtime/config.h"
 
 namespace gert {
 namespace bg {
@@ -394,11 +401,36 @@ ge::Status BuildTilingAppendMemCheckArgsSize(const ge::NodePtr &node, const std:
   return ge::SUCCESS;
 }
 
-void BuildTilingAppendMemCheckInputs(const ge::NodePtr &node, std::vector<ValueHolderPtr> &input_vec,
-                                     const std::vector<ValueHolderPtr> &input_shapes,
-                                     const std::vector<ValueHolderPtr> &output_shapes,
-                                     const std::vector<ValueHolderPtr> &tiling_ret,
-                                     LoweringGlobalData &global_data) {
+ge::Status GetArgsFormatForTilingData(const ge::NodePtr &node, std::string &args_format_str,
+                                      const LoweringGlobalData::NodeCompileResult *compile_result) {
+  const auto op_desc = node->GetOpDescBarePtr();
+  if (ge::AttrUtils::HasAttr(op_desc, ge::ATTR_NAME_ALIAS_ENGINE_NAME)) {
+    // MixL2场景
+    const domi::TaskDef &task_def = compile_result->task_defs.at(0U);
+    const domi::FftsPlusTaskDef &ffts_plus_task_def = task_def.ffts_plus_task();
+    const int32_t mixl2_ctx_no = ffts_plus_task_def.ffts_plus_ctx_size() - 1;
+    GELOGD("[Tiling]MixL2 OP[%s] get task no.%d", op_desc->GetNamePtr(), mixl2_ctx_no);
+    if (mixl2_ctx_no >= 0) {
+      const domi::FftsPlusCtxDef &ctx_def = ffts_plus_task_def.ffts_plus_ctx(mixl2_ctx_no);
+      args_format_str = ctx_def.mix_aic_aiv_ctx().args_format();
+    }
+  } else if (op_desc->GetType() == ge::PARTITIONEDCALL) {
+    GELOGW("Node[%s] ffts task not support", node->GetNamePtr());
+    return ge::UNSUPPORTED;
+  } else {
+    const domi::TaskDef *task_def = GetTaskDef(node, compile_result, TaskDefType::kAICore);
+    GE_IF_BOOL_EXEC(task_def == nullptr, GELOGW("Node[%s] get task null", node->GetNamePtr());
+                    return ge::UNSUPPORTED);
+    args_format_str = task_def->kernel().context().args_format();
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status BuildTilingAppendMemCheckInputs(const ge::NodePtr &node, std::vector<ValueHolderPtr> &input_vec,
+                                           const std::vector<ValueHolderPtr> &input_shapes,
+                                           const std::vector<ValueHolderPtr> &output_shapes,
+                                           const std::vector<ValueHolderPtr> &tiling_ret,
+                                           LoweringGlobalData &global_data) {
   GELOGD("[Tiling] Start build TilingAppendMemCheck kernel");
   int64_t ori_op_param_size = 0L;
   const auto op_desc = node->GetOpDescBarePtr();
@@ -413,23 +445,10 @@ void BuildTilingAppendMemCheckInputs(const ge::NodePtr &node, std::vector<ValueH
                         sizeof(size_t), false));
 
   auto compile_result = global_data.FindCompiledResult(node);
+  GE_IF_BOOL_EXEC(compile_result == nullptr, GELOGW("Node[%s] get compile result null", node->GetNamePtr());
+                  return ge::UNSUPPORTED);
   std::string args_format_str;
-  if (ge::AttrUtils::HasAttr(op_desc, ge::ATTR_NAME_ALIAS_ENGINE_NAME)) {
-    // MixL2场景
-    const domi::TaskDef &task_def = compile_result->task_defs.at(0U);
-    const domi::FftsPlusTaskDef &ffts_plus_task_def = task_def.ffts_plus_task();
-    const int32_t mixl2_ctx_no = ffts_plus_task_def.ffts_plus_ctx_size() - 1;
-    GELOGD("[Tiling]MixL2 OP[%s] get task no.%d", op_desc->GetNamePtr(), mixl2_ctx_no);
-    if (mixl2_ctx_no >= 0) {
-      const domi::FftsPlusCtxDef &ctx_def = ffts_plus_task_def.ffts_plus_ctx(mixl2_ctx_no);
-      args_format_str = ctx_def.mix_aic_aiv_ctx().args_format();
-    }
-  } else {
-    const domi::TaskDef *task_def = GetTaskDef(node, compile_result, TaskDefType::kAICore);
-    GE_IF_BOOL_EXEC(task_def == nullptr, GELOGW("Node[%s] get task null", node->GetNamePtr());
-                    return);
-    args_format_str = task_def->kernel().context().args_format();
-  }
+  GE_ASSERT_SUCCESS(GetArgsFormatForTilingData(node, args_format_str, compile_result));
   std::vector<int64_t> in_args_sizes;
   std::vector<int64_t> out_args_sizes;
   if (!args_format_str.empty()) {
@@ -446,7 +465,7 @@ void BuildTilingAppendMemCheckInputs(const ge::NodePtr &node, std::vector<ValueH
   }
   input_vec.emplace_back(CreateContVecHolder(in_args_sizes));
   input_vec.emplace_back(CreateContVecHolder(out_args_sizes));
-  return;
+  return ge::SUCCESS;
 }
 
 /*                +--> Tiling <---+---------------+
@@ -486,9 +505,12 @@ std::vector<ValueHolderPtr> Tiling(const ge::NodePtr &node, const std::vector<Va
       return tiling_ret;
     }
     std::vector<ValueHolderPtr> input_vec;
-    BuildTilingAppendMemCheckInputs(node, input_vec, input_shapes, output_shapes, tiling_ret, global_data);
-    tiling_ret[TilingContext::kOutputWorkspace] = ValueHolder::CreateSingleDataOutput("TilingAppendMemCheck",
-                                                                                      input_vec);
+    const auto ret =
+        BuildTilingAppendMemCheckInputs(node, input_vec, input_shapes, output_shapes, tiling_ret, global_data);
+    if (ret == ge::SUCCESS) {
+      tiling_ret[TilingContext::kOutputWorkspace] =
+          ValueHolder::CreateSingleDataOutput("TilingAppendMemCheck", input_vec);
+    }
     return tiling_ret;
   }
 }
@@ -518,9 +540,12 @@ std::vector<ValueHolderPtr> FallibleTiling(const ge::NodePtr &node, const std::v
       return tiling_ret;
     }
     std::vector<ValueHolderPtr> input_vec;
-    BuildTilingAppendMemCheckInputs(node, input_vec, input_shapes, output_shapes, tiling_ret, global_data);
-    tiling_ret[TilingContext::kOutputWorkspace] = ValueHolder::CreateSingleDataOutput("TilingAppendMemCheck",
-                                                                                      input_vec);
+    const auto ret =
+        BuildTilingAppendMemCheckInputs(node, input_vec, input_shapes, output_shapes, tiling_ret, global_data);
+    if (ret == ge::SUCCESS) {
+      tiling_ret[TilingContext::kOutputWorkspace] =
+          ValueHolder::CreateSingleDataOutput("TilingAppendMemCheck", input_vec);
+    }
     return tiling_ret;
   }
 }

@@ -62,8 +62,13 @@ ge::graphStatus CreateVariableOutputs(const ge::FastNode *node, KernelContext *c
   (void)node;
   auto shape_chain = context->GetOutput(static_cast<size_t>(SplitVariableOutputs::kShape));
   GE_ASSERT_NOTNULL(shape_chain);
-  auto shape = new (std::nothrow) StorageShape();
-  shape_chain->SetWithDefaultDeleter(shape);
+  auto extend_context = reinterpret_cast<ExtendedKernelContext *>(context);
+  GE_ASSERT_NOTNULL(extend_context);
+  auto output_desc = extend_context->GetOutputDesc(0UL);
+  GE_ASSERT_NOTNULL(output_desc);
+  auto shape_tensor = new (std::nothrow) Tensor(StorageShape(),
+      output_desc->GetFormat(), output_desc->GetDataType());
+  shape_chain->SetWithDefaultDeleter(shape_tensor);
 
   auto tensor_data_chain = context->GetOutput(static_cast<size_t>(SplitVariableOutputs::kTensorData));
   GE_ASSERT_NOTNULL(tensor_data_chain);

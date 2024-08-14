@@ -212,7 +212,6 @@ ge::graphStatus SequentialExecutionDataBuilder::InitAllKernelExtendInfos(
   for (const auto &graph_node_to_exe_node : graph_nodes_to_executor_node) {
     auto &org_node = graph_node_to_exe_node.first;
     auto &exe_node = graph_node_to_exe_node.second;
-
     const auto op_desc = org_node->GetOpDescBarePtr();
     GE_ASSERT_NOTNULL(op_desc);
     int64_t compute_node_index;

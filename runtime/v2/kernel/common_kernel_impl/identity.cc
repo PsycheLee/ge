@@ -14,6 +14,7 @@
 #include "common/checker.h"
 #include "core/executor/tprt_graph/executor/critical_section_config.h"
 #include "exe_graph/runtime/gert_tensor_data.h"
+#include "exe_graph/runtime/extended_kernel_context.h"
 
 namespace gert {
 namespace kernel {
@@ -30,13 +31,18 @@ ge::graphStatus IdentityShape(KernelContext *context) {
 
 ge::graphStatus CreateIdentityShapeOutputs(const ge::FastNode *node, KernelContext *context) {
   (void)node;
+  auto extend_context = reinterpret_cast<ExtendedKernelContext *>(context);
+  GE_ASSERT_NOTNULL(extend_context);
   for (size_t i = 0U; i < context->GetOutputNum(); i++) {
     auto chain = context->GetOutput(i);
     GE_ASSERT_NOTNULL(chain);
-
-    auto shape = new (std::nothrow) StorageShape();
-    GE_ASSERT_NOTNULL(shape);
-    chain->SetWithDefaultDeleter(shape);
+    // 该kernel是为while子图的NetOutput算子插入identity，需要使用输入desc，netOutput没有输出
+    auto input_desc = extend_context->GetInputDesc(i);
+    GE_ASSERT_NOTNULL(input_desc);
+    auto shape_tensor = new (std::nothrow) Tensor(StorageShape(),
+        input_desc->GetFormat(), input_desc->GetDataType());
+    GE_ASSERT_NOTNULL(shape_tensor);
+    chain->SetWithDefaultDeleter(shape_tensor);
   }
 
   return ge::GRAPH_SUCCESS;
@@ -78,12 +84,18 @@ ge::graphStatus IdentityShapeAndAddr(KernelContext *context) {
 ge::graphStatus CreateIdentityShapeAndAddrOutputs(const ge::FastNode *node, KernelContext *context) {
   (void)node;
   size_t num_shapes = context->GetOutputNum() >> 1U;
+  auto extend_context = reinterpret_cast<ExtendedKernelContext *>(context);
+  GE_ASSERT_NOTNULL(extend_context);
   for (size_t i = 0U; i < num_shapes; i++) {
     auto chain = context->GetOutput(i);
     GE_ASSERT_NOTNULL(chain);
-    auto shape = new (std::nothrow) StorageShape();
-    GE_ASSERT_NOTNULL(shape);
-    chain->SetWithDefaultDeleter(shape);
+    // 该kernel是为while子图的NetOutput算子插入identity，需要使用输入desc，netOutput没有输出
+    auto input_desc = extend_context->GetInputDesc(i);
+    GE_ASSERT_NOTNULL(input_desc);
+    auto shape_tensor = new (std::nothrow) Tensor(StorageShape(),
+        input_desc->GetFormat(), input_desc->GetDataType());
+    GE_ASSERT_NOTNULL(shape_tensor);
+    chain->SetWithDefaultDeleter(shape_tensor);
   }
   for (size_t i = num_shapes; i < context->GetOutputNum(); i++) {
     auto chain = context->GetOutput(i);

@@ -162,10 +162,14 @@ ge::graphStatus SplitTensorOutputsCreator(const ge::FastNode *, KernelContext *c
   auto tensor_data_chain = context->GetOutput(static_cast<size_t>(SplitTensorOutputs::kTensorData));
   GE_ASSERT_NOTNULL(shape_chain);
   GE_ASSERT_NOTNULL(tensor_data_chain);
-
-  auto shape = new (std::nothrow) StorageShape;
-  GE_ASSERT_NOTNULL(shape);
-  shape_chain->SetWithDefaultDeleter(shape);
+  auto extend_context = reinterpret_cast<ExtendedKernelContext *>(context);
+  GE_ASSERT_NOTNULL(extend_context);
+  auto output_desc = extend_context->GetOutputDesc(0UL);
+  GE_ASSERT_NOTNULL(output_desc);
+  auto shape_tensor = new (std::nothrow) Tensor(StorageShape(),
+      output_desc->GetFormat(), output_desc->GetDataType());
+  GE_ASSERT_NOTNULL(shape_tensor);
+  shape_chain->SetWithDefaultDeleter(shape_tensor);
 
   auto gert_td = new (std::nothrow) GertTensorData;
   GE_ASSERT_NOTNULL(gert_td);

@@ -26,10 +26,12 @@
 namespace gert {
 namespace {
 void DependShapeRangeCallback(const bg::ValueHolderPtr &ext_info, const bg::ValueHolderPtr& launch_holder,
-                              const bg::ValueHolderPtr &stream, std::vector<bg::ValueHolderPtr> &output_shapes) {
+                              const bg::ValueHolderPtr &stream, std::vector<bg::ValueHolderPtr> &output_shapes,
+                              const std::string &engine_name) {
   auto sync_stream = bg::ValueHolder::CreateVoid<bg::ValueHolder>("SyncStream", {stream});
   const size_t output_num = output_shapes.size();
-  auto ext_output_shapes = bg::ValueHolder::CreateDataOutput("GetExtOutputShapes", {ext_info}, output_num);
+  auto engine_name_holder = bg::ValueHolder::CreateConst(engine_name.c_str(), engine_name.size() + 1, true);
+  auto ext_output_shapes = bg::ValueHolder::CreateDataOutput("GetExtOutputShapes", {ext_info, engine_name_holder}, output_num);
 
   bg::ValueHolder::AddDependency(launch_holder, sync_stream);
   for (auto shape : ext_output_shapes) {
@@ -41,7 +43,10 @@ void DependShapeRangeCallback(const bg::ValueHolderPtr &ext_info, const bg::Valu
 void DependShapeRangeHostCpuCallback(const bg::ValueHolderPtr &ext_info, const bg::ValueHolderPtr& launch_holder,
                                      std::vector<bg::ValueHolderPtr> &output_shapes) {
   const size_t output_num = output_shapes.size();
-  auto ext_output_shapes = bg::ValueHolder::CreateDataOutput("GetExtOutputShapes", {ext_info}, output_num);
+  const std::string host_engine_name = ge::kEngineNameHostCpu;
+  auto engine_name_holder = bg::ValueHolder::CreateConst(host_engine_name.c_str(), host_engine_name.size() + 1, true);
+  auto ext_output_shapes = bg::ValueHolder::CreateDataOutput("GetExtOutputShapes",
+      {ext_info, engine_name_holder}, output_num);
 
   for (auto shape : ext_output_shapes) {
     bg::ValueHolder::AddDependency(launch_holder, shape);
@@ -323,7 +328,8 @@ void AicpuCallback(const ge::NodePtr &node, const bg::ValueHolderPtr &ext_info, 
       DependShapeRangeHostCpuCallback(ext_info, launch_holder, node_output.shapes);
       return;
     }
-    DependShapeRangeCallback(ext_info, launch_holder, global_data.GetStream(), node_output.shapes);
+    DependShapeRangeCallback(ext_info, launch_holder, global_data.GetStream(),
+        node_output.shapes, node->GetOpDescBarePtr()->GetOpKernelLibName());
   } else if ((unknown_shape_type_val == static_cast<int32_t>(ge::DEPEND_COMPUTE)) &&
              bg::IsAicpuUnknownShape(node)) {
     auto sync_stream = bg::ValueHolder::CreateVoid<bg::ValueHolder>("SyncStream", {global_data.GetStream()});

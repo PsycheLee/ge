@@ -208,7 +208,7 @@ class MixL2TaskDefBuilder {
 
     if (is_dynamic) {
       AttrUtils::SetBool(op_desc, "support_dynamicshape", true);
-      AttrUtils::SetInt(op_desc, "op_para_size", 32);
+      AttrUtils::SetInt(op_desc, "op_para_size", 512);
       AttrUtils::SetStr(op_desc, "compile_info_key", "ddd");
       AttrUtils::SetStr(op_desc, "compile_info_json", "{}");
       AttrUtils::SetStr(op_desc, "_mix_aic_kernel_list_first_name", "aic");
@@ -252,7 +252,7 @@ class AiCoreTaskDefBuilder {
 
     if (is_dynamic) {
       AttrUtils::SetBool(op_desc, "support_dynamicshape", true);
-      AttrUtils::SetInt(op_desc, "op_para_size", 32);
+      AttrUtils::SetInt(op_desc, "op_para_size", 512);
       AttrUtils::SetStr(op_desc, "compile_info_key", "ddd");
       AttrUtils::SetStr(op_desc, "compile_info_json", "{}");
     }
@@ -304,7 +304,7 @@ class AiCoreTaskDefBuilder {
     context->set_args_offset(args_offset, 9 * sizeof(uint16_t));
 
     AttrUtils::SetBool(op_desc, "support_dynamicshape", true);
-    AttrUtils::SetInt(op_desc, "op_para_size", 32);
+    AttrUtils::SetInt(op_desc, "op_para_size", 512);
 
     AttrUtils::SetStr(op_desc, "compile_info_key", "ddd");
     AttrUtils::SetStr(op_desc, "compile_info_json", "{}");

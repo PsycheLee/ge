@@ -12,6 +12,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/operator_factory_impl.h"
+#include "graph/ge_local_context.h"
 
 #include "common/share_graph.h"
 #include "faker/ge_model_builder.h"
@@ -19,6 +20,7 @@
 #include "faker/model_data_faker.h"
 #include "faker/fake_value.h"
 #include "stub/gert_runtime_stub.h"
+#include "depends/runtime/src/runtime_stub.h"
 #include "faker/space_registry_faker.h"
 
 namespace gert {
@@ -77,6 +79,12 @@ TEST_F(StreamExecutorST, OneStream_ExecuteSuccess_GetTwoTimes) {
   auto op_desc = add->GetOpDesc();
   ge::AttrUtils::SetBool(op_desc, "_memcheck", true);
 
+  std::map<std::string, std::string> options;
+  options.insert(std::pair<std::string, std::string>(ge::TILING_SCHEDULE_OPTIMIZE, "1"));
+  ge::GetThreadLocalContext().SetGlobalOption(options);
+  RTS_STUB_RETURN_VALUE(rtGetDeviceCapability, rtError_t, RT_ERROR_NONE);
+  RTS_STUB_OUTBOUND_VALUE(rtGetDeviceCapability, int32_t, value, RT_DEV_CAP_SUPPORT);
+
   graph->TopologicalSorting();
   auto ge_root_model = GeModelBuilder(graph)
                            .AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle())
@@ -110,6 +118,8 @@ TEST_F(StreamExecutorST, OneStream_ExecuteSuccess_GetTwoTimes) {
                                     outputs.size()),
             ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
+  options.clear();
+  ge::GetThreadLocalContext().SetGlobalOption(options);
 }
 
 TEST_F(StreamExecutorST, OneStream_ExecuteSuccess_Memcheck) {

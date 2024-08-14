@@ -361,6 +361,18 @@ void UpdateCoreNumByCoreType(const ge::OpDescPtr &op_desc, fe::PlatFormInfos &pl
   }
 #endif
 }
+
+void TilingAppendDfxShapeInfo(const ge::GeShape &shape, std::vector<int64_t> &tiling_dfx_info_vec) {
+  const auto dim_num = shape.GetDimNum();
+  if (dim_num > 0) {
+    const auto dims = shape.GetDims();
+    GELOGD("[TilingAppendDfxShapeInfo] Append shape num: %zu", dim_num);
+    tiling_dfx_info_vec.push_back(dim_num);
+    for (size_t i = 0; i < dim_num; i++) {
+      tiling_dfx_info_vec.push_back(dims[i]);
+    }
+  }
+}
 } // namespace
 
 bool EnableRt2Tiling(const ge::OpDescPtr &op_desc) {
@@ -435,6 +447,8 @@ ge::graphStatus PostProcMemoryCheck(const ge::OpDescPtr &op_desc,
   tiling_data->SetDataSize(static_cast<size_t>(ori_para_size));
   // tensor size
   std::vector<int64_t> tiling_vec;
+  // dfx shape info
+  std::vector<int64_t> tiling_dfx_info_vec;
   for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); ++i) {
     const ge::GeTensorDescPtr tensor = op_desc->MutableInputDesc(static_cast<uint32_t>(i));
     if (tensor == nullptr) {
@@ -444,6 +458,7 @@ ge::graphStatus PostProcMemoryCheck(const ge::OpDescPtr &op_desc,
     GE_ASSERT_SUCCESS(ge::TensorUtils::GetSize(*tensor, tensor_size));
     GELOGD("Op name[%s] input tensor[%zu] size is %ld.", op_desc->GetName().c_str(), i, tensor_size);
     tiling_vec.emplace_back(tensor_size);
+    TilingAppendDfxShapeInfo(tensor->GetShape(), tiling_dfx_info_vec);
   }
   for (size_t i = 0UL; i < op_desc->GetOutputsSize(); ++i) {
     const ge::GeTensorDescPtr tensor = op_desc->MutableOutputDesc(static_cast<uint32_t>(i));
@@ -454,13 +469,23 @@ ge::graphStatus PostProcMemoryCheck(const ge::OpDescPtr &op_desc,
     GE_ASSERT_SUCCESS(ge::TensorUtils::GetSize(*tensor, tensor_size));
     GELOGD("Op name[%s] output tensor[%zu] size is %ld.", op_desc->GetName().c_str(), i, tensor_size);
     tiling_vec.emplace_back(tensor_size);
+    TilingAppendDfxShapeInfo(tensor->GetShape(), tiling_dfx_info_vec);
   }
   const auto ws = kernel_context->GetOutputPointer<gert::ContinuousVector>(gert::TilingContext::kOutputWorkspace);
   const std::vector<int64_t> workspaces(reinterpret_cast<const size_t *>(ws->GetData()),
                                         reinterpret_cast<const size_t *>(ws->GetData()) + ws->GetSize());
   (void)tiling_vec.insert(tiling_vec.cend(), workspaces.cbegin(), workspaces.cend());
-  GE_ASSERT_SUCCESS(tiling_data->Append(tiling_vec.data(), tiling_vec.size()));
-  GELOGD("Op name[%s] append tiling data size: %lld", op_desc->GetName().c_str(), tiling_data->GetDataSize());
+  // append tensor size
+  if (tiling_vec.size() != 0UL) {
+    GE_ASSERT_SUCCESS(tiling_data->Append(tiling_vec.data(), tiling_vec.size()));
+  }
+  GELOGD("Op name[%s] append tiling data size: %lld", op_desc->GetName().c_str(), tiling_vec.size());
+  // append dfx
+  if (tiling_dfx_info_vec.size() != 0UL) {
+    GE_ASSERT_SUCCESS(tiling_data->Append(tiling_dfx_info_vec.data(), tiling_dfx_info_vec.size()));
+  }
+  GELOGD("Op name[%s] append tiling dfx shape size: %lld", op_desc->GetName().c_str(), tiling_dfx_info_vec.size());
+  // append total size
   GE_ASSERT_SUCCESS(tiling_data->Append(static_cast<int64_t>(tiling_data->GetDataSize())));
   GELOGD("Op name[%s] total tiling data size: %lld", op_desc->GetName().c_str(), tiling_data->GetDataSize());
   return ge::GRAPH_SUCCESS;

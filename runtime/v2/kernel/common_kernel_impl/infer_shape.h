@@ -69,10 +69,15 @@ inline ge::graphStatus TransformAllOutputsShape(const ComputeNodeInfo *compute_n
 
 inline ge::graphStatus BuildInferShapeOutputs(const ge::FastNode *node, KernelContext *context) {
   (void) node;
+  auto extend_context = reinterpret_cast<ExtendedKernelContext *>(context);
+  GE_ASSERT_NOTNULL(extend_context);
   for (size_t index = 0; index < context->GetOutputNum(); index++) {
     auto chain = context->GetOutput(index);
     GE_ASSERT_NOTNULL(chain);
-    chain->SetWithDefaultDeleter(new (std::nothrow)StorageShape());
+    auto output_desc = extend_context->GetOutputDesc(index);
+    GE_ASSERT_NOTNULL(output_desc);
+    chain->SetWithDefaultDeleter(new (std::nothrow) Tensor(StorageShape(),
+        output_desc->GetFormat(), output_desc->GetDataType()));
   }
   return ge::GRAPH_SUCCESS;
 }

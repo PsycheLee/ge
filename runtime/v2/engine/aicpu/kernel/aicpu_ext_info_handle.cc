@@ -25,6 +25,7 @@
 #include "aicpu_args_handler.h"
 #include "graph/def_types.h"
 #include "exe_graph/runtime/gert_tensor_data.h"
+#include "framework/common/ge_types.h"
 
 namespace gert {
 namespace {
@@ -47,6 +48,12 @@ enum class UpdateExtInfo {
   kInputNum,
   kOutputNum,
   kStream,
+  kCommonEnd
+};
+
+enum class GetExtInfo {
+  kExtInfoHandler,
+  kEngineName,
   kCommonEnd
 };
 
@@ -437,7 +444,6 @@ ge::graphStatus CreateOutputsForExtHandle(const ge::FastNode *node, KernelContex
   auto output_num = context->GetInputValue<size_t>(static_cast<size_t>(ExtInfoHandler::kOutputNum));
   auto unknown_shape_type_val = context->GetInputValue<int32_t>(static_cast<size_t>(ExtInfoHandler::kUnknownShapeType));
   GE_ASSERT_NOTNULL(node_name);
-
   const auto unknown_type = static_cast<ge::UnknowShapeOpType>(unknown_shape_type_val);
   auto ext_info = ge::MakeUnique<AicpuExtInfoHandler>(node_name, input_num, output_num, unknown_type);
   GE_ASSERT_NOTNULL(ext_info);
@@ -475,13 +481,32 @@ ge::graphStatus UpdateExtShape(KernelContext *context) {
 REGISTER_KERNEL(UpdateExtShape).RunFunc(UpdateExtShape).TracePrinter(PrintUpdateExtShape);
 
 ge::graphStatus CreateOutputsForExtOutputShapes(const ge::FastNode *node, KernelContext *context) {
-  (void) node;
+  (void)node;
+  auto extend_context = reinterpret_cast<ExtendedKernelContext *>(context);
+  GE_ASSERT_NOTNULL(extend_context);
+  auto engine_name =
+      context->GetInputValue<char_t *>(static_cast<size_t>(GetExtInfo::kEngineName));
+  GE_ASSERT_NOTNULL(engine_name);
+  GELOGI("Get engine name: %s", engine_name);
   for (size_t index = 0U; index < context->GetOutputNum(); index++) {
     auto chain = context->GetOutput(index);
     GE_ASSERT_NOTNULL(chain);
-    auto shape = new (std::nothrow) StorageShape();
-    GE_ASSERT_NOTNULL(shape);
-    chain->SetWithDefaultDeleter(shape);
+    Tensor *shape_tensor = nullptr;
+    if (engine_name == ge::kEngineNameHostCpu) {
+      // hostcpu引擎创建此kernel传入的是输入shape
+      auto input_desc = extend_context->GetInputDesc(index);
+      GE_ASSERT_NOTNULL(input_desc);
+      shape_tensor = new (std::nothrow) Tensor(StorageShape(),
+          input_desc->GetFormat(), input_desc->GetDataType());
+    } else {
+      // cpu和tf引擎创建此kernel传入的是输出shape
+      auto output_desc = extend_context->GetOutputDesc(index);
+      GE_ASSERT_NOTNULL(output_desc);
+      shape_tensor = new (std::nothrow) Tensor(StorageShape(),
+          output_desc->GetFormat(), output_desc->GetDataType());
+    }
+    GE_ASSERT_NOTNULL(shape_tensor);
+    chain->SetWithDefaultDeleter(shape_tensor);
   }
   return ge::GRAPH_SUCCESS;
 }
@@ -540,7 +565,8 @@ REGISTER_KERNEL(UpdateExtWorkSpaceInfo).RunFunc(UpdateExtWorkSpaceInfo).DataDump
     .ExceptionDumpInfoFiller(ExceptionDumpFillWorkSpace);
 
 ge::graphStatus GetExtOutputShapes(KernelContext *context) {
-  auto ext_handle = context->MutableInputPointer<AicpuExtInfoHandler>(0U);
+  auto ext_handle =
+      context->MutableInputPointer<AicpuExtInfoHandler>(static_cast<size_t>(GetExtInfo::kExtInfoHandler));
   GE_ASSERT_NOTNULL(ext_handle);
 
   GE_ASSERT_SUCCESS(ext_handle->CopyOutputShapeForThirdOp());

@@ -282,7 +282,7 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingSuccess) {
   EXPECT_EQ(run_info.GetClearAtomic(), true);
   EXPECT_EQ(run_info.GetTilingCond(), 789);
   std::string tiling_data_str = parse_int(run_info.GetAllTilingData());
-  EXPECT_EQ(tiling_data_str, "1 2 0 0 0 0 0 0 1 2 80 ");
+  EXPECT_EQ(tiling_data_str, "1 2 0 0 0 0 0 0 1 2 4 2 3 4 5 4 2 3 4 5 4 2 6 4 5 200 ");
   auto workspace = run_info.GetAllWorkspaces();
   EXPECT_EQ(run_info.GetWorkspaceNum(), 3);
   EXPECT_EQ(workspace[0], 0);
@@ -308,7 +308,7 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingSuccess02) {
   EXPECT_EQ(run_info.GetClearAtomic(), true);
   EXPECT_EQ(run_info.GetTilingCond(), 789);
   std::string tiling_data_str = parse_int(run_info.GetAllTilingData());
-  EXPECT_EQ(tiling_data_str, "1 2 0 0 0 0 0 1 2 72 ");
+  EXPECT_EQ(tiling_data_str, "1 2 0 0 0 0 0 1 2 4 2 3 4 5 4 2 3 4 5 4 2 6 4 5 192 ");
   auto workspace = run_info.GetAllWorkspaces();
   EXPECT_EQ(run_info.GetWorkspaceNum(), 3);
   EXPECT_EQ(workspace[0], 0);
@@ -319,7 +319,7 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingSuccess02) {
 TEST_F(RegisterOpTilingRT2UT, AicoreWithAtomicParseAndTilingSuccess) {
   SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
   // mock dynamic atomic clean tiling func
-  OpImplRegistry::GetInstance().CreateOrGetOpImpl("MemSet").tiling = DummyTilingForDynamicAtomicAddrClean;
+  OpImplRegistry::GetInstance().CreateOrGetOpImpl("trans1").tiling = DummyTilingForDynamicAtomicAddrClean;
 
   auto graph = ShareGraph::BuildAtomicAicoreGraph();
   auto trans1_node = graph->FindNode("trans1");

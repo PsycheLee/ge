@@ -270,7 +270,11 @@ TEST_F(InferShapeCompatibleKernelTest, test_infershape_InferShapeFuncV1_with_dep
   auto op = ge::OpDescUtils::CreateOperatorFromNode(reshape);
 
   // build input shape & input tensor
-  gert::StorageShape input_shape = {{2, 24}, {2, 24}};
+  gert::Tensor input_shape_tensor = {{{2, 24}, {2, 24}},    // shape
+                                     {ge::FORMAT_ND, ge::FORMAT_NCHW, {}},  // format
+                                     kOnDeviceHbm,                                // placement
+                                     ge::DT_FLOAT16,                              // data type
+                                     (void *)0x0};
   size_t total_size;
   auto input_tensor_holder = gert::Tensor::CreateFollowing(2, ge::DT_INT64, total_size);
   auto input_tensor = reinterpret_cast<gert::Tensor *>(input_tensor_holder.get());
@@ -284,9 +288,7 @@ TEST_F(InferShapeCompatibleKernelTest, test_infershape_InferShapeFuncV1_with_dep
   input_tensor->SetData(gert::TensorData{tensor_data, nullptr});
   tensor_data[0] = 24;
   tensor_data[1] = 2;
-
-  gert::StorageShape output_shape = {{}, {}};
-
+  gert::Tensor output_shape_tensor;
   ge::InferShapeFunc infer_func_a = [](ge::Operator &v) {
     return StubReshapeInferShapeV1(v);
   };  // simulate operator_reg
@@ -296,41 +298,63 @@ TEST_F(InferShapeCompatibleKernelTest, test_infershape_InferShapeFuncV1_with_dep
                           .NodeInputTd(0, ge::DT_FLOAT16, ge::FORMAT_NCHW, ge::FORMAT_NCHW)
                           .NodeInputTd(1, ge::DT_INT64, ge::FORMAT_ND, ge::FORMAT_ND)
                           .NodeOutputTd(0, ge::DT_INT32, ge::FORMAT_ND, ge::FORMAT_NCHW)
-                          .Inputs({&op, &infer_func_a, &input_shape, input_tensor})
-                          .Outputs({&output_shape})
+                          .Inputs({&op, &infer_func_a, &input_shape_tensor, input_tensor})
+                          .Outputs({&output_shape_tensor})
                           .Build();
 
   run_context.value_holder[0].Set(&op, nullptr);
   run_context.value_holder[1].Set((void *)&infer_func_a, nullptr);  // inferfunc just copy shape from input to output
-  run_context.value_holder[2].Set(&input_shape, nullptr);
+  run_context.value_holder[2].Set(&input_shape_tensor, nullptr);
   run_context.value_holder[3].Set(input_tensor, nullptr);
-  run_context.value_holder[4].Set(&output_shape, nullptr);
+  run_context.value_holder[4].Set(&output_shape_tensor, nullptr);
 
+  ASSERT_EQ(registry.FindKernelFuncs("CompatibleInferShape")->outputs_creator(nullptr, run_context),
+      ge::GRAPH_SUCCESS);
   ASSERT_EQ(registry.FindKernelFuncs("CompatibleInferShape")->run_func(run_context), ge::GRAPH_SUCCESS);
   // todo uncomment below after metadef fix
+  auto output_shape = run_context.GetContext<KernelContext>()->GetOutputPointer<StorageShape>(0);
+  ASSERT_NE(output_shape, nullptr);
+  EXPECT_EQ(output_shape->GetStorageShape().GetDimNum(), 2);
+  EXPECT_EQ(output_shape->GetOriginShape().GetDimNum(), 2);
+  EXPECT_EQ(output_shape->GetStorageShape().GetShapeSize(), input_shape_tensor.GetStorageShape().GetShapeSize());
+  EXPECT_EQ(output_shape->GetOriginShape().GetShapeSize(), input_shape_tensor.GetOriginShape().GetShapeSize());
+  EXPECT_EQ(output_shape->GetOriginShape().GetDim(0), 24);
+  EXPECT_EQ(output_shape->GetOriginShape().GetDim(1), 2);
+  auto output_tensor = run_context.GetContext<KernelContext>()->GetOutputPointer<Tensor>(0);
+  ASSERT_NE(output_tensor, nullptr);
+  EXPECT_EQ(output_tensor->GetStorageShape().GetDimNum(), 2);
+  EXPECT_EQ(output_tensor->GetOriginShape().GetDimNum(), 2);
+  EXPECT_EQ(output_tensor->GetStorageShape().GetShapeSize(), input_shape_tensor.GetStorageShape().GetShapeSize());
+  EXPECT_EQ(output_tensor->GetOriginShape().GetShapeSize(), input_shape_tensor.GetOriginShape().GetShapeSize());
+  EXPECT_EQ(output_tensor->GetOriginShape().GetDim(0), 24);
+  EXPECT_EQ(output_tensor->GetOriginShape().GetDim(1), 2);
+  EXPECT_EQ(output_tensor->GetAddr(), nullptr);
 
-  ASSERT_EQ(output_shape.GetStorageShape().GetDimNum(), 2);
-  ASSERT_EQ(output_shape.GetOriginShape().GetDimNum(), 2);
-  ASSERT_EQ(output_shape.GetStorageShape().GetShapeSize(), input_shape.GetStorageShape().GetShapeSize());
-  ASSERT_EQ(output_shape.GetOriginShape().GetShapeSize(), input_shape.GetOriginShape().GetShapeSize());
-  EXPECT_EQ(output_shape.GetOriginShape().GetDim(0), 24);
-  EXPECT_EQ(output_shape.GetOriginShape().GetDim(1), 2);
-
+  gert::Tensor output_shape_tensor2;
   // test infershape func using op_desc_utils
-  gert::StorageShape output_shape2 = {{}, {}};
   ge::InferShapeFunc infer_func_b = [](ge::Operator &v) {
     return StubReshapeInferShapeV1WithOpDescUtils(v);
   };                                                                // simulate operator_reg
   run_context.value_holder[1].Set((void *)&infer_func_b, nullptr);  // inferfunc just copy shape from input to output
-  run_context.value_holder[4].Set(&output_shape2, nullptr);
+  run_context.value_holder[4].Set(&output_shape_tensor2, nullptr);
 
   ASSERT_EQ(registry.FindKernelFuncs("CompatibleInferShape")->run_func(run_context), ge::GRAPH_SUCCESS);
-  ASSERT_EQ(output_shape2.GetStorageShape().GetDimNum(), 2);
-  ASSERT_EQ(output_shape2.GetOriginShape().GetDimNum(), 2);
-  ASSERT_EQ(output_shape2.GetStorageShape().GetShapeSize(), input_shape.GetStorageShape().GetShapeSize());
-  ASSERT_EQ(output_shape2.GetOriginShape().GetShapeSize(), input_shape.GetOriginShape().GetShapeSize());
-  EXPECT_EQ(output_shape2.GetOriginShape().GetDim(0), 24);
-  EXPECT_EQ(output_shape2.GetOriginShape().GetDim(1), 2);
+  auto output_shape2 = run_context.GetContext<KernelContext>()->GetOutputPointer<StorageShape>(0);
+  EXPECT_EQ(output_shape2->GetStorageShape().GetDimNum(), 2);
+  EXPECT_EQ(output_shape2->GetOriginShape().GetDimNum(), 2);
+  EXPECT_EQ(output_shape2->GetStorageShape().GetShapeSize(), input_shape_tensor.GetStorageShape().GetShapeSize());
+  EXPECT_EQ(output_shape2->GetOriginShape().GetShapeSize(), input_shape_tensor.GetOriginShape().GetShapeSize());
+  EXPECT_EQ(output_shape2->GetOriginShape().GetDim(0), 24);
+  EXPECT_EQ(output_shape2->GetOriginShape().GetDim(1), 2);
+  auto output_tensor2 = run_context.GetContext<KernelContext>()->GetOutputPointer<Tensor>(0);
+  EXPECT_EQ(output_tensor2->GetStorageShape().GetDimNum(), 2);
+  EXPECT_EQ(output_tensor2->GetOriginShape().GetDimNum(), 2);
+  EXPECT_EQ(output_tensor2->GetStorageShape().GetShapeSize(), input_shape_tensor.GetStorageShape().GetShapeSize());
+  EXPECT_EQ(output_tensor2->GetOriginShape().GetShapeSize(), input_shape_tensor.GetOriginShape().GetShapeSize());
+  EXPECT_EQ(output_tensor2->GetOriginShape().GetDim(0), 24);
+  EXPECT_EQ(output_tensor2->GetOriginShape().GetDim(1), 2);
+  EXPECT_EQ(output_tensor2->GetAddr(), nullptr);
+  run_context.FreeAll();
 }
 
 TEST_F(InferShapeCompatibleKernelTest, test_infershape_InferShapeFuncV1_withOptionalInput_success) {

@@ -134,23 +134,29 @@ ge::graphStatus BuildInferShapeRangeOutputs(const ge::FastNode *node, KernelCont
   (void)node;
   size_t node_output_num = static_cast<const ComputeNodeInfo *>(context->GetComputeNodeExtend())->GetOutputsNum();
   GE_ASSERT_EQ(context->GetOutputNum(), node_output_num * kShapeRangeOutputOfNode);
+  auto extend_context = reinterpret_cast<ExtendedKernelContext *>(context);
+  GE_ASSERT_NOTNULL(extend_context);
   for (size_t index = 0U; index < node_output_num; index++) {
     auto min_shape_chain = context->GetOutput(node_output_num + index);
     GE_ASSERT_NOTNULL(min_shape_chain);
-    auto min_shape = new (std::nothrow) StorageShape();
-    GE_ASSERT_NOTNULL(min_shape);
-    min_shape_chain->SetWithDefaultDeleter(min_shape);
+    auto output_desc = extend_context->GetOutputDesc(index);
+    GE_ASSERT_NOTNULL(output_desc);
+    auto min_shape_tensor = new (std::nothrow) Tensor(StorageShape(),
+        output_desc->GetFormat(), output_desc->GetDataType());
+    GE_ASSERT_NOTNULL(min_shape_tensor);
+    min_shape_chain->SetWithDefaultDeleter(min_shape_tensor);
 
     auto max_shape_chain = context->GetOutput(2U * node_output_num + index);
     GE_ASSERT_NOTNULL(max_shape_chain);
-    auto max_shape = new (std::nothrow) StorageShape();
-    GE_ASSERT_NOTNULL(max_shape);
-    max_shape_chain->SetWithDefaultDeleter(max_shape);
+    auto max_shape_tensor = new (std::nothrow) Tensor(StorageShape(),
+        output_desc->GetFormat(), output_desc->GetDataType());
+    GE_ASSERT_NOTNULL(max_shape_tensor);
+    max_shape_chain->SetWithDefaultDeleter(max_shape_tensor);
 
     auto shape_range_chain = context->GetOutput(index);
     GE_ASSERT_NOTNULL(shape_range_chain);
-    auto shape_range = new (std::nothrow) Range<Shape>(&(min_shape->MutableOriginShape()),
-                                                       &(max_shape->MutableOriginShape()));
+    auto shape_range = new (std::nothrow) Range<Tensor>(min_shape_tensor,
+                                                        max_shape_tensor);
     GE_ASSERT_NOTNULL(shape_range);
     shape_range_chain->SetWithDefaultDeleter(shape_range);
   }

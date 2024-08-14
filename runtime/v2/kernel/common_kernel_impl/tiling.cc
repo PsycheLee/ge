@@ -226,8 +226,19 @@ ge::graphStatus BuildTilingOutputsAppendMemCheck(const ge::FastNode *node, Kerne
   return ge::GRAPH_SUCCESS;
 }
 
+static void TilingAppendDfxShapeInfo(const Shape &shape, std::vector<int64_t> &tiling_dfx_info_vec) {
+  auto dim_num = shape.GetDimNum();
+  if (dim_num > 0) {
+    GELOGD("[TilingAppendDfxShapeInfo] Append shape num: %zu", dim_num);
+    tiling_dfx_info_vec.push_back(dim_num);
+    for (size_t i = 0; i < dim_num; i++) {
+      tiling_dfx_info_vec.push_back(shape[i]);
+    }
+  }
+}
+
 static ge::graphStatus TilingAppendMemCheckIoSize(KernelContext *context, std::vector<int64_t> &tiling_vec,
-                                                  bool is_input) {
+                                                  std::vector<int64_t> &tiling_dfx_info_vec, bool is_input) {
   auto extend_kernel_context = reinterpret_cast<ExtendedKernelContext *>(context);
   const size_t input_num = extend_kernel_context->GetComputeNodeInputNum();
   const size_t output_num = extend_kernel_context->GetComputeNodeOutputNum();
@@ -276,6 +287,7 @@ static ge::graphStatus TilingAppendMemCheckIoSize(KernelContext *context, std::v
     GELOGD("[TilingAppendMemCheckIoSize]Append %s tensor size, index: %zu, tensor_size: %llu", io_type.c_str(), i,
            tensor_size);
     tiling_vec.push_back(tensor_size);
+    TilingAppendDfxShapeInfo(io_shape->GetStorageShape(), tiling_dfx_info_vec);
     io_shape_no++;
   }
 
@@ -287,13 +299,14 @@ ge::graphStatus TilingAppendMemCheck(KernelContext *context) {
   // TilingData
   // tensor size
   std::vector<int64_t> tiling_vec;
+  std::vector<int64_t> tiling_dfx_info_vec;
   auto extend_kernel_context = reinterpret_cast<ExtendedKernelContext *>(context);
 
   // input
-  GE_ASSERT_SUCCESS(TilingAppendMemCheckIoSize(context, tiling_vec, true),
+  GE_ASSERT_SUCCESS(TilingAppendMemCheckIoSize(context, tiling_vec, tiling_dfx_info_vec, true),
                     "[TilingAppendMemCheck]Append input size fail");
   // output
-  GE_ASSERT_SUCCESS(TilingAppendMemCheckIoSize(context, tiling_vec, false),
+  GE_ASSERT_SUCCESS(TilingAppendMemCheckIoSize(context, tiling_vec, tiling_dfx_info_vec, false),
                     "[TilingAppendMemCheck]Append output size fail");
 
   // workspace
@@ -312,6 +325,7 @@ ge::graphStatus TilingAppendMemCheck(KernelContext *context) {
   GE_ASSERT_NOTNULL(*tiling_data);
   auto ori_param_size = context->GetInputValue<size_t>(input_num + output_num + 2UL);
 
+  // append tensor size
   if (ori_param_size > 0UL) {
     // tik场景下TilingAppendMem添加的数据需要从偏移为ori_param_size的地址开始添加，此处需要将DataSize设置成ori_param_size
     GELOGD("[TilingAppendMemCheck]Tiling data need append memcheck data in offset: %zu", ori_param_size);
@@ -322,9 +336,16 @@ ge::graphStatus TilingAppendMemCheck(KernelContext *context) {
         (((*tiling_data)->GetDataSize() + sizeof(int64_t) - 1LL) / sizeof(int64_t)) * sizeof(int64_t);
     (*tiling_data)->SetDataSize(aligned_size);
   }
-  GE_ASSERT_SUCCESS((*tiling_data)->Append(tiling_vec.data(), tiling_vec.size()));
-
-  GELOGD("[TilingAppendMemCheck]Append tiling data size: %lld", (*tiling_data)->GetDataSize());
+  if (tiling_vec.size() != 0UL) {
+    GE_ASSERT_SUCCESS((*tiling_data)->Append(tiling_vec.data(), tiling_vec.size()));
+  }
+  GELOGD("[TilingAppendMemCheck]Append tiling data size: %lld", tiling_vec.size());
+  // append dfx
+  if (tiling_dfx_info_vec.size() != 0UL) {
+    GE_ASSERT_SUCCESS((*tiling_data)->Append(tiling_dfx_info_vec.data(), tiling_dfx_info_vec.size()));
+  }
+  GELOGD("[TilingAppendMemCheck]Append tiling dfx shape size: %lld", tiling_dfx_info_vec.size());
+  // append total size
   (*tiling_data)->Append(static_cast<int64_t>((*tiling_data)->GetDataSize()));
   GELOGD("[TilingAppendMemCheck]tiling data total size: %lld", (*tiling_data)->GetDataSize());
   

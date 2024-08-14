@@ -205,7 +205,9 @@ TensorFaker &TensorFaker::DontAllocData() {
   return *this;
 }
 
-FakeTensors::FakeTensors(std::initializer_list<int64_t> shape, size_t num, void *mem_block, TensorPlacement placement) {
+FakeTensors::FakeTensors(std::initializer_list<int64_t> shape, size_t num,
+                         void *mem_block, TensorPlacement placement,
+                         ge::Format format) {
   TensorData tensor_data{nullptr, nullptr, 0, placement};
   size_t tensor_size = 4;  // 1 float takes 4 bytes
   for (auto dim : shape) {
@@ -225,7 +227,7 @@ FakeTensors::FakeTensors(std::initializer_list<int64_t> shape, size_t num, void 
     tensor_data.SetSize(tensor_size);
   }
   for (size_t i = 0; i < num; i++) {
-    Tensor tensor{{shape, shape}, {ge::FORMAT_ND, ge::FORMAT_ND, {}}, placement, ge::DT_FLOAT, nullptr};
+    Tensor tensor{{shape, shape}, {format, format, {}}, placement, ge::DT_FLOAT, nullptr};
     tensor.MutableTensorData().ShareFrom(tensor_data);
     tensors_holder_.push_back(std::move(tensor));
   }
