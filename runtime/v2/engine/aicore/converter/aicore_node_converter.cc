@@ -67,6 +67,10 @@ inline bool NodeSupportRollback(const ge::NodePtr &node) {
     GELOGD("Node[%s] is third class op, jump rollback aicpu.", node->GetName().c_str());
     return false;
   }
+  if (!node->GetOpDesc()->HasAttr(optiling::COMPILE_INFO_JSON)) {
+    GELOGD("Node[%s][%s] has no compile info, jump rollback aicpu.", node->GetNamePtr(), node->GetTypePtr());
+    return false;
+  }
   bool partially_supported = false;
   (void)ge::AttrUtils::GetBool(node->GetOpDesc(), ge::kPartiallySupported, partially_supported);
   return partially_supported;
@@ -724,11 +728,13 @@ std::vector<bg::DevMemValueHolderPtr> LoweringWithHandleProc(const ge::NodePtr &
   if (!NodeSupportRollback(node)) {
     proc_arg.tiling_ret =
         bg::Tiling(node, lower_input.input_shapes, output_shapes, platform_info, *(lower_input.global_data));
+    CHECK_HOLDERS_ALL_OK_RET(proc_arg.tiling_ret, static_cast<size_t>(TilingContext::kOutputNum), return {});
     output_addrs = AicoreProcWithHandle(node, lower_input, output_shapes, proc_arg);
   } else {
     GELOGD("Lowering with rollback aicpu.");
     proc_arg.tiling_ret =
         bg::FallibleTiling(node, lower_input.input_shapes, output_shapes, platform_info, *(lower_input.global_data));
+    CHECK_HOLDERS_ALL_OK_RET(proc_arg.tiling_ret, static_cast<size_t>(TilingContext::kFallibleOutputNum), return {});
     output_addrs = bg::If<bg::DevMemValueHolder>(
         proc_arg.tiling_ret[static_cast<size_t>(gert::TilingContext::kTilingStatus)],
         [&node, &lower_input, &output_shapes, &proc_arg]() -> std::vector<bg::ValueHolderPtr> {
@@ -749,6 +755,7 @@ std::vector<bg::DevMemValueHolderPtr> LoweringWithHandleProc(const ge::NodePtr &
     proc_arg.ordered_holders.clear();
     proc_arg.ordered_holders.emplace_back(output_addrs[0]);
   }
+  FE_ASSERT_TRUE(!proc_arg.tiling_ret.empty());
   FE_ASSERT_NOTNULL(proc_arg.tiling_ret[TilingContext::kOutputTilingData]);
   proc_arg.tiling_ret[TilingContext::kOutputTilingData]->RefFrom(
       proc_arg.launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kTilingDataBase)]);
@@ -884,6 +891,29 @@ std::vector<bg::DevMemValueHolderPtr> AicoreProcWithFlag(const ge::NodePtr &node
   return output_addrs;
 }
 
+std::vector<bg::ValueHolderPtr> WithFlagTilingProc(const ge::NodePtr &node, const LowerInput &lower_input,
+    const std::vector<bg::ValueHolderPtr> &output_shapes, const bg::ValueHolderPtr &platform_info) {
+  if(!node->GetOpDesc()->HasAttr(optiling::COMPILE_INFO_JSON)) {
+    std::vector<bg::ValueHolderPtr> ret_v(static_cast<size_t>(TilingContext::kOutputNum), nullptr);
+    const std::vector<int64_t> workspace_bytes = node->GetOpDesc()->GetWorkspaceBytes();
+    auto work_space_holder = bg::CreateContVecHolder(workspace_bytes);
+    FE_ASSERT_NOTNULL(work_space_holder);
+    ret_v[TilingContext::kOutputWorkspace] = work_space_holder;
+    int64_t block_dim = 1;
+    (void)ge::AttrUtils::GetInt(node->GetOpDesc(), ge::TVM_ATTR_NAME_BLOCKDIM, block_dim);
+    auto block_dim_holder = bg::ValueHolder::CreateConst(&block_dim, sizeof(block_dim));
+    FE_ASSERT_NOTNULL(block_dim_holder);
+    ret_v[TilingContext::kOutputBlockDim] = block_dim_holder;
+    uint32_t schedule_mode = 0;
+    (void)ge::AttrUtils::GetInt(node->GetOpDesc(), "_soft_sync_schedule_mode", schedule_mode);
+    auto sche_holder = bg::ValueHolder::CreateConst(&schedule_mode, sizeof(schedule_mode));
+    FE_ASSERT_NOTNULL(sche_holder);
+    ret_v[TilingContext::kOutputScheduleMode] = sche_holder;
+    return ret_v;
+  }
+  return bg::Tiling(node, lower_input.input_shapes, output_shapes, platform_info, *(lower_input.global_data));
+}
+
 std::vector<bg::DevMemValueHolderPtr> LoweringWithFlagProc(const ge::NodePtr &node, const LowerInput &lower_input,
                                                            ProcArgs &proc_arg,
                                                            std::vector<bg::ValueHolderPtr> &output_shapes) {
@@ -891,13 +921,13 @@ std::vector<bg::DevMemValueHolderPtr> LoweringWithFlagProc(const ge::NodePtr &no
   std::vector<bg::DevMemValueHolderPtr> output_addrs;
   auto platform_info = bg::AppendCoreTypeToPlatform(node, lower_input.global_data);
   if (!NodeSupportRollback(node)) {
-    proc_arg.tiling_ret =
-        bg::Tiling(node, lower_input.input_shapes, output_shapes, platform_info, *(lower_input.global_data));
+    proc_arg.tiling_ret = WithFlagTilingProc(node, lower_input, output_shapes, platform_info);
     output_addrs = AicoreProcWithFlag(node, lower_input, output_shapes, proc_arg);
   } else {
     GELOGD("Lowering with rollback aicpu.");
     proc_arg.tiling_ret =
         bg::FallibleTiling(node, lower_input.input_shapes, output_shapes, platform_info, *(lower_input.global_data));
+    CHECK_HOLDERS_ALL_OK_RET(proc_arg.tiling_ret, static_cast<size_t>(TilingContext::kFallibleOutputNum), return {});
     output_addrs = bg::If<bg::DevMemValueHolder>(
         proc_arg.tiling_ret[static_cast<size_t>(gert::TilingContext::kTilingStatus)],
         [&node, &lower_input, &output_shapes, &proc_arg]() -> std::vector<bg::ValueHolderPtr> {
@@ -918,6 +948,11 @@ std::vector<bg::DevMemValueHolderPtr> LoweringWithFlagProc(const ge::NodePtr &no
     proc_arg.ordered_holders.clear();
     proc_arg.ordered_holders.emplace_back(output_addrs[0]);
   }
+  FE_ASSERT_TRUE(!proc_arg.tiling_ret.empty());
+  if(!node->GetOpDesc()->HasAttr(optiling::COMPILE_INFO_JSON)) {
+    return output_addrs;
+  }
+  FE_ASSERT_NOTNULL(proc_arg.tiling_ret[TilingContext::kOutputTilingData]);
   proc_arg.tiling_ret[TilingContext::kOutputTilingData]->RefFrom(
       proc_arg.launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kTilingDataBase)]);
   if (EnableHostCache()) {

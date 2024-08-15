@@ -709,6 +709,50 @@ TEST_F(AicoreNodeConverterST, ConvertStaticNodeReuseBinary) {
             "success");
 }
 
+TEST_F(AicoreNodeConverterST, ConvertPartSupportAicoreNode) {
+  auto graph = ShareGraph::AicoreGraph();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).FakeWithoutHandleAiCore("Add", false, true).Build();
+  bg::LowerConstDataNode(global_data);
+  LowerInput data_input = {{}, {}, &global_data};
+
+  auto data1_ret = LoweringDataNode(graph->FindNode("data1"), data_input);
+  auto data2_ret = LoweringDataNode(graph->FindNode("data2"), data_input);
+  ASSERT_TRUE(data1_ret.result.IsSuccess());
+  ASSERT_TRUE(data2_ret.result.IsSuccess());
+
+  LowerInput add_input = {{data1_ret.out_shapes[0], data2_ret.out_shapes[0]},
+                          {data1_ret.out_addrs[0], data2_ret.out_addrs[0]},
+                          &global_data};
+  auto add_node = graph->FindNode("add1");
+  (void)add_node->GetOpDesc()->DelAttr("compile_info_json");
+  (void)ge::AttrUtils::SetBool(add_node->GetOpDesc(), ge::kPartiallySupported, true);
+  (void)ge::AttrUtils::SetStr(add_node->GetOpDesc(), ge::kAICpuKernelLibName, "aicpu_tf_kernel");
+  auto add_ret = LoweringAiCoreNode(add_node, add_input);
+  ASSERT_TRUE(add_ret.result.IsSuccess());
+  ASSERT_EQ(add_ret.out_addrs.size(), 1);
+  ASSERT_EQ(add_ret.out_shapes.size(), 1);
+  ASSERT_EQ(add_ret.order_holders.size(), 1);
+
+  auto exe_graph = add_ret.out_addrs[0]->GetFastNode()->GetExtendInfo()->GetOwnerGraphBarePtr();
+  ASSERT_NE(exe_graph, nullptr);
+
+  FastNode *aicore_launch_node = nullptr;
+  FastNode *cpu_launch_node = nullptr;
+  for (auto &node : exe_graph->GetAllNodes()) {
+  if (node->GetType() == "LaunchKernelWithFlag") {
+  aicore_launch_node = node;
+  } else if (node->GetType() == "AicpuLaunchTfKernel") {
+  cpu_launch_node = node;
+  }
+  }
+  ASSERT_NE(aicore_launch_node, nullptr);
+  ASSERT_EQ(cpu_launch_node, nullptr);
+
+  auto execute_graph = bg::ValueHolder::PopGraphFrame(ConvertDevMemValueHoldersToValueHolders(add_ret.out_addrs), add_ret.order_holders)->GetExecuteGraph();
+  ASSERT_NE(execute_graph, nullptr);
+}
+
 TEST_F(AicoreNodeConverterST, ConvertEnableVectorNode) {
   TestAicoreNodeConvert(0);
   TestAicoreNodeConvert(1);

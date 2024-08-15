@@ -34,6 +34,7 @@ const std::unordered_map<std::string, std::string> kCoreTypeMapping {
     {kCoreTypeMixVectorCore, kCoreTypeMixVectorCore},
     {kCoreTypeMixAICore, kCoreTypeMixAICore}
 };
+constexpr int64_t kOpParaSizeExp = 65279;
 }
 TbeJsonFileParse::TbeJsonFileParse(ge::Node& node) : node_(node), op_desc_(node.GetOpDesc()) {
   json_parser_impl_ = std::unique_ptr<TbeJsonFileParseImpl>(new (std::nothrow) TbeJsonFileParseImpl());
@@ -764,7 +765,9 @@ Status TbeJsonFileParse::ParseOpParaSize() {
         (void)SetRelatedNodesInt(ORI_OP_PARA_SIZE, ori_op_para_size);
       }
       const int64_t default_max_workspace_num = 16;
-      new_size += static_cast<int64_t>((total_param_size_ + 1 + default_max_workspace_num) * sizeof(uint64_t));
+      if (op_para_size != kOpParaSizeExp) {
+        new_size += static_cast<int64_t>((total_param_size_ + 1 + default_max_workspace_num) * sizeof(uint64_t));
+      }
       FE_LOGD("Node[%s]'s param size old:%ld, new:%ld.", op_desc_->GetName().c_str(), op_para_size, new_size);
     }
   }

@@ -80,6 +80,7 @@ bg::ExeGraph BuildGraph3(size_t launch_num) {
   compute_graph->TopologicalSorting();
   for (const auto &node : compute_graph->GetDirectNode()) {
     if (node->GetType() == "Add") {
+      ge::AttrUtils::SetStr(node->GetOpDesc(), "compile_info_json", "test");
       ge::AttrUtils::SetBool(node->GetOpDesc(), ge::kPartiallySupported, true);
       ge::AttrUtils::SetStr(node->GetOpDesc(), ge::kAICpuKernelLibName, ge::kEngineNameAiCpuTf);
     }

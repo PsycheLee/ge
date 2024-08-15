@@ -66,6 +66,13 @@ const std::map<RangeLimitType, bool> kRangeLimitBoolMap {
     {RangeLimitType::LIMITED, true},
     {RangeLimitType::UNLIMITED, false}
 };
+
+std::string GetCoreType(const std::string &engine_name) {
+  if (engine_name == VECTOR_CORE_NAME || FEContextUtils::GetCoreType() == VECTOR_CORE_TYPE) {
+    return VECTOR_CORE_TYPE;
+  }
+  return AI_CORE_TYPE;
+}
 } // namespace
 
 TbeOpStoreAdapter::TbeOpStoreAdapter(const std::string &engine_name) : engine_name_(engine_name) {}
@@ -239,8 +246,8 @@ TbeOpInfoPtr TbeOpStoreAdapter::PreCompSetTbeOpInfo(PreCompileNodePara &comp_par
 
   TbeOpInfoPtr tbe_op_info_ptr;
   string engine_name = op_desc->GetOpEngineName();
-  FE_MAKE_SHARED(tbe_op_info_ptr =
-                     std::make_shared<te::TbeOpInfo>(op_name, comp_para.op_dsl_file_path, opFuncName, engine_name),
+  FE_MAKE_SHARED(tbe_op_info_ptr = std::make_shared<te::TbeOpInfo>(op_name, comp_para.op_dsl_file_path, opFuncName,
+                                                                   GetCoreType(engine_name)),
                  return nullptr);
   tbe_op_info_ptr->SetRealName(op_desc->GetName());
 
@@ -397,7 +404,7 @@ Status TbeOpStoreAdapter::GenerateSingleOpRange(const PreCompileNodePara &comp_p
     string op_name = op_desc->GetName();
     string op_func_name = op_desc->GetType();
     FE_MAKE_SHARED(tbe_op_info_ptr =
-        std::make_shared<te::TbeOpInfo>(op_name, comp_para.op_dsl_file_path, op_func_name, engine_name),
+        std::make_shared<te::TbeOpInfo>(op_name, comp_para.op_dsl_file_path, op_func_name, GetCoreType(engine_name)),
         return FAILED);
     tbe_op_info_ptr->SetRealName(op_name);
 
@@ -2843,7 +2850,7 @@ Status TbeOpStoreAdapter::FeedNodeGeneralInfoFromOpStore(const ge::NodePtr &node
     }
 
     FE_MAKE_SHARED(op_info_ptr = std::make_shared<te::TbeOpInfo>(op_desc_ptr->GetName(), op_dsl_file_path,
-                                                                 op_desc_ptr->GetType(), engine_name_),
+                                                                 op_desc_ptr->GetType(), GetCoreType(engine_name_)),
                    return OP_STORE_MAKE_SHARED_FAILED);
     if (tbe_info_assembler_ptr_->AssembleTbeInfo(node_ptr, op_kernel_ptr, engine_name_, *op_info_ptr) != SUCCESS) {
       FE_LOGW("[GraphOpt][ShapeAndValueGeneralize][CheckIsGeneralizableGraph] Node[%s, %s]: fail to assemble tbe info.",
