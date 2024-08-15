@@ -12,6 +12,9 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include "graph/utils/tensor_utils.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/debug/ge_attr_define.h"
 
 #define protected public
 #define private public
@@ -72,4 +75,76 @@ TEST_F(TENSORSIZE_CALCULATOR_STEST, CalcSingleTensorSize_failed) {
   Status ret = tensor_size_calculator.CalcSingleTensorSize(*op_desc, tensor_desc_ptr, direction, i,
                                                            output_real_calc_flag, tensor_size);
   EXPECT_EQ(ret, fe::FAILED);
+}
+
+TEST_F(TENSORSIZE_CALCULATOR_STEST, SpecialOutput) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  OpDescPtr op_desc = std::make_shared<OpDesc>("add", "Add");
+  OpDescPtr op_desc_end = std::make_shared<OpDesc>("end", "End");
+  vector<int64_t> dim = {100, 200, 300, 1};
+  GeShape shape(dim);
+  GeTensorDesc tensor_desc(shape);
+  tensor_desc.SetDataType(DT_FLOAT16);
+  op_desc->AddInputDesc(tensor_desc);
+  op_desc->AddOutputDesc(tensor_desc);
+  op_desc_end->AddInputDesc(tensor_desc);
+  NodePtr node_0 = graph->AddNode(op_desc);
+  NodePtr end_node_0 = graph->AddNode(op_desc_end);
+  ge::GraphUtils::AddEdge(node_0->GetOutAnchor(0), end_node_0->GetInAnchor(0));
+  ge::GeTensorDescPtr in_tensor = op_desc->MutableInputDesc(0);
+  ge::GeTensorDescPtr out_tensor = op_desc->MutableOutputDesc(0);
+
+  ge::AttrUtils::SetInt(in_tensor, ge::ATTR_NAME_SPECIAL_OUTPUT_SIZE, 5);
+  ge::AttrUtils::SetInt(out_tensor, ge::ATTR_NAME_SPECIAL_OUTPUT_SIZE, 5);
+  auto output_data_anchors = node_0->GetAllOutDataAnchors();
+  int output_real_calc_flag = 0;
+  Status ret = TensorSizeCalculator::CalcInputOpTensorSize(node_0, output_real_calc_flag);
+  ret = TensorSizeCalculator::CalcOutputOpTensorSize(*op_desc, output_real_calc_flag, output_data_anchors);
+  EXPECT_EQ(ret, fe::SUCCESS);
+
+  int64_t in_tensor_size = 0;
+  int64_t out_tensor_size = 0;
+
+  ge::TensorUtils::GetSize(*in_tensor, in_tensor_size);
+  EXPECT_EQ(in_tensor_size, 12000032);
+
+
+  ge::TensorUtils::GetSize(*out_tensor, out_tensor_size);
+  EXPECT_EQ(out_tensor_size, 64);
+}
+
+TEST_F(TENSORSIZE_CALCULATOR_STEST, SpecialOutput_02) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  OpDescPtr op_desc = std::make_shared<OpDesc>("add", "Add");
+  OpDescPtr op_desc_end = std::make_shared<OpDesc>("end", "End");
+  vector<int64_t> dim = {100, 200, 300, 1};
+  GeShape shape(dim);
+  GeTensorDesc tensor_desc(shape);
+  tensor_desc.SetDataType(DT_FLOAT16);
+  op_desc->AddInputDesc(tensor_desc);
+  op_desc->AddOutputDesc(tensor_desc);
+  op_desc_end->AddInputDesc(tensor_desc);
+  NodePtr node_0 = graph->AddNode(op_desc);
+  NodePtr end_node_0 = graph->AddNode(op_desc_end);
+  ge::GraphUtils::AddEdge(node_0->GetOutAnchor(0), end_node_0->GetInAnchor(0));
+  ge::GeTensorDescPtr in_tensor = op_desc->MutableInputDesc(0);
+  ge::GeTensorDescPtr out_tensor = op_desc->MutableOutputDesc(0);
+
+  ge::AttrUtils::SetInt(in_tensor, ge::ATTR_NAME_SPECIAL_OUTPUT_SIZE, 5);
+  ge::AttrUtils::SetInt(out_tensor, ge::ATTR_NAME_SPECIAL_OUTPUT_SIZE, 5);
+  auto output_data_anchors = node_0->GetAllOutDataAnchors();
+  int output_real_calc_flag = 1;
+  Status ret = TensorSizeCalculator::CalcInputOpTensorSize(node_0, output_real_calc_flag);
+  ret = TensorSizeCalculator::CalcOutputOpTensorSize(*op_desc, output_real_calc_flag, output_data_anchors);
+  EXPECT_EQ(ret, fe::SUCCESS);
+
+  int64_t in_tensor_size = 0;
+  int64_t out_tensor_size = 0;
+
+  ge::TensorUtils::GetSize(*in_tensor, in_tensor_size);
+  EXPECT_EQ(in_tensor_size, 12000000);
+
+
+  ge::TensorUtils::GetSize(*out_tensor, out_tensor_size);
+  EXPECT_EQ(out_tensor_size, 5);
 }
