@@ -48,7 +48,7 @@ void GraphNode::Unlock() {
 
 void GraphNode::IncreaseLoadCount() {
   const std::unique_lock<std::mutex> lock(load_count_mu_);
-  if (load_record_ == kMaxLoadNum) {
+  if (load_record_ == max_load_record_) {
     GELOGW("Reach the maximum of load_count:%u", kMaxLoadNum);
     return;
   }

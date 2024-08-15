@@ -6282,7 +6282,7 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_ExternalAllocator_Succe
   EXPECT_EQ(session.RemoveGraph(graph_id), SUCCESS);
   find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("FreeFixedFeatureMemoryIfNeed:free fixed_feature_memory by inner allocator success, rts memory type: RT_MEMORY_P2P_DDR");
   EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("FreeFixedFeatureMemoryIfNeed:free fixed_feature_memory by inner allocator success, rts memory type: RT_MEMORY_HBM");
+  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("FreeFixedFeatureMemoryIfNeed:free fixed_feature_memory by external allocator success");
   EXPECT_TRUE(find_log > 0);
   dlog_setlevel(GE_MODULE_NAME, 3, 0);
   OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
@@ -6392,7 +6392,7 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryForExecute_ExternalAllocator_Succ
   EXPECT_EQ(session.RemoveGraph(graph_id), SUCCESS);
   find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("FreeFixedFeatureMemoryIfNeed:free fixed_feature_memory by inner allocator success, rts memory type: RT_MEMORY_P2P_DDR");
   EXPECT_TRUE(find_log > 0);
-  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("FreeFixedFeatureMemoryIfNeed:free fixed_feature_memory by inner allocator success, rts memory type: RT_MEMORY_HBM");
+  find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("FreeFixedFeatureMemoryIfNeed:free fixed_feature_memory by external allocator success");
   EXPECT_TRUE(find_log > 0);
   dlog_setlevel(GE_MODULE_NAME, 3, 0);
   OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");

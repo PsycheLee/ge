@@ -25,6 +25,8 @@
 #include "graph/load/model_manager/data_inputer.h"
 #include "graph/ge_context.h"
 #include "graph/ops_stub.h"
+#include "graph/manager/graph_manager.h"
+#include "graph/passes/graph_builder_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
@@ -32,6 +34,8 @@
 #include "ut/ge/ffts_plus_proto_tools.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "common/dump/dump_manager.h"
+#include "common/share_graph.h"
+#include "base/common/model/external_allocator_manager.h"
 
 using namespace std;
 using namespace testing;
@@ -45,6 +49,35 @@ class MockRuntime : public RuntimeStub {
   rtError_t rtKernelLaunchEx(void *args, uint32_t args_size, uint32_t flags, rtStream_t stream) override {
     return -1;
   }
+};
+
+class ExternalAllocatorUtStub : public Allocator {
+ public:
+  MemBlock *Malloc(size_t size) override {
+    block_ = new (std::nothrow) MemBlock(*this, &mem, size);
+    return block_;
+  }
+  MemBlock *MallocAdvise(size_t size, void *addr) override {
+    block_ = new (std::nothrow) MemBlock(*this, &mem, size);
+    advise_cnt++;
+    return block_;
+  }
+  void Free(MemBlock *block) override {
+    delete block;
+    if (block == block_) {
+      block_ = nullptr;
+    }
+  }
+  MemBlock *GetBlockAddr() {
+    return block_;
+  }
+  uint64_t GetAdviseCnt() {
+    return advise_cnt;
+  }
+ private:
+  uint64_t mem = 0;
+  MemBlock *block_{nullptr};
+  uint64_t advise_cnt = 0U;
 };
 }
 
@@ -260,6 +293,57 @@ class DModelListener : public ModelListener {
   DModelListener() {};
   uint32_t OnComputeDone(uint32_t model_id, uint32_t data_index,
                          uint32_t resultCode, std::vector<ge::Tensor> &outputs) { return 0; }
+};
+
+class StubExecutor : public Executor {
+ public:
+  Status LoadGraph(const FlowModelPtr &ge_root_model, const GraphNodePtr &graph_node,
+                   const rtStream_t stream = nullptr) override {
+    return SUCCESS;
+  }
+
+  Status UnloadGraph(const FlowModelPtr &ge_root_model, const uint32_t graph_id) override {
+    return SUCCESS;
+  }
+
+  Status PushRunArgs(const std::shared_ptr<RunArgs> &args) override {
+    return SUCCESS;
+  }
+
+  Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
+                  const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) override {
+    return SUCCESS;
+  }
+
+  Status RunGraphWithStream(const GraphNodePtr &graph_node, const GraphId graph_id, const rtStream_t stream,
+                            const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) override {
+    return SUCCESS;
+  }
+
+  Status ExecuteGraphWithStream(const GraphNodePtr &graph_node, const GraphId graph_id,
+                               rtStream_t const stream, const std::vector<gert::Tensor> &inputs,
+                               std::vector<gert::Tensor> &outputs) override {
+    return SUCCESS;
+  }
+
+  Status UpdateFeatureMemoryBase(const GraphNodePtr &graph_node, const uintptr_t mem_base, const size_t size) override {
+    (void)graph_node;
+    mem_base_ = mem_base;
+    mem_base_size_ = size;
+    return SUCCESS;
+  }
+
+  Status RunGraphDistribute(const GraphNodePtr &graph_node, const GraphId graph_id,
+                            const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
+                            std::map<int32_t, std::vector<Tensor>> &device_to_outputs) override {
+    return SUCCESS;
+  }
+  Status PaRemapped(const GraphNodePtr &graph_node, const uint64_t va, const uint64_t new_pa,
+                    const uint64_t len, std::vector<std::pair<uint64_t, uint64_t>> &cross_ranges) override {
+    return SUCCESS;
+  }
+  uintptr_t mem_base_;
+  size_t mem_base_size_;
 };
 
 TEST_F(UtestModelManagerModelManager, case_is_need_hybrid_load) {
@@ -943,8 +1027,24 @@ TEST_F(UtestModelManagerModelManager, test_execute_model2) {
   std::vector<gert::Tensor> gert_output_tensor;
   gert_input_tensor.resize(1);
   gert_output_tensor.resize(1);
-  mm.ExecuteModelWithStreamAsync(model_id, gert_input_tensor,
+  GraphNodePtr graph_node = MakeShared<GraphNode>(0);
+  mm.ExecuteModelWithStreamAsync(model_id, graph_node, gert_input_tensor,
     gert_output_tensor, stream);
+}
+
+TEST_F(UtestModelManagerModelManager, test_ExternalAllocatorMalloc) {
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  auto hybrid_model = std::make_shared<hybrid::HybridDavinciModel>();
+  GraphNodePtr graph_node = MakeShared<GraphNode>(0);
+  GraphId graph_id = 1;
+  ModelManager mm;
+  const uint32_t model_id = 1;
+  rtStream_t stream = (void*)0x111;
+  ExternalAllocatorManager::SetExternalAllocator(stream, external_allocator);
+  
+  graph_node->SetFeatureBaseRefreshable(true);
+  graph_node->SetAppRefreshConstMemoryFlag();
+  mm.ExternalAllocatorMalloc(graph_id, model_id, graph_node, stream);
 }
 
 TEST_F(UtestModelManagerModelManager, LoadClearAicpuSo_Invalid) {
@@ -1261,5 +1361,592 @@ TEST_F(UtestModelManagerModelManager, over_flow_dump_flag_check) {
   EXPECT_TRUE(mm.GetModel(model_id)->GetDumpProperties().IsOpDebugOpen());
 
   delete [] (uint8_t *)data.model_data;
+}
+ge::ComputeGraphPtr CreateGraphWithConstOutput() {
+  ge::ut::GraphBuilder builder("graph");
+  auto data = builder.AddNode("data1", "Data", 1, 1);
+  auto netoutput = builder.AddNode("Node_Output", "NetOutput", 1, 0);
+  builder.AddDataEdge(data, 0, netoutput, 0);
+  data->GetOpDesc()->SetOutputOffset({1});
+  netoutput->GetOpDesc()->SetInputOffset({1});
+  return builder.GetGraph();
+}
+
+void CreateSummaryCompiledModel(GraphNodePtr &graph_node, GeModelPtr &ge_model, bool has_p2p = true) {
+  auto compute_graph = CreateGraphWithConstOutput();
+  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
+  auto flow_root_compute_graph = MakeShared<ComputeGraph>("test_graph");
+  flow_root_compute_graph->SetAllSubgraphs({compute_graph});
+  auto flow_root_model = MakeShared<FlowModel>(flow_root_compute_graph);
+  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+
+  ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(compute_graph);
+  ge_root_model->SetSubgraphInstanceNameToModel(compute_graph->GetName(), ge_model);
+  ge_root_model->SetModelId(1U);
+
+  GraphId graph_id = 1;
+  graph_node = MakeShared<ge::GraphNode>(graph_id);
+  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetComputeGraph(compute_graph);
+
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_WEIGHT_SIZE, 512);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 1024);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 0);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_EVENT_NUM, 2);
+  if (has_p2p) {
+    AttrUtils::SetInt(ge_model, ATTR_MODEL_P2P_MEMORY_SIZE, 1024);
+  }
+
+  uint64_t mem = 0UL;
+  std::vector<std::vector<int64_t>> sub_mem_infos;
+  std::vector<int64_t> sub_mem_offset;
+  sub_mem_offset.emplace_back(0x2U);// mem_type RT_MEMORY_HBM 0x2U
+  sub_mem_offset.emplace_back((int64_t)(&mem));// mem_offset_base
+  sub_mem_offset.emplace_back(sizeof(mem)); // mem_size
+  sub_mem_offset.emplace_back(1UL); // is_fixed_addr_prior
+  sub_mem_infos.emplace_back(sub_mem_offset);
+  AttrUtils::SetListListInt(ge_model, ATTR_MODEL_SUB_MEMORY_INFO, sub_mem_infos);
+
+  std::map<std::string, std::string> graph_options;
+  graph_options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
+  GetThreadLocalContext().SetGraphOption(graph_options);
+}
+
+TEST_F(UtestModelManagerModelManager, MallocConstMemory_has_been_set) {
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  GeModelPtr ge_model;
+  GraphNodePtr graph_node;
+  GraphId graph_id = 1;
+  CreateSummaryCompiledModel(graph_node, ge_model);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+
+  uint64_t mem = 0;
+  graph_node->SetConstMemoryBase(&mem, sizeof(mem));
+
+  EXPECT_EQ(MallocConstMemory(graph_id, graph_node, external_allocator), SUCCESS);
+}
+
+
+TEST_F(UtestModelManagerModelManager, MallocOutputsMemory_AppRefreshable) {
+  GraphNodePtr graph_node;
+  GraphId graph_id = 1;
+  GeModelPtr ge_model;
+  CreateSummaryCompiledModel(graph_node, ge_model);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+  graph_node->SetAppRefreshFeatureMemoryFlag();
+  std::vector<gert::Tensor> outputs_empty;
+  EXPECT_EQ(MallocOutputsMemory(graph_id, graph_node, nullptr, outputs_empty), SUCCESS);
+}
+
+TEST_F(UtestModelManagerModelManager, MallocConstMemory_AppRefreshable) {
+  GraphNodePtr graph_node;
+  GraphId graph_id = 1;
+  GeModelPtr ge_model;
+  CreateSummaryCompiledModel(graph_node, ge_model);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+  graph_node->SetAppRefreshConstMemoryFlag();
+  EXPECT_EQ(MallocConstMemory(graph_id, graph_node, nullptr), SUCCESS);
+}
+
+TEST_F(UtestModelManagerModelManager, MallocConstMemory_success) {
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  GeModelPtr ge_model;
+  GraphNodePtr graph_node;
+  GraphId graph_id = 1;
+  CreateSummaryCompiledModel(graph_node, ge_model);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+
+  uint64_t mem = 0;
+  graph_node->SetConstMemoryBase(nullptr, sizeof(mem));
+
+  EXPECT_EQ(MallocConstMemory(graph_id, graph_node, external_allocator), SUCCESS);
+  MemBlock *mem_block = dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetBlockAddr();
+  InputMemoryBaseInfo mem_base = graph_node->GetConstMemoryBase();
+  EXPECT_EQ(mem_block->GetAddr(), mem_base.first);
+  EXPECT_EQ(mem_block->GetSize(), mem_base.second);
+  graph_node->SetLoadFlag(true);
+  graph_manager.RemoveGraph(graph_id);
+  EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetBlockAddr(), nullptr);
+}
+
+TEST_F(UtestModelManagerModelManager, MallocFeatureMemory_fixed_mem_has_been_set) {
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  GraphManager graph_manager;
+  GeModelPtr ge_model;
+  GraphNodePtr graph_node;
+  GraphId graph_id = 1;
+  CreateSummaryCompiledModel(graph_node, ge_model);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+
+  auto davinci_model = std::make_shared<DavinciModel>(0, nullptr);
+  davinci_model->Init();
+  const uint32_t model_id = 1;
+  davinci_model->session_id_ = 1;
+  davinci_model->model_id_ = 1;
+  davinci_model->sub_model_id_ = 1;
+  ModelManager::GetInstance().InsertModel(model_id, davinci_model);
+  EXPECT_TRUE(ModelManager::GetInstance().GetModel(model_id) != nullptr);
+
+  uint64_t mem = 0UL;
+  EXPECT_EQ(graph_manager.SetFixedFeatureMemoryBase(graph_id, MemoryType::MEMORY_TYPE_DEFAULT, &mem, sizeof(mem)), SUCCESS);
+
+  EXPECT_EQ(MallocFeatureMemory(graph_id, model_id, graph_node, external_allocator), SUCCESS);
+  dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetBlockAddr()->Free();
+  ModelManager::GetInstance().model_map_.clear();
+}
+
+// TEST_F(UtestModelManagerModelManager, MallocFeatureMemory_invalid) {
+//   GraphManager graph_manager;
+//   GeModelPtr ge_model;
+//   GraphNodePtr graph_node;
+//   GraphId graph_id = 1;
+//   CreateSummaryCompiledModel(graph_node, ge_model);
+//   graph_manager.AddGraphNode(graph_id, graph_node);
+//   graph_node->SetBuildFlag(true);
+//   graph_node->SetCompiledFlag(true);
+//   StubExecutor executor;
+//   graph_manager.executor_ = &executor;
+
+//   auto davinci_model = std::make_shared<DavinciModel>(0, nullptr);
+//   davinci_model->Init();
+//   const uint32_t model_id = 1;
+//   davinci_model->session_id_ = 1;
+//   davinci_model->model_id_ = 1;
+//   davinci_model->sub_model_id_ = 1;
+//   ModelManager::GetInstance().InsertModel(model_id, davinci_model);
+//   EXPECT_TRUE(ModelManager::GetInstance().GetModel(model_id) != nullptr);
+  
+//   graph_node->SetFeatureBaseRefreshable(true);
+//   EXPECT_EQ(MallocFeatureMemory(graph_id, model_id, graph_node, nullptr), SUCCESS);
+//   ModelManager::GetInstance().model_map_.clear();
+// }
+
+// TEST_F(UtestModelManagerModelManager, MallocFeatureMemory_ExternalMallocFeatureMemorySize) {
+//   std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+//   GraphManager graph_manager;
+//   GeModelPtr ge_model;
+//   GraphNodePtr graph_node;
+//   GraphId graph_id = 1;
+//   CreateSummaryCompiledModel(graph_node, ge_model);
+//   graph_manager.AddGraphNode(graph_id, graph_node);
+//   graph_node->SetBuildFlag(true);
+//   graph_node->SetCompiledFlag(true);
+//   StubExecutor executor;
+//   graph_manager.executor_ = &executor;
+
+//   auto davinci_model = std::make_shared<DavinciModel>(0, nullptr);
+//   davinci_model->Init();
+//   const uint32_t model_id = 1;
+//   davinci_model->session_id_ = 1;
+//   davinci_model->model_id_ = 1;
+//   davinci_model->sub_model_id_ = 1;
+//   ModelManager::GetInstance().InsertModel(model_id, davinci_model);
+//   EXPECT_TRUE(ModelManager::GetInstance().GetModel(model_id) != nullptr);
+
+//   EXPECT_EQ(MallocFeatureMemory(graph_id, model_id, graph_node, external_allocator), SUCCESS);
+//   const auto mem_block = graph_node->GetFeatureMemBlock();
+//   ASSERT_NE(mem_block, nullptr);
+//   size_t feature_mem_size = graph_node->GetConstMemoryBase().second;
+//   size_t fixed_feature_mem_size = 0U;
+//   CompiledGraphSummaryPtr summary = nullptr;
+//   graph_manager.GetCompiledGraphSummary(graph_id, summary);
+//   EXPECT_EQ(summary->GetFixedFeatureMemorySize(fixed_feature_mem_size), SUCCESS);
+
+//   // 用户没有设置fix内存，ge会兜底申请fixed内存，所以这里会将fixed长度抛出去
+//   EXPECT_EQ(mem_block->GetSize(), feature_mem_size);
+//   dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetBlockAddr()->Free();
+//   ModelManager::GetInstance().model_map_.clear();
+// }
+
+TEST_F(UtestModelManagerModelManager, MallocFeatureMemory_has_been_set) {
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  GraphManager graph_manager;
+  GeModelPtr ge_model;
+  GraphNodePtr graph_node;
+  GraphId graph_id = 1;
+  CreateSummaryCompiledModel(graph_node, ge_model);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+
+  auto davinci_model = std::make_shared<DavinciModel>(0, nullptr);
+  davinci_model->Init();
+  const uint32_t model_id = 1;
+  davinci_model->session_id_ = 1;
+  davinci_model->model_id_ = 1;
+  davinci_model->sub_model_id_ = 1;
+  ModelManager::GetInstance().InsertModel(model_id, davinci_model);
+  EXPECT_TRUE(ModelManager::GetInstance().GetModel(model_id) != nullptr);
+
+  EXPECT_EQ(MallocFeatureMemory(graph_id, model_id, graph_node, external_allocator), SUCCESS);
+  dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetBlockAddr()->Free();
+  ModelManager::GetInstance().model_map_.clear();
+}
+
+TEST_F(UtestModelManagerModelManager, MallocFeatureMemory_success) {
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  GraphManager graph_manager;
+  GeModelPtr ge_model;
+  GraphNodePtr graph_node;
+  GraphId graph_id = 1;
+  CreateSummaryCompiledModel(graph_node, ge_model);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+
+  auto davinci_model = std::make_shared<DavinciModel>(0, nullptr);
+  davinci_model->Init();
+  const uint32_t model_id = 1;
+  davinci_model->session_id_ = 1;
+  davinci_model->model_id_ = 1;
+  davinci_model->sub_model_id_ = 1;
+  ModelManager::GetInstance().InsertModel(model_id, davinci_model);
+  EXPECT_TRUE(ModelManager::GetInstance().GetModel(model_id) != nullptr);
+
+  EXPECT_EQ(MallocFeatureMemory(graph_id, model_id, graph_node, external_allocator), SUCCESS);
+  EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetBlockAddr(), nullptr);
+  MemBlock *mem_block = dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetBlockAddr();
+  InputMemoryBaseInfo mem_base = graph_node->GetFeatureMemoryBase();
+  EXPECT_EQ(mem_block->GetAddr(), mem_base.first);
+  EXPECT_EQ(mem_block->GetSize(), mem_base.second);
+  mem_block->Free();
+  EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetBlockAddr(), nullptr);
+
+  EXPECT_EQ(MallocFeatureMemory(graph_id, model_id, graph_node, external_allocator), SUCCESS);
+  EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetBlockAddr(), nullptr);
+  mem_block = dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetBlockAddr();
+  mem_base = graph_node->GetFeatureMemoryBase();
+  EXPECT_EQ(mem_block->GetAddr(), mem_base.first);
+  EXPECT_EQ(mem_block->GetSize(), mem_base.second);
+  EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetAdviseCnt(), 1U);
+  mem_block->Free();
+  EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetBlockAddr(), nullptr);
+  ModelManager::GetInstance().model_map_.clear();
+}
+
+TEST_F(UtestModelManagerModelManager, MallocFeatureMemory_refresh) {
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  GraphManager graph_manager;
+  GeModelPtr ge_model;
+  GraphNodePtr graph_node;
+  GraphId graph_id = 1;
+  CreateSummaryCompiledModel(graph_node, ge_model);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  std::map<std::string, std::string> graph_options;
+  graph_options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "0");
+  GetThreadLocalContext().SetGraphOption(graph_options);
+
+  auto davinci_model = std::make_shared<DavinciModel>(0, nullptr);
+  davinci_model->Init();
+  const uint32_t model_id = 1;
+  davinci_model->session_id_ = 1;
+  davinci_model->model_id_ = 1;
+  davinci_model->sub_model_id_ = 1;
+  ModelManager::GetInstance().InsertModel(model_id, davinci_model);
+  EXPECT_TRUE(ModelManager::GetInstance().GetModel(model_id) != nullptr);
+
+  EXPECT_EQ(MallocFeatureMemory(graph_id, model_id, graph_node, external_allocator), SUCCESS);
+  EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetBlockAddr(), nullptr);
+  MemBlock *mem_block = dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetBlockAddr();
+  InputMemoryBaseInfo mem_base = graph_node->GetFeatureMemoryBase();
+  EXPECT_EQ(mem_block->GetAddr(), mem_base.first);
+  EXPECT_EQ(mem_block->GetSize(), mem_base.second);
+
+  graph_node->SetLoadFlag(true);
+  EXPECT_EQ(MallocFeatureMemory(graph_id, model_id, graph_node, external_allocator), SUCCESS);
+  EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetBlockAddr(), nullptr);
+  mem_block = dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetBlockAddr();
+  mem_base = graph_node->GetFeatureMemoryBase();
+  EXPECT_EQ(mem_block->GetAddr(), mem_base.first);
+  EXPECT_EQ(mem_block->GetSize(), mem_base.second);
+  EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetAdviseCnt(), 0U);
+  mem_block->Free();
+  EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetBlockAddr(), nullptr);
+  ModelManager::GetInstance().model_map_.clear();
+}
+
+TEST_F(UtestModelManagerModelManager, FreeFeatureMemory_success) {
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  GraphManager graph_manager;
+  GeModelPtr ge_model;
+  GraphNodePtr graph_node;
+  GraphId graph_id = 1;
+  CreateSummaryCompiledModel(graph_node, ge_model);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+
+  auto davinci_model = std::make_shared<DavinciModel>(0, nullptr);
+  davinci_model->Init();
+  const uint32_t model_id = 1;
+  davinci_model->session_id_ = 1;
+  davinci_model->model_id_ = 1;
+  davinci_model->sub_model_id_ = 1;
+  ModelManager::GetInstance().InsertModel(model_id, davinci_model);
+  EXPECT_TRUE(ModelManager::GetInstance().GetModel(model_id) != nullptr);
+
+  FreeFeatureMemory(graph_node);
+  EXPECT_EQ(MallocFeatureMemory(graph_id, model_id, graph_node, external_allocator), SUCCESS);
+  EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetBlockAddr(), nullptr);
+  MemBlock *mem_block = dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetBlockAddr();
+  InputMemoryBaseInfo mem_base = graph_node->GetFeatureMemoryBase();
+  EXPECT_EQ(mem_block->GetAddr(), mem_base.first);
+  EXPECT_EQ(mem_block->GetSize(), mem_base.second);
+  FreeFeatureMemory(graph_node);
+  EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetBlockAddr(), nullptr);
+  ModelManager::GetInstance().model_map_.clear();
+}
+
+TEST_F(UtestModelManagerModelManager, CalcTensorSizeByShape_overflow) {
+  GraphManager graph_manager;
+  std::vector<int64_t> shape = {-20};
+  GeShape ge_shape(shape);
+  size_t ret_tensor_size;
+
+  EXPECT_NE(CalcTensorSizeByShape(ge_shape, ge::DT_STRING, ret_tensor_size), SUCCESS);
+}
+
+TEST_F(UtestModelManagerModelManager, MallocFeatureMemory_with_FeatureMemoryBase) {
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  GraphManager graph_manager;
+  GeModelPtr ge_model;
+  GraphNodePtr graph_node;
+  GraphId graph_id = 1;
+  CreateSummaryCompiledModel(graph_node, ge_model);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  std::map<std::string, std::string> graph_options;
+  graph_options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "0");
+  GetThreadLocalContext().SetGraphOption(graph_options);
+
+  auto davinci_model = std::make_shared<DavinciModel>(0, nullptr);
+  davinci_model->Init();
+  const uint32_t model_id = 1;
+  davinci_model->session_id_ = 1;
+  davinci_model->model_id_ = 1;
+  davinci_model->sub_model_id_ = 1;
+  ModelManager::GetInstance().InsertModel(model_id, davinci_model);
+  EXPECT_TRUE(ModelManager::GetInstance().GetModel(model_id) != nullptr);
+  
+  std::vector<uint8_t> mem(1024, 0);
+  EXPECT_EQ(graph_manager.UpdateRefreshableFeatureMemoryBase(graph_id, mem.data(), 1024), SUCCESS);
+  EXPECT_EQ(MallocFeatureMemory(graph_id, model_id, graph_node, external_allocator), SUCCESS);
+  
+  //  graph is load
+  graph_node->SetLoadFlag(true);
+  graph_node->SetFeatureBaseRefreshable(false);
+  EXPECT_EQ(MallocFeatureMemory(graph_id, model_id, graph_node, external_allocator), SUCCESS);
+  ModelManager::GetInstance().model_map_.clear();
+}
+
+
+TEST_F(UtestModelManagerModelManager, test_execute_model3) {
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  auto hybrid_model = std::make_shared<hybrid::HybridDavinciModel>();
+  GraphNodePtr graph_node = MakeShared<GraphNode>(0);
+  ModelManager mm;
+  const uint32_t model_id = 1;
+  rtStream_t stream = (void*)0x111;
+  ExternalAllocatorManager::SetExternalAllocator(stream, external_allocator);
+  InputData input_data;
+  OutputData output_data;
+  std::vector<GeTensorDesc> input_desc;
+  std::vector<GeTensorDesc> output_desc;
+
+  const std::vector<GeTensor> input_tensor = {};
+  std::vector<GeTensor> output_tensor = {};
+  auto compute_graph = CreateGraphWithConstOutput();
+  graph_node->SetComputeGraph(compute_graph);
+  graph_node->SetFeatureBaseRefreshable(true);
+  graph_node->SetAppRefreshFeatureMemoryFlag();
+  
+  mm.ExecuteModelWithStreamAsync(model_id, graph_node, input_tensor,
+    output_tensor, stream);
+  
+  std::vector<gert::Tensor> gert_input_tensor;
+  std::vector<gert::Tensor> gert_output_tensor;
+  gert_input_tensor.resize(1);
+  gert_output_tensor.resize(1);
+  
+  mm.ExecuteModelWithStreamAsync(model_id, graph_node, gert_input_tensor,
+    gert_output_tensor, stream);
+}
+
+TEST_F(UtestModelManagerModelManager, CalcTensorSizeByShape_string) {
+  GraphManager graph_manager;
+  std::vector<int64_t> shape = {1, 1, 224, 224};
+  GeShape ge_shape(shape);
+  size_t ret_tensor_size;
+  
+
+  EXPECT_EQ(CalcTensorSizeByShape(ge_shape, ge::DT_STRING, ret_tensor_size), SUCCESS);
+}
+
+TEST_F(UtestModelManagerModelManager, CalcTensorSizeByShape_float) {
+  GraphManager graph_manager;
+  std::vector<int64_t> shape = {1, 1, 224, 224};
+  GeShape ge_shape(shape);
+  size_t ret_tensor_size;
+
+  EXPECT_EQ(CalcTensorSizeByShape(ge_shape, ge::DT_FLOAT, ret_tensor_size), SUCCESS);
+  EXPECT_EQ(ret_tensor_size, 200736);
+}
+
+TEST_F(UtestModelManagerModelManager, CalcTensorSizeByShape_failed) {
+  GraphManager graph_manager;
+  std::vector<int64_t> shape = {-1};
+  GeShape ge_shape(shape);
+  size_t ret_tensor_size;
+
+  EXPECT_NE(CalcTensorSizeByShape(ge_shape, ge::DT_FLOAT, ret_tensor_size), SUCCESS);
+}
+
+TEST_F(UtestModelManagerModelManager, MallocOutputsMemory_success) {
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  auto compute_graph = gert::ShareGraph::AicoreStaticGraph();
+  GraphManager graph_manager;
+  GeModelPtr ge_model;
+  GraphNodePtr graph_node;
+  GraphId graph_id = 1;
+  CreateSummaryCompiledModel(graph_node, ge_model);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+  graph_node->SetComputeGraph(compute_graph);
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  std::vector<GeTensor> outputs;
+  GeTensor output;
+  output.ClearData();
+  outputs.emplace_back(std::move(output));
+
+  EXPECT_EQ(MallocOutputsMemory(graph_id, graph_node, external_allocator, outputs), SUCCESS);
+  EXPECT_NE(outputs[0].GetData().GetSize(), 0);
+
+  uint8_t mem = 0;
+  const AlignedPtr::Deleter deleter = [](const uint8_t *const ptr){ (void)ptr; };
+  outputs[0].SetData(static_cast<uint8_t *>(&mem), 10, deleter);
+  EXPECT_EQ(MallocOutputsMemory(graph_id, graph_node, external_allocator, outputs), SUCCESS);
+  EXPECT_EQ(outputs[0].GetData().GetSize(), 10);
+}
+
+TEST_F(UtestModelManagerModelManager, MallocOutputsMemory_outputs_empty_success) {
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  auto compute_graph = gert::ShareGraph::AicoreStaticGraph();
+  GraphManager graph_manager;
+  GeModelPtr ge_model;
+  GraphNodePtr graph_node;
+  GraphId graph_id = 1;
+  CreateSummaryCompiledModel(graph_node, ge_model);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+  graph_node->SetComputeGraph(compute_graph);
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  std::vector<GeTensor> outputs;
+
+  EXPECT_EQ(MallocOutputsMemory(graph_id, graph_node, external_allocator, outputs), SUCCESS);
+  EXPECT_NE(outputs[0].GetData().GetSize(), 0);
+}
+
+TEST_F(UtestModelManagerModelManager, MallocOutputsMemory_success_with_gertTensor) {
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  auto compute_graph = gert::ShareGraph::AicoreStaticGraph();
+  GraphManager graph_manager;
+  GeModelPtr ge_model;
+  GraphNodePtr graph_node;
+  GraphId graph_id = 1;
+  CreateSummaryCompiledModel(graph_node, ge_model);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+  graph_node->SetComputeGraph(compute_graph);
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  std::vector<gert::Tensor> outputs;
+  outputs.resize(1);
+  std::vector<uint8_t> output_data_1(96, 0xFF);
+  outputs[0] = {{{1,2,3,4}, {1,2,3,4}},                // shape
+                             {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                             gert::kOnDeviceHbm,                                // placement
+                             ge::DT_FLOAT,                              // data type
+                             (void *) output_data_1.data()};
+
+  EXPECT_EQ(MallocOutputsMemory(graph_id, graph_node, external_allocator, outputs), SUCCESS);
+  EXPECT_EQ(outputs[0].GetSize(), 96);
+  std::vector<gert::Tensor> outputs_empty;
+  outputs_empty.resize(1);
+  EXPECT_EQ(MallocOutputsMemory(graph_id, graph_node, external_allocator, outputs_empty), SUCCESS);
+  EXPECT_EQ(outputs[0].GetSize(), 96);
+  graph_node->SetAppRefreshFeatureMemoryFlag();
+  EXPECT_EQ(MallocOutputsMemory(graph_id, graph_node, external_allocator, outputs_empty), SUCCESS);
+}
+
+TEST_F(UtestModelManagerModelManager, MallocOutputsMemory_outputs_empty_success_with_gertTensor) {
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  auto compute_graph = gert::ShareGraph::AicoreStaticGraph();
+  GraphManager graph_manager;
+  GeModelPtr ge_model;
+  GraphNodePtr graph_node;
+  GraphId graph_id = 1;
+  CreateSummaryCompiledModel(graph_node, ge_model);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+  graph_node->SetComputeGraph(compute_graph);
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  std::vector<gert::Tensor> outputs = {};
+
+  EXPECT_EQ(MallocOutputsMemory(graph_id, graph_node, external_allocator, outputs), SUCCESS);
+  EXPECT_NE(outputs[0].GetSize(), 0);
+}
+
+TEST_F(UtestModelManagerModelManager, test_CreateGertTensor) {
+  unique_ptr<uint8_t[]> data_buf(new(std::nothrow) uint8_t[512]);
+  gert::Tensor input_tensor = {{{1, 1, 1, 128}, {1, 1, 1, 128}},                // shape
+                              {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                              gert::kOnDeviceHbm,                                // placement
+                              ge::DT_FLOAT16,                              // data type
+                              (void *) data_buf.get()};
+  GeTensorDescPtr tensor_desc = make_shared<GeTensorDesc>(GeShape({1, 16, 16, 3}));
+  GraphManager graph_manager;
+  tensor_desc->SetOriginFormat(ge::FORMAT_NCHW);
+  tensor_desc->SetFormat(ge::FORMAT_NC1HWC0);
+  tensor_desc->SetDataType(ge::DT_FLOAT16);
+  tensor_desc->SetOriginDataType(ge::DT_FLOAT);
+  tensor_desc->SetOriginShape(ge::GeShape({8, 3, 224, 224}));
+  EXPECT_EQ(CreateGertTensor(tensor_desc, input_tensor), SUCCESS);
 }
 }  // namespace ge
