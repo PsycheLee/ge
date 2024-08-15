@@ -222,287 +222,6 @@ ge::Status NormalizeGeTensorOnComputeGraph(const ge::ComputeGraphPtr &compute_gr
 }
 }  // namespace
 namespace ge {
-Status SetNetOutputTensorInfo(const GraphId &graph_id, const GraphNodePtr &graph_node) {
-  if (graph_node->IsSavedNetOutputTensorInfoFlag()) {
-    return SUCCESS;
-  }
-  auto compute_graph = graph_node->GetComputeGraph();
-  auto net_output_node = compute_graph->FindFirstNodeMatchType(NETOUTPUT);
-  GE_ASSERT_NOTNULL(net_output_node, "netoutput node null, graph_id:%u.", graph_id);
-
-  auto ge_tensor_descs = net_output_node->GetOpDesc()->GetAllInputsDescPtr();
-  for (auto &ge_tensor_desc : ge_tensor_descs) {
-    size_t tensor_size = 0UL;
-    GeShape shape(ge_tensor_desc->GetShape().GetDims());
-    GE_ASSERT_SUCCESS(CalcTensorSizeByShape(shape, ge_tensor_desc->GetDataType(), tensor_size));
-    graph_node->SetTensorSize(tensor_size);
-    graph_node->SetGeTensorDescPtr(ge_tensor_desc);
-  }
-  graph_node->SetSavedNetOutputTensorInfoFlag(true);
-  return SUCCESS;
-}
-
-Status MallocConstMemory(const GraphId &graph_id, const GraphNodePtr &graph_node,
-                         const AllocatorPtr external_allocator, CompiledGraphSummaryPtr summary) {
-  // If the app is set, do not use external allocator
-  if (graph_node->IsAppRefreshConstMemory()) {
-    GELOGI("Const memory base has been set by app, graph_id:%u.", graph_id);
-    return SUCCESS;
-  }
-
-  // const memory only set once
-  auto const_mem = graph_node->GetConstMemoryBase();
-  if (const_mem.first != nullptr) {
-    GELOGI("Const memory base has been set by external allocator, graph_id:%u.", graph_id);
-    return SUCCESS;
-  }
-
-  size_t const_size = 0UL;
-  GE_ASSERT_SUCCESS(summary->GetConstMemorySize(const_size));
-  auto const_block = external_allocator->Malloc(const_size);
-  GE_ASSERT((const_block != nullptr), "malloc const memory failed by external allocator, graph_id:%u.", graph_id);
-
-  auto memory = const_block->GetAddr();
-  GE_ASSERT((memory != nullptr), "Get const address failed by external allocator, graph_id:%u.", graph_id);
-
-  graph_node->SetConstMemoryBase(memory, const_size);
-  graph_node->SetConstMemBlock(const_block);
-  
-  GELOGI("Set graph const memory base success by external allocator, const_block:%p, memory:%p, size:%zu, graph_id:%u",
-         const_block, memory, const_size, graph_id);
-  return SUCCESS;
-}
-
-Status MallocFeatureMemory(const GraphId &graph_id, const GraphNodePtr &graph_node,
-                           const AllocatorPtr external_allocator, CompiledGraphSummaryPtr summary,
-                           Executor *executor) {
-  // If the app is set, do not use external allocator
-  if (graph_node->IsAppRefreshFeatureMemory()) {
-    GELOGI("Feature memory base has been set by app, graph_id:%u.", graph_id);
-    return SUCCESS;
-  }
-
-  bool is_refreshable = false;
-  GE_ASSERT_SUCCESS(summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  if (graph_node->GetLoadFlag() && (!is_refreshable)) {
-    GELOGI("Feature memory base only set once when ge.featureBaseRefreshable disabled, graph_id:%u.", graph_id);
-    return SUCCESS;
-  }
-
-  size_t feature_mem_size = 0UL;
-  size_t refreshable_feature_mem_size = 0UL;
-  GE_ASSERT_SUCCESS(summary->GetFeatureMemorySize(feature_mem_size));
-  GE_ASSERT_SUCCESS(summary->GetRefreshableFeatureMemorySize(refreshable_feature_mem_size));
-
-  /*
-   * 1 如果用户设置了refreshable_feature_memory，优先使用refreshable_feature_memory地址和size.
-   * 2 其次如果设置了feature_memory，就使用feature_memory地址和size
-   * 3 如果上面两个都没有设置，就使用feature_memory_size申请内存
-   */
-  size_t size = feature_mem_size;
-  auto feature_mem = graph_node->GetFeatureMemoryBase();
-  if (graph_node->GetRefreshableFeatureMemoryBase().first != nullptr) {
-    size = refreshable_feature_mem_size;
-    feature_mem = graph_node->GetRefreshableFeatureMemoryBase();
-  }
-
-  MemBlock *mem_block = nullptr;
-  if (feature_mem.first != nullptr) {
-    mem_block = external_allocator->MallocAdvise(size, const_cast<void *>(feature_mem.first));
-    GE_ASSERT((mem_block != nullptr),
-              "malloc advise feature memory failed by external allocator, graph_id:%u.", graph_id);
-  } else {
-    mem_block = external_allocator->Malloc(size);
-    GE_ASSERT((mem_block != nullptr), "malloc feature memory failed by external allocator, graph_id:%u.", graph_id);
-  }
-
-  auto memory = mem_block->GetAddr();
-  GE_ASSERT((memory != nullptr), "Get feature address failed by external allocator, graph_id:%u.", graph_id);
-
-  if (graph_node->GetLoadFlag()) {
-    GE_ASSERT_SUCCESS(executor->UpdateFeatureMemoryBase(graph_node, PtrToValue(memory), size), "update mem failed.");
-  }
-  if (graph_node->GetRefreshableFeatureMemoryBase().first != nullptr) {
-    graph_node->SetRefreshableFeatureMemoryBase(memory, size);
-  } else {
-    graph_node->SetFeatureMemoryBase(memory, size);
-  }
-  graph_node->SetFeatureMemBlock(mem_block);
-  GELOGI("Update graph feature memory base success by external allocator, block:%p, memory:%p, size:%zu, graph_id:%u, "
-         "refreshable_feature_mem_size:%zu, feature_mem_size:%zu",
-         mem_block, memory, size, graph_id, refreshable_feature_mem_size, feature_mem_size);
-  return SUCCESS;
-}
-
-Status CalcTensorSizeByShape(const GeShape &shape, DataType data_type, size_t &ret_tensor_size) {
-  constexpr uint64_t kAlignBytes = 32U;
-  auto shape_size = shape.GetShapeSize();
-  int64_t cal_size = 0;
-  if (data_type == ge::DT_STRING) {
-    uint32_t type_size = 0U;
-    GE_ASSERT_TRUE(ge::TypeUtils::GetDataTypeLength(data_type, type_size));
-    if (ge::MulOverflow(shape_size, static_cast<int64_t>(type_size), cal_size)) {
-      GELOGE(ge::GRAPH_FAILED, "[Calc][TensorSizeByShape] shape_size[%ld] multiplied by type_size[%u] overflowed!",
-             shape_size, type_size);
-      return ge::FAILED;
-    }
-  } else {
-    cal_size = ge::GetSizeInBytes(shape_size, data_type);
-  }
-  if (cal_size < 0) {
-    GELOGE(ge::GRAPH_FAILED, "[Calc][TensorSizeByShape] shape_size[%" PRId64 "] data_type[%s] failed", shape_size,
-           ge::TypeUtils::DataTypeToSerialString(data_type).c_str());
-    return ge::FAILED;
-  }
-
-  // 不可能溢出，因为ret最大值也只有int64的最大值
-  ret_tensor_size = ge::RoundUp(static_cast<uint64_t>(cal_size), kAlignBytes) + kAlignBytes;
-  return ge::SUCCESS;
-}
-
-Status CreateGertTensor(const GeTensorDescPtr ge_tensor_desc, gert::Tensor &gert_tensor)  {
-  gert_tensor.MutableStorageShape().SetDimNum(ge_tensor_desc->GetShape().GetDimNum());
-  for (size_t i = 0U; i < ge_tensor_desc->GetShape().GetMutableDims().size(); ++i) {
-    gert_tensor.MutableStorageShape().SetDim(i, ge_tensor_desc->GetShape().GetDim(i));
-  }
-
-  gert_tensor.MutableOriginShape().SetDimNum(ge_tensor_desc->GetOriginShape().GetDimNum());
-  for (size_t i = 0U; i < ge_tensor_desc->GetOriginShape().GetMutableDims().size(); ++i) {
-    gert_tensor.MutableOriginShape().SetDim(i, ge_tensor_desc->GetOriginShape().GetDim(i));
-  }
-
-  gert_tensor.SetPlacement(gert::kOnDeviceHbm);
-  gert_tensor.SetDataType(ge_tensor_desc->GetDataType());
-  gert_tensor.SetOriginFormat(ge_tensor_desc->GetOriginFormat());
-  gert_tensor.SetStorageFormat(ge_tensor_desc->GetFormat());
-
-  return SUCCESS;
-}
-
-Status MallocOutputsMemory(const GraphId &graph_id, const GraphNodePtr &graph_node,
-                           const AllocatorPtr external_allocator, std::vector<gert::Tensor> &outputs) {
-  // If the app is set, do not use external allocator
-  if (graph_node->IsAppRefreshFeatureMemory() || graph_node->IsAppRefreshConstMemory()) {
-    GELOGI("Outputs memory base has been set by app, graph_id:%u.", graph_id);
-    return SUCCESS;
-  }
-  GE_ASSERT_SUCCESS(SetNetOutputTensorInfo(graph_id, graph_node));
-  auto ret_tensor_size = graph_node->GetTensorSize();
-  auto ge_tensor_descs = graph_node->GetGeTensorDescPtr();
-  GE_ASSERT((ret_tensor_size.size() == ge_tensor_descs.size()), "tensor info invalid, graph_id:%u.", graph_id);
-  auto HbmManager = [](void *block, gert::TensorOperateType operate_type, void **out) -> ge::graphStatus {
-    GE_ASSERT_NOTNULL(block);
-    auto mem_block = reinterpret_cast<ge::MemBlock *>(block);
-    GE_ASSERT((operate_type == gert::kGetTensorAddress || operate_type == gert::kFreeTensor ||
-      operate_type == gert::kPlusShareCount), "Unexpected operate type %d", static_cast<int32_t>(operate_type));
-    if (operate_type == gert::kGetTensorAddress) {
-      GE_ASSERT_NOTNULL(out);
-      *out = mem_block->GetAddr();
-    }
-    if (operate_type == gert::kFreeTensor) {
-      mem_block->Free();
-    }
-    if (operate_type == gert::kPlusShareCount) {
-      mem_block->AddCount();
-    }
-    return ge::GRAPH_SUCCESS;
-  };
-  // the outputs is empty
-  if (outputs.size() == 0U) {
-    outputs.resize(ge_tensor_descs.size());
-    for (size_t i = 0UL; i < ge_tensor_descs.size(); i++) {
-      auto &gert_tensor = outputs[i];
-      CreateGertTensor(ge_tensor_descs[i], gert_tensor);
-      auto mem_block = external_allocator->Malloc(ret_tensor_size[i]);
-      GE_ASSERT((mem_block != nullptr), "malloc output memory failed by external allocator, graph_id:%u.", graph_id);
-      gert_tensor.SetData(gert::TensorData{mem_block, HbmManager, mem_block->GetSize(), gert_tensor.GetPlacement()});
-      GELOGI("Alloc output memory success by external allocator, mem_block:%p, addr:%p, size:%u.", mem_block,
-              mem_block->GetAddr(), ret_tensor_size[i]);
-    }
-    return SUCCESS;
-  }
-
-  GE_ASSERT((ret_tensor_size.size() == outputs.size()), "tensor info invalid, graph_id:%u.", graph_id);
-  // just device memory don't alloc
-  for (size_t i = 0UL; i < outputs.size(); i++) {
-    if (outputs[i].GetSize() != 0 && outputs[i].GetAddr() != nullptr) {
-      continue;
-    }
-    auto mem_block = external_allocator->Malloc(ret_tensor_size[i]);
-    GE_ASSERT((mem_block != nullptr), "malloc output memory failed by external allocator, graph_id:%u.", graph_id);
-    outputs[i].SetData(gert::TensorData{mem_block, HbmManager, mem_block->GetSize(), gert::kOnDeviceHbm});
-    GELOGI("Alloc output memory success by external allocator, mem_block:%p, addr:%p, size:%u.", mem_block,
-           mem_block->GetAddr(), ret_tensor_size[i]);
-  }
-  return SUCCESS;
-}
-
-Status MallocOutputsMemory(const GraphId &graph_id, const GraphNodePtr &graph_node,
-                           const AllocatorPtr external_allocator, std::vector<GeTensor> &outputs) {
-  // If the app is set, do not use external allocator
-  if (graph_node->IsAppRefreshFeatureMemory() || graph_node->IsAppRefreshConstMemory()) {
-    GELOGI("Outputs memory base has been set by app, graph_id:%u.", graph_id);
-    return SUCCESS;
-  }
-  GE_ASSERT_SUCCESS(SetNetOutputTensorInfo(graph_id, graph_node));
-  auto ret_tensor_size = graph_node->GetTensorSize();
-  auto ge_tensor_descs = graph_node->GetGeTensorDescPtr();
-  GE_ASSERT((ret_tensor_size.size() == ge_tensor_descs.size()), "tensor info invalid, graph_id:%u.", graph_id);
-
-  // the outputs is empty
-  if (outputs.size() == 0U) {
-    for (size_t i = 0UL; i < ge_tensor_descs.size(); i++) {
-      GeTensor ge_tensor(*(ge_tensor_descs[i]));
-      auto mem_block = external_allocator->Malloc(ret_tensor_size[i]);
-      GE_ASSERT((mem_block != nullptr), "malloc output memory failed by external allocator, graph_id:%u.", graph_id);
-
-      const auto deleter = [mem_block](uint8_t *device_data) {
-        (void)device_data;
-        GELOGI("Free output memory which alloc by external allocator, mem_block:%p, addr:%p.", mem_block,
-               mem_block->GetAddr());
-        mem_block->Free();
-      };
-      GE_ASSERT_SUCCESS(ge_tensor.SetData(static_cast<uint8_t *>(mem_block->GetAddr()), ret_tensor_size[i],
-                                          deleter));
-      GELOGI("Alloc output memory success by external allocator, mem_block:%p, addr:%p, size:%u.", mem_block,
-             mem_block->GetAddr(), ret_tensor_size[i]);
-      outputs.emplace_back(std::move(ge_tensor));
-    }
-    return SUCCESS;
-  }
-
-  GE_ASSERT((ret_tensor_size.size() == outputs.size()), "tensor info invalid, graph_id:%u.", graph_id);
-  // just device memory don't alloc
-  for (size_t i = 0UL; i < outputs.size(); i++) {
-    if (outputs[i].GetData().GetSize() != 0) {
-      continue;
-    }
-    auto mem_block = external_allocator->Malloc(ret_tensor_size[i]);
-    GE_ASSERT((mem_block != nullptr), "malloc output memory failed by external allocator, graph_id:%u.", graph_id);
-
-    const auto deleter = [mem_block](uint8_t *device_data) {
-      (void)device_data;
-      GELOGI("Free output memory which alloc by external allocator, mem_block:%p, addr:%p.", mem_block,
-             mem_block->GetAddr());
-      mem_block->Free();
-    };
-    GE_ASSERT_SUCCESS(outputs[i].SetData(static_cast<uint8_t *>(mem_block->GetAddr()), ret_tensor_size[i], deleter));
-    GELOGI("Alloc output memory success by external allocator, mem_block:%p, addr:%p, size:%u.", mem_block,
-           mem_block->GetAddr(), ret_tensor_size[i]);
-  }
-  return SUCCESS;
-}
-
-void FreeFeatureMemory(const ge::GraphNodePtr &graph_node) {
-  auto mem_block = graph_node->GetFeatureMemBlock();
-  if (mem_block == nullptr) {
-    return;
-  }
-  mem_block->Free();
-  graph_node->SetFeatureMemBlock(nullptr);
-  return;
-}
-
 Status GraphManager::Initialize(const std::map<std::string, std::string> &options, Executor *executor) {
   ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOther);
   if (init_flag_) {
@@ -558,6 +277,18 @@ void GraphManager::SetExternalGraphRebuildStateCtrl(std::shared_ptr<GraphRebuild
     GELOGI("graph rebuild state ctrl is set from external");
     graph_rebuild_state_ctrl_ = rebuild_ctrl;
   }
+}
+
+void GraphManager::UpdateDynamicParams(std::string &input_shape, std::string &dynamic_dims,
+                                       int32_t &dynamic_node_type,
+                                       const std::map<std::string, std::string> &graph_options) const {
+  dynamic_node_type = -1;
+  ParseOption(graph_options, INPUT_SHAPE, input_shape);
+  ParseOption(graph_options, kDynamicDims, dynamic_dims);
+  ParseOption(graph_options, DYNAMIC_NODE_TYPE, dynamic_node_type);
+  input_shape = input_shape.empty() ? options_.input_shape : input_shape;
+  dynamic_dims = dynamic_dims.empty() ? options_.dynamic_dims : dynamic_dims;
+  dynamic_node_type = dynamic_node_type == -1 ? options_.dynamic_node_type : dynamic_node_type;
 }
 
 Status GraphManager::UnloadModel(FlowModelPtr flow_model, uint32_t graph_id) {
@@ -622,18 +353,6 @@ Status GraphManager::Finalize() {
 
   init_flag_ = false;
   return unload_model_ret;
-}
-
-void GraphManager::UpdateDynamicParams(std::string &input_shape, std::string &dynamic_dims,
-                                       int32_t &dynamic_node_type,
-                                       const std::map<std::string, std::string> &graph_options) const {
-  dynamic_node_type = -1;
-  ParseOption(graph_options, INPUT_SHAPE, input_shape);
-  ParseOption(graph_options, kDynamicDims, dynamic_dims);
-  ParseOption(graph_options, DYNAMIC_NODE_TYPE, dynamic_node_type);
-  input_shape = input_shape.empty() ? options_.input_shape : input_shape;
-  dynamic_dims = dynamic_dims.empty() ? options_.dynamic_dims : dynamic_dims;
-  dynamic_node_type = dynamic_node_type == -1 ? options_.dynamic_node_type : dynamic_node_type;
 }
 
 Status GraphManager::InitDynamicParams(const ComputeGraphPtr &compute_graph,
@@ -1360,6 +1079,13 @@ Status GraphManager::PreRun(const GraphNodePtr &graph_node, const std::vector<Ge
   return SUCCESS;
 }
 
+Status GraphManager::InnerRunGraphWithStream(const GraphNodePtr &graph_node, const GraphId &graph_id,
+                                             rtStream_t stream, const std::vector<GeTensor> &inputs,
+                                             std::vector<GeTensor> &outputs) {
+  GE_CHECK_NOTNULL(executor_);
+  return executor_->RunGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
+}
+
 Status GraphManager::SubexpressionMigration(ComputeGraphPtr &compute_graph) const {
   PassManager pass_manager;
   GE_CHK_STATUS_RET(pass_manager.AddPass("SubexpressionMigrationPass", new (std::nothrow) SubexpressionMigrationPass));
@@ -1374,6 +1100,13 @@ Status GraphManager::SubexpressionMigration(ComputeGraphPtr &compute_graph) cons
   }
 
   return SUCCESS;
+}
+
+Status GraphManager::InnerExecuteGraphWithStream(const GraphNodePtr &graph_node, const GraphId &graph_id,
+                                             rtStream_t stream, const std::vector<gert::Tensor> &inputs,
+                                             std::vector<gert::Tensor> &outputs) {
+  GE_CHECK_NOTNULL(executor_);
+  return executor_->ExecuteGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
 }
 
 Status GraphManager::StartForRunGraph(const GraphNodePtr &graph_node, const std::vector<GeTensor> &inputs,
@@ -1454,20 +1187,6 @@ Status GraphManager::InnerRunGraph(const GraphNodePtr &graph_node, const GraphId
   return executor_->RunGraph(graph_node, graph_id, inputs, outputs);
 }
 
-Status GraphManager::InnerRunGraphWithStream(const GraphNodePtr &graph_node, const GraphId &graph_id,
-                                             rtStream_t stream, const std::vector<GeTensor> &inputs,
-                                             std::vector<GeTensor> &outputs) {
-  GE_CHECK_NOTNULL(executor_);
-  return executor_->RunGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
-}
-
-Status GraphManager::InnerExecuteGraphWithStream(const GraphNodePtr &graph_node, const GraphId &graph_id,
-                                             rtStream_t stream, const std::vector<gert::Tensor> &inputs,
-                                             std::vector<gert::Tensor> &outputs) {
-  GE_CHECK_NOTNULL(executor_);
-  return executor_->ExecuteGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
-}
-
 Status GraphManager::NormalizeInputsOutputs(const ComputeGraphPtr &compute_graph,
                                             const std::vector<GeTensor> &inputs,
                                             const std::vector<GeTensor> &outputs,
@@ -1521,7 +1240,7 @@ Status GraphManager::NormalizeInputsOutputs(const ComputeGraphPtr &compute_graph
   return SUCCESS;
 }
 
-Status GraphManager::CheckGraphBeforeExecute(const GraphId &graph_id, GraphNodePtr &graph_node) {
+Status GraphManager::CheckGraphVaildBeforeExecute(const GraphId &graph_id, GraphNodePtr &graph_node) {
   Status ret = GetGraphNode(graph_id, graph_node);
   if (ret != SUCCESS) {
     REPORT_INNER_ERROR("E19999", "graph id = %u not exist in graph_map, check invalid.", graph_id);
@@ -1558,64 +1277,6 @@ Status GraphManager::CheckGraphBeforeExecute(const GraphId &graph_id, GraphNodeP
     return PARAM_INVALID;
   }
   return SUCCESS;
-}
-
-
-Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const rtStream_t stream,
-                                                 const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
-  std::lock_guard<std::mutex> lock(run_mutex_);
-
-  logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
-  if (inputs.empty()) {
-    if (logLevel_ <= DLOG_INFO) {
-      GELOGI("Execute graph with stream async, initialize sub graph has no inputs.");
-    }
-  }
-
-  // find graph
-  GraphNodePtr graph_node = nullptr;
-  Status checkStatus = CheckGraphBeforeExecute(graph_id, graph_node);
-  if (checkStatus != SUCCESS) {
-    return checkStatus;
-  }
-
-  UpdateLocalOmgContext(graph_id);
-  // set graph's run flag
-  graph_node->SetRunFlag(true);
-  graph_node->SetIsSpecificStream(true);
-  GE_CHECK_NOTNULL(graph_node->GetGraph());
-  ComputeGraphPtr compute_graph_tmp = GraphUtilsEx::GetComputeGraph(*(graph_node->GetGraph()));
-  GE_CHECK_NOTNULL(compute_graph_tmp);
-
-  bool is_refreshable = false;
-  AllocatorPtr external_allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
-  if (external_allocator != nullptr) {
-    if (logLevel_ <= DLOG_DEBUG) {
-      GELOGD("ExecuteGraphWithStreamAsync with external allocator = %p", external_allocator.get());
-    }
-    CompiledGraphSummaryPtr summary = graph_node->GetCompiledGraphSummary();
-    GE_ASSERT_NOTNULL(summary);
-    if (summary->IsStatic()) {
-      GE_ASSERT_SUCCESS(summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-
-      // malloc const memory by external allocator
-      GE_ASSERT_SUCCESS(MallocConstMemory(graph_id, graph_node, external_allocator, summary),
-                        "malloc const memory failed, graph_id:%u.", graph_id);
-      // malloc feature memory by external allocator
-      GE_ASSERT_SUCCESS(MallocFeatureMemory(graph_id, graph_node, external_allocator, summary, executor_),
-                        "malloc feature memory failed, graph_id:%u.", graph_id);
-      // malloc outputs memory by external allocator
-      GE_ASSERT_SUCCESS(MallocOutputsMemory(graph_id, graph_node, external_allocator, outputs),
-                        "malloc outputs memory failed, graph_id:%u.", graph_id);
-    }
-  }
-
-  Status result = InnerExecuteGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
-  if (is_refreshable) {
-    FreeFeatureMemory(graph_node);
-  }
-  return result;
 }
 
 Status GraphManager::RunGraphWithStreamAsync(const GraphId &graph_id, const rtStream_t stream, uint64_t session_id,
@@ -1664,7 +1325,6 @@ Status GraphManager::RunGraphWithStreamAsync(const GraphId &graph_id, const rtSt
     GetCompilerStages(graph_id).optimizer.TranFrameOp(compute_graph_tmp);
   }
 
-  bool is_refreshable = false;
   AllocatorPtr external_allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
   if (external_allocator != nullptr) {
     if (logLevel_ <= DLOG_DEBUG) {
@@ -1677,39 +1337,51 @@ Status GraphManager::RunGraphWithStreamAsync(const GraphId &graph_id, const rtSt
       GE_ASSERT_SUCCESS(GetCompiledGraphSummary(graph_id, summary));
       GE_ASSERT_NOTNULL(summary);
     }
-    if (summary->IsStatic()) {
-      GE_ASSERT_SUCCESS(summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-
-      // malloc const memory by external allocator
-      GE_ASSERT_SUCCESS(MallocConstMemory(graph_id, graph_node, external_allocator, summary),
-                        "malloc const memory failed, graph_id:%u.", graph_id);
-      // malloc feature memory by external allocator
-      GE_ASSERT_SUCCESS(MallocFeatureMemory(graph_id, graph_node, external_allocator, summary, executor_),
-                        "malloc feature memory failed, graph_id:%u.", graph_id);
-      // malloc outputs memory by external allocator
-      GE_ASSERT_SUCCESS(MallocOutputsMemory(graph_id, graph_node, external_allocator, outputs),
-                        "malloc outputs memory failed, graph_id:%u.", graph_id);
-    }
   }
 
   FlowModelPtr ge_root_model = nullptr;
   if (IsGraphNeedBuild(graph_node)) {
     std::vector<GeTensor> normalized_inputs;
     GE_ASSERT_SUCCESS(NormalizeInputsOutputs(compute_graph_tmp, inputs, outputs, normalized_inputs));
-    ret = StartForRunGraph(graph_node, normalized_inputs, ge_root_model, session_id);
+    ret = StartForRunGraph(graph_node, normalized_inputs, ge_root_model, session_id, stream);
   } else {
-    ret = StartForRunGraph(graph_node, inputs, ge_root_model, session_id);
+    ret = StartForRunGraph(graph_node, inputs, ge_root_model, session_id, stream);
   }
   if (ret != SUCCESS) {
     GELOGE(ret, "[Call][StartForRunGraph] failed, session_id:%lu", session_id);
     graph_node->SetRunFlag(false);
     return ret;
   }
-  Status result = InnerRunGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
-  if (is_refreshable) {
-    FreeFeatureMemory(graph_node);
+  return InnerRunGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
+}
+
+Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const rtStream_t stream,
+                                                 const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  std::lock_guard<std::mutex> lock(run_mutex_);
+
+  logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
+  if (inputs.empty()) {
+    if (logLevel_ <= DLOG_INFO) {
+      GELOGI("Execute graph with stream async, initialize sub graph has no inputs.");
+    }
   }
-  return result;
+
+  // find graph
+  GraphNodePtr graph_node = nullptr;
+  Status checkStatus = CheckGraphVaildBeforeExecute(graph_id, graph_node);
+  if (checkStatus != SUCCESS) {
+    return checkStatus;
+  }
+
+  UpdateLocalOmgContext(graph_id);
+  // set graph's run flag
+  graph_node->SetRunFlag(true);
+  graph_node->SetIsSpecificStream(true);
+  GE_CHECK_NOTNULL(graph_node->GetGraph());
+  ComputeGraphPtr compute_graph_tmp = GraphUtilsEx::GetComputeGraph(*(graph_node->GetGraph()));
+  GE_CHECK_NOTNULL(compute_graph_tmp);
+  return InnerExecuteGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
 }
 
 Status GraphManager::RunGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
@@ -2049,7 +1721,11 @@ Status GraphManager::RemoveGraph(const GraphId &graph_id) {
       graph_node->SetConstMemBlock(nullptr);
     }
     // Free feature memory before unload model when ge.featureBaseRefreshable disabled
-    FreeFeatureMemory(graph_node);
+    mem_block = graph_node->GetFeatureMemBlock();
+    if (mem_block != nullptr) {
+      mem_block->Free();
+      graph_node->SetFeatureMemBlock(nullptr);
+    }
 
     Status middle_ret = UnloadModel(flow_root_model, graph_id);
     if (middle_ret != SUCCESS) {
@@ -4678,20 +4354,15 @@ void GraphManager::UpdateGraphOption(const uint32_t graph_id,
   }
 }
 
-Status GraphManager::ShardGraphsToFile(const uint64_t session_id, const char_t *file_path) {
+Status GraphManager::SaveGraphsToPb(const char_t *file_path) {
   ShardGraphGenerator shard_graph_manager(this);
-  return shard_graph_manager.ShardGraphsToFile(session_id, file_path);
+  GE_ASSERT_SUCCESS(shard_graph_manager.SaveGraphsToPb(file_path));
+  return SUCCESS;
 }
 
 Status GraphManager::ShardGraphs(const uint64_t session_id) {
   ShardGraphGenerator shard_graph_manager(this);
   return shard_graph_manager.ShardGraphs(session_id);
-}
-
-Status GraphManager::SaveGraphsToPb(const char_t *file_path) {
-  ShardGraphGenerator shard_graph_manager(this);
-  GE_ASSERT_SUCCESS(shard_graph_manager.SaveGraphsToPb(file_path));
-  return SUCCESS;
 }
 
 Status GraphManager::ShardGraph(uint32_t graph_id, uint64_t session_id) {
@@ -4720,6 +4391,11 @@ Status GraphManager::ShardGraph(uint32_t graph_id, uint64_t session_id) {
   const auto ret = PreRun(graph_node, inputs, ge_root_model, session_id);
   GE_ASSERT_SUCCESS(ret, "[Call][PreRun] Failed, graph_id:%u, session_id:%lu.", graph_node->GetGraphId(), session_id);
   return SUCCESS;
+}
+
+Status GraphManager::ShardGraphsToFile(const uint64_t session_id, const char_t *file_path) {
+  ShardGraphGenerator shard_graph_manager(this);
+  return shard_graph_manager.ShardGraphsToFile(session_id, file_path);
 }
 
 Status GraphManager::CompileGraph(uint32_t graph_id, uint64_t session_id) {
@@ -4812,7 +4488,24 @@ Status GraphManager::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSum
   summary = CompiledGraphSummary::Builder::Build(ge_model, ge_root_model);
   GE_ASSERT_NOTNULL(summary, "Get compiled graph summary failed, graph_id:%u.", graph_id);
   graph_node->SaveCompiledGraphSummary(summary);
+  SaveCompiledMemSize(graph_node, summary);
   return SUCCESS;
+}
+
+void GraphManager::SaveCompiledMemSize(const GraphNodePtr &graph_node, const CompiledGraphSummaryPtr &summary) {
+  size_t const_size = 0UL;
+  size_t feature_mem_size = 0UL;
+  size_t refreshable_feature_mem_size = 0UL;
+  bool is_refreshable = false;
+  summary->GetConstMemorySize(const_size);
+  summary->GetFeatureMemorySize(feature_mem_size);
+  summary->GetRefreshableFeatureMemorySize(refreshable_feature_mem_size);
+  summary->GetFeatureMemoryBaseRefreshable(is_refreshable);
+
+  graph_node->SetFeatureBaseRefreshable(is_refreshable);
+  graph_node->SetConstMemoryBase(nullptr, const_size);
+  graph_node->SetFeatureMemoryBase(nullptr, feature_mem_size);
+  graph_node->SetRefreshableFeatureMemoryBase(nullptr, refreshable_feature_mem_size);
 }
 
 Status GraphManager::OptimizeByEngineParallel(const GraphNodePtr &graph_node,

@@ -39,6 +39,8 @@ class InnerSession {
 
   Status LoadGraph(const uint32_t graph_id, const std::map<std::string, std::string> &options,
                    const std::string &om_file_path);
+  Status LoadGraph(const uint32_t graph_id,
+                   const std::map<AscendString, AscendString> &options, void *stream);
 
   Status RunGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, std::vector<Tensor> &outputs);
 

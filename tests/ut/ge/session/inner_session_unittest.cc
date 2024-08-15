@@ -168,6 +168,41 @@ TEST_F(UtestInnerSession, check_op_precision_mode) {
   EXPECT_NE(ret, ge::SUCCESS);
 }
 
+TEST_F(UtestInnerSession, InnerLoadGraph_test) {
+  uint32_t graph_id = 1;
+  std::map<std::string, std::string> options_init = {};
+  uint64_t session_id = 1;
+  dlog_setlevel(0, 0, 1);
+  InnerSession inner_session(session_id, options_init);
+  std::map<AscendString, AscendString> options = {};
+  options.emplace("ge.exec.frozenInputIndexes", "1,2");
+  EXPECT_NE(inner_session.LoadGraph(graph_id, options, nullptr), SUCCESS);
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
+  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
+  graph_node->flow_model_ = MakeShared<FlowModel>(compute_graph);
+  inner_session.graph_manager_.AddGraphNode(graph_id, graph_node);
+  // not compiled
+  EXPECT_NE(inner_session.LoadGraph(graph_id, options, nullptr), SUCCESS);
+
+  // graph running
+  graph_node->SetRunFlag(true);
+  EXPECT_NE(inner_session.LoadGraph(graph_id, options, nullptr), SUCCESS);
+
+  // graph compiled
+  graph_node->SetRunFlag(false);
+  graph_node->SetCompiledFlag(true);
+  EXPECT_EQ(inner_session.LoadGraph(graph_id, options, nullptr), SUCCESS);
+  
+  // graph has been loaded
+  EXPECT_NE(inner_session.LoadGraph(graph_id, options, nullptr), SUCCESS);
+  
+  // without executor
+  inner_session.graph_manager_.executor_ = nullptr;
+  EXPECT_NE(inner_session.LoadGraph(graph_id, options, nullptr), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
 TEST_F(UtestInnerSession, CheckPrecisionModeParamValid_Failed) {
   ge::GetThreadLocalContext().SetGlobalOption({});
   ge::GetThreadLocalContext().SetSessionOption({});
