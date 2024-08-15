@@ -2953,6 +2953,148 @@ ComputeGraphPtr ShareGraph::WhileGraphXBody(bool instance_name_as_graph_name) {
 }
 
 /*
+ *
+ * NetOutput
+ *   |  |      	+-------------+  +------------+
+ *   while2 ----| Cond Graph  |  | Body Graph |
+ *   |  |       | NetOutput   |  | NetOutput  |
+ *   while1 ----|    |        |  |   \  /     |
+ *   |  |     	| LessThan_x  |  |	  \/      |
+ * in1 in2      |   |         |  |    /\      |
+ *              | in1         |  |   /  \     |
+ *              +-------------+  | in1 in2    |
+ *                               +------------+
+ */
+ComputeGraphPtr ShareGraph::WhileGraphCascade(bool instance_name_as_graph_name) {
+  auto main_graph = []() {
+    DEF_GRAPH(g) {
+      CHAIN(NODE("input1", "Data")->EDGE(0, 0)->NODE("while1", "While")->EDGE(0, 0)->NODE("while2", "While")->EDGE(0, 0)->NODE("NetOutput", "NetOutput"));
+      CHAIN(NODE("input2", "Data")->EDGE(0, 1)->NODE("while1", "While")->EDGE(1, 1)->NODE("while2", "While")->EDGE(1, 1)->NODE("NetOutput", "NetOutput"));
+    };
+    return ToComputeGraph(g);
+  }();
+  main_graph->SetName("main");
+  {
+    auto netoutput = main_graph->FindFirstNodeMatchType("NetOutput");
+    netoutput->GetOpDesc()->SetSrcName({"while2", "while2"});
+    netoutput->GetOpDesc()->SetSrcIndex({0, 1});
+    ge::AttrUtils::SetInt(main_graph->FindNode("input1")->GetOpDesc(), "index", 0);
+    ge::AttrUtils::SetInt(main_graph->FindNode("input2")->GetOpDesc(), "index", 1);
+  }
+
+  auto cond_graph1 = []() {
+    DEF_GRAPH(g) {
+      CHAIN(NODE("input1", "Data")->NODE("foo1", "LessThan_5")->NODE("NetOutput", "NetOutput"));
+      CHAIN(NODE("input2", "Data")->CTRL_EDGE()->NODE("NetOutput", "NetOutput"));
+    };
+    return ToComputeGraph(g);
+  }();
+  {
+    cond_graph1->SetName("cond_instance1");
+    ge::AttrUtils::SetInt(cond_graph1->FindNode("input1")->GetOpDesc(), "index", 0);
+    ge::AttrUtils::SetInt(cond_graph1->FindNode("input1")->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 0);
+    ge::AttrUtils::SetInt(cond_graph1->FindNode("input2")->GetOpDesc(), "index", 1);
+    ge::AttrUtils::SetInt(cond_graph1->FindNode("input2")->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
+    auto netoutput = cond_graph1->FindFirstNodeMatchType("NetOutput");
+    netoutput->GetOpDesc()->SetSrcName({"foo1"});
+    netoutput->GetOpDesc()->SetSrcIndex({0});
+    netoutput->GetOpDesc()->UpdateInputDesc(0, GeTensorDesc(GeShape(std::vector<int64_t>{}), FORMAT_ND, DT_BOOL));
+  }
+
+  auto body_graph1 = []() {
+    DEF_GRAPH(g) {
+      CHAIN(NODE("input2", "Data")->EDGE(0, 0)->NODE("NetOutput", "NetOutput"));
+      CHAIN(NODE("input1", "Data")->EDGE(0, 1)->NODE("NetOutput", "NetOutput"));
+    };
+    return ToComputeGraph(g);
+  }();
+  body_graph1->SetName("body_instance1");
+  {
+    ge::AttrUtils::SetInt(body_graph1->FindNode("input1")->GetOpDesc(), "index", 0);
+    ge::AttrUtils::SetInt(body_graph1->FindNode("input1")->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 0);
+    ge::AttrUtils::SetInt(body_graph1->FindNode("input2")->GetOpDesc(), "index", 1);
+    ge::AttrUtils::SetInt(body_graph1->FindNode("input2")->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
+    auto netoutput = body_graph1->FindFirstNodeMatchType("NetOutput");
+    netoutput->GetOpDesc()->SetSrcName({"input1", "input2"});
+    netoutput->GetOpDesc()->SetSrcIndex({0, 0});
+  }
+
+  auto cond_graph2 = []() {
+    DEF_GRAPH(g) {
+      CHAIN(NODE("input1", "Data")->NODE("foo2", "LargerThan_1")->NODE("NetOutput", "NetOutput"));
+      CHAIN(NODE("input2", "Data")->CTRL_EDGE()->NODE("NetOutput", "NetOutput"));
+    };
+    return ToComputeGraph(g);
+  }();
+  {
+    cond_graph2->SetName("cond_instance2");
+    ge::AttrUtils::SetInt(cond_graph2->FindNode("input1")->GetOpDesc(), "index", 0);
+    ge::AttrUtils::SetInt(cond_graph2->FindNode("input1")->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 0);
+    ge::AttrUtils::SetInt(cond_graph2->FindNode("input2")->GetOpDesc(), "index", 1);
+    ge::AttrUtils::SetInt(cond_graph2->FindNode("input2")->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
+    auto netoutput = cond_graph2->FindFirstNodeMatchType("NetOutput");
+    netoutput->GetOpDesc()->SetSrcName({"foo2"});
+    netoutput->GetOpDesc()->SetSrcIndex({0});
+    netoutput->GetOpDesc()->UpdateInputDesc(0, GeTensorDesc(GeShape(std::vector<int64_t>{}), FORMAT_ND, DT_BOOL));
+  }
+
+  auto body_graph2 = []() {
+    DEF_GRAPH(g) {
+      CHAIN(NODE("input2", "Data")->EDGE(0, 0)->NODE("NetOutput", "NetOutput"));
+      CHAIN(NODE("input1", "Data")->EDGE(0, 1)->NODE("NetOutput", "NetOutput"));
+    };
+    return ToComputeGraph(g);
+  }();
+  body_graph2->SetName("body_instance2");
+  {
+    ge::AttrUtils::SetInt(body_graph2->FindNode("input1")->GetOpDesc(), "index", 0);
+    ge::AttrUtils::SetInt(body_graph2->FindNode("input1")->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 0);
+    ge::AttrUtils::SetInt(body_graph2->FindNode("input2")->GetOpDesc(), "index", 1);
+    ge::AttrUtils::SetInt(body_graph2->FindNode("input2")->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
+    auto netoutput = body_graph2->FindFirstNodeMatchType("NetOutput");
+    netoutput->GetOpDesc()->SetSrcName({"input1", "input2"});
+    netoutput->GetOpDesc()->SetSrcIndex({0, 0});
+  }
+
+  auto while_node1 = main_graph->FindNode("while1");
+  cond_graph1->SetParentGraph(main_graph);
+  cond_graph1->SetParentNode(while_node1);
+  body_graph1->SetParentGraph(main_graph);
+  body_graph1->SetParentNode(while_node1);
+  auto while_node2 = main_graph->FindNode("while2");
+  cond_graph2->SetParentGraph(main_graph);
+  cond_graph2->SetParentNode(while_node2);
+  body_graph2->SetParentGraph(main_graph);
+  body_graph2->SetParentNode(while_node2);
+
+  main_graph->AddSubgraph(cond_graph1);
+  main_graph->AddSubgraph(body_graph1);
+  main_graph->AddSubgraph(cond_graph2);
+  main_graph->AddSubgraph(body_graph2);
+  if (instance_name_as_graph_name) {
+    while_node1->GetOpDesc()->AddSubgraphName(cond_graph1->GetName());
+    while_node1->GetOpDesc()->AddSubgraphName(body_graph1->GetName());
+    while_node2->GetOpDesc()->AddSubgraphName(cond_graph2->GetName());
+    while_node2->GetOpDesc()->AddSubgraphName(body_graph2->GetName());
+  } else {
+    while_node1->GetOpDesc()->AddSubgraphName("cond1");
+    while_node1->GetOpDesc()->AddSubgraphName("body1");
+    while_node2->GetOpDesc()->AddSubgraphName("cond2");
+    while_node2->GetOpDesc()->AddSubgraphName("body2");
+  }
+  while_node1->GetOpDesc()->SetSubgraphInstanceName(0, cond_graph1->GetName());
+  while_node1->GetOpDesc()->SetSubgraphInstanceName(1, body_graph1->GetName());
+  while_node2->GetOpDesc()->SetSubgraphInstanceName(0, cond_graph2->GetName());
+  while_node2->GetOpDesc()->SetSubgraphInstanceName(1, body_graph2->GetName());
+
+  main_graph->SetGraphUnknownFlag(true);
+  for (auto &subgraph : main_graph->GetAllSubgraphs()) {
+    subgraph->SetGraphUnknownFlag(true);
+  }
+  return main_graph;
+}
+
+/*
  *             +--------------------+   +--------------------+
  *             | Cond Graph         |   | Body Graph         |
  *             |  LabelSet_0        |   |  LabelSet_1        |
@@ -7427,6 +7569,109 @@ ComputeGraphPtr ShareGraph::IfCondByShapeGraph(bool by_rank) {
  *        /    \               | Data const  |  | Data      |
  * pred(Data)  input(RefData)  +-------------+  +-----------+
  */
+ComputeGraphPtr ShareGraph::IfGraphWithRefData1() {
+  std::vector<int64_t> shape = {8, 3, 16, 16};  // HWCN
+  auto refdata1 = OP_CFG("RefData")
+      .TensorDesc(FORMAT_ND, DT_FLOAT, shape)
+      .InCnt(1)
+      .OutCnt(1)
+      .Attr(ATTR_NAME_INDEX, 1)
+      .InNames({"x"})
+      .OutNames({"y"})
+      .Build("input");
+  auto main_graph = [&]() {
+    DEF_GRAPH(g) {
+                   CHAIN(NODE("pred", "Data")->NODE("if", "If")->NODE("cast", "Cast")->NODE("NetOutput", "NetOutput"));
+                   CHAIN(NODE(refdata1)->EDGE(0, 1)->NODE("if", "If"));
+                 };
+    return ToComputeGraph(g);
+  }();
+  main_graph->SetName("main");
+  ge::AttrUtils::SetInt(main_graph->FindNode("pred")->GetOpDesc(), "index", 0);
+  ge::AttrUtils::SetInt(main_graph->FindNode("input")->GetOpDesc(), "index", 1);
+
+  auto if_node = main_graph->FindFirstNodeMatchType("If");
+
+  vector<int32_t> data_value(1 * 2 * 3 * 4, 0);
+  GeTensorDesc data_tensor_desc(GeShape(shape), FORMAT_NCHW, DT_INT32);
+  GeTensorPtr tensor = make_shared<GeTensor>(data_tensor_desc, (uint8_t *)data_value.data(), sizeof(int32_t));
+  auto const1 = OP_CFG(CONSTANTOP).Weight(tensor).Build("const1");
+
+  auto assign =
+      OP_CFG(ASSIGN).TensorDesc(FORMAT_ND, DT_FLOAT, shape).InNames({"ref", "value"}).OutNames({"ref"}).Build("assign");
+
+  auto then_graph = [&]() {
+    DEF_GRAPH(g) {
+                   CHAIN(NODE("data", "Data")->NODE(assign)->NODE("cast", "Cast")->NODE("NetOutput1", "NetOutput"));
+                   CHAIN(NODE(const1)->EDGE(0, 1)->NODE("assign", "Assign"));
+                 };
+    return ToComputeGraph(g);
+  }();
+  then_graph->SetName("then");
+  auto data_node = then_graph->FindFirstNodeMatchType("Data");
+  ge::AttrUtils::SetInt(data_node->GetOpDesc(), "index", 0);
+  ge::AttrUtils::SetInt(data_node->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
+  auto netoutput_node = then_graph->FindFirstNodeMatchType("NetOutput");
+  ge::AttrUtils::SetInt(netoutput_node->GetOpDesc()->MutableInputDesc(0), ge::ATTR_NAME_PARENT_NODE_INDEX, 0);
+
+  auto assign_node = then_graph->FindFirstNodeMatchType("Assign");
+  assign_node->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  AttrUtils::SetStr(assign_node->GetOpDesc(), "_kernel_bin_id", "te_add_12345");
+  AddCompileResult(assign_node, false);
+
+  auto else_graph = []() {
+    DEF_GRAPH(g) {
+                   CHAIN(NODE("data", "Data")->NODE("cast1", "Cast")->NODE("NetOutput", "NetOutput"));
+                 };
+    return ToComputeGraph(g);
+  }();
+  else_graph->SetName("else");
+  data_node = else_graph->FindFirstNodeMatchType("Data");
+  ge::AttrUtils::SetInt(data_node->GetOpDesc(), "index", 0);
+  ge::AttrUtils::SetInt(data_node->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
+
+  auto cast_node = else_graph->FindFirstNodeMatchType("Cast");
+  cast_node->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  AttrUtils::SetStr(cast_node->GetOpDesc(), "_kernel_bin_id", "te_add_12345");
+  AddCompileResult(cast_node, false);
+  auto else_netoutput_node = else_graph->FindFirstNodeMatchType("NetOutput");
+  ge::AttrUtils::SetInt(else_netoutput_node->GetOpDesc()->MutableInputDesc(0), ge::ATTR_NAME_PARENT_NODE_INDEX, 0);
+
+  then_graph->SetParentGraph(main_graph);
+  then_graph->SetParentNode(if_node);
+  else_graph->SetParentGraph(main_graph);
+  else_graph->SetParentNode(if_node);
+
+  main_graph->AddSubgraph(then_graph);
+  main_graph->AddSubgraph(else_graph);
+  if_node->GetOpDesc()->AddSubgraphName("then");
+  if_node->GetOpDesc()->AddSubgraphName("else");
+  if_node->GetOpDesc()->SetSubgraphInstanceName(0, "then");
+  if_node->GetOpDesc()->SetSubgraphInstanceName(1, "else");
+  main_graph->TopologicalSorting();
+
+  main_graph->SetGraphUnknownFlag(false);
+  then_graph->SetGraphUnknownFlag(false);
+  else_graph->SetGraphUnknownFlag(false);
+
+  auto net_output = main_graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"cast"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+
+  return main_graph;
+}
+
+/*
+ *        NetOutput            +-------------+  +-----------+
+ *            |                |Then Graph   |  |Else Graph |
+ *          cast               |             |  |           |
+ *           |                 | NetOutput   |  | NetOutput |
+ *          if <----------->   |   |         |  |   |       |
+ *           |                 | assign      |  |  Cast     |
+ *           |                 |   |  \      |  |   |       |
+ *        /    \               | Data const  |  | Data      |
+ * pred(Data)  input(RefData)  +-------------+  +-----------+
+ */
 ComputeGraphPtr ShareGraph::IfGraphWithRefData() {
   std::vector<int64_t> shape = {8, 3, 16, 16};  // HWCN
   auto refdata1 = OP_CFG("RefData")
@@ -7457,10 +7702,12 @@ ComputeGraphPtr ShareGraph::IfGraphWithRefData() {
 
   auto assign =
       OP_CFG(ASSIGN).TensorDesc(FORMAT_ND, DT_FLOAT, shape).InNames({"ref", "value"}).OutNames({"ref"}).Build("assign");
+  auto identity = OP_CFG(IDENTITY).TensorDesc(FORMAT_ND, DT_FLOAT, shape).InCnt(1).OutCnt(1).Build("identity");
 
   auto then_graph = [&]() {
     DEF_GRAPH(g) {
-      CHAIN(NODE("data", "Data")->NODE(assign)->NODE("cast", "Cast")->NODE("NetOutput1", "NetOutput"));
+      CHAIN(NODE("data", "Data")->NODE(identity)->NODE(assign)->NODE("cast", "Cast")->NODE("NetOutput1", "NetOutput"));
+      CHAIN(NODE(identity)->EDGE(0, 0)->NODE("relu", RELU)->CTRL_EDGE()->NODE("NetOutput1"));
       CHAIN(NODE(const1)->EDGE(0, 1)->NODE("assign", "Assign"));
     };
     return ToComputeGraph(g);

@@ -249,7 +249,7 @@ void ModelDeployerDaemon::ProcessDeployRequest(const deployer::DeployerRequest &
            response.error_message().c_str());
   }
   (void)deployer_message_server_->SendResponse(response);
-  GELOGD("End event: %s", request.DebugString().c_str());
+  GELOGD("End event: %s", deployer::DeployerRequestType_Name(request.type()).c_str());
 }
 
 Status ModelDeployerDaemon::Finalize() {
