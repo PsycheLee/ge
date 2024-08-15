@@ -194,6 +194,8 @@ std::string FEContextUtils::GetBuildMode() { return GetGeContextValue(ge::BUILD_
 
 std::string FEContextUtils::GetBuildStep() { return GetGeContextValue(ge::BUILD_STEP); }
 
+std::string FEContextUtils::GetCoreType() { return GetGeContextValue(ge::CORE_TYPE); }
+
 std::string FEContextUtils::GetFusionSwitchFilePath() { return GetGeContextValue(ge::FUSION_SWITCH_FILE); }
 
 std::string FEContextUtils::GetGeContextValue(const std::string &key) {

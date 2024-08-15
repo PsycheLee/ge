@@ -34,6 +34,7 @@ public:
   static Status GetPrecisionMode(fe::PrecisionMode &precision_mode);
   static std::string GetBuildMode();
   static std::string GetBuildStep();
+  static std::string GetCoreType();
   static std::string GetFusionSwitchFilePath();
   static bool IsTrainMode();
   static bool IsOpTuneMode();
