@@ -285,21 +285,6 @@ TEST_F(op_info_common_ut, test_get_buffer_fusion_pass_type_string) {
   EXPECT_EQ(pass_type2, "unknown-buffer-fusion-pass-type 4");
 }
 
-TEST_F(op_info_common_ut, has_fusion_scope_attr_1) {
-  OpDescPtr op_desc = std::make_shared<OpDesc>("op_desc", "Relu");
-  vector<int64_t> dim = {4, 4, 1, 4};
-  GeShape shape(dim);
-  GeTensorDesc tenosr_desc(shape);
-  op_desc->AddInputDesc(tenosr_desc);
-  op_desc->AddOutputDesc(tenosr_desc);
-  bool ret = HasFusionScopeAttr(op_desc);
-  EXPECT_EQ(ret, false);
-
-  ge::AttrUtils::SetInt(op_desc, L1_SCOPE_ID_ATTR, 123);
-  ret = HasFusionScopeAttr(op_desc);
-  EXPECT_EQ(ret, true);
-}
-
 TEST_F(op_info_common_ut, get_fusion_scope_attr_1) {
   OpDescPtr op_desc = std::make_shared<OpDesc>("op_desc", "Relu");
   vector<int64_t> dim = {4, 4, 1, 4};

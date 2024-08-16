@@ -16,7 +16,6 @@
 
 namespace fe {
 namespace {
-constexpr char const *kPassNameUbAttr = "pass_name_ub";
 constexpr char const *kAttrAutoFusionPattern = "_auto_fusion_pattern";
 constexpr char const *kAiCore = "AiCore";
 const std::unordered_set<std::string> kNoneOpTypeVec = {"StridedRead", "StridedWrite"};

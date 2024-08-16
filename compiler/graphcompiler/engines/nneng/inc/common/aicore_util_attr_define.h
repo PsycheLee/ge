@@ -42,6 +42,10 @@ const std::string kAttrName64BytesFlag = "_align_64_bytes_flag";
 
 const std::string SCOPE_ID_ATTR = "fusion_scope";
 
+const std::string kPassNameAttr = "pass_name";
+
+const std::string kPassNameUbAttr = "pass_name_ub";
+
 const std::string kOpConstValueList = "_const_value_list";
 
 const std::string L1_SCOPE_ID_ATTR = "_l1_fusion_scope";

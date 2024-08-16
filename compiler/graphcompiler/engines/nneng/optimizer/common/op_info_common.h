@@ -211,8 +211,6 @@ void CopyWeightAttrToPlaceHolder(ge::NodePtr &node);
 // if input or output is lx addr ,think it not valid
 bool InvalidMemType(const ge::OpDescPtr &node_desc);
 
-// check is there fusion_scope or _l1_fusion_scope attr on opdesc
-bool HasFusionScopeAttr(const ge::OpDescPtr &op_desc);
 // get _l1_fusion_scope attr value from opdesc first
 // if _l1_fusion_scope is not on opdesc, then try to get fusion_scope attr
 bool GetFusionScopeAttr(const ge::OpDescPtr &op_desc, int64_t &scope_id);
