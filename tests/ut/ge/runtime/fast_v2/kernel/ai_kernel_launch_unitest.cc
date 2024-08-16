@@ -106,7 +106,7 @@ struct AiKernelLaunchContext {
     handle = reinterpret_cast<void *>(0x12);
     schem = 0;
     dev_fun = 100;
-    cfg = {1U,1U, 0U, {0U}};
+    cfg = {1U,1U, 0U};
     ComputeNodeDesc node_desc = {.input_num = input_num,
                                  .output_num = output_num,
                                  .workspace_cap = 8,
