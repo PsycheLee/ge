@@ -216,6 +216,8 @@ TEST_F(MasterModelDeployerTest, TestDeployModel_Success) {
   ASSERT_EQ(model_deployer.deployed_models_.size(), 1);
   ASSERT_EQ(model_deployer.Undeploy(deploy_result.model_id), SUCCESS);
   ASSERT_EQ(model_deployer.deployed_models_.size(), 0);
+  ASSERT_NE(deploy_result.dev_abnormal_callback, nullptr);
+  ASSERT_EQ(deploy_result.dev_abnormal_callback(), SUCCESS);
   RuntimeStub::Reset();
 
   MmpaStub::GetInstance().Reset();
