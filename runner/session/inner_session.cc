@@ -337,6 +337,56 @@ Status InnerSession::AddGraph(uint32_t graph_id, const Graph &graph,
   return SUCCESS;
 }
 
+Status InnerSession::LoadGraph(const uint32_t graph_id, 
+                               const std::map<AscendString, AscendString> &options, void *stream) {
+  GELOGI("[InnerSession] Load graph by graph_id=%u, stream = %p", graph_id, stream);
+  if (!init_flag_) {
+    GELOGE(GE_SESS_INIT_FAILED, "[Load][Graph] failed because GraphManager not init, InnerSession:%lu, graph_id:%u.",
+           session_id_, graph_id);
+    REPORT_INNER_ERROR("E19999", "LoadGraph failed because GraphManager not init, InnerSession:%lu, graph_id:%u.",
+                       session_id_, graph_id);
+    return GE_SESS_INIT_FAILED;
+  }
+
+  GraphNodePtr graph_node = nullptr;
+  GE_ASSERT_SUCCESS(graph_manager_.GetGraphNode(graph_id, graph_node), "get graph failed, graph_id:%u.", graph_id);
+  GE_ASSERT_NOTNULL(graph_node, "graph_node is nullptr, graph_id:%u.", graph_id);
+
+  if (graph_node->GetRunFlag()) {
+    REPORT_INNER_ERROR("E19999", "Graph is already running, can't be run again, graph_id:%u, check invalid", graph_id);
+    GELOGE(GE_GRAPH_ALREADY_RUNNING, "[Get][RunFlag] graph already running, graph id = %u", graph_id);
+    return GE_GRAPH_ALREADY_RUNNING;
+  }
+
+  if (!graph_node->GetCompiledFlag()) {
+    REPORT_INNER_ERROR("E19999", "Graph muse be compiled before loaded, graph_id = %u", graph_id);
+    GELOGE(GE_GRAPH_NOT_BUILT, "[Check][CompileFlag] Graph muse be compiled before loaded, graph_id, graph_id = %u", graph_id);
+    return GE_GRAPH_NOT_BUILT;
+  }
+  
+  if (graph_node->GetLoadFlag()) {
+    REPORT_INNER_ERROR("E19999", "Graph has been loaded, graph_id = %u", graph_id);
+    GELOGE(GE_GRAPH_REPEAT_OPERATION, "[Check][LoadFlag] Graph has been loaded, graph_id, graph_id = %u", graph_id);
+    return GE_GRAPH_REPEAT_OPERATION;
+  }
+  
+  std::map<std::string, std::string> str_options;
+  for (auto it = options.begin(); it != options.end(); ++it) {
+    (void)str_options.emplace(it->first.GetString(), it->second.GetString());
+  }
+  
+  FlowModelPtr ge_root_model = graph_node->GetFlowModel();
+  GE_CHECK_NOTNULL(ge_root_model);
+  UpdateThreadContext(str_options);
+  auto ret = graph_manager_.LoadGraph(ge_root_model, graph_node, stream);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Load][Graph] Failed, graph_id:%u.", graph_node->GetGraphId());
+    return ret;
+  }
+  graph_node->SetLoadFlag(true);
+  return SUCCESS;
+}
+
 Status InnerSession::LoadGraph(const uint32_t graph_id, const std::map<std::string, std::string> &options,
                                const std::string &om_file_path) {
   if (!init_flag_) {

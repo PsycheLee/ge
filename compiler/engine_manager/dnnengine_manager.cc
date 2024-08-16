@@ -217,13 +217,9 @@ void DNNEngineManager::InitPerformanceStatistic() {
   checksupport_cost_.clear();
 }
 
-const std::map<std::string, uint64_t> &DNNEngineManager::GetCheckSupportCost() const {
-  std::lock_guard<std::mutex> lock(mutex_);
-  return checksupport_cost_;
-}
-
 void DNNEngineManager::LogCheckSupportCost() const {
-  for (auto &it : DNNEngineManager::GetInstance().GetCheckSupportCost()) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  for (auto &it : checksupport_cost_) {
     GEEVENT("The time cost of %s::CheckSupported is [%lu] micro second.", it.first.c_str(), it.second);
   }
 }

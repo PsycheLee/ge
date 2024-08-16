@@ -726,6 +726,20 @@ TEST_F(UtestGeApi, RegisterExternalAllocator_test) {
   EXPECT_EQ(session.UnregisterExternalAllocator(&stream), SUCCESS);
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
+
+TEST_F(UtestGeApi, test_GeSession_Api) {
+  uint32_t graph_id = 1;
+  std::map<AscendString, AscendString> options;
+  std::map<std::string, std::string> options_init;
+  Session session(options_init);
+  EXPECT_EQ(GeSessionLoadGraph(session, graph_id, options, nullptr), FAILED);
+  
+  vector<gert::Tensor> gert_inputs;
+  vector<gert::Tensor> gert_outputs;
+  EXPECT_NE(GeSessionExecuteGraphWithStreamAsync(session, graph_id, nullptr,
+    gert_inputs, gert_inputs), SUCCESS);
+}
+
 TEST_F(UtestGeApi, LoadGraph_Failed_Empty_Path) {
   uint32_t graph_id = 1;
   std::map<std::string, std::string> options;
@@ -758,6 +772,91 @@ TEST_F(UtestGeApi, LoadGraph_RootModelFailed) {
   EXPECT_EQ(GEInitialize(options), SUCCESS);
   Session session(options);
   EXPECT_EQ(session.LoadGraph(graph_id, options, "../tests/st/st_run_data/origin_model/root_model.om"), FAILED);
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+}
+
+TEST_F(UtestGeApi, LoadGraph_with_graph_id) {
+  uint32_t graph_id = 1;
+  std::map<AscendString, AscendString> options;
+  std::map<std::string, std::string> options_init;
+  Session session(options_init);
+  EXPECT_EQ(session.LoadGraph(graph_id, options, nullptr), FAILED);
+  EXPECT_EQ(GEInitialize(options_init), SUCCESS);
+
+  Session session1(options_init);
+  
+  options.insert(pair<AscendString, AscendString>("ge.exec.frozenInputIndexes", "1,2"));
+  EXPECT_EQ(session1.LoadGraph(graph_id, options, nullptr), FAILED);
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+}
+
+
+TEST_F(UtestGeApi, Test_LoadGraphApi) {
+  uint32_t graph_id = 1;
+  std::map<AscendString, AscendString> options;
+  std::map<std::string, std::string> options_init;
+  Session session(options_init);
+  EXPECT_EQ(session.LoadGraph(graph_id, options, nullptr), FAILED);
+  EXPECT_EQ(GEInitialize(options_init), SUCCESS);
+
+  Session session1(options_init);
+  
+  options.insert(pair<AscendString, AscendString>("ge.exec.frozenInputIndexes", "1,2"));
+  EXPECT_EQ(session1.LoadGraph(graph_id, options, nullptr), FAILED);
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+}
+
+TEST_F(UtestGeApi, run_graph_with_stream_async) {
+  gert::GertRuntimeStub rtstub;
+  rtstub.GetRtsRuntimeStub().Clear();
+  rtstub.StubByNodeTypes({"Data", "Add", "NetOutput"});
+  rtstub.GetKernelStub().AllKernelRegisteredAndSuccess();
+
+  OpsKernelBuilderPtr builder = MakeShared<FakeOpsKernelBuilder>();
+  OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameAiCore, builder);
+  OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameGeLocal, builder);
+  vector<Tensor> inputs;
+  vector<Tensor> outputs;
+  ge::Tensor tensor1;
+  TensorDesc tensor_desc1(Shape({3, 3, 3}), FORMAT_NCHW, DT_FLOAT);
+  tensor1.SetTensorDesc(tensor_desc1);
+  std::vector<uint8_t> data({1, 2, 3, 4});
+  tensor1.SetData(data);
+  inputs.emplace_back(tensor1);
+
+  ge::Tensor tensor2;
+  TensorDesc tensor_desc2(Shape({3, 3, 3}), FORMAT_NCHW, DT_FLOAT);
+  tensor2.SetTensorDesc(tensor_desc2);
+  std::vector<uint8_t> data1({1, 2, 3, 4});
+  tensor2.SetData(data1);
+  inputs.emplace_back(tensor2);
+
+  ge::Tensor tensor3;
+  TensorDesc tensor_desc3(Shape({1, 3, 3}), FORMAT_NCHW, DT_FLOAT);
+  tensor3.SetTensorDesc(tensor_desc3);
+  std::vector<uint8_t> data3({1, 2, 3, 4});
+  tensor3.SetData(data3);
+  outputs.emplace_back(tensor3);
+
+  std::map<std::string, std::string> options;
+  options[ge::OPTION_GRAPH_RUN_MODE] = "0";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+  Session session(options);
+  ComputeGraphPtr com_graph = gert::ShareGraph::AicoreGraph();
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(com_graph);
+  (void)ge::AttrUtils::SetBool(com_graph, ge::ATTR_SINGLE_OP_SCENE, true);
+
+  GraphId graph_id = 1;
+  EXPECT_EQ(session.AddGraph(graph_id, graph, options), SUCCESS);
+  EXPECT_EQ(session.CompileGraph(graph_id), SUCCESS);
+  ASSERT_NE(session.GetCompiledGraphSummary(graph_id), nullptr);
+
+  EXPECT_EQ(session.SetGraphFixedFeatureMemoryBase(graph_id, (void *)0x3558, 4000000), SUCCESS);
+
+  auto ret = session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs);
+  ASSERT_NE(ret, SUCCESS);
+
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
 
