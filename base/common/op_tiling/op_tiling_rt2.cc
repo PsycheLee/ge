@@ -481,8 +481,13 @@ ge::graphStatus PostProcMemoryCheck(const ge::OpDescPtr &op_desc,
   }
   GELOGD("Op name[%s] append tiling data size: %lld", op_desc->GetName().c_str(), tiling_vec.size());
   // append dfx
-  if (tiling_dfx_info_vec.size() != 0UL) {
-    GE_ASSERT_SUCCESS(tiling_data->Append(tiling_dfx_info_vec.data(), tiling_dfx_info_vec.size()));
+  size_t dfx_info_size = sizeof(int64_t) * tiling_dfx_info_vec.size();
+  if (dfx_info_size != 0UL) {
+    size_t cap_size = tiling_data->GetCapacity();
+    // 当前opParaSize中未预留追加dfx数据的长度，此处增加判断tilingdata长度不足时不追加dfx
+    if (cap_size >= (tiling_data->GetDataSize() + dfx_info_size + sizeof(size_t))) {
+      GE_ASSERT_SUCCESS(tiling_data->Append(tiling_dfx_info_vec.data(), tiling_dfx_info_vec.size()));
+    }
   }
   GELOGD("Op name[%s] append tiling dfx shape size: %lld", op_desc->GetName().c_str(), tiling_dfx_info_vec.size());
   // append total size

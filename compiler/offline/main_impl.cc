@@ -594,7 +594,7 @@ class GFlagUtils {
     ErrorManager::GetInstance().ATCReportErrMessage("E10054", {"parameter"}, {param_name});
     GELOGE(FAILED,
            "The requied parameter [%s] for ATC is empty. "
-           "Another possible reason is that the value of some parameter is not enclosed by quotation marks (\"\").",
+           "Another possible reason is that the value of some parameters is not enclosed by quotation marks (\"\").",
            param_name);
     return false;
   }
