@@ -171,6 +171,7 @@ build_air() {
     echo "execute command: make package failed."
     return 1
   fi
+  mv -f ${OUTPUT_PATH}/CANN-*.run ${OUTPUT_PATH}/package/
   echo "AIR package success!"
 }
 

@@ -459,7 +459,8 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         )
     endif ()
 
-    set(install_script_dir ${CMAKE_CURRENT_BINARY_DIR}/install_scripts/)
+    set(version_info "${ASCEND_INSTALL_PATH}/runtime/version.info")
+    set(install_script_dir "${CMAKE_CURRENT_BINARY_DIR}/install_scripts/")
 
     add_custom_target(generate_install_script_air ALL
         COMMAND rm -rf ${install_script_dir}
@@ -467,6 +468,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         COMMAND chmod -R u+w ${install_script_dir}
         COMMAND echo "base_package=runtime\;compiler" > ${install_script_dir}/version.info
         COMMAND echo "backup_dir=air" >> ${install_script_dir}/version.info
+        COMMAND grep -iE "'^(version|version_dir)='" ${version_info} >> ${install_script_dir}/version.info
     )
 
     install(DIRECTORY ${install_script_dir}
