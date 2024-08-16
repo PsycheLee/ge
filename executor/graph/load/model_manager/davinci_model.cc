@@ -3081,7 +3081,7 @@ Status DavinciModel::GetAippInfo(const uint32_t index, AippConfigInfo &aipp_info
 Status DavinciModel::InitAippType(const uint32_t index, const OpDescPtr &op_desc,
                                   const std::map<uint32_t, OpDescPtr> &data_list) {
   if (!op_desc->HasAttr(ATTR_DATA_RELATED_AIPP_MODE)) {
-    GELOGW("There is no aipp releated info with index %u", index);
+    GELOGW("There is no aipp related info with index %u", index);
     return SUCCESS;
   }
 
