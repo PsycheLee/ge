@@ -112,7 +112,7 @@ Status MixL2TaskBuilder::GenContextDef(const ge::NodePtr &node, domi::FftsPlusTa
   }
   uint32_t cur_addr_size = ffts_plus_task_def->addr_size();
   ffts_plus_task_def->set_addr_size(cur_addr_size + addr_size);
-  FFTS_LOGD("GenContextDef name:%s, type:%s, args size：%zu total_size:%u", node->GetNamePtr(), node->GetTypePtr(),
+  FFTS_LOGD("GenContextDef name:%s, type:%s, args size:%zu total_size:%u", node->GetNamePtr(), node->GetTypePtr(),
             addr_size, ffts_plus_task_def->addr_size());
   if (AddAdditionalArgs(op_desc, ffts_plus_task_def, 1) != SUCCESS) {
     REPORT_FFTS_ERROR("[MixL2AICAIVTaskBuilder] [AddAdditionalArgs] Add additional args failed.");
