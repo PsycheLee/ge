@@ -419,4 +419,20 @@ bool OpSetter::SetAclnnAttr(const ge::NodePtr &node_ptr, const uint32_t &matched
   }
   return false;
 }
+
+void OpSetter::DeleteAttr(ge::ComputeGraph& graph, const std::string &attr_name) {
+  for (auto &node : graph.GetDirectNode()) {
+    if (node == nullptr) {
+      continue;
+    }
+    ge::OpDescPtr op_desc = node->GetOpDesc();
+    if (op_desc == nullptr) {
+      continue;
+    }
+    if (!op_desc->HasAttr(attr_name)) {
+      continue;
+    }
+    (void)op_desc->DelAttr(attr_name);
+  }
+}
 }  // namespace fe

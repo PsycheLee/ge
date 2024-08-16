@@ -20,8 +20,6 @@
 #include <sstream>
 
 namespace fe {
-const std::string kPassNameAttr = "pass_name";
-const std::string kPassNameUbAttr = "pass_name_ub";
 namespace {
 const std::string kFusionResultFilename = "fusion_result.json";
 constexpr char const *kSessionAndGraphId = "session_and_graph_id";

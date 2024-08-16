@@ -35,6 +35,8 @@ class OpSetter {
 
   void SetFallbackAttr(const ge::ComputeGraph &graph, const fe::PrecisionMode &precision_mode) const;
 
+  void DeleteAttr(ge::ComputeGraph& graph, const std::string &attr_name);
+
  private:
   static Status SetOpDescAttr(const OpKernelInfoPtr& op_kernel_info_ptr, const std::string& attr_name,
                               const std::string& ge_attr_name, ge::OpDescPtr op_desc_ptr);

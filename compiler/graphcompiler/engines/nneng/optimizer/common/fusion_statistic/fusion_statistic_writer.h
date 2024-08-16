@@ -21,10 +21,6 @@
 
 namespace fe {
 using json = nlohmann::json;
-
-extern const std::string kPassNameAttr;
-extern const std::string kPassNameUbAttr;
-
 class FusionStatisticWriter {
  public:
   static FusionStatisticWriter &Instance();

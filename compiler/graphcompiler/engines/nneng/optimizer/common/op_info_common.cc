@@ -1030,13 +1030,6 @@ bool InvalidMemType(const ge::OpDescPtr& node_desc) {
   return false;
 }
 
-bool HasFusionScopeAttr(const ge::OpDescPtr &op_desc) {
-  if (op_desc == nullptr) {
-    return false;
-  }
-  return op_desc->HasAttr(L1_SCOPE_ID_ATTR) || op_desc->HasAttr(SCOPE_ID_ATTR);
-}
-
 bool GetFusionScopeAttr(const ge::OpDescPtr &op_desc, int64_t &scope_id) {
   bool is_l1_fusion = false;
   return GetFusionScopeAttr(op_desc, scope_id, is_l1_fusion);

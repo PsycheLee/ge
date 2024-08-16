@@ -407,8 +407,7 @@ Status TaskBuilder::DoGenerateTask(const ge::Node &node, TaskBuilderContext &tas
 }
 
 Status TaskBuilder::GenerateOpArgsFormat(const ge::OpDescPtr &op_desc, std::string &args_format_str) {
-  int64_t scope_id = 0;
-  if (ge::AttrUtils::GetInt(op_desc, SCOPE_ID_ATTR, scope_id) && (scope_id >= 0)) {
+  if (ge::AttrUtils::HasAttr(op_desc, kPassNameUbAttr)) {
     return SUCCESS;
   }
   int64_t l1_scope_id = 0;

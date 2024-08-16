@@ -678,7 +678,7 @@ protected:
     return BuildGraph({data1_grad_softmax, data2_softmax}, "graph_softmaxgrad");
   }
 
-  static void CreateTwoOpDescGraph(ComputeGraphPtr graph) {
+  static void CreateTwoOpDescGraph(ComputeGraphPtr graph, bool set_fusion_scope_flag = false) {
     OpDescPtr bn_op = std::make_shared<OpDesc>("batchnormal", "BatchNorm");
     OpDescPtr relu_op = std::make_shared<OpDesc>("relu", "Activation");
     OpDescPtr max_op = std::make_shared<OpDesc>("max", "Maximum");
@@ -736,6 +736,11 @@ protected:
     NodePtr max_node = graph->AddNode(max_op);
     GraphUtils::AddEdge(bn_node->GetOutDataAnchor(0), relu_node->GetInDataAnchor(0));
     GraphUtils::AddEdge(relu_node->GetOutDataAnchor(0), max_node->GetInDataAnchor(0));
+    if (set_fusion_scope_flag) {
+      ge::AttrUtils::SetInt(bn_op, "fusion_scope", -1);
+      ge::AttrUtils::SetInt(relu_op, "fusion_scope", -2);
+      ge::AttrUtils::SetInt(max_op, "fusion_scope", -3);
+    }
   }
 
   static void CreateSplitOpDescGraph(ComputeGraphPtr graph) {
@@ -2584,6 +2589,22 @@ TEST_F(STEST_fusion_engine_fe_graph_optimizer, OptimizeGraphBeforeBuild_success)
   fe_graph_optimizer_ptr->fusion_priority_mgr_ptr_ = fusion_priority_mgr_ptr_;
   Status status = fe_graph_optimizer_ptr->OptimizeGraphBeforeBuild(*graph);
 
+  EXPECT_EQ(fe::SUCCESS, status);
+}
+
+TEST_F(STEST_fusion_engine_fe_graph_optimizer, OptimizeGraphBeforeBuild_del_fusion_scope)
+{
+  auto graph = std::make_shared<ComputeGraph>("test");
+  CreateTwoOpDescGraph(graph, true);
+  auto fe_graph_optimizer_ptr = std::make_shared<FEGraphOptimizer>(ops_kernel_info_store_ptr_, AI_CORE_NAME);
+  FusionRuleManagerPtr fusion_rule_mgr_ptr_ = std::make_shared<FusionRuleManager>(ops_kernel_info_store_ptr_);
+  FusionPriorityMgrPtr fusion_priority_mgr_ptr_ = std::make_shared<FusionPriorityManager>(fe::AI_CORE_NAME, fusion_rule_mgr_ptr_);
+  fusion_priority_mgr_ptr_->Initialize();
+  fe_graph_optimizer_ptr->fusion_priority_mgr_ptr_ = fusion_priority_mgr_ptr_;
+  Status status = fe_graph_optimizer_ptr->OptimizeGraphBeforeBuild(*graph);
+  for (auto& node : graph->GetDirectNode()) {
+    EXPECT_EQ(node->GetOpDesc()->HasAttr("fusion_scope"), false);
+  }
   EXPECT_EQ(fe::SUCCESS, status);
 }
 
