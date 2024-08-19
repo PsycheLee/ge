@@ -70,6 +70,7 @@ namespace {
   constexpr const char *kOpTagAttr = "tag";
   constexpr const char *kHcclWorldGroup = "hccl_world_group";
   constexpr const char *kUseCounterFilter = "use_counter_filter";
+  constexpr const char *kEvictAllGatherGroup = "_set_evict_group_0";
   const std::string ATTR_NAME_PADDING_KEY = "_padding_key";
   const std::string ATTR_NAME_EMBEDDING_FLAGS = "_embedding_flags";
   const std::string FAKE_REMOTE_LOOKUP_UNIQUED = "FakeRemoteLookupUniqued";
@@ -455,7 +456,7 @@ Status EmbeddingServicePass::GetLookupAttrsFromNode(const NodePtr &node, int32_t
   return SUCCESS;
 }
 
-Status EmbeddingServicePass::SetMaxNumAndExecuteTimes(const ComputeGraphPtr &graph) {
+Status EmbeddingServicePass::SetMaxNumAndExecuteTimes(const ComputeGraphPtr &graph) const {
   int32_t max_num_limit = -1;
   int32_t embedding_dim_limit = -1;
   int32_t execute_times = 2;
@@ -1678,12 +1679,10 @@ Status EmbeddingServicePass::CreateNpuGraphWithAllgather(const ComputeGraphPtr &
     GELOGE(FAILED, "Get option: %s", OPTION_EXEC_RANK_ID);
     return FAILED;
   }
-  int32_t rank_id_value;
+  int32_t rank_id_value = 0;
   (void)ConvertToInt32(option_rank_id, rank_id_value);
 
-  std::string evict_group = "_set_evict_group_0";
-  GELOGI("Generate group:%s for graph:%s.", evict_group.c_str(), graph->GetName().c_str());
-
+  std::string evict_group = kEvictAllGatherGroup;
   std::vector<std::string> comm_group_names {group, evict_group};
   GE_CHK_BOOL_RET_STATUS(AttrUtils::SetListStr(graph, ATTR_NAME_COMM_GROUP_NAMES, comm_group_names), FAILED,
                          "Failed to set attr:%s value:%s for graph:%s.",
@@ -1757,7 +1756,7 @@ Status EmbeddingServicePass::CreateRemoteAllGatherNode(const ComputeGraphPtr &gr
   GE_CHK_BOOL_RET_STATUS(AttrUtils::SetInt(op_desc, kRankSize, rank_size), FAILED,
                          "Failed to set attr:%s value:%d for op:%s.",
                          kRankSize, kDefaultRankSize, node_name.c_str());
-  std::string group = "_set_evict_group_0";
+  std::string group = kEvictAllGatherGroup;
   constexpr const char *kGroup = "group";
   GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(op_desc, kGroup, group), FAILED,
                          "Failed to set attr:%s value:%s for op:%s.",

@@ -472,7 +472,7 @@ TEST_F(UtestNodePassSplitVariableIntoSubgraphPass, split_refdata_connect_to_if) 
   auto subgraph_names = if_node->GetOpDescBarePtr()->GetSubgraphInstanceNames();
   for (const auto &subgraph_name : subgraph_names) {
     const auto subgraph = graph->GetSubgraph(subgraph_name);
-    const auto ref_data_of_sub = subgraph->FindNode(ref_data_of_root->GetName());
+    const auto ref_data_of_sub = subgraph->FindFirstNodeMatchType(REFDATA);
     EXPECT_NE(ref_data_of_sub, nullptr);
     int32_t parent_node_index;
     AttrUtils::GetInt(ref_data_of_sub->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, parent_node_index);
@@ -517,7 +517,7 @@ TEST_F(UtestNodePassSplitVariableIntoSubgraphPass, split_refdata_connect_to_case
   auto subgraph_names = case_node->GetOpDescBarePtr()->GetSubgraphInstanceNames();
   for (const auto &subgraph_name : subgraph_names) {
     const auto subgraph = graph->GetSubgraph(subgraph_name);
-    const auto ref_data_of_sub = subgraph->FindNode(ref_data_of_root->GetName());
+    const auto ref_data_of_sub = subgraph->FindFirstNodeMatchType(REFDATA);
     EXPECT_NE(ref_data_of_sub, nullptr);
     int32_t parent_node_index;
     AttrUtils::GetInt(ref_data_of_sub->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, parent_node_index);
@@ -564,7 +564,7 @@ TEST_F(UtestNodePassSplitVariableIntoSubgraphPass, split_refdata_connect_to_whil
   auto subgraph_names = while_node->GetOpDescBarePtr()->GetSubgraphInstanceNames();
   for (const auto &subgraph_name : subgraph_names) {
     const auto subgraph = graph->GetSubgraph(subgraph_name);
-    const auto ref_data_of_sub = subgraph->FindNode(ref_data_of_root->GetName());
+    const auto ref_data_of_sub = subgraph->FindFirstNodeMatchType(REFDATA);
     EXPECT_NE(ref_data_of_sub, nullptr);
     int64_t parent_node_index= -1;
     AttrUtils::GetInt(ref_data_of_sub->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, parent_node_index);

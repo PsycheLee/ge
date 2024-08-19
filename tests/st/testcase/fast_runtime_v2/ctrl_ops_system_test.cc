@@ -378,7 +378,7 @@ TEST_F(CtrlOpST, WhileOpWithXBody) {
     ASSERT_NE(model_executor, nullptr);
 
     std::vector<TensorHolder> input_holders;
-    std::vector<Tensor*> inputs;
+    std::vector<Tensor *> inputs;
     input_holders.push_back(TensorFaker().Build());
     input_holders.push_back(TensorFaker().Build());
     inputs.push_back(input_holders[0].GetTensor());
@@ -388,21 +388,18 @@ TEST_F(CtrlOpST, WhileOpWithXBody) {
     *static_cast<int32_t *>(inputs[1]->GetAddr()) = 5;
 
     std::vector<TensorHolder> output_holders;
-    std::vector<Tensor*> outputs;
+    std::vector<Tensor *> outputs;
     output_holders.push_back(TensorFaker().Build());
     output_holders.push_back(TensorFaker().Build());
     outputs.push_back(output_holders[0].GetTensor());
     outputs.push_back(output_holders[1].GetTensor());
-
     ASSERT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
-
 
     rtStream_t stream;
     ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
     auto i1 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
 
-    ASSERT_EQ(model_executor->Execute({i1.value}, inputs.data(), inputs.size(),
-                                      outputs.data(), outputs.size()),
+    ASSERT_EQ(model_executor->Execute({i1.value}, inputs.data(), inputs.size(), outputs.data(), outputs.size()),
               ge::GRAPH_SUCCESS);
     // Check output value
     EXPECT_EQ(*static_cast<int32_t *>(outputs[0]->GetAddr()), 5);
@@ -410,6 +407,88 @@ TEST_F(CtrlOpST, WhileOpWithXBody) {
 
     ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
     rtStreamDestroy(stream);
+  }
+}
+
+/**
+ * 用例描述：构造while算子级联的图，并多次构造执行器执行
+ * 预置条件：
+ * 1. 构图包含while控制算子,并且两个while算子直接相连
+ * 2. 构造LessThan_5、LargerThan_1桩函数，用于构造while算子正常循环执行一次
+ * 3. 输入value构造
+ *
+ * 预期结果
+ * 1. 执行结果正常，执行输出结果和输入一致
+ * 2. 多次构造执行器，执行正常，结果正确
+ */
+TEST_F(CtrlOpST, WhileOpCascadeExecuteMultiTimes) {
+  GertRuntimeStub stub;
+  MagicOpFakerBuilder("LessThan_5")
+      .OutputPlacement(kOnHost)
+      .KernelFunc([](KernelContext *ctx) {
+        auto input = ctx->GetInputPointer<GertTensorData>(kFkiStart + 1)->GetAddr();
+        auto output = ctx->GetOutputPointer<GertTensorData>(1)->GetAddr();
+        *static_cast<bool *>(output) = (*static_cast<int32_t *>(input) < 5);
+        return ge::GRAPH_SUCCESS;
+      })
+      .Build(stub);
+  MagicOpFakerBuilder("LargerThan_1")
+      .OutputPlacement(kOnHost)
+      .KernelFunc([](KernelContext *ctx) {
+        auto input = ctx->GetInputPointer<GertTensorData>(kFkiStart + 1)->GetAddr();
+        auto output = ctx->GetOutputPointer<GertTensorData>(1)->GetAddr();
+        *static_cast<bool *>(output) = (*static_cast<int32_t *>(input) > 1);
+        return ge::GRAPH_SUCCESS;
+      })
+      .Build(stub);
+
+  for (auto &graph : {ShareGraph::WhileGraphCascade()}) {
+    graph->TopologicalSorting();
+    GeModelBuilder builder(graph);
+    ge::DumpGraph(graph, "WhileOpCascadeComputeGraph");
+    auto ge_root_model = builder.BuildGeRootModel();
+
+    bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
+    auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
+    ASSERT_NE(exe_graph, nullptr);
+    ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
+
+    ge::DumpGraph(exe_graph.get(), "WhileOpCascadeExeGraph");
+    for (int32_t i = 0; i < 3; ++i) {
+      auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
+      ASSERT_NE(model_executor, nullptr);
+
+      std::vector<TensorHolder> input_holders;
+      std::vector<Tensor *> inputs;
+      input_holders.push_back(TensorFaker().Build());
+      input_holders.push_back(TensorFaker().Build());
+      inputs.push_back(input_holders[0].GetTensor());
+      inputs.push_back(input_holders[1].GetTensor());
+
+      *static_cast<int32_t *>(inputs[0]->GetAddr()) = 1;
+      *static_cast<int32_t *>(inputs[1]->GetAddr()) = 5;
+
+      std::vector<TensorHolder> output_holders;
+      std::vector<Tensor *> outputs;
+      output_holders.push_back(TensorFaker().Build());
+      output_holders.push_back(TensorFaker().Build());
+      outputs.push_back(output_holders[0].GetTensor());
+      outputs.push_back(output_holders[1].GetTensor());
+      ASSERT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+
+      rtStream_t stream;
+      ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+      auto i1 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+
+      ASSERT_EQ(model_executor->Execute({i1.value}, inputs.data(), inputs.size(), outputs.data(), outputs.size()),
+                ge::GRAPH_SUCCESS);
+      // Check output value
+      EXPECT_EQ(*static_cast<int32_t *>(outputs[0]->GetAddr()), 1);
+      EXPECT_EQ(*static_cast<int32_t *>(outputs[1]->GetAddr()), 5);
+
+      ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+      rtStreamDestroy(stream);
+    }
   }
 }
 /*

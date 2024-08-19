@@ -304,7 +304,7 @@ NodePtr CreateNodeWithSoftSyncOp(ComputeGraphPtr graph, gert::OpImplSpaceRegistr
   AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
   std::string json_str = R"({"_sgt_cube_vector_core_type": "AiCore"})";
   AttrUtils::SetStr(op_desc, "compile_info_json", json_str);
-  AttrUtils::SetInt(op_desc, "op_para_size", 16);
+  AttrUtils::SetInt(op_desc, "op_para_size", 512);
   GeTensorDesc desc;
   op_desc->AddInputDesc(desc);
   op_desc->AddOutputDesc(desc);
@@ -323,8 +323,8 @@ TEST_F(UtestSingleOpTask, test_soft_sync_op) {
   tbe_task.space_registries_ = ge::MakeShared<gert::OpImplSpaceRegistryArray>();
   tbe_task.space_registries_->at(static_cast<size_t>(OppImplVersion::kOpp)) = space_registry;
   tbe_task.run_info_ = MakeUnique<optiling::utils::OpRunInfo>();
-  tbe_task.args_ = MakeUnique<uint8_t[]>(8 + kMaxHostMemInputLen);
-  tbe_task.arg_size_ = 8 + kMaxHostMemInputLen;
+  tbe_task.args_ = MakeUnique<uint8_t[]>(512 + kMaxHostMemInputLen);
+  tbe_task.arg_size_ = 512 + kMaxHostMemInputLen;
   tbe_task.args_ex_.args = tbe_task.args_.get();
   tbe_task.args_ex_.argsSize = tbe_task.arg_size_;
   auto stream_resource = MakeUnique<StreamResource>(0);
@@ -351,8 +351,8 @@ TEST_F(UtestSingleOpTask, TestSoftSyncExecute_SaveExceptionDumper_WithExceptionD
   tbe_task.space_registries_ = ge::MakeShared<gert::OpImplSpaceRegistryArray>();
   tbe_task.space_registries_->at(static_cast<size_t>(OppImplVersion::kOpp)) = space_registry;
   tbe_task.run_info_ = MakeUnique<optiling::utils::OpRunInfo>();
-  tbe_task.args_ = MakeUnique<uint8_t[]>(8 + kMaxHostMemInputLen);
-  tbe_task.arg_size_ = 8 + kMaxHostMemInputLen;
+  tbe_task.args_ = MakeUnique<uint8_t[]>(512 + kMaxHostMemInputLen);
+  tbe_task.arg_size_ = 512 + kMaxHostMemInputLen;
   tbe_task.args_ex_.args = tbe_task.args_.get();
   tbe_task.args_ex_.argsSize = tbe_task.arg_size_;
   std::cout<<"test size"<<tbe_task.args_ex_.argsSize<<std::endl;

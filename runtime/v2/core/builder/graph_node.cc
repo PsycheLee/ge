@@ -38,34 +38,54 @@ bool IsGuardedByPivot(const ge::FastNode *const n) {
          std::all_of(in_ctrl_edges.begin(), in_ctrl_edges.end(), IsSrcZeroInDegree);
 }
 
-void RemoveAllEdges(const ge::FastNode *const node) {
-  ge::FastNodeUtils::UnlinkAll(const_cast<ge::FastNode *>(node));
+ge::graphStatus GetCtrlGraphInfo(const ge::FastNode *const node, const ge::FastNode *&start,
+                                 const ge::FastNode *&end) {
+  if (IsIfOrCaseType(node->GetTypePtr())) {
+    const auto cond_graph = ge::FastNodeUtils::GetSubgraphFromNode(node, 0U);
+    GE_ASSERT_NOTNULL(cond_graph);
+    start = ge::ExecuteGraphUtils::FindFirstNodeMatchType(cond_graph, "SwitchNotify");
+    end = ge::ExecuteGraphUtils::FindFirstNodeMatchType(cond_graph, "WaitAnyone");
+  } else if (IsWhileType(node->GetTypePtr())) {
+    const auto root_graph = ge::ExecuteGraphUtils::FindRootGraph(node->GetExtendInfo()->GetOwnerGraphBarePtr());
+    GE_ASSERT_NOTNULL(root_graph);
+    const auto op_desc = node->GetOpDescBarePtr();
+    GE_ASSERT_NOTNULL(op_desc);
+    const auto control_graph = root_graph->GetSubGraph(op_desc->GetSubgraphInstanceName(0U));
+    GE_ASSERT_NOTNULL(control_graph);
+    start = ge::ExecuteGraphUtils::FindFirstNodeMatchType(control_graph, "Enter");
+    end = ge::ExecuteGraphUtils::FindFirstNodeMatchType(control_graph, "Exit");
+  } else { // SubGraphCall当前在while控制子图固定结构中，不存在级联场景
+    return ge::GRAPH_FAILED;
+  }
+  GE_ASSERT_NOTNULL(start);
+  GE_ASSERT_NOTNULL(end);
+  return ge::GRAPH_SUCCESS;
 }
+}  // namespace
 
-ge::graphStatus GuardGraphByPivotAndDone(ge::ExecuteGraph *const graph, ge::FastNode *pivot, ge::FastNode *done) {
+ge::graphStatus GraphNode::GuardGraphByPivotAndDone(ge::ExecuteGraph *const graph, ge::FastNode *pivot,
+                                                    ge::FastNode *done) {
   for (const auto body_node : graph->GetDirectNode()) {
     if (IsGuardedByPivot(body_node)) {
-      GE_ASSERT_NOTNULL(graph->AddEdge(pivot, ge::kControlEdgeIndex, body_node, ge::kControlEdgeIndex));
+      GE_ASSERT_GRAPH_SUCCESS(AddAdditionalInfo(pivot, body_node));
     }
   }
   auto net_output = ge::ExecuteGraphUtils::FindFirstNodeMatchType(graph, "InnerNetOutput");
   GE_ASSERT_NOTNULL(net_output);
   for (const auto body_output : net_output->GetAllInNodes()) {
-    GE_ASSERT_NOTNULL(graph->AddEdge(body_output, ge::kControlEdgeIndex,
-                                     done, ge::kControlEdgeIndex));
+    GE_ASSERT_GRAPH_SUCCESS(AddAdditionalInfo(body_output, done));
   }
   for (const auto node : graph->GetDirectNode()) {
     // 除InnerNetOutput之外的所有叶子节点
     if ((node->GetAllOutNodes().empty()) && (node->GetType() != "InnerNetOutput")) {
-      GELOGD("Link src node[%s] to dst node[%s]", node->GetNamePtr(), done->GetNamePtr());
-      GE_ASSERT_NOTNULL(graph->AddEdge(node, ge::kControlEdgeIndex,
-                                       done, ge::kControlEdgeIndex));
+      GELOGD("Add additional info from src node[%s] to dst node[%s]", node->GetNamePtr(), done->GetNamePtr());
+      GE_ASSERT_GRAPH_SUCCESS(AddAdditionalInfo(node, done));
     }
   }
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus ReadInIfOrCase(const ge::FastNode *const node) {
+ge::graphStatus GraphNode::ReadInIfOrCase(const ge::FastNode *const node) {
   const auto root_graph = ge::ExecuteGraphUtils::FindRootGraph(node->GetExtendInfo()->GetOwnerGraphBarePtr());
   GE_ASSERT_NOTNULL(root_graph, "Root-graph of node %s not found", node->GetNamePtr());
   const auto cond_graph = ge::FastNodeUtils::GetSubgraphFromNode(node, 0U);
@@ -75,12 +95,12 @@ ge::graphStatus ReadInIfOrCase(const ge::FastNode *const node) {
   const auto switch_notify = ge::ExecuteGraphUtils::FindFirstNodeMatchType(cond_graph, "SwitchNotify");
   GE_ASSERT_NOTNULL(switch_notify, "Key node SwitchNotify not found in cond graph of node %s", node->GetNamePtr());
   for (const auto in : node->GetAllInNodes()) {
-    GE_ASSERT_NOTNULL(cond_graph->AddEdge(in, ge::kControlEdgeIndex, switch_notify, ge::kControlEdgeIndex));
+    GE_ASSERT_GRAPH_SUCCESS(AddAdditionalInfo(in, switch_notify));
   }
   const auto wait_anyone = ge::ExecuteGraphUtils::FindFirstNodeMatchType(cond_graph, "WaitAnyone");
   GE_ASSERT_NOTNULL(wait_anyone, "Key node WaitAnyone not found in cond graph of node %s", node->GetNamePtr());
   for (const auto out : node->GetAllOutNodes()) {
-    GE_ASSERT_NOTNULL(cond_graph->AddEdge(wait_anyone, ge::kControlEdgeIndex, out, ge::kControlEdgeIndex));
+    GE_ASSERT_GRAPH_SUCCESS(AddAdditionalInfo(wait_anyone, out));
   }
 
   // full connect control edges: BranchPivot --> BranchSubgraphNodes --> BranchDone
@@ -102,28 +122,26 @@ ge::graphStatus ReadInIfOrCase(const ge::FastNode *const node) {
       GE_ASSERT_NOTNULL(net_output, "No InnerNetOutput node in subgraph %d from node %s", branch_index,
                         node->GetNamePtr());
       for (const auto in : net_output->GetAllInNodes()) {
-        GE_ASSERT_NOTNULL(branch_graph->AddEdge(in, ge::kControlEdgeIndex, cond_node, ge::kControlEdgeIndex));
+        GE_ASSERT_GRAPH_SUCCESS(AddAdditionalInfo(in, cond_node));
       }
       for (const auto tmp_node : branch_graph->GetDirectNode()) {
         // 除InnerNetOutput之外的所有叶子节点
         if (tmp_node->GetAllOutNodes().empty() && (tmp_node->GetType() != "InnerNetOutput")) {
-          GELOGD("Link src node[%s] to dst node[%s]", tmp_node->GetNamePtr(), cond_node->GetNamePtr());
-          GE_ASSERT_NOTNULL(branch_graph->AddEdge(tmp_node, ge::kControlEdgeIndex, cond_node, ge::kControlEdgeIndex));
+          GE_ASSERT_GRAPH_SUCCESS(AddAdditionalInfo(tmp_node, cond_node));
         }
       }
     } else {  // BranchPivot
       for (const auto sub_n : branch_graph->GetDirectNode()) {
         if (IsGuardedByPivot(sub_n)) {
-          GE_ASSERT_NOTNULL(branch_graph->AddEdge(cond_node, ge::kControlEdgeIndex, sub_n, ge::kControlEdgeIndex));
+          GE_ASSERT_GRAPH_SUCCESS(AddAdditionalInfo(cond_node, sub_n));
         }
       }
     }
   }
-  RemoveAllEdges(node);
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus ReadInWhile(const ge::FastNode *const node) {
+ge::graphStatus GraphNode::ReadInWhile(const ge::FastNode *const node) {
   const auto root_graph = ge::ExecuteGraphUtils::FindRootGraph(node->GetExtendInfo()->GetOwnerGraphBarePtr());
   GE_ASSERT_NOTNULL(root_graph);
 
@@ -131,39 +149,35 @@ ge::graphStatus ReadInWhile(const ge::FastNode *const node) {
   GE_ASSERT_NOTNULL(op_desc);
   const auto control_graph = root_graph->GetSubGraph(op_desc->GetSubgraphInstanceName(0U));
   GE_ASSERT_NOTNULL(control_graph);
-  auto enter = ge::ExecuteGraphUtils::FindFirstNodeMatchType(control_graph, "Enter");
+  const auto enter = ge::ExecuteGraphUtils::FindFirstNodeMatchType(control_graph, "Enter");
   GE_ASSERT_NOTNULL(enter);
   for (const auto in : node->GetAllInNodes()) {
-    GE_ASSERT_NOTNULL(control_graph->AddEdge(in, ge::kControlEdgeIndex,
-                                             enter, ge::kControlEdgeIndex));
+    GE_ASSERT_GRAPH_SUCCESS(AddAdditionalInfo(in, enter));
   }
-  auto exit = ge::ExecuteGraphUtils::FindFirstNodeMatchType(control_graph, "Exit");
+  const auto exit = ge::ExecuteGraphUtils::FindFirstNodeMatchType(control_graph, "Exit");
   GE_ASSERT_NOTNULL(exit);
   for (const auto out : node->GetAllOutNodes()) {
-    GE_ASSERT_NOTNULL(control_graph->AddEdge(exit, ge::kControlEdgeIndex,
-                                             out, ge::kControlEdgeIndex));
+    GE_ASSERT_GRAPH_SUCCESS(AddAdditionalInfo(exit, out));
   }
 
-  auto wait_anyone = ge::ExecuteGraphUtils::FindFirstNodeMatchType(control_graph, "WaitAnyone");
-  auto body_pivot = ge::ExecuteGraphUtils::FindFirstNodeMatchType(control_graph, "BranchPivot");
-  auto body_done = ge::ExecuteGraphUtils::FindFirstNodeMatchType(control_graph, "BranchDone");
+  const auto wait_anyone = ge::ExecuteGraphUtils::FindFirstNodeMatchType(control_graph, "WaitAnyone");
+  const auto body_pivot = ge::ExecuteGraphUtils::FindFirstNodeMatchType(control_graph, "BranchPivot");
+  const auto body_done = ge::ExecuteGraphUtils::FindFirstNodeMatchType(control_graph, "BranchDone");
   GE_ASSERT_NOTNULL(wait_anyone);
   GE_ASSERT_NOTNULL(body_pivot);
   GE_ASSERT_NOTNULL(body_done);
   // Go to next iteration
-  GE_ASSERT_NOTNULL(control_graph->AddEdge(body_done, ge::kControlEdgeIndex,
-                                           wait_anyone, ge::kControlEdgeIndex));
+  GE_ASSERT_GRAPH_SUCCESS(AddAdditionalInfo(body_done, wait_anyone));
 
-  auto body_graph = root_graph->GetSubGraph(op_desc->GetSubgraphInstanceName(1U));
+  const auto body_graph = root_graph->GetSubGraph(op_desc->GetSubgraphInstanceName(1U));
   GE_ASSERT_NOTNULL(body_graph);
 
   GE_ASSERT_GRAPH_SUCCESS(GuardGraphByPivotAndDone(body_graph, body_pivot, body_done));
 
-  RemoveAllEdges(node);
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus ReadInSubgraphCall(const ge::FastNode *const node) {
+ge::graphStatus GraphNode::ReadInSubgraphCall(const ge::FastNode *const node) {
   const auto root_graph = ge::ExecuteGraphUtils::FindRootGraph(node->GetExtendInfo()->GetOwnerGraphBarePtr());
   GE_ASSERT_NOTNULL(root_graph);
 
@@ -174,25 +188,20 @@ ge::graphStatus ReadInSubgraphCall(const ge::FastNode *const node) {
   auto pivot = ge::ExecuteGraphUtils::FindFirstNodeMatchType(control_graph, "BranchPivot");
   GE_ASSERT_NOTNULL(pivot);
   for (const auto in : node->GetAllInNodes()) {
-    GE_ASSERT_NOTNULL(control_graph->AddEdge(in, ge::kControlEdgeIndex,
-                                             pivot, ge::kControlEdgeIndex));
+    GE_ASSERT_GRAPH_SUCCESS(AddAdditionalInfo(in, pivot));
   }
-  auto done = ge::ExecuteGraphUtils::FindFirstNodeMatchType(control_graph, "BranchDone");
+  const auto done = ge::ExecuteGraphUtils::FindFirstNodeMatchType(control_graph, "BranchDone");
   GE_ASSERT_NOTNULL(done);
   for (const auto out : node->GetAllOutNodes()) {
-    GE_ASSERT_NOTNULL(control_graph->AddEdge(done, ge::kControlEdgeIndex,
-                                             out, ge::kControlEdgeIndex));
+    GE_ASSERT_GRAPH_SUCCESS(AddAdditionalInfo(done, out));
   }
 
-  auto body_graph = root_graph->GetSubGraph(op_desc->GetSubgraphInstanceName(1U));
+  const auto body_graph = root_graph->GetSubGraph(op_desc->GetSubgraphInstanceName(1U));
   GE_ASSERT_NOTNULL(body_graph);
 
   GE_ASSERT_GRAPH_SUCCESS(GuardGraphByPivotAndDone(body_graph, pivot, done));
-
-  RemoveAllEdges(node);
   return ge::GRAPH_SUCCESS;
 }
-}  // namespace
 
 ge::graphStatus GraphNode::ReadInNodeHasSubgraph(const ge::FastNode *const node) {
   if (IsIfOrCaseType(node->GetTypePtr())) {
@@ -203,5 +212,72 @@ ge::graphStatus GraphNode::ReadInNodeHasSubgraph(const ge::FastNode *const node)
     return ReadInSubgraphCall(node);
   }
   return ge::GRAPH_FAILED;
+}
+
+ge::graphStatus GraphNode::ReadInWatcher(const std::pair<ge::FastNode *, Node *> &node_to_exe_node,
+                                         Watcher *&watcher) {
+  const auto node = node_to_exe_node.first;
+  std::vector<NodeIdentity> watch_nodes;
+  NodeIdentity node_id = 0UL;
+  for (const auto &out_data_edges : node->GetAllOutDataEdgesRef()) {
+    for (const auto out_data_edge : out_data_edges) {
+      if ((out_data_edge != nullptr) && IsNodeNeedExec(out_data_edge->dst->GetTypePtr())) {
+        GE_ASSERT_GRAPH_SUCCESS(GetExeNodeId(out_data_edge->dst, node_id));
+        watch_nodes.push_back(node_id);
+      }
+    }
+  }
+  for (const auto out_ctl_edge : node->GetAllOutControlEdgesRef()) {
+    if ((out_ctl_edge != nullptr) && IsNodeNeedExec(out_ctl_edge->dst->GetTypePtr())) {
+      GE_ASSERT_GRAPH_SUCCESS(GetExeNodeId(out_ctl_edge->dst, node_id));
+      watch_nodes.push_back(node_id);
+    }
+  }
+  GE_ASSERT_GRAPH_SUCCESS(UpdateWatcherInfo(node, watch_nodes));
+  watcher = CreateWatch(watch_nodes.size(), watch_nodes.data());
+  GE_ASSERT_NOTNULL(watcher);
+  node_watchers[node_to_exe_node.second->node_id] = watcher;
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus GraphNode::AddAdditionalInfo(const ge::FastNode *src_node, const ge::FastNode *dst_node) {
+  return SetAdditionalInfo(src_node, dst_node, true);
+}
+
+ge::graphStatus GraphNode::RemoveAdditionalInfo(const ge::FastNode *src_node, const ge::FastNode *dst_node) {
+  return SetAdditionalInfo(src_node, dst_node, false);
+}
+
+ge::graphStatus GraphNode::SetAdditionalInfo(const ge::FastNode *src_node,
+                                                const ge::FastNode *dst_node, bool isAdd) {
+  auto is_no_need_update = [](const char *node_type) {
+    return IsGraphInputNode(node_type) || IsGraphOutputNode(node_type) || IsUsrOutputNode(node_type) ||
+           IsMemTransferNode(node_type) || IsStroreConstDataNode(node_type);
+  };
+  if (is_no_need_update(src_node->GetTypePtr()) || is_no_need_update(dst_node->GetTypePtr())) {
+    return ge::GRAPH_SUCCESS;
+  }
+
+  // 处理控制算子级联的场景
+  const ge::FastNode *start = nullptr;
+  const ge::FastNode *end = nullptr;
+  if (IsHasSubGraphNode(src_node->GetTypePtr())) {
+    GE_ASSERT_GRAPH_SUCCESS(GetCtrlGraphInfo(src_node, start, end));
+    src_node = end;
+  }
+
+  if (IsHasSubGraphNode(dst_node->GetTypePtr())) {
+    GE_ASSERT_GRAPH_SUCCESS(GetCtrlGraphInfo(dst_node, start, end));
+    dst_node = start;
+  }
+
+  if (isAdd) {
+    additional_add_info[src_node].emplace_back(dst_node);
+    ++additional_indegree_info[dst_node];
+  } else {
+    additional_del_info[src_node].emplace_back(dst_node);
+    --additional_indegree_info[dst_node];
+  }
+  return ge::GRAPH_SUCCESS;
 }
 }  // namespace gert

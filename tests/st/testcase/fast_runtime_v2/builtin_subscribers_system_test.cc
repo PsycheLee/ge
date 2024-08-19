@@ -1527,6 +1527,7 @@ static void BuildMixL2NodeGraph(ge::ComputeGraphPtr &root_graph, ge::NodePtr &no
   (void)ge::AttrUtils::SetStr(conv2d_desc, ge::kAttrLowingFunc, ge::kFFTSMixL2LowerFunc);
   (void)ge::AttrUtils::SetStr(conv2d_desc, ge::kAttrCalcArgsSizeFunc, ge::kFFTSMixL2CalcFunc);
   (void)ge::AttrUtils::SetInt(conv2d_desc, bg::kMaxTilingSize, 50);
+  (void)ge::AttrUtils::SetStr(conv2d_desc, ge::ATTR_NAME_ALIAS_ENGINE_NAME, "mix_l2");
 
   vector<int64_t> workspace_bytes = { 200, 300, 400};
   conv2d_desc->SetWorkspaceBytes(workspace_bytes);
@@ -1539,7 +1540,7 @@ static void BuildMixL2NodeGraph(ge::ComputeGraphPtr &root_graph, ge::NodePtr &no
   conv2d_desc->SetExtAttr(std::string("_mix_aiv") + ge::OP_EXTATTR_NAME_TBE_KERNEL, test_kernel);
   (void)ge::AttrUtils::SetStr(conv2d_desc, ge::TVM_ATTR_NAME_MAGIC, "FFTS_BINARY_MAGIC_ELF_MIX_AIC");
   ge::AttrUtils::SetBool(conv2d_desc, "support_dynamicshape", true);
-  ge::AttrUtils::SetInt(conv2d_desc, "op_para_size", 32);
+  ge::AttrUtils::SetInt(conv2d_desc, "op_para_size", 512);
   (void)ge::AttrUtils::SetStr(conv2d_desc, optiling::COMPILE_INFO_KEY, compile_info_key);
   (void)ge::AttrUtils::SetStr(conv2d_desc, optiling::COMPILE_INFO_JSON, compile_info_json);
 

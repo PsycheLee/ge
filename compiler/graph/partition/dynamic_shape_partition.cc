@@ -355,7 +355,7 @@ Status DynamicShapePartitioner::GetMultiBatchIndependCompileGraphs(
   return GRAPH_SUCCESS;
 }
 
-bool DynamicShapePartitioner::IsNeedMarkDynamicTilingDepend(const NodePtr &node) {
+bool DynamicShapePartitioner::IsNeedMarkDynamicTilingDepend(const NodePtr &node) const {
   gert::DataDependentInterpreter ddi(node,
       gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
   size_t index = 0UL;

@@ -69,7 +69,7 @@ class DynamicShapePartitioner : public BasePartitioner {
   Status TryMergeClusters(const ClusterFilter &cluster_filter);
   Status MergeClustersInputData();
   Status ProcessUniqueClusters() override;
-  bool IsNeedMarkDynamicTilingDepend(const NodePtr &node);
+  bool IsNeedMarkDynamicTilingDepend(const NodePtr &node) const;
   void MarkDynamicTilingDependNoe(const ComputeGraphPtr &compute_graph);
   // Deduplicate merged clusters
   Status PruneUniqueClusters();

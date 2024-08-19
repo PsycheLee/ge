@@ -47,7 +47,7 @@ class SingleOpManager {
 
  private:
   static Status GetResourceId(rtStream_t const stream, uintptr_t &resource_id);
-  std::mutex mutex_;
+  std::recursive_mutex mutex_;
   bool tiling_func_registered_ = false;
   std::unordered_map<uintptr_t, std::unique_ptr<StreamResource>> stream_resources_;
   OpTilingManager op_tiling_manager_;

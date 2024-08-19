@@ -36,18 +36,25 @@ ge::graphStatus CopyInferShape(InferShapeContext* context){
 }
 
 TEST_F(InferShapeKernelTest, test_infershape_without_padding) {
-  StorageShape input{{1,2,2,256}, {1,2,2,256}};
-  StorageShape output;
+  gert::Tensor input_shape_tensor = {{{1,2,2,256}, {1,2,2,256}},    // shape
+                                     {ge::FORMAT_ND, ge::FORMAT_NCHW, {}},  // format
+                                     kOnDeviceHbm,                                // placement
+                                     ge::DT_FLOAT16,                              // data type
+                                     (void *)0x0};
+  Tensor output;
   auto run_context = InferShapeContextFaker().NodeIoNum(1,1)
                      .NodeOutputTd(0, ge::DT_INT32, ge::FORMAT_ND, ge::FORMAT_NCHW)
-                     .InputShapes({&input}).OutputShapes({&output}).Build();
-  run_context.value_holder[0].Set(&input, nullptr);
+                     .InputShapes({&input_shape_tensor}).OutputShapes({&output}).Build();
+  run_context.value_holder[0].Set(&input_shape_tensor, nullptr);
   run_context.value_holder[1].Set((void*)CopyInferShape, nullptr);
   run_context.value_holder[2].Set(&output, nullptr);
 
   ASSERT_EQ(kernel::InferShape(run_context), ge::GRAPH_SUCCESS);
+
   ASSERT_EQ(output.GetStorageShape().GetDimNum(), 4);
   ASSERT_EQ(output.GetOriginShape().GetDimNum(), 4);
+  ASSERT_EQ(output.GetAddr(), nullptr);
+  run_context.FreeAll();
 }
 
 // origin shape 为 {8, 512, 5, 5}
@@ -187,7 +194,7 @@ TEST_F(InferShapeKernelTest, test_find_InferShapeFunc_find_infershape_func_faild
 }
 
 TEST_F(InferShapeKernelTest, test_build_infershape_output_success) {
-  auto run_context = BuildKernelRunContext(1, 1);
+  auto run_context = KernelRunContextFaker().KernelIONum(1, 1).NodeIoNum(1, 1).IrInputNum(1).Build();
   ASSERT_EQ(registry.FindKernelFuncs("InferShape")->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
   ASSERT_NE(run_context.value_holder[1].GetValue<void *>(), nullptr);
   run_context.FreeValue(1);

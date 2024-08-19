@@ -1639,7 +1639,7 @@ TEST_F(FftsPlusTest, FftsPlusTest_ffts_plus_graph_mix_prof_Test) {
   AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
   std::string json_str = R"({"_sgt_cube_vector_core_type": "AiCore"})";
   AttrUtils::SetStr(op_desc, "compile_info_json", json_str);
-  AttrUtils::SetInt(op_desc, "op_para_size", 16);
+  AttrUtils::SetInt(op_desc, "op_para_size", 512);
   std::vector<char> kernelBin;
   TBEKernelPtr tbe_kernel = std::make_shared<ge::OpKernelBin>("name/data", std::move(kernelBin));
   op_desc->SetExtAttr(ge::OP_EXTATTR_NAME_TBE_KERNEL, tbe_kernel);

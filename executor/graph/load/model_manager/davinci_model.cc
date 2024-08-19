@@ -1019,6 +1019,7 @@ Status DavinciModel::InitStreamInfoOfTask(const ComputeGraphPtr &compute_graph) 
 Status DavinciModel::InitRuntimeResource() {
   // create model_handle to load model
   GE_CHK_RT_RET(rtModelCreate(&rt_model_handle_, 0U));
+  GE_CHK_RT_RET(rtSetModelName(rt_model_handle_, name_.c_str()));
   GE_CHK_RT_RET(rtModelGetId(rt_model_handle_, &runtime_model_id_));
   std::vector<int64_t> huge_stream_list;
   (void)AttrUtils::GetListInt(ge_model_, ATTR_MODEL_HUGE_STREAM_LIST, huge_stream_list);
@@ -4992,7 +4993,7 @@ void DavinciModel::SaveDfxInfo(const int64_t op_idx, const TaskInfo &task_info) 
       return;
     }
     const auto &op_desc = GetOpByIndex(static_cast<uint32_t>(op_idx));
-    
+
     ErrorTracking::GetInstance().SaveGraphTaskOpdescInfo(op_desc, task_id, stream_id, model_id_);
   }
   return;

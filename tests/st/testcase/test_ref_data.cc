@@ -279,7 +279,6 @@ void RunAndCheckTrainGraph(Session &session) {
 
   // 5.run graph with stream async
   rtStream_t stream = 0;// todo
-  Synchronizer sync;
   std::vector<ge::Tensor> g1_inputs;
   std::vector<ge::Tensor> g1_outputs;
   g1_inputs.emplace_back(TensorAdapter::AsTensor(*GenerateTensor({8,3,16,16}))); // data1
@@ -289,7 +288,6 @@ void RunAndCheckTrainGraph(Session &session) {
   g1_outputs.emplace_back(TensorAdapter::AsTensor(*GenerateTensor({8,3,16,16}))); // output
   ret = session.RunGraphWithStreamAsync(3, stream, g1_inputs, g1_outputs);
   EXPECT_EQ(ret, SUCCESS);
-  sync.WaitFor(30);
 
   // 6.校验结果
   // 6.1 check offset
@@ -456,6 +454,97 @@ ComputeGraphPtr BuildGraphVarPartitionedCallWithSubgraph(bool main_graph_dynamic
 
   return main_graph;
 }
+
+/*
+      refdata1   refdata2    +--------------------+
+          |    /             |      data1   data2 |
+    partitioncall            |         |      |   |
+         ||                  |       cast1  cast2 |
+      netoutput              |         |     /    |
+                             |      netoutput     |
+                             +--------------------+
+*/
+ComputeGraphPtr BuildGraphRefdataPartitionedCallWithSubgraph(const std::vector<int64_t> &shape1, const std::vector<int64_t> &shape2) {
+  auto refdata1 = OP_CFG(REFDATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT, shape1)
+      .InCnt(1)
+      .OutCnt(1)
+      .InNames({"x"})
+      .OutNames({"y"})
+      .Build("refdata1");
+  auto refdata2 = OP_CFG(REFDATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT, shape2)
+      .InCnt(1)
+      .OutCnt(1)
+      .InNames({"x"})
+      .OutNames({"y"})
+      .Build("refdata2");
+  auto partition = OP_CFG(PARTITIONEDCALL)
+      .TensorDesc(FORMAT_ND, DT_FLOAT, shape1)
+      .TensorDesc(FORMAT_ND, DT_FLOAT, shape2)
+      .InCnt(2)
+      .OutCnt(2)
+      .Build("partitioncall");
+  auto main_graph = [&]() {
+    DEF_GRAPH(g) {
+                   CHAIN(NODE(refdata1)->NODE(partition)->NODE("NetOutput", "NetOutput"));
+                   CHAIN(NODE(refdata2)->EDGE(0,1)->NODE(partition));
+                 };
+    return ToComputeGraph(g);
+  }();
+  main_graph->SetName("main");
+
+  auto p_node = main_graph->FindFirstNodeMatchType(PARTITIONEDCALL);
+
+  auto sub_data0 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT, shape1)
+      .InCnt(1)
+      .OutCnt(1)
+      .InNames({"x"})
+      .OutNames({"y"})
+      .Attr(ATTR_NAME_PARENT_NODE_INDEX, 0)
+      .Build("sub_data0");
+  auto sub_data1 = OP_CFG(DATA)
+      .TensorDesc(FORMAT_ND, DT_FLOAT, shape2)
+      .InCnt(1)
+      .OutCnt(1)
+      .InNames({"x"})
+      .OutNames({"y"})
+      .Attr(ATTR_NAME_PARENT_NODE_INDEX, 1)
+      .Build("sub_data1");
+  auto cast1 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT, shape1).InCnt(1).OutCnt(1).Build("cast1");
+  auto cast2 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT, shape2).InCnt(1).OutCnt(1).Build("cast2");
+  auto cast3 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT, shape2).InCnt(1).OutCnt(1).Build("cast3");
+  auto cast4 = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT, shape2).InCnt(1).OutCnt(1).Build("cast4");
+
+  auto sub_graph = [&]() {
+    DEF_GRAPH(g) {
+                   CHAIN(NODE(sub_data0)->NODE(cast1)->NODE(cast3)->NODE("NetOutput1", "NetOutput"));
+                   CHAIN(NODE(sub_data1)->NODE(cast2)->NODE(cast4)->EDGE(0, 1)->NODE("NetOutput1", "NetOutput"));
+                 };
+    return ToComputeGraph(g);
+  }();
+  sub_graph->SetName("sub");
+  auto netoutput_node = sub_graph->FindFirstNodeMatchType("NetOutput");
+  ge::AttrUtils::SetInt(netoutput_node->GetOpDesc()->MutableInputDesc(0), ge::ATTR_NAME_PARENT_NODE_INDEX, 0);
+  ge::AttrUtils::SetInt(netoutput_node->GetOpDesc()->MutableInputDesc(1), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
+
+  sub_graph->SetParentGraph(main_graph);
+  sub_graph->SetParentNode(p_node);
+
+  main_graph->AddSubgraph(sub_graph);
+  p_node->GetOpDesc()->AddSubgraphName("sub");
+  p_node->GetOpDesc()->SetSubgraphInstanceName(0, "sub");
+  main_graph->TopologicalSorting();
+
+  main_graph->SetGraphUnknownFlag(false);
+  sub_graph->SetGraphUnknownFlag(false);
+
+  auto net_output = main_graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"partitioncall", "partitioncall"});
+  net_output->GetOpDesc()->SetSrcIndex({0, 1});
+  return main_graph;
+}
 }  // namespace
 class RefDataSt : public testing::Test {
  protected:
@@ -586,7 +675,7 @@ TEST_F(RefDataSt, refdata_in_while_subgraph_compile) {
       if ((node->GetName() == "input") && (node->GetOwnerComputeGraphBarePtr()->GetParentNode() == nullptr)) {
         root_refdata_out_offsets = node->GetOpDesc()->GetOutputOffset();
       }
-      if ((node->GetName() == "input") && (node->GetOwnerComputeGraphBarePtr()->GetParentNode() != nullptr)) {
+      if ((node->GetName() == "data") && (node->GetOwnerComputeGraphBarePtr()->GetParentNode() != nullptr)) {
         sub_refdata_out_offsets = node->GetOpDesc()->GetOutputOffset();
       }
       if (node->GetName() == "assign") {
@@ -630,6 +719,7 @@ TEST_F(RefDataSt, refdata_in_subgraph_compile) {
     return GRAPH_SUCCESS;
   };
   ge_env.InstallDefault().Install(FakeOp(CAST).InfoStoreAndBuilder("AicoreLib").InferShape(infer_fun));
+  ge_env.InstallDefault().Install(FakeOp(RELU).InfoStoreAndBuilder("AicoreLib").InferShape(infer_fun));
   ge_env.InstallDefault().Install(FakeOp(IDENTITY).InfoStoreAndBuilder("AicoreLib").InferShape(infer_fun));
 
   std::map<AscendString, AscendString> options;
@@ -713,7 +803,7 @@ TEST_F(RefDataSt, refdata_has_transdata_assign_in_subgraph_compile) {
   // 1.预置校验
   DUMP_GRAPH_WHEN("AfterBuildModel");
   // 2.构图
-  auto compute_graph = gert::ShareGraph::IfGraphWithRefData();
+  auto compute_graph = gert::ShareGraph::IfGraphWithRefData1();
   auto train_graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
 
   // 3.add graph
@@ -743,7 +833,7 @@ TEST_F(RefDataSt, refdata_has_transdata_assign_in_subgraph_compile) {
       if (node->GetName() == "input" && (node->GetOwnerComputeGraph()->GetParentNode() == nullptr)) {
         refdata_root_out_offsets = node->GetOpDesc()->GetOutputOffset();
       }
-      if (node->GetName() == "input" && (node->GetOwnerComputeGraph()->GetName() == "then")) {
+      if (node->GetName() == "data" && (node->GetOwnerComputeGraph()->GetName() == "then")) {
         refdata_sub_out_offsets = node->GetOpDesc()->GetOutputOffset();
       }
       if (node->GetName() == "assign") {
@@ -1048,7 +1138,7 @@ TEST_F(RefDataSt, refdata_in_dynamic_graph_connect_knownshape_parittion) {
     EXPECT_EQ(subgraph->GetGraphUnknownFlag(), false);
 
     auto partition_node = graph->FindNode("partitioncall");
-    auto ref_data_sub = subgraph->FindNode("variable");
+    auto ref_data_sub = subgraph->FindNode("data");
     EXPECT_NE(ref_data_sub, nullptr);
 
     auto partition_node_in_offsets = partition_node->GetOpDesc()->GetInputOffset();
@@ -1056,5 +1146,67 @@ TEST_F(RefDataSt, refdata_in_dynamic_graph_connect_knownshape_parittion) {
     EXPECT_EQ(partition_node_in_offsets.size(), ref_data_offsets.size());
     EXPECT_EQ(partition_node_in_offsets.size(), 1);
     EXPECT_EQ(partition_node_in_offsets[0], ref_data_offsets[0]);
+  };
+}
+
+/*
+      refdata1   refdata2    +--------------------+
+          |    /             |      data1   data2 |
+    partitioncall            |         |      |   |
+         ||                  |       cast1  cast2 |
+      netoutput              |         |     /    |
+                             |       cast3  cast4 |
+                             |        \     /     |
+                             |      netoutput     |
+                             +--------------------+
+*/
+TEST_F(RefDataSt, refdata_in_static_graph_connect_parittion) {
+  std::map<AscendString, AscendString> options;
+  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+  Session session(options);
+
+  // 1.预置校验
+  DUMP_GRAPH_WHEN("Build");
+  // 2.构图
+  std::vector<int64_t> shape = {8, 8, 16, 16};  // HWCN
+  std::vector<int64_t> shape2 = {8, 4, 16, 16};  // HWCN
+  auto compute_graph = BuildGraphRefdataPartitionedCallWithSubgraph(shape, shape2);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 11);
+  auto train_graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  // 3.add graph
+  auto ret = session.AddGraph(3, train_graph);
+  EXPECT_EQ(ret, SUCCESS);
+
+  // 4.compile graph
+  ret = session.CompileGraph(3); // dont care about result
+
+  // 5.校验结果
+  // 5.1 check offset
+  CHECK_GRAPH(Build) {
+    EXPECT_EQ(graph->GetGraphUnknownFlag(), false);
+    // check attrs on node of graph
+    auto ref_data1_main = graph->FindNode("refdata1");
+    auto ref_data1_main_offsets = ref_data1_main->GetOpDesc()->GetOutputOffset();
+    auto ref_data2_main = graph->FindNode("refdata2");
+    auto ref_data2_main_offsets = ref_data2_main->GetOpDesc()->GetOutputOffset();
+
+    auto subgraph = graph->GetSubgraph("sub");
+    EXPECT_NE(subgraph, nullptr);
+    EXPECT_EQ(subgraph->GetGraphUnknownFlag(), false);
+    auto ref_data1_sub = subgraph->FindNode("sub_data0");
+    auto ref_data2_sub = subgraph->FindNode("sub_data1");
+    auto ref_data1_sub_offsets = ref_data1_sub->GetOpDesc()->GetOutputOffset();
+    auto ref_data2_sub_offsets = ref_data2_sub->GetOpDesc()->GetOutputOffset();
+
+    EXPECT_EQ(ref_data1_main_offsets.size(), ref_data1_sub_offsets.size());
+    EXPECT_EQ(ref_data1_main_offsets[0], ref_data1_sub_offsets[0]);
+    EXPECT_EQ(ref_data2_main_offsets.size(), ref_data2_sub_offsets.size());
+    EXPECT_EQ(ref_data2_main_offsets[0], ref_data2_sub_offsets[0]);
+
+    SymbolToAnchors symbol_to_anchors;
+    AnchorToSymbol anchor_to_symbol;
+    EXPECT_EQ(GraphUtils::GetRefMapping(graph, symbol_to_anchors, anchor_to_symbol), SUCCESS);
+    EXPECT_EQ(symbol_to_anchors.size(),8);
   };
 }

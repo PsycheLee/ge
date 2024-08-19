@@ -129,7 +129,7 @@ size_t CalcStringSize(const uint8_t *addr, const int64_t &shape_size) {
   }
   return string_size;
 };
-graphStatus CalcStringTensorSize(gert::GertTensorData *tensor_data, rtStream_t stream,
+graphStatus CalcStringTensorSize(const gert::GertTensorData *const tensor_data, rtStream_t stream,
                                  const StorageShape *storage_shape, ge::DataType datatype, uint64_t &tensor_size) {
   if (datatype != ge::DT_STRING) {
     GELOGE(ge::GRAPH_FAILED, "[Calc][String] data_type[%d] is not DT_STRING", datatype);
@@ -177,7 +177,8 @@ graphStatus CalcStringTensorSize(gert::GertTensorData *tensor_data, rtStream_t s
 
 // context only for KERNEL_TRACE_ALLOC_MEM
 ge::graphStatus CopyTensorDataToD(const StorageTensorDesc &tensor_desc, GertAllocator *gert_allocator,
-                                  rtStream_t stream, gert::GertTensorData *out_tensor_data, KernelContext *context) {
+                                  rtStream_t stream, gert::GertTensorData *out_tensor_data,
+                                  const KernelContext *const context) {
   size_t alloc_size;
   GE_ASSERT_TRUE(CalcSize(tensor_desc.tensor_size, alloc_size));
   auto mem_block = reinterpret_cast<memory::MultiStreamMemBlock *>(gert_allocator->Malloc(alloc_size));
@@ -214,7 +215,8 @@ ge::graphStatus CopyTensorDataToD(const StorageTensorDesc &tensor_desc, GertAllo
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus GetStorageTensorDescByIndex(KernelContext *context, size_t i, StorageTensorDesc &storage_tensor_desc) {
+ge::graphStatus GetStorageTensorDescByIndex(const KernelContext *const context, size_t i,
+                                            StorageTensorDesc &storage_tensor_desc) {
   auto addr_index = i * kSizeOfCopyToDevice + static_cast<size_t>(MakeSureTensorAtDeviceInputs::kAddrAndLengthStart);
   storage_tensor_desc.tensor_data = context->GetInputValue<gert::GertTensorData *>(addr_index);
   GE_ASSERT_NOTNULL(storage_tensor_desc.tensor_data);

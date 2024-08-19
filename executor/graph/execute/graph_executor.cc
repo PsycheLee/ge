@@ -243,14 +243,14 @@ Status GraphExecutor::ExecuteGraphAsync(const GraphId graph_id, const GeRootMode
   return SUCCESS;
 }
 
-Status GraphExecutor::ExecuteGraphWithStream(rtStream_t const stream,
+Status GraphExecutor::ExecuteGraphWithStream(rtStream_t const stream, const GraphNodePtr &graph_node,
                                              const GeRootModelPtr &ge_root_model,
                                              const std::vector<gert::Tensor> &input_tensor,
                                              std::vector<gert::Tensor> &output_tensor) const {
   GE_CHECK_NOTNULL(ge_root_model);
   const auto model_id = ge_root_model->GetModelId();
-  const auto ret =
-      ModelManager::GetInstance().ExecuteModelWithStreamAsync(model_id, input_tensor, output_tensor, stream);
+  const auto ret = ModelManager::GetInstance().ExecuteModelWithStreamAsync(model_id, graph_node, input_tensor,
+                                                                           output_tensor, stream);
   if (ret != SUCCESS) {
     return ret;
   }
@@ -258,14 +258,14 @@ Status GraphExecutor::ExecuteGraphWithStream(rtStream_t const stream,
   return SUCCESS;
 }
 
-Status GraphExecutor::ExecuteGraphWithStream(rtStream_t const stream,
+Status GraphExecutor::ExecuteGraphWithStream(rtStream_t const stream, const GraphNodePtr &graph_node,
                                              const GeRootModelPtr &ge_root_model,
                                              const std::vector<GeTensor> &input_tensor,
                                              std::vector<GeTensor> &output_tensor) const {
   GE_CHECK_NOTNULL(ge_root_model);
   const auto model_id = ge_root_model->GetModelId();
-  const auto ret =
-      ModelManager::GetInstance().ExecuteModelWithStreamAsync(model_id, input_tensor, output_tensor, stream);
+  const auto ret = ModelManager::GetInstance().ExecuteModelWithStreamAsync(model_id, graph_node, input_tensor,
+                                                                           output_tensor, stream);
   if (ret != SUCCESS) {
     return ret;
   }

@@ -1497,8 +1497,8 @@ graphStatus aclgrphSaveModelImpl(const std::string &output_file, const ModelBuff
     return ret;
   }
   GE_CHECK_NOTNULL(model_header);
-  GE_ASSERT_TRUE(model_header->modeltype < static_cast<uint8_t>(MODEL_TYPE_BUNDLE_MODEL),
-                 "aclgrphSaveModel does not support to save model with type [%u].", model_header->modeltype);
+  GE_ASSERT_TRUE(model_header->modeltype != static_cast<uint8_t>(MODEL_TYPE_BUNDLE_MODEL),
+                 "aclgrphSaveModel does not support saving bundle models, please use aclgrphBundleSaveModel instead.");
 
   if (model_header->modeltype == ge::MODEL_TYPE_FLOW_MODEL) {
     FlowModelOmLoader flow_model_om_loader;

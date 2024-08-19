@@ -45,7 +45,7 @@ constexpr size_t kReservedParamsNum = 32UL;
 // input buff pool size for lookup subgraph
 constexpr uint16_t kLookupInBuffPoolSize = 4U;
 // output buff pool size for lookup subgraph
-constexpr uint16_t kLookupOutBuffPoolSize = 2U;
+constexpr uint16_t kLookupOutBuffPoolSize = 10U;
 // input buff pool size for update subgraph
 constexpr uint16_t kUpdateKeyInBuffPoolSize = 2U;
 constexpr uint16_t kUpdateGradInBuffPoolSize = 2U;

@@ -364,7 +364,7 @@ bool IsSubGraphInOrOutNode(const ge::Node *const node, const ge::ComputeGraphPtr
     auto owner_graph = node->GetOwnerComputeGraphBarePtr();
     if (owner_graph != compute_graph.get()) {
       std::string op_type(node->GetTypePtr());
-      if ((op_type == ge::DATA) || (op_type == ge::NETOUTPUT) || (op_type == ge::PARTITIONEDCALL)) {
+      if (ge::OpTypeUtils::IsDataNode(op_type) || (op_type == ge::NETOUTPUT) || (op_type == ge::PARTITIONEDCALL)) {
         return true;
       }
     }

@@ -74,6 +74,7 @@ graphengine:
       - tests/run_test.sh
       - parser/stub
       - parser/func_to_graph
+      - README.en.md
   llt:
     ut_check:true
     st_check:true

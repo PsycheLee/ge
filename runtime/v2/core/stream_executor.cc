@@ -15,7 +15,7 @@ StreamExecutor::~StreamExecutor() {
   delete builder_;
 }
 ge::graphStatus StreamExecutor::Erase(rtStream_t stream) {
-  const std::lock_guard<std::mutex> lock(mutex_);
+  const std::lock_guard<std::recursive_mutex> lock(mutex_);
   auto iter = streams_to_executor_.find(stream);
   if (iter != streams_to_executor_.end()) {
     GE_ASSERT_NOTNULL(iter->second);

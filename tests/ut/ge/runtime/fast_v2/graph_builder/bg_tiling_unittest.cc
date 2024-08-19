@@ -29,6 +29,8 @@
 #include "common/const_data_helper.h"
 #include "kernel/common_kernel_impl/tiling.h"
 #include "graph/utils/graph_dump_utils.h"
+#include "graph/ge_local_context.h"
+#include "depends/runtime/src/runtime_stub.h"
 
 namespace gert {
 namespace bg {
@@ -384,6 +386,86 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
              {"FallibleTiling", 1}, {"TilingAppendMemCheck", 1}}), "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
   ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum + 1);
+}
+
+TEST_F(BgTilingUT, BgTiling_TopoCorrect_FallibleTiling_MemCheck2) {
+  auto in_shape0 = ValueHolder::CreateFeed(0);
+  auto in_shape1 = ValueHolder::CreateFeed(1);
+  auto out_shape = ValueHolder::CreateFeed(2);
+  auto platform = ValueHolder::CreateFeed(3);
+  auto graph = BuildTwoInputsGraph("Add");
+  ASSERT_NE(graph, nullptr);
+  auto add_node = graph->FindNode("Add");
+  ASSERT_NE(add_node, nullptr);
+  AddCompiledJson(add_node, false);
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
+  bg::LowerConstDataNode(global_data);
+  auto op_desc = add_node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  op_desc->SetWorkspaceBytes({4, 8});
+  AttrUtils::SetStr(op_desc, ATTR_NAME_ALIAS_ENGINE_NAME, "mix_l2");
+  ge::AttrUtils::SetBool(op_desc, "_memcheck", true);
+  std::map<std::string, std::string> options;
+  options.insert(std::pair<std::string, std::string>(ge::TILING_SCHEDULE_OPTIMIZE, "1"));
+  ge::GetThreadLocalContext().SetGlobalOption(options);
+  RTS_STUB_RETURN_VALUE(rtGetDeviceCapability, rtError_t, RT_ERROR_NONE);
+  RTS_STUB_OUTBOUND_VALUE(rtGetDeviceCapability, int32_t, value, RT_DEV_CAP_SUPPORT);
+
+  auto tiling_rets = FallibleTiling(add_node, {in_shape0, in_shape1}, {out_shape}, platform, global_data);
+  auto frame = ValueHolder::PopGraphFrame();
+  ASSERT_NE(frame, nullptr);
+  auto exe_graph = frame->GetExecuteGraph().get();
+  ASSERT_NE(exe_graph, nullptr);
+  DumpGraph(exe_graph, "TilingUT");
+
+  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes(
+            {{"Data", 6}, {"TilingParse", 1}, {"InnerData", 1}, {"SplitRtStreams", 1}, {"Const", 7},
+             {"FallibleTiling", 1}, {"TilingAppendMemCheck", 1}}), "success");
+  TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
+  ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum + 1);
+  options.clear();
+  ge::GetThreadLocalContext().SetGlobalOption(options);
+}
+
+TEST_F(BgTilingUT, BgTiling_TopoCorrect_FallibleTiling_MemCheck3) {
+  auto in_shape0 = ValueHolder::CreateFeed(0);
+  auto in_shape1 = ValueHolder::CreateFeed(1);
+  auto out_shape = ValueHolder::CreateFeed(2);
+  auto platform = ValueHolder::CreateFeed(3);
+  auto graph = BuildTwoInputsGraph("Add");
+  ASSERT_NE(graph, nullptr);
+  auto add_node = graph->FindNode("Add");
+  ASSERT_NE(add_node, nullptr);
+  AddCompiledJson(add_node, false);
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
+  bg::LowerConstDataNode(global_data);
+  auto op_desc = add_node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  op_desc->SetWorkspaceBytes({4, 8});
+  AttrUtils::SetStr(op_desc, ATTR_NAME_ALIAS_ENGINE_NAME, "mix_l2");
+  ge::AttrUtils::SetBool(op_desc, "_memcheck", true);
+  std::map<std::string, std::string> options;
+  options.insert(std::pair<std::string, std::string>(ge::TILING_SCHEDULE_OPTIMIZE, "1"));
+  ge::GetThreadLocalContext().SetGlobalOption(options);
+  RTS_STUB_RETURN_VALUE(rtGetDeviceCapability, rtError_t, RT_ERROR_NONE);
+  RTS_STUB_OUTBOUND_VALUE(rtGetDeviceCapability, int32_t, value, RT_AICPU_BLOCKING_OP_NOT_SUPPORT);
+
+  auto tiling_rets = FallibleTiling(add_node, {in_shape0, in_shape1}, {out_shape}, platform, global_data);
+  auto frame = ValueHolder::PopGraphFrame();
+  ASSERT_NE(frame, nullptr);
+  auto exe_graph = frame->GetExecuteGraph().get();
+  ASSERT_NE(exe_graph, nullptr);
+  DumpGraph(exe_graph, "TilingUT");
+
+  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes(
+            {{"Data", 6}, {"TilingParse", 1}, {"InnerData", 1}, {"SplitRtStreams", 1}, {"Const", 7},
+             {"FallibleTiling", 1}, {"TilingAppendMemCheck", 1}}), "success");
+  TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
+  ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum + 1);
+  options.clear();
+  ge::GetThreadLocalContext().SetGlobalOption(options);
 }
 
 TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck) {

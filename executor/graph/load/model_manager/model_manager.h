@@ -185,8 +185,9 @@ class ModelManager {
                            const std::vector<GeTensor> &input_tensor,
                            std::vector<GeTensor> &output_tensor);
 
-  Status ExecuteModelWithStreamAsync(const uint32_t model_id, const std::vector<gert::Tensor> &input_tensor,
-                                                 std::vector<gert::Tensor> &output_tensor, const rtStream_t stream);
+  Status ExecuteModelWithStreamAsync(const uint32_t model_id, const GraphNodePtr &graph_node,
+                                     const std::vector<gert::Tensor> &input_tensor,
+                                     std::vector<gert::Tensor> &output_tensor, const rtStream_t stream);
   Status ExecuteModelAsync(const uint32_t model_id, const rtStream_t stream, const bool async_mode,
                                        const std::vector<gert::Tensor> &input_tensor,
                                        std::vector<gert::Tensor> &output_tensor);
@@ -194,8 +195,9 @@ class ModelManager {
                                   const std::vector<gert::Tensor> &input_tensor,
                                   std::vector<gert::Tensor> &output_tensor);
 
-  Status ExecuteModelWithStreamAsync(const uint32_t model_id, const std::vector<GeTensor> &input_tensor,
-                                     std::vector<GeTensor> &output_tensor, const rtStream_t stream = nullptr);
+  Status ExecuteModelWithStreamAsync(const uint32_t model_id, const GraphNodePtr &graph_node,
+                                     const std::vector<GeTensor> &input_tensor, std::vector<GeTensor> &output_tensor,
+                                     const rtStream_t stream = nullptr);
 
   Status SyncExecuteModel(const uint32_t model_id, const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs);
 
@@ -440,6 +442,8 @@ class ModelManager {
                               OutputData &output_data);
   Status DataInputTensorHybrid(const uint32_t model_id, std::shared_ptr<hybrid::HybridDavinciModel> hybrid_model,
                                const std::shared_ptr<RunArgs> &args);
+  Status ExternalAllocatorMalloc(const GraphId graph_id, const uint32_t model_id, const GraphNodePtr &graph_node,
+                                 const rtStream_t stream);
 
   std::map<uint32_t, std::shared_ptr<DavinciModel>> model_map_;
   std::map<uint32_t, std::shared_ptr<hybrid::HybridDavinciModel>> hybrid_model_map_;
@@ -467,5 +471,22 @@ class ModelManager {
   bool is_dump_registered_ = false;
   std::mutex dump_regis_mutex_;
 };
+Status MallocConstMemory(const GraphId &graph_id, const GraphNodePtr &graph_node,
+                         const AllocatorPtr external_allocator);
+
+Status MallocFeatureMemory(const GraphId &graph_id, const uint32_t model_id, const GraphNodePtr &graph_node,
+                           const AllocatorPtr external_allocator);
+
+Status CalcTensorSizeByShape(const GeShape &shape, DataType data_type, size_t &ret_tensor_size);
+
+Status SetNetOutputTensorInfo(const GraphId &graph_id, const GraphNodePtr &graph_node);
+
+Status MallocOutputsMemory(const GraphId &graph_id, const GraphNodePtr &graph_node,
+                           const AllocatorPtr external_allocator, std::vector<GeTensor> &outputs);
+
+Status MallocOutputsMemory(const GraphId &graph_id, const GraphNodePtr &graph_node,
+                           const AllocatorPtr external_allocator, std::vector<gert::Tensor> &outputs);
+Status CreateGertTensor(const GeTensorDescPtr ge_tensor_desc, gert::Tensor &gert_tensor);
+void FreeFeatureMemory(const ge::GraphNodePtr &graph_node);
 }  // namespace ge
 #endif  // GE_GRAPH_LOAD_NEW_MODEL_MANAGER_MODEL_MANAGER_H_

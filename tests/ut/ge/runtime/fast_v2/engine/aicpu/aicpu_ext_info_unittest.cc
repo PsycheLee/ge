@@ -80,11 +80,13 @@ TEST_F(AicpuExtInfoUT, test_parse_and_update) {
   ge::DataType datatype;
   ASSERT_EQ(ext_handle->GetOutputShapeAndType(0, shape0, datatype), ge::GRAPH_SUCCESS);
 
-  auto get_ext_output_shapes_ctx = BuildKernelRunContext(2, 1);
+  auto get_ext_output_shapes_ctx = KernelRunContextFaker().KernelIONum(3, 1).NodeIoNum(2, 1).IrInputNum(2).Build();
+  std::string engine_name = "aicpu_tf_kernel";
   get_ext_output_shapes_ctx.value_holder[0].Set(ext_handle, nullptr);
-  get_ext_output_shapes_ctx.value_holder[1].Set(reinterpret_cast<void *>(output_num), nullptr);
+  get_ext_output_shapes_ctx.value_holder[1].Set(const_cast<char_t *>(engine_name.c_str()), nullptr);
+  get_ext_output_shapes_ctx.value_holder[2].Set(reinterpret_cast<void *>(output_num), nullptr);
   StorageShape storage_shape;
-  get_ext_output_shapes_ctx.value_holder[2].Set(&storage_shape, nullptr);
+  get_ext_output_shapes_ctx.value_holder[3].Set(&storage_shape, nullptr);
   ASSERT_EQ(registry.FindKernelFuncs("GetExtOutputShapes")->outputs_creator(nullptr, get_ext_output_shapes_ctx), ge::GRAPH_SUCCESS);
   ASSERT_EQ(registry.FindKernelFuncs("GetExtOutputShapes")->run_func(get_ext_output_shapes_ctx), ge::GRAPH_SUCCESS);
   ret = registry.FindKernelFuncs("GetExtOutputShapes")->trace_printer(get_ext_output_shapes_ctx);
@@ -172,11 +174,13 @@ TEST_F(AicpuExtInfoUT, test_cpy_host_cpu_output_shape) {
   auto ext_handle = alloc_handle_context.GetContext<KernelContext>()->GetOutputPointer<AicpuExtInfoHandler>(0U);
   ASSERT_NE(ext_handle, nullptr);
 
-  auto get_ext_output_shapes_ctx = BuildKernelRunContext(2, 1);
+  auto get_ext_output_shapes_ctx = KernelRunContextFaker().KernelIONum(3, 1).NodeIoNum(2, 1).IrInputNum(2).Build();
   get_ext_output_shapes_ctx.value_holder[0].Set(ext_handle, nullptr);
-  get_ext_output_shapes_ctx.value_holder[1].Set(reinterpret_cast<void *>(output_num), nullptr);
+  std::string engine_name = "DNN_VM_HOST_CPU_OP_STORE";
+  get_ext_output_shapes_ctx.value_holder[1].Set(const_cast<char_t *>(engine_name.c_str()), nullptr);
+  get_ext_output_shapes_ctx.value_holder[2].Set(reinterpret_cast<void *>(output_num), nullptr);
   StorageShape storage_shape;
-  get_ext_output_shapes_ctx.value_holder[2].Set(&storage_shape, nullptr);
+  get_ext_output_shapes_ctx.value_holder[3].Set(&storage_shape, nullptr);
   ASSERT_EQ(registry.FindKernelFuncs("GetExtOutputShapes")->outputs_creator(nullptr, get_ext_output_shapes_ctx), ge::GRAPH_SUCCESS);
   ASSERT_EQ(registry.FindKernelFuncs("GetExtOutputShapes")->run_func(get_ext_output_shapes_ctx), ge::GRAPH_SUCCESS);
   alloc_handle_context.FreeValue(8);

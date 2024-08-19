@@ -184,6 +184,61 @@ ComputeGraphPtr BuildGraph_Identiyt_Split(){
   root_graph->AddSubgraph(subgraph_name, then_branch_graph);
   return root_graph;
 }
+
+/**
+ *         partitioncall
+ *        +--------------------------+
+ *        |                          |
+ *   var->| data1                    |
+ *        |       \                  |
+ *        |        assign->netoutput |->netoutput
+ *        |       /                  |
+ * const->| data2                    |
+ *        +--------------------------+
+*/
+ComputeGraphPtr BuildGraph_writable_subgraph_with_write_refdata() {
+  auto builder = ut::GraphBuilder("test");
+  auto refdata = builder.AddNode("refdata", REFDATA, 0, 1);
+  auto const1 = builder.AddNode("const1", CONSTANT, 0, 1);
+  auto partitioncall = builder.AddNode("partitioncall", PARTITIONEDCALL, 2, 1);
+  auto netoutput = builder.AddNode("netoutput", NETOUTPUT, 1, 1);
+
+  builder.AddDataEdge(refdata, 0, partitioncall, 0);
+  builder.AddDataEdge(const1, 0, partitioncall, 1);
+  builder.AddDataEdge(partitioncall, 0, netoutput, 0);
+
+  auto root_graph = builder.GetGraph();
+  string subgraph_name = "sub_branch";
+
+  auto sub_builder = ut::GraphBuilder("subgraph");
+  auto data0 = sub_builder.AddNode("data0", REFDATA, 1, 1);
+  auto data1 = sub_builder.AddNode("data1", DATA, 0, 1);
+  auto origin_identity = sub_builder.AddNode("origin_identity", IDENTITY, 1, 1);
+  auto cast = sub_builder.AddNode("cast", CAST, 1, 1);
+  auto ref_node = sub_builder.AddNode("assign", ASSIGN, 2, 1);
+  AttrUtils::SetBool(ref_node->GetOpDesc(), ATTR_NAME_REFERENCE, true);
+  ref_node->GetOpDesc()->UpdateInputName({{"ref", 0}, {"value", 1}});
+  ref_node->GetOpDesc()->UpdateOutputName({{"ref", 0}});
+  auto sub_netoutput = sub_builder.AddNode("sub_netoutput", NETOUTPUT, 1, 1);
+  AttrUtils::SetInt(data0->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, 0);
+  AttrUtils::SetInt(data1->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, 1);
+  AttrUtils::SetInt(sub_netoutput->GetOpDesc()->MutableInputDesc(0), ATTR_NAME_PARENT_NODE_INDEX, 0);
+
+  sub_builder.AddDataEdge(data0, 0, origin_identity, 0);
+  sub_builder.AddDataEdge(origin_identity, 0, ref_node, 0);
+  sub_builder.AddDataEdge(origin_identity, 0, cast, 0);
+  sub_builder.AddDataEdge(data1, 0, ref_node, 1);
+  sub_builder.AddControlEdge(cast, sub_netoutput);
+  sub_builder.AddDataEdge(ref_node, 0, sub_netoutput, 0);
+  ComputeGraphPtr sub_branch = sub_builder.GetGraph();
+
+  sub_branch->SetParentNode(partitioncall);
+  sub_branch->SetParentGraph(root_graph);
+  partitioncall->GetOpDesc()->AddSubgraphName(subgraph_name);
+  partitioncall->GetOpDesc()->SetSubgraphInstanceName(0,subgraph_name);
+  root_graph->AddSubgraph(subgraph_name, sub_branch);
+  return root_graph;
+}
 /*
  * mul == allreduce
  * need insert identity
@@ -326,6 +381,7 @@ TEST(UtestGraphPassesHcclMemcpyPass, testReadonlyScopeWriteConflict) {
   auto allreduce = graph->FindNode("allreduce");
   EXPECT_EQ(allreduce->GetInDataNodes().at(0)->GetType(), IDENTITY);
 }
+
 TEST(UtestGraphPassesHcclMemcpyPass, testIdentiytSplit) {
   ComputeGraphPtr graph = BuildGraph_Identiyt_Split();
   GraphOptimize graph_optimizer;
@@ -429,5 +485,23 @@ TEST(UtestGraphPassesHcclMemcpyPass, refdata_in_while_subgraph_compile) {
   GraphOptimize graph_optimizer;
   EXPECT_EQ(graph_optimizer.HandleMemoryRWConflict(compute_graph), SUCCESS);
   EXPECT_EQ(compute_graph->GetDirectNodesSize(), origin_graph_nodes_size);
+}
+
+/*
+ refdata connect to while, no need insert identity
+ */
+TEST(UtestGraphPassesHcclMemcpyPass, refdata_in_subgraph_split_identity) {
+  auto compute_graph = BuildGraph_writable_subgraph_with_write_refdata();
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 10);
+  GraphOptimize graph_optimizer;
+  EXPECT_EQ(graph_optimizer.HandleMemoryRWConflict(compute_graph), SUCCESS);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 9);
+  NodePtr assign_node = nullptr;
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    if (node->GetType() == ASSIGN) {
+      assign_node = node;
+    }
+  }
+  EXPECT_EQ(assign_node->GetInDataNodes().at(0)->GetType(), REFDATA);
 }
 }  // namespace ge

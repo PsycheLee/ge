@@ -64,6 +64,7 @@ TEST_F(BuildTensorUT, SplitTensor_Following) {
   memset(tensor->GetAddr(), 1, 10 * 20 * sizeof(float));
   auto context_holder = KernelRunContextFaker()
                             .KernelIONum(2, static_cast<size_t>(kernel::SplitTensorOutputs::kNum))
+                            .NodeIoNum(1, 1)
                             .Inputs({tensor, &logic_stream_id})
                             .Build();
   auto run_context = context_holder.GetContext<KernelContext>();
@@ -73,14 +74,18 @@ TEST_F(BuildTensorUT, SplitTensor_Following) {
   ASSERT_EQ(funcs->run_func(run_context), ge::GRAPH_SUCCESS);
 
   auto shape = run_context->GetOutputPointer<StorageShape>(static_cast<size_t>(kernel::SplitTensorOutputs::kShape));
+  auto output_tensor = run_context->GetOutputPointer<Tensor>(static_cast<size_t>(kernel::SplitTensorOutputs::kShape));
   auto tensor_data =
       run_context->GetOutputPointer<GertTensorData>(static_cast<size_t>(kernel::SplitTensorOutputs::kTensorData));
   ASSERT_NE(shape, nullptr);
+  ASSERT_NE(output_tensor, nullptr);
   ASSERT_NE(tensor_data, nullptr);
 
   EXPECT_EQ(shape->GetOriginShape(), Shape({10, 20}));
   EXPECT_EQ(shape->GetStorageShape(), Shape({10, 20}));
-
+  EXPECT_EQ(output_tensor->GetOriginShape(), Shape({10, 20}));
+  EXPECT_EQ(output_tensor->GetStorageShape(), Shape({10, 20}));
+  EXPECT_EQ(output_tensor->GetAddr(), nullptr);
   EXPECT_EQ(tensor_data->GetAddr(), tensor->GetAddr());
 
   context_holder.FreeAll();
@@ -90,6 +95,7 @@ TEST_F(BuildTensorUT, SplitTensor_Host) {
   auto tensor_holder = TensorFaker().Shape({10, 20}).Format(ge::FORMAT_ND).Placement(kOnHost).Build();
   auto context_holder = KernelRunContextFaker()
                             .KernelIONum(2, static_cast<size_t>(kernel::SplitTensorOutputs::kNum))
+                            .NodeIoNum(1, 1)
                             .Inputs({tensor_holder.GetTensor(), &logic_stream_id})
                             .Build();
 
@@ -257,7 +263,7 @@ TEST_F(BuildTensorUT, BuildShapeTensorDataInvalidDataTypeFailed) {
 
 TEST_F(BuildTensorUT, BuildShapeTensorDataDtypeAttrLostFailed) {
   StorageShape shape = {{10, 20, 30}, {10, 20, 30}};
-  auto context_holder = KernelRunContextFaker().KernelIONum(1U, 1U).Inputs({&shape}).Build();
+  auto context_holder = KernelRunContextFaker().KernelIONum(1U, 1U).NodeIoNum(1, 1).Inputs({&shape}).Build();
   auto context = context_holder.GetContext<KernelContext>();
 
   auto funcs = registry.FindKernelFuncs(kernel::kBuildShapeTensorData);
@@ -268,7 +274,7 @@ TEST_F(BuildTensorUT, BuildShapeTensorDataDtypeAttrLostFailed) {
 TEST_F(BuildTensorUT, SplitTensorForOutputData_SplitOk_InputCorrect) {
   auto tensor_holder = TensorFaker().DataType(ge::DT_FLOAT).Shape({1, 2, 3, 4}).Build();
   auto context_holder =
-      KernelRunContextFaker().KernelIONum(2U, 3U).Inputs({tensor_holder.GetTensor(), &gert_allocator}).Build();
+      KernelRunContextFaker().KernelIONum(2U, 3U).NodeIoNum(1, 1).Inputs({tensor_holder.GetTensor(), &gert_allocator}).Build();
   auto context = context_holder.GetContext<KernelContext>();
 
   auto funcs = registry.FindKernelFuncs(kernel::kSplitTensorForOutputData);
@@ -287,7 +293,7 @@ TEST_F(BuildTensorUT, SplitTensorForOutputData_SplitOk_InputCorrect) {
   EXPECT_EQ(context->GetOutputPointer<GertTensorData>(1)->GetPlacement(), tensor_holder.GetTensor()->GetPlacement());
 }
 TEST_F(BuildTensorUT, SplitTensorForOutputData_CheckFailed_NullTensor) {
-  auto context_holder = KernelRunContextFaker().KernelIONum(2U, 3U).Inputs({nullptr, &gert_allocator}).Build();
+  auto context_holder = KernelRunContextFaker().KernelIONum(2U, 3U).NodeIoNum(1, 1).Inputs({nullptr, &gert_allocator}).Build();
   auto context = context_holder.GetContext<KernelContext>();
 
   auto funcs = registry.FindKernelFuncs(kernel::kSplitTensorForOutputData);
@@ -307,7 +313,7 @@ TEST_F(BuildTensorUT, SplitTensorForOutputData_CheckFailed_NullTensor) {
 }
 TEST_F(BuildTensorUT, SplitTensorForOutputData_CheckFailed_NullTensorData) {
   Tensor tensor;
-  auto context_holder = KernelRunContextFaker().KernelIONum(2U, 3U).Inputs({&tensor, &gert_allocator}).Build();
+  auto context_holder = KernelRunContextFaker().KernelIONum(2U, 3U).NodeIoNum(1, 1).Inputs({&tensor, &gert_allocator}).Build();
   auto context = context_holder.GetContext<KernelContext>();
 
   auto funcs = registry.FindKernelFuncs(kernel::kSplitTensorForOutputData);
@@ -330,7 +336,7 @@ TEST_F(BuildTensorUT, SplitTensorForOutputData_CheckFailed_WhenTensorDataNotEnou
   auto tensor_holder = TensorFaker().DataType(ge::DT_FLOAT).Shape({1, 2, 3, 4}).Build();
   tensor_holder.GetTensor()->MutableStorageShape().SetDim(0, 2);
   auto context_holder =
-      KernelRunContextFaker().KernelIONum(2U, 3U).Inputs({tensor_holder.GetTensor(), &gert_allocator}).Build();
+      KernelRunContextFaker().KernelIONum(2U, 3U).NodeIoNum(1, 1).Inputs({tensor_holder.GetTensor(), &gert_allocator}).Build();
   auto context = context_holder.GetContext<KernelContext>();
 
   auto funcs = registry.FindKernelFuncs(kernel::kSplitTensorForOutputData);

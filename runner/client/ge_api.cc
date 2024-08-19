@@ -104,6 +104,19 @@ void RunGraphAsyncCallback(ge::Status ret, uint64_t session_id, uint32_t graph_i
     callback(ret, outputs);
   }
 }
+extern "C" {
+ge::Status GeSessionLoadGraph(ge::Session &session, uint32_t graph_id,
+                              const std::map<ge::AscendString, ge::AscendString> &options,
+                              void *stream) {
+  return session.LoadGraph(graph_id, options, stream);
+}
+
+ge::Status GeSessionExecuteGraphWithStreamAsync(ge::Session &session, uint32_t graph_id, void *stream,
+                                                const std::vector<gert::Tensor> &inputs,
+                                                std::vector<gert::Tensor> &outputs) {
+  return session.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs);
+}
+}
 }  // namespace
 
 static std::atomic_bool g_ge_initialized{false};
@@ -958,6 +971,28 @@ Status Session::LoadGraph(const uint32_t graph_id, const std::map<std::string, s
                          sessionId_, graph_id);
 
   GELOGD("LoadGraph from file finished in Session.");
+  return ret;
+}
+
+Status Session::LoadGraph(const uint32_t graph_id, const std::map<AscendString, AscendString> &options,
+                          void *stream) const {
+  GELOGD("Loading graph to session, graph_id: %u, session_id: %u, , stream:%p .",
+         graph_id, sessionId_, stream);
+  if (!g_ge_initialized) {
+    GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
+    return FAILED;
+  }
+
+  const SessionPtr inner_session = g_session_manager->GetSession(sessionId_);
+  GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Load graph failed, session_id:%lu.", sessionId_);
+
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(sessionId_, static_cast<uint64_t>(graph_id));
+  const Status ret = inner_session->LoadGraph(graph_id, options, stream);
+  GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Load graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret,
+                         sessionId_, graph_id);
+
   return ret;
 }
 

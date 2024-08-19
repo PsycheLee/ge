@@ -459,19 +459,30 @@ TEST_F(TilingUT, TilingMemCheck_succ) {
   ASSERT_EQ(tiling_append_data->outputs_creator(nullptr, context), ge::GRAPH_SUCCESS);
   EXPECT_EQ(tiling_append_data->run_func(context), ge::GRAPH_SUCCESS);
   auto tiling_data = reinterpret_cast<TilingData *>(param.get());
-  int64_t total_size = 2 * sizeof(int64_t) + 2 * sizeof(int64_t) + sizeof(int64_t) + ori_param_size;
+  int64_t total_size = 2 * sizeof(int64_t) + 2 * sizeof(int64_t) + 10 * sizeof(int64_t) + sizeof(int64_t) + ori_param_size;
   EXPECT_EQ(tiling_data->GetDataSize(), total_size);
   auto inner_data = (uint8_t *)tiling_data->GetData() + ori_param_size;
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data)), 8224);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + sizeof(int64_t)), 8224);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 2 * sizeof(int64_t)), 1);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 3 * sizeof(int64_t)), 2);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 4 * sizeof(int64_t)), 4 * sizeof(int64_t) + ori_param_size);
+  // input dfx 3 -> 1 16 256
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 4 * sizeof(int64_t)), 3);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 5 * sizeof(int64_t)), 1);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 6 * sizeof(int64_t)), 16);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 7 * sizeof(int64_t)), 256);
+  // output dfx 5 -> 1 16 1 16 16
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 8 * sizeof(int64_t)), 5);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 9 * sizeof(int64_t)), 1);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 10 * sizeof(int64_t)), 16);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 11 * sizeof(int64_t)), 1);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 12 * sizeof(int64_t)), 16);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 13 * sizeof(int64_t)), 16);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 14 * sizeof(int64_t)), 14 * sizeof(int64_t) + ori_param_size);
 }
 
 TEST_F(TilingUT, TilingMemCheck2_succ) {
   // tiling data
-  dlog_setlevel(0, 0, 0);
   auto param = gert::TilingData::CreateCap(2048);
   gert::StorageShape in_shape = {{1, 16, 256}, {1, 16, 256}};
   gert::StorageShape out_shape = {{1, 16, 256}, {1, 16, 1, 16, 16}};
@@ -512,7 +523,7 @@ TEST_F(TilingUT, TilingMemCheck2_succ) {
   ASSERT_EQ(tiling_append_data->outputs_creator(nullptr, context), ge::GRAPH_SUCCESS);
   EXPECT_EQ(tiling_append_data->run_func(context), ge::GRAPH_SUCCESS);
   auto tiling_data = reinterpret_cast<TilingData *>(param.get());
-  int64_t total_size = 4 * sizeof(int64_t) + 2 * sizeof(int64_t) + sizeof(int64_t) + ori_param_size;
+  int64_t total_size = 4 * sizeof(int64_t) + 2 * sizeof(int64_t) + 10 * sizeof(int64_t) + sizeof(int64_t) + ori_param_size;
   EXPECT_EQ(tiling_data->GetDataSize(), total_size);
   auto inner_data = (uint8_t *)tiling_data->GetData() + ori_param_size;
   // 1*16*256*2(DT_FLOAT16) + 32
@@ -526,9 +537,20 @@ TEST_F(TilingUT, TilingMemCheck2_succ) {
   // tiling_ws_vc[0] = 1  tiling_ws_vc[1] = 2
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 4 * sizeof(int64_t)), 1);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 5 * sizeof(int64_t)), 2);
-  // input*2 output*2 workspace*2 ori_param_size
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 6 * sizeof(int64_t)), 6 * sizeof(int64_t) + ori_param_size);
-  dlog_setlevel(3, 3, 3);
+  // input dfx 3 -> 1 16 256
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 6 * sizeof(int64_t)), 3);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 7 * sizeof(int64_t)), 1);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 8 * sizeof(int64_t)), 16);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 9 * sizeof(int64_t)), 256);
+  // output dfx 5 -> 1 16 1 16 16
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 10 * sizeof(int64_t)), 5);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 11 * sizeof(int64_t)), 1);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 12 * sizeof(int64_t)), 16);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 13 * sizeof(int64_t)), 1);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 14 * sizeof(int64_t)), 16);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 15 * sizeof(int64_t)), 16);
+  // input*2 output*2 workspace*2 input_dfx*4 output_dfx*6 ori_param_size
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 16 * sizeof(int64_t)), 16 * sizeof(int64_t) + ori_param_size);
 }
 
 TEST_F(TilingUT, TilingMemCheck_succ_aligned) {
@@ -569,13 +591,26 @@ TEST_F(TilingUT, TilingMemCheck_succ_aligned) {
   ASSERT_EQ(tiling_append_data->outputs_creator(nullptr, context), ge::GRAPH_SUCCESS);
   EXPECT_EQ(tiling_append_data->run_func(context), ge::GRAPH_SUCCESS);
   auto tiling_data = reinterpret_cast<TilingData *>(param.get());
-  int64_t total_size = 2 * sizeof(int64_t) + 2 * sizeof(int64_t) + sizeof(int64_t) + 8;
+  int64_t total_size = 2 * sizeof(int64_t) + 2 * sizeof(int64_t) + 10 * sizeof(int64_t) + sizeof(int64_t) + 8;
   EXPECT_EQ(tiling_data->GetDataSize(), total_size);
   auto inner_data = reinterpret_cast<int8_t *>(tiling_data->GetData()) + 8;
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data)), 8224);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + sizeof(int64_t)), 8224);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 2 * sizeof(int64_t)), 1);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 3 * sizeof(int64_t)), 2);
-  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 4 * sizeof(int64_t)), 4 * sizeof(int64_t) + 8);
+  // input dfx 3 -> 1 16 256
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 4 * sizeof(int64_t)), 3);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 5 * sizeof(int64_t)), 1);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 6 * sizeof(int64_t)), 16);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 7 * sizeof(int64_t)), 256);
+  // output dfx 5 -> 1 16 1 16 16
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 8 * sizeof(int64_t)), 5);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 9 * sizeof(int64_t)), 1);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 10 * sizeof(int64_t)), 16);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 11 * sizeof(int64_t)), 1);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 12 * sizeof(int64_t)), 16);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 13 * sizeof(int64_t)), 16);
+
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 14 * sizeof(int64_t)), 14 * sizeof(int64_t) + 8);
 }
 }  // namespace gert

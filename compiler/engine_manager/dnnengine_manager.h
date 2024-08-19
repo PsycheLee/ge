@@ -69,7 +69,6 @@ class DNNEngineManager {
   std::string GetCompositeEngineName(const std::string &atomic_engine_name);
   std::string GetCompositeEngineKernelLibName(const std::string &composite_engine_name) const;
   const std::map<std::string, SchedulerConf> &GetSchedulers() const;
-  const std::map<std::string, uint64_t> &GetCheckSupportCost() const;
   void LogCheckSupportCost() const;
   void InitPerformanceStatistic();
   bool IsNoTask(const NodePtr &node);

@@ -429,6 +429,7 @@ rtError_t RuntimeStub::rtStreamDestroyForce(rtStream_t stream) {
   g_free_stream_num++;
   return RT_ERROR_NONE;
 }
+
 rtError_t RuntimeStub::rtGetAvailStreamNum(uint32_t streamType, uint32_t *const streamCount) {
   const char *const kEnvRecordPath = "MOCK_AVAIL_STREAM_NUM";
   char record_path[8] = {};
@@ -445,6 +446,15 @@ rtError_t RuntimeStub::rtGetAvailStreamNum(uint32_t streamType, uint32_t *const 
   }
   *streamCount = g_free_stream_num;
   return RT_ERROR_NONE;
+}
+
+rtError_t RuntimeStub::rtCtxGetCurrentDefaultStream(rtStream_t *stream) {
+  if (__FUNCTION__ == g_runtime_stub_mock) {
+    return -1;
+  }
+  uintptr_t x = 1;
+  *stream = (rtStream_t *)x;
+  return  RT_ERROR_NONE;
 }
 } // namespace ge
 
@@ -959,6 +969,10 @@ rtError_t rtModelCreate(rtModel_t *model, uint32_t flag) {
   }
 
   return ge::RuntimeStub::GetInstance()->rtModelCreate(model, flag);
+}
+
+rtError_t rtSetModelName(rtModel_t model, const char_t *mdlName) {
+    return RT_ERROR_NONE;
 }
 
 rtError_t rtModelDestroy(rtModel_t model) {
@@ -1774,6 +1788,10 @@ rtError_t rtMapMem(void* devPtr, size_t size, size_t offset, rtDrvMemHandle_t* h
 
 rtError_t rtUnmapMem(void* devPtr) {
   return ge::RuntimeStub::GetInstance()->rtUnmapMem(devPtr);
+}
+
+rtError_t rtCtxGetCurrentDefaultStream(rtStream_t* stm) {
+  return ge::RuntimeStub::GetInstance()->rtCtxGetCurrentDefaultStream(stm);
 }
 #ifdef __cplusplus
 }

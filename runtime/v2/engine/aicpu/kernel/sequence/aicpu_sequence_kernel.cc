@@ -356,9 +356,14 @@ ge::graphStatus BuildSingleInferShapeOutputs(const ge::FastNode *node, KernelCon
   (void)node;
   auto output0 = context->GetOutput(0);
   GE_ASSERT_NOTNULL(output0);
-  auto storage_shape = new (std::nothrow) StorageShape();
-  GE_ASSERT_NOTNULL(storage_shape);
-  output0->SetWithDefaultDeleter(storage_shape);
+  auto extend_context = reinterpret_cast<ExtendedKernelContext *>(context);
+  GE_ASSERT_NOTNULL(extend_context);
+  auto output_desc = extend_context->GetOutputDesc(0UL);
+  GE_ASSERT_NOTNULL(output_desc);
+  auto shape_tensor = new (std::nothrow) Tensor(StorageShape(),
+      output_desc->GetFormat(), output_desc->GetDataType());
+  GE_ASSERT_NOTNULL(shape_tensor);
+  output0->SetWithDefaultDeleter(shape_tensor);
   return ge::GRAPH_SUCCESS;
 }
 

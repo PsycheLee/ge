@@ -11,7 +11,6 @@
 #define GE_GRAPH_LOAD_MODEL_MANAGER_TASK_INFO_NOP_TASK_INFO_H
 
 #include "graph/load/model_manager/task_info/task_info.h"
-#include "runtime/rt.h"
 
 namespace ge {
 class NopTaskInfo : public TaskInfo {

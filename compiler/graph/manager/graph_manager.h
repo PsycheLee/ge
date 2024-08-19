@@ -125,6 +125,9 @@ class GraphManager : public ProcessNodeEngineImpl {
   /// @return Status result of function
   Status BuildGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs, FlowModelPtr &flow_model,
                     uint64_t session_id = 0, bool async = false);
+  
+  Status LoadGraph(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node,
+                   const rtStream_t stream = nullptr);
 
   Status BuildGraphForUnregisteredOp(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
                                      FlowModelPtr &flow_model, uint64_t session_id);
@@ -175,7 +178,7 @@ class GraphManager : public ProcessNodeEngineImpl {
 
   Status GenerateInfershapeGraph(GraphId &graph_id);
 
-  Status CheckGraphBeforeExecute(const GraphId &graph_id, GraphNodePtr &graph_node);
+  Status CheckGraphVaildBeforeExecute(const GraphId &graph_id, GraphNodePtr &graph_node);
 
   const std::map<std::string, std::string> *GetGraphOptions(uint32_t graph_id);
 
@@ -377,9 +380,6 @@ class GraphManager : public ProcessNodeEngineImpl {
 
   bool CheckModelLoad(const FlowModelPtr &flow_model, bool load_flag) const;
 
-  Status LoadGraph(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node,
-                   const rtStream_t stream = nullptr);
-
   bool IsGraphNeedBuild(const GraphNodePtr &graph_node) const;
 
   void PushRunArgs(const std::shared_ptr<RunArgs> &args) const;
@@ -457,6 +457,7 @@ class GraphManager : public ProcessNodeEngineImpl {
                                      const size_t size, bool &fixed_mem_not_exist);
 
   static Status ComputeHashForConstNodes(const ComputeGraphPtr &compute_graph);
+  void SaveCompiledMemSize(const GraphNodePtr &graph_node, const CompiledGraphSummaryPtr &summary);
 
   std::atomic_bool thread_run_flag_{false};
   BlockingQueue<std::shared_ptr<RunArgs>> prerun_args_q_{};
@@ -496,25 +497,6 @@ class GraphManager : public ProcessNodeEngineImpl {
   FlowModelBuilder flow_model_builder_;
   uint8_t logLevel_ = DLOG_DEBUG;
 };
-
-Status MallocConstMemory(const GraphId &graph_id, const GraphNodePtr &graph_node,
-                         const AllocatorPtr external_allocator, CompiledGraphSummaryPtr summary);
-
-Status MallocFeatureMemory(const GraphId &graph_id, const GraphNodePtr &graph_node,
-                           const AllocatorPtr external_allocator, CompiledGraphSummaryPtr summary,
-                           Executor *executor);
-
-Status CalcTensorSizeByShape(const GeShape &shape, DataType data_type, size_t &ret_tensor_size);
-
-Status SetNetOutputTensorInfo(const GraphId &graph_id, const GraphNodePtr &graph_node);
-
-Status MallocOutputsMemory(const GraphId &graph_id, const GraphNodePtr &graph_node,
-                           const AllocatorPtr external_allocator, std::vector<GeTensor> &outputs);
-
-Status MallocOutputsMemory(const GraphId &graph_id, const GraphNodePtr &graph_node,
-                           const AllocatorPtr external_allocator, std::vector<gert::Tensor> &outputs);
-Status CreateGertTensor(const GeTensorDescPtr ge_tensor_desc, gert::Tensor &gert_tensor);
-void FreeFeatureMemory(const ge::GraphNodePtr &graph_node);
 }  // namespace ge
 
 #endif  // GE_GRAPH_MANAGER_GRAPH_MANAGER_H_

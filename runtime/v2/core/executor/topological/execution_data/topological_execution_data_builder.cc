@@ -16,27 +16,23 @@ namespace gert {
 namespace {
 // For node whose kernel require unusual runtime extra info
 // e.g. SwitchNotify kernel request 'Watcher' at runtime
-ge::graphStatus AssembleNodeRequestedExtraInfos(GraphNode &graph_nodes) {
-  for (const auto &graph_node_to_exe_node : graph_nodes.graph_nodes_to_executor_node) {
-    auto &org_node = graph_node_to_exe_node.first;
-    auto &exe_node = graph_node_to_exe_node.second;
-    bool request_watcher = false;
-    const auto op_desc = org_node->GetOpDescBarePtr();
-    GE_ASSERT_NOTNULL(op_desc);
-    if (ge::AttrUtils::GetBool(op_desc, ge::kRequestWatcher, request_watcher) && request_watcher) {
-      GELOGD("Assemble attr '%s' to node %s type %s", ge::kWatcherAddress, org_node->GetNamePtr(),
-             org_node->GetTypePtr());
-      int64_t address_buffer = 0;
-      auto &watcher = graph_nodes.node_watchers[exe_node->node_id];
-      if (memcpy_s(&address_buffer, sizeof(address_buffer), &watcher, sizeof(Watcher *)) != EOK) {
-        GELOGE(ge::FAILED, "Failed copy watcher address to dst buffer");
-        return ge::GRAPH_FAILED;
-      }
-      if (!ge::AttrUtils::SetInt(op_desc, ge::kWatcherAddress, address_buffer)) {
-        GELOGE(ge::FAILED, "Failed set watcher for request-watcher node %s", org_node->GetName().c_str());
-        return ge::GRAPH_FAILED;
-      }
-    }
+ge::graphStatus AssembleNodeRequestedExtraInfos(const std::pair<ge::FastNode *, Node *> &node_to_exe_node,
+                                                GraphNode &graph_nodes) {
+  auto &org_node = node_to_exe_node.first;
+  auto &exe_node = node_to_exe_node.second;
+  bool request_watcher = false;
+  const auto op_desc = org_node->GetOpDescBarePtr();
+  GE_ASSERT_NOTNULL(op_desc);
+  if (ge::AttrUtils::GetBool(op_desc, ge::kRequestWatcher, request_watcher) && request_watcher) {
+    GELOGD("Assemble attr '%s' to node %s type %s", ge::kWatcherAddress, org_node->GetNamePtr(),
+           org_node->GetTypePtr());
+    int64_t address_buffer = 0;
+    auto &watcher = graph_nodes.node_watchers[exe_node->node_id];
+    auto ret = memcpy_s(&address_buffer, sizeof(address_buffer), &watcher, sizeof(Watcher *));
+    GE_ASSERT_EOK(ret, "Failed copy watcher address to dst buffer, ret:%d", ret);
+
+    GE_ASSERT_TRUE(ge::AttrUtils::SetInt(op_desc, ge::kWatcherAddress, address_buffer),
+                   "Failed set watcher for request-watcher node %s", org_node->GetName().c_str());
   }
   return ge::GRAPH_SUCCESS;
 }
@@ -77,13 +73,20 @@ ge::graphStatus TopologicalExecutionDataBuilder::Build(TopologicalExecutionData 
   GE_ASSERT_SUCCESS(base_ed_builder_.ReOrderByPriority(false).Build(&(execution_data->base_ed), resource_guard,
                                                                     graph_nodes));
 
-  for (auto &graph_node_and_exe_node : base_ed_builder_.GetOrderedGraphToExeNodes()) {
-    graph_nodes.ReadInIndegree(graph_node_and_exe_node.first);
-    graph_nodes.ReadInStartNode(graph_node_and_exe_node.first, graph_node_and_exe_node.second);
+  auto &graph_to_exe_nodes = base_ed_builder_.GetOrderedGraphToExeNodes();
+  auto exe_nodes_size = graph_to_exe_nodes.size();
+  graph_nodes.node_indegrees.resize(exe_nodes_size);
+  graph_nodes.node_watchers.resize(exe_nodes_size);
+  const auto topo_resource_guard = reinterpret_cast<TopologicalResourceGuard *>(resource_guard);
+  for (auto &graph_node_to_exe_node : graph_to_exe_nodes) {
+    graph_nodes.ReadInIndegree(graph_node_to_exe_node);
+    graph_nodes.ReadInStartNode(graph_node_to_exe_node);
+    Watcher *watcher = nullptr;
+    GE_ASSERT_SUCCESS(graph_nodes.ReadInWatcher(graph_node_to_exe_node, watcher));
+    topo_resource_guard->PushWatcher(watcher);
+    GE_ASSERT_SUCCESS(AssembleNodeRequestedExtraInfos(graph_node_to_exe_node, graph_nodes));
   }
 
-  GE_ASSERT_SUCCESS(CreateWatchers(graph_nodes, resource_guard));
-  GE_ASSERT_SUCCESS(AssembleNodeRequestedExtraInfos(graph_nodes));
   GE_ASSERT_SUCCESS(CreateExecutionData(graph_nodes, execution_data, resource_guard));
 
   if (priority_execution_) {
@@ -92,51 +95,6 @@ ge::graphStatus TopologicalExecutionDataBuilder::Build(TopologicalExecutionData 
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus TopologicalExecutionDataBuilder::CreateWatchers(GraphNode &graph_nodes, ResourceGuard *resource_guard) {
-  const auto &all_nodes = GetExecutorBuilder().GetExeGraph()->GetAllNodes();
-  graph_nodes.node_watchers.resize(all_nodes.size());
-  const auto collect_nodes = [&graph_nodes](const ge::FastEdge *const edge,
-                                            std::vector<NodeIdentity> &watch_nodes) -> ge::graphStatus {
-    if (edge == nullptr) {
-      return ge::GRAPH_SUCCESS;
-    }
-    const auto out_node = edge->dst;
-    if (IsOutputType(out_node->GetTypePtr()) || IsInnerOutput(out_node->GetTypePtr())) {
-      return ge::GRAPH_SUCCESS;
-    }
-    const auto iter = graph_nodes.graph_nodes_to_executor_node.find(out_node);
-    GE_ASSERT_TRUE(iter != graph_nodes.graph_nodes_to_executor_node.end(),
-                   "Can not find the executor node from graph node %s(%s) when create watcher",
-                   out_node->GetName().c_str(), out_node->GetType().c_str());
-    watch_nodes.push_back(iter->second->node_id);
-    return ge::GRAPH_SUCCESS;
-  };
-  for (const auto node : all_nodes) {
-    const auto op_type = node->GetTypePtr();
-    if (IsFeedType(op_type) || IsInnerDataType(op_type) || IsTypeOutputData(op_type)) {
-      continue;
-    }
-    std::vector<NodeIdentity> watch_nodes;
-    for (const auto &out_data_edges : node->GetAllOutDataEdgesRef()) {
-      for (const auto out_data_edge : out_data_edges) {
-        GE_ASSERT_GRAPH_SUCCESS(collect_nodes(out_data_edge, watch_nodes));
-      }
-    }
-    for (const auto out_ctl_edge : node->GetAllOutControlEdgesRef()) {
-      GE_ASSERT_GRAPH_SUCCESS(collect_nodes(out_ctl_edge, watch_nodes));
-    }
-
-    const auto iter = graph_nodes.graph_nodes_to_executor_node.find(node);
-    if (iter != graph_nodes.graph_nodes_to_executor_node.end()) {
-      auto watcher = CreateWatch(watch_nodes.size(), watch_nodes.data());
-      GE_ASSERT_NOTNULL(watcher);
-      const auto topo_resource_guard = reinterpret_cast<TopologicalResourceGuard *>(resource_guard);
-      topo_resource_guard->PushWatcher(watcher);
-      graph_nodes.node_watchers[iter->second->node_id] = watcher;
-    }
-  }
-  return ge::GRAPH_SUCCESS;
-}
 ge::graphStatus TopologicalExecutionDataBuilder::CreateExecutionData(GraphNode &graph_node,
                                                                      TopologicalExecutionData *execution_data,
                                                                      ResourceGuard *resource_guard) const {
