@@ -92,6 +92,10 @@ extern bool teGeneralize(const te::TbeOpInfo &op_info, const te::TE_GENERALIZE_T
                          const ge::NodePtr &node);
 extern bool checkIsRegistered(const te::TbeOpInfo &op_info, bool &val);
 
+bool IsOppKernelInstalledStub(bool isOm, int64_t implType) {
+  return true;
+}
+
 using FormatDtypeQuerierPtr = std::shared_ptr<FormatDtypeQuerier>;
 using OpSetterPtr = std::shared_ptr<OpSetter>;
 namespace {
@@ -4657,4 +4661,36 @@ TEST_F(FEOpsKernelInfoStoreTest, get_all_supp_format)
       OpsKernelManager::Instance(AI_CORE_NAME).GetOpKernelInfoByOpType("tbe-custom", "MaxPool_fallback");
   bres = op_setter_ptr->SetAclnnAttr(test_node, 1, op_kernel_info_ptr_1, fe::PrecisionMode::ENUM_ALLOW_FP32_TO_FP16);
   EXPECT_EQ(bres, false);
+
+  (void)ge::AttrUtils::SetInt(test_node->GetOpDesc(), FE_IMPLY_TYPE, 6);
+  TbeOpStoreAdapterPtr tbe_adapter_ptr = std::dynamic_pointer_cast<TbeOpStoreAdapter>(OpStoreAdapterManager::Instance(AI_CORE_NAME).GetOpStoreAdapter(EN_IMPL_HW_TBE));
+  tbe_adapter_ptr->Initialize(std::map<std::string, std::string>());
+
+  tbe_adapter_ptr->IsOppKernelInstalled = nullptr;
+  tbe_adapter_ptr->JudgeBuiltInOppKernelInstalled();
+  tbe_adapter_ptr->IsOppKernelInstalled = IsOppKernelInstalledStub;
+  tbe_adapter_ptr->JudgeBuiltInOppKernelInstalled();
+
+  bres = op_setter_ptr->SetAclnnAttr(test_node, 1, op_kernel_info_ptr_1, fe::PrecisionMode::ENUM_ALLOW_FP32_TO_FP16);
+  EXPECT_EQ(bres, false);
+
+  setenv("ENABLE_RUNTIME_V2", "1", 0);
+  bres = op_setter_ptr->SetAclnnAttr(test_node, 1, op_kernel_info_ptr_1, fe::PrecisionMode::ENUM_ALLOW_FP32_TO_FP16);
+  EXPECT_EQ(bres, false);
+  unsetenv("ENABLE_RUNTIME_V2");
+
+  vector<int64_t> dynTensorShape = {-1};
+  GeTensorDesc tensor2(GeShape(dynTensorShape), FORMAT_ND, ge::DT_FLOAT);
+  shared_ptr<ge::OpDesc> op_desc_ptr_1 = make_shared<ge::OpDesc>("maxpool_1", "MaxPool_fallback");
+  OpKernelInfoPtr op_kernel_info_ptr_2 =
+    OpsKernelManager::Instance(AI_CORE_NAME).GetOpKernelInfoByOpType("tbe-custom", "MaxPool_fallback");
+  op_desc_ptr_1->AddInputDesc("x", tensor2);
+  op_desc_ptr_1->AddOutputDesc("y", tensor2);
+  ge::ComputeGraphPtr graph_1 = std::make_shared<ge::ComputeGraph>("test_1");
+  ge::NodePtr test_node_1 = graph_1->AddNode(op_desc_ptr_1);
+  bool tmp_val = Configuration::Instance(AI_CORE_NAME).enable_aclnn_;
+  Configuration::Instance(AI_CORE_NAME).enable_aclnn_ = true;
+  bres = op_setter_ptr->SetAclnnAttr(test_node_1, 0, op_kernel_info_ptr_2, fe::PrecisionMode::ENUM_ALLOW_FP32_TO_FP16);
+  EXPECT_EQ(bres, true);
+  Configuration::Instance(AI_CORE_NAME).enable_aclnn_ = tmp_val;
 }

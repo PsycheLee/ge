@@ -1521,7 +1521,6 @@ void TbeInfoAssembler::SetSingleOpScene(const ge::Node *node, te::TbeOpInfo &op_
   bool is_origin_single_op_scene = false;
   ge::AttrUtils::GetBool(root_graph, ge::ATTR_SINGLE_OP_SCENE, is_origin_single_op_scene);
   FE_LOGD("Node[%s] graph single op flag is %d", node->GetName().c_str(), is_origin_single_op_scene);
-  ge::AttrUtils::SetBool(node->GetOpDesc(), kSingleOpSceneNode, is_origin_single_op_scene);
   op_info.SetOriSingleOpSceneFlag(is_origin_single_op_scene);
 }
 

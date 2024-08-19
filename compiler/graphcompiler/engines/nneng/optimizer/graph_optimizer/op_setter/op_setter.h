@@ -54,6 +54,7 @@ class OpSetter {
   void SetAttrForAclnnLowering(const ge::NodePtr &node_ptr, const fe::PrecisionMode &precision_mode) const;
   bool SetAclnnAttr(const ge::NodePtr &node_ptr, const uint32_t &matched_index,
                     const OpKernelInfoPtr &op_kernel_info_ptr, const fe::PrecisionMode &precision_mode) const;
+  bool IsDefaultEnableAclnn(const ge::NodePtr &node_ptr) const;
   std::string engine_name_;
   FormatDtypeQuerierPtr format_dtype_querier_ptr_;
   static const std::map<string, string> attr_map_;

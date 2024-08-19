@@ -176,7 +176,6 @@ const std::string kCfgAiCoreCnt = "ai_core_cnt";
 const std::string kCfgVectorCoreCnt = "vector_core_cnt";
 const std::string kCfgVirTypeList = "vir_type_list";
 const std::string kAttrOptionalInputMode = "optionalInputMode";
-const std::string kSingleOpSceneNode = "_is_single_op_scene_node";
 constexpr const char* kInputParaTypeList = "_input_para_type_list";
 constexpr const char* kOutputParaTypeList = "_output_para_type_list";
 const std::string kModelBinFileSuffix = ".om";

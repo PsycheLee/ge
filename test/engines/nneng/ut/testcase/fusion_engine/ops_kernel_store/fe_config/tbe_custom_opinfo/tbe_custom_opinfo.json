@@ -4363,10 +4363,16 @@
     "MaxPool_fallback":{
         "input0":{
             "name":"x",
+            "dtype":"float16",
+            "format":"ND",
+            "unknownshape_format":"ND",
             "paramType":"required"
         },
         "output0":{
             "name":"y",
+            "dtype":"float16",
+            "format":"ND",
+            "unknownshape_format":"ND",
             "paramType":"required"
         },
         "aclnnSupport":{
