@@ -61,7 +61,7 @@ bool FeGraphUtils::IsNotSubGraphDataAndNetOutput(const ge::OpDescPtr &op_desc_pt
 }
 
 bool FeGraphUtils::IsSubGraphData(const ge::OpDescPtr &op_desc_ptr) {
-  if (op_desc_ptr == nullptr || !ge::OpTypeUtils::IsDataNode(op_desc_ptr->GetType())) {
+  if (op_desc_ptr == nullptr || op_desc_ptr->GetType() != DATA) {
     return false;
   }
   return op_desc_ptr->HasAttr(ge::ATTR_NAME_PARENT_NODE_INDEX);

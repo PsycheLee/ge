@@ -40,7 +40,6 @@
 #include "graph_optimizer/dynamic_shape_optimizer/fuzzy_compiler/input_node_generalize.h"
 #include "graph_optimizer/ub_fusion/fusion_graph_merge/fusion_graph_merge.h"
 #include "common/op_tiling/op_tiling_rt2.h"
-#include "graph/utils/op_type_utils.h"
 
 using std::map;
 using std::string;
@@ -1828,7 +1827,7 @@ void FEOpsKernelInfoStore::BackupGraphParentNodeAndIndex(const ge::ComputeGraphP
   node_map.parent_node_ptr = graph->GetParentNode();
   graph->SetParentNode(nullptr);
   for (auto &node : graph->GetDirectNode()) {
-    if (ge::OpTypeUtils::IsDataNode(node->GetType())) {
+    if (node->GetType() == DATA) {
       int64_t node_index = -1;
       if (ge::AttrUtils::GetInt(node->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, node_index)) {
         node_map.data_attr_parent_index_map.emplace(std::make_pair(node, node_index));
@@ -1842,7 +1841,7 @@ void FEOpsKernelInfoStore::RollbackGraphParentNodeAndIndex(const ge::ComputeGrap
                                                            const FusionParenNodeAndIndex &node_map) const {
   graph->SetParentNode(node_map.parent_node_ptr);
   for (auto &node : graph->GetDirectNode()) {
-    if (ge::OpTypeUtils::IsDataNode(node->GetType())) {
+    if (node->GetType() == DATA) {
       const auto iter = node_map.data_attr_parent_index_map.find(node);
       if (iter != node_map.data_attr_parent_index_map.end()) {
         ge::AttrUtils::SetInt(node->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, iter->second);

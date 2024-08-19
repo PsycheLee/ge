@@ -40,7 +40,6 @@ const std::string V2_FP16 = "fp16";
 /* force lowerprecison  */
 const std::string FORCE_LOWERPRECISION = "force_lowerprecision";
 
-
 /* force float32  */
 const std::string FORCE_FP32 = "force_fp32";
 

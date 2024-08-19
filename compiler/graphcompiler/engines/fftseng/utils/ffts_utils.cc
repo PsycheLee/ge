@@ -22,7 +22,6 @@
 #include "graph/debug/ge_attr_define.h"
 #include "runtime/rt.h"
 #include "framework/common/types.h"
-#include "graph/utils/op_type_utils.h"
 
 
 namespace ffts {
@@ -132,7 +131,7 @@ bool IsSubGraphData(const ge::OpDescPtr &op_desc_ptr) {
   if (op_desc_ptr->GetType() == CONSTANTOP || op_desc_ptr->GetType() == CONSTANT) {
     return true;
   }
-  if (!ge::OpTypeUtils::IsDataNode(op_desc_ptr->GetType())) {
+  if (op_desc_ptr->GetType() != DATA) {
     return false;
   }
   return op_desc_ptr->HasAttr(ge::ATTR_NAME_PARENT_NODE_INDEX);
@@ -171,7 +170,7 @@ bool IsSubGraphDataWithControlEdge(const ge::NodePtr &node, uint32_t recurise_cn
     return true;
   }
 
-  if (!ge::OpTypeUtils::IsDataNode(op_desc_ptr->GetType())) {
+  if (op_desc_ptr->GetType() != DATA) {
     return false;
   }
   return op_desc_ptr->HasAttr(ge::ATTR_NAME_PARENT_NODE_INDEX);
