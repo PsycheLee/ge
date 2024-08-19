@@ -6297,6 +6297,7 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryForExecute_ExternalAllocator_Succ
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
   options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
   options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+  options.emplace("ge.exec.frozenInputIndexes", "1000");
   Session session(options);
 
   auto graph = BuildHcomGraphWithP2pAndHbmFixedMemory();

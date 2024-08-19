@@ -427,6 +427,7 @@ class GE_FUNC_VISIBILITY Session {
  private:
   uint64_t sessionId_{0};
 };
+}  // namespace ge
 extern "C" {
 ge::Status GeSessionLoadGraph(ge::Session &session, uint32_t graph_id,
                               const std::map<ge::AscendString, ge::AscendString> &options,
@@ -436,6 +437,5 @@ ge::Status GeSessionExecuteGraphWithStreamAsync(ge::Session &session, uint32_t g
                                                 const std::vector<gert::Tensor> &inputs,
                                                 std::vector<gert::Tensor> &outputs);
 } // extern "C"
-}  // namespace ge
 
 #endif  // INC_EXTERNAL_GE_GE_API_H_
