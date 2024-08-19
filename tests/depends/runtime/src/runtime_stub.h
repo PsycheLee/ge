@@ -276,6 +276,10 @@ class RuntimeStub {
   
   virtual rtError_t rtCtxGetCurrentDefaultStream(rtStream_t* stm);
 
+  virtual rtError_t rtDatadumpInfoLoad(const void *dump_info, uint32_t length) {
+    return RT_ERROR_NONE;
+  }
+
  private:
   static std::mutex mutex_;
   static std::shared_ptr<RuntimeStub> instance_;

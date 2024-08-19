@@ -18,6 +18,8 @@
 #include "ut/ge/test_tools_task_info.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "depends/runtime/src/runtime_stub.h"
+#include "st/stubs/utils/mock_runtime.h"
+#include "framework/ge_runtime_stub/include/common/dump_checker.h"
 
 using namespace std;
 namespace ge {
@@ -263,6 +265,24 @@ TEST_F(DumpTest, DataDump_ReloadForStaticGraph) {
   EXPECT_EQ(ModelManager::GetInstance().UnloadTaskForDavinciModel(dump_properties), SUCCESS);
   EXPECT_EQ(ModelManager::GetInstance().DeleteModel(davinci_model_id), SUCCESS);
   ge::DumpManager::GetInstance().RemoveDumpProperties(0);
+}
+
+TEST_F(DumpTest, Test_LoadDumpInfo_st_stub_success) {
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  auto runtime_stub = MockForDatadumpInfoLoad();
+  RuntimeParam rts_param;
+  DataDumper data_dumper(&rts_param);
+  data_dumper.SetModelName("dt");
+  data_dumper.SetModelId(1111);
+  std::shared_ptr<OpDesc> op_desc(new OpDesc());
+  op_desc->AddOutputDesc("test", GeTensorDesc());
+  data_dumper.SaveDumpTask({0, 0, 0, 0}, op_desc, 0);
+  string dump_mode = "output";
+  data_dumper.is_op_debug_ = true;
+  data_dumper.dump_properties_.SetDumpMode(dump_mode);
+  EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
+  EXPECT_EQ(DumpChecker::GetInstance()->GetOpMappingInfoTaskSize(), 3UL);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
 }  // namespace ge
 

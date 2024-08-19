@@ -1170,7 +1170,9 @@ rtError_t rtStreamSwitchEx(void *ptr, rtCondition_t condition, void *value_ptr, 
 
 rtError_t rtStreamActive(rtStream_t active_stream, rtStream_t stream) { return RT_ERROR_NONE; }
 
-rtError_t rtDatadumpInfoLoad(const void *dump_info, uint32_t length) { return RT_ERROR_NONE; }
+rtError_t rtDatadumpInfoLoad(const void *dump_info, uint32_t length) {
+  return ge::RuntimeStub::GetInstance()->rtDatadumpInfoLoad(dump_info, length);
+}
 
 rtError_t rtAicpuInfoLoad(const void *aicpuInfo, uint32_t length) {
   return RT_ERROR_NONE;

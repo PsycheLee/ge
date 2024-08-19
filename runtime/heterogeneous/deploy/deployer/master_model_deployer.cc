@@ -484,7 +484,8 @@ Status MasterModelDeployer::InitProcessResourceRequest(const DeployFlowGwInfo &f
   init_process_resource->set_device_id(device_info.GetDeviceId());
   init_process_resource->set_device_type(static_cast<int32_t>(device_info.GetDeviceType()));
   init_process_resource->set_profiling_on(flowgw_info.profiling_on);
-  init_process_resource->set_remote_group_cache_alloc_config(MemoryGroupManager::GetInstance().GetRemoteGroupCacheConfig());
+  init_process_resource->set_remote_group_cache_alloc_config(
+      MemoryGroupManager::GetInstance().GetRemoteGroupCacheConfig());
   if (device_info.SupportHcom()) {
     init_process_resource->set_rank_table(flowgw_info.rank_table);
     init_process_resource->set_rank_id(flowgw_info.rank_id);
@@ -505,7 +506,10 @@ Status MasterModelDeployer::SetDeployResult(const DeployState &state,
                                             DeployResult &deploy_result) {
   deploy_result.model_id = state.GetRootModelId();
   deploy_result.is_dynamic_sched = state.GetIsDynamicSched();
-  deploy_result.dev_abnormal_callback = []() -> Status { return DeployerProxy::GetInstance().GetDeviceAbnormalCode(); };
+  deploy_result.dev_abnormal_callback = []() -> Status {
+    Status ret = DeployerProxy::GetInstance().GetDeviceAbnormalCode();
+    return (ret != SUCCESS) ? ret : DeployerProxy::GetInstance().GetNodeStat();
+  };
   if (state.DeployWithFlow()) {
     auto *route = DeployContext::LocalContext().QueryFlowRoute(state.GetRootModelId());
     GE_CHECK_NOTNULL(route);
