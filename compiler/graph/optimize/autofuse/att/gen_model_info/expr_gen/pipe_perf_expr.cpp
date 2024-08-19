@@ -165,7 +165,7 @@ void PipePerfExpr::GetTensorRange(std::vector<std::unordered_map<uint32_t, Tenso
         auto dim_info = input_tensor->ori_dim_info[i];
         auto repeat_info = input_tensor->ori_repeat[i];
         dim_range.lower_bound = IntImm(0U);
-        dim_range.upper_bound = Var(repeat_info.GetSize());
+        dim_range.upper_bound = repeat_info.GetSize();
         coordinate.emplace_back(dim_range);
         ori_coordinate.emplace_back(dim_range);
         continue;
@@ -180,7 +180,7 @@ void PipePerfExpr::GetTensorRange(std::vector<std::unordered_map<uint32_t, Tenso
         for (uint32_t j = 0U; j < output_tensor->ori_stride.size(); j++) {
           if (output_tensor->ori_dim_info[j]->name == axis_name) {
             ori_dim_range.lower_bound = IntImm(0U);
-            ori_dim_range.upper_bound = Var(output_tensor->ori_repeat[j].GetSize());
+            ori_dim_range.upper_bound = output_tensor->ori_repeat[j].GetSize();
             break;
           }
         }

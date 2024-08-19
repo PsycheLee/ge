@@ -1187,4 +1187,12 @@ TEST_F(TestGenModelInfo, case0)
   config.type = TilingImplType::HIGH_PERF;
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode(model_info_list, config), SUCCESS);
+
+  auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
+  EXPECT_EQ(ret, 0);
+
+  ret = std::system("g++ tiling_func_main_fa.cpp tiling_func.cpp -o tiling_func_main_fa");
+  EXPECT_EQ(ret, 0);
+
+  ret = std::system("./tiling_func_main_fa");
 }

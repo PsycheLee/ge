@@ -134,10 +134,9 @@ Status GenerateTilingExpr::MakeArg(const SubAxisPtr &sub_axis,
         size->related_scope.emplace_back(scope);
       }
     }
-    size->max_value = expr;
     arg_info->size = size;
   } else {
-    Expr expr = IntImm(static_cast<uint32_t>(sub_axis->value));;
+    Expr expr = sub_axis->repeat.GetSize();
     auto size = MakeShared<SymConstInfo>(expr);
     ATT_CHECK_NOTNULL(size, "Create sym const info failed.");
     size->const_value = static_cast<uint32_t>(sub_axis->value);
@@ -181,16 +180,16 @@ Status GenerateTilingExpr::GetSubAxisArgs(std::vector<AttAxisPtr> &arg_lists) {
 void GenerateTilingExpr::GetAxisConstraints(std::map<std::string, std::vector<Expr>> &eq_exprs,
                                             std::map<std::string, std::vector<Expr>> &leq_exprs) {
   for (const auto &cur_axis : tuning_space_->sub_axes) {
-    if ((cur_axis->axis_type != AxisPosition::OUTER) && (cur_axis->parent_size.size() > 0U)) {
+    if ((cur_axis->axis_type != AxisPosition::OUTER) && (cur_axis->parent_size != nullptr)) {
       auto father_size = cur_axis->parent_size;
       auto size = cur_axis->GetRepeat();
       if (cur_axis->enable_tail == false) {
-        eq_exprs[g_father_to_child_no_tail].emplace_back(Div(Var(father_size), Var(size)));
+        eq_exprs[g_father_to_child_no_tail].emplace_back(Div(father_size, size));
       } else if (cur_axis->enable_pad == true) {
         // 目前不需要
         continue;
       } else {
-        leq_exprs[g_father_to_child_larger].emplace_back(Sub(Var(size), Var(father_size)));
+        leq_exprs[g_father_to_child_larger].emplace_back(Sub(size, father_size));
       }
     }
   }
@@ -202,7 +201,7 @@ void GenerateTilingExpr::GetSparseArgs(std::vector<SparseArg> &sparse_args,
   for (const auto &axis : tuning_space_->sub_axes) {
     if (axis->axis_type == AxisPosition::ORIGIN) {
       SparseArg sparse_arg;
-      sparse_arg.name = axis->GetRepeat();
+      sparse_arg.name = (axis->GetRepeat() != nullptr) ? axis->GetRepeat()->Str() : "";
       sparse_arg.sparse_group = axis->sparse_group;
       sparse_arg.basic = axis->basic;
       sparse_args_name.emplace_back(sparse_arg.name);

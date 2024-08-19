@@ -25,6 +25,7 @@
 #include "ascir.h"
 #include "graph/node.h"
 #include "base_types.h"
+#include "base_expr.h"
 
 namespace att {
 constexpr int32_t kVarValue = -1;
@@ -42,23 +43,28 @@ const std::unordered_map<AxisPosition, std::string> AxisType2Str = {
 };
 
 struct SizeInfo {
-  std::string GetSize() const
+  Expr GetSize() const
   {
-    std::stringstream ss;
     if (is_zero) {
-      ss << "0";
-    } else if (nums.size() == 0U) {
-      ss << "1";
+      Expr size = IntImm(0);
+      return size;
+    }
+    Expr size = IntImm(1U);
+    Expr cur_size;
+    if (nums.size() == 0U) {
+      size = IntImm(1U);
     } else {
-      ss << nums[0U];
-      for (size_t i = 1U; i < nums.size(); ++i) {
-        ss << "*" << nums[i];
+      for (auto &num : nums) {
+        cur_size = Var(num);
+        size = Mul(size, cur_size);
       }
     }
     for (auto &den : dens) {
-      ss << "/" << den;
+      cur_size = Var(den);
+      size = Div(size, cur_size);
     }
-    return ss.str();
+
+    return size;
   }
 
   int64_t value = kDefaultSizeValue;
@@ -96,12 +102,12 @@ struct SubAxis {
        << ", is_node_innerest_dim: " << is_node_innerest_dim
        << ", align: " << align
        << ", axis_type: " << AxisType2Str.at(axis_type);
-    ss << ", repeat: " << GetRepeat();
+    ss << ", repeat: " << ((GetRepeat() != nullptr) ? GetRepeat()->Str() : "");
     ss << ", orig_axis_name: ";
     for (auto &name : orig_axis_name) {
       ss << name << ",";
     }
-    ss << ", parent_size: " << parent_size;
+    ss << ", parent_size: " << ((parent_size != nullptr) ? parent_size->Str() : "");
     ss << ", parent_axis_name: ";
     for (auto &axis : parent_axis) {
       ss << axis->name << ",";
@@ -109,7 +115,7 @@ struct SubAxis {
     return ss.str();
   }
 
-  std::string GetRepeat() const
+  Expr GetRepeat() const
   {
     return repeat.GetSize();
   }
@@ -129,7 +135,7 @@ struct SubAxis {
 
   //轴关联信息
   std::vector<std::string> orig_axis_name; // 原始轴信息
-  std::string parent_size; // 直接父轴大小
+  Expr parent_size; // 直接父轴大小
   std::vector<SubAxisPtr> orig_axis;
   std::vector<SubAxisPtr> parent_axis;
 
@@ -153,12 +159,14 @@ struct Tensor {
     std::stringstream ss;
     ss << ", stride: {";
     for (auto &tensorSize : stride) {
-      ss << tensorSize.GetSize() << ", ";
+      std::string size = (tensorSize.GetSize() != nullptr) ? tensorSize.GetSize()->Str() : "";
+      ss << size << ", ";
     }
     ss << "}";
     ss << ", ori_stride: {";
     for (auto &tensorSize : ori_stride) {
-      ss << tensorSize.GetSize() << ", ";
+      std::string size = (tensorSize.GetSize() != nullptr) ? tensorSize.GetSize()->Str() : "";
+      ss << size << ", ";
     }
     ss << "}";
     return ss.str();
@@ -169,12 +177,14 @@ struct Tensor {
     std::stringstream ss;
     ss << ", repeat: {";
     for (auto &tensorSize : repeat) {
-      ss << tensorSize.GetSize() << ", ";
+      std::string size = (tensorSize.GetSize() != nullptr) ? tensorSize.GetSize()->Str() : "";
+      ss << size << ", ";
     }
     ss << "}";
     ss << ", ori_repeat: {";
     for (auto &tensorSize : ori_repeat) {
-      ss << tensorSize.GetSize() << ", ";
+      std::string size = (tensorSize.GetSize() != nullptr) ? tensorSize.GetSize()->Str() : "";
+      ss << size << ", ";
     }
     ss << "}";
     return ss.str();

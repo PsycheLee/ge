@@ -149,18 +149,17 @@ Status AscendGraphParser::CreateSubAxisInfo(const ascir::Graph &graph) {
   }
 
   // 获取parent轴大小
-  std::stringstream father_size;
+  Expr father_size;
   for (auto &ax : graph.axis()) {
-    father_size.str("");
     for (size_t i = 0U; i < ax.from.size(); i++) {
       if (i == 0U) {
-        father_size << sub_axes_info_[ax.from[i]]->GetRepeat();
+        father_size = sub_axes_info_[ax.from[i]]->GetRepeat();
       } else {
-        father_size << "*" << sub_axes_info_[ax.from[i]]->GetRepeat();
+        father_size = Mul(father_size, sub_axes_info_[ax.from[i]]->GetRepeat());
       }
       parent_axes_info_[ax.id].push_back(ax.from[i]);
     }
-    sub_axes_info_[ax.id]->parent_size = father_size.str();
+    sub_axes_info_[ax.id]->parent_size = father_size;
   }
   MakeSubAxisRelation();
   return SUCCESS;
@@ -799,14 +798,17 @@ Status AscendGraphParser::ParserSparseInfos(const ascir::Graph &graph) {
   sub_axes_info_[pre_axis.id]->sparse_group.sparse_type = 1;
   sub_axes_info_[pre_axis.id]->sparse_group.group_id = 0;
   sub_axes_info_[pre_axis.id]->sparse_group.sparse_idx = 0;
-  sub_axes_info_[pre_axis.id]->sparse_group.token = ConvertAscirSize(pre_axis.position, graph).GetSize();
+  Expr size = ConvertAscirSize(pre_axis.position, graph).GetSize();
+  sub_axes_info_[pre_axis.id]->sparse_group.token = (size != nullptr) ? size->Str() : "";
   sub_axes_info_[next_axis.id]->sparse_group.sparse_type = 1;
   sub_axes_info_[next_axis.id]->sparse_group.group_id = 0;
   sub_axes_info_[next_axis.id]->sparse_group.sparse_idx = 1;
-  sub_axes_info_[next_axis.id]->sparse_group.token = ConvertAscirSize(next_axis.position, graph).GetSize();
+  size = ConvertAscirSize(next_axis.position, graph).GetSize();
+  sub_axes_info_[next_axis.id]->sparse_group.token = (size != nullptr) ? size->Str() : "";
 
   for (auto &pair : orig_to_first_vec_id_) {
-    sub_axes_info_[pair.first]->basic = sub_axes_info_[pair.second]->GetRepeat();
+    Expr repeat = sub_axes_info_[pair.second]->GetRepeat();
+    sub_axes_info_[pair.first]->basic = (repeat != nullptr) ? repeat->Str() : "";
   }
   return SUCCESS;
 }
@@ -829,11 +831,13 @@ Status AscendGraphParser::GraphParser(const ascir::Graph &graph) {
 
 std::string AscendGraphParser::TuningSpacePrint(const NodeInfo &node_info) {
   std::ostringstream oss;
+  Expr size = node_info.loops_times.GetSize();
+  std::string loop_times = (size != nullptr) ? size->Str() : "";
   oss << "NodeInfo{\n";
   oss << "name: \"" << node_info.name << "\", ";
   oss << "node_type: \"" << node_info.node_type << "\", ";
   oss << "trans_config: \"" << node_info.trans_config << "\", ";
-  oss << "loop_times: " << node_info.loops_times.GetSize() << ", ";
+  oss << "loop_times: " << loop_times << ", ";
   oss << "depth: " << node_info.depth << ", ";
   if (!node_info.inputs.empty()) {
     oss << "inputs: {";
@@ -892,12 +896,12 @@ std::string AscendGraphParser::TuningSpacePrint(const SubAxis &sub_axis) {
   oss << "is_last: " << std::boolalpha << sub_axis.is_last << ", ";
   oss << "value: " << sub_axis.value << ", ";
   oss << "align: " << sub_axis.align << ", ";
-  oss << "repeat: " << sub_axis.GetRepeat() << ",";
+  oss << "repeat: " << ((sub_axis.GetRepeat() != nullptr) ? sub_axis.GetRepeat()->Str() : "") << ",";
   oss << ", orig_axis_name: ";
   for (auto &name : sub_axis.orig_axis_name) {
     oss << name << ",";
   }
-  oss << ", parent_size: " << sub_axis.parent_size;
+  oss << ", parent_size: " << ((sub_axis.parent_size != nullptr) ? sub_axis.parent_size->Str() : "");
   oss << ", parent_axis_name: ";
   for (auto &axis : sub_axis.parent_axis) {
     oss << axis->name << ",";
@@ -974,7 +978,7 @@ std::string AscendGraphParser::TuningSpacePrint() {
 
   oss << "block_dim: {\n";
   for (const auto &dim : tuning_space_->block_dim) {
-      oss << dim.GetSize() << "\n";
+      oss << ((dim.GetSize() != nullptr) ? dim.GetSize()->Str() : "") << "\n";
   }
   oss << "}, \n\n";
 

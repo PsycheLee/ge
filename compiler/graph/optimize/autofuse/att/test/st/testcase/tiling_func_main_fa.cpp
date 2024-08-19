@@ -1,0 +1,46 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024 All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include <iostream>
+#include "tiling_data.h"
+using namespace att;
+int main() {
+  TilingData tilingData;
+  tilingData.CORENUM = 48;
+  tilingData.UB = 184 * 1024;
+  tilingData.GM = 180 * 1024 * 1024;
+  tilingData.B = 1024;
+  tilingData.N = 1024;
+  tilingData.G = 1024;
+  tilingData.S1 = 1024;
+  tilingData.S2 = 1024;
+  tilingData.D = 1024;
+  tilingData.set_s1t_size(0);
+  tilingData.set_s1tt2_size(0);
+  tilingData.set_s1tt_size(0);
+  tilingData.set_s2t_size(0);
+
+  const auto status = GetTiling(tilingData, 0u);
+  if ((status == SUCCESS)) {
+    std::cout << "get_s1t_size"<< " = " << tilingData.get_s1t_size() << std::endl;
+    std::cout << "get_s1tt2_size"<< " = " << tilingData.get_s1tt2_size() << std::endl;
+    std::cout << "get_s1tt_size"<< " = " << tilingData.get_s1tt_size() << std::endl;
+    std::cout << "get_s2t_size"<< " = " << tilingData.get_s2t_size() << std::endl;
+    return 0;
+  }
+  std::cout << "fa tiling func execute failed." << std::endl;
+  return -1;
+}

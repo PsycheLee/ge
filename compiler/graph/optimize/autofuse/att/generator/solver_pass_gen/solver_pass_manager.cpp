@@ -134,6 +134,9 @@ namespace att
     std::pair<std::string, std::string> codes;
     std::vector<Expr> l0_args = GetL0Args(args_manager_, true);
     std::vector<Expr> l2_args = args_manager_.GetSearchableVars(HardwareDef::L2);
+    if (l2_args.size() == 0) {
+      return codes;
+    }
     auto buffer_use_map = args_manager_.GetTotalHardwareCons();
     std::vector<Expr> input_args = args_manager_.GetInputVars();
     Expr l2_use = buffer_use_map[HardwareDef::L2];
