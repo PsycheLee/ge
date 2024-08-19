@@ -337,7 +337,7 @@ Status DSAManualTaskBuilder::GetInputs(const ge::Node &node, const DSAFlags &fla
   }
   uint32_t input_index = 0;
   for (auto flag_index : flag_indexes->second) {
-    if (flag_index > input_map.size()) {
+    if (flag_index >= input_map.size()) {
       REPORT_FFTS_ERROR("[GenTask][GetInputs][type %s] not supported.", op_type.c_str());
       return FAILED;
     }
