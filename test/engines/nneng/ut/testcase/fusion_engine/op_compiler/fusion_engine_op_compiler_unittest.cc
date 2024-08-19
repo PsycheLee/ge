@@ -786,6 +786,13 @@ TEST_F(UTEST_fusion_engine_op_compiler, has_compile_strategy_failed)
   EXPECT_EQ(false, ret);
 }
 
+TEST_F(UTEST_fusion_engine_op_compiler, is_sub_graph_data)
+{
+  OpDescPtr Data1 = std::make_shared<OpDesc>("Data1", "Data");
+  Status ret = IsSubGraphData(Data1);
+  EXPECT_EQ(false, ret);
+}
+
 TEST_F(UTEST_fusion_engine_op_compiler, case_run_compile_process_failed2)
 {
     auto op_compiler_ptr = std::make_shared<OpCompilerBaseline>("baseline compiler", AI_CORE_NAME, lx_fusion_optimizer_);
