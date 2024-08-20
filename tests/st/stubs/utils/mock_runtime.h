@@ -38,17 +38,20 @@ class MockRuntime : public RuntimeStub {
   MOCK_METHOD5(rtMemcpy, int32_t(void *, uint64_t, const void *, uint64_t, rtMemcpyKind_t));
   MOCK_METHOD5(rtKernelGetAddrAndPrefCntV2, int32_t(void *handle, const uint64_t tilingKey, const void *const stubFunc,
                                                     const uint32_t flag, rtKernelDetailInfo_t *kernelInfo));
+  MOCK_METHOD2(rtDatadumpInfoLoad, int32_t(const void *, uint32_t));
 };
 
 std::shared_ptr<MockRuntime> MockForKernelLaunchWithHostMemInput();
 std::shared_ptr<MockRuntime> MockForKernelLaunchForStaticShapeUseBinary();
 std::shared_ptr<MockRuntime> MockForKernelGetAddrAndPrefCntV2();
 std::shared_ptr<MockRuntime> MockForKernelLaunchExFailed();
+std::shared_ptr<MockRuntime> MockForDatadumpInfoLoad();
 rtError_t MockRtKernelLaunchEx(void *args, uint32_t args_size, uint32_t flags, rtStream_t stream_);
 rtError_t MockRtKernelLaunchExFailed(void *args, uint32_t args_size, uint32_t flags, rtStream_t stream_);
 rtError_t MockRtMemcpy(void *dst, uint64_t dest_max, const void *src, uint64_t count, rtMemcpyKind_t kind);
 rtError_t MockRtKernelGetAddrAndPrefCntV2(void *handle, const uint64_t tilingKey, const void *const stubFunc,
                                           const uint32_t flag, rtKernelDetailInfo_t *kernelInfo);
+rtError_t MockRtDatadumpInfoLoad(const void *dump_info, uint32_t length);
 constexpr uint8_t kHostMemInputValue = 110U;
 }
 #endif  // AIR_TESTS_ST_STUBS_UTILS_MOCK_RUNTIME_H_

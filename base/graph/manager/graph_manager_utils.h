@@ -223,6 +223,11 @@ class GraphNode {
   void SetSavedNetOutputTensorInfoFlag(const bool is_saved_net_output_tensor_info_flag) {
     is_saved_net_output_tensor_info_flag_ = is_saved_net_output_tensor_info_flag;
   }
+  std::unordered_set<uint32_t> &GetFrozenInputIndex() {
+    return frozen_input_indexes_;
+  }
+
+  Status ParseFrozenInputIndex();
 
  private:
   GraphId graph_id_;
@@ -265,6 +270,7 @@ class GraphNode {
   std::vector<size_t> tensor_sizes_;
   bool is_saved_net_output_tensor_info_flag_{false};
   std::vector<GeTensorDescPtr> ge_tensor_descs_;
+  std::unordered_set<uint32_t> frozen_input_indexes_;
 };
 
 using GraphNodePtr = std::shared_ptr<GraphNode>;

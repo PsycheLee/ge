@@ -14,10 +14,12 @@
 #include "faker/ge_model_builder.h"
 #include "faker/aicore_taskdef_faker.h"
 #include "faker/fake_value.h"
+#include "faker/aicpu_taskdef_faker.h"
 #include "stub/gert_runtime_stub.h"
-
+#include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_dump_utils.h"
+#include "graph/utils/attr_utils.h"
 #include "lowering/model_converter.h"
 namespace gert {
 class ZeroCopyST : public testing::Test {};
@@ -442,6 +444,64 @@ TEST_F(ZeroCopyST, AlwaysZeroCopy_Enabled_WhenOuptutGiven) {
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
 }
+
+/**
+ * 用例描述：always-zero-copy功能使能后，4类aicpu算子网络功能正常
+ *
+ * 预置条件：
+ * 1. fake Add算子的lowering、tiling等整套实现
+ *
+ * 测试步骤：
+ * 1. 构造tf引起的单算子Add的计算图
+ * 2. 打开always_zero_copy选项，加载计算图
+ * 3. 执行
+ *
+ * 预期结果：
+ * 1. 执行成功
+ * 2. 输出Tensor地址未改变
+ * 3. 输出Tensor shape正确
+ * 4. 通过launch参数检查，Launch的输出地址为传入的输出Tensor地址
+ */
+TEST_F(ZeroCopyST, AlwaysZeroCopy_Enabled_Unknown_Aicpu_WhenOuptutGiven) {
+  auto graph = ShareGraph::BuildSingleNodeGraph();
+  auto add_op = graph->FindNode("add1")->GetOpDesc();
+  add_op->SetOpKernelLibName(ge::kEngineNameAiCpuTf.c_str());
+  ge::AttrUtils::SetInt(add_op, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 4);
+  ge::AttrUtils::SetBool(add_op, "SmallShapeHostcpu", false);
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  AiCpuTfTaskDefFaker aicpu_task_def_faker;
+  auto ge_root_model = builder.AddTaskDef("Add", aicpu_task_def_faker.SetNeedMemcpy(true)).BuildGeRootModel();
+  LoweringOption option{.trust_shape_on_out_tensor = false, .always_zero_copy = true};
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+  ASSERT_NE(exe_graph, nullptr);
+  ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
+  ge::DumpGraph(exe_graph.get(), "E2EAddGraph");
+
+  auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
+  ASSERT_NE(model_executor, nullptr);
+
+  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+
+  auto output = TensorFaker().Shape({8, 3, 224, 224}).Build();
+  auto out_addr = output.GetTensor()->GetAddr();
+  std::vector<Tensor *> outputs = {output.GetTensor()};
+  auto inputs = FakeTensors({8 * 3 * 224 * 224}, 2);
+
+  rtStream_t stream;
+  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+
+  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(), outputs.data(), outputs.size()),
+            ge::GRAPH_SUCCESS);
+  EXPECT_EQ(out_addr, output.GetTensor()->GetAddr());
+  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(), outputs.data(), outputs.size()),
+            ge::GRAPH_SUCCESS);
+  EXPECT_EQ(out_addr, output.GetTensor()->GetAddr());
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+  rtStreamDestroy(stream);
+}
+
 /**
  * 用例描述：always-zero-copy功能使能后，对无法生效零拷贝的网络，功能正常
  *

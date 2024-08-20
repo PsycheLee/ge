@@ -74,9 +74,11 @@ Status NpuGetFloatStatusTask::ExecuteAsync(TaskContext &context, const std::func
   GE_CHECK_NOTNULL(output);
   const auto output_addr = output->MutableData();
   const size_t args_size = sizeof(uint8_t *);
-  GE_CHK_RT_RET(rtMalloc(&args_, args_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
-  GE_CHK_RT_RET(rtMemcpyAsync(args_, args_size, &output_addr, args_size, RT_MEMCPY_HOST_TO_DEVICE,
-                              context.GetStream()));
+  if (args_ == nullptr) {
+    GE_CHK_RT_RET(rtMalloc(&args_, args_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+  }
+  GE_CHK_RT_RET(
+      rtMemcpyAsync(args_, args_size, &output_addr, args_size, RT_MEMCPY_HOST_TO_DEVICE_EX, context.GetStream()));
 
   const uint32_t mode = 0U;
   GE_CHK_RT_RET(ge::rtNpuGetFloatStatus(args_, output->GetSize(), mode, context.GetStream()));

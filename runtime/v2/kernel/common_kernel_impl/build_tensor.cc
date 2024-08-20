@@ -157,6 +157,7 @@ ge::graphStatus SplitTensor(KernelContext *context) {
   GE_ASSERT_SUCCESS(TensorUtils::RefTensorToGtd(*tensor, *stream_id, *gtd));
   return ge::GRAPH_SUCCESS;
 }
+
 ge::graphStatus SplitTensorOutputsCreator(const ge::FastNode *, KernelContext *context) {
   auto shape_chain = context->GetOutput(static_cast<size_t>(SplitTensorOutputs::kShape));
   auto tensor_data_chain = context->GetOutput(static_cast<size_t>(SplitTensorOutputs::kTensorData));
@@ -232,9 +233,26 @@ ge::graphStatus SplitTensorForOutputData(KernelContext *context) {
 
   return ge::GRAPH_SUCCESS;
 }
+
+ge::graphStatus SplitTensorForOutputDataOutputsCreator(const ge::FastNode *, KernelContext *context) {
+  auto shape_chain = context->GetOutput(static_cast<size_t>(SplitTensorOutputs::kShape));
+  auto tensor_data_chain = context->GetOutput(static_cast<size_t>(SplitTensorOutputs::kTensorData));
+  GE_ASSERT_NOTNULL(shape_chain);
+  GE_ASSERT_NOTNULL(tensor_data_chain);
+  auto shape = new (std::nothrow) StorageShape();
+  GE_ASSERT_NOTNULL(shape);
+  shape_chain->SetWithDefaultDeleter(shape);
+
+  auto gert_td = new (std::nothrow) GertTensorData;
+  GE_ASSERT_NOTNULL(gert_td);
+  tensor_data_chain->SetWithDefaultDeleter(gert_td);
+
+  return ge::GRAPH_SUCCESS;
+}
+
 REGISTER_KERNEL(SplitTensorForOutputData)
     .RunFunc(SplitTensorForOutputData)
-    .OutputsCreator(SplitTensorOutputsCreator);
+    .OutputsCreator(SplitTensorForOutputDataOutputsCreator);
 
 ge::graphStatus BuildShapeTensorData(KernelContext *context) {
   ge::DataType out_data_type;

@@ -336,7 +336,8 @@ void AicpuCallback(const ge::NodePtr &node, const bg::ValueHolderPtr &ext_info, 
     bg::ValueHolder::AddDependency(launch_holder, sync_stream);
     launch_holder = sync_stream;
     if (node->GetOpDescBarePtr()->GetOpKernelLibName() == ge::kEngineNameAiCpuTf) {
-      GELOGI("Op %s type %s is 4th tf op.", node->GetName().c_str(), ge::NodeUtils::GetNodeType(node).c_str());
+      GELOGI("Op %s type %s is 4th tf op.",
+          node->GetName().c_str(), ge::NodeUtils::GetNodeType(node).c_str());
       return LaunchTfMemcpyTask(node, launch_holder, global_data, node_output);
     } else if (node->GetOpDescBarePtr()->GetOpKernelLibName() == ge::kEngineNameAiCpu) {
       GELOGI("Op %s type %s is 4th cc op.", node->GetName().c_str(), ge::NodeUtils::GetNodeType(node).c_str());

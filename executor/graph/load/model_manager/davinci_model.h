@@ -289,6 +289,8 @@ class DavinciModel {
 
   std::vector<int64_t> GetGertTensorDims(gert::Shape &gert_shape);
 
+  void GenNoFrozenInputIndexes(std::unordered_set<uint32_t>& frozen_input_indexes);
+
   /// @ingroup ge
   /// @brief get Push Data to Queue
   /// @return 0 for success / others for fail
@@ -1460,6 +1462,8 @@ class DavinciModel {
   std::vector<uint64_t> output_index_to_active_mem_base_addrs_; // 保存零拷贝的output index和对应的active mem base的关系
   std::vector<uint32_t> zero_copy_input_indexes_;               // 保存零拷贝的input indexes
   std::vector<uint32_t> zero_copy_output_indexes_;              // 保存零拷贝的output indexes
+  std::vector<uint32_t> zero_copy_input_indexes_no_frozen_;    // 保存执行时需要零拷贝的output indexes
+  bool is_skip_frozen_input_index_ = false;
 
   // for input fusion h2d copy
   std::shared_ptr<uint8_t> input_merge_copy_mem_base_;  // host buffer

@@ -1748,9 +1748,9 @@ void AddInStreamEdge(DiffStreamEdgeLife &in_stream_edges, DiffStreamEdgeLife &ou
       // delete old and add new, keep max
       if ((old_edge_it != edges.end()) && ((*old_edge_it).node_id >= node_id) &&
           ((*old_edge_it).peer_node_id < (*edge_it).peer_node_id)) {
-        edges.erase(old_edge_it);
         GELOGD("In depend Node: stream_id:[%ld->%ld] life_time:[%zu->%zu] deleted", stream_id, it.first, node_id,
                (*old_edge_it).peer_node_id);
+        edges.erase(old_edge_it);
       }
       edges.insert({node_id, (*edge_it).peer_node_id});
       GELOGD("In depend Node: stream_id:[%ld->%ld] life_time:[%zu->%zu]", stream_id, it.first, node_id,

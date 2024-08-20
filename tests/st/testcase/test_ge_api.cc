@@ -807,6 +807,7 @@ TEST_F(GeApiTest, test_ExecuteGraphWithStreamAsync) {
   options_init.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
   options_init.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
   options_init.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+  options_init.emplace("ge.exec.frozenInputIndexes", "1000");
 
   std::map<AscendString, AscendString> options;
   {
@@ -820,7 +821,8 @@ TEST_F(GeApiTest, test_ExecuteGraphWithStreamAsync) {
 
   auto ret = session.CompileGraph(graph_id);
   EXPECT_EQ(ret, SUCCESS);
-
+  
+  options.emplace("ge.exec.frozenInputIndexes", "1000");
   ret = session.LoadGraph(graph_id, options, nullptr);
   EXPECT_EQ(ret, SUCCESS);
 
@@ -872,6 +874,78 @@ TEST_F(GeApiTest, test_ExecuteGraphWithStreamAsync) {
   rtStream_t stream = (void *)0x123;
   EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, stream, gert_inputs, gert_outputs));
   runtime_stub.Clear();
+
+}
+}
+
+TEST_F(GeApiTest, test_GeSessionExecuteGraphWithStreamAsync) {
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  // key log for RunGraphWithStreamAsync failed for tool analyze
+  gert::GertRuntimeStub runtime_stub;
+  std::unique_ptr<ArgsChecker> args_checker;
+  std::map<std::string, std::string> options_init;
+  options_init.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
+  options_init.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
+  options_init.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+
+  std::map<AscendString, AscendString> options;
+  {
+  Session session(options_init);
+
+  auto graph = BuildAddGraph();
+  uint32_t graph_id = 1;
+  session.AddGraph(graph_id, graph);
+
+  auto ret = session.CompileGraph(graph_id);
+  EXPECT_EQ(ret, SUCCESS);
+
+  ret = GeSessionLoadGraph(session, graph_id, options, nullptr);
+  EXPECT_EQ(ret, SUCCESS);
+
+  const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);
+  EXPECT_NE(summary, nullptr);
+  size_t weight_size, feature_size;
+  EXPECT_EQ(SUCCESS, summary->GetConstMemorySize(weight_size));
+  EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
+  bool is_refreshable = false;
+  EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
+  EXPECT_EQ(is_refreshable, true);
+
+  std::vector<uint8_t> feature_mem(feature_size, 0);
+  EXPECT_EQ(SUCCESS, session.UpdateGraphFeatureMemoryBase(graph_id, feature_mem.data(), feature_size));
+
+  std::vector<ge::Tensor> inputs;
+  std::vector<ge::Tensor> outputs;
+  ConstructInputOutputTensor(inputs, outputs);
+  ge::diagnoseSwitch::DisableDumper();
+
+  std::vector<gert::Tensor> gert_inputs;
+  std::vector<gert::Tensor> gert_outputs;
+  gert_inputs.resize(2);
+  gert_outputs.resize(1);
+  std::vector<int32_t> input_data_1(1 * 2 * 3 * 4, 666);
+  gert_inputs[0] = {{{1,2,3,4}, {1,2,3,4}},                // shape
+                            {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                            gert::kOnDeviceHbm,                                // placement
+                            ge::DT_INT32,                              // data type
+                            (void *) input_data_1.data()};
+
+  std::vector<int32_t> input_data_2(1 * 2 * 3 * 4, 666);
+  gert_inputs[1] = {{{1,2,3,4}, {1,2,3,4}},                // shape
+                            {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                            gert::kOnDeviceHbm,                                // placement
+                            ge::DT_INT32,                              // data type
+                            (void *) input_data_2.data()};
+
+  std::vector<uint8_t> output_data_1(96, 0xFF);
+  gert_outputs[0] = {{{1,2,3,4}, {1,2,3,4}},                // shape
+                          {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                          gert::kOnDeviceHbm,                                // placement
+                          ge::DT_INT32,                              // data type
+                          (void *) output_data_1.data()};
+  ge::diagnoseSwitch::DisableDumper();
+  runtime_stub.Clear();
+  EXPECT_EQ(SUCCESS, GeSessionExecuteGraphWithStreamAsync(session, graph_id, nullptr, gert_inputs, gert_outputs));
 }
 }
 

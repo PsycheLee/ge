@@ -95,10 +95,6 @@ set(DAVINCI_SRC_LIST
     ${AIR_CODE_DIR}/executor/graph/load/model_manager/zero_copy_offset.cc
     ${AIR_CODE_DIR}/executor/graph/load/model_manager/data_flow_info_impl.cc
     ${AIR_CODE_DIR}/executor/graph/load/model_manager/continuous_tensor_list_impl.cc
-    ${AIR_CODE_DIR}/executor/runtime/local_execution_runtime.cc
-    ${AIR_CODE_DIR}/executor/runtime/deploy/local_model_deployer.cc
-    ${AIR_CODE_DIR}/executor/runtime/deploy/local_exchange_deployer.cc
-    ${AIR_CODE_DIR}/executor/runtime/deploy/local_exchange_service.cc
 )
 
 
@@ -182,6 +178,10 @@ set(HYBRID_SRC_LIST
     ${AIR_CODE_DIR}/compiler/host_kernels/array_ops/shape_n_kernel.cc
     ${AIR_CODE_DIR}/compiler/host_kernels/array_ops/size_kernel.cc
     ${AIR_CODE_DIR}/compiler/host_kernels/array_ops/gathershapes_kernel.cc
+    ${AIR_CODE_DIR}/executor/runtime/local_execution_runtime.cc
+    ${AIR_CODE_DIR}/executor/runtime/deploy/local_model_deployer.cc
+    ${AIR_CODE_DIR}/executor/runtime/deploy/local_exchange_deployer.cc
+    ${AIR_CODE_DIR}/executor/runtime/deploy/local_exchange_service.cc
 )
 
 message("CMAKE_CXX_COMPILER_VERSION = ${CMAKE_CXX_COMPILER_VERSION}")

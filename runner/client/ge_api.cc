@@ -104,19 +104,6 @@ void RunGraphAsyncCallback(ge::Status ret, uint64_t session_id, uint32_t graph_i
     callback(ret, outputs);
   }
 }
-extern "C" {
-ge::Status GeSessionLoadGraph(ge::Session &session, uint32_t graph_id,
-                              const std::map<ge::AscendString, ge::AscendString> &options,
-                              void *stream) {
-  return session.LoadGraph(graph_id, options, stream);
-}
-
-ge::Status GeSessionExecuteGraphWithStreamAsync(ge::Session &session, uint32_t graph_id, void *stream,
-                                                const std::vector<gert::Tensor> &inputs,
-                                                std::vector<gert::Tensor> &outputs) {
-  return session.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs);
-}
-}
 }  // namespace
 
 static std::atomic_bool g_ge_initialized{false};
@@ -1405,3 +1392,17 @@ Status GetSessionMemInfo(const uint64_t session_id, uint64_t &var_size,
   return SUCCESS;
 }
 }  // namespace ge
+
+extern "C" {
+ge::Status GeSessionLoadGraph(ge::Session &session, uint32_t graph_id,
+                              const std::map<ge::AscendString, ge::AscendString> &options,
+                              void *stream) {
+  return session.LoadGraph(graph_id, options, stream);
+}
+
+ge::Status GeSessionExecuteGraphWithStreamAsync(ge::Session &session, uint32_t graph_id, void *stream,
+                                                const std::vector<gert::Tensor> &inputs,
+                                                std::vector<gert::Tensor> &outputs) {
+  return session.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs);
+}
+}

@@ -1173,7 +1173,7 @@ Status GraphManager::LoadGraph(const FlowModelPtr &flow_root_model, const GraphN
   }
   ErrorManager::GetInstance().SetStage(error_message::kModelLoad, error_message::kModelLoad);
   GE_CHECK_NOTNULL(executor_);
-
+  
   Status ret = executor_->LoadGraph(flow_root_model, graph_node, stream);
   if (ret != SUCCESS) {
     return ret;
@@ -1366,7 +1366,7 @@ Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const 
       GELOGI("Execute graph with stream async, initialize sub graph has no inputs.");
     }
   }
-
+  
   // find graph
   GraphNodePtr graph_node = nullptr;
   Status checkStatus = CheckGraphVaildBeforeExecute(graph_id, graph_node);

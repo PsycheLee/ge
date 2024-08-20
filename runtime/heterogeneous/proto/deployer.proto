@@ -30,6 +30,7 @@ enum DeployerRequestType {
   kAddFlowRoutePlan = 13;
   kDatagwSchedInfo = 14;
   kClearModelData = 15;
+  kDataFlowExceptionNotify = 16;
   kHeartbeat = 127;
 }
 
@@ -63,6 +64,7 @@ message DeployerRequest {
     AddFlowRoutePlanRequest add_flow_route_plan_request = 15;
     DataGwSchedInfos datagw_sched_info = 16;
     ClearModelDataRequest model_data_clear = 17;
+    DataFlowExceptionNotifyRequest exception_notify_request = 18;
   }
 }
 
@@ -111,6 +113,20 @@ message HeartbeatResponse {
   repeated DeviceStatus device_status = 2;
   map<uint32, SubmodelInstanceName> abnormal_submodel_instance_name = 3;
   map<uint32, DeviceError> abnormal_device = 4;
+}
+
+message DataFlowExceptionNotify {
+  uint32 type = 1;
+  int32 exception_code = 2;
+  uint64 trans_id = 3;
+  string scope = 4;
+  uint64 user_context_id = 5;
+  bytes exception_context = 6;
+}
+
+message DataFlowExceptionNotifyRequest {
+  uint32 root_model_id = 1;
+  DataFlowExceptionNotify exception_notify = 2;
 }
 
 message DownloadConfigRequest {
@@ -174,6 +190,8 @@ message SubmodelDesc {
   bool is_remote_model = 27;
   bool is_builtin_udf = 28;
   uint32 replica_idx_on_node = 29;
+  bool enable_exception_catch  = 30;
+  string scope = 31;
 }
 
 message QueueDesc {
@@ -304,6 +322,7 @@ enum ExecutorRequestType {
   kExecutorUnload = 3;
   kExecutorFinalize = 4;
   kExecutorClear = 5;
+  kExecutorExceptionNotify = 6;
 }
 
 message FileConstantDesc {
@@ -376,6 +395,8 @@ message ExecutorRequest {
     string model_instance_name = 27;
     string saved_model_file_path = 28;
     bool is_builtin_udf = 29;
+    bool enable_exception_catch  = 30;
+    string scope = 31;
   }
 
   message BatchLoadModelMessage {
@@ -408,6 +429,7 @@ message ExecutorRequest {
     LoadModelRequest load_model_message = 4;
     UnloadModelMessage unload_model_message = 5;
     ClearModelRequest clear_model_message = 6;
+    DataFlowExceptionNotifyRequest exception_notify_request = 7;
   }
 
   ExecutorRequestType type = 9;

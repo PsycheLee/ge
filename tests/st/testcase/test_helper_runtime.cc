@@ -5867,6 +5867,8 @@ TEST_F(STEST_helper_runtime, TestDeployWithData) {
   flow_model->SetModelNameToRankId(model_name_to_rank_id);
   DeployResult deploy_result;
   ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  ASSERT_NE(deploy_result.dev_abnormal_callback, nullptr);
+  ASSERT_EQ(deploy_result.dev_abnormal_callback(), SUCCESS);
   auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
   ASSERT_EQ(executor->Initialize(), SUCCESS);
   std::vector<ge::Tensor> input_tensors;

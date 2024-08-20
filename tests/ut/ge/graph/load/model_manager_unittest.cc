@@ -580,6 +580,7 @@ TEST_F(UtestModelManagerModelManager, test_load_model_online) {
   graph_node2->SetFlowModel(flow_root_model);
   graph_node2->SetLoadFlag(true);
   graph_node2->SetAsync(true);
+  graph_node2->GetFrozenInputIndex().insert(0);
   uint64_t mem = 0UL;
   ge_root_model->MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, &mem, sizeof(mem), true, false, nullptr}});
   EXPECT_EQ(mm.LoadModelOnline(model_id, ge_root_model, graph_node2, device_id, 0), SUCCESS);
