@@ -1581,6 +1581,10 @@ Status TbeOpStoreAdapter::InitTbeFunctions(const PluginManagerPtr &plugin_manage
   ret = plugin_manager_ptr->GetFunctionFromTbePlugin<void,
           std::vector<std::string> &>(GET_ALL_COMPILE_STATISTICS, GetAllCompileStatistics);
   FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", GET_ALL_COMPILE_STATISTICS.c_str()), return FAILED);
+
+  const string ISOPPKERNELINSTALL = "IsOppKernelInstalled";
+  ret = plugin_manager_ptr->GetFunctionFromTbePlugin<bool, bool, int64_t>(ISOPPKERNELINSTALL, IsOppKernelInstalled);
+  FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", ISOPPKERNELINSTALL.c_str()), return FAILED);
   return SUCCESS;
 }
 
@@ -2895,5 +2899,12 @@ void TbeOpStoreAdapter::GetAllCompileStatisticsMsg(std::vector<std::string> &sta
   }
   GetAllCompileStatistics(statistics_msg);
   FE_LOGD("Get All compile statistics, size is [%zu].", statistics_msg.size());
+}
+
+bool TbeOpStoreAdapter::JudgeBuiltInOppKernelInstalled() const {
+  FE_CHECK(IsOppKernelInstalled == nullptr,
+           REPORT_FE_ERROR("[Init][UpdatePrebuildPattern]The function IsOppKernelInstalled of TeFusion is nullptr."),
+           return FAILED);
+  return IsOppKernelInstalled(false, static_cast<int64_t>(EN_IMPL_HW_TBE));
 }
 }  // namespace fe

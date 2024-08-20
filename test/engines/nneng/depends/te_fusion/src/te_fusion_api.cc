@@ -374,5 +374,9 @@ void GetAllCompileStatistics(std::vector<std::string> &statistics_msg) {
   statistics_msg.push_back("Disk cache statistics:match times:132|reuse times:45");
   statistics_msg.push_back("Binary statistics:match times:132|reuse times:86");
 }
+
+bool IsOppKernelInstalled(bool isOm, int64_t implType) {
+  return true;
+}
 } // namespace te
 

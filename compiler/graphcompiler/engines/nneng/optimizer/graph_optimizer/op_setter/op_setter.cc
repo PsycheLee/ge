@@ -25,6 +25,7 @@
 #include "adapter/common/op_store_adapter_manager.h"
 #include "common/fe_inner_attr_define.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
+#include "mmpa/mmpa_api.h"
 
 namespace fe {
 using OpSliceUtilPtr = std::shared_ptr<OpSliceUtil>;
@@ -405,17 +406,18 @@ bool OpSetter::SetAclnnAttr(const ge::NodePtr &node_ptr, const uint32_t &matched
     SetAttrForAclnnLowering(node_ptr, precision_mode);
     return true;
   }
-  if (Configuration::Instance(AI_CORE_NAME).IsEnableAclnn() &&
-      aclnn_support_type == AclnnSupportType::SUPPORT_ACLNN &&
-      UnknownShapeUtils::IsUnknownShapeOp(*node_ptr->GetOpDesc())) {
-    if (SupportFallback(node_ptr, matched_index, op_kernel_info_ptr)) {
-      FE_LOGD("[JudgeInsert][SetAclnnAttr] Node[%s, %s] is support_aclnn op, set fallback attr.",
-              node_ptr->GetNamePtr(), node_ptr->GetTypePtr());
-      (void)ge::AttrUtils::SetBool(node_ptr->GetOpDesc(), ATTR_NAME_FALLBACK_ACLNN, true);
-      (void)ge::AttrUtils::SetStr(node_ptr->GetOpDesc(), ge::kAttrLowingFunc, kAclnnLoweringFunc);
-      SetAttrForAclnnLowering(node_ptr, precision_mode);
-      return true;
-    }
+  bool base_cond = Configuration::Instance(AI_CORE_NAME).IsEnableAclnn() || IsDefaultEnableAclnn(node_ptr);
+  FE_LOGI("Node[%s,%s] enable aclnn base cond is [%d], and support type is [%d].",
+          node_ptr->GetNamePtr(), node_ptr->GetTypePtr(), base_cond, static_cast<int>(aclnn_support_type));
+  if (base_cond && aclnn_support_type == AclnnSupportType::SUPPORT_ACLNN &&
+      UnknownShapeUtils::IsUnknownShapeOp(*node_ptr->GetOpDesc()) &&
+      SupportFallback(node_ptr, matched_index, op_kernel_info_ptr)) {
+    FE_LOGD("[JudgeInsert][SetAclnnAttr] Node[%s, %s] is support_aclnn op, set fallback attr.",
+            node_ptr->GetNamePtr(), node_ptr->GetTypePtr());
+    (void)ge::AttrUtils::SetBool(node_ptr->GetOpDesc(), ATTR_NAME_FALLBACK_ACLNN, true);
+    (void)ge::AttrUtils::SetStr(node_ptr->GetOpDesc(), ge::kAttrLowingFunc, kAclnnLoweringFunc);
+    SetAttrForAclnnLowering(node_ptr, precision_mode);
+    return true;
   }
   return false;
 }
@@ -434,5 +436,40 @@ void OpSetter::DeleteAttr(ge::ComputeGraph& graph, const std::string &attr_name)
     }
     (void)op_desc->DelAttr(attr_name);
   }
+}
+
+bool OpSetter::IsDefaultEnableAclnn(const ge::NodePtr &node_ptr) const {
+  auto graph = node_ptr->GetOwnerComputeGraph();
+  bool is_single_op_scene = false;
+  if (!ge::AttrUtils::GetBool(graph, ge::ATTR_SINGLE_OP_SCENE, is_single_op_scene)) {
+    FE_LOGI("Node[%s,%s] get single_op_scene[%d] flag from owner graph[%s] unsuccess, try get from root graph.",
+            node_ptr->GetNamePtr(), node_ptr->GetTypePtr(), is_single_op_scene, graph->GetName().c_str());
+    ge::ComputeGraphPtr root_graph = nullptr;
+    root_graph = ge::GraphUtils::FindRootGraph(graph);
+    if (root_graph == nullptr) {
+      FE_LOGI("Node[%s,%s] owner graph[%s] get root graph unsuccess, will not default enable aclnn.",
+              node_ptr->GetNamePtr(), node_ptr->GetTypePtr(), graph->GetName().c_str());
+      return false;
+    }
+    if (ge::AttrUtils::GetBool(root_graph, ge::ATTR_SINGLE_OP_SCENE, is_single_op_scene)) {
+      FE_LOGI("Node[%s,%s] get single_op_scene[%d] flag from owner root graph[%s].",
+              node_ptr->GetNamePtr(), node_ptr->GetTypePtr(), is_single_op_scene, root_graph->GetName().c_str());
+    }
+  }
+  int64_t imply_type = -1;
+  (void)ge::AttrUtils::GetInt(node_ptr->GetOpDesc(), FE_IMPLY_TYPE, imply_type);
+  OpStoreAdapterPtr op_store_adapter =
+        OpStoreAdapterManager::Instance(AI_CORE_NAME).GetOpStoreAdapter(static_cast<OpImplType>(imply_type));
+  if (op_store_adapter == nullptr) {
+    FE_LOGI("Node[%s,%s] get tbe adapter unsuccess, will not default enable aclnn.",
+            node_ptr->GetNamePtr(), node_ptr->GetTypePtr());
+    return false;
+  }
+  static bool is_oppkernel_installed = op_store_adapter->JudgeBuiltInOppKernelInstalled();
+  static bool is_rt2_mode = Configuration::Instance(AI_CORE_NAME).IsEnableRt2();
+  bool res = is_oppkernel_installed && !is_single_op_scene && is_rt2_mode;
+  FE_LOGI("Node[%s,%s] enable_aclnn_flag [%d], single_op_scene [%d], is_oppKernel_installed [%d], rt2_mode [%d].",
+          node_ptr->GetNamePtr(), node_ptr->GetTypePtr(), res, is_single_op_scene, is_oppkernel_installed, is_rt2_mode);
+  return res;
 }
 }  // namespace fe

@@ -188,8 +188,8 @@ OpStoreAdapterPtr OpStoreAdapterManager::GetOpStoreAdapter(const OpImplType &op_
 
   auto adapter_ptr_iter = map_all_op_store_adapter_.find(adapter_str_iter->second);
   if (adapter_ptr_iter == map_all_op_store_adapter_.end()) {
-    REPORT_FE_ERROR("[SubGraphOpt][PreCompileOp][GetOpStoreAdapter] op store adapter is not found, adapter name [%s].",
-                    adapter_str_iter->second.c_str());
+      FE_LOGW("[SubGraphOpt][PreCompileOp][GetOpStoreAdapter] op store adapter is not found, adapter name [%s].",
+              adapter_str_iter->second.c_str());
     return nullptr;
   }
 

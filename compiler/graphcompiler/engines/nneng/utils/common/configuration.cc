@@ -81,7 +81,8 @@ const std::map<ENV_STR_PARAM, string> kEnvParamMap {
         {ENV_STR_PARAM::EnableAclnn, "ENABLE_ACLNN"},
         {ENV_STR_PARAM::NpuCollectPath, "NPU_COLLECT_PATH"},
         {ENV_STR_PARAM::AscendWorkPath, "ASCEND_WORK_PATH"},
-        {ENV_STR_PARAM::MinCompileResourceUsageCtrl, "MIN_COMPILE_RESOURCE_USAGE_CTRL"}
+        {ENV_STR_PARAM::MinCompileResourceUsageCtrl, "MIN_COMPILE_RESOURCE_USAGE_CTRL"},
+        {ENV_STR_PARAM::EnableRt2, "ENABLE_RUNTIME_V2"}
 };
 
 const std::map<string, int64_t> kSwitchMap {{"1", 1}, {"0", 0}};
@@ -381,6 +382,9 @@ void Configuration::InitParamFromEnv() {
     enable_aclnn_ = (enable_aclnn_str == kStrTrue);
   }
   FE_LOGD("The flag of enable_aclnn is [%d].", enable_aclnn_);
+
+  std::string rt2_str = env_str_param_vec_[static_cast<size_t>(ENV_STR_PARAM::EnableRt2)];
+  enable_rt2_ = rt2_str == "0" ? false : true;
 }
 
 const std::string& Configuration::GetDumpGeGraph() const {
@@ -1620,6 +1624,8 @@ bool Configuration::IsEnableOpImplStrategy() const { return enable_op_impl_strat
 bool Configuration::IsEnableUbFusion() const { return enable_ub_fusion_; }
 
 bool Configuration::IsEnableAclnn() const { return enable_aclnn_; };
+
+bool Configuration::IsEnableRt2() const { return enable_rt2_; };
 
 bool Configuration::IsEnableFirstLayerQuantization() const {
   return IsEnableSmallChannel() ? enable_first_layer_quantization_ : false;
