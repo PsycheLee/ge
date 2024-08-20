@@ -7462,9 +7462,8 @@ ComputeGraphPtr ShareGraph::SingleInputAicoreGraph() {
  *          if <----------->   |   |       |  |   |       |
  *           |                 | Cast      |  |  Cast     |
  *           |-----add         |   |       |  |   |       |
- *        /    \    |          | RefData   |  | RefData   |
- * pred(Data)  input(RefData)  |   |       |  |   |       |
- *                             | Data      |  | Data      |
+ *        /    \    |          | Data     |   | DATA   |
+ * pred(Data)  input(RefData)  |           |  |           |
  *                             +-----------+  +-----------+
  */
 ComputeGraphPtr ShareGraph::IfCondByShapeGraph(bool by_rank) {
@@ -7496,7 +7495,7 @@ ComputeGraphPtr ShareGraph::IfCondByShapeGraph(bool by_rank) {
 
   auto then_graph = []() {
     DEF_GRAPH(g) {
-      CHAIN(NODE("data", "Data")->NODE("input", "RefData")->NODE("cast0", "Cast")->NODE("NetOutput", "NetOutput"));
+      CHAIN(NODE("data", "Data")->NODE("cast0", "Cast")->NODE("NetOutput", "NetOutput"));
     };
     return ToComputeGraph(g);
   }();
@@ -7515,7 +7514,7 @@ ComputeGraphPtr ShareGraph::IfCondByShapeGraph(bool by_rank) {
 
   auto else_graph = []() {
     DEF_GRAPH(g) {
-      CHAIN(NODE("data", "Data")->NODE("input", "RefData")->NODE("cast1", "Cast")->NODE("NetOutput", "NetOutput"));
+      CHAIN(NODE("data", "Data")->NODE("cast1", "Cast")->NODE("NetOutput", "NetOutput"));
     };
     return ToComputeGraph(g);
   }();
@@ -7530,6 +7529,87 @@ ComputeGraphPtr ShareGraph::IfCondByShapeGraph(bool by_rank) {
   AttrUtils::SetInt(cast_node->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 1);
   AttrUtils::SetStr(cast_node->GetOpDesc(), "_kernel_bin_id", "te_add_12345");
   SetNoStorage(cast_node->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1 - 1, -1});
+  AddCompileResult(cast_node, false);
+
+  then_graph->SetParentGraph(main_graph);
+  then_graph->SetParentNode(if_node);
+  else_graph->SetParentGraph(main_graph);
+  else_graph->SetParentNode(if_node);
+
+  main_graph->AddSubgraph(then_graph);
+  main_graph->AddSubgraph(else_graph);
+  if_node->GetOpDesc()->AddSubgraphName("then");
+  if_node->GetOpDesc()->AddSubgraphName("else");
+  if_node->GetOpDesc()->SetSubgraphInstanceName(0, "then");
+  if_node->GetOpDesc()->SetSubgraphInstanceName(1, "else");
+  main_graph->TopologicalSorting();
+
+  main_graph->SetGraphUnknownFlag(true);
+  then_graph->SetGraphUnknownFlag(true);
+  else_graph->SetGraphUnknownFlag(true);
+  SetGraphOutShapeRange(main_graph);
+  SetGraphOutShapeRange(then_graph);
+  SetGraphOutShapeRange(else_graph);
+  auto net_output = main_graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"if"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+
+  return main_graph;
+}
+
+ge::ComputeGraphPtr ShareGraph::IfCondGraphWithRefdata() {
+  auto main_graph = [&]() {
+    DEF_GRAPH(g) {
+                   CHAIN(NODE("pred", "Data")->NODE("if", "If")->NODE("NetOutput", "NetOutput"));
+                   CHAIN(NODE("input", "RefData")->EDGE(0, 1)->NODE("if", "If"));
+                 };
+    return ge::ToComputeGraph(g);
+  }();
+  main_graph->SetName("main");
+  ge::AttrUtils::SetInt(main_graph->FindNode("pred")->GetOpDesc(), "index", 0);
+  ge::AttrUtils::SetInt(main_graph->FindNode("input")->GetOpDesc(), "index", 1);
+  auto if_node = main_graph->FindFirstNodeMatchType("If");
+  if_node->GetOpDesc()->AppendIrInput("cond", kIrInputRequired);
+  if_node->GetOpDesc()->AppendIrInput("input", kIrInputDynamic);
+  auto &names_indexes = if_node->GetOpDesc()->MutableAllInputName();
+  names_indexes.clear();
+  names_indexes["cond"] = 0;
+  names_indexes["input0"] = 1;
+
+  auto then_graph = []() {
+    DEF_GRAPH(g) {
+                   CHAIN(NODE("data", "RefData")->NODE("cast0", "Cast")->NODE("NetOutput", "NetOutput"));
+                 };
+    return ge::ToComputeGraph(g);
+  }();
+  then_graph->SetName("then");
+  auto data_node = then_graph->FindFirstNodeMatchType("RefData");
+  ge::AttrUtils::SetInt(data_node->GetOpDesc(), "index", 1);
+  ge::AttrUtils::SetInt(data_node->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
+
+  auto cast_node = then_graph->FindFirstNodeMatchType("Cast");
+  cast_node->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  ge::AttrUtils::SetInt(cast_node->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 1);
+  ge::AttrUtils::SetStr(cast_node->GetOpDesc(), "_kernel_bin_id", "CastStubBin");
+  // assume cast output ref from refdata
+  ge::AttrUtils::SetStr(cast_node->GetOpDesc()->MutableOutputDesc(0), ge::REF_VAR_SRC_VAR_NAME, "data");
+  AddCompileResult(cast_node, false);
+
+  auto else_graph = []() {
+    DEF_GRAPH(g) {
+                   CHAIN(NODE("data", "RefData")->NODE("cast1", "Cast")->NODE("NetOutput", "NetOutput"));
+                 };
+    return ge::ToComputeGraph(g);
+  }();
+  else_graph->SetName("else");
+  data_node = else_graph->FindFirstNodeMatchType("RefData");
+  ge::AttrUtils::SetInt(data_node->GetOpDesc(), "index", 1);
+  ge::AttrUtils::SetInt(data_node->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
+
+  cast_node = else_graph->FindFirstNodeMatchType("Cast");
+  cast_node->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  ge::AttrUtils::SetInt(cast_node->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 1);
+  ge::AttrUtils::SetStr(cast_node->GetOpDesc(), "_kernel_bin_id", "te_add_12345");
   AddCompileResult(cast_node, false);
 
   then_graph->SetParentGraph(main_graph);

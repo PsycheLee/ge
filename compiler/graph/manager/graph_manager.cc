@@ -204,7 +204,7 @@ ge::Status ModifyAippData(const ge::ComputeGraphPtr &compute_graph) {
   return ge::SUCCESS;
 }
 ge::Status NormalizeGeTensorOnComputeGraph(const ge::ComputeGraphPtr &compute_graph) {
-  for (const auto &node : compute_graph->GetDirectNode()) {
+  for (const auto &node : compute_graph->GetAllNodes()) {
     const auto &op_desc = node->GetOpDescBarePtr();
     GE_ASSERT_NOTNULL(op_desc);
     for (auto &input_desc : op_desc->GetAllInputsDescPtr()) {
