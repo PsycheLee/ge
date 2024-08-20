@@ -25,6 +25,7 @@
 #include "exec_runtime/deploy/model_deployer.h"
 #include "graph/ge_local_context.h"
 #include "heterogeneous_model_io_helper.h"
+#include "inner_process_msg_forwarding.h"
 
 namespace ge {
 class FlowModelCallback;
@@ -193,7 +194,7 @@ class HeterogeneousModelExecutor {
                                     int32_t device_type,
                                     std::pair<int32_t, std::string> &group_entry_index_and_name);
   void DeleteInvalidCache();
-  Status DynamicSchedQueueInitialize();
+  Status DynamicSchedQueueInitialize(const bool is_dynamic_sched);
   void UpdateAbnormalInstanceList(RootModelId2SubmodelName &abnormal_submodel_instances_name);
   void UpdateAbnormalInstanceForTrimmingModel(const uint32_t root_model_id, const std::string &abnormal_name);
   void AbnormalStatusCallbackInit();
@@ -325,6 +326,7 @@ class HeterogeneousModelExecutor {
   DeployPlan::DynamicSchedIndex model_index_info_;
   std::map<int32_t, int32_t> datagw_request_bindings_; // app output 到datagw input 逻辑queue id 映射
   bool is_dynamic_sched_ = false;
+  bool is_exception_catch_ = false;
   std::thread status_run_thread_;
   std::vector<std::thread> sched_threads_;
   std::mutex queue_status_mu_;
@@ -338,6 +340,9 @@ class HeterogeneousModelExecutor {
   std::unordered_map<std::string, std::vector<void *>> dev_model_id_to_output_addrs_{};
   std::mutex input_addrs_mu_;
   std::mutex output_addrs_mu_;
+  BlockingQueue<domi::SubmodelStatus> status_messages_queue_;
+
+  InnerProcessMsgForwarding process_forwarding_;
 };
 }  // namespace ge
 #endif  // EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_DEPLOY_HETEROGENEOUS_MODEL_EXECUTOR_H_

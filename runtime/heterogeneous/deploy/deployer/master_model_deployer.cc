@@ -505,6 +505,7 @@ Status MasterModelDeployer::InitProcessResourceRequest(const DeployFlowGwInfo &f
 Status MasterModelDeployer::SetDeployResult(const DeployState &state,
                                             DeployResult &deploy_result) {
   deploy_result.model_id = state.GetRootModelId();
+  deploy_result.is_exception_catch = state.IsEnableExceptionCatch();
   deploy_result.is_dynamic_sched = state.GetIsDynamicSched();
   deploy_result.dev_abnormal_callback = []() -> Status {
     Status ret = DeployerProxy::GetInstance().GetDeviceAbnormalCode();

@@ -64,6 +64,35 @@ TEST_F(DataFlowGraphPassTest, TimeBatch_CountBatch_Run_Success) {
   EXPECT_EQ(node_node0_count_batch->GetOutDataAnchor(0)->IsLinkedWith(node_node0->GetInDataAnchor(1)), true);
 }
 
+TEST_F(DataFlowGraphPassTest, TimeBatch_CountBatch_Run_With_Catch_Exception_Failed) {
+  auto data0 = dflow::FlowData("Data0", 0);
+  auto data1 = dflow::FlowData("Data1", 1);
+  auto node0 = dflow::FlowNode("Node0", 2, 1).SetInput(0, data0).SetInput(1, data1);
+  auto function_pp = dflow::FunctionPp("function_pp");
+  node0.AddPp(function_pp);
+  dflow::TimeBatch time_batch = {0};
+  time_batch.time_window = -1;
+  dflow::DataFlowInputAttr input0_attr = {dflow::DataFlowAttrType::TIME_BATCH, &time_batch};
+  node0.MapInput(0, function_pp, 0, {input0_attr});
+
+  dflow::CountBatch count_batch = {0};
+  count_batch.batch_size = 1;
+  dflow::DataFlowInputAttr input1_attr = {dflow::DataFlowAttrType::COUNT_BATCH, &count_batch};
+  node0.MapInput(1, function_pp, 1, {input1_attr});
+
+  std::vector<dflow::FlowOperator> inputsOperator{data0, data1};
+  std::vector<dflow::FlowOperator> outputsOperator{node0};
+
+  dflow::FlowGraph flow_graph("FlowGraph");
+  flow_graph.SetInputs(inputsOperator).SetOutputs(outputsOperator);
+  auto graph = GraphUtilsEx::GetComputeGraph(flow_graph.ToGeGraph());
+  AttrUtils::SetBool(graph, "_enable_exception_catch", true);
+
+  ConvertBatchAttrToUdfPass pass;
+  ASSERT_EQ(graph->GetAllNodes().size(), 3);
+  ASSERT_EQ(pass.Run(graph), FAILED);
+}
+
 TEST_F(DataFlowGraphPassTest, TimeBatch_With_Invalid_Window) {
   auto data0 = dflow::FlowData("Data0", 0);
   auto data1 = dflow::FlowData("Data1", 1);

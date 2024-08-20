@@ -50,6 +50,13 @@ class DeployState {
   bool GetIsDynamicSched() const;
   void SetIsDynamicSched(const bool is_dynamic_sched);
 
+  bool IsEnableExceptionCatch() const;
+  const InputAlignAttrs &GetInputAlignAttrs() const {
+    return input_align_attrs_;
+  }
+  InputAlignAttrs &MutableInputAlignAttrs() {
+    return input_align_attrs_;
+  }
   void SetLocalFlowRoutePlan(const int32_t node_id, const deployer::FlowRoutePlan &flow_route_plan);
   void AddFlowRoutePlanToDeploy(const int32_t node_id,
                                 const deployer::FlowRoutePlan &flow_route_plan);
@@ -107,6 +114,8 @@ class DeployState {
   uint32_t root_model_id_ = UINT32_MAX;
   uint32_t graph_id_ = UINT32_MAX;
   bool is_dynamic_sched_ = false;
+  bool enable_exception_catch_ = false;
+  InputAlignAttrs input_align_attrs_{};
   FlowModelPtr flow_model_;
   std::string input_model_name_;
   std::string output_model_name_;

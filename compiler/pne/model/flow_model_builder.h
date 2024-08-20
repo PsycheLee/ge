@@ -137,7 +137,7 @@ class FlowModelBuilder {
   Status BuildDataFlowGraph(ComputeGraphPtr &root_graph, const std::vector<GeTensor> &input_tensors,
                             const std::map<std::string, std::string> &options, const FlowModelPtr &flow_model,
                             const CacheParam &cache_param);
-  static Status RemoveDataflowSubgraphs(const FlowModelPtr &flow_model, const CacheParam &cache_param);
+  static Status RemoveDataFlowSubgraphs(const FlowModelPtr &flow_model, const CacheParam &cache_param);
   Status BuildFlowSubgraph(ComputeGraphPtr &graph, const std::vector<GeTensor> &input_tensors,
                            const std::map<std::string, std::string> &options, FlowModelPtr &flow_model);
   Status BuildFlowSubgraph(ComputeGraphPtr graph, const std::map<std::string, std::string> &options,
