@@ -17,6 +17,7 @@
 #include "ge/ge_api_types.h"
 
 namespace ge {
+const char_t *kFrozenInputIndexes = "ge.exec.frozenInputIndexes";
 GraphNode::GraphNode(const GraphId graph_id) : graph_id_(graph_id), sem_(1U), const_mem_(), feature_mem_() {
   std::string opt;
   (void)GetContext().GetOption(GRAPH_MAX_PARALLEL_MODEL_NUM, opt);
@@ -53,6 +54,22 @@ void GraphNode::IncreaseLoadCount() {
     return;
   }
   ++load_count_;
+}
+
+Status GraphNode::ParseFrozenInputIndex() {
+  std::string frozen_input;
+  (void)ge::GetContext().GetOption(kFrozenInputIndexes, frozen_input);
+  if (frozen_input.empty()) {
+    return SUCCESS;
+  }
+  std::vector<std::string> frozen_inputs = StringUtils::Split(frozen_input, ',');
+  for (auto index : frozen_inputs) {
+    int32_t frozen_input_index = -1;
+    GE_ASSERT_SUCCESS(ConvertToInt32(index, frozen_input_index));
+    GE_ASSERT_TRUE((frozen_input_index >= 0), "Frozen_input_index must be greater than zero: %u", frozen_input_index);
+    frozen_input_indexes_.insert(static_cast<uint32_t>(frozen_input_index));
+  }
+  return SUCCESS;
 }
 
 void GraphNode::SetLoaded() {

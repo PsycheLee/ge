@@ -378,6 +378,7 @@ Status InnerSession::LoadGraph(const uint32_t graph_id,
   FlowModelPtr ge_root_model = graph_node->GetFlowModel();
   GE_CHECK_NOTNULL(ge_root_model);
   UpdateThreadContext(str_options);
+  GE_ASSERT_SUCCESS(graph_node->ParseFrozenInputIndex(), "Parse frozen input index failed");
   auto ret = graph_manager_.LoadGraph(ge_root_model, graph_node, stream);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Load][Graph] Failed, graph_id:%u.", graph_node->GetGraphId());

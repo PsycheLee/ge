@@ -1460,6 +1460,15 @@ TEST_F(UtestDavinciModel, InitRealSizeAndShapeInfo_succ1) {
   EXPECT_EQ(model.InitRealSizeAndShapeInfo(graph, node_output), SUCCESS);
 }
 
+TEST_F(UtestDavinciModel, test_GenFrozenInputIndex) {
+  DavinciModel model(0, nullptr);
+  model.zero_copy_input_indexes_ = {1};
+  unordered_set<uint32_t> frozen_input_indexes;
+  frozen_input_indexes.insert(0);
+  model.GenNoFrozenInputIndexes(frozen_input_indexes);
+  EXPECT_EQ(model.zero_copy_input_indexes_no_frozen_.size(),1);
+}
+
 TEST_F(UtestDavinciModel, InitRealSizeAndShapeInfo_succ2) {
   DavinciModel model(0, nullptr);
   ComputeGraphPtr graph = MakeShared<ComputeGraph>("test_graph");

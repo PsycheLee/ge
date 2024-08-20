@@ -2996,6 +2996,18 @@ Status DavinciModel::GetInputOutputDescInfo(std::vector<InputOutputDescInfo> &in
   return SUCCESS;
 }
 
+void DavinciModel::GenNoFrozenInputIndexes(
+  std::unordered_set<uint32_t> &frozen_input_indexes) {
+    if (frozen_input_indexes.empty()) {
+      return;
+    }
+    for (size_t i = 0; i < zero_copy_input_indexes_.size(); i++) {
+      if (frozen_input_indexes.count(zero_copy_input_indexes_[i]) == 0) {
+        zero_copy_input_indexes_no_frozen_.push_back(zero_copy_input_indexes_[i]);
+      }
+    }
+  }
+
 ///
 /// @ingroup ge
 /// @brief Get dynamic batch_info
@@ -5665,11 +5677,16 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
     return ACL_ERROR_GE_PARAM_INVALID;
   }
 
-  GE_ASSERT_SUCCESS(ConstructZeroCopyIoActiveBaseAddrs(zero_copy_input_indexes_,
-                                                       input_index_to_allocation_ids_,
-                                                       input_data.blobs,
-                                                       input_tensor, true,
-                                                       input_index_to_active_mem_base_addrs_));
+  GE_ASSERT_SUCCESS(ConstructZeroCopyIoActiveBaseAddrs(is_skip_frozen_input_index_ ? zero_copy_input_indexes_no_frozen_ : 
+                                                                                zero_copy_input_indexes_,
+                                                        input_index_to_allocation_ids_,
+                                                        input_data.blobs,
+                                                        input_tensor, true,
+                                                        input_index_to_active_mem_base_addrs_));
+  // 非首次刷新零拷贝地址后，使用不变的zero_copy_no_frozen
+  if (!is_skip_frozen_input_index_ && !zero_copy_input_indexes_no_frozen_.empty()) {
+    is_skip_frozen_input_index_ = true;
+  }
   GE_ASSERT_SUCCESS(ConstructZeroCopyIoActiveBaseAddrs(zero_copy_output_indexes_,
                                                        output_index_to_allocation_ids_,
                                                        output_data.blobs,
