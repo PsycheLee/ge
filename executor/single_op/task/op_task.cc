@@ -983,7 +983,7 @@ Status AiCpuBaseTask::UpdateExtInfo(const std::vector<GeTensorDesc> &input_desc,
     }
     }
   }
-
+  // aicpu_ext_handle_->GetExtInfoLen() 已校验过非空
   GE_CHK_RT_RET(rtMemcpyAsync(ext_info_addr_dev_,
                               aicpu_ext_handle_->GetExtInfoLen(), // check size
                               aicpu_ext_handle_->GetExtInfo(),
@@ -1181,8 +1181,11 @@ Status AiCpuTask::LaunchKernel(rtStream_t const stream) {
   SetTaskTag();
   const tagRtMemcpyKind memcpy_kind =
       ((deploy_type_flag_ == static_cast<int32_t>(RT_KERNEL_HOST_ONLY)) ? memcpy_kind_ : RT_MEMCPY_HOST_TO_DEVICE_EX);
-  auto ret = rtMemcpyAsync(io_addr_, io_addr_size_, io_addr_host_.data(), io_addr_host_.size() * sizeof(void *),
-                           memcpy_kind, stream);
+  auto ret = RT_ERROR_NONE;
+  if (io_addr_host_.size() > 0U) {
+    ret = rtMemcpyAsync(io_addr_, io_addr_size_, io_addr_host_.data(), io_addr_host_.size() * sizeof(void *),
+                             memcpy_kind, stream);
+  }
   if (ret != RT_ERROR_NONE) {
     GELOGE(FAILED, "[MemcpyAsync][Date] failed. ret = %d, task = %s", ret, this->op_type_.c_str());
     REPORT_CALL_ERROR("E19999", "rtMemcpyAsync data failed, ret = %d, task = %s", ret, this->op_type_.c_str());
@@ -1858,7 +1861,7 @@ MixL2OpTask::~MixL2OpTask() noexcept {
 
 Status NpuGetFloatStatusTask::LaunchKernel(rtStream_t const stream) {
   GELOGD("NpuGetFloatStatusTask launch in.");
-  GE_CHK_RT_RET(rtMemcpyAsync(args_, args_size_, &output_addr_, args_size_, RT_MEMCPY_HOST_TO_DEVICE, stream));
+  GE_CHK_RT_RET(rtMemcpyAsync(args_, args_size_, &output_addr_, args_size_, RT_MEMCPY_HOST_TO_DEVICE_EX, stream));
   GE_CHK_RT_RET(ge::rtNpuGetFloatStatus(args_, output_size_, mode_, stream));
   return SUCCESS;
 }
@@ -1882,7 +1885,7 @@ Status NpuClearFloatStatusTask::LaunchKernel(rtStream_t const stream) {
 
 Status NpuGetFloatDebugStatusTask::LaunchKernel(rtStream_t const stream) {
   GELOGD("NpuGetFloatDebugStatusTask launch in.");
-  GE_CHK_RT_RET(rtMemcpyAsync(args_, args_size_, &output_addr_, args_size_, RT_MEMCPY_HOST_TO_DEVICE, stream));
+  GE_CHK_RT_RET(rtMemcpyAsync(args_, args_size_, &output_addr_, args_size_, RT_MEMCPY_HOST_TO_DEVICE_EX, stream));
   GE_CHK_RT_RET(ge::rtNpuGetFloatDebugStatus(args_, output_size_, mode_, stream));
   return SUCCESS;
 }
