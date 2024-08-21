@@ -462,41 +462,6 @@ TEST_F(spacesize_calculator_ut, tbe_nchw_success)
     }
 }
 
-TEST_F(spacesize_calculator_ut, tbe_nchw_value_skip_size0_success)
-{
-    GeShape in_shape({4,3,7,7});
-    GeTensorDesc in_tensor_desc(in_shape);
-    in_tensor_desc.SetFormat(FORMAT_NCHW);
-    in_tensor_desc.SetDataType(DT_INT8);
-
-    GeShape out_shape({6,4,7,7});
-    GeTensorDesc out_tensor_desc(out_shape);
-    out_tensor_desc.SetFormat(FORMAT_NCHW);
-    out_tensor_desc.SetDataType(DT_UINT8);
-    ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
-    CreateTensorSizeGraphWithAllDataType(graph, in_tensor_desc, out_tensor_desc, 6);
-
-    bool value_skip = true;
-    for (auto node : graph->GetDirectNode()) {
-      ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
-      for (uint32_t i = 0; i < op_desc_ptr->GetInputsSize(); i++) {
-        ge::GeTensorDescPtr in_tensor_desc_ptr = op_desc_ptr->MutableInputDesc(i);
-        ge::AttrUtils::SetBool(in_tensor_desc_ptr, "valueSkip", value_skip);
-        value_skip = (value_skip == true) ? false : true;
-      }
-    }
-
-    Status status = space_size_calculator_ptr_->CalculateRunningParams(*(graph.get()));
-    EXPECT_EQ(fe::SUCCESS, status);
-
-    for (auto node : graph->GetDirectNode()) {
-      ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
-      std::vector<uint32_t> input_size_vec = {0,640,0,1216,0,2400,0,4736,0,1216,0,4736};
-      std::vector<uint32_t> output_size_vec = {1216,1216,1216,2400,2400,4736,4736,9440,9440,2400,4736,9440};
-      VerifyTensorSize(op_desc_ptr, input_size_vec, output_size_vec);
-    }
-}
-
 TEST_F(spacesize_calculator_ut, tbe_chwn_success)
 {
     GeShape in_shape({9,3,5,5});

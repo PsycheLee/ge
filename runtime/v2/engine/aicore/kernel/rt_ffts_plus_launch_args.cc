@@ -267,10 +267,6 @@ ge::graphStatus RtFFTSKernelLaunchArgs::RedirectTilingAddr() {
          args_desc_.offsets[kTailTilingData], args_desc_.offsets[kArgsHostAddr]);
 
   if (node_desc_.need_atomic) {
-    if (!ge::IntegerChecker<uint16_t>::Compat(args_desc_.offsets[kAtomTilingData])) {
-      GELOGE(ge::FAILED, "Atomic tilingData offset overflow %zu", args_desc_.offsets[kAtomTilingData]);
-      return ge::GRAPH_FAILED;
-    }
     atom_tiling_data_.Init(node_desc_.max_atom_tiling_data, GetArgsPointer<void>(kAtomTilingData));
     atom_tail_tiling_data_.Init(node_desc_.max_atom_tail_tiling_data, GetArgsPointer<void>(kAtomTailTilingData));
   }

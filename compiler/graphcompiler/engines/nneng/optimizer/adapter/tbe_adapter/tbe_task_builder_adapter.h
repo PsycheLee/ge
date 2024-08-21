@@ -116,18 +116,10 @@ class TbeTaskBuilderAdapter : public TaskBuilderAdapter {
 
   Status InitInputGenPlaceholder();
 
-  Status InitInputOnFoldedMode();
-
   Status GetInputIndexOffsetInfos(InputIndexOffsetInfo &index_offset_info);
 
   Status FeedInputAddrByAnchor(const ge::InDataAnchorPtr &anchor, InputIndexOffsetInfo &index_offset_info,
                                bool is_gen_place_holder = false);
-
-  void FeedInputArgsInfoByAnchor(const ge::InDataAnchorPtr &anchor, InputIndexOffsetInfo &index_offset_info,
-                                 size_t &dyn_input_cnt);
-
-  bool CheckIsNullOptionalInput(const ge::InDataAnchorPtr &in_anchor,
-                                const uint32_t &para_type) const;
 
   bool GetUnknownShapeFlag();
 

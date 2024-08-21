@@ -456,26 +456,6 @@ TEST_F(STEST_TbeTaskBuilderAdapter, check_size_failed_change_input)
   EXPECT_EQ(adapter.Init(), fe::FAILED);
 }
 
-TEST_F(STEST_TbeTaskBuilderAdapter, check_value_skip_failed_change_input)
-{
-  NodePtr node = CreateNode(true);
-  ge::OpDesc::Vistor<ge::GeTensorDesc> tensors_input = node->GetOpDesc()->GetAllInputsDesc();
-  bool value_skip = true;
-  for (size_t i = 0; i < tensors_input.size(); i++) {
-    ge::GeTensorDesc tensor_input = tensors_input.at(i);
-    CheckSizeFuction(tensor_input);
-    node->GetOpDesc()->UpdateInputDesc(i, tensor_input);
-
-    ge::GeTensorDescPtr tensor_input_ptr = node->GetOpDesc()->MutableInputDesc(i);
-    ge::AttrUtils::SetBool(tensor_input_ptr, "valueSkip", value_skip);
-    value_skip = (value_skip == true) ? false : true;
-  }
-
-  TbeTaskBuilderAdapter adapter(*node, context_);
-  EXPECT_EQ(adapter.Init(), fe::FAILED);
-}
-
-
 TEST_F(STEST_TbeTaskBuilderAdapter, check_size_failed_change_output)
 {
   NodePtr node = CreateNode(true);
@@ -843,15 +823,6 @@ TEST_F(STEST_TbeTaskBuilderAdapter, init_input) {
   EXPECT_EQ(res, fe::SUCCESS);
 }
 
-TEST_F(STEST_TbeTaskBuilderAdapter, CheckIsNullOptionalInput) {
-  auto node = CreateUnknownShapeNode("Conv_test");
-  ge::InDataAnchorPtr in_anchor = std::make_shared<ge::InDataAnchor>(node, 0);
-  bool bres = adapter_->CheckIsNullOptionalInput(in_anchor, 1U);
-  EXPECT_EQ(bres, true);
-  bres = adapter_->CheckIsNullOptionalInput(in_anchor, 0U);
-  EXPECT_EQ(bres, false);
-}
-
 TEST_F(STEST_TbeTaskBuilderAdapter, InitInputOnEachMode) {
   ge::ComputeGraphPtr graph = std::make_shared<ComputeGraph>("graph");
   InitGraph1(graph);
@@ -885,9 +856,7 @@ TEST_F(STEST_TbeTaskBuilderAdapter, InitInputOnEachMode) {
   input_type_list.emplace_back(0);
   input_type_list.emplace_back(1);
   (void)ge::AttrUtils::SetListInt(adapter_->op_desc_, kInputParaTypeList, input_type_list);
-  auto res = adapter_->InitInputOnFoldedMode();
-  EXPECT_EQ(res, fe::SUCCESS);
-  res = adapter_->InitInputNoPlaceholder();
+  auto res = adapter_->InitInputNoPlaceholder();
   EXPECT_EQ(res, fe::SUCCESS);
   adapter_->input_addrs_.clear();
   res = adapter_->InitInputGenPlaceholder();
