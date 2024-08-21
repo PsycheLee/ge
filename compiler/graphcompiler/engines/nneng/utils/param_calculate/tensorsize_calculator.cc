@@ -90,13 +90,6 @@ Status TensorSizeCalculator::CalcInputOpTensorSize(const ge::NodePtr &node, cons
     if (tensor_desc_ptr == nullptr) {
       continue;
     }
-    bool value_skip = false;
-    (void)ge::AttrUtils::GetBool(tensor_desc_ptr, "valueSkip", value_skip);
-    if (value_skip) {
-      FE_LOGD("The tensor size of input[%zu] is 0 for valueSkip is true.", i);
-      ge::TensorUtils::SetSize(*tensor_desc_ptr, 0);
-      continue;
-    }
     int64_t tensor_size = -1;
     int64_t input_memory_scope = 0;
     (void)ge::AttrUtils::GetInt(tensor_desc_ptr, ge::ATTR_NAME_TENSOR_MEMORY_SCOPE, input_memory_scope);
