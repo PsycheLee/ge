@@ -1007,10 +1007,7 @@ Status GeExecutor::LoadModelFromDataWithArgs(uint32_t &model_id, const ModelData
 
   const ModelParam model_param{model_data.priority, reinterpret_cast<uintptr_t>(load_arg.dev_ptr), load_arg.mem_size,
                                reinterpret_cast<uintptr_t>(load_arg.weight_ptr), load_arg.weight_size};
-  GE_ASSERT_SUCCESS(
-      ModelManager::GetInstance().LoadModelOffline(model_data, model_param, model_id, load_arg.rt_session),
-      "Load model offline failed.");
-  return SUCCESS;
+  return ModelManager::GetInstance().LoadModelOffline(model_data, model_param, model_id, load_arg.rt_session);
 }
 
 /**
