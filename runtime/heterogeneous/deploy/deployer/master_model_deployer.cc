@@ -508,8 +508,7 @@ Status MasterModelDeployer::SetDeployResult(const DeployState &state,
   deploy_result.is_exception_catch = state.IsEnableExceptionCatch();
   deploy_result.is_dynamic_sched = state.GetIsDynamicSched();
   deploy_result.dev_abnormal_callback = []() -> Status {
-    Status ret = DeployerProxy::GetInstance().GetDeviceAbnormalCode();
-    return (ret != SUCCESS) ? ret : DeployerProxy::GetInstance().GetNodeStat();
+    return DeployerProxy::GetInstance().GetDeviceAbnormalCode();
   };
   if (state.DeployWithFlow()) {
     auto *route = DeployContext::LocalContext().QueryFlowRoute(state.GetRootModelId());
