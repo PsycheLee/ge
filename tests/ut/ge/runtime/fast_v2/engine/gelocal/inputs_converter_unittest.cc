@@ -333,13 +333,13 @@ ComputeGraphPtr BuildRefDataInSubGraph() {
 
   auto then_graph = [&]() {
     DEF_GRAPH(g) {
-                   CHAIN(NODE("data", "Data")->NODE("input", "RefData")->NODE(assign)->NODE("cast", "Cast")->NODE("NetOutput1", "NetOutput"));
+                   CHAIN(NODE("data", "RefData")->NODE(assign)->NODE("cast", "Cast")->NODE("NetOutput1", "NetOutput"));
                    CHAIN(NODE(const1)->EDGE(0, 1)->NODE("assign", "Assign"));
                  };
     return ToComputeGraph(g);
   }();
   then_graph->SetName("then");
-  auto data_node = then_graph->FindFirstNodeMatchType("Data");
+  auto data_node = then_graph->FindFirstNodeMatchType("RefData");
   ge::AttrUtils::SetInt(data_node->GetOpDesc(), "index", 0);
   ge::AttrUtils::SetInt(data_node->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
   auto netoutput_node = then_graph->FindFirstNodeMatchType("NetOutput");
@@ -351,12 +351,12 @@ ComputeGraphPtr BuildRefDataInSubGraph() {
 
   auto else_graph = []() {
     DEF_GRAPH(g) {
-                   CHAIN(NODE("data", "Data")->NODE("input", "RefData")->NODE("cast1", "Cast")->NODE("NetOutput", "NetOutput"));
+                   CHAIN(NODE("data", "RefData")->NODE("cast1", "Cast")->NODE("NetOutput", "NetOutput"));
                  };
     return ToComputeGraph(g);
   }();
   else_graph->SetName("else");
-  data_node = else_graph->FindFirstNodeMatchType("Data");
+  data_node = else_graph->FindFirstNodeMatchType("RefData");
   ge::AttrUtils::SetInt(data_node->GetOpDesc(), "index", 0);
   ge::AttrUtils::SetInt(data_node->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
 
@@ -792,7 +792,7 @@ TEST_F(InputsConverterUt, ConvertRefDataInSubGraphOk) {
 
   // lowering refdata in subgraph
   auto then_graph = graph->GetSubgraph("then");
-  auto refdata_in_then = then_graph->FindNode("input");
+  auto refdata_in_then = then_graph->FindNode("data");
   auto then_ret = LoweringRefDataNode(refdata_in_then, lower_input);
   ASSERT_TRUE(then_ret.result.IsSuccess());
   EXPECT_EQ(then_ret.order_holders.size(), 0);
@@ -812,7 +812,7 @@ TEST_F(InputsConverterUt, ConvertRefDataInSubGraphFailed) {
 
   // lowering refdata in subgraph
   auto then_graph = graph->GetSubgraph("then");
-  auto refdata_in_then = then_graph->FindNode("input");
+  auto refdata_in_then = then_graph->FindNode("data");
   auto then_ret = LoweringRefDataNode(refdata_in_then, lower_input);
   ASSERT_FALSE(then_ret.result.IsSuccess());
 }

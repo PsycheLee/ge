@@ -251,8 +251,12 @@ LowerResult LoweringUnfedDataNode(const ge::NodePtr &node, const LowerInput &low
 LowerResult LoweringRefDataNode(const ge::NodePtr &node, const LowerInput &lower_input) {
   // refdata in subgraph
   if (node->GetOwnerComputeGraphBarePtr()->GetParentNodeBarePtr() != nullptr) {
+    const auto &origin_refdata_node = ge::NodeUtils::GetParentInput(node);
+    GE_ASSERT_NOTNULL(origin_refdata_node);
+    GE_ASSERT_TRUE(origin_refdata_node->GetType() == ge::REFDATA, "Get origin refdata failed, got node %s[%s]",
+                   origin_refdata_node->GetNamePtr(), origin_refdata_node->GetTypePtr());
     auto builder = []() -> std::vector<bg::ValueHolderPtr> { return {}; };
-    auto origin_refdata = lower_input.global_data->GetOrCreateUniqueValueHolder(node->GetName(), builder);
+    auto origin_refdata = lower_input.global_data->GetOrCreateUniqueValueHolder(origin_refdata_node->GetName(), builder);
     if (origin_refdata.size() < 2U) {
       return CreateErrorLowerResult("Failed to get refdata addr from global data %s.", node->GetNamePtr());
     }

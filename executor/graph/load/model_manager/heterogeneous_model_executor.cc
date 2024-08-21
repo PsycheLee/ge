@@ -190,6 +190,7 @@ HeterogeneousModelExecutor::HeterogeneousModelExecutor(const FlowModelPtr &flow_
       model_index_info_(deploy_result.model_index_info),
       datagw_request_bindings_(deploy_result.datagw_request_bindings),
       is_dynamic_sched_(deploy_result.is_dynamic_sched),
+      is_exception_catch_(deploy_result.is_exception_catch),
       abnormal_status_callback_info_(deploy_result.abnormal_status_callback_info),
       model_trimming_edges_model_instances_(deploy_result.model_trimming_edges_model_instances) {
 }
@@ -308,15 +309,26 @@ Status HeterogeneousModelExecutor::Initialize() {
   GE_CHECK_NOTNULL(exchange_service_);
   GE_CHK_STATUS_RET(io_helper_.Initialize(), "Failed to init model io helper.");
 
-  if (is_dynamic_sched_) {
-    GE_CHK_STATUS_RET(DynamicSchedQueueInitialize(),
+  if (is_exception_catch_ || is_dynamic_sched_) {
+    GE_CHK_STATUS_RET(process_forwarding_.Initialize(status_input_queue_attrs_),
+                      "Inner process message forwarding module initialize failed.");
+    GE_CHK_STATUS_RET(DynamicSchedQueueInitialize(is_dynamic_sched_),
                       "DynamicSched, failed to initialize dynamic sched queue");
   }
   AbnormalStatusCallbackInit();
   return SUCCESS;
 }
 
-Status HeterogeneousModelExecutor::DynamicSchedQueueInitialize() {
+Status HeterogeneousModelExecutor::DynamicSchedQueueInitialize(const bool is_dynamic_sched) {
+  for (const auto &id : status_input_queue_attrs_) {
+    auto ret = rtMemQueueAttach(id.device_id, id.queue_id, kAttachTimeOut);
+    GE_CHK_BOOL_RET_STATUS(ret == RT_ERROR_NONE, FAILED,
+        "DynamicSched, mem queue attach failed, device_id=%d, status_input_queue_ids queue_id=%u, ret=%d",
+        id.device_id, id.queue_id, ret);
+  }
+  if (!is_dynamic_sched) {
+    return SUCCESS;
+  }
   // app 请求相应的逻辑queue id和物理queue id
   for (uint32_t i = 0U; i < sched_input_queue_attrs_.size(); i++) {
     auto iter = datagw_request_bindings_.find(sched_input_queue_attrs_[i].global_logic_id);
@@ -325,13 +337,6 @@ Status HeterogeneousModelExecutor::DynamicSchedQueueInitialize() {
     datagw_rqt_to_rsp_[iter->second] = sched_input_queue_attrs_[i]; // 获得datagw逻辑input queue到app物理queueid映射
     GELOGI("DynamicSched, scheding request, find datagw input indices=%d to sched app output queueid=%u.",
         iter->second, sched_input_queue_attrs_[i].queue_id);
-  }
-
-  for (auto id : status_input_queue_attrs_) {
-    auto drv_ret = rtMemQueueAttach(id.device_id, id.queue_id, kAttachTimeOut);
-    GE_CHK_BOOL_RET_STATUS(drv_ret == RT_ERROR_NONE, FAILED,
-        "DynamicSched, mem queue attach failed, device_id=%d, status_input_queue_ids queue_id=%u, ret=%d",
-        id.device_id, id.queue_id, drv_ret);
   }
 
   for (auto id : sched_input_queue_attrs_) {
@@ -1601,10 +1606,19 @@ Status HeterogeneousModelExecutor::ModelRunStart() {
       });
       sched_threads_.emplace_back(std::move(sched_thread));
     }
+  }
+  if (is_dynamic_sched_ || is_exception_catch_) {
     status_run_thread_ = std::thread([this]() {
       GetThreadLocalContext() = run_context_;
       GE_CHK_STATUS(StatusRun(), "DynamicSched, StatusRun failed");
     });
+    auto func = [this](const domi::SubmodelStatus& request) {
+      GE_CHK_BOOL_RET_STATUS(status_messages_queue_.Push(std::move(request)), INTERNAL_ERROR, "Failed to enqueue msg");
+      return SUCCESS;
+    };
+    GE_CHK_STATUS_RET(process_forwarding_.RegisterCallBackFunc(StatusQueueMsgType::STATUS, func),
+                      "Failed to register status callback func");
+    process_forwarding_.Start();
   }
   return SUCCESS;
 }
@@ -1962,13 +1976,12 @@ Status HeterogeneousModelExecutor::StatusRun() {
   while (run_flag_) {
     GE_DISMISSABLE_GUARD(report_error, []() { REPORT_CALL_ERROR("E19999", "Status run failed."); });
     GELOGD("DynamicSched start to dequeue status info, size=%zu", status_input_queue_attrs_.size());
-    domi::SubmodelStatus submodel_status;
     GE_CHK_BOOL_RET_STATUS(status_input_queue_attrs_.size() != 0, FAILED,
         "DynamicSched, status input queue size is 0!");
-    const uint32_t queue_id = status_input_queue_attrs_[0].queue_id;
-    const int32_t device_id = status_input_queue_attrs_[0].device_id;
-    if (GetQueueInfoByDequeueMbuf(device_id, queue_id, submodel_status, kDequeueMbufWaitTime) != SUCCESS) {
-      continue;
+    domi::SubmodelStatus submodel_status;
+    if ((!status_messages_queue_.Pop(submodel_status))) {
+      GELOGI("Status message blocking queue is stopped.");
+      break;
     }
     for (int32_t i = 0; i < submodel_status.queue_statuses_size(); ++i) {
       UpdateQueueStatusInfo(submodel_status, i);
@@ -2190,14 +2203,18 @@ Status HeterogeneousModelExecutor::ModelRunStop() {
     (void) input_queue_.Push(nullptr);
     run_thread_.join();
   }
+  if (is_exception_catch_ || is_dynamic_sched_) {
+    status_messages_queue_.Stop();
+    process_forwarding_.Finalize();
+    if (status_run_thread_.joinable()) {
+      status_run_thread_.join();
+    }
+  }
   if (is_dynamic_sched_) {
     for (auto &sched_thread : sched_threads_) {
       if (sched_thread.joinable()) {
         sched_thread.join();
       }
-    }
-    if (status_run_thread_.joinable()) {
-      status_run_thread_.join();
     }
   }
   GELOGI("Model run stopped, model id = %u, deployed model id = %u", model_id_, deployed_model_id_);

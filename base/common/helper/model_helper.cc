@@ -546,6 +546,7 @@ Status ModelHelper::SaveAllModelPartiton(std::shared_ptr<OmFileSaveHelper> &om_f
 
 Status ModelHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::string &output_file,
                                   ModelBufferData &model, const GeRootModelPtr &ge_root_model) {
+  GE_ASSERT_NOTNULL(ge_model, "Ge_model is nullptr");
   if (output_file.empty()) {
     GELOGE(FAILED, "[Save][Model]GraphBuilder SaveModel received invalid file name prefix, "
            "model %s", ge_model->GetName().c_str());
@@ -554,7 +555,6 @@ Status ModelHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::string 
     return FAILED;
   }
 
-  GE_IF_BOOL_EXEC(ge_model == nullptr, GELOGE(FAILED, "Ge_model is nullptr"); return FAILED);
   std::shared_ptr<OmFileSaveHelper> om_file_save_helper = ge::MakeShared<OmFileSaveHelper>();
   GE_CHECK_NOTNULL(om_file_save_helper);
   ge::Buffer model_buffer;

@@ -211,6 +211,43 @@ TEST_F(ConvertBatchAttrToUdfPassTest, TimeBatch_CountBatch_Run_Success) {
   ASSERT_EQ(node_node0_count_batch->GetOutDataAnchor(0)->IsLinkedWith(node_node0->GetInDataAnchor(1)), true);
 }
 
+TEST_F(ConvertBatchAttrToUdfPassTest, TimeBatch_CountBatch_with_catch_exception) {
+  ge::ProcessNodeEngineRegisterar udf_engine_register __attribute__((unused)) (
+      PNE_ID_UDF, []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::UdfProcessNodeEngine(); });
+  auto data0 = dflow::FlowData("Data0", 0);
+  auto data1 = dflow::FlowData("Data1", 1);
+  auto node0 = dflow::FlowNode("Node0", 2, 1).SetInput(0, data0).SetInput(1, data1);
+  auto graph_pp = dflow::GraphPp("graph_pp", BuildGeGraph);
+  node0.AddPp(graph_pp);
+  dflow::TimeBatch time_batch = {0};
+  time_batch.time_window = -1;
+  dflow::DataFlowInputAttr input0_attr = {dflow::DataFlowAttrType::TIME_BATCH, &time_batch};
+  node0.MapInput(0, graph_pp, 0, {input0_attr});
+  dflow::CountBatch count_batch = {0};
+  count_batch.batch_size = 1;
+  dflow::DataFlowInputAttr input1_attr = {dflow::DataFlowAttrType::COUNT_BATCH, &count_batch};
+  node0.MapInput(1, graph_pp, 1, {input1_attr});
+
+  std::vector<dflow::FlowOperator> inputsOperator{data0, data1};
+  std::vector<dflow::FlowOperator> outputsOperator{node0};
+
+  dflow::FlowGraph flow_graph("FlowGraph");
+  flow_graph.SetInputs(inputsOperator).SetOutputs(outputsOperator);
+  auto graph = GraphUtilsEx::GetComputeGraph(flow_graph.ToGeGraph());
+  (void)AttrUtils::SetBool(graph, "_enable_exception_catch", true);
+  (void)AttrUtils::SetInt(graph, "_inputs_align_max_cache_num", 1024);
+  (void)AttrUtils::SetInt(graph, "_inputs_align_timeout", 30 * 1000);
+  (void)AttrUtils::SetBool(graph, "_inputs_align_dropout", true);
+  EXPECT_EQ(graph->GetDirectNode().size(), 3);
+  std::map<AscendString, AscendString> options = {{"ge.runFlag", "0"}};
+  Session session(options);
+  session.AddGraph(1, flow_graph.ToGeGraph());
+  std::vector<InputTensorInfo> inputs;
+  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
+  auto ret = session.BuildGraph(1, inputs);
+  EXPECT_EQ(ret, FAILED);
+}
+
 // batch deploy with attr node
 TEST_F(ConvertBatchAttrToUdfPassTest, TimeBatch_CountBatch_with_deploy_info) {
   ge::ProcessNodeEngineRegisterar udf_engine_register __attribute__((unused)) (

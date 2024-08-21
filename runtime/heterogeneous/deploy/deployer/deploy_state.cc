@@ -69,6 +69,10 @@ void DeployState::SetIsDynamicSched(const bool is_dynamic_sched) {
   is_dynamic_sched_ = is_dynamic_sched;
 }
 
+bool DeployState::IsEnableExceptionCatch() const {
+  return enable_exception_catch_;
+}
+
 void DeployState::SetLocalFlowRoutePlan(const int32_t node_id, const deployer::FlowRoutePlan &flow_route_plan) {
   local_flow_route_plan_ = std::make_pair(node_id, flow_route_plan);
 }

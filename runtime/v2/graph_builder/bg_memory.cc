@@ -11,6 +11,7 @@
 #include "bg_variable.h"
 #include "common/checker.h"
 #include "common/debug/ge_log.h"
+#include "common/types.h"
 #include "exe_graph/lowering/exe_graph_attrs.h"
 #include "exe_graph/lowering/frame_selector.h"
 #include "graph/debug/ge_attr_define.h"
@@ -89,6 +90,19 @@ std::string GetSharedMemoryVariable(const ge::GeTensorDesc &desc) {
     (void)ge::AttrUtils::GetStr(desc, ge::REF_VAR_SRC_VAR_NAME, var_shared_memory);
   }
   return var_shared_memory;
+}
+
+ge::Status GetOriginRefdataName(const ge::NodePtr &current_node, std::string &var_shared_memory) {
+  if (current_node->GetOwnerComputeGraphBarePtr()->GetParentNodeBarePtr() != nullptr) {
+    auto origin_refdata_node = current_node->GetOwnerComputeGraphBarePtr()->FindNode(var_shared_memory);
+    if ((origin_refdata_node != nullptr) && (origin_refdata_node->GetType() == ge::REFDATA)) {
+      origin_refdata_node = ge::NodeUtils::GetParentInput(origin_refdata_node);
+      GE_ASSERT_NOTNULL(origin_refdata_node);
+      var_shared_memory = origin_refdata_node->GetName();
+      GELOGD("Node %s output ref from refdata %s", current_node->GetNamePtr(), var_shared_memory.c_str());
+    }
+  }
+  return ge::SUCCESS;
 }
 
 bool IsNodeHasUnfedOptionalInput(const ge::NodePtr &node) {
@@ -205,6 +219,8 @@ std::vector<DevMemValueHolderPtr> AllocOutputMemory(TensorPlacement placement, c
                node->GetName().c_str(), i, var_shared_memory.c_str(), placement);
         return {};
       }
+      // handle ref_node of refdata in subgraph
+      GE_ASSERT_SUCCESS(GetOriginRefdataName(node, var_shared_memory));
       memories.push_back(bg::GetVariableAddr(var_shared_memory, global_data, op_desc->GetStreamId()));
     } else {
       memories.push_back(AllocMemories(placement, {output_sizes[i]}, global_data, op_desc->GetStreamId())[0]);
