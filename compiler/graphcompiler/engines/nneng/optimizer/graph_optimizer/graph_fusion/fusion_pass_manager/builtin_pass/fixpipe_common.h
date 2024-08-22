@@ -17,6 +17,7 @@
 #include <vector>
 #include "common/fe_log.h"
 #include "common/graph/fe_graph_utils.h"
+#include "common/util/op_info_util.h"
 #include "fusion_rule_manager/fusion_cycle_detector.h"
 #include "graph/anchor.h"
 #include "graph/compute_graph.h"
@@ -35,101 +36,91 @@ namespace fe {
 using std::queue;
 using std::set;
 using std::unordered_set;
-extern const std::string FIXPIPE_PASS_NAME;
-extern const std::string PATTERN_CONV;
-extern const std::string PATTERN_RELU;
-extern const std::string PATTERN_QUANT;
-extern const std::string SOCINFO;
-extern const std::string CONV2D_BACKPROPINPUTD;
-extern const std::string CONV2D_BACKPROPINPUT;
-extern const std::string CONV2D_TRANSPOSED;
-extern const std::string CONV2D_TRANSPOSE;
-extern const std::string CONV2D_BACKPROPFILTERD;
-extern const std::string CONV3D;
-extern const std::string CONV3D_BACKPROPINPUTD;
-extern const std::string CONV3D_TRANSPOSED;
-extern const std::string CONV3D_BACKPROPINPUT;
-extern const std::string CONV3D_TRANSPOSE;
-extern const std::string CONV3D_BACKPROPFILTERD;
-extern const std::string DEPTHWISE_CONV2D;
-extern const std::string MATMUL;
-extern const std::string MATMULV2;
-extern const std::string BATCH_MATMUL;
-extern const std::string BATCH_MATMULV2;
-extern const std::string FULLYCONNECTION;
-extern const std::string DEPTHWISECONV2DBACKPROPFILTERD;
-extern const std::string DEPTHWISECONV2DBACKPROPINPUTD;
-extern const std::string MERGE;
-extern const std::string ASCENDREQUANT;
-extern const std::string ASCENDREQUANTS16;
-extern const std::string DEQUANTIZE;
-extern const std::string ASCENDDEQUANT;
-extern const std::string ASCENDDEQUANT16;
-extern const std::string ASCENDQUANT;
-extern const std::string QUANTIZE;
-extern const std::string ASCENDANTIQUANT;
-extern const std::string ADD;
-extern const std::string ADDV2;
-extern const std::string ADDN;
-extern const std::string SUB;
-extern const std::string RELUGRAD;
-extern const std::string RELUGRADV2;
-extern const std::string RELUV2;
-extern const std::string RELU6D;
-extern const std::string LEAKYRELU;
-extern const std::string PRELU;
-extern const std::string SIGMOID;
-extern const std::string ELU;
-extern const std::string TANH;
-extern const std::string FIXPIPE;
-extern const std::string FUSIONOPLIST;
-extern const std::string ACTIVATIEUNIT;
-extern const std::string ELTWISE_MODE;
-extern const std::string CUBEUNIT;
-extern const std::string PRECONVUNIT;
-extern const std::string PREACTUNIT;
-extern const std::string POSTELTWISEUNIT;
-extern const std::string POSTACTUNIT;
-extern const std::string POSTQUANTUNIT;
-extern const std::string POSTTRANSFORMUNIT;
-extern const std::string X1INPUTNAME;
-extern const std::string X2INPUTNAME;
-extern const std::string YOUTPUTNAME;
-extern const std::string QUANTSCALE0INPUT;
-extern const std::string RELUWEIGHT0INPUT;
-extern const std::string CLIPVALUE0INPUT;
-extern const std::string QUANTSCALE1INPUT;
-extern const std::string RELUWEIGHT1INPUT;
-extern const std::string CLIPVALUE1INPUT;
-extern const std::string ANTIQUANTSACALEINPUT;
-extern const std::string ANTIQUANTOFFSETINPUT;
-extern const std::string ATTR_SCALA;
-extern const std::string ATTR_NEEDJUDGE_DTYPE;
-extern const std::string ATTR_ELTWISEMODE;
+extern const std::string kFixpipePassName;
+extern const std::string kPatternConv;
+extern const std::string kPatternRelu;
+extern const std::string kPatternQuant;
+extern const std::string kConv2DBackpropInputD;
+extern const std::string kConv2DBackpropFilterD;
+extern const std::string kConv3D;
+extern const std::string kConv3DBackpropInputD;
+extern const std::string kConv3DTransposeD;
+extern const std::string kDepthwiseConv2D;
+extern const std::string kMatMul;
+extern const std::string kMatMulV2;
+extern const std::string kBatchMatMulV2;
+extern const std::string kDepthwiseConv2DBackpropFilterD;
+extern const std::string kDepthwiseConv2DBackpropInputD;
+extern const std::string kMerge;
+extern const std::string kAscendDequant;
+extern const std::string kAscendQuant;
+extern const std::string kAscendAntiQuant;
+extern const std::string kAdd;
+extern const std::string kSub;
+extern const std::string kLeakyRelu;
+extern const std::string kPRelu;
+extern const std::string kSigmoid;
+extern const std::string kElu;
+extern const std::string kTanh;
+extern const std::string kFixPipe;
+extern const std::string kFusionOpList;
+extern const std::string kUnitList;
+extern const std::string kEltwiseMode;
+extern const std::string kCubeUnit;
+extern const std::string kRreConv;
+extern const std::string kRreAct;
+extern const std::string kPostEltwise;
+extern const std::string kPostAct;
+extern const std::string kPostQuant;
+extern const std::string kPostTransform;
+extern const std::string kAttrScale;
+extern const std::string kAttrNeedJudgeDtype;
+extern const std::string kAttrEltwiseMode;
 extern const std::string kAttrFakeCubeNode;
-extern std::vector<std::string> CUBE_OP_TYPE_VEC;
-extern const std::unordered_set<std::string> MATMUL_LIST;
-extern const std::unordered_set<std::string> FIXPIPE_DOUBLE_OUTPUT_SUPPORT_SET;
-extern const std::unordered_set<std::string> kAtomicWriteCubeSet;
-extern const std::unordered_set<ge::Format> MATMUL_OUTPUT_NOT_SUPPORT_SET;
-extern std::mutex mutex_;
-extern const std::map<std::string, std::string> INSTRUCNAME2FIXPIPENAME;
-extern const bool ATTRTRUE;
 extern const size_t kFixpipeNodeLimited;
 extern const size_t kPassMinSize;
 extern const uint32_t kPassFlag;
 extern const uint32_t kMaxDepth;
 extern const uint32_t kEltMaxDepth;
-constexpr float relu6_value = 6.0;
-extern const uint32_t REPLACE_MERGE_FLAG;
-extern const uint64_t SUPPORT_POST_ELEMWISE_BROADCAST;
-extern std::unordered_set<std::string> kCandidateReluTypes;
+extern const float kRelu6Value;
+extern const std::vector<std::string> kSupportFixpipeCubeTypeVec;
+extern const std::unordered_set<std::string> kSupportMultipleOutputCubeSet;
+extern const std::unordered_set<std::string> kMatMulSet;
+extern const std::unordered_set<std::string> kAtomicWriteCubeSet;
+extern const std::unordered_set<std::string> kCandidateReluTypes;
+extern const std::unordered_set<ge::Format> kMatmulNotSupportFixpipeFormatSet;
+extern const std::map<std::string, std::string> kFixpipeInstruction2OpTypeMap;
+
 struct Configtype2Datatype {
   bool has_output_dtype;
   ge::DataType input_dtype;
   ge::DataType output_dtype;
 };
 using CONFIGDTYPE = Configtype2Datatype;
+
+enum class FixpipeCubeType {
+  NotCube = 0,
+  Cube = 1,
+  CubeMerge = 2
+};
+
+enum class FixpipeAbilityType {
+  SupportPostEltwiseBroadcast = 0,
+  SupportMultipleOutput = 1,
+  UseGmAtomicAdd = 2,
+  NodeCantAccess = 3,
+  FixpipeAbilityTypeBottom
+};
+
+using FixpipeAbilityAttr = int64_t;
+const FixpipeAbilityAttr kNoFixpipeAbility = 0x00UL;
+const FixpipeAbilityAttr kSupportPostEltwiseBroadcast = 0x01UL;
+const FixpipeAbilityAttr kSupportMultipleOutput = 0x02UL;
+const FixpipeAbilityAttr kUseGmAtomicAdd = 0x04UL;
+const FixpipeAbilityAttr kNodeCantAccess = 0x08UL;
+
+extern const std::array<FixpipeAbilityAttr,
+    static_cast<size_t>(FixpipeAbilityType::FixpipeAbilityTypeBottom)> kFixpipeAbilityAttrs;
 
 class FixPipeUnit {
  public:
@@ -193,6 +184,14 @@ class FixPipeNodeInfo {
   std::vector<ge::NodePtr> node_tofixpipelist_;
 };
 
+struct FixpipeMatchParams {
+  stack<FixPipeNodeInfo> cur_pass;
+  stack<uint32_t> cur_index;
+  uint64_t fixpipe_index;
+  explicit FixpipeMatchParams()
+      : fixpipe_index(0) {}
+};
+
 struct FixPipePassInfoData {
   std::vector<FixPipeNodeInfo> m_opnodes;
   uint32_t pass_index;
@@ -248,48 +247,44 @@ class FixPipeFunctionParam {
   ge::DataType datatype_;
   ge::NodePtr srcconstnode_;
 };
-
 using FixPipeFunctionParamPtr = std::shared_ptr<FixPipeFunctionParam>;
-extern const std::vector<std::string> Split(std::string &str, const std::string &pattern);
-extern size_t CalDSize(const ge::DataType &data_type);
-extern bool ReadPlatFormConfig(const bool &skip_trans, std::vector<std::string> &unit_list,
-                               std::map<std::string, std::vector<std::string>> &depends_list,
-                               std::map<std::string, std::map<std::string, std::vector<CONFIGDTYPE>>> &fixpipe_map);
-extern bool RemoveAnchor(const ge::AnchorPtr &outputanchor, const ge::AnchorPtr &inputanchor);
-extern bool HasEdge(const ge::AnchorPtr &outputanchor, const ge::AnchorPtr &inputanchor);
-extern bool AddEdges(const ge::AnchorPtr &outputanchor, const ge::AnchorPtr &inputanchor, const ge::NodePtr output,
-                     const ge::NodePtr input);
-extern Status HasInput1Node(const ge::NodePtr &vectornode);
-extern Status HasInputNode(const ge::NodePtr &vectornode, const uint32_t &input_index);
-extern ge::NodePtr GetConstNode(const ge::NodePtr &vectornode, uint32_t &depth);
-extern ge::NodePtr HasConstNode(const ge::NodePtr &vectornode);
-extern bool JudegedataUInt64(uint8_t *data, const size_t &data_size);
-extern bool JudgedataFp16(uint8_t *data, const size_t &data_size);
-template <typename T>
-bool JudgedataImpl(uint8_t *data, const size_t &data_size);
-extern bool Judgedata(uint8_t *data, const size_t &data_size, const ge::DataType &data_type);
-extern bool JudgeConstValue(const ge::NodePtr &vectornode);
-extern bool CheckIsInVector(const std::vector<FixPipeNodeInfo> &m_opnodes, const uint32_t &index = 0);
-extern uint32_t IsCubeOpType(const ge::NodePtr &node_ptr);
-extern ge::NodePtr GetMergeNodeWithCubeNode(const ge::NodePtr &node_ptr);
-bool IsInCubeVector(const ge::NodePtr &node_ptr);
-bool JudgeMergeInput(const ge::NodePtr &merge_node);
-bool IsEltwiseNode(const ge::NodePtr &node);
-bool CheckCycle(const ge::NodePtr &cur_node, const ge::Node::Vistor<ge::NodePtr> &all_nodes,
-                const std::shared_ptr<fe::FusionCycleDetector> &cycle_detector);
-bool CheckEltwiseCycleExist(const ge::NodePtr &cur_node,
-                            const std::shared_ptr<fe::FusionCycleDetector> &cycle_detector);
-void ConstrucDTypeRuleForNode(const std::vector<CONFIGDTYPE> &inout_inner,
-                              std::unordered_map<ge::DataType, std::unordered_set<ge::DataType>> &find_map);
-bool HasCorrectInOutPut(const ge::NodePtr &node, const std::vector<CONFIGDTYPE> &inout_inner);
-bool HasCorrectInput(const ge::NodePtr &node, const std::vector<CONFIGDTYPE> &inout_inner);
-bool HasCorrectOutPut(const ge::NodePtr &node, const std::vector<CONFIGDTYPE> &inout_inner);
-bool HasCorrectInOutPutNodeDataTypeForPrePass(const ge::NodePtr &node,
-                                              const std::map<std::string, \
-                                              std::map<std::string, \
-                                              std::vector<CONFIGDTYPE>>> &fixpipe_map);
-bool HasConv2dTransposeSupportMultiOutput(const ge::NodePtr &node);
-void SetFixpipeAbilityAttr(const ge::OpDescPtr &op_desc);
-bool IsCubeAtomicWrite(const ge::OpDescPtr &op_desc);
+
+class FixpipeComm {
+ public:
+  FixpipeComm() = default;;
+  ~FixpipeComm() = default;;
+  static bool ReadPlatFormConfig(const bool &skip_trans, std::vector<std::string> &unit_list,
+                                 std::map<std::string, std::vector<std::string>> &depends_list,
+                                 std::map<std::string, std::map<std::string, std::vector<CONFIGDTYPE>>> &fixpipe_map);
+  static Status CheckPeerOutNode(const ge::NodePtr &vectornode, const uint32_t &input_index);
+  static bool CheckConstValueData(const ge::NodePtr &vectornode);
+  static bool CheckIsInVector(const std::vector<FixPipeNodeInfo> &m_opnodes, const uint32_t &index = 0);
+  static FixpipeCubeType GetFixpipeCubeType(const ge::NodePtr &node_ptr);
+  static ge::NodePtr GetMergeNodeByCube(const ge::NodePtr &node_ptr);
+  static bool CheckEltwiseCycleExist(const ge::NodePtr &cur_node,
+                                     const std::shared_ptr<fe::FusionCycleDetector> &cycle_detector);
+  static void SetFixpipeAbilityAttr(const ge::OpDescPtr &op_desc, const FixpipeAbilityType &fixpipe_ability_type);
+  static void UnSetFixpipeAbilityAttr(const ge::OpDescPtr &op_desc, const FixpipeAbilityType &fixpipe_ability_type);
+  static bool CheckFixpipeAbilityAttr(const ge::OpDescPtr &op_desc, const FixpipeAbilityType &fixpipe_ability_type);
+  static bool RemoveAnchor(const ge::AnchorPtr &outputanchor, const ge::AnchorPtr &inputanchor);
+  static bool HasEdge(const ge::AnchorPtr &outputanchor, const ge::AnchorPtr &inputanchor);
+  static bool AddEdges(const ge::AnchorPtr &outputanchor, const ge::AnchorPtr &inputanchor, const ge::NodePtr output,
+                       const ge::NodePtr input);
+ private:
+  static ge::DataType TranFerString(const std::string &configstr);
+  static CONFIGDTYPE TransFerConfig2Dtype(const std::string &configstr);
+  static ge::NodePtr GetConstNode(const ge::NodePtr &vectornode, uint32_t &depth);
+  static ge::NodePtr GetConstNode(const ge::NodePtr &vectornode);
+  static bool JudegedataUInt64(uint8_t *data, const size_t &data_size);
+  static bool JudgedataFp16(uint8_t *data, const size_t &data_size);
+  template <typename T>
+  static bool JudgedataImpl(uint8_t *data, const size_t &data_size);
+  static bool Judgedata(uint8_t *data, const size_t &data_size, const ge::DataType &data_type);
+  static ge::NodePtr GetMergeNode(const ge::NodePtr &node_ptr);
+  static bool CheckMergeInput(const ge::NodePtr &merge_node);
+  static bool IsEltwiseNode(const ge::NodePtr &node);
+  static bool CheckCycle(const ge::NodePtr &cur_node, const ge::Node::Vistor<ge::NodePtr> &all_nodes,
+                         const std::shared_ptr<fe::FusionCycleDetector> &cycle_detector);
+};
 }  // namespace fe
 #endif  // FUSION_ENGINE_OPTIMIZER_GRAPH_OPTIMIZER_GRAPH_FUSION_FUSION_PASS_MANAGER_BUILTIN_PASS_FIXPIPE_COMMON_H_

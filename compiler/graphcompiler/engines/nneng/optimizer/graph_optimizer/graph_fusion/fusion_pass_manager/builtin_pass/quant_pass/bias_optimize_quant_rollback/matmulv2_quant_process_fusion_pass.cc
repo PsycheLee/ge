@@ -13,7 +13,7 @@
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/fusion_pass_registry.h"
 
 namespace fe {
-static const string MATMULV2 = "MatMulV2";
+static const string kMatMulV2 = "MatMulV2";
 
 /*
  *  fusion pattern
@@ -34,7 +34,7 @@ vector<FusionPattern *> MatmulV2QuantProcessFusionPass::DefinePatterns() {
   FusionPattern *pattern = new (std::nothrow) FusionPattern("MatmulV2QuantProcessFusion");
   FE_CHECK(pattern == nullptr, FE_LOGW("new FusionPattern object failed!"), return patterns);
   pattern->AddOpDesc(PATTERN_QUANT, {QUANT}, true)
-      .AddOpDesc(PATTERN_CUBE, {MATMULV2})
+      .AddOpDesc(PATTERN_CUBE, {kMatMulV2})
       .AddOpDesc(PATTERN_DEQUANT, {DEQUANT})
       .SetInputs(PATTERN_CUBE, {PATTERN_QUANT})
       .SetInputs(PATTERN_DEQUANT, {PATTERN_CUBE})

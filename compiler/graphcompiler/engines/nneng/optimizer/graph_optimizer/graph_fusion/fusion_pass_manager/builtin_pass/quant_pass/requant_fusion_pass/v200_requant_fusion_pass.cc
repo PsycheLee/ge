@@ -29,7 +29,6 @@ namespace fe {
 namespace {
 const string PATTERN_DEQUANT = "dequant";
 const string PATTERN_QUANT   = "quant";
-const string ASCENDREQUANT   = "AscendRequant";
 const int32_t MAX_INT9_VALUE = 255;
 const int32_t MIN_INT9_VALUE = -256;
 const uint32_t SECONDE_OPDESC_INDEX = 2;
@@ -358,7 +357,7 @@ Status V200RequantFusionPass::DealDequantV200(ge::ComputeGraph &graph, vector<ge
     DealWithCubeNodes(graph, cube_nodes, del_bias_flag, no_bias_s9_flag);
 
     auto dequant_desc = dequant_nodes[iter]->GetOpDesc();
-    ge::OpDescUtilsEx::SetType(dequant_desc, ASCENDREQUANT);
+    ge::OpDescUtilsEx::SetType(dequant_desc, kAscendRequant);
     dequant_desc->SetName("requant_" + dequant_desc->GetName());
     fusion_nodes.push_back(dequant_nodes[iter]);
     name_id.fetch_add(1, std::memory_order_relaxed);

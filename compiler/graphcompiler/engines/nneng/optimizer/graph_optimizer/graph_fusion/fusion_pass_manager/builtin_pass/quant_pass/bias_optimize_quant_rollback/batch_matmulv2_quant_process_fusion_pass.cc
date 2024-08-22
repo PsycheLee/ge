@@ -32,7 +32,7 @@ vector<FusionPattern *> BatchMatmulV2QuantProcessFusionPass::DefinePatterns() {
   FusionPattern *pattern = new (std::nothrow) FusionPattern("BatchMatmulV2QuantProcessFusion");
   FE_CHECK(pattern == nullptr, FE_LOGW("new FusionPattern object failed!"), return patterns);
   pattern->AddOpDesc(PATTERN_QUANT, {QUANT}, true)
-      .AddOpDesc(PATTERN_CUBE, {BATCH_MATMULV2})
+      .AddOpDesc(PATTERN_CUBE, {kBatchMatMulV2})
       .AddOpDesc(PATTERN_DEQUANT, {DEQUANT})
       .SetInputs(PATTERN_CUBE, {PATTERN_QUANT})
       .SetInputs(PATTERN_DEQUANT, {PATTERN_CUBE})

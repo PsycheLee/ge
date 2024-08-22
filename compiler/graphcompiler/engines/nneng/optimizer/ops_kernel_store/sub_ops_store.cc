@@ -307,7 +307,8 @@ bool SubOpsStore::CheckFormatSupported(const ge::NodePtr &node, ge::ConstGeTenso
   for (auto &op_info_format : support_formats) {
     if (IsSupportedTransType(desc_format, op_info_format)) {
       FE_LOGD("Check format successfully! Formats %s in op info lib supports this tensor [named %s, index %u].",
-              ConstFormatToStr(op_info_format).c_str(), input_or_output_info_ptr->GetName().c_str(), tensor_index);
+              ge::TypeUtils::FormatToSerialString(op_info_format).c_str(), input_or_output_info_ptr->GetName().c_str(),
+              tensor_index);
       return true;
     }
   }

@@ -160,6 +160,7 @@ set(FE_SRC_CC_LIST
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/swap_merge_cast_fusion_pass.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/concat_quant_fusion_pass.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/cube_trans_fixpipe_fusion_pass.cc
+        ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/fixpipe_ability_process_pass.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/fixpipe_pass.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/deal_quant_scale_pass.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/fixpipe_pre_quant_pass.cc

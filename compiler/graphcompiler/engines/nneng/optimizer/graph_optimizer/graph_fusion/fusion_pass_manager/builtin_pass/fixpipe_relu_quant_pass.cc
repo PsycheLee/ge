@@ -32,12 +32,12 @@ std::vector<FusionPattern *> FixPipeReluQuantPass::DefinePatterns() {
   std::vector<FusionPattern *> patterns;
   FusionPattern *pattern = new (std::nothrow) FusionPattern("fixpipereluquant");
   FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphOpt][pattern][DefPtn] new an object failed."), return patterns);
-  pattern->AddOpDesc(PATTERN_CONV, CUBE_OP_TYPE_VEC)
-          .AddOpDesc(PATTERN_RELU, {"Relu", "PRelu", "LeakyRelu", "Relu6"})
-          .AddOpDesc(PATTERN_QUANT, {"AscendQuant"})
-          .SetInputs(PATTERN_RELU, {PATTERN_CONV})
-          .SetInputs(PATTERN_QUANT, {PATTERN_RELU})
-          .SetOutput(PATTERN_QUANT);
+  pattern->AddOpDesc(kPatternConv, kSupportFixpipeCubeTypeVec)
+          .AddOpDesc(kPatternRelu, {"Relu", "PRelu", "LeakyRelu", "Relu6"})
+          .AddOpDesc(kPatternQuant, {"AscendQuant"})
+          .SetInputs(kPatternRelu, {kPatternConv})
+          .SetInputs(kPatternQuant, {kPatternRelu})
+          .SetOutput(kPatternQuant);
   patterns.push_back(pattern);
   return patterns;
 }
@@ -57,13 +57,13 @@ Status FixPipeReluQuantPass::JudgeQuantReluValue(const ge::NodePtr &relu_node, c
       return FAILED;
     }
   }
-  if (relu_node->GetType() == PRELU) {
-    if (!JudgeConstValue(relu_node)) {
+  if (relu_node->GetType() == kPRelu) {
+    if (!FixpipeComm::CheckConstValueData(relu_node)) {
       return FAILED;
     }
   }
   if (relu_node->GetType() == RELU6) {
-    if (quant_scale * relu6_value + offset < 0) {
+    if (quant_scale * kRelu6Value + offset < 0) {
       return FAILED;
     }
   }
@@ -121,7 +121,7 @@ Status FixPipeReluQuantPass::RelinkEdge(const ge::NodePtr &cube_node, const ge::
     return FAILED;
   }
   anchor_map.insert(std::make_pair(quant_node, new_relu_node->GetOutDataAnchor(0)));
-  if (relu_node->GetType() == PRELU) {
+  if (relu_node->GetType() == kPRelu) {
     if (relu_node->GetAllInDataAnchorsSize() < 2 || new_relu_node->GetAllInDataAnchorsSize() < 2) {
       REPORT_FE_ERROR("[GraphFusion][FixpipeFusion][RelinkEdge] PRelu node[%s] input size is less than 2.",
                       relu_node->GetName().c_str());
@@ -146,7 +146,7 @@ ge::NodePtr FixPipeReluQuantPass::CreateReluNode(ge::ComputeGraph &graph,
       relu_name = relu_op->GetType() + "_fixpipe_" + std::to_string(GetAtomicId());
     }
     relu_op->SetName(relu_name);
-    (void)ge::AttrUtils::SetBool(relu_op, ATTR_NEEDJUDGE_DTYPE, need_judge);
+    (void)ge::AttrUtils::SetBool(relu_op, kAttrNeedJudgeDtype, need_judge);
     auto quant_out_desc = quant_node->GetOpDesc()->MutableOutputDesc(0);
     auto relu_input_desc = relu_op->MutableInputDesc(0);
     auto relu_output_desc = relu_op->MutableOutputDesc(0);
@@ -217,8 +217,8 @@ Status FixPipeReluQuantPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping, s
   if (!ReadConfig()) {
     return NOT_CHANGED;
   }
-  ge::NodePtr cube_node = GetNodeFromMapping(PATTERN_CONV, mapping);
-  ge::NodePtr relu_node = GetNodeFromMapping(PATTERN_RELU, mapping);
+  ge::NodePtr cube_node = GetNodeFromMapping(kPatternConv, mapping);
+  ge::NodePtr relu_node = GetNodeFromMapping(kPatternRelu, mapping);
   FE_CHECK_NOTNULL(cube_node);
   FE_CHECK_NOTNULL(relu_node);
   if (cube_node->GetOutDataNodesSize() > 1 && relu_node->GetOutDataNodesSize() > 1) {
@@ -230,7 +230,7 @@ Status FixPipeReluQuantPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping, s
   std::shared_ptr<fe::FusionCycleDetector> cycle_detector = nullptr;
   FE_MAKE_SHARED(cycle_detector = std::make_shared<FusionCycleDetector>(), return FAILED);
   cycle_detector->Initialize(graph);
-  if (CheckEltwiseCycleExist(cube_node, cycle_detector) || CheckEltwiseCycleExist(relu_node, cycle_detector)) {
+  if (FixpipeComm::CheckEltwiseCycleExist(cube_node, cycle_detector) || FixpipeComm::CheckEltwiseCycleExist(relu_node, cycle_detector)) {
     return NOT_CHANGED;
   }
   return FusionImpl(graph, cube_node, relu_node, new_nodes);

@@ -743,8 +743,6 @@ TEST_F(GRAPH_FUSION_UT, converage_15) {
   EXPECT_FLOAT_EQ(tmp, 1);
   (void)ge::AttrUtils::GetFloat(op_desc_1, ATTR_OFFSET, tmp);
   EXPECT_FLOAT_EQ(tmp, 0);
-  uint32_t depth;
-  GetConstNode(nullptr, depth);
 }
 
 TEST_F(GRAPH_FUSION_UT, converage_17) {

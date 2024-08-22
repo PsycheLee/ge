@@ -77,15 +77,6 @@ uint64_t GetAtomicId() {
 
 std::string FormatToStr(ge::Format format) { return ge::TypeUtils::FormatToSerialString(format); }
 
-std::string ConstFormatToStr(const ge::Format &format) {
-  auto iter = GE_FORMAT_STRING_MAP.find(format);
-  if (iter == GE_FORMAT_STRING_MAP.end()) {
-    return "unknown-format " + std::to_string(format);
-  } else {
-    return iter->second;
-  }
-}
-
 std::string DTypeToStr(ge::DataType d_type) { return ge::TypeUtils::DataTypeToSerialString(d_type); }
 
 std::string GetCheckSupportedString(te::CheckSupportedResult &check_supported) {

@@ -336,7 +336,7 @@ Status FuzzyGeneralize::GetReshapeType(const ge::Format &origin_format, ge::GeSh
                                        const ge::NodePtr &first_node, const std::string &input_name,
                                        std::string &reshape_type) const {
   std::string op_name = first_node->GetName();
-  reshape_type = ConstFormatToStr(origin_format);
+  reshape_type = ge::TypeUtils::FormatToSerialString(origin_format);
   if (origin_format == ge::FORMAT_ND) {
     Status ret = GetReshapeTypeByOpStore(first_node, input_name, reshape_type);
     if (ret != SUCCESS) {
@@ -365,7 +365,8 @@ Status FuzzyGeneralize::GetReshapeType(const ge::Format &origin_format, ge::GeSh
   }
 
   FE_LOGD("[GraphOpt][Prepare][Generalize] node[%s] origin_format[%s], shape size is %zu, reshape_type[%s].",
-          op_name.c_str(), ConstFormatToStr(origin_format).c_str(), ori_shape.GetDims().size(), reshape_type.c_str());
+          op_name.c_str(), ge::TypeUtils::FormatToSerialString(origin_format).c_str(), ori_shape.GetDims().size(),
+          reshape_type.c_str());
   return SUCCESS;
 }
 

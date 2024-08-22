@@ -34,8 +34,7 @@ std::vector<FusionPattern *> FixPipePreQuantPass::DefinePatterns() {
   std::vector<FusionPattern *> patterns;
   FusionPattern *pattern = new (std::nothrow) FusionPattern("fixpipeprequant");
   FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphOpt][pattern][DefPtn] new an object failed."), return patterns);
-  const std::lock_guard<std::mutex> lock(mutex_);
-  pattern->AddOpDesc(PATTERN_CONV, CUBE_OP_TYPE_VEC).SetOutput(PATTERN_CONV);
+  pattern->AddOpDesc(kPatternConv, kSupportFixpipeCubeTypeVec).SetOutput(kPatternConv);
   patterns.push_back(pattern);
   return patterns;
 }
@@ -51,12 +50,12 @@ bool FixPipePreQuantPass::ReadConfig() {
   m_units_.clear();
   config_relus_.clear();
   std::map<std::string, std::vector<std::string>> depends_units;
-  ReadPlatFormConfig(false, m_units_, depends_units, m_fixpipe_map_);
-  if ((std::find(m_units_.begin(), m_units_.end(), PRECONVUNIT) == m_units_.end()) ||
-      (std::find(m_units_.begin(), m_units_.end(), PREACTUNIT) == m_units_.end())) {
+  FixpipeComm::ReadPlatFormConfig(false, m_units_, depends_units, m_fixpipe_map_);
+  if ((std::find(m_units_.begin(), m_units_.end(), kRreConv) == m_units_.end()) ||
+      (std::find(m_units_.begin(), m_units_.end(), kRreAct) == m_units_.end())) {
     return false;
   }
-  auto actunit_nodes_info = m_fixpipe_map_[PREACTUNIT];
+  auto actunit_nodes_info = m_fixpipe_map_[kRreAct];
   for (const auto &iter : actunit_nodes_info) {
     config_relus_.insert(iter.first);
   }
@@ -65,7 +64,7 @@ bool FixPipePreQuantPass::ReadConfig() {
 
 Status FixPipePreQuantPass::JudgeQuantReluValue(const ge::NodePtr &dequant_node, const ge::NodePtr &relu_node,
                                                 const ge::NodePtr &quant_node) const {
-  if (!JudgeConstValue(dequant_node)) {
+  if (!FixpipeComm::CheckConstValueData(dequant_node)) {
     return FAILED;
   }
   if (IsDumpableOp(quant_node->GetOpDesc())) {
@@ -85,13 +84,13 @@ Status FixPipePreQuantPass::JudgeQuantReluValue(const ge::NodePtr &dequant_node,
       return FAILED;
     }
   }
-  if (relu_node->GetType() == PRELU) {
-    if (!JudgeConstValue(relu_node)) {
+  if (relu_node->GetType() == kPRelu) {
+    if (!FixpipeComm::CheckConstValueData(relu_node)) {
       return FAILED;
     }
   }
   if (relu_node->GetType() == RELU6) {
-    if (quant_scale * relu6_value + offset < 0) {
+    if (quant_scale * kRelu6Value + offset < 0) {
       return FAILED;
     }
   }
@@ -136,7 +135,7 @@ Status FixPipePreQuantPass::Pattern0Parse(const ge::NodePtr &dequant_node, vecto
       std::vector<ge::NodePtr> reluquants;
       FE_LOGD("next node = quant node's name = %s type = %s",
               node_ptr->GetName().c_str(), next_node_type.c_str());
-      if (CheckEltwiseCycleExist(node_ptr, cycle_detector)) {
+      if (FixpipeComm::CheckEltwiseCycleExist(node_ptr, cycle_detector)) {
         return FAILED;
       }
       FE_LOGD("after cycleexit next node = quant node's name = %s type = %s",
@@ -148,7 +147,7 @@ Status FixPipePreQuantPass::Pattern0Parse(const ge::NodePtr &dequant_node, vecto
         return FAILED;
       }
       quants.push_back(node_ptr);
-    } else if (CheckEltwiseCycleExist(dequant_node, cycle_detector)) {
+    } else if (FixpipeComm::CheckEltwiseCycleExist(dequant_node, cycle_detector)) {
       return FAILED;
     }
   }
@@ -162,19 +161,19 @@ ge::NodePtr FixPipePreQuantPass::DealDequantInput(ge::OpDescPtr op_desc_tmp, ge:
   (void)ge::AttrUtils::GetFloat(quant->GetOpDesc(), ATTR_SCALE, scale_tmp);
   float offset_a = 0.0f;
   (void)ge::AttrUtils::GetFloat(quant->GetOpDesc(), ATTR_OFFSET, offset_a);
-  if (HasInput1Node(dequant) != SUCCESS) {
+  if (FixpipeComm::CheckPeerOutNode(dequant, 1) != SUCCESS) {
     return nullptr;
   }
   ge::OpDescPtr newopdesc = nullptr;
   std::string newop_name = "VectorMulScalar" + dequant->GetName() + "_" + std::to_string(GetAtomicId());
   FE_MAKE_SHARED(newopdesc = std::make_shared<ge::OpDesc>(newop_name, "VectorMulScalar"), return nullptr);
-  (void)ge::AttrUtils::SetBool(newopdesc, "_is_single_op", ATTRTRUE);
+  (void)ge::AttrUtils::SetBool(newopdesc, "_is_single_op", true);
   ge::GeTensorDesc cur_tensor_desc = dequant->GetOpDesc()->MutableInputDesc(1)->Clone();
   cur_tensor_desc.SetDataType(ge::DT_FLOAT);
   cur_tensor_desc.SetOriginDataType(ge::DT_FLOAT);
   newopdesc->AddOutputDesc("y", cur_tensor_desc);
-  newopdesc->AddInputDesc(X1INPUTNAME, *(dequant->GetOpDesc()->MutableInputDesc(1)));
-  (void)ge::AttrUtils::SetFloat(newopdesc, ATTR_SCALA, static_cast<float>(scale_tmp));
+  newopdesc->AddInputDesc("x1", *(dequant->GetOpDesc()->MutableInputDesc(1)));
+  (void)ge::AttrUtils::SetFloat(newopdesc, kAttrScale, static_cast<float>(scale_tmp));
   ge::NodePtr newopnode = graph.AddNode(newopdesc);
   op_desc_tmp->MutableInputDesc(1)->SetDataType(ge::DT_FLOAT);
   op_desc_tmp->MutableInputDesc(1)->SetOriginDataType(ge::DT_FLOAT);
@@ -186,11 +185,9 @@ ge::NodePtr FixPipePreQuantPass::DealDequantInput(ge::OpDescPtr op_desc_tmp, ge:
   (void)ge::AttrUtils::SetFloat(op_desc_tmp, ATTR_SCALE, scale_tmp);
   auto enhanceddequantnode = graph.AddNode(op_desc_tmp);
   auto inputnode = dequant->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode();
-  if (!AddEdges(inputnode->GetOutDataAnchor(0), newopnode->GetInDataAnchor(0), inputnode, newopnode)) {
-    return nullptr;
-  }
-  if (!AddEdges(newopnode->GetOutDataAnchor(0), enhanceddequantnode->GetInDataAnchor(1), newopnode,
-                enhanceddequantnode)) {
+  if (!FixpipeComm::AddEdges(inputnode->GetOutDataAnchor(0), newopnode->GetInDataAnchor(0), inputnode, newopnode) ||
+      !FixpipeComm::AddEdges(newopnode->GetOutDataAnchor(0), enhanceddequantnode->GetInDataAnchor(1),
+                             newopnode, enhanceddequantnode)) {
     return nullptr;
   }
   new_nodes.push_back(newopnode);
@@ -201,27 +198,28 @@ ge::NodePtr FixPipePreQuantPass::DealDequantInput(ge::OpDescPtr op_desc_tmp, ge:
 Status FixPipePreQuantPass::RelinkReluWithQuant(ge::NodePtr head_node, ge::NodePtr enhanceddequantnode,
                                                 ge::NodePtr new_relu_node, ge::NodePtr relu_node,
                                                 ge::NodePtr quant_node) const {
-  if (!AddEdges(head_node->GetOutDataAnchor(0), enhanceddequantnode->GetInDataAnchor(0), head_node,
-                enhanceddequantnode) ||
-      !AddEdges(enhanceddequantnode->GetOutDataAnchor(0), new_relu_node->GetInDataAnchor(0), enhanceddequantnode,
-                new_relu_node)) {
+  if (!FixpipeComm::AddEdges(head_node->GetOutDataAnchor(0), enhanceddequantnode->GetInDataAnchor(0),
+                             head_node, enhanceddequantnode) ||
+      !FixpipeComm::AddEdges(enhanceddequantnode->GetOutDataAnchor(0), new_relu_node->GetInDataAnchor(0),
+                             enhanceddequantnode, new_relu_node)) {
     return FAILED;
   }
-  if (relu_node->GetType() == PRELU) {
-    if (!AddEdges(relu_node->GetInDataAnchor(1)->GetPeerOutAnchor(), new_relu_node->GetInDataAnchor(1), relu_node,
-                  new_relu_node)) {
+  if (relu_node->GetType() == kPRelu) {
+    if (!FixpipeComm::AddEdges(relu_node->GetInDataAnchor(1)->GetPeerOutAnchor(), new_relu_node->GetInDataAnchor(1),
+                               relu_node, new_relu_node)) {
       return FAILED;
     }
-    if (HasEdge(relu_node->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetOutControlAnchor(),
-                relu_node->GetInControlAnchor())) {
-      if (!AddEdges(relu_node->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetOutControlAnchor(),
-                    new_relu_node->GetInControlAnchor(), relu_node, new_relu_node)) {
+    if (FixpipeComm::HasEdge(relu_node->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetOutControlAnchor(),
+                             relu_node->GetInControlAnchor())) {
+      if (!FixpipeComm::AddEdges(
+          relu_node->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetOutControlAnchor(),
+          new_relu_node->GetInControlAnchor(), relu_node, new_relu_node)) {
         return FAILED;
       }
     }
   }
-  RemoveAnchor(relu_node->GetOutDataAnchor(0), quant_node->GetInDataAnchor(0));
-  RemoveAnchor(relu_node->GetOutControlAnchor(), quant_node->GetInControlAnchor());
+  FixpipeComm::RemoveAnchor(relu_node->GetOutDataAnchor(0), quant_node->GetInDataAnchor(0));
+  FixpipeComm::RemoveAnchor(relu_node->GetOutControlAnchor(), quant_node->GetInControlAnchor());
   if (quant_node->GetOutDataAnchor(0)->GetPeerInDataAnchors().size() > 0) {
     FE_LOGI("The size of node is [%zu].", quant_node->GetOutDataAnchor(0)->GetPeerInDataAnchors().size());
     for (ge::InDataAnchorPtr &inAnchorPtr : quant_node->GetOutDataAnchor(0)->GetPeerInDataAnchors()) {
@@ -251,18 +249,18 @@ Status FixPipePreQuantPass::RelinkReluWithQuant(ge::NodePtr head_node, ge::NodeP
 
 Status FixPipePreQuantPass::RelinkDequantWithQuant(ge::NodePtr head_node, ge::NodePtr enhanceddequantnode,
                                                    ge::NodePtr dequant_node, ge::NodePtr quant_node) const {
-  if (!AddEdges(head_node->GetOutDataAnchor(0), enhanceddequantnode->GetInDataAnchor(0), head_node,
-                enhanceddequantnode)) {
+  if (!FixpipeComm::AddEdges(head_node->GetOutDataAnchor(0), enhanceddequantnode->GetInDataAnchor(0),
+                             head_node, enhanceddequantnode)) {
     return FAILED;
   }
-  if (HasEdge(head_node->GetOutControlAnchor(), dequant_node->GetInControlAnchor())) {
-    if (!AddEdges(head_node->GetOutControlAnchor(), enhanceddequantnode->GetInControlAnchor(), head_node,
-                  enhanceddequantnode)) {
+  if (FixpipeComm::HasEdge(head_node->GetOutControlAnchor(), dequant_node->GetInControlAnchor())) {
+    if (!FixpipeComm::AddEdges(head_node->GetOutControlAnchor(), enhanceddequantnode->GetInControlAnchor(),
+                               head_node, enhanceddequantnode)) {
       return FAILED;
     }
   }
-  RemoveAnchor(dequant_node->GetOutDataAnchor(0), quant_node->GetInDataAnchor(0));
-  RemoveAnchor(dequant_node->GetOutControlAnchor(), quant_node->GetInControlAnchor());
+  FixpipeComm::RemoveAnchor(dequant_node->GetOutDataAnchor(0), quant_node->GetInDataAnchor(0));
+  FixpipeComm::RemoveAnchor(dequant_node->GetOutControlAnchor(), quant_node->GetInControlAnchor());
   if (quant_node->GetOutDataAnchor(0)->GetPeerInDataAnchors().size() > 0) {
     FE_LOGI("The size of node is [%zu].", quant_node->GetOutDataAnchor(0)->GetPeerInDataAnchors().size());
     for (ge::InDataAnchorPtr &inAnchorPtr : quant_node->GetOutDataAnchor(0)->GetPeerInDataAnchors()) {
@@ -323,7 +321,7 @@ Status FixPipePreQuantPass::DealDequant(ge::NodePtr head_node, ge::ComputeGraph 
       return FAILED;
     }
     op_desc_tmp->SetName(fuzedesc->GetName() + "_requant_" + std::to_string(i++));
-    (void)ge::AttrUtils::SetBool(op_desc_tmp, ATTR_NEEDJUDGE_DTYPE, need_judge);
+    (void)ge::AttrUtils::SetBool(op_desc_tmp, kAttrNeedJudgeDtype, need_judge);
     ge::NodePtr enhanceddequantnode = DealDequantInput(op_desc_tmp, graph, dequant_node, quant_node, new_nodes);
     if (enhanceddequantnode == nullptr) {
       return FAILED;
@@ -345,13 +343,13 @@ Status FixPipePreQuantPass::DealDequant(ge::NodePtr head_node, ge::ComputeGraph 
         return FAILED;
       }
       op_desc_tmp->SetName(fuzedesc->GetName() + "_requant_" + std::to_string(i++));
-      (void)ge::AttrUtils::SetBool(op_desc_tmp, ATTR_NEEDJUDGE_DTYPE, need_judge);
+      (void)ge::AttrUtils::SetBool(op_desc_tmp, kAttrNeedJudgeDtype, need_judge);
       ge::OpDescPtr op_relu_desc_tmp = ge::AttrUtils::CloneOpDesc(relu_node->GetOpDesc());
       if (op_relu_desc_tmp == nullptr) {
         return FAILED;
       }
       op_relu_desc_tmp->SetName(relu_node->GetName() + "_requant_" + std::to_string(i++));
-      (void)ge::AttrUtils::SetBool(op_relu_desc_tmp, ATTR_NEEDJUDGE_DTYPE, need_judge);
+      (void)ge::AttrUtils::SetBool(op_relu_desc_tmp, kAttrNeedJudgeDtype, need_judge);
       op_relu_desc_tmp->MutableOutputDesc(0)->SetDataType(quant_node->GetOpDesc()->MutableOutputDesc(0)->GetDataType());
       op_relu_desc_tmp->MutableOutputDesc(0)->SetOriginDataType(
           quant_node->GetOpDesc()->MutableOutputDesc(0)->GetDataType());
@@ -405,8 +403,8 @@ Status FixPipePreQuantPass::DealRelus(ge::NodePtr &dequant_node,
     ge::NodePtr relu_node = iter->first;
     std::vector<ge::NodePtr> &quantnodes = iter->second;
     if (relu_node->GetOutDataNodesSize() == 0) {
-      RemoveAnchor(dequant_node->GetOutDataAnchor(0), relu_node->GetInDataAnchor(0));
-      RemoveAnchor(dequant_node->GetOutControlAnchor(), relu_node->GetInControlAnchor());
+      FixpipeComm::RemoveAnchor(dequant_node->GetOutDataAnchor(0), relu_node->GetInDataAnchor(0));
+      FixpipeComm::RemoveAnchor(dequant_node->GetOutControlAnchor(), relu_node->GetInControlAnchor());
     }
     for (auto &quant : quantnodes) {
       if (DeleteNode(quant) != SUCCESS) {
@@ -458,12 +456,15 @@ Status FixPipePreQuantPass::ReDequantProcess(ge::NodePtr head_node, ge::ComputeG
   return SUCCESS;
 }
 
-bool  FixPipePreQuantPass::JudgeMultiOutNode(ge::NodePtr head_node, std::string real_head_type,
-                                             ge::NodePtr dequant_node,
-                                             const vector<ge::NodePtr> &quants,
-                                             const std::map<ge::NodePtr, vector<ge::NodePtr>> &relus) const {
-  if (FIXPIPE_DOUBLE_OUTPUT_SUPPORT_SET.count(real_head_type) != 0 ||
-      HasConv2dTransposeSupportMultiOutput(head_node)) {
+bool FixPipePreQuantPass::JudgeMultiOutNode(ge::NodePtr head_node, ge::NodePtr dequant_node,
+                                            const vector<ge::NodePtr> &quants,
+                                            const std::map<ge::NodePtr, vector<ge::NodePtr>> &relus) const {
+  ge::OpDescPtr head_desc = head_node->GetOpDesc();
+  if (head_desc == nullptr) {
+    FE_LOGD("Head node opdesc is nullptr");
+    return false;
+  }
+  if (FixpipeComm::CheckFixpipeAbilityAttr(head_desc, FixpipeAbilityType::SupportMultipleOutput)) {
     FE_LOGD("Conv2d head canne have multioutput");
     return true;
   }
@@ -473,12 +474,12 @@ bool  FixPipePreQuantPass::JudgeMultiOutNode(ge::NodePtr head_node, std::string 
     FE_LOGD("quants and relus all empty");
     return false;
   }
-  if (quants_size +  relus_size> 1) {
+  if (quants_size +  relus_size > 1) {
     FE_LOGD("quants size = %zu reluquant size = %zu", quants_size, relus_size);
     return false;
   }
   auto dequant_outnode_size = dequant_node->GetOutAllNodes().size();
-  if (quants_size== 1) {
+  if (quants_size == 1) {
     if (dequant_outnode_size != 1) {
       FE_LOGD("quants size = 1 dequant_node->GetOutAllNodes = %zu",
               dequant_outnode_size);
@@ -487,7 +488,7 @@ bool  FixPipePreQuantPass::JudgeMultiOutNode(ge::NodePtr head_node, std::string 
     FE_LOGD("quants size = 1 dequant_node->GetOutAllNodes = 1");
     return true;
   }
-  if (relus_size== 1) {
+  if (relus_size == 1) {
     if (dequant_outnode_size != 1) {
       FE_LOGD("relus size = 1 dequant_node->GetOutAllNodes = %zu",
               dequant_outnode_size);
@@ -509,7 +510,7 @@ bool  FixPipePreQuantPass::JudgeMultiOutNode(ge::NodePtr head_node, std::string 
   return true;
 }
 
-Status FixPipePreQuantPass::HandlePattern0(ge::NodePtr head_node, std::string real_head_type, ge::ComputeGraph &graph,
+Status FixPipePreQuantPass::HandlePattern0(ge::NodePtr head_node, ge::ComputeGraph &graph,
                                            ge::NodePtr dequant_node, vector<ge::NodePtr> &new_nodes) {
   vector<ge::NodePtr> quants;
   std::map<ge::NodePtr, vector<ge::NodePtr>> relus;
@@ -517,9 +518,9 @@ Status FixPipePreQuantPass::HandlePattern0(ge::NodePtr head_node, std::string re
     FE_LOGD("Do not need do requant pattern0 here, dequant name [%s]", dequant_node->GetName().c_str());
     return NOT_CHANGED;
   }
-  if (!JudgeMultiOutNode(head_node, real_head_type, dequant_node, quants, relus)) {
-    FE_LOGD("only conv2d has one more output  type[%s] quants size = %zu reluquant size = %zu",
-            real_head_type.c_str(), quants.size(), relus.size());
+  if (!JudgeMultiOutNode(head_node, dequant_node, quants, relus)) {
+    FE_LOGD("Node[%s, %s]: quants size = %zu, reluquant size = %zu",
+            head_node->GetName().c_str(), head_node->GetType().c_str(), quants.size(), relus.size());
     return NOT_CHANGED;
   }
   Status ret = ReDequantProcess(head_node, graph, dequant_node, quants, relus, new_nodes);
@@ -533,28 +534,19 @@ Status FixPipePreQuantPass::HandlePattern0(ge::NodePtr head_node, std::string re
 
 Status FixPipePreQuantPass::FusionImpl(ge::NodePtr head_node, ge::ComputeGraph &graph,
                                        std::vector<ge::NodePtr> &new_nodes) {
-  uint32_t ret = IsCubeOpType(head_node);
-  auto real_head_type = head_node->GetType();
-  if (ret == 0) {
-    FE_LOGD("head node name = %s type = %s",
-            head_node->GetName().c_str(), head_node->GetType().c_str());
-    return NOT_CHANGED;
-  } else if (ret == REPLACE_MERGE_FLAG) {
-    head_node = GetMergeNodeWithCubeNode(head_node);
-    if (head_node == nullptr) {
-      FE_LOGD("head node get merge with empty outnode");
-      return NOT_CHANGED;
-    }
-    FE_LOGD("head node has replaced with merge node name = %s type = %s",
-            head_node->GetName().c_str(), head_node->GetType().c_str());
+  ge::NodePtr merge_node = FixpipeComm::GetMergeNodeByCube(head_node);
+  if (merge_node != nullptr) {
+    head_node = merge_node;
+    FE_LOGD("Head node has replaced with merge node[%s, %s].", head_node->GetName().c_str(),
+          head_node->GetType().c_str());
   }
   std::vector<ge::NodePtr> tmp_nodes;
   for (auto node_output : head_node->GetOutAllNodes()) {
-    if (node_output->GetType() == ASCEND_DEQUANT) {
-      Status status = HandlePattern0(head_node, real_head_type, graph, node_output, tmp_nodes);
-      if (status == FAILED) {
-        return NOT_CHANGED;
-      }
+    if (node_output->GetType() != ASCEND_DEQUANT) {
+      continue;
+    }
+    if (HandlePattern0(head_node, graph, node_output, tmp_nodes) == FAILED) {
+      return FAILED;
     }
   }
   if (tmp_nodes.empty()) {
@@ -567,13 +559,8 @@ Status FixPipePreQuantPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping, st
   if (!ReadConfig()) {
     return NOT_CHANGED;
   }
-  ge::NodePtr conv_node = GetNodeFromMapping(PATTERN_CONV, mapping);
+  ge::NodePtr conv_node = GetNodeFromMapping(kPatternConv, mapping);
   FE_CHECK_NOTNULL(conv_node);
-  if (conv_node->GetType() == MERGE) {
-    FE_LOGD("head node name = %s type = %s is merge not do with",
-            conv_node->GetName().c_str(), conv_node->GetType().c_str());
-    return NOT_CHANGED;
-  }
   ClearOutputAnchorMap();
   return FusionImpl(conv_node, graph, new_nodes);
 }
