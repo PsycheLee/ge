@@ -249,18 +249,18 @@ TEST_F(ExecutorDumperST, DoFftsDataDump_Ok) {
   void *unload_dump_info = nullptr;
   uint32_t unload_dump_len = 0U;
   EXPECT_EQ(dump_op.GenerateFftsDump(properties, load_dump_info, load_dump_len,
-                                     unload_dump_info, unload_dump_len), ge::SUCCESS);
+                                     unload_dump_info, unload_dump_len, dumper->IsSingleOpScene()), ge::SUCCESS);
   ge::DumpProperties dump_properties2;
   dump_properties2.AddPropertyValue("ALL_MODEL_NEED_DUMP_AND_IT_IS_NOT_A_MODEL_NAME", {"test"});
   dump_properties2.SetDumpMode("input");
   EXPECT_EQ(dump_op.GenerateFftsDump(dump_properties2, load_dump_info, load_dump_len,
-                                     unload_dump_info, unload_dump_len), ge::SUCCESS);
+                                     unload_dump_info, unload_dump_len, dumper->IsSingleOpScene()), ge::SUCCESS);
   dump_properties2.SetDumpMode("output");
   EXPECT_EQ(dump_op.GenerateFftsDump(dump_properties2, load_dump_info, load_dump_len,
-                                     unload_dump_info, unload_dump_len), ge::SUCCESS);
+                                     unload_dump_info, unload_dump_len, dumper->IsSingleOpScene()), ge::SUCCESS);
   dump_properties2.SetDumpMode("bad_mode");
   EXPECT_EQ(dump_op.GenerateFftsDump(dump_properties2, load_dump_info, load_dump_len,
-                                     unload_dump_info, unload_dump_len), ge::SUCCESS);
+                                     unload_dump_info, unload_dump_len, dumper->IsSingleOpScene()), ge::SUCCESS);
 
   auto context_holder_6 = KernelRunContextFaker().KernelIONum(static_cast<size_t>(kernel::UpdateKey::RESERVED), 1)
       .NodeName(std::move("add1"))

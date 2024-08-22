@@ -260,23 +260,23 @@ TEST_F(UTEST_dump_op, generate_ffts_dump_ok) {
   void *unload_dump_info = nullptr;
   uint32_t unload_dump_len = 0U;
   EXPECT_EQ(dump_op.GenerateFftsDump(dump_properties, load_dump_info, load_dump_len,
-                                     unload_dump_info, unload_dump_len), ge::SUCCESS);
+                                     unload_dump_info, unload_dump_len, true), ge::SUCCESS);
 
   dump_properties.dump_mode_ = "input";
   dump_op.SaveFftsSubOpInfo(op_desc, dump_context);
   EXPECT_EQ(dump_op.GenerateFftsDump(dump_properties, load_dump_info, load_dump_len,
-                                     unload_dump_info, unload_dump_len), ge::SUCCESS);
+                                     unload_dump_info, unload_dump_len, true), ge::SUCCESS);
 
   (void)ge::AttrUtils::SetStr(op_desc, "_sgt_json_info", "");
   dump_properties.dump_mode_ = "output";
   dump_op.SaveFftsSubOpInfo(op_desc, dump_context);
   EXPECT_EQ(dump_op.GenerateFftsDump(dump_properties, load_dump_info, load_dump_len,
-                                     unload_dump_info, unload_dump_len), ge::SUCCESS);
+                                     unload_dump_info, unload_dump_len, true), ge::SUCCESS);
 
   dump_properties.dump_mode_ = "bad_mode";
   dump_op.SaveFftsSubOpInfo(op_desc, dump_context);
   EXPECT_EQ(dump_op.GenerateFftsDump(dump_properties, load_dump_info, load_dump_len,
-                                     unload_dump_info, unload_dump_len), ge::SUCCESS);
+                                     unload_dump_info, unload_dump_len, true), ge::SUCCESS);
   free(addr_in);
   free(addr_out);
 }
