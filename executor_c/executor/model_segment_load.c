@@ -47,7 +47,7 @@ Status LoadOfflineModelFromFile(const char *modelPath, ModelData *modelData) {
   }
 
   size_t ctrlLen = headTableLen + table.num * sizeof(ModelPartitionMemInfo);
-  if (ctrlLen >= (size_t)len || table.num > MAX_PARTITION_NUM) {
+  if ((ctrlLen >= (size_t)len) || (table.num > MAX_PARTITION_NUM)) {
     mmCloseFile(fd);
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "the size[%zu] of file ctrl info is incorrect[%zu]", ctrlLen, (size_t)len);
     return ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID;

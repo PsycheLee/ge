@@ -21,7 +21,7 @@ Status ReadDataFromFd(mmFileHandle *fd, size_t offset, size_t len, void *dst) {
   }
   (void)mmSeekFile(fd, offset, MM_SEEK_FILE_BEGIN);
   size_t readLen = mmReadFile(dst, sizeof(uint8_t), len, fd);
-  if (len == 0 || readLen != len) {
+  if ((len == 0) || (readLen != len)) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "Read data from fd failed");
     return ACL_ERROR_GE_LOAD_MODEL;
   }
@@ -31,8 +31,8 @@ Status ReadDataFromFd(mmFileHandle *fd, size_t offset, size_t len, void *dst) {
 static Status ParseModelDesc(const ModelData *modelData, size_t offset,
                              uint8_t *data, size_t size, GeModelDesc *mdlDesc) {
   void *dstAddr = modelData->part.modelDescPtr;
-  if (modelData->part.modelDescPtr == NULL || modelData->part.modelDescSize < size) {
-    rtError_t rtRet = rtMalloc((void **)&dstAddr, size, RT_MEMORY_DEFAULT, 0);
+  if ((modelData->part.modelDescPtr == NULL) || (modelData->part.modelDescSize < size)) {
+    rtError_t rtRet = rtMalloc((void **)&dstAddr, size, mdlDesc->memType, 0);
     if (rtRet != RT_ERROR_NONE) {
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
     }
@@ -56,8 +56,8 @@ static Status ParseModelDesc(const ModelData *modelData, size_t offset,
 static Status ParseWeightData(const ModelData *modelData, size_t offset,
                               uint8_t *data, size_t size, GeModelDesc *mdlDesc) {
   void *dstAddr = modelData->part.weightPtr;
-  if (modelData->part.weightPtr == NULL || modelData->part.weightSize < size) {
-    rtError_t rtRet = rtMalloc((void **)&dstAddr, size, RT_MEMORY_DEFAULT, 0);
+  if ((modelData->part.weightPtr == NULL) || (modelData->part.weightSize < size)) {
+    rtError_t rtRet = rtMalloc((void **)&dstAddr, size, mdlDesc->memType, 0);
     if (rtRet != RT_ERROR_NONE) {
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
     }
@@ -81,8 +81,8 @@ static Status ParseWeightData(const ModelData *modelData, size_t offset,
 static Status ParseTbeKernels(const ModelData *modelData, size_t offset,
                               uint8_t *data, size_t size, GeModelDesc *mdlDesc) {
   void *dstAddr = modelData->part.kernelPtr;
-  if (modelData->part.kernelPtr == NULL || modelData->part.kernelSize < size) {
-    rtError_t rtRet = rtMalloc((void **)&dstAddr, size, RT_MEMORY_DEFAULT, 0);
+  if ((modelData->part.kernelPtr == NULL) || (modelData->part.kernelSize < size)) {
+    rtError_t rtRet = rtMalloc((void **)&dstAddr, size, mdlDesc->memType, 0);
     if (rtRet != RT_ERROR_NONE) {
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
     }
@@ -106,8 +106,8 @@ static Status ParseTbeKernels(const ModelData *modelData, size_t offset,
 static Status ParseStaticTaskDesc(const ModelData *modelData, size_t offset,
                                   uint8_t *data, size_t size, GeModelDesc *mdlDesc) {
   void *dstAddr = modelData->part.taskPtr;
-  if (modelData->part.taskPtr == NULL || modelData->part.taskSize < size) {
-    rtError_t rtRet = rtMalloc((void **)&dstAddr, size, RT_MEMORY_DEFAULT, 0);
+  if ((modelData->part.taskPtr == NULL) || (modelData->part.taskSize < size)) {
+    rtError_t rtRet = rtMalloc((void **)&dstAddr, size, mdlDesc->memType, 0);
     if (rtRet != RT_ERROR_NONE) {
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
     }
@@ -132,8 +132,8 @@ static Status ParseStaticTaskDesc(const ModelData *modelData, size_t offset,
 static Status ParseDynamicTaskDesc(const ModelData *modelData, size_t offset,
                                    uint8_t *data, size_t size, GeModelDesc *mdlDesc) {
   void *dstAddr = modelData->part.dynTaskPtr;
-  if (modelData->part.dynTaskPtr == NULL || modelData->part.dynTaskSize < size) {
-    rtError_t rtRet = rtMalloc((void **)&dstAddr, size, RT_MEMORY_DEFAULT, 0);
+  if ((modelData->part.dynTaskPtr == NULL) || (modelData->part.dynTaskSize < size)) {
+    rtError_t rtRet = rtMalloc((void **)&dstAddr, size, mdlDesc->memType, 0);
     if (rtRet != RT_ERROR_NONE) {
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
     }
@@ -157,8 +157,8 @@ static Status ParseDynamicTaskDesc(const ModelData *modelData, size_t offset,
 static Status ParseTaskParam(const ModelData *modelData, size_t offset,
                              uint8_t *data, size_t size, GeModelDesc *mdlDesc) {
   void *dstAddr = modelData->part.paramPtr;
-  if (modelData->part.paramPtr == NULL || modelData->part.paramSize < size) {
-    rtError_t rtRet = rtMalloc((void **)&dstAddr, size, RT_MEMORY_DEFAULT, 0);
+  if ((modelData->part.paramPtr == NULL) || (modelData->part.paramSize < size)) {
+    rtError_t rtRet = rtMalloc((void **)&dstAddr, size, mdlDesc->memType, 0);
     if (rtRet != RT_ERROR_NONE) {
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
     }
@@ -418,8 +418,9 @@ Status ParsePartitionPreProcess(const ModelData *modelData, uint32_t *partitionN
   return SUCCESS;
 }
 
-static Status ProcFifoInfo(uint8_t *tlvValue, uint32_t len, ModelFifoInfo *geFifoInfo) {
+static Status ProcFifoInfo(uint8_t *tlvValue, uint32_t len, GeModelDesc *mdlDesc) {
   uint64_t offset = 0UL;
+  ModelFifoInfo *geFifoInfo = &(mdlDesc->fifoInfo);
   if (CheckLenValid(len, offset, sizeof(struct ModelGlobalDataInfo))) {
     struct ModelGlobalDataInfo *tlvFifoInfo = (struct ModelGlobalDataInfo *)(tlvValue);
     offset += sizeof(struct ModelGlobalDataInfo);
@@ -433,7 +434,7 @@ static Status ProcFifoInfo(uint8_t *tlvValue, uint32_t len, ModelFifoInfo *geFif
         GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "mmMalloc failed.");
         return ACL_ERROR_GE_MEMORY_ALLOCATION;
       }
-      rtError_t ret = rtMalloc(&geFifoInfo->fifoBaseAddr, tlvFifoInfo->total_size, RT_MEMORY_DEFAULT, 0);
+      rtError_t ret = rtMalloc(&geFifoInfo->fifoBaseAddr, tlvFifoInfo->total_size, mdlDesc->memType, 0);
       if (ret != RT_ERROR_NONE) {
         GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "rtMalloc failed.");
         return ACL_ERROR_GE_LOAD_MODEL;
@@ -458,7 +459,7 @@ static Status ProcFifoInfo(uint8_t *tlvValue, uint32_t len, ModelFifoInfo *geFif
   return ACL_ERROR_GE_LOAD_MODEL;
 }
 
-Status ParseTlvList(uint8_t *tlvList, uint64_t tlvListLen, ModelFifoInfo *fifoInfo) {
+Status ParseTlvList(uint8_t *tlvList, uint64_t tlvListLen, GeModelDesc *mdlDesc) {
   uint64_t offset = 0UL;
   while (CheckLenValid(tlvListLen, offset, sizeof(struct TlvHead))) {
     struct TlvHead *tlv = (struct TlvHead *)(tlvList + offset);
@@ -469,7 +470,7 @@ Status ParseTlvList(uint8_t *tlvList, uint64_t tlvListLen, ModelFifoInfo *fifoIn
       GELOGE(ACL_ERROR_GE_PARAM_INVALID, "tlv len invalid.");
       return ACL_ERROR_GE_LOAD_MODEL;
     }
-    if (ProcFifoInfo(tlv->data, tlv->len, fifoInfo) != SUCCESS) {
+    if (ProcFifoInfo(tlv->data, tlv->len, mdlDesc) != SUCCESS) {
       return ACL_ERROR_GE_LOAD_MODEL;
     }
     offset += tlv->len;
@@ -493,7 +494,7 @@ Status ParseModelDescExtend(uint8_t *data, size_t size, GeModelDesc *mdlDesc) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "extend part magic invalid.");
     return ACL_ERROR_GE_LOAD_MODEL;
   }
-  return ParseTlvList(data + sizeof(struct ModelExtendHead), extendDesc->len, &(mdlDesc->fifoInfo));
+  return ParseTlvList(data + sizeof(struct ModelExtendHead), extendDesc->len, mdlDesc);
 }
 
 Status ParseModelDescExtendInfo(const ModelData *modelData, size_t offset,

@@ -137,7 +137,7 @@ static bool DumpListCheck(DumpConfig *config) {
     for (size_t index = 0UL; index < dumpListSize; ++index) {
       ModelDumpConfig *modelDumpConfig = (ModelDumpConfig *)VectorAt(&config->dumpList, index);
       size_t layerSize = VectorSize(&modelDumpConfig->layers);
-      if (!(modelDumpConfig->is_layer_null && layerSize == 0)) {
+      if (!(modelDumpConfig->is_layer_null && (layerSize == 0))) {
           GELOGI("layer field is valid.");
           isValidList = true;
           break;

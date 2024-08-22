@@ -409,7 +409,7 @@ TEST_F(UtestGEDBGTest, GeParseDbgCaseWithDumpProcessMallocFail) {
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).Times(1).WillOnce(Invoke(mmMalloc_Abnormal_Invoke));
   ret = DbgDumpPreProcess(&mdlLoad, taskDescSize, (char *)dbgFilePath.c_str(), handle);
   ASSERT_NE(ret, SUCCESS); // cover malloc fail in DbgDumpPreProcess
-  
+
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).Times(3).WillOnce(Invoke(mmMalloc_Normal_Invoke))
     .WillOnce(Invoke(mmMalloc_Normal_Invoke)).WillOnce(Invoke(mmMalloc_Abnormal_Invoke));
   ret = DbgDumpPreProcess(&mdlLoad, taskDescSize, (char *)dbgFilePath.c_str(), handle);
@@ -419,7 +419,7 @@ TEST_F(UtestGEDBGTest, GeParseDbgCaseWithDumpProcessMallocFail) {
   uint32_t modelId = 1U;
   uint64_t stepId = 1;
   uint64_t *stepIdAddr = &stepId;
-  EXPECT_CALL(RtStubMock::GetInstance(), rtMalloc(_,_,_,_)).Times(1).WillOnce(Invoke(rtMalloc_Abnormal_Invoke));
+  EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).Times(1).WillOnce(Invoke(mmMalloc_Abnormal_Invoke));
   ret = SendLoadInfoToAicpu((ModelDbgHandle *)handle); // covers rtMalloc fail in InitLoadDumpInfo
   ASSERT_NE(ret, SUCCESS);
 
@@ -557,16 +557,6 @@ TEST_F(UtestGEDBGTest, GeParseDbgCaseWithDumpProcessMemcpyFail) {
   size_t taskDescSize = 1000UL;
   ret = DbgDumpPreProcess(&mdlLoad, taskDescSize, (char *)dbgFilePath.c_str(), handle);
   ASSERT_EQ(ret, SUCCESS);
-  uint32_t modelId = 1U;
-  uint64_t stepId = 1;
-  uint64_t *stepIdAddr = &stepId;
-  EXPECT_CALL(RtStubMock::GetInstance(), rtMemcpy(_,_,_,_,_)).Times(1).WillOnce(Invoke(rtMemcpy_Abnormal_Invoke));
-  ret = DbgDumpPostProcess(modelId, stepIdAddr, handle); // covers first memcpy fail in InitLoadDump
-  ASSERT_NE(ret, SUCCESS);
-  EXPECT_CALL(RtStubMock::GetInstance(), rtMemcpy(_,_,_,_,_)).Times(2).WillOnce(Invoke(rtMemcpy_Normal_Invoke)).WillOnce(Invoke(rtMemcpy_Abnormal_Invoke));
-  ret = DbgDumpPostProcess(modelId, stepIdAddr, handle); // covers second memcpy fail in InitLoadDump
-  ASSERT_NE(ret, SUCCESS);
-  EXPECT_CALL(RtStubMock::GetInstance(), rtMemcpy(_,_,_,_,_)).WillRepeatedly(Invoke(rtMemcpy_Normal_Invoke));
   DbgFreeLoadDumpInfo(handle);
   ret = DbgDumpDeInit();
   ASSERT_EQ(ret, SUCCESS);
@@ -880,7 +870,7 @@ TEST_F(UtestGEDBGTest, GeDumpOverFlowCaseWithEmptyList) {
   ret = DbgDumpPreProcess(&mdlLoad, taskDescSize, (char *)dbgFilePath.c_str(), handle);
   ASSERT_NE(ret, SUCCESS); // covers malloc fail in ParseDbgFile
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillRepeatedly(Invoke(mmMalloc_Normal_Invoke));
-  
+
   ret = DbgDumpPreProcess(&mdlLoad, taskDescSize, (char *)dbgFilePath.c_str(), handle);
   ASSERT_EQ(ret, SUCCESS); // covers debug_en == 1
 

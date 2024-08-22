@@ -46,6 +46,8 @@ typedef struct {
   mmFileHandle *fd;
   ReadFileFlag flag;
   Partition part;
+  size_t memType;
+  int32_t resv[3];
 } ModelData;
 
 typedef struct {
