@@ -37,20 +37,11 @@
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/fixpipe_common.h"
 
 namespace fe {
-struct FixpipeMatchParams {
-  stack<FixPipeNodeInfo> cur_pass;
-  stack<uint32_t> cur_index;
-  std::vector<ge::NodePtr> &new_nodes;
-  uint64_t fixpipe_index;
-  explicit FixpipeMatchParams(std::vector<ge::NodePtr> &new_nodes_param)
-      : new_nodes(new_nodes_param), fixpipe_index(0) {}
-};
-
 class FixPipePass : public PatternFusionBasePass {
  public:
   void ClearPasses();
   bool ReadConfig(const bool &skip_trans);
-  Status GenerateMatchedPasses(FixPipeNodeInfo &conv_node, std::vector<ge::NodePtr> &new_nodes);
+  Status GenerateMatchedPasses(FixPipeNodeInfo &conv_node);
   Status ModfiyMatchedPasses();
 
   std::vector<FixPipePassInfo> m_matchpasses_;
@@ -61,14 +52,12 @@ class FixPipePass : public PatternFusionBasePass {
   std::map<std::string, uint32_t> unitmapindex_;
   ge::CycleDetectorSharedPtr cycle_detector_ = nullptr;
  protected:
-  Status CheckSupport(ge::NodePtr &conv_node) const;
   std::vector<FusionPattern *> DefinePatterns() override;
   Status Fusion(ge::ComputeGraph &graph, Mapping &mapping, std::vector<ge::NodePtr> &new_nodes) override;
 
  private:
+  Status CreateFixpipeCycleDetector(ge::NodePtr &conv_node);
   bool JudgeCachePass(const FixPipeNodeInfo &node, stack<uint32_t> &index, uint32_t &ret_index) const;
-  bool CheckMatmulNotSupport(const ge::NodePtr &conv_node) const;
-  bool CheckConv3DNotSupport(const ge::NodePtr &conv_node) const;
   Status JudgeIsMatch(const FixPipeNodeInfo &node, stack<uint32_t> &cur_index, uint32_t &ret_index) const;
   void GenerateMatchedPassesFromStack(const stack<FixPipeNodeInfo> &cur_pass,
                                       const uint32_t &pass_index, const uint32_t &cur_index);
@@ -122,7 +111,7 @@ class FixPipePass : public PatternFusionBasePass {
   Status DeleteToFusedNodeEdge(ge::ComputeGraph &graph, const FixPipePassInfo &match_pass,
                                std::set<ge::NodePtr> &todeletenode) const;
   Status DeleteNode(const std::set<ge::NodePtr> &todeletenode);
-  Status Init();
+  Status InitInput();
   Status InitInput2();
   Status InitInput3();
   Status InitInput4();

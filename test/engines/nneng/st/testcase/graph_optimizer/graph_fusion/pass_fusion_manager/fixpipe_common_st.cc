@@ -44,30 +44,11 @@ class fixpipe_common_st : public testing::Test {
   void TearDown() {}
 };
 
-TEST_F(fixpipe_common_st, CalDSize01) {
-  size_t data_size;
-  data_size = CalDSize(ge::DT_FLOAT);
-  EXPECT_EQ(sizeof(uint32_t), data_size);
-  data_size = CalDSize(ge::DT_FLOAT16);
-  EXPECT_EQ(sizeof(uint16_t), data_size);
-  data_size = CalDSize(ge::DT_UINT8);
-  EXPECT_EQ(sizeof(uint8_t), data_size);
-}
-
-TEST_F(fixpipe_common_st, split01) {
-  std::string input = "normal_relu,scalar_relu,vector_relu,clip_relu";
-  std::vector<std::string> outputs = Split(input, ",");
-  EXPECT_EQ("normal_relu", outputs[0]);
-  EXPECT_EQ("scalar_relu", outputs[1]);
-  EXPECT_EQ("vector_relu", outputs[2]);
-  EXPECT_EQ("clip_relu", outputs[3]);
-}
-
 TEST_F(fixpipe_common_st, ReadPlatFormConfig01) {
   std::map<std::string, std::map<std::string, std::vector<CONFIGDTYPE>>> fixpipe_map_;
   std::vector<std::string> unit_list;
   std::map<std::string, std::vector<std::string>> depends_units;
-  bool ret = ReadPlatFormConfig(false, unit_list, depends_units, fixpipe_map_);
+  bool ret = FixpipeComm::ReadPlatFormConfig(false, unit_list, depends_units, fixpipe_map_);
   for (auto iter : fixpipe_map_) {
     std::cout << "  unit_name = " << iter.first << std::endl;
     for (auto iiter : iter.second) {
@@ -89,9 +70,9 @@ TEST_F(fixpipe_common_st, ReadPlatFormConfig01) {
 }
 
 TEST_F(fixpipe_common_st, ReadPlatFormConfig02) {
-  std::string FIXPIPE_CONFIG_KEY = "Intrinsic_fix_pipe_";
+  std::string kFixpipeConfigKey = "Intrinsic_fix_pipe_";
   std::string UINT_LIST_NAME = "unit_list";
-  std::string FUNC_LIST = "_func_list";
+  std::string kFuncList = "_func_list";
   std::string soc_version = "Ascend310B1";
 
   PlatFormInfos platform_infos;

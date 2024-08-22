@@ -13,7 +13,7 @@
 #include "bias_optimize_quant_rollback_base.h"
 
 namespace fe {
-const string BATCH_MATMULV2 = "BatchMatMulV2";
+const string kBatchMatMulV2 = "BatchMatMulV2";
 class BatchMatmulV2QuantProcessFusionPass : public BiasOptimizeQuantRollbackBase {
   protected:
     Status GetCoValue(ge::NodePtr &cube_node, int64_t &co) override;

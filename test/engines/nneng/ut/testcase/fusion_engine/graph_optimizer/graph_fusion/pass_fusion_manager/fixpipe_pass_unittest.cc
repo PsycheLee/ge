@@ -26,7 +26,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/ge_local_context.h"
-#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/fixpipe_common.h"
+#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/fixpipe_ability_process_pass.h"
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/fixpipe_pass.h"
 #include "graph_optimizer/fusion_common/pattern_fusion_base_pass.h"
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/fixpipe_pre_quant_pass.h"
@@ -575,11 +575,11 @@ class fixpipe_pass_ut : public testing::Test {
     return node;
   }
 
-  static ge::NodePtr CreateCubeNode(ge::ComputeGraphPtr graph, std::string opname) {
+  static ge::NodePtr CreateCubeNode(ge::ComputeGraphPtr graph, std::string opname, std::string optype = "Conv2D") {
     ge::GeTensorDesc conv_tensor_desc(GeShape({3,1, 5, 6, 16}), ge::FORMAT_NC1HWC0, ge::DT_FLOAT16);
     conv_tensor_desc.SetOriginShape(GeShape({3, 4, 5, 6}));
     conv_tensor_desc.SetOriginFormat(ge::FORMAT_NCHW);
-    ge::OpDescPtr opdesc = std::make_shared<ge::OpDesc>(opname, "Conv2D");
+    ge::OpDescPtr opdesc = std::make_shared<ge::OpDesc>(opname, optype);
     opdesc->AddOutputDesc(conv_tensor_desc);
     opdesc->AddInputDesc(conv_tensor_desc);
     opdesc->AddInputDesc(conv_tensor_desc);
@@ -678,6 +678,18 @@ class fixpipe_pass_ut : public testing::Test {
     conv_tensor_desc.SetOriginShape(GeShape({-1, 4, 5, 6}));
     conv_tensor_desc.SetOriginFormat(ge::FORMAT_NCHW);
     ge::OpDescPtr opdesc = std::make_shared<ge::OpDesc>(opname, "Conv2D");
+    opdesc->AddOutputDesc(conv_tensor_desc);
+    opdesc->AddInputDesc(conv_tensor_desc);
+    opdesc->AddInputDesc(conv_tensor_desc);
+    auto node = graph->AddNode(opdesc);
+    return node;
+  }
+
+  static ge::NodePtr CreateMatMulNode3(ge::ComputeGraphPtr graph, std::string opname) {
+    ge::GeTensorDesc conv_tensor_desc(GeShape({3,1, 5, 6, 16}), ge::FORMAT_ND, ge::DT_INT32);
+    conv_tensor_desc.SetOriginShape(GeShape({3, 4, 5, 6}));
+    conv_tensor_desc.SetOriginFormat(ge::FORMAT_ND);
+    ge::OpDescPtr opdesc = std::make_shared<ge::OpDesc>(opname, "MatMulV2");
     opdesc->AddOutputDesc(conv_tensor_desc);
     opdesc->AddInputDesc(conv_tensor_desc);
     opdesc->AddInputDesc(conv_tensor_desc);
@@ -1760,8 +1772,8 @@ TEST_F(fixpipe_pass_ut, whitelist) {
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   (void)m_testpass.DefinePatterns();
   PlatformUtils::Instance().soc_version_ = version;
-  auto iter = std::find(CUBE_OP_TYPE_VEC.begin(), CUBE_OP_TYPE_VEC.end(), "Conv2D");
-  bool ret = (iter != CUBE_OP_TYPE_VEC.end());
+  auto iter = std::find(kSupportFixpipeCubeTypeVec.begin(), kSupportFixpipeCubeTypeVec.end(), "Conv2D");
+  bool ret = (iter != kSupportFixpipeCubeTypeVec.end());
   EXPECT_EQ(ret, true);
 }
 
@@ -1781,32 +1793,32 @@ TEST_F(fixpipe_pass_ut, ReadConfig01) {
   EXPECT_EQ(true, ret);
 }
 
-TEST_F(fixpipe_pass_ut, IsCubeOpType01) {
+TEST_F(fixpipe_pass_ut, GetFxipipeCubeType01) {
   FixPipePass m_testpass;
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(GRAPH_NAME);
   auto conv_node = CreateCubeNode(graph, "conv2d");
-  uint32_t ret = IsCubeOpType(conv_node);
-  EXPECT_EQ(1, ret);
+  FixpipeCubeType ret = FixpipeComm::GetFixpipeCubeType(conv_node);
+  EXPECT_EQ(FixpipeCubeType::Cube, ret);
   
   auto relu_node = CreateRelu6Node(graph, "relu");
-  ret = IsCubeOpType(relu_node);
-  EXPECT_EQ(0, ret);
+  ret = FixpipeComm::GetFixpipeCubeType(relu_node);
+  EXPECT_EQ(FixpipeCubeType::NotCube, ret);
   
   auto compress_conv2d = CreateCompressNode(graph, "compressconv2d");
-  ret = IsCubeOpType(compress_conv2d);
-  EXPECT_EQ(0, ret);
+  ret = FixpipeComm::GetFixpipeCubeType(compress_conv2d);
+  EXPECT_EQ(FixpipeCubeType::NotCube, ret);
   
   auto merge_node = CreateMergeNode(graph, "merge_node");
-  ret = IsCubeOpType(conv_node);
-  EXPECT_EQ(1, ret);
+  ret = FixpipeComm::GetFixpipeCubeType(conv_node);
+  EXPECT_EQ(FixpipeCubeType::Cube, ret);
   
   CreateEdges(conv_node, merge_node, 0, 0);
-  ret = IsCubeOpType(conv_node);
-  EXPECT_EQ(1, ret);
+  ret = FixpipeComm::GetFixpipeCubeType(conv_node);
+  EXPECT_EQ(FixpipeCubeType::Cube, ret);
 
   CreateEdges(compress_conv2d, merge_node, 0, 1);
-  ret = IsCubeOpType(conv_node);
-  EXPECT_EQ(2, ret);
+  ret = FixpipeComm::GetFixpipeCubeType(conv_node);
+  EXPECT_EQ(FixpipeCubeType::CubeMerge, ret);
   
 }
 
@@ -1829,7 +1841,7 @@ TEST_F(fixpipe_pass_ut, JudgeCachePass01) {
   bool ret = m_testpass.ReadConfig(false);;
   auto conv_node = CreateTestCase01Graph(graph);
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   stack<uint32_t> index;
   uint32_t ret_index;
@@ -1844,7 +1856,7 @@ TEST_F(fixpipe_pass_ut, JudgeCachePass02) {
   bool ret = m_testpass.ReadConfig(false);;
   auto conv_node = CreateOtherNode(graph, "testnode");
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   stack<uint32_t> index;
   index.push(0);
   uint32_t ret_index;
@@ -2079,10 +2091,10 @@ TEST_F(fixpipe_pass_ut, JudgeIsMatch01) {
   auto othernode = CreateOtherNode(graph, "othernode");
   CreateEdges(cnode, node, 0, 0);
   CreateEdges(node, othernode, 0, 0);
-  stack<uint32_t> index;
-  index.push(0);
+  FixpipeMatchParams fp_mch_params;
   uint32_t ret_index;
   cur_pass.unit_index = 1;
+  stack<uint32_t> index;
   Status ret1 = m_testpass.JudgeIsMatch(node_info, index, ret_index);
   EXPECT_EQ(SUCCESS, ret1);
 }
@@ -2102,10 +2114,10 @@ TEST_F(fixpipe_pass_ut, JudgeIsMatch02) {
   FixPipeNodeInfo othernode_info(othernode);
   CreateEdges(cnode, node, 0, 0);
   CreateEdges(node, othernode, 0, 0);
-  stack<uint32_t> index;
-  index.push(0);
+  FixpipeMatchParams fp_mch_params;
   uint32_t ret_index;
   cur_pass.unit_index = 1;
+  stack<uint32_t> index;
   Status ret1 = m_testpass.JudgeIsMatch(othernode_info, index, ret_index);
   EXPECT_EQ(FAILED, ret1);
 }
@@ -2117,15 +2129,15 @@ TEST_F(fixpipe_pass_ut, AddInput04) {
   std::cout << "fixpipe_test : AddInput04" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase04Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput04" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -2155,15 +2167,15 @@ TEST_F(fixpipe_pass_ut, AddInput05) {
   std::cout << "fixpipe_test : AddInput05" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase05Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput05" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -2193,15 +2205,15 @@ TEST_F(fixpipe_pass_ut, AddInput06) {
   std::cout << "fixpipe_test : AddInput06" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase06Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput06" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -2231,15 +2243,15 @@ TEST_F(fixpipe_pass_ut, AddInput07) {
   std::cout << "fixpipe_test : AddInput07" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase07Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput07" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -2269,15 +2281,15 @@ TEST_F(fixpipe_pass_ut, AddInput08) {
   std::cout << "fixpipe_test : AddInput08" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase08Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput08" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -2307,15 +2319,15 @@ TEST_F(fixpipe_pass_ut, AddInput09) {
   std::cout << "fixpipe_test : AddInput09" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase09Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput09" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -2345,15 +2357,15 @@ TEST_F(fixpipe_pass_ut, AddInput10) {
   std::cout << "fixpipe_test : AddInput10" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase10Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput10" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -2383,15 +2395,15 @@ TEST_F(fixpipe_pass_ut, AddInput11) {
   std::cout << "fixpipe_test : AddInput11" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase11Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput11" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -2421,15 +2433,15 @@ TEST_F(fixpipe_pass_ut, AddInput12) {
   std::cout << "fixpipe_test : AddInput12" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase12Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput12" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -2459,15 +2471,15 @@ TEST_F(fixpipe_pass_ut, AddInput13) {
   std::cout << "fixpipe_test : AddInput13" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase13Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput13" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -2497,15 +2509,15 @@ TEST_F(fixpipe_pass_ut, TestConv2DtransDoubleOut) {
   std::cout << "fixpipe_test : TestConv2DtransDoubleOut" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestConv2DtransDoubleOutGraph(graph);
   std::cout << "fixpipe_test : beforefusion TestConv2DtransDoubleOut" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -2535,15 +2547,15 @@ TEST_F(fixpipe_pass_ut, TestConv2DFP16transDoubleOut) {
   std::cout << "fixpipe_test : TestConv2DtransDoubleOut" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestConv2Dfp16transDoubleOutGraph(graph);
   std::cout << "fixpipe_test : beforefusion TestConv2DtransDoubleOut" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -2574,15 +2586,15 @@ TEST_F(fixpipe_pass_ut, TestConv3DDoubleOut) {
   std::cout << "fixpipe_test : TestConv3DDoubleOut" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestConv3DDoubleOutGraph(graph);
   std::cout << "fixpipe_test : beforefusion TestConv3DDoubleOut" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -2612,15 +2624,15 @@ TEST_F(fixpipe_pass_ut, AddInput14) {
   std::cout << "fixpipe_test : AddInput14" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase14Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput14" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -2650,15 +2662,15 @@ TEST_F(fixpipe_pass_ut, AddInput15) {
   std::cout << "fixpipe_test : AddInput15" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase15Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput15" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -2688,15 +2700,15 @@ TEST_F(fixpipe_pass_ut, AddInput16) {
   std::cout << "fixpipe_test : AddInput16" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase16Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput16" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -2726,15 +2738,15 @@ TEST_F(fixpipe_pass_ut, AddInput17) {
   std::cout << "fixpipe_test : AddInput17" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase17Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput17" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -2764,15 +2776,15 @@ TEST_F(fixpipe_pass_ut, AddInput18) {
   std::cout << "fixpipe_test : AddInput18" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase18Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput18" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -2802,15 +2814,15 @@ TEST_F(fixpipe_pass_ut, AddInput19) {
   std::cout << "fixpipe_test : AddInput19" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase19Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput19" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -2840,15 +2852,15 @@ TEST_F(fixpipe_pass_ut, AddInput20) {
   std::cout << "fixpipe_test : AddInput20" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase20Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput20" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -2878,15 +2890,15 @@ TEST_F(fixpipe_pass_ut, AddInput21) {
   std::cout << "fixpipe_test : AddInput21" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase21Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput21" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -2916,15 +2928,15 @@ TEST_F(fixpipe_pass_ut, AddInput22) {
   std::cout << "fixpipe_test : AddInput22" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase22Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput22" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -2954,15 +2966,15 @@ TEST_F(fixpipe_pass_ut, AddInput23) {
   std::cout << "fixpipe_test : AddInput23" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase23Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput23" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -2992,15 +3004,15 @@ TEST_F(fixpipe_pass_ut, AddInput24) {
   std::cout << "fixpipe_test : AddInput24" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase24Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput24" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3030,15 +3042,15 @@ TEST_F(fixpipe_pass_ut, AddInput25) {
   std::cout << "fixpipe_test : AddInput25" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase25Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput25" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3068,15 +3080,15 @@ TEST_F(fixpipe_pass_ut, AddInput26) {
   std::cout << "fixpipe_test : AddInput26" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase26Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput26" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3106,15 +3118,15 @@ TEST_F(fixpipe_pass_ut, AddInput27) {
   std::cout << "fixpipe_test : AddInput27" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase27Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput27" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3144,15 +3156,15 @@ TEST_F(fixpipe_pass_ut, AddInput28) {
   std::cout << "fixpipe_test : AddInput28" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase28Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput28" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3182,15 +3194,15 @@ TEST_F(fixpipe_pass_ut, AddInput29) {
   std::cout << "fixpipe_test : AddInput29" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase29Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput29" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3220,15 +3232,15 @@ TEST_F(fixpipe_pass_ut, AddInput30) {
   std::cout << "fixpipe_test : AddInput30" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase30Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput30" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3258,15 +3270,15 @@ TEST_F(fixpipe_pass_ut, AddInput31) {
   std::cout << "fixpipe_test : AddInput31" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase31Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput31" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3296,15 +3308,15 @@ TEST_F(fixpipe_pass_ut, AddInput32) {
   std::cout << "fixpipe_test : AddInput32" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase32Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput32" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3334,15 +3346,15 @@ TEST_F(fixpipe_pass_ut, AddInput33) {
   std::cout << "fixpipe_test : AddInput33" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase33Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput33" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3372,15 +3384,15 @@ TEST_F(fixpipe_pass_ut, AddInput34) {
   std::cout << "fixpipe_test : AddInput34" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase34Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput34" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3410,15 +3422,15 @@ TEST_F(fixpipe_pass_ut, AddInput35) {
   std::cout << "fixpipe_test : AddInput35" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase35Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput35" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3448,15 +3460,15 @@ TEST_F(fixpipe_pass_ut, AddInput42) {
   std::cout << "fixpipe_test : AddInput42" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase42Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput42" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3486,15 +3498,15 @@ TEST_F(fixpipe_pass_ut, AddInput43) {
   std::cout << "fixpipe_test : AddInput43" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase43Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput43" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3524,15 +3536,15 @@ TEST_F(fixpipe_pass_ut, AddInput44) {
   std::cout << "fixpipe_test : AddInput44" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase44Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput44" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3562,15 +3574,15 @@ TEST_F(fixpipe_pass_ut, AddInput45) {
   std::cout << "fixpipe_test : AddInput45" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase45Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput45" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3600,15 +3612,15 @@ TEST_F(fixpipe_pass_ut, AddInput46) {
   std::cout << "fixpipe_test : AddInput46" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase46Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput46" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3638,15 +3650,15 @@ TEST_F(fixpipe_pass_ut, AddInput47) {
   std::cout << "fixpipe_test : AddInput47" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase47Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput47" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3676,15 +3688,15 @@ TEST_F(fixpipe_pass_ut, AddInput48) {
   std::cout << "fixpipe_test : AddInput48" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase48Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput48" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3714,15 +3726,15 @@ TEST_F(fixpipe_pass_ut, AddInput49) {
   std::cout << "fixpipe_test : AddInput49" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase49Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput49" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3752,15 +3764,15 @@ TEST_F(fixpipe_pass_ut, AddInput50) {
   std::cout << "fixpipe_test : AddInput50" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase50Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput50" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3790,15 +3802,15 @@ TEST_F(fixpipe_pass_ut, AddInput51) {
   std::cout << "fixpipe_test : AddInput51" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase51Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput51" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3828,15 +3840,15 @@ TEST_F(fixpipe_pass_ut, AddInput52) {
   std::cout << "fixpipe_test : AddInput52" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase52Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput52" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3866,15 +3878,15 @@ TEST_F(fixpipe_pass_ut, AddInput53) {
   std::cout << "fixpipe_test : AddInput53" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase53Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput53" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3904,15 +3916,15 @@ TEST_F(fixpipe_pass_ut, AddInput54) {
   std::cout << "fixpipe_test : AddInput54" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase54Graph(graph);
   std::cout << "fixpipe_test : beforefusion AddInput54" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3942,15 +3954,15 @@ TEST_F(fixpipe_pass_ut, GenraterPass01) {
   std::cout << "fixpipe_test : GenraterPass01" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase01Graph(graph);
   std::cout << "fixpipe_test : beforefusion GenraterPass01" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -3980,15 +3992,15 @@ TEST_F(fixpipe_pass_ut, GenraterPass04) {
   std::cout << "fixpipe_test : GenraterPass04" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase04Graph(graph);
   std::cout << "fixpipe_test : beforefusion GenraterPass04" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -4018,15 +4030,15 @@ TEST_F(fixpipe_pass_ut, GenraterPass05) {
   std::cout << "fixpipe_test : GenraterPass05" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase05Graph(graph);
   std::cout << "fixpipe_test : beforefusion GenraterPass05" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -4056,15 +4068,15 @@ TEST_F(fixpipe_pass_ut, GenraterPass36) {
   std::cout << "fixpipe_test : GenraterPass36" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase36Graph(graph);
   std::cout << "fixpipe_test : beforefusion GenraterPass36" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -4094,15 +4106,15 @@ TEST_F(fixpipe_pass_ut, GenraterPass37) {
   std::cout << "fixpipe_test : GenraterPass37" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase37Graph(graph);
   std::cout << "fixpipe_test : beforefusion GenraterPass37" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -4132,15 +4144,15 @@ TEST_F(fixpipe_pass_ut, GenraterPass38) {
   std::cout << "fixpipe_test : GenraterPass38" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase38Graph(graph);
   std::cout << "fixpipe_test : beforefusion GenraterPass38" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -4170,15 +4182,15 @@ TEST_F(fixpipe_pass_ut, GenraterPass39) {
   std::cout << "fixpipe_test : GenraterPass39" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase39Graph(graph);
   std::cout << "fixpipe_test : beforefusion GenraterPass39" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -4208,15 +4220,15 @@ TEST_F(fixpipe_pass_ut, GenraterPass40) {
   std::cout << "fixpipe_test : GenraterPass40" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase40Graph(graph);
   std::cout << "fixpipe_test : beforefusion GenraterPass40" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -4246,15 +4258,15 @@ TEST_F(fixpipe_pass_ut, GenraterPass41) {
   std::cout << "fixpipe_test : GenraterPass41" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase41Graph(graph);
   std::cout << "fixpipe_test : beforefusion GenraterPass41" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -4284,15 +4296,15 @@ TEST_F(fixpipe_pass_ut, GenraterPass55) {
   std::cout << "fixpipe_test : GenraterPass55" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase55Graph(graph);
   std::cout << "fixpipe_test : beforefusion GenraterPass55" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -4321,7 +4333,7 @@ TEST_F(fixpipe_pass_ut, GenraterPass56) {
   std::cout << "fixpipe_test : GenraterPass56" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   FixPipePreQuantPass m_pretestpass;
   m_pretestpass.ReadConfig();
   ge::NodePtr conv_node = CreateTestCase56Graph(graph);
@@ -4370,7 +4382,7 @@ TEST_F(fixpipe_pass_ut, GenraterPass57_1) {
   std::cout << "fixpipe_test : GenraterPass57_1" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   FixPipePreQuantPass m_pretestpass;
   m_pretestpass.ReadConfig();
   ge::NodePtr conv_node = CreateTestCase57Graph(graph);
@@ -4395,7 +4407,7 @@ TEST_F(fixpipe_pass_ut, GenraterPass58) {
   std::cout << "fixpipe_test : GenraterPass58" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   FixPipePreQuantPass m_pretestpass;
   m_pretestpass.ReadConfig();
   ge::NodePtr conv_node = CreateTestCase58Graph(graph);
@@ -4420,7 +4432,7 @@ TEST_F(fixpipe_pass_ut, GenraterPass59) {
   std::cout << "fixpipe_test : GenraterPass59" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   FixPipePreQuantPass m_pretestpass;
   m_pretestpass.ReadConfig();
   ge::NodePtr conv_node = CreateTestCase59Graph(graph);
@@ -4446,15 +4458,15 @@ TEST_F(fixpipe_pass_ut, GenraterPass59_1) {
   std::cout << "fixpipe_test : GenraterPass59_1" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase59Graph(graph);
   std::cout << "fixpipe_test : beforefusion GenraterPass59_1" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -4484,15 +4496,15 @@ TEST_F(fixpipe_pass_ut, GenraterPass60) {
   std::cout << "fixpipe_test : GenraterPass60" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase60Graph(graph);
   std::cout << "fixpipe_test : beforefusion GenraterPass60" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -4522,15 +4534,15 @@ TEST_F(fixpipe_pass_ut, GenraterPass61) {
   std::cout << "fixpipe_test : GenraterPass61" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestCase61Graph(graph);
   std::cout << "fixpipe_test : beforefusion GenraterPass61" << std::endl;
   DumpTestGraph(graph);
-  FixPipeNodeInfo cur_head_info(conv_node);
+  FixPipeNodeInfo cur_head_info(conv_node, conv_node);
   cur_head_info.isheadnode_ = true;
   std::vector<ge::NodePtr> new_nodes;
   m_testpass.cycle_detector_ = ge::GraphUtils::CreateCycleDetector(graph);
-  m_testpass.GenerateMatchedPasses(cur_head_info,  new_nodes);
+  m_testpass.GenerateMatchedPasses(cur_head_info);
   m_testpass.ModfiyMatchedPasses();
   for (auto pass : m_testpass.m_matchpasses_) {
     PrintPass(pass);
@@ -4582,7 +4594,7 @@ TEST_F(fixpipe_pass_ut, GenraterPass64) {
     std::cout << node1->GetName() << "  ffffff 0" << std::endl;
   }
   mapping[op_desc1] = vector<ge::NodePtr>{node1};
-  // m_testpass.Init();
+  // m_testpass.InitInput();
   std::vector<ge::NodePtr> new_nodes;
   Status status = m_testpass.Fusion(*graph, mapping, new_nodes);
   /*
@@ -4607,7 +4619,7 @@ TEST_F(fixpipe_pass_ut, GenraterPass65) {
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(GRAPH_NAME);
   std::cout << "fixpipe_test : GenraterPass65" << std::endl;
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   FixPipePreQuantPass m_pretestpass;
   m_pretestpass.ReadConfig();
   ge::NodePtr conv_node = CreateTestCase65Graph(graph);
@@ -4639,7 +4651,7 @@ TEST_F(fixpipe_pass_ut, GenraterPass66) {
   std::cout << "fixpipe_test : GenraterPass66" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   FixPipePreQuantPass m_pretestpass;
   m_pretestpass.ReadConfig();
   ge::NodePtr conv_node = CreateTestCase66Graph(graph);
@@ -4659,13 +4671,14 @@ TEST_F(fixpipe_pass_ut, GenraterPass66) {
 
 
 TEST_F(fixpipe_pass_ut, TestUnknownGraph) {
+  FixPipeAbilityProcessPass m_testpass0;
   FixPipePass m_testpass;
 
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(GRAPH_NAME);
   std::cout << "fixpipe_test : AddInput08" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
-  bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  bool ret = m_testpass.ReadConfig(false);
+  m_testpass.InitInput();
   ge::NodePtr conv_node = CreateTestUnknownGraph(graph);
   PatternFusionBasePass::Mapping mapping;
   std::shared_ptr<FusionPattern::OpDesc> op_desc1 = std::make_shared<FusionPattern::OpDesc>();
@@ -4678,7 +4691,9 @@ TEST_F(fixpipe_pass_ut, TestUnknownGraph) {
   }
   mapping[op_desc1] = vector<ge::NodePtr>{node1};
   std::vector<ge::NodePtr> new_nodes;
-  Status status = m_testpass.Fusion(*graph, mapping, new_nodes);
+  Status status = m_testpass0.Fusion(*graph, mapping, new_nodes);
+  EXPECT_EQ(SUCCESS, status);
+  status = m_testpass.Fusion(*graph, mapping, new_nodes);
   std::cout << "fixpipe_test  after fixpipepass TestUnknownGraph" << std::endl;
   DumpTestGraph(graph);
   EXPECT_EQ(NOT_CHANGED, status);
@@ -4731,8 +4746,10 @@ TEST_F(fixpipe_pass_ut, matmul_fp32_c016) {
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(GRAPH_NAME);
   ge::NodePtr conv_node = CreateMatMulV2Graph(graph);
   DumpTestGraph(graph);
+  FixPipeAbilityProcessPass m_testpass0;
   FixPipePass m_testpass;
-  Status ret = m_testpass.Run(*graph.get());
+  Status ret = m_testpass0.Run(*graph.get());
+  ret = m_testpass.Run(*graph.get());
   DumpTestGraph(graph);
   EXPECT_EQ(ret, NOT_CHANGED);
   EXPECT_EQ(graph->GetDirectNodesSize(), 3);
@@ -5001,7 +5018,7 @@ TEST_F(fixpipe_pass_ut, FiltrNodeStrategyForEltWise02) {
   std::cout << "fixpipe_test : GenraterPass67" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   FixPipePreQuantPass m_pretestpass;
   m_pretestpass.ReadConfig();
   ge::NodePtr conv_node = CreateTestCase67Graph(graph);
@@ -5033,7 +5050,7 @@ TEST_F(fixpipe_pass_ut, FiltrNodeStrategyForEltWise03) {
   std::cout << "fixpipe_test : GenraterPass68" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
-  m_testpass.Init();
+  m_testpass.InitInput();
   FixPipePreQuantPass m_pretestpass;
   m_pretestpass.ReadConfig();
   ge::NodePtr conv_node = CreateTestCase68Graph(graph);
@@ -5073,4 +5090,260 @@ TEST_F(fixpipe_pass_ut, test_fixpipe_pass) {
   EXPECT_EQ(count, 1);
 }
 
+TEST_F(fixpipe_pass_ut, unknown_shape_not_support_fixpipe) {
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(GRAPH_NAME);
+  ge::NodePtr conv_node = CreateTestUnknownGraph(graph);
+  FixPipeAbilityProcessPass m_testpass0;
+  Status ret = m_testpass0.Run(*graph.get());
+  EXPECT_EQ(ret, SUCCESS);
+  int64_t fixpipe_ability_attr = 0;
+  (void)ge::AttrUtils::GetInt(conv_node->GetOpDesc(), "support_fixpipe_ability", fixpipe_ability_attr);
+  EXPECT_EQ(fixpipe_ability_attr, 8);
+}
+
+TEST_F(fixpipe_pass_ut, matmul_int32inout_not_support_fixpipe) {
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(GRAPH_NAME);
+  auto node1 = CreateMatMulNode3(graph, "1");
+  auto node2 = CreateRelu6Node(graph, "2");
+  auto node3 = CreateCastNode(graph, "3");
+  auto node4 = CreateNetOutputNode(graph, "4");
+  CreateEdges(node1, node2, 0, 0);
+  CreateEdges(node2, node3, 0, 0);
+  CreateEdges(node3, node4, 0, 0);
+  FixPipeAbilityProcessPass m_testpass0;
+  Status ret = m_testpass0.Run(*graph.get());
+  EXPECT_EQ(ret, SUCCESS);
+  int64_t fixpipe_ability_attr = 0;
+  (void)ge::AttrUtils::GetInt(node1->GetOpDesc(), "support_fixpipe_ability", fixpipe_ability_attr);
+  EXPECT_EQ(fixpipe_ability_attr, 8);
+}
+
+TEST_F(fixpipe_pass_ut, conv_support_multiple_output) {
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(GRAPH_NAME);
+  auto node1 = CreateCubeNode(graph, "1");
+  auto node2 = CreateRelu6Node(graph, "2");
+  auto node3 = CreateCastNode(graph, "3");
+  auto node4 = CreateNetOutputNode(graph, "4");
+  CreateEdges(node1, node2, 0, 0);
+  CreateEdges(node2, node3, 0, 0);
+  CreateEdges(node3, node4, 0, 0);
+  FixPipeAbilityProcessPass m_testpass0;
+  Status ret = m_testpass0.Run(*graph.get());
+  EXPECT_EQ(ret, SUCCESS);
+  int64_t fixpipe_ability_attr = 0;
+  (void)ge::AttrUtils::GetInt(node1->GetOpDesc(), "support_fixpipe_ability", fixpipe_ability_attr);
+  EXPECT_EQ(fixpipe_ability_attr, 2);
+}
+
+TEST_F(fixpipe_pass_ut, conv_not_support_multiple_output_in_parma) {
+  std::string soc_version = PlatformUtils::Instance().GetSocVersion();
+  FE_LOGD("before ReadConfig socversion = %s", soc_version.c_str());
+  std::map<std::string, std::string> options;
+  options.emplace("ge.socVersion", "Ascend035");
+  soc_version = "Ascend035";
+  PlatformUtils::Instance().soc_version_ = soc_version;
+  PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::FixpipeSupportMultiOutput)] = 0;
+  fe::Configuration::Instance(fe::AI_CORE_NAME).Initialize(options);
+  soc_version = PlatformUtils::Instance().GetSocVersion();
+  FE_LOGD("after ReadConfig socversion = %s", soc_version.c_str());
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(GRAPH_NAME);
+  auto node1 = CreateCubeNode(graph, "1");
+  auto node2 = CreateRelu6Node(graph, "2");
+  auto node3 = CreateCastNode(graph, "3");
+  auto node4 = CreateNetOutputNode(graph, "4");
+  CreateEdges(node1, node2, 0, 0);
+  CreateEdges(node2, node3, 0, 0);
+  CreateEdges(node3, node4, 0, 0);
+  FixPipeAbilityProcessPass m_testpass0;
+  Status ret = m_testpass0.Run(*graph.get());
+  EXPECT_EQ(ret, SUCCESS);
+  int64_t fixpipe_ability_attr = 0;
+  (void)ge::AttrUtils::GetInt(node1->GetOpDesc(), "support_fixpipe_ability", fixpipe_ability_attr);
+  EXPECT_EQ(fixpipe_ability_attr, 0);
+}
+
+TEST_F(fixpipe_pass_ut, convtrans_not_support_multiple_output_in_parma) {
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(GRAPH_NAME);
+  auto node1 = CreateCubeNode(graph, "1", "Conv2DTransposeD");
+  (void)ge::AttrUtils::SetInt(node1->GetOpDesc(), "support_fixpipe_ability", 2);
+  auto node2 = CreateRelu6Node(graph, "2");
+  auto node3 = CreateCastNode(graph, "3");
+  auto node4 = CreateNetOutputNode(graph, "4");
+  CreateEdges(node1, node2, 0, 0);
+  CreateEdges(node2, node3, 0, 0);
+  CreateEdges(node3, node4, 0, 0);
+  FixPipeAbilityProcessPass m_testpass0;
+  Status ret = m_testpass0.Run(*graph.get());
+  EXPECT_EQ(ret, SUCCESS);
+  int64_t fixpipe_ability_attr = 0;
+  (void)ge::AttrUtils::GetInt(node1->GetOpDesc(), "support_fixpipe_ability", fixpipe_ability_attr);
+  EXPECT_EQ(fixpipe_ability_attr, 0);
+}
+
+
+TEST_F(fixpipe_pass_ut, conv_deqant_relu_multiple_output_check_in_parma) {
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(GRAPH_NAME);
+  auto node1 = CreateCubeNode(graph, "1");
+  auto node2 = CreateDequantNode(graph, "2");
+  auto node3 = CreateReluNode(graph, "3");
+  auto node4 = CreateReluNode(graph, "4");
+  CreateEdges(node1, node2, 0, 0);
+  CreateEdges(node2, node3, 0, 0);
+  CreateEdges(node2, node4, 0, 0);
+  std::unique_ptr<PatternFusionBasePass> fixpipe_ability_process_ptr = std::make_unique<FixPipeAbilityProcessPass>();
+  Status status = fixpipe_ability_process_ptr->Run(*graph);
+  EXPECT_EQ(status, fe::SUCCESS);
+  int64_t fixpipe_ability_attr = 0;
+  (void)ge::AttrUtils::GetInt(node1->GetOpDesc(), "support_fixpipe_ability", fixpipe_ability_attr);
+  EXPECT_EQ(fixpipe_ability_attr, 0);
+  std::unique_ptr<PatternFusionBasePass> fix_pipe_pass_ptr = std::make_unique<FixPipePass>();
+  status = fix_pipe_pass_ptr->Run(*graph);
+  EXPECT_EQ(status, fe::NOT_CHANGED);
+
+  int64_t fixpipe_cnt = 0;
+  for (const ge::NodePtr &node : graph->GetDirectNode()) {
+    ge::OpDescPtr op_desc = node->GetOpDesc();
+    if (op_desc->GetType() == "FixPipe") {
+      fixpipe_cnt++;
+      EXPECT_EQ(node->GetInDataAnchor(3)->GetPeerOutAnchor(), nullptr);
+    }
+  }
+  EXPECT_EQ(fixpipe_cnt, 0);
+}
+
+TEST_F(fixpipe_pass_ut, convbpf_use_atomic_write) {
+  std::string soc_version = PlatformUtils::Instance().GetSocVersion();
+  FE_LOGD("before ReadConfig socversion = %s", soc_version.c_str());
+  std::map<std::string, std::string> options;
+  options.emplace("ge.socVersion", "Ascend310B1");
+  soc_version = "Ascend310B1";
+  PlatformUtils::Instance().soc_version_ = soc_version;
+  PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::FixpipeSupportMultiOutput)] = 1;
+  fe::Configuration::Instance(fe::AI_CORE_NAME).Initialize(options);
+  soc_version = PlatformUtils::Instance().GetSocVersion();
+  FE_LOGD("after ReadConfig socversion = %s", soc_version.c_str());
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(GRAPH_NAME);
+  auto node1 = CreateCubeNode(graph, "1", "Conv2DBackpropFilterD");
+  (void)ge::AttrUtils::SetInt(node1->GetOpDesc(), "support_fixpipe_ability", 2);
+  auto node2 = CreateRelu6Node(graph, "2");
+  auto node3 = CreateCastNode(graph, "3");
+  auto node4 = CreateNetOutputNode(graph, "4");
+  CreateEdges(node1, node2, 0, 0);
+  CreateEdges(node2, node3, 0, 0);
+  CreateEdges(node3, node4, 0, 0);
+  FixPipeAbilityProcessPass m_testpass0;
+  Status ret = m_testpass0.Run(*graph.get());
+  EXPECT_EQ(ret, SUCCESS);
+  int64_t fixpipe_ability_attr = 0;
+  (void)ge::AttrUtils::GetInt(node1->GetOpDesc(), "support_fixpipe_ability", fixpipe_ability_attr);
+  EXPECT_EQ(fixpipe_ability_attr, 6);
+}
+
+TEST_F(fixpipe_pass_ut, conv_cast_support_fixpipe) {
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(GRAPH_NAME);
+  ge::GeTensorDesc conv_tensor_desc(GeShape({3,1, 5, 6, 16}), ge::FORMAT_NC1HWC0, ge::DT_FLOAT);
+  conv_tensor_desc.SetOriginShape(GeShape({3, 4, 5, 6}));
+  conv_tensor_desc.SetOriginFormat(ge::FORMAT_NCHW);
+  ge::OpDescPtr opdesc = std::make_shared<ge::OpDesc>("1", "Conv2D");
+  opdesc->AddOutputDesc(conv_tensor_desc);
+  opdesc->AddInputDesc(conv_tensor_desc);
+  opdesc->AddInputDesc(conv_tensor_desc);
+  auto node1 = graph->AddNode(opdesc);
+  ge::GeTensorDesc conv_tensor_desc2(GeShape({3, 4, 5, 6}), ge::FORMAT_NCHW, ge::DT_FLOAT16);
+  ge::OpDescPtr opdesc2 = std::make_shared<ge::OpDesc>("2", "Cast");
+  opdesc2->AddOutputDesc(conv_tensor_desc2);
+  opdesc2->AddInputDesc(conv_tensor_desc);
+  auto node2 = graph->AddNode(opdesc2);
+  auto node3 = CreateNetOutputNode(graph, "3");
+  CreateEdges(node1, node2, 0, 0);
+  CreateEdges(node2, node3, 0, 0);
+  std::unique_ptr<PatternFusionBasePass> fixpipe_ability_process_ptr = std::make_unique<FixPipeAbilityProcessPass>();
+  Status status = fixpipe_ability_process_ptr->Run(*graph);
+  EXPECT_EQ(status, fe::SUCCESS);
+  int64_t fixpipe_ability_attr = 0;
+  (void)ge::AttrUtils::GetInt(node1->GetOpDesc(), "support_fixpipe_ability", fixpipe_ability_attr);
+  EXPECT_EQ(fixpipe_ability_attr, 2);
+  std::unique_ptr<PatternFusionBasePass> fix_pipe_pass_ptr = std::make_unique<FixPipePass>();
+  status = fix_pipe_pass_ptr->Run(*graph);
+  EXPECT_EQ(status, fe::SUCCESS);
+
+  int64_t fixpipe_cnt = 0;
+  for (const ge::NodePtr &node : graph->GetDirectNode()) {
+    ge::OpDescPtr op_desc = node->GetOpDesc();
+    if (op_desc->GetType() == "FixPipe") {
+      fixpipe_cnt++;
+      EXPECT_EQ(node->GetInDataAnchor(3)->GetPeerOutAnchor(), nullptr);
+    }
+  }
+  EXPECT_EQ(fixpipe_cnt, 1);
+}
+
+TEST_F(fixpipe_pass_ut, convbpf_cast_not_support_fixpipe) {
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(GRAPH_NAME);
+  ge::GeTensorDesc conv_tensor_desc(GeShape({3,1, 5, 6, 16}), ge::FORMAT_NC1HWC0, ge::DT_FLOAT);
+  conv_tensor_desc.SetOriginShape(GeShape({3, 4, 5, 6}));
+  conv_tensor_desc.SetOriginFormat(ge::FORMAT_NCHW);
+  ge::OpDescPtr opdesc = std::make_shared<ge::OpDesc>("1", "Conv2DBackpropFilterD");
+  opdesc->AddOutputDesc(conv_tensor_desc);
+  opdesc->AddInputDesc(conv_tensor_desc);
+  opdesc->AddInputDesc(conv_tensor_desc);
+  auto node1 = graph->AddNode(opdesc);
+  ge::GeTensorDesc conv_tensor_desc2(GeShape({3, 4, 5, 6}), ge::FORMAT_NCHW, ge::DT_FLOAT16);
+  ge::OpDescPtr opdesc2 = std::make_shared<ge::OpDesc>("2", "Cast");
+  opdesc2->AddOutputDesc(conv_tensor_desc2);
+  opdesc2->AddInputDesc(conv_tensor_desc);
+  auto node2 = graph->AddNode(opdesc2);
+  auto node3 = CreateNetOutputNode(graph, "3");
+  CreateEdges(node1, node2, 0, 0);
+  CreateEdges(node2, node3, 0, 0);
+  std::unique_ptr<PatternFusionBasePass> fixpipe_ability_process_ptr = std::make_unique<FixPipeAbilityProcessPass>();
+  Status status = fixpipe_ability_process_ptr->Run(*graph);
+  EXPECT_EQ(status, fe::SUCCESS);
+  int64_t fixpipe_ability_attr = 0;
+  (void)ge::AttrUtils::GetInt(node1->GetOpDesc(), "support_fixpipe_ability", fixpipe_ability_attr);
+  EXPECT_EQ(fixpipe_ability_attr, 4);
+  std::unique_ptr<PatternFusionBasePass> fix_pipe_pass_ptr = std::make_unique<FixPipePass>();
+  status = fix_pipe_pass_ptr->Run(*graph);
+  EXPECT_EQ(status, fe::NOT_CHANGED);
+
+  int64_t fixpipe_cnt = 0;
+  for (const ge::NodePtr &node : graph->GetDirectNode()) {
+    ge::OpDescPtr op_desc = node->GetOpDesc();
+    if (op_desc->GetType() == "FixPipe") {
+      fixpipe_cnt++;
+      EXPECT_EQ(node->GetInDataAnchor(3)->GetPeerOutAnchor(), nullptr);
+    }
+  }
+  EXPECT_EQ(fixpipe_cnt, 0);
+}
+
+TEST_F(fixpipe_pass_ut, conv_deqant_relu_multiple_output_not_check) {
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(GRAPH_NAME);
+  auto node1 = CreateCubeNode(graph, "1");
+  auto node2 = CreateDequantNode(graph, "2");
+  auto node3 = CreateReluNode(graph, "3");
+  auto node4 = CreateReluNode(graph, "4");
+  CreateEdges(node1, node2, 0, 0);
+  CreateEdges(node2, node3, 0, 0);
+  CreateEdges(node2, node4, 0, 0);
+  std::unique_ptr<PatternFusionBasePass> fixpipe_ability_process_ptr = std::make_unique<FixPipeAbilityProcessPass>();
+  Status status = fixpipe_ability_process_ptr->Run(*graph);
+  EXPECT_EQ(status, fe::SUCCESS);
+  int64_t fixpipe_ability_attr = 0;
+  (void)ge::AttrUtils::GetInt(node1->GetOpDesc(), "support_fixpipe_ability", fixpipe_ability_attr);
+  EXPECT_EQ(fixpipe_ability_attr, 2);
+  std::unique_ptr<PatternFusionBasePass> fix_pipe_pass_ptr = std::make_unique<FixPipePass>();
+  status = fix_pipe_pass_ptr->Run(*graph);
+  EXPECT_EQ(status, fe::SUCCESS);
+
+  int64_t fixpipe_cnt = 0;
+  for (const ge::NodePtr &node : graph->GetDirectNode()) {
+    ge::OpDescPtr op_desc = node->GetOpDesc();
+    if (op_desc->GetType() == "FixPipe") {
+      fixpipe_cnt++;
+      EXPECT_EQ(node->GetInDataAnchor(3)->GetPeerOutAnchor(), nullptr);
+    }
+  }
+  EXPECT_EQ(fixpipe_cnt, 2);
+}
 }  // namespace fe

@@ -357,6 +357,7 @@ target_link_libraries(graphengine PUBLIC
 # ---- Target : librt2_registry_static.a ----
 add_library(rt2_registry_static STATIC
         "${METADEF_DIR}/register/op_impl_registry.cc"
+        "${METADEF_DIR}/register/op_ct_impl_registry.cc"
         )
 
 add_dependencies(metadef_graph ge)

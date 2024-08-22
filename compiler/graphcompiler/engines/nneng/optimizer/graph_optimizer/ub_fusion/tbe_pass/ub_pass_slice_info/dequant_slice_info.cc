@@ -22,8 +22,9 @@ Status DequantSliceInfo::ModifySliceInfoByPattern(const ge::NodePtr &fusion_node
   FE_CHECK_NOTNULL(input_desc);
   ge::Format input_format = static_cast<ge::Format>(ge::GetPrimaryFormat(input_desc->GetFormat()));
   if (input_format != ge::FORMAT_NC1HWC0) {
-    FE_LOGI("input_format not support, current is  %s, expect %s", ConstFormatToStr(input_format).c_str(),
-        ConstFormatToStr(ge::FORMAT_NC1HWC0).c_str());
+    FE_LOGI("input_format not support, current is  %s, expect %s",
+            ge::TypeUtils::FormatToSerialString(input_format).c_str(),
+            ge::TypeUtils::FormatToSerialString(ge::FORMAT_NC1HWC0).c_str());
    return SUCCESS;
   }
 

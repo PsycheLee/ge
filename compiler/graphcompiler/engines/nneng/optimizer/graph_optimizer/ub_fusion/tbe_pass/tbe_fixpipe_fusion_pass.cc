@@ -67,7 +67,7 @@ void TbeFixPipeFusionPass::CheckFixPipeNode(const ge::NodePtr &cube_node, vector
               peer_node->GetName().c_str(),
               peer_node->GetType().c_str(),
               peer_anchor_index);
-      if (peer_node->GetType() != FIXPIPE) {
+      if (peer_node->GetType() != kFixPipe) {
         continue;
       }
       const auto iter = std::find(fusion_nodes.cbegin(), fusion_nodes.cend(), peer_node);
@@ -89,7 +89,7 @@ void TbeFixPipeFusionPass::CheckFixPipeNode(const ge::NodePtr &cube_node, vector
     FE_LOGD("fusionnode name = %s type = %s",
             node->GetName().c_str(),
             node->GetType().c_str());
-    if (node->GetType() == FIXPIPE) {
+    if (node->GetType() == kFixPipe) {
       FE_LOGD("find valid fixpipe node after check");
       check_fixpipe = true;
       break;

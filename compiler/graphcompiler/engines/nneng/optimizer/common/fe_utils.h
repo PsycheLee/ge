@@ -44,8 +44,6 @@ std::string GetGeImplTypeString(domi::ImplyType ge_impl_type);
 
 bool IsInvalidImplType(const std::string &engine_name, const OpImplType &op_impl_type);
 
-std::string ConstFormatToStr(const ge::Format &format);
-
 std::string GetPassTypeString(GraphFusionPassType pass_type);
 
 std::string GetRuleTypeString(RuleType rule_type);

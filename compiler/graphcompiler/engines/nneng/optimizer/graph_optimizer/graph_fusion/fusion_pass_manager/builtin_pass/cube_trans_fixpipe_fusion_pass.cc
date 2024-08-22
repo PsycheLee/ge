@@ -20,7 +20,7 @@ std::vector<FusionPattern *> CubeTransFixpipeFusionPass::DefinePatterns() {
   std::vector<FusionPattern *> patterns;
   FusionPattern *pattern = new (std::nothrow) FusionPattern("cube_trans_fixpipe");
   FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphOpt][pattern][DefPtn] new an object failed."), return patterns);
-  pattern->AddOpDesc(kPatternCube, CUBE_OP_TYPE_VEC)
+  pattern->AddOpDesc(kPatternCube, kSupportFixpipeCubeTypeVec)
          .AddOpDesc(kPatternTrans, {TRANSDATA})
          .SetInputs(kPatternTrans, {kPatternCube})
          .SetOutput(kPatternTrans);
@@ -60,7 +60,7 @@ Status CubeTransFixpipeFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapp
   cycle_detector_ = ge::GraphUtils::CreateCycleDetector(trans_node->GetOwnerComputeGraph());
   FE_CHECK(cycle_detector_ == nullptr, REPORT_FE_ERROR("[GraphOpt][FixpipePss][Fusion] cycle_detector_ is nullptr."),
            return FAILED);
-  GenerateMatchedPasses(cur_head_info, new_nodes);
+  GenerateMatchedPasses(cur_head_info);
   ModfiyMatchedPasses();
   for (auto &pass : m_matchpasses_) {
     FE_LOGD("Fusion matched_pass pass_id = %d", pass.pass_index);

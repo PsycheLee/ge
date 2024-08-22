@@ -107,7 +107,7 @@ class fixpipe_pre_quant_pass_ut : public testing::Test {
       std::cout << "fixpipe_test :outputnode indataanchor = null" << std::endl;
       return;
     }
-    RemoveAnchor(inputnode->GetOutDataAnchor(out_index), outnode->GetInDataAnchor(in_index));
+    (void)ge::GraphUtils::RemoveEdge(inputnode->GetOutDataAnchor(out_index), outnode->GetInDataAnchor(in_index));
   }
 
   static ge::NodePtr CreateConstNode(ge::ComputeGraphPtr graph, std::string opname, ge::DataType dtype = ge::DT_FLOAT, ge::Format format = ge::FORMAT_NCHW) {
@@ -614,8 +614,8 @@ TEST_F(fixpipe_pre_quant_pass_ut, whitelist) {
   FixPipePreQuantPass m_testpass;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   (void)m_testpass.DefinePatterns();
-  auto iter = std::find(CUBE_OP_TYPE_VEC.begin(), CUBE_OP_TYPE_VEC.end(), "Conv2D");
-  bool ret = (iter != CUBE_OP_TYPE_VEC.end());
+  auto iter = std::find(kSupportFixpipeCubeTypeVec.begin(), kSupportFixpipeCubeTypeVec.end(), "Conv2D");
+  bool ret = (iter != kSupportFixpipeCubeTypeVec.end());
   EXPECT_EQ(ret, true);
 }
 
@@ -854,19 +854,19 @@ TEST_F(fixpipe_pre_quant_pass_ut, JudgeMultiOutNode01) {
   ge::NodePtr quant_node = CreateQuantNode(graph, "2");
   ge::NodePtr quant_node2 = CreateQuantNode(graph, "3");
   ge::NodePtr relu_node = CreateLReluNode(graph, "4");
-  bool ret = m_testpass.JudgeMultiOutNode(relu_node, real_head_type, dequant_node, quants, relus);
+  bool ret = m_testpass.JudgeMultiOutNode(relu_node, dequant_node, quants, relus);
   EXPECT_EQ(ret, false);
   quants.push_back(quant_node);
   quants.push_back(quant_node2);
-  ret = m_testpass.JudgeMultiOutNode(relu_node, real_head_type, dequant_node, quants, relus);
+  ret = m_testpass.JudgeMultiOutNode(relu_node, dequant_node, quants, relus);
   EXPECT_EQ(ret, false);
   quants.clear();
   quants.push_back(quant_node);
   CreateEdges(dequant_node, quant_node, 0, 0);
-  ret = m_testpass.JudgeMultiOutNode(relu_node, real_head_type, dequant_node, quants, relus);
+  ret = m_testpass.JudgeMultiOutNode(relu_node, dequant_node, quants, relus);
   EXPECT_EQ(ret, true);
   CreateEdges(dequant_node, quant_node2, 0, 0);
-  ret = m_testpass.JudgeMultiOutNode(relu_node, real_head_type, dequant_node, quants, relus);
+  ret = m_testpass.JudgeMultiOutNode(relu_node, dequant_node, quants, relus);
   EXPECT_EQ(ret, false);
   quants.clear();
   RmEdges(dequant_node, quant_node, 0, 0);
@@ -877,13 +877,13 @@ TEST_F(fixpipe_pre_quant_pass_ut, JudgeMultiOutNode01) {
   std::vector<ge::NodePtr> relv;
   relv.push_back(quant_node);
   relus.emplace(make_pair(relu_node, relv));
-  ret = m_testpass.JudgeMultiOutNode(relu_node, real_head_type, dequant_node, quants, relus);
+  ret = m_testpass.JudgeMultiOutNode(relu_node, dequant_node, quants, relus);
   EXPECT_EQ(ret, false);
   relus.clear();
   RmEdges(relu_node, quant_node2, 0, 0);
   relv.push_back(quant_node2);
   relus.emplace(make_pair(relu_node, relv));
-  ret = m_testpass.JudgeMultiOutNode(relu_node, real_head_type, dequant_node, quants, relus);
+  ret = m_testpass.JudgeMultiOutNode(relu_node, dequant_node, quants, relus);
   EXPECT_EQ(ret, false);
 
 }
