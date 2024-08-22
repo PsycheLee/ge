@@ -9,6 +9,7 @@
 
 set(LLM_ENGINE_WRAPPER_SRC_FILES
         "${AIR_CODE_DIR}/python/llm_wrapper/llm_wrapper.cc"
+        "${AIR_CODE_DIR}/python/llm_wrapper/llm_tensor.cc"
         "${AIR_CODE_DIR}/python/llm_wrapper/llm_engine_wrapper.cc"
         "${AIR_CODE_DIR}/python/llm_wrapper/llm_datadist_wrapper.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/llm_ge_api.cc")
@@ -64,7 +65,6 @@ target_compile_options(llm_wrapper PRIVATE
 
 add_library(metadef_wrapper MODULE
         "${AIR_CODE_DIR}/python/metadef_wrapper/metadef_wrapper.cc"
-        "${AIR_CODE_DIR}/python/metadef_wrapper/llm_tensor.cc"
 )
 
 target_include_directories(metadef_wrapper PRIVATE

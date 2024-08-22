@@ -10,8 +10,7 @@
 if (NOT ENABLE_TEST)
     add_library(metadef_wrapper MODULE
             metadef_wrapper.cc
-            llm_tensor.h
-            llm_tensor.cc)
+    )
 
     target_include_directories(metadef_wrapper PRIVATE
             ${HI_PYTHON_INC}

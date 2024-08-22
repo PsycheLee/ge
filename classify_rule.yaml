@@ -44,6 +44,7 @@ graphengine:
       - python/llm_wrapper/CMakeLists.txt
       - python/llm_wrapper/llm_wrapper.cc
       - python/metadef_wrapper/CMakeLists.txt
+      - python/metadef_wrapper/metadef_wrapper.cc
       - compiler/CMakeLists.txt
       - runtime/v2/CMakeLists.txt
       - runtime/stub/tiny_stub.cc
