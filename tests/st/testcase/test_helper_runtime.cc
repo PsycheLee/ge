@@ -2213,6 +2213,7 @@ Graph BuildGraphWithQueueData() {
 
 Graph BuildDynamicGraph() {
   auto shape = std::vector<int64_t>{-1};
+  auto shape1 = std::vector<int64_t>{16};
   DEF_GRAPH(graph_def) {
     auto arg_0 = OP_CFG(DATA)
         .InCnt(1)
@@ -2228,7 +2229,7 @@ Graph BuildDynamicGraph() {
     auto net_output = OP_CFG(NETOUTPUT)
         .InCnt(1)
         .OutCnt(1)
-        .TensorDesc(FORMAT_ND, DT_INT32, shape);
+        .TensorDesc(FORMAT_ND, DT_INT32, shape1);
 
     CHAIN(NODE("arg_0", arg_0)
               ->NODE("neg_1", neg_1)

@@ -411,7 +411,7 @@ TEST_F(ExecutorDumperUT, DoDataDumpByOriginalName_Ok) {
   const auto properties = ge::DumpManager::GetInstance().GetDumpProperties(ge::kInferSessionId);
   dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
   EXPECT_EQ(dumper->DoDataDump(dumper->node_names_to_dump_units_["add1"], properties), ge::SUCCESS);
-  EXPECT_FALSE(dumper->IsOpInDumpList(properties, "miss", true));
+  EXPECT_FALSE(dumper->IsOpInDumpList(properties, "miss"));
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
   auto compute_graph = dumper->extend_info_->root_graph;
   ASSERT_NE(compute_graph, nullptr);

@@ -10,50 +10,77 @@
 #ifndef AIR_PYTHON_LLM_WRAPPER_LLM_DATADIST_WRAPPER_H
 #define AIR_PYTHON_LLM_WRAPPER_LLM_DATADIST_WRAPPER_H
 
+#include <pybind11/numpy.h>
 #include "llm_datadist.h"
 #include "llm_engine_wrapper.h"
+#include "llm_tensor.h"
 
 namespace llm {
+using ClusterInfoTuple = std::tuple<uint64_t,
+                                    int32_t,
+                                    std::vector<std::pair<uint32_t, uint16_t>>,
+                                    std::vector<std::pair<uint32_t, uint16_t>>>;
+
+using CacheTuple = std::tuple<int64_t, std::vector<std::vector<uintptr_t>>>;
+
+using CacheDescTuple = std::tuple<uint32_t, int32_t, int32_t, std::vector<int64_t>>;
+
+using PullCacheParamTuple = std::tuple<int64_t, uint32_t, std::vector<uint64_t>, std::vector<uint64_t>>;
+
+using CacheKeyTuple = std::tuple<uint64_t, int64_t, uint64_t, uint64_t, uint64_t, uint64_t, bool>;
+
+using CopyCacheParamTuple = std::tuple<int64_t,
+                                       int64_t,
+                                       uint32_t,
+                                       uint32_t,
+                                       uint64_t,
+                                       int64_t,
+                                       uint64_t,
+                                       std::vector<std::pair<uint64_t, uint64_t>>>;
+
 class LLMDataDistWrapper {
  public:
-  explicit LLMDataDistWrapper(uint64_t cluster_id);
-  ~LLMDataDistWrapper();
+  static ge::Status Init(uint64_t cluster_id, const std::map<std::string, std::string> &options);
 
-  ge::Status Init(const std::map<std::string, std::string> &options);
-  void Finalize() const;
+  static void Finalize();
 
-  // Cluster Functions
-  std::pair<ge::Status, std::vector<ge::Status>> LinkClusters(const std::vector<llm::ClusterInfo> &clusters,
-                                                              int32_t timeout);
-  std::pair<ge::Status, std::vector<ge::Status>> UnLinkClusters(const std::vector<llm::ClusterInfo> &clusters,
-                                                                int32_t timeout);
-  // Cache Functions
-  std::pair<ge::Status, Cache> AllocateCache(const CacheDesc &cache_desc,
-                                             const std::vector<CacheKey> &cache_keys);
+  static std::pair<ge::Status, std::vector<ge::Status>> LinkClusters(
+      const std::vector<ClusterInfoTuple> &clusters,
+      int32_t timeout);
 
-  ge::Status DeallocateCache(int64_t cache_id);
+  static std::pair<ge::Status, std::vector<ge::Status>> UnlinkClusters(
+      const std::vector<ClusterInfoTuple> &clusters,
+      int32_t timeout);
 
-  ge::Status RemoveCacheKey(const CacheKey &cache_key);
+  static std::pair<ge::Status, CacheTuple> AllocateCache(const CacheDescTuple &cache_desc,
+                                                         const std::vector<CacheKeyTuple> &cache_keys);
 
-  ge::Status PullCache(int64_t cache_id, const CacheKey &cache_key, const PullCacheParam &pull_cache_param);
+  static ge::Status DeallocateCache(int64_t cache_id);
 
-  ge::Status CopyCache(const CopyCacheParam &copy_cache_param);
+  static ge::Status PullCache(int64_t cache_id,
+                              const CacheKeyTuple &cache_key,
+                              const PullCacheParamTuple &pull_cache_param);
 
-  std::pair<ge::Status, std::vector<ge::Tensor>> GetCacheTensors(int64_t cache_id,
-                                                                 int32_t tensor_index);
+  static ge::Status CopyCache(CopyCacheParamTuple copy_cache_param);
 
-  // Model Functions
-  std::pair<ge::Status, int64_t> AddModel(const std::map<std::string, std::string> &options);
+  static ge::Status RemoveCacheKey(const CacheKeyTuple &cache_key_tuple);
 
-  ge::Status SwitchRole(const std::string &role, const std::map<std::string, std::string> &options);
+  static std::pair<ge::Status, std::vector<TensorIdAndDesc>> GetCachedTensor(int64_t cache_id,
+                                                                             int32_t tensor_index);
 
-  std::pair<ge::Status, std::vector<ge::Tensor>> RunModel(
+  static ge::Status SwitchRole(const std::string &role, std::map<std::string, std::string> &options);
+
+  static std::pair<ge::Status, int64_t> AddModel(const std::map<std::string, std::string> &options);
+
+  static std::pair<ge::Status, std::vector<TensorIdAndDesc>> RunModel(
       uint64_t model_id,
-      const std::map<int32_t, std::vector<ge::Tensor>> &device_id_to_inputs,
+      const std::map<int32_t, std::vector<uintptr_t>> &device_id_to_inputs,
       const std::string &req_desc);
 
+  static std::vector<llm::ClusterInfo> UnpackClusterInfos(const std::vector<ClusterInfoTuple> &clusters);
+
  private:
-  std::unique_ptr<LLMDataDist> llm_engine_;
+  static std::unique_ptr<LLMDataDist> llm_data_dist;
 };
 }  // namespace llm
 

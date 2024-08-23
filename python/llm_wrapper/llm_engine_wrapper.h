@@ -24,6 +24,8 @@ struct LLMReqWrapper {
   uint64_t sequence_length = 0UL;
 };
 
+using LLMReqTuple = std::tuple<uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t>;
+
 class LLMEngineWrapper {
  public:
   explicit LLMEngineWrapper(uint64_t cluster_id);
@@ -39,6 +41,7 @@ class LLMEngineWrapper {
                             int32_t timeout = -1);
   ge::Status CompleteRequest(const LLMReqWrapper &req);
   std::shared_ptr<llm::LLMEngine> GetLLMEngine() const;
+  llm::LLMModelStatus FetchStatus(uint64_t model_id);
 
  private:
   std::shared_ptr<llm::LLMEngine> llm_engine_;
