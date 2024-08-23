@@ -20,6 +20,9 @@
 #include "log.h"
 #include "base_types_printer.h"
 #include "solver_pass_manager.h"
+#ifdef DEFINE_ASCIR
+#include "gen_model_info/api_tiling_gen/gen_api_tiling.h"
+#endif
 
 namespace att {
 namespace {
@@ -141,6 +144,19 @@ void WriteTilingDataELement(CodePrinter& printer, std::set<std::string>& tiling_
     }
   }
 }
+#ifdef DEFINE_ASCIR
+void WriteTilingDataELement(CodePrinter& printer, std::set<std::string>& tiling_data_vars,
+                            const std::map<std::string, std::pair<std::string, std::string>>& var_names)
+{
+  for (const auto& var_name : var_names) {
+    const auto iter = tiling_data_vars.find(var_name.second.second);
+    if (iter == tiling_data_vars.end()) {
+      printer.AddLine(var_name.second.first + " " + var_name.second.second + ";");
+      tiling_data_vars.insert(var_name.second.second);
+    }
+  }
+}
+#endif
 
 void WriteVarsCheckFunc(CodePrinter& printer, const std::vector<std::string>& var_conds, uint32_t tiling_id)
 {
@@ -184,6 +200,10 @@ Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info
     WriteTilingDataELement(tiling_data_, tiling_data_vars, scope_names);
     auto const_vars = GetConstVarNames(args_manager.GetConstVars());
     WriteTilingDataELement(tiling_data_, tiling_data_vars, const_vars);
+    #ifdef DEFINE_ASCIR
+    auto api_tiling_data = ApiTilingMgr::Instance().GetApiTilingDataType(model_info.tiling_case_id);
+    WriteTilingDataELement(tiling_data_, tiling_data_vars, api_tiling_data);
+    #endif
     // 获取输入数据有效值
     auto input_vars_cond = GetVarsValidCond(args_manager.GetInputVarsRange());
     WriteVarsCheckFunc(tiling_data_check_func_, input_vars_cond, args_manager.GetTilingCaseId());

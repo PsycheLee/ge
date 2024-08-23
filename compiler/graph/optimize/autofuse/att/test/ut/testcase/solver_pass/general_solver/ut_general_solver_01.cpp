@@ -5,17 +5,17 @@ class TilingCaseUT1Solver : public GeneralSolver
 {
 public:
     TilingCaseUT1Solver(const SolverConfig &config) : GeneralSolver(config) {}
-    void MapVarVal(uint32_t vars[]) override;
-    double GetObj(uint32_t vars[]) override;
-    double GetBuffCost(uint32_t vars[]) override;
-    double GetLeqCost(uint32_t vars[]) override;
+    void MapVarVal(uint64_t vars[]) override;
+    double GetObj(uint64_t vars[]) override;
+    double GetBuffCost(uint64_t vars[]) override;
+    double GetLeqCost(uint64_t vars[]) override;
     bool CheckLocalValid(double leqs[], int32_t idx) override;
-    void UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[]) override;
+    void UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[]) override;
     int32_t left_edge;
     int32_t right_edge;
 };
 
-double TilingCaseUT1Solver::GetObj(uint32_t vars[])
+double TilingCaseUT1Solver::GetObj(uint64_t vars[])
 {
     double d_x = static_cast<double>(vars[0]);
     if (d_x > 10) {
@@ -24,13 +24,13 @@ double TilingCaseUT1Solver::GetObj(uint32_t vars[])
     return 10;
 }
 
-double TilingCaseUT1Solver::GetBuffCost(uint32_t vars[])
+double TilingCaseUT1Solver::GetBuffCost(uint64_t vars[])
 {
     double d_x = static_cast<double>(vars[0]);
     return 20 - d_x;
 }
 
-double TilingCaseUT1Solver::GetLeqCost(uint32_t vars[])
+double TilingCaseUT1Solver::GetLeqCost(uint64_t vars[])
 {
     double d_x = static_cast<double>(vars[0]);
     if (d_x < left_edge) {
@@ -50,7 +50,7 @@ bool TilingCaseUT1Solver::CheckLocalValid(double leqs[], int32_t idx)
     return false;
 }
 
-void TilingCaseUT1Solver::UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[])
+void TilingCaseUT1Solver::UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[])
 {
     double d_x = static_cast<double>(vars[0]);
     if (idx == -1 || idx == 0)
@@ -63,7 +63,7 @@ void TilingCaseUT1Solver::UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[]
     }
 }
 
-void TilingCaseUT1Solver::MapVarVal(uint32_t vars[])
+void TilingCaseUT1Solver::MapVarVal(uint64_t vars[])
 {
     return;
 }
@@ -81,9 +81,9 @@ public:
     }
     void SetUp() override
     {
-        uint32_t top_num = 1;
-        uint32_t search_length = 1;
-        uint32_t iterations = 500;
+        uint64_t top_num = 1;
+        uint64_t search_length = 1;
+        uint64_t iterations = 500;
         bool simple_ver = false;
         bool get_log = false;
         double momentum_factor = 0.9;
@@ -92,8 +92,8 @@ public:
         
         solver_ = new TilingCaseUT1Solver(cfg);
         
-        uint32_t init_vars[1] = {20};
-        uint32_t upper_bound[1] = {20};
+        uint64_t init_vars[1] = {20};
+        uint64_t upper_bound[1] = {20};
         bool update_last[1] = {false};
         SolverInput input = {1, 1, upper_bound, init_vars, update_last};
         solver_->Init(input);
@@ -103,31 +103,31 @@ public:
     void TearDown() override
     {
     }
-    bool TestCoarseLoc(int32_t left_edge, int32_t right_edge, uint32_t& value, uint32_t &step, Locality &cur_locality);
-    bool TestFineLoc(int32_t left_edge, int32_t right_edge, uint32_t& value, uint32_t &step, Locality &cur_locality);
-    bool TestPeerLoc(int32_t left_edge, int32_t right_edge, uint32_t& value, Locality &cur_locality);
-    bool TestLocateLoc(int32_t left_edge, int32_t right_edge, int32_t searched_value, uint32_t& value, uint32_t &step, Locality &cur_locality, Locality &best_locality);
-    bool TestTryLocate(int32_t left_edge, int32_t right_edge, uint32_t& value, Locality &best_locality);
+    bool TestCoarseLoc(int32_t left_edge, int32_t right_edge, uint64_t& value, uint64_t &step, Locality &cur_locality);
+    bool TestFineLoc(int32_t left_edge, int32_t right_edge, uint64_t& value, uint64_t &step, Locality &cur_locality);
+    bool TestPeerLoc(int32_t left_edge, int32_t right_edge, uint64_t& value, Locality &cur_locality);
+    bool TestLocateLoc(int32_t left_edge, int32_t right_edge, int32_t searched_value, uint64_t& value, uint64_t &step, Locality &cur_locality, Locality &best_locality);
+    bool TestTryLocate(int32_t left_edge, int32_t right_edge, uint64_t& value, Locality &best_locality);
 
-    bool TestSearchLoc(UpdateDirection update_direction, uint32_t& step, double& cur_obj, TunePriority &cur_priority);
-    bool TestHarmlessLoc(bool simple_ver, uint32_t& step, double& cur_obj);
-    bool TestDilatedLoc(bool simple_ver, uint32_t& step);
-    bool TestTuneLoc(bool simple_ver, UpdateDirection update_direction, uint32_t& value, TunePriority& cur_priority, TunePriority& best_priority);
-    bool TestTryTune(bool simple_ver, UpdateDirection update_direction, uint32_t& value, TunePriority& best_priority);
+    bool TestSearchLoc(UpdateDirection update_direction, uint64_t& step, double& cur_obj, TunePriority &cur_priority);
+    bool TestHarmlessLoc(bool simple_ver, uint64_t& step, double& cur_obj);
+    bool TestDilatedLoc(bool simple_ver, uint64_t& step);
+    bool TestTuneLoc(bool simple_ver, UpdateDirection update_direction, uint64_t& value, TunePriority& cur_priority, TunePriority& best_priority);
+    bool TestTryTune(bool simple_ver, UpdateDirection update_direction, uint64_t& value, TunePriority& best_priority);
     
-    void TestInitialize(int iter, uint32_t value);
-    bool TestRecordBestVarVal(uint32_t value);
+    void TestInitialize(int iter, uint64_t value);
+    bool TestRecordBestVarVal(uint64_t value);
 
-    bool TestSetCurVars(std::vector<uint32_t> cur_vars, std::vector<uint32_t>& res);
-    bool TestSetUpperBound(std::vector<uint32_t> upper_bound, std::vector<uint32_t>& res);
+    bool TestSetCurVars(std::vector<uint64_t> cur_vars, std::vector<uint64_t>& res);
+    bool TestSetUpperBound(std::vector<uint64_t> upper_bound, std::vector<uint64_t>& res);
 
-    double TestGetFuncVal(std::vector<uint32_t> vars, FuncInfo func_info);
-    UpdateDirection TestGetDescent(int32_t left_edge, int32_t right_edge, std::vector<uint32_t> vars);
+    double TestGetFuncVal(std::vector<uint64_t> vars, FuncInfo func_info);
+    UpdateDirection TestGetDescent(int32_t left_edge, int32_t right_edge, std::vector<uint64_t> vars);
 
     TilingCaseUT1Solver *solver_;
 };
 
-bool UTTEST_GENERAL_SOLVER_01::TestCoarseLoc(int32_t left_edge, int32_t right_edge, uint32_t& value, uint32_t &step, Locality &cur_locality)
+bool UTTEST_GENERAL_SOLVER_01::TestCoarseLoc(int32_t left_edge, int32_t right_edge, uint64_t& value, uint64_t &step, Locality &cur_locality)
 {
     bool ret;
     solver_ -> left_edge = left_edge;
@@ -139,7 +139,7 @@ bool UTTEST_GENERAL_SOLVER_01::TestCoarseLoc(int32_t left_edge, int32_t right_ed
     return ret;
 }
 
-bool UTTEST_GENERAL_SOLVER_01::TestFineLoc(int32_t left_edge, int32_t right_edge, uint32_t& value, uint32_t &step, Locality &cur_locality)
+bool UTTEST_GENERAL_SOLVER_01::TestFineLoc(int32_t left_edge, int32_t right_edge, uint64_t& value, uint64_t &step, Locality &cur_locality)
 {
     bool ret;
     solver_ -> left_edge = left_edge;
@@ -152,7 +152,7 @@ bool UTTEST_GENERAL_SOLVER_01::TestFineLoc(int32_t left_edge, int32_t right_edge
     return ret;
 }
 
-bool UTTEST_GENERAL_SOLVER_01::TestPeerLoc(int32_t left_edge, int32_t right_edge, uint32_t& value, Locality &cur_locality)
+bool UTTEST_GENERAL_SOLVER_01::TestPeerLoc(int32_t left_edge, int32_t right_edge, uint64_t& value, Locality &cur_locality)
 {
     bool ret;
     solver_ -> left_edge = left_edge;
@@ -165,7 +165,7 @@ bool UTTEST_GENERAL_SOLVER_01::TestPeerLoc(int32_t left_edge, int32_t right_edge
     return ret;
 }
 
-bool UTTEST_GENERAL_SOLVER_01::TestLocateLoc(int32_t left_edge, int32_t right_edge, int32_t searched_value, uint32_t& value, uint32_t &step, Locality &cur_locality, Locality &best_locality)
+bool UTTEST_GENERAL_SOLVER_01::TestLocateLoc(int32_t left_edge, int32_t right_edge, int32_t searched_value, uint64_t& value, uint64_t &step, Locality &cur_locality, Locality &best_locality)
 {
     bool ret;
     solver_ -> left_edge = left_edge;
@@ -180,7 +180,7 @@ bool UTTEST_GENERAL_SOLVER_01::TestLocateLoc(int32_t left_edge, int32_t right_ed
     return ret;
 }
 
-bool UTTEST_GENERAL_SOLVER_01::TestTryLocate(int32_t left_edge, int32_t right_edge, uint32_t& value, Locality &best_locality)
+bool UTTEST_GENERAL_SOLVER_01::TestTryLocate(int32_t left_edge, int32_t right_edge, uint64_t& value, Locality &best_locality)
 {
     bool ret;
     solver_ -> left_edge = left_edge;
@@ -192,7 +192,7 @@ bool UTTEST_GENERAL_SOLVER_01::TestTryLocate(int32_t left_edge, int32_t right_ed
     return ret;
 }
 
-bool UTTEST_GENERAL_SOLVER_01::TestSearchLoc(UpdateDirection update_direction, uint32_t& step, double& cur_obj, TunePriority &cur_priority)
+bool UTTEST_GENERAL_SOLVER_01::TestSearchLoc(UpdateDirection update_direction, uint64_t& step, double& cur_obj, TunePriority &cur_priority)
 {
     bool ret;
     solver_ -> left_edge = 5;
@@ -205,7 +205,7 @@ bool UTTEST_GENERAL_SOLVER_01::TestSearchLoc(UpdateDirection update_direction, u
     return ret;
 }
 
-bool UTTEST_GENERAL_SOLVER_01::TestHarmlessLoc(bool simple_ver, uint32_t& step, double& cur_obj)
+bool UTTEST_GENERAL_SOLVER_01::TestHarmlessLoc(bool simple_ver, uint64_t& step, double& cur_obj)
 {
     bool ret;
     solver_ -> left_edge = 5;
@@ -220,7 +220,7 @@ bool UTTEST_GENERAL_SOLVER_01::TestHarmlessLoc(bool simple_ver, uint32_t& step, 
     return ret;
 }
 
-bool UTTEST_GENERAL_SOLVER_01::TestDilatedLoc(bool simple_ver, uint32_t& step)
+bool UTTEST_GENERAL_SOLVER_01::TestDilatedLoc(bool simple_ver, uint64_t& step)
 {
     bool ret;
     solver_ -> left_edge = 5;
@@ -234,11 +234,11 @@ bool UTTEST_GENERAL_SOLVER_01::TestDilatedLoc(bool simple_ver, uint32_t& step)
     return ret;
 }
 
-bool UTTEST_GENERAL_SOLVER_01::TestTuneLoc(bool simple_ver, UpdateDirection update_direction, uint32_t& value, TunePriority& cur_priority, TunePriority& best_priority)
+bool UTTEST_GENERAL_SOLVER_01::TestTuneLoc(bool simple_ver, UpdateDirection update_direction, uint64_t& value, TunePriority& cur_priority, TunePriority& best_priority)
 {
     bool ret;
-    uint32_t step = 0;
-    uint32_t thres = 0;
+    uint64_t step = 0;
+    uint64_t thres = 0;
     solver_ -> left_edge = 5;
     solver_ -> right_edge = 15;
     solver_ -> UpdateCurVarVal(value, 0);
@@ -258,7 +258,7 @@ bool UTTEST_GENERAL_SOLVER_01::TestTuneLoc(bool simple_ver, UpdateDirection upda
     return ret;
 }
 
-bool UTTEST_GENERAL_SOLVER_01::TestTryTune(bool simple_ver, UpdateDirection update_direction, uint32_t& value, TunePriority& best_priority)
+bool UTTEST_GENERAL_SOLVER_01::TestTryTune(bool simple_ver, UpdateDirection update_direction, uint64_t& value, TunePriority& best_priority)
 {
     bool ret;
     solver_ -> left_edge = 5;
@@ -272,7 +272,7 @@ bool UTTEST_GENERAL_SOLVER_01::TestTryTune(bool simple_ver, UpdateDirection upda
     return ret;
 }
 
-void UTTEST_GENERAL_SOLVER_01::TestInitialize(int iter, uint32_t value)
+void UTTEST_GENERAL_SOLVER_01::TestInitialize(int iter, uint64_t value)
 {
     solver_ -> left_edge = 5;
     solver_ -> right_edge = 15;
@@ -280,7 +280,7 @@ void UTTEST_GENERAL_SOLVER_01::TestInitialize(int iter, uint32_t value)
     solver_ -> Initialize(iter);
 }
 
-bool UTTEST_GENERAL_SOLVER_01::TestRecordBestVarVal(uint32_t value)
+bool UTTEST_GENERAL_SOLVER_01::TestRecordBestVarVal(uint64_t value)
 {
     solver_ -> left_edge = 5;
     solver_ -> right_edge = 15;
@@ -290,34 +290,34 @@ bool UTTEST_GENERAL_SOLVER_01::TestRecordBestVarVal(uint32_t value)
     return solver_ -> RecordBestVarVal(obj);
 }
 
-bool UTTEST_GENERAL_SOLVER_01::TestSetCurVars(std::vector<uint32_t> cur_vars, std::vector<uint32_t>& res)
+bool UTTEST_GENERAL_SOLVER_01::TestSetCurVars(std::vector<uint64_t> cur_vars, std::vector<uint64_t>& res)
 {
-    uint32_t vars[1] = {cur_vars[0]};
+    uint64_t vars[1] = {cur_vars[0]};
     bool ret = solver_ -> SetCurVars(vars);
     res.clear();
     res.push_back(solver_ -> var_info_ -> cur_vars[0]);
     return ret;
 }
 
-bool UTTEST_GENERAL_SOLVER_01::TestSetUpperBound(std::vector<uint32_t> upper_bound, std::vector<uint32_t>& res)
+bool UTTEST_GENERAL_SOLVER_01::TestSetUpperBound(std::vector<uint64_t> upper_bound, std::vector<uint64_t>& res)
 {
-    uint32_t vars[1] = {upper_bound[0]};
+    uint64_t vars[1] = {upper_bound[0]};
     bool ret = solver_ -> SetUpperBound(vars);
     res.clear();
     res.push_back(solver_ -> var_info_ -> upper_bound[0]);
     return ret;
 }
 
-double UTTEST_GENERAL_SOLVER_01::TestGetFuncVal(std::vector<uint32_t> vars, FuncInfo func_info) {
-    uint32_t var[1] = {vars[0]};
+double UTTEST_GENERAL_SOLVER_01::TestGetFuncVal(std::vector<uint64_t> vars, FuncInfo func_info) {
+    uint64_t var[1] = {vars[0]};
     solver_ -> left_edge = 5;
     solver_ -> right_edge = 15;
     return solver_ -> GetFuncVal(var, func_info);
 }
 
-UpdateDirection UTTEST_GENERAL_SOLVER_01::TestGetDescent(int32_t left_edge, int32_t right_edge, std::vector<uint32_t> vars)
+UpdateDirection UTTEST_GENERAL_SOLVER_01::TestGetDescent(int32_t left_edge, int32_t right_edge, std::vector<uint64_t> vars)
 {
-    uint32_t var[1] = {vars[0]};
+    uint64_t var[1] = {vars[0]};
     solver_ -> left_edge = left_edge;
     solver_ -> right_edge = right_edge;
     return solver_ -> GetDescent(var, 0, FuncInfo::LEQ);
@@ -325,8 +325,8 @@ UpdateDirection UTTEST_GENERAL_SOLVER_01::TestGetDescent(int32_t left_edge, int3
 
 TEST_F(UTTEST_GENERAL_SOLVER_01, test_coarse_loc)
 {
-    uint32_t step;
-    uint32_t value;
+    uint64_t step;
+    uint64_t value;
     Locality cur_locality;
     
     step = 0;
@@ -350,8 +350,8 @@ TEST_F(UTTEST_GENERAL_SOLVER_01, test_coarse_loc)
 
 TEST_F(UTTEST_GENERAL_SOLVER_01, test_fine_loc)
 {
-    uint32_t step;
-    uint32_t value;
+    uint64_t step;
+    uint64_t value;
     Locality cur_locality;
     
     step = 8;
@@ -372,7 +372,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_01, test_fine_loc)
 
 TEST_F(UTTEST_GENERAL_SOLVER_01, test_peer_loc)
 {
-    uint32_t value;
+    uint64_t value;
     Locality cur_locality;
     
     value = 15;
@@ -387,8 +387,8 @@ TEST_F(UTTEST_GENERAL_SOLVER_01, test_peer_loc)
 
 TEST_F(UTTEST_GENERAL_SOLVER_01, test_locate_loc)
 {
-    uint32_t step;
-    uint32_t value;
+    uint64_t step;
+    uint64_t value;
     Locality cur_locality;
     Locality best_locality;
     
@@ -417,7 +417,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_01, test_locate_loc)
 
 TEST_F(UTTEST_GENERAL_SOLVER_01, test_try_locate)
 {
-    uint32_t value;
+    uint64_t value;
     Locality cur_locality;
     Locality best_locality;
     
@@ -434,7 +434,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_01, test_try_locate)
 
 TEST_F(UTTEST_GENERAL_SOLVER_01, test_search_loc)
 {
-    uint32_t step;
+    uint64_t step;
     double cur_obj;
     TunePriority cur_priority;
     solver_ -> solver_config_.search_length = 2;
@@ -456,7 +456,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_01, test_search_loc)
 
 TEST_F(UTTEST_GENERAL_SOLVER_01, test_harmless_loc)
 {
-    uint32_t step;
+    uint64_t step;
     double cur_obj;
     
     step = 0;
@@ -472,7 +472,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_01, test_harmless_loc)
 
 TEST_F(UTTEST_GENERAL_SOLVER_01, test_dilated_loc)
 {
-    uint32_t step;
+    uint64_t step;
     
     step = 0;
     TestDilatedLoc(false, step);
@@ -485,7 +485,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_01, test_dilated_loc)
 
 TEST_F(UTTEST_GENERAL_SOLVER_01, test_tune_loc)
 {
-    uint32_t value;
+    uint64_t value;
     bool ret;
     TunePriority cur_priority;
     TunePriority best_priority;
@@ -525,7 +525,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_01, test_tune_loc)
 
 TEST_F(UTTEST_GENERAL_SOLVER_01, test_try_tune)
 {
-    uint32_t value;
+    uint64_t value;
     bool ret;
     TunePriority best_priority;
     
@@ -586,9 +586,9 @@ TEST_F(UTTEST_GENERAL_SOLVER_01, test_record_best_varval)
 TEST_F(UTTEST_GENERAL_SOLVER_01, test_set_cur_vars)
 {
     bool ret;
-    std::vector<uint32_t> vars;
-    std::vector<uint32_t> res;
-    std::vector<uint32_t> expect_res;
+    std::vector<uint64_t> vars;
+    std::vector<uint64_t> res;
+    std::vector<uint64_t> expect_res;
     
     vars = {2};
     expect_res = {2};
@@ -606,9 +606,9 @@ TEST_F(UTTEST_GENERAL_SOLVER_01, test_set_cur_vars)
 TEST_F(UTTEST_GENERAL_SOLVER_01, test_set_upper_bound)
 {
     bool ret;
-    std::vector<uint32_t> vars;
-    std::vector<uint32_t> res;
-    std::vector<uint32_t> expect_res;
+    std::vector<uint64_t> vars;
+    std::vector<uint64_t> res;
+    std::vector<uint64_t> expect_res;
     
     vars = {2};
     expect_res = {2};

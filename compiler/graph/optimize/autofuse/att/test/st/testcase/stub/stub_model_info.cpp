@@ -1,3 +1,4 @@
+#include <iostream>
 #include "stub/stub_model_info.h"
 namespace att {
 ModelInfo CreateModelInfo()
@@ -27,7 +28,7 @@ ModelInfo CreateModelInfo()
   m->bind_multicore = false;
   m->is_last = false;
   m->is_node_innerest_dim = false;
-  sym_m->value_range.first = -100;
+  sym_m->value_range.first = 1;
   sym_m->value_range.second = 10000;
   m->size = sym_m;
   
@@ -227,7 +228,7 @@ ModelInfo GetMatmulL2TileInfo() {
   sym_tilen->align = 16;
   sym_tilen->related_scope = {HardwareDef::L2};
   SymVarInfoPtr sym_basen = std::make_shared<SymVarInfo>(expr_basen);
-  sym_basen->align = 16;
+  sym_basen->align = 128;
   sym_basen->related_scope = {HardwareDef::L0B, HardwareDef::L0C, HardwareDef::L1};
   AttAxisPtr n = std::make_shared<AttAxis>();
   AttAxisPtr tilen = std::make_shared<AttAxis>();
@@ -269,7 +270,7 @@ ModelInfo GetMatmulL2TileInfo() {
   Expr expr_basek = Var("basek_size");
   SymVarInfoPtr sym_k = std::make_shared<SymVarInfo>(expr_k);
   SymVarInfoPtr sym_stepka = std::make_shared<SymVarInfo>(expr_stepka);
-  sym_stepka->align = 16;
+  sym_stepka->align = 128;
   sym_stepka->related_scope = {HardwareDef::L1};
   SymVarInfoPtr sym_stepkb = std::make_shared<SymVarInfo>(expr_stepkb);
   sym_stepkb->align = 16;
@@ -341,10 +342,13 @@ ModelInfo GetMatmulL2TileInfo() {
   Expr l0_cnt = Div(expr_stepkb, expr_basek);
   Expr l1_cnt = Mul(al1_cnt, bl1_cnt);
   Expr base_fixpipe_cost = Div(Mul(Mul(expr_basem, expr_basen), IntImm(4)), IntImm(32));
-  Expr al1_mte2 = Add(Mul(Mul(Mul(expr_basem, expr_stepka), IntImm(2)), Div(IntImm(32), Max(IntImm(1), Div(IntImm(256), expr_stepka)))), IntImm(210));
-  Expr bl1_mte2 = Add(Mul(Mul(Mul(expr_basen, expr_stepkb), IntImm(2)), Div(IntImm(32), Max(IntImm(1), Div(IntImm(256), expr_basen)))), IntImm(210));
+  Expr al1_mte2 = Add(Div(Mul(Mul(expr_basem, expr_stepka), IntImm(2)), Div(IntImm(32), Max(IntImm(1), Div(IntImm(256), expr_stepka)))), IntImm(210));
+  std::cout << "AL1 mte2: " << al1_mte2->Str() << std::endl;
+  Expr bl1_mte2 = Add(Div(Mul(Mul(expr_basen, expr_stepkb), IntImm(2)), Div(IntImm(32), Max(IntImm(1), Div(IntImm(256), expr_basen)))), IntImm(210));
+  std::cout << "BL1 mte2: " << bl1_mte2->Str() << std::endl;
   Expr mac = Mul(Mul(Mul(tile_cnt, base_cnt), Mul(l1_cnt, l0_cnt)), Div(Mul(Mul(expr_basem, expr_basen),expr_k), Mul(IntImm(16), IntImm(256))));
   Expr mte2 = Mul(Mul(Mul(tile_cnt, base_cnt), al1_cnt), Add(al1_mte2, Mul(bl1_cnt, bl1_mte2)));
+  std::cout << "mte2: " << mte2->Str() << std::endl;
   Expr fixpipe = Mul(Mul(tile_cnt, base_cnt), base_fixpipe_cost);
   model_info.objects[PipeType::AIC_MAC] = mac;
   model_info.objects[PipeType::AIC_MTE2] = mte2;

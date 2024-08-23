@@ -10,7 +10,7 @@ const int32_t ten = 10;
 
 struct Params
 {
-    uint32_t a;
+    uint64_t a;
 };
 
 class TilingCase7Solver : public GeneralSolver
@@ -18,18 +18,18 @@ class TilingCase7Solver : public GeneralSolver
 public:
     TilingCase7Solver(const SolverConfig &config, const Params &params) : GeneralSolver(config), a(params.a) {}
 
-    void MapVarVal(uint32_t vars[]) override;
-    double GetObj(uint32_t vars[]) override;
-    double GetBuffCost(uint32_t vars[]) override;
-    double GetLeqCost(uint32_t vars[]) override;
+    void MapVarVal(uint64_t vars[]) override;
+    double GetObj(uint64_t vars[]) override;
+    double GetBuffCost(uint64_t vars[]) override;
+    double GetLeqCost(uint64_t vars[]) override;
     bool CheckLocalValid(double leqs[], int32_t idx) override;
-    void UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[]) override;
+    void UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[]) override;
 
-    std::vector<std::vector<uint32_t>> GetResult(int32_t solution_num, uint32_t *solution)
+    std::vector<std::vector<uint64_t>> GetResult(int32_t solution_num, uint64_t *solution)
     {
         int32_t idx;
-        std::vector<uint32_t> res;
-        std::vector<std::vector<uint32_t>> result;
+        std::vector<uint64_t> res;
+        std::vector<std::vector<uint64_t>> result;
         for (int32_t i = 0; i < solution_num; i++)
         {
             res.clear();
@@ -43,10 +43,10 @@ public:
     }
 
 private:
-    uint32_t a;
+    uint64_t a;
 };
 
-double TilingCase7Solver::GetObj(uint32_t vars[])
+double TilingCase7Solver::GetObj(uint64_t vars[])
 {
     double d_x = static_cast<double>(vars[x]);
     if (vars[x] <= a + two)
@@ -63,12 +63,12 @@ double TilingCase7Solver::GetObj(uint32_t vars[])
     }
 }
 
-double TilingCase7Solver::GetBuffCost(uint32_t vars[])
+double TilingCase7Solver::GetBuffCost(uint64_t vars[])
 {
     return 0;
 }
 
-double TilingCase7Solver::GetLeqCost(uint32_t vars[])
+double TilingCase7Solver::GetLeqCost(uint64_t vars[])
 {
     double d_x = static_cast<double>(vars[x]);
     return SMAX(d_x - ten, 0) * SMAX(d_x - ten, 0);
@@ -83,7 +83,7 @@ bool TilingCase7Solver::CheckLocalValid(double leqs[], int32_t idx)
     return false;
 }
 
-void TilingCase7Solver::UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[])
+void TilingCase7Solver::UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[])
 {
     double d_x = static_cast<double>(vars[x]);
     if (idx == all)
@@ -96,7 +96,7 @@ void TilingCase7Solver::UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[])
     }
 }
 
-void TilingCase7Solver::MapVarVal(uint32_t vars[])
+void TilingCase7Solver::MapVarVal(uint64_t vars[])
 {
     std::cout << "a0 = " << vars[0] << std::endl;
 }
@@ -125,25 +125,26 @@ public:
     }
 };
 
-std::vector<std::vector<uint32_t>> TestSearchLength(uint32_t a, uint32_t search_length)
+std::vector<std::vector<uint64_t>> TestSearchLength(uint64_t a, uint64_t search_length)
 {
-    uint32_t top_num = 1;
-    uint32_t iterations = 500;
+    uint64_t top_num = 1;
+    uint64_t iterations = 500;
     bool simple_ver = true;
     bool get_log = false;
     double momentum_factor = 0.9;
 
     int32_t num_var = 1;
     int32_t num_leq = 1;
-    uint32_t init_vars[num_var] = {15};
-    uint32_t upper_bound[num_var] = {15};
+    uint64_t init_vars[num_var] = {15};
+    uint64_t upper_bound[num_var] = {15};
+    uint64_t lower_bound[num_var] = {1};
     bool update_last[num_var] = {false};
 
-    std::vector<std::vector<uint32_t>> result;
+    std::vector<std::vector<uint64_t>> result;
     int32_t solution_num = 0;
-    uint32_t *solution = new uint32_t[num_var * top_num];
+    uint64_t *solution = new uint64_t[num_var * top_num];
 
-    SolverInput input = {num_var, num_leq, upper_bound, init_vars, update_last};
+    SolverInput input = {num_var, num_leq, upper_bound, lower_bound, init_vars, update_last};
     SolverConfig cfg = {top_num, search_length, iterations, simple_ver, get_log, momentum_factor};
 
     Params params = {a};
@@ -165,8 +166,8 @@ std::vector<std::vector<uint32_t>> TestSearchLength(uint32_t a, uint32_t search_
 
 TEST_F(ATT_TEST_GENERAL_SOLVER_07, test_search_length)
 {
-    std::vector<std::vector<uint32_t>> expect_result1;
-    std::vector<std::vector<uint32_t>> expect_result2;
+    std::vector<std::vector<uint64_t>> expect_result1;
+    std::vector<std::vector<uint64_t>> expect_result2;
 
     expect_result1 = {{1}};
     expect_result2 = {{6}};

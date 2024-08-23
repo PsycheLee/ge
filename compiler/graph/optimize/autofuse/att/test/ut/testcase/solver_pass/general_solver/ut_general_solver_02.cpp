@@ -5,29 +5,29 @@ class TilingCaseUT2Solver : public GeneralSolver
 {
 public:
     TilingCaseUT2Solver(const SolverConfig &config) : GeneralSolver(config) {}
-    void MapVarVal(uint32_t vars[]) override;
-    double GetObj(uint32_t vars[]) override;
-    double GetBuffCost(uint32_t vars[]) override;
-    double GetLeqCost(uint32_t vars[]) override;
+    void MapVarVal(uint64_t vars[]) override;
+    double GetObj(uint64_t vars[]) override;
+    double GetBuffCost(uint64_t vars[]) override;
+    double GetLeqCost(uint64_t vars[]) override;
     bool CheckLocalValid(double leqs[], int32_t idx) override;
-    void UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[]) override;
+    void UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[]) override;
     int32_t thres{10};
 };
 
-double TilingCaseUT2Solver::GetObj(uint32_t vars[])
+double TilingCaseUT2Solver::GetObj(uint64_t vars[])
 {
     double d_x = static_cast<double>(vars[0]);
     double d_y = static_cast<double>(vars[1]);
     return - d_x;
 }
 
-double TilingCaseUT2Solver::GetBuffCost(uint32_t vars[])
+double TilingCaseUT2Solver::GetBuffCost(uint64_t vars[])
 {
     double d_y = static_cast<double>(vars[0]);
     return 20 - d_y;
 }
 
-double TilingCaseUT2Solver::GetLeqCost(uint32_t vars[])
+double TilingCaseUT2Solver::GetLeqCost(uint64_t vars[])
 {
     double d_x = static_cast<double>(vars[0]);
     double d_y = static_cast<double>(vars[1]);
@@ -47,7 +47,7 @@ bool TilingCaseUT2Solver::CheckLocalValid(double leqs[], int32_t idx)
     return false;
 }
 
-void TilingCaseUT2Solver::UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[])
+void TilingCaseUT2Solver::UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[])
 {
     double d_x = static_cast<double>(vars[0]);
     double d_y = static_cast<double>(vars[1]);
@@ -66,7 +66,7 @@ void TilingCaseUT2Solver::UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[]
     }
 }
 
-void TilingCaseUT2Solver::MapVarVal(uint32_t vars[])
+void TilingCaseUT2Solver::MapVarVal(uint64_t vars[])
 {
     return;
 }
@@ -84,9 +84,9 @@ public:
     }
     void SetUp() override
     {
-        uint32_t top_num = 1;
-        uint32_t search_length = 1;
-        uint32_t iterations = 500;
+        uint64_t top_num = 1;
+        uint64_t search_length = 1;
+        uint64_t iterations = 500;
         bool simple_ver = false;
         bool get_log = false;
         double momentum_factor = 0.9;
@@ -95,8 +95,8 @@ public:
         
         solver_ = new TilingCaseUT2Solver(cfg);
         
-        uint32_t init_vars[2] = {20, 20};
-        uint32_t upper_bound[2] = {20, 20};
+        uint64_t init_vars[2] = {20, 20};
+        uint64_t upper_bound[2] = {20, 20};
         bool update_last[2] = {false, false};
         SolverInput input = {2, 2, upper_bound, init_vars, update_last};
         solver_->Init(input);
@@ -106,15 +106,15 @@ public:
     void TearDown() override
     {
     }
-    bool TestLocateRegion(std::vector<uint32_t> vars, std::vector<bool> update_last, int32_t thres, std::vector<uint32_t>& res);
-    bool TestFineTune(bool simple_ver, std::vector<uint32_t> vars, std::vector<uint32_t>& res);
+    bool TestLocateRegion(std::vector<uint64_t> vars, std::vector<bool> update_last, int32_t thres, std::vector<uint64_t>& res);
+    bool TestFineTune(bool simple_ver, std::vector<uint64_t> vars, std::vector<uint64_t>& res);
     bool TestInit(int32_t var_num, int32_t leq_num, int32_t top_num);
     bool TestRun(int32_t thres, int32_t& solution_num);
 
     TilingCaseUT2Solver *solver_;
 };
 
-bool UTTEST_GENERAL_SOLVER_02::TestLocateRegion(std::vector<uint32_t> vars, std::vector<bool> update_last, int32_t thres, std::vector<uint32_t>& res)
+bool UTTEST_GENERAL_SOLVER_02::TestLocateRegion(std::vector<uint64_t> vars, std::vector<bool> update_last, int32_t thres, std::vector<uint64_t>& res)
 {
     bool ret;
     solver_ -> var_info_ -> cur_vars[0] = vars[0];
@@ -131,7 +131,7 @@ bool UTTEST_GENERAL_SOLVER_02::TestLocateRegion(std::vector<uint32_t> vars, std:
     return ret;
 }
 
-bool UTTEST_GENERAL_SOLVER_02::TestFineTune(bool simple_ver, std::vector<uint32_t> vars, std::vector<uint32_t>& res)
+bool UTTEST_GENERAL_SOLVER_02::TestFineTune(bool simple_ver, std::vector<uint64_t> vars, std::vector<uint64_t>& res)
 {
     bool ret;
     solver_ -> var_info_ -> cur_vars[0] = vars[0];
@@ -147,8 +147,8 @@ bool UTTEST_GENERAL_SOLVER_02::TestFineTune(bool simple_ver, std::vector<uint32_
 }
 
 bool UTTEST_GENERAL_SOLVER_02::TestInit(int32_t var_num, int32_t leq_num, int32_t top_num) {
-    uint32_t init_vars[1] = {20};
-    uint32_t upper_bound[1] = {20};
+    uint64_t init_vars[1] = {20};
+    uint64_t upper_bound[1] = {20};
     bool update_last[1] = {false};
     solver_ -> solver_config_.top_num = top_num;
     SolverInput input = {var_num, leq_num, upper_bound, init_vars, update_last};
@@ -156,14 +156,14 @@ bool UTTEST_GENERAL_SOLVER_02::TestInit(int32_t var_num, int32_t leq_num, int32_
 }
 
 bool UTTEST_GENERAL_SOLVER_02::TestRun(int32_t thres, int32_t& solution_num) {
-    uint32_t init_vars[2] = {20, 20};
-    uint32_t upper_bound[2] = {20, 20};
+    uint64_t init_vars[2] = {20, 20};
+    uint64_t upper_bound[2] = {20, 20};
     bool update_last[2] = {false, false};
     SolverInput input = {2, 2, upper_bound, init_vars, update_last};
     solver_->Init(input);
     solver_ -> thres = thres;
     solver_ -> Initialize(1);
-    uint32_t* solution = new uint32_t[2 * 1];
+    uint64_t* solution = new uint64_t[2 * 1];
     bool ret = solver_ -> Run(solution_num, solution);
     return ret;    
 }
@@ -172,9 +172,9 @@ TEST_F(UTTEST_GENERAL_SOLVER_02, test_locate_region)
 {
     bool ret;
     std::vector<bool> update_last;
-    std::vector<uint32_t> vars;
-    std::vector<uint32_t> res;
-    std::vector<uint32_t> expect_res;
+    std::vector<uint64_t> vars;
+    std::vector<uint64_t> res;
+    std::vector<uint64_t> expect_res;
     
     vars = {20, 20};
     expect_res = {10, 20};
@@ -206,9 +206,9 @@ TEST_F(UTTEST_GENERAL_SOLVER_02, test_locate_region)
 TEST_F(UTTEST_GENERAL_SOLVER_02, test_fine_tune)
 {
     bool ret;
-    std::vector<uint32_t> vars;
-    std::vector<uint32_t> res;
-    std::vector<uint32_t> expect_res;
+    std::vector<uint64_t> vars;
+    std::vector<uint64_t> res;
+    std::vector<uint64_t> expect_res;
     
     vars = {2, 2};
     expect_res = {10, 2};

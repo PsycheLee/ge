@@ -18,6 +18,7 @@ file(GLOB SOURCES
     testcase/att_st_test/att_test.cpp
     testcase/utils_test/*.cpp
     testcase/gen_model_info/*.cpp
+    testcase/gen_model_info/api_tiling_gen/*.cpp
     )
 else()
 file(GLOB SOURCES

@@ -100,7 +100,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_03, test_get_varinfo)
 
 TEST_F(UTTEST_GENERAL_SOLVER_03, test_set_get_vars)
 {
-    uint32_t vars[2];
+    uint64_t vars[2];
 
     vars[0] = 5;
     varval_ -> SetVarVal(1, 10, 15, vars);

@@ -9,7 +9,7 @@ const int32_t leq0 = 0;
 const int32_t two = 2;
 
 struct Params {
-    uint32_t a;
+    uint64_t a;
 };
 
 class TilingCase12Solver : public GeneralSolver
@@ -17,18 +17,18 @@ class TilingCase12Solver : public GeneralSolver
 public:
     TilingCase12Solver(const SolverConfig& config, const Params& params) : GeneralSolver(config), a(params.a) {}
 
-    void MapVarVal(uint32_t vars[]) override;
-    double GetObj(uint32_t vars[]) override;
-    double GetBuffCost(uint32_t vars[]) override;
-    double GetLeqCost(uint32_t vars[]) override;
+    void MapVarVal(uint64_t vars[]) override;
+    double GetObj(uint64_t vars[]) override;
+    double GetBuffCost(uint64_t vars[]) override;
+    double GetLeqCost(uint64_t vars[]) override;
     bool CheckLocalValid(double leqs[], int32_t idx) override;
-    void UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[]) override;
+    void UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[]) override;
 
-    std::vector<std::vector<uint32_t>> GetResult(int32_t solution_num, uint32_t *solution)
+    std::vector<std::vector<uint64_t>> GetResult(int32_t solution_num, uint64_t *solution)
     {
         int32_t idx;
-        std::vector<uint32_t> res;
-        std::vector<std::vector<uint32_t>> result;
+        std::vector<uint64_t> res;
+        std::vector<std::vector<uint64_t>> result;
         for (int32_t i = 0; i < solution_num; i++)
         {
             res.clear();
@@ -41,10 +41,10 @@ public:
         return result;
     }
 private:
-    uint32_t a;
+    uint64_t a;
 };
 
-double TilingCase12Solver::GetObj(uint32_t vars[])
+double TilingCase12Solver::GetObj(uint64_t vars[])
 {
     double d_x = static_cast<double>(vars[x]);
     double d_y = static_cast<double>(vars[y]);
@@ -52,12 +52,12 @@ double TilingCase12Solver::GetObj(uint32_t vars[])
     return d_x + d_y + d_z;
 }
 
-double TilingCase12Solver::GetBuffCost(uint32_t vars[])
+double TilingCase12Solver::GetBuffCost(uint64_t vars[])
 {
     return 0;
 }
 
-double TilingCase12Solver::GetLeqCost(uint32_t vars[])
+double TilingCase12Solver::GetLeqCost(uint64_t vars[])
 {
     double d_x = static_cast<double>(vars[x]);
     double d_y = static_cast<double>(vars[y]);
@@ -77,7 +77,7 @@ bool TilingCase12Solver::CheckLocalValid(double leqs[], int32_t idx)
     return false;
 }
 
-void TilingCase12Solver::UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[])
+void TilingCase12Solver::UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[])
 {
     double d_x = static_cast<double>(vars[x]);
     double d_y = static_cast<double>(vars[y]);
@@ -93,7 +93,7 @@ void TilingCase12Solver::UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[])
     }
 }
 
-void TilingCase12Solver::MapVarVal(uint32_t vars[])
+void TilingCase12Solver::MapVarVal(uint64_t vars[])
 {
     std::cout << "a0 = " << vars[0] << std::endl;
     std::cout << "a1 = " << vars[1] << std::endl;
@@ -124,25 +124,26 @@ public:
     }
 };
 
-void GetSolutionNum(uint32_t top_num, int32_t& solution_num)
+void GetSolutionNum(uint64_t top_num, int32_t& solution_num)
 {
-    uint32_t a = 10;
+    uint64_t a = 10;
 
-    uint32_t search_length = 1;
-    uint32_t iterations = 3;
+    uint64_t search_length = 1;
+    uint64_t iterations = 3;
     bool get_log = false;
     bool simple_ver = false;
     double momentum_factor = 0.9;
     
     int32_t num_var = 3;
     int32_t num_leq = 1;
-    uint32_t init_vars[num_var] = {a, a, a};
-    uint32_t upper_bound[num_var] = {2 * a, 2 * a, 2 * a};
+    uint64_t init_vars[num_var] = {a, a, a};
+    uint64_t upper_bound[num_var] = {2 * a, 2 * a, 2 * a};
+    uint64_t lower_bound[num_var] = {1, 1, 1};
     bool update_last[num_var] = {false, false};
 
-    uint32_t* solution = new uint32_t[num_var * top_num];
+    uint64_t* solution = new uint64_t[num_var * top_num];
 
-    SolverInput input = {num_var, num_leq, upper_bound, init_vars, update_last};
+    SolverInput input = {num_var, num_leq, upper_bound, lower_bound, init_vars, update_last};
     
     SolverConfig cfg = {top_num, search_length, iterations, simple_ver, get_log, momentum_factor};
     

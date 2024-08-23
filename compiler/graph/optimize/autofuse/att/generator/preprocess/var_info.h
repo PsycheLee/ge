@@ -44,13 +44,15 @@ struct VarInfo {
   bool do_search{false};
   bool is_node_innerest_dim_size{false};
   Expr init_value;
+  Expr min_value;
   Expr max_value;
   std::vector<Expr> from_axis_size;
   uint32_t const_value{0u};
-  std::string orig_axis_name;
+  std::vector<Expr> orig_axis_size;
 };
 typedef std::map<Expr, VarInfo, ExprCmp> ExprInfoMap;
 typedef std::map<Expr, Expr, ExprCmp> ExprExprMap;
+std::string MakeJson(const ExprInfoMap& expr_info_map);
 }  // namespace
 
 #endif  // ATT_GENERATOR_PREPROCESS_VAR_INFO_H_

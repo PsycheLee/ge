@@ -8,7 +8,7 @@ const int32_t leq0 = 0;
 
 struct Params
 {
-    uint32_t a;
+    uint64_t a;
 };
 
 class TilingCase4Solver : public GeneralSolver
@@ -16,18 +16,18 @@ class TilingCase4Solver : public GeneralSolver
 public:
     TilingCase4Solver(const SolverConfig &config, const Params &params) : GeneralSolver(config), a(params.a) {}
 
-    void MapVarVal(uint32_t vars[]) override;
-    double GetObj(uint32_t vars[]) override;
-    double GetBuffCost(uint32_t vars[]) override;
-    double GetLeqCost(uint32_t vars[]) override;
+    void MapVarVal(uint64_t vars[]) override;
+    double GetObj(uint64_t vars[]) override;
+    double GetBuffCost(uint64_t vars[]) override;
+    double GetLeqCost(uint64_t vars[]) override;
     bool CheckLocalValid(double leqs[], int32_t idx) override;
-    void UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[]) override;
+    void UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[]) override;
 
-    std::vector<std::vector<uint32_t>> GetResult(int32_t solution_num, uint32_t *solution)
+    std::vector<std::vector<uint64_t>> GetResult(int32_t solution_num, uint64_t *solution)
     {
         int32_t idx;
-        std::vector<uint32_t> res;
-        std::vector<std::vector<uint32_t>> result;
+        std::vector<uint64_t> res;
+        std::vector<std::vector<uint64_t>> result;
         for (int32_t i = 0; i < solution_num; i++)
         {
             res.clear();
@@ -41,22 +41,22 @@ public:
     }
 
 private:
-    uint32_t a;
+    uint64_t a;
 };
 
-double TilingCase4Solver::GetObj(uint32_t vars[])
+double TilingCase4Solver::GetObj(uint64_t vars[])
 {
     double d_x = static_cast<double>(vars[x]);
     double d_y = static_cast<double>(vars[y]);
     return d_x + d_y;
 }
 
-double TilingCase4Solver::GetBuffCost(uint32_t vars[])
+double TilingCase4Solver::GetBuffCost(uint64_t vars[])
 {
     return 0;
 }
 
-double TilingCase4Solver::GetLeqCost(uint32_t vars[])
+double TilingCase4Solver::GetLeqCost(uint64_t vars[])
 {
     double d_x = static_cast<double>(vars[x]);
     double d_y = static_cast<double>(vars[y]);
@@ -76,7 +76,7 @@ bool TilingCase4Solver::CheckLocalValid(double leqs[], int32_t idx)
     return false;
 }
 
-void TilingCase4Solver::UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[])
+void TilingCase4Solver::UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[])
 {
     double d_x = static_cast<double>(vars[x]);
     double d_y = static_cast<double>(vars[y]);
@@ -94,7 +94,7 @@ void TilingCase4Solver::UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[])
     }
 }
 
-void TilingCase4Solver::MapVarVal(uint32_t vars[])
+void TilingCase4Solver::MapVarVal(uint64_t vars[])
 {
     std::cout << "a0 = " << vars[0] << std::endl;
     std::cout << "a1 = " << vars[1] << std::endl;
@@ -124,25 +124,26 @@ public:
     }
 };
 
-int TestUnfound(uint32_t a)
+int TestUnfound(uint64_t a)
 {
-    uint32_t top_num = 5;
-    uint32_t search_length = 1;
-    uint32_t iterations = 500;
+    uint64_t top_num = 5;
+    uint64_t search_length = 1;
+    uint64_t iterations = 500;
     bool simple_ver = false;
     bool get_log = false;
     double momentum_factor = 0.9;
 
     int32_t num_var = 2;
     int32_t num_leq = 1;
-    uint32_t init_vars[num_var] = {2 * a, 2 * a};
-    uint32_t upper_bound[num_var] = {2 * a, 2 * a};
+    uint64_t init_vars[num_var] = {2 * a, 2 * a};
+    uint64_t upper_bound[num_var] = {2 * a, 2 * a};
+    uint64_t lower_bound[num_var] = {1, 1};
     bool update_last[num_var] = {false, false};
 
     int32_t solution_num = 0;
-    uint32_t *solution = new uint32_t[num_var * top_num];
+    uint64_t *solution = new uint64_t[num_var * top_num];
 
-    SolverInput input = {num_var, num_leq, upper_bound, init_vars, update_last};
+    SolverInput input = {num_var, num_leq, upper_bound, lower_bound, init_vars, update_last};
     SolverConfig cfg = {top_num, search_length, iterations, simple_ver, get_log, momentum_factor};
     Params params = {a};
 

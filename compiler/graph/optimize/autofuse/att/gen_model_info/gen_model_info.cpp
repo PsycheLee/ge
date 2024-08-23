@@ -21,6 +21,9 @@
 #include "parser/ascend_graph_parser.h"
 #include "pass/pass_mgr.h"
 #include "nlohmann/json.hpp"
+#include "util/base_types_printer.h"
+#include "api_tiling_gen/gen_api_tiling.h"
+
 
 namespace att {
 constexpr uint32_t kPathMax = 4096U;
@@ -42,6 +45,7 @@ Status GeneralModelInfo(const ascir::Graph &graph, ModelInfo &model_info) {
   att::GenerateTilingExpr tiling_expr(tuning_space);
   ATT_CHK_STATUS_RET(tiling_expr.Generate(model_info),
                     "Get basic expr constraint failed.");
+
 #ifdef OPEN_ATT_CONFIG
   // step3: call passes to get configs
   ATTConfig att_config;
@@ -74,6 +78,9 @@ Status GeneralModelInfo(std::vector<ascir::Graph> &graph_list, std::vector<Model
     ModelInfo model_info;
     model_info.tiling_case_id = tiling_key;
     ATT_CHK_STATUS_RET(GeneralModelInfo(graph, model_info), "General model info failed.");
+    #ifdef DEFINE_ASCIR
+    ATT_CHK_STATUS_RET(GetApiTilingInfo(graph, tiling_key), "Generate api tiling info failed.");
+    #endif
     model_info_list.emplace_back(model_info);
     tiling_key++;
   }
@@ -82,13 +89,6 @@ Status GeneralModelInfo(std::vector<ascir::Graph> &graph_list, std::vector<Model
     return FAILED;
   }
   return SUCCESS;
-}
-
-void to_json(nlohmann::json &j, const Expr &arg) {
-  auto expr = arg == nullptr ? "" : arg->Str();
-  j = nlohmann::json{
-    {expr},
-  };
 }
 
 void to_json(nlohmann::json &j, const SymInfoPtr &arg) {

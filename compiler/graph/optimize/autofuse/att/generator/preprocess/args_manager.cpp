@@ -40,6 +40,7 @@ bool ArgsManager::ReplaceVars(ExprExprMap &replaced_vars, ExprExprMap &replaceme
     return false;
   }
   replacer.GetReplaceResult(replaced_vars, replacements, new_expr_replacements);
+  replacer.GetNewExprInitValue(replaced_var_init_values_);
   // 变量替换后的结果用于替换约束和目标表达式
   // 对所有表达式做变量替换
   std::map<Expr, Expr> old_to_new_expr_replacement;
@@ -94,6 +95,7 @@ VarInfo &SetInitSize(VarInfo &info, const bool is_last) {
   // const 初始值就是变量的值本身
   if (info.is_const_var) {
     info.init_value = IntImm(static_cast<int32_t>(info.const_value));
+    info.min_value = IntImm(static_cast<int32_t>(info.const_value));
     return info;
   }
   if (is_last) {
@@ -101,6 +103,7 @@ VarInfo &SetInitSize(VarInfo &info, const bool is_last) {
   } else {
     info.init_value = IntImm(info.align);
   }
+  info.min_value = IntImm(info.align);
   if (info.init_value == nullptr) {
     ATTLOGW("null init value.");
   }
@@ -125,25 +128,28 @@ VarInfo GetNaiveVarInfo(const AttAxisPtr &arg_axis) {
     }
     // 设置轴的size信息
     info = SetSizeInfo(info, size_var_info, arg_axis);
-    info = SetInitSize(info, arg_axis->is_last);
+    info = SetInitSize(info, (arg_axis->is_last && arg_axis->is_node_innerest_dim));
   } else if (size_const_info != nullptr) {
     info.is_const_var = true;
     info.const_value = size_const_info->const_value;
-    info = SetInitSize(info, arg_axis->is_last);
+    info = SetInitSize(info, (arg_axis->is_last && arg_axis->is_node_innerest_dim));
   } else {
     ATTLOGE(FAILED, "Arg [%s] size type is not defined.", arg_axis->name.c_str());
   }
   info.is_node_innerest_dim_size = arg_axis->is_node_innerest_dim;
   for (const auto &from_axis : arg_axis->from_axis) {
-    if (from_axis != nullptr && from_axis->size != nullptr) {
+    if ((from_axis != nullptr) && (from_axis->size != nullptr)) {
       info.from_axis_size.emplace_back(from_axis->size->symbol_expr);
     }
   }
   // 获取原始轴的名称
-  if (!arg_axis->orig_axis.empty() && arg_axis->orig_axis[0] != nullptr) {
-    info.orig_axis_name = arg_axis->orig_axis[0]->name;
-  } else if (arg_axis->axis_pos == AxisPosition::ORIGIN) {
-    info.orig_axis_name = arg_axis->name;
+  for (const auto orig_axis : arg_axis->orig_axis) {
+    if ((orig_axis != nullptr) && (orig_axis->size!= nullptr)) {
+      info.orig_axis_size.emplace_back(orig_axis->size->symbol_expr);
+    }
+  }
+  if ((info.orig_axis_size.empty()) && (arg_axis->axis_pos == AxisPosition::ORIGIN)) {
+    info.orig_axis_size.emplace_back(arg_axis->size->symbol_expr);
   }
   return info;
 }
@@ -206,13 +212,17 @@ void ReplaceNewExpr(ExprExprMap &new_expr_replacements) {
       new_var_expr = new_var_expr->Replace(replace_vars);
     }
   }
+  for(auto &new_expr_replace : new_expr_replacements) {
+    ATTLOGD("new_var: %s, expr: %s", new_expr_replace.first->Str().c_str(),
+            new_expr_replace.second->Str().c_str());
+  }
 }
 
 // 对于形如B / max(16, A)的表达式，其最大值为max_B/max(16, min_A), min_A = A_align
 Expr ArgsManager::GetNewExprMaxValueReplaced(const Expr &ori_expr, const Expr &max_value) {
   std::map<Expr, Expr> replace_vars;
-  replace_vars.emplace(ori_expr, ori_expr_max_values_[ori_expr]);
-  for (const auto &ori_var_align : ori_expr_align_values_) {
+  replace_vars.emplace(ori_expr, ori_var_max_values_[ori_expr]);
+  for (const auto &ori_var_align : ori_var_align_values_) {
     if (vars_infos_[ori_var_align.first].do_search == false) {
       continue;
     }
@@ -224,16 +234,23 @@ Expr ArgsManager::GetNewExprMaxValueReplaced(const Expr &ori_expr, const Expr &m
   return max_value->Replace(replace_vars);
 }
 
-bool ArgsManager::SetNewVarInfoAttrs(const Expr &old_expr, const ExprExprMap &replacement,
+Expr ArgsManager::GetNewExprInitValueReplaced(const Expr& new_var) {
+  if (replaced_var_init_values_.find(new_var) != replaced_var_init_values_.end()) {
+    return replaced_var_init_values_[new_var];
+  }
+  return IntImm(1);
+}
+
+bool ArgsManager::SetNewVarInfoAttrs(const Expr &old_var, const ExprExprMap &replacement,
   const ExprExprMap ori_to_new_vars_map, const ExprExprMap local_new_expr_replacements,
   VarInfo &new_var_info) {
-  if (ori_to_new_vars_map.find(old_expr) == ori_to_new_vars_map.end()) {
+  if (ori_to_new_vars_map.find(old_var) == ori_to_new_vars_map.end()) {
     ATTLOGE(FAILED, "Var replacement loss");
     return false;
   }
   new_var_info.align = g_defualt_align;
-  auto new_var = ori_to_new_vars_map.at(old_expr);
-  new_var_info.replacement.orig_expr = old_expr;
+  auto new_var = ori_to_new_vars_map.at(old_var);
+  new_var_info.replacement.orig_expr = old_var;
   new_var_info.cut_leq_cons.clear();
   new_var_info.cut_eq_cons.clear();
   for (const auto &leq_expr : cut_leq_cons_) {
@@ -246,8 +263,17 @@ bool ArgsManager::SetNewVarInfoAttrs(const Expr &old_expr, const ExprExprMap &re
       new_var_info.cut_eq_cons.emplace_back(eq_expr);
     }
   }
-  new_var_info.init_value = local_new_expr_replacements.at(new_var)->Replace(ori_expr_init_values_);
-  new_var_info.max_value = GetNewExprMaxValueReplaced(old_expr, local_new_expr_replacements.at(new_var));
+  for (auto &init_value : ori_var_init_values_) {
+    ATTLOGD("ori_var: %s, ori_init_value: %s", init_value.first->Str().c_str(),
+            init_value.second->Str().c_str());
+  }
+  new_var_info.max_value = GetNewExprMaxValueReplaced(old_var, local_new_expr_replacements.at(new_var));
+  if (vars_infos_[old_var].init_value->Eq(vars_infos_[old_var].max_value)) {
+    new_var_info.init_value = new_var_info.max_value;
+  } else {
+    new_var_info.init_value = GetNewExprInitValueReplaced(new_var);
+  }
+  new_var_info.min_value = GetNewExprInitValueReplaced(new_var);
   for (auto &from_axis : new_var_info.from_axis_size) {
     if ((from_axis != nullptr) and (replacement.find(from_axis) != replacement.end())) {
       from_axis = replacement.at(from_axis);
@@ -270,14 +296,15 @@ bool ArgsManager::UpdateVarInfos(const ExprExprMap &replaced_vars, const ExprExp
     if (replacement.find(ori_var) != replacement.end()) {
       VarInfo new_var_info(ori_var_info.second);
       ori_var_info.second.replacement.new_replaced_expr = replacement.at(ori_var);
-      // 变量替换以后，原变量移出待求解变量
-      ori_var_info.second.do_search = false;
+      
       auto set_new_var_status = SetNewVarInfoAttrs(ori_var, replacement, ori_to_new_vars_map,
                                                    local_new_expr_replacements, new_var_info);
       if (!set_new_var_status) {
         ATTLOGE(FAILED, "Set new var info failed.");
         return false;
       }
+      // 变量替换以后，原变量移出待求解变量
+      ori_var_info.second.do_search = false;
       auto new_var = ori_to_new_vars_map.at(ori_var);
       replaced_var_infos.emplace(new_var, new_var_info);
     }
@@ -310,9 +337,9 @@ void ArgsManager::SetOrigExprs() {
   objs_ = model_info_.objects;
   for (auto var_info : vars_infos_) {
     if (var_info.second.is_input_var == false) {
-      ori_expr_init_values_[var_info.first] = GetDefaultInitValue(var_info.first);
-      ori_expr_max_values_[var_info.first] = GetMaxValue(var_info.first);
-      ori_expr_align_values_[var_info.first] = IntImm(var_info.second.align);
+      ori_var_init_values_[var_info.first] = GetDefaultInitValue(var_info.first);
+      ori_var_max_values_[var_info.first] = GetMaxValue(var_info.first);
+      ori_var_align_values_[var_info.first] = IntImm(var_info.second.align);
     }
   }
   for (const auto &leq_exprs : model_info_.leq_exprs) {
@@ -450,12 +477,12 @@ Expr ArgsManager::GetObjectFunc() const {
   return res;
 }
 
-std::string ArgsManager::GetAncestor(const Expr &var) const {
+std::vector<Expr> ArgsManager::GetAncestor(const Expr &var) const {
   if (vars_infos_.find(var) != vars_infos_.end()) {
-    return vars_infos_.at(var).orig_axis_name;
+    return vars_infos_.at(var).orig_axis_size;
   }
   ATTLOGW("Var : [%s] has no ancestor", var->Str().c_str());
-  std::string res;
+  std::vector<Expr> res;
   return res;
 }
 
@@ -464,6 +491,14 @@ Expr ArgsManager::GetMaxValue(const Expr &var) const {
     return vars_infos_.at(var).max_value;
   }
   ATTLOGW("Var : [%s] has no max value, set default value 1.", var->Str().c_str());
+  return IntImm(1);
+}
+
+Expr ArgsManager::GetMinValue(const Expr &var) const {
+  if (vars_infos_.find(var) != vars_infos_.end()) {
+    return vars_infos_.at(var).min_value;
+  }
+  ATTLOGW("Var : [%s] has no min value, set default value 1.", var->Str().c_str());
   return IntImm(1);
 }
 
@@ -512,7 +547,7 @@ std::vector<Expr> ArgsManager::GetParentVars(const Expr &var) const {
 std::vector<Expr> ArgsManager::GetNodeInnerestDimSizes() const {
   std::vector<Expr> res;
   for (const auto &var_info : vars_infos_) {
-    if (var_info.second.do_search && var_info.second.is_node_innerest_dim_size) {
+    if ((var_info.second.do_search) && (var_info.second.is_node_innerest_dim_size)) {
       res.emplace_back(var_info.first);
     }
   }
@@ -529,9 +564,9 @@ void ArgsManager::Reset() {
   hardware_cons_.clear();
   cut_leq_cons_.clear();
   objs_.clear();
-  ori_expr_init_values_.clear();
-  ori_expr_max_values_.clear();
-  ori_expr_align_values_.clear();
+  ori_var_init_values_.clear();
+  ori_var_max_values_.clear();
+  ori_var_align_values_.clear();
   solved_vars_.clear();
 }
     

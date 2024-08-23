@@ -28,8 +28,11 @@ public:
         solver_ -> SetSearchArgs({x0, x1});
 
         std::map<Expr, Expr> expr_relation;
+        std::map<Expr, Expr> vars_relation;
         expr_relation[x0] = x0;
-        solver_ -> SetExprRelation(expr_relation);
+        vars_relation[x0] = x0;
+        vars_relation[x1] = x1;
+        solver_ -> SetExprRelation(expr_relation, vars_relation);
 
         std::map<Expr, uint32_t> const_args;
         const_args[a] = 0;
@@ -44,9 +47,13 @@ public:
         solver_ -> SetCutCons({Sub(Add(x0, x1), a)});
 
         std::map<Expr, Expr> max_value;
+        std::map<Expr, Expr> min_value;
         max_value[x0] = Mul(IntImm(2), a);
         max_value[x1] = Mul(IntImm(2), a);
+        min_value[x0] = IntImm(1);
+        min_value[x1] = IntImm(1);
         solver_ -> SetMaxValue(max_value);
+        solver_ -> SetMinValue(min_value);
 
         solver_ -> SetInnestDim({x0});
     }
@@ -64,7 +71,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_func)
 
     solver_ -> implCodes_ = "";
     solver_ -> GenGetFunc(FuncType::OBJ);
-    expect_codes = "double GeneralSolverCase0::GetObj(uint32_t vars[])\n";
+    expect_codes = "double GeneralSolverCase0::GetObj(uint64_t vars[])\n";
     expect_codes += "{\n";
     expect_codes += solver_ -> GetDoubleVars(indent);
     expect_codes += "    return (x0 + x1);\n";
@@ -73,7 +80,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_func)
 
     solver_ -> implCodes_ = "";
     solver_ -> GenGetFunc(FuncType::BUFFER);
-    expect_codes = "double GeneralSolverCase0::GetBuffCost(uint32_t vars[])\n";
+    expect_codes = "double GeneralSolverCase0::GetBuffCost(uint64_t vars[])\n";
     expect_codes += "{\n";
     expect_codes += solver_ -> GetDoubleVars(indent);
     expect_codes += "    return (Min(0, (x0 + x1 - GM)) * Min(0, (x0 + x1 - GM)));\n";
@@ -82,7 +89,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_func)
 
     solver_ -> implCodes_ = "";
     solver_ -> GenGetFunc(FuncType::LEQ);
-    expect_codes = "double GeneralSolverCase0::GetLeqCost(uint32_t vars[])\n";
+    expect_codes = "double GeneralSolverCase0::GetLeqCost(uint64_t vars[])\n";
     expect_codes += "{\n";
     expect_codes += solver_ -> GetDoubleVars(indent);
     expect_codes += "    return ((Max(0, (x0 + x1 - GM)) * Max(0, (x0 + x1 - GM))) + (Max(0, (x0 + x1 - a)) * Max(0, (x0 + x1 - a))));\n";
@@ -132,7 +139,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_leq_info)
     expect_codes += "}\n";
     expect_codes += "\n";
 
-    expect_codes += "void GeneralSolverCase0::UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[])\n";
+    expect_codes += "void GeneralSolverCase0::UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[])\n";
     expect_codes += "{\n";
     expect_codes += solver_ -> GetDoubleVars(indent);
     expect_codes += "    if (idx == 0) {\n";
@@ -157,7 +164,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_map_varval)
     std::string expect_codes = "";
     std::string indent = "    ";
 
-    expect_codes += "void GeneralSolverCase0::MapVarVal(uint32_t* vars, TilingData& tiling_data)\n";
+    expect_codes += "void GeneralSolverCase0::MapVarVal(uint64_t* vars, TilingData& tiling_data)\n";
     expect_codes += "{\n";
     expect_codes += solver_ -> GetDoubleVars(indent);
     expect_codes += "    tiling_data.set_x0(x0);\n";
@@ -172,12 +179,12 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_result)
 {
     std::string expect_codes = "";
 
-    expect_codes += "void GeneralSolverCase0::GetResult(int32_t solution_num, uint32_t* solution, TilingData& tiling_data)\n{\n";
+    expect_codes += "void GeneralSolverCase0::GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data)\n{\n";
     expect_codes += "    if (solution_num > 0) {\n";
     expect_codes += "        MapVarVal(solution, tiling_data);\n";
     expect_codes += "    }\n";
     expect_codes += "}\n\n";
-    
+    std::cout << expect_codes << std::endl;
     solver_ -> GenGetResult();
     EXPECT_EQ(solver_ -> implCodes_, expect_codes);
 }
@@ -186,16 +193,16 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_input)
 {
     std::string expect_codes = "";
 
-    expect_codes += "    uint32_t a = tiling_data.get_a();\n";
-    expect_codes += "    uint32_t GM = tiling_data.get_GM();\n";
+    expect_codes += "    uint64_t GM = tiling_data.get_GM();\n";
     expect_codes += "    int32_t num_var = 2;\n";
     expect_codes += "    int32_t num_leq = 2;\n";
-    expect_codes += "    uint32_t init_vars[num_var] = {static_cast<uint32_t>((2 * a)), static_cast<uint32_t>((2 * a))};\n";
-    expect_codes += "    uint32_t upper_bound[num_var] = {static_cast<uint32_t>((2 * a)), static_cast<uint32_t>((2 * a))};\n";
+    expect_codes += "    uint64_t init_vars[num_var] = {static_cast<uint64_t>((2 * a)), static_cast<uint64_t>((2 * a))};\n";
+    expect_codes += "    uint64_t upper_bound[num_var] = {static_cast<uint64_t>((2 * a)), static_cast<uint64_t>((2 * a))};\n";
+    expect_codes += "    uint64_t lower_bound[num_var] = {static_cast<uint64_t>(1), static_cast<uint64_t>(1)};\n";
     expect_codes += "    bool update_last[num_var] = {true, false};\n";
     expect_codes += "    int32_t solution_num = 0;\n";
-    expect_codes += "    uint32_t* solution = new uint32_t[num_var * top_num];\n";
-    expect_codes += "    SolverInput input = {num_var, num_leq, upper_bound, init_vars, update_last};\n\n";
+    expect_codes += "    uint64_t* solution = new uint64_t[num_var * top_num];\n";
+    expect_codes += "    SolverInput input = {num_var, num_leq, upper_bound, lower_bound, init_vars, update_last};\n\n";
     
     solver_ -> CreateInput();
     EXPECT_EQ(solver_ -> invokeCodes_, expect_codes);
@@ -227,9 +234,9 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_config)
 {
     std::string expect_codes = "";
 
-    expect_codes += "    uint32_t top_num = 5;\n";
-    expect_codes += "    uint32_t search_length = 1;\n";
-    expect_codes += "    uint32_t iterations = 3;\n";
+    expect_codes += "    uint64_t top_num = 5;\n";
+    expect_codes += "    uint64_t search_length = 1;\n";
+    expect_codes += "    uint64_t iterations = 3;\n";
     expect_codes += "    bool get_log = false;\n";
     expect_codes += "    bool simple_ver = false;\n";
     expect_codes += "    double momentum_factor = 0.9;\n";

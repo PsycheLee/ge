@@ -9,7 +9,7 @@ const int32_t one = 1;
 
 struct Params
 {
-    uint32_t a;
+    uint64_t a;
 };
 
 class TilingCase6Solver : public GeneralSolver
@@ -17,18 +17,18 @@ class TilingCase6Solver : public GeneralSolver
 public:
     TilingCase6Solver(const SolverConfig &config, const Params &params) : GeneralSolver(config), a(params.a) {}
 
-    void MapVarVal(uint32_t vars[]) override;
-    double GetObj(uint32_t vars[]) override;
-    double GetBuffCost(uint32_t vars[]) override;
-    double GetLeqCost(uint32_t vars[]) override;
+    void MapVarVal(uint64_t vars[]) override;
+    double GetObj(uint64_t vars[]) override;
+    double GetBuffCost(uint64_t vars[]) override;
+    double GetLeqCost(uint64_t vars[]) override;
     bool CheckLocalValid(double leqs[], int32_t idx) override;
-    void UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[]) override;
+    void UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[]) override;
 
-    std::vector<std::vector<uint32_t>> GetResult(int32_t solution_num, uint32_t *solution)
+    std::vector<std::vector<uint64_t>> GetResult(int32_t solution_num, uint64_t *solution)
     {
         int32_t idx;
-        std::vector<uint32_t> res;
-        std::vector<std::vector<uint32_t>> result;
+        std::vector<uint64_t> res;
+        std::vector<std::vector<uint64_t>> result;
         for (int32_t i = 0; i < solution_num; i++)
         {
             res.clear();
@@ -45,19 +45,19 @@ private:
     int32_t a;
 };
 
-double TilingCase6Solver::GetObj(uint32_t vars[])
+double TilingCase6Solver::GetObj(uint64_t vars[])
 {
     double d_x = static_cast<double>(vars[x]);
     double d_y = static_cast<double>(vars[y]);
     return -d_x - d_y;
 }
 
-double TilingCase6Solver::GetBuffCost(uint32_t vars[])
+double TilingCase6Solver::GetBuffCost(uint64_t vars[])
 {
     return 0;
 }
 
-double TilingCase6Solver::GetLeqCost(uint32_t vars[])
+double TilingCase6Solver::GetLeqCost(uint64_t vars[])
 {
     double d_x = static_cast<double>(vars[x]);
     double d_y = static_cast<double>(vars[y]);
@@ -77,7 +77,7 @@ bool TilingCase6Solver::CheckLocalValid(double leqs[], int32_t idx)
     return false;
 }
 
-void TilingCase6Solver::UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[])
+void TilingCase6Solver::UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[])
 {
     double d_x = static_cast<double>(vars[x]);
     double d_y = static_cast<double>(vars[y]);
@@ -95,7 +95,7 @@ void TilingCase6Solver::UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[])
     }
 }
 
-void TilingCase6Solver::MapVarVal(uint32_t vars[])
+void TilingCase6Solver::MapVarVal(uint64_t vars[])
 {
     std::cout << "a0 = " << vars[0] << std::endl;
     std::cout << "a1 = " << vars[1] << std::endl;
@@ -125,25 +125,26 @@ public:
     }
 };
 
-std::vector<std::vector<uint32_t>> TestUpdateLast(uint32_t a, bool *update_last)
+std::vector<std::vector<uint64_t>> TestUpdateLast(uint64_t a, bool *update_last)
 {
-    uint32_t top_num = 1;
-    uint32_t search_length = 1;
-    uint32_t iterations = 500;
+    uint64_t top_num = 1;
+    uint64_t search_length = 1;
+    uint64_t iterations = 500;
     bool simple_ver = false;
     bool get_log = false;
     double momentum_factor = 0.9;
 
     int32_t num_var = 2;
     int32_t num_leq = 1;
-    uint32_t init_vars[num_var] = {a, a};
-    uint32_t upper_bound[num_var] = {2 * a, 2 * a};
+    uint64_t init_vars[num_var] = {a, a};
+    uint64_t upper_bound[num_var] = {2 * a, 2 * a};
+    uint64_t lower_bound[num_var] = {1, 1};
 
-    std::vector<std::vector<uint32_t>> result;
+    std::vector<std::vector<uint64_t>> result;
     int32_t solution_num = 0;
-    uint32_t *solution = new uint32_t[num_var * top_num];
+    uint64_t *solution = new uint64_t[num_var * top_num];
 
-    SolverInput input = {num_var, num_leq, upper_bound, init_vars, update_last};
+    SolverInput input = {num_var, num_leq, upper_bound, lower_bound, init_vars, update_last};
 
     SolverConfig cfg = {top_num, search_length, iterations, simple_ver, get_log, momentum_factor};
     Params params = {a};
@@ -167,8 +168,8 @@ TEST_F(ATT_TEST_GENERAL_SOLVER_06, test_update_last)
 {
     bool update_last1[2] = {true, false};
     bool update_last2[2] = {false, true};
-    std::vector<std::vector<uint32_t>> expect_result1;
-    std::vector<std::vector<uint32_t>> expect_result2;
+    std::vector<std::vector<uint64_t>> expect_result1;
+    std::vector<std::vector<uint64_t>> expect_result2;
 
     expect_result1 = {{3, 1}};
     expect_result2 = {{1, 3}};

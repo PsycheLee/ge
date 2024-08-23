@@ -12,8 +12,9 @@
 #define ATT_UTILS_BASE_TYPES_PRINTER_H_
 #include <string>
 #include <map>
-
+#include "nlohmann/json.hpp"
 #include "base/base_types.h"
+#include "base/base_expr.h"
 namespace att {
 const std::map<HardwareDef, std::string> g_hardware_name_map = {
   {HardwareDef::GM, "GM"},
@@ -27,6 +28,8 @@ const std::map<HardwareDef, std::string> g_hardware_name_map = {
   {HardwareDef::CORENUM, "CORENUM"},
   {HardwareDef::HARDWAREERR, "Hardware_unknow"}
 };
+
+void to_json(nlohmann::json &j, const Expr &arg);
 
 class BaseTypeUtils {
  public:

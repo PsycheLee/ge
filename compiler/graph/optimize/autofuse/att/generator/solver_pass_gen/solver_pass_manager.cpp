@@ -262,45 +262,31 @@ namespace att
     std::string impl_codes = "";
     std::string invoke_codes = "";
     std::pair<std::string, std::string> codes;
-    Expr obj;
-    std::vector<Expr> search_args;
-    std::vector<Expr> solved_args;
-    std::vector<Expr> input_args;
-    std::vector<Expr> cut_cons;
-    std::vector<Expr> innest_dim;
-    std::map<Expr, uint32_t> const_args;
-    std::map<Expr, Expr> expr_relation;
     std::map<Expr, Expr> max_value;
-    std::map<HardwareDef, Expr> buffer_cons;
+    std::map<Expr, Expr> min_value;
+    std::map<Expr, Expr> init_value;
 
-    search_args = args_manager_.GetSearchableVars();
-    input_args = args_manager_.GetInputVars();
-    solved_args = args_manager_.GetSolvedVars();
-    const_args = args_manager_.GetConstVars();
-    expr_relation = args_manager_.GetExprRelations();
-    obj = args_manager_.GetObjectFunc();
-    buffer_cons = args_manager_.GetTotalHardwareCons();
-    cut_cons = args_manager_.GetTotalCutCons();
-    innest_dim = args_manager_.GetNodeInnerestDimSizes();
-
-    for (const auto &arg : search_args)
-    {
+    std::vector<Expr> search_args = args_manager_.GetSearchableVars();
+    for (const auto &arg : search_args) {
       max_value[arg] = args_manager_.GetMaxValue(arg);
+      min_value[arg] = args_manager_.GetMinValue(arg);
     }
-
+    for (const auto &arg : search_args) {
+      init_value[arg] = args_manager_.GetDefaultInitValue(arg);
+    }
     GeneralSolverGen solver_gen("case" + std::to_string(case_id_));
-
     solver_gen.SetSearchArgs(search_args);
-    solver_gen.SetExprRelation(expr_relation);
-    solver_gen.SetConstArgs(const_args);
-    solver_gen.SetSolvedArgs(solved_args);
-    solver_gen.SetObj(obj);
-    solver_gen.SetBufferCons(buffer_cons);
-    solver_gen.SetInputArgs(input_args);
-    solver_gen.SetCutCons(cut_cons);
+    solver_gen.SetExprRelation(args_manager_.GetExprRelations(), args_manager_.GetVarsRelations());
+    solver_gen.SetConstArgs(args_manager_.GetConstVars());
+    solver_gen.SetSolvedArgs(args_manager_.GetSolvedVars());
+    solver_gen.SetObj(args_manager_.GetObjectFunc());
+    solver_gen.SetBufferCons(args_manager_.GetTotalHardwareCons());
+    solver_gen.SetInputArgs(args_manager_.GetInputVars());
+    solver_gen.SetCutCons(args_manager_.GetTotalCutCons());
     solver_gen.SetMaxValue(max_value);
-    solver_gen.SetInnestDim(innest_dim);
-
+    solver_gen.SetMinValue(min_value);
+    solver_gen.SetInnestDim(args_manager_.GetNodeInnerestDimSizes());
+    solver_gen.SetInitValue(init_value);
     impl_codes = solver_gen.GenSolverImpl();
     invoke_codes = solver_gen.GenSolverInvoke();
     codes = std::make_pair(impl_codes, invoke_codes);

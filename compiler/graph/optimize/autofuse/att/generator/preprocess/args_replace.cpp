@@ -59,6 +59,10 @@ void ArgsReplacer::GetReplaceResult(ExprExprMap &replaced_vars, ExprExprMap &rep
   }
 }
 
+void ArgsReplacer::GetNewExprInitValue(ExprExprMap &new_expr_init_values) {
+  new_expr_init_values = new_expr_init_values_;
+}
+
 bool ArgsReplacer::DoReplace(const std::map<std::string, std::vector<Expr>> &eq_exprs) {
   Reset();
   if (!InitWithEqCons(eq_exprs)) {
@@ -89,6 +93,7 @@ Expr ArgsReplacer::ReplaceCommonExpr(const Expr &e, uint32_t align,
   new_expr_ori_expr_map.emplace(new_epxr, e);
   auto replace_var = Mul(IntImm(align), new_epxr);
   new_expr_replacements.emplace(new_epxr, Div(e, IntImm(align)));
+  new_expr_init_values_.emplace(new_epxr, IntImm(1));
   return replace_var;
 }
 
@@ -165,6 +170,7 @@ bool ArgsReplacer::GetLeafExprs() {
         Expr new_factor_expr = Mul(IntImm(factor_align), Pow(IntImm(kBaseTwo), new_variable));
         new_expr_replacements_.emplace(new_variable, Log(IntImm(kBaseTwo),
           Div(factor, IntImm(factor_align))));
+        new_expr_init_values_.emplace(new_variable, IntImm(0));
         new_expr_ori_expr_map_.emplace(new_variable, factor);
         ori_expr_new_expr_map_.emplace(factor, new_factor_expr);
         replaced_expr_queue_.push(factor);
@@ -201,10 +207,12 @@ void ArgsReplacer::GetFactorReplacedVars(const Expr &expr) {
       new_variable = Var(expr->Str() + g_align_delim);
       new_expr = Mul(new_align_expr, new_variable);
       new_expr_replacements_.emplace(new_variable, Div(expr, new_align_expr));
+      new_expr_init_values_.emplace(new_variable, IntImm(1));
     } else {
       new_variable = Var(expr->Str() + g_pow_base);
       new_expr = Mul(new_align_expr, Pow(IntImm(kBaseTwo), new_variable));
       new_expr_replacements_.emplace(new_variable, Log(IntImm(kBaseTwo), Div(expr, new_align_expr)));
+      new_expr_init_values_.emplace(new_variable, IntImm(0));
     }
     new_expr_ori_expr_map_.emplace(new_variable, expr);
     ori_expr_new_expr_map_.emplace(expr, new_expr);
@@ -255,6 +263,7 @@ void ArgsReplacer::Reset() {
   ori_expr_new_expr_map_.clear();
   new_expr_ori_expr_map_.clear();
   new_expr_replacements_.clear();
+  new_expr_init_values_.clear();
   factor_expr_map_.clear();
   std::queue<Expr> empty_queue;
   replaced_expr_queue_.swap(empty_queue);  

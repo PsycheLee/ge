@@ -6,22 +6,22 @@ class TilingCaseUT1Solver : public GeneralSolver
 {
 public:
     TilingCaseUT1Solver(const SolverConfig &config) : GeneralSolver(config) {}
-    void MapVarVal(uint32_t vars[]) override{
+    void MapVarVal(uint64_t vars[]) override{
         return;
     }
-    double GetObj(uint32_t vars[]) override{
+    double GetObj(uint64_t vars[]) override{
         return 0;
     }
-    double GetBuffCost(uint32_t vars[]) override{
+    double GetBuffCost(uint64_t vars[]) override{
         return 0;
     }
-    double GetLeqCost(uint32_t vars[]) override{
+    double GetLeqCost(uint64_t vars[]) override{
         return 0;
     }
     bool CheckLocalValid(double leqs[], int32_t idx) override{
         return true;
     }
-    void UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[]) override {
+    void UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[]) override {
     double d_x = static_cast<double>(vars[0]);
     if (idx == -1 || idx == 0)
     {
@@ -48,16 +48,16 @@ public:
     }
     void SetUp() override
     {
-        uint32_t top_num = 1;
-        uint32_t search_length = 1;
-        uint32_t iterations = 500;
+        uint64_t top_num = 1;
+        uint64_t search_length = 1;
+        uint64_t iterations = 500;
         bool simple_ver = false;
         bool get_log = false;
         double momentum_factor = 0.9;
         SolverConfig cfg = {top_num, search_length, iterations, simple_ver, get_log, momentum_factor};
         solver_ = new TilingCaseUT1Solver(cfg);
-        uint32_t init_vars[1] = {20};
-        uint32_t upper_bound[1] = {20};
+        uint64_t init_vars[1] = {20};
+        uint64_t upper_bound[1] = {20};
         bool update_last[1] = {false};
         SolverInput input = {1, 1, upper_bound, init_vars, update_last};
         solver_->Init(input);
@@ -72,8 +72,8 @@ public:
 TEST_F(UTTEST_GENERAL_SOLVER, test_SetVarInfo){
     SolverInput input1, input2;
     input1.var_num = 10;
-    input1.cur_vars = new uint32_t(1);
-    input1.upper_bound = new uint32_t(10);
+    input1.cur_vars = new uint64_t(1);
+    input1.upper_bound = new uint64_t(10);
     input2.var_num = -10;
     bool res1, res2;
     res1 = solver_ -> SetVarInfo(input1);
@@ -118,8 +118,8 @@ TEST_F(UTTEST_GENERAL_SOLVER, test_SetSolverInput){
     EXPECT_EQ(solver_ -> SetSolverInput(input), false);
     input.var_num = 10;
     input.leq_num = 10;
-    input.cur_vars = new uint32_t(1);
-    input.upper_bound = new uint32_t(10);
+    input.cur_vars = new uint64_t(1);
+    input.upper_bound = new uint64_t(10);
     bool res1 = solver_ -> SetVarInfo(input) && solver_ -> SetConsInfo(input.leq_num) && solver_ -> SetMomentum(input.var_num);
     EXPECT_EQ(res1, true);
     input.leq_num = -10;
@@ -130,7 +130,7 @@ TEST_F(UTTEST_GENERAL_SOLVER, test_SetSolverInput){
 TEST_F(UTTEST_GENERAL_SOLVER, test_SearchVars){
     VisitedNode visited(5);
     solver_ -> visited_node_ = &visited;
-    uint32_t vars[5] = {0,1,2,2,4};
+    uint64_t vars[5] = {0,1,2,2,4};
     bool res = solver_ -> SearchVars(vars);
     EXPECT_EQ(res, false);
 }

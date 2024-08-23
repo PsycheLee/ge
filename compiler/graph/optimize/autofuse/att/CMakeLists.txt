@@ -75,6 +75,7 @@ file(GLOB SOURCES
     ${TOP_DIR}/gen_model_info/pass/*.cpp
     ${TOP_DIR}/gen_model_info/*.cpp
     ${TOP_DIR}/gen_model_info/inc/*.cpp
+    ${TOP_DIR}/gen_model_info/api_tiling_gen/*.cpp
     )
 else()
 file(GLOB SOURCES

@@ -111,17 +111,23 @@ public:
    */
   Expr GetObjectFunc() const;
   /**
-   * @brief 获取待搜参数的祖先轴的名称
+   * @brief 获取待搜参数的祖先轴的符号表达式
    * @param var 输入，带搜索参数
-   * @return string 祖先轴的名称
+   * @return std::vector<Expr> 祖先轴的size
    */
-  std::string GetAncestor(const Expr &var) const;
+  std::vector<Expr> GetAncestor(const Expr &var) const;
   /**
    * @brief 获取给定变量的最大值表达式
    * @param var 输入，待搜索参数
    * @return 输出，最大值表达式
    */
   Expr GetMaxValue(const Expr &var) const;
+  /**
+   * @brief 获取给定变量的最小值表达式
+   * @param var 输入，待搜索参数
+   * @return 输出，最小值表达式
+   */
+  Expr GetMinValue(const Expr &var) const;
   /**
    * @brief 获取给定待搜参数的默认初始值表达式，通常切分轴的给最内轴大小初始值为1，最内轴初始值为原始值大小
    * @param var 输入，带搜索参数
@@ -167,6 +173,7 @@ private:
   bool SetNewVarInfoAttrs(const Expr &old_expr, const ExprExprMap &replacement,
      const ExprExprMap ori_to_new_vars_map, const ExprExprMap local_new_expr_replacements, VarInfo &new_var_info);
   Expr GetNewExprMaxValueReplaced(const Expr &ori_expr, const Expr &max_value);
+  Expr GetNewExprInitValueReplaced(const Expr& new_init_value);
   bool replacement_done_{false};
   ExprInfoMap vars_infos_;
   std::map<HardwareDef, Expr> hardware_cons_;  // 硬件相关约束
@@ -175,9 +182,10 @@ private:
   std::map<PipeType, Expr> objs_;
   const ModelInfo &model_info_;
   std::vector<Expr> solved_vars_;
-  std::map<Expr, Expr> ori_expr_init_values_;
-  std::map<Expr, Expr> ori_expr_max_values_;
-  std::map<Expr, Expr> ori_expr_align_values_;
+  std::map<Expr, Expr> ori_var_init_values_;
+  std::map<Expr, Expr> ori_var_max_values_;
+  std::map<Expr, Expr> ori_var_align_values_;
+  ExprExprMap replaced_var_init_values_;
 };
 
 #ifdef RUN_TEST

@@ -33,7 +33,7 @@ class ArgsReplacer {
   void GetReplaceResult(ExprExprMap &replaced_vars, ExprExprMap &replacements,
                         ExprExprMap &new_expr_replacements);
   bool DoReplace(const std::map<std::string, std::vector<Expr>> &eq_exprs);
-
+  void GetNewExprInitValue(ExprExprMap &new_expr_init_values);
  private:
   // 按对齐值来做变量替换，如果对齐值为1，那么不需要做变量替换，否则替换为x_div_align*align
   Expr ReplaceCommonExpr(const Expr &e, uint32_t align, ExprExprMap &new_expr_ori_expr_map,
@@ -60,6 +60,7 @@ class ArgsReplacer {
   ExprExprMap factor_expr_map_;
   // 新变量到原始变量的表达式 例如 m_div_align = m / 16
   ExprExprMap new_expr_replacements_;
+  ExprExprMap new_expr_init_values_;
   std::queue<Expr> replaced_expr_queue_;
   std::map<Expr, std::vector<Expr>, ExprCmp> expr_factors_map_;
   const ExprInfoMap &vars_infos_;

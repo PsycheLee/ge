@@ -45,8 +45,9 @@ namespace att
     void SetObj(const Expr &obj);
     void SetBufferCons(const std::map<HardwareDef, Expr> &buffer_cons);
     void SetCutCons(const std::vector<Expr> &cut_cons);
-    void SetExprRelation(const std::map<Expr, Expr> &expr_relation);
+    void SetExprRelation(const std::map<Expr, Expr> &expr_relation, const std::map<Expr, Expr> &vars_relation);
     void SetMaxValue(const std::map<Expr, Expr> &max_value);
+    void SetMinValue(const std::map<Expr, Expr> &min_value);
     void SetInitValue(const std::map<Expr, Expr> &init_value);
     void SetInputArgs(const std::vector<Expr> &input_args);
     void SetInnestDim(const std::vector<Expr> &innest_dim);
@@ -74,11 +75,12 @@ namespace att
     bool IsRelated(const Expr &expr);
 
     std::vector<Expr> search_args_;
-    std::vector<Expr> const_args_;
     std::vector<Expr> input_args_;
     std::vector<bool> innest_dim_;
+    std::map<Expr, uint32_t> const_args_;
     std::map<Expr, Expr> expr_relation_;
     std::map<Expr, Expr> max_value_;
+    std::map<Expr, Expr> min_value_;
     std::map<Expr, Expr> init_value_;
 
     Expr obj_{IntImm(0)};

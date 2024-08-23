@@ -1,10 +1,12 @@
 #include "gtest/gtest.h"
+#include <fstream>
 #include "base/base_expr.h"
 #include "base/att_expr.h"
 #include "base/model_info.h"
-#include "generator/preprocess/args_manager.h"
 #include "test_expr/test_stub.h"
 #include "stub/stub_model_info.h"
+#define private public
+#include "generator/preprocess/args_manager.h"
 
 using namespace att;
 
@@ -130,10 +132,10 @@ TEST_F(TestArgManager, process_no_replace)
   EXPECT_EQ(objs->GetOpType(), OperationType::OP_MAX);
   DUMPS(objs->Str());
 
-  EXPECT_EQ(args_manager.GetAncestor(Var("basem_size")), "m");
-  EXPECT_EQ(args_manager.GetAncestor(Var("stepm_size")), "m");
-  EXPECT_EQ(args_manager.GetAncestor(Var("tilem_size")), "m");
-  EXPECT_EQ(args_manager.GetAncestor(Var("k_size")), "k");
+  EXPECT_EQ(args_manager.GetAncestor(Var("basem_size"))[0]->Str(), "m_size");
+  EXPECT_EQ(args_manager.GetAncestor(Var("stepm_size"))[0]->Str(), "m_size");
+  EXPECT_EQ(args_manager.GetAncestor(Var("tilem_size"))[0]->Str(), "m_size");
+  EXPECT_EQ(args_manager.GetAncestor(Var("k_size"))[0]->Str(), "k_size");
 
   EXPECT_TRUE(args_manager.GetMaxValue(Var("basem_size"))->Eq(Var("m_size")));
   EXPECT_TRUE(args_manager.GetMaxValue(Var("stepm_size"))->Eq(Var("m_size")));
@@ -258,10 +260,10 @@ TEST_F(TestArgManager, process_do_replace)
   EXPECT_EQ(objs->GetOpType(), OperationType::OP_MAX);
   DUMPS(objs->Str());
 
-  EXPECT_EQ(args_manager.GetAncestor(Var("basem_size_base")), "m");
-  EXPECT_EQ(args_manager.GetAncestor(Var("stepm_size_div_align")), "m");
-  EXPECT_EQ(args_manager.GetAncestor(Var("tilem_size_div_align")), "m");
-  EXPECT_EQ(args_manager.GetAncestor(Var("k_size")), "k");
+  EXPECT_EQ(args_manager.GetAncestor(Var("basem_size_base"))[0]->Str(), "m_size");
+  EXPECT_EQ(args_manager.GetAncestor(Var("stepm_size_div_align"))[0]->Str(), "m_size");
+  EXPECT_EQ(args_manager.GetAncestor(Var("tilem_size_div_align"))[0]->Str(), "m_size");
+  EXPECT_EQ(args_manager.GetAncestor(Var("k_size"))[0]->Str(), "k_size");
 
   EXPECT_FALSE(args_manager.GetMaxValue(Var("basem_size_base"))->Eq(Var("m_size")));
   EXPECT_FALSE(args_manager.GetMaxValue(Var("stepm_size_div_align"))->Eq(Var("m_size")));
@@ -270,6 +272,7 @@ TEST_F(TestArgManager, process_do_replace)
   EXPECT_TRUE(args_manager.GetDefaultInitValue(Var("basem_size_base"))->Eq(Log(IntImm(2), Div(Var("m_size"), IntImm(16)))));
   DUMPS(args_manager.GetDefaultInitValue(Var("basem_size_base"))->Str());
   EXPECT_FALSE(args_manager.GetDefaultInitValue(Var("stepm_size_div_align"))->Eq(IntImm(16)));   // align
+  EXPECT_TRUE(args_manager.GetDefaultInitValue(Var("stepm_size_div_align"))->Eq(IntImm(1)));   // align
   DUMPS(args_manager.GetDefaultInitValue(Var("stepm_size_div_align"))->Str());
   EXPECT_FALSE(args_manager.GetDefaultInitValue(Var("tilem_size_div_align"))->Eq(IntImm(16)));
   EXPECT_TRUE(args_manager.GetDefaultInitValue(Var("tilem_size_div_align"))->Eq(IntImm(1)));
@@ -340,6 +343,17 @@ TEST_F(TestArgManager, process_replace_after_no_replace)
     DUMPS("olg var: " + replaced_var.first->Str() + " -- new exprs: " + replaced_var.second->Str());
   }
   EXPECT_FALSE(replaced_expr.empty());
+}
+
+TEST_F(TestArgManager, process_replace_dumps) {
+  ArgsManager args_manager(model_info_);
+  EXPECT_TRUE(args_manager.Process(true));
+  auto vars_string = MakeJson(args_manager.vars_infos_);
+  std::ofstream out_file("./vars_info_st.json");
+  if (out_file.is_open()) {
+    out_file << vars_string;
+    out_file.close();
+  }
 }
 
 // int main()

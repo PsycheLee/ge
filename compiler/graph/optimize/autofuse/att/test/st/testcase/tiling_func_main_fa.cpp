@@ -22,12 +22,12 @@ int main() {
   tilingData.CORENUM = 48;
   tilingData.UB = 184 * 1024;
   tilingData.GM = 180 * 1024 * 1024;
-  tilingData.B = 1024;
-  tilingData.N = 1024;
-  tilingData.G = 1024;
+  tilingData.B = 4;
+  tilingData.N = 10;
+  tilingData.G = 1;
   tilingData.S1 = 1024;
   tilingData.S2 = 1024;
-  tilingData.D = 1024;
+  tilingData.D = 128;
   tilingData.set_s1t_size(0);
   tilingData.set_s1tt2_size(0);
   tilingData.set_s1tt_size(0);
@@ -39,6 +39,9 @@ int main() {
     std::cout << "get_s1tt2_size"<< " = " << tilingData.get_s1tt2_size() << std::endl;
     std::cout << "get_s1tt_size"<< " = " << tilingData.get_s1tt_size() << std::endl;
     std::cout << "get_s2t_size"<< " = " << tilingData.get_s2t_size() << std::endl;
+    if (tilingData.get_s1tt2_size() == 0u) {
+      return -1;
+    }
     return 0;
   }
   std::cout << "fa tiling func execute failed." << std::endl;

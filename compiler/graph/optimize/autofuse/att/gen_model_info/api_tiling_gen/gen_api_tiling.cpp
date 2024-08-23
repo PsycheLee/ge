@@ -1,0 +1,503 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024 All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "gen_api_tiling.h"
+#include <set>
+#include <vector>
+#include "graph/node.h"
+#include "log.h"
+#include "ascir_utils.h"
+#include "base/base_expr.h"
+
+namespace att {
+const std::string kTilingDataName = "tiling_data";
+
+std::string GetCallFunc(const std::string &func_name,
+                        const std::vector<std::pair<std::string, std::string>> &params) {
+  std::string call_func = "\t" + func_name + "(";
+  for (const auto &param : params) {
+    call_func += param.first;
+    call_func += ", ";
+  }
+  if (!call_func.empty()) {
+    call_func.erase(call_func.size() - 1);
+    call_func.erase(call_func.size() - 1);
+  }
+  call_func += ");\n";
+  return call_func;
+}
+
+std::string GetApiTilingCode(const std::vector<std::pair<std::string, std::string>> &params) {
+  std::string api_tiling_code;
+  for (const auto &param : params) {
+    api_tiling_code += param.second;
+  }
+  return api_tiling_code;
+}
+
+std::string GetNodeValue(const ascir::Graph& graph, const ge::NodePtr& node, const std::string &tensor_name) {
+  // 找到node的input tensor对应的节点为图的第几个输入
+  auto idx = node->GetOpDesc()->GetInputIndexByName(tensor_name);
+  auto in_anchor = node->GetInDataAnchor(idx);
+  ATT_CHECK_NOTNULL_DEBUG(in_anchor, "Node [%s] input tensor [%d] is null.", node->GetName().c_str(), idx);
+  auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
+  ATT_CHECK_NOTNULL_DEBUG(peer_out_anchor, "Node [%s] input tensor [%d] peer out is null.", node->GetName().c_str(), idx);
+  auto peer_out_node = peer_out_anchor->GetOwnerNode();
+  ATT_CHECK_NOTNULL_DEBUG(peer_out_node, "Node [%s] input tensor [%d] peer out node is null.", node->GetName().c_str(), idx);
+  uint32_t input_idx = 0u;
+  bool found_input_in_graph = false;
+  for (auto &input_node : graph.GraphInputs()) {
+    if (input_node->GetName() == peer_out_node->GetName()) {
+      found_input_in_graph = true;
+      break;
+    }
+    input_idx++;
+  }
+  // 生成代码。从图的输入中获取tensor的值
+  if (found_input_in_graph) {
+    return ("\t int " + tensor_name + "_value = context->GetInputTensor(" + std::to_string(idx) + ")->GetData();\n");
+  }
+  return "return false;\n";
+}
+
+std::string GetNodeAttr(const ge::NodePtr &node, const std::string &attr_name, bool attr_value)
+{
+  ge::AttrUtils::GetBool(node->GetOpDesc(), attr_name, attr_value);
+  return std::to_string(attr_value);
+}
+
+std::string GetNodeAttr(const ge::NodePtr &node, const std::string &attr_name, int attr_value)
+{
+  ge::AttrUtils::GetInt(node->GetOpDesc(), attr_name, attr_value);
+  return std::to_string(attr_value);
+}
+
+std::string GetInputTensorDataTypeSize(const ge::NodePtr &node, const std::string &tensor_name) {
+  auto tensor_desc = node->GetOpDesc()->GetInputDescPtr(tensor_name);
+  ATT_CHECK_NOTNULL_DEBUG(tensor_desc, "Node [%s] input tensor [%s] is null.", node->GetName().c_str(), tensor_name.c_str());
+  auto datatype_size = ge::GetSizeByDataType(tensor_desc->GetDataType());
+  return ("\tint32_t " + tensor_name + "_dtype_size = " + std::to_string(datatype_size) + ";\n");
+}
+
+ascir::TensorView GetNodeInputTensorView(const ge::NodePtr &node, const ascir::Graph &graph, const std::string &tensor_name) {
+  auto idx = node->GetOpDesc()->GetInputIndexByName(tensor_name);
+  auto in_anchor = node->GetInDataAnchor(idx);
+  ATT_CHECK_NOTNULL_DEBUG(in_anchor, "Node [%s] input tensor [%d] is null.", node->GetName().c_str(), idx);
+  auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
+  ATT_CHECK_NOTNULL_DEBUG(peer_out_anchor, "Node [%s] input tensor [%d] peer out is null.", node->GetName().c_str(), idx);
+  auto peer_out_node = peer_out_anchor->GetOwnerNode();
+  ATT_CHECK_NOTNULL_DEBUG(peer_out_node, "Node [%s] input tensor [%d] peer out node is null.", node->GetName().c_str(), idx);
+  auto peer_out_idx = peer_out_anchor->GetIdx();
+  auto node_view = graph.Find(peer_out_node->GetName().c_str());
+  auto tensor_view = node_view.outputs[peer_out_idx];
+  return tensor_view;
+}
+
+std::vector<std::vector<ascir::SizeExpr>> GetAxisGroup(const std::map<ascir::AxisId, ascir::Axis> &axes,
+  const std::map<ascir::AxisId, ascir::SizeExpr> &valid_axis_size,
+  const std::vector<ascir::AxisId> &loop_inside_axis_ids) {
+  std::vector<std::vector<ascir::SizeExpr>> axis_groups;
+  for (const auto &axisid : loop_inside_axis_ids) {
+    std::vector<ascir::SizeExpr> axis_group;
+    if (valid_axis_size.find(axisid) == valid_axis_size.end()) {
+      continue;
+    }
+    axis_group.emplace_back(valid_axis_size.at(axisid));
+    axis_groups.emplace_back(axis_group);
+  }
+  return axis_groups;
+}
+
+Expr GetSizeExpr(const ascir::Graph& graph, const ascir::SizeExpr& size_expr) {
+  auto size_vars = graph.size_var();
+  Expr dim_var;
+  for (const auto &num : size_expr.nums) {
+    auto size_var = Var(size_vars[num].name);
+    if (dim_var == nullptr) {
+      dim_var = size_var;
+    } else {
+      dim_var = Mul(dim_var, size_var);
+    }
+  }
+  for (const auto& den : size_expr.dens) {
+    auto size_var = Var(size_vars[den].name);
+    if (dim_var == nullptr) {
+      dim_var = IntImm(1);
+    } else {
+      dim_var = Div(dim_var, size_var);
+    }
+  }
+  return dim_var;
+}
+
+inline std::string GetNodeTilingName(const ge::NodePtr &node) {
+  return (node->GetName() + "_tiling");
+}
+
+std::vector<Expr> GetNodeInputTensorShape(const ge::NodePtr &node, const ascir::Graph &graph,
+                                          const std::string &tensor_name) {
+  std::map<ascir::AxisId, ascir::Axis> axes;
+  for (auto &ax : graph.axis()) {
+    axes[ax.id] = ax;
+  }
+  auto tensor_view = GetNodeInputTensorView(node, graph, tensor_name);
+  auto tensor_shape = tensor_view.vectorized_axis();
+  auto loop_axis_id = graph.Find(node->GetName().c_str()).attr.sched.loop_axis();
+  auto repeats = tensor_view.repeats();
+  auto strides = tensor_view.strides();
+  auto tensor_axis = tensor_view.axis();
+  std::map<ascir::AxisId, ascir::SizeExpr> valid_axis_size;
+  for (size_t i = 0u; i < tensor_axis.size(); ++i) {
+    if (strides[i].is_zero) {
+      continue;
+    }
+    valid_axis_size.emplace(tensor_axis[i], repeats[i]);
+  }
+  std::vector<ascir::AxisId> loop_inside_axis_ids;
+  for (auto &axis : tensor_shape) {
+    if (axis == loop_axis_id) {
+      loop_inside_axis_ids.clear();
+      continue;
+    }
+    loop_inside_axis_ids.emplace_back(axis);
+  }
+  // 通过axis的from分组，每个组对应一个axis
+  auto axis_groups = GetAxisGroup(axes, valid_axis_size, loop_inside_axis_ids);
+  std::vector<Expr> axis_group_dims;
+  for (auto &group : axis_groups) {
+    Expr axis_dim_expr;
+    for (auto &sub_dim_size : group) {
+      auto dim_expr = GetSizeExpr(graph, sub_dim_size);
+      if (axis_dim_expr == nullptr) {
+        axis_dim_expr = dim_expr;
+      } else {
+        axis_dim_expr = Mul(axis_dim_expr, dim_expr);
+      }
+    }
+    axis_group_dims.emplace_back(axis_dim_expr);
+  }
+  return axis_group_dims;
+}
+
+std::string GetAxisizeStr(const Expr& size_var) {
+  ATT_CHECK_NOTNULL_DEBUG(size_var, "size var is null.");
+  return (kTilingDataName + "." + size_var->Str());
+}
+
+std::string GetTensorOrigShapeStr(const std::vector<Expr>& shape) {
+  std::string tensor_shape = "{";
+  for (auto dim : shape) {
+    tensor_shape += GetAxisizeStr(dim);
+    tensor_shape += ",";
+  }
+  if (tensor_shape != "{") {
+    tensor_shape.erase(tensor_shape.size() - 1);
+  }
+  tensor_shape += "}";
+  return tensor_shape;
+}
+
+std::string GetTensorShapeStr(const std::vector<Expr>& shape) {
+  std::string tensor_shape = "{";
+  for (auto dim : shape) {
+    tensor_shape += "(" + GetAxisizeStr(dim) + " + 15) / 16";
+    tensor_shape += ",";
+  }
+  if (tensor_shape != "{") {
+    tensor_shape.erase(tensor_shape.size() - 1);
+  }
+  tensor_shape += "}";
+  return tensor_shape;
+}
+
+std::string GetTensorSizeStr(const std::vector<Expr>& shape) {
+  std::string tensor_size = "(";
+  for (auto dim : shape) {
+    tensor_size += GetAxisizeStr(dim);
+    tensor_size += " * ";
+  }
+  if (tensor_size != "(") {
+    tensor_size.erase(tensor_size.size() - 1);
+    tensor_size.erase(tensor_size.size() - 1);
+  }
+  tensor_size += ")";
+  return tensor_size;
+}
+
+class ApiTiling {
+ public:
+  ApiTiling(const ascir::Graph &graph, const ge::NodePtr &node) : graph_(graph), node_(node) {}
+  virtual ~ApiTiling() = default;
+
+  void SetModelId(const uint32_t id) {
+    model_id_ = id;
+  }
+
+  virtual void GetPlatform() {
+    std::string platform_code = "\tauto ascendcPlatform = plat_ascendc::PlatformAscendC(context->GetPlatformInfo());\n";
+    tiling_vars_to_values_.emplace_back(std::make_pair("ascendcPlatform", platform_code));
+  }
+
+  virtual void GetTensorShape(const std::string &tensor_name) {
+    auto tensor_shape = GetNodeInputTensorShape(node_, graph_, tensor_name);
+    std::string tensor_shape_name = tensor_name + "_shape";
+    std::string tensor_shape_str = GetTensorShapeStr(tensor_shape);
+    tensor_shape_str = "\tge::Shape " + tensor_shape_name + "= ge::Shape(" + tensor_shape_str + ");\n";
+    tiling_vars_to_values_.emplace_back(std::make_pair(tensor_shape_name, tensor_shape_str));
+  }
+
+  virtual void GetTensorOrigShape(const std::string &tensor_name) {
+    auto tensor_shape = GetNodeInputTensorShape(node_, graph_, tensor_name);
+    std::string tensor_orig_shape = tensor_name + "_orig_shape";
+    std::string tensor_orig_shape_str = GetTensorOrigShapeStr(tensor_shape);
+    tensor_orig_shape_str = "\tge::Shape " + tensor_orig_shape + "= ge::Shape(" + tensor_orig_shape_str + ");\n";
+    tiling_vars_to_values_.emplace_back(std::make_pair(tensor_orig_shape, tensor_orig_shape_str));
+  }
+
+  virtual void GetTensorDim(const std::string &tensor_name, const uint32_t dim_index) {
+    auto tensor_shape = GetNodeInputTensorShape(node_, graph_, tensor_name);
+    if (tensor_shape.size() > dim_index) {
+      auto tensor_dim = tensor_shape[dim_index];
+      std::string tensor_dim_name = tensor_name + "_dim_" + std::to_string(dim_index);
+      tiling_vars_to_values_.emplace_back(std::make_pair(tensor_dim_name,
+        "auto " + tensor_dim_name  + " = " + tensor_dim->Str() + ";\n"));
+    }
+  }
+
+  virtual void GetTensorSize(const std::string &tensor_name) {
+    auto tensor_shape = GetNodeInputTensorShape(node_, graph_, tensor_name);
+    std::string tensor_size = tensor_name + "_size";
+    std::string tensor_size_str = GetTensorSizeStr(tensor_shape);
+    tensor_size_str = "\tint " + tensor_size + " = " + tensor_size_str + ";\n";
+    tiling_vars_to_values_.emplace_back(std::make_pair(tensor_size, tensor_size_str));
+  }
+  
+  virtual void GetTensorAttrBool(const std::string &attr_name) {
+    bool attr{false};
+    std::string node_attr_name = node_->GetName() + attr_name;
+    std::string attr_str = "\tbool " +  node_attr_name + " = "
+                           + GetNodeAttr(node_, "ascir::" + node_->GetType() + "::ATTR_" + attr_name, attr) + ";\n";
+    tiling_vars_to_values_.emplace_back(std::make_pair(node_attr_name, attr_str));
+  }
+
+  virtual void GetTensorDtypeSize(const std::string &tensor_name) {
+    auto tensor_dtype_size_str = GetInputTensorDataTypeSize(node_, tensor_name);                                  \
+    std::string tensor_datatype_size(tensor_name + "_dtype_size");                                               \
+    tiling_vars_to_values_.emplace_back(std::make_pair(tensor_datatype_size, tensor_dtype_size_str));
+  }
+  
+  virtual void GetTensorValue(const std::string &tensor_name) {
+    std::string tensor_value_str = GetNodeValue(graph_, node_, tensor_name);
+    std::string tensor_value(tensor_name + "_value");
+    tiling_vars_to_values_.emplace_back(std::make_pair(tensor_value, tensor_value_str));
+  }
+
+  virtual void GetTilingData(const std::string &tiling_data_type_name) {
+    std::string tiling_define_code;
+    // std::string tiling_define_code(tiling_data_type_name);
+    ApiTilingMgr::Instance().SetApiTilingDataType(model_id_, node_->GetName(),
+      std::make_pair(GetNodeTilingName(node_), tiling_data_type_name));
+    //tiling_define_code += " tiling_data;\n";
+    tiling_vars_to_values_.emplace_back(std::make_pair((kTilingDataName + "." + GetNodeTilingName(node_)), tiling_define_code));
+  }
+
+  virtual void GetTilingFunc(const std::string &tiling_func_name) {
+    std::string call_func = GetCallFunc(tiling_func_name, tiling_vars_to_values_);
+    tiling_vars_to_values_.emplace_back(std::make_pair("call_func", call_func));
+  }
+
+  virtual std::string Run() {
+    return GetApiTilingCode(tiling_vars_to_values_);
+  }
+ protected:
+  uint32_t model_id_{0u};
+  const ascir::Graph &graph_;
+  const ge::NodePtr &node_;
+  std::vector<std::pair<std::string, std::string>> tiling_vars_to_values_;
+};
+
+class MatmulApiTilng : public ApiTiling {
+public:
+  MatmulApiTilng(const ascir::Graph &graph, const ge::NodePtr &node) : ApiTiling(graph, node) {}
+  ~MatmulApiTilng() override = default;
+  void GetApiTilingDef() {
+    std::string api_tiling_def = "\tMatmulApiTiling tiling(ascendcPlatform);\n";
+    tiling_vars_to_values_.emplace_back(std::make_pair("api_tiling_def", api_tiling_def));
+  }
+
+  void GetTensorInfo() {
+    std::string tensor_desc = "\ttiling.SetAType(TPosition::GM, CubeFormat::ND, matmul_tiling::DataType::DT_FLOAT16);\n";
+    tensor_desc += "\ttiling.SetBType(TPosition::GM, CubeFormat::ND, matmul_tiling::DataType::DT_FLOAT16);\n";
+    tensor_desc += "\ttiling.SetCType(TPosition::GM, CubeFormat::ND, matmul_tiling::DataType::DT_FLOAT);\n";
+    tensor_desc += "\ttiling.SetBiasType(TPosition::GM, CubeFormat::ND, matmul_tiling::DataType::DT_FLOAT);\n";
+    tiling_vars_to_values_.emplace_back(std::make_pair("tensor_desc", tensor_desc));
+  }
+
+  void GetTensorShapes() {
+    auto tensor_A_shape = GetNodeInputTensorShape(node_, graph_, "x1");
+    Expr M;
+    Expr Ka;
+    Expr N;
+    Expr Kb;
+    if (tensor_A_shape.size() == 2u) {
+      // [M, K]
+      size_t m_dim_idx_in_mm = 0u;
+      size_t Ka_dim_idx_in_mm = 1u;
+      M = tensor_A_shape[m_dim_idx_in_mm];
+      Ka = tensor_A_shape[Ka_dim_idx_in_mm];
+    } else if (tensor_A_shape.size() == 3u) {
+      // [B, M, K]
+      size_t m_dim_idx_in_bmm = 1u;
+      size_t Ka_dim_idx_in_bmm = 2u;
+      M = tensor_A_shape[m_dim_idx_in_bmm];
+      Ka = tensor_A_shape[Ka_dim_idx_in_bmm];
+    }
+    auto tensor_B_shape = GetNodeInputTensorShape(node_, graph_, "x2");
+    if (tensor_B_shape.size() == 2u) {
+      // [M, K]
+      size_t kb_dim_idx_in_mm = 0u;
+      size_t N_dim_idx_in_mm = 1u;
+      Kb = tensor_B_shape[kb_dim_idx_in_mm];
+      N = tensor_B_shape[N_dim_idx_in_mm];
+    } else if (tensor_B_shape.size() == 3u) {
+      // [B, M, K]
+      size_t kb_dim_idx_in_bmm = 1u;
+      size_t n_dim_idx_in_bmm = 2u;
+      Kb = tensor_A_shape[kb_dim_idx_in_bmm];
+      N = tensor_A_shape[n_dim_idx_in_bmm];
+    }
+    std::string shape_str;
+    if ((M != nullptr) && (Ka != nullptr) && (N != nullptr) && (Kb != nullptr)) {
+      if (Ka->Eq(Kb)) {
+        shape_str = GetAxisizeStr(M) + ", " + GetAxisizeStr(N) + ", " + GetAxisizeStr(Ka);
+      } else {
+        shape_str = GetAxisizeStr(M) + ", " + GetAxisizeStr(N) + ", " + GetAxisizeStr(Ka) + "," + GetAxisizeStr(Kb);
+      }
+    } else {
+      shape_str = "-1, -1, -1";
+    }
+    std::string shape_settting = "\ttiling.SetShape(" + shape_str + ");\n";
+    shape_settting += "\ttiling.SetOriShape(" + shape_str + ");\n";
+    tiling_vars_to_values_.emplace_back(std::make_pair("shape_settting", shape_settting));
+  }
+
+  void GetUsableSpace() {
+    std::string spapce_str("\ttiling.SetBufferSpace(-1, -1, -1);\n");
+    tiling_vars_to_values_.emplace_back(std::make_pair("space", spapce_str));
+  }
+
+  void GetTilingData(const std::string &tiling_data_type_name) {
+    std::string tiling_define_code(tiling_data_type_name);
+    ApiTilingMgr::Instance().SetApiTilingDataType(model_id_, node_->GetName(),
+      std::make_pair(GetNodeTilingName(node_), tiling_data_type_name));
+  }
+
+  void GetTilingFunc(const std::string &tiling_func_name) {
+    std::string call_func = "\ttiling." + tiling_func_name 
+                            + "(" + kTilingDataName + "." + GetNodeTilingName(node_) +");\n";
+    tiling_vars_to_values_.emplace_back(std::make_pair("call_func", call_func));
+  }
+};
+/**
+ * auto ascendcPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
+ * MatmulApiTiling tiling(ascendcPlatform); 
+ * tiling.SetAType(TPosition::GM, CubeFormat::ND, matmul_tiling::DataType::DT_FLOAT16);   
+ * tiling.SetBType(TPosition::GM, CubeFormat::ND, matmul_tiling::DataType::DT_FLOAT16);   
+ * tiling.SetCType(TPosition::GM, CubeFormat::ND, matmul_tiling::DataType::DT_FLOAT);   
+ * tiling.SetBiasType(TPosition::GM, CubeFormat::ND, matmul_tiling::DataType::DT_FLOAT);   
+ * tiling.SetShape(1024, 1024, 1024);   
+ * tiling.SetOrgShape(1024, 1024, 1024); //或Ka,Kb不等长，如tiling.SetOrgShape(1024, 1024, 1024, 1280)   
+ * tiling.SetBias(true);   
+ * tiling.SetBufferSpace(-1, -1, -1);  // 设定允许使用的空间，缺省使用该AI处理器所有空间
+ * optiling::TCubeTiling tilingData;   
+ * int ret = tiling.GetTiling(tilingData);    // if ret = -1, get tiling failed
+ */
+std::string GetMatmulTiling(const ascir::Graph &graph, const ge::NodePtr &node, const uint32_t model_id = 0u) {
+  MatmulApiTilng tiling_gen(graph, node);
+  tiling_gen.SetModelId(model_id);
+  tiling_gen.GetPlatform();
+  tiling_gen.GetApiTilingDef();
+  tiling_gen.GetTensorInfo();
+  tiling_gen.GetTensorShapes();
+  tiling_gen.GetUsableSpace();
+  tiling_gen.GetTilingData("TCubeTiling");
+  tiling_gen.GetTilingFunc("GetTiling");
+  return tiling_gen.Run();
+}
+
+/**
+ * void SoftMaxFlashV2TilingFunc(const ge::Shape& srcShape, const uint32_t dataTypeSize1, const uint32_t dataTypeSize2,
+ *  const uint32_t localWorkSpaceSize, optiling::SoftMaxTiling& softmaxTiling, bool isUpdate, bool isBasicBlock = false)
+ */
+std::string GetSoftmaxTiling(const ascir::Graph &graph, const ge::NodePtr &node, const uint32_t model_id = 0u) {
+  ApiTiling tiling_gen(graph, node);
+  tiling_gen.SetModelId(model_id);
+  tiling_gen.GetTensorOrigShape("x1");
+  tiling_gen.GetTensorDtypeSize("x1");
+  tiling_gen.GetTensorDtypeSize("x2");
+  tiling_gen.GetTensorSize("x3");
+  tiling_gen.GetTilingData("SoftMaxTiling");
+  tiling_gen.GetTensorAttrBool("isUpdate");
+  tiling_gen.GetTensorAttrBool("isBasicBlock");
+  tiling_gen.GetTilingFunc("SoftMaxFlashV2TilingFunc");
+  return tiling_gen.Run();
+}
+}  // namespace att
+
+namespace att {
+const std::set<std::string> tiling_ops = {"MatMul", "FlashSoftmax", "TopK", "Softmax", "Pad", "Unpad"};
+
+inline bool NeedTiling(const std::string &node_type)
+{
+  return tiling_ops.find(node_type) != tiling_ops.end();
+}
+
+std::string GetApiTilingFunc(const ascir::Graph &graph, const ge::NodePtr &node, const uint32_t model_id = 0u) {
+  auto node_type = node->GetType();
+  if (node_type == "FlashSoftmax") {
+    return GetSoftmaxTiling(graph, node, model_id);
+  }
+  if (node_type == "MatMul") {
+    return GetMatmulTiling(graph, node, model_id);
+  }
+  return "";
+}
+
+std::string GetApiTilingFuncCode(const ascir::Graph &graph, const ge::NodePtr &node,
+  std::string tiling_data_name = "TilingData", const uint32_t model_id = 0u) {
+  std::string main_func = GetApiTilingFunc(graph, node, model_id);
+  std::string code("void Get" + node->GetName() + "Tiling(" + tiling_data_name + " &tiling_data) {\n");
+  code += main_func;
+  code += "}\n";
+  return code;
+}
+
+Status GetApiTilingInfo(const ascir::Graph &graph, uint32_t tiling_key)
+{
+  ApiTilingMgr::Instance().Reset();
+  // 遍历图上的节点，判断节点是否需要tiling
+  for (const auto &node : graph.GetAllNodes()) {
+    // 判断节点是否需要tiling
+    const auto node_type = node->GetType();
+    if (NeedTiling(node_type)) {
+      // 如果需要tiling，则生成tiling的代码
+      ApiTilingMgr::Instance().SetApiTilingFunc(tiling_key, ("Get" + node->GetName() + "Tiling(tiling_data)"),
+                                                GetApiTilingFuncCode(graph, node, "tiling_data", tiling_key));
+    }
+  }
+  return SUCCESS;
+}
+}  // namespace att

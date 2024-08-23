@@ -4,6 +4,7 @@
 #include "ascir_ops.h"
 #include "ascir_utils.h"
 #include "tiling_code_generator.h"
+#include "api_tiling_gen/gen_api_tiling.h"
 
 using namespace ascir::ops;
 using namespace att;
@@ -376,143 +377,6 @@ void FaBeforeAutoFuse(ascir::Graph &graph) {
   graph.SetOutputs({buf, softmaxMax});
 }
 
-void FaAfterApiInfo(ascir::Graph &graph) {
-  auto query = graph.Find("query");
-  query.attr.api.type = ascir::API_TYPE_BUFFER;
-  query.attr.api.unit = ascir::UNIT_NONE;
-
-  auto key = graph.Find("key");
-  key.attr.api.type = ascir::API_TYPE_BUFFER;
-  key.attr.api.unit = ascir::UNIT_NONE;
-
-  auto bmm1 = graph.Find("bmm1");
-  bmm1.attr.api.type = ascir::API_TYPE_COMPUTE;
-  bmm1.attr.api.unit = ascir::UNIT_CUBE;
-
-  auto load1 = graph.Find("load1");
-  load1.attr.api.type = ascir::API_TYPE_COMPUTE;
-  load1.attr.api.unit = ascir::UNIT_MTE;
-
-  auto pse = graph.Find("pse");
-  pse.attr.api.type = ascir::API_TYPE_BUFFER;
-  pse.attr.api.unit = ascir::UNIT_NONE;
-
-  auto loadPse = graph.Find("loadPse");
-  loadPse.attr.api.type = ascir::API_TYPE_BUFFER;
-  loadPse.attr.api.unit = ascir::UNIT_MTE;
-
-  auto castPse = graph.Find("castPse");
-  castPse.attr.api.type = ascir::API_TYPE_COMPUTE;
-  castPse.attr.api.unit = ascir::UNIT_VECTOR;
-
-  auto add1 = graph.Find("add1");
-  add1.attr.api.type = ascir::API_TYPE_COMPUTE;
-  add1.attr.api.unit = ascir::UNIT_VECTOR;
-
-  auto scaleValue = graph.Find("scaleValue");
-  scaleValue.attr.api.type = ascir::API_TYPE_BUFFER;
-  scaleValue.attr.api.unit = ascir::UNIT_NONE;
-
-  auto mul1 = graph.Find("mul1");
-  mul1.attr.api.type = ascir::API_TYPE_COMPUTE;
-  mul1.attr.api.unit = ascir::UNIT_VECTOR;
-
-  auto attenMask = graph.Find("attenMask");
-  attenMask.attr.api.type = ascir::API_TYPE_BUFFER;
-  attenMask.attr.api.unit = ascir::UNIT_NONE;
-
-  auto loadAttenMask = graph.Find("loadAttenMask");
-  loadAttenMask.attr.api.type = ascir::API_TYPE_COMPUTE;
-  loadAttenMask.attr.api.unit = ascir::UNIT_MTE;
-
-  auto select = graph.Find("select");
-  select.attr.api.type = ascir::API_TYPE_COMPUTE;
-  select.attr.api.unit = ascir::UNIT_VECTOR;
-
-  auto softmaxExp = graph.Find("softmaxExp");
-  softmaxExp.attr.api.type = ascir::API_TYPE_BUFFER;
-  softmaxExp.attr.api.unit = ascir::UNIT_NONE;
-
-  auto flashSoftmax = graph.Find("flashSoftmax");
-  flashSoftmax.attr.api.type = ascir::API_TYPE_COMPUTE;
-  flashSoftmax.attr.api.unit = ascir::UNIT_VECTOR;
-
-  auto softmaxSum = graph.Find("softmaxSum");
-  softmaxSum.attr.api.type = ascir::API_TYPE_BUFFER;
-  softmaxSum.attr.api.unit = ascir::UNIT_NONE;
-
-  auto storeSoftmaxMax = graph.Find("storeSoftmaxMax");
-  storeSoftmaxMax.attr.api.type = ascir::API_TYPE_COMPUTE;
-  storeSoftmaxMax.attr.api.unit = ascir::UNIT_MTE;
-
-  auto softmaxMax = graph.Find("softmaxMax");
-  softmaxMax.attr.api.type = ascir::API_TYPE_BUFFER;
-  softmaxMax.attr.api.unit = ascir::UNIT_NONE;
-
-  auto dropMask = graph.Find("dropMask");
-  dropMask.attr.api.type = ascir::API_TYPE_BUFFER;
-  dropMask.attr.api.unit = ascir::UNIT_NONE;
-
-  auto loadDropMask = graph.Find("loadDropMask");
-  loadDropMask.attr.api.type = ascir::API_TYPE_COMPUTE;
-  loadDropMask.attr.api.unit = ascir::UNIT_MTE;
-
-  auto dropout = graph.Find("dropout");
-  dropout.attr.api.type = ascir::API_TYPE_BUFFER;
-  dropout.attr.api.unit = ascir::UNIT_NONE;
-
-  auto castVec1Res = graph.Find("castVec1Res");
-  castVec1Res.attr.api.type = ascir::API_TYPE_COMPUTE;
-  castVec1Res.attr.api.unit = ascir::UNIT_VECTOR;
-
-  auto storeVec1Res = graph.Find("storeVec1Res");
-  storeVec1Res.attr.api.type = ascir::API_TYPE_COMPUTE;
-  storeVec1Res.attr.api.unit = ascir::UNIT_MTE;
-
-  auto value = graph.Find("value");
-  value.attr.api.type = ascir::API_TYPE_BUFFER;
-  value.attr.api.unit = ascir::UNIT_NONE;
-
-  auto bmm2 = graph.Find("bmm2");
-  bmm2.attr.api.type = ascir::API_TYPE_COMPUTE;
-  bmm2.attr.api.unit = ascir::UNIT_CUBE;
-
-  auto load2 = graph.Find("load2");
-  load2.attr.api.type = ascir::API_TYPE_COMPUTE;
-  load2.attr.api.unit = ascir::UNIT_MTE;
-
-  auto addResOut = graph.Find("addResOut");
-  addResOut.attr.api.type = ascir::API_TYPE_BUFFER;
-  addResOut.attr.api.unit = ascir::UNIT_NONE;
-
-  auto loadAddResOut = graph.Find("loadAddResOut");
-  loadAddResOut.attr.api.type = ascir::API_TYPE_COMPUTE;
-  loadAddResOut.attr.api.unit = ascir::UNIT_MTE;
-
-  auto mulRes = graph.Find("mulRes");
-  mulRes.attr.api.type = ascir::API_TYPE_COMPUTE;
-  mulRes.attr.api.unit = ascir::UNIT_VECTOR;
-
-  auto addRes = graph.Find("addRes");
-  addRes.attr.api.type = ascir::API_TYPE_COMPUTE;
-  addRes.attr.api.unit = ascir::UNIT_VECTOR;
-
-  auto div = graph.Find("div");
-  div.attr.api.type = ascir::API_TYPE_COMPUTE;
-  div.attr.api.unit = ascir::UNIT_VECTOR;
-
-  auto castBmm2Res = graph.Find("castBmm2Res");
-  castBmm2Res.attr.api.type = ascir::API_TYPE_COMPUTE;
-  castBmm2Res.attr.api.unit = ascir::UNIT_VECTOR;
-
-  auto store = graph.Find("store");
-  store.attr.api.type = ascir::API_TYPE_COMPUTE;
-  store.attr.api.unit = ascir::UNIT_MTE;
-
-  auto buf = graph.Find("buf");
-  buf.attr.api.type = ascir::API_TYPE_BUFFER;
-  buf.attr.api.unit = ascir::UNIT_NONE;
-}
 
 void FaAfterScheduler(ascir::Graph &graph) {
   auto b = graph.axis[0].id;
@@ -1195,4 +1059,21 @@ TEST_F(TestGenModelInfo, case0)
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_fa");
+}
+
+TEST_F(TestGenModelInfo, case1)
+{
+  std::vector<ascir::Graph> graphs;
+
+  ascir::Graph graph("graph");
+  FaBeforeAutoFuse(graph);
+  FaAfterScheduler(graph);
+  FaAfterQueBufAlloc(graph);
+  GetApiTilingInfo(graph);
+  for (auto node_tiling : ApiTilingMgr::Instance().GetApiTilingFunc(0u)) {
+    std::cout  << node_tiling.first << " " << node_tiling.second << std::endl;
+  }
+  for (auto node_tiling : ApiTilingMgr::Instance().GetApiTilingDataType(0u)) {
+    std::cout  << node_tiling.first << " " << node_tiling.second.first << " " << node_tiling.second.second << std::endl;
+  }
 }

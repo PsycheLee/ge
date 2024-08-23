@@ -139,6 +139,13 @@ do {                                                                            
     }                                                                                       \
   } while (false)
 
+#define ATT_CHECK_NOTNULL_DEBUG(val, ...)                                                          \
+  do {                                                                                      \
+    if ((val) == nullptr) {                                                                 \
+      ATTLOGE(att::FAILED, __VA_ARGS__);             \
+    }                                                                                       \
+  } while (false)
+
 #ifdef __cplusplus
 }
 #endif

@@ -5,6 +5,7 @@
 #include "base/model_info.h"
 #include "generator/preprocess/var_info.h"
 #include <iostream>
+#include <fstream>
 #ifdef RUN_TEST
 #define private public
 #include "generator/preprocess/args_replace.h"
@@ -219,16 +220,18 @@ TEST_F(ArgsManagerUtest, test_update_vars)
                                          Var("stepm_align")));
   new_expr_replacements.emplace(Var("basem_base"), Log(IntImm(2), Div(Var("basem"), IntImm(16))));
   new_expr_replacements.emplace(Var("stepm_align"), Div(Var("stepm"), Max(Mul(IntImm(16), Pow(IntImm(2), Var("basem_base"))), IntImm(16))));
-  args_manager.ori_expr_init_values_ = {{Var("basem"), IntImm(16)}, {Var("stepm"), IntImm(16)}};
-  args_manager.ori_expr_max_values_ = {{Var("basem"), Var("m")}, {Var("stepm"), Var("m")}};
+  args_manager.ori_var_init_values_ = {{Var("basem"), IntImm(16)}, {Var("stepm"), IntImm(16)}};
+  args_manager.ori_var_max_values_ = {{Var("basem"), Var("m")}, {Var("stepm"), Var("m")}};
   VarInfo basem_info;
   VarInfo stepm_info;
   VarInfo m_info;
   basem_info.do_search = true;
   basem_info.align = 16u;
+  basem_info.init_value = Var("m");
   basem_info.max_value = Var("m");
   stepm_info.do_search = true;
   stepm_info.align = 16u;
+  stepm_info.max_value = Var("m");
   stepm_info.init_value = Var("m");
   args_manager.vars_infos_.emplace(Var("basem"), basem_info);
   args_manager.vars_infos_.emplace(Var("stepm"), stepm_info);
@@ -256,6 +259,12 @@ TEST_F(ArgsManagerUtest, test_process_true)
   auto res = args_manager.Process(true);
   EXPECT_TRUE(res);
   EXPECT_TRUE(args_manager.replacement_done_);
+  auto var_info_str = MakeJson(args_manager.vars_infos_);\
+  std::ofstream out_file("./vars_info_ut.json");
+  if (out_file.is_open()) {
+    out_file << var_info_str;
+    out_file.close();
+  }
 }
 
 TEST_F(ArgsManagerUtest, test_process_false)
@@ -345,12 +354,12 @@ TEST_F(ArgsManagerUtest, test_naive_var_info)
   axis->from_axis[0]->size = std::make_shared<SymVarInfo>(Var("ori_m_size"));
   info = GetNaiveVarInfo(axis);
   EXPECT_EQ(info.from_axis_size[0]->Str(), "ori_m_size");
-  EXPECT_TRUE(info.orig_axis_name.empty());
+  EXPECT_TRUE(info.orig_axis_size.empty());
   axis->orig_axis = axis->from_axis;
   info = GetNaiveVarInfo(axis);
-  EXPECT_EQ(info.orig_axis_name, "ori_m");
+  EXPECT_EQ(info.orig_axis_size[0]->Str(), "ori_m_size");
   info = GetNaiveVarInfo(axis->from_axis[0]);
-  EXPECT_EQ(info.orig_axis_name, "ori_m");
+  EXPECT_EQ(info.orig_axis_size[0]->Str(), "ori_m_size");
 }
 
 // TEST_F(ArgsManagerUtest, test_update_expr_value)
@@ -534,12 +543,12 @@ TEST_F(ArgsManagerUtest, test_get_ancestor)
   ModelInfo info;
   ArgsManager args_manager(info);
   VarInfo info1;
-  info1.orig_axis_name = "m";
+  info1.orig_axis_size = {Var("m")};
   args_manager.vars_infos_.emplace(Var("m"), info1);
-  auto m_ori_name = args_manager.GetAncestor(Var("m"));
+  auto m_ori_name = args_manager.GetAncestor(Var("m"))[0]->Str();
   EXPECT_EQ(m_ori_name, "m");
-  m_ori_name = args_manager.GetAncestor(Var("n"));
-  EXPECT_TRUE(m_ori_name.empty());
+  auto n_ori_size = args_manager.GetAncestor(Var("n"));
+  EXPECT_TRUE(n_ori_size.empty());
 }
 
 TEST_F(ArgsManagerUtest, test_get_max_value)

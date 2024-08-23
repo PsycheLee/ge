@@ -18,15 +18,28 @@
 #include "args_manager.h"
 #include "solver_pass_manager.h"
 #include "log.h"
+#ifdef DEFINE_ASCIR
+#include "gen_model_info/api_tiling_gen/gen_api_tiling.h"
+#endif
 
 namespace att {
 Status HighPerfTilingCodeGenImpl::GenTilingSolver(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
   SolverPassManager solver_pass_manager(args_manager, args_manager.GetTilingCaseId());
   const auto codes = solver_pass_manager.GenPass();
+  #ifdef DEFINE_ASCIR
+  for (auto api_func : ApiTilingMgr::Instance().GetApiTilingFunc(model_info.tiling_case_id)) {
+    tiling_func_.AddLine(api_func.second);
+  }
+  #endif
   tiling_func_.AddLine(codes.first);
   GenDerivedTilingCaseImplBefore(model_info);
   tiling_func_.AddLine(codes.second);
+  #ifdef DEFINE_ASCIR
+  for (auto api_func : ApiTilingMgr::Instance().GetApiTilingFunc(model_info.tiling_case_id)) {
+    tiling_func_.AddLine("\t" + api_func.first + ";");
+  }
+  #endif
   GenDerivedTilingCaseImplAfter();
   return SUCCESS;
 }

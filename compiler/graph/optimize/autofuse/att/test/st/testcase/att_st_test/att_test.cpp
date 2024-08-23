@@ -47,6 +47,6 @@ TEST_F(TestAtt, test_generator)
   ret = std::system("g++ tiling_func_main.cpp tiling_func.cpp -o tiling_func_main");
   EXPECT_EQ(ret, 0);
 
-  // ret = std::system("./tiling_func_main");
-  // EXPECT_EQ(ret, 0);
+  ret = std::system("./tiling_func_main");
+  EXPECT_EQ(ret, 0);
 }
