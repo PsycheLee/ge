@@ -357,6 +357,7 @@ class FEGraphOptimizer : public ge::GraphOptimizer {
   // init flag
   bool init_flag_;
   std::mutex sort_lock_;
+  std::mutex buffer_fusion_info_collecter_lock_;
   std::shared_ptr<std::mutex> fe_lock_ptr_;
 
   // update op axis.
