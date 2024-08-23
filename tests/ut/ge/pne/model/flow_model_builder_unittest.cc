@@ -2296,6 +2296,6 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCacheRemoveSubgraphs) {
 
   FlowModelBuilder flow_model_builder;
   FlowModelBuilder::CacheParam cache_param = {true, true, true};
-  EXPECT_EQ(flow_model_builder.RemoveDataflowSubgraphs(flow_model, cache_param), SUCCESS);
+  EXPECT_EQ(flow_model_builder.RemoveDataFlowSubgraphs(flow_model, cache_param), SUCCESS);
 }
 }  // namespace ge

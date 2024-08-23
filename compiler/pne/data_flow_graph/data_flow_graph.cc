@@ -80,9 +80,11 @@ bool DataFlowGraph::IsInvokedGraph(const std::string &graph_name) const {
   return invoked_keys_.count(graph_name) > 0;
 }
 
-Status DataFlowGraph::CheckAlignAttrs() const {
+Status DataFlowGraph::CheckAlignAttrs(bool &align_enable) const {
   int64_t cache_num = 0;
-  if (AttrUtils::GetInt(root_graph_, dflow::ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_MAX_CACHE_NUM, cache_num)) {
+  align_enable = AttrUtils::GetInt(root_graph_, dflow::ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_MAX_CACHE_NUM, cache_num);
+  if (align_enable) {
+    align_enable = (cache_num != 0);
     // max cache num is 1024
     GE_CHK_BOOL_RET_STATUS((cache_num >= 0) && (cache_num <= 1024), PARAM_INVALID,
                            "attr[%s]=%ld is out of range [0, 1024]",
@@ -98,12 +100,24 @@ Status DataFlowGraph::CheckAlignAttrs() const {
   return SUCCESS;
 }
 
+Status DataFlowGraph::CheckDataFlowAttrs() const {
+  bool exception_catch = false;
+  (void)AttrUtils::GetBool(root_graph_, dflow::ATTR_NAME_DATA_FLOW_ENABLE_EXCEPTION_CATCH, exception_catch);
+  bool align_enable = false;
+  GE_CHK_STATUS_RET(CheckAlignAttrs(align_enable), "Check align attr failed.");
+  if (exception_catch && (!align_enable)) {
+    GELOGE(PARAM_INVALID, "It is not supported exception catch is enable while align is disable.");
+    return PARAM_INVALID;
+  }
+  return SUCCESS;
+}
+
 Status DataFlowGraph::Initialize() {
   GE_CHECK_NOTNULL(root_graph_);
   graph_name_ = root_graph_->GetName();
   GE_TIMESTAMP_START(Initialize);
   GE_DUMP(root_graph_, "DataFlowGraph");
-  GE_CHK_STATUS_RET(CheckAlignAttrs(), "Failed to check align attrs for graph[%s].", graph_name_.c_str());
+  GE_CHK_STATUS_RET(CheckDataFlowAttrs(), "Failed to check dataflow attrs for graph[%s].", graph_name_.c_str());
   DataFlowGraphPrunePass prune_pass;
   GE_CHK_STATUS_RET(prune_pass.Run(root_graph_), "Failed to run data flow prune pass for graph[%s].",
                     graph_name_.c_str());

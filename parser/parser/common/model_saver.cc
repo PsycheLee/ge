@@ -15,6 +15,7 @@
 #include "framework/common/debug/ge_log.h"
 #include "common/util.h"
 #include "common/util/error_manager/error_manager.h"
+#include "graph/utils/file_utils.h"
 #include "mmpa/mmpa_api.h"
 
 namespace {
@@ -69,8 +70,8 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY Status ModelSaver::SaveJsonToFi
   }
   uint32_t len = static_cast<uint32_t>(model_str.length());
   // Write data to file
-  mmSsize_t mmpa_ret = mmWrite(fd, const_cast<void *>(static_cast<const void *>(model_str.c_str())), len);
-  if (mmpa_ret == EN_ERROR || mmpa_ret == EN_INVALID_PARAM) {
+  const auto mmpa_ret = WriteBinToFile(fd, model_str.c_str(), len);
+  if (mmpa_ret != GRAPH_SUCCESS) {
     char_t err_buf[kMaxErrStrLen + 1U] = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
     ErrorManager::GetInstance().ATCReportErrMessage(

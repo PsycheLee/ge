@@ -59,7 +59,10 @@ class ExchangeService {
     uint8_t data_flag;  // 0 bit is null data flag, 1 is null data, 0 is not null data
     char rsv0[3];
     int32_t worker_id;
-    char rsv[20];
+    int32_t step_id;
+    char rsv[8];
+    uint32_t data_label;
+    uint32_t route_label;
   };
   struct ControlInfo {
     bool end_of_sequence_flag = false;

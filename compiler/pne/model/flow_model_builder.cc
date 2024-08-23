@@ -816,14 +816,14 @@ Status FlowModelBuilder::BuildDataFlowGraph(ComputeGraphPtr &root_graph, const s
   flow_model->SetLogicDeviceToMemCfg(logic_dev_id_to_mem_cfg);
   // graph options may be changed by subgraph option, need reset root graph options
   GetThreadLocalContext().SetGraphOption(options);
-  GE_CHK_STATUS_RET(RemoveDataflowSubgraphs(flow_model, cache_param),
+  GE_CHK_STATUS_RET(RemoveDataFlowSubgraphs(flow_model, cache_param),
                     "Remove all subgraphs from dataflow root graph failed.");
   std::string trace_log = "building data flow graph[" + root_graph->GetName() + "]";
   GE_TIMESTAMP_EVENT_END(BuildDataFlowGraph, trace_log.c_str());
   return SUCCESS;
 }
 
-Status FlowModelBuilder::RemoveDataflowSubgraphs(const FlowModelPtr &flow_model, const CacheParam &cache_param) {
+Status FlowModelBuilder::RemoveDataFlowSubgraphs(const FlowModelPtr &flow_model, const CacheParam &cache_param) {
   // subgraph cache whitout whole graph remove subgraphs
   if (cache_param.enable_cache && cache_param.debug_mode) {
     const auto compute_graph = flow_model->GetRootGraph();

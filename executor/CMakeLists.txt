@@ -50,6 +50,7 @@ set(DAVINCI_SRC_LIST
     ${AIR_CODE_DIR}/executor/graph/load/model_manager/model_args_manager.cc
     ${AIR_CODE_DIR}/executor/graph/load/model_manager/heterogeneous_model_executor.cc
     ${AIR_CODE_DIR}/executor/graph/load/model_manager/heterogeneous_model_io_helper.cc
+    ${AIR_CODE_DIR}/executor/graph/load/model_manager/inner_process_msg_forwarding.cc
     ${AIR_CODE_DIR}/executor/graph/load/model_manager/aicpu_resources.cc
     ${AIR_CODE_DIR}/executor/graph/load/model_manager/model_utils.cc
     ${AIR_CODE_DIR}/executor/graph/load/model_manager/task_info/args_format/args_format_utils.cc

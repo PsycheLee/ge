@@ -63,6 +63,7 @@
 #include "hybrid/hybrid_davinci_model.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/model_manager.h"
+#include "graph/load/model_manager/inner_process_msg_forwarding.h"
 #include "exec_runtime/execution_runtime.h"
 #include "common/utils/deploy_location.h"
 #include "common/config/configurations.h"
@@ -8413,7 +8414,6 @@ TEST_F(STEST_helper_runtime, TestRedeployWithOneModelInstanceOnServer) {
   CreateRedeployFile(real_path.c_str());
   std::this_thread::sleep_for(std::chrono::milliseconds(1000));
   exchange_service.dequeue_tonsor_result = FAILED;
-
   ExecutionRuntime::FinalizeExecutionRuntime();
   TsdClient::GetInstance().Finalize();
   RuntimeStub::Reset();
@@ -8512,6 +8512,7 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedFindGroupIndexBySched) {
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
   std::map<std::string, std::string> options;
   auto heterogeneous_runtime = ge::MakeShared<ge::ExecutionRuntimeHeterogeneousMock3>();
+  RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
   EXPECT_NE(heterogeneous_runtime, nullptr);
   EXPECT_EQ(heterogeneous_runtime->Initialize(options), SUCCESS);
   ge::ExecutionRuntime::SetExecutionRuntime(heterogeneous_runtime);
@@ -8578,6 +8579,10 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedFindGroupIndexBySched) {
   status.device_type = 0;
   executor->queue_status_info_[1].first = status;
   executor->queue_status_info_[1].second = 0;
+  auto runtime_execution = (ExecutionRuntimeHeterogeneousMock3 *)ExecutionRuntime::GetInstance();
+  auto &exchange_service = (ExchangeServiceMock &) runtime_execution->GetExchangeService();
+  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
+  EXPECT_CALL(exchange_service, Enqueue).WillRepeatedly(testing::Invoke(DynamicSchedEnqueueStub));
   ASSERT_EQ(executor->Initialize(), SUCCESS);
   g_sched_cnt_ = 0;
   g_is_dynamic_sched_ = true;
@@ -8594,11 +8599,6 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedFindGroupIndexBySched) {
   auto ret = executor->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
   });
   ASSERT_EQ(ret, FAILED);  // not started
-
-  auto runtime_execution = (ExecutionRuntimeHeterogeneousMock3 *)ExecutionRuntime::GetInstance();
-  auto &exchange_service = (ExchangeServiceMock &) runtime_execution->GetExchangeService();
-  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
-  EXPECT_CALL(exchange_service, Enqueue).WillRepeatedly(testing::Invoke(DynamicSchedEnqueueStub));
 
   ASSERT_EQ(executor->ModelRunStart(), SUCCESS);
 
@@ -8710,6 +8710,10 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedFindGroupIndexByCache) {
     {{0, 0}, {{3, std::make_pair(1, "")}}},
     {{7, 8}, {{9, std::make_pair(10, "")}}}
   };
+  auto runtime_execution = (ExecutionRuntimeHeterogeneousMock3 *)ExecutionRuntime::GetInstance();
+  auto &exchange_service = (ExchangeServiceMock &) runtime_execution->GetExchangeService();
+  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
+  EXPECT_CALL(exchange_service, Enqueue).WillRepeatedly(testing::Invoke(DynamicSchedEnqueueStub));
   ASSERT_EQ(executor->Initialize(), SUCCESS);
   g_sched_cnt_ = 0;
   g_is_dynamic_sched_ = true;
@@ -8726,11 +8730,6 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedFindGroupIndexByCache) {
   auto ret = executor->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
   });
   ASSERT_EQ(ret, FAILED);  // not started
-
-  auto runtime_execution = (ExecutionRuntimeHeterogeneousMock3 *)ExecutionRuntime::GetInstance();
-  auto &exchange_service = (ExchangeServiceMock &) runtime_execution->GetExchangeService();
-  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
-  EXPECT_CALL(exchange_service, Enqueue).WillRepeatedly(testing::Invoke(DynamicSchedEnqueueStub));
 
   ASSERT_EQ(executor->ModelRunStart(), SUCCESS);
 

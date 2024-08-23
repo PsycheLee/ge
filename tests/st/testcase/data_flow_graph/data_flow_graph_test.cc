@@ -1675,6 +1675,11 @@ TEST_F(DataFlowGraphTest, Build_host_udf_call_nn_with_deploy_info) {
   ge::ProcessNodeEngineRegisterar udf_engine_register __attribute__((unused)) (
       PNE_ID_UDF, []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::UdfProcessNodeEngine(); });
   auto graph = BuildDataFlowGraphWithHostUdfCallNn("host_call_nn");
+  // todo use interface to set catch exception
+  const bool exception_catch = true;
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  AttrUtils::SetBool(compute_graph, "_enable_exception_catch", exception_catch);
+
   map<AscendString, AscendString> session_options = {};
   map<AscendString, AscendString> graph_options = {{"ge.experiment.data_flow_deploy_info_path", file_name}};
   std::vector<InputTensorInfo> inputs;
@@ -1987,6 +1992,46 @@ TEST_F(DataFlowGraphTest, Build_with_deploy_info_with_head_node) {
   session.AddGraph(1, graph, graph_options);
   auto ret = session.BuildGraph(1, inputs);
   ASSERT_EQ(ret, SUCCESS);
+  remove(file_name);
+}
+
+TEST_F(DataFlowGraphTest, Build_with_cache_exception_without_align_attrs) {
+  constexpr const char *file_name = "./st_data_flow_deploy_info.json";
+  std::ofstream json_file(file_name);
+  std::string content = R"(
+      {
+        "deploy_info": [
+          {
+            "flow_node_name":"node0",
+            "logic_device_id":"0:0:-1:0"
+          },
+          {
+            "flow_node_name":"node1",
+            "logic_device_id":"0:0:1:0,0:0:1:1"
+          }
+        ]
+      })";
+  json_file << content << std::endl;
+  json_file.close();
+
+  mock_handle = (void *)0xffffffff;
+  std::map<std::string, std::string> options_runtime;
+  ASSERT_EQ(ExecutionRuntime::InitHeterogeneousRuntime(options_runtime), SUCCESS);
+  ge::ProcessNodeEngineRegisterar udf_engine_register __attribute__((unused)) (
+      PNE_ID_UDF, []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::UdfProcessNodeEngine(); });
+  auto graph = BuildDataFlowGraphWithHostUdf("test_host_udf");
+  // todo use interface to set catch exception
+  const bool exception_catch = true;
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  AttrUtils::SetBool(compute_graph, "_enable_exception_catch", exception_catch);
+
+  map<AscendString, AscendString> session_options = {};
+  map<AscendString, AscendString> graph_options = {{"ge.experiment.data_flow_deploy_info_path", file_name}};
+  std::vector<InputTensorInfo> inputs;
+  Session session(session_options);
+  session.AddGraph(1, graph, graph_options);
+  auto ret = session.BuildGraph(1, inputs);
+  ASSERT_EQ(ret, FAILED);
   remove(file_name);
 }
 

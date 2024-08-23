@@ -82,6 +82,7 @@ constexpr uint16_t kSaveOutBuffPoolSize = 0U;
 // lookup model inputBuffSize should multiply by 2 when use counter filter
 constexpr int32_t kCounterFilterInputSize = 2;
 constexpr int32_t kUseCounterFilter = 1;
+constexpr uint32_t kMaxSaveBuffNum = 8U;
 
 struct PrepareMemTaskParam {
   uint32_t model_id;       // model id
@@ -131,7 +132,8 @@ struct CpuZeroCpyParam {
 
 struct RemoteCommParam {
   uint64_t hcom_op_desc_addr;
-  uint64_t buff_addr;
+  uint64_t buff_addr[kMaxSaveBuffNum];
+  uint32_t buff_len = 0U;
 };
 }  // namespace
 
@@ -333,7 +335,8 @@ Status PsModelBuilder::AddCollRemoteCommTask(uint32_t stream_id, size_t index) {
   const char_t *kernel_name = kCpuSdTaskRemoteComm;
   auto task_param = reinterpret_cast<RemoteCommParam *>(NewTask(kernel_name, sizeof(RemoteCommParam), stream_id));
   task_param->hcom_op_desc_addr = PtrToValue(static_cast<void *>(hcom_op_descs_.data() + index));
-  task_param->buff_addr = input_infos_.empty() ? 0UL : input_infos_[0UL];
+  task_param->buff_addr[0U] = input_infos_.empty() ? 0UL : input_infos_[0UL];
+  task_param->buff_len = 1;
   return SUCCESS;
 }
 

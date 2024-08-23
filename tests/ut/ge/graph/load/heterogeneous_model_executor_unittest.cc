@@ -25,6 +25,7 @@
 #include "depends/runtime/src/runtime_stub.h"
 #include "external/runtime/rt_error_codes.h"
 #include "stub_models.h"
+#include "graph/load/model_manager/inner_process_msg_forwarding.h"
 
 using namespace std;
 using namespace testing;
@@ -1174,45 +1175,6 @@ TEST_F(HeterogeneousModelExecutorTest, BuildInputTensorDescMapping_DataCtrLinkTo
   ASSERT_EQ(mapping.size(), 2U);
 }
 
-TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedRunAsync) {
-  default_executor_->is_dynamic_sched_ = true;
-  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
-
-  std::vector<Tensor> input_tensors;
-  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
-    auto tensor_desc = default_executor_->input_tensor_desc_[i];
-    auto tensor_size = default_executor_->input_tensor_sizes_[i];
-    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
-    input_tensors.emplace_back(TensorAdapter::AsTensor(tensor));
-  }
-
-  auto ret = default_executor_->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
-  });
-  ASSERT_EQ(ret, FAILED);  // not started
-
-  ASSERT_EQ(default_executor_->ModelRunStart(), SUCCESS);
-
-  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
-  void *data = nullptr;
-  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<const void*>(Enqueue3VoidMatcher(data)), _, _))
-      .WillRepeatedly(Return(SUCCESS));
-  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
-
-  std::mutex mu;
-  std::unique_lock<std::mutex> lk(mu);
-  condition_variable cb;
-  ret = FAILED;
-  default_executor_->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
-    cb.notify_all();
-    ret = status;
-  });
-
-  cb.wait_for(lk, std::chrono::seconds(5));
-  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);
-  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);  // not started
-  default_executor_->is_dynamic_sched_ = false;
-}
-
 uint32_t g_sched_cnt;
 Status DynamicSchedDequeueMbufStub(int32_t device_id, uint32_t queue_id,
                                    rtMbufPtr_t *m_buf, int32_t timeout) {
@@ -1260,6 +1222,49 @@ Status DynamicSchedDequeueMbufStub(int32_t device_id, uint32_t queue_id,
     return SUCCESS;
   }
   return RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedRunAsync) {
+  default_executor_->is_dynamic_sched_ = true;
+  DeployQueueAttr queue_attr;
+  queue_attr.queue_id = 105;
+  default_executor_->status_input_queue_attrs_.push_back(queue_attr);
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+
+  std::vector<Tensor> input_tensors;
+  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
+    auto tensor_desc = default_executor_->input_tensor_desc_[i];
+    auto tensor_size = default_executor_->input_tensor_sizes_[i];
+    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
+    input_tensors.emplace_back(TensorAdapter::AsTensor(tensor));
+  }
+
+  auto ret = default_executor_->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
+  });
+  ASSERT_EQ(ret, FAILED);  // not started
+
+  ASSERT_EQ(default_executor_->ModelRunStart(), SUCCESS);
+
+  void *data = nullptr;
+  EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<const void*>(Enqueue3VoidMatcher(data)), _, _))
+      .WillRepeatedly(Return(SUCCESS));
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
+
+  std::mutex mu;
+  std::unique_lock<std::mutex> lk(mu);
+  condition_variable cb;
+  ret = FAILED;
+  default_executor_->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
+    cb.notify_all();
+    ret = status;
+  });
+
+  cb.wait_for(lk, std::chrono::seconds(5));
+  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);
+  ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);  // not started
+  default_executor_->is_dynamic_sched_ = false;
 }
 
 bool g_dynamic_sched_by_cache = false;
@@ -1323,9 +1328,10 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFindGroupIndexByDefaultSt
     {{0, 0}, {{3, std::make_pair(1, "")}}},
     {{7, 8}, {{9, std::make_pair(10, "")}}}
   };
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
   ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
   g_sched_cnt = 0;
-
   std::vector<Tensor> input_tensors;
   for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
     auto tensor_desc = default_executor_->input_tensor_desc_[i];
@@ -1337,9 +1343,6 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFindGroupIndexByDefaultSt
   auto ret = default_executor_->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
   });
   ASSERT_EQ(ret, FAILED);  // not started
-
-  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
-  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
   EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
   size_t size = 0;
   EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<size_t>(Enqueue3SizeMatcher(size)), _, _))
@@ -1400,6 +1403,8 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFindGroupIndexBySched) {
   status.device_type = 0;
   default_executor_->queue_status_info_[1].first = status;
   default_executor_->queue_status_info_[1].second = 0;
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
   ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
   g_sched_cnt = 0;
 
@@ -1414,9 +1419,6 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFindGroupIndexBySched) {
   auto ret = default_executor_->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
   });
   ASSERT_EQ(ret, FAILED);  // not started
-
-  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
-  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
   EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
   size_t size = 0;
   EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<size_t>(Enqueue3SizeMatcher(size)), _, _))
@@ -1477,6 +1479,8 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFindGroupIndexInSingleIns
   status.device_type = 0;
   default_executor_->queue_status_info_[1].first = status;
   default_executor_->queue_status_info_[1].second = 0;
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
   ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
   g_sched_cnt = 0;
 
@@ -1491,9 +1495,6 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFindGroupIndexInSingleIns
   auto ret = default_executor_->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
   });
   ASSERT_EQ(ret, FAILED);  // not started
-
-  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
-  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
   EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
   size_t size = 0;
   EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<size_t>(Enqueue3SizeMatcher(size)), _, _))
@@ -1559,6 +1560,8 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedResponseEnqueueFailed) {
   status.device_type = 0;
   default_executor_->queue_status_info_[1].first = status;
   default_executor_->queue_status_info_[1].second = 0;
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
   ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
   g_sched_cnt = 0;
 
@@ -1574,8 +1577,6 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedResponseEnqueueFailed) {
   });
   ASSERT_EQ(ret, FAILED);  // not started
 
-  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
-  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
   EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
   size_t size = 0;
   EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<size_t>(Enqueue3SizeMatcher(size)), _, _))
@@ -1647,6 +1648,8 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFindGroupIndexByCache) {
     {{7, 8}, {{9, std::make_pair(10, "")}}}
   };
   g_dynamic_sched_by_cache = true;
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
   ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
   g_sched_cnt = 0;
 
@@ -1661,9 +1664,6 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFindGroupIndexByCache) {
   auto ret = default_executor_->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
   });
   ASSERT_EQ(ret, FAILED);  // not started
-
-  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
-  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
   EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
   size_t size = 0;
   EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<size_t>(Enqueue3SizeMatcher(size)), _, _))
@@ -1720,6 +1720,8 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedInitFailedWithWrongBindin
       {{index_info}, {{1, group_info}}}
   }}}};
   default_executor_->datagw_request_bindings_ = {{3, 102}};
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
   ASSERT_EQ(default_executor_->Initialize(), FAILED);
   default_executor_->is_dynamic_sched_ = false;
   default_executor_->status_input_queue_attrs_.clear();
@@ -1756,13 +1758,14 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFetchDataSuccess) {
   }}}};
   default_executor_->datagw_request_bindings_ = {{1, 102}};
   default_executor_->fetched_data_transids_ = {55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66};
+  auto &exchange_service = (MockExchangeService &)ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
   ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
   for (size_t i = 0; i < default_executor_->output_queue_attrs_.size(); ++i) {
     default_executor_->output_is_no_tiling_[i] = true;
     default_executor_->output_tensor_sizes_[i] = 1 * 1 * 224 * 224 * 10;
   }
-  auto &exchange_service = (MockExchangeService &)ExecutionRuntime::GetInstance()->GetExchangeService();
-  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
 
   DataFlowInfo info;
   info.SetStartTime(1UL);
@@ -1926,6 +1929,9 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFeedFetchRedeploying) {
       {{index_info}, {{1, group_info}}}
   }}}};
   default_executor_->datagw_request_bindings_ = {{1, 102}};
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
+
   ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
   default_executor_->deploy_state_ = 1U;
   {
@@ -2097,6 +2103,9 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFeedDataSuccess) {
   }}}};
   default_executor_->datagw_request_bindings_ = {{1, 102}};
   default_executor_->fetched_data_transids_ = {55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66};
+  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
+ 
   ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
   std::vector<GeTensor> input_tensors;
   for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
@@ -2107,7 +2116,6 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFeedDataSuccess) {
     input_tensors.emplace_back(tensor);
   }
 
-  auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
   void *data = nullptr;
   EXPECT_CALL(exchange_service, Enqueue(_, _, Matcher<const void*>(Enqueue3VoidMatcher(data)), _, _))
       .WillRepeatedly(Return(SUCCESS));

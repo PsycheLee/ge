@@ -133,6 +133,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr BuildBlockGraph();
   static ge::ComputeGraphPtr SingleInputAicoreGraph();
   static ge::ComputeGraphPtr IfCondByShapeGraph(bool by_rank = false);
+  static ge::ComputeGraphPtr IfCondGraphWithRefdata();
   static ge::ComputeGraphPtr BuildStrideSliceGraph(
       std::vector<std::initializer_list<int64_t>> shape = {{-1}, {-1}, {-1}, {-1}},
       std::vector<std::initializer_list<int64_t>> min_shape = {{1}, {1}, {1}, {1}},

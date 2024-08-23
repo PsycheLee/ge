@@ -237,6 +237,8 @@ Status ConvertBatchAttrToUdfPass::EnsureNMappingAttr(ge::ComputeGraphPtr graph) 
 
 Status ConvertBatchAttrToUdfPass::Run(ge::ComputeGraphPtr graph) {
   GE_CHECK_NOTNULL(graph);
+  bool exception_catch = false;
+  (void)AttrUtils::GetBool(graph, dflow::ATTR_NAME_DATA_FLOW_ENABLE_EXCEPTION_CATCH, exception_catch);
   GE_TIMESTAMP_START(ConvertBatchAttrToUdfPass);
   BatchType batch_type = BatchType::kInvalidBatch;
   bool insert_batch_node = false;
@@ -253,6 +255,11 @@ Status ConvertBatchAttrToUdfPass::Run(ge::ComputeGraphPtr graph) {
       bool input_has_count_batch_attr = AttrUtils::HasAttr(input_descs.at(i), dflow::ATTR_NAME_COUNT_BATCH_BATCH_SIZE);
       if (input_has_time_batch_attr && input_has_count_batch_attr) {
         GELOGE(FAILED, "TimeBatch and CountBatch can't be set on the same node[%s] input[%zu] at the same time.",
+               node->GetName().c_str(), i);
+        return FAILED;
+      }
+      if (exception_catch && (input_has_time_batch_attr || input_has_count_batch_attr)) {
+        GELOGE(FAILED, "TimeBatch or CountBatch can't be set in node[%s] input[%zu] while exception catch is enable.",
                node->GetName().c_str(), i);
         return FAILED;
       }

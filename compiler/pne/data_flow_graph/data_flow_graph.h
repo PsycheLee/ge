@@ -98,7 +98,8 @@ class DataFlowGraph {
   void GetInOrOutIndex(const std::vector<std::pair<ComputeGraphPtr, uint32_t>> &vec, size_t &index) const;
   Status UpdateInputsFlowAttrs(const NodePtr &node);
   Status CheckFlowNode(const NodePtr &node) const;
-  Status CheckAlignAttrs() const;
+  Status CheckAlignAttrs(bool &align_enable) const;
+  Status CheckDataFlowAttrs() const;
   Status InitializeFlowNode(const NodePtr &node);
 
   Status WaitPreprocessTaskFinish();

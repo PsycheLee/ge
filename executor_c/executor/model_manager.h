@@ -31,6 +31,7 @@ typedef struct {
   uint64_t stepId;
   void *modelDbgHandle;
   ModelFifoInfo fifoInfo;
+  size_t memType;
 } GeModelDesc;
 
 typedef struct {

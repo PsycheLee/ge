@@ -40,7 +40,7 @@ Status GetPartInfoFromModel(const ModelData *modelData, ModelPartition *partitio
 
   for (size_t i = 0UL; i < partitionNum; ++i) {
     ModelPartitionMemInfo *partitionMemInfo = (ModelPartitionMemInfo *)(base_addr + offset);
-    if (partitionMemInfo->mem_size == 0 || (partitionMemInfo->mem_size + partitionMemInfo->mem_offset > validLen)) {
+    if ((partitionMemInfo->mem_size == 0) || ((partitionMemInfo->mem_size + partitionMemInfo->mem_offset) > validLen)) {
       GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "partition type %d, mem_size is %zu offset is %zu, model_len is %zu, invalid",
              partitionMemInfo->type, (size_t)partitionMemInfo->mem_size, (size_t)partitionMemInfo->mem_offset,
              (size_t)modelData->modelLen);
@@ -96,7 +96,7 @@ Status GetPartitionSizeFromMem(const ModelData *modelData, uint32_t partitionNum
 
   for (uint32_t i = 0; i < partitionNum; i++) {
     ModelPartitionMemInfo *partitionMemInfo = (ModelPartitionMemInfo *)(modelData->modelData + offset);
-    if (partitionMemInfo->mem_size == 0 || (partitionMemInfo->mem_offset + partitionMemInfo->mem_size > validLen)) {
+    if ((partitionMemInfo->mem_size == 0) || (partitionMemInfo->mem_offset + partitionMemInfo->mem_size > validLen)) {
       GELOGE(ACL_ERROR_GE_INTERNAL_ERROR,
              "partition type %d, mem_size is %zu offset is %zu, model_len is %zu, invalid",
              partitionMemInfo->type, (size_t)partitionMemInfo->mem_size, (size_t)partitionMemInfo->mem_offset,

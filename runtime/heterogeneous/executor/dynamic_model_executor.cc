@@ -34,8 +34,6 @@ namespace {
 constexpr uint32_t kDynamicModelMaxIdBase = 1023U;
 constexpr uint32_t kDummyQId = UINT32_MAX;
 constexpr int32_t kQueueAttachTime = 3 * 1000; // 3s
-constexpr int32_t kMsgInfoRsvLastByteIndex = 19;
-constexpr char kMsgInfoRsvLastByteValue = static_cast<char>(1);
 constexpr int32_t kReportStatusEnqueueTimeout = 0;
 constexpr int32_t kClearTypeStop = 1;
 constexpr int32_t kClearTypeClear = 2;
@@ -1011,8 +1009,7 @@ Status DynamicModelExecutor::ReportStatus() {
     queue_attrs->set_logic_id(input_queue.logic_id);
   }
   // enqueue
-  ExchangeService::MsgInfo msg_info;
-  msg_info.rsv[kMsgInfoRsvLastByteIndex] = kMsgInfoRsvLastByteValue;
+  ExchangeService::MsgInfo msg_info{};
   ExchangeService::ControlInfo control_info;
   control_info.msg_info = &msg_info;
   control_info.timeout = kReportStatusEnqueueTimeout;
