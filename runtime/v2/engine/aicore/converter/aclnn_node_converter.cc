@@ -207,6 +207,12 @@ LowerResult LoweringAclnnNode(const ge::NodePtr &node, const LowerInput &lower_i
   if (block_mem_holder == nullptr) {
     return {HyperStatus::ErrorStatus(static_cast<const char *>("Failed to execute op.")), {}, {}, {}};
   }
+  for (size_t i = 0; i < lower_input.input_addrs.size(); ++i) {
+    auto guarder = lower_input.input_addrs[i]->GetGuarder();
+    if (guarder != nullptr) {
+      GE_ASSERT_HYPER_SUCCESS(bg::ValueHolder::AddDependency(block_mem_holder, guarder));
+    }
+  }
   return {HyperStatus::Success(), {block_mem_holder}, output_shapes, output_addrs};
 }
 
