@@ -59,9 +59,9 @@ const std::string V2_ORIGIN = "origin";
 
 const std::string SHAPE_GENERALIZED = "shape_generalized";
 
-const int32_t DEFAULT_SUB_FORMAT = 1;
+const uint32_t DEFAULT_SUB_FORMAT = 1;
 
-const int32_t NO_NEED_CHECK_SUB_FORMAT = 0;
+const uint32_t SUPPORT_ALL_SUB_FORMAT = 0;
 
 const int64_t IS_UNKNOWN_SHAPE_VALUE = 1;
 

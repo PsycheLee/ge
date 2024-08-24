@@ -316,6 +316,50 @@ bool SubOpsStore::CheckFormatSupported(const ge::NodePtr &node, ge::ConstGeTenso
   return false;
 }
 
+bool SubOpsStore::CheckSubformatSupported(const ge::NodePtr &node, int64_t groups,
+                                          const InputOrOutputInfoPtr &input_or_output_info_ptr,
+                                          const string &tensor_name,
+                                          SupportedFormatAndDtype &info) const {
+  FE_CHECK(input_or_output_info_ptr == nullptr,
+           REPORT_FE_ERROR("[ChkSpt][FEChk][ChkSubfmtSpt] inputOrOutputInfoPtr of %s is nullptr.",
+                           node->GetName().c_str()), return false);
+  if (groups > UINT16_MAX) {
+    REPORT_FE_ERROR("[ChkSpt][FEChk][ChkSubfmtSpt] node[%s]'s groups[%ld] exceeds the maximum supported value.",
+                    node->GetName().c_str(), groups);
+    return false;
+  }
+  auto support_format_vec = info.suppport_formats_map[tensor_name];
+  auto support_sub_format_vec =  info.suppport_sub_formats_map[tensor_name];
+  for (auto &format : support_format_vec) {
+    if (std::find(FE_GROUP_RELA_FORMAT_VECTOR.begin(), FE_GROUP_RELA_FORMAT_VECTOR.end(), format) ==
+      FE_GROUP_RELA_FORMAT_VECTOR.end()) {
+        return true;
+    }
+  }
+  if (support_sub_format_vec.empty()) {
+    FE_LOGI("[ChkSpt][FEChk][ChkSubfmtSpt] node[%s] support sub_format is empty, not support groups %ld",
+            node->GetName().c_str(), groups);
+    return false;
+  }
+  if (std::find(support_sub_format_vec.begin(), support_sub_format_vec.end(), SUPPORT_ALL_SUB_FORMAT) !=
+      support_sub_format_vec.end()) {
+    return true;
+  }
+  uint32_t tensor_index = input_or_output_info_ptr->GetIndex();
+  FE_LOGD("[ChkSpt][FEChk][ChkSubfmtSpt] The subformat support in tensor [named %s, index %u] of node %s is %s",
+          input_or_output_info_ptr->GetName().c_str(), tensor_index, node->GetName().c_str(),
+          StringUtils::IntegerVecToString(support_sub_format_vec).c_str());
+  if (std::find(support_sub_format_vec.begin(), support_sub_format_vec.end(), static_cast<uint32_t>(groups)) ==
+      support_sub_format_vec.end()) {
+    FE_LOGD("[ChkSubfmtSpt] node[%s] subformat[%s] in op info lib does not match with groups[%ld] in tensor.",
+            node->GetName().c_str(), StringUtils::IntegerVecToString(support_sub_format_vec).c_str(), groups);
+    return false;
+  }
+  FE_LOGD("Check subformat successfully! Groups %ld in op info lib supports this tensor [named %s, index %u].",
+          groups, input_or_output_info_ptr->GetName().c_str(), tensor_index);
+  return true;
+}
+
 bool SubOpsStore::CheckAccuracyFormatSupported(ge::ConstGeTensorDescPtr c_tensor_desc_ptr,
                                                uint32_t type_index, InputOrOutputInfoPtr input_or_output_info_ptr,
                                                const vector<ge::Format> &support_formats) const {
@@ -667,6 +711,25 @@ bool SubOpsStore::CheckFormatAndDtypeNormalMode(const ge::NodePtr &node, const s
     return false;
   }
 
+  // check sub_format whether support
+  auto iter_sub_formats_map = info.suppport_sub_formats_map.find(tensor_name);
+  if (iter_sub_formats_map == info.suppport_sub_formats_map.end()) {
+    FE_LOGD("[ChkSpt][FEChk][ChkTensor][%s, %s] not find the support sub_formats for the %s [%s].",
+            op_desc.GetName().c_str(), op_desc.GetType().c_str(), in_or_out.c_str(), tensor_name.c_str());
+    info.suppport_sub_formats_map.emplace(std::make_pair(tensor_name, vector<uint32_t>{DEFAULT_SUB_FORMAT}));
+  }
+  int64_t groups = GROUPS_DEFAULT_VALUE;
+  if (GetGroupAttributeWithVerify(op_desc_ptr, groups) != SUCCESS || groups > UINT32_MAX) {
+    REPORT_FE_ERROR("[ChkSpt][FEChk][ChkTensor] Node[%s, %s]: The groups[%ld] value is invalid.",
+                    op_desc.GetName().c_str(), op_desc.GetType().c_str(), groups);
+    return false;
+  }
+  if (groups > GROUPS_DEFAULT_VALUE && !CheckSubformatSupported(node, groups, tensor_kernel, tensor_name, info)) {
+    FE_LOGD("[ChkSpt][FEChk][ChkTensor][Node %s, type %s] %s %s's group [%ld] is not supported by ops kernel.",
+            op_desc.GetName().c_str(), op_desc.GetType().c_str(), in_or_out.c_str(), tensor_name.c_str(),
+            groups);
+    return false;
+  }
   return true;
 }
 
@@ -1151,6 +1214,7 @@ bool SubOpsStore::CheckSubStoreSupported(const ge::NodePtr &node, const CheckSup
   if (!format_dtype_info.format_map.empty() && !format_dtype_info.data_type_map.empty()) {
     info.suppport_formats_map = std::move(format_dtype_info.format_map);
     info.support_data_types_map = std::move(format_dtype_info.data_type_map);
+    info.suppport_sub_formats_map = std::move(format_dtype_info.sub_format_map);
   }
 
   bool is_force_dtype_support = false;

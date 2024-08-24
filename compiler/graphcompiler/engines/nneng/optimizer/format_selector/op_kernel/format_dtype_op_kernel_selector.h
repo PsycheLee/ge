@@ -30,14 +30,15 @@ class FormatDtypeOpKernelSelector : public FormatDtypeSelectorBase {
                            vector<ge::Format> &result) override;
   Status GetSupportFormatSubFormat(const OpKernelInfoPtr &op_kernel_info_ptr,
                                    const InputOrOutputInfoPtr &input_or_output_info_ptr, const ge::NodePtr &node,
-                                   vector<ge::Format> &format_res, vector<int32_t> &sub_format_res) override;
+                                   vector<ge::Format> &format_res, vector<uint32_t> &sub_format_res,
+                                   uint32_t sub_format) override;
   Status GetSupportDataTypes(const OpKernelInfoPtr &op_kernel_info_ptr,
                              const InputOrOutputInfoPtr &input_or_output_info_ptr, const ge::NodePtr &node,
                              vector<ge::DataType> &result) override;
 
   Status GetDynamicFormatDtype(const OpKernelInfoPtr &op_kernel_info_ptr, const ge::NodePtr &node,
                                const bool &is_dynamic_check, const HeavyFormatInfo &heavy_format_info,
-                               FormatDtypeInfo &format_dtype_info) override;
+                               FormatDtypeInfo &format_dtype_info, uint32_t sub_format) override;
 
   Status GetFallbackFlags(const OpKernelInfoPtr &op_kernel_info_ptr, const ge::NodePtr &node,
                           bool is_dynamic_check, std::vector<bool> &fallback_res) override;

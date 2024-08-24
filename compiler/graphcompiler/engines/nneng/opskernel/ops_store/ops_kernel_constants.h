@@ -43,6 +43,7 @@ constexpr char const *STR_TUNEFORMAT_SWITCH = "tuneformatSwitch";
 constexpr char const *STR_CONST_VALUE_DEPEND = "valueDepend";
 constexpr char const *STR_DTYPE = "dtype";
 constexpr char const *STR_FORMAT = "format";
+constexpr char const *STR_SUB_FORMAT = "sub_format";
 constexpr char const *STR_UNKNOWN_SHAPE_FORMAT = "unknownshape_format";
 constexpr char const *STR_FALLBACK = "fallback";
 constexpr char const *STR_ENABLE = "enable";

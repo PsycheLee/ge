@@ -25,6 +25,7 @@ InputOrOutputInfo::InputOrOutputInfo(std::string name)
       op_tune_format_switch_(false),
       op_const_value_depend_(CONST_IGNORE),
       supported_formats_(),
+      supported_sub_formats_(),
       supported_dtypes_(),
       supported_unknown_shape_formats_(),
       supported_unknown_shape_dtypes_() {}
@@ -40,6 +41,8 @@ const bool& InputOrOutputInfo::GetIsInput() const { return is_input_; }
 const vector<ge::DataType>& InputOrOutputInfo::GetDataType() const { return supported_dtypes_; }
 
 const vector<ge::Format> &InputOrOutputInfo::GetFormat() const { return supported_formats_; }
+
+const vector<uint32_t> &InputOrOutputInfo::GetSubformat() const { return supported_sub_formats_; }
 
 const vector<ge::DataType>& InputOrOutputInfo::GetUnknownShapeDataType() const {
   return supported_unknown_shape_dtypes_;

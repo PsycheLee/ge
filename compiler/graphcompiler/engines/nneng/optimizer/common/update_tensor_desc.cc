@@ -121,6 +121,10 @@ Status UpdateNewShapeAndFormat(const UpdateInfo& update_info, ge::Format op_kern
                              const std::string& op_type, const std::string& op_name) {
   auto old_format = update_info.op_input_or_output_desc.GetFormat();
   auto new_format = static_cast<ge::Format>(ge::GetPrimaryFormat(op_kernel_format));
+  vector<uint32_t> support_sub_format;
+  if (update_info.input_or_output_info_ptr != nullptr) {
+    support_sub_format = update_info.input_or_output_info_ptr->GetSubformat();
+  }
   if (std::find(FE_GROUP_RELA_FORMAT_VECTOR.begin(), FE_GROUP_RELA_FORMAT_VECTOR.end(), new_format) !=
       FE_GROUP_RELA_FORMAT_VECTOR.end() &&
       group > GROUPS_DEFAULT_VALUE) {
@@ -129,6 +133,18 @@ Status UpdateNewShapeAndFormat(const UpdateInfo& update_info, ge::Format op_kern
     if (group > UINT16_MAX) {
       REPORT_FE_ERROR("The group value [%ld] exceeds the maximum supported value [%u].", group, UINT16_MAX);
       return FAILED;
+    }
+    if (support_sub_format.size() > 0) {
+      bool is_need_check_subformat = std::find(support_sub_format.begin(), support_sub_format.end(),
+          SUPPORT_ALL_SUB_FORMAT) == support_sub_format.end();
+      if (is_need_check_subformat && std::find(support_sub_format.begin(), support_sub_format.end(),
+          static_cast<uint32_t>(group)) == support_sub_format.end()) {
+        FE_LOGE("Op[name=%s,type=%s]: the %s [%u] group value [%ld] not supported by op_kernel lib.",
+                op_name.c_str(), op_type.c_str(), IS_INPUT_TO_STRING(update_info.is_input), update_info.index, group);
+        return FAILED;
+      }
+    } else {
+      FE_LOGD("Op[name=%s,type=%s]: support sub_format is empty.", op_name.c_str(), op_type.c_str());
     }
     new_format = static_cast<ge::Format>(ge::GetFormatFromSub(op_kernel_format, group));
   }

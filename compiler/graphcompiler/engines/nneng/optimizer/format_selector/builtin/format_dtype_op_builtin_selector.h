@@ -45,7 +45,8 @@ class FormatDtypeOpBuiltinSelector : public FormatDtypeSelectorBase {
 
   Status GetSupportFormatSubFormat(const OpKernelInfoPtr &op_kernel_info_ptr,
                                    const InputOrOutputInfoPtr &input_or_output_info_ptr, const ge::NodePtr &node,
-                                   vector<ge::Format> &format_res, vector<int32_t> &sub_format_res) override;
+                                   vector<ge::Format> &format_res, vector<uint32_t> &sub_format_res,
+                                   uint32_t sub_format = 1) override;
 
   Status GetSupportDataTypes(const OpKernelInfoPtr &op_kernel_info_ptr,
                              const InputOrOutputInfoPtr &input_or_output_info_ptr, const ge::NodePtr &node,
@@ -53,7 +54,7 @@ class FormatDtypeOpBuiltinSelector : public FormatDtypeSelectorBase {
 
   Status GetDynamicFormatDtype(const OpKernelInfoPtr &op_kernel_info_ptr, const ge::NodePtr &node,
                                const bool &is_dynamic_check, const HeavyFormatInfo &heavy_format_info,
-                               FormatDtypeInfo &format_dtype_info) override;
+                               FormatDtypeInfo &format_dtype_info, uint32_t sub_format = 1) override;
 
   Status GetFallbackFlags(const OpKernelInfoPtr &op_kernel_info_ptr, const ge::NodePtr &node,
                           bool is_dynamic_check, std::vector<bool> &fallback_res) override;
@@ -64,17 +65,17 @@ class FormatDtypeOpBuiltinSelector : public FormatDtypeSelectorBase {
   Status InitOriginInfo(const ge::OpDescPtr &op_desc, const OpKernelInfoPtr &op_kernel_info_ptr,
                         const IndexNameMap &input_index_map, const IndexNameMap &output_index_map,
                         OriginInfoPtr origin_info_ptr, map<string, vector<ge::Format>> &format_res,
-                        map<string, vector<int32_t>> &sub_format_res) const;
+                        map<string, vector<uint32_t>> &sub_format_res) const;
 
   Status UpdateFormatMap(const OpKernelInfoPtr &op_kernel_info_ptr, const FormatProccessResult &format_proccess_res,
                          const IndexNameMap &index_name_map, const IndexNameMap &output_index_map,
                          map<string, vector<ge::Format>> &format_res,
-                         map<string, vector<int32_t>> &sub_format_res) const;
+                         map<string, vector<uint32_t>> &sub_format_res) const;
 
   Status UpdateFormatMap(const bool &is_input, const OpKernelInfoPtr &op_kernel_info_ptr,
-                         const vector<vector<ge::Format>> &formats, const IndexNameMap &index_map,
+                         const FormatProccessResult &format_proccess_res, const IndexNameMap &index_map,
                          map<string, vector<ge::Format>> &format_res,
-                         map<string, vector<int32_t>> &sub_format_res) const;
+                         map<string, vector<uint32_t>> &sub_format_res) const;
 
   InputOrOutputInfoPtr GetInputOrOutputUniqueName(const bool &is_input, const IndexNameMap &index_name_map,
                                                   const size_t &index, const OpKernelInfoPtr &op_kernel_info_ptr) const;
@@ -89,7 +90,11 @@ class FormatDtypeOpBuiltinSelector : public FormatDtypeSelectorBase {
 
   Status GetReduceNewFormatDTypeVec(const OpKernelInfoPtr &op_kernel_info_ptr, const ge::NodePtr &node,
                                     const string &input_or_out_key, vector<ge::DataType> &data_types,
-                                    vector<ge::Format> &formats, vector<int32_t> &sub_formats);
+                                    vector<ge::Format> &formats, vector<uint32_t> &sub_formats);
+
+  Status GetBroadcastNewSubformatVec(const OpKernelInfoPtr &op_kernel_info_ptr, const ge::NodePtr &node,
+                                     const string &input_or_out_key, const uint32_t &sub_format,
+                                     vector<uint32_t> &sub_formats);
 };
 }  // namespace fe
 #endif  // FUSION_ENGINE_OPTIMIZER_FORMAT_SELECTOR_BUILTIN_FORMAT_DTYPE_OP_BUILTIN_SELECTOR_H_

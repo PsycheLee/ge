@@ -31,14 +31,14 @@ FormatScore GetFormatScore(const ge::Format &distributed_heavy_format, const int
                            const ge::Format &kernel_format, const int32_t &kernel_sub_format) {
   int32_t real_sub_format = (distributed_sub_format < 1) ? DEFAULT_SUB_FORMAT : distributed_sub_format;
   if (kernel_format == distributed_heavy_format) {
-    if (kernel_sub_format == NO_NEED_CHECK_SUB_FORMAT || kernel_sub_format == real_sub_format) {
+    if (kernel_sub_format == SUPPORT_ALL_SUB_FORMAT || kernel_sub_format == real_sub_format) {
       return FormatScore::DISTRIBUTED_HEAVY_FORMAT_SCORE;
     }
     return FormatScore::SUB_FORMAT_MISMATCH_SCORE;
   }
   if (kernel_format == ge::FORMAT_NC1HWC0 || kernel_format == ge::FORMAT_FRACTAL_Z ||
       kernel_format == ge::FORMAT_C1HWNCoC0 || kernel_format == ge::FORMAT_FRACTAL_NZ) {
-      if (kernel_sub_format == NO_NEED_CHECK_SUB_FORMAT || kernel_sub_format == real_sub_format) {
+      if (kernel_sub_format == SUPPORT_ALL_SUB_FORMAT || kernel_sub_format == real_sub_format) {
         return FormatScore::OTHER_HEAVY_FORMAT_SCORE;
       }
       return FormatScore::SUB_FORMAT_MISMATCH_SCORE;
@@ -76,7 +76,7 @@ Status HeavyFormatSelector::CalcFormatScore(const ge::OpDesc::Vistor<ge::GeTenso
      * done that in last function SelectQualifiedFormat. */
     auto tensor_info = input_and_output_kernel_[in_or_out].at(index);
     vector<ge::Format> kernel_formats;
-    vector<int32_t> kernel_sub_formats;
+    vector<uint32_t> kernel_sub_formats;
     if (format_dtype_querier_ptr_->GetSupportFormatSubFormat(op_kernel_info_ptr, tensor_info, node,
                                                              kernel_formats, kernel_sub_formats) != SUCCESS) {
       REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][CalFmtScore] Failed to get format ans sub_format for node %s.",
@@ -89,7 +89,7 @@ Status HeavyFormatSelector::CalcFormatScore(const ge::OpDesc::Vistor<ge::GeTenso
               op_desc_ptr->GetName().c_str());
       return FAILED;
     }
-    int32_t cur_sub_format = (kernel_sub_formats.size() != kernel_formats.size()) ? NO_NEED_CHECK_SUB_FORMAT :
+    int32_t cur_sub_format = (kernel_sub_formats.size() != kernel_formats.size()) ? SUPPORT_ALL_SUB_FORMAT :
         kernel_sub_formats.at(kernel_format_index);
     uint64_t format_score = static_cast<uint64_t>(GetFormatScore(
         heavy_format_info.expected_heavy_format, heavy_format_info.sub_format, tensor->GetOriginFormat(),

@@ -139,8 +139,10 @@ ge::Format GetCurOpOriginFormat(const ge::GeTensorDesc &cur_tensor_desc);
 ge::GeShape GetCurOpOriginShape(const ge::GeTensorDesc &cur_tensor_desc);
 
 void LogFormatMap(const map<string, vector<ge::Format>> &format_map);
+
 void LogDataTypeMap(const map<string, vector<ge::DataType>> &data_type_map);
 
+void LogSubformatMap(const map<string, vector<uint32_t>>& subformat_map);
 /**
  * if old_formats is NCHW,NHWC, old_data_types is float16,
  * then new_formats is NCHW,NHWC, new_data_types is float16,float16
@@ -229,8 +231,8 @@ inline bool IsFormatSensitiveOp(const std::string &op_type) {
   return op_type == TRANSDATA;
 }
 
-bool IsSuppoertedFormat(const ge::Format cur_heavy_format, const int32_t cur_sub_format,
-                        const vector<ge::Format> &input_formats, const vector<int32_t> &input_sub_formats);
+bool IsSuppoertedFormat(const ge::Format cur_heavy_format, const uint32_t &cur_sub_format,
+                        const vector<ge::Format> &input_formats, const vector<uint32_t> &input_sub_formats);
 
 bool IsDtypeSensitiveOp(const ge::OpDescPtr &op_desc);
 

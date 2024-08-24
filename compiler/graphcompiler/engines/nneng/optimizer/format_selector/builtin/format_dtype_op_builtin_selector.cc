@@ -56,9 +56,7 @@ Status GetFormatDtypeForAllTensors(const vector<InputOrOutputInfoPtr> &all_tenso
                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
       return FAILED;
     }
-    vector<int32_t> new_sub_formats(new_formats.size(), NO_NEED_CHECK_SUB_FORMAT);
     format_dtype_res.format_map[input_or_output->GetUniqueName()] = new_formats;
-    format_dtype_res.sub_format_map[input_or_output->GetUniqueName()] = new_sub_formats;
     format_dtype_res.data_type_map[input_or_output->GetUniqueName()] = new_data_types;
   }
   return SUCCESS;
@@ -97,7 +95,8 @@ Status FormatDtypeOpBuiltinSelector::GetSupportFormatDtype(const OpKernelInfoPtr
   FE_LOGD("Op[name=%s,type=%s]: start to GetSupportFormatDtype.", op_name.c_str(), op_type.c_str());
   FormatDtypeInfo format_dtype_info;
   Status status = GetAllFormatsFromOpDesc(op_desc, format_dtype_info.format_map);
-  if (status != SUCCESS) {
+  Status ret_status = GetAllSubFormatsFromOpDesc(op_desc, format_dtype_res.sub_format_map);
+  if (status != SUCCESS || ret_status != SUCCESS) {
     HeavyFormatInfo heavy_format_info;
     if (GetDynamicFormatDtype(op_kernel_info_ptr, node, is_dynamic_check, heavy_format_info,
         format_dtype_info) != SUCCESS) {
@@ -130,6 +129,7 @@ Status FormatDtypeOpBuiltinSelector::GetSupportFormatDtype(const OpKernelInfoPtr
 
   LogFormatMap(format_dtype_res.format_map);
   LogDataTypeMap(format_dtype_res.data_type_map);
+  LogSubformatMap(format_dtype_res.sub_format_map);
   FE_LOGD("Op[name=%s,type=%s]: end to GetSupportFormatDtype.", op_name.c_str(), op_type.c_str());
   return SUCCESS;
 }
@@ -143,7 +143,7 @@ Status FormatDtypeOpBuiltinSelector::GetSupportFormats(const OpKernelInfoPtr &op
   string op_type = op_desc->GetType();
   vector<ge::DataType> new_data_types;
   GetUnionFormatDtype(input_or_output_info_ptr, op_desc, result, new_data_types);
-  vector<int32_t> new_sub_formats;
+  vector<uint32_t> new_sub_formats;
 
   string unique_name = input_or_output_info_ptr->GetUniqueName();
   if (GetReduceNewFormatDTypeVec(op_kernel_info_ptr, node, unique_name, new_data_types, result, new_sub_formats)
@@ -160,19 +160,26 @@ Status FormatDtypeOpBuiltinSelector::GetSupportFormats(const OpKernelInfoPtr &op
 Status FormatDtypeOpBuiltinSelector::GetSupportFormatSubFormat(const OpKernelInfoPtr &op_kernel_info_ptr,
                                                                const InputOrOutputInfoPtr &input_or_output_info_ptr,
                                                                const ge::NodePtr &node, vector<ge::Format> &format_res,
-                                                               vector<int32_t> &sub_format_res) {
+                                                               vector<uint32_t> &sub_format_res,
+                                                               uint32_t sub_format) {
   auto op_desc = node->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc);
   string op_name = op_desc->GetName();
   string op_type = op_desc->GetType();
   vector<ge::DataType> new_data_types;
   GetUnionFormatDtype(input_or_output_info_ptr, op_desc, format_res, new_data_types);
-  sub_format_res.resize(format_res.size());
-  for (auto &it : sub_format_res) {
-    it = NO_NEED_CHECK_SUB_FORMAT;
-  }
-
   string unique_name = input_or_output_info_ptr->GetUniqueName();
+  if (Configuration::Instance(AI_CORE_NAME).GetCheckSubformatEnable()) {
+    OpPattern op_pattern = op_kernel_info_ptr->GetOpPattern();
+    if ((op_pattern == OP_PATTERN_BROADCAST || op_pattern == OP_PATTERN_BROADCAST_ENHANCED) &&
+        GetBroadcastNewSubformatVec(op_kernel_info_ptr, node, unique_name, sub_format, sub_format_res) != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptSubfmt] Op[name=%s,type=%s]: Fail to GetBroadcastNewSubformatVec.",
+                op_desc->GetName().c_str(), op_desc->GetType().c_str());
+      return FAILED;
+    }
+  } else {
+    sub_format_res.emplace_back(SUPPORT_ALL_SUB_FORMAT);
+  }
   if (GetReduceNewFormatDTypeVec(op_kernel_info_ptr, node, unique_name, new_data_types, format_res, sub_format_res)
       != SUCCESS) {
     REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptFmt] Op[name=%s,type=%s]: Fail to GetReduceNewFormatDTypeVec.",
@@ -193,7 +200,7 @@ Status FormatDtypeOpBuiltinSelector::GetSupportDataTypes(const OpKernelInfoPtr &
   string op_type = op_desc->GetType();
   vector<ge::Format> new_formats;
   GetUnionFormatDtype(input_or_output_info_ptr, op_desc, new_formats, result);
-  vector<int32_t> new_sub_formats;
+  vector<uint32_t> new_sub_formats;
 
   string unique_name = input_or_output_info_ptr->GetUniqueName();
   if (GetReduceNewFormatDTypeVec(op_kernel_info_ptr, node, unique_name, result, new_formats, new_sub_formats)
@@ -236,7 +243,8 @@ Status FormatDtypeOpBuiltinSelector::GetUnionFormatDtype(const InputOrOutputInfo
 Status FormatDtypeOpBuiltinSelector::GetDynamicFormatDtype(const OpKernelInfoPtr &op_kernel_info_ptr,
                                                            const ge::NodePtr &node, const bool &is_dynamic_check,
                                                            const HeavyFormatInfo &heavy_format_info,
-                                                           FormatDtypeInfo &format_dtype_info) {
+                                                           FormatDtypeInfo &format_dtype_info,
+                                                           uint32_t sub_format) {
   auto op_desc = node->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc);
   string op_name = op_desc->GetName();
@@ -260,11 +268,17 @@ Status FormatDtypeOpBuiltinSelector::GetDynamicFormatDtype(const OpKernelInfoPtr
     return FAILED;
   }
 
+  if (sub_format > UINT16_MAX || sub_format < GROUPS_DEFAULT_VALUE) {
+    REPORT_FE_ERROR("[GraphOpt][GenFmt][Built-In-Selector][Op %s,type=%s]: sub_format[%u] invalid.",
+                    op_name.c_str(), op_type.c_str(), sub_format);
+    return FAILED;
+  }
+  bool is_check_sub_format = Configuration::Instance(AI_CORE_NAME).GetCheckSubformatEnable();
   FormatProccessArgs args;
   args.op_pattern = op_kernel_info_ptr->GetOpPattern();
   args.origin_info_ptr = origin_info_ptr;
   args.propagat_primary_format = heavy_format_info.expected_heavy_format;
-  args.propagat_sub_format = heavy_format_info.sub_format;
+  args.propagat_sub_format = is_check_sub_format ? sub_format : SUPPORT_ALL_SUB_FORMAT;
 
   // 3. heavy format
   for (const auto &heavy_format : FE_HEAVY_FORMAT_VECTOR) {
@@ -322,7 +336,7 @@ Status FormatDtypeOpBuiltinSelector::InitOriginInfo(const ge::OpDescPtr &op_desc
                                                     const IndexNameMap &input_index_map,
                                                     const IndexNameMap &output_index_map, OriginInfoPtr origin_info_ptr,
                                                     map<string, vector<ge::Format>> &format_res,
-                                                    map<string, vector<int32_t>> &sub_format_res) const {
+                                                    map<string, vector<uint32_t>> &sub_format_res) const {
   vector<ge::Format> input_formats;
   vector<ge::DataType> input_dtypes;
   vector<ge::GeShape> input_shapes;
@@ -347,7 +361,7 @@ Status FormatDtypeOpBuiltinSelector::InitOriginInfo(const ge::OpDescPtr &op_desc
     FE_CHECK_NOTNULL(input_or_output_info_ptr);
     string unique_name = input_or_output_info_ptr->GetUniqueName();
     format_res[unique_name] = FE_ORIGIN_FORMAT_VECTOR;
-    sub_format_res[unique_name] = vector<int32_t>(FE_ORIGIN_FORMAT_VECTOR.size(), NO_NEED_CHECK_SUB_FORMAT);
+    sub_format_res[unique_name] = vector<uint32_t>(1U, DEFAULT_SUB_FORMAT);
     index++;
   }
 
@@ -363,7 +377,7 @@ Status FormatDtypeOpBuiltinSelector::InitOriginInfo(const ge::OpDescPtr &op_desc
     FE_CHECK_NOTNULL(input_or_output_info_ptr);
     string unique_name = input_or_output_info_ptr->GetUniqueName();
     format_res[unique_name] = FE_ORIGIN_FORMAT_VECTOR;
-    sub_format_res[unique_name] = vector<int32_t>(FE_ORIGIN_FORMAT_VECTOR.size(), NO_NEED_CHECK_SUB_FORMAT);
+    sub_format_res[unique_name] = vector<uint32_t>(1U, DEFAULT_SUB_FORMAT);
     index++;
   }
   origin_info_ptr->input_formats = input_formats;
@@ -379,13 +393,13 @@ Status FormatDtypeOpBuiltinSelector::UpdateFormatMap(const OpKernelInfoPtr &op_k
                                                      const IndexNameMap &index_name_map,
                                                      const IndexNameMap &output_index_map,
                                                      map<string, vector<ge::Format>> &format_res,
-                                                     map<string, vector<int32_t>> &sub_format_res) const {
-  if (UpdateFormatMap(true, op_kernel_info_ptr, format_proccess_res.input_format_res, index_name_map, format_res,
+                                                     map<string, vector<uint32_t>> &sub_format_res) const {
+  if (UpdateFormatMap(true, op_kernel_info_ptr, format_proccess_res, index_name_map, format_res,
       sub_format_res) != SUCCESS) {
     REPORT_FE_ERROR("[GraphOpt][GenFmt][UptFmtMap] Update input formats failed.");
     return FAILED;
   }
-  if (UpdateFormatMap(false, op_kernel_info_ptr, format_proccess_res.output_format_res, output_index_map, format_res,
+  if (UpdateFormatMap(false, op_kernel_info_ptr, format_proccess_res, output_index_map, format_res,
       sub_format_res) != SUCCESS) {
     REPORT_FE_ERROR("[GraphOpt][GenFmt][UptFmtMap] Update output formats failed");
     return FAILED;
@@ -394,25 +408,43 @@ Status FormatDtypeOpBuiltinSelector::UpdateFormatMap(const OpKernelInfoPtr &op_k
 }
 
 Status FormatDtypeOpBuiltinSelector::UpdateFormatMap(const bool &is_input, const OpKernelInfoPtr &op_kernel_info_ptr,
-                                                     const vector<vector<ge::Format>> &formats,
+                                                     const FormatProccessResult &format_proccess_res,
                                                      const IndexNameMap &index_map,
                                                      map<string, vector<ge::Format>> &format_res,
-                                                     map<string, vector<int32_t>> &sub_format_res) const {
+                                                     map<string, vector<uint32_t>> &sub_format_res) const {
+  const vector<vector<ge::Format>> formats = is_input ? format_proccess_res.input_format_res :
+       format_proccess_res.output_format_res;
+  const vector<uint32_t> sub_formats = is_input ? format_proccess_res.input_subformat_res :
+      format_proccess_res.output_subformat_res;
+  if (formats.empty()) {
+    FE_LOGD("[GraphOpt][GenFmt][UptFmtMap] Support format is empty.");
+    return SUCCESS;
+  }
   for (const auto &format_vec : formats) {
     for (size_t j = 0; j != format_vec.size(); ++j) {
       InputOrOutputInfoPtr input_or_output_info_ptr =
           GetInputOrOutputUniqueName(is_input, index_map, j, op_kernel_info_ptr);
       FE_CHECK_NOTNULL(input_or_output_info_ptr);
-      string unique_name = input_or_output_info_ptr->GetUniqueName();
+      const string &unique_name = input_or_output_info_ptr->GetUniqueName();
       if (input_or_output_info_ptr->GetParamType() == DYNAMIC) {
         if (j == 0) {
           format_res[unique_name].emplace_back(format_vec[j]);
-          sub_format_res[unique_name].emplace_back(NO_NEED_CHECK_SUB_FORMAT);
         }
       } else {
         format_res[unique_name].emplace_back(format_vec[j]);
-        sub_format_res[unique_name].emplace_back(NO_NEED_CHECK_SUB_FORMAT);
       }
+    }
+  }
+  for (size_t i = 0; i < formats[0].size(); i++) {
+    InputOrOutputInfoPtr input_or_output_info_ptr =
+    GetInputOrOutputUniqueName(is_input, index_map, i, op_kernel_info_ptr);
+    const string &unique_name = input_or_output_info_ptr->GetUniqueName();
+    if (Configuration::Instance(AI_CORE_NAME).GetCheckSubformatEnable()) {
+      for (const auto &sub_format : sub_formats) {
+        sub_format_res[unique_name].emplace_back(sub_format);
+      }
+    } else {
+      sub_format_res[unique_name].emplace_back(SUPPORT_ALL_SUB_FORMAT);
     }
   }
   return SUCCESS;
@@ -465,8 +497,8 @@ Status FormatDtypeOpBuiltinSelector::GetReduceNewFormatDType(const OpKernelInfoP
 
     vector<ge::Format> input_new_formats;
     vector<ge::Format> output_new_formats;
-    vector<int32_t> input_new_sub_formats;
-    vector<int32_t> output_new_sub_formats;
+    vector<uint32_t> input_new_sub_formats;
+    vector<uint32_t> output_new_sub_formats;
     vector<ge::DataType> input_new_data_types;
     vector<ge::DataType> output_new_data_types;
 
@@ -488,10 +520,10 @@ Status FormatDtypeOpBuiltinSelector::GetReduceNewFormatDType(const OpKernelInfoP
       }
 
       input_new_formats.push_back(input_formats[i]);
-      input_new_sub_formats.push_back(NO_NEED_CHECK_SUB_FORMAT);
+      input_new_sub_formats.push_back(SUPPORT_ALL_SUB_FORMAT);
       input_new_data_types.push_back(input_data_types[i]);
       output_new_formats.push_back(output_formats[i]);
-      output_new_sub_formats.push_back(NO_NEED_CHECK_SUB_FORMAT);
+      output_new_sub_formats.push_back(SUPPORT_ALL_SUB_FORMAT);
       output_new_data_types.push_back(output_data_types[i]);
     }
 
@@ -507,7 +539,7 @@ Status FormatDtypeOpBuiltinSelector::GetReduceNewFormatDType(const OpKernelInfoP
 
 Status FormatDtypeOpBuiltinSelector::GetReduceNewFormatDTypeVec(const OpKernelInfoPtr &op_kernel_info_ptr,
     const ge::NodePtr &node, const string &input_or_out_key, vector<ge::DataType> &data_types,
-    vector<ge::Format> &formats, vector<int32_t> &sub_formats) {
+    vector<ge::Format> &formats, vector<uint32_t> &sub_formats) {
   auto op_desc = node->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc);
   if (op_kernel_info_ptr->GetOpPattern() == OP_PATTERN_REDUCE) {
@@ -530,6 +562,35 @@ Status FormatDtypeOpBuiltinSelector::GetReduceNewFormatDTypeVec(const OpKernelIn
         (format_dtype_res.sub_format_map.find(input_or_out_key) != format_dtype_res.sub_format_map.end())) {
       sub_formats = std::move(format_dtype_res.sub_format_map[input_or_out_key]);
     }
+  }
+  return SUCCESS;
+}
+
+Status FormatDtypeOpBuiltinSelector::GetBroadcastNewSubformatVec(const OpKernelInfoPtr &op_kernel_info_ptr,
+    const ge::NodePtr &node, const string &input_or_out_key, const uint32_t &sub_format, vector<uint32_t> &sub_formats) {
+  auto op_desc = node->GetOpDesc();
+  FE_CHECK_NOTNULL(op_desc);
+  FormatDtypeInfo format_dtype_res;
+  HeavyFormatInfo heavy_format_info;
+  bool is_dynamic_check = IsOpDynamicImpl(op_desc);
+  (void)GetSubFormatFromOpDescByKey(op_desc, input_or_out_key, sub_formats);
+
+  if (sub_format == GROUPS_DEFAULT_VALUE ||
+      std::find(sub_formats.begin(), sub_formats.end(), sub_format) != sub_formats.end()) {
+    FE_LOGD("[GraphOpt][GenFmt][GetBrdcstNewSubfmtVec] No need to get new subrfomat for op_desc[%s, %s], sub_format %u.",
+            op_desc->GetName().c_str(), op_desc->GetType().c_str(), sub_format);
+    return SUCCESS;
+  }
+  if (GetDynamicFormatDtype(op_kernel_info_ptr, node, is_dynamic_check, heavy_format_info,
+      format_dtype_res, sub_format) != SUCCESS) {
+    REPORT_FE_ERROR("[GraphOpt][GenFmt][GetBrdcstNewSubfmtVec] Op[name=%s,type=%s]: fail to GetDynamicFormatDtype.",
+                    op_desc->GetName().c_str(), op_desc->GetType().c_str());
+    return FAILED;
+  }
+  if (!format_dtype_res.sub_format_map.empty() && format_dtype_res.sub_format_map.find(input_or_out_key) !=
+      format_dtype_res.sub_format_map.end()) {
+    sub_formats = format_dtype_res.sub_format_map[input_or_out_key];
+    (void)op_desc->SetExtAttr(EXT_DYNAMIC_SUB_FORMAT, format_dtype_res.sub_format_map);
   }
   return SUCCESS;
 }

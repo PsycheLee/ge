@@ -96,11 +96,13 @@ void ReduceFormatProcess::GenerateFormats(const size_t &in_shape_size, const siz
   for (const auto &support_format : support_in_formats) {
     vector<ge::Format> tmp(in_shape_size, support_format);
     result.input_format_res.emplace_back(tmp);
+    result.input_subformat_res.emplace_back(SUPPORT_ALL_SUB_FORMAT);
   }
 
   for (const auto &support_format : support_out_formats) {
     vector<ge::Format> tmp(out_shape_size, support_format);
     result.output_format_res.emplace_back(tmp);
+    result.output_subformat_res.emplace_back(SUPPORT_ALL_SUB_FORMAT);
   }
 }
 }  // namespace fe

@@ -27,7 +27,7 @@
 namespace fe {
 struct FormatDtypeInfo {
   std::map<std::string, vector<ge::Format>> format_map;
-  std::map<std::string, vector<int32_t>> sub_format_map;
+  std::map<std::string, vector<uint32_t>> sub_format_map;
   std::map<std::string, vector<ge::DataType>> data_type_map;
   std::vector<bool> fallback_flags;
 };
@@ -74,7 +74,8 @@ class FormatDtypeSelectorBase {
   virtual Status GetSupportFormatSubFormat(const OpKernelInfoPtr &op_kernel_info_ptr,
                                            const InputOrOutputInfoPtr &input_or_output_info_ptr,
                                            const ge::NodePtr &node, vector<ge::Format> &format_res,
-                                           vector<int32_t> &sub_format_res) = 0;
+                                           vector<uint32_t> &sub_format_res,
+                                           uint32_t sub_format) = 0;
 
   /**
    * Get the support dtypes from the op_desc by the input_or_output_info.
@@ -99,7 +100,7 @@ class FormatDtypeSelectorBase {
    */
   virtual Status GetDynamicFormatDtype(const OpKernelInfoPtr &op_kernel_info_ptr, const ge::NodePtr &node,
                                        const bool &is_dynamic_check, const HeavyFormatInfo &heavy_format_info,
-                                       FormatDtypeInfo &dtype_format_info) = 0;
+                                       FormatDtypeInfo &dtype_format_info, uint32_t sub_format) = 0;
 
   virtual Status GetFallbackFlags(const OpKernelInfoPtr &op_kernel_info_ptr, const ge::NodePtr &node,
                                   bool is_dynamic_check, std::vector<bool> &fallback_res) = 0;
@@ -116,11 +117,12 @@ class FormatDtypeSelectorBase {
  protected:
   Status GetAllFormatsFromOpDesc(const ge::OpDescPtr &op_desc, map<string, vector<ge::Format>> &result);
   Status GetAllFallbackFromOpDesc(const ge::OpDescPtr &op_desc, vector<bool> &fallback_flags);
-  Status GetAllSubFormatsFromOpDesc(const ge::OpDescPtr &op_desc, map<string, vector<int32_t>> &result);
+  Status GetAllSubFormatsFromOpDesc(const ge::OpDescPtr &op_desc, map<string, vector<uint32_t>> &result);
   Status GetAllDataTypesFromOpDesc(const ge::OpDescPtr &op_desc, map<string, vector<ge::DataType>> &result);
   Status GetFormatFromOpDescByKey(const ge::OpDescPtr &op_desc, const string &key, vector<ge::Format> &result);
-  Status GetSubFormatFromOpDescByKey(const ge::OpDescPtr &op_desc, const string &key, vector<int32_t> &result);
+  Status GetSubFormatFromOpDescByKey(const ge::OpDescPtr &op_desc, const string &key, vector<uint32_t> &result);
   Status GetDataTypeFromOpDescByKey(const ge::OpDescPtr &op_desc, const string &key, vector<ge::DataType> &result);
+  const string EXT_DYNAMIC_SUB_FORMAT = "ext_dynamic_sub_format";
 
  private:
   /**
@@ -134,7 +136,6 @@ class FormatDtypeSelectorBase {
                                 const ge::OpDescPtr &op_desc) const;
 
   const string EXT_DYNAMIC_FORMAT = "ext_dynamic_format";
-  const string EXT_DYNAMIC_SUB_FORMAT = "ext_dynamic_sub_format";
   const string EXT_DYNAMIC_DATATYPE = "ext_dynamic_datatype";
   const string EXT_DYNAMIC_FALLBACK = "ext_dynamic_fallback";
 };

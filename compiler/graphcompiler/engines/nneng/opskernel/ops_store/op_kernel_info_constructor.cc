@@ -20,6 +20,7 @@
 #include "common/util/error_manager/error_manager.h"
 #include "common/fe_error_code.h"
 #include "transfer_shape_utils.h"
+#include "common/configuration.h"
 
 namespace fe {
 using std::string;
@@ -866,6 +867,10 @@ Status OpKernelInfoConstructor::InitDtypeAndFormat(const map<string, string> &ma
   }
   vector<string> dtype_str_vec = StringUtils::Split(StringUtils::Trim(dtype_str), ',');
 
+  string sub_format_str = "";
+  (void)GetStrFromMap(map_info, STR_SUB_FORMAT, sub_format_str);
+  vector<string> sub_format_str_vec = StringUtils::Split(StringUtils::Trim(sub_format_str), ',');
+
   size_t format_size = format_str_vec.size();
   size_t dtype_size = dtype_str_vec.size();
   if (dtype_size != format_size) {
@@ -905,6 +910,25 @@ Status OpKernelInfoConstructor::InitDtypeAndFormat(const map<string, string> &ma
     input_or_output_info->supported_dtypes_.push_back(dtype);
   }
 
+  if (Configuration::Instance(AI_CORE_NAME).GetCheckSubformatEnable()) {
+    for (auto &sub_format_str : sub_format_str_vec) {
+      int64_t subformat = DEFAULT_SUB_FORMAT;
+      try {
+        subformat = std::stoll(sub_format_str);
+        if (subformat > UINT16_MAX || subformat < SUPPORT_ALL_SUB_FORMAT) {
+          REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Subformat %s value is illegal!", sub_format_str.c_str());
+          return FAILED;
+        }
+      } catch (const std::exception &e) {
+        FE_LOGW("[InitOpInfoLib][InitOpKernel] Sub_format:%s transform failed, use default value.",
+                sub_format_str.c_str());
+        return FAILED;
+      }
+      input_or_output_info->supported_sub_formats_.emplace_back(static_cast<uint32_t>(subformat));
+    }
+  } else {
+    input_or_output_info->supported_sub_formats_.emplace_back(SUPPORT_ALL_SUB_FORMAT);
+  }
   return SUCCESS;
 }
 
