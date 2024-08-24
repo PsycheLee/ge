@@ -47,9 +47,7 @@ UINT32 SinkNodeBinWithoutHandle(KernelContext *context) {
     }
     void *bin_handle;
     rtDevBinary_t *bin_data = reinterpret_cast<rtDevBinary_t *>(bin_data_holder);
-    if (bin_data->data == nullptr) {
-      bin_data->data = &bin_data_holder->placeholder;
-    }
+    bin_data->data = &bin_data_holder->placeholder;
     GELOGI("Register static kernel size %lu, node %s, stub %s", bin_data->length, GetComputeNodeName(context).c_str(),
            stub_name);
     GE_ASSERT_RT_OK(rtDevBinaryRegister(bin_data, &bin_handle));
@@ -83,9 +81,7 @@ UINT32 SinkNodeBinWithHandle(KernelContext *context) {
   GE_ASSERT_NOTNULL(bin_key);
 
   rtDevBinary_t *bin_data = reinterpret_cast<rtDevBinary_t *>(bin_data_holder);
-  if (bin_data->data == nullptr) {
-    bin_data->data = &bin_data_holder->placeholder;
-  }
+  bin_data->data = &bin_data_holder->placeholder;
   auto bin_handle = context->GetOutputPointer<void *>(0);
   GE_ASSERT_NOTNULL(bin_handle);
 

@@ -4737,7 +4737,7 @@ void DavinciModel::SaveProfilingTaskDescInfo(const OpDescPtr &op_desc, const Tas
   node_basic_info.op_name = op_desc->GetName();
   node_basic_info.op_type = op_desc->GetType();
   SaveNodeBasicProfInfo(op_desc, node_basic_info, prof_api,
-                        GetBlockDim(static_cast<rtModelTaskType_t>(task_def.type()), task_def),
+                        GetBlockDim(static_cast<rtModelTaskType_t>(task_def.type()), task_def, op_desc),
                         static_cast<uint32_t>(task_type));
   SaveNodeApiProfInfo(node_basic_info.op_name, prof_api);
 
@@ -4873,7 +4873,17 @@ MsprofGeTaskType DavinciModel::GetTaskType(const domi::FftsPlusCtxDef &ctx_def) 
   return it->second;
 }
 
-uint32_t DavinciModel::GetBlockDim(const rtModelTaskType_t type, const domi::TaskDef &task_def) const {
+uint32_t DavinciModel::GetBlockDim(const rtModelTaskType_t type, const domi::TaskDef &task_def,
+  const OpDescPtr &op_desc) const {
+  const auto &context = task_def.kernel().context();
+  const auto kernel_type = static_cast<ccKernelType>(context.kernel_type());
+  bool is_tiling_depend = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, is_tiling_depend);
+  if (is_tiling_depend && ModelUtils::IsAICoreKernel(kernel_type)) {
+    GELOGD("Op %s is tiling dependent, set block dim to maximum value.", op_desc->GetName().c_str());
+    return 0xFFFFFFFF;
+  }
+
   if ((type == RT_MODEL_TASK_KERNEL) || (type == RT_MODEL_TASK_VECTOR_KERNEL)) {
     return task_def.kernel().block_dim();
   }
@@ -4893,13 +4903,18 @@ uint32_t DavinciModel::GetBlockDim(const domi::FftsPlusCtxDef &ctx_def) const {
   const MsprofGeTaskType task_type = GetTaskType(ctx_def);
   uint32_t block_dim;
   if ((task_type == MSPROF_GE_TASK_TYPE_MIX_AIC) || (task_type == MSPROF_GE_TASK_TYPE_MIX_AIV)) {
-    const auto &mixaicaiv_ctx_def = ctx_def.mix_aic_aiv_ctx();
-    const uint32_t mix_non_tail_block_dim = mixaicaiv_ctx_def.non_tail_block_dim();
-    const uint32_t mix_tail_block_ratio = mixaicaiv_ctx_def.non_tail_block_ratio_n();
-    // 针对mix算子，低16位为主加速器blockdim，高16位为从加速器的ratio值，由工具解析
-    block_dim = ((mix_non_tail_block_dim & 0xFFFFU) | (mix_tail_block_ratio << 16U));
-    GELOGI("FftsPlus mixaicaiv profiling blockdim: %u, master blockdim: %u, slave ratio: %u, op_name: %s",
-           block_dim, mix_non_tail_block_dim, mix_tail_block_ratio, op_name.c_str());
+    bool is_tiling_depend = false;
+    (void)ge::AttrUtils::GetBool(ctx_op_desc, ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, is_tiling_depend);
+    if (is_tiling_depend) {
+      block_dim = 0xFFFFFFFF;
+    } else {
+      const auto &mixaicaiv_ctx_def = ctx_def.mix_aic_aiv_ctx();
+      const uint32_t mix_non_tail_block_dim = mixaicaiv_ctx_def.non_tail_block_dim();
+      const uint32_t mix_tail_block_ratio = mixaicaiv_ctx_def.non_tail_block_ratio_n();
+      // 针对mix算子，低16位为主加速器blockdim，高16位为从加速器的ratio值，由工具解析
+      block_dim = ((mix_non_tail_block_dim & 0xFFFFU) | (mix_tail_block_ratio << 16U));
+    }
+    GELOGI("FftsPlus mixaicaiv profiling blockdim: %u, op_name: %s", block_dim, op_name.c_str());
   } else if ((task_type == MSPROF_GE_TASK_TYPE_AI_CORE) || (task_type == MSPROF_GE_TASK_TYPE_AIV)) {
     const auto &aicaiv_ctx_def = ctx_def.aic_aiv_ctx();
     block_dim = aicaiv_ctx_def.non_tail_block_dim();

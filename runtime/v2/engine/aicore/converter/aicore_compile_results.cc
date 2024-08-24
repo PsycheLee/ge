@@ -32,9 +32,6 @@ const std::string kMixAivAllKernel = "_mix_aiv_kernel_list_first_name";
 const std::string kMixEnhancedAllKernel = "_mix_enhanced_kernel_list_first_name";
 const std::string kEnhancedMixKernle = "_mix_with_enhanced_kernel";
 
-using BinDataSetter = std::function<ge::Status(const ge::OpKernelBinPtr &kernel_bin, kernel::BinData *const bin_data,
-                                           size_t bin_size)>;
-
 size_t CalcBinDataSize(uint64_t bin_length) {
   size_t total_size = 0;
   if (ge::AddOverflow(sizeof(kernel::BinData), bin_length, total_size)) {
@@ -43,27 +40,8 @@ size_t CalcBinDataSize(uint64_t bin_length) {
   }
   return total_size;
 }
-
-ge::Status CopyBinDataToPlaceholder(const ge::OpKernelBinPtr &kernel_bin, kernel::BinData *const bin_data,
-                                    size_t bin_size) {
-  GE_ASSERT_TRUE(bin_size > sizeof(*bin_data));
-  if (memcpy_s(&(bin_data->placeholder), bin_size - sizeof(*bin_data), kernel_bin->GetBinData(), bin_data->length) !=
-      EOK) {
-    return ge::FAILED;
-  }
-  bin_data->data = nullptr;
-  return ge::SUCCESS;
-}
-
-ge::Status ShareBinDataFromKernelBin(const ge::OpKernelBinPtr &kernel_bin, kernel::BinData *const bin_data,
-                                    size_t bin_size) {
-  (void)bin_size;
-  bin_data->data = kernel_bin->GetBinData();
-  return ge::SUCCESS;
-}
-
 ge::Status BuildBinData(const ge::NodePtr &node, const std::string &kernel_key, const std::string &tvm_magic_key,
-                        std::unique_ptr<uint8_t[]> &bin_data_holder, size_t &bin_size, BinDataSetter bin_data_setter) {
+                        std::unique_ptr<uint8_t[]> &bin_data_holder, size_t &bin_size) {
   auto op_desc = node->GetOpDesc();
   FE_ASSERT_NOTNULL(op_desc);
   const auto kernel_bin = op_desc->TryGetExtAttr(kernel_key, ge::OpKernelBinPtr());
@@ -107,7 +85,10 @@ ge::Status BuildBinData(const ge::NodePtr &node, const std::string &kernel_key, 
 
   bin_data->version = 0U;
   bin_data->length = kernel_bin->GetBinDataSize();
-  return bin_data_setter(kernel_bin, bin_data, bin_size);
+  GE_ASSERT_TRUE(bin_size > sizeof(*bin_data));
+  GE_ASSERT_EOK(memcpy_s(&(bin_data->placeholder), bin_size - sizeof(*bin_data), kernel_bin->GetBinData(), bin_data->length));
+  bin_data->data = nullptr;
+  return ge::SUCCESS;
 }
 
 struct AttrKeys {
@@ -121,11 +102,10 @@ struct AttrKeys {
 std::mutex g_process_bin_data_holders_lk;
 std::map<std::string, std::unique_ptr<uint8_t[]>> g_process_bin_data_holders;
 
-bg::ValueHolderPtr BuildBinDataZeroCopy(const ge::NodePtr &node, const domi::TaskDef &task_def, const AttrKeys &keys) {
+bg::ValueHolderPtr BuildBinData(const ge::NodePtr &node, const domi::TaskDef &task_def, const AttrKeys &keys) {
   std::unique_ptr<uint8_t[]> bin_data_holder;
   size_t bin_size = 0;
-  auto ret =
-      BuildBinData(node, keys.kernel_key, keys.tvm_magic_key, bin_data_holder, bin_size, ShareBinDataFromKernelBin);
+  auto ret = BuildBinData(node, keys.kernel_key, keys.tvm_magic_key, bin_data_holder, bin_size);
   if (ret != ge::SUCCESS) {
     return nullptr;
   }
@@ -142,8 +122,8 @@ bg::ValueHolderPtr BuildBinDataZeroCopy(const ge::NodePtr &node, const domi::Tas
     std::unique_lock<std::mutex> lk(g_process_bin_data_holders_lk);
     auto emplace_result = g_process_bin_data_holders.emplace(kernel_bin_id, std::move(bin_data_holder));
     void *bin_data_ptr = emplace_result.first->second.get();
-    GELOGI("%s kernel bin id %s size %zu, node %s", (emplace_result.second ? "Build" : "Reuse"), kernel_bin_id.c_str(),
-           bin_size, node->GetNamePtr());
+    GELOGI("%s kernel bin id %s size %zu, node %s", (emplace_result.second ? "Build" : "Reuse"),
+           kernel_bin_id.c_str(), bin_size, node->GetNamePtr());
 
     bin_data = bg::ValueHolder::CreateConst(&bin_data_ptr, sizeof(void *));
   } else {
@@ -198,12 +178,12 @@ bg::ValueHolderPtr SinkBinForAicore(const ge::NodePtr &node,
     GELOGE(ge::FAILED, "Failed to get task-def from node %s", node->GetName().c_str());
     return nullptr;
   }
-  return BuildBinDataZeroCopy(node, *task_def,
-                              AttrKeys{ge::OP_EXTATTR_NAME_TBE_KERNEL,
-                                       ge::TVM_ATTR_NAME_MAGIC,
-                                       ge::TVM_ATTR_NAME_METADATA,
-                                       node->GetName() + "_kernelname",
-                                       "_kernelname"});
+  return BuildBinData(node, *task_def,
+                      AttrKeys{ge::OP_EXTATTR_NAME_TBE_KERNEL,
+                               ge::TVM_ATTR_NAME_MAGIC,
+                               ge::TVM_ATTR_NAME_METADATA,
+                               node->GetName() + "_kernelname",
+                               "_kernelname"});
 }
 
 bg::ValueHolderPtr SinkFFTSStaManualNodeBin(const ge::NodePtr &node, const bg::ValueHolderPtr bin_data,
@@ -322,8 +302,7 @@ bg::ValueHolderPtr SinkBinForFFTS(const ge::NodePtr &node, std::vector<bg::Value
                                   const AttrKeys &keys) {
   std::unique_ptr<uint8_t[]> bin_data_holder;
   size_t bin_size = 0;
-  auto ret =
-      BuildBinData(node, keys.kernel_key, keys.tvm_magic_key, bin_data_holder, bin_size, CopyBinDataToPlaceholder);
+  auto ret = BuildBinData(node, keys.kernel_key, keys.tvm_magic_key, bin_data_holder, bin_size);
   if (ret != ge::SUCCESS) {
     return nullptr;
   }
@@ -373,12 +352,12 @@ bg::ValueHolderPtr SinkAtomicBin(const ge::NodePtr &node, const LoweringGlobalDa
   if (task_def == nullptr) {
     return nullptr;
   }
-  return BuildBinDataZeroCopy(node, *task_def,
-                              AttrKeys{ge::EXT_ATTR_ATOMIC_TBE_KERNEL,
-                                       ge::ATOMIC_ATTR_TVM_MAGIC,
-                                       ge::ATOMIC_ATTR_TVM_METADATA,
-                                       node->GetName() + "_atomic_kernelname",
-                                       "_atomic_kernelname"});
+  return BuildBinData(node, *task_def,
+                      AttrKeys{ge::EXT_ATTR_ATOMIC_TBE_KERNEL,
+                               ge::ATOMIC_ATTR_TVM_MAGIC,
+                               ge::ATOMIC_ATTR_TVM_METADATA,
+                               node->GetName() + "_atomic_kernelname",
+                               "_atomic_kernelname"});
 }
 
 bg::ValueHolderPtr CreateMixBinData(const ge::NodePtr &node, const std::string &prefix, const std::string &bin_id) {
@@ -389,8 +368,7 @@ bg::ValueHolderPtr CreateMixBinData(const ge::NodePtr &node, const std::string &
   }
   size_t bin_size = 0;
   std::unique_ptr<uint8_t[]> bin_data_holder;
-  auto ret =
-      BuildBinData(node, kernel_key, ge::TVM_ATTR_NAME_MAGIC, bin_data_holder, bin_size, CopyBinDataToPlaceholder);
+  auto ret = BuildBinData(node, kernel_key, ge::TVM_ATTR_NAME_MAGIC, bin_data_holder, bin_size);
   if (ret != ge::SUCCESS) {
     GELOGE(ge::FAILED, "Node[%s] make bin with prefix[%s] failed.", node->GetName().c_str(), prefix.c_str());
     return nullptr;

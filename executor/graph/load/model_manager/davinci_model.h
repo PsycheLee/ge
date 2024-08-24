@@ -1443,7 +1443,7 @@ class DavinciModel {
   MsprofGeTaskType GetTaskType(const domi::FftsPlusCtxDef &ctx_def) const;
   uint32_t GetBlockDim(const domi::FftsPlusCtxDef &ctx_def) const;
   uint32_t GetThreadId(const domi::FftsPlusCtxDef &ctx_def) const;
-  uint32_t GetBlockDim(const rtModelTaskType_t type, const domi::TaskDef &task_def) const;
+  uint32_t GetBlockDim(const rtModelTaskType_t type, const domi::TaskDef &task_def, const OpDescPtr &op_desc) const;
   ModelArgsManager args_manager_;
   size_t logical_fm_mem_allocations_size_{0U};
   std::vector<MemAllocation> logical_mem_allocations_;

@@ -65,12 +65,6 @@ bool IsAllKernel(const rtModelTaskType_t task_type) {
   return (task_type == RT_MODEL_TASK_ALL_KERNEL) || (task_type == RT_MODEL_TASK_VECTOR_ALL_KERNEL);
 }
 
-bool IsAICoreKernel(const ge::ccKernelType kernel_type) {
-  static std::set<ge::ccKernelType> aicore_kernel_type{ge::ccKernelType::TE, ge::ccKernelType::MIX_AICORE,
-                                                       ge::ccKernelType::MIX_VECTOR_CORE};
-  return aicore_kernel_type.count(kernel_type) > 0UL;
-}
-
 void AppendShapeDesc(const ge::GeTensorDesc &tensor_desc, std::vector<int64_t> &shape_infos) {
   const auto &shape = tensor_desc.GetShape();
   if (shape.IsScalar()) {
@@ -193,7 +187,7 @@ Status KernelTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const d
   GE_ASSERT_SUCCESS(args_io_addrs_updater_.Init(davinci_model_->GetLogicalMemAllocation(), io_addrs_,
       io_addr_mem_types_, {op_desc_->GetName(), op_desc_->GetType()}));
 
-  if ((IsAICoreKernel(kernel_type_) && l2_buffer_on_) ||
+  if ((ModelUtils::IsAICoreKernel(kernel_type_) && l2_buffer_on_) ||
       (kernel_type_ == ccKernelType::AI_CPU) ||
       (kernel_type_ == ccKernelType::CUST_AI_CPU) ||
       (kernel_type_ == ccKernelType::AI_CPU_KFC)) {
@@ -223,7 +217,7 @@ Status KernelTaskInfo::InitKernel(const domi::TaskDef &task_def, const PisToArgs
   is_addrs_folded_ = IsWspAddrFolded(op_desc_);
   GE_CHK_STATUS_RET_NOLOG(InitKernelByContext(task_def, context, args));
   Status ret = FAILED;
-  if (IsAICoreKernel(kernel_type_)) {
+  if (ModelUtils::IsAICoreKernel(kernel_type_)) {
     ret = InitTVMTask(kernel_def);
   } else if (kernel_type_ == ccKernelType::CUSTOMIZED) {
     ret = InitAICPUCustomTask(op_desc_, kernel_def);
@@ -262,7 +256,7 @@ Status KernelTaskInfo::InitKernelWithHandle(const domi::TaskDef &task_def, const
   cfg_.blockDimOffset = kernel_def.block_dim_offset();
   GE_CHK_STATUS_RET_NOLOG(InitKernelByContext(task_def, context, args));
 
-  if (!IsAICoreKernel(kernel_type_)) {
+  if (!ModelUtils::IsAICoreKernel(kernel_type_)) {
     GELOGE(FAILED, "Op[%s] kernel type[%d] invalid.", op_desc_->GetName().c_str(), static_cast<int32_t>(kernel_type_));
     return FAILED;
   }
@@ -807,7 +801,7 @@ Status KernelTaskInfo::SetIoAddrs() {
     GetAtomicOutAddrs(output_data_addrs_, output_mem_types_, tensor_device_addrs, mem_types);
   }
 
-  if (IsAICoreKernel(kernel_type_)) {
+  if (ModelUtils::IsAICoreKernel(kernel_type_)) {
     if (!is_separately_clean_task_) {
       (void)tensor_device_addrs.insert(tensor_device_addrs.cend(), workspace_addrs_.cbegin(), workspace_addrs_.cend());
       (void)mem_types.insert(mem_types.cend(), workspace_mem_types_.cbegin(), workspace_mem_types_.cend());
@@ -1196,7 +1190,7 @@ Status KernelTaskInfo::AssembleIoByArgsFormat() {
 }
 
 Status KernelTaskInfo::SaveL0DumpListWithArgsFormat() {
-  if (!IsAICoreKernel(kernel_type_)) {
+  if (!ModelUtils::IsAICoreKernel(kernel_type_)) {
     return SUCCESS;
   }
   const auto &arg_descs = args_format_holder_.arg_descs;
@@ -1365,7 +1359,7 @@ Status KernelTaskInfo::UpdateContinuousArgs(const std::vector<uint64_t> &active_
 Status KernelTaskInfo::GetTaskArgsRefreshInfos(std::vector<TaskArgsRefreshInfo> &infos) {
   GELOGI("KernelTaskInfo::GetTaskArgsRefreshInfos in.");
   GE_CHECK_NOTNULL(davinci_model_);
-  if (IsAICoreKernel(kernel_type_)) {
+  if (ModelUtils::IsAICoreKernel(kernel_type_)) {
     return l2_buffer_on_ ? GetNoncontinuousArgsRefreshInfo(infos)
                          : GetcontinuousArgsRefreshInfo(infos);
   }
@@ -1383,7 +1377,7 @@ Status KernelTaskInfo::GetTaskArgsRefreshInfos(std::vector<TaskArgsRefreshInfo> 
 
 Status KernelTaskInfo::UpdateDumpInfos(void *const host_args, const size_t host_args_max_len) {
   GE_CHECK_NOTNULL(davinci_model_);
-  if ((IsAICoreKernel(kernel_type_) && !l2_buffer_on_) || kernel_type_ == ccKernelType::CUSTOMIZED) {
+  if ((ModelUtils::IsAICoreKernel(kernel_type_) && !l2_buffer_on_) || kernel_type_ == ccKernelType::CUSTOMIZED) {
     std::vector<uint64_t> io_addrs_updated;
     io_addrs_updated.reserve(io_addrs_.size());
     uint64_t *host_args_tmp = PtrToPtr<void, uint64_t>(host_args);
@@ -1401,7 +1395,7 @@ Status KernelTaskInfo::UpdateHostArgs(const std::vector<uint64_t> &active_mem_ba
                                       const size_t host_args_max_len) {
   GELOGI("KernelTaskInfo::UpdateArgs in.");
   GE_CHECK_NOTNULL(davinci_model_);
-  if (IsAICoreKernel(kernel_type_)) {
+  if (ModelUtils::IsAICoreKernel(kernel_type_)) {
     return l2_buffer_on_ ? UpdateNoncontinuousArgs(io_addr_offset_, active_mem_base_addr, host_args, host_args_max_len)
                          : UpdateContinuousArgs(active_mem_base_addr, host_args, host_args_max_len);
   }
@@ -1583,7 +1577,7 @@ Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
     task_run_param.parsed_workspace_addrs.push_back({workspace_addrs_[i], workspace_mem_types_[i], true, {0}});
   }
 
-  if (IsAICoreKernel(kernel_type_)) {
+  if (ModelUtils::IsAICoreKernel(kernel_type_)) {
     l2_buffer_on_ = sm_desc_empty ? l2_buffer_on_ : true;
   } else if ((kernel_type_ == ccKernelType::AI_CPU) || (kernel_type_ == ccKernelType::CUST_AI_CPU)) {
     std::unique_ptr<hybrid::AicpuExtInfoHandler> ex_handle = nullptr;

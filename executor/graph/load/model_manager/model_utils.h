@@ -249,6 +249,7 @@ class ModelUtils {
   static bool CheckOpParallelGroupIdValid(const uint32_t parallel_group_id, const OpDescPtr &op_desc);
   static Status GetSpaceRegistries(const ge::GeRootModelPtr &root_model,
                                    std::shared_ptr<gert::OpImplSpaceRegistryArray> &space_registries);
+  static bool IsAICoreKernel(const ge::ccKernelType kernel_type);
 
  private:
   static bool ValidateMemRange(const ConstOpDescPtr &op_desc, const uint64_t total_size, const int64_t offset,

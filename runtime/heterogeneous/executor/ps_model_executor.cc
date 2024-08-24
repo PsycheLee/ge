@@ -88,7 +88,7 @@ Status PsModelExecutor::LoadModel(const GeRootModelPtr &root_model,
     Run();
   });
   // load with aicpu-sd
-  GELOGD("Begin to load embedding model with aicpu_sd, root_model_name = %s.", root_graph->GetName().c_str());
+  GELOGI("Begin to load embedding model with aicpu_sd, root_model_name = %s.", root_graph->GetName().c_str());
   GE_CHK_STATUS_RET_NOLOG(LoadWithAicpuSd(root_model, model_queue_param));
   return SUCCESS;
 }
@@ -96,8 +96,8 @@ Status PsModelExecutor::LoadModel(const GeRootModelPtr &root_model,
 Status PsModelExecutor::LoadWithAicpuSd(const GeRootModelPtr &root_model, const ModelQueueParam &model_queue_param) {
   (void)model_queue_param;
   ps_model_builder_ = MakeShared<PsModelBuilder>(model_, embedding_graph_flag_, ps_id_);
-  ps_model_builder_->graph_input_nums_ = num_inputs_;
   GE_CHECK_NOTNULL(ps_model_builder_);
+  ps_model_builder_->graph_input_nums_ = num_inputs_;
   ps_model_builder_->SetModelId(aicpu_model_id_);
   // prepare inputs
   prepare_input_mbufs_.resize(num_inputs_);
