@@ -164,7 +164,7 @@ static uint32_t IntToStr(size_t num, char *str, uint32_t length) {
     num /= TEN;
   } while (num > 0);
   uint32_t len = 0;
-  if (length >= i + 1) {
+  if (length >= (i + 1)) {
     while (i > 0) {
       str[len++] = tmp[--i];
     }
@@ -220,20 +220,21 @@ static Status InitLoadDumpInfo(ModelDbgHandle *dbgHandle) {
   char dumpPath[PATH_MAX] = "";
   char *dumPathTemp = ConcatDumpPath(dumpPath);
 
-  size_t total_len = dbgHandle->dumpFileLen + sizeof(struct TlvHead) + sizeof(struct DbgModelDescTlv1)
-                     + sizeof(struct TlvHead) + strlen(dumPathTemp);
-  dbgHandle->aicpuDumpInfoLen = total_len;
-  rtError_t rtRet = rtMalloc((void **)&dbgHandle->aicpuDumpInfo, total_len, RT_MEMORY_DEFAULT, 0);
-  if (rtRet != RT_ERROR_NONE) {
+  size_t total_len = dbgHandle->dumpFileLen + sizeof(struct TlvHead) + sizeof(struct DbgModelDescTlv1) +
+                     sizeof(struct TlvHead) + strlen(dumPathTemp);
+  dbgHandle->aicpuDumpInfo = (uint8_t *)mmMalloc(total_len);
+  if (dbgHandle->aicpuDumpInfo == NULL) {
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
   }
-  Status ret = (Status)rtMemcpy(dbgHandle->aicpuDumpInfo, dbgHandle->dumpFileLen,
-                        dbgHandle->dumpFileContent, dbgHandle->dumpFileLen, RT_MEMCPY_HOST_TO_DEVICE);
-  if (ret != 0) {
-      (void)rtFree(dbgHandle->aicpuDumpInfo);
+  errno_t ret = memcpy_s(dbgHandle->aicpuDumpInfo, dbgHandle->dumpFileLen,
+                         dbgHandle->dumpFileContent, dbgHandle->dumpFileLen);
+  if (ret != EOK) {
+      (void)mmFree(dbgHandle->aicpuDumpInfo);
       dbgHandle->aicpuDumpInfo = NULL;
       return ret;
   }
+  dbgHandle->aicpuDumpInfoLen = total_len;
+
   // model desc process
   uint8_t *tlv1 = (uint8_t *)(dbgHandle->aicpuDumpInfo + dbgHandle->dumpFileLen);
   struct TlvHead *tlv = (struct TlvHead *)tlv1;
@@ -255,10 +256,9 @@ static Status InitLoadDumpInfo(ModelDbgHandle *dbgHandle) {
   tlvDumpPath->type = DBG_L1_TLV_TYPE_DUMP_PATH;
   tlvDumpPath->len = (uint32_t)strlen(dumPathTemp);
   uint8_t *memCpyTlv2Addr = (uint8_t *)(tlv2 + sizeof(struct TlvHead));
-  ret = (Status)rtMemcpy(memCpyTlv2Addr, tlvDumpPath->len, dumPathTemp, tlvDumpPath->len,
-                 RT_MEMCPY_HOST_TO_DEVICE);
-  if (ret != 0) {
-      (void)rtFree(dbgHandle->aicpuDumpInfo);
+  ret = memcpy_s(memCpyTlv2Addr, tlvDumpPath->len, dumPathTemp, tlvDumpPath->len);
+  if (ret != EOK) {
+      (void)mmFree(dbgHandle->aicpuDumpInfo);
       dbgHandle->aicpuDumpInfo = NULL;
       return ret;
   }
@@ -276,7 +276,7 @@ Status SendLoadInfoToAicpu(ModelDbgHandle *dbgHandle) {
     (Status)rtMsgSend((uint32_t)mmGetTaskId(), 0, 0, dbgHandle->aicpuDumpInfo, (uint32_t)dbgHandle->dumpFileLen);
   if (rtRet != SUCCESS) {
     if (dbgHandle->aicpuDumpInfo != NULL) {
-      (void)rtFree(dbgHandle->aicpuDumpInfo);
+      (void)mmFree(dbgHandle->aicpuDumpInfo);
       dbgHandle->aicpuDumpInfo = NULL;
     }
     return rtRet;

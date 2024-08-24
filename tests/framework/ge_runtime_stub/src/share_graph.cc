@@ -336,6 +336,8 @@ ComputeGraphPtr ShareGraph::AicoreGraph() {
   SetNoStorage(add1->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1 - 1, -1});
   add1->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
   add1->GetOpDesc()->SetOpEngineName(kEngineNameAiCore);
+  add1->GetOpDesc()->AppendIrInput("x1", kIrInputRequired);
+  add1->GetOpDesc()->AppendIrInput("x2", kIrInputRequired);
   ge::AttrUtils::SetBool(add1->GetOpDesc(), ATTR_NAME_IS_FIXED_ADDR_PRIOR, true);
 
   auto net_output = graph->FindNode("NetOutput");

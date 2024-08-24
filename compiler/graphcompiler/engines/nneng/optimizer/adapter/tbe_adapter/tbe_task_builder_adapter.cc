@@ -402,12 +402,12 @@ Status TbeTaskBuilderAdapter::TbeForward(const uint32_t core_dim, const void *ar
     stub_func = GetUniqueGraphIdForNode();
   }
   FE_LOGD("Generate stub func string[%s] of node[%s, %s]",
-          stub_func.c_str(), op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
+          stub_func.c_str(), op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
 
   // l2 buffer or l2 fusion
   bool is_l2_buffer = fe::GetFunctionState(fe::FuncParamType::FUSION_L2);
   bool lx_fusion_pass = false;
-  (void)ge::AttrUtils::GetBool(node_.GetOpDesc(), ATTR_NAME_LX_FUSION_PASS, lx_fusion_pass);
+  (void)ge::AttrUtils::GetBool(op_desc_, ATTR_NAME_LX_FUSION_PASS, lx_fusion_pass);
   bool is_l2_fusion =
       (Configuration::Instance(AI_CORE_NAME).EnableL2Fusion() && lx_fusion_pass) ||
       (FEContextUtils::GetBuildMode() == ge::BUILD_MODE_TUNING);
@@ -429,32 +429,20 @@ Status TbeTaskBuilderAdapter::TbeForward(const uint32_t core_dim, const void *ar
     }
     uint32_t l2_args_size =
         static_cast<uint32_t>(input_num + output_num + workspace_num) * (sizeof(int64_t) + sizeof(uint64_t));
-    void *tmp_buf = nullptr;
-    if (rtMallocHost(&tmp_buf, args_size + l2_args_size, static_cast<uint16_t>(FE)) != ACL_RT_SUCCESS) {
-      REPORT_FE_ERROR("[GenTask][TbeFwd][L2Check][Node %s type %s] Failed to do rt malloc",
-                      op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
+    std::vector<uint8_t> tmp_buf(args_size + l2_args_size, 0);
+    if (memcpy_s(tmp_buf.data(), args_size, args, args_size) != EOK) {
+      FE_LOGE("[GenTask][TbeForward] Copy args data failed.");
       return TASK_BUILDER_STATUS_INTERNAL_ERROR;
     }
 
-    FE_CHECK_NOTNULL(tmp_buf);
-    if (rtMemcpy(tmp_buf, args_size, args, args_size, RT_MEMCPY_HOST_TO_HOST) != SUCCESS) {
-      (void)rtFreeHost(tmp_buf);
-      return TASK_BUILDER_STATUS_INTERNAL_ERROR;
-    }
-
-    uint64_t cur_ptr = ge::PtrToValue(tmp_buf) + args_size;
+    uint64_t cur_ptr = ge::PtrToValue(tmp_buf.data()) + args_size;
     if (is_l2_buffer) {
       ret = DealKernelLaunchForL2Buffer(input_num, output_num, cur_ptr, x, y, g_tel2ctrl, args_size,
-                                        l2_args_size, stub_func, core_dim, tmp_buf, workspace_num, task_def);
+                                        l2_args_size, stub_func, core_dim, tmp_buf.data(), workspace_num, task_def);
     } else {
       ret = DealKernelLaunchForL2Fusion(input_num, output_num, cur_ptr, x, y, g_tel2ctrl, args_size,
-                                        l2_args_size, stub_func, core_dim, tmp_buf, workspace_num, task_def);
+                                        l2_args_size, stub_func, core_dim, tmp_buf.data(), workspace_num, task_def);
     }
-
-    if (rtFreeHost(tmp_buf) != ACL_RT_SUCCESS) {
-      return TASK_BUILDER_STATUS_INTERNAL_ERROR;
-    }
-    tmp_buf = nullptr;
     return ret;
   }
 
@@ -624,65 +612,6 @@ Status TbeTaskBuilderAdapter::HandleAnchorWeight(const size_t &anchor_index) {
   return SUCCESS;
 }
 
-Status TbeTaskBuilderAdapter::CheckAnchorInputValueSkip(size_t input_index) const {
-  size_t input_size = op_desc_->GetAllInputsSize();
-  if (input_index >= input_size) {
-    FE_LOGI("Illegal input index. (input_index=%zu, input_size=%zu)", input_index, input_size);
-    return FAILED;
-  }
-  ge::GeTensorDescPtr tensor_desc_ptr = op_desc_->MutableInputDesc(input_index);
-  if (tensor_desc_ptr == nullptr) {
-    return FAILED;
-  }
-
-  bool value_skip = false;
-  (void)ge::AttrUtils::GetBool(tensor_desc_ptr, "valueSkip", value_skip);
-  if (value_skip) {
-    FE_LOGI("Input(%zu) valueSkip is true.", input_index);
-    return SUCCESS;
-  }
-  return FAILED;
-}
-
-bool TbeTaskBuilderAdapter::CheckIsNullOptionalInput(const ge::InDataAnchorPtr &in_anchor,
-                                                     const uint32_t &para_type) const {
-  auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
-  if (peer_out_anchor == nullptr && para_type == 1U) {
-    return true;
-  }
-  return false;
-}
-
-void TbeTaskBuilderAdapter::FeedInputArgsInfoByAnchor(const ge::InDataAnchorPtr &anchor,
-    InputIndexOffsetInfo &index_offset_info, size_t &dyn_input_cnt) {
-  const uint32_t &param_type = index_offset_info.input_type_list[index_offset_info.anchor_index];
-  if (CheckIsNullOptionalInput(anchor, param_type)) {
-    FE_LOGD("Node[type=%s,name=%s]: the anchor %d is optional input anchor.", op_desc_->GetType().c_str(),
-            op_desc_->GetName().c_str(), anchor->GetIdx());
-    FeedArgsInfo(domi::ArgsInfo_ArgsType_INPUT, domi::ArgsInfo_ArgsFormat_DIRECT_ADDR, 0xFFFFFFFFU);
-    dyn_input_cnt = 0;
-    return;
-  }
-
-  if (param_type == 2U) {
-    ++dyn_input_cnt;
-    if (dyn_input_cnt == 1) {
-      input_addrs_.push_back(nullptr);
-      FeedArgsInfo(domi::ArgsInfo_ArgsType_INPUT, domi::ArgsInfo_ArgsFormat_SECONDARY_ADDR,
-                   index_offset_info.input_index);
-    } else {
-      domi::ArgsInfo arg_info = kernel_args_info_.back();
-      arg_info.set_size(dyn_input_cnt);
-      auto iter = kernel_args_info_.end() - 1;
-      *iter = arg_info;
-    }
-  } else if (param_type == 0U) {
-    dyn_input_cnt = 0;
-    FeedArgsInfo(domi::ArgsInfo_ArgsType_INPUT, domi::ArgsInfo_ArgsFormat_DIRECT_ADDR, index_offset_info.input_index);
-  }
-  return;
-}
-
 Status TbeTaskBuilderAdapter::FeedInputAddrByAnchor(const ge::InDataAnchorPtr &anchor,
     InputIndexOffsetInfo &index_offset_info, bool is_gen_place_holder) {
   auto op_type = op_desc_->GetType();
@@ -694,13 +623,6 @@ Status TbeTaskBuilderAdapter::FeedInputAddrByAnchor(const ge::InDataAnchorPtr &a
       input_addrs_.push_back(reinterpret_cast<void*>(kTaskPlaceHolderAddr));
     }
     index_offset_info.anchor_index++;
-    return SUCCESS;
-  }
-
-  if (CheckAnchorInputValueSkip(index_offset_info.input_index) == SUCCESS) {
-    index_offset_info.input_index++;
-    index_offset_info.anchor_index++;
-    input_addrs_.push_back(nullptr);
     return SUCCESS;
   }
 
@@ -762,30 +684,6 @@ Status TbeTaskBuilderAdapter::GetInputIndexOffsetInfos(InputIndexOffsetInfo &ind
     return PARAM_INVALID;
   }
   index_offset_info.input_type_list = input_type_list;
-  return SUCCESS;
-}
-
-Status TbeTaskBuilderAdapter::InitInputOnFoldedMode() {
-  auto op_type = op_desc_->GetType();
-  auto op_name = op_desc_->GetName();
-
-  InputIndexOffsetInfo index_offset_info;
-  if (GetInputIndexOffsetInfos(index_offset_info) != SUCCESS) {
-    return FAILED;
-  }
-  size_t dyn_input_cnt = 0;
-  for (auto const &anchor : node_.GetAllInDataAnchors()) {
-    FeedInputArgsInfoByAnchor(anchor, index_offset_info, dyn_input_cnt);
-    if (dyn_input_cnt > 0) {
-      FE_LOGD("Node[type=%s,name=%s]: dynamic input[%zu], no need to feed addr.",
-              op_type.c_str(), op_name.c_str(), index_offset_info.input_index);
-      continue;
-    }
-    if (FeedInputAddrByAnchor(anchor, index_offset_info) != SUCCESS) {
-      return FAILED;
-    }
-  }
-  FE_LOGD("Node[type=%s,name=%s]: Init input finished.", op_type.c_str(), op_name.c_str());
   return SUCCESS;
 }
 
@@ -901,8 +799,8 @@ bool TbeTaskBuilderAdapter::GetUnknownShapeFlag() {
   bool is_support_unknown_shape = false;
   (void)ge::AttrUtils::GetBool(op_desc_, ATTR_NAME_SUPPORT_DYNAMIC_SHAPE, is_support_unknown_shape);
   bool is_unknown_shape = UnknownShapeUtils::IsUnknownShapeOp(*node_.GetOpDesc());
-  FE_LOGD("Node[type=%s,name=%s]: is_unknown_shape flag is %ld.", op_desc_->GetType().c_str(),
-          op_desc_->GetName().c_str(), is_unknown_shape);
+  FE_LOGD("Node[type=%s,name=%s]: is_unknown_shape flag is %ld.", op_desc_->GetTypePtr(),
+          op_desc_->GetNamePtr(), is_unknown_shape);
   bool unknown_shape_flag = (is_support_unknown_shape && is_unknown_shape);
   return unknown_shape_flag;
 }

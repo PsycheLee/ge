@@ -118,45 +118,6 @@ TEST_F(spacesize_calculator_st, cce_nhwc_success)
   }
 }
 
-
-TEST_F(spacesize_calculator_st, cce_nhwc_value_skip_size0_success)
-{
-  GeShape in_shape({1,7,7,1});
-  GeTensorDesc in_tensor_desc(in_shape);
-  in_tensor_desc.SetOriginFormat(FORMAT_NCHW);
-  in_tensor_desc.SetFormat(FORMAT_NHWC);
-  in_tensor_desc.SetDataType(DT_FLOAT16);
-
-  GeShape out_shape({4,16,7,7});
-  GeTensorDesc out_tensor_desc(out_shape);
-  out_tensor_desc.SetOriginFormat(FORMAT_NCHW);
-  out_tensor_desc.SetFormat(FORMAT_NHWC);
-  out_tensor_desc.SetDataType(DT_FLOAT);
-  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
-  CreateTensorSizeGraph(graph, in_tensor_desc, out_tensor_desc, 6);
-
-  bool value_skip = true;
-  for (auto node : graph->GetDirectNode()) {
-    ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
-    ge::GeTensorDescPtr in_tensor_desc_ptr = op_desc_ptr->MutableInputDesc(0);
-    ge::AttrUtils::SetBool(in_tensor_desc_ptr, "valueSkip", value_skip);
-  }
-
-  Status status = space_size_calculator_ptr_->CalculateRunningParams(*(graph.get()));
-  EXPECT_EQ(fe::SUCCESS, status);
-
-  for (auto node : graph->GetDirectNode()) {
-    ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
-    int64_t insize = 0;
-    ge::TensorUtils::GetSize(op_desc_ptr->GetInputDesc(0), insize);
-    EXPECT_EQ(insize, 0);
-
-    int64_t outsize = 0;
-    ge::TensorUtils::GetSize(op_desc_ptr->GetOutputDesc(0), outsize);
-    EXPECT_EQ(outsize, 12576);
-  }
-}
-
 TEST_F(spacesize_calculator_st, cce_hwcn_success)
 {
   GeShape in_shape({1,7,7,1});

@@ -809,7 +809,7 @@ TEST_F(MixL2KernelTestUT, test_MixL2UpdateGeExceptionDumpInfo) {
 }
 
 TEST_F(MixL2KernelTestUT, test_CopyAtomicTilingdata) {
-  auto context = BuildKernelRunContext(2, 0);
+  auto context = BuildKernelRunContext(3, 0);
   RtFFTSKernelLaunchArgs::ComputeNodeDesc node_desc;
   node_desc.max_tiling_data = 63;
   node_desc.max_tail_tiling_data = 0;
@@ -836,15 +836,26 @@ TEST_F(MixL2KernelTestUT, test_CopyAtomicTilingdata) {
   tilingData.Init(node_desc.max_atom_tiling_data, rt_args->GetArgsPointer<void>(RtFFTSKernelLaunchArgs::FFTSArgsType::kAtomTilingData));
   context.value_holder[0].Set(&node_para, nullptr);
 
-  std::string tilingdata_str = "6";
+  std::vector<uint8_t> tiling_data = {1,2,3,0,5,0};
+  optiling::utils::OpRunInfo run_info;
+  run_info.AddTilingData(reinterpret_cast<ge::char_t *>(tiling_data.data()), tiling_data.size());
+  std::string tilingdata_str = run_info.GetAllTilingData().str();
+  size = tilingdata_str.size();
   context.value_holder[1].Set(const_cast<char *>(tilingdata_str.c_str()), nullptr);
+  context.value_holder[2].Set(reinterpret_cast<void *>(size), nullptr);
   ASSERT_EQ(registry.FindKernelFuncs("CopyAtomicTilingdata")->run_func(context), ge::GRAPH_SUCCESS);
+  rt_args = reinterpret_cast<RtFFTSKernelLaunchArgs *>(node_para.host_addr);
+  ASSERT_EQ(rt_args->GetAtomTilingData().GetDataSize(), size);
+  auto data_p = static_cast<uint8_t*>(rt_args->GetAtomTilingData().GetData());
+  for (size_t i = 0; i < tiling_data.size(); ++i) {
+    EXPECT_EQ(data_p[i], tiling_data[i]);
+  }
   delete[] mem_1;
   delete[] mem_2;
 }
 
 TEST_F(MixL2KernelTestUT, test_CopyTilingdata) {
-  auto context = BuildKernelRunContext(2, 0);
+  auto context = BuildKernelRunContext(3, 0);
   RtFFTSKernelLaunchArgs::ComputeNodeDesc node_desc;
   node_desc.max_tiling_data = 63;
   node_desc.max_tail_tiling_data = 0;
@@ -870,9 +881,20 @@ TEST_F(MixL2KernelTestUT, test_CopyTilingdata) {
   tilingData.Init(node_desc.max_tiling_data, rt_args->GetArgsPointer<void>(RtFFTSKernelLaunchArgs::FFTSArgsType::kTilingData));
   context.value_holder[0].Set(&node_para, nullptr);
 
-  std::string tilingdata_str = "6";
+  std::vector<uint8_t> tiling_data = {1,2,3,0,5,0};
+  optiling::utils::OpRunInfo run_info;
+  run_info.AddTilingData(reinterpret_cast<ge::char_t *>(tiling_data.data()), tiling_data.size());
+  std::string tilingdata_str = run_info.GetAllTilingData().str();
+  size = tilingdata_str.size();
   context.value_holder[1].Set(const_cast<char *>(tilingdata_str.c_str()), nullptr);
+  context.value_holder[2].Set(reinterpret_cast<void *>(size), nullptr);
   ASSERT_EQ(registry.FindKernelFuncs("CopyTilingdata")->run_func(context), ge::GRAPH_SUCCESS);
+  rt_args = reinterpret_cast<RtFFTSKernelLaunchArgs *>(node_para.host_addr);
+  ASSERT_EQ(rt_args->GetTilingData().GetDataSize(), size);
+  auto data_p = static_cast<uint8_t*>(rt_args->GetTilingData().GetData());
+  for (size_t i = 0; i < tiling_data.size(); ++i) {
+    EXPECT_EQ(data_p[i], tiling_data[i]);
+  }
   delete[] mem_1;
   delete[] mem_2;
 }

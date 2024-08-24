@@ -174,6 +174,10 @@ class OpStoreAdapter {
   }
 
   virtual void GetAllCompileStatisticsMsg(std::vector<std::string> &statistics_msg) const {}
+
+  virtual bool JudgeBuiltInOppKernelInstalled() const {
+    return true;
+  }
 };
 using OpStoreAdapterPtr = std::shared_ptr<OpStoreAdapter>;
 }  // namespace fe

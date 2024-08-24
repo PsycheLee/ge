@@ -31,60 +31,38 @@ Status TbeKernelLaunch::DealKernelLaunch(const ge::Node &node, const void *args,
   string op_name = node.GetName();
   string op_type = node.GetType();
   auto op_desc = node.GetOpDesc();
-  // 1. malloc  args_size + append_args_size
-  void *all_args_buff = nullptr;
+  // malloc  args_size + append_args_size
   size_t append_args_size = GetAppendArgsSizeOf() * GetAppendArgsNum();
   uint32_t total_args_size = args_size + append_args_size;
-  if (rtMallocHost(&all_args_buff, total_args_size, static_cast<uint16_t>(FE)) != ACL_RT_SUCCESS) {
+
+  std::vector<uint8_t> args_buff(total_args_size, 0);
+  if (memcpy_s(args_buff.data(), total_args_size, args, args_size) != EOK) {
+    FE_LOGE("[GenTask][KernelLaunch] Copy args data failed.");
     return TASK_BUILDER_STATUS_INTERNAL_ERROR;
   }
-  FE_CHECK_NOTNULL(all_args_buff);
-
-  // 2. memcpy for args
-  if (rtMemcpy(all_args_buff, args_size, args, args_size, RT_MEMCPY_HOST_TO_HOST) != SUCCESS) {
-    if (rtFreeHost(all_args_buff) != ACL_RT_SUCCESS) {
-      return TASK_BUILDER_STATUS_INTERNAL_ERROR;
-    }
-    all_args_buff = nullptr;
+  // memcpy form append_args
+  if (AddAppendArgs(node, args_buff.data(), args_size) != SUCCESS) {
     return TASK_BUILDER_STATUS_INTERNAL_ERROR;
   }
-
-  // 4. memcpy form append_args
-  if (AddAppendArgs(node, all_args_buff, args_size) != SUCCESS) {
-    if (rtFreeHost(all_args_buff) != ACL_RT_SUCCESS) {
-      return TASK_BUILDER_STATUS_INTERNAL_ERROR;
-    }
-    return TASK_BUILDER_STATUS_INTERNAL_ERROR;
-  }
-
   // 5. call KernelLaunch
   FE_LOGD("Op[name=%s,type=%s]: args_size:%u bytes, append_args_size:%zu bytes, total_args_size:%u bytes.",
           op_name.c_str(), op_type.c_str(), args_size, append_args_size, total_args_size);
   if (append_args_size > 0) {
-    PrintAllArgs(op_name, op_type, all_args_buff, args_size);
+    PrintAllArgs(op_name, op_type, args_buff.data(), args_size);
   }
 
   bool ret = false;
   std::string first_kernel_name;
   if (ge::AttrUtils::GetStr(op_desc, ATTR_NAME_KERNEL_LIST_FIRST_NAME, first_kernel_name)) {
     FE_LOGD("Node name is[%s], first kernel name is[%s].", op_name.c_str(), first_kernel_name.c_str());
-    ret = KernelLaunchWithHandle(core_dim, all_args_buff, total_args_size, nullptr, task_def);
+    ret = KernelLaunchWithHandle(core_dim, args_buff.data(), total_args_size, nullptr, task_def);
   } else {
-    ret = KernelLaunch(stub_func, core_dim, all_args_buff, total_args_size, nullptr, task_def);
+    ret = KernelLaunch(stub_func, core_dim, args_buff.data(), total_args_size, nullptr, task_def);
   }
 
   if (!ret) {
-    if (rtFreeHost(all_args_buff) != ACL_RT_SUCCESS) {
-      return TASK_BUILDER_STATUS_INTERNAL_ERROR;
-    }
     return TASK_BUILDER_STATUS_RUNTIME_ERROR;
   }
-
-  // 6.free all_args_buff
-  if (rtFreeHost(all_args_buff) != ACL_RT_SUCCESS) {
-    return TASK_BUILDER_STATUS_INTERNAL_ERROR;
-  }
-  all_args_buff = nullptr;
   return SUCCESS;
 }
 

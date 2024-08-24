@@ -29,7 +29,7 @@ static void *ModelGetIoAddr(uint32_t in_nums, uint32_t out_nums,
   uint32_t fifo_num = mdlDesc->fifoInfo.fifoNum;
   if (output_data->io_addr == NULL) {
     rtRet = rtMalloc((void **)&output_data->io_addr,
-                     sizeof(uint64_t) * (ioa_size + fifo_num), RT_MEMORY_DEFAULT, 0);
+                     sizeof(uint64_t) * (ioa_size + fifo_num), mdlDesc->memType, 0);
     if (rtRet != RT_ERROR_NONE) {
       output_data->io_addr = NULL;
       output_data->ioa_size = 0;

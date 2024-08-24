@@ -978,7 +978,7 @@ Status HeavyFormatPropagation::RunPropagation(const NodeInfoPtr &node_info, std:
              FE_LOGW("Can not find op kernel for current node %s.", curr_node_name.c_str()), return SUCCESS);
 
     /* Stop propagating at the next heavy op. */
-    if (node_info->current_node_op_kernel_ptr->IsHeavyOp() || IsAllowNzMatmul(node_info->current_node) ||
+    if (IsOpKernelHeavyOp(node_info->current_node, node_info->current_node_op_kernel_ptr) ||
         IsHeavyFormatMatmul(node_info->current_node)) {
       FE_LOGD("Stop propagating from heavy op[%s].", curr_node_name.c_str());
       return FAILED;

@@ -11,6 +11,7 @@
 #include "maintain_manager.h"
 #include "model_manager.h"
 #include "runtime/rt_model.h"
+#include "runtime/mem.h"
 #include "maintain_manager.h"
 
 typedef struct {
@@ -31,7 +32,6 @@ static void CreateRtMdlDesc(GeModelDesc *mdlDesc, rtMdlLoad_t *mdlLoad) {
 }
 
 Status LoadExeModel(ModelLoadParam *paramPtr) {
-  uint32_t phyMdlId = 0U;
   Status ret = MdlPartitionParse(paramPtr->modelData, paramPtr->mdlDesc);
   if (ret != SUCCESS) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "parse mdl partition failed.");
@@ -50,6 +50,7 @@ Status LoadExeModel(ModelLoadParam *paramPtr) {
   if (ret != SUCCESS) {
     return ret;
   }
+  uint32_t phyMdlId = 0U;
   Status rtRet = (Status)rtNanoModelLoad(&mdlLoad, &phyMdlId);
   if (rtRet != SUCCESS) {
     return rtRet;
@@ -88,6 +89,7 @@ ModelDescRefObj *CreateModelDescRefObj(void) {
   mdlDescRefObj->modelDesc.modelDbgHandle = NULL;
   InitModelInOutInfo(&mdlDescRefObj->modelDesc.ioInfo);
   InitModelFifoInfo(&mdlDescRefObj->modelDesc.fifoInfo);
+  mdlDescRefObj->modelDesc.memType = RT_MEMORY_DEFAULT;
   GELOGD("create model desc ref obj success.");
   return mdlDescRefObj;
 }

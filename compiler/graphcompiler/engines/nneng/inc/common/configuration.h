@@ -52,6 +52,7 @@ enum class ENV_STR_PARAM {
   MinCompileResourceUsageCtrl,
   EnableAclnn,
   AscendWorkPath,
+  EnableRt2,
   EnvStrParamBottom
 };
 
@@ -158,6 +159,8 @@ class Configuration {
   bool IsEnableUbFusion() const;
 
   bool IsEnableAclnn() const;
+
+  bool IsEnableRt2() const;
 
   bool IsEnableFirstLayerQuantization() const;
 
@@ -286,6 +289,7 @@ class Configuration {
   bool enable_op_impl_strategy_;
   bool enable_ub_fusion_;
   bool enable_aclnn_;
+  bool enable_rt2_ = true;
   string ascend_ops_path_; // env
 
   std::array<string, static_cast<size_t>(ENV_STR_PARAM::EnvStrParamBottom)> env_str_param_vec_;

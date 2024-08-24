@@ -360,7 +360,7 @@ bool FEOpsKernelInfoStore::CheckSupportedByOpsStore(const ge::NodePtr &node, con
     check_param.unsupport_reason.reason = reason_oss.str() + check_param.unsupport_reason.reason;
   }
 
-  FE_LOGI("This op[%s, %s] is not supported. Reason:%s.", node->GetName().c_str(), node->GetType().c_str(),
+  FE_LOGI("This op[%s, %s] is not supported. Reason:%s", node->GetName().c_str(), node->GetType().c_str(),
           check_param.unsupport_reason.reason.c_str());
   return false;
 }

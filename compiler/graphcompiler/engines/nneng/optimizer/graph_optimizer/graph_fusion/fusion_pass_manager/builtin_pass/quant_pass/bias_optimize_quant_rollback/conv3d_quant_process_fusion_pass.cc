@@ -12,7 +12,7 @@
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/fusion_pass_registry.h"
 
 namespace fe {
-const std::string CONV3D = "Conv3D";
+const std::string kConv3D = "Conv3D";
 /*
  *  fusion pattern
  *           input
@@ -46,7 +46,7 @@ vector<FusionPattern *> Conv3DQuantProcessFusionPass::DefinePatterns() {
   FusionPattern *pattern = new (std::nothrow) FusionPattern("Conv3DQuantProcessFusion");
   FE_CHECK(pattern == nullptr, FE_LOGW("new FusionPattern object failed!"), return patterns);
   pattern->AddOpDesc(PATTERN_QUANT, {QUANT}, true)
-      .AddOpDesc(PATTERN_CUBE, {CONV3D})
+      .AddOpDesc(PATTERN_CUBE, {kConv3D})
       .AddOpDesc(PATTERN_DEQUANT, {DEQUANT})
       .SetInputs(PATTERN_CUBE, {PATTERN_QUANT})
       .SetInputs(PATTERN_DEQUANT, {PATTERN_CUBE})
@@ -57,7 +57,7 @@ vector<FusionPattern *> Conv3DQuantProcessFusionPass::DefinePatterns() {
   FE_CHECK(pattern1 == nullptr, FE_LOGW("new FusionPattern object failed!"), return patterns);
   pattern1->AddOpDesc(PATTERN_QUANT, {QUANT})
       .AddOpDesc(PATTERN_PAD, {PAD})
-      .AddOpDesc(PATTERN_CUBE, {CONV3D})
+      .AddOpDesc(PATTERN_CUBE, {kConv3D})
       .AddOpDesc(PATTERN_DEQUANT, {DEQUANT})
       .SetInputs(PATTERN_PAD, {PATTERN_QUANT})
       .SetInputs(PATTERN_CUBE, {PATTERN_PAD})

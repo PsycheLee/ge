@@ -53,10 +53,9 @@ class FixPipePreQuantPass : public PatternFusionBasePass {
   Status DealQuant(vector<ge::NodePtr> &quant_nodes) const;
   Status DealRelus(ge::NodePtr &dequant_node,
                    std::map<ge::NodePtr, vector<ge::NodePtr>> &relus) const;
-  Status HandlePattern0(ge::NodePtr head_node, std::string real_head_type, ge::ComputeGraph &graph,
-                        ge::NodePtr dequant_node, vector<ge::NodePtr> &new_nodes);
-  bool JudgeMultiOutNode(ge::NodePtr head_node, std::string real_head_type, ge::NodePtr dequant_node,
-                         const vector<ge::NodePtr> &quants,
+  Status HandlePattern0(ge::NodePtr head_node, ge::ComputeGraph &graph, ge::NodePtr dequant_node,
+                        vector<ge::NodePtr> &new_nodes);
+  bool JudgeMultiOutNode(ge::NodePtr head_node, ge::NodePtr dequant_node, const vector<ge::NodePtr> &quants,
                          const std::map<ge::NodePtr, vector<ge::NodePtr>> &relus) const;
   ge::NodePtr DealDequantInput(ge::OpDescPtr op_desc_tmp, ge::ComputeGraph &graph, const ge::NodePtr &dequant,
                                const ge::NodePtr &quant, vector<ge::NodePtr> &new_nodes) const;

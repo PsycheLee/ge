@@ -51,7 +51,7 @@ void *DbgCreateModelHandle(void) {
 
 static void DbgFreeResource(ModelDbgHandle *modelDbgHandle) {
   if (modelDbgHandle->aicpuDumpInfo != NULL) {
-    (void)rtFree(modelDbgHandle->aicpuDumpInfo);
+    (void)mmFree(modelDbgHandle->aicpuDumpInfo);
     modelDbgHandle->aicpuDumpInfo = NULL;
     modelDbgHandle->aicpuDumpInfoLen = 0UL;
   }
@@ -72,7 +72,7 @@ Status DbgDumpPreProcess(rtMdlLoad_t *mdlLoad, size_t taskDescSize, char *dbgFil
   if (!GetDumpEnableFlag()) {
     return SUCCESS;
   }
-  if (dbgHandle == NULL || dbgFilePath == NULL) {
+  if ((dbgHandle == NULL) || (dbgFilePath == NULL)) {
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
   }
   ModelDbgHandle *modelDbgHandle = (ModelDbgHandle *)dbgHandle;
