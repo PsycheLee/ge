@@ -18,6 +18,7 @@
 #include "common/util/json_util.h"
 #include "graph/op_kernel_bin.h"
 #include "graph/utils/attr_utils.h"
+#include "common/configuration.h"
 
 namespace fe {
 FormatDtypeOpKernelSelector::FormatDtypeOpKernelSelector() : FormatDtypeSelectorBase() {}
@@ -60,8 +61,12 @@ Status FormatDtypeOpKernelSelector::GetSupportFormatDtype(const OpKernelInfoPtr 
       format_dtype_info.format_map[unique_name] = input_or_output_info_ptr->GetFormat();
       format_dtype_info.data_type_map[unique_name] = input_or_output_info_ptr->GetDataType();
     }
-    format_dtype_info.sub_format_map[unique_name] = vector<int32_t>(format_dtype_info.format_map[unique_name].size(),
-                                                                    NO_NEED_CHECK_SUB_FORMAT);
+    if (Configuration::Instance(AI_CORE_NAME).GetCheckSubformatEnable()) {
+      format_dtype_info.sub_format_map[unique_name] = input_or_output_info_ptr->GetSubformat();
+    } else {
+      format_dtype_info.sub_format_map[unique_name] = vector<uint32_t>(format_dtype_info.format_map[unique_name].size(),
+                                                                       SUPPORT_ALL_SUB_FORMAT);
+    }
   }
 
   for (InputOrOutputInfoPtr input_or_output_info_ptr : op_kernel_info_ptr->GetAllOutputInfo()) {
@@ -73,8 +78,12 @@ Status FormatDtypeOpKernelSelector::GetSupportFormatDtype(const OpKernelInfoPtr 
       format_dtype_info.format_map[unique_name] = input_or_output_info_ptr->GetFormat();
       format_dtype_info.data_type_map[unique_name] = input_or_output_info_ptr->GetDataType();
     }
-    format_dtype_info.sub_format_map[unique_name] = vector<int32_t>(format_dtype_info.format_map[unique_name].size(),
-                                                                    NO_NEED_CHECK_SUB_FORMAT);
+    if (Configuration::Instance(AI_CORE_NAME).GetCheckSubformatEnable()) {
+      format_dtype_info.sub_format_map[unique_name] = input_or_output_info_ptr->GetSubformat();
+    } else {
+      format_dtype_info.sub_format_map[unique_name] = vector<uint32_t>(format_dtype_info.format_map[unique_name].size(),
+                                                                       SUPPORT_ALL_SUB_FORMAT);
+    }
   }
   return SUCCESS;
 }
@@ -109,17 +118,15 @@ Status FormatDtypeOpKernelSelector::GetSupportFormats(const OpKernelInfoPtr &op_
 Status FormatDtypeOpKernelSelector::GetSupportFormatSubFormat(const OpKernelInfoPtr &op_kernel_info_ptr,
                                                               const InputOrOutputInfoPtr &input_or_output_info_ptr,
                                                               const ge::NodePtr &node, vector<ge::Format> &format_res,
-                                                              vector<int32_t> &sub_format_res) {
+                                                              vector<uint32_t> &sub_format_res,
+                                                              uint32_t sub_format) {
   auto op_desc = node->GetOpDesc();
   if (IsOpDynamicImpl(op_desc)) {
     format_res = input_or_output_info_ptr->GetUnknownShapeFormat();
   } else {
     format_res = input_or_output_info_ptr->GetFormat();
   }
-  sub_format_res.resize(format_res.size());
-  for (auto &it : sub_format_res) {
-    it = NO_NEED_CHECK_SUB_FORMAT;
-  }
+  sub_format_res = input_or_output_info_ptr->GetSubformat();
   return SUCCESS;
 }
 
@@ -139,7 +146,8 @@ Status FormatDtypeOpKernelSelector::GetDynamicFormatDtype(const OpKernelInfoPtr 
                                                           const ge::NodePtr &node,
                                                           const bool &is_dynamic_check,
                                                           const HeavyFormatInfo &heavy_format_info,
-                                                          FormatDtypeInfo &format_dtype_info) {
+                                                          FormatDtypeInfo &format_dtype_info,
+                                                          uint32_t sub_format) {
   return SUCCESS;
 }
 }  // namespace fe

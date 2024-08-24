@@ -36,12 +36,14 @@ struct FormatProccessArgs {
   ge::Format support_format;
   OriginInfoPtr origin_info_ptr;
   ge::Format propagat_primary_format = ge::FORMAT_RESERVED;
-  int32_t propagat_sub_format = 0;
+  uint32_t propagat_sub_format = 1;
 };
 
 struct FormatProccessResult {
   vector<vector<ge::Format>> input_format_res;
   vector<vector<ge::Format>> output_format_res;
+  vector<uint32_t> input_subformat_res;
+  vector<uint32_t> output_subformat_res;
 };
 
 struct FormatProccessInputArg {

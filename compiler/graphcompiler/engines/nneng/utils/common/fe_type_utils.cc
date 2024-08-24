@@ -102,7 +102,7 @@ std::string GetStrByFormatVec(const std::vector<ge::Format>& format_vec) {
   return result;
 }
 
-std::string GetStrBySubFormatVec(const std::vector<int32_t>& sub_format_vec) {
+std::string GetStrBySubFormatVec(const std::vector<uint32_t>& sub_format_vec) {
   string result;
   size_t size = sub_format_vec.size();
   for (size_t i = 0; i < size; ++i) {

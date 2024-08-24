@@ -278,7 +278,7 @@ TEST_F(FormatDtypeSelectorManagerCustomizeUTest, ConvertFormatDtype_failed1)
   string data_type_vec_str = "DT_INT16, DT_INT16";
   uint32_t format_size_of_first_input_or_output;
   vector<ge::Format> format_vec;
-  vector<int32_t> sub_format_vec;
+  vector<uint32_t> sub_format_vec;
   vector<ge::DataType> data_type_vec;
   std::shared_ptr<FormatDtypeOpCustomizeSelector> customize_selector_ptr =
         std::make_shared<FormatDtypeOpCustomizeSelector>(AI_CORE_NAME);
@@ -295,7 +295,7 @@ TEST_F(FormatDtypeSelectorManagerCustomizeUTest, ConvertFormatDtype_failed2)
   string data_type_vec_str;
   uint32_t format_size_of_first_input_or_output = 0;
   vector<ge::Format> format_vec;
-  vector<int32_t> sub_format_vec;
+  vector<uint32_t> sub_format_vec;
   vector<ge::DataType> data_type_vec;
   std::shared_ptr<FormatDtypeOpCustomizeSelector> customize_selector_ptr =
         std::make_shared<FormatDtypeOpCustomizeSelector>(AI_CORE_NAME);
@@ -312,7 +312,7 @@ TEST_F(FormatDtypeSelectorManagerCustomizeUTest, ConvertFormatDtype_success)
   string data_type_vec_str = "float16, float16";
   uint32_t format_size_of_first_input_or_output = 2;
   vector<ge::Format> format_vec;
-  vector<int32_t> sub_format_vec;
+  vector<uint32_t> sub_format_vec;
   vector<ge::DataType> data_type_vec;
   std::shared_ptr<FormatDtypeOpCustomizeSelector> customize_selector_ptr =
         std::make_shared<FormatDtypeOpCustomizeSelector>(AI_CORE_NAME);
@@ -326,7 +326,7 @@ TEST_F(FormatDtypeSelectorManagerCustomizeUTest, UpdateDTypeAndFormat_suc)
 {
   set<uint32_t> remain_index_set;
   std::map<std::string, vector<ge::Format>> format_map;
-  std::map<std::string, vector<int32_t>> sub_format_map;
+  std::map<std::string, vector<uint32_t>> sub_format_map;
   std::map<std::string, vector<ge::DataType>> data_type_map;
 
   std::shared_ptr<FormatDtypeOpCustomizeSelector> customize_selector_ptr =
@@ -340,7 +340,7 @@ TEST_F(FormatDtypeSelectorManagerCustomizeUTest, UpdateDTypeAndFormat_suc2)
 {
   set<uint32_t> remain_index_set = {1};
   std::map<std::string, vector<ge::Format>> format_map;
-  std::map<std::string, vector<int32_t>> sub_format_map = {
+  std::map<std::string, vector<uint32_t>> sub_format_map = {
     {"test1", {}}, {"test2", {2,4,6}}
   };
   std::map<std::string, vector<ge::DataType>> data_type_map;

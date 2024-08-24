@@ -47,6 +47,15 @@ class BroadcastFormatProcess : public FormatProcessBase {
   void GenerateOutputFormats(const vector<ge::GeShape> &output_shapes, const ge::Format &format,
                              vector<ge::Format> &output_formats) const;
   void InsertFormatVec(const size_t &size, const ge::Format &format, vector<vector<ge::Format>> &formats) const;
+  void InsertSubformatVec(const ge::Format &format, const uint32_t &sub_format,
+                          vector<uint32_t> &input_subformat_res, vector<uint32_t> &output_subformat_res) const;
+  ge::GeShape GetNewShapeWithNewFormat(const ge::OpDesc &op_desc, const ge::GeShape &old_shape,
+                                       const ge::Format &old_format, const ge::Format &new_format,
+                                       const ge::DataType &current_data_type, const int32_t &group) const;
+  bool CheckShapeWithSubformatSupportBroadcast(vector<ge::GeShape> &shapes) const;
+  bool CheckNewShapeSupportBroadcast(const ge::OpDesc &op_desc, const vector<ge::Format> &input_formats,
+                                     const vector<ge::DataType> &input_dtypes, const vector<ge::GeShape> &input_shapes,
+                                     const ge::Format &new_format, uint32_t sub_format) const;
 };
 }  // namespace fe
 

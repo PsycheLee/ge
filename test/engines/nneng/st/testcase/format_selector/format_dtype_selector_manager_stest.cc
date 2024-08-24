@@ -29,6 +29,7 @@
 #include "format_selector/builtin/reduce/reduce_format_selector/reduce_process_nz.h"
 #include "format_selector/builtin/broadcast/format_process/broadcast_process_fractal_z.h"
 #include "format_selector/builtin/broadcast/format_process/broadcast_process_fractal_z_3d.h"
+#include "format_selector/builtin/broadcast/format_process/broadcast_format_process.h"
 using namespace std;
 using namespace testing;
 using namespace fe;
@@ -239,7 +240,7 @@ TEST_F(FormatDtypeSelectorManagerSTest, op_kernel_selector_query_success)
                                                                false, format_dtype_info);
     EXPECT_EQ(fe::SUCCESS, result);
     vector<ge::Format> format_vec = format_dtype_info.format_map.at(inputs[0]->GetUniqueName());
-    vector<int32_t> sub_format_vec = format_dtype_info.sub_format_map.at(inputs[0]->GetUniqueName());
+    vector<uint32_t> sub_format_vec = format_dtype_info.sub_format_map.at(inputs[0]->GetUniqueName());
     vector<ge::DataType> data_type_vec = format_dtype_info.data_type_map.at(inputs[0]->GetUniqueName());
     EXPECT_EQ(ge::FORMAT_NCHW, format_vec[0]);
     EXPECT_EQ(ge::FORMAT_NC1HWC0, format_vec[1]);
@@ -332,7 +333,7 @@ TEST_F(FormatDtypeSelectorManagerSTest, ConvertFormatDtype_success)
   string data_type_vec_str = "float16, float16";
   uint32_t format_size_of_first_input_or_output = 2;
   vector<ge::Format> format_vec;
-  vector<int32_t> sub_format_vec;
+  vector<uint32_t> sub_format_vec;
   vector<ge::DataType> data_type_vec;
   std::shared_ptr<FormatDtypeOpCustomizeSelector> customize_selector_ptr =
         std::make_shared<FormatDtypeOpCustomizeSelector>(AI_CORE_NAME);
@@ -1381,6 +1382,7 @@ TEST_F(FormatDtypeSelectorManagerSTest, converage_02) {
 TEST_F(FormatDtypeSelectorManagerSTest, get_reduce_new_format_dtype_test) {
   using FormatDtypeOpBuiltinSelectorPtr = std::shared_ptr<FormatDtypeOpBuiltinSelector>;
   FormatDtypeOpBuiltinSelectorPtr ptr = std::make_shared<FormatDtypeOpBuiltinSelector>();
+  Configuration::Instance(fe::AI_CORE_NAME).content_map_["check_subformat.enable"] = "true";
   OpKernelInfoPtr op_kernel_info_ptr = std::make_shared<OpKernelInfo>("conv");
   op_kernel_info_ptr->op_param_vec_[static_cast<size_t>(OP_KERNEL_PARAM::OpPattern)] =
           static_cast<int64_t>(OpPattern::OP_PATTERN_REDUCE);
@@ -1391,7 +1393,7 @@ TEST_F(FormatDtypeSelectorManagerSTest, get_reduce_new_format_dtype_test) {
   vector<ge::Format> format_vec1 = {FORMAT_NC1HWC0_C04, FORMAT_FRACTAL_Z_C04};
   vector<ge::Format> format_vec2 = {FORMAT_NC1HWC0_C04, FORMAT_FRACTAL_Z_C04};
   vector<ge::Format> format_vec3 = {FORMAT_NC1HWC0_C04, FORMAT_FRACTAL_Z_C04};
-  vector<int32_t> sub_format_vec = {0, 0, 0};
+  vector<uint32_t> sub_format_vec = {0, 0, 0};
   format_dtype_info.format_map.emplace("x", format_vec1);
   format_dtype_info.format_map.emplace("y", format_vec2);
   format_dtype_info.format_map.emplace("z", format_vec3);
@@ -1478,4 +1480,59 @@ TEST_F(FormatDtypeSelectorManagerSTest, op_reduce_selector_5hd_6hd_1)
     Status result = format_dtype_querier.GetSupportFormatAndDtype(op_kernel_info_ptr, node,
                                                                false, format_dtype_info);
     EXPECT_EQ(fe::SUCCESS, result);
+}
+
+TEST_F(FormatDtypeSelectorManagerSTest, broadcast_check_newshape_support_0) {
+  BroadcastProcessFractalZ broadcast_format_pr;
+  const OpDescPtr op_desc_ptr= std::make_shared<OpDesc>("minimum", "MinimumGrad");
+
+
+  vector<ge::Format> input_format = {ge::FORMAT_C1HWC0, ge::FORMAT_NCHW};
+  vector<ge::DataType> input_datype = {ge::DT_FLOAT16, ge::DT_FLOAT16};
+  vector<ge::GeShape> input_shape = {ge::GeShape({2,3,4,5,16}), ge::GeShape({2,4,5,45})};
+  ge::Format new_format = ge::FORMAT_ND;
+  broadcast_format_pr.CheckNewShapeSupportBroadcast(*op_desc_ptr, input_format, input_datype, input_shape, new_format, 1);
+}
+
+TEST_F(FormatDtypeSelectorManagerSTest, broadcast_check_newshape_support_1) {
+  BroadcastProcessFractalZ broadcast_format_pr;
+  ge::OpDescPtr op_desc = std::make_shared<OpDesc>("test", "Test");
+  vector<ge::Format> input_format = {ge::FORMAT_C1HWC0, ge::FORMAT_NCHW};
+  vector<ge::DataType> input_datype = {ge::DT_FLOAT16, ge::DT_FLOAT16};
+  vector<ge::GeShape> input_shape = {ge::GeShape({2,4,5,45})};
+  ge::Format new_format = ge::FORMAT_ND;
+  bool ret = broadcast_format_pr.CheckNewShapeSupportBroadcast(*op_desc, input_format, input_datype, input_shape, new_format, 1);
+  EXPECT_EQ(ret, false);
+}
+
+TEST_F(FormatDtypeSelectorManagerSTest, broadcast_check_newshape_support_2) {
+  BroadcastProcessFractalZ broadcast_format_pr;
+  ge::OpDescPtr op_desc = std::make_shared<OpDesc>("test", "Test");
+  vector<ge::Format> input_format;
+  vector<ge::DataType> input_datype;
+  vector<ge::GeShape> input_shape;
+  ge::Format new_format = ge::FORMAT_ND;
+  bool ret = broadcast_format_pr.CheckNewShapeSupportBroadcast(*op_desc, input_format, input_datype, input_shape, new_format, 1);
+  EXPECT_EQ(ret, false);
+}
+
+TEST_F(FormatDtypeSelectorManagerSTest, broadcast_check_newshape_support_3) {
+  BroadcastProcessFractalZ broadcast_format_pr;
+  vector<ge::GeShape> input_shape = {ge::GeShape({2,3,4,5,16}), ge::GeShape({2,4,5,45})};
+  bool ret = broadcast_format_pr.CheckShapeWithSubformatSupportBroadcast(input_shape);
+  EXPECT_EQ(ret, false);
+}
+
+TEST_F(FormatDtypeSelectorManagerSTest, broadcast_check_newshape_support_4) {
+  vector<ge::GeShape> input_shape = {ge::GeShape({2,3,4,5,16})};
+  BroadcastProcessFractalZ broadcast_format_pr;
+  bool ret = broadcast_format_pr.CheckShapeWithSubformatSupportBroadcast(input_shape);
+  EXPECT_EQ(ret, false);
+}
+
+TEST_F(FormatDtypeSelectorManagerSTest, broadcast_check_newshape_support_5) {
+  vector<ge::GeShape> input_shape = {ge::GeShape({2,3,4,5,16}), ge::GeShape({2,4,1,5,45})};
+  BroadcastProcessFractalZ broadcast_format_pr;
+  bool ret = broadcast_format_pr.CheckShapeWithSubformatSupportBroadcast(input_shape);
+  EXPECT_EQ(ret, true);
 }

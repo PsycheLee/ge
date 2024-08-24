@@ -38,6 +38,7 @@ const std::string DSA_CORE_CONFIG_KEY_BUILTIN_PASS_FILE = "fusionpassmgr.dsacore
 const std::string DSA_CORE_CONFIG_KEY_GRAPH_FILE = "fusionrulemgr.dsacore.graphfilepath";
 const std::string DSA_CORE_CONFIG_KEY_CUSTOM_FILE = "fusionrulemgr.dsacore.customfilepath";
 const std::string FUSION_CONFIG_BUILT_IN_FILE = "fusion.config.built-in.file";
+const std::string CONFIG_KEY_CHECK_SUBFORMAT_ENABLE = "check_subformat.enable";
 
 // constants value
 const int32_t PRIORITY_START_NUM = 0;

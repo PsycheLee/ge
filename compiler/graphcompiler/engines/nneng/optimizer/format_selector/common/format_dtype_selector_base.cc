@@ -36,7 +36,7 @@ Status FormatDtypeSelectorBase::GetAllFallbackFromOpDesc(const ge::OpDescPtr &op
 }
 
 Status FormatDtypeSelectorBase::GetAllSubFormatsFromOpDesc(const ge::OpDescPtr &op_desc,
-                                                           map<string, vector<int32_t>> &result) {
+                                                           map<string, vector<uint32_t>> &result) {
   result = op_desc->TryGetExtAttr(EXT_DYNAMIC_SUB_FORMAT, result);
   if (result.empty()) {
     FE_LOGD("Op[name=%s,type=%s]: the %s attribute is empty.", op_desc->GetName().c_str(), op_desc->GetType().c_str(),
@@ -81,12 +81,12 @@ Status FormatDtypeSelectorBase::GetFormatFromOpDescByKey(const ge::OpDescPtr &op
 }
 
 Status FormatDtypeSelectorBase::GetSubFormatFromOpDescByKey(const ge::OpDescPtr &op_desc, const string &key,
-                                                            vector<int32_t> &result) {
+                                                            vector<uint32_t> &result) {
   string op_name = op_desc->GetName();
   string op_type = op_desc->GetType();
 
   // 1. get all sub_formats from the op_desc
-  map<string, vector<int32_t>> sub_format_map;
+  map<string, vector<uint32_t>> sub_format_map;
   if (GetAllSubFormatsFromOpDesc(op_desc, sub_format_map) != SUCCESS) {
     FE_LOGD("Op[name=%s,type=%s]: fail to GetAllSubFormatsFromOpDesc by sub_format [%s].", op_name.c_str(),
             op_type.c_str(), key.c_str());
@@ -141,7 +141,7 @@ Status FormatDtypeSelectorBase::SetSupportFormatDtype(const OpKernelInfoPtr &op_
           heavy_format_info.sub_format);
 
   if (GetDynamicFormatDtype(op_kernel_info_ptr, node, is_dynamic_check, heavy_format_info,
-                            format_dtype_info) != SUCCESS) {
+                            format_dtype_info, static_cast<uint32_t>(GROUPS_DEFAULT_VALUE)) != SUCCESS) {
     REPORT_FE_ERROR("[GraphOptJdgInst][SetSptFmtDtype] Op[name=%s,type=%s]: fail to GetDynamicFormatDtype.",
                     op_name.c_str(), op_type.c_str());
     return FAILED;

@@ -186,6 +186,7 @@ class STEST_OP_KERNEL_INFO_STORE : public testing::Test{
         OpsKernelManager::Instance(AI_CORE_NAME).Finalize();
 
         fe_ops_kernel_info_store_ptr = make_shared<fe::FEOpsKernelInfoStore>(AI_CORE_NAME);
+        Configuration::Instance(fe::AI_CORE_NAME).content_map_["check_subformat.enable"] = "true";
         fe_ops_kernel_info_store_ptr->Initialize(options);
         fe_ops_store_ptr = make_shared<fe::FEOpsKernelInfoStore>();
         fe_ops_store_ptr->init_flag_ = true;
@@ -2803,6 +2804,141 @@ TEST_F(STEST_OP_KERNEL_INFO_STORE, allow_fp32_to_bf16_support_check_success)
   string un_supported_reason;
   bool res = fe_ops_store_ptr->CheckSupported(dy_node, un_supported_reason);
   EXPECT_EQ(res, true);
+}
+
+TEST_F(STEST_OP_KERNEL_INFO_STORE, subformat_support_check_suc) {
+  Configuration::Instance(fe::AI_CORE_NAME).content_map_["check_subformat.enable"] = "true";
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("default");
+  OpDescPtr dy_op = std::make_shared<OpDesc>("padv32", "PadV32");
+  vector<int64_t> dims = {1, 2, 3, 4};
+  vector<int64_t> dims2 = {1, 1, 3, 4, 16};
+  GeShape shape(dims);
+  GeShape shape2(dims2);
+  GeTensorDesc in_desc1(shape);
+  GeTensorDesc in_desc2(shape);
+  in_desc1.SetFormat(FORMAT_NC1HWC0);
+  in_desc1.SetOriginFormat(FORMAT_NCHW);
+  in_desc1.SetDataType(DT_FLOAT16);
+  in_desc1.SetOriginDataType(DT_FLOAT);
+  in_desc1.SetShape(shape2);
+  in_desc1.SetOriginShape(shape);
+  in_desc2.SetFormat(ge::FORMAT_FRACTAL_Z_3D);
+  in_desc2.SetOriginFormat(FORMAT_NCHW);
+  in_desc2.SetDataType(DT_FLOAT16);
+  in_desc2.SetOriginDataType(DT_FLOAT);
+  in_desc2.SetShape(shape2);
+  in_desc2.SetOriginShape(shape);
+  dy_op->AddInputDesc("x", in_desc1);
+  dy_op->AddInputDesc("y", in_desc2);
+  dy_op->AddOutputDesc("z", in_desc2);
+  ge::AttrUtils::SetInt(dy_op, ATTR_NAME_GROUPS, 2);
+  NodePtr dy_node = graph->AddNode(dy_op);
+
+  string un_supported_reason;
+  Configuration::Instance(AI_CORE_NAME).config_param_vec_[static_cast<size_t>(CONFIG_PARAM::VirtualType)] = 1;
+  bool res = fe_ops_store_ptr->CheckSupported(dy_node, un_supported_reason);
+  EXPECT_EQ(res, true);
+}
+
+TEST_F(STEST_OP_KERNEL_INFO_STORE, subformat_support_check_suc2) {
+  Configuration::Instance(fe::AI_CORE_NAME).content_map_["check_subformat.enable"] = "true";
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("default");
+  OpDescPtr dy_op = std::make_shared<OpDesc>("padv33", "PadV33");
+  vector<int64_t> dims = {1, 2, 3, 4};
+  vector<int64_t> dims2 = {1, 1, 3, 4, 16};
+  GeShape shape(dims);
+  GeShape shape2(dims2);
+  GeTensorDesc in_desc1(shape);
+  GeTensorDesc in_desc2(shape);
+  in_desc1.SetFormat(FORMAT_NC1HWC0);
+  in_desc1.SetOriginFormat(FORMAT_NCHW);
+  in_desc1.SetDataType(DT_FLOAT16);
+  in_desc1.SetOriginDataType(DT_FLOAT);
+  in_desc1.SetShape(shape2);
+  in_desc1.SetOriginShape(shape);
+  in_desc2.SetFormat(ge::FORMAT_FRACTAL_Z_3D);
+  in_desc2.SetOriginFormat(FORMAT_NCHW);
+  in_desc2.SetDataType(DT_FLOAT16);
+  in_desc2.SetOriginDataType(DT_FLOAT);
+  in_desc2.SetShape(shape2);
+  in_desc2.SetOriginShape(shape);
+  dy_op->AddInputDesc("x", in_desc1);
+  dy_op->AddInputDesc("y", in_desc2);
+  dy_op->AddOutputDesc("z", in_desc2);
+  ge::AttrUtils::SetInt(dy_op, ATTR_NAME_GROUPS, 2);
+  NodePtr dy_node = graph->AddNode(dy_op);
+
+  string un_supported_reason;
+  Configuration::Instance(AI_CORE_NAME).config_param_vec_[static_cast<size_t>(CONFIG_PARAM::VirtualType)] = 1;
+  bool res = fe_ops_store_ptr->CheckSupported(dy_node, un_supported_reason);
+  EXPECT_EQ(res, true);
+}
+
+TEST_F(STEST_OP_KERNEL_INFO_STORE, subformat_support_check_fail) {
+  Configuration::Instance(fe::AI_CORE_NAME).content_map_["check_subformat.enable"] = "true";
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("default");
+  OpDescPtr dy_op = std::make_shared<OpDesc>("padv34", "PadV34");
+  vector<int64_t> dims = {1, 2, 3, 4};
+  vector<int64_t> dims2 = {1, 1, 3, 4, 16};
+  GeShape shape(dims);
+  GeShape shape2(dims2);
+  GeTensorDesc in_desc1(shape);
+  GeTensorDesc in_desc2(shape);
+  in_desc1.SetFormat(FORMAT_NC1HWC0);
+  in_desc1.SetOriginFormat(FORMAT_NCHW);
+  in_desc1.SetDataType(DT_FLOAT16);
+  in_desc1.SetOriginDataType(DT_FLOAT);
+  in_desc1.SetShape(shape2);
+  in_desc1.SetOriginShape(shape);
+  in_desc2.SetFormat(ge::FORMAT_FRACTAL_Z_3D);
+  in_desc2.SetOriginFormat(FORMAT_FRACTAL_Z_3D);
+  in_desc2.SetDataType(DT_FLOAT16);
+  in_desc2.SetOriginDataType(DT_FLOAT);
+  in_desc2.SetShape(shape2);
+  in_desc2.SetOriginShape(shape);
+  dy_op->AddInputDesc("x", in_desc1);
+  dy_op->AddInputDesc("y", in_desc2);
+  dy_op->AddOutputDesc("z", in_desc2);
+  ge::AttrUtils::SetInt(dy_op, ATTR_NAME_GROUPS, 2);
+  NodePtr dy_node = graph->AddNode(dy_op);
+
+  string un_supported_reason;
+  Configuration::Instance(AI_CORE_NAME).config_param_vec_[static_cast<size_t>(CONFIG_PARAM::VirtualType)] = 1;
+  bool res = fe_ops_store_ptr->CheckSupported(dy_node, un_supported_reason);
+  EXPECT_EQ(res, false);
+}
+
+TEST_F(STEST_OP_KERNEL_INFO_STORE, subformat_support_check_fail2) {
+  Configuration::Instance(fe::AI_CORE_NAME).content_map_["check_subformat.enable"] = "true";
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("default");
+  OpDescPtr dy_op = std::make_shared<OpDesc>("padv33", "PadV33");
+  vector<int64_t> dims = {1, 2, 3, 4};
+  vector<int64_t> dims2 = {1, 1, 3, 4, 16};
+  GeShape shape(dims);
+  GeShape shape2(dims2);
+  GeTensorDesc in_desc1(shape);
+  GeTensorDesc in_desc2(shape);
+  in_desc1.SetFormat(FORMAT_NC1HWC0);
+  in_desc1.SetOriginFormat(FORMAT_NCHW);
+  in_desc1.SetDataType(DT_FLOAT16);
+  in_desc1.SetOriginDataType(DT_FLOAT);
+  in_desc1.SetShape(shape2);
+  in_desc1.SetOriginShape(shape);
+  in_desc2.SetFormat(ge::FORMAT_FRACTAL_Z_3D);
+  in_desc2.SetOriginFormat(FORMAT_NCHW);
+  in_desc2.SetDataType(DT_FLOAT16);
+  in_desc2.SetOriginDataType(DT_FLOAT);
+  in_desc2.SetShape(shape2);
+  in_desc2.SetOriginShape(shape);
+  dy_op->AddInputDesc("x", in_desc1);
+  dy_op->AddInputDesc("y", in_desc2);
+  dy_op->AddOutputDesc("z", in_desc2);
+  ge::AttrUtils::SetInt(dy_op, ATTR_NAME_GROUPS, 65536);
+  NodePtr dy_node = graph->AddNode(dy_op);
+
+  string un_supported_reason;
+  bool res = fe_ops_store_ptr->CheckSupported(dy_node, un_supported_reason);
+  EXPECT_EQ(res, false);
 }
 
 TEST_F(STEST_OP_KERNEL_INFO_STORE, check_dtype_by_mix_bf16_suc)

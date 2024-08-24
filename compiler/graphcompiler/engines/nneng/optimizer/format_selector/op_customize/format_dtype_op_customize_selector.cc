@@ -15,16 +15,13 @@
 
 namespace fe {
 namespace {
-int32_t GetSubFormatFromStr(const bool use_default, const std::string &str) {
-  if (use_default) {
-    return NO_NEED_CHECK_SUB_FORMAT;
-  }
-  int32_t val;
+uint32_t GetSubFormatFromStr(const std::string &str) {
+  uint32_t val;
   try {
-    val = std::stoi(str);
+    val = std::stol(str);
   } catch (const std::exception &e) {
-    FE_LOGW("[GetSubFormatFromStr]Sub_format:%s transform failed, use default value.", str.c_str());
-    return NO_NEED_CHECK_SUB_FORMAT;
+    FE_LOGE("[GetSubFormatFromStr]Sub_format:%s transform failed, use default value.", str.c_str());
+    return DEFAULT_SUB_FORMAT;
   }
 
   return val;
@@ -70,9 +67,9 @@ Status FormatDtypeOpCustomizeSelector::GetSupportFormatDtype(const OpKernelInfoP
   // 1. get all  formats and data_types from the op_desc
   Status get_format_status = GetAllFormatsFromOpDesc(op_desc, format_dtype_info.format_map);
   Status get_data_type_status = GetAllDataTypesFromOpDesc(op_desc, format_dtype_info.data_type_map);
-
+  Status get_subformat_status = GetAllSubFormatsFromOpDesc(op_desc, format_dtype_info.sub_format_map);
   // 2. if failed, GetDynamicFormatDtype
-  if (get_format_status != SUCCESS || get_data_type_status != SUCCESS) {
+  if (get_format_status != SUCCESS || get_data_type_status != SUCCESS || get_subformat_status != SUCCESS) {
     HeavyFormatInfo heavy_format_info;
     if (GetDynamicFormatDtype(op_kernel_info_ptr, node, is_dynamic_check, heavy_format_info,
                               format_dtype_info) != SUCCESS) {
@@ -84,6 +81,7 @@ Status FormatDtypeOpCustomizeSelector::GetSupportFormatDtype(const OpKernelInfoP
   if (IsDebugLogLevel) {
     LogFormatMap(format_dtype_info.format_map);
     LogDataTypeMap(format_dtype_info.data_type_map);
+    LogSubformatMap(format_dtype_info.sub_format_map);
   }
   FE_LOGD("Finish obtaining custom format and data type from op[%s, %s].", op_name.c_str(), op_type.c_str());
   return SUCCESS;
@@ -113,7 +111,8 @@ Status FormatDtypeOpCustomizeSelector::GetSupportFormatSubFormat(const OpKernelI
                                                                  const InputOrOutputInfoPtr &input_or_output_info_ptr,
                                                                  const ge::NodePtr &node,
                                                                  vector<ge::Format> &format_res,
-                                                                 vector<int32_t> &sub_format_res) {
+                                                                 vector<uint32_t> &sub_format_res,
+                                                                 uint32_t sub_format) {
   auto op_desc = node->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc);
   string op_name = op_desc->GetName();
@@ -159,7 +158,7 @@ Status FormatDtypeOpCustomizeSelector::GetSupportDataTypes(const OpKernelInfoPtr
 
 Status FormatDtypeOpCustomizeSelector::GetDynamicFormatDtype(
     const OpKernelInfoPtr &op_kernel_info_ptr, const ge::NodePtr &node, const bool &is_dynamic_check,
-    const HeavyFormatInfo &heavy_format_info, FormatDtypeInfo &format_dtype_info) {
+    const HeavyFormatInfo &heavy_format_info, FormatDtypeInfo &format_dtype_info, uint32_t sub_format) {
   FE_CHECK_NOTNULL(op_kernel_info_ptr);
   auto op_desc = node->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc);
@@ -341,7 +340,7 @@ Status FormatDtypeOpCustomizeSelector::ParseJsonStr(const ge::NodePtr &node, con
       const string &data_type_vec_str = static_cast<string>(j[input_or_output_key].at(STR_DTYPE));
       const string &name_key = input_or_output_key + "." + static_cast<string>(j[input_or_output_key].at(STR_NAME));
       vector<ge::Format> format_vec;
-      vector<int32_t> sub_format_vec;
+      vector<uint32_t> sub_format_vec;
       vector<ge::DataType> data_type_vec;
       if (ConvertFormatDtype(format_vec_str, sub_format_vec_str, data_type_vec_str,
           format_size_of_first_input_or_output, format_vec, sub_format_vec, data_type_vec) != SUCCESS) {
@@ -350,7 +349,7 @@ Status FormatDtypeOpCustomizeSelector::ParseJsonStr(const ge::NodePtr &node, con
         return FAILED;
       }
       format_dtype_info.format_map.insert(pair<string, vector<ge::Format>>(name_key, format_vec));
-      format_dtype_info.sub_format_map.insert(pair<string, vector<int32_t>>(name_key, sub_format_vec));
+      format_dtype_info.sub_format_map.insert(pair<string, vector<uint32_t>>(name_key, sub_format_vec));
       format_dtype_info.data_type_map.insert(pair<string, vector<ge::DataType>>(name_key, data_type_vec));
     }
     return SUCCESS;
@@ -366,7 +365,7 @@ Status FormatDtypeOpCustomizeSelector::ConvertFormatDtype(const string &format_v
                                                           const string &data_type_vec_str,
                                                           uint32_t &format_size_of_first_input_or_output,
                                                           vector<ge::Format> &format_vec,
-                                                          vector<int32_t> &sub_format_vec,
+                                                          vector<uint32_t> &sub_format_vec,
                                                           vector<ge::DataType> &data_type_vec) {
   vector<string> format_str_vec = StringUtils::Split(format_vec_str, ",");
   vector<string> sub_format_str_vec = StringUtils::Split(sub_format_vec_str, ",");
@@ -376,22 +375,12 @@ Status FormatDtypeOpCustomizeSelector::ConvertFormatDtype(const string &format_v
   uint32_t format_size = format_str_vec.size();
   uint32_t sub_format_size = sub_format_str_vec.size();
   uint32_t dtype_size = data_type_str_vec.size();
-  bool use_default_sub_format = false;
+  bool use_default_sub_format = sub_format_size == 0 ? true : false;
   if (dtype_size != format_size) {
     REPORT_FE_ERROR("[GraphOpt][SetFmt][ConvertFmt]: The format size [%u] and dtype size [%u] is not equal!",
                     format_size, dtype_size);
     return FAILED;
   }
-  if (sub_format_size == 0) {
-    use_default_sub_format = true;
-    sub_format_size = format_size;
-  }
-  if (sub_format_size != format_size) {
-    REPORT_FE_ERROR("[GraphOpt][SetFmt][ConvertFmt]: The format size [%u] and sub_format size [%u] is not equal!",
-                    format_size, sub_format_size);
-    return FAILED;
-  }
-
   // 2. check the format size whether is same with other input_or_outputs
   if (format_size_of_first_input_or_output == INVALID_DTYPE_AND_FORMAT_SIZE) {
     format_size_of_first_input_or_output = format_size;
@@ -411,7 +400,6 @@ Status FormatDtypeOpCustomizeSelector::ConvertFormatDtype(const string &format_v
                       format_str.c_str());
       return FAILED;
     }
-    int32_t sub_format = GetSubFormatFromStr(use_default_sub_format, sub_format_str_vec[i]);
 
     ge::DataType dtype;
     string &dtype_str = data_type_str_vec[i];
@@ -420,15 +408,26 @@ Status FormatDtypeOpCustomizeSelector::ConvertFormatDtype(const string &format_v
       return FAILED;
     }
     format_vec.emplace_back(format);
-    sub_format_vec.emplace_back(sub_format);
     data_type_vec.emplace_back(dtype);
+  }
+  if (use_default_sub_format) {
+    if (Configuration::Instance(AI_CORE_NAME).GetCheckSubformatEnable()) {
+      sub_format_vec.emplace_back(DEFAULT_SUB_FORMAT);
+    } else {
+      sub_format_vec.emplace_back(SUPPORT_ALL_SUB_FORMAT);
+    }
+  } else {
+    for (auto &sub_format_str : sub_format_str_vec) {
+      uint32_t sub_format = GetSubFormatFromStr(sub_format_str);
+      sub_format_vec.emplace_back(sub_format);
+    }
   }
   return SUCCESS;
 }
 
 Status FormatDtypeOpCustomizeSelector::UpdateDTypeAndFormat(
     set<uint32_t> &remain_index_set, std::map<std::string, vector<ge::Format>> &format_map,
-    std::map<std::string, vector<int32_t>> &sub_format_map,
+    std::map<std::string, vector<uint32_t>> &sub_format_map,
     std::map<std::string, vector<ge::DataType>> &data_type_map) const {
   // after filter format, if remind_index_set is empty, do nothing.
   if (remain_index_set.empty()) {
@@ -451,12 +450,12 @@ Status FormatDtypeOpCustomizeSelector::UpdateDTypeAndFormat(
     format_iter->second.swap(remain_format_vec);
   }
 
-  std::map<std::string, vector<int32_t>>::iterator sub_format_iter;
+  std::map<std::string, vector<uint32_t>>::iterator sub_format_iter;
   for (sub_format_iter = sub_format_map.begin(); sub_format_iter != sub_format_map.end(); ++sub_format_iter) {
     if (sub_format_iter->second.empty()) {
       continue;
     }
-    vector<int32_t> remain_sub_format_vec;
+    vector<uint32_t> remain_sub_format_vec;
     for (index_iter = remain_index_set.begin(); index_iter != remain_index_set.end(); ++index_iter) {
       if (*index_iter < sub_format_iter->second.size()) {
         remain_sub_format_vec.emplace_back(sub_format_iter->second[*index_iter]);

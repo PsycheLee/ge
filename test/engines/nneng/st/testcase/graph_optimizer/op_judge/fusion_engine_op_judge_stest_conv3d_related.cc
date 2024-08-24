@@ -13,10 +13,10 @@
 #include "fe_llt_utils.h"
 #include "common/util/op_info_util.h"
 #include "common/aicore_util_attr_define.h"
-#include "common/unknown_shape_util.h"
 
 #define private public
 #define protected public
+#include "common/unknown_shape_util.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/attr_utils.h"
@@ -963,5 +963,73 @@ TEST_F(STEST_OP_JUDGE_CONV3D, update_newshape_and_format) {
   std::string op_type;
   std::string op_name;
   Status ret = fe::UpdateNewShapeAndFormat(update_info, op_kernel_format, group, original_shape, new_shape, op_type, op_name);
+  EXPECT_EQ(ret, ge::FAILED);
+}
+
+TEST_F(STEST_OP_JUDGE_CONV3D, update_newshape_and_format_suc) {
+  OpKernelInfoPtr op_kernel_info_ptr;
+  InputOrOutputInfoPtr in_desc_ptr = std::make_shared<fe::InputOrOutputInfo>("x");
+  in_desc_ptr->supported_formats_.emplace_back(FORMAT_NC1HWC0);
+  in_desc_ptr->supported_formats_.emplace_back(FORMAT_NCHW);
+  in_desc_ptr->supported_dtypes_.emplace_back(DT_FLOAT);
+  in_desc_ptr->supported_dtypes_.emplace_back(DT_FLOAT16);
+  in_desc_ptr->supported_sub_formats_.emplace_back(32);
+
+  uint32_t matched_index;
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  OpDescPtr op_desc_0 = std::make_shared<OpDesc>("add", "Add");
+  vector<int64_t> dim(4, 4);
+  GeShape shape(dim);
+  GeTensorDesc out_desc(shape);
+  op_desc_0->AddInputDesc(out_desc);
+  op_desc_0->AddOutputDesc(out_desc);
+  NodePtr node_ptr = graph->AddNode(op_desc_0);
+  uint32_t index;
+  ge::GeTensorDesc op_input_or_output_desc;
+  bool is_input;
+  UpdateInfo update_info = {op_kernel_info_ptr, in_desc_ptr, matched_index, node_ptr, index, op_input_or_output_desc, is_input}; 
+  ge::Format op_kernel_format = ge::FORMAT_FRACTAL_Z; 
+  int64_t group = 32;
+  ge::GeShape original_shape; 
+  ge::GeShape new_shape;
+  std::string op_type;
+  std::string op_name;
+  Status ret = fe::UpdateNewShapeAndFormat(update_info, op_kernel_format, group, original_shape, new_shape, op_type, op_name);
+  ge::Format new_format = update_info.op_input_or_output_desc.GetFormat();
+  int32_t sub_format = ge::GetSubFormat(new_format);
+  EXPECT_EQ(sub_format, 32);
+  EXPECT_EQ(ret, ge::SUCCESS);
+}
+
+TEST_F(STEST_OP_JUDGE_CONV3D, update_newshape_and_format_fail) {
+  OpKernelInfoPtr op_kernel_info_ptr;
+  InputOrOutputInfoPtr in_desc_ptr = std::make_shared<fe::InputOrOutputInfo>("x");
+  in_desc_ptr->supported_formats_.emplace_back(FORMAT_NC1HWC0);
+  in_desc_ptr->supported_formats_.emplace_back(FORMAT_NCHW);
+  in_desc_ptr->supported_dtypes_.emplace_back(DT_FLOAT);
+  in_desc_ptr->supported_dtypes_.emplace_back(DT_FLOAT16);
+  in_desc_ptr->supported_sub_formats_.emplace_back(32);
+
+  uint32_t matched_index;
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  OpDescPtr op_desc_0 = std::make_shared<OpDesc>("add", "Add");
+  vector<int64_t> dim(4, 4);
+  GeShape shape(dim);
+  GeTensorDesc out_desc(shape);
+  op_desc_0->AddInputDesc(out_desc);
+  op_desc_0->AddOutputDesc(out_desc);
+  NodePtr node_ptr = graph->AddNode(op_desc_0);
+  uint32_t index;
+  ge::GeTensorDesc op_input_or_output_desc;
+  bool is_input;
+  UpdateInfo update_info = {op_kernel_info_ptr, in_desc_ptr, matched_index, node_ptr, index, op_input_or_output_desc, is_input};
+  ge::Format op_kernel_format = ge::FORMAT_FRACTAL_Z;
+  int64_t group = 2;
+  ge::GeShape original_shape;
+  ge::GeShape new_shape;
+  std::string op_type;
+  std::string op_name;
+  Status ret = fe::UpdateNewShapeAndFormat(update_info, op_kernel_format, group, original_shape, new_shape, op_type, op_name);
+  ge::Format new_format = update_info.op_input_or_output_desc.GetFormat();
   EXPECT_EQ(ret, ge::FAILED);
 }
