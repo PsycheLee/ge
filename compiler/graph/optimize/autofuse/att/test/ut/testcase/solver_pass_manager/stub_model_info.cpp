@@ -27,6 +27,8 @@ ModelInfo CreateModelInfo()
   m->bind_multicore = false;
   m->is_last = false;
   m->is_node_innerest_dim = false;
+  sym_m->value_range.first = 1;
+  sym_m->value_range.second = 10000;
   m->size = sym_m;
   
   tilem->name = "tilem";
@@ -59,7 +61,14 @@ ModelInfo CreateModelInfo()
   model_info.arg_list.emplace_back(tilem);
   model_info.arg_list.emplace_back(stepm);
   model_info.arg_list.emplace_back(basem);
-  
+  Optional test_optional;
+  test_optional.idx = 1U;
+  test_optional.optional_name = "test";
+  test_optional.data_type = "int32_t";
+  test_optional.min_value = "1";
+  test_optional.max_value = "100";
+  model_info.optional_atts.emplace_back();
+
   // set n
   Expr expr_n = Var("n_size");
   Expr expr_tilen = Var("tilen_size");

@@ -160,6 +160,23 @@ void WriteTilingDataELement(CodePrinter& printer, std::set<std::string>& tiling_
 }
 #endif
 
+void WritePlatformFunc(CodePrinter &printer) {
+  printer.AddLine("  auto platformInfoPtr = context->GetPlatformInfo();");
+  printer.AddLine("  if (platformInfoPtr == nullptr) {");
+  printer.AddLine("    ATT_LOG(\"platformInfoPtr is nullptr!\");");
+  printer.AddLine("    return FAILED;");
+  printer.AddLine("  }");
+  printer.AddLine("  auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);");
+  printer.AddLine("  auto aivNum = ascendcPlatform.GetCoreNumAiv();");
+  printer.AddLine("  auto aicNum = ascendcPlatform.GetCoreNumAic();");
+  printer.AddLine("  auto ubSize;");
+  printer.AddLine("  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSize);");
+  printer.AddLine("  auto l1Size;");
+  printer.AddLine("  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L1, l1Size);");
+  printer.AddLine("  auto l0cSize;");
+  printer.AddLine("  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_C, l0cSize);");
+}
+
 void WriteCheckFunc(CodePrinter &printer, ArgsManager &args_manager) {
   // 获取输入数据有效值
   auto input_vars_cond = GetVarsValidCond(args_manager.GetInputVarsRange());
@@ -173,37 +190,28 @@ void WriteCheckFunc(CodePrinter &printer, ArgsManager &args_manager) {
   printer.AddLine("#endif");
   printer.AddLine("{");
   printer.AddLine("#ifdef OPEN_TILING_CTX");
-  printer.AddLine("  auto platformInfoPtr = context->GetPlatformInfo();");
-  printer.AddLine("  if (platformInfoPtr == nullptr) {");
-  printer.AddLine("    return FAILED;");
-  printer.AddLine("  }");
-  printer.AddLine("  auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);");
-  printer.AddLine("  auto aivNum = ascendcPlatform.GetCoreNumAiv();");
-  printer.AddLine("  auto aicNum = ascendcPlatform.GetCoreNumAic();");
-  printer.AddLine("  auto ubSize;");
-  printer.AddLine("  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSize);");
-  printer.AddLine("  auto l1Size;");
-  printer.AddLine("  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L1, l1Size);");
-  printer.AddLine("  auto l0cSize;");
-  printer.AddLine("  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_C, l0cSize);");
+  WritePlatformFunc(printer);
   printer.AddLine("  auto attrs = context->GetAttrs();");
   for (const auto &optional_att : optional_atts) {
     auto var_name = optional_att.optional_name + "_ptr";
     printer.AddLine("  auto " + var_name + " = attrs->GetAttrPointer<" +
                     optional_att.data_type + ">(" + std::to_string(optional_att.idx) + "U);");
     printer.AddLine("  if (" + var_name + " == nullptr) {");
+    printer.AddLine("    ATT_LOG(\"" + var_name + " is nullptr!\");");
     printer.AddLine("    return FAILED;");
     printer.AddLine("  }");
     printer.AddLine("  " + optional_att.data_type + " " + optional_att.optional_name + " = *" + var_name + ";");
     auto valid_cond = "(" + optional_att.optional_name + " < " + optional_att.min_value + ") || (" +
                       optional_att.optional_name + " > " + optional_att.max_value + ")";
     printer.AddLine("  if (" + valid_cond + ") {");
+    printer.AddLine("    ATT_LOG(\"" + valid_cond + ", invalid optional att!\");");
     printer.AddLine("    return FAILED;");
     printer.AddLine("  }");
   }
   printer.AddLine("#endif");
   for (const auto &var_cond : input_vars_cond) {
     printer.AddLine("  if (" + var_cond + ") {");
+    printer.AddLine("    ATT_LOG(\"" + var_cond + ", invalid input var!\");");
     printer.AddLine("    return FAILED;");
     printer.AddLine("  }");
   }

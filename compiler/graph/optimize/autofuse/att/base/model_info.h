@@ -32,7 +32,7 @@ struct SymInfo {
   explicit SymInfo(const Expr &e) : symbol_expr(e) {}
   virtual ~SymInfo() = default;
   Expr symbol_expr;
-  std::pair<int64_t, int64_t> value_range;
+  std::pair<int64_t, int64_t> value_range = {-1, -1};
 };
 using SymInfoPtr = std::shared_ptr<SymInfo>;
 
