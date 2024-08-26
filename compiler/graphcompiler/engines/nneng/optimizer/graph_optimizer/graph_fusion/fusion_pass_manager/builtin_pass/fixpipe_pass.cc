@@ -151,7 +151,7 @@ bool FixPipePass::JudgeCachePass(const FixPipeNodeInfo &node, stack<uint32_t> &i
   FE_LOGD("JudgeCachePass  cur_index= %d", cur_index);
   bool find_flag = false;
   if (index.empty() && node.GetIsHeadNode() &&
-      FixpipeComm::GetFixpipeCubeType(node.GetNode()) != FixpipeCubeType::NotCube) {
+      FixpipeComm::GetFixpipeCubeType(node.GetCubeNode()) != FixpipeCubeType::NotCube) {
     ret_index = 0;
     FE_LOGD("JudgeCachePass is headcubenode node = %s type = %s", node.GetNode()->GetName().c_str(),
             node.GetNode()->GetType().c_str());
@@ -1689,6 +1689,11 @@ Status FixPipePass::Fusion(ge::ComputeGraph &graph, Mapping &mapping, std::vecto
   ge::NodePtr conv_node = GetNodeFromMapping(kPatternConv, mapping);
   FE_CHECK_NOTNULL(conv_node);
   FE_CHECK_NOTNULL(conv_node->GetOpDesc());
+  if (conv_node->GetType() == kMerge) {
+    FE_LOGD("head node name = %s type = %s is merge not do with",
+            conv_node->GetName().c_str(), conv_node->GetType().c_str());
+    return NOT_CHANGED;
+  }
   if (FixpipeComm::CheckFixpipeAbilityAttr(conv_node->GetOpDesc(), FixpipeAbilityType::NodeCantAccess)) {
     FE_LOGD("Node[%s, %s] can not do fixpipe fusion.", conv_node->GetName().c_str(),
             conv_node->GetType().c_str());

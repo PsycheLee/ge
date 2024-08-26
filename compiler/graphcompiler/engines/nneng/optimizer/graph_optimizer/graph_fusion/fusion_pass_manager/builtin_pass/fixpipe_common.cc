@@ -116,7 +116,8 @@ const std::vector<std::string> kSupportFixpipeCubeTypeVec = {kDepthwiseConv2D,
                                                              kBatchMatMulV2,
                                                              kFullyConnection,
                                                              kDepthwiseConv2DBackpropFilterD,
-                                                             kDepthwiseConv2DBackpropInputD};
+                                                             kDepthwiseConv2DBackpropInputD,
+                                                             kMerge};
 const std::unordered_set<std::string> kSupportMultipleOutputCubeSet = {CONV2D,
                                                                        kDepthwiseConv2D};
 const std::unordered_set<std::string> kMatMulSet = {kMatMul,
