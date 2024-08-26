@@ -61,7 +61,8 @@ Status BufOccupyExpr::GetCoTensorSizeExpr(const std::vector<std::vector<TensorPt
   return SUCCESS;
 }
 
-Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareDef, Expr> &buffer_occup) {
+Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareDef, Expr> &buffer_occup,
+                                                std::map<std::string, Expr> &container_exprs) {
   for (auto &container : tuning_space_->containers) {
     Expr container_occup_expr;
     std::set<TensorPtr> co_tensors;  // 收集所用有同存节点的tensor
@@ -94,6 +95,7 @@ Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareDef, 
       ATTLOGD("Get container [%s] occupy : [%s]", container->name.c_str(),
               container_occup_expr->Str().c_str());
     }
+    container_exprs[container->name] = container_occup_expr;
     for (const auto &scope : container->buf_location) {
       SummaryBufferOccup(buffer_occup, scope, container_occup_expr);
       ATTLOGD("Get scope [%d] occupy : [%s]", static_cast<int32_t>(scope), buffer_occup[scope]->Str().c_str());
@@ -102,9 +104,10 @@ Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareDef, 
   return SUCCESS;
 }
 
-Status BufOccupyExpr::GetTotalBufferOccup(std::unordered_map<HardwareDef, Expr> &buffer_occup) {
+Status BufOccupyExpr::GetTotalBufferOccup(std::unordered_map<HardwareDef, Expr> &buffer_occup,
+                                          std::map<std::string, Expr> &container_exprs) {
   // 获取queue的buffer占用
-  GetBufferOccupInContainer(buffer_occup);
+  GetBufferOccupInContainer(buffer_occup, container_exprs);
   for (auto &bufferOccupItem : buffer_occup) {
     auto scopeIter = kScope2Str.find(bufferOccupItem.first);
     if (scopeIter == kScope2Str.end()) {

@@ -28,7 +28,8 @@ public:
   explicit BufOccupyExpr(const TuningSpacePtr &tuning_space) : tuning_space_(tuning_space) {}
   ~BufOccupyExpr() = default;
   // 按照hardware类型获取需要内存值总和，MAX(tensor_size) * buff_num
-  Status GetTotalBufferOccup(std::unordered_map<HardwareDef, Expr> &buffer_occup);
+  Status GetTotalBufferOccup(std::unordered_map<HardwareDef, Expr> &buffer_occup,
+                             std::map<std::string, Expr> &container_exprs);
 
 private:
   // 按照scope汇聚buffer size
@@ -39,7 +40,8 @@ private:
   Status GetCoTensorSizeExpr(const std::vector<std::vector<TensorPtr>> &co_tensors, Expr &expr);
 
   // GetTotalBufferOccup具体实现
-  Status GetBufferOccupInContainer(std::unordered_map<HardwareDef, Expr> &buffer_occup);
+  Status GetBufferOccupInContainer(std::unordered_map<HardwareDef, Expr> &buffer_occup,
+                                   std::map<std::string, Expr> &container_exprs);
 
   TuningSpacePtr tuning_space_;
 };

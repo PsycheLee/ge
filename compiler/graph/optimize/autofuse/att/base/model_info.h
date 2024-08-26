@@ -79,6 +79,8 @@ struct ModelInfo {
   std::map<std::string, std::vector<Expr>> leq_exprs;  // 用于描述不等式约束
   std::map<PipeType, Expr> objects;  // 用于描述目标表达式
   std::vector<AttAxisPtr> arg_list;  // 用于描述轴以及轴size的信息
+  std::map<std::string, Expr> container_exprs;
+  std::map<std::string, Expr> tensor_exprs;
 };
 
 using TilingModelInfo = std::vector<ModelInfo>;

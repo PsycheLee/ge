@@ -21,11 +21,12 @@
 #include "log.h"
 
 namespace att {
-Status GenerateTilingExpr::GetBufConstraint(std::map<HardwareDef, Expr> &hardware_cons) {
+Status GenerateTilingExpr::GetBufConstraint(std::map<HardwareDef, Expr> &hardware_cons,
+                                            std::map<std::string, Expr> &container_exprs) {
   std::unordered_map<HardwareDef, Expr> buffer_occupy;
   BufOccupEvaluatorExprPtr buf_evaluator = MakeShared<BufOccupyExpr>(tuning_space_);
   ATT_CHECK_NOTNULL(buf_evaluator, "Create buff evaluator expr failed.");
-  ATT_CHK_STATUS_RET(buf_evaluator->GetTotalBufferOccup(buffer_occupy),
+  ATT_CHK_STATUS_RET(buf_evaluator->GetTotalBufferOccup(buffer_occupy, container_exprs),
                      "Collect buf constraints failed.");
   for (const auto &buff : buffer_occupy) {
     hardware_cons[buff.first] = buff.second;
@@ -211,12 +212,31 @@ void GenerateTilingExpr::GetSparseArgs(std::vector<SparseArg> &sparse_args,
 }
 #endif
 
+Status GenerateTilingExpr::GetTensorExpr(std::map<std::string, Expr> &tensor_exprs) {
+  for (const auto &node : tuning_space_->node_infos) {
+    for (const auto &input : node.inputs) {
+      Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(input->name);
+      ATT_CHECK_NOTNULL(tensor_size_expr, "Tensor [%s] has no expr.", input->name.c_str());
+      tensor_exprs[input.name] = tensor_size_expr;
+    }
+    for (const auto &output : node.outputs) {
+      Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(output->name);
+      ATT_CHECK_NOTNULL(tensor_size_expr, "Tensor [%s] has no expr.", output->name.c_str());
+      tensor_exprs[output.name] = tensor_size_expr;
+    }
+  }
+  return SUCCESS;
+}
+
+
 Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
   ATT_CHK_STATUS_RET(ArgListManager::GetInstance().LoadArgList(tuning_space_),
                      "Get tuning args failed.");
   ATTLOGD("Get tuning args success.");
 
-  ATT_CHK_STATUS_RET(GetBufConstraint(model_info.hardware_cons),
+  ATT_CHK_STATUS_RET(GetTensorExpr(model_info.tensor_exprs), "Get tensor expr failed.");
+
+  ATT_CHK_STATUS_RET(GetBufConstraint(model_info.hardware_cons, model_info.container_exprs),
                      "Get buf constraints failed.");
   ATTLOGD("Get buf constraints success.");
 

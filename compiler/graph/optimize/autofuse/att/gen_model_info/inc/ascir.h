@@ -254,6 +254,26 @@ struct AttrField<Holder, ATTR_NAME, int64_t> {
 };
 
 template <typename Holder, const char *ATTR_NAME>
+struct AttrField<Holder, ATTR_NAME, const std::string &> {
+  Holder holder;
+
+ public:
+  void operator=(const std::string &other) {
+    ge::AttrUtils::SetStr(holder, ATTR_NAME, other);
+  }
+
+  std::string operator()() const {
+    std::string value;
+    ge::AttrUtils::GetStr(holder, ATTR_NAME, value);
+    return value;
+  }
+
+  operator std::string() const {
+    return this->operator()();
+  };
+};
+
+template <typename Holder, const char *ATTR_NAME>
 struct AttrField<Holder, ATTR_NAME, vector<Identifier>> {
   Holder holder;
 
@@ -716,6 +736,7 @@ using BufId = Identifier;
 using QueId = Identifier;
 using MergeScopeId = Identifier;
 using ReuseId = Identifier;
+using NameType = std::string;
 
 class TensorAttr {
  public:
@@ -732,12 +753,15 @@ class TensorAttr {
   static constexpr char MEM_HARDWARE[] = "ascir.tensor.mem.hardware";
   static constexpr char MEM_POSITION[] = "ascir.tensor.mem.position";
   static constexpr char MEM_BUF_IDS[] = "ascir.tensor.mem.buf_ids";
+  static constexpr char MEM_NAME[] = "ascir.tensor.mem.name";
 
   static constexpr char QUE_ID[] = "ascir.tensor.que.id";
   static constexpr char QUE_DEPTH[] = "ascir.tensor.que.depth";
   static constexpr char QUE_BUF_NUM[] = "ascir.tensor.que.buf_num";
+  static constexpr char QUE_NAME[] = "ascir.tensor.que.name";
 
   static constexpr char BUF_ID[] = "ascir.tensor.buf.id";
+  static constexpr char BUF_NAME[] = "ascir.tensor.buf.name";
 
   static constexpr char OPT_REUSE_ID[] = "ascir.tensor.opt.reuse_id";
   static constexpr char OPT_REF_TENSOR[] = "ascir.tensor.opt.ref_tensor";
@@ -757,16 +781,19 @@ class TensorAttr {
       Fields<MEM_HARDWARE, MemHardware> hardware;
       Fields<MEM_POSITION, Position> position;
       Fields<MEM_BUF_IDS, vector<BufId>> buf_ids;
+      Fields<MEM_NAME, NameType> name;
     } mem;
 
     union {
       Fields<QUE_ID, QueId> id;
       Fields<QUE_DEPTH, int64_t> depth;
       Fields<QUE_BUF_NUM, int64_t> buf_num;
+      Fields<QUE_NAME, NameType> name;
     } que;
 
     union {
       Fields<BUF_ID, BufId> id;
+      Fields<BUF_NAME, NameType> name;
     } buf;
 
     union {

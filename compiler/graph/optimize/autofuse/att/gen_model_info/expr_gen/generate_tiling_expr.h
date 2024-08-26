@@ -33,8 +33,12 @@ public:
 
   Status Generate(ModelInfo &model_info);
 private:
+  // 获取tensor内存占用表达式
+  Status GetTensorExpr(std::map<std::string, Expr> &tensor_exprs);
+
   // 获取内存相关的约束
-  Status GetBufConstraint(std::map<HardwareDef, Expr> &hardware_cons);
+  Status GetBufConstraint(std::map<HardwareDef, Expr> &hardware_cons,
+                          std::map<std::string, Expr> &container_exprs);
 
   // 获取算子流水约束
   Status GetPipePerformance(std::map<PipeType, Expr> &pipe_perf_object);
