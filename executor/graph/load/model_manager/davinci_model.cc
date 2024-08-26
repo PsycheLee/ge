@@ -3517,6 +3517,8 @@ Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
   GELOGI("[InputMergeCopy]CopyPlainData graph_%u type[F] dst[%p] src[%p] mem_size[%" PRIu64 "].",
          runtime_param_.graph_id, input_merge_copy_device_addr, input_merge_copy_mem_base_.get(),
          input_merge_copy_mem_size_);
+  GE_CHECK_NOTNULL(input_merge_copy_device_addr,
+                   "invalid input_merge_copy_device_addr value, input_merge_copy_device_addr is nullptr");
   GE_CHK_RT_RET(rtMemcpy(input_merge_copy_device_addr, input_merge_copy_mem_size_, input_merge_copy_mem_base_.get(),
                          input_merge_copy_mem_size_, RT_MEMCPY_HOST_TO_DEVICE));
 
@@ -3539,7 +3541,7 @@ Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
 
 Status DavinciModel::HandleInputData(InputData &input_data) {
   GE_TIMESTAMP_START(Model_SyncVarData);
-  if (UpdateStepInfo() != SUCCESS) {
+  if (UpdateStepInfoWithStream() != SUCCESS) {
     return FAILED;
   }
   if (is_first_execute_) {
@@ -3574,29 +3576,6 @@ Status DavinciModel::HandleInputData(InputData &input_data) {
   }
 
   return status;
-}
-
-Status DavinciModel::UpdateStepInfo() {
-  // iterator_count_ used both in tran and inferance, to get(or manager) resouces between diffrence run times
-  if ((global_step_addr_ != 0U) && (global_step_size_ != 0U)) {
-    GE_CHK_RT_RET(rtMemcpy(ValueToPtr(static_cast<uint64_t>(global_step_addr_)), global_step_size_, &iterator_count_,
-                           sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE));
-  }
-  return SUCCESS;
-}
-
-Status DavinciModel::UpdateStepInfoWithStream() {
-  // iterator_count_ used both in tran and inferance, to get(or manager) resouces between diffrence run times
-  if ((global_step_addr_ != 0U) && (global_step_size_ != 0U)) {
-    if (is_async_mode_) {
-      GE_CHK_RT_RET(rtMemcpyAsync(ValueToPtr(static_cast<uint64_t>(global_step_addr_)), global_step_size_,
-                                  &iterator_count_, sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE_EX, rt_model_stream_));
-    } else {
-      GE_CHK_RT_RET(rtMemcpy(ValueToPtr(static_cast<uint64_t>(global_step_addr_)), global_step_size_,
-                             &iterator_count_, sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE));
-    }
-  }
-  return SUCCESS;
 }
 
 Status DavinciModel::InitFusionProfiling(const FusionOpInfo &fusion_op_info) {
@@ -3980,9 +3959,23 @@ Status DavinciModel::CopyOutputForNoZeroCopy(const std::vector<gert::Tensor> &ou
   return SUCCESS;
 }
 
+Status DavinciModel::UpdateStepInfoWithStream() {
+  // iterator_count_ used both in tran and inferance, to get(or manager) resouces between diffrence run times
+  if ((global_step_addr_ != 0U) && (global_step_size_ != 0U)) {
+    if (is_async_mode_) {
+      GE_CHK_RT_RET(rtMemcpyAsync(ValueToPtr(static_cast<uint64_t>(global_step_addr_)), global_step_size_,
+                                  &iterator_count_, sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE_EX, rt_model_stream_));
+    } else {
+      GE_CHK_RT_RET(rtMemcpy(ValueToPtr(static_cast<uint64_t>(global_step_addr_)), global_step_size_,
+                             &iterator_count_, sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE));
+    }
+  }
+  return SUCCESS;
+}
+
 Status DavinciModel::CopyOutputData(const std::vector<gert::Tensor> &output_tensor) {
   if (!has_output_node_) {
-    return UpdateStepInfo();
+    return UpdateStepInfoWithStream();
   }
 
   GE_ASSERT_SUCCESS(CopyOutputForNoZeroCopy(output_tensor, output_indexes_to_copy_info_));
@@ -3997,7 +3990,7 @@ Status DavinciModel::CopyOutputData(const std::vector<gert::Tensor> &output_tens
 Status DavinciModel::CopyOutputData(const OutputData &output_data,
     const std::vector<GeTensor> &output_tensor) {
   if (!has_output_node_) {
-    return UpdateStepInfo();
+    return UpdateStepInfoWithStream();
   }
 
   GE_ASSERT_SUCCESS(CopyOutputForNoZeroCopy(output_tensor, output_data.blobs, output_indexes_to_copy_info_));
@@ -4021,7 +4014,7 @@ Status DavinciModel::CopyOutputData(const OutputData &output_data,
 ///
 Status DavinciModel::CopyOutputDataLegacy(const OutputData &output_data) {
   if (!has_output_node_) {
-    return UpdateStepInfo();
+    return UpdateStepInfoWithStream();
   }
 
   if (output_data.blobs.size() != output_data_info_.size()) {
@@ -4046,7 +4039,7 @@ Status DavinciModel::CopyOutputDataLegacy(const OutputData &output_data) {
 
     void *output_addr = output.second.GetBasicAddr();
     const DataBuffer &buffer = blobs.at(output_idx);
-    const auto kind = GetRtMemcpyKindByPlacement(buffer.placement, false);
+    auto kind = GetRtMemcpyKindByPlacement(buffer.placement, false);
     const bool feed_by_zero_copy = (kind == RT_MEMCPY_DEVICE_TO_DEVICE) &&
                                    (copy_only_addrs_.Count(PtrToValue(output_addr)) == 0);
     if (feed_by_zero_copy) {
@@ -4061,7 +4054,7 @@ Status DavinciModel::CopyOutputDataLegacy(const OutputData &output_data) {
     const bool is_no_tiling = (output_idx < output_no_tiling_flag_.size()) ? output_no_tiling_flag_[output_idx] : false;
     GE_CHK_STATUS_RET(CheckBufferSizeValid(is_dynamic_, is_no_tiling, buffer.length, mem_size),
                       "[Check][Param] Buffer.length:%lu in output blob < data_size:%lu in output_data_info, index:%u, "
-                      "model_id:%u", buffer.length, mem_size, output.first, model_id_);
+                      "model_id:%u.", buffer.length, mem_size, output.first, model_id_);
     // refresh copied data len
     int64_t data_size = output.second.GetDataSize();
     if (is_no_tiling || is_online_infer_dynamic_) {
@@ -4074,6 +4067,7 @@ Status DavinciModel::CopyOutputDataLegacy(const OutputData &output_data) {
       }
     }
     const uint64_t copied_size = static_cast<uint64_t>(data_size);
+    kind = (is_async_mode_ && (kind == RT_MEMCPY_HOST_TO_DEVICE)) ? RT_MEMCPY_HOST_TO_DEVICE_EX : kind;
     GELOGI("CopyPlainData memcpy %s graph_%u type[F] output[%u] dst[%p] memaddr[%p] mem_size[%lu] datasize[%lu]",
            (is_async_mode_ ? "async" : "sync"), runtime_param_.graph_id, output.first, buffer.data, output_addr,
            copied_size, buffer.length);
@@ -4184,7 +4178,7 @@ std::vector<int64_t> DavinciModel::GetGertTensorDims(gert::Shape &gert_shape) {
 
 void DavinciModel::UpdateOutputTensorShape(std::vector<gert::Tensor> &output_tensor) {
   if ((!is_online_infer_dynamic_) && (!has_no_tiling_output_)) {
-    GELOGI("No need to update output tensor shape");
+    GELOGI("No need to update output tensor shape.");
     return;
   }
   for (size_t output_idx = 0UL; output_idx < output_tensor.size(); ++output_idx) {
@@ -4203,7 +4197,7 @@ void DavinciModel::UpdateOutputTensorShape(std::vector<gert::Tensor> &output_ten
         GeShapeAsRtShape(GeShape(shape_it->second),
             output_tensor[output_idx].MutableStorageShape());
         const auto after_dims = GetGertTensorDims(output_tensor[output_idx].MutableStorageShape());
-        GELOGI("Output index[%zu] shape update from [%s] to [%s]",
+        GELOGI("Output index[%zu] shape update from [%s] to [%s].",
                output_idx, ToString(before_dims).c_str(), ToString(after_dims).c_str());
       }
     }
@@ -4212,7 +4206,7 @@ void DavinciModel::UpdateOutputTensorShape(std::vector<gert::Tensor> &output_ten
 
 void DavinciModel::UpdateOutputTensorShape(std::vector<GeTensor> &output_tensor) {
   if ((!is_online_infer_dynamic_) && (!has_no_tiling_output_)) {
-    GELOGI("No need to update output tensor shape");
+    GELOGI("No need to update output tensor shape.");
     return;
   }
   for (size_t output_idx = 0UL; output_idx < output_tensor.size(); ++output_idx) {
@@ -4229,7 +4223,7 @@ void DavinciModel::UpdateOutputTensorShape(std::vector<GeTensor> &output_tensor)
         const auto before_dims = output_tensor[output_idx].GetTensorDesc().GetShape().GetDims();
         output_tensor[output_idx].MutableTensorDesc().SetShape(GeShape(shape_it->second));
         const auto after_dims = output_tensor[output_idx].GetTensorDesc().GetShape().GetDims();
-        GELOGI("Output index[%zu] shape update from [%s] to [%s]",
+        GELOGI("Output index[%zu] shape update from [%s] to [%s].",
                output_idx, ToString(before_dims).c_str(), ToString(after_dims).c_str());
       }
     }

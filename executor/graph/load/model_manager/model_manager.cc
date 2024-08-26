@@ -2415,8 +2415,9 @@ Status ModelManager::LaunchKernelCheckAicpuOp(const std::vector<std::string> &ai
 
   // Check the response
   const void *const d_op_check_info_res = ValueToPtr(PtrToValue(args.get()) + op_check_info_req.offSetLen);
-  GE_CHK_RT(rtMemcpy(&op_check_info_res, sizeof(SysOpCheckResp), d_op_check_info_res, sizeof(SysOpCheckResp),
-                     RT_MEMCPY_DEVICE_TO_HOST));
+  ret = memcpy_s(&op_check_info_res, sizeof(SysOpCheckResp),
+                 d_op_check_info_res, sizeof(SysOpCheckResp));
+  GE_CHK_BOOL_RET_STATUS(ret == EOK, FAILED, "copy check info res failed");
 
   if (op_check_info_res.isWithoutJson) {
     GELOGI("No need to check aicpu in this scenoria.");
