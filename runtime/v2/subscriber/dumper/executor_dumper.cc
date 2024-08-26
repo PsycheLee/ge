@@ -603,18 +603,6 @@ bool ExecutorDumper::IsDavinciModelExist() const {
   return false;
 }
 
-ge::Status ExecutorDumper::SetForDumpDebug() {
-  if (!ge::DumpManager::GetInstance().GetDumpProperties(session_id_).IsOpDebugOpen()) {
-    return ge::SUCCESS;
-  }
-  GE_ASSERT_NOTNULL(extend_info_->root_graph);
-  if (ge::GraphUtils::IsSingleOpScene(extend_info_->root_graph)) {
-    ge::DumpManager::GetInstance().SetDumpOpSwitch(session_id_, kDumpStatusOpen);
-    GELOGI("[Dumper] Set single op flag for dump debug.");
-  }
-  return ge::SUCCESS;
-}
-
 bool ExecutorDumper::IsSingleOpScene() const {
   if (extend_info_->root_graph != nullptr) {
     return ge::GraphUtils::IsSingleOpScene(extend_info_->root_graph);
@@ -1313,7 +1301,6 @@ ge::Status ExecutorDumper::ClearDumpOpDebug() {
 ge::Status ExecutorDumper::OverflowDump(const Node *node, ExecutorEvent event) {
   if (event == ExecutorEvent::kModelStart) {
     GE_ASSERT_SUCCESS(Init());
-    GE_ASSERT_SUCCESS(SetForDumpDebug());
     GE_ASSERT_SUCCESS(SaveSessionId());
     GE_ASSERT_SUCCESS(SetGlobalStepAddr());
     GE_ASSERT_SUCCESS(SaveRtStream());
