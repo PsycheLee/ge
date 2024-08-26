@@ -560,7 +560,7 @@ void HeterogeneousDeployPlanner::AddDynamicSchedRelation(std::map<std::string, P
       resolved_model_relation.root_model_endpoint_info.sched_input_queue_names.emplace_back(queue_name);
       resolved_model_relation.root_model_endpoint_info.sched_output_queue_names.emplace_back(request_queue_name);
       GELOGI("DynamicSched model datagw request queue_name=%s, reponse queue_name=%s.",
-             request_queue_name, queue_name.c_str());
+             request_queue_name.c_str(), queue_name.c_str());
 
       Endpoint queue_def(queue_name, EndpointType::kQueue);
       QueueNodeUtils(queue_def).SetDepth(kDepDefQueDepth).SetEnqueuePolicy("FIFO").
