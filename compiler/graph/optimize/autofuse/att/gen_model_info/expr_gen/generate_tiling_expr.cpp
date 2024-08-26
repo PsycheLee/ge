@@ -141,6 +141,7 @@ Status GenerateTilingExpr::MakeArg(const SubAxisPtr &sub_axis,
     auto size = MakeShared<SymConstInfo>(expr);
     ATT_CHECK_NOTNULL(size, "Create sym const info failed.");
     size->const_value = static_cast<uint32_t>(sub_axis->value);
+    size->value_range = sub_axis->repeat.value_range;
     arg_info->size = size;
   }
 
@@ -155,9 +156,7 @@ Status GenerateTilingExpr::GetSubAxisArgs(std::vector<AttAxisPtr> &arg_lists) {
     ATT_CHK_STATUS_RET(MakeArg(sub_axis, tuning_space_->related_scopes, arg_info),
                        "Make arg info failed.");
     relation[sub_axis] = arg_info;
-    if (sub_axis->axis_type != AxisPosition::OUTER) {
-      arg_lists.emplace_back(arg_info);
-    }
+    arg_lists.emplace_back(arg_info);
   }
   // 构造轴依赖关系
   for (auto iter : relation) {
@@ -217,12 +216,12 @@ Status GenerateTilingExpr::GetTensorExpr(std::map<std::string, Expr> &tensor_exp
     for (const auto &input : node.inputs) {
       Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(input->name);
       ATT_CHECK_NOTNULL(tensor_size_expr, "Tensor [%s] has no expr.", input->name.c_str());
-      tensor_exprs[input.name] = tensor_size_expr;
+      tensor_exprs[input->name] = tensor_size_expr;
     }
     for (const auto &output : node.outputs) {
       Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(output->name);
       ATT_CHECK_NOTNULL(tensor_size_expr, "Tensor [%s] has no expr.", output->name.c_str());
-      tensor_exprs[output.name] = tensor_size_expr;
+      tensor_exprs[output->name] = tensor_size_expr;
     }
   }
   return SUCCESS;
@@ -234,7 +233,7 @@ Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
                      "Get tuning args failed.");
   ATTLOGD("Get tuning args success.");
 
-  ATT_CHK_STATUS_RET(GetTensorExpr(model_info.tensor_exprs), "Get tensor expr failed.");
+  // ATT_CHK_STATUS_RET(GetTensorExpr(model_info.tensor_exprs), "Get tensor expr failed.");
 
   ATT_CHK_STATUS_RET(GetBufConstraint(model_info.hardware_cons, model_info.container_exprs),
                      "Get buf constraints failed.");
@@ -244,9 +243,7 @@ Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
                      "Get core constraints failed.");
   ATTLOGD("Get core constraints success.");
 
-  ATT_CHK_STATUS_RET(GetDepthConstraint(model_info.leq_exprs),
-                     "Get depth constraints failed.");
-
+  // 队列深度无需约束ATT_CHK_STATUS_RET(GetDepthConstraint(model_info.leq_exprs), "Get depth constraints failed.");
   ATT_CHK_STATUS_RET(GetPipePerformance(model_info.objects),
                      "Get perf objects failed.");
   ATTLOGD("Get perf objects success.");
@@ -262,6 +259,7 @@ Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
   GetAxisConstraints(model_info.eq_exprs, model_info.leq_exprs);
   ATTLOGD("Get constraints success.");
 
+  model_info.optional_atts = tuning_space_->optional_atts;
   return SUCCESS;
 }
 

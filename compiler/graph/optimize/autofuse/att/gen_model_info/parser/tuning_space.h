@@ -26,6 +26,7 @@
 #include "graph/node.h"
 #include "base_types.h"
 #include "base_expr.h"
+#include "model_info.h"
 
 namespace att {
 constexpr int32_t kVarValue = -1;
@@ -257,6 +258,7 @@ struct TuningSpace {
   std::vector<NodeInfo> node_infos; // 所有ascir api信息
   std::vector<SizeInfo> block_dim; // block outer轴大小
   std::map<SubAxisPtr, std::set<HardwareDef>> related_scopes; // 向量轴涉及多少mem 类型
+  std::vector<Optional> optional_atts; // graph的可选属性信息
 };
 using TuningSpacePtr = std::shared_ptr<TuningSpace>;
 } // namespace att

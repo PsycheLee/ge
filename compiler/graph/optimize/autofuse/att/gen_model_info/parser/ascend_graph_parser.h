@@ -108,6 +108,9 @@ private:
 
   Status ParserSparseInfos(const ascir::Graph &graph);
 
+  // 解析ascir graph可选属性信息
+  void ParserOptionalInfos(const ascir::Graph &graph);
+
   // 打印tuning space信息
   std::string TuningSpacePrint(const SubAxis &sub_axis);
 

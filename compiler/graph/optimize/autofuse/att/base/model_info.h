@@ -32,6 +32,7 @@ struct SymInfo {
   explicit SymInfo(const Expr &e) : symbol_expr(e) {}
   virtual ~SymInfo() = default;
   Expr symbol_expr;
+  std::pair<int64_t, int64_t> value_range;
 };
 using SymInfoPtr = std::shared_ptr<SymInfo>;
 
@@ -41,7 +42,6 @@ struct SymVarInfo : public SymInfo {
   uint32_t align{1u};
   std::vector<HardwareDef> related_scope;
   Expr max_value;
-  std::pair<int64_t, int64_t> value_range;
 };
 using SymVarInfoPtr = std::shared_ptr<SymVarInfo>;
 
@@ -72,6 +72,14 @@ struct ATTConfig {
 };
 #endif
 
+struct Optional {
+  uint32_t idx;
+  std::string optional_name;
+  std::string data_type;
+  std::string min_value;
+  std::string max_value;
+};
+
 struct ModelInfo {
   uint32_t tiling_case_id;
   std::map<HardwareDef, Expr> hardware_cons;  // 用于描述硬件约束
@@ -81,6 +89,7 @@ struct ModelInfo {
   std::vector<AttAxisPtr> arg_list;  // 用于描述轴以及轴size的信息
   std::map<std::string, Expr> container_exprs;
   std::map<std::string, Expr> tensor_exprs;
+  std::vector<Optional> optional_atts;
 };
 
 using TilingModelInfo = std::vector<ModelInfo>;

@@ -35,12 +35,12 @@ void FaBeforeAutoFuse(ascir::Graph &graph) {
   auto ONE = ascir::SizeExpr::One();
   auto ZERO = ascir::SizeExpr::Zero();
 
-  auto B = graph.CreateSizeVar("B");
-  auto N = graph.CreateSizeVar("N");
-  auto G = graph.CreateSizeVar("G");
-  auto S1 = graph.CreateSizeVar("S1");
-  auto S2 = graph.CreateSizeVar("S2");
-  auto D = graph.CreateSizeVar("D");
+  auto B = graph.CreateSizeVar("B", 1, 100000);
+  auto N = graph.CreateSizeVar("N", 1, 100000);
+  auto G = graph.CreateSizeVar("G", 1, 100000);
+  auto S1 = graph.CreateSizeVar("S1", 1, 100000);
+  auto S2 = graph.CreateSizeVar("S2", 1, 100000);
+  auto D = graph.CreateSizeVar("D", 1, 100000);
   auto BL = graph.CreateSizeVar("BL", 8);
 
   auto b = graph.CreateAxis("b", B);
@@ -50,6 +50,7 @@ void FaBeforeAutoFuse(ascir::Graph &graph) {
   auto s2 = graph.CreateAxis("s2", S2);
   auto d = graph.CreateAxis("d", D);
   auto bl = graph.CreateAxis("l", BL);
+  graph.CreateOptionalAtt("head_num", 1, 1, 10);
 
   auto bmm1ResAxis = {b.id, n.id, g.id, s1.id, s2.id, d.id, bl.id};
   std::initializer_list<ascir::SizeExpr> bmm1ResRepeat = {B, N, G, S1, S2, ONE, ONE};

@@ -71,7 +71,6 @@ struct SizeVar {
     SIZE_TYPE_CONST = 1,
   };
   static const char *TypeStr(Type type);
-
   SizeVarId id;
   std::string name;
 
@@ -254,7 +253,7 @@ struct AttrField<Holder, ATTR_NAME, int64_t> {
 };
 
 template <typename Holder, const char *ATTR_NAME>
-struct AttrField<Holder, ATTR_NAME, const std::string &> {
+struct AttrField<Holder, ATTR_NAME, std::string> {
   Holder holder;
 
  public:
@@ -455,6 +454,8 @@ struct AttrField<Holder, ATTR_NAME_PREFIX, std::vector<ascir::Axis>> {
   static const std::string ALIGN;
   static const std::string ALLOW_OVERSIZE_AXIS;
   static const std::string ALLOW_UNALIGNED_TAIL;
+  static const std::string MIN_VALUE;
+  static const std::string MAX_VALUE;
 
   void operator=(std::initializer_list<ascir::Axis> &&values) {
     ge::AttrUtils::SetInt(holder, NUM.c_str(), values.size());
@@ -467,6 +468,8 @@ struct AttrField<Holder, ATTR_NAME_PREFIX, std::vector<ascir::Axis>> {
     std::vector<int32_t> aligns;
     std::vector<bool> allow_oversize_axis;
     std::vector<bool> allow_unaligned_tail;
+    std::vector<int64_t> min_values;
+    std::vector<int64_t> max_values;
 
     for (auto axis : values) {
       names.push_back(axis.name);
@@ -477,6 +480,8 @@ struct AttrField<Holder, ATTR_NAME_PREFIX, std::vector<ascir::Axis>> {
       aligns.push_back(axis.align);
       allow_oversize_axis.push_back(axis.allow_oversize_axis);
       allow_unaligned_tail.push_back(axis.allow_unaligned_tail);
+      min_values.push_back(axis.size.value_range.first);
+      max_values.push_back(axis.size.value_range.second);
     }
 
     ge::AttrUtils::SetListStr(holder, NAME, names);
@@ -487,6 +492,8 @@ struct AttrField<Holder, ATTR_NAME_PREFIX, std::vector<ascir::Axis>> {
     ge::AttrUtils::SetListInt(holder, ALIGN, aligns);
     ge::AttrUtils::SetListBool(holder, ALLOW_OVERSIZE_AXIS, allow_oversize_axis);
     ge::AttrUtils::SetListBool(holder, ALLOW_UNALIGNED_TAIL, allow_unaligned_tail);
+    ge::AttrUtils::SetListInt(holder, MIN_VALUE, min_values);
+    ge::AttrUtils::SetListInt(holder, MAX_VALUE, max_values);
   }
 
   vector<Axis> operator()() const {
@@ -498,6 +505,8 @@ struct AttrField<Holder, ATTR_NAME_PREFIX, std::vector<ascir::Axis>> {
     std::vector<int32_t> aligns;
     std::vector<bool> allow_oversize_axis;
     std::vector<bool> allow_unaligned_tail;
+    std::vector<int64_t> min_values;
+    std::vector<int64_t> max_values;
 
     ge::AttrUtils::GetListStr(holder, NAME, names);
     ge::AttrUtils::GetListInt(holder, TYPE, types);
@@ -507,6 +516,8 @@ struct AttrField<Holder, ATTR_NAME_PREFIX, std::vector<ascir::Axis>> {
     ge::AttrUtils::GetListInt(holder, ALIGN, aligns);
     ge::AttrUtils::GetListBool(holder, ALLOW_OVERSIZE_AXIS, allow_oversize_axis);
     ge::AttrUtils::GetListBool(holder, ALLOW_UNALIGNED_TAIL, allow_unaligned_tail);
+    ge::AttrUtils::GetListInt(holder, MIN_VALUE, min_values);
+    ge::AttrUtils::GetListInt(holder, MAX_VALUE, max_values);
 
     std::vector<ascir::Axis> result;
     result.reserve(names.size());
@@ -517,6 +528,8 @@ struct AttrField<Holder, ATTR_NAME_PREFIX, std::vector<ascir::Axis>> {
       axis.type = types[i];
       axis.size.nums = size_nums[i];
       axis.size.dens = size_dens[i];
+      axis.size.value_range.first = min_values[i];
+      axis.size.value_range.second = max_values[i];
       axis.from = from[i];
       axis.align = aligns[i];
       axis.allow_oversize_axis = allow_oversize_axis[i];
@@ -571,6 +584,12 @@ const std::string AttrField<Holder, ATTR_NAME_PREFIX, std::vector<ascir::Axis>>:
 template <typename Holder, const char *ATTR_NAME_PREFIX>
 const std::string AttrField<Holder, ATTR_NAME_PREFIX, std::vector<ascir::Axis>>::ALLOW_UNALIGNED_TAIL{std::string(ATTR_NAME_PREFIX) +
                                                                                       ".allow_unaligned_tail"};
+template <typename Holder, const char *ATTR_NAME_PREFIX>
+const std::string AttrField<Holder, ATTR_NAME_PREFIX, std::vector<ascir::Axis>>::MIN_VALUE{std::string(ATTR_NAME_PREFIX) +
+                                                                                           ".min_value"};
+template <typename Holder, const char *ATTR_NAME_PREFIX>
+const std::string AttrField<Holder, ATTR_NAME_PREFIX, std::vector<ascir::Axis>>::MAX_VALUE{std::string(ATTR_NAME_PREFIX) +
+                                                                                           ".max_value"};
 
 template <typename Holder, const char *ATTR_NAME_PREFIX>
 struct AttrField<Holder, ATTR_NAME_PREFIX, std::vector<ascir::Sparse>> {
@@ -1205,17 +1224,127 @@ class NodeViewVisitorConst : protected NodeViewVisitor {
   explicit inline NodeViewVisitorConst(NodeViewVisitor &other) : NodeViewVisitor(other) {}
 };
 
+struct Optional {
+  uint32_t idx;
+  std::string optional_name;
+  std::string data_type;
+  std::string min_value;
+  std::string max_value;
+};
+
+template <typename Holder, const char *ATTR_NAME_PREFIX>
+struct AttrField<Holder, ATTR_NAME_PREFIX, std::vector<Optional>> {
+  Holder holder;
+
+ public:
+  static const std::string NUM;
+  static const std::string IDX;
+  static const std::string NAME;
+  static const std::string DATA_TYPE;
+  static const std::string MIN_VALUE;
+  static const std::string MAX_VALUE;
+
+  void operator=(std::initializer_list<ascir::Optional> &&values) {
+    ge::AttrUtils::SetInt(holder, NUM.c_str(), values.size());
+
+    std::vector<uint32_t> idxs;
+    std::vector<std::string> optional_names;
+    std::vector<std::string> data_types;
+    std::vector<std::string> min_values;
+    std::vector<std::string> max_values;
+
+    for (auto value : values) {
+      idxs.push_back(value.idx);
+      optional_names.push_back(value.optional_name);
+      data_types.push_back(value.data_type);
+      min_values.push_back(value.min_value);
+      max_values.push_back(value.max_value);
+    }
+
+    ge::AttrUtils::SetListInt(holder, IDX, idxs);
+    ge::AttrUtils::SetListStr(holder, NAME, optional_names);
+    ge::AttrUtils::SetListStr(holder, DATA_TYPE, data_types);
+    ge::AttrUtils::SetListStr(holder, MIN_VALUE, min_values);
+    ge::AttrUtils::SetListStr(holder, MAX_VALUE, max_values);
+  }
+
+  vector<Optional> operator()() const {
+    std::vector<uint32_t> idxs;
+    std::vector<std::string> optional_names;
+    std::vector<std::string> data_types;
+    std::vector<std::string> min_values;
+    std::vector<std::string> max_values;
+
+    ge::AttrUtils::GetListInt(holder, IDX, idxs);
+    ge::AttrUtils::GetListStr(holder, NAME, optional_names);
+    ge::AttrUtils::GetListStr(holder, DATA_TYPE, data_types);
+    ge::AttrUtils::GetListStr(holder, MIN_VALUE, min_values);
+    ge::AttrUtils::GetListStr(holder, MAX_VALUE, max_values);
+
+    std::vector<ascir::Optional> result;
+    result.reserve(optional_names.size());
+    for (size_t i = 0U; i < optional_names.size(); ++i) {
+      ascir::Optional optional;
+      optional.idx = idxs[i];
+      optional.optional_name = optional_names[i];
+      optional.data_type = data_types[i];
+      optional.min_value = min_values[i];
+      optional.max_value = max_values[i];
+      result.push_back(optional);
+    }
+
+    return result;
+  }
+
+  Axis operator[](int index) const {
+    int64_t num = 0;
+    ge::AttrUtils::GetInt(holder, NUM.c_str(), num);
+    if (index >= num) {
+      throw std::out_of_range("index out of range");
+    }
+
+    return this->operator()()[index];
+  }
+
+  int64_t Size() const {
+    int64_t num = 0;
+    ge::AttrUtils::GetInt(holder, NUM.c_str(), num);
+    return num;
+  }
+};
+
+template <typename Holder, const char *ATTR_NAME_PREFIX>
+const std::string AttrField<Holder, ATTR_NAME_PREFIX, std::vector<ascir::Optional>>::NUM{
+    std::string(ATTR_NAME_PREFIX) + ".num"};
+template <typename Holder, const char *ATTR_NAME_PREFIX>
+const std::string AttrField<Holder, ATTR_NAME_PREFIX, std::vector<ascir::Optional>>::IDX{
+    std::string(ATTR_NAME_PREFIX) + ".idx"};
+template <typename Holder, const char *ATTR_NAME_PREFIX>
+const std::string AttrField<Holder, ATTR_NAME_PREFIX, std::vector<ascir::Optional>>::NAME{
+    std::string(ATTR_NAME_PREFIX) + ".name"};
+template <typename Holder, const char *ATTR_NAME_PREFIX>
+const std::string AttrField<Holder, ATTR_NAME_PREFIX, std::vector<ascir::Optional>>::DATA_TYPE{
+    std::string(ATTR_NAME_PREFIX) + ".data_type"};
+template <typename Holder, const char *ATTR_NAME_PREFIX>
+const std::string AttrField<Holder, ATTR_NAME_PREFIX, std::vector<ascir::Optional>>::MIN_VALUE{
+    std::string(ATTR_NAME_PREFIX) + ".min_value"};
+template <typename Holder, const char *ATTR_NAME_PREFIX>
+const std::string AttrField<Holder, ATTR_NAME_PREFIX, std::vector<ascir::Optional>>::MAX_VALUE{
+    std::string(ATTR_NAME_PREFIX) + ".max_value"};
+
 class Graph : public ge::Graph {
  public:
   static constexpr char SIZE_VAR[] = "ascir.graph.size_var";
   static constexpr char AXIS[] = "ascir.graph.axis";
   static constexpr char SPARSE[] = "ascir.graph.sparse";
+  static constexpr char OPTIONAL[] = "ascir.graph.optional";
 
   union {
     ge::AttrHolder *holder;
     AttrField<ge::AttrHolder *, SIZE_VAR, std::vector<SizeVar>> size_var;
     AttrField<ge::AttrHolder *, AXIS, std::vector<Axis>> axis;
     AttrField<ge::AttrHolder *, SPARSE, std::vector<Sparse>> sparse;
+    AttrField<ge::AttrHolder *, OPTIONAL, std::vector<Optional>> optional;
   };
 
   /* Every time setting the input will build new graph,
@@ -1228,11 +1357,17 @@ class Graph : public ge::Graph {
 
   void AddNode(ge::Operator &op);
 
-  SizeVar CreateSizeVar(const std::string &name, SizeVar::Type type, int64_t value);
+  SizeVar CreateSizeVar(const std::string &name, SizeVar::Type type, int64_t value,
+                        const int64_t min_value, const int64_t max_value);
   SizeVar CreateSizeVar(const std::string &name);
   SizeVar CreateSizeVar(const std::string &name, const int64_t value);
   SizeVar CreateSizeVar(const std::string &name, const int64_t min_value, const int64_t max_value);
-
+  int32_t CreateOptionalAtt(const std::string &name, uint32_t idx, int32_t min_value, int32_t max_value);
+  int32_t CreateOptionalAtt(const std::string &name, uint32_t idx, uint32_t min_value, uint32_t max_value);
+  int32_t CreateOptionalAtt(const std::string &name, uint32_t idx, float min_value, float max_value);
+  int32_t CreateOptionalAtt(const std::string &name, uint32_t idx, int8_t min_value, int8_t max_value);
+  int32_t CreateOptionalAtt(const std::string &name, uint32_t idx, const std::string &data_type,
+                            const std::string &min_value, const std::string &max_value);
   /**
    * Construct a new ORIGINAL axis.
    * @detail

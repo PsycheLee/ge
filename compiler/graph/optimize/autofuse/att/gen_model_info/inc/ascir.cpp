@@ -167,7 +167,8 @@ Graph &Graph::SetInputs(const std::vector<ge::Operator> &inputs) {
   return *this;
 }
 
-SizeVar Graph::CreateSizeVar(const std::string &name, SizeVar::Type type, int64_t value) {
+SizeVar Graph::CreateSizeVar(const std::string &name, SizeVar::Type type, int64_t value,
+                             const int64_t min_value, const int64_t max_value) {
   int64_t num_of_size_var = 0;
   ge::AttrUtils::GetInt(this->holder, this->size_var.NUM, num_of_size_var);
 
@@ -176,8 +177,8 @@ SizeVar Graph::CreateSizeVar(const std::string &name, SizeVar::Type type, int64_
   new_size.name = name;
   new_size.type = type;
   new_size.value = value;
-  new_size.value_range.first = 0;
-  new_size.value_range.second = 0;
+  new_size.value_range.first = min_value;
+  new_size.value_range.second = max_value;
 
   vector<string> size_names;
   vector<Axis::Type> size_types;
@@ -201,17 +202,15 @@ SizeVar Graph::CreateSizeVar(const std::string &name, SizeVar::Type type, int64_
 }
 
 SizeVar Graph::CreateSizeVar(const std::string &name) {
-  return Graph::CreateSizeVar(name, SizeVar::SIZE_TYPE_VAR, 0);
+  return Graph::CreateSizeVar(name, SizeVar::SIZE_TYPE_VAR, 0, -1, -1);
 }
 
 SizeVar Graph::CreateSizeVar(const std::string &name, const int64_t value) {
-  return Graph::CreateSizeVar(name, SizeVar::SIZE_TYPE_CONST, value);
+  return Graph::CreateSizeVar(name, SizeVar::SIZE_TYPE_CONST, value, -1, -1);
 }
 
 SizeVar Graph::CreateSizeVar(const std::string &name, const int64_t min_value, const int64_t max_value) {
-  SizeVar var = Graph::CreateSizeVar(name, SizeVar::SIZE_TYPE_VAR, 0);
-  var.value_range.first = min_value;
-  var.value_range.second = max_value;
+  SizeVar var = Graph::CreateSizeVar(name, SizeVar::SIZE_TYPE_VAR, 0, min_value, max_value);
   return var;
 }
 
@@ -237,6 +236,8 @@ Axis Graph::CreateAxis(const std::string &name, Axis::Type type, const SizeExpr 
   vector<int32_t> aligns;
   vector<bool> allow_oversize_axis;
   vector<bool> allow_unaligned_tail;
+  std::vector<int64_t> min_values;
+  std::vector<int64_t> max_values;
 
   ge::AttrUtils::GetListStr(this->holder, this->axis.NAME, axis_names);
   ge::AttrUtils::GetListInt(this->holder, this->axis.TYPE, axis_types);
@@ -246,6 +247,8 @@ Axis Graph::CreateAxis(const std::string &name, Axis::Type type, const SizeExpr 
   ge::AttrUtils::GetListInt(this->holder, this->axis.ALIGN, aligns);
   ge::AttrUtils::GetListBool(this->holder, this->axis.ALLOW_OVERSIZE_AXIS, allow_oversize_axis);
   ge::AttrUtils::GetListBool(this->holder, this->axis.ALLOW_UNALIGNED_TAIL, allow_unaligned_tail);
+  ge::AttrUtils::GetListInt(this->holder, this->axis.MIN_VALUE, min_values);
+  ge::AttrUtils::GetListInt(this->holder, this->axis.MAX_VALUE, max_values);
 
   axis_names.push_back(name);
   axis_types.push_back(type);
@@ -255,6 +258,8 @@ Axis Graph::CreateAxis(const std::string &name, Axis::Type type, const SizeExpr 
   aligns.push_back(new_axis.align);
   allow_oversize_axis.push_back(new_axis.allow_oversize_axis);
   allow_unaligned_tail.push_back(new_axis.allow_unaligned_tail);
+  min_values.push_back(size.value_range.first);
+  max_values.push_back(size.value_range.second);
 
   ge::AttrUtils::SetListStr(this->holder, this->axis.NAME, axis_names);
   ge::AttrUtils::SetListInt(this->holder, this->axis.TYPE, axis_types);
@@ -264,6 +269,8 @@ Axis Graph::CreateAxis(const std::string &name, Axis::Type type, const SizeExpr 
   ge::AttrUtils::SetListInt(this->holder, this->axis.ALIGN, aligns);
   ge::AttrUtils::SetListBool(this->holder, this->axis.ALLOW_OVERSIZE_AXIS, allow_oversize_axis);
   ge::AttrUtils::SetListBool(this->holder, this->axis.ALLOW_UNALIGNED_TAIL, allow_unaligned_tail);
+  ge::AttrUtils::SetListInt(this->holder, this->axis.MIN_VALUE, min_values);
+  ge::AttrUtils::SetListInt(this->holder, this->axis.MAX_VALUE, max_values);
 
   ge::AttrUtils::SetInt(this->holder, this->axis.NUM, num_of_axis + 1);
   return new_axis;
@@ -272,6 +279,67 @@ Axis Graph::CreateAxis(const std::string &name, Axis::Type type, const SizeExpr 
 Axis Graph::CreateAxis(const std::string &name, const SizeExpr &size) {
   return CreateAxis(name, Axis::AXIS_TYPE_ORIGINAL, size, {});
 }
+
+int32_t Graph::CreateOptionalAtt(const std::string &name, uint32_t idx, const std::string &data_type,
+                                 const std::string &min_value, const std::string &max_value) {
+  int64_t optional_num = 0;
+  ge::AttrUtils::GetInt(this->holder, this->optional.NUM, optional_num);
+
+  std::vector<uint32_t> idxs;
+  std::vector<std::string> optional_names;
+  std::vector<std::string> data_types;
+  std::vector<std::string> min_values;
+  std::vector<std::string> max_values;
+
+  ge::AttrUtils::GetListInt(this->holder, this->optional.IDX, idxs);
+  ge::AttrUtils::GetListStr(this->holder, this->optional.NAME, optional_names);
+  ge::AttrUtils::GetListStr(this->holder, this->optional.DATA_TYPE, data_types);
+  ge::AttrUtils::GetListStr(this->holder, this->optional.MIN_VALUE, min_values);
+  ge::AttrUtils::GetListStr(this->holder, this->optional.MAX_VALUE, max_values);
+
+  idxs.push_back(idx);
+  optional_names.push_back(name);
+  data_types.push_back(data_type);
+  min_values.push_back(min_value);
+  max_values.push_back(max_value);
+
+  ge::AttrUtils::SetListInt(this->holder, this->optional.IDX, idxs);
+  ge::AttrUtils::SetListStr(this->holder, this->optional.NAME, optional_names);
+  ge::AttrUtils::SetListStr(this->holder, this->optional.DATA_TYPE, data_types);
+  ge::AttrUtils::SetListStr(this->holder, this->optional.MIN_VALUE, min_values);
+  ge::AttrUtils::SetListStr(this->holder, this->optional.MAX_VALUE, max_values);
+  ge::AttrUtils::SetInt(this->holder, this->optional.NUM, optional_num + 1);
+  return 0;
+}
+
+int32_t Graph::CreateOptionalAtt(const std::string &name, uint32_t idx, int32_t min_value, int32_t max_value) {
+  if (min_value > max_value) {
+    return -1;
+  }
+  return CreateOptionalAtt(name, idx, "int32_t", std::to_string(min_value), std::to_string(max_value));
+}
+
+int32_t Graph::CreateOptionalAtt(const std::string &name, uint32_t idx, uint32_t min_value, uint32_t max_value) {
+  if (min_value > max_value) {
+    return -1;
+  }
+  return CreateOptionalAtt(name, idx, "uint32_t", std::to_string(min_value) + "U", std::to_string(max_value) + "U");
+}
+
+int32_t Graph::CreateOptionalAtt(const std::string &name, uint32_t idx, float min_value, float max_value) {
+  if (min_value > max_value) {
+    return -1;
+  }
+  return CreateOptionalAtt(name, idx, "float", std::to_string(min_value), std::to_string(max_value));
+}
+
+int32_t Graph::CreateOptionalAtt(const std::string &name, uint32_t idx, int8_t min_value, int8_t max_value) {
+  if (min_value > max_value) {
+    return -1;
+  }
+  return CreateOptionalAtt(name, idx, "int8_t", std::to_string(min_value), std::to_string(max_value));
+}
+
 
 std::tuple<Axis, Axis> Graph::BlockSplit(AxisId axis_id, std::string innerDimName, std::string outterDimName) {
   auto axis = this->axis[axis_id];

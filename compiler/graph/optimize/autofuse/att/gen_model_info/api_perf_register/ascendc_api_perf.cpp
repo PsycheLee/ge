@@ -334,18 +334,12 @@ std::map<PipeType, Expr> MatmulCompute(const std::string &op_type, const std::ve
 std::map<PipeType, Expr> AddCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                     const std::vector<TensorShapeInfo> &output_shapes,
                                     const std::map<HardwareDef, Expr> &left_space) {
-  Expr t;
-  Expr a;
-  Expr b;
-  Expr c;
-  Expr h;
-  if (input_shapes[0].data_type == "float32") {
-    t = DoubleImm(62.17f);
-    a = DoubleImm(0.0f);
-    b = DoubleImm(0.0f);
-    c = DoubleImm(0.81f);
-    h = DoubleImm(34.94f);
-  }
+  Expr t = DoubleImm(62.17f);
+  Expr a = DoubleImm(0.0f);
+  Expr b = DoubleImm(0.0f);
+  Expr c = DoubleImm(0.81f);
+  Expr h = DoubleImm(34.94f);
+
   std::map<PipeType, Expr> perf;
   (void)left_space;
   if (input_shapes.size() == 0U) {
@@ -364,18 +358,12 @@ std::map<PipeType, Expr> AddCompute(const std::string &op_type, const std::vecto
 std::map<PipeType, Expr> MulsCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                      const std::vector<TensorShapeInfo> &output_shapes,
                                      const std::map<HardwareDef, Expr> &left_space) {
-  Expr t;
-  Expr a;
-  Expr b;
-  Expr c;
-  Expr h;
-  if (input_shapes[0].data_type == "float32") {
-    t = DoubleImm(2425.89f);
-    a = DoubleImm(0.02f);
-    b = DoubleImm(-64.0f);
-    c = DoubleImm(13.13f);
-    h = DoubleImm(54.00f);
-  }
+  Expr t = DoubleImm(2425.89f);
+  Expr a = DoubleImm(0.02f);
+  Expr b = DoubleImm(-64.0f);
+  Expr c = DoubleImm(13.13f);
+  Expr h = DoubleImm(54.00f);
+
   std::map<PipeType, Expr> perf;
   (void)left_space;
   if (input_shapes.size() == 0U) {
@@ -394,18 +382,12 @@ std::map<PipeType, Expr> MulsCompute(const std::string &op_type, const std::vect
 std::map<PipeType, Expr> MulCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                     const std::vector<TensorShapeInfo> &output_shapes,
                                     const std::map<HardwareDef, Expr> &left_space) {
-  Expr t;
-  Expr a;
-  Expr b;
-  Expr c;
-  Expr h;
-  if (input_shapes[0].data_type == "float32") {
-    t = DoubleImm(483.11f);
-    a = DoubleImm(0.0f);
-    b = DoubleImm(0.0f);
-    c = DoubleImm(6.29f);
-    h = DoubleImm(37.93f);
-  }
+  Expr t = DoubleImm(483.11f);
+  Expr a = DoubleImm(0.0f);
+  Expr b = DoubleImm(0.0f);
+  Expr c = DoubleImm(6.29f);
+  Expr h = DoubleImm(37.93f);
+
   std::map<PipeType, Expr> perf;
   (void)left_space;
   if (input_shapes.size() == 0U) {
@@ -424,18 +406,12 @@ std::map<PipeType, Expr> MulCompute(const std::string &op_type, const std::vecto
 std::map<PipeType, Expr> DropoutCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                         const std::vector<TensorShapeInfo> &output_shapes,
                                         const std::map<HardwareDef, Expr> &left_space) {
-  Expr t;
-  Expr a;
-  Expr b;
-  Expr c;
-  Expr h;
-  if (input_shapes[0].data_type == "float32") {
-    t = DoubleImm(50.05f);
-    a = DoubleImm(0.0f);
-    b = DoubleImm(0.0f);
-    c = DoubleImm(0.99f);
-    h = DoubleImm(74.52f);
-  }
+  Expr t = DoubleImm(50.05f);
+  Expr a = DoubleImm(0.0f);
+  Expr b = DoubleImm(0.0f);
+  Expr c = DoubleImm(0.99f);
+  Expr h = DoubleImm(74.52f);
+
   std::map<PipeType, Expr> perf;
   (void)left_space;
   if (input_shapes.size() == 0U) {
@@ -454,18 +430,12 @@ std::map<PipeType, Expr> DropoutCompute(const std::string &op_type, const std::v
 std::map<PipeType, Expr> SelectCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                        const std::vector<TensorShapeInfo> &output_shapes,
                                        const std::map<HardwareDef, Expr> &left_space) {
-  Expr t;
-  Expr a;
-  Expr b;
-  Expr c;
-  Expr h;
-  if (input_shapes[0].data_type == "float32") {
-    t = DoubleImm(4.75f);
-    a = DoubleImm(1.05f);
-    b = DoubleImm(-47.27f);
-    c = DoubleImm(0.06f);
-    h = DoubleImm(101.88f);
-  }
+  Expr t = DoubleImm(4.75f);
+  Expr a = DoubleImm(1.05f);
+  Expr b = DoubleImm(-47.27f);
+  Expr c = DoubleImm(0.06f);
+  Expr h = DoubleImm(101.88f);
+
   std::map<PipeType, Expr> perf;
   (void)left_space;
   if (input_shapes.size() == 0U) {
@@ -484,18 +454,12 @@ std::map<PipeType, Expr> SelectCompute(const std::string &op_type, const std::ve
 std::map<PipeType, Expr> DivCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                     const std::vector<TensorShapeInfo> &output_shapes,
                                     const std::map<HardwareDef, Expr> &left_space) {
-  Expr t;
-  Expr a;
-  Expr b;
-  Expr c;
-  Expr h;
-  if (input_shapes[0].data_type == "float32") {
-    t = DoubleImm(0.80f);
-    a = DoubleImm(4.10f);
-    b = DoubleImm(174.38f);
-    c = DoubleImm(0.02f);
-    h = DoubleImm(55.06f);
-  }
+  Expr t = DoubleImm(0.80f);
+  Expr a = DoubleImm(4.10f);
+  Expr b = DoubleImm(174.38f);
+  Expr c = DoubleImm(0.02f);
+  Expr h = DoubleImm(55.06f);
+
   std::map<PipeType, Expr> perf;
   (void)left_space;
   if (input_shapes.size() == 0U) {
@@ -523,18 +487,12 @@ std::map<PipeType, Expr> CastCompute(const std::string &op_type, const std::vect
 std::map<PipeType, Expr> SoftmaxFlashV2(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                         const std::vector<TensorShapeInfo> &output_shapes,
                                         const std::map<HardwareDef, Expr> &left_space) {
-  Expr t;
-  Expr a;
-  Expr b;
-  Expr c;
-  Expr h;
-  if (input_shapes[0].data_type == "float32") {
-    t = DoubleImm(0.89f);
-    a = DoubleImm(6.14f);
-    b = DoubleImm(-5.60f);
-    c = DoubleImm(0.06f);
-    h = DoubleImm(44.39f);
-  }
+  Expr t = DoubleImm(0.89f);
+  Expr a = DoubleImm(6.14f);
+  Expr b = DoubleImm(-5.60f);
+  Expr c = DoubleImm(0.06f);
+  Expr h = DoubleImm(44.39f);
+
   std::map<PipeType, Expr> perf;
   (void)left_space;
   if (input_shapes.size() == 0U) {
@@ -632,7 +590,7 @@ std::map<PipeType, Expr> StoreApi(const std::string &op_type, const std::vector<
     b = DoubleImm(0.00f);
     c = DoubleImm(164.63f);
     h = DoubleImm(0.22f);
-  } else if (input_shapes[0].data_type == "float32") {
+  } else {
     t = DoubleImm(4232.45f);
     a = DoubleImm(0.0f);
     b = DoubleImm(0.0f);

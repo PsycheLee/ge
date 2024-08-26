@@ -66,7 +66,6 @@ VarInfo &SetSizeInfo(VarInfo &info, const SymVarInfoPtr &var_info,
                      const AttAxisPtr &arg_axis) {
   info.align = var_info->align;
   info.scopes = var_info->related_scope;
-  info.value_range = var_info->value_range;
   if (var_info->max_value != nullptr) {
     info.max_value = var_info->max_value;
   } else {
@@ -129,10 +128,12 @@ VarInfo GetNaiveVarInfo(const AttAxisPtr &arg_axis) {
     // 设置轴的size信息
     info = SetSizeInfo(info, size_var_info, arg_axis);
     info = SetInitSize(info, (arg_axis->is_last && arg_axis->is_node_innerest_dim));
+    info.value_range = size_var_info->value_range;
   } else if (size_const_info != nullptr) {
     info.is_const_var = true;
     info.const_value = size_const_info->const_value;
     info = SetInitSize(info, (arg_axis->is_last && arg_axis->is_node_innerest_dim));
+    info.value_range = size_const_info->value_range;
   } else {
     ATTLOGE(FAILED, "Arg [%s] size type is not defined.", arg_axis->name.c_str());
   }
@@ -557,6 +558,10 @@ std::vector<Expr> ArgsManager::GetNodeInnerestDimSizes() const {
 uint32_t ArgsManager::GetTilingCaseId() const {
   uint32_t tiling_case_id = model_info_.tiling_case_id;
   return tiling_case_id;
+}
+
+const std::vector<Optional>& ArgsManager::GetOptionalAtts() const {
+  return model_info_.optional_atts;
 }
 
 void ArgsManager::Reset() {

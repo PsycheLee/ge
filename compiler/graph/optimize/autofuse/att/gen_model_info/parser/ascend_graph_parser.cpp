@@ -173,7 +173,7 @@ void AscendGraphParser::ParserSubAxis(const ascir::Axis &axis, const ascir::Grap
   }
   sub_axis_ptr->name = name;
 
-  if (axis.type == ascir::Axis::AXIS_TYPE_BLOCK_INNER) {
+  if ((axis.type == ascir::Axis::AXIS_TYPE_BLOCK_INNER) || (axis.type == ascir::Axis::AXIS_TYPE_BLOCK_OUTER)) {
     sub_axis_ptr->is_bind_multi_core = true;
   } else {
     sub_axis_ptr->is_bind_multi_core = false;
@@ -703,6 +703,22 @@ void AscendGraphParser::ParserBlockDimInfo(const ascir::Graph &graph) {
   }
 }
 
+void AscendGraphParser::ParserOptionalInfos(const ascir::Graph &graph) {
+  auto optional_infos = graph.optional();
+  for (auto optional_info : optional_infos) {
+    Optional optional;
+    optional.idx = optional_info.idx;
+    optional.optional_name = optional_info.optional_name;
+    optional.data_type = optional_info.data_type;
+    optional.min_value = optional_info.min_value;
+    optional.max_value = optional_info.max_value;
+    ATTLOGI("Get optional info: name[%s], idx[%u], data_type[%s], min_value[%s], max_value[%s].",
+            optional.optional_name.c_str(), optional.idx, optional.data_type.c_str(),
+            optional.min_value.c_str(), optional.max_value.c_str());
+    tuning_space_->optional_atts.push_back(optional);
+  }
+}
+
 Status AscendGraphParser::ConvertToTuningSpace(const ascir::Graph &graph) {
   for (auto &node_order : exc_order_node_) {
     auto &node = node_order.second;
@@ -727,6 +743,7 @@ Status AscendGraphParser::ConvertToTuningSpace(const ascir::Graph &graph) {
   ParserBlockDimInfo(graph);
   AssembleTensorInfos();
   SetAxisPriority(graph);
+  ParserOptionalInfos(graph);
 
   for (const auto &axis_info : sub_axes_info_) {
     ATTLOGI("Axis id[%lu], info [%s]", axis_info.first, axis_info.second->ToString().c_str());

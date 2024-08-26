@@ -146,6 +146,10 @@ public:
    * @brief 获取处于node最内轴的size表达式
    */
   std::vector<Expr> GetNodeInnerestDimSizes() const;
+  /**
+   * @brief 获取graph可选参数属性
+   */
+  const std::vector<Optional>& GetOptionalAtts() const;
 private:
   /**
    * @brief 对model_info中的信息进行解析，提取出可替换的变量，并对model_info中的表达式进行变量替换
