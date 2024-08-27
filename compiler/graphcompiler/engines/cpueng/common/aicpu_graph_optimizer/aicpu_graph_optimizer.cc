@@ -42,6 +42,7 @@ const string kMemoryCopy = "MemcpyAsync";
 const string kHostAicpuExecPlacement = "HostAicpu";
 const string kDeviceAicpuExecPlacement = "DeviceAicpu";
 const uint8_t kImplementOnDevice = 2;
+const std::string AICPU_NAME_BLOCKING_OP_TIMEOUT = "_blocking_op_timeout";
 }
 
 namespace aicpu {
@@ -188,6 +189,7 @@ ge::Status AicpuGraphOptimizer::AddAicpuSupportedNodeAttr(ge::ComputeGraph &grap
       if (op_info.flagAsync && op_type.compare("Assert") != 0) {
         AICPUE_LOGD("Set aicpu blocking op:%s, attribute(is_blocking_op):true", curr_op_desc_ptr->GetName().c_str());
         (void)ge::AttrUtils::SetBool(curr_op_desc_ptr, ge::ATTR_NAME_IS_BLOCKING_OP, true);
+        SetAicpuAsyncOpTimeout(curr_op_desc_ptr, op_type);
       }
     }
   }
@@ -664,5 +666,14 @@ ge::Status AicpuGraphOptimizer::SetStreamLabelForOpsParallel(ge::ComputeGraph &g
         op_type.c_str());
   }
   return ge::SUCCESS;
+}
+
+void AicpuGraphOptimizer::SetAicpuAsyncOpTimeout(const ge::OpDescPtr &op_desc_ptr, std::string &op_type) {
+  static unordered_map<std::string, int64_t> async_ops_timeout = {{"OutfeedEnqueueOpV2", 0}};
+  auto op_iter = async_ops_timeout.find(op_type);
+  if (op_iter != async_ops_timeout.end()) {
+    (void)ge::AttrUtils::SetInt(op_desc_ptr, AICPU_NAME_BLOCKING_OP_TIMEOUT, op_iter->second);
+    AICPUE_LOGI("Set op:%s timeout:%d", op_type.c_str(), op_iter->second);
+  }
 }
 }  // namespace aicpu
