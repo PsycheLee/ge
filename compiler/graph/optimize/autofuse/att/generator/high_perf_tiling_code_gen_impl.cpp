@@ -23,6 +23,44 @@
 #endif
 
 namespace att {
+void HighPerfTilingCodeGenImpl::GenContainerOrTensorOccupyCode(
+  std::string &func_call_code, std::string &func_define_code,
+  const std::map<std::string, Expr> &expr_map,
+  std::set<std::string> &var_names) {
+  for (const auto &container_expr_item : expr_map) {
+    const auto &var_name = container_expr_item.first;
+    const auto &var_expr = container_expr_item.second;
+    if (var_names.find(var_name) == var_names.end()) {
+        func_call_code += std::string("    Set") + var_name + "(tiling_data);\n";
+        func_define_code += "  void Set" + var_name + "(TilingData &tiling_data) {\n";
+        for (const auto &origin_var : var_expr->GetPrimaryArgs()) {
+          if (origin_var->GetExprType() == ExprType::EXPR_CONSTANT) {
+            continue;
+          }
+          func_define_code += std::string("    const auto " + origin_var->Str() +
+            " = tiling_data.") + origin_var->Str() + ";\n";
+        }
+        func_define_code += std::string("    tiling_data.") + var_name + " = " + var_expr->Str() + ";\n";
+        func_define_code += "  }\n";
+        var_names.insert(var_name);
+    }
+  }
+}
+void HighPerfTilingCodeGenImpl::GenOptionParamCode(const ModelInfo &model_info) {
+  std::string func_call_code;
+  std::string func_define_code;
+  std::set<std::string> var_names;
+  GenContainerOrTensorOccupyCode(func_call_code, func_define_code,
+                                 model_info.container_exprs, var_names);
+  GenContainerOrTensorOccupyCode(func_call_code, func_define_code,
+                                 model_info.tensor_exprs, var_names);
+  tiling_func_.AddLine(" private:");
+  tiling_func_.AddLine(func_define_code);
+  tiling_func_.AddLine("  void ComputeOptionParam(TilingData &tiling_data) {");
+  tiling_func_.AddLine(func_call_code);
+  tiling_func_.AddLine("  }");
+}
+
 Status HighPerfTilingCodeGenImpl::GenTilingSolver(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
   SolverPassManager solver_pass_manager(args_manager, args_manager.GetTilingCaseId());
@@ -35,12 +73,15 @@ Status HighPerfTilingCodeGenImpl::GenTilingSolver(const ModelInfo &model_info) {
   tiling_func_.AddLine(codes.first);
   GenDerivedTilingCaseImplBefore(model_info);
   tiling_func_.AddLine(codes.second);
+  tiling_func_.AddLine("    ComputeOptionParam(tiling_data);");
   #ifdef API_TILING_GEN
   for (auto api_func : ApiTilingMgr::Instance().GetApiTilingFunc(model_info.tiling_case_id)) {
     tiling_func_.AddLine("\t" + api_func.first + ";");
   }
   #endif
   GenDerivedTilingCaseImplAfter();
+  GenOptionParamCode(model_info);
+  tiling_func_.AddLine("};");
   return SUCCESS;
 }
 
@@ -67,6 +108,5 @@ void HighPerfTilingCodeGenImpl::GenDerivedTilingCaseImplBefore(const ModelInfo &
 void HighPerfTilingCodeGenImpl::GenDerivedTilingCaseImplAfter() {
     tiling_func_.AddLine("    return SUCCESS;");
     tiling_func_.AddLine("  }");
-    tiling_func_.AddLine("};");
 }
 }

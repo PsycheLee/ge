@@ -215,13 +215,15 @@ Status GenerateTilingExpr::GetTensorExpr(std::map<std::string, Expr> &tensor_exp
   for (const auto &node : tuning_space_->node_infos) {
     for (const auto &input : node.inputs) {
       Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(input->name);
-      ATT_CHECK_NOTNULL(tensor_size_expr, "Tensor [%s] has no expr.", input->name.c_str());
-      tensor_exprs[input->name] = tensor_size_expr;
+      if (tensor_size_expr != nullptr) {
+        tensor_exprs[input->name] = tensor_size_expr;
+      }
     }
     for (const auto &output : node.outputs) {
       Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(output->name);
-      ATT_CHECK_NOTNULL(tensor_size_expr, "Tensor [%s] has no expr.", output->name.c_str());
-      tensor_exprs[output->name] = tensor_size_expr;
+      if (tensor_size_expr != nullptr) {
+        tensor_exprs[output->name] = tensor_size_expr;
+      }
     }
   }
   return SUCCESS;

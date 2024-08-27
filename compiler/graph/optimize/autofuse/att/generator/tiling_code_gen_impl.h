@@ -18,6 +18,7 @@
 #define ATT_TILING_CODE_GEN_IMPL_H_
 
 #include <string>
+#include <set>
 #include <memory>
 #include "code_printer.h"
 #include "error_code.h"
@@ -41,8 +42,12 @@ class TilingCodeGenImpl {
   Status GenTilingData(const TilingModelInfo &tiling_model_info);
   void GenCommonCode();
   void GenEntrance(const TilingModelInfo &tiling_model_info);
-  void GenTensorParam(const ModelInfo &model_info);
-  void GenContainerParam(const ModelInfo &model_info);
+  void GenOptionParam(const ModelInfo &model_info,
+                      std::set<std::string> &tiling_data_vars);
+  void GenTensorParam(const ModelInfo &model_info,
+                      std::set<std::string> &tiling_data_vars);
+  void GenContainerParam(const ModelInfo &model_info,
+                         std::set<std::string> &tiling_data_vars);
 };
 
 using TilingCodeGenImplPtr = std::shared_ptr<TilingCodeGenImpl>;

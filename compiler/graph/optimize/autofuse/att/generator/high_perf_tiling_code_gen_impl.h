@@ -18,6 +18,8 @@
 #define ATT_HIGH_PERF_TILING_CODE_GEN_IMPL_H_
 
 #include <string>
+#include <set>
+#include <map>
 #include "tiling_code_gen_impl.h"
 
 namespace att {
@@ -31,6 +33,11 @@ class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
  private:
   void GenDerivedTilingCaseImplBefore(const ModelInfo &model_info);
   void GenDerivedTilingCaseImplAfter();
+  void GenOptionParamCode(const ModelInfo &model_info);
+  void GenContainerOrTensorOccupyCode(
+    std::string &func_call_code, std::string &func_define_code,
+    const std::map<std::string, Expr> &expr_map,
+    std::set<std::string> &var_names);
 };
 }
 #endif

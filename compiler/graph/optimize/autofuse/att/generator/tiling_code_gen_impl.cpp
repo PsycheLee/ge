@@ -219,28 +219,28 @@ void WriteCheckFunc(CodePrinter &printer, ArgsManager &args_manager) {
   printer.AddLine("}");
 }
 
-void TilingCodeGenImpl::GenContainerParam(const ModelInfo &model_info) {
-  tiling_data_.AddLine(std::string("struct QueAndBuf") + 
-    std::to_string(model_info.tiling_case_id) + " {");
+void TilingCodeGenImpl::GenContainerParam(const ModelInfo &model_info,
+                                          std::set<std::string> &tiling_data_vars) {
   std::vector<std::string> containers_name;
   for (const auto &container : model_info.container_exprs) {
     containers_name.emplace_back(container.first);
   }
-  std::set<std::string> container_vars;
-  WriteTilingDataELement(tiling_data_, container_vars, containers_name);
-  tiling_data_.AddLine("};");
+  WriteTilingDataELement(tiling_data_, tiling_data_vars, containers_name);
 }
 
-void TilingCodeGenImpl::GenTensorParam(const ModelInfo &model_info) {
-  tiling_data_.AddLine(std::string("struct Tensor") + 
-    std::to_string(model_info.tiling_case_id) + " {");
+void TilingCodeGenImpl::GenTensorParam(const ModelInfo &model_info,
+                                       std::set<std::string> &tiling_data_vars) {
   std::vector<std::string> tensors_name;
   for (const auto &tensor : model_info.tensor_exprs) {
     tensors_name.emplace_back(tensor.first);
   }
-  std::set<std::string> tensor_vars;
-  WriteTilingDataELement(tiling_data_, tensor_vars, tensors_name);
-  tiling_data_.AddLine("};");
+  WriteTilingDataELement(tiling_data_, tiling_data_vars, tensors_name);
+}
+
+void TilingCodeGenImpl::GenOptionParam(const ModelInfo &model_info,
+                                       std::set<std::string> &tiling_data_vars) {
+  GenContainerParam(model_info, tiling_data_vars);
+  GenTensorParam(model_info, tiling_data_vars);
 }
 
 Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info) {
@@ -251,10 +251,6 @@ Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info
   tiling_data_.AddLine("#define Status uint64_t");
   tiling_data_.AddLine("#define SUCCESS 0U");
   tiling_data_.AddLine("#define FAILED 1U");
-  for (const auto &model_info : tiling_model_info) {
-    GenContainerParam(model_info);
-    GenTensorParam(model_info);
-  }
   tiling_data_.AddLine("struct TilingData {");
   std::set<std::string> tiling_data_vars;
   for (const auto &model_info : tiling_model_info) {
@@ -280,11 +276,8 @@ Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info
     auto api_tiling_data = ApiTilingMgr::Instance().GetApiTilingDataType(model_info.tiling_case_id);
     WriteTilingDataELement(tiling_data_, tiling_data_vars, api_tiling_data);
     #endif
-    tiling_data_.AddLine(std::string("  QueAndBuf") + std::to_string(model_info.tiling_case_id) +
-                         " que_and_buf" + std::to_string(model_info.tiling_case_id) + ";");
-    tiling_data_.AddLine(std::string("  Tensor") + std::to_string(model_info.tiling_case_id) +
-                         " tensor" + std::to_string(model_info.tiling_case_id) + ";");
     WriteCheckFunc(tiling_data_check_func_, args_manager);
+    GenOptionParam(model_info, tiling_data_vars);
   }
   tiling_data_.AddLine("};");
   tiling_data_.AddLine("Status GetTiling(TilingData &tiling_data, uint32_t tilingCaseId);");
