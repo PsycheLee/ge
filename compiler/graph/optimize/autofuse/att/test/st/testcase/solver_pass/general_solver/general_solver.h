@@ -5,7 +5,7 @@ std::string expect_codes = R"(#include <cstdint>
 #define Min(a, b) ((double)(a) < (double)(b) ? (a) : (b))
 #define Log(a) (log((double)(a)))
 #define MAX_SOLUTION 50
-namespace att{
+namespace optiling {
 enum class Locality
 {
     GLOBALVALID = 0,
@@ -1203,5 +1203,5 @@ int32_t GeneralSolver::GetVarNum() const
 {
     return var_info_->var_num;
 }
-} // namespace att
+} // namespace optiling
 )";

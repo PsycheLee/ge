@@ -5,6 +5,9 @@
 #include <memory.h>
 #include <iostream>
 #include <algorithm>
+#ifdef OPEN_TILING_CTX
+#include "exe_graph/runtime/tiling_context.h"
+#endif
 #ifdef DEBUG
 #define ATT_LOG(log)
   do {
@@ -13,7 +16,7 @@
 #else
 #define ATT_LOG(log)
 #endif
-namespace att {
+namespace optiling {
 static const uint32_t candidate_size = 7u;
 static const uint32_t candidate_value[] = {16u, 32u, 64u, 128u, 256u, 512u, 1024u};
 static const double CORE_NUM_RATIO = 0.6f;
@@ -232,7 +235,7 @@ bool L0TileSolver::Run() {
   return true;
 }
 }  // namespace att
-namespace att {
+namespace optiling {
 const uint32_t EMPIRIC_L2_SIZE = 128 * 1024 * 1024u;
 uint32_t CeilDivision(uint32_t a, uint32_t b) {
   if (b == 0) {
@@ -405,7 +408,7 @@ bool L2TileSolver::Run() {
 #define Min(a, b) ((double)(a) < (double)(b) ? (a) : (b))
 #define Log(a) (log((double)(a)))
 #define MAX_SOLUTION 50
-namespace att{
+namespace optiling {
 enum class Locality
 {
     GLOBALVALID = 0,
@@ -442,21 +445,21 @@ enum class UpdateDirection
 struct UpdateInfo
 {
     int32_t idx{0};
-    uint32_t thres{0u};
+    uint64_t thres{0u};
     UpdateDirection update_direction{UpdateDirection::NONE};
     double init_obj{0};
     double init_cons{0};
-    UpdateInfo(int32_t idx, uint32_t thres, UpdateDirection direction, double obj = 0, double cons = 0) : idx(idx), thres(thres), update_direction(direction), init_obj(obj), init_cons(cons) {}
+    UpdateInfo(int32_t idx, uint64_t thres, UpdateDirection direction, double obj = 0, double cons = 0) : idx(idx), thres(thres), update_direction(direction), init_obj(obj), init_cons(cons) {}
 };
 
 struct Node
 {
-    uint32_t value{0u};
+    uint64_t value{0u};
     bool searched{false};
     Node *next_val{nullptr};
     Node *next_var{nullptr};
     Node *next_node{nullptr};
-    explicit Node(uint32_t val) : value(val) {}
+    explicit Node(uint64_t val) : value(val) {}
 };
 
 class VisitedNode
@@ -483,7 +486,7 @@ public:
             delete temp;
         }
     }
-    Node *GetVarVal(uint32_t *vars);
+    Node *GetVarVal(uint64_t *vars);
 
 private:
     int32_t depth{0};
@@ -495,16 +498,17 @@ struct SolverInput
 {
     int32_t var_num{0};
     int32_t leq_num{0};
-    uint32_t *upper_bound{nullptr};
-    uint32_t *cur_vars{nullptr};
+    uint64_t *upper_bound{nullptr};
+    uint64_t *lower_bound{nullptr};
+    uint64_t *cur_vars{nullptr};
     bool *update_last{nullptr};
 };
 
 struct SolverConfig
 {
-    uint32_t top_num{5u};
-    uint32_t search_length{1u};
-    uint32_t iterations{500u};
+    uint64_t top_num{5u};
+    uint64_t search_length{1u};
+    uint64_t iterations{500u};
     bool simple_ver{false};
     bool get_log{true};
     double momentum_factor{0.9f};
@@ -518,14 +522,14 @@ public:
         delete[] vars_;
     }
     void GetVarInfo(double &obj, double &cons) const;
-    void GetVars(uint32_t *vars);
-    bool SetVarVal(int32_t var_num, double obj, double cons, uint32_t *varval);
+    void GetVars(uint64_t *vars);
+    bool SetVarVal(int32_t var_num, double obj, double cons, uint64_t *varval);
 
 private:
     int32_t var_num_{0};
     double obj_{0};
     double cons_{0};
-    uint32_t *vars_{nullptr};
+    uint64_t *vars_{nullptr};
 };
 
 class Result
@@ -540,8 +544,8 @@ public:
         delete[] solution_;
     }
     bool SetResult(int32_t top_num, int32_t var_num);
-    bool AddVarVal(uint32_t *vars, double obj, double cons);
-    bool GetResult(int32_t &solution_num, uint32_t *solution);
+    bool AddVarVal(uint64_t *vars, double obj, double cons);
+    bool GetResult(int32_t &solution_num, uint64_t *solution);
 
 private:
     int32_t top_n_{0};
@@ -554,15 +558,17 @@ struct VarInfo
 {
     int32_t var_num{0};
     int32_t chosen_var_idx{-1};
-    uint32_t *upper_bound{nullptr};
-    uint32_t *history_vars{nullptr};
-    uint32_t *rec_vars{nullptr};
-    uint32_t *cur_vars{nullptr};
-    uint32_t *target_val{nullptr};
+    uint64_t *upper_bound{nullptr};
+    uint64_t *lower_bound{nullptr};
+    uint64_t *history_vars{nullptr};
+    uint64_t *rec_vars{nullptr};
+    uint64_t *cur_vars{nullptr};
+    uint64_t *target_val{nullptr};
     bool *update_last{nullptr};
     ~VarInfo()
     {
         delete[] upper_bound;
+        delete[] lower_bound;
         delete[] history_vars;
         delete[] rec_vars;
         delete[] cur_vars;
@@ -611,21 +617,22 @@ public:
     }
 
     bool Init(const SolverInput &input);
-    bool Run(int32_t &solution_num, uint32_t *solutions);
+    bool Run(int32_t &solution_num, uint64_t *solutions);
 
     int32_t GetVarNum() const;
-    bool SetCurVars(uint32_t *vars);
-    bool SetUpperBound(uint32_t *upper_bound);
+    bool SetCurVars(uint64_t *vars);
+    bool SetUpperBound(uint64_t *upper_bound);
+    bool SetLowerBound(uint64_t *lower_bound);
 
-    double GetFuncVal(uint32_t *vars, FuncInfo func_info);
-    UpdateDirection GetDescent(uint32_t *vars, int32_t idx, FuncInfo func_info);
+    double GetFuncVal(uint64_t *vars, FuncInfo func_info);
+    UpdateDirection GetDescent(uint64_t *vars, int32_t idx, FuncInfo func_info);
 
-    virtual void MapVarVal(uint32_t *vars, TilingData& tiling_data) = 0;
-    virtual double GetObj(uint32_t *vars) = 0;
-    virtual double GetBuffCost(uint32_t *vars) = 0;
-    virtual double GetLeqCost(uint32_t *vars) = 0;
+    virtual void MapVarVal(uint64_t *vars, TilingData& tiling_data) = 0;
+    virtual double GetObj(uint64_t *vars) = 0;
+    virtual double GetBuffCost(uint64_t *vars) = 0;
+    virtual double GetLeqCost(uint64_t *vars) = 0;
     virtual bool CheckLocalValid(double *leqs, int32_t idx) = 0;
-    virtual void UpdateLeqs(uint32_t *vars, int32_t idx, double *leqs) = 0;
+    virtual void UpdateLeqs(uint64_t *vars, int32_t idx, double *leqs) = 0;
 
 private:
     bool SetVarInfo(const SolverInput &input);
@@ -634,21 +641,21 @@ private:
     bool SetResult(int32_t top_num, int32_t var_num);
 
     bool SetSolverInput(const SolverInput &input);
-    bool SearchVars(uint32_t *vars) const;
-    bool UpdateCurVarVal(uint32_t value, int32_t idx);
+    bool SearchVars(uint64_t *vars) const;
+    bool UpdateCurVarVal(uint64_t value, int32_t idx);
 
     Locality GetLocality(int32_t idx, UpdateDirection update_direction);
-    bool GetCoarseLoc(const UpdateInfo *update_info, uint32_t &step, Locality &cur_locality);
-    bool GetFineLoc(const UpdateInfo *update_info, uint32_t &step, Locality &cur_locality);
+    bool GetCoarseLoc(const UpdateInfo *update_info, uint64_t &step, Locality &cur_locality);
+    bool GetFineLoc(const UpdateInfo *update_info, uint64_t &step, Locality &cur_locality);
     bool GetPeerLoc(const UpdateInfo *update_info, Locality &cur_locality);
-    bool LocateLoc(const UpdateInfo *update_info, uint32_t &step, Locality &cur_locality, Locality &best_locality);
+    bool LocateLoc(const UpdateInfo *update_info, uint64_t &step, Locality &cur_locality, Locality &best_locality);
     bool TryLocate(int32_t idx, double init_obj, Locality &best_locality);
 
     TunePriority GetTunePriority(int32_t idx, double rec_obj, double &cur_obj);
-    bool SearchLoc(const UpdateInfo *update_info, uint32_t &step, double &cur_obj, TunePriority &cur_priority);
-    bool GetHarmlessLoc(const UpdateInfo *update_info, uint32_t &step, double &cur_obj);
-    bool GetDilatedLoc(const UpdateInfo *update_info, uint32_t &step);
-    bool TuneLoc(const UpdateInfo *update_info, double cur_obj, uint32_t &step, TunePriority &cur_priority, TunePriority &best_priority);
+    bool SearchLoc(const UpdateInfo *update_info, uint64_t &step, double &cur_obj, TunePriority &cur_priority);
+    bool GetHarmlessLoc(const UpdateInfo *update_info, uint64_t &step, double &cur_obj);
+    bool GetDilatedLoc(const UpdateInfo *update_info, uint64_t &step);
+    bool TuneLoc(const UpdateInfo *update_info, double cur_obj, uint64_t &step, TunePriority &cur_priority, TunePriority &best_priority);
     bool TryTune(int32_t idx, UpdateDirection update_direction, double init_obj, double init_cons, TunePriority &best_priority);
 
     bool CheckValid() const;
@@ -678,7 +685,7 @@ inline int32_t SMAX(int32_t a, int32_t b)
     return (a > b) ? a : b;
 }
 
-inline uint32_t SMAX(uint32_t a, uint32_t b)
+inline uint64_t SMAX(uint64_t a, uint64_t b)
 {
     return (a > b) ? a : b;
 }
@@ -688,7 +695,7 @@ inline int32_t SMIN(int32_t a, int32_t b)
     return (a < b) ? a : b;
 }
 
-inline uint32_t SMIN(uint32_t a, uint32_t b)
+inline uint64_t SMIN(uint64_t a, uint64_t b)
 {
     return (a < b) ? a : b;
 }
@@ -713,7 +720,7 @@ inline int32_t GetValue(UpdateDirection update_direction)
     return none;
 }
 
-inline uint32_t Bound(uint32_t upper_bound, uint32_t lower_bound, uint32_t val, uint32_t step, UpdateDirection direction)
+inline uint64_t Bound(uint64_t upper_bound, uint64_t lower_bound, uint64_t val, uint64_t step, UpdateDirection direction)
 {
     if (direction == UpdateDirection::POSITIVE)
     {
@@ -728,7 +735,7 @@ void VarVal::GetVarInfo(double &obj, double &cons) const
     cons = cons_;
 }
 
-void VarVal::GetVars(uint32_t *vars)
+void VarVal::GetVars(uint64_t *vars)
 {
     for (int32_t i = 0; i < var_num_; i++)
     {
@@ -736,14 +743,14 @@ void VarVal::GetVars(uint32_t *vars)
     }
 }
 
-bool VarVal::SetVarVal(int32_t var_num, double obj, double cons, uint32_t *varval)
+bool VarVal::SetVarVal(int32_t var_num, double obj, double cons, uint64_t *varval)
 {
     if (var_num > 0)
     {
         var_num_ = var_num;
         obj_ = obj;
         cons_ = cons;
-        vars_ = new uint32_t[var_num];
+        vars_ = new uint64_t[var_num];
         if (vars_ == nullptr) {
             return false;
         }
@@ -756,7 +763,7 @@ bool VarVal::SetVarVal(int32_t var_num, double obj, double cons, uint32_t *varva
     return false;
 }
 
-Node *VisitedNode::GetVarVal(uint32_t *vars)
+Node *VisitedNode::GetVarVal(uint64_t *vars)
 {
     Node *cur = head;
     Node *new_node;
@@ -805,7 +812,7 @@ bool Result::SetResult(int32_t top_num, int32_t var_num)
     return false;
 }
 
-bool Result::AddVarVal(uint32_t *vars, double obj, double cons)
+bool Result::AddVarVal(uint64_t *vars, double obj, double cons)
 {
     #ifdef DEBUG
     if (rec_num > MAX_SOLUTION) {
@@ -868,7 +875,7 @@ bool Result::AddVarVal(uint32_t *vars, double obj, double cons)
     return cnt_num == solution_num_;
 }
 
-bool Result::GetResult(int32_t &solution_num, uint32_t *solution)
+bool Result::GetResult(int32_t &solution_num, uint64_t *solution)
 {
     for (int32_t i = 0; i < solution_num_; i++)
     {
@@ -878,7 +885,7 @@ bool Result::GetResult(int32_t &solution_num, uint32_t *solution)
     return true;
 }
 
-double GeneralSolver::GetFuncVal(uint32_t *vars, FuncInfo func_info)
+double GeneralSolver::GetFuncVal(uint64_t *vars, FuncInfo func_info)
 {
     if (func_info == FuncInfo::BUFFER)
     {
@@ -891,14 +898,14 @@ double GeneralSolver::GetFuncVal(uint32_t *vars, FuncInfo func_info)
     return 0;
 }
 
-UpdateDirection GeneralSolver::GetDescent(uint32_t *vars, int32_t idx, FuncInfo func_info)
+UpdateDirection GeneralSolver::GetDescent(uint64_t *vars, int32_t idx, FuncInfo func_info)
 {
     #ifdef DEBUG
     if ((idx < 0) || (idx >= var_info_->var_num)) {
         ATT_LOG("idx illegal!");
     }
     #endif
-    uint32_t rec = vars[idx];
+    uint64_t rec = vars[idx];
     double cur_val = GetFuncVal(vars, func_info);
     if (vars[idx] + 1 <= var_info_->upper_bound[idx])
     {
@@ -910,7 +917,7 @@ UpdateDirection GeneralSolver::GetDescent(uint32_t *vars, int32_t idx, FuncInfo 
             return (cur_val > next_val) ? UpdateDirection::POSITIVE : UpdateDirection::NEGATIVE;
         }
     }
-    if (vars[idx] >= 2)
+    if (vars[idx] >= var_info_->lower_bound[idx] + 1)
     {
         vars[idx] -= 1;
         double pre_val = GetFuncVal(vars, func_info);
@@ -929,14 +936,16 @@ bool GeneralSolver::SetVarInfo(const SolverInput &input)
     {
         var_info_ = new VarInfo();
         var_info_->var_num = input.var_num;
-        var_info_->upper_bound = new uint32_t[input.var_num];
-        var_info_->history_vars = new uint32_t[input.var_num];
-        var_info_->rec_vars = new uint32_t[input.var_num];
-        var_info_->cur_vars = new uint32_t[input.var_num];
-        var_info_->target_val = new uint32_t[input.var_num];
+        var_info_->upper_bound = new uint64_t[input.var_num];
+        var_info_->lower_bound = new uint64_t[input.var_num];
+        var_info_->history_vars = new uint64_t[input.var_num];
+        var_info_->rec_vars = new uint64_t[input.var_num];
+        var_info_->cur_vars = new uint64_t[input.var_num];
+        var_info_->target_val = new uint64_t[input.var_num];
         var_info_->update_last = new bool[input.var_num];
         SetCurVars(input.cur_vars);
         SetUpperBound(input.upper_bound);
+        SetLowerBound(input.lower_bound);
         return true;
     }
     return false;
@@ -999,7 +1008,7 @@ bool GeneralSolver::Init(const SolverInput &input)
     return true;
 }
 
-bool GeneralSolver::SetCurVars(uint32_t *vars)
+bool GeneralSolver::SetCurVars(uint64_t *vars)
 {
     for (int32_t i = 0; i < var_info_->var_num; i++)
     {
@@ -1008,7 +1017,7 @@ bool GeneralSolver::SetCurVars(uint32_t *vars)
     return true;
 }
 
-bool GeneralSolver::SetUpperBound(uint32_t *upper_bound)
+bool GeneralSolver::SetUpperBound(uint64_t *upper_bound)
 {
     for (int32_t i = 0; i < var_info_->var_num; i++)
     {
@@ -1017,18 +1026,23 @@ bool GeneralSolver::SetUpperBound(uint32_t *upper_bound)
     return true;
 }
 
-bool GeneralSolver::UpdateCurVarVal(uint32_t value, int32_t idx)
+bool GeneralSolver::SetLowerBound(uint64_t *lower_bound)
 {
-    if (value <= 0)
+    for (int32_t i = 0; i < var_info_->var_num; i++)
     {
-        return false;
+        var_info_->lower_bound[i] = lower_bound[i];
     }
+    return true;
+}
+
+bool GeneralSolver::UpdateCurVarVal(uint64_t value, int32_t idx)
+{
     var_info_->cur_vars[idx] = value;
     UpdateLeqs(var_info_->cur_vars, idx, cons_info_->leqs);
     return true;
 }
 
-bool GeneralSolver::SearchVars(uint32_t *vars) const
+bool GeneralSolver::SearchVars(uint64_t *vars) const
 {
     Node *cur_node = visited_node_->GetVarVal(vars);
     if (cur_node != nullptr) {
@@ -1088,9 +1102,9 @@ Locality GeneralSolver::GetLocality(int32_t idx, UpdateDirection update_directio
     return Locality::INVALID;
 }
 
-bool GeneralSolver::GetCoarseLoc(const UpdateInfo *update_info, uint32_t &step, Locality &cur_locality)
+bool GeneralSolver::GetCoarseLoc(const UpdateInfo *update_info, uint64_t &step, Locality &cur_locality)
 {
-    uint32_t update_value;
+    uint64_t update_value;
 
     int32_t idx = update_info->idx;
     #ifdef DEBUG
@@ -1098,12 +1112,12 @@ bool GeneralSolver::GetCoarseLoc(const UpdateInfo *update_info, uint32_t &step, 
         ATT_LOG("idx illegal!");
     }
     #endif
-    uint32_t thres = update_info->thres;
+    uint64_t thres = update_info->thres;
     UpdateDirection update_direction = update_info->update_direction;
     do
     {
         step = (step == 0) ? 1 : (step << 1);
-        update_value = Bound(var_info_->upper_bound[idx], 1, var_info_->rec_vars[idx], step, update_direction);
+        update_value = Bound(var_info_->upper_bound[idx], var_info_->lower_bound[idx], var_info_->rec_vars[idx], step, update_direction);
         UpdateCurVarVal(update_value, idx);
         cur_locality = GetLocality(idx, update_direction);
         var_info_->cur_vars[idx] = var_info_->rec_vars[idx];
@@ -1113,14 +1127,14 @@ bool GeneralSolver::GetCoarseLoc(const UpdateInfo *update_info, uint32_t &step, 
             break;
         }
     } while (step < thres);
-    update_value = Bound(var_info_->upper_bound[idx], 1, var_info_->rec_vars[idx], step, update_direction);
+    update_value = Bound(var_info_->upper_bound[idx], var_info_->lower_bound[idx], var_info_->rec_vars[idx], step, update_direction);
     UpdateCurVarVal(update_value, idx);
     return thres != 0;
 }
 
-bool GeneralSolver::GetFineLoc(const UpdateInfo *update_info, uint32_t &step, Locality &cur_locality)
+bool GeneralSolver::GetFineLoc(const UpdateInfo *update_info, uint64_t &step, Locality &cur_locality)
 {
-    uint32_t update_value;
+    uint64_t update_value;
     Locality rec_locality;
 
     int32_t idx = update_info->idx;
@@ -1152,9 +1166,9 @@ bool GeneralSolver::GetFineLoc(const UpdateInfo *update_info, uint32_t &step, Lo
 
 bool GeneralSolver::GetPeerLoc(const UpdateInfo *update_info, Locality &cur_locality)
 {
-    uint32_t left_value;
-    uint32_t right_value;
-    uint32_t mid_value;
+    uint64_t left_value;
+    uint64_t right_value;
+    uint64_t mid_value;
     Locality rec_locality;
 
     int32_t idx = update_info->idx;
@@ -1163,9 +1177,9 @@ bool GeneralSolver::GetPeerLoc(const UpdateInfo *update_info, Locality &cur_loca
         ATT_LOG("idx illegal!");
     }
     #endif
-    uint32_t rec_value = var_info_->cur_vars[idx];
+    uint64_t rec_value = var_info_->cur_vars[idx];
     UpdateDirection update_direction = update_info->update_direction;
-    UpdateCurVarVal((update_direction == UpdateDirection::NEGATIVE) ? 1 : var_info_->upper_bound[idx], idx);
+    UpdateCurVarVal((update_direction == UpdateDirection::NEGATIVE) ? var_info_->lower_bound[idx] : var_info_->upper_bound[idx], idx);
     rec_locality = GetLocality(idx, update_direction);
     if (rec_locality <= Locality::LOCALVALID)
     {
@@ -1174,7 +1188,7 @@ bool GeneralSolver::GetPeerLoc(const UpdateInfo *update_info, Locality &cur_loca
     else
     {
         left_value = (update_direction == UpdateDirection::POSITIVE) ? (rec_value + 1) : 1;
-        right_value = (update_direction == UpdateDirection::POSITIVE) ? (var_info_->upper_bound[idx]) : (rec_value - 1);
+        right_value = (update_direction == UpdateDirection::POSITIVE) ? (var_info_->upper_bound[idx]) : (rec_value - var_info_->lower_bound[idx]);
         while (left_value < right_value)
         {
             mid_value = (left_value + right_value) >> 1;
@@ -1258,7 +1272,7 @@ bool GeneralSolver::UpdateBestVar()
     return true;
 }
 
-bool GeneralSolver::LocateLoc(const UpdateInfo *update_info, uint32_t &step, Locality &cur_locality, Locality &best_locality)
+bool GeneralSolver::LocateLoc(const UpdateInfo *update_info, uint64_t &step, Locality &cur_locality, Locality &best_locality)
 {
     int32_t idx = update_info->idx;
     double init_obj = update_info->init_obj;
@@ -1279,13 +1293,13 @@ bool GeneralSolver::LocateLoc(const UpdateInfo *update_info, uint32_t &step, Loc
 bool GeneralSolver::TryLocate(int32_t idx, double init_obj, Locality &best_locality)
 {
     Locality cur_locality;
-    uint32_t step = 0;
+    uint64_t step = 0;
     UpdateDirection update_direction = GetDescent(var_info_->cur_vars, idx, FuncInfo::LEQ);
     if (update_direction != UpdateDirection::NONE)
     {
-        uint32_t neg_thres = var_info_->cur_vars[idx] - 1;
-        uint32_t pos_thres = var_info_->upper_bound[idx] - var_info_->cur_vars[idx];
-        uint32_t thres = (update_direction == UpdateDirection::POSITIVE) ? pos_thres : neg_thres;
+        uint64_t neg_thres = var_info_->cur_vars[idx] - var_info_->lower_bound[idx];
+        uint64_t pos_thres = var_info_->upper_bound[idx] - var_info_->cur_vars[idx];
+        uint64_t thres = (update_direction == UpdateDirection::POSITIVE) ? pos_thres : neg_thres;
         UpdateInfo *update_info = new UpdateInfo(idx, thres, update_direction, init_obj);
         if (GetCoarseLoc(update_info, step, cur_locality))
         {
@@ -1352,7 +1366,7 @@ TunePriority GeneralSolver::GetTunePriority(int32_t idx, double rec_obj, double 
     return solver_config_.simple_ver ? TunePriority::REFUSE : TunePriority::OTHER;
 }
 
-bool GeneralSolver::SearchLoc(const UpdateInfo *update_info, uint32_t &step, double &cur_obj, TunePriority &cur_priority)
+bool GeneralSolver::SearchLoc(const UpdateInfo *update_info, uint64_t &step, double &cur_obj, TunePriority &cur_priority)
 {
     TunePriority rec_priority;
     int32_t idx = update_info->idx;
@@ -1361,7 +1375,7 @@ bool GeneralSolver::SearchLoc(const UpdateInfo *update_info, uint32_t &step, dou
         ATT_LOG("idx illegal!");
     }
     #endif
-    uint32_t thres = update_info->thres;
+    uint64_t thres = update_info->thres;
     UpdateDirection update_direction = update_info->update_direction;
     double init_obj = update_info->init_obj;
     while (step < SMIN(thres, solver_config_.search_length))
@@ -1379,7 +1393,7 @@ bool GeneralSolver::SearchLoc(const UpdateInfo *update_info, uint32_t &step, dou
     return rec_priority == cur_priority;
 }
 
-bool GeneralSolver::GetHarmlessLoc(const UpdateInfo *update_info, uint32_t &step, double &cur_obj)
+bool GeneralSolver::GetHarmlessLoc(const UpdateInfo *update_info, uint64_t &step, double &cur_obj)
 {
     double rec_obj;
     int32_t update_value;
@@ -1390,13 +1404,13 @@ bool GeneralSolver::GetHarmlessLoc(const UpdateInfo *update_info, uint32_t &step
         ATT_LOG("idx illegal!");
     }
     #endif
-    uint32_t thres = update_info->thres;
+    uint64_t thres = update_info->thres;
     UpdateDirection update_direction = update_info->update_direction;
     var_info_->cur_vars[idx] = var_info_->rec_vars[idx];
     while (step < thres)
     {
         step = solver_config_.simple_ver ? (step == 0 ? 1 : (step << 1)) : (step + 1);
-        update_value = Bound(var_info_->upper_bound[idx], 1, var_info_->rec_vars[idx], step, update_direction);
+        update_value = Bound(var_info_->upper_bound[idx], var_info_->lower_bound[idx], var_info_->rec_vars[idx], step, update_direction);
         UpdateCurVarVal(update_value, idx);
         rec_priority = GetTunePriority(idx, cur_obj, rec_obj);
         if (rec_priority != TunePriority::HARMLESS)
@@ -1409,7 +1423,7 @@ bool GeneralSolver::GetHarmlessLoc(const UpdateInfo *update_info, uint32_t &step
     return true;
 }
 
-bool GeneralSolver::GetDilatedLoc(const UpdateInfo *update_info, uint32_t &step)
+bool GeneralSolver::GetDilatedLoc(const UpdateInfo *update_info, uint64_t &step)
 {
     int32_t idx = update_info->idx;
     #ifdef DEBUG
@@ -1417,8 +1431,8 @@ bool GeneralSolver::GetDilatedLoc(const UpdateInfo *update_info, uint32_t &step)
         ATT_LOG("idx illegal!");
     }
     #endif
-    uint32_t update_value;
-    uint32_t thres = update_info->thres;
+    uint64_t update_value;
+    uint64_t thres = update_info->thres;
     UpdateDirection update_direction = update_info->update_direction;
     double cur_obj;
     double cur_cons;
@@ -1428,7 +1442,7 @@ bool GeneralSolver::GetDilatedLoc(const UpdateInfo *update_info, uint32_t &step)
     while (step < thres)
     {
         step = solver_config_.simple_ver ? (step == 0 ? 1 : (step << 1)) : (step + 1);
-        update_value = Bound(var_info_->upper_bound[idx], 1, var_info_->rec_vars[idx], step, update_direction);
+        update_value = Bound(var_info_->upper_bound[idx], var_info_->lower_bound[idx], var_info_->rec_vars[idx], step, update_direction);
         UpdateCurVarVal(update_value, idx);
         cur_obj = GetObj(var_info_->cur_vars);
         cur_cons = GetBuffCost(var_info_->cur_vars);
@@ -1463,11 +1477,11 @@ void GeneralSolver::UpdateMomentum(int32_t idx, double update_value, TunePriorit
     }
 }
 
-bool GeneralSolver::TuneLoc(const UpdateInfo *update_info, double cur_obj, uint32_t &step, TunePriority &cur_priority, TunePriority &best_priority)
+bool GeneralSolver::TuneLoc(const UpdateInfo *update_info, double cur_obj, uint64_t &step, TunePriority &cur_priority, TunePriority &best_priority)
 {
     if (cur_priority <= best_priority)
     {
-        uint32_t update_value;
+        uint64_t update_value;
         int32_t idx = update_info->idx;
         #ifdef DEBUG
         if ((idx < 0) || (idx >= var_info_->var_num)) {
@@ -1493,7 +1507,7 @@ bool GeneralSolver::TuneLoc(const UpdateInfo *update_info, double cur_obj, uint3
                 cur_priority = solver_config_.simple_ver ? TunePriority::REFUSE : TunePriority::OTHER;
             }
         }
-        update_value = Bound(var_info_->upper_bound[idx], 1, var_info_->rec_vars[idx], step, update_direction);
+        update_value = Bound(var_info_->upper_bound[idx], var_info_->lower_bound[idx], var_info_->rec_vars[idx], step, update_direction);
         UpdateCurVarVal(update_value, idx);
         UpdateMomentum(idx, (init_obj - cur_obj), cur_priority, best_priority);
         return true;
@@ -1503,10 +1517,10 @@ bool GeneralSolver::TuneLoc(const UpdateInfo *update_info, double cur_obj, uint3
 
 bool GeneralSolver::TryTune(int32_t idx, UpdateDirection update_direction, double init_obj, double init_cons, TunePriority &best_priority)
 {
-    uint32_t step = 0;
-    uint32_t pos_thres = var_info_->upper_bound[idx] - var_info_->cur_vars[idx];
-    uint32_t neg_thres = var_info_->cur_vars[idx] - 1;
-    uint32_t thres = (update_direction == UpdateDirection::POSITIVE) ? pos_thres : neg_thres;
+    uint64_t step = 0;
+    uint64_t pos_thres = var_info_->upper_bound[idx] - var_info_->cur_vars[idx];
+    uint64_t neg_thres = var_info_->cur_vars[idx] - var_info_->lower_bound[idx];
+    uint64_t thres = (update_direction == UpdateDirection::POSITIVE) ? pos_thres : neg_thres;
     double cur_obj;
     TunePriority cur_priority = (thres > 0) ? best_priority : TunePriority::REFUSE;
     if (thres > 0)
@@ -1557,9 +1571,9 @@ bool GeneralSolver::RecordBestVarVal(double obj)
     return false;
 }
 
-bool GeneralSolver::Run(int32_t &solution_num, uint32_t *solutions)
+bool GeneralSolver::Run(int32_t &solution_num, uint64_t *solutions)
 {
-    uint32_t iter = 1;
+    uint64_t iter = 1;
     has_feasible_ = false;
     while (iter <= solver_config_.iterations)
     {
@@ -1593,15 +1607,360 @@ int32_t GeneralSolver::GetVarNum() const
 {
     return var_info_->var_num;
 }
-} // namespace att
+} // namespace optiling
 
-namespace att {
+namespace optiling {
 using namespace std;
 class TilingCaseImpl {
  public:
+#ifdef OPEN_TILING_CTX
+
+  virtual Status DoTiling(TilingData &tiling_data, gert::TilingContext *context) = 0;
+#else
   virtual Status DoTiling(TilingData &tiling_data) = 0;
+#endif
 };
 using TilingCaseImplPtr = std::shared_ptr<TilingCaseImpl>;
+#ifdef OPEN_TILING_CTX
+#endif
+class case1L0TileSolver : public L0TileSolver {
+  public:
+    explicit case1L0TileSolver(L0TileInput &input) : L0TileSolver(input) {};
+    void SetL1(uint32_t &value) { L1_ = value; }
+    void SetL2(uint32_t &value) { L2_ = value; }
+    void SetL0A(uint32_t &value) { L0A_ = value; }
+    void SetL0B(uint32_t &value) { L0B_ = value; }
+    void SetL0C(uint32_t &value) { L0C_ = value; }
+    bool CheckBufferUseValid() override;
+  private:
+    uint32_t L1_;
+    uint32_t L2_;
+    uint32_t L0A_;
+    uint32_t L0B_;
+    uint32_t L0C_;
+};
+bool case1L0TileSolver::CheckBufferUseValid() {
+  if ((input_.l0_vars == nullptr) || (0 >= 3)) {
+  #ifdef DEBUG
+      ATT_LOG("l0_vars is nullptr or overflow");
+  #endif
+      return false;
+   }
+  uint32_t basem_size = input_.l0_vars[0].value;
+  if ((input_.l0_vars == nullptr) || (1 >= 3)) {
+  #ifdef DEBUG
+      ATT_LOG("l0_vars is nullptr or overflow");
+  #endif
+      return false;
+   }
+  uint32_t basen_size = input_.l0_vars[1].value;
+  if ((input_.l0_vars == nullptr) || (2 >= 3)) {
+  #ifdef DEBUG
+      ATT_LOG("l0_vars is nullptr or overflow");
+  #endif
+      return false;
+   }
+  uint32_t basek_size = input_.l0_vars[2].value;
+  uint32_t L0A =  (4 * basek_size * basem_size);
+  if (L0A > L0A_) {
+    return false;
+   };
+  uint32_t L0B =  (4 * basek_size * basen_size);
+  if (L0B > L0B_) {
+    return false;
+   };
+  uint32_t L0C =  (4 * basem_size * basen_size);
+  if (L0C > L0C_) {
+    return false;
+   };
+  return true;
+}
+bool Gencase1L0Solver(TilingData& tiling_data)
+{
+  L0TileInput l0_input;
+  l0_input.l0_vars = new(std::nothrow) L0Var[3];
+  l0_input.size = 3;
+  l0_input.core_num = tiling_data.get_CORENUM();
+  L0Var basem_size;
+  basem_size.max_value = tiling_data.get_m_size();
+  basem_size.bind_multicore = false;
+  basem_size.align = 16;
+  basem_size.prompt_align = 16;
+  l0_input.l0_vars[0] = basem_size;
+  L0Var basen_size;
+  basen_size.max_value = tiling_data.get_n_size();
+  basen_size.bind_multicore = false;
+  basen_size.align = 128;
+  basen_size.prompt_align = 128;
+  l0_input.l0_vars[1] = basen_size;
+  L0Var basek_size;
+  basek_size.max_value = tiling_data.get_k_size();
+  basek_size.bind_multicore = false;
+  basek_size.align = 16;
+  basek_size.prompt_align = 128;
+  l0_input.l0_vars[2] = basek_size;
+  case1L0TileSolver solver(l0_input);
+  solver.SetL1(tiling_data.L1);
+  solver.SetL2(tiling_data.L2);
+  solver.SetL0A(tiling_data.L0A);
+  solver.SetL0B(tiling_data.L0B);
+  solver.SetL0C(tiling_data.L0C);
+  if (!solver.Run()) {
+  #ifdef DEBUG
+    ATT_LOG("l0 solver run failed");
+  #endif
+    return false;
+  }
+  uint32_t *output = solver.GetOutput();
+  if ((output == nullptr) || (0 >= 3)) {
+  #ifdef DEBUG
+      ATT_LOG("output is nullptr or overflow");
+  #endif
+    return false;
+  }
+  tiling_data.set_basem_size(output[0]);
+  if ((output == nullptr) || (1 >= 3)) {
+  #ifdef DEBUG
+      ATT_LOG("output is nullptr or overflow");
+  #endif
+    return false;
+  }
+  tiling_data.set_basen_size(output[1]);
+  if ((output == nullptr) || (2 >= 3)) {
+  #ifdef DEBUG
+      ATT_LOG("output is nullptr or overflow");
+  #endif
+    return false;
+  }
+  tiling_data.set_basek_size(output[2]);
+  return true;
+}
+class case1L2TileSolver : public L2TileSolver {
+  public:
+    explicit case1L2TileSolver(L2TileInput &input, TilingData &tiling_data) : L2TileSolver(input), tiling_data_(tiling_data) {};
+    uint32_t GetL2Use() override;
+    bool IsClash(const uint32_t idx) override;
+    TilingData tiling_data_;
+};
+uint32_t case1L2TileSolver::GetL2Use() {
+  uint32_t tilem_size = input_.l2_vars[0].value;
+  uint32_t tilen_size = input_.l2_vars[1].value;
+  uint32_t k_size = tiling_data_.get_k_size();
+  uint32_t l2_size = (((tilem_size + tilen_size) * 2 * k_size) + (2 * tilem_size * tilen_size));
+  return l2_size;
+}
+bool case1L2TileSolver::IsClash(const uint32_t idx) {
+  if (blocknum_per_tile_[idx] % (used_corenum_ / 2) == 0) {
+    return true;
+  }
+  auto blocknum_tail = total_blocknum_[idx] - (tilenum_[idx] - 1) * blocknum_per_tile_[idx];
+  if (blocknum_tail % (used_corenum_ / 2) == 0) {
+    return true;
+  }
+  return false;
+}
+bool Gencase1L2Solver(TilingData& tiling_data)
+{
+  L2TileInput l2_input;
+  l2_input.l2_vars = new(std::nothrow) L2Var[2];
+  l2_input.size = 2;
+  l2_input.core_num = tiling_data.get_CORENUM();
+  l2_input.l2_size = EMPIRIC_L2_SIZE;
+  L2Var tilem_size;
+  tilem_size.max_value = tiling_data.get_m_size();
+  tilem_size.align = 16;
+  tilem_size.base_val = tiling_data.get_basem_size();
+  l2_input.l2_vars[0] = tilem_size;
+  L2Var tilen_size;
+  tilen_size.max_value = tiling_data.get_n_size();
+  tilen_size.align = 16;
+  tilen_size.base_val = tiling_data.get_basen_size();
+  l2_input.l2_vars[1] = tilen_size;
+  case1L2TileSolver l2_solver(l2_input, tiling_data);
+  if (!l2_solver.Run()) {
+  #ifdef DEBUG
+    ATT_LOG("l2 solver run failed");
+  #endif
+    return false;
+  }
+  uint32_t *output = l2_solver.GetL2Tile();
+  if ((output == nullptr) || (0 >= 2)) {
+  #ifdef DEBUG
+      ATT_LOG("l2_vars is nullptr or overflow")
+  #endif
+      return false;
+  }
+  tiling_data.set_tilem_size(output[0]);
+  if ((output == nullptr) || (1 >= 2)) {
+  #ifdef DEBUG
+      ATT_LOG("l2_vars is nullptr or overflow")
+  #endif
+      return false;
+  }
+  tiling_data.set_tilen_size(output[1]);
+  return true;
+}
+class GeneralSolvercase1 : public GeneralSolver
+{
+    public:
+        explicit GeneralSolvercase1(const SolverConfig& config, const TilingData& tiling_data) : GeneralSolver(config) {
+            basem_size = tiling_data.get_basem_size();
+            basen_size = tiling_data.get_basen_size();
+            basek_size = tiling_data.get_basek_size();
+            tilem_size = tiling_data.get_tilem_size();
+            tilen_size = tiling_data.get_tilen_size();
+            L1 = tiling_data.get_L1();
+            CORENUM = tiling_data.get_CORENUM();
+            k_size = tiling_data.get_k_size();
+            m_size = tiling_data.get_m_size();
+            n_size = tiling_data.get_n_size();
+        }
+
+        void MapVarVal(uint64_t* vars, TilingData& tiling_data) override;
+        double GetObj(uint64_t* vars) override;
+        double GetBuffCost(uint64_t* vars) override;
+        double GetLeqCost(uint64_t* vars) override;
+        bool CheckLocalValid(double* leqs, int32_t idx) override;
+        void UpdateLeqs(uint64_t* vars, int32_t idx, double* leqs) override;
+        void GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data);
+    private:
+        const uint64_t stepka_size_div_align_idx = 0;
+        const uint64_t stepkb_size_base_idx = 1;
+        uint64_t basem_size;
+        uint64_t basen_size;
+        uint64_t basek_size;
+        uint64_t tilem_size;
+        uint64_t tilen_size;
+        uint64_t L1;
+        uint64_t CORENUM;
+        uint64_t k_size;
+        uint64_t m_size;
+        uint64_t n_size;
+};
+double GeneralSolvercase1::GetObj(uint64_t vars[])
+{
+    double stepka_size_div_align = static_cast<double>(vars[stepka_size_div_align_idx]);
+    double stepkb_size_base = static_cast<double>(vars[stepkb_size_base_idx]);
+    return Max(Max(((((((double)(1)/(double)(16) * Max(1, (256 / (basen_size))) * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) + 210) * Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * pow(2, (-1 * stepkb_size_base)) * stepka_size_div_align / (Max(16, basek_size))) + ((double)(1)/(double)(16) * Max(1, (256 / (Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align))) * Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + 210) * Max(1, (tilem_size * tilen_size / (CORENUM * basem_size * basen_size))) * k_size * m_size * n_size / (Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align * tilem_size * tilen_size)), ((double)(1)/(double)(4096) * (k_size * k_size) * Max(1, (tilem_size * tilen_size / (CORENUM * basem_size * basen_size))) * basem_size * basen_size * m_size * n_size / (basek_size * tilem_size * tilen_size))), ((double)(1)/(double)(8) * Max(1, (tilem_size * tilen_size / (CORENUM * basem_size * basen_size))) * basem_size * basen_size * m_size * n_size / (tilem_size * tilen_size)));
+}
+double GeneralSolvercase1::GetBuffCost(uint64_t vars[])
+{
+    double stepka_size_div_align = static_cast<double>(vars[stepka_size_div_align_idx]);
+    double stepkb_size_base = static_cast<double>(vars[stepkb_size_base_idx]);
+    return (Min(0, ((4 * Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + (4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) - L1)) * Min(0, ((4 * Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + (4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) - L1)));
+}
+double GeneralSolvercase1::GetLeqCost(uint64_t vars[])
+{
+    double stepka_size_div_align = static_cast<double>(vars[stepka_size_div_align_idx]);
+    double stepkb_size_base = static_cast<double>(vars[stepkb_size_base_idx]);
+    return ((Max(0, ((4 * Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + (4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) - L1)) * Max(0, ((4 * Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + (4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) - L1))) + (Max(0, ((Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align) - k_size)) * Max(0, ((Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align) - k_size))));
+}
+bool GeneralSolvercase1::CheckLocalValid(double leqs[], int32_t idx)
+{
+    if (idx == 0) {
+        return leqs[0] <= 0 && leqs[1] <= 0;
+    } else if (idx == 1) {
+        return leqs[0] <= 0 && leqs[1] <= 0;
+    }
+    return true;
+}
+
+void GeneralSolvercase1::UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[])
+{
+    double stepka_size_div_align = static_cast<double>(vars[stepka_size_div_align_idx]);
+    double stepkb_size_base = static_cast<double>(vars[stepkb_size_base_idx]);
+    if (idx == 0) {
+        leqs[0] = ((4 * Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + (4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) - L1);
+        leqs[1] = ((Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align) - k_size);
+    } else if (idx == 1) {
+        leqs[0] = ((4 * Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + (4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) - L1);
+        leqs[1] = ((Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align) - k_size);
+    } else if (idx == -1) {
+        leqs[0] = ((4 * Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + (4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) - L1);
+        leqs[1] = ((Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align) - k_size);
+    }
+}
+
+void GeneralSolvercase1::MapVarVal(uint64_t* vars, TilingData& tiling_data)
+{
+    double stepka_size_div_align = static_cast<double>(vars[stepka_size_div_align_idx]);
+    double stepkb_size_base = static_cast<double>(vars[stepkb_size_base_idx]);
+    tiling_data.set_stepka_size((Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align));
+    tiling_data.set_stepkb_size((Max(16, basek_size) * pow(2, stepkb_size_base)));
+}
+
+void GeneralSolvercase1::GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data)
+{
+    if (solution_num > 0) {
+        MapVarVal(solution, tiling_data);
+    }
+}
+
+bool Gencase1GeneralSolver(TilingData& tiling_data)
+{
+    uint64_t top_num = 5;
+    uint64_t search_length = 1;
+    uint64_t iterations = 3;
+    bool get_log = false;
+    bool simple_ver = false;
+    double momentum_factor = 0.9;
+    SolverConfig cfg = {top_num, search_length, iterations, simple_ver, get_log, momentum_factor};
+
+    uint64_t basem_size = tiling_data.get_basem_size();
+    uint64_t basen_size = tiling_data.get_basen_size();
+    uint64_t basek_size = tiling_data.get_basek_size();
+    uint64_t tilem_size = tiling_data.get_tilem_size();
+    uint64_t tilen_size = tiling_data.get_tilen_size();
+    uint64_t L1 = tiling_data.get_L1();
+    uint64_t CORENUM = tiling_data.get_CORENUM();
+    uint64_t k_size = tiling_data.get_k_size();
+    uint64_t m_size = tiling_data.get_m_size();
+    uint64_t n_size = tiling_data.get_n_size();
+    int32_t num_var = 2;
+    int32_t num_leq = 2;
+    uint64_t init_vars[num_var] = {static_cast<uint64_t>(1), static_cast<uint64_t>(0)};
+    uint64_t upper_bound[num_var] = {static_cast<uint64_t>((k_size / (Max(128, (Max(16, basek_size) * pow(2, (log((16 / (Max(16, basek_size)))) / (log(2))))))))), static_cast<uint64_t>((log((k_size / (Max(16, basek_size)))) / (log(2))))};
+    uint64_t lower_bound[num_var] = {static_cast<uint64_t>(1), static_cast<uint64_t>(0)};
+    bool update_last[num_var] = {true, true};
+    int32_t solution_num = 0;
+    uint64_t* solution = new uint64_t[num_var * top_num];
+    SolverInput input = {num_var, num_leq, upper_bound, lower_bound, init_vars, update_last};
+
+    GeneralSolvercase1* solver = new GeneralSolvercase1(cfg, tiling_data);
+    if (solver != nullptr) {
+        if (solver -> Init(input)) {
+            if (solver -> Run(solution_num, solution)) {
+                solver -> GetResult(solution_num, solution, tiling_data);
+                delete solver;
+                delete[] solution;
+                return true;
+            }
+        }
+    }
+    delete solver;
+    delete[] solution;
+    return false;
+}
+
+
+class TilingCase1Impl : public TilingCaseImpl {
+ public:
+#ifdef OPEN_TILING_CTX
+  Status DoTiling(TilingData &tiling_data, gert::TilingContext *context) override {
+#else
+  Status DoTiling(TilingData &tiling_data) override {
+#endif
+    Gencase1L0Solver(tiling_data);
+    Gencase1L2Solver(tiling_data);
+    Gencase1GeneralSolver(tiling_data);
+
+#ifdef OPEN_TILING_CTX
+#endif
+    return SUCCESS;
+  }
+};
+#ifdef OPEN_TILING_CTX
+#endif
 class case0L0TileSolver : public L0TileSolver {
   public:
     explicit case0L0TileSolver(L0TileInput &input) : L0TileSolver(input) {};
@@ -1650,7 +2009,7 @@ bool case0L0TileSolver::CheckBufferUseValid() {
    };
   return true;
 }
-bool GenL0Solver(TilingData& tiling_data)
+bool Gencase0L0Solver(TilingData& tiling_data)
 {
   L0TileInput l0_input;
   l0_input.l0_vars = new(std::nothrow) L0Var[2];
@@ -1722,7 +2081,7 @@ bool case0L2TileSolver::IsClash(const uint32_t idx) {
   }
   return false;
 }
-bool GenL2Solver(TilingData& tiling_data)
+bool Gencase0L2Solver(TilingData& tiling_data)
 {
   L2TileInput l2_input;
   l2_input.l2_vars = new(std::nothrow) L2Var[2];
@@ -1767,7 +2126,6 @@ class GeneralSolvercase0 : public GeneralSolver
 {
     public:
         explicit GeneralSolvercase0(const SolverConfig& config, const TilingData& tiling_data) : GeneralSolver(config) {
-            k_size = tiling_data.get_k_size();
             basem_size = tiling_data.get_basem_size();
             basen_size = tiling_data.get_basen_size();
             tilem_size = tiling_data.get_tilem_size();
@@ -1778,43 +2136,43 @@ class GeneralSolvercase0 : public GeneralSolver
             n_size = tiling_data.get_n_size();
         }
 
-        void MapVarVal(uint32_t* vars, TilingData& tiling_data) override;
-        double GetObj(uint32_t* vars) override;
-        double GetBuffCost(uint32_t* vars) override;
-        double GetLeqCost(uint32_t* vars) override;
+        void MapVarVal(uint64_t* vars, TilingData& tiling_data) override;
+        double GetObj(uint64_t* vars) override;
+        double GetBuffCost(uint64_t* vars) override;
+        double GetLeqCost(uint64_t* vars) override;
         bool CheckLocalValid(double* leqs, int32_t idx) override;
-        void UpdateLeqs(uint32_t* vars, int32_t idx, double* leqs) override;
-        void GetResult(int32_t solution_num, uint32_t* solution, TilingData& tiling_data);
+        void UpdateLeqs(uint64_t* vars, int32_t idx, double* leqs) override;
+        void GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data);
     private:
-        const uint32_t stepm_size_div_align_idx = 0;
-        const uint32_t stepn_size_div_align_idx = 1;
-        uint32_t k_size;
-        uint32_t basem_size;
-        uint32_t basen_size;
-        uint32_t tilem_size;
-        uint32_t tilen_size;
-        uint32_t L1;
-        uint32_t CORENUM;
-        uint32_t m_size;
-        uint32_t n_size;
+        const uint64_t stepm_size_div_align_idx = 0;
+        const uint64_t stepn_size_div_align_idx = 1;
+        uint64_t k_size{128};
+        uint64_t basem_size;
+        uint64_t basen_size;
+        uint64_t tilem_size;
+        uint64_t tilen_size;
+        uint64_t L1;
+        uint64_t CORENUM;
+        uint64_t m_size;
+        uint64_t n_size;
 };
-double GeneralSolvercase0::GetObj(uint32_t vars[])
+double GeneralSolvercase0::GetObj(uint64_t vars[])
 {
     double stepm_size_div_align = static_cast<double>(vars[stepm_size_div_align_idx]);
     double stepn_size_div_align = static_cast<double>(vars[stepn_size_div_align_idx]);
     return Max((((double)(1)/(double)(32) * Max(128, basen_size) * k_size * stepn_size_div_align) + ((double)(1)/(double)(32) * Max(16, basem_size) * k_size * stepm_size_div_align)), ((double)(1)/(double)(4096) * basem_size * basen_size * k_size));
 }
-double GeneralSolvercase0::GetBuffCost(uint32_t vars[])
+double GeneralSolvercase0::GetBuffCost(uint64_t vars[])
 {
     double stepm_size_div_align = static_cast<double>(vars[stepm_size_div_align_idx]);
     double stepn_size_div_align = static_cast<double>(vars[stepn_size_div_align_idx]);
     return ((Min(0, ((4 * Max(128, basen_size) * k_size * stepn_size_div_align) + (4 * Max(16, basem_size) * k_size * stepm_size_div_align) - L1)) * Min(0, ((4 * Max(128, basen_size) * k_size * stepn_size_div_align) + (4 * Max(16, basem_size) * k_size * stepm_size_div_align) - L1))) + (Min(0, ((tilem_size * tilen_size / (Max(128, basen_size) * Max(16, basem_size) * stepm_size_div_align * stepn_size_div_align)) - CORENUM)) * Min(0, ((tilem_size * tilen_size / (Max(128, basen_size) * Max(16, basem_size) * stepm_size_div_align * stepn_size_div_align)) - CORENUM))));
 }
-double GeneralSolvercase0::GetLeqCost(uint32_t vars[])
+double GeneralSolvercase0::GetLeqCost(uint64_t vars[])
 {
     double stepm_size_div_align = static_cast<double>(vars[stepm_size_div_align_idx]);
     double stepn_size_div_align = static_cast<double>(vars[stepn_size_div_align_idx]);
-    return ((Max(0, ((4 * Max(128, basen_size) * k_size * stepn_size_div_align) + (4 * Max(16, basem_size) * k_size * stepm_size_div_align) - L1)) * Max(0, ((4 * Max(128, basen_size) * k_size * stepn_size_div_align) + (4 * Max(16, basem_size) * k_size * stepm_size_div_align) - L1))) + (Max(0, ((tilem_size * tilen_size / (Max(128, basen_size) * Max(16, basem_size) * stepm_size_div_align * stepn_size_div_align)) - CORENUM)) * Max(0, ((tilem_size * tilen_size / (Max(128, basen_size) * Max(16, basem_size) * stepm_size_div_align * stepn_size_div_align)) - CORENUM))) + (Max(0, (tilem_size - (Max(16, basem_size) * stepm_size_div_align))) * Max(0, (tilem_size - (Max(16, basem_size) * stepm_size_div_align)))) + (Max(0, (tilen_size - (Max(128, basen_size) * stepn_size_div_align))) * Max(0, (tilen_size - (Max(128, basen_size) * stepn_size_div_align)))));
+    return ((Max(0, ((4 * Max(128, basen_size) * k_size * stepn_size_div_align) + (4 * Max(16, basem_size) * k_size * stepm_size_div_align) - L1)) * Max(0, ((4 * Max(128, basen_size) * k_size * stepn_size_div_align) + (4 * Max(16, basem_size) * k_size * stepm_size_div_align) - L1))) + (Max(0, ((Max(128, basen_size) * stepn_size_div_align) - tilen_size)) * Max(0, ((Max(128, basen_size) * stepn_size_div_align) - tilen_size))) + (Max(0, ((Max(16, basem_size) * stepm_size_div_align) - tilem_size)) * Max(0, ((Max(16, basem_size) * stepm_size_div_align) - tilem_size))) + (Max(0, ((tilem_size * tilen_size / (Max(128, basen_size) * Max(16, basem_size) * stepm_size_div_align * stepn_size_div_align)) - CORENUM)) * Max(0, ((tilem_size * tilen_size / (Max(128, basen_size) * Max(16, basem_size) * stepm_size_div_align * stepn_size_div_align)) - CORENUM))));
 }
 bool GeneralSolvercase0::CheckLocalValid(double leqs[], int32_t idx)
 {
@@ -1826,68 +2184,68 @@ bool GeneralSolvercase0::CheckLocalValid(double leqs[], int32_t idx)
     return true;
 }
 
-void GeneralSolvercase0::UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[])
+void GeneralSolvercase0::UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[])
 {
     double stepm_size_div_align = static_cast<double>(vars[stepm_size_div_align_idx]);
     double stepn_size_div_align = static_cast<double>(vars[stepn_size_div_align_idx]);
     if (idx == 0) {
         leqs[0] = ((4 * Max(128, basen_size) * k_size * stepn_size_div_align) + (4 * Max(16, basem_size) * k_size * stepm_size_div_align) - L1);
         leqs[1] = ((tilem_size * tilen_size / (Max(128, basen_size) * Max(16, basem_size) * stepm_size_div_align * stepn_size_div_align)) - CORENUM);
-        leqs[2] = (tilem_size - (Max(16, basem_size) * stepm_size_div_align));
+        leqs[2] = ((Max(16, basem_size) * stepm_size_div_align) - tilem_size);
     } else if (idx == 1) {
         leqs[0] = ((4 * Max(128, basen_size) * k_size * stepn_size_div_align) + (4 * Max(16, basem_size) * k_size * stepm_size_div_align) - L1);
         leqs[1] = ((tilem_size * tilen_size / (Max(128, basen_size) * Max(16, basem_size) * stepm_size_div_align * stepn_size_div_align)) - CORENUM);
-        leqs[3] = (tilen_size - (Max(128, basen_size) * stepn_size_div_align));
+        leqs[3] = ((Max(128, basen_size) * stepn_size_div_align) - tilen_size);
     } else if (idx == -1) {
         leqs[0] = ((4 * Max(128, basen_size) * k_size * stepn_size_div_align) + (4 * Max(16, basem_size) * k_size * stepm_size_div_align) - L1);
         leqs[1] = ((tilem_size * tilen_size / (Max(128, basen_size) * Max(16, basem_size) * stepm_size_div_align * stepn_size_div_align)) - CORENUM);
-        leqs[2] = (tilem_size - (Max(16, basem_size) * stepm_size_div_align));
-        leqs[3] = (tilen_size - (Max(128, basen_size) * stepn_size_div_align));
+        leqs[2] = ((Max(16, basem_size) * stepm_size_div_align) - tilem_size);
+        leqs[3] = ((Max(128, basen_size) * stepn_size_div_align) - tilen_size);
     }
 }
 
-void GeneralSolvercase0::MapVarVal(uint32_t* vars, TilingData& tiling_data)
+void GeneralSolvercase0::MapVarVal(uint64_t* vars, TilingData& tiling_data)
 {
     double stepm_size_div_align = static_cast<double>(vars[stepm_size_div_align_idx]);
     double stepn_size_div_align = static_cast<double>(vars[stepn_size_div_align_idx]);
-    tiling_data.set_stepm_size((Max(16, basem_size) * stepm_size_div_align));
     tiling_data.set_stepn_size((Max(128, basen_size) * stepn_size_div_align));
+    tiling_data.set_stepm_size((Max(16, basem_size) * stepm_size_div_align));
 }
 
-void GeneralSolvercase0::GetResult(int32_t solution_num, uint32_t* solution, TilingData& tiling_data)
+void GeneralSolvercase0::GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data)
 {
     if (solution_num > 0) {
         MapVarVal(solution, tiling_data);
     }
 }
 
-bool GenGeneralSolver(TilingData& tiling_data)
+bool Gencase0GeneralSolver(TilingData& tiling_data)
 {
-    uint32_t top_num = 5;
-    uint32_t search_length = 1;
-    uint32_t iterations = 3;
+    uint64_t top_num = 5;
+    uint64_t search_length = 1;
+    uint64_t iterations = 3;
     bool get_log = false;
     bool simple_ver = false;
     double momentum_factor = 0.9;
     SolverConfig cfg = {top_num, search_length, iterations, simple_ver, get_log, momentum_factor};
 
-    uint32_t k_size = tiling_data.get_k_size();
-    uint32_t basem_size = tiling_data.get_basem_size();
-    uint32_t basen_size = tiling_data.get_basen_size();
-    uint32_t tilem_size = tiling_data.get_tilem_size();
-    uint32_t tilen_size = tiling_data.get_tilen_size();
-    uint32_t L1 = tiling_data.get_L1();
-    uint32_t CORENUM = tiling_data.get_CORENUM();
-    uint32_t m_size = tiling_data.get_m_size();
-    uint32_t n_size = tiling_data.get_n_size();
+    uint64_t basem_size = tiling_data.get_basem_size();
+    uint64_t basen_size = tiling_data.get_basen_size();
+    uint64_t tilem_size = tiling_data.get_tilem_size();
+    uint64_t tilen_size = tiling_data.get_tilen_size();
+    uint64_t L1 = tiling_data.get_L1();
+    uint64_t CORENUM = tiling_data.get_CORENUM();
+    uint64_t m_size = tiling_data.get_m_size();
+    uint64_t n_size = tiling_data.get_n_size();
     int32_t num_var = 2;
     int32_t num_leq = 4;
-    uint32_t init_vars[num_var] = {static_cast<uint32_t>((m_size / (Max(16, basem_size)))), static_cast<uint32_t>((n_size / (Max(128, basen_size))))};
-    uint32_t upper_bound[num_var] = {static_cast<uint32_t>((m_size / (Max(16, basem_size)))), static_cast<uint32_t>((n_size / (Max(128, basen_size))))};
+    uint64_t init_vars[num_var] = {static_cast<uint64_t>(1), static_cast<uint64_t>(1)};
+    uint64_t upper_bound[num_var] = {static_cast<uint64_t>((m_size / (Max(16, basem_size)))), static_cast<uint64_t>((n_size / (Max(128, basen_size))))};
+    uint64_t lower_bound[num_var] = {static_cast<uint64_t>(1), static_cast<uint64_t>(1)};
     bool update_last[num_var] = {true, true};
     int32_t solution_num = 0;
-    uint32_t* solution = new uint32_t[num_var * top_num];
-    SolverInput input = {num_var, num_leq, upper_bound, init_vars, update_last};
+    uint64_t* solution = new uint64_t[num_var * top_num];
+    SolverInput input = {num_var, num_leq, upper_bound, lower_bound, init_vars, update_last};
 
     GeneralSolvercase0* solver = new GeneralSolvercase0(cfg, tiling_data);
     if (solver != nullptr) {
@@ -1908,18 +2266,110 @@ bool GenGeneralSolver(TilingData& tiling_data)
 
 class TilingCase0Impl : public TilingCaseImpl {
  public:
+#ifdef OPEN_TILING_CTX
+  Status DoTiling(TilingData &tiling_data, gert::TilingContext *context) override {
+#else
   Status DoTiling(TilingData &tiling_data) override {
-    GenL0Solver(tiling_data);
-    GenL2Solver(tiling_data);
-    GenGeneralSolver(tiling_data);
+#endif
+    Gencase0L0Solver(tiling_data);
+    Gencase0L2Solver(tiling_data);
+    Gencase0GeneralSolver(tiling_data);
 
+#ifdef OPEN_TILING_CTX
+#endif
     return SUCCESS;
   }
 };
+#ifdef OPEN_TILING_CTX
+Status TilingVarsValidCheck1(TilingData &tiling_data, gert::TilingContext *context)
+#else
+Status TilingVarsValidCheck1(TilingData &tiling_data)
+#endif
+{
+#ifdef OPEN_TILING_CTX
+  auto platformInfoPtr = context->GetPlatformInfo();
+  if (platformInfoPtr == nullptr) {
+    ATT_LOG("platformInfoPtr is nullptr!");
+    return FAILED;
+  }
+  auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
+  auto aivNum = ascendcPlatform.GetCoreNumAiv();
+  auto aicNum = ascendcPlatform.GetCoreNumAic();
+  auto ubSize;
+  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSize);
+  auto l1Size;
+  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L1, l1Size);
+  auto l0cSize;
+  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_C, l0cSize);
+  auto attrs = context->GetAttrs();
+#endif
+  return SUCCESS;
+}
+#ifdef OPEN_TILING_CTX
+Status TilingVarsValidCheck0(TilingData &tiling_data, gert::TilingContext *context)
+#else
+Status TilingVarsValidCheck0(TilingData &tiling_data)
+#endif
+{
+#ifdef OPEN_TILING_CTX
+  auto platformInfoPtr = context->GetPlatformInfo();
+  if (platformInfoPtr == nullptr) {
+    ATT_LOG("platformInfoPtr is nullptr!");
+    return FAILED;
+  }
+  auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
+  auto aivNum = ascendcPlatform.GetCoreNumAiv();
+  auto aicNum = ascendcPlatform.GetCoreNumAic();
+  auto ubSize;
+  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSize);
+  auto l1Size;
+  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L1, l1Size);
+  auto l0cSize;
+  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_C, l0cSize);
+  auto attrs = context->GetAttrs();
+  auto _ptr = attrs->GetAttrPointer<>(0U);
+  if (_ptr == nullptr) {
+    ATT_LOG("_ptr is nullptr!");
+    return FAILED;
+  }
+    = *_ptr;
+  if (( < ) || ( > )) {
+    ATT_LOG("( < ) || ( > ), invalid optional att!");
+    return FAILED;
+  }
+#endif
+  if ((tiling_data.m_size < 1) || (tiling_data.m_size > 10000)) {
+    ATT_LOG("(tiling_data.m_size < 1) || (tiling_data.m_size > 10000), invalid input var!");
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
+#ifdef OPEN_TILING_CTX
+Status GetTiling(TilingData &tiling_data, gert::TilingContext *context, uint32_t tilingCaseId) {
+#else
 Status GetTiling(TilingData &tiling_data, uint32_t tilingCaseId) {
+#endif
   TilingCaseImplPtr tilingCaseImplPtr;
   switch(tilingCaseId) {
+    case 1u:
+#ifdef OPEN_TILING_CTX
+      if (TilingVarsValidCheck1(tiling_data, context) != SUCCESS) {
+#else
+      if (TilingVarsValidCheck1(tiling_data) != SUCCESS) {
+#endif
+        return FAILED;
+      }
+      tilingCaseImplPtr = std::make_shared<TilingCase1Impl>();
+      break;
     case 0u:
+#ifdef OPEN_TILING_CTX
+      if (TilingVarsValidCheck0(tiling_data, context) != SUCCESS) {
+#else
+      if (TilingVarsValidCheck0(tiling_data) != SUCCESS) {
+#endif
+        return FAILED;
+      }
       tilingCaseImplPtr = std::make_shared<TilingCase0Impl>();
       break;
     default:
@@ -1928,7 +2378,11 @@ Status GetTiling(TilingData &tiling_data, uint32_t tilingCaseId) {
   if (tilingCaseImplPtr == nullptr) {
     return FAILED;
   }
+#ifdef OPEN_TILING_CTX
+  const auto ret = tilingCaseImplPtr->DoTiling(tiling_data, context);
+#else
   const auto ret = tilingCaseImplPtr->DoTiling(tiling_data);
+#endif
   if (ret != SUCCESS) {
     return ret;
   }

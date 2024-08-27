@@ -16,7 +16,7 @@
 
 #include <iostream>
 #include "tiling_data.h"
-using namespace att;
+using namespace optiling;
 int TestCase0() {
   TilingData tilingData;
   tilingData.m_size = 1024;

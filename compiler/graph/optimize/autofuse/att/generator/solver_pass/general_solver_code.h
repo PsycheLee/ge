@@ -25,7 +25,7 @@ static std::string GetGeneralSolver() {
     general_solver += "#define Min(a, b) ((double)(a) < (double)(b) ? (a) : (b))\n";
     general_solver += "#define Log(a) (log((double)(a)))\n";
     general_solver += "#define MAX_SOLUTION 50\n";
-    general_solver += "namespace att{\n";
+    general_solver += "namespace optiling {\n";
     general_solver += "enum class Locality\n";
     general_solver += "{\n";
     general_solver += "    GLOBALVALID = 0,\n";
@@ -1223,7 +1223,7 @@ static std::string GetGeneralSolver() {
     general_solver += "{\n";
     general_solver += "    return var_info_->var_num;\n";
     general_solver += "}\n";
-    general_solver += "} // namespace att\n";
+    general_solver += "} // namespace optiling\n";
 
     return general_solver;
 }

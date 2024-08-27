@@ -21,7 +21,7 @@
 namespace att {
 static std::string GetL0Solver() {
   std::stringstream ss;
-  ss << "namespace att {\n";
+  ss << "namespace optiling {\n";
   ss << "static const uint32_t candidate_size = 7u;\n";
   ss << "static const uint32_t candidate_value[] = {16u, 32u, 64u, 128u, 256u, "
                "512u, 1024u};\n";

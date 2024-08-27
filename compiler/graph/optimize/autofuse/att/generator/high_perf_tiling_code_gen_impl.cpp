@@ -69,9 +69,11 @@ Status HighPerfTilingCodeGenImpl::GenTilingSolver(const ModelInfo &model_info) {
   SolverPassManager solver_pass_manager(args_manager, args_manager.GetTilingCaseId());
   const auto codes = solver_pass_manager.GenPass();
 #ifdef API_TILING_GEN
+  tiling_func_.AddLine("#ifdef OPEN_TILING_CTX");
   for (auto api_func : ApiTilingMgr::Instance().GetApiTilingFunc(model_info.tiling_case_id)) {
     tiling_func_.AddLine(api_func.second);
   }
+  tiling_func_.AddLine("#endif");
 #endif
 #ifdef AXES_TILING_DATA_GEN
   for (auto &axes_tiling_data_impl :
@@ -84,9 +86,11 @@ Status HighPerfTilingCodeGenImpl::GenTilingSolver(const ModelInfo &model_info) {
   tiling_func_.AddLine(codes.second);
   tiling_func_.AddLine("    ComputeOptionParam(tiling_data);");
 #ifdef API_TILING_GEN
+  tiling_func_.AddLine("#ifdef OPEN_TILING_CTX");
   for (auto api_func : ApiTilingMgr::Instance().GetApiTilingFunc(model_info.tiling_case_id)) {
     tiling_func_.AddLine("\t" + api_func.first + ";");
   }
+  tiling_func_.AddLine("#endif");
 #endif
 #ifdef AXES_TILING_DATA_GEN
   tiling_func_.AddLine(AxesTilingDataManager::Instance().GetAxesTilingFuncInvoke(model_info.tiling_case_id));
@@ -114,7 +118,11 @@ void HighPerfTilingCodeGenImpl::GenDerivedTilingCaseImplBefore(const ModelInfo &
   tiling_func_.AddLine(std::string("class TilingCase") + std::to_string(args_manager.GetTilingCaseId())
     + "Impl : public TilingCaseImpl {");
   tiling_func_.AddLine(" public:");
+  tiling_func_.AddLine("#ifdef OPEN_TILING_CTX");
+  tiling_func_.AddLine("  Status DoTiling(TilingData &tiling_data, gert::TilingContext *context) override {");
+  tiling_func_.AddLine("#else");
   tiling_func_.AddLine("  Status DoTiling(TilingData &tiling_data) override {");
+  tiling_func_.AddLine("#endif");
 }
 
 void HighPerfTilingCodeGenImpl::GenDerivedTilingCaseImplAfter() {

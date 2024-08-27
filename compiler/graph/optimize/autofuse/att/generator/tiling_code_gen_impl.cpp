@@ -62,7 +62,7 @@ Status TilingCodeGenImpl::GenTiling(const TilingModelInfo &tiling_model_info) {
   tiling_func_.AddLine("#endif");
 
   GenCommonSolver(tiling_model_info);
-  tiling_func_.AddLine("namespace att {");
+  tiling_func_.AddLine("namespace optiling {");
   tiling_func_.AddLine("using namespace std;");
   GenCommonCode();
   for (const auto &model_info : tiling_model_info) {
@@ -156,8 +156,8 @@ void WriteTilingDataELement(CodePrinter& printer, std::set<std::string>& tiling_
   for (const auto& var_name : var_names) {
     const auto iter = tiling_data_vars.find(var_name.second.second);
     if (iter == tiling_data_vars.end()) {
-      printer.AddLine(var_name.second.first + " " + var_name.second.second + ";");
-      tiling_data_vars.insert(var_name.second.second);
+      printer.AddLine(var_name.second.second + " " + var_name.second.first + ";");
+      tiling_data_vars.insert(var_name.second.first);
     }
   }
 }
@@ -262,7 +262,7 @@ void TilingCodeGenImpl::GenTilingDataHead() {
   tiling_data_.AddLine("#ifndef ATT_TILING_DATA_H_");
   tiling_data_.AddLine("#define ATT_TILING_DATA_H_");
   tiling_data_.AddLine("#include <stdint.h>");
-  tiling_data_.AddLine("namespace att {");
+  tiling_data_.AddLine("namespace optiling {");
   tiling_data_.AddLine("#define Status uint64_t");
   tiling_data_.AddLine("#define SUCCESS 0U");
   tiling_data_.AddLine("#define FAILED 1U");
@@ -313,7 +313,11 @@ Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info
 void TilingCodeGenImpl::GenCommonCode() {
   tiling_func_.AddLine("class TilingCaseImpl {");
   tiling_func_.AddLine(" public:");
+  tiling_func_.AddLine("#ifdef OPEN_TILING_CTX\n");
+  tiling_func_.AddLine("  virtual Status DoTiling(TilingData &tiling_data, gert::TilingContext *context) = 0;");
+  tiling_func_.AddLine("#else");
   tiling_func_.AddLine("  virtual Status DoTiling(TilingData &tiling_data) = 0;");
+  tiling_func_.AddLine("#endif");
   tiling_func_.AddLine("};");
   tiling_func_.AddLine("using TilingCaseImplPtr = std::shared_ptr<TilingCaseImpl>;");
 }
@@ -349,7 +353,11 @@ void TilingCodeGenImpl::GenEntrance(const TilingModelInfo &tiling_model_info) {
   tiling_func_.AddLine("  if (tilingCaseImplPtr == nullptr) {");
   tiling_func_.AddLine("    return FAILED;");
   tiling_func_.AddLine("  }");
+  tiling_func_.AddLine("#ifdef OPEN_TILING_CTX");
+  tiling_func_.AddLine("  const auto ret = tilingCaseImplPtr->DoTiling(tiling_data, context);");
+  tiling_func_.AddLine("#else");
   tiling_func_.AddLine("  const auto ret = tilingCaseImplPtr->DoTiling(tiling_data);");
+  tiling_func_.AddLine("#endif");
   tiling_func_.AddLine("  if (ret != SUCCESS) {");
   tiling_func_.AddLine("    return ret;");
   tiling_func_.AddLine("  }");

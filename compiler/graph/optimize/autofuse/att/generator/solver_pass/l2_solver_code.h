@@ -21,7 +21,7 @@
 namespace att {
 static std::string GetL2Solver() {
   std::stringstream ss;
-  ss << "namespace att {\n";
+  ss << "namespace optiling {\n";
   ss << "const uint32_t EMPIRIC_L2_SIZE = 128 * 1024 * 1024u;\n";
   ss << "uint32_t CeilDivision(uint32_t a, uint32_t b) {\n";
   ss << "  if (b == 0) {\n";

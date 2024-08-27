@@ -16,7 +16,7 @@
 
 #include <iostream>
 #include "tiling_data.h"
-using namespace att;
+using namespace optiling;
 int main() {
   TilingData tilingData;
   tilingData.CORENUM = 48;

@@ -1,12 +1,38 @@
 #ifndef ATT_TILING_DATA_H_
 #define ATT_TILING_DATA_H_
 #include <stdint.h>
-namespace att {
+namespace optiling {
 #define Status uint64_t
 #define SUCCESS 0U
 #define FAILED 1U
+struct QueAndBuf1 {
+};
+struct Tensor1 {
+};
+struct QueAndBuf0 {
+};
+struct Tensor0 {
+};
 struct TilingData {
-  // input of tiling_data0
+  // input of tiling_data1
+  uint32_t CORENUM;
+void set_CORENUM(const uint32_t value)
+{
+CORENUM = value;
+}
+uint32_t get_CORENUM() const
+{
+  return CORENUM;
+}
+  uint32_t k_size;
+void set_k_size(const uint32_t value)
+{
+k_size = value;
+}
+uint32_t get_k_size() const
+{
+  return k_size;
+}
   uint32_t m_size;
 void set_m_size(const uint32_t value)
 {
@@ -25,7 +51,16 @@ uint32_t get_n_size() const
 {
   return n_size;
 }
-  // output of tiling_data0
+  // output of tiling_data1
+  uint32_t basek_size;
+void set_basek_size(const uint32_t value)
+{
+basek_size = value;
+}
+uint32_t get_basek_size() const
+{
+  return basek_size;
+}
   uint32_t basem_size;
 void set_basem_size(const uint32_t value)
 {
@@ -44,23 +79,23 @@ uint32_t get_basen_size() const
 {
   return basen_size;
 }
-  uint32_t stepm_size;
-void set_stepm_size(const uint32_t value)
+  uint32_t stepka_size;
+void set_stepka_size(const uint32_t value)
 {
-stepm_size = value;
+stepka_size = value;
 }
-uint32_t get_stepm_size() const
+uint32_t get_stepka_size() const
 {
-  return stepm_size;
+  return stepka_size;
 }
-  uint32_t stepn_size;
-void set_stepn_size(const uint32_t value)
+  uint32_t stepkb_size;
+void set_stepkb_size(const uint32_t value)
 {
-stepn_size = value;
+stepkb_size = value;
 }
-uint32_t get_stepn_size() const
+uint32_t get_stepkb_size() const
 {
-  return stepn_size;
+  return stepkb_size;
 }
   uint32_t tilem_size;
 void set_tilem_size(const uint32_t value)
@@ -125,24 +160,30 @@ uint32_t get_L0C() const
 {
   return L0C;
 }
-  uint32_t CORENUM;
-void set_CORENUM(const uint32_t value)
+  QueAndBuf1 que_and_buf1;
+  Tensor1 tensor1;
+  // input of tiling_data0
+  // output of tiling_data0
+  uint32_t stepm_size;
+void set_stepm_size(const uint32_t value)
 {
-CORENUM = value;
+stepm_size = value;
 }
-uint32_t get_CORENUM() const
+uint32_t get_stepm_size() const
 {
-  return CORENUM;
+  return stepm_size;
 }
-  uint32_t k_size;
-void set_k_size(const uint32_t value)
+  uint32_t stepn_size;
+void set_stepn_size(const uint32_t value)
 {
-k_size = value;
+stepn_size = value;
 }
-uint32_t get_k_size() const
+uint32_t get_stepn_size() const
 {
-  return k_size;
+  return stepn_size;
 }
+  QueAndBuf0 que_and_buf0;
+  Tensor0 tensor0;
 };
 Status GetTiling(TilingData &tiling_data, uint32_t tilingCaseId);
 } // namespace att
