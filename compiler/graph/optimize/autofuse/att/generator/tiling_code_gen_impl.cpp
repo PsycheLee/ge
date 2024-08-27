@@ -23,6 +23,9 @@
 #ifdef API_TILING_GEN
 #include "gen_model_info/api_tiling_gen/gen_api_tiling.h"
 #endif
+#ifdef AXES_TILING_DATA_GEN
+#include "gen_model_info/axes_tiling_gen/axes_tiling_data_manager.h"
+#endif
 
 namespace att {
 namespace {
@@ -228,6 +231,18 @@ void TilingCodeGenImpl::GenContainerParam(const ModelInfo &model_info,
   WriteTilingDataELement(tiling_data_, tiling_data_vars, containers_name);
 }
 
+#ifdef AXES_TILING_DATA_GEN
+void WriteCoreParamData(const ModelInfo &model_info, CodePrinter &printer, std::set<std::string> &tiling_data_vars) {
+  // TODO add struct
+  const auto &tling_args = AxesTilingDataManager::Instance().GetAxesTilingDataNames(model_info.tiling_case_id);
+  for (const auto &tiling_data_name : tling_args) {
+    printer.AddLine(tiling_data_name.second);
+    WriteTilingDataELement(printer, tiling_data_vars, {tiling_data_name.first});
+    ATTLOGD("Write tiling data: name[%s]", tiling_data_name.first.c_str());
+  }
+}
+#endif
+
 void TilingCodeGenImpl::GenTensorParam(const ModelInfo &model_info,
                                        std::set<std::string> &tiling_data_vars) {
   std::vector<std::string> tensors_name;
@@ -243,7 +258,7 @@ void TilingCodeGenImpl::GenOptionParam(const ModelInfo &model_info,
   GenTensorParam(model_info, tiling_data_vars);
 }
 
-Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info) {
+void TilingCodeGenImpl::GenTilingDataHead() {
   tiling_data_.AddLine("#ifndef ATT_TILING_DATA_H_");
   tiling_data_.AddLine("#define ATT_TILING_DATA_H_");
   tiling_data_.AddLine("#include <stdint.h>");
@@ -252,6 +267,10 @@ Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info
   tiling_data_.AddLine("#define SUCCESS 0U");
   tiling_data_.AddLine("#define FAILED 1U");
   tiling_data_.AddLine("struct TilingData {");
+}
+
+Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info) {
+  GenTilingDataHead();
   std::set<std::string> tiling_data_vars;
   for (const auto &model_info : tiling_model_info) {
     ArgsManager args_manager(model_info);
@@ -272,10 +291,14 @@ Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info
     WriteTilingDataELement(tiling_data_, tiling_data_vars, scope_names);
     auto const_vars = GetConstVarNames(args_manager.GetConstVars());
     WriteTilingDataELement(tiling_data_, tiling_data_vars, const_vars);
-    #ifdef API_TILING_GEN
+#ifdef API_TILING_GEN
     auto api_tiling_data = ApiTilingMgr::Instance().GetApiTilingDataType(model_info.tiling_case_id);
     WriteTilingDataELement(tiling_data_, tiling_data_vars, api_tiling_data);
-    #endif
+#endif
+#ifdef AXES_TILING_DATA_GEN
+    // 轴对应的TilingData相关参数
+    WriteCoreParamData(model_info, tiling_data_, tiling_data_vars);
+#endif
     WriteCheckFunc(tiling_data_check_func_, args_manager);
     GenOptionParam(model_info, tiling_data_vars);
   }

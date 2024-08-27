@@ -18,6 +18,7 @@
 #define ATT_BASIC_BASIC_TYPE_H_
 #include <limits>
 #include <cstdint>
+#include <string>
 namespace att {
 enum SolverType : uint32_t { L0_TILE = 0, L2_TILE, SEARCH_TILE, ERROR };
 
@@ -56,6 +57,21 @@ enum class AxisPosition {
   OUTER,
   MERGED,
   POSERR = std::numeric_limits<int32_t>::max()
+};
+
+enum class AxisTilingDataType {
+  AXIS_ALIGNED_SIZE = 0,
+  AXIS_LOOP_NUM,
+  AXIS_TAIL_SIZE,
+  SPLIT_OUTER_AXIS_TAIL_LOOP_NUM,
+  SPLIT_OUTER_AXIS_TAIL_TAIL_SIZE,
+  ARG_TYPE_NONE = std::numeric_limits<int32_t>::max()
+};
+
+struct AxisTilingData {
+  AxisTilingDataType arg_type;
+  std::string arg_name;
+  std::string arg_expr;
 };
 }  // namespace
 

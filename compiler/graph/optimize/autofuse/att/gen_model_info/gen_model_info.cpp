@@ -18,6 +18,7 @@
 #include <fstream>
 #include "parser/tuning_space.h"
 #include "expr_gen/generate_tiling_expr.h"
+#include "axes_tiling_gen/axes_tiling_data_manager.h"
 #include "parser/ascend_graph_parser.h"
 #include "pass/pass_mgr.h"
 #include "nlohmann/json.hpp"
@@ -45,6 +46,11 @@ Status GeneralModelInfo(const ascir::Graph &graph, ModelInfo &model_info) {
   att::GenerateTilingExpr tiling_expr(tuning_space);
   ATT_CHK_STATUS_RET(tiling_expr.Generate(model_info),
                     "Get basic expr constraint failed.");
+#ifdef AXES_TILING_DATA_GEN
+  // option step: generate axes tiling data, such as loop num, tail size, tail block args.
+  ATT_CHK_STATUS_RET(AxesTilingDataManager::Instance().GenAxesTilingData(tuning_space, model_info.tiling_case_id),
+                     "Generate tiling data failed, tiling_key[%u].", model_info.tiling_case_id);
+#endif
 
 #ifdef OPEN_ATT_CONFIG
   // step3: call passes to get configs
