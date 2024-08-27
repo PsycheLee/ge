@@ -358,7 +358,6 @@ std::string DNNEngineManager::GetDNNEngineName(const ge::NodePtr &node_ptr,
         checksupport_cost_[kernel_name] += GetCurrentTimestamp() - start_time;
       }
       op_desc->SetOpEngineName(it.engine);
-      op_desc->SetOpKernelLibName(kernel_name);
       matched_op_info = it;
       GELOGD("DNNEngineManager:Set kernel_lib %s, atomic engine %s, to node %s", kernel_name.c_str(), it.engine.c_str(),
              op_desc->GetName().c_str());
