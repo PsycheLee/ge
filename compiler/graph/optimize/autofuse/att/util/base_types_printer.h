@@ -29,6 +29,22 @@ const std::map<HardwareDef, std::string> g_hardware_name_map = {
   {HardwareDef::HARDWAREERR, "Hardware_unknow"}
 };
 
+const std::map<PipeType, std::string> g_pipetype_name_map = {
+  {PipeType::AIC_MTE1, "AIC_MTE1"},
+  {PipeType::AIC_MTE2, "AIC_MTE2"},
+  {PipeType::AIC_FIXPIPE, "AIC_FIXPIPE"},
+  {PipeType::AIC_MAC, "AIC_MAC"},
+  {PipeType::AIV_MTE2, "AIV_MTE2"},
+  {PipeType::AIV_MTE3, "AIV_MTE3"},
+  {PipeType::AIV_VEC, "AIV_VEC"},
+  {PipeType::AICORE_MTE1, "AICORE_MTE1"},
+  {PipeType::AICORE_MTE2, "AICORE_MTE2"},
+  {PipeType::AICORE_MTE3, "AICORE_MTE3"},
+  {PipeType::AICORE_CUBE, "AICORE_CUBE"},
+  {PipeType::AICORE_VEC, "AICORE_VEC"},
+  {PipeType::PIPE_NONE, "PIPE_NONE"}
+};
+
 void to_json(nlohmann::json &j, const Expr &arg);
 
 class BaseTypeUtils {

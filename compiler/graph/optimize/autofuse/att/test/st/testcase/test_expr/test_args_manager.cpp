@@ -129,8 +129,7 @@ TEST_F(TestArgManager, process_no_replace)
   EXPECT_EQ(total_cut_cons[0]->GetOpType(), OperationType::OP_ADD);
 
   auto objs = args_manager.GetObjectFunc();
-  EXPECT_EQ(objs->GetOpType(), OperationType::OP_MAX);
-  DUMPS(objs->Str());
+  EXPECT_EQ(objs.size(), 2);
 
   EXPECT_EQ(args_manager.GetAncestor(Var("basem_size"))[0]->Str(), "m_size");
   EXPECT_EQ(args_manager.GetAncestor(Var("stepm_size"))[0]->Str(), "m_size");
@@ -257,8 +256,7 @@ TEST_F(TestArgManager, process_do_replace)
   EXPECT_EQ(total_cut_cons[0]->GetOpType(), OperationType::OP_ADD);
 
   auto objs = args_manager.GetObjectFunc();
-  EXPECT_EQ(objs->GetOpType(), OperationType::OP_MAX);
-  DUMPS(objs->Str());
+  EXPECT_EQ(objs.size(), 2);
 
   EXPECT_EQ(args_manager.GetAncestor(Var("basem_size_base"))[0]->Str(), "m_size");
   EXPECT_EQ(args_manager.GetAncestor(Var("stepm_size_div_align"))[0]->Str(), "m_size");

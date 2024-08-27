@@ -38,7 +38,9 @@ public:
         const_args[a] = 0;
         solver_ -> SetConstArgs(const_args);
 
-        solver_ -> SetObj(Add(x0, x1));
+        std::map<PipeType, Expr> obj;
+        obj[PipeType::AIC_MTE1] = Add(x0, x1);
+        solver_ -> SetObj(obj);
 
         std::map<HardwareDef, Expr> buffer_cons;
         buffer_cons[HardwareDef::GM] = Add(x0, x1);
@@ -71,28 +73,53 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_func)
 
     solver_ -> implCodes_ = "";
     solver_ -> GenGetFunc(FuncType::OBJ);
-    expect_codes = "double GeneralSolverCase0::GetObj(uint64_t vars[])\n";
+    expect_codes = "/*\n";
+    expect_codes += "函数名:GetObj(重要函数)\n";
+    expect_codes += "功能描述:\n";
+    expect_codes += "  根据待求解变量值输出目标函数的罚函数(sigma(max(0, leq)^2))\n";
+    expect_codes += "输入参数:\n";
+    expect_codes += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
+    expect_codes += "*/\n";
+    expect_codes += "double GeneralSolverCase0::GetObj(uint64_t vars[])\n";
     expect_codes += "{\n";
     expect_codes += solver_ -> GetDoubleVars(indent);
-    expect_codes += "    return (x0 + x1);\n";
+    expect_codes += "    double AIC_MTE1 = (x0 + x1);\n";
+    expect_codes += "    return AIC_MTE1;\n";
     expect_codes += "}\n";
     EXPECT_EQ(solver_ -> implCodes_, expect_codes);
 
     solver_ -> implCodes_ = "";
     solver_ -> GenGetFunc(FuncType::BUFFER);
-    expect_codes = "double GeneralSolverCase0::GetBuffCost(uint64_t vars[])\n";
+    expect_codes = "/*\n";
+    expect_codes += "函数名:GetBuffCost(重要函数)\n";
+    expect_codes += "功能描述:\n";
+    expect_codes += "  根据待求解变量值输出缓存占用信息的罚函数(sigma(min(0, occupy-buff)^2))\n";
+    expect_codes += "输入参数:\n";
+    expect_codes += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
+    expect_codes += "*/\n";
+    expect_codes += "double GeneralSolverCase0::GetBuffCost(uint64_t vars[])\n";
     expect_codes += "{\n";
     expect_codes += solver_ -> GetDoubleVars(indent);
-    expect_codes += "    return (Min(0, (x0 + x1 - GM)) * Min(0, (x0 + x1 - GM)));\n";
+    expect_codes += "    double GM_cost = (x0 + x1 - GM);\n";
+    expect_codes += "    return (Min(0, GM_cost) * Min(0, GM_cost));\n";
     expect_codes += "}\n";
     EXPECT_EQ(solver_ -> implCodes_, expect_codes);
 
     solver_ -> implCodes_ = "";
     solver_ -> GenGetFunc(FuncType::LEQ);
-    expect_codes = "double GeneralSolverCase0::GetLeqCost(uint64_t vars[])\n";
+    expect_codes = "/*\n";
+    expect_codes += "函数名:GetLeqCost(重要函数)\n";
+    expect_codes += "功能描述:\n";
+    expect_codes += "  根据待求解变量值输出不等式约束的罚函数(sigma(max(0, leq)^2))\n";
+    expect_codes += "输入参数:\n";
+    expect_codes += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
+    expect_codes += "*/\n";
+    expect_codes += "double GeneralSolverCase0::GetLeqCost(uint64_t vars[])\n";
     expect_codes += "{\n";
     expect_codes += solver_ -> GetDoubleVars(indent);
-    expect_codes += "    return ((Max(0, (x0 + x1 - GM)) * Max(0, (x0 + x1 - GM))) + (Max(0, (x0 + x1 - a)) * Max(0, (x0 + x1 - a))));\n";
+    expect_codes += "    double GM_cost = (x0 + x1 - GM);\n";
+    expect_codes += "    double leq1_cost = (x0 + x1 - a);\n";
+    expect_codes += "    return ((Max(0, GM_cost) * Max(0, GM_cost)) + (Max(0, leq1_cost) * Max(0, leq1_cost)));\n";
     expect_codes += "}\n";
     EXPECT_EQ(solver_ -> implCodes_, expect_codes);
 }
@@ -201,8 +228,15 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_input)
     expect_codes += "    uint64_t lower_bound[num_var] = {static_cast<uint64_t>(1), static_cast<uint64_t>(1)};\n";
     expect_codes += "    bool update_last[num_var] = {true, false};\n";
     expect_codes += "    int32_t solution_num = 0;\n";
-    expect_codes += "    uint64_t* solution = new uint64_t[num_var * top_num];\n";
-    expect_codes += "    SolverInput input = {num_var, num_leq, upper_bound, lower_bound, init_vars, update_last};\n\n";
+    expect_codes += "    uint64_t* solution = new uint64_t[num_var * cfg.top_num];\n";
+    expect_codes += "    SolverInput input;\n";
+    expect_codes += "    input.var_num = num_var;\n";
+    expect_codes += "    input.leq_num = num_leq;\n";
+    expect_codes += "    input.cur_vars = init_vars;\n";
+    expect_codes += "    input.upper_bound = upper_bound;\n";
+    expect_codes += "    input.lower_bound = lower_bound;\n";
+    expect_codes += "    input.update_last = update_last;\n";
+    expect_codes += "\n";
     
     solver_ -> CreateInput();
     EXPECT_EQ(solver_ -> invokeCodes_, expect_codes);
@@ -234,14 +268,13 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_config)
 {
     std::string expect_codes = "";
 
-    expect_codes += "    uint64_t top_num = 5;\n";
-    expect_codes += "    uint64_t search_length = 1;\n";
-    expect_codes += "    uint64_t iterations = 3;\n";
-    expect_codes += "    bool get_log = false;\n";
-    expect_codes += "    bool simple_ver = false;\n";
-    expect_codes += "    double momentum_factor = 0.9;\n";
-    
-    expect_codes += "    SolverConfig cfg = {top_num, search_length, iterations, simple_ver, get_log, momentum_factor};\n";
+    expect_codes += "    SolverConfig cfg;\n";
+    expect_codes += "    cfg.top_num = 5;\n";
+    expect_codes += "    cfg.search_length = 1;\n";
+    expect_codes += "    cfg.iterations = 3;\n";
+    expect_codes += "    cfg.get_log = false;\n";
+    expect_codes += "    cfg.simple_ver = false;\n";
+    expect_codes += "    cfg.momentum_factor = 0.9;\n";
     expect_codes += "\n";
 
     solver_ -> CreateConfig();

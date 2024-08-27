@@ -64,9 +64,17 @@ namespace att
         }
     }
 
-    void GeneralSolverGen::SetObj(const Expr &obj)
+    void GeneralSolverGen::SetObj(const std::map<PipeType, Expr> &obj)
     {
-        obj_ = obj;
+        for (const auto &pair : obj)
+        {
+            auto iter = g_pipetype_name_map.find(pair.first);
+            if (iter != g_pipetype_name_map.end())
+            {
+                std::string pipetype = iter->second;
+                obj_[pipetype] = pair.second;
+            }
+        }
     }
 
     void GeneralSolverGen::SetMaxValue(const std::map<Expr, Expr> &max_value)
@@ -98,6 +106,7 @@ namespace att
         Expr remain;
         Expr cons_expr;
         Expr hardware_expr;
+        std::string hardware_cost;
         for (const auto &pair : buffer_cons)
         {
             auto iter = g_hardware_name_map.find(pair.first);
@@ -108,10 +117,12 @@ namespace att
                 cons_expr = Sub(pair.second, hardware_expr);
                 if (IsRelated(cons_expr))
                 {
+                    hardware_cost = hardware + "_cost";
                     remain = Min(cons_expr, IntImm(0));
                     penalty = Max(cons_expr, IntImm(0));
-                    buffer_cost_ = Add(buffer_cost_, Mul(remain, remain));
-                    leq_cost_ = Add(leq_cost_, Mul(penalty, penalty));
+
+                    buffer_cost_[hardware_cost] = cons_expr;
+                    leq_cost_[hardware_cost] = cons_expr;
                     leqs_.emplace_back(cons_expr);
                     input_args_.emplace_back(hardware_expr);
                 }
@@ -123,12 +134,15 @@ namespace att
     {
         bool related;
         Expr penalty;
+        Expr cons_expr;
+        uint16_t leq_idx = 1;
+        std::string leq_cost;
         for (const auto &cons_expr : cut_cons)
         {
             if (IsRelated(cons_expr))
             {
-                penalty = Max(cons_expr, IntImm(0));
-                leq_cost_ = Add(leq_cost_, Mul(penalty, penalty));
+                leq_cost = "leq" + std::to_string(leq_idx++) + "_cost";
+                leq_cost_[leq_cost] = cons_expr;
                 leqs_.emplace_back(cons_expr);
             }
         }
@@ -175,6 +189,47 @@ namespace att
         }
     }
 
+    /*
+    函数名:FixRange
+    功能描述:
+      定制变量的求解范围,即确定求解过程中变量的上下界
+    注意:
+      目前通用求解器仅支持固定待求解变量而非tiling_data字段的上下界
+    输出参数:
+      var_idx:需要固定的待求解变量的下标
+      lower_bound:待求解变量的下界
+      upper_bound:待求解变量的上界
+    */
+    void GeneralSolverGen::FixRange(uint16_t var_idx, uint16_t lower_bound, uint16_t upper_bound)
+    {
+        if (var_idx < search_args_.size())
+        {
+            max_value_[search_args_[var_idx]] = IntImm(upper_bound);
+            min_value_[search_args_[var_idx]] = IntImm(lower_bound);
+        }
+    }
+
+    /*
+    函数名:FixVar
+    功能描述:
+      将求解变量锁定至固定值
+    注意:
+      目前通用求解器仅支持固定待求解变量而非tiling_data字段
+      例如存在tiling_data字段a,待求解变量x0,且有a = pow(2, x)
+      若需要固定a=2,则需要将x固定为1
+    输出参数:
+      var_idx:需要固定的待求解变量的下标
+      value:待求解变量的固定值
+    */
+    void GeneralSolverGen::FixVar(uint16_t var_idx, uint32_t value)
+    {
+        if (var_idx < search_args_.size())
+        {
+            fixed_args_[var_idx] = value;
+            expr_relation_[search_args_[var_idx]] = IntImm(value);
+        }
+    }
+
     std::string GeneralSolverGen::GetDoubleVars(std::string &indent)
     {
         std::string arg;
@@ -183,8 +238,11 @@ namespace att
         {
             if (search_args_[i] != nullptr)
             {
-                arg = search_args_[i]->Str();
-                codes += indent + "double " + arg + " = static_cast<double>(vars[" + arg + "_idx]);\n";
+                if (fixed_args_.find(i) == fixed_args_.end())
+                {
+                    arg = search_args_[i]->Str();
+                    codes += indent + "double " + arg + " = static_cast<double>(vars[" + arg + "_idx]);\n";
+                }
             }
         }
         return codes;
@@ -196,7 +254,14 @@ namespace att
         {
             if (search_args_[i] != nullptr)
             {
-                implCodes_ += "        const uint64_t " + search_args_[i]->Str() + "_idx = " + std::to_string(i) + ";\n";
+                if (fixed_args_.find(i) != fixed_args_.end())
+                {
+                    implCodes_ += "        uint64_t " + search_args_[i]->Str() + "{" + std::to_string(fixed_args_[i]) + "};\n";
+                }
+                else
+                {
+                    implCodes_ += "        const uint64_t " + search_args_[i]->Str() + "_idx = " + std::to_string(i) + ";\n";
+                }
             }
         }
         for (const auto &pair : const_args_)
@@ -260,26 +325,113 @@ namespace att
         return true;
     }
 
+    Expr GeneralSolverGen::GenFuncExpr(FuncType func_type)
+    {
+        Expr penalty;
+        Expr expression;
+        Expr expr = nullptr;
+        if (func_type == FuncType::OBJ)
+        {
+            for (const auto &pair : obj_)
+            {
+                expression = Var(pair.first, true, false);
+                if (expr != nullptr)
+                {
+                    expr = Max(expr, expression);
+                }
+                else
+                {
+                    expr = expression;
+                }
+            }
+        }
+        else if (func_type == FuncType::BUFFER)
+        {
+            expr = IntImm(0);
+            for (const auto &pair : buffer_cost_)
+            {
+                expression = Var(pair.first, true, false);
+                penalty = Min(expression, IntImm(0));
+                expr = Add(expr, Mul(penalty, penalty));
+            }
+        }
+        else
+        {
+            expr = IntImm(0);
+            for (const auto &pair : leq_cost_)
+            {
+                expression = Var(pair.first, true, false);
+                penalty = Max(expression, IntImm(0));
+                expr = Add(expr, Mul(penalty, penalty));
+            }
+        }
+        return expr;
+    }
+
+    bool GeneralSolverGen::GenSubFunc(const std::map<std::string, Expr> funcs)
+    {
+        for (const auto &pair : funcs)
+        {
+            implCodes_ += "    double " + pair.first + " = " + pair.second->Str() + ";\n";
+        }
+        return true;
+    }
+
+    std::string GeneralSolverGen::GenAnnotation(FuncType func_type)
+    {
+        std::string codes = "";
+        if (func_type == FuncType::OBJ)
+        {
+            codes += "/*\n";
+            codes += "函数名:GetObj(重要函数)\n";
+            codes += "功能描述:\n";
+            codes += "  根据待求解变量值输出目标函数的罚函数(sigma(max(0, leq)^2))\n";
+            codes += "输入参数:\n";
+            codes += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
+            codes += "*/\n";
+        }
+        else if (func_type == FuncType::BUFFER)
+        {
+            codes += "/*\n";
+            codes += "函数名:GetBuffCost(重要函数)\n";
+            codes += "功能描述:\n";
+            codes += "  根据待求解变量值输出缓存占用信息的罚函数(sigma(min(0, occupy-buff)^2))\n";
+            codes += "输入参数:\n";
+            codes += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
+            codes += "*/\n";
+        }
+        else
+        {
+            codes += "/*\n";
+            codes += "函数名:GetLeqCost(重要函数)\n";
+            codes += "功能描述:\n";
+            codes += "  根据待求解变量值输出不等式约束的罚函数(sigma(max(0, leq)^2))\n";
+            codes += "输入参数:\n";
+            codes += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
+            codes += "*/\n";
+        }
+        return codes;
+    }
+
     bool GeneralSolverGen::GenGetFunc(FuncType func_type)
     {
         std::string func_name;
         std::string indent = "    ";
-        Expr expr;
+        Expr expr = nullptr;
         if (func_type == FuncType::OBJ)
         {
             func_name = "GetObj";
-            expr = obj_;
         }
         else if (func_type == FuncType::BUFFER)
         {
             func_name = "GetBuffCost";
-            expr = buffer_cost_;
         }
         else
         {
             func_name = "GetLeqCost";
-            expr = leq_cost_;
         }
+        expr = GenFuncExpr(func_type);
+        implCodes_ += GenAnnotation(func_type);
         implCodes_ += "double GeneralSolver";
         implCodes_ += tiling_case_id_;
         implCodes_ += "::";
@@ -289,6 +441,18 @@ namespace att
         if (expr != nullptr)
         {
             implCodes_ += GetDoubleVars(indent);
+            if (func_type == FuncType::OBJ)
+            {
+                GenSubFunc(obj_);
+            }
+            else if (func_type == FuncType::BUFFER)
+            {
+                GenSubFunc(buffer_cost_);
+            }
+            else if (func_type == FuncType::LEQ)
+            {
+                GenSubFunc(leq_cost_);
+            }
             implCodes_ += "    return " + expr->Str() + ";\n";
         }
         else
@@ -343,7 +507,10 @@ namespace att
         update_func += GetDoubleVars(indent);
         for (size_t i = 0u; i < search_args_.size(); i++)
         {
-            GetLeqInfo(i, local_valid_func, update_func);
+            if (fixed_args_.find(i) == fixed_args_.end())
+            {
+                GetLeqInfo(i, local_valid_func, update_func);
+            }
         }
         update_func += "    } else if (idx == -1) {\n";
         for (size_t j = 0u; j < leqs_.size(); j++)
@@ -387,47 +554,47 @@ namespace att
 
     bool GeneralSolverGen::CreateInput()
     {
-        std::string str_arg;
         std::string upper_expr;
         std::string lower_expr;
         std::string init_expr;
         std::string update_last;
         for (const auto &input_arg : input_args_)
         {
-            auto input_arg_str = input_arg->Str();
-            invokeCodes_ += "    uint64_t " + input_arg_str + " = tiling_data.get_" + input_arg_str + "();\n";
+            invokeCodes_ += "    uint64_t " + input_arg->Str() + " = tiling_data.get_" + input_arg->Str() + "();\n";
         }
-        invokeCodes_ += "    int32_t num_var = " + std::to_string(search_args_.size()) + ";\n";
+        invokeCodes_ += "    int32_t num_var = " + std::to_string(search_args_.size() - fixed_args_.size()) + ";\n";
         invokeCodes_ += "    int32_t num_leq = " + std::to_string(leqs_.size()) + ";\n";
-
         for (size_t i = 0u; i < search_args_.size(); i++)
         {
-            if (i != 0)
+            if (fixed_args_.find(i) == fixed_args_.end())
             {
-                upper_expr += ", ";
-                lower_expr += ", ";
-                init_expr += ", ";
-                update_last += ", ";
+                if (i != 0)
+                {
+                    upper_expr += ", ";
+                    lower_expr += ", ";
+                    init_expr += ", ";
+                    update_last += ", ";
+                }
+                std::string max_value_str = "static_cast<uint64_t>(" + max_value_[search_args_[i]]->Str() + ")";
+                upper_expr += max_value_str;
+                lower_expr += "static_cast<uint64_t>(" + min_value_[search_args_[i]]->Str() + ")";
+                init_expr += init_value_.size() > 0 ? ("static_cast<uint64_t>(" + init_value_[search_args_[i]]->Str() + ")") : max_value_str;
+                update_last += innest_dim_[i] ? "true" : "false";
             }
-            std::string max_value_str = "static_cast<uint64_t>(";
-            max_value_str += max_value_[search_args_[i]]->Str();
-            max_value_str += ")";
-            upper_expr += max_value_str;
-            std::string min_value_str = "static_cast<uint64_t>(";
-            min_value_str += min_value_[search_args_[i]]->Str();
-            min_value_str += ")";
-            lower_expr += min_value_str;
-            init_expr += init_value_.size() > 0 ? ("static_cast<uint64_t>(" + init_value_[search_args_[i]]->Str() + ")") : max_value_str;
-            update_last += innest_dim_[i] ? "true" : "false";
         }
         invokeCodes_ += "    uint64_t init_vars[num_var] = {" + init_expr + "};\n";
         invokeCodes_ += "    uint64_t upper_bound[num_var] = {" + upper_expr + "};\n";
         invokeCodes_ += "    uint64_t lower_bound[num_var] = {" + lower_expr + "};\n";
         invokeCodes_ += "    bool update_last[num_var] = {" + update_last + "};\n";
-
         invokeCodes_ += "    int32_t solution_num = 0;\n";
-        invokeCodes_ += "    uint64_t* solution = new uint64_t[num_var * top_num];\n";
-        invokeCodes_ += "    SolverInput input = {num_var, num_leq, upper_bound, lower_bound, init_vars, update_last};\n";
+        invokeCodes_ += "    uint64_t* solution = new uint64_t[num_var * cfg.top_num];\n";
+        invokeCodes_ += "    SolverInput input;\n";
+        invokeCodes_ += "    input.var_num = num_var;\n";
+        invokeCodes_ += "    input.leq_num = num_leq;\n";
+        invokeCodes_ += "    input.cur_vars = init_vars;\n";
+        invokeCodes_ += "    input.upper_bound = upper_bound;\n";
+        invokeCodes_ += "    input.lower_bound = lower_bound;\n";
+        invokeCodes_ += "    input.update_last = update_last;\n";
         invokeCodes_ += "\n";
         return true;
     }
@@ -458,14 +625,14 @@ namespace att
 
     bool GeneralSolverGen::CreateConfig()
     {
-        invokeCodes_ += "    uint64_t top_num = 5;\n";
-        invokeCodes_ += "    uint64_t search_length = 1;\n";
-        invokeCodes_ += "    uint64_t iterations = 3;\n";
-        invokeCodes_ += "    bool get_log = false;\n";
-        invokeCodes_ += "    bool simple_ver = false;\n";
-        invokeCodes_ += "    double momentum_factor = 0.9;\n";
+        invokeCodes_ += "    SolverConfig cfg;\n";
+        invokeCodes_ += "    cfg.top_num = 5;\n";
+        invokeCodes_ += "    cfg.search_length = 1;\n";
+        invokeCodes_ += "    cfg.iterations = 3;\n";
+        invokeCodes_ += "    cfg.get_log = false;\n";
+        invokeCodes_ += "    cfg.simple_ver = false;\n";
+        invokeCodes_ += "    cfg.momentum_factor = 0.9;\n";
 
-        invokeCodes_ += "    SolverConfig cfg = {top_num, search_length, iterations, simple_ver, get_log, momentum_factor};\n";
         invokeCodes_ += "\n";
         return true;
     }
@@ -492,7 +659,7 @@ namespace att
     {
         invokeCodes_ += "bool Gen" + tiling_case_id_ + "GeneralSolver(TilingData& tiling_data)\n";
         invokeCodes_ += "{\n";
-
+        
         CreateConfig();
         CreateInput();
         RunSolver();

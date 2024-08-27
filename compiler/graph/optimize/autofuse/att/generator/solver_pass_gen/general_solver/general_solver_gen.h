@@ -42,7 +42,7 @@ namespace att
     void SetSolvedArgs(const std::vector<Expr> &solved_args);
     void SetConstArgs(const std::map<Expr, uint32_t> &const_args);
 
-    void SetObj(const Expr &obj);
+    void SetObj(const std::map<PipeType, Expr> &obj);
     void SetBufferCons(const std::map<HardwareDef, Expr> &buffer_cons);
     void SetCutCons(const std::vector<Expr> &cut_cons);
     void SetExprRelation(const std::map<Expr, Expr> &expr_relation, const std::map<Expr, Expr> &vars_relation);
@@ -52,17 +52,23 @@ namespace att
     void SetInputArgs(const std::vector<Expr> &input_args);
     void SetInnestDim(const std::vector<Expr> &innest_dim);
 
+    void FixVar(uint16_t var_idx, uint32_t value);
+    void FixRange(uint16_t var_idx, uint16_t lower_bound, uint16_t upper_bound);
+
     void SetClassName(const std::string &class_name);
     std::string GenSolverInvokeFunc();
 
   private:
     bool GetLeqInfo(int i, std::string &local_valid_func, std::string &update_func);
     std::string GetDoubleVars(std::string &indent);
+    std::string GenAnnotation(FuncType func_type);
     bool GenVarDef();
     bool GenFuncDef();
 
     bool GenConstVars();
     bool GenClassDef();
+    Expr GenFuncExpr(FuncType func_type);
+    bool GenSubFunc(const std::map<std::string, Expr> funcs);
     bool GenGetFunc(FuncType func_type);
     bool GenLeqInfo();
     bool GenMapVarVal();
@@ -77,15 +83,16 @@ namespace att
     std::vector<Expr> search_args_;
     std::vector<Expr> input_args_;
     std::vector<bool> innest_dim_;
+    std::map<uint32_t, uint32_t> fixed_args_;
     std::map<Expr, uint32_t> const_args_;
     std::map<Expr, Expr> expr_relation_;
     std::map<Expr, Expr> max_value_;
     std::map<Expr, Expr> min_value_;
     std::map<Expr, Expr> init_value_;
 
-    Expr obj_{IntImm(0)};
-    Expr buffer_cost_{IntImm(0)};
-    Expr leq_cost_{IntImm(0)};
+    std::map<std::string, Expr> obj_;
+    std::map<std::string, Expr> buffer_cost_;
+    std::map<std::string, Expr> leq_cost_;
     std::vector<Expr> leqs_;
 
     std::string implCodes_ = "";

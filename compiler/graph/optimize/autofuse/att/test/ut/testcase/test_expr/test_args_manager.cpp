@@ -534,8 +534,10 @@ TEST_F(ArgsManagerUtest, test_get_obj)
   args_manager.objs_.emplace(PipeType::AIC_MAC, mac);
   args_manager.objs_.emplace(PipeType::AIC_MTE2, mte);
   auto obj = args_manager.GetObjectFunc();
-  EXPECT_TRUE(obj->GetOpType() == OperationType::OP_MAX);
-  dumps(obj->Str());
+  EXPECT_TRUE(obj[PipeType::AIC_MAC] == mac);
+  EXPECT_TRUE(obj[PipeType::AIC_MTE2] == mte);
+  dumps(obj[PipeType::AIC_MAC]->Str());
+  dumps(obj[PipeType::AIC_MTE2]->Str());
 }
 
 TEST_F(ArgsManagerUtest, test_get_ancestor)

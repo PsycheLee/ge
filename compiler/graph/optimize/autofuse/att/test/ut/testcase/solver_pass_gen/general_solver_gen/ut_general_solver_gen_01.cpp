@@ -106,11 +106,12 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_obj)
     GeneralSolverGen *solver;
     Expr x0 = Var("x0", true, true);
     Expr x1 = Var("x1", true, true);
-    Expr res = Mul(x0, x1);
+    std::map<PipeType, Expr> obj;
+    obj[PipeType::AIC_MTE1] = Add(x0, x1);
     solver = new GeneralSolverGen("Case0");
 
-    solver -> SetObj(res);
-    EXPECT_EQ(solver->obj_, res);
+    solver -> SetObj(obj);
+    EXPECT_EQ(solver->obj_["AIC_MTE1"]->Str(), obj[PipeType::AIC_MTE1]->Str());
 }
 
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_value)
@@ -138,6 +139,31 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_value)
     EXPECT_EQ(solver->init_value_[x0], res);
 }
 
+TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_fix_var)
+{
+    GeneralSolverGen *solver;
+    solver = new GeneralSolverGen("Case0");
+    std::vector<Expr> search_args;
+    Expr x0 = Var("x0", true, true);
+    search_args = {x0};
+    solver -> SetSearchArgs(search_args);
+    solver -> FixVar(0, 2);
+    EXPECT_EQ(solver->fixed_args_[0], 2);
+}
+
+TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_fix_range)
+{
+    GeneralSolverGen *solver;
+    solver = new GeneralSolverGen("Case0");
+    std::vector<Expr> search_args;
+    Expr x0 = Var("x0", true, true);
+    search_args = {x0};
+    solver -> SetSearchArgs(search_args);
+    solver -> FixRange(0, 1, 5);
+    EXPECT_EQ(solver->max_value_[x0]->Str(), std::to_string(5));
+    EXPECT_EQ(solver->min_value_[x0]->Str(), std::to_string(1));
+}
+
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_buff_cons)
 {
     GeneralSolverGen *solver;
@@ -155,14 +181,10 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_buff_cons)
     solver -> SetBufferCons(buffer_cons);
 
     Expr cons_expr = Sub(capacity, gm);
-    Expr remain = Min(cons_expr, IntImm(0));
-    Expr penalty = Max(cons_expr, IntImm(0));
-    Expr buffer_cost = Add(IntImm(0), Mul(remain, remain));
-    Expr leq_cost = Add(IntImm(0), Mul(penalty, penalty));
     
-    EXPECT_EQ(solver->buffer_cost_ -> Str(), buffer_cost -> Str());
-    EXPECT_EQ(solver->leq_cost_ -> Str(), leq_cost -> Str());
-
+    EXPECT_EQ(solver->buffer_cost_["GM_cost"]->Str(), cons_expr->Str());
+    EXPECT_EQ(solver->leq_cost_["GM_cost"]->Str(), cons_expr->Str());
+    
     EXPECT_EQ(solver->input_args_.size(), 1);
     EXPECT_EQ(solver->input_args_[0] -> Str(), gm -> Str());
 }
@@ -181,11 +203,8 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_cut_cons)
     search_args = {x0, x1};
     solver -> SetSearchArgs(search_args);
     solver -> SetCutCons(cut_cons);
-
-    Expr penalty = Max(cons_expr, IntImm(0));
-    Expr leq_cost = Mul(penalty, penalty);
     
-    EXPECT_EQ(solver->leq_cost_ -> Str(), leq_cost -> Str());
+    EXPECT_EQ(solver->leq_cost_["leq1_cost"]->Str(), cons_expr->Str());
     EXPECT_EQ(solver->leqs_, cut_cons);
 }
 

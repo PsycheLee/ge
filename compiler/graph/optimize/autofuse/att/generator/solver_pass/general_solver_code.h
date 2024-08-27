@@ -224,7 +224,7 @@ static std::string GetGeneralSolver() {
     general_solver += "    {\n";
     general_solver += "        solver_config_ = config;\n";
     general_solver += "    }\n";
-    general_solver += "    ~GeneralSolver()\n";
+    general_solver += "    virtual ~GeneralSolver()\n";
     general_solver += "    {\n";
     general_solver += "        delete var_info_;\n";
     general_solver += "        delete cons_info_;\n";
@@ -851,7 +851,6 @@ static std::string GetGeneralSolver() {
     general_solver += "    bool make_sense;\n";
     general_solver += "    double cur_value = 0.0;\n";
     general_solver += "    bool has_chosen = false;\n";
-    general_solver += "    double cur_momentum;\n";
     general_solver += "    for (int32_t idx = 0; idx < var_info_->var_num; idx++)\n";
     general_solver += "    {\n";
     general_solver += "        if (momentum_info_->is_valid[idx])\n";

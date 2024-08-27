@@ -204,7 +204,7 @@ public:
     {
         solver_config_ = config;
     }
-    ~GeneralSolver()
+    virtual ~GeneralSolver()
     {
         delete var_info_;
         delete cons_info_;
@@ -831,7 +831,6 @@ bool GeneralSolver::GetBestChoice()
     bool make_sense;
     double cur_value = 0.0;
     bool has_chosen = false;
-    double cur_momentum;
     for (int32_t idx = 0; idx < var_info_->var_num; idx++)
     {
         if (momentum_info_->is_valid[idx])

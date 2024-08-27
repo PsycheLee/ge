@@ -109,7 +109,7 @@ public:
    * @brief 获取目标表达式，min(max(pipe))
    * @return 返回目标表达式
    */
-  Expr GetObjectFunc() const;
+  std::map<PipeType, Expr> GetObjectFunc() const;
   /**
    * @brief 获取待搜参数的祖先轴的符号表达式
    * @param var 输入，带搜索参数

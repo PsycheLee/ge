@@ -466,14 +466,10 @@ Expr ArgsManager::GetUsedHardwareInfo(const HardwareDef scope) const {
   return nullptr;
 }
 
-Expr ArgsManager::GetObjectFunc() const {
-  Expr res{nullptr};
+std::map<PipeType, Expr> ArgsManager::GetObjectFunc() const {
+  std::map<PipeType, Expr> res;
   for (auto &obj : objs_) {
-    if (res != nullptr) {
-      res = Max(res, obj.second);
-    } else {
-      res = obj.second;
-    }
+    res[obj.first] = obj.second;
   }
   return res;
 }
