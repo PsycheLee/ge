@@ -615,6 +615,47 @@ TEST_F(UtestModelExecutorTest, test_release_model_check_hccl_task) {
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
 }
 
+
+TEST_F(UtestModelExecutorTest, test_unload_model_check_hccl_task) {
+  {
+    auto listener = MakeShared<RunAsyncListener>();
+    shared_ptr<DavinciModel> davinci_model = MakeShared<DavinciModel>(1, listener);
+    davinci_model->SetId(1);
+    davinci_model->has_hccl_task_ = true;
+    ModelManager::GetInstance().InsertModel(1, davinci_model);
+  }
+
+  ModelExecutor model_executor;
+  EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
+  model_executor.StartRunThread();
+
+  string graph_name =  "test_graph";
+  auto compute_graph = MakeShared<ComputeGraph>(graph_name);
+  auto flow_root_compute_graph = MakeShared<ComputeGraph>(graph_name);
+  flow_root_compute_graph->SetAllSubgraphs({compute_graph});
+  auto flow_root_model = MakeShared<FlowModel>(flow_root_compute_graph);
+
+  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(1);
+  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetLoadFlag(true);
+  graph_node->SetAsync(false);
+
+  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(compute_graph);
+  ge_root_model->SetSubgraphInstanceNameToModel(compute_graph->GetName(), ge_model);
+
+  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+  ge_root_model->SetModelId(1);
+
+  EXPECT_EQ(model_executor.UnloadPneModel(1, 0, 1), FAILED);
+
+  ModelManager::GetInstance().GetModel(1)->has_hccl_task_ = false;
+  EXPECT_EQ(model_executor.UnloadPneModel(1, 0, 1), SUCCESS);
+  EXPECT_EQ(model_executor.Finalize(), SUCCESS);
+}
+
 TEST_F(UtestModelExecutorTest, test_check_and_release_memory) {
   {
     auto listener = MakeShared<RunAsyncListener>();

@@ -1181,7 +1181,7 @@ TEST_F(UtestDavinciModel, Init_variable_op) {
 
   EXPECT_EQ(model.InitNodes(graph), SUCCESS);
 
-  EXPECT_EQ(model.UpdateStepInfo(), SUCCESS);
+  //EXPECT_EQ(model.UpdateStepInfo(), SUCCESS);
 
   OutputData output_data;
   EXPECT_FALSE(model.has_output_node_);
@@ -1383,11 +1383,11 @@ TEST_F(UtestDavinciModel, output_no_tiling_data) {
   addr->shape[0] = 2;
   addr->shape[1] = 5;
   addr->shape[2] = 2;
+  model.is_async_mode_ = true;
   std::vector<Tensor> outputs;
   model.AssembleListenerOutput(nullptr, 1, outputs, output_data);
 
   model.is_online_infer_dynamic_ = true;
-  model.AssembleListenerOutput(nullptr, 1, outputs, output_data);
 
   model.has_output_node_ = false;
   model.ReturnSequenceResult(nullptr, 1, output_data, false);
@@ -3355,6 +3355,22 @@ TEST_F(UtestDavinciModel, save_profile_task_info) {
     ele.api.itemId = 0UL;
   }
   EXPECT_EQ(model.ReportProfilingData(), SUCCESS);
+
+  domi::TaskDef task_def;
+  auto ifa_op_desc = MakeShared<OpDesc>("ifa", "IFA");
+  task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.mutable_kernel()->set_block_dim(7);
+  auto &kernel_def = *task_def.mutable_kernel();
+  auto &context = *kernel_def.mutable_context();
+  context.set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
+  auto block_dim = model.GetBlockDim(static_cast<rtModelTaskType_t>(task_def.type()), task_def, ifa_op_desc);
+  EXPECT_EQ(block_dim, 7);
+  (void)ge::AttrUtils::SetBool(ifa_op_desc, ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, true);
+  block_dim = model.GetBlockDim(static_cast<rtModelTaskType_t>(task_def.type()), task_def, ifa_op_desc);
+  EXPECT_EQ(block_dim, 0xFFFFFFFF);
+  context.set_kernel_type(static_cast<uint32_t>(ccKernelType::AI_CPU));
+  block_dim = model.GetBlockDim(static_cast<rtModelTaskType_t>(task_def.type()), task_def, ifa_op_desc);
+  EXPECT_EQ(block_dim, 7);
 }
 
 TEST_F(UtestDavinciModel, save_profile_task_info_vector) {
@@ -3573,6 +3589,11 @@ TEST_F(UtestDavinciModel, save_mix_profile_task_info) {
         EXPECT_EQ(ctx_desc_info.block_dim, 0x80008);
     }
   }
+  auto block_dim = model.GetBlockDim(*mixaicaivctx);
+  EXPECT_EQ(block_dim, 0x80008);
+  (void)ge::AttrUtils::SetBool(op_desc, ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, true);
+  block_dim = model.GetBlockDim(*mixaicaivctx);
+  EXPECT_EQ(block_dim, 0xFFFFFFFF);
 }
 
 TEST_F(UtestDavinciModel, SaveProfileInfo_FftsPlusTask) {

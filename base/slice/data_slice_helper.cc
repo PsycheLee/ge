@@ -246,7 +246,7 @@ Status DataSliceHelper::GetDavinciSliceInfo(const NodePtr &node, std::vector<Axi
     }
   } else {
     axis_type_vec.clear();
-    GEEVENT("[DataSlice][Status] ori_shape for node %s is invalid, clear axis_type_vec", node->GetName().c_str());
+    GELOGI("[DataSlice][Status] ori_shape for node %s is invalid, clear axis_type_vec", node->GetName().c_str());
     return SUCCESS;
   }
   op_proxy.BreakConnect();

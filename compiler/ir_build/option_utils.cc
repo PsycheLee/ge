@@ -1386,23 +1386,23 @@ Status CheckHostEnvOsAndHostEnvCpuValid(const std::string &host_env_os, const st
   auto cpu_os_iter = opp_supported_os_cpu.find(host_env_os);
   if (cpu_os_iter == opp_supported_os_cpu.end()) {
     const std::string &opp_supported_os = SupportedHostEnvOsList(opp_supported_os_cpu);
-    const std::string reason = "os not supported, supported settings are OS types of opp package, support list:" +
-                               opp_supported_os;
+    std::stringstream reason;
+    reason << "The os [" << host_env_os << "] not supported, support list is [" << opp_supported_os
+           << "], the supported os type is same as opp package.";
     REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"value", "parameter", "reason"}),
-                       std::vector<std::string>({host_env_os, "--host_env_os", reason}));
-    GELOGE(FAILED, "os not supported, supported settings are OS types of opp package, os:%s, support list:%s",
-           host_env_os.c_str(), opp_supported_os.c_str());
+                       std::vector<std::string>({host_env_os, "--host_env_os", reason.str()}));
+    GELOGE(FAILED, "%s", reason.str().c_str());
     return FAILED;
   }
 
   if (cpu_os_iter->second.count(host_env_cpu) == 0U) {
     const std::string &opp_supported_cpu = SupportedHostEnvCpuList(cpu_os_iter->second);
-    const std::string reason = "cpu not supported, supported settings are CPU types of opp package, support list:" +
-                               opp_supported_cpu;
+    std::stringstream reason;
+    reason << "The cpu [" << host_env_os << "] not supported, support list is [" << opp_supported_cpu
+           << "], the supported cpu type is same as opp package.";
     REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"value", "parameter", "reason"}),
-                       std::vector<std::string>({host_env_cpu, "--host_env_cpu", reason}));
-    GELOGE(FAILED, "cpu not supported, supported settings are CPU types of opp package, cpu:%s, support list:%s",
-           host_env_cpu.c_str(), opp_supported_cpu.c_str());
+                       std::vector<std::string>({host_env_cpu, "--host_env_cpu", reason.str()}));
+    GELOGE(FAILED, "%s", reason.str().c_str());
     return FAILED;
   }
   return SUCCESS;

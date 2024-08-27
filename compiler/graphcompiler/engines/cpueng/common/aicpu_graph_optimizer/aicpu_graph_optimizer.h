@@ -134,6 +134,7 @@ class AicpuGraphOptimizer : public ge::GraphOptimizer {
   
   ge::Status GetOpsParallelRule();
 
+  void SetAicpuAsyncOpTimeout(const ge::OpDescPtr &op_desc_ptr, std::string &op_type);
   protected:
   // Read json file in specified path
   bool ReadOpsParallelRuleFromJsonFile();

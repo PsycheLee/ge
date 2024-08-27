@@ -99,6 +99,21 @@
             "topicType":"HOST_ONLY"
         }
     },
+    "OutfeedEnqueueOpV2":{
+        "opInfo":{
+            "computeCost":"100",
+            "engine":"DNN_VM_AICPU",
+            "flagAsync":"True",
+            "flagPartial":"False",
+            "functionName":"OutfeedEnqueueOpV2",
+            "kernelSo":"libaicpu_kernels.so",
+            "opKernelLib":"AICPUKernel",
+            "userDefined":"False",
+            "subTypeOfInferShape":"1",
+            "noTiling":"True",
+            "topicType":"HOST_ONLY"
+        }
+    },
     "TransData":{
       "input0":{
         "name":"src",

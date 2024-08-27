@@ -26,6 +26,7 @@ constexpr const char_t *kEnableFusionTrue = "true";
 constexpr const char_t *kExternalModelName = "ExternalModel";
 constexpr const char_t *kAttrNameTagNames = "tag_names";
 constexpr const char_t *kAttrNameInvokedModelFusionInputs = "_invoked_model_fusion_inputs";
+const std::string kDynamicSchedRelationSuffix = "_dynamic_sched";
 bool HasIntersection(const std::vector<std::string> &submodel_input, const std::vector<std::string> &root_intput) {
   std::unordered_set<std::string> submodel_inputs(submodel_input.begin(), submodel_input.end());
   for (auto &ele : root_intput) {
@@ -1142,8 +1143,10 @@ void DeployPlannerBase::AddInputGroups(const int32_t dst_endpoint_idx,
 }
 
 bool DeployPlannerBase::CheckAndAddRelation(const int32_t src_endpoint_idx,
-                                            const int32_t dst_endpoint_idx) {
-  const std::string relation_key = std::to_string(src_endpoint_idx) + "_to_" + std::to_string(dst_endpoint_idx);
+                                            const int32_t dst_endpoint_idx,
+                                            const std::string &suffix) {
+  const std::string relation_key = std::to_string(src_endpoint_idx) + "_to_" +
+                                   std::to_string(dst_endpoint_idx) + suffix;
   const bool relation_added = relations_.find(relation_key) != relations_.end();
   if (!relation_added) {
     (void) relations_.emplace(relation_key);
@@ -1171,7 +1174,8 @@ void DeployPlannerBase::GenTagEntityPair(int32_t endpoint_idx,
 
 Status DeployPlannerBase::GetOrCreateMappingTagPairEntry(const int32_t endpoint_idx,
                                                          const DeployPlan::QueueInfo &mapping_queue_info,
-                                                         std::pair<int32_t, int32_t> &tag_pair) {
+                                                         std::pair<int32_t, int32_t> &tag_pair,
+                                                         bool use_balanced) {
   const auto &queue_info = deploy_plan_.queues_[endpoint_idx];
   auto src_is_multi_deployed = IsMultiDeployed(queue_info.model_instance_name);
   auto dst_is_multi_deployed = IsMultiDeployed(mapping_queue_info.model_instance_name);
@@ -1179,7 +1183,7 @@ Status DeployPlannerBase::GetOrCreateMappingTagPairEntry(const int32_t endpoint_
 
   auto device_key = mapping_queue_info.device_info.GetKey();
   auto mapping_key = std::make_pair(endpoint_idx, device_key);
-  auto get_from_cache = (!src_is_multi_deployed && !dst_is_multi_deployed && !dst_in_ext_flow);
+  auto get_from_cache = (!src_is_multi_deployed && !dst_is_multi_deployed && !dst_in_ext_flow) || (!use_balanced);
   if (get_from_cache) {
     const auto &it = endpoint_device_tags_mapping_.find(mapping_key);
     if (it != endpoint_device_tags_mapping_.cend()) {
@@ -1618,6 +1622,13 @@ DeployPlan::QueueInfo DeployPlannerBase::BuildQueueInfo(const Endpoint &queue_de
   if (QueueNodeUtils::GetIsControl(queue_def)) {
     queue_info.queue_action = DeployPlan::QueueAction::kControl;
   } else if (QueueNodeUtils::GetIsStatus(queue_def)) {
+    // all status queue use device queue
+    if (queue_info.device_info.WithProxy()) {
+      auto device_info = DeployPlan::DeviceInfo(static_cast<int32_t>(NPU),
+                                                queue_info.device_info.GetNodeId(),
+                                                queue_info.device_info.GetProxyDeviceId());
+      queue_info.device_info = device_info;
+    }
     queue_info.queue_action = DeployPlan::QueueAction::kStatus;
   } else if (QueueNodeUtils::GetIsSched(queue_def)) {
     queue_info.queue_action = DeployPlan::QueueAction::kSched;
@@ -2450,26 +2461,30 @@ Status DeployPlannerBase::CreateDynamicSchedTags(const int32_t src_endpoint_idx,
                                                       proxy_src_endpoint_idx, proxy_dst_endpoint_idx));
   }
 
+  // use dst to create tag, to make multi src to one dst use the same tag
+    entry_info = deploy_plan_.queues_[proxy_src_endpoint_idx];
   // 多对一场景为了保证group中tag id不一样，需要queue name唯一
   if (queue_info.queue_action == DeployPlan::QueueAction::kStatus) {
-    entry_info.name += deploy_plan_.queues_[proxy_src_endpoint_idx].model_instance_name;
+    entry_info.name += deploy_plan_.queues_[proxy_dst_endpoint_idx].model_instance_name;
   }
   // In src device, create output Queue -> Group of Tags
   std::pair<int32_t, int32_t> tag_pair;
-  GE_CHK_STATUS_RET(GetOrCreateMappingTagPairEntry(proxy_src_endpoint_idx, entry_info, tag_pair),
+  GE_CHK_STATUS_RET(GetOrCreateMappingTagPairEntry(proxy_dst_endpoint_idx, entry_info, tag_pair, false),
                     "Failed to create mapping tag pair entity.");
   GELOGI("DynamicSched, src endpoint [%d] [%s] add output tag [%d] [%s], dst endpoint [%d] [%s]"
          " add input tag [%d] [%s].", proxy_src_endpoint_idx, ToEndpointDesc(proxy_src_endpoint_idx).c_str(),
-         tag_pair.second, ToEndpointDesc(tag_pair.second, true).c_str(), proxy_dst_endpoint_idx,
-         ToEndpointDesc(proxy_dst_endpoint_idx).c_str(), tag_pair.first, ToEndpointDesc(tag_pair.first, true).c_str());
+         tag_pair.first, ToEndpointDesc(tag_pair.first, true).c_str(), proxy_dst_endpoint_idx,
+         ToEndpointDesc(proxy_dst_endpoint_idx).c_str(), tag_pair.second, ToEndpointDesc(tag_pair.second, true).c_str());
 
   // 直接创建一个元素的group，然后做绑定，要创建group的原因是目前部署信息加载是根据group做tag资源遍历的
-  GE_CHK_STATUS_RET(DynamicSchedBindQueue2Group(proxy_src_endpoint_idx, tag_pair.second, group_index));
+  GE_CHK_STATUS_RET(DynamicSchedBindQueue2Group(proxy_src_endpoint_idx, tag_pair.first, group_index));
   GELOGI("DynamicSched, Output group binding added, local = %s, peer = %s.",
          deploy_plan_.queues_[proxy_src_endpoint_idx].device_info.GetDesc().c_str(),
          ToString(ToEndpointDescs(deploy_plan_.groups_[group_index], true)).c_str());
 
-  GE_CHK_STATUS_RET(DynamicSchedBindGroup2Queue(proxy_dst_endpoint_idx, tag_pair.first, group_index));
+  if (!CheckAndAddRelation(tag_pair.second, proxy_dst_endpoint_idx, kDynamicSchedRelationSuffix)) {
+    GE_CHK_STATUS_RET(DynamicSchedBindGroup2Queue(proxy_dst_endpoint_idx, tag_pair.second, group_index));
+  }
   GELOGI("DynamicSched, Input group binding added, peer = %s, local = %s.",
          ToString(ToEndpointDescs(deploy_plan_.groups_[group_index], true)).c_str(),
          deploy_plan_.queues_[proxy_dst_endpoint_idx].device_info.GetDesc().c_str());

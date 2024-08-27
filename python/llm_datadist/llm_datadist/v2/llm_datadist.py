@@ -12,7 +12,8 @@
 
 from typing import Any, Dict, List, Tuple, Optional, Union
 import atexit
-from llm_datadist.llm_wrapper import LLMDataDistWrapper
+from llm_datadist.v2.llm_wrapper import LLMDataDistWrapper
+from llm_datadist import llm_wrapper
 from llm_datadist.utils.utils import check_isinstance
 from llm_datadist.utils import log
 from llm_datadist.status import code_2_status, handle_llm_status, raise_if_false, LLMStatusCode, LLMException
@@ -91,8 +92,6 @@ class LLMModel:
 
         Args:
             llm_req: LLMReq
-            prompt_blocks: prompt block list
-            decoder_blocks: decoder block list
         """
         raise_if_false(not self._enable_pa,
                        "This api is not supported when you have 'llm.EnablePagedAttention' option configured.")
@@ -229,7 +228,7 @@ class LLMDataDist(object):
         self._kv_cache_manager = None
         self._role = role
         self._cluster_id = cluster_id
-        self._llm_engine = LLMDataDistWrapper(cluster_id)
+        self._llm_engine = llm_wrapper
         self._engine_config = None
         self._is_initialized = False
         self._pending_models = []
@@ -247,7 +246,6 @@ class LLMDataDist(object):
         raise_if_false(len(value.split(",")) == 1, "ge.flowGraphMemMaxSize only support one mem pool in llm datadist")
         raise_if_false(value.isdigit(), "ge.flowGraphMemMaxSize must be digit")
         return int(value) * mem_utilization
-
 
     def init(self, options: Dict[str, str]) -> None:
         """
@@ -269,7 +267,7 @@ class LLMDataDist(object):
         # 统计全量空闲的token数
         self._token_manager = TokenManager(self._get_flow_graph_max_size(options))
 
-        ret = self._llm_engine.init(self._engine_options)
+        ret = self._llm_engine.initialize(self._cluster_id, self._engine_options)
         handle_llm_status(ret, '[LLMDataDist.init]', f'Failed to initialize llm engine, options = {options}')
         self._kv_cache_manager = KvCacheManager(self._llm_engine, self._role)
         self._is_initialized = True
@@ -348,7 +346,11 @@ class LLMDataDist(object):
         check_isinstance("timeout", timeout, int)
         raise_if_false(timeout > 0, "Param timeout should be greater than 0.")
         check_isinstance("clusters", clusters, [list, tuple], LLMClusterInfo)
-        ret, rets = self._llm_engine.link_clusters([cluster._cluster_info_wrapper for cluster in clusters], timeout)
+        cluster_list = [(cluster.remote_cluster_id,
+                         0,
+                         cluster.local_ip_info_list,
+                         cluster.remote_ip_info_list) for cluster in clusters]
+        ret, rets = self._llm_engine.link_clusters(cluster_list, timeout)
         return code_2_status(ret), [code_2_status(cluster_ret) for cluster_ret in rets]
 
     def unlink_clusters(self, clusters: Union[List[LLMClusterInfo], Tuple[LLMClusterInfo]], timeout=3000):
@@ -356,7 +358,11 @@ class LLMDataDist(object):
         check_isinstance("timeout", timeout, int)
         raise_if_false(timeout > 0, "Param timeout should be greater than 0.")
         check_isinstance("clusters", clusters, [list, tuple], LLMClusterInfo)
-        ret, rets = self._llm_engine.unlink_clusters([cluster._cluster_info_wrapper for cluster in clusters], timeout)
+        cluster_list = [(cluster.remote_cluster_id,
+                         0,
+                         cluster.local_ip_info_list,
+                         cluster.remote_ip_info_list) for cluster in clusters]
+        ret, rets = self._llm_engine.unlink_clusters(cluster_list, timeout)
         return code_2_status(ret), [code_2_status(cluster_ret) for cluster_ret in rets]
 
     def complete_request(self, llm_req: LLMReq):

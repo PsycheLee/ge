@@ -12,8 +12,7 @@
 
 from abc import ABC
 from typing import Any, Dict, List, Optional
-from llm_datadist.llm_wrapper import LLMDataDistWrapper
-from llm_datadist.metadef_wrapper import Tensor_
+from llm_datadist.v2.llm_wrapper import LLMDataDistWrapper
 from llm_datadist.configs import LLMRole
 from llm_datadist.status import handle_llm_status, LLMException, raise_if_false
 from llm_datadist.tensor import Tensor
@@ -23,6 +22,7 @@ from llm_datadist.v2.llm_types import ModelRunner, KvCache
 from llm_datadist.v2.llm_utils import build_npu_tensors
 from llm_datadist.v2.config import ClusterConfig
 
+TensorId = int
 _KEY_PREFIX_KV_CACHE = 'prefix_kv_cache'
 
 
@@ -33,11 +33,11 @@ class OfflineModelRunner(ModelRunner, ABC):
         self._device_ids = list(cluster_config.rank_id_to_device_id.values())
         self._model_id = model_id
 
-    def run_model_internal(self, device_id_to_inputs: Dict[int, List[Tensor_]], **kwargs) -> List[Tensor]:
+    def run_model_internal(self, device_id_to_inputs: Dict[int, List[TensorId]], **kwargs) -> List[Tensor]:
         req_desc = kwargs['_req_desc']
         ret, outputs = self._llm_engine.run_model(self._model_id, device_id_to_inputs, req_desc)
         handle_llm_status(ret, LLMException, f"Failed to run model, model_id = {self._model_id}")
-        output_tensors = [Tensor(output_tensor) for output_tensor in outputs]
+        output_tensors = [Tensor.from_tensor_tuple(output_tensor) for output_tensor in outputs]
         return output_tensors
 
     def append_prefix_kv_cache(self, device_id_to_inputs, **kwargs):
@@ -46,7 +46,7 @@ class OfflineModelRunner(ModelRunner, ABC):
             raise_if_false(len(prefix_kv_cache.per_device_tensor_addrs) == len(self._device_ids),
                            "unexpected prefix_kv_cache length.")
             for index in range(len(self._device_ids)):
-                prefix_kv_tensors: List[Tensor_] = build_npu_tensors(prefix_kv_cache, index)
+                prefix_kv_tensors: List[TensorId] = build_npu_tensors(prefix_kv_cache, index)
                 device_id_to_inputs[self._device_ids[index]].extend(prefix_kv_tensors)
 
 
@@ -56,13 +56,13 @@ class PromptOfflineModelRunner(OfflineModelRunner):
 
     def run_model(self, kv_cache: KvCache, input_tensors: Any, **kwargs) -> List[Tensor]:
         check_isinstance('input_tensors', input_tensors, [list, tuple], Tensor)
-        device_id_to_inputs: Dict[int, List[Tensor_]] = {}
+        device_id_to_inputs: Dict[int, List[TensorId]] = {}
         raise_if_false(len(kv_cache.per_device_tensor_addrs) == len(self._device_ids),
                        '[run_model] failed, len(kv_cache.per_device_tensor_addrs) = {0},len(device_ids) = {1}',
                        len(kv_cache.per_device_tensor_addrs), len(self._device_ids))
         for index in range(len(kv_cache.per_device_tensor_addrs)):
-            inputs: List[Tensor_] = [t.impl_tensor for t in input_tensors]
-            kv_tensors: List[Tensor_] = build_npu_tensors(kv_cache, index)
+            inputs: List[TensorId] = [t._tensor_id for t in input_tensors]
+            kv_tensors: List[TensorId] = build_npu_tensors(kv_cache, index)
             inputs.extend(kv_tensors)
             device_id_to_inputs[self._device_ids[index]] = inputs
         self.append_prefix_kv_cache(device_id_to_inputs, **kwargs)
@@ -73,11 +73,11 @@ class PromptOfflineModelRunner(OfflineModelRunner):
 class DecoderOfflineModelRunner(OfflineModelRunner):
     def __init__(self, llm_engine: LLMDataDistWrapper, cluster_config: ClusterConfig, model_id: int):
         super().__init__(llm_engine, cluster_config, model_id)
-        self._cache_id_to_tensors: Dict[int, List[List[Tensor_]]] = {}
+        self._cache_id_to_tensors: Dict[int, List[List[TensorId]]] = {}
 
     def on_cache_allocated(self, kv_cache: KvCache) -> None:
         cache_id = kv_cache.cache_id
-        all_tensors: List[List[Tensor_]] = []
+        all_tensors: List[List[TensorId]] = []
         for index in range(len(kv_cache.per_device_tensor_addrs)):
             inputs = build_npu_tensors(kv_cache, index)
             all_tensors.append(inputs)
@@ -92,9 +92,9 @@ class DecoderOfflineModelRunner(OfflineModelRunner):
         raise_if_false(kv_cache.cache_id in self._cache_id_to_tensors,
                        '[run_model] failed, cache_id ({0}) not exist', kv_cache.cache_id)
         all_kv_tensors = self._cache_id_to_tensors[kv_cache.cache_id]
-        device_id_to_inputs: Dict[int, List[Tensor_]] = {}
+        device_id_to_inputs: Dict[int, List[TensorId]] = {}
         for index, kv_tensors in enumerate(all_kv_tensors):
-            inputs = [t.impl_tensor for t in input_tensors]
+            inputs = [t._tensor_id for t in input_tensors]
             inputs.extend(kv_tensors)
             device_id_to_inputs[self._device_ids[index]] = inputs
         self.append_prefix_kv_cache(device_id_to_inputs, **kwargs)
@@ -108,7 +108,8 @@ class MixOfflineModelRunner(OfflineModelRunner):
 
     def run_model(self, kv_cache: KvCache, input_tensors: List[Tensor], **kwargs) -> List[Tensor]:
         raise_if_false(len(self._device_ids) == 1, 'Only SPMD mode is supported')
-        device_id_to_inputs: Dict[int, List[Tensor_]] = {self._device_ids[0]: input_tensors}
+        inputs: List[TensorId] = [t._tensor_id for t in input_tensors]
+        device_id_to_inputs: Dict[int, List[TensorId]] = {self._device_ids[0]: inputs}
         output_tensors = self.run_model_internal(device_id_to_inputs, **kwargs)
         return output_tensors
 
@@ -116,7 +117,7 @@ class MixOfflineModelRunner(OfflineModelRunner):
 class PAModelRunner(OfflineModelRunner):
     def __init__(self, llm_engine: LLMDataDistWrapper, cluster_config: ClusterConfig, model_id: int):
         super().__init__(llm_engine, cluster_config, model_id)
-        self.kv_tensors: List[List[Tensor_]] = []
+        self.kv_tensors: List[List[TensorId]] = []
 
     def on_cache_allocated(self, kv_cache: KvCache) -> None:
         for index in range(len(kv_cache.per_device_tensor_addrs)):
@@ -125,9 +126,9 @@ class PAModelRunner(OfflineModelRunner):
         log.info(f"Cache {kv_cache.cache_id} has been allocated")
 
     def run_model(self, kv_cache: KvCache, input_tensors: List[Tensor], **kwargs) -> List[Tensor]:
-        device_id_to_inputs: Dict[int, List[Tensor_]] = {}
+        device_id_to_inputs: Dict[int, List[TensorId]] = {}
         for index, kv_tensors in enumerate(self.kv_tensors):
-            inputs = [t.impl_tensor for t in input_tensors]
+            inputs = [t._tensor_id for t in input_tensors]
             inputs.extend(kv_tensors)
             device_id_to_inputs[self._device_ids[index]] = inputs
         output_tensors = self.run_model_internal(device_id_to_inputs, **kwargs)

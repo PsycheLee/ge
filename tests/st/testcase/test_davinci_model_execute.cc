@@ -3195,6 +3195,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_model_stream_resou
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model_2, graph_node_2), FAILED);
   EXPECT_EQ(model_mgr.model_map_.size(), 1);
 
+  EXPECT_EQ(model_executor.UnloadPneModel(ge_root_model->GetModelId(), 10086, graph_id_1), FAILED);
   EXPECT_EQ(model_executor.UnloadGraph(flow_root_model_1, graph_id_1), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   GetThreadLocalContext().SetGraphOption({});
@@ -3635,6 +3636,7 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success) {
   op_desc->SetOutputOffset({5000, 6000});
   op_desc->SetWorkspace({7000});
   op_desc->SetWorkspaceBytes({512});
+  (void)ge::AttrUtils::SetBool(op_desc, ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, true);
 
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
   auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();

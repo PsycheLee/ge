@@ -698,7 +698,7 @@ TEST_F(BuiltinSubscribersST, DataDumpByOriginalName_Ok) {
   ge::AttrUtils::SetListStr(op_desc, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, original_adds);
   const auto properties = ge::DumpManager::GetInstance().GetDumpProperties(ge::kInferSessionId);
   const auto &name = dumper->node_names_to_dump_units_["add1"].node->GetName();
-  EXPECT_TRUE(dumper->IsOpInDumpList(properties, name, true));
+  EXPECT_TRUE(dumper->IsOpInDumpList(properties, name));
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 
   // check turn off dumper
@@ -1035,7 +1035,7 @@ TEST_F(BuiltinSubscribersST, DataDump_Ok_EnableAlwaysZeroCopy) {
   EXPECT_EQ(op_mapping_info.task_size(), 1UL);
 
   auto src = stub.GetRtsRuntimeStub().FindSrcAddrCpyToDst(op_mapping_info.step_id_addr());
-  EXPECT_EQ((*reinterpret_cast<uint64_t *>(src)), 1UL);
+  EXPECT_EQ(src, 0);
 
   toolkit::aicpu::dump::Task task = op_mapping_info.task(0);
   EXPECT_EQ(task.input().at(0).address(), reinterpret_cast<uintptr_t>((void *)mem_block_2.get()));

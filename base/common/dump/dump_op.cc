@@ -486,28 +486,28 @@ Status DumpOp::BuildFftsSubOpTask(toolkit::aicpu::dump::OpMappingInfo &op_mappin
 }
 
 Status DumpOp::GenerateFftsDump(const DumpProperties &dump_properties, void *&load_dump_info, uint32_t &load_dump_len,
-                                void *&unload_dump_info, uint32_t &unload_dump_len) {
+                                void *&unload_dump_info, uint32_t &unload_dump_len, const bool is_single_op_dump) {
   int32_t device_id = 0;
   GE_CHK_RT_RET(rtGetDevice(&device_id));
   GE_RETURN_WITH_LOG_IF_TRUE(device_id < 0, "Check device_id %d failed", device_id);
   dump_properties_ = dump_properties;
 
   const auto dump_path = dump_properties_.GetDumpPath() + std::to_string(device_id) + "/";
-  op_mapping_info_.set_dump_path(dump_path);
-  op_mapping_info_.set_flag(kAiCpuLoadFlag);
-  if (!dump_properties_.IsSingleOpNeedDump()) {
+  if (!is_single_op_dump) {
     op_mapping_info_.set_dump_step(dump_properties_.GetDumpStep());
   }
   const auto dump_data = (dump_properties_.GetDumpData() == kDumpDataDefaultValue)
                              ? toolkit::aicpu::dump::DumpData::STATS_DUMP_DATA
                              : toolkit::aicpu::dump::DumpData::TENSOR_DUMP_DATA;
   op_mapping_info_.set_dump_data(dump_data);
+  op_mapping_info_.set_dump_path(dump_path);
+  op_mapping_info_.set_flag(kAiCpuLoadFlag);
 
-  if ((!dump_properties_.IsSingleOpNeedDump()) && (SetDumpModelName() != SUCCESS)) {
+  if ((!is_single_op_dump) && (SetDumpModelName() != SUCCESS)) {
     return SUCCESS;
   }
   SetLoopAddrToOpMapping(global_step_, loop_per_iter_, loop_cond_, op_mapping_info_);
-  GELOGI("Dump step is %s ,dump path is %s in Launch dump op", dump_properties_.GetDumpStep().c_str(),
+  GELOGI("Dump step is %s, dump path is %s in Generate ffts plus dump op", dump_properties_.GetDumpStep().c_str(),
          dump_path.c_str());
 
   GE_CHK_RT_RET(BuildFftsSubOpTask(op_mapping_info_));
@@ -605,7 +605,7 @@ Status DumpOp::LaunchDumpOp(const bool is_single_op_dump, bool need_device_args)
     return SUCCESS;
   }
   SetLoopAddrToOpMapping(global_step_, loop_per_iter_, loop_cond_, op_mapping_info_);
-  GELOGI("Dump step is %s ,dump path is %s in Launch dump op", dump_properties_.GetDumpStep().c_str(),
+  GELOGI("Dump step is %s, dump path is %s in Launch dump op", dump_properties_.GetDumpStep().c_str(),
          dump_path.c_str());
   if ((task_id_ == 0U) || (stream_id_ == 0U)) {
     GE_CHK_RT(rtGetTaskIdAndStreamID(&task_id_, &stream_id_));

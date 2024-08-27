@@ -13,11 +13,9 @@
 #include "graph/compute_graph.h"
 #include "common/host_resource_center/weight_manager.h"
 #include "common/host_resource_center/tiling_resource_manager.h"
-#include "common/host_resource_center/kernel_bin_manager.h"
 namespace ge {
 HostResourceCenter::HostResourceCenter() {
   resource_managers_[static_cast<size_t>(HostResourceType::kWeight)] = MakeUnique<WeightManager>();
-  resource_managers_[static_cast<size_t>(HostResourceType::kKernelBin)] = MakeUnique<KernelBinManager>();
   resource_managers_[static_cast<size_t>(HostResourceType::kTilingData)] = MakeUnique<TilingResourceManager>();
 }
 

@@ -154,7 +154,6 @@ private:
   ge::Status SetOverflowDumpFlag(ExecutorEvent event, const Node &node);
   ge::Status OnUpdateDumpUnit(ExecutorEvent event, const Node &node, bool overflow_flag = false);
   ge::Status InitDumpUnits();
-  ge::Status SetForDumpDebug();
   ge::Status InitOutputShapes(const PlacedLoweringResult &placed_lower_result, NodeDumpUnit &dump_unit);
   ge::Status InitOutputAddrs(const PlacedLoweringResult &placed_lower_result, NodeDumpUnit *dump_unit);
 
@@ -171,8 +170,7 @@ private:
   ge::Status InitOrderHoldersFromControlNodes(const bg::ValueHolderPtr &order_holder, NodeDumpUnit *dump_unit);
   void ClearDumpUnits();
   ge::Status InitByGraphType(SubExeGraphType type);
-  bool IsOpInDumpList(const ge::DumpProperties &dump_properties, const std::string &op_name,
-                      bool single_op = false) const;
+  bool IsOpInDumpList(const ge::DumpProperties &dump_properties, const std::string &op_name) const;
   ge::Status SetDumpFlagForFfts(const std::string &kernel_type, const Node *node) const;
   ge::Status SetDumpFlagForMixl2(const Node *node) const;
   ge::Status FillDumpInfoByKernel(const Node &node, bool is_exception_dump = false);
@@ -181,6 +179,7 @@ private:
   ge::Status SetGlobalStepAddr();
   ge::Status DestroyGlobalStepResource();
   ge::Status DoStreamSyncAfterFftsTask(const Node *node);
+  bool IsSingleOpScene() const;
 
 protected:
   std::unordered_map<std::string, ge::ExtraOpInfo> node_names_to_extra_ops_{};

@@ -1561,4 +1561,10 @@ Status ModelUtils::GetSpaceRegistries(const ge::GeRootModelPtr &root_model,
 
   return ge::SUCCESS;
 }
+
+bool ModelUtils::IsAICoreKernel(const ge::ccKernelType kernel_type) {
+  static std::set<ge::ccKernelType> aicore_kernel_type{ge::ccKernelType::TE, ge::ccKernelType::MIX_AICORE,
+                                                       ge::ccKernelType::MIX_VECTOR_CORE};
+  return aicore_kernel_type.count(kernel_type) > 0UL;
+}
 }  // namespace ge

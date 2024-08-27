@@ -305,6 +305,10 @@ Status ModelExecutor::UnloadModel(const FlowModelPtr &flow_model, const uint32_t
 
 Status ModelExecutor::UnloadPneModel(const uint32_t model_id, const uint64_t session_id, const uint32_t graph_id) {
   const auto model = ModelManager::GetInstance().GetModel(model_id);
+  if ((model != nullptr) && (model->HasHcclTask())) {
+    GELOGI("Cannot unload graph[%u], model[%u] which has hccl task.", graph_id, model_id);
+    return FAILED;
+  }
   if ((model != nullptr) && (model->GetAsyncMode())) {
     GELOGI("Unload model, async mode, start to synchronize stream before unload model, modelId[%u]", model_id);
     (void)rtStreamSynchronize(model->GetModelExecuteStream());
@@ -861,7 +865,7 @@ Status ModelExecutor::GetMemorySizeAfterReuse(const std::vector<GeModelPtr> &ge_
   GE_CHK_STATUS_RET(CheckInt64AddOverflow(total_weight_size, total_non_zero_copy_mem_size),
                     "total_weight_size[%ld] and total_non_zero_copy_mem_size[%ld] will overflow after add",
                     total_weight_size, total_non_zero_copy_mem_size);
-  sum_size = total_weight_size + (reuse ? 0 : total_non_zero_copy_mem_size);
+  sum_size = total_weight_size + (reuse ? 0 : total_non_zero_copy_mem_size - malloced_feature_mem_size);
 
   GELOGI("Graph[%u] reuse[%d], total_non_zero_copy_mem_size[%ld], malloced_feature_mem_size[%ld], sum_size[%ld], "
          "total_weight_size[%ld], Device[%u]",

@@ -180,6 +180,33 @@ TEST(AicpuGraphOptimizer, OptimizeOriginalGraph_SUCCESS_005) {
     (void)ge::AttrUtils::GetBool(Op1DescPtr, "_is_blocking_op", is_blocking_op);
     ASSERT_EQ(is_blocking_op, true);
 }
+
+TEST(AicpuGraphOptimizer, OptimizeOriginalGraph_SUCCESS_006) {
+    map<string, GraphOptimizerPtr> graphOptimizers;
+    GetGraphOptimizerObjs(graphOptimizers);
+    ASSERT_NE(graphOptimizers["aicpu_ascend_optimizer"], nullptr);
+
+    shared_ptr<ComputeGraph> graphPtr = make_shared<ComputeGraph>("test_graph_02");
+    OpDescPtr opDescPtr = make_shared<OpDesc>("placeholder", "PlaceHolder");
+
+    vector<int64_t> tensorShape = {1, 1, 3, -1};
+    GeTensorDesc tensor1(GeShape(tensorShape), ge::FORMAT_NCHW, ge::DT_INT32);
+    tensor1.SetOriginFormat(ge::FORMAT_NCHW);
+    tensor1.SetOriginShape(GeShape(tensorShape));
+
+    opDescPtr->AddOutputDesc("z", tensor1);
+    auto node1 = graphPtr->AddNode(opDescPtr);
+    OpDescPtr Op1DescPtr = make_shared<OpDesc>("OutfeedEnqueueOpV2", "OutfeedEnqueueOpV2");
+
+    auto node2 = graphPtr->AddNode(Op1DescPtr);
+    node2->AddLinkFrom(node1);
+
+    ASSERT_EQ(graphOptimizers["aicpu_ascend_optimizer"]->OptimizeOriginalGraph(*(graphPtr.get())), SUCCESS);
+    int32_t async_op_timeout = 1;
+    (void)ge::AttrUtils::GetInt(Op1DescPtr, "_blocking_op_timeout", async_op_timeout);
+    ASSERT_EQ(async_op_timeout, 0);
+}
+
 TEST(AicpuGraphOptimizer, Initialize_SUCCESS)
 {
     map<string, string> options;

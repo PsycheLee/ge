@@ -215,7 +215,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildServerDynamicSchedDeployPlanWith
     "GetEntryBindings" << deploy_plan.GetDynamicSchedPlan().GetEntryBindings().size() <<
     "GetModelIndexInfo" << deploy_plan.GetDynamicSchedPlan().GetModelIndexInfo().size() <<
     "GetModelInstanceNum" << deploy_plan.GetDynamicSchedPlan().GetModelInstanceNum().size();
-  ASSERT_EQ(deploy_plan.GetQueueInfoList().size(), 72);
+  ASSERT_EQ(deploy_plan.GetQueueInfoList().size(), 64);
   ASSERT_EQ(deploy_plan.GetInputQueueIndices().size(), 2);
   ASSERT_EQ(deploy_plan.GetOutputQueueIndices().size(), 1);
 }
@@ -334,9 +334,9 @@ TEST_F(HeterogeneousDeployPlannerTest, TestDynamicSchedBuildDeployPlan) {
     "GetModelIndexInfo" << deploy_plan.GetDynamicSchedPlan().GetModelIndexInfo().size() <<
     "GetModelInstanceNum" << deploy_plan.GetDynamicSchedPlan().GetModelInstanceNum().size();
   // data2 -> PC_1, data2 -> PC_2 ==== relation: data2(q) -> tagxx && tagxx -> pc1(q) && tagxx -> pc2(q)
-  ASSERT_EQ(deploy_plan.GetQueueInfoList().size(), 32);  // 8(queue) + 3(in group) + 3(out group)
-  ASSERT_EQ(deploy_plan.GetGroupEntryInfoList().size(), 16);  
-  ASSERT_EQ(deploy_plan.GetQueueBindings().size(), 17);
+  ASSERT_EQ(deploy_plan.GetQueueInfoList().size(), 28);  // 8(queue) + 3(in group) + 3(out group)
+  ASSERT_EQ(deploy_plan.GetGroupEntryInfoList().size(), 12);
+  ASSERT_EQ(deploy_plan.GetQueueBindings().size(), 15);
   ASSERT_EQ(deploy_plan.GetInputQueueIndices().size(), 2);
   ASSERT_EQ(deploy_plan.GetOutputQueueIndices().size(), 1);
 }
@@ -1865,8 +1865,8 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDynamicSchedDeployPlanWithProxyA
   cout << deploy_plan.GetDynamicSchedPlan().GetModelIndexInfo().size() << endl;
   cout << deploy_plan.GetDynamicSchedPlan().GetModelInstanceNum().size() << endl;
 
-  ASSERT_EQ(deploy_plan.GetQueueInfoList().size(), 72);
-  ASSERT_EQ(deploy_plan.GetQueueBindings().size(), 37);
+  ASSERT_EQ(deploy_plan.GetQueueInfoList().size(), 64);
+  ASSERT_EQ(deploy_plan.GetQueueBindings().size(), 33);
   ASSERT_EQ(deploy_plan.GetInputQueueIndices().size(), 2);
   ASSERT_EQ(deploy_plan.GetOutputQueueIndices().size(), 1);
   ASSERT_EQ(deploy_plan.GetDynamicSchedPlan().GetStatusOutputQueueIndices().size(), 9);

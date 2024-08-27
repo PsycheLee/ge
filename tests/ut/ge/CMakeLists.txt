@@ -1213,7 +1213,6 @@ set(BASE_COMMON_TEST_FILES
     "common/preload/pre_model_partition_utils_unittest.cc"
     "common/tiling_resource_manager_unittest.cc"
     "common/weight_manager_unittest.cc"
-    "common/kernel_bin_manager_unittest.cc"
 )
 
 set(UDF_COMPILER_TEST_FILES

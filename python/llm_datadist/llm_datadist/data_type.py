@@ -16,54 +16,54 @@ from . import metadef_wrapper
 
 
 class DataType(Enum):
-    DT_FLOAT = int(metadef_wrapper.DataType.DT_FLOAT)
-    DT_FLOAT16 = int(metadef_wrapper.DataType.DT_FLOAT16)
-    DT_BF16 = int(metadef_wrapper.DataType.DT_BF16)
-    DT_INT8 = int(metadef_wrapper.DataType.DT_INT8)
-    DT_INT16 = int(metadef_wrapper.DataType.DT_INT16)
-    DT_UINT16 = int(metadef_wrapper.DataType.DT_UINT16)
-    DT_UINT8 = int(metadef_wrapper.DataType.DT_UINT8)
-    DT_INT32 = int(metadef_wrapper.DataType.DT_INT32)
-    DT_INT64 = int(metadef_wrapper.DataType.DT_INT64)
-    DT_UINT32 = int(metadef_wrapper.DataType.DT_UINT32)
-    DT_UINT64 = int(metadef_wrapper.DataType.DT_UINT64)
-    DT_BOOL = int(metadef_wrapper.DataType.DT_BOOL)
-    DT_DOUBLE = int(metadef_wrapper.DataType.DT_DOUBLE)
-    DT_STRING = int(metadef_wrapper.DataType.DT_STRING)
+    DT_FLOAT = int(metadef_wrapper.DT_FLOAT)
+    DT_FLOAT16 = int(metadef_wrapper.DT_FLOAT16)
+    DT_BF16 = int(metadef_wrapper.DT_BF16)
+    DT_INT8 = int(metadef_wrapper.DT_INT8)
+    DT_INT16 = int(metadef_wrapper.DT_INT16)
+    DT_UINT16 = int(metadef_wrapper.DT_UINT16)
+    DT_UINT8 = int(metadef_wrapper.DT_UINT8)
+    DT_INT32 = int(metadef_wrapper.DT_INT32)
+    DT_INT64 = int(metadef_wrapper.DT_INT64)
+    DT_UINT32 = int(metadef_wrapper.DT_UINT32)
+    DT_UINT64 = int(metadef_wrapper.DT_UINT64)
+    DT_BOOL = int(metadef_wrapper.DT_BOOL)
+    DT_DOUBLE = int(metadef_wrapper.DT_DOUBLE)
+    DT_STRING = int(metadef_wrapper.DT_STRING)
 
 
 _dwrapper_dtype_to_python_dtype = {
-    metadef_wrapper.DataType.DT_FLOAT: DataType.DT_FLOAT,
-    metadef_wrapper.DataType.DT_FLOAT16: DataType.DT_FLOAT16,
-    metadef_wrapper.DataType.DT_BF16: DataType.DT_BF16,
-    metadef_wrapper.DataType.DT_INT8: DataType.DT_INT8,
-    metadef_wrapper.DataType.DT_INT16: DataType.DT_INT16,
-    metadef_wrapper.DataType.DT_UINT16: DataType.DT_UINT16,
-    metadef_wrapper.DataType.DT_UINT8: DataType.DT_UINT8,
-    metadef_wrapper.DataType.DT_INT32: DataType.DT_INT32,
-    metadef_wrapper.DataType.DT_INT64: DataType.DT_INT64,
-    metadef_wrapper.DataType.DT_UINT32: DataType.DT_UINT32,
-    metadef_wrapper.DataType.DT_UINT64: DataType.DT_UINT64,
-    metadef_wrapper.DataType.DT_BOOL: DataType.DT_BOOL,
-    metadef_wrapper.DataType.DT_DOUBLE: DataType.DT_DOUBLE,
-    metadef_wrapper.DataType.DT_STRING: DataType.DT_STRING
+    metadef_wrapper.DT_FLOAT: DataType.DT_FLOAT,
+    metadef_wrapper.DT_FLOAT16: DataType.DT_FLOAT16,
+    metadef_wrapper.DT_BF16: DataType.DT_BF16,
+    metadef_wrapper.DT_INT8: DataType.DT_INT8,
+    metadef_wrapper.DT_INT16: DataType.DT_INT16,
+    metadef_wrapper.DT_UINT16: DataType.DT_UINT16,
+    metadef_wrapper.DT_UINT8: DataType.DT_UINT8,
+    metadef_wrapper.DT_INT32: DataType.DT_INT32,
+    metadef_wrapper.DT_INT64: DataType.DT_INT64,
+    metadef_wrapper.DT_UINT32: DataType.DT_UINT32,
+    metadef_wrapper.DT_UINT64: DataType.DT_UINT64,
+    metadef_wrapper.DT_BOOL: DataType.DT_BOOL,
+    metadef_wrapper.DT_DOUBLE: DataType.DT_DOUBLE,
+    metadef_wrapper.DT_STRING: DataType.DT_STRING
 }
 
 python_dtype_2_dwrapper_dtype = {
-    DataType.DT_FLOAT: metadef_wrapper.DataType.DT_FLOAT,
-    DataType.DT_FLOAT16: metadef_wrapper.DataType.DT_FLOAT16,
-    DataType.DT_BF16: metadef_wrapper.DataType.DT_BF16,
-    DataType.DT_INT8: metadef_wrapper.DataType.DT_INT8,
-    DataType.DT_INT16: metadef_wrapper.DataType.DT_INT16,
-    DataType.DT_UINT16: metadef_wrapper.DataType.DT_UINT16,
-    DataType.DT_UINT8: metadef_wrapper.DataType.DT_UINT8,
-    DataType.DT_INT32: metadef_wrapper.DataType.DT_INT32,
-    DataType.DT_INT64: metadef_wrapper.DataType.DT_INT64,
-    DataType.DT_UINT32: metadef_wrapper.DataType.DT_UINT32,
-    DataType.DT_UINT64: metadef_wrapper.DataType.DT_UINT64,
-    DataType.DT_BOOL: metadef_wrapper.DataType.DT_BOOL,
-    DataType.DT_DOUBLE: metadef_wrapper.DataType.DT_DOUBLE,
-    DataType.DT_STRING: metadef_wrapper.DataType.DT_STRING
+    DataType.DT_FLOAT: metadef_wrapper.DT_FLOAT,
+    DataType.DT_FLOAT16: metadef_wrapper.DT_FLOAT16,
+    DataType.DT_BF16: metadef_wrapper.DT_BF16,
+    DataType.DT_INT8: metadef_wrapper.DT_INT8,
+    DataType.DT_INT16: metadef_wrapper.DT_INT16,
+    DataType.DT_UINT16: metadef_wrapper.DT_UINT16,
+    DataType.DT_UINT8: metadef_wrapper.DT_UINT8,
+    DataType.DT_INT32: metadef_wrapper.DT_INT32,
+    DataType.DT_INT64: metadef_wrapper.DT_INT64,
+    DataType.DT_UINT32: metadef_wrapper.DT_UINT32,
+    DataType.DT_UINT64: metadef_wrapper.DT_UINT64,
+    DataType.DT_BOOL: metadef_wrapper.DT_BOOL,
+    DataType.DT_DOUBLE: metadef_wrapper.DT_DOUBLE,
+    DataType.DT_STRING: metadef_wrapper.DT_STRING
 }
 
 

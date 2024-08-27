@@ -83,6 +83,10 @@ ge::Status LLMEngineWrapper::CompleteRequest(const LLMReqWrapper &req) {
   return llm_engine_->LLMReqComplete(llm_req);
 }
 
+llm::LLMModelStatus LLMEngineWrapper::FetchStatus(uint64_t model_id) {
+  return llm_engine_ != nullptr ? llm_engine_->FetchLLMModelStatus(model_id) : llm::LLMModelStatus{};
+}
+
 std::shared_ptr<LLMEngine> LLMEngineWrapper::GetLLMEngine() const {
   return llm_engine_;
 }
@@ -162,5 +166,4 @@ uint64_t LLMModelWrapper::GetModelId() const {
 void LLMModelWrapper::SetLLMEngine(const std::shared_ptr<LLMEngine> &llm_engine) {
   engine_impl_ = llm_engine;
 }
-
 }  // namespace llm

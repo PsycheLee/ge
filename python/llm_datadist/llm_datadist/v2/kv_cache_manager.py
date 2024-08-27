@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-#-------------------------------------------------------------------
+# -------------------------------------------------------------------
 # Copyright (c) 2024 Huawei Technologies Co., Ltd.
 # This file is a part of the CANN Open Software.
 # Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
@@ -13,12 +13,14 @@
 from typing import List, Optional, Tuple, Union, Dict
 from llm_datadist.configs import LLMRole
 from llm_datadist.utils import log
-from llm_datadist.tensor import Tensor
 from llm_datadist.utils.utils import check_isinstance
-from llm_datadist.status import handle_llm_status, raise_if_false, raise_if_true, LLMStatusCode
-from llm_datadist import llm_wrapper
-from llm_datadist.v2.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyByIdAndIndex, CopyCacheParam, BlocksCacheKey
-from llm_datadist.v2.llm_utils import is_invalid_id, is_valid_id
+from llm_datadist.status import handle_llm_status, raise_if_false, raise_if_true
+from llm_datadist.v2.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey
+from llm_datadist.v2.llm_utils import (
+    is_invalid_id, is_valid_id, pack_cache_desc, pack_cache_key, pack_block_cache_key, \
+    pack_cache_key_by_id
+)
+from llm_datadist.tensor import Tensor
 
 _INVALID_ID = 2 ** 64 - 1
 
@@ -38,7 +40,7 @@ class KvCacheManager(object):
         >>> kv_cache_manager = datadist.kv_cache_manager
     """
 
-    def __init__(self, llm_engine: llm_wrapper.LLMDataDistWrapper, role: LLMRole) -> None:
+    def __init__(self, llm_engine, role: LLMRole) -> None:
         self._llm_engine = llm_engine
         self._role = role
         self._initialized = True
@@ -79,10 +81,11 @@ class KvCacheManager(object):
         check_isinstance("blocks_cache_key", blocks_cache_key, BlocksCacheKey)
         if self._role == LLMRole.DECODER:
             raise_if_false(blocks_cache_key is None, 'blocks_cache_key is not supported by DECODER')
-        wrapped_cache_keys = [blocks_cache_key.wrapped_cache_key] if blocks_cache_key is not None else []
-        ret, wrapped_kv_cache = self._llm_engine.allocate_cache(cache_desc.wrapped_cache_desc, wrapped_cache_keys)
+        wrapped_cache_keys = [pack_block_cache_key(blocks_cache_key)] if blocks_cache_key is not None else []
+        ret, cache_id_and_addr = self._llm_engine.allocate_cache(pack_cache_desc(cache_desc),
+                                                                 wrapped_cache_keys)
         handle_llm_status(ret, '[allocate_blocks_cache]', cache_desc)
-        kv_cache = KvCache(wrapped_kv_cache.cache_id, cache_desc, wrapped_kv_cache.per_device_tensor_addrs, self)
+        kv_cache = KvCache(cache_id_and_addr[0], cache_desc, cache_id_and_addr[1], self)
         log.info('[allocate_blocks_cache] success, cache_id = %d', kv_cache.cache_id)
         return kv_cache
 
@@ -137,10 +140,11 @@ class KvCacheManager(object):
         log.info('[allocate_cache] start, cache_desc = %s, cache_keys = %s', cache_desc, cache_keys)
         if self._role != LLMRole.PROMPT:
             raise_if_false(len(cache_keys) == 0, 'cache_keys is not supported by {0}', self._role.name)
-        wrapped_cache_keys = [cache_key.wrapped_cache_key for cache_key in cache_keys]
-        ret, wrapped_kv_cache = self._llm_engine.allocate_cache(cache_desc.wrapped_cache_desc, wrapped_cache_keys)
+        wrapped_cache_keys = [pack_cache_key(cache_key) for cache_key in cache_keys]
+        ret, cache_id_and_addr = self._llm_engine.allocate_cache(pack_cache_desc(cache_desc),
+                                                                 wrapped_cache_keys)
         handle_llm_status(ret, '[allocate_cache]', cache_desc)
-        kv_cache = KvCache(wrapped_kv_cache.cache_id, cache_desc, wrapped_kv_cache.per_device_tensor_addrs, self)
+        kv_cache = KvCache(cache_id_and_addr[0], cache_desc, cache_id_and_addr[1], self)
         log.info('[allocate_cache] success, cache_id = %d', kv_cache.cache_id)
         return kv_cache
 
@@ -177,7 +181,7 @@ class KvCacheManager(object):
         self._check_role("[remove_cache_key]", LLMRole.PROMPT)
         check_isinstance("cache_key", cache_key, CacheKey)
         log.info('[remove_cache_key] start, cache_key = %s', cache_key)
-        ret = self._llm_engine.remove_cache_key(cache_key.wrapped_cache_key)
+        ret = self._llm_engine.remove_cache_key(pack_cache_key(cache_key))
         handle_llm_status(ret, '[remove_cache_key]', cache_key)
         log.info('[remove_cache_key] success')
 
@@ -207,10 +211,9 @@ class KvCacheManager(object):
                            "Param prompt_blocks and decoder_blocks size should be same.")
         log.info('[pull_blocks] start, target cache_id = %d, cache_key = %s',
                  decoder_kv_cache.cache_id, prompt_cache_key)
-        param = llm_wrapper.PullCacheParam()
-        param.prompt_blocks = prompt_blocks
-        param.decoder_blocks = decoder_blocks
-        ret = self._llm_engine.pull_cache(decoder_kv_cache.cache_id, prompt_cache_key.wrapped_cache_key, param)
+        param = (-1, 0, prompt_blocks, decoder_blocks)
+        ret = self._llm_engine.pull_cache(decoder_kv_cache.cache_id, pack_block_cache_key(prompt_cache_key),
+                                          param)
         handle_llm_status(ret, '[pull_blocks]', prompt_cache_key)
         log.info('[pull_blocks] success')
 
@@ -253,12 +256,13 @@ class KvCacheManager(object):
                        '[pull_cache] param check failed, size ({0}) is invalid, should be = -1 or > 0', size)
         if isinstance(cache_key, CacheKey):
             KvCacheManager._check_cache_key(cache_key)
+            packed_cache_key = pack_cache_key(cache_key)
+        else:
+            packed_cache_key = pack_cache_key_by_id(cache_key)
         log.info('[pull_cache] start, cache_id = %d, batch_index = %d, size = %d, cache_key = %s',
                  kv_cache.cache_id, batch_index, size, cache_key)
-        param = llm_wrapper.PullCacheParam()
-        param.batch_index = batch_index
-        param.size = size
-        ret = self._llm_engine.pull_cache(kv_cache.cache_id, cache_key.wrapped_cache_key, param)
+        param = (size, batch_index, [], [])
+        ret = self._llm_engine.pull_cache(kv_cache.cache_id, packed_cache_key, param)
         handle_llm_status(ret, '[pull_cache]', cache_key)
         log.info('[pull_cache] success')
 
@@ -271,7 +275,6 @@ class KvCacheManager(object):
                       'only one of req id and prefix id should contain valid value:[0, 2**64-1), '
                       f'req id:{cache_key.req_id}, prefix id{cache_key.prefix_id}.')
 
-
     def copy_blocks(self, cache: KvCache, copy_block_info: Dict[int, List[int]]):
         """
         Args:
@@ -279,12 +282,10 @@ class KvCacheManager(object):
             copy_block_info: 拷贝信息, (int, List[int])代表(原始block index, 目标block index)
         """
         check_isinstance("cache", cache, KvCache)
-        wrapped_param = llm_wrapper.CopyCacheParam()
-        wrapped_param.src_cache_id = cache.cache_id
-        wrapped_param.dst_cache_id = cache.cache_id
-        wrapped_param.copy_block_infos = [(src_block, dst_block) for src_block, dst_blocks in copy_block_info.items()
-                                          for dst_block in dst_blocks]
-        ret = self._llm_engine.copy_cache(wrapped_param)
+        copy_block_infos = [(src_block, dst_block) for src_block, dst_blocks in copy_block_info.items()
+                            for dst_block in dst_blocks]
+        param = (cache.cache_id, cache.cache_id, 0, 0, 0, -1, _INVALID_ID, copy_block_infos)
+        ret = self._llm_engine.copy_cache(param)
         handle_llm_status(ret, '[copy_blocks]', "cache id is:%s" % cache.cache_id)
 
     def copy_cache(self,
@@ -335,17 +336,17 @@ class KvCacheManager(object):
         check_isinstance("size", size, int)
         raise_if_false(size == -1 or size > 0,
                        '[copy_cache] param check failed, size ({0}) is invalid, should be = -1 or > 0', size)
-        param = CopyCacheParam(dst, src, dst_batch_index, src_batch_index, offset, size)
-        wrapped_param = param.wrapped_param
         if req_id is not None:
             check_isinstance("req_id", req_id, int)
-            wrapped_param.req_id = req_id
+        else:
+            req_id = _INVALID_ID
+        param = (dst.cache_id, src.cache_id, dst_batch_index, src_batch_index, offset, size, req_id, [])
         log.info('[copy_cache] start, param = %s', param)
-        ret = self._llm_engine.copy_cache(wrapped_param)
+        ret = self._llm_engine.copy_cache(param)
         handle_llm_status(ret, '[copy_cache]', param)
         log.info('[copy_cache] success')
 
-    def get_cache_tensors(self, cache: KvCache, tensor_index: int = 0) -> List[Tensor]:
+    def get_cache_tensors(self, cache: KvCache, tensor_index: int = 0) -> List:
         """
         获取cache tensor
 
@@ -358,11 +359,11 @@ class KvCacheManager(object):
         raise_if_false(0 <= tensor_index < cache.cache_desc.num_tensors,
                        '[get_cache_tensors] param check failed, tensor_index ({0}) out of range, [0, {1})',
                        tensor_index, cache.cache_desc.num_tensors)
-        ret, outputs = self._llm_engine.get_cache_tensors(cache.cache_id, tensor_index)
+        ret, outputs = self._llm_engine.get_tensor(cache.cache_id, tensor_index)
         handle_llm_status(ret,
                           '[get_cache_tensors]',
                           {'cache_id': cache.cache_id, 'tensor_index': tensor_index})
-        tensors = [Tensor(output) for output in outputs]
+        tensors = [Tensor.from_tensor_tuple(output) for output in outputs]
         return tensors
 
     def _check_role(self, func_name, role: LLMRole) -> None:

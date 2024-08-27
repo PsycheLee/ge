@@ -603,16 +603,11 @@ bool ExecutorDumper::IsDavinciModelExist() const {
   return false;
 }
 
-ge::Status ExecutorDumper::SetForDumpDebug() {
-  if (!ge::DumpManager::GetInstance().GetDumpProperties(session_id_).IsOpDebugOpen()) {
-    return ge::SUCCESS;
+bool ExecutorDumper::IsSingleOpScene() const {
+  if (extend_info_->root_graph != nullptr) {
+    return ge::GraphUtils::IsSingleOpScene(extend_info_->root_graph);
   }
-  GE_ASSERT_NOTNULL(extend_info_->root_graph);
-  if (ge::GraphUtils::IsSingleOpScene(extend_info_->root_graph)) {
-    ge::DumpManager::GetInstance().SetDumpOpSwitch(session_id_, kDumpStatusOpen);
-    GELOGI("[Dumper] Set single op flag for dump debug.");
-  }
-  return ge::SUCCESS;
+  return false;
 }
 
 ge::Status ExecutorDumper::Init() {
@@ -746,9 +741,8 @@ void NodeDumpUnit::UpdateOutputShapes() {
   }
 }
 
-bool ExecutorDumper::IsOpInDumpList(const ge::DumpProperties &dump_properties, const std::string &op_name,
-                                    bool single_op) const {
-  if (single_op && (dump_properties.IsOpDebugOpen() || dump_properties.IsSingleOpNeedDump())) {
+bool ExecutorDumper::IsOpInDumpList(const ge::DumpProperties &dump_properties, const std::string &op_name) const {
+  if (IsSingleOpScene() && (dump_properties.IsOpDebugOpen() || dump_properties.IsSingleOpNeedDump())) {
     return true;
   }
   if (dump_properties.IsLayerNeedDump(extend_info_->model_name, extend_info_->model_data.om_name, op_name)) {
@@ -778,7 +772,7 @@ ge::Status ExecutorDumper::UpdateFftsplusLaunchTask(const Node *node) {
     ffts_dump_op_.SetDynamicModelInfo(extend_info_->model_name, extend_info_->model_data.om_name,
                                       extend_info_->model_id);
     const auto dump_properties = ge::DumpManager::GetInstance().GetDumpProperties(ge::kInferSessionId);
-    if (!dump_properties.IsSingleOpNeedDump()) {
+    if (!IsSingleOpScene()) {
       ffts_dump_op_.SetLoopAddr(global_step_addr_, 0U, 0U);
     }
     void *load_dump_info = nullptr;
@@ -786,7 +780,7 @@ ge::Status ExecutorDumper::UpdateFftsplusLaunchTask(const Node *node) {
     void *unload_dump_info = nullptr;
     uint32_t unload_dump_len = 0U;
     ffts_dump_op_.GenerateFftsDump(dump_properties, load_dump_info, load_dump_len,
-                                   unload_dump_info, unload_dump_len);
+                                   unload_dump_info, unload_dump_len, IsSingleOpScene());
     const auto context = reinterpret_cast<const KernelContext *>(&node->context);
     auto kernel_context = const_cast<KernelContext *>(context);
     auto task_info_para = kernel_context->GetInputValue<NodeMemPara *>(kNodeMemParamInput);
@@ -807,7 +801,7 @@ ge::Status ExecutorDumper::DoDataDump(NodeDumpUnit &dump_unit, const ge::DumpPro
   const auto &name = dump_unit.node->GetName();
   const auto op_desc = dump_unit.node->GetOpDescBarePtr();
   GE_ASSERT_NOTNULL(op_desc);
-  if (!IsOpInDumpList(dump_properties, name, true) || (op_desc->GetOpKernelLibName() == kRtsFftsPlusOpKernelName)) {
+  if (!IsOpInDumpList(dump_properties, name) || (op_desc->GetOpKernelLibName() == kRtsFftsPlusOpKernelName)) {
     GELOGI("[Dumper] [%s] is not in dump list, no need to dump", name.c_str());
     dump_unit.Clear();
     return ge::SUCCESS;
@@ -872,11 +866,11 @@ ge::Status ExecutorDumper::DoDataDump(NodeDumpUnit &dump_unit, const ge::DumpPro
   dump_op.SetDumpInfo(dump_properties, dump_unit.node->GetOpDesc(), input_addrs, output_addrs, stream);
   dump_op.SetWorkspaceAddrs(dump_unit.workspace_info);
   // single_op does not have step, 0U is default value which is different from graph
-  if (!dump_properties.IsSingleOpNeedDump()) {
+  if (!IsSingleOpScene()) {
     dump_op.SetLoopAddr(global_step_addr_, 0U, 0U);
   }
-  GELOGD("[Dumper] Is single op %d", static_cast<int32_t>(dump_properties.IsSingleOpNeedDump()));
-  GE_ASSERT_SUCCESS(dump_op.LaunchDumpOp(dump_properties.IsSingleOpNeedDump()),
+  GELOGD("[Dumper] Is single op %d", static_cast<int32_t>(IsSingleOpScene()));
+  GE_ASSERT_SUCCESS(dump_op.LaunchDumpOp(IsSingleOpScene()),
                     "[Dumper] Launch DumpOp failed in hybrid model.");
   GE_ASSERT_SUCCESS(DoRtStreamSyncWithTimeout(stream));
   GELOGI("[Dumper] Launch dump op:%s Successfully", name.c_str());
@@ -1271,7 +1265,7 @@ ge::Status ExecutorDumper::DumpOpDebug() {
       GE_ASSERT_TRUE(device_id >= 0);
       data_dumper->SetDeviceId(static_cast<uint32_t>(device_id));
 
-      if (dump_properties.IsSingleOpNeedDump()) {
+      if (IsSingleOpScene()) {
         data_dumper->SetSingleOpDebug();
       } else {
         data_dumper->SetLoopAddr(global_step_addr_, 0U, 0U);
@@ -1307,7 +1301,6 @@ ge::Status ExecutorDumper::ClearDumpOpDebug() {
 ge::Status ExecutorDumper::OverflowDump(const Node *node, ExecutorEvent event) {
   if (event == ExecutorEvent::kModelStart) {
     GE_ASSERT_SUCCESS(Init());
-    GE_ASSERT_SUCCESS(SetForDumpDebug());
     GE_ASSERT_SUCCESS(SaveSessionId());
     GE_ASSERT_SUCCESS(SetGlobalStepAddr());
     GE_ASSERT_SUCCESS(SaveRtStream());

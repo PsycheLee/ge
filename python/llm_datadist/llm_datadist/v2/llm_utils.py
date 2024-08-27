@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-#-------------------------------------------------------------------
+# -------------------------------------------------------------------
 # Copyright (c) 2024 Huawei Technologies Co., Ltd.
 # This file is a part of the CANN Open Software.
 # Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
@@ -11,12 +11,12 @@
 # ======================================================================================================================
 
 from typing import Dict, List, Union, Tuple
-from llm_datadist import metadef_wrapper
 from llm_datadist.utils import log
 from llm_datadist.configs import LLMReq
 from llm_datadist.status import LLMException, LLMStatusCode, raise_if_false
 from llm_datadist.data_type import DataType, python_dtype_2_dwrapper_dtype
-from llm_datadist.v2.llm_types import CacheDesc, KvCache
+from llm_datadist.v2.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey
+from llm_datadist import llm_wrapper
 
 # UINT64_MAX
 _INVALID_ID = 2 ** 64 - 1
@@ -56,7 +56,7 @@ def is_valid_id(req_id_or_prefix_id: int) -> bool:
 
 def calc_tensor_size(shape: List[int], data_type: DataType) -> int:
     ge_data_type = python_dtype_2_dwrapper_dtype.get(data_type)
-    tensor_size = metadef_wrapper.calc_tensor_size(shape, ge_data_type)
+    tensor_size = llm_wrapper.calc_tensor_size(shape, ge_data_type)
     raise_if_false(tensor_size >= 0,
                    'Failed to calc tensor size, shape = {0}, data_type = {1}', shape, data_type)
     return tensor_size
@@ -102,11 +102,11 @@ class CacheDescParser(object):
         return cache_desc
 
 
-def build_npu_tensors(kv_cache: KvCache, device_index: int = 0) -> List[metadef_wrapper.Tensor_]:
-    return metadef_wrapper.build_npu_tensors(kv_cache.cache_desc.shape,
-                                             kv_cache.cache_desc.wrapped_cache_desc.data_type,
-                                             kv_cache.cache_desc.size,
-                                             kv_cache.per_device_tensor_addrs[device_index])
+def build_npu_tensors(kv_cache: KvCache, device_index: int = 0) -> List[int]:
+    return llm_wrapper.build_npu_tensors(kv_cache.cache_desc.shape,
+                                         kv_cache.cache_desc.data_type.value,
+                                         kv_cache.cache_desc.size,
+                                         kv_cache.per_device_tensor_addrs[device_index])
 
 
 def get_req_desc(llm_reqs: Union[List[LLMReq], Tuple[LLMReq]]):
@@ -114,3 +114,19 @@ def get_req_desc(llm_reqs: Union[List[LLMReq], Tuple[LLMReq]]):
     req_desc = str(req_ids) if len(req_ids) < _MAX_DISPLAYED_REQ_ID_COUNT else \
         (str(req_ids[:_MAX_DISPLAYED_REQ_ID_COUNT]) + ", ...")
     return "req_ids=" + req_desc
+
+
+def pack_cache_desc(cache_desc: CacheDesc) -> Tuple[int, int, int, List[int]]:
+    return cache_desc.num_tensors, cache_desc.data_type.value, cache_desc.seq_len_dim_index, cache_desc.shape
+
+
+def pack_cache_key(cache_key: CacheKey) -> Tuple[int, int, int, int, int, int, bool]:
+    return cache_key.prompt_cluster_id, -1, 0, cache_key.req_id, cache_key.prefix_id, cache_key.model_id, False
+
+
+def pack_cache_key_by_id(cache_key: CacheKeyByIdAndIndex) -> Tuple[int, int, int, int, int, int, bool]:
+    return cache_key.cluster_id, cache_key.cache_id, cache_key.batch_index, _INVALID_ID, _INVALID_ID, 0, False
+
+
+def pack_block_cache_key(cache_key: BlocksCacheKey) -> Tuple[int, int, int, int, int, int, bool]:
+    return cache_key.prompt_cluster_id, -1, 0, _INVALID_ID, _INVALID_ID, cache_key.model_id, True

@@ -13,10 +13,9 @@
 import json
 import socket
 from enum import Enum
-from typing import Union
+from typing import List, Tuple, Union
 
 from .data_type import DataType
-from .llm_wrapper import LLMClusterInfoWrapper, LLMReqWrapper
 from .utils.utils import check_isinstance, check_dict
 from .status import raise_if_false
 
@@ -31,23 +30,12 @@ class LLMReq(object):
         check_isinstance("prompt_cluster_id", prompt_cluster_id, int)
         check_isinstance("decoder_cluster_id", decoder_cluster_id, int)
         check_isinstance("prefix_id", prefix_id, int)
-        self._wrapper = LLMReqWrapper()
         self._req_id = req_id
-        self._wrapper.req_id = req_id
         self._prompt_length = prompt_length
-        self._wrapper.prompt_length = prompt_length
         self._prompt_cluster_id = prompt_cluster_id
-        self._wrapper.prompt_cluster_id = prompt_cluster_id
         self._decoder_cluster_id = decoder_cluster_id
-        self._wrapper.decoder_cluster_id = decoder_cluster_id
         self._prefix_id = prefix_id
-        self._wrapper.prefix_id = prefix_id
         self._sequence_length = sequence_length
-        self._wrapper.sequence_length = sequence_length
-
-    @property
-    def req_wrapper(self):
-        return self._wrapper
 
     @property
     def req_id(self):
@@ -57,7 +45,6 @@ class LLMReq(object):
     def req_id(self, req_id):
         check_isinstance("req_id", req_id, int)
         self._req_id = req_id
-        self._wrapper.req_id = req_id
 
     @property
     def sequence_length(self):
@@ -67,7 +54,6 @@ class LLMReq(object):
     def sequence_length(self, sequence_length):
         check_isinstance("sequence_length", sequence_length, int)
         self._sequence_length = sequence_length
-        self._wrapper.sequence_length = sequence_length
 
     @property
     def prompt_length(self):
@@ -77,7 +63,6 @@ class LLMReq(object):
     def prompt_length(self, prompt_length):
         check_isinstance("prompt_length", prompt_length, int)
         self._prompt_length = prompt_length
-        self._wrapper.prompt_length = prompt_length
 
     @property
     def prompt_cluster_id(self):
@@ -87,7 +72,6 @@ class LLMReq(object):
     def prompt_cluster_id(self, prompt_cluster_id):
         check_isinstance("prompt_cluster_id", prompt_cluster_id, int)
         self._prompt_cluster_id = prompt_cluster_id
-        self._wrapper.prompt_cluster_id = prompt_cluster_id
 
     @property
     def decoder_cluster_id(self):
@@ -97,7 +81,6 @@ class LLMReq(object):
     def decoder_cluster_id(self, decoder_cluster_id):
         check_isinstance("decoder_cluster_id", decoder_cluster_id, int)
         self._decoder_cluster_id = decoder_cluster_id
-        self._wrapper.decoder_cluster_id = decoder_cluster_id
 
     @property
     def prefix_id(self):
@@ -107,7 +90,6 @@ class LLMReq(object):
     def prefix_id(self, prefix_id):
         check_isinstance("prefix_id", prefix_id, int)
         self._prefix_id = prefix_id
-        self._wrapper.prefix_id = prefix_id
 
 
 class LLMRole(Enum):
@@ -130,7 +112,8 @@ class LLMClusterInfo(object):
     def __init__(self):
         self._remote_cluster_id = None
         self._remote_role_type = None
-        self._cluster_info_wrapper = LLMClusterInfoWrapper()
+        self._local_ip_info_list: List[Tuple[int, int]] = []
+        self._remote_ip_info_list: List[Tuple[int, int]] = []
 
     def _check_inputs(self, ip, port):
         check_isinstance("ip", ip, [str, int])
@@ -145,18 +128,23 @@ class LLMClusterInfo(object):
     def remote_cluster_id(self):
         return self._remote_cluster_id
 
+    @property
+    def local_ip_info_list(self):
+        return self._local_ip_info_list
+
+    @property
+    def remote_ip_info_list(self):
+        return self._remote_ip_info_list
+
     @remote_role_type.setter
     def remote_role_type(self, remote_role_type: Union[LLMRole, int]):
         check_isinstance("remote_role_type", remote_role_type, [LLMRole, int])
         self._remote_role_type = remote_role_type
-        if isinstance(remote_role_type, LLMRole):
-            self._cluster_info_wrapper.remote_role_type = 0 if remote_role_type == LLMRole.PROMPT else 1
 
     @remote_cluster_id.setter
     def remote_cluster_id(self, remote_cluster_id):
         check_isinstance("remote_cluster_id", remote_cluster_id, int)
         self._remote_cluster_id = remote_cluster_id
-        self._cluster_info_wrapper.remote_cluster_id = remote_cluster_id
 
     def append_local_ip_info(self, ip: Union[str, int], port: int):
         """
@@ -166,7 +154,7 @@ class LLMClusterInfo(object):
             port: 端口
         """
         ip = self._check_inputs(ip, port)
-        self._cluster_info_wrapper.append_local_ip_info(ip, port)
+        self._local_ip_info_list.append((ip, port))
 
     def append_remote_ip_info(self, ip: Union[str, int], port: int):
         """
@@ -176,7 +164,7 @@ class LLMClusterInfo(object):
             port: 端口
         """
         ip = self._check_inputs(ip, port)
-        self._cluster_info_wrapper.append_remote_ip_info(ip, port)
+        self._remote_ip_info_list.append((ip, port))
 
 
 class LlmConfig(object):
@@ -184,7 +172,7 @@ class LlmConfig(object):
         self._options = {}
         self._listen_ip_info = ""
         self._device_id = None
-        self._sync_kv_timeout = 0
+        self._sync_kv_timeout = None
         self._hcom_cluster_config = ""
         self._deploy_res_path = ""
         self._ge_options = {}
@@ -212,7 +200,7 @@ class LlmConfig(object):
             self._options["llm.listenIpInfo"] = str(self.listen_ip_info)
         if self.device_id is not None:
             self._options["ge.exec.deviceId"] = str(self.device_id)
-        if self.sync_kv_timeout:
+        if self.sync_kv_timeout is not None:
             self._options["llm.SyncKvCacheWaitTime"] = str(self.sync_kv_timeout)
         if self.hcom_cluster_config:
             self._options["llm.HcomClusterConfig"] = str(self.hcom_cluster_config)
@@ -251,6 +239,7 @@ class LlmConfig(object):
     @device_id.setter
     def device_id(self, device_id):
         check_isinstance("device_id", device_id, int)
+        raise_if_false(device_id >= 0, "device_id should be greater than or equal to zero.")
         self._device_id = device_id
 
     @property
@@ -337,6 +326,7 @@ class LlmConfig(object):
     @sync_kv_timeout.setter
     def sync_kv_timeout(self, sync_kv_timeout):
         check_isinstance("sync_kv_timeout", sync_kv_timeout, [int, str])
+        raise_if_false(sync_kv_timeout > 0, "nn_execute_timeout should be greater than zero.")
         self._sync_kv_timeout = sync_kv_timeout
 
     @process_request_timeout.setter
@@ -360,7 +350,7 @@ class ModelConfig(object):
         self._ge_options = {}
         self._kv_shapes = []
         self._kv_dtypes = []
-        self._kv_seq_len_dim_index = 0
+        self._kv_seq_len_dim_index = None
         self._enable_page_attention = False
         self._enable_shared_system_prefix = False
         self._om_paths = []
@@ -397,7 +387,7 @@ class ModelConfig(object):
             self._options["llm.RefInputShapes"] = ";".join(self.kv_shapes)
         if self.kv_dtypes:
             self._options["llm.RefInputDtypes"] = ";".join([str(val.value) for val in self.kv_dtypes])
-        if self.kv_seq_len_dim_index:
+        if self.kv_seq_len_dim_index is not None:
             self._options["llm.RefInputSeqLenDimIndex"] = str(self.kv_seq_len_dim_index)
         if self.om_paths:
             self._options["llm.OmCachePath"] = ";".join(self.om_paths)
@@ -490,6 +480,7 @@ class ModelConfig(object):
     @kv_seq_len_dim_index.setter
     def kv_seq_len_dim_index(self, kv_seq_len_dim_index):
         check_isinstance("kv_seq_len_dim_index", kv_seq_len_dim_index, int)
+        raise_if_false(kv_seq_len_dim_index >= 0, "kv_seq_len_dim_index should be greater than or equal to zero.")
         self._kv_seq_len_dim_index = kv_seq_len_dim_index
 
     @property
@@ -703,3 +694,41 @@ class ModelConfig(object):
     def postprocess_output_nums(self, postprocess_output_nums):
         check_isinstance("postprocess_output_nums", postprocess_output_nums, [int, str])
         self._postprocess_output_nums = postprocess_output_nums
+
+
+class LLMModelStatus:
+    def __init__(self, num_free_blocks):
+        self._num_free_blocks = num_free_blocks
+
+    @property
+    def num_free_blocks(self):
+        return self._num_free_blocks
+
+    @num_free_blocks.setter
+    def num_free_blocks(self, num_free_blocks):
+        check_isinstance("num_free_blocks", num_free_blocks, int)
+        self._num_free_blocks = num_free_blocks
+
+
+class LLMEngineStatus:
+    def __init__(self, empty_max_prompt_kv, num_free_blocks):
+        self._empty_max_prompt_kv = empty_max_prompt_kv
+        self._num_free_blocks = num_free_blocks
+
+    @property
+    def empty_max_prompt_kv(self):
+        return self._empty_max_prompt_kv
+
+    @property
+    def num_free_blocks(self):
+        return self._num_free_blocks
+
+    @empty_max_prompt_kv.setter
+    def empty_max_prompt_kv(self, empty_max_prompt_kv):
+        check_isinstance("empty_max_prompt_kv", empty_max_prompt_kv, [int])
+        self._empty_max_prompt_kv = empty_max_prompt_kv
+
+    @num_free_blocks.setter
+    def num_free_blocks(self, num_free_blocks):
+        check_isinstance("num_free_blocks", num_free_blocks, int)
+        self._num_free_blocks = num_free_blocks

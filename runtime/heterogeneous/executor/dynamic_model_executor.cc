@@ -527,6 +527,9 @@ Status DynamicModelExecutor::ParseModelDesc(const GeRootModelPtr &root_model) {
         if (!output_dynamic_flag) {
           RuntimeTensorDesc runtime_tensor_desc{};
           GE_CHK_STATUS_RET_NOLOG(UpdateRuntimeTensorDesc(*tensor_desc, runtime_tensor_desc));
+          if (tensor_size > 0) {
+            runtime_tensor_desc.data_size = static_cast<uint64_t>(tensor_size);
+          }
           if ((output_queue_attrs_.size() > output_index) &&
               (output_queue_attrs_[output_index].queue_id != kDummyQId)) {
             output_static_runtime_tensor_descs_.emplace_back(runtime_tensor_desc);

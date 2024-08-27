@@ -29,18 +29,13 @@ Status NpuGetFloatStatusTaskInfo::Init(const domi::TaskDef &task_def, DavinciMod
   const OpDescPtr op_desc = davinci_model_->GetOpByIndex(static_cast<uint32_t>(op_index));
   GE_CHECK_NOTNULL(op_desc);
   // todo: model args manager 完成后，此处需增加对 iow_addrs中output_logic_addrs size的校验
-  constexpr uint64_t args_size = sizeof(uint8_t *);
   // todo: 0 is ArgsPlacement::kArgsPlacementHbm
   GE_ASSERT_TRUE((args[0].dev_addr != 0U), "[Check][Param] dev addr is nullptr.");
   args_ = ValueToPtr(args[0U].dev_addr);
-  const bool output_logic_addrs_empty = iow_addrs.output_logic_addrs.empty();
-  output_addr_mem_type_ = output_logic_addrs_empty
-      ? output_addr_mem_type_ : iow_addrs.output_logic_addrs[0].memory_type;
-  output_addr_ = output_logic_addrs_empty
-      ? output_addr_ : PtrToPtr<void, uint8_t>(ValueToPtr(iow_addrs.output_logic_addrs[0].logic_addr));
+  output_addr_mem_type_ = iow_addrs.output_logic_addrs[0].memory_type;;
+  output_addr_ = PtrToPtr<void, uint8_t>(ValueToPtr(iow_addrs.output_logic_addrs[0].logic_addr));
   GELOGD("op_name:%s, output_addr 0x%llx, mem_type 0x%llx, args %p",
       op_desc->GetName().c_str(), PtrToValue(output_addr_), output_addr_mem_type_, args_);
-  GE_CHK_RT_RET(rtMemcpy(args_, args_size, &output_addr_, args_size, RT_MEMCPY_HOST_TO_DEVICE));
   io_addrs_.emplace_back(output_addr_);
   io_addr_mem_types_.emplace_back(output_addr_mem_type_);
   GE_ASSERT_SUCCESS(args_io_addrs_updater_.Init(davinci_model_->GetLogicalMemAllocation(), VPtrToValue(io_addrs_),

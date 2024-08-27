@@ -105,7 +105,7 @@ Status ActiveMemoryAllocator::FreeMemory(const uint32_t device_id) {
 
 int64_t ActiveMemoryAllocator::MemorySize() {
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return memory_size_;
+  return peak_size_;
 }
 
 void ActiveMemoryAllocator::MallocByActiveMemorys(LogicalMemorys &logical_memorys) {
@@ -711,7 +711,8 @@ Status ExpandableActiveMemoryAllocatorImp::FreePhysicalMemory(const uint8_t *con
     if (reduce_ref && (physical_memory.ref_count > 0U)) {
       physical_memory.ref_count--;
       HP_LOGD("Reduce reference count index:%zu ref_count:%zu, is_using:%d, total physical_memory_size:%zu.",
-             index, physical_memory.ref_count, physical_memory.is_using, physical_memory_size_);
+             index, physical_memory.ref_count,
+             (physical_memory.ref_count > 0U) ? physical_memory.is_using : false, physical_memory_size_);
       if (physical_memory.ref_count > 0U) {
         continue;
       }
