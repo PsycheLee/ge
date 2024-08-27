@@ -1007,6 +1007,7 @@ TEST_F(GeApiTest, test_ExecuteGraphWithStreamAsync_without_compile) {
 }
 
 TEST_F(GeApiTest, session_execute_graph_with_graph_not_compile) {
+  gert::GertRuntimeStub runtime_stub;
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
   options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
@@ -1022,9 +1023,11 @@ TEST_F(GeApiTest, session_execute_graph_with_graph_not_compile) {
   inputs.resize(1);
   outputs.resize(1);
   EXPECT_NE(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
+  runtime_stub.Clear();
 }
 
 TEST_F(GeApiTest, session_execute_graph_with_graph_not_load) {
+  gert::GertRuntimeStub runtime_stub;
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
   options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
@@ -1043,6 +1046,7 @@ TEST_F(GeApiTest, session_execute_graph_with_graph_not_load) {
   inputs.resize(1);
   outputs.resize(1);
   EXPECT_NE(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
+  runtime_stub.Clear();
 }
 
 TEST_F(GeApiTest, session_execute_invalid) {

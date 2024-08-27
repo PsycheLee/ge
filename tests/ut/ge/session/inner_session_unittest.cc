@@ -228,7 +228,7 @@ TEST_F(UtestInnerSession, InnerLoadGraph_test_with_invalid_frozenInputIndexes) {
   auto iter = options.find("ge.exec.frozenInputIndexes");
   options.erase(iter);
   options.emplace("ge.exec.frozenInputIndexes", "a");
-  EXPECT_NE(inner_session.LoadGraph(graph_id, options, nullptr), SUCCESS);
+  EXPECT_EQ(inner_session.LoadGraph(graph_id, options, nullptr), SUCCESS);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 }
 

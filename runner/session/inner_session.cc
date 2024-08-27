@@ -359,31 +359,34 @@ Status InnerSession::LoadGraph(const uint32_t graph_id,
   }
 
   if (!graph_node->GetCompiledFlag()) {
-    REPORT_INNER_ERROR("E19999", "Graph muse be compiled before loaded, graph_id = %u", graph_id);
-    GELOGE(GE_GRAPH_NOT_BUILT, "[Check][CompileFlag] Graph muse be compiled before loaded, graph_id, graph_id = %u", graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph must be compiled before loaded, graph_id = %u", graph_id);
+    GELOGE(GE_GRAPH_NOT_BUILT, "[Check][CompileFlag] Graph must be compiled before loaded, graph_id = %u", graph_id);
     return GE_GRAPH_NOT_BUILT;
   }
   
   if (graph_node->GetLoadFlag()) {
     REPORT_INNER_ERROR("E19999", "Graph has been loaded, graph_id = %u", graph_id);
-    GELOGE(GE_GRAPH_REPEAT_OPERATION, "[Check][LoadFlag] Graph has been loaded, graph_id, graph_id = %u", graph_id);
+    GELOGE(GE_GRAPH_REPEAT_OPERATION, "[Check][LoadFlag] Graph has been loaded, graph_id = %u", graph_id);
     return GE_GRAPH_REPEAT_OPERATION;
   }
   
-  std::map<std::string, std::string> str_options;
-  for (auto it = options.begin(); it != options.end(); ++it) {
-    (void)str_options.emplace(it->first.GetString(), it->second.GetString());
+  auto &graph_options = const_cast<std::map<std::string, std::string>&>(graph_node->GetOptions());
+  for (auto iter : options) {
+    GELOGI("Get option key[%s] value[%s].", iter.first.GetString(), iter.second.GetString());
+    if (graph_options.find(iter.first.GetString()) == graph_options.end()) {
+      graph_options.emplace(iter.first.GetString(), iter.second.GetString());
+    }
   }
   
   FlowModelPtr ge_root_model = graph_node->GetFlowModel();
   GE_CHECK_NOTNULL(ge_root_model);
-  UpdateThreadContext(str_options);
-  GE_ASSERT_SUCCESS(graph_node->ParseFrozenInputIndex(), "Parse frozen input index failed");
+  UpdateThreadContext(graph_options);
   auto ret = graph_manager_.LoadGraph(ge_root_model, graph_node, stream);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Load][Graph] Failed, graph_id:%u.", graph_node->GetGraphId());
     return ret;
   }
+
   graph_node->SetLoadFlag(true);
   return SUCCESS;
 }

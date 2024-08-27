@@ -62,6 +62,7 @@ Status GraphNode::ParseFrozenInputIndex() {
   if (frozen_input.empty()) {
     return SUCCESS;
   }
+
   std::vector<std::string> frozen_inputs = StringUtils::Split(frozen_input, ',');
   for (auto index : frozen_inputs) {
     int32_t frozen_input_index = -1;
