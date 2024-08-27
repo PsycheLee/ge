@@ -349,7 +349,7 @@ class LlmEngineV2St(unittest.TestCase):
         kv_cache_manager._role = LLMRole.DECODER
 
         llm_req = self._llm_req(2 ** 64 - 1, _INVALID_ID, prompt_length=256)
-        llm_model.pull_blocks(llm_req, [], [2, 3])
+        llm_model.pull_blocks(llm_req, [2, 3], [2, 3])
         llm_engine.finalize()
 
     def test_prompt_model_system_shared_prefix(self):

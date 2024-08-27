@@ -326,7 +326,7 @@ class LlmConfig(object):
     @sync_kv_timeout.setter
     def sync_kv_timeout(self, sync_kv_timeout):
         check_isinstance("sync_kv_timeout", sync_kv_timeout, [int, str])
-        raise_if_false(sync_kv_timeout > 0, "nn_execute_timeout should be greater than zero.")
+        raise_if_false(sync_kv_timeout > 0, "sync_kv_timeout should be greater than zero.")
         self._sync_kv_timeout = sync_kv_timeout
 
     @process_request_timeout.setter

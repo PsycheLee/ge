@@ -206,9 +206,8 @@ class KvCacheManager(object):
 
     def _pull_blocks_inner(self, prompt_cache_key: BlocksCacheKey, decoder_kv_cache: KvCache, prompt_blocks: List[int],
                            decoder_blocks: List[int]):
-        if prompt_blocks:
-            raise_if_false(len(prompt_blocks) == len(decoder_blocks),
-                           "Param prompt_blocks and decoder_blocks size should be same.")
+        raise_if_false(len(prompt_blocks) == len(decoder_blocks),
+                       "Param prompt_blocks and decoder_blocks size should be same.")
         log.info('[pull_blocks] start, target cache_id = %d, cache_key = %s',
                  decoder_kv_cache.cache_id, prompt_cache_key)
         param = (-1, 0, prompt_blocks, decoder_blocks)
