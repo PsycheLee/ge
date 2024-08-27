@@ -172,7 +172,7 @@ class LlmConfig(object):
         self._options = {}
         self._listen_ip_info = ""
         self._device_id = None
-        self._sync_kv_timeout = 0
+        self._sync_kv_timeout = None
         self._hcom_cluster_config = ""
         self._deploy_res_path = ""
         self._ge_options = {}
@@ -200,7 +200,7 @@ class LlmConfig(object):
             self._options["llm.listenIpInfo"] = str(self.listen_ip_info)
         if self.device_id is not None:
             self._options["ge.exec.deviceId"] = str(self.device_id)
-        if self.sync_kv_timeout:
+        if self.sync_kv_timeout is not None:
             self._options["llm.SyncKvCacheWaitTime"] = str(self.sync_kv_timeout)
         if self.hcom_cluster_config:
             self._options["llm.HcomClusterConfig"] = str(self.hcom_cluster_config)
@@ -239,6 +239,7 @@ class LlmConfig(object):
     @device_id.setter
     def device_id(self, device_id):
         check_isinstance("device_id", device_id, int)
+        raise_if_false(device_id >= 0, "device_id should be greater than or equal to zero.")
         self._device_id = device_id
 
     @property
@@ -325,6 +326,7 @@ class LlmConfig(object):
     @sync_kv_timeout.setter
     def sync_kv_timeout(self, sync_kv_timeout):
         check_isinstance("sync_kv_timeout", sync_kv_timeout, [int, str])
+        raise_if_false(sync_kv_timeout > 0, "nn_execute_timeout should be greater than zero.")
         self._sync_kv_timeout = sync_kv_timeout
 
     @process_request_timeout.setter
@@ -348,7 +350,7 @@ class ModelConfig(object):
         self._ge_options = {}
         self._kv_shapes = []
         self._kv_dtypes = []
-        self._kv_seq_len_dim_index = 0
+        self._kv_seq_len_dim_index = None
         self._enable_page_attention = False
         self._enable_shared_system_prefix = False
         self._om_paths = []
@@ -385,7 +387,7 @@ class ModelConfig(object):
             self._options["llm.RefInputShapes"] = ";".join(self.kv_shapes)
         if self.kv_dtypes:
             self._options["llm.RefInputDtypes"] = ";".join([str(val.value) for val in self.kv_dtypes])
-        if self.kv_seq_len_dim_index:
+        if self.kv_seq_len_dim_index is not None:
             self._options["llm.RefInputSeqLenDimIndex"] = str(self.kv_seq_len_dim_index)
         if self.om_paths:
             self._options["llm.OmCachePath"] = ";".join(self.om_paths)
@@ -478,6 +480,7 @@ class ModelConfig(object):
     @kv_seq_len_dim_index.setter
     def kv_seq_len_dim_index(self, kv_seq_len_dim_index):
         check_isinstance("kv_seq_len_dim_index", kv_seq_len_dim_index, int)
+        raise_if_false(kv_seq_len_dim_index >= 0, "kv_seq_len_dim_index should be greater than or equal to zero.")
         self._kv_seq_len_dim_index = kv_seq_len_dim_index
 
     @property

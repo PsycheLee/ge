@@ -857,7 +857,7 @@ class DavinciModel {
   Status CopyInputData(const InputData &input_data);
 
   Status CopyOutputDataLegacy(const OutputData &output_data);
-  Status UpdateStepInfo();
+
   Status UpdateStepInfoWithStream();
 
   Status InitWeightMem(const uintptr_t mem_ptr, const uintptr_t weight_ptr, const size_t weight_size);

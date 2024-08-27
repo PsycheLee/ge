@@ -154,7 +154,6 @@ private:
   ge::Status SetOverflowDumpFlag(ExecutorEvent event, const Node &node);
   ge::Status OnUpdateDumpUnit(ExecutorEvent event, const Node &node, bool overflow_flag = false);
   ge::Status InitDumpUnits();
-  ge::Status SetForDumpDebug();
   ge::Status InitOutputShapes(const PlacedLoweringResult &placed_lower_result, NodeDumpUnit &dump_unit);
   ge::Status InitOutputAddrs(const PlacedLoweringResult &placed_lower_result, NodeDumpUnit *dump_unit);
 

@@ -392,7 +392,9 @@ class DeployPlannerBase {
   std::string GenShortName(const std::string &name);
   std::string GetEndpointFullName(const DeployPlan::QueueInfo &endpoint_info, const ModelQueueIndex &model_queue_index);
   const std::string &GetSubmodelType(const std::string &name);
-  bool CheckAndAddRelation(const int32_t src_endpoint_idx, const int32_t dst_endpoint_idx);
+  bool CheckAndAddRelation(const int32_t src_endpoint_idx,
+                           const int32_t dst_endpoint_idx,
+                           const std::string &suffix = "");
   bool IsOutputMultiConnected(const int32_t src_endpoint_idx);
   bool IsInputMultiConnected(const int32_t dst_endpoint_idx);
   bool IsMultiDeployed(const std::string &model_instance_name) const;
@@ -404,7 +406,8 @@ class DeployPlannerBase {
                                    const DeployPlan::DeviceInfo &dst_device_info);
   Status GetOrCreateMappingTagPairEntry(const int32_t endpoint_idx,
                                         const DeployPlan::QueueInfo &mapping_queue_info,
-                                        std::pair<int32_t, int32_t> &tag_pair);
+                                        std::pair<int32_t, int32_t> &tag_pair,
+                                        bool use_balanced = true);
   void GenTagEntityPair(int32_t endpoint_idx,
                         const DeployPlan::QueueInfo &mapping_queue_info,
                         std::pair<DeployPlan::QueueInfo, DeployPlan::QueueInfo> &entity_pair);

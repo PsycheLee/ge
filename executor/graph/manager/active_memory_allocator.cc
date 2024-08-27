@@ -105,7 +105,7 @@ Status ActiveMemoryAllocator::FreeMemory(const uint32_t device_id) {
 
 int64_t ActiveMemoryAllocator::MemorySize() {
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return memory_size_;
+  return peak_size_;
 }
 
 void ActiveMemoryAllocator::MallocByActiveMemorys(LogicalMemorys &logical_memorys) {
