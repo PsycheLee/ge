@@ -89,7 +89,7 @@ std::string GetInputTensorDataTypeSize(const ge::NodePtr &node, const std::strin
   auto tensor_desc = node->GetOpDesc()->GetInputDescPtr(tensor_name);
   ATT_CHECK_NOTNULL_DEBUG(tensor_desc, "Node [%s] input tensor [%s] is null.", node->GetName().c_str(), tensor_name.c_str());
   auto datatype_size = ge::GetSizeByDataType(tensor_desc->GetDataType());
-  return ("\tint32_t " + tensor_name + "_dtype_size = " + std::to_string(datatype_size) + ";\n");
+  return std::to_string(datatype_size);
 }
 
 ascir::TensorView GetNodeInputTensorView(const ge::NodePtr &node, const ascir::Graph &graph, const std::string &tensor_name) {
@@ -281,6 +281,8 @@ class ApiTiling {
     auto tensor_shape = GetNodeInputTensorShape(node_, graph_, tensor_name);
     std::string tensor_size = tensor_name + "_size";
     std::string tensor_size_str = GetTensorSizeStr(tensor_shape);
+    auto tensor_dtype_size = GetInputTensorDataTypeSize(node_, tensor_name);
+    tensor_size_str = "(" + tensor_size_str + " * " + tensor_dtype_size + ")";
     tensor_size_str = "\tint " + tensor_size + " = " + tensor_size_str + ";\n";
     tiling_vars_to_values_.emplace_back(std::make_pair(tensor_size, tensor_size_str));
   }
@@ -294,8 +296,9 @@ class ApiTiling {
   }
 
   virtual void GetTensorDtypeSize(const std::string &tensor_name) {
-    auto tensor_dtype_size_str = GetInputTensorDataTypeSize(node_, tensor_name);                                  \
-    std::string tensor_datatype_size(tensor_name + "_dtype_size");                                               \
+    auto tensor_dtype_size = GetInputTensorDataTypeSize(node_, tensor_name);
+    auto tensor_dtype_size_str = "\tint32_t " + tensor_name + "_dtype_size = " + tensor_dtype_size + ";\n";
+    std::string tensor_datatype_size(tensor_name + "_dtype_size");
     tiling_vars_to_values_.emplace_back(std::make_pair(tensor_datatype_size, tensor_dtype_size_str));
   }
   
@@ -399,6 +402,11 @@ public:
     tiling_vars_to_values_.emplace_back(std::make_pair("space", spapce_str));
   }
 
+  void GetPreferedBase() {
+    std::string spapce_str("\ttiling.SetFixSplit(-1, -1, -1);\n");
+    tiling_vars_to_values_.emplace_back(std::make_pair("base", spapce_str));
+  }
+
   void GetTilingData(const std::string &tiling_data_type_name) {
     std::string tiling_define_code(tiling_data_type_name);
     ApiTilingMgr::Instance().SetApiTilingDataType(model_id_, node_->GetName(),
@@ -433,6 +441,7 @@ std::string GetMatmulTiling(const ascir::Graph &graph, const ge::NodePtr &node, 
   tiling_gen.GetTensorInfo();
   tiling_gen.GetTensorShapes();
   tiling_gen.GetUsableSpace();
+  tiling_gen.GetPreferedBase();
   tiling_gen.GetTilingData("TCubeTiling");
   tiling_gen.GetTilingFunc("GetTiling");
   return tiling_gen.Run();
@@ -495,7 +504,7 @@ Status GetApiTilingInfo(const ascir::Graph &graph, uint32_t tiling_key)
     if (NeedTiling(node_type)) {
       // 如果需要tiling，则生成tiling的代码
       ApiTilingMgr::Instance().SetApiTilingFunc(tiling_key, ("Get" + node->GetName() + "Tiling(tiling_data)"),
-                                                GetApiTilingFuncCode(graph, node, "tiling_data", tiling_key));
+                                                GetApiTilingFuncCode(graph, node, "TilingData", tiling_key));
     }
   }
   return SUCCESS;

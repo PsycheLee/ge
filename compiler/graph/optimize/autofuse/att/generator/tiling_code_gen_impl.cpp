@@ -20,7 +20,7 @@
 #include "log.h"
 #include "base_types_printer.h"
 #include "solver_pass_manager.h"
-#ifdef DEFINE_ASCIR
+#ifdef API_TILING_GEN
 #include "gen_model_info/api_tiling_gen/gen_api_tiling.h"
 #endif
 
@@ -146,7 +146,7 @@ void WriteTilingDataELement(CodePrinter& printer, std::set<std::string>& tiling_
     }
   }
 }
-#ifdef DEFINE_ASCIR
+#ifdef API_TILING_GEN
 void WriteTilingDataELement(CodePrinter& printer, std::set<std::string>& tiling_data_vars,
                             const std::map<std::string, std::pair<std::string, std::string>>& var_names)
 {
@@ -276,7 +276,7 @@ Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info
     WriteTilingDataELement(tiling_data_, tiling_data_vars, scope_names);
     auto const_vars = GetConstVarNames(args_manager.GetConstVars());
     WriteTilingDataELement(tiling_data_, tiling_data_vars, const_vars);
-    #ifdef DEFINE_ASCIR
+    #ifdef API_TILING_GEN
     auto api_tiling_data = ApiTilingMgr::Instance().GetApiTilingDataType(model_info.tiling_case_id);
     WriteTilingDataELement(tiling_data_, tiling_data_vars, api_tiling_data);
     #endif

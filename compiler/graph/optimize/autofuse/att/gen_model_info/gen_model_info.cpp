@@ -78,7 +78,7 @@ Status GeneralModelInfo(std::vector<ascir::Graph> &graph_list, std::vector<Model
     ModelInfo model_info;
     model_info.tiling_case_id = tiling_key;
     ATT_CHK_STATUS_RET(GeneralModelInfo(graph, model_info), "General model info failed.");
-    #ifdef DEFINE_ASCIR
+    #ifdef API_TILING_GEN
     ATT_CHK_STATUS_RET(GetApiTilingInfo(graph, tiling_key), "Generate api tiling info failed.");
     #endif
     model_info_list.emplace_back(model_info);
