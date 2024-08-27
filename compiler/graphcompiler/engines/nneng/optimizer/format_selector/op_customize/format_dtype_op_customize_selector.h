@@ -31,7 +31,8 @@ class FormatDtypeOpCustomizeSelector : public FormatDtypeSelectorBase {
 
   Status GetSupportFormatSubFormat(const OpKernelInfoPtr &op_kernel_info_ptr,
                                    const InputOrOutputInfoPtr &input_or_output_info_ptr, const ge::NodePtr &node,
-                                   vector<ge::Format> &format_res, vector<int32_t> &sub_format_res) override;
+                                   vector<ge::Format> &format_res, vector<uint32_t> &sub_format_res,
+                                   uint32_t sub_format = 1) override;
 
   Status GetSupportDataTypes(const OpKernelInfoPtr &op_kernel_info_ptr,
                              const InputOrOutputInfoPtr &input_or_output_info_ptr, const ge::NodePtr &node,
@@ -39,7 +40,7 @@ class FormatDtypeOpCustomizeSelector : public FormatDtypeSelectorBase {
 
   Status GetDynamicFormatDtype(const OpKernelInfoPtr &op_kernel_info_ptr, const ge::NodePtr &node,
                                const bool &is_dynamic_check, const HeavyFormatInfo &heavy_format_info,
-                               FormatDtypeInfo &format_dtype_info) override;
+                               FormatDtypeInfo &format_dtype_info, uint32_t sub_format = 1) override;
 
   Status GetFallbackFlags(const OpKernelInfoPtr &op_kernel_info_ptr, const ge::NodePtr &node,
                           bool is_dynamic_check, std::vector<bool> &fallback_res) override;
@@ -48,11 +49,11 @@ class FormatDtypeOpCustomizeSelector : public FormatDtypeSelectorBase {
                       FormatDtypeInfo &format_dtype_info);
   Status ConvertFormatDtype(const string &format_vec_str, const string &sub_format_vec_str,
                             const string &data_type_vec_str, uint32_t &format_size_of_first_input_or_output,
-                            vector<ge::Format> &format_vec, vector<int32_t> &sub_format_vec,
+                            vector<ge::Format> &format_vec, vector<uint32_t> &sub_format_vec,
                             vector<ge::DataType> &data_type_vec);
 
   Status UpdateDTypeAndFormat(set<uint32_t> &remain_index_set, std::map<std::string, vector<ge::Format>> &format_map,
-                              std::map<std::string, vector<int32_t>> &sub_format_map,
+                              std::map<std::string, vector<uint32_t>> &sub_format_map,
                               std::map<std::string, vector<ge::DataType>> &data_type_map) const;
 
   Status ParseFallbackJsonInfo(const ge::NodePtr &node, bool is_dynamic_check, const nlohmann::json &fallback_json,

@@ -34,6 +34,7 @@ struct SupportedFormatAndDtype {
   IndexNameMap input_index_name_map;
   IndexNameMap output_index_name_map;
   map<string, vector<ge::Format>> suppport_formats_map;
+  map<string, vector<uint32_t>> suppport_sub_formats_map;
   map<string, vector<ge::DataType>> support_data_types_map;
   string reason;
   bool is_input;
@@ -200,6 +201,16 @@ class SubOpsStore {
                             InputOrOutputInfoPtr input_or_output_info_ptr,
                             const vector<ge::Format> &support_formats) const;
 
+  /*
+   * @ingroup fe
+   * @brief: check whether the groups is supported by this sub ops store
+   * @param[in] info : a SupportedFormatAndDtype of the input/output tensor;
+   * @param[in] tensor_desc_info_ptr : a InputOrOutputInfoPtr of the input
+   * @return: true if supported, else false;
+   */
+  bool CheckSubformatSupported(const ge::NodePtr &node, int64_t groups,
+                               const InputOrOutputInfoPtr &input_or_output_info_ptr,
+                               const string &tensor_name, SupportedFormatAndDtype &info) const;
   /*
    * @ingroup fe
    * @brief: check whether the format is supported by this sub ops store

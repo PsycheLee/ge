@@ -2391,27 +2391,27 @@ bool HeavyFormatPropagation::IsHeavyFormatSupported(const ge::NodePtr &current_n
   }
 
   vector<ge::Format> input_formats;
-  vector<int32_t> input_sub_formats;
+  vector<uint32_t> input_sub_formats;
+  auto heavy_format = next_node_info->propagation_info.heavy_format;
+  uint32_t sub_format = static_cast<uint32_t>(next_node_info->propagation_info.sub_format);
   if (format_dtype_querier_ptr_->GetSupportFormatSubFormat(next_node_info->current_node_op_kernel_ptr, input_info,
                                                            next_node_info->current_node, input_formats,
-                                                           input_sub_formats) != SUCCESS) {
+                                                           input_sub_formats, sub_format) != SUCCESS) {
     REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][IsHeavyFmtSupted] Failed to get format and sub_format for [%s].",
                     next_op_desc->GetName().c_str());
     return false;
   }
 
-  auto heavy_format = next_node_info->propagation_info.heavy_format;
-  auto sub_format = next_node_info->propagation_info.sub_format;
   if (sub_format < DEFAULT_SUB_FORMAT) {
     sub_format = DEFAULT_SUB_FORMAT;
   }
   if (IsSuppoertedFormat(heavy_format, sub_format, input_formats, input_sub_formats)) {
-    FE_LOGD("Propagation continue, heavy format %s, sub_format %d, weight %s.", FormatToStr(heavy_format).c_str(),
+    FE_LOGD("Propagation continue, heavy format %s, sub_format %u, weight %s.", FormatToStr(heavy_format).c_str(),
             sub_format, current_node->GetName().c_str());
     return true;
   }
   FE_LOGD(
-    "Stop propagation by heavy format %s, sub_format %d from weight %s because its user %s cannot support this "
+    "Stop propagation by heavy format %s, sub_format %u from weight %s because its user %s cannot support this "
     "format.",
     FormatToStr(heavy_format).c_str(), sub_format, current_node->GetName().c_str(), next_op_desc->GetName().c_str());
   return false;

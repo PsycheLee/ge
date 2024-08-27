@@ -101,6 +101,7 @@ class InputOrOutputInfo {
   uint32_t GetIndex() const;
   const vector<ge::DataType>& GetDataType() const;
   const vector<ge::Format>& GetFormat() const;
+  const vector<uint32_t>& GetSubformat() const;
   const vector<ge::DataType>& GetUnknownShapeDataType() const;
   const vector<ge::Format>& GetUnknownShapeFormat() const;
   OpParamType GetParamType() const;
@@ -140,6 +141,11 @@ class InputOrOutputInfo {
    * when initialize this op.
    */
   std::vector<ge::Format> supported_formats_;
+
+  /* Data sub_formats that are supported by this op. The size of supported_formats_
+   * do not need to strictly be the same as supported_formats_.
+   */
+  std::vector<uint32_t> supported_sub_formats_;
 
   /* Data types that are supported by this op. There not exists a flag
    * called "all_data_types_supported", because that does not make sense.

@@ -25,12 +25,12 @@ Status FormatDtypeQuerier::GetSupportFormats(const OpKernelInfoPtr &op_kernel_in
 Status FormatDtypeQuerier::GetSupportFormatSubFormat(const OpKernelInfoPtr &op_kernel_info_ptr,
                                                      const InputOrOutputInfoPtr &input_or_output_info_ptr,
                                                      const ge::NodePtr &node, vector<ge::Format> &format_res,
-                                                     vector<int32_t> &sub_format_res) const {
+                                                     vector<uint32_t> &sub_format_res, uint32_t sub_format) const {
   bool is_dynamic_check = IsOpDynamicImpl(node->GetOpDesc());
   FormatDtypeSelectorBasePtr selector = GetSelector(op_kernel_info_ptr, is_dynamic_check);
   FE_CHECK_NOTNULL(selector);
   return selector->GetSupportFormatSubFormat(op_kernel_info_ptr, input_or_output_info_ptr, node,
-                                             format_res, sub_format_res);
+                                             format_res, sub_format_res, sub_format);
 }
 
 Status FormatDtypeQuerier::GetSupportDataTypes(const OpKernelInfoPtr &op_kernel_info_ptr,

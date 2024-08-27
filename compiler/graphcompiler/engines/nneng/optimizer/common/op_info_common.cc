@@ -619,6 +619,15 @@ void LogDataTypeMap(const map<string, vector<ge::DataType>>& data_type_map) {
   }
 }
 
+void LogSubformatMap(const map<string, vector<uint32_t>>& subformat_map) {
+  map<string, vector<uint32_t>>::const_iterator iter;
+  for (iter = subformat_map.begin(); iter != subformat_map.end(); ++iter) {
+    const vector<uint32_t> &subformat_vec = iter->second;
+    const string &str = GetStrBySubFormatVec(subformat_vec);
+    FE_LOGD("name=[%s], subformats=[%s]", iter->first.c_str(), str.c_str());
+  }
+}
+
 Status GenerateUnionFormatDtype(const vector<ge::Format>& old_formats, const vector<ge::DataType>& old_data_types,
                                 vector<ge::Format>& new_formats, vector<ge::DataType>& new_data_types) {
   size_t old_formats_size = old_formats.size();
@@ -1630,23 +1639,29 @@ Status TilingForOneNode(const ge::NodePtr &node) {
   return SUCCESS;
 }
 
-bool IsSuppoertedFormat(const ge::Format cur_heavy_format, const int32_t cur_sub_format,
-                        const vector<ge::Format> &input_formats, const vector<int32_t> &input_sub_formats) {
+bool IsSuppoertedFormat(const ge::Format cur_heavy_format, const uint32_t &cur_sub_format,
+                        const vector<ge::Format> &input_formats, const vector<uint32_t> &input_sub_formats) {
   vector<size_t> index;
   size_t format_len = input_formats.size();
-  if (format_len != input_sub_formats.size()) {
-    FE_LOGD("[IsSuppoertedFormat] Heavyformat and subformat length not match, skip subformat check.");
-    return true;
+  if (input_sub_formats.empty() && cur_sub_format > DEFAULT_SUB_FORMAT) {
+    FE_LOGW("[IsSuppoertedFormat] Support subformat_vec is empty.");
+    return false;
+  }
+  if (std::find(input_sub_formats.begin(), input_sub_formats.end(), SUPPORT_ALL_SUB_FORMAT) ==
+      input_sub_formats.end() && cur_sub_format > DEFAULT_SUB_FORMAT &&
+      std::find(input_sub_formats.begin(), input_sub_formats.end(), cur_sub_format) ==
+      input_sub_formats.end()) {
+    FE_LOGD("[IsSuppoertedFormat] Cur sub_format not support.");
+    return false;
   }
 
   for (size_t i = 0; i < format_len; ++i) {
-    if (cur_heavy_format == input_formats[i] && (cur_sub_format == input_sub_formats[i] ||
-        NO_NEED_CHECK_SUB_FORMAT == input_sub_formats[i])) {
+    if (cur_heavy_format == input_formats[i]) {
       FE_LOGD("[IsSuppoertedFormat] Heavyformat and subformat check successfully.");
       return true;
     }
   }
-  FE_LOGD("[IsSuppoertedFormat] Subformat check failed.");
+  FE_LOGD("[IsSuppoertedFormat] Format not support.");
   return false;
 }
 }  // namespace fe

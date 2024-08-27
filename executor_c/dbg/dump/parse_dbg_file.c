@@ -226,7 +226,7 @@ static Status InitLoadDumpInfo(ModelDbgHandle *dbgHandle) {
   if (dbgHandle->aicpuDumpInfo == NULL) {
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
   }
-  errno_t ret = memcpy_s(dbgHandle->aicpuDumpInfo, dbgHandle->dumpFileLen,
+  errno_t ret = memcpy_s(dbgHandle->aicpuDumpInfo, total_len,
                          dbgHandle->dumpFileContent, dbgHandle->dumpFileLen);
   if (ret != EOK) {
       (void)mmFree(dbgHandle->aicpuDumpInfo);

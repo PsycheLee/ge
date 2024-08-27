@@ -21,7 +21,7 @@ std::string RemoveCharacters(const std::string &param_key);
 Status String2DataType(const std::string &dtype_str, ge::DataType &dtype);
 Status String2Bool(const std::string &bool_str, bool &bool_res);
 std::string GetStrByFormatVec(const std::vector<ge::Format>& format_vec);
-std::string GetStrBySubFormatVec(const std::vector<int32_t>& sub_format_vec);
+std::string GetStrBySubFormatVec(const std::vector<uint32_t>& sub_format_vec);
 std::string GetStrByDataTypeVec(const std::vector<ge::DataType>& data_type_vec);
 
 std::string GetOpPatternString(OpPattern op_pattern);

@@ -52,8 +52,8 @@ class FormatDtypeQuerier : public FormatDtypeManagerBase {
    */
   Status GetSupportFormatSubFormat(const OpKernelInfoPtr &op_kernel_info_ptr,
                                    const InputOrOutputInfoPtr &input_or_output_info_ptr, const ge::NodePtr &node,
-                                   vector<ge::Format> &format_res, vector<int32_t> &sub_format_res) const;
-
+                                   vector<ge::Format> &format_res, vector<uint32_t> &sub_format_res,
+                                   uint32_t sub_format = 1) const;
   /**
    * Get the support dtypes from the op_desc by the input_or_output_info.
    * Used for OpFormatDtypeJudge and HeavyFormatDistribution.

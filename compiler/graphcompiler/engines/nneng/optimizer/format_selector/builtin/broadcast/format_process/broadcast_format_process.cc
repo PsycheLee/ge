@@ -52,9 +52,20 @@ Status BroadcastFormatProcess::Process(const ge::OpDesc &op_desc, const FormatPr
     ge::Format same_format = (scalar_input_index.empty() ? support_format : ge::FORMAT_ND);
     InsertFormatVec(input_size, same_format, result.input_format_res);
     InsertFormatVec(output_size, same_format, result.output_format_res);
+    InsertSubformatVec(support_format, propagat_sub_format, result.input_subformat_res, result.output_subformat_res);
     return SUCCESS;
   }
 
+  bool is_need_check_flag = propagat_sub_format > GROUPS_DEFAULT_VALUE &&
+      std::find(FE_GROUP_RELA_FORMAT_VECTOR.begin(), FE_GROUP_RELA_FORMAT_VECTOR.end(), support_format) !=
+      FE_GROUP_RELA_FORMAT_VECTOR.end();
+  if (is_need_check_flag && CheckNewShapeSupportBroadcast(op_desc, input_formats, input_dtypes, input_shapes,
+        support_format, propagat_sub_format)) {
+    FE_LOGD("Op[name=%s,type=%s]: new shape with sub_format[%u] support broadcast.", op_name.c_str(), op_type.c_str(),
+            propagat_sub_format);
+    result.input_subformat_res.emplace_back(propagat_sub_format);
+    result.output_subformat_res.emplace_back(propagat_sub_format);
+  }
   // 3. has scalar inputs
   if (!scalar_input_index.empty()) {
     vector<ge::Format> input_support_formats;
@@ -254,5 +265,94 @@ void BroadcastFormatProcess::InsertFormatVec(const size_t &size, const ge::Forma
                                              vector<vector<ge::Format>> &formats) const {
   vector<ge::Format> format_vec(size, format);
   formats.emplace_back(format_vec);
+}
+
+void BroadcastFormatProcess::InsertSubformatVec(const ge::Format &format, const uint32_t &sub_format,
+                                                vector<uint32_t> &input_subformat_res,
+                                                vector<uint32_t> &output_subformat_res) const {
+    if (sub_format <= 1 && std::find(FE_GROUP_RELA_FORMAT_VECTOR.begin(), FE_GROUP_RELA_FORMAT_VECTOR.end(),
+        format) == FE_GROUP_RELA_FORMAT_VECTOR.end()) {
+      return;
+    }
+    input_subformat_res.emplace_back(sub_format);
+    output_subformat_res.emplace_back(sub_format);
+}
+
+ge::GeShape BroadcastFormatProcess::GetNewShapeWithNewFormat(const ge::OpDesc &op_desc, const ge::GeShape &old_shape,
+    const ge::Format &old_format, const ge::Format &new_format,
+    const ge::DataType &current_data_type, const int32_t &group) const {
+  ge::GeShape new_shape;
+  int64_t hidden_size = 1;
+  int64_t input_size = 1;
+  int64_t state_size = -1;
+  (void)ge::AttrUtils::GetInt(op_desc, "hidden_size", hidden_size);
+  (void)ge::AttrUtils::GetInt(op_desc, "input_size", input_size);
+  (void)ge::AttrUtils::GetInt(op_desc, "state_size", state_size);
+  CalcShapeExtraAttr extra_attr = {hidden_size, input_size, state_size};
+  ShapeAndFormat shape_and_format_info = {old_shape, new_shape, old_format, new_format,
+                                          current_data_type, group, extra_attr};
+  Status ret = GetShapeAccordingToFormat(shape_and_format_info);
+  if (ret != SUCCESS) {
+    FE_LOGW("[GraphOpt][ChkShpWithSubfmtSupBrdcst] Old format is %s, new format is %s, old dimension is %ld.",
+            ge::TypeUtils::FormatToSerialString(old_format).c_str(),
+            ge::TypeUtils::FormatToSerialString(new_format).c_str(), old_shape.GetDimNum());
+    return old_shape;
+  }
+  return new_shape;
+}
+
+bool BroadcastFormatProcess::CheckShapeWithSubformatSupportBroadcast(vector<ge::GeShape> &shapes) const {
+  size_t shape_size = shapes.size();
+  if (shape_size <= 1) {
+    FE_LOGD("[GraphOpt][GenBuiltInFmt][ChkShpWithSubfmtSupBrdcst] shape_size %zu invalid.", shape_size);
+    return false;
+  }
+  size_t dim_num = shapes[0].GetDimNum();
+  for (size_t i = 1; i < shape_size; i++) {
+    size_t tmp_dim_num = shapes[i].GetDimNum();
+    if (tmp_dim_num != dim_num) {
+      FE_LOGD("[ChkShpWithSubfmtSupBrdcst] shape_dims size[%zu], tmp_shape_dims size[%zu], not support broadcast.",
+              dim_num, tmp_dim_num);
+      return false;
+    }
+  }
+  return true;
+}
+
+bool BroadcastFormatProcess::CheckNewShapeSupportBroadcast(const ge::OpDesc &op_desc,
+                                                           const vector<ge::Format> &input_formats,
+                                                           const vector<ge::DataType> &input_dtypes,
+                                                           const vector<ge::GeShape> &input_shapes,
+                                                           const ge::Format &new_format,
+                                                           uint32_t sub_format) const {
+  vector<ge::GeShape> new_shapes;
+  bool is_no_need_check_flag = input_formats.empty() || input_dtypes.empty() || input_shapes.empty();
+  if (is_no_need_check_flag) {
+    FE_LOGD("[GraphOpt][GenBuiltInFmt][ChkNewShpSupotBrdcst] input agrs empty.");
+    return false;
+  }
+  auto input_desc_num = input_formats.size();
+  auto input_dtypes_num = input_dtypes.size();
+  auto input_shapes_num = input_shapes.size();
+  if (input_desc_num != input_dtypes_num || input_desc_num != input_shapes_num) {
+    FE_LOGE("[ChkNewShpSupotBrdcst] node[%s, %s] size of shape and format and dtype are not equal.",
+            op_desc.GetName().c_str(), op_desc.GetName().c_str());
+    return false;
+  }
+  for (size_t i = 0; i < input_desc_num; i++) {
+    if (IsScalarShape(input_shapes[i])) {
+      new_shapes.emplace_back(ge::GeShape({1}));
+      continue;
+    }
+    ge::GeShape new_shape = GetNewShapeWithNewFormat(op_desc, input_shapes[i], input_formats[i], new_format,
+                                                     input_dtypes[i], sub_format);
+    new_shapes.emplace_back(new_shape);
+  }
+  if (!CheckShapeWithSubformatSupportBroadcast(new_shapes)) {
+    FE_LOGD("[GraphOpt][GenBuiltInFmt][ChkNewShpSupotBrdcst] node[%s, %s] with sub_format[%u] not support broadcast",
+            op_desc.GetName().c_str(), op_desc.GetName().c_str(), sub_format);
+    return false;
+  }
+  return true;
 }
 }  // namespace fe
