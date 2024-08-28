@@ -167,6 +167,7 @@ ModelInfo CreateModelInfo()
   model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilen, expr_stepn));
   model_info.container_exprs["Q1"] = Add(expr_m, expr_n);
   model_info.tensor_exprs["MATMUL_OUTPUT1"] = Add(expr_m, expr_n);
+  model_info.output_size = 1;
   return model_info;
 }
 }  // namespace att

@@ -68,7 +68,7 @@ ModelInfo CreateModelInfo()
   test_optional.data_type = "int32_t";
   test_optional.min_value = "1";
   test_optional.max_value = "100";
-  model_info.optional_atts.emplace_back();
+  model_info.optional_atts.emplace_back(test_optional);
   
   // set n
   Expr expr_n = Var("n_size");
@@ -168,6 +168,7 @@ ModelInfo CreateModelInfo()
   model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_stepm, expr_tilem));
   model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_tilen, expr_n));
   model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_stepn, expr_tilen));
+  model_info.output_size = 1;
 
   return model_info;
 }
@@ -370,6 +371,7 @@ ModelInfo GetMatmulL2TileInfo() {
   model_info.leq_exprs[g_father_to_child_larger].push_back(Sub(expr_stepka, expr_k));
   model_info.container_exprs["Q1"] = Add(expr_m, expr_n);
   model_info.tensor_exprs["MATMUL_OUTPUT1"] = Add(expr_m, expr_n);
+  model_info.output_size = 1;
 
   return model_info;
 }

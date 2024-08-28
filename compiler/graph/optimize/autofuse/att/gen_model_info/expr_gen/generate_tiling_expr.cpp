@@ -195,6 +195,16 @@ void GenerateTilingExpr::GetAxisConstraints(std::map<std::string, std::vector<Ex
   }
 }
 
+void GenerateTilingExpr::GetOutputSize(uint32_t &output_size) {
+  uint32_t tmp_output_size = 0;
+  for (const auto &node : tuning_space_->node_infos) {
+    if (node.node_type == "Output") {
+      tmp_output_size++;
+    }
+  }
+  output_size = tmp_output_size;
+}
+
 #ifdef OPEN_SPARSE
 void GenerateTilingExpr::GetSparseArgs(std::vector<SparseArg> &sparse_args,
                                        std::vector<std::string> &sparse_args_name) {
@@ -259,6 +269,7 @@ Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
   ATTLOGD("Get args list success.");
 
   GetAxisConstraints(model_info.eq_exprs, model_info.leq_exprs);
+  GetOutputSize(model_info.output_size);
   ATTLOGD("Get constraints success.");
 
   model_info.optional_atts = tuning_space_->optional_atts;

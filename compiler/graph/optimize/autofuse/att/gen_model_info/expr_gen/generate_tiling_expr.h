@@ -59,6 +59,9 @@ private:
   // 获取轴和父轴约束
   void GetAxisConstraints(std::map<std::string, std::vector<Expr>> &eq_exprs,
                           std::map<std::string, std::vector<Expr>> &leq_exprs);
+  
+  // 获取output数量
+  void GetOutputSize(uint32_t &output_size);
 
 #ifdef OPEN_SPARSE
   // sparse场景

@@ -36,12 +36,15 @@ void HighPerfTilingCodeGenImpl::GenContainerOrTensorOccupyCode(
     if (var_names.find(var_name) == var_names.end()) {
         func_call_code += std::string("    Set") + var_name + "(tiling_data);\n";
         func_define_code += "  void Set" + var_name + "(TilingData &tiling_data) {\n";
+        std::set<std::string> define_vars;
         for (const auto &origin_var : var_expr->GetPrimaryArgs()) {
-          if (origin_var->GetExprType() == ExprType::EXPR_CONSTANT) {
+          if ((origin_var->GetExprType() == ExprType::EXPR_CONSTANT) ||
+              (define_vars.find(origin_var->Str()) != define_vars.end())) {
             continue;
           }
           func_define_code += std::string("    const auto " + origin_var->Str() +
             " = tiling_data.") + origin_var->Str() + ";\n";
+          define_vars.insert(origin_var->Str());
         }
         func_define_code += std::string("    tiling_data.") + var_name + " = " + var_expr->Str() + ";\n";
         func_define_code += "  }\n";
@@ -57,6 +60,13 @@ void HighPerfTilingCodeGenImpl::GenOptionParamCode(const ModelInfo &model_info) 
                                  model_info.container_exprs, var_names);
   GenContainerOrTensorOccupyCode(func_call_code, func_define_code,
                                  model_info.tensor_exprs, var_names);
+  const auto iter = model_info.hardware_cons.find(HardwareDef::GM);
+  if (iter != model_info.hardware_cons.end()) {
+    std::map<std::string, Expr> hardware_expr;
+    hardware_expr["gm_size"] = iter->second;
+    GenContainerOrTensorOccupyCode(func_call_code, func_define_code,
+                                   hardware_expr, var_names);
+  }
   tiling_func_.AddLine(" private:");
   tiling_func_.AddLine(func_define_code);
   tiling_func_.AddLine("  void ComputeOptionParam(TilingData &tiling_data) {");

@@ -79,16 +79,20 @@ Status TilingCodeGenImpl::GenTiling(const TilingModelInfo &tiling_model_info) {
   return SUCCESS;
 }
 
-inline void DefineSetValue(CodePrinter& printer, const std::string& var_name)
+inline void DefineSetValue(CodePrinter& printer, const std::string& var_name,
+                           const std::string& type_name = "")
 {
-  printer.DefineFuncBegin("void", "set_" + var_name, "const uint32_t value");
+  const std::string real_type_name = type_name.empty() ? "uint32_t" : type_name;
+  printer.DefineFuncBegin("void", "set_" + var_name, "const " + real_type_name + " value");
   printer.AddLine(var_name + " = value;");
   printer.DefineFuncEnd();
 }
 
-inline void DefineGetValue(CodePrinter& printer, const std::string& var_name)
+inline void DefineGetValue(CodePrinter& printer, const std::string& var_name,
+                           const std::string& type_name = "")
 {
-  printer.AddLine("uint32_t get_" + var_name + "() const");
+  const std::string real_type_name = type_name.empty() ? "uint32_t" : type_name;
+  printer.AddLine(real_type_name + " get_" + var_name + "() const");
   printer.AddLine("{");
   printer.AddLine("  return " + var_name + ";");
   printer.AddLine("}");
@@ -145,6 +149,22 @@ void WriteTilingDataELement(CodePrinter& printer, std::set<std::string>& tiling_
       printer.AddLine(std::string("  uint32_t ") + var_name + ";");
       DefineSetValue(printer, var_name);
       DefineGetValue(printer, var_name);
+      tiling_data_vars.insert(var_name);
+    }
+  }
+}
+
+void WriteOptionalAtt(CodePrinter& printer, std::set<std::string>& tiling_data_vars,
+                      const std::vector<Optional>& optionals)
+{
+  for (const auto& optional : optionals) {
+    const std::string var_name = optional.optional_name.empty() ? std::string("optional_att") +
+      std::to_string(optional.idx) : optional.optional_name;
+    const auto iter = tiling_data_vars.find(var_name);
+    if (iter == tiling_data_vars.end()) {
+      printer.AddLine(std::string("  " + optional.data_type + " ") + var_name + ";");
+      DefineSetValue(printer, var_name, optional.data_type);
+      DefineGetValue(printer, var_name, optional.data_type);
       tiling_data_vars.insert(var_name);
     }
   }
@@ -222,6 +242,34 @@ void WriteCheckFunc(CodePrinter &printer, ArgsManager &args_manager) {
   printer.AddLine("}");
 }
 
+void WriteAssignAttAndOutputSize(CodePrinter &printer, const ModelInfo &model_info) {
+  // 获取输入数据有效值
+  uint32_t tiling_id = model_info.tiling_case_id;
+  auto optional_atts = model_info.optional_atts;
+
+  printer.AddLine("#ifdef OPEN_TILING_CTX");
+  printer.AddLine("void AssignAttAndOutputSize" + std::to_string(tiling_id) + "(TilingData &tiling_data, gert::TilingContext *context)");
+  printer.AddLine("{");
+  printer.AddLine("  auto attrs = context->GetAttrs();");
+  for (const auto &optional_att : optional_atts) {
+    auto var_name = optional_att.optional_name + "_ptr";
+    printer.AddLine("  auto " + var_name + " = attrs->GetAttrPointer<" +
+                    optional_att.data_type + ">(" + std::to_string(optional_att.idx) + "U);");
+    printer.AddLine("  " + optional_att.data_type + " " + optional_att.optional_name + " = *" + var_name + ";");
+    printer.AddLine("  tiling_data." + optional_att.optional_name + " = " + optional_att.optional_name + ";");
+  }
+  for (uint32_t output_index = 0U; output_index < model_info.output_size; output_index++) {
+    printer.AddLine("  tiling_data." + std::string("output") + std::to_string(output_index)
+        + "_total_size = context->GetOutputShape(" + std::to_string(output_index)
+        + ")->GetStorageShape().GetShapeSize();");
+    printer.AddLine("  tiling_data." + std::string("output") + std::to_string(output_index)
+        + "_single_core_size = context->GetOutputShape(" + std::to_string(output_index)
+        + ")->GetStorageShape().GetShapeSize() / tiling_data.CORENUM;");
+  }
+  printer.AddLine("}");
+  printer.AddLine("#endif");
+}
+
 void TilingCodeGenImpl::GenContainerParam(const ModelInfo &model_info,
                                           std::set<std::string> &tiling_data_vars) {
   std::vector<std::string> containers_name;
@@ -269,6 +317,13 @@ void TilingCodeGenImpl::GenTilingDataHead() {
   tiling_data_.AddLine("struct TilingData {");
 }
 
+void TilingCodeGenImpl::GenTilingDataTail() {
+  tiling_data_.AddLine("};");
+  tiling_data_.AddLine("Status GetTiling(TilingData &tiling_data, uint32_t tilingCaseId);");
+  tiling_data_.AddLine("} // namespace att");
+  tiling_data_.AddLine("#endif");
+}
+
 Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info) {
   GenTilingDataHead();
   std::set<std::string> tiling_data_vars;
@@ -300,12 +355,22 @@ Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info
     WriteCoreParamData(model_info, tiling_data_, tiling_data_vars);
 #endif
     WriteCheckFunc(tiling_data_check_func_, args_manager);
+    WriteAssignAttAndOutputSize(tiling_data_check_func_, model_info);
     GenOptionParam(model_info, tiling_data_vars);
+    std::vector<std::string> gm_size_tiling_data;
+    gm_size_tiling_data.emplace_back("gm_size");
+    for (uint32_t output_index = 0; output_index < model_info.output_size; output_index++) {
+      std::string output_total_size_name = std::string("output") + std::to_string(output_index)
+        + "_total_size";
+      std::string output_single_core_size_name = std::string("output") + std::to_string(output_index)
+        + "_single_core_size";
+      gm_size_tiling_data.emplace_back(output_total_size_name);
+      gm_size_tiling_data.emplace_back(output_single_core_size_name);
+    }
+    WriteTilingDataELement(tiling_data_, tiling_data_vars, gm_size_tiling_data);
+    WriteOptionalAtt(tiling_data_, tiling_data_vars, model_info.optional_atts);
   }
-  tiling_data_.AddLine("};");
-  tiling_data_.AddLine("Status GetTiling(TilingData &tiling_data, uint32_t tilingCaseId);");
-  tiling_data_.AddLine("} // namespace att");
-  tiling_data_.AddLine("#endif");
+  GenTilingDataTail();
   tiling_data_.SaveToFile(output_path_ + kTilingDataFileName);
   return SUCCESS;
 }
@@ -322,7 +387,7 @@ void TilingCodeGenImpl::GenCommonCode() {
   tiling_func_.AddLine("using TilingCaseImplPtr = std::shared_ptr<TilingCaseImpl>;");
 }
 
-void TilingCodeGenImpl::GenEntrance(const TilingModelInfo &tiling_model_info) {
+void TilingCodeGenImpl::GenEntranceHead() {
   tiling_func_.AddLine("#ifdef OPEN_TILING_CTX");
   tiling_func_.AddLine("Status GetTiling(TilingData &tiling_data, gert::TilingContext *context, uint32_t tilingCaseId) {");
   tiling_func_.AddLine("#else");
@@ -330,6 +395,21 @@ void TilingCodeGenImpl::GenEntrance(const TilingModelInfo &tiling_model_info) {
   tiling_func_.AddLine("#endif");
   tiling_func_.AddLine("  TilingCaseImplPtr tilingCaseImplPtr;");
   tiling_func_.AddLine("  switch(tilingCaseId) {");
+}
+
+void TilingCodeGenImpl::GenEntranceTail() {
+  tiling_func_.AddLine("    default:");
+  tiling_func_.AddLine("      return FAILED;");
+
+  tiling_func_.AddLine("  }");
+  tiling_func_.AddLine("#endif");
+  tiling_func_.AddLine("  return SUCCESS;");
+
+  tiling_func_.AddLine("}");
+}
+
+void TilingCodeGenImpl::GenEntrance(const TilingModelInfo &tiling_model_info) {
+  GenEntranceHead();
   for (const auto &model_info : tiling_model_info) {
     ArgsManager args_manager(model_info);
     auto tiling_id_str = std::to_string(args_manager.GetTilingCaseId());
@@ -361,8 +441,14 @@ void TilingCodeGenImpl::GenEntrance(const TilingModelInfo &tiling_model_info) {
   tiling_func_.AddLine("  if (ret != SUCCESS) {");
   tiling_func_.AddLine("    return ret;");
   tiling_func_.AddLine("  }");
-  tiling_func_.AddLine("  return SUCCESS;");
-
-  tiling_func_.AddLine("}");
+  tiling_func_.AddLine("#ifdef OPEN_TILING_CTX");
+  tiling_func_.AddLine("  switch(tilingCaseId) {");
+  for (const auto &model_info : tiling_model_info) {
+    auto tiling_id_str = std::to_string(model_info.tiling_case_id);
+    tiling_func_.AddLine(std::string("    case ") + tiling_id_str + std::string("u:"));
+    tiling_func_.AddLine("      AssignAttAndOutputSize" + tiling_id_str + "(tiling_data, context);");
+    tiling_func_.AddLine("      break;");
+  }
+  GenEntranceTail();
 }
 } // namespace att

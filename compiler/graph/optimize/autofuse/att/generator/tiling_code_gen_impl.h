@@ -41,6 +41,7 @@ class TilingCodeGenImpl {
  private:
   Status GenTilingData(const TilingModelInfo &tiling_model_info);
   void GenTilingDataHead();
+  void GenTilingDataTail();
   void GenCommonCode();
   void GenEntrance(const TilingModelInfo &tiling_model_info);
   void GenOptionParam(const ModelInfo &model_info,
@@ -49,6 +50,8 @@ class TilingCodeGenImpl {
                       std::set<std::string> &tiling_data_vars);
   void GenContainerParam(const ModelInfo &model_info,
                          std::set<std::string> &tiling_data_vars);
+  void GenEntranceHead();
+  void GenEntranceTail();
 };
 
 using TilingCodeGenImplPtr = std::shared_ptr<TilingCodeGenImpl>;

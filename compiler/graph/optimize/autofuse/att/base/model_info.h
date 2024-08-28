@@ -90,6 +90,7 @@ struct ModelInfo {
   std::map<std::string, Expr> container_exprs;
   std::map<std::string, Expr> tensor_exprs;
   std::vector<Optional> optional_atts;
+  uint32_t output_size;
 };
 
 using TilingModelInfo = std::vector<ModelInfo>;
