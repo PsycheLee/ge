@@ -227,21 +227,15 @@ Status ModelHelper::SaveModelCustAICPU(std::shared_ptr<OmFileSaveHelper> &om_fil
 }
 
 Status ModelHelper::SaveModelIntroduction(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
-                                          const GeModelPtr &ge_model, const size_t model_index) const {
+                                          const GeModelPtr &ge_model, const bool is_dynamic) const {
   std::shared_ptr<ModelIntroduction> modelIntroduction = ge::MakeShared<ModelIntroduction>();
   GE_IF_BOOL_EXEC(modelIntroduction == nullptr,
                   REPORT_CALL_ERROR("E19999", "ModelIntroduction failed, it is nullptr, model %s",
                   ge_model->GetName().c_str());
                   GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "[Create][ModelIntroduction]Failed, it is nullptr, "
                   "model %s", ge_model->GetName().c_str()); return ACL_ERROR_GE_MEMORY_ALLOCATION);
-  const Status ret = modelIntroduction->Init(ge_model);
-  if (ret != SUCCESS) {
-    GELOGE(FAILED, "ModelIntroduction Init Failed, model %s, model index %zu",
-           ge_model->GetName().c_str(), model_index);
-    REPORT_CALL_ERROR("E19999", "ModelIntroduction Init Failed, model %s, model index %zu",
-                      ge_model->GetName().c_str(), model_index);
-    return FAILED;
-  }
+  GE_ASSERT_SUCCESS(modelIntroduction->Init(ge_model, is_dynamic),
+                    "ModelIntroduction Init Failed, model %s", ge_model->GetName().c_str());
   std::shared_ptr<uint8_t> buff = modelIntroduction->Data();
   ge_model->SetModelInOutInfo(buff);
   GELOGD("MODEL_INOUT_INFO size is %d", modelIntroduction->DataSize());
@@ -249,7 +243,7 @@ Status ModelHelper::SaveModelIntroduction(std::shared_ptr<OmFileSaveHelper> &om_
     GE_CHK_STATUS_RET(SaveModelPartition(om_file_save_helper,
                                          ModelPartitionType::MODEL_INOUT_INFO,
                                          buff.get(),
-                                         static_cast<size_t>(modelIntroduction->DataSize()), model_index),
+                                         static_cast<size_t>(modelIntroduction->DataSize()), 0U),
                       "Add model introduction partition failed");
   }
   return SUCCESS;
@@ -613,6 +607,18 @@ Status ModelHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::string 
   return SUCCESS;
 }
 
+void ModelHelper::SaveOutNodesFromRootGraph(const GeRootModelPtr &ge_root_model, GeModelPtr &first_ge_model) const {
+  for (const auto &ge_model : ge_root_model->GetSubgraphInstanceNameToModel()) {
+    std::vector<std::string> out_node_name;
+    (void)ge::AttrUtils::GetListStr(ge_model.second, ge::ATTR_MODEL_OUT_NODES_NAME, out_node_name);
+    if (!out_node_name.empty()) {
+      GELOGD("Get model out node names from %s success, size = %zu", ge_model.first.c_str(), out_node_name.size());
+      (void)ge::AttrUtils::SetListStr(first_ge_model, ge::ATTR_MODEL_OUT_NODES_NAME, out_node_name);
+      break;
+    }
+  }
+}
+
 Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const std::string &output_file,
                                       ModelBufferData &model, const bool is_unknown_shape) {
   GE_ASSERT_NOTNULL(ge_root_model, "[Check][GERootModel]Ge_root_model is nullptr");
@@ -670,6 +676,9 @@ Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const
   // shape partitioned scene no need to load root_graph ge_model.
   (void) AttrUtils::GetBool(root_graph,  ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, is_partitioned);
   if (is_partitioned) {
+    // out_nodes should find in all subgraphs in case of first_ge_model has no out_nodes info
+    SaveOutNodesFromRootGraph(ge_root_model, first_ge_model);
+    GE_ASSERT_SUCCESS(SaveModelIntroduction(om_file_save_helper, first_ge_model, is_unknown_shape));
     if (gert::GraphUnfolder::IsGraphNeedUnfold(root_graph)) {
       GELOGD("only save first model MODEL_DEF");
       GE_ASSERT_SUCCESS(SaveModelDef(om_file_save_helper, first_ge_model, model_buffers[cur_index], cur_index),
@@ -679,8 +688,6 @@ Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const
                                              task_buffers[cur_index], cur_index));
     }
     is_need_compress_ = false;
-    GE_ASSERT_SUCCESS(SaveModelIntroduction(om_file_save_helper, first_ge_model, cur_index),
-                      "[Save][ModelIntroduction]Failed, cur_index %zu", cur_index);
     ++cur_index;
   }
 

@@ -111,7 +111,7 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
   Status SaveModelWeights(shared_ptr<OmFileSaveHelper> &om_file_save_helper, const GeModelPtr &ge_model,
                           const size_t model_index = 0U) const;
   Status SaveModelIntroduction(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper, const GeModelPtr &ge_model,
-                               const size_t model_index = 0U) const;
+                               const bool is_dynamic = false) const;
   Status SaveModelTbeKernel(shared_ptr<OmFileSaveHelper> &om_file_save_helper, const GeModelPtr &ge_model,
                             const size_t model_index = 0U) const;
   GeModelPtr model_;
@@ -162,6 +162,7 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
   void SaveOpSoInfo(const GeRootModelPtr &ge_root_model) const;
   Status SetModelCompilerVersion(const GeModelPtr &first_ge_model);
   Status LoadAndStoreOppSo(const string &path, bool is_split);
+  void SaveOutNodesFromRootGraph(const GeRootModelPtr &ge_root_model, GeModelPtr &first_ge_model) const;
 };
 }  // namespace ge
 #endif  // INC_FRAMEWORK_COMMON_HELPER_MODEL_HELPER_H_

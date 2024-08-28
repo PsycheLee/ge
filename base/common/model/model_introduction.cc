@@ -18,12 +18,14 @@ namespace ge {
 static constexpr uint32_t UINT32_SIZE = static_cast<uint32_t>(sizeof(uint32_t));
 static constexpr uint32_t TYPE_SIZE = static_cast<uint32_t>(sizeof(ModelDescType));
 static constexpr int32_t NOT_DYNAMIC_MODE = -1;
-// Unkown shape mem size
-static constexpr int64_t kMemSizeUnkownShape = -1;
+// Unknown shape mem size
+static constexpr int64_t kMemSizeUnknownShape = -1;
 
-Status ModelIntroduction::Init(const GeModelPtr &ge_model) {
+Status ModelIntroduction::Init(const GeModelPtr &ge_model, const bool is_dynamic) {
+  GELOGD("start to init model introduction, is_dynamic is %d", static_cast<int32_t>(is_dynamic));
   GE_CHECK_NOTNULL(ge_model->GetGraph());
   uint32_t data_index = 0U;
+  is_dynamic_ = is_dynamic;
   for (const auto &node : ge_model->GetGraph()->GetDirectNode()) {
     static const std::set<std::string> kDataOpTypes{DATA, AIPPDATA, ANN_DATA};
     const auto &op_desc = node->GetOpDesc();
@@ -106,8 +108,16 @@ Status ModelIntroduction::ConstructInputInfo() {
     GE_CHK_STATUS_RET(CreateInputDimsInfo(op_desc, model_tensor_desc), "[Get][createInputDimsInfo] failed in op:%s",
                       op_desc->GetName().c_str());
     int64_t input_size = 0;
-    GE_CHK_STATUS_RET(TensorUtils::GetSize(*op_desc->GetInputDescPtr(0U), input_size),
-                      "[Get][InputSize] failed in op:%s.", op_desc->GetName().c_str());
+    if (!is_dynamic_) {
+      GE_CHK_STATUS_RET(TensorUtils::GetSize(*op_desc->GetInputDescPtr(0U), input_size),
+                        "[Get][InputSize] failed in op:%s.", op_desc->GetName().c_str());
+    } else {
+      int64_t shape_size = op_desc->GetInputDescPtr(0U)->GetShape().GetShapeSize();
+      shape_size = (shape_size < 0) ? 0 : shape_size;
+      input_size = GetSizeInBytes(shape_size, op_desc->GetInputDescPtr(0U)->GetDataType());
+      input_size = (input_size < 0) ? 0 : input_size;
+    }
+
     model_tensor_desc.base_info.size = static_cast<size_t>(input_size);
     model_tensor_desc.base_info.dt = op_desc->GetInputDescPtr(0U)->GetDataType();
     model_tensor_desc.base_info.format = op_desc->GetInputDescPtr(0U)->GetFormat();
@@ -163,7 +173,7 @@ Status ModelIntroduction::CreateOutput(const uint32_t index, const OpDescPtr &op
     GELOGD("netoutput[%s] [%d]th input special size [%" PRId64 "]", op_desc->GetName().c_str(), index, tensor_size);
   } else {
     (void)TensorUtils::CalcTensorMemSize(shape, format, data_type, tensor_size);
-    tensor_size = (tensor_size == kMemSizeUnkownShape) ? 0 : tensor_size;
+    tensor_size = (tensor_size == kMemSizeUnknownShape) ? 0 : tensor_size;
   }
   output.base_info.size = static_cast<uint64_t>(tensor_size);
   output.base_info.dt = data_type;
