@@ -18,7 +18,7 @@ from llm_datadist import *
 from llm_datadist.v2.llm_datadist import _shutdown_handler
 import json
 
-from llm_datadist.v2.llm_types import KvCache, BlocksCacheKey
+from llm_datadist.v2.llm_types import KvCache, BlocksCacheKey, Placement
 from llm_datadist.v2.config import EngineConfig
 
 _INVALID_ID = 2 ** 64 - 1
@@ -604,3 +604,40 @@ class LlmEngineV2St(unittest.TestCase):
         self.assertEqual(res.free_tokens_num, 608)
         print(res)
         llm_engine.finalize()
+
+    @staticmethod
+    def _allocate_npu_cache(kv_cache_manager, block_size, num_block, num_tensors):
+        npu_cache_desc = CacheDesc(num_tensors=num_tensors, shape=[num_block, block_size],
+                                   data_type=DataType.DT_FLOAT16)
+        npu_cache_key = BlocksCacheKey(0, 0)
+        cache = kv_cache_manager.allocate_blocks_cache(npu_cache_desc, npu_cache_key)
+        return cache, npu_cache_key
+
+    @staticmethod
+    def _allocate_cpu_cache(kv_cache_manager, block_size, num_block, num_tensors):
+        # DT没有友好的方式创建cpu tensor，用npu接口模拟
+        cpu_cache_desc = CacheDesc(num_tensors=num_tensors, shape=[num_block, block_size],
+                                   data_type=DataType.DT_FLOAT16)
+        cpu_cache_key = BlocksCacheKey(1, 1)
+        cache = kv_cache_manager.allocate_blocks_cache(cpu_cache_desc, cpu_cache_key)
+        cpu_cache_desc = CacheDesc(num_tensors=num_tensors, shape=[num_block, block_size],
+                                   data_type=DataType.DT_FLOAT16, placement=Placement.HOST)
+        return KvCache.create_cpu_cache(cpu_cache_desc, cache.per_device_tensor_addrs[0]), cache
+
+    def test_swap_blocks(self):
+        cluster_id = 0
+        llm_engine = LLMDataDist(LLMRole.PROMPT, cluster_id)
+        llm_config = LLMConfig()
+        llm_config.device_id = 0
+        llm_config.listen_ip_info = "0.0.0.0:26000"
+        llm_config.ge_options = {"ge.flowGraphMemMaxSize": "10240"}
+        init_options = llm_config.generate_options()
+        llm_engine.init(init_options)
+
+        kv_cache_manager = llm_engine.kv_cache_manager
+        # allocate npu cache
+        npu_cache, npu_cache_key = self._allocate_npu_cache(kv_cache_manager, 64*1024, 10, 10)
+        cpu_cache, tmp_cache = self._allocate_cpu_cache(kv_cache_manager, 64*1024, 20, 10)
+        src_to_dst = {3:4, 0:0, 1:1, 2:2, 5:6, 6:7, 7:8, 9:9}
+        kv_cache_manager.swap_blocks(npu_cache, cpu_cache, src_to_dst)
+        kv_cache_manager.swap_blocks(cpu_cache, npu_cache, src_to_dst)

@@ -13,7 +13,9 @@
 namespace llm {
 namespace {
 struct FlowMsg {
-  int32_t data[256];
+  int32_t* data;
+  FlowMsg(int64_t size) : data(new int32_t[size]) {}
+  ~FlowMsg() { delete[] data; }
 };
 
 using CacheIndex = std::pair<int64_t, uint32_t>;
@@ -128,7 +130,9 @@ const CacheEntry *CacheManager::GetCacheEntry(CacheIndex cache_index, bool is_pr
 }
 
 std::shared_ptr<FlowMsg> CacheManager::DoAllocate(const vector<int64_t> &shape, ge::DataType data_type) {
-  auto flow_msg = std::make_shared<FlowMsg>();
+  int64_t tensor_size_per_batch = -1;
+  ge::TensorUtils::CalcTensorMemSize(ge::GeShape(shape), ge::FORMAT_ND, data_type, tensor_size_per_batch);
+  auto flow_msg = std::make_shared<FlowMsg>(tensor_size_per_batch / sizeof(int32_t));
   return flow_msg;
 }
 

@@ -594,6 +594,16 @@ bool LLMUtils::ParseEnableSwitchRole(const std::map<ge::AscendString, ge::Ascend
   return false;
 }
 
+ge::Status LLMUtils::ParserDeviceId(const std::map<ge::AscendString, ge::AscendString> &options, int32_t &device_id) {
+  const auto it = options.find(ge::OPTION_EXEC_DEVICE_ID);
+  if (it != options.cend()) {
+    GE_CHK_STATUS_RET(LLMUtils::ToNumber(it->second.GetString(), device_id), "%s is invalid, value = %s",
+                      ge::OPTION_EXEC_DEVICE_ID, it->second.GetString());
+  }
+  GELOGI("Option %s is:%d", ge::OPTION_EXEC_DEVICE_ID, device_id);
+  return ge::SUCCESS;
+}
+
 std::string LLMUtils::DebugString(const CacheKey &cache_key) {
   std::stringstream ss;
   ss << "prompt_cluster_id=" << cache_key.prompt_cluster_id;

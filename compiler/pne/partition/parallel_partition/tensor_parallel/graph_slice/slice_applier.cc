@@ -208,7 +208,7 @@ Status SliceApplier::CheckParams(const OutputSlicedRes &sliced_info, bool &need_
   std::set<int32_t> valid_step_ids{-1};
   for (const auto &inserted_node_info : sliced_info.inserted_nodes_info) {
     const auto step_id = inserted_node_info.id;
-    GE_CHK_BOOL_RET_STATUS(valid_step_ids.count(step_id) == 0, PARAM_INVALID, "duplicated step id: %d", step_id);
+    GE_CHK_BOOL_RET_STATUS(valid_step_ids.count(step_id) == 0, PARAM_INVALID, "duplicated step id: %u", step_id);
     valid_step_ids.emplace(inserted_node_info.id);
   }
 

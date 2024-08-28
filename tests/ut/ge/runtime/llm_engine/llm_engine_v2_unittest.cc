@@ -434,4 +434,102 @@ TEST_F(LLMDataDistV2Test, Init_WithDeviceId) {
   };
   EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::SUCCESS);
 }
+
+TEST_F(LLMDataDistV2Test, SwapBlocks) {
+  ge::LlmEngineOptionBuilder builder;
+  auto options = builder.Role(llm::RoleType::kPrompt).NumStages(1).Build();
+
+  options.emplace(ge::OPTION_EXEC_RANK_ID, "1");
+  LLMDataDist llm_engine(0);
+  EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::SUCCESS);
+
+  CacheDesc kv_desc{};
+  kv_desc.num_tensors = 10;
+  kv_desc.data_type = ge::DT_FLOAT16;
+  kv_desc.shape = {10, 128};
+
+  CacheKey cache_key{};
+  cache_key.prompt_cluster_id = 0;
+  cache_key.req_id = 1;
+  cache_key.model_id = 0;
+
+  Cache cached_tensors;
+  EXPECT_EQ(llm_engine.AllocateCache(kv_desc, cached_tensors, {cache_key}), ge::SUCCESS);
+  EXPECT_EQ(cached_tensors.cache_id, 1);
+  EXPECT_EQ(cached_tensors.per_device_tensor_addrs.size(), 1U);
+
+  Cache cached_tensors_2;
+  EXPECT_EQ(llm_engine.AllocateCache(kv_desc, cached_tensors_2), ge::SUCCESS);
+  EXPECT_EQ(cached_tensors_2.cache_id, 2);
+
+  std::vector<std::pair<int64_t, int64_t>> block_mapping{{3,4}, {0,0}, {1,1}, {2,2}, {5,6}, {6,7}, {9,9}};
+  // swap in
+  EXPECT_EQ(llm_engine.SwapBlocks(cached_tensors, cached_tensors_2, 128, 0, block_mapping), ge::SUCCESS);
+  // swap out
+  EXPECT_EQ(llm_engine.SwapBlocks(cached_tensors_2, cached_tensors, 128, 1, block_mapping), ge::SUCCESS);
+
+  // test deallocate success
+  EXPECT_EQ(llm_engine.DeallocateCache(cached_tensors.cache_id), ge::SUCCESS);
+  EXPECT_EQ(llm_engine.DeallocateCache(cached_tensors_2.cache_id), ge::SUCCESS);
+}
+
+TEST_F(LLMDataDistV2Test, SwapBlocksFailed) {
+  ge::LlmEngineOptionBuilder builder;
+  auto options = builder.Role(llm::RoleType::kPrompt).NumStages(1).Build();
+
+  options.emplace(ge::OPTION_EXEC_RANK_ID, "1");
+  LLMDataDist llm_engine(0);
+  EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::SUCCESS);
+
+  Cache cached_tensors;
+  cached_tensors.cache_id = -1;
+  cached_tensors.per_device_tensor_addrs = {{123}};
+
+  std::vector<std::pair<int64_t, int64_t>> block_mapping{{0, 0}};
+
+  // rtMalloc failed
+  EXPECT_EQ(llm_engine.SwapBlocks(cached_tensors, cached_tensors, 123, 0, block_mapping), ge::LLM_DEVICE_OUT_OF_MEMORY);
+}
+
+TEST_F(LLMDataDistV2Test, SwapBlocksFailed1) {
+  ge::LlmEngineOptionBuilder builder;
+  auto options = builder.Role(llm::RoleType::kPrompt).NumStages(1).Build();
+
+  options.emplace(ge::OPTION_EXEC_RANK_ID, "1");
+  LLMDataDist llm_engine(0);
+  EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::SUCCESS);
+
+  CacheDesc kv_desc{};
+  kv_desc.num_tensors = 2;
+  kv_desc.data_type = ge::DT_FLOAT16;
+  kv_desc.shape = {10, 128};
+
+  CacheKey cache_key{};
+  cache_key.prompt_cluster_id = 0;
+  cache_key.req_id = 1;
+  cache_key.model_id = 0;
+
+  Cache cached_tensors;
+  EXPECT_EQ(llm_engine.AllocateCache(kv_desc, cached_tensors, {cache_key}), ge::SUCCESS);
+  EXPECT_EQ(cached_tensors.cache_id, 1);
+  EXPECT_EQ(cached_tensors.per_device_tensor_addrs.size(), 1U);
+
+//  Cache cached_tensors_2;
+//  EXPECT_EQ(llm_engine.AllocateCache(kv_desc, cached_tensors_2), ge::SUCCESS);
+//  EXPECT_EQ(cached_tensors_2.cache_id, 2);
+
+  std::vector<std::pair<int64_t, int64_t>> block_mapping{{3, 4}, {0, 0}, {1, 1}, {2, 2}, {5, 6}, {6, 7}, {9, 9}};
+  const char_t * const kEnvValue = "SET_TRANS_VAR_DATA";
+  // 设置环境变量，rtCtxSetCurrent返回失败
+  char_t npu_collect_path[MMPA_MAX_PATH] = {};
+  mmRealPath(".", &npu_collect_path[0U], MMPA_MAX_PATH);
+  const std::string fail_collect_path = (std::string(&npu_collect_path[0U]) + "/mock_fail");
+  mmSetEnv(kEnvValue, fail_collect_path.c_str(), 1);
+
+  // swap in
+  EXPECT_EQ(llm_engine.SwapBlocks(cached_tensors, cached_tensors, 128, 0, block_mapping), ge::FAILED);
+
+  // 清理环境变量
+  mmSetEnv(kEnvValue, "", 1);
+}
 }  // namespace llm

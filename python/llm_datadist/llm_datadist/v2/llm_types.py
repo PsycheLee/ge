@@ -12,6 +12,7 @@
 
 from abc import abstractmethod, ABC
 from typing import Any, List, Tuple, Union
+from enum import Enum
 
 from llm_datadist import llm_wrapper, LLMException
 from llm_datadist.data_type import DataType
@@ -24,6 +25,11 @@ __all__ = ['CacheDesc', 'CacheKey', 'CacheKeyByIdAndIndex', 'KvCache', 'BlocksCa
 _INVALID_ID = 2 ** 64 - 1
 
 
+class Placement(Enum):
+    HOST = 0
+    DEVICE = 1
+
+
 class CacheDesc(object):
     """
     Cache描述
@@ -32,8 +38,10 @@ class CacheDesc(object):
         num_tensors: Cache中tensor的个数, 操作Cache时, 所有tensor会做同样的操作
         shape: tensor shape
         data_type: data type
+        plecement: 标识kv cache所在的设备
         batch_dim_index (Optional): batch dim的index, 默认为0
         seq_len_dim_index (Optional): seq_len dim的index, 高阶API pull_kv时需要该字段判断是否能够按实际大小拉取
+        kv_tensor_format (Optional): kv tensor的data format
 
     Examples:
         >>> from llm_datadist import CacheDesc
@@ -42,13 +50,14 @@ class CacheDesc(object):
         >>> tensor_data_type = DataType.DT_FLOAT16
         >>> cache_desc_1 = CacheDesc(tensor_num, tensor_shape, tensor_data_type)
         >>> # 指定 batch_dim_index = 0, seq_len_dim_index = 1
-        >>> cache_desc_2 = CacheDesc(tensor_num, tensor_shape, tensor_data_type, 0, 1)
+        >>> cache_desc_2 = CacheDesc(tensor_num, tensor_shape, tensor_data_type, Placement.DEVICE, 0, 1)
     """
 
     def __init__(self,
                  num_tensors: int,
                  shape: Union[Tuple[int], List[int]],
                  data_type: DataType,
+                 placement: Placement = Placement.DEVICE,
                  batch_dim_index: int = 0,
                  seq_len_dim_index: int = -1,
                  kv_tensor_format: str = None):
@@ -68,11 +77,13 @@ class CacheDesc(object):
         self._seq_len_dim_index = seq_len_dim_index
         self._size = -1
         self._kv_tensor_format = kv_tensor_format
+        self._placement = placement
 
     def __repr__(self):
         return (f'CacheDesc(num_tensors={self.num_tensors}, '
                 f'shape={self.shape}, '
                 f'data_type={self.data_type}, '
+                f'placement={self.placement}, '
                 f'batch_dim_index={self.batch_dim}, '
                 f'seq_len_dim_index={self._seq_len_dim_index},'
                 f'kv_tensor_format={self.kv_tensor_format})')
@@ -116,6 +127,10 @@ class CacheDesc(object):
     @property
     def kv_tensor_format(self) -> str:
         return self._kv_tensor_format
+
+    @property
+    def placement(self) -> Placement:
+        return self._placement
 
 
 class BlocksCacheKey(object):
@@ -268,7 +283,7 @@ class KvCache(object):
 
     def __del__(self):
         # 保底释放kv cache, 但更推荐主动通过调用kv_cache_manager.deallocate_cache来释放kv cache，而不应该遗留到此处自动释放
-        if self._valid and self._kv_cache_manager.is_initialized():
+        if self._valid and self._kv_cache_manager is not None and self._kv_cache_manager.is_initialized():
             log.info('auto deallocate kv cache: %s', self.cache_id)
             self._kv_cache_manager.deallocate_cache(self)
 
@@ -286,6 +301,13 @@ class KvCache(object):
 
     def __str__(self):
         return f'KvCache(cache_id = {self._cache_id}, num_devices = {len(self._per_device_tensor_addrs)})'
+
+    @classmethod
+    def create_cpu_cache(cls, cache_desc: CacheDesc, addrs: List[int]):
+        raise_if_false(cache_desc.placement == Placement.HOST, "cache_desc placement must be HOST")
+        raise_if_false(cache_desc.num_tensors == len(addrs),
+                       f"cache_desc num_tensors:{cache_desc.num_tensors} not equal addrs num:{len(addrs)}")
+        return cls(-1, cache_desc, [addrs], None)
 
 
 class ModelRunner(ABC):

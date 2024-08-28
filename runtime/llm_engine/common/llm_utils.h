@@ -115,6 +115,8 @@ class LLMUtils {
 
   static std::string AddModelPpClosure(const FlowGraphManager &flow_graph_manager, const size_t model_id,
                                        const int32_t device_id, const int64_t cluster_id, ge::dflow::FunctionPp &pp);
+
+  static ge::Status ParserDeviceId(const std::map<ge::AscendString, ge::AscendString> &options, int32_t &device_id);
 };
 template <typename T>
 std::string ToString(const std::vector<std::vector<T>> &v) {

@@ -15,6 +15,7 @@
 
 #include "llm_datadist.h"
 #include "common/llm_ge_api.h"
+#include "cache_engine_stubs.h"
 #include "graph/ge_local_context.h"
 #include "compiler/inc/kernel_factory.h"
 #include "graph/debug/ge_attr_define.h"
@@ -94,6 +95,12 @@ class GeApiStub : public ge::DefaultGeApiStub {
 
   std::map<uint32_t, std::vector<ge::Tensor>> index_to_output_tensors_;
   std::vector<ge::Tensor> cache_get_tensors_;
+};
+class GeApiStub1 : public ge::DefaultGeApiStub {
+ public:
+  std::unique_ptr<GeApi> NewSession(const map<ge::AscendString, ge::AscendString> &options) override {
+    return MakeUnique<llm::CacheEngineGeApi>();
+  }
 };
 }  // namespace
 class LLMDataDistV2STest : public ::testing::Test {
@@ -380,5 +387,45 @@ TEST_F(LLMDataDistV2STest, Init_WithDeviceId) {
       {llm::LLM_OPTION_CLUSTER_INFO, R"({"cluster_id": 0, "logic_device_id": ["0:0:0:0"]})"},
   };
   EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::SUCCESS);
+}
+
+TEST_F(LLMDataDistV2STest, SwapBlocks) {
+  llm::GeApi::instance_.reset(new GeApiStub1());
+  ge::LlmEngineOptionBuilder builder;
+  auto options = builder.Role(llm::RoleType::kPrompt).NumStages(1).Build();
+
+  options.emplace(ge::OPTION_EXEC_RANK_ID, "1");
+  llm::LLMDataDist llm_engine(0);
+  EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::SUCCESS);
+
+  llm::CacheDesc kv_desc{};
+  kv_desc.num_tensors = 80;
+  kv_desc.data_type = ge::DT_FLOAT16;
+  kv_desc.shape = {10, 128};
+
+  llm::CacheKey cache_key{};
+  cache_key.prompt_cluster_id = 0;
+  cache_key.req_id = 1;
+  cache_key.model_id = 0;
+
+  llm::Cache cached_tensors;
+  EXPECT_EQ(llm_engine.AllocateCache(kv_desc, cached_tensors, {cache_key}), ge::SUCCESS);
+  EXPECT_EQ(cached_tensors.cache_id, 1);
+  EXPECT_EQ(cached_tensors.per_device_tensor_addrs.size(), 1U);
+
+  llm::Cache cached_tensors_2;
+  EXPECT_EQ(llm_engine.AllocateCache(kv_desc, cached_tensors_2), ge::SUCCESS);
+  EXPECT_EQ(cached_tensors_2.cache_id, 2);
+
+  std::vector<std::pair<int64_t, int64_t>> block_mapping{{3, 4}, {0, 0}, {1, 1}, {2, 2}, {5, 6}, {6, 7}, {9, 9}};
+  // swap in
+  EXPECT_EQ(llm_engine.SwapBlocks(cached_tensors, cached_tensors_2, 128, 0, block_mapping), ge::SUCCESS);
+  // swap out
+  EXPECT_EQ(llm_engine.SwapBlocks(cached_tensors_2, cached_tensors, 128, 1, block_mapping), ge::SUCCESS);
+
+  // test deallocate success
+  EXPECT_EQ(llm_engine.DeallocateCache(cached_tensors.cache_id), ge::SUCCESS);
+  EXPECT_EQ(llm_engine.DeallocateCache(cached_tensors_2.cache_id), ge::SUCCESS);
+  llm::GeApi::instance_.reset(new GeApiStub());
 }
 }  // namespace ge
