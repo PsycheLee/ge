@@ -18,6 +18,7 @@ namespace {
 constexpr const char_t *kHeterogeneousRuntimeLibName = "libmodel_deployer.so";
 constexpr const char_t *kResourceConfigPath = "RESOURCE_CONFIG_PATH";
 constexpr const char_t *kEsClusterConfigPath = "ESCLUSTER_CONFIG_PATH";
+constexpr const char_t *kHelperResFilePath = "HELPER_RES_FILE_PATH";
 const std::string kHelperSocVersion = "Ascend310P3";
 }
 std::mutex ExecutionRuntime::mu_;
@@ -177,5 +178,9 @@ const std::string &ExecutionRuntime::GetCompileHostResourceType() const {
 const std::map<std::string, std::string> &ExecutionRuntime::GetCompileDeviceInfo() const {
   static std::map<std::string, std::string> empty_map;
   return empty_map;
+}
+
+bool ExecutionRuntime::IsSoc() {
+  return std::getenv(kHelperResFilePath) != nullptr;
 }
 }  // namespace ge

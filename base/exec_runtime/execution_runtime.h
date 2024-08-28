@@ -45,6 +45,8 @@ class ExecutionRuntime {
 
   static bool IsInHeterogeneousExecutor();
 
+  static bool IsSoc();
+
   /// Initialize ExecutionRuntime
   /// @param execution_runtime    instance of execution runtime
   /// @param options              options for initialization
