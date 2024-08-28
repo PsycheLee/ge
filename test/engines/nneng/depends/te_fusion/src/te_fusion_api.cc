@@ -91,7 +91,7 @@ class TeFusionStub {
     new_task.taskId = taskId;
     new_task.status = 0;
     opinfo.SetPattern(op_pattern);
-    string core_type = "AiCore";
+    string core_type = opinfo.GetOpType() == "Relu" ? "Default" : "AiCore";
     opinfo.SetOpCoreType(core_type);
     auto iter = tasks_.find(graphId);
     if (iter == tasks_.end()) {
