@@ -357,12 +357,14 @@ if (PACKAGE STREQUAL "opensdk")
 endif()
 
 if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
+    set(ARCH_LINX_PATH "${CMAKE_SYSTEM_PROCESSOR}-linux")
+
     if (ENABLE_ENGINES_COMPILE)
         install(TARGETS aicore_utils
                         aicpu_engine_common
                         opskernel
-            LIBRARY DESTINATION compiler/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
-            ARCHIVE DESTINATION compiler/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            LIBRARY DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            ARCHIVE DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
         )
 
         install(TARGETS aicpu_ascend_engine
@@ -372,30 +374,30 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
                         ffts
                         host_cpu_engine
                         host_cpu_opskernel_builder
-            LIBRARY DESTINATION compiler/lib64/plugin/opskernel OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
-            ARCHIVE DESTINATION compiler/lib64/plugin/opskernel OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            LIBRARY DESTINATION ${ARCH_LINX_PATH}/lib64/plugin/opskernel OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            ARCHIVE DESTINATION ${ARCH_LINX_PATH}/lib64/plugin/opskernel OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
         )
 
         install(FILES ${CMAKE_INSTALL_PREFIX}/${INSTALL_LIBRARY_DIR}/aicpu_ops_parallel_rule.json
                       ${CMAKE_INSTALL_PREFIX}/${INSTALL_LIBRARY_DIR}/init.conf
                       ${CMAKE_INSTALL_PREFIX}/${INSTALL_LIBRARY_DIR}/ir2tf_op_mapping_lib.json
-            DESTINATION compiler/lib64/plugin/opskernel/config OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            DESTINATION ${ARCH_LINX_PATH}/lib64/plugin/opskernel/config OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
         )
 
         install(FILES ${CMAKE_INSTALL_PREFIX}/${INSTALL_LIBRARY_DIR}/fe.ini
-            DESTINATION compiler/lib64/plugin/opskernel/fe_config OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            DESTINATION ${ARCH_LINX_PATH}/lib64/plugin/opskernel/fe_config OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
         )
 
         install(FILES ${CMAKE_INSTALL_PREFIX}/${INSTALL_LIBRARY_DIR}/ffts.ini
-            DESTINATION compiler/lib64/plugin/opskernel/ffts_config OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            DESTINATION ${ARCH_LINX_PATH}/lib64/plugin/opskernel/ffts_config OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
         )
     endif ()
 
     if (ENABLE_EXECUTOR_C_COMPILE)
         install(TARGETS ge_dbg_c
                         ge_executor_c_static
-            LIBRARY DESTINATION runtime/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
-            ARCHIVE DESTINATION runtime/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            LIBRARY DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            ARCHIVE DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
         )
     endif ()
 
@@ -406,53 +408,42 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
                         ge_executor_shared
                         gert
                         hybrid_executor
-            LIBRARY DESTINATION runtime/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
-            ARCHIVE DESTINATION runtime/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
-            RUNTIME DESTINATION runtime/bin OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
-        )
-
-        install(TARGETS davinci_executor
-                        ge_common
-                        ge_common_base
-                        ge_executor_shared
-                        gert
-                        hybrid_executor
                         atc_atc.bin
                         ge_compiler
                         ge_runner
                         slice
-            LIBRARY DESTINATION compiler/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
-            ARCHIVE DESTINATION compiler/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
-            RUNTIME DESTINATION compiler/bin OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            LIBRARY DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            ARCHIVE DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            RUNTIME DESTINATION ${ARCH_LINX_PATH}/bin OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
         )
 
         install(TARGETS _caffe_parser fmk_onnx_parser fmk_parser parser_common
-                LIBRARY DESTINATION compiler/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
-                ARCHIVE DESTINATION compiler/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
-                RUNTIME DESTINATION compiler/bin OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            LIBRARY DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            ARCHIVE DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            RUNTIME DESTINATION ${ARCH_LINX_PATH}/bin OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
         )
 
         install(TARGETS engine
-            LIBRARY DESTINATION compiler/lib64/plugin/nnengine OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            LIBRARY DESTINATION ${ARCH_LINX_PATH}/lib64/plugin/nnengine OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
         )
 
         install(TARGETS ge_local_engine
                         ge_local_opskernel_builder
-            LIBRARY DESTINATION compiler/lib64/plugin/opskernel OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            LIBRARY DESTINATION ${ARCH_LINX_PATH}/lib64/plugin/opskernel OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
         )
 
         install(FILES ${CMAKE_INSTALL_PREFIX}/${INSTALL_LIBRARY_DIR}/engine_conf.json
-            DESTINATION compiler/lib64/plugin/nnengine/ge_config OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            DESTINATION ${ARCH_LINX_PATH}/lib64/plugin/nnengine/ge_config OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
         )
 
         install(FILES ${CMAKE_INSTALL_PREFIX}/${INSTALL_LIBRARY_DIR}/optimizer_priority.pbtxt
-            DESTINATION compiler/lib64/plugin/opskernel OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+            DESTINATION ${ARCH_LINX_PATH}/lib64/plugin/opskernel OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
         )
 
         install(DIRECTORY ${AIR_CODE_DIR}/base/metadef/inc/external/
                           ${AIR_CODE_DIR}/inc/parser/external/
                           ${AIR_CODE_DIR}/inc/external/
-            DESTINATION compiler/include
+            DESTINATION ${ARCH_LINX_PATH}/include
             FILE_PERMISSIONS OWNER_EXECUTE OWNER_READ GROUP_READ
             COMPONENT packages EXCLUDE_FROM_ALL
             PATTERN "inc/external/OWNERS" EXCLUDE

@@ -1145,7 +1145,7 @@ Status GraphManager::StartForRunGraph(const GraphNodePtr &graph_node, const std:
       GELOGD("graph_stage:%d.", static_cast<int32_t>(graph_stage));
       return SUCCESS;
     }
-    ret = LoadGraph(ge_root_model, graph_node, stream);
+    ret = InnerLoadGraph(ge_root_model, graph_node, stream);
     if (ret != SUCCESS) {
       GELOGE(ret, "[Load][Graph] Failed, graph_id:%u.", graph_node->GetGraphId());
       return ret;
@@ -1155,7 +1155,7 @@ Status GraphManager::StartForRunGraph(const GraphNodePtr &graph_node, const std:
   ge_root_model = graph_node->GetFlowModel();
   GE_CHECK_NOTNULL(ge_root_model);
   if (!graph_node->GetLoadFlag()) {
-    ret = LoadGraph(ge_root_model, graph_node, stream);
+    ret = InnerLoadGraph(ge_root_model, graph_node, stream);
     if (ret != SUCCESS) {
       GELOGE(ret, "[Load][Graph] Failed, graph_id:%u.", graph_node->GetGraphId());
       return ret;
@@ -1165,6 +1165,13 @@ Status GraphManager::StartForRunGraph(const GraphNodePtr &graph_node, const std:
 }
 
 Status GraphManager::LoadGraph(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node,
+                               const rtStream_t stream) {
+  GE_CHECK_NOTNULL(graph_node);
+  GE_ASSERT_SUCCESS(graph_node->ParseFrozenInputIndex(), "Parse frozen input index failed");
+  return InnerLoadGraph(flow_root_model, graph_node, stream);
+}
+
+Status GraphManager::InnerLoadGraph(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node,
                                const rtStream_t stream) {
   GE_CHECK_NOTNULL(graph_node);
   GELOGI("[LoadGraph] run_graph_flag[%d], graph_id[%u]", options_.run_graph_flag, graph_node->GetGraphId());
@@ -1269,13 +1276,6 @@ Status GraphManager::CheckGraphVaildBeforeExecute(const GraphId &graph_id, Graph
     return PARAM_INVALID;
   }
 
-  if (!graph_node->GetLoadFlag()) {
-    ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
-    REPORT_INNER_ERROR("E19999", "Graph:%u has not load before, can't execute directly, check invalid",
-      graph_node->GetGraphId());
-    GELOGE(PARAM_INVALID, "The graph %u need to load before execute.",graph_node->GetGraphId());
-    return PARAM_INVALID;
-  }
   return SUCCESS;
 }
 
@@ -1381,6 +1381,18 @@ Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const 
   GE_CHECK_NOTNULL(graph_node->GetGraph());
   ComputeGraphPtr compute_graph_tmp = GraphUtilsEx::GetComputeGraph(*(graph_node->GetGraph()));
   GE_CHECK_NOTNULL(compute_graph_tmp);
+
+  if (!graph_node->GetLoadFlag()) {
+    FlowModelPtr ge_root_model = nullptr;
+    ge_root_model = graph_node->GetFlowModel();
+    GE_CHECK_NOTNULL(ge_root_model);
+    auto ret = InnerLoadGraph(ge_root_model, graph_node, stream);
+    if (ret != SUCCESS) {
+      GELOGE(ret, "[Load][Graph] Failed, graph_id:%u.", graph_node->GetGraphId());
+      return ret;
+    }
+  }
+
   return InnerExecuteGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
 }
 

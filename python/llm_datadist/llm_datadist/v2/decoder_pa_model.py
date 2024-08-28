@@ -54,10 +54,7 @@ class DecoderPAModel(object):
         return output_tensors
 
     def pull_blocks(self, llm_req: LLMReq, prompt_blocks: List[int] = [], decoder_blocks: List[int] = []) -> None:
-        if prompt_blocks:
-            prompt_cache_key = BlocksCacheKey(llm_req.prompt_cluster_id, self._model_id)
-        else:
-            prompt_cache_key = CacheKey(llm_req.prompt_cluster_id, llm_req.req_id, self._model_id)
+        prompt_cache_key = BlocksCacheKey(llm_req.prompt_cluster_id, self._model_id)
         self._kv_cache_manager._pull_blocks_inner(prompt_cache_key, self._blocks_kv_cache, prompt_blocks,
                                                   decoder_blocks)
         log.info('[model:%d] [pull_blocks] success, req_id = %d', self._model_id, llm_req.req_id)

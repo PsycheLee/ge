@@ -2069,7 +2069,7 @@ TEST_F(UtestGraphManagerTest, test_LoadGraph) {
   ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
   FlowModelPtr flow_root_model = MakeShared<FlowModel>(compute_graph);
   graph_manager.options_.run_graph_flag = false;
-  EXPECT_EQ(graph_manager.LoadGraph(flow_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(graph_manager.InnerLoadGraph(flow_root_model, graph_node), SUCCESS);
 }
 
 TEST_F(UtestGraphManagerTest, test_InnerRunGraphWithStream) {
@@ -2175,6 +2175,32 @@ TEST_F(UtestGraphManagerTest, test_ExecuteGraphWithStreamAsync3) {
   std::vector<gert::Tensor> outputs;
   rtStream_t stream = (void*)0x01;
   EXPECT_EQ(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs), SUCCESS);
+}
+
+TEST_F(UtestGraphManagerTest, test_ExecuteGraphWithStreamAsync_without_executor) {
+  GraphManager graph_manager;
+  graph_manager.executor_ = nullptr;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  GraphId graph_id = 2;
+  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
+  ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  std::shared_ptr<Graph> graph_ptr = MakeShared<ge::Graph>(graph);
+  FlowModelPtr ge_root_model = MakeShared<FlowModel>(compute_graph);
+  EXPECT_NE(ge_root_model, nullptr);
+  graph_node->SetGraph(graph_ptr);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetLoadFlag(false);
+  graph_node->SetFlowModel(ge_root_model);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  const std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs;
+  rtStream_t stream = (void*)0x01;
+  graph_manager.options_.run_graph_flag = true;
+  dlog_setlevel(0,0,1);
+  // load graph fail
+  EXPECT_NE(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs), SUCCESS);
+  dlog_setlevel(0,3,1);
 }
 
 TEST_F(UtestGraphManagerTest, test_RunGraphWithStreamAsync3) {
@@ -3195,7 +3221,7 @@ TEST_F(UtestGraphManagerTest, ExecuteGraphWithStreamAsync_graph_not_build) {
   // not load
   graph_node->SetLoadFlag(false);
   graph_node->SetBuildFlag(true);
-  EXPECT_EQ(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs), ge::PARAM_INVALID);
+  EXPECT_EQ(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs), GE_GRAPH_ALREADY_RUNNING);
 }
 
 TEST_F(UtestGraphManagerTest, ExecuteGraphWithStreamAsync_external_allocator_invalid) {
