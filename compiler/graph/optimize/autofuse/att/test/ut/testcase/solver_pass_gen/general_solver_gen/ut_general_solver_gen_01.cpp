@@ -269,12 +269,13 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_gen_class_def)
     expect_codes += "        explicit GeneralSolverCase0(const SolverConfig& config, const TilingData& tiling_data) : GeneralSolver(config) {\n";
     expect_codes += "            a = tiling_data.get_a();\n";
     expect_codes += "        }\n\n";
-    expect_codes += "        void MapVarVal(uint64_t* vars, TilingData& tiling_data) override;\n";
+    expect_codes += "        void DisplayVarVal(uint64_t* vars) override;\n";
     expect_codes += "        double GetObj(uint64_t* vars) override;\n";
     expect_codes += "        double GetBuffCost(uint64_t* vars) override;\n";
     expect_codes += "        double GetLeqCost(uint64_t* vars) override;\n";
     expect_codes += "        bool CheckLocalValid(double* leqs, int32_t idx) override;\n";
     expect_codes += "        void UpdateLeqs(uint64_t* vars, int32_t idx, double* leqs) override;\n";
+    expect_codes += "        void MapVarVal(uint64_t* vars, TilingData& tiling_data);\n";
     expect_codes += "        void GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data);\n";
     expect_codes += "    private:\n";
     expect_codes += "        const uint64_t x0_idx = 0;\n";

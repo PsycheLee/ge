@@ -55,12 +55,18 @@ namespace att
     {
       arg_max_value_map_ = arg_max_value_map;
     }
-
+    void SetInnerMostArgs(const std::vector<Expr> innermost_args)
+    {
+      innermost_args_ = innermost_args;
+    }
   private:
     std::string GenSolverInvokeFunc();
     void GetLargestAlign(const Expr &arg, uint32_t &max_align);
     bool IsBindMulticore(const Expr &arg);
     bool IsMulticoreArg(const Expr &arg);
+    std::string GenClassDef() const;
+    std::string GenSolverInvokeDoc() const;
+    std::string GenInitTilingData(); 
     std::vector<Expr> l0_args_;
     std::map<HardwareDef, Expr> buffer_use_map_;
     std::map<Expr, uint32_t> const_vars_;
@@ -68,6 +74,7 @@ namespace att
     std::map<Expr, Expr, ExprCmp> father_args_map_;
     std::map<Expr, uint32_t, ExprCmp> arg_align_map_;
     std::map<Expr, Expr, ExprCmp> arg_max_value_map_;
+    std::vector<Expr> innermost_args_;
   };
 } // namespace att
 #endif

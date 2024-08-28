@@ -131,18 +131,18 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_get_leq_info)
     std::string expect_valid_func = "";
     std::string expect_update_func = "";
 
-    expect_valid_func += "    if (idx == 0) {\n";
+    expect_valid_func += "    if (idx == x0_idx) {\n";
     expect_valid_func += "        return leqs[0] <= 0 && leqs[1] <= 0;\n";
-    expect_update_func += "    if (idx == 0) {\n";
+    expect_update_func += "    if (idx == x0_idx) {\n";
     expect_update_func += "        leqs[0] = (x0 + x1 - GM);\n";
     expect_update_func += "        leqs[1] = (x0 + x1 - a);\n";
     solver_ -> GetLeqInfo(0, local_valid_func, update_func);
     EXPECT_EQ(local_valid_func, expect_valid_func);
     EXPECT_EQ(update_func, expect_update_func);
 
-    expect_valid_func += "    } else if (idx == 1) {\n";
+    expect_valid_func += "    } else if (idx == x1_idx) {\n";
     expect_valid_func += "        return leqs[0] <= 0 && leqs[1] <= 0;\n";
-    expect_update_func += "    } else if (idx == 1) {\n";
+    expect_update_func += "    } else if (idx == x1_idx) {\n";
     expect_update_func += "        leqs[0] = (x0 + x1 - GM);\n";
     expect_update_func += "        leqs[1] = (x0 + x1 - a);\n";
     solver_ -> GetLeqInfo(1, local_valid_func, update_func);
@@ -157,9 +157,9 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_leq_info)
 
     expect_codes += "bool GeneralSolverCase0::CheckLocalValid(double leqs[], int32_t idx)\n";
     expect_codes += "{\n";
-    expect_codes += "    if (idx == 0) {\n";
+    expect_codes += "    if (idx == x0_idx) {\n";
     expect_codes += "        return leqs[0] <= 0 && leqs[1] <= 0;\n";
-    expect_codes += "    } else if (idx == 1) {\n";
+    expect_codes += "    } else if (idx == x1_idx) {\n";
     expect_codes += "        return leqs[0] <= 0 && leqs[1] <= 0;\n";
     expect_codes += "    }\n";
     expect_codes += "    return true;\n";
@@ -169,10 +169,10 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_leq_info)
     expect_codes += "void GeneralSolverCase0::UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[])\n";
     expect_codes += "{\n";
     expect_codes += solver_ -> GetDoubleVars(indent);
-    expect_codes += "    if (idx == 0) {\n";
+    expect_codes += "    if (idx == x0_idx) {\n";
     expect_codes += "        leqs[0] = (x0 + x1 - GM);\n";
     expect_codes += "        leqs[1] = (x0 + x1 - a);\n";
-    expect_codes += "    } else if (idx == 1) {\n";
+    expect_codes += "    } else if (idx == x1_idx) {\n";
     expect_codes += "        leqs[0] = (x0 + x1 - GM);\n";
     expect_codes += "        leqs[1] = (x0 + x1 - a);\n";
     expect_codes += "    } else if (idx == -1) {\n";
@@ -202,6 +202,21 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_map_varval)
     EXPECT_EQ(solver_ -> implCodes_, expect_codes);
 }
 
+TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_display_varval)
+{
+    std::string expect_codes = "";
+    std::string indent = "    ";
+    expect_codes += "void GeneralSolverCase0::DisplayVarVal(uint64_t* vars)\n";
+    expect_codes += "{\n";
+    expect_codes += solver_ -> GetDoubleVars(indent);
+    expect_codes += "    std::cout << \"x0 = \" << x0 << std::endl;\n";
+    expect_codes += "}\n";
+    expect_codes += "\n";
+    
+    solver_ -> GenDisplayVarVal();
+    EXPECT_EQ(solver_ -> implCodes_, expect_codes);
+}
+
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_result)
 {
     std::string expect_codes = "";
@@ -219,16 +234,25 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_result)
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_input)
 {
     std::string expect_codes = "";
-
+    expect_codes += "    // 以下参数若未注明是可修改参数,则不建议修改\n";
     expect_codes += "    uint64_t GM = tiling_data.get_GM();\n";
+    expect_codes += "    // 由modelinfo传入的待求解变量个数\n";
     expect_codes += "    int32_t num_var = 2;\n";
+    expect_codes += "    // 由modelinfo传入的不等式约束个数\n";
     expect_codes += "    int32_t num_leq = 2;\n";
+    expect_codes += "    // (可修改参数) 待求解变量的初始值,算法趋向于求初始值附近的局部最优解\n";
     expect_codes += "    uint64_t init_vars[num_var] = {static_cast<uint64_t>((2 * a)), static_cast<uint64_t>((2 * a))};\n";
+    expect_codes += "    // (可修改参数) 待求解变量的上界,过大的上界将导致搜索范围与耗时增加,过小的上界更有可能获得较差的局部最优解\n";
     expect_codes += "    uint64_t upper_bound[num_var] = {static_cast<uint64_t>((2 * a)), static_cast<uint64_t>((2 * a))};\n";
+    expect_codes += "    // (可修改参数) 待求解变量的下界,过小的下界将导致搜索范围与耗时增加,过大的下界更有可能获得较差的局部最优解\n";
     expect_codes += "    uint64_t lower_bound[num_var] = {static_cast<uint64_t>(1), static_cast<uint64_t>(1)};\n";
+    expect_codes += "    // (可修改参数) 最后更新的待求解变量,设置为true的对应变量会更接近初始值\n";
     expect_codes += "    bool update_last[num_var] = {true, false};\n";
+    expect_codes += "    // 初始化解的个数为0\n";
     expect_codes += "    int32_t solution_num = 0;\n";
+    expect_codes += "    // 为求解器的输出分配内存\n";
     expect_codes += "    uint64_t* solution = new uint64_t[num_var * cfg.top_num];\n";
+    expect_codes += "    // 通用求解器的输入参数\n";
     expect_codes += "    SolverInput input;\n";
     expect_codes += "    input.var_num = num_var;\n";
     expect_codes += "    input.leq_num = num_leq;\n";
@@ -248,7 +272,9 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_run_solver)
 
     expect_codes += "    GeneralSolverCase0* solver = new GeneralSolverCase0(cfg, tiling_data);\n";
     expect_codes += "    if (solver != nullptr) {\n";
+    expect_codes += "        // 导入通用求解器的输入参数并完成初始化\n";
     expect_codes += "        if (solver -> Init(input)) {\n";
+    expect_codes += "            // 运行通用求解器并获取算法的解\n";
     expect_codes += "            if (solver -> Run(solution_num, solution)) {\n";
     expect_codes += "                solver -> GetResult(solution_num, solution, tiling_data);\n";
     expect_codes += "                delete solver;\n";
@@ -268,6 +294,23 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_config)
 {
     std::string expect_codes = "";
 
+    expect_codes += "    /*\n";
+    expect_codes += "    (可修改变量)\n";
+    expect_codes += "    SolverConfig:用于控制通用求解器求解质量的超参数\n";
+    expect_codes += "      top_num:保留目标函数最优的前top_num个解,用户可以打印这些解并从中选取较优项(默认值为5)\n";
+    expect_codes += "      search_length:在可行域内执行局部搜索的搜索范围,当搜索范围内存在更优的解时会将该解视为候选\n";
+    expect_codes += "        搜索范围越大,越有可能获取更优的解,但求解耗时更长(默认值为1)\n";
+    expect_codes += "      iterations:启发式求解算法的迭代轮次上限,算法最多执行iterations次,并在满足早停逻辑时提前退出\n";
+    expect_codes += "        在不满足早停逻辑的前提下,设置更大的iterations算法有机会取得更好的解,但求解耗时更长(默认值为500)\n";
+    expect_codes += "      get_log:在每轮循环时输出tiling_data当前状态信息\n";
+    expect_codes += "      simple_ver:用户可以选择使用的求解器版本(高效率版/高性能版)\n";
+    expect_codes += "        高效率版采用二分搜索逻辑搜索更优解,变量求解顺序相对简单\n";
+    expect_codes += "        高性能版会检查搜索范围内所有的可行解,同时采用更精细的变量求解顺序\n";
+    expect_codes += "        高性能版的耗时相对更长,但是可能取到比高效率版更优的解(默认采用高效率版)\n";
+    expect_codes += "      momentum_factor:更新变量信息时所采用的动量因子\n";
+    expect_codes += "        在选取变量时,变量的动量值为momentum * momentum_factor + update_value * (1 - momentum_factor)\n";
+    expect_codes += "        动量因子越大,求解器越可能反复选取同一个变量进行更新(默认值为0.9)\n";
+    expect_codes += "    */\n";
     expect_codes += "    SolverConfig cfg;\n";
     expect_codes += "    cfg.top_num = 5;\n";
     expect_codes += "    cfg.search_length = 1;\n";

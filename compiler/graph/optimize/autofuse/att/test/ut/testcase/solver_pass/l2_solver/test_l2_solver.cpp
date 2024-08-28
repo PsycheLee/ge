@@ -11,14 +11,17 @@ class MockUtL2TileSolver : public L2TileSolver {
 public:
   MockUtL2TileSolver() {}
   explicit MockUtL2TileSolver(L2TileInput input) : L2TileSolver(input) {};
-  uint32_t GetL2Use() override {
-    uint32_t tilel2m = input_.l2_vars[0].value;
-    uint32_t tilel2n = input_.l2_vars[1].value;
-    uint32_t k = 512;
-    uint32_t l2Use = tilel2m * k * 2 + k * tilel2n * 2 + tilel2m * tilel2n * 2;
+  uint64_t GetL2Use() override {
+    uint64_t tilel2m = input_.l2_vars[0].value;
+    uint64_t tilel2n = input_.l2_vars[1].value;
+    uint64_t k = 512;
+    uint64_t l2Use = tilel2m * k * 2 + k * tilel2n * 2 + tilel2m * tilel2n * 2;
     return l2Use;
   }
-  bool IsClash(uint32_t &idx) override {
+  bool IsClash(uint32_t idx) override {
+    if (used_corenum_ <= 1 || used_corenum_ % 2 !=0) {
+      return false;
+    }
     if (blocknum_per_tile_[idx] % (used_corenum_ / 2) == 0) {
       return true;
     }

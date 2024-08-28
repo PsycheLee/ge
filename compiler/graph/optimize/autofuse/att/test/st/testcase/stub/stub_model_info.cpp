@@ -218,7 +218,7 @@ ModelInfo GetMatmulL2TileInfo() {
   basem->axis_pos = AxisPosition::INNER;
   basem->bind_multicore = false;
   basem->is_last = true;
-  basem->is_node_innerest_dim = true;
+  basem->is_node_innerest_dim = false;
   basem->size = sym_basem;
   basem->orig_axis.push_back(m);
   basem->from_axis = {tilem};
@@ -235,7 +235,7 @@ ModelInfo GetMatmulL2TileInfo() {
   sym_tilen->align = 16;
   sym_tilen->related_scope = {HardwareDef::L2};
   SymVarInfoPtr sym_basen = std::make_shared<SymVarInfo>(expr_basen);
-  sym_basen->align = 128;
+  sym_basen->align = 16;
   sym_basen->related_scope = {HardwareDef::L0B, HardwareDef::L0C, HardwareDef::L1};
   AttAxisPtr n = std::make_shared<AttAxis>();
   AttAxisPtr tilen = std::make_shared<AttAxis>();
@@ -277,7 +277,7 @@ ModelInfo GetMatmulL2TileInfo() {
   Expr expr_basek = Var("basek_size");
   SymVarInfoPtr sym_k = std::make_shared<SymVarInfo>(expr_k);
   SymVarInfoPtr sym_stepka = std::make_shared<SymVarInfo>(expr_stepka);
-  sym_stepka->align = 128;
+  sym_stepka->align = 256;
   sym_stepka->related_scope = {HardwareDef::L1};
   SymVarInfoPtr sym_stepkb = std::make_shared<SymVarInfo>(expr_stepkb);
   sym_stepkb->align = 16;
@@ -318,7 +318,7 @@ ModelInfo GetMatmulL2TileInfo() {
   basek->axis_pos = AxisPosition::INNER;
   basek->bind_multicore = false;
   basek->is_last = true;
-  basek->is_node_innerest_dim = true;
+  basek->is_node_innerest_dim = false;
   basek->size = sym_basek;
   basek->orig_axis.push_back(k);
   basek->from_axis = {stepkb};

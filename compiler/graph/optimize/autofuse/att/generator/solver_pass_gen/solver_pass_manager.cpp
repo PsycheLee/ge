@@ -81,8 +81,7 @@ namespace att
     std::string impl_codes,invoke_codes = "";
     std::pair<std::string, std::string> codes;
     std::vector<Expr> l0_args = GetL0Args(args_manager_);
-    if (l0_args.size() == 0)
-    {
+    if (l0_args.size() == 0) {
       codes = std::make_pair(impl_codes, invoke_codes);
       return codes;
     }
@@ -93,8 +92,7 @@ namespace att
     buffer_use_map = args_manager_.GetTotalHardwareCons();
     mc_args = args_manager_.GetSearchableVars(HardwareDef::CORENUM);
     auto search_args = args_manager_.GetSearchableVars();
-    for (auto arg : search_args)
-    {
+    for (auto arg : search_args) {
       auto father_arg = args_manager_.GetParentVars(arg);
       if (!father_arg.empty()) {
         father_args_map[arg] = father_arg[0];
@@ -103,8 +101,7 @@ namespace att
       arg_align_map[arg] = align;
       arg_max_value_map[arg] = args_manager_.GetMaxValue(arg);
     }
-    for (auto it : father_args_map)
-    {
+    for (auto it : father_args_map) {
       auto father_arg = it.second;
       if (arg_align_map.find(father_arg) == arg_align_map.end())
       {
@@ -112,16 +109,18 @@ namespace att
         arg_align_map[father_arg] = align;
       }
     }
-    L0TileSolverGen solverGen("case" + std::to_string(case_id_));
-    solverGen.SetL0Args(l0_args);
-    solverGen.SetBufferUseAlg(buffer_use_map);
-    solverGen.SetMulticoreArgs(mc_args);
-    solverGen.SetFatherArgsMap(father_args_map);
-    solverGen.SetArgAlignMap(arg_align_map);
-    solverGen.SetConstVars(args_manager_.GetConstVars());
-    solverGen.SetArgtMaxValueMap(arg_max_value_map);
-    impl_codes = solverGen.GenSolverImpl();
-    invoke_codes = solverGen.GenSolverInvoke();
+    std::vector<Expr> innermost_args = args_manager_.GetNodeInnerestDimSizes();
+    L0TileSolverGen solver_gen("case" + std::to_string(case_id_));
+    solver_gen.SetL0Args(l0_args);
+    solver_gen.SetBufferUseAlg(buffer_use_map);
+    solver_gen.SetMulticoreArgs(mc_args);
+    solver_gen.SetFatherArgsMap(father_args_map);
+    solver_gen.SetArgAlignMap(arg_align_map);
+    solver_gen.SetConstVars(args_manager_.GetConstVars());
+    solver_gen.SetArgtMaxValueMap(arg_max_value_map);
+    solver_gen.SetInnerMostArgs(innermost_args);
+    impl_codes = solver_gen.GenSolverImpl();
+    invoke_codes = solver_gen.GenSolverInvoke();
     codes = std::make_pair(impl_codes, invoke_codes);
     args_manager_.SetSolvedVars(l0_args);
     return codes;
@@ -155,16 +154,16 @@ namespace att
       arg_align_map[arg] = align;
       arg_max_value_map[arg] = args_manager_.GetMaxValue(arg);
     }
-    L2TileSolverGen solverGen("case" + std::to_string(case_id_));
-    solverGen.SetArgAlignMap(arg_align_map);
-    solverGen.SetL0Args(l0_args);
-    solverGen.SetL2Args(l2_args);
-    solverGen.SetL2Use(l2_use);
-    solverGen.SetConstVars(args_manager_.GetConstVars());
-    solverGen.SetArgtMaxValueMap(arg_max_value_map);
-    solverGen.SetInputArgs(input_args);
-    impl_codes = solverGen.GenSolverImpl();
-    invoke_codes = solverGen.GenSolverInvoke();
+    L2TileSolverGen solver_gen("case" + std::to_string(case_id_));
+    solver_gen.SetArgAlignMap(arg_align_map);
+    solver_gen.SetL0Args(l0_args);
+    solver_gen.SetL2Args(l2_args);
+    solver_gen.SetL2Use(l2_use);
+    solver_gen.SetConstVars(args_manager_.GetConstVars());
+    solver_gen.SetArgtMaxValueMap(arg_max_value_map);
+    solver_gen.SetInputArgs(input_args);
+    impl_codes = solver_gen.GenSolverImpl();
+    invoke_codes = solver_gen.GenSolverInvoke();
     codes = std::make_pair(impl_codes, invoke_codes);
     args_manager_.SetSolvedVars(l2_args);
     return codes;

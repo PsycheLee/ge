@@ -62,6 +62,7 @@ namespace att
     bool GetLeqInfo(int i, std::string &local_valid_func, std::string &update_func);
     std::string GetDoubleVars(std::string &indent);
     std::string GenAnnotation(FuncType func_type);
+    std::string InitiateValue();
     bool GenVarDef();
     bool GenFuncDef();
 
@@ -72,6 +73,7 @@ namespace att
     bool GenGetFunc(FuncType func_type);
     bool GenLeqInfo();
     bool GenMapVarVal();
+    bool GenDisplayVarVal();
     bool GenGetResult();
 
     bool CreateInput();

@@ -283,13 +283,14 @@ namespace att
 
     bool GeneralSolverGen::GenFuncDef()
     {
-        implCodes_ += "        void MapVarVal(uint64_t* vars, TilingData& tiling_data) override;\n";
+        implCodes_ += "        void DisplayVarVal(uint64_t* vars) override;\n";
         implCodes_ += "        double GetObj(uint64_t* vars) override;\n";
         implCodes_ += "        double GetBuffCost(uint64_t* vars) override;\n";
         implCodes_ += "        double GetLeqCost(uint64_t* vars) override;\n";
         implCodes_ += "        bool CheckLocalValid(double* leqs, int32_t idx) override;\n";
         implCodes_ += "        void UpdateLeqs(uint64_t* vars, int32_t idx, double* leqs) override;\n";
 
+        implCodes_ += "        void MapVarVal(uint64_t* vars, TilingData& tiling_data);\n";
         implCodes_ += "        void GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data);\n";
         return true;
     }
@@ -468,11 +469,11 @@ namespace att
         std::string temp;
         if (i == 0)
         {
-            temp = "    if (idx == " + std::to_string(i) + ") {\n";
+            temp = "    if (idx == " + search_args_[i]->Str() + "_idx) {\n";
         }
         else
         {
-            temp = "    } else if (idx == " + std::to_string(i) + ") {\n";
+            temp = "    } else if (idx == " + search_args_[i]->Str() + "_idx) {\n";
         }
         local_valid_func += temp;
         update_func += temp;
@@ -540,6 +541,21 @@ namespace att
         return true;
     }
 
+    bool GeneralSolverGen::GenDisplayVarVal()
+    {
+        std::string indent = "    ";
+        implCodes_ += "void GeneralSolver";
+        implCodes_ += tiling_case_id_;
+        implCodes_ += "::DisplayVarVal(uint64_t* vars)\n{\n";
+        implCodes_ += GetDoubleVars(indent);
+        for (const auto &pair : expr_relation_)
+        {
+            implCodes_ += "    std::cout << \"" + pair.first->Str() + " = \" << " + pair.second->Str() + " << std::endl;\n";
+        }
+        implCodes_ += "}\n\n";
+        return true;
+    }
+
     bool GeneralSolverGen::GenGetResult()
     {
         implCodes_ += "void GeneralSolver";
@@ -552,18 +568,13 @@ namespace att
         return true;
     }
 
-    bool GeneralSolverGen::CreateInput()
+    std::string GeneralSolverGen::InitiateValue()
     {
         std::string upper_expr;
         std::string lower_expr;
         std::string init_expr;
         std::string update_last;
-        for (const auto &input_arg : input_args_)
-        {
-            invokeCodes_ += "    uint64_t " + input_arg->Str() + " = tiling_data.get_" + input_arg->Str() + "();\n";
-        }
-        invokeCodes_ += "    int32_t num_var = " + std::to_string(search_args_.size() - fixed_args_.size()) + ";\n";
-        invokeCodes_ += "    int32_t num_leq = " + std::to_string(leqs_.size()) + ";\n";
+        std::string codes = "";
         for (size_t i = 0u; i < search_args_.size(); i++)
         {
             if (fixed_args_.find(i) == fixed_args_.end())
@@ -582,12 +593,34 @@ namespace att
                 update_last += innest_dim_[i] ? "true" : "false";
             }
         }
-        invokeCodes_ += "    uint64_t init_vars[num_var] = {" + init_expr + "};\n";
-        invokeCodes_ += "    uint64_t upper_bound[num_var] = {" + upper_expr + "};\n";
-        invokeCodes_ += "    uint64_t lower_bound[num_var] = {" + lower_expr + "};\n";
-        invokeCodes_ += "    bool update_last[num_var] = {" + update_last + "};\n";
-        invokeCodes_ += "    int32_t solution_num = 0;\n";
-        invokeCodes_ += "    uint64_t* solution = new uint64_t[num_var * cfg.top_num];\n";
+        codes += "    // (可修改参数) 待求解变量的初始值,算法趋向于求初始值附近的局部最优解\n";
+        codes += "    uint64_t init_vars[num_var] = {" + init_expr + "};\n";
+        codes += "    // (可修改参数) 待求解变量的上界,过大的上界将导致搜索范围与耗时增加,过小的上界更有可能获得较差的局部最优解\n";
+        codes += "    uint64_t upper_bound[num_var] = {" + upper_expr + "};\n";
+        codes += "    // (可修改参数) 待求解变量的下界,过小的下界将导致搜索范围与耗时增加,过大的下界更有可能获得较差的局部最优解\n";
+        codes += "    uint64_t lower_bound[num_var] = {" + lower_expr + "};\n";
+        codes += "    // (可修改参数) 最后更新的待求解变量,设置为true的对应变量会更接近初始值\n";
+        codes += "    bool update_last[num_var] = {" + update_last + "};\n";
+        codes += "    // 初始化解的个数为0\n";
+        codes += "    int32_t solution_num = 0;\n";
+        codes += "    // 为求解器的输出分配内存\n";
+        codes += "    uint64_t* solution = new uint64_t[num_var * cfg.top_num];\n";
+        codes += "    // 通用求解器的输入参数\n";
+        return codes;
+    }
+
+    bool GeneralSolverGen::CreateInput()
+    {
+        invokeCodes_ += "    // 以下参数若未注明是可修改参数,则不建议修改\n";
+        for (const auto &input_arg : input_args_)
+        {
+            invokeCodes_ += "    uint64_t " + input_arg->Str() + " = tiling_data.get_" + input_arg->Str() + "();\n";
+        }
+        invokeCodes_ += "    // 由modelinfo传入的待求解变量个数\n";
+        invokeCodes_ += "    int32_t num_var = " + std::to_string(search_args_.size() - fixed_args_.size()) + ";\n";
+        invokeCodes_ += "    // 由modelinfo传入的不等式约束个数\n";
+        invokeCodes_ += "    int32_t num_leq = " + std::to_string(leqs_.size()) + ";\n";
+        invokeCodes_ += InitiateValue();
         invokeCodes_ += "    SolverInput input;\n";
         invokeCodes_ += "    input.var_num = num_var;\n";
         invokeCodes_ += "    input.leq_num = num_leq;\n";
@@ -608,7 +641,9 @@ namespace att
         invokeCodes_ += "(cfg, tiling_data);\n";
 
         invokeCodes_ += "    if (solver != nullptr) {\n";
+        invokeCodes_ += "        // 导入通用求解器的输入参数并完成初始化\n";
         invokeCodes_ += "        if (solver -> Init(input)) {\n";
+        invokeCodes_ += "            // 运行通用求解器并获取算法的解\n";
         invokeCodes_ += "            if (solver -> Run(solution_num, solution)) {\n";
         invokeCodes_ += "                solver -> GetResult(solution_num, solution, tiling_data);\n";
         invokeCodes_ += "                delete solver;\n";
@@ -625,6 +660,23 @@ namespace att
 
     bool GeneralSolverGen::CreateConfig()
     {
+        invokeCodes_ += "    /*\n";
+        invokeCodes_ += "    (可修改变量)\n";
+        invokeCodes_ += "    SolverConfig:用于控制通用求解器求解质量的超参数\n";
+        invokeCodes_ += "      top_num:保留目标函数最优的前top_num个解,用户可以打印这些解并从中选取较优项(默认值为5)\n";
+        invokeCodes_ += "      search_length:在可行域内执行局部搜索的搜索范围,当搜索范围内存在更优的解时会将该解视为候选\n";
+        invokeCodes_ += "        搜索范围越大,越有可能获取更优的解,但求解耗时更长(默认值为1)\n";
+        invokeCodes_ += "      iterations:启发式求解算法的迭代轮次上限,算法最多执行iterations次,并在满足早停逻辑时提前退出\n";
+        invokeCodes_ += "        在不满足早停逻辑的前提下,设置更大的iterations算法有机会取得更好的解,但求解耗时更长(默认值为500)\n";
+        invokeCodes_ += "      get_log:在每轮循环时输出tiling_data当前状态信息\n";
+        invokeCodes_ += "      simple_ver:用户可以选择使用的求解器版本(高效率版/高性能版)\n";
+        invokeCodes_ += "        高效率版采用二分搜索逻辑搜索更优解,变量求解顺序相对简单\n";
+        invokeCodes_ += "        高性能版会检查搜索范围内所有的可行解,同时采用更精细的变量求解顺序\n";
+        invokeCodes_ += "        高性能版的耗时相对更长,但是可能取到比高效率版更优的解(默认采用高效率版)\n";
+        invokeCodes_ += "      momentum_factor:更新变量信息时所采用的动量因子\n";
+        invokeCodes_ += "        在选取变量时,变量的动量值为momentum * momentum_factor + update_value * (1 - momentum_factor)\n";
+        invokeCodes_ += "        动量因子越大,求解器越可能反复选取同一个变量进行更新(默认值为0.9)\n";
+        invokeCodes_ += "    */\n";
         invokeCodes_ += "    SolverConfig cfg;\n";
         invokeCodes_ += "    cfg.top_num = 5;\n";
         invokeCodes_ += "    cfg.search_length = 1;\n";
@@ -632,7 +684,6 @@ namespace att
         invokeCodes_ += "    cfg.get_log = false;\n";
         invokeCodes_ += "    cfg.simple_ver = false;\n";
         invokeCodes_ += "    cfg.momentum_factor = 0.9;\n";
-
         invokeCodes_ += "\n";
         return true;
     }
@@ -644,6 +695,7 @@ namespace att
         GenGetFunc(FuncType::BUFFER);
         GenGetFunc(FuncType::LEQ);
         GenLeqInfo();
+        GenDisplayVarVal();
         GenMapVarVal();
         GenGetResult();
         implCodes_ += GenSolverInvokeFunc();
@@ -659,7 +711,7 @@ namespace att
     {
         invokeCodes_ += "bool Gen" + tiling_case_id_ + "GeneralSolver(TilingData& tiling_data)\n";
         invokeCodes_ += "{\n";
-        
+
         CreateConfig();
         CreateInput();
         RunSolver();
