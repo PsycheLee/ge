@@ -378,6 +378,356 @@ void FaBeforeAutoFuse(ascir::Graph &graph) {
   graph.SetOutputs({buf, softmaxMax});
 }
 
+void FaAfterSchedulerSplitBlockFirst(ascir::Graph &graph) {
+  auto b = graph.axis[0].id;
+  auto n = graph.axis[1].id;
+  auto g = graph.axis[2].id;
+  auto s1 = graph.axis[3].id;
+  auto s2 = graph.axis[4].id;
+  auto d = graph.axis[5].id;
+  auto bl = graph.axis[6].id;
+
+  std::tuple<ascir::Axis, ascir::Axis> split = graph.TileSplit(s1);
+  auto s1T = std::get<0>(split);
+  auto s1t = std::get<1>(split);
+  graph.UpdateAxisAlign(s1t.id, 128);
+  auto mcAxis = graph.MergeAxis({b, n, g, s1T.id});
+  split = graph.BlockSplit(mcAxis.id);
+  auto mcAxisB = std::get<0>(split);
+  auto mcAxisb = std::get<1>(split);
+
+  split = graph.TileSplit(mcAxisb.id);
+  auto mcAxisbT = std::get<0>(split);
+  auto mcAxisbt = std::get<1>(split);
+
+  split = graph.TileSplit(s2);
+  auto s2T = std::get<0>(split);
+  auto s2t = std::get<1>(split);
+  graph.UpdateAxisAlign(s2t.id, 256);
+
+  split = graph.TileSplit(s1t.id);
+  auto s1tT = std::get<0>(split);
+  auto s1tt = std::get<1>(split);
+  graph.UpdateAxisAlign(s1tt.id, 8);
+  graph.UpdateAxisAllowUnalignedTail(s2t.id, false);
+  vector<ascir::AxisId> bmm1VectorizedAxis{s1t.id, s2t.id, d};
+  vector<ascir::AxisId> vec1VectorizedAxis{s1tt.id, s2t.id, d};
+  vector<ascir::AxisId> bmm2VectorizedAxis{s1t.id, d, s2t.id};
+
+  auto query = graph.Find("query");
+  graph.ApplySplit(query, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(query, mcAxis.id);
+  graph.ApplySplit(query, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(query, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(query, s2T.id, s2t.id, s2);
+  graph.ApplyReorder(query, {mcAxisB.id, mcAxisbT.id, mcAxisbt.id, s2T.id, s1t.id, s2t.id, d, bl});
+  query.attr.sched.loop_axis = s2T.id;
+  query.outputs[0].vectorized_axis = {s1t.id, s2t.id, d};
+
+  auto key = graph.Find("key");
+  graph.ApplySplit(key, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(key, mcAxis.id);
+  graph.ApplySplit(key, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(key, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(key, s2T.id, s2t.id, s2);
+  graph.ApplyReorder(key, {mcAxisB.id, mcAxisbT.id, mcAxisbt.id, s2T.id, s1t.id, d, s2t.id, bl});
+  key.attr.sched.loop_axis = s2T.id;
+  key.outputs[0].vectorized_axis = {s1t.id, d, s2t.id};
+
+  auto bmmReorderedAxis = {mcAxisB.id, mcAxisbT.id, mcAxisbt.id, s2T.id, s1t.id, s2t.id, d, bl};
+  auto vecReorderedAxis = {mcAxisB.id, mcAxisbT.id, mcAxisbt.id, s2T.id, s1tT.id, s1tt.id, s2t.id, d, bl};
+
+  auto bmm1 = graph.Find("bmm1");
+  graph.ApplySplit(bmm1, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(bmm1, mcAxis.id);
+  graph.ApplySplit(bmm1, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(bmm1, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(bmm1, s2T.id, s2t.id, s2);
+  graph.ApplyReorder(bmm1, bmmReorderedAxis);
+  bmm1.attr.sched.loop_axis = s2T.id;
+  bmm1.outputs[0].vectorized_axis = bmm1VectorizedAxis;
+
+  auto load1 = graph.Find("load1");
+  graph.ApplySplit(load1, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(load1, mcAxis.id);
+  graph.ApplySplit(load1, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(load1, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(load1, s2T.id, s2t.id, s2);
+  graph.ApplySplit(load1, s1tT.id, s1tt.id, s1t.id);
+  graph.ApplyReorder(load1, vecReorderedAxis);
+  load1.attr.sched.loop_axis = s1tT.id;
+  load1.outputs[0].vectorized_axis = vec1VectorizedAxis;
+
+  auto loadPse = graph.Find("loadPse");
+  graph.ApplySplit(loadPse, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(loadPse, mcAxis.id);
+  graph.ApplySplit(loadPse, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(loadPse, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(loadPse, s2T.id, s2t.id, s2);
+  graph.ApplySplit(loadPse, s1tT.id, s1tt.id, s1t.id);
+  graph.ApplyReorder(loadPse, vecReorderedAxis);
+  loadPse.attr.sched.loop_axis = s1tT.id;
+  loadPse.outputs[0].vectorized_axis = vec1VectorizedAxis;
+
+  auto castPse = graph.Find("castPse");
+  graph.ApplySplit(castPse, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(castPse, mcAxis.id);
+  graph.ApplySplit(castPse, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(castPse, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(castPse, s2T.id, s2t.id, s2);
+  graph.ApplySplit(castPse, s1tT.id, s1tt.id, s1t.id);
+  graph.ApplyReorder(castPse, vecReorderedAxis);
+  castPse.attr.sched.loop_axis = s1tT.id;
+  castPse.outputs[0].vectorized_axis = vec1VectorizedAxis;
+
+  auto add1 = graph.Find("add1");
+  graph.ApplySplit(add1, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(add1, mcAxis.id);
+  graph.ApplySplit(add1, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(add1, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(add1, s2T.id, s2t.id, s2);
+  graph.ApplySplit(add1, s1tT.id, s1tt.id, s1t.id);
+  graph.ApplyReorder(add1, vecReorderedAxis);
+  add1.attr.sched.loop_axis = s1tT.id;
+  add1.outputs[0].vectorized_axis = vec1VectorizedAxis;
+
+  auto mul1 = graph.Find("mul1");
+  graph.ApplySplit(mul1, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(mul1, mcAxis.id);
+  graph.ApplySplit(mul1, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(mul1, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(mul1, s2T.id, s2t.id, s2);
+  graph.ApplySplit(mul1, s1tT.id, s1tt.id, s1t.id);
+  graph.ApplyReorder(mul1, vecReorderedAxis);
+  mul1.attr.sched.loop_axis = s1tT.id;
+  mul1.outputs[0].vectorized_axis = vec1VectorizedAxis;
+
+  auto loadAttenMask = graph.Find("loadAttenMask");
+  graph.ApplySplit(loadAttenMask, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(loadAttenMask, mcAxis.id);
+  graph.ApplySplit(loadAttenMask, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(loadAttenMask, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(loadAttenMask, s2T.id, s2t.id, s2);
+  graph.ApplySplit(loadAttenMask, s1tT.id, s1tt.id, s1t.id);
+  graph.ApplyReorder(loadAttenMask, vecReorderedAxis);
+  loadAttenMask.attr.sched.loop_axis = s1tT.id;
+  loadAttenMask.outputs[0].vectorized_axis = vec1VectorizedAxis;
+
+  auto select = graph.Find("select");
+  graph.ApplySplit(select, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(select, mcAxis.id);
+  graph.ApplySplit(select, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(select, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(select, s2T.id, s2t.id, s2);
+  graph.ApplySplit(select, s1tT.id, s1tt.id, s1t.id);
+  graph.ApplyReorder(select, vecReorderedAxis);
+  select.attr.sched.loop_axis = s1tT.id;
+  select.outputs[0].vectorized_axis = vec1VectorizedAxis;
+
+  auto loadDropMask = graph.Find("loadDropMask");
+  graph.ApplySplit(loadDropMask, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(loadDropMask, mcAxis.id);
+  graph.ApplySplit(loadDropMask, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(loadDropMask, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(loadDropMask, s2T.id, s2t.id, s2);
+  graph.ApplySplit(loadDropMask, s1tT.id, s1tt.id, s1t.id);
+  graph.ApplyReorder(loadDropMask, vecReorderedAxis);
+  loadDropMask.attr.sched.loop_axis = s1tT.id;
+  loadDropMask.outputs[0].vectorized_axis = vec1VectorizedAxis;
+
+  auto dropout = graph.Find("dropout");
+  graph.ApplySplit(dropout, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(dropout, mcAxis.id);
+  graph.ApplySplit(dropout, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(dropout, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(dropout, s2T.id, s2t.id, s2);
+  graph.ApplySplit(dropout, s1tT.id, s1tt.id, s1t.id);
+  graph.ApplyReorder(dropout, vecReorderedAxis);
+  dropout.attr.sched.loop_axis = s1tT.id;
+  dropout.outputs[0].vectorized_axis = vec1VectorizedAxis;
+
+  auto castVec1Res = graph.Find("castVec1Res");
+  graph.ApplySplit(castVec1Res, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(castVec1Res, mcAxis.id);
+  graph.ApplySplit(castVec1Res, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(castVec1Res, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(castVec1Res, s2T.id, s2t.id, s2);
+  graph.ApplySplit(castVec1Res, s1tT.id, s1tt.id, s1t.id);
+  graph.ApplyReorder(castVec1Res, vecReorderedAxis);
+  castVec1Res.attr.sched.loop_axis = s1tT.id;
+  castVec1Res.outputs[0].vectorized_axis = vec1VectorizedAxis;
+
+  auto storeVec1Res = graph.Find("storeVec1Res");
+  graph.ApplySplit(storeVec1Res, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(storeVec1Res, mcAxis.id);
+  graph.ApplySplit(storeVec1Res, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(storeVec1Res, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(storeVec1Res, s2T.id, s2t.id, s2);
+  graph.ApplySplit(storeVec1Res, s1tT.id, s1tt.id, s1t.id);
+  graph.ApplyReorder(storeVec1Res, vecReorderedAxis);
+  storeVec1Res.attr.sched.loop_axis = s1tT.id;
+  storeVec1Res.outputs[0].vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d};
+
+  auto softmaxExp = graph.Find("softmaxExp");
+  graph.ApplySplit(softmaxExp, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(softmaxExp, mcAxis.id);
+  graph.ApplySplit(softmaxExp, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(softmaxExp, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(softmaxExp, s2T.id, s2t.id, s2);
+  graph.ApplySplit(softmaxExp, s1tT.id, s1tt.id, s1t.id);
+  graph.ApplyReorder(softmaxExp, vecReorderedAxis);
+  softmaxExp.attr.sched.loop_axis = s1tT.id;
+  softmaxExp.outputs[0].vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d, bl};
+
+  auto softmaxApiTmpBuf = graph.Find("softmaxApiTmpBuf");
+  graph.ApplySplit(softmaxApiTmpBuf, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(softmaxApiTmpBuf, mcAxis.id);
+  graph.ApplySplit(softmaxApiTmpBuf, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(softmaxApiTmpBuf, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(softmaxApiTmpBuf, s2T.id, s2t.id, s2);
+  graph.ApplySplit(softmaxApiTmpBuf, s1tT.id, s1tt.id, s1t.id);
+  graph.ApplyReorder(softmaxApiTmpBuf, vecReorderedAxis);
+  softmaxApiTmpBuf.attr.sched.loop_axis = s1tT.id;
+  softmaxApiTmpBuf.outputs[0].vectorized_axis = vec1VectorizedAxis;
+
+  auto flashSoftmax = graph.Find("flashSoftmax");
+  graph.ApplySplit(flashSoftmax, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(flashSoftmax, mcAxis.id);
+  graph.ApplySplit(flashSoftmax, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(flashSoftmax, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(flashSoftmax, s2T.id, s2t.id, s2);
+  graph.ApplySplit(flashSoftmax, s1tT.id, s1tt.id, s1t.id);
+  graph.ApplyReorder(flashSoftmax, vecReorderedAxis);
+  flashSoftmax.attr.sched.loop_axis = s1tT.id;
+  flashSoftmax.outputs[0].vectorized_axis = vec1VectorizedAxis;
+  flashSoftmax.outputs[1].vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d, bl};
+  flashSoftmax.outputs[2].vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d, bl};
+
+  auto storeSoftmaxMax = graph.Find("storeSoftmaxMax");
+  graph.ApplySplit(storeSoftmaxMax, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(storeSoftmaxMax, mcAxis.id);
+  graph.ApplySplit(storeSoftmaxMax, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(storeSoftmaxMax, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(storeSoftmaxMax, s2T.id, s2t.id, s2);
+  graph.ApplySplit(storeSoftmaxMax, s1tT.id, s1tt.id, s1t.id);
+  graph.ApplyReorder(storeSoftmaxMax, vecReorderedAxis);
+  storeSoftmaxMax.attr.sched.loop_axis = s1tT.id;
+  storeSoftmaxMax.outputs[0].vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d, bl};
+
+  auto value = graph.Find("value");
+  graph.ApplySplit(value, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(value, mcAxis.id);
+  graph.ApplySplit(value, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(value, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(value, s2T.id, s2t.id, s2);
+  graph.ApplyReorder(value, bmmReorderedAxis);
+  value.attr.sched.loop_axis = s2T.id;
+  value.outputs[0].vectorized_axis = {s1t.id, s2t.id, d};
+
+  auto bmm2 = graph.Find("bmm2");
+  graph.ApplySplit(bmm2, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(bmm2, mcAxis.id);
+  graph.ApplySplit(bmm2, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(bmm2, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(bmm2, s2T.id, s2t.id, s2);
+  graph.ApplyReorder(bmm2, bmmReorderedAxis);
+  bmm2.attr.sched.loop_axis = s2T.id;
+  bmm2.outputs[0].vectorized_axis = {s1t.id, s2t.id, d};
+
+  split = graph.TileSplit(s1t.id, "s1tt2", "s1tT2");
+  auto s1Vec2tT = std::get<0>(split);
+  auto s1Vec2tt = std::get<1>(split);
+  vector<ascir::AxisId> vec2VectorizedAxis{s1Vec2tt.id, d, s2t.id};
+  auto vec2ReorderedAxis = {mcAxisB.id, mcAxisbT.id, mcAxisbt.id, s2T.id, s1Vec2tT.id, s1Vec2tt.id, s2t.id, d, bl};
+
+  auto load2 = graph.Find("load2");
+  graph.ApplySplit(load2, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(load2, mcAxis.id);
+  graph.ApplySplit(load2, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(load2, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(load2, s2T.id, s2t.id, s2);
+  graph.ApplySplit(load2, s1Vec2tT.id, s1Vec2tt.id, s1t.id);
+  graph.ApplyReorder(load2, vec2ReorderedAxis);
+  load2.attr.sched.loop_axis = s1Vec2tT.id;
+  load2.outputs[0].vectorized_axis = vec2VectorizedAxis;
+
+  auto addResOut = graph.Find("addResOut");
+  graph.ApplySplit(addResOut, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(addResOut, mcAxis.id);
+  graph.ApplySplit(addResOut, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(addResOut, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(addResOut, s2T.id, s2t.id, s2);
+  graph.ApplySplit(addResOut, s1Vec2tT.id, s1Vec2tt.id, s1t.id);
+  graph.ApplyReorder(addResOut, vec2ReorderedAxis);
+  addResOut.attr.sched.loop_axis = s1Vec2tT.id;
+  addResOut.outputs[0].vectorized_axis = vec2VectorizedAxis;
+
+  auto loadAddResOut = graph.Find("loadAddResOut");
+  graph.ApplySplit(loadAddResOut, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(loadAddResOut, mcAxis.id);
+  graph.ApplySplit(loadAddResOut, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(loadAddResOut, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(loadAddResOut, s2T.id, s2t.id, s2);
+  graph.ApplySplit(loadAddResOut, s1Vec2tT.id, s1Vec2tt.id, s1t.id);
+  graph.ApplyReorder(loadAddResOut, vec2ReorderedAxis);
+  loadAddResOut.attr.sched.loop_axis = s1Vec2tT.id;
+  loadAddResOut.outputs[0].vectorized_axis = vec2VectorizedAxis;
+
+  auto mulRes = graph.Find("mulRes");
+  graph.ApplySplit(mulRes, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(mulRes, mcAxis.id);
+  graph.ApplySplit(mulRes, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(mulRes, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(mulRes, s2T.id, s2t.id, s2);
+  graph.ApplySplit(mulRes, s1Vec2tT.id, s1Vec2tt.id, s1t.id);
+  graph.ApplyReorder(mulRes, vec2ReorderedAxis);
+  mulRes.attr.sched.loop_axis = s1Vec2tT.id;
+  mulRes.outputs[0].vectorized_axis = vec2VectorizedAxis;
+
+  auto addRes = graph.Find("addRes");
+  graph.ApplySplit(addRes, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(addRes, mcAxis.id);
+  graph.ApplySplit(addRes, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(addRes, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(addRes, s2T.id, s2t.id, s2);
+  graph.ApplySplit(addRes, s1Vec2tT.id, s1Vec2tt.id, s1t.id);
+  graph.ApplyReorder(addRes, vec2ReorderedAxis);
+  addRes.attr.sched.loop_axis = s1Vec2tT.id;
+  addRes.outputs[0].vectorized_axis = vec2VectorizedAxis;
+
+  auto div = graph.Find("div");
+  graph.ApplySplit(div, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(div, mcAxis.id);
+  graph.ApplySplit(div, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(div, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(div, s2T.id, s2t.id, s2);
+  graph.ApplySplit(div, s1Vec2tT.id, s1Vec2tt.id, s1t.id);
+  graph.ApplyReorder(div, vec2ReorderedAxis);
+  div.attr.sched.loop_axis = s1Vec2tT.id;
+  div.outputs[0].vectorized_axis = vec2VectorizedAxis;
+
+  auto castBmm2Res = graph.Find("castBmm2Res");
+  graph.ApplySplit(castBmm2Res, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(castBmm2Res, mcAxis.id);
+  graph.ApplySplit(castBmm2Res, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(castBmm2Res, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(castBmm2Res, s2T.id, s2t.id, s2);
+  graph.ApplySplit(castBmm2Res, s1Vec2tT.id, s1Vec2tt.id, s1t.id);
+  graph.ApplyReorder(castBmm2Res, vec2ReorderedAxis);
+  castBmm2Res.attr.sched.loop_axis = s1Vec2tT.id;
+  castBmm2Res.outputs[0].vectorized_axis = vec2VectorizedAxis;
+
+  auto store = graph.Find("store");
+  graph.ApplySplit(store, s1T.id, s1t.id, s1);
+  graph.ApplyMerge(store, mcAxis.id);
+  graph.ApplySplit(store, mcAxisB.id, mcAxisb.id, mcAxis.id);
+  graph.ApplySplit(store, mcAxisbT.id, mcAxisbt.id, mcAxisb.id);
+  graph.ApplySplit(store, s2T.id, s2t.id, s2);
+  graph.ApplySplit(store, s1Vec2tT.id, s1Vec2tt.id, s1t.id);
+  graph.ApplyReorder(store, vec2ReorderedAxis);
+  store.attr.sched.loop_axis = s1Vec2tT.id;
+  store.outputs[0].vectorized_axis = vec2VectorizedAxis;
+}
 
 void FaAfterScheduler(ascir::Graph &graph) {
   auto b = graph.axis[0].id;
@@ -1077,4 +1427,31 @@ TEST_F(TestGenModelInfo, case1)
   for (auto node_tiling : ApiTilingMgr::Instance().GetApiTilingDataType(0u)) {
     std::cout  << node_tiling.first << " " << node_tiling.second.first << " " << node_tiling.second.second << std::endl;
   }
+}
+
+TEST_F(TestGenModelInfo, case2_axes_tiling_data_gen)
+{
+  std::vector<ascir::Graph> graphs;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+  ascir::Graph graph("graph");
+  FaBeforeAutoFuse(graph);
+  FaAfterSchedulerSplitBlockFirst(graph);
+  FaAfterQueBufAlloc(graph);
+
+  graphs.emplace_back(graph);
+  att::GeneralModelInfo(graphs, model_info_list);
+  att::MakeJson(model_info_list, json_info);
+  std::cout << json_info << std::endl;
+
+  TilingCodeGenConfig config;
+  config.path = "./";
+  config.type = TilingImplType::HIGH_PERF;
+  TilingCodeGenerator generator;
+  EXPECT_EQ(generator.GenTilingCode(model_info_list, config), SUCCESS);
+  auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("g++ tiling_func_main_fa.cpp tiling_func.cpp -o tiling_func_main_fa");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("./tiling_func_main_fa");
 }

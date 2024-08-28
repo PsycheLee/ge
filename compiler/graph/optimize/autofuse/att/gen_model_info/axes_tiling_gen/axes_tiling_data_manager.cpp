@@ -145,7 +145,7 @@ std::string GetSplitTailPrefix(const std::string &from_axis_name, const std::str
   std::string tail_prefix(from_axis_name);
   tail_prefix.append("_tail");
   // TODO need to add var to SubAxis inorder to check if first determine loop_num which result in these tail args
-  tail_prefix.append("_block");
+  tail_prefix.append("_block_");
   tail_prefix.append(axis_name);
   return tail_prefix;
 }
@@ -217,11 +217,23 @@ Status AxesTilingDataManager::AddSplitOuterAxisTailArgs(const std::vector<SubAxi
       continue;
     }
     // INNER axis should only has one parent axis
-    if (sub_axis->parent_axis.size() > 1UL) {
-      ATTLOGE(FAILED, "INNER axis[%s] parent axis size is over 1 which should be 1", sub_axis->name.c_str());
+    if (sub_axis->parent_axis.size() != 1UL) {
+      ATTLOGE(FAILED, "INNER axis[%s] parent axis size[%zu] is invalid, which should be 1", sub_axis->name.c_str(),
+              sub_axis->parent_axis.size());
+      return FAILED;
     }
     const auto parent_axis = sub_axis->parent_axis[0];
-    // 过滤条件：1.仅该轴的父轴为Block切分(后续改进成按照是否先根据LoopNum判断) 2.父轴被切分过
+    ATTLOGD("INNER axis[%s] parent axis size[%zu] parent_axis->is_bind_multi_core[%d] parent_axis->axis_type[%d]",
+            sub_axis->name.c_str(), sub_axis->parent_axis.size(), parent_axis->is_bind_multi_core,
+            int(parent_axis->axis_type));
+    //  s1
+    //   |
+    //  /  \
+    // s1B s1b(INNER)
+    //      |
+    //     /  \
+    //   s1bT s1bt(INNER, match)
+    // 过滤条件：1.仅该轴的父轴为Block切分(后续改进成按照是否先根据LoopNum判断) 2.由于内轴和外轴都会标记，这里仅对内轴处理
     if ((!parent_axis->is_bind_multi_core) || (parent_axis->axis_type != AxisPosition::INNER)) {
       continue;
     }
