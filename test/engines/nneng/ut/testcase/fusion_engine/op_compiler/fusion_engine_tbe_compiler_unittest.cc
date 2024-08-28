@@ -2802,3 +2802,49 @@ TEST_F(UTEST_FE_TBE_COMPILER, case_wait_task_finish_fail) {
   compile_info.fusion_nodes_map = fusion_nodes;
   Status ret = compile_tbe_op.ParallelCompileOp(compile_info);
 }
+
+TEST_F(UTEST_FE_TBE_COMPILER, set_precompile_pattern_case1) {
+  ge::OpDescPtr op_desc = std::make_shared<ge::OpDesc>("gather_op", "GatherV2");
+
+  te::TbeOpInfo op_info("gather_op", "impl.gather_v2", "GatherV2", "VectorCore");
+  op_info.SetPattern("Elemwise");
+  op_info.SetOpCoreType("Default");
+
+  OpKernelInfoPtr opKernelInfoPtr = std::make_shared<OpKernelInfo>("GatherV2");
+
+  TbeOpStoreAdapter tbe_op_store_adapter(AI_CORE_NAME);
+  Status status = tbe_op_store_adapter.SetPreCompilePattern(op_desc, op_info, opKernelInfoPtr);
+  EXPECT_EQ(status, fe::SUCCESS);
+  EXPECT_EQ(op_info.GetOpCoreType(), "VectorCore");
+}
+
+TEST_F(UTEST_FE_TBE_COMPILER, set_precompile_pattern_case2) {
+  ge::OpDescPtr op_desc = std::make_shared<ge::OpDesc>("gather_op", "GatherV2");
+
+  te::TbeOpInfo op_info("gather_op", "impl.gather_v2", "GatherV2", "AiCore");
+  op_info.SetPattern("Elemwise");
+  op_info.SetOpCoreType("Default");
+
+  OpKernelInfoPtr opKernelInfoPtr = std::make_shared<OpKernelInfo>("GatherV2");
+
+  TbeOpStoreAdapter tbe_op_store_adapter(AI_CORE_NAME);
+  Status status = tbe_op_store_adapter.SetPreCompilePattern(op_desc, op_info, opKernelInfoPtr);
+  EXPECT_EQ(status, fe::SUCCESS);
+  EXPECT_EQ(op_info.GetOpCoreType(), "AiCore");
+}
+
+TEST_F(UTEST_FE_TBE_COMPILER, set_precompile_pattern_case3) {
+  ge::OpDescPtr op_desc = std::make_shared<ge::OpDesc>("gather_op", "GatherV2");
+
+  te::TbeOpInfo op_info("gather_op", "impl.gather_v2", "GatherV2", "AiCore");
+  op_info.SetPattern("Elemwise");
+  op_info.SetOpCoreType("Default");
+
+  OpKernelInfoPtr opKernelInfoPtr = std::make_shared<OpKernelInfo>("GatherV2");
+  opKernelInfoPtr->op_str_param_vec_[static_cast<size_t>(OP_KERNEL_STR_PARAM::CoreType)] = "AiCore";
+
+  TbeOpStoreAdapter tbe_op_store_adapter(AI_CORE_NAME);
+  Status status = tbe_op_store_adapter.SetPreCompilePattern(op_desc, op_info, opKernelInfoPtr);
+  EXPECT_EQ(status, fe::SUCCESS);
+  EXPECT_EQ(op_info.GetOpCoreType(), "AiCore");
+}

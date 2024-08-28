@@ -129,8 +129,7 @@ Status TbeOpStoreAdapter::SerialPreCompileOp(vector<PreCompileNodePara> &compile
 
 Status TbeOpStoreAdapter::SetPreCompilePattern(ge::OpDescPtr op_desc, te::TbeOpInfo &op_info,
                                                const OpKernelInfoPtr &op_kernel_info_ptr) const {
-  string op_pattern;
-  op_info.GetPattern(op_pattern);
+  string op_pattern = op_info.GetPattern();
   if (op_pattern.empty()) {
     REPORT_FE_ERROR("[SubGraphOpt][Compile][SetPtn] %s's pattern is empty", op_desc->GetName().c_str());
     return FAILED;
@@ -145,26 +144,31 @@ Status TbeOpStoreAdapter::SetPreCompilePattern(ge::OpDescPtr op_desc, te::TbeOpI
       return FAILED;
   }
 
-  string core_type_str;
-  (void)op_info.GetOpCoreType(core_type_str);
-
-  FE_CHECK_NOTNULL(op_kernel_info_ptr);
-  if (core_type_str == "Default") {
-    FE_CHECK_NOTNULL(op_kernel_info_ptr);
-    std::string core_type_store = op_kernel_info_ptr->GetCoreType();
-    if (core_type_store.empty()) {
-      core_type_str = (PlatformUtils::Instance().GetCubeVecState() == CubeVecStateNew::CUBE_VEC_SPLIT)
-          ? VECTOR_CORE_TYPE : AI_CORE_TYPE;
+  FE_LOGD("After pre compile, core type and engine type of op[%s, %s] are [%s] and [%s].",
+          op_desc->GetNamePtr(), op_desc->GetTypePtr(),
+          op_info.GetOpCoreType().c_str(), op_info.GetEngineType().c_str());
+  if (op_info.GetOpCoreType() == "Default") {
+    string core_type_str;
+    if (op_info.GetEngineType() == VECTOR_CORE_TYPE) {
+      core_type_str = VECTOR_CORE_TYPE;
     } else {
-      core_type_str = core_type_store;
+      FE_CHECK_NOTNULL(op_kernel_info_ptr);
+      if (op_kernel_info_ptr->GetCoreType().empty()) {
+        core_type_str = (PlatformUtils::Instance().GetCubeVecState() == CubeVecStateNew::CUBE_VEC_SPLIT)
+                        ? VECTOR_CORE_TYPE : AI_CORE_TYPE;
+      } else {
+        core_type_str = op_kernel_info_ptr->GetCoreType();
+      }
     }
-    (void)op_info.SetOpCoreType(core_type_str);
+    op_info.SetOpCoreType(core_type_str);
+    FE_LOGD("Fix core type of op[%s, %s] to [%s] for origin core type is Default",
+            op_desc->GetNamePtr(), op_desc->GetTypePtr(), core_type_str.c_str());
   }
 
-  (void)ge::AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type_str);
+  (void)ge::AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, op_info.GetOpCoreType());
   FE_LOGD("Node[%s, %s]: do pre-compile successfully. Pattern is %s and core type is %s.",
-          op_desc->GetName().c_str(), op_desc->GetType().c_str(), op_pattern.c_str(),
-          core_type_str.c_str());
+          op_desc->GetNamePtr(), op_desc->GetTypePtr(), op_pattern.c_str(),
+          op_info.GetOpCoreType().c_str());
   return SUCCESS;
 }
 
