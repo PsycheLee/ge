@@ -1042,6 +1042,25 @@ TEST_F(DeployContextTest, ClearModelRunningData_Succ) {
   context.executor_manager_.Finalize();
 }
 
+TEST_F(DeployContextTest, ExceptionNotify) {
+  uint32_t root_model_id = 1;
+  deployer::DataFlowExceptionNotifyRequest req_body;
+  req_body.set_root_model_id(root_model_id);
+  deployer::DeployerResponse response;
+  DeployContext context;
+  ExecutorManager::ExecutorKey key = {0, 1, 0, "NPU", ""};
+  context.submodel_devices_[root_model_id].emplace(key);
+
+  auto client = new MockPneExecutorClient(0);
+  std::unique_ptr<PneExecutorClient> exe_client = nullptr;
+  client->Initialize();
+  exe_client.reset((PneExecutorClient *)client);
+  context.executor_manager_.executor_clients_[key] = std::move(exe_client);
+
+  EXPECT_EQ(context.DataFlowExceptionNotifyProcess(req_body), SUCCESS);
+  context.executor_manager_.Finalize();
+}
+
 TEST_F(DeployContextTest, VarManagerPreAllocSuccess) {
   DeployContext context;
   deployer::VarManagerInfo var_manager_info;

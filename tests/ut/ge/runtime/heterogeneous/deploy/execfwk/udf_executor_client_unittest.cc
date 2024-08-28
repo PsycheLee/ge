@@ -714,16 +714,29 @@ TEST_F(UdfExecutorClientTest, Send_clear_data_request) {
   RuntimeStub::Reset();
 }
 
-TEST_F(UdfExecutorClientTest, Send_clear_data_request_succ) {
+TEST_F(UdfExecutorClientTest, Send_notify_exception) {
   MockUdfExecutorClient client(0);
   client.model_id_to_pids_[0].emplace_back(100);
   client.model_id_to_pids_[0].emplace_back(101);
   client.pid_to_message_client_[100] =  MakeUnique<MockExecutorMessageClient>();
-  client.pid_to_message_client_[101] =  MakeUnique<MockExecutorMessageClient>();
+  client.pid_to_message_client_[101] =  MakeUnique<MockExecutorMessageClient>(false);
   auto mock_runtime = std::make_shared<MockRuntimeNoLeaks>();
   RuntimeStub::SetInstance(mock_runtime);
-  EXPECT_EQ(client.ClearModelRunningData(0, 1, {}), SUCCESS);
+  deployer::DataFlowExceptionNotifyRequest req_body;
+  req_body.set_root_model_id(0);
+  EXPECT_NE(client.DataFlowExceptionNotify(req_body), SUCCESS);
   RuntimeStub::Reset();
+}
+
+TEST_F(UdfExecutorClientTest, Send_notify_exception_get_client_failed) {
+  MockUdfExecutorClient client(0);
+  client.model_id_to_pids_[0].emplace_back(100);
+  client.model_id_to_pids_[0].emplace_back(101);
+  deployer::DataFlowExceptionNotifyRequest req_body;
+  req_body.set_root_model_id(999);
+  EXPECT_NE(client.DataFlowExceptionNotify(req_body), SUCCESS);
+  req_body.set_root_model_id(0);
+  EXPECT_NE(client.DataFlowExceptionNotify(req_body), SUCCESS);
 }
 
 TEST_F(UdfExecutorClientTest, Send_clear_data_request_not_related_abnormal_devids) {

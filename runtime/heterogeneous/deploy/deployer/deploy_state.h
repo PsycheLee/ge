@@ -50,6 +50,7 @@ class DeployState {
   bool GetIsDynamicSched() const;
   void SetIsDynamicSched(const bool is_dynamic_sched);
 
+  void SetEnableExceptionCatch(const bool enable_exception_catch);
   bool IsEnableExceptionCatch() const;
   const InputAlignAttrs &GetInputAlignAttrs() const {
     return input_align_attrs_;

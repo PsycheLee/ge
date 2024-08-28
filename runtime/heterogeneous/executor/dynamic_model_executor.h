@@ -38,6 +38,8 @@ class DynamicModelExecutor {
   void SetModelEschedPriority(int32_t esched_process_priority, int32_t esched_event_priority);
   void SetModelExecuteTimes(int32_t execute_times);
   virtual Status ClearModel(const int32_t clear_type);
+  virtual Status ExceptionNotify(uint32_t type, uint64_t trans_id);
+  Status CheckLocalAicpuSupportExceptionNotify() const;
 
   struct ModelExecuteParam {
     std::function<void(Status, void *, void *)> callback;

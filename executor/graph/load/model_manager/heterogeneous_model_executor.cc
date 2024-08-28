@@ -181,6 +181,7 @@ HeterogeneousModelExecutor::HeterogeneousModelExecutor(const FlowModelPtr &flow_
       control_output_queue_attrs_(deploy_result.control_output_queue_attrs),
       dev_abnormal_callback_(deploy_result.dev_abnormal_callback),
       io_helper_(deploy_result.input_queue_attrs, deploy_result.broadcast_input_queue_attrs),
+      exception_handler_(deploy_result.exception_notify_callback),
       replica_num_(deploy_result.replica_num),
       input_model_name_(deploy_result.input_model_name),
       deploy_with_flow_(deploy_result.deploy_with_flow),
@@ -192,7 +193,8 @@ HeterogeneousModelExecutor::HeterogeneousModelExecutor(const FlowModelPtr &flow_
       is_dynamic_sched_(deploy_result.is_dynamic_sched),
       is_exception_catch_(deploy_result.is_exception_catch),
       abnormal_status_callback_info_(deploy_result.abnormal_status_callback_info),
-      model_trimming_edges_model_instances_(deploy_result.model_trimming_edges_model_instances) {
+      model_trimming_edges_model_instances_(deploy_result.model_trimming_edges_model_instances),
+      align_attrs_(deploy_result.input_align_attrs) {
 }
 
 HeterogeneousModelExecutor::~HeterogeneousModelExecutor() {
@@ -265,9 +267,7 @@ void HeterogeneousModelExecutor::AbnormalStatusCallbackInit() {
 
 Status HeterogeneousModelExecutor::Initialize() {
   GE_CHECK_NOTNULL(flow_model_);
-  GE_CHK_BOOL_RET_STATUS(!flow_model_->GetSubmodels().empty(),
-                         INTERNAL_ERROR,
-                         "Submodels in flow model is empty.");
+  GE_CHK_BOOL_RET_STATUS(!flow_model_->GetSubmodels().empty(), INTERNAL_ERROR, "Sub models in flow model is empty.");
   GE_CHK_STATUS_RET_NOLOG(WrapSingleModel());
   GE_CHECK_NOTNULL(model_relation_);
 
@@ -314,6 +314,9 @@ Status HeterogeneousModelExecutor::Initialize() {
                       "Inner process message forwarding module initialize failed.");
     GE_CHK_STATUS_RET(DynamicSchedQueueInitialize(is_dynamic_sched_),
                       "DynamicSched, failed to initialize dynamic sched queue");
+    if (is_exception_catch_) {
+      GE_CHK_STATUS_RET(exception_handler_.Initialize(process_forwarding_), "init data flow exception handler failed");
+    }
   }
   AbnormalStatusCallbackInit();
   return SUCCESS;
@@ -1532,40 +1535,15 @@ Status HeterogeneousModelExecutor::DoDequeue(GeTensor &output_tensor,
   GELOGD("Do dequeue output[%zu] begin, timeout=%d", output_index, total_timeout);
   GE_DISMISSABLE_GUARD(timeout, ([&control_info, total_timeout]() { control_info.timeout = total_timeout; }));
   while (true) {
-    GE_CHK_STATUS_RET_NOLOG(GetRedeployStatus());
     // -1 means always wait when queue is empty.
-    const int32_t wait_time = ((total_timeout == -1) || (left_wait_time >= kRetryInterval)) ?
-      kRetryInterval : left_wait_time;
+    const int32_t wait_time =
+        ((total_timeout == -1) || (left_wait_time >= kRetryInterval)) ? kRetryInterval : left_wait_time;
     control_info.timeout = wait_time;
-    const auto &queue_attr = output_queue_attrs_[output_index];
-    const auto device = queue_attr.device_id;
-    const auto queue_id = queue_attr.queue_id;
-    const auto output_tensor_raw_size = output_tensor_raw_sizes_[output_index];
-    if (aligned_ptr == nullptr) {
-      status = exchange_service_->DequeueTensor(device, queue_id, output_tensor, control_info);
-    } else if (ExecutionRuntime::IsMbufAllocatorEnabled()) {
-      status = exchange_service_->DequeueMbufTensor(device, queue_id, aligned_ptr,
-                                                    static_cast<size_t>(output_tensor_raw_size), control_info);
-    } else {
-      status = exchange_service_->Dequeue(device, queue_id, aligned_ptr->MutableGet(),
-          static_cast<size_t>(output_tensor_raw_size), control_info);
-    }
-
+    status = DoDequeueOnce(output_tensor, aligned_ptr, control_info, output_index);
     if (status == SUCCESS) {
-      if (is_dynamic_sched_ && control_info.msg_info != nullptr) {
-        const std::lock_guard<std::mutex> lk(cache_mu_);
-        fetched_data_transids_.push_back(control_info.msg_info->trans_id);
-      }
-      if (aligned_ptr != nullptr) {
-        output_tensor.SetData(aligned_ptr, static_cast<uint64_t>(output_tensor_raw_size));
-      }
       break;
     }
     if (status == RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY)) {
-      if (dev_abnormal_callback_ != nullptr) {
-        Status dev_abnormal_code = dev_abnormal_callback_();
-        GE_CHK_STATUS_RET(dev_abnormal_code, "device is abnormal, error code=%u", dev_abnormal_code);
-      }
       if (left_wait_time >= wait_time) {
         left_wait_time -= wait_time;
       }
@@ -1573,14 +1551,52 @@ Status HeterogeneousModelExecutor::DoDequeue(GeTensor &output_tensor,
         continue;
       }
       GE_DISMISS_GUARD(timeout);  // change timeout to 1s, make other output dequeue soon
-      GELOGE(FAILED, "Dequeue output[%zu] timeout, model id=%u, queue id=%u, total_timeout = %d ms",
-             output_index, model_id_, queue_attr.queue_id, total_timeout);
+      GELOGE(FAILED, "Dequeue output[%zu] timeout, model id=%u, queue id=%u, total_timeout = %d ms", output_index,
+             model_id_, output_queue_attrs_[output_index].queue_id, total_timeout);
     }
-    GELOGE(FAILED, "Failed to dequeue output[%zu], model id = %u, queue id = %u, ret = %u",
-           output_index, model_id_, queue_attr.queue_id, status);
+    GELOGE(FAILED, "Failed to dequeue output[%zu], model id = %u, queue id = %u, ret = %u", output_index, model_id_,
+           output_queue_attrs_[output_index].queue_id, status);
     return status;
   }
   GELOGD("Do dequeue output[%zu] end.", output_index);
+  return status;
+}
+
+Status HeterogeneousModelExecutor::DoDequeueOnce(GeTensor &output_tensor, std::shared_ptr<AlignedPtr> &aligned_ptr,
+                                                 ExchangeService::ControlInfo &control_info,
+                                                 const size_t output_index) {
+  GE_CHK_STATUS_RET_NOLOG(GetRedeployStatus());
+  const auto &queue_attr = output_queue_attrs_[output_index];
+  const auto device = queue_attr.device_id;
+  const auto queue_id = queue_attr.queue_id;
+  const auto output_tensor_raw_size = output_tensor_raw_sizes_[output_index];
+  Status status = SUCCESS;
+  if (aligned_ptr == nullptr) {
+    status = exchange_service_->DequeueTensor(device, queue_id, output_tensor, control_info);
+  } else if (ExecutionRuntime::IsMbufAllocatorEnabled()) {
+    status = exchange_service_->DequeueMbufTensor(device, queue_id, aligned_ptr,
+                                                  static_cast<size_t>(output_tensor_raw_size), control_info);
+  } else {
+    status = exchange_service_->Dequeue(device, queue_id, aligned_ptr->MutableGet(),
+                                        static_cast<size_t>(output_tensor_raw_size), control_info);
+  }
+
+  if (status == SUCCESS) {
+    if (is_dynamic_sched_ && control_info.msg_info != nullptr) {
+      const std::lock_guard<std::mutex> lk(cache_mu_);
+      fetched_data_transids_.push_back(control_info.msg_info->trans_id);
+    }
+    if (aligned_ptr != nullptr) {
+      output_tensor.SetData(aligned_ptr, static_cast<uint64_t>(output_tensor_raw_size));
+    }
+    return SUCCESS;
+  }
+  if (status == RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY)) {
+    if (dev_abnormal_callback_ != nullptr) {
+      Status dev_abnormal_code = dev_abnormal_callback_();
+      GE_CHK_STATUS_RET(dev_abnormal_code, "device is abnormal, error code=%u", dev_abnormal_code);
+    }
+  }
   return status;
 }
 
@@ -2046,6 +2062,10 @@ void HeterogeneousModelExecutor::DynamicSchedClear() {
   sched_cache_info_.clear();
   routelabel_cache_info_.clear();
   fetched_data_transids_.clear();
+  std::lock_guard<std::mutex> lk(data_aligner_mu_);
+  for (auto &aligner : data_aligner_map_) {
+    aligner.second->ClearCache();
+  }
   GELOGI("AbnormalDataClear, clear success");
   return;
 }
@@ -2416,7 +2436,10 @@ Status HeterogeneousModelExecutor::FetchData(const std::vector<uint32_t> &indexe
     // genertate fetch indexes from 0
     std::iota(fetch_indexs.begin(), fetch_indexs.end(), 0U);
   }
-  GELOGD("Start to fetch data, indexes num=%zu, timeout=%d", indexes.size(), timeout);
+  GELOGD("Start to fetch data, timeout=%d, fetch index=%s.", timeout, ToString(fetch_indexs).c_str());
+  if (align_attrs_.align_max_cache_num > 0) {
+    return AlignFetchData(fetch_indexs, outputs, info, timeout);
+  }
   size_t end_of_sequence_num = 0UL;
   Status status = SUCCESS;
   ExchangeService::MsgInfo msg_info{};
@@ -2458,11 +2481,109 @@ Status HeterogeneousModelExecutor::FetchData(const std::vector<uint32_t> &indexe
   }
 
   GE_CHK_STATUS_RET(DequeueControlOutputs(replica_num_, control_info.timeout), "Dequeue control outputs failed.");
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(end_of_sequence_num > 0U,
-    END_OF_SEQUENCE,
-    "return end of sequence.");
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(end_of_sequence_num > 0U, END_OF_SEQUENCE, "return end of sequence.");
 
   return (status == SUCCESS && deploy_state_.load() == kCallbackRedeployDone) ? ACL_ERROR_GE_SUBHEALTHY : status;
+}
+
+Status HeterogeneousModelExecutor::AlignFetchData(const std::vector<uint32_t> &fetch_indexes,
+                                                  std::vector<GeTensor> &outputs, DataFlowInfo &info,
+                                                  const int32_t timeout) {
+  std::shared_ptr<DataFlowDataAligner> data_aligner;
+  GE_CHK_STATUS_RET(GetOrCreateDataAligner(fetch_indexes, data_aligner),
+                    "Failed to get or create data aligner for fetch indexes=%s", ToString(fetch_indexes).c_str());
+
+  ExchangeService::MsgInfo msg_info{};
+  ExchangeService::ControlInfo control_info{};
+  control_info.timeout = kRetryInterval;
+  control_info.msg_info = &msg_info;
+  auto start_time = std::chrono::steady_clock::now();
+  Status status = SUCCESS;
+  while (true) {
+    if (exception_handler_.TakeWaitModelIoException(info)) {
+      GELOGW("raise exception by user");
+      return ACL_ERROR_GE_USER_RAISE_EXCEPTION;
+    }
+    GE_CHK_STATUS_RET(data_aligner->TryTakeExpiredOrOverLimitData(outputs, info),
+                      "take expire or over limit data failed");
+    if (!outputs.empty() || ((info.GetFlowFlags() & kNullDataFlagBit) != 0U)) {
+      GELOGW("aligner has expired or over limit data");
+      return ACL_ERROR_GE_DATA_NOT_ALIGNED;
+    }
+    uint32_t queue_idx = data_aligner->SelectNextQueueIdx();
+    const auto queue_id = output_queue_attrs_[queue_idx].queue_id;
+    GELOGD("next fetch queue index=%u, queue id=%u", queue_idx, queue_id);
+    GeTensor output_tensor(*(output_tensor_desc_[queue_idx]));
+    std::shared_ptr<AlignedPtr> aligned_ptr = nullptr;
+    status = DoDequeueOnce(output_tensor, aligned_ptr, control_info, queue_idx);
+    if (status == RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY)) {
+      if (timeout == -1) {
+        continue;
+      }
+      auto current_time = std::chrono::steady_clock::now();
+      int64_t elapsed_time = std::chrono::duration_cast<std::chrono::milliseconds>(current_time - start_time).count();
+      if (elapsed_time >= timeout) {
+        GELOGE(status, "Dequeue output[%u] timeout, model id=%u, queue id=%u, timeout=%d ms, elapsed_time=%ld ms",
+               queue_idx, model_id_, queue_id, timeout, elapsed_time);
+        break;
+      }
+      continue;
+    }
+
+    if (status == ACL_ERROR_GE_REDEPLOYING) {
+      break;
+    }
+
+    // ret code error save to cache.
+    if ((status != SUCCESS) && (status != static_cast<uint32_t>(msg_info.ret_code))) {
+      GELOGE(status, "Dequeue output[%u] Failed, model id=%u, queue id=%u", queue_idx, model_id_, queue_id);
+      break;
+    }
+    GELOGD("Dequeue output[%u] end, model id=%u, queue id=%u", queue_idx, model_id_, queue_id);
+    GE_CHK_STATUS_RET(data_aligner->PushAndAlignData(queue_idx, control_info, output_tensor, outputs, info),
+                      "push and align data return failed, queue_idx=%zu.", queue_idx);
+    // align return output or null data.
+    if (!outputs.empty() || ((info.GetFlowFlags() & kNullDataFlagBit) != 0U)) {
+      return SUCCESS;
+    }
+    // clear ret code
+    msg_info.ret_code = 0;
+  }
+  return (status == SUCCESS && deploy_state_.load() == kCallbackRedeployDone) ? ACL_ERROR_GE_SUBHEALTHY : status;
+}
+
+Status HeterogeneousModelExecutor::GetOrCreateDataAligner(const std::vector<uint32_t> &fetch_indexes,
+                                                          std::shared_ptr<DataFlowDataAligner> &data_aligner) {
+  std::lock_guard<std::mutex> lk(data_aligner_mu_);
+  auto iter = data_aligner_map_.find(fetch_indexes);
+  if (iter != data_aligner_map_.end()) {
+    data_aligner = iter->second;
+    return SUCCESS;
+  }
+  for (uint32_t fetch_idx : fetch_indexes) {
+    GE_CHK_BOOL_RET_STATUS((fetch_idx < output_queue_attrs_.size()), FAILED,
+                           "idx must be less than output num, idx=%u, output num=%zu.", fetch_idx,
+                           output_queue_attrs_.size());
+    const auto tmp = input_to_data_aligner_map_.find(fetch_idx);
+    GE_CHK_BOOL_RET_STATUS(tmp == input_to_data_aligner_map_.end(), FAILED,
+                           "fetch idx[%s] is conflicted with other aligner[%s].", ToString(fetch_indexes).c_str(),
+                           ToString(tmp->second->GetQueueIdxes()).c_str());
+  }
+
+  data_aligner = MakeShared<DataFlowDataAligner>(fetch_indexes, align_attrs_, [this](uint64_t trans_id) -> bool {
+    return exception_handler_.IsModelIoIgnoreTransId(trans_id);
+  });
+  GE_ASSERT_NOTNULL(data_aligner);
+  data_aligner_map_[fetch_indexes] = data_aligner;
+  for (uint32_t fetch_idx : fetch_indexes) {
+    input_to_data_aligner_map_[fetch_idx] = data_aligner;
+  }
+  exception_handler_.RegisterModelIoExpTransIdCallback([data_aligner](uint64_t trans_id, uint32_t type) {
+    if (type == kExceptionTypeOccured) {
+      data_aligner->ClearCacheByTransId(trans_id);
+    }
+  });
+  return SUCCESS;
 }
 
 Status HeterogeneousModelExecutor::SynchronizeFlowModel() const {

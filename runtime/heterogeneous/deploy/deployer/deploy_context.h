@@ -101,6 +101,7 @@ class DeployContext {
   Status DataGwSchedInfo(const DeployState &deploy_state, const deployer::DataGwSchedInfos &req_body);
 
   Status ClearModelRunningData(const deployer::ClearModelDataRequest &req_body);
+  Status DataFlowExceptionNotifyProcess(const deployer::DataFlowExceptionNotifyRequest &req_body);
 
   std::mutex &GetAbnormalHeartbeatInfoMu();
 
@@ -226,7 +227,7 @@ class DeployContext {
   std::string client_base_dir_;
   std::map<int32_t, bool> has_hcom_rank_table_;
 
-  // key: device_id
+  // key: root_model_id
   std::map<uint32_t, std::set<ExecutorManager::ExecutorKey>> submodel_devices_;
   // key: model_id, value: route_id
   std::map<uint32_t, int64_t> submodel_routes_;

@@ -81,7 +81,7 @@ class MasterModelDeployer : public ModelDeployer {
   int32_t GetRankTableOrder();
   Status CreateRankTable(HcomRankTable &rank_table);
   static Status GetReplicaNum(const DeployState &state, size_t &replica_num);
-  static Status SetDeployResult(const DeployState &state, DeployResult &deploy_result);
+  Status SetDeployResult(const DeployState &state, DeployResult &deploy_result);
   static bool DeployWithFlow(const FlowModelPtr &flow_model);
   static void SetTrimmingModelInstanceNames(
       const std::map<std::string, std::vector<std::string>> &org_model_instance_names,
@@ -93,8 +93,8 @@ class MasterModelDeployer : public ModelDeployer {
   Status InitClusterSpec();
   void AbnormalStatusMonitorInitialize();
   void AbnormalStatusMonitorFinalize();
-  void DeployStateUpdate(DeployState &deploy_state, uint32_t root_model_id, const FlowModelPtr &flow_model,
-      bool deploy_with_flow);
+  Status DeployStateUpdate(DeployState &deploy_state, uint32_t root_model_id, const FlowModelPtr &flow_model,
+                           bool deploy_with_flow);
   void IncDeployingRootModelNum();
   void DecreaseDeployingRootModelNum();
   void DelCallback(const uint32_t root_model_id);
@@ -102,6 +102,7 @@ class MasterModelDeployer : public ModelDeployer {
   void SetDynamicSchedFlag(bool flag);
   void AddDeployedModelInfo(uint32_t root_model_id);
   void DelDeployedModelInfo(uint32_t root_model_id);
+  Status NotifyException(uint32_t root_model_id, const UserExceptionNotify &user_exception_notify);
 
   std::mutex mu_;
   std::map<uint32_t, DeployedModel> deployed_models_;

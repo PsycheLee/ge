@@ -107,6 +107,7 @@
 #include "deploy/abnormal_status_handler/device_abnormal_status_handler.h"
 #include "common/env_path.h"
 #include "inc/common/util/sanitizer_options.h"
+#include "graph/flow_graph/data_flow_attr_define.h"
 
 using namespace std;
 using namespace ::testing;
@@ -146,6 +147,11 @@ namespace {
 
   int32_t AICPUModelCheckKernelSupportedStub(const CheckKernelSupportedConfig * const cfgPtr) {
     *(reinterpret_cast<int32_t *>(reinterpret_cast<uintptr_t>(cfgPtr->checkResultAddr))) = 0;
+    return 0;
+  }
+
+  int32_t AICPUModelProcessDataExceptionStub(const DataFlowExceptionNotify *const notify) {
+    (void)notify;
     return 0;
   }
 
@@ -370,7 +376,8 @@ class ModelHandleMock2 : public ExecutorContext::ModelHandle {
   explicit ModelHandleMock2() : ModelHandle() {}
 
   MOCK_METHOD1(ClearModel, Status(const int32_t));
-  MOCK_METHOD2(GetClearModelHandle, Status(std::vector<uint32_t> &,
+  MOCK_METHOD2(ExceptionNotify, Status(uint32_t, uint64_t));
+  MOCK_METHOD2(GetModelRuntimeIdOrHandle, Status(std::vector<uint32_t> &,
     std::vector<ExecutorContext::ModelHandle *> &));
 };
 
@@ -762,6 +769,8 @@ class MockMmpa2 : public MockMmpa {
       return (void *) &TsdCapabilityGet;
     } else if (std::string(func_name) == "CheckKernelSupported") {
       return (void *) &AICPUModelCheckKernelSupportedStub;
+    } else if (std::string(func_name) == "AICPUModelProcessDataException") {
+      return (void *)&AICPUModelProcessDataExceptionStub;
     }
 
     return MockMmpa::DlSym(handle, func_name);
@@ -2117,8 +2126,9 @@ class MockMmpaForHeterogeneousRuntime : public MmpaStubApiGe {
       return (void *) &AICPUModelCheckKernelSupportedStub;
     } else if (std::string(func_name) == "HcomDestroy") {
       return (void *) &DestroyHccl;
+    } else if (std::string(func_name) == "AICPUModelProcessDataException") {
+      return (void *) &AICPUModelProcessDataExceptionStub;
     }
-
     return dlsym(handle, func_name);
   }
 
@@ -6981,6 +6991,8 @@ TEST_F(STEST_helper_runtime, TestThreadClient) {
   BuiltinThreadClient client(0, false);
   EXPECT_EQ(client.Initialize(), SUCCESS);
   EXPECT_EQ(client.ClearModelRunningData(1, 1, {}), FAILED);
+  deployer::DataFlowExceptionNotifyRequest req_body;
+  EXPECT_EQ(client.DataFlowExceptionNotify(req_body), FAILED);
   // failed to get model_id
   EXPECT_EQ(client.UnloadModel(0), FAILED);
   EXPECT_EQ(client.Finalize(), SUCCESS);
@@ -7608,6 +7620,7 @@ TEST_F(STEST_helper_runtime, TestDynamicModel_WithInputAlign_Execute_Success) {
   model_request.set_replica_idx(0);
   model_request.set_model_path("./");
   model_request.set_is_dynamic_proxy_controlled(false);
+  model_request.set_enable_exception_catch(true);
   auto input_align_attrs = model_request.mutable_input_align_attrs();
   input_align_attrs->set_align_max_cache_num(4);
   input_align_attrs->set_align_timeout(200);
@@ -7873,14 +7886,14 @@ TEST_F(STEST_helper_runtime, TestEventHandlerClearModel) {
     dynamic_model_handles.emplace_back(&modelHandle);
     return SUCCESS;
   };
-  EXPECT_CALL(modelHandle, GetClearModelHandle).WillRepeatedly(
+  EXPECT_CALL(modelHandle, GetModelRuntimeIdOrHandle).WillRepeatedly(
     testing::Invoke(mock_get_clear_model_handle));
   clear_model_request->set_clear_msg_type(1);
   handler.HandleEvent(request, response);
   EXPECT_EQ(response.error_code(), SUCCESS);
   clear_model_request->set_clear_msg_type(2);
   EXPECT_CALL(modelHandle, ClearModel).WillRepeatedly(testing::Return(SUCCESS));
-  EXPECT_CALL(modelHandle, GetClearModelHandle).WillRepeatedly(
+  EXPECT_CALL(modelHandle, GetModelRuntimeIdOrHandle).WillRepeatedly(
     testing::Invoke(mock_get_clear_model_handle));
   handler.HandleEvent(request, response);
   EXPECT_EQ(response.error_code(), SUCCESS);
@@ -7892,32 +7905,32 @@ TEST_F(STEST_helper_runtime, TestEventHandlerClearModel) {
     dynamic_model_handles.emplace_back(&modelHandle);
     return SUCCESS;
   };
-  EXPECT_CALL(modelHandle, GetClearModelHandle).WillRepeatedly(
+  EXPECT_CALL(modelHandle, GetModelRuntimeIdOrHandle).WillRepeatedly(
     testing::Invoke(mock_get_clear_model_handle2));
   clear_model_request->set_clear_msg_type(1);
   handler.HandleEvent(request, response);
   EXPECT_EQ(response.error_code(), SUCCESS);
   clear_model_request->set_clear_msg_type(2);
   EXPECT_CALL(modelHandle, ClearModel).WillRepeatedly(testing::Return(SUCCESS));
-  EXPECT_CALL(modelHandle, GetClearModelHandle).WillRepeatedly(
+  EXPECT_CALL(modelHandle, GetModelRuntimeIdOrHandle).WillRepeatedly(
     testing::Invoke(mock_get_clear_model_handle2));
   handler.HandleEvent(request, response);
   EXPECT_EQ(response.error_code(), SUCCESS);
 
-  EXPECT_CALL(modelHandle, GetClearModelHandle).WillRepeatedly(
+  EXPECT_CALL(modelHandle, GetModelRuntimeIdOrHandle).WillRepeatedly(
     testing::Return(FAILED));
   clear_model_request->set_clear_msg_type(1);
   handler.HandleEvent(request, response);
   EXPECT_EQ(response.error_code(), FAILED);
 
-  EXPECT_CALL(modelHandle, GetClearModelHandle).WillRepeatedly(
+  EXPECT_CALL(modelHandle, GetModelRuntimeIdOrHandle).WillRepeatedly(
     testing::Invoke(mock_get_clear_model_handle));
   EXPECT_CALL(modelHandle, ClearModel).WillRepeatedly(testing::Return(FAILED));
   clear_model_request->set_clear_msg_type(1);
   handler.HandleEvent(request, response);
   EXPECT_EQ(response.error_code(), FAILED);
 
-  EXPECT_CALL(modelHandle, GetClearModelHandle).WillRepeatedly(
+  EXPECT_CALL(modelHandle, GetModelRuntimeIdOrHandle).WillRepeatedly(
     testing::Invoke(mock_get_clear_model_handle2));
   EXPECT_CALL(modelHandle, ClearModel).WillRepeatedly(testing::Return(FAILED));
   clear_model_request->set_clear_msg_type(1);
@@ -7933,7 +7946,7 @@ TEST_F(STEST_helper_runtime, TestEventHandlerClearModel) {
     davinci_model_runtime_ids.emplace_back(0U);
     return SUCCESS;
   };
-  EXPECT_CALL(modelHandle, GetClearModelHandle).WillRepeatedly(
+  EXPECT_CALL(modelHandle, GetModelRuntimeIdOrHandle).WillRepeatedly(
     testing::Invoke(mock_get_clear_model_handle3));
   EXPECT_CALL(modelHandle, ClearModel).WillRepeatedly(testing::Return(FAILED));
   clear_model_request->set_clear_msg_type(1);
@@ -7947,7 +7960,7 @@ TEST_F(STEST_helper_runtime, TestEventHandlerClearModel) {
     dynamic_model_handles.emplace_back(&modelHandle);
     return SUCCESS;
   };
-  EXPECT_CALL(modelHandle, GetClearModelHandle).WillRepeatedly(
+  EXPECT_CALL(modelHandle, GetModelRuntimeIdOrHandle).WillRepeatedly(
     testing::Invoke(mock_get_clear_model_handle4));
   EXPECT_CALL(modelHandle, ClearModel).WillRepeatedly(testing::Return(FAILED));
   clear_model_request->set_clear_msg_type(1);
@@ -7959,13 +7972,13 @@ TEST_F(STEST_helper_runtime, TestEventHandlerClearModel) {
   auto model_handle = MakeShared<ExecutorContext::ModelHandle>();
   std::vector<uint32_t> davinci_model_runtime_ids;
   std::vector<ExecutorContext::ModelHandle *> dynamic_model_handles;
-  EXPECT_EQ(model_handle->GetClearModelHandle(davinci_model_runtime_ids,
+  EXPECT_EQ(model_handle->GetModelRuntimeIdOrHandle(davinci_model_runtime_ids,
     dynamic_model_handles), FAILED);
 
   model_handle->dynamic_model_executor_ = model_handle->CreateProxyDynamicModelExecutor();
   EXPECT_NE(model_handle->dynamic_model_executor_.get(), nullptr);
   model_handle->is_dynamic_proxy_controlled_ = true;
-  EXPECT_EQ(model_handle->GetClearModelHandle(davinci_model_runtime_ids,
+  EXPECT_EQ(model_handle->GetModelRuntimeIdOrHandle(davinci_model_runtime_ids,
     dynamic_model_handles), SUCCESS);
   EXPECT_EQ(dynamic_model_handles.size(), 1U);
   EXPECT_EQ(davinci_model_runtime_ids.size(), 1U);
@@ -7978,11 +7991,97 @@ TEST_F(STEST_helper_runtime, TestEventHandlerClearModel) {
   ModelManager::GetInstance().InsertModel(davinci_model_id, shared_model);
   dynamic_model_handles.clear();
   davinci_model_runtime_ids.clear();
-  EXPECT_EQ(model_handle->GetClearModelHandle(davinci_model_runtime_ids,
+  EXPECT_EQ(model_handle->GetModelRuntimeIdOrHandle(davinci_model_runtime_ids,
     dynamic_model_handles), SUCCESS);
   EXPECT_EQ(dynamic_model_handles.size(), 0U);
   EXPECT_EQ(davinci_model_runtime_ids.size(), 1U);
 
+  handler.Finalize();
+}
+
+TEST_F(STEST_helper_runtime, TestExceptionNotify) {
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa2>());
+  EventHandler handler;
+  EXPECT_EQ(handler.Initialize(), SUCCESS);
+  uint32_t root_model_id = 0U;
+  uint32_t model_id = 0U;
+  uint32_t invoke_model_id = 1U;
+  ModelHandleMock2 *model_handle_mock_ptr = new ModelHandleMock2();
+  ModelHandleMock2 *invoke_model_handle_mock_ptr = new ModelHandleMock2();
+  handler.context_->model_handles_[root_model_id].emplace(model_id, model_handle_mock_ptr);
+  handler.context_->model_handles_[root_model_id].emplace(invoke_model_id, invoke_model_handle_mock_ptr);
+  auto &model_handle = *reinterpret_cast<ModelHandleMock2 *>(
+      handler.context_->model_handles_[root_model_id][model_id].get());
+  auto &invoke_model_handle = *reinterpret_cast<ModelHandleMock2 *>(
+      handler.context_->model_handles_[root_model_id][invoke_model_id].get());
+  invoke_model_handle.is_invoked_nn_ = true;
+
+  deployer::ExecutorRequest request;
+  deployer::ExecutorResponse response;
+  request.set_type(deployer::kExecutorExceptionNotify);
+  auto exception_notify_request = request.mutable_exception_notify_request();
+  // not exist root model id.
+  exception_notify_request->set_root_model_id(999);
+  auto exception_notify = exception_notify_request->mutable_exception_notify();
+  exception_notify->set_trans_id(100);
+  exception_notify->set_type(0);
+  exception_notify->set_scope("");
+  exception_notify->set_user_context_id(111);
+  handler.HandleEvent(request, response);
+  EXPECT_EQ(response.error_code(), FAILED);
+
+  exception_notify_request->set_root_model_id(root_model_id);
+  EXPECT_CALL(model_handle, ExceptionNotify).WillRepeatedly(testing::Return(SUCCESS));
+  auto mock_get_model_handle2 =
+      [&model_handle](std::vector<uint32_t> &davinci_model_runtime_ids,
+                      std::vector<ExecutorContext::ModelHandle *> &dynamic_model_handles) -> Status {
+        dynamic_model_handles.emplace_back(&model_handle);
+        dynamic_model_handles.emplace_back(&model_handle);
+        return SUCCESS;
+      };
+  EXPECT_CALL(model_handle, GetModelRuntimeIdOrHandle).WillRepeatedly(
+      testing::Invoke(mock_get_model_handle2));
+  handler.HandleEvent(request, response);
+  EXPECT_EQ(response.error_code(), SUCCESS);
+
+  EXPECT_CALL(model_handle, GetModelRuntimeIdOrHandle).WillRepeatedly(
+      testing::Return(FAILED));
+  handler.HandleEvent(request, response);
+  EXPECT_EQ(response.error_code(), FAILED);
+
+  EXPECT_CALL(model_handle, GetModelRuntimeIdOrHandle).WillRepeatedly(
+      testing::Invoke(mock_get_model_handle2));
+  EXPECT_CALL(model_handle, ExceptionNotify).WillRepeatedly(testing::Return(FAILED));
+  handler.HandleEvent(request, response);
+  EXPECT_EQ(response.error_code(), FAILED);
+
+  auto runtime_stub = std::make_shared<MockRuntimeForClient>();
+  RuntimeStub::SetInstance(runtime_stub);
+  auto mock_get_clear_model_handle3 =
+      [&model_handle](std::vector<uint32_t> &davinci_model_runtime_ids,
+                      std::vector<ExecutorContext::ModelHandle *> &dynamic_model_handles) -> Status {
+        davinci_model_runtime_ids.emplace_back(0U);
+        return SUCCESS;
+      };
+  EXPECT_CALL(model_handle, GetModelRuntimeIdOrHandle).WillRepeatedly(
+      testing::Invoke(mock_get_clear_model_handle3));
+  handler.HandleEvent(request, response);
+  EXPECT_EQ(response.error_code(), SUCCESS);
+
+  auto mock_get_clear_model_handle4 =
+      [&model_handle](std::vector<uint32_t> &davinci_model_runtime_ids,
+                      std::vector<ExecutorContext::ModelHandle *> &dynamic_model_handles) -> Status {
+        davinci_model_runtime_ids.emplace_back(0U);
+        dynamic_model_handles.emplace_back(&model_handle);
+        return SUCCESS;
+      };
+  EXPECT_CALL(model_handle, GetModelRuntimeIdOrHandle).WillRepeatedly(
+      testing::Invoke(mock_get_clear_model_handle4));
+  EXPECT_CALL(model_handle, ExceptionNotify).WillRepeatedly(testing::Return(SUCCESS));
+  handler.HandleEvent(request, response);
+  EXPECT_EQ(response.error_code(), SUCCESS);
+
+  RuntimeStub::Reset();
   handler.Finalize();
 }
 
@@ -8957,6 +9056,7 @@ TEST_F(STEST_helper_runtime, ClearModelExceptionData_one_device) {
 
   auto graph = ToComputeGraph(g1);
   AttrUtils::SetBool(graph, ATTR_NAME_PARALLEL_SHARDED, true);
+  AttrUtils::SetBool(graph, dflow::ATTR_NAME_DATA_FLOW_ENABLE_EXCEPTION_CATCH, true);
   auto flow_model = MakeShared<FlowModel>(graph);
   const auto ge_root_model = MakeShared<GeRootModel>();
   EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
@@ -8973,6 +9073,15 @@ TEST_F(STEST_helper_runtime, ClearModelExceptionData_one_device) {
   DeployResult deploy_result;
   MasterModelDeployer model_deployer;
   ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+
+  if (deploy_result.exception_notify_callback != nullptr) {
+    UserExceptionNotify notify{};
+    notify.trans_id = 100;
+    uint8_t contxt[128];
+    notify.exception_context = contxt;
+    notify.exception_context_len = sizeof(contxt);
+    deploy_result.exception_notify_callback(notify);
+  }
 
   std::vector<DeployPlan::DeviceInfo> device_infos;
   for (auto node : model_deployer.deployed_models_.begin()->second.deployed_remote_nodes) {
@@ -9171,6 +9280,57 @@ TEST_F(STEST_helper_runtime, TestUdfSendClearMsg) {
   client.pid_to_message_client_[101] = MakeUnique<MockExecutorMessageClientUDF>(0);
   const auto ret = client.ClearModelRunningData(0, 1, device_ids);
   EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(handle_mock.Finalize(), SUCCESS);
+  RuntimeStub::Reset();
+}
+
+TEST_F(STEST_helper_runtime, TestUdfSendExceptionNotify) {
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
+  RuntimeStub::SetInstance(std::make_shared<MockRuntimeUDF>());
+  UdfExecutorClient client(0);
+  class MockExecutorMessageClientUDF : public ExecutorMessageClient {
+   public:
+    MockExecutorMessageClientUDF(int32_t device_id) : ExecutorMessageClient(device_id) {}
+    Status SendRequest(const deployer::ExecutorRequest &request, deployer::ExecutorResponse &resp,
+                       int64_t timeout) override {
+      if (request.has_exception_notify_request()) {
+        auto trans_id = request.exception_notify_request().exception_notify().trans_id();
+        if (trans_id == 999) {
+          return FAILED;
+        }
+      }
+      return SUCCESS;
+    }
+  };
+  MockExecutorMessageClientUDF handle_mock(0);
+  handle_mock.req_msg_queue_id_ = 100;
+  handle_mock.rsp_msg_queue_id_ = 101;
+  const auto get_stat_func_ = []() -> Status { return FAILED; };
+  EXPECT_EQ(handle_mock.Initialize(101, get_stat_func_, false), SUCCESS);
+  client.model_id_to_pids_[0].emplace_back(100);
+  client.model_id_to_pids_[0].emplace_back(101);
+  client.model_id_to_pids_[1].emplace_back(200);
+  client.pid_to_message_client_[100] = MakeUnique<MockExecutorMessageClientUDF>(0);
+  client.pid_to_message_client_[101] = MakeUnique<MockExecutorMessageClientUDF>(0);
+  deployer::DataFlowExceptionNotifyRequest req_body;
+  req_body.set_root_model_id(100);
+  req_body.mutable_exception_notify()->set_trans_id(1);
+  auto ret = client.DataFlowExceptionNotify(req_body);
+  EXPECT_NE(ret, SUCCESS);
+  req_body.set_root_model_id(0);
+  ret = client.DataFlowExceptionNotify(req_body);
+  EXPECT_EQ(ret, SUCCESS);
+  req_body.set_root_model_id(999);
+  ret = client.DataFlowExceptionNotify(req_body);
+  EXPECT_NE(ret, SUCCESS);
+  // model id exist but message client not exist
+  req_body.set_root_model_id(1);
+  ret = client.DataFlowExceptionNotify(req_body);
+  EXPECT_NE(ret, SUCCESS);
+  req_body.set_root_model_id(0);
+  req_body.mutable_exception_notify()->set_trans_id(999);
+  ret = client.DataFlowExceptionNotify(req_body);
+  EXPECT_NE(ret, SUCCESS);
   EXPECT_EQ(handle_mock.Finalize(), SUCCESS);
   RuntimeStub::Reset();
 }

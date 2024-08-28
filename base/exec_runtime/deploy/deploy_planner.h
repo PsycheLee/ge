@@ -255,7 +255,8 @@ class DeployPlan {
   DeployPlan::ModelDeployInfo &GetModelDeployInfos();
   const std::map<std::string, std::vector<std::string>> &GetTrimmingEdgesModelInstances() const;
   const std::vector<int32_t> GetBroadcastIndices(int32_t src_endpoint_index) const;
-
+  void SetEnableExceptionCatch(bool enable_exception_catch);
+  bool IsEnableExceptionCatch() const;
  private:
   friend class DeployPlannerBase;
   std::string model_name_;
@@ -277,6 +278,7 @@ class DeployPlan {
   std::map<std::string, DeployPlan::DeviceInfo> flow_recv_tag_name_to_local_device_info_;
   DynamicSchedPlan dynamic_sched_plan_;
   bool is_dynamic_sched_ = false;
+  bool enable_exception_catch_ = false;
   ModelDeployInfo model_deploy_infos_;
   std::map<std::string, std::vector<std::string>> trimmming_edges_model_instance_names_;
 };

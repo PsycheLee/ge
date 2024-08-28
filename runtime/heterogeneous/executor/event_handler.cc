@@ -56,6 +56,8 @@ void EventHandler::HandleEvent(deployer::ExecutorRequest &request,
     HandleSyncVarManagerRequest(request, response);
   } else if (request.has_clear_model_message()) {
     HandleClearModelRequest(request, response);
+  } else if (request.has_exception_notify_request()) {
+    HandleDataFlowExceptionNotifyRequest(request, response);
   } else {
     GELOGE(PARAM_INVALID, "[Handle][Event] failed, request has no content");
     response.set_error_code(UNSUPPORTED);
@@ -232,8 +234,7 @@ void EventHandler::HandleClearModelRequest(deployer::ExecutorRequest &request,
   std::vector<ExecutorContext::ModelHandle *> dynamic_model_handles;
   for (auto it = submodel_map->begin(); it != submodel_map->end(); it++) {
     ExecutorContext::ModelHandle *handle = it->second.get();
-    if (handle->GetClearModelHandle(davinci_model_runtime_ids,
-                                    dynamic_model_handles) != SUCCESS) {
+    if (handle->GetModelRuntimeIdOrHandle(davinci_model_runtime_ids, dynamic_model_handles) != SUCCESS) {
       response.set_error_code(FAILED);
       response.set_error_message("Failed to get clear model handle");
       return;
@@ -302,5 +303,88 @@ void EventHandler::DoClearModelPara(const std::vector<uint32_t> &davinci_model_r
     }
   }
   response.set_error_code(SUCCESS);
+}
+
+void EventHandler::HandleDataFlowExceptionNotifyRequest(deployer::ExecutorRequest &request,
+                                                        deployer::ExecutorResponse &response) {
+  GELOGD("[Handle][Exception notify] begin.");
+  const auto &exception_notify_request = request.exception_notify_request();
+  const auto &exception_notify = exception_notify_request.exception_notify();
+  const auto root_model_id = exception_notify_request.root_model_id();
+  std::map<uint32_t, std::unique_ptr<ExecutorContext::ModelHandle>> *submodel_map = nullptr;
+  if (context_->GetModel(root_model_id, submodel_map) != SUCCESS) {
+    GELOGE(FAILED, "No model found, model: %u", root_model_id);
+    response.set_error_code(FAILED);
+    response.set_error_message("No model found");
+    return;
+  }
+  std::vector<uint32_t> davinci_model_runtime_ids;
+  std::vector<ExecutorContext::ModelHandle *> dynamic_model_handles;
+  for (auto it = submodel_map->begin(); it != submodel_map->end(); it++) {
+    ExecutorContext::ModelHandle *handle = it->second.get();
+    if ((handle->GetScope() != exception_notify.scope()) || handle->IsInvokedNN()) {
+      GELOGI("scope[%s] is mismatch exception scope[%s] or is invoked nn[%d], ignore it, model: %u",
+             handle->GetScope().c_str(), exception_notify.scope().c_str(), static_cast<int32_t>(handle->IsInvokedNN()),
+             root_model_id);
+      continue;
+    }
+    auto get_ret = handle->GetModelRuntimeIdOrHandle(davinci_model_runtime_ids, dynamic_model_handles);
+    if (get_ret != SUCCESS) {
+      GELOGE(get_ret, "Failed to get model: %u", root_model_id);
+      response.set_error_code(get_ret);
+      response.set_error_message("get model runtime id or handle failed");
+      return;
+    }
+  }
+
+  Status notify_ret = DoDataFlowExceptionNotify(davinci_model_runtime_ids, dynamic_model_handles, exception_notify);
+  if (notify_ret != SUCCESS) {
+    response.set_error_code(notify_ret);
+    response.set_error_message("data flow exception notify failed");
+  } else {
+    response.set_error_code(SUCCESS);
+  }
+  GELOGD("[Handle][Exception notify] end.");
+}
+Status EventHandler::DoDataFlowExceptionNotify(const std::vector<uint32_t> &davinci_model_runtime_ids,
+                                               const std::vector<ExecutorContext::ModelHandle *> &dynamic_model_handles,
+                                               const deployer::DataFlowExceptionNotify &exception_notify) const {
+  uint32_t type = exception_notify.type();
+  uint64_t trans_id = exception_notify.trans_id();
+  // notify dynamic model async
+  const uint32_t parallel_num = static_cast<uint32_t>(dynamic_model_handles.size());
+  std::vector<std::future<Status>> fut_rets;
+  std::unique_ptr<ThreadPool> thread_pool;
+  if (parallel_num > 0) {
+    fut_rets.reserve(parallel_num);
+    thread_pool = MakeUnique<ThreadPool>(parallel_num);
+    if (thread_pool == nullptr) {
+      GELOGE(FAILED, "make unique for ThreadPool failed, parallel_num=%u", parallel_num);
+      return FAILED;
+    }
+    for (const auto dynamic_model_handle : dynamic_model_handles) {
+      auto fut = thread_pool->commit([dynamic_model_handle, type, trans_id]() -> Status {
+        GE_CHK_STATUS_RET_NOLOG(dynamic_model_handle->ExceptionNotify(type, trans_id));
+        return SUCCESS;
+      });
+      fut_rets.emplace_back(std::move(fut));
+    }
+  }
+  // davinci model sync
+  const auto ret = CpuTasks::ExceptionNotify(davinci_model_runtime_ids, type, trans_id);
+  if (ret != SUCCESS) {
+    GELOGE(FAILED, "ExecuteDataFlowExceptionNotify failed, model runtime ids=%s",
+           ToString(davinci_model_runtime_ids).c_str());
+    return ret;
+  }
+  // wait until dynamic model sync
+  for (auto &fut : fut_rets) {
+    auto fut_ret = fut.get();
+    if (fut_ret != SUCCESS) {
+      GELOGE(fut_ret, "DataFlowExceptionNotify to dynamic model failed, trans_id=%lu", trans_id);
+      return fut_ret;
+    }
+  }
+  return SUCCESS;
 }
 }  // namespace ge

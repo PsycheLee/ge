@@ -116,6 +116,33 @@ Status BuiltinThreadClient::ClearModelRunningData(uint32_t model_id, int32_t typ
   return SUCCESS;
 }
 
+Status BuiltinThreadClient::DataFlowExceptionNotify(const deployer::DataFlowExceptionNotifyRequest &req_body) {
+  auto executor_request = MakeShared<deployer::ExecutorRequest>();
+  GE_CHECK_NOTNULL(executor_request);
+  executor_request->set_type(deployer::ExecutorRequestType::kExecutorExceptionNotify);
+  auto exception_notify_req_body = executor_request->mutable_exception_notify_request();
+  GE_CHECK_NOTNULL(exception_notify_req_body);
+  *exception_notify_req_body = req_body;
+
+  std::shared_ptr<deployer::ExecutorResponse> executor_response;
+  GE_CHK_STATUS_RET(
+      engine_thread_.SendRequest(executor_request, executor_response, kDefaultTimeout),
+      "[DataFlowExceptionNotify] Failed to send request to executor, device_id = %d, trans_id = %lu, type=%u",
+      GetDeviceId(), exception_notify_req_body->exception_notify().trans_id(),
+      exception_notify_req_body->exception_notify().type());
+  GE_CHECK_NOTNULL(executor_response);
+  if (executor_response->error_code() != SUCCESS) {
+    GELOGE(FAILED, "[DataFlowExceptionNotify] failed, request = %s, error_code=%u, error_message = %s",
+           executor_request->DebugString().c_str(), executor_response->error_code(),
+           executor_response->error_message().c_str());
+    return FAILED;
+  }
+  GELOGI("send request to executor end, device_id = %d, trans_id = %lu, type=%u", GetDeviceId(),
+         exception_notify_req_body->exception_notify().trans_id(),
+         exception_notify_req_body->exception_notify().type());
+  return SUCCESS;
+}
+
 ProcStatus BuiltinThreadClient::GetSubProcStat() {
   return (engine_thread_.IsRunning() || (!heartbeat_listening_)) ? ProcStatus::NORMAL : ProcStatus::EXITED;
 }

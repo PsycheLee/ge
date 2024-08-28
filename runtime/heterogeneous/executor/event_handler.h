@@ -29,6 +29,7 @@ class EventHandler {
   void HandleBatchLoadRequest(deployer::ExecutorRequest &request, deployer::ExecutorResponse &response);
   void HandleUnloadRequest(deployer::ExecutorRequest &request, deployer::ExecutorResponse &response) const;
   void HandleClearModelRequest(deployer::ExecutorRequest &request, deployer::ExecutorResponse &response);
+  void HandleDataFlowExceptionNotifyRequest(deployer::ExecutorRequest &request, deployer::ExecutorResponse &response);
   void DoClearModel(const std::vector<uint32_t> &davinci_model_runtime_ids,
                     const std::vector<ExecutorContext::ModelHandle *> &dynamic_model_handles,
                     const int32_t clear_msg_type,
@@ -37,6 +38,9 @@ class EventHandler {
                         const std::vector<ExecutorContext::ModelHandle *> &dynamic_model_handles,
                         const int32_t clear_msg_type,
                         deployer::ExecutorResponse &response) const;
+  Status DoDataFlowExceptionNotify(const std::vector<uint32_t> &davinci_model_runtime_ids,
+                                   const std::vector<ExecutorContext::ModelHandle *> &dynamic_model_handles,
+                                   const deployer::DataFlowExceptionNotify &exception_notify) const;
   Status BatchLoadModels(deployer::ExecutorRequest &request);
   Status BatchParseAndLoadModels(const deployer::ExecutorRequest_BatchLoadModelMessage &model_messages);
 

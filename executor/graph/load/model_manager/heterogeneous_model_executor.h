@@ -26,6 +26,8 @@
 #include "graph/ge_local_context.h"
 #include "heterogeneous_model_io_helper.h"
 #include "inner_process_msg_forwarding.h"
+#include "data_flow_exception_handler.h"
+#include "data_flow_data_aligner.h"
 
 namespace ge {
 class FlowModelCallback;
@@ -175,6 +177,8 @@ class HeterogeneousModelExecutor {
   Status DequeueControlOutputs(const size_t replica_num, const int32_t timeout);
   Status DoDequeue(GeTensor &output_tensor, std::shared_ptr<AlignedPtr> &aligned_ptr,
                    ExchangeService::ControlInfo &control_info, const size_t output_index);
+  Status DoDequeueOnce(GeTensor &output_tensor, std::shared_ptr<AlignedPtr> &aligned_ptr,
+                       ExchangeService::ControlInfo &control_info, const size_t output_index);
   Status ValidateInputTensors(const vector<GeTensor> &inputs);
   Status ValidateInputOfMultiBatch(const vector<GeTensor> &inputs) const;
   void Run();
@@ -272,6 +276,12 @@ class HeterogeneousModelExecutor {
                                        std::vector<Tensor> &outputs);
   Status FreeDeviceDataDistribute();
 
+  Status AlignFetchData(const std::vector<uint32_t> &fetch_indexes, std::vector<GeTensor> &outputs, DataFlowInfo &info,
+                        const int32_t timeout);
+
+  Status GetOrCreateDataAligner(const std::vector<uint32_t> &fetch_indexes,
+                                std::shared_ptr<DataFlowDataAligner> &data_aligner);
+
   FlowModelPtr flow_model_;
   std::shared_ptr<const ModelRelation> model_relation_;
   uint32_t deployed_model_id_;
@@ -283,6 +293,7 @@ class HeterogeneousModelExecutor {
   std::vector<DeployQueueAttr> control_output_queue_attrs_;
   std::function<Status(void)> dev_abnormal_callback_;
   HeterogeneousModelIoHelper io_helper_;
+  DataFlowExceptionHandler exception_handler_;
   size_t replica_num_ = 1U;
   std::vector<GeTensorDescPtr> input_tensor_desc_;
   std::vector<GeTensorDescPtr> output_tensor_desc_;
@@ -343,6 +354,13 @@ class HeterogeneousModelExecutor {
   BlockingQueue<domi::SubmodelStatus> status_messages_queue_;
 
   InnerProcessMsgForwarding process_forwarding_;
+
+  // model io align attr is used for output
+  InputAlignAttrs align_attrs_;
+  // key is fetch indexes.
+  std::map<std::vector<uint32_t>, std::shared_ptr<DataFlowDataAligner>> data_aligner_map_;
+  std::map<uint32_t, std::shared_ptr<DataFlowDataAligner>> input_to_data_aligner_map_;
+  std::mutex data_aligner_mu_;
 };
 }  // namespace ge
 #endif  // EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_DEPLOY_HETEROGENEOUS_MODEL_EXECUTOR_H_

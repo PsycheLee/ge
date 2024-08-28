@@ -21,11 +21,11 @@ constexpr const char *kKernelNameModelEschedPriority = "AicpuModelEschedPriority
 constexpr const char *kKernelNameModelStop = "AICPUModelStop";
 constexpr const char *kKernelNameModelClear = "AICPUModelClearInputAndRestart";
 constexpr const char *kKernelNameCheckSupported = "CheckKernelSupported";
+constexpr const char *kKernelNameProcessDataException = "ProcessDataException";
 constexpr int32_t kDefaultPriority = 0;
 constexpr uint32_t kKernelBlockDim = 1U;
 constexpr int32_t kClearTypeStop = 1;
 constexpr int32_t kClearTypeClear = 2;
-
 }  // namespace
 
 Status CpuTasks::ExecuteKernel(const std::string &kernel_name, const std::vector<uint8_t> &args) {
@@ -80,6 +80,44 @@ Status CpuTasks::ExecuteModelClearTask(const int32_t clear_type,
   param_re_deploy_config->modelIdNum = davinci_model_runtime_ids.size();
   param_re_deploy_config->modelIdsAddr = PtrToValue(model_ids_addr);
   return ExecuteKernel(kernel_name_clear_model, task_args);
+}
+
+Status CpuTasks::ExceptionNotify(const std::vector<uint32_t> &davinci_model_runtime_ids, uint32_t type,
+                                 uint64_t trans_id) {
+  if (davinci_model_runtime_ids.empty()) {
+    return SUCCESS;
+  }
+
+  void *model_ids_addr = nullptr;
+  const uint64_t model_ids_size = davinci_model_runtime_ids.size() * sizeof(uint32_t);
+  GE_CHK_RT_RET(rtMalloc(&model_ids_addr, model_ids_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+  GE_MAKE_GUARD(model_ids_addr, [model_ids_addr]() { GE_CHK_RT(rtFree(model_ids_addr)); });
+  GE_CHK_RT_RET(rtMemcpy(model_ids_addr, model_ids_size, davinci_model_runtime_ids.data(), model_ids_size,
+                         RT_MEMCPY_HOST_TO_DEVICE));
+  const auto args_size = sizeof(DataFlowExceptionNotify);
+  std::vector<uint8_t> task_args(args_size, 0U);
+  auto notify_info = PtrToPtr<uint8_t, DataFlowExceptionNotify>(task_args.data());
+  notify_info->transId = trans_id;
+  notify_info->type = type;
+  notify_info->modelIdNum = davinci_model_runtime_ids.size();
+  notify_info->modelIdsAddr = PtrToValue(model_ids_addr);
+  GE_CHK_STATUS_RET(ExecuteKernel(kKernelNameProcessDataException, task_args),
+                    "Failed to notify exception to aicpu, trans_id=%lu, type=%u.", trans_id, type);
+  GELOGI("notify exception to aicpu end, trans_id=%lu, type=%u.", trans_id, type);
+  return SUCCESS;
+}
+
+Status CpuTasks::CheckSupportExceptionNotify() {
+  bool is_supported = false;
+  GE_CHK_STATUS_RET(CheckAicpuTsKernelSupported(kKernelNameProcessDataException, is_supported));
+  GE_CHK_BOOL_RET_STATUS(is_supported, FAILED,
+                         "Aicpu does not support exception notify. Please update software or unset exception catch.");
+  return SUCCESS;
+}
+
+Status CpuTasks::CheckAicpuTsKernelSupported(const std::string &kernel_name, bool &is_supported) {
+  constexpr const char *ts_kernel_prefix = "tsKernel:";
+  return ExecuteCheckSupported(ts_kernel_prefix + kernel_name, is_supported);
 }
 
 Status CpuTasks::ExecuteCheckSupported(const std::string &kernel_name, bool &is_supported) {
