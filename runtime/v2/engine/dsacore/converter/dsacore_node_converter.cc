@@ -168,6 +168,7 @@ LowerResult LoweringDsaCoreNodeCommon(const ge::NodePtr &node, const LowerInput 
   inputs.emplace_back(sqe_data_holder);
   inputs.emplace_back(workspaces_addr_holder);
   inputs.emplace_back(workspaces_size_holder);
+  inputs.emplace_back(lower_input.global_data->GetStream());
   LoweringDsaNodeFillTaskInfo(inputs, input_addrs, output_addrs, dsa_task);
 
   // 4. SQE update
