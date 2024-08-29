@@ -28,7 +28,8 @@ ge::Status CheckDeviceSupportBlockingAicpuOpProcess(bool &is_support) {
   return ge::SUCCESS;
 }
 
-ge::Status DistributeWaitTaskForAicpuBlockingOp(rtStream_t stream, rtEvent_t rt_event, const char *op_name) {
+ge::Status DistributeWaitTaskForAicpuBlockingOp(rtStream_t stream, const AicpuArgsHandler *arg_handler, const char *op_name) {
+  const auto rt_event = arg_handler->GetRtEvent();
   GE_ASSERT_NOTNULL(rt_event);
   GE_ASSERT_RT_OK(rtSetTaskTag(op_name));
   GE_ASSERT_RT_OK(rtStreamWaitEvent(stream, rt_event));

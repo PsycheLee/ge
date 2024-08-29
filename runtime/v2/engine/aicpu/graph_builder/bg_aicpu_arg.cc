@@ -27,6 +27,7 @@ namespace gert {
 namespace bg {
 namespace {
 constexpr size_t kArgSize = 2U;
+const std::string AICPU_NAME_BLOCKING_OP_TIMEOUT = "_blocking_op_timeout";
 
 Shape GetShapeFromGeShape(const ge::GeShape &ge_shape) {
   Shape shape;
@@ -63,14 +64,19 @@ BlockInfo InitBlockInfo(const ge::OpDescPtr &op_desc, const bool &is_memcpy_task
   rtEvent_t rt_event = nullptr;
   uint32_t event_id = 0;
   bool is_blocking_aicpu_op = false;
+  uint32_t async_timeout = 0xFFFF;
   if (!is_memcpy_task) {
     (void) ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_IS_BLOCKING_OP, is_blocking_aicpu_op);
+    if (op_desc->HasAttr(AICPU_NAME_BLOCKING_OP_TIMEOUT)) {
+      (void)ge::AttrUtils::GetInt(op_desc, AICPU_NAME_BLOCKING_OP_TIMEOUT, async_timeout);
+    }
   }
 
   BlockInfo block_info;
   block_info.rt_event = ValueHolder::CreateConst(&rt_event, sizeof(rt_event));
   block_info.event_id = ValueHolder::CreateConst(&event_id, sizeof(event_id));
   block_info.is_block_op = ValueHolder::CreateConst(&is_blocking_aicpu_op, sizeof(is_blocking_aicpu_op));
+  block_info.async_timeout = ValueHolder::CreateConst(&async_timeout, sizeof(async_timeout));
 
   if (is_blocking_aicpu_op) {
     bool is_device_support = false;
@@ -157,7 +163,7 @@ std::vector<ValueHolderPtr> BuildTfAicpuArgImpl(const ge::NodePtr node, const Tf
   BlockInfo block_info = InitBlockInfo(node->GetOpDesc(), is_memcpy_task);
   inputs.emplace_back(block_info.is_block_op);
   inputs.emplace_back(block_info.rt_event);
-
+  inputs.emplace_back(block_info.async_timeout);
   // workspace/task_info
   const auto task_info = kernel_ex_def.task_info();
   const size_t task_size = task_info.size();
@@ -209,6 +215,7 @@ std::vector<ValueHolderPtr> BuildCCAicpuArgImpl(const ge::NodePtr node, const do
   BlockInfo block_info = InitBlockInfo(node->GetOpDesc(), is_memcpy_task);
   inputs.emplace_back(block_info.is_block_op);
   inputs.emplace_back(block_info.rt_event);
+  inputs.emplace_back(block_info.async_timeout);
 
   // kernel_name
   const auto &kernel_name = kernel_def.kernel_name();

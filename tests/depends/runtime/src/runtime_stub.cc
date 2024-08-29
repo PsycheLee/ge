@@ -387,6 +387,7 @@ rtError_t RuntimeStub::rtModelCreate(rtModel_t *model, uint32_t flag) {
 rtError_t RuntimeStub::rtModelGetTaskId(void *handle, uint32_t *task_id, uint32_t *stream_id) {
   return RT_ERROR_NONE;
 }
+
 rtError_t RuntimeStub::rtStreamWaitEvent(rtStream_t stream, rtEvent_t event) {
   return GET_STUB_RETURN_VALUE(rtStreamWaitEvent, rtError_t, RT_ERROR_NONE);
 }
@@ -1755,6 +1756,11 @@ RTS_API rtError_t rtDevVA2PA(uint64_t devAddr, uint64_t len, rtStream_t stm, boo
   (void)stm;
   (void)isAsync;
   return 0;
+}
+
+rtError_t rtStreamWaitEventWithTimeout(rtStream_t stream, rtEvent_t event, uint32_t timeout)
+{
+    return RT_ERROR_NONE;
 }
 
 rtError_t rtModelCheckCompatibility(const char_t *OmSoCVersion, const char_t *OMArchVersion) {

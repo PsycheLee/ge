@@ -206,6 +206,14 @@ ge::graphStatus UpdateAicpuIoAddr(KernelContext *context) {
 }
 REGISTER_KERNEL(UpdateAicpuIoAddr).RunFunc(UpdateAicpuIoAddr);
 
+ge::graphStatus DistributeAsyncWaitTask(rtStream stream, const std::string &op_name, const AicpuArgsHandler *args_handler) {
+  const auto is_block_op = args_handler->IsBlockOp();
+  if (is_block_op) {
+    GE_ASSERT_RT_OK(DistributeWaitTaskForAicpuBlockingOp(stream, args_handler, op_name.c_str()));
+  }
+  return SUCCESS;
+}
+
 ge::graphStatus AicpuLaunchTfKernel(KernelContext *context) {
   auto args_handler = context->GetInputPointer<AicpuArgsHandler>(static_cast<size_t>(LaunchCommon::kArgsHandler));
   auto stream = context->GetInputValue<rtStream_t>(static_cast<size_t>(LaunchCommon::kStream));
@@ -215,13 +223,7 @@ ge::graphStatus AicpuLaunchTfKernel(KernelContext *context) {
   const auto &op_name = args_handler->GetNodeName();
   GE_ASSERT_RT_OK(rtAicpuKernelLaunchExWithArgs(rtKernelType_t::KERNEL_TYPE_FWK, op_name.c_str(), 1U, &arg_ex, nullptr,
                                                 stream, RT_KERNEL_DEFAULT));
-  const auto is_block_op = args_handler->IsBlockOp();
-  if (is_block_op) {
-    const auto rt_event = args_handler->GetRtEvent();
-    GE_ASSERT_NOTNULL(rt_event);
-    GE_ASSERT_RT_OK(DistributeWaitTaskForAicpuBlockingOp(stream, rt_event, op_name.c_str()));
-  }
-  return SUCCESS;
+  return DistributeAsyncWaitTask(stream, op_name, args_handler);
 }
 REGISTER_KERNEL(AicpuLaunchTfKernel).RunFunc(AicpuLaunchTfKernel).TracePrinter(PrintTfLaunchArgs);
 
@@ -243,13 +245,7 @@ ge::graphStatus AicpuLaunchCCKernel(KernelContext *context) {
   GE_ASSERT_RT_OK(rtAicpuKernelLaunchExWithArgs(rt_kernel_type, op_name.c_str(), block_dim, &arg_ex, nullptr, stream,
                                                 flag));
 
-  const auto &is_block_op = args_handler->IsBlockOp();
-  if (is_block_op) {
-    const auto &rt_event = args_handler->GetRtEvent();
-    GE_ASSERT_NOTNULL(rt_event);
-    GE_ASSERT_RT_OK(DistributeWaitTaskForAicpuBlockingOp(stream, rt_event, op_name.c_str()));
-  }
-  return SUCCESS;
+  return DistributeAsyncWaitTask(stream, op_name, args_handler);
 }
 REGISTER_KERNEL(AicpuLaunchCCKernel).RunFunc(AicpuLaunchCCKernel).TracePrinter(PrintCCLaunchArgs);
 

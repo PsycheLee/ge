@@ -90,6 +90,14 @@ class AicpuArgsHandler {
     return rtEvent_;
   }
 
+  void SetAsyncTimeout(const uint32_t async_timeout) {
+    async_timeout_ = async_timeout;
+  }
+
+  uint32_t GetAsyncTimeout() const {
+    return async_timeout_;
+  }
+
   ge::graphStatus MallocMem();
 
   void ResetHostInputInfo();
@@ -107,6 +115,7 @@ class AicpuArgsHandler {
   const bool need_device_ext_;
   bool is_block_op_ = false;
   rtEvent_t rtEvent_ = nullptr;
+  uint32_t async_timeout_ = 0xFFFF;
 
   // for rtKernelLaunch
   rtAicpuArgsEx_t args_;
