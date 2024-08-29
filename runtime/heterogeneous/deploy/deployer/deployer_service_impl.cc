@@ -55,6 +55,7 @@ REGISTER_REQUEST_PROCESSOR(deployer::kInitProcessResource, DeployerServiceImpl::
 REGISTER_REQUEST_PROCESSOR(deployer::kHeartbeat, DeployerServiceImpl::HeartbeatProcess);
 REGISTER_REQUEST_PROCESSOR(deployer::kDatagwSchedInfo, DeployerServiceImpl::DataGwSchedInfo);
 REGISTER_REQUEST_PROCESSOR(deployer::kClearModelData, DeployerServiceImpl::ClearModelRunningData);
+REGISTER_REQUEST_PROCESSOR(deployer::kDataFlowExceptionNotify, DeployerServiceImpl::DataFlowExceptionNotifyProcess);
 
 DeployerServiceImpl &DeployerServiceImpl::GetInstance() {
   static DeployerServiceImpl instance;
@@ -277,6 +278,17 @@ void DeployerServiceImpl::ClearModelRunningData(DeployContext &context,
     GELOGE(FAILED, "Failed to clear data.");
     response.set_error_code(FAILED);
     response.set_error_message("Failed to clear data");
+  }
+}
+void DeployerServiceImpl::DataFlowExceptionNotifyProcess(DeployContext &context,
+                                                         const deployer::DeployerRequest &request,
+                                                         deployer::DeployerResponse &response) {
+  const auto &req_body = request.exception_notify_request();
+  auto ret = context.DataFlowExceptionNotifyProcess(req_body);
+  if (ret != SUCCESS) {
+    GELOGE(FAILED, "Failed to process data flow exception notify data.");
+    response.set_error_code(FAILED);
+    response.set_error_message("Failed to process data flow exception notify data");
   }
 }
 }  // namespace ge

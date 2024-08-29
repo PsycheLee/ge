@@ -65,8 +65,10 @@ class LLMDataDistWrapper {
 
   static ge::Status RemoveCacheKey(const CacheKeyTuple &cache_key_tuple);
 
-  static std::pair<ge::Status, std::vector<TensorIdAndDesc>> GetCachedTensor(int64_t cache_id,
-                                                                             int32_t tensor_index);
+  static std::pair<ge::Status, std::vector<TensorIdAndDesc>> GetCachedTensor(int64_t cache_id, int32_t tensor_index);
+
+  static ge::Status SwapBlocks(const CacheTuple &src, const CacheTuple &dst, const uint64_t block_size,
+                               const uint32_t type, const std::vector<std::pair<int64_t, int64_t>> &block_mapping);
 
   static ge::Status SwitchRole(const std::string &role, std::map<std::string, std::string> &options);
 

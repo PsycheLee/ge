@@ -39,9 +39,6 @@ constexpr const char *OPTION_MOMORY_POOL_THRESHOLD = "ge.experiment.memory_pool_
 constexpr const char *OPTION_FLOAT_OVERFLOW_MODE = "ge.exec.float_overflow_mode";
 constexpr const char *OPTION_FLOAT_OVERFLOW_MODE_SATURATION = "saturation";
 constexpr const char *ATTR_NAME_IS_DATA_FLOW_GRAPH = "_dflow_is_data_flow_graph";
-constexpr const char *ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_MAX_CACHE_NUM = "_inputs_align_max_cache_num";
-constexpr const char *ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_TIMEOUT = "_inputs_align_timeout";
-constexpr const char *ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_DROPOUT = "_inputs_align_dropout";
 const std::string kUdfBuildInFuncNamePrefix = "_BuiltIn_";
 const std::string kUdfResourceSubDir = "udf_resource";
 constexpr size_t kMaxTransferPoolSize = 12U;
@@ -52,43 +49,6 @@ const std::unordered_set<string> kTransferOptionsWhiteList{
     STATIC_MODEL_ADDR_FIXED, OPTION_EXEC_STREAM_SYNC_TIMEOUT, OPTION_MOMORY_POOL_THRESHOLD,
     OPTION_ES_MAX_REMOTEOP_NUM_PER_STREAM, OPTION_EXECUTE_TIMES,
     OPTION_EXEC_PROFILING_MODE, OPTION_EXEC_PROFILING_OPTIONS};
-
-Status GetModelInputAlignAttrs(const FlowModelPtr &flow_model, InputAlignAttrs &input_align_attrs) {
-  if (flow_model == nullptr) {
-    return SUCCESS;
-  }
-  const auto &root_graph = flow_model->GetRootGraph();
-  GE_CHECK_NOTNULL(root_graph);
-  int64_t cache_num = 0;
-  if (AttrUtils::GetInt(root_graph, ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_MAX_CACHE_NUM, cache_num)) {
-    // max cache num is 1024.
-    GE_CHK_BOOL_RET_STATUS((cache_num >= 0) && (cache_num <= 1024), PARAM_INVALID,
-                           "attr[%s]=%ld is out of range [0, 1024]", ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_MAX_CACHE_NUM,
-                           cache_num);
-  } else {
-    GELOGI("no align attrs configured, graph=%s.", root_graph->GetName().c_str());
-    return SUCCESS;
-  }
-  int64_t timeout = 0;
-  if (AttrUtils::GetInt(root_graph, ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_TIMEOUT, timeout)) {
-    // -1 means no time out, max value is 600 * 1000ms
-    GE_CHK_BOOL_RET_STATUS((timeout == (-1)) || ((timeout > 0) && (timeout <= 600 * 1000)), PARAM_INVALID,
-                           "attr[%s]=%ld is invalid, must be -1 or in range(0, 600 * 1000]",
-                           ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_TIMEOUT, timeout);
-  } else {
-    GELOGE(PARAM_INVALID, "attr[%s] is not configured, graph=%s.", ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_MAX_CACHE_NUM,
-           root_graph->GetName().c_str());
-    return PARAM_INVALID;
-  }
-  bool drop_when_not_aligned = false;
-  (void)AttrUtils::GetBool(root_graph, ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_DROPOUT, drop_when_not_aligned);
-  GELOGI("graph[%s] align attrs, align_max_cache_num=%ld, align_timeout=%ld, drop_when_not_align=%d.",
-         root_graph->GetName().c_str(), cache_num, timeout, static_cast<int32_t>(drop_when_not_aligned));
-  input_align_attrs.align_max_cache_num = static_cast<int32_t>(cache_num);
-  input_align_attrs.align_timeout = static_cast<int32_t>(timeout);
-  input_align_attrs.drop_when_not_align = drop_when_not_aligned;
-  return SUCCESS;
-}
 }  // namespace
 
 FlowModelSender::~FlowModelSender() {
@@ -530,9 +490,11 @@ Status FlowModelSender::SendDatagwSchedInfo(std::map<std::string, const DeployPl
 }
 
 Status FlowModelSender::TransferDataGwDeployPlan(DeployState &deploy_state) {
-  if (!deploy_state.GetIsDynamicSched()) {
-    GEEVENT("DynamicSched dynamic sched model close, root_model_id=%u don't need send config to flowgw.",
-            deploy_state.GetRootModelId());
+  if (!deploy_state.GetIsDynamicSched() && !deploy_state.IsEnableExceptionCatch()) {
+    GEEVENT(
+        "DynamicSched dynamic sched model close and exception catch disable, root_model_id=%u, "
+        "don't need send config to flowgw.",
+        deploy_state.GetRootModelId());
     return SUCCESS;
   }
   std::map<std::string, const DeployPlan::DeviceInfo *> datagw_devices_used;
@@ -667,7 +629,7 @@ void FlowModelSender::AddDynamicSchedInfo(const DeployState &deploy_state, const
     GELOGI("DynamicSched single instance model no need report status, model name=%s.",
            model_instance_name.c_str());
   }
-  if (instance_num > 1U) {
+  if ((instance_num > 1U) || deploy_state.IsEnableExceptionCatch()) {
     const auto &dynamic_sched_model = deploy_state.GetDeployPlan().GetSubmodels();
     auto iter = dynamic_sched_model.find(model_instance_name);
     if (iter != dynamic_sched_model.end()) {
@@ -703,9 +665,8 @@ Status FlowModelSender::BuildSubmodelDescs(
     devices_used[submodel_desc.device_info.GetKey()] = &submodel_desc.device_info;
     model_instances[submodel_desc.model->GetModelName()].emplace_back(name_and_submodel_desc.first);
   }
-  InputAlignAttrs input_align_attrs{};
-  GE_CHK_STATUS_RET(GetModelInputAlignAttrs(deploy_state.GetFlowModel(), input_align_attrs),
-                    "Failed to get model input align attrs.");
+  const InputAlignAttrs &input_align_attrs = deploy_state.GetInputAlignAttrs();
+  bool enable_exception_catch = deploy_state.IsEnableExceptionCatch();
   for (const auto &it : grouped_submodels) {
     const auto &submodel_instances = it.second;
     auto replica_num = static_cast<uint32_t>(model_instances[it.first].size());
@@ -742,6 +703,7 @@ Status FlowModelSender::BuildSubmodelDescs(
                           "Failed to get saved path result of cache is not compatible.");
         submodel_desc.set_saved_model_file_path(saved_model_path);
         submodel_desc.set_is_builtin_udf(submodel_info.model->GetIsBuiltinModel());
+        submodel_desc.set_enable_exception_catch(enable_exception_catch);
         GELOGD("Set saved model file path [%s].", saved_model_path.c_str());
         submodel_desc.set_is_remote_model(saved_model_path == gen_model_file_path);
         submodel_desc.set_submodel_id(deploy_state.GetSubmodelId(model_name));

@@ -74,6 +74,9 @@ class LLMDataDist {
                                 const std::string &req_desc = "");
 
   ge::Status SwitchRole(const std::string &role, const std::map<std::string, std::string> &options);
+
+  ge::Status SwapBlocks(const Cache &src, const Cache &dst, const uint64_t block_size, const uint32_t type,
+                        const std::vector<std::pair<int64_t, int64_t>> &block_mapping);
  private:
   class Impl;
   std::unique_ptr<Impl> impl_;

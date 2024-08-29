@@ -193,6 +193,7 @@ Status HeterogeneousModelDeployer::BuildDeployPlan(DeployState &deploy_state) {
   // build deploy plan
   DeployPlan deploy_plan;
   deploy_plan.SetIsDynamicSched(deploy_state.GetIsDynamicSched());
+  deploy_plan.SetEnableExceptionCatch(deploy_state.IsEnableExceptionCatch());
   GE_CHK_STATUS_RET_NOLOG(ResourceManager::GetInstance().AllocateResources(flow_model, deploy_plan));
   BuildModelEschedPriority(flow_model, deploy_plan);
   GE_CHK_STATUS_RET_NOLOG(RankDeployPlanner::BuildPlan(deploy_state, deploy_plan));

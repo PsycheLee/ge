@@ -251,6 +251,37 @@ TEST_F(PsModelExecutorTest, GenModelCfgForUpdate_EmbeddingPsUpdateModel_Success)
   GetThreadLocalContext().SetGraphOption(graph_options);
 }
 
+TEST_F(PsModelExecutorTest, LoadModel_EmbeddingEvictModel_Success) {
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
+  auto &dispatcher = CpuSchedEventDispatcher::GetInstance();
+  EXPECT_EQ(dispatcher.Initialize(0, false), SUCCESS);
+  {
+    auto root_model = BuildRootModel({-1});
+    const auto &root_graph = root_model->GetRootGraph();
+    (void) AttrUtils::SetInt(root_graph, ATTR_NAME_EMBEDDING_GRAPH_FLAG, 4);
+    std::map<std::string, std::string> graph_options = GetThreadLocalContext().GetAllGraphOptions();
+    graph_options[OPTION_EXEC_RANK_TABLE_ADDR] = "10";
+    graph_options[OPTION_EXEC_RANK_TABLE_LEN] = "10";
+    graph_options[OPTION_EXEC_RANK_ID] = "10";
+    graph_options[OPTION_EXEC_ROLE_TABLE_ADDR] = "10";
+    graph_options[OPTION_EXEC_ROLE_TABLE_LEN] = "10";
+    graph_options[OPTION_EXEC_HCOM_GROUPLIST] = "[{\"group_name\":\"test1\", \"group_rank_list\":[1, 2]},"\
+        "{\"group_name\":\"test2\", \"group_rank_list\":[1, 2]}]";
+    GetThreadLocalContext().SetGraphOption(graph_options);
+
+    MockPsModelExecutor executor(0);
+    executor.aicpu_handle_ = (void *) 0x12345678;
+    ModelQueueParam model_queue_param{};
+    EXPECT_EQ(executor.LoadModel(root_model, model_queue_param), SUCCESS);
+    rtStreamDestroy(executor.stream_);
+    executor.UnloadModel();
+
+    graph_options.clear();
+    GetThreadLocalContext().SetGraphOption(graph_options);
+  }
+  dispatcher.Finalize();
+}
+
 TEST_F(PsModelExecutorTest, LoadModel_EmbeddingSaveModel_Success) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
   auto &dispatcher = CpuSchedEventDispatcher::GetInstance();

@@ -150,7 +150,7 @@ class EmbeddingServicePass : public GraphPass {
 
   static Status CreateNetOutputForSave(const ComputeGraphPtr &graph, const int32_t save_index, NodePtr &netoutput_node);
 
-  static Status CreateRemoteSaveNode(const ComputeGraphPtr &graph, const int32_t save_index,
+  static Status CreateRemoteSaveNode(const ComputeGraphPtr &graph, const std::string &name_suffix,
                                      const std::string &node_type, const std::string &group,
                                      NodePtr &node);
 
@@ -178,9 +178,14 @@ class EmbeddingServicePass : public GraphPass {
 
   Status BuildSaveEvictSubgraph(const ComputeGraphPtr &graph, const NodePtr &save_or_evict_node);
 
-  Status CreateNpuSubgraphForSave(const ComputeGraphPtr &graph, const int32_t index, const std::string &group);
+  Status CreateNpuSubgraphForSave(const ComputeGraphPtr &graph, const NodePtr &new_node, 
+                                  const int32_t index, const std::string &group, 
+                                  const std::string &type);
 
   Status CreateNpuSubgraphForEvict(const ComputeGraphPtr &graph, const int32_t index, const std::string &group);
+
+  static Status CreateAndLinkInputNodeForSaveRestore(const ComputeGraphPtr &graph, const NodePtr &input_node,
+                                                     const int32_t index);
 
   Status CreateRemoteAllGatherNode(const ComputeGraphPtr &graph, const int32_t save_index, const std::string &node_type,
                                    NodePtr &node, const int32_t rank_size);

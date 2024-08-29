@@ -15,7 +15,7 @@ from llm_datadist.utils import log
 from llm_datadist.configs import LLMReq
 from llm_datadist.status import LLMException, LLMStatusCode, raise_if_false
 from llm_datadist.data_type import DataType, python_dtype_2_dwrapper_dtype
-from llm_datadist.v2.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey
+from llm_datadist.v2.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement
 from llm_datadist import llm_wrapper
 
 # UINT64_MAX
@@ -27,8 +27,10 @@ def clone_cache_desc(cache_desc: CacheDesc) -> CacheDesc:
     return CacheDesc(cache_desc.num_tensors,
                      cache_desc.shape[:],
                      cache_desc.data_type,
+                     cache_desc.placement,
                      cache_desc.batch_dim,
-                     cache_desc.seq_len_dim_index)
+                     cache_desc.seq_len_dim_index,
+                     cache_desc.kv_tensor_format)
 
 
 def verify_cache_shape(shape: List[int]) -> None:
@@ -97,7 +99,8 @@ class CacheDescParser(object):
                      f'seq_len_dim_index = {seq_len_dim_index}')
         kv_tensor_format = options.get("llm.kvTensorFormat", None)
         kv_data_type = to_data_type(kv_data_types[0])
-        cache_desc = CacheDesc(len(kv_shapes), kv_shape, kv_data_type, 0, seq_len_dim_index, kv_tensor_format)
+        cache_desc = CacheDesc(len(kv_shapes), kv_shape, kv_data_type, Placement.DEVICE, 0, seq_len_dim_index,
+                               kv_tensor_format)
         log.info(f'parse cache_desc from option, value = {cache_desc}')
         return cache_desc
 

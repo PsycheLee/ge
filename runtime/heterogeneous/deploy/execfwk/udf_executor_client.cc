@@ -399,6 +399,72 @@ Status UdfExecutorClient::ClearModelRunningData(uint32_t model_id, int32_t type,
   return ret;
 }
 
+Status UdfExecutorClient::GetModelMessageClients(
+    uint32_t root_model_id, std::map<pid_t, std::shared_ptr<ExecutorMessageClient>> &pid_and_message_clients) {
+  std::unique_lock<std::mutex> guard(mutex_);
+  const auto pid_iter = model_id_to_pids_.find(root_model_id);
+  if (pid_iter == model_id_to_pids_.cend()) {
+    GELOGE(FAILED, "Can not find udf execute process for model %u.", root_model_id);
+    return FAILED;
+  }
+  for (const auto &pid : pid_iter->second) {
+    const auto handle_iter = pid_to_message_client_.find(pid);
+    if (handle_iter == pid_to_message_client_.cend()) {
+      GELOGE(FAILED, "Cant find executor handle for pid %d", pid);
+      return FAILED;
+    }
+    pid_and_message_clients[pid] = handle_iter->second;
+  }
+  return SUCCESS;
+}
+
+Status UdfExecutorClient::DataFlowExceptionNotify(const deployer::DataFlowExceptionNotifyRequest &req_body) {
+  uint32_t root_model_id = req_body.root_model_id();
+  std::map<pid_t, std::shared_ptr<ExecutorMessageClient>> notify_pid_and_message_clients;
+  GE_CHK_STATUS_RET(GetModelMessageClients(root_model_id, notify_pid_and_message_clients),
+                    "Failed to get message clients for model %u", root_model_id);
+  deployer::ExecutorRequest executor_request;
+  executor_request.set_type(deployer::ExecutorRequestType::kExecutorExceptionNotify);
+  auto exception_notify_req_body = executor_request.mutable_exception_notify_request();
+  GE_CHECK_NOTNULL(exception_notify_req_body);
+  *exception_notify_req_body = req_body;
+
+  const uint32_t parallel_num = (notify_pid_and_message_clients.size() > kMaxThreadNumToSendMsg)
+                                    ? kMaxThreadNumToSendMsg
+                                    : notify_pid_and_message_clients.size();
+  std::vector<std::future<Status>> fut_rets;
+  fut_rets.reserve(notify_pid_and_message_clients.size());
+  ThreadPool pool(parallel_num);
+  for (const auto &pid_and_client : notify_pid_and_message_clients) {
+    pid_t pid = pid_and_client.first;
+    auto client = pid_and_client.second;
+    auto fut = pool.commit([pid, client, &executor_request, &req_body, this]() -> Status {
+      deployer::ExecutorResponse executor_response;
+      GE_CHK_STATUS_RET(client->SendRequest(executor_request, executor_response),
+                        "[Send][DataFlowExceptionNotify] failed to executor, pid = %d", pid);
+      if (executor_response.error_code() != SUCCESS) {
+        GELOGE(FAILED, "[Send][DataFlowExceptionNotify] failed, request = %s, error_code=%u, error_message = %s",
+               executor_request.DebugString().c_str(), executor_response.error_code(),
+               executor_response.error_message().c_str());
+        return FAILED;
+      }
+      GELOGI("[Send][DataFlowExceptionNotify] to executor end, device_id = %d, pid = %d, trans_id = %lu, type=%u",
+             GetDeviceId(), pid, req_body.exception_notify().trans_id(), req_body.exception_notify().type());
+      return SUCCESS;
+    });
+    fut_rets.emplace_back(std::move(fut));
+  }
+  auto ret = SUCCESS;
+  for (auto &fut : fut_rets) {
+    auto task_ret = fut.get();
+    if (task_ret != SUCCESS) {
+      GELOGE(FAILED, "Send or get response failed.");
+      ret = task_ret;
+    }
+  }
+  return ret;
+}
+
 Status UdfExecutorClient::UnloadModel(uint32_t model_id) {
   std::vector<pid_t> pids;
   {

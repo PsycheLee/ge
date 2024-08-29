@@ -271,7 +271,7 @@ TEST_F(UtestModelHelper, SaveModelIntroduction) {
   std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();
   GeModelPtr ge_model = std::make_shared<GeModel>();
   size_t model_index = 0U;
-  EXPECT_EQ(model_helper.SaveModelIntroduction(om_file_save_helper, ge_model, model_index), FAILED);
+  EXPECT_NE(model_helper.SaveModelIntroduction(om_file_save_helper, ge_model, model_index), SUCCESS);
 }
 
 TEST_F(UtestModelHelper, LoadPartInfoFromModel) {
@@ -568,6 +568,38 @@ TEST_F(UtestModelHelper, LoadRootModel_GetFileConstantWeightDirWithWrongWeightPa
   EXPECT_NE(model_helper.LoadRootModel(model_data), SUCCESS);
   system(("rm -rf " + output_file).c_str());
 }
+
+TEST_F(UtestModelHelper, SaveOutNodesFromRootGraph) {
+  ModelHelper model_helper;  // 默认为离线模型
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
+  AttrUtils::SetBool(graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, true);
+  GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  ge::ComputeGraphPtr subgraph1 = std::make_shared<ge::ComputeGraph>("subgraph1");
+  GeModelPtr ge_model1 = std::make_shared<GeModel>();
+  ge_model1->SetGraph(subgraph1);
+  ge_root_model->subgraph_instance_name_to_model_["subgraph1"] = ge_model1;
+
+  ge::ComputeGraphPtr subgraph2 = std::make_shared<ge::ComputeGraph>("subgraph2");
+  GeModelPtr ge_model2 = std::make_shared<GeModel>();
+  ge_model2->SetGraph(subgraph2);
+  ge_root_model->subgraph_instance_name_to_model_["subgraph2"] = ge_model2;
+
+  GeModelPtr first_ge_model = std::make_shared<GeModel>();
+  model_helper.SaveOutNodesFromRootGraph(ge_root_model, first_ge_model);
+  std::vector<std::string> out_node_name_get;
+  (void)ge::AttrUtils::GetListStr(first_ge_model, ge::ATTR_MODEL_OUT_NODES_NAME, out_node_name_get);
+  EXPECT_TRUE(out_node_name_get.empty());
+
+  std::vector<std::string> out_node_name_set;
+  out_node_name_set.emplace_back("test");
+  (void)ge::AttrUtils::SetListStr(ge_model1, ge::ATTR_MODEL_OUT_NODES_NAME, out_node_name_set);
+
+  model_helper.SaveOutNodesFromRootGraph(ge_root_model, first_ge_model);
+  (void)ge::AttrUtils::GetListStr(first_ge_model, ge::ATTR_MODEL_OUT_NODES_NAME, out_node_name_get);
+  EXPECT_TRUE(!out_node_name_get.empty());
+}
+
 
 TEST_F(UtestModelHelper, SoBinSaveToOmModel)
 {

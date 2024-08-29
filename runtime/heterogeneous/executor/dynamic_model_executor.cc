@@ -40,6 +40,7 @@ constexpr int32_t kClearTypeClear = 2;
 constexpr int32_t kDefaultStreamPriority = 0;
 constexpr const char *kModelStopFunc = "AICPUModelStop";
 constexpr const char *kModelClearFunc = "AICPUModelClearInputAndRestart";
+constexpr const char *kModelProcessDataException = "AICPUModelProcessDataException";
 const std::string kGatherDequeue = "gatherDequeue";
 }
 
@@ -1197,6 +1198,30 @@ Status DynamicModelExecutor::AicpuClearModel(const int32_t clear_type) {
   const int32_t clear_ret = clear_func(&config);
   GE_CHK_BOOL_RET_STATUS((clear_ret == 0), FAILED,
     "Failed to execute aicpu func: %s, ret: %d", aicpuModelClearFuncName, clear_ret);
+  return SUCCESS;
+}
+
+Status DynamicModelExecutor::CheckLocalAicpuSupportExceptionNotify() const {
+  const auto notify_func = reinterpret_cast<int32_t (*)(const DataFlowExceptionNotify *const)>(
+      mmDlsym(aicpu_handle_, kModelProcessDataException));
+  GE_CHECK_NOTNULL(notify_func);
+  return SUCCESS;
+}
+
+Status DynamicModelExecutor::ExceptionNotify(uint32_t type, uint64_t trans_id) {
+  const auto notify_func = reinterpret_cast<int32_t (*)(const DataFlowExceptionNotify *const)>(
+      mmDlsym(aicpu_handle_, kModelProcessDataException));
+  GE_CHECK_NOTNULL(notify_func);
+  DataFlowExceptionNotify notify_info{};
+  notify_info.transId = trans_id;
+  notify_info.type = type;
+  notify_info.modelIdNum = 1U;
+  notify_info.modelIdsAddr = PtrToValue(&aicpu_model_id_);
+  const int32_t notify_ret = notify_func(&notify_info);
+  GE_CHK_BOOL_RET_STATUS((notify_ret == 0), FAILED, "Failed to execute aicpu func: %s, ret: %d",
+                         kModelProcessDataException, notify_ret);
+  GELOGI("notify exception to aicpu success, trans_id=%lu, type=%u, aicpu_model_id=%u", trans_id, type,
+         aicpu_model_id_);
   return SUCCESS;
 }
 }  // namespace ge

@@ -213,5 +213,29 @@ TEST_F(BuiltinExecutorClientTest, TestGenerateKvArgs) {
   client.SetContext(context);
   EXPECT_EQ(client.GenerateKvArgs(kv_args), SUCCESS);
 }
+
+TEST_F(BuiltinExecutorClientTest, TestExceptionNotify) {
+  uint32_t ret_code = 0;
+  class MockExecutorMessageClient : public ExecutorMessageClient {
+   public:
+    MockExecutorMessageClient(std::function<uint32_t()> get_ret_code)
+        : ExecutorMessageClient(0), get_ret_code_(get_ret_code) {}
+    Status WaitResponse(deployer::ExecutorResponse &response, int64_t timeout = -1) override {
+      response.set_error_code(get_ret_code_());
+      return SUCCESS;
+    }
+
+   private:
+    std::function<uint32_t()> get_ret_code_;
+  };
+  BuiltinExecutorClient client(0);
+  client.message_client_.reset(new MockExecutorMessageClient([&ret_code]() { return ret_code; }));
+  client.is_valid_ = true;
+  deployer::DataFlowExceptionNotifyRequest req_body;
+  req_body.set_root_model_id(0);
+  EXPECT_EQ(client.DataFlowExceptionNotify(req_body), SUCCESS);
+  ret_code = 999;
+  EXPECT_NE(client.DataFlowExceptionNotify(req_body), SUCCESS);
+}
 }  // namespace ge
 

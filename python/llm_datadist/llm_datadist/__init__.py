@@ -15,11 +15,11 @@ from .status import LLMStatusCode, LLMException, Status
 from .configs import LLMReq, LLMClusterInfo, LLMRole, LlmConfig, ModelConfig, LlmConfig as LLMConfig
 from .tensor import TensorDesc, Tensor
 from .data_type import DataType
-from .v2.llm_types import KvCache, CacheDesc, CacheKey, CacheKeyByIdAndIndex, ModelRunner, BlocksCacheKey
+from .v2.llm_types import KvCache, CacheDesc, CacheKey, CacheKeyByIdAndIndex, ModelRunner, BlocksCacheKey, Placement
 from .v2.kv_cache_manager import KvCacheManager
 from .v2.llm_datadist import LLMDataDist
 
 __all__ = ["LLMReq", "LLMClusterInfo", "LLMEngine", "LLMStatusCode", "LLMException",
            "LLMRole", "LlmConfig", "LLMConfig", "ModelConfig", "TensorDesc", "Tensor", "DataType", "Status",
            "KvCacheManager", "CacheDesc", "CacheKey", "CacheKeyByIdAndIndex", "KvCache",
-           "ModelRunner", "BlocksCacheKey", "LLMDataDist"]
+           "ModelRunner", "BlocksCacheKey", "LLMDataDist", "Placement"]

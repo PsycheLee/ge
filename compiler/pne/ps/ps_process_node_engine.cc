@@ -17,6 +17,7 @@
 #include "external/ge/ge_api_types.h"
 #include "pne/manager/process_node_engine_manager.h"
 #include "common/util/error_manager/error_manager.h"
+#include "exec_runtime/execution_runtime.h"
 namespace ge {
 namespace {
 // the same enum is also defined in ps_model_builder.h, need modify synchronously
@@ -26,6 +27,7 @@ enum class EmbeddingGraphFlag {
   kCollUpdateGraphFlag,  // coll update graph flag: only for training
   kExportGraphFlag,      // export graph flag
   kEvictGraphFlag,       // evict graph flag
+  kImportGraphFlag,      // import graph flag
   kOtherFlag
 };
 }
@@ -50,9 +52,10 @@ Status PsProcessNodeEngine::BuildGraph(ComputeGraphPtr &compute_graph, PneModelP
   (void)AttrUtils::SetInt(root_graph, ATTR_NAME_EMBEDDING_GRAPH_FLAG, embedding_graph_flag);
   GELOGI("embedding attr:%s value is %d, root_graph name = %s.",
          ATTR_NAME_EMBEDDING_GRAPH_FLAG.c_str(), embedding_graph_flag, root_graph->GetName().c_str());
-  if ((embedding_identifier == nullptr) ||
+  if ((embedding_graph_flag == static_cast<int32_t>(EmbeddingGraphFlag::kOtherFlag)) ||
       (embedding_graph_flag == static_cast<int32_t>(EmbeddingGraphFlag::kExportGraphFlag)) ||
-      (embedding_graph_flag == static_cast<int32_t>(EmbeddingGraphFlag::kEvictGraphFlag))) {
+      (embedding_graph_flag == static_cast<int32_t>(EmbeddingGraphFlag::kEvictGraphFlag)) ||
+      (embedding_graph_flag == static_cast<int32_t>(EmbeddingGraphFlag::kImportGraphFlag))) {
     return SUCCESS;
   }
 
@@ -114,7 +117,8 @@ const NodePtr PsProcessNodeEngine::FindFirstEmbeddingNode(const ComputeGraphPtr 
                                                      EMBEDDING_APPLY_ADAM, EMBEDDING_APPLY_ADAM_W,
                                                      EMBEDDING_APPLY_ADA_GRAD, EMBEDDING_APPLY_SGD,
                                                      EMBEDDING_APPLY_RMSPROP, EMBEDDING_APPLY_FTRL,
-                                                     EMBEDDING_TABLE_EXPORT, EMBEDDING_TABLE_EVICT};
+                                                     EMBEDDING_TABLE_EXPORT, EMBEDDING_TABLE_EVICT,
+                                                     EMBEDDING_TABLE_IMPORT};
   for (const auto &node : root_graph->GetAllNodes()) {
     if (std::find(embedding_nodes.begin(), embedding_nodes.end(), node->GetType()) != embedding_nodes.end()) {
       GELOGD("Find embedding op:%s from root_graph:%s.", node->GetType().c_str(), root_graph->GetName().c_str());
@@ -140,6 +144,12 @@ int32_t PsProcessNodeEngine::GetEmbeddingGraphFlag(const NodePtr &embedding_iden
   }
   if (op_type == EMBEDDING_TABLE_EVICT) {
     return static_cast<int32_t>(EmbeddingGraphFlag::kEvictGraphFlag);
+  }
+  if ((op_type == EMBEDDING_TABLE_IMPORT) && (!ExecutionRuntime::IsSoc())) {
+    return static_cast<int32_t>(EmbeddingGraphFlag::kImportGraphFlag);
+  }
+  if ((op_type == EMBEDDING_TABLE_IMPORT) && (ExecutionRuntime::IsSoc())) {
+    return static_cast<int32_t>(EmbeddingGraphFlag::kOtherFlag);
   }
   return static_cast<int32_t>(EmbeddingGraphFlag::kCollUpdateGraphFlag);
 }

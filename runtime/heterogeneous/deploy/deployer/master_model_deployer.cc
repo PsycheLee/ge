@@ -43,6 +43,11 @@ constexpr int32_t kMaxClusterStrLen = 1024;
 constexpr const char_t *const kIsVarInitGraph = "1";
 constexpr const char_t *const kProfilingOn = "1";
 constexpr const char *ATTR_NAME_DATA_FLOW_DYNAMIC_SCHEDULE_CFG = "dynamic_schedule_enable";
+constexpr const char *ATTR_NAME_DATA_FLOW_ENABLE_EXCEPTION_CATCH = "_enable_exception_catch";
+constexpr const char *ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_MAX_CACHE_NUM = "_inputs_align_max_cache_num";
+constexpr const char *ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_TIMEOUT = "_inputs_align_timeout";
+constexpr const char *ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_DROPOUT = "_inputs_align_dropout";
+
 void DfsFind(const std::string &node, const std::map<std::string, std::vector<std::string>> &org_graph,
              std::unordered_set<std::string> &visited, std::unordered_set<std::string> &tree) {
   (void)visited.insert(node);
@@ -55,6 +60,39 @@ void DfsFind(const std::string &node, const std::map<std::string, std::vector<st
       }
     }
   }
+}
+
+Status GetModelInputAlignAttrs(const ComputeGraphPtr &root_graph, InputAlignAttrs &input_align_attrs) {
+  GE_CHECK_NOTNULL(root_graph);
+  int64_t cache_num = 0;
+  if (AttrUtils::GetInt(root_graph, ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_MAX_CACHE_NUM, cache_num)) {
+    // max cache num is 1024.
+    GE_CHK_BOOL_RET_STATUS((cache_num >= 0) && (cache_num <= 1024), PARAM_INVALID,
+                           "attr[%s]=%ld is out of range [0, 1024]", ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_MAX_CACHE_NUM,
+                           cache_num);
+  } else {
+    GELOGI("no align attrs configured, graph=%s.", root_graph->GetName().c_str());
+    return SUCCESS;
+  }
+  int64_t timeout = 0;
+  if (AttrUtils::GetInt(root_graph, ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_TIMEOUT, timeout)) {
+    // -1 means no time out, max value is 600 * 1000ms
+    GE_CHK_BOOL_RET_STATUS((timeout == (-1)) || ((timeout > 0) && (timeout <= 600 * 1000)), PARAM_INVALID,
+                           "attr[%s]=%ld is invalid, must be -1 or in range(0, 600 * 1000]",
+                           ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_TIMEOUT, timeout);
+  } else {
+    GELOGE(PARAM_INVALID, "attr[%s] is not configured, graph=%s.", ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_MAX_CACHE_NUM,
+           root_graph->GetName().c_str());
+    return PARAM_INVALID;
+  }
+  bool drop_when_not_aligned = false;
+  (void)AttrUtils::GetBool(root_graph, ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_DROPOUT, drop_when_not_aligned);
+  GELOGI("graph[%s] align attrs, align_max_cache_num=%ld, align_timeout=%ld, drop_when_not_align=%d.",
+         root_graph->GetName().c_str(), cache_num, timeout, static_cast<int32_t>(drop_when_not_aligned));
+  input_align_attrs.align_max_cache_num = static_cast<int32_t>(cache_num);
+  input_align_attrs.align_timeout = static_cast<int32_t>(timeout);
+  input_align_attrs.drop_when_not_align = drop_when_not_aligned;
+  return SUCCESS;
 }
 }  // namespace
 
@@ -312,8 +350,8 @@ bool MasterModelDeployer::DeployWithFlow(const FlowModelPtr &flow_model) {
   return true;
 }
 
-void MasterModelDeployer::DeployStateUpdate(DeployState &deploy_state, uint32_t root_model_id,
-    const FlowModelPtr &flow_model, bool deploy_with_flow) {
+Status MasterModelDeployer::DeployStateUpdate(DeployState &deploy_state, uint32_t root_model_id,
+                                              const FlowModelPtr &flow_model, bool deploy_with_flow) {
   deploy_state.SetRootModelId(root_model_id);
   deploy_state.SetGraphId(flow_model->GetRootGraph()->GetGraphID());
   deploy_state.SetSessionId(GetContext().SessionId());
@@ -323,7 +361,13 @@ void MasterModelDeployer::DeployStateUpdate(DeployState &deploy_state, uint32_t 
   (void)AttrUtils::GetBool(flow_model->GetRootGraph(), ATTR_NAME_DATA_FLOW_DYNAMIC_SCHEDULE_CFG, is_dynamic_sched);
   deploy_state.SetIsDynamicSched(is_dynamic_sched);
   SetDynamicSchedFlag(is_dynamic_sched);
-  return;
+  bool enable_exception_catch = false;
+  (void)AttrUtils::GetBool(flow_model->GetRootGraph(), ATTR_NAME_DATA_FLOW_ENABLE_EXCEPTION_CATCH, enable_exception_catch);
+  deploy_state.SetEnableExceptionCatch(enable_exception_catch);
+
+  GE_CHK_STATUS_RET(GetModelInputAlignAttrs(flow_model->GetRootGraph(), deploy_state.MutableInputAlignAttrs()),
+                    "Failed to get model input align attrs.");
+  return SUCCESS;
 }
 
 Status MasterModelDeployer::DeployModel(const FlowModelPtr &flow_model,
@@ -359,7 +403,7 @@ Status MasterModelDeployer::DeployModel(const FlowModelPtr &flow_model,
   auto root_model_id = ++model_id_gen_;
 
   GE_CHECK_NOTNULL(flow_model->GetRootGraph());
-  DeployStateUpdate(deploy_state, root_model_id, flow_model, deploy_with_flow);
+  GE_CHK_STATUS_RET(DeployStateUpdate(deploy_state, root_model_id, flow_model, deploy_with_flow));
 
   auto &local_context = DeployContext::LocalContext();
   GE_TIMESTAMP_START(MasterDeployModel);
@@ -371,7 +415,6 @@ Status MasterModelDeployer::DeployModel(const FlowModelPtr &flow_model,
     DeployContext::LocalContext().DestroyDeployState(deploy_state.GetRootModelId());
   });
   GE_CHK_STATUS_RET_NOLOG(SetDeployResult(deploy_state, deploy_result));
-  deploy_result.abnormal_status_callback_info = GetAbnormalStatusCallbackInfo();
   GE_DISMISS_GUARD(deployed_model);
 
   DeployedModel deployed_model;
@@ -502,14 +545,21 @@ Status MasterModelDeployer::InitProcessResourceRequest(const DeployFlowGwInfo &f
   return SUCCESS;
 }
 
-Status MasterModelDeployer::SetDeployResult(const DeployState &state,
-                                            DeployResult &deploy_result) {
-  deploy_result.model_id = state.GetRootModelId();
+Status MasterModelDeployer::SetDeployResult(const DeployState &state, DeployResult &deploy_result) {
+  uint32_t model_id = state.GetRootModelId();
+  deploy_result.model_id = model_id;
   deploy_result.is_exception_catch = state.IsEnableExceptionCatch();
   deploy_result.is_dynamic_sched = state.GetIsDynamicSched();
   deploy_result.dev_abnormal_callback = []() -> Status {
     return DeployerProxy::GetInstance().GetDeviceAbnormalCode();
   };
+  deploy_result.input_align_attrs = state.GetInputAlignAttrs();
+  deploy_result.abnormal_status_callback_info = GetAbnormalStatusCallbackInfo();
+  if (deploy_result.is_exception_catch) {
+    deploy_result.exception_notify_callback = [model_id, this](const UserExceptionNotify &user_exception_notify) {
+      NotifyException(model_id, user_exception_notify);
+    };
+  }
   if (state.DeployWithFlow()) {
     auto *route = DeployContext::LocalContext().QueryFlowRoute(state.GetRootModelId());
     GE_CHECK_NOTNULL(route);
@@ -585,6 +635,43 @@ Status MasterModelDeployer::GetDeviceMeshIndex(const int32_t device_id, std::vec
 
 Status MasterModelDeployer::GetValidLogicDeviceId(std::string &device_id) {
   HeterogeneousDeployPlanner::GetValidLogicDeviceId(device_id);
+  return SUCCESS;
+}
+
+Status MasterModelDeployer::NotifyException(uint32_t root_model_id, const UserExceptionNotify &user_exception_notify) {
+  std::set<int32_t> deploy_nodes;
+  {
+    std::lock_guard<std::mutex> lk(mu_);
+    auto find_ret = deployed_models_.find(root_model_id);
+    if (find_ret == deployed_models_.cend()) {
+      GELOGE(FAILED, "Notify exception failed as model not found, root_model_id=%u", root_model_id);
+      return FAILED;
+    }
+    deploy_nodes = find_ret->second.deployed_remote_nodes;
+  }
+  const int32_t local_node_id = ResourceManager::GetInstance().GetLocalNodeId();
+  deploy_nodes.emplace(local_node_id);
+  deployer::DeployerRequest request;
+  request.set_type(deployer::kDataFlowExceptionNotify);
+  auto notify_req = request.mutable_exception_notify_request();
+  notify_req->set_root_model_id(root_model_id);
+  auto exception_notify = notify_req->mutable_exception_notify();
+  exception_notify->set_type(user_exception_notify.type);
+  exception_notify->set_exception_code(user_exception_notify.exception_code);
+  exception_notify->set_trans_id(user_exception_notify.trans_id);
+  exception_notify->set_user_context_id(user_exception_notify.user_context_id);
+  exception_notify->set_scope(user_exception_notify.scope);
+  if (user_exception_notify.exception_context != nullptr) {
+    exception_notify->set_exception_context(user_exception_notify.exception_context,
+                                            user_exception_notify.exception_context_len);
+  }
+  GELOGI("notify exception to nodes[%s], root_model_id=%u, trans_id=%lu, scope=%s",
+         ToString(std::vector<int32_t>(deploy_nodes.cbegin(), deploy_nodes.cend())).c_str(), root_model_id,
+         user_exception_notify.trans_id, user_exception_notify.scope.c_str());
+  for (auto node_id : deploy_nodes) {
+    deployer::DeployerResponse response;
+    (void)DeployerProxy::GetInstance().SendRequest(node_id, request, response);
+  }
   return SUCCESS;
 }
 }  // namespace ge
