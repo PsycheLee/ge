@@ -51,7 +51,7 @@ int32_t StridedReadOptimizer::GetRealSplitDim(const ge::OpDescPtr &op_desc) cons
 Status StridedReadOptimizer::SetStrideReadInfoForOutputs(const ge::NodePtr &split_node,
                                                          const int32_t &split_dim) const {
   std::string node_name = split_node->GetName();
-  FE_LOGD("node:[%s] begin to set slice info.", node_name.c_str());
+  FE_LOGD("Node:[%s] begin to set slice info.", node_name.c_str());
 
   ge::NodePtr peer_node = nullptr;
   ge::InDataAnchorPtr in_anchor = nullptr;
@@ -59,21 +59,20 @@ Status StridedReadOptimizer::SetStrideReadInfoForOutputs(const ge::NodePtr &spli
   ge::GeTensorDescPtr split_in_tensor = split_node->GetOpDesc()->MutableInputDesc(0);
   FE_CHECK_NOTNULL(split_in_tensor);
   auto out_anchors = split_node->GetAllOutDataAnchors();
-  size_t idx = 0;
   int64_t pre_offset = 0;
+  size_t idx = 0;
   for (auto &out_anchor : out_anchors) {
     auto peer_anchors = out_anchor->GetPeerInDataAnchors();
-    if (!peer_anchors.empty()) {
-      in_anchor = peer_anchors.at(0);
-    }
-    FE_CHECK_NOTNULL(in_anchor);
-    peer_node = in_anchor->GetOwnerNode();
-    FE_CHECK_NOTNULL(peer_node);
-    idx = in_anchor->GetIdx();
-    if (FeedToOpStructInfo(peer_node, pre_offset, idx, split_in_tensor, split_dim) != fe::SUCCESS) {
-      REPORT_FE_ERROR("[SplitOptimize][FeedInfo] FeedToOpStructInfo of node[%s] failed.",
-                      peer_node->GetName().c_str());
-      return fe::FAILED;
+    for (auto &peer_in_anchor : peer_anchors) {
+      FE_CHECK_NOTNULL(peer_in_anchor);
+      peer_node = peer_in_anchor->GetOwnerNode();
+      FE_CHECK_NOTNULL(peer_node);
+      idx = peer_in_anchor->GetIdx();
+      if (FeedToOpStructInfo(peer_node, pre_offset, idx, split_in_tensor, split_dim) != fe::SUCCESS) {
+        REPORT_FE_ERROR("[SplitOptimize][FeedInfo] FeedToOpStructInfo of node[%s] failed.",
+                        peer_node->GetName().c_str());
+        return fe::FAILED;
+      }
     }
   }
   FE_LOGD("Split node[%s] set stridedRead info successfully.", node_name.c_str());
