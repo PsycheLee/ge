@@ -31,7 +31,7 @@ static void CreateRtMdlDesc(GeModelDesc *mdlDesc, rtMdlLoad_t *mdlLoad) {
   return;
 }
 
-Status LoadExeModel(ModelLoadParam *paramPtr) {
+static Status LoadExeModel(ModelLoadParam *paramPtr) {
   paramPtr->mdlDesc->memType = paramPtr->modelData->memType;
   Status ret = MdlPartitionParse(paramPtr->modelData, paramPtr->mdlDesc);
   if (ret != SUCCESS) {
@@ -66,7 +66,7 @@ Status LoadExeModel(ModelLoadParam *paramPtr) {
   return SUCCESS;
 }
 
-void *InitModelDescRef(RefObj *refObj) {
+static void *InitModelDescRef(RefObj *refObj) {
   ModelDescRefObj *mdlDescRefObj = GET_MAIN_BY_MEMBER(refObj, ModelDescRefObj, refObj);
   ModelLoadParam *param = (ModelLoadParam *)mdlDescRefObj->appInfo;
   param->ret = LoadExeModel(param);
@@ -77,7 +77,7 @@ void *InitModelDescRef(RefObj *refObj) {
   return NULL;
 }
 
-ModelDescRefObj *CreateModelDescRefObj(void) {
+static ModelDescRefObj *CreateModelDescRefObj(void) {
   ModelDescRefObj *mdlDescRefObj = (ModelDescRefObj *)mmMalloc(sizeof(ModelDescRefObj));
   if (mdlDescRefObj == NULL) {
     return NULL;
