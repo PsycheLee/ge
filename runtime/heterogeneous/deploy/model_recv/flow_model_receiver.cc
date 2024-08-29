@@ -102,8 +102,10 @@ Status FlowModelReceiver::AppendToFile(const std::string &path, const char_t *fi
       auto dir = GetDirectory(path);
       constexpr auto dir_mode =
           static_cast<uint32_t>(M_UMASK_USRREAD | M_UMASK_USRWRITE | M_UMASK_USREXEC | M_UMASK_GRPEXEC);
-      GE_CHK_BOOL_RET_STATUS(mmAccess2(dir.c_str(), M_F_OK) == EN_OK || (CreateDir(dir, dir_mode) == 0), FAILED,
-                            "Failed to create directory: %s", dir.c_str());
+      GE_CHK_BOOL_RET_STATUS((mmAccess2(dir.c_str(), M_F_OK) == EN_OK) ||
+                             (ProcessUtils::CreateDir(dir, dir_mode) == SUCCESS),
+                             FAILED,
+                             "Failed to create directory: %s", dir.c_str());
       const mmMode_t kAccess = static_cast<mmMode_t>(static_cast<uint32_t>(M_IRUSR) | static_cast<uint32_t>(M_IWUSR));
       const int32_t fd = mmOpen2(path.c_str(),
                                 static_cast<int32_t>(static_cast<uint32_t>(M_WRONLY) |

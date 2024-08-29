@@ -127,6 +127,7 @@ class ConvertBatchAttrToUdfPassTest : public testing::Test {
  protected:
   void SetUp() {
     ExecutionRuntime::instance_ = ge::MakeShared<MockExecutionRuntime>();
+    ExecutionRuntime::handle_ = (void *)0xffffffff;
     {
       auto &global_options_mutex = GetGlobalOptionsMutex();
       const std::lock_guard<std::mutex> lock(global_options_mutex);
@@ -139,6 +140,7 @@ class ConvertBatchAttrToUdfPassTest : public testing::Test {
   }
   void TearDown() {
     ExecutionRuntime::instance_ = nullptr;
+    ExecutionRuntime::handle_ = nullptr;
     GEFinalize();
   }
 };

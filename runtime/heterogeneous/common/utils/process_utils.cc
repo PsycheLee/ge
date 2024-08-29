@@ -19,7 +19,6 @@
 #include <net/if.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
-#include "mmpa/mmpa_api.h"
 #include "common/checker.h"
 #include "common/debug/ge_log.h"
 #include "common/debug/log.h"
@@ -137,9 +136,55 @@ pid_t ProcessUtils::WaitPid(pid_t pid, int32_t *wstatus, int options) {
   return waitpid(pid, wstatus, options);
 }
 
-Status ProcessUtils::CreateDir(const std::string &directory_path) {
-  GE_CHK_BOOL_RET_STATUS(CreateDirectory(directory_path) == 0, FAILED, "Create directory failed.");
+Status ProcessUtils::DoMkdir(const char_t *tmp_dir_path, mmMode_t mode) {
+  if (mmAccess2(tmp_dir_path, M_F_OK) != EN_OK) {
+    const int32_t ret = mmMkdir(tmp_dir_path, mode);
+    if (ret != 0) {
+      auto create_errno = errno;
+      // may create dir multi thread
+      if (mmAccess2(tmp_dir_path, M_F_OK) != EN_OK) {
+        REPORT_CALL_ERROR("E18888",
+                          "Can not create directory %s. Make sure the directory "
+                          "exists and writable. errmsg:%s",
+                          tmp_dir_path, GetErrorNumStr(create_errno).c_str());
+        GELOGE(FAILED, "Create directory %s failed, reason:%s. Make sure the "
+                      "directory exists and writable.",
+              tmp_dir_path, GetErrorNumStr(create_errno).c_str());
+        return FAILED;
+      }
+    }
+  }
   return SUCCESS;
+}
+
+Status ProcessUtils::CreateDir(const std::string &directory_path) {
+  constexpr auto mode = static_cast<uint32_t>(M_IRUSR | M_IWUSR | M_IXUSR);
+  return ProcessUtils::CreateDir(directory_path, mode);
+}
+
+Status ProcessUtils::CreateDir(const std::string &directory_path, uint32_t mode) {
+  if (directory_path.empty()) {
+    REPORT_INNER_ERROR("E18888", "directory path is empty, check invalid");
+    GELOGE(FAILED, "[Check][Param] directory path is empty.");
+    return FAILED;
+  }
+
+  const auto dir_path_len = directory_path.length();
+  if (dir_path_len >= static_cast<size_t>(MMPA_MAX_PATH)) {
+    ErrorManager::GetInstance().ATCReportErrMessage("E19002", {"filepath", "size"},
+                                                    {directory_path, std::to_string(MMPA_MAX_PATH)});
+    GELOGE(FAILED, "Path %s len is too long, it must be less than %d", directory_path.c_str(), MMPA_MAX_PATH);
+    return FAILED;
+  }
+  char_t tmp_dir_path[MMPA_MAX_PATH] = {};
+  const auto mkdir_mode = static_cast<mmMode_t>(mode);
+  for (size_t i = 0U; i < dir_path_len; i++) {
+    tmp_dir_path[i] = directory_path[i];
+    if ((tmp_dir_path[i] == '\\') || (tmp_dir_path[i] == '/')) {
+      GE_CHK_STATUS_RET(DoMkdir(&(tmp_dir_path[0U]), mkdir_mode), "Failed to mkdir");
+    }
+  }
+  return DoMkdir(directory_path.c_str(), mkdir_mode);
 }
 
 Status ProcessUtils::IsValidPath(const std::string &path) {

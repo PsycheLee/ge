@@ -38,6 +38,8 @@ class MasterModelDeployer : public ModelDeployer {
                      DeployResult &deploy_result) override;
   Status Undeploy(const uint32_t model_id) override;
 
+  bool EverDeployedModel() const override;
+
   Status GetDeviceMeshIndex(const int32_t device_id, std::vector<int32_t> &node_mesh_index) override;
   Status GetValidLogicDeviceId(std::string &device_id) override;
  private:
@@ -112,6 +114,7 @@ class MasterModelDeployer : public ModelDeployer {
   bool flow_gw_inited_ = false;
   mutable std::mutex mu_for_init_;
   AbnormalStatusHandler abnormal_status_handler_;
+  std::atomic_bool ever_deployed_model_{false};
 };
 }  // namespace ge
 #endif  // RUNTIME_DEPLOY_HETEROGENEOUS_MODEL_DEPLOYER_H_

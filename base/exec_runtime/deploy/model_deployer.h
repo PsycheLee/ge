@@ -85,6 +85,10 @@ class ModelDeployer {
   /// @return                     SUCCESS if undeployed successfully, otherwise returns appropriate error code
   virtual Status Undeploy(const uint32_t model_id) = 0;
 
+  /// check whether a model has been deployed
+  /// @return                     true if has deployed model, otherwise returns false
+  virtual bool EverDeployedModel() const { return true; };
+
   /// Get local device node mesh index
   /// @return                     empty means not support
   virtual Status GetDeviceMeshIndex(const int32_t, std::vector<int32_t> &)  { return UNSUPPORTED; };

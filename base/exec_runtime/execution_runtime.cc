@@ -38,17 +38,19 @@ ExecutionRuntime *ExecutionRuntime::GetInstance() {
 }
 
 Status ExecutionRuntime::InitHeterogeneousRuntime(const std::map<std::string, std::string> &options) {
+  if (handle_ != nullptr) {
+    GELOGI("Heterogeneous runtime has been inited.");
+    return SUCCESS;
+  }
   GE_DISMISSABLE_GUARD(rollback, ([]() { FinalizeExecutionRuntime(); }));
   GE_CHK_STATUS_RET(LoadHeterogeneousLib(), "Failed to load heterogeneous lib.");
   GE_CHK_STATUS_RET(SetupHeterogeneousRuntime(options), "Failed to setup heterogeneous runtime.");
   GE_DISMISS_GUARD(rollback);
+  GEEVENT("Heterogeneous runtime init success.");
   return SUCCESS;
 }
 
 Status ExecutionRuntime::LoadHeterogeneousLib() {
-  if (handle_ != nullptr) {
-    return SUCCESS;
-  }
   const auto open_flag =
       static_cast<int32_t>(static_cast<uint32_t>(MMPA_RTLD_NOW) | static_cast<uint32_t>(MMPA_RTLD_GLOBAL));
   handle_ = mmDlopen(kHeterogeneousRuntimeLibName, open_flag);

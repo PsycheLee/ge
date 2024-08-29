@@ -370,12 +370,17 @@ Status MasterModelDeployer::DeployStateUpdate(DeployState &deploy_state, uint32_
   return SUCCESS;
 }
 
+bool MasterModelDeployer::EverDeployedModel() const {
+  return ever_deployed_model_;
+}
+
 Status MasterModelDeployer::DeployModel(const FlowModelPtr &flow_model,
                                         const std::vector<uint32_t> &input_queue_ids,
                                         const std::vector<uint32_t> &output_queue_ids,
                                         DeployResult &deploy_result) {
   (void)input_queue_ids;
   (void)output_queue_ids;
+  ever_deployed_model_.store(true);
   GE_TIMESTAMP_START(DeployMallocTrim);
   // to avoid memory fragment and ensure optimal deployment performance, use malloc_trim to back free stack to system
   (void)malloc_trim(0);

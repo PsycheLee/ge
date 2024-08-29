@@ -214,6 +214,7 @@ TEST_F(MasterModelDeployerTest, TestDeployModel_Success) {
   RuntimeStub::SetInstance(mock_runtime);
   ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
   ASSERT_EQ(model_deployer.deployed_models_.size(), 1);
+  ASSERT_EQ(model_deployer.EverDeployedModel(), true);
   ASSERT_EQ(model_deployer.Undeploy(deploy_result.model_id), SUCCESS);
   ASSERT_EQ(model_deployer.deployed_models_.size(), 0);
   ASSERT_NE(deploy_result.dev_abnormal_callback, nullptr);
