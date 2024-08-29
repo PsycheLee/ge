@@ -1186,7 +1186,7 @@ TEST_F(UtestHybridRt2Executor, Test_execute_rtStreamSynchronize_timeout_failed) 
 
 TEST_F(UtestHybridRt2Executor, HybridModelExecute_RecordProfiler_WithIterationLoop) {
   ge::diagnoseSwitch::EnableDeviceProfiling();
-  ge::DefaultProfilingTestWithExpectedCallTimes(TestHybridModelExecuteWithIterationLoop, 20, 10, 20, 0);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(TestHybridModelExecuteWithIterationLoop, 20, 10, 20, 0);
   ge::diagnoseSwitch::DisableProfiling();
 }
 

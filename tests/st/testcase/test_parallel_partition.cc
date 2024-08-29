@@ -189,7 +189,7 @@ class ParallelPartitionTest : public testing::Test {
     ParallelOptionParser::Instance().ResetStatus();
   }
 
-  void RunManualTpTest(const std::string &run_flag);
+  void EXPECT_RunManualTpTest(const std::string &run_flag);
 
   class FakeOptimizer : public FakeGraphOptimizer {
    public:
@@ -2086,7 +2086,7 @@ TEST_F(ParallelPartitionTest, TensorParallel_SuspendVarInit_RunGraphAsync) {
   VarManagerPool::Instance().RemoveVarManager(0);
 }
 
-void ParallelPartitionTest::RunManualTpTest(const string &run_flag) {
+void ParallelPartitionTest::EXPECT_RunManualTpTest(const string &run_flag) {
   auto session_0_var_manager = VarManager::Instance(0);
   session_0_var_manager->Init(0,0,0,0);
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
@@ -2134,11 +2134,11 @@ void ParallelPartitionTest::RunManualTpTest(const string &run_flag) {
 }
 
 TEST_F(ParallelPartitionTest, TensorParallel_SuspendVarInit_Manual_RunFalgOff) {
-  RunManualTpTest("0");
+  EXPECT_RunManualTpTest("0");
 }
 
 TEST_F(ParallelPartitionTest, TensorParallel_SuspendVarInit_Manual_RunFalgOn) {
-  RunManualTpTest("1");
+  EXPECT_RunManualTpTest("1");
 }
 
 TEST_F(ParallelPartitionTest, ReshardWithControlEdge) {

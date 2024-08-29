@@ -37,7 +37,7 @@ inline void DefaultProfilingTest(void (*test_func)()) {
   ProfilingTestUtil::Instance().Clear();
 }
 
-inline void DefaultProfilingTestWithExpectedCallTimes(void (*test_func)(), size_t api_count, size_t info_count,
+inline void EXPECT_DefaultProfilingTestWithExpectedCallTimes(void (*test_func)(), size_t api_count, size_t info_count,
                                                       size_t event_count, size_t compact_info_count) {
   auto request_id = 1;
   auto cur_event_count = 0;

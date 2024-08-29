@@ -1340,6 +1340,7 @@ TEST_F(FlowModelBuilderTest, BuildWithSemiAutoDeploy) {
 }
 
 TEST_F(FlowModelBuilderTest, BuildModel_DataFlowGraph_SUCCESS) {
+
   {
     auto &global_options_mutex = GetGlobalOptionsMutex();
     const std::lock_guard<std::mutex> lock(global_options_mutex);
@@ -1526,6 +1527,7 @@ TEST_F(FlowModelBuilderTest, BuildModel_DataFlowGraph_SUCCESS) {
 }
 
 TEST_F(FlowModelBuilderTest, BuildModel_Invoke_modelpp_SUCCESS) {
+
   {
     auto &global_options_mutex = GetGlobalOptionsMutex();
     const std::lock_guard<std::mutex> lock(global_options_mutex);
@@ -1748,6 +1750,7 @@ TEST_F(FlowModelBuilderTest, MakeInputTensors_by_inputshape_range_success) {
 }
 
 TEST_F(FlowModelBuilderTest, BuildModel_Failed) {
+
   {
     auto &global_options_mutex = GetGlobalOptionsMutex();
     const std::lock_guard<std::mutex> lock(global_options_mutex);

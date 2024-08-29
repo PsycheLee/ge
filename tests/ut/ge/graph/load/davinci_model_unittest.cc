@@ -1143,7 +1143,7 @@ TEST_F(UtestDavinciModel, init_outputs_pls_more_outputs) {
 }
 
 TEST_F(UtestDavinciModel, InitDavinciModel_ReportExpectedProfiling_WithProfilingOn) {
-  DefaultProfilingTestWithExpectedCallTimes(InitModel, 1, 2, 2, 1);
+  EXPECT_DefaultProfilingTestWithExpectedCallTimes(InitModel, 1, 2, 2, 1);
 }
 
 TEST_F(UtestDavinciModel, InitDavinciModelWithAddrFixedOpt) {
@@ -2382,14 +2382,14 @@ TEST_F(UtestDavinciModel, NnExecuteWithHostPlsModelIo) {
 TEST_F(UtestDavinciModel, NnExecute_ReportProfiling_ProfilingOn) {
   ge::diagnoseSwitch::DisableProfiling();
   ge::diagnoseSwitch::EnableProfiling({gert::ProfilingType::kTaskTime});
-  DefaultProfilingTestWithExpectedCallTimes(TestNnExecute, 6, 1, 4, 0);
+  EXPECT_DefaultProfilingTestWithExpectedCallTimes(TestNnExecute, 6, 1, 4, 0);
   ge::diagnoseSwitch::DisableProfiling();
 }
 
 TEST_F(UtestDavinciModel, NnExecuteWithGertTensor_ReportProfiling_ProfilingOn) {
   ge::diagnoseSwitch::DisableProfiling();
   ge::diagnoseSwitch::EnableProfiling({gert::ProfilingType::kTaskTime});
-  DefaultProfilingTestWithExpectedCallTimes(TestNnExecuteWithGertTensor, 4, 1, 4, 0);
+  EXPECT_DefaultProfilingTestWithExpectedCallTimes(TestNnExecuteWithGertTensor, 4, 1, 4, 0);
   ge::diagnoseSwitch::DisableProfiling();
 }
 
