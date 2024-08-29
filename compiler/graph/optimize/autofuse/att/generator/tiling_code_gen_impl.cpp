@@ -23,8 +23,8 @@
 #ifdef API_TILING_GEN
 #include "gen_model_info/api_tiling_gen/gen_api_tiling.h"
 #endif
-#ifdef AXES_TILING_DATA_GEN
-#include "gen_model_info/axes_tiling_gen/axes_tiling_data_manager.h"
+#ifdef TILING_DATA_GEN
+#include "gen_model_info/tiling_data_gen/tiling_data_manager.h"
 #endif
 
 namespace att {
@@ -279,11 +279,11 @@ void TilingCodeGenImpl::GenContainerParam(const ModelInfo &model_info,
   WriteTilingDataELement(tiling_data_, tiling_data_vars, containers_name);
 }
 
-#ifdef AXES_TILING_DATA_GEN
+#ifdef TILING_DATA_GEN
 void WriteCoreParamData(const ModelInfo &model_info, CodePrinter &printer, std::set<std::string> &tiling_data_vars) {
   // TODO add struct
-  const auto &tling_args = AxesTilingDataManager::Instance().GetAxesTilingDataNames(model_info.tiling_case_id);
-  for (const auto &tiling_data_name : tling_args) {
+  const auto &tiling_datas = TilingDataManager::Instance().GetTilingDataWithAnnotation(model_info.tiling_case_id);
+  for (const auto &tiling_data_name : tiling_datas) {
     printer.AddLine(tiling_data_name.second);
     WriteTilingDataELement(printer, tiling_data_vars, {tiling_data_name.first});
     ATTLOGD("Write tiling data: name[%s]", tiling_data_name.first.c_str());
@@ -350,7 +350,7 @@ Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info
     auto api_tiling_data = ApiTilingMgr::Instance().GetApiTilingDataType(model_info.tiling_case_id);
     WriteTilingDataELement(tiling_data_, tiling_data_vars, api_tiling_data);
 #endif
-#ifdef AXES_TILING_DATA_GEN
+#ifdef TILING_DATA_GEN
     // 轴对应的TilingData相关参数
     WriteCoreParamData(model_info, tiling_data_, tiling_data_vars);
 #endif

@@ -4,7 +4,7 @@ set (CMAKE_C_FLAGS   "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fsta
 SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 set(CMAKE_BUILD_TYPE Debug)
 # option for generator axes tiling data, such as axis_loop_num, axis_tail_size ...
-add_definitions(-DAXES_TILING_DATA_GEN=1)
+add_definitions(-DTILING_DATA_GEN=1)
 if(DEFINED DEFINE_ASCIR)
 file(GLOB SOURCES
     testcase/test_expr/*.cpp

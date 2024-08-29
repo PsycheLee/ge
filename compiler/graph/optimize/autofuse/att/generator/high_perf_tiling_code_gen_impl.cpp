@@ -21,8 +21,8 @@
 #ifdef API_TILING_GEN
 #include "gen_model_info/api_tiling_gen/gen_api_tiling.h"
 #endif
-#ifdef AXES_TILING_DATA_GEN
-#include "gen_model_info/axes_tiling_gen/axes_tiling_data_manager.h"
+#ifdef TILING_DATA_GEN
+#include "gen_model_info/tiling_data_gen/tiling_data_manager.h"
 #endif
 
 namespace att {
@@ -85,9 +85,8 @@ Status HighPerfTilingCodeGenImpl::GenTilingSolver(const ModelInfo &model_info) {
   }
   tiling_func_.AddLine("#endif");
 #endif
-#ifdef AXES_TILING_DATA_GEN
-  for (auto &axes_tiling_data_impl :
-       AxesTilingDataManager::Instance().GetAxesTilingFuncImpl(model_info.tiling_case_id)) {
+#ifdef TILING_DATA_GEN
+  for (auto &axes_tiling_data_impl : TilingDataManager::Instance().GetTilingFuncImpl(model_info.tiling_case_id)) {
     tiling_func_.AddLine(axes_tiling_data_impl);
   }
 #endif
@@ -102,8 +101,8 @@ Status HighPerfTilingCodeGenImpl::GenTilingSolver(const ModelInfo &model_info) {
   }
   tiling_func_.AddLine("#endif");
 #endif
-#ifdef AXES_TILING_DATA_GEN
-  tiling_func_.AddLine(AxesTilingDataManager::Instance().GetAxesTilingFuncInvoke(model_info.tiling_case_id));
+#ifdef TILING_DATA_GEN
+  tiling_func_.AddLine(TilingDataManager::Instance().GetTilingFuncInvoke(model_info.tiling_case_id));
 #endif
   GenDerivedTilingCaseImplAfter();
   GenOptionParamCode(model_info);

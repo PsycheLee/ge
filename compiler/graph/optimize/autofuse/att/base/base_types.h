@@ -59,17 +59,18 @@ enum class AxisPosition {
   POSERR = std::numeric_limits<int32_t>::max()
 };
 
-enum class AxisTilingDataType {
+enum class TilingDataType {
   AXIS_ALIGNED_SIZE = 0,
   AXIS_LOOP_NUM,
   AXIS_TAIL_SIZE,
   SPLIT_OUTER_AXIS_TAIL_LOOP_NUM,
   SPLIT_OUTER_AXIS_TAIL_TAIL_SIZE,
-  ARG_TYPE_NONE = std::numeric_limits<int32_t>::max()
+  USED_BLOCK_DIM,
+  TILING_DATA_TYPE_ERR = std::numeric_limits<int32_t>::max(),
 };
 
 struct AxisTilingData {
-  AxisTilingDataType arg_type;
+  TilingDataType arg_type;
   std::string arg_name;
   std::string arg_expr;
 };
