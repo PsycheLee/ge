@@ -83,7 +83,7 @@ class LlmEngineV2St(unittest.TestCase):
             tensors = kv_cache_manager.get_cache_tensors(kv_cache, -1)
         tensors = kv_cache_manager.get_cache_tensors(kv_cache, 0)
         print(f'kv_cache: {kv_cache}')
-        print(f'tensors: {tensors}')
+        print(f'tensors: {Tensor(tensors[0]).numpy()}')
         kv_cache_manager.deallocate_cache(kv_cache)
         kv_cache_manager.remove_cache_key(cache_key)
         engine.finalize()
