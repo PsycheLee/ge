@@ -28,11 +28,12 @@ class DsacoreKernelLaunchST : public testing::Test {
 };
 
 TEST_F(DsacoreKernelLaunchST, test_run_launch_dsacore_kernel) {
-  auto run_context = BuildKernelRunContext(17, 0);
+  auto run_context = BuildKernelRunContext(18, 0);
   rtStarsDsaSqe_t dsa_sqe;
   size_t workspace_size = 2;
   auto workspace_addr_ptr = ContinuousVector::Create<memory::MultiStreamMemBlock *>(workspace_size);
   auto work_space_vector = reinterpret_cast<ContinuousVector *>(workspace_addr_ptr.get());
+  rtStream_t stream = (void *)0x01;
   work_space_vector->SetSize(workspace_size);
 
   auto fake_hbm_addr = std::unique_ptr<uint8_t[]>(new (std::nothrow) uint8_t[100]);
@@ -58,47 +59,51 @@ TEST_F(DsacoreKernelLaunchST, test_run_launch_dsacore_kernel) {
   run_context.value_holder[0].Set(reinterpret_cast<void *>(&dsa_sqe), nullptr);
   run_context.value_holder[1].Set(workspace_addr_ptr.get(), nullptr);
   run_context.value_holder[2].Set(sizes_holder.get(), nullptr);
-  run_context.value_holder[3].Set(reinterpret_cast<void *>(seed_type), nullptr);
-  run_context.value_holder[4].Set(reinterpret_cast<void *>(random_count_type), nullptr);
+
+  run_context.value_holder[3].Set(reinterpret_cast<rtStream_t>(stream), nullptr);
+
+  run_context.value_holder[4].Set(reinterpret_cast<void *>(seed_type), nullptr);
+  run_context.value_holder[5].Set(reinterpret_cast<void *>(random_count_type), nullptr);
 
   std::string seed_type_str = "seed";
   std::string random_count_type_str = "random";
-  run_context.value_holder[5].Set(const_cast<char *>(seed_type_str.c_str()), nullptr);
-  run_context.value_holder[6].Set(const_cast<char *>(random_count_type_str.c_str()), nullptr);
+  run_context.value_holder[6].Set(const_cast<char *>(seed_type_str.c_str()), nullptr);
+  run_context.value_holder[7].Set(const_cast<char *>(random_count_type_str.c_str()), nullptr);
 
   auto input1_type = 0;
-  run_context.value_holder[7].Set(reinterpret_cast<void *>(input1_type), nullptr);
+  run_context.value_holder[8].Set(reinterpret_cast<void *>(input1_type), nullptr);
   std::string input1_value_str = "input1";
   std::string input2_value_str = "input2";
-  run_context.value_holder[8].Set(const_cast<char *>(input1_value_str.c_str()), nullptr);
-  run_context.value_holder[9].Set(const_cast<char *>(input2_value_str.c_str()), nullptr);
+  run_context.value_holder[9].Set(const_cast<char *>(input1_value_str.c_str()), nullptr);
+  run_context.value_holder[10].Set(const_cast<char *>(input2_value_str.c_str()), nullptr);
 
   auto input_num = 4;
   auto output_num = 1;
-  run_context.value_holder[10].Set(reinterpret_cast<void *>(input_num), nullptr);
-  run_context.value_holder[11].Set(reinterpret_cast<void *>(output_num), nullptr);
+  run_context.value_holder[11].Set(reinterpret_cast<void *>(input_num), nullptr);
+  run_context.value_holder[12].Set(reinterpret_cast<void *>(output_num), nullptr);
 
   uint64_t io_addr = 0x11;
   void *tensor_addr = reinterpret_cast<void *>(io_addr);
   GertTensorData tensor_data = {tensor_addr, 0U, kTensorPlacementEnd, -1};
 
-  run_context.value_holder[12].Set(&tensor_data, nullptr);
   run_context.value_holder[13].Set(&tensor_data, nullptr);
   run_context.value_holder[14].Set(&tensor_data, nullptr);
   run_context.value_holder[15].Set(&tensor_data, nullptr);
-
   run_context.value_holder[16].Set(&tensor_data, nullptr);
+
+  run_context.value_holder[17].Set(&tensor_data, nullptr);
 
   ASSERT_EQ(registry.FindKernelFuncs("UpdateSqeArg")->run_func(run_context), ge::GRAPH_SUCCESS);
 }
 
 
 TEST_F(DsacoreKernelLaunchST, test_run_launch_dsacore_kernel_dsa_1) {
-  auto run_context = BuildKernelRunContext(17, 0);
+  auto run_context = BuildKernelRunContext(18, 0);
   rtStarsDsaSqe_t dsa_sqe;
   size_t workspace_size = 1;
   auto workspace_addr_ptr = ContinuousVector::Create<memory::MultiStreamMemBlock *>(workspace_size);
   auto work_space_vector = reinterpret_cast<ContinuousVector *>(workspace_addr_ptr.get());
+  rtStream_t stream = (void *)0x01;
   work_space_vector->SetSize(workspace_size);
 
   auto fake_hbm_addr = std::unique_ptr<uint8_t[]>(new (std::nothrow) uint8_t[100]);
@@ -123,46 +128,50 @@ TEST_F(DsacoreKernelLaunchST, test_run_launch_dsacore_kernel_dsa_1) {
   run_context.value_holder[0].Set(reinterpret_cast<void *>(&dsa_sqe), nullptr);
   run_context.value_holder[1].Set(workspace_addr_ptr.get(), nullptr);
   run_context.value_holder[2].Set(sizes_holder.get(), nullptr);
-  run_context.value_holder[3].Set(reinterpret_cast<void *>(seed_type), nullptr);
-  run_context.value_holder[4].Set(reinterpret_cast<void *>(random_count_type), nullptr);
+
+  run_context.value_holder[3].Set(reinterpret_cast<rtStream_t>(stream), nullptr);
+
+  run_context.value_holder[4].Set(reinterpret_cast<void *>(seed_type), nullptr);
+  run_context.value_holder[5].Set(reinterpret_cast<void *>(random_count_type), nullptr);
 
   std::string seed_type_str = "seed";
   std::string random_count_type_str = "random";
-  run_context.value_holder[5].Set(const_cast<char *>(seed_type_str.c_str()), nullptr);
-  run_context.value_holder[6].Set(const_cast<char *>(random_count_type_str.c_str()), nullptr);
+  run_context.value_holder[6].Set(const_cast<char *>(seed_type_str.c_str()), nullptr);
+  run_context.value_holder[7].Set(const_cast<char *>(random_count_type_str.c_str()), nullptr);
 
   auto input1_type = 0;
-  run_context.value_holder[7].Set(reinterpret_cast<void *>(input1_type), nullptr);
+  run_context.value_holder[8].Set(reinterpret_cast<void *>(input1_type), nullptr);
   std::string input1_value_str = "input1";
   std::string input2_value_str = "input2";
-  run_context.value_holder[8].Set(const_cast<char *>(input1_value_str.c_str()), nullptr);
-  run_context.value_holder[9].Set(const_cast<char *>(input2_value_str.c_str()), nullptr);
+  run_context.value_holder[9].Set(const_cast<char *>(input1_value_str.c_str()), nullptr);
+  run_context.value_holder[10].Set(const_cast<char *>(input2_value_str.c_str()), nullptr);
 
   auto input_num = 4;
   auto output_num = 1;
-  run_context.value_holder[10].Set(reinterpret_cast<void *>(input_num), nullptr);
-  run_context.value_holder[11].Set(reinterpret_cast<void *>(output_num), nullptr);
+  run_context.value_holder[11].Set(reinterpret_cast<void *>(input_num), nullptr);
+  run_context.value_holder[12].Set(reinterpret_cast<void *>(output_num), nullptr);
 
   uint64_t io_addr = 0x11;
   void *tensor_addr = reinterpret_cast<void *>(io_addr);
   GertTensorData tensor_data = {tensor_addr, 0U, kTensorPlacementEnd, -1};
 
-  run_context.value_holder[12].Set(&tensor_data, nullptr);
   run_context.value_holder[13].Set(&tensor_data, nullptr);
   run_context.value_holder[14].Set(&tensor_data, nullptr);
   run_context.value_holder[15].Set(&tensor_data, nullptr);
-
   run_context.value_holder[16].Set(&tensor_data, nullptr);
+
+  run_context.value_holder[17].Set(&tensor_data, nullptr);
 
   ASSERT_EQ(registry.FindKernelFuncs("UpdateSqeArg")->run_func(run_context), ge::GRAPH_SUCCESS);
 }
 
 TEST_F(DsacoreKernelLaunchST, test_run_launch_dsacore_kernel_dsa_2) {
-  auto run_context = BuildKernelRunContext(17, 0);
+  auto run_context = BuildKernelRunContext(18, 0);
   rtStarsDsaSqe_t dsa_sqe;
   size_t workspace_size = 1;
   auto workspace_addr_ptr = ContinuousVector::Create<memory::MultiStreamMemBlock *>(workspace_size);
   auto work_space_vector = reinterpret_cast<ContinuousVector *>(workspace_addr_ptr.get());
+  rtStream_t stream = (void *)0x01;
   work_space_vector->SetSize(workspace_size);
 
   auto fake_hbm_addr = std::unique_ptr<uint8_t[]>(new (std::nothrow) uint8_t[100]);
@@ -187,36 +196,107 @@ TEST_F(DsacoreKernelLaunchST, test_run_launch_dsacore_kernel_dsa_2) {
   run_context.value_holder[0].Set(reinterpret_cast<void *>(&dsa_sqe), nullptr);
   run_context.value_holder[1].Set(workspace_addr_ptr.get(), nullptr);
   run_context.value_holder[2].Set(sizes_holder.get(), nullptr);
-  run_context.value_holder[3].Set(reinterpret_cast<void *>(seed_type), nullptr);
-  run_context.value_holder[4].Set(reinterpret_cast<void *>(random_count_type), nullptr);
+
+  run_context.value_holder[3].Set(reinterpret_cast<rtStream_t>(stream), nullptr);
+
+  run_context.value_holder[4].Set(reinterpret_cast<void *>(seed_type), nullptr);
+  run_context.value_holder[5].Set(reinterpret_cast<void *>(random_count_type), nullptr);
 
   std::string seed_type_str = "seed";
   std::string random_count_type_str = "random";
-  run_context.value_holder[5].Set(const_cast<char *>(seed_type_str.c_str()), nullptr);
-  run_context.value_holder[6].Set(const_cast<char *>(random_count_type_str.c_str()), nullptr);
+  run_context.value_holder[6].Set(const_cast<char *>(seed_type_str.c_str()), nullptr);
+  run_context.value_holder[7].Set(const_cast<char *>(random_count_type_str.c_str()), nullptr);
 
-  auto input1_type = 1;
-  run_context.value_holder[7].Set(reinterpret_cast<void *>(input1_type), nullptr);
+  auto input1_type = 0;
+  run_context.value_holder[8].Set(reinterpret_cast<void *>(input1_type), nullptr);
   std::string input1_value_str = "input1";
   std::string input2_value_str = "input2";
-  run_context.value_holder[8].Set(const_cast<char *>(input1_value_str.c_str()), nullptr);
-  run_context.value_holder[9].Set(const_cast<char *>(input2_value_str.c_str()), nullptr);
+  run_context.value_holder[9].Set(const_cast<char *>(input1_value_str.c_str()), nullptr);
+  run_context.value_holder[10].Set(const_cast<char *>(input2_value_str.c_str()), nullptr);
 
   auto input_num = 4;
   auto output_num = 1;
-  run_context.value_holder[10].Set(reinterpret_cast<void *>(input_num), nullptr);
-  run_context.value_holder[11].Set(reinterpret_cast<void *>(output_num), nullptr);
+  run_context.value_holder[11].Set(reinterpret_cast<void *>(input_num), nullptr);
+  run_context.value_holder[12].Set(reinterpret_cast<void *>(output_num), nullptr);
 
   uint64_t io_addr = 0x11;
   void *tensor_addr = reinterpret_cast<void *>(io_addr);
   GertTensorData tensor_data = {tensor_addr, 0U, kTensorPlacementEnd, -1};
 
-  run_context.value_holder[12].Set(&tensor_data, nullptr);
   run_context.value_holder[13].Set(&tensor_data, nullptr);
   run_context.value_holder[14].Set(&tensor_data, nullptr);
   run_context.value_holder[15].Set(&tensor_data, nullptr);
-
   run_context.value_holder[16].Set(&tensor_data, nullptr);
+
+  run_context.value_holder[17].Set(&tensor_data, nullptr);
+
+  ASSERT_EQ(registry.FindKernelFuncs("UpdateSqeArg")->run_func(run_context), ge::GRAPH_SUCCESS);
+}
+
+TEST_F(DsacoreKernelLaunchST, test_run_launch_dsacore_kernel_dsa_3) {
+  auto run_context = BuildKernelRunContext(18, 0);
+  rtStarsDsaSqe_t dsa_sqe;
+  size_t workspace_size = 1;
+  auto workspace_addr_ptr = ContinuousVector::Create<memory::MultiStreamMemBlock *>(workspace_size);
+  auto work_space_vector = reinterpret_cast<ContinuousVector *>(workspace_addr_ptr.get());
+  rtStream_t stream = (void *)0x01;
+  work_space_vector->SetSize(workspace_size);
+
+  auto fake_hbm_addr = std::unique_ptr<uint8_t[]>(new (std::nothrow) uint8_t[100]);
+  memory::CachingMemAllocator stub_allocator{0, 1};
+  ge::MemBlock mem_block = {stub_allocator, reinterpret_cast<void *>(fake_hbm_addr.get()), 100};
+  memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
+  memory::MultiStreamMemBlock ms_block;
+  ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kMain, 0U));
+
+  auto work_space_ptr = reinterpret_cast<memory::MultiStreamMemBlock **>(work_space_vector->MutableData());
+  for (size_t i = 0; i < work_space_vector->GetSize(); i++) {
+    work_space_ptr[i] = &ms_block;
+  }
+
+  auto sizes_holder = ContinuousVector::Create<size_t>(8);
+  auto sizes = reinterpret_cast<TypedContinuousVector<size_t> *>(sizes_holder.get());
+  sizes->SetSize(2);
+  sizes->MutableData()[0] = 64;
+  sizes->MutableData()[1] = 64;
+  auto seed_type = 0;
+  auto random_count_type = 0;
+  run_context.value_holder[0].Set(reinterpret_cast<void *>(&dsa_sqe), nullptr);
+  run_context.value_holder[1].Set(workspace_addr_ptr.get(), nullptr);
+  run_context.value_holder[2].Set(sizes_holder.get(), nullptr);
+
+  run_context.value_holder[3].Set(reinterpret_cast<rtStream_t>(stream), nullptr);
+
+  run_context.value_holder[4].Set(reinterpret_cast<void *>(seed_type), nullptr);
+  run_context.value_holder[5].Set(reinterpret_cast<void *>(random_count_type), nullptr);
+
+  std::string seed_type_str = "seed";
+  std::string random_count_type_str = "random";
+  run_context.value_holder[6].Set(const_cast<char *>(seed_type_str.c_str()), nullptr);
+  run_context.value_holder[7].Set(const_cast<char *>(random_count_type_str.c_str()), nullptr);
+
+  auto input1_type = 1;
+  run_context.value_holder[8].Set(reinterpret_cast<void *>(input1_type), nullptr);
+  std::string input1_value_str = "input1";
+  std::string input2_value_str = "input2";
+  run_context.value_holder[9].Set(const_cast<char *>(input1_value_str.c_str()), nullptr);
+  run_context.value_holder[10].Set(const_cast<char *>(input2_value_str.c_str()), nullptr);
+
+  auto input_num = 4;
+  auto output_num = 1;
+  run_context.value_holder[11].Set(reinterpret_cast<void *>(input_num), nullptr);
+  run_context.value_holder[12].Set(reinterpret_cast<void *>(output_num), nullptr);
+
+  uint64_t io_addr = 0x11;
+  void *tensor_addr = reinterpret_cast<void *>(io_addr);
+  GertTensorData tensor_data = {tensor_addr, 0U, kTensorPlacementEnd, -1};
+
+  run_context.value_holder[13].Set(&tensor_data, nullptr);
+  run_context.value_holder[14].Set(&tensor_data, nullptr);
+  run_context.value_holder[15].Set(&tensor_data, nullptr);
+  run_context.value_holder[16].Set(&tensor_data, nullptr);
+
+  run_context.value_holder[17].Set(&tensor_data, nullptr);
 
   ASSERT_EQ(registry.FindKernelFuncs("UpdateSqeArg")->run_func(run_context), ge::GRAPH_SUCCESS);
 }

@@ -38,6 +38,7 @@ enum class DsaInfo {
   kSqeData,  //
   kWorkspaceAddr,
   kWorkspaceSize,
+  kStream,
   kSeedType,
   kCountType,
   kSeedTypeStr,
@@ -121,6 +122,8 @@ ge::graphStatus DsaCoreUpdateSqeArg(KernelContext *context) {
   GE_ASSERT_NOTNULL(input1_value_string);
   auto input2_value_string = context->GetInputValue<char *>(static_cast<size_t>(DsaInfo::kInput2ValueStr));
   GE_ASSERT_NOTNULL(input2_value_string);
+  auto stream = context->GetInputValue<rtStream_t>(static_cast<size_t>(DsaInfo::kStream));
+  GE_ASSERT_NOTNULL(stream);
 
   std::vector<gert::GertTensorData *> input_tensor_datas;
   auto ret = DsaCoreUpdateSqeSeedCountResult(context, input_tensor_datas, sqe_data, input_num);
@@ -161,9 +164,9 @@ ge::graphStatus DsaCoreUpdateSqeArg(KernelContext *context) {
     }
     GE_ASSERT_TRUE((sizeof(uint64_t) * input_addr.size()) <=
                    static_cast<uint64_t>(ws_sizes_data[workspace->GetSize() - 1U]));
-    GE_ASSERT_RT_OK(rtMemcpy(const_cast<TensorAddress>(addrs_data[workspace->GetSize() - 1U]->GetAddr()),
-                             static_cast<uint64_t>(ws_sizes_data[workspace->GetSize() - 1U]), input_addr.data(),
-                             sizeof(uint64_t) * input_addr.size(), RT_MEMCPY_HOST_TO_DEVICE));
+    GE_ASSERT_RT_OK(rtMemcpyAsync(const_cast<TensorAddress>(addrs_data[workspace->GetSize() - 1U]->GetAddr()),
+                                  static_cast<uint64_t>(ws_sizes_data[workspace->GetSize() - 1U]), input_addr.data(),
+                                  sizeof(uint64_t) * input_addr.size(), RT_MEMCPY_HOST_TO_DEVICE_EX, stream));
   } else {
     uint64_t input_data[2] = {0U, 0U};
     GE_ASSERT_EOK(memcpy_s(&input_data[0], sizeof(uint64_t), input1_value_string, strlen(input1_value_string)));
@@ -171,9 +174,9 @@ ge::graphStatus DsaCoreUpdateSqeArg(KernelContext *context) {
       GE_ASSERT_EOK(memcpy_s(&input_data[1], sizeof(uint64_t), input2_value_string, strlen(input2_value_string)));
     }
     GE_ASSERT_TRUE(static_cast<size_t>(ws_sizes_data[workspace->GetSize() - 1U]) >= sizeof(input_data));
-    GE_ASSERT_RT_OK(rtMemcpy(const_cast<TensorAddress>(addrs_data[workspace->GetSize() - 1U]->GetAddr()),
-                             static_cast<uint64_t>(ws_sizes_data[workspace->GetSize() - 1U]), input_data,
-                             sizeof(input_data), RT_MEMCPY_HOST_TO_DEVICE));
+    GE_ASSERT_RT_OK(rtMemcpyAsync(const_cast<TensorAddress>(addrs_data[workspace->GetSize() - 1U]->GetAddr()),
+                                  static_cast<uint64_t>(ws_sizes_data[workspace->GetSize() - 1U]), input_data,
+                                  sizeof(input_data), RT_MEMCPY_HOST_TO_DEVICE_EX, stream));
   }
 
   return ge::GRAPH_SUCCESS;
