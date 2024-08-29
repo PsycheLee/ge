@@ -12,9 +12,10 @@
 #include <runtime/rt.h>
 #include "common/debug/ge_log.h"
 #include "common/checker.h"
+#include "aicpu_args_handler.h"
 
 namespace gert {
 ge::Status CheckDeviceSupportBlockingAicpuOpProcess(bool &is_support);
-ge::Status DistributeWaitTaskForAicpuBlockingOp(rtStream_t stream, rtEvent_t rt_event, const char *op_name);
+ge::Status DistributeWaitTaskForAicpuBlockingOp(rtStream_t stream, const AicpuArgsHandler *arg_handler, const char *op_name);
 }  // namespace gert
 #endif  // AIR_CXX_RUNTIME_V2_GRAPH_BUILDER_AICPU_BLOCK_CHECKER_H_

@@ -963,7 +963,7 @@ Status Session::LoadGraph(const uint32_t graph_id, const std::map<std::string, s
 
 Status Session::LoadGraph(const uint32_t graph_id, const std::map<AscendString, AscendString> &options,
                           void *stream) const {
-  GELOGD("Loading graph to session, graph_id: %u, session_id: %u, , stream:%p .",
+  GELOGD("Loading graph to session, graph_id: %u, session_id: %u, stream:%p .",
          graph_id, sessionId_, stream);
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");

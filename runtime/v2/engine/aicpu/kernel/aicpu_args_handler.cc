@@ -44,6 +44,7 @@ enum class CommonArgsInfo {
   kExtSize,
   kIsBlockOp,
   kRtEvent,
+  kAsyncTimeout,
   kNum
 };
 
@@ -242,6 +243,7 @@ ge::graphStatus BuildCCArgs(KernelContext *context) {
   auto ext_info_size = context->GetInputValue<size_t>(static_cast<size_t>(CommonArgsInfo::kExtSize));
   auto is_block_op = context->GetInputValue<bool>(static_cast<size_t>(CommonArgsInfo::kIsBlockOp));
   auto rt_event = context->GetInputValue<rtEvent_t>(static_cast<size_t>(CommonArgsInfo::kRtEvent));
+  auto async_timeout = context->GetInputValue<uint32_t>(static_cast<size_t>(CommonArgsInfo::kAsyncTimeout));
   auto kernel_name_data = context->GetInputValue<char_t *>(static_cast<size_t>(CCArgsInfo::kKernelName));
   auto kernel_name_size = context->GetInputValue<size_t>(static_cast<size_t>(CCArgsInfo::kKernelNameSize));
   auto so_name_data = context->GetInputValue<char_t *>(static_cast<size_t>(CCArgsInfo::kSoName));
@@ -257,6 +259,7 @@ ge::graphStatus BuildCCArgs(KernelContext *context) {
   GE_ASSERT_NOTNULL(args_handler);
   args_handler->SetBlockOp(is_block_op);
   args_handler->SetRtEvent(rt_event);
+  args_handler->SetAsyncTimeout(async_timeout);
   return args_handler->BuildCCArgs(arg_info, kernel_name, so_name, ext_info_size);
 }
 REGISTER_KERNEL(BuildCCArgs).RunFunc(BuildCCArgs).OutputsCreator(CreateOutputsForAicpuArgs);
@@ -328,6 +331,7 @@ ge::graphStatus BuildTfArgs(KernelContext *context) {
   auto ext_size = context->GetInputValue<size_t>(static_cast<size_t>(CommonArgsInfo::kExtSize));
   auto is_block_op = context->GetInputValue<bool>(static_cast<size_t>(CommonArgsInfo::kIsBlockOp));
   auto rt_event = context->GetInputValue<rtEvent_t>(static_cast<size_t>(CommonArgsInfo::kRtEvent));
+  auto async_timeout = context->GetInputValue<uint32_t>(static_cast<size_t>(CommonArgsInfo::kAsyncTimeout));
   auto task_data = context->GetInputValue<char_t *>(static_cast<size_t>(TfArgsInfo::kTaskData));
   auto task_size = context->GetInputValue<size_t>(static_cast<size_t>(TfArgsInfo::kTaskSize));
   auto session_id = context->GetInputPointer<uint64_t>(static_cast<size_t>(TfArgsInfo::kSessionId));
@@ -343,6 +347,7 @@ ge::graphStatus BuildTfArgs(KernelContext *context) {
 
   args_handler->SetBlockOp(is_block_op);
   args_handler->SetRtEvent(rt_event);
+  args_handler->SetAsyncTimeout(async_timeout);
   return args_handler->BuildTfArgs(arg_info, task_info, ext_size, *session_id, step_id);
 }
 REGISTER_KERNEL(BuildTfArgs).RunFunc(BuildTfArgs).OutputsCreator(CreateOutputsForAicpuArgs);

@@ -114,6 +114,7 @@ class LLMModel:
         check_isinstance('prompt_blocks', prompt_blocks, list, int)
         check_isinstance('decoder_blocks', decoder_blocks, list, int)
         self._check_role('[pull_kv]', LLMRole.DECODER)
+        raise_if_false(len(prompt_blocks) > 0, "prompt_blocks can not be empty.")
         raise_if_false(len(decoder_blocks) > 0, "decoder_blocks can not be empty.")
         self._decoder_model.pull_blocks(llm_req, prompt_blocks, decoder_blocks)
 

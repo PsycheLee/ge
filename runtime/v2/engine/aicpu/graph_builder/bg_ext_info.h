@@ -18,6 +18,7 @@ struct BlockInfo {
   ValueHolderPtr is_block_op;
   ValueHolderPtr rt_event;
   ValueHolderPtr event_id;
+  ValueHolderPtr async_timeout;
 };
 
 struct ExtShapeInfo {

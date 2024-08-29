@@ -126,8 +126,11 @@ class GraphManager : public ProcessNodeEngineImpl {
   Status BuildGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs, FlowModelPtr &flow_model,
                     uint64_t session_id = 0, bool async = false);
   
+  Status InnerLoadGraph(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node,
+                        const rtStream_t stream = nullptr);
+  
   Status LoadGraph(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node,
-                   const rtStream_t stream = nullptr);
+                   const rtStream_t stream);
 
   Status BuildGraphForUnregisteredOp(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
                                      FlowModelPtr &flow_model, uint64_t session_id);

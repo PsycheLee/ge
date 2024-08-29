@@ -32,6 +32,7 @@ static void CreateRtMdlDesc(GeModelDesc *mdlDesc, rtMdlLoad_t *mdlLoad) {
 }
 
 Status LoadExeModel(ModelLoadParam *paramPtr) {
+  paramPtr->mdlDesc->memType = paramPtr->modelData->memType;
   Status ret = MdlPartitionParse(paramPtr->modelData, paramPtr->mdlDesc);
   if (ret != SUCCESS) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "parse mdl partition failed.");

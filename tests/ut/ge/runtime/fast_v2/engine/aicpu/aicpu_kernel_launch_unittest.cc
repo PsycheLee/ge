@@ -140,7 +140,7 @@ TEST_F(AicpuKernelLaunchUT, test_build_aicpu_args) {
   auto ext_handle = alloc_handle_context.GetContext<KernelContext>()->GetOutputPointer<AicpuExtInfoHandler>(0U);
   ASSERT_NE(ext_handle, nullptr);
 
-  auto tf_run_context = BuildKernelRunContext(12, 1);
+  auto tf_run_context = BuildKernelRunContext(13, 1);
   static std::shared_ptr<STR_FWK_OP_KERNEL> str_fwkop_kernel_ptr;
   str_fwkop_kernel_ptr = std::make_shared<STR_FWK_OP_KERNEL>();
   str_fwkop_kernel_ptr->fwkKernelType = 0;// FMK_KERNEL_TYPE_TF;
@@ -158,6 +158,7 @@ TEST_F(AicpuKernelLaunchUT, test_build_aicpu_args) {
   std::string op_name = "temp";
   bool need_device_ext = false;
   int64_t step_id = 0U;
+  uint32_t async_timeout = 0;
 
   tf_run_context.value_holder[0].Set(reinterpret_cast<void *>(io_num), nullptr);
   tf_run_context.value_holder[1].Set(op_name.data(), nullptr);
@@ -167,14 +168,15 @@ TEST_F(AicpuKernelLaunchUT, test_build_aicpu_args) {
   tf_run_context.value_holder[5].Set(reinterpret_cast<void *>(ext_size), nullptr);
   tf_run_context.value_holder[6].Set(reinterpret_cast<void *>(is_block_op), nullptr);
   tf_run_context.value_holder[7].Set(rt_event, nullptr);
-  tf_run_context.value_holder[8].Set(task_info.data(), nullptr);
-  tf_run_context.value_holder[9].Set(reinterpret_cast<void *>(task_size), nullptr);
-  tf_run_context.value_holder[10].Set(reinterpret_cast<void *>(session_id), nullptr);
-  tf_run_context.value_holder[11].Set(reinterpret_cast<void *>(step_id), nullptr);
+  tf_run_context.value_holder[8].Set(reinterpret_cast<void *>(async_timeout), nullptr);
+  tf_run_context.value_holder[9].Set(task_info.data(), nullptr);
+  tf_run_context.value_holder[10].Set(reinterpret_cast<void *>(task_size), nullptr);
+  tf_run_context.value_holder[11].Set(reinterpret_cast<void *>(session_id), nullptr);
+  tf_run_context.value_holder[12].Set(reinterpret_cast<void *>(step_id), nullptr);
   ASSERT_EQ(registry.FindKernelFuncs("BuildTfArgs")->outputs_creator(nullptr, tf_run_context), ge::GRAPH_SUCCESS);
   ASSERT_EQ(registry.FindKernelFuncs("BuildTfArgs")->run_func(tf_run_context), ge::GRAPH_SUCCESS);
 
-  auto cc_run_context = BuildKernelRunContext(12, 1);
+  auto cc_run_context = BuildKernelRunContext(13, 1);
   std::string so_name = "libcpu_kernels.so";
   std::string kernel_name = "RunCpuKernel";
   const auto kernel_name_size = kernel_name.size();
@@ -194,10 +196,11 @@ TEST_F(AicpuKernelLaunchUT, test_build_aicpu_args) {
   cc_run_context.value_holder[5].Set(reinterpret_cast<void *>(ext_size), nullptr);
   cc_run_context.value_holder[6].Set(reinterpret_cast<void *>(is_block_op), nullptr);
   cc_run_context.value_holder[7].Set(rt_event, nullptr);
-  cc_run_context.value_holder[8].Set(const_cast<char *>(kernel_name.c_str()), nullptr);
-  cc_run_context.value_holder[9].Set(reinterpret_cast<void *>(kernel_name_size), nullptr);
-  cc_run_context.value_holder[10].Set(const_cast<char *>(so_name.c_str()), nullptr);
-  cc_run_context.value_holder[11].Set(reinterpret_cast<void *>(so_name_size), nullptr);
+  tf_run_context.value_holder[8].Set(reinterpret_cast<void *>(async_timeout), nullptr);
+  cc_run_context.value_holder[9].Set(const_cast<char *>(kernel_name.c_str()), nullptr);
+  cc_run_context.value_holder[10].Set(reinterpret_cast<void *>(kernel_name_size), nullptr);
+  cc_run_context.value_holder[11].Set(const_cast<char *>(so_name.c_str()), nullptr);
+  cc_run_context.value_holder[12].Set(reinterpret_cast<void *>(so_name_size), nullptr);
   ASSERT_EQ(registry.FindKernelFuncs("BuildCCArgs")->outputs_creator(nullptr, cc_run_context),  ge::GRAPH_SUCCESS);
   ASSERT_EQ(registry.FindKernelFuncs("BuildCCArgs")->run_func(cc_run_context), ge::GRAPH_SUCCESS);
 
