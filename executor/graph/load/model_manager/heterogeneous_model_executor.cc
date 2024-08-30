@@ -1452,7 +1452,7 @@ Status HeterogeneousModelExecutor::ValidateInputTensors(const std::vector<GeTens
       REQUIRE_COMPAT_INT64(tensor_size);
       GE_CHK_BOOL_RET_STATUS(static_cast<int64_t>(tensor_size) <= input_tensor_sizes_[i],
                              PARAM_INVALID,
-                             "Model[%u] validate input tensor[%zu] failed, expect at most = %" PRIu64 ", "
+                             "Model[%u] validate input tensor[%zu] failed, expect at most = %" PRId64 ", "
                              "but given = %zu", model_id_, i, input_tensor_sizes_[i], tensor_size);
     }
   }
