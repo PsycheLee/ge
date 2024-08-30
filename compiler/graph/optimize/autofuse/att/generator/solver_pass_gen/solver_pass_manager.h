@@ -45,6 +45,8 @@ namespace att
                              SolverType type);
     static std::string GenBaseClass(SolverType type);
 
+    std::map<Expr, uint32_t> GetInputsAlign();
+
     std::pair<std::string, std::string> SolverPassGen(SolverType type);
     std::pair<std::string, std::string> L0SolverPassGen();
     std::pair<std::string, std::string> L2SolverPassGen();

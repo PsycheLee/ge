@@ -64,8 +64,8 @@ namespace att
     void GetLargestAlign(const Expr &arg, uint32_t &max_align);
     bool IsBindMulticore(const Expr &arg);
     bool IsMulticoreArg(const Expr &arg);
-    std::string GenClassDef() const;
-    std::string GenSolverInvokeDoc() const;
+    std::string GenClassDef();
+    std::string GenSolverInvokeDoc();
     std::string GenInitTilingData(); 
     std::vector<Expr> l0_args_;
     std::map<HardwareDef, Expr> buffer_use_map_;

@@ -20,21 +20,21 @@ namespace att
   const uint32_t SUCCESS = 0;
   const uint32_t FAILED = 1;
 
-  std::string L0TileSolverGen::GenClassDef() const {
+  std::string L0TileSolverGen::GenClassDef() {
     std::stringstream ss;
-    ss << "//根据tiling case id创建对应的L0TileSolver子类\n";
+    ss << AddAnotationLine("根据tiling case id创建对应的L0TileSolver子类\n");
     ss << "class " << tiling_case_id_ << "L0TileSolver : public L0TileSolver {\n";
     ss << "  public:\n";
-    ss << "    //构造函数，接受L0TileInput类型的参数 input\n";
+    ss << AddAnotationLine("构造函数，接受L0TileInput类型的参数 input\n", "    ");
     ss << "    explicit " << tiling_case_id_ << "L0TileSolver(L0TileInput &input) : L0TileSolver(input) {};\n";
-    ss << "    //成员函数声明\n";
+    ss << AddAnotationLine("成员函数声明\n", "    ");
     for (auto buffer_use : buffer_use_map_)
     {
       auto hardware = buffer_use.first;
       ss << "    void Set" << BaseTypeUtils::DumpHardware(hardware) << "(uint32_t &value) { " << BaseTypeUtils::DumpHardware(hardware) << "_ = value; }\n";
     }
     ss << "    bool CheckBufferUseValid() override;\n";
-    ss << "  //定义private类型的成员变量\n";
+    ss << AddAnotationLine("定义private类型的成员变量\n", "  ");
     ss << "  private:\n";
     for (auto buffer_use : buffer_use_map_)
     {
@@ -46,7 +46,6 @@ namespace att
       ss << "    uint32_t " << const_var.first->Str() << "{" << const_var.second << "};\n";
     }
     ss << "};\n";
-    ss << "  /*\n";
     return ss.str();
   }
 
@@ -54,12 +53,14 @@ namespace att
   std::string L0TileSolverGen::GenSolverImpl()
   {
     std::stringstream ss;
+    std::string strs;
     ss << GenClassDef();
-    ss << "  *对创建的L0TileSolver子类的成员函数CheckBufferUseValid进行定义，判断缓存占用是否合法\n";
-    ss << "  *i从0开始到待求解l0相关变量的数量，依次递增循环\n";
-    ss << "  *@return 如果代求解l0变量的数量为空或i>=待求解l0相关变量的数量，返回false。如果在DEBUG域内输出提示信息\n";
-    ss << "  *定义uint32_t类型变量：第i个待求解l0变量的字符串名称，值为第i个待求解l0相关变量的值\n";
-    ss << "  */\n";
+    strs = "";
+    strs += "  对创建的L0TileSolver子类的成员函数CheckBufferUseValid进行定义，判断缓存占用是否合法\n";
+    strs += "  i从0开始到待求解l0相关变量的数量，依次递增循环\n";
+    strs += "  @return 如果代求解l0变量的数量为空或i>=待求解l0相关变量的数量，返回false。如果在DEBUG域内输出提示信息\n";
+    strs += "  定义uint32_t类型变量：第i个待求解l0变量的字符串名称，值为第i个待求解l0相关变量的值\n";
+    ss << AddAnotationBlock(strs, "  ");
 
     ss << "bool " << tiling_case_id_ << "L0TileSolver::CheckBufferUseValid() {\n";
     for (uint32_t i = 0; i < l0_args_.size(); i++)
@@ -72,11 +73,11 @@ namespace att
       ss << "  uint32_t " << l0_args_[i]->Str() << " = input_.l0_vars[" << std::to_string(i) << "].value;\n";
     }
 
-    ss << "  /*\n";
-    ss << "  *遍历buffer_use_map_中的所有缓存占用表达式，将其转换为字符串类型，赋值给对应的设备类型\n";
-    ss << "  *将每种设备类型缓存占用计算值和其设定值对比，如果缓存占用计算值大于设定值，返回false\n";
-    ss << "  *@return 遍历所有设备类型后，如果所有设备类型缓存占用计算值都小于设定值，返回true\n";
-    ss << "  */\n";
+    strs = "";
+    strs += "  遍历buffer_use_map_中的所有缓存占用表达式，将其转换为字符串类型，赋值给对应的设备类型\n";
+    strs += "  将每种设备类型缓存占用计算值和其设定值对比，如果缓存占用计算值大于设定值，返回false\n";
+    strs += "  @return 遍历所有设备类型后，如果所有设备类型缓存占用计算值都小于设定值，返回true\n";
+    ss << AddAnotationBlock(strs, "  ");
 
     for (auto buffer_use : buffer_use_map_)
     {
@@ -142,22 +143,20 @@ namespace att
     return "    Gen" + tiling_case_id_ + "L0Solver(tiling_data);\n";
   }
 
-  std::string L0TileSolverGen::GenSolverInvokeDoc() const {
-    std::stringstream ss;
-    ss << "/*\n";
-    ss << "*定义L0求解器调用函数\n";
-    ss << "*@param tiling_data 输入参数为tiling_data\n";
-    ss << "*定义求解器接受的输入为L0TileInput类型结构体变量，并将结构体的成员变量赋值为对应值\n";
-    ss << "*定义basem_size为L0Var类型的结构体变量，并将相关成员变量赋值为对应值\n";
-    ss << "*定义basen_size为L0Var类型的结构体变量，并将相关成员变量赋值为对应值\n";
-    ss << "*定义solver为case0L0TileSolver类型的结构体变量，并将此结构体变量的成员变量L1_, L2_, L0A_, L0B_, L0C_, CORENUM_赋值为tiling_data中的设定值\n";
-    ss << "*@return 执行L0TileSolver类的主要流程solver.run()，如果solver.run()的返回值不为true,则l0求解器执行失败，函数返回false\n";
-    ss << "*用*output指针指向solver的输出\n";
-    ss << "*i从0开始到L0相关变量个数依次递增\n";
-    ss << "*@return 如果output为空指针或者i>=L0相关的变量个数，则函数返回false，否则将basem_size设置为output的第i个值\n";
-    ss << "*@return 若上述没有触发返回false的场景，则函数返回true\n";
-    ss << "*/\n";
-    return ss.str();
+  std::string L0TileSolverGen::GenSolverInvokeDoc() {
+    std::string strs = "";
+    strs += "定义L0求解器调用函数\n";
+    strs += "@param tiling_data 输入参数为tiling_data\n";
+    strs += "定义求解器接受的输入为L0TileInput类型结构体变量，并将结构体的成员变量赋值为对应值\n";
+    strs += "定义basem_size为L0Var类型的结构体变量，并将相关成员变量赋值为对应值\n";
+    strs += "定义basen_size为L0Var类型的结构体变量，并将相关成员变量赋值为对应值\n";
+    strs += "定义solver为case0L0TileSolver类型的结构体变量，并将此结构体变量的成员变量L1_, L2_, L0A_, L0B_, L0C_, CORENUM_赋值为tiling_data中的设定值\n";
+    strs += "@return 执行L0TileSolver类的主要流程solver.run()，如果solver.run()的返回值不为true,则l0求解器执行失败，函数返回false\n";
+    strs += "用output指针指向solver的输出\n";
+    strs += "i从0开始到L0相关变量个数依次递增\n";
+    strs += "@return 如果output为空指针或者i>=L0相关的变量个数，则函数返回false，否则将basem_size设置为output的第i个值\n";
+    strs += "@return 若上述没有触发返回false的场景，则函数返回true\n";
+    return AddAnotationBlock(strs);
   }
 
   std::string L0TileSolverGen::GenInitTilingData() {

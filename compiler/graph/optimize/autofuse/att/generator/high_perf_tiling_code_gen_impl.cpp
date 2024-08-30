@@ -128,9 +128,9 @@ void HighPerfTilingCodeGenImpl::GenDerivedTilingCaseImplBefore(const ModelInfo &
     + "Impl : public TilingCaseImpl {");
   tiling_func_.AddLine(" public:");
   tiling_func_.AddLine("#ifdef OPEN_TILING_CTX");
-  tiling_func_.AddLine("  Status DoTiling(TilingData &tiling_data, gert::TilingContext *context) override {");
+  tiling_func_.AddLine("  Status DoTiling(double& obj, TilingData &tiling_data, gert::TilingContext *context) override {");
   tiling_func_.AddLine("#else");
-  tiling_func_.AddLine("  Status DoTiling(TilingData &tiling_data) override {");
+  tiling_func_.AddLine("  Status DoTiling(double& obj, TilingData &tiling_data) override {");
   tiling_func_.AddLine("#endif");
 }
 

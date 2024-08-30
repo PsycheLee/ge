@@ -21,4 +21,13 @@ void to_json(nlohmann::json &j, const Expr &arg) {
     {expr},
   };
 }
+
+const std::string AddAnotationBlock(std::string strs, std::string indent) {
+  std::string str = indent + "/*\n" + strs + indent + "*/\n";
+  return str;
+}
+const std::string AddAnotationLine(std::string strs, std::string indent) {
+  std::string str = indent + "// " + strs;
+  return str;
+}
 }  // namespace att

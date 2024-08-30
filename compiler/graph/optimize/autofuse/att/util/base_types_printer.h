@@ -16,6 +16,8 @@
 #include "base/base_types.h"
 #include "base/base_expr.h"
 namespace att {
+const std::string AddAnotationBlock(std::string strs, std::string indent = "");
+const std::string AddAnotationLine(std::string strs, std::string indent = "");
 const std::map<HardwareDef, std::string> g_hardware_name_map = {
   {HardwareDef::GM, "GM"},
   {HardwareDef::L1, "L1"},

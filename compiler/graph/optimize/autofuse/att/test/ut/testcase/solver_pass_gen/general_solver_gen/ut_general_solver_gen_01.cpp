@@ -65,17 +65,15 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_solved_args)
     Expr x2 = Var("x2", true, true);
     solver = new GeneralSolverGen("Case0");
 
-    solver->input_args_.clear();
+    solver->solved_args_.clear();
     solved_args = {x0, x1};
     solver -> SetSolvedArgs(solved_args);
-    EXPECT_EQ(solver->input_args_.size(), 2);
-    EXPECT_EQ(solver->input_args_, solved_args);
+    EXPECT_EQ(solver->solved_args_.size(), 2);
 
-    solver->input_args_.clear();
+    solver->solved_args_.clear();
     solved_args = {x0, x2};
     solver -> SetSolvedArgs(solved_args);
-    EXPECT_EQ(solver->input_args_.size(), 2);
-    EXPECT_EQ(solver->input_args_, solved_args);
+    EXPECT_EQ(solver->solved_args_.size(), 2);
 }
 
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_const_args)
@@ -182,11 +180,10 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_buff_cons)
 
     Expr cons_expr = Sub(capacity, gm);
     
-    EXPECT_EQ(solver->buffer_cost_["GM_cost"]->Str(), cons_expr->Str());
-    EXPECT_EQ(solver->leq_cost_["GM_cost"]->Str(), cons_expr->Str());
+    EXPECT_EQ(solver->buffer_cost_["GM"]->Str(), cons_expr->Str());
     
-    EXPECT_EQ(solver->input_args_.size(), 1);
-    EXPECT_EQ(solver->input_args_[0] -> Str(), gm -> Str());
+    EXPECT_EQ(solver->hardware_args_.size(), 1);
+    EXPECT_EQ(solver->hardware_args_[0] -> Str(), gm -> Str());
 }
 
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_cut_cons)
@@ -259,24 +256,44 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_gen_class_def)
     Expr a = Var("a", true, true);
     Expr x0 = Var("x0", true, true);
     solver -> search_args_ = {x0};
-    solver -> input_args_ = {a};
+    std::vector<Expr> input_args = {a};
+    solver -> SetInputArgs(input_args);
 
     solver -> GenClassDef();
     std::string expect_codes = "";
+    expect_codes += "/*\n";
+    expect_codes += "用户可以在派生类中重载Run函数,构造自定义的求解算法,即\n";
+    expect_codes += "  void bool Run(int32_t &solution_num, uint64_t *solutions) override;\n";
+    expect_codes += "其中:\n";
+    expect_codes += "  solution_num:int32_t类型的参数,用来输出实际得到的解的个数\n";
+    expect_codes += "  solutions:uint64_t类型的数组,指向一块num_var * top_num的内存,算法将可行解放入该空间\n";
+    expect_codes += "Run函数可以使用下述函数辅助求解:\n";
+    expect_codes += "  bool CheckValid()\n";
+    expect_codes += "    用于检测当前解是否为可行解\n";
+    expect_codes += "  bool UpdateCurVarVal(uint64_t value, int32_t idx)\n";
+    expect_codes += "    将下标为idx的待求解变量改为value,同时更新cons_info_->leqs中的值\n";
+    expect_codes += "  bool RecordBestVarVal(double obj)\n";
+    expect_codes += "    待求解变量的当前值所对应的目标函数寻优\n";
+    expect_codes += "Run函数可以使用下述参数辅助求解:\n";
+    expect_codes += "  cons_info_->leqs, double类型的数组, 用于记录不等式约束的函数值, 其下标含义如下:\n";
+    expect_codes += "  var_info_->cur_vars, uint64_t类型的数组, 用于记录待求解变量的当前值, 其下标含义如下:\n";
+    expect_codes += "  var_info_->upper_bound, uint64_t类型的数组, 用于记录待求解变量的上界\n";
+    expect_codes += "  var_info_->lower_bound, uint64_t类型的数组, 用于记录待求解变量的下界\n";
+    expect_codes += "*/\n";
     expect_codes += "class GeneralSolverCase0 : public GeneralSolver\n";
     expect_codes += "{\n";
     expect_codes += "    public:\n";
     expect_codes += "        explicit GeneralSolverCase0(const SolverConfig& config, const TilingData& tiling_data) : GeneralSolver(config) {\n";
     expect_codes += "            a = tiling_data.get_a();\n";
     expect_codes += "        }\n\n";
-    expect_codes += "        void DisplayVarVal(uint64_t* vars) override;\n";
     expect_codes += "        double GetObj(uint64_t* vars) override;\n";
     expect_codes += "        double GetBuffCost(uint64_t* vars) override;\n";
     expect_codes += "        double GetLeqCost(uint64_t* vars) override;\n";
     expect_codes += "        bool CheckLocalValid(double* leqs, int32_t idx) override;\n";
+    expect_codes += "        void DisplayVarVal(uint64_t* vars) override;\n";
     expect_codes += "        void UpdateLeqs(uint64_t* vars, int32_t idx, double* leqs) override;\n";
     expect_codes += "        void MapVarVal(uint64_t* vars, TilingData& tiling_data);\n";
-    expect_codes += "        void GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data);\n";
+    expect_codes += "        void GetResult(int32_t solution_num, uint64_t* solution, double& obj, TilingData& tiling_data);\n";
     expect_codes += "    private:\n";
     expect_codes += "        const uint64_t x0_idx = 0;\n";
     expect_codes += "        uint64_t a;\n";

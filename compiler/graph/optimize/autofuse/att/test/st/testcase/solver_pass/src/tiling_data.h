@@ -5,14 +5,6 @@ namespace optiling {
 #define Status uint64_t
 #define SUCCESS 0U
 #define FAILED 1U
-struct QueAndBuf1 {
-};
-struct Tensor1 {
-};
-struct QueAndBuf0 {
-};
-struct Tensor0 {
-};
 struct TilingData {
   // input of tiling_data1
   uint32_t CORENUM;
@@ -160,8 +152,24 @@ uint32_t get_L0C() const
 {
   return L0C;
 }
-  QueAndBuf1 que_and_buf1;
-  Tensor1 tensor1;
+  uint32_t Q1;
+void set_Q1(const uint32_t value)
+{
+Q1 = value;
+}
+uint32_t get_Q1() const
+{
+  return Q1;
+}
+  uint32_t MATMUL_OUTPUT1;
+void set_MATMUL_OUTPUT1(const uint32_t value)
+{
+MATMUL_OUTPUT1 = value;
+}
+uint32_t get_MATMUL_OUTPUT1() const
+{
+  return MATMUL_OUTPUT1;
+}
   // input of tiling_data0
   // output of tiling_data0
   uint32_t stepm_size;
@@ -182,8 +190,6 @@ uint32_t get_stepn_size() const
 {
   return stepn_size;
 }
-  QueAndBuf0 que_and_buf0;
-  Tensor0 tensor0;
 };
 Status GetTiling(TilingData &tiling_data, uint32_t tilingCaseId);
 } // namespace att

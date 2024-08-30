@@ -22,9 +22,9 @@ static const uint32_t candidate_size = 7u;
 // L0Var的备选值
 static const uint32_t candidate_value[] = {16u,  32u,  64u,  128u,
                                            256u, 512u, 1024u};
-// 表达L0的求解值至少要满足核数的比例
+// 表达L0的求解值至少要满足核数的比例，可手动修改
 static const double CORE_NUM_RATIO = 0.6f;
-// 表达L0的求解值pad之后的值不允许超过原始值大小的倍数
+// 表达L0的求解值pad之后的值不允许超过原始值大小的倍数，可手动修改
 static const uint32_t UPPER_BOUND_RATIO = 2u;
 // 表达最大L0Var的个数
 static const uint32_t MAX_L0_VAR_NUM = 3u;
@@ -35,6 +35,7 @@ struct L0Var {
   uint32_t max_value{0u};
   // 是否绑多核
   bool bind_multicore{false};
+  bool is_innermost{false};
   // 对齐值
   uint32_t align{0u};
   // 提示当前L0Var的最佳对齐值，通常源于父轴的对齐值，
@@ -79,9 +80,14 @@ static bool L0VarCmp(L0Var a, L0Var b) {
   if (!a.bind_multicore && b.bind_multicore) {
     return false;
   }
+  if (a.is_innermost && !b.is_innermost) {
+    return true;
+  }
+  if (!a.is_innermost && b.is_innermost) {
+    return false;
+  }
   return a.prompt_align > b.prompt_align;
 }
-
 /**
  * L0 求解器类
  */
@@ -143,16 +149,108 @@ protected:
   uint32_t *output_{nullptr};
 
 private:
+  /**
+   * 检查输入数据的完整性和正确性
+   *
+   * @return 如果输入数据有效，返回 true；否则返回 false
+   *
+   * 这个私有方法检查输入数据的格式和逻辑，确保它们适用求解算法
+   */
   bool CheckInput();
+
+  /**
+   * 使用输入数据初始化算法所需的内部数据结构
+   *
+   * 这个方法根据输入的 L0TileInput 结构体中的数据，初始化算法所需的内部数据结构
+   * 确保 sortedvars_ 和 output_ 成员变量被正确初始化
+   */
   void InitInput();
+
+  /**
+   * 检查算法运行的结果，确保它们符合预期
+   *
+   * @return 如果输出数据有效，返回 true；否则返回 false
+   *
+   * 这个方法检查运行算法后得到的结果，确保它们在逻辑上是合理的
+   */
   bool CheckOutput();
+
+  /**
+   * 更新算法执行过程中的对齐设置
+   *
+   * 这个方法根据算法执行过程中的数据更新对齐提示值，确保结果按照预期的方式对齐
+   */
   void UpdateAlign();
+
+  /**
+   * 为指定索引的 L0 变量获取最佳对齐值
+   *
+   * @param i 想要的变量索引值
+   * @return 最佳对齐值
+   *
+   * 这个方法计算并返回给定索引值的 L0 变量的最佳对齐值，
+   * 确保变量以最恰当的方式对齐，从而提高效率或者减少资源浪费
+   */
   uint32_t GetBestAlign(uint32_t i) const;
+
+  /**
+   * 为 L0 变量找到最优值进行迭代运行
+   *
+   * @param loop_id 当前循环索引，表示正在处理的 L0 变量的位置
+   * @param best_var_value 一个指针，指向用于存储每个 L0
+   * 变量迄今为止找到的最佳值的数组
+   *
+   * 这个函数使用递归方法来遍历 L0
+   * 变量的所有可能值。对于每个值，它检查是否满足约束条件，如小于上界且满足对齐要求。如果满足这些条件，它将继续下一个循环或者递归调用自身来处理下一个
+   * L0 变量。如果是最后一个 L0
+   * 变量，它将检查当前组合是否满足优化条件，如核心数量和数据处理量。如果满足条件，它将当前组合存储为最优解。
+   *
+   * 请注意，这个函数没有返回值，而是将最优解存储在传入的 best_var_value
+   * 数组中。
+   */
   void IterativeRun(uint32_t loop_id, uint32_t *best_var_value);
+
+  /**
+   * 根据 L0 变量信息和总核心数计算可以分配的最大核心数
+   *
+   * @param l0_vars 一个指向 L0Var 结构体数组的指针
+   * @param core_num 可用于分配的总核心数
+   * @return 可以分配的最大核心数
+   *
+   * 这个函数计算在给定 L0 变量信息和总核心数的情况下，可以分配的最大核心数。
+   * 它遍历输入的 L0Var
+   * 结构体数组，对于每个变量，根据其是否绑定多核心以及最大、当前和提示对齐值计算所需的块数。
+   * 通过将所有变量的块数相乘，得到总块数。
+   * 最大核心数是总块数和总核心数中的最小值，以确保核心数不会超过可用资源。
+   *
+   * 返回值表示可以分配给 L0
+   * 变量的最大核心数，这对于在多核心系统中进行资源分配是有用的。
+   */
   int32_t MaxCoreNum(const L0Var *l0_vars, const uint32_t &core_num);
+
+  /**
+   * 计算所有 L0 变量值的乘积，作为mac计算量的度量
+   *
+   * @return mac计算量
+   *
+   * 这个函数计算所有 L0 变量值的乘积，结果是一个数字。
+   * 这个数字可以作为数据处理量的度量，例如在评估算法性能时。
+   * 通过不断更新 usage 变量，乘法操作确保了所有 L0 变量的影响都被计入。
+   * 最终 usage 变量中的值就是所有 L0 变量值的乘积，代表了整体的数据处理量。
+   * 返回值可以帮助了解算法处理的数据量，从而对算法的效率和扩展性有更直观的认识。
+   */
   uint32_t GetMacUse() const;
+  /**
+   * 用于排序的 L0Var 对象数组
+   */
   L0Var *sortedvars_{nullptr};
+  /**
+   * 最大核心数
+   */
   int32_t max_corenum_{-1};
+  /**
+   * 最大 MAC 使用量
+   */
   int32_t max_macuse_{-1};
 };
 
@@ -254,22 +352,26 @@ void L0TileSolver::IterativeRun(uint32_t loop_id, uint32_t *best_var_value) {
   for (uint32_t i = 0u; i < candidate_size; i++) {
     uint32_t candi_value = candidate_value[i];
     const auto &l0_tile = sortedvars_[loop_id];
+    // L0Var的上限
     uint32_t upper_bound = l0_tile.max_value * UPPER_BOUND_RATIO;
     if (candi_value >= upper_bound) {
       continue;
     }
+    // 必须满足prompt_align对齐或者是prompt_align的因子
     if ((candi_value % l0_tile.prompt_align != 0) &&
         (l0_tile.prompt_align % candi_value != 0)) {
       continue;
     }
     auto idx = l0_tile.idx;
     input_.l0_vars[idx].value = candi_value;
+    // 终止条件为遍历到最后一个变量
     if (loop_id == input_.size - 1) {
       if (!CheckBufferUseValid()) {
         break;
       }
       int32_t usage = GetMacUse();
       int32_t core_num = MaxCoreNum(input_.l0_vars, input_.core_num);
+      // 最大核数如果满足核数*系数（默认0.6），则比较mac利用率即可，否则需要比较核数的使用和mac利用率
       if (((core_num >= max_corenum_) ||
            (core_num >=
             static_cast<int32_t>(input_.core_num * CORE_NUM_RATIO))) &&
@@ -447,12 +549,8 @@ bool L0TileSolver::Run() {
   return true;
 }
 }  // namespace att
-<<<<<<< Updated upstream
 namespace optiling {
-=======
-namespace att {
 // L2的占用经验值大小
->>>>>>> Stashed changes
 const uint32_t EMPIRIC_L2_SIZE = 128 * 1024 * 1024u;
 uint32_t CeilDivision(uint32_t a, uint32_t b) {
   if (b == 0) {
@@ -485,6 +583,16 @@ struct L2TileInput {
   uint32_t l2_size{0};
 };
 
+// L2求解器的适用范围如下
+// 举例如下，一个TileL2M * TileL2N的结果矩阵，每个小方格表示一个basem * basen的基本块
+// TileL2M 和 TileL2N大小的结果矩阵存储在L2中，以基本块为粒度分多核，如下图所示，假设有4个核，每个核计算两个基本块
+//                             
+//                         tileL2N      basen
+//             .-------.-------.-------.-------.
+//             | core0 | core0 | core1 | core1 | ->basem
+// tileL2M <-  '-------'-------'-------'-------'
+//             | core2 | core2 | core3 | core3 |
+//             '-------'-------'-------'-------'
 class L2TileSolver {
 public:
   // 构造函数，接受 L2TileInput 类型的参数 input
@@ -517,20 +625,20 @@ public:
 
 protected:
   // 纯虚函数，需要在子类中实现，用于获取 L2 的使用情况
-  virtual uint32_t GetL2Use() = 0;
+  virtual uint64_t GetL2Use() = 0;
   // 纯虚函数，需要在子类中实现，用于判断索引 idx 处是否存在冲突
   virtual bool IsClash(uint32_t idx) = 0;
   // L2TileInput 类型的成员变量，用于存储输入数据
   L2TileInput input_;
   // 默认初始化值为 1 的 used_corenum_ 成员变量
   uint32_t used_corenum_{1};
-  // 指向 uint32_t 类型的指针 blocknum_per_tile_，初始化为空指针
+  // 指向 uint32_t 类型的指针 blocknum_per_tile_，初始化为空指针，用于表达每个方向的输入包含多少个基本块
   uint32_t *blocknum_per_tile_{nullptr};
-  // 指向 uint32_t 类型的指针 size_per_tile_，初始化为空指针
+  // 指向 uint32_t 类型的指针 size_per_tile_，初始化为空指针，用于表达每个方向的输入的大小
   uint32_t *size_per_tile_{nullptr};
-  // 指向 uint32_t 类型的指针 tilenum_，初始化为空指针
+  // 指向 uint32_t 类型的指针 tilenum_，初始化为空指针，用于表达每个方向的输入的L2块的个数
   uint32_t *tilenum_{nullptr};
-  // 指向 uint32_t 类型的指针 total_blocknum_，初始化为空指针
+  // 指向 uint32_t 类型的指针 total_blocknum_，初始化为空指针，用于表达每个方向输入基本块的总数
   uint32_t *total_blocknum_{nullptr};
 
 private:
@@ -540,6 +648,7 @@ private:
   void InitInput();
   // 私有的 CheckSolvable() 成员函数，返回布尔值，用于检查问题是否可解
   bool CheckSolvable();
+  void HandleClash(uint32_t loop_id, uint32_t *ori_val, uint32_t *best_val, uint64_t &max_l2_use);
 };
 
 /**
@@ -618,6 +727,42 @@ void L2TileSolver::InitInput() {
   }
 }
 
+void L2TileSolver::HandleClash(uint32_t loop_id, uint32_t *ori_val, uint32_t *best_val, uint64_t &max_l2_use) {
+  auto max_blocknum = ori_val[loop_id];
+  auto &var = input_.l2_vars[loop_id];
+  for (uint32_t i = max_blocknum; i >= 1u; i--) {
+    blocknum_per_tile_[loop_id] = i;
+    size_per_tile_[loop_id] = blocknum_per_tile_[loop_id] * var.base_val;
+    tilenum_[loop_id] = CeilDivision(var.max_value, size_per_tile_[loop_id]);
+    var.value = size_per_tile_[loop_id];
+    if (loop_id == input_.size-1) {
+      uint32_t tmp_corenum = 1;
+      for (uint32_t j = 0; j < input_.size; j++) {
+        tmp_corenum *= blocknum_per_tile_[j];
+      }
+      used_corenum_ = std::min(input_.core_num, tmp_corenum);
+      bool solved=true;
+      for (uint32_t k = 0; k < input_.size; k++) {
+        if (IsClash(k)) {
+          solved=false;
+        }
+      }
+      if (solved) {
+        uint64_t l2_use = GetL2Use();
+        if (l2_use > max_l2_use) {
+          for (uint32_t l = 0; l < input_.size; l++) {
+            best_val[l] = blocknum_per_tile_[l];
+          }
+          max_l2_use = l2_use;
+        }
+        return;
+      }
+    } else {
+      HandleClash(loop_id+1, ori_val, best_val, max_l2_use);
+    }
+  }
+}
+
 /**
  * 运行 L2TileSolver 算法来解决 L2 缓存分块问题。
  *
@@ -653,7 +798,8 @@ bool L2TileSolver::Run() {
   size_per_tile_ = new(std::nothrow) uint32_t[input_.size];
   tilenum_ = new(std::nothrow) uint32_t[input_.size];
   total_blocknum_ = new(std::nothrow) uint32_t[input_.size];
-
+  
+  // 遍历直到满足L2占用停止
   while (GetL2Use() > l2_size) {
     for (uint32_t i = 0; i < input_.size; i++) {
       auto &var = input_.l2_vars[i];
@@ -661,32 +807,29 @@ bool L2TileSolver::Run() {
     }
   }
 
+  uint32_t *best_val = new uint32_t[input_.size];
+  uint32_t *ori_val = new uint32_t[input_.size];
   for (uint32_t i = 0; i < input_.size; i++) {
     auto &var = input_.l2_vars[i];
     blocknum_per_tile_[i] = CeilDivision(var.value, var.base_val);
     size_per_tile_[i] = blocknum_per_tile_[i] * var.base_val;
     tilenum_[i] = CeilDivision(var.max_value, size_per_tile_[i]);
     total_blocknum_[i] = CeilDivision(var.max_value, var.base_val);
-    used_corenum_ *= blocknum_per_tile_[i];
+    best_val[i] = blocknum_per_tile_[i];
+    ori_val[i] = blocknum_per_tile_[i];
   }
 
-  used_corenum_ = std::min(used_corenum_, core_num);
+  uint64_t max_l2_use = 0u;
+  HandleClash(0, ori_val, best_val, max_l2_use);
+
   for (uint32_t i = 0; i < input_.size; i++) {
     auto &var = input_.l2_vars[i];
-    if (blocknum_per_tile_[i] == 1) {
-      continue;
-    }
-    while (IsClash(i)) {
-      blocknum_per_tile_[i] -= 1;
-      size_per_tile_[i] = blocknum_per_tile_[i] * var.base_val;
-      tilenum_[i] = CeilDivision(var.max_value, size_per_tile_[i]);
-      uint32_t tmp_corenum = 1;
-      for (uint32_t j = 0; j < input_.size; j++) {
-        tmp_corenum *= blocknum_per_tile_[j];
-      }
-      used_corenum_ = std::min(core_num, tmp_corenum);
-    }
+    blocknum_per_tile_[i] = best_val[i];
+    size_per_tile_[i] = blocknum_per_tile_[i] * var.base_val;
   }
+
+  delete[] best_val;
+  delete[] ori_val;
 
   for (uint32_t i = 0; i < input_.size; i++) {
     auto &var = input_.l2_vars[i];
@@ -706,10 +849,7 @@ bool L2TileSolver::Run() {
 #define Min(a, b) ((double)(a) < (double)(b) ? (a) : (b))
 #define Log(a) (log((double)(a)))
 #define MAX_SOLUTION 50
-<<<<<<< Updated upstream
 namespace optiling {
-=======
-namespace att{
 /*
 Locality:定域过程中待求解变量的优先级
   GLOBALVALID:更新该变量会使待求解变量走入可行域,即直接获取一个可行解
@@ -719,7 +859,6 @@ Locality:定域过程中待求解变量的优先级
   ALTERNATIVE:(仅在高性能版本中生效)该变量的预期落点是曾搜索得到的解,尝试跨越可行域获取另一侧边界的解作为备选方案
   REJECT:该变量的落点为上轮迭代中的实际落点,即出现了反复震荡
 */
->>>>>>> Stashed changes
 enum class Locality
 {
     GLOBALVALID = 0,
@@ -748,6 +887,7 @@ enum class TunePriority
     TABU = 4,
     REFUSE = 5,
 };
+
 /*
 FuncInfo:函数信息
   LEQ:不等式约束所对应的罚函数
@@ -818,7 +958,7 @@ class VisitedNode
 public:
     explicit VisitedNode(int32_t var_num) : depth(var_num)
     {
-        head = new Node(0);
+        head = new(std::nothrow) Node(0);
         #ifdef DEBUG
         if (head == nullptr) {
             ATT_LOG("Create head failed!");
@@ -863,21 +1003,6 @@ struct SolverInput
     bool *update_last{nullptr};
 };
 
-/*
-SolverConfig:用于控制通用求解器求解质量的超参数
-  top_num:保留目标函数最优的前top_num个解,用户可以打印这些解并从中选取较优项(默认值为5)
-  search_length:在可行域内执行局部搜索的搜索范围,当搜索范围内存在更优的解时会将该解视为候选
-    搜索范围越大,越有可能获取更优的解,但求解耗时更长(默认值为1)
-  iterations:启发式求解算法的迭代轮次上限,算法最多执行iterations次,并在满足早停逻辑时提前退出
-    在不满足早停逻辑的前提下,设置更大的iterations算法有机会取得更好的解,但求解耗时更长(默认值为500)
-  simple_ver:用户可以选择使用的求解器版本(高效率版/高性能版)
-    高效率版采用二分搜索逻辑搜索更优解,变量求解顺序相对简单
-    高性能版会检查搜索范围内所有的可行解,同时采用更精细的变量求解顺序
-    高性能版的耗时相对更长,但是可能取到比高效率版更优的解(默认采用高效率版)
-  momentum_factor:更新变量信息时所采用的动量因子
-    在选取变量时,变量的动量值为momentum * momentum_factor + update_value * (1 - momentum_factor)
-    动量因子越大,求解器越可能反复选取同一个变量进行更新(默认值为0.9)
-*/
 struct SolverConfig
 {
     uint64_t top_num{5u};
@@ -898,13 +1023,30 @@ VarVal:用于输出至Result的中间信息
 class VarVal
 {
 public:
+    VarVal(int32_t var_num, double obj, double cons, uint64_t *varval)
+    {
+        if (var_num == 0)
+        {
+            throw "var_num = 0!";
+        }
+        var_num_ = var_num;
+        obj_ = obj;
+        cons_ = cons;
+        vars_ = new(std::nothrow) uint64_t[var_num];
+        if (vars_ == nullptr) {
+            throw "create vars_ failed!";
+        }
+        for (int32_t i = 0; i < var_num; i++)
+        {
+            vars_[i] = varval[i];
+        }
+    }
     ~VarVal()
     {
         delete[] vars_;
     }
     void GetVarInfo(double &obj, double &cons) const;
     void GetVars(uint64_t *vars);
-    bool SetVarVal(int32_t var_num, double obj, double cons, uint64_t *varval);
 
 private:
     int32_t var_num_{0};
@@ -1018,7 +1160,7 @@ public:
     {
         solver_config_ = config;
     }
-    ~GeneralSolver()
+    virtual ~GeneralSolver()
     {
         delete var_info_;
         delete cons_info_;
@@ -1038,7 +1180,7 @@ public:
     double GetFuncVal(uint64_t *vars, FuncInfo func_info);
     UpdateDirection GetDescent(uint64_t *vars, int32_t idx, FuncInfo func_info);
 
-    virtual void MapVarVal(uint64_t *vars, TilingData& tiling_data) = 0;
+    virtual void DisplayVarVal(uint64_t *vars) = 0;
     virtual double GetObj(uint64_t *vars) = 0;
     virtual double GetBuffCost(uint64_t *vars) = 0;
     virtual double GetLeqCost(uint64_t *vars) = 0;
@@ -1154,37 +1296,13 @@ void VarVal::GetVars(uint64_t *vars)
     }
 }
 
-bool VarVal::SetVarVal(int32_t var_num, double obj, double cons, uint64_t *varval)
-{
-    if (var_num > 0)
-    {
-        var_num_ = var_num;
-        obj_ = obj;
-        cons_ = cons;
-        vars_ = new uint64_t[var_num];
-        if (vars_ == nullptr) {
-            return false;
-        }
-        for (int32_t i = 0; i < var_num; i++)
-        {
-            vars_[i] = varval[i];
-        }
-        return true;
-    }
-    return false;
-}
-
-<<<<<<< Updated upstream
-Node *VisitedNode::GetVarVal(uint64_t *vars)
-=======
 /*
 函数名:GetVarVal
 功能描述:在VisitedNode中检查vars是否曾被搜索,若未被搜索则会在VisitedNode中构建vars对象
 输入参数:
   vars:待求解变量所对应的一组解
 */
-Node *VisitedNode::GetVarVal(uint32_t *vars)
->>>>>>> Stashed changes
+Node *VisitedNode::GetVarVal(uint64_t *vars)
 {
     Node *cur = head;
     Node *new_node;
@@ -1211,10 +1329,12 @@ Node *VisitedNode::GetVarVal(uint32_t *vars)
         if (cur->value != vars[i])
         {
             new_node = new Node(vars[i]);
-            cur->next_val = new_node;
-            tail->next_node = new_node;
-            tail = tail->next_node;
-            cur = new_node;
+            if (new_node != nullptr) {
+                cur->next_val = new_node;
+                tail->next_node = new_node;
+                tail = tail->next_node;
+                cur = new_node;
+            }
         }
     }
     return cur;
@@ -1233,55 +1353,52 @@ bool Result::SetResult(int32_t top_num, int32_t var_num)
     return false;
 }
 
-<<<<<<< Updated upstream
-bool Result::AddVarVal(uint64_t *vars, double obj, double cons)
-=======
 /*
 函数名:AddVarVal
 功能描述:将一组可行解vars传入Result
   若这组可行解的质量较差(目标函数值较大或距离约束边界较远),则舍弃
   若这组可行解可以被排进前top_n_,则保留该组可行解
+  temp: 最大容量为top_n的备选可行解集
+  先将solution_复制到temp中
+  然后比较new_vars的目标值与temp中元素的目标值
+  自小到大地将可行解填入solution_
 输入参数:
   vars:一组可行解
   obj:该可行解所对应的目标函数值
   cons:可行解距约束边界的距离
 */
-bool Result::AddVarVal(uint32_t *vars, double obj, double cons)
->>>>>>> Stashed changes
+bool Result::AddVarVal(uint64_t *vars, double obj, double cons)
 {
+    uint32_t rec_num = solution_num_;
     #ifdef DEBUG
     if (rec_num > MAX_SOLUTION) {
         ATT_LOG("Too much solutions!");
-    }
-    #endif
-    int32_t rec_num = solution_num_;
-    VarVal *new_vars = new VarVal();
-    VarVal **temp = new VarVal *[rec_num];
-
-    solution_num_ = SMIN(solution_num_ + 1, top_n_);
-
-    for (int32_t i = 0; i < rec_num; i++)
-    {
-        temp[i] = solution_[i];
-    }
-
-    if (!new_vars->SetVarVal(var_num_, obj, cons, vars))
-    {
         return false;
     }
-
+    #endif
     int32_t cnt_num = 0;
     int32_t temp_idx = 0;
     double cur_obj;
     double cur_cons;
     bool has_add = false;
+    solution_num_ = SMIN(solution_num_ + 1, top_n_);
+    VarVal *new_vars = new VarVal(var_num_, obj, cons, vars);
+    if (new_vars == nullptr)
+    {
+        return false;
+    }
+    if (rec_num == 0)
+    {
+        solution_[0] = new_vars;
+        return true;
+    }
+    VarVal **temp = new VarVal *[rec_num];
 
-    /*
-     temp: 最大容量为top_n的备选可行解集
-     先将solution_复制到temp中
-     然后比较new_vars的目标值与temp中元素的目标值
-     自小到大地将可行解填入solution_
-    */
+    for (uint32_t i = 0; i < rec_num; i++)
+    {
+        temp[i] = solution_[i];
+    }
+
     while ((cnt_num < solution_num_) && (temp_idx < rec_num))
     {
         temp[temp_idx]->GetVarInfo(cur_obj, cur_cons);
@@ -1333,9 +1450,6 @@ double GeneralSolver::GetFuncVal(uint64_t *vars, FuncInfo func_info)
     return 0;
 }
 
-<<<<<<< Updated upstream
-UpdateDirection GeneralSolver::GetDescent(uint64_t *vars, int32_t idx, FuncInfo func_info)
-=======
 /*
 函数名:GetDescent
 功能描述:获取“缓存占用函数/不等式约束的罚函数”的下降方向
@@ -1344,15 +1458,13 @@ UpdateDirection GeneralSolver::GetDescent(uint64_t *vars, int32_t idx, FuncInfo 
   idx:关于某参数下降方向中,某参数的下标
   func_info:用于指明计算下降方向的函数(FuncInfo::BUFFER/FuncInfo::LEQ)
 */
-UpdateDirection GeneralSolver::GetDescent(uint32_t *vars, int32_t idx, FuncInfo func_info)
->>>>>>> Stashed changes
+UpdateDirection GeneralSolver::GetDescent(uint64_t *vars, int32_t idx, FuncInfo func_info)
 {
     #ifdef DEBUG
     if ((idx < 0) || (idx >= var_info_->var_num)) {
         ATT_LOG("idx illegal!");
     }
     #endif
-    uint64_t rec = vars[idx];
     double cur_val = GetFuncVal(vars, func_info);
     if (vars[idx] + 1 <= var_info_->upper_bound[idx])
     {
@@ -1477,18 +1589,7 @@ bool GeneralSolver::SetUpperBound(uint64_t *upper_bound)
     return true;
 }
 
-<<<<<<< Updated upstream
 bool GeneralSolver::SetLowerBound(uint64_t *lower_bound)
-=======
-/*
-函数名:UpdateCurVarVal
-功能描述:更新cur_var中某个待求解变量的值,并同步更新不等式约束的值
-输入参数:
-  value:待求解变量被更新成为的值
-  idx:更新的待求解变量的下标
-*/
-bool GeneralSolver::UpdateCurVarVal(uint32_t value, int32_t idx)
->>>>>>> Stashed changes
 {
     for (int32_t i = 0; i < var_info_->var_num; i++)
     {
@@ -1497,6 +1598,13 @@ bool GeneralSolver::UpdateCurVarVal(uint32_t value, int32_t idx)
     return true;
 }
 
+/*
+函数名:UpdateCurVarVal
+功能描述:更新cur_var中某个待求解变量的值,并同步更新不等式约束的值
+输入参数:
+  value:待求解变量被更新成为的值
+  idx:更新的待求解变量的下标
+*/
 bool GeneralSolver::UpdateCurVarVal(uint64_t value, int32_t idx)
 {
     var_info_->cur_vars[idx] = value;
@@ -1504,15 +1612,11 @@ bool GeneralSolver::UpdateCurVarVal(uint64_t value, int32_t idx)
     return true;
 }
 
-<<<<<<< Updated upstream
-bool GeneralSolver::SearchVars(uint64_t *vars) const
-=======
 /*
 函数名:SearchVars
 功能描述:用于判断某组解是否曾被搜索过
 */
-bool GeneralSolver::SearchVars(uint32_t *vars) const
->>>>>>> Stashed changes
+bool GeneralSolver::SearchVars(uint64_t *vars) const
 {
     Node *cur_node = visited_node_->GetVarVal(vars);
     if (cur_node != nullptr) {
@@ -1593,9 +1697,6 @@ Locality GeneralSolver::GetLocality(int32_t idx, UpdateDirection update_directio
     return Locality::INVALID;
 }
 
-<<<<<<< Updated upstream
-bool GeneralSolver::GetCoarseLoc(const UpdateInfo *update_info, uint64_t &step, Locality &cur_locality)
-=======
 /*
 函数名:GetCoarseLoc
 功能描述:
@@ -1607,8 +1708,7 @@ bool GeneralSolver::GetCoarseLoc(const UpdateInfo *update_info, uint64_t &step, 
   step:变量的更新步长
   cur_locality:粗调过程中确定的定域优先级
 */
-bool GeneralSolver::GetCoarseLoc(const UpdateInfo *update_info, uint32_t &step, Locality &cur_locality)
->>>>>>> Stashed changes
+bool GeneralSolver::GetCoarseLoc(const UpdateInfo *update_info, uint64_t &step, Locality &cur_locality)
 {
     uint64_t update_value;
 
@@ -1638,9 +1738,6 @@ bool GeneralSolver::GetCoarseLoc(const UpdateInfo *update_info, uint32_t &step, 
     return thres != 0;
 }
 
-<<<<<<< Updated upstream
-bool GeneralSolver::GetFineLoc(const UpdateInfo *update_info, uint64_t &step, Locality &cur_locality)
-=======
 /*
 函数名:GetFineLoc
 功能描述:
@@ -1648,8 +1745,7 @@ bool GeneralSolver::GetFineLoc(const UpdateInfo *update_info, uint64_t &step, Lo
   后验知识表明约束边界的解相对更好,因此尝试寻找位于边界的可行解
   该函数会在粗调所得的大致落点附近搜索,寻找不等式约束的边界点
 */
-bool GeneralSolver::GetFineLoc(const UpdateInfo *update_info, uint32_t &step, Locality &cur_locality)
->>>>>>> Stashed changes
+bool GeneralSolver::GetFineLoc(const UpdateInfo *update_info, uint64_t &step, Locality &cur_locality)
 {
     uint64_t update_value;
     Locality rec_locality;
@@ -1694,7 +1790,6 @@ bool GeneralSolver::GetPeerLoc(const UpdateInfo *update_info, Locality &cur_loca
     uint64_t right_value;
     uint64_t mid_value;
     Locality rec_locality;
-
     int32_t idx = update_info->idx;
     #ifdef DEBUG
     if ((idx < 0) || (idx >= var_info_->var_num)) {
@@ -1746,7 +1841,6 @@ bool GeneralSolver::GetPeerLoc(const UpdateInfo *update_info, Locality &cur_loca
 */
 void GeneralSolver::UpdateMomentum(int32_t idx, double update_value, Locality cur_locality, Locality &best_locality)
 {
-    double cur_obj;
     if (!SearchVars(var_info_->cur_vars))
     {
         if (cur_locality < best_locality)
@@ -1778,7 +1872,6 @@ bool GeneralSolver::GetBestChoice()
     bool make_sense;
     double cur_value = 0.0;
     bool has_chosen = false;
-    double cur_momentum;
     for (int32_t idx = 0; idx < var_info_->var_num; idx++)
     {
         if (momentum_info_->is_valid[idx])
@@ -1822,9 +1915,6 @@ bool GeneralSolver::UpdateBestVar()
     return true;
 }
 
-<<<<<<< Updated upstream
-bool GeneralSolver::LocateLoc(const UpdateInfo *update_info, uint64_t &step, Locality &cur_locality, Locality &best_locality)
-=======
 /*
 函数名:LocateLoc
 功能描述:
@@ -1833,8 +1923,7 @@ bool GeneralSolver::LocateLoc(const UpdateInfo *update_info, uint64_t &step, Loc
   若需要,则会调用GetFineLoc函数进行精调,并根据精调结果判断是否要取对端解
   最后根据预期落点更新动量信息
 */
-bool GeneralSolver::LocateLoc(const UpdateInfo *update_info, uint32_t &step, Locality &cur_locality, Locality &best_locality)
->>>>>>> Stashed changes
+bool GeneralSolver::LocateLoc(const UpdateInfo *update_info, uint64_t &step, Locality &cur_locality, Locality &best_locality)
 {
     int32_t idx = update_info->idx;
     double init_obj = update_info->init_obj;
@@ -1958,9 +2047,6 @@ TunePriority GeneralSolver::GetTunePriority(int32_t idx, double rec_obj, double 
     return solver_config_.simple_ver ? TunePriority::REFUSE : TunePriority::OTHER;
 }
 
-<<<<<<< Updated upstream
-bool GeneralSolver::SearchLoc(const UpdateInfo *update_info, uint64_t &step, double &cur_obj, TunePriority &cur_priority)
-=======
 /*
 函数名:SearchLoc
 功能描述:
@@ -1973,8 +2059,7 @@ bool GeneralSolver::SearchLoc(const UpdateInfo *update_info, uint64_t &step, dou
   cur_obj:微调后变量的目标函数值
   cur_priority:微调后变量的优先级
 */
-bool GeneralSolver::SearchLoc(const UpdateInfo *update_info, uint32_t &step, double &cur_obj, TunePriority &cur_priority)
->>>>>>> Stashed changes
+bool GeneralSolver::SearchLoc(const UpdateInfo *update_info, uint64_t &step, double &cur_obj, TunePriority &cur_priority)
 {
     TunePriority rec_priority;
     int32_t idx = update_info->idx;
@@ -2001,9 +2086,6 @@ bool GeneralSolver::SearchLoc(const UpdateInfo *update_info, uint32_t &step, dou
     return rec_priority == cur_priority;
 }
 
-<<<<<<< Updated upstream
-bool GeneralSolver::GetHarmlessLoc(const UpdateInfo *update_info, uint64_t &step, double &cur_obj)
-=======
 /*
 函数名:GetHarmlessLoc
 功能描述:
@@ -2015,8 +2097,7 @@ bool GeneralSolver::GetHarmlessLoc(const UpdateInfo *update_info, uint64_t &step
   step:取得更优可行解时的步长
   cur_obj:微调后无损局部最优解的目标函数值
 */
-bool GeneralSolver::GetHarmlessLoc(const UpdateInfo *update_info, uint32_t &step, double &cur_obj)
->>>>>>> Stashed changes
+bool GeneralSolver::GetHarmlessLoc(const UpdateInfo *update_info, uint64_t &step, double &cur_obj)
 {
     double rec_obj;
     int32_t update_value;
@@ -2046,9 +2127,6 @@ bool GeneralSolver::GetHarmlessLoc(const UpdateInfo *update_info, uint32_t &step
     return true;
 }
 
-<<<<<<< Updated upstream
-bool GeneralSolver::GetDilatedLoc(const UpdateInfo *update_info, uint64_t &step)
-=======
 /*
 函数名:GetDilatedLoc
 功能描述:
@@ -2059,8 +2137,7 @@ bool GeneralSolver::GetDilatedLoc(const UpdateInfo *update_info, uint64_t &step)
 输出参数:
   step:取得更优可行解时的步长
 */
-bool GeneralSolver::GetDilatedLoc(const UpdateInfo *update_info, uint32_t &step)
->>>>>>> Stashed changes
+bool GeneralSolver::GetDilatedLoc(const UpdateInfo *update_info, uint64_t &step)
 {
     int32_t idx = update_info->idx;
     #ifdef DEBUG
@@ -2121,9 +2198,6 @@ void GeneralSolver::UpdateMomentum(int32_t idx, double update_value, TunePriorit
     }
 }
 
-<<<<<<< Updated upstream
-bool GeneralSolver::TuneLoc(const UpdateInfo *update_info, double cur_obj, uint64_t &step, TunePriority &cur_priority, TunePriority &best_priority)
-=======
 /*
 函数名:TuneLoc
 功能描述:
@@ -2132,8 +2206,7 @@ bool GeneralSolver::TuneLoc(const UpdateInfo *update_info, double cur_obj, uint6
   若优先级为HARMLESS,则会调用GetHarmlessLoc函数进行无损更新
   若优先级为DILATED,则会调用GetDilatedLoc函数进行膨胀更新
 */
-bool GeneralSolver::TuneLoc(const UpdateInfo *update_info, double cur_obj, uint32_t &step, TunePriority &cur_priority, TunePriority &best_priority)
->>>>>>> Stashed changes
+bool GeneralSolver::TuneLoc(const UpdateInfo *update_info, double cur_obj, uint64_t &step, TunePriority &cur_priority, TunePriority &best_priority)
 {
     if (cur_priority <= best_priority)
     {
@@ -2146,7 +2219,6 @@ bool GeneralSolver::TuneLoc(const UpdateInfo *update_info, double cur_obj, uint3
         #endif
         UpdateDirection update_direction = update_info->update_direction;
         double init_obj = update_info->init_obj;
-        double init_cons = update_info->init_cons;
         if (cur_priority == TunePriority::HARMLESS)
         {
             GetHarmlessLoc(update_info, step, cur_obj);
@@ -2241,9 +2313,6 @@ bool GeneralSolver::RecordBestVarVal(double obj)
     return false;
 }
 
-<<<<<<< Updated upstream
-bool GeneralSolver::Run(int32_t &solution_num, uint64_t *solutions)
-=======
 /*
 函数名:Run
 功能描述:
@@ -2251,16 +2320,22 @@ bool GeneralSolver::Run(int32_t &solution_num, uint64_t *solutions)
   算法会迭代solver_config_.iterations次
   在每轮迭代中根据当前的变量值选取定域或微调策略对变量进行更新
 输出参数:
-  solution_num:解的数目
-  solutions:获取的可行解
+  solution_num:int32_t类型的参数,用来输出实际得到的解的个数
+  solutions:int32_t类型的数组,指向一块num_var * top_num的内存,求解算法获取到的可行解放入该空间
+注:用户可以重写Run函数,构造自定义的求解算法
 */
-bool GeneralSolver::Run(int32_t &solution_num, uint32_t *solutions)
->>>>>>> Stashed changes
+bool GeneralSolver::Run(int32_t &solution_num, uint64_t *solutions)
 {
     uint64_t iter = 1;
     has_feasible_ = false;
     while (iter <= solver_config_.iterations)
     {
+        if (solver_config_.get_log)
+        {
+            std::cout << "iter:" << iter << std::endl;
+            DisplayVarVal(var_info_->cur_vars);
+            std::cout << std::endl;
+        }
         Initialize(iter);
         if (!is_feasible_)
         {
@@ -2299,26 +2374,25 @@ class TilingCaseImpl {
  public:
 #ifdef OPEN_TILING_CTX
 
-  virtual Status DoTiling(TilingData &tiling_data, gert::TilingContext *context) = 0;
+  virtual Status DoTiling(double &obj, TilingData &tiling_data, gert::TilingContext *context) = 0;
 #else
-  virtual Status DoTiling(TilingData &tiling_data) = 0;
+  virtual Status DoTiling(double &obj, TilingData &tiling_data) = 0;
 #endif
 };
 using TilingCaseImplPtr = std::shared_ptr<TilingCaseImpl>;
-<<<<<<< Updated upstream
-#ifdef OPEN_TILING_CTX
-#endif
-=======
->>>>>>> Stashed changes
+// 根据tiling case id创建对应的L0TileSolver子类
 class case1L0TileSolver : public L0TileSolver {
   public:
+    // 构造函数，接受L0TileInput类型的参数 input
     explicit case1L0TileSolver(L0TileInput &input) : L0TileSolver(input) {};
+    // 成员函数声明
     void SetL1(uint32_t &value) { L1_ = value; }
     void SetL2(uint32_t &value) { L2_ = value; }
     void SetL0A(uint32_t &value) { L0A_ = value; }
     void SetL0B(uint32_t &value) { L0B_ = value; }
     void SetL0C(uint32_t &value) { L0C_ = value; }
     bool CheckBufferUseValid() override;
+  // 定义private类型的成员变量
   private:
     uint32_t L1_;
     uint32_t L2_;
@@ -2326,6 +2400,12 @@ class case1L0TileSolver : public L0TileSolver {
     uint32_t L0B_;
     uint32_t L0C_;
 };
+  /*
+  对创建的L0TileSolver子类的成员函数CheckBufferUseValid进行定义，判断缓存占用是否合法
+  i从0开始到待求解l0相关变量的数量，依次递增循环
+  @return 如果代求解l0变量的数量为空或i>=待求解l0相关变量的数量，返回false。如果在DEBUG域内输出提示信息
+  定义uint32_t类型变量：第i个待求解l0变量的字符串名称，值为第i个待求解l0相关变量的值
+  */
 bool case1L0TileSolver::CheckBufferUseValid() {
   if ((input_.l0_vars == nullptr) || (0 >= 3)) {
   #ifdef DEBUG
@@ -2348,6 +2428,11 @@ bool case1L0TileSolver::CheckBufferUseValid() {
       return false;
    }
   uint32_t basek_size = input_.l0_vars[2].value;
+  /*
+  遍历buffer_use_map_中的所有缓存占用表达式，将其转换为字符串类型，赋值给对应的设备类型
+  将每种设备类型缓存占用计算值和其设定值对比，如果缓存占用计算值大于设定值，返回false
+  @return 遍历所有设备类型后，如果所有设备类型缓存占用计算值都小于设定值，返回true
+  */
   uint32_t L0A =  (4 * basek_size * basem_size);
   if (L0A > L0A_) {
     return false;
@@ -2362,6 +2447,19 @@ bool case1L0TileSolver::CheckBufferUseValid() {
    };
   return true;
 }
+/*
+定义L0求解器调用函数
+@param tiling_data 输入参数为tiling_data
+定义求解器接受的输入为L0TileInput类型结构体变量，并将结构体的成员变量赋值为对应值
+定义basem_size为L0Var类型的结构体变量，并将相关成员变量赋值为对应值
+定义basen_size为L0Var类型的结构体变量，并将相关成员变量赋值为对应值
+定义solver为case0L0TileSolver类型的结构体变量，并将此结构体变量的成员变量L1_, L2_, L0A_, L0B_, L0C_, CORENUM_赋值为tiling_data中的设定值
+@return 执行L0TileSolver类的主要流程solver.run()，如果solver.run()的返回值不为true,则l0求解器执行失败，函数返回false
+用output指针指向solver的输出
+i从0开始到L0相关变量个数依次递增
+@return 如果output为空指针或者i>=L0相关的变量个数，则函数返回false，否则将basem_size设置为output的第i个值
+@return 若上述没有触发返回false的场景，则函数返回true
+*/
 bool Gencase1L0Solver(TilingData& tiling_data)
 {
   L0TileInput l0_input;
@@ -2377,23 +2475,15 @@ bool Gencase1L0Solver(TilingData& tiling_data)
   L0Var basen_size;
   basen_size.max_value = tiling_data.get_n_size();
   basen_size.bind_multicore = false;
-<<<<<<< Updated upstream
-  basen_size.align = 128;
-  basen_size.prompt_align = 128;
-=======
   basen_size.align = 16;
+  basen_size.is_innermost = true;
   basen_size.prompt_align = 16;
->>>>>>> Stashed changes
   l0_input.l0_vars[1] = basen_size;
   L0Var basek_size;
   basek_size.max_value = tiling_data.get_k_size();
   basek_size.bind_multicore = false;
   basek_size.align = 16;
-<<<<<<< Updated upstream
-  basek_size.prompt_align = 128;
-=======
-  basek_size.prompt_align = 16;
->>>>>>> Stashed changes
+  basek_size.prompt_align = 256;
   l0_input.l0_vars[2] = basek_size;
   case1L0TileSolver solver(l0_input);
   solver.SetL1(tiling_data.L1);
@@ -2431,21 +2521,41 @@ bool Gencase1L0Solver(TilingData& tiling_data)
   tiling_data.set_basek_size(output[2]);
   return true;
 }
+// 根据tiling case id创建对应的L2TileSolver子类
 class case1L2TileSolver : public L2TileSolver {
   public:
+    // 构造函数，接受L2TileInput类型的参数 input
     explicit case1L2TileSolver(L2TileInput &input, TilingData &tiling_data) : L2TileSolver(input), tiling_data_(tiling_data) {};
-    uint32_t GetL2Use() override;
+    // 成员函数声明
+    uint64_t GetL2Use() override;
     bool IsClash(const uint32_t idx) override;
     TilingData tiling_data_;
 };
-uint32_t case1L2TileSolver::GetL2Use() {
-  uint32_t tilem_size = input_.l2_vars[0].value;
-  uint32_t tilen_size = input_.l2_vars[1].value;
-  uint32_t k_size = tiling_data_.get_k_size();
-  uint32_t l2_size = (((tilem_size + tilen_size) * 2 * k_size) + (2 * tilem_size * tilen_size));
+/*
+对创建的L2TileSolver子类的成员函数GetL2Use进行定义，计算L2的可用内存大小
+用input_存储输入数据，并将输入数据对应赋值给tilem_size, tilen_size, k_size
+使用公式计算L2的可用内存大小l2_size
+@return 返回L2可用内存的大小l2_size
+*/
+uint64_t case1L2TileSolver::GetL2Use() {
+  uint64_t tilem_size = input_.l2_vars[0].value;
+  uint64_t tilen_size = input_.l2_vars[1].value;
+  uint64_t k_size = tiling_data_.get_k_size();
+  uint64_t l2_size = (((tilem_size + tilen_size) * 2 * k_size) + (2 * tilem_size * tilen_size));
   return l2_size;
 }
+/*
+对创建的L2TileSolver子类的成员函数IsClash进行定义，用于检测是否存在读冲突
+@param idx 输入参数为idx，用于获取当前tile的编号
+@return 如果满足条件blocknum_per_tile_[idx] % (used_corenum_ / 2) == 0,则存在读冲突，返回true
+用公式计算尾块个数blocknum_tail
+@return 如果满足条件blocknum_tail % (used_corenum_ / 2) == 0,则存在读冲突，返回true
+@return 如果以上两个条件均不满足，说明不存在读冲突，返回false
+*/
 bool case1L2TileSolver::IsClash(const uint32_t idx) {
+  if ((used_corenum_ <= 1) || (used_corenum_ % 2 !=0)) {
+    return false;
+  }
   if (blocknum_per_tile_[idx] % (used_corenum_ / 2) == 0) {
     return true;
   }
@@ -2455,6 +2565,20 @@ bool case1L2TileSolver::IsClash(const uint32_t idx) {
   }
   return false;
 }
+/*
+定义L2求解器调用函数
+@param tiling_data 输入参数为tiling_data
+定义求解器的输入为L2TileInput类型结构体变量，并将结构体的成员变量赋值为对应值
+定义tilem_size为L2Var类型的结构体变量，并将相关成员变量赋值为对应值
+定义tilen_size为L2Var类型的结构体变量，并将相关成员变量赋值为对应值
+定义l2_solver为L2TileSolver类型的结构体变量
+计算l2的可用内存大小以及是否存在读冲突
+@return 执行L2TileSolver类的主要流程l2_solver.run()，如果l2_solver.run()的返回值不为true,则l2求解器执行失败，函数返回false
+用output指针指向l2_solver的输出
+i从0开始到L2相关变量个数依次递增
+@return 如果output为空指针或者i>=L2相关的变量个数，则函数返回false，否则将tilem_size设置为output的第i个值
+@return 若上述没有触发返回false的场景，则函数返回true
+*/
 bool Gencase1L2Solver(TilingData& tiling_data)
 {
   L2TileInput l2_input;
@@ -2500,228 +2624,207 @@ class GeneralSolvercase1 : public GeneralSolver
 {
     public:
         explicit GeneralSolvercase1(const SolverConfig& config, const TilingData& tiling_data) : GeneralSolver(config) {
+            CORENUM = tiling_data.get_CORENUM();
+            k_size = tiling_data.get_k_size();
+            m_size = tiling_data.get_m_size();
+            n_size = tiling_data.get_n_size();
+            L1 = tiling_data.get_L1();
             basem_size = tiling_data.get_basem_size();
             basen_size = tiling_data.get_basen_size();
             basek_size = tiling_data.get_basek_size();
             tilem_size = tiling_data.get_tilem_size();
             tilen_size = tiling_data.get_tilen_size();
-            L1 = tiling_data.get_L1();
-            CORENUM = tiling_data.get_CORENUM();
-            k_size = tiling_data.get_k_size();
-            m_size = tiling_data.get_m_size();
-            n_size = tiling_data.get_n_size();
+            k_size = ((k_size + 256 - 1) / 256) * 256;
         }
 
-<<<<<<< Updated upstream
-        void MapVarVal(uint64_t* vars, TilingData& tiling_data) override;
         double GetObj(uint64_t* vars) override;
         double GetBuffCost(uint64_t* vars) override;
         double GetLeqCost(uint64_t* vars) override;
         bool CheckLocalValid(double* leqs, int32_t idx) override;
+        void DisplayVarVal(uint64_t* vars) override;
         void UpdateLeqs(uint64_t* vars, int32_t idx, double* leqs) override;
-        void GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data);
+        void MapVarVal(uint64_t* vars, TilingData& tiling_data);
+        void GetResult(int32_t solution_num, uint64_t* solution, double& obj, TilingData& tiling_data);
     private:
         const uint64_t stepka_size_div_align_idx = 0;
         const uint64_t stepkb_size_base_idx = 1;
+        uint64_t CORENUM;
+        uint64_t k_size;
+        uint64_t m_size;
+        uint64_t n_size;
+        uint64_t L1;
         uint64_t basem_size;
         uint64_t basen_size;
         uint64_t basek_size;
         uint64_t tilem_size;
         uint64_t tilen_size;
-        uint64_t L1;
-        uint64_t CORENUM;
-        uint64_t k_size;
-        uint64_t m_size;
-        uint64_t n_size;
 };
+/*
+函数名:GetObj(重要函数)
+功能描述:
+  根据待求解变量值输出目标函数的罚函数(sigma(max(0, leq)^2))
+输入参数:
+  vars:一个长度为num_var的数组,对应了待求解变量
+*/
 double GeneralSolvercase1::GetObj(uint64_t vars[])
 {
     double stepka_size_div_align = static_cast<double>(vars[stepka_size_div_align_idx]);
     double stepkb_size_base = static_cast<double>(vars[stepkb_size_base_idx]);
-    return Max(Max(((((((double)(1)/(double)(16) * Max(1, (256 / (basen_size))) * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) + 210) * Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * pow(2, (-1 * stepkb_size_base)) * stepka_size_div_align / (Max(16, basek_size))) + ((double)(1)/(double)(16) * Max(1, (256 / (Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align))) * Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + 210) * Max(1, (tilem_size * tilen_size / (CORENUM * basem_size * basen_size))) * k_size * m_size * n_size / (Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align * tilem_size * tilen_size)), ((double)(1)/(double)(4096) * (k_size * k_size) * Max(1, (tilem_size * tilen_size / (CORENUM * basem_size * basen_size))) * basem_size * basen_size * m_size * n_size / (basek_size * tilem_size * tilen_size))), ((double)(1)/(double)(8) * Max(1, (tilem_size * tilen_size / (CORENUM * basem_size * basen_size))) * basem_size * basen_size * m_size * n_size / (tilem_size * tilen_size)));
+    double AIC_FIXPIPE = ((double)(1)/(double)(8) * Max(1, (tilem_size * tilen_size / (CORENUM * basem_size * basen_size))) * basem_size * basen_size * m_size * n_size / (tilem_size * tilen_size));
+    double AIC_MAC = ((double)(1)/(double)(4096) * (k_size * k_size) * Max(1, (tilem_size * tilen_size / (CORENUM * basem_size * basen_size))) * basem_size * basen_size * m_size * n_size / (basek_size * tilem_size * tilen_size));
+    double AIC_MTE2 = ((((((double)(1)/(double)(16) * Max(1, (256 / (basen_size))) * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) + 210) * Max(256, (Max(16, basek_size) * pow(2, stepkb_size_base))) * pow(2, (-1 * stepkb_size_base)) * stepka_size_div_align / (Max(16, basek_size))) + ((double)(1)/(double)(16) * Max(1, (256 / (Max(256, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align))) * Max(256, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + 210) * Max(1, (tilem_size * tilen_size / (CORENUM * basem_size * basen_size))) * k_size * m_size * n_size / (Max(256, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align * tilem_size * tilen_size));
+    return Max(Max(AIC_FIXPIPE, AIC_MAC), AIC_MTE2);
 }
+/*
+函数名:GetBuffCost(重要函数)
+功能描述:
+  根据待求解变量值输出缓存占用信息的罚函数(sigma(min(0, occupy-buff)^2))
+输入参数:
+  vars:一个长度为num_var的数组,对应了待求解变量
+*/
 double GeneralSolvercase1::GetBuffCost(uint64_t vars[])
 {
     double stepka_size_div_align = static_cast<double>(vars[stepka_size_div_align_idx]);
     double stepkb_size_base = static_cast<double>(vars[stepkb_size_base_idx]);
-    return (Min(0, ((4 * Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + (4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) - L1)) * Min(0, ((4 * Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + (4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) - L1)));
+    double L1_cost = ((4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) + (4 * Max(256, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) - L1);
+    return (Min(0, L1_cost) * Min(0, L1_cost));
 }
+/*
+函数名:GetLeqCost(重要函数)
+功能描述:
+  根据待求解变量值输出不等式约束的罚函数(sigma(max(0, leq)^2))
+输入参数:
+  vars:一个长度为num_var的数组,对应了待求解变量
+*/
 double GeneralSolvercase1::GetLeqCost(uint64_t vars[])
 {
     double stepka_size_div_align = static_cast<double>(vars[stepka_size_div_align_idx]);
     double stepkb_size_base = static_cast<double>(vars[stepkb_size_base_idx]);
-    return ((Max(0, ((4 * Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + (4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) - L1)) * Max(0, ((4 * Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + (4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) - L1))) + (Max(0, ((Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align) - k_size)) * Max(0, ((Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align) - k_size))));
-=======
-        void MapVarVal(uint32_t* vars, TilingData& tiling_data) override;
-        double GetObj(uint32_t* vars) override;
-        double GetBuffCost(uint32_t* vars) override;
-        double GetLeqCost(uint32_t* vars) override;
-        bool CheckLocalValid(double* leqs, int32_t idx) override;
-        void UpdateLeqs(uint32_t* vars, int32_t idx, double* leqs) override;
-        void GetResult(int32_t solution_num, uint32_t* solution, TilingData& tiling_data);
-    private:
-        const uint32_t stepka_size_div_align_idx = 0;
-        const uint32_t stepkb_size_base_idx = 1;
-        uint32_t basem_size;
-        uint32_t basen_size;
-        uint32_t basek_size;
-        uint32_t tilem_size;
-        uint32_t tilen_size;
-        uint32_t L1;
-        uint32_t CORENUM;
-        uint32_t k_size;
-        uint32_t m_size;
-        uint32_t n_size;
-};
-double GeneralSolvercase1::GetObj(uint32_t vars[])
-{
-    double stepka_size_div_align = static_cast<double>(vars[stepka_size_div_align_idx]);
-    double stepkb_size_base = static_cast<double>(vars[stepkb_size_base_idx]);
-    return Max(Max((((((64 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base) / (Max(1, (256 / (basen_size))))) + 210) * Max(16, (Max(16, basek_size) * pow(2, stepkb_size_base))) * pow(2, (-1 * stepkb_size_base)) * stepka_size_div_align / (Max(16, basek_size))) + (64 * Max(16, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align / (Max(1, (256 / (Max(16, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align))))) + 210) * Max(1, (tilem_size * tilen_size / (CORENUM * basem_size * basen_size))) * k_size * m_size * n_size / (Max(16, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align * tilem_size * tilen_size)), ((double)(1)/(double)(4096) * (k_size * k_size) * Max(1, (tilem_size * tilen_size / (CORENUM * basem_size * basen_size))) * basem_size * basen_size * m_size * n_size / (basek_size * tilem_size * tilen_size))), ((double)(1)/(double)(8) * Max(1, (tilem_size * tilen_size / (CORENUM * basem_size * basen_size))) * basem_size * basen_size * m_size * n_size / (tilem_size * tilen_size)));
-}
-double GeneralSolvercase1::GetBuffCost(uint32_t vars[])
-{
-    double stepka_size_div_align = static_cast<double>(vars[stepka_size_div_align_idx]);
-    double stepkb_size_base = static_cast<double>(vars[stepkb_size_base_idx]);
-    return (Min(0, ((4 * Max(16, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + (4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) - L1)) * Min(0, ((4 * Max(16, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + (4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) - L1)));
-}
-double GeneralSolvercase1::GetLeqCost(uint32_t vars[])
-{
-    double stepka_size_div_align = static_cast<double>(vars[stepka_size_div_align_idx]);
-    double stepkb_size_base = static_cast<double>(vars[stepkb_size_base_idx]);
-    return ((Max(0, ((4 * Max(16, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + (4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) - L1)) * Max(0, ((4 * Max(16, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + (4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) - L1))) + (Max(0, ((Max(16, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align) - k_size)) * Max(0, ((Max(16, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align) - k_size))));
->>>>>>> Stashed changes
+    double L1_cost = ((4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) + (4 * Max(256, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) - L1);
+    double leq1_cost = ((Max(256, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align) - k_size);
+    return ((Max(0, L1_cost) * Max(0, L1_cost)) + (Max(0, leq1_cost) * Max(0, leq1_cost)));
 }
 bool GeneralSolvercase1::CheckLocalValid(double leqs[], int32_t idx)
 {
-    if (idx == 0) {
+    if (idx == stepka_size_div_align_idx) {
         return leqs[0] <= 0 && leqs[1] <= 0;
-    } else if (idx == 1) {
+    } else if (idx == stepkb_size_base_idx) {
         return leqs[0] <= 0 && leqs[1] <= 0;
     }
     return true;
 }
 
-<<<<<<< Updated upstream
 void GeneralSolvercase1::UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[])
-=======
-void GeneralSolvercase1::UpdateLeqs(uint32_t vars[], int32_t idx, double leqs[])
->>>>>>> Stashed changes
 {
     double stepka_size_div_align = static_cast<double>(vars[stepka_size_div_align_idx]);
     double stepkb_size_base = static_cast<double>(vars[stepkb_size_base_idx]);
-    if (idx == 0) {
-<<<<<<< Updated upstream
-        leqs[0] = ((4 * Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + (4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) - L1);
-        leqs[1] = ((Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align) - k_size);
-    } else if (idx == 1) {
-        leqs[0] = ((4 * Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + (4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) - L1);
-        leqs[1] = ((Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align) - k_size);
+    if (idx == stepka_size_div_align_idx) {
+        leqs[0] = ((4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) + (4 * Max(256, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) - L1);
+        leqs[1] = ((Max(256, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align) - k_size);
+    } else if (idx == stepkb_size_base_idx) {
+        leqs[0] = ((4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) + (4 * Max(256, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) - L1);
+        leqs[1] = ((Max(256, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align) - k_size);
     } else if (idx == -1) {
-        leqs[0] = ((4 * Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + (4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) - L1);
-        leqs[1] = ((Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align) - k_size);
+        leqs[0] = ((4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) + (4 * Max(256, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) - L1);
+        leqs[1] = ((Max(256, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align) - k_size);
     }
+}
+
+void GeneralSolvercase1::DisplayVarVal(uint64_t* vars)
+{
+    double stepka_size_div_align = static_cast<double>(vars[stepka_size_div_align_idx]);
+    double stepkb_size_base = static_cast<double>(vars[stepkb_size_base_idx]);
+    std::cout << "stepka_size = " << (Max(256, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align) << std::endl;
+    std::cout << "stepkb_size = " << (Max(16, basek_size) * pow(2, stepkb_size_base)) << std::endl;
 }
 
 void GeneralSolvercase1::MapVarVal(uint64_t* vars, TilingData& tiling_data)
 {
     double stepka_size_div_align = static_cast<double>(vars[stepka_size_div_align_idx]);
     double stepkb_size_base = static_cast<double>(vars[stepkb_size_base_idx]);
-    tiling_data.set_stepka_size((Max(128, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align));
+    tiling_data.set_stepka_size((Max(256, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align));
     tiling_data.set_stepkb_size((Max(16, basek_size) * pow(2, stepkb_size_base)));
 }
 
-void GeneralSolvercase1::GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data)
-=======
-        leqs[0] = ((4 * Max(16, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + (4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) - L1);
-        leqs[1] = ((Max(16, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align) - k_size);
-    } else if (idx == 1) {
-        leqs[0] = ((4 * Max(16, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + (4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) - L1);
-        leqs[1] = ((Max(16, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align) - k_size);
-    } else if (idx == -1) {
-        leqs[0] = ((4 * Max(16, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + (4 * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) - L1);
-        leqs[1] = ((Max(16, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align) - k_size);
-    }
-}
-
-void GeneralSolvercase1::MapVarVal(uint32_t* vars, TilingData& tiling_data)
-{
-    double stepka_size_div_align = static_cast<double>(vars[stepka_size_div_align_idx]);
-    double stepkb_size_base = static_cast<double>(vars[stepkb_size_base_idx]);
-    tiling_data.set_stepka_size((Max(16, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align));
-    tiling_data.set_stepkb_size((Max(16, basek_size) * pow(2, stepkb_size_base)));
-}
-
-void GeneralSolvercase1::GetResult(int32_t solution_num, uint32_t* solution, TilingData& tiling_data)
->>>>>>> Stashed changes
+void GeneralSolvercase1::GetResult(int32_t solution_num, uint64_t* solution, double& obj, TilingData& tiling_data)
 {
     if (solution_num > 0) {
         MapVarVal(solution, tiling_data);
+        obj = GetObj(solution);
     }
 }
 
-bool Gencase1GeneralSolver(TilingData& tiling_data)
+bool Gencase1GeneralSolver(double& obj, TilingData& tiling_data)
 {
-<<<<<<< Updated upstream
-    uint64_t top_num = 5;
-    uint64_t search_length = 1;
-    uint64_t iterations = 3;
-=======
-    uint32_t top_num = 5;
-    uint32_t search_length = 1;
-    uint32_t iterations = 3;
->>>>>>> Stashed changes
-    bool get_log = false;
-    bool simple_ver = false;
-    double momentum_factor = 0.9;
-    SolverConfig cfg = {top_num, search_length, iterations, simple_ver, get_log, momentum_factor};
+    /*
+    (可修改变量)
+    SolverConfig:用于控制通用求解器求解质量的超参数
+      top_num:保留目标函数最优的前top_num个解,用户可以打印这些解并从中选取较优项(默认值为5)
+      search_length:在可行域内执行局部搜索的搜索范围,当搜索范围内存在更优的解时会将该解视为候选
+        搜索范围越大,越有可能获取更优的解,但求解耗时更长(默认值为1)
+      iterations:启发式求解算法的迭代轮次上限,算法最多执行iterations次,并在满足早停逻辑时提前退出
+        在不满足早停逻辑的前提下,设置更大的iterations算法有机会取得更好的解,但求解耗时更长(默认值为500)
+      get_log:在每轮循环时输出tiling_data当前状态信息
+      simple_ver:用户可以选择使用的求解器版本(高效率版/高性能版)
+        高效率版采用二分搜索逻辑搜索更优解,变量求解顺序相对简单
+        高性能版会检查搜索范围内所有的可行解,同时采用更精细的变量求解顺序
+        高性能版的耗时相对更长,但是可能取到比高效率版更优的解(默认采用高效率版)
+      momentum_factor:更新变量信息时所采用的动量因子
+        在选取变量时,变量的动量值为momentum * momentum_factor + update_value * (1 - momentum_factor)
+        动量因子越大,求解器越可能反复选取同一个变量进行更新(默认值为0.9)
+    */
+    SolverConfig cfg;
+    cfg.top_num = 5;
+    cfg.search_length = 1;
+    cfg.iterations = 3;
+    cfg.get_log = false;
+    cfg.simple_ver = false;
+    cfg.momentum_factor = 0.9;
 
-<<<<<<< Updated upstream
+    // 以下参数若未注明是可修改参数,则不建议修改
+    uint64_t CORENUM = tiling_data.get_CORENUM();
+    uint64_t k_size = tiling_data.get_k_size();
+    uint64_t m_size = tiling_data.get_m_size();
+    uint64_t n_size = tiling_data.get_n_size();
+    uint64_t L1 = tiling_data.get_L1();
     uint64_t basem_size = tiling_data.get_basem_size();
     uint64_t basen_size = tiling_data.get_basen_size();
     uint64_t basek_size = tiling_data.get_basek_size();
     uint64_t tilem_size = tiling_data.get_tilem_size();
     uint64_t tilen_size = tiling_data.get_tilen_size();
-    uint64_t L1 = tiling_data.get_L1();
-    uint64_t CORENUM = tiling_data.get_CORENUM();
-    uint64_t k_size = tiling_data.get_k_size();
-    uint64_t m_size = tiling_data.get_m_size();
-    uint64_t n_size = tiling_data.get_n_size();
+    k_size = ((k_size + 256 - 1) / 256) * 256;
+    // 由modelinfo传入的待求解变量个数
     int32_t num_var = 2;
+    // 由modelinfo传入的不等式约束个数
     int32_t num_leq = 2;
+    // (可修改参数) 待求解变量的初始值,算法趋向于求初始值附近的局部最优解
     uint64_t init_vars[num_var] = {static_cast<uint64_t>(1), static_cast<uint64_t>(0)};
-    uint64_t upper_bound[num_var] = {static_cast<uint64_t>((k_size / (Max(128, (Max(16, basek_size) * pow(2, (log((16 / (Max(16, basek_size)))) / (log(2))))))))), static_cast<uint64_t>((log((k_size / (Max(16, basek_size)))) / (log(2))))};
+    // (可修改参数) 待求解变量的上界,过大的上界将导致搜索范围与耗时增加,过小的上界更有可能获得较差的局部最优解
+    uint64_t upper_bound[num_var] = {static_cast<uint64_t>((k_size / (Max(256, (Max(16, basek_size) * pow(2, (log((16 / (Max(16, basek_size)))) / (log(2))))))))), static_cast<uint64_t>((log((k_size / (Max(16, basek_size)))) / (log(2))))};
+    // (可修改参数) 待求解变量的下界,过小的下界将导致搜索范围与耗时增加,过大的下界更有可能获得较差的局部最优解
     uint64_t lower_bound[num_var] = {static_cast<uint64_t>(1), static_cast<uint64_t>(0)};
+    // (可修改参数) 最后更新的待求解变量,设置为true的对应变量会更接近初始值
     bool update_last[num_var] = {true, true};
+    // 初始化解的个数为0
     int32_t solution_num = 0;
-    uint64_t* solution = new uint64_t[num_var * top_num];
-    SolverInput input = {num_var, num_leq, upper_bound, lower_bound, init_vars, update_last};
-=======
-    uint32_t basem_size = tiling_data.get_basem_size();
-    uint32_t basen_size = tiling_data.get_basen_size();
-    uint32_t basek_size = tiling_data.get_basek_size();
-    uint32_t tilem_size = tiling_data.get_tilem_size();
-    uint32_t tilen_size = tiling_data.get_tilen_size();
-    uint32_t L1 = tiling_data.get_L1();
-    uint32_t CORENUM = tiling_data.get_CORENUM();
-    uint32_t k_size = tiling_data.get_k_size();
-    uint32_t m_size = tiling_data.get_m_size();
-    uint32_t n_size = tiling_data.get_n_size();
-    int32_t num_var = 2;
-    int32_t num_leq = 2;
-    uint32_t init_vars[num_var] = {static_cast<uint32_t>((k_size / (Max(16, (Max(16, basek_size) * pow(2, (log((16 / (Max(16, basek_size)))) / (log(2))))))))), static_cast<uint32_t>((log((k_size / (Max(16, basek_size)))) / (log(2))))};
-    uint32_t upper_bound[num_var] = {static_cast<uint32_t>((k_size / (Max(16, (Max(16, basek_size) * pow(2, (log((16 / (Max(16, basek_size)))) / (log(2))))))))), static_cast<uint32_t>((log((k_size / (Max(16, basek_size)))) / (log(2))))};
-    bool update_last[num_var] = {true, true};
-    int32_t solution_num = 0;
-    uint32_t* solution = new uint32_t[num_var * top_num];
-    SolverInput input = {num_var, num_leq, upper_bound, init_vars, update_last};
->>>>>>> Stashed changes
+    // 为求解器的输出分配内存
+    uint64_t* solution = new uint64_t[num_var * cfg.top_num];
+    // 通用求解器的输入参数
+    SolverInput input;
+    input.var_num = num_var;
+    input.leq_num = num_leq;
+    input.cur_vars = init_vars;
+    input.upper_bound = upper_bound;
+    input.lower_bound = lower_bound;
+    input.update_last = update_last;
 
     GeneralSolvercase1* solver = new GeneralSolvercase1(cfg, tiling_data);
     if (solver != nullptr) {
+        // 导入通用求解器的输入参数并完成初始化
         if (solver -> Init(input)) {
+            // 运行通用求解器并获取算法的解
             if (solver -> Run(solution_num, solution)) {
-                solver -> GetResult(solution_num, solution, tiling_data);
+                solver -> GetResult(solution_num, solution, obj, tiling_data);
                 delete solver;
                 delete[] solution;
                 return true;
@@ -2736,35 +2839,42 @@ bool Gencase1GeneralSolver(TilingData& tiling_data)
 
 class TilingCase1Impl : public TilingCaseImpl {
  public:
-<<<<<<< Updated upstream
 #ifdef OPEN_TILING_CTX
-  Status DoTiling(TilingData &tiling_data, gert::TilingContext *context) override {
+  Status DoTiling(double& obj, TilingData &tiling_data, gert::TilingContext *context) override {
 #else
-  Status DoTiling(TilingData &tiling_data) override {
+  Status DoTiling(double& obj, TilingData &tiling_data) override {
 #endif
-=======
-  Status DoTiling(TilingData &tiling_data) override {
->>>>>>> Stashed changes
     Gencase1L0Solver(tiling_data);
     Gencase1L2Solver(tiling_data);
-    Gencase1GeneralSolver(tiling_data);
+    Gencase1GeneralSolver(obj, tiling_data);
 
-<<<<<<< Updated upstream
-#ifdef OPEN_TILING_CTX
-#endif
+    ComputeOptionParam(tiling_data);
     return SUCCESS;
   }
-};
-#ifdef OPEN_TILING_CTX
-#endif
-=======
-    return SUCCESS;
+ private:
+  void SetQ1(TilingData &tiling_data) {
+    const auto n_size = tiling_data.n_size;
+    const auto m_size = tiling_data.m_size;
+    tiling_data.Q1 = (m_size + n_size);
+  }
+  void SetMATMUL_OUTPUT1(TilingData &tiling_data) {
+    const auto n_size = tiling_data.n_size;
+    const auto m_size = tiling_data.m_size;
+    tiling_data.MATMUL_OUTPUT1 = (m_size + n_size);
+  }
+
+  void ComputeOptionParam(TilingData &tiling_data) {
+    SetQ1(tiling_data);
+    SetMATMUL_OUTPUT1(tiling_data);
+
   }
 };
->>>>>>> Stashed changes
+// 根据tiling case id创建对应的L0TileSolver子类
 class case0L0TileSolver : public L0TileSolver {
   public:
+    // 构造函数，接受L0TileInput类型的参数 input
     explicit case0L0TileSolver(L0TileInput &input) : L0TileSolver(input) {};
+    // 成员函数声明
     void SetL1(uint32_t &value) { L1_ = value; }
     void SetL2(uint32_t &value) { L2_ = value; }
     void SetL0A(uint32_t &value) { L0A_ = value; }
@@ -2772,6 +2882,7 @@ class case0L0TileSolver : public L0TileSolver {
     void SetL0C(uint32_t &value) { L0C_ = value; }
     void SetCORENUM(uint32_t &value) { CORENUM_ = value; }
     bool CheckBufferUseValid() override;
+  // 定义private类型的成员变量
   private:
     uint32_t L1_;
     uint32_t L2_;
@@ -2781,6 +2892,12 @@ class case0L0TileSolver : public L0TileSolver {
     uint32_t CORENUM_;
     uint32_t k_size{128};
 };
+  /*
+  对创建的L0TileSolver子类的成员函数CheckBufferUseValid进行定义，判断缓存占用是否合法
+  i从0开始到待求解l0相关变量的数量，依次递增循环
+  @return 如果代求解l0变量的数量为空或i>=待求解l0相关变量的数量，返回false。如果在DEBUG域内输出提示信息
+  定义uint32_t类型变量：第i个待求解l0变量的字符串名称，值为第i个待求解l0相关变量的值
+  */
 bool case0L0TileSolver::CheckBufferUseValid() {
   if ((input_.l0_vars == nullptr) || (0 >= 2)) {
   #ifdef DEBUG
@@ -2796,6 +2913,11 @@ bool case0L0TileSolver::CheckBufferUseValid() {
       return false;
    }
   uint32_t basen_size = input_.l0_vars[1].value;
+  /*
+  遍历buffer_use_map_中的所有缓存占用表达式，将其转换为字符串类型，赋值给对应的设备类型
+  将每种设备类型缓存占用计算值和其设定值对比，如果缓存占用计算值大于设定值，返回false
+  @return 遍历所有设备类型后，如果所有设备类型缓存占用计算值都小于设定值，返回true
+  */
   uint32_t L0A =  (4 * basem_size * k_size);
   if (L0A > L0A_) {
     return false;
@@ -2810,6 +2932,19 @@ bool case0L0TileSolver::CheckBufferUseValid() {
    };
   return true;
 }
+/*
+定义L0求解器调用函数
+@param tiling_data 输入参数为tiling_data
+定义求解器接受的输入为L0TileInput类型结构体变量，并将结构体的成员变量赋值为对应值
+定义basem_size为L0Var类型的结构体变量，并将相关成员变量赋值为对应值
+定义basen_size为L0Var类型的结构体变量，并将相关成员变量赋值为对应值
+定义solver为case0L0TileSolver类型的结构体变量，并将此结构体变量的成员变量L1_, L2_, L0A_, L0B_, L0C_, CORENUM_赋值为tiling_data中的设定值
+@return 执行L0TileSolver类的主要流程solver.run()，如果solver.run()的返回值不为true,则l0求解器执行失败，函数返回false
+用output指针指向solver的输出
+i从0开始到L0相关变量个数依次递增
+@return 如果output为空指针或者i>=L0相关的变量个数，则函数返回false，否则将basem_size设置为output的第i个值
+@return 若上述没有触发返回false的场景，则函数返回true
+*/
 bool Gencase0L0Solver(TilingData& tiling_data)
 {
   L0TileInput l0_input;
@@ -2820,12 +2955,14 @@ bool Gencase0L0Solver(TilingData& tiling_data)
   basem_size.max_value = tiling_data.get_m_size();
   basem_size.bind_multicore = true;
   basem_size.align = 16;
+  basem_size.is_innermost = true;
   basem_size.prompt_align = 16;
   l0_input.l0_vars[0] = basem_size;
   L0Var basen_size;
   basen_size.max_value = tiling_data.get_n_size();
   basen_size.bind_multicore = true;
   basen_size.align = 16;
+  basen_size.is_innermost = true;
   basen_size.prompt_align = 128;
   l0_input.l0_vars[1] = basen_size;
   case0L0TileSolver solver(l0_input);
@@ -2858,21 +2995,41 @@ bool Gencase0L0Solver(TilingData& tiling_data)
   tiling_data.set_basen_size(output[1]);
   return true;
 }
+// 根据tiling case id创建对应的L2TileSolver子类
 class case0L2TileSolver : public L2TileSolver {
   public:
+    // 构造函数，接受L2TileInput类型的参数 input
     explicit case0L2TileSolver(L2TileInput &input, TilingData &tiling_data) : L2TileSolver(input), tiling_data_(tiling_data) {};
-    uint32_t GetL2Use() override;
+    // 成员函数声明
+    uint64_t GetL2Use() override;
     bool IsClash(const uint32_t idx) override;
     uint32_t k_size{128};
     TilingData tiling_data_;
 };
-uint32_t case0L2TileSolver::GetL2Use() {
-  uint32_t tilem_size = input_.l2_vars[0].value;
-  uint32_t tilen_size = input_.l2_vars[1].value;
-  uint32_t l2_size = (((tilem_size + tilen_size) * 2 * k_size) + (2 * tilem_size * tilen_size));
+/*
+对创建的L2TileSolver子类的成员函数GetL2Use进行定义，计算L2的可用内存大小
+用input_存储输入数据，并将输入数据对应赋值给tilem_size, tilen_size, k_size
+使用公式计算L2的可用内存大小l2_size
+@return 返回L2可用内存的大小l2_size
+*/
+uint64_t case0L2TileSolver::GetL2Use() {
+  uint64_t tilem_size = input_.l2_vars[0].value;
+  uint64_t tilen_size = input_.l2_vars[1].value;
+  uint64_t l2_size = (((tilem_size + tilen_size) * 2 * k_size) + (2 * tilem_size * tilen_size));
   return l2_size;
 }
+/*
+对创建的L2TileSolver子类的成员函数IsClash进行定义，用于检测是否存在读冲突
+@param idx 输入参数为idx，用于获取当前tile的编号
+@return 如果满足条件blocknum_per_tile_[idx] % (used_corenum_ / 2) == 0,则存在读冲突，返回true
+用公式计算尾块个数blocknum_tail
+@return 如果满足条件blocknum_tail % (used_corenum_ / 2) == 0,则存在读冲突，返回true
+@return 如果以上两个条件均不满足，说明不存在读冲突，返回false
+*/
 bool case0L2TileSolver::IsClash(const uint32_t idx) {
+  if ((used_corenum_ <= 1) || (used_corenum_ % 2 !=0)) {
+    return false;
+  }
   if (blocknum_per_tile_[idx] % (used_corenum_ / 2) == 0) {
     return true;
   }
@@ -2882,6 +3039,20 @@ bool case0L2TileSolver::IsClash(const uint32_t idx) {
   }
   return false;
 }
+/*
+定义L2求解器调用函数
+@param tiling_data 输入参数为tiling_data
+定义求解器的输入为L2TileInput类型结构体变量，并将结构体的成员变量赋值为对应值
+定义tilem_size为L2Var类型的结构体变量，并将相关成员变量赋值为对应值
+定义tilen_size为L2Var类型的结构体变量，并将相关成员变量赋值为对应值
+定义l2_solver为L2TileSolver类型的结构体变量
+计算l2的可用内存大小以及是否存在读冲突
+@return 执行L2TileSolver类的主要流程l2_solver.run()，如果l2_solver.run()的返回值不为true,则l2求解器执行失败，函数返回false
+用output指针指向l2_solver的输出
+i从0开始到L2相关变量个数依次递增
+@return 如果output为空指针或者i>=L2相关的变量个数，则函数返回false，否则将tilem_size设置为output的第i个值
+@return 若上述没有触发返回false的场景，则函数返回true
+*/
 bool Gencase0L2Solver(TilingData& tiling_data)
 {
   L2TileInput l2_input;
@@ -2927,59 +3098,91 @@ class GeneralSolvercase0 : public GeneralSolver
 {
     public:
         explicit GeneralSolvercase0(const SolverConfig& config, const TilingData& tiling_data) : GeneralSolver(config) {
+            m_size = tiling_data.get_m_size();
+            n_size = tiling_data.get_n_size();
+            L1 = tiling_data.get_L1();
+            CORENUM = tiling_data.get_CORENUM();
             basem_size = tiling_data.get_basem_size();
             basen_size = tiling_data.get_basen_size();
             tilem_size = tiling_data.get_tilem_size();
             tilen_size = tiling_data.get_tilen_size();
-            L1 = tiling_data.get_L1();
-            CORENUM = tiling_data.get_CORENUM();
-            m_size = tiling_data.get_m_size();
-            n_size = tiling_data.get_n_size();
+            m_size = ((m_size + 16 - 1) / 16) * 16;
+            n_size = ((n_size + 128 - 1) / 128) * 128;
         }
 
-        void MapVarVal(uint64_t* vars, TilingData& tiling_data) override;
         double GetObj(uint64_t* vars) override;
         double GetBuffCost(uint64_t* vars) override;
         double GetLeqCost(uint64_t* vars) override;
         bool CheckLocalValid(double* leqs, int32_t idx) override;
+        void DisplayVarVal(uint64_t* vars) override;
         void UpdateLeqs(uint64_t* vars, int32_t idx, double* leqs) override;
-        void GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data);
+        void MapVarVal(uint64_t* vars, TilingData& tiling_data);
+        void GetResult(int32_t solution_num, uint64_t* solution, double& obj, TilingData& tiling_data);
     private:
         const uint64_t stepm_size_div_align_idx = 0;
         const uint64_t stepn_size_div_align_idx = 1;
         uint64_t k_size{128};
+        uint64_t m_size;
+        uint64_t n_size;
+        uint64_t L1;
+        uint64_t CORENUM;
         uint64_t basem_size;
         uint64_t basen_size;
         uint64_t tilem_size;
         uint64_t tilen_size;
-        uint64_t L1;
-        uint64_t CORENUM;
-        uint64_t m_size;
-        uint64_t n_size;
 };
+/*
+函数名:GetObj(重要函数)
+功能描述:
+  根据待求解变量值输出目标函数的罚函数(sigma(max(0, leq)^2))
+输入参数:
+  vars:一个长度为num_var的数组,对应了待求解变量
+*/
 double GeneralSolvercase0::GetObj(uint64_t vars[])
 {
     double stepm_size_div_align = static_cast<double>(vars[stepm_size_div_align_idx]);
     double stepn_size_div_align = static_cast<double>(vars[stepn_size_div_align_idx]);
-    return Max((((double)(1)/(double)(32) * Max(128, basen_size) * k_size * stepn_size_div_align) + ((double)(1)/(double)(32) * Max(16, basem_size) * k_size * stepm_size_div_align)), ((double)(1)/(double)(4096) * basem_size * basen_size * k_size));
+    double AIC_MAC = ((double)(1)/(double)(4096) * basem_size * basen_size * k_size);
+    double AIC_MTE2 = (((double)(1)/(double)(32) * Max(128, basen_size) * k_size * stepn_size_div_align) + ((double)(1)/(double)(32) * Max(16, basem_size) * k_size * stepm_size_div_align));
+    return Max(AIC_MAC, AIC_MTE2);
 }
+/*
+函数名:GetBuffCost(重要函数)
+功能描述:
+  根据待求解变量值输出缓存占用信息的罚函数(sigma(min(0, occupy-buff)^2))
+输入参数:
+  vars:一个长度为num_var的数组,对应了待求解变量
+*/
 double GeneralSolvercase0::GetBuffCost(uint64_t vars[])
 {
     double stepm_size_div_align = static_cast<double>(vars[stepm_size_div_align_idx]);
     double stepn_size_div_align = static_cast<double>(vars[stepn_size_div_align_idx]);
-    return ((Min(0, ((4 * Max(128, basen_size) * k_size * stepn_size_div_align) + (4 * Max(16, basem_size) * k_size * stepm_size_div_align) - L1)) * Min(0, ((4 * Max(128, basen_size) * k_size * stepn_size_div_align) + (4 * Max(16, basem_size) * k_size * stepm_size_div_align) - L1))) + (Min(0, ((tilem_size * tilen_size / (Max(128, basen_size) * Max(16, basem_size) * stepm_size_div_align * stepn_size_div_align)) - CORENUM)) * Min(0, ((tilem_size * tilen_size / (Max(128, basen_size) * Max(16, basem_size) * stepm_size_div_align * stepn_size_div_align)) - CORENUM))));
+    double CORENUM_cost = ((tilem_size * tilen_size / (Max(128, basen_size) * Max(16, basem_size) * stepm_size_div_align * stepn_size_div_align)) - CORENUM);
+    double L1_cost = ((4 * Max(128, basen_size) * k_size * stepn_size_div_align) + (4 * Max(16, basem_size) * k_size * stepm_size_div_align) - L1);
+    return ((Min(0, CORENUM_cost) * Min(0, CORENUM_cost)) + (Min(0, L1_cost) * Min(0, L1_cost)));
 }
+/*
+函数名:GetLeqCost(重要函数)
+功能描述:
+  根据待求解变量值输出不等式约束的罚函数(sigma(max(0, leq)^2))
+输入参数:
+  vars:一个长度为num_var的数组,对应了待求解变量
+*/
 double GeneralSolvercase0::GetLeqCost(uint64_t vars[])
 {
     double stepm_size_div_align = static_cast<double>(vars[stepm_size_div_align_idx]);
     double stepn_size_div_align = static_cast<double>(vars[stepn_size_div_align_idx]);
-    return ((Max(0, ((4 * Max(128, basen_size) * k_size * stepn_size_div_align) + (4 * Max(16, basem_size) * k_size * stepm_size_div_align) - L1)) * Max(0, ((4 * Max(128, basen_size) * k_size * stepn_size_div_align) + (4 * Max(16, basem_size) * k_size * stepm_size_div_align) - L1))) + (Max(0, ((Max(128, basen_size) * stepn_size_div_align) - tilen_size)) * Max(0, ((Max(128, basen_size) * stepn_size_div_align) - tilen_size))) + (Max(0, ((Max(16, basem_size) * stepm_size_div_align) - tilem_size)) * Max(0, ((Max(16, basem_size) * stepm_size_div_align) - tilem_size))) + (Max(0, ((tilem_size * tilen_size / (Max(128, basen_size) * Max(16, basem_size) * stepm_size_div_align * stepn_size_div_align)) - CORENUM)) * Max(0, ((tilem_size * tilen_size / (Max(128, basen_size) * Max(16, basem_size) * stepm_size_div_align * stepn_size_div_align)) - CORENUM))));
+    double CORENUM_cost = ((tilem_size * tilen_size / (Max(128, basen_size) * Max(16, basem_size) * stepm_size_div_align * stepn_size_div_align)) - CORENUM);
+    double L1_cost = ((4 * Max(128, basen_size) * k_size * stepn_size_div_align) + (4 * Max(16, basem_size) * k_size * stepm_size_div_align) - L1);
+    double leq1_cost = ((Max(16, basem_size) * stepm_size_div_align) - tilem_size);
+    double leq2_cost = ((Max(128, basen_size) * stepn_size_div_align) - tilen_size);
+    return ((Max(0, CORENUM_cost) * Max(0, CORENUM_cost)) + (Max(0, L1_cost) * Max(0, L1_cost)) + (Max(0, leq1_cost) * Max(0, leq1_cost)) + (Max(0, leq2_cost) * Max(0, leq2_cost)));
 }
 bool GeneralSolvercase0::CheckLocalValid(double leqs[], int32_t idx)
 {
-    if (idx == 0) {
+    if (idx == stepm_size_div_align_idx) {
         return leqs[0] <= 0 && leqs[1] <= 0 && leqs[2] <= 0;
-    } else if (idx == 1) {
+    } else if (idx == stepn_size_div_align_idx) {
         return leqs[0] <= 0 && leqs[1] <= 0 && leqs[3] <= 0;
     }
     return true;
@@ -2989,11 +3192,11 @@ void GeneralSolvercase0::UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[])
 {
     double stepm_size_div_align = static_cast<double>(vars[stepm_size_div_align_idx]);
     double stepn_size_div_align = static_cast<double>(vars[stepn_size_div_align_idx]);
-    if (idx == 0) {
+    if (idx == stepm_size_div_align_idx) {
         leqs[0] = ((4 * Max(128, basen_size) * k_size * stepn_size_div_align) + (4 * Max(16, basem_size) * k_size * stepm_size_div_align) - L1);
         leqs[1] = ((tilem_size * tilen_size / (Max(128, basen_size) * Max(16, basem_size) * stepm_size_div_align * stepn_size_div_align)) - CORENUM);
         leqs[2] = ((Max(16, basem_size) * stepm_size_div_align) - tilem_size);
-    } else if (idx == 1) {
+    } else if (idx == stepn_size_div_align_idx) {
         leqs[0] = ((4 * Max(128, basen_size) * k_size * stepn_size_div_align) + (4 * Max(16, basem_size) * k_size * stepm_size_div_align) - L1);
         leqs[1] = ((tilem_size * tilen_size / (Max(128, basen_size) * Max(16, basem_size) * stepm_size_div_align * stepn_size_div_align)) - CORENUM);
         leqs[3] = ((Max(128, basen_size) * stepn_size_div_align) - tilen_size);
@@ -3005,54 +3208,100 @@ void GeneralSolvercase0::UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[])
     }
 }
 
+void GeneralSolvercase0::DisplayVarVal(uint64_t* vars)
+{
+    double stepm_size_div_align = static_cast<double>(vars[stepm_size_div_align_idx]);
+    double stepn_size_div_align = static_cast<double>(vars[stepn_size_div_align_idx]);
+    std::cout << "stepm_size = " << (Max(16, basem_size) * stepm_size_div_align) << std::endl;
+    std::cout << "stepn_size = " << (Max(128, basen_size) * stepn_size_div_align) << std::endl;
+}
+
 void GeneralSolvercase0::MapVarVal(uint64_t* vars, TilingData& tiling_data)
 {
     double stepm_size_div_align = static_cast<double>(vars[stepm_size_div_align_idx]);
     double stepn_size_div_align = static_cast<double>(vars[stepn_size_div_align_idx]);
-    tiling_data.set_stepn_size((Max(128, basen_size) * stepn_size_div_align));
     tiling_data.set_stepm_size((Max(16, basem_size) * stepm_size_div_align));
+    tiling_data.set_stepn_size((Max(128, basen_size) * stepn_size_div_align));
 }
 
-void GeneralSolvercase0::GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data)
+void GeneralSolvercase0::GetResult(int32_t solution_num, uint64_t* solution, double& obj, TilingData& tiling_data)
 {
     if (solution_num > 0) {
         MapVarVal(solution, tiling_data);
+        obj = GetObj(solution);
     }
 }
 
-bool Gencase0GeneralSolver(TilingData& tiling_data)
+bool Gencase0GeneralSolver(double& obj, TilingData& tiling_data)
 {
-    uint64_t top_num = 5;
-    uint64_t search_length = 1;
-    uint64_t iterations = 3;
-    bool get_log = false;
-    bool simple_ver = false;
-    double momentum_factor = 0.9;
-    SolverConfig cfg = {top_num, search_length, iterations, simple_ver, get_log, momentum_factor};
+    /*
+    (可修改变量)
+    SolverConfig:用于控制通用求解器求解质量的超参数
+      top_num:保留目标函数最优的前top_num个解,用户可以打印这些解并从中选取较优项(默认值为5)
+      search_length:在可行域内执行局部搜索的搜索范围,当搜索范围内存在更优的解时会将该解视为候选
+        搜索范围越大,越有可能获取更优的解,但求解耗时更长(默认值为1)
+      iterations:启发式求解算法的迭代轮次上限,算法最多执行iterations次,并在满足早停逻辑时提前退出
+        在不满足早停逻辑的前提下,设置更大的iterations算法有机会取得更好的解,但求解耗时更长(默认值为500)
+      get_log:在每轮循环时输出tiling_data当前状态信息
+      simple_ver:用户可以选择使用的求解器版本(高效率版/高性能版)
+        高效率版采用二分搜索逻辑搜索更优解,变量求解顺序相对简单
+        高性能版会检查搜索范围内所有的可行解,同时采用更精细的变量求解顺序
+        高性能版的耗时相对更长,但是可能取到比高效率版更优的解(默认采用高效率版)
+      momentum_factor:更新变量信息时所采用的动量因子
+        在选取变量时,变量的动量值为momentum * momentum_factor + update_value * (1 - momentum_factor)
+        动量因子越大,求解器越可能反复选取同一个变量进行更新(默认值为0.9)
+    */
+    SolverConfig cfg;
+    cfg.top_num = 5;
+    cfg.search_length = 1;
+    cfg.iterations = 3;
+    cfg.get_log = false;
+    cfg.simple_ver = false;
+    cfg.momentum_factor = 0.9;
 
+    // 以下参数若未注明是可修改参数,则不建议修改
+    uint64_t m_size = tiling_data.get_m_size();
+    uint64_t n_size = tiling_data.get_n_size();
+    uint64_t L1 = tiling_data.get_L1();
+    uint64_t CORENUM = tiling_data.get_CORENUM();
     uint64_t basem_size = tiling_data.get_basem_size();
     uint64_t basen_size = tiling_data.get_basen_size();
     uint64_t tilem_size = tiling_data.get_tilem_size();
     uint64_t tilen_size = tiling_data.get_tilen_size();
-    uint64_t L1 = tiling_data.get_L1();
-    uint64_t CORENUM = tiling_data.get_CORENUM();
-    uint64_t m_size = tiling_data.get_m_size();
-    uint64_t n_size = tiling_data.get_n_size();
+    m_size = ((m_size + 16 - 1) / 16) * 16;
+    n_size = ((n_size + 128 - 1) / 128) * 128;
+    // 由modelinfo传入的待求解变量个数
     int32_t num_var = 2;
+    // 由modelinfo传入的不等式约束个数
     int32_t num_leq = 4;
+    // (可修改参数) 待求解变量的初始值,算法趋向于求初始值附近的局部最优解
     uint64_t init_vars[num_var] = {static_cast<uint64_t>(1), static_cast<uint64_t>(1)};
+    // (可修改参数) 待求解变量的上界,过大的上界将导致搜索范围与耗时增加,过小的上界更有可能获得较差的局部最优解
     uint64_t upper_bound[num_var] = {static_cast<uint64_t>((m_size / (Max(16, basem_size)))), static_cast<uint64_t>((n_size / (Max(128, basen_size))))};
+    // (可修改参数) 待求解变量的下界,过小的下界将导致搜索范围与耗时增加,过大的下界更有可能获得较差的局部最优解
     uint64_t lower_bound[num_var] = {static_cast<uint64_t>(1), static_cast<uint64_t>(1)};
+    // (可修改参数) 最后更新的待求解变量,设置为true的对应变量会更接近初始值
     bool update_last[num_var] = {true, true};
+    // 初始化解的个数为0
     int32_t solution_num = 0;
-    uint64_t* solution = new uint64_t[num_var * top_num];
-    SolverInput input = {num_var, num_leq, upper_bound, lower_bound, init_vars, update_last};
+    // 为求解器的输出分配内存
+    uint64_t* solution = new uint64_t[num_var * cfg.top_num];
+    // 通用求解器的输入参数
+    SolverInput input;
+    input.var_num = num_var;
+    input.leq_num = num_leq;
+    input.cur_vars = init_vars;
+    input.upper_bound = upper_bound;
+    input.lower_bound = lower_bound;
+    input.update_last = update_last;
 
     GeneralSolvercase0* solver = new GeneralSolvercase0(cfg, tiling_data);
     if (solver != nullptr) {
+        // 导入通用求解器的输入参数并完成初始化
         if (solver -> Init(input)) {
+            // 运行通用求解器并获取算法的解
             if (solver -> Run(solution_num, solution)) {
-                solver -> GetResult(solution_num, solution, tiling_data);
+                solver -> GetResult(solution_num, solution, obj, tiling_data);
                 delete solver;
                 delete[] solution;
                 return true;
@@ -3068,20 +3317,21 @@ bool Gencase0GeneralSolver(TilingData& tiling_data)
 class TilingCase0Impl : public TilingCaseImpl {
  public:
 #ifdef OPEN_TILING_CTX
-  Status DoTiling(TilingData &tiling_data, gert::TilingContext *context) override {
+  Status DoTiling(double& obj, TilingData &tiling_data, gert::TilingContext *context) override {
 #else
-  Status DoTiling(TilingData &tiling_data) override {
-<<<<<<< Updated upstream
+  Status DoTiling(double& obj, TilingData &tiling_data) override {
 #endif
-=======
->>>>>>> Stashed changes
     Gencase0L0Solver(tiling_data);
     Gencase0L2Solver(tiling_data);
-    Gencase0GeneralSolver(tiling_data);
+    Gencase0GeneralSolver(obj, tiling_data);
 
-#ifdef OPEN_TILING_CTX
-#endif
+    ComputeOptionParam(tiling_data);
     return SUCCESS;
+  }
+ private:
+
+  void ComputeOptionParam(TilingData &tiling_data) {
+
   }
 };
 #ifdef OPEN_TILING_CTX
@@ -3110,6 +3360,14 @@ Status TilingVarsValidCheck1(TilingData &tiling_data)
   return SUCCESS;
 }
 #ifdef OPEN_TILING_CTX
+void AssignAttAndOutputSize1(TilingData &tiling_data, gert::TilingContext *context)
+{
+  auto attrs = context->GetAttrs();
+  tiling_data.output0_total_size = context->GetOutputShape(0)->GetStorageShape().GetShapeSize();
+  tiling_data.output0_single_core_size = context->GetOutputShape(0)->GetStorageShape().GetShapeSize() / tiling_data.CORENUM;
+}
+#endif
+#ifdef OPEN_TILING_CTX
 Status TilingVarsValidCheck0(TilingData &tiling_data, gert::TilingContext *context)
 #else
 Status TilingVarsValidCheck0(TilingData &tiling_data)
@@ -3131,14 +3389,14 @@ Status TilingVarsValidCheck0(TilingData &tiling_data)
   auto l0cSize;
   ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_C, l0cSize);
   auto attrs = context->GetAttrs();
-  auto _ptr = attrs->GetAttrPointer<>(0U);
-  if (_ptr == nullptr) {
-    ATT_LOG("_ptr is nullptr!");
+  auto test_ptr = attrs->GetAttrPointer<int32_t>(1U);
+  if (test_ptr == nullptr) {
+    ATT_LOG("test_ptr is nullptr!");
     return FAILED;
   }
-    = *_ptr;
-  if (( < ) || ( > )) {
-    ATT_LOG("( < ) || ( > ), invalid optional att!");
+  int32_t test = *test_ptr;
+  if ((test < 1) || (test > 100)) {
+    ATT_LOG("(test < 1) || (test > 100), invalid optional att!");
     return FAILED;
   }
 #endif
@@ -3148,51 +3406,126 @@ Status TilingVarsValidCheck0(TilingData &tiling_data)
   }
   return SUCCESS;
 }
+#ifdef OPEN_TILING_CTX
+void AssignAttAndOutputSize0(TilingData &tiling_data, gert::TilingContext *context)
+{
+  auto attrs = context->GetAttrs();
+  auto test_ptr = attrs->GetAttrPointer<int32_t>(1U);
+  int32_t test = *test_ptr;
+  tiling_data.test = test;
+  tiling_data.output0_total_size = context->GetOutputShape(0)->GetStorageShape().GetShapeSize();
+  tiling_data.output0_single_core_size = context->GetOutputShape(0)->GetStorageShape().GetShapeSize() / tiling_data.CORENUM;
+}
+#endif
 
 #ifdef OPEN_TILING_CTX
-Status GetTiling(TilingData &tiling_data, gert::TilingContext *context, uint32_t tilingCaseId) {
+Status CalTiling(double &obj, TilingData &tiling_data, gert::TilingContext *context, int32_t tilingCaseId)
 #else
-Status GetTiling(TilingData &tiling_data, uint32_t tilingCaseId) {
+Status CalTiling(double &obj, TilingData &tiling_data, int32_t tilingCaseId)
 #endif
+{
   TilingCaseImplPtr tilingCaseImplPtr;
-  switch(tilingCaseId) {
-    case 1u:
-<<<<<<< Updated upstream
+  switch (tilingCaseId) {
+    case 1:
 #ifdef OPEN_TILING_CTX
-      if (TilingVarsValidCheck1(tiling_data, context) != SUCCESS) {
+      if (TilingVarsValidCheck1(tiling_data, context) != SUCCESS)
 #else
-      if (TilingVarsValidCheck1(tiling_data) != SUCCESS) {
+      if (TilingVarsValidCheck1(tiling_data) != SUCCESS)
 #endif
+      {
         return FAILED;
       }
-=======
->>>>>>> Stashed changes
       tilingCaseImplPtr = std::make_shared<TilingCase1Impl>();
       break;
-    case 0u:
+    case 0:
 #ifdef OPEN_TILING_CTX
-      if (TilingVarsValidCheck0(tiling_data, context) != SUCCESS) {
+      if (TilingVarsValidCheck0(tiling_data, context) != SUCCESS)
 #else
-      if (TilingVarsValidCheck0(tiling_data) != SUCCESS) {
+      if (TilingVarsValidCheck0(tiling_data) != SUCCESS)
 #endif
+      {
         return FAILED;
       }
       tilingCaseImplPtr = std::make_shared<TilingCase0Impl>();
       break;
-    default:
-      return FAILED;
   }
   if (tilingCaseImplPtr == nullptr) {
     return FAILED;
   }
 #ifdef OPEN_TILING_CTX
-  const auto ret = tilingCaseImplPtr->DoTiling(tiling_data, context);
+  return tilingCaseImplPtr->DoTiling(obj, tiling_data, context);
 #else
-  const auto ret = tilingCaseImplPtr->DoTiling(tiling_data);
+  return tilingCaseImplPtr->DoTiling(obj, tiling_data);
 #endif
+}
+
+
+#ifdef OPEN_TILING_CTX
+Status TryTiling(double &obj, TilingData &tiling_data, gert::TilingContext *context, uint32_t tilingCaseId)
+#else
+Status TryTiling(double &obj, TilingData &tiling_data, uint32_t tilingCaseId)
+#endif
+{
+  Status ret;
+  double cur_obj;
+  TilingData tmp_tiling = tiling_data;
+#ifdef OPEN_TILING_CTX
+  ret = CalTiling(cur_obj, tmp_tiling, context, tilingCaseId);
+#else
+  ret = CalTiling(cur_obj, tmp_tiling, tilingCaseId);
+#endif
+  if (ret == SUCCESS && (obj < 0 || cur_obj < obj)) {
+    tiling_data = tmp_tiling;
+    obj = cur_obj;
+    tiling_data.set_tiling_key(tilingCaseId);
+  }
+  return ret;
+}
+
+
+#ifdef OPEN_TILING_CTX
+Status GetTiling(TilingData &tiling_data, gert::TilingContext *context, int32_t tilingCaseId = -1)
+#else
+Status GetTiling(TilingData &tiling_data, int32_t tilingCaseId = -1)
+#endif
+{
+  Status ret;
+  double obj = -1;
+  switch(tilingCaseId) {
+    case 1:
+    case 0:
+#ifdef OPEN_TILING_CTX
+      ret = CalTiling(obj, tiling_data, context, tilingCaseId);
+#else
+      ret = CalTiling(obj, tiling_data, tilingCaseId);
+#endif
+      tiling_data.set_tiling_key(tilingCaseId);
+      break;
+    default:
+    ret = FAILED;
+#ifdef OPEN_TILING_CTX
+      ret = TryTiling(obj, tiling_data, context, 1) && ret;
+      ret = TryTiling(obj, tiling_data, context, 0) && ret;
+#else
+      ret = TryTiling(obj, tiling_data, 1) && ret;
+      ret = TryTiling(obj, tiling_data, 0) && ret;
+#endif
+  }
   if (ret != SUCCESS) {
     return ret;
   }
+#ifdef OPEN_TILING_CTX
+  switch(tilingCaseId) {
+    case 1u:
+      AssignAttAndOutputSize1(tiling_data, context);
+      break;
+    case 0u:
+      AssignAttAndOutputSize0(tiling_data, context);
+      break;
+    default:
+      return FAILED;
+  }
+#endif
   return SUCCESS;
 }
 } // namespace att

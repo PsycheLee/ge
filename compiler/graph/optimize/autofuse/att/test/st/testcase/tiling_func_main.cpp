@@ -27,7 +27,7 @@ int TestCase0() {
   tilingData.L0B = 64 * 1024;
   tilingData.L0C = 128 * 1024;
   // tilingData.z = 0;
-  const auto status = GetTiling(tilingData, 0u);
+  const auto status = GetTiling(tilingData, 0);
   if ((status == SUCCESS)) {
     std::cout << "basem"<< " = " << tilingData.basem_size << std::endl;
     std::cout << "basen"<< " = " << tilingData.basen_size << std::endl;
@@ -35,6 +35,7 @@ int TestCase0() {
     std::cout << "tilen"<< " = " << tilingData.tilen_size << std::endl;
     std::cout << "stepn"<< " = " << tilingData.stepn_size << std::endl;
     std::cout << "stepm"<< " = " << tilingData.stepm_size << std::endl;
+    std::cout << "tiling_key"<< " = " << tilingData.tiling_key << std::endl;
     if ((tilingData.basem_size != 128) || (tilingData.stepn_size < 256)) {
       std::cout << "Case0 tiling func execute failed." << std::endl;
       return -1;
@@ -57,7 +58,7 @@ int TestCase1() {
   tilingData.L0B = 64 * 1024;
   tilingData.L0C = 128 * 1024;
   // tilingData.z = 0;
-  const auto status = GetTiling(tilingData, 1u);
+  const auto status = GetTiling(tilingData, 1);
   if ((status == SUCCESS)) {
     std::cout << "basem"<< " = " << tilingData.basem_size << std::endl;
     std::cout << "basen"<< " = " << tilingData.basen_size << std::endl;
@@ -67,6 +68,7 @@ int TestCase1() {
     std::cout << "stepm"<< " = " << tilingData.stepm_size << std::endl;
     std::cout << "stepka"<< " = " << tilingData.stepka_size << std::endl;
     std::cout << "stepkb"<< " = " << tilingData.stepkb_size << std::endl;
+    std::cout << "tiling_key"<< " = " << tilingData.tiling_key << std::endl;
     if ((tilingData.basen_size != 256) || (tilingData.stepka_size < 256)) {
       std::cout << "Case1 tiling func execute failed." << std::endl;
       return -1;

@@ -52,8 +52,8 @@ namespace att
 
   private:
     std::string GenSolverInvokeFunc();
-    std::string GenClassDef() const;
-    std::string GenSolverInvokeDoc() const;
+    std::string GenClassDef();
+    std::string GenSolverInvokeDoc();
     Expr GetRelateL0Arg(const Expr &l2_arg);
     bool IsRepeatArgs(const Expr &arg) const;
     bool IsClashPossible() const;

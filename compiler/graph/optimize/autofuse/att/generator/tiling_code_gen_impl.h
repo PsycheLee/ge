@@ -40,9 +40,12 @@ class TilingCodeGenImpl {
   std::string output_path_;
  private:
   Status GenTilingData(const TilingModelInfo &tiling_model_info);
+  void GenConfig();
   void GenTilingDataHead();
   void GenTilingDataTail();
   void GenCommonCode();
+  void GenCalTiling(const TilingModelInfo &tiling_model_info);
+  void GenTryTiling(const TilingModelInfo &tiling_model_info);
   void GenEntrance(const TilingModelInfo &tiling_model_info);
   void GenOptionParam(const ModelInfo &model_info,
                       std::set<std::string> &tiling_data_vars);

@@ -114,7 +114,7 @@ class VisitedNode
 public:
     explicit VisitedNode(int32_t var_num) : depth(var_num)
     {
-        head = new Node(0);
+        head = new(std::nothrow) Node(0);
         #ifdef DEBUG
         if (head == nullptr) {
             ATT_LOG("Create head failed!");
@@ -179,13 +179,30 @@ VarVal:用于输出至Result的中间信息
 class VarVal
 {
 public:
+    VarVal(int32_t var_num, double obj, double cons, uint64_t *varval)
+    {
+        if (var_num == 0)
+        {
+            throw "var_num = 0!";
+        }
+        var_num_ = var_num;
+        obj_ = obj;
+        cons_ = cons;
+        vars_ = new(std::nothrow) uint64_t[var_num];
+        if (vars_ == nullptr) {
+            throw "create vars_ failed!";
+        }
+        for (int32_t i = 0; i < var_num; i++)
+        {
+            vars_[i] = varval[i];
+        }
+    }
     ~VarVal()
     {
         delete[] vars_;
     }
     void GetVarInfo(double &obj, double &cons) const;
     void GetVars(uint64_t *vars);
-    bool SetVarVal(int32_t var_num, double obj, double cons, uint64_t *varval);
 
 private:
     int32_t var_num_{0};
@@ -309,7 +326,7 @@ public:
     }
 
     bool Init(const SolverInput &input);
-    bool Run(int32_t &solution_num, uint64_t *solutions);
+    virtual bool Run(int32_t &solution_num, uint64_t *solutions);
 
     int32_t GetVarNum() const;
     bool SetCurVars(uint64_t *vars);
@@ -435,26 +452,6 @@ void VarVal::GetVars(uint64_t *vars)
     }
 }
 
-bool VarVal::SetVarVal(int32_t var_num, double obj, double cons, uint64_t *varval)
-{
-    if (var_num > 0)
-    {
-        var_num_ = var_num;
-        obj_ = obj;
-        cons_ = cons;
-        vars_ = new uint64_t[var_num];
-        if (vars_ == nullptr) {
-            return false;
-        }
-        for (int32_t i = 0; i < var_num; i++)
-        {
-            vars_[i] = varval[i];
-        }
-        return true;
-    }
-    return false;
-}
-
 /*
 函数名:GetVarVal
 功能描述:在VisitedNode中检查vars是否曾被搜索,若未被搜索则会在VisitedNode中构建vars对象
@@ -488,10 +485,12 @@ Node *VisitedNode::GetVarVal(uint64_t *vars)
         if (cur->value != vars[i])
         {
             new_node = new Node(vars[i]);
-            cur->next_val = new_node;
-            tail->next_node = new_node;
-            tail = tail->next_node;
-            cur = new_node;
+            if (new_node != nullptr) {
+                cur->next_val = new_node;
+                tail->next_node = new_node;
+                tail = tail->next_node;
+                cur = new_node;
+            }
         }
     }
     return cur;
@@ -515,6 +514,10 @@ bool Result::SetResult(int32_t top_num, int32_t var_num)
 功能描述:将一组可行解vars传入Result
   若这组可行解的质量较差(目标函数值较大或距离约束边界较远),则舍弃
   若这组可行解可以被排进前top_n_,则保留该组可行解
+  temp: 最大容量为top_n的备选可行解集
+  先将solution_复制到temp中
+  然后比较new_vars的目标值与temp中元素的目标值
+  自小到大地将可行解填入solution_
 输入参数:
   vars:一组可行解
   obj:该可行解所对应的目标函数值
@@ -522,39 +525,36 @@ bool Result::SetResult(int32_t top_num, int32_t var_num)
 */
 bool Result::AddVarVal(uint64_t *vars, double obj, double cons)
 {
+    uint32_t rec_num = solution_num_;
     #ifdef DEBUG
     if (rec_num > MAX_SOLUTION) {
         ATT_LOG("Too much solutions!");
-    }
-    #endif
-    int32_t rec_num = solution_num_;
-    VarVal *new_vars = new VarVal();
-    VarVal **temp = new VarVal *[rec_num];
-
-    solution_num_ = SMIN(solution_num_ + 1, top_n_);
-
-    for (int32_t i = 0; i < rec_num; i++)
-    {
-        temp[i] = solution_[i];
-    }
-
-    if (!new_vars->SetVarVal(var_num_, obj, cons, vars))
-    {
         return false;
     }
-
+    #endif
     int32_t cnt_num = 0;
     int32_t temp_idx = 0;
     double cur_obj;
     double cur_cons;
     bool has_add = false;
+    solution_num_ = SMIN(solution_num_ + 1, top_n_);
+    VarVal *new_vars = new VarVal(var_num_, obj, cons, vars);
+    if (new_vars == nullptr)
+    {
+        return false;
+    }
+    if (rec_num == 0)
+    {
+        solution_[0] = new_vars;
+        return true;
+    }
+    VarVal **temp = new VarVal *[rec_num];
 
-    /*
-     temp: 最大容量为top_n的备选可行解集
-     先将solution_复制到temp中
-     然后比较new_vars的目标值与temp中元素的目标值
-     自小到大地将可行解填入solution_
-    */
+    for (uint32_t i = 0; i < rec_num; i++)
+    {
+        temp[i] = solution_[i];
+    }
+
     while ((cnt_num < solution_num_) && (temp_idx < rec_num))
     {
         temp[temp_idx]->GetVarInfo(cur_obj, cur_cons);
@@ -621,7 +621,6 @@ UpdateDirection GeneralSolver::GetDescent(uint64_t *vars, int32_t idx, FuncInfo 
         ATT_LOG("idx illegal!");
     }
     #endif
-    uint64_t rec = vars[idx];
     double cur_val = GetFuncVal(vars, func_info);
     if (vars[idx] + 1 <= var_info_->upper_bound[idx])
     {
@@ -947,7 +946,6 @@ bool GeneralSolver::GetPeerLoc(const UpdateInfo *update_info, Locality &cur_loca
     uint64_t right_value;
     uint64_t mid_value;
     Locality rec_locality;
-
     int32_t idx = update_info->idx;
     #ifdef DEBUG
     if ((idx < 0) || (idx >= var_info_->var_num)) {
@@ -999,7 +997,6 @@ bool GeneralSolver::GetPeerLoc(const UpdateInfo *update_info, Locality &cur_loca
 */
 void GeneralSolver::UpdateMomentum(int32_t idx, double update_value, Locality cur_locality, Locality &best_locality)
 {
-    double cur_obj;
     if (!SearchVars(var_info_->cur_vars))
     {
         if (cur_locality < best_locality)
@@ -1378,7 +1375,6 @@ bool GeneralSolver::TuneLoc(const UpdateInfo *update_info, double cur_obj, uint6
         #endif
         UpdateDirection update_direction = update_info->update_direction;
         double init_obj = update_info->init_obj;
-        double init_cons = update_info->init_cons;
         if (cur_priority == TunePriority::HARMLESS)
         {
             GetHarmlessLoc(update_info, step, cur_obj);
@@ -1481,8 +1477,7 @@ bool GeneralSolver::RecordBestVarVal(double obj)
   在每轮迭代中根据当前的变量值选取定域或微调策略对变量进行更新
 输出参数:
   solution_num:int32_t类型的参数,用来输出实际得到的解的个数
-  solutions:int32_t类型的数组,指向一块num_var * top_num的内存,求解算法获取到的可行解放入该空间
-注:用户可以重写Run函数,构造自定义的求解算法
+  solutions:uint64_t类型的数组,指向一块num_var * top_num的内存,求解算法获取到的可行解放入该空间
 */
 bool GeneralSolver::Run(int32_t &solution_num, uint64_t *solutions)
 {

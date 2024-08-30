@@ -19,6 +19,7 @@
 #include <vector>
 #include "base/base_expr.h"
 #include "base/base_types.h"
+#include "util/code_printer.h"
 #include "util/base_types_printer.h"
 #include "generator/solver_pass_gen/solver_gen.h"
 namespace att
@@ -41,6 +42,7 @@ namespace att
     void SetSearchArgs(const std::vector<Expr> &search_args);
     void SetSolvedArgs(const std::vector<Expr> &solved_args);
     void SetConstArgs(const std::map<Expr, uint32_t> &const_args);
+    void SetInputAlign(const std::map<Expr, uint32_t> &input_align);
 
     void SetObj(const std::map<PipeType, Expr> &obj);
     void SetBufferCons(const std::map<HardwareDef, Expr> &buffer_cons);
@@ -60,14 +62,21 @@ namespace att
 
   private:
     bool GetLeqInfo(int i, std::string &local_valid_func, std::string &update_func);
-    std::string GetDoubleVars(std::string &indent);
+    std::string GetDoubleVars(const std::string &indent);
     std::string GenAnnotation(FuncType func_type);
     std::string InitiateValue();
+    std::string GenClassAnotataion();
+    std::string GenArgDef(std::vector<Expr> args);
+    std::string InitiateArgs(std::vector<Expr> args);
+    std::string InitiateDefArgs(std::vector<Expr> args);
+    std::string GenAlignInput(const std::string indent);
     bool GenVarDef();
     bool GenFuncDef();
 
     bool GenConstVars();
     bool GenClassDef();
+    bool GenBuffFunc();
+    bool GenBuffExpr();
     Expr GenFuncExpr(FuncType func_type);
     bool GenSubFunc(const std::map<std::string, Expr> funcs);
     bool GenGetFunc(FuncType func_type);
@@ -84,9 +93,12 @@ namespace att
 
     std::vector<Expr> search_args_;
     std::vector<Expr> input_args_;
+    std::vector<Expr> solved_args_;
+    std::vector<Expr> hardware_args_;
     std::vector<bool> innest_dim_;
     std::map<uint32_t, uint32_t> fixed_args_;
     std::map<Expr, uint32_t> const_args_;
+    std::map<Expr, uint32_t> input_align_;
     std::map<Expr, Expr> expr_relation_;
     std::map<Expr, Expr> max_value_;
     std::map<Expr, Expr> min_value_;

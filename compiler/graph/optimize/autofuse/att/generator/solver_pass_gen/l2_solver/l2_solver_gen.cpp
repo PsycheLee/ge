@@ -56,15 +56,15 @@ namespace att
     return false;
   }
   
-  std::string L2TileSolverGen::GenClassDef() const {
+  std::string L2TileSolverGen::GenClassDef() {
     std::stringstream ss;
-    ss << "//根据tiling case id创建对应的L2TileSolver子类\n";
+    ss << AddAnotationLine("根据tiling case id创建对应的L2TileSolver子类\n");
     ss << "class " << tiling_case_id_ << "L2TileSolver : public L2TileSolver {\n";
     ss << "  public:\n";
-    ss << "    //构造函数，接受L2TileInput类型的参数 input\n";  
+    ss << AddAnotationLine("构造函数，接受L2TileInput类型的参数 input\n", "    ");  
     ss << "    explicit " << tiling_case_id_ << "L2TileSolver(L2TileInput &input, TilingData &tiling_data) : "
                                                 "L2TileSolver(input), tiling_data_(tiling_data) {};\n";
-    ss << "    //成员函数声明\n";
+    ss << AddAnotationLine("成员函数声明\n", "    ");
     ss << "    uint64_t GetL2Use() override;\n";
     ss << "    bool IsClash(const uint32_t idx) override;\n";
     for (auto const_var : const_vars_)
@@ -74,12 +74,12 @@ namespace att
     ss << "    TilingData tiling_data_;\n";
     ss << "};\n";
 
-    ss << "/*\n";
-    ss << "*对创建的L2TileSolver子类的成员函数GetL2Use进行定义，计算L2的可用内存大小\n";
-    ss << "*用input_存储输入数据，并将输入数据对应赋值给tilem_size, tilen_size, k_size\n";
-    ss << "*使用公式计算L2的可用内存大小l2_size\n";
-    ss << "*@return 返回L2可用内存的大小l2_size\n";
-    ss << "*/\n";
+    std::string strs = "";
+    strs += "对创建的L2TileSolver子类的成员函数GetL2Use进行定义，计算L2的可用内存大小\n";
+    strs += "用input_存储输入数据，并将输入数据对应赋值给tilem_size, tilen_size, k_size\n";
+    strs += "使用公式计算L2的可用内存大小l2_size\n";
+    strs += "@return 返回L2可用内存的大小l2_size\n";
+    ss << AddAnotationBlock(strs);
 
     ss << "uint64_t " << tiling_case_id_ << "L2TileSolver::GetL2Use() {\n";
     for (uint32_t i = 0; i < l2_args_.size(); i++)
@@ -97,21 +97,22 @@ namespace att
     ss << "  uint64_t l2_size = " << l2_use_->Str() << ";\n";
     ss << "  return l2_size;\n";
     ss << "}\n";
-    ss << "/*\n";
     return ss.str();
   }
 
   std::string L2TileSolverGen::GenSolverImpl()
   {
     std::stringstream ss;
+    std::string strs;
     ss << GenClassDef();
-    ss << "*对创建的L2TileSolver子类的成员函数IsClash进行定义，用于检测是否存在读冲突\n";
-    ss << "*@param idx 输入参数为idx，用于获取当前tile的编号\n";
-    ss << "*@return 如果满足条件blocknum_per_tile_[idx] % (used_corenum_ / 2) == 0,则存在读冲突，返回true\n";
-    ss << "*用公式计算尾块个数blocknum_tail\n";
-    ss << "*@return 如果满足条件blocknum_tail % (used_corenum_ / 2) == 0,则存在读冲突，返回true\n";
-    ss << "*@return 如果以上两个条件均不满足，说明不存在读冲突，返回false\n";
-    ss << "*/\n";
+    strs = "";
+    strs += "对创建的L2TileSolver子类的成员函数IsClash进行定义，用于检测是否存在读冲突\n";
+    strs += "@param idx 输入参数为idx，用于获取当前tile的编号\n";
+    strs += "@return 如果满足条件blocknum_per_tile_[idx] % (used_corenum_ / 2) == 0,则存在读冲突，返回true\n";
+    strs += "用公式计算尾块个数blocknum_tail\n";
+    strs += "@return 如果满足条件blocknum_tail % (used_corenum_ / 2) == 0,则存在读冲突，返回true\n";
+    strs += "@return 如果以上两个条件均不满足，说明不存在读冲突，返回false\n";
+    ss << AddAnotationBlock(strs);
 
     ss << "bool " << tiling_case_id_ << "L2TileSolver::IsClash(const uint32_t idx) {\n";
     if (!IsClashPossible())
@@ -165,23 +166,21 @@ namespace att
     return "    Gen" + tiling_case_id_ + "L2Solver(tiling_data);\n";
   }
 
-  std::string L2TileSolverGen::GenSolverInvokeDoc() const {
-    std::stringstream ss;
-    ss << "/*\n";
-    ss << "*定义L2求解器调用函数\n";
-    ss << "*@param tiling_data 输入参数为tiling_data\n";
-    ss << "*定义求解器的输入为L2TileInput类型结构体变量，并将结构体的成员变量赋值为对应值\n";
-    ss << "*定义tilem_size为L2Var类型的结构体变量，并将相关成员变量赋值为对应值\n";
-    ss << "*定义tilen_size为L2Var类型的结构体变量，并将相关成员变量赋值为对应值\n";
-    ss << "*定义l2_solver为L2TileSolver类型的结构体变量\n";
-    ss << "*计算l2的可用内存大小以及是否存在读冲突\n";
-    ss << "*@return 执行L2TileSolver类的主要流程l2_solver.run()，如果l2_solver.run()的返回值不为true,则l2求解器执行失败，函数返回false\n";
-    ss << "*用*output指针指向l2_solver的输出\n";
-    ss << "*i从0开始到L2相关变量个数依次递增\n";
-    ss << "*@return 如果output为空指针或者i>=L2相关的变量个数，则函数返回false，否则将tilem_size设置为output的第i个值\n";
-    ss << "*@return 若上述没有触发返回false的场景，则函数返回true\n";
-    ss << "*/\n";
-    return ss.str();
+  std::string L2TileSolverGen::GenSolverInvokeDoc() {
+    std::string strs = "";
+    strs += "定义L2求解器调用函数\n";
+    strs += "@param tiling_data 输入参数为tiling_data\n";
+    strs += "定义求解器的输入为L2TileInput类型结构体变量，并将结构体的成员变量赋值为对应值\n";
+    strs += "定义tilem_size为L2Var类型的结构体变量，并将相关成员变量赋值为对应值\n";
+    strs += "定义tilen_size为L2Var类型的结构体变量，并将相关成员变量赋值为对应值\n";
+    strs += "定义l2_solver为L2TileSolver类型的结构体变量\n";
+    strs += "计算l2的可用内存大小以及是否存在读冲突\n";
+    strs += "@return 执行L2TileSolver类的主要流程l2_solver.run()，如果l2_solver.run()的返回值不为true,则l2求解器执行失败，函数返回false\n";
+    strs += "用output指针指向l2_solver的输出\n";
+    strs += "i从0开始到L2相关变量个数依次递增\n";
+    strs += "@return 如果output为空指针或者i>=L2相关的变量个数，则函数返回false，否则将tilem_size设置为output的第i个值\n";
+    strs += "@return 若上述没有触发返回false的场景，则函数返回true\n";
+    return AddAnotationBlock(strs);
   }
 
   std::string L2TileSolverGen::GenSolverInvokeFunc()
