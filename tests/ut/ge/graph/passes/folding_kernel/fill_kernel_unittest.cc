@@ -37,7 +37,7 @@ class UtestGraphPassesFoldingKernelFillKernel : public testing::Test {
   void TearDown() {}
 
   template <typename T, typename DimType>
-  void TestShape2And3(DataType type, DataType dim_type = DT_INT32) {
+  void EXPECT_TestShape2And3(DataType type, DataType dim_type = DT_INT32) {
     ge::OpDescPtr op_dims = std::make_shared<ge::OpDesc>();
     vector<int64_t> dims_vec = {2};
     vector<DimType> dims_value_vec = {2, 3};
@@ -76,27 +76,27 @@ class UtestGraphPassesFoldingKernelFillKernel : public testing::Test {
   shared_ptr<Kernel> kernel;
 };
 
-TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillFloatShape2And3) { TestShape2And3<float, int32_t>(DT_FLOAT); }
+TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillFloatShape2And3) { EXPECT_TestShape2And3<float, int32_t>(DT_FLOAT); }
 
-TEST_F(UtestGraphPassesFoldingKernelFillKernel, fill_int8_shape_2_3) { TestShape2And3<int8_t, int32_t>(DT_INT8); }
+TEST_F(UtestGraphPassesFoldingKernelFillKernel, fill_int8_shape_2_3) { EXPECT_TestShape2And3<int8_t, int32_t>(DT_INT8); }
 
-TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillInt16Shape2And3) { TestShape2And3<int16_t, int32_t>(DT_INT16); }
+TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillInt16Shape2And3) { EXPECT_TestShape2And3<int16_t, int32_t>(DT_INT16); }
 
-TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillInt32Shape2And3) { TestShape2And3<int32_t, int32_t>(DT_INT32); }
+TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillInt32Shape2And3) { EXPECT_TestShape2And3<int32_t, int32_t>(DT_INT32); }
 
-TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillInt64Shape2And3) { TestShape2And3<int64_t, int32_t>(DT_INT64); }
+TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillInt64Shape2And3) { EXPECT_TestShape2And3<int64_t, int32_t>(DT_INT64); }
 
-TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillUint8Shape2And3) { TestShape2And3<uint8_t, int32_t>(DT_UINT8); }
+TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillUint8Shape2And3) { EXPECT_TestShape2And3<uint8_t, int32_t>(DT_UINT8); }
 
-TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillUint16Shape2And3) { TestShape2And3<uint16_t, int32_t>(DT_UINT16); }
+TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillUint16Shape2And3) { EXPECT_TestShape2And3<uint16_t, int32_t>(DT_UINT16); }
 
-TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillUint32Shape2And3) { TestShape2And3<uint32_t, int32_t>(DT_UINT32); }
+TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillUint32Shape2And3) { EXPECT_TestShape2And3<uint32_t, int32_t>(DT_UINT32); }
 
-TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillUint64Shape2And3) { TestShape2And3<uint64_t, int32_t>(DT_UINT64); }
+TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillUint64Shape2And3) { EXPECT_TestShape2And3<uint64_t, int32_t>(DT_UINT64); }
 
-TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillDoubleShape2And3) { TestShape2And3<double, int32_t>(DT_DOUBLE); }
+TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillDoubleShape2And3) { EXPECT_TestShape2And3<double, int32_t>(DT_DOUBLE); }
 
-TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillFloat16Shape2And3) { TestShape2And3<fp16_t, int32_t>(DT_FLOAT16); }
+TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillFloat16Shape2And3) { EXPECT_TestShape2And3<fp16_t, int32_t>(DT_FLOAT16); }
 
 TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillBoolShape2And3) {
   ge::OpDescPtr op_dims = std::make_shared<ge::OpDesc>();
@@ -132,7 +132,7 @@ TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillBoolShape2And3) {
 }
 
 TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillDimTypeInt64FloatShape2And3) {
-  TestShape2And3<float, int64_t>(DT_FLOAT, DT_INT64);
+  EXPECT_TestShape2And3<float, int64_t>(DT_FLOAT, DT_INT64);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelFillKernel, FillInputNumNotEqual2) {

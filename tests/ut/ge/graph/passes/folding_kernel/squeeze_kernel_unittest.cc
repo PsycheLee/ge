@@ -35,7 +35,7 @@ class UtestGraphPassesFoldingKernelSqueenzeKernel : public testing::Test {
   void TearDown() {}
 
   template <typename inner_data_type, DataType data_type>
-  void TestSqueeze(vector<int64_t> &data_vec, vector<int32_t> &dim_value_vec, vector<int64_t> &result) {
+  void EXPECT_TestSqueeze(vector<int64_t> &data_vec, vector<int32_t> &dim_value_vec, vector<int64_t> &result) {
     ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("default");
 
     ge::OpDescPtr data_op_desc = std::make_shared<ge::OpDesc>("data", CONSTANTOP);
@@ -68,7 +68,7 @@ class UtestGraphPassesFoldingKernelSqueenzeKernel : public testing::Test {
   }
 
   template <typename inner_data_type, DataType data_type, Format format>
-  void TestInvalidSqueeze(vector<int64_t> &data_vec, vector<int32_t> &dim_value_vec, vector<int64_t> &result) {
+  void EXPECT_TestInvalidSqueeze(vector<int64_t> &data_vec, vector<int32_t> &dim_value_vec, vector<int64_t> &result) {
     ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("default");
 
     ge::OpDescPtr data_op_desc = std::make_shared<ge::OpDesc>("data", CONSTANTOP);
@@ -126,21 +126,21 @@ TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, Int8Case0) {
   vector<int64_t> data_vec = {1, 1, 1, 2, 3};
   vector<int32_t> dim_value_vec = {0};
   vector<int64_t> result = {1, 1, 2, 3};
-  TestSqueeze<int8_t, DT_INT8>(data_vec, dim_value_vec, result);
+  EXPECT_TestSqueeze<int8_t, DT_INT8>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, Int8Case1) {
   vector<int64_t> data_vec = {1, 1, 1, 2, 3};
   vector<int32_t> dim_value_vec = {0, 1};
   vector<int64_t> result = {1, 2, 3};
-  TestSqueeze<int8_t, DT_INT8>(data_vec, dim_value_vec, result);
+  EXPECT_TestSqueeze<int8_t, DT_INT8>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, Int8Case2) {
   vector<int64_t> data_vec = {1, 1, 1, 2, 3};
   vector<int32_t> dim_value_vec = {0, 1, 2};
   vector<int64_t> result = {2, 3};
-  TestSqueeze<int8_t, DT_INT8>(data_vec, dim_value_vec, result);
+  EXPECT_TestSqueeze<int8_t, DT_INT8>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, Int8NegativeCase1) {
@@ -148,7 +148,7 @@ TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, Int8NegativeCase1) {
   vector<int32_t> dim_value_vec = {-5};
   vector<int64_t> result = {1, 1, 2, 3};
 
-  TestSqueeze<int8_t, DT_INT8>(data_vec, dim_value_vec, result);
+  EXPECT_TestSqueeze<int8_t, DT_INT8>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, Int8NegativeCase2) {
@@ -156,7 +156,7 @@ TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, Int8NegativeCase2) {
   vector<int32_t> dim_value_vec = {-5, -4};
   vector<int64_t> result = {1, 2, 3};
 
-  TestSqueeze<int8_t, DT_INT8>(data_vec, dim_value_vec, result);
+  EXPECT_TestSqueeze<int8_t, DT_INT8>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, Int8NegativeCase3) {
@@ -164,77 +164,77 @@ TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, Int8NegativeCase3) {
   vector<int32_t> dim_value_vec = {-5, -4, -3};
   vector<int64_t> result = {2, 3};
 
-  TestSqueeze<int8_t, DT_INT8>(data_vec, dim_value_vec, result);
+  EXPECT_TestSqueeze<int8_t, DT_INT8>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, Int16) {
   vector<int64_t> data_vec = {1, 1, 2};
   vector<int32_t> dim_value_vec = {-3};
   vector<int64_t> result = {1, 2};
-  TestSqueeze<int16_t, DT_INT16>(data_vec, dim_value_vec, result);
+  EXPECT_TestSqueeze<int16_t, DT_INT16>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, Int32) {
   vector<int64_t> data_vec = {3, 3, 3, 1, 6};
   vector<int32_t> dim_value_vec = {3};
   vector<int64_t> result = {3, 3, 3, 6};
-  TestSqueeze<int32_t, DT_INT32>(data_vec, dim_value_vec, result);
+  EXPECT_TestSqueeze<int32_t, DT_INT32>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, Int64) {
   vector<int64_t> data_vec = {6, 1, 12, 3, 4, 56, 7};
   vector<int32_t> dim_value_vec = {1};
   vector<int64_t> result = {6, 12, 3, 4, 56, 7};
-  TestSqueeze<int64_t, DT_INT64>(data_vec, dim_value_vec, result);
+  EXPECT_TestSqueeze<int64_t, DT_INT64>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, Uint8) {
   vector<int64_t> data_vec = {2, 1};
   vector<int32_t> dim_value_vec = {1};
   vector<int64_t> result = {2};
-  TestSqueeze<uint8_t, DT_UINT8>(data_vec, dim_value_vec, result);
+  EXPECT_TestSqueeze<uint8_t, DT_UINT8>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, Uint16) {
   vector<int64_t> data_vec = {1, 3};
   vector<int32_t> dim_value_vec = {0};
   vector<int64_t> result = {3};
-  TestSqueeze<uint16_t, DT_UINT16>(data_vec, dim_value_vec, result);
+  EXPECT_TestSqueeze<uint16_t, DT_UINT16>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, Uint32) {
   vector<int64_t> data_vec = {3, 3, 3, 5, 1};
   vector<int32_t> dim_value_vec = {4};
   vector<int64_t> result = {3, 3, 3, 5};
-  TestSqueeze<uint32_t, DT_UINT32>(data_vec, dim_value_vec, result);
+  EXPECT_TestSqueeze<uint32_t, DT_UINT32>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, Uint64) {
   vector<int64_t> data_vec = {6, 1, 12, 3, 4, 56, 7};
   vector<int32_t> dim_value_vec = {1};
   vector<int64_t> result = {6, 12, 3, 4, 56, 7};
-  TestSqueeze<uint64_t, DT_UINT64>(data_vec, dim_value_vec, result);
+  EXPECT_TestSqueeze<uint64_t, DT_UINT64>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, Fp16) {
   vector<int64_t> data_vec = {6, 1, 12, 3, 4, 56, 7};
   vector<int32_t> dim_value_vec = {1};
   vector<int64_t> result = {6, 12, 3, 4, 56, 7};
-  TestSqueeze<fp16_t, DT_FLOAT16>(data_vec, dim_value_vec, result);
+  EXPECT_TestSqueeze<fp16_t, DT_FLOAT16>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, Float) {
   vector<int64_t> data_vec = {1, 1, 1, 11, 1, 1, 1};
   vector<int32_t> dim_value_vec = {0, 1, 2, 4, 5, 6};
   vector<int64_t> result = {11};
-  TestSqueeze<float, DT_FLOAT>(data_vec, dim_value_vec, result);
+  EXPECT_TestSqueeze<float, DT_FLOAT>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, Double) {
   vector<int64_t> data_vec = {1, 1, 1, 11, 1, 1, 1};
   vector<int32_t> dim_value_vec = {0, 1, 2, 4, 5, 6};
   vector<int64_t> result = {11};
-  TestSqueeze<double, DT_DOUBLE>(data_vec, dim_value_vec, result);
+  EXPECT_TestSqueeze<double, DT_DOUBLE>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, NodeIsNull) {
@@ -283,21 +283,21 @@ TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, DoubleNotAttr) {
   vector<int64_t> data_vec = {1, 1, 1, 11, 1, 1, 1};
   vector<int32_t> dim_value_vec;
   vector<int64_t> result = {11};
-  TestSqueeze<double, DT_DOUBLE>(data_vec, dim_value_vec, result);
+  EXPECT_TestSqueeze<double, DT_DOUBLE>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, DoubleContainSameDims) {
   vector<int64_t> data_vec = {1, 1, 1, 11, 1, 1, 1};
   vector<int32_t> dim_value_vec = {0, 1, 0};
   vector<int64_t> result = {1, 11, 1, 1, 1};
-  TestSqueeze<double, DT_DOUBLE>(data_vec, dim_value_vec, result);
+  EXPECT_TestSqueeze<double, DT_DOUBLE>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, DoubleContainSameDimsInvalidFormat) {
   vector<int64_t> data_vec = {1, 1, 1, 11, 1, 1, 1};
   vector<int32_t> dim_value_vec = {0, 1, 0};
   vector<int64_t> result = {1, 11, 1, 1, 1};
-  TestInvalidSqueeze<double, DT_DOUBLE, FORMAT_NC1HWC0>(data_vec, dim_value_vec, result);
+  EXPECT_TestInvalidSqueeze<double, DT_DOUBLE, FORMAT_NC1HWC0>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelSqueenzeKernel, ConstFoldingSuccess) {

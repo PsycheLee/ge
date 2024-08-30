@@ -24,7 +24,7 @@ namespace ge {
 class SessionScopeMemoryInfo {
  public:
   SessionScopeMemoryInfo(const size_t size, const std::shared_ptr<uint8_t> &ptr)
-      : size(size), ptr(ptr) {}
+      : size_(size), ptr_(ptr) {}
   SessionScopeMemoryInfo() = delete;
   virtual ~SessionScopeMemoryInfo() = default;
 
@@ -33,12 +33,12 @@ class SessionScopeMemoryInfo {
   SessionScopeMemoryInfo &operator=(const SessionScopeMemoryInfo &) & = default;
 
   size_t GetSize() const {
-    return size;
+    return size_;
   }
 
  private:
-  size_t size;
-  std::shared_ptr<uint8_t> ptr;
+  size_t size_;
+  std::shared_ptr<uint8_t> ptr_;
 };
 
 class SessionScopeMemAllocator {

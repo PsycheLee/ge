@@ -32,7 +32,7 @@ class UtestUnchangedTransposeRemovePass : public Test {
   void TearDown() {}
 
   template <typename inner_data_type, DataType data_type, typename inner_dim_type, DataType dim_type>
-  void TestUnchangedTransposeRemove(vector<int64_t> &data_vec, vector<inner_dim_type> &dim_value_vec, vector<int64_t> &result_vec) {
+  void EXPECT_TestUnchangedTransposeRemove(vector<int64_t> &data_vec, vector<inner_dim_type> &dim_value_vec, vector<int64_t> &result_vec) {
     ComputeGraphPtr graph = std::make_shared<ComputeGraph>("default");
 
     // add data node
@@ -91,7 +91,7 @@ class UtestUnchangedTransposeRemovePass : public Test {
   }
 
   template <typename inner_data_type, DataType data_type, typename inner_dim_type, DataType dim_type>
-  void TestChangedTransposeRemove(vector<int64_t> &data_vec, vector<inner_dim_type> &dim_value_vec, vector<int64_t> &result_vec) {
+  void EXPECT_TestChangedTransposeRemove(vector<int64_t> &data_vec, vector<inner_dim_type> &dim_value_vec, vector<int64_t> &result_vec) {
     ComputeGraphPtr graph = std::make_shared<ComputeGraph>("default");
 
     // add data node
@@ -154,26 +154,26 @@ TEST_F(UtestUnchangedTransposeRemovePass, remove_transpse_success1) {
   vector<int64_t> data_vec = {1, 1, 2, 2, 8};
   vector<int32_t> dim_value_vec = {1, 0, 2, 3, 4};
   vector<int64_t> result_vec = {1, 1, 2, 2, 8};
-  TestUnchangedTransposeRemove<uint64_t, DT_UINT64, int32_t, DT_INT32>(data_vec, dim_value_vec, result_vec);
+  EXPECT_TestUnchangedTransposeRemove<uint64_t, DT_UINT64, int32_t, DT_INT32>(data_vec, dim_value_vec, result_vec);
 }
 
 TEST_F(UtestUnchangedTransposeRemovePass, remove_transpse_success2) {
   vector<int64_t> data_vec = {1, 1, 2, 2, 8};
   vector<int64_t> dim_value_vec = {1, 0, 2, 3, 4};
   vector<int64_t> result_vec = {1, 1, 2, 2, 8};
-  TestUnchangedTransposeRemove<uint64_t, DT_UINT64, int64_t, DT_INT64>(data_vec, dim_value_vec, result_vec);
+  EXPECT_TestUnchangedTransposeRemove<uint64_t, DT_UINT64, int64_t, DT_INT64>(data_vec, dim_value_vec, result_vec);
 }
 
 TEST_F(UtestUnchangedTransposeRemovePass, remove_transpse_failed1) {
   vector<int64_t> data_vec = {3, 4, 2, 2, 8};
   vector<int32_t> dim_value_vec = {1, 0, 2, 3, 4};
   vector<int64_t> result_vec = {4, 3, 2, 2, 8};
-  TestChangedTransposeRemove<uint64_t, DT_UINT64, int32_t, DT_INT32>(data_vec, dim_value_vec, result_vec);
+  EXPECT_TestChangedTransposeRemove<uint64_t, DT_UINT64, int32_t, DT_INT32>(data_vec, dim_value_vec, result_vec);
 }
 
 TEST_F(UtestUnchangedTransposeRemovePass, remove_transpse_failed2) {
   vector<int64_t> data_vec = {3, 4, 2, 2, 8};
   vector<int32_t> dim_value_vec = {1, 0, 2, 3, 4, 5};
   vector<int64_t> result_vec = {4, 3, 2, 2, 8};
-  TestChangedTransposeRemove<uint64_t, DT_UINT64, int32_t, DT_INT32>(data_vec, dim_value_vec, result_vec);
+  EXPECT_TestChangedTransposeRemove<uint64_t, DT_UINT64, int32_t, DT_INT32>(data_vec, dim_value_vec, result_vec);
 }

@@ -1124,8 +1124,8 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
       input->SetData(gert::TensorData{mem_block->GetAddr(), nullptr, mem_block->GetSize(), gert::kOnDeviceHbm});
       input_mem_block.emplace_back(mem_block);
       if (size > 0U) {
-        GE_ASSERT_RT_OK(rtMemcpyAsync(input->GetAddr(), aligned_size, input_data.blobs[i].data,
-                                      input_data.blobs[i].length, RT_MEMCPY_HOST_TO_DEVICE_EX, stream_));
+        GE_ASSERT_RT_OK(rtMemcpy(input->GetAddr(), aligned_size, input_data.blobs[i].data, input_data.blobs[i].length,
+                                 RT_MEMCPY_HOST_TO_DEVICE));
       }
     }
     GELOGI("  Input %zu %s", i, DebugString(*input).c_str());

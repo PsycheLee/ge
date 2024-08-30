@@ -1167,6 +1167,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_invalid_input) {
 }
 
 TEST_F(GeExecutorTest, sample_davinci_model_dynamic_memory) {
+
   {
     auto mock_runtime = std::make_shared<MockMemRuntime>();
     ge::RuntimeStub::SetInstance(mock_runtime);

@@ -34,7 +34,7 @@ class UtestGraphPassesFoldingKernelReshapeKernel : public testing::Test {
   void TearDown() {}
 
   template <typename inner_data_type, DataType data_type, typename inner_dim_type, DataType dim_type, Format format>
-  void TestInvalidReshape(vector<int64_t> &data_vec, vector<inner_dim_type> &dim_value_vec, vector<int64_t> &result) {
+  void EXPECT_TestInvalidReshape(vector<int64_t> &data_vec, vector<inner_dim_type> &dim_value_vec, vector<int64_t> &result) {
     ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("default");
 
     ge::OpDescPtr data_op_desc = std::make_shared<ge::OpDesc>("data", CONSTANTOP);
@@ -85,7 +85,7 @@ TEST_F(UtestGraphPassesFoldingKernelReshapeKernel, InvalidFormat) {
   vector<int64_t> dim_value_vec = {-1};
   vector<int64_t> result = {0};
 
-  TestInvalidReshape<int32_t, DT_INT32, int64_t, DT_INT64, FORMAT_FRACTAL_Z>(data_vec, dim_value_vec, result);
+  EXPECT_TestInvalidReshape<int32_t, DT_INT32, int64_t, DT_INT64, FORMAT_FRACTAL_Z>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelReshapeKernel, FoldingInt64Success) {

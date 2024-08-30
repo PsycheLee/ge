@@ -526,6 +526,7 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_event_failed) {
 }
 
 TEST_F(UtestModelExecutorTest, test_release_model_check_null_point) {
+
     {
       auto listener = MakeShared<RunAsyncListener>();
       shared_ptr<DavinciModel> davinci_model = MakeShared<DavinciModel>(1, listener);
@@ -576,6 +577,7 @@ TEST_F(UtestModelExecutorTest, test_release_model_check_null_point) {
 }
 
 TEST_F(UtestModelExecutorTest, test_release_model_check_hccl_task) {
+
   {
     auto listener = MakeShared<RunAsyncListener>();
     shared_ptr<DavinciModel> davinci_model = MakeShared<DavinciModel>(1, listener);
@@ -657,6 +659,7 @@ TEST_F(UtestModelExecutorTest, test_unload_model_check_hccl_task) {
 }
 
 TEST_F(UtestModelExecutorTest, test_check_and_release_memory) {
+
   {
     auto listener = MakeShared<RunAsyncListener>();
     shared_ptr<DavinciModel> davinci_model1 = MakeShared<DavinciModel>(1, listener);
@@ -713,6 +716,7 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_memory) {
 }
 
 TEST_F(UtestModelExecutorTest, test_check_and_release_memory_with_refreshable_fm) {
+
   {
     auto listener = MakeShared<RunAsyncListener>();
     shared_ptr<DavinciModel> davinci_model1 = MakeShared<DavinciModel>(1, listener);
@@ -773,6 +777,7 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_memory_with_refreshable_fm
 }
 
 TEST_F(UtestModelExecutorTest, test_check_and_release_memory_with_fix_fm) {
+
   {
     auto listener = MakeShared<RunAsyncListener>();
     shared_ptr<DavinciModel> davinci_model1 = MakeShared<DavinciModel>(1, listener);
@@ -832,6 +837,7 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_memory_with_fix_fm) {
 }
 
 TEST_F(UtestModelExecutorTest, test_flow_model_check_and_release_memory) {
+
   {
     auto listener = MakeShared<RunAsyncListener>();
     shared_ptr<DavinciModel> davinci_model1 = MakeShared<DavinciModel>(1, listener);
@@ -889,6 +895,7 @@ TEST_F(UtestModelExecutorTest, test_flow_model_check_and_release_memory) {
 }
 
 TEST_F(UtestModelExecutorTest, test_check_and_release_memory_extend_size_static_memory) {
+
   {
     auto listener = MakeShared<RunAsyncListener>();
     shared_ptr<DavinciModel> davinci_model1 = MakeShared<DavinciModel>(1, listener);

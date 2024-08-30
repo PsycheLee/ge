@@ -14,6 +14,8 @@
 #include "mmpa/mmpa_api.h"
 #include "common/debug/ge_log.h"
 #include "common/debug/log.h"
+#include "common/checker.h"
+#include "graph/utils/file_utils.h"
 
 namespace ge {
 namespace {
@@ -58,6 +60,12 @@ pid_t ProcessUtils::WaitPid(pid_t pid, int *wstatus, int options) {
 }
 
 Status ProcessUtils::CreateDir(const std::string &directory_path) {
+  return SUCCESS;
+}
+
+Status ProcessUtils::CreateDir(const std::string &directory_path, uint32_t mode) {
+  GE_ASSERT_TRUE((ge::CreateDir(directory_path, mode) == EOK), "Create direct failed, path: %s.",
+                 directory_path.c_str());
   return SUCCESS;
 }
 

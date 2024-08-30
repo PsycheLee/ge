@@ -1277,14 +1277,19 @@ TEST_F(STestTensorflowParser, parser_ParseProtoWithSubgraphWithConstValue)
   std::map<ge::AscendString, ge::AscendString> const_value_map;
   const_value_map.insert({"abc", "abc"});
   auto ret = parser.ParseProtoWithSubgraph(partition_graph, const_value_map, callback, root_graph);
+  EXPECT_NE(ret, SUCCESS);
   const_value_map.insert({"const1", "abc"});
   ret = parser.ParseProtoWithSubgraph(partition_graph, const_value_map, callback, root_graph);
+  EXPECT_NE(ret, SUCCESS);
   partition_graph.push_back("kkkkkkk");
   ret = parser.ParseProtoWithSubgraph(partition_graph, const_value_map, callback, root_graph);
+  EXPECT_NE(ret, SUCCESS);
   partition_graph.clear();
   ret = parser.ParseProtoWithSubgraph(partition_graph, const_value_map, callback, root_graph);
+  EXPECT_NE(ret, SUCCESS);
   partition_graph.push_back("");
   ret = parser.ParseProtoWithSubgraph(partition_graph, const_value_map, callback, root_graph);
+  EXPECT_NE(ret, SUCCESS);
 }
 
 TEST_F(STestTensorflowParser, parser_ConvertToGeDataType)

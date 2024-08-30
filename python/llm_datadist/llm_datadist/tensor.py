@@ -70,8 +70,8 @@ class Tensor(object):
         utils.check_isinstance("tensor_desc", tensor_desc, TensorDesc)
         if isinstance(data, Tensor):
             self._tensor_desc = data._tensor_desc
-            self._tensor_id = metadef_wrapper.clone_tensor(data._tensor_id)
-        if isinstance(data, int):
+            self._tensor_id = llm_wrapper.clone_tensor(data._tensor_id)
+        elif isinstance(data, int):
             self._tensor_desc = tensor_desc
             self._tensor_id = data
         else:

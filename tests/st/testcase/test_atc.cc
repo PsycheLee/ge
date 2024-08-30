@@ -912,6 +912,62 @@ TEST_F(AtcCommonSTest, mindspore_model_data_to_netoutput) {
   mmSetEnv(kEnvValue, "", 1);
 }
 
+TEST_F(AtcCommonSTest, mindspore_model_atc_invalid_inputshape) {
+  // 设置环境变量
+  const char_t * const kEnvValue = "SET_CAPA_VALUE";
+  char_t npu_collect_path[MMPA_MAX_PATH] = {};
+  mmRealPath(".", &npu_collect_path[0U], MMPA_MAX_PATH);
+  const std::string fail_collect_path = (std::string(&npu_collect_path[0U]) + "/mock_fail");
+  mmSetEnv(kEnvValue, fail_collect_path.c_str(), 1);
+
+  auto om_path = PathJoin(GetRunPath().c_str(), "temp");
+  Mkdir(om_path.c_str());
+  om_path = PathJoin(om_path.c_str(), "ms_data_to_netoutput");
+  auto path = ModelFactory::GenerateModel_data_to_netoutput(false, false);
+  std::string model_arg = "--model="+path;
+  std::string output_arg = "--output="+om_path;
+
+  char *argv[] = {"atc",
+                  const_cast<char *>(model_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--framework=1", // FrameworkType
+                  "--out_nodes=relu:0",
+                  "--soc_version=Ascend310",
+                  "--input_format=NCHW",
+                  "--output_type=FP32",
+                  "--input_shape=data;data1:-1,3,2",
+                  "--status_check=0",
+                  "--host_env_os=linux",
+                  "--host_env_cpu=x86_64"
+                  };
+
+  DUMP_GRAPH_WHEN("PreRunAfterOptimize2")
+  ge::GEFinalize();
+  GeRunningEnvFaker ge_env;
+  ge_env.InstallDefault();
+  auto ret = main_impl(sizeof(argv)/sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  char *argv2[] = {"atc",
+                  const_cast<char *>(model_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--framework=1", // FrameworkType
+                  "--out_nodes=relu:0",
+                  "--soc_version=Ascend310",
+                  "--input_format=NCHW",
+                  "--output_type=FP32",
+                  "--input_shape=data:;data1:-1,3,2",
+                  "--status_check=0",
+                  "--host_env_os=linux",
+                  "--host_env_cpu=x86_64"
+                  };
+  ret = main_impl(sizeof(argv2)/sizeof(argv2[0]), argv2);
+  EXPECT_NE(ret, 0);
+  ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
+
+  // 清理环境变量
+  mmSetEnv(kEnvValue, "", 1);
+}
+
 // depends on mindspore success
 TEST_F(AtcCommonSTest, om_convert_to_json) {
   auto om_path = PathJoin(GetRunPath().c_str(), "temp");

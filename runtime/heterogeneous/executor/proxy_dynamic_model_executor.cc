@@ -578,7 +578,6 @@ Status ProxyDynamicModelExecutor::OnInputsReady(rtMbufPtr_t req_msg_mbuf, rtMbuf
     OnModelExecuted(status, req_msg_mbuf, resp_msg_mbuf);
     if (status != SUCCESS) {
       GELOGE(FAILED, "Execute model failed, model_id = %u.", model_id_);
-      dispatcher_running_flag_ = false;
     }
   };
   GE_CHK_STATUS_RET(ExecuteAsync(callback, req_msg_mbuf, resp_msg_mbuf),
