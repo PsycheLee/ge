@@ -64,7 +64,18 @@ Status GraphNode::ParseFrozenInputIndex() {
   }
 
   std::vector<std::string> frozen_inputs = StringUtils::Split(frozen_input, ',');
-  for (auto index : frozen_inputs) {
+  for (auto &index : frozen_inputs) {
+    for (char c : index) {
+      if (c != ' ' && !isdigit(c)) {
+        REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                          std::vector<std::string>({kFrozenInputIndexes, index.c_str(),
+                          " param index is not digit."}));
+        GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] Option:%s, param index:%s is not digit, check invalid",
+              kFrozenInputIndexes, index.c_str());
+        return GE_GRAPH_OPTIONS_INVALID;
+      }
+    }
+
     int32_t frozen_input_index = -1;
     GE_ASSERT_SUCCESS(ConvertToInt32(index, frozen_input_index));
     GE_ASSERT_TRUE((frozen_input_index >= 0), "Frozen_input_index must be greater than zero: %u", frozen_input_index);
