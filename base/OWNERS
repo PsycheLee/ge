@@ -1,10 +1,18 @@
 approvers:
 - wqtshg
 - zhangfan_hq
+
 reviewers:
 - xchu42
 - sheng-nan
 - wangxiaotian22
 - tangqunzhang
-options：
- no_parent_owners:true
+
+files:
+  "metadef":
+    approvers:
+      - zhangfan_hq
+      - wqtshg
+
+options:
+ no_parent_owners: true
