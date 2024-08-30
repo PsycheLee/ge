@@ -219,6 +219,9 @@ Status PsModelExecutor::ReplacePsIdConstValue(const GeRootModelPtr &root_model) 
   GE_CHECK_NOTNULL(peer_out_anchor);
   auto ps_id_node = peer_out_anchor->GetOwnerNode();
   GE_CHECK_NOTNULL(ps_id_node);
+  if (ps_id_node->GetType() == DATA) {
+    return SUCCESS;
+  }
   auto ps_id_op_desc = ps_id_node->GetOpDesc();
   GE_CHECK_NOTNULL(ps_id_op_desc);
   GE_CHK_BOOL_RET_STATUS(NodeUtils::IsConst(*ps_id_node),

@@ -32,7 +32,7 @@ struct ModelDesc {
 
 class ModelIntroduction {
  public:
-  Status Init(const GeModelPtr &ge_model);
+  Status Init(const GeModelPtr &ge_model, const bool is_dynamic = false);
   std::shared_ptr<uint8_t> Data();
   uint32_t DataSize();
   ~ModelIntroduction() = default;
@@ -59,6 +59,7 @@ class ModelIntroduction {
   OpDescPtr case_desc_;
   std::vector<std::string> out_node_name_;
   ModelDesc modelIntroduction_;
+  bool is_dynamic_ = false;
 };
 }  // namespace ge
 #endif

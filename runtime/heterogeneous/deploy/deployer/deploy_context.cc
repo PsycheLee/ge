@@ -697,6 +697,8 @@ Status DeployContext::SetModelInfo(const DeployState &deploy_state,
     model_info->set_model_path(model_path);
     model_info->set_saved_model_file_path(saved_model_path);
     model_info->set_is_builtin_udf(submodel_desc.is_builtin_udf());
+    model_info->set_enable_exception_catch(submodel_desc.enable_exception_catch());
+    model_info->set_scope(submodel_desc.scope());
     model_info->set_is_dynamic(submodel_desc.is_dynamic());
     model_info->set_replica_num(submodel_desc.replica_num());
     model_info->set_replica_idx(submodel_desc.replica_idx());
@@ -1111,6 +1113,44 @@ Status DeployContext::ClearModelRunningData(const deployer::ClearModelDataReques
     GE_CHK_STATUS_RET_NOLOG(SyncSubmitClearFlowgwTasks(model_ids, type));
   }
 
+  return SUCCESS;
+}
+
+Status DeployContext::DataFlowExceptionNotifyProcess(const deployer::DataFlowExceptionNotifyRequest &req_body) {
+  uint32_t root_model_id = req_body.root_model_id();
+  std::set<ExecutorManager::ExecutorKey> executor_keys;
+  {
+    std::lock_guard<std::mutex> lk(mu_);
+    auto it = submodel_devices_.find(root_model_id);
+    if (it == submodel_devices_.end()) {
+      GELOGI("Submodel is not deployed, root_model_id = %u", root_model_id);
+      return SUCCESS;
+    }
+    executor_keys = it->second;
+  }
+  std::vector<std::future<Status>> exception_notify_fut_rets;
+  exception_notify_fut_rets.reserve(executor_keys.size());
+  ThreadPool pool(executor_keys.size());
+  for (auto &executor_key : executor_keys) {
+    PneExecutorClient *executor_client = nullptr;
+    GE_CHK_STATUS_RET(executor_manager_.GetExecutorClient(executor_key, &executor_client),
+                      "[ExceptionNotify] Failed to get executor, model_id = %u, context_id = %ld, device id = %d, "
+                      "engine name = %s, process_id = %d",
+                      root_model_id, executor_key.context_id, executor_key.device_id, executor_key.engine_name.c_str(),
+                      executor_key.process_id);
+
+    auto fut = pool.commit([&req_body, executor_client]() -> Status {
+      GE_CHK_STATUS_RET_NOLOG(executor_client->DataFlowExceptionNotify(req_body));
+      return SUCCESS;
+    });
+    exception_notify_fut_rets.emplace_back(std::move(fut));
+  }
+
+  for (auto &fut : exception_notify_fut_rets) {
+    if (fut.get() != SUCCESS) {
+      return FAILED;
+    }
+  }
   return SUCCESS;
 }
 

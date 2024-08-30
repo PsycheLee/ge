@@ -382,10 +382,6 @@ static ComputeGraphPtr BuildTwoApplyAdamComputeGraph(bool contains_noop) {
                                .Attr(ATTR_NAME_EXECUTE_TIMES, 1)
                                .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "PS");
       const auto grad1 = OP_CFG("FakeOpNpu").InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {16});
-      const auto global_step_vari = OP_CFG(VARIABLE)
-                                 .InCnt(0)
-                                 .OutCnt(1)
-                                 .TensorDesc(FORMAT_ND, DT_INT64, {});
       if (contains_noop) {
         CHAIN(NODE("table_id3", table_id3)->EDGE(0, 0)->
             NODE("table_to_resource1", table_to_res1)->EDGE(0, 0)->
@@ -410,7 +406,6 @@ static ComputeGraphPtr BuildTwoApplyAdamComputeGraph(bool contains_noop) {
 
       CHAIN(NODE("table_id4", table_id4)->EDGE(0, 0)->NODE("lookup1", lookup1)->EDGE(0, 0)->NODE("grad1", grad1));
       CHAIN(NODE("keys1", keys1)->EDGE(0, 1)->NODE("lookup1", lookup1));
-      CHAIN(NODE("global_step", global_step_vari)->CTRL_EDGE()->NODE("node_output", NETOUTPUT));
     };
   auto root_graph = ToComputeGraph(root_graph_def);
   (void)SetNodeListAttr(root_graph);
@@ -1001,12 +996,35 @@ static ComputeGraphPtr BuildEmbeddingSaveGraph() {
   GeTensorPtr const_tensor = MakeShared<GeTensor>(tensor_desc, reinterpret_cast<uint8_t *>(&value), sizeof(uint32_t));
   const auto const_op = OP_CFG(CONSTANTOP).OutCnt(1).Weight(const_tensor)
                                           .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "PS");
+  const auto data = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 0);
   DEF_GRAPH(root_graph_def) {
-    auto save = OP_CFG(EMBEDDING_TABLE_EXPORT).InCnt(2).OutCnt(1).Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "PS");
-    CHAIN(NODE("file_path", const_op)->EDGE(0, 0)->
-          NODE("save", save)->EDGE(0,0)->
-          NODE("node_output", NETOUTPUT));
-    CHAIN(NODE("table_id", const_op)->EDGE(0, 1)->NODE("save", save));
+    auto save = OP_CFG(EMBEDDING_TABLE_EXPORT).InCnt(4).OutCnt(2);
+    auto var_export = OP_CFG(EMBEDDING_COMPUTE_VAR_EXPORT).InCnt(4).OutCnt(1);
+    CHAIN(NODE("file_path", const_op)->EDGE(0, 0)->NODE("save", save)->EDGE(0,0)->
+          NODE("var_export", var_export)->EDGE(0,0)->NODE("node_output", NETOUTPUT));
+    CHAIN(NODE("ps_id", const_op)->EDGE(0, 1)->NODE("save", save));
+    CHAIN(NODE("ps_id", const_op)->EDGE(1, 1)->NODE("var_export", var_export));
+    CHAIN(NODE("table_id", const_op)->EDGE(0, 2)->NODE("save", save));
+    CHAIN(NODE("table_id", const_op)->EDGE(1, 2)->NODE("var_export", var_export));
+    CHAIN(NODE("global_step", data)->EDGE(0, 3)->NODE("save", save));
+    CHAIN(NODE("global_step", data)->EDGE(0, 3)->NODE("var_export", var_export));
+  };
+  auto root_graph = ToComputeGraph(root_graph_def);
+  return root_graph;
+}
+
+static ComputeGraphPtr BuildEmbeddingRestoreGraph() {
+  uint32_t value = 1;
+  GeTensorDesc tensor_desc(GeShape(), FORMAT_ND, DT_UINT32);
+  GeTensorPtr const_tensor = MakeShared<GeTensor>(tensor_desc, reinterpret_cast<uint8_t *>(&value), sizeof(uint32_t));
+  const auto const_op = OP_CFG(CONSTANTOP).OutCnt(1).Weight(const_tensor);
+  const auto data = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 0);
+  DEF_GRAPH(root_graph_def) {
+    auto import = OP_CFG(EMBEDDING_TABLE_IMPORT).InCnt(4).OutCnt(1);
+    CHAIN(NODE("file_path", const_op)->EDGE(0, 0)->NODE("import", import)->EDGE(0,0)->NODE("node_output", NETOUTPUT));
+    CHAIN(NODE("ps_id", const_op)->EDGE(0, 1)->NODE("import", import));
+    CHAIN(NODE("table_id", const_op)->EDGE(0, 2)->NODE("import", import));
+    CHAIN(NODE("global_step", data)->EDGE(0, 3)->NODE("import", import));
   };
   auto root_graph = ToComputeGraph(root_graph_def);
   return root_graph;
@@ -1621,139 +1639,6 @@ TEST_F(HeterogeneousRuntimeTest, TestFeedDataWithoutRun) {
   ASSERT_EQ(ret, SUCCESS);
 }
 
-
-TEST_F(HeterogeneousRuntimeTest, TestFeedRawData) {
-  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
-  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
-    GetThreadLocalContext().SetSessionOption(sess_options);
-  });
-  RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
-  mock_handle = (void *) 0xffffffff;
-  mock_method = (void *) &InitializeHeterogeneousRuntime;
-  std::map<std::string, std::string> options_runtime;
-  ASSERT_EQ(ExecutionRuntime::InitHeterogeneousRuntime(options_runtime), SUCCESS);
-
-  std::vector<std::string> engine_list = {"AIcoreEngine"};
-  auto add_1 = OP_CFG(ADD).Attr(ATTR_NAME_OP_NO_TILING, true);
-  auto add_2 = OP_CFG(ADD).Attr(ATTR_NAME_OP_NO_TILING, true);
-  auto data1 = OP_CFG(DATA).Attr(ATTR_NAME_OP_NO_TILING, true);
-  auto data2 = OP_CFG(DATA);
-  auto data3 = OP_CFG(DATA);
-  DEF_GRAPH(g1) {
-    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add_1)->EDGE(0, 0)->NODE("add_2", add_2));
-    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add_1));
-    CHAIN(NODE("data_3", data3)->EDGE(0, 1)->NODE("add_2", add_2));
-    CHAIN(NODE("add_2", add_2)->EDGE(0, 0)->NODE("Node_Output", NETOUTPUT));
-  };
-
-  const auto SetUnknownOpKernelForNoTiling = [](const ComputeGraph::Vistor<NodePtr> &all_nodes) {
-    GeTensorDesc tensor0(GeShape({1, -1, 224, 224}), FORMAT_NCHW, DT_INT64);
-    std::vector<std::pair<int64_t, int64_t>> tensor0_range;
-    tensor0_range.push_back(std::make_pair(1, 1));
-    tensor0_range.push_back(std::make_pair(1, 1));
-    tensor0_range.push_back(std::make_pair(224, 224));
-    tensor0_range.push_back(std::make_pair(224, 224));
-    tensor0.SetShapeRange(tensor0_range);
-    TensorUtils::SetSize(tensor0, 501760);
-    AttrUtils::SetBool(tensor0, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, true);
-    AttrUtils::SetInt(tensor0, ATTR_NAME_TENSOR_DESC_MEM_OFFSET, 0);
-    std::vector<int64_t> max_shape_list = {1, 10, 224, 224};
-    AttrUtils::SetListInt(tensor0, ATTR_NAME_TENSOR_MAX_SHAPE, max_shape_list);
-
-    GeTensorDesc tensor1(GeShape({1, -1, 224, 224}), FORMAT_NCHW, DT_INT64);
-    std::vector<std::pair<int64_t, int64_t>> tensor1_range;
-    tensor1_range.push_back(std::make_pair(1, 1));
-    tensor1_range.push_back(std::make_pair(1, 10));
-    tensor1_range.push_back(std::make_pair(224, 224));
-    tensor1_range.push_back(std::make_pair(224, 224));
-    tensor1.SetShapeRange(tensor1_range);
-    TensorUtils::SetSize(tensor1, 501760);
-    AttrUtils::SetBool(tensor1, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, true);
-    AttrUtils::SetInt(tensor1, ATTR_NAME_TENSOR_DESC_MEM_OFFSET, 1024);
-    AttrUtils::SetListInt(tensor1, ATTR_NAME_TENSOR_MAX_SHAPE, max_shape_list);
-
-    for (const auto &node : all_nodes) {
-      const auto op_desc = node->GetOpDesc();
-      if (op_desc->GetType() == DATA) {
-        op_desc->SetOpKernelLibName("AiCoreLib");
-        op_desc->SetOpEngineName("AIcoreEngine");
-        op_desc->UpdateOutputDesc(0, tensor0);
-        op_desc->SetOutputOffset({2048});
-        op_desc->SetWorkspace({});
-        op_desc->SetWorkspaceBytes({});
-      } else if (op_desc->GetType() == ADD) {
-        op_desc->SetOpKernelLibName("AiCoreLib");
-        op_desc->SetOpEngineName("AIcoreEngine");
-        op_desc->UpdateInputDesc(0, tensor0);
-        op_desc->UpdateOutputDesc(0, tensor1);
-        op_desc->SetInputOffset({2048});
-        op_desc->SetOutputOffset({2112});
-        op_desc->SetWorkspace({});
-        op_desc->SetWorkspaceBytes({});
-        vector<std::string> tiling_inline;
-        vector<std::string> export_shape;
-        AttrUtils::GetListStr(op_desc, ATTR_NAME_OP_TILING_INLINE_ENGINE, tiling_inline);
-        tiling_inline.push_back("AIcoreEngine");
-        AttrUtils::SetListStr(op_desc, ATTR_NAME_OP_TILING_INLINE_ENGINE, tiling_inline);
-        AttrUtils::GetListStr(op_desc, ATTR_NAME_OP_EXPORT_SHAPE_ENGINE, export_shape);
-        export_shape.push_back("AIcoreEngine");
-        AttrUtils::SetListStr(op_desc, ATTR_NAME_OP_EXPORT_SHAPE_ENGINE, export_shape);
-      } else {
-        op_desc->SetOpKernelLibName("AiCoreLib");
-        op_desc->SetOpEngineName("AIcoreEngine");
-        op_desc->UpdateInputDesc(0, tensor1);
-        op_desc->UpdateOutputDesc(0, tensor1);
-        op_desc->SetInputOffset({2112});
-        op_desc->SetSrcName( { "add" } );
-        op_desc->SetSrcIndex({ 0 });
-      }
-    }
-  };
-  auto compute_graph = ToComputeGraph(g1);
-  EXPECT_NE(compute_graph, nullptr);
-  SetUnknownOpKernelForNoTiling(compute_graph->GetDirectNode());
-
-  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
-  map<AscendString, AscendString> options;
-
-  options["ge.exec.enableFusion"] = "true";
-  Session session(options);
-  DataFlowInfo data_flow_info;
-  // graph node not exist
-  ASSERT_EQ(session.FeedRawData(1, {}, 0, data_flow_info, 0), FAILED);
-  session.AddGraph(1, graph, options);
-  std::vector<InputTensorInfo> inputs;
-  auto ret = session.BuildGraph(1, inputs);
-  ASSERT_EQ(ret, SUCCESS);
-
-  Shape shape({1, 1, 224, 224});
-  TensorDesc tensor_desc(shape, FORMAT_NCHW, DT_FLOAT);
-  std::vector<Tensor> input_tensors;
-  std::vector<RawData> raw_datas;
-  for (int i = 0; i < 3; ++i) {
-    std::vector<uint8_t> data(224 * 224 * sizeof(float));
-    Tensor tensor(tensor_desc, data);
-    input_tensors.emplace_back(tensor);
-      RawData raw_data = {.addr = reinterpret_cast<const void *>(&data[0]), .len = 224 * 224 * sizeof(float)};
-    raw_datas.emplace_back(raw_data);
-  }
-
-  auto runtime = (ExecutionRuntimeMock *)ExecutionRuntime::GetInstance();
-  EXPECT_CALL(runtime->exchange_service_, Dequeue).WillRepeatedly(testing::Invoke(DequeueNoTilingStub));
-
-  std::vector<Tensor> output_tensors;
-  ret = session.RunGraph(1, input_tensors, output_tensors);
-  ASSERT_EQ(ret, SUCCESS);
-  ASSERT_EQ(output_tensors.size(), 1);
-  ret = session.FeedRawData(1, raw_datas, 0, data_flow_info, 0);
-  ASSERT_EQ(ret, SUCCESS);
-  
-  // feed empty data with eos
-  data_flow_info.SetFlowFlags(1U);
-  ret = session.FeedRawData(1, {}, 0, data_flow_info, 0);
-  ASSERT_EQ(ret, SUCCESS);
-}
-
 TEST_F(HeterogeneousRuntimeTest, TestDeployModel_local) {
   mock_handle = (void *)0xffffffff;
   mock_method = (void *)&InitializeHeterogeneousRuntimeLocal;
@@ -2360,8 +2245,18 @@ TEST_F(HeterogeneousRuntimeTest, ContainsExportNode_Success) {
   EXPECT_EQ(embedding_service_pass.Run(graph), SUCCESS);
   EXPECT_NE(graph->FindFirstNodeMatchType(HCOMBROADCAST), nullptr);
   EXPECT_NE(graph->FindFirstNodeMatchType(HCOMGATHER), nullptr);
-  EXPECT_EQ(graph->GetAllNodesSize(), 8);
-  EXPECT_EQ(graph->GetDirectNodesSize(), 8);
+  EXPECT_EQ(graph->GetAllNodesSize(), 11);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 11);
+}
+
+TEST_F(HeterogeneousRuntimeTest, EmbeddingRestoreNode_Success) {
+  auto graph = BuildEmbeddingRestoreGraph();
+  EmbeddingServicePass embedding_service_pass;
+  EXPECT_EQ(embedding_service_pass.Run(graph), SUCCESS);
+  EXPECT_NE(graph->FindFirstNodeMatchType(HCOMBROADCAST), nullptr);
+  EXPECT_NE(graph->FindFirstNodeMatchType(HCOMGATHER), nullptr);
+  EXPECT_EQ(graph->GetAllNodesSize(), 10);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 10);
 }
 
 TEST_F(HeterogeneousRuntimeTest, ContainsEvictNode_Rank0_Success) {

@@ -1512,4 +1512,15 @@ TEST_F(MasterModelDeployerTest, TestFindAbnormalDevice) {
       information_new, information_old), SUCCESS);
   ASSERT_EQ(model_deployer.Finalize(), SUCCESS);
 }
+
+TEST_F(MasterModelDeployerTest, TestNotifyException) {
+  uint32_t root_model_id = 1;
+  MasterModelDeployer model_deployer;
+  model_deployer.deployed_models_[root_model_id].deployed_remote_nodes = {};
+  UserExceptionNotify notify{};
+  auto ret = model_deployer.NotifyException(root_model_id, notify);
+  EXPECT_EQ(ret, SUCCESS);
+  ret = model_deployer.NotifyException(999, notify);
+  EXPECT_NE(ret, SUCCESS);
+}
 }  // namespace ge

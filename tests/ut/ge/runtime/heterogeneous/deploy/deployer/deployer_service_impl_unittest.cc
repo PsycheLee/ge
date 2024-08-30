@@ -384,4 +384,24 @@ TEST_F(DeployerServiceImplTest, ClearModelRunningData_Succ) {
   EXPECT_EQ(response.error_code(), FAILED);
   EXPECT_EQ(response.error_message(), "Failed to clear data");
 }
+
+TEST_F(DeployerServiceImplTest, ExceptionNotify) {
+  ge::DeployerServiceImpl deployer_service;
+  deployer::DeployerRequest request;
+  request.set_type(deployer::kDataFlowExceptionNotify);
+  auto exception_notify_req = request.mutable_exception_notify_request();
+  std::vector<uint32_t> model_ids = {2};
+  exception_notify_req->set_root_model_id(2);
+  auto exception_notify = exception_notify_req->mutable_exception_notify();
+  exception_notify->set_type(0);
+  exception_notify->set_trans_id(100);
+
+  deployer::DeployerResponse response;
+  DeployContext context;
+  ExecutorManager::ExecutorKey key = {};
+  key.engine_name = PNE_ID_NPU;
+  context.submodel_devices_[2].emplace(key);
+  DeployerServiceImpl::DataFlowExceptionNotifyProcess(context, request, response);
+  EXPECT_EQ(response.error_code(), FAILED);
+}
 }

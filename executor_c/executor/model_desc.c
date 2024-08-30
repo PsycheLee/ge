@@ -89,7 +89,8 @@ Status GetModelMemAndWeightSize(const ModelData *modelData, size_t *workSize, si
   return SUCCESS;
 }
 
-Status GetPartitionSizeFromMem(const ModelData *modelData, uint32_t partitionNum, GePartitionSize *mdlPartitionSize) {
+static Status GetPartitionSizeFromMem(const ModelData *modelData,
+                                      uint32_t partitionNum, GePartitionSize *mdlPartitionSize) {
   size_t offset = sizeof(ModelFileHeader) + sizeof(ModelPartitionTable);
   size_t base_offset = offset + partitionNum * sizeof(ModelPartitionMemInfo);
   uint64_t validLen = modelData->modelLen - base_offset;
@@ -133,7 +134,7 @@ Status GetPartitionSizeFromMem(const ModelData *modelData, uint32_t partitionNum
   return SUCCESS;
 }
 
-Status GetPartitionSizeFromFd(mmFileHandle *fd, uint32_t partitionNum, GePartitionSize *mdlPartitionSize) {
+static Status GetPartitionSizeFromFd(mmFileHandle *fd, uint32_t partitionNum, GePartitionSize *mdlPartitionSize) {
   size_t offset = sizeof(ModelFileHeader) + sizeof(ModelPartitionTable);
   ModelPartitionMemInfo partitionMemInfos[MAX_PARTITION_NUM];
   size_t len = sizeof(ModelPartitionMemInfo) * partitionNum;

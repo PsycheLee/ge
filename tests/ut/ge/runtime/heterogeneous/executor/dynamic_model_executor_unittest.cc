@@ -139,6 +139,11 @@ int32_t AICPUModelCheckKernelSupportedStub(const CheckKernelSupportedConfig * co
   return 0;
 }
 
+int32_t AICPUModelProcessDataExceptionStub(const DataFlowExceptionNotify *const notify) {
+  (void) notify;
+  return 0;
+}
+
 class MockMmpa : public MmpaStubApiGe {
  public:
   void *DlOpen(const char *file_name, int32_t mode) {
@@ -169,6 +174,8 @@ class MockMmpa : public MmpaStubApiGe {
       return (void *) &AICPUModelClearInputAndRestartStub;
     } else if (std::string(func_name) == "CheckKernelSupported") {
       return (void *) &AICPUModelCheckKernelSupportedStub;
+    } else if (std::string(func_name) == "AICPUModelProcessDataException") {
+      return (void *) &AICPUModelProcessDataExceptionStub;
     }
 
     return dlsym(handle, func_name);
@@ -329,6 +336,16 @@ TEST_F(DynamicModelExecutorTest, TestDynamicModelClearModel) {
   }
   rtMbufFree(input_mbuf);
   MmpaStub::GetInstance().Reset();
+}
+
+TEST_F(DynamicModelExecutorTest, TestDynamicModelExceptionNotify) {
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
+  MockDynamicModelExecutor executor(true);
+  executor.Initialize();
+  Status ret = executor.CheckLocalAicpuSupportExceptionNotify();
+  EXPECT_EQ(ret, SUCCESS);
+  ret = executor.ExceptionNotify(0, 100);
+  EXPECT_EQ(ret, SUCCESS);
 }
 
 TEST_F(DynamicModelExecutorTest, TestDynamicModel) {
@@ -1089,8 +1106,7 @@ TEST_F(DynamicModelExecutorTest, PrepareOutputsOfDummyQ) {
 }
 
 TEST_F(DynamicModelExecutorTest, TestCreateFakeAicpuModelAndStreamSuccess) {
-  auto runtime_stub = std::make_shared<RuntimeMock>();
-  RuntimeStub::SetInstance(runtime_stub);
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
   DynamicModelExecutor executor(true);
   executor.model_id_ = 1U;
   ASSERT_EQ(executor.CreateFakeAicpuModelAndStream(), SUCCESS);

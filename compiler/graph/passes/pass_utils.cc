@@ -312,7 +312,8 @@ Status PassUtils::RemoveInactiveBranchToMerge(const OutDataAnchorPtr &inactive_o
 std::set<std::string> PassUtils::GetDisabledOptimizations() {
   static const std::set<std::string> kDisableOptimizationWhitelist{
       "RemoveSameConstPass",
-      "ConstantFoldingPass"
+      "ConstantFoldingPass",
+      "TransOpWithoutReshapeFusionPass"
   };
   std::string option_value;
   if ((GetContext().GetOption(OPTION_DISABLE_OPTIMIZATIONS, option_value) != GRAPH_SUCCESS) ||

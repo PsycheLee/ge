@@ -175,10 +175,35 @@ static ComputeGraphPtr BuildEmbeddingSaveGraph() {
   GeTensorDesc tensor_desc(GeShape(), FORMAT_ND, DT_UINT32);
   GeTensorPtr const_tensor = MakeShared<GeTensor>(tensor_desc, reinterpret_cast<uint8_t *>(&value), sizeof(uint32_t));
   const auto const_op = OP_CFG(CONSTANTOP).OutCnt(1).Weight(const_tensor);
+  const auto data = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 0);
   DEF_GRAPH(root_graph_def) {
-    auto save = OP_CFG(EMBEDDING_TABLE_EXPORT).InCnt(2).OutCnt(1);
-    CHAIN(NODE("file_path", const_op)->EDGE(0, 0)->NODE("save", save)->EDGE(0,0)->NODE("node_output", NETOUTPUT));
-    CHAIN(NODE("table_id", const_op)->EDGE(0, 1)->NODE("save", save));
+    auto save = OP_CFG(EMBEDDING_TABLE_EXPORT).InCnt(4).OutCnt(2);
+    auto var_export = OP_CFG(EMBEDDING_COMPUTE_VAR_EXPORT).InCnt(4).OutCnt(1);
+    CHAIN(NODE("file_path", const_op)->EDGE(0, 0)->NODE("save", save)->EDGE(0,0)->
+          NODE("var_export", var_export)->EDGE(0,0)->NODE("node_output", NETOUTPUT));
+    CHAIN(NODE("ps_id", const_op)->EDGE(0, 1)->NODE("save", save));
+    CHAIN(NODE("ps_id", const_op)->EDGE(1, 1)->NODE("var_export", var_export));
+    CHAIN(NODE("table_id", const_op)->EDGE(0, 2)->NODE("save", save));
+    CHAIN(NODE("table_id", const_op)->EDGE(1, 2)->NODE("var_export", var_export));
+    CHAIN(NODE("global_step", data)->EDGE(0, 3)->NODE("save", save));
+    CHAIN(NODE("global_step", data)->EDGE(0, 3)->NODE("var_export", var_export));
+  };
+  auto root_graph = ToComputeGraph(root_graph_def);
+  return root_graph;
+}
+
+static ComputeGraphPtr BuildEmbeddingRestoreGraph() {
+  uint32_t value = 1;
+  GeTensorDesc tensor_desc(GeShape(), FORMAT_ND, DT_UINT32);
+  GeTensorPtr const_tensor = MakeShared<GeTensor>(tensor_desc, reinterpret_cast<uint8_t *>(&value), sizeof(uint32_t));
+  const auto const_op = OP_CFG(CONSTANTOP).OutCnt(1).Weight(const_tensor);
+  const auto data = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 0);
+  DEF_GRAPH(root_graph_def) {
+    auto import = OP_CFG(EMBEDDING_TABLE_IMPORT).InCnt(4).OutCnt(1);
+    CHAIN(NODE("file_path", const_op)->EDGE(0, 0)->NODE("import", import)->EDGE(0,0)->NODE("node_output", NETOUTPUT));
+    CHAIN(NODE("ps_id", const_op)->EDGE(0, 1)->NODE("import", import));
+    CHAIN(NODE("table_id", const_op)->EDGE(0, 2)->NODE("import", import));
+    CHAIN(NODE("global_step", data)->EDGE(0, 3)->NODE("import", import));
   };
   auto root_graph = ToComputeGraph(root_graph_def);
   return root_graph;
@@ -383,10 +408,6 @@ static ComputeGraphPtr BuildApplyAdamComputeGraph(bool is_contains_lookup, bool 
                             .Attr(ATTR_NAME_EXECUTE_TIMES, 9);
 
     const auto grad = OP_CFG("FakeOpNpu").InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {16});
-    const auto global_step_vari = OP_CFG(VARIABLE)
-                                 .InCnt(0)
-                                 .OutCnt(1)
-                                 .TensorDesc(FORMAT_ND, DT_INT64, {});
     if (is_ok_graph) {
       CHAIN(NODE("table_id1", table_id1)->EDGE(0, 0)->
             NODE("table_to_resource", table_to_res)->EDGE(0, 0)->
@@ -405,9 +426,8 @@ static ComputeGraphPtr BuildApplyAdamComputeGraph(bool is_contains_lookup, bool 
     CHAIN(NODE("epsilon", float_const_op)->EDGE(0, 6)->NODE("adam", apply_adam));
     CHAIN(NODE("grad", grad)->EDGE(0, 7)->NODE("adam", apply_adam));
     CHAIN(NODE("keys", keys)->EDGE(0, 8)->NODE("adam", apply_adam));
-    CHAIN(NODE("global_step1", global_step)->EDGE(0, 9)->NODE("adam", apply_adam));
+    CHAIN(NODE("global_step", global_step)->EDGE(0, 9)->NODE("adam", apply_adam));
 
-    CHAIN(NODE("global_step", global_step_vari)->CTRL_EDGE()->NODE("node_output", NETOUTPUT));
     CHAIN(NODE("key2", keys2)->EDGE(0, 0)->NODE("fm", feature_map)->EDGE(0, 0)->
           NODE("fm_insert", feature_map_insert)->CTRL_EDGE()->NODE("node_output", NETOUTPUT));
     if (is_contains_lookup) {
@@ -1031,13 +1051,35 @@ TEST_F(EmbeddingServicePassTest, EmbeddingSave_Success) {
   auto graph = BuildEmbeddingSaveGraph();
   EmbeddingServicePass embedding_service_pass;
   EXPECT_EQ(embedding_service_pass.Run(graph), SUCCESS);
-  EXPECT_NE(graph->FindFirstNodeMatchType(HCOMBROADCAST), nullptr);
+  NodePtr broadcast_node = graph->FindFirstNodeMatchType(HCOMBROADCAST);
+  EXPECT_NE(broadcast_node, nullptr);
+  EXPECT_EQ(broadcast_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), DATA);
   EXPECT_NE(graph->FindFirstNodeMatchType(HCOMGATHER), nullptr);
-  EXPECT_EQ(graph->GetAllNodesSize(), 8);
-  EXPECT_EQ(graph->GetDirectNodesSize(), 8);
+  EXPECT_EQ(graph->GetAllNodesSize(), 11);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 11);
   NodePtr export_node = graph->FindFirstNodeMatchType(EMBEDDING_TABLE_EXPORT);
   EXPECT_NE(export_node, nullptr);
   EXPECT_EQ(export_node->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), DATA);
+  EXPECT_EQ(export_node->GetInDataAnchor(3)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), DATA);
+  NodePtr var_export_node = graph->FindFirstNodeMatchType(EMBEDDING_COMPUTE_VAR_EXPORT);
+  EXPECT_EQ(export_node->GetInDataAnchor(3)->GetPeerOutAnchor()->GetOwnerNode(),
+            var_export_node->GetInDataAnchor(3)->GetPeerOutAnchor()->GetOwnerNode());
+}
+
+TEST_F(EmbeddingServicePassTest, EmbeddingRestore_Success) {
+  auto graph = BuildEmbeddingRestoreGraph();
+  EmbeddingServicePass embedding_service_pass;
+  EXPECT_EQ(embedding_service_pass.Run(graph), SUCCESS);
+  NodePtr broadcast_node = graph->FindFirstNodeMatchType(HCOMBROADCAST);
+  EXPECT_NE(broadcast_node, nullptr);
+  EXPECT_EQ(broadcast_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), DATA);
+  EXPECT_NE(graph->FindFirstNodeMatchType(HCOMGATHER), nullptr);
+  EXPECT_EQ(graph->GetAllNodesSize(), 10);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 10);
+  NodePtr import_node = graph->FindFirstNodeMatchType(EMBEDDING_TABLE_IMPORT);
+  EXPECT_NE(import_node, nullptr);
+  EXPECT_EQ(import_node->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), DATA);
+  EXPECT_EQ(import_node->GetInDataAnchor(3)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), DATA);
 }
 
 TEST_F(EmbeddingServicePassTest, EmbeddingEvict_Rank0Success) {

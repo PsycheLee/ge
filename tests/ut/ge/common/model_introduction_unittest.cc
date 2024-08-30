@@ -72,7 +72,7 @@ TEST_F(UTestModelIntroduction, InitWithoutOpDescOfCaseType) {
 
   std::shared_ptr<domi::ModelTaskDef> model_task_def = std::make_shared<domi::ModelTaskDef>();
   ge_model->SetModelTaskDef(model_task_def);
-  EXPECT_EQ(model_introduction.Init(ge_model), SUCCESS);
+  EXPECT_EQ(model_introduction.Init(ge_model, true), SUCCESS);
 }
 
 TEST_F(UTestModelIntroduction, InitWithOpDescOfCaseType) {

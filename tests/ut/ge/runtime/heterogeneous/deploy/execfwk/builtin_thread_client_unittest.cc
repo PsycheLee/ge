@@ -124,5 +124,14 @@ TEST_F(BuiltinThreadClientTest, ClearModelRunningData) {
   EXPECT_EQ(client.ClearModelRunningData(1, 1, {}), FAILED);
   EXPECT_EQ(client.Finalize(), SUCCESS);
 }
+
+TEST_F(BuiltinThreadClientTest, NotifyException) {
+  BuiltinThreadClient client(0);
+  EXPECT_EQ(client.Initialize(), SUCCESS);
+  deployer::DataFlowExceptionNotifyRequest req_body;
+  req_body.set_root_model_id(0);
+  EXPECT_NE(client.DataFlowExceptionNotify(req_body), SUCCESS);
+  EXPECT_EQ(client.Finalize(), SUCCESS);
+}
 }  // namespace ge
 

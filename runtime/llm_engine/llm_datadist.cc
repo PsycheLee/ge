@@ -58,6 +58,9 @@ class LLMDataDist::Impl {
 
   ge::Status SwitchRole(const std::string &role, const std::map<std::string, std::string> &options);
 
+  ge::Status SwapBlocks(const Cache &src, const Cache &dst, const uint64_t block_size, const uint32_t type,
+                        const std::vector<std::pair<int64_t, int64_t>> &block_mapping);
+
  private:
   ge::Status InitFlowService(const std::map<ge::AscendString, ge::AscendString> &options);
 
@@ -222,6 +225,9 @@ ge::Status LLMDataDist::Impl::InitFlowService(const std::map<ge::AscendString, g
 
   cache_engine_ = ge::MakeUnique<CacheEngine>(llm_flow_service_.get());
   GE_CHECK_NOTNULL(cache_engine_);
+  int32_t device_id = 0;
+  GE_CHK_STATUS_RET(LLMUtils::ParserDeviceId(options, device_id), "Failed to get device id");
+  cache_engine_->SetSwapDeviceId(device_id);
   offline_model_manager_ = ge::MakeUnique<OfflineModelManager>(cluster_id_, options);
   GE_CHECK_NOTNULL(offline_model_manager_);
   for (size_t i = 0U; i < pending_model_buffer_datas_.size(); ++i) {
@@ -251,6 +257,14 @@ ge::Status LLMDataDist::Impl::SwitchRole(const std::string &role, const std::map
   role_ = role;
   GEEVENT("role switched from %s to %s", role_.c_str(), role.c_str());
   return ge::SUCCESS;
+}
+
+ge::Status LLMDataDist::Impl::SwapBlocks(const Cache &src, const Cache &dst, const uint64_t block_size,
+                                         const uint32_t type,
+                                         const std::vector<std::pair<int64_t, int64_t>> &block_mapping) {
+  GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed), ge::FAILED,
+                         "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
+  return cache_engine_->SwapBlocks(src, dst, block_size, type, block_mapping);
 }
 
 // LLMDataDist start
@@ -340,5 +354,11 @@ ge::Status LLMDataDist::RunModelDistribute(
 ge::Status LLMDataDist::SwitchRole(const string &role, const std::map<std::string, std::string> &options) {
   GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, ge::LLM_PARAM_INVALID, "impl is nullptr, check LLMEngine construct");
   return TransRetToLlmCodes(impl_->SwitchRole(role, options));
+}
+
+ge::Status LLMDataDist::SwapBlocks(const Cache &src, const Cache &dst, const uint64_t block_size, const uint32_t type,
+                                   const std::vector<std::pair<int64_t, int64_t>> &block_mapping) {
+  GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, ge::LLM_PARAM_INVALID, "impl is nullptr, check LLMDataDist construct");
+  return TransRetToLlmCodes(impl_->SwapBlocks(src, dst, block_size, type, block_mapping));
 }
 }  // namespace llm

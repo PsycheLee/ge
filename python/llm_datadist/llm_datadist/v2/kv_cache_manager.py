@@ -15,7 +15,7 @@ from llm_datadist.configs import LLMRole
 from llm_datadist.utils import log
 from llm_datadist.utils.utils import check_isinstance
 from llm_datadist.status import handle_llm_status, raise_if_false, raise_if_true
-from llm_datadist.v2.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey
+from llm_datadist.v2.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement
 from llm_datadist.v2.llm_utils import (
     is_invalid_id, is_valid_id, pack_cache_desc, pack_cache_key, pack_block_cache_key, \
     pack_cache_key_by_id
@@ -79,6 +79,7 @@ class KvCacheManager(object):
         """
         check_isinstance("cache_desc", cache_desc, CacheDesc)
         check_isinstance("blocks_cache_key", blocks_cache_key, BlocksCacheKey)
+        raise_if_false(cache_desc.placement == Placement.DEVICE, "Only support allocate device cache")
         if self._role == LLMRole.DECODER:
             raise_if_false(blocks_cache_key is None, 'blocks_cache_key is not supported by DECODER')
         wrapped_cache_keys = [pack_block_cache_key(blocks_cache_key)] if blocks_cache_key is not None else []
@@ -137,6 +138,7 @@ class KvCacheManager(object):
         """
         check_isinstance("cache_desc", cache_desc, CacheDesc)
         check_isinstance("cache_keys", cache_keys, [list, tuple], CacheKey)
+        raise_if_false(cache_desc.placement == Placement.DEVICE, "Only support allocate device cache")
         log.info('[allocate_cache] start, cache_desc = %s, cache_keys = %s', cache_desc, cache_keys)
         if self._role != LLMRole.PROMPT:
             raise_if_false(len(cache_keys) == 0, 'cache_keys is not supported by {0}', self._role.name)
@@ -160,6 +162,7 @@ class KvCacheManager(object):
             see examples of allocate_cache
         """
         check_isinstance("cache", cache, KvCache)
+        raise_if_true(self._is_cpu_cache(cache), "Only support device cache")
         log.info('[deallocate_cache] start, cache_id = %d', cache.cache_id)
         ret = self._llm_engine.deallocate_cache(cache.cache_id)
         handle_llm_status(ret, '[deallocate_cache]', f'cache_id = {cache.cache_id}')
@@ -200,6 +203,7 @@ class KvCacheManager(object):
         check_isinstance("decoder_kv_cache", decoder_kv_cache, KvCache)
         check_isinstance("prompt_blocks", prompt_blocks, list, int)
         check_isinstance("decoder_blocks", decoder_blocks, list, int)
+        raise_if_true(self._is_cpu_cache(decoder_kv_cache), "Only support device cache")
         raise_if_false(len(prompt_blocks) > 0, "prompt_blocks can not be empty.")
         raise_if_false(len(decoder_blocks) > 0, "decoder_blocks can not be empty.")
         self._pull_blocks_inner(prompt_cache_key, decoder_kv_cache, prompt_blocks, decoder_blocks)
@@ -249,6 +253,7 @@ class KvCacheManager(object):
         self._check_role("[pull_cache]", LLMRole.DECODER)
         check_isinstance("cache_key", cache_key, [CacheKey, CacheKeyByIdAndIndex])
         check_isinstance("kv_cache", kv_cache, KvCache)
+        raise_if_true(self._is_cpu_cache(kv_cache), "Only support device cache")
         check_isinstance("batch_index", batch_index, int)
         check_isinstance("size", size, int)
         raise_if_false(size == -1 or size > 0,
@@ -274,6 +279,37 @@ class KvCacheManager(object):
                       'only one of req id and prefix id should contain valid value:[0, 2**64-1), '
                       f'req id:{cache_key.req_id}, prefix id{cache_key.prefix_id}.')
 
+    @staticmethod
+    def _verify_caches(src: KvCache, dst: KvCache, src_to_dst: Dict[int, int]):
+        check_isinstance("src", src, KvCache)
+        check_isinstance("dst", dst, KvCache)
+        check_isinstance("src_to_dst", src_to_dst, Dict, int)
+
+        src_block_size = src.cache_desc.size // src.cache_desc.batch_size
+        dst_block_size = dst.cache_desc.size // dst.cache_desc.batch_size
+        raise_if_false(src_block_size == dst_block_size,
+                       f"src block size:{src_block_size} and dst block size:{dst_block_size} must be equal")
+        log.info("src and dst cache block size:%d", src_block_size)
+
+        src_num_tensors = src.cache_desc.num_tensors
+        dst_num_tensors = dst.cache_desc.num_tensors
+        raise_if_false(src_num_tensors == dst_num_tensors,
+                       f"src num_tensors:{src_num_tensors} and dst num_tensors:{dst_num_tensors} must be equal")
+        log.info("src and dst cache num:%d", src_num_tensors)
+
+        src_block_num = src.cache_desc.batch_size
+        dst_block_num = dst.cache_desc.batch_size
+        log.info("src num block:%d, dst num block:%d", src_num_tensors, dst_block_num)
+        for src_block_index, dst_block_index in src_to_dst.items():
+            raise_if_false(0 <= src_block_index < src_block_num,
+                           f"src_block_index:{src_block_index} must be in [0, {src_block_num})")
+            raise_if_false(0 <= dst_block_index < dst_block_num,
+                           f"dst_block_index:{dst_block_index} must be in [0, {dst_block_num})")
+
+    @staticmethod
+    def _is_cpu_cache(cache: KvCache):
+        return cache.cache_desc.placement == Placement.HOST
+
     def copy_blocks(self, cache: KvCache, copy_block_info: Dict[int, List[int]]):
         """
         Args:
@@ -281,6 +317,7 @@ class KvCacheManager(object):
             copy_block_info: 拷贝信息, (int, List[int])代表(原始block index, 目标block index)
         """
         check_isinstance("cache", cache, KvCache)
+        raise_if_true(self._is_cpu_cache(cache), "Only support device cache")
         copy_block_infos = [(src_block, dst_block) for src_block, dst_blocks in copy_block_info.items()
                             for dst_block in dst_blocks]
         param = (cache.cache_id, cache.cache_id, 0, 0, 0, -1, _INVALID_ID, copy_block_infos)
@@ -328,7 +365,9 @@ class KvCacheManager(object):
             >>> kv_cache_manager.copy_cache(model_cache, tmp_cache)
         """
         check_isinstance("dst", dst, KvCache)
+        raise_if_true(self._is_cpu_cache(dst), "Only support device cache")
         check_isinstance("src", src, KvCache)
+        raise_if_true(self._is_cpu_cache(src), "Only support device cache")
         check_isinstance("dst_batch_index", dst_batch_index, int)
         check_isinstance("src_batch_index", src_batch_index, int)
         check_isinstance("offset", offset, int)
@@ -364,6 +403,33 @@ class KvCacheManager(object):
                           {'cache_id': cache.cache_id, 'tensor_index': tensor_index})
         tensors = [Tensor.from_tensor_tuple(output) for output in outputs]
         return tensors
+
+    def swap_blocks(self, src: KvCache, dst: KvCache, src_to_dst: Dict[int, int]) -> None:
+        """
+        交换blocks
+
+        Args:
+            src: 源KvCache
+            dst: 目的KvCache
+            src_to_dst: block index的字典
+        """
+        self._verify_caches(src, dst, src_to_dst)
+        src_placement = src.cache_desc.placement
+        dst_placement = dst.cache_desc.placement
+        is_swap_in = (src_placement == Placement.HOST) and (dst_placement == Placement.DEVICE)
+        is_swap_out = (src_placement == Placement.DEVICE) and (dst_placement == Placement.HOST)
+        raise_if_false(is_swap_in or is_swap_out,
+                       f"swap src placement:{src_placement} to dst placement:{dst_placement} is not support")
+
+        # 0标识swap in，标识swap out
+        swap_type = 0 if is_swap_in else 1
+        block_size = src.cache_desc.size // src.cache_desc.batch_size
+        default_cache_id = -1
+        src_cache = (default_cache_id, src.per_device_tensor_addrs)
+        dst_cache = (default_cache_id, dst.per_device_tensor_addrs)
+        ret = self._llm_engine.swap_blocks(src_cache, dst_cache, block_size, swap_type,
+                                           self._llm_engine.dict_to_vector(src_to_dst))
+        handle_llm_status(ret, '[swap_blocks', 'swap blocks failed')
 
     def _check_role(self, func_name, role: LLMRole) -> None:
         raise_if_false(self._role == role,

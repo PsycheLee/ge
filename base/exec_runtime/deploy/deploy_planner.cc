@@ -170,6 +170,14 @@ const bool &DeployPlan::GetIsDynamicSched() const {
   return is_dynamic_sched_;
 }
 
+void DeployPlan::SetEnableExceptionCatch(bool enable_exception_catch) {
+  enable_exception_catch_ = enable_exception_catch;
+}
+
+bool DeployPlan::IsEnableExceptionCatch() const {
+  return enable_exception_catch_;
+}
+
 DeployPlan::ModelDeployInfo &DeployPlan::GetModelDeployInfos() {
   return model_deploy_infos_;
 }
@@ -273,6 +281,7 @@ DeployPlanner::DeployPlanner(const PneModelPtr &root_model) : DeployPlannerBase(
 
 Status DeployPlannerBase::BuildPlan(DeployPlan &deploy_plan) {
   deploy_plan_.is_dynamic_sched_ = deploy_plan.GetIsDynamicSched();
+  deploy_plan_.enable_exception_catch_ = deploy_plan.IsEnableExceptionCatch();
   GE_CHK_STATUS_RET(Initialize(), "Failed to initialize deploy planner.");
   GE_CHK_STATUS_RET(ParseModelRelation(), "Failed to parse model relation.");
   plan_id_gen_++;
@@ -2091,7 +2100,6 @@ const bool &DeployPlannerBase::GetIsDynamicSched() const {
   return deploy_plan_.is_dynamic_sched_;
 }
 
-
 void DeployPlannerBase::GenerateDynamicSchedModelId() {
   std::map<std::string, std::vector<std::string>> model_instances;
   uint32_t id = 0U;
@@ -2114,10 +2122,12 @@ void DeployPlannerBase::GenerateDynamicSchedModelId() {
 }
 
 void DeployPlannerBase::UpdateRelationForDynamicSched() {
-  if (!GetIsDynamicSched()) {
-    GELOGI("DynamicSched flag close, don't add status queues.");
+  if (!GetIsDynamicSched() && (!deploy_plan_.IsEnableExceptionCatch())) {
+    GELOGI("DynamicSched flag close and exception catch is disable, don't add status queues.");
     return;
   }
+  GELOGD("DynamicSched flag=%d, exception catch flag=%d.", static_cast<int32_t>(GetIsDynamicSched()),
+         static_cast<int32_t>(deploy_plan_.IsEnableExceptionCatch()));
   const std::string status_queue_name = "__status_output";
   Endpoint queue_def(status_queue_name, EndpointType::kQueue);
   QueueNodeUtils(queue_def).SetDepth(kDepDefQueDepth).SetEnqueuePolicy("FIFO").

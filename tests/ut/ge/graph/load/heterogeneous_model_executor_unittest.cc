@@ -2265,4 +2265,195 @@ TEST_F(HeterogeneousModelExecutorTest, PrepareModelOutputsDistributeTest) {
   std::vector<int32_t> output_indices{0,1};
   EXPECT_EQ(executor.PrepareModelOutputsDistribute(submodel_outputs, output_indices, outputs), SUCCESS);
 }
+
+TEST_F(HeterogeneousModelExecutorTest, TestAlignFetchDataSuccess) {
+  default_executor_->align_attrs_.align_max_cache_num = 10;
+  default_executor_->align_attrs_.drop_when_not_align = false;
+  default_executor_->align_attrs_.align_timeout = -1;
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  auto &exchange_service = (MockExchangeService &)ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
+
+  DataFlowInfo info;
+  info.SetStartTime(1UL);
+  info.SetEndTime(2UL);
+  info.SetFlowFlags(0U);
+  std::vector<GeTensor> outputs;
+  auto original_handle = ExecutionRuntime::handle_;
+  ExecutionRuntime::handle_ = (void*)0x12345678;
+  Status ret = default_executor_->FetchData({}, outputs, info, 1000U);
+  ExecutionRuntime::handle_ = original_handle;
+  ASSERT_EQ(ret, SUCCESS);
+  EXPECT_EQ(outputs.size(), default_executor_->output_queue_attrs_.size());
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestAlignFetchDataTimeout) {
+  default_executor_->align_attrs_.align_max_cache_num = 10;
+  default_executor_->align_attrs_.drop_when_not_align = false;
+  default_executor_->align_attrs_.align_timeout = -1;
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  auto &exchange_service = (MockExchangeService &)ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, DequeueTensor).WillRepeatedly(Return(ACL_ERROR_RT_QUEUE_EMPTY));
+
+  DataFlowInfo info;
+  std::vector<GeTensor> outputs;
+  auto original_handle = ExecutionRuntime::handle_;
+  ExecutionRuntime::handle_ = (void*)0x12345678;
+  Status ret = default_executor_->FetchData({}, outputs, info, 1100U);
+  ExecutionRuntime::handle_ = original_handle;
+  ASSERT_EQ(ret, ACL_ERROR_RT_QUEUE_EMPTY);
+  EXPECT_EQ(outputs.size(), 0);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestAlignFetchDataFailed) {
+  default_executor_->align_attrs_.align_max_cache_num = 10;
+  default_executor_->align_attrs_.drop_when_not_align = false;
+  default_executor_->align_attrs_.align_timeout = -1;
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  auto &exchange_service = (MockExchangeService &)ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, DequeueTensor).WillRepeatedly(Return(ACL_ERROR_RT_AICPU_EXCEPTION));
+
+  DataFlowInfo info;
+  std::vector<GeTensor> outputs;
+  auto original_handle = ExecutionRuntime::handle_;
+  ExecutionRuntime::handle_ = (void*)0x12345678;
+  Status ret = default_executor_->FetchData({}, outputs, info, 1100U);
+  ExecutionRuntime::handle_ = original_handle;
+  ASSERT_EQ(ret, ACL_ERROR_RT_AICPU_EXCEPTION);
+  EXPECT_EQ(outputs.size(), 0);
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestAlignFetchDataOverLimit) {
+  DeployResult deploy_result;
+  deploy_result.model_id = 777;
+  deploy_result.input_queue_attrs = {{1, 0, 0}, {2, 0, 0}};
+  deploy_result.status_output_queue_attrs = {{105, 0, 0}};
+  deploy_result.broadcast_input_queue_attrs = {{{1, 0, 0}}};
+  deploy_result.output_queue_attrs = {{5, 0, 0}, {7, 0, 0}};
+  deploy_result.control_input_queue_attrs = {{6, 0, 0}};
+  deploy_result.input_model_name = default_root_model_->GetModelName();
+  deploy_result.dev_abnormal_callback = []() -> Status { return SUCCESS; };
+  deploy_result.deploy_with_flow = true;
+  deploy_result.input_align_attrs.align_timeout = -1;
+  deploy_result.input_align_attrs.drop_when_not_align = false;
+  deploy_result.input_align_attrs.align_max_cache_num = 2;
+  deploy_result.is_exception_catch = false;
+
+  auto flow_model = std::make_shared<FlowModel>();
+  flow_model->AddSubModel(default_root_model_);
+  default_executor_ = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutor(flow_model, deploy_result));
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  auto &exchange_service = (MockExchangeService &)ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, DequeueTensor).WillRepeatedly(Return(SUCCESS));
+
+  GeShape ge_shape{vector<int64_t>({1, 2, 3, 4})};
+  GeTensorDescPtr tensor_desc = std::make_shared<GeTensorDesc>();
+  tensor_desc->SetShape(ge_shape);
+  tensor_desc->SetFormat(FORMAT_NCHW);
+  tensor_desc->SetDataType(DT_FLOAT);
+  // default model just have one output, fork to two output.
+  default_executor_->output_tensor_desc_.emplace_back(std::move(tensor_desc));
+
+  DataFlowInfo info;
+  std::vector<GeTensor> outputs;
+  auto original_handle = ExecutionRuntime::handle_;
+  ExecutionRuntime::handle_ = (void*)0x12345678;
+  auto ret = default_executor_->FetchData({}, outputs, info, 1000U);
+  ASSERT_EQ(ret, SUCCESS);
+  EXPECT_EQ(outputs.size(), default_executor_->output_queue_attrs_.size());
+  outputs.clear();
+  ASSERT_EQ(default_executor_->data_aligner_map_.size(), 1);
+  auto aligner = default_executor_->data_aligner_map_.begin()->second;
+  ExchangeService::MsgInfo msg_info{};
+  ExchangeService::ControlInfo control_info{};
+  control_info.msg_info = &msg_info;
+  msg_info.start_time = 123;
+  msg_info.ret_code = 999;
+  msg_info.trans_id = 100;
+  GeTensor tensor;
+  EXPECT_EQ(aligner->PushAndAlignData(0, control_info, tensor, outputs, info), SUCCESS);
+  msg_info.trans_id = 101;
+  EXPECT_EQ(aligner->PushAndAlignData(1, control_info, tensor, outputs, info), SUCCESS);
+  msg_info.trans_id = 103;
+  EXPECT_EQ(aligner->PushAndAlignData(0, control_info, tensor, outputs, info), SUCCESS);
+
+  ret = default_executor_->FetchData({}, outputs, info, 1000U);
+  ASSERT_EQ(ret, 999);
+  EXPECT_EQ(outputs.size(), 0);
+  EXPECT_EQ(info.GetStartTime(), 123);
+
+  ExecutionRuntime::handle_ = original_handle;
+}
+
+TEST_F(HeterogeneousModelExecutorTest, TestAlignFetchDataWithException) {
+  DeployResult deploy_result;
+  deploy_result.model_id = 777;
+  deploy_result.input_queue_attrs = {{1, 0, 0}, {2, 0, 0}};
+  deploy_result.status_output_queue_attrs = {{105, 0, 0}};
+  deploy_result.broadcast_input_queue_attrs = {{{1, 0, 0}}};
+  deploy_result.output_queue_attrs = {{5, 0, 0}, {7, 0, 0}};
+  deploy_result.control_input_queue_attrs = {{6, 0, 0}};
+  deploy_result.input_model_name = default_root_model_->GetModelName();
+  deploy_result.dev_abnormal_callback = []() -> Status { return SUCCESS; };
+  deploy_result.deploy_with_flow = true;
+  deploy_result.input_align_attrs.align_timeout = -1;
+  deploy_result.input_align_attrs.drop_when_not_align = false;
+  deploy_result.input_align_attrs.align_max_cache_num = 10;
+  deploy_result.is_exception_catch = true;
+
+  std::mutex mt;
+  std::condition_variable condition;
+  std::set<uint64_t> exception_trans_id;
+  deploy_result.exception_notify_callback = [&mt, &condition, &exception_trans_id](const UserExceptionNotify &notify) {
+    std::unique_lock<std::mutex> lk(mt);
+    exception_trans_id.emplace(notify.trans_id);
+    condition.notify_all();
+  };
+  auto flow_model = std::make_shared<FlowModel>();
+  flow_model->AddSubModel(default_root_model_);
+  default_executor_ = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutor(flow_model, deploy_result));
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  auto &exchange_service = (MockExchangeService &)ExecutionRuntime::GetInstance()->GetExchangeService();
+  EXPECT_CALL(exchange_service, DequeueTensor).WillRepeatedly(Return(SUCCESS));
+
+  GeShape ge_shape{vector<int64_t>({1, 2, 3, 4})};
+  GeTensorDescPtr tensor_desc = std::make_shared<GeTensorDesc>();
+  tensor_desc->SetShape(ge_shape);
+  tensor_desc->SetFormat(FORMAT_NCHW);
+  tensor_desc->SetDataType(DT_FLOAT);
+  // default model just have one output, fork to two output.
+  default_executor_->output_tensor_desc_.emplace_back(std::move(tensor_desc));
+
+  auto original_handle = ExecutionRuntime::handle_;
+  ExecutionRuntime::handle_ = (void*)0x12345678;
+  DataFlowInfo info;
+  std::vector<GeTensor> outputs;
+  auto ret = default_executor_->FetchData({}, outputs, info, 1000U);
+  ASSERT_EQ(ret, SUCCESS);
+  EXPECT_EQ(outputs.size(), default_executor_->output_queue_attrs_.size());
+  outputs.clear();
+
+  domi::DataFlowException data_flow_exception;
+  data_flow_exception.set_trans_id(100);
+  uint8_t head[256] = {};
+  ExchangeService::MsgInfo *msg_info = reinterpret_cast<ExchangeService::MsgInfo *>(head + (256 - 64));
+  msg_info->start_time = 123;
+  msg_info->trans_id = 100;
+  data_flow_exception.set_exception_context(head, sizeof(head));
+  default_executor_->exception_handler_.NotifyException(data_flow_exception);
+  {
+    std::unique_lock<std::mutex> lk(mt);
+    condition.wait_for(lk, std::chrono::milliseconds(1000),
+                       [&exception_trans_id]() { return !exception_trans_id.empty(); });
+  }
+
+  ret = default_executor_->FetchData({}, outputs, info, 1000U);
+  ASSERT_EQ(ret, ACL_ERROR_GE_USER_RAISE_EXCEPTION);
+  EXPECT_EQ(info.GetStartTime(), 123);
+  EXPECT_EQ(outputs.size(), 0);
+  ret = default_executor_->FetchData({}, outputs, info, 1000U);
+  ASSERT_EQ(ret, SUCCESS);
+  EXPECT_EQ(outputs.size(), default_executor_->output_queue_attrs_.size());
+  ExecutionRuntime::handle_ = original_handle;
+}
 }  // namespace ge

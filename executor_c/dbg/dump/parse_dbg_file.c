@@ -21,6 +21,7 @@
 #include "framework/executor_c/ge_log.h"
 #include "external/ge/ge_error_codes.h"
 #include "framework/executor_c/ge_executor.h"
+#include "parse_dbg_file.h"
 #define BUFFER_SIZE  32
 #define IDMAX        21
 static void UpdateTaskDumpEnable(void *taskDescBaseAddr, size_t taskDescSize, uint32_t taskId) {

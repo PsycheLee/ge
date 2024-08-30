@@ -71,6 +71,15 @@ CacheKey UnpackCacheKey(const CacheKeyTuple &cache_key_tuple) {
   return cache_key;
 }
 
+Cache UnpackCacheTuple(const CacheTuple &cache_tuple) {
+  constexpr size_t kIndexCacheId = 0;
+  constexpr size_t kIndexAddrs = 1;
+  Cache cache{};
+  cache.cache_id = std::get<kIndexCacheId>(cache_tuple);
+  cache.per_device_tensor_addrs = std::move(std::get<kIndexAddrs>(cache_tuple));
+  return cache;
+}
+
 std::vector<CacheKey> UnpackCacheKeys(const std::vector<CacheKeyTuple> &cache_key_tuples) {
   std::vector<CacheKey> cache_keys;
   cache_keys.reserve(cache_key_tuples.size());
@@ -179,6 +188,13 @@ ge::Status LLMDataDistWrapper::CopyCache(CopyCacheParamTuple copy_cache_param) {
 ge::Status LLMDataDistWrapper::RemoveCacheKey(const CacheKeyTuple &cache_key_tuple) {
   GE_CHECK_NOTNULL(llm_data_dist);
   return llm_data_dist->RemoveCacheKey(UnpackCacheKey(cache_key_tuple));
+}
+
+ge::Status LLMDataDistWrapper::SwapBlocks(const CacheTuple &src, const CacheTuple &dst, const uint64_t block_size,
+                                          const uint32_t type,
+                                          const std::vector<std::pair<int64_t, int64_t>> &block_mapping) {
+  GE_CHECK_NOTNULL(llm_data_dist);
+  return llm_data_dist->SwapBlocks(UnpackCacheTuple(src), UnpackCacheTuple(dst), block_size, type, block_mapping);
 }
 
 ge::Status LLMDataDistWrapper::SwitchRole(const string &role, map<std::string, std::string> &options) {

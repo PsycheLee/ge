@@ -46,6 +46,7 @@ class UdfExecutorClient : public PneExecutorClient {
   void GetAbnormalModelInsName(std::map<uint32_t, std::vector<std::string>> &abnormal_model_instances_name) override;
   void UpdateModelInsNameByPid(pid_t pid);
   Status ClearModelRunningData(uint32_t model_id, int32_t type, const std::set<int32_t> &device_ids) override;
+  Status DataFlowExceptionNotify(const deployer::DataFlowExceptionNotifyRequest &req_body) override;
 
  protected:
   virtual void NotifySubprocessShutdown(pid_t pid) const;
@@ -95,6 +96,9 @@ class UdfExecutorClient : public PneExecutorClient {
   void RecordPidWithNpuDeviceId(int32_t queue_owner_pid,
       deployer::ExecutorRequest_ModelQueuesAttrs model_queues_attrs);
   std::string GetPidModelInstanceName(pid_t child_pid);
+  Status GetModelMessageClients(uint32_t root_model_id,
+                                std::map<pid_t, std::shared_ptr<ExecutorMessageClient>> &pid_and_message_clients);
+
  private:
   static std::atomic<uint64_t> load_model_message_id_;
   static std::mutex vec_mutex_;

@@ -20,8 +20,11 @@ class CpuTasks {
   static Status ExecuteModelClearTask(const int32_t clear_type,
                                       const std::vector<uint32_t> &davinci_model_runtime_ids);
   static Status ExecuteCheckSupported(const std::string &kernel_name, bool &is_supported);
-
+  static Status ExceptionNotify(const std::vector<uint32_t> &davinci_model_runtime_ids, uint32_t type,
+                                uint64_t trans_id);
+  static Status CheckSupportExceptionNotify();
  private:
+  static Status CheckAicpuTsKernelSupported(const std::string &aicpu_ts_kernel_name, bool &is_supported);
   static Status ExecuteKernel(const std::string &kernel_name, const std::vector<uint8_t> &args);
 };
 }  // namespace ge

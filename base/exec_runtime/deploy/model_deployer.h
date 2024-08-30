@@ -25,6 +25,16 @@ constexpr uint32_t kCallbackStartRedeploy = 1U;
 constexpr uint32_t kCallbackDynamicSched = 2U;
 constexpr uint32_t kCallbackFailedRedeploy = 3U;
 constexpr uint32_t kCallbackRedeployDone = 4U;
+struct UserExceptionNotify {
+  uint32_t type = 0;  // 0: exception occurred, 1: exception expired
+  int32_t exception_code = 0;
+  uint64_t trans_id = 0;
+  uint64_t user_context_id = 0;
+  std::string scope;
+  const void *exception_context = nullptr;
+  uint32_t exception_context_len = 0;
+};
+
 struct DeployResult {
   uint32_t model_id;
   std::vector<DeployQueueAttr> input_queue_attrs;
@@ -34,6 +44,8 @@ struct DeployResult {
   std::vector<std::vector<DeployQueueAttr>> broadcast_input_queue_attrs;
   std::vector<Endpoint> event_relations;
   std::function<Status(void)> dev_abnormal_callback;
+  // exception notify function.
+  std::function<void(const UserExceptionNotify&)> exception_notify_callback;
   size_t replica_num = 1U;
   std::string input_model_name;
   bool deploy_with_flow = true;
@@ -47,6 +59,7 @@ struct DeployResult {
   DeployPlan::AbnormalStatusCallbackInfo *abnormal_status_callback_info = nullptr;
   // 内层集合是同一个device上裁边场景具有连接关系的模型集合
   std::vector<std::unordered_set<std::string>> model_trimming_edges_model_instances;
+  InputAlignAttrs input_align_attrs = {};
 };
 
 class ModelDeployer {

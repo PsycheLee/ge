@@ -626,7 +626,8 @@ Status HeterogeneousExchangeService::Enqueue(int32_t device_id, uint32_t queue_i
 }
 
 Status HeterogeneousExchangeService::CheckResult(void *head_buf, size_t head_size, ControlInfo &control_info) {
-  if ((head_buf != nullptr) && (head_size > kMbufHeadEndOfSequencePos)) {
+  GE_CHECK_NOTNULL(head_buf);
+  if (head_size > kMbufHeadEndOfSequencePos) {
     uint64_t value = PtrToValue(head_buf);
     uint8_t end_of_sequence = *(reinterpret_cast<uint8_t *>(value + kMbufHeadEndOfSequencePos));
     if (end_of_sequence == kEndOfSequenceFlag) {
@@ -634,16 +635,6 @@ Status HeterogeneousExchangeService::CheckResult(void *head_buf, size_t head_siz
       GELOGI("[Dequeue] End of sequence is coming.");
       return SUCCESS;
     }
-  }
-
-  if ((head_buf != nullptr) && (head_size >= sizeof(MsgInfo))) {
-    MsgInfo *msg_info = reinterpret_cast<MsgInfo *>(static_cast<char_t *>(head_buf) + head_size - sizeof(MsgInfo));
-    if (control_info.msg_info != nullptr) {
-      *control_info.msg_info = *msg_info;
-    }
-    GE_CHK_BOOL_RET_STATUS(msg_info->ret_code == 0, static_cast<Status>(msg_info->ret_code),
-                           "Faild to execute model, error code = %d, trans id = %lu", msg_info->ret_code,
-                           msg_info->trans_id);
   }
 
   if (head_size < kMaxUserDataSize) {
@@ -654,6 +645,16 @@ Status HeterogeneousExchangeService::CheckResult(void *head_buf, size_t head_siz
   const auto cpy_ret = memcpy_s(control_info.user_data, kMaxUserDataSize, head_buf, kMaxUserDataSize);
   GE_ASSERT_EOK(cpy_ret, "Failed to get user data, memcpy_s error, dst size[%zu], src size[%zu], ret[%d].",
                 kMaxUserDataSize, kMaxUserDataSize, cpy_ret);
+
+  if (head_size >= sizeof(MsgInfo)) {
+    MsgInfo *msg_info = reinterpret_cast<MsgInfo *>(static_cast<char_t *>(head_buf) + head_size - sizeof(MsgInfo));
+    if (control_info.msg_info != nullptr) {
+      *control_info.msg_info = *msg_info;
+    }
+    GE_CHK_BOOL_RET_STATUS(msg_info->ret_code == 0, static_cast<Status>(msg_info->ret_code),
+                           "Failed to execute model, error code = %d, trans id = %lu", msg_info->ret_code,
+                           msg_info->trans_id);
+  }
   return SUCCESS;
 }
 

@@ -65,12 +65,17 @@ class ExecutorContext {
     void SetExecuteTimes(int32_t execute_times);
     void SetEschedPriority(int32_t esched_process_priority, int32_t esched_event_priority);
     void SetIsDynamicProxyControlled(const bool is_dynamic_proxy_controlled);
+    void SetScope(const std::string &scope);
+    const std::string &GetScope() const;
+    bool IsInvokedNN() const;
+    void SetEnableExceptionCatch(bool enable_exception_catch);
+    bool IsEnableExceptionCatch() const;
     Status GetModel(GeRootModelPtr &root_model);
     void SetModel(const PneModelPtr &pne_model);
-    virtual Status GetClearModelHandle(std::vector<uint32_t> &davinci_model_runtime_ids,
-                               std::vector<ExecutorContext::ModelHandle *> &dynamic_model_handles);
+    virtual Status GetModelRuntimeIdOrHandle(std::vector<uint32_t> &davinci_model_runtime_ids,
+                                             std::vector<ExecutorContext::ModelHandle *> &dynamic_model_handles);
     virtual Status ClearModel(const int32_t clear_type);
-
+    virtual Status ExceptionNotify(uint32_t type, uint64_t trans_id);
    protected:
     virtual Status DoLoadModel(const std::shared_ptr<GeRootModel> &root_model,
                                const LoadParam &params);
@@ -99,6 +104,9 @@ class ExecutorContext {
     GeRootModelPtr root_model_;
     int32_t execute_times_ = -1; // execute times
     bool is_dynamic_proxy_controlled_ = false;  // control dynamic model execution by proxy process
+    bool is_invoked_nn_ = false;
+    bool enable_exception_catch_ = false;
+    std::string scope_;  // data flow exception scope
   };
 
   Status Initialize() const;

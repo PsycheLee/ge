@@ -69,6 +69,10 @@ void DeployState::SetIsDynamicSched(const bool is_dynamic_sched) {
   is_dynamic_sched_ = is_dynamic_sched;
 }
 
+void DeployState::SetEnableExceptionCatch(const bool enable_exception_catch) {
+  enable_exception_catch_ = enable_exception_catch;
+}
+
 bool DeployState::IsEnableExceptionCatch() const {
   return enable_exception_catch_;
 }

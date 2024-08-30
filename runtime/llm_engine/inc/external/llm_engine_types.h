@@ -83,7 +83,7 @@ class LLMReq {
   uint64_t req_id_{kInvalidReqId};
   // 请求prompt的句子长度，做完padding的值， 用于申请prompt的KVCache
   uint64_t prompt_length_{0UL};
-  uint64_t prompt_cluster_id_{0UL};  // in/out， runPrompt的输出， runecoder的输入
+  uint64_t prompt_cluster_id_{0UL};
   uint64_t decoder_cluster_id_{0UL};
   uint64_t prefix_id_{kInvalidPrefixId};
   uint64_t sequence_length_{0UL};

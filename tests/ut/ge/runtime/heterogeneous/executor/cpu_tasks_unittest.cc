@@ -39,6 +39,23 @@ TEST_F(CpuTasksTest, testExecuteModelClearTask) {
   EXPECT_EQ(ret, SUCCESS);
 }
 
+TEST_F(CpuTasksTest, testExceptionNotify) {
+  const std::vector<uint32_t> davinci_model_runtime_ids = {0, 1};
+  uint32_t type = 0;
+  uint64_t trans_id = 1;
+  auto ret = CpuTasks::ExceptionNotify(davinci_model_runtime_ids, type, trans_id);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST_F(CpuTasksTest, testCheckExceptionNotify) {
+  auto ret = CpuTasks::CheckSupportExceptionNotify();
+  EXPECT_EQ(ret, SUCCESS);
+  g_runtime_stub_mock = "rtCpuKernelLaunch";
+  ret = CpuTasks::CheckSupportExceptionNotify();
+  EXPECT_NE(ret, SUCCESS);
+  g_runtime_stub_mock.clear();
+}
+
 TEST_F(CpuTasksTest, testExecuteModeCheckSupported) {
   bool is_supported = false;
   auto ret = CpuTasks::ExecuteCheckSupported("test1", is_supported);

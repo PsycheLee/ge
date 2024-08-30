@@ -253,6 +253,17 @@ int32_t PyModelFetchStatus(uint64_t model_id) {
   return num_free_blocks;
 }
 
+std::vector<std::pair<int64_t, int64_t>> PyDictToVector(const py::dict &py_dict) {
+  std::vector<std::pair<int64_t, int64_t>> result;
+
+  for (const auto &item : py_dict) {
+    int64_t key = item.first.cast<int64_t>();
+    int64_t value = item.second.cast<int64_t>();
+    result.emplace_back(key, value);
+  }
+  return result;
+}
+
 void BindLlmEngine(py::module &m) {
   (void) m.def("add_model_v1", &PyLLMEngineAddModel, py::call_guard<py::gil_scoped_release>());
   (void) m.def("create_llm_engine", &PyCreateLlmEngine, py::call_guard<py::gil_scoped_release>());
@@ -328,6 +339,8 @@ void BuildDataDistFuncs(py::module &m) {
   (void) m.def("switch_role", &LLMDataDistWrapper::SwitchRole, py::call_guard<py::gil_scoped_release>());
   (void) m.def("add_model", &LLMDataDistWrapper::AddModel, py::call_guard<py::gil_scoped_release>());
   (void) m.def("run_model", &LLMDataDistWrapper::RunModel, py::call_guard<py::gil_scoped_release>());
+  (void) m.def("swap_blocks", &LLMDataDistWrapper::SwapBlocks, py::call_guard<py::gil_scoped_release>());
+  (void) m.def("dict_to_vector", &PyDictToVector, py::call_guard<py::gil_scoped_release>());
 }
 
 PYBIND11_MODULE(llm_wrapper, m) {

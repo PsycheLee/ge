@@ -243,6 +243,35 @@ Status BuiltinExecutorClient::ClearModelRunningData(uint32_t model_id, int32_t t
   return SUCCESS;
 }
 
+Status BuiltinExecutorClient::DataFlowExceptionNotify(const deployer::DataFlowExceptionNotifyRequest &req_body) {
+  if (!is_valid_) {
+    GELOGI("Executor is not valid.");
+    return SUCCESS;
+  }
+  deployer::ExecutorRequest executor_request;
+  executor_request.set_type(deployer::ExecutorRequestType::kExecutorExceptionNotify);
+  auto exception_notify_req_body = executor_request.mutable_exception_notify_request();
+  GE_CHECK_NOTNULL(exception_notify_req_body);
+  *exception_notify_req_body = req_body;
+
+  deployer::ExecutorResponse executor_response;
+  GE_CHK_STATUS_RET(
+      message_client_->SendRequest(executor_request, executor_response),
+      "[DataFlowExceptionNotify] Failed to send request to executor, device_id = %d, trans_id = %lu, type=%u",
+      GetDeviceId(), exception_notify_req_body->exception_notify().trans_id(),
+      exception_notify_req_body->exception_notify().type());
+  if (executor_response.error_code() != SUCCESS) {
+    GELOGE(FAILED, "[DataFlowExceptionNotify] failed, request = %s, error_code=%u, error_message = %s",
+           executor_request.DebugString().c_str(), executor_response.error_code(),
+           executor_response.error_message().c_str());
+    return FAILED;
+  }
+  GELOGI("send request to executor end, device_id = %d, trans_id = %lu, type=%u", GetDeviceId(),
+         exception_notify_req_body->exception_notify().trans_id(),
+         exception_notify_req_body->exception_notify().type());
+  return SUCCESS;
+}
+
 ProcStatus BuiltinExecutorClient::GetSubProcStat() {
   if (!heartbeat_listening_) {
     return ProcStatus::NORMAL;

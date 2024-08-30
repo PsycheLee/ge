@@ -639,6 +639,8 @@ Status ExecutorContext::LoadModel(const deployer::ExecutorRequest_LoadModelReque
   GE_CHECK_NOTNULL(handle);
   handle->SetExecuteTimes(request.execute_times());
   handle->SetIsDynamicProxyControlled(request.is_dynamic_proxy_controlled());
+  handle->SetScope(request.scope());
+  handle->SetEnableExceptionCatch(request.enable_exception_catch());
   GE_CHK_STATUS_RET_NOLOG(ParseModelEschedPriority(request, *handle));
   GELOGD("Begin to load model, root_model_id = %u, submodel_id = %u, path = %s, is_dynamic_proxy_controlled = %d.",
          root_model_id, sub_model_id, model_path.c_str(), static_cast<int32_t>(request.is_dynamic_proxy_controlled()));
@@ -684,7 +686,7 @@ void ExecutorContext::ModelHandle::SetModel(const PneModelPtr &pne_model) {
   root_model_ = std::dynamic_pointer_cast<GeRootModel>(pne_model);
 }
 
-Status ExecutorContext::ModelHandle::GetClearModelHandle(std::vector<uint32_t> &davinci_model_runtime_ids,
+Status ExecutorContext::ModelHandle::GetModelRuntimeIdOrHandle(std::vector<uint32_t> &davinci_model_runtime_ids,
   std::vector<ExecutorContext::ModelHandle *> &dynamic_model_handles) {
   if (inner_model_id_ != UINT32_MAX) {
     uint32_t model_runtime_id = UINT32_MAX;
@@ -710,7 +712,9 @@ Status ExecutorContext::ModelHandle::GetClearModelHandle(std::vector<uint32_t> &
 Status ExecutorContext::ModelHandle::ClearModel(const int32_t clear_type) {
   return dynamic_model_executor_->ClearModel(clear_type);
 }
-
+Status ExecutorContext::ModelHandle::ExceptionNotify(uint32_t type, uint64_t trans_id) {
+  return dynamic_model_executor_->ExceptionNotify(type, trans_id);
+}
 Status ExecutorContext::ModelHandle::ParseModel(const std::string &model_path) {
   GELOGD("Begin to to parse model[%s].", model_path.c_str());
   return model_parser_.ParseModel(model_path);
@@ -794,7 +798,7 @@ Status ExecutorContext::ModelHandle::DoLoadModelWithEvent(const std::shared_ptr<
 Status ExecutorContext::ModelHandle::CheckAicpuAlignTask(InputAlignAttrs &input_align_attrs) {
   // input_align_attrs.cache_num will be set 0 until aicpusd support gather dequeue task
   if (input_align_attrs.align_max_cache_num == 0U) {
-    GELOGD("No need to check gather duequeue task result cache number is 0.");
+    GELOGD("No need to check gather dequeue task result cache number is 0.");
     return SUCCESS;
   }
   bool is_gather_supported = false;
@@ -826,8 +830,13 @@ Status ExecutorContext::ModelHandle::DoLoadModelWithQ(const std::shared_ptr<GeRo
   model_queue_param.is_dynamic_sched = params.is_dynamic_sched;
   model_queue_param.need_report_status = params.need_report_status;
   model_queue_param.is_head = params.is_head;
-  model_queue_param.input_align_attrs = params.input_align_attrs;
-  (void)AttrUtils::GetBool(root_model_->GetRootGraph(), kAttrNameInvokedByBuiltIn, model_queue_param.no_need_check_inputs);
+  (void)AttrUtils::GetBool(root_model_->GetRootGraph(), ATTR_NAME_DATA_FLOW_UDF_INVOKED_NN, is_invoked_nn_);
+  // invoked nn no need align
+  if (!is_invoked_nn_) {
+    model_queue_param.input_align_attrs = params.input_align_attrs;
+  }
+  (void)AttrUtils::GetBool(root_model_->GetRootGraph(), kAttrNameInvokedByBuiltIn,
+                           model_queue_param.no_need_check_inputs);
   bool is_host = GetContext().GetHostExecFlag();
   bool is_dynamic = false;
   GE_CHK_STATUS_RET_NOLOG(root_model->CheckIsUnknownShape(is_dynamic));
@@ -836,9 +845,12 @@ Status ExecutorContext::ModelHandle::DoLoadModelWithQ(const std::shared_ptr<GeRo
   if (is_dynamic_proxy_controlled_) {
     GELOGD("Load proxy dynamic model, is_dynamic = %d, is_dynamic_proxy_controlled = %d.",
            static_cast<int32_t>(is_dynamic), static_cast<int32_t>(is_dynamic_proxy_controlled_));
+    if (IsEnableExceptionCatch()) {
+      GE_CHK_STATUS_RET(CpuTasks::CheckSupportExceptionNotify(), "aicpu does not support exception catch.");
+    }
     // dynamic proxy and static model check kernel supported by task.
     GE_CHK_STATUS_RET(CheckAicpuAlignTask(model_queue_param.input_align_attrs),
-                      "[Check][Algin] attrs failed.");
+                      "[Check][Align] attrs failed.");
     dynamic_model_executor_ = CreateProxyDynamicModelExecutor();
     GE_CHECK_NOTNULL(dynamic_model_executor_);
     GE_CHK_STATUS_RET_NOLOG(dynamic_model_executor_->Initialize());
@@ -854,6 +866,10 @@ Status ExecutorContext::ModelHandle::DoLoadModelWithQ(const std::shared_ptr<GeRo
     dynamic_model_executor_ = CreateDynamicModelExecutor(is_host);
     GE_CHECK_NOTNULL(dynamic_model_executor_);
     GE_CHK_STATUS_RET_NOLOG(dynamic_model_executor_->Initialize());
+    if (IsEnableExceptionCatch()) {
+      GE_CHK_STATUS_RET(dynamic_model_executor_->CheckLocalAicpuSupportExceptionNotify(),
+                        "local aicpu does not support exception catch.");
+    }
     dynamic_model_executor_->SetModelEschedPriority(esched_process_priority_, esched_event_priority_);
     GE_CHK_STATUS_RET_NOLOG(dynamic_model_executor_->LoadModel(root_model, model_queue_param));
     GE_TIMESTAMP_EVENT_END(LoadModel, "LoadDynamicModel");
@@ -870,6 +886,9 @@ Status ExecutorContext::ModelHandle::DoLoadModelWithQ(const std::shared_ptr<GeRo
     GE_CHK_STATUS_RET(executor.LoadModelWithoutQ(inner_model_id_, root_model), "[LoadModelWithoutQ] failed");
     GE_TIMESTAMP_EVENT_END(LoadModel, "LoadModelWithoutQ");
   } else {
+    if (IsEnableExceptionCatch()) {
+      GE_CHK_STATUS_RET(CpuTasks::CheckSupportExceptionNotify(), "aicpu not support exception catch.");
+    }
     GE_CHK_STATUS_RET(CpuTasks::ExecuteModelEschedPriorityTask(esched_process_priority_, esched_event_priority_));
     GE_CHK_STATUS_RET(CheckAicpuAlignTask(model_queue_param.input_align_attrs),
                       "[Check][Algin] attrs failed.");
@@ -914,5 +933,20 @@ void ExecutorContext::ModelHandle::SetIsDynamicProxyControlled(const bool is_dyn
 void ExecutorContext::ModelHandle::SetEschedPriority(int32_t esched_process_priority, int32_t esched_event_priority) {
   esched_process_priority_ = esched_process_priority;
   esched_event_priority_ = esched_event_priority;
+}
+void ExecutorContext::ModelHandle::SetScope(const std::string &scope) {
+  scope_ = scope;
+}
+const std::string &ExecutorContext::ModelHandle::GetScope() const {
+  return scope_;
+}
+bool ExecutorContext::ModelHandle::IsInvokedNN() const {
+  return is_invoked_nn_;
+}
+void ExecutorContext::ModelHandle::SetEnableExceptionCatch(bool enable_exception_catch) {
+  enable_exception_catch_ = enable_exception_catch;
+}
+bool ExecutorContext::ModelHandle::IsEnableExceptionCatch() const {
+  return enable_exception_catch_;
 }
 }  // namespace ge

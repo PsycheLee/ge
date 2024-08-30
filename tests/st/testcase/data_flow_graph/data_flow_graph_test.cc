@@ -12,6 +12,7 @@
 #include <fstream>
 #include "external/ge/ge_api.h"
 #include "external/flow_graph/data_flow.h"
+#include "external/runtime/rt_error_codes.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "ge_graph_dsl/graph_dsl.h"
@@ -84,7 +85,7 @@ Graph BuildDataFlowGraphInvokeKeyRepeat(const std::string &name) {
   return flow_graph.ToGeGraph();
 }
 
-Graph BuildDataFlowGraphWithHostUdfCallNn(const std::string &name) {
+Graph BuildDataFlowGraphWithHostUdfCallNn(const std::string &name, bool enable_exception = false) {
   auto data0 = dflow::FlowData("Data0", 0);
   auto data1 = dflow::FlowData("Data1", 1);
   auto node0 = dflow::FlowNode("node0", 2, 2).SetInput(0,data0).SetInput(1, data1);
@@ -113,7 +114,12 @@ Graph BuildDataFlowGraphWithHostUdfCallNn(const std::string &name) {
 
   dflow::FlowGraph flow_graph(name.c_str());
   flow_graph.SetInputs(inputsOperator).SetOutputs(outputsOperator);
-  flow_graph.SetInputsAlignAttrs(100, 30 * 1000);
+  flow_graph.SetInputsAlignAttrs(6, 30 * 1000);
+  // todo use interface to set catch exception
+  if (enable_exception) {
+    auto compute_graph = GraphUtilsEx::GetComputeGraph(flow_graph.ToGeGraph());
+    AttrUtils::SetBool(compute_graph, "_enable_exception_catch", enable_exception);
+  }
   return flow_graph.ToGeGraph();
 }
 
@@ -548,6 +554,62 @@ bool CheckCacheResult(const std::string &cache_dir, const std::string &graph_key
   return true;
 }
 
+struct StubMbufInfo {
+  size_t size = 0;
+  size_t len = 0;
+};
+class RuntimeMock : public RuntimeStub {
+ public:
+  rtError_t rtGetIsHeterogenous(int32_t *heterogeneous) override {
+    *heterogeneous = 1;
+    return RT_ERROR_NONE;
+  }
+
+  rtError_t rtMbufAlloc(rtMbufPtr_t *mbuf, uint64_t size) override {
+    *mbuf = malloc(size);
+    std::lock_guard<std::mutex> lk(mt_);
+    mbuf_info_.emplace(*mbuf, StubMbufInfo{size, size});
+    return 0;
+  }
+
+  rtError_t rtMbufFree(rtMbufPtr_t mbuf) override {
+    if (mbuf == nullptr) {
+      return 0;
+    }
+    std::lock_guard<std::mutex> lk(mt_);
+    mbuf_info_.erase(mbuf);
+    free(mbuf);
+    return 0;
+  }
+
+  rtError_t rtMbufGetBuffAddr(rtMbufPtr_t mbuf, void **databuf) override {
+    *databuf = mbuf;
+    return 0;
+  }
+
+  rtError_t rtMbufGetBuffSize(rtMbufPtr_t mbuf, uint64_t *size) override {
+    std::lock_guard<std::mutex> lk(mt_);
+    auto find_ret = mbuf_info_.find(mbuf);
+    if (find_ret == mbuf_info_.cend()) {
+      return RT_FAILED;
+    }
+    *size = find_ret->second.size;
+    return 0;
+  }
+
+  rtError_t rtMbufGetPrivInfo(rtMbufPtr_t mbuf, void **priv, uint64_t *size) override {
+    static char priv_fake[256] = {};
+    *priv = priv_fake;
+    *size = 256;
+    return 0;
+  }
+
+ private:
+  std::mutex mt_;
+  std::map<rtMbufPtr_t, StubMbufInfo> mbuf_info_;
+
+};
+
 void *mock_handle = nullptr;
 
 class ExchangeServiceMock : public ExchangeService {
@@ -579,14 +641,8 @@ class ExchangeServiceMock : public ExchangeService {
     return 0;
   }
 
-  Status DequeueTensor(const int32_t device_id, const uint32_t queue_id, GeTensor &tensor,
-                       ControlInfo &control_info) override {
-    return 0;
-  }
-
-  Status DequeueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t *m_buf, int32_t timeout) override {
-    return 0;
-  }
+  MOCK_METHOD4(DequeueTensor, Status(int32_t, uint32_t, GeTensor & , ExchangeService::ControlInfo &));
+  MOCK_METHOD4(DequeueMbuf, Status(int32_t, uint32_t, rtMbufPtr_t *, int32_t));
 
   void ResetQueueInfo(const int32_t device_id, const uint32_t queue_id) override {
     return;
@@ -599,17 +655,58 @@ class ExchangeServiceMock : public ExchangeService {
 
   MOCK_METHOD5(Dequeue, Status(int32_t, uint32_t, void *, size_t, ExchangeService::ControlInfo &));
 };
-
+#include "graph/flow_graph/data_flow_attr_define.h"
 class ModelDeployerMock : public ModelDeployer {
  public:
   Status DeployModel(const FlowModelPtr &flow_model, const vector<uint32_t> &input_queue_ids,
                      const vector<uint32_t> &output_queue_ids, DeployResult &deploy_result) override {
     deploy_result.input_queue_attrs = {{1, 0, 0}, {2, 0, 0}, {3, 0, 0}};
-    deploy_result.output_queue_attrs = {{4, 0, 0}};
+    deploy_result.output_queue_attrs = {{4, 0, 0}, {5, 0, 0}};
+    GetModelInputAlignAttrs(flow_model->GetRootGraph(), deploy_result.input_align_attrs);
+    (void)AttrUtils::GetBool(flow_model->GetRootGraph(), dflow::ATTR_NAME_DATA_FLOW_ENABLE_EXCEPTION_CATCH,
+                             deploy_result.is_exception_catch);
+    if (deploy_result.is_exception_catch) {
+      deploy_result.status_output_queue_attrs = {{101, 0, 0}};
+      deploy_result.exception_notify_callback = [](const UserExceptionNotify &notify) {};
+    }
+    deploy_result.dev_abnormal_callback = []() { return SUCCESS; };
     return SUCCESS;
   }
 
   Status Undeploy(uint32_t model_id) override {
+    return SUCCESS;
+  }
+
+  Status GetModelInputAlignAttrs(const ComputeGraphPtr &root_graph, InputAlignAttrs &input_align_attrs) {
+    GE_CHECK_NOTNULL(root_graph);
+    int64_t cache_num = 0;
+    if (AttrUtils::GetInt(root_graph, dflow::ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_MAX_CACHE_NUM, cache_num)) {
+      // max cache num is 1024.
+      GE_CHK_BOOL_RET_STATUS((cache_num >= 0) && (cache_num <= 1024), PARAM_INVALID,
+                             "attr[%s]=%ld is out of range [0, 1024]",
+                             dflow::ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_MAX_CACHE_NUM, cache_num);
+    } else {
+      GELOGI("no align attrs configured, graph=%s.", root_graph->GetName().c_str());
+      return SUCCESS;
+    }
+    int64_t timeout = 0;
+    if (AttrUtils::GetInt(root_graph, dflow::ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_TIMEOUT, timeout)) {
+      // -1 means no time out, max value is 600 * 1000ms
+      GE_CHK_BOOL_RET_STATUS((timeout == (-1)) || ((timeout > 0) && (timeout <= 600 * 1000)), PARAM_INVALID,
+                             "attr[%s]=%ld is invalid, must be -1 or in range(0, 600 * 1000]",
+                             dflow::ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_TIMEOUT, timeout);
+    } else {
+      GELOGE(PARAM_INVALID, "attr[%s] is not configured, graph=%s.",
+             dflow::ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_MAX_CACHE_NUM, root_graph->GetName().c_str());
+      return PARAM_INVALID;
+    }
+    bool drop_when_not_aligned = false;
+    (void)AttrUtils::GetBool(root_graph, dflow::ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_DROPOUT, drop_when_not_aligned);
+    GELOGI("graph[%s] align attrs, align_max_cache_num=%ld, align_timeout=%ld, drop_when_not_align=%d.",
+           root_graph->GetName().c_str(), cache_num, timeout, static_cast<int32_t>(drop_when_not_aligned));
+    input_align_attrs.align_max_cache_num = static_cast<int32_t>(cache_num);
+    input_align_attrs.align_timeout = static_cast<int32_t>(timeout);
+    input_align_attrs.drop_when_not_align = drop_when_not_aligned;
     return SUCCESS;
   }
 };
@@ -1650,6 +1747,43 @@ TEST_F(DataFlowGraphTest, Build_with_shape_range_success) {
   ASSERT_EQ(ret, SUCCESS);
 }
 
+rtMbufPtr_t GenerateExceptionBuf(const std::string &scope, uint64_t trans_id, int32_t exception_code) {
+  domi::SubmodelStatus submodel_status;
+  submodel_status.set_msg_type(1);
+  auto exception = submodel_status.mutable_exception();
+  exception->set_scope(scope);
+  exception->set_trans_id(trans_id);
+  exception->set_exception_code(exception_code);
+  uint8_t user_context[256] = {};
+  exception->set_exception_context(user_context, sizeof(user_context));
+  rtMbufPtr_t req_msg_mbuf = nullptr;
+  ScopeGuard guard([&req_msg_mbuf]() {
+    if (req_msg_mbuf != nullptr) {
+      rtMbufFree(req_msg_mbuf);
+    }
+  });
+  void *input_buffer = nullptr;
+  auto req_msg_mbuf_size = submodel_status.ByteSizeLong();
+  auto rt_ret = rtMbufAlloc(&req_msg_mbuf, req_msg_mbuf_size);
+  if (rt_ret != RT_ERROR_NONE) {
+    return nullptr;
+  }
+  rt_ret = rtMbufSetDataLen(req_msg_mbuf, req_msg_mbuf_size);
+  if (rt_ret != RT_ERROR_NONE) {
+    return nullptr;
+  }
+  rt_ret = rtMbufGetBuffAddr(req_msg_mbuf, &input_buffer);
+  if (rt_ret != RT_ERROR_NONE) {
+    return nullptr;
+  }
+  bool serial_ret = submodel_status.SerializeToArray(input_buffer, static_cast<int32_t>(req_msg_mbuf_size));
+  if (!serial_ret) {
+    return nullptr;
+  }
+  guard.Dismiss();
+  return req_msg_mbuf;
+}
+
 TEST_F(DataFlowGraphTest, Build_host_udf_call_nn_with_deploy_info) {
   constexpr const char *file_name = "./st_data_flow_deploy_info.json";
   std::ofstream json_file(file_name);
@@ -1672,13 +1806,14 @@ TEST_F(DataFlowGraphTest, Build_host_udf_call_nn_with_deploy_info) {
   mock_handle = (void *)0xffffffff;
   std::map<std::string, std::string> options_runtime;
   ASSERT_EQ(ExecutionRuntime::InitHeterogeneousRuntime(options_runtime), SUCCESS);
+  auto runtime = (ExecutionRuntimeMock *)ExecutionRuntime::GetInstance();
+  EXPECT_CALL(runtime->exchange_service_, DequeueMbuf)
+      .WillRepeatedly(Return(RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY)));
+  EXPECT_CALL(runtime->exchange_service_, DequeueTensor).WillRepeatedly(Return(SUCCESS));
+
   ge::ProcessNodeEngineRegisterar udf_engine_register __attribute__((unused)) (
       PNE_ID_UDF, []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::UdfProcessNodeEngine(); });
-  auto graph = BuildDataFlowGraphWithHostUdfCallNn("host_call_nn");
-  // todo use interface to set catch exception
-  const bool exception_catch = true;
-  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
-  AttrUtils::SetBool(compute_graph, "_enable_exception_catch", exception_catch);
+  auto graph = BuildDataFlowGraphWithHostUdfCallNn("host_call_nn", true);
 
   map<AscendString, AscendString> session_options = {};
   map<AscendString, AscendString> graph_options = {{"ge.experiment.data_flow_deploy_info_path", file_name}};
@@ -1687,6 +1822,122 @@ TEST_F(DataFlowGraphTest, Build_host_udf_call_nn_with_deploy_info) {
   session.AddGraph(1, graph, graph_options);
   auto ret = session.BuildGraph(1, inputs);
   ASSERT_EQ(ret, SUCCESS);
+
+  std::vector<Tensor> output;
+  DataFlowInfo info;
+  int32_t timeout = 2000;
+  ret = session.FetchDataFlowGraph(1, output, info, timeout);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(output.size(), 2);
+  output.clear();
+  // align must fetch same index
+  ret = session.FetchDataFlowGraph(1, {0},output, info, timeout);
+  EXPECT_NE(ret, SUCCESS);
+  ret = session.FetchDataFlowGraph(1, {0, 1}, output, info, timeout);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(output.size(), 2);
+  output.clear();
+
+  EXPECT_CALL(runtime->exchange_service_, DequeueTensor).WillRepeatedly(Return(ACL_ERROR_GE_REDEPLOYING));
+  ret = session.FetchDataFlowGraph(1, output, info, timeout);
+  EXPECT_EQ(ret, ACL_ERROR_GE_REDEPLOYING);
+
+  EXPECT_CALL(runtime->exchange_service_, DequeueTensor)
+      .WillOnce(Return(RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY)))
+      .WillRepeatedly(Return(ACL_ERROR_GE_REDEPLOYING));
+  ret = session.FetchDataFlowGraph(1, output, info, timeout);
+  EXPECT_EQ(ret, ACL_ERROR_GE_REDEPLOYING);
+
+  struct TmpHeadInfo {
+    uint64_t trans_id;
+    uint32_t data_label;
+    int32_t ret_code;
+    uint64_t start_time;
+  };
+  std::mutex queue_mt;
+  std::queue<TmpHeadInfo> head_info_queue;
+  head_info_queue.emplace(TmpHeadInfo{1, 100, 0, 1}); // 0
+  head_info_queue.emplace(TmpHeadInfo{1, 101, 999, 2}); // 1
+  head_info_queue.emplace(TmpHeadInfo{2, 100, 0, 3}); // 0
+  head_info_queue.emplace(TmpHeadInfo{1, 100, 0, 1}); // 1
+  head_info_queue.emplace(TmpHeadInfo{1, 101, 999, 2}); // 0
+  head_info_queue.emplace(TmpHeadInfo{2, 100, 0, 3}); // 1
+
+  auto func = [&head_info_queue, &queue_mt](const int32_t device_id, const uint32_t queue_id, GeTensor &tensor,
+                                               ExchangeService::ControlInfo &control_info) {
+    std::lock_guard<std::mutex> lk(queue_mt);
+    if (head_info_queue.empty()) {
+      return RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY);
+    }
+    const auto &trans_id_data_label = head_info_queue.front();
+    control_info.msg_info->trans_id = trans_id_data_label.trans_id;
+    control_info.msg_info->data_label = trans_id_data_label.data_label;
+    control_info.msg_info->ret_code = trans_id_data_label.ret_code;
+    control_info.msg_info->start_time = trans_id_data_label.start_time;
+    head_info_queue.pop();
+    return SUCCESS;
+  };
+  EXPECT_CALL(runtime->exchange_service_, DequeueTensor).WillRepeatedly(Invoke(func));
+  std::map<uint64_t, int32_t> start_time_ret_map;
+  for (int32_t i = 0; i < 3; ++i) {
+    ret = session.FetchDataFlowGraph(1, output, info, timeout);
+    start_time_ret_map[info.GetStartTime()] = ret;
+    output.clear();
+  }
+  std::map<uint64_t, int32_t> expect_map = {{1, 0}, {2, 999}, {3, 0}};
+  EXPECT_EQ(start_time_ret_map, expect_map);
+  EXPECT_TRUE(head_info_queue.empty());
+  ret = session.FetchDataFlowGraph(1, output, info, 100);
+  EXPECT_EQ(ret, ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT);
+  EXPECT_EQ(output.size(), 0);
+  {
+    std::lock_guard<std::mutex> lk(queue_mt);
+    head_info_queue.emplace(TmpHeadInfo{1, 100, 0, 4});
+    head_info_queue.emplace(TmpHeadInfo{1, 101, 0, 5});
+    head_info_queue.emplace(TmpHeadInfo{1, 102, 0, 6});
+    head_info_queue.emplace(TmpHeadInfo{2, 0, 0, 7});
+    head_info_queue.emplace(TmpHeadInfo{3, 0, 0, 8});
+    head_info_queue.emplace(TmpHeadInfo{4, 0, 0, 9});
+    head_info_queue.emplace(TmpHeadInfo{5, 0, 0, 10});
+  }
+  // data not align and over limit
+  ret = session.FetchDataFlowGraph(1, output, info, timeout);
+  EXPECT_EQ(ret, ACL_ERROR_GE_DATA_NOT_ALIGNED);
+  EXPECT_EQ(info.GetStartTime(), 4);
+  auto dequeue_mbuf_stub = [](int32_t device_id, uint32_t queue_id, rtMbufPtr_t *m_buf, int32_t timeout) {
+    static uint64_t cnt = 0;
+    GELOGI("generate exception buf begin, queue_id=%u, cnt=%d", queue_id, cnt);
+    if (cnt < 1024) {
+      *m_buf = GenerateExceptionBuf("ignore scope", cnt, 100);
+    } else if (cnt == 1024) {
+      *m_buf = GenerateExceptionBuf("", 4, 200);
+    } else {
+      usleep(300 * 1000);
+      return RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY);
+    }
+    ++cnt;
+    if (*m_buf == nullptr) {
+      GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "generate exception buf failed");
+      return ACL_ERROR_GE_INTERNAL_ERROR;
+    }
+    GELOGI("generate exception buf success, queue_id=%u, cnt=%d", queue_id, cnt);
+    return SUCCESS;
+  };
+
+  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  EXPECT_CALL(runtime->exchange_service_, DequeueMbuf).WillRepeatedly(Invoke(dequeue_mbuf_stub));
+  ret = session.FetchDataFlowGraph(1, output, info, timeout);
+  EXPECT_EQ(ret, ACL_ERROR_GE_USER_RAISE_EXCEPTION);
+  {
+    std::lock_guard<std::mutex> lk(queue_mt);
+    head_info_queue.emplace(TmpHeadInfo{4, 0, 0, 9});
+  }
+  // ignore exception trans id
+  ret = session.FetchDataFlowGraph(1, output, info, 500);
+  EXPECT_EQ(ret, ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT);
+  RuntimeStub::Reset();
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
   remove(file_name);
 }
 
@@ -2170,14 +2421,6 @@ TEST_F(DataFlowGraphTest, Build_with_sub_cache_and_deploy_info) {
   remove(file_name);
   remove(file_name_new);
 }
-
-class RuntimeMock : public RuntimeStub {
- public:
-  rtError_t rtGetIsHeterogenous(int32_t *heterogeneous) override {
-    *heterogeneous = 1;
-    return RT_ERROR_NONE;
-  }
-};
 
 namespace {
 Graph BuildGeGraph() {
