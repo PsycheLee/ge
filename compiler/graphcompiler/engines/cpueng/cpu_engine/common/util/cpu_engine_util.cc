@@ -211,7 +211,7 @@ ge::Status SetValueTypeListInt(const ge::OpDescPtr &op_desc_ptr,
                                const std::string &attr_name,
                                aicpuops::AttrValue &attr_value) {
   // if not find in json file, the attr is truely list_int
-  std::vector<int32_t> list_int_value;
+  std::vector<int64_t> list_int_value;
   CHECK_RES_BOOL(
       ge::AttrUtils::GetListInt(op_desc_ptr, attr_name, list_int_value),
       ErrorCode::DATA_TYPE_UNDEFILED,
@@ -219,7 +219,7 @@ ge::Status SetValueTypeListInt(const ge::OpDescPtr &op_desc_ptr,
                               " failed to get attr[%s], op[%s].",
                               attr_name.c_str(),
                               op_desc_ptr->GetName().c_str()))
-  for (int32_t value : list_int_value) {
+  for (int64_t value : list_int_value) {
     AICPU_CHECK_NOTNULL(attr_value.mutable_array())
     attr_value.mutable_array()->add_i(value);
   }
