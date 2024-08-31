@@ -1307,4 +1307,30 @@ TEST_F(EventHandlerTest, TestExceptionNotify) {
   RuntimeStub::Reset();
   handler.Finalize();
 }
+
+TEST_F(EventHandlerTest, UpdateProfilingInfo) {
+  EventHandler handler;
+  EXPECT_EQ(handler.Initialize(), SUCCESS);
+  handler.context_ = MakeUnique<ExecutionContextMock>();
+  deployer::ExecutorRequest request;
+  deployer::ExecutorResponse response;
+  auto update_prof_request = request.mutable_update_prof_message();
+  update_prof_request->set_is_prof_start(0);
+  update_prof_request->set_prof_data("test");
+
+  handler.HandleEvent(request, response);
+  EXPECT_EQ(response.error_code(), SUCCESS);
+
+  update_prof_request->set_is_prof_start(1);
+  handler.HandleEvent(request, response);
+  EXPECT_EQ(response.error_code(), SUCCESS);
+
+  update_prof_request->set_is_prof_start(0);
+  handler.HandleEvent(request, response);
+  EXPECT_EQ(response.error_code(), SUCCESS);
+
+  handler.Finalize();
+  request.clear_update_prof_message();
+  VarManagerPool::Instance().RemoveVarManager(1);
+}
 }  // namespace ge

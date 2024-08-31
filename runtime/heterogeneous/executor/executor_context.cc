@@ -29,6 +29,7 @@
 #include "common/checker.h"
 #include "common/thread_pool.h"
 #include "common/utils/deploy_location.h"
+#include "toolchain/prof_api.h"
 
 namespace ge {
 namespace {
@@ -39,6 +40,7 @@ constexpr const char *OPTION_FLOAT_OVERFLOW_MODE_INFNAN = "inf_nan";
 const std::string kGatherDequeue = "gatherDequeue";
 constexpr int32_t kDefaultAttachQueueTimeout = 3000;  // 3s
 constexpr const char_t *kAttrNameInvokedByBuiltIn = "_dflow_invoked_by_built_in";
+constexpr int32_t kDefaultHostDeviceId = 64;
 }  // namespace
 
 void to_json(nlohmann::json &j, const HcomCommGroup &comm_group) {
@@ -666,6 +668,30 @@ Status ExecutorContext::InitModelEventInputOutput(const std::string &model_event
   }
   GELOGI("Init model event nodes successfully, input num = %zu. output num = %zu, model_event_table = %s.",
          param.input_events.size(), param.input_events.size(), model_event_table.c_str());
+  return SUCCESS;
+}
+
+Status ExecutorContext::UpdateProfInfo(const deployer::ExecutorRequest &request) {
+  const auto &prof_info_request = request.update_prof_message();
+  const std::string &prof_data = prof_info_request.prof_data();
+  const bool is_prof_start = prof_info_request.is_prof_start();
+  static bool is_start_status = false;
+  GELOGI("Is prof start[%d], current status %d.", is_prof_start, is_start_status);
+  if (is_start_status == is_prof_start) {
+    return SUCCESS;
+  }
+  MsprofConfig param = {};
+  param.devNums = 1;
+  param.devIdList[0] = kDefaultHostDeviceId;
+  auto ret = strcpy_s(param.dumpPath, sizeof(param.dumpPath), std::to_string(kDefaultHostDeviceId).c_str());
+  GE_CHK_BOOL_RET_STATUS(ret == EOK, FAILED, "strcpy_s ret:%d", ret);
+  ret = strcpy_s(param.sampleConfig, sizeof(param.sampleConfig), prof_data.c_str());
+  GE_CHK_BOOL_RET_STATUS(ret == EOK, FAILED, "strcpy_s prof_data ret:%d", ret);
+  ret = is_prof_start ? MsprofStart(MSPROF_CTRL_INIT_PURE_CPU, reinterpret_cast<const char *>(&param), sizeof(param)) :
+                        MsprofStop(MSPROF_CTRL_INIT_PURE_CPU, reinterpret_cast<const char *>(&param), sizeof(param));
+  GE_CHK_BOOL_RET_STATUS(ret == MSPROF_ERROR_NONE, FAILED,
+                         "MsprofStart/MsprofStop failed, is prof start : %d", is_prof_start);
+  is_start_status = is_prof_start;
   return SUCCESS;
 }
 

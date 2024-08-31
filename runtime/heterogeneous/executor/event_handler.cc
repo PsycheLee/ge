@@ -58,6 +58,8 @@ void EventHandler::HandleEvent(deployer::ExecutorRequest &request,
     HandleClearModelRequest(request, response);
   } else if (request.has_exception_notify_request()) {
     HandleDataFlowExceptionNotifyRequest(request, response);
+  } else if (request.has_update_prof_message()) {
+    HandleProfInfo(request, response);
   } else {
     GELOGE(PARAM_INVALID, "[Handle][Event] failed, request has no content");
     response.set_error_code(UNSUPPORTED);
@@ -386,5 +388,17 @@ Status EventHandler::DoDataFlowExceptionNotify(const std::vector<uint32_t> &davi
     }
   }
   return SUCCESS;
+}
+
+void EventHandler::HandleProfInfo(deployer::ExecutorRequest &request,
+                                  deployer::ExecutorResponse &response) {
+  GELOGI("[Handle][Set Proiling Info] begin.");
+  if (context_->UpdateProfInfo(request)) {
+    response.set_error_code(FAILED);
+    response.set_error_message("Failed to set prof");
+    return;
+  }
+  response.set_error_code(SUCCESS);
+  GELOGI("[Handle][Set Proiling Info] end.");
 }
 }  // namespace ge

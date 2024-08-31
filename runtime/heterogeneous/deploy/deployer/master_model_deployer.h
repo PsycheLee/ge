@@ -40,6 +40,8 @@ class MasterModelDeployer : public ModelDeployer {
 
   bool EverDeployedModel() const override;
 
+  Status UpdateProfilingInfo(const bool is_prof_start) override;
+
   Status GetDeviceMeshIndex(const int32_t device_id, std::vector<int32_t> &node_mesh_index) override;
   Status GetValidLogicDeviceId(std::string &device_id) override;
  private:

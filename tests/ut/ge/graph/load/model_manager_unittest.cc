@@ -728,6 +728,18 @@ TEST_F(UtestModelManagerModelManager, TestLoadHeterogeneousModel) {
   ASSERT_EQ(model_manager.Start(model_id), SUCCESS);
   ASSERT_EQ(model_manager.Stop(model_id), SUCCESS);
 
+  Command cmd;
+  cmd.cmd_params.push_back("heterogeneous_host");
+  cmd.cmd_params.push_back("1");
+  unsetenv("GE_PROFILING_TO_STD_OUT");
+
+  auto ret = model_manager.HandleProfStartCommand(cmd);
+  EXPECT_EQ(ret, SUCCESS);
+
+  ret = model_manager.HandleProfStopCommand(cmd);
+  EXPECT_EQ(ret, SUCCESS);
+  setenv("GE_PROFILING_TO_STD_OUT", "1", 1); // Reset for it`s set in main.
+
   ASSERT_EQ(model_manager.Unload(model_id), SUCCESS);
   ASSERT_FALSE(model_manager.IsHeterogeneous(model_id));
   ASSERT_TRUE(model_manager.GetHeterogeneousModelExecutor(model_id) == nullptr);
@@ -1977,5 +1989,20 @@ TEST_F(UtestModelManagerModelManager, test_CreateGertTensor) {
   tensor_desc->SetOriginDataType(ge::DT_FLOAT);
   tensor_desc->SetOriginShape(ge::GeShape({8, 3, 224, 224}));
   EXPECT_EQ(CreateGertTensor(tensor_desc, input_tensor), SUCCESS);
+}
+
+TEST_F(UtestModelManagerModelManager, HandleCommand_Prof) {
+  ModelManager mm;
+  Command cmd;
+  cmd.cmd_params.push_back("heterogeneous_host");
+  cmd.cmd_params.push_back("1");
+  unsetenv("GE_PROFILING_TO_STD_OUT");
+
+  auto ret = mm.HandleProfStartCommand(cmd);
+  EXPECT_EQ(ret, SUCCESS);
+
+  ret = mm.HandleProfStopCommand(cmd);
+  EXPECT_EQ(ret, SUCCESS);
+  setenv("GE_PROFILING_TO_STD_OUT", "1", 1);
 }
 }  // namespace ge

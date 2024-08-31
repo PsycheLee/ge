@@ -31,6 +31,7 @@ enum DeployerRequestType {
   kDatagwSchedInfo = 14;
   kClearModelData = 15;
   kDataFlowExceptionNotify = 16;
+  kUpdateProfilingInfo = 17;
   kHeartbeat = 127;
 }
 
@@ -65,6 +66,7 @@ message DeployerRequest {
     DataGwSchedInfos datagw_sched_info = 16;
     ClearModelDataRequest model_data_clear = 17;
     DataFlowExceptionNotifyRequest exception_notify_request = 18;
+    SendProfInfoRequest prof_info = 19;
   }
 }
 
@@ -423,6 +425,11 @@ message ExecutorRequest {
     int32 clear_msg_type = 2;
   }
 
+  message UpdateProfRequest {
+    bool is_prof_start = 1;
+    string prof_data = 2;
+  }
+
   oneof body {
     SyncVarManageRequest sync_var_manager_message = 1;
     BatchLoadModelMessage batch_load_model_message = 2;
@@ -430,6 +437,7 @@ message ExecutorRequest {
     UnloadModelMessage unload_model_message = 5;
     ClearModelRequest clear_model_message = 6;
     DataFlowExceptionNotifyRequest exception_notify_request = 7;
+    UpdateProfRequest update_prof_message = 8;
   }
 
   ExecutorRequestType type = 9;
@@ -481,4 +489,10 @@ message ClearModelDataRequest {
   repeated ExceptionDevInfo exception_dev_info = 2; // 全量node异常设备信息
   int32 clear_type = 3;
   int32 node_id = 4; // 当前发送的node id
+}
+
+message SendProfInfoRequest {
+  bool is_prof_start = 1;
+  string prof_data = 2;
+  uint32 model_id = 3;
 }

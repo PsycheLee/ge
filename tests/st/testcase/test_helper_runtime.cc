@@ -2508,6 +2508,24 @@ TEST_F(STEST_helper_runtime, TestUpdateDeployPlan) {
   ASSERT_EQ(it->first.rank_id, "0");
 }
 
+TEST_F(STEST_helper_runtime, UpdateProfInfo_Succ) {
+  ge::DeployerServiceImpl deployer_service;
+  deployer::DeployerRequest request;
+  request.set_type(deployer::kUpdateProfilingInfo);
+  auto prof_info = request.mutable_prof_info();
+  prof_info->set_model_id(2);
+  prof_info->set_is_prof_start(1);
+  prof_info->set_prof_data("test");
+
+  deployer::DeployerResponse response;
+  DeployContext context;
+  ExecutorManager::ExecutorKey executor_key = {};
+  executor_key.engine_name = PNE_ID_NPU;
+  context.submodel_devices_[2].emplace(executor_key);
+  DeployerServiceImpl::UpdateProfilingInfoProcess(context, request, response);
+  EXPECT_EQ(response.error_code(), FAILED);
+}
+
 TEST_F(STEST_helper_runtime, TestDeployHeterogeneousInitModel) {
   std::string help_clu = "{\"chief\":\"127.0.0.1:2222\"}";
   setenv("HELP_CLUSTER", help_clu.c_str(), 1);
@@ -8080,6 +8098,13 @@ TEST_F(STEST_helper_runtime, TestExceptionNotify) {
   handler.HandleEvent(request, response);
   EXPECT_EQ(response.error_code(), SUCCESS);
 
+  auto update_prof_request = request.mutable_update_prof_message();
+  update_prof_request->set_is_prof_start(1);
+  update_prof_request->set_prof_data("test");
+
+  handler.HandleEvent(request, response);
+  EXPECT_EQ(response.error_code(), SUCCESS);
+
   RuntimeStub::Reset();
   handler.Finalize();
 }
@@ -8312,6 +8337,7 @@ TEST_F(STEST_helper_runtime, TestRedeployWithMulModelInstanceOnServer) {
   auto *const execution_runtime = ExecutionRuntime::GetInstance();
   auto &model_deployer = execution_runtime->GetModelDeployer();
   ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  ASSERT_EQ(model_deployer.UpdateProfilingInfo(true), SUCCESS);
   auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
   ASSERT_EQ(executor->Initialize(), SUCCESS);
   std::vector<ge::Tensor> input_tensors;
@@ -8498,6 +8524,7 @@ TEST_F(STEST_helper_runtime, TestRedeployWithOneModelInstanceOnServer) {
   auto *const execution_runtime = ExecutionRuntime::GetInstance();
   auto &model_deployer = execution_runtime->GetModelDeployer();
   ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  ASSERT_EQ(model_deployer.UpdateProfilingInfo(true), SUCCESS);
   auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
   ASSERT_EQ(executor->Initialize(), SUCCESS);
   std::vector<ge::Tensor> input_tensors;
@@ -9162,6 +9189,7 @@ TEST_F(STEST_helper_runtime, ClearModelExceptionData_mul_device) {
 
   ASSERT_EQ(model_deployer.abnormal_status_handler_.ClearModelExceptionData(0, device_infos), SUCCESS);
   ASSERT_EQ(model_deployer.abnormal_status_handler_.ClearModelExceptionData(1, device_infos), SUCCESS);
+  ASSERT_EQ(model_deployer.UpdateProfilingInfo(true), SUCCESS);
   ExecutionRuntime::FinalizeExecutionRuntime();
 }
 
@@ -9179,6 +9207,7 @@ TEST_F(STEST_helper_runtime, ClearModelExceptionData_mul_node) {
   device_infos.push_back(device_info);
 
   ASSERT_EQ(model_deployer.abnormal_status_handler_.ClearModelExceptionData(0, device_infos), SUCCESS);
+  ASSERT_EQ(model_deployer.UpdateProfilingInfo(true), SUCCESS);
   ExecutionRuntime::FinalizeExecutionRuntime();
 }
 

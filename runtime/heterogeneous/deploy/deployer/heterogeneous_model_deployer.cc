@@ -355,4 +355,26 @@ Status HeterogeneousModelDeployer::RefreshDeployPlan(DeployPlan &deploy_plan) {
   }
   return SUCCESS;
 }
+
+Status HeterogeneousModelDeployer::UpdateRemoteProfiling(const bool is_prof_start, const std::string &prof_data,
+           const std::map<uint32_t, std::set<int32_t>> &model_id_to_nodes) {
+  for (const auto &it : model_id_to_nodes) {
+    for (const auto &node_id : it.second) {
+      deployer::DeployerRequest request;
+      request.set_type(deployer::kUpdateProfilingInfo);
+      auto prof_info = request.mutable_prof_info();
+      prof_info->set_is_prof_start(is_prof_start);
+      prof_info->set_prof_data(prof_data);
+      prof_info->set_model_id(it.first);
+      deployer::DeployerResponse response;
+      GE_CHK_STATUS_RET(DeployerProxy::GetInstance().SendRequest(node_id, request, response),
+                        "[InitProcessResource] failed to send request, node id=%d.", node_id);
+      GE_CHK_BOOL_RET_STATUS(response.error_code() == SUCCESS, FAILED,
+                             "[InitProcessResource] failed, node id=%d, error code=%u, error message=%s.",
+                             node_id, response.error_code(), response.error_message().c_str());
+      GELOGI("[UpdateRemoteProfiling] success, node id=%d, model_id=%u.", node_id, it.first);
+    }
+  }
+  return SUCCESS;
+}
 }  // namespace ge
