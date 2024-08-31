@@ -18,28 +18,12 @@
 
 namespace fe {
 namespace {
-constexpr const char* SOC_VERSION_ASCEND910B1 = "Ascend910B1";
-constexpr const char* SOC_VERSION_ASCEND910B2 = "Ascend910B2";
-constexpr const char* SOC_VERSION_ASCEND910B2C = "Ascend910B2C";
-constexpr const char* SOC_VERSION_ASCEND910B3 = "Ascend910B3";
-constexpr const char* SOC_VERSION_ASCEND910B4 = "Ascend910B4";
-constexpr const char* SOC_VERSION_ASCEND910C1 = "Ascend910C1";
-constexpr const char* SOC_VERSION_ASCEND910C2 = "Ascend910C2";
-constexpr const char* SOC_VERSION_ASCEND910C3 = "Ascend910C3";
-constexpr const char* SOC_VERSION_ASCEND910C4 = "Ascend910C4";
+constexpr const char* SHORT_SOC_VERSION_ASCEND910B = "Ascend910B";
+constexpr const char* SHORT_SOC_VERSION_ASCEND910_93 = "Ascend910_93";
 
 // opp not support first aipp with first conv yet
-const std::unordered_set<std::string> kAIPPNotSupportedVersion = {
-    SOC_VERSION_ASCEND910B1,
-    SOC_VERSION_ASCEND910B2,
-    SOC_VERSION_ASCEND910B2C,
-    SOC_VERSION_ASCEND910B3,
-    SOC_VERSION_ASCEND910B4,
-    SOC_VERSION_ASCEND910C1,
-    SOC_VERSION_ASCEND910C2,
-    SOC_VERSION_ASCEND910C3,
-    SOC_VERSION_ASCEND910C4
-};
+const std::unordered_set<std::string> kAIPPNotSupportedShortVersion = {SHORT_SOC_VERSION_ASCEND910B,
+                                                                       SHORT_SOC_VERSION_ASCEND910_93};
 }
 /*
  *  fusion pattern
@@ -255,8 +239,8 @@ Status Conv2DQuantProcessFusionPass::IsAippWithFirstConv(const ge::NodePtr &quan
     return SUCCESS;
   }
   ISAArchVersion arch_version = PlatformUtils::Instance().GetIsaArchVersion();
-  std::string soc_version = PlatformUtils::Instance().GetSocVersion();
-  if (kAIPPNotSupportedVersion.count(soc_version) != 0 || (arch_version == ISAArchVersion::EN_ISA_ARCH_V100)) {
+  std::string short_soc_version = PlatformUtils::Instance().GetShortSocVersion();
+  if (kAIPPNotSupportedShortVersion.count(short_soc_version) != 0 || (arch_version == ISAArchVersion::EN_ISA_ARCH_V100)) {
     FE_LOGD("Current version not support yet.");
     return SUCCESS;
   }

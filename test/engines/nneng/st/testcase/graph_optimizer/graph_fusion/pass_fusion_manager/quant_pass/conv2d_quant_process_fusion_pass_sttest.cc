@@ -123,7 +123,7 @@ TEST_F(STEST_CONV2D_QUANT_PROCESS_FUSION, Fusion_1) {
   vector<GraphPass*> passes = {&pass1};
   Status status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
   EXPECT_EQ(fe::SUCCESS, status);
-  PlatformUtils::Instance().soc_version_ = "Ascend910B2";
+  PlatformUtils::Instance().short_soc_version_ = "Ascend910B";
   status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
   EXPECT_EQ(fe::SUCCESS, status);
   EXPECT_EQ(pass1.aipp_with_first_conv_type_, AIPPFirstConvType::NONE_TYPE);
