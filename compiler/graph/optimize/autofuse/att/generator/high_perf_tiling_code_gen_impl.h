@@ -25,8 +25,8 @@
 namespace att {
 class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
  public:
-  explicit HighPerfTilingCodeGenImpl(const std::string &tiling_path) :
-    TilingCodeGenImpl(tiling_path) {}
+  explicit HighPerfTilingCodeGenImpl(const TilingCodeGenConfig &config) :
+    TilingCodeGenImpl(config) {}
  protected:
   Status GenTilingSolver(const ModelInfo &model_info) override;
   void GenCommonSolver(const TilingModelInfo &tiling_model_info) override;

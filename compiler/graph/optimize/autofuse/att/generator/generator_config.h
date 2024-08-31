@@ -26,6 +26,9 @@ enum class TilingImplType {
 struct TilingCodeGenConfig {
     TilingImplType type;
     std::string path;
+    std::string tiling_data_type_name{"TilingData"};
+    bool gen_extra_infos{false};
+    bool gen_tiling_data{true};
 };
 }  // namespace att
 #endif  // ATT_GENERATOR_CONFIG_H

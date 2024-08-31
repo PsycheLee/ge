@@ -17,9 +17,9 @@
 #ifndef ATT_LOG_H_
 #define ATT_LOG_H_
 
-#include <stdio.h>
-#include <stdbool.h>
-#include <stdint.h>
+#include <cstdio>
+#include <cstdbool>
+#include <cstdint>
 #include <memory>
 #include <unistd.h>
 
@@ -109,6 +109,13 @@ do {                                                                            
               ATT_GET_ERRORNO_STR, ATT_GET_ERROR_LOG_HEADER, ##__VA_ARGS__);                         \
   } while (false)
 #endif
+
+#define ATTLOGE_NO_RETURN(fmt, ...)                                                               \
+  do {                                                                                             \
+    DlogRecord(ATT_MODULE_NAME, DLOG_ERROR, "[ERROR][%s:%d]%ld:ErrorNo:(%s)%s " fmt "\n",          \
+              __FILE__, __LINE__, (long int)GetTid(),                                              \
+              ATT_GET_ERRORNO_STR, ATT_GET_ERROR_LOG_HEADER, ##__VA_ARGS__);                       \
+  } while (false)
 
 
 // If expr is not SUCCESS, print the log and return the same value

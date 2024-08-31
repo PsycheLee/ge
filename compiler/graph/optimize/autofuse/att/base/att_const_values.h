@@ -33,6 +33,20 @@ const size_t kIndexOne = 1u;
 const size_t kIndexTwo = 2u;
 const int32_t kBaseTwo = 2;
 const int32_t kMinDimLength = 1;
+
+// options
+const std::string kOutputFilePath = "output_file_path";
+const std::string kTilingDataTypeName = "tiling_data_type_name";
+const std::string kGenExtraInfo = "gen_extra_info";
+const std::string kDumpDebugInfo = "dump_debug_info";
+const std::string kGenTilingDataDef = "gen_tiling_data_def";
+const std::string kDefaultFilePath = "./";
+const std::string kDefaultTilingDataTypeName = "TilingData";
+const std::string kIsTrue = "1";
+const std::string kIsFalse = "0";
+const std::string kTilingFuncIdentify = "TilingFunc";
+const std::string kDefaultTilingDataFileName = "tiling_data.h";
+const std::string kDefaultTilingFuncFileName = "tiling_func.cpp";
 }  // namespace att
 
 #endif  // ATT_BASE_ATT_CONST_VALUE_H_

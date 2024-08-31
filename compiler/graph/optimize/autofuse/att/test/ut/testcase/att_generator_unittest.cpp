@@ -35,8 +35,8 @@
 namespace att {
 class MockHighPerfTilingCodeGenImpl : public HighPerfTilingCodeGenImpl {
   public:
-    MockHighPerfTilingCodeGenImpl(const std::string &tiling_path) :
-      HighPerfTilingCodeGenImpl(tiling_path) {}
+    MockHighPerfTilingCodeGenImpl(const TilingCodeGenConfig &config) :
+      HighPerfTilingCodeGenImpl(config) {}
   protected:
     Status GenTilingSolver(const ModelInfo &model_info) override {
       return FAILED;
@@ -48,7 +48,7 @@ class MockTilingCodeGenerator : public TilingCodeGenerator {
     TilingCodeGenImplPtr CreateTilingCodeGenImpl(
       const TilingCodeGenConfig &config) override {
       std::shared_ptr<MockHighPerfTilingCodeGenImpl> impl =
-        std::make_shared<MockHighPerfTilingCodeGenImpl>(config.path);
+        std::make_shared<MockHighPerfTilingCodeGenImpl>(config);
       return impl;
     }
 };
@@ -62,6 +62,7 @@ TEST(GeneratorUT, Normal) {
   TilingCodeGenConfig config;
   config.path = "./";
   config.type = TilingImplType::HIGH_PERF;
+  config.gen_extra_infos = true;
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode(modelInfos, config), SUCCESS);
   // compile failed, to solve

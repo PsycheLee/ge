@@ -24,6 +24,7 @@
 #include "nlohmann/json.hpp"
 #include "util/base_types_printer.h"
 #include "api_tiling_gen/gen_api_tiling.h"
+#include "base/att_const_values.h"
 
 
 namespace att {
@@ -77,7 +78,7 @@ Status GeneralModelInfo(const ascir::Graph &graph, ModelInfo &model_info) {
   return SUCCESS;
 }
 
-Status GeneralModelInfo(std::vector<ascir::Graph> &graph_list, std::vector<ModelInfo> &model_info_list) {
+Status GeneralModelInfo(const std::vector<ascir::Graph> &graph_list, std::vector<ModelInfo> &model_info_list) {
   uint32_t tiling_key = 0U;
   // 这里打桩
   for (auto &graph : graph_list) {
@@ -229,19 +230,54 @@ std::string GetRealPath(const std::string &path) {
   return root_path;
 }
 
-Status MakeJsonIner(const std::vector<ModelInfo> &model_info_list, std::string &json_info) {
+void DumpModelInfo(const std::vector<ModelInfo> &model_info_list, std::string dump_dir = "") {
   nlohmann::json j = nlohmann::json {
     {"model_info", model_info_list},
   };
-  json_info = j.dump();
   std::ofstream file_stream;
   std::string model_file = kModelInfoFileName;
-  model_file = GetRealPath(kModelInfoFilePath) + model_file;
+  std::string output_path = dump_dir;
+  if (output_path.empty()) {
+    output_path = kModelInfoFilePath;
+  }
+  model_file = GetRealPath(output_path) + model_file;
   file_stream.open(model_file, std::ios::out | std::ios::trunc);
   if (file_stream.is_open()) {
     file_stream << j.dump();
     file_stream.close();
   }
+}
+
+Status GeneralModelInfo(const std::vector<ascir::Graph> &graph_list, std::vector<ModelInfo> &model_info_list,
+                        const std::map<std::string, std::string> &options) {
+  uint32_t tiling_key = 0U;
+  // 这里打桩
+  for (auto &graph : graph_list) {
+    ModelInfo model_info;
+    model_info.tiling_case_id = tiling_key;
+    ATT_CHK_STATUS_RET(GeneralModelInfo(graph, model_info), "General model info failed.");
+    if ((options.find(kGenExtraInfo)) != options.end() && (options.at(kGenExtraInfo) == kIsTrue)) {
+      ATT_CHK_STATUS_RET(GetApiTilingInfo(graph, tiling_key), "Generate api tiling info failed.");
+    }
+    model_info_list.emplace_back(model_info);
+    tiling_key++;
+  }
+  if (model_info_list.empty()) {
+    ATTLOGE(FAILED, "No graph need convert.");
+    return FAILED;
+  }
+  if (options.find(kDumpDebugInfo) != options.end()) {
+    DumpModelInfo(model_info_list, options.at(kDumpDebugInfo));
+  }
+  return SUCCESS;
+}
+
+Status MakeJsonIner(const std::vector<ModelInfo> &model_info_list, std::string &json_info) {
+  nlohmann::json j = nlohmann::json {
+    {"model_info", model_info_list},
+  };
+  json_info = j.dump();
+  DumpModelInfo(model_info_list);
   return SUCCESS;
 }
 

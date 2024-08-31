@@ -38,13 +38,16 @@ TEST_F(TestAtt, test_generator)
   TilingCodeGenConfig config;
   config.path = "./";
   config.type = TilingImplType::HIGH_PERF;
+  config.gen_extra_infos = true;
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode(modelInfos, config), SUCCESS);
   
   auto ret = std::system("cp ../test/st/testcase/tiling_func_main.cpp ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main.cpp tiling_func.cpp -o tiling_func_main");
+  ret = std::system("g++ tiling_func_main.cpp tiling_func.cpp  -I ./ -o tiling_func_main");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main");

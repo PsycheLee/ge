@@ -31,7 +31,7 @@ namespace att
     for (auto buffer_use : buffer_use_map_)
     {
       auto hardware = buffer_use.first;
-      ss << "    void Set" << BaseTypeUtils::DumpHardware(hardware) << "(uint32_t &value) { " << BaseTypeUtils::DumpHardware(hardware) << "_ = value; }\n";
+      ss << "    void Set" << BaseTypeUtils::DumpHardware(hardware) << "(const uint32_t &value) { " << BaseTypeUtils::DumpHardware(hardware) << "_ = value; }\n";
     }
     ss << "    bool CheckBufferUseValid() override;\n";
     ss << AddAnotationLine("定义private类型的成员变量\n", "  ");
@@ -212,7 +212,7 @@ namespace att
     {
       auto hardware = buffer_use.first;
       auto expr = buffer_use.second;
-      ss << "  solver.Set" << BaseTypeUtils::DumpHardware(hardware) << "(tiling_data." << BaseTypeUtils::DumpHardware(hardware) << ");\n";
+      ss << "  solver.Set" << BaseTypeUtils::DumpHardware(hardware) << "(tiling_data.get_" << BaseTypeUtils::DumpHardware(hardware) << "());\n";
     }
     ss << "  if (!solver.Run()) {\n" << "  #ifdef DEBUG\n" << "    ATT_LOG(\"l0 solver run failed\");\n" << "  #endif\n" << "    return false;\n" << "  }\n" << "  uint32_t *output = solver.GetOutput();\n";
     for (uint32_t i = 0; i < l0_args_.size(); i++)

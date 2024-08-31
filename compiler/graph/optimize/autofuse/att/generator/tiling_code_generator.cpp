@@ -18,8 +18,32 @@
 #include <nlohmann/json.hpp>
 #include "high_perf_tiling_code_gen_impl.h"
 #include "log.h"
+#include "base/att_const_values.h"
 namespace att {
+
 Status TilingCodeGenerator::GenTilingCode(const TilingModelInfo &model_infos, const TilingCodeGenConfig &config) {
+  std::map<std::string, std::string> tiling_res;
+  if (GenTilingCode(model_infos, config, tiling_res) != SUCCESS) {
+    ATTLOGE(FAILED, "Gen tiling impl code failed.");
+    return FAILED;
+  }
+  CodePrinter tiling_dumper;
+  if (config.gen_tiling_data) {
+    if (tiling_res.find(config.tiling_data_type_name) == tiling_res.end()) {
+      ATTLOGE(FAILED, "Generate tiling data [%s] failed.", config.tiling_data_type_name.c_str());
+      return FAILED;
+    }
+    tiling_dumper.AddLine(tiling_res.at(config.tiling_data_type_name));
+    tiling_dumper.SaveToFile(config.path + kDefaultTilingDataFileName);
+  }
+  tiling_dumper.Reset();
+  tiling_dumper.AddLine(tiling_res.at(kTilingFuncIdentify));
+  tiling_dumper.SaveToFile(config.path + kDefaultTilingFuncFileName);
+  return SUCCESS;
+}
+
+Status TilingCodeGenerator::GenTilingCode(const TilingModelInfo &model_infos, const TilingCodeGenConfig &config,
+                                          std::map<std::string, std::string> &tiling_res) {
   ATTLOGI("Start to gen tiling code.");
   TilingCodeGenImplPtr impl = CreateTilingCodeGenImpl(config);
   if (impl == nullptr) {
@@ -27,7 +51,16 @@ Status TilingCodeGenerator::GenTilingCode(const TilingModelInfo &model_infos, co
       static_cast<int32_t>(config.type));
     return FAILED;
   }
-  return impl->GenTiling(model_infos);
+  if (impl->GenTiling(model_infos, tiling_res) != SUCCESS) {
+    ATTLOGE(FAILED, "Gen tiling code impl failed, type[%d].",
+      static_cast<int32_t>(config.type));
+    return FAILED;
+  }
+  if (tiling_res.find(kTilingFuncIdentify) == tiling_res.end()) {
+    ATTLOGE(FAILED, "Generate tiling func failed.");
+    return FAILED;
+  }
+  return SUCCESS;
 }
 
 TilingCodeGenImplPtr TilingCodeGenerator::CreateTilingCodeGenImpl(
@@ -35,7 +68,7 @@ TilingCodeGenImplPtr TilingCodeGenerator::CreateTilingCodeGenImpl(
   TilingCodeGenImplPtr impl;
   if (config.type == TilingImplType::HIGH_PERF) {
     impl = std::shared_ptr<HighPerfTilingCodeGenImpl>(
-      new (std::nothrow) HighPerfTilingCodeGenImpl(config.path));
+      new (std::nothrow) HighPerfTilingCodeGenImpl(config));
   }
   return impl;
 }

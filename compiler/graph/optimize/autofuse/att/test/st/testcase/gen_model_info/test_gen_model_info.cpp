@@ -1400,13 +1400,16 @@ TEST_F(TestGenModelInfo, case0)
   TilingCodeGenConfig config;
   config.path = "./";
   config.type = TilingImplType::HIGH_PERF;
+  config.gen_extra_infos = true;
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode(model_info_list, config), SUCCESS);
 
   auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main_fa.cpp tiling_func.cpp -o tiling_func_main_fa");
+  ret = std::system("g++ tiling_func_main_fa.cpp tiling_func.cpp -I ./ -o tiling_func_main_fa");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_fa");
@@ -1447,11 +1450,12 @@ TEST_F(TestGenModelInfo, case2_axes_tiling_data_gen)
   TilingCodeGenConfig config;
   config.path = "./";
   config.type = TilingImplType::HIGH_PERF;
+  config.gen_extra_infos = true;
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode(model_info_list, config), SUCCESS);
   auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
   EXPECT_EQ(ret, 0);
-  ret = std::system("g++ tiling_func_main_fa.cpp tiling_func.cpp -o tiling_func_main_fa");
+  ret = std::system("g++ tiling_func_main_fa.cpp tiling_func.cpp -I ./ -o tiling_func_main_fa");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_fa");
 }

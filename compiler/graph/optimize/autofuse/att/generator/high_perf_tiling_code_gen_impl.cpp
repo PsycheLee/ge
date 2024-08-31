@@ -43,10 +43,10 @@ void HighPerfTilingCodeGenImpl::GenContainerOrTensorOccupyCode(
             continue;
           }
           func_define_code += std::string("    const auto " + origin_var->Str() +
-            " = tiling_data.") + origin_var->Str() + ";\n";
+            " = tiling_data.get_") + origin_var->Str() + "();\n";
           define_vars.insert(origin_var->Str());
         }
-        func_define_code += std::string("    tiling_data.") + var_name + " = " + var_expr->Str() + ";\n";
+        func_define_code += std::string("    tiling_data.set_") + var_name + "(" + var_expr->Str() + ");\n";
         func_define_code += "  }\n";
         var_names.insert(var_name);
     }
@@ -78,34 +78,41 @@ Status HighPerfTilingCodeGenImpl::GenTilingSolver(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
   SolverPassManager solver_pass_manager(args_manager, args_manager.GetTilingCaseId());
   const auto codes = solver_pass_manager.GenPass();
-#ifdef API_TILING_GEN
-  tiling_func_.AddLine("#ifdef OPEN_TILING_CTX");
-  for (auto api_func : ApiTilingMgr::Instance().GetApiTilingFunc(model_info.tiling_case_id)) {
-    tiling_func_.AddLine(api_func.second);
+  if (config_.gen_extra_infos) {
+  #ifdef API_TILING_GEN
+    tiling_func_.AddLine("#ifdef OPEN_TILING_CTX");
+    for (auto api_func : ApiTilingMgr::Instance().GetApiTilingFunc(model_info.tiling_case_id)) {
+      tiling_func_.AddLine(api_func.second);
+    }
+    tiling_func_.AddLine("#endif");
+  #endif
+  #ifdef TILING_DATA_GEN
+    for (auto &axes_tiling_data_impl :
+        TilingDataManager::Instance().GetTilingFuncImpl(model_info.tiling_case_id)) {
+      tiling_func_.AddLine(axes_tiling_data_impl);
+    }
+  #endif
   }
-  tiling_func_.AddLine("#endif");
-#endif
-#ifdef TILING_DATA_GEN
-  for (auto &axes_tiling_data_impl : TilingDataManager::Instance().GetTilingFuncImpl(model_info.tiling_case_id)) {
-    tiling_func_.AddLine(axes_tiling_data_impl);
-  }
-#endif
   tiling_func_.AddLine(codes.first);
   GenDerivedTilingCaseImplBefore(model_info);
   tiling_func_.AddLine(codes.second);
-  tiling_func_.AddLine("    ComputeOptionParam(tiling_data);");
-#ifdef API_TILING_GEN
-  tiling_func_.AddLine("#ifdef OPEN_TILING_CTX");
-  for (auto api_func : ApiTilingMgr::Instance().GetApiTilingFunc(model_info.tiling_case_id)) {
-    tiling_func_.AddLine("\t" + api_func.first + ";");
+  if (config_.gen_extra_infos) {
+    tiling_func_.AddLine("    ComputeOptionParam(tiling_data);");
+  #ifdef API_TILING_GEN
+    tiling_func_.AddLine("#ifdef OPEN_TILING_CTX");
+    for (auto api_func : ApiTilingMgr::Instance().GetApiTilingFunc(model_info.tiling_case_id)) {
+      tiling_func_.AddLine("\t" + api_func.first + ";");
+    }
+    tiling_func_.AddLine("#endif");
+  #endif
+  #ifdef  TILING_DATA_GEN
+    tiling_func_.AddLine(TilingDataManager::Instance().GetTilingFuncInvoke(model_info.tiling_case_id));
+  #endif
   }
-  tiling_func_.AddLine("#endif");
-#endif
-#ifdef TILING_DATA_GEN
-  tiling_func_.AddLine(TilingDataManager::Instance().GetTilingFuncInvoke(model_info.tiling_case_id));
-#endif
   GenDerivedTilingCaseImplAfter();
-  GenOptionParamCode(model_info);
+  if (config_.gen_extra_infos) {
+    GenOptionParamCode(model_info);
+  }
   tiling_func_.AddLine("};");
   return SUCCESS;
 }
@@ -128,14 +135,14 @@ void HighPerfTilingCodeGenImpl::GenDerivedTilingCaseImplBefore(const ModelInfo &
     + "Impl : public TilingCaseImpl {");
   tiling_func_.AddLine(" public:");
   tiling_func_.AddLine("#ifdef OPEN_TILING_CTX");
-  tiling_func_.AddLine("  Status DoTiling(double& obj, TilingData &tiling_data, gert::TilingContext *context) override {");
+  tiling_func_.AddLine("  bool DoTiling(double& obj, TilingData &tiling_data, gert::TilingContext *context) override {");
   tiling_func_.AddLine("#else");
-  tiling_func_.AddLine("  Status DoTiling(double& obj, TilingData &tiling_data) override {");
+  tiling_func_.AddLine("  bool DoTiling(double& obj, TilingData &tiling_data) override {");
   tiling_func_.AddLine("#endif");
 }
 
 void HighPerfTilingCodeGenImpl::GenDerivedTilingCaseImplAfter() {
-    tiling_func_.AddLine("    return SUCCESS;");
+    tiling_func_.AddLine("    return true;");
     tiling_func_.AddLine("  }");
 }
 }
