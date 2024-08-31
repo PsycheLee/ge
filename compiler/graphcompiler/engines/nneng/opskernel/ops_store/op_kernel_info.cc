@@ -150,7 +150,7 @@ const std::string& OpKernelInfo::GetOpType() const { return op_type_; }
 
 OpImplType OpKernelInfo::GetOpStoreImplType() const { return impl_type_; }
 
-const Status OpKernelInfo::GetAttrTypeByAttrName(const std::string &attr_name,
+Status OpKernelInfo::GetAttrTypeByAttrName(const std::string &attr_name,
                                                  ge::GeAttrValue::ValueType &dtype) const {
   if (attrs_info_.empty()) {
     return OP_ATTR_EMPTY_IN_OP_KERNEL_INFO;
@@ -164,7 +164,7 @@ const Status OpKernelInfo::GetAttrTypeByAttrName(const std::string &attr_name,
   return OP_ATTR_NOT_FOUND_IN_OP_KERNEL_INFO;
 }
 
-const Status OpKernelInfo::GetAttrValueByAttrName(const std::string &attr_name,
+Status OpKernelInfo::GetAttrValueByAttrName(const std::string &attr_name,
                                                   std::vector<ge::GeAttrValue> &attr_value) const {
   for (auto attr_info_iter : attrs_info_) {
     if (attr_info_iter->GetAttrName() == attr_name) {

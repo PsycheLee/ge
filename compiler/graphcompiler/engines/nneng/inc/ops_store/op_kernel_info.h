@@ -243,8 +243,8 @@ class OpKernelInfo {
    * for specific attribute with name attr_name to get its Attr Value Type or Attr
    * Value
    */
-  const Status GetAttrTypeByAttrName(const std::string &attr_name, ge::GeAttrValue::ValueType &dtype) const;
-  const Status GetAttrValueByAttrName(const std::string &attr_name, std::vector<ge::GeAttrValue> &attr_value) const;
+  Status GetAttrTypeByAttrName(const std::string &attr_name, ge::GeAttrValue::ValueType &dtype) const;
+  Status GetAttrValueByAttrName(const std::string &attr_name, std::vector<ge::GeAttrValue> &attr_value) const;
 
   /* In other cases, we only provide an interface to get vector of whole attr information.
    * Outside callers can do loop in this vector and get information. */

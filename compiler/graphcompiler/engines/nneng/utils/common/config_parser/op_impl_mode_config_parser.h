@@ -21,6 +21,7 @@ class OpImplModeConfigParser : public BaseConfigParser {
   ~OpImplModeConfigParser() override;
 
   Status InitializeFromOptions(const std::map<std::string, std::string> &options) override;
+  using BaseConfigParser::InitializeFromContext;
   Status InitializeFromContext() override;
 
   bool GetOpImplModeByOpName(const std::string &op_name, std::string &op_impl_mode) const;

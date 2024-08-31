@@ -30,6 +30,7 @@ class OpDebugConfigParser : public BaseConfigParser {
   ~OpDebugConfigParser() override;
 
   Status InitializeFromOptions(const std::map<std::string, std::string> &options) override;
+  using BaseConfigParser::InitializeFromContext;
   Status InitializeFromContext() override;
   std::set<std::string> GetOpDebugListName() const;
   std::set<std::string> GetOpDebugListType() const;
