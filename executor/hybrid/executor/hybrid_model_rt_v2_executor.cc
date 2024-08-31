@@ -1089,8 +1089,10 @@ Status HybridModelRtV2Executor::Execute(ExecuteArgs &args) {
 }
 
 Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs &args) {
-  GELOGI("Start execute hybrid model v2 executor of graph %s, stream: %p", name_.c_str(), stream_);
-  const auto allocators = allocator_manager_.GetAllocator(run_ctx_.graph_name_, stream_);
+  gert::ModelExecuteArg model_args;
+  model_args.stream = stream_ = args.stream != nullptr ? args.stream : stream_;
+  GELOGI("Start execute hybrid model v2 executor of graph %s, stream: %p", name_.c_str(), model_args.stream);
+  const auto allocators = allocator_manager_.GetAllocator(run_ctx_.graph_name_, model_args.stream);
   GE_ASSERT_NOTNULL(allocators, "Failed get scalable allocators");
   auto *allocator =
       allocators->GetAllocator(gert::kOnDeviceHbm, static_cast<size_t>(gert::AllocatorUsage::kAllocNodeOutput));
@@ -1142,8 +1144,6 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
     }
   }
 
-  gert::ModelExecuteArg model_args;
-  model_args.stream = stream_;
   ProfilerCollector *profiler_collector = nullptr;
   model_args.external_allocator = allocators;
   if (gert::GlobalProfilingWrapper::GetInstance()->GetEnableFlags() > 0UL) {

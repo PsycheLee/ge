@@ -12,6 +12,7 @@
 #include <vector>
 #include <memory>
 
+#include "ge_common/ge_api_types.h"
 #include "macro_utils/dt_public_scope.h"
 #include "hybrid/hybrid_davinci_model.h"
 #include "common/dump/dump_manager.h"
@@ -82,6 +83,63 @@ TEST_F(HybridDavinciModelTest, HybridDavinciModel_Null) {
   OpDescInfo op_desc_info;
   EXPECT_EQ(mod->GetOpDescInfo(stream_id, task_id, op_desc_info), false);
   mod->impl_ = impl;
+}
+
+TEST_F(HybridDavinciModelTest, HybridDavinciModel_Execute_UseDefaultStream) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  GeModelPtr ge_sub_model = std::make_shared<GeModel>();
+  GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  ge_root_model->SetModelName("test_name");
+  ge_root_model->SetSubgraphInstanceNameToModel("sub", ge_sub_model);
+  auto mod = HybridDavinciModel::Create(ge_root_model);
+  setenv("ENABLE_RUNTIME_V2", "0", 1);
+  std::map<std::string, std::string> graph_options;
+  graph_options[OPTION_EXEC_DYNAMIC_GRAPH_PARALLEL_MODE] = "2";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  EXPECT_EQ(mod->Init(), SUCCESS);
+  std::vector<DataBuffer> inputs;
+  std::vector<GeTensorDesc> input_desc;
+  std::vector<DataBuffer> outputs;
+  std::vector<GeTensorDesc> output_desc;
+  EXPECT_EQ(mod->Execute(inputs, input_desc, outputs, output_desc, nullptr), SUCCESS);
+  unsetenv("ENABLE_RUNTIME_V2");
+}
+
+TEST_F(HybridDavinciModelTest, HybridDavinciModel_Execute_UseUserStream) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  GeModelPtr ge_sub_model = std::make_shared<GeModel>();
+  GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  ge_root_model->SetModelName("test_name");
+  ge_root_model->SetSubgraphInstanceNameToModel("sub", ge_sub_model);
+  auto mod = HybridDavinciModel::Create(ge_root_model);
+  setenv("ENABLE_RUNTIME_V2", "0", 1);
+  std::map<std::string, std::string> graph_options;
+  graph_options[OPTION_EXEC_DYNAMIC_GRAPH_PARALLEL_MODE] = "0";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  EXPECT_EQ(mod->Init(), SUCCESS);
+  std::vector<DataBuffer> inputs;
+  std::vector<GeTensorDesc> input_desc;
+  std::vector<DataBuffer> outputs;
+  std::vector<GeTensorDesc> output_desc;
+  EXPECT_EQ(mod->Execute(inputs, input_desc, outputs, output_desc, nullptr), SUCCESS);
+  unsetenv("ENABLE_RUNTIME_V2");
+}
+
+TEST_F(HybridDavinciModelTest, HybridDavinciModel_Init_InvalidOption) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  GeModelPtr ge_sub_model = std::make_shared<GeModel>();
+  GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  ge_root_model->SetModelName("test_name");
+  ge_root_model->SetSubgraphInstanceNameToModel("sub", ge_sub_model);
+  auto mod = HybridDavinciModel::Create(ge_root_model);
+  setenv("ENABLE_RUNTIME_V2", "0", 1);
+  std::map<std::string, std::string> graph_options;
+  graph_options[OPTION_EXEC_DYNAMIC_GRAPH_PARALLEL_MODE] = "3";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  EXPECT_EQ(mod->Init(), PARAM_INVALID);
 }
 
 // TEST_F(HybridDavinciModelTest, HybridDavinciModel_GertTensor) {
