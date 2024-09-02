@@ -58,7 +58,14 @@ using SetConstValueWithDtype = std::function<Status(ge::GeTensorPtr, const std::
 
 using SetConstValueWithDtypePtr = std::shared_ptr<SetConstValueWithDtype>;
 
+void SetTbeTensorValueRange(const ge::OpDesc &op_desc, const ge::GeTensorDesc &tensor_desc,
+                            te::TbeOpTensor &tbe_tensor);
+bool GetAddTensorFlag(const ge::OpDesc &op_desc, const vector<uint32_t> &specific_input_index_vec);
+bool GetAddTensorFlag(const ge::OpDescPtr &op_desc, const vector<uint32_t> &specific_input_index_vec);
+void SetCDimReshapeValue(ge::GeTensorDesc &tensor_desc, te::TbeOpTensor &tensor);
 Status CreateTbeTensor(const ge::OpDesc &op_desc, const TensorDescAndIndex &tensor_info, te::TbeOpTensor &tbe_tensor);
+void SetTbeTensorShape(const ge::OpDesc &op_desc, const TensorDescAndIndex &tensor_info, te::TbeOpTensor &tbe_tensor);
+Status SetTbeTensor(const ge::OpDesc &op_desc, const TensorDescAndIndex &tensor_info, te::TbeOpTensor &input_tensor);
 
 class TbeInfoAssembler {
  public:

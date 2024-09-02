@@ -12,6 +12,8 @@
 #include "adapter/tbe_adapter/tbe_info/estimator/basic_estimator.h"
 
 namespace fe {
+uint64_t GetLargestVectorShapeSize(const ge::OpDesc &op_desc);
+
 class VectorEstimator {
  public:
   static Status GetVecCycle(PlatFormInfos &platform_info, const ge::OpDesc &op_desc,
