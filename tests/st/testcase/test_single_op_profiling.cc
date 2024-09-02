@@ -463,25 +463,25 @@ void TestFunc() {
 
 TEST_F(SingleOpProfilingSt, TestStaticAiCoreProfiling_ReportApi_TaskTimeL0) {
   ge::diagnoseSwitch::EnableProfiling({gert::ProfilingType::kTaskTime});
-  DefaultProfilingTestWithExpectedCallTimes(TestFunc, 1,0,0,0);
+  EXPECT_DefaultProfilingTestWithExpectedCallTimes(TestFunc, 1,0,0,0);
   ge::diagnoseSwitch::DisableProfiling();
 }
 
 TEST_F(SingleOpProfilingSt, TestStaticAiCoreProfiling_ReportApiAndInfo_TaskTimeL1) {
   ge::diagnoseSwitch::EnableProfiling({gert::ProfilingType::kTaskTime, gert::ProfilingType::kDevice});
-  DefaultProfilingTestWithExpectedCallTimes(TestFunc, 1,1,0,1);
+  EXPECT_DefaultProfilingTestWithExpectedCallTimes(TestFunc, 1,1,0,1);
   ge::diagnoseSwitch::DisableProfiling();
 }
 
 TEST_F(SingleOpProfilingSt, TestStaticAiCoreProfiling_ReportApi_FwkScheduleL0) {
   ge::diagnoseSwitch::EnableProfiling({gert::ProfilingType::kCannHost});
-  DefaultProfilingTestWithExpectedCallTimes(TestFunc, 1,0,0,0);
+  EXPECT_DefaultProfilingTestWithExpectedCallTimes(TestFunc, 1,0,0,0);
   ge::diagnoseSwitch::DisableProfiling();
 }
 
 TEST_F(SingleOpProfilingSt, TestStaticAiCoreProfiling_ReportApi_FwkScheduleL1) {
   ge::diagnoseSwitch::EnableProfiling({gert::ProfilingType::kCannHostL1, gert::ProfilingType::kCannHost});
-  DefaultProfilingTestWithExpectedCallTimes(TestFunc, 1,0,0,0);
+  EXPECT_DefaultProfilingTestWithExpectedCallTimes(TestFunc, 1,0,0,0);
   ge::diagnoseSwitch::DisableProfiling();
 }
 }

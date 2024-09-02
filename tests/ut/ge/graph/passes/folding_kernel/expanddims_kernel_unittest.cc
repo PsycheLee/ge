@@ -34,7 +34,7 @@ class UtestGraphPassesFoldingKernelExpandDimsKernel : public testing::Test {
   void TearDown() {}
 
   template <typename inner_data_type, DataType data_type, typename inner_dim_type, DataType dim_type>
-  void TestExpandDims(vector<int64_t> &data_vec, vector<inner_dim_type> &dim_value_vec, vector<int64_t> &result) {
+  void EXPECT_TestExpandDims(vector<int64_t> &data_vec, vector<inner_dim_type> &dim_value_vec, vector<int64_t> &result) {
     ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("default");
 
     ge::OpDescPtr data_op_desc = std::make_shared<ge::OpDesc>("data", CONSTANTOP);
@@ -76,7 +76,7 @@ class UtestGraphPassesFoldingKernelExpandDimsKernel : public testing::Test {
   }
 
   template <typename inner_data_type, DataType data_type, typename inner_dim_type, DataType dim_type, Format format>
-  void TestInvalidExpandDims(vector<int64_t> &data_vec, vector<inner_dim_type> &dim_value_vec,
+  void EXPECT_TestInvalidExpandDims(vector<int64_t> &data_vec, vector<inner_dim_type> &dim_value_vec,
                              vector<int64_t> &result) {
     ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("default");
 
@@ -128,119 +128,119 @@ TEST_F(UtestGraphPassesFoldingKernelExpandDimsKernel, Int8Int32Case0) {
   vector<int64_t> data_vec = {2, 3};
   vector<int32_t> dim_value_vec = {0};
   vector<int64_t> result = {1, 2, 3};
-  TestExpandDims<int8_t, DT_INT8, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
+  EXPECT_TestExpandDims<int8_t, DT_INT8, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelExpandDimsKernel, Int8Int32Case1) {
   vector<int64_t> data_vec = {2, 3};
   vector<int32_t> dim_value_vec = {1};
   vector<int64_t> result = {2, 1, 3};
-  TestExpandDims<int8_t, DT_INT8, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
+  EXPECT_TestExpandDims<int8_t, DT_INT8, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelExpandDimsKernel, Int8Int32Case2) {
   vector<int64_t> data_vec = {2, 3};
   vector<int32_t> dim_value_vec = {2};
   vector<int64_t> result = {2, 3, 1};
-  TestExpandDims<int8_t, DT_INT8, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
+  EXPECT_TestExpandDims<int8_t, DT_INT8, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelExpandDimsKernel, Int8Int32NegativeCase1) {
   vector<int64_t> data_vec = {2, 3};
   vector<int32_t> dim_value_vec = {-3};
   vector<int64_t> result = {1, 2, 3};
-  TestExpandDims<int8_t, DT_INT8, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
+  EXPECT_TestExpandDims<int8_t, DT_INT8, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelExpandDimsKernel, Int8Int32NegativeCase2) {
   vector<int64_t> data_vec = {2, 3};
   vector<int32_t> dim_value_vec = {-2};
   vector<int64_t> result = {2, 1, 3};
-  TestExpandDims<int8_t, DT_INT8, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
+  EXPECT_TestExpandDims<int8_t, DT_INT8, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelExpandDimsKernel, Int8Int32NegativeCase3) {
   vector<int64_t> data_vec = {2, 3};
   vector<int32_t> dim_value_vec = {-1};
   vector<int64_t> result = {2, 3, 1};
-  TestExpandDims<int8_t, DT_INT8, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
+  EXPECT_TestExpandDims<int8_t, DT_INT8, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelExpandDimsKernel, Int16Int32) {
   vector<int64_t> data_vec = {3};
   vector<int32_t> dim_value_vec = {-1};
   vector<int64_t> result = {3, 1};
-  TestExpandDims<int16_t, DT_INT16, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
+  EXPECT_TestExpandDims<int16_t, DT_INT16, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelExpandDimsKernel, Int32Int32) {
   vector<int64_t> data_vec = {3, 3, 3, 5, 6};
   vector<int32_t> dim_value_vec = {3};
   vector<int64_t> result = {3, 3, 3, 1, 5, 6};
-  TestExpandDims<int32_t, DT_INT32, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
+  EXPECT_TestExpandDims<int32_t, DT_INT32, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelExpandDimsKernel, Int64Int32) {
   vector<int64_t> data_vec = {6, 1, 12, 3, 4, 56, 7};
   vector<int32_t> dim_value_vec = {7};
   vector<int64_t> result = {6, 1, 12, 3, 4, 56, 7, 1};
-  TestExpandDims<int64_t, DT_INT64, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
+  EXPECT_TestExpandDims<int64_t, DT_INT64, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelExpandDimsKernel, Uint8Int32) {
   vector<int64_t> data_vec = {2, 3};
   vector<int32_t> dim_value_vec = {-1};
   vector<int64_t> result = {2, 3, 1};
-  TestExpandDims<uint8_t, DT_UINT8, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
+  EXPECT_TestExpandDims<uint8_t, DT_UINT8, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelExpandDimsKernel, Uint16Int32) {
   vector<int64_t> data_vec = {3};
   vector<int32_t> dim_value_vec = {-1};
   vector<int64_t> result = {3, 1};
-  TestExpandDims<uint16_t, DT_UINT16, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
+  EXPECT_TestExpandDims<uint16_t, DT_UINT16, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelExpandDimsKernel, Uint32Int32) {
   vector<int64_t> data_vec = {3, 3, 3, 5, 6};
   vector<int32_t> dim_value_vec = {3};
   vector<int64_t> result = {3, 3, 3, 1, 5, 6};
-  TestExpandDims<uint32_t, DT_UINT32, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
+  EXPECT_TestExpandDims<uint32_t, DT_UINT32, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelExpandDimsKernel, Uint64Int32) {
   vector<int64_t> data_vec = {6, 1, 12, 3, 4, 56, 7};
   vector<int32_t> dim_value_vec = {7};
   vector<int64_t> result = {6, 1, 12, 3, 4, 56, 7, 1};
-  TestExpandDims<uint64_t, DT_UINT64, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
+  EXPECT_TestExpandDims<uint64_t, DT_UINT64, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelExpandDimsKernel, Fp16Int32) {
   vector<int64_t> data_vec = {6, 1, 12, 3, 4, 56, 7};
   vector<int32_t> dim_value_vec = {7};
   vector<int64_t> result = {6, 1, 12, 3, 4, 56, 7, 1};
-  TestExpandDims<fp16_t, DT_FLOAT16, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
+  EXPECT_TestExpandDims<fp16_t, DT_FLOAT16, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelExpandDimsKernel, FloatInt32) {
   vector<int64_t> data_vec = {1, 1, 1, 11, 1, 1, 1};
   vector<int32_t> dim_value_vec = {7};
   vector<int64_t> result = {1, 1, 1, 11, 1, 1, 1, 1};
-  TestExpandDims<float, DT_FLOAT, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
+  EXPECT_TestExpandDims<float, DT_FLOAT, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelExpandDimsKernel, DoubleInt32) {
   vector<int64_t> data_vec = {1, 1, 1, 11, 1, 1, 1};
   vector<int32_t> dim_value_vec = {7};
   vector<int64_t> result = {1, 1, 1, 11, 1, 1, 1, 1};
-  TestExpandDims<double, DT_DOUBLE, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
+  EXPECT_TestExpandDims<double, DT_DOUBLE, int32_t, DT_INT32>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelExpandDimsKernel, DoubleInt64) {
   vector<int64_t> data_vec = {1, 1, 1, 11, 1, 1, 1};
   vector<int64_t> dim_value_vec = {7};
   vector<int64_t> result = {1, 1, 1, 11, 1, 1, 1, 1};
-  TestExpandDims<double, DT_DOUBLE, int64_t, DT_INT64>(data_vec, dim_value_vec, result);
+  EXPECT_TestExpandDims<double, DT_DOUBLE, int64_t, DT_INT64>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelExpandDimsKernel, BoolInt64) {
@@ -293,7 +293,7 @@ TEST_F(UtestGraphPassesFoldingKernelExpandDimsKernel, InvalidFormat) {
   vector<int32_t> dim_value_vec = {0};
   vector<int64_t> result = {1, 2, 3, 4};
 
-  TestInvalidExpandDims<int32_t, DT_INT32, int32_t, DT_INT32, FORMAT_FRACTAL_Z>(data_vec, dim_value_vec, result);
+  EXPECT_TestInvalidExpandDims<int32_t, DT_INT32, int32_t, DT_INT32, FORMAT_FRACTAL_Z>(data_vec, dim_value_vec, result);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelExpandDimsKernel, NodeIsNull) {

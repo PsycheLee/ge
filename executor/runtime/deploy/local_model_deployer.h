@@ -27,6 +27,8 @@ class LocalModelDeployer : public ModelDeployer {
 
   Status Undeploy(const uint32_t model_id) override;
 
+  bool EverDeployedModel() const override;
+
  protected:
   virtual Status LoadSubmodelWithQueue(const GeRootModelPtr &root_model,
                                        const std::vector<uint32_t> &input_queue_ids,
@@ -48,6 +50,7 @@ class LocalModelDeployer : public ModelDeployer {
   std::mutex mu_;
   std::map<uint32_t, DeployedModel> deployed_models_;
   std::atomic<uint32_t> model_id_gen_{0U};
+  std::atomic_bool ever_deployed_model_{false};
 };
 }  // namespace ge
 #endif  // EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_DEPLOY_LOCAL_MODEL_DEPLOYER_H_

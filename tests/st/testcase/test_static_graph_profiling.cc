@@ -315,6 +315,6 @@ void TestStaticFftsPlusGraphLoad() {
 }
 
 TEST_F(StaticGraphProfilingSt, DavinciModelFftsPlusProfiling_ReportValidProfInfo_WithTaskTimeL0SwitchOn) {
-  DefaultProfilingTestWithExpectedCallTimes(TestStaticFftsPlusGraphLoad, 1, 4, 2, 0);
+  EXPECT_DefaultProfilingTestWithExpectedCallTimes(TestStaticFftsPlusGraphLoad, 1, 4, 2, 0);
 }
 }  // namespace ge

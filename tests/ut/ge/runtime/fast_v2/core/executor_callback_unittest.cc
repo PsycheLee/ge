@@ -71,7 +71,7 @@ using ExecutorBuilder = std::function<std::unique_ptr<ModelV2Executor>(const ge:
 
 class ExecutorCallbackUT : public bg::BgTest {
  public:
-  void TestCallbackCalled(ExecutorBuilder builder) {
+  void EXPECT_TestCallbackCalled(ExecutorBuilder builder) {
     auto graph_2_rootmodel = BuildExeGraphFromSingleNode();
     auto graph = graph_2_rootmodel.exe_graph;
     ASSERT_NE(graph, nullptr);
@@ -105,7 +105,7 @@ class ExecutorCallbackUT : public bg::BgTest {
     EXPECT_TRUE(arg->unknown_events.empty());
     EXPECT_EQ(arg->model_start_events.size(), arg->model_end_events.size());
   }
-  void TestBuiltInProfiling(ExecutorBuilder builder) {
+  void EXPECT_TestBuiltInProfiling(ExecutorBuilder builder) {
     auto graph_2_rootmodel = BuildExeGraphFromSingleNode();
     auto graph = graph_2_rootmodel.exe_graph;
     ASSERT_NE(graph, nullptr);
@@ -183,23 +183,23 @@ TEST_F(ExecutorCallbackUT, CallbackCalled_Ok_MultiThreadTprt) {
   EXPECT_EQ(arg->model_start_events.size(), arg->model_end_events.size());
 }
 TEST_F(ExecutorCallbackUT, CallbackCalled_Ok_PriorityTopo) {
-  TestCallbackCalled([](const ge::ExecuteGraphPtr &graph, const ge::GeRootModelPtr &root_model) {
+  EXPECT_TestCallbackCalled([](const ge::ExecuteGraphPtr &graph, const ge::GeRootModelPtr &root_model) {
     return BuildByType(graph, root_model, ExecutorType::kTopologicalPriority);
   });
 }
 TEST_F(ExecutorCallbackUT, BuiltInProfiling_Ok_PriorityTopo) {
-  TestBuiltInProfiling([](const ge::ExecuteGraphPtr &graph, const ge::GeRootModelPtr &root_model) {
+  EXPECT_TestBuiltInProfiling([](const ge::ExecuteGraphPtr &graph, const ge::GeRootModelPtr &root_model) {
     return BuildByType(graph, root_model, ExecutorType::kTopologicalPriority);
   });
 }
 
 TEST_F(ExecutorCallbackUT, CallbackCalled_Ok_Topo) {
-  TestCallbackCalled([](const ge::ExecuteGraphPtr &graph, const ge::GeRootModelPtr &root_model) {
+  EXPECT_TestCallbackCalled([](const ge::ExecuteGraphPtr &graph, const ge::GeRootModelPtr &root_model) {
     return BuildByType(graph, root_model, ExecutorType::kTopological);
   });
 }
 TEST_F(ExecutorCallbackUT, BuiltInProfiling_Ok_Topo) {
-  TestBuiltInProfiling([](const ge::ExecuteGraphPtr &graph, const ge::GeRootModelPtr &root_model) {
+  EXPECT_TestBuiltInProfiling([](const ge::ExecuteGraphPtr &graph, const ge::GeRootModelPtr &root_model) {
     return BuildByType(graph, root_model, ExecutorType::kTopological);
   });
 }

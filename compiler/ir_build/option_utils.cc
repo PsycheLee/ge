@@ -588,14 +588,14 @@ Status ParserShapeRangeByName(std::string &input_shape, std::string &input_shape
   for (size_t i = 0UL; i < temp_input_shape_vec.size(); i++) {
     std::vector<std::string> input_name_and_value = SplitInputShape(temp_input_shape_vec[i]);
     if (input_name_and_value.size() != kShapeRangeVecSize) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10048", {"shape_range", "reason", "sample"},
+      ErrorManager::GetInstance().ATCReportErrMessage("E10002", {"shape", "reason", "sample"},
                                                       {temp_input_shape_vec[i], kSplitError1, kInputShapeRangeSample6});
       GELOGE(PARAM_INVALID, "[Parse][Parameter]--input_shape invalid: \"%s\" , reason: %s, correct sample is %s or %s.",
           temp_input_shape_vec[i].c_str(), kSplitError1, kInputShapeRangeSample6, kInputShapeRangeSample7);
       return PARAM_INVALID;
     }
     if (input_name_and_value[kShapeRangeVecValueIndex].empty()) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10048", {"shape", "reason", "sample"},
+      ErrorManager::GetInstance().ATCReportErrMessage("E10002", {"shape", "reason", "sample"},
                                                       {temp_input_shape_vec[i], kEmptyError, kInputShapeRangeSample6});
       GELOGE(PARAM_INVALID, "[Parse][Parameter]invalid input_shape: \"%s\", reason: %s, correct sample is %s.",
           temp_input_shape_vec[i].c_str(), kEmptyError, kInputShapeRangeSample6);

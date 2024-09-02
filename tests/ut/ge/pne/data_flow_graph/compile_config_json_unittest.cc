@@ -419,6 +419,7 @@ TEST_F(CompileConfigJsonTest, ReadGraphPpConfigFromJsonFile_InvalidFormat) {
 }
 
 TEST_F(CompileConfigJsonTest, GetResourceTypeFromNumaConfig_Failed) {
+
   {
     auto &global_options_mutex = GetGlobalOptionsMutex();
     const std::lock_guard<std::mutex> lock(global_options_mutex);

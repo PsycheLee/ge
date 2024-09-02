@@ -396,11 +396,6 @@ TEST_F(UtestInnerSession, InitializeExecutionRuntime) {
     }
   };
 
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMockHete>());
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  ExecutionRuntime::instance_ = nullptr;
-  ExecutionRuntime::handle_ = (void *)0xffffffff;
-
   std::map<std::string, std::string> options = {
     {"ge.exec.disableReuseMemory", "1"}
   };
@@ -408,7 +403,18 @@ TEST_F(UtestInnerSession, InitializeExecutionRuntime) {
   options.insert({"ge.session_device_id", "1"});
   options.insert({"ge.exec.precision_mode", "allow_mix_precision"});
 
-  uint64_t session_id = 1;
+  ExecutionRuntime::instance_ = nullptr;
+  uint64_t session_id = 0;
+  InnerSession local_session(session_id, options);
+  local_session.init_flag_ = false;
+  EXPECT_EQ(local_session.Initialize(), SUCCESS);
+  EXPECT_EQ(local_session.Finalize(), SUCCESS);
+
+  RuntimeStub::SetInstance(std::make_shared<RuntimeMockHete>());
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
+  ExecutionRuntime::handle_ = (void *)0xffffffff;
+
+  session_id = 1;
   InnerSession inner_session(session_id, options);
   inner_session.init_flag_ = true;
   EXPECT_EQ(inner_session.Initialize(), SUCCESS);

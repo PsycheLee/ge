@@ -1018,9 +1018,9 @@ class CannProfilerST : public bg::BgTest {
  */
 TEST_F(CannProfilerST, CannDeviceProfiling_ReportTaskAndTensorInfo_EnableAlwaysZeroCopy) {
   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kTaskTime});
-  ge::DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestProfilingWhenZeroCpy1, 1, 0, 0, 0);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestProfilingWhenZeroCpy1, 1, 0, 0, 0);
   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kDevice});
-  ge::DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestProfilingWhenZeroCpy1, 1, 1, 0, 1);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestProfilingWhenZeroCpy1, 1, 1, 0, 1);
 }
 
 /**
@@ -1040,9 +1040,9 @@ TEST_F(CannProfilerST, CannDeviceProfiling_ReportTaskAndTensorInfo_EnableAlwaysZ
  */
 TEST_F(CannProfilerST, CannHostProfiling_ReportApi_EnableAlwaysZeroCopy) {
   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kCannHost});
-  ge::DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestProfilingWhenZeroCpy1, 2, 0, 0, 0);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestProfilingWhenZeroCpy1, 2, 0, 0, 0);
   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kCannHostL1, ProfilingType::kCannHost});
-  ge::DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestProfilingWhenZeroCpy1, 15, 0, 0, 0);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestProfilingWhenZeroCpy1, 15, 0, 0, 0);
 }
 /**
 * 用例描述：单算子用例执行时打开profiling的task_time和host profiling开关，统计上报信息数量
@@ -1060,9 +1060,9 @@ TEST_F(CannProfilerST, CannHostProfiling_ReportApi_EnableAlwaysZeroCopy) {
 */
 TEST_F(CannProfilerST, CannProfiling_HostAndDevice_Normal) {
   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kCannHost, ProfilingType::kTaskTime});
-  ge::DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestProfiling, 3, 0, 0, 0);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestProfiling, 3, 0, 0, 0);
   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kCannHost, ProfilingType::kDevice});
-  ge::DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestProfiling, 3, 1, 0, 1);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestProfiling, 3, 1, 0, 1);
 }
 
 // todo: 此处是覆盖profiling_v1中代码，后续需要伴随全部切换profiling_v2后删除
@@ -1117,7 +1117,7 @@ TEST_F(CannProfilerST, InitCannProfilingV1_Ok) {
  * 2. 校验profiling上报的task_memory数量符合预期
  */
 TEST_F(CannProfilerST, CannHostProfiling_ReportMemory_EnableAlwaysZeroCopy) {
-  ge::DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestMemoryProfiling, 0, 2, 0, 0);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestMemoryProfiling, 0, 2, 0, 0);
 }
 
 /**
@@ -1136,48 +1136,48 @@ TEST_F(CannProfilerST, CannHostProfiling_ReportMemory_EnableAlwaysZeroCopy) {
  * 2. 校验profiling上报的task_memory数量符合预期
  */
 TEST_F(CannProfilerST, CannProfiling_ReportMemoryWithTwoNode_EnableAlwaysZeroCopy) {
-  ge::DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestMemoryProfilingWithTwoNode, 0, 6, 0, 0);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestMemoryProfilingWithTwoNode, 0, 6, 0, 0);
 }
 
 TEST_F(CannProfilerST, CannProfiling_test_contextinfo) {
   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kTaskTime});
-  ge::DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestContextInfoProfiling, 1, 3, 0, 0);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestContextInfoProfiling, 1, 3, 0, 0);
   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kDevice});
-  ge::DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestContextInfoProfiling, 1, 4, 0, 3);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestContextInfoProfiling, 1, 4, 0, 3);
 }
 
 TEST_F(CannProfilerST, CannProfiling_test_mix_vectorcore) {
   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kTaskTime});
-  ge::DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestMixVector, 1, 0, 0, 0);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestMixVector, 1, 0, 0, 0);
   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kDevice});
-  ge::DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestMixVector, 1, 1, 0, 1);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestMixVector, 1, 1, 0, 1);
 }
 
 TEST_F(CannProfilerST, CannProfiling_test_launch) {
   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kTaskTime});
-  ge::DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestLaunchInfoProfiling, 1, 4, 0, 0);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestLaunchInfoProfiling, 1, 4, 0, 0);
   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kDevice});
-  ge::DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestLaunchInfoProfiling, 1, 8, 0, 4);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestLaunchInfoProfiling, 1, 8, 0, 4);
 }
 
 TEST_F(CannProfilerST, CannProfiling_test_l2mix_blockdim) {
   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kTaskTime});
-  ge::DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestMixL2MemSetProfiling, 1, 2, 0, 0);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestMixL2MemSetProfiling, 1, 2, 0, 0);
   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kDevice});
-  ge::DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestMixL2AtomicCleanProfiling, 1, 3, 0, 2);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestMixL2AtomicCleanProfiling, 1, 3, 0, 2);
 }
 
 TEST_F(CannProfilerST, CannProfiling_HostAicpu_Normal) {
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kCannHost, ProfilingType::kTaskTime, ProfilingType::kDevice});
-  ge::DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestProfilingHost, 3, 1, 0, 1);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestProfilingHost, 3, 1, 0, 1);
   ge::diagnoseSwitch::DisableProfiling();
   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kCannHost, ProfilingType::kTaskTime});
-  ge::DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestProfilingHost, 3, 0, 0, 0);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestProfilingHost, 3, 0, 0, 0);
 }
 
 TEST_F(CannProfilerST, CannProfiling_davinci_model_report) {
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
-  ge::DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestDavinciModelReport, 2, 4, 4, 2);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestDavinciModelReport, 2, 4, 4, 2);
 }
 }  // namespace gert

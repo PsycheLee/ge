@@ -153,7 +153,7 @@ class OptimizeStage1SystemTest : public testing::Test {
   void SetUp() {}
   void TearDown() {}
  public:
-  static void TestReshapeRecoveryPass(const map<AscendString, AscendString> &options = {}) {
+  static void EXPECT_TestReshapeRecoveryPass(const map<AscendString, AscendString> &options = {}) {
     // build graph
     Graph graph = BuildReshapeRecoveryGraph();
     auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
@@ -202,7 +202,7 @@ class OptimizeStage1SystemTest : public testing::Test {
  * */
 TEST_F(OptimizeStage1SystemTest, TestReshapeRecoveryPass_CheckReshapeAndConstTopoSuccess) {
   DUMP_GRAPH_WHEN("PreRunAfterOptimize1");
-  TestReshapeRecoveryPass();
+  EXPECT_TestReshapeRecoveryPass();
 }
 
 /**预置条件: DUMP_GRAPH_WHEN("PreRunAfterOptimize1");
@@ -218,8 +218,8 @@ TEST_F(OptimizeStage1SystemTest, TestReshapeRecoveryPass_CheckReshapeAndConstTop
  * */
 TEST_F(OptimizeStage1SystemTest, TestReshapeRecoveryPass_GetTheSameOM_Build2Times) {
   DUMP_GRAPH_WHEN("PreRunAfterOptimize1");
-  TestReshapeRecoveryPass();
-  TestReshapeRecoveryPass();
+  EXPECT_TestReshapeRecoveryPass();
+  EXPECT_TestReshapeRecoveryPass();
 }
 
 /**预置条件: DUMP_GRAPH_WHEN("PreRunAfterOptimize1");
@@ -235,6 +235,6 @@ TEST_F(OptimizeStage1SystemTest, TestReshapeRecoveryPass_CloseRemoveSameConstPas
   DUMP_GRAPH_WHEN("PreRunAfterOptimize1");
   map<AscendString, AscendString> options;
   options[OPTION_DISABLE_OPTIMIZATIONS] = "RemoveSameConstPass";
-  TestReshapeRecoveryPass(options);
+  EXPECT_TestReshapeRecoveryPass(options);
 }
 }  // namespace ge

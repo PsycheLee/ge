@@ -11,6 +11,7 @@
 #define AIR_RUNTIME_HETEROGENEOUS_COMMON_UTILS_OS_UTILS_H_
 
 #include <sys/types.h>
+#include "mmpa/mmpa_api.h"
 #include "external/ge/ge_api_error_codes.h"
 
 namespace ge {
@@ -29,6 +30,7 @@ class ProcessUtils {
   static Status GetIpaddr(const std::string &name, std::string &ipaddr);
   static pid_t WaitPid(pid_t pid, int32_t *wstatus, int options);
   static Status CreateDir(const std::string &directory_path);
+  static Status CreateDir(const std::string &directory_path, uint32_t mode);
   static Status IsValidPath(const std::string &path);
   static Status SwapUserForExecute(const std::string &swap_user_name);
   static Status SwapProcessUser(const std::string &swap_user_name);
@@ -39,6 +41,7 @@ class ProcessUtils {
   static Status SwapUidAndGid(uid_t swap_uid, gid_t swap_gid);
   static Status GetUserUid(const std::string &user_name, uid_t &uid, gid_t &gid);
   static Status SwapGroupList(const std::string &swap_user_name, gid_t gid);
+  static Status DoMkdir(const char_t *tmp_dir_path, mmMode_t mode);
 };
 }  // namespace ge
 

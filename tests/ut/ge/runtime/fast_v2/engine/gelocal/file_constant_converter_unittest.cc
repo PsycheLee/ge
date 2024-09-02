@@ -110,7 +110,7 @@ struct GraphBuilderWrapper{
 
 class FileConstantConverterUT : public bg::BgTestAutoCreate3StageFrame {
  public:
-  static void TestLoweringFileConstantNode(
+  static void EXPECT_TestLoweringFileConstantNode(
       const GraphBuilderWrapper &graph_builder_wrapper,
       const std::vector<std::map<std::string, size_t>> &init_graph_node_types_to_counts,
       const std::vector<std::map<std::string, size_t>> &deinit_graph_node_types_to_counts, LoweringGlobalData &lgd) {
@@ -205,7 +205,7 @@ TEST_F(FileConstantConverterUT, LoweringFileConstantNode_ExeGraphNodeStaticOK) {
                                                                         {"InnerNetOutput", 1}};
 
   const std::map<std::string, size_t> deinit_graph_node_types_to_count = {{"InnerData", 1}, {"FreeMemory", 1}};
-  TestLoweringFileConstantNode(graph_builder_wrapper, {init_graph_node_types_to_count},
+  EXPECT_TestLoweringFileConstantNode(graph_builder_wrapper, {init_graph_node_types_to_count},
                                {deinit_graph_node_types_to_count}, lgd);
 }
 
@@ -238,7 +238,7 @@ TEST_F(FileConstantConverterUT, LoweringFileConstantNode_Only1OutAddrResult_2Sam
                                                                           {"InnerNetOutput", 1}};
 
   const std::map<std::string, size_t> deinit_graph_node_types_to_count = {{"InnerData", 1}, {"FreeMemory", 1}};
-  TestLoweringFileConstantNode(graph_builder_wrapper,
+  EXPECT_TestLoweringFileConstantNode(graph_builder_wrapper,
                                {init_graph_node_types_to_count_0, init_graph_node_types_to_count_1},
                                {deinit_graph_node_types_to_count, deinit_graph_node_types_to_count}, lgd);
 }
@@ -271,7 +271,7 @@ TEST_F(FileConstantConverterUT, LoweringFileConstantNode_Only1OutAddrResult_Same
                                                                           {"FileConstantKernel", 1},
                                                                           {"InnerNetOutput", 1}};
   const std::map<std::string, size_t> deinit_graph_node_types_to_count_0 = {{"InnerData", 1}, {"FreeMemory", 1}};
-  TestLoweringFileConstantNode(graph_builder_wrapper,
+  EXPECT_TestLoweringFileConstantNode(graph_builder_wrapper,
                                {init_graph_node_types_to_count_0, init_graph_node_types_to_count_1},
                                {deinit_graph_node_types_to_count_0, deinit_graph_node_types_to_count_0}, lgd);
 }
@@ -305,7 +305,7 @@ TEST_F(FileConstantConverterUT, LoweringFileConstantNode_Get2FileConstantLowerRe
                                                                           {"InnerNetOutput", 1}};
   const std::map<std::string, size_t> deinit_graph_node_types_to_count_0 = {{"InnerData", 1}, {"FreeMemory", 1}};
   const std::map<std::string, size_t> deinit_graph_node_types_to_count_1 = {{"InnerData", 2}, {"FreeMemory", 2}};
-  TestLoweringFileConstantNode(graph_builder_wrapper,
+  EXPECT_TestLoweringFileConstantNode(graph_builder_wrapper,
                                {init_graph_node_types_to_count_0, init_graph_node_types_to_count_1},
                                {deinit_graph_node_types_to_count_0, deinit_graph_node_types_to_count_1}, lgd);
 }

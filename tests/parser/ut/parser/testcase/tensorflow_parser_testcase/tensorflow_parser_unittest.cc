@@ -1439,14 +1439,19 @@ TEST_F(UtestTensorflowParser, parser_ParseProtoWithSubgraphWithConstValue)
   std::map<ge::AscendString, ge::AscendString> const_value_map;
   const_value_map.insert({"abc", "abc"});
   auto ret = parser.ParseProtoWithSubgraph(partition_graph, const_value_map, callback, root_graph);
+  EXPECT_NE(ret, SUCCESS);
   const_value_map.insert({"const1", "abc"});
   ret = parser.ParseProtoWithSubgraph(partition_graph, const_value_map, callback, root_graph);
+  EXPECT_NE(ret, SUCCESS);
   partition_graph.push_back("kkkkkkk");
   ret = parser.ParseProtoWithSubgraph(partition_graph, const_value_map, callback, root_graph);
+  EXPECT_NE(ret, SUCCESS);
   partition_graph.clear();
   ret = parser.ParseProtoWithSubgraph(partition_graph, const_value_map, callback, root_graph);
+  EXPECT_NE(ret, SUCCESS);
   partition_graph.push_back("");
   ret = parser.ParseProtoWithSubgraph(partition_graph, const_value_map, callback, root_graph);
+  EXPECT_NE(ret, SUCCESS);
 }
 
 TEST_F(UtestTensorflowParser, parser_ConvertToGeDataType)
@@ -1824,6 +1829,7 @@ TEST_F(UtestTensorflowParser, tensorflow_merge_test) {
   caseDir = caseDir.substr(0, idx);
   std::string modelFile = caseDir + "/tensorflow_model/merge.pb";
   auto status = aclgrphParseTensorFlow(modelFile.c_str(), graph);
+  EXPECT_NE(status, SUCCESS);
 }
 
 TEST_F(UtestTensorflowParser, tensorflow_no_op_test) {
@@ -4368,39 +4374,54 @@ TEST_F(UtestTensorflowParser, tensorflow_FP16_parser_test)
 
   int8_t i_val = 1;
   fp16.operator=(i_val);
+  EXPECT_EQ(fp16.ToInt8(), i_val);
 
   uint8_t ui_val = 2;
   fp16.operator=(ui_val);
+  EXPECT_EQ(fp16.ToUInt8(), ui_val);
 
   int16_t i_vals = 1;
   fp16.operator=(i_vals);
+  EXPECT_EQ(fp16.ToInt16(), i_vals);
   i_vals = 5000;
   fp16.operator=(i_vals);
+  EXPECT_EQ(fp16.ToInt16(), i_vals);
   i_vals = 0;
   fp16.operator=(i_vals);
+  EXPECT_EQ(fp16.ToInt16(), i_vals);
 
   uint16_t ui16_val = 1;
   fp16.operator=(ui16_val);
+  EXPECT_EQ(fp16.ToUInt16(), ui16_val);
   ui16_val = 0;
   fp16.operator=(ui16_val);
+  EXPECT_EQ(fp16.ToUInt16(), ui16_val);
   ui16_val = 1;
   fp16.operator=(ui16_val);
+  EXPECT_EQ(fp16.ToUInt16(), ui16_val);
   ui16_val = 5000;
   fp16.operator=(ui16_val);
+  EXPECT_EQ(fp16.ToUInt16(), ui16_val);
 
   int32_t i32_val = 0;
   fp16.operator=(i32_val);
+  EXPECT_EQ(fp16.ToInt32(), i32_val);
   i32_val = 1;
   fp16.operator=(i32_val);
+  EXPECT_EQ(fp16.ToInt32(), i32_val);
   i32_val = 5000;
   fp16.operator=(i32_val);
+  EXPECT_EQ(fp16.ToInt32(), i32_val);
 
   uint32_t ui32_val = 0;
   fp16.operator=(ui32_val);
+  EXPECT_EQ(fp16.ToUInt32(), ui32_val);
   ui32_val = 1;
   fp16.operator=(ui32_val);
+  EXPECT_EQ(fp16.ToUInt32(), ui32_val);
   ui32_val = 5000;
   fp16.operator=(ui32_val);
+  EXPECT_EQ(fp16.ToUInt32(), ui32_val);
 }
 
 TEST_F(UtestTensorflowParser, tensorflow_AclParserInitialize_test)
@@ -4492,7 +4513,8 @@ TEST_F(UtestTensorflowParser, parser_LinkInnerAnchor_test)
   node_map.insert(pair<string, ge::NodePtr>("B", node_b));
 
   ParserGraphOptimizer graphOptimizer(subGraph, domi::TENSORFLOW);
-  graphOptimizer.LinkInnerAnchor(node_map);
+  Status ret = graphOptimizer.LinkInnerAnchor(node_map);
+  EXPECT_NE(ret, SUCCESS);
 }
 
 TEST_F(UtestTensorflowParser, parser_MarkForFusion_test)

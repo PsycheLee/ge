@@ -55,11 +55,11 @@ TEST_F(CannHostProfilerUT, Init_InitHostSchData_WhenConstruct) {
 }
 
 TEST_F(CannHostProfilerUT, DoProf_ReportNothing_WhenNodeIdOutOfBound) {
-  ge::DefaultProfilingTestWithExpectedCallTimes(TestDoProf1, 0, 0, 0, 0);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(TestDoProf1, 0, 0, 0, 0);
 }
 
 TEST_F(CannHostProfilerUT, DoProf_ReportApi_WhenProfilerNodeExecuteEnd) {
-  ge::DefaultProfilingTestWithExpectedCallTimes(TestDoProf2, 1, 0, 0, 0);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(TestDoProf2, 1, 0, 0, 0);
 }
 
 TEST_F(CannHostProfilerUT, OnExecuteEvent_DoInit_OnModelStart) {

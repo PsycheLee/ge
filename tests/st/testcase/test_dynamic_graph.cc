@@ -1053,13 +1053,13 @@ void ExecuteDynamicOnlineGraph(Graph &graph,
   session.RemoveGraph(graph_id);
 }
 
-void ExecuteDynamicOnlineInfer(Graph &graph,
+void EXPECT_ExecuteDynamicOnlineInfer(Graph &graph,
                                const std::map<std::string, std::string> &session_options = {},
                                const std::map<std::string, std::string> &graph_options = {}) {
   return ExecuteDynamicOnlineGraph(graph, session_options, graph_options, false);
 }
 
-void ExecuteDynamicOnlineTrain(Graph &graph,
+void EXPECT_ExecuteDynamicOnlineTrain(Graph &graph,
                                const std::map<std::string, std::string> &session_options = {},
                                const std::map<std::string, std::string> &graph_options = {}) {
   return ExecuteDynamicOnlineGraph(graph, session_options, graph_options, true);
@@ -1452,7 +1452,7 @@ TEST_F(DynamicGraphTest, TestDynamicOnlineInfer) {
 
   std::map<std::string, std::string> graph_options;
   graph_options["ge.outputMaxSize"] = "64";
-  ExecuteDynamicOnlineInfer(graph, dump_options, graph_options);
+  EXPECT_ExecuteDynamicOnlineInfer(graph, dump_options, graph_options);
 }
 
 TEST_F(DynamicGraphTest, TestDynamicOnlineInferWithType3Aicore) {
@@ -1497,7 +1497,7 @@ TEST_F(DynamicGraphTest, TestDynamicOnlineInferWithType3Aicore) {
 
   Graph graph = ToGeGraph(dynamic_graph);
   RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
-  ExecuteDynamicOnlineInfer(graph);
+  EXPECT_ExecuteDynamicOnlineInfer(graph);
 }
 
 TEST_F(DynamicGraphTest, TestDynamicOnlineTraining) {
@@ -1514,7 +1514,7 @@ TEST_F(DynamicGraphTest, TestDynamicOnlineTraining) {
 
   std::map<std::string, std::string> options;
   Graph graph = BuildDynamicGraphWithAicpu();
-  ExecuteDynamicOnlineTrain(graph, {}, options);
+  EXPECT_ExecuteDynamicOnlineTrain(graph, {}, options);
   unsetenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM");
 }
 
@@ -1526,7 +1526,7 @@ TEST_F(DynamicGraphTest, TestDynamicOnlineTraining_ac_parallel_enable) {
   std::map<std::string, std::string> options;
   options[AC_PARALLEL_ENABLE] = "1";
   Graph graph = BuildDynamicGraphWithAicpu();
-  ExecuteDynamicOnlineTrain(graph, {}, options);
+  EXPECT_ExecuteDynamicOnlineTrain(graph, {}, options);
   unsetenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM");
 }
 
@@ -1539,7 +1539,7 @@ TEST_F(DynamicGraphTest, TestDynamicOnlineTraining_Ok_EnableAcParallelWithSingle
   std::map<std::string, std::string> options;
   options[AC_PARALLEL_ENABLE] = "1";
   Graph graph = BuildDynamicGraphWithAicpu();
-  ExecuteDynamicOnlineTrain(graph, {}, options);
+  EXPECT_ExecuteDynamicOnlineTrain(graph, {}, options);
   EXPECT_EQ(runtime_stub.GetSlogStub().FindLog(DLOG_INFO, "Enable multi-stream in dynamic graph"), -1);
   unsetenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM");
 }
@@ -1622,7 +1622,7 @@ TEST_F(DynamicGraphTest, TestDynamicTraining_String_Type) {
   };
 
  Graph graph = ToGeGraph(dynamic_graph);
- ExecuteDynamicOnlineTrain(graph);
+ EXPECT_ExecuteDynamicOnlineTrain(graph);
 }
 
 TEST_F(DynamicGraphTest, TestControlOp_If) {
@@ -1633,7 +1633,7 @@ TEST_F(DynamicGraphTest, TestControlOp_If) {
   auto graph2 = BuildControlOpIfGraph();
   char runtime2_env[MMPA_MAX_PATH] = {'1'};
   mmSetEnv("ENABLE_RUNTIME_V2", &(runtime2_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
-  ExecuteDynamicOnlineTrain(graph2);
+  EXPECT_ExecuteDynamicOnlineTrain(graph2);
 }
 
 TEST_F(DynamicGraphTest, TestControlOp_While) {
@@ -2678,7 +2678,7 @@ TEST_F(DynamicGraphTest, TestType2AndGeLocal) {
 
   auto graph = ToGeGraph(graph_def);
   MockForGenerateTask("AIcoreEngine", GenerateTaskForTaskWithHandle);
-  ExecuteDynamicOnlineTrain(graph);
+  EXPECT_ExecuteDynamicOnlineTrain(graph);
 }
 
 TEST_F(DynamicGraphTest, TestInferShapeForSubgraph) {
@@ -2732,7 +2732,7 @@ TEST_F(DynamicGraphTest, TestInferShapeForSubgraph) {
   AttrUtils::SetGraph(add_node->GetOpDesc(), "_original_fusion_graph", org_graph);
   auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
   MockForGenerateTask("AIcoreEngine", GenerateTaskForTaskWithHandle);
-  ExecuteDynamicOnlineTrain(graph);
+  EXPECT_ExecuteDynamicOnlineTrain(graph);
 }
 
 TEST_F(DynamicGraphTest, TestDynamicInput) {
@@ -3017,7 +3017,7 @@ TEST_F(DynamicGraphTest, TestOptimizeDependenciesForConstantInputs) {
     CHAIN(NODE("const_op", const_op)->NODE("fake_type2_op", fake_type2_op)->NODE("Node_Output", net_output));
   };
   auto graph = ToGeGraph(graph_def);
-  ExecuteDynamicOnlineTrain(graph);
+  EXPECT_ExecuteDynamicOnlineTrain(graph);
 
   // 2. const in root graph
   DEF_GRAPH(graph_def2) {
@@ -3042,7 +3042,7 @@ TEST_F(DynamicGraphTest, TestOptimizeDependenciesForConstantInputs) {
     CHAIN(NODE("const_op", const_op)->NODE("fake_type2_op", fake_type2_op)->NODE("Node_Output", net_output));
   };
   graph = ToGeGraph(graph_def2);
-  ExecuteDynamicOnlineTrain(graph);
+  EXPECT_ExecuteDynamicOnlineTrain(graph);
 }
 
 TEST_F(DynamicGraphTest, BasicV1LoopDynamicExecSucc) {
@@ -3058,7 +3058,7 @@ TEST_F(DynamicGraphTest, BasicV1LoopDynamicExecSucc) {
   }
   const bool tiling_result_backup = tiling_result_;
   tiling_result_ = true;
-  ExecuteDynamicOnlineTrain(graph);
+  EXPECT_ExecuteDynamicOnlineTrain(graph);
   tiling_result_ = tiling_result_backup;
 }
 

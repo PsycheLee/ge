@@ -25,6 +25,10 @@ Status LocalModelDeployer::Finalize() {
   return SUCCESS;
 }
 
+bool LocalModelDeployer::EverDeployedModel() const {
+  return ever_deployed_model_;
+}
+
 Status LocalModelDeployer::DeployModel(const FlowModelPtr &flow_model,
                                        const std::vector<uint32_t> &input_queue_ids,
                                        const std::vector<uint32_t> &output_queue_ids,
@@ -32,6 +36,7 @@ Status LocalModelDeployer::DeployModel(const FlowModelPtr &flow_model,
   (void)input_queue_ids;
   (void)output_queue_ids;
   GE_CHECK_NOTNULL(flow_model);
+  ever_deployed_model_.store(true);
   if (flow_model->GetSubmodels().size() != 1U) {
     GELOGE(PARAM_INVALID, "Only support one model, but got %zu", flow_model->GetSubmodels().size());
     return PARAM_INVALID;

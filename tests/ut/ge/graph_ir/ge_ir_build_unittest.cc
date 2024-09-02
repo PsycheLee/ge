@@ -443,6 +443,13 @@ TEST(UtestIrCommon, transfer_shape_to_range_succ) {
   EXPECT_EQ(input_shape, "");
   EXPECT_EQ(input_shape_range, "data:[-1,1,244,244];data1:[1,3,2]");
 
+  input_shape = "data1;data2:-1,3,2";
+  input_shape_range = "";
+  ret = CheckAndTransferInputShapeToRange(input_shape, input_shape_range,
+                                          dynamic_batch_size, dynamic_image_size,
+                                          dynamic_dims);
+  EXPECT_NE(ret, ge::SUCCESS);
+
   input_shape = "data1:;data2:-1,3,2";
   input_shape_range = "";
   ret = CheckAndTransferInputShapeToRange(input_shape, input_shape_range,

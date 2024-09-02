@@ -228,15 +228,24 @@ Status InnerSession::Finalize() {
 }
 
 Status InnerSession::InitializeExecutionRuntime(const std::map<std::string, std::string> &options) {
+  static std::mutex mu;
+  std::lock_guard<std::mutex> lk(mu);
+  auto is_heterogeneous = ExecutionRuntime::IsHeterogeneous();
   if (ExecutionRuntime::GetInstance() == nullptr) {
-    if (ExecutionRuntime::IsHeterogeneous()) {
+    if (is_heterogeneous) {
       GE_CHK_STATUS_RET_NOLOG(ExecutionRuntime::InitHeterogeneousRuntime(options));
     } else {
       const auto local_execution_runtime = MakeShared<LocalExecutionRuntime>();
       GE_CHECK_NOTNULL(local_execution_runtime);
       ExecutionRuntime::SetExecutionRuntime(local_execution_runtime);
     }
-    GELOGI("Execution runtime initialize success.");
+    GELOGI("Execution runtime initialize success, is_heterogeneous = %d.", static_cast<int32_t>(is_heterogeneous));
+  } else {
+    auto *const runtime = ExecutionRuntime::GetInstance();
+    // local runtime will be replaced in hete session
+    if ((is_heterogeneous) && (!runtime->GetModelDeployer().EverDeployedModel())) {
+      GE_CHK_STATUS_RET(ExecutionRuntime::InitHeterogeneousRuntime(options), "Failed to init hete runtime");
+    }
   }
   return SUCCESS;
 }

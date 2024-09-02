@@ -862,7 +862,6 @@ TEST_F(UtestHybridRt2Executor, Test_execute_on_host) {
   EXPECT_EQ(executor_rt_v2.Execute(inputs, args), SUCCESS);
   EXPECT_EQ(executor_rt_v2.rt_inputs_.size(), 1);
   EXPECT_EQ(executor_rt_v2.rt_inputs_[0]->GetPlacement(), gert::kOnHost);
-  ge::GetThreadLocalContext().SetGraphOption({});
 }
 
 TEST_F(UtestHybridRt2Executor, prepare_inputdata_failed) {
@@ -928,28 +927,26 @@ TEST_F(UtestHybridRt2Executor, execute_model_online_return_eos) {
 namespace {
 class MyMockRuntime : public RuntimeStub {
  public:
-  MOCK_METHOD6(rtMemcpyAsync, int32_t(void *, uint64_t, const void *, uint64_t, rtMemcpyKind_t, rtStream_t));
+  MOCK_METHOD5(rtMemcpy, int32_t(void *, uint64_t, const void *, uint64_t, rtMemcpyKind_t));
 };
 
-rtError_t MockRtMemcpyAsync1(void *dst, uint64_t dest_max, const void *src, uint64_t count, rtMemcpyKind_t kind, rtStream_t stm) {
+rtError_t MockRtMemcpy(void *dst, uint64_t dest_max, const void *src, uint64_t count, rtMemcpyKind_t kind) {
   if (dest_max != 544) {
     return -1;
   }
   return 0;
 }
 
-size_t g_rt_memcpyaync_call_time = 0;
-rtError_t MockRtMemcpyAsync2(void *dst, uint64_t dest_max, const void *src, uint64_t count, rtMemcpyKind_t kind, rtStream_t stm) {
-  if (kind == RT_MEMCPY_HOST_TO_DEVICE_EX) {
-    ++g_rt_memcpyaync_call_time;
-  }
-  return 0;
-}
-
+size_t g_rt_memcpy_call_time = 0;
 void *g_src_addr = nullptr;
-rtError_t MockRtMemcpyAsync3(void *dst, uint64_t dest_max, const void *src, uint64_t count, rtMemcpyKind_t kind, rtStream_t stm) {
+class MyMockRuntime2 : public RuntimeStub {
+ public:
+  MOCK_METHOD5(rtMemcpy, int32_t(void *, uint64_t, const void *, uint64_t, rtMemcpyKind_t));
+};
+
+rtError_t MockRtMemcpy2(void *dst, uint64_t dest_max, const void *src, uint64_t count, rtMemcpyKind_t kind) {
   if (src == g_src_addr) {
-    g_rt_memcpyaync_call_time++;
+    g_rt_memcpy_call_time++;
   }
   return 0;
 }
@@ -982,45 +979,10 @@ TEST_F(UtestHybridRt2Executor, Execute_Success_CheckInputMallocSize) {
   // 对拷贝mock，校验内存长度为((512 + (32 * 2U) - 1U) / 32) * 32 = 544
   auto runtime_stub = std::make_shared<MyMockRuntime>();
   RuntimeStub::SetInstance(runtime_stub);
-  EXPECT_CALL(*runtime_stub, rtMemcpyAsync).WillRepeatedly(testing::Invoke(MockRtMemcpyAsync1));
+  EXPECT_CALL(*runtime_stub, rtMemcpy).WillRepeatedly(testing::Invoke(MockRtMemcpy));
 
   ret = executor_rt_v2.Execute(inputs, args);
   EXPECT_EQ(ret, SUCCESS);
-  RuntimeStub::Reset();
-}
-
-TEST_F(UtestHybridRt2Executor, Execute_Success_CheckRtMemcpyAsync) {
-  auto graph = ShareGraph::SimpleFooGraph();
-  auto foo = graph->FindFirstNodeMatchType("Foo");
-  ge::AttrUtils::SetStr(foo->GetOpDesc(), "_ge_attr_lowering_func", "_lower_foo_with_stream_sync");
-  graph->TopologicalSorting();
-  GeModelBuilder builder(graph);
-  auto ge_root_model = builder.BuildGeRootModel();
-
-  HybridModel hybrid_model(ge_root_model);
-  hybrid_model.root_graph_item_.reset(new GraphItem);
-  hybrid_model.root_graph_ = ge_root_model->GetRootGraph();
-  EXPECT_EQ(hybrid_model.Init(), SUCCESS);
-  EXPECT_TRUE(hybrid_model.execute_by_rt_v2_);
-  rtStream_t stream = nullptr;
-  HybridModelRtV2Executor executor_rt_v2(&hybrid_model, 0, stream);
-  auto ret = executor_rt_v2.Init();
-  EXPECT_EQ(ret, SUCCESS);
-  InputData inputs;
-  unique_ptr<uint8_t[]> data_buf(new (std::nothrow) uint8_t[512]);
-  inputs.blobs.push_back(DataBuffer(data_buf.get(), 512, false));
-  inputs.shapes.push_back({1, 1, 1, 128});
-  OutputData outputs;
-  HybridModelExecutor::ExecuteArgs args;
-
-  auto runtime_stub = std::make_shared<MyMockRuntime>();
-  RuntimeStub::SetInstance(runtime_stub);
-  g_rt_memcpyaync_call_time = 0;
-  EXPECT_CALL(*runtime_stub, rtMemcpyAsync).WillRepeatedly(testing::Invoke(MockRtMemcpyAsync2));
-
-  ret = executor_rt_v2.Execute(inputs, args);
-  EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(g_rt_memcpyaync_call_time, 1);
   RuntimeStub::Reset();
 }
 
@@ -1050,14 +1012,15 @@ TEST_F(UtestHybridRt2Executor, Execute_Success_SkipRtMemcpyWhenSizeIsZero) {
   HybridModelExecutor::ExecuteArgs args;
 
   // HybridModelRtV2Executor::Execute中输入长度如果为0，不发生拷贝
-  auto runtime_stub = std::make_shared<MyMockRuntime>();
+  auto runtime_stub = std::make_shared<MyMockRuntime2>();
   RuntimeStub::SetInstance(runtime_stub);
-  EXPECT_CALL(*runtime_stub, rtMemcpyAsync).WillRepeatedly(testing::Invoke(MockRtMemcpyAsync3));
+  EXPECT_EQ(g_rt_memcpy_call_time, 0);
+  EXPECT_CALL(*runtime_stub, rtMemcpy).WillRepeatedly(testing::Invoke(MockRtMemcpy2));
+  EXPECT_EQ(g_rt_memcpy_call_time, 0);
 
-  g_rt_memcpyaync_call_time = 0;
   ret = executor_rt_v2.Execute(inputs, args);
   EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(g_rt_memcpyaync_call_time, 0);
+  EXPECT_EQ(g_rt_memcpy_call_time, 0);
   RuntimeStub::Reset();
 }
 
@@ -1223,7 +1186,7 @@ TEST_F(UtestHybridRt2Executor, Test_execute_rtStreamSynchronize_timeout_failed) 
 
 TEST_F(UtestHybridRt2Executor, HybridModelExecute_RecordProfiler_WithIterationLoop) {
   ge::diagnoseSwitch::EnableDeviceProfiling();
-  ge::DefaultProfilingTestWithExpectedCallTimes(TestHybridModelExecuteWithIterationLoop, 20, 10, 20, 0);
+  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(TestHybridModelExecuteWithIterationLoop, 20, 10, 20, 0);
   ge::diagnoseSwitch::DisableProfiling();
 }
 
