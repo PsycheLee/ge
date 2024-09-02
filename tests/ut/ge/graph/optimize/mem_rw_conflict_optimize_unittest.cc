@@ -16,6 +16,7 @@
 #include "macro_utils/dt_public_unscope.h"
 #include "../passes/graph_builder_utils.h"
 #include "graph/debug/ge_attr_define.h"
+#include "common/share_graph.h"
 
 namespace ge {
 class UTest_Graph_Mem_RW_Conflict_Optimize : public testing::Test {
