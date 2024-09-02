@@ -1121,6 +1121,7 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
       const auto aligned_size = ((size + (kMemAlignSize * 2U) - 1U) / kMemAlignSize) * kMemAlignSize;
       auto mem_block = allocator->Malloc(aligned_size);
       GE_ASSERT_NOTNULL(mem_block);
+      GE_ASSERT_NOTNULL(mem_block->GetAddr(), "malloc failed, tensor size=%zu", aligned_size);
       input->SetData(gert::TensorData{mem_block->GetAddr(), nullptr, mem_block->GetSize(), gert::kOnDeviceHbm});
       input_mem_block.emplace_back(mem_block);
       if (size > 0U) {
