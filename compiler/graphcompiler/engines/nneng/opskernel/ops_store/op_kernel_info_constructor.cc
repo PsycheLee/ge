@@ -467,7 +467,7 @@ Status OpKernelInfoConstructor::ParseInputAndOutputFromOpContent(const OpContent
     string input_name;
     if (GetStrFromOpContent(op_content, input_index, STR_NAME, input_name) != SUCCESS) {
       REPORT_FE_ERROR(
-          "[InitOpInfoLib][InitOpKernel] Get op %s InputName %s failed, The input%d's name of op %s does not exist.",
+          "[InitOpInfoLib][InitOpKernel] Get op %s InputName %s failed, The input%u's name of op %s does not exist.",
           op_kernel_info->op_type_.c_str(), input_index.c_str(), input_idx, op_content.op_type_.c_str());
       return FAILED;
     }
@@ -911,17 +911,17 @@ Status OpKernelInfoConstructor::InitDtypeAndFormat(const map<string, string> &ma
   }
 
   if (Configuration::Instance(AI_CORE_NAME).GetCheckSubformatEnable()) {
-    for (auto &sub_format_str : sub_format_str_vec) {
+    for (auto &one_sub_format_str : sub_format_str_vec) {
       int64_t subformat = DEFAULT_SUB_FORMAT;
       try {
-        subformat = std::stoll(sub_format_str);
+        subformat = std::stoll(one_sub_format_str);
         if (subformat > UINT16_MAX || subformat < SUPPORT_ALL_SUB_FORMAT) {
-          REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Subformat %s value is illegal!", sub_format_str.c_str());
+          REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Subformat %s value is illegal!", one_sub_format_str.c_str());
           return FAILED;
         }
       } catch (const std::exception &e) {
         FE_LOGW("[InitOpInfoLib][InitOpKernel] Sub_format:%s transform failed, use default value.",
-                sub_format_str.c_str());
+                one_sub_format_str.c_str());
         return FAILED;
       }
       input_or_output_info->supported_sub_formats_.emplace_back(static_cast<uint32_t>(subformat));

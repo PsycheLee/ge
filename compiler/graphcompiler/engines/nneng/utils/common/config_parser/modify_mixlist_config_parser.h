@@ -24,6 +24,7 @@ class ModifyMixlistConfigParser : public BaseConfigParser {
   ~ModifyMixlistConfigParser() override;
 
   Status InitializeFromOptions(const std::map<std::string, std::string> &options) override;
+  using BaseConfigParser::InitializeFromContext;
   Status InitializeFromContext(const std::string &combined_params_key) override;
   PrecisionPolicy GetPrecisionPolicy(const std::string &op_type, const PrecisionPolicy &op_kernel_policy) const;
 
