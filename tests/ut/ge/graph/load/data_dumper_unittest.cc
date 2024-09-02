@@ -98,6 +98,45 @@ TEST_F(UtestDataDumper, BuildtaskInfo_success) {
   data_dumper.UnloadDumpInfo();
 }
 
+TEST_F(UtestDataDumper, BuildTaskInfoForPrint_success) {
+  RuntimeParam rts_param;
+  DataDumper data_dumper(&rts_param);
+  data_dumper.SetModelName("test");
+  data_dumper.SetModelId(2333);
+  OpDescPtr op_desc = CreateOpDesc("conv", CONVOLUTION);
+  (void)AttrUtils::SetInt(op_desc, "current_context_id", 1);
+
+  EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
+
+  data_dumper.SavePrintDumpTask({0, 0, 0, 0}, nullptr, 0);
+  data_dumper.SavePrintDumpTask({0, 0, 0, 0}, op_desc, 0);
+
+  EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
+
+  std::string dump_path = "/tmp/";
+  DumpProperties dump_properties;
+  dump_properties.SetDumpPath(dump_path);
+  data_dumper.SetDumpProperties(dump_properties);
+
+  int64_t buffer_size = 23;
+  const std::string kOpDfxBufferSize = "_op_dfx_buffer_size";
+  ge::AttrUtils::SetInt(op_desc, kOpDfxBufferSize, buffer_size);
+  op_desc->SetWorkspaceBytes(vector<int64_t>{32});
+  EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
+
+  std::vector<std::pair<uintptr_t, int64_t>> space_addr = {{static_cast<uintptr_t>(23333), 0}};
+  data_dumper.SetWorkSpaceAddrForPrint(op_desc, space_addr);
+  EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
+
+  op_desc->SetWorkspaceBytes(vector<int64_t>{10});
+  EXPECT_NE(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
+}
+
 TEST_F(UtestDataDumper, DumpWorkspace_success) {
   RuntimeParam rts_param;
   DataDumper data_dumper(&rts_param);
@@ -172,6 +211,16 @@ TEST_F(UtestDataDumper, DumpOutput_test) {
   inner_dump_info.op = op_desc1;
   retStatus = data_dumper.DumpOutputWithTask(inner_dump_info, task);
   EXPECT_EQ(retStatus, PARAM_INVALID);
+
+  data_dumper.dump_properties_.SetDumpMode(std::string("all"));
+  data_dumper.is_op_debug_ = true;
+  EXPECT_NE(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
+
+  data_dumper.dump_properties_.SetDumpMode(std::string("output"));
+  data_dumper.is_op_debug_ = false;
+  EXPECT_NE(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
 
   OpDescPtr op_desc2 = CreateOpDesc("conv", CONVOLUTION);
   GeTensorDesc tensor2(GeShape(), FORMAT_NCHW, DT_FLOAT);
@@ -268,7 +317,6 @@ TEST_F(UtestDataDumper, DumpInput_test) {
   data_dumper.SaveEndGraphId(0U, 0U);
   data_dumper.SetComputeGraph(graph);
   data_dumper.need_generate_op_buffer_ = true;
-  data_dumper.dump_properties_.SetDumpMode(std::string("input"));
 
   Status retStatus;
   toolkit::aicpu::dump::Task task;
@@ -281,8 +329,15 @@ TEST_F(UtestDataDumper, DumpInput_test) {
   data_dumper.SaveDumpTask({0, 0, 0, 0}, op_desc, 0);
   graph->AddNode(op_desc);
   inner_dump_info.op = op_desc;
+  data_dumper.dump_properties_.SetDumpMode(std::string("all"));
+  data_dumper.is_op_debug_ = true;
+  EXPECT_NE(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
+  data_dumper.dump_properties_.SetDumpMode(std::string("input"));
   retStatus = data_dumper.DumpInput(inner_dump_info, task);
   EXPECT_EQ(retStatus, PARAM_INVALID);
+  EXPECT_NE(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
 
   OpDescPtr op_desc2 = CreateOpDesc("conv", CONVOLUTION);
   std::string json_str =

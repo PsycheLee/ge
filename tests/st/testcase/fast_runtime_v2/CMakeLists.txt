@@ -46,11 +46,12 @@ target_include_directories(st_fast_runtime2_test PRIVATE
 
 set_target_properties(st_fast_runtime2_test PROPERTIES CXX_STANDARD 17)
 target_link_libraries(st_fast_runtime2_test PRIVATE 
-        GTest::gtest 
-        GTest::gtest_main 
-        gert 
-        ge_graph_dsl 
-        ge_runtime_stub 
+        GTest::gtest
+        GTest::gtest_main
+        adump_headers
+        gert
+        ge_graph_dsl
+        ge_runtime_stub
         ge_executor
         ge_common
         ge_common_base

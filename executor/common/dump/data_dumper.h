@@ -64,7 +64,8 @@ class DataDumper {
 
   void SetWorkSpaceAddr(const std::shared_ptr<OpDesc> &op_desc,
                         std::vector<std::pair<uintptr_t, int64_t>> &space_addr);
-
+  void SetWorkSpaceAddrForPrint(const std::shared_ptr<OpDesc> &op_desc,
+                                std::vector<std::pair<uintptr_t, int64_t>> &space_addr);
   void SetLoopAddr(const uintptr_t global_step, const uintptr_t loop_per_iter, const uintptr_t loop_cond);
 
   void SaveDumpInput(const std::shared_ptr<Node> &node);
@@ -73,6 +74,10 @@ class DataDumper {
   void SaveDumpTask(const OpDescInfoId &id, const std::shared_ptr<OpDesc> &op_desc, const uintptr_t args,
                     const FirstLevelAddressInfo &first_level_address_info = {false, {}},
                     const std::map<uint64_t, uint64_t> &cust_to_relevant_offset = {});
+
+  void SavePrintDumpTask(const OpDescInfoId &id, const std::shared_ptr<OpDesc> &op_desc, const uintptr_t args,
+                         const FirstLevelAddressInfo &first_level_address_info = {false, {}});
+
   void SaveEndGraphId(const uint32_t task_id, const uint32_t stream_id);
 
   void SetOmName(const std::string &om_name) { om_name_ = om_name; }
@@ -112,6 +117,7 @@ class DataDumper {
 
   std::vector<OpDescInfo> op_desc_info_;
   std::vector<InnerDumpInfo> op_list_;  // release after DavinciModel::Init
+  std::vector<InnerDumpInfo> op_print_list_;  // release after DavinciModel::Init
   uint32_t end_graph_task_id_{0U};
   uint32_t end_graph_stream_id_{0U};
   bool is_end_graph_ = false;
@@ -135,7 +141,16 @@ class DataDumper {
   toolkit::aicpu::dump::OpMappingInfo op_mapping_info_;
 
   // Build task info of op mapping info
+  Status BuildTaskInfoForDumpOutput(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info,
+                                    const InnerDumpInfo &dumo_info, toolkit::aicpu::dump::Task &task);
+  Status BuildTaskInfoForDumpInput(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info,
+                                   const InnerDumpInfo &dump_info, toolkit::aicpu::dump::Task &task);
+  Status BuildTaskInfoForDumpAllorOpDebug(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info,
+                                          const InnerDumpInfo &dump_info, toolkit::aicpu::dump::Task &task);
+  void InitAicpuDumpTask(const InnerDumpInfo &dump_info, toolkit::aicpu::dump::Task &task);
   Status BuildTaskInfo(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info);
+  Status BuildTaskInfoForPrint(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info);
+  Status GetDumpPath(std::string &dump_path);
   void DumpWorkspace(const InnerDumpInfo &inner_dump_info, toolkit::aicpu::dump::Task &task,
                      const std::shared_ptr<OpDesc> &op_desc) const;
   Status DumpOutput(const InnerDumpInfo &inner_dump_info, toolkit::aicpu::dump::Task &task);

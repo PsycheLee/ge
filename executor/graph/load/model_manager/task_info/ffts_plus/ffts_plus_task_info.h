@@ -59,7 +59,8 @@ class FftsPlusTaskInfo : public TaskInfo {
                     const std::vector<uintptr_t> &first_level_args);
   uintptr_t FindDumpArgs(const std::string &op_name) const;
   bool OpNeedDump(const OpDescPtr &op_desc) const;
-
+  void SavePrintOrDumpTask(const OpDescPtr &op_desc, const domi::FftsPlusCtxDef &ctx_def,
+                           ExtraOpInfo &extra_dump_info, const uintptr_t &dump_args);
   Status CreateAicpuSession(STR_FWK_OP_KERNEL &fwk_op_kernel) const;
   Status LoadCustAicpuSo(const OpDescPtr &op_desc, const domi::FftsPlusAicpuCtxDef &ctx_def) const;
   Status InitShapeInfosArgs(const domi::FftsPlusCtxDef &ctx_def) const;

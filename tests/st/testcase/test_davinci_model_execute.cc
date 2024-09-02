@@ -32,6 +32,7 @@
 #include "common/profiling/profiling_manager.h"
 #include "graph/load/model_manager/model_utils.h"
 #include "common/dump/dump_manager.h"
+#include "common/dump/dump_utils.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "opskernel_executor/ops_kernel_executor_manager.h"
 #include "exec_runtime/execution_runtime.h"
@@ -2884,7 +2885,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_stream_resource_su
   EXPECT_EQ(model_executor.UnloadGraph(flow_root_model_2, graph_id_2), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   GetThreadLocalContext().SetGraphOption({});
- }
+}
 
 /**
  * 用例描述：加载model时，设备上实际可用的stream数量小于model需要的值，已加载的model数量为1，
@@ -2929,7 +2930,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_stream_resource_fa
 
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   GetThreadLocalContext().SetGraphOption({});
- }
+}
 
 /**
  * 用例描述：加载model时，设备上实际可用的event数量小于model需要的值，已加载的model数量为1，
@@ -2975,7 +2976,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_event_resource_suc
   EXPECT_EQ(model_executor.UnloadGraph(flow_root_model_2, graph_id_2), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   GetThreadLocalContext().SetGraphOption({});
- }
+}
 
 /**
  * 用例描述：加载model过程中，设备上实际可用的event数量小于model需要的值，已加载的model数量为1，
@@ -3020,7 +3021,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_event_resource_fai
 
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   GetThreadLocalContext().SetGraphOption({});
- }
+}
 
 /**
  * 用例描述：加载model过程中，设备上实际可用的stream数量小于model需要的值，已加载的model数量大于1，
@@ -3078,7 +3079,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_multi_model_stream
   EXPECT_EQ(model_executor.UnloadGraph(flow_root_model_3, graph_id_3), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   GetThreadLocalContext().SetGraphOption({});
- }
+}
 
 /**
  * 用例描述：加载model时，设备上实际可用的stream数量小于model需要的值，已加载的model数量为1，
@@ -3130,7 +3131,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_model_stream_resou
   EXPECT_EQ(model_executor.UnloadGraph(flow_root_model_1, graph_id_1), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   GetThreadLocalContext().SetGraphOption({});
- }
+}
 
 /**
  * 用例描述：加载model时，设备上实际可用的stream数量小于model需要的值，已加载的model数量为1，
@@ -3199,9 +3200,9 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_model_stream_resou
   EXPECT_EQ(model_executor.UnloadGraph(flow_root_model_1, graph_id_1), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   GetThreadLocalContext().SetGraphOption({});
- }
+}
 
- TEST_F(DavinciModelTest, davinci_model_execute_hcom_continuous_input) {
+TEST_F(DavinciModelTest, davinci_model_execute_hcom_continuous_input) {
   const auto SetOpKernelForNoTiling = [](const ComputeGraph::Vistor<NodePtr> &all_nodes) {
     GeTensorDesc tensor0(GeShape({1, 1, 224, 224}), FORMAT_NCHW, DT_INT64);
     TensorUtils::SetSize(tensor0, 64);
@@ -3331,6 +3332,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_model_stream_resou
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
 }
+
 TEST_F(DavinciModelTest, DavinciModelExecute_LiteException_Ok) {
   const auto SetUnknownOpKernelForNoTiling = [](const ComputeGraph::Vistor<NodePtr> &all_nodes) {
     GeTensorDesc tensor0(GeShape({1, 1, 224, 224}), FORMAT_NCHW, DT_INT64);
@@ -3345,7 +3347,9 @@ TEST_F(DavinciModelTest, DavinciModelExecute_LiteException_Ok) {
     AttrUtils::SetBool(tensor1, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, true);
     AttrUtils::SetInt(tensor1, ATTR_NAME_TENSOR_DESC_MEM_OFFSET, 1024);
     AttrUtils::SetListInt(tensor1, ATTR_NAME_TENSOR_MAX_SHAPE, max_shape_list);
-
+    const std::string kOpDfxOptions = "_op_dfx_options";
+    const std::string kOpDfxAssert = "assert";
+    std::vector<std::string> dfx_opts{kOpDfxAssert};
     for (const auto &node : all_nodes) {
       const auto op_desc = node->GetOpDesc();
       if (op_desc->GetType() == DATA) {
@@ -3355,6 +3359,7 @@ TEST_F(DavinciModelTest, DavinciModelExecute_LiteException_Ok) {
         op_desc->SetWorkspace({1});
         op_desc->SetWorkspaceBytes({4});
       } else if (op_desc->GetType() == ADD) {
+        ge::AttrUtils::SetListStr(op_desc, kOpDfxOptions, dfx_opts);
         op_desc->SetOpKernelLibName("AIcoreEngine");
         op_desc->UpdateInputDesc(0, tensor0);
         op_desc->UpdateOutputDesc(0, tensor1);
@@ -3408,7 +3413,7 @@ TEST_F(DavinciModelTest, DavinciModelExecute_LiteException_Ok) {
   {
     // Test LoadModelOnline
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  ge_root_model->Initialize(graph);
+    ge_root_model->Initialize(graph);
     auto flow_root_model = MakeShared<FlowModel>(graph);
     flow_root_model->AddSubModel(ge_root_model);
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
@@ -3463,6 +3468,7 @@ TEST_F(DavinciModelTest, DavinciModelExecute_LiteException_Ok) {
   EXPECT_EQ(ge::DumpStub::GetInstance().GetUnits()[11][1], 4);
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
 }
+
 TEST_F(DavinciModelTest, sample_davinci_model_end_sequence) {
   uint32_t mem_offset = 0U;
   ComputeGraphPtr graph;

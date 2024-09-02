@@ -13,7 +13,11 @@
 #include "ge/ge_api_types.h"
 
 namespace ge {
+constexpr uint64_t kAssertWorkFlag = 4U;
+constexpr uint16_t kDumpTypeBitNum = 56U;
+
 // 值为uint64_max表示占位，8bit为0x1或者0x2表示二级指针，否则表示args中的相对位置
+bool OpNeedAssert(const OpDescPtr &op_desc);
 Status ReportL0ExceptionDumpInfo(const OpDescPtr &op_desc, const std::vector<uint64_t> &l0_size_list);
 Status SetL0ExceptionSizeInfo(const OpDescPtr &op_desc, const std::vector<uint64_t> &l0_size_list);
 Status UpdateL0ExceptionDumpInfoSize(const OpDescPtr &op_desc, std::vector<uint64_t> &l0_size_list,
