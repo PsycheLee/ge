@@ -61,14 +61,17 @@ ScalableConfig::ScalableConfig() {
                  option_value.c_str(), page_mem_size_total_threshold / MEM_SIZE_GB);
         } else {
           page_mem_size_total_threshold = static_cast<uint64_t>(config_value);
-          GEEVENT("page_mem_size_total_threshold is set to %lu, as option[%s]=%s(GB)", page_mem_size_total_threshold,
+          GELOGI("page_mem_size_total_threshold is set to %lu, as option[%s]=%s(GB)", page_mem_size_total_threshold,
                   kOptionMemoryPoolThreshold, option_value.c_str());
         }
       }
     }
   }
-
-  GEEVENT("device total max size: %zu, page_mem_size_total_threshold: %lu, uncacheable_size_threshold: %lu",
-          total_mem_size, page_mem_size_total_threshold, uncacheable_size_threshold);
+  static bool printed = false;
+  if (!printed) {
+    printed = true;
+    GEEVENT("device total max size: %zu, page_mem_size_total_threshold: %lu, uncacheable_size_threshold: %lu",
+            total_mem_size, page_mem_size_total_threshold, uncacheable_size_threshold);
+  }
 }
 }
