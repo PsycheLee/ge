@@ -407,8 +407,7 @@ NodePtr AtomicAddrCleanPass::InsertAtomicMemsetNode(ComputeGraphPtr &graph) cons
     node_name = graph->GetName() + "_" + node_name;
   }
 
-  std::string name =
-      node_name + session_graph_id + "_" + std::to_string(mmGetTid()) + "_" + std::to_string(++node_count);
+  std::string name = node_name + session_graph_id + std::to_string(++node_count);
   op_desc->SetName(name);
   GELOGI("Create cleanAddr op:%s", op_desc->GetName().c_str());
   // To avoid same name between graphs, set session graph id to this node
