@@ -59,7 +59,6 @@ bool IsTransOp(const NodePtr &node) {
 std::unordered_map<std::string, NodeType> kNodeTypeMap = {
     {NETOUTPUT, NodeType::kNetOutput},
     {DATA, NodeType::kData},
-    {REFDATA, NodeType::kData},
     {TRANSDATA, NodeType::kTransdata},
     {CAST, NodeType::kCast}
 };
