@@ -1164,10 +1164,30 @@ Status GraphManager::StartForRunGraph(const GraphNodePtr &graph_node, const std:
   return SUCCESS;
 }
 
-Status GraphManager::LoadGraph(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node,
-                               const rtStream_t stream) {
+Status GraphManager::LoadGraph(const FlowModelPtr &flow_root_model,
+                               const GraphNodePtr &graph_node, const rtStream_t stream) {
+  (void)flow_root_model;
+  (void)graph_node;
+  (void)stream;
+  return SUCCESS;
+}
+
+Status GraphManager::LoadGraph(const uint32_t graph_id, const FlowModelPtr &flow_root_model,
+                               const GraphNodePtr &graph_node, const rtStream_t stream) {
   GE_CHECK_NOTNULL(graph_node);
   GE_ASSERT_SUCCESS(graph_node->ParseFrozenInputIndex(), "Parse frozen input index failed");
+  AllocatorPtr external_allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
+  if (external_allocator != nullptr) {
+    if (logLevel_ <= DLOG_DEBUG) {
+      GELOGD("LoadGraph with external allocator = %p", external_allocator.get());
+    }
+    
+    CompiledGraphSummaryPtr summary = graph_node->GetCompiledGraphSummary();
+    if (summary == nullptr) {
+      GE_ASSERT_SUCCESS(GetCompiledGraphSummary(graph_id, summary));
+      GE_ASSERT_NOTNULL(summary);
+    }
+  }
   return InnerLoadGraph(flow_root_model, graph_node, stream);
 }
 
@@ -1378,13 +1398,9 @@ Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const 
   // set graph's run flag
   graph_node->SetRunFlag(true);
   graph_node->SetIsSpecificStream(true);
-  GE_CHECK_NOTNULL(graph_node->GetGraph());
-  ComputeGraphPtr compute_graph_tmp = GraphUtilsEx::GetComputeGraph(*(graph_node->GetGraph()));
-  GE_CHECK_NOTNULL(compute_graph_tmp);
 
   if (!graph_node->GetLoadFlag()) {
-    FlowModelPtr ge_root_model = nullptr;
-    ge_root_model = graph_node->GetFlowModel();
+    FlowModelPtr ge_root_model = graph_node->GetFlowModel();
     GE_CHECK_NOTNULL(ge_root_model);
     auto ret = InnerLoadGraph(ge_root_model, graph_node, stream);
     if (ret != SUCCESS) {
@@ -4477,7 +4493,7 @@ Status GraphManager::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSum
   GraphNodePtr graph_node = nullptr;
   GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "get graph failed, graph_id:%u.", graph_id);
   GE_ASSERT_NOTNULL(graph_node, "graph_node is nullptr, graph_id:%u.", graph_id);
-
+  
   if (!(graph_node->GetBuildFlag() || graph_node->GetCompiledFlag())) {
     GELOGE(GE_GRAPH_NOT_BUILT, "[Check][CompiledFlag] Graph needs to be compiled first, graph_id:%u.", graph_id);
     return GE_GRAPH_NOT_BUILT;
@@ -4490,13 +4506,13 @@ Status GraphManager::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSum
   const auto &flow_model = graph_node->GetFlowModel();
   GE_ASSERT_NOTNULL(flow_model);
   GE_ASSERT(!flow_model->GetSubmodels().empty());
-
+   
   const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
   GE_ASSERT_NOTNULL(ge_root_model);
   GE_ASSERT(!ge_root_model->GetSubgraphInstanceNameToModel().empty());
   const auto &ge_model = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;
   GE_ASSERT_NOTNULL(ge_model);
-
+  
   summary = CompiledGraphSummary::Builder::Build(ge_model, ge_root_model);
   GE_ASSERT_NOTNULL(summary, "Get compiled graph summary failed, graph_id:%u.", graph_id);
   graph_node->SaveCompiledGraphSummary(summary);

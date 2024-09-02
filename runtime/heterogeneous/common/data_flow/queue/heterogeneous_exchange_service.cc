@@ -710,11 +710,11 @@ Status HeterogeneousExchangeService::UpdateTensorDesc(const RuntimeTensorDesc &r
   auto num_ori_dims = runtime_tensor_desc.original_shape[0];
   GE_CHK_BOOL_RET_STATUS(num_dims <= kMaxDimSize,
                          UNSUPPORTED,
-                         "shape dim number out of range, num_dims = %ld, max = %lu",
+                         "shape dim number out of range, num_dims = %ld, max = %ld",
                          num_dims, kMaxDimSize);
   GE_CHK_BOOL_RET_STATUS(num_ori_dims <= kMaxDimSize,
                          UNSUPPORTED,
-                         "original shape dim number out of range, num_dims = %ld, max = %lu",
+                         "original shape dim number out of range, num_dims = %ld, max = %ld",
                          num_ori_dims, kMaxDimSize);
   GeShape shape(std::vector<int64_t>(&runtime_tensor_desc.shape[1], &runtime_tensor_desc.shape[1 + num_dims]));
   GeShape ori_shape(std::vector<int64_t>(&runtime_tensor_desc.shape[1], &runtime_tensor_desc.shape[1 + num_dims]));

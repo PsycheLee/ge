@@ -2072,6 +2072,18 @@ TEST_F(UtestGraphManagerTest, test_LoadGraph) {
   EXPECT_EQ(graph_manager.InnerLoadGraph(flow_root_model, graph_node), SUCCESS);
 }
 
+TEST_F(UtestGraphManagerTest, test_LoadGraph_stub) {
+  GraphManager graph_manager;
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  GraphId graph_id = 1;
+  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
+  ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
+  FlowModelPtr flow_root_model = MakeShared<FlowModel>(compute_graph);
+  graph_manager.options_.run_graph_flag = false;
+  EXPECT_EQ(graph_manager.LoadGraph(flow_root_model, graph_node, nullptr), SUCCESS);
+}
+
 TEST_F(UtestGraphManagerTest, test_InnerRunGraphWithStream) {
   GraphManager graph_manager;
   StubExecutor executor;
@@ -2197,10 +2209,8 @@ TEST_F(UtestGraphManagerTest, test_ExecuteGraphWithStreamAsync_without_executor)
   std::vector<gert::Tensor> outputs;
   rtStream_t stream = (void*)0x01;
   graph_manager.options_.run_graph_flag = true;
-  dlog_setlevel(0,0,1);
   // load graph fail
   EXPECT_NE(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs), SUCCESS);
-  dlog_setlevel(0,3,1);
 }
 
 TEST_F(UtestGraphManagerTest, test_RunGraphWithStreamAsync3) {
@@ -3228,7 +3238,6 @@ TEST_F(UtestGraphManagerTest, ExecuteGraphWithStreamAsync_external_allocator_inv
   std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
   GraphManager graph_manager;
   auto compute_graph = CreateGraphWithIsolatedConst();
-
   std::vector<gert::Tensor> inputs;
   std::vector<gert::Tensor> outputs;
   GeModelPtr ge_model;
@@ -3246,10 +3255,7 @@ TEST_F(UtestGraphManagerTest, ExecuteGraphWithStreamAsync_external_allocator_inv
   graph_node->SetGraph(graph_ptr);
   void* stream = (void *)0x10;
   ExternalAllocatorManager::SetExternalAllocator(stream, external_allocator);
-  CompiledGraphSummaryPtr summary = nullptr;
-  graph_manager.GetCompiledGraphSummary(graph_id, summary);
-  graph_node->SetLoadFlag(true);
-  graph_node->SaveCompiledGraphSummary(summary);
+  graph_manager.LoadGraph(graph_id, graph_node->GetFlowModel(), graph_node, stream);
   EXPECT_NE(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs), SUCCESS);
 }
 

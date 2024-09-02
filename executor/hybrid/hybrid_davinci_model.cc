@@ -28,7 +28,7 @@ class HybridDavinciModel::Impl {
     GE_CHK_STATUS_RET(NodeExecutorManager::GetInstance().EnsureInitialized(),
                       "[Initialize][NodeExecutorManager] failed");
     GE_CHK_STATUS_RET(model_.Init(), "[Init][HybridModel] failed.");
-    GE_CHK_STATUS_RET(executor_.Init(), "[Init][HybridModelAsyncExecutor] failed.");
+    GE_CHK_STATUS_RET(executor_.Init(load_stream_), "[Init][HybridModelAsyncExecutor] failed.");
     return SUCCESS;
   }
 

@@ -807,7 +807,6 @@ TEST_F(GeApiTest, test_ExecuteGraphWithStreamAsync) {
   options_init.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
   options_init.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
   options_init.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
-  options_init.emplace("ge.exec.frozenInputIndexes", "1000");
 
   std::map<AscendString, AscendString> options;
   {
@@ -821,7 +820,13 @@ TEST_F(GeApiTest, test_ExecuteGraphWithStreamAsync) {
 
   auto ret = session.CompileGraph(graph_id);
   EXPECT_EQ(ret, SUCCESS);
-  
+
+  // Loadgraph with invalid option
+  std::map<AscendString, AscendString> options_invalid;
+  options_invalid.emplace("ge.exec.frozenInputIndexes", "2a");
+  ret = session.LoadGraph(graph_id, options_invalid, nullptr);
+  EXPECT_NE(ret, SUCCESS);
+
   options.emplace("ge.exec.frozenInputIndexes", "1000");
   ret = session.LoadGraph(graph_id, options, nullptr);
   EXPECT_EQ(ret, SUCCESS);
@@ -874,7 +879,6 @@ TEST_F(GeApiTest, test_ExecuteGraphWithStreamAsync) {
   rtStream_t stream = (void *)0x123;
   EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, stream, gert_inputs, gert_outputs));
   runtime_stub.Clear();
-
 }
 }
 
