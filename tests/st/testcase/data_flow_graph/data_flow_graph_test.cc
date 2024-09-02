@@ -1894,16 +1894,21 @@ TEST_F(DataFlowGraphTest, Build_host_udf_call_nn_with_deploy_info) {
     std::lock_guard<std::mutex> lk(queue_mt);
     head_info_queue.emplace(TmpHeadInfo{1, 100, 0, 4});
     head_info_queue.emplace(TmpHeadInfo{1, 101, 0, 5});
-    head_info_queue.emplace(TmpHeadInfo{1, 102, 0, 6});
+    head_info_queue.emplace(TmpHeadInfo{1, 100, 0, 6});
     head_info_queue.emplace(TmpHeadInfo{2, 0, 0, 7});
     head_info_queue.emplace(TmpHeadInfo{3, 0, 0, 8});
     head_info_queue.emplace(TmpHeadInfo{4, 0, 0, 9});
     head_info_queue.emplace(TmpHeadInfo{5, 0, 0, 10});
+    head_info_queue.emplace(TmpHeadInfo{6, 0, 0, 11});
   }
-  // data not align and over limit
+  // data not align and over limit take not finish
   ret = session.FetchDataFlowGraph(1, output, info, timeout);
   EXPECT_EQ(ret, ACL_ERROR_GE_DATA_NOT_ALIGNED);
   EXPECT_EQ(info.GetStartTime(), 4);
+  // data not align and over limit take finish
+  ret = session.FetchDataFlowGraph(1, output, info, timeout);
+  EXPECT_EQ(ret, ACL_ERROR_GE_DATA_NOT_ALIGNED);
+  EXPECT_EQ(info.GetStartTime(), 6);
   auto dequeue_mbuf_stub = [](int32_t device_id, uint32_t queue_id, rtMbufPtr_t *m_buf, int32_t timeout) {
     static uint64_t cnt = 0;
     GELOGI("generate exception buf begin, queue_id=%u, cnt=%d", queue_id, cnt);
@@ -1925,7 +1930,6 @@ TEST_F(DataFlowGraphTest, Build_host_udf_call_nn_with_deploy_info) {
   };
 
   RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
   EXPECT_CALL(runtime->exchange_service_, DequeueMbuf).WillRepeatedly(Invoke(dequeue_mbuf_stub));
   ret = session.FetchDataFlowGraph(1, output, info, timeout);
   EXPECT_EQ(ret, ACL_ERROR_GE_USER_RAISE_EXCEPTION);
@@ -1937,7 +1941,6 @@ TEST_F(DataFlowGraphTest, Build_host_udf_call_nn_with_deploy_info) {
   ret = session.FetchDataFlowGraph(1, output, info, 500);
   EXPECT_EQ(ret, ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT);
   RuntimeStub::Reset();
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
   remove(file_name);
 }
 

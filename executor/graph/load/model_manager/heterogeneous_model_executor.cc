@@ -2433,8 +2433,12 @@ Status HeterogeneousModelExecutor::FetchData(const std::vector<uint32_t> &indexe
   std::vector<uint32_t> fetch_indexs(indexes);
   if (fetch_indexs.empty()) {
     fetch_indexs.resize(output_queue_attrs_.size());
-    // genertate fetch indexes from 0
+    // generate fetch indexes from 0
     std::iota(fetch_indexs.begin(), fetch_indexs.end(), 0U);
+  } else {
+    std::set<uint32_t> index_set(indexes.cbegin(), indexes.cend());
+    GE_ASSERT_TRUE(index_set.size() == indexes.size(), "Fetch indexes cannot have same element, indexes=%s.",
+                   ToString(indexes).c_str());
   }
   GELOGD("Start to fetch data, timeout=%d, fetch index=%s.", timeout, ToString(fetch_indexs).c_str());
   if (align_attrs_.align_max_cache_num > 0) {
@@ -2541,7 +2545,7 @@ Status HeterogeneousModelExecutor::AlignFetchData(const std::vector<uint32_t> &f
     }
     GELOGD("Dequeue output[%u] end, model id=%u, queue id=%u", queue_idx, model_id_, queue_id);
     GE_CHK_STATUS_RET(data_aligner->PushAndAlignData(queue_idx, control_info, output_tensor, outputs, info),
-                      "push and align data return failed, queue_idx=%zu.", queue_idx);
+                      "push and align data return failed, queue_idx=%u.", queue_idx);
     // align return output or null data.
     if (!outputs.empty() || ((info.GetFlowFlags() & kNullDataFlagBit) != 0U)) {
       return SUCCESS;
