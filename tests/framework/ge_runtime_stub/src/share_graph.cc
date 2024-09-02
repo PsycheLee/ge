@@ -7497,7 +7497,7 @@ ComputeGraphPtr ShareGraph::IfCondByShapeGraph(bool by_rank) {
 
   auto then_graph = []() {
     DEF_GRAPH(g) {
-      CHAIN(NODE("data", "Data")->NODE("cast0", "Cast")->NODE("NetOutput", "NetOutput"));
+      CHAIN(NODE("data", "Data")->NODE("input", "RefData")->NODE("cast0", "Cast")->NODE("NetOutput", "NetOutput"));
     };
     return ToComputeGraph(g);
   }();
@@ -7516,7 +7516,7 @@ ComputeGraphPtr ShareGraph::IfCondByShapeGraph(bool by_rank) {
 
   auto else_graph = []() {
     DEF_GRAPH(g) {
-      CHAIN(NODE("data", "Data")->NODE("cast1", "Cast")->NODE("NetOutput", "NetOutput"));
+      CHAIN(NODE("data", "Data")->NODE("input", "RefData")->NODE("cast1", "Cast")->NODE("NetOutput", "NetOutput"));
     };
     return ToComputeGraph(g);
   }();
