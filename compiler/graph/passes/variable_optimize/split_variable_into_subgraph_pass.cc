@@ -43,6 +43,20 @@ void CollectVarsInGraph(const NodePtr &var, const ComputeGraphPtr &subgraph,
   var_names_2_nodes[var->GetName()] = node;
 }
 
+
+bool IsMultiBatchSubgraph(const ComputeGraphPtr &subgraph) {
+  const auto parent_node = subgraph->GetParentNode();
+  if (parent_node == nullptr) {
+    return false;
+  }
+  if (parent_node->GetType() != CASE) {
+    return false;
+  }
+  bool is_insert = false;
+  (void)AttrUtils::GetBool(parent_node->GetOpDesc(), ATTR_INSERT_BY_MBATCH, is_insert);
+  return is_insert;
+}
+
 NodePtr CreateVariableFrom(const NodePtr &var, const ComputeGraphPtr &subgraph,
                            const NodePtr &inner_data,
                            std::unordered_map<std::string, NodePtr> &var_names_2_nodes) {
@@ -184,12 +198,11 @@ Status SplitVariableIntoSubgraphPass::CopyVarToSubgraph(const NodePtr &var, int3
     return NOT_CHANGED;
   }
 
-  if (var->GetType() == REFDATA) {
+  if (var->GetType() == REFDATA && IsMultiBatchSubgraph(subgraph)) {
     // inner data of multi batch carry unique attr
     // change inner data op type to refdata
     inner_data->GetOpDesc()->SetType(REFDATA);
-    GELOGI("Replace inner data %s node type to refdata of subgraph %s  ", inner_data->GetNamePtr(),
-           subgraph->GetName().c_str());
+    inner_data->GetOpDesc()->SetName(var->GetName());
     return SUCCESS;
   }
 
@@ -215,8 +228,13 @@ Status SplitVariableIntoSubgraphPass::CopyVarToSubgraph(const NodePtr &var, int3
            var_ref_node->GetNamePtr(), var_ref_node->GetTypePtr(), subgraph->GetName().c_str(),
            in_anchor_2_out_node.second->GetNamePtr(), in_anchor_2_out_node.first->GetIdx());
   }
-
-  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(inner_data->GetOutControlAnchor(), var_ref_node->GetInControlAnchor()));
+  if (var_ref_node->GetType() == REFDATA) {
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveNodeWithoutRelink(subgraph, inner_data));
+    GELOGI("Replace inner data %s with refdata %s of subgraph %s", inner_data->GetNamePtr(), var_ref_node->GetNamePtr(),
+           subgraph->GetName().c_str());
+  } else {
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(inner_data->GetOutControlAnchor(), var_ref_node->GetInControlAnchor()));
+  }
   return SUCCESS;
 }
 }  // namespace ge
