@@ -129,6 +129,9 @@ class GraphManager : public ProcessNodeEngineImpl {
   Status InnerLoadGraph(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node,
                         const rtStream_t stream = nullptr);
   
+  Status LoadGraph(const uint32_t graph_id, const FlowModelPtr &flow_root_model,
+                   const GraphNodePtr &graph_node, const rtStream_t stream);
+
   Status LoadGraph(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node,
                    const rtStream_t stream);
 

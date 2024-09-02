@@ -742,7 +742,7 @@ void NodeDumpUnit::UpdateOutputShapes() {
 }
 
 bool ExecutorDumper::IsOpInDumpList(const ge::DumpProperties &dump_properties, const std::string &op_name) const {
-  if (IsSingleOpScene() && (dump_properties.IsOpDebugOpen() || dump_properties.IsSingleOpNeedDump())) {
+  if (dump_properties.IsOpDebugOpen() || (IsSingleOpScene() && dump_properties.IsSingleOpNeedDump())) {
     return true;
   }
   if (dump_properties.IsLayerNeedDump(extend_info_->model_name, extend_info_->model_data.om_name, op_name)) {

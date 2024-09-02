@@ -207,10 +207,11 @@ TEST_F(UtestInnerSession, InnerLoadGraph_test_with_invalid_frozenInputIndexes) {
   uint32_t graph_id = 1;
   std::map<std::string, std::string> options_init = {};
   uint64_t session_id = 1;
-  dlog_setlevel(0, 0, 1);
   InnerSession inner_session(session_id, options_init);
   std::map<AscendString, AscendString> options = {};
-  options.emplace("ge.exec.frozenInputIndexes", "");
+  // invalid option
+  options.emplace("ge.exec.frozenInputIndexes", "a");
+  
   EXPECT_NE(inner_session.LoadGraph(graph_id, options, nullptr), SUCCESS);
   EXPECT_EQ(inner_session.Initialize(), SUCCESS);
   ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
@@ -221,13 +222,13 @@ TEST_F(UtestInnerSession, InnerLoadGraph_test_with_invalid_frozenInputIndexes) {
   // graph compiled
   graph_node->SetRunFlag(false);
   graph_node->SetCompiledFlag(true);
-  EXPECT_EQ(inner_session.LoadGraph(graph_id, options, nullptr), SUCCESS);
+  EXPECT_NE(inner_session.LoadGraph(graph_id, options, nullptr), SUCCESS);
   graph_node->SetLoadFlag(false);
 
-  // invalid option
+  // empty option
   auto iter = options.find("ge.exec.frozenInputIndexes");
   options.erase(iter);
-  options.emplace("ge.exec.frozenInputIndexes", "a");
+  options.emplace("ge.exec.frozenInputIndexes", "");
   EXPECT_EQ(inner_session.LoadGraph(graph_id, options, nullptr), SUCCESS);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 }

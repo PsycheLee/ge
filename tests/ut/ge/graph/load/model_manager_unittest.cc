@@ -49,7 +49,15 @@ class MockRuntime : public RuntimeStub {
   rtError_t rtKernelLaunchEx(void *args, uint32_t args_size, uint32_t flags, rtStream_t stream) override {
     return -1;
   }
+
+  MOCK_METHOD3(rtStreamCreateWithFlags, rtError_t(rtStream_t *, int32_t, uint32_t));
 };
+
+int32_t g_call_stream_create_times = 0;
+rtError_t MockrtStreamCreateWithFlags(rtStream_t *stream, int32_t priority, uint32_t flags) {
+  ++g_call_stream_create_times;
+  return 0;
+}
 
 class ExternalAllocatorUtStub : public Allocator {
  public:
@@ -945,8 +953,17 @@ TEST_F(UtestModelManagerModelManager, DoLoadHybridModelOnline) {
   hybrid::HybridModel model(ge_root_model);
   model.root_graph_ = graph;
 
-  auto ret = mm.DoLoadHybridModelOnline(model_id, model_data, 0U, ge_root_model, listerner);
+  auto runtime_stub = std::make_shared<MockRuntime>();
+  RuntimeStub::SetInstance(runtime_stub);
+  EXPECT_CALL(*runtime_stub, rtStreamCreateWithFlags).WillRepeatedly(testing::Invoke(MockrtStreamCreateWithFlags));
+
+  rtStream_t stream = (void *)0x1;
+  auto ret = mm.DoLoadHybridModelOnline(model_id, model_data, 0U, ge_root_model, listerner, stream);
   EXPECT_EQ(ret, ge::PARAM_INVALID);
+
+  // use owner stream
+  EXPECT_EQ(g_call_stream_create_times, 0);
+  RuntimeStub::Reset();
 }
 
 TEST_F(UtestModelManagerModelManager, HandleCommand_Invalid) {

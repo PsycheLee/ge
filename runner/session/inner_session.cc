@@ -380,7 +380,7 @@ Status InnerSession::LoadGraph(const uint32_t graph_id,
   }
   
   auto &graph_options = const_cast<std::map<std::string, std::string>&>(graph_node->GetOptions());
-  for (auto iter : options) {
+  for (const auto &iter : options) {
     GELOGI("Get option key[%s] value[%s].", iter.first.GetString(), iter.second.GetString());
     if (graph_options.find(iter.first.GetString()) == graph_options.end()) {
       graph_options.emplace(iter.first.GetString(), iter.second.GetString());
@@ -390,9 +390,12 @@ Status InnerSession::LoadGraph(const uint32_t graph_id,
   FlowModelPtr ge_root_model = graph_node->GetFlowModel();
   GE_CHECK_NOTNULL(ge_root_model);
   UpdateThreadContext(graph_options);
-  auto ret = graph_manager_.LoadGraph(ge_root_model, graph_node, stream);
+  auto ret = graph_manager_.LoadGraph(graph_id, ge_root_model, graph_node, stream);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Load][Graph] Failed, graph_id:%u.", graph_node->GetGraphId());
+    for (const auto &iter : options) {
+      graph_options.erase(iter.first.GetString());
+    }
     return ret;
   }
 

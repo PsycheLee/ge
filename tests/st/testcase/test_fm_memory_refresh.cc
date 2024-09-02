@@ -6289,6 +6289,88 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_ExternalAllocator_Succe
   runtime_stub.Clear();
 }
 
+TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_ExternalAllocator_Success_by_load_executegraph) {
+  GertRuntimeStub runtime_stub;
+  //MockIoMemReuse  mock hccl task;
+  MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllReduce);
+  std::map<AscendString, AscendString> options;
+  options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
+  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
+  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+  Session session(options);
+  rtStream_t stream = (rtStream_t)0x1;
+
+  auto graph = BuildHcomGraphWithP2pAndHbmFixedMemory();
+  uint32_t graph_id = 1;
+  session.AddGraph(graph_id, graph);
+  auto ret = session.CompileGraph(graph_id);
+  EXPECT_EQ(ret, SUCCESS);
+  
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  EXPECT_EQ(SUCCESS, session.RegisterExternalAllocator(stream, external_allocator));
+  options.emplace("ge.exec.frozenInputIndexes", "1000");
+  ret = session.LoadGraph(graph_id, options, stream);
+  EXPECT_EQ(ret, SUCCESS);
+
+  // get graph summary
+  const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);
+  EXPECT_NE(summary, nullptr);
+  size_t fix_feature_size, refreshable_feature_size;
+  EXPECT_EQ(SUCCESS, summary->GetFixedFeatureMemorySize(fix_feature_size));
+  EXPECT_EQ(SUCCESS, summary->GetRefreshableFeatureMemorySize(refreshable_feature_size));
+
+  const auto all_feature_memory =summary->GetAllFeatureMemoryTypeSize();
+  ASSERT_EQ(all_feature_memory.size(), 2U);
+  size_t hbm_fixed_feature_size = 0U;
+  size_t p2p_fixed_feature_size = 0U;
+  for (const auto &feature_mem : all_feature_memory) {
+    if (feature_mem->IsFixed() && (feature_mem->GetType() == MemoryType::MEMORY_TYPE_DEFAULT)) {
+      hbm_fixed_feature_size = feature_mem->GetSize();
+    }
+    if (feature_mem->IsFixed() && (feature_mem->GetType() == MemoryType::MEMORY_TYPE_P2P)) {
+      p2p_fixed_feature_size = feature_mem->GetSize();
+    }
+  }
+  ASSERT_NE(p2p_fixed_feature_size, 0U);
+  ASSERT_NE(hbm_fixed_feature_size, 0U);
+  
+
+  ge::diagnoseSwitch::DisableDumper();
+
+  std::vector<gert::Tensor> gert_inputs;
+  std::vector<gert::Tensor> gert_outputs;
+  gert_inputs.resize(2);
+  gert_outputs.resize(4);
+  std::vector<int32_t> input_data_1(1 * 2 * 3 * 4, 666);
+  gert_inputs[0] = {{{1,2,3,4}, {1,2,3,4}},                // shape
+                            {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                            gert::kOnDeviceHbm,                                // placement
+                            ge::DT_INT32,                              // data type
+                            (void *) input_data_1.data()};
+
+  std::vector<int32_t> input_data_2(1 * 2 * 3 * 4, 666);
+  gert_inputs[1] = {{{1,2,3,4}, {1,2,3,4}},                // shape
+                            {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                            gert::kOnDeviceHbm,                                // placement
+                            ge::DT_INT32,                              // data type
+                            (void *) input_data_2.data()};
+
+  for (size_t i = 0; i < 4; i++) {
+    gert_outputs[i] = {{{1,2,3,4}, {1,2,3,4}},                // shape
+                          {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                          gert::kOnDeviceHbm,                                // placement
+                          ge::DT_INT32,                              // data type
+                          nullptr};
+  }
+  ge::diagnoseSwitch::DisableDumper();
+  runtime_stub.Clear();
+  EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, stream, gert_inputs, gert_outputs));
+
+  EXPECT_EQ(SUCCESS, session.RemoveGraph(graph_id));
+  EXPECT_EQ(SUCCESS, session.UnregisterExternalAllocator(stream));
+  runtime_stub.Clear();
+}
+
 TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryForExecute_ExternalAllocator_Success) {
   GertRuntimeStub runtime_stub;
   //MockIoMemReuse  mock hccl task;
