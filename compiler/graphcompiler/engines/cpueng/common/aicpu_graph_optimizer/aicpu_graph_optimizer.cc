@@ -42,7 +42,6 @@ const string kMemoryCopy = "MemcpyAsync";
 const string kHostAicpuExecPlacement = "HostAicpu";
 const string kDeviceAicpuExecPlacement = "DeviceAicpu";
 const uint8_t kImplementOnDevice = 2;
-const std::string AICPU_NAME_BLOCKING_OP_TIMEOUT = "_blocking_op_timeout";
 }
 
 namespace aicpu {
@@ -672,7 +671,7 @@ void AicpuGraphOptimizer::SetAicpuAsyncOpTimeout(const ge::OpDescPtr &op_desc_pt
   static unordered_map<std::string, int64_t> async_ops_timeout = {{"OutfeedEnqueueOpV2", 0}};
   auto op_iter = async_ops_timeout.find(op_type);
   if (op_iter != async_ops_timeout.end()) {
-    (void)ge::AttrUtils::SetInt(op_desc_ptr, AICPU_NAME_BLOCKING_OP_TIMEOUT, op_iter->second);
+    (void)ge::AttrUtils::SetInt(op_desc_ptr, ATTR_NAME_BLOCKING_OP_TIMEOUT, op_iter->second);
     AICPUE_LOGI("Set op:%s timeout:%d", op_type.c_str(), op_iter->second);
   }
 }
