@@ -115,11 +115,10 @@ public:
     explicit VisitedNode(int32_t var_num) : depth(var_num)
     {
         head = new(std::nothrow) Node(0);
-        #ifdef DEBUG
-        if (head == nullptr) {
-            ATT_LOG("Create head failed!");
+        if (head == nullptr)
+        {
+            throw "Create head failed!";
         }
-        #endif
         tail = head;
     }
     ~VisitedNode()
@@ -136,7 +135,7 @@ public:
     Node *GetVarVal(uint64_t *vars);
 
 private:
-    int32_t depth{0};
+    uint64_t depth{0};
     Node *head{nullptr};
     Node *tail{nullptr};
 };
@@ -189,8 +188,9 @@ public:
         obj_ = obj;
         cons_ = cons;
         vars_ = new(std::nothrow) uint64_t[var_num];
-        if (vars_ == nullptr) {
-            throw "create vars_ failed!";
+        if (vars_ == nullptr)
+        {
+            throw "Create vars_ failed!";
         }
         for (int32_t i = 0; i < var_num; i++)
         {
@@ -222,6 +222,21 @@ Result:最终输出的解信息
 class Result
 {
 public:
+    Result(int32_t top_num, int32_t var_num)
+    {
+        if (top_num == 0)
+        {
+            throw "top_num = 0!";
+        }
+        solution_num_ = 0;
+        top_n_ = top_num;
+        var_num_ = var_num;
+        solution_ = new(std::nothrow) VarVal *[top_num];
+        if (solution_ == nullptr)
+        {
+            throw "Create solution_ failed!";
+        }
+    }
     ~Result()
     {
         for (int32_t i = 0; i < solution_num_; i++)
@@ -230,7 +245,6 @@ public:
         }
         delete[] solution_;
     }
-    bool SetResult(int32_t top_num, int32_t var_num);
     bool AddVarVal(uint64_t *vars, double obj, double cons);
     bool GetResult(int32_t &solution_num, uint64_t *solution);
 
@@ -263,6 +277,55 @@ struct VarInfo
     uint64_t *cur_vars{nullptr};
     uint64_t *target_val{nullptr};
     bool *update_last{nullptr};
+    VarInfo(const SolverInput &input)
+    {
+        if (input.var_num == 0)
+        {
+            throw "input.var_num == 0";
+        }
+        var_num = input.var_num;
+        upper_bound = new(std::nothrow) uint64_t[input.var_num];
+        if (upper_bound == nullptr)
+        {
+            throw "Create upper_bound failed!";
+        }
+        lower_bound = new(std::nothrow) uint64_t[input.var_num];
+        if (lower_bound == nullptr)
+        {
+            throw "Create lower_bound failed!";
+        }
+        history_vars = new(std::nothrow) uint64_t[input.var_num];
+        if (history_vars == nullptr)
+        {
+            throw "Create history_vars failed!";
+        }
+        rec_vars = new(std::nothrow) uint64_t[input.var_num];
+        if (rec_vars == nullptr)
+        {
+            throw "Create rec_vars failed!";
+        }
+        cur_vars = new(std::nothrow) uint64_t[input.var_num];
+        if (cur_vars == nullptr)
+        {
+            throw "Create cur_vars failed!";
+        }
+        target_val = new(std::nothrow) uint64_t[input.var_num];
+        if (target_val == nullptr)
+        {
+            throw "Create target_val failed!";
+        }
+        update_last = new(std::nothrow) bool[input.var_num];
+        if (update_last == nullptr)
+        {
+            throw "Create update_last failed!";
+        }
+        for (int32_t i = 0; i < var_num; i++)
+        {
+            cur_vars[i] = input.cur_vars[i];
+            upper_bound[i] = input.upper_bound[i];
+            lower_bound[i] = input.lower_bound[i];
+        }
+    }
     ~VarInfo()
     {
         delete[] upper_bound;
@@ -284,6 +347,19 @@ struct ConsInfo
 {
     int32_t leq_num{0};
     double *leqs{nullptr};
+    ConsInfo(int32_t num_leq)
+    {
+        if (num_leq == 0)
+        {
+            throw "num_leq = 0!";
+        }
+        leq_num = num_leq;
+        leqs = new(std::nothrow) double[leq_num];
+        if (leqs == nullptr)
+        {
+            throw "Create leqs failed!";
+        }
+    }
     ~ConsInfo()
     {
         delete[] leqs;
@@ -301,6 +377,28 @@ struct Momentum
     double *momentum{nullptr};
     double *cur_value{nullptr};
     bool *is_valid{nullptr};
+    Momentum(int32_t var_num)
+    {
+        if (var_num == 0)
+        {
+            throw "var_num = 0!";
+        }
+        momentum = new(std::nothrow) double[var_num];
+        if (momentum == nullptr)
+        {
+            throw "Create momentum failed!";
+        }
+        cur_value = new(std::nothrow) double[var_num];
+        if (cur_value == nullptr)
+        {
+            throw "Create cur_value failed!";
+        }
+        is_valid = new(std::nothrow) bool[var_num];
+        if (is_valid == nullptr)
+        {
+            throw "Create is_valid failed!";
+        }
+    }
     ~Momentum()
     {
         delete[] momentum;
@@ -329,9 +427,6 @@ public:
     virtual bool Run(int32_t &solution_num, uint64_t *solutions);
 
     int32_t GetVarNum() const;
-    bool SetCurVars(uint64_t *vars);
-    bool SetUpperBound(uint64_t *upper_bound);
-    bool SetLowerBound(uint64_t *lower_bound);
 
     double GetFuncVal(uint64_t *vars, FuncInfo func_info);
     UpdateDirection GetDescent(uint64_t *vars, int32_t idx, FuncInfo func_info);
@@ -344,11 +439,6 @@ public:
     virtual void UpdateLeqs(uint64_t *vars, int32_t idx, double *leqs) = 0;
 
 private:
-    bool SetVarInfo(const SolverInput &input);
-    bool SetConsInfo(int32_t leq_num);
-    bool SetMomentum(int32_t var_num);
-    bool SetResult(int32_t top_num, int32_t var_num);
-
     bool SetSolverInput(const SolverInput &input);
     bool SearchVars(uint64_t *vars) const;
     bool UpdateCurVarVal(uint64_t value, int32_t idx);
@@ -389,22 +479,14 @@ private:
     VisitedNode *visited_node_{nullptr};
 };
 
-inline int32_t SMAX(int32_t a, int32_t b)
+template<typename T>
+inline T SMAX(T a, T b)
 {
     return (a > b) ? a : b;
 }
 
-inline uint64_t SMAX(uint64_t a, uint64_t b)
-{
-    return (a > b) ? a : b;
-}
-
-inline int32_t SMIN(int32_t a, int32_t b)
-{
-    return (a < b) ? a : b;
-}
-
-inline uint64_t SMIN(uint64_t a, uint64_t b)
+template<typename T>
+inline T SMIN(T a, T b)
 {
     return (a < b) ? a : b;
 }
@@ -460,53 +542,50 @@ void VarVal::GetVars(uint64_t *vars)
 */
 Node *VisitedNode::GetVarVal(uint64_t *vars)
 {
-    Node *cur = head;
     Node *new_node;
+    Node *cur_node = head;
     for (int32_t i = 0; i < depth; i++)
     {
-        if (!cur->next_var)
+        if (!cur_node->next_var)
         {
-            new_node = new Node(vars[i]);
+            new_node = new(std::nothrow) Node(vars[i]);
+            if (new_node == nullptr)
+            {
+                ATT_LOG("Create new_node failed!");
+                return nullptr;
+            }
             if (new_node != nullptr) {
-                cur->next_var = new_node;
+                cur_node->next_var = new_node;
                 tail->next_node = new_node;
                 tail = tail->next_node;
             }
         }
-        cur = cur->next_var;
-        while (cur->next_val != nullptr)
+        cur_node = cur_node->next_var;
+        while (cur_node->next_val != nullptr)
         {
-            if (cur->value == vars[i])
+            if (cur_node->value == vars[i])
             {
                 break;
             }
-            cur = cur->next_val;
+            cur_node = cur_node->next_val;
         }
-        if (cur->value != vars[i])
+        if (cur_node->value != vars[i])
         {
-            new_node = new Node(vars[i]);
+            new_node = new(std::nothrow) Node(vars[i]);
+            if (new_node == nullptr)
+            {
+                ATT_LOG("Create new_node failed!");
+                return nullptr;
+            }
             if (new_node != nullptr) {
-                cur->next_val = new_node;
+                cur_node->next_val = new_node;
                 tail->next_node = new_node;
                 tail = tail->next_node;
-                cur = new_node;
+                cur_node = new_node;
             }
         }
     }
-    return cur;
-}
-
-bool Result::SetResult(int32_t top_num, int32_t var_num)
-{
-    if (top_num > 0)
-    {
-        solution_num_ = 0;
-        top_n_ = top_num;
-        var_num_ = var_num;
-        solution_ = new VarVal *[top_num];
-        return true;
-    }
-    return false;
+    return cur_node;
 }
 
 /*
@@ -525,22 +604,21 @@ bool Result::SetResult(int32_t top_num, int32_t var_num)
 */
 bool Result::AddVarVal(uint64_t *vars, double obj, double cons)
 {
-    uint32_t rec_num = solution_num_;
-    #ifdef DEBUG
+    uint64_t rec_num = solution_num_;
     if (rec_num > MAX_SOLUTION) {
         ATT_LOG("Too much solutions!");
         return false;
     }
-    #endif
     int32_t cnt_num = 0;
     int32_t temp_idx = 0;
     double cur_obj;
     double cur_cons;
     bool has_add = false;
     solution_num_ = SMIN(solution_num_ + 1, top_n_);
-    VarVal *new_vars = new VarVal(var_num_, obj, cons, vars);
+    VarVal *new_vars = new(std::nothrow) VarVal(var_num_, obj, cons, vars);
     if (new_vars == nullptr)
     {
+        ATT_LOG("Create new_vars failed!");
         return false;
     }
     if (rec_num == 0)
@@ -548,9 +626,14 @@ bool Result::AddVarVal(uint64_t *vars, double obj, double cons)
         solution_[0] = new_vars;
         return true;
     }
-    VarVal **temp = new VarVal *[rec_num];
+    VarVal **temp = new(std::nothrow) VarVal *[rec_num];
+    if (temp == nullptr)
+    {
+        ATT_LOG("Create temp failed!");
+        return false;
+    }
 
-    for (uint32_t i = 0; i < rec_num; i++)
+    for (uint64_t i = 0; i < rec_num; i++)
     {
         temp[i] = solution_[i];
     }
@@ -616,11 +699,10 @@ double GeneralSolver::GetFuncVal(uint64_t *vars, FuncInfo func_info)
 */
 UpdateDirection GeneralSolver::GetDescent(uint64_t *vars, int32_t idx, FuncInfo func_info)
 {
-    #ifdef DEBUG
     if ((idx < 0) || (idx >= var_info_->var_num)) {
         ATT_LOG("idx illegal!");
+        return UpdateDirection::NONE;
     }
-    #endif
     double cur_val = GetFuncVal(vars, func_info);
     if (vars[idx] + 1 <= var_info_->upper_bound[idx])
     {
@@ -645,60 +727,22 @@ UpdateDirection GeneralSolver::GetDescent(uint64_t *vars, int32_t idx, FuncInfo 
     return UpdateDirection::NONE;
 }
 
-bool GeneralSolver::SetVarInfo(const SolverInput &input)
-{
-    if (input.var_num > 0)
-    {
-        var_info_ = new VarInfo();
-        var_info_->var_num = input.var_num;
-        var_info_->upper_bound = new uint64_t[input.var_num];
-        var_info_->lower_bound = new uint64_t[input.var_num];
-        var_info_->history_vars = new uint64_t[input.var_num];
-        var_info_->rec_vars = new uint64_t[input.var_num];
-        var_info_->cur_vars = new uint64_t[input.var_num];
-        var_info_->target_val = new uint64_t[input.var_num];
-        var_info_->update_last = new bool[input.var_num];
-        SetCurVars(input.cur_vars);
-        SetUpperBound(input.upper_bound);
-        SetLowerBound(input.lower_bound);
-        return true;
-    }
-    return false;
-}
-
-bool GeneralSolver::SetConsInfo(int32_t leq_num)
-{
-    if (leq_num > 0)
-    {
-        cons_info_ = new ConsInfo();
-        cons_info_->leq_num = leq_num;
-        cons_info_->leqs = new double[leq_num];
-        return true;
-    }
-    return false;
-}
-
-bool GeneralSolver::SetMomentum(int32_t var_num)
-{
-    if (var_num > 0)
-    {
-        momentum_info_ = new Momentum();
-        momentum_info_->momentum = new double[var_num];
-        momentum_info_->cur_value = new double[var_num];
-        momentum_info_->is_valid = new bool[var_num];
-        return true;
-    }
-    return false;
-}
-
 bool GeneralSolver::SetSolverInput(const SolverInput &input)
 {
     if (input.var_num <= 0)
     {
         return false;
     }
-    visited_node_ = new VisitedNode(input.var_num);
-    if (SetVarInfo(input) && SetConsInfo(input.leq_num) && SetMomentum(input.var_num))
+    visited_node_ = new(std::nothrow) VisitedNode(input.var_num);
+    if (visited_node_ == nullptr)
+    {
+        ATT_LOG("Create visited_node_ failed!");
+        return false;
+    }
+    var_info_ = new(std::nothrow) VarInfo(input);
+    cons_info_ = new(std::nothrow) ConsInfo(input.leq_num);
+    momentum_info_ = new(std::nothrow) Momentum(input.var_num);
+    if (var_info_ != nullptr && cons_info_ != nullptr && momentum_info_ != nullptr)
     {
         for (int32_t i = 0; i < var_info_->var_num; i++)
         {
@@ -715,41 +759,15 @@ bool GeneralSolver::SetSolverInput(const SolverInput &input)
 */
 bool GeneralSolver::Init(const SolverInput &input)
 {
-    result_ = new Result();
     if (!SetSolverInput(input))
     {
         return false;
     }
-    if (!result_->SetResult(solver_config_.top_num, input.var_num))
+    result_ = new(std::nothrow) Result(solver_config_.top_num, input.var_num);
+    if (result_ == nullptr)
     {
+        ATT_LOG("Create result_ failed!");
         return false;
-    }
-    return true;
-}
-
-bool GeneralSolver::SetCurVars(uint64_t *vars)
-{
-    for (int32_t i = 0; i < var_info_->var_num; i++)
-    {
-        var_info_->cur_vars[i] = vars[i];
-    }
-    return true;
-}
-
-bool GeneralSolver::SetUpperBound(uint64_t *upper_bound)
-{
-    for (int32_t i = 0; i < var_info_->var_num; i++)
-    {
-        var_info_->upper_bound[i] = upper_bound[i];
-    }
-    return true;
-}
-
-bool GeneralSolver::SetLowerBound(uint64_t *lower_bound)
-{
-    for (int32_t i = 0; i < var_info_->var_num; i++)
-    {
-        var_info_->lower_bound[i] = lower_bound[i];
     }
     return true;
 }
@@ -763,6 +781,9 @@ bool GeneralSolver::SetLowerBound(uint64_t *lower_bound)
 */
 bool GeneralSolver::UpdateCurVarVal(uint64_t value, int32_t idx)
 {
+    if (idx < 0 || idx >= var_info_->var_num) {
+        return false;
+    }
     var_info_->cur_vars[idx] = value;
     UpdateLeqs(var_info_->cur_vars, idx, cons_info_->leqs);
     return true;
@@ -869,11 +890,10 @@ bool GeneralSolver::GetCoarseLoc(const UpdateInfo *update_info, uint64_t &step, 
     uint64_t update_value;
 
     int32_t idx = update_info->idx;
-    #ifdef DEBUG
     if ((idx < 0) || (idx >= var_info_->var_num)) {
         ATT_LOG("idx illegal!");
+        return false;
     }
-    #endif
     uint64_t thres = update_info->thres;
     UpdateDirection update_direction = update_info->update_direction;
     do
@@ -907,11 +927,10 @@ bool GeneralSolver::GetFineLoc(const UpdateInfo *update_info, uint64_t &step, Lo
     Locality rec_locality;
 
     int32_t idx = update_info->idx;
-    #ifdef DEBUG
     if ((idx < 0) || (idx >= var_info_->var_num)) {
         ATT_LOG("idx illegal!");
+        return false;
     }
-    #endif
     UpdateDirection update_direction = update_info->update_direction;
     if (GetLocality(idx, update_direction) <= Locality::LOCALVALID)
     {
@@ -947,11 +966,10 @@ bool GeneralSolver::GetPeerLoc(const UpdateInfo *update_info, Locality &cur_loca
     uint64_t mid_value;
     Locality rec_locality;
     int32_t idx = update_info->idx;
-    #ifdef DEBUG
     if ((idx < 0) || (idx >= var_info_->var_num)) {
         ATT_LOG("idx illegal!");
+        return false;
     }
-    #endif
     uint64_t rec_value = var_info_->cur_vars[idx];
     UpdateDirection update_direction = update_info->update_direction;
     UpdateCurVarVal((update_direction == UpdateDirection::NEGATIVE) ? var_info_->lower_bound[idx] : var_info_->upper_bound[idx], idx);
@@ -1118,7 +1136,12 @@ bool GeneralSolver::TryLocate(int32_t idx, double init_obj, Locality &best_local
         uint64_t neg_thres = var_info_->cur_vars[idx] - var_info_->lower_bound[idx];
         uint64_t pos_thres = var_info_->upper_bound[idx] - var_info_->cur_vars[idx];
         uint64_t thres = (update_direction == UpdateDirection::POSITIVE) ? pos_thres : neg_thres;
-        UpdateInfo *update_info = new UpdateInfo(idx, thres, update_direction, init_obj);
+        UpdateInfo *update_info = new(std::nothrow) UpdateInfo(idx, thres, update_direction, init_obj);
+        if (update_info == nullptr)
+        {
+            ATT_LOG("Create update_info failed!");
+            return false;
+        }
         if (GetCoarseLoc(update_info, step, cur_locality))
         {
             if (!LocateLoc(update_info, step, cur_locality, best_locality))
@@ -1183,8 +1206,8 @@ bool GeneralSolver::LocateRegion()
 TunePriority GeneralSolver::GetTunePriority(int32_t idx, double rec_obj, double &cur_obj)
 {
     cur_obj = GetObj(var_info_->cur_vars);
-    int32_t last_update = var_info_->rec_vars[idx] - var_info_->history_vars[idx];
-    int32_t next_update = var_info_->cur_vars[idx] - var_info_->rec_vars[idx];
+    int64_t last_update = var_info_->rec_vars[idx] - var_info_->history_vars[idx];
+    int64_t next_update = var_info_->cur_vars[idx] - var_info_->rec_vars[idx];
     if (last_update * next_update < 0)
     {
         return TunePriority::TABU;
@@ -1219,11 +1242,10 @@ bool GeneralSolver::SearchLoc(const UpdateInfo *update_info, uint64_t &step, dou
 {
     TunePriority rec_priority;
     int32_t idx = update_info->idx;
-    #ifdef DEBUG
     if ((idx < 0) || (idx >= var_info_->var_num)) {
         ATT_LOG("idx illegal!");
+        return false;
     }
-    #endif
     uint64_t thres = update_info->thres;
     UpdateDirection update_direction = update_info->update_direction;
     double init_obj = update_info->init_obj;
@@ -1259,11 +1281,10 @@ bool GeneralSolver::GetHarmlessLoc(const UpdateInfo *update_info, uint64_t &step
     int32_t update_value;
     TunePriority rec_priority;
     int32_t idx = update_info->idx;
-    #ifdef DEBUG
     if ((idx < 0) || (idx >= var_info_->var_num)) {
         ATT_LOG("idx illegal!");
+        return false;
     }
-    #endif
     uint64_t thres = update_info->thres;
     UpdateDirection update_direction = update_info->update_direction;
     var_info_->cur_vars[idx] = var_info_->rec_vars[idx];
@@ -1296,11 +1317,10 @@ bool GeneralSolver::GetHarmlessLoc(const UpdateInfo *update_info, uint64_t &step
 bool GeneralSolver::GetDilatedLoc(const UpdateInfo *update_info, uint64_t &step)
 {
     int32_t idx = update_info->idx;
-    #ifdef DEBUG
     if ((idx < 0) || (idx >= var_info_->var_num)) {
         ATT_LOG("idx illegal!");
+        return false;
     }
-    #endif
     uint64_t update_value;
     uint64_t thres = update_info->thres;
     UpdateDirection update_direction = update_info->update_direction;
@@ -1368,11 +1388,10 @@ bool GeneralSolver::TuneLoc(const UpdateInfo *update_info, double cur_obj, uint6
     {
         uint64_t update_value;
         int32_t idx = update_info->idx;
-        #ifdef DEBUG
         if ((idx < 0) || (idx >= var_info_->var_num)) {
             ATT_LOG("idx illegal!");
+            return false;
         }
-        #endif
         UpdateDirection update_direction = update_info->update_direction;
         double init_obj = update_info->init_obj;
         if (cur_priority == TunePriority::HARMLESS)
@@ -1416,7 +1435,12 @@ bool GeneralSolver::TryTune(int32_t idx, UpdateDirection update_direction, doubl
     TunePriority cur_priority = (thres > 0) ? best_priority : TunePriority::REFUSE;
     if (thres > 0)
     {
-        UpdateInfo *update_info = new UpdateInfo(idx, thres, update_direction, init_obj, init_cons);
+        UpdateInfo *update_info = new(std::nothrow) UpdateInfo(idx, thres, update_direction, init_obj, init_cons);
+        if (update_info == nullptr)
+        {
+            ATT_LOG("Create update_info failed!");
+            return false;
+        }
         if (SearchLoc(update_info, step, cur_obj, cur_priority))
         {
             if (!TuneLoc(update_info, cur_obj, step, cur_priority, best_priority))
@@ -1441,7 +1465,10 @@ bool GeneralSolver::FineTune()
 {
     double init_obj = GetObj(var_info_->cur_vars);
     double init_cons = GetBuffCost(var_info_->cur_vars);
-    RecordBestVarVal(init_obj);
+    if (!RecordBestVarVal(init_obj))
+    {
+        return false;
+    }
     TunePriority best_priority = TunePriority::TABU;
     for (int32_t idx = 0; idx < var_info_->var_num; idx++)
     {
@@ -1463,8 +1490,7 @@ bool GeneralSolver::RecordBestVarVal(double obj)
     if (is_feasible_)
     {
         double cons = GetBuffCost(var_info_->cur_vars);
-        result_->AddVarVal(var_info_->cur_vars, obj, cons);
-        return true;
+        return result_->AddVarVal(var_info_->cur_vars, obj, cons);
     }
     return false;
 }
@@ -1481,6 +1507,7 @@ bool GeneralSolver::RecordBestVarVal(double obj)
 */
 bool GeneralSolver::Run(int32_t &solution_num, uint64_t *solutions)
 {
+    Node* cur_node;
     uint64_t iter = 1;
     has_feasible_ = false;
     while (iter <= solver_config_.iterations)
@@ -1505,7 +1532,11 @@ bool GeneralSolver::Run(int32_t &solution_num, uint64_t *solutions)
             {
                 break;
             }
-            visited_node_->GetVarVal(var_info_->cur_vars)->searched = true;
+            cur_node = visited_node_->GetVarVal(var_info_->cur_vars);
+            if (cur_node == nullptr) {
+                break;
+            }
+            cur_node->searched = true;
             if (!FineTune())
             {
                 break;

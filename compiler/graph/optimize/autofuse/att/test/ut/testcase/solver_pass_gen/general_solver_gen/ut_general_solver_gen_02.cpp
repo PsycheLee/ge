@@ -120,7 +120,6 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_func)
     expect_codes += "*/\n";
     expect_codes += "double GeneralSolverCase0::GetBuffCost(uint64_t* vars)\n";
     expect_codes += "{\n";
-    expect_codes += solver_ -> GetDoubleVars(indent);
     expect_codes += "    double GM_cost = GetGMCost(vars);\n";
     expect_codes += "    return (Min(0, GM_cost) * Min(0, GM_cost));\n";
     expect_codes += "}\n";
@@ -256,7 +255,6 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_input)
 {
     std::string expect_codes = "";
     expect_codes += "    // 以下参数若未注明是可修改参数,则不建议修改\n";
-    expect_codes += "    uint64_t GM = tiling_data.get_GM();\n";
     expect_codes += "    // 由modelinfo传入的待求解变量个数\n";
     expect_codes += "    int32_t num_var = 2;\n";
     expect_codes += "    // 由modelinfo传入的不等式约束个数\n";
@@ -272,7 +270,12 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_input)
     expect_codes += "    // 初始化解的个数为0\n";
     expect_codes += "    int32_t solution_num = 0;\n";
     expect_codes += "    // 为求解器的输出分配内存\n";
-    expect_codes += "    uint64_t* solution = new uint64_t[num_var * cfg.top_num];\n";
+    expect_codes += "    uint64_t* solution = new(std::nothrow) uint64_t[num_var * cfg.top_num];\n";
+    expect_codes += "    if (solution == nullptr)\n";
+    expect_codes += "    {\n";
+    expect_codes += "        ATT_LOG(\"Create solution failed!\");\n";
+    expect_codes += "        return false;\n";
+    expect_codes += "    }\n";
     expect_codes += "    // 通用求解器的输入参数\n";
     expect_codes += "    SolverInput input;\n";
     expect_codes += "    input.var_num = num_var;\n";
@@ -291,7 +294,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_run_solver)
 {
     std::string expect_codes = "";
 
-    expect_codes += "    GeneralSolverCase0* solver = new GeneralSolverCase0(cfg, tiling_data);\n";
+    expect_codes += "    GeneralSolverCase0* solver = new(std::nothrow) GeneralSolverCase0(cfg, tiling_data);\n";
     expect_codes += "    if (solver != nullptr) {\n";
     expect_codes += "        // 导入通用求解器的输入参数并完成初始化\n";
     expect_codes += "        if (solver -> Init(input)) {\n";
@@ -304,8 +307,12 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_run_solver)
     expect_codes += "            }\n";
     expect_codes += "        }\n";
     expect_codes += "    }\n";
-    expect_codes += "    delete solver;\n";
-    expect_codes += "    delete[] solution;\n";
+    expect_codes += "    if (solver != nullptr) {\n";
+    expect_codes += "        delete solver;\n";
+    expect_codes += "    }\n";
+    expect_codes += "    if (solution != nullptr) {\n";
+    expect_codes += "        delete[] solution;\n";
+    expect_codes += "    }\n";
 
     solver_ -> RunSolver();
     EXPECT_EQ(solver_ -> invokeCodes_, expect_codes);
@@ -321,7 +328,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_config)
     expect_codes += "    cfg.iterations = cfg_iterations;\n";
     expect_codes += "    cfg.get_log = cfg_get_log;\n";
     expect_codes += "    cfg.simple_ver = cfg_simple_ver;\n";
-    expect_codes += "    cfg.momentum_factor = cfg_momentum_factor;\n";
+    expect_codes += "    cfg.momentum_factor = cfg_momentum_factor > 1 ? 1 : (cfg_momentum_factor < 0 ? 0 : cfg_momentum_factor);\n";
     expect_codes += "\n";
 
     solver_ -> CreateConfig();

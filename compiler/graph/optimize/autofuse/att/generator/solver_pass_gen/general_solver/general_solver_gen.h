@@ -54,22 +54,25 @@ namespace att
     void SetInputArgs(const std::vector<Expr> &input_args);
     void SetInnestDim(const std::vector<Expr> &innest_dim);
 
-    void FixVar(uint16_t var_idx, uint32_t value);
-    void FixRange(uint16_t var_idx, uint16_t lower_bound, uint16_t upper_bound);
+    void FixVar(uint64_t var_idx, uint32_t value);
+    void FixRange(uint64_t var_idx, uint16_t lower_bound, uint16_t upper_bound);
 
     void SetClassName(const std::string &class_name);
     std::string GenSolverInvokeFunc();
 
   private:
+    bool CheckUseful(Expr arg);
     bool GetLeqInfo(int i, std::string &local_valid_func, std::string &update_func);
     std::string GetDoubleVars(const std::string &indent);
     std::string GenAnnotation(FuncType func_type);
     std::string InitiateValue();
+    std::string InitiateDefInputs();
     std::string GenClassAnotataion();
     std::string GenArgDef(std::vector<Expr> args);
     std::string InitiateArgs(std::vector<Expr> args);
     std::string InitiateDefArgs(std::vector<Expr> args);
-    std::string GenAlignInput(const std::string indent);
+    
+    std::string GenAlignInput(const Expr arg, const std::string indent);
     bool GenVarDef();
     bool GenFuncDef();
 
@@ -78,7 +81,7 @@ namespace att
     bool GenBuffFunc();
     bool GenBuffExpr();
     Expr GenFuncExpr(FuncType func_type);
-    bool GenSubFunc(const std::map<std::string, Expr> funcs);
+    bool GenSubFunc(const std::map<std::string, Expr> &funcs);
     bool GenGetFunc(FuncType func_type);
     bool GenLeqInfo();
     bool GenMapVarVal();
@@ -96,7 +99,7 @@ namespace att
     std::vector<Expr> solved_args_;
     std::vector<Expr> hardware_args_;
     std::vector<bool> innest_dim_;
-    std::map<uint32_t, uint32_t> fixed_args_;
+    std::map<uint64_t, uint32_t> fixed_args_;
     std::map<Expr, uint32_t> const_args_;
     std::map<Expr, uint32_t> input_align_;
     std::map<Expr, Expr> expr_relation_;

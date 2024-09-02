@@ -50,7 +50,8 @@ void TilingCodeGenImpl::GenConfig() {
   strs += "cfg_momentum_factor:更新变量信息时所采用的动量因子\n";
   strs += "  在选取变量时,变量的动量值为momentum * momentum_factor + update_value * (1 - momentum_factor)\n";
   strs += "  动量因子越大,求解器越可能反复选取同一个变量进行更新(默认值为0.9)\n";
-  tiling_func_.AddLine(AddAnotationBlock(strs, "    "));
+  strs += "  当用户取大于1的数时取1,取小于0的数时取0\n";
+  tiling_func_.AddLine(AddAnotationBlock(strs));
   tiling_func_.AddLine("static const uint64_t cfg_top_num = 5;");
   tiling_func_.AddLine("static const uint64_t cfg_search_length = 1;");
   tiling_func_.AddLine("static const uint64_t cfg_iterations = 3;");
@@ -176,7 +177,7 @@ void TilingCodeGenImpl::GenTilingDataHead() {
 
 void TilingCodeGenImpl::GenTilingDataTail() {
   tiling_data_.AddLine("};");
-  tiling_data_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, int32_t tilingCaseId);");
+  tiling_data_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, int32_t tilingCaseId = -1);");
   tiling_data_.AddLine("} // namespace optiling");
   tiling_data_.AddLine("#endif");
 }
@@ -252,9 +253,9 @@ void TilingCodeGenImpl::GenCommonCode() {
 void TilingCodeGenImpl::GenEntranceHead() {
   tiling_func_.AddLine("#ifdef OPEN_TILING_CTX");
   tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
-                       " &tiling_data, gert::TilingContext *context, int32_t tilingCaseId = -1)");
+                       " &tiling_data, gert::TilingContext *context, int32_t tilingCaseId)");
   tiling_func_.AddLine("#else");
-  tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, int32_t tilingCaseId = -1)");
+  tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, int32_t tilingCaseId)");
   tiling_func_.AddLine("#endif");
   tiling_func_.AddLine("{");
   tiling_func_.AddLine("  bool ret;");
@@ -375,13 +376,13 @@ void TilingCodeGenImpl::GenEntrance(const TilingModelInfo &tiling_model_info) {
   for (const auto &model_info : tiling_model_info) {
     ArgsManager args_manager(model_info);
     auto tiling_id_str = std::to_string(args_manager.GetTilingCaseId());
-    tiling_func_.AddLine("      ret = TryTiling(obj, tiling_data, context, " + tiling_id_str + ") && ret;");
+    tiling_func_.AddLine("      ret = TryTiling(obj, tiling_data, context, " + tiling_id_str + ") || ret;");
   }
   tiling_func_.AddLine("#else");
   for (const auto &model_info : tiling_model_info) {
     ArgsManager args_manager(model_info);
     auto tiling_id_str = std::to_string(args_manager.GetTilingCaseId());
-    tiling_func_.AddLine("      ret = TryTiling(obj, tiling_data, " + tiling_id_str + ") && ret;");
+    tiling_func_.AddLine("      ret = TryTiling(obj, tiling_data, " + tiling_id_str + ") || ret;");
   }
   tiling_func_.AddLine("#endif");
   tiling_func_.AddLine("  }");

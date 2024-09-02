@@ -140,7 +140,11 @@ namespace att
 
   std::string L0TileSolverGen::GenSolverInvoke()
   {
-    return "    Gen" + tiling_case_id_ + "L0Solver(tiling_data);\n";
+    std::string strs = "";
+    strs += "    if (!Gen" + tiling_case_id_ + "L0Solver(tiling_data)) {\n";
+    strs += "        return false;\n";
+    strs += "    }\n";
+    return strs;
   }
 
   std::string L0TileSolverGen::GenSolverInvokeDoc() {

@@ -16,6 +16,8 @@
 #include "base/base_types.h"
 #include "base/base_expr.h"
 namespace att {
+const std::string GenCheckNull(const std::string var, const std::string indent, bool return_ptr = false);
+const std::string GenNullThrow(const std::string var, const std::string indent);
 const std::string AddAnotationBlock(std::string strs, std::string indent = "");
 const std::string AddAnotationLine(std::string strs, std::string indent = "");
 const std::map<HardwareDef, std::string> g_hardware_name_map = {

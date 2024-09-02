@@ -2668,8 +2668,10 @@ class GeneralSolvercase1 : public GeneralSolver
 */
 double GeneralSolvercase1::GetObj(uint64_t vars[])
 {
+    cout << "1" << endl;
     double stepka_size_div_align = static_cast<double>(vars[stepka_size_div_align_idx]);
     double stepkb_size_base = static_cast<double>(vars[stepkb_size_base_idx]);
+    cout << "2" << endl;
     double AIC_FIXPIPE = ((double)(1)/(double)(8) * Max(1, (tilem_size * tilen_size / (CORENUM * basem_size * basen_size))) * basem_size * basen_size * m_size * n_size / (tilem_size * tilen_size));
     double AIC_MAC = ((double)(1)/(double)(4096) * (k_size * k_size) * Max(1, (tilem_size * tilen_size / (CORENUM * basem_size * basen_size))) * basem_size * basen_size * m_size * n_size / (basek_size * tilem_size * tilen_size));
     double AIC_MTE2 = ((((((double)(1)/(double)(16) * Max(1, (256 / (basen_size))) * Max(16, basek_size) * basen_size * pow(2, stepkb_size_base)) + 210) * Max(256, (Max(16, basek_size) * pow(2, stepkb_size_base))) * pow(2, (-1 * stepkb_size_base)) * stepka_size_div_align / (Max(16, basek_size))) + ((double)(1)/(double)(16) * Max(1, (256 / (Max(256, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align))) * Max(256, (Max(16, basek_size) * pow(2, stepkb_size_base))) * basem_size * stepka_size_div_align) + 210) * Max(1, (tilem_size * tilen_size / (CORENUM * basem_size * basen_size))) * k_size * m_size * n_size / (Max(256, (Max(16, basek_size) * pow(2, stepkb_size_base))) * stepka_size_div_align * tilem_size * tilen_size));

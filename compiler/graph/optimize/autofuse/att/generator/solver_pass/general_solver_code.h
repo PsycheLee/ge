@@ -180,11 +180,7 @@ namespace att
         general_solver += "    explicit VisitedNode(int32_t var_num) : depth(var_num)\n";
         general_solver += "    {\n";
         general_solver += "        head = new(std::nothrow) Node(0);\n";
-        general_solver += "        #ifdef DEBUG\n";
-        general_solver += "        if (head == nullptr) {\n";
-        general_solver += "            ATT_LOG(\"Create head failed!\");\n";
-        general_solver += "        }\n";
-        general_solver += "        #endif\n";
+        general_solver += GenNullThrow("head", "        ");
         general_solver += "        tail = head;\n";
         general_solver += "    }\n";
         general_solver += "    ~VisitedNode()\n";
@@ -201,7 +197,7 @@ namespace att
         general_solver += "    Node *GetVarVal(uint64_t *vars);\n";
         general_solver += "\n";
         general_solver += "private:\n";
-        general_solver += "    int32_t depth{0};\n";
+        general_solver += "    uint64_t depth{0};\n";
         general_solver += "    Node *head{nullptr};\n";
         general_solver += "    Node *tail{nullptr};\n";
         general_solver += "};\n";
@@ -272,9 +268,7 @@ namespace att
         general_solver += "        obj_ = obj;\n";
         general_solver += "        cons_ = cons;\n";
         general_solver += "        vars_ = new(std::nothrow) uint64_t[var_num];\n";
-        general_solver += "        if (vars_ == nullptr) {\n";
-        general_solver += "            throw \"create vars_ failed!\";\n";
-        general_solver += "        }\n";
+        general_solver += GenNullThrow("vars_", "        ");
         general_solver += "        for (int32_t i = 0; i < var_num; i++)\n";
         general_solver += "        {\n";
         general_solver += "            vars_[i] = varval[i];\n";
@@ -296,6 +290,24 @@ namespace att
         general_solver += "\n";
         return general_solver;
     }
+    
+    static std::string ConstructResult()
+    {
+        std::string general_solver = "";
+        general_solver += "    Result(int32_t top_num, int32_t var_num)\n";
+        general_solver += "    {\n";
+        general_solver += "        if (top_num == 0)\n";
+        general_solver += "        {\n";
+        general_solver += "            throw \"top_num = 0!\";\n";
+        general_solver += "        }\n";
+        general_solver += "        solution_num_ = 0;\n";
+        general_solver += "        top_n_ = top_num;\n";
+        general_solver += "        var_num_ = var_num;\n";
+        general_solver += "        solution_ = new(std::nothrow) VarVal *[top_num];\n";
+        general_solver += GenNullThrow("solution_", "        ");
+        general_solver += "    }\n";
+        return general_solver;
+    }
 
     static std::string GenResult()
     {
@@ -311,6 +323,7 @@ namespace att
         general_solver += "class Result\n";
         general_solver += "{\n";
         general_solver += "public:\n";
+        general_solver += ConstructResult();
         general_solver += "    ~Result()\n";
         general_solver += "    {\n";
         general_solver += "        for (int32_t i = 0; i < solution_num_; i++)\n";
@@ -319,7 +332,6 @@ namespace att
         general_solver += "        }\n";
         general_solver += "        delete[] solution_;\n";
         general_solver += "    }\n";
-        general_solver += "    bool SetResult(int32_t top_num, int32_t var_num);\n";
         general_solver += "    bool AddVarVal(uint64_t *vars, double obj, double cons);\n";
         general_solver += "    bool GetResult(int32_t &solution_num, uint64_t *solution);\n";
         general_solver += "\n";
@@ -330,6 +342,40 @@ namespace att
         general_solver += "    VarVal **solution_{nullptr};\n";
         general_solver += "};\n";
         general_solver += "\n";
+        return general_solver;
+    }
+
+    static std::string ConstructVarInfo()
+    {
+        std::string general_solver = "";
+        general_solver += "    VarInfo(const SolverInput &input)\n";
+        general_solver += "    {\n";
+        general_solver += "        if (input.var_num == 0)\n";
+        general_solver += "        {\n";
+        general_solver += "            throw \"input.var_num == 0\";\n";
+        general_solver += "        }\n";
+        general_solver += "        var_num = input.var_num;\n";
+        general_solver += "        upper_bound = new(std::nothrow) uint64_t[input.var_num];\n";
+        general_solver += GenNullThrow("upper_bound", "        ");
+        general_solver += "        lower_bound = new(std::nothrow) uint64_t[input.var_num];\n";
+        general_solver += GenNullThrow("lower_bound", "        ");
+        general_solver += "        history_vars = new(std::nothrow) uint64_t[input.var_num];\n";
+        general_solver += GenNullThrow("history_vars", "        ");
+        general_solver += "        rec_vars = new(std::nothrow) uint64_t[input.var_num];\n";
+        general_solver += GenNullThrow("rec_vars", "        ");
+        general_solver += "        cur_vars = new(std::nothrow) uint64_t[input.var_num];\n";
+        general_solver += GenNullThrow("cur_vars", "        ");
+        general_solver += "        target_val = new(std::nothrow) uint64_t[input.var_num];\n";
+        general_solver += GenNullThrow("target_val", "        ");
+        general_solver += "        update_last = new(std::nothrow) bool[input.var_num];\n";
+        general_solver += GenNullThrow("update_last", "        ");
+        general_solver += "        for (int32_t i = 0; i < var_num; i++)\n";
+        general_solver += "        {\n";
+        general_solver += "            cur_vars[i] = input.cur_vars[i];\n";
+        general_solver += "            upper_bound[i] = input.upper_bound[i];\n";
+        general_solver += "            lower_bound[i] = input.lower_bound[i];\n";
+        general_solver += "        }\n";
+        general_solver += "    }\n";
         return general_solver;
     }
 
@@ -358,6 +404,7 @@ namespace att
         general_solver += "    uint64_t *cur_vars{nullptr};\n";
         general_solver += "    uint64_t *target_val{nullptr};\n";
         general_solver += "    bool *update_last{nullptr};\n";
+        general_solver += ConstructVarInfo();
         general_solver += "    ~VarInfo()\n";
         general_solver += "    {\n";
         general_solver += "        delete[] upper_bound;\n";
@@ -373,6 +420,22 @@ namespace att
         return general_solver;
     }
     
+    static std::string ConstructConsInfo()
+    {
+        std::string general_solver = "";
+        general_solver += "    ConsInfo(int32_t num_leq)\n";
+        general_solver += "    {\n";
+        general_solver += "        if (num_leq == 0)\n";
+        general_solver += "        {\n";
+        general_solver += "            throw \"num_leq = 0!\";\n";
+        general_solver += "        }\n";
+        general_solver += "        leq_num = num_leq;\n";
+        general_solver += "        leqs = new(std::nothrow) double[leq_num];\n";
+        general_solver += GenNullThrow("leqs", "        ");
+        general_solver += "    }\n";
+        return general_solver;
+    }
+
     static std::string GenConsInfo()
     {
         std::string general_solver = "";
@@ -385,12 +448,32 @@ namespace att
         general_solver += "{\n";
         general_solver += "    int32_t leq_num{0};\n";
         general_solver += "    double *leqs{nullptr};\n";
+        general_solver += ConstructConsInfo();
         general_solver += "    ~ConsInfo()\n";
         general_solver += "    {\n";
         general_solver += "        delete[] leqs;\n";
         general_solver += "    }\n";
         general_solver += "};\n";
         general_solver += "\n";
+        return general_solver;
+    }
+    
+    static std::string ConstructMomentum()
+    {
+        std::string general_solver = "";
+        general_solver += "    Momentum(int32_t var_num)\n";
+        general_solver += "    {\n";
+        general_solver += "        if (var_num == 0)\n";
+        general_solver += "        {\n";
+        general_solver += "            throw \"var_num = 0!\";\n";
+        general_solver += "        }\n";
+        general_solver += "        momentum = new(std::nothrow) double[var_num];\n";
+        general_solver += GenNullThrow("momentum", "        ");
+        general_solver += "        cur_value = new(std::nothrow) double[var_num];\n";
+        general_solver += GenNullThrow("cur_value", "        ");
+        general_solver += "        is_valid = new(std::nothrow) bool[var_num];\n";
+        general_solver += GenNullThrow("is_valid", "        ");
+        general_solver += "    }\n";
         return general_solver;
     }
     
@@ -408,6 +491,7 @@ namespace att
         general_solver += "    double *momentum{nullptr};\n";
         general_solver += "    double *cur_value{nullptr};\n";
         general_solver += "    bool *is_valid{nullptr};\n";
+        general_solver += ConstructMomentum();
         general_solver += "    ~Momentum()\n";
         general_solver += "    {\n";
         general_solver += "        delete[] momentum;\n";
@@ -426,9 +510,6 @@ namespace att
         general_solver += "    virtual bool Run(int32_t &solution_num, uint64_t *solutions);\n";
         general_solver += "\n";
         general_solver += "    int32_t GetVarNum() const;\n";
-        general_solver += "    bool SetCurVars(uint64_t *vars);\n";
-        general_solver += "    bool SetUpperBound(uint64_t *upper_bound);\n";
-        general_solver += "    bool SetLowerBound(uint64_t *lower_bound);\n";
         general_solver += "\n";
         general_solver += "    double GetFuncVal(uint64_t *vars, FuncInfo func_info);\n";
         general_solver += "    UpdateDirection GetDescent(uint64_t *vars, int32_t idx, FuncInfo func_info);\n";
@@ -446,11 +527,6 @@ namespace att
     static std::string GenPrivateFunc()
     {
         std::string general_solver = "";
-        general_solver += "    bool SetVarInfo(const SolverInput &input);\n";
-        general_solver += "    bool SetConsInfo(int32_t leq_num);\n";
-        general_solver += "    bool SetMomentum(int32_t var_num);\n";
-        general_solver += "    bool SetResult(int32_t top_num, int32_t var_num);\n";
-        general_solver += "\n";
         general_solver += "    bool SetSolverInput(const SolverInput &input);\n";
         general_solver += "    bool SearchVars(uint64_t *vars) const;\n";
         general_solver += "    bool UpdateCurVarVal(uint64_t value, int32_t idx);\n";
@@ -544,22 +620,14 @@ namespace att
     static std::string GenSMAXSMIN()
     {
         std::string general_solver = "";
-        general_solver += "inline int32_t SMAX(int32_t a, int32_t b)\n";
+        general_solver += "template<typename T>\n";
+        general_solver += "inline T SMAX(T a, T b)\n";
         general_solver += "{\n";
         general_solver += "    return (a > b) ? a : b;\n";
         general_solver += "}\n";
         general_solver += "\n";
-        general_solver += "inline uint64_t SMAX(uint64_t a, uint64_t b)\n";
-        general_solver += "{\n";
-        general_solver += "    return (a > b) ? a : b;\n";
-        general_solver += "}\n";
-        general_solver += "\n";
-        general_solver += "inline int32_t SMIN(int32_t a, int32_t b)\n";
-        general_solver += "{\n";
-        general_solver += "    return (a < b) ? a : b;\n";
-        general_solver += "}\n";
-        general_solver += "\n";
-        general_solver += "inline uint64_t SMIN(uint64_t a, uint64_t b)\n";
+        general_solver += "template<typename T>\n";
+        general_solver += "inline T SMIN(T a, T b)\n";
         general_solver += "{\n";
         general_solver += "    return (a < b) ? a : b;\n";
         general_solver += "}\n";
@@ -625,68 +693,49 @@ namespace att
 
     static std::string GenGetVarVal()
     {
-        std::string general_solver = "";
-        std::string strs = "";
-        strs += "函数名:GetVarVal\n";
+        std::string strs = "函数名:GetVarVal\n";
         strs += "功能描述:在VisitedNode中检查vars是否曾被搜索,若未被搜索则会在VisitedNode中构建vars对象\n";
         strs += "输入参数:\n";
         strs += "  vars:待求解变量所对应的一组解\n";
-        general_solver += AddAnotationBlock(strs);
+        std::string general_solver = AddAnotationBlock(strs);
         general_solver += "Node *VisitedNode::GetVarVal(uint64_t *vars)\n";
         general_solver += "{\n";
-        general_solver += "    Node *cur = head;\n";
         general_solver += "    Node *new_node;\n";
+        general_solver += "    Node *cur_node = head;\n";
         general_solver += "    for (int32_t i = 0; i < depth; i++)\n";
         general_solver += "    {\n";
-        general_solver += "        if (!cur->next_var)\n";
+        general_solver += "        if (!cur_node->next_var)\n";
         general_solver += "        {\n";
-        general_solver += "            new_node = new Node(vars[i]);\n";
+        general_solver += "            new_node = new(std::nothrow) Node(vars[i]);\n";
+        general_solver += GenCheckNull("new_node", "            ", true);
         general_solver += "            if (new_node != nullptr) {\n";
-        general_solver += "                cur->next_var = new_node;\n";
+        general_solver += "                cur_node->next_var = new_node;\n";
         general_solver += "                tail->next_node = new_node;\n";
         general_solver += "                tail = tail->next_node;\n";
         general_solver += "            }\n";
         general_solver += "        }\n";
-        general_solver += "        cur = cur->next_var;\n";
-        general_solver += "        while (cur->next_val != nullptr)\n";
+        general_solver += "        cur_node = cur_node->next_var;\n";
+        general_solver += "        while (cur_node->next_val != nullptr)\n";
         general_solver += "        {\n";
-        general_solver += "            if (cur->value == vars[i])\n";
+        general_solver += "            if (cur_node->value == vars[i])\n";
         general_solver += "            {\n";
         general_solver += "                break;\n";
         general_solver += "            }\n";
-        general_solver += "            cur = cur->next_val;\n";
+        general_solver += "            cur_node = cur_node->next_val;\n";
         general_solver += "        }\n";
-        general_solver += "        if (cur->value != vars[i])\n";
+        general_solver += "        if (cur_node->value != vars[i])\n";
         general_solver += "        {\n";
-        general_solver += "            new_node = new Node(vars[i]);\n";
+        general_solver += "            new_node = new(std::nothrow) Node(vars[i]);\n";
+        general_solver += GenCheckNull("new_node", "            ", true);
         general_solver += "            if (new_node != nullptr) {\n";
-        general_solver += "                cur->next_val = new_node;\n";
+        general_solver += "                cur_node->next_val = new_node;\n";
         general_solver += "                tail->next_node = new_node;\n";
         general_solver += "                tail = tail->next_node;\n";
-        general_solver += "                cur = new_node;\n";
+        general_solver += "                cur_node = new_node;\n";
         general_solver += "            }\n";
         general_solver += "        }\n";
         general_solver += "    }\n";
-        general_solver += "    return cur;\n";
-        general_solver += "}\n";
-        general_solver += "\n";
-        return general_solver;
-    }
-
-    static std::string GenSetResult()
-    {
-        std::string general_solver = "";
-        general_solver += "bool Result::SetResult(int32_t top_num, int32_t var_num)\n";
-        general_solver += "{\n";
-        general_solver += "    if (top_num > 0)\n";
-        general_solver += "    {\n";
-        general_solver += "        solution_num_ = 0;\n";
-        general_solver += "        top_n_ = top_num;\n";
-        general_solver += "        var_num_ = var_num;\n";
-        general_solver += "        solution_ = new VarVal *[top_num];\n";
-        general_solver += "        return true;\n";
-        general_solver += "    }\n";
-        general_solver += "    return false;\n";
+        general_solver += "    return cur_node;\n";
         general_solver += "}\n";
         general_solver += "\n";
         return general_solver;
@@ -713,7 +762,7 @@ namespace att
     static std::string ReorderVarVal()
     {
         std::string general_solver = "";
-        general_solver += "    for (uint32_t i = 0; i < rec_num; i++)\n";
+        general_solver += "    for (uint64_t i = 0; i < rec_num; i++)\n";
         general_solver += "    {\n";
         general_solver += "        temp[i] = solution_[i];\n";
         general_solver += "    }\n";
@@ -745,30 +794,26 @@ namespace att
         general_solver += AddVarValAnotation();
         general_solver += "bool Result::AddVarVal(uint64_t *vars, double obj, double cons)\n";
         general_solver += "{\n";
-        general_solver += "    uint32_t rec_num = solution_num_;\n";
-        general_solver += "    #ifdef DEBUG\n";
+        general_solver += "    uint64_t rec_num = solution_num_;\n";
         general_solver += "    if (rec_num > MAX_SOLUTION) {\n";
         general_solver += "        ATT_LOG(\"Too much solutions!\");\n";
         general_solver += "        return false;\n";
         general_solver += "    }\n";
-        general_solver += "    #endif\n";
         general_solver += "    int32_t cnt_num = 0;\n";
         general_solver += "    int32_t temp_idx = 0;\n";
         general_solver += "    double cur_obj;\n";
         general_solver += "    double cur_cons;\n";
         general_solver += "    bool has_add = false;\n";
         general_solver += "    solution_num_ = SMIN(solution_num_ + 1, top_n_);\n";
-        general_solver += "    VarVal *new_vars = new VarVal(var_num_, obj, cons, vars);\n";
-        general_solver += "    if (new_vars == nullptr)\n";
-        general_solver += "    {\n";
-        general_solver += "        return false;\n";
-        general_solver += "    }\n";
+        general_solver += "    VarVal *new_vars = new(std::nothrow) VarVal(var_num_, obj, cons, vars);\n";
+        general_solver += GenCheckNull("new_vars", "    ");
         general_solver += "    if (rec_num == 0)\n";
         general_solver += "    {\n";
         general_solver += "        solution_[0] = new_vars;\n";
         general_solver += "        return true;\n";
         general_solver += "    }\n";
-        general_solver += "    VarVal **temp = new VarVal *[rec_num];\n";
+        general_solver += "    VarVal **temp = new(std::nothrow) VarVal *[rec_num];\n";
+        general_solver += GenCheckNull("temp", "    ");
         general_solver += "\n";
         general_solver += ReorderVarVal();
         general_solver += "\n";
@@ -803,7 +848,6 @@ namespace att
     static std::string GenResultFunc()
     {
         std::string general_solver = "";
-        general_solver += GenSetResult();
         general_solver += GenAddVarVal();
         general_solver += GenGetResult();
         return general_solver;
@@ -841,11 +885,10 @@ namespace att
         general_solver += AddAnotationBlock(strs);
         general_solver += "UpdateDirection GeneralSolver::GetDescent(uint64_t *vars, int32_t idx, FuncInfo func_info)\n";
         general_solver += "{\n";
-        general_solver += "    #ifdef DEBUG\n";
         general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
         general_solver += "        ATT_LOG(\"idx illegal!\");\n";
+        general_solver += "        return UpdateDirection::NONE;\n";
         general_solver += "    }\n";
-        general_solver += "    #endif\n";
         general_solver += "    double cur_val = GetFuncVal(vars, func_info);\n";
         general_solver += "    if (vars[idx] + 1 <= var_info_->upper_bound[idx])\n";
         general_solver += "    {\n";
@@ -873,70 +916,6 @@ namespace att
         return general_solver;
     }
 
-    static std::string GenSetVarInfo()
-    {
-        std::string general_solver = "";
-        general_solver += "bool GeneralSolver::SetVarInfo(const SolverInput &input)\n";
-        general_solver += "{\n";
-        general_solver += "    if (input.var_num > 0)\n";
-        general_solver += "    {\n";
-        general_solver += "        var_info_ = new VarInfo();\n";
-        general_solver += "        var_info_->var_num = input.var_num;\n";
-        general_solver += "        var_info_->upper_bound = new uint64_t[input.var_num];\n";
-        general_solver += "        var_info_->lower_bound = new uint64_t[input.var_num];\n";
-        general_solver += "        var_info_->history_vars = new uint64_t[input.var_num];\n";
-        general_solver += "        var_info_->rec_vars = new uint64_t[input.var_num];\n";
-        general_solver += "        var_info_->cur_vars = new uint64_t[input.var_num];\n";
-        general_solver += "        var_info_->target_val = new uint64_t[input.var_num];\n";
-        general_solver += "        var_info_->update_last = new bool[input.var_num];\n";
-        general_solver += "        SetCurVars(input.cur_vars);\n";
-        general_solver += "        SetUpperBound(input.upper_bound);\n";
-        general_solver += "        SetLowerBound(input.lower_bound);\n";
-        general_solver += "        return true;\n";
-        general_solver += "    }\n";
-        general_solver += "    return false;\n";
-        general_solver += "}\n";
-        general_solver += "\n";
-        return general_solver;
-    }
-
-    static std::string GenSetConsInfo()
-    {
-        std::string general_solver = "";
-        general_solver += "bool GeneralSolver::SetConsInfo(int32_t leq_num)\n";
-        general_solver += "{\n";
-        general_solver += "    if (leq_num > 0)\n";
-        general_solver += "    {\n";
-        general_solver += "        cons_info_ = new ConsInfo();\n";
-        general_solver += "        cons_info_->leq_num = leq_num;\n";
-        general_solver += "        cons_info_->leqs = new double[leq_num];\n";
-        general_solver += "        return true;\n";
-        general_solver += "    }\n";
-        general_solver += "    return false;\n";
-        general_solver += "}\n";
-        general_solver += "\n";
-        return general_solver;
-    }
-
-    static std::string GenSetMomentum()
-    {
-        std::string general_solver = "";
-        general_solver += "bool GeneralSolver::SetMomentum(int32_t var_num)\n";
-        general_solver += "{\n";
-        general_solver += "    if (var_num > 0)\n";
-        general_solver += "    {\n";
-        general_solver += "        momentum_info_ = new Momentum();\n";
-        general_solver += "        momentum_info_->momentum = new double[var_num];\n";
-        general_solver += "        momentum_info_->cur_value = new double[var_num];\n";
-        general_solver += "        momentum_info_->is_valid = new bool[var_num];\n";
-        general_solver += "        return true;\n";
-        general_solver += "    }\n";
-        general_solver += "    return false;\n";
-        general_solver += "}\n";
-        general_solver += "\n";
-        return general_solver;
-    }
-
     static std::string GenSetSolverInput()
     {
         std::string general_solver = "";
@@ -946,8 +925,12 @@ namespace att
         general_solver += "    {\n";
         general_solver += "        return false;\n";
         general_solver += "    }\n";
-        general_solver += "    visited_node_ = new VisitedNode(input.var_num);\n";
-        general_solver += "    if (SetVarInfo(input) && SetConsInfo(input.leq_num) && SetMomentum(input.var_num))\n";
+        general_solver += "    visited_node_ = new(std::nothrow) VisitedNode(input.var_num);\n";
+        general_solver += GenCheckNull("visited_node_", "    ");
+        general_solver += "    var_info_ = new(std::nothrow) VarInfo(input);\n";
+        general_solver += "    cons_info_ = new(std::nothrow) ConsInfo(input.leq_num);\n";
+        general_solver += "    momentum_info_ = new(std::nothrow) Momentum(input.var_num);\n";
+        general_solver += "    if (var_info_ != nullptr && cons_info_ != nullptr && momentum_info_ != nullptr)\n";
         general_solver += "    {\n";
         general_solver += "        for (int32_t i = 0; i < var_info_->var_num; i++)\n";
         general_solver += "        {\n";
@@ -970,60 +953,18 @@ namespace att
         general_solver += AddAnotationBlock(strs);
         general_solver += "bool GeneralSolver::Init(const SolverInput &input)\n";
         general_solver += "{\n";
-        general_solver += "    result_ = new Result();\n";
         general_solver += "    if (!SetSolverInput(input))\n";
         general_solver += "    {\n";
         general_solver += "        return false;\n";
         general_solver += "    }\n";
-        general_solver += "    if (!result_->SetResult(solver_config_.top_num, input.var_num))\n";
-        general_solver += "    {\n";
-        general_solver += "        return false;\n";
-        general_solver += "    }\n";
-        general_solver += "    return true;\n";
-        general_solver += "}\n";
-        general_solver += "\n";
-        return general_solver;
-    }
-
-    static std::string GenSetCurVars()
-    {
-        std::string general_solver = "";
-        general_solver += "bool GeneralSolver::SetCurVars(uint64_t *vars)\n";
-        general_solver += "{\n";
-        general_solver += "    for (int32_t i = 0; i < var_info_->var_num; i++)\n";
-        general_solver += "    {\n";
-        general_solver += "        var_info_->cur_vars[i] = vars[i];\n";
-        general_solver += "    }\n";
+        general_solver += "    result_ = new(std::nothrow) Result(solver_config_.top_num, input.var_num);\n";
+        general_solver += GenCheckNull("result_", "    ");
         general_solver += "    return true;\n";
         general_solver += "}\n";
         general_solver += "\n";
         return general_solver;
     }
     
-    static std::string GenSetBound()
-    {
-        std::string general_solver = "";
-        general_solver += "bool GeneralSolver::SetUpperBound(uint64_t *upper_bound)\n";
-        general_solver += "{\n";
-        general_solver += "    for (int32_t i = 0; i < var_info_->var_num; i++)\n";
-        general_solver += "    {\n";
-        general_solver += "        var_info_->upper_bound[i] = upper_bound[i];\n";
-        general_solver += "    }\n";
-        general_solver += "    return true;\n";
-        general_solver += "}\n";
-        general_solver += "\n";
-        general_solver += "bool GeneralSolver::SetLowerBound(uint64_t *lower_bound)\n";
-        general_solver += "{\n";
-        general_solver += "    for (int32_t i = 0; i < var_info_->var_num; i++)\n";
-        general_solver += "    {\n";
-        general_solver += "        var_info_->lower_bound[i] = lower_bound[i];\n";
-        general_solver += "    }\n";
-        general_solver += "    return true;\n";
-        general_solver += "}\n";
-        general_solver += "\n";
-        return general_solver;
-    }
-
     static std::string GenUpdateCurVarVal()
     {
         std::string general_solver = "";
@@ -1036,6 +977,9 @@ namespace att
         general_solver += AddAnotationBlock(strs);
         general_solver += "bool GeneralSolver::UpdateCurVarVal(uint64_t value, int32_t idx)\n";
         general_solver += "{\n";
+        general_solver += "    if (idx < 0 || idx >= var_info_->var_num) {\n";
+        general_solver += "        return false;\n";
+        general_solver += "    }\n";
         general_solver += "    var_info_->cur_vars[idx] = value;\n";
         general_solver += "    UpdateLeqs(var_info_->cur_vars, idx, cons_info_->leqs);\n";
         general_solver += "    return true;\n";
@@ -1178,11 +1122,10 @@ namespace att
         general_solver += "    uint64_t update_value;\n";
         general_solver += "\n";
         general_solver += "    int32_t idx = update_info->idx;\n";
-        general_solver += "    #ifdef DEBUG\n";
         general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
         general_solver += "        ATT_LOG(\"idx illegal!\");\n";
+        general_solver += "        return false;\n";
         general_solver += "    }\n";
-        general_solver += "    #endif\n";
         general_solver += "    uint64_t thres = update_info->thres;\n";
         general_solver += "    UpdateDirection update_direction = update_info->update_direction;\n";
         general_solver += "    do\n";
@@ -1222,11 +1165,10 @@ namespace att
         general_solver += "    Locality rec_locality;\n";
         general_solver += "\n";
         general_solver += "    int32_t idx = update_info->idx;\n";
-        general_solver += "    #ifdef DEBUG\n";
         general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
         general_solver += "        ATT_LOG(\"idx illegal!\");\n";
+        general_solver += "        return false;\n";
         general_solver += "    }\n";
-        general_solver += "    #endif\n";
         general_solver += "    UpdateDirection update_direction = update_info->update_direction;\n";
         general_solver += "    if (GetLocality(idx, update_direction) <= Locality::LOCALVALID)\n";
         general_solver += "    {\n";
@@ -1273,11 +1215,10 @@ namespace att
         general_solver += "    uint64_t mid_value;\n";
         general_solver += "    Locality rec_locality;\n";
         general_solver += "    int32_t idx = update_info->idx;\n";
-        general_solver += "    #ifdef DEBUG\n";
         general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
         general_solver += "        ATT_LOG(\"idx illegal!\");\n";
+        general_solver += "        return false;\n";
         general_solver += "    }\n";
-        general_solver += "    #endif\n";
         general_solver += "    uint64_t rec_value = var_info_->cur_vars[idx];\n";
         general_solver += "    UpdateDirection update_direction = update_info->update_direction;\n";
         general_solver += "    UpdateCurVarVal((update_direction == UpdateDirection::NEGATIVE) ? var_info_->lower_bound[idx] : var_info_->upper_bound[idx], idx);\n";
@@ -1474,7 +1415,8 @@ namespace att
         general_solver += "        uint64_t neg_thres = var_info_->cur_vars[idx] - var_info_->lower_bound[idx];\n";
         general_solver += "        uint64_t pos_thres = var_info_->upper_bound[idx] - var_info_->cur_vars[idx];\n";
         general_solver += "        uint64_t thres = (update_direction == UpdateDirection::POSITIVE) ? pos_thres : neg_thres;\n";
-        general_solver += "        UpdateInfo *update_info = new UpdateInfo(idx, thres, update_direction, init_obj);\n";
+        general_solver += "        UpdateInfo *update_info = new(std::nothrow) UpdateInfo(idx, thres, update_direction, init_obj);\n";
+        general_solver += GenCheckNull("update_info", "        ");
         general_solver += "        if (GetCoarseLoc(update_info, step, cur_locality))\n";
         general_solver += "        {\n";
         general_solver += "            if (!LocateLoc(update_info, step, cur_locality, best_locality))\n";
@@ -1567,8 +1509,8 @@ namespace att
         general_solver += "TunePriority GeneralSolver::GetTunePriority(int32_t idx, double rec_obj, double &cur_obj)\n";
         general_solver += "{\n";
         general_solver += "    cur_obj = GetObj(var_info_->cur_vars);\n";
-        general_solver += "    int32_t last_update = var_info_->rec_vars[idx] - var_info_->history_vars[idx];\n";
-        general_solver += "    int32_t next_update = var_info_->cur_vars[idx] - var_info_->rec_vars[idx];\n";
+        general_solver += "    int64_t last_update = var_info_->rec_vars[idx] - var_info_->history_vars[idx];\n";
+        general_solver += "    int64_t next_update = var_info_->cur_vars[idx] - var_info_->rec_vars[idx];\n";
         general_solver += "    if (last_update * next_update < 0)\n";
         general_solver += "    {\n";
         general_solver += "        return TunePriority::TABU;\n";
@@ -1609,11 +1551,10 @@ namespace att
         general_solver += "{\n";
         general_solver += "    TunePriority rec_priority;\n";
         general_solver += "    int32_t idx = update_info->idx;\n";
-        general_solver += "    #ifdef DEBUG\n";
         general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
         general_solver += "        ATT_LOG(\"idx illegal!\");\n";
+        general_solver += "        return false;\n";
         general_solver += "    }\n";
-        general_solver += "    #endif\n";
         general_solver += "    uint64_t thres = update_info->thres;\n";
         general_solver += "    UpdateDirection update_direction = update_info->update_direction;\n";
         general_solver += "    double init_obj = update_info->init_obj;\n";
@@ -1655,11 +1596,10 @@ namespace att
         general_solver += "    int32_t update_value;\n";
         general_solver += "    TunePriority rec_priority;\n";
         general_solver += "    int32_t idx = update_info->idx;\n";
-        general_solver += "    #ifdef DEBUG\n";
         general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
         general_solver += "        ATT_LOG(\"idx illegal!\");\n";
+        general_solver += "        return false;\n";
         general_solver += "    }\n";
-        general_solver += "    #endif\n";
         general_solver += "    uint64_t thres = update_info->thres;\n";
         general_solver += "    UpdateDirection update_direction = update_info->update_direction;\n";
         general_solver += "    var_info_->cur_vars[idx] = var_info_->rec_vars[idx];\n";
@@ -1698,11 +1638,10 @@ namespace att
         general_solver += "bool GeneralSolver::GetDilatedLoc(const UpdateInfo *update_info, uint64_t &step)\n";
         general_solver += "{\n";
         general_solver += "    int32_t idx = update_info->idx;\n";
-        general_solver += "    #ifdef DEBUG\n";
         general_solver += "    if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
         general_solver += "        ATT_LOG(\"idx illegal!\");\n";
+        general_solver += "        return false;\n";
         general_solver += "    }\n";
-        general_solver += "    #endif\n";
         general_solver += "    uint64_t update_value;\n";
         general_solver += "    uint64_t thres = update_info->thres;\n";
         general_solver += "    UpdateDirection update_direction = update_info->update_direction;\n";
@@ -1782,11 +1721,10 @@ namespace att
         general_solver += "    {\n";
         general_solver += "        uint64_t update_value;\n";
         general_solver += "        int32_t idx = update_info->idx;\n";
-        general_solver += "        #ifdef DEBUG\n";
         general_solver += "        if ((idx < 0) || (idx >= var_info_->var_num)) {\n";
         general_solver += "            ATT_LOG(\"idx illegal!\");\n";
+        general_solver += "            return false;\n";
         general_solver += "        }\n";
-        general_solver += "        #endif\n";
         general_solver += "        UpdateDirection update_direction = update_info->update_direction;\n";
         general_solver += "        double init_obj = update_info->init_obj;\n";
         general_solver += "        if (cur_priority == TunePriority::HARMLESS)\n";
@@ -1836,7 +1774,8 @@ namespace att
         general_solver += "    TunePriority cur_priority = (thres > 0) ? best_priority : TunePriority::REFUSE;\n";
         general_solver += "    if (thres > 0)\n";
         general_solver += "    {\n";
-        general_solver += "        UpdateInfo *update_info = new UpdateInfo(idx, thres, update_direction, init_obj, init_cons);\n";
+        general_solver += "        UpdateInfo *update_info = new(std::nothrow) UpdateInfo(idx, thres, update_direction, init_obj, init_cons);\n";
+        general_solver += GenCheckNull("update_info", "        ");
         general_solver += "        if (SearchLoc(update_info, step, cur_obj, cur_priority))\n";
         general_solver += "        {\n";
         general_solver += "            if (!TuneLoc(update_info, cur_obj, step, cur_priority, best_priority))\n";
@@ -1867,7 +1806,10 @@ namespace att
         general_solver += "{\n";
         general_solver += "    double init_obj = GetObj(var_info_->cur_vars);\n";
         general_solver += "    double init_cons = GetBuffCost(var_info_->cur_vars);\n";
-        general_solver += "    RecordBestVarVal(init_obj);\n";
+        general_solver += "    if (!RecordBestVarVal(init_obj))\n";
+        general_solver += "    {\n";
+        general_solver += "        return false;\n";
+        general_solver += "    }\n";
         general_solver += "    TunePriority best_priority = TunePriority::TABU;\n";
         general_solver += "    for (int32_t idx = 0; idx < var_info_->var_num; idx++)\n";
         general_solver += "    {\n";
@@ -1909,8 +1851,7 @@ namespace att
         general_solver += "    if (is_feasible_)\n";
         general_solver += "    {\n";
         general_solver += "        double cons = GetBuffCost(var_info_->cur_vars);\n";
-        general_solver += "        result_->AddVarVal(var_info_->cur_vars, obj, cons);\n";
-        general_solver += "        return true;\n";
+        general_solver += "        return result_->AddVarVal(var_info_->cur_vars, obj, cons);\n";
         general_solver += "    }\n";
         general_solver += "    return false;\n";
         general_solver += "}\n";
@@ -1938,6 +1879,7 @@ namespace att
         general_solver += RunAnotation();
         general_solver += "bool GeneralSolver::Run(int32_t &solution_num, uint64_t *solutions)\n";
         general_solver += "{\n";
+        general_solver += "    Node* cur_node;\n";
         general_solver += "    uint64_t iter = 1;\n";
         general_solver += "    has_feasible_ = false;\n";
         general_solver += "    while (iter <= solver_config_.iterations)\n";
@@ -1962,7 +1904,11 @@ namespace att
         general_solver += "            {\n";
         general_solver += "                break;\n";
         general_solver += "            }\n";
-        general_solver += "            visited_node_->GetVarVal(var_info_->cur_vars)->searched = true;\n";
+        general_solver += "            cur_node = visited_node_->GetVarVal(var_info_->cur_vars);\n";
+        general_solver += "            if (cur_node == nullptr) {\n";
+        general_solver += "                break;\n";
+        general_solver += "            }\n";
+        general_solver += "            cur_node->searched = true;\n";
         general_solver += "            if (!FineTune())\n";
         general_solver += "            {\n";
         general_solver += "                break;\n";
@@ -1999,13 +1945,8 @@ namespace att
         general_solver += GenResultFunc();
         general_solver += GenGetFuncVal();
         general_solver += GenGetDescent();
-        general_solver += GenSetVarInfo();
-        general_solver += GenSetConsInfo();
-        general_solver += GenSetMomentum();
         general_solver += GenSetSolverInput();
         general_solver += GenInit();
-        general_solver += GenSetCurVars();
-        general_solver += GenSetBound();
         general_solver += GenUpdateCurVarVal();
         general_solver += GenSearchVars();
         general_solver += GenCheckValid();

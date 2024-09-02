@@ -27,7 +27,7 @@ int TestCase0() {
   tilingData.set_L0B(64 * 1024);
   tilingData.set_L0C(128 * 1024);
   // tilingData.z = 0;
-  const auto status = GetTiling(tilingData, 0u);
+  const auto status = GetTiling(tilingData);
   if ((status)) {
     std::cout << "basem"<< " = " << tilingData.get_basem_size() << std::endl;
     std::cout << "basen"<< " = " << tilingData.get_basen_size() << std::endl;
@@ -58,7 +58,7 @@ int TestCase1() {
   tilingData.set_L0B(64 * 1024);
   tilingData.set_L0C(128 * 1024);
   // tilingData.z = 0;
-  const auto status = GetTiling(tilingData, 1u);
+  const auto status = GetTiling(tilingData);
   if ((status)) {
     std::cout << "basem"<< " = " << tilingData.get_basem_size() << std::endl;
     std::cout << "basen"<< " = " << tilingData.get_basen_size() << std::endl;
