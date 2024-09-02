@@ -19,19 +19,19 @@ std::unique_ptr<LLMDataDist> LLMDataDistWrapper::llm_data_dist;
 
 namespace {
 CopyCacheParam UnpackCopyCacheParam(CopyCacheParamTuple cache_param_tuple) {
-  constexpr size_t kIndexSrcCacheId = 0;
-  constexpr size_t kIndexDstCacheId = 1;
-  constexpr size_t kIndexSrcCBatchIndex = 2;
-  constexpr size_t kIndexDstCBatchIndex = 3;
+  constexpr size_t kIndexDstCacheId = 0;
+  constexpr size_t kIndexSrcCacheId = 1;
+  constexpr size_t kIndexDstCBatchIndex = 2;
+  constexpr size_t kIndexSrcCBatchIndex = 3;
   constexpr size_t kIndexOffset = 4;
   constexpr size_t kIndexSize = 5;
   constexpr size_t kIndexReqId = 6;
   constexpr size_t kIndexBlockInfos = 7;
   CopyCacheParam copy_cache_param;
-  copy_cache_param.src_cache_id = std::get<kIndexSrcCacheId>(cache_param_tuple);
   copy_cache_param.dst_cache_id = std::get<kIndexDstCacheId>(cache_param_tuple);
-  copy_cache_param.src_batch_index = std::get<kIndexSrcCBatchIndex>(cache_param_tuple);
+  copy_cache_param.src_cache_id = std::get<kIndexSrcCacheId>(cache_param_tuple);
   copy_cache_param.dst_batch_index = std::get<kIndexDstCBatchIndex>(cache_param_tuple);
+  copy_cache_param.src_batch_index = std::get<kIndexSrcCBatchIndex>(cache_param_tuple);
   copy_cache_param.offset = std::get<kIndexOffset>(cache_param_tuple);
   copy_cache_param.size = std::get<kIndexSize>(cache_param_tuple);
   copy_cache_param.req_id = std::get<kIndexReqId>(cache_param_tuple);
