@@ -326,7 +326,7 @@ graphStatus ConnetToFusedAnchors(std::vector<InDataAnchorPtr> &fused_anchors, co
   while (iter != fused_anchors.end()) {
     auto fused_in_anchor = *iter;
     if ((fused_in_anchor->GetOwnerNode()->GetOwnerComputeGraphBarePtr() == sub_graph)
-        && (OpTypeUtils::IsDataNode(fused_in_anchor->GetPeerOutAnchor()->GetOwnerNodeBarePtr()->GetType()))) {
+        && (fused_in_anchor->GetPeerOutAnchor()->GetOwnerNodeBarePtr()->GetType() == DATA)) {
       GE_ASSERT_SUCCESS(fused_in_anchor->Unlink(fused_in_anchor->GetPeerOutAnchor()));
       GE_ASSERT_SUCCESS(new_data_out_anchor->LinkTo(fused_in_anchor));
       iter = fused_anchors.erase(iter);
@@ -439,9 +439,9 @@ graphStatus SameTransdataBreadthFusionPass::CollectAllSubgraphDataNodesMap() {
         continue;
       }
       uint32_t parent_index = 0;
-      GE_ASSERT_TRUE(AttrUtils::GetInt(data->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, parent_index),
-                     "[Get][Attr] %s from op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
-                     data->GetName().c_str(), data->GetType().c_str());
+      if (!AttrUtils::GetInt(data->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
+        continue;
+      }
       data_nodes[parent_index] = data;
     }
   }

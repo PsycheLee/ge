@@ -178,7 +178,7 @@ InputRWType GetInputRwTypeInConflict(const std::set<int32_t> &rw_type_set) {
 }
 
 bool IsSubgraphInputNode(const NodePtr &node) {
-  if ((node == nullptr) || (node->GetOpDesc() == nullptr) || (!OpTypeUtils::IsDataNode(node->GetType())) ||
+  if ((node == nullptr) || (node->GetOpDesc() == nullptr) || (node->GetType() != DATA) ||
       (node->GetOwnerComputeGraph() == nullptr) || (node->GetOwnerComputeGraph()->GetParentNode() == nullptr)) {
     return false;
   }
@@ -507,7 +507,7 @@ Status MarkRWTypeForSubgraph(const ComputeGraphPtr &sub_graph) {
   for (const auto &node : sub_graph->GetDirectNode()) {
     GE_CHECK_NOTNULL(node);
     GE_CHECK_NOTNULL(node->GetOpDesc());
-    if (OpTypeUtils::IsDataNode(node->GetType())) {
+    if (node->GetType() == DATA) {
       GE_CHK_STATUS_RET(MarkRWTypeForSubgraphInput(node), "Data node %s mark failed in subgraph %s",
                         node->GetName().c_str(), sub_graph_name.c_str());
       int32_t parent_node_index = INT32_MAX;

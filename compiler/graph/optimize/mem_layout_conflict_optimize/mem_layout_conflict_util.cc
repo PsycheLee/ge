@@ -856,7 +856,7 @@ Status MemLayoutConflictUtil::CheckOneSubGraphConflict(const ComputeGraphPtr &su
           2、不可变地址类型，包括const、constant、variable
           3、引用到其他算子地址
       */
-      if ((OpTypeUtils::IsDataNode(out_node_type) && output_node->GetOwnerComputeGraph() == netoutput->GetOwnerComputeGraph())
+      if ((out_node_type == DATA && output_node->GetOwnerComputeGraph() == netoutput->GetOwnerComputeGraph())
           || MemLayoutConflictUtil::IsConst(node_index.node_)
           || OpTypeUtils::IsVarLikeNode(out_node_type)
           || IsRefFromRefData(*output_node)) {

@@ -198,7 +198,7 @@ Status SubgraphPass::SubgraphOutputNode(const ComputeGraphPtr &graph, const Node
     bool insert_flag =
         (NodeUtils::GetConstOpType(in_node, op_type) && !graph->GetParentGraph()->GetGraphUnknownFlag()) ||
         IsAtomicRequired(in_node, peer_out_anchor->GetIdx()) || IsOutputContinuesRequired(in_node) ||
-        (OpTypeUtils::IsDataNode(in_node->GetType()) && (kWhileOpTypes.count(graph->GetParentNode()->GetType()) == 0)) ||
+        ((in_node->GetType() == DATA) && (kWhileOpTypes.count(graph->GetParentNode()->GetType()) == 0)) ||
         (!graph->GetGraphUnknownFlag() && NodeUtils::IsDynamicShape(node) &&
         (kWhileOpTypes.count(in_node->GetType()) != 0));
     if (insert_flag) {
@@ -287,8 +287,6 @@ Status SubgraphPass::WhileBodySubgraph(const ComputeGraphPtr &graph, const NodeP
   NodePtr output_node = nullptr;
   for (const auto &n : while_body->GetDirectNode()) {
     const std::string &type = n->GetType();
-    // if refdata need assign in while, should not insert identity
-    // so here only check Data type.
     if (type == DATA) {
       if (CheckInsertInputMemcpy(n, bypass_index)) {
         data_nodes.emplace_back(n);

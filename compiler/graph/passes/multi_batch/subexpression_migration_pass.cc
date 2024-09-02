@@ -90,7 +90,7 @@ Status SubexpressionMigrationPass::ClassifyInputAnchor(NodePtr &identity_node,
     GE_ASSERT_NOTNULL(peer_out_anchor);
     const auto pre_node = peer_out_anchor->GetOwnerNode();
     GE_ASSERT_NOTNULL(pre_node);
-    if (OpTypeUtils::IsDataNode(pre_node->GetType())) {
+    if (pre_node->GetType() == DATA) {
       data_input_anchor_index.emplace_back(in_anchor->GetIdx());
     } else {
       non_data_input_anchor_index.emplace_back(in_anchor->GetIdx());
