@@ -16,20 +16,20 @@
 #include "generator_utils/tilingdata_gen_utils.h"
 
 namespace att {
-void TilingDataGenUtils::AddElementDefinition(CodePrinter& printer, const std::string &type_name,
+void TilingDataGenUtils::AddElementDefinition(CodePrinter &printer, const std::string &type_name,
   const std::string &var_name) {
   printer.AddLine(("    TILING_DATA_FIELD_DEF(" + type_name + ", ") + var_name + ")");
 }
 
-void TilingDataGenUtils::AddStructElementDefinition(CodePrinter& printer, const std::string &type_name,
+void TilingDataGenUtils::AddStructElementDefinition(CodePrinter &printer, const std::string &type_name,
   const std::string &var_name) {
   printer.AddLine(("    TILING_DATA_FIELD_DEF_STRUCT(" + type_name + ", ") + var_name + ")");
 }
 
-void TilingDataGenUtils::WriteTilingDataElement(CodePrinter& printer, std::set<std::string>& tiling_data_vars,
-  const std::vector<std::string>& var_names)
+void TilingDataGenUtils::WriteTilingDataElement(CodePrinter &printer, std::set<std::string> &tiling_data_vars,
+  const std::vector<std::string> &var_names)
 {
-  for (const auto& var_name : var_names) {
+  for (const auto &var_name : var_names) {
     const auto iter = tiling_data_vars.find(var_name);
     if (iter == tiling_data_vars.end()) {
       AddElementDefinition(printer, "uint32_t", var_name);
@@ -38,10 +38,10 @@ void TilingDataGenUtils::WriteTilingDataElement(CodePrinter& printer, std::set<s
   }
 }
 
-void TilingDataGenUtils::WriteTilingDataElement(CodePrinter& printer, std::set<std::string>& tiling_data_vars,
-  const std::set<std::string>& var_names)
+void TilingDataGenUtils::WriteTilingDataElement(CodePrinter &printer, std::set<std::string> &tiling_data_vars,
+  const std::set<std::string> &var_names)
 {
-  for (const auto& var_name : var_names) {
+  for (const auto &var_name : var_names) {
     const auto iter = tiling_data_vars.find(var_name);
     if (iter == tiling_data_vars.end()) {
       AddElementDefinition(printer, "uint32_t", var_name);
@@ -49,12 +49,13 @@ void TilingDataGenUtils::WriteTilingDataElement(CodePrinter& printer, std::set<s
     }
   }
 }
+
 #ifdef API_TILING_GEN
-std::string TilingDataGenUtils::WriteTilingDataElement(std::set<std::string>& tiling_data_vars,
-  const std::map<std::string, std::pair<std::string, std::string>>& var_names)
+std::string TilingDataGenUtils::WriteTilingDataElement(std::set<std::string> &tiling_data_vars,
+  const std::map<std::string, std::pair<std::string, std::string>> &var_names)
 {
   CodePrinter printer;
-  for (const auto& var_name : var_names) {
+  for (const auto &var_name : var_names) {
     const auto iter = tiling_data_vars.find(var_name.second.second);
     if (iter == tiling_data_vars.end()) {
       AddStructElementDefinition(printer, var_name.second.second, var_name.second.first);

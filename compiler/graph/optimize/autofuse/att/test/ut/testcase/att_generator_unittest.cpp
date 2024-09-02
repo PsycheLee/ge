@@ -22,6 +22,7 @@
 #include "high_perf_tiling_code_gen_impl.h"
 #include "tiling_code_gen_impl.h"
 #include "args_manager.h"
+#include "generator_utils/tilingdata_gen_utils.h"
 
 #include <symengine/symengine_rcp.h>
 #include <symengine/basic.h>
@@ -130,5 +131,11 @@ TEST(GeneratorUT, TestSymengine2) {
   RCP<const Basic> m = add(mul(add(int1, x1), x2), int2);
   EXPECT_EQ(m->get_args()[0]->__str__(), "2");
   EXPECT_EQ(m->get_args()[1]->__str__(), "x2*(1 + x1)");
+}
+
+TEST(GeneratorUT, AddElementInTilingData) {
+  CodePrinter dumper;
+  TilingDataGenUtils::AddStructElementDefinition(dumper, "TCubeTiling", "mm_tiling");
+  EXPECT_TRUE(dumper.GetOutputStr().find("TCubeTiling, mm_tiling") != std::string::npos);
 }
 }

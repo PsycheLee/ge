@@ -152,11 +152,11 @@ void ExtraInfoGenerator::WriteAssignAttAndOutputSize(const ModelInfo &model_info
 //  --------------------------------以下为tilingdata定义---------------------------
 //  返回值std::string tilingdata定义
 
-std::string WriteOptionalAtt(std::set<std::string>& tiling_data_vars,
-                             const std::vector<Optional>& optionals)
+std::string WriteOptionalAtt(std::set<std::string> &tiling_data_vars,
+                             const std::vector<Optional> &optionals)
 {
   CodePrinter printer;
-  for (const auto& optional : optionals) {
+  for (const auto &optional : optionals) {
     const std::string var_name = optional.optional_name.empty() ? std::string("optional_att") +
       std::to_string(optional.idx) : optional.optional_name;
     const auto iter = tiling_data_vars.find(var_name);
@@ -174,7 +174,8 @@ std::string WriteCoreParamData(const ModelInfo &model_info, std::set<std::string
   const auto &tiling_datas = TilingDataManager::Instance().GetTilingDataWithAnnotation(model_info.tiling_case_id);
   for (const auto &tiling_data_name : tiling_datas) {
     printer.AddLine(tiling_data_name.second);
-    TilingDataGenUtils::WriteTilingDataElement(printer, tiling_data_vars, {tiling_data_name.first});
+    std::vector<std::string> tiling_data_name_vec{tiling_data_name.first};
+    TilingDataGenUtils::WriteTilingDataElement(printer, tiling_data_vars, tiling_data_name_vec);
     ATTLOGD("Write tiling data: name[%s]", tiling_data_name.first.c_str());
   }
   return printer.GetOutputStr();
@@ -224,10 +225,8 @@ std::string GenGMSizeParam(const ModelInfo &model_info, std::set<std::string> &t
 
 #ifdef API_TILING_GEN
 std::string GenApiTilingParam(const uint32_t tiling_case_id, std::set<std::string> &tiling_data_vars) {
-  CodePrinter printer;
   auto api_tiling_data = ApiTilingMgr::Instance().GetApiTilingDataType(tiling_case_id);
-  TilingDataGenUtils::WriteTilingDataElement(printer, tiling_data_vars, api_tiling_data);
-  return printer.GetOutputStr();
+  return TilingDataGenUtils::WriteTilingDataElement(tiling_data_vars, api_tiling_data);
 }
 #endif
 

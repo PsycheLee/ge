@@ -25,17 +25,17 @@
 namespace att {
 class TilingDataGenUtils {
  public:
-  static void WriteTilingDataElement(CodePrinter& printer,
-    std::set<std::string>& tiling_data_vars, const std::vector<std::string>& var_names);
-  static void WriteTilingDataElement(CodePrinter& printer,
-    std::set<std::string>& tiling_data_vars, const std::set<std::string>& var_names);
-  static void AddElementDefinition(CodePrinter& printer,
+  static void WriteTilingDataElement(CodePrinter &printer,
+    std::set<std::string> &tiling_data_vars, const std::vector<std::string> &var_names);
+  static void WriteTilingDataElement(CodePrinter &printer,
+    std::set<std::string> &tiling_data_vars, const std::set<std::string> &var_names);
+  static void AddElementDefinition(CodePrinter &printer,
     const std::string &type_name, const std::string &var_name);
-  static void AddStructElementDefinition(CodePrinter& printer, const std::string &type_name,
+  static void AddStructElementDefinition(CodePrinter &printer, const std::string &type_name,
     const std::string &var_name);
 #ifdef API_TILING_GEN
-  static std::string WriteTilingDataElement(std::set<std::string>& tiling_data_vars,
-    const std::map<std::string, std::pair<std::string, std::string>>& var_names);
+  static std::string WriteTilingDataElement(std::set<std::string> &tiling_data_vars,
+    const std::map<std::string, std::pair<std::string, std::string>> &var_names);
 #endif
   static std::string StructElementDefine(const std::string &type_name, const std::string &details);
 };
