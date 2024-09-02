@@ -302,13 +302,7 @@ InputRWType GetInputRWTypeByIndex(const NodePtr &node, uint32_t index, bool use_
     return InputRWType::kInvalidRWType;
   }
   if (kWhileOpTypes.count(op_desc->GetType()) > 0U) {
-    auto peer_in_node = node->GetInDataAnchor(index)->GetPeerOutAnchor()->GetOwnerNodeBarePtr();
-    GE_ASSERT_NOTNULL(peer_in_node);
-    if (peer_in_node->GetType() == REFDATA) {
-      return InputRWType::kWriteable;
-    } else {
-      return InputRWType::kScopeWriteable;
-    }
+    return InputRWType::kScopeWriteable;
   }
   std::vector<std::string> subgraph_names = op_desc->GetSubgraphInstanceNames();
   if (subgraph_names.empty()) {

@@ -25,7 +25,7 @@ Status SubgraphPass::Run(ComputeGraphPtr graph) {
   GE_ASSERT_NOTNULL(graph);
   const bool is_sub_graph = graph->GetParentNode() != nullptr;
   for (const NodePtr &node : graph->GetDirectNode()) {
-    if (is_sub_graph && OpTypeUtils::IsDataNode(node->GetType())) {
+    if (is_sub_graph && (node->GetType() == DATA)) {
       if (SubgraphInputNode(graph, node) != SUCCESS) {
         GELOGE(FAILED, "[Handle][Input] %s of subgraph:%s failed.",
                node->GetName().c_str(), graph->GetName().c_str());

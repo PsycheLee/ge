@@ -16,7 +16,6 @@
 #include "macro_utils/dt_public_unscope.h"
 #include "../passes/graph_builder_utils.h"
 #include "graph/debug/ge_attr_define.h"
-#include "common/share_graph.h"
 
 namespace ge {
 class UTest_Graph_Mem_RW_Conflict_Optimize : public testing::Test {
@@ -429,23 +428,5 @@ TEST(UtestGraphPassesHcclMemcpyPass, refdata_in_while_subgraph_compile) {
   GraphOptimize graph_optimizer;
   EXPECT_EQ(graph_optimizer.HandleMemoryRWConflict(compute_graph), SUCCESS);
   EXPECT_EQ(compute_graph->GetDirectNodesSize(), origin_graph_nodes_size);
-}
-
-/*
- refdata connect to while, no need insert identity
- */
-TEST(UtestGraphPassesHcclMemcpyPass, refdata_in_subgraph_split_identity) {
-  auto compute_graph = BuildGraph_writable_subgraph_with_write_refdata();
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 10);
-  GraphOptimize graph_optimizer;
-  EXPECT_EQ(graph_optimizer.HandleMemoryRWConflict(compute_graph), SUCCESS);
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 9);
-  NodePtr assign_node = nullptr;
-  for (const auto &node : compute_graph->GetAllNodes()) {
-    if (node->GetType() == ASSIGN) {
-      assign_node = node;
-    }
-  }
-  EXPECT_EQ(assign_node->GetInDataNodes().at(0)->GetType(), REFDATA);
 }
 }  // namespace ge

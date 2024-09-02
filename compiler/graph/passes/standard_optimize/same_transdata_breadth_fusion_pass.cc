@@ -22,7 +22,6 @@
 #include "graph/utils/op_desc_utils.h"
 #include "init/gelib.h"
 #include "formats/utils/formats_trans_utils.h"
-#include "graph/utils/op_type_utils.h"
 
 namespace ge {
 namespace {
@@ -435,13 +434,13 @@ graphStatus SameTransdataBreadthFusionPass::CollectAllSubgraphDataNodesMap() {
     auto &data_nodes = graph_nodes_[sub_graph];
     for (const auto &data : sub_graph->GetDirectNode()) {
       GE_CHECK_NOTNULL(data->GetOpDesc());
-      if (!OpTypeUtils::IsDataNode(data->GetType())) {
+      if (data->GetType() != DATA) {
         continue;
       }
       uint32_t parent_index = 0;
-      if (!AttrUtils::GetInt(data->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
-        continue;
-      }
+      GE_ASSERT_TRUE(AttrUtils::GetInt(data->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, parent_index),
+                     "[Get][Attr] %s from op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
+                     data->GetName().c_str(), data->GetType().c_str());
       data_nodes[parent_index] = data;
     }
   }

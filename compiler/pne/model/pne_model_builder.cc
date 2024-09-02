@@ -12,7 +12,6 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/manager/util/rt_context_util.h"
 #include "pne/partition/graph_deployment_optimizer_impl.h"
-#include "graph/utils/op_type_utils.h"
 
 namespace ge {
 namespace {
@@ -197,7 +196,7 @@ Status PneModelBuilder::BuildPartitionedGraphs(PneModelPtr &pne_model) {
 
 Status PneModelBuilder::PreProcessSubgraphAttrs(const ComputeGraphPtr &subgraph) {
   for (const auto &node : subgraph->GetDirectNode()) {
-    if (OpTypeUtils::IsDataNode(node->GetType())) {
+    if (node->GetType() == DATA) {
       int64_t parent_node_index = 0;
       if (AttrUtils::GetInt(node->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, parent_node_index)) {
         (void) node->GetOpDesc()->DelAttr(ATTR_NAME_PARENT_NODE_INDEX);

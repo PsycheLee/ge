@@ -13,7 +13,6 @@
 #include "common/checker.h"
 #include "local_engine/engine/host_cpu_engine.h"
 #include "graph/passes/standard_optimize/constant_folding/folding_pass.h"
-#include "graph/utils/op_type_utils.h"
 
 namespace ge {
 constexpr uint32_t kDataOutIndex = 0;
@@ -239,7 +238,7 @@ Status SubexpressionMigrationPass::ClassifyDataNodes(
 
     auto &data_nodes = graph_nodes[subgraph];
     for (auto &data : subgraph->GetDirectNode()) {
-      if (!OpTypeUtils::IsDataNode(data->GetType())) {
+      if (data->GetType() != DATA) {
         continue;
       }
 
@@ -286,7 +285,7 @@ bool SubexpressionMigrationPass::GetAssociatedNodes(const NodePtr &node, std::ma
 
     // Has none Data input node, Can not move to parent.
     const auto &owner_node = out_anchor->GetOwnerNode();
-    if (!OpTypeUtils::IsDataNode(owner_node->GetType())) {
+    if (owner_node->GetType() != DATA) {
       return false;
     }
 

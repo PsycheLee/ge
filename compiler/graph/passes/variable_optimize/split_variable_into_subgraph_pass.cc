@@ -43,20 +43,6 @@ void CollectVarsInGraph(const NodePtr &var, const ComputeGraphPtr &subgraph,
   var_names_2_nodes[var->GetName()] = node;
 }
 
-
-bool IsMultiBatchSubgraph(const ComputeGraphPtr &subgraph) {
-  const auto parent_node = subgraph->GetParentNode();
-  if (parent_node == nullptr) {
-    return false;
-  }
-  if (parent_node->GetType() != CASE) {
-    return false;
-  }
-  bool is_insert = false;
-  (void)AttrUtils::GetBool(parent_node->GetOpDesc(), ATTR_INSERT_BY_MBATCH, is_insert);
-  return is_insert;
-}
-
 NodePtr CreateVariableFrom(const NodePtr &var, const ComputeGraphPtr &subgraph,
                            const NodePtr &inner_data,
                            std::unordered_map<std::string, NodePtr> &var_names_2_nodes) {
@@ -178,6 +164,18 @@ Status SplitVariableIntoSubgraphPass::RefreshMultiDataRefDataNodeShape(const Nod
   return SUCCESS;
 }
 
+bool SplitVariableIntoSubgraphPass::IsMultiBatchSubgraph(const ComputeGraphPtr &subgraph) const {
+  const auto parent_node = subgraph->GetParentNode();
+  if (parent_node == nullptr) {
+    return false;
+  }
+  if (parent_node->GetType() != CASE) {
+    return false;
+  }
+  bool is_insert = false;
+  (void)AttrUtils::GetBool(parent_node->GetOpDesc(), ATTR_INSERT_BY_MBATCH, is_insert);
+  return is_insert;
+}
 /**
  *    data                        var_ref
  *     |      ========>              |
@@ -197,15 +195,6 @@ Status SplitVariableIntoSubgraphPass::CopyVarToSubgraph(const NodePtr &var, int3
     GELOGI("Can not find inner data %d of subgraph %s.", parent_input_index, subgraph->GetName().c_str());
     return NOT_CHANGED;
   }
-
-  if (var->GetType() == REFDATA && IsMultiBatchSubgraph(subgraph)) {
-    // inner data of multi batch carry unique attr
-    // change inner data op type to refdata
-    inner_data->GetOpDesc()->SetType(REFDATA);
-    inner_data->GetOpDesc()->SetName(var->GetName());
-    return SUCCESS;
-  }
-
   // 1.create or get var in subgraph
   std::unordered_map<std::string, NodePtr> var_names_2_nodes;
   CollectVarsInGraph(var, subgraph, var_names_2_nodes);
@@ -234,6 +223,10 @@ Status SplitVariableIntoSubgraphPass::CopyVarToSubgraph(const NodePtr &var, int3
            subgraph->GetName().c_str());
   } else {
     GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(inner_data->GetOutControlAnchor(), var_ref_node->GetInControlAnchor()));
+  }
+  // 只有refdata需要刷新shape，因为分档场景子图的Data的shape不同
+  if ((var_ref_node->GetType() == REFDATA) && (IsMultiBatchSubgraph(subgraph))) {
+    GE_ASSERT_SUCCESS(RefreshMultiDataRefDataNodeShape(inner_data, var_ref_node));
   }
   return SUCCESS;
 }

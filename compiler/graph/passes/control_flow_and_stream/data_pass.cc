@@ -181,7 +181,7 @@ Status DataPass::Run(ComputeGraphPtr compute_graph) {
 
   for (const NodePtr &node : compute_graph->GetDirectNode()) {
     GE_CHECK_NOTNULL(node->GetOpDesc());
-    if (node->GetType() == DATA || node->GetType() == REFDATA) {
+    if (node->GetType() == DATA) {
       uint32_t parent_index = 0;
       if (!AttrUtils::GetInt(node->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
         break;        // parent_index not set, Graph from IR.
