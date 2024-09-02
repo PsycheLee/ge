@@ -21,6 +21,7 @@
 #include "base_types_printer.h"
 #include "solver_pass_manager.h"
 #include "base/att_const_values.h"
+#include "generator_utils/tilingdata_gen_utils.h"
 
 namespace att {
 TilingCodeGenImpl::TilingCodeGenImpl(const TilingCodeGenConfig &config) : config_(config) {
@@ -140,6 +141,8 @@ Status TilingCodeGenImpl::GenTiling(const TilingModelInfo &tiling_model_info,
   return SUCCESS;
 }
 
+// -----------------------以下函数生成tilingdata------------------------
+
 inline std::vector<std::string> GetVarsNames(const std::vector<Expr> &vars)
 {
   std::vector<std::string> var_names;
@@ -172,70 +175,101 @@ void TilingCodeGenImpl::GenTilingDataHead() {
   tiling_data_.AddLine("#include \"register/tilingdata_base.h\"");
   tiling_data_.AddLine("#include \"tiling/tiling_api.h\"");
   tiling_data_.AddLine("namespace optiling {");
-  tiling_data_.AddLine("BEGIN_TILING_DATA_DEF(" + config_.tiling_data_type_name + ")");
 }
 
 void TilingCodeGenImpl::GenTilingDataTail() {
-  tiling_data_.AddLine("};");
-  tiling_data_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, int32_t tilingCaseId = -1);");
+  tiling_data_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
+                       " &tiling_data, int32_t tilingCaseId = -1);");
   tiling_data_.AddLine("} // namespace optiling");
   tiling_data_.AddLine("#endif");
 }
 
-void WriteTilingDataElementInner(CodePrinter& printer, std::set<std::string>& tiling_data_vars,
-                            const std::vector<std::string>& var_names)
-{
-  for (const auto& var_name : var_names) {
-    const auto iter = tiling_data_vars.find(var_name);
-    if (iter == tiling_data_vars.end()) {
-      printer.AddLine(("    TILING_DATA_FIELD_DEF(uint32_t, ") + var_name + ")");
-      tiling_data_vars.insert(var_name);
-    }
-  }
-}
-
-Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info,
-                                        std::string &tiling_data_definition) {
-  GenTilingDataHead();
-  if (config_.gen_extra_infos) {
-    ExtraInfoGenerator extra_info_generator(extra_info_config_);
-    std::map<std::string, std::string> extra_tiling_data;
-    auto extra_tiling_data_ret = extra_info_generator.GetExtraTilingDataDef(tiling_model_info, extra_tiling_data);
-    if (extra_tiling_data_ret != SUCCESS) {
-      ATTLOGE(FAILED, "Generate extra tiling data failed.");
-      return FAILED;
-    }
-    for (auto extra_tiling : extra_tiling_data) {
-      tiling_data_.AddLine("  // definitions of " + extra_tiling.first);
-      tiling_data_.AddLine(extra_tiling.second);
-    }
-  }
+Status GenBaseTilingData(const std::vector<ModelInfo> &model_info_list,
+  std::map<std::string, std::string> &type_name_to_definition) {
   std::set<std::string> tiling_data_vars;
-  for (const auto &model_info : tiling_model_info) {
+  std::set<std::string> input_vars_set;
+  std::set<std::string> searchable_vars_set;
+  std::set<std::string> const_vars_set;
+  std::set<std::string> hardware_vars_set;
+
+  for (const auto &model_info : model_info_list) {
     ArgsManager args_manager(model_info);
     const auto status = args_manager.Process(false);
     if (!status) {
       ATTLOGE(FAILED, "Args manager process failed.");
       return FAILED;
     }
-    tiling_data_.AddLine(std::string("  // input of tiling_data") + std::to_string(args_manager.GetTilingCaseId()));
     auto input_vars = GetVarsNames(args_manager.GetInputVars());
-    WriteTilingDataElementInner(tiling_data_, tiling_data_vars, input_vars);
-     auto scope_names = GetHardwareNames(args_manager.GetTotalHardwareCons());
-    WriteTilingDataElementInner(tiling_data_, tiling_data_vars, scope_names);
+    input_vars_set.insert(input_vars.begin(), input_vars.end());
+    auto scope_names = GetHardwareNames(args_manager.GetTotalHardwareCons());
+    hardware_vars_set.insert(scope_names.begin(), scope_names.end());
+    // const vars 如果没有出现在searchable vars中，那么归为InputParams。否则归为baseParams
     auto const_vars = GetConstVarNames(args_manager.GetConstVars());
-    WriteTilingDataElementInner(tiling_data_, tiling_data_vars, const_vars);
-    tiling_data_.AddLine(std::string("  // output of tiling_data") +
-      std::to_string(args_manager.GetTilingCaseId()));
+    const_vars_set.insert(const_vars.begin(), const_vars.end());
     auto search_vars = GetVarsNames(args_manager.GetSearchableVars());
-    WriteTilingDataElementInner(tiling_data_, tiling_data_vars, search_vars);
+    searchable_vars_set.insert(search_vars.begin(), search_vars.end());
   }
+  for (auto &const_var : const_vars_set) {
+    if (hardware_vars_set.count(const_var) == 0u) {
+      input_vars_set.insert(const_var);
+    }
+  }
+  CodePrinter dumper;
+  TilingDataGenUtils::WriteTilingDataElement(dumper, tiling_data_vars, input_vars_set);
+  type_name_to_definition["InputParams"] += dumper.GetOutputStr();
+  dumper.Reset();
+  TilingDataGenUtils::WriteTilingDataElement(dumper, tiling_data_vars, hardware_vars_set);
+  type_name_to_definition["HardWareParams"] += dumper.GetOutputStr();
+  dumper.Reset();
+  TilingDataGenUtils::WriteTilingDataElement(dumper, tiling_data_vars, searchable_vars_set);
+  type_name_to_definition["BaseParams"] += dumper.GetOutputStr();
+  return SUCCESS;
+}
+
+inline std::string DumpTilingData(const std::map<std::string, std::string> &tiling_data_elements) {
+  std::string tiling_data_def;
+  for (auto &tiling : tiling_data_elements) {
+    tiling_data_def += "  // definitions of " + tiling.first + "\n";
+    tiling_data_def += tiling.second + "\n";
+  }
+  return tiling_data_def;
+} 
+
+Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info,
+                                        std::string &tiling_data_definition) {
+  GenTilingDataHead();
+  std::string tiling_data_def;
+  std::map<std::string, std::string> base_tiling_data;
+  auto ret = GenBaseTilingData(tiling_model_info, base_tiling_data);
+  if (ret != SUCCESS) {
+    ATTLOGE(FAILED, "Generate base tiling data failed.");
+    return FAILED;
+  }
+  tiling_data_def += DumpTilingData(base_tiling_data);
+  tiling_data_def += "\n";
+  std::map<std::string, std::string> extra_tiling_data;
+  if (config_.gen_extra_infos) {
+    ExtraInfoGenerator extra_info_generator(extra_info_config_);
+    auto extra_tiling_data_ret = extra_info_generator.GetExtraTilingDataDef(tiling_model_info, extra_tiling_data);
+    if (extra_tiling_data_ret != SUCCESS) {
+      ATTLOGE(FAILED, "Generate extra tiling data failed.");
+      return FAILED;
+    }
+  }
+  tiling_data_def += DumpTilingData(extra_tiling_data);
   //增加一个tiling_key的param
-  tiling_data_.AddLine("  TILING_DATA_FIELD_DEF(uint32_t, tiling_key);");
+  CodePrinter tiling_key_dumper;
+  TilingDataGenUtils::AddElementDefinition(tiling_key_dumper, "uint32_t", "tiling_key");
+  std::map<std::string, std::string> tiling_key_def = {{"TilingKeyParms", tiling_key_dumper.GetOutputStr()}};
+  tiling_data_def += DumpTilingData(tiling_key_def);
+  tiling_data_def += "\n";
+  tiling_data_.AddLine(TilingDataGenUtils::StructElementDefine(config_.tiling_data_type_name, tiling_data_def));
   GenTilingDataTail();
   tiling_data_definition = tiling_data_.GetOutputStr();
   return SUCCESS;
 }
+
+// ---------------------------- 以下函数生成tilingfunc --------------------------------
 
 void TilingCodeGenImpl::GenCommonCode() {
   tiling_func_.AddLine("class TilingCaseImpl {");
@@ -244,7 +278,8 @@ void TilingCodeGenImpl::GenCommonCode() {
   tiling_func_.AddLine("  virtual bool DoTiling(double &obj, " +
                        config_.tiling_data_type_name + " &tiling_data, gert::TilingContext *context) = 0;");
   tiling_func_.AddLine("#else");
-  tiling_func_.AddLine("  virtual bool DoTiling(double &obj, " + config_.tiling_data_type_name + " &tiling_data) = 0;");
+  tiling_func_.AddLine("  virtual bool DoTiling(double &obj, " + config_.tiling_data_type_name +
+                       " &tiling_data) = 0;");
   tiling_func_.AddLine("#endif");
   tiling_func_.AddLine("};");
   tiling_func_.AddLine("using TilingCaseImplPtr = std::shared_ptr<TilingCaseImpl>;");
@@ -255,7 +290,8 @@ void TilingCodeGenImpl::GenEntranceHead() {
   tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
                        " &tiling_data, gert::TilingContext *context, int32_t tilingCaseId)");
   tiling_func_.AddLine("#else");
-  tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, int32_t tilingCaseId)");
+  tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
+                       " &tiling_data, int32_t tilingCaseId)");
   tiling_func_.AddLine("#endif");
   tiling_func_.AddLine("{");
   tiling_func_.AddLine("  bool ret;");
@@ -285,8 +321,8 @@ inline void GenDefaultBranchAndCheckInner(CodePrinter &code_printer) {
 
 void TilingCodeGenImpl::GenCalTiling(const TilingModelInfo &tiling_model_info) {
   tiling_func_.AddLine("#ifdef OPEN_TILING_CTX");
-  tiling_func_.AddLine(
-      "bool CalTiling(double &obj, TilingData &tiling_data, gert::TilingContext *context, int32_t tilingCaseId) {");
+  tiling_func_.AddLine("bool CalTiling(double &obj, " + config_.tiling_data_type_name +
+                       " &tiling_data, gert::TilingContext *context, int32_t tilingCaseId) {");
   tiling_func_.AddLine("  TilingCaseImplPtr tilingCaseImplPtr;");
   tiling_func_.AddLine("  switch (tilingCaseId) {");
   for (const auto &model_info : tiling_model_info) {
@@ -308,7 +344,8 @@ void TilingCodeGenImpl::GenCalTiling(const TilingModelInfo &tiling_model_info) {
   tiling_func_.AddLine("#endif");
   tiling_func_.AddLine("\n");
 
-  tiling_func_.AddLine("bool CalTiling(double &obj, TilingData &tiling_data, int32_t tilingCaseId) {");
+  tiling_func_.AddLine("bool CalTiling(double &obj, " + config_.tiling_data_type_name +
+                       " &tiling_data, int32_t tilingCaseId) {");
   tiling_func_.AddLine("  TilingCaseImplPtr tilingCaseImplPtr;");
   tiling_func_.AddLine("  switch (tilingCaseId) {");
   for (const auto &model_info : tiling_model_info) {
@@ -332,15 +369,16 @@ void TilingCodeGenImpl::GenCalTiling(const TilingModelInfo &tiling_model_info) {
 
 void TilingCodeGenImpl::GenTryTiling(const TilingModelInfo &tiling_model_info) {
   tiling_func_.AddLine("#ifdef OPEN_TILING_CTX");
-  tiling_func_.AddLine(
-      "bool TryTiling(double &obj, TilingData &tiling_data, gert::TilingContext *context, uint32_t tilingCaseId)");
+  tiling_func_.AddLine("bool TryTiling(double &obj, " + config_.tiling_data_type_name +
+                       " &tiling_data, gert::TilingContext *context, uint32_t tilingCaseId)");
   tiling_func_.AddLine("#else");
-  tiling_func_.AddLine("bool TryTiling(double &obj, TilingData &tiling_data, uint32_t tilingCaseId)");
+  tiling_func_.AddLine("bool TryTiling(double &obj, " + config_.tiling_data_type_name +
+                       " &tiling_data, uint32_t tilingCaseId)");
   tiling_func_.AddLine("#endif");
   tiling_func_.AddLine("{");
   tiling_func_.AddLine("  bool ret{false};");
   tiling_func_.AddLine("  double cur_obj;");
-  tiling_func_.AddLine("  TilingData tmp_tiling = tiling_data;");
+  tiling_func_.AddLine("  " + config_.tiling_data_type_name + " tmp_tiling = tiling_data;");
   tiling_func_.AddLine("#ifdef OPEN_TILING_CTX");
   tiling_func_.AddLine("  ret = CalTiling(cur_obj, tmp_tiling, context, tilingCaseId);");
   tiling_func_.AddLine("#else");

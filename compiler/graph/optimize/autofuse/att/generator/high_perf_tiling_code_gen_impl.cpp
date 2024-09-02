@@ -35,7 +35,7 @@ void HighPerfTilingCodeGenImpl::GenContainerOrTensorOccupyCode(
     const auto &var_expr = container_expr_item.second;
     if (var_names.find(var_name) == var_names.end()) {
         func_call_code += std::string("    Set") + var_name + "(tiling_data);\n";
-        func_define_code += "  void Set" + var_name + "(TilingData &tiling_data) {\n";
+        func_define_code += "  void Set" + var_name + "(" + config_.tiling_data_type_name + " &tiling_data) {\n";
         std::set<std::string> define_vars;
         for (const auto &origin_var : var_expr->GetPrimaryArgs()) {
           if ((origin_var->GetExprType() == ExprType::EXPR_CONSTANT) ||
@@ -69,14 +69,15 @@ void HighPerfTilingCodeGenImpl::GenOptionParamCode(const ModelInfo &model_info) 
   }
   tiling_func_.AddLine(" private:");
   tiling_func_.AddLine(func_define_code);
-  tiling_func_.AddLine("  void ComputeOptionParam(TilingData &tiling_data) {");
+  tiling_func_.AddLine("  void ComputeOptionParam(" + config_.tiling_data_type_name + " &tiling_data) {");
   tiling_func_.AddLine(func_call_code);
   tiling_func_.AddLine("  }");
 }
 
 Status HighPerfTilingCodeGenImpl::GenTilingSolver(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
-  SolverPassManager solver_pass_manager(args_manager, args_manager.GetTilingCaseId());
+  SolverPassManager solver_pass_manager(args_manager, args_manager.GetTilingCaseId(),
+                                        config_.tiling_data_type_name);
   const auto codes = solver_pass_manager.GenPass();
   if (config_.gen_extra_infos) {
   #ifdef API_TILING_GEN
@@ -135,9 +136,11 @@ void HighPerfTilingCodeGenImpl::GenDerivedTilingCaseImplBefore(const ModelInfo &
     + "Impl : public TilingCaseImpl {");
   tiling_func_.AddLine(" public:");
   tiling_func_.AddLine("#ifdef OPEN_TILING_CTX");
-  tiling_func_.AddLine("  bool DoTiling(double& obj, TilingData &tiling_data, gert::TilingContext *context) override {");
+  tiling_func_.AddLine("  bool DoTiling(double& obj, " + config_.tiling_data_type_name +
+                       " &tiling_data, gert::TilingContext *context) override {");
   tiling_func_.AddLine("#else");
-  tiling_func_.AddLine("  bool DoTiling(double& obj, TilingData &tiling_data) override {");
+  tiling_func_.AddLine("  bool DoTiling(double& obj, " + config_.tiling_data_type_name +
+                       " &tiling_data) override {");
   tiling_func_.AddLine("#endif");
 }
 

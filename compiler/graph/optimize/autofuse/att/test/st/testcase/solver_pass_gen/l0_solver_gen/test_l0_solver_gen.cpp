@@ -31,7 +31,7 @@ class TestL0SolverGen : public ::testing::Test {
 
 TEST_F(TestL0SolverGen, TEST_CASE_01)
 {
-  L0TileSolverGen solver_gen("case0");
+  L0TileSolverGen solver_gen("case0", "TilingData");
   std::vector<Expr> ori_args;
   std::vector<Expr> l0_args;
   std::vector<Expr> mc_args;
@@ -94,7 +94,7 @@ TEST_F(TestL0SolverGen, TEST_CASE_01)
 
 TEST_F(TestL0SolverGen, TEST_CASE_02)
 {
-  L0TileSolverGen solver_gen("case1");
+  L0TileSolverGen solver_gen("case1", "TilingData");
   std::vector<Expr> ori_args;
   std::vector<Expr> l0_args;
   std::vector<Expr> mc_args;

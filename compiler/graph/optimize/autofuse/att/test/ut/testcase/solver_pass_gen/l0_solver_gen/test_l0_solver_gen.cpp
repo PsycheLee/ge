@@ -34,7 +34,7 @@ class TestL0SolverGen : public ::testing::Test {
 
 TEST_F(TestL0SolverGen, TEST_IS_MULTICORE_ARG)
 {
-  L0TileSolverGen solver_gen("case0");
+  L0TileSolverGen solver_gen("case0", "TilingData");
   std::vector<Expr> mc_args;
   Expr tilem = Var("tilem");
   Expr tilen = Var("tilen");
@@ -52,7 +52,7 @@ TEST_F(TestL0SolverGen, TEST_IS_MULTICORE_ARG)
 
 TEST_F(TestL0SolverGen, TEST_IS_BIND_MULTICORE)
 {
-  L0TileSolverGen solver_gen("case0");
+  L0TileSolverGen solver_gen("case0", "TilingData");
   std::vector<Expr> mc_args;
   Expr tilem = Var("tilem");
   Expr tilen = Var("tilen");
@@ -68,7 +68,7 @@ TEST_F(TestL0SolverGen, TEST_IS_BIND_MULTICORE)
 
 TEST_F(TestL0SolverGen, TEST_GET_LARGEST_ALIGN)
 {
-  L0TileSolverGen solver_gen("case0");
+  L0TileSolverGen solver_gen("case0", "TilingData");
   std::vector<Expr> mc_args;
   Expr tilem = Var("tilem");
   Expr tilen = Var("tilen");
@@ -90,7 +90,7 @@ TEST_F(TestL0SolverGen, TEST_GET_LARGEST_ALIGN)
 
 TEST_F(TestL0SolverGen, TEST_GEN_SOLVER)
 {
-  L0TileSolverGen solver_gen("case0");
+  L0TileSolverGen solver_gen("case0", "TilingData");
   std::vector<Expr> ori_args;
   std::vector<Expr> l0_args;
   std::vector<Expr> mc_args;

@@ -248,9 +248,9 @@ bool GeneralSolverGen::GenFuncDef() {
   for (const auto &pair : buffer_cost_) {
     implCodes_ += "        double Get" + pair.first + "Cost(uint64_t* vars);\n";
   }
-  implCodes_ += "        void MapVarVal(uint64_t* vars, TilingData& tiling_data);\n";
-  implCodes_ +=
-      "        void GetResult(int32_t solution_num, uint64_t* solution, double& obj, TilingData& tiling_data);\n";
+  implCodes_ += "        void MapVarVal(uint64_t* vars, " + type_name_ + "& tiling_data);\n";
+  implCodes_ += ("        void GetResult(int32_t solution_num, uint64_t* solution, double& obj, " +
+                 type_name_ + "& tiling_data);\n");
   return true;
 }
 
@@ -318,7 +318,7 @@ bool GeneralSolverGen::GenClassDef() {
   implCodes_ += "    public:\n";
   construct_func = "explicit GeneralSolver";
   construct_func += tiling_case_id_;
-  construct_func += "(const SolverConfig& config, const TilingData& tiling_data) : GeneralSolver(config) {\n";
+  construct_func += "(const SolverConfig& config, const " + type_name_ + "& tiling_data) : GeneralSolver(config) {\n";
   construct_func += InitiateArgs(input_args_);
   construct_func += InitiateArgs(hardware_args_);
   construct_func += InitiateArgs(solved_args_);
@@ -526,7 +526,7 @@ bool GeneralSolverGen::GenLeqInfo() {
 bool GeneralSolverGen::GenMapVarVal() {
   implCodes_ += "void GeneralSolver";
   implCodes_ += tiling_case_id_;
-  implCodes_ += "::MapVarVal(uint64_t* vars, TilingData& tiling_data)\n{\n";
+  implCodes_ += "::MapVarVal(uint64_t* vars, " + type_name_ + "& tiling_data)\n{\n";
   implCodes_ += GetDoubleVars("    ");
   for (const auto &pair : expr_relation_) {
     if (pair.first == nullptr || pair.second == nullptr) {
@@ -547,7 +547,8 @@ bool GeneralSolverGen::GenDisplayVarVal() {
     if (pair.first == nullptr || pair.second == nullptr) {
       continue;
     }
-    implCodes_ += "    std::cout << \"" + pair.first->Str() + " = \" << " + pair.second->Str() + " << std::endl;\n";
+    implCodes_ += "    std::cout << \"" + pair.first->Str() + " = \" << " +
+                  pair.second->Str() + " << std::endl;\n";
   }
   implCodes_ += "}\n\n";
   return true;
@@ -556,7 +557,8 @@ bool GeneralSolverGen::GenDisplayVarVal() {
 bool GeneralSolverGen::GenGetResult() {
   implCodes_ += "void GeneralSolver";
   implCodes_ += tiling_case_id_;
-  implCodes_ += "::GetResult(int32_t solution_num, uint64_t* solution, double& obj, TilingData& tiling_data)\n{\n";
+  implCodes_ += "::GetResult(int32_t solution_num, uint64_t* solution, double& obj, " +
+                 type_name_ + "& tiling_data)\n{\n";
   implCodes_ += "    if (solution_num > 0) {\n";
   implCodes_ += "        MapVarVal(solution, tiling_data);\n";
   implCodes_ += "        obj = GetObj(solution);\n";
@@ -739,7 +741,7 @@ std::string GeneralSolverGen::GenSolverInvoke() {
 }
 
 std::string GeneralSolverGen::GenSolverInvokeFunc() {
-  invokeCodes_ += "bool Gen" + tiling_case_id_ + "GeneralSolver(double& obj, TilingData& tiling_data)\n";
+  invokeCodes_ += "bool Gen" + tiling_case_id_ + "GeneralSolver(double& obj, " + type_name_ + "& tiling_data)\n";
   invokeCodes_ += "{\n";
 
   CreateConfig();

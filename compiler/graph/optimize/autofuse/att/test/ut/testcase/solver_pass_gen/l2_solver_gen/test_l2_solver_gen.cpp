@@ -68,7 +68,7 @@ TEST_F(TestL2SolverGen, TEST_GEN_SOLVER)
 
   att::Expr l2_use_expr = Mul(Add(Add(Mul(tilem, k), Mul(tilen, k)), Mul(tilem, tilen)), IntImm(2));
 
-  att::L2TileSolverGen *solver_gen = new att::L2TileSolverGen("Case0");
+  att::L2TileSolverGen *solver_gen = new att::L2TileSolverGen("Case0", "TilingData");
   solver_gen->SetArgAlignMap(arg_align_map);
   solver_gen->SetL0Args(l0_args);
   solver_gen->SetL2Args(l2_args);
@@ -117,7 +117,7 @@ TEST_F(TestL2SolverGen, TEST_IS_CLASH_POSSIBLE)
 
   att::Expr l2_use_expr = Mul(Add(Add(Mul(tilem, k), Mul(tilen, k)), Mul(tilem, tilen)), IntImm(2));
 
-  att::L2TileSolverGen *solver_gen = new att::L2TileSolverGen("Case0");
+  att::L2TileSolverGen *solver_gen = new att::L2TileSolverGen("Case0", "TilingData");
   solver_gen->SetArgAlignMap(arg_align_map);
   solver_gen->SetL0Args(l0_args);
   solver_gen->SetL2Args(l2_args);
@@ -166,7 +166,7 @@ TEST_F(TestL2SolverGen, TEST_GET_RELATED_L0_ARGS)
 
   att::Expr l2_use_expr = Mul(Add(Add(Mul(tilem, k), Mul(tilen, k)), Mul(tilem, tilen)), IntImm(2));
 
-  att::L2TileSolverGen *solver_gen = new att::L2TileSolverGen("Case0");
+  att::L2TileSolverGen *solver_gen = new att::L2TileSolverGen("Case0", "TilingData");
   solver_gen->SetArgAlignMap(arg_align_map);
   solver_gen->SetL0Args(l0_args);
   solver_gen->SetL2Args(l2_args);

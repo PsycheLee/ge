@@ -32,7 +32,8 @@ namespace att
   class L2TileSolverGen : public SolverGen
   {
   public:
-    explicit L2TileSolverGen(std::string tiling_case_id) : SolverGen(tiling_case_id) {}
+    explicit L2TileSolverGen(const std::string &tiling_case_id, const std::string &type_name)
+      : SolverGen(tiling_case_id, type_name) {}
     ~L2TileSolverGen() = default;
     std::string GenSolverImpl() override;
     std::string GenSolverInvoke() override;

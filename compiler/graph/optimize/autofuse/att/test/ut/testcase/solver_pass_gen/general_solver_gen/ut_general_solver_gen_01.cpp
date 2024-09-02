@@ -34,7 +34,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_search_args)
     Expr x0 = Var("x0", true, true);
     Expr x1 = Var("x1", true, true);
     Expr x2 = Var("x2", true, true);
-    solver = new GeneralSolverGen("Case0");
+    solver = new GeneralSolverGen("Case0", "TilingData");
 
     search_args = {x0};
     solver->search_args_.clear();
@@ -63,7 +63,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_solved_args)
     Expr x0 = Var("x0", true, true);
     Expr x1 = Var("x1", true, true);
     Expr x2 = Var("x2", true, true);
-    solver = new GeneralSolverGen("Case0");
+    solver = new GeneralSolverGen("Case0", "TilingData");
 
     solver->solved_args_.clear();
     solved_args = {x0, x1};
@@ -84,7 +84,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_const_args)
     Expr x0 = Var("x0", true, true);
     Expr x1 = Var("x1", true, true);
     Expr x2 = Var("x2", true, true);
-    solver = new GeneralSolverGen("Case0");
+    solver = new GeneralSolverGen("Case0", "TilingData");
 
     const_args.clear();
     solver->const_args_.clear();
@@ -106,7 +106,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_obj)
     Expr x1 = Var("x1", true, true);
     std::map<PipeType, Expr> obj;
     obj[PipeType::AIC_MTE1] = Add(x0, x1);
-    solver = new GeneralSolverGen("Case0");
+    solver = new GeneralSolverGen("Case0", "TilingData");
 
     solver -> SetObj(obj);
     EXPECT_EQ(solver->obj_["AIC_MTE1"]->Str(), obj[PipeType::AIC_MTE1]->Str());
@@ -123,7 +123,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_value)
     Expr x2 = Var("x2", true, true);
     Expr res = Mul(x1, x2);
     Expr val = IntImm(1);
-    solver = new GeneralSolverGen("Case0");
+    solver = new GeneralSolverGen("Case0", "TilingData");
 
     max_value[x0] = res;
     min_value[x0] = val;
@@ -140,7 +140,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_value)
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_fix_var)
 {
     GeneralSolverGen *solver;
-    solver = new GeneralSolverGen("Case0");
+    solver = new GeneralSolverGen("Case0", "TilingData");
     std::vector<Expr> search_args;
     Expr x0 = Var("x0", true, true);
     search_args = {x0};
@@ -152,7 +152,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_fix_var)
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_fix_range)
 {
     GeneralSolverGen *solver;
-    solver = new GeneralSolverGen("Case0");
+    solver = new GeneralSolverGen("Case0", "TilingData");
     std::vector<Expr> search_args;
     Expr x0 = Var("x0", true, true);
     search_args = {x0};
@@ -171,7 +171,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_buff_cons)
     Expr x1 = Var("x1", true, true);
     Expr gm = Var("GM", true, true);
     Expr capacity = Mul(x0, x1);
-    solver = new GeneralSolverGen("Case0");
+    solver = new GeneralSolverGen("Case0", "TilingData");
 
     buffer_cons[HardwareDef::GM] = capacity;
     search_args = {x0, x1};
@@ -194,7 +194,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_cut_cons)
     Expr x0 = Var("x0", true, true);
     Expr x1 = Var("x1", true, true);
     Expr cons_expr = Sub(Add(x0, x1), IntImm(3));
-    solver = new GeneralSolverGen("Case0");
+    solver = new GeneralSolverGen("Case0", "TilingData");
 
     cut_cons = {cons_expr};
     search_args = {x0, x1};
@@ -211,7 +211,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_expr_relation)
     Expr x0 = Var("x0", true, true);
     Expr x1 = Var("x1", true, true);
     Expr x2 = Var("x2", true, true);
-    solver = new GeneralSolverGen("Case0");
+    solver = new GeneralSolverGen("Case0", "TilingData");
     std::vector<Expr> search_args;
     std::vector<Expr> innest_dim;
     std::vector<bool> res;
@@ -237,7 +237,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_expr_relation)
 
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_get_double_vars)
 {
-    GeneralSolverGen *solver = new GeneralSolverGen("Case0");
+    GeneralSolverGen *solver = new GeneralSolverGen("Case0", "TilingData");
     Expr x0 = Var("x0", true, true);
     std::vector<Expr> search_args = {x0};
     solver -> SetSearchArgs(search_args);
@@ -252,7 +252,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_get_double_vars)
 
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_gen_class_def)
 {
-    GeneralSolverGen *solver = new GeneralSolverGen("Case0");
+    GeneralSolverGen *solver = new GeneralSolverGen("Case0", "TilingData");
     Expr a = Var("a", true, true);
     Expr x0 = Var("x0", true, true);
     solver -> search_args_ = {x0};

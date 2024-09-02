@@ -33,8 +33,8 @@ namespace att
   public:
     static std::string
     GenCommonBaseClasses(std::vector<ArgsManager> args_managers);
-    SolverPassManager(ArgsManager args_manager, uint32_t case_id)
-        : args_manager_(args_manager), case_id_(case_id) {}
+    SolverPassManager(ArgsManager args_manager, uint32_t case_id, const std::string &type_name)
+        : args_manager_(args_manager), case_id_(case_id), tiling_data_type_(type_name) {}
     std::pair<std::string, std::string> GenPass();
 
   private:
@@ -53,6 +53,7 @@ namespace att
     std::pair<std::string, std::string> GeneralSolverPassGen();
     ArgsManager args_manager_;
     uint32_t case_id_;
+    std::string tiling_data_type_;
   };
 } // namespace att
 #endif

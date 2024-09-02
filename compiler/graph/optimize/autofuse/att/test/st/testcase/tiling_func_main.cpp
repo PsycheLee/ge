@@ -18,7 +18,7 @@
 #include "tiling_data.h"
 using namespace optiling;
 int TestCase0() {
-  TilingData tilingData;
+  MMTilingData tilingData;
   tilingData.set_m_size(1024);
   tilingData.set_n_size(2048);
   tilingData.set_CORENUM(20);
@@ -48,7 +48,7 @@ int TestCase0() {
 }
 
 int TestCase1() {
-  TilingData tilingData;
+  MMTilingData tilingData;
   tilingData.set_m_size(8192);
   tilingData.set_n_size(2048);
   tilingData.set_k_size(2048);

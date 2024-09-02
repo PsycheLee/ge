@@ -21,13 +21,15 @@ namespace att {
 static const std::string SOLVER_GEN_ERROR = "Solver Gen Error";
 class SolverGen {
 public:
-  SolverGen(std::string tiling_case_id) : tiling_case_id_(tiling_case_id) {};
+  SolverGen(const std::string &tiling_case_id, const std::string &type_name)
+    : tiling_case_id_(tiling_case_id), type_name_(type_name) {};
   virtual ~SolverGen() = default;
 
 protected:
   virtual std::string GenSolverImpl() = 0;
   virtual std::string GenSolverInvoke() = 0;
   std::string tiling_case_id_;
+  std::string type_name_;
 };
 } // namespace att
 #endif

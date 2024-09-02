@@ -92,7 +92,7 @@ std::pair<std::string, std::string> SolverPassManager::L0SolverPassGen() {
     }
   }
   std::vector<Expr> innermost_args = args_manager_.GetNodeInnerestDimSizes();
-  L0TileSolverGen solver_gen("case" + std::to_string(case_id_));
+  L0TileSolverGen solver_gen("case" + std::to_string(case_id_), tiling_data_type_);
   solver_gen.SetL0Args(l0_args);
   solver_gen.SetBufferUseAlg(buffer_use_map);
   solver_gen.SetMulticoreArgs(mc_args);
@@ -133,7 +133,7 @@ std::pair<std::string, std::string> SolverPassManager::L2SolverPassGen() {
     arg_align_map[arg] = align;
     arg_max_value_map[arg] = args_manager_.GetMaxValue(arg);
   }
-  L2TileSolverGen solver_gen("case" + std::to_string(case_id_));
+  L2TileSolverGen solver_gen("case" + std::to_string(case_id_), tiling_data_type_);
   solver_gen.SetArgAlignMap(arg_align_map);
   solver_gen.SetL0Args(l0_args);
   solver_gen.SetL2Args(l2_args);
@@ -249,7 +249,7 @@ std::pair<std::string, std::string> SolverPassManager::GeneralSolverPassGen() {
   for (const auto &arg : search_args) {
     init_value[arg] = args_manager_.GetDefaultInitValue(arg);
   }
-  GeneralSolverGen solver_gen("case" + std::to_string(case_id_));
+  GeneralSolverGen solver_gen("case" + std::to_string(case_id_), tiling_data_type_);
   solver_gen.SetSearchArgs(search_args);
   solver_gen.SetExprRelation(args_manager_.GetExprRelations(), args_manager_.GetVarsRelations());
   solver_gen.SetConstArgs(args_manager_.GetConstVars());

@@ -34,7 +34,7 @@ TEST_F(TestSolverPassManager, case0)
 {
   ModelInfo modelInfo = CreateModelInfo();
   ArgsManager args_manager(modelInfo);
-  att::SolverPassManager manager(args_manager, 0);
+  att::SolverPassManager manager(args_manager, 0, "TilingData");
   auto res = manager.GenPass();
   std::vector<att::ArgsManager> args_managers;
   args_manager.Process(false);

@@ -165,7 +165,10 @@ namespace att
 
   std::string L0TileSolverGen::GenInitTilingData() {
     std::stringstream ss;
-    ss << "bool Gen" << tiling_case_id_ << "L0Solver(TilingData& tiling_data)\n" << "{\n" << "  L0TileInput l0_input;\n" << "  l0_input.l0_vars = new(std::nothrow) L0Var[" << std::to_string(l0_args_.size()) << "];\n" << "  l0_input.size = " << std::to_string(l0_args_.size()) << ";\n" << "  l0_input.core_num = tiling_data.get_CORENUM();\n";
+    ss << "bool Gen" << tiling_case_id_ << "L0Solver(" + type_name_ + "& tiling_data)\n"
+       << "{\n" << "  L0TileInput l0_input;\n" << "  l0_input.l0_vars = new(std::nothrow) L0Var["
+       << std::to_string(l0_args_.size()) << "];\n" << "  l0_input.size = " << std::to_string(l0_args_.size())
+       << ";\n" << "  l0_input.core_num = tiling_data.get_CORENUM();\n";
     for (uint32_t i = 0; i < l0_args_.size(); i++)
     {
       auto l0_arg = l0_args_[i];
@@ -201,7 +204,8 @@ namespace att
           break;
         }
       }
-      ss << "  " << l0_arg->Str() << ".prompt_align = " << std::to_string(max_align) << ";\n" << "  l0_input.l0_vars[" << std::to_string(i) << "] = " << l0_arg->Str() << ";\n";
+      ss << "  " << l0_arg->Str() << ".prompt_align = " << std::to_string(max_align) << ";\n"
+         << "  l0_input.l0_vars[" << std::to_string(i) << "] = " << l0_arg->Str() << ";\n";
     }
     return ss.str();
   }

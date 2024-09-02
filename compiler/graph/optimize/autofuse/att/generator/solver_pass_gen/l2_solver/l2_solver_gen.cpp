@@ -62,7 +62,7 @@ namespace att
     ss << "class " << tiling_case_id_ << "L2TileSolver : public L2TileSolver {\n";
     ss << "  public:\n";
     ss << AddAnotationLine("构造函数，接受L2TileInput类型的参数 input\n", "    ");  
-    ss << "    explicit " << tiling_case_id_ << "L2TileSolver(L2TileInput &input, TilingData &tiling_data) : "
+    ss << "    explicit " << tiling_case_id_ << "L2TileSolver(L2TileInput &input, " + type_name_ + " &tiling_data) : "
                                                 "L2TileSolver(input), tiling_data_(tiling_data) {};\n";
     ss << AddAnotationLine("成员函数声明\n", "    ");
     ss << "    uint64_t GetL2Use() override;\n";
@@ -71,7 +71,7 @@ namespace att
     {
       ss << "    uint32_t " << const_var.first->Str() << "{" << const_var.second << "};\n";
     }
-    ss << "    TilingData tiling_data_;\n";
+    ss << "    " + type_name_ + " tiling_data_;\n";
     ss << "};\n";
 
     std::string strs = "";
@@ -191,7 +191,7 @@ namespace att
   {
     std::stringstream ss;
     ss << GenSolverInvokeDoc();
-    ss << "bool Gen" << tiling_case_id_ << "L2Solver(TilingData& tiling_data)\n";
+    ss << "bool Gen" << tiling_case_id_ << "L2Solver(" + type_name_ + "& tiling_data)\n";
     ss << "{\n";
     ss << "  L2TileInput l2_input;\n";
     ss << "  l2_input.l2_vars = new(std::nothrow) L2Var[" << std::to_string(l2_args_.size()) << "];\n";

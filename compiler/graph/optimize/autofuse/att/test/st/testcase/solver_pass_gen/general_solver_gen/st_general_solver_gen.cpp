@@ -19,7 +19,7 @@ class ST_GENERAL_SOLVER_GEN : public ::testing::Test {
     Expr x3 = Var("x3", true, true);
     Expr a = Var("a", true, true);
 
-    solver_ = new GeneralSolverGen("Case0");
+    solver_ = new GeneralSolverGen("Case0", "TilingData");
     solver_->SetSearchArgs({x0, x1, x3});
 
     std::map<Expr, Expr> expr_relation;

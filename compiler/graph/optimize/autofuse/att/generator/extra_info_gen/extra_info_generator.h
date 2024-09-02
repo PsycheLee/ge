@@ -51,6 +51,8 @@ class ExtraInfoGenerator {
   Status GetExtraTilingFuncDef(const ModelInfo &model_info, const ArgsManager &args_manager, 
                                std::map<std::string, std::string> &tiling_name_to_impl);
  private:
+  void WriteCheckFunc(const ArgsManager &args_manager, std::pair<std::string, std::string> &func_call_to_def);
+  void WriteAssignAttAndOutputSize(const ModelInfo &model_info, std::pair<std::string, std::string> &func_call_to_def);
   const ExtraInfoConfig &config_;
 };
 }  // namespace att

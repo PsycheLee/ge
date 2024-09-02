@@ -38,7 +38,7 @@ TEST_F(TestSolverPassManager, TEST_CHECK_ARG_EXIST)
 {
   ModelInfo modelInfo = CreateModelInfo();
   ArgsManager args_manager(modelInfo);
-  att::SolverPassManager manager(args_manager, 0);
+  att::SolverPassManager manager(args_manager, 0, "TilingData");
   std::vector<Expr> args;
   Expr arg0 = Var("arg0");
   Expr arg1 = Var("arg1");
@@ -55,7 +55,7 @@ TEST_F(TestSolverPassManager, TEST_GET_L0_ARGS)
 {
   ModelInfo modelInfo = CreateModelInfo();
   ArgsManager args_manager(modelInfo);
-  att::SolverPassManager manager(args_manager, 0);
+  att::SolverPassManager manager(args_manager, 0, "TilingData");
   args_manager.Process(false);
   auto l0_args = manager.GetL0Args(args_manager, false);
   EXPECT_EQ(l0_args.size(), 2);
@@ -68,7 +68,7 @@ TEST_F(TestSolverPassManager, TEST_IS_NEED_SOLVER)
   args_manager.Process(false);
   std::vector<ArgsManager> args_managers;
   args_managers.emplace_back(args_manager);
-  att::SolverPassManager manager(args_manager, 0);
+  att::SolverPassManager manager(args_manager, 0, "TilingData");
   bool is_need = manager.IsNeedSolver(args_managers, SolverType::L0_TILE);
   EXPECT_EQ(is_need, true);
 }
@@ -77,7 +77,7 @@ TEST_F(TestSolverPassManager, case0)
 {
   ModelInfo modelInfo = CreateModelInfo();
   ArgsManager args_manager(modelInfo);
-  att::SolverPassManager manager(args_manager, 0);
+  att::SolverPassManager manager(args_manager, 0, "TilingData");
   auto res = manager.GenPass();
   std::vector<att::ArgsManager> args_managers;
   args_manager.Process(false);

@@ -17,6 +17,7 @@
 #include "extra_info_gen/extra_info_generator.h"
 #include <set>
 #include "code_printer.h"
+#include "generator_utils/tilingdata_gen_utils.h"
 #ifdef TILING_DATA_GEN
 #include "gen_model_info/tiling_data_gen/tiling_data_manager.h"
 #endif
@@ -59,7 +60,8 @@ inline std::vector<std::string> GetVarsValidCond(
   return var_cond;
 }
 
-void WriteCheckFunc(const ArgsManager &args_manager, std::pair<std::string, std::string> &func_call_to_def) {
+void ExtraInfoGenerator::WriteCheckFunc(const ArgsManager &args_manager,
+                                        std::pair<std::string, std::string> &func_call_to_def) {
   // 获取输入数据有效值
   CodePrinter printer;
   auto input_vars_cond = GetVarsValidCond(args_manager.GetInputVarsRange());
@@ -68,9 +70,10 @@ void WriteCheckFunc(const ArgsManager &args_manager, std::pair<std::string, std:
 
   printer.AddLine("#ifdef OPEN_TILING_CTX");
   printer.AddLine("bool TilingVarsValidCheck" + std::to_string(tiling_id)
-                  +"(TilingData &tiling_data, gert::TilingContext *context)");
+                  +"(" + config_.tiling_data_type_name + " &tiling_data, gert::TilingContext *context)");
   printer.AddLine("#else");
-  printer.AddLine("bool TilingVarsValidCheck" + std::to_string(tiling_id) + "(TilingData &tiling_data)");
+  printer.AddLine("bool TilingVarsValidCheck" + std::to_string(tiling_id) +
+                  "(" + config_.tiling_data_type_name + " &tiling_data)");
   printer.AddLine("#endif");
   printer.AddLine("{");
   printer.AddLine("#ifdef OPEN_TILING_CTX");
@@ -110,15 +113,16 @@ void WriteCheckFunc(const ArgsManager &args_manager, std::pair<std::string, std:
   func_call_to_def = std::make_pair(func_caller.GetOutputStr(), printer.GetOutputStr());
 }
 
-void WriteAssignAttAndOutputSize(const ModelInfo &model_info,
-                                 std::pair<std::string, std::string> &func_call_to_def) {
+void ExtraInfoGenerator::WriteAssignAttAndOutputSize(const ModelInfo &model_info,
+                                                     std::pair<std::string, std::string> &func_call_to_def) {
   CodePrinter printer;
   // 获取输入数据有效值
   uint32_t tiling_id = model_info.tiling_case_id;
   auto optional_atts = model_info.optional_atts;
 
   printer.AddLine("#ifdef OPEN_TILING_CTX");
-  printer.AddLine("void AssignAttAndOutputSize" + std::to_string(tiling_id) + "(TilingData &tiling_data, gert::TilingContext *context)");
+  printer.AddLine("void AssignAttAndOutputSize" + std::to_string(tiling_id) +
+                  "(" + config_.tiling_data_type_name + " &tiling_data, gert::TilingContext *context)");
   printer.AddLine("{");
   printer.AddLine("  auto attrs = context->GetAttrs();");
   for (const auto &optional_att : optional_atts) {
@@ -147,43 +151,6 @@ void WriteAssignAttAndOutputSize(const ModelInfo &model_info,
 
 //  --------------------------------以下为tilingdata定义---------------------------
 //  返回值std::string tilingdata定义
-inline void AddElementDefinition(CodePrinter& printer, const std::string &type_name,
-                                 const std::string &var_name) {
-  printer.AddLine(("    TILING_DATA_FIELD_DEF(" + type_name + ", ") + var_name + ")");
-}
-
-inline void AddStructElementDefinition(CodePrinter& printer, const std::string &type_name,
-                                       const std::string &var_name) {
-  printer.AddLine(("    TILING_DATA_FIELD_DEF_STRUCT(" + type_name + ", ") + var_name + ")");
-}
-
-void WriteTilingDataElement(CodePrinter& printer, std::set<std::string>& tiling_data_vars,
-                            const std::vector<std::string>& var_names)
-{
-  for (const auto& var_name : var_names) {
-    const auto iter = tiling_data_vars.find(var_name);
-    if (iter == tiling_data_vars.end()) {
-      AddElementDefinition(printer, "uint32_t", var_name);
-      tiling_data_vars.insert(var_name);
-    }
-  }
-}
-
-#ifdef API_TILING_GEN
-std::string WriteTilingDataElement(std::set<std::string>& tiling_data_vars,
-                                   const std::map<std::string, std::pair<std::string, std::string>>& var_names)
-{
-  CodePrinter printer;
-  for (const auto& var_name : var_names) {
-    const auto iter = tiling_data_vars.find(var_name.second.second);
-    if (iter == tiling_data_vars.end()) {
-      AddStructElementDefinition(printer, var_name.second.second, var_name.second.first);
-      tiling_data_vars.insert(var_name.second.first);
-    }
-  }
-  return printer.GetOutputStr();
-}
-#endif
 
 std::string WriteOptionalAtt(std::set<std::string>& tiling_data_vars,
                              const std::vector<Optional>& optionals)
@@ -194,7 +161,7 @@ std::string WriteOptionalAtt(std::set<std::string>& tiling_data_vars,
       std::to_string(optional.idx) : optional.optional_name;
     const auto iter = tiling_data_vars.find(var_name);
     if (iter == tiling_data_vars.end()) {
-      AddElementDefinition(printer, optional.data_type, var_name);
+      TilingDataGenUtils::AddElementDefinition(printer, optional.data_type, var_name);
       tiling_data_vars.insert(var_name);
     }
   }
@@ -207,7 +174,7 @@ std::string WriteCoreParamData(const ModelInfo &model_info, std::set<std::string
   const auto &tiling_datas = TilingDataManager::Instance().GetTilingDataWithAnnotation(model_info.tiling_case_id);
   for (const auto &tiling_data_name : tiling_datas) {
     printer.AddLine(tiling_data_name.second);
-    WriteTilingDataElement(printer, tiling_data_vars, {tiling_data_name.first});
+    TilingDataGenUtils::WriteTilingDataElement(printer, tiling_data_vars, {tiling_data_name.first});
     ATTLOGD("Write tiling data: name[%s]", tiling_data_name.first.c_str());
   }
   return printer.GetOutputStr();
@@ -220,7 +187,7 @@ void GenTensorParam(CodePrinter &printer, const ModelInfo &model_info,
   for (const auto &tensor : model_info.tensor_exprs) {
     tensors_name.emplace_back(tensor.first);
   }
-  WriteTilingDataElement(printer, tiling_data_vars, tensors_name);
+  TilingDataGenUtils::WriteTilingDataElement(printer, tiling_data_vars, tensors_name);
 }
 
 void  GenContainerParam(CodePrinter &printer, const ModelInfo &model_info,
@@ -229,7 +196,7 @@ void  GenContainerParam(CodePrinter &printer, const ModelInfo &model_info,
   for (const auto &container : model_info.container_exprs) {
     containers_name.emplace_back(container.first);
   }
-  WriteTilingDataElement(printer, tiling_data_vars, containers_name);
+  TilingDataGenUtils::WriteTilingDataElement(printer, tiling_data_vars, containers_name);
 }
 
 std::string GenOptionParam(const ModelInfo &model_info, std::set<std::string> &tiling_data_vars) {
@@ -251,7 +218,7 @@ std::string GenGMSizeParam(const ModelInfo &model_info, std::set<std::string> &t
     gm_size_tiling_data.emplace_back(output_single_core_size_name);
   }
   CodePrinter dumper;
-  WriteTilingDataElement(dumper, tiling_data_vars, gm_size_tiling_data);
+  TilingDataGenUtils::WriteTilingDataElement(dumper, tiling_data_vars, gm_size_tiling_data);
   return dumper.GetOutputStr();
 }
 
@@ -259,7 +226,7 @@ std::string GenGMSizeParam(const ModelInfo &model_info, std::set<std::string> &t
 std::string GenApiTilingParam(const uint32_t tiling_case_id, std::set<std::string> &tiling_data_vars) {
   CodePrinter printer;
   auto api_tiling_data = ApiTilingMgr::Instance().GetApiTilingDataType(tiling_case_id);
-  WriteTilingDataElement(printer, tiling_data_vars, api_tiling_data);
+  TilingDataGenUtils::WriteTilingDataElement(printer, tiling_data_vars, api_tiling_data);
   return printer.GetOutputStr();
 }
 #endif

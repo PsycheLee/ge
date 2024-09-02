@@ -39,6 +39,7 @@ TEST_F(TestAtt, test_generator)
   config.path = "./";
   config.type = TilingImplType::HIGH_PERF;
   config.gen_extra_infos = true;
+  config.tiling_data_type_name = "MMTilingData";
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode(modelInfos, config), SUCCESS);
   

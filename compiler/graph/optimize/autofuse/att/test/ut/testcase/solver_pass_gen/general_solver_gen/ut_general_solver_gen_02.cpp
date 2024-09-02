@@ -24,7 +24,7 @@ public:
         Expr x1 = Var("x1", true, true);
         Expr a = Var("a", true, true);
 
-        solver_ = new GeneralSolverGen("Case0");
+        solver_ = new GeneralSolverGen("Case0", "TilingData");
         solver_ -> SetSearchArgs({x0, x1});
 
         std::map<Expr, Expr> expr_relation;
