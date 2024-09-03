@@ -16,10 +16,10 @@
 
 #include "gen_model_info.h"
 #include <fstream>
-#include "parser/tuning_space.h"
 #include "expr_gen/generate_tiling_expr.h"
 #include "tiling_data_gen//tiling_data_manager.h"
 #include "parser/ascend_graph_parser.h"
+#include "sketch_gen/sketch_gen.h"
 #include "pass/pass_mgr.h"
 #include "nlohmann/json.hpp"
 #include "util/base_types_printer.h"
@@ -36,9 +36,8 @@ constexpr uint32_t kVarType = 2U;
 constexpr uint32_t kDefaultAlignValue = 1U;
 const std::string kModelInfoFilePath = "./";
 
-Status GeneralModelInfo(const ascir::Graph &graph, ModelInfo &model_info) {
+Status GeneralModelInfo(const ascir::Graph &graph, ModelInfo &model_info, TuningSpacePtr &tuning_space) {
   // step1: get tuningspace from compute graph
-  TuningSpacePtr tuning_space = MakeShared<TuningSpace>();
   ATT_CHECK_NOTNULL(tuning_space, "Create tuning space failed.");
   att::AscendGraphParser ascend_graph_parser(tuning_space);
   ATT_CHK_STATUS_RET(ascend_graph_parser.GraphParser(graph),
@@ -84,7 +83,8 @@ Status GeneralModelInfo(const std::vector<ascir::Graph> &graph_list, std::vector
   for (auto &graph : graph_list) {
     ModelInfo model_info;
     model_info.tiling_case_id = tiling_key;
-    ATT_CHK_STATUS_RET(GeneralModelInfo(graph, model_info), "General model info failed.");
+    TuningSpacePtr tuning_space = MakeShared<TuningSpace>();
+    ATT_CHK_STATUS_RET(GeneralModelInfo(graph, model_info, tuning_space), "General model info failed.");
     #ifdef API_TILING_GEN
     ATT_CHK_STATUS_RET(GetApiTilingInfo(graph, tiling_key), "Generate api tiling info failed.");
     #endif
@@ -255,7 +255,14 @@ Status GeneralModelInfo(const std::vector<ascir::Graph> &graph_list, std::vector
   for (auto &graph : graph_list) {
     ModelInfo model_info;
     model_info.tiling_case_id = tiling_key;
-    ATT_CHK_STATUS_RET(GeneralModelInfo(graph, model_info), "General model info failed.");
+    TuningSpacePtr tuning_space = MakeShared<TuningSpace>();
+    ATT_CHK_STATUS_RET(GeneralModelInfo(graph, model_info, tuning_space), "General model info failed.");
+    if (options.find(kDumpDebugInfo) != options.end()) {
+      SketchGenerator sketch_gen(graph, tuning_space);
+      std::string sketch;
+      std::string sketch_file_name = "sketch_" + std::to_string(tiling_key);
+      ATT_CHK_STATUS_RET(sketch_gen.GenSketch(sketch, options.at(kDumpDebugInfo) + sketch_file_name), "Generate sketch failed.");
+    }
     if ((options.find(kGenExtraInfo)) != options.end() && (options.at(kGenExtraInfo) == kIsTrue)) {
       ATT_CHK_STATUS_RET(GetApiTilingInfo(graph, tiling_key), "Generate api tiling info failed.");
     }

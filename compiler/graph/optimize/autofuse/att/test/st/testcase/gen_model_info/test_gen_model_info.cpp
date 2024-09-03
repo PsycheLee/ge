@@ -5,6 +5,7 @@
 #include "ascir_utils.h"
 #include "tiling_code_generator.h"
 #include "api_tiling_gen/gen_api_tiling.h"
+#include "base/att_const_values.h"
 
 using namespace ascir::ops;
 using namespace att;
@@ -1352,6 +1353,18 @@ void FaAfterQueBufAlloc(ascir::Graph &graph) {
   addRes.outputs[0].opt.ref_tensor = ascir::ID_NONE;
   addRes.outputs[0].opt.merge_scope = ascir::ID_NONE;
 
+  auto div = graph.Find("div");
+  div.outputs[0].mem.tensor_id = tensorID++;
+  div.outputs[0].mem.alloc_type = ascir::ALLOC_TYPE_BUFFER;
+  div.outputs[0].mem.hardware = ascir::MEM_HARDWARE_UB;
+  div.outputs[0].mem.position = ascir::POSITION_VECOUT;
+  div.outputs[0].buf.id = stage2Buf;
+  div.outputs[0].que.id = ascir::ID_NONE;
+  div.outputs[0].que.depth = ascir::ID_NONE;
+  div.outputs[0].que.buf_num = ascir::ID_NONE;
+  div.outputs[0].opt.ref_tensor = ascir::ID_NONE;
+  div.outputs[0].opt.merge_scope = ascir::ID_NONE;
+
   auto castBmm2Res = graph.Find("castBmm2Res");
   castBmm2Res.outputs[0].mem.tensor_id = tensorID++;
   castBmm2Res.outputs[0].mem.alloc_type = ascir::ALLOC_TYPE_BUFFER;
@@ -1458,4 +1471,20 @@ TEST_F(TestGenModelInfo, case2_axes_tiling_data_gen)
   ret = std::system("g++ tiling_func_main_fa.cpp tiling_func.cpp -I ./ -o tiling_func_main_fa");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_fa");
+}
+
+TEST_F(TestGenModelInfo, test_sketch_gen)
+{
+  std::vector<ascir::Graph> graphs;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+  ascir::Graph graph("graph");
+  FaBeforeAutoFuse(graph);
+  FaAfterScheduler(graph);
+  FaAfterQueBufAlloc(graph);
+
+  graphs.emplace_back(graph);
+  std::map<std::string, std::string> options;
+  options[kDumpDebugInfo] = "./";
+  EXPECT_EQ(att::GeneralModelInfo(graphs, model_info_list, options), SUCCESS);
 }

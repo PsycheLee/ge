@@ -26,9 +26,10 @@
 #include "base_types.h"
 #include "error_code.h"
 #include "model_info.h"
+#include "parser/tuning_space.h"
 
 namespace att {
-Status GeneralModelInfo(const ascir::Graph &graph, ModelInfo &model_info);
+Status GeneralModelInfo(const ascir::Graph &graph, ModelInfo &model_info, TuningSpacePtr &tuning_space);
 Status GeneralModelInfo(const std::vector<ascir::Graph> &graph_list, std::vector<ModelInfo> &model_info_list);
 Status GeneralModelInfo(const std::vector<ascir::Graph> &graph_list, std::vector<ModelInfo> &model_info_list,
                         const std::map<std::string, std::string> &options);

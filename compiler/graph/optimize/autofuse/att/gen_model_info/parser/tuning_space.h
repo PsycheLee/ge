@@ -193,7 +193,7 @@ struct Tensor {
 
   std::string name; // tensor name = node_name + "_output_" + out_id;
   uint32_t data_type_size; // 数据类型的大小
-  int32_t resource_id; // 来源于哪一个container,对应container的containerId
+  int32_t resource_id{-1}; // 来源于哪一个container,对应container的containerId
   std::string owner_node; // 所属的node_name
   std::string node_type; // 就是对应node的type
   std::string data_type; // 数据类型
