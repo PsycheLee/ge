@@ -12,6 +12,8 @@
 #include "adapter/tbe_adapter/tbe_info/estimator/basic_estimator.h"
 
 namespace fe {
+bool IsCubeMatMul(const ge::GeTensorDescPtr &input0, const ge::GeTensorDescPtr &input1);
+
 class MatMulEstimator {
  public:
   static Status EstimateTime(PlatFormInfos &platform_info, const ge::OpDesc &op_desc,

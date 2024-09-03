@@ -27,6 +27,19 @@ namespace fe {
 using TbeInfoAssemblerPtr = std::shared_ptr<fe::TbeInfoAssembler>;
 using TbeSingleOpInfoAssemblerPtr = std::shared_ptr<fe::TbeSingleOpInfoAssembler>;
 
+void RestoreDataType(const ge::OpDescPtr &op_desc,
+    std::pair<std::vector<size_t>, std::vector<size_t>> &in_out_changed_idx_vec);
+void CalcSliceShapeByRange(const std::vector<ffts::DimRange> &dim_range, ge::GeShape &slice_shape);
+void SetSgtSliceShaeForEachTensor(size_t tensor_idx, int32_t thread_idx, const ge::Node *node,
+                                  const ge::OpDesc::Vistor<ge::GeTensorDescPtr> &tensors,
+                                  const vector<vector<vector<ffts::DimRange>>> &slice_info,
+                                  const vector<vector<vector<int64_t>>> &ori_slice_shape, const string &attr_name);
+void ClearSgtAttr(std::vector<ge::Node *> &nodes);
+void SetThreadNodeName(const std::vector<ge::Node *> &nodes, vector<string> &old_names, const int32_t &i);
+void SetNameForNodes(const vector<ge::Node *> &nodes,
+                     const vector<string> &names);
+bool CheckIsInnerOpStore(const FEOpsStoreInfo &ops_store);
+
 class TbeOpStoreAdapter : public OpStoreAdapter {
  public:
   explicit TbeOpStoreAdapter(const std::string &engine_name);
@@ -38,6 +51,8 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
    *  @return  SUCCESS or FAILED
    */
   Status Initialize(const std::map<std::string, std::string> &options) override;
+
+  using OpStoreAdapter::CompileOp;
   /*
    *  @ingroup fe
    *  @brief   compile fused op and single op, and generate .o and json files
@@ -157,6 +172,13 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
     std::unordered_map<uint64_t, TbeOpInfoPtr> task_tbe_info_map;
     std::unordered_map<int64_t, bool> failed_task_able_to_delete;
     std::unordered_map<uint64_t, OpKernelInfoPtr> task_kernel_info_map;
+
+    CompileTaskPara()
+      : task_num(0), is_fusion_check(false), compile_ret_map(nullptr), fusion_nodes_map(nullptr) {}
+    CompileTaskPara(uint64_t num)
+      : task_num(num), is_fusion_check(false), compile_ret_map(nullptr), fusion_nodes_map(nullptr) {}
+    CompileTaskPara(uint64_t num, bool fusion_check, CompileResultMap *ret_map, ScopeNodeIdMap *nodes_map)
+      : task_num(num), is_fusion_check(fusion_check), compile_ret_map(ret_map), fusion_nodes_map(nodes_map) {}
   };
 
   bool ConvertCheckSupportResult(const ge::NodePtr &node, const std::string &reason,
@@ -248,7 +270,7 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
   void GetAutoMode(const ScopeNodeIdMap &fusion_nodes_map, bool &auto_mode) const;
 
   // initialize required tbe api for tbe adapter
-  Status InitTbeFunctions(const PluginManagerPtr &plugin_manager_ptr);
+  Status InitTbeFunctions(const PluginManagerPtr &plugin_manager_ptr_param);
 
   void RollBackAttributes(std::vector<ge::Node *> &failed_nodes) const;
   Status SetTaskToTeFusion(CompileTaskPara &task_para, const std::vector<ge::NodePtr> &buff_fus_to_del_nodes,
