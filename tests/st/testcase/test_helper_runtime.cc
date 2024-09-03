@@ -7222,6 +7222,7 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModel_Execute_Success) {
   EXPECT_EQ(rtMbufAlloc(&resp_msg_mbuf, resp_mbuf_size), RT_ERROR_NONE);
   MockProxyDynamicModelExecutor *executor =
       reinterpret_cast<MockProxyDynamicModelExecutor *>(handle->dynamic_model_executor_.get());
+  EXPECT_EQ(executor->ExceptionNotify(0, 100), SUCCESS);
   executor->OnInputsReady(req_msg_mbuf, resp_msg_mbuf);
   executor->UnloadModel();
   EXPECT_EQ(executor->data_ret_code_, 0);

@@ -22,6 +22,7 @@ class ProxyDynamicModelExecutor : public DynamicModelExecutor {
   Status Initialize() override;
   void Finalize() override;
   Status ClearModel(const int32_t clear_type) override;
+  Status ExceptionNotify(uint32_t type, uint64_t trans_id) override;
   uint32_t GetRuntimeModelId() const;
  protected:
   Status LoadWithAicpuSd(const GeRootModelPtr &root_model, const ModelQueueParam &model_queue_param) override;
