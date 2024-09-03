@@ -25,7 +25,7 @@
 
 namespace ge {
 namespace {
-const float kMinistBias = 1e-6;
+const float kMinistBias = 1e-6f;
 const float kAspectRationBase = 1.0;
 const size_t kBoundarySize = 4;
 const size_t kOutputDescFirstIndex = 0;
@@ -120,7 +120,7 @@ Status SsdPriorboxKernel::GetPriorListParam(const OpDescPtr &op_desc, std::vecto
     return PARAM_INVALID;
   }
   std::vector<float> aspect_ratios;
-  aspect_ratios.push_back(SSD_PRIORBOX_ASPECT_RATIO_VALUE);
+  aspect_ratios.push_back(static_cast<float>(SSD_PRIORBOX_ASPECT_RATIO_VALUE));
   for (size_t i = 0; i < aspect_ratio_list.size(); i++) {
     float ar = aspect_ratio_list.at(i);
     bool already_exist =
@@ -128,7 +128,7 @@ Status SsdPriorboxKernel::GetPriorListParam(const OpDescPtr &op_desc, std::vecto
     if (!already_exist) {
       aspect_ratios.push_back(ar);
       if (flip) {
-        aspect_ratios.push_back(1. / ar);  // 1. reciprocal
+        aspect_ratios.push_back(1.0f / ar);  // 1. reciprocal
       }
     }
   }
@@ -249,7 +249,7 @@ std::unique_ptr<float[]> SsdPriorboxKernel::BoundaryCalulate(int32_t dim_size, i
       float center_x = (width_index + offset) * step_width;
       float center_y = (height_index + offset) * step_height;
       for (size_t size_index = 0; size_index < min_sizes.size(); ++size_index) {
-        int32_t min_size = min_sizes[size_index];
+        int32_t min_size = static_cast<int32_t>(min_sizes[size_index]);
         // first prior: aspect_ratio = 1, size = min_size
         float box_width = min_size;
         float box_height = min_size;
@@ -259,9 +259,9 @@ std::unique_ptr<float[]> SsdPriorboxKernel::BoundaryCalulate(int32_t dim_size, i
           output_data[idx++] = boundaries[index++];
         }
         if (!max_sizes.empty()) {
-          int32_t max_size = max_sizes[size_index];
-          // second prior: aspect_ratio = 1, size = sqrt(min_size * max_size)
-          box_width = sqrt(min_size * max_size);
+          int32_t max_size = static_cast<int32_t>(max_sizes[size_index]);
+          // second prior: aspect_ratio = 1, size = sqrtf(min_size * max_size)
+          box_width = sqrtf(min_size * max_size);
           DataCalulate(center_x, center_y, box_width, box_width, img_width, img_height, boundaries);
           index = 0;
           while (index < kBoundarySize) {
@@ -275,8 +275,8 @@ std::unique_ptr<float[]> SsdPriorboxKernel::BoundaryCalulate(int32_t dim_size, i
           if (fabs(aspect_ratio - kAspectRationBase) < kMinistBias) {  // aspect ration base:1.
             continue;
           }
-          box_width = min_size * sqrt(aspect_ratio);
-          box_height = min_size / sqrt(aspect_ratio);
+          box_width = min_size * sqrtf(aspect_ratio);
+          box_height = min_size / sqrtf(aspect_ratio);
           DataCalulate(center_x, center_y, box_width, box_height, img_width, img_height, boundaries);
           index = 0;
           while (index < kBoundarySize) {
