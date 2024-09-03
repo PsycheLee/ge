@@ -30,6 +30,7 @@
 #include "engine/aicpu/graph_builder/bg_aicpu_arg.h"
 #include "aicpu_args_handler.h"
 #include "block_op_utils.h"
+#include "kernel/kernel_log.h"
 #include "kernel/memory/mem_block.h"
 #include "kernel/memory/host_mem_allocator.h"
 #include "core/utils/tensor_utils.h"
@@ -369,6 +370,8 @@ ge::graphStatus AllocHostCpuOutputMemory(KernelContext *context) {
 
   if ((out_tensor_data->GetAddr() == nullptr) || (out_tensor_data->GetSize() < size)) {
     auto host_block = gert_allocator->Malloc(size);
+    KERNEL_CHECK_NOTNULL(host_block);
+    KERNEL_CHECK(host_block->GetAddr() != nullptr, "malloc failed, tensor size=%zu", size);
     *out_tensor_data = {size, gert_allocator->GetPlacement(), gert_allocator->GetStreamId(), host_block};
   }
   return ge::GRAPH_SUCCESS;

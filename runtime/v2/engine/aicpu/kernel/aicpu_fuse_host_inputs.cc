@@ -15,6 +15,7 @@
 #include "exe_graph/runtime/storage_shape.h"
 #include "common/table_driven.h"
 #include "core/debug/kernel_tracing.h"
+#include "kernel/kernel_log.h"
 #include "kernel/memory/mem_block.h"
 #include "kernel/memory/caching_mem_allocator.h"
 #include "exe_graph/runtime/gert_mem_allocator.h"
@@ -40,7 +41,8 @@ ge::graphStatus CopyTensorToDevice(KernelContext *context, const GertTensorData 
   GE_ASSERT_NOTNULL(gert_allocator);
 
   auto mem_block = reinterpret_cast<memory::MultiStreamMemBlock *>(gert_allocator->Malloc(dst_len));
-  GE_ASSERT_NOTNULL(mem_block);
+  KERNEL_CHECK_NOTNULL(mem_block);
+  KERNEL_CHECK(mem_block->GetAddr() != nullptr, "malloc failed, tensor size=%zu", dst_len);
   KERNEL_TRACE_ALLOC_MEM(gert_allocator->GetStreamId(), mem_block, mem_block->GetAddr(), mem_block->GetSize());
   dst_tensor = TensorUtils::ToGertTensorData(mem_block, gert_allocator->GetPlacement(), gert_allocator->GetStreamId());
 

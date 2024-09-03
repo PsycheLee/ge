@@ -2692,6 +2692,10 @@ TEST_F(UtestKernelTaskInfo, KernelTaskInit_SaveExceptionInfo_EnableExceptionDump
   kernel_task_info.args_ex_.args = kernel_task_info.args_;
   kernel_task_info.args_ex_.argsSize = kernel_task_info.args_size_;
   dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  const std::string kOpDfxOptions = "_op_dfx_options";
+  const std::string kOpDfxPrintf = "printf";
+  std::vector<std::string> dfx_opts{kOpDfxPrintf};
+  ge::AttrUtils::SetListStr(op_desc, kOpDfxOptions, dfx_opts);
   model.SaveDfxInfo(op_desc->GetId(), task_def, kernel_task_info);
   auto &exception_dump = *(gert::GlobalDumper::GetInstance()->GetInnerExceptionDumpers().begin());
   EXPECT_EQ(exception_dump, &model.exception_dumper_);

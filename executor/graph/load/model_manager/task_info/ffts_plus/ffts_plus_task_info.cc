@@ -487,7 +487,7 @@ Status FftsPlusTaskInfo::CalculateTilingDataSize(const OpDescPtr &op_desc, const
 
 void FftsPlusTaskInfo::InitDumpArgs(const OpDescPtr &op_desc, const uintptr_t op_args, const size_t args_offset,
                                     const std::vector<uintptr_t> &first_level_args) {
-  if (davinci_model_->OpNeedDump(op_desc)) {
+  if (davinci_model_->OpNeedDump(op_desc) || davinci_model_->OpNeedPrint(op_desc)) {
     GELOGD("Op:%s(%s) need dump in ffts plus task info", op_desc->GetName().c_str(), op_desc->GetType().c_str());
     dump_flag_ = RT_KERNEL_FFTSPLUS_STATIC_SHAPE_DUMPFLAG;
   }
@@ -548,56 +548,70 @@ void FftsPlusTaskInfo::PostProcess(const domi::TaskDef &task_def) {
       dump_args = FindDumpArgs(op_name);
       args_size = ffts_flus_args_helper_->GetCtxArgsSize(static_cast<int32_t>(ctx_def.context_id()));
     }
+    ExtraOpInfo extra_dump_info;
     davinci_model_->SaveFftsExtraOpInfo(ctx_def, op_desc,  *this, std::make_pair(dump_args, args_size),
-                                        ffts_flus_args_helper_->GetCustToRelevantOffset());
+                                        ffts_flus_args_helper_->GetCustToRelevantOffset(), extra_dump_info);
     davinci_model_->SaveFftsDfxInfo(ctx_def, op_desc, *this);
     GELOGD(
         "ffts exception dump, ctx id:%u, ctx type:%u, op index:%u, op name:%s, "
         "task id:%u, stream id:%u, args_size:[%zu]",
         context_id, ctx_type, ctx_def.op_index(), op_name.c_str(), task_id_, stream_id_, args_size);
 
-    if (!OpNeedDump(op_desc)) {
-      GELOGD("Op %s is not in the dump list.", op_name.c_str());
-      continue;
-    }
-
-    size_t thread_id = 0U;
-    size_t thread_dim = 0U;
-    size_t thread_offset = 0U;
-    size_t real_ctx_num;
-    GetCtxSliceThreadInfo(ctx_def, thread_id, thread_dim, thread_offset);
-    std::vector<uint32_t> ctx_ids;
-    if (ge::AttrUtils::GetListInt(op_desc, gert::kContextIdList, ctx_ids) && !ctx_ids.empty()) {
-      real_ctx_num = std::min(thread_dim, ctx_ids.size());
-    } else {
-      real_ctx_num = 1U;
-      thread_offset = 0U;
-    }
-
-    for (size_t num = 0U; num < real_ctx_num; ++num) {
-      const size_t slice_idx = thread_id + num * real_ctx_num;
-      const auto &iter = dump_op_2_first_level_args_.find(op_name);
-      FirstLevelAddressInfo first_level_address_info{};
-      uintptr_t arg_addr;
-      if (iter != dump_op_2_first_level_args_.end()) {
-        arg_addr = static_cast<uintptr_t>(PtrToValue(iter->second.data()));
-        first_level_address_info.address_type = true;
-        first_level_address_info.address.assign(iter->second.begin(), iter->second.end());
-      } else if (dump_args != 0U) {
-        arg_addr = dump_args + static_cast<uintptr_t>(thread_offset * slice_idx);
-      } else {
-        GELOGW("Op %s will not be dumped because of invalid arg address.", op_name.c_str());
-        continue;
-      }
-      davinci_model_->SaveDumpTask({task_id_, stream_id_, context_id, static_cast<uint32_t>(slice_idx)}, op_desc,
-                                   arg_addr, first_level_address_info,
-                                   ffts_flus_args_helper_->GetCustToRelevantOffset());
-      GELOGD("Save ctx op %s, ctx id:%u, ctx type:%u, op index:%u, task id:%u, stream id:%u, thread id:%u",
-             op_name.c_str(), context_id, ctx_type, ctx_def.op_index(), task_id_, stream_id_, slice_idx);
-    }
+    SavePrintOrDumpTask(op_desc, ctx_def, extra_dump_info, dump_args);
   }
 
   davinci_model_->SaveFftsPlusProfilingTask(task_def, *this);
+}
+
+void FftsPlusTaskInfo::SavePrintOrDumpTask(const OpDescPtr &op_desc, const domi::FftsPlusCtxDef &ctx_def,
+                                           ExtraOpInfo &extra_dump_info, const uintptr_t &dump_args) {
+  bool need_dump = OpNeedDump(op_desc);
+  bool need_print = davinci_model_->OpNeedPrint(op_desc);
+  if (!need_dump && !need_print) {
+    GELOGD("Op %s is not in the dump list.", op_desc->GetName().c_str());
+    return;
+  }
+  size_t thread_id = 0U;
+  size_t thread_dim = 0U;
+  size_t thread_offset = 0U;
+  size_t real_ctx_num;
+  GetCtxSliceThreadInfo(ctx_def, thread_id, thread_dim, thread_offset);
+  std::vector<uint32_t> ctx_ids;
+  if (ge::AttrUtils::GetListInt(op_desc, gert::kContextIdList, ctx_ids) && !ctx_ids.empty()) {
+    real_ctx_num = std::min(thread_dim, ctx_ids.size());
+  } else {
+    real_ctx_num = 1U;
+    thread_offset = 0U;
+  }
+  const auto ctx_type = static_cast<rtFftsPlusContextType_t>(ctx_def.context_type());
+  const auto context_id = ctx_def.context_id();
+  for (size_t num = 0U; num < real_ctx_num; ++num) {
+    const size_t slice_idx = thread_id + num * real_ctx_num;
+    const auto &iter = dump_op_2_first_level_args_.find(op_desc->GetName());
+    FirstLevelAddressInfo first_level_address_info{};
+    uintptr_t arg_addr;
+    if (iter != dump_op_2_first_level_args_.end()) {
+      arg_addr = static_cast<uintptr_t>(PtrToValue(iter->second.data()));
+      first_level_address_info.address_type = true;
+      first_level_address_info.address.assign(iter->second.begin(), iter->second.end());
+    } else if (dump_args != 0U) {
+      arg_addr = dump_args + static_cast<uintptr_t>(thread_offset * slice_idx);
+    } else {
+      GELOGW("Op %s will not be dumped because of invalid arg address.", op_desc->GetName().c_str());
+      continue;
+    }
+    if (need_dump) {
+      davinci_model_->SaveDumpTask({task_id_, stream_id_, context_id, static_cast<uint32_t>(slice_idx)}, op_desc,
+          arg_addr, first_level_address_info, ffts_flus_args_helper_->GetCustToRelevantOffset());
+    }
+    if (need_print) {
+      davinci_model_->SavePrintDumpTask({task_id_, stream_id_, context_id, static_cast<uint32_t>(slice_idx)}, op_desc,
+          arg_addr, first_level_address_info);
+      davinci_model_->SavePrintWorkInfo(op_desc, extra_dump_info.workspace_info);
+    }
+    GELOGD("Save ctx op %s, ctx id:%u, ctx type:%u, op index:%u, task id:%u, stream id:%u, thread id:%u",
+           op_desc->GetName().c_str(), context_id, ctx_type, ctx_def.op_index(), task_id_, stream_id_, slice_idx);
+  }
 }
 
 int64_t FftsPlusTaskInfo::ParseOpIndex(const domi::TaskDef &task_def) const {

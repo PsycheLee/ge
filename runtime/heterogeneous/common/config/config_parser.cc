@@ -308,9 +308,7 @@ Status ConfigParser::InitAllNodeConfig(const std::vector<ClusterConfig> &cluster
   int32_t cluster_index = -1;
   int32_t node_id = 0;
   std::map<std::string, uint32_t> node_to_index;
-  int32_t support_flowgw = 0;
-  (void) rtGetDeviceCapability(0, RT_MODULE_TYPE_SYSTEM, FEATURE_TYPE_MEMQ_EVENT_CROSS_DEV, &support_flowgw);
-  GEEVENT("Check has host flowgw success, support_flowgw = %d.", support_flowgw);
+  int32_t support_host_flowgw = 0;
   for (const auto &cluster : clusters) {
     cluster_index++;
     int32_t node_index = -1;
@@ -318,8 +316,11 @@ Status ConfigParser::InitAllNodeConfig(const std::vector<ClusterConfig> &cluster
     for (const auto &node : cluster.node_list) {
       node_index++;
       auto new_node = node;
-      for (auto &dev_config : new_node.device_list) {
-        dev_config.support_flowgw = (dev_config.device_type == CPU && support_flowgw == 0) ? false : true;
+      if (new_node.is_local && new_node.device_list.size() > 1) {
+        const auto device_id = new_node.device_list[0].device_id;
+        (void) rtGetDeviceCapability(device_id, RT_MODULE_TYPE_SYSTEM, FEATURE_TYPE_MEMQ_EVENT_CROSS_DEV,
+                                     &support_host_flowgw);
+        GEEVENT("Check has host flowgw success, support_flowgw = %d.", support_host_flowgw);
       }
       GE_CHK_STATUS_RET(CheckProtocolType(protocol), "Failed to check protocol.");
       GE_CHK_STATUS_RET(InitNodeResourceType(node_type_to_node_resource_type,
@@ -335,6 +336,15 @@ Status ConfigParser::InitAllNodeConfig(const std::vector<ClusterConfig> &cluster
       }
       node_to_index[node.ipaddr] = node_configs.size();
       node_configs.emplace_back(new_node);
+    }
+  }
+  for (auto &node : node_configs) {
+    int32_t tmp_host_flowgw = support_host_flowgw;
+    if (!node.is_local && node.device_list.size() == 1 && node.device_list[0].device_type == CPU) {
+      tmp_host_flowgw = 0;
+    }
+    for (auto &dev_config : node.device_list) {
+      dev_config.support_flowgw = (dev_config.device_type == CPU && tmp_host_flowgw == 0) ? false : true;
     }
   }
 

@@ -101,8 +101,6 @@ class UdfExecutorClient : public PneExecutorClient {
 
  private:
   static std::atomic<uint64_t> load_model_message_id_;
-  static std::mutex vec_mutex_;
-  static std::map<std::string, std::mutex> model_path_mutexs_;
   std::vector<std::string> load_model_message_paths_;
   std::mutex stat_mutex_;
   std::map<pid_t, ProcStatus> sub_proc_stat_flag_;

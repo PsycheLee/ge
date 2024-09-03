@@ -23,6 +23,7 @@
 #include "common/plugin/ge_util.h"
 #include "core/debug/kernel_tracing.h"
 #include "exe_graph/runtime/gert_mem_allocator.h"
+#include "kernel/kernel_log.h"
 #include "kernel/memory/caching_mem_allocator.h"
 #include "core/executor/tprt_graph/executor/critical_section_config.h"
 #include "core/utils/tensor_utils.h"
@@ -94,7 +95,8 @@ ge::graphStatus AllocSpecifiedMem(KernelContext *context) {
   auto tensor_data_info = static_cast<TensorData**>(tensor_data_vec->MutableData());
   for (size_t i = 0; i < tensor_num; ++i) {
     auto mem_block = reinterpret_cast<memory::MultiStreamMemBlock *>(gert_allocator->Malloc(shape_sizes_data[i]));
-    GE_ASSERT_NOTNULL(mem_block);
+    KERNEL_CHECK_NOTNULL(mem_block);
+    KERNEL_CHECK(mem_block->GetAddr() != nullptr, "malloc failed, tensor size=%zu", shape_sizes_data[i]);
     tensor_data_info[i] = new (std::nothrow) TensorData();
     GE_ASSERT_NOTNULL(tensor_data_info[i]);
     *(tensor_data_info[i]) =

@@ -303,7 +303,8 @@ Status FftsPlusProtoTransfer::InitAicAivCtx(const domi::FftsPlusCtxDef &task_def
   rtFftsPlusAicAivCtx_t *const ctx = PtrToPtr<rtFftsPlusComCtx_t, rtFftsPlusAicAivCtx_t>(com_ctx);
   GE_CHECK_NOTNULL(ctx);
   const domi::FftsPlusAicAivCtxDef &ctx_def = task_def.aic_aiv_ctx();
-  if ((task_def.op_type() != domi::FftsPlusCtxDef::ATOMIC) && (is_dump_ != nullptr) && (is_dump_(op_desc_))) {
+  if (((task_def.op_type() != domi::FftsPlusCtxDef::ATOMIC) && (is_dump_ != nullptr) && (is_dump_(op_desc_))) ||
+      davinci_model_->OpNeedPrint(op_desc_)) {
     ctx->dumpSwitch = static_cast<uint8_t>(true);
   }
 
@@ -481,20 +482,17 @@ Status FftsPlusProtoTransfer::InitMixAicAivCtx(const domi::FftsPlusCtxDef &task_
   rtFftsPlusMixAicAivCtx_t *const ctx = PtrToPtr<rtFftsPlusComCtx_t, rtFftsPlusMixAicAivCtx_t>(com_ctx);
   GE_CHECK_NOTNULL(ctx);
   const domi::FftsPlusMixAicAivCtxDef &ctx_def = task_def.mix_aic_aiv_ctx();
-  if (is_dump_ != nullptr && is_dump_(op_desc_)) {
+  if ((is_dump_ != nullptr && is_dump_(op_desc_)) || davinci_model_->OpNeedPrint(op_desc_)) {
     ctx->dumpSwitch = static_cast<uint8_t>(true);
   }
-
   uint32_t schedule_mode = ctx_def.schem();
   GetScheduleModeFromRunInfo(schedule_mode);
   ctx->schem = static_cast<uint16_t>(schedule_mode & k2BitsMask);
   GELOGD("OpName: %s set schedule mode: %u", op_desc_->GetNamePtr(), static_cast<uint32_t>(ctx->schem));
-
   if (block_dim_ != 0U) {
     ctx->nonTailBlockdim = static_cast<uint16_t>(block_dim_);
     ctx->tailBlockdim = static_cast<uint16_t>(block_dim_);
   }
-
   const uint64_t task_param_ptr_base =
       static_cast<uint64_t>(args_base_ + (sizeof(void *) * ffts_plus_args_helper_->GetIoAddrSize()));
   GELOGD("FftsPlusMixAicAivCtxDef: task param addr is %lu.", task_param_ptr_base);
@@ -513,7 +511,6 @@ Status FftsPlusProtoTransfer::InitMixAicAivCtx(const domi::FftsPlusCtxDef &task_
     ffts_plus_args_helper_->AppendIoAddrs(mode_addr);
     GELOGD("save mode addr:0x%lx to mix_aic/mix_aiv args.", mode_addr);
   }
-
   if (qos_is_enable_) {
     uint32_t parallel_group_id = static_cast<uint32_t>(QosStreamGroupId::STREAM_DEFAULT_GROUP_ID);
     (void)AttrUtils::GetInt(op_desc_, ATTR_NAME_PARALLEL_GROUP_ID, parallel_group_id);
@@ -528,7 +525,6 @@ Status FftsPlusProtoTransfer::InitMixAicAivCtx(const domi::FftsPlusCtxDef &task_
     GELOGD("Context thread dim is zero, Dynamic shape mode.");
     return SUCCESS;
   }
-
   if (ctx->atm == 0U) {
     std::vector<std::string> name_prefixes;
     (void)AttrUtils::GetListStr(op_desc_, ATTR_NAME_KERNEL_NAMES_PREFIX, name_prefixes);
@@ -537,7 +533,6 @@ Status FftsPlusProtoTransfer::InitMixAicAivCtx(const domi::FftsPlusCtxDef &task_
   } else {
     GE_CHK_STATUS_RET(InitAutoMixAicAivCtx(ctx_def, *ctx, start_addr), "Init MixAicAivCtx in auto mode failed");
   }
-
   return SUCCESS;
 }
 

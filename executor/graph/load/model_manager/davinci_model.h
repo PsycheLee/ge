@@ -557,7 +557,7 @@ class DavinciModel {
 
   void SaveFftsExtraOpInfo(const domi::FftsPlusCtxDef &ctx_def, const OpDescPtr &op_desc, const TaskInfo &task_info,
                            const std::pair<uintptr_t, size_t> &args,
-                           const std::map<uint64_t, uint64_t> &cust_to_relevant_offset);
+                           const std::map<uint64_t, uint64_t> &cust_to_relevant_offset, ExtraOpInfo &extra_dump_info);
   void SaveFftsDfxInfo(const domi::FftsPlusCtxDef &ctx_def, const OpDescPtr &op_desc, const TaskInfo &task_info);
 
   void SaveDumpTask(const OpDescInfoId &id, const shared_ptr<OpDesc> &op_desc, const uintptr_t args,
@@ -566,8 +566,17 @@ class DavinciModel {
     data_dumper_.SaveDumpTask(id, op_desc, args, first_level_address_info, cust_to_relevant_offset);
   }
 
+  void SavePrintDumpTask(const OpDescInfoId &id, const shared_ptr<OpDesc> &op_desc, const uintptr_t args,
+                    const FirstLevelAddressInfo &first_level_address_info = {false, {}}) {
+    data_dumper_.SavePrintDumpTask(id, op_desc, args, first_level_address_info);
+  }
+
   void SaveWorkInfo(const shared_ptr<OpDesc> &op_desc, std::vector<std::pair<uintptr_t, int64_t>> &space_addr) {
     data_dumper_.SetWorkSpaceAddr(op_desc, space_addr);
+  }
+
+  void SavePrintWorkInfo(const shared_ptr<OpDesc> &op_desc, std::vector<std::pair<uintptr_t, int64_t>> &space_addr) {
+    data_dumper_.SetWorkSpaceAddrForPrint(op_desc, space_addr);
   }
 
   Status DumpExceptionInfo(const std::vector<rtExceptionInfo> &exception_infos) {
@@ -593,6 +602,8 @@ class DavinciModel {
   }
 
   bool OpNeedDump(const OpDescPtr &op_desc);
+
+  bool OpNeedPrint(const OpDescPtr &op_desc) const;
 
   bool IsDumpLayerOpModelEnable() const {
     return GetDumpProperties().IsDumpLayerOpModelEnable();

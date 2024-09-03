@@ -5052,11 +5052,11 @@ void DavinciModel::InitExceptionDumpInfo(const OpDescPtr &op_desc, uintptr_t arg
 
 void DavinciModel::SaveFftsExtraOpInfo(const domi::FftsPlusCtxDef &ctx_def, const OpDescPtr &op_desc,
                                        const TaskInfo &task_info, const std::pair<uintptr_t, size_t> &args,
-                                       const std::map<uint64_t, uint64_t> &cust_to_relevant_offset) {
+                                       const std::map<uint64_t, uint64_t> &cust_to_relevant_offset,
+                                       ExtraOpInfo &extra_dump_info) {
   if (args.first == 0UL) {
     return;
   }
-  ExtraOpInfo extra_dump_info;
   InitExceptionDumpInfo(op_desc, args.first, args.second, cust_to_relevant_offset, extra_dump_info);
 
   std::shared_ptr<optiling::utils::OpRunInfo> tiling_info = nullptr;
@@ -5087,8 +5087,21 @@ bool DavinciModel::OpNeedDump(const OpDescPtr &op_desc) {
   return false;
 }
 
+bool DavinciModel::OpNeedPrint(const OpDescPtr &op_desc) const {
+  const std::string kOpDfxOptions = "_op_dfx_options";
+  const std::string kOpDfxPrintf = "printf";
+  std::vector<std::string> dfx_opts;
+  if (!ge::AttrUtils::GetListStr(op_desc, kOpDfxOptions, dfx_opts) ||
+      (std::find(dfx_opts.begin(), dfx_opts.end(), kOpDfxPrintf) == dfx_opts.end())) {
+    GELOGD("op[%s] dose not have print dfx option", op_desc->GetName().c_str());
+    return false;
+  }
+  return true;
+}
+
 void DavinciModel::SaveDfxInfo(const uint32_t op_idx, const domi::TaskDef &task_def, const TaskInfo &task_info) {
   const OpDescPtr &op_desc = GetOpByIndex(op_idx);
+  GELOGD("Start to SaveDfxinfo for op[%s]", op_desc->GetName().c_str());
   if (op_desc == nullptr) {
     GELOGW("Node not found for profiling, index: %u", op_idx);
     return;
@@ -5107,6 +5120,10 @@ void DavinciModel::SaveDfxInfo(const uint32_t op_idx, const domi::TaskDef &task_
                         extra_dump_info);
   if (GetAiCpuCustFlag()) {
     SaveWorkInfo(op_desc, extra_dump_info.workspace_info);
+  }
+  if (OpNeedPrint(op_desc)) {
+    SavePrintDumpTask({task_info.GetTaskID(), task_info.GetStreamId(), 0U, 0U}, op_desc, task_info.GetDumpArgs(), {});
+    SavePrintWorkInfo(op_desc, extra_dump_info.workspace_info);
   }
   task_info.GetTilingKeyAndData(extra_dump_info.tiling_key, extra_dump_info.tiling_data);
   exception_dumper_.SaveDumpOpInfo(op_desc, extra_dump_info, task_info.GetTaskID(), task_info.GetStreamId(),

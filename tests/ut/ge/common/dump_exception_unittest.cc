@@ -426,7 +426,7 @@ TEST_F(UTEST_dump_exception, SaveLiteException_mc2) {
   op_desc->SetWorkspaceBytes(dim);
   ge::diagnoseSwitch::EnableLiteExceptionDump();
   const uint64_t pld = std::numeric_limits<uint64_t>::max();
-  std::vector<size_t> l0_dump_list_{0, 1, pld, pld, 2, 3,4};
+  std::vector<size_t> l0_dump_list_{0, 1, pld, pld, 2, 3, 4};
   ReportL0ExceptionDumpInfo(op_desc, l0_dump_list_);
   const auto &units = DumpStub::GetInstance().GetUnits();
   EXPECT_TRUE(!units.empty());
@@ -470,5 +470,33 @@ TEST_F(UTEST_dump_exception, SaveLiteException_ifa) {
   EXPECT_EQ(size_list[4], 16);
   EXPECT_EQ(size_list[5], 36);
   EXPECT_EQ(size_list[10], 1000);
+}
+
+TEST_F(UTEST_dump_exception, SaveLiteException_need_assert) {
+  DumpStub::GetInstance().Clear();
+  auto op_desc = std::make_shared<OpDesc>("IncreFlashAttention", "IncreFlashAttention");
+  std::vector<int64_t> dim1(2, 1);
+  GeShape shape1(dim1);
+  GeTensorDesc tensor_desc1(shape1, FORMAT_NCHW, DT_INT32);
+  op_desc->AddInputDesc(tensor_desc1);
+
+  std::vector<int64_t> dim2(2, 2);
+  GeShape shape2(dim2);
+  GeTensorDesc tensor_desc2(shape2, FORMAT_NCHW, DT_INT32);
+  op_desc->AddOutputDesc(tensor_desc2);  // out
+  op_desc->SetWorkspaceBytes({1000});   // ws
+
+  const std::string kOpDfxOptions = "_op_dfx_options";
+  const std::string kOpDfxAssert = "assert";
+  std::vector<std::string> dfx_opts{kOpDfxAssert};
+  ge::AttrUtils::SetListStr(op_desc, kOpDfxOptions, dfx_opts);
+
+  std::vector<size_t> l0_dump_list_{0, 1, 2};
+  ReportL0ExceptionDumpInfo(op_desc, l0_dump_list_);
+  const auto &units = DumpStub::GetInstance().GetUnits();
+  EXPECT_TRUE(!units.empty());
+  auto size_list = *units.rbegin();
+  EXPECT_TRUE(size_list.size() >= 5);
+  EXPECT_EQ(size_list[4], 1000 + (kAssertWorkFlag << kDumpTypeBitNum));
 }
 }  // namespace ge

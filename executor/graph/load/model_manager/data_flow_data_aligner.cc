@@ -120,10 +120,9 @@ Status DataFlowDataAligner::PushAndAlignData(uint32_t queue_idx, const ExchangeS
   GE_ASSERT_NOTNULL(control_info.msg_info);
   std::lock_guard<std::mutex> guard(mt_);
   auto queue_find_ret = queue_idx_order_.find(queue_idx);
-  if (queue_find_ret == queue_idx_order_.end()) {
-    GELOGE(FAILED, "queue idx is invalid, queue_idx=%zu, valid idx list=%s", queue_idx, ToString(queue_idxes_).c_str());
-    return FAILED;
-  }
+  GE_ASSERT_TRUE(queue_find_ret != queue_idx_order_.end(), "queue idx is invalid, queue_idx=%u, valid idx list=%s",
+                 queue_idx, ToString(queue_idxes_).c_str());
+
   size_t idx = queue_find_ret->second;
   uint64_t trans_id = control_info.msg_info->trans_id;
   uint32_t data_label = control_info.msg_info->data_label;
@@ -147,9 +146,9 @@ Status DataFlowDataAligner::PushAndAlignData(uint32_t queue_idx, const ExchangeS
     }
   });
   GE_CHK_STATUS_RET(cache_data.Push(idx, std::move(data), control_info),
-                    "save queue_idx[%zu] trans_id[%lu] data_label[%u] to the [%zu]th cache queue failed", queue_idx,
+                    "save queue_idx[%u] trans_id[%lu] data_label[%u] to the [%zu]th cache queue failed", queue_idx,
                     trans_id, data_label, idx);
-  GELOGD("save queue_idx[%zu] trans_id[%lu] data_label[%u] to the [%zu]th cache queue success.", queue_idx, trans_id,
+  GELOGD("save queue_idx[%u] trans_id[%lu] data_label[%u] to the [%zu]th cache queue success.", queue_idx, trans_id,
          data_label, idx);
   if (cache_data.IsComplete()) {
     GELOGD("trans_id[%lu] data_label[%u] align complete.", trans_id, data_label);
@@ -208,17 +207,17 @@ Status DataFlowDataAligner::TryTakeOverLimit(std::vector<GeTensor> &data, DataFl
     auto begin = wait_align_data_.begin();
     Status ret = begin->second.Take(data, info);
     if (begin->second.IsEmpty()) {
-      GELOGW("cache size=%zu is over limit size %zu, take trans id=%lu, data label=%u finish.", wait_align_data_.size(),
+      GELOGW("cache size=%zu is over limit size %u, take trans id=%lu, data label=%u finish.", wait_align_data_.size(),
              align_attrs_.align_max_cache_num, begin->first.first, begin->first.second);
       (void)wait_align_data_.erase(begin);
     } else {
-      GELOGW("cache size=%zu is over limit size %zu, take trans id=%lu, data label=%u not finish, need take next time.",
+      GELOGW("cache size=%zu is over limit size %u, take trans id=%lu, data label=%u not finish, need take next time.",
              wait_align_data_.size(), align_attrs_.align_max_cache_num, begin->first.first, begin->first.second);
     }
     return ret;
   }
   while (wait_align_data_.size() > align_attrs_.align_max_cache_num) {
-    GELOGW("cache size=%zu is over limit size %zu, drop trans id=%lu, data label=%u.", wait_align_data_.size(),
+    GELOGW("cache size=%zu is over limit size %u, drop trans id=%lu, data label=%u.", wait_align_data_.size(),
            align_attrs_.align_max_cache_num, wait_align_data_.begin()->first.first,
            wait_align_data_.begin()->first.second);
     (void)wait_align_data_.erase(wait_align_data_.begin());

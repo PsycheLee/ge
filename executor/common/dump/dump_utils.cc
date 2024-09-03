@@ -62,8 +62,19 @@ void GetL0TensorSize(const ge::OpDescPtr &op_desc, std::vector<uint64_t> &tensor
 }  // namespace
 
 namespace ge {
+bool OpNeedAssert(const OpDescPtr &op_desc) {
+  const std::string kOpDfxOptions = "_op_dfx_options";
+  const std::string kOpDfxAssert = "assert";
+  std::vector<std::string> dfx_opts;
+  return (ge::AttrUtils::GetListStr(op_desc, kOpDfxOptions, dfx_opts) &&
+          std::find(dfx_opts.begin(), dfx_opts.end(), kOpDfxAssert) != dfx_opts.end());
+}
+
+
 Status ReportL0ExceptionDumpInfo(const OpDescPtr &op_desc, const std::vector<uint64_t> &l0_size_list) {
-  if (!gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump)) {
+  bool need_assert = OpNeedAssert(op_desc);
+  GELOGD("op[%s], need_assert[%d]", op_desc->GetName().c_str(), static_cast<int32_t>(need_assert));
+  if (!gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump) && !need_assert) {
     return SUCCESS;
   }
   std::vector<uint64_t> tensor_size_list;
@@ -77,6 +88,11 @@ Status ReportL0ExceptionDumpInfo(const OpDescPtr &op_desc, const std::vector<uin
   uint64_t *adump_addr = PtrToPtr<void, uint64_t>(rt_args_size.infoAddr);
   adump_addr[kAtomicIndex] = static_cast<uint64_t>(rt_args_size.atomicIndex);
   adump_addr[kSizeNumIndex] = static_cast<uint64_t>(io_nums);
+
+  const auto input_descs = op_desc->GetAllInputsDescPtr();
+  const auto output_descs = op_desc->GetAllOutputsDescPtr();
+  const size_t input_size = input_descs.size();
+  const size_t output_size = output_descs.size();
   for (size_t i = 0UL; i < io_nums; ++i) {
     const uint64_t cur_size = l0_size_list[i];
     const uint8_t bit_flag = static_cast<uint8_t>((cur_size >> kBit8Shift)) & 0xFFU;
@@ -91,7 +107,12 @@ Status ReportL0ExceptionDumpInfo(const OpDescPtr &op_desc, const std::vector<uin
       GE_ASSERT(cur_size < tensor_size_list.size(), "op [%s] relevant io idx [%zu] is greater than iow size:[%zu].",
                 op_desc->GetNamePtr(), cur_size, tensor_size_list.size());
       adump_addr[Adx::ADUMP_ARGS_EXCEPTION_HEAD + i] = tensor_size_list[cur_size];
+      if (need_assert && (cur_size == input_size + output_size)) {
+        GELOGI("dump op[%s] workspace for assert in static model scenario", op_desc->GetName().c_str());
+        adump_addr[Adx::ADUMP_ARGS_EXCEPTION_HEAD + i] |= (kAssertWorkFlag << kDumpTypeBitNum);
+      }
     }
+    GELOGI("Node[%s] l0 size idx[%zu], val[%lu]", op_desc->GetNamePtr(), i, l0_size_list[i]);
   }
   GE_CHK_RT_RET(rtSetExceptionExtInfo(&rt_args_size));
   return SUCCESS;
@@ -99,7 +120,9 @@ Status ReportL0ExceptionDumpInfo(const OpDescPtr &op_desc, const std::vector<uin
 
 Status UpdateL0ExceptionDumpInfoSize(const OpDescPtr &op_desc, std::vector<uint64_t> &l0_size_list,
                                      const size_t &index) {
-  if (!gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump)) {
+  bool need_assert = OpNeedAssert(op_desc);
+  GELOGD("op[%s], need_assert[%d]", op_desc->GetName().c_str(), static_cast<int32_t>(need_assert));
+  if (!gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump) && !need_assert) {
     return SUCCESS;
   }
 
@@ -109,6 +132,11 @@ Status UpdateL0ExceptionDumpInfoSize(const OpDescPtr &op_desc, std::vector<uint6
   for (size_t i = 0U; i < index; ++i) {
     GELOGI("Node[%s] l0 size idx[%zu], val[%lu]", op_desc->GetNamePtr(), i, l0_size_list[i]);
   }
+
+  const auto input_descs = op_desc->GetAllInputsDescPtr();
+  const auto output_descs = op_desc->GetAllOutputsDescPtr();
+  const size_t input_size = input_descs.size();
+  const size_t output_size = output_descs.size();
 
   std::vector<uint64_t> tensor_size_list;
   GetL0TensorSize(op_desc, tensor_size_list);
@@ -126,6 +154,10 @@ Status UpdateL0ExceptionDumpInfoSize(const OpDescPtr &op_desc, std::vector<uint6
       GE_ASSERT_TRUE(cur_size < tensor_size_list.size(), "op[%s] relevant io idx[%zu] is greater than iow size[%zu].",
                 op_desc->GetNamePtr(), cur_size, tensor_size_list.size());
       l0_size_list[i] = tensor_size_list[cur_size];
+      if (need_assert && (cur_size == input_size + output_size)) {
+        GELOGI("dump op[%s] workspace for assert in static model scenario", op_desc->GetName().c_str());
+        l0_size_list[i] |= (kAssertWorkFlag << kDumpTypeBitNum);
+      }
     }
 
     GELOGI("Node[%s] l0 size idx[%zu], val[%lu]", op_desc->GetNamePtr(), i, l0_size_list[i]);
@@ -135,7 +167,9 @@ Status UpdateL0ExceptionDumpInfoSize(const OpDescPtr &op_desc, std::vector<uint6
 }
 
 Status SetL0ExceptionSizeInfo(const OpDescPtr &op_desc, const std::vector<uint64_t> &l0_size_list) {
-  if (!gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump)) {
+  bool need_assert = OpNeedAssert(op_desc);
+  GELOGD("op[%s], need_assert[%d]", op_desc->GetName().c_str(), static_cast<int32_t>(need_assert));
+  if (!gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump) && !need_assert) {
     return SUCCESS;
   }
 

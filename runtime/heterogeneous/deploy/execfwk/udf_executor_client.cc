@@ -50,8 +50,6 @@ PneExecutorClientCreatorRegistrar<UdfExecutorClient> __attribute__((unused)) udf
 }  // namespace
 
 std::atomic<uint64_t> UdfExecutorClient::load_model_message_id_{0U};
-std::mutex UdfExecutorClient::vec_mutex_;
-std::map<std::string, std::mutex> UdfExecutorClient::model_path_mutexs_;
 
 Status UdfExecutorClient::Initialize() {
   if (DeployLocation::IsNpu()) {
@@ -395,7 +393,7 @@ Status UdfExecutorClient::ClearModelRunningData(uint32_t model_id, int32_t type,
       ret = FAILED;
     }
   }
-  GELOGI("Get respones from all udf ret = %d.", ret);
+  GELOGI("Get response from all udf ret = %d.", ret);
   return ret;
 }
 
