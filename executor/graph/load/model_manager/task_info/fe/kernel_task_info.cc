@@ -2118,7 +2118,7 @@ void KernelTaskInfo::InitFusionDumpInfo(const OpDescPtr &op_desc, const domi::Ta
     fusion_op_info_.emplace_back(fusion_op_info);
   }
 
-  if (davinci_model_->OpNeedDump(op_desc) && (!is_separately_clean_task_)) {
+  if ((davinci_model_->OpNeedDump(op_desc) && (!is_separately_clean_task_)) || davinci_model_->OpNeedPrint(op_desc)) {
     GELOGD("Op %s init dump flag", op_desc->GetName().c_str());
     dump_flag_ = IsL1FusionOp(op_desc) ? static_cast<uint32_t>(RT_FUSION_KERNEL_DUMPFLAG)
                                        : static_cast<uint32_t>(RT_KERNEL_DUMPFLAG);

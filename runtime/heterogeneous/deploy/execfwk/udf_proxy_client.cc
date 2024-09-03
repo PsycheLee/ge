@@ -48,7 +48,7 @@ Status UdfProxyClient::LoadModel(deployer::ExecutorRequest_BatchLoadModelMessage
   std::vector<deployer::ExecutorRequest_BatchLoadModelMessage> load_model_descs;
   std::vector<std::string> msg_file_paths;
   GE_CHK_STATUS_RET(DistributeAndSerializeModelDescs(load_model_desc, load_model_descs, msg_file_paths),
-                    "Distibute and seialize model desc failed.");
+                    "Distribute and serialize model desc failed.");
   GE_TIMESTAMP_START(PreLoadProcess);
   GE_CHK_STATUS_RET(PreLoadProcess(load_model_descs, msg_file_paths));
   GE_TIMESTAMP_EVENT_END(PreLoadProcess, "preloading proxy udf models during deploying");

@@ -165,7 +165,8 @@ bool IsDavinciModelExecute(const char *const kernel_type) {
   return (strcmp(kernel_type, "DavinciModelExecute") == 0);
 }
 bool IsNeedCheckOverflowNode(const char *const node_type) {
-  return IsAiCoreLaunchNode(node_type) || IsAiCpuLaunchNode(node_type) || IsLaunchFFTSPlusTaskNode(node_type);
+  return IsAiCoreLaunchNode(node_type) || IsAiCpuLaunchNode(node_type)
+    || IsLaunchFFTSPlusTaskNode(node_type) || IsExecuteOpFuncNode(node_type);
 }
 ge::Status CheckOverflow(const Node &node, const rtStream_t stream, bool &is_overflow) {
   auto timeout = ge::GetContext().StreamSyncTimeout();
@@ -1206,6 +1207,9 @@ ge::Status ExecutorDumper::SetOverflowDumpFlag(ExecutorEvent event, const Node &
     if (is_overflow) {
       overflow_dump_unit->need_overflow_dump = true;
     }
+    GELOGI("[Overflow][Dumper]Set need_overflow_dump is %s. Kernel name[%s], kernel type[%s]",
+            overflow_dump_unit->need_overflow_dump ? "true" : "false",
+            reinterpret_cast<const KernelExtendInfo *>(node.context.kernel_extend_info)->GetKernelName(), kernel_type);
   }
   return ge::SUCCESS;
 }

@@ -30,6 +30,14 @@ std::shared_ptr<DgwClient> DgwClient::GetInstance(const uint32_t deviceId, const
   return ptr;
 }
 
+std::shared_ptr<DgwClient> DgwClient::GetInstance(const uint32_t deviceId, const pid_t pid, const bool proxy) {
+  if (deviceId > 10000) {
+    return nullptr;
+  }
+  std::shared_ptr<DgwClient> ptr = std::make_shared<DgwClient>(deviceId);
+  return ptr;
+}
+
 int32_t DgwClient::Initialize(const uint32_t dgwPid,
                               const std::string procSign,
                               const bool isProxy,

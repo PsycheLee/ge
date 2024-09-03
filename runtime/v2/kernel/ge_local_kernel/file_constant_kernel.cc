@@ -94,6 +94,7 @@ ge::graphStatus AllocHbmMemForFileConstant(const size_t tensor_size, KernelConte
   KERNEL_CHECK_NOTNULL(tensor_data);
   auto mem_block = reinterpret_cast<memory::MultiStreamMemBlock *>(gert_allocator->Malloc(tensor_size));
   KERNEL_CHECK_NOTNULL(mem_block);
+  KERNEL_CHECK(mem_block->GetAddr() != nullptr, "malloc failed, tensor size=%zu", tensor_size);
   *tensor_data = TensorUtils::ToGertTensorData(
       mem_block, gert_allocator->GetPlacement(), gert_allocator->GetStreamId());
   KERNEL_TRACE(TRACE_STR_ALLOC_MEM", tensor size %zu", gert_allocator->GetStreamId(), mem_block, mem_block->GetAddr(),

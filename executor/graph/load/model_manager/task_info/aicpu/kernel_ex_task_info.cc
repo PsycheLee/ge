@@ -254,7 +254,7 @@ Status KernelExTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const
 }
 
 void KernelExTaskInfo::InitDumpFlag(const OpDescPtr &op_desc) {
-  if (davinci_model_->OpNeedDump(op_desc)) {
+  if (davinci_model_->OpNeedDump(op_desc) || davinci_model_->OpNeedPrint(op_desc)) {
     GELOGD("Op %s need init dump flag in kernel ex task info", op_desc->GetName().c_str());
     dump_flag_ = RT_KERNEL_DUMPFLAG;
   }

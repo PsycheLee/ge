@@ -9,6 +9,7 @@
 
 #include "kernel/memory/sink_weight_assigner.h"
 #include "kernel/memory/caching_mem_allocator.h"
+#include "kernel/kernel_log.h"
 #include "exe_graph/runtime/kernel_context.h"
 #include "exe_graph/runtime/tensor.h"
 #include "graph/debug/ge_attr_define.h"
@@ -86,7 +87,8 @@ ge::graphStatus GetOrCreateWeightMem(KernelContext *context) {
     GELOGI("appointed weight info is invalid, given_size[%zu], requred_size[%zu], need to alloc inner.",
            appointed_weight->weight_size, requred_size);
     auto block = gert_allocator->Malloc(requred_size);
-    GE_ASSERT_NOTNULL(block);
+    KERNEL_CHECK_NOTNULL(block);
+    KERNEL_CHECK(block->GetAddr() != nullptr, "malloc failed, tensor size[%zu]", requred_size);
     device_mem->ShareFrom({requred_size, device_mem->GetPlacement(), gert_allocator->GetStreamId(), block});
   } else {
     *device_mem = GertTensorData{const_cast<void *>(appointed_weight->weight_ptr), appointed_weight->weight_size,

@@ -12,6 +12,8 @@
 #include <cstdlib>
 #include <nlohmann/json.hpp>
 
+#include "mmpa/mmpa_api.h"
+#include "adx_datadump_server.h"
 #include "framework/common/types.h"
 #include "common/plugin/datatype_util.h"
 #include "common/sgt_slice_type.h"
@@ -19,6 +21,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/load/model_manager/model_utils.h"
 #include "graph/utils/tensor_utils.h"
+#include "graph/utils/file_utils.h"
 #include "exec_runtime/runtime_tensor_desc.h"
 
 namespace {
@@ -136,8 +139,21 @@ void DataDumper::SetWorkSpaceAddr(const std::shared_ptr<OpDesc> &op_desc,
   for (size_t i = 0U; i < op_list_.size(); ++i) {
     if (op_list_[i].op->GetId() == op_desc->GetId()) {
       for (size_t j = 0U; j < space_addr.size(); ++j) {
-        GELOGI("workspace_info addr is: %lu. %lu", space_addr[j].first, space_addr.size());
+        GELOGI("workspace_info size[%lu] and addr[0x%llx]", space_addr.size(), space_addr[j].first);
         op_list_[i].space_addr.emplace_back(space_addr[j].first);
+      }
+      break;
+    }
+  }
+}
+
+void DataDumper::SetWorkSpaceAddrForPrint(const std::shared_ptr<OpDesc> &op_desc,
+                                          std::vector<std::pair<uintptr_t, int64_t>> &space_addr) {
+  for (size_t i = 0U; i < op_print_list_.size(); ++i) {
+    if (op_print_list_[i].op->GetId() == op_desc->GetId()) {
+      for (size_t j = 0U; j < space_addr.size(); ++j) {
+        GELOGI("workspace_info size[%lu] and addr[0x%llx]", space_addr.size(), space_addr[j].first);
+        op_print_list_[i].space_addr.emplace_back(space_addr[j].first);
       }
       break;
     }
@@ -193,6 +209,21 @@ void DataDumper::SaveDumpTask(const OpDescInfoId &id, const std::shared_ptr<OpDe
                         input_tensor->GetShape().GetDims(), data_size,
                         first_level_address_info.address_type, first_level_address_info.address, {}, {}});
   }
+}
+
+void DataDumper::SavePrintDumpTask(const OpDescInfoId &id, const std::shared_ptr<OpDesc> &op_desc, const uintptr_t args,
+                                   const FirstLevelAddressInfo &first_level_address_info) {
+  if (op_desc == nullptr) {
+    GELOGE(PARAM_INVALID, "[Check][Param] Opdesc is nullptr");
+    return;
+  }
+
+  uint32_t context_id = 0U;
+  (void)AttrUtils::GetInt(op_desc, "current_context_id", context_id);
+  GELOGI("Save ascendc printf dump task %s, task id: %u, stream id: %u, context id: %u, thread id: %u.",
+         op_desc->GetName().c_str(), id.task_id, id.stream_id, context_id, id.thread_id);
+  op_print_list_.push_back({id.task_id, id.stream_id, context_id, id.thread_id, op_desc, args, true, 0, 0, {}, 0,
+                            first_level_address_info.address_type, first_level_address_info.address, {}, {}});
 }
 
 static void SetOpMappingLoopAddr(const uintptr_t step_id, const uintptr_t loop_per_iter, const uintptr_t loop_cond,
@@ -786,6 +817,38 @@ Status DataDumper::ExecuteUnLoadDumpInfo(const toolkit::aicpu::dump::OpMappingIn
   return SUCCESS;
 }
 
+Status DataDumper::GetDumpPath(std::string &dump_path) {
+  dump_path = dump_properties_.GetDumpPath();
+  if (op_print_list_.empty()) {
+    dump_path += std::to_string(device_id_) + "/";
+    GELOGD("Set dump_path[%s]", dump_path.c_str());
+    return SUCCESS;
+  }
+
+  constexpr int32_t kDumpStatus = 0;
+  // printf使用了dump流程，如果算子使能了printf，说明需要使用工具的dump
+  if(AdxDataDumpServerInit() != kDumpStatus) {
+    GELOGE(PARAM_INVALID, "[GetDumpPath][AdxDataDumpServer] failed.");
+    return PARAM_INVALID;
+  }
+
+  if (dump_path.empty()) {
+    GE_ASSERT_SUCCESS(GetAscendWorkPath(dump_path));
+    if (dump_path.empty()) {
+      ge::char_t curr_path[MMPA_MAX_PATH] = {};
+      if (mmGetCwd(&curr_path[0], MMPA_MAX_PATH) != EN_OK) {
+        GELOGW("get current path failed");
+        return FAILED;
+      }
+      dump_path = std::string(curr_path);
+    }
+    dump_path += "/printf/";
+  }
+  dump_path += std::to_string(device_id_) + "/";
+  GELOGD("Set dump_path[%s]", dump_path.c_str());
+  return SUCCESS;
+}
+
 Status DataDumper::LoadDumpInfo() {
   std::string dump_list_key;
   PrintCheckLog(dump_list_key);
@@ -795,8 +858,11 @@ Status DataDumper::LoadDumpInfo() {
   }
 
   toolkit::aicpu::dump::OpMappingInfo op_mapping_info;
-
-  const auto dump_path = dump_properties_.GetDumpPath() + std::to_string(device_id_) + "/";
+  std::string dump_path = "";
+  auto ret = GetDumpPath(dump_path);
+  if (ret != SUCCESS) {
+    return ret;
+  }
   op_mapping_info.set_dump_path(dump_path);
   if (!is_single_op_debug_) {
     GELOGD("Set model name, model id and dump step for model.");
@@ -810,9 +876,15 @@ Status DataDumper::LoadDumpInfo() {
                                                  : toolkit::aicpu::dump::DumpData::TENSOR_DUMP_DATA;
   op_mapping_info.set_dump_data(dump_data);
   SetOpMappingLoopAddr(global_step_, loop_per_iter_, loop_cond_, op_mapping_info);
-  auto ret = BuildTaskInfo(op_mapping_info);
+  ret = BuildTaskInfo(op_mapping_info);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Build][TaskInfo] failed, ret:%u, path:%s", ret, dump_path.c_str());
+    return ret;
+  }
+
+  ret = BuildTaskInfoForPrint(op_mapping_info);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Build][TaskInfoForPrint] failed, ret:%u, path:%s", ret, dump_path.c_str());
     return ret;
   }
 
@@ -820,7 +892,7 @@ Status DataDumper::LoadDumpInfo() {
 
   SetOpDebugIdToAicpu(op_debug_task_id_, op_debug_stream_id_, op_debug_addr_, op_mapping_info);
 
-  if ((!op_list_.empty()) || is_op_debug_ || is_end_graph_) {
+  if ((!op_list_.empty()) || !op_print_list_.empty() || is_op_debug_ || is_end_graph_) {
     ret = ExecuteLoadDumpInfo(op_mapping_info);
     if (ret != SUCCESS) {
       GELOGE(ret, "[Execute][LoadDumpInfo] failed, ret:%u", ret);
@@ -904,70 +976,143 @@ void DataDumper::DumpWorkspace(const InnerDumpInfo &inner_dump_info, toolkit::ai
   }
 }
 
+Status DataDumper::BuildTaskInfoForDumpOutput(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info,
+                                              const InnerDumpInfo &dump_info, toolkit::aicpu::dump::Task &task) {
+  const Status ret = DumpOutput(dump_info, task);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Dump][Output] failed, ret:%u, op:%s", ret, dump_info.op->GetName().c_str());
+    return ret;
+  }
+  DumpContext(dump_info, task);
+  GenerateOpBuffer(kDumpL1FusionOpMByteSize, task);
+  op_mapping_info.mutable_task()->Add(std::move(task));
+  return SUCCESS;
+}
+
+Status DataDumper::BuildTaskInfoForDumpInput(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info,
+                                             const InnerDumpInfo &dump_info, toolkit::aicpu::dump::Task &task) {
+  if (dump_info.is_task) {
+    const Status ret = dump_info.is_raw_address ? DumpInputWithRawAddress(dump_info, task) : DumpInput(dump_info, task);
+    if (ret != SUCCESS) {
+      GELOGE(ret, "[Dump][Input] failed, ret:%u, op:%s", ret, dump_info.op->GetName().c_str());
+      return ret;
+    }
+  }
+  DumpContext(dump_info, task);
+  GenerateOpBuffer(kDumpL1FusionOpMByteSize, task);
+  op_mapping_info.mutable_task()->Add(std::move(task));
+  return SUCCESS;
+}
+
+Status DataDumper::BuildTaskInfoForDumpAllorOpDebug(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info,
+                                                    const InnerDumpInfo &dump_info, toolkit::aicpu::dump::Task &task) {
+  DumpWorkspace(dump_info, task, dump_info.op);
+  auto ret = DumpOutput(dump_info, task);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Dump][Output] failed when in dumping all, ret:%u, op:%s", ret, dump_info.op->GetName().c_str());
+    return ret;
+  }
+  if (dump_info.is_task) {
+    ret = dump_info.is_raw_address ? DumpInputWithRawAddress(dump_info, task) : DumpInput(dump_info, task);
+    if (ret != SUCCESS) {
+      GELOGE(ret, "[Dump][Input] failed when in dumping all, ret:%u, op:%s", ret, dump_info.op->GetName().c_str());
+      return ret;
+    }
+  }
+  DumpContext(dump_info, task);
+  GenerateOpBuffer(kDumpL1FusionOpMByteSize, task);
+  op_mapping_info.mutable_task()->Add(std::move(task));
+  return SUCCESS;
+}
+
+void DataDumper::InitAicpuDumpTask(const InnerDumpInfo &dump_info, toolkit::aicpu::dump::Task &task) {
+  const auto &op_desc = dump_info.op;
+  task.set_end_graph(false);
+  task.set_task_id(dump_info.task_id);
+  task.set_stream_id(dump_info.stream_id);
+  task.mutable_op()->set_op_name(op_desc->GetName());
+  task.mutable_op()->set_op_type(op_desc->GetType());
+  if (op_desc->HasAttr("current_context_id")) {
+    task.set_task_type(toolkit::aicpu::dump::Task::FFTSPLUS);
+    task.set_context_id(dump_info.context_id);
+    GELOGD("Set task type[FFTSPLUS] and context id[%u] for op[%s]", dump_info.context_id, op_desc->GetName().c_str());
+    std::string ffts_str;
+    if (AttrUtils::GetStr(op_desc, ffts::kAttrSgtJsonInfo, ffts_str) && (!ffts_str.empty())) {
+      toolkit::aicpu::dump::OpAttr op_attr;
+      op_attr.set_name(ffts::kAttrSgtJsonInfo);
+      op_attr.set_value(ffts_str);
+      task.mutable_attr()->Add(std::move(op_attr));
+    }
+  }
+}
+
 Status DataDumper::BuildTaskInfo(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info) {
   for (const auto &op_iter : op_list_) {
     const auto &op_desc = op_iter.op;
     GELOGD("Op %s in model begin to add task in op_mapping_info.", op_desc->GetName().c_str());
     toolkit::aicpu::dump::Task task;
-    task.set_end_graph(false);
-    task.set_task_id(op_iter.task_id);
-    task.set_stream_id(op_iter.stream_id);
-    task.mutable_op()->set_op_name(op_desc->GetName());
-    task.mutable_op()->set_op_type(op_desc->GetType());
-    if (op_desc->HasAttr("current_context_id")) {
-      task.set_task_type(toolkit::aicpu::dump::Task::FFTSPLUS);
-      task.set_context_id(op_iter.context_id);
-      std::string ffts_str;
-      if (AttrUtils::GetStr(op_desc, ffts::kAttrSgtJsonInfo, ffts_str) && (!ffts_str.empty())) {
-        toolkit::aicpu::dump::OpAttr op_attr;
-        op_attr.set_name(ffts::kAttrSgtJsonInfo);
-        op_attr.set_value(ffts_str);
-        task.mutable_attr()->Add(std::move(op_attr));
-      }
-    }
+    InitAicpuDumpTask(op_iter, task);
 
+    Status ret;
     if (dump_properties_.GetDumpMode() == kDumpOutput) {
-      const Status ret = DumpOutput(op_iter, task);
+      ret = BuildTaskInfoForDumpOutput(op_mapping_info, op_iter, task);
       if (ret != SUCCESS) {
-        GELOGE(ret, "[Dump][Output] failed, ret:%u, op:%s", ret, op_desc->GetName().c_str());
         return ret;
       }
-      DumpContext(op_iter, task);
-      GenerateOpBuffer(kDumpL1FusionOpMByteSize, task);
-      op_mapping_info.mutable_task()->Add(std::move(task));
       continue;
     }
     if (dump_properties_.GetDumpMode() == kDumpInput) {
-      if (op_iter.is_task) {
-        const Status ret = op_iter.is_raw_address ? DumpInputWithRawAddress(op_iter, task) : DumpInput(op_iter, task);
-	      if (ret != SUCCESS) {
-          GELOGE(ret, "[Dump][Input] failed, ret:%u, op:%s", ret, op_desc->GetName().c_str());
-          return ret;
-        }
+      ret = BuildTaskInfoForDumpInput(op_mapping_info, op_iter, task);
+      if (ret != SUCCESS) {
+        return ret;
       }
-      DumpContext(op_iter, task);
-      GenerateOpBuffer(kDumpL1FusionOpMByteSize, task);
-      op_mapping_info.mutable_task()->Add(std::move(task));
       continue;
     }
     if ((dump_properties_.GetDumpMode() == kDumpAll) || is_op_debug_) {
-      DumpWorkspace(op_iter, task, op_desc);
-      auto ret = DumpOutput(op_iter, task);
+      ret = BuildTaskInfoForDumpAllorOpDebug(op_mapping_info, op_iter, task);
       if (ret != SUCCESS) {
-        GELOGE(ret, "[Dump][Output] failed when in dumping all, ret:%u, op:%s", ret, op_desc->GetName().c_str());
         return ret;
       }
-      if (op_iter.is_task) {
-        ret = op_iter.is_raw_address ? DumpInputWithRawAddress(op_iter, task) : DumpInput(op_iter, task);
-        if (ret != SUCCESS) {
-          GELOGE(ret, "[Dump][Input] failed when in dumping all, ret:%u, op:%s", ret, op_desc->GetName().c_str());
-          return ret;
-        }
-      }
-      DumpContext(op_iter, task);
-      GenerateOpBuffer(kDumpL1FusionOpMByteSize, task);
-      op_mapping_info.mutable_task()->Add(std::move(task));
       continue;
+    }
+  }
+  return SUCCESS;
+}
+
+Status DataDumper::BuildTaskInfoForPrint(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info) {
+  for (const auto &op_iter : op_print_list_) {
+    const auto &op_desc = op_iter.op;
+    GELOGD("Op %s in model begin to add task for print in op_mapping_info.", op_desc->GetName().c_str());
+    toolkit::aicpu::dump::Task task;
+    InitAicpuDumpTask(op_iter, task);
+
+    const std::vector<int64_t> v_workspace_size = op_desc->GetWorkspaceBytes();
+    GELOGI("dump op[%s] workspace for print in static model scenario", op_desc->GetName().c_str());
+    int64_t buffer_size = 0;
+    const std::string kOpDfxBufferSize = "_op_dfx_buffer_size";
+    if (ge::AttrUtils::GetInt(op_desc, kOpDfxBufferSize, buffer_size) && buffer_size > 0) {
+      if (v_workspace_size.empty() || buffer_size > v_workspace_size[0]) {
+        GELOGE(PARAM_INVALID, "[Check][Param] v_workspace_size is empty or buffer_size > v_workspace_size[0], "
+               "v_workspace_size[%zu], buffer_size[%ld]", v_workspace_size.size(), buffer_size);
+        return PARAM_INVALID;
+      }
+      GELOGD("v_workspace_size[0] is [%ld], buffer_size is [%ld],", v_workspace_size[0], buffer_size);
+      toolkit::aicpu::dump::Workspace space;
+      space.set_type(toolkit::aicpu::dump::Workspace::LOG);
+      space.set_size(static_cast<uint64_t>(buffer_size));
+      if (!op_iter.space_addr.empty()) {
+        GELOGD("the size of op_iter.space_addr is [%zu], op_iter.space_addr[0] is [0x%llx]",
+               op_iter.space_addr.size(), op_iter.space_addr[0]);
+        if (op_desc->HasAttr("current_context_id")) {
+          toolkit::aicpu::dump::Context ffts_context;
+          ffts_context.set_context_id(op_iter.context_id);
+          ffts_context.set_thread_id(op_iter.thread_id);
+          task.mutable_context()->Add(std::move(ffts_context));
+        }
+        space.set_data_addr(op_iter.space_addr[0]);
+        task.mutable_space()->Add(std::move(space));
+        op_mapping_info.mutable_task()->Add(std::move(task));
+      }
     }
   }
   return SUCCESS;
@@ -1042,6 +1187,14 @@ void DataDumper::UnloadDumpInfo() {
     task.set_stream_id(op_iter.stream_id);
     op_mapping_info.mutable_task()->Add(std::move(task));
   }
+
+  for (const auto &op_iter : op_print_list_) {
+    toolkit::aicpu::dump::Task task;
+    task.set_task_id(op_iter.task_id);
+    task.set_stream_id(op_iter.stream_id);
+    op_mapping_info.mutable_task()->Add(std::move(task));
+  }
+
   const auto ret = ExecuteUnLoadDumpInfo(op_mapping_info);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Execute][UnLoadDumpInfo] failed, ret:%d", ret);

@@ -192,7 +192,7 @@ Status FlowGwClient::Initialize() {
 Status FlowGwClient::InitFlowGwClient() const {
   std::string proc_sign = "";
   uint32_t count = 0;
-  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_);
+  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
   GE_CHECK_NOTNULL(dgw_client);
   constexpr uint32_t kMaxInitTimes = 30U;
   while (count++ < kMaxInitTimes) {
@@ -223,7 +223,7 @@ Status FlowGwClient::SetHcclProtocol() const {
                                      bqs::HcclProtocolType::RDMA :
                                      bqs::HcclProtocolType::TCP;
   std::vector<int32_t> results;
-  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_);
+  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
   GE_CHECK_NOTNULL(dgw_client);
   int32_t ret = dgw_client->UpdateConfig(cfg, results, kWaitTimeoutInSec);
   GE_CHK_BOOL_RET_STATUS(ret == 0, FAILED,
@@ -235,7 +235,7 @@ Status FlowGwClient::SetHcclProtocol() const {
 }
 
 Status FlowGwClient::WaitConfigEffect() {
-  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_);
+  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
   GE_CHECK_NOTNULL(dgw_client);
   int32_t ret = dgw_client->WaitConfigEffect(0, kWaitTimeoutInSec);
   GE_CHK_BOOL_RET_STATUS(ret == 0 || ret == kFlowGwNotSupport, FAILED,
@@ -248,7 +248,7 @@ Status FlowGwClient::UpdateProfiling() const {
   cfg.cmd = bqs::ConfigCmd::DGW_CFG_CMD_UPDATE_PROFILING;
   cfg.cfg.profCfg.profMode = bqs::ProfilingMode::PROFILING_OPEN;
   std::vector<int32_t> results;
-  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_);
+  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
   GE_CHECK_NOTNULL(dgw_client);
   int32_t ret = dgw_client->UpdateConfig(cfg, results, kWaitTimeoutInSec);
   GE_CHK_BOOL_RET_STATUS(ret == 0, FAILED,
@@ -258,7 +258,7 @@ Status FlowGwClient::UpdateProfiling() const {
 }
 
 Status FlowGwClient::CreateHcomHandle() {
-  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_);
+  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
   GE_CHECK_NOTNULL(dgw_client);
   int32_t res = dgw_client->CreateHcomHandle(rank_table_, rank_id_, nullptr, hcom_handle_, kWaitTimeoutInSec);
   GE_CHK_BOOL_RET_STATUS(res == 0, FAILED,
@@ -279,7 +279,7 @@ Status FlowGwClient::CreateFlowGwGroup(const std::vector<const ExchangeEndpoint 
   cfg.cfg.groupCfg.endpointNum = static_cast<uint32_t>(endpoints.size());
   cfg.cfg.groupCfg.endpoints = const_cast<bqs::Endpoint *>(&endpoints[0]);
   std::vector<int32_t> results;
-  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_);
+  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
   GE_CHECK_NOTNULL(dgw_client);
   int32_t ret = dgw_client->UpdateConfig(cfg, results, kWaitTimeoutInSec);
   GE_CHK_BOOL_RET_STATUS(ret == 0, FAILED,
@@ -295,7 +295,7 @@ Status FlowGwClient::DestroyFlowGwGroup(int32_t group_id) const {
   cfg.cmd = bqs::ConfigCmd::DGW_CFG_CMD_DEL_GROUP;
   cfg.cfg.groupCfg.groupId = group_id;
   std::vector<int32_t> results;
-  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_);
+  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
   GE_CHECK_NOTNULL(dgw_client);
   int32_t ret = dgw_client->UpdateConfig(cfg, results, kWaitTimeoutInSec);
   GE_CHK_BOOL_RET_STATUS(ret == 0, FAILED,
@@ -330,7 +330,7 @@ Status FlowGwClient::ClearFlowgwModelData(const std::set<uint32_t> &model_ids, c
   cfg.cfg.reDeployCfg.rootModelIdsAddr = static_cast<uint64_t>(reinterpret_cast<uintptr_t>((model_ids_ptr.get())));
 
   std::vector<int32_t> results;
-  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_);
+  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
   GE_CHECK_NOTNULL(dgw_client);
   int32_t ret = dgw_client->UpdateConfig(cfg, results, kWaitTimeoutInSec);
   GE_CHK_BOOL_RET_STATUS(ret == 0, FAILED,
@@ -472,7 +472,7 @@ Status FlowGwClient::BindQueues(
   cfg.cfg.routesCfg.routeNum = routes.size();
   cfg.cfg.routesCfg.routes = const_cast<bqs::Route *>(routes.data());
   std::vector<int32_t> bind_results;
-  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_);
+  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
   GE_CHECK_NOTNULL(dgw_client);
   int32_t ret = dgw_client->UpdateConfig(cfg, bind_results, kWaitTimeoutInSec);
   PrintFlowRoute(queue_routes, ret != 0);
@@ -493,7 +493,7 @@ Status FlowGwClient::UnbindQueues(
   cfg.cfg.routesCfg.routeNum = routes.size();
   cfg.cfg.routesCfg.routes = const_cast<bqs::Route *>(routes.data());
   std::vector<int32_t> results;
-  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_);
+  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
   GE_CHECK_NOTNULL(dgw_client);
   int32_t ret = dgw_client->UpdateConfig(cfg, results, kWaitTimeoutInSec);
   PrintFlowRoute(queue_routes, ret != 0);
@@ -638,7 +638,7 @@ Status FlowGwClient::DestroyHcomHandle() {
     return SUCCESS;
   }
   GEEVENT("[Destroy][Handle] begin, hcom_handle = %lu, device_id = %u, pid = %d", hcom_handle_, device_id_, pid_);
-  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_);
+  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
   GE_CHECK_NOTNULL(dgw_client);
   const int32_t ret = dgw_client->DestroyHcomHandle(hcom_handle_, kDestroyHcomWaitTimeoutInSec);
   GE_CHK_BOOL_RET_STATUS(ret == 0, FAILED,
@@ -669,7 +669,7 @@ void FlowGwClient::SetExceptionFlag() {
 Status FlowGwClient::ConfigSchedInfoToDataGw(const uint32_t device_id, const int32_t input_indice,
                                              const uint32_t input, const uint32_t output,
                                              const uint32_t root_model_id, const bool is_proxy) const {
-  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_);
+  auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
   GE_CHECK_NOTNULL(dgw_client);
 
   GE_CHK_STATUS_RET(GrantQueue(device_id, input, pid_, GrantType::kReadOnly),

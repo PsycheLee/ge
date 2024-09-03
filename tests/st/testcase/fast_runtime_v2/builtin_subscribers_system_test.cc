@@ -365,6 +365,35 @@ class BuiltinSubscribersST : public bg::BgTest {
     ASSERT_NE(model_executor, nullptr);
   }
 
+    void BuildAclnnExecutorInner(std::unique_ptr<ModelV2Executor> &model_executor, const LoweringOption &option) {
+    while (bg::ValueHolder::PopGraphFrame() != nullptr) {}
+    auto graph = ShareGraph::BuildSingleNodeGraph();
+    graph->TopologicalSorting();
+    GeModelBuilder builder(graph);
+    auto add_node = graph->FindFirstNodeMatchType("Add");
+    ge::AttrUtils::SetBool(add_node->GetOpDesc(), ge::GLOBALWORKSPACE_TYPE, true);
+    ge::AttrUtils::SetInt(add_node->GetOpDesc(), ge::ATTR_NAME_IMPLY_TYPE, 1);
+    auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
+    auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+    ASSERT_NE(exe_graph, nullptr);
+    ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
+    GertRuntimeStub fakeRuntime;
+    fakeRuntime.GetKernelStub().StubTiling();
+    ge::GeRootModelPtr root_model = std::make_shared<ge::GeRootModel>();
+    ge::AttrUtils::SetBool(graph,  ge::ATTR_SINGLE_OP_SCENE, true);
+    root_model->SetRootGraph(graph);
+    ge::ModelData model_data{};
+    root_model->SetModelName("test_model");
+    model_data.om_name = "test";
+    model_executor = ModelV2Executor::Create(exe_graph, model_data, ge_root_model);
+    auto execution_data = reinterpret_cast<const ExecutionData *>(model_executor->GetExeGraphExecutor(kMainExeGraph)->GetExecutionData());
+    for (size_t i = 0UL; i < execution_data->base_ed.node_num; ++i) {
+      const_cast<KernelExtendInfo *>(reinterpret_cast<const KernelExtendInfo *>(
+        execution_data->base_ed.nodes[i]->context.kernel_extend_info))->SetKernelType("ExecuteOpFunc");
+    }
+    ASSERT_NE(model_executor, nullptr);
+  }
+
   void BuildHcclExecutorInner(std::unique_ptr<ModelV2Executor> &model_executor, const LoweringOption &option) {
     while (bg::ValueHolder::PopGraphFrame() != nullptr) {}
     auto graph = ShareGraph::BuildSingleHcclNodeGraph();
@@ -396,6 +425,14 @@ class BuiltinSubscribersST : public bg::BgTest {
   std::unique_ptr<ModelV2Executor> BuildHcclExecutor(LoweringOption option={}) {
     std::unique_ptr<ModelV2Executor> model_executor;
     BuildHcclExecutorInner(model_executor, option);
+    // turn off profiling to prevent other cases from being affected
+    ge::diagnoseSwitch::DisableProfiling();
+    return model_executor;
+  }
+  
+    std::unique_ptr<ModelV2Executor> BuildAclnnExecutor(LoweringOption option={}) {
+    std::unique_ptr<ModelV2Executor> model_executor;
+    BuildAclnnExecutorInner(model_executor, option);
     // turn off profiling to prevent other cases from being affected
     ge::diagnoseSwitch::DisableProfiling();
     return model_executor;
@@ -771,6 +808,76 @@ TEST_F(BuiltinSubscribersST, OverflowDump_AicoreOp) {
   rtStreamDestroy(stream);
   unsetenv("SYNCSTREAM_OVERFLOW_RET");
 }
+
+/**
+ * 用例描述：开启溢出检测+Aicore溢出
+ *
+ * 预置条件：
+ * 1. 包含fake Add算子的v2执行器
+ * 2. 流同步接口打桩返回溢出码
+ *
+ * 测试步骤：
+ * 1. 构造单算子Add的计算图
+ * 2. lowering、加载计算图
+ * 3. 使能aclnn 算子的overflow dump
+ * 4. 构造输入Tensor，shape为[2048]，输出Tensor的shape为[2048]，执行
+ *
+ * 预期结果：
+ * 1. 执行成功
+ * 2. 校验传入aicpu launch接口的地址与add算子的输入输出地址一致
+ * 3. 校验传入aicpu launch接口的shape与add算子的shape一致
+ */
+TEST_F(BuiltinSubscribersST, OverflowDump_ExecuteFuncOp) {
+  ge::diagnoseSwitch::EnableOverflowDump();
+  mmSetEnv("SYNCSTREAM_OVERFLOW_RET", "aicore", 1);  // for rtStreamSynchronizeWithTimeout stub
+  ge::DumpProperties dump_properties;
+  dump_properties.InitInferOpDebug(); // open debug dump
+  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
+  ASSERT_EQ(ge::DumpManager::GetInstance().GetDumpProperties(0).IsOpDebugOpen(), true);
+
+  auto model_executor = BuildAclnnExecutor();
+  RtSession rt_session(ge::kInferSessionId);
+  GertRuntimeStub stub;
+  stub.GetRtsRuntimeStub().Clear();
+  rtStream_t stream;
+  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+  EXPECT_EQ(model_executor->Load({i3.value}, {&rt_session}), ge::GRAPH_SUCCESS);
+  auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
+  auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
+  auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
+  auto inputs = FakeTensors({2048}, 2, (void *)mem_block_2.get());
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+
+  ASSERT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
+  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
+                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
+            ge::GRAPH_SUCCESS);
+
+  // check dump_op
+  auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("DumpDataInfo");
+  ASSERT_NE(cpu_args, nullptr);
+  EXPECT_EQ(cpu_args->GetStream(), stream);
+  EXPECT_EQ(cpu_args->GetKernelName(), "DumpDataInfo");
+  EXPECT_EQ(cpu_args->GetArgSize(), sizeof(aicpu::AicpuParamHead) + (2UL * sizeof(uint64_t)));
+  toolkit::aicpu::dump::OpMappingInfo op_mapping_info;
+  op_mapping_info.ParseFromString(cpu_args->GetSerializeDumpInfo());
+  EXPECT_EQ(op_mapping_info.task_size(), 1UL);
+  toolkit::aicpu::dump::Task task = op_mapping_info.task(0);
+  EXPECT_EQ(task.input().at(0).address(), reinterpret_cast<uintptr_t>((void *)mem_block_2.get()));
+  EXPECT_EQ(task.input().at(1).address(), reinterpret_cast<uintptr_t>((void *)mem_block_2.get()));
+  EXPECT_EQ(task.output().at(0).address(), reinterpret_cast<uintptr_t>((void *)mem_block_1.get()));
+  EXPECT_EQ(task.input().at(0).shape().dim(0), 2048UL);
+  EXPECT_EQ(task.input().at(1).shape().dim(0), 2048UL);
+  EXPECT_EQ(task.output().at(0).shape().dim(0), 2048UL);
+
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+  ge::diagnoseSwitch::DisableDumper();
+  rtStreamDestroy(stream);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  unsetenv("SYNCSTREAM_OVERFLOW_RET");
+}
+
 /**
  * 用例描述：开启溢出检测+Aicpu不溢出
  *

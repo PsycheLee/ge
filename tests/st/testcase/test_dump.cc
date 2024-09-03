@@ -247,6 +247,87 @@ TEST_F(DumpTest, LoadDumpInfo_success) {
   data_dumper.ReLoadDumpInfo();
 }
 
+TEST_F(DumpTest, LoadDumpInfo_fail) {
+  ComputeGraphPtr graph = make_shared<ComputeGraph>("default");
+  RuntimeParam rts_param;
+
+  DataDumper data_dumper(&rts_param);
+  data_dumper.DumpShrink();
+  data_dumper.SetModelName("test");
+  data_dumper.SetModelId(11);
+  data_dumper.SaveEndGraphId(0U, 0U);
+  data_dumper.SetComputeGraph(graph);
+  data_dumper.need_generate_op_buffer_ = true;
+
+  toolkit::aicpu::dump::Task task;
+  DataDumper::InnerDumpInfo inner_dump_info{};
+
+  auto op_desc = std::make_shared<ge::OpDesc>("conv", "conv");
+  op_desc->SetStreamId(0);
+  op_desc->SetId(0);
+  op_desc->SetWorkspace({});
+  op_desc->SetInputOffset({100, 200});
+  op_desc->SetOutputOffset({100, 200});
+  GeTensorDesc tensor(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  ge::AttrUtils::SetStr(tensor, ATTR_DATA_DUMP_REF, "conv:input:1");
+  op_desc->AddInputDesc(tensor);
+  data_dumper.SaveDumpTask({0, 0, 0, 0}, op_desc, 0);
+  graph->AddNode(op_desc);
+  inner_dump_info.op = op_desc;
+  data_dumper.dump_properties_.SetDumpMode(std::string("all"));
+  data_dumper.is_op_debug_ = true;
+  EXPECT_NE(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
+  data_dumper.dump_properties_.SetDumpMode(std::string("input"));
+  EXPECT_NE(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
+}
+
+TEST_F(DumpTest, BuildTaskInfoForPrint_success) {
+  RuntimeParam rts_param;
+  DataDumper data_dumper(&rts_param);
+  data_dumper.SetModelName("test");
+  data_dumper.SetModelId(2333);
+  auto op_desc = std::make_shared<ge::OpDesc>("conv", "conv");
+  op_desc->SetStreamId(0);
+  op_desc->SetId(0);
+  op_desc->SetWorkspace({});
+  op_desc->SetWorkspaceBytes({});
+  op_desc->SetInputOffset({100, 200});
+  op_desc->SetOutputOffset({100, 200});
+  (void)AttrUtils::SetInt(op_desc, "current_context_id", 1);
+
+  EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
+
+  data_dumper.SavePrintDumpTask({0, 0, 0, 0}, nullptr, 0);
+  data_dumper.SavePrintDumpTask({0, 0, 0, 0}, op_desc, 0);
+
+  EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
+
+  std::string dump_path = "/tmp/";
+  DumpProperties dump_properties;
+  dump_properties.SetDumpPath(dump_path);
+  data_dumper.SetDumpProperties(dump_properties);
+
+  int64_t buffer_size = 23;
+  const std::string kOpDfxBufferSize = "_op_dfx_buffer_size";
+  ge::AttrUtils::SetInt(op_desc, kOpDfxBufferSize, buffer_size);
+  op_desc->SetWorkspaceBytes(vector<int64_t>{32});
+  EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
+
+  std::vector<std::pair<uintptr_t, int64_t>> space_addr = {{static_cast<uintptr_t>(23333), 0}};
+  data_dumper.SetWorkSpaceAddrForPrint(op_desc, space_addr);
+  EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
+
+  op_desc->SetWorkspaceBytes(vector<int64_t>{10});
+  EXPECT_NE(data_dumper.LoadDumpInfo(), SUCCESS);
+  data_dumper.UnloadDumpInfo();
+}
+
 TEST_F(DumpTest, DataDump_ReloadForStaticGraph) {
   auto shared_model = MakeShared<DavinciModel>(0, nullptr);
   uint32_t davinci_model_id = 0U;

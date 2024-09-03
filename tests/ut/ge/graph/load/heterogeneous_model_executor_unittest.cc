@@ -691,6 +691,22 @@ TEST_F(HeterogeneousModelExecutorTest, TestFeedDataWithSingleInputSuccess) {
   ExecutionRuntime::handle_ = original_handle;
 }
 
+TEST_F(HeterogeneousModelExecutorTest, TestFetchDataSameElement) {
+  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
+  for (size_t i = 0; i < default_executor_->output_queue_attrs_.size(); ++i) {
+    default_executor_->output_is_no_tiling_[i] = true;
+    default_executor_->output_tensor_sizes_[i] = 1 * 1 * 224 * 224 * 10;
+  }
+
+  auto original_handle = ExecutionRuntime::handle_;
+  ExecutionRuntime::handle_ = (void*)0x12345678;
+  DataFlowInfo info;
+  std::vector<GeTensor> outputs;
+  Status ret = default_executor_->FetchData({0, 0}, outputs, info, 1000U);
+  ExecutionRuntime::handle_ = original_handle;
+  ASSERT_NE(ret, SUCCESS);
+}
+
 TEST_F(HeterogeneousModelExecutorTest, TestFetchDataSuccess) {
   ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
   for (size_t i = 0; i < default_executor_->output_queue_attrs_.size(); ++i) {
