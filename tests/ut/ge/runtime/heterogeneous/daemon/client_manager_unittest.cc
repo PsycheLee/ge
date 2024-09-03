@@ -85,13 +85,9 @@ class DaemonClientManagerTest : public testing::Test {
   }
 };
 
-TEST_F(DaemonClientManagerTest, run_initialize) {
+TEST_F(DaemonClientManagerTest, run_initialize_and_finalize) {
   DaemonClientManager client_manager;
-  client_manager.Initialize();
-}
-
-TEST_F(DaemonClientManagerTest, run_finalize) {
-  DaemonClientManager client_manager;
+  ASSERT_EQ(client_manager.Initialize(), SUCCESS);
   client_manager.Finalize();
 }
 
@@ -106,16 +102,11 @@ TEST_F(DaemonClientManagerTest, run_create_client_success) {
 
 }
 
-TEST_F(DaemonClientManagerTest, run_close_client) {
+TEST_F(DaemonClientManagerTest, run_close_and_get_client_failed) {
   DaemonClientManager client_manager;
   int64_t client_id = 0;
-  client_manager.CloseClient(client_id);
-}
-
-TEST_F(DaemonClientManagerTest, run_get_client) {
-  DaemonClientManager client_manager;
-  int64_t client_id = 0;
-  client_manager.GetClient(client_id);
+  ASSERT_NE(client_manager.CloseClient(client_id), SUCCESS);
+  ASSERT_EQ(client_manager.GetClient(client_id), nullptr);
 }
 
 TEST_F(DaemonClientManagerTest, TestEvict) {

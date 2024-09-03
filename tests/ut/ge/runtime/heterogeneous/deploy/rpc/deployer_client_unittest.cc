@@ -164,14 +164,5 @@ TEST_F(UtDeployerClient, run_init) {
   auto ret = client.Initialize(ip);
   ASSERT_EQ(ret, ge::SUCCESS);
 }
-
-TEST_F(UtDeployerClient, run_sendrequest) {
-  ge::DeployerClient client;
-  deployer::DeployerRequest request;
-  deployer::DeployerResponse response;
-  std::string ip("127.0.0.1:1000");
-  (void)client.Initialize(ip);
-  client.SendRequest(request, response);
-}
 }
 

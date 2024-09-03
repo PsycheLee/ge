@@ -207,7 +207,9 @@ TEST_F(DeployerServiceImplTest, DownloadDevMaintenanceCfgProcess) {
   deployer::DeployerRequest request;
   deployer::DeployerResponse response;
   DeployContext context;
+  // invalid json
   DeployerServiceImpl::DownloadDevMaintenanceCfgProcess(context, request, response);
+  EXPECT_NE(response.error_code(), SUCCESS);
 }
 
 TEST_F(DeployerServiceImplTest, MultiVarManagerInfoProcess) {
@@ -217,6 +219,7 @@ TEST_F(DeployerServiceImplTest, MultiVarManagerInfoProcess) {
   DeployContext context;
   request.set_type(deployer::kDownloadVarManager);
   DeployerServiceImpl::MultiVarManagerInfoProcess(context, request, response);
+  EXPECT_EQ(response.error_code(), SUCCESS);
 }
 
 TEST_F(DeployerServiceImplTest, SharedContentProcess) {
@@ -225,7 +228,9 @@ TEST_F(DeployerServiceImplTest, SharedContentProcess) {
   deployer::DeployerResponse response;
   DeployContext context;
   request.set_type(deployer::kDownloadSharedContent);
+  // shared_content_desc is not set
   DeployerServiceImpl::SharedContentProcess(context, request, response);
+  EXPECT_NE(response.error_code(), SUCCESS);
 }
 
 TEST_F(DeployerServiceImplTest, InitProcessResourceProcess) {
