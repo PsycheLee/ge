@@ -148,9 +148,9 @@ REGISTER_KERNEL(FindCompatibleTilingFunc).RunFunc(FindCompatibleTilingFunc);
 
 ge::graphStatus TilingParseV4(KernelContext *context, const ge::Operator &op, const std::string &compile_info_key,
                               const std::string &compile_info_json) {
-  auto update_compile_info_to_context = [](KernelContext *context, optiling::CompileInfoPtr &op_compile_info_ptr) {
+  auto update_compile_info_to_context = [](KernelContext *ctx, optiling::CompileInfoPtr &op_compile_info_ptr) {
     // update compile info to output
-    auto compile_info = context->GetOutputPointer<optiling::CompileInfoBase *>(0);
+    auto compile_info = ctx->GetOutputPointer<optiling::CompileInfoBase *>(0);
     if (compile_info != nullptr) {
       *compile_info = op_compile_info_ptr.get();
     }
@@ -176,9 +176,9 @@ ge::graphStatus TilingParseV4(KernelContext *context, const ge::Operator &op, co
 
 ge::graphStatus TilingParseV3(KernelContext *context, const ge::Operator &op, const std::string &compile_info_key,
                               const std::string &compile_info_json) {
-  auto update_compile_info_to_context = [](KernelContext *context, void *op_compile_info_ptr) {
+  auto update_compile_info_to_context = [](KernelContext *ctx, void *op_compile_info_ptr) {
     // update compile info to output
-    auto compile_info = context->GetOutputPointer<void *>(0);
+    auto compile_info = ctx->GetOutputPointer<void *>(0);
     if (compile_info != nullptr) {
       *compile_info = op_compile_info_ptr;
     }

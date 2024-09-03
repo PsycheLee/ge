@@ -54,11 +54,12 @@ TEST_F(RuntimeCacheDescUT, GetCacheDescHash_GetSameHash_SameShapes) {
   std::vector<gert::Shape> input_shapes{s1, s2};
 
   RuntimeCacheDesc rt_cache_desc1;
+  RuntimeCacheDesc rt_cache_desc2;
   rt_cache_desc1.SetShapes(input_shapes);
   auto hash1 = rt_cache_desc1.GetCacheDescHash();
 
-  rt_cache_desc1.SetShapes(input_shapes);
-  auto hash2 = rt_cache_desc1.GetCacheDescHash();
+  rt_cache_desc2.SetShapes(input_shapes);
+  auto hash2 = rt_cache_desc2.GetCacheDescHash();
   EXPECT_EQ(hash2, hash1);
 }
 
