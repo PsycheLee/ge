@@ -573,7 +573,7 @@ bool CheckIdentityIsNearSubgraph(const NodePtr &node) {
       continue;
     }
     // near entrance of subgraph
-    if ((in_node->GetType() == DATA) && IsSubgraphInputNode(in_node)) {
+    if (IsSubgraphInputNode(in_node)) {
       return true;
     }
     // near subgraph
@@ -622,7 +622,6 @@ ConflictResult GetConflictResultBetweenNode(const OutputRWType output_rw_type, c
 /// @return
 ///
 Status RemoveNoUseIdentity(const NodePtr &node) {
-  GELOGD("Start try remove identity %s", node->GetNamePtr());
   if (node->GetInDataNodes().empty() || node->GetOutDataNodesSize() > 1U) {
     return SUCCESS;
   }
@@ -679,8 +678,7 @@ Status RemoveNoUseIdentity(const NodePtr &node) {
 }
 
 Status SplitIdentityAlongAnchor(const OutDataAnchorPtr &out_data_anchor, const InDataAnchorPtr &peer_in_data_anchor,
-                                const OutDataAnchorPtr &pre_out_data_anchor, NodePtr &pre_node,
-                                std::vector<NodePtr> &new_identitys) {
+                                const OutDataAnchorPtr &pre_out_data_anchor, NodePtr &pre_node) {
   // 1.check peer in node RW type.
   GE_CHECK_NOTNULL(pre_node);
   GE_CHECK_NOTNULL(peer_in_data_anchor);
@@ -698,7 +696,6 @@ Status SplitIdentityAlongAnchor(const OutDataAnchorPtr &out_data_anchor, const I
     GELOGI("Node %s intput rw type is %s. Insert Identity between %s and %s.", peer_in_data_node->GetName().c_str(),
            InputRWTypeToSerialString(input_rw_type).c_str(), pre_out_data_anchor->GetOwnerNode()->GetName().c_str(),
            peer_in_data_anchor->GetOwnerNode()->GetName().c_str());
-    new_identitys.emplace_back(peer_in_data_anchor->GetPeerOutAnchor()->GetOwnerNode());
   } else {
     (void)out_data_anchor->Unlink(peer_in_data_anchor);
     // copy control edge to pre and peer node
@@ -720,7 +717,7 @@ Status SplitIdentityAlongAnchor(const OutDataAnchorPtr &out_data_anchor, const I
   return SUCCESS;
 }
 
-Status SplitIdentity(const NodePtr &node, std::vector<NodePtr> &new_identitys) {
+Status SplitIdentity(const NodePtr &node) {
   GE_CHECK_NOTNULL(node);
   auto out_data_anchor = node->GetOutDataAnchor(kIdentityAnchorIndex);
   GE_CHECK_NOTNULL(out_data_anchor);
@@ -734,8 +731,7 @@ Status SplitIdentity(const NodePtr &node, std::vector<NodePtr> &new_identitys) {
   auto pre_node = pre_out_data_anchor->GetOwnerNode();
   GE_CHECK_NOTNULL(pre_node);
   for (const auto &peer_in_data_anchor : out_data_anchor->GetPeerInDataAnchors()) {
-    Status ret =
-        SplitIdentityAlongAnchor(out_data_anchor, peer_in_data_anchor, pre_out_data_anchor, pre_node, new_identitys);
+    Status ret = SplitIdentityAlongAnchor(out_data_anchor, peer_in_data_anchor, pre_out_data_anchor, pre_node);
     if (ret != SUCCESS) {
       GELOGE(ret, "[Call][SplitIdentityAlongAnchor] failed, ret:%d, node:%s, pre_node:%s.", ret,
              node->GetName().c_str(), pre_node->GetName().c_str());
@@ -920,7 +916,6 @@ Status GraphOptimize::HandleMemoryRWConflict(ComputeGraphPtr &compute_graph) con
     GELOGE(ret, "[Call][MarkRWTypeForAllSubgraph] failed for %s.", compute_graph->GetName().c_str());
     return ret;
   }
-  std::vector<NodePtr> new_identitys;
   // 2.loop all node, including node in subgraph and handle memory rw conflict
   for (auto &node : compute_graph->GetAllNodes()) {
     // ignore while subgraph node
@@ -943,7 +938,7 @@ Status GraphOptimize::HandleMemoryRWConflict(ComputeGraphPtr &compute_graph) con
     }
     if (node->GetType() == IDENTITY || node->GetType() == READVARIABLEOP) {
       // split identity
-      ret = SplitIdentity(node, new_identitys);
+      ret = SplitIdentity(node);
       if (ret != SUCCESS) {
         GELOGE(ret, "[Split][Identity] %s failed.", node->GetName().c_str());
         return ret;
@@ -961,11 +956,6 @@ Status GraphOptimize::HandleMemoryRWConflict(ComputeGraphPtr &compute_graph) con
       GELOGE(ret, "[Insert][Identity] %s failed.", node->GetName().c_str());
       return ret;
     }
-  }
-  for (const auto &identity : new_identitys) {
-    // remove no use identity
-    ret = RemoveNoUseIdentity(identity);
-    GE_ASSERT_SUCCESS(ret, "[Remove][Identity] %s failed.", identity->GetName().c_str());
   }
   GE_DUMP(compute_graph, "AfterHandleMemConflict");
   return SUCCESS;
