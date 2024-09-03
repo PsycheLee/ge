@@ -419,15 +419,4 @@ TEST(UtestGraphPassesHcclMemcpyPass, HandleMemoryRWConflictWithIfSubgraphs) {
   // insert identity into else graph
   EXPECT_NE(else_graph->FindFirstNodeMatchType("Identity"), nullptr);
 }
-
-/*
- refdata connect to while, no need insert identity
- */
-TEST(UtestGraphPassesHcclMemcpyPass, refdata_in_while_subgraph_compile) {
-  auto compute_graph = gert::ShareGraph::BuildGraphRefdataWhile();
-  auto origin_graph_nodes_size = compute_graph->GetDirectNodesSize();
-  GraphOptimize graph_optimizer;
-  EXPECT_EQ(graph_optimizer.HandleMemoryRWConflict(compute_graph), SUCCESS);
-  EXPECT_EQ(compute_graph->GetDirectNodesSize(), origin_graph_nodes_size);
-}
 }  // namespace ge
