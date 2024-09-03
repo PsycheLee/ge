@@ -37,7 +37,8 @@ const std::string kPhonyConcatOp = "PhonyConcat";
 constexpr uint64_t kDefaultOpFusionMinNumber = 2;
 constexpr uint64_t kTfDebugModeOff = 0;
 constexpr uint64_t kTfDebugModeOn = 1;
-const std::set<std::string> kBlackList = {"TensorListPushBack", "TensorListPopBack"};
+const std::set<std::string> kBlackList = {"TensorListPushBack", "TensorListPopBack",
+                                          "EmbeddingFeatureMappingTableSize", "EmbeddingFeatureMappingFind"};
 }
 
 namespace aicpu {
