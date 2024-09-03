@@ -192,11 +192,6 @@ TEST_F(UtestUtilInsertAippOp, test_Insert_Aipp_Ops) {
     ASSERT_EQ(ret, SUCCESS);
 }
 
-TEST_F(UtestUtilInsertAippOp, test_ClearNewOps) {
-    InsertAippOpUtil &instance = InsertAippOpUtil::Instance();
-    instance.ClearNewOps();
-}
-
 TEST_F(UtestUtilInsertAippOp, test_Check_Input_Name_Position_Not_Repeat) {
     InsertAippOpUtil &instance = InsertAippOpUtil::Instance();
     ge::ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
