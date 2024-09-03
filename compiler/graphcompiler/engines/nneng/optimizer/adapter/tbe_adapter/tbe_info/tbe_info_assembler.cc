@@ -884,7 +884,7 @@ Status CreateTbeTensor(const ge::OpDesc &op_desc, const TensorDescAndIndex &tens
   ge::DataType dtype = tensor_info.tensor_desc_ptr->GetDataType();
   auto data_type_iter = DATATYPE_STRING_MAP.find(dtype);
   if (data_type_iter == DATATYPE_STRING_MAP.end()) {
-    REPORT_INNER_ERROR(EM_INNER_ERROR, "Current data type[%d] of %s %u of op (name [%s], type [%s]) is not found.",
+    REPORT_INNER_ERROR(EM_INNER_ERROR, "Current data type[%u] of %s %u of op (name [%s], type [%s]) is not found.",
                        dtype, IS_INPUT_TO_STRING(tensor_info.is_input), tensor_info.index_in_opdesc,
                        op_desc.GetName().c_str(), op_desc.GetType().c_str());
     return FAILED;
@@ -1309,7 +1309,7 @@ Status TbeInfoAssembler::FeedAttrsToTbeOpInfo(const ge::OpDesc &op_desc, const O
     string attr_name = iter->GetAttrName();
     auto func = k_attr_get_funcs.find(iter->GetAttrDType());
     if (func == k_attr_get_funcs.end()) {
-      REPORT_FE_ERROR("[SubGraphOpt][PreCompileOp][FeedAttr][Op %s, type=%s]: dtype %d of attr %s is invalid.",
+      REPORT_FE_ERROR("[SubGraphOpt][PreCompileOp][FeedAttr][Op %s, type=%s]: dtype %u of attr %s is invalid.",
                       op_desc.GetName().c_str(), op_desc.GetType().c_str(), iter->GetAttrDType(), attr_name.c_str());
       return FAILED;
     } else {
@@ -2023,7 +2023,7 @@ Status TbeInfoAssembler::GetSpecificIndex(const ge::OpDesc &op_desc, const Index
 
 template <typename T>
 void TbeInfoAssembler::GetConstValueVec(ge::GeTensorPtr &const_tensor_ptr, vector<T> &const_data_vec) {
-  const T *const_data_ptr = reinterpret_cast<const T *>(const_tensor_ptr->GetData().GetData());
+  T *const_data_ptr = (T *)const_tensor_ptr->GetData().GetData();
   if (const_data_ptr == nullptr) {
     REPORT_FE_ERROR("[SubGraphOpt][PreCompileOp][GetConstVal] const data ptr is null.");
     return;
@@ -2037,7 +2037,7 @@ void TbeInfoAssembler::GetConstValueVec(ge::GeTensorPtr &const_tensor_ptr, vecto
 
 Status TbeInfoAssembler::SetConstValueWithFloat16(ge::GeTensorPtr tensor_ptr, const std::string &tensor_name,
                                                   te::TbeOpTensor &op_tensor) {
-  const uint16_t *const_data_ptr = reinterpret_cast<const uint16_t *>(tensor_ptr->GetData().GetData());
+  uint16_t *const_data_ptr = (uint16_t *)tensor_ptr->GetData().GetData();
   FE_CHECK_NOTNULL(const_data_ptr);
   size_t size = tensor_ptr->GetData().GetSize() / sizeof(uint16_t);
   vector<float> const_data_vec;
@@ -2054,7 +2054,7 @@ Status TbeInfoAssembler::SetConstValueWithFloat16(ge::GeTensorPtr tensor_ptr, co
 
 Status TbeInfoAssembler::SetConstValueWithBf16(ge::GeTensorPtr tensor_ptr, const std::string &tensor_name,
                                                te::TbeOpTensor &op_tensor) {
-  const uint16_t *const_data_ptr = reinterpret_cast<const uint16_t *>(tensor_ptr->GetData().GetData());
+  uint16_t *const_data_ptr = (uint16_t *)tensor_ptr->GetData().GetData();
   FE_CHECK_NOTNULL(const_data_ptr);
   size_t size = tensor_ptr->GetData().GetSize() / sizeof(uint16_t);
   vector<float> const_data_vec;

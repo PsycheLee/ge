@@ -25,7 +25,6 @@ namespace fe {
  *  @return  SUCCESS or FAILED
  */
 Status DSAOpStoreAdapter::Initialize(const std::map<std::string, std::string> &options) {
-  (void)options;
   // return SUCCESS if graph optimizer has been initialized.
   if (init_flag) {
     FE_LOGW("DSAOpStoreAdapter has been initialized.");

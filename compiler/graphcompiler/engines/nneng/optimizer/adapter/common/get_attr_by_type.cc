@@ -249,8 +249,6 @@ Status GetTensorAttrValue(const ge::OpDesc &op_desc, const string &attr_name,
                           const te::TbeAttrValue &attr_value, const AttrInfoPtr& attrs_info) {
   REPORT_FE_ERROR("[SubGraphOpt][PreCompileOp] Tensor attr [%s] value not supported in op [%s].",
                   attr_name.c_str(), op_desc.GetName().c_str());
-  (void)attr_value;
-  (void)attrs_info;
   return FAILED;
 }
 
@@ -258,8 +256,6 @@ Status GetListTensorAttrValue(const ge::OpDesc &op_desc, const string &attr_name
                               const te::TbeAttrValue &attr_value, const AttrInfoPtr& attrs_info) {
   REPORT_FE_ERROR("[SubGraphOpt][PreCompileOp] ListTensor attr [%s] value not supported in op [%s].",
                   attr_name.c_str(), op_desc.GetName().c_str());
-  (void)attr_value;
-  (void)attrs_info;
   return FAILED;
 }
 
