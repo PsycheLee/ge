@@ -8,7 +8,6 @@
  * ===================================================================================================================*/
 
 #include "op_format_selection_strategy_follow_predecessor.h"
-#include "graph/utils/op_type_utils.h"
 
 namespace fe {
 OpFormatSelectionStrategyFollowPredecessor::OpFormatSelectionStrategyFollowPredecessor(
@@ -27,7 +26,7 @@ Status OpFormatSelectionStrategyFollowPredecessor::Initialize() {
  * TransData is using concecutive principle. The Op's input format will
  * follow the output format out Data. */
 bool IsHeavyData(const ge::Format& father_output_format, const string& father_op_type) {
-  if (!ge::OpTypeUtils::IsDataNode(father_op_type) && !IsHeavyDataOp(father_op_type)) {
+  if (!IsRootGraphData(father_op_type) && !IsHeavyDataOp(father_op_type)) {
     return false;
   }
   bool is_heavy_format = false;

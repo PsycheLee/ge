@@ -37,7 +37,6 @@
 #include "framework/common/ge_types.h"
 #include "register/op_impl_registry_base.h"
 #include "register/op_impl_kernel_registry.h"
-#include "graph/utils/op_type_utils.h"
 
 namespace fe {
 namespace {
@@ -716,7 +715,7 @@ void TbeInfoAssembler::SetInputDdrBaseProp(const ge::Node *node, const uint32_t 
             node->GetName().c_str(), node->GetType().c_str(), tensor_index);
     return;
   }
-  if (ge::OpTypeUtils::IsDataNode(parent_op_type)) {
+  if (IsRootGraphData(parent_op_type)) {
     // set net edge
     input_tensor.SetDdrBaseProp(te::DdrBaseType::NET_EDGE);
     FE_LOGD("The ddr base type of op[%s, %s]'s input[%u] is data.",

@@ -12,7 +12,6 @@
 #include "common/fe_thread_pool.h"
 #include "ops_store/ops_kernel_manager.h"
 #include "register/graph_optimizer/fusion_common/fusion_turbo.h"
-#include "graph/utils/op_type_utils.h"
 namespace fe {
 namespace {
 constexpr size_t kConvMinInputSize = 2;
@@ -174,7 +173,7 @@ void FormatDtypeSetter::JudgeFirstLayerConvForTrain(const ge::NodePtr& node, con
 }
 
 bool FormatDtypeSetter::GetFirstLayerConv2DInputData(const ge::NodePtr &node, ge::NodePtr &data, uint32_t depth) const {
-  if (ge::OpTypeUtils::IsDataNode(node->GetType())) {
+  if (IsRootGraphData(node->GetType())) {
     data = node;
     FE_LOGD("GetFirstLayerConv2DInputData data:%s", data->GetName().c_str());
     return true;
