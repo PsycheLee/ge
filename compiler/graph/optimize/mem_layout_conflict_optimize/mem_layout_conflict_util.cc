@@ -856,7 +856,7 @@ Status MemLayoutConflictUtil::CheckOneSubGraphConflict(const ComputeGraphPtr &su
           2、不可变地址类型，包括const、constant、variable
           3、引用到其他算子地址
       */
-      if ((OpTypeUtils::IsDataNode(out_node_type) && output_node->GetOwnerComputeGraph() == netoutput->GetOwnerComputeGraph())
+      if ((out_node_type == DATA && output_node->GetOwnerComputeGraph() == netoutput->GetOwnerComputeGraph())
           || MemLayoutConflictUtil::IsConst(node_index.node_)
           || OpTypeUtils::IsVarLikeNode(out_node_type)
           || IsRefFromRefData(*output_node)) {
@@ -912,10 +912,10 @@ Status MemLayoutConflictUtil::CheckCaseConflict(const NodePtr &ctrl_node,
 }
 
 Status MemLayoutConflictUtil::GetWhileBodyDataToNetoutputNodes(const ComputeGraphPtr &while_body,
-                                                               std::vector<NodePtr> &data_nodes_change,
-                                                               std::set<uint32_t> &bypass_index_no_change) {
+                                                          std::vector<NodePtr> &data_nodes_change,
+                                                          std::set<uint32_t> &bypass_index_no_change) {
   for (const auto &node : while_body->GetDirectNode()) {
-    if (OpTypeUtils::IsDataNode(node->GetType())) {
+    if (node->GetType() == DATA) {
       uint32_t input_index = 0U;
       if (!AttrUtils::GetInt(node->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, input_index)) {
         continue;
@@ -937,8 +937,9 @@ Status MemLayoutConflictUtil::GetWhileBodyDataToNetoutputNodes(const ComputeGrap
 
       const auto op_desc = peer_node->GetOpDesc();
       uint32_t output_index = 0U;
-      if ((op_desc == nullptr) || !AttrUtils::GetInt(op_desc->GetInputDesc(peer_in_anchor->GetIdx()),
-                                                     ATTR_NAME_PARENT_NODE_INDEX, output_index)) {
+      if ((op_desc == nullptr) ||
+          !AttrUtils::GetInt(op_desc->GetInputDesc(peer_in_anchor->GetIdx()),
+                             ATTR_NAME_PARENT_NODE_INDEX, output_index)) {
         continue;
       }
 
@@ -949,6 +950,7 @@ Status MemLayoutConflictUtil::GetWhileBodyDataToNetoutputNodes(const ComputeGrap
       }
     }
   }
+
   return SUCCESS;
 }
 

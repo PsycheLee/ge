@@ -18,86 +18,9 @@
 #include "graph/utils/attr_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "common/share_graph.h"
-#include "ge_graph_dsl/graph_dsl.h"
 
 namespace gert {
 using namespace bg;
-namespace{
-ge::ComputeGraphPtr IfCondGraphWithRefdata() {
-  auto main_graph = [&]() {
-    DEF_GRAPH(g) {
-      CHAIN(NODE("pred", "Data")->NODE("if", "If")->NODE("NetOutput", "NetOutput"));
-      CHAIN(NODE("input", "RefData")->EDGE(0, 1)->NODE("if", "If"));
-    };
-    return ge::ToComputeGraph(g);
-  }();
-  main_graph->SetName("main");
-  ge::AttrUtils::SetInt(main_graph->FindNode("pred")->GetOpDesc(), "index", 0);
-  ge::AttrUtils::SetInt(main_graph->FindNode("input")->GetOpDesc(), "index", 1);
-
-  auto if_node = main_graph->FindFirstNodeMatchType("If");
-  auto then_graph = []() {
-    DEF_GRAPH(g) {
-    CHAIN(NODE("data", "RefData")->NODE("cast0", "Cast")->NODE("NetOutput", "NetOutput"));
-  };
-    return ge::ToComputeGraph(g);
-  }();
-  then_graph->SetName("then");
-  auto data_node = then_graph->FindFirstNodeMatchType("RefData");
-  ge::AttrUtils::SetInt(data_node->GetOpDesc(), "index", 1);
-  ge::AttrUtils::SetInt(data_node->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
-
-  auto cast_node = then_graph->FindFirstNodeMatchType("Cast");
-  cast_node->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
-  ge::AttrUtils::SetInt(cast_node->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 1);
-  ge::AttrUtils::SetStr(cast_node->GetOpDesc(), "_kernel_bin_id", "te_add_12345");
-  // assume cast output ref from refdata
-  ge::AttrUtils::SetStr(cast_node->GetOpDesc()->MutableOutputDesc(0), ge::REF_VAR_SRC_VAR_NAME, "data");
-  AddCompileResult(cast_node, false);
-
-  auto else_graph = []() {
-    DEF_GRAPH(g) {
-    CHAIN(NODE("data", "RefData")->NODE("cast1", "Cast")->NODE("NetOutput", "NetOutput"));
-  };
-    return ge::ToComputeGraph(g);
-  }();
-  else_graph->SetName("else");
-  data_node = else_graph->FindFirstNodeMatchType("RefData");
-  ge::AttrUtils::SetInt(data_node->GetOpDesc(), "index", 1);
-  ge::AttrUtils::SetInt(data_node->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
-
-  cast_node = else_graph->FindFirstNodeMatchType("Cast");
-  cast_node->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
-  ge::AttrUtils::SetInt(cast_node->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 1);
-  ge::AttrUtils::SetStr(cast_node->GetOpDesc(), "_kernel_bin_id", "te_add_12345");
-  AddCompileResult(cast_node, false);
-
-  then_graph->SetParentGraph(main_graph);
-  then_graph->SetParentNode(if_node);
-  else_graph->SetParentGraph(main_graph);
-  else_graph->SetParentNode(if_node);
-
-  main_graph->AddSubgraph(then_graph);
-  main_graph->AddSubgraph(else_graph);
-  if_node->GetOpDesc()->AddSubgraphName("then");
-  if_node->GetOpDesc()->AddSubgraphName("else");
-  if_node->GetOpDesc()->SetSubgraphInstanceName(0, "then");
-  if_node->GetOpDesc()->SetSubgraphInstanceName(1, "else");
-  main_graph->TopologicalSorting();
-
-  main_graph->SetGraphUnknownFlag(true);
-  then_graph->SetGraphUnknownFlag(true);
-  else_graph->SetGraphUnknownFlag(true);
-  SetGraphOutShapeRange(main_graph);
-  SetGraphOutShapeRange(then_graph);
-  SetGraphOutShapeRange(else_graph);
-  auto net_output = main_graph->FindNode("NetOutput");
-  net_output->GetOpDesc()->SetSrcName({"if"});
-  net_output->GetOpDesc()->SetSrcIndex({0});
-
-  return main_graph;
-}
-}
 class BgMemoryUT : public BgTestAutoCreate3StageFrame {};
 TEST_F(BgMemoryUT, AllocHbmWorkspace) {
   auto graph = std::make_shared<ge::ComputeGraph>("tmp");
@@ -224,49 +147,6 @@ TEST_F(BgMemoryUT, AllocRefOutput_RefwithRefData) {
   checker = FastNodeTopoChecker(mem1);
   EXPECT_EQ(checker.StrictConnectFrom(std::vector<FastSrcNode>({allocator, size2}), true), "success");
   EXPECT_EQ(checker.OutChecker().DataToByType("FreeMemory").Result(), "success");
-}
-
-/*
-   连接到op*的输出边ref自refdata
-                                                                +------------------------------+
-    data(refdata)      data0           data1       原始计算图    |  refdata       op       op   |
-       |                  |             |            <======    |                 \      /     |
-  split_tensor      GetVariableAddr   AllocMemHbm               |                 fake_node    |
-                                                                |                   /    \     |
-                                                                |                 op*      op  |
-                                                                +------------------------------+
-*/
-TEST_F(BgMemoryUT, AllocRefOutput_RefwithRefData_SubGraph) {
-  // fake that refdata has been lowered
-  // 模拟refdata lowering后的结果，在global data中会有一个uniquevalueholder，key为refdata name。
-  std::string ref_data_name = "input";
-  auto graph = IfCondGraphWithRefdata();
-  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
-  LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
-  auto ref_data_exe = ValueHolder::CreateFeed(2);
-  auto ref_data_addr = DevMemValueHolder::CreateSingleDataOutput("SplitTensor", {ref_data_exe}, 0);
-  auto builder = [&ref_data_addr]() -> std::vector<bg::ValueHolderPtr> { return {ref_data_addr, ref_data_addr}; };
-  global_data.GetOrCreateUniqueValueHolder(ref_data_name, builder);
-
-  // 构造原始的计算图
-  auto then_graph = graph->GetSubgraph("then");
-  auto cast_node = then_graph->FindNode("cast0");
-  EXPECT_NE(cast_node, nullptr);
-
-  // 调用分配fake node的输出内存
-  auto size = ValueHolder::CreateFeed(0);
-  auto out_mems = AllocOutputMemory(kOnDeviceHbm, cast_node, {size}, global_data);
-  ASSERT_EQ(out_mems.size(), 1);
-
-  auto allocator = global_data.GetOrCreateAllocator({kOnDeviceHbm, AllocatorUsage::kAllocNodeOutput});
-  ASSERT_NE(allocator, nullptr);
-
-  // 此时mem0 应该就是split tensor的输出
-  auto mem0 = out_mems[0];
-  EXPECT_NE(mem0, nullptr);
-  EXPECT_EQ(mem0->GetPlacement(), kOnDeviceHbm);
-  FastNodeTopoChecker checker(mem0);
-  EXPECT_EQ(checker.StrictConnectFrom(std::vector<FastSrcNode>({ref_data_exe}), true), "success");
 }
 
 TEST_F(BgMemoryUT, AllocOutputMemoryForVariable_WrongPlacement) {

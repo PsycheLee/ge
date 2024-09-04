@@ -57,6 +57,7 @@ class SplitVariableIntoSubgraphPass : public BaseNodePass {
  private:
   Status RefreshMultiDataRefDataNodeShape(const NodePtr &data_node, NodePtr &ref_data_node) const;
   Status CopyVarToSubgraph(const NodePtr &var, int32_t parent_input_index, const ComputeGraphPtr &subgraph) const;
+  bool IsMultiBatchSubgraph(const ComputeGraphPtr &subgraph) const;
 };
 }  // namespace ge
 #endif  // AIR_NODE_PASSES_SPLIT_VARIABLE_INTO_SUBGRAPH_PASS_H

@@ -12,7 +12,7 @@
 #include "graph/utils/node_utils.h"
 #include "local_engine/engine/host_cpu_engine.h"
 #include "graph/passes/standard_optimize/constant_folding/folding_pass.h"
-#include "graph/utils/op_type_utils.h"
+
 #include "proto/ge_ir.pb.h"
 
 namespace ge {
@@ -172,7 +172,7 @@ Status SubgraphConstMigrationPass::ClassifyGraphNodes(const ComputeGraphPtr &gra
     auto &data_nodes = all_data_nodes[subgraph];
     auto &const_nodes = all_const_nodes[subgraph];
     for (auto &node : subgraph->GetDirectNode()) {
-      if (OpTypeUtils::IsDataNode(node->GetType())) {
+      if (node->GetType() == DATA) {
         uint32_t parent_index = kInvalidParent;
         if (!AttrUtils::GetInt(node->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
           REPORT_CALL_ERROR("E19999", "Get Attr:%s from op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
@@ -192,7 +192,7 @@ Status SubgraphConstMigrationPass::ClassifyGraphNodes(const ComputeGraphPtr &gra
             GELOGI("%s, Const: %s, no data output", subgraph->GetName().c_str(), node->GetName().c_str());
             const auto in_all_nodes = node->GetInAllNodes();
             if (in_all_nodes.empty() || std::all_of(in_all_nodes.begin(), in_all_nodes.end(),
-                                                    [](const NodePtr &n) { return OpTypeUtils::IsDataNode(n->GetType()); })) {
+                                                    [](const NodePtr &n) { return n->GetType() == DATA; })) {
               ctrl_only_const_nodes.insert(node);
             }
           }
@@ -254,7 +254,7 @@ bool SubgraphConstMigrationPass::GetAssociatedNodes(
     const NodePtr &const_node, uint32_t &parent_index) const {
   (void)all_data_nodes;
   for (const auto &in_node : const_node->GetInAllNodes()) {
-    if (!OpTypeUtils::IsDataNode(in_node->GetType())) {
+    if (in_node->GetType() != DATA) {
       return false;
     }
 

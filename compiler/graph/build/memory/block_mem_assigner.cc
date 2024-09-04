@@ -364,7 +364,7 @@ bool IsSubGraphInOrOutNode(const ge::Node *const node, const ge::ComputeGraphPtr
     auto owner_graph = node->GetOwnerComputeGraphBarePtr();
     if (owner_graph != compute_graph.get()) {
       std::string op_type(node->GetTypePtr());
-      if (ge::OpTypeUtils::IsDataNode(op_type) || (op_type == ge::NETOUTPUT) || (op_type == ge::PARTITIONEDCALL)) {
+      if ((op_type == ge::DATA) || (op_type == ge::NETOUTPUT) || (op_type == ge::PARTITIONEDCALL)) {
         return true;
       }
     }
@@ -2460,7 +2460,7 @@ void BlockMemAssigner::InitReuseFlag() {
       bool in_reuse_mem_flag = in_flag ? GetInputNodeReuseMemFlag(node_index_io.node_) : false;
 
       // unknown graph subgraph data can not reuse because zero copy.
-      if (!in_flag && (OpTypeUtils::IsDataNode(node_index_io.node_ptr_->GetType())) &&
+      if (!in_flag && (node_index_io.node_ptr_->GetType() == DATA) &&
           node_index_io.node_ptr_->GetOpDescBarePtr()->HasAttr(ATTR_NAME_PARENT_NODE_INDEX)) {
         GELOGD("Node: %s is subgraph data, continue", node_index_io.node_ptr_->GetNamePtr());
         has_subgraph_data = true;

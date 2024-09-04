@@ -521,7 +521,7 @@ Status StreamAllocator::InsertOneEventInTwoNodesWithAttachedStream(const EventTy
   }
   const auto src_desc = src_node->GetOpDesc();
   GE_CHECK_NOTNULL(src_desc);
-  if (OpTypeUtils::IsDataNode(src_desc->GetType())) {
+  if (src_desc->GetType() == DATA) {
     return SUCCESS;
   }
   const auto dst_desc = dst_node->GetOpDesc();
