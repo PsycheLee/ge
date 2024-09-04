@@ -6153,6 +6153,7 @@ TEST_F(UtestDavinciModel, not_support_expandable_memory_allocator) {
       .GetMemAllocator(1, 7)->device_id_, 7);
   EXPECT_EQ(SessionMemAllocator<ActiveMemoryAllocator>::Instance()
       .GetMemAllocator(1, 7)->memory_type_, RT_MEMORY_HBM);
+  mem_allocator1->FreeMemory();
   ge::RuntimeStub::Reset();
 }
 
@@ -6173,6 +6174,7 @@ TEST_F(UtestDavinciModel, expandable_memory_allocator_fail) {
   ptr = mem_allocator1->MallocMemory("test", 60UL * 1024UL * 1024UL * 1024UL);
   EXPECT_EQ(ptr, nullptr);
   ge::RuntimeStub::Reset();
+  mem_allocator1->FreeMemory();
 }
 
 TEST_F(UtestDavinciModel, test_restore_variable) {

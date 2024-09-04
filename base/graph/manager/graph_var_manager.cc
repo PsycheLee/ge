@@ -1304,7 +1304,8 @@ void VarManager::SetMemManager(MemoryManager *const mem_manager) {
 
 Status VarManager::InitExpandableMemoryAllocator(ExpandableMemoryAllocatorPtr var_memory_allocator) {
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
-  if (var_memory_allocator_ == nullptr) {
+  if ((var_memory_allocator_ == nullptr) && (var_memory_allocator != nullptr)
+      && (var_memory_allocator->IsSupportExpandableMemory())) {
     var_memory_allocator_ = std::move(var_memory_allocator);
   }
   return SUCCESS;
@@ -1496,7 +1497,7 @@ ge::Status VarManager::FreeVarMemory() {
 
   if (IsVarMemAutoMalloc()) {
     if (var_memory_allocator_ != nullptr) {
-        (void)var_memory_allocator_->FreeMemory();
+      (void)var_memory_allocator_->FreeMemory();
     }
     if (var_resource_ == nullptr) {
       GELOGD("VarResource is nullptr no need to free var manager.");

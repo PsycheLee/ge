@@ -18,6 +18,8 @@
 #include <string>
 #include <unordered_map>
 #include <list>
+#include <set>
+#include <cxxabi.h>
 
 #include "framework/common/debug/ge_log.h"
 #include "graph/node.h"
@@ -27,11 +29,28 @@
 #include "common/util/mem_utils.h"
 
 // 提高日志级别判断性能
-#define HP_LOGD(fmt, ...)                    \
-  do {                                       \
-    if (DLOG_DEBUG >= log_level_) {          \
-      GELOGD(fmt, ##__VA_ARGS__);            \
-    }                                        \
+#define HP_LOGD(fmt, ...)                                                                                       \
+  do {                                                                                                          \
+    if (DLOG_DEBUG >= log_level_) {                                                                             \
+      auto class_name = abi::__cxa_demangle(typeid(*this).name(), nullptr, nullptr, nullptr);                   \
+      if (class_name != nullptr) {                                                                              \
+        dlog_debug(GE_MODULE_NAME, "%lu %s::%s " fmt, GeLog::GetTid(),                                          \
+            class_name,  __FUNCTION__, ##__VA_ARGS__);                                                          \
+        free(class_name);                                                                                       \
+      }                                                                                                         \
+    }                                                                                                           \
+  } while (false)
+
+#define HP_LOGI(fmt, ...)                                                                                       \
+  do {                                                                                                          \
+    if (DLOG_INFO >= log_level_) {                                                                              \
+      auto class_name = abi::__cxa_demangle(typeid(*this).name(), nullptr, nullptr, nullptr);                   \
+      if (class_name != nullptr) {                                                                              \
+        dlog_info(GE_MODULE_NAME, "%lu %s::%s " fmt, GeLog::GetTid(),                                           \
+            class_name,  __FUNCTION__, ##__VA_ARGS__);                                                          \
+        free(class_name);                                                                                       \
+      }                                                                                                         \
+    }                                                                                                           \
   } while (false)
 
 namespace ge {
@@ -46,6 +65,8 @@ constexpr int32_t PHYSICAL_MEM_USING = 2;
 constexpr int32_t NEW_VA = 3;
 constexpr size_t kRatioBase = 100U;
 constexpr size_t kTheoryRatio = 99U;
+constexpr size_t kInvalidIndex = std::numeric_limits<size_t>::max();
+constexpr size_t kHandleBase = 1U;
 
 class ActiveMemoryUtil {
  public:
@@ -179,6 +200,47 @@ struct PhysicalMemoryInfo {
   bool in_free_list = false;
   bool is_using = false;
   bool is_physical_recycle = false;
+  size_t last_pa_index = kInvalidIndex; //上次分配的物理内存在物理内存池里的index
+  std::set<void *> map_addrs;
+};
+
+// 会被多线程调用
+class PhysicalMemoryAllocator {
+ public:
+  explicit PhysicalMemoryAllocator(uint32_t device_id)
+      : device_id_(device_id), ref_count_(0U), physical_memory_size_(0U) {}
+  Status Initialize(size_t page_size, size_t max_page_count);
+  Status Finalize(uint8_t *const va, size_t size);
+  Status MallocPhysical(const std::string &purpose, size_t &pa_index, void *const va);
+  Status FreePhysical(size_t pa_index);
+  Status MapMem(void *const va, size_t pa_index);
+  Status UnmapMem(void *const va, size_t pa_index);
+  Status ReserveMemAddress(void **va, size_t size);
+  Status ReleaseMemAddress(void *const va, size_t size);
+
+ private:
+  uint32_t device_id_;
+  size_t ref_count_;
+  size_t page_size_;
+  size_t physical_memory_size_;
+  int32_t log_level_;
+  std::recursive_mutex mutex_;
+  DrvMemProp prop_;
+  std::vector<PhysicalMemoryInfo> physical_memorys_;
+  std::vector<size_t> free_physical_memorys_;
+};
+
+// 会被多线程调用,device个数有限，可以最后清理allocator对象
+class PhysicalMemoryAllocatorMgr {
+ public:
+  explicit PhysicalMemoryAllocatorMgr() = default;
+  ~PhysicalMemoryAllocatorMgr() = default;
+  static PhysicalMemoryAllocatorMgr &Instance();
+  std::shared_ptr<PhysicalMemoryAllocator> CreateAllocator(uint32_t device_id);
+
+ private:
+  std::recursive_mutex mutex_;
+  std::map<uint32_t, std::shared_ptr<PhysicalMemoryAllocator>> physical_memory_allocators_;
 };
 
 class ExpandableActiveMemoryAllocatorImp {
@@ -235,8 +297,19 @@ class ExpandableActiveMemoryAllocatorImp {
   std::vector<size_t> &GetPaList() {
     return pa_list_;
   }
-  size_t theory_size_ = 0U;
-  size_t theory_min_size_ = 0U;
+
+  PhysicalMemoryAllocator &GetPhysicalMemoryAllocator() const {
+    return *physical_memory_allocator_;
+  }
+
+  void SetTheorySize(size_t theory_size) {
+    theory_size_ = theory_size;
+  }
+
+  void SetTheoryMinSize(size_t theory_min_size) {
+    theory_min_size_ = theory_min_size;
+  }
+
  private:
   Status GetIndex(const uint8_t *const virtual_memory_addr,
                   const size_t virtual_memory_size, size_t &index_begin, size_t &index_end,
@@ -261,6 +334,16 @@ class ExpandableActiveMemoryAllocatorImp {
     return (static_cast<size_t>(index) == index_begin) || (static_cast<size_t>(index) == index_end);
   }
 
+  // index为0时转成handle会被当作空指针，这里需要+kHandleBase
+  rtDrvMemHandle_t *IndexToHanle(size_t index) const {
+    return reinterpret_cast<rtDrvMemHandle_t *>(ValueToPtr(index + kHandleBase));
+  }
+
+  // 内部代码互转能保证合法性
+  size_t HanleToIndex(const rtDrvMemHandle_t *const handle) const {
+    return PtrToValue(handle) - kHandleBase;
+  }
+
  private:
   uint32_t device_id_;
   uint8_t *virtual_memory_addr_base_;
@@ -269,12 +352,14 @@ class ExpandableActiveMemoryAllocatorImp {
   size_t page_size_bits_;
   size_t page_size_;
   size_t page_size_mask_;
-  DrvMemProp prop_;
   std::vector<PhysicalMemoryInfo> physical_memorys_;
   std::vector<size_t> free_physical_memorys_;
   std::vector<size_t> pa_list_;
   size_t map_count_;
   int32_t log_level_;
+  std::shared_ptr<PhysicalMemoryAllocator> physical_memory_allocator_;
+  size_t theory_size_ = 0U;
+  size_t theory_min_size_ = 0U;
 };
 
 class ExpandableActiveMemoryAllocator : public ExpandableMemoryAllocator {
@@ -301,6 +386,8 @@ class ExpandableActiveMemoryAllocator : public ExpandableMemoryAllocator {
   uint8_t *MallocMemory(const std::string &purpose, int64_t memory_size, bool incremental = false) override;
 
   Status FreeMemory() override;
+
+  bool IsSupportExpandableMemory() const override { return support_reserve_mem_address_; }
 
   Status MallocVirtualMemory(const size_t memory_size);
 
@@ -384,7 +471,8 @@ class SessionMemAllocator {
   }
 
  private:
-  std::shared_ptr<T> GetMemAllocator(const uint32_t device_id, std::unordered_map<uint32_t, std::shared_ptr<T>> &allocator_map) const {
+  std::shared_ptr<T> GetMemAllocator(const uint32_t device_id, std::unordered_map<uint32_t,
+                                     std::shared_ptr<T>> &allocator_map) const {
     const auto iter = allocator_map.find(device_id);
     if (iter != allocator_map.end()) {
       return iter->second;

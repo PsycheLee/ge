@@ -34,6 +34,8 @@ class ExpandableMemoryAllocator {
   virtual uint8_t *MallocMemory(const std::string &purpose, int64_t memory_size, bool incremental = false) = 0;
 
   virtual Status FreeMemory() = 0;
+
+  virtual bool IsSupportExpandableMemory() const = 0;
 };
 using ExpandableMemoryAllocatorPtr = std::shared_ptr<ExpandableMemoryAllocator>;
 class MemoryManager {
