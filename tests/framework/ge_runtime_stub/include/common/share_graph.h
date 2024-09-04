@@ -51,6 +51,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr MatmulOmBinaryGraph();
   static ge::ComputeGraphPtr MatmulOmBinaryGraphV2();
   static ge::ComputeGraphPtr BuildFakeGetTensorNodeGraph();
+  static ge::ComputeGraphPtr BuildFakeGetTensorNodeZeroCopyGraph();
   static ge::ComputeGraphPtr MatmulV2Graph(bool with_bias, bool with_offset);
   static ge::ComputeGraphPtr SimpleFooGraph();
   static ge::ComputeGraphPtr SimpleVariableGraph(const std::string &var_name = "variable");

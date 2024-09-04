@@ -148,12 +148,14 @@ ge::graphStatus SplitTensor(KernelContext *context) {
   auto tensor = context->GetInputPointer<Tensor>(0UL);
   auto stream_id = context->GetInputPointer<int64_t>(1UL);
   GE_ASSERT_NOTNULL(stream_id);
-  auto shape = context->GetOutputPointer<StorageShape>(static_cast<size_t>(SplitTensorOutputs::kShape));
+  auto shape_tensor = context->GetOutputPointer<Tensor>(static_cast<size_t>(SplitTensorOutputs::kShape));
   auto gtd = context->GetOutputPointer<GertTensorData>(static_cast<size_t>(SplitTensorOutputs::kTensorData));
-  if ((tensor == nullptr) || (shape == nullptr) || (gtd == nullptr)) {
+  if ((tensor == nullptr) || (shape_tensor == nullptr) || (gtd == nullptr)) {
     return ge::GRAPH_FAILED;
   }
-  *shape = tensor->GetShape();
+  shape_tensor->SetDataType(tensor->GetDataType());
+  shape_tensor->MutableFormat() = tensor->GetFormat();
+  shape_tensor->GetShape() = tensor->GetShape();
   GE_ASSERT_SUCCESS(TensorUtils::RefTensorToGtd(*tensor, *stream_id, *gtd));
   return ge::GRAPH_SUCCESS;
 }
@@ -163,12 +165,7 @@ ge::graphStatus SplitTensorOutputsCreator(const ge::FastNode *, KernelContext *c
   auto tensor_data_chain = context->GetOutput(static_cast<size_t>(SplitTensorOutputs::kTensorData));
   GE_ASSERT_NOTNULL(shape_chain);
   GE_ASSERT_NOTNULL(tensor_data_chain);
-  auto extend_context = reinterpret_cast<ExtendedKernelContext *>(context);
-  GE_ASSERT_NOTNULL(extend_context);
-  auto output_desc = extend_context->GetOutputDesc(0UL);
-  GE_ASSERT_NOTNULL(output_desc);
-  auto shape_tensor = new (std::nothrow) Tensor(StorageShape(),
-      output_desc->GetFormat(), output_desc->GetDataType());
+  auto shape_tensor = new (std::nothrow) Tensor();
   GE_ASSERT_NOTNULL(shape_tensor);
   shape_chain->SetWithDefaultDeleter(shape_tensor);
 
@@ -193,10 +190,10 @@ ge::graphStatus SplitTensorForOutputData(KernelContext *context) {
   auto tensor = context->GetInputPointer<Tensor>(static_cast<size_t>(SplitTensorForOutputDataInputs::kTensor));
   auto gert_allocator =
       context->GetInputValue<GertAllocator *>(static_cast<size_t>(SplitTensorForOutputDataInputs::kAllocator));
-  auto out_shape = context->GetOutputPointer<StorageShape>(static_cast<size_t>(SplitTensorOutputs::kShape));
+  auto out_shape_tensor = context->GetOutputPointer<Tensor>(static_cast<size_t>(SplitTensorOutputs::kShape));
   auto tensor_data = context->GetOutputPointer<GertTensorData>(static_cast<size_t>(SplitTensorOutputs::kTensorData));
   GE_ASSERT_NOTNULL(gert_allocator);
-  if (out_shape == nullptr || tensor_data == nullptr) {
+  if (out_shape_tensor == nullptr || tensor_data == nullptr) {
     return ge::GRAPH_FAILED;
   }
 
@@ -225,8 +222,9 @@ ge::graphStatus SplitTensorForOutputData(KernelContext *context) {
     REPORT_INPUT_ERROR("E19025", key, val);
     return ge::PARAM_INVALID;
   }
-
-  *out_shape = tensor->GetShape();
+  out_shape_tensor->SetDataType(tensor->GetDataType());
+  out_shape_tensor->MutableFormat() = tensor->GetFormat();
+  out_shape_tensor->GetShape() = tensor->GetShape();
   // todo 当前PTA传入的size不满足32对齐+32，因此此处不做校验了，待后续结论明确后确定是否做校验
   // SplitTensorForOutputData在pass里产生，使用的是
   GE_ASSERT_SUCCESS(TensorUtils::RefTdToGtd(tensor->GetTensorData(), gert_allocator->GetStreamId(), *tensor_data));
@@ -234,25 +232,9 @@ ge::graphStatus SplitTensorForOutputData(KernelContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus SplitTensorForOutputDataOutputsCreator(const ge::FastNode *, KernelContext *context) {
-  auto shape_chain = context->GetOutput(static_cast<size_t>(SplitTensorOutputs::kShape));
-  auto tensor_data_chain = context->GetOutput(static_cast<size_t>(SplitTensorOutputs::kTensorData));
-  GE_ASSERT_NOTNULL(shape_chain);
-  GE_ASSERT_NOTNULL(tensor_data_chain);
-  auto shape = new (std::nothrow) StorageShape();
-  GE_ASSERT_NOTNULL(shape);
-  shape_chain->SetWithDefaultDeleter(shape);
-
-  auto gert_td = new (std::nothrow) GertTensorData;
-  GE_ASSERT_NOTNULL(gert_td);
-  tensor_data_chain->SetWithDefaultDeleter(gert_td);
-
-  return ge::GRAPH_SUCCESS;
-}
-
 REGISTER_KERNEL(SplitTensorForOutputData)
     .RunFunc(SplitTensorForOutputData)
-    .OutputsCreator(SplitTensorForOutputDataOutputsCreator);
+    .OutputsCreator(SplitTensorOutputsCreator);
 
 ge::graphStatus BuildShapeTensorData(KernelContext *context) {
   ge::DataType out_data_type;

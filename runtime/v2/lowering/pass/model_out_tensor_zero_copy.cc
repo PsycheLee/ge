@@ -86,7 +86,6 @@ ge::graphStatus GetAllAllocNodes(const ge::FastNode *copy_node, std::vector<ge::
       GetPeerOutNodeAndIndex(copy_node, static_cast<int32_t>(kernel::BuildTensorInputs::kTensorData));
   auto alloc_node = peer_out_node_and_index.first;
   GE_ASSERT_NOTNULL(alloc_node);
-
   if (alloc_node->GetType() == "IdentityAddr") {
     peer_out_node_and_index = GetPeerOutNodeAndIndex(alloc_node, peer_out_node_and_index.second);
     alloc_node = peer_out_node_and_index.first;
@@ -196,7 +195,6 @@ ge::graphStatus RemoveInput(ge::FastNode *node, int32_t input_index, ge::EdgeSrc
 ge::graphStatus AlwaysZeroCopy(ge::FastNode *alloc_node) {
   auto op_desc = alloc_node->GetOpDescPtr();
   ge::OpDescUtilsEx::SetType(op_desc, kernel::kSplitTensorForOutputData);
-
   // unlink inputs
   ge::EdgeSrcEndpoint allocator_src_endpoint;
   ge::EdgeSrcEndpoint size_src_endpoint;
