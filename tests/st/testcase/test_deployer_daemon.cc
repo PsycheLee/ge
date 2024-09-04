@@ -156,7 +156,7 @@ TEST_F(ModelDeployerDaemonTest, TestInitializeAndFinalizeOnNpu) {
   DeployLocation::is_npu_ = true;
   EXPECT_EQ(Configurations::GetInstance().InitDeviceInformation(), SUCCESS);
   ge::ModelDeployerDaemon daemon;
-  Status ret = SUCCESS;
+  Status ret = FAILED;
   const std::string process_name = "deployer_daemon";
   const char_t *argv[] = {
       process_name.c_str(),
@@ -180,7 +180,7 @@ TEST_F(ModelDeployerDaemonTest, TestInitializeAndFinalize_TsdStartByPm) {
   DeployLocation::is_npu_ = true;
   EXPECT_EQ(Configurations::GetInstance().InitDeviceInformation(), SUCCESS);
   ge::ModelDeployerDaemon daemon;
-  Status ret = SUCCESS;
+  Status ret = FAILED;
   const std::string process_name = "deployer_daemon";
   const char_t *argv[] = {
       process_name.c_str(),
@@ -213,7 +213,7 @@ TEST_F(ModelDeployerDaemonTest, TestInitializeAndFinalizeOnCpu) {
   auto is_npu = DeployLocation::IsNpu();
   DeployLocation::is_npu_ = false;
   EXPECT_EQ(Configurations::GetInstance().InitDeviceInformation(), SUCCESS);
-  Status ret = SUCCESS;
+  Status ret = FAILED;
   ge::ModelDeployerDaemon daemon;
   daemon.is_sub_deployer_ = true;
   const std::string process_name = "sub_deployer";
@@ -237,7 +237,7 @@ TEST_F(ModelDeployerDaemonTest, TestInitializeAndFinalizeSubDeployerOnNpu) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaDeployer>());
   auto is_npu = DeployLocation::IsNpu();
   DeployLocation::is_npu_ = true;
-  Status ret = SUCCESS;
+  Status ret = FAILED;
   ge::ModelDeployerDaemon daemon;
   daemon.is_sub_deployer_ = true;
   const std::string process_name = "sub_deployer";

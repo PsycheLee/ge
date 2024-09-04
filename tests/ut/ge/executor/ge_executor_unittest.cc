@@ -965,7 +965,7 @@ TEST_F(UtestGeExeWithDavModel, dynamic_dims_test) {
 
   ge_executor.is_inited_ = true;
   retStatus = ge_executor.SetDynamicDims(-1, dynamic_input_addr, length, dynamic_dims);
-  EXPECT_EQ(retStatus, ACL_ERROR_GE_GET_TENSOR_INFO);
+  EXPECT_EQ(retStatus, ACL_ERROR_GE_EXEC_MODEL_ID_INVALID);
 
   retStatus = ge_executor.SetDynamicDims(model_id1, dynamic_input_addr, length, dynamic_dims);
   EXPECT_EQ(retStatus, ACL_ERROR_GE_DYNAMIC_BATCH_SIZE_INVALID);

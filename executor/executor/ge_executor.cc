@@ -730,11 +730,8 @@ Status GeExecutor::GetModelDescInfo(const uint32_t model_id, std::vector<TensorD
 
   const auto ret = GraphExecutor::GetInputOutputDescInfo(model_id, input_desc_infos, output_desc_infos, input_formats,
                                                          output_formats, new_model_desc);
-  if (ret != domi::SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "get input output desc info failed, ret = %u, model id:%u", ret, model_id);
-    GELOGE(ret, "[Get][InputOutputDescInfo] failed. ret = %u, model id:%u", ret, model_id);
-    return ACL_ERROR_GE_GET_TENSOR_INFO;
-  }
+  GE_CHK_BOOL_RET_STATUS((ret == ge::SUCCESS), ret,
+                         "[Get][InputOutputDescInfo] failed. ret = %u, model id:%u", ret, model_id);
 
   if (input_formats.size() != input_desc_infos.size()) {
     REPORT_INNER_ERROR("E19999", "input_formats size %zu is not equal to input_desc_infos size %zu, model id:%u.",
@@ -1007,10 +1004,7 @@ Status GeExecutor::LoadModelFromDataWithArgs(uint32_t &model_id, const ModelData
 
   const ModelParam model_param{model_data.priority, reinterpret_cast<uintptr_t>(load_arg.dev_ptr), load_arg.mem_size,
                                reinterpret_cast<uintptr_t>(load_arg.weight_ptr), load_arg.weight_size};
-  GE_ASSERT_SUCCESS(
-      ModelManager::GetInstance().LoadModelOffline(model_data, model_param, model_id, load_arg.rt_session),
-      "Load model offline failed.");
-  return SUCCESS;
+  return ModelManager::GetInstance().LoadModelOffline(model_data, model_param, model_id, load_arg.rt_session);
 }
 
 /**

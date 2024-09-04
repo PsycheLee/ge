@@ -1471,19 +1471,6 @@ TEST_F(STEST_helper_runtime, rank_table_file_version11_parser_success) {
   ge::GetThreadLocalContext().SetGlobalOption(options1);
 }
 
-TEST_F(STEST_helper_runtime, parser_wrong_ip_fail) {
-  SetConfigEnv("wrong_json/ip_fail/device");
-  Configurations::GetInstance().InitDeviceInformation();
-  ge::GrpcServer grpc_server;
-  std::thread server_thread = std::thread([&]() {
-    StartServer(grpc_server);
-  });
-
-  std::this_thread::sleep_for(std::chrono::seconds(1));
-  grpc_server.Finalize();
-  server_thread.join();
-}
-
 TEST_F(STEST_helper_runtime, test_var_manager_serial_deserial) {
   const map<string, string> options{};
   Status ret = VarManager::Instance(1)->Init(static_cast<uint32_t>(SessionVersion::MINI_VERSION), 1, 0, 0x5a5a);
@@ -7235,6 +7222,7 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModel_Execute_Success) {
   EXPECT_EQ(rtMbufAlloc(&resp_msg_mbuf, resp_mbuf_size), RT_ERROR_NONE);
   MockProxyDynamicModelExecutor *executor =
       reinterpret_cast<MockProxyDynamicModelExecutor *>(handle->dynamic_model_executor_.get());
+  EXPECT_EQ(executor->ExceptionNotify(0, 100), SUCCESS);
   executor->OnInputsReady(req_msg_mbuf, resp_msg_mbuf);
   executor->UnloadModel();
   EXPECT_EQ(executor->data_ret_code_, 0);

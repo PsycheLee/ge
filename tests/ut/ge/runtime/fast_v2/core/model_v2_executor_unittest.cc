@@ -325,7 +325,7 @@ TEST_F(ExecutorUnitTest, TestAippSetAndGetSuccess) {
   GeModelBuilder builder(graph);
   auto ge_root_model = builder.AddTaskDefForAll(AiCoreTaskDefFaker("stub_func")).AddWeight().BuildGeRootModel();
   auto model_data = ModelDataFaker().GeRootModel(ge_root_model).BuildUnknownShape();
-  ge::graphStatus error_code;
+  ge::graphStatus error_code = ge::GRAPH_FAILED;
   auto stream_executor = gert::LoadExecutorFromModelData(model_data.Get(), {}, nullptr, nullptr, nullptr, error_code);
   ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
   ASSERT_NE(stream_executor, nullptr);
@@ -333,9 +333,9 @@ TEST_F(ExecutorUnitTest, TestAippSetAndGetSuccess) {
   ge::AippConfigInfo aipp_info;
   ge::InputAippType aipp_type;
   size_t aipp_index = 0;
-  ge::Status ret;
+
   // Has been set
-  ret = stream_executor->GetAippInfo(0, aipp_info);
+  ge::Status ret = stream_executor->GetAippInfo(0, aipp_info);
   ASSERT_EQ(ret, ge::SUCCESS);
   EXPECT_EQ(aipp_info.aipp_mode, domi::AippOpParams_AippMode_dynamic);
   ret = stream_executor->GetAippType(0, aipp_type, aipp_index);

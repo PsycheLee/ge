@@ -170,7 +170,7 @@ bool IsNeedCheckOverflowNode(const char *const node_type) {
 }
 ge::Status CheckOverflow(const Node &node, const rtStream_t stream, bool &is_overflow) {
   auto timeout = ge::GetContext().StreamSyncTimeout();
-  const ge::Status rt_ret = rtStreamSynchronizeWithTimeout(stream, timeout);
+  const auto rt_ret = rtStreamSynchronizeWithTimeout(stream, timeout);
   if ((rt_ret == ACL_ERROR_RT_OVER_FLOW) || (rt_ret == ACL_ERROR_RT_AICORE_OVER_FLOW) ||
       (rt_ret == ACL_ERROR_RT_AIVEC_OVER_FLOW)) {
     is_overflow = true;

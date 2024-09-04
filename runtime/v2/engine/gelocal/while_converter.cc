@@ -263,8 +263,7 @@ ge::graphStatus BuildGraphCall(const ge::ComputeGraphPtr &graph, const std::vect
       "GenCondForWhile", {lower_result->out_addrs[0U], lower_result->out_shapes[0U], data_type});
   auto graph_frame = bg::ValueHolder::PopGraphFrame({cond_output}, {});
   GE_ASSERT_NOTNULL(graph_frame);
-  auto dump_name = "Lower_" + graph->GetName();
-  ge::DumpGraph(graph_frame->GetExecuteGraph().get(), dump_name.c_str());
+  ge::DumpGraph(graph_frame->GetExecuteGraph().get(), "LowerWhile_CondGraph");
   return ge::GRAPH_SUCCESS;
 }
 
@@ -310,8 +309,7 @@ ge::graphStatus LowerBodyGraph(const ge::NodePtr &while_node, const bg::ValueHol
   auto body_graph_frame = bg::ValueHolder::PopGraphFrame(body_outputs, {});
   GE_ASSERT_NOTNULL(body_graph_frame);
 
-  auto dump_name = "Lower_" + body_graph->GetName();
-  ge::DumpGraph(body_graph_frame->GetExecuteGraph().get(), dump_name.c_str());
+  ge::DumpGraph(body_graph_frame->GetExecuteGraph().get(), "LowerWhile_BodyGraph");
   return ge::GRAPH_SUCCESS;
 }
 

@@ -65,8 +65,9 @@ class SubprocessManagerTest : public testing::Test {
 TEST_F(SubprocessManagerTest, UtSubProcessManager_01) {
     std::function<void(const ProcStatus &)> func = [](const ProcStatus &status) {};
     pid_t pid = getpid();
+    MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
     SubprocessManager::GetInstance().RegExcptHandleCallback(pid, func);
-    SubprocessManager::GetInstance().Initialize();
+    EXPECT_EQ(SubprocessManager::GetInstance().Initialize(), SUCCESS);
     usleep(10);  // 0.01ms, Wait for RunThread.
     SubprocessManager::GetInstance().Finalize();
     SubprocessManager::GetInstance().UnRegExcptHandleCallback(pid);
@@ -77,7 +78,7 @@ TEST_F(SubprocessManagerTest, UtSubProcessManagerWaitpidRet0) {
   g_waitpid_ret = 0;
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
   SubprocessManager::GetInstance().RegExcptHandleCallback(pid, func);
-  SubprocessManager::GetInstance().Initialize();
+  EXPECT_EQ(SubprocessManager::GetInstance().Initialize(), SUCCESS);
   usleep(10);  // 0.01ms, Wait for RunThread.
   SubprocessManager::GetInstance().Finalize();
   SubprocessManager::GetInstance().UnRegExcptHandleCallback(pid);
@@ -184,7 +185,7 @@ TEST_F(SubprocessManagerTest, UtSubProcessManagerWaitpid_WIFSIGNALED) {
   g_waitpid_status = 0xd;
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
   SubprocessManager::GetInstance().RegExcptHandleCallback(pid, func);
-  SubprocessManager::GetInstance().Initialize();
+  EXPECT_EQ(SubprocessManager::GetInstance().Initialize(), SUCCESS);
   usleep(10);
   SubprocessManager::GetInstance().run_flag_.store(false);
   if (SubprocessManager::GetInstance().watch_sub_proc_thread_.joinable()) {

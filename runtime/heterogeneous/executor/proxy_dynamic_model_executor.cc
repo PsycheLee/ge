@@ -614,6 +614,13 @@ Status ProxyDynamicModelExecutor::ClearModel(const int32_t clear_type) {
   return SUCCESS;
 }
 
+Status ProxyDynamicModelExecutor::ExceptionNotify(uint32_t type, uint64_t trans_id) {
+  (void)type;
+  (void)trans_id;
+  // ProxyDynamicModelExecutor send exception notify with multi model ids by CpuTasks
+  return SUCCESS;
+}
+
 uint32_t ProxyDynamicModelExecutor::GetRuntimeModelId() const {
   return runtime_model_id_;
 }

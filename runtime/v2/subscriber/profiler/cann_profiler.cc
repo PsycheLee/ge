@@ -193,8 +193,8 @@ Chain *CannProfiler::InitOutputChainFromEquivalentDataEdges(
     node = iter->second;
   } else {
     auto exe_graph = extend_info_->exe_graph;
-    const auto node = SubscriberUtils::FindNodeFromExeGraph(exe_graph.get(), name_and_idx.kernel_name);
-    (void)kernel_names_2_exe_nodes.emplace(std::pair<std::string, ge::FastNode *>(name_and_idx.kernel_name, node));
+    const auto exe_node = SubscriberUtils::FindNodeFromExeGraph(exe_graph.get(), name_and_idx.kernel_name);
+    (void)kernel_names_2_exe_nodes.emplace(std::pair<std::string, ge::FastNode *>(name_and_idx.kernel_name, exe_node));
   }
   if (node == nullptr) {
     GELOGW("[Cann profiling] Can not find node %s", name_and_idx.kernel_name.c_str());

@@ -594,12 +594,17 @@ Status ParserShapeRangeByName(std::string &input_shape, std::string &input_shape
           temp_input_shape_vec[i].c_str(), kSplitError1, kInputShapeRangeSample6, kInputShapeRangeSample7);
       return PARAM_INVALID;
     }
-    if (input_name_and_value[kShapeRangeVecValueIndex].empty()) {
+    if (input_name_and_value[kShapeRangeVecNameIndex].empty()) {
       ErrorManager::GetInstance().ATCReportErrMessage("E10002", {"shape", "reason", "sample"},
-                                                      {temp_input_shape_vec[i], kEmptyError, kInputShapeRangeSample6});
-      GELOGE(PARAM_INVALID, "[Parse][Parameter]invalid input_shape: \"%s\", reason: %s, correct sample is %s.",
-          temp_input_shape_vec[i].c_str(), kEmptyError, kInputShapeRangeSample6);
+          {temp_input_shape_vec[i], "Input name is empty", kInputShapeRangeSample6});
+      GELOGE(PARAM_INVALID,
+          "[Parse][Parameter]invalid input_shape: %s, reason: Input name is empty, correct sample is %s.",
+          temp_input_shape_vec[i].c_str(), kInputShapeRangeSample6);
       return PARAM_INVALID;
+    }
+    if (input_name_and_value[kShapeRangeVecValueIndex].empty()) {
+      GELOGI("Input: %s value is empty, shape is scalar.", input_name_and_value[kShapeRangeVecNameIndex].c_str());
+      continue;
     }
     if (CheckInputShapeValueValid(input_name_and_value[kShapeRangeVecValueIndex]) != SUCCESS) {
       return PARAM_INVALID;
