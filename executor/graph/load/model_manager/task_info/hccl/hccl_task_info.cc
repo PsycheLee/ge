@@ -31,8 +31,8 @@ HcclTaskInfo::~HcclTaskInfo() {
   if (private_def_ != nullptr) {
     const rtError_t ret = rtFreeHost(private_def_);
     if (ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "Call rtFreeHost failed, ret:0x%X", ret);
-      GELOGE(RT_FAILED, "[Call][RtFree] Fail, ret = 0x%X.", ret);
+      REPORT_CALL_ERROR("E19999", "Call rtFreeHost failed, ret:%d", ret);
+      GELOGE(RT_FAILED, "[Call][RtFree] Fail, ret = %d.", ret);
     }
     private_def_ = nullptr;
   }

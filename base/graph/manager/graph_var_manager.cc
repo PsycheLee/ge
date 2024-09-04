@@ -891,9 +891,9 @@ int64_t VarManager::GetVarMemSize(const rtMemType_t memory_type) const {
   }
 
   if (mem_resource == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Find no mem_resource in map, memory_type:%d, session_id:%" PRIu64 "",
+    REPORT_INNER_ERROR("E19999", "Find no mem_resource in map, memory_type:%u, session_id:%" PRIu64 "",
                        memory_type, session_id_);
-    GELOGE(ge::INTERNAL_ERROR, "[Check][Param] MemResource is invalid, memory_type:%d, session_id:%" PRIu64 "",
+    GELOGE(ge::INTERNAL_ERROR, "[Check][Param] MemResource is invalid, memory_type:%u, session_id:%" PRIu64 "",
            memory_type, session_id_);
     return 0;
   }
@@ -929,7 +929,7 @@ ge::Status VarManager::AssignVarMem(const std::string &var_name, const OpDescPtr
   int64_t tensor_desc_size = 0;
   ge::Status result = TensorUtils::GetSize(tensor_desc, tensor_desc_size);
   if (result != ge::SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Get size from tensor fail, var_name:%s, memory_type:%d, session_id:%" PRIu64 "",
+    REPORT_CALL_ERROR("E19999", "Get size from tensor fail, var_name:%s, memory_type:%u, session_id:%" PRIu64 "",
                       var_name.c_str(), memory_type, session_id_);
     GELOGE(result, "[Get][Size] from tensor fail, var_name:%s, memory_type:%u, session_id:%" PRIu64 "",
            var_name.c_str(), memory_type, session_id_);
@@ -1132,9 +1132,9 @@ ge::Status VarManager::VarManagerToSerial(const uint64_t session_id, deployer::V
   for (auto &mem_resource : mem_resource_map_) {
     deployer::MemResourceInfo source_info;
     if (mem_resource.second == nullptr) {
-      REPORT_INNER_ERROR("E19999", "Find no mem_resource in map, memory_type:%d, session_id:"
+      REPORT_INNER_ERROR("E19999", "Find no mem_resource in map, memory_type:%u, session_id:"
 		         "%" PRIu64 ".", mem_resource.first, session_id_);
-      GELOGE(ge::INTERNAL_ERROR, "[Check][Param] MemResource is invalid, memory_type:%d, "
+      GELOGE(ge::INTERNAL_ERROR, "[Check][Param] MemResource is invalid, memory_type:%u, "
 		                 "session_id:%" PRIu64 ".", mem_resource.first, session_id_);
       return INTERNAL_ERROR;
     }

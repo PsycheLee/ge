@@ -103,8 +103,8 @@ NpuMemoryAllocator *NpuMemoryAllocator::GetAllocator() {
   if (allocator_it == default_allocators_.cend()) {
     auto allocator = MakeUnique<NpuMemoryAllocator>(device_id, nullptr);
     if (allocator == nullptr) {
-      REPORT_CALL_ERROR("E19999", "New default NpuMemoryAllocator fail, device_id: %u.", device_id);
-      GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "New default NpuMemoryAllocator fail, device_id,: %u.", device_id);
+      REPORT_CALL_ERROR("E19999", "New default NpuMemoryAllocator fail, device_id: %d.", device_id);
+      GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "New default NpuMemoryAllocator fail, device_id,: %d.", device_id);
       return nullptr;
     }
     default_allocators_[static_cast<size_t>(device_id)] = std::move(allocator);

@@ -565,8 +565,8 @@ ge::Status GlobalProfilingWrapper::ProfileStepTrace(const uint64_t index_id, con
   const rtError_t rt_ret = rtProfilerTraceEx(index_id, static_cast<uint64_t>(model_id), tag_id, stream);
   const auto end_time = MsprofSysCycleTime();
   if (rt_ret != RT_ERROR_NONE) {
-    GELOGE(ge::RT_FAILED, "[Call][rtProfilerTraceEx]Failed, ret 0x%X", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Call rtProfilerTraceEx failed, ret 0x%X", rt_ret);
+    GELOGE(ge::RT_FAILED, "[Call][rtProfilerTraceEx]Failed, ret %d", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtProfilerTraceEx failed, ret %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   return ReportApiInfo(begin_time, end_time, static_cast<uint64_t>(tag_id),

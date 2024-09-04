@@ -301,17 +301,17 @@ void ExceptionDumper::LogExceptionArgs(const OpDescInfo &op_desc_info) const {
   rtError_t ret = rtMallocHost(PtrToPtr<uint8_t *, void *>(&host_addr), static_cast<uint64_t>(op_desc_info.args_size),
                                GE_MODULE_NAME_U16);
   if (ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMallocHost failed, size:%zu, ret:0x%" PRIxLEAST8 "", op_desc_info.args_size,
+    REPORT_CALL_ERROR("E19999", "Call rtMallocHost failed, size:%zu, ret:%d", op_desc_info.args_size,
                       ret);
-    GELOGE(FAILED, "[Call][RtMallocHost] failed, size:%zu, ret:0x%X", op_desc_info.args_size, ret);
+    GELOGE(FAILED, "[Call][RtMallocHost] failed, size:%zu, ret:%d", op_desc_info.args_size, ret);
     return;
   }
   GE_MAKE_GUARD_RTMEM(host_addr);
   ret = rtMemcpy(host_addr, static_cast<uint64_t>(op_desc_info.args_size), reinterpret_cast<void *>(op_desc_info.args),
                  static_cast<uint64_t>(op_desc_info.args_size), RT_MEMCPY_DEVICE_TO_HOST);
   if (ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%zu, ret:0x%" PRIxLEAST8 "", op_desc_info.args_size, ret);
-    GELOGE(FAILED, "[Call][RtMemcpy] failed, size:%zu, ret:0x%X", op_desc_info.args_size, ret);
+    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%zu, ret:%d", op_desc_info.args_size, ret);
+    GELOGE(FAILED, "[Call][RtMemcpy] failed, size:%zu, ret:%d", op_desc_info.args_size, ret);
     return;
   }
   std::stringstream ss;
@@ -433,12 +433,10 @@ Status ExceptionDumper::DumpNodeInfo(const OpDescInfo &op_desc_info, const std::
     return PARAM_INVALID;
   }
 
-  int64_t dump_size = static_cast<int64_t>(sizeof(uint64_t));
-  GE_CHK_STATUS_RET(MemoryDumper::DumpToFile(dump_file_path.c_str(), &proto_size, dump_size),
+  GE_CHK_STATUS_RET(MemoryDumper::DumpToFile(dump_file_path.c_str(), &proto_size, sizeof(uint64_t)),
                     "Failed to dump proto size");
-  dump_size = static_cast<int64_t>(proto_size);
-  GELOGI("Dump_size: %d", dump_size);
-  GE_CHK_STATUS_RET(MemoryDumper::DumpToFile(dump_file_path.c_str(), proto_msg.get(), dump_size),
+  GELOGI("Dump_size: %" PRIu64 "", proto_size);
+  GE_CHK_STATUS_RET(MemoryDumper::DumpToFile(dump_file_path.c_str(), proto_msg.get(), proto_size),
                     "Failed to dump proto msg");
   GE_CHK_STATUS_RET(DumpExceptionInput(op_desc_info, dump_file_path, is_exception, dump_properties),
                     "Dump exception input failed");
@@ -559,24 +557,23 @@ bool ExceptionDumper::GetOpDescInfo(const OpDescInfoId &op_id, OpDescInfo &op_de
   return false;
 }
 
-Status ExceptionDumper::DumpDevMem(const ge::char_t *const file, const void *const addr, const int64_t size) {
+Status ExceptionDumper::DumpDevMem(const ge::char_t *const file, const void *const addr, const uint64_t size) {
   if (size == 0) {
     GELOGI("No need to dump data, because the size is 0.");
     return SUCCESS;
   }
   uint8_t *host_addr = nullptr;
-  rtError_t ret = rtMallocHost(PtrToPtr<uint8_t *, void *>(&host_addr), static_cast<uint64_t>(size),
-                               GE_MODULE_NAME_U16);
+  rtError_t ret = rtMallocHost(PtrToPtr<uint8_t *, void *>(&host_addr), size, GE_MODULE_NAME_U16);
   if (ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMallocHost failed, size:%" PRIu64 ", ret:0x%" PRIxLEAST8 "", size, ret);
-    GELOGE(FAILED, "[Call][RtMallocHost] failed, size:%zu, ret:0x%X", size, ret);
+    REPORT_CALL_ERROR("E19999", "Call rtMallocHost failed, size:%" PRIu64 ", ret:%d", size, ret);
+    GELOGE(FAILED, "[Call][RtMallocHost] failed, size:%zu, ret:%d", size, ret);
     return FAILED;
   }
   GE_MAKE_GUARD_RTMEM(host_addr);
-  ret = rtMemcpy(host_addr, static_cast<uint64_t>(size), addr, static_cast<uint64_t>(size), RT_MEMCPY_DEVICE_TO_HOST);
+  ret = rtMemcpy(host_addr, size, addr, size, RT_MEMCPY_DEVICE_TO_HOST);
   if (ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%" PRIu64 ", ret:0x%" PRIxLEAST8 "", size, ret);
-    GELOGE(FAILED, "[Call][RtMemcpy] failed, size:%zu, ret:0x%X", size, ret);
+    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%" PRIu64 ", ret:%d", size, ret);
+    GELOGE(FAILED, "[Call][RtMemcpy] failed, size:%zu, ret:%d", size, ret);
     return FAILED;
   }
 
@@ -600,7 +597,7 @@ Status ExceptionDumper::DumpExceptionInput(const OpDescInfo &op_desc_info, const
       continue;
     }
     GE_ASSERT_TRUE(cur_idx < valid_size);
-    const int64_t size = op_desc_info.input_size[cur_idx++];
+    const uint64_t size = static_cast<uint64_t>(op_desc_info.input_size[cur_idx++]);
     Status ret;
     if (!is_exception) {
       // host dump no need to copy from device to host
@@ -630,7 +627,7 @@ Status ExceptionDumper::DumpExceptionOutput(const OpDescInfo &op_desc_info, cons
       continue;
     }
     GE_ASSERT_TRUE(cur_idx < valid_size);
-    const int64_t size = op_desc_info.output_size[cur_idx++];
+    const uint64_t size = static_cast<uint64_t>(op_desc_info.output_size[cur_idx++]);
     Status ret;
     if (!is_exception) {
       // host dump no need to copy from device to host
@@ -661,11 +658,11 @@ Status ExceptionDumper::DumpExceptionWorkspace(const OpDescInfo &op_desc_info,
     if (!is_exception) {
       // host dump no need to copy from device to host
       GE_CHK_STATUS_RET(MemoryDumper::DumpToFile(dump_file.data(), op_desc_info.space_addrs[i],
-                        op_desc_info.workspace_bytes[i]));
+                        static_cast<uint64_t>(op_desc_info.workspace_bytes[i])));
       continue;
     }
     if (DumpDevMem(dump_file.data(), op_desc_info.space_addrs[i],
-                   op_desc_info.workspace_bytes[i]) != SUCCESS) {
+                   static_cast<uint64_t>(op_desc_info.workspace_bytes[i])) != SUCCESS) {
       GELOGE(PARAM_INVALID, "[Dump][ExceptionWorkspace] Dump the %zu workspace data of op [%s] failed",
              i, op_desc_info.op_name.c_str());
       return PARAM_INVALID;

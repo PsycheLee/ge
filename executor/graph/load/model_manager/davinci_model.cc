@@ -6839,8 +6839,8 @@ Status DavinciModel::GetEventIdForBlockingAicpuOp(const OpDescPtr &op_desc, rtSt
     const rtError_t rt_ret = rtGetEventID(rt_event, &event_id);
     if (rt_ret != RT_ERROR_NONE) {
       (void)rtEventDestroy(rt_event);
-      REPORT_CALL_ERROR("E19999", "Call rtGetEventID fail, ret: 0x%X", rt_ret);
-      GELOGE(ge::RT_FAILED, "Call rtGetEventID failed, ret: 0x%X", rt_ret);
+      REPORT_CALL_ERROR("E19999", "Call rtGetEventID fail, ret: %d", rt_ret);
+      GELOGE(ge::RT_FAILED, "Call rtGetEventID failed, ret: %d", rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     }
     stream_2_event_[stream] = rt_event;

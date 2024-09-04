@@ -329,17 +329,17 @@ Status AicpuNodeTaskBase::UpdateEventIdForBlockingAicpuOp() {
   uint32_t event_id = 0U;
   auto rt_ret = rtEventCreateWithFlag(&rt_event_, RT_EVENT_WITH_FLAG);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtEventCreateWithFlag failed for node:%s(%s), ret:0x%X",
+    REPORT_CALL_ERROR("E19999", "Call rtEventCreateWithFlag failed for node:%s(%s), ret:%d",
                       node_name_.c_str(), node_type_.c_str(), rt_ret);
-    GELOGE(RT_FAILED, "[Call][RtEventCreateWithFlag] failed for node:%s(%s), ret:0x%X",
+    GELOGE(RT_FAILED, "[Call][RtEventCreateWithFlag] failed for node:%s(%s), ret:%d",
            node_name_.c_str(), node_type_.c_str(), rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   rt_ret = rtGetEventID(rt_event_, &event_id);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtGetEventID failed for node:%s(%s), ret:0x%X",
+    REPORT_CALL_ERROR("E19999", "Call rtGetEventID failed for node:%s(%s), ret:%d",
                       node_name_.c_str(), node_type_.c_str(), rt_ret);
-    GELOGE(RT_FAILED, "[Call][RtGetEventID] failed for node:%s(%s), ret:0x%X",
+    GELOGE(RT_FAILED, "[Call][RtGetEventID] failed for node:%s(%s), ret:%d",
            node_name_.c_str(), node_type_.c_str(), rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
@@ -358,15 +358,15 @@ Status AicpuNodeTaskBase::CheckDeviceSupportBlockingAicpuOpProcess(bool &is_supp
   int32_t device_id = 0;
   auto rt_ret = rtGetDevice(&device_id);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtGetDevice failed, ret:0x%X", rt_ret);
-    GELOGE(RT_FAILED, "[Call][RtGetDevice] failed, ret:0x%X", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtGetDevice failed, ret:%d", rt_ret);
+    GELOGE(RT_FAILED, "[Call][RtGetDevice] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   int32_t value = 0;
   rt_ret = rtGetDeviceCapability(device_id, FEATURE_TYPE_BLOCKING_OPERATOR, RT_MODULE_TYPE_AICPU, &value);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtGetDeviceCapability failed, ret:0x%X", rt_ret);
-    GELOGE(RT_FAILED, "[Call][RtGetDeviceCapability] failed, ret:0x%X", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtGetDeviceCapability failed, ret:%d", rt_ret);
+    GELOGE(RT_FAILED, "[Call][RtGetDeviceCapability] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   if ((value != RT_AICPU_BLOCKING_OP_NOT_SUPPORT) && (value != RT_AICPU_BLOCKING_OP_SUPPORT)) {
@@ -400,15 +400,15 @@ Status AicpuNodeTaskBase::DistributeWaitTaskForAicpuBlockingOp(rtStream_t stream
   SetTaskTag();
   auto rt_ret = rtStreamWaitEvent(stream, rt_event_);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtStreamWaitEvent failed, ret:0x%X", rt_ret);
-    GELOGE(RT_FAILED, "[Call][RtStreamWaitEvent] failed, ret:0x%X", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtStreamWaitEvent failed, ret:%d", rt_ret);
+    GELOGE(RT_FAILED, "[Call][RtStreamWaitEvent] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   SetTaskTag();
   rt_ret = rtEventReset(rt_event_, stream);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtEventReset failed, ret:0x%X", rt_ret);
-    GELOGE(RT_FAILED, "[Call][RtEventReset] failed, ret:0x%X", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtEventReset failed, ret:%d", rt_ret);
+    GELOGE(RT_FAILED, "[Call][RtEventReset] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   return SUCCESS;
@@ -642,9 +642,9 @@ Status AicpuTfNodeTask::SetMemCopyTask(const domi::TaskDef &task_def) {
   const domi::KernelExDef &kernel_def = task_def.kernel_ex();
   GE_CHECK_GE(kernel_def.args().size(), kernel_def.args_size());
   if (kernel_def.args_size() > sizeof(STR_FWK_OP_KERNEL)) {
-    GELOGE(PARAM_INVALID, "[Check][Size]sizeof STR_FWK_OP_KERNEL is:%lu, but args_size:%d is bigger",
+    GELOGE(PARAM_INVALID, "[Check][Size]sizeof STR_FWK_OP_KERNEL is:%lu, but args_size:%u is bigger",
            sizeof(STR_FWK_OP_KERNEL), kernel_def.args_size());
-    REPORT_INNER_ERROR("E19999", "sizeof STR_FWK_OP_KERNEL is:%" PRIu64 ", but args_size:%d is bigger.",
+    REPORT_INNER_ERROR("E19999", "sizeof STR_FWK_OP_KERNEL is:%" PRIu64 ", but args_size:%u is bigger.",
                        static_cast<uint64_t>(sizeof(STR_FWK_OP_KERNEL)), kernel_def.args_size());
     return PARAM_INVALID;
   }

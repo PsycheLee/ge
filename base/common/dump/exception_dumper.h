@@ -134,7 +134,7 @@ class ExceptionDumper {
   bool GetOpDescInfo(const OpDescInfoId &op_id, OpDescInfo &op_desc_info);
   OpDescInfo *MutableOpDescInfo(const uint32_t task_id, const uint32_t stream_id);
 
-  static Status DumpDevMem(const ge::char_t * const file, const void * const addr, const int64_t size);
+  static Status DumpDevMem(const ge::char_t * const file, const void * const addr, const uint64_t size);
 
   static void Reset(ExtraOpInfo &extra_op_info);
 

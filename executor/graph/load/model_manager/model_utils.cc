@@ -632,7 +632,7 @@ Status ModelUtils::GetVarAddr(const RuntimeParam &model_param, const ConstOpDesc
       break;
     }
     default: {
-      REPORT_INNER_ERROR("E19999", "Get mem_type:%d for offset:%" PRId64 " is unsupported, "
+      REPORT_INNER_ERROR("E19999", "Get mem_type:%u for offset:%" PRId64 " is unsupported, "
 		         "check invalid", mem_type, offset);
       GELOGE(PARAM_INVALID, "[Check][Param] Get mem_type:%d for offset:%ld is unsupported, check invalid",
              mem_type, offset);
@@ -872,8 +872,8 @@ Status ModelUtils::GetInputOutputDescAddrs(const RuntimeParam &model_param, cons
     GE_CHK_STATUS_RET_NOLOG(FillSinkTensorDesc(sink_tensor_desc, tensor_desc, PtrToValue(v_addrs[tensor_cnt])));
     const rtError_t rt_ret = rtMemcpy(mem_addr, size, &sink_tensor_desc, size, RT_MEMCPY_HOST_TO_DEVICE);
     if (rt_ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%zu, ret:0x%X", size, rt_ret);
-      GELOGE(RT_FAILED, "[Call][RtMemcpy] copy data_addr failed, size:%zu, ret:0x%X", size, rt_ret);
+      REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%zu, ret:%d", size, rt_ret);
+      GELOGE(RT_FAILED, "[Call][RtMemcpy] copy data_addr failed, size:%zu, ret:%d", size, rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     }
     v_addrs[tensor_cnt] = mem_addr;
@@ -1082,14 +1082,14 @@ Status ModelUtils::SetDevice(const uint32_t device_id, const int64_t die_id) {
   if ((device_id != kInvalidDeviceId) && (die_id != std::numeric_limits<int64_t>::max())) {
     rtError_t rt_ret = rtSetDeviceV2(static_cast<int32_t>(device_id), RT_DEVICE_MODE_MULTI_DIE);
     if (rt_ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "Call rtSetDevice failed, device_id:%u, ret:0x%X", device_id, rt_ret);
-      GELOGE(RT_FAILED, "[Call][rtSetDevice] failed, device_id:%u, ret:0x%X", device_id, rt_ret);
+      REPORT_CALL_ERROR("E19999", "Call rtSetDevice failed, device_id:%u, ret:%d", device_id, rt_ret);
+      GELOGE(RT_FAILED, "[Call][rtSetDevice] failed, device_id:%u, ret:%d", device_id, rt_ret);
       return RT_FAILED;
     }
     rt_ret = rtSetDie(static_cast<int32_t>(die_id));
     if (rt_ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "Call rtSetDieId failed, die_id:%" PRId64 ", ret:0x%X", die_id, rt_ret);
-      GELOGE(RT_FAILED, "[Call][RtSetDevice] rtSetDieId, die_id:%ld, ret:0x%X", die_id, rt_ret);
+      REPORT_CALL_ERROR("E19999", "Call rtSetDieId failed, die_id:%" PRId64 ", ret:%d", die_id, rt_ret);
+      GELOGE(RT_FAILED, "[Call][RtSetDevice] rtSetDieId, die_id:%ld, ret:%d", die_id, rt_ret);
       return RT_FAILED;
     }
   } else if (device_id != kInvalidDeviceId) {
@@ -1110,8 +1110,8 @@ Status ModelUtils::SetDevice(const uint32_t device_id, const int64_t die_id) {
 Status ModelUtils::ResetDevice(const uint32_t device_id) {
   const rtError_t rt_ret = rtDeviceReset(static_cast<int32_t>(device_id));
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtSetDevice failed, device_id:%u, ret:0x%X", device_id, rt_ret);
-    GELOGE(RT_FAILED, "[Call][RtSetDevice] failed, device_id:%u, ret:0x%X", device_id, rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtSetDevice failed, device_id:%u, ret:%d", device_id, rt_ret);
+    GELOGE(RT_FAILED, "[Call][RtSetDevice] failed, device_id:%u, ret:%d", device_id, rt_ret);
     return RT_FAILED;
   }
   return SUCCESS;

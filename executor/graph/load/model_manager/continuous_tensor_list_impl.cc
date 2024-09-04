@@ -34,12 +34,12 @@ Status InitGroup() {
     return SUCCESS;
   }
   GE_CHK_BOOL_RET_STATUS(((ret == ACL_RT_SUCCESS) || (ret == ACL_ERROR_RT_FEATURE_NOT_SUPPORT)),
-                         RT_FAILED, "Invoke rtMbufInit failed, ret = 0x%X", ret);
+                         RT_FAILED, "Invoke rtMbufInit failed, ret = %d", ret);
   const std::string group_name = std::string("DM_QS_GROUP_") + std::to_string(mmGetPid());
   rtMemGrpConfig_t cfg = {};
   ret = rtMemGrpCreate(group_name.c_str(), &cfg);
   GE_CHK_BOOL_RET_STATUS(((ret == ACL_RT_SUCCESS) || (ret == ACL_ERROR_RT_FEATURE_NOT_SUPPORT)),
-                         RT_FAILED, "Invoke rtMemGrpCreate failed, ret = 0x%X", ret);
+                         RT_FAILED, "Invoke rtMemGrpCreate failed, ret = %d", ret);
   rtMemGrpShareAttr_t attr = {};
   attr.admin = 1U;
   attr.alloc = 1U;
@@ -49,12 +49,12 @@ Status InitGroup() {
   GE_CHK_BOOL_RET_STATUS(((ret == ACL_RT_SUCCESS) ||
                           (ret == ACL_ERROR_RT_REPEATED_INIT) ||
                           (ret == ACL_ERROR_RT_FEATURE_NOT_SUPPORT)),
-                         RT_FAILED, "Invoke rtMemGrpAddProc failed, ret = 0x%X", ret);
+                         RT_FAILED, "Invoke rtMemGrpAddProc failed, ret = %d", ret);
   ret = rtMemGrpAttach(group_name.c_str(), kTimeout);
   GE_CHK_BOOL_RET_STATUS(((ret == ACL_RT_SUCCESS) ||
                           (ret == ACL_ERROR_RT_REPEATED_INIT) ||
                           (ret == ACL_ERROR_RT_FEATURE_NOT_SUPPORT)),
-                         RT_FAILED, "Invoke rtMemGrpAttach failed, ret = 0x%X", ret);
+                         RT_FAILED, "Invoke rtMemGrpAttach failed, ret = %d", ret);
   GEEVENT("Init group success.");
   return SUCCESS;
 }

@@ -28,7 +28,7 @@ namespace ge {
 MemoryDumper::~MemoryDumper() { Close(); }
 
 // Dump the data to the file
-Status MemoryDumper::DumpToFile(const char_t *const filename, const void *const data, const int64_t len) {
+Status MemoryDumper::DumpToFile(const char_t *const filename, const void *const data, const uint64_t len) {
 #ifdef FMK_SUPPORT_DUMP
   GE_CHECK_NOTNULL(filename);
   GE_CHECK_NOTNULL(data);
