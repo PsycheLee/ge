@@ -124,11 +124,6 @@ Status ReuseChecker::Init() {
 }
 
 Status ReuseChecker::Check() {
-  const char *env_char = std::getenv("GE_MEMORY_REUSE_CHECK");
-  if ((env_char == nullptr) || (std::string(env_char) != "1")) {
-    GELOGI("skip memory reuse check. Set GE_MEMORY_REUSE_CHECK=1 to enable memory reuse check function");
-    return SUCCESS;
-  }
   GELOGI("memory reuse check start, graph: %s", graph_->GetName().c_str());
   GE_ASSERT_TRUE(deps_analyzer_.IsInit());
   GE_ASSERT_SUCCESS(CollectNodeOffset());
