@@ -776,7 +776,7 @@ Status CreateSubGraphWithScopePass::CopyPartitionedCallAttrToData(const ComputeG
   }
 
   for (const auto &node : subgraph->GetDirectNode()) {
-    if (!OpTypeUtils::IsDataNode(node->GetType())) {
+    if (node->GetType() != DATA) {
       GELOGI("Node type is [%s].", node->GetType().c_str());
       continue;
     }
