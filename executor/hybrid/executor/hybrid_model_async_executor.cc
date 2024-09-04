@@ -246,10 +246,12 @@ Status HybridModelAsyncExecutor::RunInternal() {
 Status HybridModelAsyncExecutor::Execute(const std::vector<DataBuffer> &inputs,
                                          const std::vector<GeTensorDesc> &input_desc,
                                          std::vector<DataBuffer> &outputs,
-                                         std::vector<GeTensorDesc> &output_desc) {
+                                         std::vector<GeTensorDesc> &output_desc,
+                                         rtStream_t stream) {
   GELOGI("Start to execute model.");
   output_cache_.clear();
   HybridModelExecutor::ExecuteArgs args;
+  args.stream = stream;
   args.inputs.resize(inputs.size());
   args.outputs.resize(outputs.size());
   for (size_t i = 0U; i < inputs.size(); ++i) {
