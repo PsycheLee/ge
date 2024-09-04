@@ -3232,6 +3232,13 @@ TEST_F(DavinciModelTest, davinci_model_execute_hcom_continuous_input) {
         (void) AttrUtils::SetInt(op_desc, HCOM_ATTR_RANK_SIZE, 8);
         (void) AttrUtils::SetStr(op_desc, HCOM_ATTR_REDUCE_TYPE, "sum");
         (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_CONTINUOUS_INPUT, true);
+        std::vector<NamedAttrs> attached_stream_infos;
+        NamedAttrs attrs0;
+        NamedAttrs attrs1;
+        attached_stream_infos.push_back(attrs0);
+        attached_stream_infos.push_back(attrs1);
+        AttrUtils::SetListNamedAttrs(op_desc, ATTR_NAME_ATTACHED_STREAM_INFO_LIST, attached_stream_infos);
+        op_desc->SetAttachedStreamIds({-1, 0});
         int32_t root_id = 0;
         ge::AttrUtils::SetInt(op_desc, HCOM_ATTR_ROOT_RANK, root_id);
         op_desc->SetInputOffset({2048});

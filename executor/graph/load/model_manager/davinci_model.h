@@ -920,7 +920,7 @@ class DavinciModel {
   void Shrink();
 
   Status InitIoNodes(const ComputeGraphPtr &compute_graph, std::vector<NodePtr> &variable_nodes);
-
+  void CollectHcomRelatedStreams(const OpDescPtr &op_desc);
   /// @ingroup ge
   /// @brief Travel all nodes and preprocess fileconstant nodes only in offline training process.
   /// @param [in] compute_graph: ComputeGraph to load.
@@ -1350,6 +1350,7 @@ class DavinciModel {
   std::set<uint32_t> active_stream_indication_;
 
   std::set<uint32_t> hcom_streams_;
+  std::set<uint32_t> hcom_attach_streams_;
   RuntimeParam runtime_param_;
   fe::PlatFormInfos platform_infos_{};
 

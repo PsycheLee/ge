@@ -1033,7 +1033,7 @@ Status DavinciModel::InitRuntimeResource() {
       GELOGI("Stream %u is huge stream.", i);
       stream_flags |= RT_STREAM_HUGE;
     }
-    if (hcom_streams_.count(i) > 0U) {
+    if (hcom_streams_.count(i) > 0U || hcom_attach_streams_.count(i) > 0U) {
       stream_flags |= RT_STREAM_FORCE_COPY;
     }
     if (isOverflowDetectionOpen) {
@@ -1149,9 +1149,7 @@ Status DavinciModel::InitIoNodes(const ComputeGraphPtr &compute_graph, std::vect
       queue_data_nodes.emplace_back(node);
     } else if (HcomOmeUtil::IsHCOMOp(op_desc->GetType()) ||
                HcomOmeUtil::IsHorovodOp(op_desc->GetType())) { // CheckHasHcomOp
-      const uint32_t stream_id = static_cast<uint32_t>(op_desc->GetStreamId());
-      (void)hcom_streams_.emplace(stream_id);
-      GELOGD("hcom stream: %u.", stream_id);
+      CollectHcomRelatedStreams(op_desc);
     } else {
       // do nothing
     }
@@ -7464,5 +7462,19 @@ Status DavinciModel::LaunchPlatformInfos(void *&platform_infos_addr) {
   GELOGI("Succeed to launch platform info load task.");
 
   return SUCCESS;
+}
+
+void DavinciModel::CollectHcomRelatedStreams(const OpDescPtr &op_desc) {
+  const uint32_t stream_id = static_cast<uint32_t>(op_desc->GetStreamId());
+  (void)hcom_streams_.emplace(stream_id);
+  GELOGI("hcom stream id: %u.", stream_id);
+  const auto attach_stream_ids = op_desc->GetAttachedStreamIds();
+  for (const auto attach_stream_id : attach_stream_ids) {
+    if (attach_stream_id < 0) {
+      continue;
+    }
+    (void)hcom_attach_streams_.emplace(static_cast<uint32_t>(attach_stream_id));
+    GELOGI("hcom valid attached stream id: %ld.", attach_stream_id);
+  }
 }
 }  // namespace ge
