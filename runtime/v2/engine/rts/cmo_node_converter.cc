@@ -16,6 +16,9 @@
 #include "runtime/rt_stars_define.h"
 
 namespace gert {
+constexpr uint32_t kMaxPrefetchLen = 120U * 1024U * 1024U;
+constexpr char_t const *kAttrMaxSize = "max_size";
+
 LowerResult LoweringCmoNode(const ge::NodePtr &node, const LowerInput &lower_input) {
   // op_code
   uint32_t op_code{0U};
@@ -28,15 +31,23 @@ LowerResult LoweringCmoNode(const ge::NodePtr &node, const LowerInput &lower_inp
   LOWER_REQUIRE(!lower_input.input_shapes.empty(), "Input shapes is empty for node [%s].", node->GetNamePtr());
   ge::DataType dt = node->GetOpDescBarePtr()->GetInputDesc(0U).GetDataType();
   auto dt_holder = bg::ValueHolder::CreateConst(&dt, sizeof(ge::DataType));
+
+  uint32_t max_len{0U};
+  (void)ge::AttrUtils::GetInt(node->GetOpDescBarePtr(), kAttrMaxSize, max_len);
+  if (max_len == 0U) {
+    max_len = kMaxPrefetchLen;
+  }
+  auto max_len_holder = bg::ValueHolder::CreateConst(&max_len, sizeof(uint32_t));
   std::vector<bg::ValueHolderPtr> cmo_calc_inputs{cmo_task_info, lower_input.input_addrs[0],
-                                                  lower_input.input_shapes[0UL], dt_holder};
+                                                  lower_input.input_shapes[0UL], dt_holder, max_len_holder};
+
   auto update_cmo_args = bg::ValueHolder::CreateSingleDataOutput("UpdatePrefetchTaskInfo", cmo_calc_inputs);
 
   // launch
   std::vector<bg::ValueHolderPtr> launch_inputs{cmo_task_info, lower_input.global_data->GetStream()};
   auto launch_holder = bg::ValueHolder::CreateSingleDataOutput("LaunchCmoTask", launch_inputs);
   (void)bg::ValueHolder::AddDependency(update_cmo_args, launch_holder);
-  GELOGD("Lowering cmo node[%s] end, op_code:[%u].", node->GetNamePtr(), op_code);
+  GELOGD("Lowering cmo node[%s] end, op_code:[%u], max_len:[%u].", node->GetNamePtr(), op_code, max_len);
   return {HyperStatus::Success(), {launch_holder}, {}, {}};
 }
 REGISTER_NODE_CONVERTER_PLACEMENT("Cmo", kOnDeviceHbm, LoweringCmoNode);

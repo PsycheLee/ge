@@ -39,12 +39,14 @@ ComputeGraphPtr BuildNormalGraph() {
     auto add_2 = OP_CFG(ADD).Attr(ATTR_NAME_STREAM_LABEL, "label2");
     CHAIN(NODE("const_0_ascend_mbatch_batch_1", CONSTANT)->NODE("add_ascend_mbatch_batch_1", add_2));
     CHAIN(NODE("data_1_ascend_mbatch_batch_1", sub2_data_1)->NODE("add_ascend_mbatch_batch_1", add_2));
+    CHAIN(NODE("add_ascend_mbatch_batch_1")->NODE("cmo2", "Cmo"));
     CHAIN(NODE("add_ascend_mbatch_batch_1", add_2)->NODE("netoutput_ascend_mbatch_batch_1", NETOUTPUT));
   };
 
   DEF_GRAPH(g1) {
     CHAIN(NODE("data_0", DATA)->NODE("case", CASE, sub_1, sub_2)->NODE("netoutput", NETOUTPUT));
     CHAIN(NODE("data_1", DATA)->NODE("case"));
+    CHAIN(NODE("case")->NODE("cmo1", "Cmo"));
   };
 
   sub_1.Layout();
@@ -56,9 +58,17 @@ ComputeGraphPtr BuildNormalGraph() {
 TEST_F(UtestAttachStreamLabelPass, test_UpdateSubgraphStreamLabel_succ) {
   const auto graph = BuildNormalGraph();
   AttachStreamLabelPass pass(true);
+  pass.Run(graph);
   for (auto &subgraph : graph->GetAllSubgraphs()) {
     auto ret = pass.Run(subgraph);
     EXPECT_EQ(ret, 0);
+  }
+  for (const auto &node : graph->GetAllNodes()) {
+    if (node->GetType() == "Cmo") {
+      std::string stream_label;
+      EXPECT_TRUE(AttrUtils::GetStr(node->GetOpDesc(), ATTR_NAME_STREAM_LABEL, stream_label));
+      EXPECT_EQ(stream_label, "_Cmo");
+    }
   }
 }
 } // namespace ge

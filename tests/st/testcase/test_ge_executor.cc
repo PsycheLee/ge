@@ -267,6 +267,8 @@ void BuildSampleGraph(ComputeGraphPtr &graph, uint32_t &mem_offset) {
     CHAIN(NODE("var1", VARIABLE)->EDGE(0, 2)->NODE("add_n"));
     CHAIN(NODE("var2", VARIABLE)->EDGE(0, 3)->NODE("add_n"));
     CHAIN(NODE("_cst_string", CONSTANTOP)->NODE("shape", SHAPE));
+    CHAIN(NODE("_arg_0")->NODE("cmo1", "Cmo")->Ctrl()->NODE("mul", MUL));
+    CHAIN(NODE("_arg_1")->NODE("cmo2", "Cmo")->Ctrl()->NODE("add_n"));
     CHAIN(NODE("_arg_1")->NODE("mul"));
 
     const auto switch_f = OP_CFG(STREAMSWITCH).Attr(ATTR_NAME_STREAM_SWITCH_COND, static_cast<uint32_t>(RT_NOT_EQUAL))
@@ -419,7 +421,8 @@ void BuildGraphModel(ComputeGraphPtr &graph, GeModelPtr &ge_model, uint32_t mem_
   InitProfilerTaskDef(graph, *model_task_def);
   InitModelExitTaskDef(graph, *model_task_def);
   InitCmoTaskDef(graph, *model_task_def);
-  InitCmoAddrTaskDef(graph, *model_task_def);
+  InitCmoAddrTaskDef(graph, *model_task_def, "cmo1");
+  InitCmoAddrTaskDef(graph, *model_task_def, "cmo2", 10);
   InitCmoBarrierTaskDef(graph, *model_task_def);
 
   InitNpuGetFloatStatusTaskDef(graph, *model_task_def, NODE_NAME_NET_OUTPUT);

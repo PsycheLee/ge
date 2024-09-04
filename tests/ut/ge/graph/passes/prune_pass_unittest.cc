@@ -26,6 +26,7 @@
 #include "inc/pass_manager.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "graph_builder_utils.h"
+#include "ge_graph_dsl/graph_dsl.h"
 
 using namespace testing;
 using namespace ge;
@@ -479,60 +480,41 @@ TEST_F(UtestGraphPassesPrunePass, has_net_out_put_node_with_two_isolate_data_nod
 }
 
 TEST_F(UtestGraphPassesPrunePass, skip_do_prune_with_skip_attr) {
-  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("default");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")->NODE("matmul1", "Matmul")->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("const1", "Constant")->EDGE(0, 1)->NODE("matmul1"));
+    CHAIN(NODE("const1", "Constant")->EDGE(0, 0)->NODE("cmo1", "Cmo"));
+    CHAIN(NODE("const2", "Constant")->EDGE(0, 0)->NODE("cmo2", "Cmo"));
+    CHAIN(NODE("const3", "Constant")->EDGE(0, 0)->NODE("cmo3", "Cmo"));
+  };
+  auto graph = ToComputeGraph(g1);
+  ASSERT_NE(graph, nullptr);
+  auto cmo1 = graph->FindNode("cmo1");
+  ASSERT_NE(cmo1, nullptr);
+  AttrUtils::SetBool(cmo1->GetOpDescBarePtr(), ATTR_NAME_SKIP_PRUNE_OPTIMIZE, true);
+  auto cmo2 = graph->FindNode("cmo2");
+  AttrUtils::SetBool(cmo2->GetOpDescBarePtr(), ATTR_NAME_SKIP_PRUNE_OPTIMIZE, true);
+  auto cmo3 = graph->FindNode("cmo3");
 
-  ge::OpDescPtr reverse_op = std::make_shared<ge::OpDesc>();
-  ge::OpDescUtilsEx::SetType(reverse_op, REVERSE);
-  reverse_op->SetName("Reverse");
-  reverse_op->AddOutputDesc(ge::GeTensorDesc());
-  ge::NodePtr reverse_node = graph->AddNode(reverse_op);
-
-  ge::OpDescPtr floor_op = std::make_shared<ge::OpDesc>();
-  ge::OpDescUtilsEx::SetType(floor_op, FLOOR);
-  floor_op->SetName("Floor");
-  floor_op->AddInputDesc(ge::GeTensorDesc());
-  floor_op->AddOutputDesc(ge::GeTensorDesc());
-  ge::NodePtr floor_node = graph->AddNode(floor_op);
-
-  ge::OpDescPtr net_output_op = std::make_shared<ge::OpDesc>(NODE_NAME_NET_OUTPUT, NETOUTPUT);
-  net_output_op->AddInputDesc(ge::GeTensorDesc());
-  net_output_op->AddOutputDesc(ge::GeTensorDesc());
-  ge::AttrUtils::SetBool(net_output_op, "identity_add_netoutput", true);
-  ge::NodePtr netoutput_node = graph->AddNode(net_output_op);
-  // construct one isolated DATA node (to be deleted)
-  ge::OpDescPtr reverse_op_1 = std::make_shared<ge::OpDesc>();
-  ge::OpDescUtilsEx::SetType(reverse_op_1, REVERSE);
-  reverse_op_1->SetName("Reverse1");
-  (void)AttrUtils::SetBool(reverse_op_1, ATTR_NAME_SKIP_PRUNE_OPTIMIZE, true);
-  reverse_op_1->AddOutputDesc(ge::GeTensorDesc());
-  ge::NodePtr reverse_node_1 = graph->AddNode(reverse_op_1);
-
-  ge::GraphUtils::AddEdge(reverse_node->GetOutDataAnchor(0), floor_node->GetInDataAnchor(0));
-  ge::GraphUtils::AddEdge(floor_node->GetOutDataAnchor(0), netoutput_node->GetInDataAnchor(0));
-  // construct two isolated DATA nodes(to be not deleted)
-  ge::OpDescPtr data_op_1 = std::make_shared<ge::OpDesc>();
-  ge::OpDescUtilsEx::SetType(data_op_1, DATA);
-  data_op_1->SetName("data");
-  data_op_1->AddOutputDesc(ge::GeTensorDesc());
-  data_op_1->AddOutputDesc(ge::GeTensorDesc());
-  ge::NodePtr data_node_1 = graph->AddNode(data_op_1);
-
-  ge::OpDescPtr data_op_2 = std::make_shared<ge::OpDesc>();
-  ge::OpDescUtilsEx::SetType(data_op_2, DATA);
-  data_op_2->SetName("data1");
-  data_op_2->AddOutputDesc(ge::GeTensorDesc());
-  data_op_2->AddOutputDesc(ge::GeTensorDesc());
-  ge::NodePtr data_node = graph->AddNode(data_op_2);
-
-  uint64_t size_ori = graph->GetDirectNode().size();
   PrunePass prune_pass;
-  std::vector<std::pair<string, GraphPass*>> passes = { {"prune_pass", &prune_pass} };
+  std::vector<std::pair<string, GraphPass *>> passes = {{"prune_pass", &prune_pass}};
   Status status = PassManager::Run(graph, passes);
-
-  uint64_t size = graph->GetDirectNode().size();
   EXPECT_EQ(ge::SUCCESS, status);
-  EXPECT_EQ(size_ori, size);
+  auto cmo1_res = graph->FindNode("cmo1");
+  EXPECT_NE(cmo1_res, nullptr);
+  auto cmo2_res = graph->FindNode("cmo2");
+  
+  EXPECT_NE(cmo2_res, nullptr);
+  auto cmo3_res = graph->FindNode("cmo3");
+  EXPECT_EQ(cmo3_res, nullptr);
+  auto const1_res = graph->FindNode("const1");
+  EXPECT_NE(const1_res, nullptr);
+  auto const2_res = graph->FindNode("const2");
+  EXPECT_NE(const2_res, nullptr);
+  auto const3_res = graph->FindNode("const3");
+  EXPECT_EQ(const3_res, nullptr);
 }
+
 TEST_F(UtestGraphPassesPrunePass, RefNodeWithoutOutput_Skip_prune) {
   // build sub graph
   auto graph_builder = ut::GraphBuilder("test");

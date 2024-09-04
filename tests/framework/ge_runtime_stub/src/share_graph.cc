@@ -585,8 +585,8 @@ ComputeGraphPtr ShareGraph::AddWith4InputsAicoreGraph() {
 /*
  *                                 NetOutput
  *                   /               |      \
- *                  /                |       \
- *                 /                 |        \
+ *    cmo           /                |       \
+ *       \         /                 |        \
  *        reducesum1                 |         \
  *        /       \                  |          \
  *     data1    data2       GetFloatStatus       GetFloatStatusv2
@@ -600,7 +600,7 @@ ComputeGraphPtr ShareGraph::AicoreWithRtsOverflowGraph() {
               ->NODE("data1", "Data")
               ->NODE("reducesum1", "ReduceSum")
               ->NODE("NetOutput", "NetOutput"));
-    CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("reducesum1", "ReduceSum"));
+    CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("reducesum1", "ReduceSum")->NODE("cmo_1", "Cmo"));
     CHAIN(NODE("ClearFloatStatus", "NPUClearFloatStatus")->NODE("NetOutput", "NetOutput"));
     CHAIN(NODE("data3", "Data")->NODE("GetFloatStatus", "NPUGetFloatStatus")->NODE("NetOutput", "NetOutput"));
     CHAIN(NODE("data4", "Data")->NODE("GetFloatStatusv2", "NPUGetFloatStatusV2")->NODE("NetOutput", "NetOutput"));
@@ -635,6 +635,11 @@ ComputeGraphPtr ShareGraph::AicoreWithRtsOverflowGraph() {
 
   auto clear_float_statusv2 = graph->FindNode("ClearFloatStatusv2");
   clear_float_statusv2->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameRts);
+
+  auto cmo = graph->FindNode("cmo_1");
+  cmo->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameRts);
+  AttrUtils::SetInt(cmo->GetOpDesc(), "max_size", 1024);
+  AttrUtils::SetInt(cmo->GetOpDesc(), "type", 6);
 
   auto get_float_status = graph->FindNode("GetFloatStatus");
   SetNoStorage(get_float_status->GetOpDesc(), FORMAT_ND, DT_INT32, {8});
