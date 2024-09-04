@@ -66,6 +66,8 @@ bool IsSubGraphNetOutput(const ge::OpDescPtr &op_desc_ptr);
 
 bool IsMemoryEmpty(const ge::GeTensorDesc &tensor_desc);
 
+bool IsRootGraphData(const std::string &op_node_type);
+
 void CalcAllTensorSize(const ge::NodePtr &node, int64_t &cache_size);
 
 bool IsPhonyOp(const ge::OpDescPtr &op_desc_ptr);

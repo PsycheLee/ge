@@ -15,7 +15,6 @@
 #include "common/fe_inner_attr_define.h"
 #include "common/platform_utils.h"
 #include "cann_kb_api.h"
-#include "graph/utils/op_type_utils.h"
 
 namespace fe {
 namespace {
@@ -42,7 +41,7 @@ bool FeGraphUtils::IsMainGraphData(const ge::OpDescPtr &op_desc_ptr) {
   if (op_desc_ptr == nullptr) {
     return false;
   }
-  return ge::OpTypeUtils::IsDataNode(op_desc_ptr->GetType()) && !IsSubGraphData(op_desc_ptr);
+  return IsRootGraphData(op_desc_ptr->GetType()) && !IsSubGraphData(op_desc_ptr);
 }
 
 bool FeGraphUtils::IsMainGraphNetOutput(const ge::OpDescPtr &op_desc_ptr) {

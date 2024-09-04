@@ -25,6 +25,7 @@ class OpCustDtypesConfigParser : public BaseConfigParser {
   ~OpCustDtypesConfigParser() override;
 
   Status InitializeFromOptions(const std::map<string, string> &options) override;
+  using BaseConfigParser::InitializeFromContext;
   Status InitializeFromContext(const std::string &combined_params_key) override;
   bool GetCustomizeDtypeByOpType(const string &op_type, OpCustomizeDtype &custom_dtype) const;
   bool GetCustomizeDtypeByOpName(const string &op_name, OpCustomizeDtype &custom_dtype) const;

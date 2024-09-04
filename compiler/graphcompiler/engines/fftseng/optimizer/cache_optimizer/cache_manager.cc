@@ -19,7 +19,6 @@
 #include "common/string_utils.h"
 #include "inc/ffts_configuration.h"
 #include "graph/utils/tensor_utils.h"
-#include "graph/utils/op_type_utils.h"
 
 namespace ffts {
 const int64_t kMaxCacheSize = 201326592;
@@ -470,7 +469,7 @@ void CheckInnerWriteBackCount(const ge::NodePtr &node, uint64_t &write_back_bm,
 
 bool IsInputOnlyOneData(const ge::NodePtr &node) {
   auto in_data_nodes = node->GetInDataNodes();
-  if (in_data_nodes.size() == 1 && ge::OpTypeUtils::IsDataNode(in_data_nodes.at(0)->GetType())) {
+  if (in_data_nodes.size() == 1 && IsRootGraphData(in_data_nodes.at(0)->GetType())) {
     return true;
   }
 

@@ -24,6 +24,13 @@ struct OpContent {
   std::map<std::string, std::map<std::string, std::string>> map_kernel_info_;
 };
 
+void GetIntputAndOutputFlag(const OpContent &op_content, vector<string> &input_vec, vector<string> &output_vec,
+                            bool &input_found, bool &output_found);
+bool RemoveHeavyFormatSupportWhenC0Change(vector<vector<ge::DataType> *>& all_support_dtypes,
+                                          vector<vector<ge::Format> *>& all_support_format);
+Status ConvertStr2VecNumber(const string &attr_str, vector<float> &temp_plate_vec);
+Status ConvertStr2VecNumber(const string &attr_str, vector<string> &temp_plate_vec);
+
 class OpKernelInfoConstructor {
  public:
   OpKernelInfoConstructor();

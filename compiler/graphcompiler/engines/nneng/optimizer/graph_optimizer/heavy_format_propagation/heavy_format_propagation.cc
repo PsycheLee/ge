@@ -21,7 +21,6 @@
 #include "graph_optimizer/dynamic_shape_optimizer/fuzzy_compiler/input_node_generalize.h"
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/refresh_cube_c0_fusion_pass.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
-#include "graph/utils/op_type_utils.h"
 
 namespace fe {
 namespace {
@@ -111,7 +110,7 @@ bool IsWeightOrData(const ge::OpDescPtr &op_desc_ptr) {
   // sub graph DATA is not DATA op
   bool is_subgraph_data = FeGraphUtils::IsSubGraphData(op_desc_ptr);
   if (!is_subgraph_data) {
-    return IsWeight(op_desc_ptr) || ge::OpTypeUtils::IsDataNode(op_desc_ptr->GetType());
+    return IsWeight(op_desc_ptr) || IsRootGraphData(op_desc_ptr->GetType());
   }
 
   return false;
