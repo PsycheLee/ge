@@ -694,7 +694,7 @@ ge::Status GlobalProfilingWrapper::ReportStaticOpMemInfo(const ge::ComputeGraphP
   info.threadId = static_cast<uint32_t>(mmGetTid());
   info.dataLen = sizeof(MsprofStaticOpMem);
 
-  auto GetHashID = [](const std::string &info) -> uint64_t { return MsprofGetHashId(info.c_str(), info.size()); };
+  auto GetHashID = [](const std::string &str) -> uint64_t { return MsprofGetHashId(str.c_str(), str.size()); };
 
   const std::string op_name = (op_desc == nullptr) ? "" : op_desc->GetName();
   const bool is_dyn_op = (graph->GetParentNodeBarePtr() == nullptr);

@@ -312,8 +312,8 @@ void OpRunInfo::GetAllWorkspaces(std::vector<int64_t> &workspaces) const {
   (void)workspaces;
 }
 
-std::vector<int64_t> value;
 const std::vector<int64_t> &OpRunInfo::GetAllWorkspaces() const {
+  static std::vector<int64_t> value;
   return value;
 }
 

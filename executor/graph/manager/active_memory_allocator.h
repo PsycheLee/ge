@@ -81,13 +81,14 @@ struct LogicalMemoryBlock {
   uint64_t memory_type;
   bool is_zero_copy;
 
-  LogicalMemoryBlock(int64_t logical_addr, int64_t memory_size, bool alloc = true, bool is_zero_copy = false)
-      : logical_addr(logical_addr),
-        memory_size(memory_size),
+  LogicalMemoryBlock(int64_t logical_addr_tmp, int64_t memory_size_tmp, bool alloc_tmp = true,
+                     bool is_zero_copy_tmp = false)
+      : logical_addr(logical_addr_tmp),
+        memory_size(memory_size_tmp),
         active_addr(nullptr),
-        alloc(alloc),
+        alloc(alloc_tmp),
         memory_type(RT_MEMORY_HBM),
-        is_zero_copy(is_zero_copy) {}
+        is_zero_copy(is_zero_copy_tmp) {}
 
   friend bool operator<(const LogicalMemoryBlock &left, const LogicalMemoryBlock &right) noexcept {
     return left.logical_addr < right.logical_addr;
@@ -111,8 +112,11 @@ struct ActiveMemoryBlock {
   size_t used_size;
   bool new_add;
 
-  ActiveMemoryBlock(uint8_t *const active_addr, size_t total_size, size_t used_size)
-      : active_addr(active_addr), total_size(total_size), used_size(used_size), new_add(true) {}
+  ActiveMemoryBlock(uint8_t *const active_addr_tmp, size_t total_size_tmp, size_t used_size_tmp)
+      : active_addr(active_addr_tmp),
+        total_size(total_size_tmp),
+        used_size(used_size_tmp),
+        new_add(true) {}
 
   uint8_t *Malloc(size_t memory_size) {
     uint8_t *addr = nullptr;

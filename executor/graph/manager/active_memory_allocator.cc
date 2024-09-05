@@ -557,14 +557,14 @@ void ExpandableActiveMemoryAllocatorImp::ReleasePhysicalMemory(PhysicalMemoryInf
 
 Status ExpandableActiveMemoryAllocatorImp::MallocPhysicalMemoryByIndex(const std::string &purpose, size_t index,
     size_t index_end, bool need_alloc_pa, size_t &reuse_size) {
-  auto release_func = [index_end, this](const size_t index) {
-    for (size_t i = index_end; i > index; --i) {
+  auto release_func = [index_end, this](const size_t index_begin) {
+    for (size_t i = index_end; i > index_begin; --i) {
       ReleasePhysicalMemory(physical_memorys_[i]);
     }
 
     // 释放回收的空洞对应的物理内存
-    for (const auto index : pa_list_) {
-      ReleasePhysicalMemory(physical_memorys_[index]);
+    for (const auto idx : pa_list_) {
+      ReleasePhysicalMemory(physical_memorys_[idx]);
     }
   };
 
