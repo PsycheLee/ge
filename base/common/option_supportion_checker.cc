@@ -449,6 +449,7 @@ const std::set<std::string> ge_init_global_options = {OPTION_GRAPH_RUN_MODE,
   OPTION_STATIC_MODEL_OPS_LOWER_LIMIT,
   AICORE_NUM,
   OPTION_EXEC_INPUT_FUSION_SIZE,
+  OPTION_EXEC_DYNAMIC_GRAPH_PARALLEL_MODE,
 };
 
 const std::set<std::string> session_options = {OPTION_GRAPH_RUN_MODE,
@@ -675,6 +676,7 @@ const std::set<std::string> session_options = {OPTION_GRAPH_RUN_MODE,
   OPTION_STATIC_MODEL_OPS_LOWER_LIMIT,
   AICORE_NUM,
   OPTION_EXEC_INPUT_FUSION_SIZE,
+  OPTION_EXEC_DYNAMIC_GRAPH_PARALLEL_MODE,
 };
 
 const std::set<std::string> graph_options = {OPTION_EXEC_DEVICE_ID,
@@ -887,6 +889,7 @@ const std::set<std::string> graph_options = {OPTION_EXEC_DEVICE_ID,
   OPTION_EXEC_FORMAT_MODEL,
   AICORE_NUM,
   OPTION_EXEC_INPUT_FUSION_SIZE,
+  OPTION_EXEC_DYNAMIC_GRAPH_PARALLEL_MODE,
 };
 
 static Status CheckSupportedOptions(const std::map<std::string, std::string> &input_options,

@@ -20,8 +20,6 @@
 
 namespace gert {
 namespace kernel {
-constexpr uint32_t kMaxPrefetchLen = 120U * 1024U * 1024U;
-
 ge::graphStatus InitCmoArgs(KernelContext *context) {
   (void)context;
   return ge::GRAPH_SUCCESS;
@@ -50,8 +48,9 @@ ge::graphStatus UpdatePrefetchTaskInfo(KernelContext *const context) {
   GE_ASSERT_NOTNULL(storage_shape);
   const auto shape_size = storage_shape->GetStorageShape().GetShapeSize();
   const auto dtype = context->GetInputValue<ge::DataType>(3UL);
+  const auto max_len = context->GetInputValue<uint32_t>(4UL);
   const uint32_t tensor_len = static_cast<uint32_t>(ge::GetSizeInBytes(shape_size, dtype));
-  cmo_args->lengthInner = std::min(tensor_len, kMaxPrefetchLen);
+  cmo_args->lengthInner = std::min(tensor_len, max_len);
 
   return ge::GRAPH_SUCCESS;
 }
@@ -71,7 +70,7 @@ std::vector<std::string> LaunchCmoTracer(const KernelContext *context) {
   auto cmo_args = context->GetInputPointer<rtCmoTaskInfo_t>(0UL);
   GE_ASSERT_NOTNULL(cmo_args);
   auto stream = context->GetInputValue<rtStream_t>(1UL);
-  ss << "Launch cmo task with inner_len:" << cmo_args->lengthInner << "src:" << cmo_args->sourceAddr
+  ss << "Launch cmo task with inner_len:" << cmo_args->lengthInner << ", src:" << cmo_args->sourceAddr
      << " on stream:" << stream;
   return {ss.str()};
 }

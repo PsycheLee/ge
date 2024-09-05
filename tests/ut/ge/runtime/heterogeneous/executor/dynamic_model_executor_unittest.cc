@@ -11,6 +11,7 @@
 #include <iostream>
 #include <gtest/gtest.h>
 
+#include "ge_common/ge_api_types.h"
 #include "macro_utils/dt_public_scope.h"
 #include "executor/dynamic_model_executor.h"
 #include "executor/cpu_sched_event_dispatcher.h"
@@ -385,6 +386,9 @@ TEST_F(DynamicModelExecutorTest, TestDynamicModel) {
     infer_dump_properties_map[kInferSessionId] = dump_properties;
     DumpManager::GetInstance().infer_dump_properties_map_ = infer_dump_properties_map;
     MockDynamicModelExecutor executor(false);
+    std::map<std::string, std::string> graph_options;
+    graph_options[OPTION_EXEC_DYNAMIC_GRAPH_PARALLEL_MODE] = "1";
+    GetThreadLocalContext().SetGraphOption(graph_options);
     executor.Initialize();
     EXPECT_EQ(executor.LoadModel(root_model, model_queue_param), SUCCESS);
 

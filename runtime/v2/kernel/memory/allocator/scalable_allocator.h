@@ -41,7 +41,7 @@ class ScalableAllocator : public MemoryPool {
   PageSpan *Alloc(ge::Allocator &allocator, const MemSize size) override;
   void Free(ge::MemBlock *block) override;
   void Recycle() override;
-  void PrintDetails(const int32_t level = DLOG_ERROR) const override;
+  void PrintDetails(const int32_t level = DLOG_ERROR) override;
   ge::Status Finalize(bool no_log = false) override;
   ge::MemBlock *ConvertToRootBlock(ge::MemBlock *block) override;
   void InitExpandableAllocator(ge::Allocator &allocator);
@@ -96,7 +96,7 @@ class ScalableAllocator : public MemoryPool {
                              const MemSize alloc_size);
   PageSpan *ProcessPaUsingSpan(ge::Allocator &allocator, PageSpan *span, const MemSize size, size_t reuse_size,
                                const MemSize alloc_size);
-  void PrintDetailsNewVa(const int32_t level) const;
+  void PrintDetailsNewVa(const int32_t level);
   SpanLayer *FetchSpanLayer(const SpanLayerId layer_id);
   MemSize GetAllocSize(const MemSize size) const;
   PageLen GetlayerSpanCapacity(const SpanLayerId layer_id) const;
@@ -119,6 +119,7 @@ class ScalableAllocator : public MemoryPool {
   Link<PageSpan> occupied_spans_;
   std::vector<SpanLayer *> span_layers_;
   std::vector<SpanLayer *> new_span_layers_;
+  std::set<SpanLayerId> new_span_layer_ids_;
   std::unique_ptr<SpanLayerLut> span_layer_lut_;
   SpanAllocator &span_allocator_;
   SpanLayerAllocator layer_allocator_;

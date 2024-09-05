@@ -41,18 +41,27 @@ Status PrunePass::Run(ge::ComputeGraphPtr graph) {
   }
   GELOGD("PrunePass Start, graph is [%s]", graph->GetName().c_str());
   std::vector<NodePtr> out_nodes;
+  std::vector<NodePtr> force_skip_nodes;
   std::unordered_set<NodePtr> nodes;
   for (NodePtr &node_ptr : graph->GetDirectNode()) {
     GE_CHECK_NOTNULL(node_ptr->GetOpDesc());
     nodes.insert(node_ptr);
     if (node_ptr->GetOpDesc()->GetType() == NETOUTPUT || IsTargetRefNode(node_ptr)) {
       out_nodes.push_back(node_ptr);
+      continue;
+    }
+    bool skip_prune{false};
+    (void)AttrUtils::GetBool(node_ptr->GetOpDesc(), ATTR_NAME_SKIP_PRUNE_OPTIMIZE, skip_prune);
+    if (skip_prune) {
+      force_skip_nodes.push_back(node_ptr);
+      GELOGI("[PrunePass] Node [%s] skip to prune", node_ptr->GetNamePtr());
     }
   }
   if (out_nodes.empty()) {
     GELOGW("graph [%s] does not contain NETOUTPUT type node,no return value. Do nothing!", graph->GetName().c_str());
     return ge::SUCCESS;
   }
+  out_nodes.insert(out_nodes.cend(), force_skip_nodes.cbegin(), force_skip_nodes.cend());
 
   std::unordered_set<NodePtr> nodes_seen;
   for (NodePtr &node_ptr : out_nodes) {
@@ -73,12 +82,6 @@ Status PrunePass::Run(ge::ComputeGraphPtr graph) {
 
   for (auto &node_ptr : nodes) {
     if (nodes_seen.count(node_ptr) != 0) {
-      continue;
-    }
-    bool skip_prune{false};
-    (void)AttrUtils::GetBool(node_ptr->GetOpDesc(), ATTR_NAME_SKIP_PRUNE_OPTIMIZE, skip_prune);
-    if (skip_prune) {
-      GELOGI("[PrunePass] Node [%s] skip to prune", node_ptr->GetNamePtr());
       continue;
     }
     if (OpTypeUtils::IsDataNode(node_ptr->GetType())) {

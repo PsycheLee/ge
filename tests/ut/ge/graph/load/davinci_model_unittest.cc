@@ -1740,6 +1740,41 @@ TEST_F(UtestDavinciModel, init_data_aipp_dynamic_conf) {
   EXPECT_TRUE(model.op_list_.empty());
 }
 
+TEST_F(UtestDavinciModel, init_hcom_nodes) {
+  DavinciModel model(0, nullptr);
+  model.ge_model_ = MakeShared<GeModel>();  // for CustAICPUKernelStore::GetCustAICPUKernelStore()
+  model.runtime_param_.mem_base = 0x08000000;
+  model.runtime_param_.mem_size = 5120000;
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+
+  GeTensorDesc tensor(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  TensorUtils::SetSize(tensor, 512);
+
+  OpDescPtr op_desc = CreateOpDesc("hcom", HCOMALLREDUCE);
+  op_desc->AddInputDesc(tensor);
+  op_desc->AddOutputDesc(tensor);
+  op_desc->SetInputOffset({1024});
+  op_desc->SetOutputOffset({1024});
+  op_desc->SetStreamId(0);
+
+  std::vector<NamedAttrs> attached_stream_infos;
+  NamedAttrs attrs0;
+  NamedAttrs attrs1;
+  attached_stream_infos.push_back(attrs0);
+  attached_stream_infos.push_back(attrs1);
+  AttrUtils::SetListNamedAttrs(op_desc, ATTR_NAME_ATTACHED_STREAM_INFO_LIST, attached_stream_infos);
+  op_desc->SetAttachedStreamIds({-1, 1});
+  NodePtr node = graph->AddNode(op_desc);  // op_index 0
+
+  model.ge_model_->SetGraph(graph);
+  std::vector<NodePtr> variable_nodes;
+  EXPECT_EQ(model.InitIoNodes(graph, variable_nodes), SUCCESS);
+  EXPECT_EQ(model.hcom_attach_streams_.size(), 1U);
+  EXPECT_EQ(model.hcom_streams_.size(), 1U);
+  EXPECT_EQ(model.hcom_attach_streams_.insert(1).second, false);
+  EXPECT_EQ(model.hcom_streams_.insert(0).second, false);
+}
+
 TEST_F(UtestDavinciModel, init_data_aipp_dynamic_invalid) {
   DavinciModel model(0, nullptr);
   model.ge_model_ = MakeShared<GeModel>();   // for CustAICPUKernelStore::GetCustAICPUKernelStore()
@@ -6118,6 +6153,7 @@ TEST_F(UtestDavinciModel, not_support_expandable_memory_allocator) {
       .GetMemAllocator(1, 7)->device_id_, 7);
   EXPECT_EQ(SessionMemAllocator<ActiveMemoryAllocator>::Instance()
       .GetMemAllocator(1, 7)->memory_type_, RT_MEMORY_HBM);
+  mem_allocator1->FreeMemory();
   ge::RuntimeStub::Reset();
 }
 
@@ -6138,6 +6174,7 @@ TEST_F(UtestDavinciModel, expandable_memory_allocator_fail) {
   ptr = mem_allocator1->MallocMemory("test", 60UL * 1024UL * 1024UL * 1024UL);
   EXPECT_EQ(ptr, nullptr);
   ge::RuntimeStub::Reset();
+  mem_allocator1->FreeMemory();
 }
 
 TEST_F(UtestDavinciModel, test_restore_variable) {

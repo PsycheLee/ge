@@ -585,8 +585,8 @@ ComputeGraphPtr ShareGraph::AddWith4InputsAicoreGraph() {
 /*
  *                                 NetOutput
  *                   /               |      \
- *                  /                |       \
- *                 /                 |        \
+ *    cmo           /                |       \
+ *       \         /                 |        \
  *        reducesum1                 |         \
  *        /       \                  |          \
  *     data1    data2       GetFloatStatus       GetFloatStatusv2
@@ -600,7 +600,7 @@ ComputeGraphPtr ShareGraph::AicoreWithRtsOverflowGraph() {
               ->NODE("data1", "Data")
               ->NODE("reducesum1", "ReduceSum")
               ->NODE("NetOutput", "NetOutput"));
-    CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("reducesum1", "ReduceSum"));
+    CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("reducesum1", "ReduceSum")->NODE("cmo_1", "Cmo"));
     CHAIN(NODE("ClearFloatStatus", "NPUClearFloatStatus")->NODE("NetOutput", "NetOutput"));
     CHAIN(NODE("data3", "Data")->NODE("GetFloatStatus", "NPUGetFloatStatus")->NODE("NetOutput", "NetOutput"));
     CHAIN(NODE("data4", "Data")->NODE("GetFloatStatusv2", "NPUGetFloatStatusV2")->NODE("NetOutput", "NetOutput"));
@@ -635,6 +635,11 @@ ComputeGraphPtr ShareGraph::AicoreWithRtsOverflowGraph() {
 
   auto clear_float_statusv2 = graph->FindNode("ClearFloatStatusv2");
   clear_float_statusv2->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameRts);
+
+  auto cmo = graph->FindNode("cmo_1");
+  cmo->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameRts);
+  AttrUtils::SetInt(cmo->GetOpDesc(), "max_size", 1024);
+  AttrUtils::SetInt(cmo->GetOpDesc(), "type", 6);
 
   auto get_float_status = graph->FindNode("GetFloatStatus");
   SetNoStorage(get_float_status->GetOpDesc(), FORMAT_ND, DT_INT32, {8});
@@ -1703,6 +1708,84 @@ ge::ComputeGraphPtr ShareGraph::BuildFakeGetTensorNodeGraph() {
   auto net_output = graph->FindNode("NetOutput");
   net_output->GetOpDesc()->SetSrcName({"fake_node3"});
   net_output->GetOpDesc()->SetSrcIndex({0});
+  return graph;
+}
+
+/*
+ *                ----- NetOutput
+ *               |         |
+ *               |   fakse_node3
+ *               |   /        \
+ *              fake_node2   data4
+ *             /       \
+ *       fake_node1     \
+ *          /   \       data3
+ *         /   data2    
+ *        /             
+ *      data1
+ */
+ge::ComputeGraphPtr ShareGraph::BuildFakeGetTensorNodeZeroCopyGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")->NODE("fake_node1", "FakeShapeRangeNode")
+        ->NODE("fake_node2", "FakeAicoreNode")->NODE("fake_node3", "FakeShapeRangeNode")
+        ->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("fake_node1"));
+    CHAIN(NODE("data3", "Data")->EDGE(0, 1)->NODE("fake_node2")->EDGE(0, 1)->NODE("NetOutput"));
+    CHAIN(NODE("data4", "Data")->EDGE(0, 1)->NODE("fake_node3"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_NCHW, DT_FLOAT, {-1, -1, -1, -1});
+  SetShapeRangeNoStorage(data1->GetOpDesc(), {1, 1, 1, 1}, {-1, -1, -1, -1});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+
+  auto data2 = graph->FindNode("data2");
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
+  SetNoStorage(data2->GetOpDesc(), ge::FORMAT_NCHW, DT_FLOAT, {-1, -1, -1, -1});
+  SetShapeRangeNoStorage(data2->GetOpDesc(), {1, 1, 1, 1}, {-1, -1, -1, -1});
+  data2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+
+  auto data3 = graph->FindNode("data3");
+  AttrUtils::SetInt(data3->GetOpDesc(), "index", 2);
+  SetNoStorage(data3->GetOpDesc(), ge::FORMAT_NCHW, DT_FLOAT, {-1, -1, -1, -1});
+  SetShapeRangeNoStorage(data3->GetOpDesc(), {1, 1, 1, 1}, {-1, -1, -1, -1});
+  data3->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+
+  auto data4 = graph->FindNode("data4");
+  AttrUtils::SetInt(data4->GetOpDesc(), "index", 3);
+  SetNoStorage(data4->GetOpDesc(), ge::FORMAT_NCHW, DT_FLOAT, {-1, -1, -1, -1});
+  SetShapeRangeNoStorage(data4->GetOpDesc(), {1, 1, 1, 1}, {-1, -1, -1, -1});
+  data4->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+
+  auto fake_node1 = graph->FindNode("fake_node1");
+  fake_node1->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  fake_node1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCpuTf);
+  SetNoStorage(fake_node1->GetOpDesc(), ge::FORMAT_NCHW, DT_FLOAT, {-1, -1, -1, -1});
+  SetShapeRangeNoStorage(fake_node1->GetOpDesc(), {1, 1, 1, 1}, {-1, -1, -1, -1});
+  AttrUtils::SetInt(fake_node1->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 3);
+  AddCompileResult(fake_node1, false);
+
+  auto fake_node2 = graph->FindNode("fake_node2");
+  fake_node2->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  fake_node2->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(fake_node2->GetOpDesc(), ge::FORMAT_NCHW, DT_FLOAT, {-1, -1, -1, -1});
+  SetShapeRangeNoStorage(fake_node2->GetOpDesc(), {1, 1, 1, 1}, {-1, -1, -1, -1});
+  AttrUtils::SetInt(fake_node2->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 1);
+  AddCompileResult(fake_node2, false);
+
+  auto fake_node3 = graph->FindNode("fake_node3");
+  fake_node3->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  fake_node3->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCpuTf);
+  SetNoStorage(fake_node3->GetOpDesc(), ge::FORMAT_NCHW, DT_FLOAT, {-1, -1, -1, -1});
+  SetShapeRangeNoStorage(fake_node3->GetOpDesc(), {1, 1, 1, 1}, {-1, -1, -1, -1});
+  AttrUtils::SetInt(fake_node3->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 3);
+  AddCompileResult(fake_node3, false);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"fake_node2", "fake_node3"});
+  net_output->GetOpDesc()->SetSrcIndex({0, 1});
   return graph;
 }
 

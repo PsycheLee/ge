@@ -53,6 +53,38 @@ Graph BuildGenmaskGraph() {
 }
 
 /**
+ *    Data   Const
+ *       \     /  \
+ *       MatMul   Cmo
+ *         \      /
+ *          \    /
+ *         NetOutput
+ */
+Graph BuildCmoGraph() {
+  int32_t data_value_vec1[1] = {1};
+  GeTensorDesc data_tensor_desc(GeShape({1}), FORMAT_ND, DT_INT32);
+  GeTensorPtr data_tensor1 = make_shared<GeTensor>(data_tensor_desc, (uint8_t *)data_value_vec1, sizeof(int32_t));
+  auto const1 = OP_CFG(CONSTANT).Weight(data_tensor1);
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", DATA)->NODE("matmul", MATMUL)->NODE("output", NETOUTPUT));
+    CHAIN(NODE("const1", const1)->EDGE(0, 1)->NODE("matmul"));
+    CHAIN(NODE("const1", const1)->NODE("cmo1", "Cmo")->Ctrl()->NODE("output", NETOUTPUT));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto root_graph = GraphUtilsEx::GetComputeGraph(graph);
+  GE_ASSERT_TRUE(root_graph != nullptr);
+  auto cmo = root_graph->FindNode("cmo1");
+  GE_ASSERT_TRUE(cmo != nullptr);
+  AttrUtils::SetInt(cmo->GetOpDesc(), "max_size", 10);
+
+  cmo->GetOpDesc()->SetOpKernelLibName("RTSLib");
+  cmo->GetOpDesc()->SetOpEngineName("DNN_VM_RTS");
+  return graph;
+}
+
+/**
  *     Data1    Data2
  *        \      /
  *     HcomAllReduce1
@@ -686,6 +718,35 @@ TEST_F(STEST_stream_allocator, link_genmask_nodes) {
     EXPECT_NE(genmask2, nullptr);
     stream_id = genmask2->GetOpDesc()->GetStreamId();
     EXPECT_EQ(stream_id, 0);
+  };
+}
+
+TEST_F(STEST_stream_allocator, cmo_with_label_nodes) {
+  auto graph = BuildCmoGraph();
+
+  // new session & add graph
+  map<string, string> options;
+  Status ret = ge::GELib::Initialize(options);
+  EXPECT_EQ(ret, SUCCESS);
+
+  Session session(options);
+  ret = session.AddGraph(0, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  // build input tensor
+  std::vector<InputTensorInfo> inputs;
+  // build_graph through session
+  ret = session.BuildGraph(0, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+
+  CHECK_GRAPH(PreRunAfterBuild) {
+    auto cmo = graph->FindNode("cmo1");
+    ASSERT_NE(cmo, nullptr);
+    auto stream_id = cmo->GetOpDesc()->GetStreamId();
+    EXPECT_TRUE(cmo->GetOpDesc()->HasAttr(ATTR_NAME_STREAM_LABEL));
+    auto matmul = graph->FindNode("matmul");
+    ASSERT_NE(matmul, nullptr);
+    auto stream_id1 = matmul->GetOpDesc()->GetStreamId();
+    EXPECT_NE(stream_id1, stream_id);
   };
 }
 

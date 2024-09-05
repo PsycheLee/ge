@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include <memory>
+#include "graph/ge_context.h"
 #include "hybrid/model/hybrid_model.h"
 #include "hybrid/executor/hybrid_model_async_executor.h"
 #include "hybrid/node_executor/node_executor.h"
@@ -24,7 +25,24 @@ class HybridDavinciModel::Impl {
     NodeExecutorManager::GetInstance().FinalizeExecutors();
   }
 
+  Status ResolveStreamPolicy() {
+    constexpr const char_t *kParallelModeMultiStreams = "0";
+    constexpr const char_t *kParallelModeSerial = "1";
+    constexpr const char_t *kParallelModeSingleStream = "2";
+    const std::set<std::string>
+        kValidValues = {"", kParallelModeMultiStreams, kParallelModeSerial, kParallelModeSingleStream};
+    std::string parallel_mode;
+    (void) GetContext().GetOption(OPTION_EXEC_DYNAMIC_GRAPH_PARALLEL_MODE, parallel_mode);
+    GE_CHK_BOOL_RET_STATUS(kValidValues.count(parallel_mode) > 0, PARAM_INVALID,
+                           "Option %s is invalid, value = [%s]",
+                           OPTION_EXEC_DYNAMIC_GRAPH_PARALLEL_MODE, parallel_mode.c_str());
+    use_default_stream_ = (parallel_mode == kParallelModeSingleStream);
+    GELOGI("Option %s = [%s]", OPTION_EXEC_DYNAMIC_GRAPH_PARALLEL_MODE, parallel_mode.c_str());
+    return ge::SUCCESS;
+  }
+
   Status Init() {
+    GE_CHK_STATUS_RET(ResolveStreamPolicy(), "[Initialize][ResolveStreamPolicy] failed");
     GE_CHK_STATUS_RET(NodeExecutorManager::GetInstance().EnsureInitialized(),
                       "[Initialize][NodeExecutorManager] failed");
     GE_CHK_STATUS_RET(model_.Init(), "[Init][HybridModel] failed.");
@@ -37,8 +55,8 @@ class HybridDavinciModel::Impl {
                  std::vector<DataBuffer> &outputs,
                  std::vector<GeTensorDesc> &output_desc,
                  const rtStream_t stream) {
-    (void)stream;
-    return executor_.Execute(inputs, input_desc, outputs, output_desc);
+    const auto main_stream = use_default_stream_ ? nullptr : stream;
+    return executor_.Execute(inputs, input_desc, outputs, output_desc, main_stream);
   }
 
   Status Execute(const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) {
@@ -165,6 +183,7 @@ class HybridDavinciModel::Impl {
   HybridModel model_;
   HybridModelAsyncExecutor executor_;
   rtStream_t load_stream_ = nullptr;
+  bool use_default_stream_ = false;
 };
 
 HybridDavinciModel::~HybridDavinciModel() {

@@ -250,11 +250,12 @@ class RuntimeStub {
   }
 
   virtual rtError_t rtMallocPhysical(rtDrvMemHandle_t** handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags) {
-    *handle = (rtDrvMemHandle_t *)0x01;
+    *handle = (rtDrvMemHandle_t *) new uint8_t[8];
     return RT_ERROR_NONE;
   }
 
   virtual rtError_t rtFreePhysical(rtDrvMemHandle_t* handle) {
+    delete[] (uint8_t *)handle;
     return RT_ERROR_NONE;
   }
 

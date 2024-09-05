@@ -40,7 +40,8 @@ class HybridModelAsyncExecutor {
   Status Execute(const std::vector<DataBuffer> &inputs,
                  const std::vector<GeTensorDesc> &input_desc,
                  std::vector<DataBuffer> &outputs,
-                 std::vector<GeTensorDesc> &output_desc);
+                 std::vector<GeTensorDesc> &output_desc,
+                 rtStream_t stream = nullptr);
 
   Status Execute(const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs);
 

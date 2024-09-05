@@ -2019,17 +2019,24 @@ void InitCmoTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def)
   cmo_task_def.set_strider_inner(0);
 }
 
-void InitCmoAddrTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def) {
-  auto &task_def = *model_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_CMO_ADDR);
-  auto &cmo_task_def = *task_def.mutable_cmo_addr_task();
-  cmo_task_def.set_op_index(0);
-  cmo_task_def.set_cmo_op_code(6);
-  cmo_task_def.set_num_inner(0);
-  cmo_task_def.set_num_outer(0);
-  cmo_task_def.set_length_inner(1024);
-  cmo_task_def.set_stride_outer(0);
-  cmo_task_def.set_stride_inner(0);
+void InitCmoAddrTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def, const std::string &op_name,
+                        int max_size) {
+  auto cmo = graph->FindNode(op_name);
+  if (cmo != nullptr) {
+    if (max_size > 0) {
+      AttrUtils::SetInt(cmo->GetOpDesc(), "max_size", max_size);
+    }
+    auto &task_def = *model_def.add_task();
+    task_def.set_type(RT_MODEL_TASK_CMO_ADDR);
+    auto &cmo_task_def = *task_def.mutable_cmo_addr_task();
+    cmo_task_def.set_op_index(cmo->GetOpDescBarePtr()->GetId());
+    cmo_task_def.set_cmo_op_code(6);
+    cmo_task_def.set_num_inner(0);
+    cmo_task_def.set_num_outer(0);
+    cmo_task_def.set_length_inner(1024);
+    cmo_task_def.set_stride_outer(0);
+    cmo_task_def.set_stride_inner(0);
+  }
 }
 
 void InitCmoBarrierTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def) {

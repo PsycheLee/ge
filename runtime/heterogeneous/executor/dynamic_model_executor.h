@@ -12,7 +12,7 @@
 
 #include <thread>
 #include <vector>
-#include "ge/ge_api_error_codes.h"
+#include "ge_common/ge_api_error_codes.h"
 #include "common/blocking_queue.h"
 #include "common/model/ge_root_model.h"
 #include "exec_runtime/runtime_tensor_desc.h"
@@ -143,6 +143,8 @@ class DynamicModelExecutor {
   std::atomic<bool> has_stop_schedule_{false};
   std::vector<uint32_t> aicpu_model_ids_;
   InputAlignAttrs input_align_attrs_{};
+  bool exec_with_mutex_ = false;
+  static std::mutex exec_mutex_;
 };
 }  // namespace ge
 

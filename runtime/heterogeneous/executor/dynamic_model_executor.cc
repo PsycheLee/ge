@@ -41,8 +41,10 @@ constexpr int32_t kDefaultStreamPriority = 0;
 constexpr const char *kModelStopFunc = "AICPUModelStop";
 constexpr const char *kModelClearFunc = "AICPUModelClearInputAndRestart";
 constexpr const char *kModelProcessDataException = "AICPUModelProcessDataException";
+constexpr const char *kParallelModeSerial = "1";
 const std::string kGatherDequeue = "gatherDequeue";
 }
+std::mutex DynamicModelExecutor::exec_mutex_;
 
 DynamicModelExecutor::DynamicModelExecutor(bool is_host) : is_host_(is_host) {
 }
@@ -59,6 +61,12 @@ Status DynamicModelExecutor::Initialize() {
       static_cast<uint32_t>(MMPA_RTLD_GLOBAL)));
   GE_CHECK_NOTNULL(aicpu_handle_);
   GELOGI("Executor dlopen[%s] success.", aicpu_so_name.c_str());
+  if (!is_host_) {
+    std::string parallel_mode;
+    (void) GetContext().GetOption(OPTION_EXEC_DYNAMIC_GRAPH_PARALLEL_MODE, parallel_mode);
+    exec_with_mutex_ = (parallel_mode == kParallelModeSerial);
+    GELOGI("%s = [%s]", OPTION_EXEC_DYNAMIC_GRAPH_PARALLEL_MODE, parallel_mode.c_str());
+  }
   HeterogeneousProfiler::Instance().InitHeterogeneousPoriler();
   return SUCCESS;
 }
@@ -381,7 +389,13 @@ Status DynamicModelExecutor::ExecuteInternal() {
   GELOGD("Output buffers prepared successfully, model_id = %u.", model_id_);
   HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kStartPoint,
                                                                      ProfilerEvent::kDynamicExecute, device_id_);
-  GE_CHK_STATUS_RET(DoExecuteModel(model_inputs, model_outputs), "Failed to execute model.");
+  if (exec_with_mutex_) {
+    // 防止多线程执行时导致oom
+    std::lock_guard<std::mutex> lk(exec_mutex_);
+    GE_CHK_STATUS_RET(DoExecuteModel(model_inputs, model_outputs), "Failed to execute model.");
+  } else {
+    GE_CHK_STATUS_RET(DoExecuteModel(model_inputs, model_outputs), "Failed to execute model.");
+  }
   HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint,
                                                                      ProfilerEvent::kDynamicExecute, device_id_);
   GELOGD("Model executed successfully, model_id = %u.", model_id_);

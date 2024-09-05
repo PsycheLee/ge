@@ -71,9 +71,9 @@ HyperStatus CollectLowerResultOfInDataNodes(const ge::NodePtr &node, int32_t inp
     }
     bool is_tiling_dependent = false;
     if (!is_data_dependent) {
-      auto ret = ddi.IsTilingInputDataDependent(static_cast<int32_t>(lower_input.input_shapes.size()),
+      auto tiling_ret = ddi.IsTilingInputDataDependent(static_cast<int32_t>(lower_input.input_shapes.size()),
           is_tiling_dependent);
-      if (ret != ge::SUCCESS) {
+      if (tiling_ret != ge::SUCCESS) {
         return HyperStatus::ErrorStatus(
             static_cast<const char *>("Failed to get tiling dependent flag for node %s, src node %s, input index %zu"),
             node->GetName().c_str(), peer_node->GetName().c_str(), lower_input.input_shapes.size());

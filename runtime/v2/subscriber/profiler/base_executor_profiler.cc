@@ -54,8 +54,8 @@ ge::graphStatus BaseExecutorProfiler::InitNameAndTypeWithHash(const ExecutionDat
       const auto &node_name = compute_node_info->GetNodeName();
       name_hash_id = MsprofGetHashId(node_name, strlen(node_name));
       const char *atomic_suffix[] = {"_MemSet", "_AtomicClean"};
-      for (size_t i = 0; i < sizeof(atomic_suffix) / sizeof(atomic_suffix[0]); ++i) {
-        const char *find_pos = strstr(node_name, atomic_suffix[i]);
+      for (size_t j = 0; j < sizeof(atomic_suffix) / sizeof(atomic_suffix[0]); ++j) {
+        const char *find_pos = strstr(node_name, atomic_suffix[j]);
         if (find_pos != nullptr) {
           std::string tmp = std::string(node_name).substr(0UL, find_pos - node_name);
           prof_extend_infos[node->node_id].origin_name_hash_for_hash = MsprofGetHashId(tmp.c_str(), tmp.length());
