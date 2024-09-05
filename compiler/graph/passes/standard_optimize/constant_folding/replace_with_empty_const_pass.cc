@@ -38,7 +38,19 @@ const std::unordered_set<std::string> kResourceOps = {
     ge::STACKPOP,
     ge::STACKPUSH
 };
+
+bool IsControlFlowOp(const std::string &node_type) {
+  return kControlFlowOps.count(node_type) != 0;
+};
+
+bool IsResourceOp(const std::string &node_type) {
+  return kResourceOps.count(node_type) != 0;
+};
+
+bool IsHcomOp(const std::string &node_type) {
+  return node_type.find("Hcom") != std::string::npos;
 }
+} // namespace
 namespace ge {
 bool ReplaceWithEmptyConstPass::NeedIgnorePass(const NodePtr &node) {
   const std::set<std::string> constant_like_task_ops = {CONSTANT, CONSTANTOP, FILECONSTANT};
@@ -51,10 +63,8 @@ bool ReplaceWithEmptyConstPass::NeedIgnorePass(const NodePtr &node) {
     GELOGD("Node %s is netoutput, should be saved in graph.", node->GetName().c_str());
     return true;
   }
-  if ((kControlFlowOps.count(node_type) != 0) ||
-      (kResourceOps.count(node_type) != 0)) {
-    GELOGI("Node %s type %s is control flow op or resouce op. Ignore current pass.",
-           node->GetName().c_str(), node_type.c_str());
+  if (IsControlFlowOp(node_type) || IsResourceOp(node_type) || IsHcomOp(node_type)) {
+    GELOGI("Node %s type %s is stateful op. Ignore current pass.", node->GetName().c_str(), node_type.c_str());
     return true;
   }
   // Node like no op, it has no output
