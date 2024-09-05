@@ -17,7 +17,7 @@
 
 namespace ge {
 namespace {
-const std::string kJitCompileTrue = "1";
+const std::string kJitCompileDefaultValue = "2"; // auto
 constexpr uint32_t kSocVersionLen = 50U;
 constexpr const char_t* kHardwareInfo = "ge.hardwareInfo";
 constexpr const char_t* kMemorySizeName = "memory_size";
@@ -26,7 +26,7 @@ constexpr size_t kNameValueLen = 2U;
 
 // runtime/data/platform_config配置了jit_compile默认值，通过platform公共接口获取
 std::string PlatformInfoUtil::GetJitCompileDefaultValue() {
-  std::string default_value = kJitCompileTrue;
+  std::string default_value = kJitCompileDefaultValue;
   char_t version[kSocVersionLen] = {};
   if (rtGetSocVersion(version, kSocVersionLen) != RT_ERROR_NONE) {
     GELOGE(FAILED, "[Get][SocVersion]rtGetSocVersion failed.");
@@ -45,7 +45,7 @@ std::string PlatformInfoUtil::GetJitCompileDefaultValue() {
     GELOGE(FAILED, "Unable to get platform info.");
     return default_value;
   }
-  default_value = platform_info.software_spec.jit_compile_default_value ? "1" : "0";
+  default_value = std::to_string(static_cast<int32_t>(platform_info.software_spec.jit_compile_mode));
   GELOGD("soc_version: %s, jit_compile_default_value: %s", version, default_value.c_str());
   return default_value;
 }

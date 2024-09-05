@@ -2472,7 +2472,7 @@ TEST_F(DynamicGraphTest, TestSingleOpWithSubGraph) {
   std::vector<Tensor> inputs{input_0, input_1};
   std::vector<Tensor> outputs;
   EXPECT_EQ(session.RunGraph(graph_id, inputs, outputs), SUCCESS);
-  EXPECT_EQ(sub_graph->GetGraphUnknownFlag(), false);
+  EXPECT_EQ(sub_graph->GetGraphUnknownFlag(), true);
   EXPECT_EQ(sub_graph_b1->GetGraphUnknownFlag(), true);
 }
 
@@ -2791,11 +2791,13 @@ TEST_F(DynamicGraphTest, TestDynamicInput_fail) {
   options[OPTION_EXEC_DUMP_PATH] = "./";
   options[OPTION_EXEC_DUMP_DEBUG_MODE] = "aicore_overflow"; // OP_DEBUG_ATOMIC /  OP_DEBUG_ALL
   options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+  options[JIT_COMPILE.c_str()] = "1";
   std::map<AscendString, AscendString> graph_options;
 
   graph_options[OPTION_EXEC_DYNAMIC_EXECUTE_MODE] = "dynamic_execute";
   graph_options[OPTION_EXEC_DATA_INPUTS_SHAPE_RANGE] = "[10~10],[1~10]";
   graph_options[OPTION_EXEC_ENABLE_EXCEPTION_DUMP] = "1";
+  graph_options[JIT_COMPILE.c_str()] = "1";
 
   Session session(options);
   GraphId graph_id = 1;
@@ -2824,6 +2826,7 @@ TEST_F(DynamicGraphTest, TestDynamicInput_fail) {
   graph_options_second[OPTION_EXEC_DYNAMIC_EXECUTE_MODE] = "dynamic_execute";
   graph_options_second[OPTION_EXEC_DATA_INPUTS_SHAPE_RANGE] = "[1~10],[1~10]";
   graph_options_second[OPTION_EXEC_ENABLE_EXCEPTION_DUMP] = "1";
+  graph_options[JIT_COMPILE.c_str()] = "1";
   GraphId graph_id_second = 2;
   auto recover_ir_graph_second = BuildDynamicInputGraph();
   EXPECT_EQ(session.AddGraph(graph_id_second, recover_ir_graph_second, graph_options_second), SUCCESS);
@@ -3428,6 +3431,7 @@ TEST_F(DynamicGraphTest, TestDynamicInput_single_stream_succ) {
   std::map<AscendString, AscendString> graph_options;
 
   graph_options[ENABLE_SINGLE_STREAM] = "true";
+  options[JIT_COMPILE.c_str()] = "1";
 
   Session session(options);
   GraphId graph_id = 1;
