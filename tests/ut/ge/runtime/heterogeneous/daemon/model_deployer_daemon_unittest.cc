@@ -160,7 +160,7 @@ TEST_F(ModelDeployerDaemonUnittest, TestInitializeAndFinalizeOnNpu) {
   auto is_npu = DeployLocation::IsNpu();
   DeployLocation::is_npu_ = true;
   ge::ModelDeployerDaemon daemon;
-  Status ret = SUCCESS;
+  Status ret = FAILED;
   const std::string process_name = "deployer_daemon";
   const char_t *argv[] = {
       process_name.c_str(),
@@ -188,7 +188,7 @@ TEST_F(ModelDeployerDaemonUnittest, TestInitializeAndFinalize_TsdStartByPm) {
   auto is_npu = DeployLocation::IsNpu();
   DeployLocation::is_npu_ = true;
   ge::ModelDeployerDaemon daemon;
-  Status ret = SUCCESS;
+  Status ret = FAILED;
   const std::string process_name = "deployer_daemon";
   const char_t *argv[] = {
       process_name.c_str(),
@@ -217,7 +217,7 @@ TEST_F(ModelDeployerDaemonUnittest, TestAddUserCgroupOnNpu) {
   auto is_npu = DeployLocation::IsNpu();
   DeployLocation::is_npu_ = true;
   ge::ModelDeployerDaemon daemon;
-  Status ret = SUCCESS;
+  Status ret = FAILED;
   const std::string process_name = "deployer_daemon";
   const char_t *argv[] = {
       process_name.c_str(),
@@ -268,7 +268,7 @@ TEST_F(ModelDeployerDaemonUnittest, TestInitializeAndFinalizeSubDeployerOnCpu) {
 
   auto is_npu = DeployLocation::IsNpu();
   DeployLocation::is_npu_ = false;
-  Status ret = SUCCESS;
+  Status ret = FAILED;
   ge::ModelDeployerDaemon daemon;
   daemon.is_sub_deployer_ = true;
   const std::string process_name = "sub_deployer";
@@ -299,7 +299,7 @@ TEST_F(ModelDeployerDaemonUnittest, TestInitializeAndFinalizeSubDeployerOnNpu) {
 
   auto is_npu = DeployLocation::IsNpu();
   DeployLocation::is_npu_ = true;
-  Status ret = SUCCESS;
+  Status ret = FAILED;
   ge::ModelDeployerDaemon daemon;
   daemon.is_sub_deployer_ = true;
   const std::string process_name = "sub_deployer";

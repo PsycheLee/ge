@@ -69,7 +69,7 @@ Status CheckIdentityUsable(const NodePtr &node, bool &usable) {
     auto in_node_opdesc = in_node->GetOpDesc();
     GE_CHECK_NOTNULL(in_node_opdesc);
     // near entrance of subgraph || near subgraph
-    if ((OpTypeUtils::IsDataNode(in_node->GetType()) && NodeUtils::IsSubgraphInput(in_node))
+    if ((in_node->GetType() == DATA && NodeUtils::IsSubgraphInput(in_node))
         || !in_node_opdesc->GetSubgraphInstanceNames().empty()) {
       usable = true;
       return SUCCESS;

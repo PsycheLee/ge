@@ -178,7 +178,7 @@ InputRWType GetInputRwTypeInConflict(const std::set<int32_t> &rw_type_set) {
 }
 
 bool IsSubgraphInputNode(const NodePtr &node) {
-  if ((node == nullptr) || (node->GetOpDesc() == nullptr) || (!OpTypeUtils::IsDataNode(node->GetType())) ||
+  if ((node == nullptr) || (node->GetOpDesc() == nullptr) || (node->GetType() != DATA) ||
       (node->GetOwnerComputeGraph() == nullptr) || (node->GetOwnerComputeGraph()->GetParentNode() == nullptr)) {
     return false;
   }
@@ -302,13 +302,7 @@ InputRWType GetInputRWTypeByIndex(const NodePtr &node, uint32_t index, bool use_
     return InputRWType::kInvalidRWType;
   }
   if (kWhileOpTypes.count(op_desc->GetType()) > 0U) {
-    auto peer_in_node = node->GetInDataAnchor(index)->GetPeerOutAnchor()->GetOwnerNodeBarePtr();
-    GE_ASSERT_NOTNULL(peer_in_node);
-    if (peer_in_node->GetType() == REFDATA) {
-      return InputRWType::kWriteable;
-    } else {
-      return InputRWType::kScopeWriteable;
-    }
+    return InputRWType::kScopeWriteable;
   }
   std::vector<std::string> subgraph_names = op_desc->GetSubgraphInstanceNames();
   if (subgraph_names.empty()) {
@@ -507,7 +501,7 @@ Status MarkRWTypeForSubgraph(const ComputeGraphPtr &sub_graph) {
   for (const auto &node : sub_graph->GetDirectNode()) {
     GE_CHECK_NOTNULL(node);
     GE_CHECK_NOTNULL(node->GetOpDesc());
-    if (OpTypeUtils::IsDataNode(node->GetType())) {
+    if (node->GetType() == DATA) {
       GE_CHK_STATUS_RET(MarkRWTypeForSubgraphInput(node), "Data node %s mark failed in subgraph %s",
                         node->GetName().c_str(), sub_graph_name.c_str());
       int32_t parent_node_index = INT32_MAX;
@@ -573,7 +567,7 @@ bool CheckIdentityIsNearSubgraph(const NodePtr &node) {
       continue;
     }
     // near entrance of subgraph
-    if ((in_node->GetType() == DATA) && IsSubgraphInputNode(in_node)) {
+    if (IsSubgraphInputNode(in_node)) {
       return true;
     }
     // near subgraph
@@ -622,7 +616,6 @@ ConflictResult GetConflictResultBetweenNode(const OutputRWType output_rw_type, c
 /// @return
 ///
 Status RemoveNoUseIdentity(const NodePtr &node) {
-  GELOGD("Start try remove identity %s", node->GetNamePtr());
   if (node->GetInDataNodes().empty() || node->GetOutDataNodesSize() > 1U) {
     return SUCCESS;
   }
@@ -679,8 +672,7 @@ Status RemoveNoUseIdentity(const NodePtr &node) {
 }
 
 Status SplitIdentityAlongAnchor(const OutDataAnchorPtr &out_data_anchor, const InDataAnchorPtr &peer_in_data_anchor,
-                                const OutDataAnchorPtr &pre_out_data_anchor, NodePtr &pre_node,
-                                std::vector<NodePtr> &new_identitys) {
+                                const OutDataAnchorPtr &pre_out_data_anchor, NodePtr &pre_node) {
   // 1.check peer in node RW type.
   GE_CHECK_NOTNULL(pre_node);
   GE_CHECK_NOTNULL(peer_in_data_anchor);
@@ -698,7 +690,6 @@ Status SplitIdentityAlongAnchor(const OutDataAnchorPtr &out_data_anchor, const I
     GELOGI("Node %s intput rw type is %s. Insert Identity between %s and %s.", peer_in_data_node->GetName().c_str(),
            InputRWTypeToSerialString(input_rw_type).c_str(), pre_out_data_anchor->GetOwnerNode()->GetName().c_str(),
            peer_in_data_anchor->GetOwnerNode()->GetName().c_str());
-    new_identitys.emplace_back(peer_in_data_anchor->GetPeerOutAnchor()->GetOwnerNode());
   } else {
     (void)out_data_anchor->Unlink(peer_in_data_anchor);
     // copy control edge to pre and peer node
@@ -720,7 +711,7 @@ Status SplitIdentityAlongAnchor(const OutDataAnchorPtr &out_data_anchor, const I
   return SUCCESS;
 }
 
-Status SplitIdentity(const NodePtr &node, std::vector<NodePtr> &new_identitys) {
+Status SplitIdentity(const NodePtr &node) {
   GE_CHECK_NOTNULL(node);
   auto out_data_anchor = node->GetOutDataAnchor(kIdentityAnchorIndex);
   GE_CHECK_NOTNULL(out_data_anchor);
@@ -734,8 +725,7 @@ Status SplitIdentity(const NodePtr &node, std::vector<NodePtr> &new_identitys) {
   auto pre_node = pre_out_data_anchor->GetOwnerNode();
   GE_CHECK_NOTNULL(pre_node);
   for (const auto &peer_in_data_anchor : out_data_anchor->GetPeerInDataAnchors()) {
-    Status ret =
-        SplitIdentityAlongAnchor(out_data_anchor, peer_in_data_anchor, pre_out_data_anchor, pre_node, new_identitys);
+    Status ret = SplitIdentityAlongAnchor(out_data_anchor, peer_in_data_anchor, pre_out_data_anchor, pre_node);
     if (ret != SUCCESS) {
       GELOGE(ret, "[Call][SplitIdentityAlongAnchor] failed, ret:%d, node:%s, pre_node:%s.", ret,
              node->GetName().c_str(), pre_node->GetName().c_str());
@@ -920,7 +910,6 @@ Status GraphOptimize::HandleMemoryRWConflict(ComputeGraphPtr &compute_graph) con
     GELOGE(ret, "[Call][MarkRWTypeForAllSubgraph] failed for %s.", compute_graph->GetName().c_str());
     return ret;
   }
-  std::vector<NodePtr> new_identitys;
   // 2.loop all node, including node in subgraph and handle memory rw conflict
   for (auto &node : compute_graph->GetAllNodes()) {
     // ignore while subgraph node
@@ -943,7 +932,7 @@ Status GraphOptimize::HandleMemoryRWConflict(ComputeGraphPtr &compute_graph) con
     }
     if (node->GetType() == IDENTITY || node->GetType() == READVARIABLEOP) {
       // split identity
-      ret = SplitIdentity(node, new_identitys);
+      ret = SplitIdentity(node);
       if (ret != SUCCESS) {
         GELOGE(ret, "[Split][Identity] %s failed.", node->GetName().c_str());
         return ret;
@@ -961,11 +950,6 @@ Status GraphOptimize::HandleMemoryRWConflict(ComputeGraphPtr &compute_graph) con
       GELOGE(ret, "[Insert][Identity] %s failed.", node->GetName().c_str());
       return ret;
     }
-  }
-  for (const auto &identity : new_identitys) {
-    // remove no use identity
-    ret = RemoveNoUseIdentity(identity);
-    GE_ASSERT_SUCCESS(ret, "[Remove][Identity] %s failed.", identity->GetName().c_str());
   }
   GE_DUMP(compute_graph, "AfterHandleMemConflict");
   return SUCCESS;

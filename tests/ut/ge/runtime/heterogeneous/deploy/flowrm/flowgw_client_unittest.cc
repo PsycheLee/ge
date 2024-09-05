@@ -328,11 +328,6 @@ TEST_F(UtFlowGwClient, run_GrantQueue_GRANT_INVALID) {
   EXPECT_EQ(ret, FAILED);
 }
 
-TEST_F(UtFlowGwClient, run_TryToBindPortError) {
-  (void)ge::NetworkManager::GetInstance().TryToBindPort(18000);
-  (void)ge::NetworkManager::GetInstance().TryToBindPort(18000);
-}
-
 TEST_F(UtFlowGwClient, run_BindMainPortError) {
   SetConfigEnv("error_port/host");
   auto ret = ge::NetworkManager::GetInstance().BindMainPort();
@@ -346,8 +341,8 @@ TEST_F(UtFlowGwClient, run_BindMainPortError2) {
 }
 
 TEST_F(UtFlowGwClient, run_init_and_finalize) {
-  (void)ge::NetworkManager::GetInstance().Initialize();
-  (void)ge::NetworkManager::GetInstance().Finalize();
+  EXPECT_EQ(ge::NetworkManager::GetInstance().Initialize(), SUCCESS);
+  EXPECT_EQ(ge::NetworkManager::GetInstance().Finalize(), SUCCESS);
 }
 
 

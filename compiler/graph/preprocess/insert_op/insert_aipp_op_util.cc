@@ -214,7 +214,7 @@ Status InsertAippOpUtil::CheckGraph(const ComputeGraphPtr &graph) const {
   domi::AippOpParams::AippMode aippMode = domi::AippOpParams::undefined;
 
   for (const auto &node : graph->GetDirectNode()) {
-    if (!OpTypeUtils::IsDataNode(node->GetType())) {
+    if (node->GetType() != DATA) {
       continue;
     }
     size_t next_nodes_cnt = 0;

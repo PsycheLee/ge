@@ -89,7 +89,7 @@ ge::Status SaveSoftSyncOpWeightByDependNames(const ge::NodePtr &node, const std:
     GE_CHECK_NOTNULL(peer_out_data_anchor);
     auto in_data_node = peer_out_data_anchor->GetOwnerNode();
     GE_CHECK_NOTNULL(in_data_node);
-    if (in_data_node->GetType() == ge::DATA || in_data_node->GetType() == ge::REFDATA) {
+    if (in_data_node->GetType() == ge::DATA) {
       const auto in_desc = in_data_node->GetOpDesc();
       GE_CHECK_NOTNULL(in_desc);
       if (!in_desc->HasAttr(ge::ATTR_NAME_PARENT_NODE_INDEX)) {

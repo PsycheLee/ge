@@ -251,16 +251,16 @@ void DaemonService::ProcessDeployRequest(const deployer::DeployerRequest &reques
   int64_t client_id = request.client_id();
   DeployerDaemonClient *client = nullptr;
   if (GetClient(client_id, &client, response)) {
-    GEEVENT("[Process][Request] process deploy request begin, client_id = %ld, type = %s.", client_id,
-            deployer::DeployerRequestType_Name(request.type()).c_str());
+    GELOGI("[Process][Request] process deploy request begin, client_id = %ld, type = %s.", client_id,
+           deployer::DeployerRequestType_Name(request.type()).c_str());
     GE_CHK_STATUS(client->ProcessDeployRequest(request, response),
                   "[Process][Request] process deploy request failed, client_id = %ld, type = %s", client_id,
                   deployer::DeployerRequestType_Name(request.type()).c_str());
     GE_CHK_STATUS(response.error_code(),
                   "[Process][Request] check response failed, client_id = %ld, type = %s, error code = %u", client_id,
                   deployer::DeployerRequestType_Name(request.type()).c_str(), response.error_code());
-    GEEVENT("[Process][Request] process deploy request end, client_id = %ld, type = %s, ret = %u.", client_id,
-            deployer::DeployerRequestType_Name(request.type()).c_str(), response.error_code());
+    GELOGI("[Process][Request] process deploy request end, client_id = %ld, type = %s, ret = %u.", client_id,
+           deployer::DeployerRequestType_Name(request.type()).c_str(), response.error_code());
   }
 }
 

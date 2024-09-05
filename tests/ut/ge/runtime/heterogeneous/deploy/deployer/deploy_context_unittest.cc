@@ -823,10 +823,10 @@ TEST_F(DeployContextTest, ProcessHeartbeat03) {
 
   deployer::DeployerRequest req;
   deployer::DeployerResponse res;
-  context.ProcessHeartbeat(req, res);
+  ASSERT_EQ(context.ProcessHeartbeat(req, res), SUCCESS);
 
   res.set_error_code(FAILED);
-  context.ProcessHeartbeat(req, res);
+  ASSERT_EQ(context.ProcessHeartbeat(req, res), SUCCESS);
   context.executor_manager_.Finalize();
 }
 
@@ -860,10 +860,10 @@ TEST_F(DeployContextTest, ProcessHeartbeat04) {
 
   deployer::DeployerRequest req;
   deployer::DeployerResponse res;
-  context.ProcessHeartbeat(req, res);
+  ASSERT_EQ(context.ProcessHeartbeat(req, res), SUCCESS);
 
   res.set_error_code(FAILED);
-  context.ProcessHeartbeat(req, res);
+  ASSERT_EQ(context.ProcessHeartbeat(req, res), SUCCESS);
   context.executor_manager_.Finalize();
   context.flowgw_client_manager_.Finalize();
 }

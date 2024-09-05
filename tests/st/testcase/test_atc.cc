@@ -912,7 +912,7 @@ TEST_F(AtcCommonSTest, mindspore_model_data_to_netoutput) {
   mmSetEnv(kEnvValue, "", 1);
 }
 
-TEST_F(AtcCommonSTest, mindspore_model_atc_invalid_inputshape) {
+TEST_F(AtcCommonSTest, mindspore_model_atc_scalar_inputshape) {
   // 设置环境变量
   const char_t * const kEnvValue = "SET_CAPA_VALUE";
   char_t npu_collect_path[MMPA_MAX_PATH] = {};
@@ -955,13 +955,28 @@ TEST_F(AtcCommonSTest, mindspore_model_atc_invalid_inputshape) {
                   "--soc_version=Ascend310",
                   "--input_format=NCHW",
                   "--output_type=FP32",
-                  "--input_shape=data:;data1:-1,3,2",
+                  "--input_shape=:;data1:-1,3,2",
                   "--status_check=0",
                   "--host_env_os=linux",
                   "--host_env_cpu=x86_64"
                   };
   ret = main_impl(sizeof(argv2)/sizeof(argv2[0]), argv2);
   EXPECT_NE(ret, 0);
+  char *argv3[] = {"atc",
+                  const_cast<char *>(model_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--framework=1", // FrameworkType
+                  "--out_nodes=relu:0",
+                  "--soc_version=Ascend310",
+                  "--input_format=NCHW",
+                  "--output_type=FP32",
+                  "--input_shape=data:;data1:-1,3,2",
+                  "--status_check=0",
+                  "--host_env_os=linux",
+                  "--host_env_cpu=x86_64"
+                  };
+  ret = main_impl(sizeof(argv3)/sizeof(argv3[0]), argv3);
+  EXPECT_EQ(ret, 0);
   ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
 
   // 清理环境变量
@@ -1192,7 +1207,8 @@ TEST_F(AtcCommonSTest, pb_model_input_shape_dynamic) {
                   "--soc_version=Ascend310",
                   "--output_type=FP32",
                   "--out_nodes=add_test_1:0",
-                  "--input_shape=Placeholder_1:-1"
+                  "--input_shape_range=Placeholder_1:[-1]",
+                  "--log=debug"
                   };
   DUMP_GRAPH_WHEN("PreRunBegin")
   auto ret = main_impl(sizeof(argv)/sizeof(argv[0]), argv);

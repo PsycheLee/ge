@@ -15,6 +15,7 @@
 
 #include "macro_utils/dt_public_scope.h"
 #include "common/data_flow/queue/heterogeneous_exchange_service.h"
+#include "common/utils/heterogeneous_profiler.h"
 #include "common/profiling/profiling_properties.h"
 #include "macro_utils/dt_public_unscope.h"
 
@@ -22,7 +23,6 @@
 #include "runtime/rt_mem_queue.h"
 #include "exec_runtime/runtime_tensor_desc.h"
 #include "graph/ge_local_context.h"
-#include "common/utils/heterogeneous_profiler.h"
 #include "rt_error_codes.h"
 #include "inc/common/util/sanitizer_options.h"
 
@@ -201,18 +201,6 @@ TEST_F(HeterogeneousExchangeServiceTest, TestDequeueEmpty) {
   ASSERT_NE(exchange_service.Dequeue(0, queue_id, buf, sizeof(buf), control_info), SUCCESS);
 }
 
-TEST_F(HeterogeneousExchangeServiceTest, TestProcessEmptyToNotEmptyEvent) {
-  HeterogeneousExchangeService exchange_service;
-  uint32_t queue_id = 0;
-  exchange_service.ProcessEmptyToNotEmptyEvent(queue_id);
-}
-
-TEST_F(HeterogeneousExchangeServiceTest, TestProcessF2NFEvent) {
-  HeterogeneousExchangeService exchange_service;
-  uint32_t queue_id = 0;
-  exchange_service.ProcessF2NFEvent(queue_id);
-}
-
 TEST_F(HeterogeneousExchangeServiceTest, TestEnqueueAndDequeueFail) {
   MockRuntime mock_runtime;
   RuntimeStub::Install(&mock_runtime);
@@ -235,36 +223,39 @@ TEST_F(HeterogeneousExchangeServiceTest, TestHeterogeneousProfiler) {
   setenv("GE_PROFILING_TO_STD_OUT", "2", true);
   uint32_t queue_id = 0;
   int32_t device_id = 1;
-  HeterogeneousProfiler::Instance().InitHeterogeneousPoriler();
-  HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kStartPoint,
+  HeterogeneousProfiler profiler;
+  profiler.InitHeterogeneousPoriler();
+  profiler.RecordHeterogeneousProfilerEvent(ProfilerType::kStartPoint,
                                                        ProfilerEvent::kMbufAlloc, device_id, queue_id);
-  HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint,
+  profiler.RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint,
                                                        ProfilerEvent::kMbufAlloc, device_id, queue_id);
-  HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kStartPoint,
+  profiler.RecordHeterogeneousProfilerEvent(ProfilerType::kStartPoint,
                                                        ProfilerEvent::kMemCopyToMbuf, device_id, queue_id);
-  HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint,
+  profiler.RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint,
                                                        ProfilerEvent::kMemCopyToMbuf, device_id, queue_id);
-  HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kStartPoint,
+  profiler.RecordHeterogeneousProfilerEvent(ProfilerType::kStartPoint,
                                                        ProfilerEvent::kMbufEnqueue, device_id, queue_id);
-  HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint,
+  profiler.RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint,
                                                        ProfilerEvent::kMbufEnqueue, device_id, queue_id);
-  HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kStartPoint,
+  profiler.RecordHeterogeneousProfilerEvent(ProfilerType::kStartPoint,
                                                        ProfilerEvent::kMbufDequeue, device_id, queue_id);
-  HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint,
+  profiler.RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint,
                                                        ProfilerEvent::kMbufDequeue, device_id, queue_id);
-  HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kStartPoint,
+  profiler.RecordHeterogeneousProfilerEvent(ProfilerType::kStartPoint,
                                                        ProfilerEvent::kMbufCopyToMem, device_id, queue_id);
-  HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint,
+  profiler.RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint,
                                                        ProfilerEvent::kMbufCopyToMem, device_id, queue_id);
-  HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kStartPoint, ProfilerEvent::kPrepareInputs);
-  HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint, ProfilerEvent::kPrepareInputs);
-  HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kStartPoint, ProfilerEvent::kPrepareOutputs);
-  HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint, ProfilerEvent::kPrepareOutputs);
-  HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kStartPoint, ProfilerEvent::kDynamicExecute);
-  HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint, ProfilerEvent::kDynamicExecute);
-  HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kStartPoint, ProfilerEvent::kUpdateOutputs);
-  HeterogeneousProfiler::Instance().RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint, ProfilerEvent::kUpdateOutputs);
-  HeterogeneousProfiler::Instance().PrintHeterogeneousProfilerData();
+  profiler.RecordHeterogeneousProfilerEvent(ProfilerType::kStartPoint, ProfilerEvent::kPrepareInputs);
+  profiler.RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint, ProfilerEvent::kPrepareInputs);
+  profiler.RecordHeterogeneousProfilerEvent(ProfilerType::kStartPoint, ProfilerEvent::kPrepareOutputs);
+  profiler.RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint, ProfilerEvent::kPrepareOutputs);
+  profiler.RecordHeterogeneousProfilerEvent(ProfilerType::kStartPoint, ProfilerEvent::kDynamicExecute);
+  profiler.RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint, ProfilerEvent::kDynamicExecute);
+  profiler.RecordHeterogeneousProfilerEvent(ProfilerType::kStartPoint, ProfilerEvent::kUpdateOutputs);
+  profiler.RecordHeterogeneousProfilerEvent(ProfilerType::kEndPoint, ProfilerEvent::kUpdateOutputs);
+  ASSERT_NE(profiler.profiler_record_.size(), 0);
+  profiler.PrintHeterogeneousProfilerData();
+  ASSERT_EQ(profiler.profiler_record_.size(), 0);
   unsetenv("GE_PROFILING_TO_STD_OUT");
 }
 

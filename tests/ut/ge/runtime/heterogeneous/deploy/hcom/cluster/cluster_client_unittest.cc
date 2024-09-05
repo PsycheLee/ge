@@ -96,9 +96,4 @@ TEST_F(ClusterClientTest, CheckStatus) {
   ret = ClusterGrpcClient::CheckStatus(status);
   EXPECT_EQ(ret, FAILED);
 }
-
-TEST_F(ClusterClientTest, GrpcClientErrorHandle) {
-  ClusterClient::GrpcClientErrorHandle(1, "process failed");
-  ClusterClient::GrpcClientErrorHandle(1, "process failed", false);
-}
 }  // namespace ge

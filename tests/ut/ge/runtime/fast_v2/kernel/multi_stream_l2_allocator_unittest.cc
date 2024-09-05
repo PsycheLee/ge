@@ -543,6 +543,6 @@ TEST_F(MultiStreamL2AllocatorUT, GetClearLocalRecycleBlocks_Success_GetAll2) {
   }
   ASSERT_TRUE(blocks.empty());
 }
-TEST_F(MultiStreamL2AllocatorUT, GetClearLocalRecycleBlocks_FiltSuccess_HasOutDatedBlock) {}
+// TEST_F(MultiStreamL2AllocatorUT, GetClearLocalRecycleBlocks_FiltSuccess_HasOutDatedBlock) {}
 }  // namespace memory
 }  // namespace gert

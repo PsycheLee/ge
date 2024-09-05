@@ -533,4 +533,10 @@ TEST_F(ProxyDynamicModelExecutorTest, TestPrepareMsgMbuf_failed) {
   EXPECT_EQ(resp_msg_mbuf, nullptr);
   RuntimeStub::UnInstall(&mock_runtime);
 }
+
+TEST_F(ProxyDynamicModelExecutorTest, ExceptionNotify) {
+  MockProxyDynamicModelExecutor executor;
+  // proxy dynamic model executor no need notify exception.
+  EXPECT_EQ(executor.ExceptionNotify(0, 100), SUCCESS);
+}
 }

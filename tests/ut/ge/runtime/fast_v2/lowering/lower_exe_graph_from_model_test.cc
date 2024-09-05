@@ -339,7 +339,7 @@ TEST_F(LowerExeGraphFromModelUT, check_is_dynamic_model_with_model)
       model_data.model_data = nullptr;
     }
   });
-  bool is_dynamic_model = true;
+  bool is_dynamic_model = false;
   ASSERT_EQ(IsDynamicModel(model_data.model_data, model_data.model_len, is_dynamic_model), ge::GRAPH_SUCCESS);
   EXPECT_EQ(is_dynamic_model, true);
   ASSERT_EQ(IsDynamicModel(model_data.model_data, 0UL, is_dynamic_model), ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID);

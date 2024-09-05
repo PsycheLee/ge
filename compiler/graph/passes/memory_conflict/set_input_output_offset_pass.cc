@@ -9,7 +9,6 @@
 
 #include "graph/passes/memory_conflict/set_input_output_offset_pass.h"
 #include "graph/utils/node_utils.h"
-#include "graph/utils/op_type_utils.h"
 
 #include "runtime/mem.h"
 
@@ -115,7 +114,7 @@ Status SetInputOutputOffsetPass::SetInputOffsetForHcom(const NodePtr &node,
     GE_CHECK_NOTNULL(in_data);
     auto in_op_desc = in_data->GetOpDesc();
     GE_CHECK_NOTNULL(in_op_desc);
-    if (OpTypeUtils::IsDataNode(in_op_desc->GetType())) {
+    if (in_op_desc->GetType() == DATA) {
       int64_t output_offset = in_op_desc->GetOutputOffset().at(0);
       if (output_offset == input_offset) {
         continue;

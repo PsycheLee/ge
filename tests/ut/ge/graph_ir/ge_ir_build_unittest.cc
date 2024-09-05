@@ -455,7 +455,7 @@ TEST(UtestIrCommon, transfer_shape_to_range_succ) {
   ret = CheckAndTransferInputShapeToRange(input_shape, input_shape_range,
                                           dynamic_batch_size, dynamic_image_size,
                                           dynamic_dims);
-  EXPECT_NE(ret, ge::SUCCESS);
+  EXPECT_EQ(ret, ge::SUCCESS);
 
   input_shape = ":;data2:-1,3,2";
   input_shape_range = "";

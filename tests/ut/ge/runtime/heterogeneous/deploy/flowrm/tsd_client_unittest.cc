@@ -69,7 +69,7 @@ class UtTsdClient : public testing::Test {
 };
 
 TEST_F(UtTsdClient, run_GetProcStatus) {
-  ProcStatus status = ProcStatus::NORMAL;
+  ProcStatus status = ProcStatus::INVALID;
   auto ret = TsdClient::GetInstance().GetProcStatus(0, 111, status, "NPU");
   EXPECT_EQ(ret, SUCCESS);
   EXPECT_EQ(status, ProcStatus::NORMAL);

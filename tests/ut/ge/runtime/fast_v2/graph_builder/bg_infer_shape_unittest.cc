@@ -111,9 +111,7 @@ class BgInferShapeUT : public BgTestAutoCreateFrame {
   std::unique_ptr<GraphFrame> de_init_frame_;
 };
 
-TEST_F(BgInferShapeUT, ConstructInferStorageShapeOk) {
-
-}
+// TEST_F(BgInferShapeUT, ConstructInferStorageShapeOk) {}
 
 TEST_F(BgInferShapeUT, ConstructInferShapeOk) {
   auto graph = ShareGraph::AicoreGraph();
@@ -244,10 +242,8 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   EXPECT_EQ(input_0_shape[3], 224);
 }
 
-TEST_F(BgInferShapeUT, InputNumDiff) {
-}
-TEST_F(BgInferShapeUT, DataDependency) {
-}
+// TEST_F(BgInferShapeUT, InputNumDiff) {}
+// TEST_F(BgInferShapeUT, DataDependency) {}
 
 TEST_F(BgInferShapeUT, GetFrameworkOpNodeTypeOK) {
   const string real_node_type = "Add";

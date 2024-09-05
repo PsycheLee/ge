@@ -25,6 +25,7 @@
 
 namespace ge {
 namespace multibatch {
+namespace {
 constexpr int32_t kDecimal = 10;
 constexpr uint8_t kMaxShapesCount = 100;
 constexpr uint8_t kMinShapesCount = 2;
@@ -97,8 +98,7 @@ Status DistinguishGetNextAndData(const ComputeGraphPtr &graph, std::vector<NodeP
   return SUCCESS;
 }
 
-Status CheckSequenceOfData(const ComputeGraphPtr &graph, const std::vector<NodePtr> &data_nodes) {
-  GELOGD("Start check input sequence from data nodes and input shape.");
+Status CheckNodeSize(const ComputeGraphPtr &graph, const std::vector<NodePtr> &data_nodes) {
   if (data_nodes.size() != GetLocalOmgContext().user_input_dims.size()) {
     REPORT_INNER_ERROR("E19999", "Count:%zu of data_nodes in graph:%s should be equal to "
                        "input_shape count:%zu from option, check invalid",
@@ -108,6 +108,12 @@ Status CheckSequenceOfData(const ComputeGraphPtr &graph, const std::vector<NodeP
            data_nodes.size(), graph->GetName().c_str(), GetLocalOmgContext().user_input_dims.size());
     return PARAM_INVALID;
   }
+  return SUCCESS;
+}
+
+Status CheckSequenceOfData(const ComputeGraphPtr &graph, const std::vector<NodePtr> &data_nodes) {
+  GELOGD("Start check input sequence from data nodes and input shape.");
+  GE_ASSERT_SUCCESS(CheckNodeSize(graph, data_nodes));
   for (size_t i = 0; i < data_nodes.size(); ++i) {
     auto data_node = data_nodes.at(i);
     GE_CHECK_NOTNULL(data_node);
@@ -215,6 +221,61 @@ Status CheckSequenceOfGetnext(const ComputeGraphPtr &graph, const std::vector<No
   return SUCCESS;
 }
 
+Status UpdateNameOfData(const ComputeGraphPtr &graph, const std::vector<NodePtr> &data_nodes) {
+  GELOGD("Update first value of input shape by data nodes.");
+  GE_ASSERT_SUCCESS(CheckNodeSize(graph, data_nodes));
+  for (size_t i = 0; i < data_nodes.size(); ++i) {
+    GELOGD("The %zu data name is %s.", i, data_nodes.at(i)->GetOpDesc()->GetName().c_str());
+    GetLocalOmgContext().user_input_dims.at(i).first = data_nodes.at(i)->GetOpDesc()->GetName();
+  }
+  return SUCCESS;
+}
+
+Status UpdateNameOfGetnext(const ComputeGraphPtr &graph, const std::vector<NodePtr> &getnext_sink_nodes) {
+  GELOGD("Update first value of input shape by getnext sink nodes.");
+  if (getnext_sink_nodes.size() != kNumOfGetnextNode) {
+    REPORT_INNER_ERROR("E19999", "Not support dynamic dims when a graph with multi getnext nodes, graph:%s, "
+                                 "num of getnext node:%zu, check invalid",
+                       graph->GetName().c_str(), getnext_sink_nodes.size());
+    GELOGE(PARAM_INVALID, "[Check][Param] Not support dynamic dims when a graph with multi getnext nodes, graph:%s, "
+                          "num of getnext node:%zu", graph->GetName().c_str(), getnext_sink_nodes.size());
+    return PARAM_INVALID;
+  }
+  auto input_node = getnext_sink_nodes.at(0);
+  GE_CHECK_NOTNULL(input_node);
+  auto op_desc = input_node->GetOpDesc();
+  GE_CHECK_NOTNULL(op_desc);
+  // user want getnext dynamic, just getnext or data+getnext_sink
+  size_t data_count = input_node->GetAllOutDataAnchors().size() / kDivisionConst;
+  if (data_count != GetLocalOmgContext().user_input_dims.size()) {
+    REPORT_INNER_ERROR("E19999", "Output desc count of %s is %zu, should be equal to count of input shape:%zu, "
+                                 "graph:%s, check invalid", op_desc->GetName().c_str(), data_count,
+                       GetLocalOmgContext().user_input_dims.size(), graph->GetName().c_str());
+    GELOGE(PARAM_INVALID, "[Check][Param]Output desc count of %s is %zu, "
+                          "should be equal to count of input shape:%zu, graph:%s", op_desc->GetName().c_str(), data_count,
+           GetLocalOmgContext().user_input_dims.size(), graph->GetName().c_str());
+    return PARAM_INVALID;
+  }
+
+  for (size_t i = 0; i < data_count; ++i) {
+    std::string data_name = op_desc->GetName() + "_" + std::to_string(i);
+    GELOGD("Data just from getnext sink is %s.", data_name.c_str());
+    GetLocalOmgContext().user_input_dims.at(i).first = data_name;
+  }
+  return SUCCESS;
+}
+
+std::vector<std::string> SplitInputShape(const std::string &input_shape) {
+  std::vector<std::string> shape_pair_vec;
+  size_t pos = input_shape.rfind(":");
+  if (pos != std::string::npos) {
+    shape_pair_vec.emplace_back(input_shape.substr(0, pos));
+    shape_pair_vec.emplace_back(input_shape.substr(pos + 1, input_shape.size() - pos));
+  }
+  return shape_pair_vec;
+}
+} // namespace
+
 Status CheckSequenceOfOptions(const ComputeGraphPtr &graph, std::vector<NodePtr> &data_nodes,
                               std::vector<NodePtr> &getnext_nosink_nodes,
                               std::vector<NodePtr> &getnext_sink_nodes,
@@ -254,58 +315,6 @@ Status CheckSequenceOfOptions(const ComputeGraphPtr &graph, std::vector<NodePtr>
         return PARAM_INVALID;
       }
     }
-  }
-  return SUCCESS;
-}
-
-Status UpdateNameOfData(const ComputeGraphPtr &graph, const std::vector<NodePtr> &data_nodes) {
-  GELOGD("Update first value of input shape by data nodes.");
-  if (data_nodes.size() != GetLocalOmgContext().user_input_dims.size()) {
-    REPORT_INNER_ERROR("E19999", "Count:%zu of data_nodes in graph:%s should be equal to "
-                       "input_shape count:%zu from option, check invalid",
-                       data_nodes.size(), graph->GetName().c_str(), GetLocalOmgContext().user_input_dims.size());
-    GELOGE(PARAM_INVALID, "[Check][Param] Count:%zu of data_nodes in graph:%s should be equal to "
-           "input_shape count:%zu from option",
-           data_nodes.size(), graph->GetName().c_str(), GetLocalOmgContext().user_input_dims.size());
-    return PARAM_INVALID;
-  }
-  for (size_t i = 0; i < data_nodes.size(); ++i) {
-    GELOGD("The %zu data name is %s.", i, data_nodes.at(i)->GetOpDesc()->GetName().c_str());
-    GetLocalOmgContext().user_input_dims.at(i).first = data_nodes.at(i)->GetOpDesc()->GetName();
-  }
-  return SUCCESS;
-}
-
-Status UpdateNameOfGetnext(const ComputeGraphPtr &graph, const std::vector<NodePtr> &getnext_sink_nodes) {
-  GELOGD("Update first value of input shape by getnext sink nodes.");
-  if (getnext_sink_nodes.size() != kNumOfGetnextNode) {
-    REPORT_INNER_ERROR("E19999", "Not support dynamic dims when a graph with multi getnext nodes, graph:%s, "
-                       "num of getnext node:%zu, check invalid",
-                       graph->GetName().c_str(), getnext_sink_nodes.size());
-    GELOGE(PARAM_INVALID, "[Check][Param] Not support dynamic dims when a graph with multi getnext nodes, graph:%s, "
-           "num of getnext node:%zu", graph->GetName().c_str(), getnext_sink_nodes.size());
-    return PARAM_INVALID;
-  }
-  auto input_node = getnext_sink_nodes.at(0);
-  GE_CHECK_NOTNULL(input_node);
-  auto op_desc = input_node->GetOpDesc();
-  GE_CHECK_NOTNULL(op_desc);
-  // user want getnext dynamic, just getnext or data+getnext_sink
-  size_t data_count = input_node->GetAllOutDataAnchors().size() / kDivisionConst;
-  if (data_count != GetLocalOmgContext().user_input_dims.size()) {
-    REPORT_INNER_ERROR("E19999", "Output desc count of %s is %zu, should be equal to count of input shape:%zu, "
-                       "graph:%s, check invalid", op_desc->GetName().c_str(), data_count,
-                       GetLocalOmgContext().user_input_dims.size(), graph->GetName().c_str());
-    GELOGE(PARAM_INVALID, "[Check][Param]Output desc count of %s is %zu, "
-           "should be equal to count of input shape:%zu, graph:%s", op_desc->GetName().c_str(), data_count,
-           GetLocalOmgContext().user_input_dims.size(), graph->GetName().c_str());
-    return PARAM_INVALID;
-  }
-
-  for (size_t i = 0; i < data_count; ++i) {
-    std::string data_name = op_desc->GetName() + "_" + std::to_string(i);
-    GELOGD("Data just from getnext sink is %s.", data_name.c_str());
-    GetLocalOmgContext().user_input_dims.at(i).first = data_name;
   }
   return SUCCESS;
 }
@@ -729,16 +738,6 @@ bool CheckDynamicImageSizeShape(const std::vector<int64_t> &shape, const std::st
            "when set --dynamic_image_size.");
     return false;
   }
-}
-
-std::vector<std::string> SplitInputShape(const std::string &input_shape) {
-  std::vector<std::string> shape_pair_vec;
-  size_t pos = input_shape.rfind(":");
-  if (pos != std::string::npos) {
-    shape_pair_vec.emplace_back(input_shape.substr(0, pos));
-    shape_pair_vec.emplace_back(input_shape.substr(pos + 1, input_shape.size() - pos));
-  }
-  return shape_pair_vec;
 }
 
 Status ParseInputShapes(const std::string &input_shapes,
