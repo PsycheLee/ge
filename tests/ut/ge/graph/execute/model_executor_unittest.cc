@@ -619,6 +619,7 @@ TEST_F(UtestModelExecutorTest, test_release_model_check_hccl_task) {
 
 
 TEST_F(UtestModelExecutorTest, test_unload_model_check_hccl_task) {
+
   {
     auto listener = MakeShared<RunAsyncListener>();
     shared_ptr<DavinciModel> davinci_model = MakeShared<DavinciModel>(1, listener);

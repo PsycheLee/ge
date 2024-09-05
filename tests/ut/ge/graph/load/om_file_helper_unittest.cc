@@ -33,8 +33,8 @@ class UtestOmFileHelper : public testing::Test {
 
 TEST_F(UtestOmFileHelper, Normal)
 {
-  OmFileLoadHelper loader;
-  OmFileSaveHelper saver;
+  EXPECT_NO_THROW(OmFileLoadHelper loader);
+  EXPECT_NO_THROW(OmFileSaveHelper saver);
 }
 
 TEST_F(UtestOmFileHelper, LoadInit)

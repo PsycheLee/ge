@@ -24,9 +24,9 @@ TEST_F(UtestTBEPluginManager, CheckFindParserSo) {
   string path = "";
   vector<string> file_list = {};
   string caffe_parser_path = "";
-  TBEPluginManager::Instance().FindParserUsedSo(path, file_list, caffe_parser_path);
+  EXPECT_NO_THROW(TBEPluginManager::Instance().FindParserUsedSo(path, file_list, caffe_parser_path));
   path = "/lib64";
-  TBEPluginManager::Instance().FindParserUsedSo(path, file_list, caffe_parser_path);
+  EXPECT_NO_THROW(TBEPluginManager::Instance().FindParserUsedSo(path, file_list, caffe_parser_path));
 }
 
 TEST_F(UtestTBEPluginManager, ProcessSoFullName) {
@@ -35,8 +35,8 @@ TEST_F(UtestTBEPluginManager, ProcessSoFullName) {
   string full_name = "";
   string caffe_parser_path = "";
   string caffe_parser_so_suff = "";
-  TBEPluginManager::Instance().ProcessSoFullName(file_list, caffe_parser_path, full_name, caffe_parser_so_suff);
+  EXPECT_NO_THROW(TBEPluginManager::Instance().ProcessSoFullName(file_list, caffe_parser_path, full_name, caffe_parser_so_suff));
   path = "/lib64";
-  TBEPluginManager::Instance().ProcessSoFullName(file_list, caffe_parser_path, full_name, caffe_parser_so_suff);
+  EXPECT_NO_THROW(TBEPluginManager::Instance().ProcessSoFullName(file_list, caffe_parser_path, full_name, caffe_parser_so_suff));
 }
 }  // namespace ge

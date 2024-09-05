@@ -48,7 +48,8 @@ TEST_F(UtestGraphRunTest, RunGraphWithStreamAsync) {
   graph_node->SetGraph(graph);
   graph_node->SetRunFlag(false);
   graph_node->SetBuildFlag(true);
-  (void)graph_manager.RunGraphWithStreamAsync(1, nullptr, 0, inputs, outputs);
+  Status ret = graph_manager.RunGraphWithStreamAsync(1, nullptr, 0, inputs, outputs);
+  EXPECT_NE(ret, SUCCESS);
 }
 
 TEST_F(UtestGraphRunTest, RunGraphWithStreamAsync1) {
@@ -76,5 +77,6 @@ TEST_F(UtestGraphRunTest, RunGraphWithStreamAsync1) {
   graph_node->SetGraph(graph);
   graph_node->SetRunFlag(false);
   graph_node->SetBuildFlag(false);
-  (void)graph_manager.RunGraphWithStreamAsync(1, nullptr, 0, inputs, outputs);
+  Status ret = graph_manager.RunGraphWithStreamAsync(1, nullptr, 0, inputs, outputs);
+  EXPECT_NE(ret, SUCCESS);
 }

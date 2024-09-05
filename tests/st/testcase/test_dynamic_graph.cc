@@ -1054,14 +1054,14 @@ void ExecuteDynamicOnlineGraph(Graph &graph,
 }
 
 void EXPECT_ExecuteDynamicOnlineInfer(Graph &graph,
-                               const std::map<std::string, std::string> &session_options = {},
-                               const std::map<std::string, std::string> &graph_options = {}) {
+                                      const std::map<std::string, std::string> &session_options = {},
+                                      const std::map<std::string, std::string> &graph_options = {}) {
   return ExecuteDynamicOnlineGraph(graph, session_options, graph_options, false);
 }
 
 void EXPECT_ExecuteDynamicOnlineTrain(Graph &graph,
-                               const std::map<std::string, std::string> &session_options = {},
-                               const std::map<std::string, std::string> &graph_options = {}) {
+                                      const std::map<std::string, std::string> &session_options = {},
+                                      const std::map<std::string, std::string> &graph_options = {}) {
   return ExecuteDynamicOnlineGraph(graph, session_options, graph_options, true);
 }
 
