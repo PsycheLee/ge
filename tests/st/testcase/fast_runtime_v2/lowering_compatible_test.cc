@@ -390,10 +390,10 @@ TEST_F(LowerCompatibleUnitTest, Lowering_Execute_Model_On_Compatible_infer_tilin
   mem_block->Free();
 }
 
-TEST_F(LowerCompatibleUnitTest, ExecuteModel_BinaryKernel_Optiling) {
+//TEST_F(LowerCompatibleUnitTest, ExecuteModel_BinaryKernel_Optiling) {
   // todo: 当前这个ST的构图是错误的，会把一个TensorData中的数据指向一个BlockDim传递给NetOutput，这会导致在将NetOutput的数据考出时失败。
   //   因此这个用例需要重新构造，这里先删掉了
-}
+//}
 
 TEST_F(LowerCompatibleUnitTest, InferShapeRange_ExecuteSuccess) {
   auto graph = ShareGraph::BuildCompatibleInferShapeRangeGraph();

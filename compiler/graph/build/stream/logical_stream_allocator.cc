@@ -393,7 +393,7 @@ Status UpdateForParallelGroupPass::UpdateStreamIdFromPreNode(
     if (pre_stream_id != kInvalidStream) {
       int64_t old_stream_id = cur_op_desc->GetStreamId();
       cur_op_desc->SetStreamId(pre_stream_id);
-      GELOGD("pre_stream_id != -1, Node %s assigned stream %ld from stream %ld.", cur_op_desc->GetName().c_str(),
+      GELOGI("pre_stream_id != -1, Node %s assigned stream %ld from stream %ld.", cur_op_desc->GetName().c_str(),
              pre_stream_id, old_stream_id);
       return SUCCESS;
     }
@@ -448,7 +448,7 @@ Status UpdateForParallelGroupPass::Run(ComputeGraphPtr graph, const std::vector<
         group_2_stream_id[group_name] = new_stream_id;
       }
       op_desc->SetStreamId(new_stream_id);
-      GELOGD("Node %s assigned stream %ld from stream %ld.",
+      GELOGI("Node %s assigned stream %ld from stream %ld.",
              op_desc->GetName().c_str(), new_stream_id, old_stream_id);
     }
   }
