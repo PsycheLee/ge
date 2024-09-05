@@ -523,6 +523,10 @@ bool FftsPlusTaskInfo::OpNeedDump(const OpDescPtr &op_desc) const {
 }
 
 void FftsPlusTaskInfo::PostProcess(const domi::TaskDef &task_def) {
+  if (davinci_model_->OpNeedSetDumpFlagOnWatcherModel(op_desc_->GetName())) {
+    GELOGW("fftsplus task no support dump watcher model.");
+  }
+
   const domi::FftsPlusTaskDef &ffts_plus_task_def = task_def.ffts_plus_task();
   const int32_t ctx_num = ffts_plus_task_def.ffts_plus_ctx_size();
   for (int32_t i = 0; i < ctx_num; ++i) {

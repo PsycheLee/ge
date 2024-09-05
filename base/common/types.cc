@@ -15,6 +15,7 @@ namespace ge {
 const std::string DUMP_MODEL = "model_name";
 const std::string DUMP_ALL_MODEL = "ALL_MODEL_NEED_DUMP_AND_IT_IS_NOT_A_MODEL_NAME";
 const std::string DUMP_LAYER_OP_MODEL = "LAYER_OP_MODEL_NEED_DUMP_AND_IT_IS_NOT_A_MODEL_NAME";
+const std::string DUMP_WATCHER_MODEL = "WATCHER_MODEL_NEED_DUMP_AND_IT_IS_NOT_A_MODEL_NAME";
 const std::string DUMP_STATUS = "status";
 const std::string DUMP_LAYER = "layer";
 const std::string DUMP_FILE_PATH = "path";

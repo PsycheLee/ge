@@ -32,6 +32,12 @@ struct FirstLevelAddressInfo {
   std::vector<uintptr_t> address;
 };
 
+struct LayerOpOnWatcherModeInfo {
+  uint32_t task_id;
+  uint32_t stream_id;
+  std::shared_ptr<OpDesc> op_desc;
+};
+
 class DataDumper {
  public:
   struct InnerRealAddressAndSize {
@@ -98,6 +104,10 @@ class DataDumper {
   void SetDumpProperties(const DumpProperties &dump_properties) { dump_properties_ = dump_properties; }
   const DumpProperties &GetDumpProperties() const { return dump_properties_; }
 
+  void SaveLayerOpInfoOnWatcherMode(LayerOpOnWatcherModeInfo &op_info) {
+    layer_op_on_watcher_mode_list_.emplace_back(std::move(op_info));
+  }
+
  private:
   void PrintCheckLog(std::string &dump_list_key);
 
@@ -118,6 +128,7 @@ class DataDumper {
   std::vector<OpDescInfo> op_desc_info_;
   std::vector<InnerDumpInfo> op_list_;  // release after DavinciModel::Init
   std::vector<InnerDumpInfo> op_print_list_;  // release after DavinciModel::Init
+  std::vector<LayerOpOnWatcherModeInfo> layer_op_on_watcher_mode_list_;
   uint32_t end_graph_task_id_{0U};
   uint32_t end_graph_stream_id_{0U};
   bool is_end_graph_ = false;

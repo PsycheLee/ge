@@ -985,7 +985,19 @@ Status DataDumper::BuildTaskInfoForDumpOutput(toolkit::aicpu::dump::OpMappingInf
   }
   DumpContext(dump_info, task);
   GenerateOpBuffer(kDumpL1FusionOpMByteSize, task);
-  op_mapping_info.mutable_task()->Add(std::move(task));
+
+  const auto &op_desc = dump_info.op;
+  if (dump_properties_.IsWatcherNode(op_desc->GetName())) {
+    for(const auto &iter : layer_op_on_watcher_mode_list_) {
+      toolkit::aicpu::dump::Task task_watcher = task;
+      task_watcher.set_task_id(iter.task_id);
+      task_watcher.set_stream_id(iter.stream_id);
+      task.mutable_op()->set_op_name(iter.op_desc->GetName() + "To" + op_desc->GetName());
+      op_mapping_info.mutable_task()->Add(std::move(task_watcher));
+    }
+  } else {
+    op_mapping_info.mutable_task()->Add(std::move(task));
+  }
   return SUCCESS;
 }
 

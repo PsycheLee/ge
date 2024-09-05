@@ -421,6 +421,12 @@ TEST_F(UtestDSATask, testPostProcess) {
   EXPECT_EQ(task_info.Init(task_def, nullptr, {}, {}, {{},{},{}}), PARAM_INVALID);
 
   DavinciModel model(0, nullptr);
+  DumpProperties dump_properties;
+  dump_properties.SetDumpMode("output");
+  dump_properties.AddPropertyValue(DUMP_LAYER_OP_MODEL, {});
+  dump_properties.AddPropertyValue(DUMP_WATCHER_MODEL, {"add"});
+  model.SetDumpProperties(dump_properties);
+
   task_def.set_stream_id(0);
   EXPECT_EQ(task_info.Init(task_def, &model, {}, {}, {{},{},{}}), FAILED);
 
@@ -514,6 +520,10 @@ TEST_F(UtestDSATask, testPostProcess) {
       ((dev_size / sizeof(uint64_t)) + task_info.input_addr_refresh_.size() + task_info.output_addr_refresh_.size()));
 
   EXPECT_EQ(task_info.Distribute(), SUCCESS);
+
+  dump_properties.AddPropertyValue(DUMP_WATCHER_MODEL, {"test"});
+  model.SetDumpProperties(dump_properties);
+
   task_info.PostProcess(task_def);
   task_info.support_refresh_ = true;
   task_info.PostProcess(task_def);

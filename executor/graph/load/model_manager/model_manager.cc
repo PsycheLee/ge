@@ -666,7 +666,6 @@ Status ModelManager::LoadModelOnline(uint32_t &model_id, const GeRootModelPtr &g
     const ModelData model_data;
     return DoLoadHybridModelOnline(model_id, model_data, device_id, ge_root_model, listener, stream);
   }
-  
   GE_ASSERT_SUCCESS(ExternalAllocatorMalloc(graph_node->GetGraphId(), model_id, graph_node, stream));
   const auto &root_graph = ge_root_model->GetRootGraph();
   GE_CHECK_NOTNULL(root_graph);

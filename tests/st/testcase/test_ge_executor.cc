@@ -814,7 +814,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
   {
     // Test LoadModelOnline: RunAsyncListener
     const auto ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+    EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
     auto flow_root_model = MakeShared<FlowModel>(graph);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
     ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
@@ -955,8 +955,16 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 32));
   {
     // Test LoadModelOnline: for SuperKernel
+    const uint64_t session_id = graph->GetSessionID();
+    DumpProperties dump_properties;
+    dump_properties.SetDumpMode("output");
+    dump_properties.AddPropertyValue(DUMP_LAYER_OP_MODEL, {"Less"});
+    dump_properties.AddPropertyValue(DUMP_WATCHER_MODEL, {"aipp"});
+    DumpManager::GetInstance().RemoveDumpProperties(session_id);
+    DumpManager::GetInstance().AddDumpProperties(session_id, dump_properties);
+
     const auto ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+    EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
     auto flow_root_model = MakeShared<FlowModel>(graph);
     flow_root_model->AddSubModel(ge_root_model);
     const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
@@ -1014,6 +1022,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
     // Unload model of graph.
     EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
+    DumpManager::GetInstance().RemoveDumpProperties(session_id);
   }
 
   DumpCommandFini(ge_executor_);

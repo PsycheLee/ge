@@ -76,6 +76,7 @@ graphengine:
       - parser/stub
       - parser/func_to_graph
       - README.en.md
+      - base/common/types.cc
   llt:
     ut_check:true
     st_check:true

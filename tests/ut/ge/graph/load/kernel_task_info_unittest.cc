@@ -1630,11 +1630,15 @@ TEST_F(UtestKernelTaskInfo, kernel_task_info_update_args_aicpu) {
 
 TEST_F(UtestKernelTaskInfo, kernel_task_info_super_kernel_info) {
   DavinciModel model(0, nullptr);
+  DumpProperties dump_properties;
+  dump_properties.SetDumpMode("output");
+  dump_properties.AddPropertyValue(DUMP_WATCHER_MODEL, {"FrameworkOp"});
+  model.SetDumpProperties(dump_properties);
 
   KernelTaskInfo kernel_task_info;
   kernel_task_info.davinci_model_ = &model;
   kernel_task_info.op_desc_ = CreateOpDesc("FrameworkOp", "FrameworkOp");
-
+  kernel_task_info.skt_dump_flag_ = RT_KERNEL_DUMPFLAG;
   EXPECT_EQ(kernel_task_info.SaveSuperKernelInfo(), SUCCESS);
 
   kernel_task_info.UpdateSKTTaskId();
