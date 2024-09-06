@@ -399,6 +399,29 @@ TEST_F(UtestHcclTaskInfo, success_hccl_get_private_def_by_task_def) {
   OpsKernelExecutorManager::GetInstance().executors_.clear();
 }
 
+TEST_F(UtestHcclTaskInfo, test_hccl_task_distribute_with_attached_stream) {
+  auto kernel_info_store = std::make_shared<HcclOpsKernelInfoStore>();
+  HcclTaskInfo hccl_task_info;
+  DavinciModel model(0, nullptr);
+  model.SetOmName("test_hccl_om");
+  model.SetDumpModelName("test_hccl_model");
+  model.stream_list_.push_back(reinterpret_cast<void *>(&model));
+  hccl_task_info.davinci_model_ = &model;
+  hccl_task_info.hccl_op_desc_ = std::make_shared<OpDesc>("hcom_reduce", HCOMREDUCE);
+  std::vector<NamedAttrs> attached_stream_infos;
+  NamedAttrs attrs0;
+  NamedAttrs attrs1;
+  attached_stream_infos.push_back(attrs0);
+  attached_stream_infos.push_back(attrs1);
+  AttrUtils::SetListNamedAttrs(hccl_task_info.hccl_op_desc_, ATTR_NAME_ATTACHED_STREAM_INFO_LIST, attached_stream_infos);
+  hccl_task_info.hccl_op_desc_->SetAttachedStreamIds({-1, 0});
+  // ops_kernel_info_store return success
+  hccl_task_info.ops_kernel_store_ = kernel_info_store.get();
+  EXPECT_EQ(hccl_task_info.Distribute(), SUCCESS);
+  EXPECT_EQ(hccl_task_info.Release(), SUCCESS);
+  model.stream_list_.clear();
+}
+
 TEST_F(UtestHcclTaskInfo, test_hccl_task_distribute_release) {
   auto kernel_info_store = std::make_shared<HcclOpsKernelInfoStore>();
   HcclTaskInfo hccl_task_info;

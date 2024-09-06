@@ -188,7 +188,7 @@ ResourceGuardPtr ExecutionDataWithCacheBuilder::Build() {
   auto resource_guard = ge::MakeUnique<ResourceGuardWithCache>();
   GE_ASSERT_NOTNULL(resource_guard);
   const auto resource_guard_with_cache = reinterpret_cast<ResourceGuardWithCache *>(resource_guard.get());
-  CachedExecutionData *all_execution_data[cache_module_capacity];
+  std::vector<CachedExecutionData *> all_execution_data(cache_module_capacity);
   auto symbols_to_value_backup = *(GetExecutorBuilder().GetSymbolsToValue());
   for (size_t i = 0U; i < cache_module_capacity; ++i) {
     GraphNode graph_nodes;
@@ -202,7 +202,7 @@ ResourceGuardPtr ExecutionDataWithCacheBuilder::Build() {
   }
   // init rcm
   auto rcm = resource_guard_with_cache->GetCacheModule();
-  rcm->Initialize(all_execution_data, cache_module_capacity);
+  rcm->Initialize(all_execution_data.data(), cache_module_capacity);
 
   // 2.build exeuction data
   auto execution_data_holder = ge::MakeUnique<uint8_t[]>(sizeof(CachedExecutionDataWithCM));

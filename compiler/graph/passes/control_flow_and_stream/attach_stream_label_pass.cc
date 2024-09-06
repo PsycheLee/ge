@@ -10,16 +10,20 @@
 #include "graph/passes/control_flow_and_stream/attach_stream_label_pass.h"
 #include "external/ge/ge_api_types.h"
 #include "common/omg_util.h"
-
+#include "common/checker.h"
 
 namespace ge {
+const char *const CMO = "Cmo";
+const char *const kCmoDefaultStreamLabel = "_Cmo";
+
 Status AttachStreamLabelPass::Run(ComputeGraphPtr graph) {
   GELOGD("AttachStreamLabelPass Enter.");
 
   std::vector<NodePtr> need_label_nodes;
   std::vector<NodePtr> enter_nodes;
   std::map<NodePtr, NodePtr> branch_head_nodes;
-  FindNodes(graph, need_label_nodes, enter_nodes, branch_head_nodes);
+  std::vector<NodePtr> cmo_nodes;
+  FindNodes(graph, need_label_nodes, enter_nodes, branch_head_nodes, cmo_nodes);
   for (const auto &node : need_label_nodes) {
     GE_CHK_STATUS_RET(UpdateCondBranch(node, branch_head_nodes), "[Update][CondBranch] failed, start node:%s.",
                       node->GetName().c_str());
@@ -31,6 +35,10 @@ Status AttachStreamLabelPass::Run(ComputeGraphPtr graph) {
     GE_CHK_STATUS_RET(UpdateSubgraphStreamLabel(graph),
                       "[Update][StreamLabel] in subgraph of graph:%s failed.", graph->GetName().c_str());
   }
+  // 临时方案，正式方案需要根据图结构来给cmo算子分流，待正式方案上库后删除
+  GE_CHK_STATUS_RET(SetCmoStreamLabel(cmo_nodes),
+                    "Failed to set stream labels  for cmo nodes in graph:%s failed.", graph->GetName().c_str());
+
   GELOGD("AttachStreamLabelPass Leave.");
   return SUCCESS;
 }
@@ -44,8 +52,8 @@ Status AttachStreamLabelPass::Run(ComputeGraphPtr graph) {
 /// @return void
 ///
 void AttachStreamLabelPass::FindNodes(const ComputeGraphPtr &graph, std::vector<NodePtr> &need_label_nodes,
-                                      std::vector<NodePtr> &enter_nodes,
-                                      std::map<NodePtr, NodePtr> &branch_head_nodes) const {
+                                      std::vector<NodePtr> &enter_nodes, std::map<NodePtr, NodePtr> &branch_head_nodes,
+                                      std::vector<NodePtr> &cmo_nodes) const {
   std::vector<NodePtr> stream_switch_nodes;
   for (const NodePtr &node : graph->GetDirectNode()) {
     const auto &op_desc = node->GetOpDesc();
@@ -59,6 +67,8 @@ void AttachStreamLabelPass::FindNodes(const ComputeGraphPtr &graph, std::vector<
       need_label_nodes.emplace_back(node);
     } else if ((type == ENTER) || (type == REFENTER)) {
       enter_nodes.emplace_back(node);
+    } else if (type == CMO) {
+      cmo_nodes.push_back(node);
     }
   }
 
@@ -247,6 +257,13 @@ Status AttachStreamLabelPass::SetEnterLabel(const std::vector<NodePtr> &enter_no
              stream_label.c_str(), enter_node->GetName().c_str(), enter_node->GetType().c_str());
       return status;
     }
+  }
+  return SUCCESS;
+}
+
+Status AttachStreamLabelPass::SetCmoStreamLabel(const std::vector<NodePtr> &cmo_nodes) const {
+  for (const auto &cmo_node : cmo_nodes) {
+    GE_ASSERT_TRUE(AttrUtils::SetStr(cmo_node->GetOpDesc(), ge::ATTR_NAME_STREAM_LABEL, kCmoDefaultStreamLabel));
   }
   return SUCCESS;
 }

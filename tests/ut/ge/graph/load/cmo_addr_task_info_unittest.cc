@@ -31,8 +31,8 @@ void InitCmoAddrTask(DavinciModel &davinci_model, OpDescPtr &op_desc, domi::Task
   davinci_model.op_list_[op_desc->GetId()] = op_desc;
 
   op_desc->SetId(0);
-  GeTensorDesc tensor(GeShape(), FORMAT_ND, DT_INT64);
-  TensorUtils::SetSize(tensor, 64);
+  GeTensorDesc tensor(GeShape({4, 4, 4, 4}), FORMAT_ND, DT_INT64);
+  TensorUtils::SetSize(tensor, 512);
   op_desc->AddInputDesc(tensor);
   op_desc->SetInputOffset({0x1000});
 
@@ -90,6 +90,42 @@ TEST_F(UtestCmoAddrTaskInfo, parse_and_init_success) {
   std::vector<TaskArgsRefreshInfo> infos;
   EXPECT_EQ(task_info.GetTaskArgsRefreshInfos(infos), SUCCESS);
   EXPECT_EQ(infos.size(), 1UL);
+}
+
+TEST_F(UtestCmoAddrTaskInfo, parse_and_init_with_max_size_success) {
+  DavinciModel davinci_model(0, nullptr);
+  domi::TaskDef task_def;
+  auto op_desc = MakeShared<OpDesc>("cmo", "Cmo");
+  AttrUtils::SetInt(op_desc, "max_size", 10);
+  InitCmoAddrTask(davinci_model, op_desc, task_def);
+  CmoAddrTaskInfo task_info;
+  TaskRunParam task_run_param = {};
+  EXPECT_EQ(task_info.ParseTaskRunParam(task_def, &davinci_model, task_run_param), SUCCESS);
+  EXPECT_EQ(task_run_param.parsed_input_addrs.size(), 1UL);
+  EXPECT_EQ(task_run_param.parsed_output_addrs.size(), 0UL);
+  EXPECT_EQ(task_run_param.parsed_workspace_addrs.size(), 0UL);
+
+  EXPECT_EQ(task_info.ParseOpIndex(task_def), 0);
+
+  PisToArgs args;
+  uint8_t device_args[1024];
+  uint8_t host_args[1024];
+  args[static_cast<uint32_t>(task_info.args_placement_)].dev_addr = reinterpret_cast<uint64_t>(device_args);
+  args[static_cast<uint32_t>(task_info.args_placement_)].host_addr = host_args;
+  args[static_cast<uint32_t>(task_info.args_placement_)].len = 1024;
+  const PisToPersistentWorkspace persistant_workspace = {};
+  IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
+                        std::move(task_run_param.parsed_workspace_addrs)};
+  EXPECT_EQ(task_info.Init(task_def, &davinci_model, args, persistant_workspace, iow_addrs), SUCCESS);
+  EXPECT_EQ(task_info.io_addrs_.size(), 1UL);
+  EXPECT_EQ(task_info.io_addrs_[0], 0x1000);
+  EXPECT_TRUE(reinterpret_cast<uint64_t>(task_info.args_) % 64 == 0);
+  const auto aligend_size = reinterpret_cast<uint64_t>(task_info.args_) - reinterpret_cast<uint64_t>(device_args);
+  EXPECT_TRUE(reinterpret_cast<uint64_t>(task_info.addr_info_) - reinterpret_cast<uint64_t>(host_args) == aligend_size);
+  std::vector<TaskArgsRefreshInfo> infos;
+  EXPECT_EQ(task_info.GetTaskArgsRefreshInfos(infos), SUCCESS);
+  EXPECT_EQ(infos.size(), 1UL);
+  EXPECT_EQ(task_info.addr_info_->len_inner, 10);
 }
 
 TEST_F(UtestCmoAddrTaskInfo, init_with_disable_zcpy_success) {

@@ -1212,7 +1212,6 @@ TEST_F(GraphExecutorWithKernelUnitTest, ZeroTensorInput_ExecuteSuccess) {
 
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
-  ge::DumpGraph(exe_graph.get(), "E2EReduceSumGraph");
 
   GertRuntimeStub runtime_stub;
   runtime_stub.GetKernelStub().StubTiling();

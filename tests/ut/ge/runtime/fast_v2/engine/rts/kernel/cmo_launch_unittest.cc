@@ -46,12 +46,13 @@ TEST_F(CmoLaunchKernelUt, LaunchPrefetchSuccess) {
 
   StorageShape storage_shape({1, 1024, 1024, 20}, {1, 2024, 1024, 20});
   ge::DataType dt = ge::DT_FLOAT;
+  uint32_t max_size = 120 * 1024 * 1024;
 
   auto update_func = registry.FindKernelFuncs("UpdatePrefetchTaskInfo");
   ASSERT_NE(update_func, nullptr);
   auto update_holder = KernelRunContextFaker()
-                           .KernelIONum(4U, 0U)
-                           .Inputs({task_info, &in_data, &storage_shape, &dt})
+                           .KernelIONum(5U, 0U)
+                           .Inputs({task_info, &in_data, &storage_shape, &dt, reinterpret_cast<void *>(max_size)})
                            .Build();
   auto update_context = update_holder.GetContext<KernelContext>();
   EXPECT_EQ(update_func->run_func(update_context), ge::GRAPH_SUCCESS);
@@ -63,7 +64,7 @@ TEST_F(CmoLaunchKernelUt, LaunchPrefetchSuccess) {
   auto context = context_holder.GetContext<KernelContext>();
   EXPECT_EQ(launch_func->run_func(context), ge::GRAPH_SUCCESS);
   EXPECT_FALSE(launch_func->trace_printer(context).empty());
-  EXPECT_EQ(task_info->lengthInner, 120 * 1024 * 1024);
+  EXPECT_EQ(task_info->lengthInner, max_size);
   EXPECT_EQ(task_info->sourceAddr, reinterpret_cast<uint64_t>(src));
 }
 }  // namespace gert

@@ -127,8 +127,8 @@ ge::graphStatus FindCopyNodes(ge::FastNode *const kernel_launch_node, std::vecto
         if (out_data_edge == nullptr) {
           continue;
         }
-        const auto it = kLaunchKernelNamesToIoAddrIndexes.find(out_data_edge->dst->GetType());
-        if ((it == kLaunchKernelNamesToIoAddrIndexes.cend()) && out_data_edge->dst->GetType() != "FreeMemory") {
+        const auto iter = kLaunchKernelNamesToIoAddrIndexes.find(out_data_edge->dst->GetType());
+        if ((iter == kLaunchKernelNamesToIoAddrIndexes.cend()) && out_data_edge->dst->GetType() != "FreeMemory") {
           GELOGD("no need to optimize host input, src node name %s, dst node name %s, dst node type %s",
                  src_node->GetNamePtr(), out_data_edge->dst->GetNamePtr(), out_data_edge->dst->GetTypePtr());
           need_optimize = false;

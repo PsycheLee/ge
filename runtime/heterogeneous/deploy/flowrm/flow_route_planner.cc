@@ -48,7 +48,8 @@ Status FlowRoutePlanner::ResolveFlowRoutePlans(DeployState &deploy_state) {
   PlanAttrs plan_attrs;
   plan_attrs.root_model_id = deploy_state.GetRootModelId();
   plan_attrs.is_dynamic_sched = deploy_state.GetIsDynamicSched();
-  plan_attrs.keep_out_of_order = HasNMappingNode(deploy_state.GetFlowModel());
+  // when has n-mapping or enable exception catch flow gw no need keep order.
+  plan_attrs.keep_out_of_order = HasNMappingNode(deploy_state.GetFlowModel()) || deploy_state.IsEnableExceptionCatch();
   for (const auto &node_id : unique_node_ids) {
     deployer::FlowRoutePlan route_plan;
     GE_CHK_STATUS_RET_NOLOG(ResolveFlowRoutePlan(deploy_plan, node_id, route_plan, &external_flow_tags, plan_attrs));

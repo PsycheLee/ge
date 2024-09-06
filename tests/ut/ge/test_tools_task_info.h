@@ -153,7 +153,8 @@ void InitFftsPlusAicpuFwkCtxDef(const ComputeGraphPtr &graph, domi::FftsPlusCtxD
 
 void InitCmoTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def);
 
-void InitCmoAddrTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def);
+void InitCmoAddrTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def, const std::string &op_name,
+                        int max_size = 0);
 
 void InitCmoBarrierTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def);
 

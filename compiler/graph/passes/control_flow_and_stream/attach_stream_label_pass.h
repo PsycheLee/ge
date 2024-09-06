@@ -26,9 +26,11 @@ class AttachStreamLabelPass : public GraphPass {
   /// @param [out] need_label_nodes
   /// @param [out] enter_nodes
   /// @param [out] branch_head_nodes
+  /// @param [out] cmo_nodes
   /// @return void
   void FindNodes(const ComputeGraphPtr &graph, std::vector<NodePtr> &need_label_nodes,
-                 std::vector<NodePtr> &enter_nodes, std::map<NodePtr, NodePtr> &branch_head_nodes) const;
+                 std::vector<NodePtr> &enter_nodes, std::map<NodePtr, NodePtr> &branch_head_nodes,
+                 std::vector<NodePtr> &cmo_nodes) const;
 
   /// @brief update cond branch
   /// @param [in] node
@@ -64,6 +66,9 @@ class AttachStreamLabelPass : public GraphPass {
   /// @param [in] enter_nodes
   /// @return Status
   Status UpdateSubgraphStreamLabel(const ComputeGraphPtr &graph) const;
+
+  Status SetCmoStreamLabel(const std::vector<NodePtr> &cmo_nodes) const;
+
   bool after_optimize_subgraph_ = false;
 };
 }  // namespace ge

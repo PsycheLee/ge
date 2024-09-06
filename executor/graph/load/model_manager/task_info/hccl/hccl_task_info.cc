@@ -349,6 +349,7 @@ Status HcclTaskInfo::Distribute() {
   const TaskProfGuarder prof_guarder(this);
   GETaskInfo ge_task;
   TransToGETaskInfo(ge_task);
+  GE_ASSERT_SUCCESS(AssembleAttachedRtStream(ge_task));
   if (InsertDumpOp(kDumpInput) != SUCCESS) {
     REPORT_CALL_ERROR("E19999", "Insert hccl input dump op fail");
     GELOGE(INTERNAL_ERROR, "Insert hccl input dump op fail");
@@ -872,6 +873,24 @@ int64_t HcclTaskInfo::ParseOpIndex(const domi::TaskDef &task_def) const {
 
 bool HcclTaskInfo::IsFeatureBaseRefreshable(const ge::DavinciModel *const davinci_model) const {
   return !davinci_model->IsStaticAddrFixed() && davinci_model->IsFeatureBaseRefreshable() && is_refresh_addr_op_;
+}
+
+Status HcclTaskInfo::AssembleAttachedRtStream(GETaskInfo &ge_task_info) const {
+  GE_CHECK_NOTNULL(hccl_op_desc_);
+  GE_CHECK_NOTNULL(davinci_model_);
+  const std::vector<rtStream_t> &stream_list = davinci_model_->GetStreamList();
+  const auto stream_ids = hccl_op_desc_->GetAttachedStreamIds();
+  for (const auto stream_id : stream_ids) {
+    if (stream_id < 0) {
+      continue;
+    }
+    GE_ASSERT(static_cast<size_t>(stream_id) < stream_list.size(), "[%s]'s attached stream_id [%ld] is invalid.",
+              hccl_op_desc_->GetNamePtr(), stream_id);
+    ge_task_info.rt_attached_streams.push_back(stream_list[stream_id]);
+    GELOGI("[%s] get rt stream [%p] by logic stream [%ld] successfully", hccl_op_desc_->GetNamePtr(),
+           stream_list[stream_id], stream_id);
+  }
+  return SUCCESS;
 }
 
 REGISTER_TASK_INFO(RT_MODEL_TASK_HCCL, HcclTaskInfo);

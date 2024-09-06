@@ -194,4 +194,26 @@ TEST_F(RtsNodeConvertUT, LoweringCmoOk) {
   ASSERT_EQ(ret.out_shapes.size(), 0UL);
   ASSERT_EQ(ret.out_addrs.size(), 0UL);
 }
+
+TEST_F(RtsNodeConvertUT, LoweringCmoOk_with_max_size) {
+  auto graph = BuildCmoGraph();
+  EXPECT_NE(graph, nullptr);
+  auto shape_holder = ValueHolder::CreateFeed(0);
+  auto address_holder = DevMemValueHolder::CreateSingleDataOutput("Data", {}, 0);
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
+  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+  auto cmo_node = graph->FindNode("cmo");
+  EXPECT_NE(cmo_node, nullptr);
+  ge::AttrUtils::SetInt(cmo_node->GetOpDesc(), "type", 6);
+  ge::AttrUtils::SetInt(cmo_node->GetOpDesc(), "max_size", 1024);
+
+  LowerInput lower_input{{shape_holder}, {address_holder}, &global_data};
+
+  auto ret = LoweringCmoNode(cmo_node, lower_input);
+  ASSERT_TRUE(ret.result.IsSuccess());
+  ASSERT_EQ(ret.order_holders.size(), 1UL);
+  ASSERT_EQ(ret.out_shapes.size(), 0UL);
+  ASSERT_EQ(ret.out_addrs.size(), 0UL);
+}
 }  // namespace gert

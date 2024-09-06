@@ -81,6 +81,7 @@ class HcclTaskInfo : public TaskInfo {
   Status SetZeroCopyAddrs(const std::shared_ptr<OpDesc> &op_desc, std::vector<GETaskKernelHcclInfo> &kernel_hccl_infos);
 
   bool IsFeatureBaseRefreshable(const ge::DavinciModel *const davinci_model) const;
+  Status AssembleAttachedRtStream(GETaskInfo &ge_task_info) const;
   DavinciModel *davinci_model_{nullptr};
   uint32_t id_{0U};
   uint32_t logic_stream_id_{0U};
