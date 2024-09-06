@@ -992,7 +992,9 @@ Status DataDumper::BuildTaskInfoForDumpOutput(toolkit::aicpu::dump::OpMappingInf
       toolkit::aicpu::dump::Task task_watcher = task;
       task_watcher.set_task_id(iter.task_id);
       task_watcher.set_stream_id(iter.stream_id);
-      task.mutable_op()->set_op_name(iter.op_desc->GetName() + "To" + op_desc->GetName());
+      string watcher_op_name = iter.op_desc->GetName() + "_To_" + op_desc->GetName();
+      GELOGI("WatcherOpName %s stream_id %u task_id %u.", watcher_op_name.c_str(), iter.stream_id, iter.task_id);
+      task_watcher.mutable_op()->set_op_name(watcher_op_name);
       op_mapping_info.mutable_task()->Add(std::move(task_watcher));
     }
   } else {
