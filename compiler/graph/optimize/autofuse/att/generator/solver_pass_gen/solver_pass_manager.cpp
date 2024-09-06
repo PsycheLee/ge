@@ -270,6 +270,62 @@ std::pair<std::string, std::string> SolverPassManager::GeneralSolverPassGen() {
   return codes;
 }
 
+std::string SolverPassManager::GetObjFunc() {
+  std::map<Expr, std::string> impl;
+  std::string impl_codes = "";
+  std::map<PipeType, Expr> objs = args_manager_.GetObjectFunc();
+  for (const auto &arg : args_manager_.GetInputVars()) {
+    impl[arg] =  "    double " + arg->Str() + " = tiling_data.get_" + arg->Str() + "();\n";
+  }
+  for (const auto &pair : args_manager_.GetConstVars()) {
+    impl[pair.first] =  "    double " + pair.first->Str() + " = " + std::to_string(pair.second) + ";\n";
+  }
+  for (const auto &arg : args_manager_.GetSearchableVars()) {
+    impl[arg] =  "    double " + arg->Str() + " = tiling_data.get_" + arg->Str() + "();\n";
+  }
+  for (const auto &pair : impl) {
+    for (const auto &obj : objs) {
+      if (obj.second->Contains(pair.first)) {
+        impl_codes += pair.second;
+        break;
+      }
+    }
+  }
+  return impl_codes;
+}
+
+std::pair<std::string, std::string> SolverPassManager::GenObjPass() {
+  Expr expr = nullptr;
+  Expr expression = nullptr;
+  std::string impl_codes = "";
+  std::string invoke_codes = "";
+  std::string tiling_case_id = "case" + std::to_string(case_id_);
+  std::vector<Expr> ancestors;
+  std::pair<std::string, std::string> codes;
+  args_manager_.Process(false);
+  std::map<PipeType, Expr> objs = args_manager_.GetObjectFunc();
+  impl_codes += "double Gen" + tiling_case_id + "GetObj(" + tiling_data_type_ + "& tiling_data)\n";
+  impl_codes += "{\n";
+  impl_codes += GetObjFunc();
+  for (const auto &pair : objs) {
+    auto iter = g_pipetype_name_map.find(pair.first);
+    if (iter != g_pipetype_name_map.end()) {
+      expression = Var(iter->second, true, false);
+      impl_codes += "    double " + iter->second + " = " + pair.second->Str() + ";\n";
+      if (expr != nullptr) {
+        expr = Max(expr, expression);
+      } else {
+        expr = expression;
+      }
+    }
+  }
+  impl_codes += "    return " + expr->Str() + ";\n";
+  impl_codes += "}\n";
+  invoke_codes += "    obj = Gen" + tiling_case_id + "GetObj(tiling_data);\n";
+  codes = std::make_pair(impl_codes, invoke_codes);
+  return codes;
+}
+
 std::string SolverPassManager::GenCommonBaseClasses(std::vector<ArgsManager> args_managers) {
   std::string base_classes = "";
   for (uint32_t i = 0; i < static_cast<std::uint32_t>(SolverType::ERROR); i++) {

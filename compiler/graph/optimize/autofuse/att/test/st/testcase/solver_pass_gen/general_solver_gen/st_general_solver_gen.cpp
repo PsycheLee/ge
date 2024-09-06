@@ -106,7 +106,7 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl) {
   expect_codes += "        double GetGMCost(uint64_t* vars);\n";
   expect_codes += "        void MapVarVal(uint64_t* vars, TilingData& tiling_data);\n";
   expect_codes +=
-      "        void GetResult(int32_t solution_num, uint64_t* solution, double& obj, TilingData& tiling_data);\n";
+      "        void GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data);\n";
   expect_codes += "    private:\n";
   expect_codes += "        const uint64_t x0_idx = 0;\n";
   expect_codes += "        const uint64_t x1_idx = 1;\n";
@@ -220,15 +220,14 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl) {
   expect_codes += "\n";
 
   expect_codes +=
-      "void GeneralSolverCase0::GetResult(int32_t solution_num, uint64_t* solution, double& obj, TilingData& "
+      "void GeneralSolverCase0::GetResult(int32_t solution_num, uint64_t* solution, TilingData& "
       "tiling_data)\n{\n";
   expect_codes += "    if (solution_num > 0) {\n";
   expect_codes += "        MapVarVal(solution, tiling_data);\n";
-  expect_codes += "        obj = GetObj(solution);\n";
   expect_codes += "    }\n";
   expect_codes += "}\n\n";
 
-  expect_codes += "bool GenCase0GeneralSolver(double& obj, TilingData& tiling_data)\n";
+  expect_codes += "bool GenCase0GeneralSolver(TilingData& tiling_data)\n";
   expect_codes += "{\n";
 
   expect_codes += "    SolverConfig cfg;\n";
@@ -237,7 +236,8 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl) {
   expect_codes += "    cfg.iterations = cfg_iterations;\n";
   expect_codes += "    cfg.get_log = cfg_get_log;\n";
   expect_codes += "    cfg.simple_ver = cfg_simple_ver;\n";
-  expect_codes += "    cfg.momentum_factor = cfg_momentum_factor > 1 ? 1 : (cfg_momentum_factor < 0 ? 0 : cfg_momentum_factor);\n";
+  expect_codes +=
+      "    cfg.momentum_factor = cfg_momentum_factor > 1 ? 1 : (cfg_momentum_factor < 0 ? 0 : cfg_momentum_factor);\n";
   expect_codes += "\n";
 
   expect_codes += "    // 以下参数若未注明是可修改参数,则不建议修改\n";
@@ -282,7 +282,7 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl) {
   expect_codes += "        if (solver -> Init(input)) {\n";
   expect_codes += "            // 运行通用求解器并获取算法的解\n";
   expect_codes += "            if (solver -> Run(solution_num, solution)) {\n";
-  expect_codes += "                solver -> GetResult(solution_num, solution, obj, tiling_data);\n";
+  expect_codes += "                solver -> GetResult(solution_num, solution, tiling_data);\n";
   expect_codes += "                delete solver;\n";
   expect_codes += "                delete[] solution;\n";
   expect_codes += "                return true;\n";
@@ -307,7 +307,7 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_invoke) {
   std::string codes = solver_->GenSolverInvokeFunc();
   std::string expect_codes = "";
 
-  expect_codes += "bool GenCase0GeneralSolver(double& obj, TilingData& tiling_data)\n";
+  expect_codes += "bool GenCase0GeneralSolver(TilingData& tiling_data)\n";
   expect_codes += "{\n";
 
   expect_codes += "    SolverConfig cfg;\n";
@@ -316,7 +316,8 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_invoke) {
   expect_codes += "    cfg.iterations = cfg_iterations;\n";
   expect_codes += "    cfg.get_log = cfg_get_log;\n";
   expect_codes += "    cfg.simple_ver = cfg_simple_ver;\n";
-  expect_codes += "    cfg.momentum_factor = cfg_momentum_factor > 1 ? 1 : (cfg_momentum_factor < 0 ? 0 : cfg_momentum_factor);\n";
+  expect_codes +=
+      "    cfg.momentum_factor = cfg_momentum_factor > 1 ? 1 : (cfg_momentum_factor < 0 ? 0 : cfg_momentum_factor);\n";
   expect_codes += "\n";
 
   expect_codes += "    // 以下参数若未注明是可修改参数,则不建议修改\n";
@@ -361,7 +362,7 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_invoke) {
   expect_codes += "        if (solver -> Init(input)) {\n";
   expect_codes += "            // 运行通用求解器并获取算法的解\n";
   expect_codes += "            if (solver -> Run(solution_num, solution)) {\n";
-  expect_codes += "                solver -> GetResult(solution_num, solution, obj, tiling_data);\n";
+  expect_codes += "                solver -> GetResult(solution_num, solution, tiling_data);\n";
   expect_codes += "                delete solver;\n";
   expect_codes += "                delete[] solution;\n";
   expect_codes += "                return true;\n";

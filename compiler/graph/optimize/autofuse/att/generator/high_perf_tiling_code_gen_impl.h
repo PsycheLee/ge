@@ -29,10 +29,17 @@ class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
     TilingCodeGenImpl(config) {}
  protected:
   Status GenTilingSolver(const ModelInfo &model_info) override;
+  void GenSelectTiling(const TilingModelInfo &tiling_model_info) override;
+  void GenConfig() override;
+  void GenAdditionalFunc() override;
+  void GenEntranceFunc() override;
   void GenCommonSolver(const TilingModelInfo &tiling_model_info) override;
  private:
-  void GenDerivedTilingCaseImplBefore(const ModelInfo &model_info);
-  void GenDerivedTilingCaseImplAfter();
+  void EvaluateOpTilingFunc(const TilingModelInfo &tiling_model_info);
+  void GenRecordTilingPerf(const TilingModelInfo &tiling_model_info);
+  void GenSelectBestTiling(const TilingModelInfo &tiling_model_info);
+  void GenDoTiling(const std::string& invoke_codes);
+  void GenEvaluateTiling(const std::string& invoke_codes);
   void GenOptionParamCode(const ModelInfo &model_info);
   void GenContainerOrTensorOccupyCode(
     std::string &func_call_code, std::string &func_define_code,

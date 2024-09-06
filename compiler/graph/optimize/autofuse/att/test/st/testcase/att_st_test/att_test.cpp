@@ -54,3 +54,46 @@ TEST_F(TestAtt, test_generator)
   ret = std::system("./tiling_func_main");
   EXPECT_EQ(ret, 0);
 }
+
+
+TEST_F(TestAtt, test_generator_with_tiling_ctx)
+{
+  TilingModelInfo modelInfos;
+  auto model_info = GetMatmulL2TileInfo();
+  modelInfos.emplace_back(model_info);
+  modelInfos.emplace_back(model_info_);
+  TilingCodeGenConfig config;
+  config.path = "./";
+  config.type = TilingImplType::HIGH_PERF;
+  config.gen_extra_infos = true;
+  config.with_tiling_ctx= true;
+  config.tiling_data_type_name = "MMTilingData";
+  TilingCodeGenerator generator;
+  EXPECT_EQ(generator.GenTilingCode(modelInfos, config), SUCCESS);
+}
+
+TEST_F(TestAtt, test_select_modelinfo_generator)
+{
+  TilingModelInfo modelInfos;
+  auto model_info = GetMatmulL2TileInfo();
+  modelInfos.emplace_back(model_info);
+  modelInfos.emplace_back(model_info_);
+  TilingCodeGenConfig config;
+  config.path = "./";
+  config.type = TilingImplType::HIGH_PERF;
+  config.gen_extra_infos = true;
+  config.tiling_data_type_name = "MMTilingData";
+  TilingCodeGenerator generator;
+  EXPECT_EQ(generator.GenTilingCode(modelInfos, config), SUCCESS);
+  
+  auto ret = std::system("cp ../test/st/testcase/tiling_func_select_main.cpp ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
+  EXPECT_EQ(ret, 0);
+
+  ret = std::system("g++ tiling_func_select_main.cpp tiling_func.cpp  -I ./ -o tiling_func_select_main");
+  EXPECT_EQ(ret, 0);
+
+  ret = std::system("./tiling_func_main");
+  EXPECT_EQ(ret, 0);
+}

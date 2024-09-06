@@ -249,8 +249,8 @@ bool GeneralSolverGen::GenFuncDef() {
     implCodes_ += "        double Get" + pair.first + "Cost(uint64_t* vars);\n";
   }
   implCodes_ += "        void MapVarVal(uint64_t* vars, " + type_name_ + "& tiling_data);\n";
-  implCodes_ += ("        void GetResult(int32_t solution_num, uint64_t* solution, double& obj, " +
-                 type_name_ + "& tiling_data);\n");
+  implCodes_ += ("        void GetResult(int32_t solution_num, uint64_t* solution, " + type_name_ +
+                 "& tiling_data);\n");
   return true;
 }
 
@@ -547,8 +547,7 @@ bool GeneralSolverGen::GenDisplayVarVal() {
     if (pair.first == nullptr || pair.second == nullptr) {
       continue;
     }
-    implCodes_ += "    std::cout << \"" + pair.first->Str() + " = \" << " +
-                  pair.second->Str() + " << std::endl;\n";
+    implCodes_ += "    std::cout << \"" + pair.first->Str() + " = \" << " + pair.second->Str() + " << std::endl;\n";
   }
   implCodes_ += "}\n\n";
   return true;
@@ -557,11 +556,9 @@ bool GeneralSolverGen::GenDisplayVarVal() {
 bool GeneralSolverGen::GenGetResult() {
   implCodes_ += "void GeneralSolver";
   implCodes_ += tiling_case_id_;
-  implCodes_ += "::GetResult(int32_t solution_num, uint64_t* solution, double& obj, " +
-                 type_name_ + "& tiling_data)\n{\n";
+  implCodes_ += "::GetResult(int32_t solution_num, uint64_t* solution, " + type_name_ + "& tiling_data)\n{\n";
   implCodes_ += "    if (solution_num > 0) {\n";
   implCodes_ += "        MapVarVal(solution, tiling_data);\n";
-  implCodes_ += "        obj = GetObj(solution);\n";
   implCodes_ += "    }\n";
   implCodes_ += "}\n\n";
   return true;
@@ -689,7 +686,7 @@ bool GeneralSolverGen::RunSolver() {
   invokeCodes_ += "        if (solver -> Init(input)) {\n";
   invokeCodes_ += AddAnotationLine("运行通用求解器并获取算法的解\n", "            ");
   invokeCodes_ += "            if (solver -> Run(solution_num, solution)) {\n";
-  invokeCodes_ += "                solver -> GetResult(solution_num, solution, obj, tiling_data);\n";
+  invokeCodes_ += "                solver -> GetResult(solution_num, solution, tiling_data);\n";
   invokeCodes_ += "                delete solver;\n";
   invokeCodes_ += "                delete[] solution;\n";
   invokeCodes_ += "                return true;\n";
@@ -734,14 +731,14 @@ std::string GeneralSolverGen::GenSolverImpl() {
 
 std::string GeneralSolverGen::GenSolverInvoke() {
   std::string strs = "";
-  strs += "    if (!Gen" + tiling_case_id_ + "GeneralSolver(obj, tiling_data)) {\n";
+  strs += "    if (!Gen" + tiling_case_id_ + "GeneralSolver(tiling_data)) {\n";
   strs += "        return false;\n";
   strs += "    }\n";
   return strs;
 }
 
 std::string GeneralSolverGen::GenSolverInvokeFunc() {
-  invokeCodes_ += "bool Gen" + tiling_case_id_ + "GeneralSolver(double& obj, " + type_name_ + "& tiling_data)\n";
+  invokeCodes_ += "bool Gen" + tiling_case_id_ + "GeneralSolver(" + type_name_ + "& tiling_data)\n";
   invokeCodes_ += "{\n";
 
   CreateConfig();

@@ -29,6 +29,7 @@ struct TilingCodeGenConfig {
     std::string tiling_data_type_name{"TilingData"};
     bool gen_extra_infos{false};
     bool gen_tiling_data{true};
+    bool with_tiling_ctx{false};
 };
 }  // namespace att
 #endif  // ATT_GENERATOR_CONFIG_H

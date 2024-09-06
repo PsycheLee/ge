@@ -35,7 +35,12 @@ class TilingCodeGenImpl {
 
  protected:
   virtual Status GenTilingSolver(const ModelInfo &model_info) = 0;
-  virtual void GenCommonSolver(const TilingModelInfo &tiling_model_info) {}
+  virtual void GenConfig() {};
+  virtual void GenAdditionalFunc() {};
+  virtual void GenEntranceFunc();
+  virtual void GenSelectTiling(const TilingModelInfo &tiling_model_info) {};
+  virtual void GenCommonSolver(const TilingModelInfo &tiling_model_info) {};
+  void GenImplPtr(const TilingModelInfo &tiling_model_info);
   CodePrinter tiling_data_;
   CodePrinter tiling_func_;
   std::string output_path_;
@@ -43,15 +48,11 @@ class TilingCodeGenImpl {
   ExtraInfoConfig extra_info_config_;
  private:
   Status GenTilingData(const TilingModelInfo &tiling_model_info, std::string &tiling_data_def);
-  void GenConfig();
   void GenTilingDataHead();
   void GenTilingDataTail();
   void GenCommonCode();
-  void GenCalTiling(const TilingModelInfo &tiling_model_info);
-  void GenTryTiling(const TilingModelInfo &tiling_model_info);
+  void GenDoOpTiling(const TilingModelInfo &tiling_model_info);
   void GenEntrance(const TilingModelInfo &tiling_model_info);
-  void GenEntranceHead();
-  void GenEntranceTail();
   Status GenExtraInfoImpl(const TilingModelInfo &tiling_model_info);
 };
 
