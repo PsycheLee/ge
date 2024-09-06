@@ -107,6 +107,8 @@ set(MATEDEF_SRC_FILES
     "${AIR_CODE_DIR}/base/metadef/graph/opsproto/opsproto_manager.cc"
     "${AIR_CODE_DIR}/base/metadef/graph/option/ge_context.cc"
     "${AIR_CODE_DIR}/base/metadef/graph/option/ge_local_context.cc"
+    "${AIR_CODE_DIR}/base/metadef/graph/option/optimization_option.cc"
+    "${AIR_CODE_DIR}/base/metadef/graph/option/optimization_option_info.cc"
     "${AIR_CODE_DIR}/base/metadef/graph/refiner/ref_relation.cc"
     "${AIR_CODE_DIR}/base/metadef/graph/context/runtime_inference_context.cc"
     "${AIR_CODE_DIR}/base/metadef/graph/refiner/shape_refiner.cc"
