@@ -34,11 +34,15 @@ Status TilingCodeGenerator::GenTilingCode(const TilingModelInfo &model_infos, co
       return FAILED;
     }
     tiling_dumper.AddLine(tiling_res.at(config.tiling_data_type_name));
-    tiling_dumper.SaveToFile(config.path + kDefaultTilingDataFileName);
+    if (!config.path.empty()) {
+      tiling_dumper.SaveToFile(config.path + kDefaultTilingDataFileName);
+    }
   }
   tiling_dumper.Reset();
   tiling_dumper.AddLine(tiling_res.at(kTilingFuncIdentify));
-  tiling_dumper.SaveToFile(config.path + kDefaultTilingFuncFileName);
+  if (!config.path.empty()) {
+    tiling_dumper.SaveToFile(config.path + kDefaultTilingFuncFileName);
+  }
   return SUCCESS;
 }
 

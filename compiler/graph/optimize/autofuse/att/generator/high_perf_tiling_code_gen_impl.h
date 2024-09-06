@@ -38,8 +38,10 @@ class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
   void EvaluateOpTilingFunc(const TilingModelInfo &tiling_model_info);
   void GenRecordTilingPerf(const TilingModelInfo &tiling_model_info);
   void GenSelectBestTiling(const TilingModelInfo &tiling_model_info);
-  void GenDoTiling(const std::string& invoke_codes);
+  void GenDoTiling(const ModelInfo &model_info, const std::string& invoke_codes);
   void GenEvaluateTiling(const std::string& invoke_codes);
+  void GenExtraTilingFuncInvoke(const ModelInfo &model_info);
+  void GenExtraTilingFuncImpl(const ModelInfo &model_info);
   void GenOptionParamCode(const ModelInfo &model_info);
   void GenContainerOrTensorOccupyCode(
     std::string &func_call_code, std::string &func_define_code,

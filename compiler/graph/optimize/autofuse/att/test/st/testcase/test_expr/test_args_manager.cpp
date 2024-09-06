@@ -40,6 +40,24 @@ std::set<std::string> GetVarsName(const std::vector<Expr>& args)
   return vars_set;
 }
 
+TEST_F(TestArgManager, test_split_args) {
+  ModelInfo model_info;
+  Expr s0 = Var("s0");
+  Expr s1 = Var("s1");
+  SymVarInfoPtr sym_m = std::make_shared<SymVarInfo>(Mul(s0, s1));
+  AttAxisPtr z0 = std::make_shared<AttAxis>();
+  z0->axis_pos = AxisPosition::ORIGIN;
+  z0->size = sym_m;
+  model_info.arg_list.emplace_back(z0);
+  ArgsManager args_manager(model_info);
+  EXPECT_TRUE(args_manager.Process(true));
+  auto input_args = args_manager.GetInputVars();
+  std::set<std::string> target_search_args = {"s0", "s1"};
+  for (auto input_arg : input_args) {
+    EXPECT_TRUE(target_search_args.find(input_arg->Str()) != target_search_args.end());
+  }
+}
+
 TEST_F(TestArgManager, process_no_replace)
 {
   ArgsManager args_manager(model_info_);

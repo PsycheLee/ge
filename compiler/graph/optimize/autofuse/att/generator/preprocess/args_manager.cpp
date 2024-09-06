@@ -109,6 +109,27 @@ VarInfo &SetInitSize(VarInfo &info, const bool is_last) {
   return info;
 }
 
+ bool SplitVars(const AttAxisPtr &arg_axis, ExprInfoMap &var_infos) {
+  if (arg_axis->size->symbol_expr == nullptr) {
+    ATTLOGE(FAILED, "Arg size is nullptr.");
+    return false;
+  }
+  if (arg_axis->axis_pos == AxisPosition::ORIGIN) {
+    if (arg_axis->size->symbol_expr->GetExprType() == ExprType::EXPR_OPERATION) {
+      auto args = arg_axis->size->symbol_expr->GetPrimaryArgs();
+      for (auto &arg : args) {
+        if (arg->GetExprType() == ExprType::EXPR_VARIABLE) {
+          VarInfo info;
+          info.is_input_var = true;
+          var_infos.emplace(arg, info);
+        }
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
 VarInfo GetNaiveVarInfo(const AttAxisPtr &arg_axis) {
   // 内部接口，生成变量替换前的varInfo。arg_axis是否为空由外部判断。
   VarInfo info;
@@ -162,6 +183,9 @@ ExprInfoMap GetOrigVarInfos(const ModelInfo &model_info) {
       ATTLOGE(FAILED, "Arg list contains nullptr.");
       expr_var_map.clear();
       return expr_var_map;
+    }
+    if (SplitVars(arg_axis, expr_var_map)) {
+      continue;
     }
     auto var_info = GetNaiveVarInfo(arg_axis);
     expr_var_map.emplace(arg_axis->size->symbol_expr, var_info);

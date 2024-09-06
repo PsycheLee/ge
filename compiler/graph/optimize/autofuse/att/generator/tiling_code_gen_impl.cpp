@@ -22,6 +22,9 @@
 #include "solver_pass_manager.h"
 #include "base/att_const_values.h"
 #include "generator_utils/tilingdata_gen_utils.h"
+#ifdef TILING_DATA_GEN
+#include "gen_model_info/tiling_data_gen/tiling_data_manager.h"
+#endif
 
 namespace att {
 TilingCodeGenImpl::TilingCodeGenImpl(const TilingCodeGenConfig &config) : config_(config) {
@@ -162,6 +165,7 @@ Status GenBaseTilingData(const std::vector<ModelInfo> &model_info_list,
   std::set<std::string> searchable_vars_set;
   std::set<std::string> const_vars_set;
   std::set<std::string> hardware_vars_set;
+  std::set<std::string> general_post_var_set;
 
   for (const auto &model_info : model_info_list) {
     ArgsManager args_manager(model_info);
@@ -179,12 +183,19 @@ Status GenBaseTilingData(const std::vector<ModelInfo> &model_info_list,
     const_vars_set.insert(const_vars.begin(), const_vars.end());
     auto search_vars = GetVarsNames(args_manager.GetSearchableVars());
     searchable_vars_set.insert(search_vars.begin(), search_vars.end());
+    #ifdef TILING_DATA_GEN
+    const auto &post_datas = TilingDataManager::Instance().GetGeneralPostAnnotation(model_info.tiling_case_id);
+    for (const auto &data_pair : post_datas) {
+      general_post_var_set.insert(data_pair.first);
+    }
+    #endif
   }
   for (auto &const_var : const_vars_set) {
     if (hardware_vars_set.count(const_var) == 0u) {
       input_vars_set.insert(const_var);
     }
   }
+  
   CodePrinter dumper;
   TilingDataGenUtils::WriteTilingDataElement(dumper, tiling_data_vars, input_vars_set);
   type_name_to_definition["InputParams"] += dumper.GetOutputStr();
@@ -194,6 +205,9 @@ Status GenBaseTilingData(const std::vector<ModelInfo> &model_info_list,
   dumper.Reset();
   TilingDataGenUtils::WriteTilingDataElement(dumper, tiling_data_vars, searchable_vars_set);
   type_name_to_definition["BaseParams"] += dumper.GetOutputStr();
+  dumper.Reset();
+  TilingDataGenUtils::WriteTilingDataElement(dumper, tiling_data_vars, general_post_var_set);
+  type_name_to_definition["GeneralParams"] += dumper.GetOutputStr();
   return SUCCESS;
 }
 
@@ -240,7 +254,6 @@ Status TilingCodeGenImpl::GenTilingData(const TilingModelInfo &tiling_model_info
 }
 
 // ---------------------------- 以下函数生成tilingfunc --------------------------------
-
 void TilingCodeGenImpl::GenCommonCode() {
   tiling_func_.AddLine("class TilingCaseImpl {");
   tiling_func_.AddLine(" public:");

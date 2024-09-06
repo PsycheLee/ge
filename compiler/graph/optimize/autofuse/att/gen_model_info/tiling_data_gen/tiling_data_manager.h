@@ -33,7 +33,7 @@ class TilingDataGenBase {
   ~TilingDataGenBase() = default;
   virtual Status Init(const TuningSpacePtr &tuning_space) = 0;
   virtual std::vector<std::pair<std::string, std::string>> GetTilingDataWithAnnotation() const = 0;
-  virtual std::vector<std::string> GetTilingFuncImpl(const uint32_t tiling_key) const = 0;
+  virtual std::vector<std::string> GetTilingFuncImpl(const uint32_t tiling_key, const std::string &tiling_type) const = 0;
   virtual std::string GetTilingFuncInvoke(const uint32_t tiling_key) const = 0;
 };
 
@@ -49,7 +49,7 @@ class AxesTilingDataGen : public TilingDataGenBase {
   }
   // gen code
   std::vector<std::pair<std::string, std::string>> GetTilingDataWithAnnotation() const override;
-  std::vector<std::string> GetTilingFuncImpl(const uint32_t tiling_key) const override;
+  std::vector<std::string> GetTilingFuncImpl(const uint32_t tiling_key, const std::string &tiling_type) const override;
   std::string GetTilingFuncInvoke(const uint32_t tiling_key) const override;
 
  private:
@@ -81,7 +81,7 @@ class GeneralTilingDataGen : public TilingDataGenBase {
   ~GeneralTilingDataGen() = default;
   Status Init(const TuningSpacePtr &tuning_space) override;
   std::vector<std::pair<std::string, std::string>> GetTilingDataWithAnnotation() const override;
-  std::vector<std::string> GetTilingFuncImpl(const uint32_t tiling_key) const override;
+  std::vector<std::string> GetTilingFuncImpl(const uint32_t tiling_key, const std::string &tiling_type) const override;
   std::string GetTilingFuncInvoke(const uint32_t tiling_key) const override;
  private:
   Status AddUsedCoreNum(const std::vector<SubAxisPtr> &sub_axes);
@@ -102,11 +102,15 @@ class TilingDataManager {
     return axes_tiling_data_manager;
   }
   // gen model info
-  Status GenTilingData(const TuningSpacePtr &tuning_space, const uint32_t tiling_key);
+  Status GenTilingData(const TuningSpacePtr &tuning_space, const uint32_t tiling_key, bool block_dim_only = false);
   // gen code
   std::vector<std::pair<std::string, std::string>> GetTilingDataWithAnnotation(const uint32_t tiling_key) const;
-  std::vector<std::string> GetTilingFuncImpl(const uint32_t tiling_key) const;
+  std::vector<std::string> GetTilingFuncImpl(const uint32_t tiling_key, const std::string &tiling_type) const;
   std::string GetTilingFuncInvoke(const uint32_t tiling_key) const;
+  std::string GetGeneralPostTilingFuncInvoke(const uint32_t tiling_key) const;
+  std::vector<std::string> GetGeneralPostTilingFuncImpl(const uint32_t tiling_key,
+      const std::string &tiling_type) const;
+  std::vector<std::pair<std::string, std::string>> GetGeneralPostAnnotation(const uint32_t tiling_key) const;
 
  private:
   TilingDataManager() = default;
@@ -117,6 +121,7 @@ class TilingDataManager {
 
   // key: tiling_key
   std::unordered_map<uint32_t, std::vector<TilingDataGenPtr>> graphs_tiling_data_gens_;
+  std::unordered_map<uint32_t, TilingDataGenPtr> block_dim_data_gens_;
 };
 }  // namespace att
 

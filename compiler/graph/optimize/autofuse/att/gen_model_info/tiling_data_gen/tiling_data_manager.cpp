@@ -27,7 +27,7 @@ constexpr char kTailSizeSuffix[] = "_tail_size";
 // for example, tail_size in real code is tiling_data.get_tail_size()
 constexpr char kTilingDataPrefix[] = "tiling_data.get_";
 constexpr char kTilingDataSuffix[] = "()";
-constexpr char kGetSizeSuffix[] = "_size";
+constexpr char kGetSizeSuffix[] = "_align_size";
 constexpr char kBlockDim[] = "block_dim";
 const std::unordered_map<TilingDataType, std::string> kAxisTilingDataTypeToAnnotation = {
     {TilingDataType::AXIS_ALIGNED_SIZE,
@@ -187,7 +187,7 @@ Status AxesTilingDataGen::AddAxesAlignedSize(const std::vector<SubAxisPtr> &sub_
   for (const auto &sub_axis : sub_axes) {
     // note: all axis aligned is set by user, get_{axis} must be valid
     if (sub_axis->align > kNotAlignedSize) {
-      auto &axis_size_name = sub_axis->name;
+      auto axis_size_name = sub_axis->name;
       // axes_aligned_size = (axes_size - 1) / ALIGN_SIZE * ALIGN_SIZE + ALIGN_SIZE
       if (sub_axis->axis_type != AxisPosition::ORIGIN) {
         axis_size_name.append(kGetSizeSuffix);
@@ -347,11 +347,12 @@ std::vector<std::pair<std::string, std::string>> AxesTilingDataGen::GetAxesTilin
   return tiling_datas_exprs;
 }
 
-std::vector<std::string> AxesTilingDataGen::GetTilingFuncImpl(const uint32_t tiling_key) const {
+std::vector<std::string> AxesTilingDataGen::GetTilingFuncImpl(const uint32_t tiling_key,
+                                                              const std::string &tiling_type) const {
   // gen axes tiling func impl
   std::vector<std::string> impl_codes;
   impl_codes.emplace_back(("void Gencase") +
-      (std::to_string(tiling_key)).append("AxesTilingData(TilingData& tiling_data) {"));
+      (std::to_string(tiling_key)).append("AxesTilingData(" + tiling_type + "& tiling_data) {"));
   // example: tiling_data.set_{{tiling_data_name}}(tiling_data_expr)
   for (const auto &tiling_code : GetAxesTilingDataWithExpr()) {
     impl_codes.emplace_back(("\ttiling_data.set_") + (tiling_code.first) + ("(") + (tiling_code.second) + (");"));
@@ -431,10 +432,11 @@ void GeneralTilingDataGen::SetGeneralTilingData(const TilingDataType tiling_data
           tiling_data_name.c_str(), tiling_data_expr.c_str());
 }
 
-std::vector<std::string> GeneralTilingDataGen::GetTilingFuncImpl(const uint32_t tiling_key) const {
+std::vector<std::string> GeneralTilingDataGen::GetTilingFuncImpl(const uint32_t tiling_key,
+                                                                 const std::string &tiling_type) const {
   std::vector<std::string> impl_codes;
   impl_codes.emplace_back(("void Gencase") +
-      (std::to_string(tiling_key)).append("GeneralTilingData(TilingData& tiling_data) {"));
+      (std::to_string(tiling_key)).append("GeneralTilingData(" + tiling_type + "& tiling_data) {"));
   // example: tiling_data.set_{{tiling_data_name}}(tiling_data_expr)
   for (const auto &tiling_code : tiling_data_map_) {
     impl_codes.emplace_back(("\ttiling_data.set_") + (tiling_code.second.first) + ("(") + (tiling_code.second.second) +
@@ -461,11 +463,12 @@ std::vector<std::pair<std::string, std::string>> GeneralTilingDataGen::GetTiling
   return tiling_data_names;
 }
 
-std::vector<std::string> TilingDataManager::GetTilingFuncImpl(const uint32_t tiling_key) const {
+std::vector<std::string> TilingDataManager::GetTilingFuncImpl(const uint32_t tiling_key,
+                                                              const std::string &tiling_type) const {
   // gen axes tiling func impl
   std::vector<std::string> impl_codes;
   for (const auto &tiling_data_gen : GetTilingDataGens(tiling_key)) {
-    const auto &impl_code = tiling_data_gen->GetTilingFuncImpl(tiling_key);
+    const auto &impl_code = tiling_data_gen->GetTilingFuncImpl(tiling_key, tiling_type);
     impl_codes.insert(impl_codes.end(), impl_code.cbegin(), impl_code.cend());
   }
   return impl_codes;
@@ -479,7 +482,8 @@ std::string TilingDataManager::GetTilingFuncInvoke(const uint32_t tiling_key) co
   return invoke_code;
 }
 
-Status TilingDataManager::GenTilingData(const TuningSpacePtr &tuning_space, const uint32_t tiling_key) {
+Status TilingDataManager::GenTilingData(const TuningSpacePtr &tuning_space, const uint32_t tiling_key,
+                                        bool block_dim_only) {
   graphs_tiling_data_gens_[tiling_key] = {};
   // Init tiling data gen
   auto axes_tiling_data_gen = MakeShared<AxesTilingDataGen>();
@@ -488,14 +492,16 @@ Status TilingDataManager::GenTilingData(const TuningSpacePtr &tuning_space, cons
     return FAILED;
   }
   ATT_CHK_STATUS_RET(axes_tiling_data_gen->Init(tuning_space));
-  graphs_tiling_data_gens_[tiling_key].emplace_back(axes_tiling_data_gen);
+  if (block_dim_only == false) {
+    graphs_tiling_data_gens_[tiling_key].emplace_back(axes_tiling_data_gen);
+  }
   auto general_tiling_data_gen = MakeShared<GeneralTilingDataGen>(axes_tiling_data_gen);
   if (general_tiling_data_gen == nullptr) {
     ATTLOGE(FAILED, "Init GeneralTilingDataGen failed, tiling_key[%u].", tiling_key);
     return FAILED;
   }
   ATT_CHK_STATUS_RET(general_tiling_data_gen->Init(tuning_space));
-  graphs_tiling_data_gens_[tiling_key].emplace_back(general_tiling_data_gen);
+  block_dim_data_gens_[tiling_key] = general_tiling_data_gen;
   return SUCCESS;
 }
 
@@ -519,5 +525,36 @@ std::vector<TilingDataGenPtr> TilingDataManager::GetTilingDataGens(const uint32_
     return iter->second;
   }
   return std::vector<TilingDataGenPtr>{};
+}
+
+std::vector<std::pair<std::string, std::string>> TilingDataManager::GetGeneralPostAnnotation(
+    const uint32_t tiling_key) const {
+  std::vector<std::pair<std::string, std::string>> res;
+  const auto &iter = block_dim_data_gens_.find(tiling_key);
+  if (iter == block_dim_data_gens_.cend()) {
+    return res;
+  }
+  auto data_with_annotation = iter->second->GetTilingDataWithAnnotation();
+  res.insert(res.end(), data_with_annotation.cbegin(), data_with_annotation.cend());
+  return res;
+}
+
+std::vector<std::string> TilingDataManager::GetGeneralPostTilingFuncImpl(const uint32_t tiling_key,
+    const std::string &tiling_type) const {
+  // gen axes tiling func impl
+  std::vector<std::string> impl_codes;
+  if (block_dim_data_gens_.find(tiling_key) != block_dim_data_gens_.end()) {
+    const auto &impl_code = block_dim_data_gens_.at(tiling_key)->GetTilingFuncImpl(tiling_key, tiling_type);
+    impl_codes.insert(impl_codes.end(), impl_code.cbegin(), impl_code.cend());
+  }
+  return impl_codes;
+}
+
+std::string TilingDataManager::GetGeneralPostTilingFuncInvoke(const uint32_t tiling_key) const {
+  std::string invoke_code;
+  if (block_dim_data_gens_.find(tiling_key) != block_dim_data_gens_.end()) {
+    invoke_code.append(block_dim_data_gens_.at(tiling_key)->GetTilingFuncInvoke(tiling_key));
+  }
+  return invoke_code;
 }
 }  // namespace att

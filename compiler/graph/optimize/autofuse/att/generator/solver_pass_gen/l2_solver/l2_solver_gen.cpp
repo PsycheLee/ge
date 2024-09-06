@@ -196,7 +196,7 @@ namespace att
     ss << "  L2TileInput l2_input;\n";
     ss << "  l2_input.l2_vars = new(std::nothrow) L2Var[" << std::to_string(l2_args_.size()) << "];\n";
     ss << "  l2_input.size = " << std::to_string(l2_args_.size()) << ";\n";
-    ss << "  l2_input.core_num = tiling_data.get_CORENUM();\n";
+    ss << "  l2_input.core_num = tiling_data.get_" + BaseTypeUtils::DumpHardware(HardwareDef::CORENUM) + "();\n";
     ss << "  l2_input.l2_size = EMPIRIC_L2_SIZE;\n";
     for (uint32_t i = 0; i < l2_args_.size(); i++)
     {

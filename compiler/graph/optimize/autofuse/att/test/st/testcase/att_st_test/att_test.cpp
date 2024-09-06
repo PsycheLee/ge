@@ -48,7 +48,7 @@ TEST_F(TestAtt, test_generator)
   ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main.cpp tiling_func.cpp  -I ./ -o tiling_func_main");
+  ret = std::system("g++ tiling_func_main.cpp tiling_func.cpp  -I ./ -o tiling_func_main -Werror");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main");

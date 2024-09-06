@@ -81,7 +81,7 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl) {
   expect_codes += "    待求解变量的当前值所对应的目标函数寻优\n";
   expect_codes += "Run函数可以使用下述参数辅助求解:\n";
   expect_codes += "  cons_info_->leqs, double类型的数组, 用于记录不等式约束的函数值, 其下标含义如下:\n";
-  expect_codes += "    cons_info_->leqs[0] = (x0 + x1 - GM)\n";
+  expect_codes += "    cons_info_->leqs[0] = (x0 + x1 - hbm_size)\n";
   expect_codes += "    cons_info_->leqs[1] = (x0 + x1 - a)\n";
   expect_codes += "  var_info_->cur_vars, uint64_t类型的数组, 用于记录待求解变量的当前值, 其下标含义如下:\n";
   expect_codes += "    var_info_->cur_vars[0] = x3\n";
@@ -94,7 +94,7 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl) {
   expect_codes +=
       "        explicit GeneralSolverCase0(const SolverConfig& config, const TilingData& tiling_data) : "
       "GeneralSolver(config) {\n";
-  expect_codes += "            GM = tiling_data.get_GM();\n";
+  expect_codes += "            hbm_size = tiling_data.get_hbm_size();\n";
   expect_codes += "            x2 = tiling_data.get_x2();\n";
   expect_codes += "        }\n\n";
   expect_codes += "        double GetObj(uint64_t* vars) override;\n";
@@ -103,7 +103,7 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl) {
   expect_codes += "        bool CheckLocalValid(double* leqs, int32_t idx) override;\n";
   expect_codes += "        void DisplayVarVal(uint64_t* vars) override;\n";
   expect_codes += "        void UpdateLeqs(uint64_t* vars, int32_t idx, double* leqs) override;\n";
-  expect_codes += "        double GetGMCost(uint64_t* vars);\n";
+  expect_codes += "        double Gethbm_sizeCost(uint64_t* vars);\n";
   expect_codes += "        void MapVarVal(uint64_t* vars, TilingData& tiling_data);\n";
   expect_codes +=
       "        void GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data);\n";
@@ -112,22 +112,22 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl) {
   expect_codes += "        const uint64_t x1_idx = 1;\n";
   expect_codes += "        uint64_t x3{1};\n";
   expect_codes += "        uint64_t a{0};\n";
-  expect_codes += "        uint64_t GM;\n";
+  expect_codes += "        uint64_t hbm_size;\n";
   expect_codes += "        uint64_t x2;\n";
   expect_codes += "};\n";
 
   expect_codes += "/*\n";
-  expect_codes += "函数名:GetGMCost(重要函数)\n";
+  expect_codes += "函数名:Gethbm_sizeCost(重要函数)\n";
   expect_codes += "功能描述:\n";
-  expect_codes += "  根据待求解变量值GM缓存占用信息(occupy-buff)\n";
+  expect_codes += "  根据待求解变量值hbm_size缓存占用信息(occupy-buff)\n";
   expect_codes += "输入参数:\n";
   expect_codes += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
   expect_codes += "*/\n";
-  expect_codes += "double GeneralSolverCase0::GetGMCost(uint64_t* vars)\n";
+  expect_codes += "double GeneralSolverCase0::Gethbm_sizeCost(uint64_t* vars)\n";
   expect_codes += "{\n";
   expect_codes += "    double x0 = static_cast<double>(vars[x0_idx]);\n";
   expect_codes += "    double x1 = static_cast<double>(vars[x1_idx]);\n";
-  expect_codes += "    return (x0 + x1 - GM);\n";
+  expect_codes += "    return (x0 + x1 - hbm_size);\n";
   expect_codes += "}\n";
   expect_codes += "\n";
 
@@ -155,8 +155,8 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl) {
   expect_codes += "*/\n";
   expect_codes += "double GeneralSolverCase0::GetBuffCost(uint64_t* vars)\n";
   expect_codes += "{\n";
-  expect_codes += "    double GM_cost = GetGMCost(vars);\n";
-  expect_codes += "    return (Min(0, GM_cost) * Min(0, GM_cost));\n";
+  expect_codes += "    double hbm_size_cost = Gethbm_sizeCost(vars);\n";
+  expect_codes += "    return (Min(0, hbm_size_cost) * Min(0, hbm_size_cost));\n";
   expect_codes += "}\n";
 
   expect_codes += "/*\n";
@@ -170,9 +170,9 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl) {
   expect_codes += "{\n";
   expect_codes += "    double x0 = static_cast<double>(vars[x0_idx]);\n";
   expect_codes += "    double x1 = static_cast<double>(vars[x1_idx]);\n";
-  expect_codes += "    double GM_cost = GetGMCost(vars);\n";
+  expect_codes += "    double hbm_size_cost = Gethbm_sizeCost(vars);\n";
   expect_codes += "    double leq1_cost = (x0 + x1 - a);\n";
-  expect_codes += "    return ((Max(0, GM_cost) * Max(0, GM_cost)) + (Max(0, leq1_cost) * Max(0, leq1_cost)));\n";
+  expect_codes += "    return ((Max(0, hbm_size_cost) * Max(0, hbm_size_cost)) + (Max(0, leq1_cost) * Max(0, leq1_cost)));\n";
   expect_codes += "}\n";
 
   expect_codes += "bool GeneralSolverCase0::CheckLocalValid(double* leqs, int32_t idx)\n";
@@ -191,13 +191,13 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl) {
   expect_codes += "    double x0 = static_cast<double>(vars[x0_idx]);\n";
   expect_codes += "    double x1 = static_cast<double>(vars[x1_idx]);\n";
   expect_codes += "    if (idx == x0_idx) {\n";
-  expect_codes += "        leqs[0] = (x0 + x1 - GM);\n";
+  expect_codes += "        leqs[0] = (x0 + x1 - hbm_size);\n";
   expect_codes += "        leqs[1] = (x0 + x1 - a);\n";
   expect_codes += "    } else if (idx == x1_idx) {\n";
-  expect_codes += "        leqs[0] = (x0 + x1 - GM);\n";
+  expect_codes += "        leqs[0] = (x0 + x1 - hbm_size);\n";
   expect_codes += "        leqs[1] = (x0 + x1 - a);\n";
   expect_codes += "    } else if (idx == -1) {\n";
-  expect_codes += "        leqs[0] = (x0 + x1 - GM);\n";
+  expect_codes += "        leqs[0] = (x0 + x1 - hbm_size);\n";
   expect_codes += "        leqs[1] = (x0 + x1 - a);\n";
   expect_codes += "    }\n";
   expect_codes += "}\n";

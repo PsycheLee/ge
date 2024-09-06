@@ -168,7 +168,7 @@ namespace att
     ss << "bool Gen" << tiling_case_id_ << "L0Solver(" + type_name_ + "& tiling_data)\n"
        << "{\n" << "  L0TileInput l0_input;\n" << "  l0_input.l0_vars = new(std::nothrow) L0Var["
        << std::to_string(l0_args_.size()) << "];\n" << "  l0_input.size = " << std::to_string(l0_args_.size())
-       << ";\n" << "  l0_input.core_num = tiling_data.get_CORENUM();\n";
+       << ";\n" << "  l0_input.core_num = tiling_data.get_" + BaseTypeUtils::DumpHardware(HardwareDef::CORENUM) + "();\n";
     for (uint32_t i = 0; i < l0_args_.size(); i++)
     {
       auto l0_arg = l0_args_[i];

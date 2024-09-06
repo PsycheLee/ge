@@ -77,7 +77,8 @@ Status GeneralModelInfo(const ascir::Graph &graph, ModelInfo &model_info, Tuning
   return SUCCESS;
 }
 
-Status GeneralModelInfo(const std::vector<ascir::Graph> &graph_list, std::vector<ModelInfo> &model_info_list) {
+Status GeneralModelInfo(const std::vector<ascir::Graph> &graph_list,
+                        std::vector<ModelInfo> &model_info_list) {
   uint32_t tiling_key = 0U;
   // 这里打桩
   for (auto &graph : graph_list) {
@@ -85,9 +86,6 @@ Status GeneralModelInfo(const std::vector<ascir::Graph> &graph_list, std::vector
     model_info.tiling_case_id = tiling_key;
     TuningSpacePtr tuning_space = MakeShared<TuningSpace>();
     ATT_CHK_STATUS_RET(GeneralModelInfo(graph, model_info, tuning_space), "General model info failed.");
-    #ifdef API_TILING_GEN
-    ATT_CHK_STATUS_RET(GetApiTilingInfo(graph, tiling_key), "Generate api tiling info failed.");
-    #endif
     model_info_list.emplace_back(model_info);
     tiling_key++;
   }
@@ -261,10 +259,17 @@ Status GeneralModelInfo(const std::vector<ascir::Graph> &graph_list, std::vector
       SketchGenerator sketch_gen(graph, tuning_space);
       std::string sketch;
       std::string sketch_file_name = "sketch_" + std::to_string(tiling_key);
-      ATT_CHK_STATUS_RET(sketch_gen.GenSketch(sketch, options.at(kDumpDebugInfo) + sketch_file_name), "Generate sketch failed.");
+      ATT_CHK_STATUS_RET(sketch_gen.GenSketch(sketch, options.at(kDumpDebugInfo) + sketch_file_name),
+                         "Generate sketch failed.");
     }
     if ((options.find(kGenExtraInfo)) != options.end() && (options.at(kGenExtraInfo) == kIsTrue)) {
-      ATT_CHK_STATUS_RET(GetApiTilingInfo(graph, tiling_key), "Generate api tiling info failed.");
+      ATT_CHK_STATUS_RET(GetApiTilingInfo(graph, options.at(kTilingDataTypeName), tiling_key),
+                         "Generate api tiling info failed.");
+      ATT_CHK_STATUS_RET(TilingDataManager::Instance().GenTilingData(tuning_space, model_info.tiling_case_id),
+                     "Generate tiling data failed, tiling_key[%u].", model_info.tiling_case_id);
+    } else {
+      ATT_CHK_STATUS_RET(TilingDataManager::Instance().GenTilingData(tuning_space, model_info.tiling_case_id, true),
+                     "Generate tiling data failed, tiling_key[%u].", model_info.tiling_case_id);
     }
     model_info_list.emplace_back(model_info);
     tiling_key++;

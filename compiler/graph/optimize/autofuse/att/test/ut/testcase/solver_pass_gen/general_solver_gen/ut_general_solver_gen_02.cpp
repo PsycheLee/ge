@@ -72,16 +72,16 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_buffer_cost)
     solver_ -> implCodes_ = "";
     solver_ -> GenBuffFunc();
     expect_codes += "/*\n";
-    expect_codes += "函数名:GetGMCost(重要函数)\n";
+    expect_codes += "函数名:Gethbm_sizeCost(重要函数)\n";
     expect_codes += "功能描述:\n";
-    expect_codes += "  根据待求解变量值GM缓存占用信息(occupy-buff)\n";
+    expect_codes += "  根据待求解变量值hbm_size缓存占用信息(occupy-buff)\n";
     expect_codes += "输入参数:\n";
     expect_codes += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
     expect_codes += "*/\n";
-    expect_codes += "double GeneralSolverCase0::GetGMCost(uint64_t* vars)\n";
+    expect_codes += "double GeneralSolverCase0::Gethbm_sizeCost(uint64_t* vars)\n";
     expect_codes += "{\n";
     expect_codes += solver_ -> GetDoubleVars("    ");
-    expect_codes += "    return (x0 + x1 - GM);\n";
+    expect_codes += "    return (x0 + x1 - hbm_size);\n";
     expect_codes += "}\n";
     expect_codes += "\n";
     EXPECT_EQ(solver_ -> implCodes_, expect_codes);
@@ -120,8 +120,8 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_func)
     expect_codes += "*/\n";
     expect_codes += "double GeneralSolverCase0::GetBuffCost(uint64_t* vars)\n";
     expect_codes += "{\n";
-    expect_codes += "    double GM_cost = GetGMCost(vars);\n";
-    expect_codes += "    return (Min(0, GM_cost) * Min(0, GM_cost));\n";
+    expect_codes += "    double hbm_size_cost = Gethbm_sizeCost(vars);\n";
+    expect_codes += "    return (Min(0, hbm_size_cost) * Min(0, hbm_size_cost));\n";
     expect_codes += "}\n";
     EXPECT_EQ(solver_ -> implCodes_, expect_codes);
 
@@ -137,9 +137,9 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_func)
     expect_codes += "double GeneralSolverCase0::GetLeqCost(uint64_t* vars)\n";
     expect_codes += "{\n";
     expect_codes += solver_ -> GetDoubleVars(indent);
-    expect_codes += "    double GM_cost = GetGMCost(vars);\n";
+    expect_codes += "    double hbm_size_cost = Gethbm_sizeCost(vars);\n";
     expect_codes += "    double leq1_cost = (x0 + x1 - a);\n";
-    expect_codes += "    return ((Max(0, GM_cost) * Max(0, GM_cost)) + (Max(0, leq1_cost) * Max(0, leq1_cost)));\n";
+    expect_codes += "    return ((Max(0, hbm_size_cost) * Max(0, hbm_size_cost)) + (Max(0, leq1_cost) * Max(0, leq1_cost)));\n";
     expect_codes += "}\n";
     EXPECT_EQ(solver_ -> implCodes_, expect_codes);
 }
@@ -154,7 +154,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_get_leq_info)
     expect_valid_func += "    if (idx == x0_idx) {\n";
     expect_valid_func += "        return leqs[0] <= 0 && leqs[1] <= 0;\n";
     expect_update_func += "    if (idx == x0_idx) {\n";
-    expect_update_func += "        leqs[0] = (x0 + x1 - GM);\n";
+    expect_update_func += "        leqs[0] = (x0 + x1 - hbm_size);\n";
     expect_update_func += "        leqs[1] = (x0 + x1 - a);\n";
     solver_ -> GetLeqInfo(0, local_valid_func, update_func);
     EXPECT_EQ(local_valid_func, expect_valid_func);
@@ -163,7 +163,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_get_leq_info)
     expect_valid_func += "    } else if (idx == x1_idx) {\n";
     expect_valid_func += "        return leqs[0] <= 0 && leqs[1] <= 0;\n";
     expect_update_func += "    } else if (idx == x1_idx) {\n";
-    expect_update_func += "        leqs[0] = (x0 + x1 - GM);\n";
+    expect_update_func += "        leqs[0] = (x0 + x1 - hbm_size);\n";
     expect_update_func += "        leqs[1] = (x0 + x1 - a);\n";
     solver_ -> GetLeqInfo(1, local_valid_func, update_func);
     EXPECT_EQ(local_valid_func, expect_valid_func);
@@ -190,13 +190,13 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_leq_info)
     expect_codes += "{\n";
     expect_codes += solver_ -> GetDoubleVars(indent);
     expect_codes += "    if (idx == x0_idx) {\n";
-    expect_codes += "        leqs[0] = (x0 + x1 - GM);\n";
+    expect_codes += "        leqs[0] = (x0 + x1 - hbm_size);\n";
     expect_codes += "        leqs[1] = (x0 + x1 - a);\n";
     expect_codes += "    } else if (idx == x1_idx) {\n";
-    expect_codes += "        leqs[0] = (x0 + x1 - GM);\n";
+    expect_codes += "        leqs[0] = (x0 + x1 - hbm_size);\n";
     expect_codes += "        leqs[1] = (x0 + x1 - a);\n";
     expect_codes += "    } else if (idx == -1) {\n";
-    expect_codes += "        leqs[0] = (x0 + x1 - GM);\n";
+    expect_codes += "        leqs[0] = (x0 + x1 - hbm_size);\n";
     expect_codes += "        leqs[1] = (x0 + x1 - a);\n";
     expect_codes += "    }\n";
     expect_codes += "}\n";

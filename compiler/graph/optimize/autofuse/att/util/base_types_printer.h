@@ -21,15 +21,15 @@ const std::string GenNullThrow(const std::string var, const std::string indent);
 const std::string AddAnotationBlock(std::string strs, std::string indent = "");
 const std::string AddAnotationLine(std::string strs, std::string indent = "");
 const std::map<HardwareDef, std::string> g_hardware_name_map = {
-  {HardwareDef::GM, "GM"},
-  {HardwareDef::L1, "L1"},
-  {HardwareDef::L2, "L2"},
-  {HardwareDef::L0A, "L0A"},
-  {HardwareDef::L0B, "L0B"},
-  {HardwareDef::L0C, "L0C"},
-  {HardwareDef::UB, "UB"},
-  {HardwareDef::BTBUF, "BTBUF"},
-  {HardwareDef::CORENUM, "CORENUM"},
+  {HardwareDef::GM, "hbm_size"},
+  {HardwareDef::L1, "l1_size"},
+  {HardwareDef::L2, "l2_size"},
+  {HardwareDef::L0A, "l0a_size"},
+  {HardwareDef::L0B, "l0b_size"},
+  {HardwareDef::L0C, "l0c_size"},
+  {HardwareDef::UB, "ub_size"},
+  {HardwareDef::BTBUF, "btbuf_size"},
+  {HardwareDef::CORENUM, "block_dim"},
   {HardwareDef::HARDWAREERR, "Hardware_unknow"}
 };
 
@@ -55,6 +55,9 @@ class BaseTypeUtils {
  public:
   static std::string DumpHardware(const HardwareDef hardware)
   {
+    if (g_hardware_name_map.find(hardware) == g_hardware_name_map.end()) {
+      return g_hardware_name_map.at(HardwareDef::HARDWAREERR);
+    }
     return g_hardware_name_map.at(hardware);
   }
 }; 

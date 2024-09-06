@@ -565,7 +565,7 @@ std::string GetApiTilingFuncCode(const ascir::Graph &graph, const ge::NodePtr &n
   return code;
 }
 
-Status GetApiTilingInfo(const ascir::Graph &graph, uint32_t tiling_key)
+Status GetApiTilingInfo(const ascir::Graph &graph, const std::string &tiling_type, uint32_t tiling_key)
 {
   ApiTilingMgr::Instance().Reset();
   // 遍历图上的节点，判断节点是否需要tiling
@@ -576,10 +576,10 @@ Status GetApiTilingInfo(const ascir::Graph &graph, uint32_t tiling_key)
       // 如果需要tiling，则生成tiling的代码
       if (node_type == "MatMul") {
         ApiTilingMgr::Instance().SetApiTilingFunc(tiling_key, ("Get" + node->GetName() + "Tiling(tiling_data, context)"),
-                                                  GetApiTilingFuncCode(graph, node, "TilingData", tiling_key, true));
+                                                  GetApiTilingFuncCode(graph, node, tiling_type, tiling_key, true));
       } else {
         ApiTilingMgr::Instance().SetApiTilingFunc(tiling_key, ("Get" + node->GetName() + "Tiling(tiling_data)"),
-                                                  GetApiTilingFuncCode(graph, node, "TilingData", tiling_key));
+                                                  GetApiTilingFuncCode(graph, node, tiling_type, tiling_key));
       }
     }
   }

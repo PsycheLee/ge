@@ -72,7 +72,7 @@ private:
 };
 
 
-Status GetApiTilingInfo(const ascir::Graph &graph, uint32_t tiling_key = 0u);
+Status GetApiTilingInfo(const ascir::Graph &graph, const std::string &tiling_name, uint32_t tiling_key = 0u);
 } // namespace att
 
 #endif // GEN_API_TILING_H_

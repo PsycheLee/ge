@@ -22,11 +22,11 @@ int TestCase1() {
   tilingData.set_m_size(8192);
   tilingData.set_n_size(2048);
   tilingData.set_k_size(2048);
-  tilingData.set_CORENUM(20);
-  tilingData.set_L1(512 * 1024);
-  tilingData.set_L0A(64 * 1024);
-  tilingData.set_L0B(64 * 1024);
-  tilingData.set_L0C(128 * 1024);
+  tilingData.set_block_dim(20);
+  tilingData.set_l1_size(512 * 1024);
+  tilingData.set_l0a_size(64 * 1024);
+  tilingData.set_l0b_size(64 * 1024);
+  tilingData.set_l0c_size(128 * 1024);
   // tilingData.z = 0;
   const auto status = GetTiling(tilingData);
   if ((status)) {

@@ -1,5 +1,6 @@
 #include "gtest/gtest.h"
 #include "base/base_expr.h"
+#include "util/base_types_printer.h"
 #ifdef RUN_TEST
 #define private public
 #include "generator/solver_pass_gen/general_solver/general_solver_gen.h"
@@ -169,7 +170,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_buff_cons)
     std::vector<Expr> search_args;
     Expr x0 = Var("x0", true, true);
     Expr x1 = Var("x1", true, true);
-    Expr gm = Var("GM", true, true);
+    Expr gm = Var("hbm_size", true, true);
     Expr capacity = Mul(x0, x1);
     solver = new GeneralSolverGen("Case0", "TilingData");
 
@@ -180,7 +181,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_set_buff_cons)
 
     Expr cons_expr = Sub(capacity, gm);
     
-    EXPECT_EQ(solver->buffer_cost_["GM"]->Str(), cons_expr->Str());
+    EXPECT_EQ(solver->buffer_cost_[BaseTypeUtils::DumpHardware(HardwareDef::GM)]->Str(), cons_expr->Str());
     
     EXPECT_EQ(solver->hardware_args_.size(), 1);
     EXPECT_EQ(solver->hardware_args_[0] -> Str(), gm -> Str());

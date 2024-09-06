@@ -175,7 +175,7 @@ ModelInfo CreateModelInfo()
 
 ModelInfo GetMatmulL2TileInfo() {
   ModelInfo model_info;
-  Expr expr_corenum = Var("CORENUM");
+  Expr expr_corenum = Var("block_dim");
   SymVarInfoPtr sym_corenum = std::make_shared<SymVarInfo>(expr_corenum);
   AttAxisPtr core = std::make_shared<AttAxis>();
   core->name = "corenum";
@@ -344,7 +344,7 @@ ModelInfo GetMatmulL2TileInfo() {
   model_info.hardware_cons[HardwareDef::L2] = l2_occupy;
   
   Expr tile_cnt = Mul(Div(expr_n, expr_tilen), Div(expr_m, expr_tilem));
-  Expr base_cnt = Max(IntImm(1), Div(Div(Mul(expr_tilem, expr_tilen), Mul(expr_basem, expr_basen)), Var("CORENUM")));
+  Expr base_cnt = Max(IntImm(1), Div(Div(Mul(expr_tilem, expr_tilen), Mul(expr_basem, expr_basen)), Var("block_dim")));
   Expr al1_cnt = Div(expr_k, expr_stepka);
   Expr bl1_cnt = Div(expr_stepka, expr_stepkb);
   Expr l0_cnt = Div(expr_stepkb, expr_basek);
