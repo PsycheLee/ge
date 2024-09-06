@@ -197,6 +197,7 @@ Status DynamicModelExecutor::LoadModel(const GeRootModelPtr &root_model,
   input_queue_attrs_ = model_queue_param.input_queues_attrs;
   output_queue_attrs_ = model_queue_param.output_queues_attrs;
   input_fusion_offsets_ = model_queue_param.input_fusion_offsets;
+  status_output_queue_device_id_ = model_queue_param.status_output_queue.device_id;
   status_output_queue_id_ = model_queue_param.status_output_queue.queue_id;
   auto status_queue_device_type = model_queue_param.status_output_queue.device_type;
   need_report_status_ = (model_queue_param.is_dynamic_sched && model_queue_param.need_report_status);
@@ -223,10 +224,12 @@ Status DynamicModelExecutor::LoadModel(const GeRootModelPtr &root_model,
   // load with aicpu-sd
   GE_CHK_STATUS_RET_NOLOG(LoadWithAicpuSd(root_model, model_queue_param));
   if (need_report_status_) {
-    GE_CHK_STATUS_RET_NOLOG(RtsApiUtils::MemQueueAttach(device_id_,
-      status_output_queue_id_, kQueueAttachTime));
+    GE_CHK_STATUS_RET(
+        RtsApiUtils::MemQueueAttach(status_output_queue_device_id_, status_output_queue_id_, kQueueAttachTime),
+        "Status queue mem queue attach failed, device_id=%d, queue_id=%u, timeout=%d", status_output_queue_device_id_,
+        status_output_queue_id_, kQueueAttachTime);
   }
-  run_thread_ = std::thread([&]() {
+  run_thread_ = std::thread([this]() {
     Run();
   });
   return SUCCESS;
@@ -1039,17 +1042,17 @@ Status DynamicModelExecutor::ReportStatus() {
   };
   const auto req_size = submodel_status.ByteSizeLong();
   const auto enqueue_ret = HeterogeneousExchangeService::GetInstance().Enqueue(
-    device_id_, status_output_queue_id_, req_size, fill_func, control_info);
+      status_output_queue_device_id_, status_output_queue_id_, req_size, fill_func, control_info);
   if (enqueue_ret == SUCCESS) {
     input_consume_num_ = 0U;
   } else if (enqueue_ret != RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_FULL)) {
       GELOGE(enqueue_ret, "Failed to enqueue, device id is %d, queue id is %u, ret is %u.",
-          device_id_, status_output_queue_id_, enqueue_ret);
+             status_output_queue_device_id_, status_output_queue_id_, enqueue_ret);
       return enqueue_ret;
   }
 
   GELOGI("dynamic sched report status, ret is %u, status is %s, device id is %d, " \
-    "queue id is %u.", enqueue_ret, submodel_status.DebugString().c_str(), device_id_,
+    "queue id is %u.", enqueue_ret, submodel_status.DebugString().c_str(), status_output_queue_device_id_,
       status_output_queue_id_);
   return SUCCESS;
 }
