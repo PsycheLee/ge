@@ -22,6 +22,8 @@
 #include "core/executor/sequential/executor/sequential_executor.h"
 #include "core/executor/host_cache/execution_data/cached_execution_data_builder.h"
 #include "core/executor/host_cache/executor/cached_executor.h"
+#include "core/executor/multi_thread_topological/execution_data/multi_thread_execution_data_builder.h"
+#include "core/executor/multi_thread_topological/executor/multi_thread_topological_executor.h"
 #include "core/executor/tprt_graph/execution_data/tprt_execution_data_builder.h"
 #include "core/executor/tprt_graph/executor/tprt_graph_executor.h"
 #include "framework/runtime/executor_option/rt_cache_executor_option.h"
@@ -32,7 +34,7 @@ namespace {
 const char_t *GetExecutorTypeStr(ExecutorType e_type) {
   constexpr static const char_t *kTypeNames[static_cast<size_t>(ExecutorType::kEnd) + 1U] = {
       "sequential-executor", "general-topo-executor", "priority-topo-executor",
-      "host-cache-executor", "tprt-graph-executor", "unknown"};
+      "host-cache-executor", "multi-thread-topo-executor", "tprt-graph-executor", "unknown"};
   if (e_type > ExecutorType::kEnd) {
     e_type = ExecutorType::kEnd;
   }
@@ -59,17 +61,13 @@ void ExtractImportantInfo(const ge::ExecuteGraphPtr &exe_graph, ExecutorSelectio
   }
 }
 ExecutorType SelectExecutor(const ge::ExecuteGraphPtr &exe_graph, const ExecutorOption *executor_option) {
-  if (executor_option && (executor_option->GetExecutorType() != ExecutorType::kEnd) &&
-      (executor_option->GetExecutorType() != ExecutorType::kTprt)) {
+  if (executor_option && (executor_option->GetExecutorType() != ExecutorType::kEnd)) {
     return executor_option->GetExecutorType();
   }
   constexpr size_t kLaunchNumLimit = 5UL;
   ExecutorSelectionArgs arg = {false, 0UL};
   ExtractImportantInfo(exe_graph, arg);
 
-  if (executor_option && (executor_option->GetExecutorType() == ExecutorType::kTprt)) {
-    return ExecutorType::kTprt;
-  }
   if (!arg.has_ctrl_node) {
     return ExecutorType::kSequentialPriority;
   }
@@ -91,6 +89,8 @@ std::unique_ptr<ExecutionDataBuilder> CreateExecutionDataBuilder(ExecutorType ex
       return ge::MakeUnique<PriorityTopologicalExecutionDataBuilder>(executor_builder);
     case ExecutorType::kHostCache:
       return ge::MakeUnique<ExecutionDataWithCacheBuilder>(executor_builder);
+    case ExecutorType::kTopologicalMultiThread:
+      return ge::MakeUnique<MultiThreadExecutionDataBuilder>(executor_builder);
     case ExecutorType::kTprt:
       return ge::MakeUnique<TprtExecutionDataBuilder>(executor_builder);
     default:
@@ -116,6 +116,9 @@ ge::graphStatus SetExecuteFunc(ExecutorType executor_type, ExeGraphExecutor &exe
       return ge::GRAPH_SUCCESS;
     case ExecutorType::kHostCache:
       executor.SetExecuteFunc(ExecuteWithCache, ExecuteWithCacheWithCallback);
+      return ge::GRAPH_SUCCESS;
+    case ExecutorType::kTopologicalMultiThread:
+      executor.SetExecuteFunc(MultiThreadTopologicalExecute, MultiThreadTopologicalExecuteWithCallback);
       return ge::GRAPH_SUCCESS;
     case ExecutorType::kTprt:
       executor.SetExecuteFunc(TprtGraphExecute, TprtGraphExecuteWithCallback);

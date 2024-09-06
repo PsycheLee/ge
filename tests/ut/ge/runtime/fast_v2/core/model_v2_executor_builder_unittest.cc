@@ -174,7 +174,29 @@ TEST_F(ModelV2ExecutorBuilderUT, BuildFromFrameworkOpSingleNodeGraph) {
       ge::GRAPH_SUCCESS);
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
 }
-TEST_F(ModelV2ExecutorBuilderUT, TprtGraphExecutor_NewThreadNum_lessthan_LeastThreadNum_build_failed) {
+TEST_F(ModelV2ExecutorBuilderUT, MultiThreadExecutor_NewThreadNum_lessthan_LeastThreadNum_build_failed) {
+  auto compute_graph =
+      ShareGraph::BuildSingleNodeGraph("Add", {{-1, 2, 3, 4}, {1, -1, 3, 4}, {-1, -1, 3, 4}, {-1, -1, 3, 4}},
+                                       {{1, 2, 3, 4}, {1, 1, 3, 4}, {1, 1, 3, 4}, {1, 1, 3, 4}},
+                                       {{100, 2, 3, 4}, {1, 100, 3, 4}, {100, 100, 3, 4}, {100, 100, 3, 4}});
+  compute_graph->TopologicalSorting();
+  auto root_model = GeModelBuilder(compute_graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
+  ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
+  model_desc_holder.SetSpaceRegistry(SpaceRegistryFaker().Build());
+  auto exe_graph = GraphConverter()
+                       .SetModelDescHolder(&model_desc_holder)
+                       .ConvertComputeGraphToExecuteGraph(compute_graph, global_data);
+  ASSERT_NE(exe_graph, nullptr);
+
+  GertRuntimeStub stub;
+  stub.GetKernelStub().AllKernelRegisteredAndSuccess();
+
+  MultiThreadExecutorOption option(1U);
+  auto model_executor = ModelV2Executor::Create(exe_graph, option, root_model);
+  ASSERT_EQ(model_executor, nullptr);
+}
+TEST_F(ModelV2ExecutorBuilderUT, TprGraphExecutor_NewThreadNum_lessthan_LeastThreadNum_build_failed) {
   auto compute_graph =
       ShareGraph::BuildSingleNodeGraph("Add", {{-1, 2, 3, 4}, {1, -1, 3, 4}, {-1, -1, 3, 4}, {-1, -1, 3, 4}},
                                        {{1, 2, 3, 4}, {1, 1, 3, 4}, {1, 1, 3, 4}, {1, 1, 3, 4}},

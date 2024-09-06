@@ -9,44 +9,9 @@
 
 #include "topological_execution_data_builder.h"
 #include "core/executor/sequential/execution_data/sequential_execution_data.h"
-#include "common/ge_inner_attrs.h"
-#include "core/priority_queue.h"
+#include "core/utils/executor_utils.h"
 
 namespace gert {
-namespace {
-// For node whose kernel require unusual runtime extra info
-// e.g. SwitchNotify kernel request 'Watcher' at runtime
-ge::graphStatus AssembleNodeRequestedExtraInfos(const std::pair<ge::FastNode *, Node *> &node_to_exe_node,
-                                                GraphNode &graph_nodes) {
-  auto &org_node = node_to_exe_node.first;
-  auto &exe_node = node_to_exe_node.second;
-  bool request_watcher = false;
-  const auto op_desc = org_node->GetOpDescBarePtr();
-  GE_ASSERT_NOTNULL(op_desc);
-  if (ge::AttrUtils::GetBool(op_desc, ge::kRequestWatcher, request_watcher) && request_watcher) {
-    GELOGD("Assemble attr '%s' to node %s type %s", ge::kWatcherAddress, org_node->GetNamePtr(),
-           org_node->GetTypePtr());
-    int64_t address_buffer = 0;
-    auto &watcher = graph_nodes.node_watchers[exe_node->node_id];
-    auto ret = memcpy_s(&address_buffer, sizeof(address_buffer), &watcher, sizeof(Watcher *));
-    GE_ASSERT_EOK(ret, "Failed copy watcher address to dst buffer, ret:%d", ret);
-
-    GE_ASSERT_TRUE(ge::AttrUtils::SetInt(op_desc, ge::kWatcherAddress, address_buffer),
-                   "Failed set watcher for request-watcher node %s", org_node->GetName().c_str());
-  }
-  return ge::GRAPH_SUCCESS;
-}
-void SetPriorityForNodes(std::vector<std::pair<ge::FastNode *, Node *>> &ordered_graph_to_exe_nodes) {
-  for (auto &graph_and_exe_node : ordered_graph_to_exe_nodes) {
-    int64_t priority = std::numeric_limits<int64_t>::max();
-    if (!ge::AttrUtils::GetInt(graph_and_exe_node.first->GetOpDescBarePtr(), "priority", priority)) {
-      GELOGW("Can not get the priority of node %s, the node will be run at the lowest priority",
-             graph_and_exe_node.first->GetName().c_str());
-    }
-    reinterpret_cast<PriorityQueueElementHead *>(graph_and_exe_node.second)->priority = priority;
-  }
-}
-}  // namespace
 TopologicalExecutionDataBuilder::TopologicalExecutionDataBuilder(GraphExecutorBuilder &executor_builder)
     : ExecutionDataBuilder(executor_builder), base_ed_builder_(executor_builder) {}
 
@@ -79,19 +44,15 @@ ge::graphStatus TopologicalExecutionDataBuilder::Build(TopologicalExecutionData 
   graph_nodes.node_watchers.resize(exe_nodes_size);
   const auto topo_resource_guard = reinterpret_cast<TopologicalResourceGuard *>(resource_guard);
   for (auto &graph_node_to_exe_node : graph_to_exe_nodes) {
-    graph_nodes.ReadInIndegree(graph_node_to_exe_node);
-    graph_nodes.ReadInStartNode(graph_node_to_exe_node);
     Watcher *watcher = nullptr;
-    GE_ASSERT_SUCCESS(graph_nodes.ReadInWatcher(graph_node_to_exe_node, watcher));
+    GE_ASSERT_SUCCESS(graph_nodes.ReadInTopoInfo(graph_node_to_exe_node, watcher));
     topo_resource_guard->PushWatcher(watcher);
-    GE_ASSERT_SUCCESS(AssembleNodeRequestedExtraInfos(graph_node_to_exe_node, graph_nodes));
+    if (priority_execution_) {
+      SetPriorityForNode(graph_node_to_exe_node);
+    }
   }
 
   GE_ASSERT_SUCCESS(CreateExecutionData(graph_nodes, execution_data, resource_guard));
-
-  if (priority_execution_) {
-    SetPriorityForNodes(base_ed_builder_.GetOrderedGraphToExeNodes());
-  }
   return ge::GRAPH_SUCCESS;
 }
 

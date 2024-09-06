@@ -11,7 +11,7 @@
 #include "graph/utils/execute_graph_utils.h"
 #include "graph/utils/fast_node_utils.h"
 #include "common/checker.h"
-#include "common/ge_inner_attrs.h"
+#include "core/utils/executor_utils.h"
 
 namespace gert {
 namespace {
@@ -60,6 +60,63 @@ ge::graphStatus GetCtrlGraphInfo(const ge::FastNode *const node, const ge::FastN
   GE_ASSERT_NOTNULL(start);
   GE_ASSERT_NOTNULL(end);
   return ge::GRAPH_SUCCESS;
+}
+
+bool IsNodeConnected(const ge::FastNode *src, const ge::FastNode *dst) {
+  for (auto &edges : src->GetAllOutDataEdgesRef()) {
+    for (auto &edge : edges) {
+      if ((edge != nullptr) && (edge->dst == dst)) {
+        return true;
+      }
+    }
+  }
+
+  for (auto &edge : src->GetAllOutControlEdgesRef()) {
+    if ((edge != nullptr) && (edge->dst == dst)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+std::vector<ge::FastNode *> GetGroupStartNodes(std::unordered_set<ge::FastNode *> &nodes) {
+  if (nodes.size() == 1UL) {
+    return {*nodes.begin()};
+  }
+  std::vector<ge::FastNode *> start_nodes;
+  for (auto &node : nodes) {
+    bool isStart = true;
+    for (auto &in_node : node->GetAllInNodes()) {
+      if (nodes.count(in_node) > 0UL) {
+        isStart = false;
+        break;
+      }
+    }
+    if (isStart) {
+      start_nodes.push_back(node);
+    }
+  }
+  return start_nodes;
+}
+
+std::vector<ge::FastNode *> GetGroupEndNodes(std::unordered_set<ge::FastNode *> &nodes) {
+  if (nodes.size() == 1UL) {
+    return {*nodes.begin()};
+  }
+  std::vector<ge::FastNode *> end_nodes;
+  for (auto &node : nodes) {
+    bool isEnd = true;
+    for (auto &out_node : node->GetAllOutNodes()) {
+      if (nodes.count(out_node) > 0UL) {
+        isEnd = false;
+        break;
+      }
+    }
+    if (isEnd) {
+      end_nodes.push_back(node);
+    }
+  }
+  return end_nodes;
 }
 }  // namespace
 
@@ -241,10 +298,13 @@ ge::graphStatus GraphNode::ReadInWatcher(const std::pair<ge::FastNode *, Node *>
 }
 
 ge::graphStatus GraphNode::AddAdditionalInfo(const ge::FastNode *src_node, const ge::FastNode *dst_node) {
+  GELOGD("Add additional info between src node[%s] and dst node[%s]", src_node->GetNamePtr(), dst_node->GetNamePtr());
   return SetAdditionalInfo(src_node, dst_node, true);
 }
 
 ge::graphStatus GraphNode::RemoveAdditionalInfo(const ge::FastNode *src_node, const ge::FastNode *dst_node) {
+  GELOGD("Remove additional info between src node[%s] and dst node[%s]",
+         src_node->GetNamePtr(), dst_node->GetNamePtr());
   return SetAdditionalInfo(src_node, dst_node, false);
 }
 
@@ -277,6 +337,54 @@ ge::graphStatus GraphNode::SetAdditionalInfo(const ge::FastNode *src_node,
   } else {
     additional_del_info[src_node].emplace_back(dst_node);
     --additional_indegree_info[dst_node];
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus GraphNode::ReadInTopoInfo(const std::pair<ge::FastNode *, Node *> &graph_node_to_exe_node,
+                                          Watcher *&watcher) {
+  ReadInIndegree(graph_node_to_exe_node);
+  ReadInStartNode(graph_node_to_exe_node);
+  GE_ASSERT_SUCCESS(ReadInWatcher(graph_node_to_exe_node, watcher));
+  GE_ASSERT_SUCCESS(AssembleNodeRequestedExtraInfos(graph_node_to_exe_node, *this));
+  return ge::GRAPH_SUCCESS;
+}
+
+// 多线程执行器要求node执行严格按照计算图topo序，需要在topo序相邻的节点之间增加控制关系
+ge::graphStatus GraphNode::EnsureNodeExeInOrderInSubgraph(ge::ExecuteGraph *sub_exe_graph) {
+  std::map<int64_t, std::unordered_set<ge::FastNode *>> priority_to_target_nodes;
+  for (const auto &node : sub_exe_graph->GetDirectNode()) {
+    if (!IsLaunchOrHasSubGraphNode(node)) {
+      continue;
+    }
+    int64_t priority = std::numeric_limits<int64_t>::max();
+    (void)ge::AttrUtils::GetInt(node->GetOpDescBarePtr(), "priority", priority);
+    (void)priority_to_target_nodes[priority].insert(node);
+  }
+
+  for (auto it = priority_to_target_nodes.begin(); it != priority_to_target_nodes.end(); ++it) {
+    auto next_it = std::next(it);
+    if (next_it == priority_to_target_nodes.end()) {
+      break;
+    }
+    auto end_nodes = GetGroupEndNodes(it->second);
+    auto start_nodes = GetGroupStartNodes(next_it->second);
+    for (auto &end_node : end_nodes) {
+      for (auto &start_node : start_nodes) {
+        if (!IsNodeConnected(end_node, start_node)) {
+          GE_ASSERT_GRAPH_SUCCESS(AddAdditionalInfo(end_node, start_node));
+        }
+      }
+    }
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus GraphNode::EnsureNodeExeInOrder(ge::ExecuteGraph *exe_graph) {
+  auto root_graph = ge::ExecuteGraphUtils::FindRootGraph(exe_graph);
+  GE_ASSERT_NOTNULL(root_graph);
+  for (const auto &sub_graph : root_graph->GetAllSubgraphs()) {
+    GE_ASSERT_GRAPH_SUCCESS(EnsureNodeExeInOrderInSubgraph(sub_graph));
   }
   return ge::GRAPH_SUCCESS;
 }

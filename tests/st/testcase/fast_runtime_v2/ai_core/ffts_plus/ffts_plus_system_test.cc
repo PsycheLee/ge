@@ -18,6 +18,8 @@
 #include "register/op_impl_registry.h"
 #include "register/op_tiling_registry.h"
 #include "framework/runtime/executor_option/multi_thread_executor_option.h"
+#include "core/executor/multi_thread_topological/executor/schedule/producer/task_producer_factory.h"
+#include "core/executor/multi_thread_topological/executor/schedule/config/task_scheduler_config.h"
 // stub and faker
 #include "faker/global_data_faker.h"
 #include "common/share_graph.h"
@@ -356,6 +358,42 @@ class FFTSLoweringST : public testing::Test {
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("CONV2D_T", "StaAutoUpdateContext"), 1);
 
     Shape expect_out_shape = {3, 4, 4, 4};
+    EXPECT_EQ(outputs.data()[0]->GetShape().GetStorageShape(), expect_out_shape);
+
+    ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+    rtStreamDestroy(stream);
+  }
+  void TestFFTSByMultiThreadExecutor(GeRootModelPtr &root_model, LoweringGlobalData &global_data,
+                                     TaskProducerType type) {
+    auto graph = root_model->GetRootGraph();
+    ASSERT_NE(graph, nullptr);
+    graph->TopologicalSorting();
+    ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
+    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+    auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
+    auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
+    ASSERT_NE(exe_graph, nullptr);
+    ge::DumpGraph(exe_graph.get(), "LoweringFFTSGraph");
+
+    TaskProducerFactory::GetInstance().SetProducerType(type);
+    ASSERT_EQ(TaskProducerFactory::GetInstance().GetProducerType(), type);
+    auto option = MultiThreadExecutorOption(3U);
+    auto model_executor = ModelV2Executor::Create(exe_graph, option, root_model);
+    ASSERT_NE(model_executor, nullptr);
+
+    EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+    FakeTensors inputs = FakeTensors({4, 4, 4, 4}, 3);
+    auto output = TensorFaker().Shape({4, 4, 4, 4}).DataType(ge::DT_INT64).Build();
+    std::vector<Tensor *> outputs{output.GetTensor()};
+
+    rtStream_t stream;
+    ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+    auto stream_value = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+    ASSERT_EQ(model_executor->Execute({stream_value.value}, inputs.GetTensorList(), inputs.size(), outputs.data(),
+                                      outputs.size()),
+              ge::GRAPH_SUCCESS);
+
+    Shape expect_out_shape = {4, 4, 4, 4};
     EXPECT_EQ(outputs.data()[0]->GetShape().GetStorageShape(), expect_out_shape);
 
     ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
@@ -1141,5 +1179,26 @@ TEST_F(FFTSLoweringST, ffts_plus_memory_alloc) {
   span1->Free();
   level_2_allocator->Recycle();
   ASSERT_EQ(0, level_2_allocator->GetOccupiedSpanCount());
+}
+
+TEST_F(FFTSLoweringST, ffts_plus_multi_thread_executor_split_by_kernel_success) {
+  GeRootModelPtr root_model;
+  LoweringGlobalData global_data;
+  BuildFftsPlusGraphAndTaskDef(root_model, global_data, false);
+  TestFFTSByMultiThreadExecutor(root_model, global_data, TaskProducerType::KERNEL);
+}
+
+TEST_F(FFTSLoweringST, ffts_plus_multi_thread_executor_split_by_chain_success) {
+  GeRootModelPtr root_model;
+  LoweringGlobalData global_data;
+  BuildFftsPlusGraphAndTaskDef(root_model, global_data, false);
+  TestFFTSByMultiThreadExecutor(root_model, global_data, TaskProducerType::CHAIN);
+}
+
+TEST_F(FFTSLoweringST, ffts_plus_multi_thread_executor_split_by_op_success) {
+  GeRootModelPtr root_model;
+  LoweringGlobalData global_data;
+  BuildFftsPlusGraphAndTaskDef(root_model, global_data, false);
+  TestFFTSByMultiThreadExecutor(root_model, global_data, TaskProducerType::KERNEL);
 }
 }  // namespace gert

@@ -17,7 +17,7 @@
 #include "register/kernel_registry.h"
 #include "runtime/model_v2_executor.h"
 #include "exe_graph/runtime/gert_tensor_data.h"
-#include "core/executor/tprt_graph/executor/critical_section_config.h"
+#include "core/executor/multi_thread_topological/executor/schedule/producer/producers/kernel_tags/critical_section_config.h"
 
 namespace gert {
 namespace kernel {

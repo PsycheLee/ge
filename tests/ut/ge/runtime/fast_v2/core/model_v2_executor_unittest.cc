@@ -25,6 +25,7 @@
 #include "proto/insert_op.pb.h"
 #include "graph/utils/tensor_utils.h"
 #include "framework/runtime/executor_option/multi_thread_executor_option.h"
+#include "core/executor/multi_thread_topological/executor/schedule/producer/task_producer_factory.h"
 #include "graph/ge_context.h"
 #include "depends/tprt/src/tprt_stub.h"
 #include "graph/utils/graph_dump_utils.h"
@@ -485,6 +486,37 @@ TEST_F(ExecutorUnitTest, TestAippShapeV2SetAndGetSuccess_When_No_Set_Any_ATTR) {
   ShapeRange tmp_shape_range;
 
   EXPECT_EQ(stream_executor->GetModelDesc().GetInputDesc(0)->GetAippShape(), tmp_shape);
+}
+
+TEST_F(ExecutorUnitTest, MultiThreadExecutor_TaskSchedulerByKernel_Success){
+  auto exe_graph_with_root_model = BuildExeGraphFromSingleNode();
+  auto exe_graph = exe_graph_with_root_model.exe_graph;
+
+  GertRuntimeStub stub;
+  stub.GetKernelStub().AllKernelRegisteredAndSuccess();
+
+  TaskProducerFactory::GetInstance().SetProducerType(TaskProducerType::KERNEL);
+  ASSERT_EQ(TaskProducerFactory::GetInstance().GetProducerType(), TaskProducerType::KERNEL);
+  auto option = MultiThreadExecutorOption(3U);
+  auto compute_graph = std::make_shared<ge::ComputeGraph>("tests");
+  auto root_model = GeModelBuilder(compute_graph).BuildGeRootModel();
+  auto model_executor = ModelV2Executor::Create(exe_graph, option, root_model);
+
+  ASSERT_NE(model_executor, nullptr);
+  ASSERT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+
+  auto outputs = FakeTensors({2}, 1);
+  auto input0 =
+      FakeValue<Tensor>(Tensor{{{256}, {256}}, {ge::FORMAT_ND, ge::FORMAT_ND, {}}, kOnDeviceHbm, ge::DT_FLOAT16, 0});
+  auto input1 =
+      FakeValue<Tensor>(Tensor{{{256}, {256}}, {ge::FORMAT_ND, ge::FORMAT_ND, {}}, kOnDeviceHbm, ge::DT_FLOAT16, 0});
+  auto input2 = FakeValue<uint64_t>(0);
+
+  ASSERT_EQ(
+      model_executor->Execute({input2.value}, std::vector<Tensor *>({input0.holder.get(), input1.holder.get()}).data(),
+                              2, reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
+      ge::GRAPH_SUCCESS);
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
 }
 
 TEST_F(ExecutorUnitTest, test_ExecuteSync_with_rtStreamSynchronize_timeout_run_failed) {

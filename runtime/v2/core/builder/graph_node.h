@@ -71,8 +71,9 @@ struct GraphNode {
   std::unordered_map<const ge::FastNode *, std::vector<const ge::FastNode *>> additional_del_info;
   std::unordered_map<const ge::FastNode *, int64_t> additional_indegree_info;
 
+  ge::graphStatus ReadInTopoInfo(const std::pair<ge::FastNode *, Node *> &graph_node_to_exe_node, Watcher *&watcher);
+  ge::graphStatus EnsureNodeExeInOrder(ge::ExecuteGraph *exe_graph);
   ge::graphStatus ReadInNodeHasSubgraph(const ge::FastNode *const node);
-  ge::graphStatus ReadInWatcher(const std::pair<ge::FastNode *, Node *> &node_to_exe_node, Watcher *&watcher);
 
   ge::graphStatus ReadInFeed(ge::FastNode *const node, GraphAsyncValue &graph_async_value) {
     auto &output_values = graph_async_value.nodes_to_output_values[node];
@@ -122,17 +123,6 @@ struct GraphNode {
     graph_nodes_to_executor_node[node] = exe_node;
     GELOGD("Execute kernel id %ld, name %s", exe_node->node_id, node->GetNamePtr());
     return exe_node;
-  }
-
-  void ReadInIndegree(const std::pair<ge::FastNode *, Node *> &node_to_exe_node) {
-    auto indegree = CalcIndegree(node_to_exe_node.first);
-    node_indegrees[node_to_exe_node.second->node_id] = indegree;
-  }
-
-  void ReadInStartNode(const std::pair<ge::FastNode *, Node *> &node_to_exe_node) {
-    if (IsStartNode(node_to_exe_node.first)) {
-      start_nodes.emplace_back(node_to_exe_node.second);
-    }
   }
 
  private:
@@ -196,6 +186,18 @@ struct GraphNode {
     return ge::GRAPH_SUCCESS;
   }
 
+  void ReadInIndegree(const std::pair<ge::FastNode *, Node *> &node_to_exe_node) {
+    auto indegree = CalcIndegree(node_to_exe_node.first);
+    node_indegrees[node_to_exe_node.second->node_id] = indegree;
+  }
+
+  void ReadInStartNode(const std::pair<ge::FastNode *, Node *> &node_to_exe_node) {
+    if (IsStartNode(node_to_exe_node.first)) {
+      start_nodes.emplace_back(node_to_exe_node.second);
+    }
+  }
+
+  ge::graphStatus ReadInWatcher(const std::pair<ge::FastNode *, Node *> &node_to_exe_node, Watcher *&watcher);
   ge::graphStatus ReadInIfOrCase(const ge::FastNode *const node);
   ge::graphStatus ReadInWhile(const ge::FastNode *const node);
   ge::graphStatus ReadInSubgraphCall(const ge::FastNode *const node);
@@ -203,6 +205,7 @@ struct GraphNode {
   ge::graphStatus SetAdditionalInfo(const ge::FastNode *src_node, const ge::FastNode *dst_node, bool isAdd);
   ge::graphStatus AddAdditionalInfo(const ge::FastNode *src_node, const ge::FastNode *dst_node);
   ge::graphStatus RemoveAdditionalInfo(const ge::FastNode *src_node, const ge::FastNode *dst_node);
+  ge::graphStatus EnsureNodeExeInOrderInSubgraph(ge::ExecuteGraph *sub_exe_graph);
 };
 }  // namespace gert
 

@@ -16,7 +16,7 @@
 #include "core/executor/executor_base_def.h"
 #include "exe_graph/runtime/extended_kernel_context.h"
 #include "core/executor/topological/execution_data/topological_execution_data.h"
-#include "core/executor/tprt_graph/executor/critical_section_config.h"
+#include "core/executor/multi_thread_topological/executor/schedule/producer/producers/kernel_tags/critical_section_config.h"
 #include "core/builder/node_types.h"
 #include "register/kernel_registry.h"
 
