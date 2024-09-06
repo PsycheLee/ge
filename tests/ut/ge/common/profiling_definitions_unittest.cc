@@ -79,7 +79,7 @@ TEST_F(ProfilingUt, IsDumpToStdEnabled) {
   EXPECT_TRUE(profiling::ProfilingContext::GetInstance().IsDumpToStdEnabled());
 }
 TEST_F(ProfilingUt, DumpToStdOut) {
-  profiling::ProfilingContext::GetInstance().SetEnable();
-  profiling::ProfilingContext::GetInstance().DumpToStdOut();
+  EXPECT_NO_THROW(profiling::ProfilingContext::GetInstance().SetEnable());
+  EXPECT_NO_THROW(profiling::ProfilingContext::GetInstance().DumpToStdOut());
 }
 }

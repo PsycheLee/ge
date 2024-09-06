@@ -51,6 +51,7 @@
 #include "init_ge.h"
 #include "graph/preprocess/hccl_offline_option_builder.h"
 #include "inc/framework/common/host_resource_center/tiling_resource_manager.h"
+#include "init/gelib.h"
 
 namespace ge {
 namespace {
@@ -129,9 +130,17 @@ TEST_F(GeIrBuildTest, TestWeightRefreshableGraphs) {
 
 TEST_F(GeIrBuildTest, TestBuildModel) {
   BenchEnv::Init();
+  std::shared_ptr<GELib> ge_lib = GELib::GetInstance();
+  if (ge_lib != nullptr) {
+    ge_lib->init_flag_=false;
+  }
   std::map<AscendString, AscendString> init_options;
   init_options.emplace(ge::OPTION_EXEC_HCCL_FLAG, "0");
   EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  std::string res;
+  GetThreadLocalContext().GetOption(JIT_COMPILE, res);
+  EXPECT_EQ(res, "1");
 
   std::map<AscendString, AscendString> init_options1;
   init_options1.emplace("ge.autoTuneMode", "RA");

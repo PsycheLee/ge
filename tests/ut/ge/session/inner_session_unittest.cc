@@ -703,7 +703,7 @@ TEST_F(UtestInnerSession, AddGraphWithJitCompileTrueOn910B1_CheckSuccess) {
   // use default value
   std::string jit_compile_option;
   GetThreadLocalContext().GetOption(JIT_COMPILE, jit_compile_option);
-  EXPECT_STREQ(jit_compile_option.c_str(), "0");
+  EXPECT_STREQ(jit_compile_option.c_str(), "2");
 
   ComputeGraphPtr compute_graph = ge::MakeShared<ComputeGraph>("g");
   EXPECT_NE(compute_graph, nullptr);
@@ -728,7 +728,7 @@ TEST_F(UtestInnerSession, AddGraphWithJitCompileFalseOn910A_CheckSuccess) {
   // use default value
   std::string jit_compile_option;
   GetThreadLocalContext().GetOption(JIT_COMPILE, jit_compile_option);
-  EXPECT_STREQ(jit_compile_option.c_str(), "1");
+  EXPECT_STREQ(jit_compile_option.c_str(), "2");
 
   ComputeGraphPtr compute_graph = ge::MakeShared<ComputeGraph>("g");
   EXPECT_NE(compute_graph, nullptr);

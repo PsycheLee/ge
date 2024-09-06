@@ -73,7 +73,7 @@ TEST_F(UtestGeProfilingInit, test_init_failed) {
 
 TEST_F(UtestGeProfilingInit, test_stop) {
   auto &profiling_init = ge::ProfilingInit::Instance();
-  profiling_init.StopProfiling();
+  EXPECT_NO_THROW(profiling_init.StopProfiling());
 }
 
 TEST_F(UtestGeProfilingInit, test_shut) {

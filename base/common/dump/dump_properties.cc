@@ -319,6 +319,33 @@ std::set<std::string> DumpProperties::GetPropertyValue(const std::string &model)
   return {};
 }
 
+bool DumpProperties::IsLayerOpOnWatcherMode(const std::string &op_name) const {
+  if (model_dump_properties_map_.find(DUMP_WATCHER_MODEL) == model_dump_properties_map_.end()) {
+    return false;
+  }
+
+  // DUMP_LAYER_OP_MODEL must be set on watcher mode
+  const auto layer_op_iter = model_dump_properties_map_.find(DUMP_LAYER_OP_MODEL);
+  if (layer_op_iter == model_dump_properties_map_.end()) {
+    return false;
+  }
+
+  return (layer_op_iter->second.empty() || layer_op_iter->second.find(op_name) != layer_op_iter->second.end());
+}
+
+bool DumpProperties::IsWatcherNode(const std::string &op_name) const {
+  const auto watcher_node_iter = model_dump_properties_map_.find(DUMP_WATCHER_MODEL);
+  if (watcher_node_iter == model_dump_properties_map_.end()) {
+    return false;
+  }
+
+  return (watcher_node_iter->second.find(op_name) != watcher_node_iter->second.end());
+}
+
+bool DumpProperties::IsDumpWatcherModelEnable() const {
+  return (model_dump_properties_map_.find(DUMP_WATCHER_MODEL) != model_dump_properties_map_.end());
+}
+
 bool DumpProperties::IsLayerNeedDump(const std::string &model, const std::string &om_name,
                                      const std::string &op_name) const {
   // if dump all

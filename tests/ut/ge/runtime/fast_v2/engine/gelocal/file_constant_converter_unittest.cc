@@ -206,7 +206,7 @@ TEST_F(FileConstantConverterUT, LoweringFileConstantNode_ExeGraphNodeStaticOK) {
 
   const std::map<std::string, size_t> deinit_graph_node_types_to_count = {{"InnerData", 1}, {"FreeMemory", 1}};
   EXPECT_TestLoweringFileConstantNode(graph_builder_wrapper, {init_graph_node_types_to_count},
-                               {deinit_graph_node_types_to_count}, lgd);
+                                      {deinit_graph_node_types_to_count}, lgd);
 }
 
 // 用例描述: 计算图上存在2个文件路径相同、shape相同的FileConstant节点，分别lowering，out_shape各自构造，out_addr复用
@@ -239,8 +239,8 @@ TEST_F(FileConstantConverterUT, LoweringFileConstantNode_Only1OutAddrResult_2Sam
 
   const std::map<std::string, size_t> deinit_graph_node_types_to_count = {{"InnerData", 1}, {"FreeMemory", 1}};
   EXPECT_TestLoweringFileConstantNode(graph_builder_wrapper,
-                               {init_graph_node_types_to_count_0, init_graph_node_types_to_count_1},
-                               {deinit_graph_node_types_to_count, deinit_graph_node_types_to_count}, lgd);
+                                      {init_graph_node_types_to_count_0, init_graph_node_types_to_count_1},
+                                      {deinit_graph_node_types_to_count, deinit_graph_node_types_to_count}, lgd);
 }
 
 // 用例描述: 计算图上存在2个文件路径相同但是shape不同的FileConstant节点，分别lowering，out_shape各自构造，out_addr复用
@@ -272,8 +272,8 @@ TEST_F(FileConstantConverterUT, LoweringFileConstantNode_Only1OutAddrResult_Same
                                                                           {"InnerNetOutput", 1}};
   const std::map<std::string, size_t> deinit_graph_node_types_to_count_0 = {{"InnerData", 1}, {"FreeMemory", 1}};
   EXPECT_TestLoweringFileConstantNode(graph_builder_wrapper,
-                               {init_graph_node_types_to_count_0, init_graph_node_types_to_count_1},
-                               {deinit_graph_node_types_to_count_0, deinit_graph_node_types_to_count_0}, lgd);
+                                      {init_graph_node_types_to_count_0, init_graph_node_types_to_count_1},
+                                      {deinit_graph_node_types_to_count_0, deinit_graph_node_types_to_count_0}, lgd);
 }
 
 // 用例描述: 计算图上存在2个文件路径不同的FileConstant节点，分别lowering，均有lowering结果
@@ -306,7 +306,7 @@ TEST_F(FileConstantConverterUT, LoweringFileConstantNode_Get2FileConstantLowerRe
   const std::map<std::string, size_t> deinit_graph_node_types_to_count_0 = {{"InnerData", 1}, {"FreeMemory", 1}};
   const std::map<std::string, size_t> deinit_graph_node_types_to_count_1 = {{"InnerData", 2}, {"FreeMemory", 2}};
   EXPECT_TestLoweringFileConstantNode(graph_builder_wrapper,
-                               {init_graph_node_types_to_count_0, init_graph_node_types_to_count_1},
-                               {deinit_graph_node_types_to_count_0, deinit_graph_node_types_to_count_1}, lgd);
+                                      {init_graph_node_types_to_count_0, init_graph_node_types_to_count_1},
+                                      {deinit_graph_node_types_to_count_0, deinit_graph_node_types_to_count_1}, lgd);
 }
 }  // namespace gert

@@ -571,6 +571,10 @@ class DavinciModel {
     data_dumper_.SavePrintDumpTask(id, op_desc, args, first_level_address_info);
   }
 
+  void SaveLayerOpInfoOnWatcherMode(LayerOpOnWatcherModeInfo &op_info) {
+    data_dumper_.SaveLayerOpInfoOnWatcherMode(op_info);
+  }
+
   void SaveWorkInfo(const shared_ptr<OpDesc> &op_desc, std::vector<std::pair<uintptr_t, int64_t>> &space_addr) {
     data_dumper_.SetWorkSpaceAddr(op_desc, space_addr);
   }
@@ -598,7 +602,28 @@ class DavinciModel {
   }
 
   bool OpNeedDump(const std::string &op_name) {
+    if (GetDumpProperties().IsDumpWatcherModelEnable()) {
+      return false;
+    }
+
     return GetDumpProperties().IsLayerNeedDump(dump_model_name_, om_name_, op_name);
+  }
+
+  bool OpNeedSetDumpFlagOnWatcherModel(const std::string &op_name) {
+    return (GetDumpProperties().IsLayerOpOnWatcherMode(op_name) || GetDumpProperties().IsWatcherNode(op_name));
+  }
+
+  bool OpNeedDumpOnWatcherModel(const std::string &op_name) {
+    return GetDumpProperties().IsWatcherNode(op_name);
+  }
+
+  bool OpNoNeedDumpOnWatcherModel(const std::string &op_name) {
+    return (GetDumpProperties().IsLayerOpOnWatcherMode(op_name) &&
+      (!GetDumpProperties().IsWatcherNode(op_name)));
+  }
+
+  bool IsDumpWatcherModelEnable() const {
+    return GetDumpProperties().IsDumpWatcherModelEnable();
   }
 
   bool OpNeedDump(const OpDescPtr &op_desc);

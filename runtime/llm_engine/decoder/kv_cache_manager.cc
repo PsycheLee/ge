@@ -87,6 +87,7 @@ ge::Status KvCacheManager::PullKv(const LLMReq &llm_req, const int32_t timeout_i
   }
   sync_req_info->block_count = idx;
   sync_req_info->prompt_block_count = 0U;
+  pull_kv_inputs_.front().SetShapeDim(0U, static_cast<int64_t>(len));
   pull_kv_inputs_.front().SetData(ge::PtrToPtr<PullKvReqInfo, uint8_t>(sync_req_info), len);
   GELOGD("Request[%lu] Feed push KV request start, prompt_cluster_id = %lu", req_id, llm_req.GetPromptClusterId());
   ge::DataFlowInfo data_flow_info;

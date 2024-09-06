@@ -406,9 +406,9 @@ TEST_F(GlobalProfilingUT, ProfilerReport_ReportStaticOpMemInfo) {
   const auto prof_flags = gert::GlobalProfilingWrapper::GetInstance()->GetEnableFlags();
 
   // test for kMemory is enabled
-  gert::GlobalProfilingWrapper::GetInstance()->SetEnableFlags(
-      gert::BuiltInSubscriberUtil::EnableBit<gert::ProfilingType>(gert::ProfilingType::kMemory));
+  EXPECT_NO_THROW(gert::GlobalProfilingWrapper::GetInstance()->SetEnableFlags(
+      gert::BuiltInSubscriberUtil::EnableBit<gert::ProfilingType>(gert::ProfilingType::kMemory)));
   CANN_PROFILING_REPORT_STATIC_OP_MEM_INFO(graph, nullptr, graph_mem_size, 1U, std::numeric_limits<uint32_t>::max());
-  gert::GlobalProfilingWrapper::GetInstance()->SetEnableFlags(prof_flags);
+  EXPECT_NO_THROW(gert::GlobalProfilingWrapper::GetInstance()->SetEnableFlags(prof_flags));
 }
 }  // namespace gert

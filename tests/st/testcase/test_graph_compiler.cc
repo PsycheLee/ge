@@ -1889,7 +1889,7 @@ TEST_F(GraphCompilerTest, InitializeCheckJitCompileDefaultValueOn910B1) {
   GELib::Initialize({});
   std::string jit_compile_option;
   GetThreadLocalContext().GetOption(JIT_COMPILE, jit_compile_option);
-  EXPECT_STREQ(jit_compile_option.c_str(), "0");
+  EXPECT_STREQ(jit_compile_option.c_str(), "2");
 }
 
 TEST_F(GraphCompilerTest, InitializeCheckJitCompileDefaultValueOn910A) {
@@ -1900,7 +1900,7 @@ TEST_F(GraphCompilerTest, InitializeCheckJitCompileDefaultValueOn910A) {
   GELib::Initialize(options_map);
   std::string jit_compile_option;
   GetThreadLocalContext().GetOption(JIT_COMPILE, jit_compile_option);
-  EXPECT_STREQ(jit_compile_option.c_str(), "1");
+  EXPECT_STREQ(jit_compile_option.c_str(), "2");
 }
 
 TEST_F(GraphCompilerTest, initialize_valid_SyncTimeout) {
@@ -3525,6 +3525,8 @@ TEST_F(GraphCompilerTest, test_build_memory_var_broadcast) {
   map<AscendString, AscendString> options;
   Session session(options);
   session.AddGraph(1, graph, options);
+  auto jit_res = ge::GetThreadLocalContext().GetAllOptions()[JIT_COMPILE];
+  EXPECT_EQ(jit_res, "2");
 
   std::vector<InputTensorInfo> inputs;
   auto ret = session.BuildGraph(1, inputs);

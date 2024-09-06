@@ -33,7 +33,7 @@ class UtestGeLib : public testing::Test {
 };
 
 TEST_F(UtestGeLib, Normal) {
-    auto p1 = std::make_shared<GELib>();
+    EXPECT_NO_THROW(auto p1 = std::make_shared<GELib>());
 }
 
 TEST_F(UtestGeLib, InnerInitialize) {

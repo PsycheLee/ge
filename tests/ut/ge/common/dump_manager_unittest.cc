@@ -385,6 +385,37 @@ TEST_F(UTEST_dump_manager, dump_specified_op_without_model_name) {
   EXPECT_TRUE(dump_properties.IsLayerNeedDump("model_test", "om_test", "first"));
 }
 
+TEST_F(UTEST_dump_manager, dump_with_watcher_model) {
+  DumpConfig dump_config;
+  DumpProperties dump_properties;
+  dump_config.dump_status = "on";
+  ModelDumpConfig dump_list;
+  dump_list.layers.push_back("first");
+  dump_list.watcher_nodes.push_back("second");
+  dump_list.watcher_nodes.push_back("three");
+  dump_config.dump_list.push_back(dump_list);
+  auto ret = DumpManager::GetInstance().SetNormalDumpConf(dump_config, dump_properties);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  EXPECT_TRUE(dump_properties.IsDumpWatcherModelEnable());
+  EXPECT_TRUE(dump_properties.IsLayerOpOnWatcherMode("first"));
+  EXPECT_TRUE(dump_properties.IsWatcherNode("second"));
+  EXPECT_TRUE(dump_properties.IsWatcherNode("three"));
+}
+
+TEST_F(UTEST_dump_manager, dump_without_watcher_model) {
+  DumpConfig dump_config;
+  DumpProperties dump_properties;
+  dump_config.dump_status = "on";
+  ModelDumpConfig dump_list;
+  dump_list.layers.push_back("first");
+  dump_config.dump_list.push_back(dump_list);
+  auto ret = DumpManager::GetInstance().SetNormalDumpConf(dump_config, dump_properties);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  EXPECT_FALSE(dump_properties.IsDumpWatcherModelEnable());
+  EXPECT_FALSE(dump_properties.IsLayerOpOnWatcherMode("first"));
+  EXPECT_FALSE(dump_properties.IsWatcherNode("second"));
+}
+
 TEST_F(UTEST_dump_manager, dump_op_debug_on_and_set_op_switch) {
   DumpConfig dump_config;
   dump_config.dump_debug = "on";

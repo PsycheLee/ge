@@ -404,13 +404,13 @@ Graph BuildPartitionedCallGraph() {
 Graph BuildPartitionedCall2EmptyOpGraph() {
   DEF_GRAPH(sub) {
     auto netoutput = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(1).Build("sub_output1");
-    auto hcom1 = OP_CFG(HCOMALLREDUCE).InCnt(1).OutCnt(1).Build("hcom1");
-    auto hcom3 = OP_CFG(HCOMALLREDUCE).InCnt(1).OutCnt(1).Build("hcom3");
+    auto hcom1 = OP_CFG(RELU).InCnt(1).OutCnt(1).Build("hcom1");
+    auto hcom3 = OP_CFG(RELU).InCnt(1).OutCnt(1).Build("hcom3");
     CHAIN(NODE("sub_relu", RELU)->NODE(hcom1)->NODE(hcom3)->NODE(netoutput));
   };
 
   DEF_GRAPH(root_graph) {
-    auto hcom2 = OP_CFG(HCOMALLREDUCE).InCnt(1).OutCnt(1).Build("hcom2");
+    auto hcom2 = OP_CFG(RELU).InCnt(1).OutCnt(1).Build("hcom2");
     CHAIN(NODE("data1", DATA)->NODE("partitionedcall", PARTITIONEDCALL, sub)->NODE(hcom2)->NODE("output1", NETOUTPUT));
   };
   sub.Layout();

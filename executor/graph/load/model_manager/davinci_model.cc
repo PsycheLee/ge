@@ -5106,11 +5106,17 @@ void DavinciModel::SaveDfxInfo(const uint32_t op_idx, const domi::TaskDef &task_
   }
 
   if (task_info.GetDumpArgs() != 0U) {
-    const bool call_dump = OpNeedDump(op_desc) && task_info.CallSaveDumpInfo();
+    const bool call_dump = (OpNeedDump(op_desc) || OpNeedDumpOnWatcherModel(op_desc->GetName())) &&
+      task_info.CallSaveDumpInfo();
     if (call_dump || is_op_debug_reg_) {
       SaveDumpTask({task_info.GetTaskID(), task_info.GetStreamId(), 0U, 0U}, op_desc, task_info.GetDumpArgs(),
                    {}, task_info.GetCustToRelevantOffset());
     }
+  }
+
+  if (OpNoNeedDumpOnWatcherModel(op_desc->GetName())) {
+    LayerOpOnWatcherModeInfo op_info = {task_info.GetTaskID(), task_info.GetStreamId(), op_desc};
+    SaveLayerOpInfoOnWatcherMode(op_info);
   }
 
   ExtraOpInfo extra_dump_info{};
@@ -5701,12 +5707,14 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
     return ACL_ERROR_GE_PARAM_INVALID;
   }
 
-  GE_ASSERT_SUCCESS(ConstructZeroCopyIoActiveBaseAddrs(is_skip_frozen_input_index_ ? zero_copy_input_indexes_no_frozen_ : 
-                                                                                zero_copy_input_indexes_,
-                                                        input_index_to_allocation_ids_,
-                                                        input_data.blobs,
-                                                        input_tensor, true,
-                                                        input_index_to_active_mem_base_addrs_));
+  GE_ASSERT_SUCCESS(ConstructZeroCopyIoActiveBaseAddrs(
+    is_skip_frozen_input_index_ ? zero_copy_input_indexes_no_frozen_ :
+    zero_copy_input_indexes_,
+    input_index_to_allocation_ids_,
+    input_data.blobs,
+    input_tensor, true,
+    input_index_to_active_mem_base_addrs_));
+
   // 非首次刷新零拷贝地址后，使用不变的zero_copy_no_frozen
   if (!is_skip_frozen_input_index_ && !zero_copy_input_indexes_no_frozen_.empty()) {
     is_skip_frozen_input_index_ = true;

@@ -153,7 +153,6 @@ IMPL_OP(MoeFFN).TilingInputsDataDependency({1});
 IMPL_OP(IFN).TilingInputsDataDependency({1}, {TilingPlacement::TILING_ON_HOST, TilingPlacement::TILING_ON_AICPU});
 ge::graphStatus InferShapeForAsString(InferShapeContext *context) {
   auto input_shape_0 = *context->GetInputShape(0);
-  auto input_shape_1 = *context->GetInputShape(1);
   auto output_shape = context->GetOutputShape(0);
   GE_ASSERT_NOTNULL(output_shape);
   *output_shape = input_shape_0;

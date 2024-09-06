@@ -447,8 +447,8 @@ TEST_F(UtestGraphPartition, add_new_graph_to_partition_test) {
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("default");
   ComputeGraphPtr graph1 = nullptr;
   std::string engine_name = "test";
-  EnginePartitioner.AddNewGraphToPartition(graph1, engine_name);
-  EnginePartitioner.AddNewGraphToPartition(graph, engine_name);
+  EXPECT_NO_THROW(EnginePartitioner.AddNewGraphToPartition(graph1, engine_name));
+  EXPECT_NO_THROW(EnginePartitioner.AddNewGraphToPartition(graph, engine_name));
 }
 
 TEST_F(UtestGraphPartition, add_partitions_to_graph_node_test) {
@@ -517,7 +517,7 @@ TEST_F(UtestGraphPartition, get_pld_out_anchor_test) {
 TEST_F(UtestGraphPartition, add_end_pld_information_to_sub_graph_info_test) {
   EnginePartitioner EnginePartitioner;
   ge::SubGraphInfoPtr subgraph_info = nullptr;
-  EnginePartitioner.AddEndPldInformationToSubGraphInfo(subgraph_info);
+  EXPECT_NO_THROW(EnginePartitioner.AddEndPldInformationToSubGraphInfo(subgraph_info));
 }
 
 TEST_F(UtestGraphPartition, partition_with_empty_graph) {

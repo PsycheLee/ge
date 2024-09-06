@@ -467,7 +467,10 @@ TEST_F(RegisterOpTilingRT2UT, SoftSyncOpRtParseAndTiling) {
   (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
   fe::PlatFormInfos platform_infos;
   OpRunInfoV2 run_info;
-  gert::OpImplSpaceRegistryArray space_registry_array;
-  SoftSyncOpRtParseAndTiling(op, platform_infos, run_info, space_registry_array);
+  auto space_registry = SpaceRegistryFaker().Build();
+  gert::OpImplSpaceRegistryArray space_registries;
+  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = space_registry;
+  auto ret = SoftSyncOpRtParseAndTiling(op, platform_infos, run_info, space_registries);
+  EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
 }
 } // namespace optiling

@@ -29,7 +29,7 @@ class UtestGeRunnerProfiling : public testing::Test {
 };
 
 TEST_F(UtestGeRunnerProfiling, Normal) {
-    IsInitialize();
+    EXPECT_EQ(IsInitialize(), false);
 }
 
 

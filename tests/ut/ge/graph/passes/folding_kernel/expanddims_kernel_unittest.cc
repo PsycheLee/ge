@@ -77,7 +77,7 @@ class UtestGraphPassesFoldingKernelExpandDimsKernel : public testing::Test {
 
   template <typename inner_data_type, DataType data_type, typename inner_dim_type, DataType dim_type, Format format>
   void EXPECT_TestInvalidExpandDims(vector<int64_t> &data_vec, vector<inner_dim_type> &dim_value_vec,
-                             vector<int64_t> &result) {
+                                    vector<int64_t> &result) {
     ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("default");
 
     ge::OpDescPtr data_op_desc = std::make_shared<ge::OpDesc>("data", CONSTANTOP);
