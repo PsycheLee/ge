@@ -1037,7 +1037,7 @@ Status DataDumper::BuildTaskInfoForDumpAllorOpDebug(toolkit::aicpu::dump::OpMapp
   return SUCCESS;
 }
 
-void DataDumper::InitAicpuDumpTask(const InnerDumpInfo &dump_info, toolkit::aicpu::dump::Task &task) {
+void DataDumper::InitAicpuDumpTask(const InnerDumpInfo &dump_info, toolkit::aicpu::dump::Task &task) const {
   const auto &op_desc = dump_info.op;
   task.set_end_graph(false);
   task.set_task_id(dump_info.task_id);
