@@ -108,7 +108,7 @@ Status CaffeOpParser::ParseWeightType(const BlobProto &proto, const ge::GeShape 
     std::unique_ptr<float[]> buf(new (std::nothrow) float[size]());
     GE_CHECK_NOTNULL(buf);
     for (int i = 0; i < size; ++i) {
-      buf[i] = proto.double_data(i);
+      buf[i] = static_cast<float>(proto.double_data(i));
     }
     GE_IF_BOOL_EXEC(weight->SetData(PtrToPtr<float, uint8_t>(buf.get()), size * sizeof(float)) != ge::GRAPH_SUCCESS,
                     GELOGW("SetData failed for GeTensor."););  // no need to return
