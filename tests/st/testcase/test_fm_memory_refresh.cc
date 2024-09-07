@@ -6305,7 +6305,6 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_ExternalAllocator_Succe
   session.AddGraph(graph_id, graph);
   auto ret = session.CompileGraph(graph_id);
   EXPECT_EQ(ret, SUCCESS);
-  
   std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
   EXPECT_EQ(SUCCESS, session.RegisterExternalAllocator(stream, external_allocator));
   options.emplace("ge.exec.frozenInputIndexes", "1000");
@@ -6333,7 +6332,6 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryByDefault_ExternalAllocator_Succe
   }
   ASSERT_NE(p2p_fixed_feature_size, 0U);
   ASSERT_NE(hbm_fixed_feature_size, 0U);
-  
 
   ge::diagnoseSwitch::DisableDumper();
 
@@ -6418,7 +6416,6 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryForExecute_ExternalAllocator_Succ
   std::vector<gert::Tensor> gert_inputs;
   std::vector<gert::Tensor> gert_outputs;
   gert_inputs.resize(2);
-  
   std::vector<int32_t> input_data_1(1 * 2 * 3 * 4, 0);
   gert_inputs[0] = {{{1,2,3,4}, {1,2,3,4}},                // shape
                             {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format

@@ -351,7 +351,7 @@ TEST_F(ZeroCopyST, ZeroCopy_Disable_WhenOuptutNotGiven) {
  * 3. 输出Tensor shape为[1,2,3,4]
  * 4. 观察rts的memcpy接口，有拷贝到输出的动作
  */
-TEST_F(ZeroCopyST, ZeroCopy_CopyOut_LastNodeDoesNotAllocMemory) {}
+//TEST_F(ZeroCopyST, ZeroCopy_CopyOut_LastNodeDoesNotAllocMemory) {}
 /**
  * 用例描述：输入节点通过reshape后连接到输出，用户提供的输入、输出地址相同，零拷贝生效，仅刷新输出shape
  *
@@ -369,7 +369,7 @@ TEST_F(ZeroCopyST, ZeroCopy_CopyOut_LastNodeDoesNotAllocMemory) {}
  * 3. 输出Tensor shape为[4,3,2,1]
  * 4. 观察rts的memcpy接口，未发生调用
  */
-TEST_F(ZeroCopyST, ZeroCopy_OnlyUpdateShape_InToOut) {}
+//TEST_F(ZeroCopyST, ZeroCopy_OnlyUpdateShape_InToOut) {}
 /**
  * 用例描述：always-zero-copy功能使能后，网络功能正常
  *

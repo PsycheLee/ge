@@ -77,7 +77,7 @@ TEST_F(GeApiTest, tiling_sink_option_invalid) {
 TEST_F(GeApiTest, ge_init_option_invalid) {
   std::map<std::string, std::string> options;
   options["ge.optionInvalid"] = "invalid";
-  GEInitialize(options);
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
   GEFinalize();
 }
 

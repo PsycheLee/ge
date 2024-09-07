@@ -305,7 +305,8 @@ Status DSATaskInfo::Release() {
 }
 
 void DSATaskInfo::InitDsaDumpInfo(const OpDescPtr &op_desc) {
-  if ((davinci_model_->OpNeedDump(op_desc->GetName()))) {
+  if ((davinci_model_->OpNeedDump(op_desc->GetName()) ||
+    davinci_model_->OpNeedSetDumpFlagOnWatcherModel(op_desc->GetName()))) {
     dump_flag_ = RT_KERNEL_DUMPFLAG;
   }
   return;
@@ -335,6 +336,12 @@ void DSATaskInfo::PostDumpProcess(const domi::TaskDef &task_def) {
   const auto &dsatask_def = task_def.dsa_task();
   const uint32_t op_index = dsatask_def.op_index();
   const auto op_desc = davinci_model_->GetOpByIndex(op_index);
+  if (davinci_model_->OpNoNeedDumpOnWatcherModel(op_desc->GetName())) {
+    LayerOpOnWatcherModeInfo op_info = {task_id_, stream_id_, op_desc};
+    davinci_model_->SaveLayerOpInfoOnWatcherMode(op_info);
+    return;
+  }
+
   std::vector<uint64_t> dump_io_addr;
 
   (void)dump_io_addr.insert(dump_io_addr.cend(), input_data_addrs_.cbegin(), input_data_addrs_.cend());

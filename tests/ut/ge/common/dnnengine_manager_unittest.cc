@@ -249,7 +249,7 @@ TEST_F(UtestDnnengineManager, InitAtomicCompositeMapping) {
     auto st = std::set<std::string>();
     st.insert("atomic_engine_name");
     OpsKernelManager::GetInstance().composite_engines_["com"] = st;
-    instance.InitAtomicCompositeMapping();
+    EXPECT_NO_THROW(instance.InitAtomicCompositeMapping());
 }
 
 TEST_F(UtestDnnengineManager, IsEngineRegistered) {

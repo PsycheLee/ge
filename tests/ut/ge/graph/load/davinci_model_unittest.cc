@@ -981,9 +981,57 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 10240));
     ProfilingProperties::Instance().is_load_profiling_ = false;
   }
+
+  {
+    // Scene 6: dump on wather mode
+    DavinciModel model(0, nullptr);
+    DumpProperties dump_properties;
+    dump_properties.SetDumpMode("output");
+    dump_properties.AddPropertyValue(DUMP_LAYER_OP_MODEL, {"deque","allreduce"});
+    dump_properties.AddPropertyValue(DUMP_WATCHER_MODEL, {"square", "allreduce"});
+    model.SetDumpProperties(dump_properties);
+    model.Assign(ge_model);
+    EXPECT_EQ(model.Init(), SUCCESS);
+    EXPECT_FALSE(model.OpNeedDump("square"));
+
+    EXPECT_TRUE(model.OpNeedSetDumpFlagOnWatcherModel("deque"));
+    EXPECT_TRUE(model.OpNeedSetDumpFlagOnWatcherModel("square"));
+    EXPECT_TRUE(model.OpNeedSetDumpFlagOnWatcherModel("allreduce"));
+
+    EXPECT_FALSE(model.OpNeedDumpOnWatcherModel("deque"));
+    EXPECT_TRUE(model.OpNeedDumpOnWatcherModel("square"));
+    EXPECT_TRUE(model.OpNeedDumpOnWatcherModel("allreduce"));
+
+    EXPECT_TRUE(model.OpNoNeedDumpOnWatcherModel("deque"));
+    EXPECT_FALSE(model.OpNoNeedDumpOnWatcherModel("square"));
+    EXPECT_FALSE(model.OpNoNeedDumpOnWatcherModel("allreduce"));
+    EXPECT_TRUE(model.IsDumpWatcherModelEnable());
+  }
+
+  {
+    // Scene 7: dump on wather mode for hccl layer
+    DavinciModel model(0, nullptr);
+    DumpProperties dump_properties;
+    dump_properties.SetDumpMode("output");
+    dump_properties.AddPropertyValue(DUMP_LAYER_OP_MODEL, {"allreduce"});
+    dump_properties.AddPropertyValue(DUMP_WATCHER_MODEL, {"square"});
+    model.SetDumpProperties(dump_properties);
+    model.Assign(ge_model);
+    EXPECT_EQ(model.Init(), SUCCESS);
+
+    EXPECT_TRUE(model.OpNeedSetDumpFlagOnWatcherModel("allreduce"));
+    EXPECT_TRUE(model.OpNeedSetDumpFlagOnWatcherModel("square"));
+
+    EXPECT_FALSE(model.OpNeedDumpOnWatcherModel("allreduce"));
+    EXPECT_TRUE(model.OpNeedDumpOnWatcherModel("square"));
+
+    EXPECT_TRUE(model.OpNoNeedDumpOnWatcherModel("allreduce"));
+    EXPECT_FALSE(model.OpNoNeedDumpOnWatcherModel("square"));
+    EXPECT_TRUE(model.IsDumpWatcherModelEnable());
+  }
+
   graph_options[STATIC_MEMORY_POLICY] = "";
   GetThreadLocalContext().SetGraphOption(graph_options);
-
 }
 
 TEST_F(UtestDavinciModel, init_data_op) {
@@ -3072,6 +3120,11 @@ TEST_F(UtestDavinciModel, reinit_platform) {
 // test label_set_task Init
 TEST_F(UtestDavinciModel, test_task_distribute_ffts_plus) {
   DavinciModel model(0, nullptr);
+  DumpProperties dump_properties;
+  dump_properties.SetDumpMode("output");
+  dump_properties.AddPropertyValue(DUMP_WATCHER_MODEL, {"ffts_plus_fun"});
+  model.SetDumpProperties(dump_properties);
+
   ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
 
   GeModelPtr ge_model = MakeShared<GeModel>();

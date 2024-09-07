@@ -316,6 +316,17 @@ Status KernelTaskInfo::SaveSKTDumpInfo() {
   }
   // all op in super kernel share one taskid and streamid
   const SuperKernelTaskInfo &skt_info = davinci_model_->GetSuperKernelTaskInfo();
+
+  if (davinci_model_->IsDumpWatcherModelEnable()) {
+    for (size_t i = 0U; i < skt_info.op_desc_list.size(); i++) {
+      if (davinci_model_->OpNoNeedDumpOnWatcherModel(skt_info.op_desc_list[i]->GetName())) {
+        LayerOpOnWatcherModeInfo op_info = {skt_info.last_task_id, skt_info.last_stream_id, op_desc_};
+        davinci_model_->SaveLayerOpInfoOnWatcherMode(op_info);
+        return SUCCESS;
+      }
+    }
+  }
+
   for (size_t i = 0U; i < skt_info.op_desc_list.size(); i++) {
     davinci_model_->SaveDumpTask({skt_info.last_task_id, skt_info.last_stream_id, 0U, 0U}, skt_info.op_desc_list[i],
                                  skt_info.dump_args_list[i]);
@@ -2118,7 +2129,8 @@ void KernelTaskInfo::InitFusionDumpInfo(const OpDescPtr &op_desc, const domi::Ta
     fusion_op_info_.emplace_back(fusion_op_info);
   }
 
-  if ((davinci_model_->OpNeedDump(op_desc) && (!is_separately_clean_task_)) || davinci_model_->OpNeedPrint(op_desc)) {
+  if ((davinci_model_->OpNeedDump(op_desc) && (!is_separately_clean_task_)) || davinci_model_->OpNeedPrint(op_desc)
+    || davinci_model_->OpNeedSetDumpFlagOnWatcherModel(op_desc->GetName())) {
     GELOGD("Op %s init dump flag", op_desc->GetName().c_str());
     dump_flag_ = IsL1FusionOp(op_desc) ? static_cast<uint32_t>(RT_FUSION_KERNEL_DUMPFLAG)
                                        : static_cast<uint32_t>(RT_KERNEL_DUMPFLAG);
@@ -2138,10 +2150,11 @@ void KernelTaskInfo::InitDumpArgs(const size_t offset) {
     return;
   }
 
-  if (davinci_model_->OpNeedDump(op_desc_)) {
+  if (davinci_model_->OpNeedDump(op_desc_) || davinci_model_->OpNeedDumpOnWatcherModel(op_desc_->GetName())) {
     GELOGD("Op %s need dump in task info", op_desc_->GetName().c_str());
     dump_args_ = PtrAdd(PtrToPtr<void, uint8_t>(args_), static_cast<size_t>(args_size_), offset);
   }
+
   if (davinci_model_->GetOpDugReg()) {
     GELOGD("Op debug is open in kernel task info");
     dump_args_ = PtrAdd(PtrToPtr<void, uint8_t>(args_), static_cast<size_t>(args_size_), offset);

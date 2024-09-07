@@ -29,19 +29,19 @@ class UtestDnnengines : public testing::Test {
 };
 
 TEST_F(UtestDnnengines, Normal) {
-    auto p1 = std::make_shared<AICoreDNNEngine>("name");
-    auto p2 = std::make_shared<VectorCoreDNNEngine>("name");
-    auto p3 = std::make_shared<AICpuDNNEngine>("name");
-    auto p4 = std::make_shared<AICpuTFDNNEngine>("name");
-    auto p5 = std::make_shared<GeLocalDNNEngine>("name");
-    auto p6 = std::make_shared<HostCpuDNNEngine>("name");
-    auto p7 = std::make_shared<RtsDNNEngine>("name");
-    auto p8 = std::make_shared<HcclDNNEngine>("name");
-    auto p9 = std::make_shared<FftsPlusDNNEngine>("name");
-    auto p10 = std::make_shared<DSADNNEngine>("name");
-    auto rts_fftsplus = std::make_shared<RtsFftsPlusDNNEngine>("RTS_FFTS_PLUS");
-    auto aicpu_fftsplus = std::make_shared<AICpuFftsPlusDNNEngine>("AICPU_FFTS_PLUS");
-    auto aicpu_ascend_fftsplus = std::make_shared<AICpuAscendFftsPlusDNNEngine>("AICPU_ASCEND_FFTS_PLUS");
+    EXPECT_NO_THROW(auto p1 = std::make_shared<AICoreDNNEngine>("name"));
+    EXPECT_NO_THROW(auto p2 = std::make_shared<VectorCoreDNNEngine>("name"));
+    EXPECT_NO_THROW(auto p3 = std::make_shared<AICpuDNNEngine>("name"));
+    EXPECT_NO_THROW(auto p4 = std::make_shared<AICpuTFDNNEngine>("name"));
+    EXPECT_NO_THROW(auto p5 = std::make_shared<GeLocalDNNEngine>("name"));
+    EXPECT_NO_THROW(auto p6 = std::make_shared<HostCpuDNNEngine>("name"));
+    EXPECT_NO_THROW(auto p7 = std::make_shared<RtsDNNEngine>("name"));
+    EXPECT_NO_THROW(auto p8 = std::make_shared<HcclDNNEngine>("name"));
+    EXPECT_NO_THROW(auto p9 = std::make_shared<FftsPlusDNNEngine>("name"));
+    EXPECT_NO_THROW(auto p10 = std::make_shared<DSADNNEngine>("name"));
+    EXPECT_NO_THROW(auto rts_fftsplus = std::make_shared<RtsFftsPlusDNNEngine>("RTS_FFTS_PLUS"));
+    EXPECT_NO_THROW(auto aicpu_fftsplus = std::make_shared<AICpuFftsPlusDNNEngine>("AICPU_FFTS_PLUS"));
+    EXPECT_NO_THROW(auto aicpu_ascend_fftsplus = std::make_shared<AICpuAscendFftsPlusDNNEngine>("AICPU_ASCEND_FFTS_PLUS"));
 }
 
 

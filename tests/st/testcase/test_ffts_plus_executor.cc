@@ -785,47 +785,95 @@ TEST_F(FftsPlusTest, ffts_plus_graph_load_success) {
   data2->set_addr_base(0x10);
   data2->set_addr_offset(120);
 
-  // Build GeModel.
-  GeModelPtr ge_model = std::make_shared<GeModel>();
-  ge_model->SetName(root_graph->GetName());
-  ge_model->SetModelTaskDef(model_task_def);
-  ge_model->SetGraph(root_graph);
-  ge_model->SetTBEKernelStore(tbe_kernel_store);
-  AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 10240);
-  AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
-  AttrUtils::SetInt(ge_model, ATTR_MODEL_VAR_SIZE, 5120);
-  RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
-  RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
-  RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
+  {
+    // Build GeModel.
+    GeModelPtr ge_model = std::make_shared<GeModel>();
+    ge_model->SetName(root_graph->GetName());
+    ge_model->SetModelTaskDef(model_task_def);
+    ge_model->SetGraph(root_graph);
+    ge_model->SetTBEKernelStore(tbe_kernel_store);
+    AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 10240);
+    AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+    AttrUtils::SetInt(ge_model, ATTR_MODEL_VAR_SIZE, 5120);
+    RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
+    RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
+    RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
 
-  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  ge_root_model->Initialize(root_graph);;
-  auto flow_root_model = MakeShared<FlowModel>(root_graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
-  ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
+    GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+    ge_root_model->Initialize(root_graph);;
+    auto flow_root_model = MakeShared<FlowModel>(root_graph);
+    flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+    ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
 
-  GraphId graph_id = 1001;
-  GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
-  graph_node->SetLoadFlag(true);
-  graph_node->SetAsync(true);
+    GraphId graph_id = 1001;
+    GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
+    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetLoadFlag(true);
+    graph_node->SetAsync(true);
 
-  const uint64_t session_id = GetContext().SessionId();
-  DumpManager::GetInstance().RemoveDumpProperties(session_id);
-  DumpProperties dump_properties;
-  dump_properties.is_train_op_debug_ = true;
-  DumpManager::GetInstance().AddDumpProperties(session_id, dump_properties);
+    const uint64_t session_id = GetContext().SessionId();
+    DumpManager::GetInstance().RemoveDumpProperties(session_id);
+    DumpProperties dump_properties;
+    dump_properties.is_train_op_debug_ = true;
+    DumpManager::GetInstance().AddDumpProperties(session_id, dump_properties);
 
-  // Test for Load.
-  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
-  ModelExecutor model_executor;
-  ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
-  model_executor.StartRunThread();
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
-  ASSERT_EQ(model_executor.Finalize(), SUCCESS);
+    // Test for Load.
+    g_qos_manager_stub_mock = "rtGetQosEnableStatus";
+    ModelExecutor model_executor;
+    ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
+    model_executor.StartRunThread();
+    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    ASSERT_EQ(model_executor.Finalize(), SUCCESS);
 
-  DumpManager::GetInstance().RemoveDumpProperties(session_id);
+    DumpManager::GetInstance().RemoveDumpProperties(session_id);
+  }
+
+  {
+    // Build GeModel.
+    GeModelPtr ge_model = std::make_shared<GeModel>();
+    ge_model->SetName(root_graph->GetName());
+    ge_model->SetModelTaskDef(model_task_def);
+    ge_model->SetGraph(root_graph);
+    ge_model->SetTBEKernelStore(tbe_kernel_store);
+    AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 10240);
+    AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+    AttrUtils::SetInt(ge_model, ATTR_MODEL_VAR_SIZE, 5120);
+    RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
+    RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
+    RTS_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t, 0x78000001);
+
+    GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+    ge_root_model->Initialize(root_graph);;
+    auto flow_root_model = MakeShared<FlowModel>(root_graph);
+    flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+    ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
+
+    GraphId graph_id = 1001;
+    GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
+    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetLoadFlag(true);
+    graph_node->SetAsync(true);
+
+    const uint64_t session_id = GetContext().SessionId();
+    DumpManager::GetInstance().RemoveDumpProperties(session_id);
+    DumpProperties dump_properties;
+    dump_properties.SetDumpMode("output");
+    dump_properties.AddPropertyValue(DUMP_WATCHER_MODEL, {"PartitionedCall_0"});
+    DumpManager::GetInstance().AddDumpProperties(session_id, dump_properties);
+
+    // Test for Load.
+    g_qos_manager_stub_mock = "rtGetQosEnableStatus";
+    ModelExecutor model_executor;
+    ASSERT_EQ(model_executor.Initialize({}, 0), SUCCESS);
+    model_executor.StartRunThread();
+    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    ASSERT_EQ(model_executor.Finalize(), SUCCESS);
+
+    DumpManager::GetInstance().RemoveDumpProperties(session_id);
+  }
+
 }
 
 TEST_F(FftsPlusTest, ffts_plus_error_tracking_test) {

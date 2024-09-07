@@ -591,11 +591,5 @@ TEST_F(AICoreLoweringST, LaunchAiCore_EmptyTensor) {
 TEST_F(AICoreLoweringST, TestOptAndDynamic) {
   TestNodeWithOptAndDynamic1();
 }
-
-TEST_F(AICoreLoweringST, LaunchAiCore_EnableVectorCore) {
-  //TestFallibleTiling(false, TilingType::kGert2Tiling, false, true);
-  //TestFallibleTiling1(false, TilingType::kGert2Tiling, true);
-}
-
 // todo test launch with flag
 }  // namespace gert

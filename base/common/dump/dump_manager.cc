@@ -138,6 +138,15 @@ void DumpManager::SetDumpList(const DumpConfig &dump_config, DumpProperties &dum
       (void)dump_layers.insert(layer);
     }
     dump_properties.AddPropertyValue(model_name, dump_layers);
+
+    std::set<std::string> watcher_nodes;
+    for (const auto &node : model_dump.watcher_nodes) {
+      GELOGI("watcher node is %s in model", node.c_str());
+      (void)watcher_nodes.insert(node);
+    }
+    if (!watcher_nodes.empty()) {
+      dump_properties.AddPropertyValue(DUMP_WATCHER_MODEL, watcher_nodes);
+    }
   }
 }
 

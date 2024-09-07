@@ -885,11 +885,6 @@ TEST_F(FFTSLoweringST, ffts_plus_lowering_with_empty_tensor_success) {
   }
 }
 
-TEST_F(FFTSLoweringST, ffts_plus_lowering_success_with_exception_dump) {
-  //BuildFftsPlusGraphAndTaskDef(root_graph, global_data, false);
-  //TestFFTSLowering(root_model, global_data, true, false);
-}
-
 TEST_F(FFTSLoweringST, ffts_plus_static_lowering_success) {
   ComputeGraphPtr root_graph;
   ComputeGraphPtr ffts_plus_graph;

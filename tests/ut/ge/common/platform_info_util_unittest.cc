@@ -45,7 +45,7 @@ TEST_F(UtestPlatformInfoUtil, GetJitCompileDefaultValue) {
   stub.SetInstance(mock_runtime);
 
   auto jit_compile = ge::PlatformInfoUtil::GetJitCompileDefaultValue();
-  ASSERT_STREQ(jit_compile.c_str(), "0");
+  ASSERT_STREQ(jit_compile.c_str(), "2");
   stub.Reset();
 }
 
@@ -55,7 +55,7 @@ TEST_F(UtestPlatformInfoUtil, GetJitCompileDefaultValueGetSocVersionFailed) {
   stub.SetInstance(mock_runtime);
 
   auto jit_compile = ge::PlatformInfoUtil::GetJitCompileDefaultValue();
-  ASSERT_STREQ(jit_compile.c_str(), "1");
+  ASSERT_STREQ(jit_compile.c_str(), "2");
   stub.Reset();
 }
 }

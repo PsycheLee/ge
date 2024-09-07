@@ -397,7 +397,8 @@ void HcclTaskInfo::PostProcess(const domi::TaskDef &task_def) {
     return;
   }
 
-  if (davinci_model_->GetOpDugReg() || davinci_model_->OpNeedDump(op_desc->GetName())) {
+  if (davinci_model_->GetOpDugReg() || davinci_model_->OpNeedDump(op_desc->GetName())
+    || davinci_model_->OpNeedDumpOnWatcherModel(op_desc->GetName())) {
     for (size_t i = 0U; i < hccl_dump_infos_.size(); i++) {
       const auto sdma_op_desc = MakeShared<OpDesc>(op_desc->GetName(), op_desc->GetType());
       GE_CHECK_NOTNULL_JUST_RETURN(sdma_op_desc);
@@ -423,6 +424,14 @@ void HcclTaskInfo::PostProcess(const domi::TaskDef &task_def) {
              hccl_dump_infos_[i].stream_id, hccl_dump_infos_[i].input_size, hccl_dump_infos_[i].output_size);
     }
   }
+
+  if (davinci_model_->OpNoNeedDumpOnWatcherModel(op_desc->GetName())) {
+    for (size_t i = 0U; i < hccl_dump_infos_.size(); i++) {
+      LayerOpOnWatcherModeInfo op_info = {hccl_dump_infos_[i].task_id, hccl_dump_infos_[i].stream_id, op_desc};
+      davinci_model_->SaveLayerOpInfoOnWatcherMode(op_info);
+    }
+  }
+
   davinci_model_->SaveProfilingTaskDescInfo(op_desc, *this, task_def);
 }
 

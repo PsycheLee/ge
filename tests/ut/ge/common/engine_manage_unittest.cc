@@ -29,7 +29,7 @@ class UtestEngineManage : public testing::Test {
 };
 
 TEST_F(UtestEngineManage, Normal) {
-    auto p1 = std::make_shared<EngineManager>();
+    EXPECT_NO_THROW(auto p1 = std::make_shared<EngineManager>());
 }
 
 TEST_F(UtestEngineManage, Abnormal) {

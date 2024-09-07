@@ -138,8 +138,8 @@ TEST_F(UtestGeProfilingManager, Prof_finalize_) {
 TEST_F(UtestGeProfilingManager, report_data_) {
   std::string data = "ge is better than tensorflow.";
   std::string tag_name = "fmk";
-  ProfilingManager::Instance().ReportData(0, reinterpret_cast<unsigned char *>(const_cast<char *>(data.c_str())),
-                                          sizeof(data), tag_name);
+  EXPECT_NO_THROW(ProfilingManager::Instance().ReportData(0,
+    reinterpret_cast<unsigned char *>(const_cast<char *>(data.c_str())), sizeof(data), tag_name));
 }
 
 TEST_F(UtestGeProfilingManager, get_fp_bp_point_) {
@@ -301,7 +301,7 @@ TEST_F(UtestGeProfilingManager, handle_unsubscribe_info) {
   ProfilingProperties::Instance().SetSubscribeInfo(0, 1, true);
   auto prof_ptr = std::make_shared<MsprofCommandHandle>(prof_data);
   (void)ProfCtrlHandle(prof_type, static_cast<void *>(prof_ptr.get()), sizeof(prof_data));
-  ProfilingProperties::Instance().CleanSubscribeInfo();
+  EXPECT_NO_THROW(ProfilingProperties::Instance().CleanSubscribeInfo());
 }
 
 TEST_F(UtestGeProfilingManager, set_subscribe_info) {
@@ -393,7 +393,7 @@ TEST_F(UtestGeProfilingManager, prof_task_info_success) {
   task_info_lst.emplace_back(task_info_1);
   task_info_lst.emplace_back(task_info_2);
   prof_mgr.ProfilingTaskDescInfo(model_id, device_id, task_info_lst);
-  ProfilingTestUtil::Instance().Clear();
+  EXPECT_NO_THROW(ProfilingTestUtil::Instance().Clear());
 }
 
 TEST_F(UtestGeProfilingManager, prof_op_info_success) {
@@ -416,7 +416,7 @@ TEST_F(UtestGeProfilingManager, prof_op_info_success) {
   std::vector<TaskDescInfo> task_info_lst;
   task_info_lst.emplace_back(task_info);
   prof_mgr.ProfilingOpInputOutInfo(task_info, model_id, device_id, 0UL, "tensor_data_info");
-  ProfilingTestUtil::Instance().Clear();
+  EXPECT_NO_THROW(ProfilingTestUtil::Instance().Clear());
 }
 
 

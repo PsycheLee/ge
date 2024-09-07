@@ -48,6 +48,12 @@ class DumpProperties {
 
   std::set<std::string> GetPropertyValue(const std::string &model) const;
 
+  bool IsLayerOpOnWatcherMode(const std::string &op_name) const;
+
+  bool IsWatcherNode(const std::string &op_name) const;
+
+  bool IsDumpWatcherModelEnable() const;
+
   bool IsLayerNeedDump(const std::string &model, const std::string &om_name, const std::string &op_name) const;
 
   bool IsDumpLayerOpModelEnable() const;
