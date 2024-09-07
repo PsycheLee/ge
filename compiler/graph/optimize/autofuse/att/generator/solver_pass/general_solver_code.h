@@ -568,7 +568,7 @@ namespace att
         general_solver += "class GeneralSolver\n";
         general_solver += "{\n";
         general_solver += "public:\n";
-        general_solver += "    explicit GeneralSolver(const SolverConfig &config)\n";
+        general_solver += "    explicit GeneralSolver(SolverConfig &config)\n";
         general_solver += "    {\n";
         general_solver += "        solver_config_ = config;\n";
         general_solver += "    }\n";

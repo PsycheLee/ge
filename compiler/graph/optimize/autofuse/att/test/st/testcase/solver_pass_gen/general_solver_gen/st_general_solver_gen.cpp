@@ -92,7 +92,7 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl) {
   expect_codes += "{\n";
   expect_codes += "    public:\n";
   expect_codes +=
-      "        explicit GeneralSolverCase0(const SolverConfig& config, const TilingData& tiling_data) : "
+      "        explicit GeneralSolverCase0(SolverConfig& config, TilingData& tiling_data) : "
       "GeneralSolver(config) {\n";
   expect_codes += "            hbm_size = tiling_data.get_hbm_size();\n";
   expect_codes += "            x2 = tiling_data.get_x2();\n";

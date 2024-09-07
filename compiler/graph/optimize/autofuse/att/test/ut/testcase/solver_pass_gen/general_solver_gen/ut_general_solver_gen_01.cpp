@@ -284,7 +284,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_gen_class_def)
     expect_codes += "class GeneralSolverCase0 : public GeneralSolver\n";
     expect_codes += "{\n";
     expect_codes += "    public:\n";
-    expect_codes += "        explicit GeneralSolverCase0(const SolverConfig& config, const TilingData& tiling_data) : GeneralSolver(config) {\n";
+    expect_codes += "        explicit GeneralSolverCase0(SolverConfig& config, TilingData& tiling_data) : GeneralSolver(config) {\n";
     expect_codes += "            a = tiling_data.get_a();\n";
     expect_codes += "        }\n\n";
     expect_codes += "        double GetObj(uint64_t* vars) override;\n";

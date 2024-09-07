@@ -410,7 +410,7 @@ struct Momentum
 class GeneralSolver
 {
 public:
-    explicit GeneralSolver(const SolverConfig &config)
+    explicit GeneralSolver(SolverConfig &config)
     {
         solver_config_ = config;
     }

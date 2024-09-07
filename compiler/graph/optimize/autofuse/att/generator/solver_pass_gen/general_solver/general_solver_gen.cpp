@@ -318,7 +318,7 @@ bool GeneralSolverGen::GenClassDef() {
   implCodes_ += "    public:\n";
   construct_func = "explicit GeneralSolver";
   construct_func += tiling_case_id_;
-  construct_func += "(const SolverConfig& config, const " + type_name_ + "& tiling_data) : GeneralSolver(config) {\n";
+  construct_func += "(SolverConfig& config, " + type_name_ + "& tiling_data) : GeneralSolver(config) {\n";
   construct_func += InitiateArgs(input_args_);
   construct_func += InitiateArgs(hardware_args_);
   construct_func += InitiateArgs(solved_args_);
