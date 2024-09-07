@@ -338,11 +338,22 @@ std::vector<std::pair<std::string, std::string>> AxesTilingDataGen::GetTilingDat
 
 std::vector<std::pair<std::string, std::string>> AxesTilingDataGen::GetAxesTilingDataWithExpr() const {
   std::vector<std::pair<std::string, std::string>> tiling_datas_exprs;
-  for (const auto &axis_name : ordered_axes_names_) {
-    const auto axis_tiling_datas = GetAxisTilingData(axis_name);
-    for (const auto &axis_tiling_data : axis_tiling_datas) {
-      tiling_datas_exprs.emplace_back(std::make_pair(axis_tiling_data.arg_name, axis_tiling_data.arg_expr));
-    }
+  std::set<TilingDataType> ordered_type_data_types{};
+  std::vector<AxisTilingData> all_axis_tiling_datas;
+  for (const auto &ordered_axes_name : ordered_axes_names_) {
+    const auto axis_tiling_datas = GetAxisTilingData(ordered_axes_name);
+    all_axis_tiling_datas.insert(all_axis_tiling_datas.cend(), axis_tiling_datas.begin(), axis_tiling_datas.end());
+  }
+  // make sure loop_num/tail_size is before tail_block args
+  std::sort(all_axis_tiling_datas.begin(), all_axis_tiling_datas.end(),
+            [](const AxisTilingData &a, const AxisTilingData &b) -> bool {
+              return static_cast<int32_t>(a.arg_type) < static_cast<int32_t>(b.arg_type);
+            });
+  tiling_datas_exprs.reserve(all_axis_tiling_datas.size());
+  for (const auto &axis_tiling_data : all_axis_tiling_datas) {
+    tiling_datas_exprs.emplace_back(std::make_pair(axis_tiling_data.arg_name, axis_tiling_data.arg_expr));
+    ATTLOGD("Get axes tiling data(arg_name[%s], arg_expr[%s])", axis_tiling_data.arg_name.c_str(),
+            axis_tiling_data.arg_expr.c_str());
   }
   return tiling_datas_exprs;
 }
@@ -492,7 +503,7 @@ Status TilingDataManager::GenTilingData(const TuningSpacePtr &tuning_space, cons
     return FAILED;
   }
   ATT_CHK_STATUS_RET(axes_tiling_data_gen->Init(tuning_space));
-  if (block_dim_only == false) {
+  if (!block_dim_only) {
     graphs_tiling_data_gens_[tiling_key].emplace_back(axes_tiling_data_gen);
   }
   auto general_tiling_data_gen = MakeShared<GeneralTilingDataGen>(axes_tiling_data_gen);

@@ -109,7 +109,7 @@ class TilingDataManager {
   std::string GetTilingFuncInvoke(const uint32_t tiling_key) const;
   std::string GetGeneralPostTilingFuncInvoke(const uint32_t tiling_key) const;
   std::vector<std::string> GetGeneralPostTilingFuncImpl(const uint32_t tiling_key,
-      const std::string &tiling_type) const;
+                                                        const std::string &tiling_type) const;
   std::vector<std::pair<std::string, std::string>> GetGeneralPostAnnotation(const uint32_t tiling_key) const;
 
  private:
