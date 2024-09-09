@@ -43,8 +43,9 @@ class TilingResourceManager : public HostResourceManager {
   const std::unordered_map<const optiling::utils::OpRunInfo *, std::vector<TilingId>> &GetResourceToKeys() const {
     return resource_to_keys_;
   }
-  TilingResourceManager(){};
-  ~TilingResourceManager() {}
+
+  TilingResourceManager() = default;
+  ~TilingResourceManager() override = default;
 
   TilingResourceManager(const TilingResourceManager &tiling_resource_manager) = delete;
   TilingResourceManager(const TilingResourceManager &&tiling_resource_manager) = delete;

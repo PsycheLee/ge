@@ -300,6 +300,26 @@ TEST_F(GraphExecutorBuilderUT, ExecutorSelection_SelectHostCache_WhenHostCacheOp
 
   unsetenv("HOST_CACHE_CAPACITY");
 }
+TEST_F(GraphExecutorBuilderUT, ExecutorSelection_SelectTopoMultiThread_WhenMultiThreadOption) {
+  auto exe_graph = BuildGraph3(3);
+  auto mld = ExeGraphModelLevelDataFaker(exe_graph.GetRootGraph()).Build();
+  GertRuntimeStub stub;
+  stub.GetSlogStub().SetLevel(DLOG_INFO);
+  stub.GetKernelStub().AllKernelRegisteredAndSuccess();
+
+  stub.GetSlogStub().Clear();
+  ExeGraphExecutor executor;
+  auto option = MultiThreadExecutorOption(3U);
+  ASSERT_EQ(GraphExecutorBuilder({reinterpret_cast<ContinuousBuffer *>(mld.compute_node_info.get()),
+                                  reinterpret_cast<ContinuousBuffer *>(mld.kernel_extend_info.get())},
+                                 exe_graph.GetMainGraph(), &mld.symbols_to_value)
+                .ExecutorOpt(option)
+                .Build(executor),
+            ge::GRAPH_SUCCESS);
+
+  ASSERT_NE(stub.GetSlogStub().FindLog(DLOG_INFO, "Select executor type multi-thread-topo-executor for graph Main_"),
+            -1);
+}
 
 TEST_F(GraphExecutorBuilderUT, ExecutorSelection_SelectTprt_WhenMultiThreadOption) {
   auto exe_graph = BuildGraph3(3);

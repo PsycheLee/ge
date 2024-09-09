@@ -614,10 +614,10 @@ Status ParserShapeRangeByName(std::string &input_shape, std::string &input_shape
     input_shape_range += "[";
     input_shape_range += input_name_and_value[kShapeRangeVecValueIndex];
     input_shape_range += "]";
-    if (i < temp_input_shape_vec.size() - 1UL) {
-      input_shape_range += ";";
-    }
+    input_shape_range += ";";
   }
+  // 去掉最后一个;
+  input_shape_range = input_shape_range.substr(0, input_shape_range.size() - 1);
   input_shape.clear();
   return SUCCESS;
 }

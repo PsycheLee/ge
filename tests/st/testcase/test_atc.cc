@@ -970,7 +970,7 @@ TEST_F(AtcCommonSTest, mindspore_model_atc_scalar_inputshape) {
                   "--soc_version=Ascend310",
                   "--input_format=NCHW",
                   "--output_type=FP32",
-                  "--input_shape=data:;data1:-1,3,2",
+                  "--input_shape=data:-1,3,2;data1:",
                   "--status_check=0",
                   "--host_env_os=linux",
                   "--host_env_cpu=x86_64"

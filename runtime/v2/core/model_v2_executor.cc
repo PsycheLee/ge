@@ -155,7 +155,7 @@ ge::Status ModelV2Executor::InitRtVarManager(const ModelLoadArg &load_arg) {
   if (rt_session != nullptr) {
     if (load_session_id_ != std::numeric_limits<uint64_t>::max()) {
       GE_ASSERT(rt_session->GetSessionId() == load_session_id_,
-                "Session id [%ld] from load arg mismatch with created value [%ld]， this scene is not supported.",
+                "Session id [%lu] from load arg mismatch with created value [%lu], this scene is not supported.",
                 rt_session->GetSessionId(), load_session_id_);
       if (rt_session->GetVarManager() == nullptr) {
         auto rt_var_manager = ModelRtVarManager::Instance(rt_session->GetSessionId());

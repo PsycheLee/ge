@@ -6,14 +6,12 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
-
-#ifndef AIR_CXX_CRITICAL_SECTION_CONFIG_H
-#define AIR_CXX_CRITICAL_SECTION_CONFIG_H
-
-#include <string>
-
+#include "task_schedule_data.h"
+#include "core/execution_data.h"
 namespace gert {
-const std::string kKernelUseMemory = "memory";
+TaskScheduleData::TaskScheduleData(const void *execution_data) : execution_data(execution_data), schedule_limit(0) {
+  if (execution_data != nullptr) {
+    schedule_limit = reinterpret_cast<const ExecutionData *>(execution_data)->base_ed.node_num;
+  }
+}
 }  // namespace gert
-
-#endif  // AIR_CXX_CRITICAL_SECTION_CONFIG_H

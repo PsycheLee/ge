@@ -24,7 +24,7 @@
 #include "engine/aicpu/kernel/aicpu_args_handler.h"
 #include "graph/utils/math_util.h"
 #include "common/plugin/ge_util.h"
-#include "core/executor/tprt_graph/executor/critical_section_config.h"
+#include "core/executor/multi_thread_topological/executor/schedule/producer/producers/kernel_tags/critical_section_config.h"
 #include "core/utils/tensor_utils.h"
 #include "exe_graph/runtime/gert_tensor_data.h"
 

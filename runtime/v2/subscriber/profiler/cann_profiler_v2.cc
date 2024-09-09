@@ -87,16 +87,16 @@ KernelNameAndIdx GetKernelNameAndIdxAfterPass(const ge::OpDesc *op_desc, const K
 void InitProfTensorData(const ComputeNodeInfo *compute_node_info, const size_t index, const uint64_t offset_idx,
                         MsprofTensorInfo *tensor_info) {
   const auto initTensorDesc = [&tensor_info](const MsprofGeTensorType tensor_type, const CompileTimeTensorDesc *td,
-                                             const uint64_t offset_idx) {
-    tensor_info->tensorData[offset_idx].tensorType = static_cast<uint32_t>(tensor_type);
+                                             const uint64_t offset_index) {
+    tensor_info->tensorData[offset_index].tensorType = static_cast<uint32_t>(tensor_type);
     // when enum Format is changed, profiling analyze needs to be synchronized
-    tensor_info->tensorData[offset_idx].format = static_cast<uint32_t>(td->GetStorageFormat());
+    tensor_info->tensorData[offset_index].format = static_cast<uint32_t>(td->GetStorageFormat());
     // when enum DataType is changed, profiling analyze needs to be synchronized
     const ge::DataType data_type = td->GetDataType();
     const auto prof_dtype = (static_cast<uint32_t>(data_type) < static_cast<uint32_t>(ge::DT_MAX))
                                 ? static_cast<uint32_t>(data_type)
                                 : static_cast<uint32_t>(ge::DT_UNDEFINED);
-    tensor_info->tensorData[offset_idx].dataType = prof_dtype;
+    tensor_info->tensorData[offset_index].dataType = prof_dtype;
   };
 
   const size_t input_size = compute_node_info->GetInputsNum();

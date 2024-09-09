@@ -18,7 +18,6 @@
 #include "ut/ge/test_tools_task_info.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "depends/runtime/src/runtime_stub.h"
-#include "st/stubs/utils/mock_runtime.h"
 #include "framework/ge_runtime_stub/include/common/dump_checker.h"
 
 using namespace std;
@@ -350,7 +349,8 @@ TEST_F(DumpTest, DataDump_ReloadForStaticGraph) {
 
 TEST_F(DumpTest, Test_LoadDumpInfo_st_stub_success) {
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-  auto runtime_stub = MockForDatadumpInfoLoad();
+  auto dump_checker_stub = std::make_shared<DumpCheckRuntimeStub>();
+  RuntimeStub::SetInstance(dump_checker_stub);
   RuntimeParam rts_param;
   DataDumper data_dumper(&rts_param);
   data_dumper.SetModelName("dt");
@@ -362,8 +362,9 @@ TEST_F(DumpTest, Test_LoadDumpInfo_st_stub_success) {
   data_dumper.is_op_debug_ = true;
   data_dumper.dump_properties_.SetDumpMode(dump_mode);
   EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
-  EXPECT_EQ(DumpChecker::GetInstance()->GetOpMappingInfoTaskSize(), 3UL);
+  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 1U);
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  RuntimeStub::Reset();
 }
 }  // namespace ge
 

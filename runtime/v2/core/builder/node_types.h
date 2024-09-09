@@ -13,6 +13,7 @@
 #include "common/types.h"
 #include "graph/utils/node_utils.h"
 #include "exe_graph/lowering/builtin_node_types.h"
+#include "graph/fast_graph/fast_node.h"
 
 namespace gert {
 inline bool IsFeedType(const char *const node_type) {
@@ -167,6 +168,13 @@ inline bool IsSyncStreamNode(const char *const node_type) {
 }
 inline bool IsSubgraphCall(const char *const node_type) {
   return (strcmp(node_type, "SubgraphCall") == 0);
+}
+inline bool IsLaunchOrHasSubGraphNode(const ge::FastNode *const node) {
+  if (IsLaunchNode(node->GetTypePtr())) {
+    return true;
+  }
+  const auto &subgraph_names = node->GetOpDescBarePtr()->GetSubgraphInstanceNames();
+  return !subgraph_names.empty();
 }
 }  // namespace gert
 #endif  // AIR_CXX_RUNTIME_V2_CORE_BUILDER_NODE_TYPES_H_

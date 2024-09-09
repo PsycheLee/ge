@@ -200,18 +200,18 @@ void LoweringLastSyncEvents(const std::vector<EventInfo> &last_sync_events, int6
   if (last_sync_events.empty()) {
     return;
   }
-  std::vector<int64_t> logic_event_ids(last_sync_events.size());
+  std::vector<int64_t> wait_logic_event_ids(last_sync_events.size());
   for (size_t i = 0U; i < last_sync_events.size(); ++i) {
-    logic_event_ids[i] = current_logic_event_num + i;
+    wait_logic_event_ids[i] = current_logic_event_num + i;
   }
   auto last_event_sync_builder = [&]() -> std::vector<bg::ValueHolderPtr> {
-    auto wait_holder = bg::WaitEvents(kDefaultMainStreamId, logic_event_ids, global_data);
+    auto wait_holder = bg::WaitEvents(kDefaultMainStreamId, wait_logic_event_ids, global_data);
 
     std::vector<bg::ValueHolderPtr> send_holders;
     for (size_t i = 0U; i < last_sync_events.size(); ++i) {
       auto event_info = last_sync_events[i];
-      std::vector<int64_t> logic_event_ids = {current_logic_event_num + static_cast<int64_t>(i)};
-      auto send_holder = bg::SendEvents(event_info.src_logic_stream_id, logic_event_ids, global_data);
+      std::vector<int64_t> send_logic_event_ids = {current_logic_event_num + static_cast<int64_t>(i)};
+      auto send_holder = bg::SendEvents(event_info.src_logic_stream_id, send_logic_event_ids, global_data);
       bg::ValueHolder::AddDependency(send_holder, wait_holder);
       send_holders.emplace_back(send_holder);
     }

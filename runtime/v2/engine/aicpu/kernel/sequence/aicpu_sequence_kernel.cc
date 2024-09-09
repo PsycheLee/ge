@@ -25,7 +25,7 @@
 #include "exe_graph/runtime/gert_mem_allocator.h"
 #include "kernel/kernel_log.h"
 #include "kernel/memory/caching_mem_allocator.h"
-#include "core/executor/tprt_graph/executor/critical_section_config.h"
+#include "core/executor/multi_thread_topological/executor/schedule/producer/producers/kernel_tags/critical_section_config.h"
 #include "core/utils/tensor_utils.h"
 #include "exe_graph/runtime/gert_tensor_data.h"
 #include "exe_graph/runtime/shape_utils.h"

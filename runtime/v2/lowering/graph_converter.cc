@@ -294,7 +294,7 @@ HyperStatus LoweringNode(const ge::NodePtr &node, LowerInput &input,
   if (lowering_result.order_holders.empty()) {
     lowering_result.order_holders = ordered_inputs;
   } else {
-    auto ret = AddDependencyForOrderedHolders(ordered_inputs, lowering_result);
+    ret = AddDependencyForOrderedHolders(ordered_inputs, lowering_result);
     if (!ret.IsSuccess()) {
       return ret;
     }

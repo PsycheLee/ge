@@ -26,7 +26,7 @@
 #include "core/debug/kernel_tracing.h"
 #include "core/utils/tensor_utils.h"
 #include "hybrid/model/hybrid_model_builder.h"
-#include "core/executor/tprt_graph/executor/critical_section_config.h"
+#include "core/executor/multi_thread_topological/executor/schedule/producer/producers/kernel_tags/critical_section_config.h"
 
 namespace gert {
 namespace kernel {

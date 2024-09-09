@@ -48,6 +48,7 @@
 #include "register/register_fmk_types.h"
 #include "mmpa/mmpa_api.h"
 #include "parser/common/parser_utils.h"
+#include "common/checker.h"
 
 using domi::caffe::ConvolutionParameter;
 using domi::caffe::InnerProductParameter;
@@ -82,11 +83,7 @@ graphStatus aclgrphParseCaffe(const char *model_file, const char *weights_file, 
   // load custom plugin so and proto
   AclGraphParserUtil acl_graph_parse_util;
   domi::Status status = acl_graph_parse_util.AclParserInitialize(options);
-  if (status != domi::SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "AclParserInitialize failed, ret:%d.", status);
-    GELOGE(GRAPH_FAILED, "[Parser][Initialize] failed, ret:%d.", status);
-    return GRAPH_FAILED;
-  }
+  GE_ASSERT_TRUE(status == domi::SUCCESS, "AclParserInitialize failed, ret:%u.", status);
 
   // Create an empty computegraph
   ge::ComputeGraphPtr compute_graph = ge::parser::MakeShared<ge::ComputeGraph>("tmpGraph");
@@ -140,11 +137,7 @@ graphStatus aclgrphParseCaffe(const char *model_file, const char *weights_file,
   // load custom plugin so and proto
   AclGraphParserUtil acl_graph_parse_util;
   domi::Status status = acl_graph_parse_util.AclParserInitialize(options);
-  if (status != domi::SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "AclParserInitialize failed, ret:%d.", status);
-    GELOGE(GRAPH_FAILED, "[Parser][Initialize] failed ret:%d.", status);
-    return GRAPH_FAILED;
-  }
+  GE_ASSERT_TRUE(status == domi::SUCCESS, "AclParserInitialize failed, ret:%u.", status);
 
   string output_name;
   if (acl_graph_parse_util.ParseParamsBeforeGraph(parser_params, output_name) != ge::SUCCESS) {

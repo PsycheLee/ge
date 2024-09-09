@@ -12,7 +12,6 @@
 #include "aicpu/common/aicpu_task_struct.h"
 #include "graph/def_types.h"
 #include "cce/fwk_adpt_struct.h"
-#include "tests/framework/ge_runtime_stub/include/common/dump_checker.h"
 
 namespace ge {
 
@@ -115,10 +114,6 @@ rtError_t MockRtMemcpy(void *dst, uint64_t dest_max, const void *src, uint64_t c
   }
 }
 
-rtError_t MockRtDatadumpInfoLoad(const void *dump_info, uint32_t length) {
-  return DumpChecker::GetInstance()->LoadOpMappingInfo(dump_info, length);
-}
-
 std::shared_ptr<MockRuntime> MockForKernelLaunchWithHostMemInput() {
   auto runtime_stub = std::make_shared<MockRuntime>();
   RuntimeStub::SetInstance(runtime_stub);
@@ -156,14 +151,6 @@ std::shared_ptr<MockRuntime> MockForKernelLaunchExFailed() {
   auto runtime_stub = std::make_shared<MockRuntime>();
   RuntimeStub::SetInstance(runtime_stub);
   EXPECT_CALL(*runtime_stub, rtKernelLaunchEx).WillRepeatedly(testing::Invoke(MockRtKernelLaunchExFailed));
-  return runtime_stub;
-}
-
-std::shared_ptr<MockRuntime> MockForDatadumpInfoLoad() {
-  auto runtime_stub = std::make_shared<MockRuntime>();
-  RuntimeStub::SetInstance(runtime_stub);
-  EXPECT_CALL(*runtime_stub, rtDatadumpInfoLoad).WillRepeatedly(testing::Invoke(MockRtDatadumpInfoLoad));
-  EXPECT_CALL(*runtime_stub, rtMemcpy).WillRepeatedly(testing::Invoke(MockRtMemcpy));
   return runtime_stub;
 }
 }

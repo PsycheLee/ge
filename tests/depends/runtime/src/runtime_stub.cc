@@ -1425,7 +1425,7 @@ rtError_t rtProfRegisterCtrlCallback(uint32_t logId, rtProfCtrlHandle callback) 
 }
 
 rtError_t rtFftsPlusTaskLaunchWithFlag(rtFftsPlusTaskInfo_t *fftsPlusTaskInfo, rtStream_t stream, uint32_t flag) {
-  return RT_ERROR_NONE;
+  return ge::RuntimeStub::GetInstance()->rtFftsPlusTaskLaunchWithFlag(fftsPlusTaskInfo, stream, flag);
 }
 
 rtError_t rtFftsTaskLaunchWithFlag(rtFftsTaskInfo_t *fftsTaskInfo, rtStream_t stream, uint32_t flag) {

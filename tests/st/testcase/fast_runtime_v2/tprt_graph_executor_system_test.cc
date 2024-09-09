@@ -13,6 +13,7 @@
 #include "faker/global_data_faker.h"
 #include "framework/runtime/model_v2_executor.h"
 #include "framework/runtime/executor_option/multi_thread_executor_option.h"
+#include "core/executor/multi_thread_topological/executor/schedule/config/task_scheduler_config.h"
 #include "common/bg_test.h"
 #include "runtime/dev.h"
 #include "kernel/memory/caching_mem_allocator.h"
