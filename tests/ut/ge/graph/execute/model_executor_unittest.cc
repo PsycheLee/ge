@@ -652,7 +652,7 @@ TEST_F(UtestModelExecutorTest, test_unload_model_check_hccl_task) {
   flow_root_model->AddSubModel(ge_root_model, "pne_npu");
   ge_root_model->SetModelId(1);
 
-  EXPECT_EQ(model_executor.UnloadPneModel(1, 0, 1), FAILED);
+  EXPECT_EQ(model_executor.ReleaseMemory(flow_root_model, graph_node), false);
 
   ModelManager::GetInstance().GetModel(1)->has_hccl_task_ = false;
   EXPECT_EQ(model_executor.UnloadPneModel(1, 0, 1), SUCCESS);

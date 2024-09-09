@@ -3332,7 +3332,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_model_stream_resou
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model_2, graph_node_2), FAILED);
   EXPECT_EQ(model_mgr.model_map_.size(), 1);
 
-  EXPECT_EQ(model_executor.UnloadPneModel(ge_root_model->GetModelId(), 10086, graph_id_1), FAILED);
+  EXPECT_EQ(model_executor.ReleaseMemory(flow_root_model_1, graph_node_1), false);
   EXPECT_EQ(model_executor.UnloadGraph(flow_root_model_1, graph_id_1), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   GetThreadLocalContext().SetGraphOption({});
