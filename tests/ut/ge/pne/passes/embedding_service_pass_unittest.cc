@@ -1049,6 +1049,10 @@ TEST_F(EmbeddingServicePassTest, ContainsAbnormalGradInputNode_Failed) {
 
 TEST_F(EmbeddingServicePassTest, EmbeddingSave_Success) {
   auto graph = BuildEmbeddingSaveGraph();
+  std::map<std::string, std::string> options;
+  options[OPTION_EXEC_RANK_ID] = "0";
+  setenv("RANK_SIZE", "1", 1);
+  ge::GetThreadLocalContext().SetGlobalOption(options);
   EmbeddingServicePass embedding_service_pass;
   EXPECT_EQ(embedding_service_pass.Run(graph), SUCCESS);
   NodePtr broadcast_node = graph->FindFirstNodeMatchType(HCOMBROADCAST);
@@ -1064,10 +1068,17 @@ TEST_F(EmbeddingServicePassTest, EmbeddingSave_Success) {
   NodePtr var_export_node = graph->FindFirstNodeMatchType(EMBEDDING_COMPUTE_VAR_EXPORT);
   EXPECT_EQ(export_node->GetInDataAnchor(3)->GetPeerOutAnchor()->GetOwnerNode(),
             var_export_node->GetInDataAnchor(3)->GetPeerOutAnchor()->GetOwnerNode());
+  std::map<std::string, std::string> null_options;
+  ge::GetThreadLocalContext().SetGlobalOption(null_options);
+  unsetenv("RANK_SIZE");
 }
 
 TEST_F(EmbeddingServicePassTest, EmbeddingRestore_Success) {
   auto graph = BuildEmbeddingRestoreGraph();
+  std::map<std::string, std::string> options;
+  options[OPTION_EXEC_RANK_ID] = "0";
+  setenv("RANK_SIZE", "1", 1);
+  ge::GetThreadLocalContext().SetGlobalOption(options);
   EmbeddingServicePass embedding_service_pass;
   EXPECT_EQ(embedding_service_pass.Run(graph), SUCCESS);
   NodePtr broadcast_node = graph->FindFirstNodeMatchType(HCOMBROADCAST);
@@ -1080,6 +1091,9 @@ TEST_F(EmbeddingServicePassTest, EmbeddingRestore_Success) {
   EXPECT_NE(import_node, nullptr);
   EXPECT_EQ(import_node->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), DATA);
   EXPECT_EQ(import_node->GetInDataAnchor(3)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), DATA);
+  std::map<std::string, std::string> null_options;
+  ge::GetThreadLocalContext().SetGlobalOption(null_options);
+  unsetenv("RANK_SIZE");
 }
 
 TEST_F(EmbeddingServicePassTest, EmbeddingEvict_Rank0Success) {

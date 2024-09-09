@@ -2241,22 +2241,32 @@ TEST_F(HeterogeneousRuntimeTest, ContainLookupNodeModelInit_Success) {
 
 TEST_F(HeterogeneousRuntimeTest, ContainsExportNode_Success) {
   auto graph = BuildEmbeddingSaveGraph();
+  std::map<std::string, std::string> options;
+  options[OPTION_EXEC_RANK_ID] = "0";
+  setenv("RANK_SIZE", "1", 1);
+  ge::GetThreadLocalContext().SetGlobalOption(options);
   EmbeddingServicePass embedding_service_pass;
   EXPECT_EQ(embedding_service_pass.Run(graph), SUCCESS);
   EXPECT_NE(graph->FindFirstNodeMatchType(HCOMBROADCAST), nullptr);
   EXPECT_NE(graph->FindFirstNodeMatchType(HCOMGATHER), nullptr);
   EXPECT_EQ(graph->GetAllNodesSize(), 11);
   EXPECT_EQ(graph->GetDirectNodesSize(), 11);
+  unsetenv("RANK_SIZE");
 }
 
 TEST_F(HeterogeneousRuntimeTest, EmbeddingRestoreNode_Success) {
   auto graph = BuildEmbeddingRestoreGraph();
+  std::map<std::string, std::string> options;
+  options[OPTION_EXEC_RANK_ID] = "0";
+  setenv("RANK_SIZE", "1", 1);
+  ge::GetThreadLocalContext().SetGlobalOption(options);
   EmbeddingServicePass embedding_service_pass;
   EXPECT_EQ(embedding_service_pass.Run(graph), SUCCESS);
   EXPECT_NE(graph->FindFirstNodeMatchType(HCOMBROADCAST), nullptr);
   EXPECT_NE(graph->FindFirstNodeMatchType(HCOMGATHER), nullptr);
   EXPECT_EQ(graph->GetAllNodesSize(), 10);
   EXPECT_EQ(graph->GetDirectNodesSize(), 10);
+  unsetenv("RANK_SIZE");
 }
 
 TEST_F(HeterogeneousRuntimeTest, ContainsEvictNode_Rank0_Success) {
