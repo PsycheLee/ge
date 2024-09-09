@@ -438,6 +438,8 @@ ge::Status BuildTilingAppendMemCheckInputs(const ge::NodePtr &node, std::vector<
 
   input_vec.insert(input_vec.cend(), input_shapes.cbegin(), input_shapes.cend());
   input_vec.insert(input_vec.cend(), output_shapes.cbegin(), output_shapes.cend());
+  auto output_shapes_sizes = CalcInputOutputTensorSize(false, false, node, output_shapes);
+  input_vec.insert(input_vec.cend(), output_shapes_sizes.cbegin(), output_shapes_sizes.cend());
   input_vec.emplace_back(tiling_ret[TilingContext::kOutputTilingData]);
   input_vec.emplace_back(tiling_ret[TilingContext::kOutputWorkspace]);
   size_t tiling_ori_param_size = static_cast<size_t>(ori_op_param_size);
