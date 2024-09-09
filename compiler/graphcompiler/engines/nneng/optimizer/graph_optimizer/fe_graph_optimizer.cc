@@ -486,6 +486,17 @@ Status FEGraphOptimizer::GraphFusionAfterJudge(ge::ComputeGraph& graph) const {
   return SUCCESS;
 }
 
+Status FEGraphOptimizer::HeavyFormatPropagate(ge::ComputeGraph& graph,
+                                              HeavyFormatPropagationPtr heavy_format_prop_ptr) {
+  std::string opt_val;
+  (void)ge::GetThreadLocalContext().GetOo().GetValue(kComLevelO1Opt, opt_val);
+  if (opt_val == kStrFalse) {
+    return SUCCESS;
+  }
+  FGO_RUN_AND_DUMP_WITH_EVENT(true, "FeDistHeavyFormat", heavy_format_prop_ptr->PropagateHeavyFormat, graph);
+  return SUCCESS;
+}
+
 Status FEGraphOptimizer::OptimizeOriginalGraphJudgeInsert(ge::ComputeGraph& graph) {
   ge::TraceOwnerGuard guard(FE_MODULE_NAME, kStageJudgeInsert, graph.GetName());
   FE_TIMECOST_START(OriginalGraphJudgeInsert);
@@ -493,7 +504,6 @@ Status FEGraphOptimizer::OptimizeOriginalGraphJudgeInsert(ge::ComputeGraph& grap
   FeGraphUtils::DumpSubGraphAndOnnx(graph, "BeforeOptimizeOriginalGraphJudgeInsert_Subgraph");
   OpFormatDtypeJudgePtr op_format_dtype_judge_ptr = nullptr;
   ReflectionBuilderPtr reflection_builder_ptr = nullptr;
-  HeavyFormatPropagationPtr heavy_format_propagation_ptr = nullptr;
   ClearUnknowShapeAttr(graph);
   FE_MAKE_SHARED(reflection_builder_ptr = std::make_shared<ge::RefRelations>(),
                  return GRAPH_OPTIMIZER_MAKE_SHARED_FAILED);
@@ -515,6 +525,7 @@ Status FEGraphOptimizer::OptimizeOriginalGraphJudgeInsert(ge::ComputeGraph& grap
   (void)ge::AttrUtils::SetInt(graph, "graph_precision_mode", static_cast<int>(precision_mode));
   op_format_dtype_judge_ptr->SetPrecisionMode(precision_mode);
   (void)IsSingleOpGraphWithCache(graph);
+  HeavyFormatPropagationPtr heavy_format_propagation_ptr = nullptr;
   FE_MAKE_SHARED(heavy_format_propagation_ptr = std::make_shared<HeavyFormatPropagation>(
                      graph_optimizer_attr_.engineName, reflection_builder_ptr),
                  return GRAPH_OPTIMIZER_MAKE_SHARED_FAILED);
@@ -541,7 +552,8 @@ Status FEGraphOptimizer::OptimizeOriginalGraphJudgeInsert(ge::ComputeGraph& grap
   if (ret != SUCCESS) {
     return ret;
   }
-  FGO_RUN_AND_DUMP_WITH_EVENT(true, "FeDistHeavyFormat", heavy_format_propagation_ptr->PropagateHeavyFormat, graph);
+  FE_CHECK(HeavyFormatPropagate(graph, heavy_format_propagation_ptr) != SUCCESS, , return FAILED);
+
   FGO_RUN_AND_DUMP_WITH_EVENT(false, "FeUpdateAxis", op_axis_update_desc_ptr_->UpdateAxis, graph);
   FE_TIMECOST_START(SetFallbackAttr);
   op_setter_ptr_->SetFallbackAttr(graph, precision_mode);

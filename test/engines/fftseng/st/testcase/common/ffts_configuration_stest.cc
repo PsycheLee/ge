@@ -14,9 +14,12 @@
 
 #define private public
 #define protected public
+#include "graph/ge_local_context.h"
 #include "engine/fftsplus_engine.h"
 #include "engine/engine_manager.h"
 #include "inc/ffts_configuration.h"
+#include "register/optimization_option_registry.h"
+#include "common/aicore_util_constants.h"
 #undef private
 #undef protected
 
@@ -97,4 +100,17 @@ TEST_F(FFTSPlusConfigurationSTEST, GetFftsMergeLimitHBMRatio) {
   EXPECT_EQ(hbm_ratio, 50);
 
   unsetenv("HBM_RATIO");
+}
+
+TEST_F(FFTSPlusConfigurationSTEST, GetFftsEnableWithO1Level1) {
+  Configuration &config = Configuration::Instance();
+  config.runmode_ = "";
+  setenv("ASCEND_ENHANCE_ENABLE", "1", 1);
+
+  ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_[fe::kComLevelO1Opt] = fe::kStrFalse;
+
+  auto res = config.GetFftsOptimizeEnable();
+  unsetenv("ASCEND_ENHANCE_ENABLE");
+  EXPECT_EQ("no_ffts", res);
+  (void)ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_.clear();
 }

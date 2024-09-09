@@ -16,9 +16,11 @@
 #include "inc/ffts_type.h"
 #include "common/fe_type_utils.h"
 #include "common/string_utils.h"
+#include "common/aicore_util_constants.h"
 #include "ge/ge_api_types.h"
 #include "graph/ge_context.h"
 #include "graph/tuning_utils.h"
+#include "graph/ge_local_context.h"
 
 namespace ffts {
 const std::string Configuration::config_file_relative_path_ = "ffts_config/ffts.ini";
@@ -204,11 +206,19 @@ std::string Configuration::GetFftsOptimizeEnable() {
       } else if (enable_ascend_enhance[0] == '2') {
         runmode_ = kFftsFlagDefault;
       }
-      return runmode_;
     }
   } else {
     FFTS_LOGD("Runmode switch already has value [%s]", runmode_.c_str());
   }
+  if (runmode_ != kNoFFTS) {
+    std::string opt_val;
+    (void)ge::GetThreadLocalContext().GetOo().GetValue(fe::kComLevelO1Opt, opt_val);
+    if (opt_val == fe::kStrFalse) {
+      FFTS_LOGI("Ffts plus force close in current compile level.");
+      runmode_ = kNoFFTS;
+    }
+  }
+
   return runmode_;
 }
 
