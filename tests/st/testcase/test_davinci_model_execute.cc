@@ -43,6 +43,8 @@
 #include "faker/aicpu_ext_info_faker.h"
 #include "inc/external/register/op_tiling_info.h"
 #include "utils/mock_runtime.h"
+#include "common/share_graph.h"
+#include "graph/args_format_desc.h"
 #include "depends/profiler/src/dump_stub.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "common/error_tracking/error_tracking.h"
@@ -51,8 +53,9 @@
 
 using namespace std;
 using namespace testing;
-extern std::string g_qos_manager_stub_mock;
+using namespace gert;
 
+extern std::string g_qos_manager_stub_mock;
 namespace ge {
 void SetGeModelAttrs(const GeModelPtr &ge_model, bool set_sub_mem_infos = false) {
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 10240));
@@ -1599,8 +1602,6 @@ void TestDavinciModelExecuteWithSoftSyncOp(bool is_exception_dump_enabled = fals
   op_desc->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
 
   AttrUtils::SetBool(op_desc, "globalworkspace_type", true);
-  AttrUtils::SetBool(op_desc, "_memcheck", true);
-  AttrUtils::SetInt(op_desc, "ori_op_para_size", 48);
   AttrUtils::SetBool(op_desc, "support_dynamicshape", false);
   AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
   std::string json_str = R"({"_sgt_cube_vector_core_type": "AiCore"})";
@@ -1731,6 +1732,152 @@ TEST_F(DavinciModelTest, davinci_model_execute_static_shape_reuse_binary) {
   InitEventTaskDef(graph, *model_task_def);
   InitFusionTaskDef(graph, *model_task_def);
   InitModelExitTaskDef(graph, *model_task_def);
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(graph);
+  ge_model->SetModelTaskDef(model_task_def);
+  SetGeModelAttrs(ge_model);
+  EXPECT_NE(ge_model, nullptr);
+
+  // Test LoadModelOnline
+  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+  ge_root_model->Initialize(graph);
+  auto flow_root_model = MakeShared<FlowModel>(graph);
+  flow_root_model->AddSubModel(ge_root_model);
+  ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
+
+  GraphId graph_id = 1001;
+  GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
+  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetLoadFlag(true);
+  graph_node->SetAsync(true);
+
+  auto runtime_stub = MockForKernelLaunchForStaticShapeUseBinary();
+  ModelExecutor model_executor;
+  EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
+  model_executor.StartRunThread();
+  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.Finalize(), SUCCESS);
+  runtime_stub->Reset();
+}
+
+TEST_F(DavinciModelTest, davinci_model_execute_static_shape_ifa_memcheck) {
+  auto graph = ShareGraph::IFASingleGraph();
+  EXPECT_NE(graph, nullptr);
+  auto ifa_node = graph->FindNode("IncreFlashAttention");
+  EXPECT_NE(ifa_node, nullptr);
+  auto ifa_op = ifa_node->GetOpDesc();
+  EXPECT_NE(ifa_op, nullptr);
+  AttrUtils::SetBool(ifa_op, "support_dynamicshape", false);
+  AttrUtils::SetStr(ifa_op, ATTR_NAME_SGT_CUBE_VECTOR_CORE_TYPE, "AiCore");
+  std::string json_str = R"({"_sgt_cube_vector_core_type": "AiCore"})";
+  AttrUtils::SetStr(ifa_op, "compile_info_json", json_str);
+  AttrUtils::SetStr(ifa_op, "op_unique_key", "ifa_key");
+  AttrUtils::SetInt(ifa_op, ATTR_NAME_MAX_TILING_SIZE, 1000);
+  AttrUtils::SetBool(ifa_op, "_memcheck", true);
+  AttrUtils::SetInt(ifa_op, "ori_op_para_size", 24);
+
+  auto run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
+  run_info->AddTilingData("6");
+  run_info->SetWorkspaces({1, 2, 3});
+  ifa_op->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
+  ge::ArgsFormatDesc args_format;
+  size_t arg_id = 0;
+  args_format.Append(ge::AddrType::INPUT, arg_id++);
+  args_format.Append(ge::AddrType::INPUT_DESC, arg_id++, true);
+  args_format.Append(ge::AddrType::INPUT_DESC, arg_id++, true);
+  for (size_t i = 0; i < 12UL; i++) {
+    args_format.Append(ge::AddrType::INPUT, arg_id++);
+  }
+  args_format.Append(ge::AddrType::OUTPUT, 0);
+  auto args_format_str = args_format.ToString();
+
+  std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  TBEKernelStore tbe_kernel_store;
+
+  InitKernelWithHandleTaskDef_TE(graph, *model_task_def, "IncreFlashAttention", tbe_kernel_store);
+  InitEventTaskDef(graph, *model_task_def);
+  InitFusionTaskDef(graph, *model_task_def);
+  InitModelExitTaskDef(graph, *model_task_def);
+
+  auto &task_def = *(model_task_def->mutable_task(0));
+  auto &kernel_def = *task_def.mutable_kernel_with_handle();
+  auto &context = *kernel_def.mutable_context();
+  context.set_args_format(args_format_str);
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(graph);
+  ge_model->SetModelTaskDef(model_task_def);
+  SetGeModelAttrs(ge_model);
+  EXPECT_NE(ge_model, nullptr);
+
+  // Test LoadModelOnline
+  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+  ge_root_model->Initialize(graph);
+  auto flow_root_model = MakeShared<FlowModel>(graph);
+  flow_root_model->AddSubModel(ge_root_model);
+  ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
+
+  GraphId graph_id = 1001;
+  GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
+  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetLoadFlag(true);
+  graph_node->SetAsync(true);
+
+  auto runtime_stub = MockForKernelLaunchForStaticShapeUseBinary();
+  ModelExecutor model_executor;
+  EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
+  model_executor.StartRunThread();
+  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.Finalize(), SUCCESS);
+  runtime_stub->Reset();
+}
+
+TEST_F(DavinciModelTest, davinci_model_execute_static_shape_batch_memcheck) {
+  auto graph = ShareGraph::BatchSingleGraph();
+  EXPECT_NE(graph, nullptr);
+  auto batch_node = graph->FindNode("Batch");
+  EXPECT_NE(batch_node, nullptr);
+  auto batch_op = batch_node->GetOpDesc();
+  EXPECT_NE(batch_op, nullptr);
+  AttrUtils::SetBool(batch_op, "support_dynamicshape", false);
+  AttrUtils::SetStr(batch_op, ATTR_NAME_SGT_CUBE_VECTOR_CORE_TYPE, "AiCore");
+  std::string json_str = R"({"_sgt_cube_vector_core_type": "AiCore"})";
+  AttrUtils::SetStr(batch_op, "compile_info_json", json_str);
+  AttrUtils::SetInt(batch_op, ATTR_NAME_MAX_TILING_SIZE, 1000);
+  AttrUtils::SetBool(batch_op, "_memcheck", true);
+  (void)ge::AttrUtils::SetStr(batch_op, "dynamicParamMode", "folded_with_desc");
+  (void)ge::AttrUtils::SetStr(batch_op, "optionalInputMode", "gen_placeholder");
+  ge::ArgsFormatDesc args_format;
+  args_format.Append(ge::AddrType::INPUT_DESC, 0, true);
+  args_format.Append(ge::AddrType::OUTPUT_DESC, 0, true);
+  args_format.Append(ge::AddrType::OUTPUT, 1);
+  args_format.Append(ge::AddrType::OUTPUT, 2);
+  auto args_format_str = args_format.ToString();
+
+  batch_op->SetInputOffset({0, 128, 256, 384});
+  batch_op->SetOutputOffset({512, 640, 768, 896});
+
+  auto run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
+  run_info->AddTilingData("6");
+  run_info->SetWorkspaces({1, 2, 3});
+  batch_op->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
+
+  std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  TBEKernelStore tbe_kernel_store;
+
+  InitKernelWithHandleTaskDef_TE(graph, *model_task_def, "Batch", tbe_kernel_store);
+  InitEventTaskDef(graph, *model_task_def);
+  InitFusionTaskDef(graph, *model_task_def);
+  InitModelExitTaskDef(graph, *model_task_def);
+
+  auto &task_def = *(model_task_def->mutable_task(0));
+  auto &kernel_def = *task_def.mutable_kernel_with_handle();
+  auto &context = *kernel_def.mutable_context();
+  context.set_args_format(args_format_str);
 
   GeModelPtr ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);

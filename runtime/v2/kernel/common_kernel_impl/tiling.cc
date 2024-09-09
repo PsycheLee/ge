@@ -353,7 +353,6 @@ ge::graphStatus TilingAppendMemCheck(KernelContext *context) {
   // append total size
   (*tiling_data)->Append(static_cast<int64_t>((*tiling_data)->GetDataSize()));
   GELOGD("[TilingAppendMemCheck]tiling data total size: %lld", (*tiling_data)->GetDataSize());
-  
   return ge::GRAPH_SUCCESS;
 }
 REGISTER_KERNEL(TilingAppendMemCheck)

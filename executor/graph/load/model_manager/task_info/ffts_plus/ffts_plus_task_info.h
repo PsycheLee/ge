@@ -65,6 +65,8 @@ class FftsPlusTaskInfo : public TaskInfo {
   Status LoadCustAicpuSo(const OpDescPtr &op_desc, const domi::FftsPlusAicpuCtxDef &ctx_def) const;
   Status InitShapeInfosArgs(const domi::FftsPlusCtxDef &ctx_def) const;
   Status ParseArgsFormat(const domi::FftsPlusCtxDef &ctx_def) const;
+  Status TilingDataHandle(const domi::FftsPlusCtxDef &ctx_def,
+                          const OpDescPtr &op_desc) const;
   Status InitTilingInfo();
   Status InitArgsBaseInfo(const PisToArgs &args);
   void InitDescBufInfo();

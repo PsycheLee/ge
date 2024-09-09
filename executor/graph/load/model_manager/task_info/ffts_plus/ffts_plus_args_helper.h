@@ -132,6 +132,12 @@ class FftsPlusArgsHelper {
     op_to_format_holder_[op_id] = holder;
   }
 
+  void SaveMemCheckInfo(const std::string &op_name, const std::string &memcheck_info) {
+    memcheck_infos_[op_name] = memcheck_info;
+  }
+
+  const std::string GetMemCheckInfo(const std::string &op_name) const;
+
   bool CheckAndGetArgsFormats(int64_t op_id, ArgsFormatHolder &holder);
 
   void SaveOffsetPairs(const uint64_t cust_offset, const uint64_t relevant_offset);
@@ -185,6 +191,7 @@ class FftsPlusArgsHelper {
   std::map<uint64_t, uint64_t> cust_to_relevant_offset_;
   // record for exception dump
   std::map<int32_t, size_t> ctx_args_size_;
+  std::map<std::string, std::string> memcheck_infos_;
 };
 }  // namespace ge
 

@@ -256,33 +256,50 @@ Status FftsPlusProtoTransfer::InitOpRunInfo(size_t &tiling_data_pos, uint8_t *ti
     tiling_info = op_desc_->TryGetExtAttr(ATTR_NAME_OP_RUN_INFO, tiling_info);
   }
   if (tiling_info != nullptr) {
-    if (tiling_info_map_.find(tiling_info) != tiling_info_map_.end()) {
-      GELOGD("has cache tiling data with pos %lu", tiling_info_map_[tiling_info]);
+    const std::string memcheck_info = ffts_plus_args_helper_->GetMemCheckInfo(op_desc_->GetName());
+    auto &memcheck_info_cache = tiling_info_addr_pos_[tiling_info];
+    const auto iter = memcheck_info_cache.find(memcheck_info);
+    if (iter != memcheck_info_cache.end()) {
+      GELOGD("Has cache tiling data with pos %lu", iter->second);
       return SUCCESS;
     }
     std::stringstream &tiling_stream = tiling_info->GetAllTilingData();
-    const size_t cur_data_len = static_cast<size_t>(tiling_stream.str().size());
-    if (cur_data_len == 0U) {
+    const size_t tiling_data_len = static_cast<size_t>(tiling_stream.str().size());
+    if (tiling_data_len == 0U) {
       return SUCCESS;
     }
+    const size_t memcheck_info_size = memcheck_info.size();
     if (tiling_addr == nullptr) {
-      tiling_addr_base_.resize(cur_data_len);
+      tiling_addr_base_.resize(tiling_data_len + memcheck_info_size);
       tiling_addr = tiling_addr_base_.data();
       ffts_plus_args_helper_->SetTilingDataHost(tiling_addr_base_.data());
     }
     auto *const cur_data_buf = reinterpret_cast<char_t *>(tiling_addr + tiling_data_pos);
     (void)tiling_stream.rdbuf()->pubseekoff(0U, std::ios_base::beg);  // rewind
-    const auto rd_len = tiling_stream.rdbuf()->sgetn(cur_data_buf, static_cast<int64_t>(cur_data_len));
-    if (static_cast<size_t>(rd_len) != cur_data_len) {
+    const auto rd_len = tiling_stream.rdbuf()->sgetn(cur_data_buf, static_cast<int64_t>(tiling_data_len));
+    if (static_cast<size_t>(rd_len) != tiling_data_len) {
       GELOGE(INTERNAL_ERROR, "Copy tiling data failed, data pos: %zu, tiling size: %zu, rd_len: %ld.", tiling_data_pos,
-             cur_data_len, rd_len);
+             tiling_data_len, rd_len);
       return INTERNAL_ERROR;
     }
-    tiling_info_map_[tiling_info] = tiling_data_pos;
-    block_dim_ = tiling_info->GetBlockDim();
     GELOGD("Copy tiling data, op_name is %s, tiling addr is %p, data pos: %zu, tiling size: %zu.",
-           op_desc_->GetName().c_str(), tiling_addr, tiling_data_pos, cur_data_len);
-    tiling_data_pos += MemSizeAlign(cur_data_len);
+           op_desc_->GetName().c_str(), tiling_addr, tiling_data_pos, tiling_data_len);
+    if (!memcheck_info.empty()) {
+      char_t *const memcheck_info_buf = cur_data_buf + tiling_data_len;
+      GE_ASSERT_TRUE(tiling_addr_base_.size() >= (tiling_data_pos + tiling_data_len),
+                     "Tiling addr base size: %zu should not less than tiling data pos: %zu add tiling data len: %zu",
+                     tiling_addr_base_.size(), tiling_data_pos, tiling_data_len);
+      const size_t buffer_size = tiling_addr_base_.size() - tiling_data_pos - tiling_data_len;
+      GE_ASSERT_RT_OK(rtMemcpy(memcheck_info_buf, buffer_size, memcheck_info.data(), memcheck_info_size,
+                               RT_MEMCPY_HOST_TO_HOST),
+                               "Copy memcheck info to tiling buf failed, buffer_size: %zu, memcheck_info_size: %zu",
+                               buffer_size, memcheck_info_size);
+      GELOGD("Copy memcheck info, op_name is %s, memcheck addr is %p, data pos: %zu, memcheck size: %zu.",
+          op_desc_->GetName().c_str(), memcheck_info_buf, tiling_data_pos + tiling_data_len, memcheck_info_size);
+    }
+    memcheck_info_cache.emplace(std::make_pair(memcheck_info, tiling_data_pos));
+    block_dim_ = tiling_info->GetBlockDim();
+    tiling_data_pos += MemSizeAlign(tiling_data_len + memcheck_info_size);
   }
   return SUCCESS;
 }
@@ -353,10 +370,14 @@ Status FftsPlusProtoTransfer::SetTilingDataAddr(size_t &tiling_data_len) {
     if (tiling_data_len == 0U) {
       return FAILED;
     }
-    if (tiling_info_map_.find(tiling_info) != tiling_info_map_.end()) {
-      const uint64_t tiling_addr = reinterpret_cast<uint64_t>(tiling_addr_base_dev_) + tiling_info_map_[tiling_info];
+    const std::string memcheck_info = ffts_plus_args_helper_->GetMemCheckInfo(op_desc_->GetName());
+    tiling_data_len += memcheck_info.size();
+    const auto &memcheck_info_cache = tiling_info_addr_pos_[tiling_info];
+    const auto iter = memcheck_info_cache.find(memcheck_info);
+    if (iter != memcheck_info_cache.end()) {
+      const uint64_t tiling_addr = reinterpret_cast<uint64_t>(tiling_addr_base_dev_) + iter->second;
       GELOGD("set tiling addr, op name is %s, tiling addr is %lu, tiling data pos is %lu",
-             op_desc_->GetName().c_str(), tiling_addr, tiling_info_map_[tiling_info]);
+             op_desc_->GetName().c_str(), tiling_addr, iter->second);
       ffts_plus_args_helper_->AppendAbsoluteAddrs(tiling_addr, "tiling");
       return SUCCESS;
     }

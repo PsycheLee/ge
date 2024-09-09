@@ -211,7 +211,8 @@ class FftsPlusProtoTransfer {
   std::vector<uint8_t> tiling_addr_base_;
   uint8_t *tiling_addr_base_dev_{nullptr};
   uint32_t block_dim_ = 0U;
-  std::unordered_map<std::shared_ptr<optiling::utils::OpRunInfo>, size_t> tiling_info_map_;
+  std::unordered_map<std::shared_ptr<optiling::OpRunInfoV2>,
+      std::unordered_map<std::string, size_t>> tiling_info_addr_pos_;
   bool qos_is_enable_{false};
   bool qos_label_tuning_{false};
   int32_t device_id_{0};

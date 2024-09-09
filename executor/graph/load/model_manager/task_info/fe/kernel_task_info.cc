@@ -25,6 +25,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/node_utils_ex.h"
 #include "common/op_tiling/op_tiling_rt2.h"
+#include "common/op_tiling/tiling_memcheck.h"
 #include "lib_qos_manager.h"
 #include "common/dump/dump_utils.h"
 #include "runtime/kernel.h"
@@ -1509,6 +1510,7 @@ Status KernelTaskInfo::CopyTilingDataIfNeeded() {
                                                            *davinci_model_->GetSpaceRegistries()),
                       "Recall tiling for soft sync op: %s failed.", op_desc_->GetNamePtr());
     GE_CHK_STATUS_RET(UpdateRunInfoByTilingResult(run_info.get()), "Update run info by tiling result failed.");
+    // 软同步操作后会刷新runInfo，需要重新memcheck
     GELOGD("OpName: %s update schedule mode from tiling info: %u", op_desc_->GetNamePtr(),
            static_cast<uint32_t>(cfg_.schemMode));
   }
@@ -1520,7 +1522,15 @@ Status KernelTaskInfo::CopyTilingDataIfNeeded() {
       return SUCCESS;
     }
     has_tiling_ = true;
-    const auto tiling_data = run_info->GetAllTilingData().str();
+    std::string tiling_data = run_info->GetAllTilingData().str();
+    if (!is_separately_clean_task_) {
+      std::string memcheck_info;
+      // 当开启memcheck功能时，需要额外拷贝一块内容
+      GE_CHK_STATUS_RET(optiling::TilingMemCheck::ConstructMemCheckInfo(op_desc_,
+          *run_info, args_format_holder_.arg_descs, memcheck_info),
+          "Append memcheck data for node: %s failed.", op_desc_->GetNamePtr());
+      tiling_data += memcheck_info;
+    }
     tiling_data_size_ = tiling_data.size();
     tiling_data_addr_ = davinci_model_->MallocDynamicMemory(tiling_data_size_);
     GE_CHECK_NOTNULL(tiling_data_addr_);

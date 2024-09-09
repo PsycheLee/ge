@@ -18,6 +18,7 @@
 #include "op_tiling/op_tiling_constants.h"
 #include "op_tiling/op_compile_info_manager.h"
 #include "common/op_tiling/op_tiling_rt2.h"
+#include "common/op_tiling/tiling_memcheck.h"
 
 #include "register/op_impl_registry.h"
 #include "register/op_impl_registry_base.h"
@@ -35,8 +36,7 @@ using namespace gert;
 
 namespace optiling {
 namespace {
-static string parse_int(const std::stringstream& tiling_data) {
-  auto data = tiling_data.str();
+static string parse_int(const std::string& data) {
   string result;
   int64_t tmp = 0;
   for (size_t i = 0; i < data.length(); i += sizeof(int64_t)) {
@@ -44,7 +44,6 @@ static string parse_int(const std::stringstream& tiling_data) {
     result += std::to_string(tmp);
     result += " ";
   }
-
   return result;
 }
 }
@@ -119,6 +118,14 @@ ge::graphStatus DummyTilingParse(TilingParseContext *tiling_parse_context) {
 }
 IMPL_OP(ConcatV2).TilingParse<DummyCompileInfo>(DummyTilingParse).Tiling(DummyTiling);
 
+IMPL_OP(Batch).TilingParse<DummyCompileInfo>(DummyTilingParse).Tiling(DummyTiling);
+
+IMPL_OP(IncreFlashAttention).TilingParse<DummyCompileInfo>(DummyTilingParse).Tiling(DummyTiling);
+
+IMPL_OP(CTCBeamSearchDecoder).TilingParse<DummyCompileInfo>(DummyTilingParse).Tiling(DummyTiling);
+
+IMPL_OP(GroupedMatMulAllReduce).TilingParse<DummyCompileInfo>(DummyTilingParse).Tiling(DummyTiling);
+
 // 把输入的compile info写入out workspace，用于外部校验vn
 ge::graphStatus DummyTilingForDynamicAtomicAddrClean(TilingContext *context) {
   auto compute_node_info = context->GetComputeNodeInfo();
@@ -191,7 +198,7 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingSuccessTwice) {
   EXPECT_EQ(run_info.GetBlockDim(), 456);
   EXPECT_EQ(run_info.GetClearAtomic(), true);
   EXPECT_EQ(run_info.GetTilingCond(), 789);
-  std::string tiling_data_str = parse_int(run_info.GetAllTilingData());
+  std::string tiling_data_str = parse_int(run_info.GetAllTilingData().str());
   EXPECT_EQ(tiling_data_str, "1 2 ");
   auto workspace = run_info.GetAllWorkspaces();
   EXPECT_EQ(run_info.GetWorkspaceNum(), 3);
@@ -208,7 +215,7 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingSuccessTwice) {
   EXPECT_EQ(run_info2.GetBlockDim(), 456);
   EXPECT_EQ(run_info2.GetClearAtomic(), true);
   EXPECT_EQ(run_info2.GetTilingCond(), 789);
-  tiling_data_str = parse_int(run_info2.GetAllTilingData());
+  tiling_data_str = parse_int(run_info2.GetAllTilingData().str());
   EXPECT_EQ(tiling_data_str, "1 2 ");
   workspace = run_info2.GetAllWorkspaces();
   EXPECT_EQ(run_info2.GetWorkspaceNum(), 3);
@@ -236,7 +243,7 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingSuccessTwiceWithEmptyTiling) {
   EXPECT_EQ(run_info.GetBlockDim(), 456);
   EXPECT_EQ(run_info.GetClearAtomic(), true);
   EXPECT_EQ(run_info.GetTilingCond(), 789);
-  std::string tiling_data_str = parse_int(run_info.GetAllTilingData());
+  std::string tiling_data_str = parse_int(run_info.GetAllTilingData().str());
   EXPECT_EQ(tiling_data_str, "1 2 ");
   auto workspace = run_info.GetAllWorkspaces();
   EXPECT_EQ(run_info.GetWorkspaceNum(), 3);
@@ -254,7 +261,7 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingSuccessTwiceWithEmptyTiling) {
   EXPECT_EQ(run_info2.GetBlockDim(), 456);
   EXPECT_EQ(run_info2.GetClearAtomic(), true);
   EXPECT_EQ(run_info2.GetTilingCond(), 789);
-  tiling_data_str = parse_int(run_info2.GetAllTilingData());
+  tiling_data_str = parse_int(run_info2.GetAllTilingData().str());
   EXPECT_EQ(tiling_data_str, "1 2 ");
   workspace = run_info2.GetAllWorkspaces();
   EXPECT_EQ(run_info2.GetWorkspaceNum(), 3);
@@ -263,64 +270,206 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingSuccessTwiceWithEmptyTiling) {
   EXPECT_EQ(workspace[2], 2);
 }
 
-TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingSuccess) {
+TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicInputDescSuccess) {
   SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-  auto graph = ShareGraph::ConcatV2ConstDependencyGraph();
-  auto concatv2_node = graph->FindNode("concatv2");
-  ge::AttrUtils::SetStr(concatv2_node->GetOpDesc(), COMPILE_INFO_JSON, "testst");
-  (void)ge::AttrUtils::SetBool(concatv2_node->GetOpDesc(), "_memcheck", true);
-  (void)ge::AttrUtils::SetInt(concatv2_node->GetOpDesc(), "ori_op_para_size", 24);
+  auto graph = ShareGraph::IFASingleGraph();
+  auto ifa_node = graph->FindNode("IncreFlashAttention");
+  ge::AttrUtils::SetStr(ifa_node->GetOpDesc(), COMPILE_INFO_JSON, "testst");
+  (void)ge::AttrUtils::SetBool(ifa_node->GetOpDesc(), "_memcheck", true);
+  (void)ge::AttrUtils::SetInt(ifa_node->GetOpDesc(), "ori_op_para_size", 24);
   utils::OpRunInfo run_info;
-  auto op = ge::OpDescUtils::CreateOperatorFromNode(concatv2_node);
+  auto op = ge::OpDescUtils::CreateOperatorFromNode(ifa_node);
   fe::PlatFormInfos platform_infos;
   graphStatus ret = AicoreRtParseAndTiling(op, platform_infos, run_info);
   EXPECT_EQ(ret, GRAPH_SUCCESS);
-
   // check tiling output
-  EXPECT_EQ(run_info.GetTilingKey(), 123);
-  EXPECT_EQ(run_info.GetBlockDim(), 456);
-  EXPECT_EQ(run_info.GetClearAtomic(), true);
-  EXPECT_EQ(run_info.GetTilingCond(), 789);
-  std::string tiling_data_str = parse_int(run_info.GetAllTilingData());
-  EXPECT_EQ(tiling_data_str, "1 2 0 0 0 0 0 0 1 2 4 2 3 4 5 4 2 3 4 5 4 2 6 4 5 200 ");
-  auto workspace = run_info.GetAllWorkspaces();
-  EXPECT_EQ(run_info.GetWorkspaceNum(), 3);
-  EXPECT_EQ(workspace[0], 0);
-  EXPECT_EQ(workspace[1], 1);
-  EXPECT_EQ(workspace[2], 2);
+  std::vector<ge::ArgDesc> arg_descs;
+  size_t arg_id = 0;
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT, arg_id++);
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT_DESC, arg_id++, true);
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT_DESC, arg_id++, true);
+  for (size_t i = 0; i < 12UL; i++) {
+    ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT, arg_id++);
+  }
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::OUTPUT, 0);
+  std::string memcheck_info;
+  ret = TilingMemCheck::ConstructMemCheckInfo(ifa_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  std::string memcheck_info_str = parse_int(memcheck_info);
+  EXPECT_EQ(memcheck_info_str, "0 24 112 112 112 112 112 112 0 0 4 0 0 0 0 0 24 24 0 0 24 0 1 2 4 1 1 3 2 1 1 2 3 2 2 3 2 4 1 1 3 2 352 ");
 }
 
-TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingSuccess02) {
+TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckOptionalInputNoPlaceholderSuccess) {
   SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-  auto graph = ShareGraph::ConcatV2ConstDependencyGraph();
-  auto concatv2_node = graph->FindNode("concatv2");
-  ge::AttrUtils::SetStr(concatv2_node->GetOpDesc(), COMPILE_INFO_JSON, "testst");
-  (void)ge::AttrUtils::SetBool(concatv2_node->GetOpDesc(), "_memcheck", true);
+  auto graph = ShareGraph::IFASingleGraph();
+  auto ifa_node = graph->FindNode("IncreFlashAttention");
+  ge::AttrUtils::SetStr(ifa_node->GetOpDesc(), COMPILE_INFO_JSON, "testst");
+  (void)ge::AttrUtils::SetBool(ifa_node->GetOpDesc(), "_memcheck", true);
+  (void)ge::AttrUtils::SetInt(ifa_node->GetOpDesc(), "ori_op_para_size", 24);
   utils::OpRunInfo run_info;
-  auto op = ge::OpDescUtils::CreateOperatorFromNode(concatv2_node);
+  auto op = ge::OpDescUtils::CreateOperatorFromNode(ifa_node);
+  fe::PlatFormInfos platform_infos;
+  graphStatus ret = AicoreRtParseAndTiling(op, platform_infos, run_info);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  std::vector<ge::ArgDesc> arg_descs;
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT, 0);
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT_DESC, 1, true);
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT_DESC, 2, true);
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT, 5);
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT, 11);
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT, 12);
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::OUTPUT, 0);
+  std::string memcheck_info;
+  ret = TilingMemCheck::ConstructMemCheckInfo(ifa_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  std::string memcheck_info_str = parse_int(memcheck_info);
+  EXPECT_EQ(memcheck_info_str, "0 24 112 112 112 112 112 112 4 24 24 24 0 1 2 4 1 1 3 2 1 1 2 3 2 2 3 2 4 1 1 3 2 280 ");
+}
+
+TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicInputEmptySuccess) {
+  SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  auto graph = ShareGraph::GroupedMatMulAllReduceSingleGraph();
+  auto matmul_node = graph->FindNode("GroupedMatMulAllReduce");
+  ge::AttrUtils::SetStr(matmul_node->GetOpDesc(), COMPILE_INFO_JSON, "testst");
+  (void)ge::AttrUtils::SetBool(matmul_node->GetOpDesc(), "_memcheck", true);
+  utils::OpRunInfo run_info;
+  auto op = ge::OpDescUtils::CreateOperatorFromNode(matmul_node);
   fe::PlatFormInfos platform_infos;
   graphStatus ret = AicoreRtParseAndTiling(op, platform_infos, run_info);
   EXPECT_EQ(ret, GRAPH_SUCCESS);
 
-  // check tiling output
-  EXPECT_EQ(run_info.GetTilingKey(), 123);
-  EXPECT_EQ(run_info.GetBlockDim(), 456);
-  EXPECT_EQ(run_info.GetClearAtomic(), true);
-  EXPECT_EQ(run_info.GetTilingCond(), 789);
-  std::string tiling_data_str = parse_int(run_info.GetAllTilingData());
-  EXPECT_EQ(tiling_data_str, "1 2 0 0 0 0 0 1 2 4 2 3 4 5 4 2 3 4 5 4 2 6 4 5 192 ");
-  auto workspace = run_info.GetAllWorkspaces();
-  EXPECT_EQ(run_info.GetWorkspaceNum(), 3);
-  EXPECT_EQ(workspace[0], 0);
-  EXPECT_EQ(workspace[1], 1);
-  EXPECT_EQ(workspace[2], 2);
+  std::vector<ge::ArgDesc> arg_descs;
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT_DESC, 0, true);
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT_DESC, 1, true);
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT, 3);
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::OUTPUT_DESC, 0, true);
+  std::string memcheck_info;
+  ret = TilingMemCheck::ConstructMemCheckInfo(matmul_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  std::string memcheck_info_str = parse_int(memcheck_info);
+  EXPECT_EQ(memcheck_info_str, "112 112 112 112 4 112 112 0 1 2 1 1 112 ");
+}
+
+TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicOutputEmptySuccess) {
+  SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  auto graph = ShareGraph::CTCBeamSearchDecoderSingleGraph();
+  auto ctc_node = graph->FindNode("CTCBeamSearchDecoder");
+  ge::AttrUtils::SetStr(ctc_node->GetOpDesc(), COMPILE_INFO_JSON, "testst");
+  (void)ge::AttrUtils::SetBool(ctc_node->GetOpDesc(), "_memcheck", true);
+  (void)ge::AttrUtils::SetInt(ctc_node->GetOpDesc(), "ori_op_para_size", 24);
+  (void)ge::AttrUtils::SetInt(ctc_node->GetOpDesc(), "op_para_size", 1000);
+  utils::OpRunInfo run_info;
+  auto op = ge::OpDescUtils::CreateOperatorFromNode(ctc_node);
+  fe::PlatFormInfos platform_infos;
+  graphStatus ret = AicoreRtParseAndTiling(op, platform_infos, run_info);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  std::vector<ge::ArgDesc> arg_descs;
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT, 0);
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT, 1);
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::OUTPUT_DESC, 0, true);
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::OUTPUT_DESC, 2, true);
+  std::string memcheck_info;
+  ret = TilingMemCheck::ConstructMemCheckInfo(ctc_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  std::string memcheck_info_str = parse_int(memcheck_info);
+  EXPECT_EQ(memcheck_info_str, "0 24 24 112 112 112 112 0 1 2 4 1 1 3 2 4 1 1 3 2 176 ");
+}
+
+TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicInputSuccess) {
+  SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  auto graph = ShareGraph::IFASingleGraph();
+  auto ifa_node = graph->FindNode("IncreFlashAttention");
+  ge::AttrUtils::SetStr(ifa_node->GetOpDesc(), COMPILE_INFO_JSON, "testst");
+  (void)ge::AttrUtils::SetBool(ifa_node->GetOpDesc(), "_memcheck", true);
+  (void)ge::AttrUtils::SetStr(ifa_node->GetOpDesc(), "op_unique_key", "ifa_key");
+  (void)ge::AttrUtils::SetInt(ifa_node->GetOpDesc(), "ori_op_para_size", 24);
+  utils::OpRunInfo run_info;
+  auto op = ge::OpDescUtils::CreateOperatorFromNode(ifa_node);
+  fe::PlatFormInfos platform_infos;
+  graphStatus ret = AicoreRtParseAndTiling(op, platform_infos, run_info);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+
+  std::vector<ge::ArgDesc> arg_descs;
+  size_t arg_id = 0;
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT, arg_id++);
+  for (size_t i = 0; i < 3UL; i++) {
+    ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT, arg_id);
+  }
+  arg_id++;
+  for (size_t i = 0; i < 3UL; i++) {
+    ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT, arg_id);
+  }
+  arg_id++;
+  for (size_t i = 0; i < 12UL; i++) {
+    ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT, arg_id++);
+  }
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::OUTPUT, 0);
+  std::string memcheck_info;
+  ret = TilingMemCheck::ConstructMemCheckInfo(ifa_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  std::string memcheck_info_str = parse_int(memcheck_info);
+  EXPECT_EQ(memcheck_info_str, "0 24 24 24 24 24 24 24 0 0 4 0 0 0 0 0 24 24 0 0 24 0 1 2 4 1 1 3 2 2 3 2 2 3 2 2 3 2 2 3 2 2 3 2 2 3 2 1 1 2 3 2 2 3 2 4 1 1 3 2 496 ");
+}
+
+TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicOutputSuccess) {
+  SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  auto graph = ShareGraph::BatchSingleGraph();
+  auto batch_node = graph->FindNode("Batch");
+  ge::AttrUtils::SetStr(batch_node->GetOpDesc(), COMPILE_INFO_JSON, "testst");
+  (void)ge::AttrUtils::SetBool(batch_node->GetOpDesc(), "_memcheck", true);
+  (void)ge::AttrUtils::SetInt(batch_node->GetOpDesc(), "ori_op_para_size", 24);
+  utils::OpRunInfo run_info;
+  auto op = ge::OpDescUtils::CreateOperatorFromNode(batch_node);
+  fe::PlatFormInfos platform_infos;
+  graphStatus ret = AicoreRtParseAndTiling(op, platform_infos, run_info);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+
+  std::vector<ge::ArgDesc> arg_descs;
+  for (size_t i = 0; i < 4UL; i++) {
+    ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT, 0);
+  }
+  for (size_t i = 0; i < 2UL; i++) {
+    ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::OUTPUT, 0);
+  }
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::OUTPUT, 1);
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::OUTPUT, 2);
+  std::string memcheck_info;
+  ret = TilingMemCheck::ConstructMemCheckInfo(batch_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  std::string memcheck_info_str = parse_int(memcheck_info);
+  EXPECT_EQ(memcheck_info_str, "0 24 24 24 24 24 24 24 24 0 1 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 432 ");
+}
+
+TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicOutputDescSuccess) {
+  SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  auto graph = ShareGraph::BatchSingleGraph();
+  auto batch_node = graph->FindNode("Batch");
+  ge::AttrUtils::SetStr(batch_node->GetOpDesc(), COMPILE_INFO_JSON, "testst");
+  (void)ge::AttrUtils::SetBool(batch_node->GetOpDesc(), "_memcheck", true);
+  (void)ge::AttrUtils::SetInt(batch_node->GetOpDesc(), "ori_op_para_size", 24);
+  utils::OpRunInfo run_info;
+  auto op = ge::OpDescUtils::CreateOperatorFromNode(batch_node);
+  fe::PlatFormInfos platform_infos;
+  graphStatus ret = AicoreRtParseAndTiling(op, platform_infos, run_info);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+
+  std::vector<ge::ArgDesc> arg_descs;
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT_DESC, 0, true);
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::OUTPUT_DESC, 0, true);
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::OUTPUT, 1);
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::OUTPUT, 2);
+
+  std::string memcheck_info;
+  ret = TilingMemCheck::ConstructMemCheckInfo(batch_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  std::string memcheck_info_str = parse_int(memcheck_info);
+  EXPECT_EQ(memcheck_info_str, "0 208 208 208 208 112 112 24 24 0 1 2 4 1 1 3 2 4 1 1 3 2 192 ");
 }
 
 TEST_F(RegisterOpTilingRT2UT, AicoreWithAtomicParseAndTilingSuccess) {
   SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
   // mock dynamic atomic clean tiling func
   OpImplRegistry::GetInstance().CreateOrGetOpImpl("trans1").tiling = DummyTilingForDynamicAtomicAddrClean;
-
   auto graph = ShareGraph::BuildAtomicAicoreGraph();
   auto trans1_node = graph->FindNode("trans1");
   trans1_node->GetOpDesc()->SetWorkspaceBytes({256,1,2}); // simulate trans1 node finished tiling

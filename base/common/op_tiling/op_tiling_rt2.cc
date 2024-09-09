@@ -361,18 +361,6 @@ void UpdateCoreNumByCoreType(const ge::OpDescPtr &op_desc, fe::PlatFormInfos &pl
   }
 #endif
 }
-
-void TilingAppendDfxShapeInfo(const ge::GeShape &shape, std::vector<int64_t> &tiling_dfx_info_vec) {
-  const auto dim_num = shape.GetDimNum();
-  if (dim_num > 0) {
-    const auto dims = shape.GetDims();
-    GELOGD("[TilingAppendDfxShapeInfo] Append shape num: %zu", dim_num);
-    tiling_dfx_info_vec.push_back(dim_num);
-    for (size_t i = 0; i < dim_num; i++) {
-      tiling_dfx_info_vec.push_back(dims[i]);
-    }
-  }
-}
 } // namespace
 
 bool EnableRt2Tiling(const ge::OpDescPtr &op_desc) {
@@ -422,78 +410,6 @@ bool EnableAtomicRt2Tiling(const ge::OpDescPtr &op_desc) {
   }
   GELOGD("RT1 Optiling function of op type[DynamicAtomicAddrClean] not found, go with rt2.");
   return true;
-}
-
-ge::graphStatus PostProcMemoryCheck(const ge::OpDescPtr &op_desc,
-                                    gert::KernelContext *kernel_context) {
-  const auto tiling_context = reinterpret_cast<gert::TilingContext *>(kernel_context);
-  const auto tiling_data = tiling_context->GetRawTilingData();
-  GE_ASSERT_NOTNULL(tiling_data);
-  bool value = false;
-  if ((!ge::AttrUtils::GetBool(op_desc, kMemoryCheck, value)) || (!value)) {
-    GELOGD("Memcheck is not enable, op name: %s", op_desc->GetName().c_str());
-    return ge::GRAPH_SUCCESS;
-  }
-  int64_t ori_para_size = 0LL;
-  (void)ge::AttrUtils::GetInt(op_desc, "ori_op_para_size", ori_para_size);
-  if (ori_para_size > 0LL) {
-    // tik场景下TilingAppendMem添加的数据需要从偏移为ori_param_size的地址开始添加，此处需要将DataSize设置成ori_param_size
-    GELOGD("Current tiling data size: %zu, ori_para_size: %lld, op_name: %s",
-           tiling_data->GetDataSize(), ori_para_size, op_desc->GetName().c_str());
-    GE_ASSERT_TRUE(tiling_data->GetDataSize() <= static_cast<size_t>(ori_para_size));
-  } else {
-    ori_para_size = ((tiling_data->GetDataSize() + sizeof(int64_t) - 1UL) / sizeof(int64_t)) * sizeof(int64_t);
-  }
-  tiling_data->SetDataSize(static_cast<size_t>(ori_para_size));
-  // tensor size
-  std::vector<int64_t> tiling_vec;
-  // dfx shape info
-  std::vector<int64_t> tiling_dfx_info_vec;
-  for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); ++i) {
-    const ge::GeTensorDescPtr tensor = op_desc->MutableInputDesc(static_cast<uint32_t>(i));
-    if (tensor == nullptr) {
-      continue;
-    }
-    int64_t tensor_size = 0LL;
-    GE_ASSERT_SUCCESS(ge::TensorUtils::GetSize(*tensor, tensor_size));
-    GELOGD("Op name[%s] input tensor[%zu] size is %ld.", op_desc->GetName().c_str(), i, tensor_size);
-    tiling_vec.emplace_back(tensor_size);
-    TilingAppendDfxShapeInfo(tensor->GetShape(), tiling_dfx_info_vec);
-  }
-  for (size_t i = 0UL; i < op_desc->GetOutputsSize(); ++i) {
-    const ge::GeTensorDescPtr tensor = op_desc->MutableOutputDesc(static_cast<uint32_t>(i));
-    if (tensor == nullptr) {
-      continue;
-    }
-    int64_t tensor_size = 0LL;
-    GE_ASSERT_SUCCESS(ge::TensorUtils::GetSize(*tensor, tensor_size));
-    GELOGD("Op name[%s] output tensor[%zu] size is %ld.", op_desc->GetName().c_str(), i, tensor_size);
-    tiling_vec.emplace_back(tensor_size);
-    TilingAppendDfxShapeInfo(tensor->GetShape(), tiling_dfx_info_vec);
-  }
-  const auto ws = kernel_context->GetOutputPointer<gert::ContinuousVector>(gert::TilingContext::kOutputWorkspace);
-  const std::vector<int64_t> workspaces(reinterpret_cast<const size_t *>(ws->GetData()),
-                                        reinterpret_cast<const size_t *>(ws->GetData()) + ws->GetSize());
-  (void)tiling_vec.insert(tiling_vec.cend(), workspaces.cbegin(), workspaces.cend());
-  // append tensor size
-  if (tiling_vec.size() != 0UL) {
-    GE_ASSERT_SUCCESS(tiling_data->Append(tiling_vec.data(), tiling_vec.size()));
-  }
-  GELOGD("Op name[%s] append tiling data size: %lld", op_desc->GetName().c_str(), tiling_vec.size());
-  // append dfx
-  size_t dfx_info_size = sizeof(int64_t) * tiling_dfx_info_vec.size();
-  if (dfx_info_size != 0UL) {
-    size_t cap_size = tiling_data->GetCapacity();
-    // 当前opParaSize中未预留追加dfx数据的长度，此处增加判断tilingdata长度不足时不追加dfx
-    if (cap_size >= (tiling_data->GetDataSize() + dfx_info_size + sizeof(size_t))) {
-      GE_ASSERT_SUCCESS(tiling_data->Append(tiling_dfx_info_vec.data(), tiling_dfx_info_vec.size()));
-    }
-  }
-  GELOGD("Op name[%s] append tiling dfx shape size: %lld", op_desc->GetName().c_str(), tiling_dfx_info_vec.size());
-  // append total size
-  GE_ASSERT_SUCCESS(tiling_data->Append(static_cast<int64_t>(tiling_data->GetDataSize())));
-  GELOGD("Op name[%s] total tiling data size: %lld", op_desc->GetName().c_str(), tiling_data->GetDataSize());
-  return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus AtomicCleanRtParseAndTiling(const ge::NodePtr &origin_node, const ge::Operator &op,
@@ -550,7 +466,6 @@ ge::graphStatus AtomicCleanRtParseAndTiling(const ge::NodePtr &origin_node, cons
                                         space_registries[static_cast<size_t>(op_desc->GetOppImplVersion())]));
   GE_CHECK_NOTNULL(tiling_context_holder.context_);
   GE_ASSERT_GRAPH_SUCCESS((funcs->tiling)(reinterpret_cast<gert::TilingContext *>(tiling_context_holder.context_)));
-  GE_ASSERT_GRAPH_SUCCESS(PostProcMemoryCheck(op_desc, tiling_context_holder.context_));
   GE_ASSERT_GRAPH_SUCCESS(callback(tiling_context_holder.context_));
   return ge::GRAPH_SUCCESS;
 }
@@ -591,7 +506,6 @@ ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const co
                                         space_registries[static_cast<size_t>(op_desc->GetOppImplVersion())]));
   GE_CHECK_NOTNULL(tiling_context_holder.context_);
   GE_ASSERT_GRAPH_SUCCESS((funcs->tiling)(reinterpret_cast<gert::TilingContext *>(tiling_context_holder.context_)));
-  GE_ASSERT_GRAPH_SUCCESS(PostProcMemoryCheck(op_desc, tiling_context_holder.context_));
   GE_ASSERT_GRAPH_SUCCESS(callback(tiling_context_holder.context_));
   return ge::GRAPH_SUCCESS;
 }
