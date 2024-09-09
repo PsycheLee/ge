@@ -44,6 +44,15 @@ void WritePlatformFunc(CodePrinter &printer) {
   printer.AddLine("  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L1, l1Size);");
   printer.AddLine("  auto l0cSize;");
   printer.AddLine("  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_C, l0cSize);");
+  printer.AddLine("  if ((aivNum == 0) || (aicNum == 0) || (ubSize == 0) || (l1Size == 0) || (l0cSize == 0)) {");
+  printer.AddLine("    ATT_LOG(\"platform info get failed!\");");
+  printer.AddLine("    return false;");
+  printer.AddLine("  }");
+  printer.AddLine("  auto attrs = context->GetAttrs();");
+  printer.AddLine("  if (attrs == nullptr) {");
+  printer.AddLine("    ATT_LOG(\"attrs is nullptr!\");");
+  printer.AddLine("    return false;");
+  printer.AddLine("  }");
 }
 
 inline std::vector<std::string> GetVarsValidCond(
@@ -78,7 +87,6 @@ void ExtraInfoGenerator::WriteCheckFunc(const ArgsManager &args_manager,
   printer.AddLine("{");
   if (config_.with_tiling_ctx) {
     WritePlatformFunc(printer);
-    printer.AddLine("  auto attrs = context->GetAttrs();");
     for (const auto &optional_att : optional_atts) {
       auto var_name = optional_att.optional_name + "_ptr";
       printer.AddLine("  auto " + var_name + " = attrs->GetAttrPointer<" +

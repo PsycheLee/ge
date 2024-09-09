@@ -64,10 +64,11 @@ public:
     return eval_costs;
   }
 
-  void RegisterFunc(const std::string &op_type, const perf &perf_func)
+  void RegisterFunc(const std::string &op_type, const perf &perf_func, const PipeType type)
   {
     op_type_list_.emplace_back(op_type);
     func_container_[op_type] = perf_func;
+    pipeline_map_[op_type] = type;
   }
 
   perf GetFunc(const std::string &op_type)
@@ -78,6 +79,14 @@ public:
     return func_container_[op_type];
   }
 
+  PipeType GetPipeType(const std::string &op_type)
+  {
+    if (pipeline_map_.find(op_type) == pipeline_map_.end()) {
+      return PipeType::PIPE_NONE;
+    }
+    return pipeline_map_[op_type];
+  }
+
 private:
   EvalCosts() = default;
   ~EvalCosts() = default;
@@ -85,20 +94,21 @@ private:
 private:
   std::vector<std::string> op_type_list_;
   std::unordered_map<std::string, perf> func_container_;
+  std::map<std::string, PipeType> pipeline_map_;
 };
 
 class FuncRegister {
 public:
-  FuncRegister(const std::string &op_type, const perf &func)
+  FuncRegister(const std::string &op_type, const perf &func, const PipeType type)
   {
-    EvalCosts::Instance().RegisterFunc(op_type, func);
+    EvalCosts::Instance().RegisterFunc(op_type, func, type);
   }
   ~FuncRegister() = default;
 };
 
 perf GetPerfFunc(const std::string &op_type);
 
-#define REGISTER_EVAL_FUNC(op_type, func_name) \
-  FuncRegister eval_##op_type(op_type, func_name)
+#define REGISTER_EVAL_FUNC(op_type, func_name, pipe_type) \
+  FuncRegister eval_##op_type(op_type, func_name, pipe_type)
 } // namespace att
 #endif // EXPR_GEN_ARG_LIST_MANAGER_H_

@@ -14,7 +14,10 @@
  */
 #include <iostream>
 #include "gtest/gtest.h"
+#include "pass/pass_mgr.h"
+#include "parser/tuning_space.h"
 
+namespace att {
 class TestMatmulAlignPass : public ::testing::Test {
  public:
   static void TearDownTestCase()
@@ -32,3 +35,68 @@ class TestMatmulAlignPass : public ::testing::Test {
   {
   }
 };
+bool TestPass(const TuningSpacePtr &tuning_space, std::map<std::string, std::string> &matmul_config) {
+  return true;
+}
+static std::string test_pass = "test_pass";
+REGISTER_GTC_PASS(test_pass, TestPass)
+
+TEST_F(TestMatmulAlignPass, register_pass) {
+  TuningSpacePtr tuning_space = MakeShared<TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  std::map<std::string, std::string> matmul_config;
+  auto ret = ATTPassMgr::Instance().GetPass(test_pass)(tuning_space, matmul_config);
+  std::vector<PassFunc> res;
+  ATTPassMgr::Instance().GetPassList(res);
+  EXPECT_NE(res.size(), 0);
+}
+
+#ifdef OPEN_ATT_CONFIG
+TEST_F(TestMatmulAlignPass, output_empty) {
+  TuningSpacePtr tuning_space = MakeShared<TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  NodeInfo node_info;
+  node_info.trans_config = "test";
+  node_info.type = "loadTcsm";
+  tuning_space->node_infos.emplace_back(node_info);
+  std::map<std::string, std::string> matmul_config;
+  auto ret = ATTPassMgr::Instance().GetPass(matmul_align_pass)(tuning_space, matmul_config);
+  EXPECT_EQ(ret, false);
+}
+
+TEST_F(TestMatmulAlignPass, no_loadTcsm_node) {
+  TuningSpacePtr tuning_space = MakeShared<TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  NodeInfo node_info;
+  node_info.trans_config = "test";
+  node_info.type = "test";
+  tuning_space->node_infos.emplace_back(node_info);
+  std::map<std::string, std::string> matmul_config;
+  auto ret = ATTPassMgr::Instance().GetPass(matmul_align_pass)(tuning_space, matmul_config);
+  EXPECT_EQ(ret, true);
+}
+
+TEST_F(TestMatmulAlignPass, success) {
+  TuningSpacePtr tuning_space = MakeShared<TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  NodeInfo node_info;
+  node_info.trans_config = "test";
+  node_info.type = "loadTcsm";
+  TensorPtr outpur_tensor = MakeShared<Tensor>();
+  EXPECT_NE(outpur_tensor, nullptr);
+  SubAxisPtr axis1 = MakeShared<SubAxis>();
+  EXPECT_NE(axis1, nullptr);
+  axis1->name = "axis1";
+  SubAxisPtr axis2 = MakeShared<SubAxis>();
+  EXPECT_NE(axis2, nullptr);
+  axis2->name = "axis2";
+  outpur_tensor->dim_info.emplace_back(axis1);
+  outpur_tensor->dim_info.emplace_back(axis2);
+  node_info.outputs.emplace_back(outpur_tensor);
+  tuning_space->node_infos.emplace_back(node_info);
+  std::map<std::string, std::string> matmul_config;
+  auto ret = ATTPassMgr::Instance().GetPass(matmul_align_pass)(tuning_space, matmul_config);
+  EXPECT_EQ(ret, true);
+}
+#endif
+}

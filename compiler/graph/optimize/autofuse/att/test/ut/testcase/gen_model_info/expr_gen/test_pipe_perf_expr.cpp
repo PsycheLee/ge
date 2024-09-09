@@ -14,7 +14,16 @@
  */
 #include <iostream>
 #include "gtest/gtest.h"
+#include "gen_model_info.h"
+#include "test_fa_ascir_graph.h"
+#include "parser/ascend_graph_parser.h"
+#define private public
+#include "expr_gen/pipe_perf_expr.h"
+#undef private
+#include "expr_gen/arg_list_manager.h"
 
+namespace att {
+static TuningSpacePtr tuning_space = MakeShared<TuningSpace>();
 class TestPipePerfExpr : public ::testing::Test {
  public:
   static void TearDownTestCase()
@@ -27,8 +36,69 @@ class TestPipePerfExpr : public ::testing::Test {
   }
   void SetUp() override
   {
+    ascir::Graph graph("graph");
+    att::FaBeforeAutoFuse(graph);
+    att::FaAfterScheduler(graph);
+    att::FaAfterQueBufAlloc(graph);
+
+    EXPECT_NE(tuning_space, nullptr);
+    att::AscendGraphParser ascend_graph_parser(tuning_space);
+    EXPECT_EQ(ascend_graph_parser.GraphParser(graph), SUCCESS);
+    EXPECT_EQ(ArgListManager::GetInstance().LoadArgList(tuning_space), SUCCESS);
   }
   void TearDown() override
   {
   }
 };
+
+TEST_F(TestPipePerfExpr, case0)
+{
+  PipePerfExpr pipe_perf(tuning_space);
+  std::map<PipeType, Expr> pipe_costs;
+  EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs), SUCCESS);
+}
+
+TEST_F(TestPipePerfExpr, case1)
+{
+  PipePerfExpr pipe_perf(tuning_space);
+  std::unordered_set<std::string> skip_node_types = {kNodeData, kNodeWorkspace, kNodeOutput, kNodeTbufData};
+  std::map<PipeType, Expr> pipe_costs;
+  for (const auto &node : tuning_space->node_infos) {
+    // 跳过不算pipe性能的node
+    if (skip_node_types.count(node.node_type) != 0U) {
+      continue;
+    }
+    std::vector<TensorPtr> l2_inputs; // 涉及L2的tensor
+    std::map<uint32_t, uint32_t> tensor_ids; // stride==0的index
+
+    uint32_t idx = 0U;
+    bool is_input_from_l2 = false;
+    ATTLOGD("Check node[%s] input is l2.", node.name.c_str());
+    for (size_t i = 0U; i < node.inputs.size(); i++) {
+      auto input_tensor = node.inputs[i];
+      ATTLOGD("Input tensor is [%s].", input_tensor->name.c_str());
+      if (input_tensor->loc == HardwareDef::GM) {
+        auto node_type = input_tensor->node_type;
+        ATTLOGD("Owner node type is [%s].", node_type.c_str());
+        if (node_type != kNodeData) {
+          continue;
+        }
+        for (auto &stride_info : input_tensor->ori_stride) {
+          if (stride_info.is_zero) {
+            tensor_ids[idx++] = i;
+            l2_inputs.emplace_back(input_tensor);
+            break;
+          }
+        }
+      }
+    }
+    if (l2_inputs.size() != 0U) {
+      is_input_from_l2 = true;
+    }
+
+    if (is_input_from_l2) {
+      EXPECT_EQ(pipe_perf.GetL2PerfExpr(pipe_costs, node, l2_inputs, tensor_ids), SUCCESS);
+    }
+  }
+}
+}

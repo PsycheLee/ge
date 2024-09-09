@@ -14,7 +14,12 @@
  */
 #include <iostream>
 #include "gtest/gtest.h"
+#include "gen_model_info.h"
+#include "test_fa_ascir_graph.h"
+#include "parser/ascend_graph_parser.h"
+#include "expr_gen/arg_list_manager.h"
 
+namespace att {
 class TestArgListManager : public ::testing::Test {
  public:
   static void TearDownTestCase()
@@ -32,3 +37,19 @@ class TestArgListManager : public ::testing::Test {
   {
   }
 };
+
+TEST_F(TestArgListManager, case0)
+{
+  ascir::Graph graph("graph");
+  att::FaBeforeAutoFuse(graph);
+  att::FaAfterScheduler(graph);
+  att::FaAfterQueBufAlloc(graph);
+
+  TuningSpacePtr tuning_space = MakeShared<TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  att::AscendGraphParser ascend_graph_parser(tuning_space);
+  EXPECT_EQ(ascend_graph_parser.GraphParser(graph), SUCCESS);
+  EXPECT_EQ(ArgListManager::GetInstance().LoadArgList(tuning_space), SUCCESS);
+}
+
+}

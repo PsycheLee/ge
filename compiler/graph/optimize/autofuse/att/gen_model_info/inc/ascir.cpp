@@ -224,7 +224,7 @@ Axis Graph::CreateAxis(const std::string &name, Axis::Type type, const SizeExpr 
   new_axis.name = name;
   new_axis.size = size;
   new_axis.from = from;
-  new_axis.align = 1;
+  new_axis.align = 8;
   new_axis.allow_oversize_axis = false;
   new_axis.allow_unaligned_tail = true;
 

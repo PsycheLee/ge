@@ -16,8 +16,11 @@
 #include "gtest/gtest.h"
 #include "gen_model_info.h"
 #include "test_fa_ascir_graph.h"
+#define private public
 #include "parser/ascend_graph_parser.h"
+#undef private
 
+namespace att {
 class TestAscendGraphParser : public ::testing::Test {
  public:
   static void TearDownTestCase()
@@ -30,30 +33,244 @@ class TestAscendGraphParser : public ::testing::Test {
   }
   void SetUp() override
   {
+    graph = MakeShared<ascir::Graph>("graph");
+    EXPECT_NE(graph, nullptr);
+    att::FaBeforeAutoFuse(*graph);
+    att::FaAfterScheduler(*graph);
+    att::FaAfterQueBufAlloc(*graph);
   }
   void TearDown() override
   {
   }
+  std::shared_ptr<ascir::Graph> graph;
 };
-
-TEST_F(TestAscendGraphParser, case0)
-{
-  ascir::Graph graph("graph");
-  att::FaBeforeAutoFuse(graph);
-  att::FaAfterScheduler(graph);
-  att::FaAfterQueBufAlloc(graph);
-
-  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
-  EXPECT_NE(tuning_space, nullptr);
-  att::AscendGraphParser ascend_graph_parser(tuning_space);
-  EXPECT_EQ(ascend_graph_parser.GraphParser(graph), att::SUCCESS);
-}
 
 TEST_F(TestAscendGraphParser, case1)
 {
-  ascir::Graph graph("graph");
+  ascir::Graph graph1("graph");
   att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser ascend_graph_parser(tuning_space);
-  EXPECT_EQ(ascend_graph_parser.GraphParser(graph), att::SUCCESS);
+  EXPECT_EQ(ascend_graph_parser.GraphParser(graph1), att::SUCCESS);
+}
+
+extern AxisPosition ConvertAxisType(const ascir::Axis::Type &type);
+TEST_F(TestAscendGraphParser, ValidAxisTypes)
+{
+  EXPECT_EQ(ConvertAxisType(ascir::Axis::AXIS_TYPE_ORIGINAL), AxisPosition::ORIGIN);
+  EXPECT_EQ(ConvertAxisType(ascir::Axis::AXIS_TYPE_BLOCK_OUTER), AxisPosition::OUTER);
+  EXPECT_EQ(ConvertAxisType(ascir::Axis::AXIS_TYPE_BLOCK_INNER), AxisPosition::INNER);
+  EXPECT_EQ(ConvertAxisType(ascir::Axis::AXIS_TYPE_TILE_OUTER), AxisPosition::OUTER);
+  EXPECT_EQ(ConvertAxisType(ascir::Axis::AXIS_TYPE_TILE_INNER), AxisPosition::INNER);
+  EXPECT_EQ(ConvertAxisType(ascir::Axis::AXIS_TYPE_MERGED), AxisPosition::MERGED);
+}
+
+TEST_F(TestAscendGraphParser, InvalidAxisType)
+{
+  EXPECT_EQ(ConvertAxisType(static_cast<ascir::Axis::Type>(-1)), AxisPosition::POSERR);
+}
+
+TEST_F(TestAscendGraphParser, BasicOriginAxisParsing)
+{
+  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  att::AscendGraphParser parser(tuning_space);
+
+  parser.ParserOriginAxis(*graph);
+  EXPECT_EQ(parser.orig_to_first_vec_id_.size(), 7);
+  EXPECT_EQ(parser.orig_axes_info_.size(), 18);
+}
+
+TEST_F(TestAscendGraphParser, ComplexSchedInfoParsing)
+{
+  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  att::AscendGraphParser parser(tuning_space);
+
+  parser.ParserSchedInfo(*graph);
+  EXPECT_EQ(parser.axes_info_.size(), 18);
+  EXPECT_EQ(parser.exc_order_node_.size(), 34);
+  EXPECT_EQ(parser.graph_sched_info_.size(), 34);
+}
+
+TEST_F(TestAscendGraphParser, BasicSubAxisInfoCreation)
+{
+  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  att::AscendGraphParser parser(tuning_space);
+
+  att::Status status = parser.CreateSubAxisInfo(*graph);
+  EXPECT_EQ(status, SUCCESS);
+  EXPECT_EQ(parser.sub_axes_info_.size(), 18);
+  EXPECT_EQ(parser.parent_axes_info_.size(), 11);
+}
+
+TEST_F(TestAscendGraphParser, BasicSubAxisParsing)
+{
+  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  att::AscendGraphParser parser(tuning_space);
+  SubAxisPtr sub_axis_ptr = std::make_shared<SubAxis>();
+  EXPECT_NE(sub_axis_ptr, nullptr);
+
+  EXPECT_GE(graph->axis().size(), 1);
+  parser.ParserSubAxis(graph->axis()[0], *graph, sub_axis_ptr);
+  EXPECT_EQ(sub_axis_ptr->name, "b");
+  EXPECT_FALSE(sub_axis_ptr->is_bind_multi_core);
+  EXPECT_FALSE(sub_axis_ptr->enable_pad);
+  EXPECT_TRUE(sub_axis_ptr->enable_tail);
+  EXPECT_EQ(sub_axis_ptr->axis_type, AxisPosition::ORIGIN);
+  EXPECT_FALSE(sub_axis_ptr->is_split);
+  EXPECT_EQ(sub_axis_ptr->align, 8);
+  EXPECT_EQ(sub_axis_ptr->value, -1);
+  EXPECT_EQ(sub_axis_ptr->repeat.nums.size(), 1);
+  EXPECT_EQ(sub_axis_ptr->repeat.nums[0], "B");
+  EXPECT_EQ(sub_axis_ptr->repeat.dens.size(), 0);
+}
+
+TEST_F(TestAscendGraphParser, BasicPrioritySetting)
+{
+  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  att::AscendGraphParser parser(tuning_space);
+
+  ascir::Graph graph1("graph1");
+  NodeInfo node1;
+  node1.node_type = "Load";
+  node1.inputs.push_back(std::make_shared<Tensor>());
+  node1.outputs.push_back(std::make_shared<Tensor>());
+  node1.inputs[0]->dim_info.push_back(std::make_shared<SubAxis>());
+  node1.outputs[0]->dim_info.push_back(std::make_shared<SubAxis>());
+  parser.tuning_space_->node_infos.push_back(node1);
+
+  NodeInfo node2;
+  node2.node_type = "Store";
+  node2.inputs.push_back(std::make_shared<Tensor>());
+  node2.outputs.push_back(std::make_shared<Tensor>());
+  node2.inputs[0]->dim_info.push_back(std::make_shared<SubAxis>());
+  node2.outputs[0]->dim_info.push_back(std::make_shared<SubAxis>());
+  parser.tuning_space_->node_infos.push_back(node2);
+  parser.orig_axes_info_[1] = {2};
+  parser.orig_axes_info_[2] = {3};
+
+  SubAxisPtr sub_axis_ptr1 = std::make_shared<SubAxis>();
+  sub_axis_ptr1->name = "sub_axis1";
+  parser.sub_axes_info_[1] = sub_axis_ptr1;
+  SubAxisPtr sub_axis_ptr2 = std::make_shared<SubAxis>();
+  sub_axis_ptr2->name = "sub_axis2";
+  parser.sub_axes_info_[2] = sub_axis_ptr2;
+  SubAxisPtr sub_axis_ptr3 = std::make_shared<SubAxis>();
+  sub_axis_ptr3->name = "sub_axis3";
+  parser.sub_axes_info_[3] = sub_axis_ptr3;
+
+  parser.SetAxisPriority(graph1);
+  EXPECT_FALSE(sub_axis_ptr1->is_last);
+  EXPECT_FALSE(sub_axis_ptr2->is_last);
+  EXPECT_FALSE(sub_axis_ptr3->is_last);
+}
+
+TEST_F(TestAscendGraphParser, BasicAssemble)
+{
+  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  att::AscendGraphParser parser(tuning_space);
+
+  att::ContainerPtr queue_container1 = MakeShared<att::Queue>("queue_container1");
+  parser.queue_containers_[1] = queue_container1;
+  att::ContainerPtr queue_container2 = MakeShared<att::Queue>("queue_container2");
+  parser.queue_containers_[2] = queue_container2;
+  att::ContainerPtr buf_container1 = MakeShared<att::Buf>("buf_container1");
+  parser.buf_containers_[3] = buf_container1;
+  att::ContainerPtr buf_container2 = MakeShared<att::Buf>("buf_container2");
+  parser.buf_containers_[4] = buf_container2;
+
+  parser.AssembleTensorInfos();
+  ASSERT_EQ(parser.tuning_space_->containers.size(), 4);
+  EXPECT_EQ(parser.tuning_space_->containers[0]->name, "queue_container1");
+  EXPECT_EQ(parser.tuning_space_->containers[1]->name, "queue_container2");
+  EXPECT_EQ(parser.tuning_space_->containers[2]->name, "buf_container1");
+  EXPECT_EQ(parser.tuning_space_->containers[3]->name, "buf_container2");
+}
+
+TEST_F(TestAscendGraphParser, NoQueueContainers)
+{
+  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  att::AscendGraphParser parser(tuning_space);
+
+  att::ContainerPtr buf_container1 = MakeShared<att::Buf>("buf_container1");
+  parser.buf_containers_[1] = buf_container1;
+  att::ContainerPtr buf_container2 = MakeShared<att::Buf>("buf_container2");
+  parser.buf_containers_[2] = buf_container2;
+
+  parser.AssembleTensorInfos();
+  ASSERT_EQ(parser.tuning_space_->containers.size(), 2);
+  EXPECT_EQ(parser.tuning_space_->containers[0]->name, "buf_container1");
+  EXPECT_EQ(parser.tuning_space_->containers[1]->name, "buf_container2");
+}
+
+TEST_F(TestAscendGraphParser, NoBufContainers)
+{
+  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  att::AscendGraphParser parser(tuning_space);
+
+  att::ContainerPtr queue_container1 = MakeShared<att::Queue>("queue_container1");
+  parser.queue_containers_[1] = queue_container1;
+  att::ContainerPtr queue_container2 = MakeShared<att::Queue>("queue_container2");
+  parser.queue_containers_[2] = queue_container2;
+
+  parser.AssembleTensorInfos();
+  ASSERT_EQ(parser.tuning_space_->containers.size(), 2);
+  EXPECT_EQ(parser.tuning_space_->containers[0]->name, "queue_container1");
+  EXPECT_EQ(parser.tuning_space_->containers[1]->name, "queue_container2");
+}
+
+TEST_F(TestAscendGraphParser, NoContainers)
+{
+  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  att::AscendGraphParser parser(tuning_space);
+
+  parser.AssembleTensorInfos();
+  ASSERT_EQ(parser.tuning_space_->containers.size(), 0);
+}
+
+TEST_F(TestAscendGraphParser, NonSparseScenario)
+{
+  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  att::AscendGraphParser parser(tuning_space);
+
+  parser.ParserBlockDimInfo(*graph);
+  ASSERT_EQ(parser.tuning_space_->block_dim.size(), 0);
+}
+
+TEST_F(TestAscendGraphParser, BasicScenario)
+{
+  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  att::AscendGraphParser parser(tuning_space);
+
+  parser.ParserOptionalInfos(*graph);
+  ASSERT_EQ(parser.tuning_space_->optional_atts.size(), 1);
+  EXPECT_EQ(parser.tuning_space_->optional_atts[0].idx, 1);
+  EXPECT_EQ(parser.tuning_space_->optional_atts[0].optional_name, "head_num");
+  EXPECT_EQ(parser.tuning_space_->optional_atts[0].data_type, "int32_t");
+  EXPECT_EQ(parser.tuning_space_->optional_atts[0].min_value, "1");
+  EXPECT_EQ(parser.tuning_space_->optional_atts[0].max_value, "10");
+}
+
+TEST_F(TestAscendGraphParser, ConvertToTuningSpace)
+{
+  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  att::AscendGraphParser parser(tuning_space);
+
+  Status status = parser.ConvertToTuningSpace(*graph);
+  EXPECT_EQ(status, SUCCESS);
+  ASSERT_EQ(parser.tuning_space_->sub_axes.size(), 0);
+  ASSERT_EQ(parser.tuning_space_->optional_atts.size(), 1);
+  ASSERT_EQ(parser.tuning_space_->block_dim.size(), 0);
+}
 }

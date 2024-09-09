@@ -29,7 +29,8 @@
 #include "parser/tuning_space.h"
 
 namespace att {
-Status GeneralModelInfo(const ascir::Graph &graph, ModelInfo &model_info, TuningSpacePtr &tuning_space);
+Status GeneralModelInfo(const ascir::Graph &graph, ModelInfo &model_info, TuningSpacePtr &tuning_space,
+                        const uint32_t tiling_case_id = 0U);
 Status GeneralModelInfo(const std::vector<ascir::Graph> &graph_list, std::vector<ModelInfo> &model_info_list);
 Status GeneralModelInfo(const std::vector<ascir::Graph> &graph_list, std::vector<ModelInfo> &model_info_list,
                         const std::map<std::string, std::string> &options);

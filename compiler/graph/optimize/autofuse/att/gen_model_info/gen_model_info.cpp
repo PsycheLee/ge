@@ -36,7 +36,9 @@ constexpr uint32_t kVarType = 2U;
 constexpr uint32_t kDefaultAlignValue = 1U;
 const std::string kModelInfoFilePath = "./";
 
-Status GeneralModelInfo(const ascir::Graph &graph, ModelInfo &model_info, TuningSpacePtr &tuning_space) {
+Status GeneralModelInfo(const ascir::Graph &graph, ModelInfo &model_info, TuningSpacePtr &tuning_space,
+                        const uint32_t tiling_case_id) {
+  model_info.tiling_case_id = tiling_case_id;
   // step1: get tuningspace from compute graph
   ATT_CHECK_NOTNULL(tuning_space, "Create tuning space failed.");
   att::AscendGraphParser ascend_graph_parser(tuning_space);
@@ -73,7 +75,6 @@ Status GeneralModelInfo(const ascir::Graph &graph, ModelInfo &model_info, Tuning
   }
   ATTLOGD("Exe passes success.");
 #endif
-  model_info.tiling_case_id = 0U;
   return SUCCESS;
 }
 
@@ -83,11 +84,9 @@ Status GeneralModelInfo(const std::vector<ascir::Graph> &graph_list,
   // 这里打桩
   for (auto &graph : graph_list) {
     ModelInfo model_info;
-    model_info.tiling_case_id = tiling_key;
     TuningSpacePtr tuning_space = MakeShared<TuningSpace>();
-    ATT_CHK_STATUS_RET(GeneralModelInfo(graph, model_info, tuning_space), "General model info failed.");
+    ATT_CHK_STATUS_RET(GeneralModelInfo(graph, model_info, tuning_space, tiling_key++), "General model info failed.");
     model_info_list.emplace_back(model_info);
-    tiling_key++;
   }
   if (model_info_list.empty()) {
     ATTLOGE(FAILED, "No graph need convert.");

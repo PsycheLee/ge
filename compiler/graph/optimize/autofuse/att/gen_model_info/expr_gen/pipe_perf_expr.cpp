@@ -20,22 +20,23 @@
 #include "log.h"
 
 namespace att {
-void PipePerfExpr::GetTensorShapes(const NodeInfo &node, std::vector<TensorShapeInfo> &input_dims,
-                                   std::vector<TensorShapeInfo> &output_dims) {
+Status PipePerfExpr::GetTensorShapes(const NodeInfo &node, std::vector<TensorShapeInfo> &input_dims,
+                                     std::vector<TensorShapeInfo> &output_dims) {
   auto get_tensor_shapes = [this](const std::vector<TensorPtr> &tensors) {
     std::vector<TensorShapeInfo> tensor_shapes;
     for (const auto &tensor: tensors) {
       TensorShapeInfo tensor_shape;
       size_t dim_num = tensor->repeat.size();
       for (int32_t i = dim_num - 1; i >= 0; i--) {
-        if (tensor->loop_info[i]) {
-          if (tensor->orig_idx[i] == (i - static_cast<int32_t>(dim_num))) {
-            tensor_shape.dims.insert(tensor_shape.dims.begin(), GetTensorSize(tensor->repeat[i]));
-          } else {
-            tensor_shape.dims[tensor->orig_idx[i] + tensor_shape.dims.size()] = Mul(
-              tensor_shape.dims[tensor->orig_idx[i] + tensor_shape.dims.size()],
-              GetTensorSize(tensor->repeat[i]));
-          }
+        if (!tensor->loop_info[i]) {
+          continue;
+        }
+        if (tensor->orig_idx[i] == (i - static_cast<int32_t>(dim_num))) {
+          tensor_shape.dims.insert(tensor_shape.dims.begin(), GetTensorSize(tensor->repeat[i]));
+        } else {
+          tensor_shape.dims[tensor->orig_idx[i] + tensor_shape.dims.size()] = Mul(
+            tensor_shape.dims[tensor->orig_idx[i] + tensor_shape.dims.size()],
+            GetTensorSize(tensor->repeat[i]));
         }
       }
       tensor_shape.data_type = tensor->data_type;
@@ -47,6 +48,7 @@ void PipePerfExpr::GetTensorShapes(const NodeInfo &node, std::vector<TensorShape
   };
   input_dims = get_tensor_shapes(node.inputs);
   output_dims = get_tensor_shapes(node.outputs);
+  return SUCCESS;
 }
 
 Expr PipePerfExpr::GetTensorSize(SizeInfo &size_info) {
@@ -79,7 +81,7 @@ Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> 
   const auto &node_type = node.node_type;
   std::vector<TensorShapeInfo> inputs;
   std::vector<TensorShapeInfo> outputs;
-  GetTensorShapes(node, inputs, outputs);
+  ATT_CHK_STATUS_RET(GetTensorShapes(node, inputs, outputs), "Get tensor shape failed!");
   auto perf_func = EvalCosts::Instance().GetFunc(node_type);
   ATT_CHECK_NOTNULL(perf_func, "Get node type [%s] perf func failed.", node_type.c_str());
   std::map<HardwareDef, Expr> left_space;
@@ -92,7 +94,7 @@ Status PipePerfExpr::GetNodePerfWithL2(const NodeInfo &node, std::map<PipeType, 
   const auto &node_type = node.node_type;
   std::vector<TensorShapeInfo> inputs;
   std::vector<TensorShapeInfo> outputs;
-  GetTensorShapes(node, inputs, outputs);
+  ATT_CHK_STATUS_RET(GetTensorShapes(node, inputs, outputs), "Get tensor shape failed!");
   for (size_t i = 0U; i < inputs.size(); i++) {
     if (buffer_map.find(i) != buffer_map.end()) {
       HardwareDef loc = buffer_map[i];

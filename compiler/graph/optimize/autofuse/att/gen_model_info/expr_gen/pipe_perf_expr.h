@@ -33,8 +33,8 @@ public:
 
 private:
   // 把tensor信息转换为tensor shape
-  void GetTensorShapes(const NodeInfo &node, std::vector<TensorShapeInfo> &input_dims,
-                       std::vector<TensorShapeInfo> &output_dims);
+  Status GetTensorShapes(const NodeInfo &node, std::vector<TensorShapeInfo> &input_dims,
+                         std::vector<TensorShapeInfo> &output_dims);
 
   // 把tensor size_info转换为表达式，后期替换
   Expr GetTensorSize(SizeInfo &size_info);

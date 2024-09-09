@@ -254,12 +254,12 @@ Status AscendGraphParser::ParseTensorMemInfo(const ascir::TensorAttr &ascir_tens
                          ascir_tensor_info.que.buf_num;
   } else if (ascir_tensor_info.mem.alloc_type == ascir::ALLOC_TYPE_BUFFER) {
     if (buf_containers_.find(ascir_tensor_info.buf.id) == buf_containers_.end()) {
-      const std::string user_set_name = ascir_tensor_info.que.name;
+      const std::string user_set_name = ascir_tensor_info.buf.name;
       std::string name = user_set_name.empty() ? "BUF" + std::to_string(ascir_tensor_info.buf.id) :
         user_set_name;
       auto buf_ptr = MakeShared<Buf>(name);
       ATT_CHECK_NOTNULL(buf_ptr, "Create buffer failed.");
-      buf_ptr->container_id = ascir_tensor_info.que.id;
+      buf_ptr->container_id = ascir_tensor_info.buf.id;
       if (ascir_tensor_info.mem.hardware == ascir::MEM_HARDWARE_GM) {
         buf_ptr->buf_location.emplace_back(HardwareDef::GM);
       } else {

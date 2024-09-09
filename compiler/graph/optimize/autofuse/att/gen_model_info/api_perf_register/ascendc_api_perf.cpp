@@ -66,42 +66,6 @@ const std::map<std::string, Expr> kBandwidthMap = {
   {kMoveUbToGm, IntImm(32U)}
 };
 
-const std::map<std::string, PipeType> kPipelineMap = {
-  {kMoveGmToL1, PipeType::AICORE_MTE2},
-  {kMoveL2ToL1, PipeType::AICORE_MTE2},
-  {kMoveL1ToL0a, PipeType::AICORE_MTE1},
-  {kMoveL1ToL0b, PipeType::AICORE_MTE1},
-  {kMoveL0cToL2, PipeType::AIC_FIXPIPE },
-  {kMoveL0cToGm, PipeType::AIC_FIXPIPE },
-  {kComputeVector, PipeType::AICORE_VEC },
-  {kComputeCube, PipeType::AICORE_CUBE },
-  {kMoveGmToUb, PipeType::AIV_MTE2},
-  {kMoveUbToGm, PipeType::AIV_MTE3},
-  {kAbs, PipeType::AICORE_VEC},
-  {kSub, PipeType::AICORE_VEC},
-  {kDiv, PipeType::AICORE_VEC},
-  {kExp, PipeType::AICORE_VEC},
-  {kMax, PipeType::AICORE_VEC},
-  {kSum, PipeType::AICORE_VEC},
-  {kCast, PipeType::AICORE_VEC},
-  {kBroadcast, PipeType::AICORE_VEC},
-  {kMuls, PipeType::AICORE_VEC},
-  {kFlashSoftmax, PipeType::AICORE_VEC},
-  {kDropOut, PipeType::AICORE_VEC},
-  {kSelect, PipeType::AICORE_VEC},
-  {kMatMul, PipeType::AIC_MTE2},
-  {kMul, PipeType::AICORE_VEC},
-  {kAdd, PipeType::AICORE_VEC},
-  {kWhere, PipeType::AICORE_VEC},
-  {kNeg, PipeType::AICORE_VEC},
-  {kRsqrt, PipeType::AICORE_VEC},
-  {kConstant, PipeType::AICORE_VEC},
-  {kReduction, PipeType::AICORE_VEC},
-  {kStoreReduce, PipeType::AICORE_VEC},
-  {kToType, PipeType::AICORE_VEC},
-  {kSigmoid, PipeType::AICORE_VEC},
-};
-
 const auto kNd2NzStartCost = IntImm(210U);
 const auto kMte1StartCost = IntImm(26U);
 const auto kHeadCost = IntImm(4U);
@@ -144,6 +108,10 @@ perf GetPerfFunc(const std::string &op_type) {
   return EvalCosts::Instance().GetFunc(op_type);
 }
 
+PipeType GetPipeType(const std::string &op_type) {
+  return EvalCosts::Instance().GetPipeType(op_type);
+}
+
 std::map<PipeType, Expr> Copy(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                               const std::vector<TensorShapeInfo> &output_shapes,
                               const std::map<HardwareDef, Expr> &left_space) {
@@ -161,10 +129,13 @@ std::map<PipeType, Expr> Copy(const std::string &op_type, const std::vector<Tens
   if (op_type == kMoveL0cToGm) {
     dim_product = inputDimProduct;
   }
+  if (dims.size() == 0U) {
+    return perf;
+  }
   Expr data_size = Mul(dim_product, IntImm(data_type_size));
   auto cycles = Div(data_size, kBandwidthMap.at(op_type));
   auto weight = Div(IntImm(256), Sub(Mul(dims.back(), kInitA), kInitB));
-  perf[kPipelineMap.at(op_type)] = Mul(cycles, weight);
+  perf[GetPipeType(op_type)] = Mul(cycles, weight);
   return perf;
 }
 
@@ -179,11 +150,14 @@ std::map<PipeType, Expr> CopyGMtoL1(const std::string &op_type, const std::vecto
   auto data_type_size = input_shapes[0].data_type_size;
   auto dims = output_shapes[0].dims;
   Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
+  if (dims.size() == 0U) {
+    return perf;
+  }
   Expr data_size = Mul(dim_product, IntImm(data_type_size));
   auto cycles = Div(data_size, kBandwidthMap.at(op_type));
   cycles = Add(cycles, kNd2NzStartCost);
   auto weight = Div(IntImm(256), Sub(Mul(dims.back(), kInitA), kInitB));
-  perf[kPipelineMap.at(op_type)] = Mul(cycles, weight);
+  perf[GetPipeType(op_type)] = Mul(cycles, weight);
   return perf;
 }
 
@@ -198,11 +172,14 @@ std::map<PipeType, Expr> CopyFromL1(const std::string &op_type, const std::vecto
   auto data_type_size = input_shapes[0].data_type_size;
   auto dims = output_shapes[0].dims;
   Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
+  if (dims.size() == 0U) {
+    return perf;
+  }
   Expr data_size = Mul(dim_product, IntImm(data_type_size));
   auto cycles = Div(data_size, kBandwidthMap.at(op_type));
   cycles = Add(cycles, kMte1StartCost);
   auto weight = Div(IntImm(256), Sub(Mul(dims.back(), kInitA), kInitB));
-  perf[kPipelineMap.at(op_type)] = Mul(cycles, weight);
+  perf[GetPipeType(op_type)] = Mul(cycles, weight);
   return perf;
 }
 
@@ -228,7 +205,7 @@ std::map<PipeType, Expr> CubeCompute(const std::string &op_type, const std::vect
       cycles = Mul(cycles, Div(Add(length, IntImm(15)), IntImm(16)));
     }
   }
-  perf[kPipelineMap.at(op_type)] = cycles;
+  perf[GetPipeType(op_type)] = cycles;
   return perf;
 }
 
@@ -245,11 +222,14 @@ std::map<PipeType, Expr> VectorCompute(const std::string &op_type, const std::ve
   auto data_type_size = input_shapes[0].data_type_size > output_shapes[0].data_type_size ?
                         input_shapes[0].data_type_size : output_shapes[0].data_type_size;
   Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
+  if (dims.size() == 0U) {
+    return perf;
+  }
   Expr data_size = Mul(dim_product, IntImm(data_type_size));
   auto cycles = Div(data_size, IntImm(128));
   auto weight = Div(IntImm(256), Sub(Mul(dims.back(), kInitA), kInitB));
   cycles = Mul(cycles, weight);
-  perf[kPipelineMap.at(op_type)] = Add(cycles, kHeadCost);
+  perf[GetPipeType(op_type)] = Add(cycles, kHeadCost);
   return perf;
 }
 
@@ -259,7 +239,7 @@ std::map<PipeType, Expr> Sigmoid(const std::string &op_type, const std::vector<T
                                  const std::map<HardwareDef, Expr> &left_space) {
   std::map<PipeType, Expr> perf;
   perf = VectorCompute(op_type, input_shapes, output_shapes, left_space);
-  perf[kPipelineMap.at(op_type)] = Mul(perf[kPipelineMap.at(op_type)], IntImm(3));
+  perf[GetPipeType(op_type)] = Mul(perf[GetPipeType(op_type)], IntImm(3));
   return perf;
 }
 
@@ -348,10 +328,13 @@ std::map<PipeType, Expr> AddCompute(const std::string &op_type, const std::vecto
   auto dims = input_shapes[0].dims;
   auto data_type_size = input_shapes[0].data_type_size;
   Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
+  if (dims.size() == 0U) {
+    return perf;
+  }
   auto cycles = Div(dim_product, t);
   auto weight = Add(Div(a, Add(dims.back(), b)), c);
   cycles = Mul(cycles, weight);
-  perf[kPipelineMap.at(op_type)] = Add(cycles, h);
+  perf[GetPipeType(op_type)] = Add(cycles, h);
   return perf;
 }
 
@@ -372,10 +355,13 @@ std::map<PipeType, Expr> MulsCompute(const std::string &op_type, const std::vect
   auto dims = input_shapes[0].dims;
   auto data_type_size = input_shapes[0].data_type_size;
   Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
+  if (dims.size() == 0U) {
+    return perf;
+  }
   auto cycles = Div(dim_product, t);
   auto weight = Add(Div(a, Add(dims.back(), b)), c);
   cycles = Mul(cycles, weight);
-  perf[kPipelineMap.at(op_type)] = Add(cycles, h);
+  perf[GetPipeType(op_type)] = Add(cycles, h);
   return perf;
 }
 
@@ -396,10 +382,13 @@ std::map<PipeType, Expr> MulCompute(const std::string &op_type, const std::vecto
   auto dims = input_shapes[0].dims;
   auto data_type_size = input_shapes[0].data_type_size;
   Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
+  if (dims.size() == 0U) {
+    return perf;
+  }
   auto cycles = Div(dim_product, t);
   auto weight = Add(Div(a, Add(dims.back(), b)), c);
   cycles = Mul(cycles, weight);
-  perf[kPipelineMap.at(op_type)] = Add(cycles, h);
+  perf[GetPipeType(op_type)] = Add(cycles, h);
   return perf;
 }
 
@@ -420,10 +409,13 @@ std::map<PipeType, Expr> DropoutCompute(const std::string &op_type, const std::v
   auto dims = input_shapes[0].dims;
   auto data_type_size = input_shapes[0].data_type_size;
   Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
+  if (dims.size() == 0U) {
+    return perf;
+  }
   auto cycles = Div(dim_product, t);
   auto weight = Add(Div(a, Add(dims.back(), b)), c);
   cycles = Mul(cycles, weight);
-  perf[kPipelineMap.at(op_type)] = Add(cycles, h);
+  perf[GetPipeType(op_type)] = Add(cycles, h);
   return perf;
 }
 
@@ -444,10 +436,13 @@ std::map<PipeType, Expr> SelectCompute(const std::string &op_type, const std::ve
   auto dims = input_shapes[0].dims;
   auto data_type_size = input_shapes[0].data_type_size;
   Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
+  if (dims.size() == 0U) {
+    return perf;
+  }
   auto cycles = Div(dim_product, t);
   auto weight = Add(Div(a, Add(dims.back(), b)), c);
   cycles = Mul(cycles, weight);
-  perf[kPipelineMap.at(op_type)] = Add(cycles, h);
+  perf[GetPipeType(op_type)] = Add(cycles, h);
   return perf;
 }
 
@@ -468,10 +463,13 @@ std::map<PipeType, Expr> DivCompute(const std::string &op_type, const std::vecto
   auto dims = input_shapes[0].dims;
   auto data_type_size = input_shapes[0].data_type_size;
   Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
+  if (dims.size() == 0U) {
+    return perf;
+  }
   auto cycles = Div(dim_product, t);
   auto weight = Add(Div(a, Add(dims.back(), b)), c);
   cycles = Mul(cycles, weight);
-  perf[kPipelineMap.at(op_type)] = Add(cycles, h);
+  perf[GetPipeType(op_type)] = Add(cycles, h);
   return perf;
 }
 
@@ -480,7 +478,7 @@ std::map<PipeType, Expr> CastCompute(const std::string &op_type, const std::vect
                                     const std::map<HardwareDef, Expr> &left_space) {
   Expr constant = IntImm(18);
   std::map<PipeType, Expr> perf;
-  perf[kPipelineMap.at(op_type)] = constant;
+  perf[GetPipeType(op_type)] = constant;
   return perf;
 }
 
@@ -501,10 +499,13 @@ std::map<PipeType, Expr> SoftmaxFlashV2(const std::string &op_type, const std::v
   auto dims = input_shapes[0].dims;
   auto data_type_size = input_shapes[0].data_type_size;
   Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
+  if (dims.size() == 0U) {
+    return perf;
+  }
   auto cycles = Div(dim_product, t);
   auto weight = Add(Div(a, Add(dims.back(), b)), c);
   cycles = Mul(cycles, weight);
-  perf[kPipelineMap.at(op_type)] = Add(cycles, h);
+  perf[GetPipeType(op_type)] = Add(cycles, h);
   return perf;
 }
 
@@ -564,10 +565,13 @@ std::map<PipeType, Expr> LoadApi(const std::string &op_type, const std::vector<T
   }
   auto dims = output_shapes[0].dims;
   Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
+  if (dims.size() == 0U) {
+    return perf;
+  }
   auto cycles = Div(dim_product, t);
   auto weight = Add(Div(a, Add(dims.back(), b)), c);
   cycles = Mul(cycles, weight);
-  perf[kPipelineMap.at(op_type)] = Add(cycles, h);
+  perf[GetPipeType(op_type)] = Add(cycles, h);
   return perf;
 }
 
@@ -600,45 +604,48 @@ std::map<PipeType, Expr> StoreApi(const std::string &op_type, const std::vector<
   auto dims = input_shapes[0].dims;
   auto data_type_size = input_shapes[0].data_type_size;
   Expr dim_product = accumulate(dims.begin(), dims.end(), IntImm(1), [](Expr a, Expr b) { return Mul(a, b); });
+  if (dims.size() == 0U) {
+    return perf;
+  }
   auto cycles = Div(dim_product, t);
   auto weight = Add(Div(a, Add(dims.back(), b)), c);
   cycles = Mul(cycles, weight);
-  perf[kPipelineMap.at(op_type)] = Add(cycles, h);
+  perf[GetPipeType(op_type)] = Add(cycles, h);
   return perf;
 }
 
-REGISTER_EVAL_FUNC(kMoveGmToL1, CopyGMtoL1);
-REGISTER_EVAL_FUNC(kMoveL2ToL1, Copy);
-REGISTER_EVAL_FUNC(kMoveL1ToL0a, CopyFromL1);
-REGISTER_EVAL_FUNC(kMoveL1ToL0b, CopyFromL1);
-REGISTER_EVAL_FUNC(kMoveL0cToL2, Copy);
-REGISTER_EVAL_FUNC(kMoveL0cToGm, Copy);
-REGISTER_EVAL_FUNC(kComputeVector, VectorCompute);
-REGISTER_EVAL_FUNC(kComputeCube, CubeCompute);
-REGISTER_EVAL_FUNC(kAbs, VectorCompute);
-REGISTER_EVAL_FUNC(kMoveUbToGm, StoreApi);
-REGISTER_EVAL_FUNC(kMoveGmToUb, LoadApi);
-REGISTER_EVAL_FUNC(kExp, VectorCompute);
-REGISTER_EVAL_FUNC(kSub, VectorCompute);
-REGISTER_EVAL_FUNC(kDiv, DivCompute);
-REGISTER_EVAL_FUNC(kMax, VectorCompute);
-REGISTER_EVAL_FUNC(kSum, VectorCompute);
-REGISTER_EVAL_FUNC(kCast, CastCompute);
-REGISTER_EVAL_FUNC(kBroadcast, VectorCompute);
-REGISTER_EVAL_FUNC(kMul, MulCompute);
-REGISTER_EVAL_FUNC(kNeg, VectorCompute);
-REGISTER_EVAL_FUNC(kAdd, AddCompute);
-REGISTER_EVAL_FUNC(kWhere, VectorCompute);
-REGISTER_EVAL_FUNC(kRsqrt, VectorCompute);
-REGISTER_EVAL_FUNC(kConstant, VectorCompute);
-REGISTER_EVAL_FUNC(kReduction, VectorCompute);
-REGISTER_EVAL_FUNC(kStoreReduce, VectorCompute);
-REGISTER_EVAL_FUNC(kToType, VectorCompute);
-REGISTER_EVAL_FUNC(kSigmoid, Sigmoid);
-REGISTER_EVAL_FUNC(kMuls, MulsCompute);
-REGISTER_EVAL_FUNC(kFlashSoftmax, SoftmaxFlashV2);
-REGISTER_EVAL_FUNC(kDropOut, DropoutCompute);
-REGISTER_EVAL_FUNC(kSelect, SelectCompute);
-REGISTER_EVAL_FUNC(kMatMul, MatmulCompute);
+REGISTER_EVAL_FUNC(kMoveGmToL1, CopyGMtoL1, PipeType::AICORE_MTE2);
+REGISTER_EVAL_FUNC(kMoveL2ToL1, Copy, PipeType::AICORE_MTE2);
+REGISTER_EVAL_FUNC(kMoveL1ToL0a, CopyFromL1, PipeType::AICORE_MTE1);
+REGISTER_EVAL_FUNC(kMoveL1ToL0b, CopyFromL1, PipeType::AICORE_MTE1);
+REGISTER_EVAL_FUNC(kMoveL0cToL2, Copy, PipeType::AIC_FIXPIPE);
+REGISTER_EVAL_FUNC(kMoveL0cToGm, Copy, PipeType::AIC_FIXPIPE);
+REGISTER_EVAL_FUNC(kComputeVector, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kComputeCube, CubeCompute, PipeType::AICORE_CUBE);
+REGISTER_EVAL_FUNC(kAbs, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kMoveUbToGm, StoreApi, PipeType::AIV_MTE3);
+REGISTER_EVAL_FUNC(kMoveGmToUb, LoadApi, PipeType::AIV_MTE2);
+REGISTER_EVAL_FUNC(kExp, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kSub, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kDiv, DivCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kMax, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kSum, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kCast, CastCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kBroadcast, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kMul, MulCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kNeg, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kAdd, AddCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kWhere, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kRsqrt, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kConstant, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kReduction, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kStoreReduce, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kToType, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kSigmoid, Sigmoid, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kMuls, MulsCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kFlashSoftmax, SoftmaxFlashV2, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kDropOut, DropoutCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kSelect, SelectCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kMatMul, MatmulCompute, PipeType::AIC_MTE2);
 } // namespace att
 
