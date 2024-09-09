@@ -16,15 +16,18 @@
 #include "ut/ge/ffts_plus_proto_tools.h"
 #include "framework/common/types.h"
 #include "graph/manager/mem_manager.h"
+#include "runtime_stub.h"
 
 using namespace std;
 
 namespace ge {
 class UtestModelUtils : public testing::Test {
  protected:
-  void SetUp() {}
+  void SetUp() {
+    RTS_STUB_SETUP();
+  }
   void TearDown() {
-
+    RTS_STUB_TEARDOWN();
   }
 };
 
@@ -515,5 +518,14 @@ TEST_F(UtestModelUtils, GetGeRootModels_Suspend) {
   ge::PneModelPtr flow_model = nullptr;
   std::vector<std::shared_ptr<ge::PneModel>> result;
   ModelUtils::GetGeRootModels(flow_model, result);
+}
+
+TEST_F(UtestModelUtils, SetDevice_ResetDevice_failure) {
+  RTS_STUB_RETURN_VALUE(rtSetDeviceV2, rtError_t, -1);
+  EXPECT_NE(ModelUtils::SetDevice(0, 0), SUCCESS);
+  RTS_STUB_RETURN_VALUE(rtSetDie, rtError_t, -1);
+  EXPECT_NE(ModelUtils::SetDevice(0, 0), SUCCESS);
+  RTS_STUB_RETURN_VALUE(rtDeviceReset, rtError_t, -1);
+  EXPECT_NE(ModelUtils::ResetDevice(0), SUCCESS);
 }
 }  // namespace ge

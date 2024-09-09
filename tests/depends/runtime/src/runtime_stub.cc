@@ -38,10 +38,12 @@ static uint32_t g_rt_model_id = 0;
 #define ADD_STUB_RETURN_VALUE(FUNC, TYPE) std::vector<TYPE> g_Stub_##FUNC##_RETURN
 
 #define GET_STUB_RETURN_VALUE(FUNC, TYPE, DEFAULT) ({   \
-  TYPE result = DEFAULT;                                \
+  TYPE result;                                          \
   if (!g_Stub_##FUNC##_RETURN.empty()) {                \
     result = g_Stub_##FUNC##_RETURN.back();             \
     g_Stub_##FUNC##_RETURN.pop_back();                  \
+  } else {                                              \
+    result = DEFAULT;                                   \
   }                                                     \
   result;                                               \
 })
@@ -172,6 +174,11 @@ rtError_t RuntimeStub::rtMemcpy(void *dst, uint64_t dest_max, const void *src, u
   if (!std::string(&record_path[0]).empty()) {
     return RT_ERROR_NONE;
   }
+
+  if (__FUNCTION__ == g_runtime_stub_mock) {
+    return -1;
+  }
+
   if (dst != nullptr && src != nullptr) {
     dest_max = std::min(dest_max, reserve_mem_size_);
     memcpy_s(dst, dest_max, src, count);
@@ -477,6 +484,14 @@ void rtStubTearDown() {
   DEL_STUB_RETURN_VALUE(rtNotifyWait, rtError_t);
   DEL_STUB_RETURN_VALUE(rtGetNotifyID, rtError_t);
   DEL_STUB_RETURN_VALUE(rtQueryFunctionRegistered, rtError_t);
+
+  DEL_STUB_RETURN_VALUE(rtMalloc, rtError_t);
+  DEL_STUB_RETURN_VALUE(rtMemcpy, rtError_t);
+  DEL_STUB_RETURN_VALUE(rtDatadumpInfoLoad, rtError_t);
+
+  DEL_STUB_RETURN_VALUE(rtSetDie, rtError_t);
+  DEL_STUB_RETURN_VALUE(rtSetDeviceV2, rtError_t);
+  DEL_STUB_RETURN_VALUE(rtDeviceReset, rtError_t);
 }
 
 ADD_STUB_RETURN_VALUE(rtGetDevice, rtError_t);
@@ -639,8 +654,10 @@ rtError_t rtMemset(void *dev_ptr, uint64_t dest_max, uint32_t value, uint64_t co
   return RT_ERROR_NONE;
 }
 
+ADD_STUB_RETURN_VALUE(rtMalloc, rtError_t);
 rtError_t rtMalloc(void **dev_ptr, uint64_t size, rtMemType_t type, uint16_t moduleId) {
-  return ge::RuntimeStub::GetInstance()->rtMalloc(dev_ptr, size, type, moduleId);
+  return GET_STUB_RETURN_VALUE(rtMalloc, rtError_t,
+    ge::RuntimeStub::GetInstance()->rtMalloc(dev_ptr, size, type, moduleId));
 }
 
 rtError_t rtFree(void *dev_ptr) {
@@ -671,9 +688,18 @@ rtError_t rtStreamDestroyForce(rtStream_t stream) {
 
 rtError_t rtModelAbort(rtModel_t model) { return RT_ERROR_NONE; }
 
-rtError_t rtSetDie(int32_t die) { return RT_ERROR_NONE; }
+ADD_STUB_RETURN_VALUE(rtSetDie, rtError_t);
+rtError_t rtSetDie(int32_t die) {
+  return GET_STUB_RETURN_VALUE(rtSetDie, rtError_t, RT_ERROR_NONE);
+}
+
 rtError_t rtSetDevice(int32_t device) { return RT_ERROR_NONE; }
-rtError_t rtSetDeviceV2(int32_t device, rtDeviceMode deviceMode) { return RT_ERROR_NONE; }
+
+ADD_STUB_RETURN_VALUE(rtSetDeviceV2, rtError_t);
+rtError_t rtSetDeviceV2(int32_t device, rtDeviceMode deviceMode) {
+  return GET_STUB_RETURN_VALUE(rtSetDeviceV2, rtError_t, RT_ERROR_NONE);
+}
+
 rtError_t rtGetDeviceIndexByPhyId(uint32_t phyId, uint32_t *devIndex) {
   return RT_ERROR_NONE;
 }
@@ -730,11 +756,10 @@ rtError_t rtStreamSynchronizeWithTimeout(rtStream_t stm, int32_t timeout) {
   return ge::RuntimeStub::GetInstance()->rtStreamSynchronizeWithTimeout(stm, timeout);
 }
 
+ADD_STUB_RETURN_VALUE(rtMemcpy, rtError_t);
 rtError_t rtMemcpy(void *dst, uint64_t dest_max, const void *src, uint64_t count, rtMemcpyKind_t kind) {
-  if (std::string(__FUNCTION__) == g_runtime_stub_mock) {
-    return -1;
-  }
-  return ge::RuntimeStub::GetInstance()->rtMemcpy(dst, dest_max, src, count, kind);
+  return GET_STUB_RETURN_VALUE(rtMemcpy, rtError_t,
+    ge::RuntimeStub::GetInstance()->rtMemcpy(dst, dest_max, src, count, kind));
 }
 
 rtError_t rtCmoAddrTaskLaunch(void *cmoAddrInfo, uint64_t destMax, rtCmoOpCode_t cmoOpCode,
@@ -809,7 +834,10 @@ rtError_t rtGetDeviceInfo(uint32_t device_id, int32_t module_type, int32_t info_
   return RT_ERROR_NONE;
 }
 
-rtError_t rtDeviceReset(int32_t device) { return RT_ERROR_NONE; }
+ADD_STUB_RETURN_VALUE(rtDeviceReset, rtError_t);
+rtError_t rtDeviceReset(int32_t device) {
+  return GET_STUB_RETURN_VALUE(rtDeviceReset, rtError_t, RT_ERROR_NONE);
+}
 
 rtError_t rtGetVisibleDeviceIdByLogicDeviceId(const int32_t logicDeviceId, int32_t * const visibleDeviceId) {
   return RT_ERROR_NONE;
@@ -1171,8 +1199,10 @@ rtError_t rtStreamSwitchEx(void *ptr, rtCondition_t condition, void *value_ptr, 
 
 rtError_t rtStreamActive(rtStream_t active_stream, rtStream_t stream) { return RT_ERROR_NONE; }
 
+ADD_STUB_RETURN_VALUE(rtDatadumpInfoLoad, rtError_t);
 rtError_t rtDatadumpInfoLoad(const void *dump_info, uint32_t length) {
-  return ge::RuntimeStub::GetInstance()->rtDatadumpInfoLoad(dump_info, length);
+  return GET_STUB_RETURN_VALUE(rtDatadumpInfoLoad, rtError_t,
+    ge::RuntimeStub::GetInstance()->rtDatadumpInfoLoad(dump_info, length));
 }
 
 rtError_t rtAicpuInfoLoad(const void *aicpuInfo, uint32_t length) {

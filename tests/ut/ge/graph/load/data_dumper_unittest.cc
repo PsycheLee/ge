@@ -15,15 +15,20 @@
 #include "graph/load/model_manager/davinci_model.h"
 #include "common/sgt_slice_type.h"
 #include "macro_utils/dt_public_unscope.h"
+#include "runtime_stub.h"
 
 using namespace std;
 
 namespace ge {
 class UtestDataDumper : public testing::Test {
  protected:
-  void SetUp() {}
+  void SetUp() {
+    RTS_STUB_SETUP();
+  }
 
-  void TearDown() {}
+  void TearDown() {
+    RTS_STUB_TEARDOWN();
+  }
 };
 
 std::vector<void *> stub_get_output_addrs(const RuntimeParam &model_param, ConstOpDescPtr op_desc) {
@@ -60,6 +65,34 @@ TEST_F(UtestDataDumper, LoadDumpInfo_success) {
   data_dumper.UnloadDumpInfo();
   data_dumper.ReLoadDumpInfo();
   data_dumper.UnloadDumpInfo();
+}
+
+TEST_F(UtestDataDumper, ExecuteDumpInfo_failure) {
+  RuntimeParam param;
+  DataDumper dumper(&param);
+  toolkit::aicpu::dump::OpMappingInfo mapping;
+
+  // Trying to dump empty OpMappingInfo.
+  EXPECT_EQ(dumper.ExecuteLoadDumpInfo(mapping), PARAM_INVALID);
+  EXPECT_EQ(dumper.ExecuteUnLoadDumpInfo(mapping), PARAM_INVALID);
+
+  // Initialize something in OpMappingInfo.
+  mapping.set_dump_path("/tmp/dummy/");
+
+  RTS_STUB_RETURN_VALUE(rtMalloc, rtError_t, -1);
+  EXPECT_NE(dumper.ExecuteLoadDumpInfo(mapping), SUCCESS);
+  RTS_STUB_RETURN_VALUE(rtMalloc, rtError_t, -1);
+  EXPECT_NE(dumper.ExecuteUnLoadDumpInfo(mapping), SUCCESS);
+
+  RTS_STUB_RETURN_VALUE(rtMemcpy, rtError_t, -1);
+  EXPECT_NE(dumper.ExecuteLoadDumpInfo(mapping), SUCCESS);
+  RTS_STUB_RETURN_VALUE(rtMemcpy, rtError_t, -1);
+  EXPECT_NE(dumper.ExecuteUnLoadDumpInfo(mapping), SUCCESS);
+
+  RTS_STUB_RETURN_VALUE(rtDatadumpInfoLoad, rtError_t, -1);
+  EXPECT_NE(dumper.ExecuteLoadDumpInfo(mapping), SUCCESS);
+  RTS_STUB_RETURN_VALUE(rtDatadumpInfoLoad, rtError_t, -1);
+  EXPECT_NE(dumper.ExecuteUnLoadDumpInfo(mapping), SUCCESS);
 }
 
 TEST_F(UtestDataDumper, buildtask_success) {
