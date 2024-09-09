@@ -44,6 +44,7 @@ const std::string kUdfBuildInBinName = "libbuilt_in_flowfunc.so";
 const std::string kUdfBuildInFuncNamePrefix = "_BuiltIn_";
 constexpr const char *kAttrNameDataFlowHeavyLoad = "_dflow_heavy_load";
 constexpr const char *kCpuNumAttrName = "__cpu_num";
+constexpr const char *kBufferConfig = "_user_buf_cfg";
 
 std::string GetUdfModelNameByFileName(const std::string &om_file) {
   const auto start_idx = om_file.find_last_of("/") + 1;
@@ -68,6 +69,7 @@ Status UdfModelBuilder::Build(UdfModel &udf_model) const {
   (void)AttrUtils::GetBool(graph, kAttrNameDataFlowHeavyLoad, is_heavy_load);
   GELOGD("model[%s] attr[%s]=%d.", graph->GetName().c_str(), kAttrNameDataFlowHeavyLoad,
          static_cast<int32_t>(is_heavy_load));
+  auto buffer_configs =graph->TryGetExtAttr<std::vector<CompileConfigJson::BufCfg>>(kBufferConfig, {});
   for (const NodePtr &node : graph->GetDirectNode()) {
     GE_CHECK_NOTNULL(node);
     OpDescPtr op_desc = node->GetOpDesc();
@@ -88,32 +90,50 @@ Status UdfModelBuilder::Build(UdfModel &udf_model) const {
     GE_CHK_BOOL_RET_STATUS(!has_udf, FAILED, "The graph[%s] has more than one udf op, only support one udf op.",
                            graph->GetName().c_str());
     has_udf = true;
-
-    std::string resource_type;
-    if (ge::AttrUtils::GetStr(op_desc, kUdfAttrNameFinalLocation, resource_type)) {
-      GELOGI("Get final location[%s] from Node[%s].", resource_type.c_str(), op_desc->GetName().c_str());
-    } else {
-      (void)AttrUtils::GetStr(op_desc, kUdfAttrNameProcessorType, resource_type);
-    }
-    GE_CHK_STATUS_RET(SetDeployResource(op_desc, udf_model, is_heavy_load, resource_type),
-                      "Failed to set deploy resource for graph[%s]", graph->GetName().c_str());
-    udf::UdfModelDef &udf_model_def = udf_model.MutableUdfModelDef();
-    udf::UdfDef *udf_def = udf_model_def.add_udf_def();
-    GE_CHECK_NOTNULL(udf_def);
-    GE_CHK_STATUS_RET(BuildUdfDef(op_desc, *udf_def), "Failed to build UdfDef from op[%s].",
-                      op_desc->GetName().c_str());
-    if (op_desc->HasAttr(dflow::ATTR_NAME_FLOW_FUNC_INVOKE_KEYS)) {
-      std::vector<std::string> invoke_keys;
-      GE_CHK_BOOL_RET_STATUS(AttrUtils::GetListStr(op_desc, dflow::ATTR_NAME_FLOW_FUNC_INVOKE_KEYS, invoke_keys),
-                             FAILED, "Failed to get attr[%s] from op[%s].", dflow::ATTR_NAME_FLOW_FUNC_INVOKE_KEYS,
-                             op_desc->GetName().c_str());
-      GE_CHK_BOOL_RET_STATUS(AttrUtils::SetListStr(graph, dflow::ATTR_NAME_FLOW_FUNC_INVOKE_KEYS, invoke_keys), FAILED,
-                             "Failed to set attr[%s] to graph[%s].", dflow::ATTR_NAME_FLOW_FUNC_INVOKE_KEYS,
-                             graph->GetName().c_str());
-    }
-    GE_CHK_STATUS_RET(GenReleasePackage(udf_model, op_desc, resource_type, graph), "Set release lib to udf failed.");
+    GE_CHK_STATUS_RET(BuildFlowFuncOp(op_desc, is_heavy_load, graph, buffer_configs, udf_model),
+                      "Build flow func op failed.");
   }
   GE_DUMP(graph, "After_UDF_Build");
+  return SUCCESS;
+}
+
+Status UdfModelBuilder::BuildFlowFuncOp(const OpDescPtr &op_desc, const bool is_heavy_load,
+                                        const ComputeGraphPtr &graph,
+                                        const std::vector<CompileConfigJson::BufCfg> &buffer_configs,
+                                        UdfModel &udf_model) const {
+  std::string resource_type;
+  if (ge::AttrUtils::GetStr(op_desc, kUdfAttrNameFinalLocation, resource_type)) {
+    GELOGI("Get final location[%s] from Node[%s].", resource_type.c_str(), op_desc->GetName().c_str());
+  } else {
+    (void)AttrUtils::GetStr(op_desc, kUdfAttrNameProcessorType, resource_type);
+  }
+  GE_CHK_STATUS_RET(SetDeployResource(op_desc, udf_model, is_heavy_load, resource_type),
+                    "Failed to set deploy resource for graph[%s]", graph->GetName().c_str());
+  udf::UdfModelDef &udf_model_def = udf_model.MutableUdfModelDef();
+  udf::UdfDef *udf_def = udf_model_def.add_udf_def();
+  GE_CHECK_NOTNULL(udf_def);
+  for (const auto &cfg : buffer_configs) {
+    auto *cfg_proto = udf_def->add_user_buf_cfg();
+    GE_CHECK_NOTNULL(cfg_proto);
+    cfg_proto->set_total_size(cfg.total_size);
+    cfg_proto->set_blk_size(cfg.blk_size);
+    cfg_proto->set_max_buf_size(cfg.max_buf_size);
+    cfg_proto->set_page_type(cfg.page_type);
+    GELOGI("Set user buffer config for UdfDef from op[%s].{ total_size:%u, blk_size:%u, max_buf_size:%u, page_type:%s }",
+        op_desc->GetName().c_str(), cfg.total_size, cfg.blk_size, cfg.max_buf_size, cfg.page_type.c_str());
+  }
+  GE_CHK_STATUS_RET(BuildUdfDef(op_desc, *udf_def), "Failed to build UdfDef from op[%s].",
+                    op_desc->GetName().c_str());
+  if (op_desc->HasAttr(dflow::ATTR_NAME_FLOW_FUNC_INVOKE_KEYS)) {
+    std::vector<std::string> invoke_keys;
+    GE_CHK_BOOL_RET_STATUS(AttrUtils::GetListStr(op_desc, dflow::ATTR_NAME_FLOW_FUNC_INVOKE_KEYS, invoke_keys),
+                           FAILED, "Failed to get attr[%s] from op[%s].", dflow::ATTR_NAME_FLOW_FUNC_INVOKE_KEYS,
+                           op_desc->GetName().c_str());
+    GE_CHK_BOOL_RET_STATUS(AttrUtils::SetListStr(graph, dflow::ATTR_NAME_FLOW_FUNC_INVOKE_KEYS, invoke_keys), FAILED,
+                           "Failed to set attr[%s] to graph[%s].", dflow::ATTR_NAME_FLOW_FUNC_INVOKE_KEYS,
+                           graph->GetName().c_str());
+    }
+  GE_CHK_STATUS_RET(GenReleasePackage(udf_model, op_desc, resource_type, graph), "Set release lib to udf failed.");
   return SUCCESS;
 }
 
@@ -133,24 +153,21 @@ Status UdfModelBuilder::SetDeployResource(const OpDescPtr &op_desc, UdfModel &ud
 
 Status UdfModelBuilder::BuildUdfDef(const OpDescPtr &op_desc, udf::UdfDef &udf_def) const {
   udf_def.set_name(op_desc->GetName());
-  GE_CHK_STATUS_RET(SetFuncNameAndInputOutputMaps(op_desc, udf_def),
-                    "Failed to set func_name and inputs/outputs map for UdfDef from op[%s].",
-                    op_desc->GetName().c_str());
+  GE_CHK_STATUS_RET(SetFuncNameAndInputOutputMaps(op_desc, udf_def), "Failed to set func_name and inputs/outputs map "
+      "for UdfDef from op[%s].", op_desc->GetName().c_str());
   std::string release_pkg_path;
   if (AttrUtils::GetStr(op_desc, kUdfAttrNameReleaseLib, release_pkg_path)) {
     if (release_pkg_path.empty()) {
       const auto &func_inputs_map = udf_def.func_inputs_map();
       if (func_inputs_map.empty()) {
         const auto &func_name = udf_def.func_name();
-        GE_CHK_BOOL_RET_STATUS(func_name.find("_BuiltIn_") == 0, FAILED,
-                               "func[%s] release pkg path is empty, but not built in func, op[%s].", func_name.c_str(),
-                               op_desc->GetName().c_str());
+        GE_CHK_BOOL_RET_STATUS(func_name.find("_BuiltIn_") == 0, FAILED, "func[%s] release pkg path is empty, "
+            "but not built in func, op[%s].", func_name.c_str(), op_desc->GetName().c_str());
       } else {
         for (const auto &func_input_map : func_inputs_map) {
           const auto &func_name = func_input_map.first;
-          GE_CHK_BOOL_RET_STATUS(func_name.find("_BuiltIn_") == 0, FAILED,
-                                 "func[%s] release pkg path is empty, but not built in func, op[%s].",
-                                 func_name.c_str(), op_desc->GetName().c_str());
+          GE_CHK_BOOL_RET_STATUS(func_name.find("_BuiltIn_") == 0, FAILED, "func[%s] release pkg path is empty, "
+              "but not built in func, op[%s].", func_name.c_str(), op_desc->GetName().c_str());
         }
       }
       udf_def.set_bin_name(kUdfBuildInBinName);
