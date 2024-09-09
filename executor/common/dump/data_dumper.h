@@ -153,12 +153,12 @@ class DataDumper {
 
   // Build task info of op mapping info
   Status BuildTaskInfoForDumpOutput(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info,
-                                    const InnerDumpInfo &dumo_info, toolkit::aicpu::dump::Task &task);
+                                    const InnerDumpInfo &dump_info, toolkit::aicpu::dump::Task &task);
   Status BuildTaskInfoForDumpInput(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info,
                                    const InnerDumpInfo &dump_info, toolkit::aicpu::dump::Task &task);
   Status BuildTaskInfoForDumpAllorOpDebug(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info,
                                           const InnerDumpInfo &dump_info, toolkit::aicpu::dump::Task &task);
-  void InitAicpuDumpTask(const InnerDumpInfo &dump_info, toolkit::aicpu::dump::Task &task);
+  void InitAicpuDumpTask(const InnerDumpInfo &dump_info, toolkit::aicpu::dump::Task &task) const;
   Status BuildTaskInfo(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info);
   Status BuildTaskInfoForPrint(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info);
   Status GetDumpPath(std::string &dump_path);

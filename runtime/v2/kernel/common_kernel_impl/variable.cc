@@ -18,7 +18,7 @@
 #include "graph/manager/graph_var_manager.h"
 #include "framework/runtime/rt_session.h"
 #include "core/utils/tensor_utils.h"
-#include "core/executor/tprt_graph/executor/critical_section_config.h"
+#include "core/executor/multi_thread_topological/executor/schedule/producer/producers/kernel_tags/critical_section_config.h"
 
 namespace gert {
 namespace kernel {

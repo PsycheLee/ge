@@ -1231,7 +1231,8 @@ TEST_F(DavinciModelTest, davinci_model_execute_with_input_align_attrs) {
 }
 
 TEST_F(DavinciModelTest, davinci_model_execute_datadump_on_watcher_model_success) {
-  auto runtime_stub = MockForDatadumpInfoLoad();
+  auto dump_checker_stub = std::make_shared<ge::DumpCheckRuntimeStub>();
+  ge::RuntimeStub::SetInstance(dump_checker_stub);
   auto &model_mgr = ModelManager::GetInstance();
   ModelExecutor model_executor;
   EXPECT_EQ(model_executor.Initialize({}, 10086), SUCCESS); // fixed sessionid
@@ -1254,12 +1255,13 @@ TEST_F(DavinciModelTest, davinci_model_execute_datadump_on_watcher_model_success
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 32));
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
   EXPECT_EQ(model_mgr.model_map_.size(), 1);
-  EXPECT_EQ(DumpChecker::GetInstance()->GetOpMappingInfoTaskSize(), 5UL);
+  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 1UL);
 
   EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   DumpManager::GetInstance().RemoveDumpProperties(10086);
   GetThreadLocalContext().SetGraphOption({});
+  ge::RuntimeStub::Reset();
 }
 
 TEST_F(DavinciModelTest, davinci_model_execute_dumpok) {

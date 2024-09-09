@@ -59,6 +59,7 @@
 #include "depends/profiler/src/dump_stub.h"
 #include "core/utils/tensor_utils.h"
 #include "graph/manager/graph_var_manager.h"
+#include "framework/ge_runtime_stub/include/common/dump_checker.h"
 
 namespace gert {
 namespace {
@@ -509,6 +510,35 @@ class BuiltinSubscribersST : public bg::BgTest {
   std::unique_ptr<ModelV2Executor> BuildExecutorSpace() {
     std::unique_ptr<ModelV2Executor> model_executor;
     BuildExecutorInnerSpace(model_executor);
+    // turn off profiling to prevent other cases from being affected
+    ge::diagnoseSwitch::DisableProfiling();
+    return model_executor;
+  }
+
+  void BuildTwoNodeGraphExecutorInner(std::unique_ptr<ModelV2Executor> &model_executor, const LoweringOption &option) {
+    while (bg::ValueHolder::PopGraphFrame() != nullptr) {}
+    auto graph = ShareGraph::BuildTwoAddNodeGraph();
+    graph->TopologicalSorting();
+    GeModelBuilder builder(graph);
+    auto add_node = graph->FindFirstNodeMatchType("Add");
+    ge::AttrUtils::SetBool(add_node->GetOpDesc(), ge::GLOBALWORKSPACE_TYPE, true);
+    ge::AttrUtils::SetInt(add_node->GetOpDesc(), ge::ATTR_NAME_IMPLY_TYPE, 1);
+    auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
+    auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, option, nullptr, nullptr, nullptr);
+    ASSERT_NE(exe_graph, nullptr);
+    ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
+    GertRuntimeStub fakeRuntime;
+    fakeRuntime.GetKernelStub().StubTiling();
+    ge::ModelData model_data{};
+    ge_root_model->SetModelName("test_model");
+    model_data.om_name = "test";
+    model_executor = ModelV2Executor::Create(exe_graph, model_data, ge_root_model);
+    ASSERT_NE(model_executor, nullptr);
+  }
+
+  std::unique_ptr<ModelV2Executor> BuildTwoNodeGraphExecutor(LoweringOption option={}) {
+    std::unique_ptr<ModelV2Executor> model_executor;
+    BuildTwoNodeGraphExecutorInner(model_executor, option);
     // turn off profiling to prevent other cases from being affected
     ge::diagnoseSwitch::DisableProfiling();
     return model_executor;
@@ -2555,5 +2585,43 @@ TEST_F(BuiltinSubscribersST, DataDump_ReloadTask) {
   dumper->LoadDumpTaskForDavinciModels(false);
   ge::DumpManager::GetInstance().RemoveDumpProperties(0);
   ge::diagnoseSwitch::DisableDumper();
+}
+
+TEST_F(BuiltinSubscribersST, OverflowDump_TwoNodeGraph) {
+  ge::diagnoseSwitch::EnableOverflowDump();
+  mmSetEnv("SYNCSTREAM_OVERFLOW_RET", "aicore", 1);  // for rtStreamSynchronizeWithTimeout stub
+  ge::DumpProperties dump_properties;
+  dump_properties.InitInferOpDebug(); // open debug dump
+  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
+  ASSERT_EQ(ge::DumpManager::GetInstance().GetDumpProperties(0).IsOpDebugOpen(), true);
+
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  auto model_executor = BuildTwoNodeGraphExecutor();
+  RtSession rt_session(ge::kInferSessionId);
+  rtStream_t stream;
+  auto dump_checker_stub = std::make_shared<ge::DumpCheckRuntimeStub>();
+  ge::RuntimeStub::SetInstance(dump_checker_stub);
+  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+  EXPECT_EQ(model_executor->Load({i3.value}, {&rt_session}), ge::GRAPH_SUCCESS);
+  auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
+  auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
+  auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
+  auto inputs = FakeTensors({2048}, 2, (void *)mem_block_2.get());
+
+  ASSERT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
+  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
+                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
+            ge::GRAPH_SUCCESS);
+
+  // check dump task
+  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 3U);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+  ge::diagnoseSwitch::DisableDumper();
+  rtStreamDestroy(stream);
+  ge::RuntimeStub::Reset();
+  unsetenv("SYNCSTREAM_OVERFLOW_RET");
 }
 }  // namespace gert

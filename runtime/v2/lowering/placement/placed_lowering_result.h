@@ -20,9 +20,11 @@
 namespace gert {
 struct OutputLowerResult {
   OutputLowerResult() : has_init(false), order_holders(), shape(nullptr), address(nullptr) {}
-  OutputLowerResult(const vector<bg::ValueHolderPtr> &holders, bg::ValueHolderPtr shape,
-                    bg::DevMemValueHolderPtr address)
-      : has_init(true), order_holders(holders), shape(std::move(shape)), address(std::move(address)) {}
+  OutputLowerResult(const vector<bg::ValueHolderPtr> &in_order_holders, bg::ValueHolderPtr in_shape,
+                    bg::DevMemValueHolderPtr in_address)
+      : has_init(true), order_holders(in_order_holders),
+        shape(std::move(in_shape)),
+        address(std::move(in_address)) {}
   bool has_init;
   std::vector<bg::ValueHolderPtr> order_holders;
   bg::ValueHolderPtr shape;

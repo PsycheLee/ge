@@ -32,6 +32,8 @@
 namespace ge {
 class PARSER_FUNC_VISIBILITY SubgraphAdapter {
  public:
+  SubgraphAdapter() = default;
+  virtual ~SubgraphAdapter() = default;
   /// @brief parse params
   /// @param [in/out] parent_op               parent op
   /// @param [in/out] onnx_graph_tasks        onnx graph task

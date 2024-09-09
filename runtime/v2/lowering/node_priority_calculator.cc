@@ -43,13 +43,6 @@ struct NodePriorities {
   std::vector<int64_t> node_ids_to_priority;
   std::vector<bool> seen_nodes;
 };
-bool IsTargetNode(const ge::FastNode *const node) {
-  if (IsLaunchNode(node->GetTypePtr())) {
-    return true;
-  }
-  const auto &subgraph_names = node->GetOpDescBarePtr()->GetSubgraphInstanceNames();
-  return !subgraph_names.empty();
-}
 void PushQueue(ge::FastNode *const node, std::queue<ge::FastNode *> &queue, std::set<ge::FastNode *> &seen) {
   if (seen.insert(node).second) {
     queue.push(node);
@@ -175,7 +168,7 @@ ge::graphStatus NodePriorityCalculator::CalcNodeExecutionPriorities(const std::v
   int64_t launch_priority = 0;
   for (const auto node : main_graph_nodes) {
     GE_ASSERT_TRUE(CheckNodeIdValid(node, root_all_nodes_cnt));
-    if (IsTargetNode(node)) {
+    if (IsLaunchOrHasSubGraphNode(node)) {
       int64_t compute_node_index = 0;
       // 获取launch节点对应计算节点的topo序，并计算优先级
       if (ge::AttrUtils::GetInt(node->GetOpDescBarePtr(), kComputeNodeIndex, compute_node_index)) {

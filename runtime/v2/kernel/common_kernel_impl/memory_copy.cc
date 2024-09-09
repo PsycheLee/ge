@@ -26,7 +26,7 @@
 #include "kernel/common_kernel_impl/calc_tenorsize_from_shape.h"
 #include "kernel/tensor_attr.h"
 #include "graph/def_types.h"
-#include "core/executor/tprt_graph/executor/critical_section_config.h"
+#include "core/executor/multi_thread_topological/executor/schedule/producer/producers/kernel_tags/critical_section_config.h"
 #include "utils/utils.h"
 #include "exe_graph/runtime/tensor_data_utils.h"
 #include "core/utils/tensor_utils.h"

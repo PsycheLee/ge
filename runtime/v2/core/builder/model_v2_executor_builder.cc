@@ -28,6 +28,7 @@
 #include "runtime/subscriber/executor_subscribers_scheduler.h"
 #include "graph/utils/node_utils.h"
 #include "core/executor/sequential/execution_data/sequential_execution_data_builder.h"
+#include "core/executor/multi_thread_topological/execution_data/multi_thread_execution_data.h"
 #include "framework/runtime/executor_option/multi_thread_executor_option.h"
 #include "graph/utils/fast_node_utils.h"
 #include "graph/utils/execute_graph_utils.h"

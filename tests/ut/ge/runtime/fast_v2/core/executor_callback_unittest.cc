@@ -144,10 +144,10 @@ class ExecutorCallbackUT : public bg::BgTest {
 TEST_F(ExecutorCallbackUT, Build_MultiThreadTopo_WithoutExecutorOption_fail) {
   ge::ExecuteGraphPtr graph;
   ge::GeRootModelPtr root_model;
-  ASSERT_EQ(BuildByType(graph, root_model, ExecutorType::kTprt), nullptr);
+  ASSERT_EQ(BuildByType(graph, root_model, ExecutorType::kTopologicalMultiThread), nullptr);
 }
 
-TEST_F(ExecutorCallbackUT, CallbackCalled_Ok_MultiThreadTprt) {
+TEST_F(ExecutorCallbackUT, CallbackCalled_Ok_MultiThreadTopo) {
   auto graph_2_rootmodel = BuildExeGraphFromSingleNode();
   auto graph = graph_2_rootmodel.exe_graph;
   ASSERT_NE(graph, nullptr);

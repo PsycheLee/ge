@@ -53,6 +53,7 @@ void ExecutorStatistician::OnExecuteEvent(int type, void *void_arg, ExecutorEven
   reinterpret_cast<ExecutorStatistician *>(void_arg)->OnEvent(event, static_cast<const Node *>(node), result);
 }
 void ExecutorStatistician::Clear() {
+  const std::lock_guard<std::mutex> lk{mtx_};
   node_names_to_run_stat_.clear();
   node_execute_data_list_.clear();
 }

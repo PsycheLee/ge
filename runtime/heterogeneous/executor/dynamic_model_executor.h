@@ -135,7 +135,8 @@ class DynamicModelExecutor {
   void *new_allocated_global_step_ = nullptr;
   bool is_need_alloc_output_mbuf_ = true;  // no need alloc mbuf for output in ps model
   ModelExecuteParam model_execute_param_;   // record current model execute param
-  uint32_t status_output_queue_id_; // output queue for report status
+  int32_t status_output_queue_device_id_ = 0; // status queue device id
+  uint32_t status_output_queue_id_ = 0U; // output queue for report status
   int32_t model_uuid_ = 0U; // model uuid
   bool need_report_status_ = false; // whether to report status
   uint32_t input_consume_num_ = 0U; // num of times when report status fail
