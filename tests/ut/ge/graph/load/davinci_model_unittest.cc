@@ -4400,6 +4400,40 @@ TEST_F(UtestDavinciModel, InitFeatureMapAndP2PMem_fixed2) {
   EXPECT_EQ(model.InitFeatureMapAndP2PMem(0x9000, 32U), SUCCESS);
 }
 
+TEST_F(UtestDavinciModel, MallocFeatureMapMem_failed) {
+  DavinciModel model(0, nullptr);
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  model.Assign(ge_model);
+
+  uint8_t mem_base_addr = 0;
+  MemInfo one_fm_mem_info;
+  one_fm_mem_info.memory_type = RT_MEMORY_HBM;
+  one_fm_mem_info.logic_memory_base = 0x8000;
+  one_fm_mem_info.memory_size = 1024;
+  one_fm_mem_info.memory_base = &mem_base_addr;
+  one_fm_mem_info.is_fixed_addr_prior = 1;
+  model.runtime_param_.fm_memory_infos.push_back(one_fm_mem_info);
+  dlog_setlevel(0, 0, 1);
+  model.runtime_param_.fixed_mem_base = 10U;
+  EXPECT_EQ(model.MallocFeatureMapMem(16), nullptr);
+  dlog_setlevel(0, 3, 1);
+
+  MemInfo one_fm_mem_info_1;
+  one_fm_mem_info_1.memory_type = RT_MEMORY_HBM;
+  one_fm_mem_info_1.logic_memory_base = 0x8000;
+  one_fm_mem_info_1.memory_size = 16;
+  one_fm_mem_info_1.memory_base = &mem_base_addr;
+  one_fm_mem_info_1.is_fixed_addr_prior = 1;
+  model.runtime_param_.zero_copy_size = 1024;
+  model.runtime_param_.fm_memory_infos.clear();
+  model.runtime_param_.fm_memory_infos.push_back(one_fm_mem_info_1);
+  dlog_setlevel(0, 0, 1);
+  model.runtime_param_.fixed_mem_base = 10U;
+  model.runtime_param_.mem_size = 16;
+  EXPECT_EQ(model.MallocFeatureMapMem(16), nullptr);
+  dlog_setlevel(0, 3, 1);
+}
+
 TEST_F(UtestDavinciModel, test_CpuModelPrepareOutput) {
   DavinciModel model(0, nullptr);
   GeModelPtr ge_model = MakeShared<GeModel>();

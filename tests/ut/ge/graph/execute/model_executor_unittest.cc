@@ -1665,6 +1665,7 @@ TEST_F(UtestModelExecutorTest, UpdateFeatureMemoryBase_UpdateOk) {
   davinci_model->SetId(1);
   davinci_model->is_async_mode_ = true;
   davinci_model->runtime_param_.fm_memory_infos.resize(1U);
+  davinci_model->runtime_param_.fm_memory_infos[0U].memory_size = 4;
   ModelManager::GetInstance().InsertModel(1, davinci_model);
 
   ModelExecutor model_executor;

@@ -1296,7 +1296,42 @@ Status GraphManager::CheckGraphVaildBeforeExecute(const GraphId &graph_id, Graph
     return PARAM_INVALID;
   }
 
+  if (!graph_node->GetLoadFlag()) {
+    ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+    REPORT_INNER_ERROR("E19999", "Graph:%u has not load before, can't execute directly, check invalid",
+      graph_node->GetGraphId());
+    GELOGE(PARAM_INVALID, "The graph %u need to load before execute.",graph_node->GetGraphId());
+    return PARAM_INVALID;
+  }
+
   return SUCCESS;
+}
+
+Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const rtStream_t stream,
+                                                 const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  std::lock_guard<std::mutex> lock(run_mutex_);
+
+  logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
+  if (inputs.empty()) {
+    if (logLevel_ <= DLOG_INFO) {
+      GELOGI("Execute graph with stream async, initialize sub graph has no inputs.");
+    }
+  }
+  
+  // find graph
+  GraphNodePtr graph_node = nullptr;
+  Status checkStatus = CheckGraphVaildBeforeExecute(graph_id, graph_node);
+  if (checkStatus != SUCCESS) {
+    return checkStatus;
+  }
+
+  UpdateLocalOmgContext(graph_id);
+  // set graph's run flag
+  graph_node->SetRunFlag(true);
+  graph_node->SetIsSpecificStream(true);
+
+  return InnerExecuteGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
 }
 
 Status GraphManager::RunGraphWithStreamAsync(const GraphId &graph_id, const rtStream_t stream, uint64_t session_id,
@@ -1373,43 +1408,6 @@ Status GraphManager::RunGraphWithStreamAsync(const GraphId &graph_id, const rtSt
     return ret;
   }
   return InnerRunGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
-}
-
-Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const rtStream_t stream,
-                                                 const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
-  std::lock_guard<std::mutex> lock(run_mutex_);
-
-  logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
-  if (inputs.empty()) {
-    if (logLevel_ <= DLOG_INFO) {
-      GELOGI("Execute graph with stream async, initialize sub graph has no inputs.");
-    }
-  }
-  
-  // find graph
-  GraphNodePtr graph_node = nullptr;
-  Status checkStatus = CheckGraphVaildBeforeExecute(graph_id, graph_node);
-  if (checkStatus != SUCCESS) {
-    return checkStatus;
-  }
-
-  UpdateLocalOmgContext(graph_id);
-  // set graph's run flag
-  graph_node->SetRunFlag(true);
-  graph_node->SetIsSpecificStream(true);
-
-  if (!graph_node->GetLoadFlag()) {
-    FlowModelPtr ge_root_model = graph_node->GetFlowModel();
-    GE_CHECK_NOTNULL(ge_root_model);
-    auto ret = InnerLoadGraph(ge_root_model, graph_node, stream);
-    if (ret != SUCCESS) {
-      GELOGE(ret, "[Load][Graph] Failed, graph_id:%u.", graph_node->GetGraphId());
-      return ret;
-    }
-  }
-
-  return InnerExecuteGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
 }
 
 Status GraphManager::RunGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
@@ -4489,6 +4487,22 @@ bool GraphManager::IsContainVariable(const ComputeGraphPtr &compute_graph) const
   return false;
 }
 
+void GraphManager::SaveCompiledMemSize(const GraphNodePtr &graph_node, const CompiledGraphSummaryPtr &summary) {
+  size_t const_size = 0UL;
+  size_t feature_mem_size = 0UL;
+  size_t refreshable_feature_mem_size = 0UL;
+  bool is_refreshable = false;
+  summary->GetConstMemorySize(const_size);
+  summary->GetFeatureMemorySize(feature_mem_size);
+  summary->GetRefreshableFeatureMemorySize(refreshable_feature_mem_size);
+  summary->GetFeatureMemoryBaseRefreshable(is_refreshable);
+
+  graph_node->SetFeatureBaseRefreshable(is_refreshable);
+  graph_node->SetConstMemoryBase(nullptr, const_size);
+  graph_node->SetFeatureMemoryBase(nullptr, feature_mem_size);
+  graph_node->SetRefreshableFeatureMemoryBase(nullptr, refreshable_feature_mem_size);
+}
+
 Status GraphManager::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSummaryPtr &summary) {
   GraphNodePtr graph_node = nullptr;
   GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "get graph failed, graph_id:%u.", graph_id);
@@ -4518,22 +4532,6 @@ Status GraphManager::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSum
   graph_node->SaveCompiledGraphSummary(summary);
   SaveCompiledMemSize(graph_node, summary);
   return SUCCESS;
-}
-
-void GraphManager::SaveCompiledMemSize(const GraphNodePtr &graph_node, const CompiledGraphSummaryPtr &summary) {
-  size_t const_size = 0UL;
-  size_t feature_mem_size = 0UL;
-  size_t refreshable_feature_mem_size = 0UL;
-  bool is_refreshable = false;
-  summary->GetConstMemorySize(const_size);
-  summary->GetFeatureMemorySize(feature_mem_size);
-  summary->GetRefreshableFeatureMemorySize(refreshable_feature_mem_size);
-  summary->GetFeatureMemoryBaseRefreshable(is_refreshable);
-
-  graph_node->SetFeatureBaseRefreshable(is_refreshable);
-  graph_node->SetConstMemoryBase(nullptr, const_size);
-  graph_node->SetFeatureMemoryBase(nullptr, feature_mem_size);
-  graph_node->SetRefreshableFeatureMemoryBase(nullptr, refreshable_feature_mem_size);
 }
 
 Status GraphManager::OptimizeByEngineParallel(const GraphNodePtr &graph_node,

@@ -6482,43 +6482,60 @@ uint8_t *DavinciModel::MallocFeatureMapMem(const size_t data_size) {
     // allocator里已经完成rtMemset，避免后面再次rtMemset
     return temp_mem_base;
   } else {
-      GE_ASSERT_TRUE(data_size > fixed_mem_size_, "data size:%zu less than or equal fix mem size:%zu",
-        data_size, fixed_mem_size_);
-      const size_t mem_size = data_size - fixed_mem_size_;
-
-      temp_mem_base = mem_instance.MallocMemory(purpose, mem_size, GetDeviceId());
-      GE_ASSERT_NOTNULL(temp_mem_base);
-      GE_CHK_RT(rtMemset(temp_mem_base, mem_size, 0U, mem_size));
-      dev_mem_statistic_.alloc_size += mem_size;
-
-      // 非扩展模式，fix fm设置场景，fm为多段需要单独赋值，该场景默认IO内存外部分配, ge内部分配了并不使用
-      if (runtime_param_.fixed_mem_base != 0U) {
-        size_t used_mem_size = 0U;
-        const uintptr_t mem_base = static_cast<uintptr_t>(PtrToValue(temp_mem_base));
-        GE_ASSERT_SUCCESS(UpdateHbmFmMemBases(mem_base, mem_size, used_mem_size, true));
-        GELOGI("Update feature memory base success, model_id:%u, mem_base:%#lx, mem_size:%zu, used_mem_size:%zu",
-          model_id_, mem_base, mem_size, used_mem_size);
-
-        if (runtime_param_.mem_size == data_size) { // GE分配了IO段, IO段使用实际分配的地址作为逻辑地址
-          GE_ASSERT_TRUE(mem_size >= (used_mem_size + static_cast<size_t>(runtime_param_.zero_copy_size)),
-           "mem size:%zu less than sum of refresh fm size and zero copy size :%zu",
-           mem_size, used_mem_size + runtime_param_.zero_copy_size);
-          MemInfo fm_info(static_cast<int64_t>(runtime_param_.mem_size) - runtime_param_.zero_copy_size,
-            runtime_param_.zero_copy_size, temp_mem_base + used_mem_size);
-          (void) runtime_param_.sorted_memory_infos.insert(std::move(fm_info));
-        } else {  // GE未分配IO段，IO段的逻辑地址使用当前已分配的最大的物理地址
-          io_mem_base_ = (io_mem_base_ < (static_cast<uintptr_t>(PtrToValue(temp_mem_base)) + mem_size)) ?
-            (static_cast<uintptr_t>(PtrToValue(temp_mem_base)) + mem_size) : io_mem_base_;
-
-          MemInfo fm_info(runtime_param_.mem_size - static_cast<uint64_t>(runtime_param_.zero_copy_size),
-            runtime_param_.zero_copy_size, PtrToPtr<void, uint8_t>(ValueToPtr(io_mem_base_)));
-          (void) runtime_param_.sorted_memory_infos.insert(std::move(fm_info));
-        }
+    GE_ASSERT_TRUE(data_size > fixed_mem_size_, "data size:%zu less than or equal fix mem size:%zu",
+      data_size, fixed_mem_size_);
+    const size_t mem_size = data_size - fixed_mem_size_;
+    
+    temp_mem_base = mem_instance.MallocMemory(purpose, mem_size, GetDeviceId());
+    GE_ASSERT_NOTNULL(temp_mem_base);
+    auto ret = rtMemset(temp_mem_base, mem_size, 0U, mem_size);
+    if (ret != RT_ERROR_NONE) {
+      GELOGE(FAILED, "[RtMemset][Memory] failed, ret = %d", ret);
+      GE_ASSERT_SUCCESS(mem_instance.FreeMemory(temp_mem_base, GetDeviceId()),
+        "Free hbm feature map memory fail. device_id[%u]", GetDeviceId());
+      return nullptr;
+    }
+    dev_mem_statistic_.alloc_size += mem_size;
+    
+    // 非扩展模式，fix fm设置场景，fm为多段需要单独赋值，该场景默认IO内存外部分配, ge内部分配了并不使用
+    if (runtime_param_.fixed_mem_base != 0U) {
+      if (UpdateHbmFmMemBasesWithInnerMemory(temp_mem_base, mem_size, data_size) != SUCCESS) {
+        GE_ASSERT_SUCCESS(mem_instance.FreeMemory(temp_mem_base, GetDeviceId()),
+          "Free hbm feature map memory fail. device_id[%u]", GetDeviceId());
+        return nullptr;
       }
-      return temp_mem_base;
+    }
+    
+    return temp_mem_base;
   }
 }
 
+Status DavinciModel::UpdateHbmFmMemBasesWithInnerMemory(uint8_t *mem_base, const size_t mem_size,
+                                                        const size_t data_size) {
+  size_t used_mem_size = 0U;
+  const uintptr_t hbm_mem_base = static_cast<uintptr_t>(PtrToValue(mem_base));
+  GE_ASSERT_SUCCESS(UpdateHbmFmMemBases(hbm_mem_base, mem_size, used_mem_size, true));
+  GELOGI("Update feature memory base success, model_id:%u, mem_base:%#lx, mem_size:%zu, used_mem_size:%zu",
+    model_id_, hbm_mem_base, mem_size, used_mem_size);
+
+  if (runtime_param_.mem_size == data_size) { // GE分配了IO段, IO段使用实际分配的地址作为逻辑地址
+    GE_ASSERT_TRUE(mem_size >= (used_mem_size + static_cast<size_t>(runtime_param_.zero_copy_size)),
+      "mem size:%zu less than sum of refresh fm size and zero copy size :%zu",
+      mem_size, used_mem_size + runtime_param_.zero_copy_size);
+    MemInfo fm_info(static_cast<int64_t>(runtime_param_.mem_size) - runtime_param_.zero_copy_size,
+      runtime_param_.zero_copy_size, mem_base + used_mem_size);
+    (void) runtime_param_.sorted_memory_infos.insert(std::move(fm_info));
+  } else {  // GE未分配IO段，IO段的逻辑地址使用当前已分配的最大的物理地址
+    io_mem_base_ = (io_mem_base_ < (static_cast<uintptr_t>(PtrToValue(mem_base)) + mem_size)) ?
+      (static_cast<uintptr_t>(PtrToValue(mem_base)) + mem_size) : io_mem_base_;
+
+    MemInfo fm_info(runtime_param_.mem_size - static_cast<uint64_t>(runtime_param_.zero_copy_size),
+      runtime_param_.zero_copy_size, PtrToPtr<void, uint8_t>(ValueToPtr(io_mem_base_)));
+    (void) runtime_param_.sorted_memory_infos.insert(std::move(fm_info));
+  }
+  return SUCCESS;
+}
+ 
 Status DavinciModel::MallocExMem() {
   GE_CHK_STATUS_RET(ModelUtils::MallocExMem(GetDeviceId(), runtime_param_),
                     "MallocExMem fail, model_id:%u", model_id_);
@@ -7301,7 +7318,7 @@ Status DavinciModel::UpdateHbmFmMemBases(const uintptr_t mem_base, const size_t 
   }
   used_size = mem_size; // 实际使用的长度
 
-  GE_ASSERT_SUCCESS(UpdateHbmFmMemBases(hbm_fm_mem_bases, size, is_init));
+  GE_ASSERT_SUCCESS(UpdateHbmFmMemBases(hbm_fm_mem_bases, used_size, is_init));
   return SUCCESS;
 }
 
