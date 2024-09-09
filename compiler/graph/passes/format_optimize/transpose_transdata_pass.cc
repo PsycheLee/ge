@@ -256,4 +256,6 @@ void TransposeTransDataPass::CopyInputEdges(NodePtr &origin_node, NodePtr &new_n
   GE_IF_BOOL_EXEC(
     GraphUtils::CopyInCtrlEdges(origin_node, new_node) != GRAPH_SUCCESS, GELOGW("Copy in ctrl edges failed"); return);
 }
+
+REG_PASS_OPTION("TransposeTransDataPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

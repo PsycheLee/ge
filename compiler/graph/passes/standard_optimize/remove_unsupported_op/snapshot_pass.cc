@@ -34,4 +34,6 @@ Status SnapshotPass::Run(NodePtr &node) {
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("SnapshotPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

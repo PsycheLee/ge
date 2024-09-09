@@ -691,4 +691,6 @@ Status SubexpressionMigrationPass::MoveNodeToParent(
 
   return SUCCESS;
 }
+
+REG_PASS_OPTION("SubexpressionMigrationPass").LEVELS(OoLevel::kO1);
 }  // namespace ge

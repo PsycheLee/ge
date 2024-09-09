@@ -735,4 +735,6 @@ std::vector<NodePtr> VariableOpPass::GetRefVars(const SameVarPtr &same_vars) {
   }
   return nodes;
 }
+
+REG_PASS_OPTION("VariableOpPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

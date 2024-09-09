@@ -144,4 +144,6 @@ NodePtr CastRemovePass::GetTheEndNode(NodePtr begin_node, std::vector<NodePtr> &
   }
   return begin_node;  // when seen branch
 }
+
+REG_PASS_OPTION("CastRemovePass").LEVELS(OoLevel::kO3);
 }  // namespace ge

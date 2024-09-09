@@ -1263,4 +1263,6 @@ bool TransOpWithoutReshapeFusionPass::IsTransOp(const NodePtr &node) {
   return node->GetType() == CAST || node->GetType() == RESHAPE || node->GetType() == TRANSPOSE ||
          node->GetType() == TRANSPOSED || node->GetType() == TRANSDATA;
 }
+
+REG_PASS_OPTION("TransOpWithoutReshapeFusionPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

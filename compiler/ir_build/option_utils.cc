@@ -28,6 +28,8 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/op_type_utils.h"
+#include "register/optimization_option_registry.h"
+#include "graph/optimization_option.h"
 
 namespace ge {
 namespace {
@@ -1575,5 +1577,21 @@ Status CheckScreenPrinterOption(const std::map<std::string, std::string> &option
     return FAILED;
   }
   return SUCCESS;
+}
+
+Status CheckOptimizationOptionValid(const std::map<std::string, std::string> &options) {
+  const auto &registered_opt_table = OptionRegistry::GetInstance().GetRegisteredOptTable();
+  for (const auto &ge_opt : options) {
+    if (strcmp(ge_opt.first.c_str(), OO_LEVEL) == 0) {
+      GE_ASSERT_GRAPH_SUCCESS(OptimizationOption::IsOoLevelValid(ge_opt.second));
+      continue;
+    }
+    const auto iter = registered_opt_table.find(ge_opt.first);
+    if (iter == registered_opt_table.end()) {
+      continue;
+    }
+    GE_ASSERT_GRAPH_SUCCESS(OptimizationOption::IsOptionValueValid(ge_opt.first, ge_opt.second, iter->second.checker));
+  }
+  return GRAPH_SUCCESS;
 }
 }  // namespace ge

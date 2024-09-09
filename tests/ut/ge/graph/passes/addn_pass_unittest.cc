@@ -64,7 +64,7 @@ TEST(UtestGraphPassesAddnPass, null_pass) {
   GEPass pass(graph);
   AddNPass *addn_pass = nullptr;
   NamesToPass names_to_pass;
-  names_to_pass.emplace_back("Test", addn_pass);
+  names_to_pass.emplace_back("AddNPass", addn_pass);
   EXPECT_EQ(pass.Run(names_to_pass), INTERNAL_ERROR);
 }
 
@@ -73,7 +73,7 @@ TEST(UtestGraphPassesAddnPass, null_graph) {
   GEPass pass(graph);
   AddNPass addn_pass;
   NamesToPass names_to_pass;
-  names_to_pass.emplace_back("Test", nullptr);
+  names_to_pass.emplace_back("AddNPass", nullptr);
   EXPECT_EQ(pass.Run(names_to_pass), INTERNAL_ERROR);
 }
 
@@ -104,7 +104,7 @@ TEST(UtestGraphPassesAddnPass, single_addn_node) {
   GEPass pass(graph);
   AddNPass addn_pass;
   NamesToPass names_to_pass;
-  names_to_pass.emplace_back("Test", &addn_pass);
+  names_to_pass.emplace_back("AddNPass", &addn_pass);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
 
   EXPECT_EQ(graph->GetDirectNodesSize(), 1);
@@ -128,7 +128,7 @@ TEST(UtestGraphPassesAddnPass, no_output) {
   GEPass pass(graph);
   AddNPass addn_pass;
   NamesToPass names_to_pass;
-  names_to_pass.emplace_back("Test", &addn_pass);
+  names_to_pass.emplace_back("AddNPass", &addn_pass);
   EXPECT_NE(pass.Run(names_to_pass), SUCCESS);
 
   EXPECT_FALSE(add_n_node->GetInDataNodes().empty());
@@ -153,7 +153,7 @@ TEST(UtestGraphPassesAddnPass, no_input) {
   GEPass pass(graph);
   AddNPass addn_pass;
   NamesToPass names_to_pass;
-  names_to_pass.emplace_back("Test", &addn_pass);
+  names_to_pass.emplace_back("AddNPass", &addn_pass);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
 
   EXPECT_EQ(graph->GetDirectNodesSize(), 2);
@@ -188,7 +188,7 @@ TEST(UtestGraphPassesAddnPass, single_input_remove_addn_success) {
 
   AddNPass addn_pass;
   NamesToPass names_to_pass;
-  names_to_pass.emplace_back("Test", &addn_pass);
+  names_to_pass.emplace_back("AddNPass", &addn_pass);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
 
   EXPECT_EQ(node1->GetOutDataNodes().at(0)->GetName(), node2->GetName());
@@ -229,7 +229,7 @@ TEST(UtestGraphPassesAddnPass, multiple_inputs_do_not_remove) {
   GEPass pass(graph);
   AddNPass addn_pass;
   NamesToPass names_to_pass;
-  names_to_pass.emplace_back("Test", &addn_pass);
+  names_to_pass.emplace_back("AddNPass", &addn_pass);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_EQ(graph->GetDirectNodesSize(), 4);
 }

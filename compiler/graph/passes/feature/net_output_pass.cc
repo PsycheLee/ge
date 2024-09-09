@@ -855,4 +855,6 @@ Status NetOutputPass::TryToSetOutputMaxSize(const NodePtr &output_node) const {
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("NetOutputPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

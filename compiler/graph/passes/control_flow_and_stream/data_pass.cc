@@ -215,4 +215,6 @@ Status DataPass::Run(ComputeGraphPtr compute_graph) {
 
   return PostParseSubgraph(compute_graph, subgraph_name, parent_node);
 }
+
+REG_PASS_OPTION("DataPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

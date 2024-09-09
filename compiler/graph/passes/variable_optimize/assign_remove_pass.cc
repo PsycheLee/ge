@@ -233,4 +233,6 @@ bool AssignRemovePass::IsCondMatch(const NodePtr &node, const OutDataAnchorPtr &
   GELOGD("Optimization condition matches, assign_node: %s", node->GetName().c_str());
   return true;
 }
+
+REG_PASS_OPTION("AssignRemovePass").LEVELS(OoLevel::kO3);
 }  // namespace ge

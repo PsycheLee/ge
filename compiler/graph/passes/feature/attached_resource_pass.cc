@@ -41,4 +41,6 @@ Status AttachedResourcePass::Run(ComputeGraphPtr graph) {
   GELOGD("AttachedResourcePass end");
   return SUCCESS;
 }
+
+REG_PASS_OPTION("AttachedResourcePass").LEVELS(OoLevel::kO0);
 }  // namespace ge

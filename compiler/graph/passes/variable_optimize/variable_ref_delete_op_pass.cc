@@ -116,4 +116,6 @@ Status VariableRefDeleteOpPass::DealVariableRef(ge::ComputeGraphPtr &graph, ge::
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("VariableRefDeleteOpPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

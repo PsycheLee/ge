@@ -617,4 +617,6 @@ Status AtomicAddrCleanPass::LinkToHcomPeerInNode(NodePtr &atomic_clean_node) con
   GELOGD("[Link] Link to hcom peer in node success.");
   return SUCCESS;
 }
+
+REG_PASS_OPTION("AtomicAddrCleanPass").LEVELS(OoLevel::kO1);
 }  // namespace ge

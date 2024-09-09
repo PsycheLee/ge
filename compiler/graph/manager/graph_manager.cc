@@ -581,6 +581,7 @@ Status GraphManager::CheckOptionsValid(const ComputeGraphPtr &compute_graph,
   GE_ASSERT_SUCCESS(CheckIoReuseMemIndexesOption(compute_graph, options));
   GE_ASSERT_SUCCESS(CheckOptionValidThreshold(options, OPTION_HOST_SCHEDULING_MAX_THRESHOLD));
   GE_ASSERT_SUCCESS(CheckOptionValidValues(options, TILING_SCHEDULE_OPTIMIZE, kStateOptions));
+  GE_ASSERT_GRAPH_SUCCESS(CheckOptimizationOptionValid(options));
   return SUCCESS;
 }
 
@@ -2571,7 +2572,7 @@ Status GraphManager::OptimizeStage1(ge::ComputeGraphPtr &compute_graph) {
    * we do CSE before FuseDataNodesWithCommonInputPass
    * But it is a temp solution, this CSE will be deleted after change pass from graph pass to node pass
    */
-  GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage1_1::CSEBeforeFuseDataNodesWithCommonInputPass",
+  GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage1_1::CommonSubexpressionEliminationPass",
                                                new (std::nothrow) CommonSubexpressionEliminationPass));
   // FuseDataNodesWithCommonInputPass: fuse same data with common input in same graph
   GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage1_1::FuseDataNodesWithCommonInputPass",
@@ -2681,8 +2682,10 @@ Status GraphManager::OptimizeStage1(ge::ComputeGraphPtr &compute_graph) {
   GE_DUMP(compute_graph, "OptimizeStage1_2");
   PassManager graph_pass;
   // the prune pass should between SwitchPass and SwitchToStreamSwitchPass
-  GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::Migration", new (std::nothrow) SubgraphConstMigrationPass));
-  GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::ArgsClean", new (std::nothrow) UnusedArgsCleanPass));
+  GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::SubgraphConstMigrationPass",
+                                       new (std::nothrow) SubgraphConstMigrationPass));
+  GE_CHK_STATUS_RET(
+      graph_pass.AddPass("OptimizeStage1_3::UnusedArgsCleanPass", new (std::nothrow) UnusedArgsCleanPass));
   GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::PrunePass", new (std::nothrow) PrunePass));
   GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::NextIterationPass", new (std::nothrow) NextIterationPass));
   GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::ControlTriggerPass", new (std::nothrow) ControlTriggerPass));
@@ -2867,11 +2870,9 @@ Status GraphManager::OptimizeStage2(ge::ComputeGraphPtr &compute_graph) {
   GE_TIMESTAMP_EVENT_END(AddMemcpyAddrAsyncNode, "MemcpyAddrAsyncPass::Run.");
 
   // Process offset and dependency for buffer pool memory assigner.
-  GE_TIMESTAMP_START(BufferPoolMemoryPass);
-  BufferPoolMemoryPass buffer_pool_mem_pass;
-  GE_CHK_STATUS_RET(buffer_pool_mem_pass.Run(compute_graph),
-                    "[Call][Run] Failed to process for buffer pool allocator.");
-  GE_TIMESTAMP_EVENT_END(BufferPoolMemoryPass, "BufferPoolMemoryPass::Run.");
+  PassManager pass_manager;
+  GE_CHK_STATUS_RET(pass_manager.AddPass("BufferPoolMemoryPass", new (std::nothrow) BufferPoolMemoryPass));
+  GE_RUN_PERF(BufferPoolMemoryPass, pass_manager.Run, compute_graph);
 
   const auto &engine_parallel_option = ParallelOptionParser::Instance().GetEngineParallelOption();
   if ((!engine_parallel_option.is_enabled) && (!MdatGraphOptimizePlugin().IsEnableMdeTopoSort(compute_graph))) {
@@ -2881,9 +2882,10 @@ Status GraphManager::OptimizeStage2(ge::ComputeGraphPtr &compute_graph) {
     GE_CHK_STATUS_RET(parallel_group_pass.Run(compute_graph), "[Handle][ParallelGroup] failed.");
     GE_TIMESTAMP_EVENT_END(ParallelGroup, "ParallelGroupPass::Run.");
   }
-
-  ConcatNotaskPass concat_notask_pass;
-  GE_ASSERT_SUCCESS(concat_notask_pass.Run(compute_graph), "[Call][Run] concat notask failed");
+  PassManager concat_no_task_manager;
+  GE_CHK_STATUS_RET(concat_no_task_manager.AddPass("OptimizeStage2::ConcatNotaskPass",
+                                                           new (std::nothrow) ConcatNotaskPass));
+  GE_RUN_PERF(ConcatNotaskPass, concat_no_task_manager.Run, compute_graph);
   GELOGI("End optimize after merge sub graph.");
   return SUCCESS;
 }

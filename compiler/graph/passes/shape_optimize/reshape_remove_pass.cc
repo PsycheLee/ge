@@ -134,4 +134,6 @@ Status ReshapeRemovePass::Run(NodePtr &node) {
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("ReshapeRemovePass").LEVELS(OoLevel::kO1);
 }  // namespace ge

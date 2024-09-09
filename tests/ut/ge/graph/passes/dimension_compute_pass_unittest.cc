@@ -126,7 +126,7 @@ ComputeGraphPtr BuildGraph1() {
 TEST_F(UtestGraphPassesDimensionComputePass, not_changed_no_kernel) {
   auto graph = BuildGraph8();
   NamesToPass names_to_pass;
-  names_to_pass.push_back({"Test", new DimensionComputePass});
+  names_to_pass.push_back( {"DimensionComputePass", new DimensionComputePass});
 
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
@@ -141,7 +141,7 @@ TEST_F(UtestGraphPassesDimensionComputePass, not_changed_no_kernel) {
 TEST_F(UtestGraphPassesDimensionComputePass, not_changed_no_compute_kernel) {
   auto graph = BuildGraph9();
   NamesToPass names_to_pass;
-  names_to_pass.push_back({"Test", new DimensionComputePass});
+  names_to_pass.push_back( {"DimensionComputePass", new DimensionComputePass});
 
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
@@ -156,7 +156,7 @@ TEST_F(UtestGraphPassesDimensionComputePass, not_changed_no_compute_kernel) {
 TEST_F(UtestGraphPassesDimensionComputePass, success) {
   auto graph = BuildGraph1();
   NamesToPass names_to_pass;
-  names_to_pass.push_back({"Test", new DimensionComputePass});
+  names_to_pass.push_back( {"DimensionComputePass", new DimensionComputePass});
 
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
@@ -171,7 +171,7 @@ TEST_F(UtestGraphPassesDimensionComputePass, success) {
 TEST_F(UtestGraphPassesDimensionComputePass, TestComputeNotFold) {
   auto graph = BuildGraph1();
   NamesToPass names_to_pass;
-  names_to_pass.push_back({"Test", new DimensionComputePass(false)});
+  names_to_pass.push_back( {"DimensionComputePass", new DimensionComputePass(false)});
 
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);

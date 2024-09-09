@@ -44,4 +44,6 @@ Status VariableRefUselessControlOutDeletePass::Run(ge::ComputeGraphPtr graph) {
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("VariableRefUselessControlOutDeletePass").LEVELS(OoLevel::kO3);
 }

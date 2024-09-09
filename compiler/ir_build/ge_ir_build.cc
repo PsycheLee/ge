@@ -259,6 +259,7 @@ static graphStatus CheckGlobalOptions(std::map<std::string, std::string> &global
     return GRAPH_PARAM_INVALID;
   }
   GE_ASSERT_SUCCESS(CheckScreenPrinterOption(global_options), "[Check][ge.screen_print_mode]failed!");
+  GE_ASSERT_GRAPH_SUCCESS(CheckOptimizationOptionValid(global_options));
   return GRAPH_SUCCESS;
 }
 
@@ -734,6 +735,7 @@ graphStatus Impl::CheckOptions(const std::map<std::string, std::string> &options
                                 "only support shape_generalized or shape_precise", build_mode_iter->second.c_str());
     return GRAPH_PARAM_INVALID;
   }
+  GE_ASSERT_GRAPH_SUCCESS(CheckOptimizationOptionValid(options_));
   return GRAPH_SUCCESS;
 }
 

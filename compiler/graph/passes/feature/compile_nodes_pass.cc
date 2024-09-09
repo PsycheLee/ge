@@ -193,4 +193,6 @@ graphStatus CompileNodesPass::CompileNodes(
   }
   return GRAPH_SUCCESS;
 }
+
+REG_PASS_OPTION("CompileNodesPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

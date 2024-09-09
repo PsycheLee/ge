@@ -160,6 +160,7 @@ set(SRC_BASE_LIST
     "common/host_resource_center/host_resource_serializer.cc"
     "common/host_resource_center/tiling_resource_manager.cc"
     "common/host_resource_center/weight_manager.cc"
+    "common/option_register.cc"
 )
 
 if (NOT ENABLE_D AND NOT ENABLE_ACL)

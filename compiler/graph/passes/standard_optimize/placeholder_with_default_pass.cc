@@ -27,4 +27,6 @@ Status PlaceholderWithDefaultPass::Run(NodePtr &node) {
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("PlaceholderWithDefaultPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

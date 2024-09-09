@@ -69,7 +69,7 @@ TEST_F(UtestTransopSymmetryEliminationPass, keep_not_symm_transdata) {
   auto graph = BuildGraphTransDataSymm();
   TransOpSymmetryEliminationPass transop_symmetry_elimination_pass;
   NamesToPass names_to_pass;
-  names_to_pass.emplace_back("Test", &transop_symmetry_elimination_pass);
+  names_to_pass.emplace_back("TransOpSymmetryEliminationPass", &transop_symmetry_elimination_pass);
   GEPass pass(graph);
   Status status = pass.Run(names_to_pass);
   EXPECT_EQ(SUCCESS, status);
@@ -102,7 +102,7 @@ TEST_F(UtestTransopSymmetryEliminationPass, test_transposed) {
 
   TransOpSymmetryEliminationPass transop_symmetry_elimination_pass;
   NamesToPass names_to_pass;
-  names_to_pass.emplace_back("Test1", &transop_symmetry_elimination_pass);
+  names_to_pass.emplace_back("TransOpSymmetryEliminationPass", &transop_symmetry_elimination_pass);
   GEPass pass(graph);
   Status status = pass.Run(names_to_pass);
   EXPECT_EQ(SUCCESS, status);
@@ -135,7 +135,7 @@ TEST_F(UtestTransopSymmetryEliminationPass, CheckCanBeEliminated_Test) {
 
   TransOpSymmetryEliminationPass transop_symmetry_elimination_pass;
   NamesToPass names_to_pass;
-  names_to_pass.emplace_back("Test1", &transop_symmetry_elimination_pass);
+  names_to_pass.emplace_back("TransOpSymmetryEliminationPass", &transop_symmetry_elimination_pass);
   GEPass pass(graph);
   Status status = pass.Run(names_to_pass);
   EXPECT_EQ(SUCCESS, status);
@@ -168,7 +168,7 @@ TEST_F(UtestTransopSymmetryEliminationPass, DescAreSymmetry_Test) {
 
   TransOpSymmetryEliminationPass transop_symmetry_elimination_pass;
   NamesToPass names_to_pass;
-  names_to_pass.emplace_back("Test1", &transop_symmetry_elimination_pass);
+  names_to_pass.emplace_back("TransOpSymmetryEliminationPass", &transop_symmetry_elimination_pass);
   GEPass pass(graph);
   Status status = pass.Run(names_to_pass);
   EXPECT_EQ(SUCCESS, status);
@@ -213,7 +213,7 @@ TEST_F(UtestTransopSymmetryEliminationPass, CheckCanBeEliminated_Squeezev2_Test)
 
   TransOpSymmetryEliminationPass transop_symmetry_elimination_pass;
   NamesToPass names_to_pass;
-  names_to_pass.emplace_back("Test1", &transop_symmetry_elimination_pass);
+  names_to_pass.emplace_back("TransOpSymmetryEliminationPass", &transop_symmetry_elimination_pass);
   GEPass pass(graph);
   Status status = pass.Run(names_to_pass);
   EXPECT_EQ(SUCCESS, status);
@@ -259,7 +259,7 @@ TEST_F(UtestTransopSymmetryEliminationPass, CheckCanNotBeEliminated_Squeezev2_Ai
 
   TransOpSymmetryEliminationPass transop_symmetry_elimination_pass;
   NamesToPass names_to_pass;
-  names_to_pass.emplace_back("Test1", &transop_symmetry_elimination_pass);
+  names_to_pass.emplace_back("TransOpSymmetryEliminationPass", &transop_symmetry_elimination_pass);
   GEPass pass(graph);
   Status status = pass.Run(names_to_pass);
   EXPECT_EQ(SUCCESS, status);

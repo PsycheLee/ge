@@ -306,4 +306,6 @@ Status TransOpSymmetryEliminationPass::RemoveTransOpWithoutOutput(NodePtr &pre_n
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("TransOpSymmetryEliminationPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

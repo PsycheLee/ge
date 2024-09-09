@@ -113,4 +113,6 @@ Status ReplaceWithEmptyConstPass::GetOutputsOfCurrNode(const NodePtr &node_to_re
 string ReplaceWithEmptyConstPass::GetPassName() const {
   return kPassName;
 }
+
+REG_PASS_OPTION("ReplaceWithEmptyConstPass").LEVELS(OoLevel::kO1).SWITCH_OPT("ge.oo.constant_folding");
 }  // namespace ge

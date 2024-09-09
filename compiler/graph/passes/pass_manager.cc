@@ -37,8 +37,6 @@ Status PassManager::Run(const ComputeGraphPtr &graph) {
 Status PassManager::Run(const ComputeGraphPtr &graph,
                         std::vector<std::pair<std::string, GraphPass *>> &names_to_passes) {
   GE_CHECK_NOTNULL(graph);
-  bool not_changed = true;
-
   const auto &disabled_optimizations = PassUtils::GetDisabledOptimizations();
   for (auto &pass_pair : names_to_passes) {
     const auto &pass_name = pass_pair.first;
@@ -51,9 +49,7 @@ Status PassManager::Run(const ComputeGraphPtr &graph,
     TraceOwnerGuard guard("GE", pass_name, graph->GetName());
     GE_TIMESTAMP_START(PassRun);
     Status status = pass->Run(graph);
-    if (status == SUCCESS) {
-      not_changed = false;
-    } else if (status != NOT_CHANGED) {
+    if ((status != SUCCESS) && (status != NOT_CHANGED)) {
       GELOGE(status, "[Pass][Run] failed on graph %s", graph->GetName().c_str());
       return status;
     }
@@ -65,9 +61,7 @@ Status PassManager::Run(const ComputeGraphPtr &graph,
       TraceOwnerGuard sub_guard("GE_SUB", subgraph_pass_name, graph->GetName());
       status = pass->Run(subgraph);
       GE_TIMESTAMP_END(PassRunSubgraph, subgraph_pass_name.c_str());
-      if (status == SUCCESS) {
-        not_changed = false;
-      } else if (status != NOT_CHANGED) {
+      if ((status != SUCCESS) && (status != NOT_CHANGED)) {
         GELOGE(status, "[Pass][Run] failed on subgraph %s", subgraph->GetName().c_str());
         return status;
       }
@@ -75,7 +69,7 @@ Status PassManager::Run(const ComputeGraphPtr &graph,
     GE_TIMESTAMP_EVENT_END(PassRun, pass_name.c_str());
   }
 
-  return not_changed ? NOT_CHANGED : SUCCESS;
+  return SUCCESS;
 }
 
 PassManager::~PassManager() {

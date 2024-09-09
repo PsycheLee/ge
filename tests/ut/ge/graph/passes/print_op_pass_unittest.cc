@@ -58,7 +58,7 @@ TEST_F(UtestGraphPassesPrintOpPass, apply_success) {
   make_graph(graph);
   ge::PrintOpPass apply_pass;
   NamesToPass names_to_pass;
-  names_to_pass.emplace_back("Test", &apply_pass);
+  names_to_pass.emplace_back("PrintOpPass", &apply_pass);
   GEPass pass(graph);
   Status status = pass.Run(names_to_pass);
   EXPECT_EQ(SUCCESS, status);

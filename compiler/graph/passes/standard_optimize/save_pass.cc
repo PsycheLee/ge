@@ -83,4 +83,6 @@ Status SavePass::Run(ge::ComputeGraphPtr graph) {
 
   return SUCCESS;
 }
+
+REG_PASS_OPTION("SavePass").LEVELS(OoLevel::kO0);
 }  // namespace ge

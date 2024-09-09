@@ -533,4 +533,6 @@ bool VariablePrepareOpPass::HasControlOut(const ge::NodePtr &node) const {
   }
   return false;
 }
+
+REG_PASS_OPTION("VariablePrepareOpPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

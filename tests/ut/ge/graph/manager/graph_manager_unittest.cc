@@ -656,6 +656,7 @@ class UtestGraphManagerTest : public testing::Test {
   const std::string run_data_path = PathUtils::Join({EnvPath().GetAirBasePath(), "tests/st/st_run_data/"});
   void SetUp() {
     SetLocalOmgContext(domi::GetContext());
+    GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
   }
   void TearDown() {
     ExecutionRuntime::handle_ = nullptr;

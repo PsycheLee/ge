@@ -37,7 +37,7 @@ TEST_F(UtestReshapeRemovePass, reshape_remove_succ) {
   };
   auto compute_graph = ToComputeGraph(g1);
   EXPECT_NE(compute_graph->FindNode("reshape"), nullptr);
-  names_to_pass.push_back({"Test", new ReshapeRemovePass});
+  names_to_pass.push_back({"ReshapeRemovePass", new ReshapeRemovePass});
   GEPass pass(compute_graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_EQ(compute_graph->FindNode("reshape"), nullptr);
@@ -56,7 +56,7 @@ TEST_F(UtestReshapeRemovePass, unknown_shape_reshape_not_remove) {
   const auto reshape_node = compute_graph->FindNode("reshape");
   ASSERT_NE(reshape_node, nullptr);
   reshape_node->GetOpDesc()->MutableInputDesc(0)->SetShape(GeShape({-1, 2, 2}));
-  names_to_pass.push_back({"Test", new ReshapeRemovePass});
+  names_to_pass.push_back({"ReshapeRemovePass", new ReshapeRemovePass});
   GEPass pass(compute_graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_NE(compute_graph->FindNode("reshape"), nullptr);
@@ -73,7 +73,7 @@ TEST_F(UtestReshapeRemovePass, reformat_remove_succ) {
   };
   auto compute_graph = ToComputeGraph(g1);
   EXPECT_NE(compute_graph->FindNode("reformat"), nullptr);
-  names_to_pass.push_back({"Test", new ReshapeRemovePass});
+  names_to_pass.push_back({"ReshapeRemovePass", new ReshapeRemovePass});
   GEPass pass(compute_graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_EQ(compute_graph->FindNode("reformat"), nullptr);
@@ -98,7 +98,7 @@ TEST_F(UtestReshapeRemovePass, reshape_multi_remove_succ) {
   EXPECT_NE(compute_graph->FindNode("reshape1"), nullptr);
   EXPECT_NE(compute_graph->FindNode("reshape2"), nullptr);
   EXPECT_NE(compute_graph->FindNode("reshape3"), nullptr);
-  names_to_pass.push_back({"Test", new ReshapeRemovePass});
+  names_to_pass.push_back({"ReshapeRemovePass", new ReshapeRemovePass});
   GEPass pass(compute_graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_EQ(compute_graph->FindNode("reshape1"), nullptr);
@@ -120,7 +120,7 @@ TEST_F(UtestReshapeRemovePass, keep_static_reshape_on_dynamic_graph) {
   compute_graph->SetGraphUnknownFlag(true);
   const auto reshape_node = compute_graph->FindNode("reshape");
   ASSERT_NE(reshape_node, nullptr);
-  names_to_pass.push_back({"Test", new ReshapeRemovePass});
+  names_to_pass.push_back({"ReshapeRemovePass", new ReshapeRemovePass});
   GEPass pass(compute_graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_NE(compute_graph->FindNode("reshape"), nullptr);
@@ -135,7 +135,7 @@ TEST_F(UtestReshapeRemovePass, keep_reshape_when_output_require_input_continuous
   };
   auto compute_graph = ToComputeGraph(g1);
   EXPECT_NE(compute_graph->FindNode("reshape"), nullptr);
-  names_to_pass.push_back({"Test", new ReshapeRemovePass});
+  names_to_pass.push_back({"ReshapeRemovePass", new ReshapeRemovePass});
   GEPass pass(compute_graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_NE(compute_graph->FindNode("reshape"), nullptr);
@@ -151,7 +151,7 @@ TEST_F(UtestReshapeRemovePass, keep_reshape_output_of_subgraph) {
     CHAIN(NODE("data_0", DATA)->NODE("partiton", PARTITIONEDCALL, sub)->NODE("netoutput", NETOUTPUT));
   };
   auto compute_graph = ToComputeGraph(root);
-  names_to_pass.push_back({"Test", new ReshapeRemovePass});
+  names_to_pass.push_back({"ReshapeRemovePass", new ReshapeRemovePass});
   GEPass pass(compute_graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   bool has_reshape = false;

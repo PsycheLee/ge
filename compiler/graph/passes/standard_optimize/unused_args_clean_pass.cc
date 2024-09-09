@@ -225,4 +225,6 @@ Status UnusedArgsCleanPass::RemoveInputTensor(const std::map<ComputeGraphPtr, st
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("UnusedArgsCleanPass").LEVELS(OoLevel::kO1);
 }  // namespace ge

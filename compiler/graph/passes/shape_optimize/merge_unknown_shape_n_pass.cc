@@ -174,4 +174,6 @@ Status MergeUnknownShapeNPass::ReplaceControlAnchors(const NodePtr &new_node, co
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("MergeUnknownShapeNPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

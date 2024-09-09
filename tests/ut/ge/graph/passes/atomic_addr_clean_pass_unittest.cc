@@ -68,7 +68,7 @@ public:
     default_tensor_desc_->SetShape(shape);
     default_tensor_desc_->SetFormat(FORMAT_NCHW);
     default_tensor_desc_->SetDataType(DT_FLOAT);
-    pass_manager_.AddPass("", new AtomicAddrCleanPass);
+    pass_manager_.AddPass("AtomicAddrCleanPass", new AtomicAddrCleanPass);
   }
 
   NodePtr NewNode(const string &name, const string &type, int input_cnt, int output_cnt) {

@@ -186,4 +186,6 @@ Status CommonSubexpressionEliminationPass::Run(ComputeGraphPtr graph) {
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("CommonSubexpressionEliminationPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

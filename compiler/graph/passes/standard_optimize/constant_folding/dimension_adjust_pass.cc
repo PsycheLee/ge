@@ -105,4 +105,6 @@ NodePtr DimensionAdjustPass::AddIdentityNodeToGraph(const std::string &name, con
 
   return graph->AddNodeFront(desc);
 }
+
+REG_PASS_OPTION("DimensionAdjustPass").LEVELS(OoLevel::kO1).SWITCH_OPT("ge.oo.constant_folding");
 }  // namespace ge

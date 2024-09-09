@@ -114,4 +114,6 @@ Status GlobalStepInsertPass::Run(ComputeGraphPtr compute_graph) {
   GELOGD("Add global_step to netoutput edge in graph %u success", compute_graph->GetGraphID());
   return SUCCESS;
 }
+
+REG_PASS_OPTION("GlobalStepInsertPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

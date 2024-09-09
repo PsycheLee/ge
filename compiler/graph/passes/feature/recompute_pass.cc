@@ -523,4 +523,6 @@ void RecomputeRewriting::FindAndSortBackwardNodes(const NodePtr &node, std::vect
             [](NodePtr node1, NodePtr node2) { return node1->GetOpDesc()->GetId() > node2->GetOpDesc()->GetId(); });
   return;
 }
+
+REG_PASS_OPTION("RecomputePass").LEVELS(OoLevel::kO3);
 }  // namespace ge

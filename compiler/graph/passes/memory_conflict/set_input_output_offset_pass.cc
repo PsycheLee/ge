@@ -347,4 +347,6 @@ bool SetInputOutputOffsetPass::CheckBufferFusion(const NodePtr &node) const {
   }
   return true;
 }
+
+REG_PASS_OPTION("SetInputOutputOffsetPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

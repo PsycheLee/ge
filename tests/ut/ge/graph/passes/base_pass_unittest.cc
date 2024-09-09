@@ -227,12 +227,12 @@ class UtestTestPass : public BaseNodePass {
   bool dead_loop_;
   unsigned int run_times_;
 };
-
+REG_PASS_OPTION("UtestTestPass").LEVELS(OoLevel::kO3);
 class TestDelPass : public BaseNodePass {
  public:
   Status Run(NodePtr &node) override { return SUCCESS; }
 };
-
+REG_PASS_OPTION("TestDelPass").LEVELS(OoLevel::kO3);
 class CountingPass : public BaseNodePass {
  public:
   Status Run(NodePtr &node) override {
@@ -245,12 +245,13 @@ class CountingPass : public BaseNodePass {
  private:
   int32_t count_ = 0;
 };
+REG_PASS_OPTION("CountingPass").LEVELS(OoLevel::kO3);
 
 class UTESTGraphPassesBasePass : public testing::Test {
  protected:
   UTESTGraphPassesBasePass() {
     auto p1 = new UtestTestPass;
-    names_to_pass_.push_back(std::make_pair("test1", p1));
+    names_to_pass_.push_back(std::make_pair("UtestTestPass", p1));
   }
   void SetUp() override {
     for (auto &name_to_pass : names_to_pass_) {
@@ -468,7 +469,7 @@ TEST_F(UTESTGraphPassesBasePass, graph_with_control_link) {
 TEST_F(UTESTGraphPassesBasePass, re_pass_after) {
   NamesToPass names_to_pass;
   auto test_pass = UtestTestPass();
-  names_to_pass.push_back(std::make_pair("test", &test_pass));
+  names_to_pass.push_back(std::make_pair("UtestTestPass", &test_pass));
 
   test_pass.AddRePassNodeName("add1", "sum1");
   test_pass.AddRePassNodeName("shape1", "sum1");
@@ -484,7 +485,7 @@ TEST_F(UTESTGraphPassesBasePass, re_pass_after) {
 TEST_F(UTESTGraphPassesBasePass, re_pass_before) {
   NamesToPass names_to_pass;
   auto test_pass = UtestTestPass();
-  names_to_pass.push_back(std::make_pair("test", &test_pass));
+  names_to_pass.push_back(std::make_pair("UtestTestPass", &test_pass));
 
   test_pass.AddRePassNodeName("add1", "data1");
 
@@ -500,7 +501,7 @@ TEST_F(UTESTGraphPassesBasePass, re_pass_before) {
 TEST_F(UTESTGraphPassesBasePass, re_pass_before_multi_times) {
   NamesToPass names_to_pass;
   auto test_pass = UtestTestPass();
-  names_to_pass.push_back(std::make_pair("test", &test_pass));
+  names_to_pass.push_back(std::make_pair("UtestTestPass", &test_pass));
 
   test_pass.AddRePassNodeName("add1", "data1");
   test_pass.AddRePassNodeName("add1", "const1");
@@ -517,7 +518,7 @@ TEST_F(UTESTGraphPassesBasePass, re_pass_before_multi_times) {
 TEST_F(UTESTGraphPassesBasePass, del_after) {
   NamesToPass names_to_pass;
   auto test_pass = UtestTestPass();
-  names_to_pass.push_back(std::make_pair("test", &test_pass));
+  names_to_pass.push_back(std::make_pair("UtestTestPass", &test_pass));
 
   test_pass.AddDelNodeName("add1", "sum1");
 
@@ -530,7 +531,7 @@ TEST_F(UTESTGraphPassesBasePass, del_after) {
 TEST_F(UTESTGraphPassesBasePass, del_after_multiple) {
   NamesToPass names_to_pass;
   auto test_pass = UtestTestPass();
-  names_to_pass.push_back(std::make_pair("test", &test_pass));
+  names_to_pass.push_back(std::make_pair("UtestTestPass", &test_pass));
 
   test_pass.AddDelNodeName("add1", "sum1");
   test_pass.AddDelNodeName("add1", "reshape1");
@@ -544,7 +545,7 @@ TEST_F(UTESTGraphPassesBasePass, del_after_multiple) {
 TEST_F(UTESTGraphPassesBasePass, del_after_break_link) {
   NamesToPass names_to_pass;
   auto test_pass = UtestTestPass();
-  names_to_pass.push_back(std::make_pair("test", &test_pass));
+  names_to_pass.push_back(std::make_pair("UtestTestPass", &test_pass));
 
   test_pass.AddDelNodeName("shape1", "add1");
   test_pass.AddDelNodeName("shape1", "addn1");
@@ -561,7 +562,7 @@ TEST_F(UTESTGraphPassesBasePass, del_after_break_link) {
 TEST_F(UTESTGraphPassesBasePass, del_self_and_after) {
   NamesToPass names_to_pass;
   auto test_pass = UtestTestPass();
-  names_to_pass.push_back(std::make_pair("test", &test_pass));
+  names_to_pass.push_back(std::make_pair("UtestTestPass", &test_pass));
 
   test_pass.AddDelNodeName("shape1", "add1");
   test_pass.AddDelNodeName("shape1", "addn1");
@@ -575,7 +576,7 @@ TEST_F(UTESTGraphPassesBasePass, del_self_and_after) {
 TEST_F(UTESTGraphPassesBasePass, del_before) {
   NamesToPass names_to_pass;
   auto test_pass = UtestTestPass();
-  names_to_pass.push_back(std::make_pair("test", &test_pass));
+  names_to_pass.push_back(std::make_pair("UtestTestPass", &test_pass));
 
   test_pass.AddDelNodeName("reshape1", "add1");
   test_pass.AddDelNodeName("sum1", "addn1");
@@ -589,7 +590,7 @@ TEST_F(UTESTGraphPassesBasePass, del_before) {
 TEST_F(UTESTGraphPassesBasePass, re_pass_and_del) {
   NamesToPass names_to_pass;
   auto test_pass = UtestTestPass();
-  names_to_pass.push_back(std::make_pair("test", &test_pass));
+  names_to_pass.push_back(std::make_pair("UtestTestPass", &test_pass));
 
   test_pass.AddRePassNodeName("add1", "sum1");
   test_pass.AddDelNodeName("reshape1", "sum1");
@@ -603,7 +604,7 @@ TEST_F(UTESTGraphPassesBasePass, re_pass_and_del) {
 TEST_F(UTESTGraphPassesBasePass, while_loop) {
   NamesToPass names_to_pass;
   auto test_pass = UtestTestPass(true);
-  names_to_pass.push_back(std::make_pair("test", &test_pass));
+  names_to_pass.push_back(std::make_pair("UtestTestPass", &test_pass));
 
   auto graph = BuildGraph3();
   auto ge_pass = GEPass(graph);
@@ -667,7 +668,7 @@ ComputeGraphPtr BuildWhileGraph1() {
 TEST_F(UTESTGraphPassesBasePass, while_infershape) {
   NamesToPass names_to_pass;
   auto test_pass = UtestTestPass();
-  names_to_pass.push_back(std::make_pair("test", &test_pass));
+  names_to_pass.push_back(std::make_pair("UtestTestPass", &test_pass));
 
   auto graph = BuildWhileGraph1();
   auto ge_pass = GEPass(graph);
@@ -802,7 +803,7 @@ TEST_F(UTESTGraphPassesBasePass, B_resume_node_not_suspended) {
 TEST_F(UTESTGraphPassesBasePass, suspend_pre_node_nobody_resume_it_return_failed) {
   NamesToPass names_to_pass;
   auto test_pass = UtestTestPass();
-  names_to_pass.push_back(std::make_pair("test", &test_pass));
+  names_to_pass.push_back(std::make_pair("UtestTestPass", &test_pass));
   // suspend pre_node immediately
   test_pass.AddSuspendNodeName("reshape1", "add1");
   auto graph = BuildGraph2();
@@ -941,7 +942,7 @@ TEST_F(UTESTGraphPassesBasePass, data1_suspend_cast1_nobody_resume) {
 TEST_F(UTESTGraphPassesBasePass, add_global_immdiate_repass_node) {
   NamesToPass names_to_pass;
   auto test_pass = UtestTestPass();
-  names_to_pass.push_back(std::make_pair("test", &test_pass));
+  names_to_pass.push_back(std::make_pair("UtestTestPass", &test_pass));
 
   // repass data1 in root_graph immediately
   test_pass.AddGlobalRePassImmediateNodeName("add", "data1");
@@ -969,11 +970,12 @@ class TestRepassDeadLoopPass : public BaseNodePass {
  private:
   std::vector<NodePtr> iter_nodes_;
 };
+REG_PASS_OPTION("TestRepassDeadLoopPass").LEVELS(OoLevel::kO3);
 
 TEST_F(UTESTGraphPassesBasePass, repass_nodes_more_than_limit_should_stop) {
   NamesToPass names_to_pass;
   auto test_pass = TestRepassDeadLoopPass();
-  names_to_pass.push_back(std::make_pair("test", &test_pass));
+  names_to_pass.push_back(std::make_pair("TestRepassDeadLoopPass", &test_pass));
 
   auto graph = BuildGraph1();
   auto ge_pass = GEPass(graph);
@@ -999,11 +1001,12 @@ class TestImmdiateRepassDeadLoopPass : public BaseNodePass {
  private:
   std::vector<NodePtr> iter_nodes_;
 };
+REG_PASS_OPTION("TestImmdiateRepassDeadLoopPass").LEVELS(OoLevel::kO3);
 
 TEST_F(UTESTGraphPassesBasePass, repass_immediate_nodes_more_than_limit_should_stop) {
   NamesToPass names_to_pass;
   auto test_pass = TestImmdiateRepassDeadLoopPass();
-  names_to_pass.push_back(std::make_pair("test", &test_pass));
+  names_to_pass.push_back(std::make_pair("TestImmdiateRepassDeadLoopPass", &test_pass));
 
   auto graph = BuildGraph1();
   auto ge_pass = GEPass(graph);
@@ -1022,12 +1025,12 @@ TEST_F(UTESTGraphPassesBasePass, repass_immediate_nodes_more_than_limit_should_s
 TEST_F(UTESTGraphPassesBasePass, add_pass_after_graph_optimized) {
   NamesToPass names_to_pass;
   auto test_pass = UtestTestPass();
-  names_to_pass.push_back(std::make_pair("test1", &test_pass));
+  names_to_pass.push_back(std::make_pair("UtestTestPass", &test_pass));
 
   NamesToPass names_to_pass_backend;
   auto test_after_pass = UtestTestPass();
   test_after_pass.AddRePassNodeName("add1", "const1");
-  names_to_pass_backend.push_back(std::make_pair("test2", &test_after_pass));
+  names_to_pass_backend.push_back(std::make_pair("UtestTestPass", &test_after_pass));
 
   auto graph = BuildGraph1();
   auto ge_pass = GEPass(graph);
@@ -1056,11 +1059,11 @@ TEST_F(UTESTGraphPassesBasePass, add_pass_after_graph_optimized) {
 TEST_F(UTESTGraphPassesBasePass, stop_repass_when_after_repass_exceed_limts) {
   NamesToPass names_to_pass_after_pass;
   auto test_dead_loop_after_pass = TestImmdiateRepassDeadLoopPass();
-  names_to_pass_after_pass.push_back(std::make_pair("test_after", &test_dead_loop_after_pass));
+  names_to_pass_after_pass.push_back(std::make_pair("TestImmdiateRepassDeadLoopPass", &test_dead_loop_after_pass));
 
   NamesToPass names_to_pass;
   auto test_pass = UtestTestPass();
-  names_to_pass.emplace_back(std::make_pair("test", &test_pass));
+  names_to_pass.emplace_back(std::make_pair("UtestTestPass", &test_pass));
 
   auto graph = BuildGraph1();
   auto ge_pass = GEPass(graph);
@@ -1081,12 +1084,12 @@ TEST_F(UTESTGraphPassesBasePass, stop_repass_when_after_repass_exceed_limts) {
 TEST_F(UTESTGraphPassesBasePass, add_pass_after_graph_optimized_with_V2_graph) {
   NamesToPass names_to_pass;
   auto test_pass = UtestTestPass();
-  names_to_pass.push_back(std::make_pair("test1", &test_pass));
+  names_to_pass.push_back(std::make_pair("UtestTestPass", &test_pass));
 
   NamesToPass names_to_pass_backend;
   auto test_after_pass = UtestTestPass();
   test_after_pass.AddRePassNodeName("add", "data_1");
-  names_to_pass_backend.push_back(std::make_pair("test2", &test_after_pass));
+  names_to_pass_backend.push_back(std::make_pair("UtestTestPass", &test_after_pass));
 
   auto graph = BuildWhileGraph1();
   auto ge_pass = GEPass(graph);
@@ -1128,6 +1131,7 @@ class TestDeleteNodesOnV2GraphPass : public BaseNodePass {
     return SUCCESS;
   }
 };
+REG_PASS_OPTION("TestDeleteNodesOnV2GraphPass").LEVELS(OoLevel::kO3);
 
 /**
  *      data1  const_op
@@ -1146,11 +1150,11 @@ class TestDeleteNodesOnV2GraphPass : public BaseNodePass {
 TEST_F(UTESTGraphPassesBasePass, add_pass_after_v2_graph_optimized_and_delete_node) {
   NamesToPass names_to_pass;
   auto test_pass = UtestTestPass();
-  names_to_pass.push_back(std::make_pair("test1", &test_pass));
+  names_to_pass.push_back(std::make_pair("UtestTestPass", &test_pass));
 
   NamesToPass names_to_pass_backend;
   auto test_after_pass = TestDeleteNodesOnV2GraphPass();
-  names_to_pass_backend.push_back(std::make_pair("test2", &test_after_pass));
+  names_to_pass_backend.push_back(std::make_pair("TestDeleteNodesOnV2GraphPass", &test_after_pass));
 
   auto graph = BuildWhileGraph1();
   auto ge_pass = GEPass(graph);

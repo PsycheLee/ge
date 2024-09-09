@@ -701,7 +701,7 @@ ComputeGraphPtr BuildPotentialConstGraph3() {
 TEST_F(UtestGraphPassesConstantFoldingPass, test_folding_free_attrs) {
   auto graph = BuildGraph1();
   NodePtr constNode = graph->FindNode("const1");
-  names_to_pass.push_back({"Test", new ConstantFoldingPass});
+  names_to_pass.push_back( {"ConstantFoldingPass", new ConstantFoldingPass});
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_EQ(graph->GetAllNodes().size(), 3);
@@ -710,7 +710,7 @@ TEST_F(UtestGraphPassesConstantFoldingPass, test_folding_free_attrs) {
 
 TEST_F(UtestGraphPassesConstantFoldingPass, folding_addn) {
   auto graph = BuildGraph1();
-  names_to_pass.push_back({"Test", new ConstantFoldingPass});
+  names_to_pass.push_back( {"ConstantFoldingPass", new ConstantFoldingPass});
 
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
@@ -728,7 +728,7 @@ TEST_F(UtestGraphPassesConstantFoldingPass, folding_addn) {
 
 TEST_F(UtestGraphPassesConstantFoldingPass, folding_without_one_const) {
   auto graph = BuildGraph2();
-  names_to_pass.push_back({"Test", new ConstantFoldingPass});
+  names_to_pass.push_back( {"ConstantFoldingPass", new ConstantFoldingPass});
 
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
@@ -749,7 +749,7 @@ TEST_F(UtestGraphPassesConstantFoldingPass, folding_without_one_const) {
 
 TEST_F(UtestGraphPassesConstantFoldingPass, folding_with_const_control_edges) {
   auto graph = BuildGraph5();
-  names_to_pass.push_back({"Test", new ConstantFoldingPass});
+  names_to_pass.push_back( {"ConstantFoldingPass", new ConstantFoldingPass});
 
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
@@ -768,7 +768,7 @@ TEST_F(UtestGraphPassesConstantFoldingPass, folding_with_const_control_edges) {
 
 TEST_F(UtestGraphPassesConstantFoldingPass, continues_fold) {
   auto graph = BuildGraph6();
-  names_to_pass.push_back({"Test", new ConstantFoldingPass});
+  names_to_pass.push_back( {"ConstantFoldingPass", new ConstantFoldingPass});
 
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
@@ -786,7 +786,7 @@ TEST_F(UtestGraphPassesConstantFoldingPass, continues_fold) {
 
 TEST_F(UtestGraphPassesConstantFoldingPass, multiple_output) {
   auto graph = BuildGraph7();
-  names_to_pass.push_back({"Test", new ConstantFoldingPass});
+  names_to_pass.push_back( {"ConstantFoldingPass", new ConstantFoldingPass});
 
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
@@ -814,7 +814,7 @@ TEST_F(UtestGraphPassesConstantFoldingPass, multiple_output) {
 
 TEST_F(UtestGraphPassesConstantFoldingPass, not_change1) {
   auto graph = BuildGraph8();
-  names_to_pass.push_back({"Test", new ConstantFoldingPass});
+  names_to_pass.push_back( {"ConstantFoldingPass", new ConstantFoldingPass});
 
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
@@ -824,7 +824,7 @@ TEST_F(UtestGraphPassesConstantFoldingPass, not_change1) {
 
 TEST_F(UtestGraphPassesConstantFoldingPass, not_change2) {
   auto graph = BuildGraph9();
-  names_to_pass.push_back({"Test", new ConstantFoldingPass});
+  names_to_pass.push_back( {"ConstantFoldingPass", new ConstantFoldingPass});
 
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
@@ -833,7 +833,7 @@ TEST_F(UtestGraphPassesConstantFoldingPass, not_change2) {
 
 TEST_F(UtestGraphPassesConstantFoldingPass, folding_size) {
   auto graph = BuildGraph10();
-  names_to_pass.push_back({"Test", new DimensionComputePass});
+  names_to_pass.push_back( {"ConstantFoldingPass", new DimensionComputePass});
 
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
@@ -847,46 +847,46 @@ TEST_F(UtestGraphPassesConstantFoldingPass, folding_size) {
 
 TEST_F(UtestGraphPassesConstantFoldingPass, unlikely1) {
   auto graph = BuildWrongGraph1();
-  names_to_pass.push_back({"Test", new ConstantFoldingPass});
+  names_to_pass.push_back( {"ConstantFoldingPass", new ConstantFoldingPass});
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
 }
 
 TEST_F(UtestGraphPassesConstantFoldingPass, unlikely2) {
   auto graph = BuildWrongGraph2();
-  names_to_pass.push_back({"Test", new ConstantFoldingPass});
+  names_to_pass.push_back( {"ConstantFoldingPass", new ConstantFoldingPass});
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), INTERNAL_ERROR);
 }
 
 TEST_F(UtestGraphPassesConstantFoldingPass, unlikely3) {
   auto graph = BuildWrongGraph3();
-  names_to_pass.push_back({"Test", new ConstantFoldingPass});
+  names_to_pass.push_back( {"ConstantFoldingPass", new ConstantFoldingPass});
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), INTERNAL_ERROR);
 }
 TEST_F(UtestGraphPassesConstantFoldingPass, unlikely4) {
   auto graph = BuildWrongGraph4();
-  names_to_pass.push_back({"Test", new ConstantFoldingPass});
+  names_to_pass.push_back( {"ConstantFoldingPass", new ConstantFoldingPass});
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), INTERNAL_ERROR);
 }
 TEST_F(UtestGraphPassesConstantFoldingPass, unlikely5) {
   auto graph = BuildWrongGraph5();
-  names_to_pass.push_back({"Test", new ConstantFoldingPass});
+  names_to_pass.push_back( {"ConstantFoldingPass", new ConstantFoldingPass});
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
 }
 TEST_F(UtestGraphPassesConstantFoldingPass, unlikely6) {
   auto graph = BuildWrongGraph6();
-  names_to_pass.push_back({"Test", new ConstantFoldingPass});
+  names_to_pass.push_back( {"ConstantFoldingPass", new ConstantFoldingPass});
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
 }
 
 TEST_F(UtestGraphPassesConstantFoldingPass, not_constant_input_ignore_pass) {
   auto graph = BuildWrongGraph7();
-  names_to_pass.push_back({"Test", new ConstantFoldingPass});
+  names_to_pass.push_back( {"ConstantFoldingPass", new ConstantFoldingPass});
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_EQ(graph->GetAllNodes().size(), 4);
@@ -901,7 +901,7 @@ TEST_F(UtestGraphPassesConstantFoldingPass, attr_need_ignore_pass) {
 
 TEST_F(UtestGraphPassesConstantFoldingPass, test_run_mark_potential_const) {
   auto graph = BuildPotentialConstGraph();
-  names_to_pass.push_back({"Test", new ConstantFoldingPass});
+  names_to_pass.push_back( {"ConstantFoldingPass", new ConstantFoldingPass});
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_EQ(graph->GetAllNodes().size(), 4);
@@ -921,7 +921,7 @@ TEST_F(UtestGraphPassesConstantFoldingPass, test_run_unmark_potential_const) {
   // destructor of constant_folding_pass is invoked automatically
   NamesToPass local_names_to_pass;
   ConstantFoldingPass constant_folding_pass;
-  local_names_to_pass.push_back({"Test", &constant_folding_pass});
+  local_names_to_pass.push_back( {"ConstantFoldingPass", &constant_folding_pass});
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(local_names_to_pass), SUCCESS);
   constant_folding_pass.GetGeConstantFoldingPerfStatistic();
@@ -937,7 +937,7 @@ TEST_F(UtestGraphPassesConstantFoldingPass, test_kernel_computed_shape_changed_o
   EXPECT_FALSE(ConstantUtils::IsPotentialConst(where_node->GetOpDesc()));
   auto netoutput_node = graph->FindNode("netoutput");
   EXPECT_EQ(netoutput_node->GetOpDesc()->GetInputDesc(0).GetShape().GetDim(0), -1);
-  names_to_pass.push_back({"Test", new ConstantFoldingPass});
+  names_to_pass.push_back( {"ConstantFoldingPass", new ConstantFoldingPass});
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_EQ(graph->GetAllNodes().size(), 3);
@@ -1008,7 +1008,7 @@ TEST_F(UtestGraphPassesConstantFoldingPass, test_not_fold) {
   EXPECT_EQ(ret, SUCCESS);
   auto graph = BuildGraph2();
   NodePtr constNode = graph->FindNode("const1");
-  names_to_pass.push_back({"Test", new ConstantFoldingPass});
+  names_to_pass.push_back( {"ConstantFoldingPass", new ConstantFoldingPass});
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_EQ(graph->GetAllNodes().size(), 6);

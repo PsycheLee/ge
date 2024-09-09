@@ -111,4 +111,6 @@ Status HcclSequenceAdjustPass::RebuildHcclControlRelation(const ComputeGraphPtr 
   GELOGD("Success to rebulid hccl control relation of graph: %s.", graph->GetName().c_str());
   return SUCCESS;
 }
+
+REG_PASS_OPTION("HcclSequenceAdjustPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

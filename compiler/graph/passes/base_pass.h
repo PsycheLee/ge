@@ -21,6 +21,7 @@
 #include "graph/compute_graph.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/node_utils.h"
+#include "register/optimization_option_registry.h"
 
 namespace ge {
 enum NodePassOption {

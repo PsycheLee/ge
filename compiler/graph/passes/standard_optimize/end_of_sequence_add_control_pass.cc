@@ -62,4 +62,6 @@ Status EndOfSequenceAddControlPass::Run(ComputeGraphPtr graph) {
   GELOGI("EndOfSequenceAddControlPass end.");
   return SUCCESS;
 }
+
+REG_PASS_OPTION("EndOfSequenceAddControlPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

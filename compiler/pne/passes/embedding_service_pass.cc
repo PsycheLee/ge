@@ -24,6 +24,7 @@
 #include "common/omg_util.h"
 #include "mmpa/mmpa_api.h"
 #include "exec_runtime/execution_runtime.h"
+#include "register/optimization_option_registry.h"
 
 namespace ge {
 namespace {
@@ -1647,8 +1648,8 @@ Status EmbeddingServicePass::CreateAndLinkInputNodeForSaveRestore(const ComputeG
   return SUCCESS;
 }
 
-Status EmbeddingServicePass::CreateNpuSubgraphForSave(const ComputeGraphPtr &graph, const NodePtr &new_node, 
-                                                      const int32_t index, const std::string &group, 
+Status EmbeddingServicePass::CreateNpuSubgraphForSave(const ComputeGraphPtr &graph, const NodePtr &new_node,
+                                                      const int32_t index, const std::string &group,
                                                       const std::string &type) {
   std::vector<std::string> comm_group_names {group};
   GE_CHK_BOOL_RET_STATUS(AttrUtils::SetListStr(graph, ATTR_NAME_COMM_GROUP_NAMES, comm_group_names), FAILED,
@@ -2029,4 +2030,6 @@ Status EmbeddingServicePass::SetStreamLabelForFM(const NodePtr &feature_mapping_
          feature_mapping_node->GetName().c_str(), feature_mapping_node->GetType().c_str());
   return SUCCESS;
 }
+
+REG_PASS_OPTION("EmbeddingServicePass").LEVELS(OoLevel::kO0);
 }  // namespace ge

@@ -1652,4 +1652,6 @@ Status MultiBatchClonePass::UpdateOutputTensor(uint32_t parent_index, uint32_t u
 
   return SUCCESS;
 }
+
+REG_PASS_OPTION("MultiBatchClonePass").LEVELS(OoLevel::kO1);
 }  // namespace ge

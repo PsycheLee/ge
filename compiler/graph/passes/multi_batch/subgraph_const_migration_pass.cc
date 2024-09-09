@@ -581,4 +581,6 @@ Status SubgraphConstMigrationPass::MoveNodeToParent(
 
   return SUCCESS;
 }
+
+REG_PASS_OPTION("SubgraphConstMigrationPass").LEVELS(OoLevel::kO1);
 }  // namespace ge

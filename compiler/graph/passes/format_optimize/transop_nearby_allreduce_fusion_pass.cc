@@ -179,4 +179,6 @@ Status TransOpNearbyAllreduceFusionPass::RemoveNearbyPairedTransOps(const NodePt
   GELOGI("successfully remove %zu pair of transops in total for node %s", removed_node_count, node->GetName().c_str());
   return SUCCESS;
 }
+
+REG_PASS_OPTION("TransOpNearbyAllreduceFusionPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

@@ -209,6 +209,7 @@ class FeInsertTransNodePass : public GraphPass {
 
   const std::set<std::string> kTransOpTypes = { "Cast", "TransData", "Reshape", "BnHost" };
 };
+REG_PASS_OPTION("FeInsertTransNodePass").LEVELS(OoLevel::kO3);
 
 TEST_F(UTEST_UnusedArgsCleanPass, Run) {
 
@@ -217,7 +218,6 @@ TEST_F(UTEST_UnusedArgsCleanPass, Run) {
   pass_manager.AddPass("FeInsertTransNodePass", new (std::nothrow) FeInsertTransNodePass);
   pass_manager.AddPass("SubexpressionMigrationPass", new (std::nothrow) SubexpressionMigrationPass);
   pass_manager.AddPass("UnusedArgsCleanPass", new (std::nothrow) UnusedArgsCleanPass);
-
 
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph");
   make_original_graph(graph);
