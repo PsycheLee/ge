@@ -97,11 +97,11 @@ Status ForPass::BuildForInfo(const ComputeGraphPtr &root_graph, const NodePtr &n
   OutDataAnchorPtr limit = FindInputWithIndex(node, FOR_LIMIT_INPUT);
   OutDataAnchorPtr delta = FindInputWithIndex(node, FOR_DELTA_INPUT);
   if ((start == nullptr) || (limit == nullptr) || (delta == nullptr)) {
-    REPORT_INNER_ERROR("E19999", "FOR_START_INPUT index:%d or FOR_LIMIT_INPUT index:%d or FOR_DELTA_INPUT index:%d "
+    REPORT_INNER_ERROR("E19999", "FOR_START_INPUT index:%u or FOR_LIMIT_INPUT index:%u or FOR_DELTA_INPUT index:%u "
                        "in data anchor of op:%s(%s) lack, check invalid",
                        FOR_START_INPUT, FOR_LIMIT_INPUT, FOR_DELTA_INPUT,
                        node->GetName().c_str(), node->GetType().c_str());
-    GELOGE(FAILED, "[Check][Param] FOR_START_INPUT index:%d or FOR_LIMIT_INPUT index:%d or FOR_DELTA_INPUT index:%d "
+    GELOGE(FAILED, "[Check][Param] FOR_START_INPUT index:%u or FOR_LIMIT_INPUT index:%u or FOR_DELTA_INPUT index:%u "
            "in data anchor of op:%s(%s) lack",
            FOR_START_INPUT, FOR_LIMIT_INPUT, FOR_DELTA_INPUT, node->GetName().c_str(), node->GetType().c_str());
     return FAILED;

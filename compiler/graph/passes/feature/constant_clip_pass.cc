@@ -25,8 +25,8 @@ namespace {
   const std::string Enable_Clip = "1";
   constexpr ge::float32_t FP16_MAX_VALUE = 65504;
   constexpr ge::float32_t FP16_MIN_VALUE = -65504;
-  constexpr ge::float32_t BF16_MAX_VALUE = 3.38E38;
-  constexpr ge::float32_t BF16_MIN_VALUE = -3.38E38;
+  constexpr ge::float32_t BF16_MAX_VALUE = 3.38E38f;
+  constexpr ge::float32_t BF16_MIN_VALUE = -3.38E38f;
   bool IsFloatDt(const ge::DataType &dt) {
     return ((dt == ge::DT_FLOAT) || (dt == ge::DT_FLOAT16) || (dt == ge::DT_DOUBLE) || (dt == ge::DT_BF16));
   }
