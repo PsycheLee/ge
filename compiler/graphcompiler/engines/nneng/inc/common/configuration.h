@@ -354,6 +354,8 @@ class Configuration {
 
   Status RefreshImplMode();
 
+  void RefreshSmallChannel();
+
   Status InitDebugConfigParam();
 
   Status RefreshCustDtypes();
