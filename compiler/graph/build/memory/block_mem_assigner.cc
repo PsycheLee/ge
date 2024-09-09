@@ -1571,43 +1571,6 @@ void SetLastUsedInputMemAttr(const NodePtr &node, int32_t input_index, std::vect
   }
 }
 
-Status GetNoAlignSize(const ge::OpDesc &desc, uint32_t index, size_t &size) {
-  // calculate tensor real size
-  auto output_op_desc = desc.GetOutputDescPtr(index);
-  if (output_op_desc == nullptr) {
-    GELOGI("output_op_desc is null. OpName: %s, OpType: %s, index: %d",
-           desc.GetNamePtr(), desc.GetTypePtr(), index);
-    return  FAILED;
-  }
-  int64_t tensor_size = 0;
-  const GeShape &shape = output_op_desc->GetShape();
-  Format format = output_op_desc->GetFormat();
-  DataType data_type = output_op_desc->GetDataType();
-  bool is_no_tiling = false;
-  (void)AttrUtils::GetBool(output_op_desc, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, is_no_tiling);
-  graphStatus graph_status;
-  if (is_no_tiling) {
-    graph_status = TensorUtils::CalcTensorMemSizeForNoTiling(*output_op_desc, format, data_type, tensor_size);
-  } else {
-    graph_status = TensorUtils::CalcTensorMemSize(shape, format, data_type, tensor_size);
-  }
-  if (graph_status != GRAPH_SUCCESS) {
-    GELOGE(graph_status, "[Calculate][TensorSize]shape:%s, format:%s, data_type:%s, op:%s, out_index:%u",
-           shape.ToString().c_str(),
-           TypeUtils::FormatToSerialString(format).c_str(),
-           TypeUtils::DataTypeToSerialString(data_type).c_str(),
-           desc.GetNamePtr(), index);
-    REPORT_CALL_ERROR("E19999", "CalcTensorMemSize fail, shape:%s, format:%s, data_type:%s, op:%s, out_index:%u",
-                      shape.ToString().c_str(),
-                      TypeUtils::FormatToSerialString(format).c_str(),
-                      TypeUtils::DataTypeToSerialString(data_type).c_str(),
-                      desc.GetNamePtr(), index);
-    return FAILED;
-  }
-  size = static_cast<size_t>(tensor_size);
-  return SUCCESS;
-}
-
 std::string MemoryBlock::String() const {
   std::stringstream ss;
   ss << "Block size: " << Size() << " from " << HeadOffset() << " to " << TailOffset() << " ";
@@ -3273,7 +3236,7 @@ Status BlockMemAssigner::GetOutputTotalSizeAndOutCount(const NodePtr &n, uint32_
     GE_CHK_STATUS_RET(GetTensorSize(*output_op_desc, size, IsNeedSplitSize(n, output_index)),
                       "Get node %s output %ld size failed", node_op_desc->GetNamePtr(), output_index);
     max_size = static_cast<size_t>(size);
-    GE_CHK_STATUS_RET(GetNoAlignSize(*node_op_desc, output_index, no_align_size),
+    GE_CHK_STATUS_RET(MemReuseUtils::GetNoAlignSize(*node_op_desc, output_index, no_align_size),
                       "Get node_name:%s, output_index:%u no align size failed", n->GetNamePtr(), output_index);
     return SUCCESS;
   }

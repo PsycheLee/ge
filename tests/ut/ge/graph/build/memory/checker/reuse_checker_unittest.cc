@@ -294,4 +294,23 @@ TEST_F(UtestReuseChecker, SkipNodeWithBufferPoolId) {
   size_t zero_memory_size = 0;
   EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
 }
+
+//          a
+//          |
+//          b   c  shape[60] no alignaed size: 240, after 32 aligned: 256, after +32padding: 288
+//           \ /
+//           pc1 shape[120], no alignaed size: 480, after 32 aligned: 480, after +32padding: 512
+//            |
+//         netoutput
+//
+//  240(b) + 288(c) = 528 > 512
+//
+TEST_F(UtestReuseChecker, ModifyPhonyConcatLastInputMemSize) {
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
+  auto graph = block_mem_ut::BuildPhonyConcatSizeLessThanSumOfAllInputs();
+  MemoryAssigner memory_assigner(graph);
+  map<uint64_t, size_t> mem_offset;
+  size_t zero_memory_size = 0;
+  EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
+}
 } // namespace ge
