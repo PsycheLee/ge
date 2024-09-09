@@ -784,6 +784,7 @@ namespace att
         general_solver += "    if ((!has_add) && (cnt_num < solution_num_))\n";
         general_solver += "    {\n";
         general_solver += "        solution_[cnt_num++] = new_vars;\n";
+        general_solver += "        has_add = true;\n";
         general_solver += "    }\n";
         return general_solver;
     }
@@ -817,6 +818,11 @@ namespace att
         general_solver += "\n";
         general_solver += ReorderVarVal();
         general_solver += "\n";
+        general_solver += "    if (!has_add) {\n";
+        general_solver += "        delete new_vars;\n";
+        general_solver += "    } else if (rec_num == solution_num_) {\n";
+        general_solver += "        delete temp[temp_idx];\n";
+        general_solver += "    }\n";
         general_solver += "    for (int32_t i = 0; i < rec_num; i++)\n";
         general_solver += "    {\n";
         general_solver += "        temp[i] = nullptr;\n";
@@ -1421,6 +1427,7 @@ namespace att
         general_solver += "        {\n";
         general_solver += "            if (!LocateLoc(update_info, step, cur_locality, best_locality))\n";
         general_solver += "            {\n";
+        general_solver += "                delete update_info;\n";
         general_solver += "                return false;\n";
         general_solver += "            }\n";
         general_solver += "            UpdateCurVarVal(var_info_->rec_vars[idx], idx);\n";

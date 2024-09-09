@@ -35,6 +35,7 @@ class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
   void GenEntranceFunc() override;
   void GenCommonSolver(const TilingModelInfo &tiling_model_info) override;
  private:
+  void ReadWriteOpTilingFunc(const TilingModelInfo &tiling_model_info);
   void EvaluateOpTilingFunc(const TilingModelInfo &tiling_model_info);
   void GenRecordTilingPerf(const TilingModelInfo &tiling_model_info);
   void GenSelectBestTiling(const TilingModelInfo &tiling_model_info);

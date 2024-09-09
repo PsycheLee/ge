@@ -703,9 +703,10 @@ bool Result::AddVarVal(uint64_t *vars, double obj, double cons)
 
     for (int32_t i = 0; i < rec_num; i++)
     {
-        temp[i] = nullptr;
+        delete temp[i];
     }
     delete[] temp;
+    delete new_vars;
 
     return cnt_num == solution_num_;
 }

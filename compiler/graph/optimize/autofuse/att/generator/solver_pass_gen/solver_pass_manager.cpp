@@ -270,6 +270,29 @@ std::pair<std::string, std::string> SolverPassManager::GeneralSolverPassGen() {
   return codes;
 }
 
+std::string SolverPassManager::GetReadWriteTiling() {
+  std::string impl_codes = "";
+  impl_codes += "  bool ReadTilingData(" + tiling_data_type_ + " &tiling_data, " + tiling_data_type_ + " &to_tiling) {\n";
+  for (const auto &arg : args_manager_.GetInputVars()) {
+    impl_codes += "    to_tiling.set_" + arg->Str() + "(tiling_data.get_" + arg->Str() + "());\n";
+  }
+  for (const auto &pair : args_manager_.GetTotalHardwareCons()) {
+    auto iter = g_hardware_name_map.find(pair.first);
+    if (iter != g_hardware_name_map.end()) {
+      impl_codes += "    to_tiling.set_" + iter->second + "(tiling_data.get_" + iter->second + "());\n";
+    }
+  }
+  impl_codes += "    return true;\n";
+  impl_codes += "  }\n";
+  impl_codes += "  bool WriteTilingData(" + tiling_data_type_ + " &from_tiling, " + tiling_data_type_ + " &tiling_data) {\n";
+  for (const auto &arg : args_manager_.GetSearchableVars()) {
+    impl_codes += "    tiling_data.set_" + arg->Str() + "(from_tiling.get_" + arg->Str() + "());\n";
+  }
+  impl_codes += "    return true;\n";
+  impl_codes += "  }\n";
+  return impl_codes;
+}
+
 std::string SolverPassManager::GetObjFunc() {
   std::map<Expr, std::string> impl;
   std::string impl_codes = "";

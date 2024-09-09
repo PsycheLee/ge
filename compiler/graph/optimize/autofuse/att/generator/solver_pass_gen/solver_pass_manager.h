@@ -37,7 +37,7 @@ namespace att
         : args_manager_(args_manager), case_id_(case_id), tiling_data_type_(type_name) {}
     std::pair<std::string, std::string> GenPass();
     std::pair<std::string, std::string> GenObjPass();
-
+    std::string GetReadWriteTiling();
   private:
     // solver pass
     static bool CheckArgExist(Expr newArg, std::vector<Expr> args);

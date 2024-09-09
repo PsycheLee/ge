@@ -655,8 +655,14 @@ bool Result::AddVarVal(uint64_t *vars, double obj, double cons)
     if ((!has_add) && (cnt_num < solution_num_))
     {
         solution_[cnt_num++] = new_vars;
+        has_add = true;
     }
 
+    if (!has_add) {
+        delete new_vars;
+    } else if (rec_num == solution_num_) {
+        delete temp[temp_idx];
+    }
     for (int32_t i = 0; i < rec_num; i++)
     {
         temp[i] = nullptr;
@@ -1146,6 +1152,7 @@ bool GeneralSolver::TryLocate(int32_t idx, double init_obj, Locality &best_local
         {
             if (!LocateLoc(update_info, step, cur_locality, best_locality))
             {
+                delete update_info;
                 return false;
             }
             UpdateCurVarVal(var_info_->rec_vars[idx], idx);
