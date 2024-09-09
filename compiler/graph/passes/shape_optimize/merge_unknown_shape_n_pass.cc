@@ -138,7 +138,7 @@ Status MergeUnknownShapeNPass::ReplaceControlAnchors(const NodePtr &new_node, co
     const auto ret = GraphUtils::ReplaceEdgeDst(peer_out_anchor,
                                                 old_node->GetInControlAnchor(), new_in_control_anchor);
     if (ret != SUCCESS) {
-      REPORT_CALL_ERROR("E18888", "Add edge from %s to %s failed, ret:%d",
+      REPORT_CALL_ERROR("E18888", "Add edge from %s to %s failed, ret:%u",
                         peer_out_anchor->GetOwnerNode()->GetName().c_str(),
                         new_in_control_anchor->GetOwnerNode()->GetName().c_str(), ret);
       GELOGE(FAILED, "[Add][Edge] from %s to %s failed, ret:%d",
@@ -163,7 +163,7 @@ Status MergeUnknownShapeNPass::ReplaceControlAnchors(const NodePtr &new_node, co
     }
     const auto ret = GraphUtils::ReplaceEdgeSrc(old_out_control_anchor, peer_in_anchor, new_out_control_anchor);
     if (ret != SUCCESS) {
-      REPORT_CALL_ERROR("E18888", "AddEdge from %s to %s failed, ret:%d",
+      REPORT_CALL_ERROR("E18888", "AddEdge from %s to %s failed, ret:%u",
                         new_out_control_anchor->GetOwnerNode()->GetName().c_str(),
                         peer_in_anchor->GetOwnerNode()->GetName().c_str(), ret);
       GELOGE(FAILED, "[Add][Edge] from %s to %s failed, ret:%d",
