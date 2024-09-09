@@ -31,7 +31,7 @@ struct ReuseNodeMem {
 };
 
 struct ReuseNodeMemCompare {
-  bool operator()(const ReuseNodeMem &lh, const ReuseNodeMem &rh) {
+  bool operator()(const ReuseNodeMem &lh, const ReuseNodeMem &rh) const {
     return lh.topo_id < rh.topo_id;
   }
 };
