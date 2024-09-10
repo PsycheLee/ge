@@ -18,7 +18,6 @@ extern "C" {
 Status LoadOfflineModelFromFile(const char *modelPath, ModelData *modelData);
 Status LoadOfflineModelFromData(uint32_t *modelId, const ModelData *modelData);
 Status UnloadOfflineModel(const uint32_t modelId);
-void FreeModelData(ModelData *data);
 #ifdef __cplusplus
 }
 #endif

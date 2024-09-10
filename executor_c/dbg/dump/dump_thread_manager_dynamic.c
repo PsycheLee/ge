@@ -18,10 +18,10 @@ static void *g_aicpuHandle = NULL;
 static CAC_AICPU_INIT_FUNC cac_aicpu_init_func = NULL;
 static CAC_AICPU_STOP_FUNC cac_aicpu_stop_func = NULL;
 static Status LoadAicpuDumpSo(void) {
-  char *so_name = "libdatadump.so";
+  const char *so_name = "libdatadump.so";
   g_aicpuHandle = dlopen(so_name, RTLD_NOW);
   if (g_aicpuHandle == NULL) {
-    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "dlopen libdatadump.so failed.");
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "dlopen [%s] failed.", so_name);
     return ACL_ERROR_GE_PARAM_INVALID;
   }
   cac_aicpu_init_func = (CAC_AICPU_INIT_FUNC)dlsym(g_aicpuHandle, "InitDataDump");
