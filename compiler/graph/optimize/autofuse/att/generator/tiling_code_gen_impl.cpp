@@ -178,6 +178,11 @@ Status GenBaseTilingData(const std::vector<ModelInfo> &model_info_list,
     input_vars_set.insert(input_vars.begin(), input_vars.end());
     auto scope_names = GetHardwareNames(args_manager.GetTotalHardwareCons());
     hardware_vars_set.insert(scope_names.begin(), scope_names.end());
+    
+    // 预留一个变量接口corenum，用于记录输入的核数信息
+    std::string corenum_str = "corenum";
+    hardware_vars_set.insert(corenum_str);
+
     // const vars 如果没有出现在searchable vars中，那么归为InputParams。否则归为baseParams
     auto const_vars = GetConstVarNames(args_manager.GetConstVars());
     const_vars_set.insert(const_vars.begin(), const_vars.end());

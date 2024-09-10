@@ -197,7 +197,11 @@ void HighPerfTilingCodeGenImpl::GenReadWriteTilingImpl(const ModelInfo &model_in
   for (const auto &pair : args_manager.GetTotalHardwareCons()) {
     auto iter = g_hardware_name_map.find(pair.first);
     if (iter != g_hardware_name_map.end()) {
-      tiling_func_.AddLine("    to_tiling.set_" + iter->second + "(tiling_data.get_" + iter->second + "());");
+      if (pair.first != HardwareDef::CORENUM) {
+        tiling_func_.AddLine("    to_tiling.set_" + iter->second + "(tiling_data.get_" + iter->second + "());");
+      } else {
+        tiling_func_.AddLine("    to_tiling.set_" + iter->second + "(tiling_data.get_corenum());");
+      }
     }
   }
   tiling_func_.AddLine("    return true;");
@@ -209,6 +213,10 @@ void HighPerfTilingCodeGenImpl::GenReadWriteTilingImpl(const ModelInfo &model_in
   if (config_.gen_extra_infos) {
     std::string additional_code;
     GenPassExtraCode(model_info, additional_code);
+    auto iter = g_hardware_name_map.find(HardwareDef::CORENUM);
+    if (iter != g_hardware_name_map.end()) {
+      tiling_func_.AddLine("    tiling_data.set_" + iter->second + "(from_tiling.get_" + iter->second + "());");
+    }
     tiling_func_.AddLine(additional_code);
   }
   tiling_func_.AddLine("    return true;");
@@ -305,12 +313,11 @@ void HighPerfTilingCodeGenImpl::GenRecordTilingPerf(const TilingModelInfo &tilin
   if (config_.with_tiling_ctx) {
     tiling_func_.AddLine("bool RecordTilingPerf(double &obj, " + config_.tiling_data_type_name +
                          " &tiling_data, gert::TilingContext *context, uint32_t tilingCaseId)");
-    tiling_func_.AddLine("{");
   } else {
     tiling_func_.AddLine("bool RecordTilingPerf(double &obj, " + config_.tiling_data_type_name +
                          " &tiling_data, uint32_t tilingCaseId)");
-    tiling_func_.AddLine("{");
   }
+  tiling_func_.AddLine("{");
   tiling_func_.AddLine("  bool ret;");
   tiling_func_.AddLine("  double cur_obj;");
   tiling_func_.AddLine("  " + config_.tiling_data_type_name + " tmp_tiling;");
@@ -365,6 +372,10 @@ void HighPerfTilingCodeGenImpl::GenSelectBestTiling(const TilingModelInfo &tilin
 void HighPerfTilingCodeGenImpl::GenEntranceFunc() {
   tiling_func_.AddLine("  if (tilingCaseId == -1)");
   tiling_func_.AddLine("  {");
+  auto iter = g_hardware_name_map.find(HardwareDef::CORENUM);
+  if (iter != g_hardware_name_map.end()) {
+    tiling_func_.AddLine("      tiling_data.set_corenum(tiling_data.get_" + iter->second + "());");
+  }
   if (config_.with_tiling_ctx) {
     tiling_func_.AddLine("      ret = SelectBestTiling(tiling_data, context);");
   } else {

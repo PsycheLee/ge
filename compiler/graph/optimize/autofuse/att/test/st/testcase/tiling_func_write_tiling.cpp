@@ -51,9 +51,43 @@ int TestCase1() {
   return -1;
 }
 
+int TestCase2() {
+  MMTilingData tilingData;
+  tilingData.set_m_size(8192);
+  tilingData.set_n_size(2048);
+  tilingData.set_k_size(2048);
+  tilingData.set_block_dim(20);
+  tilingData.set_l1_size(512 * 1024);
+  tilingData.set_l0a_size(64 * 1024);
+  tilingData.set_l0b_size(64 * 1024);
+  tilingData.set_l0c_size(128 * 1024);
+  // tilingData.z = 0;
+  const auto status = GetTiling(tilingData);
+  if ((status)) {
+    std::cout << "basem"<< " = " << tilingData.get_basem_size() << std::endl;
+    std::cout << "basen"<< " = " << tilingData.get_basen_size() << std::endl;
+    std::cout << "tilem"<< " = " << tilingData.get_tilem_size() << std::endl;
+    std::cout << "tilen"<< " = " << tilingData.get_tilen_size() << std::endl;
+    std::cout << "stepn"<< " = " << tilingData.get_stepn_size() << std::endl;
+    std::cout << "stepm"<< " = " << tilingData.get_stepm_size() << std::endl;
+    std::cout << "stepka"<< " = " << tilingData.get_stepka_size() << std::endl;
+    std::cout << "stepkb"<< " = " << tilingData.get_stepkb_size() << std::endl;
+    std::cout << "tiling_key"<< " = " << tilingData.get_tiling_key() << std::endl;
+    if (tilingData.get_corenum() == 20) {
+      std::cout << "Case select tiling func execute failed." << std::endl;
+      return -1;
+    }
+    std::cout << "Case select tiling func execute success." << std::endl;
+    return 0;
+  }
+  std::cout << "Case select tiling func execute failed." << std::endl;
+  return -1;
+}
+
 int main() {
   auto ret1 = TestCase1();
-  if (ret1 ==0) {
+  auto ret2 = TestCase2();
+  if (ret1 == 0 && ret2 == 0) {
     return 0;
   }
   return -1;
