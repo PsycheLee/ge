@@ -54,14 +54,16 @@ Status PreDavinciModel::DoTaskSink(const EngineType engine_type) {
     const domi::KernelDef &kernel_def = task_def.kernel();
     const domi::KernelContext &context = kernel_def.context();
     string engine_name;
-    GE_CHK_STATUS_RET(GetEngineName(engine_type, task_def.type(), context.kernel_type(), engine_name),
-                      "[Call][GetEngineName] failed.");
     const auto op_desc = GetOpByIndex(context.op_index());
+    GE_ASSERT_NOTNULL(op_desc, "[Call][GetOpByIndex] get op fail, op index is %u", context.op_index());
+    GE_CHK_STATUS_RET(GetEngineName(engine_type, task_def.type(), context.kernel_type(), engine_name),
+                      "[Call][GetEngineName] op[%s] failed.", op_desc->GetName().c_str());
     PreTaskInput pre_task_input;
     pre_task_input.rts_param = runtime_param_;
     pre_task_input.names_to_bin_offset = names_to_bin_offset_;
     const auto func = PreGenerateTaskRegistry::GetInstance().FindPreGenerateTask(engine_name);
-    GE_ASSERT_NOTNULL(func, "[Call][FindPreGenerateTask] can't find func from engine_name:%s", engine_name.c_str());
+    GE_ASSERT_NOTNULL(func, "[Call][FindPreGenerateTask] op[%s] can't find func from engine_name:%s",
+                      op_desc->GetName().c_str(), engine_name.c_str());
 
     GELOGD("DoTaskSink generate task no:%d, op_desc:%s", i, op_desc->GetName().c_str());
     const auto task_result = func(task_def, op_desc, pre_task_input);
