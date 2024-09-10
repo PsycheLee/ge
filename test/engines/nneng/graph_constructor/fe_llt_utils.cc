@@ -160,4 +160,25 @@ void FillGraphNodeParaType(const ge::ComputeGraphPtr &graph, fe::OpParamType typ
     FillNodeParaType(node, type);
   }
 }
+
+void CreateDir(const std::string &path) {
+  std::string real_path = RealPath(path);
+  if (real_path.empty()) {
+    std::string command = "mkdir -p " + path;
+    system((char*) command.c_str());
+  }
+  return;
+}
+
+void CreateFileAndFillContent(const std::string fileName, nlohmann::json json_obj, const bool flag) {
+  std::ofstream outfile(fileName, std::ios::out);
+  if (!outfile.is_open()) {
+        return;
+  }
+  if (flag && !json_obj.empty()) {
+    outfile << json_obj.dump(4);
+  }
+  outfile.close();
+  return;
+}
 }

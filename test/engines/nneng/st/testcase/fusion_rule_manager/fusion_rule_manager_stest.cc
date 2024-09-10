@@ -323,3 +323,49 @@ TEST_F(fusion_rule_manager_stest, get_str_from_attr_alue_fail6)
     auto attr_value = fe::GetStrOfListBool(attr_value_float);
     EXPECT_EQ(attr_value, "");
 }
+
+TEST_F(fusion_rule_manager_stest, test_init_graph_rules_aicore)
+{
+    std::string engine_name = fe::AI_CORE_NAME;
+    const std::string current_dir = "./";
+    const std::string aicore_json_path = current_dir + "plugin/opskernel/fusion_rules/ai_core/";
+    std::cout << "aicore_json_path is " << aicore_json_path << std::endl;
+    CreateDir(aicore_json_path);
+    const std::string fileName = aicore_json_path + "built_in_graph_rules.json";
+    std::string ori_json_path = GetCodeDir() + "/test/engines/nneng/st/testcase/fusion_rule_manager/test.json";
+    std::ifstream ifs(ori_json_path);
+    if (!ifs.is_open()) {
+        printf("open json[%s] failed, %s", ori_json_path.c_str(), strerror(errno));
+    }
+    nlohmann::json ori_json_value;
+    ifs >> ori_json_value;
+    CreateFileAndFillContent(fileName, ori_json_value, true);
+    Configuration::Instance(engine_name).lib_path_ = current_dir;
+    auto frm = std::make_shared<FusionRuleManager>(ops_kernel_info_store_ptr_);
+    Status ret = frm->InitGraphRules(engine_name);
+    EXPECT_EQ(ret, fe::SUCCESS);
+    system(("rm -rf " + current_dir + "plugin").c_str());
+}
+
+TEST_F(fusion_rule_manager_stest, test_init_graph_rules_vectorcore) {
+    std::string engine_name = fe::VECTOR_CORE_NAME;
+    const std::string current_dir = "./";
+    const std::string vectorcore_json_path = current_dir + "plugin/opskernel/fusion_rules/vector_core/";
+    std::cout << "vectorcore_json_path is " << vectorcore_json_path << std::endl;
+    CreateDir(vectorcore_json_path);
+    const std::string vector_file_name = vectorcore_json_path + "built_in_graph_rules.json";
+
+    nlohmann::json ori_vector_json_value;
+    std::vector<int> null_vector;
+    ori_vector_json_value["Rules"] = null_vector;
+    CreateFileAndFillContent(vector_file_name, ori_vector_json_value, true);
+    Configuration::Instance(engine_name).lib_path_ = current_dir;
+    FEOpsKernelInfoStorePtr vectorcore_ops_kernel_info_store_ptr_;
+    vectorcore_ops_kernel_info_store_ptr_ = make_shared<fe::FEOpsKernelInfoStore>(engine_name);
+    auto frm = std::make_shared<FusionRuleManager>(vectorcore_ops_kernel_info_store_ptr_);
+    Configuration::Instance(engine_name).content_map_["fusionrulemgr.vectorcore.compiler.graphfilepath"] =
+                   "plugin/opskernel/fusion_rules/vector_core/built_in_graph_rules.json";
+    Status ret = frm->InitGraphRules(engine_name);
+    EXPECT_EQ(ret, fe::SUCCESS);
+    system(("rm -rf " + current_dir + "plugin").c_str());
+}

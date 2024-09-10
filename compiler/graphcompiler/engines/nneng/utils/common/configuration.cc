@@ -1192,6 +1192,24 @@ PrecisionPolicy Configuration::GetPrecisionPolicy(const std::string &op_type,
   return mix_list_ptr->GetPrecisionPolicy(op_type, op_kernel_policy);
 }
 
+void Configuration::GetCompilerGraphFilePath(string &graph_file_path) {
+  Status ret = SUCCESS;
+  if (engine_name_ == VECTOR_CORE_NAME) {
+    ret = GetStringValue(VECTOR_CORE_CONFIG_KEY_COMPILER_GRAPH_FILE, graph_file_path);
+  }
+  if (engine_name_ == AI_CORE_NAME) {
+    ret = GetStringValue(CONFIG_KEY_COMPILER_GRAPH_FILE, graph_file_path);
+  }
+  if (ret == SUCCESS) {
+    if (graph_file_path.empty()) {
+      FE_LOGW("The path of input compiler graph fusion rule json file is empty.");
+      return;
+    }
+    graph_file_path = lib_path_ + graph_file_path;
+  }
+  return;
+}
+
 Status Configuration::GetGraphFilePath(string &graph_file_path) {
   Status ret;
   if (engine_name_ == VECTOR_CORE_NAME) {
@@ -1210,6 +1228,19 @@ Status Configuration::GetGraphFilePath(string &graph_file_path) {
     graph_file_path = ascend_ops_path_ + graph_file_path;
   }
   return ret;
+}
+
+Status Configuration::GetRealGraphFilePath(string &graph_file_path) {
+  GetCompilerGraphFilePath(graph_file_path);
+  std::string real_path = GetRealPath(graph_file_path);
+  if (real_path.empty()) {
+    Status ret = GetGraphFilePath(graph_file_path);
+    if (ret != SUCCESS) {
+      return ret;
+    }
+  }
+  FE_LOGD("The real path of graph fusion rule json is %s", graph_file_path.c_str());
+  return SUCCESS;
 }
 
 Status Configuration::GetCustomFilePath(string &custom_file_path) {
@@ -1268,6 +1299,25 @@ Status Configuration::GetCompatibleBuiltInPath(string &builtin_pass_file_path) c
   return SUCCESS;
 }
 
+void Configuration::GetComilerPassFilePath(string &compiler_pass_file_path) {
+  Status ret = SUCCESS;
+  if (engine_name_ == VECTOR_CORE_NAME) {
+    ret = GetStringValue(VECTOR_CORE_CONFIG_KEY_COMPILER_PASS_FILE, compiler_pass_file_path);
+  }
+  if (engine_name_ == AI_CORE_NAME) {
+    ret = GetStringValue(CONFIG_KEY_COMPILER_PASS_FILE, compiler_pass_file_path);
+  }
+
+  if (ret == SUCCESS) {
+    if (compiler_pass_file_path.empty()) {
+      FE_LOGW("Input graph fusion so path is empty.");
+      return;
+    }
+    compiler_pass_file_path = lib_path_ + compiler_pass_file_path;
+  }
+  return;
+}
+
 Status Configuration::GetBuiltinPassFilePath(string &builtin_pass_file_path) {
   Status ret;
   if (engine_name_ == VECTOR_CORE_NAME) {
@@ -1285,6 +1335,18 @@ Status Configuration::GetBuiltinPassFilePath(string &builtin_pass_file_path) {
     builtin_pass_file_path = ascend_ops_path_ + builtin_pass_file_path;
   }
   return ret;
+}
+
+Status Configuration::GetRealPassFilePath(string &real_pass_file_path) {
+  GetComilerPassFilePath(real_pass_file_path);
+  std::string real_path = GetRealPath(real_pass_file_path);
+  if (real_path.empty()) {
+    Status ret = GetBuiltinPassFilePath(real_pass_file_path);
+    if (ret != SUCCESS) {
+      return ret;
+    }
+  }
+  return SUCCESS;
 }
 
 string Configuration::GetRootPath() {
@@ -1598,6 +1660,19 @@ std::vector<string> Configuration::ParseConfig(const string &key, char pattern) 
   return result;
 }
 
+void Configuration::GetCompilerFusionConfigFilePath(std::string &fusion_config_file_path) const {
+  auto iter = content_map_.find(FUSION_CONFIG_COMPILER_FILE);
+  if (iter != content_map_.end()) {
+    fusion_config_file_path = iter->second;
+  } else {
+    FE_LOGD("Cannot find %s in content_map_", FUSION_CONFIG_COMPILER_FILE.c_str());
+    return;
+  }
+  fusion_config_file_path = lib_path_ + fusion_config_file_path;
+  FE_LOGD("The real path of compiler fusion config file is %s", fusion_config_file_path.c_str());
+  return;
+}
+
 string Configuration::GetBuiltInFusionConfigFilePath() const {
   string fusion_config_file_path = "built-in/fusion_pass/config/fusion_config.json";
   auto iter = content_map_.find(FUSION_CONFIG_BUILT_IN_FILE);
@@ -1607,6 +1682,17 @@ string Configuration::GetBuiltInFusionConfigFilePath() const {
   string real_file_path = ascend_ops_path_ + fusion_config_file_path;
   FE_LOGD("The real path of built-in fusion switch file is %s", real_file_path.c_str());
   return real_file_path;
+}
+
+string Configuration::GetRealFusionConfigFilePath() const {
+  std::string fusion_config_file_path = "";
+  GetCompilerFusionConfigFilePath(fusion_config_file_path);
+  std::string real_path = GetRealPath(fusion_config_file_path);
+  if (real_path.empty()) {
+    fusion_config_file_path = GetBuiltInFusionConfigFilePath();
+  }
+  FE_LOGD("The real path of fusion config file is %s", fusion_config_file_path.c_str());
+  return fusion_config_file_path;
 }
 
 bool Configuration::EnableL1Fusion() const {
