@@ -21,12 +21,6 @@ Status GetOriginalType(const ge::NodePtr &node, std::string &type) {
   return SUCCESS;
 }
 
-Status GetOppImplVersion(const NodePtr &node, OppImplVersion &opp_impl_version) {
-  (void)node;
-  (void)opp_impl_version;
-  return SUCCESS;
-}
-
 HostCpuEngine &HostCpuEngine::GetInstance() {
   static HostCpuEngine instance;
   return instance;

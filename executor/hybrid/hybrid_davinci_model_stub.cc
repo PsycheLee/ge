@@ -225,12 +225,14 @@ bool EnableAtomicRt2Tiling(const ge::OpDescPtr &op_desc) {
   (void)op_desc;
   return true;
 }
-ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char *compile_info,
-                                 const fe::PlatFormInfos &platform_infos, OutputsConvertorFun callback) {
+ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const compile_info,
+                                 const fe::PlatFormInfos &platform_infos, const OutputsConvertorFun &callback,
+                                 const gert::OpImplSpaceRegistryArray &space_registries) {
   (void)op;
   (void)compile_info;
   (void)platform_infos;
   (void)callback;
+  (void)space_registries;
   return ge::GRAPH_SUCCESS;
 }
 ge::graphStatus AicoreRtParseAndTiling(const ge::Operator &op, const fe::PlatFormInfos &platform_infos,
@@ -248,13 +250,12 @@ ge::graphStatus AtomicRtParseAndTiling(const ge::Operator &op, const fe::PlatFor
   return ge::GRAPH_SUCCESS;
 }
 ge::graphStatus SoftSyncOpRtParseAndTiling(const ge::Operator &op, fe::PlatFormInfos &platform_infos,
-                                           rtArgsEx_t &args_ex, OpRunInfoV2 &run_info,
-                                           const gert::OpImplSpaceRegistryPtr space_registry) {
+                                           OpRunInfoV2 &run_info,
+                                           const gert::OpImplSpaceRegistryArray &space_registries) {
   (void)op;
   (void)platform_infos;
-  (void)args_ex;
   (void)run_info;
-  (void)space_registry;
+  (void)space_registries;
   return ge::GRAPH_SUCCESS;
 }
 ge::graphStatus FftsRtParseAndTiling(const ge::Operator &op, const fe::PlatFormInfos &platform_infos,

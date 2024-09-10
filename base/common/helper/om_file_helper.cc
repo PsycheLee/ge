@@ -24,7 +24,7 @@ constexpr const char_t *kSocVersion = "soc_version";
 constexpr const char_t *kArchType = "arch_type";
 }
 namespace ge {
-bool IsPartitionTableNumValid(const uint32_t partition_num, const uint32_t increase_partition_num) {
+static bool IsPartitionTableNumValid(const uint32_t partition_num, const uint32_t increase_partition_num) {
   if ((partition_num != (PARTITION_SIZE + increase_partition_num)) &&
       (partition_num != (PARTITION_SIZE - 1U + increase_partition_num)) &&
       (partition_num != (PARTITION_SIZE - kOptionalNum + increase_partition_num)) &&

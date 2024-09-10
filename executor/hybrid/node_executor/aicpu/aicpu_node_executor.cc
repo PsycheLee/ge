@@ -491,7 +491,7 @@ Status AicpuTfNodeTask::InitForDependComputeTask() {
   return SUCCESS;
 }
 
-bool CanSyncStream(const OpDescPtr op_desc, const std::string node_type) {
+static bool CanSyncStream(const OpDescPtr op_desc, const std::string node_type) {
   if (node_type.find(GETNEXT) != std::string::npos) {
     GELOGD("Op type[%s].", node_type.c_str());
     return true;

@@ -412,10 +412,10 @@ bool EnableAtomicRt2Tiling(const ge::OpDescPtr &op_desc) {
   return true;
 }
 
-ge::graphStatus AtomicCleanRtParseAndTiling(const ge::NodePtr &origin_node, const ge::Operator &op,
-                                            const fe::PlatFormInfos &platform_infos,
-                                            const std::vector<int64_t> &output_clean_size,
-                                            const OutputsConvertorFun &callback) {
+static ge::graphStatus AtomicCleanRtParseAndTiling(const ge::NodePtr &origin_node, const ge::Operator &op,
+                                                   const fe::PlatFormInfos &platform_infos,
+                                                   const std::vector<int64_t> &output_clean_size,
+                                                   const OutputsConvertorFun &callback) {
   ParseContextHolderPtr parse_context_holder = nullptr;
   const auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
   std::string op_compile_info_json;

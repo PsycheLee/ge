@@ -33,7 +33,7 @@ Status VarMemAssignUtil::AssignConstantOpMemory(const ge::ComputeGraphPtr &compu
   return AssignStaticMemory2Node(compute_graph);
 }
 
-Status GetSizeByNodeType(const OpDescPtr &op_desc, const GeTensorDescPtr &tensor_desc, int64_t &size) {
+static Status GetSizeByNodeType(const OpDescPtr &op_desc, const GeTensorDescPtr &tensor_desc, int64_t &size) {
   const auto node_type = op_desc->GetType();
   if (tensor_desc->GetDataType() == DT_STRING) {
     if ((node_type == CONSTANT) || (node_type == CONSTANTOP)) {
