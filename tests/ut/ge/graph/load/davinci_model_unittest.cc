@@ -2996,9 +2996,9 @@ DavinciModel model(0, g_local_call_back);
   op_desc->AddInputDesc(tensor);
   op_desc->SetInputOffset(input_offset);
   model.InitOutputTensorInfo(op_desc);
-  model.ModelRunStart();
+  EXPECT_EQ(model.ModelRunStart(), SUCCESS);
   sleep(5);
-  model.ModelRunStop();
+  EXPECT_EQ(model.ModelRunStop(), SUCCESS);
 }
 
 TEST_F(UtestDavinciModel, run_with_task_handle_input_data_fail) {
@@ -3020,11 +3020,11 @@ TEST_F(UtestDavinciModel, run_with_task_handle_input_data_fail) {
   model.stream_list_ = { stream };
   TaskInfoPtr task_info = MakeShared<ProfilerTraceTaskInfo>();
   model.task_list_.push_back(task_info);
-model.is_online_infer_dynamic_ = true;
+  model.is_online_infer_dynamic_ = true;
   model.is_getnext_sink_dynamic_ = false;
-  model.ModelRunStart();
+  EXPECT_EQ(model.ModelRunStart(), SUCCESS);
   sleep(5);
-  model.ModelRunStop();
+  EXPECT_EQ(model.ModelRunStop(), SUCCESS);
 }
 
 TEST_F(UtestDavinciModel, NoNeedToCopyInputOutputWithGertTensor) {
@@ -3098,9 +3098,9 @@ TEST_F(UtestDavinciModel, run_with_task_model_execute_fail) {
   TaskInfoPtr task_info = MakeShared<ProfilerTraceTaskInfo>();
   model.task_list_.push_back(task_info);
   mmSetEnv("CONSTANT_FOLDING_PASS_8", "mock_fail", 1);
-  model.ModelRunStart();
+  EXPECT_EQ(model.ModelRunStart(), SUCCESS);
   sleep(5);
-  model.ModelRunStop();
+  EXPECT_EQ(model.ModelRunStop(), SUCCESS);
   unsetenv("CONSTANT_FOLDING_PASS_8");
 }
 
@@ -4875,10 +4875,10 @@ TEST_F(UtestDavinciModel, run_with_task_fail) {
   char_t record_path[MMPA_MAX_PATH] = "timeout";
   mmSetEnv(kEnvRecordPath, &record_path[0U], MMPA_MAX_PATH);
 
-  model.ModelRunStart();
+  EXPECT_EQ(model.ModelRunStart(), SUCCESS);
   sleep(5);
   model.ModelRunStop();
-  unsetenv(kEnvRecordPath);
+  EXPECT_EQ(unsetenv(kEnvRecordPath), SUCCESS);
 }
 
 TEST_F(UtestDavinciModel, malloc_and_free_dynamic_memory) {

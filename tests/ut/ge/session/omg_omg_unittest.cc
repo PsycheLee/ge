@@ -111,7 +111,7 @@ static ComputeGraphPtr BuildComputeGraph() {
 
 TEST_F(UtestOmg, display_model_info_failed) {
   ge::proto::ModelDef model_def;
-  PrintModelInfo(&model_def, 1);
+  EXPECT_NO_THROW(PrintModelInfo(&model_def, 1));
 }
 
 TEST_F(UtestOmg, display_model_info_success) {
@@ -125,7 +125,7 @@ TEST_F(UtestOmg, display_model_info_success) {
   attr_def->mutable_list()->add_i(3);
   attr_def->mutable_list()->add_i(4);
   attr_def->mutable_list()->add_i(5);
-  PrintModelInfo(&model_def, 1);
+  EXPECT_NO_THROW(PrintModelInfo(&model_def, 1));
 }
 
 TEST_F(UtestOmg, test_set_out_node_info_with_tensor_name) {

@@ -1262,7 +1262,7 @@ TEST_F(SingleOpTest, TestCompileDynSingleOp) {
   GeGenerator generator;
   generator.Initialize({});
   ModelBufferData model_buffer;
-  generator.BuildSingleOpModel(op_desc, inputs, outputs, ENGINE_SYS, false, model_buffer);
+  EXPECT_NE(generator.BuildSingleOpModel(op_desc, inputs, outputs, ENGINE_SYS, false, model_buffer), ge::SUCCESS);
 }
 
 TEST_F(SingleOpTest, TestSingleOpSetPrecisionMode_Failed_WhenValueIsInvalid) {
@@ -1729,7 +1729,7 @@ TEST_F(SingleOpTest, MemcpyAsyncTask_GetHostArgsAndSize) {
   MemcpyAsyncTask task{};
   uintptr_t args = 0;
   size_t args_size = 0;
-  task.GetHostArgsAndSize(args, args_size);
+  EXPECT_NO_THROW(task.GetHostArgsAndSize(args, args_size));
 }
 
 TEST_F(SingleOpTest, test_dynamic_mixl2_launch_failed) {

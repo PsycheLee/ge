@@ -61,7 +61,7 @@ TEST_F(UtestGeModelUnittest, save_model_to_file_success) {
       op_desc->IsOptionalInput(in_anchor_ptr->GetIdx());
     }
   }
-  ge::Graph ge_graph = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  EXPECT_NO_THROW(ge::Graph ge_graph = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph));
 
   setenv("DUMP_MODEL", "1", true);
   setenv("DUMP_MODEL", "0", true);

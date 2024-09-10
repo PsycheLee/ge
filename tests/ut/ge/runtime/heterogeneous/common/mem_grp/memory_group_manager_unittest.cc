@@ -42,27 +42,27 @@ class MockRuntime : public RuntimeStub {
 
 TEST_F(UtMemoryGroupManager, run_MemGrpCreate) {
   std::string group_name = "DM_QS_GROUP";
-  ge::MemoryGroupManager::GetInstance().MemGrpCreate(group_name);
+  EXPECT_EQ(ge::MemoryGroupManager::GetInstance().MemGrpCreate(group_name), ge::SUCCESS);
 }
 
 TEST_F(UtMemoryGroupManager, run_MemGrpCreateFailed) {
   std::string group_name = "DN_QS_GROUP";
-  ge::MemoryGroupManager::GetInstance().MemGrpCreate(group_name);
+  EXPECT_NE(ge::MemoryGroupManager::GetInstance().MemGrpCreate(group_name), ge::SUCCESS);
 }
 
 TEST_F(UtMemoryGroupManager, run_MemGrpAddProc) {
   std::string group_name = "DM_QS_GROUP";
-  ge::MemoryGroupManager::GetInstance().MemGrpAddProc(group_name, 0, true, true);
+  EXPECT_EQ(ge::MemoryGroupManager::GetInstance().MemGrpAddProc(group_name, 0, true, true), ge::SUCCESS);
 }
 
 TEST_F(UtMemoryGroupManager, run_MemGrpAddProcError) {
   std::string group_name = "DM_QS_GROUP";
-  ge::MemoryGroupManager::GetInstance().MemGrpAddProc(group_name, -1, true, true);
+  EXPECT_NE(ge::MemoryGroupManager::GetInstance().MemGrpAddProc(group_name, -1, true, true), ge::SUCCESS);
 }
 
 TEST_F(UtMemoryGroupManager, run_MemGrpAddProcFailed) {
   std::string group_name = "DN_QS_GROUP";
-  ge::MemoryGroupManager::GetInstance().MemGrpAddProc(group_name, 0, true, true);
+  EXPECT_EQ(ge::MemoryGroupManager::GetInstance().MemGrpAddProc(group_name, 0, true, true), ge::SUCCESS);
 }
 
 TEST_F(UtMemoryGroupManager, run_cpu_InitializeSuccess) {

@@ -1962,9 +1962,9 @@ TEST_F(GeExecutorTest, run_with_fail) {
   char_t record_path[MMPA_MAX_PATH] = "timeout";
   mmSetEnv(kEnvRecordPath, &record_path[0U], MMPA_MAX_PATH);
 
-  model.ModelRunStart();
+  EXPECT_EQ(model.ModelRunStart(), SUCCESS);
   sleep(5);
-  model.ModelRunStop();
+  EXPECT_EQ(model.ModelRunStop(), SUCCESS);
   unsetenv(kEnvRecordPath);
 }
 } // namespace ge

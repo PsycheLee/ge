@@ -76,7 +76,7 @@ class UtestBlockMemAssigner : public testing::Test {
 };
 
 TEST_F(UtestBlockMemAssigner, Normal) {
-    auto p1 = std::make_shared<MemoryBlock>(reuse_strategy_, 1024);
+    EXPECT_NO_THROW(auto p1 = std::make_shared<MemoryBlock>(reuse_strategy_, 1024));
 }
 
 TEST_F(UtestBlockMemAssigner, AssignOutputMemoryWithReuse) {
@@ -133,10 +133,10 @@ TEST_F(UtestBlockMemAssigner, AssignMemoryWithReuse) {
     std::vector<int64_t> tvm_workspace_memory_type;
     tvm_workspace_memory_type.push_back(1);
     AttrUtils::SetListInt(partitioncall_0_const1->GetOpDesc(), "tvm_workspace_type", tvm_workspace_memory_type);
-    p1->AssignMemoryWithReuse(ranges);
+    EXPECT_NO_THROW(p1->AssignMemoryWithReuse(ranges));
 
     auto p2 = std::make_shared<FakBlockMemAssigner>(mem_assist_info);
-    p2->AssignMemoryWithReuse(ranges);
+    EXPECT_NO_THROW(p2->AssignMemoryWithReuse(ranges));
     unsetenv(OP_NO_REUSE_MEM);
 }
 

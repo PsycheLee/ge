@@ -72,7 +72,7 @@ TEST_F(UtestSwitch2StreamSwitchPass, MarkBranchesSuccess) {
   std::map<int64_t, std::vector<std::list<NodePtr>>> m;
 
   switch2StrPass.cond_node_map_[data_anchor] = m;
-  (void)switch2StrPass.MarkBranches(data_anchor, node, true);
+  EXPECT_EQ(switch2StrPass.MarkBranches(data_anchor, node, true), ge::SUCCESS);
 }
 
 TEST_F(UtestSwitch2StreamSwitchPass, GetGroupIdSuccess) {
@@ -116,6 +116,6 @@ TEST_F(UtestSwitch2StreamSwitchPass, MoveCtrlEdgesFailed) {
 
   GraphUtils::AddEdge(switch2->GetOutControlAnchor(), data0->GetInControlAnchor());
   GraphUtils::AddEdge(data0->GetOutControlAnchor(), cast0->GetInControlAnchor());
-  switch2StrPass.MoveCtrlEdges(data0, switch3);
+  EXPECT_NO_THROW(switch2StrPass.MoveCtrlEdges(data0, switch3));
 }
 

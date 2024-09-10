@@ -148,7 +148,7 @@ TEST_F(UtestGraphPassesFoldingKernelPackKernel, Test3) {
   vector<GeTensorPtr> outputs;
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(PACK);
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_NE(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelPackKernel, Test4) {
@@ -181,7 +181,7 @@ TEST_F(UtestGraphPassesFoldingKernelPackKernel, Test4) {
   vector<GeTensorPtr> outputs;
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(PACK);
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_NE(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelPackKernel, Test5) {
@@ -220,7 +220,7 @@ TEST_F(UtestGraphPassesFoldingKernelPackKernel, Test5) {
   vector<GeTensorPtr> outputs;
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(PACK);
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_NE(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelPackKernel, PackOptimizerSuccessInt) {
@@ -259,7 +259,7 @@ TEST_F(UtestGraphPassesFoldingKernelPackKernel, PackOptimizerSuccessInt) {
   vector<GeTensorPtr> outputs;
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(PACK);
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_NE(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelPackKernel, PackOptimizerSuccessInt1) {
@@ -290,7 +290,7 @@ TEST_F(UtestGraphPassesFoldingKernelPackKernel, PackOptimizerSuccessInt1) {
   vector<GeTensorPtr> outputs;
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(PACK);
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_EQ(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelPackKernel, PackOptimizerSuccessFloat) {
@@ -370,5 +370,5 @@ TEST_F(UtestGraphPassesFoldingKernelPackKernel, PackOptimizerFailedErrtype) {
   vector<GeTensorPtr> outputs;
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(PACK);
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_NE(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }

@@ -213,7 +213,7 @@ TEST_F(STEST_exception_dumper, dump_exception_info_to_long_path) {
   exception_dumper.op_desc_info_ = { op_desc_info };
   gert::GertRuntimeStub runtime_stub;
   dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
-  exception_dumper.DumpExceptionInfo(exception_infos);
+  EXPECT_EQ(exception_dumper.DumpExceptionInfo(exception_infos), ge::SUCCESS);
   unsetenv(kEnvRecordPath);
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }

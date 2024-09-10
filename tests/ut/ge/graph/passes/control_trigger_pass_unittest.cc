@@ -1289,10 +1289,10 @@ TEST_F(UtestControlTriggerPass, TransferNodeType) {
   OpDescPtr switch_op_desc = std::make_shared<OpDesc>("switch", SWITCH);
   NodePtr switch_op_node = graph->AddNode(switch_op_desc);
 
-  ctrlTriggerPass.TransferNodeType(switch_op_node, SWITCH_INPUT_NUM);
+  EXPECT_NO_THROW(ctrlTriggerPass.TransferNodeType(switch_op_node, SWITCH_INPUT_NUM));
   // EXPECT_EQ(in_nodes.empty(), true);
 
-  ctrlTriggerPass.TransferNodeType(switch_op_node, SWITCH_TRUE_OUTPUT);
+  EXPECT_NO_THROW(ctrlTriggerPass.TransferNodeType(switch_op_node, SWITCH_TRUE_OUTPUT));
 }
 
 TEST_F(UtestControlTriggerPass, ClearStatus) {

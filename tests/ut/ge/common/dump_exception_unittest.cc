@@ -95,7 +95,7 @@ TEST_F(UTEST_dump_exception, save_dump_op_info_success) {
   op_desc->AddInputDesc(tensor);
   op_desc->AddOutputDesc(invalid_tensor);
   op_desc->AddOutputDesc(tensor);
-  exception_dumper.SaveDumpOpInfo(op_desc, extra_op_info, task_id, stream_id, 0);
+  EXPECT_NO_THROW(exception_dumper.SaveDumpOpInfo(op_desc, extra_op_info, task_id, stream_id, 0));
 }
 
 TEST_F(UTEST_dump_exception, save_dump_op_info_success_with_ctx) {
@@ -103,7 +103,7 @@ TEST_F(UTEST_dump_exception, save_dump_op_info_success_with_ctx) {
   OpDescInfoId id(1, 233, 1, 1);
   ExtraOpInfo extra_op_info;
   ExceptionDumper exception_dumper;
-  exception_dumper.SaveDumpOpInfo(op_desc, extra_op_info, id);
+  EXPECT_NO_THROW(exception_dumper.SaveDumpOpInfo(op_desc, extra_op_info, id));
 }
 
 TEST_F(UTEST_dump_exception, SaveDumpInfo_Ok_CountReachesUpperBound) {
@@ -171,7 +171,7 @@ TEST_F(UTEST_dump_exception, l2_exception_mc2) {
   op_desc_info.cust_to_relevant_offset_ = {{0, 0}, {1, 3}, {2, 4}};
   ExceptionDumper exception_dumper;
   exception_dumper.op_desc_info_ = {op_desc_info};
-  exception_dumper.DumpExceptionInfo(exception_infos);
+  EXPECT_EQ(exception_dumper.DumpExceptionInfo(exception_infos), ge::SUCCESS);
   unsetenv(kEnvRecordPath);
 }
 
@@ -212,7 +212,7 @@ TEST_F(UTEST_dump_exception, dump_ffts_exception_info) {
   op_desc_info.id.thread_id = 1;
   ExceptionDumper exception_dumper;
   exception_dumper.op_desc_info_ = {op_desc_info};
-  exception_dumper.DumpExceptionInfo(exception_infos);
+  EXPECT_EQ(exception_dumper.DumpExceptionInfo(exception_infos), ge::SUCCESS);
   unsetenv(kEnvRecordPath);
 }
 TEST_F(UTEST_dump_exception, SaveDumpInfo_Ok_WithWorkspace) {

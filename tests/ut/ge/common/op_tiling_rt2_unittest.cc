@@ -611,9 +611,9 @@ TEST_F(RegisterOpTilingRT2UT, SoftSyncOpRtParseAndTiling) {
   op_desc->AddOutputDesc("y", tensor_desc);
   string compile_info_key = "compile_info_key";
   string compile_info_json = "compile_info_json";
-  (void)ge::AttrUtils::SetStr(op_desc, COMPILE_INFO_KEY, compile_info_key);
-  (void)ge::AttrUtils::SetStr(op_desc, COMPILE_INFO_JSON, compile_info_json);
-  (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
+  EXPECT_TRUE(ge::AttrUtils::SetStr(op_desc, COMPILE_INFO_KEY, compile_info_key));
+  EXPECT_TRUE(ge::AttrUtils::SetStr(op_desc, COMPILE_INFO_JSON, compile_info_json));
+  EXPECT_TRUE(ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true));
   fe::PlatFormInfos platform_infos;
   OpRunInfoV2 run_info;
   auto space_registry = SpaceRegistryFaker().Build();

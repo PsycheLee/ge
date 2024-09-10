@@ -15,7 +15,7 @@ void TestSubscriberFunc(int32_t type, void *arg, ExecutorEvent event, const void
 }
 class ExecutorSubscriberGuarderUT : public testing::Test {};
 TEST_F(ExecutorSubscriberGuarderUT, NoLeaks) {
-  ExecutorSubscriberGuarder g1(TestSubscriberFunc, malloc(10), free);
+  EXPECT_NO_THROW(ExecutorSubscriberGuarder g1(TestSubscriberFunc, malloc(10), free));
 }
 TEST_F(ExecutorSubscriberGuarderUT, GetMembersOk) {
   auto arg = malloc(10);
@@ -25,12 +25,16 @@ TEST_F(ExecutorSubscriberGuarderUT, GetMembersOk) {
 }
 
 TEST_F(ExecutorSubscriberGuarderUT, MoveConstructOk) {
-  ExecutorSubscriberGuarder g1(TestSubscriberFunc, malloc(10), free);
-  ExecutorSubscriberGuarder g2(std::move(g1));
+  EXPECT_NO_THROW(
+    ExecutorSubscriberGuarder g1(TestSubscriberFunc, malloc(10), free);
+    ExecutorSubscriberGuarder g2(std::move(g1));
+  );
 }
 TEST_F(ExecutorSubscriberGuarderUT, MoveAssignmentOk) {
-  ExecutorSubscriberGuarder g1(TestSubscriberFunc, malloc(10), free);
-  ExecutorSubscriberGuarder g2(nullptr, nullptr, nullptr);
-  g2 = std::move(g1);
+  EXPECT_NO_THROW(
+    ExecutorSubscriberGuarder g1(TestSubscriberFunc, malloc(10), free);
+    ExecutorSubscriberGuarder g2(nullptr, nullptr, nullptr);
+    g2 = std::move(g1);
+  );
 }
 }  // namespace gert

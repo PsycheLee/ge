@@ -94,7 +94,7 @@ TEST_F(UtestAnalyzer, GetJsonObject) {
 
 TEST_F(UtestAnalyzer, ClearHistoryFile) {
     Analyzer *instance = Analyzer::GetInstance();
-    instance->ClearHistoryFile();
+    EXPECT_NO_THROW(instance->ClearHistoryFile());
 }
 
 TEST_F(UtestAnalyzer, CreateAnalyzerFile) {
@@ -176,7 +176,7 @@ TEST_F(UtestAnalyzer, TensorInfoToJson) {
     ti.shape.push_back(1);
     ti.d_type = "tp";
     ti.layout = "lo";
-    instance->TensorInfoToJson(j, ti);
+    EXPECT_NO_THROW(instance->TensorInfoToJson(j, ti));
 }
 
 TEST_F(UtestAnalyzer, OpInfoToJson) {
@@ -185,14 +185,14 @@ TEST_F(UtestAnalyzer, OpInfoToJson) {
     auto oi = analyzer::OpInfo();
     oi.input_info.push_back(analyzer::TensorInfo());
     oi.output_info.push_back(analyzer::TensorInfo());
-    instance->OpInfoToJson(j, oi);
+    EXPECT_NO_THROW(instance->OpInfoToJson(j, oi));
 }
 
 TEST_F(UtestAnalyzer, GraphInfoToJson) {
     Analyzer *instance = Analyzer::GetInstance();
     nlohmann::json j;
     auto gi = analyzer::GraphInfo();
-    instance->GraphInfoToJson(j, gi);
+    EXPECT_NO_THROW(instance->GraphInfoToJson(j, gi));
 }
 
 

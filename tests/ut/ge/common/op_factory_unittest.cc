@@ -41,11 +41,11 @@ TEST_F(UtestOpFactory, Abnormal) {
   auto p = std::make_shared<OpFactory>();
   const OP_CREATOR_FUNC func1 = nullptr;
   const std::string type1 = "test";
-  p->RegisterCreator(type1, func1);
+  EXPECT_NO_THROW(p->RegisterCreator(type1, func1));
   OP_CREATOR_FUNC func2 = testFunc;
   const std::string type2 = "Reshape";
-  p->RegisterCreator(type2, func2);
-  p->RegisterCreator(type2, func2);
+  EXPECT_NO_THROW(p->RegisterCreator(type2, func2));
+  EXPECT_NO_THROW(p->RegisterCreator(type2, func2));
 }
 
 }
