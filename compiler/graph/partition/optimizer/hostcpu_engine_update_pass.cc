@@ -15,6 +15,9 @@
 #include "graph/ge_local_context.h"
 #include "external/ge/ge_api_types.h"
 #include "common/math/math_util.h"
+#include "graph/optimization_option_info.h"
+#include "register/optimization_option_registry.h"
+
 namespace ge {
 namespace {
 constexpr uint32_t kPartitionCallSubgraphIndex = 0U;
@@ -32,6 +35,7 @@ const std::string kEngineNameAiCpu = "aicpu_ascend_kernel";
 const std::string kEngineNameAiCpuTf = "aicpu_tf_kernel";
 const std::string kEngineNameAiCore = "AIcoreEngine";
 const std::string kSmallShapeHostcpu = "SmallShapeHostcpu";
+const std::string kHostcpuEngineUpdatePass = "hostcpu_engine_update_pass";
 const std::set<std::string> kHostExecOp = {SHAPE, SHAPEN, RANK, SIZE, GATHERSHAPES};
 const std::set<std::string> kControlV2Types = {IF, STATELESSIF, CASE, STATELESSCASE, WHILE, STATELESSWHILE};
 const std::set<std::string> kBlackList = {"RandomUniform"};
@@ -376,24 +380,37 @@ Status HostcpuEngineUpdatePass::UpdateHostcpuEngine(const ComputeGraphPtr &graph
 Status HostcpuEngineUpdatePass::Run(const ComputeGraphPtr &graph,
                                     NodeEngineMap &node_atomic_engine_map,
                                     NodeEngineMap &node_composite_engine_map) {
+  std::string opt_value;
+  auto status = GetThreadLocalContext().GetOo().GetValue(kHostcpuEngineUpdatePass, opt_value);
+  GELOGI("Get option[%s], opt_value[%s], status[%u].",
+          kHostcpuEngineUpdatePass.c_str(), opt_value.c_str(), status);
+  //没有注册或者获取OoLevel与注册时默认值不匹配（OoLevel为0/1），则不支持hostcpu engine update pass
+  if (opt_value == "false") {
+    GELOGI("Hostcpu engine update close in current level.");
+    return SUCCESS;
+  }
   char runtime2_env[MMPA_MAX_PATH] = {};
-  int64_t enable_rt2 = -1;
+  int64_t enable_runtime2 = -1;
   if (mmGetEnv("ENABLE_RUNTIME_V2", &(runtime2_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH)) == EN_OK) {
-    enable_rt2 = std::strtol(&(runtime2_env[0U]), nullptr, kIntBase);
-    GELOGI("[HostcpuEngineUpdatePass]: enable_rt2 is %lld", enable_rt2);
+    enable_runtime2 = std::strtol(&(runtime2_env[0U]), nullptr, kIntBase);
+    GELOGI("[HostcpuEngineUpdatePass]: enable_runtime2 is %lld.", enable_runtime2);
   }
 
   // 0 means that runtime2 is closed, host_cpu is not enabled
-  if (enable_rt2 == 0) {
+  if (enable_runtime2 == 0) {
     return SUCCESS;
   }
 
   GE_ASSERT_NOTNULL(graph);
-  GELOGI("[HostcpuEngineUpdatePass]: graph[%s] optimize start", graph->GetName().c_str());
+  GELOGI("[HostcpuEngineUpdatePass]: graph[%s] optimize start.", graph->GetName().c_str());
   GE_MAKE_GUARD(clear_node_map, [this]() { ClearNodeMapSource(); });
   GE_ASSERT_SUCCESS(UpdateHostcpuEngine(graph, node_atomic_engine_map, node_composite_engine_map));
-  GELOGI("[HostcpuEngineUpdatePass]: graph[%s] optimize succ, host ops size=%u",
+  GELOGI("[HostcpuEngineUpdatePass]: graph[%s] optimize succ, host ops size=%u.",
          graph->GetName().c_str(), host_exe_ops_.size());
   return SUCCESS;
 }
+REG_OPTION(kHostcpuEngineUpdatePass)
+    .LEVELS(ge::OoLevel::kO0)
+    .DEFAULT_VALUES({{ge::OoLevel::kO0, "false"}, {ge::OoLevel::kO1, "false"},
+                     {ge::OoLevel::kO2, "true"}, {ge::OoLevel::kO3, "true"}});
 }  // namespace ge

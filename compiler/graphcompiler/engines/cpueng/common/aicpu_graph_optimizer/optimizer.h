@@ -12,6 +12,8 @@
 
 #include "aicpu_graph_optimizer.h"
 #include "factory/factory.h"
+#include "graph/optimization_option_info.h"
+#include "register/optimization_option_registry.h"
 
 namespace aicpu {
 class Optimizer {
@@ -87,6 +89,8 @@ class Optimizer {
    */
   void InitOpCheckMode();
 
+  void GetTfOpFussionOoLevel();
+
  private:
   /**
    * update the format and shape of each TensorDesc for it
@@ -138,6 +142,7 @@ class Optimizer {
 
  protected:
   bool op_check_mode_;
+  bool is_tf_op_fussion_oo_enable_ = true;
 };
 
 #define FACTORY_GRAPH_OPTIMIZER Factory<Optimizer>

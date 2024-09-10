@@ -19,6 +19,8 @@
 #include "common/optimizer/graph_optimizer.h"
 #include "common/optimizer/optimize_utility.h"
 #include "config/ops_parallel_rule_json_file.h"
+#include "graph/optimization_option_info.h"
+#include "register/optimization_option_registry.h"
 
 namespace {
 constexpr uint64_t kAutoCastModeOff = 0;
@@ -135,6 +137,9 @@ class AicpuGraphOptimizer : public ge::GraphOptimizer {
   ge::Status GetOpsParallelRule();
 
   void SetAicpuAsyncOpTimeout(const ge::OpDescPtr &op_desc_ptr, std::string &op_type);
+
+  void GetGetOpsParallelOoLevel();
+
   protected:
   // Read json file in specified path
   bool ReadOpsParallelRuleFromJsonFile();
@@ -200,6 +205,7 @@ class AicpuGraphOptimizer : public ge::GraphOptimizer {
   double computing_power_ratio_ = 0.0;
   uint64_t host_aicpu_nodes_nums_ = 0;
   uint64_t device_aicpu_nodes_nums_ = 1;
+  bool is_op_parallel_oo_enable_ = true;
 };
 }  // namespace aicpu
 

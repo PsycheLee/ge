@@ -18,6 +18,11 @@
 #include "graph/utils/node_utils.h"
 #include "mmpa/mmpa_api.h"
 #include "macro_utils/dt_public_unscope.h"
+#include "ge/ge_api_types.h"
+#include "graph/ge_context.h"
+#include "graph/ge_local_context.h"
+#include "graph/optimization_option.h"
+#include "register/optimization_option_registry.h"
 
 using namespace testing;
 
@@ -420,6 +425,47 @@ TEST_F(UtestHostcpuEngineUpdatePass, IsExecOnHost) {
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("default");
   ge::NodePtr node = graph->AddNode(op_desc);
   EXPECT_EQ(pass.IsExecOnHost(node), true);
+}
+
+TEST_F(UtestHostcpuEngineUpdatePass, TestOolevelSucc) {
+  setenv("ENABLE_RUNTIME_V2", "1", 1);
+  std::map<std::string, std::string> ge_options = {{ge::OO_LEVEL, "O1"}};
+  const std::unordered_map<std::string, OoInfo> &registered_opt_table =
+    ge::OptionRegistry::GetInstance().GetRegisteredOptTable();
+  ge::GetThreadLocalContext().GetOo().Initialize(ge_options, registered_opt_table);
+  auto graph = BuildGraph1();
+  EXPECT_NE(graph, nullptr);
+  HostcpuEngineUpdatePass pass;
+  EXPECT_EQ(graph->FindNode("data")->GetOpDesc()->GetOpKernelLibName(), kEngineNameGeLocal);
+  EXPECT_EQ(graph->FindNode("const1")->GetOpDesc()->GetOpKernelLibName(), kEngineNameGeLocal);
+  EXPECT_EQ(graph->FindNode("const2")->GetOpDesc()->GetOpKernelLibName(), kEngineNameGeLocal);
+  EXPECT_EQ(graph->FindNode("shape1")->GetOpDesc()->GetOpKernelLibName(), kEngineNameGeLocal);
+  EXPECT_EQ(graph->FindNode("shape2")->GetOpDesc()->GetOpKernelLibName(), kEngineNameGeLocal);
+  EXPECT_EQ(graph->FindNode("gather1")->GetOpDesc()->GetOpKernelLibName(), kEngineNameAiCore);
+  EXPECT_EQ(graph->FindNode("gather2")->GetOpDesc()->GetOpKernelLibName(), kEngineNameAiCore);
+  EXPECT_EQ(graph->FindNode("unsqueeze1")->GetOpDesc()->GetOpKernelLibName(), kEngineNameGeLocal);
+  EXPECT_EQ(graph->FindNode("unsqueeze2")->GetOpDesc()->GetOpKernelLibName(), kEngineNameGeLocal);
+  EXPECT_EQ(graph->FindNode("concat")->GetOpDesc()->GetOpKernelLibName(), kEngineNameAiCore);
+  EXPECT_EQ(graph->FindNode("reshape")->GetOpDesc()->GetOpKernelLibName(), kEngineNameGeLocal);
+  EXPECT_EQ(graph->FindNode("nonzero")->GetOpDesc()->GetOpKernelLibName(), kEngineNameAiCore);
+
+  SetNoStorage(graph->FindNode("nonzero")->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {-1, 2, 3, 4}, {-1, 2, 3, 4});
+  SetShapeRangeNoStorage(graph->FindNode("nonzero")->GetOpDesc(), {1, 2, 3, 4}, {1, 2, 3, 4});
+
+  NodeEngineMap node_atomic_engine_map;
+  NodeEngineMap node_composite_engine_map;
+  EXPECT_EQ(pass.Run(graph, node_atomic_engine_map, node_composite_engine_map), SUCCESS);
+  EXPECT_EQ(graph->FindNode("data")->GetOpDesc()->GetOpKernelLibName(), kEngineNameGeLocal);
+  EXPECT_EQ(graph->FindNode("const1")->GetOpDesc()->GetOpKernelLibName(), kEngineNameGeLocal);
+  EXPECT_EQ(graph->FindNode("const2")->GetOpDesc()->GetOpKernelLibName(), kEngineNameGeLocal);
+  EXPECT_EQ(graph->FindNode("shape1")->GetOpDesc()->GetOpKernelLibName(), kEngineNameGeLocal);
+  EXPECT_EQ(graph->FindNode("shape2")->GetOpDesc()->GetOpKernelLibName(), kEngineNameGeLocal);
+  EXPECT_EQ(graph->FindNode("unsqueeze1")->GetOpDesc()->GetOpKernelLibName(), kEngineNameGeLocal);
+  EXPECT_EQ(graph->FindNode("unsqueeze2")->GetOpDesc()->GetOpKernelLibName(), kEngineNameGeLocal);
+  EXPECT_EQ(graph->FindNode("reshape")->GetOpDesc()->GetOpKernelLibName(), kEngineNameGeLocal);
+
+  EXPECT_EQ(graph->FindNode("gather1")->GetOpDesc()->GetOpKernelLibName(), kEngineNameAiCore);
+  unsetenv("ENABLE_RUNTIME_V2");
 }
 
 } // namespace ge
