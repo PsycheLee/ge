@@ -18,11 +18,9 @@
 #define ATT_CXX_ATT_GEN_MODEL_INFO_TILING_DATA_GEN_TILING_DATA_MANAGER_H_
 
 #include <unordered_map>
-#include <utility>
 #include <vector>
 #include "parser/tuning_space.h"
 #include "base_expr.h"
-#include "log.h"
 #include "error_code.h"
 #include "base_types.h"
 
@@ -39,6 +37,7 @@ class TilingDataGenBase {
 
 class AxesTilingDataGen : public TilingDataGenBase {
   friend class GeneralTilingDataGen;
+
  public:
   AxesTilingDataGen() = default;
   ~AxesTilingDataGen() = default;
@@ -83,6 +82,7 @@ class GeneralTilingDataGen : public TilingDataGenBase {
   std::vector<std::pair<std::string, std::string>> GetTilingDataWithAnnotation() const override;
   std::vector<std::string> GetTilingFuncImpl(const uint32_t tiling_key, const std::string &tiling_type) const override;
   std::string GetTilingFuncInvoke(const uint32_t tiling_key) const override;
+
  private:
   Status AddUsedCoreNum(const std::vector<SubAxisPtr> &sub_axes);
   void SetGeneralTilingData(const TilingDataType tiling_data_type, const std::string &tiling_data_name,

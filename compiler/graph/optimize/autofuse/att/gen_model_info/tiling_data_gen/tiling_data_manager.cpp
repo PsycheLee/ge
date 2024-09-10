@@ -39,7 +39,7 @@ const std::unordered_map<TilingDataType, std::string> kAxisTilingDataTypeToAnnot
      "// 参数：{轴}_tail_size\n"
      "// 含义：本轴的最后一次循环，需要循环多少次最内轴元素\n"
      "// 约束：仅切分后的内轴会生成该参数(所以最外轴不会生成tail_size)\n"
-     "// 计算公式：{轴}_tail_size = {轴的父轴}_size % {轴}_size"},
+     "// 计算公式：{轴}_tail_size = ({轴的父轴}_size % {轴}_size) == 0 ? {轴}_size : ({轴的父轴}_size % {轴}_size)"},
     {TilingDataType::AXIS_LOOP_NUM,
      "// 参数：{轴}_loop_num\n"
      "// 含义：本轴的父轴需要循环多少次本轴\n"
@@ -50,8 +50,9 @@ const std::unordered_map<TilingDataType, std::string> kAxisTilingDataTypeToAnnot
      "// 参数：{轴的父轴}_tail_{切分类型}_{轴}_tail_size\n"
      "// 含义：本轴的父轴是按照{切分类型}切分后的尾块，父轴的尾块需要循环多少次最内轴元素\n"
      "// 约束：1.仅父轴按照{切分类型}切分时生成该参数；\n"
-     "//       2.当前仅支持父轴对Block切分的场景(比如先切Block，后切Tile);\n"
-     "// 计算公式：{轴的父轴}_tail_{切分类型}_{轴}_tail_size = {轴的父轴}_tail_size % {轴}_size"},
+     "//      2.当前仅支持父轴对Block切分的场景(比如先切Block，后切Tile);\n"
+     "// 计算公式：{轴的父轴}_tail_{切分类型}_{轴}_tail_size = ({轴的父轴}_tail_size % {轴}_size) == 0 ? {轴}_size : "
+     "//         ({轴的父轴}_tail_size % {轴}_size)"},
     {TilingDataType::SPLIT_OUTER_AXIS_TAIL_LOOP_NUM,
      "// 参数：{轴的父轴}_tail_{切分类型}_{轴}_loop_num\n"
      "// 含义：本轴的父轴是按照{切分类型}切分后的尾块，父轴的尾块需要循环多少次本轴\n"
@@ -63,9 +64,9 @@ const std::unordered_map<TilingDataType, std::string> kAxisTilingDataTypeToAnnot
      "// 参数：{轴的父轴}_tail_{切分类型}_{轴}_loop_num\n"
      "// 含义：本轴的父轴是按照{切分类型}切分后的尾块，父轴的尾块需要循环多少次本轴\n"
      "// 约束：1.仅父轴按照{切分类型}切分时生成该参数；\n"
-     "//       2.当前仅支持父轴对Block切分的场景(比如先切Block，后切Tile);\n"
+     "//      2.当前仅支持父轴对Block切分的场景(比如先切Block，后切Tile);\n"
      "// 计算公式：{轴的父轴}_tail_{切分类型}_{轴}_loop_num = Ceil({轴的父轴}_tail_size / {轴}_size)\n"
-     "//                                                  = (({轴的父轴}_tail_size + {轴}_size) - 1) / {轴}_size"},
+     "//                                               = (({轴的父轴}_tail_size + {轴}_size) - 1) / {轴}_size"},
     {TilingDataType::USED_BLOCK_DIM,
      "// 参数：block_dim\n"
      "// 含义：实际使用的aiv core核数\n"
@@ -89,11 +90,11 @@ inline std::string GetTilingDataVar(const std::string &var_or_expr) {
   return var_or_expr;
 }
 
-std::string StrMod(const std::string &a, const std::string &b) {
-  // a % b
-  std::stringstream mod_expr;
-  mod_expr << "(" << GetTilingDataVar(a) << " % " << GetTilingDataVar(b) << ")";
-  return mod_expr.str();
+std::string StrCalcTail(const std::string &a, const std::string &b) {
+  std::stringstream tail_calc_expr;
+  tail_calc_expr << "(" << GetTilingDataVar(a) << " % " << GetTilingDataVar(b) << ") == 0 ? " << GetTilingDataVar(b)
+                 << "(" << GetTilingDataVar(a) << " % " << GetTilingDataVar(b) << ")";
+  return tail_calc_expr.str();
 }
 
 std::string StrCeilDiv(const std::string &a, const std::string &b) {
@@ -215,7 +216,7 @@ Status AxesTilingDataGen::AddAxesTailSizeAndLoopNum(const std::vector<SubAxisPtr
     // 轴的TailSize = 父轴的BaseSize % 轴的BaseSize
     std::string parent_base_size;
     ATT_CHK_STATUS_RET(GetParentAxesTilingDataSize(sub_axis, parent_base_size));
-    const auto axis_tail_size = StrMod(parent_base_size, axis_base_size->Str());
+    const auto axis_tail_size = StrCalcTail(parent_base_size, axis_base_size->Str());
     ATT_CHK_STATUS_RET(SetAxisArgExpr(sub_axis->name, {TilingDataType::AXIS_TAIL_SIZE,
                                                        GetAxisTailSizeName(sub_axis->name), axis_tail_size}),
                        "Set axis[%s] tail size failed", sub_axis->name.c_str());
@@ -267,7 +268,7 @@ Status AxesTilingDataGen::AddSplitOuterAxisTailArgs(const std::vector<SubAxisPtr
     const auto axis_base_size = ArgListManager::GetInstance().GetArgExpr(sub_axis->name);
     ATT_CHECK_NOTNULL(axis_base_size, "Get axis[%s] size failed.", sub_axis->name.c_str());
     const auto &axis_base_size_str = axis_base_size->Str();
-    const auto tail_part_tail_size = StrMod(parent_axis_tail_size.first, axis_base_size_str);
+    const auto tail_part_tail_size = StrCalcTail(parent_axis_tail_size.first, axis_base_size_str);
     ATT_CHK_STATUS_RET(
         SetAxisArgExpr(sub_axis->name, {TilingDataType::SPLIT_OUTER_AXIS_TAIL_TAIL_SIZE,
                                         GetSplitTailPrefix(parent_axis->name, sub_axis->name).append(kTailSizeSuffix),
