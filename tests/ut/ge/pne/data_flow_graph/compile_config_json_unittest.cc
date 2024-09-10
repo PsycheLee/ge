@@ -117,6 +117,37 @@ TEST_F(CompileConfigJsonTest, ReadFunctionPpConfigFromJsonFile_heavy_load) {
   remove("./func_pp_config.json");
 }
 
+TEST_F(CompileConfigJsonTest, ReadFunctionPpConfigFromJsonFile_buf_cfg) {
+  nlohmann::json func_pp_cfg_json = {
+      {"workspace", "xxx_path"},
+      {"target_bin", "libxxx.so"},
+      {"input_num", 2},
+      {"output_num", 2},
+      {"heavy_load", true},
+      {"func_list", {{{"func_name", "func1"}}}},
+      {"cmakelist_path", "CMakeLists.txt"},
+      {"buf_cfg", 
+      {
+        {{"total_size", 2097152}, {"blk_size", 256}, {"max_buf_size", 8192}, {"page_type", "normal"}},
+        {{"total_size", 33554432}, {"blk_size", 8192}, {"max_buf_size", 8388608}, {"page_type", "normal"}},
+        {{"total_size", 2097152}, {"blk_size", 256}, {"max_buf_size", 8192}, {"page_type", "huge"}},
+        {{"total_size", 33554432}, {"blk_size", 8192}, {"max_buf_size", 8388608}, {"page_type", "huge"}},
+      }
+    },
+  };
+  std::ofstream json_file("./func_pp_config.json");
+  json_file << func_pp_cfg_json << std::endl;
+  CompileConfigJson::FunctionPpConfig func_pp_cfg = {};
+  EXPECT_EQ(CompileConfigJson::ReadFunctionPpConfigFromJsonFile("./func_pp_config.json", func_pp_cfg), SUCCESS);
+  EXPECT_TRUE(func_pp_cfg.heavy_load);
+  EXPECT_EQ(func_pp_cfg.user_buf_cfg.size(), 4);
+  EXPECT_EQ(func_pp_cfg.user_buf_cfg[0].total_size, 2097152);
+  EXPECT_EQ(func_pp_cfg.user_buf_cfg[1].blk_size, 8192);
+  EXPECT_EQ(func_pp_cfg.user_buf_cfg[2].max_buf_size, 8192);
+  EXPECT_EQ(func_pp_cfg.user_buf_cfg[3].page_type, "huge");
+  remove("./func_pp_config.json");
+}
+
 TEST_F(CompileConfigJsonTest, ReadGraphPpConfigFromJsonFile_InvalidInputsTensorDescShape) {
   nlohmann::json graph_pp_cfg_json = {{"build_options", {{"key1", "value1"}}},
                                       {"inputs_tensor_desc", {{{"shape", {"1", "2"}}, {"data_type", "DT_UINT32"}}}}};

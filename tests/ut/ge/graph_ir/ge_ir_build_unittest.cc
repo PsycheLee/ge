@@ -35,6 +35,7 @@
 #include "faker/model_data_faker.h"
 #include "faker/ge_model_builder.h"
 #include "faker/aicore_taskdef_faker.h"
+#include "register/optimization_option_registry.h"
 
 const string AddNYes = "AddNYes";
 const char *const kEnvName = "ASCEND_OPP_PATH";
@@ -253,6 +254,26 @@ static Graph BuildIrGraph3() {
   Graph graph("test_graph");
   graph.SetInputs(inputs).SetOutputs(outputs);
   return graph;
+}
+
+static std::string ConstructOppEnv() {
+  std::string path = GetModelPath();
+  path = path.substr(0, path.rfind('/'));
+  path = path.substr(0, path.rfind('/'));
+  path = path.substr(0, path.rfind('/') + 1);
+  std::string opp_path = path + "opp_oo_test/";
+  system(("mkdir -p " + opp_path).c_str());
+  mmSetEnv(kEnvName, opp_path.c_str(), 1);
+  std::string scene_path = opp_path + "scene.info";
+  system(("touch " + scene_path).c_str());
+  system(("echo 'os=linux' > " + scene_path).c_str());
+  system(("echo 'arch=x86_64' >> " + scene_path).c_str());
+  system("pwd");
+  std::string inner_proto_path = opp_path + kInner + kOpsProtoPath;
+  system(("mkdir -p " + inner_proto_path).c_str());
+  std::string inner_tiling_path = opp_path + kInner + kOpMasterPath;
+  system(("mkdir -p " + inner_tiling_path).c_str());
+  return opp_path;
 }
 
 TEST(UtestIrCommon, update_data_op_shape) {
@@ -1886,4 +1907,70 @@ TEST(UtestIrBuild, bundle_save_flow_model_invalid_buffer) {
   std::string output_file = "saved_bundle_flow_model";
   EXPECT_NE(aclgrphBundleSaveModel(output_file.c_str(), bundle_model), SUCCESS);
   aclgrphBuildFinalize();
+}
+
+TEST(UtestIrBuild, ir_build_oo_init) {
+  const auto opp_path = ConstructOppEnv();
+  Graph graph_1 = BuildIrGraph1();
+  ModelBufferData model_1;
+
+  dlog_setlevel(0, 0, 0);
+  std::map<std::string, std::string> global_options = {
+      {ge::SOC_VERSION, "Ascend910"},
+      {ge::OPTION_HOST_ENV_OS, "linux"},
+      {ge::OPTION_HOST_ENV_CPU, "x86_64"},
+      {ge::OO_LEVEL, "O1"},
+      {OO_CONSTANT_FOLDING, "false"}
+  };
+  EXPECT_EQ(ge::aclgrphBuildInitialize(global_options), GRAPH_SUCCESS);
+
+  const std::map<std::string, std::string> build_options = {{ge::OO_LEVEL, "O1"}, {OO_CONSTANT_FOLDING, "true"}};
+  EXPECT_NE(ge::aclgrphBuildModel(graph_1, build_options, model_1), GRAPH_SUCCESS);
+  std::string opt_value;
+  EXPECT_EQ(GetThreadLocalContext().GetOo().GetValue(OO_CONSTANT_FOLDING, opt_value), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(opt_value, "true");
+
+  aclgrphBuildFinalize();
+  system(("rm -rf " + opp_path).c_str());
+  GetThreadLocalContext().SetGlobalOption({});
+  GetThreadLocalContext().SetSessionOption({});
+  GetThreadLocalContext().SetGraphOption({});
+  GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
+}
+
+TEST(UtestIrBuild, ir_build_oo_init_param_invalid) {
+  const auto opp_path = ConstructOppEnv();
+  Graph graph_1 = BuildIrGraph1();
+  ModelBufferData model_1;
+
+  dlog_setlevel(0, 0, 0);
+  std::map<std::string, std::string> global_options;
+  global_options[OO_LEVEL] = "O4";
+  EXPECT_NE(ge::aclgrphBuildInitialize(global_options), GRAPH_SUCCESS);
+
+  global_options[OO_LEVEL] = "O1";
+  global_options[OO_CONSTANT_FOLDING] = "False";
+  EXPECT_NE(ge::aclgrphBuildInitialize(global_options), GRAPH_SUCCESS);
+
+  global_options[OO_CONSTANT_FOLDING] = "0";
+  EXPECT_NE(ge::aclgrphBuildInitialize(global_options), GRAPH_SUCCESS);
+
+  std::map<std::string, std::string> build_options;
+  build_options[OO_LEVEL] = "O4";
+  EXPECT_NE(ge::aclgrphBuildModel(graph_1, build_options, model_1), GRAPH_SUCCESS);
+
+  build_options[OO_LEVEL] = "O1";
+  build_options[OO_CONSTANT_FOLDING] = "False";
+  EXPECT_NE(ge::aclgrphBuildModel(graph_1, build_options, model_1), GRAPH_SUCCESS);
+
+  build_options[OO_CONSTANT_FOLDING] = "0";
+  EXPECT_NE(ge::aclgrphBuildModel(graph_1, build_options, model_1), GRAPH_SUCCESS);
+
+  aclgrphBuildFinalize();
+  system(("rm -rf " + opp_path).c_str());
+
+  GetThreadLocalContext().SetGlobalOption({});
+  GetThreadLocalContext().SetSessionOption({});
+  GetThreadLocalContext().SetGraphOption({});
+  GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
 }

@@ -353,4 +353,6 @@ Status VarIsInitializedOpPass::CheckAndSetVarInited(const NodePtr &node, bool &i
   inited_var = var->GetOpDesc()->GetId();
   return SUCCESS;
 }
+
+REG_PASS_OPTION("VarIsInitializedOpPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

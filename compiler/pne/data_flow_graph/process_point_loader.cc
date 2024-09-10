@@ -13,6 +13,7 @@
 #include <sstream>
 #include "common/ge_call_wrapper.h"
 #include "common/util/mem_utils.h"
+#include "common/checker.h"
 #include "framework/pne/pne_model.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/flow_graph/data_flow_attr_define.h"
@@ -30,6 +31,13 @@ constexpr int64_t kHighestPriority = 0;
 constexpr int64_t kLowestPriority = 2;
 constexpr const char *kCpuNumResourceType = "cpu";
 constexpr const char *kCpuNumAttrName = "__cpu_num";
+constexpr const char *kPageTypeNormal = "normal";
+constexpr const char *kPageTypeHuge = "huge";
+constexpr const char *kBufferConfig = "_user_buf_cfg";
+constexpr const size_t kMaxBufCfgNum = 64UL;
+constexpr const uint32_t kNormalPageAtomicValue = 4 * 1024;
+constexpr const uint32_t kHugePageAtomicValue = 2 * 1024 * 1024;
+constexpr const uint32_t kMaxBlkSize = 2 * 1024 * 1024;
 }  // namespace
 
 namespace ge {
@@ -37,6 +45,7 @@ constexpr const char *ATTR_NAME_DATA_FLOW_COMPILER_RESULT = "_dflow_compiler_res
 constexpr const char *ATTR_NAME_DATA_FLOW_RUNNING_RESOURCE_INFO = "_dflow_running_resource_info";
 constexpr const char *ATTR_NAME_DATA_FLOW_RUNNABLE_RESOURCE = "_dflow_runnable_resource";
 constexpr const char *ATTR_NAME_DATA_FLOW_HEAVY_LOAD = "_dflow_heavy_load";
+
 
 Status ProcessPointLoader::LoadProcessPoint(const dataflow::ProcessPoint &process_point,
                                             DataFlowGraph &data_flow_graph, const NodePtr &node) {
@@ -339,6 +348,50 @@ Status ProcessPointLoader::CompileFunctionProcessPoint(const std::string &pp_nam
   return SUCCESS;
 }
 
+Status ProcessPointLoader::CheckBufConfigIsValid(const std::vector<CompileConfigJson::BufCfg> &user_buf_cfg) {
+  if (user_buf_cfg.empty()) {
+    GELOGD("User buf config is not set.");
+    return SUCCESS;
+  }
+  GE_ASSERT_TRUE(user_buf_cfg.size() <= kMaxBufCfgNum, "The user buf config num[%zu] is out of range. "
+                 "Valid range is (0, %u]", user_buf_cfg.size(), kMaxBufCfgNum);
+  uint32_t last_normal_pool_size = 0U;
+  uint32_t last_huge_pool_size = 0U;
+  for (const auto &item : user_buf_cfg) {
+    GE_ASSERT_TRUE((item.total_size > item.max_buf_size) && (item.max_buf_size >= item.blk_size),
+        "The following three params not meet the requirement: total_size[%u] > max_buf_size[%u] >= blk_size[%u]",
+        item.total_size, item.max_buf_size, item.blk_size);
+    GE_ASSERT_TRUE(item.blk_size != 0, "The blk_size[%u] should not be 0.", item.blk_size);
+    GE_ASSERT_TRUE((item.blk_size & (item.blk_size - 1U)) == 0U, "The blk_size[%u] should be 2^n.", item.blk_size);
+    GE_ASSERT_TRUE(item.blk_size <= kMaxBlkSize, "The blk_size[%u] should not greater than %u.", kMaxBlkSize);
+    GE_ASSERT_TRUE(item.total_size % item.blk_size == 0U, "The total_size[%u] should be multiple of blk_size[%u].",
+                   item.total_size, item.blk_size);
+    if (item.page_type == kPageTypeNormal) {
+      if (item.total_size <= last_normal_pool_size) {
+        GELOGE(FAILED, "Normal page type should be sorted. But current size[%zu] is less or equal to last gear[%zu].",
+               item.total_size, last_normal_pool_size);
+        return FAILED;
+      }
+      last_normal_pool_size = item.total_size;
+      GE_ASSERT_TRUE(item.total_size % kNormalPageAtomicValue == 0UL, "The normal page size[%u] should be multiple of %u",
+                     item.total_size, kNormalPageAtomicValue);
+    } else if (item.page_type == kPageTypeHuge) {
+      if (item.total_size <= last_huge_pool_size) {
+        GELOGE(FAILED, "Huge page type should be sorted. But current size[%zu] is less or equal to last gear[%zu].",
+               item.total_size, last_huge_pool_size);
+        return FAILED;
+      }
+      last_huge_pool_size = item.total_size;
+      GE_ASSERT_TRUE(item.total_size % kHugePageAtomicValue == 0UL, "The huge page size[%u] should be multiple of %u",
+                     item.total_size, kHugePageAtomicValue);
+    } else {
+      GELOGE(FAILED, "The page type[%s] of user buffer config is invalid.", item.page_type.c_str());
+      return FAILED;
+    }
+  }
+  return SUCCESS;
+}
+
 Status ProcessPointLoader::CheckFunctionPpConfigIsValid(const CompileConfigJson::FunctionPpConfig &func_pp_cfg,
                                                         const std::string &pp_name) {
   std::set<uint32_t> inputs_set;
@@ -387,7 +440,7 @@ Status ProcessPointLoader::CheckFunctionPpConfigIsValid(const CompileConfigJson:
       return FAILED;
     }
   }
-  return SUCCESS;
+  return CheckBufConfigIsValid(func_pp_cfg.user_buf_cfg);
 }
 
 Status ProcessPointLoader::AddFlowFuncToComputeGraph(const OpDescPtr &flow_func_desc, ComputeGraphPtr &compute_graph) {
@@ -400,20 +453,9 @@ Status ProcessPointLoader::AddFlowFuncToComputeGraph(const OpDescPtr &flow_func_
   return SUCCESS;
 }
 
-Status ProcessPointLoader::LoadUserFunctionProcessPoint(const dataflow::ProcessPoint &process_point,
-                                                        DataFlowGraph &data_flow_graph, const NodePtr &node) {
-  CompileConfigJson::FunctionPpConfig func_pp_cfg = {};
-  const std::string pp_name = process_point.name();
-  GE_CHK_STATUS_RET(CompileConfigJson::ReadFunctionPpConfigFromJsonFile(process_point.compile_cfg_file(), func_pp_cfg),
-                    "Failed to read process point[%s] compile config.", pp_name.c_str());
-  GE_CHK_STATUS_RET(CheckFunctionPpConfigIsValid(func_pp_cfg, pp_name),
-                    "Process point[%s]'s compile config file[%s] is invalid.", pp_name.c_str(),
-                    process_point.compile_cfg_file().c_str());
-  ComputeGraphPtr temp_graph;
-  GE_CHK_STATUS_RET(CreateFunctionProcessPointComputeGraph(data_flow_graph, pp_name, func_pp_cfg.input_num,
-                                                           func_pp_cfg.output_num, temp_graph),
-                    "Failed to create compute graph for pp[%s], input num[%zu], output num[%zu]", pp_name.c_str(),
-                    func_pp_cfg.input_num, func_pp_cfg.output_num);
+Status ProcessPointLoader::CompileUserFunctionProcessPoint(const CompileConfigJson::FunctionPpConfig &func_pp_cfg,
+    const std::string &pp_name, const ComputeGraphPtr &compute_graph, const NodePtr &node, DataFlowGraph &data_flow_graph) {
+    GE_CHECK_NOTNULL(node);
 
   if (func_pp_cfg.built_in_flow_func) {
     FunctionCompile::CompileResult result;
@@ -426,7 +468,8 @@ Status ProcessPointLoader::LoadUserFunctionProcessPoint(const dataflow::ProcessP
     const std::string cache_dir = FlowModelCache::GetCacheDirFromContext();
     const std::string graph_key = FlowModelCache::GetGraphKeyFromContext();
     FlowModelCache sub_flow_model_cache;
-    GE_CHK_STATUS_RET(sub_flow_model_cache.InitSubmodelCache(temp_graph, cache_dir, graph_key),
+    GE_CHECK_NOTNULL(compute_graph);
+    GE_CHK_STATUS_RET(sub_flow_model_cache.InitSubmodelCache(compute_graph, cache_dir, graph_key),
                       "Failed to init subgraphs flow model cache.");
     bool match_cache = false;
     CacheCompileResult cache_compile_result = {};
@@ -455,33 +498,37 @@ Status ProcessPointLoader::LoadUserFunctionProcessPoint(const dataflow::ProcessP
                         "Failed to commit compile task, function pp[%s].", pp_name.c_str());
     }
   }
-  OpDescPtr flow_func_desc;
-  GE_CHK_STATUS_RET(CreateFlowFuncOpDescFromProcessPoint(process_point, func_pp_cfg, flow_func_desc),
-                    "Failed to create FlowFunc from process point[%s]", process_point.name().c_str());
-  GE_CHK_STATUS_RET(AddFlowFuncToComputeGraph(flow_func_desc, temp_graph), "Failed to add FlowFunc[%s] to graph[%s].",
-                    flow_func_desc->GetName().c_str(), temp_graph->GetName().c_str());
-  GE_CHK_STATUS_RET(SetEschedPriorities(temp_graph, node->GetOpDesc()),
-                    "Failed to set esched priorities for graph[%s], node[%s]", temp_graph->GetName().c_str(),
-                    node->GetName().c_str());
+  return SUCCESS;
+}
 
-  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetBool(temp_graph, ATTR_NAME_DATA_FLOW_HEAVY_LOAD, func_pp_cfg.heavy_load), FAILED,
+Status ProcessPointLoader::SetUserFunctionProcessPointAttrs(const CompileConfigJson::FunctionPpConfig &func_pp_cfg,
+    const ComputeGraphPtr &compute_graph, const NodePtr &node, const OpDescPtr &flow_func_desc) {
+    GE_CHECK_NOTNULL(compute_graph);
+    GE_CHECK_NOTNULL(node);
+
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetBool(compute_graph, ATTR_NAME_DATA_FLOW_HEAVY_LOAD, func_pp_cfg.heavy_load), FAILED,
                          "Failed to set attr[%s] for graph[%s], value=%d.", ATTR_NAME_DATA_FLOW_HEAVY_LOAD,
-                         temp_graph->GetName().c_str(), static_cast<int32_t>(func_pp_cfg.heavy_load));
-  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetBool(node->GetOpDesc(), ATTR_NAME_DATA_FLOW_HEAVY_LOAD, func_pp_cfg.heavy_load),
+                         compute_graph->GetName().c_str(), static_cast<int32_t>(func_pp_cfg.heavy_load));
+  const auto &op_desc = node->GetOpDesc();
+  GE_CHECK_NOTNULL(op_desc);
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetBool(op_desc, ATTR_NAME_DATA_FLOW_HEAVY_LOAD, func_pp_cfg.heavy_load),
                          FAILED, "Failed to set attr[%s] for node[%s].", ATTR_NAME_DATA_FLOW_HEAVY_LOAD,
                          node->GetName().c_str());
-  GELOGD("pp[%s] attr[%s] is set to %d", pp_name.c_str(), ATTR_NAME_DATA_FLOW_HEAVY_LOAD,
+  GELOGD("node[%s] attr[%s] is set to %d", node->GetName().c_str(), ATTR_NAME_DATA_FLOW_HEAVY_LOAD,
          static_cast<int32_t>(func_pp_cfg.heavy_load));
-
+  if (!func_pp_cfg.user_buf_cfg.empty()) {
+    GE_CHK_BOOL_RET_STATUS(compute_graph->SetExtAttr(kBufferConfig, func_pp_cfg.user_buf_cfg), FAILED,
+                           "Failed to set attr[%s] for graph[%s].", kBufferConfig, compute_graph->GetName().c_str());
+  }
   bool is_balance_scatter = false;
   bool is_balance_gather = false;
-  (void)AttrUtils::GetBool(node->GetOpDesc(), dflow::ATTR_NAME_BALANCE_SCATTER, is_balance_scatter);
-  (void)AttrUtils::GetBool(node->GetOpDesc(), dflow::ATTR_NAME_BALANCE_GATHER, is_balance_gather);
+  (void)AttrUtils::GetBool(op_desc, dflow::ATTR_NAME_BALANCE_SCATTER, is_balance_scatter);
+  (void)AttrUtils::GetBool(op_desc, dflow::ATTR_NAME_BALANCE_GATHER, is_balance_gather);
 
   GE_CHK_BOOL_RET_STATUS(!(is_balance_scatter && is_balance_gather), FAILED,
                          "The attr[%s] and attr[%s] cannot be set on the same node[%s]",
                          dflow::ATTR_NAME_BALANCE_SCATTER, dflow::ATTR_NAME_BALANCE_GATHER, node->GetName().c_str());
-
+  GE_CHECK_NOTNULL(flow_func_desc);
   if (is_balance_scatter) {
     GE_CHK_BOOL_RET_STATUS(AttrUtils::SetBool(flow_func_desc, dflow::ATTR_NAME_BALANCE_SCATTER, true), FAILED,
                            "Failed to set attr[%s] for func[%s].", dflow::ATTR_NAME_BALANCE_SCATTER,
@@ -493,6 +540,36 @@ Status ProcessPointLoader::LoadUserFunctionProcessPoint(const dataflow::ProcessP
                            "Failed to set attr[%s] for func[%s].", dflow::ATTR_NAME_BALANCE_GATHER,
                            flow_func_desc->GetNamePtr());
   }
+  return SUCCESS;
+}
+
+Status ProcessPointLoader::LoadUserFunctionProcessPoint(const dataflow::ProcessPoint &process_point,
+                                                        DataFlowGraph &data_flow_graph, const NodePtr &node) {
+  CompileConfigJson::FunctionPpConfig func_pp_cfg = {};
+  const std::string pp_name = process_point.name();
+  GE_CHK_STATUS_RET(CompileConfigJson::ReadFunctionPpConfigFromJsonFile(process_point.compile_cfg_file(), func_pp_cfg),
+                    "Failed to read process point[%s] compile config.", pp_name.c_str());
+  GE_CHK_STATUS_RET(CheckFunctionPpConfigIsValid(func_pp_cfg, pp_name),
+                    "Process point[%s]'s compile config file[%s] is invalid.", pp_name.c_str(),
+                    process_point.compile_cfg_file().c_str());
+  ComputeGraphPtr temp_graph;
+  GE_CHK_STATUS_RET(CreateFunctionProcessPointComputeGraph(data_flow_graph, pp_name, func_pp_cfg.input_num,
+                                                           func_pp_cfg.output_num, temp_graph),
+                    "Failed to create compute graph for pp[%s], input num[%zu], output num[%zu]", pp_name.c_str(),
+                    func_pp_cfg.input_num, func_pp_cfg.output_num);
+
+  GE_CHK_STATUS_RET(CompileUserFunctionProcessPoint(func_pp_cfg, pp_name, temp_graph, node, data_flow_graph),
+                    "Compile user function process point failed.");
+  OpDescPtr flow_func_desc;
+  GE_CHK_STATUS_RET(CreateFlowFuncOpDescFromProcessPoint(process_point, func_pp_cfg, flow_func_desc),
+                    "Failed to create FlowFunc from process point[%s]", process_point.name().c_str());
+  GE_CHK_STATUS_RET(AddFlowFuncToComputeGraph(flow_func_desc, temp_graph), "Failed to add FlowFunc[%s] to graph[%s].",
+                    flow_func_desc->GetName().c_str(), temp_graph->GetName().c_str());
+  GE_CHK_STATUS_RET(SetEschedPriorities(temp_graph, node->GetOpDesc()),
+                    "Failed to set esched priorities for graph[%s], node[%s]", temp_graph->GetName().c_str(),
+                    node->GetName().c_str());
+  GE_CHK_STATUS_RET(SetUserFunctionProcessPointAttrs(func_pp_cfg, temp_graph, node, flow_func_desc),
+                    "Failed to set user function process point attrs.");
   GE_CHK_STATUS_RET(LoadInvokedProcessPoint(process_point, data_flow_graph, flow_func_desc, node, func_pp_cfg.built_in_flow_func),
                     "Failed to load invoked graph process point for process point[%s].", process_point.name().c_str());
   data_flow_graph.subgraphs_[process_point.name()] = temp_graph;

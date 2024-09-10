@@ -203,4 +203,6 @@ void MarkForceUnknownForCondPass::MarkUnknownForSwitch(
     }
   }
 }
+
+REG_PASS_OPTION("MarkForceUnknownForCondPass").LEVELS(OoLevel::kO1);
 } // namespace ge

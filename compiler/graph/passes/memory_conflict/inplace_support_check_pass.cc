@@ -77,4 +77,6 @@ Status InplaceSupportCheckPass::Run(NodePtr &node) {
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("InplaceSupportCheckPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

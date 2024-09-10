@@ -135,4 +135,6 @@ Status EnterPass::UnlinkCtrlEdgeBeforeConst(const NodePtr &node) const {
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("EnterPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

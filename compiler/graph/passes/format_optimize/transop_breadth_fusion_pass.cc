@@ -340,4 +340,6 @@ std::string TransOpBreadthFusionPass::JoinDims(const std::string &sp, const std:
   }
   return ss.str();
 }
+
+REG_PASS_OPTION("TransOpBreadthFusionPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

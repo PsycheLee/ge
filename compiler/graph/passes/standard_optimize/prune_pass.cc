@@ -106,4 +106,6 @@ Status PrunePass::Run(ge::ComputeGraphPtr graph) {
   }
   return ge::SUCCESS;
 }
+
+REG_PASS_OPTION("PrunePass").LEVELS(OoLevel::kO3);
 }  // namespace ge

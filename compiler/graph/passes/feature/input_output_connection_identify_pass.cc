@@ -181,4 +181,6 @@ Status InputOutputConnectionIdentifyPass::SetNodeAttrOfConnectingInputOutput(
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("InputOutputConnectionIdentifyPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

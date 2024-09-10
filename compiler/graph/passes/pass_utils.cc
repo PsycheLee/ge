@@ -24,6 +24,7 @@
 #include "graph/utils/op_desc_utils_ex.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/node_utils.h"
+#include "register/pass_option_utils.h"
 
 namespace ge {
 bool PassUtils::IsConstant(const ConstNodePtr &node) {
@@ -338,14 +339,15 @@ std::set<std::string> PassUtils::GetDisabledOptimizations() {
 
 bool PassUtils::IsOptimizationDisabled(const std::set<std::string> &disabled_optimizations,
                                        const std::string &optimization_name) {
-  if (disabled_optimizations.empty() || optimization_name.empty()) {
-    return false;
-  }
+  // 要求AddPass中填入的key必须是XXX:pass的组合，其中XXX可选
   const auto last_colon_pos = optimization_name.rfind(':', optimization_name.size() - 1U);
-  if (last_colon_pos == std::string::npos) {
-    return disabled_optimizations.find(optimization_name) != disabled_optimizations.cend();
+  const auto &raw_name =
+      last_colon_pos == std::string::npos ? optimization_name : optimization_name.substr(last_colon_pos + 1U);
+  // 使用OPTION_DISABLE_OPTIMIZATIONS关闭pass的优先级高
+  if (!disabled_optimizations.empty() && (disabled_optimizations.find(raw_name) != disabled_optimizations.cend())) {
+    return true;
   }
-  const auto &raw_name = optimization_name.substr(last_colon_pos + 1U);
-  return disabled_optimizations.find(raw_name) != disabled_optimizations.cend();
+
+  return !PassOptionUtils::IsPassEnable(raw_name);
 }
 }  // namespace ge

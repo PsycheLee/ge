@@ -63,4 +63,6 @@ Status GuaranteeConstPass::Run(NodePtr &node) {
 
   return IsolateAndDeleteNode(node, {0});
 }
+
+REG_PASS_OPTION("GuaranteeConstPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

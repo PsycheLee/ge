@@ -111,4 +111,6 @@ void SplitShapeNPass::Clear() {
   unknown_input_desc_.clear();
   unknown_output_desc_.clear();
 }
+
+REG_PASS_OPTION("SplitShapeNPass").LEVELS(OoLevel::kO1);
 }  // namespace ge

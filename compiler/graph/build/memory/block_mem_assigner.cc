@@ -21,6 +21,7 @@
 #include "graph/utils/op_type_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/build/memory/var_mem_assign_util.h"
+#include "graph/optimize/mem_layout_conflict_optimize/mem_layout_conflict_util.h"
 #include "common/context/local_context.h"
 #include "common/math/math_util.h"
 #include "common/checker.h"
@@ -76,12 +77,7 @@ bool CanReuseZeroCopyBlock(const ge::Node *const node) {
 }
 
 bool IsContinuousOutput(const ge::NodePtr &n) {
-  bool is_output_continuous = false;
-  auto node_desc = n->GetOpDescBarePtr();
-
-  // If GetBool fail, is_output_continuous is false.
-  (void)ge::AttrUtils::GetBool(node_desc, ge::ATTR_NAME_CONTINUOUS_OUTPUT, is_output_continuous);
-  if (is_output_continuous) {
+  if (ge::MemLayoutConflictUtil::IsContinuousOutput(n)) {
     if (n->GetOwnerComputeGraphBarePtr() != nullptr) {
       GELOGI("%s name[%s] set continuous, output size[%u].", n->GetOwnerComputeGraphBarePtr()->GetName().c_str(),
           n->GetNamePtr(), n->GetAllOutDataAnchorsSize());
@@ -854,9 +850,6 @@ void GetContinuousOutputMaxLifeBySymbol(const Node *const node,
 void SetChildHeadOffset(size_t offset, std::vector<MemoryBlock *> &blocks) {
   for (auto block : blocks) {
     if (block != nullptr) {
-      if (block->GetFirstContinuousFlag()) {
-        offset += MEM_ALIGN_SIZE;
-      }
       block->SetHeadOffset(offset);
       offset += block->Size();
     }
@@ -902,14 +895,10 @@ std::vector<MemoryBlock *> MemoryBlock::AllChildBlockList() const {
 
 void MemoryBlock::Resize() {
   size_t child_block_size = 0;
-  int64_t continuous_child_block_num = 0;
   for (auto block : child_blocks_) {
     if (block != nullptr) {
       block->Resize();
       child_block_size += block->Size();
-      if (block->GetLastContinuousFlag() && block->GetFirstContinuousFlag()) {
-        continuous_child_block_num++;
-      }
     }
   }
   auto iter = std::max_element(real_size_list_.begin(), real_size_list_.end());
@@ -921,18 +910,7 @@ void MemoryBlock::Resize() {
     if ((block_size > 0UL) && (block_size % MEM_ALIGN_SIZE != 0UL)) {
       AlignMemOffset(block_size);
     }
-    if ((CheckInt64MulOverflow(continuous_child_block_num, MEM_ALIGN_SIZE) == SUCCESS) &&
-        (CheckInt64AddOverflow(block_size, continuous_child_block_num * MEM_ALIGN_SIZE) == SUCCESS)) {
-      block_size_ = block_size + (continuous_child_block_num * MEM_ALIGN_SIZE);
-    } else {
-      GELOGW("Overflow! continuous_child_block_num:%ld, MEM_ALIGN_SIZE:%ld, block_size:%ld", continuous_child_block_num,
-             MEM_ALIGN_SIZE, block_size);
-      return;
-    }
-
-    if (GetLastContinuousFlag()) {
-      block_size_ += MEM_ALIGN_SIZE;
-    }
+    block_size_ = block_size;
   }
 }
 
@@ -1571,43 +1549,6 @@ void SetLastUsedInputMemAttr(const NodePtr &node, int32_t input_index, std::vect
   }
 }
 
-Status GetNoAlignSize(const ge::OpDesc &desc, uint32_t index, size_t &size) {
-  // calculate tensor real size
-  auto output_op_desc = desc.GetOutputDescPtr(index);
-  if (output_op_desc == nullptr) {
-    GELOGI("output_op_desc is null. OpName: %s, OpType: %s, index: %d",
-           desc.GetNamePtr(), desc.GetTypePtr(), index);
-    return  FAILED;
-  }
-  int64_t tensor_size = 0;
-  const GeShape &shape = output_op_desc->GetShape();
-  Format format = output_op_desc->GetFormat();
-  DataType data_type = output_op_desc->GetDataType();
-  bool is_no_tiling = false;
-  (void)AttrUtils::GetBool(output_op_desc, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, is_no_tiling);
-  graphStatus graph_status;
-  if (is_no_tiling) {
-    graph_status = TensorUtils::CalcTensorMemSizeForNoTiling(*output_op_desc, format, data_type, tensor_size);
-  } else {
-    graph_status = TensorUtils::CalcTensorMemSize(shape, format, data_type, tensor_size);
-  }
-  if (graph_status != GRAPH_SUCCESS) {
-    GELOGE(graph_status, "[Calculate][TensorSize]shape:%s, format:%s, data_type:%s, op:%s, out_index:%u",
-           shape.ToString().c_str(),
-           TypeUtils::FormatToSerialString(format).c_str(),
-           TypeUtils::DataTypeToSerialString(data_type).c_str(),
-           desc.GetNamePtr(), index);
-    REPORT_CALL_ERROR("E19999", "CalcTensorMemSize fail, shape:%s, format:%s, data_type:%s, op:%s, out_index:%u",
-                      shape.ToString().c_str(),
-                      TypeUtils::FormatToSerialString(format).c_str(),
-                      TypeUtils::DataTypeToSerialString(data_type).c_str(),
-                      desc.GetNamePtr(), index);
-    return FAILED;
-  }
-  size = static_cast<size_t>(tensor_size);
-  return SUCCESS;
-}
-
 std::string MemoryBlock::String() const {
   std::stringstream ss;
   ss << "Block size: " << Size() << " from " << HeadOffset() << " to " << TailOffset() << " ";
@@ -2199,15 +2140,15 @@ void BlockMemAssigner::SetContinuousNodeLifeTimeBegin(const Node *const org_node
   return;
 }
 
-bool IsSeparateCleanContinuousInputNode(const OpDesc *const op_desc) {
-  bool is_input_continuous = false;
-  (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_CONTINUOUS_INPUT, is_input_continuous);
+bool IsSeparateCleanContinuousInputNode(const Node *const node) {
+  GE_ASSERT_NOTNULL(node->GetOpDescBarePtr());
+  bool is_input_continuous = MemLayoutConflictUtil::IsContinuousInput(node);
   if (!is_input_continuous) {
     return false;
   }
   bool need_gentask_atomic = false;
-  (void)ge::AttrUtils::GetBool(op_desc, "need_gentask_atomic", need_gentask_atomic);
-  const bool has_atomic_input = op_desc->HasAttr(ATOMIC_ATTR_INPUT_INDEX);
+  (void)ge::AttrUtils::GetBool(node->GetOpDescBarePtr(), "need_gentask_atomic", need_gentask_atomic);
+  const bool has_atomic_input = node->GetOpDescBarePtr()->HasAttr(ATOMIC_ATTR_INPUT_INDEX);
   if (has_atomic_input && need_gentask_atomic) {
     return true;
   }
@@ -2266,7 +2207,7 @@ bool BlockMemAssigner::IsOutNodeSetContinuousInput(const NodePtr &n, uint32_t ou
     if (is_input_continuous) {
       has_lx_fusion_attr = true;
     } else {
-      (void)ge::AttrUtils::GetBool(peer_in_node_desc, ATTR_NAME_CONTINUOUS_INPUT, is_input_continuous);
+      is_input_continuous = MemLayoutConflictUtil::IsContinuousInput(peer_node);
     }
     if (!is_input_continuous) {
       continue;  // peer node does not need continuous memory
@@ -2274,7 +2215,7 @@ bool BlockMemAssigner::IsOutNodeSetContinuousInput(const NodePtr &n, uint32_t ou
 
     // lx_fusion memory only assign first input, broadcast's input some are variable some are not, reassign later
     // In CleanSeparately policy, padding continuous input only allocate index 0 input
-    const bool is_separate_clean_continuous_input = IsSeparateCleanContinuousInputNode(peer_in_node_desc);
+    const bool is_separate_clean_continuous_input = IsSeparateCleanContinuousInputNode(peer_node);
     if (CheckIsZeroMemNodeType(peer_node->GetTypePtr()) ||
         ((has_lx_fusion_attr || is_separate_clean_continuous_input) && (peer_in_anchor->GetIdx() != 0))) {
       GELOGI("Node[%s] output[%u] no_need_assign_memory, peer node[%s] type[%s] input[%u].", n->GetNamePtr(), out_index,
@@ -3273,7 +3214,7 @@ Status BlockMemAssigner::GetOutputTotalSizeAndOutCount(const NodePtr &n, uint32_
     GE_CHK_STATUS_RET(GetTensorSize(*output_op_desc, size, IsNeedSplitSize(n, output_index)),
                       "Get node %s output %ld size failed", node_op_desc->GetNamePtr(), output_index);
     max_size = static_cast<size_t>(size);
-    GE_CHK_STATUS_RET(GetNoAlignSize(*node_op_desc, output_index, no_align_size),
+    GE_CHK_STATUS_RET(MemReuseUtils::GetNoAlignSize(*node_op_desc, output_index, no_align_size),
                       "Get node_name:%s, output_index:%u no align size failed", n->GetNamePtr(), output_index);
     return SUCCESS;
   }
@@ -3283,8 +3224,7 @@ Status BlockMemAssigner::GetOutputTotalSizeAndOutCount(const NodePtr &n, uint32_
       continue;
     }
     const auto out_node = out_node_in_anchor->GetOwnerNodeBarePtr();
-    bool is_input_continuous = false;
-    (void)ge::AttrUtils::GetBool(out_node->GetOpDescBarePtr(), ATTR_NAME_CONTINUOUS_INPUT, is_input_continuous);
+    bool is_input_continuous = MemLayoutConflictUtil::IsContinuousInput(out_node);
     if (!is_input_continuous) {
       continue;
     }
@@ -3319,7 +3259,7 @@ void BlockMemAssigner::CalExitSymbolNodeLifeTime(const Node *const n, uint32_t o
   (void)ge::AttrUtils::GetBool(n->GetOpDescBarePtr(), ATTR_NAME_NOPADDING_CONTINUOUS_INPUT,
                                is_cur_node_input_continuous);
   if (!is_cur_node_input_continuous) {
-    is_cur_node_input_continuous = IsSeparateCleanContinuousInputNode(n->GetOpDescBarePtr());
+    is_cur_node_input_continuous = IsSeparateCleanContinuousInputNode(n);
   }
 
   if (is_cur_node_input_continuous) {
@@ -3336,7 +3276,7 @@ void BlockMemAssigner::CalExitSymbolNodeLifeTime(const Node *const n, uint32_t o
     (void)ge::AttrUtils::GetBool(out_node->GetOpDescBarePtr(), ATTR_NAME_NOPADDING_CONTINUOUS_INPUT,
                                  is_input_continuous);
     if (!is_input_continuous) {
-      is_input_continuous = IsSeparateCleanContinuousInputNode(out_node->GetOpDescBarePtr());
+      is_input_continuous = IsSeparateCleanContinuousInputNode(out_node);
     }
     if (!is_input_continuous) {
       continue;
@@ -3360,10 +3300,9 @@ void BlockMemAssigner::MarkReuseZeroCopyBlockFlag(const NodePtr &n, MemoryBlock 
 
   // 输出连续内存不能做零拷贝，同时NoPadding且Reuse的也不能做零拷贝
   bool can_reuse_zero_copy = true;
-  bool is_continuous = false;
+  bool is_continuous = ge::MemLayoutConflictUtil::IsContinuousOutput(n);
   bool is_nopadding_continuous = false;
 
-  (void)ge::AttrUtils::GetBool(*node_op_desc, ATTR_NAME_CONTINUOUS_OUTPUT, is_continuous);
   if (!is_continuous) {
     (void)ge::AttrUtils::GetBool(*node_op_desc, ATTR_NAME_NOPADDING_CONTINUOUS_OUTPUT, is_nopadding_continuous);
     if (is_nopadding_continuous) {
@@ -3608,8 +3547,7 @@ bool IsAtomicOutputMemory(const ge::NodePtr &node, uint32_t output_index, bool i
   }
 
   // if node need continue output, need assign memory.
-  bool is_output_continuous = false;
-  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_CONTINUOUS_OUTPUT, is_output_continuous);
+  bool is_output_continuous = ge::MemLayoutConflictUtil::IsContinuousOutput(node);
   if (!is_output_continuous) {
     (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOPADDING_CONTINUOUS_OUTPUT, is_output_continuous);
   }
@@ -4616,9 +4554,6 @@ void AddBlockMemOffset(std::map<uint64_t, size_t> &mem_offsets, MemoryBlock &blo
   }
 
   auto &mem_offset = it->second;
-  if (block.GetFirstContinuousFlag()) {
-    mem_offset += MEM_ALIGN_SIZE;
-  }
   block.Resize();
   block.SetHeadOffset(mem_offset);
   mem_offset += block.Size();

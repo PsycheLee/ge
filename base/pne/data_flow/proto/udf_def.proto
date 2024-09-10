@@ -11,6 +11,13 @@ syntax = "proto3";
 package udf;
 import "udf_attr.proto";
 
+message BufCfg {
+    uint32 total_size = 1;
+    uint32 blk_size = 2;
+    uint32 max_buf_size = 3;
+    string page_type = 4;
+}
+
 message UdfDef {
     message ListUint32 {
         repeated uint32 num = 1;
@@ -23,6 +30,7 @@ message UdfDef {
     bytes release_pkg = 6;
     map<string, ListUint32> func_inputs_map = 7;
     map<string, ListUint32> func_outputs_map = 8;
+    repeated BufCfg user_buf_cfg = 9;
 }
 
 message UdfModelDef {

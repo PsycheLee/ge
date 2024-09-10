@@ -298,7 +298,7 @@ TEST_F(UtestGraphPassesInputOutputIdentifyPass, sub_graph_input_success) {
   }
 
   PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) InputOutputConnectionIdentifyPass);
+  pass_managers.AddPass("InputOutputConnectionIdentifyPass", new (std::nothrow) InputOutputConnectionIdentifyPass);
   EXPECT_EQ(pass_managers.Run(graph), SUCCESS);
   EXPECT_EQ(pass_managers.Run(subgraph1), SUCCESS);
   EXPECT_EQ(pass_managers.Run(subgraph2), SUCCESS);
@@ -320,7 +320,7 @@ TEST_F(UtestGraphPassesInputOutputIdentifyPass, topo_sort_failed) {
   NodePtr data_node_0 = graph->AddNode(CreateOpDesc("data", DATA, 1, 1));
 
   PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) InputOutputConnectionIdentifyPass);
+  pass_managers.AddPass("InputOutputConnectionIdentifyPass", new (std::nothrow) InputOutputConnectionIdentifyPass);
   EXPECT_EQ(pass_managers.Run(graph), SUCCESS);
 }
 

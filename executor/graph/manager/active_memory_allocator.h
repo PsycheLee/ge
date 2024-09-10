@@ -34,7 +34,7 @@
     if (DLOG_DEBUG >= log_level_) {                                                                             \
       auto class_name = abi::__cxa_demangle(typeid(*this).name(), nullptr, nullptr, nullptr);                   \
       if (class_name != nullptr) {                                                                              \
-        dlog_debug(GE_MODULE_NAME, "%lu %s::%s " fmt, GeLog::GetTid(),                                          \
+        dlog_debug(GE_MODULE_NAME, "%lu %s::%s:" fmt, GeLog::GetTid(),                                          \
             class_name,  __FUNCTION__, ##__VA_ARGS__);                                                          \
         free(class_name);                                                                                       \
       }                                                                                                         \
@@ -46,7 +46,7 @@
     if (DLOG_INFO >= log_level_) {                                                                              \
       auto class_name = abi::__cxa_demangle(typeid(*this).name(), nullptr, nullptr, nullptr);                   \
       if (class_name != nullptr) {                                                                              \
-        dlog_info(GE_MODULE_NAME, "%lu %s::%s " fmt, GeLog::GetTid(),                                           \
+        dlog_info(GE_MODULE_NAME, "%lu %s::%s:" fmt, GeLog::GetTid(),                                           \
             class_name,  __FUNCTION__, ##__VA_ARGS__);                                                          \
         free(class_name);                                                                                       \
       }                                                                                                         \

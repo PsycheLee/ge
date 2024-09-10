@@ -19,6 +19,7 @@
 #include "pne/data_flow_graph/data_flow_graph_prune_pass.h"
 #include "pne/data_flow_graph/convert_batch_attr_to_udf_pass.h"
 #include "graph/utils/op_type_utils.h"
+#include "inc/pass_manager.h"
 
 namespace ge {
 namespace {
@@ -118,11 +119,10 @@ Status DataFlowGraph::Initialize() {
   GE_TIMESTAMP_START(Initialize);
   GE_DUMP(root_graph_, "DataFlowGraph");
   GE_CHK_STATUS_RET(CheckDataFlowAttrs(), "Failed to check dataflow attrs for graph[%s].", graph_name_.c_str());
-  DataFlowGraphPrunePass prune_pass;
-  GE_CHK_STATUS_RET(prune_pass.Run(root_graph_), "Failed to run data flow prune pass for graph[%s].",
-                    graph_name_.c_str());
-  ConvertBatchAttrToUdfPass pass;
-  GE_CHK_STATUS_RET(pass.Run(root_graph_), "Failed to run convert batch attr to udf pass for graph[%s].",
+  PassManager pass_manager;
+  GE_CHK_STATUS_RET(pass_manager.AddPass("DataFlowGraphPrunePass", new (std::nothrow) DataFlowGraphPrunePass));
+  GE_CHK_STATUS_RET(pass_manager.AddPass("ConvertBatchAttrToUdfPass", new (std::nothrow) ConvertBatchAttrToUdfPass));
+  GE_CHK_STATUS_RET(pass_manager.Run(root_graph_), "Failed to run data flow passes for graph[%s].",
                     graph_name_.c_str());
   for (const NodePtr &node : root_graph_->GetDirectNode()) {
     GE_CHECK_NOTNULL(node);

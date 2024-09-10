@@ -409,4 +409,6 @@ NodePtr HcclMemcpyPass::CreateAssignNode(const ComputeGraphPtr &graph, const Out
 
   return assign_node;
 }
+
+REG_PASS_OPTION("HcclMemcpyPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

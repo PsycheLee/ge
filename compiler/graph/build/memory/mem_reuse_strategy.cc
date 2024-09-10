@@ -10,6 +10,9 @@
 #include "graph/build/memory/mem_reuse_strategy.h"
 #include "graph/debug/ge_attr_define.h"
 #include "common/checker.h"
+#include "graph/utils/tensor_utils.h"
+#include "graph/utils/type_utils.h"
+
 
 namespace ge {
 bool MemReuseUtils::IsFftsGraphNode(const ge::OpDesc *const desc) {
@@ -62,6 +65,32 @@ bool MemReuseUtils::IsNoPaddingContinuousInput(const Node *node) {
   bool is_nopading_input_continuous = false;
   (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, is_nopading_input_continuous);
   return is_nopading_input_continuous && (node->GetAllInDataAnchorsSize() > 1U);
+}
+
+Status MemReuseUtils::GetNoAlignSize(const ge::OpDesc &desc, uint32_t index, size_t &size) {
+  // calculate tensor real size
+  auto output_op_desc = desc.GetOutputDescPtr(index);
+  GE_ASSERT_NOTNULL(output_op_desc, "output_op_desc is null. OpName: %s, OpType: %s, index: %d",
+                    desc.GetNamePtr(), desc.GetTypePtr(), index);
+  int64_t tensor_size = 0;
+  const GeShape &shape = output_op_desc->GetShape();
+  Format format = output_op_desc->GetFormat();
+  DataType data_type = output_op_desc->GetDataType();
+  bool is_no_tiling = false;
+  (void)AttrUtils::GetBool(output_op_desc, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, is_no_tiling);
+  graphStatus graph_status;
+  if (is_no_tiling) {
+    graph_status = TensorUtils::CalcTensorMemSizeForNoTiling(*output_op_desc, format, data_type, tensor_size);
+  } else {
+    graph_status = TensorUtils::CalcTensorMemSize(shape, format, data_type, tensor_size);
+  }
+  GE_ASSERT_SUCCESS(graph_status, "[Calculate][TensorSize]shape:%s, format:%s, data_type:%s, op:%s, out_index:%u",
+                    shape.ToString().c_str(),
+                    TypeUtils::FormatToSerialString(format).c_str(),
+                    TypeUtils::DataTypeToSerialString(data_type).c_str(),
+                    desc.GetNamePtr(), index);
+  size = static_cast<size_t>(tensor_size);
+  return SUCCESS;
 }
 
 bool GetDiffStreamNodes(const Node *const node, const int64_t stream_id, std::vector<const Node *> &diff_stream_nodes,

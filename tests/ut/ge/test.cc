@@ -12,6 +12,8 @@
 #include "common/debug/log.h"
 #include "ge_graph_dsl/assert/check_utils.h"
 #include "faker/space_registry_faker.h"
+#include "graph/ge_local_context.h"
+#include "register/optimization_option_registry.h"
 
 using namespace std;
 using namespace ge;
@@ -21,6 +23,7 @@ int main(int argc, char **argv) {
   testing::InitGoogleTest(&argc, argv);
   setenv("GE_PROFILING_TO_STD_OUT", "1", true);
   setenv("GE_MEMORY_REUSE_CHECK", "1", true);
+  GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
   CheckUtils::init();
   int ret = RUN_ALL_TESTS();
 

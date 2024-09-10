@@ -889,7 +889,19 @@ cd -
                                      },
                                      {"func_list",
                                       {{{"func_name", "func1"}, {"inputs_index", {0}}, {"outputs_index", {0}}},
-                                       {{"func_name", "func2"}, {"inputs_index", {1}}, {"outputs_index", {0}}}}}};
+                                       {{"func_name", "func2"}, {"inputs_index", {1}}, {"outputs_index", {0}}}}},
+                                     {"buf_cfg", 
+                                      {{{"total_size", 2097152}, {"blk_size", 256},
+                                        {"max_buf_size", 8192}, {"page_type", "normal"}},
+                                      {{"total_size", 33554432}, {"blk_size", 8192},
+                                       {"max_buf_size", 8388608}, {"page_type", "normal"}},
+                                      {{"total_size", 2097152}, {"blk_size", 256},
+                                       {"max_buf_size", 8192}, {"page_type", "huge"}},
+                                      {{"total_size", 33554432}, {"blk_size", 8192},
+                                       {"max_buf_size", 8388608}, {"page_type", "huge"}}
+                                      }
+                                     }
+                                   };
       std::ofstream json_file(pp0_config_file);
       json_file << pp0_cfg_json << std::endl;
       std::ofstream target_bin(target_bin_path);

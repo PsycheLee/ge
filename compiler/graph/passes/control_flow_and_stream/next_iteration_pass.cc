@@ -433,4 +433,6 @@ Status NextIterationPass::ClearStatus() {
   loop_group_map_.clear();
   return SUCCESS;
 }
+
+REG_PASS_OPTION("NextIterationPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

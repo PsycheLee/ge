@@ -28,6 +28,12 @@ class ProcessPointLoader {
                                          const NodePtr &node);
   static Status LoadUserFunctionProcessPoint(const dataflow::ProcessPoint &process_point,
                                              DataFlowGraph &data_flow_graph, const NodePtr &node);
+  static Status CompileUserFunctionProcessPoint(const CompileConfigJson::FunctionPpConfig &func_pp_cfg,
+                                                const std::string &pp_name,const ComputeGraphPtr &compute_graph,
+                                                const NodePtr &node, DataFlowGraph &data_flow_graph);
+  static Status SetUserFunctionProcessPointAttrs(const CompileConfigJson::FunctionPpConfig &func_pp_cfg,
+                                                 const ComputeGraphPtr &compute_graph, const NodePtr &node,
+                                                 const OpDescPtr &flow_func_desc);
   static Status LoadBuiltInFunctionProcessPoint(const dataflow::ProcessPoint &process_point,
                                                 DataFlowGraph &data_flow_graph, const NodePtr &node);
   static Status LoadGraphProcessPoint(const dataflow::ProcessPoint &process_point, DataFlowGraph &data_flow_graph,
@@ -77,6 +83,8 @@ class ProcessPointLoader {
 
   static Status TransferInputShapeToRange(const ComputeGraphPtr &graph,
                                           std::map<std::string, std::string> &build_options);
+
+  static Status CheckBufConfigIsValid(const std::vector<CompileConfigJson::BufCfg> &user_buf_cfg);
 };
 }  // namespace ge
 #endif

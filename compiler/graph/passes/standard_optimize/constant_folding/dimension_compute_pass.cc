@@ -53,4 +53,6 @@ Status DimensionComputePass::ComputePotentialWeight(NodePtr &node, std::vector<G
 string DimensionComputePass::GetPassName() const {
   return kPassName;
 }
+
+REG_PASS_OPTION("DimensionComputePass").LEVELS(OoLevel::kO1).SWITCH_OPT("ge.oo.constant_folding");
 }  // namespace ge

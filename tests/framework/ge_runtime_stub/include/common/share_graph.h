@@ -65,6 +65,10 @@ struct ShareGraph {
   static ge::ComputeGraphPtr BuildAtomicAicoreGraph();
   static ge::ComputeGraphPtr BuildMemSetAicoreGraph();
   static ge::ComputeGraphPtr BuildStringNodeGraph();
+  static ge::ComputeGraphPtr IFASingleGraph();
+  static ge::ComputeGraphPtr BatchSingleGraph();
+  static ge::ComputeGraphPtr GroupedMatMulAllReduceSingleGraph();
+  static ge::ComputeGraphPtr CTCBeamSearchDecoderSingleGraph();
   static ge::ComputeGraphPtr BuildSingleNodeGraph(
       const std::string &node_type = "Add",
       std::vector<std::initializer_list<int64_t>> shape = {{-1}, {-1}, {-1}, {-1}},

@@ -60,7 +60,7 @@ TEST_F(UtestGraphPassesPrunePass, no_net_out_put_node) {
 
   uint64_t size_ori = graph->GetDirectNode().size();
   PrunePass prune_pass;
-  std::vector<std::pair<string, GraphPass*>> passes = { {"prune_pass", &prune_pass} };
+  std::vector<std::pair<string, GraphPass*>> passes = { {"PrunePass", &prune_pass} };
   Status status = PassManager::Run(graph, passes);
 
   EXPECT_EQ(ge::SUCCESS, status);
@@ -102,7 +102,7 @@ TEST_F(UtestGraphPassesPrunePass, has_net_out_put_node_with_only_one_path) {
 
   uint64_t size_ori = graph->GetDirectNode().size();
   PrunePass prune_pass;
-  std::vector<std::pair<string, GraphPass*>> passes = { {"prune_pass", &prune_pass} };
+  std::vector<std::pair<string, GraphPass*>> passes = { {"PrunePass", &prune_pass} };
   Status status = PassManager::Run(graph, passes);
 
   uint64_t size = graph->GetDirectNode().size();
@@ -242,7 +242,7 @@ TEST_F(UtestGraphPassesPrunePass, has_net_out_put_node_with_multi_path) {
   uint64_t size_ori = graph->GetDirectNode().size();
 
   PrunePass prune_pass;
-  std::vector<std::pair<string, GraphPass*>> passes = { {"prune_pass", &prune_pass} };
+  std::vector<std::pair<string, GraphPass*>> passes = { {"PrunePass", &prune_pass} };
   (void)PassManager::Run(graph, passes);
 
   uint64_t size_after_proc = graph->GetDirectNode().size();
@@ -315,7 +315,7 @@ TEST_F(UtestGraphPassesPrunePass, multi_net_out_put_node_with_circle_net) {
   uint64_t size_ori = graph->GetDirectNode().size();
 
   PrunePass prune_pass;
-  std::vector<std::pair<string, GraphPass*>> passes = { {"prune_pass", &prune_pass} };
+  std::vector<std::pair<string, GraphPass*>> passes = { {"PrunePass", &prune_pass} };
   Status status = PassManager::Run(graph, passes);
   EXPECT_EQ(ge::SUCCESS, status);
   uint64_t size_after_proc = graph->GetDirectNode().size();
@@ -454,7 +454,7 @@ TEST_F(UtestGraphPassesPrunePass, has_net_out_put_node_with_two_isolate_data_nod
 
   uint64_t size_ori = graph->GetDirectNode().size();
   PrunePass prune_pass;
-  std::vector<std::pair<string, GraphPass*>> passes = { {"prune_pass", &prune_pass} };
+  std::vector<std::pair<string, GraphPass*>> passes = { {"PrunePass", &prune_pass} };
   Status status = PassManager::Run(graph, passes);
 
   uint64_t size = graph->GetDirectNode().size();
@@ -497,7 +497,7 @@ TEST_F(UtestGraphPassesPrunePass, skip_do_prune_with_skip_attr) {
   auto cmo3 = graph->FindNode("cmo3");
 
   PrunePass prune_pass;
-  std::vector<std::pair<string, GraphPass *>> passes = {{"prune_pass", &prune_pass}};
+  std::vector<std::pair<string, GraphPass *>> passes = {{"PrunePass", &prune_pass}};
   Status status = PassManager::Run(graph, passes);
   EXPECT_EQ(ge::SUCCESS, status);
   auto cmo1_res = graph->FindNode("cmo1");
@@ -529,7 +529,7 @@ TEST_F(UtestGraphPassesPrunePass, RefNodeWithoutOutput_Skip_prune) {
   auto graph = graph_builder.GetGraph();
   auto size_ori = graph->GetDirectNodesSize();
   PrunePass prune_pass;
-  std::vector<std::pair<string, GraphPass*>> passes = { {"prune_pass", &prune_pass} };
+  std::vector<std::pair<string, GraphPass*>> passes = { {"PrunePass", &prune_pass} };
   Status status = PassManager::Run(graph, passes);
   uint64_t size = graph->GetDirectNode().size();
   EXPECT_EQ(ge::SUCCESS, status);

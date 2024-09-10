@@ -76,4 +76,6 @@ Status ParallelConcatStartOpPass::Run(NodePtr &node) {
 
   return Folding(node, outputs);
 }
+
+REG_PASS_OPTION("ParallelConcatStartOpPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

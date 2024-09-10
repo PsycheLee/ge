@@ -43,7 +43,7 @@ class MarkGraphUnknownStatusPassTest : public testing::Test {
     default_tensor_desc_->SetShape(shape);
     default_tensor_desc_->SetFormat(FORMAT_NCHW);
     default_tensor_desc_->SetDataType(DT_FLOAT);
-    pass_manager_.AddPass("", new MarkGraphUnknownStatusPass());
+    pass_manager_.AddPass("MarkGraphUnknownStatusPass", new MarkGraphUnknownStatusPass());
   }
 
   NodePtr NewNode(const std::string &name, const std::string &type, int input_cnt, int output_cnt) {

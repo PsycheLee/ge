@@ -149,4 +149,6 @@ Status GraphSlicingPass::InheritNodesScope(const ComputeGraphPtr &graph) const {
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("GraphSlicingPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

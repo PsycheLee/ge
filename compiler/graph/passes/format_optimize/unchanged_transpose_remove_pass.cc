@@ -93,4 +93,6 @@ bool UnchangedTransposeRemovePass::IsUnchangedTranspose(const NodePtr &node, con
   }
   return unchanged;
 }
+
+REG_PASS_OPTION("UnchangedTransposeRemovePass").LEVELS(OoLevel::kO3);
 }  // namespace ge

@@ -102,4 +102,6 @@ Status NoUseReshapeRemovePass::TryRemoveConstShapeInput(ge::NodePtr &reshape_nod
                     "Remove const axis input of node:%s failed", reshape_node->GetName().c_str());
   return SUCCESS;
 }
+
+REG_PASS_OPTION("NoUseReshapeRemovePass").LEVELS(OoLevel::kO3);
 }  // namespace ge

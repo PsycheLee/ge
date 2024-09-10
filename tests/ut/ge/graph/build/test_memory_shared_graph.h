@@ -65,6 +65,7 @@ ComputeGraphPtr BuildGraphWithRefVarSrcVarNameAbsent();
 ComputeGraphPtr BuildContinuousInputAndOutputOffsetForBufferFusion();
 ComputeGraphPtr BuildPhonyConcatCascated();
 ComputeGraphPtr BuildHcomWithP2pMemoryType();
+ComputeGraphPtr BuildPhonyConcatSizeLessThanSumOfAllInputs();
 ComputeGraphPtr BuildHcomWithBufferPoolId();
 } // namespace block_mem_ut
 } // namespace ge

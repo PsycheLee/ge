@@ -109,4 +109,6 @@ NodePtr MergeInputMemcpyPass::CreateMemcpyAsyncNode(const ComputeGraphPtr &graph
 
   return graph->InsertNode(out_data_anchor->GetOwnerNode(), op_desc);
 }
+
+REG_PASS_OPTION("MergeInputMemcpyPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

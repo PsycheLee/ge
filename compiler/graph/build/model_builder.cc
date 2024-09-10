@@ -42,6 +42,7 @@
 #include "graph/utils/op_type_utils.h"
 #include "common/math/math_util.h"
 #include "plugin/graph_optimize/mdat_graph_optimize_plugin.h"
+#include "inc/pass_manager.h"
 
 namespace {
 const uint32_t kWeightsStartOffset = 512;
@@ -1142,9 +1143,11 @@ Status ModelBuilder::BuildModelForGetTask(ge::Model &model) {
 
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GE_TIMESTAMP_START(SetInputOutputOffset);
-  SetInputOutputOffsetPass input_output_offset;
-  GE_CHK_STATUS_RET(input_output_offset.Run(compute_graph_),
-                    "[Set][InputOutputOffset] failed. graph:%s", compute_graph_->GetName().c_str());
+  PassManager io_offset_pass_manager;
+  GE_CHK_STATUS_RET(
+      io_offset_pass_manager.AddPass("SetInputOutputOffsetPass", new (std::nothrow) SetInputOutputOffsetPass));
+  GE_CHK_STATUS_RET(io_offset_pass_manager.Run(compute_graph_), "[Set][InputOutputOffset] failed. graph:%s",
+                    compute_graph_->GetName().c_str());
   GE_TIMESTAMP_EVENT_END(SetInputOutputOffset, "SetInputOutputOffsetPass::Run");
 
   // Compile single op in graph build stage

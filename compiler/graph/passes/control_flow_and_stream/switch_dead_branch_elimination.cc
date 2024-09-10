@@ -205,4 +205,6 @@ Status SwitchDeadBranchElimination::Run(NodePtr &node) {
   AddImmediateRePassNode(input_node);
   return DeleteSwitchNode(node, pred_node, active_out_data_anchor);
 }
+
+REG_PASS_OPTION("SwitchDeadBranchElimination").LEVELS(OoLevel::kO1).SWITCH_OPT("ge.oo.dead_code_elimination");
 }  // namespace ge

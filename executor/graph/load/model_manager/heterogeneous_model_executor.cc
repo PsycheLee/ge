@@ -1629,7 +1629,7 @@ Status HeterogeneousModelExecutor::ModelRunStart() {
       GE_CHK_STATUS(StatusRun(), "DynamicSched, StatusRun failed");
     });
     auto func = [this](const domi::SubmodelStatus& request) {
-      GE_CHK_BOOL_RET_STATUS(status_messages_queue_.Push(std::move(request)), INTERNAL_ERROR, "Failed to enqueue msg");
+      (void)status_messages_queue_.Push(std::move(request));
       return SUCCESS;
     };
     GE_CHK_STATUS_RET(process_forwarding_.RegisterCallBackFunc(StatusQueueMsgType::STATUS, func),

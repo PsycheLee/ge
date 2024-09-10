@@ -81,4 +81,6 @@ Status DataFlowGraphPrunePass::Run(ge::ComputeGraphPtr graph) {
   }
   return ge::SUCCESS;
 }
+
+REG_PASS_OPTION("DataFlowGraphPrunePass").LEVELS(OoLevel::kO0);
 }  // namespace ge

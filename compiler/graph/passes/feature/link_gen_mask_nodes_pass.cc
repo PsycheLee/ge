@@ -175,4 +175,6 @@ Status LinkGenMaskNodesPass::GetGenMaskGroupSize(std::vector<NodePtr> &gen_mask_
 
   return SUCCESS;
 }
+
+REG_PASS_OPTION("LinkGenMaskNodesPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

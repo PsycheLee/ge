@@ -211,7 +211,7 @@ TEST_F(UtestIdentityPass, skip_merge) {
 
   names_to_pass.clear();
   IdentityPass force_pass(true);
-  names_to_pass.emplace_back("ForceIdentityPass", &force_pass);
+  names_to_pass.emplace_back("IdentityPass", &force_pass);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   identity1 = graph->FindNode("identity1");
   EXPECT_EQ(identity1, nullptr);
@@ -232,7 +232,7 @@ TEST_F(UtestIdentityPass, skip_switch) {
 
   names_to_pass.clear();
   IdentityPass force_pass(true);
-  names_to_pass.emplace_back("ForceIdentityPass", &force_pass);
+  names_to_pass.emplace_back("IdentityPass", &force_pass);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   identity1 = graph->FindNode("identity1");
   EXPECT_EQ(identity1, nullptr);

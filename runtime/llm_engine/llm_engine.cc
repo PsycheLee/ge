@@ -301,7 +301,8 @@ ge::Status LLMEngine::LlmEngineImpl::ReleasePromptPrefix(const LLMReq &req, uint
 ge::Status LLMEngine::LlmEngineImpl::PullKv(const LLMReq &req, uint64_t model_id) {
   GE_CHK_BOOL_RET_STATUS(is_initialized_.load(), ge::FAILED, "Llm engine of cluster:%lu is not initialized.",
                          cluster_id_);
-  GE_CHK_BOOL_RET_STATUS(role_ == kDecoder, ge::LLM_PARAM_INVALID, "This API this only supported in decoder");
+  GE_CHK_BOOL_RET_STATUS(role_ == kDecoder, ge::LLM_PARAM_INVALID,
+                         "PullKv can only be used by Decoder, current_role is %s, ", role_.c_str());
   GE_CHK_STATUS_RET(CheckValidityOfRequest(req, cluster_id_, role_, model_id), "Request [%lu] is invalid",
                     req.GetReqId());
   std::vector<ge::Status> rets;
@@ -314,7 +315,8 @@ ge::Status LLMEngine::LlmEngineImpl::MergeKv(const uint64_t req_id, const int32_
                                              uint64_t model_id) {
   GE_CHK_BOOL_RET_STATUS(is_initialized_.load(), ge::FAILED, "Llm engine of cluster:%lu is not initialized.",
                          cluster_id_);
-  GE_CHK_BOOL_RET_STATUS(role_ == kDecoder, ge::LLM_PARAM_INVALID, "This API this only supported in decoder");
+  GE_CHK_BOOL_RET_STATUS(role_ == kDecoder, ge::LLM_PARAM_INVALID,
+                         "MergeKv can only be used by Decoder, current_role is %s, ", role_.c_str());
   LLMReq req;
   req.SetReqId(req_id);
   req.SetDecoderClusterId(cluster_id_);
@@ -330,7 +332,8 @@ ge::Status LLMEngine::LlmEngineImpl::RunDecoder(const std::vector<uint64_t> &req
                                                 std::vector<ge::Tensor> &outputs) {
   GE_CHK_BOOL_RET_STATUS(is_initialized_.load(), ge::FAILED, "Llm engine of cluster:%lu is not initialized.",
                          cluster_id_);
-  GE_CHK_BOOL_RET_STATUS(role_ == kDecoder, ge::LLM_PARAM_INVALID, "This API this only supported in decoder");
+  GE_CHK_BOOL_RET_STATUS(role_ == kDecoder, ge::LLM_PARAM_INVALID,
+                         "RunDecoder can only be used by Decoder, current_role is %s, ", role_.c_str());
   const auto tp_start = std::chrono::steady_clock::now();
   outputs.clear();
   GE_CHK_STATUS_RET(decoder_manager_->RunDecoder(req_ids, inputs, outputs, 0UL),
@@ -345,7 +348,8 @@ ge::Status LLMEngine::LlmEngineImpl::RunDecoder(const std::vector<LLMReq> &reque
                                                 uint64_t model_id) {
   GE_CHK_BOOL_RET_STATUS(is_initialized_.load(), ge::FAILED, "Llm engine of cluster:%lu is not initialized.",
                          cluster_id_);
-  GE_CHK_BOOL_RET_STATUS(role_ == kDecoder, ge::LLM_PARAM_INVALID, "This API this only supported in decoder");
+  GE_CHK_BOOL_RET_STATUS(role_ == kDecoder, ge::LLM_PARAM_INVALID,
+                         "RunDecoder can only be used by Decoder, current_role is %s, ", role_.c_str());
 
   const auto tp_start = std::chrono::steady_clock::now();
   outputs.clear();
@@ -363,7 +367,7 @@ ge::Status LLMEngine::LlmEngineImpl::LinkClusters(const std::vector<ClusterInfo>
   GE_CHK_BOOL_RET_STATUS(is_initialized_.load(), ge::FAILED, "Llm engine of cluster:%lu is not initialized.",
                          cluster_id_);
   GE_CHK_BOOL_RET_STATUS(role_ == kDecoder, ge::LLM_PARAM_INVALID,
-                         "[LLMEngine] role is %s, linkClusters must be used Decoder", role_.c_str());
+                         "LinkCluster can only be used by Decoder, current_role is %s, ", role_.c_str());
   rets.clear();
   const auto ret = decoder_manager_->LinkClusters(clusters, rets, timeout);
   GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ret, "link clusters failed");

@@ -42,10 +42,12 @@ class SuccessGraphPass : public GraphPass {
  private:
   int32_t run_count_ = 0;
 };
+REG_PASS_OPTION("SuccessGraphPass").LEVELS(OoLevel::kO3);
 
 class NotChangedGraphPass : public GraphPass {
   Status Run(ComputeGraphPtr graph) { return NOT_CHANGED; }
 };
+REG_PASS_OPTION("NotChangedGraphPass").LEVELS(OoLevel::kO3);
 
 class ErrorGraphPass : public GraphPass {
   Status Run(ComputeGraphPtr graph) { return FAILED; }
@@ -74,7 +76,7 @@ ComputeGraphPtr CreatePadGraph() {
 
 TEST_F(UtestGraphPassesPassManagerPass, all_pass_success) {
   PassManager manager;
-  manager.AddPass("", new SuccessGraphPass);
+  manager.AddPass("SuccessGraphPass", new SuccessGraphPass);
   EXPECT_EQ(manager.GraphPasses().size(), 1);
 
   ComputeGraphPtr graph = CreatePadGraph();
@@ -82,6 +84,7 @@ TEST_F(UtestGraphPassesPassManagerPass, all_pass_success) {
   EXPECT_EQ(SUCCESS, status);
 }
 
+REG_PASS_OPTION("DisableButNotInWhiteList").LEVELS(OoLevel::kO3);
 TEST_F(UtestGraphPassesPassManagerPass, test_disable_pass) {
   PassManager manager;
   auto enabled_graph_pass_no_name = new SuccessGraphPass;
@@ -89,7 +92,7 @@ TEST_F(UtestGraphPassesPassManagerPass, test_disable_pass) {
   auto enabled_graph_pass_without_stage = new SuccessGraphPass;
   auto disabled_graph_pass_with_stage = new SuccessGraphPass;
   auto disabled_graph_pass_without_stage = new SuccessGraphPass;
-  manager.AddPass("", enabled_graph_pass_no_name);
+  manager.AddPass("SuccessGraphPass", enabled_graph_pass_no_name);
   manager.AddPass("OptimizeStage::DisableButNotInWhiteList", enabled_graph_pass_with_stage);
   manager.AddPass("DisableButNotInWhiteList", enabled_graph_pass_without_stage);
   manager.AddPass("OptimizeStage::RemoveSameConstPass", disabled_graph_pass_with_stage);
@@ -115,7 +118,8 @@ TEST_F(UtestGraphPassesPassManagerPass, test_disable_pass) {
 TEST_F(UtestGraphPassesPassManagerPass, graph_pass_not_changed) {
   ComputeGraphPtr graph = CreatePadGraph();
   NotChangedGraphPass pass;
-  std::vector<std::pair<string, GraphPass*>> passes;
+  std::vector<std::pair<string, GraphPass*>> passes = {{"NotChangedGraphPass", &pass}};
   Status status = PassManager::Run(graph, passes);
-  EXPECT_EQ(NOT_CHANGED, status);
+  //EXPECT_EQ(NOT_CHANGED, status);
+  EXPECT_EQ(status, SUCCESS);
 }

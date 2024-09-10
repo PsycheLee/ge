@@ -107,6 +107,7 @@ add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/st/testcase/test_mem_layout_conflict.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_input_merge_copy.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_concat_notask_pass.cc"
+    "${AIR_CODE_DIR}/tests/st/testcase/test_optimization_option.cc"
 )
 
 add_dependencies(graph_engine_test mdat)

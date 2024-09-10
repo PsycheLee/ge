@@ -305,10 +305,6 @@ Status ModelExecutor::UnloadModel(const FlowModelPtr &flow_model, const uint32_t
 
 Status ModelExecutor::UnloadPneModel(const uint32_t model_id, const uint64_t session_id, const uint32_t graph_id) {
   const auto model = ModelManager::GetInstance().GetModel(model_id);
-  if ((model != nullptr) && (model->HasHcclTask())) {
-    GELOGI("Cannot unload graph[%u], model[%u] which has hccl task.", graph_id, model_id);
-    return FAILED;
-  }
   if ((model != nullptr) && (model->GetAsyncMode())) {
     GELOGI("Unload model, async mode, start to synchronize stream before unload model, modelId[%u]", model_id);
     (void)rtStreamSynchronize(model->GetModelExecuteStream());
@@ -736,12 +732,23 @@ bool ModelExecutor::ReleaseMemory(const FlowModelPtr &current_flow_model, const 
   if (current_ge_model == nullptr) {
     return false;
   }
+
   int64_t value = 0;
   uint64_t session_id =
       AttrUtils::GetInt(current_ge_model, MODEL_ATTR_SESSION_ID, value) ? static_cast<uint64_t>(value) : 0U;
   GEEVENT("Start to release static model memory.");
   const auto &model_ids = loaded_model->GetAllModelId();
   const uint32_t graph_id = loaded_graph_node->GetGraphId();
+
+  // 如果model中包含有hccl task，不做卸载
+  for (const auto &model_id : model_ids) {
+    const auto &model = ModelManager::GetInstance().GetModel(model_id);
+    if ((model != nullptr) && (model->HasHcclTask())) {
+      GELOGI("Cannot unload graph[%u], model[%u] which has hccl task.", graph_id, model_id);
+      return false;
+    }
+  }
+
   for (const auto &model_id : model_ids) {
     uint64_t max_memory_size = 0U;
     Status result = ModelManager::GetInstance().GetMaxUsedMemory(model_id, max_memory_size);

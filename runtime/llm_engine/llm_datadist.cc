@@ -135,7 +135,7 @@ ge::Status LLMDataDist::Impl::LinkClusters(const std::vector<ClusterInfo> &clust
                          "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
   GE_CHK_BOOL_RET_STATUS(role_ == kDecoder,
                          ge::LLM_PARAM_INVALID,
-                         "[LLMDataDist] role is %s, linkClusters must be used Decoder", role_.c_str());
+                         "[LLMDataDist] linkClusters can only be used by Decoder, current_role is %s, ", role_.c_str());
   rets.clear();
   GE_CHK_STATUS_RET(llm_flow_service_->LinkClusters(clusters, rets, timeout));
   return ge::SUCCESS;

@@ -146,4 +146,6 @@ NodePtr MergeToStreamMergePass::CreateActiveNode(const ComputeGraphPtr &graph, c
 
   return active_node;
 }
+
+REG_PASS_OPTION("MergeToStreamMergePass").LEVELS(OoLevel::kO0);
 }  // namespace ge

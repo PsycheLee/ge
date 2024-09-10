@@ -152,5 +152,7 @@ Status SwitchLogicRemovePass::RemoveSwitchNodeLogically(int32_t parent_index, No
          switch_node->GetName().c_str(), parent_index);
   return IsolateAndDeleteNode(switch_node, isolate_map);
 }
+
+REG_PASS_OPTION("SwitchLogicRemovePass").LEVELS(OoLevel::kO3);
 }  // namespace ge
 

@@ -1446,4 +1446,6 @@ Status CreateSubGraphWithScopePass::ParseMultiBatchParams() const {
   GetLocalOmgContext().is_subgraph_multi_batch = true;
   return SUCCESS;
 }
+
+REG_PASS_OPTION("CreateSubGraphWithScopePass").LEVELS(OoLevel::kO1);
 }  // namespace ge

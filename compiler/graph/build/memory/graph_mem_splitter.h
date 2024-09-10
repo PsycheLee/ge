@@ -40,14 +40,13 @@ class GraphMemSplitter {
 
   void Split(const std::map<uint64_t, size_t> &mem_offset);
 
-  void AddSubMemoryInfo(const SubMemoryInfo& sub_memory_info, bool continuous_memory = false, bool io = false);
+  void AddSubMemoryInfo(const SubMemoryInfo& sub_memory_info, bool io = false);
 
   void AddContinuousMemoryInfo(const std::map<uint64_t, size_t> &mem_offset);
 
   void AddIoMemoryInfo(const std::map<uint64_t, size_t> &mem_offset);
 
-  void AddMemoryInfo(const std::map<uint64_t, size_t> &mem_offset, bool continuous_memory = false,
-                     bool is_fixed_addr_prior = false, bool io = false);
+  void AddMemoryInfo(const std::map<uint64_t, size_t> &mem_offset, bool is_fixed_addr_prior = false, bool io = false);
 
   std::vector<std::vector<int64_t>> GetSubMemOffsets() const;
 

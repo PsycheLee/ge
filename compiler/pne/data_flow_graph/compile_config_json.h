@@ -32,6 +32,13 @@ class CompileConfigJson {
     uint32_t resource_num;
   };
 
+  struct BufCfg {
+    uint32_t total_size;   // total pool size
+    uint32_t blk_size;     // min size alloced at once
+    uint32_t max_buf_size; // max size alloced at once
+    std::string page_type; // page type:normal or huge
+  };
+
   struct FunctionPpConfig {
     std::string workspace;
     std::string target_bin;
@@ -43,6 +50,7 @@ class CompileConfigJson {
     vector<RunningResourceInfo> running_resources_info;
     bool heavy_load = false;
     bool built_in_flow_func = false;
+    std::vector<BufCfg> user_buf_cfg;
   };
 
   struct TensorDescConfig {
@@ -93,8 +101,10 @@ class CompileConfigJson {
  private:
   static Status ReadCompileConfigJsonFile(const std::string &file_path, nlohmann::json &json_buff);
   static Status CheckFunctionPpConfigJson(const nlohmann::json &json_buff);
+  static Status CheckFunctionPpConfigJsonOptional(const nlohmann::json &json_buff);
   static Status CheckFunctionPpConfigFuncListJson(const nlohmann::json &json_buff);
   static Status CheckFunctionPpRunningResourcesInfo(const nlohmann::json &json_buff);
+  static Status CheckFunctionPpBufCfg(const nlohmann::json &json_buff);
   static Status CheckFunctionPpCompiler(const nlohmann::json &json_buff);
 };
 

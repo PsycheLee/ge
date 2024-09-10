@@ -24,4 +24,6 @@ Status ShapeOperateOpRemovePass::Run(ComputeGraphPtr graph) {
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("ShapeOperateOpRemovePass").LEVELS(OoLevel::kO0);
 }  // namespace ge

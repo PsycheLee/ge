@@ -232,4 +232,6 @@ Status SwitchDataEdgesBypass::BypassSwitch(const NodePtr &node) const {
 
   return SUCCESS;
 }
+
+REG_PASS_OPTION("SwitchDataEdgesBypass").LEVELS(OoLevel::kO1);
 }  // namespace ge

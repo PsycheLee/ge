@@ -581,6 +581,7 @@ Status GraphManager::CheckOptionsValid(const ComputeGraphPtr &compute_graph,
   GE_ASSERT_SUCCESS(CheckIoReuseMemIndexesOption(compute_graph, options));
   GE_ASSERT_SUCCESS(CheckOptionValidThreshold(options, OPTION_HOST_SCHEDULING_MAX_THRESHOLD));
   GE_ASSERT_SUCCESS(CheckOptionValidValues(options, TILING_SCHEDULE_OPTIMIZE, kStateOptions));
+  GE_ASSERT_GRAPH_SUCCESS(CheckOptimizationOptionValid(options));
   return SUCCESS;
 }
 
@@ -1296,7 +1297,42 @@ Status GraphManager::CheckGraphVaildBeforeExecute(const GraphId &graph_id, Graph
     return PARAM_INVALID;
   }
 
+  if (!graph_node->GetLoadFlag()) {
+    ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+    REPORT_INNER_ERROR("E19999", "Graph:%u has not load before, can't execute directly, check invalid",
+      graph_node->GetGraphId());
+    GELOGE(PARAM_INVALID, "The graph %u need to load before execute.",graph_node->GetGraphId());
+    return PARAM_INVALID;
+  }
+
   return SUCCESS;
+}
+
+Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const rtStream_t stream,
+                                                 const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  std::lock_guard<std::mutex> lock(run_mutex_);
+
+  logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
+  if (inputs.empty()) {
+    if (logLevel_ <= DLOG_INFO) {
+      GELOGI("Execute graph with stream async, initialize sub graph has no inputs.");
+    }
+  }
+  
+  // find graph
+  GraphNodePtr graph_node = nullptr;
+  Status checkStatus = CheckGraphVaildBeforeExecute(graph_id, graph_node);
+  if (checkStatus != SUCCESS) {
+    return checkStatus;
+  }
+
+  UpdateLocalOmgContext(graph_id);
+  // set graph's run flag
+  graph_node->SetRunFlag(true);
+  graph_node->SetIsSpecificStream(true);
+
+  return InnerExecuteGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
 }
 
 Status GraphManager::RunGraphWithStreamAsync(const GraphId &graph_id, const rtStream_t stream, uint64_t session_id,
@@ -1373,43 +1409,6 @@ Status GraphManager::RunGraphWithStreamAsync(const GraphId &graph_id, const rtSt
     return ret;
   }
   return InnerRunGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
-}
-
-Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const rtStream_t stream,
-                                                 const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
-  std::lock_guard<std::mutex> lock(run_mutex_);
-
-  logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
-  if (inputs.empty()) {
-    if (logLevel_ <= DLOG_INFO) {
-      GELOGI("Execute graph with stream async, initialize sub graph has no inputs.");
-    }
-  }
-  
-  // find graph
-  GraphNodePtr graph_node = nullptr;
-  Status checkStatus = CheckGraphVaildBeforeExecute(graph_id, graph_node);
-  if (checkStatus != SUCCESS) {
-    return checkStatus;
-  }
-
-  UpdateLocalOmgContext(graph_id);
-  // set graph's run flag
-  graph_node->SetRunFlag(true);
-  graph_node->SetIsSpecificStream(true);
-
-  if (!graph_node->GetLoadFlag()) {
-    FlowModelPtr ge_root_model = graph_node->GetFlowModel();
-    GE_CHECK_NOTNULL(ge_root_model);
-    auto ret = InnerLoadGraph(ge_root_model, graph_node, stream);
-    if (ret != SUCCESS) {
-      GELOGE(ret, "[Load][Graph] Failed, graph_id:%u.", graph_node->GetGraphId());
-      return ret;
-    }
-  }
-
-  return InnerExecuteGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
 }
 
 Status GraphManager::RunGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
@@ -2573,7 +2572,7 @@ Status GraphManager::OptimizeStage1(ge::ComputeGraphPtr &compute_graph) {
    * we do CSE before FuseDataNodesWithCommonInputPass
    * But it is a temp solution, this CSE will be deleted after change pass from graph pass to node pass
    */
-  GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage1_1::CSEBeforeFuseDataNodesWithCommonInputPass",
+  GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage1_1::CommonSubexpressionEliminationPass",
                                                new (std::nothrow) CommonSubexpressionEliminationPass));
   // FuseDataNodesWithCommonInputPass: fuse same data with common input in same graph
   GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage1_1::FuseDataNodesWithCommonInputPass",
@@ -2683,8 +2682,10 @@ Status GraphManager::OptimizeStage1(ge::ComputeGraphPtr &compute_graph) {
   GE_DUMP(compute_graph, "OptimizeStage1_2");
   PassManager graph_pass;
   // the prune pass should between SwitchPass and SwitchToStreamSwitchPass
-  GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::Migration", new (std::nothrow) SubgraphConstMigrationPass));
-  GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::ArgsClean", new (std::nothrow) UnusedArgsCleanPass));
+  GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::SubgraphConstMigrationPass",
+                                       new (std::nothrow) SubgraphConstMigrationPass));
+  GE_CHK_STATUS_RET(
+      graph_pass.AddPass("OptimizeStage1_3::UnusedArgsCleanPass", new (std::nothrow) UnusedArgsCleanPass));
   GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::PrunePass", new (std::nothrow) PrunePass));
   GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::NextIterationPass", new (std::nothrow) NextIterationPass));
   GE_CHK_STATUS_RET(graph_pass.AddPass("OptimizeStage1_3::ControlTriggerPass", new (std::nothrow) ControlTriggerPass));
@@ -2869,11 +2870,9 @@ Status GraphManager::OptimizeStage2(ge::ComputeGraphPtr &compute_graph) {
   GE_TIMESTAMP_EVENT_END(AddMemcpyAddrAsyncNode, "MemcpyAddrAsyncPass::Run.");
 
   // Process offset and dependency for buffer pool memory assigner.
-  GE_TIMESTAMP_START(BufferPoolMemoryPass);
-  BufferPoolMemoryPass buffer_pool_mem_pass;
-  GE_CHK_STATUS_RET(buffer_pool_mem_pass.Run(compute_graph),
-                    "[Call][Run] Failed to process for buffer pool allocator.");
-  GE_TIMESTAMP_EVENT_END(BufferPoolMemoryPass, "BufferPoolMemoryPass::Run.");
+  PassManager pass_manager;
+  GE_CHK_STATUS_RET(pass_manager.AddPass("BufferPoolMemoryPass", new (std::nothrow) BufferPoolMemoryPass));
+  GE_RUN_PERF(BufferPoolMemoryPass, pass_manager.Run, compute_graph);
 
   const auto &engine_parallel_option = ParallelOptionParser::Instance().GetEngineParallelOption();
   if ((!engine_parallel_option.is_enabled) && (!MdatGraphOptimizePlugin().IsEnableMdeTopoSort(compute_graph))) {
@@ -2883,9 +2882,10 @@ Status GraphManager::OptimizeStage2(ge::ComputeGraphPtr &compute_graph) {
     GE_CHK_STATUS_RET(parallel_group_pass.Run(compute_graph), "[Handle][ParallelGroup] failed.");
     GE_TIMESTAMP_EVENT_END(ParallelGroup, "ParallelGroupPass::Run.");
   }
-
-  ConcatNotaskPass concat_notask_pass;
-  GE_ASSERT_SUCCESS(concat_notask_pass.Run(compute_graph), "[Call][Run] concat notask failed");
+  PassManager concat_no_task_manager;
+  GE_CHK_STATUS_RET(concat_no_task_manager.AddPass("OptimizeStage2::ConcatNotaskPass",
+                                                           new (std::nothrow) ConcatNotaskPass));
+  GE_RUN_PERF(ConcatNotaskPass, concat_no_task_manager.Run, compute_graph);
   GELOGI("End optimize after merge sub graph.");
   return SUCCESS;
 }
@@ -4489,6 +4489,22 @@ bool GraphManager::IsContainVariable(const ComputeGraphPtr &compute_graph) const
   return false;
 }
 
+void GraphManager::SaveCompiledMemSize(const GraphNodePtr &graph_node, const CompiledGraphSummaryPtr &summary) {
+  size_t const_size = 0UL;
+  size_t feature_mem_size = 0UL;
+  size_t refreshable_feature_mem_size = 0UL;
+  bool is_refreshable = false;
+  summary->GetConstMemorySize(const_size);
+  summary->GetFeatureMemorySize(feature_mem_size);
+  summary->GetRefreshableFeatureMemorySize(refreshable_feature_mem_size);
+  summary->GetFeatureMemoryBaseRefreshable(is_refreshable);
+
+  graph_node->SetFeatureBaseRefreshable(is_refreshable);
+  graph_node->SetConstMemoryBase(nullptr, const_size);
+  graph_node->SetFeatureMemoryBase(nullptr, feature_mem_size);
+  graph_node->SetRefreshableFeatureMemoryBase(nullptr, refreshable_feature_mem_size);
+}
+
 Status GraphManager::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSummaryPtr &summary) {
   GraphNodePtr graph_node = nullptr;
   GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "get graph failed, graph_id:%u.", graph_id);
@@ -4518,22 +4534,6 @@ Status GraphManager::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSum
   graph_node->SaveCompiledGraphSummary(summary);
   SaveCompiledMemSize(graph_node, summary);
   return SUCCESS;
-}
-
-void GraphManager::SaveCompiledMemSize(const GraphNodePtr &graph_node, const CompiledGraphSummaryPtr &summary) {
-  size_t const_size = 0UL;
-  size_t feature_mem_size = 0UL;
-  size_t refreshable_feature_mem_size = 0UL;
-  bool is_refreshable = false;
-  summary->GetConstMemorySize(const_size);
-  summary->GetFeatureMemorySize(feature_mem_size);
-  summary->GetRefreshableFeatureMemorySize(refreshable_feature_mem_size);
-  summary->GetFeatureMemoryBaseRefreshable(is_refreshable);
-
-  graph_node->SetFeatureBaseRefreshable(is_refreshable);
-  graph_node->SetConstMemoryBase(nullptr, const_size);
-  graph_node->SetFeatureMemoryBase(nullptr, feature_mem_size);
-  graph_node->SetRefreshableFeatureMemoryBase(nullptr, refreshable_feature_mem_size);
 }
 
 Status GraphManager::OptimizeByEngineParallel(const GraphNodePtr &graph_node,

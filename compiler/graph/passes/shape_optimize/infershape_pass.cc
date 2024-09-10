@@ -531,4 +531,6 @@ Status InferShapePass::RegisterNodesReliedOnResource(const InferenceContextPtr &
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("InferShapePass").LEVELS(OoLevel::kO1);
 }  // namespace ge

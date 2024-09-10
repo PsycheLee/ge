@@ -33,6 +33,11 @@ constexpr char const *kFunctionPpConfigOptionCompilerResourceType = "resource_ty
 constexpr char const *kFunctionPpConfigOptionCompilerToolchain = "toolchain";
 constexpr char const *kFunctionPpConfigOptionHeavyLoad = "heavy_load";
 constexpr char const *kFunctionPpConfigOptionBuiltInFlowFunc = "built_in_flow_func";
+constexpr char const *kFunctionPpConfigOptionBufCfg = "buf_cfg";
+constexpr char const *kFunctionPpConfigOptionBufCfgTotalSize = "total_size";
+constexpr char const *kFunctionPpConfigOptionBufCfgBlkSize = "blk_size";
+constexpr char const *kFunctionPpConfigOptionBufCfgMaxBufSize = "max_buf_size";
+constexpr char const *kFunctionPpConfigOptionBufCfgPageType = "page_type";
 
 // GraphPpConfig json key
 constexpr char const *kGraphPpConfigOptionBuildOptions = "build_options";
@@ -116,7 +121,7 @@ Status CompileConfigJson::ReadToolchainFromJsonFile(const std::string &file_path
   return SUCCESS;
 }
 
-Status CompileConfigJson::CheckFunctionPpConfigJson(const nlohmann::json &json_buff) {
+Status CompileConfigJson::CheckFunctionPpConfigJsonOptional(const nlohmann::json &json_buff) {
   if (json_buff.contains(kFunctionPpConfigOptionWorkspace)) {
     GE_CHK_BOOL_RET_STATUS(json_buff[kFunctionPpConfigOptionWorkspace].is_string(), FAILED,
                            "The config option[%s] value type should be string.", kFunctionPpConfigOptionWorkspace);
@@ -125,22 +130,6 @@ Status CompileConfigJson::CheckFunctionPpConfigJson(const nlohmann::json &json_b
     GE_CHK_BOOL_RET_STATUS(json_buff[kFunctionPpConfigOptionTargetBin].is_string(), FAILED,
                            "The config option[%s] value type should be string.", kFunctionPpConfigOptionTargetBin);
   }
-
-  GE_CHK_BOOL_RET_STATUS(json_buff.contains(kFunctionPpConfigOptionInputNum), FAILED,
-                         "Failed to get config option[%s].", kFunctionPpConfigOptionInputNum);
-  GE_CHK_BOOL_RET_STATUS(json_buff[kFunctionPpConfigOptionInputNum].is_number_unsigned(), FAILED,
-                         "The config option[%s] value type should be unsigned num.", kFunctionPpConfigOptionInputNum);
-  GE_CHK_BOOL_RET_STATUS(json_buff.contains(kFunctionPpConfigOptionOutputNum), FAILED,
-                         "Failed to get config option[%s].", kFunctionPpConfigOptionOutputNum);
-  GE_CHK_BOOL_RET_STATUS(json_buff[kFunctionPpConfigOptionOutputNum].is_number_unsigned(), FAILED,
-                         "The config option[%s] value type should be unsigned num.", kFunctionPpConfigOptionOutputNum);
-  GE_CHK_BOOL_RET_STATUS(json_buff.contains(kFunctionPpConfigOptionFuncList), FAILED,
-                         "Failed to get config option[%s].", kFunctionPpConfigOptionFuncList);
-  GE_CHK_BOOL_RET_STATUS(json_buff[kFunctionPpConfigOptionFuncList].is_array(), FAILED,
-                         "The config option[%s] value type should be list.", kFunctionPpConfigOptionFuncList);
-  GE_CHK_BOOL_RET_STATUS((json_buff[kFunctionPpConfigOptionFuncList].size() > 0), FAILED,
-                         "The config option[%s] value should be at least one func.", kFunctionPpConfigOptionFuncList);
-  GE_CHK_STATUS_RET_NOLOG(CheckFunctionPpConfigFuncListJson(json_buff[kFunctionPpConfigOptionFuncList]));
   if (json_buff.contains(kFunctionPpConfigOptionMakefile)) {
     GE_CHK_BOOL_RET_STATUS(json_buff[kFunctionPpConfigOptionMakefile].is_string(), FAILED,
                            "The config option[%s] value type should be string.", kFunctionPpConfigOptionMakefile);
@@ -160,15 +149,40 @@ Status CompileConfigJson::CheckFunctionPpConfigJson(const nlohmann::json &json_b
   }
   if (json_buff.contains(kFunctionPpConfigOptionRunningResourcesInfo)) {
     GE_CHK_BOOL_RET_STATUS(json_buff[kFunctionPpConfigOptionRunningResourcesInfo].is_array(), FAILED,
-                           "The config option[%s] value type should be list.",
-                           kFunctionPpConfigOptionRunningResourcesInfo);
+        "The config option[%s] value type should be list.", kFunctionPpConfigOptionRunningResourcesInfo);
     GE_CHK_BOOL_RET_STATUS(json_buff[kFunctionPpConfigOptionRunningResourcesInfo].size() > 0, FAILED,
-                           "The config option[%s] value should be at least one info.",
-                           kFunctionPpConfigOptionRunningResourcesInfo);
+        "The config option[%s] value should be at least one info.", kFunctionPpConfigOptionRunningResourcesInfo);
     GE_CHK_STATUS_RET(CheckFunctionPpRunningResourcesInfo(json_buff[kFunctionPpConfigOptionRunningResourcesInfo]),
                       "Check function pp running resource info failed.");
   }
+  if (json_buff.contains(kFunctionPpConfigOptionBufCfg)) {
+    GE_CHK_BOOL_RET_STATUS(json_buff[kFunctionPpConfigOptionBufCfg].is_array(), FAILED,
+        "The config option[%s] value type should be list.", kFunctionPpConfigOptionBufCfg);
+    GE_CHK_BOOL_RET_STATUS(json_buff[kFunctionPpConfigOptionBufCfg].size() > 0, FAILED,
+        "The config option[%s] value should be at least one info.", kFunctionPpConfigOptionBufCfg);
+    GE_CHK_STATUS_RET(CheckFunctionPpBufCfg(json_buff[kFunctionPpConfigOptionBufCfg]),
+        "Check function pp buf cfg failed.");
+  }
   return SUCCESS;
+}
+
+Status CompileConfigJson::CheckFunctionPpConfigJson(const nlohmann::json &json_buff) {
+  GE_CHK_BOOL_RET_STATUS(json_buff.contains(kFunctionPpConfigOptionInputNum), FAILED,
+                         "Failed to get config option[%s].", kFunctionPpConfigOptionInputNum);
+  GE_CHK_BOOL_RET_STATUS(json_buff[kFunctionPpConfigOptionInputNum].is_number_unsigned(), FAILED,
+                         "The config option[%s] value type should be unsigned num.", kFunctionPpConfigOptionInputNum);
+  GE_CHK_BOOL_RET_STATUS(json_buff.contains(kFunctionPpConfigOptionOutputNum), FAILED,
+                         "Failed to get config option[%s].", kFunctionPpConfigOptionOutputNum);
+  GE_CHK_BOOL_RET_STATUS(json_buff[kFunctionPpConfigOptionOutputNum].is_number_unsigned(), FAILED,
+                         "The config option[%s] value type should be unsigned num.", kFunctionPpConfigOptionOutputNum);
+  GE_CHK_BOOL_RET_STATUS(json_buff.contains(kFunctionPpConfigOptionFuncList), FAILED,
+                         "Failed to get config option[%s].", kFunctionPpConfigOptionFuncList);
+  GE_CHK_BOOL_RET_STATUS(json_buff[kFunctionPpConfigOptionFuncList].is_array(), FAILED,
+                         "The config option[%s] value type should be list.", kFunctionPpConfigOptionFuncList);
+  GE_CHK_BOOL_RET_STATUS((json_buff[kFunctionPpConfigOptionFuncList].size() > 0), FAILED,
+                         "The config option[%s] value should be at least one func.", kFunctionPpConfigOptionFuncList);
+  GE_CHK_STATUS_RET_NOLOG(CheckFunctionPpConfigFuncListJson(json_buff[kFunctionPpConfigOptionFuncList]));
+  return CheckFunctionPpConfigJsonOptional(json_buff);
 }
 
 Status CompileConfigJson::CheckFunctionPpRunningResourcesInfo(const nlohmann::json &json_buff) {
@@ -187,6 +201,32 @@ Status CompileConfigJson::CheckFunctionPpRunningResourcesInfo(const nlohmann::js
                            "The config option[%s][%zu][%s] value type should be unsigned num.",
                            kFunctionPpConfigOptionRunningResourcesInfo, i,
                            kFunctionPpConfigOptionRunningResourcesInfoResNum);
+  }
+  return SUCCESS;
+}
+
+Status CompileConfigJson::CheckFunctionPpBufCfg(const nlohmann::json &json_buff) {
+  for (size_t i = 0; i < json_buff.size(); ++i) {
+    GE_CHK_BOOL_RET_STATUS(json_buff[i].contains(kFunctionPpConfigOptionBufCfgTotalSize), FAILED, "Failed to get "
+        "config option[%s][%zu][%s].", kFunctionPpConfigOptionBufCfg, i, kFunctionPpConfigOptionBufCfgTotalSize);
+    GE_CHK_BOOL_RET_STATUS(json_buff[i][kFunctionPpConfigOptionBufCfgTotalSize].is_number_unsigned(), FAILED,
+        "The config option[%s][%zu][%s] value type should be unsigned int.",
+        kFunctionPpConfigOptionBufCfg, i, kFunctionPpConfigOptionBufCfgTotalSize);
+    GE_CHK_BOOL_RET_STATUS(json_buff[i].contains(kFunctionPpConfigOptionBufCfgBlkSize), FAILED, "Failed to get "
+        "config option[%s][%zu][%s].", kFunctionPpConfigOptionBufCfg, i, kFunctionPpConfigOptionBufCfgBlkSize);
+    GE_CHK_BOOL_RET_STATUS(json_buff[i][kFunctionPpConfigOptionBufCfgBlkSize].is_number_unsigned(), FAILED,
+        "The config option[%s][%zu][%s] value type should be unsigned int.",
+        kFunctionPpConfigOptionBufCfg, i, kFunctionPpConfigOptionBufCfgBlkSize);
+    GE_CHK_BOOL_RET_STATUS(json_buff[i].contains(kFunctionPpConfigOptionBufCfgMaxBufSize), FAILED, "Failed to get "
+        "config option[%s][%zu][%s].", kFunctionPpConfigOptionBufCfg, i, kFunctionPpConfigOptionBufCfgMaxBufSize);
+    GE_CHK_BOOL_RET_STATUS(json_buff[i][kFunctionPpConfigOptionBufCfgMaxBufSize].is_number_unsigned(), FAILED,
+        "The config option[%s][%zu][%s] value type should be unsigned int.",
+        kFunctionPpConfigOptionBufCfg, i, kFunctionPpConfigOptionBufCfgMaxBufSize);
+    GE_CHK_BOOL_RET_STATUS(json_buff[i].contains(kFunctionPpConfigOptionBufCfgPageType), FAILED, "Failed to get "
+        "config option[%s][%zu][%s].", kFunctionPpConfigOptionBufCfg, i, kFunctionPpConfigOptionBufCfgPageType);
+    GE_CHK_BOOL_RET_STATUS(json_buff[i][kFunctionPpConfigOptionBufCfgPageType].is_string(), FAILED,
+        "The config option[%s][%zu][%s] value type should be string.",
+        kFunctionPpConfigOptionBufCfg, i, kFunctionPpConfigOptionBufCfgPageType);
   }
   return SUCCESS;
 }
@@ -325,6 +365,7 @@ void from_json(const nlohmann::json &json_buff, CompileConfigJson::FunctionPpCon
   Assign(func_pp_config.funcs, kFunctionPpConfigOptionFuncList, json_buff);
   Assign(func_pp_config.running_resources_info, kFunctionPpConfigOptionRunningResourcesInfo, json_buff);
   Assign(func_pp_config.heavy_load, kFunctionPpConfigOptionHeavyLoad, json_buff);
+  Assign(func_pp_config.user_buf_cfg, kFunctionPpConfigOptionBufCfg, json_buff);
 
   std::string compiler;
   Assign(compiler, kFunctionPpConfigOptionCompiler, json_buff);
@@ -343,6 +384,13 @@ void from_json(const nlohmann::json &json_buff, CompileConfigJson::FunctionDesc 
 void from_json(const nlohmann::json &json_buff, CompileConfigJson::RunningResourceInfo &running_resource_info) {
   Assign(running_resource_info.resource_type, kFunctionPpConfigOptionRunningResourcesInfoResType, json_buff);
   Assign(running_resource_info.resource_num, kFunctionPpConfigOptionRunningResourcesInfoResNum, json_buff);
+}
+
+void from_json(const nlohmann::json &json_buff, CompileConfigJson::BufCfg &user_buf_config) {
+  Assign(user_buf_config.total_size, kFunctionPpConfigOptionBufCfgTotalSize, json_buff);
+  Assign(user_buf_config.blk_size, kFunctionPpConfigOptionBufCfgBlkSize, json_buff);
+  Assign(user_buf_config.max_buf_size, kFunctionPpConfigOptionBufCfgMaxBufSize, json_buff);
+  Assign(user_buf_config.page_type, kFunctionPpConfigOptionBufCfgPageType, json_buff);
 }
 
 void from_json(const nlohmann::json &json_buff, CompileConfigJson::GraphPpConfig &graph_pp_config) {

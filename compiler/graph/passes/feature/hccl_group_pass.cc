@@ -97,4 +97,6 @@ Status HcclGroupPass::MarkGroupForFusedNode(const NodePtr &fused_node) const {
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("HcclGroupPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

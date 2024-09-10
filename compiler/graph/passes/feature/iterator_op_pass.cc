@@ -405,4 +405,6 @@ Status IteratorOpPass::SetRtContext(uint64_t session_id, uint32_t graph_id, rtCo
 
   return SUCCESS;
 }
+
+REG_PASS_OPTION("IteratorOpPass").LEVELS(OoLevel::kO1);
 }  // namespace ge

@@ -20,4 +20,6 @@ Status EngineParallelSlicingPass::Run(ComputeGraphPtr graph) {
                     "Failed to invoke EngineParallelSlicing, graph: %s", graph->GetName().c_str());
   return SUCCESS;
 }
+
+REG_PASS_OPTION("EngineParallelSlicingPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

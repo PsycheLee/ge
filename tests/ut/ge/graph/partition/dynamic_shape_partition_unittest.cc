@@ -24,6 +24,7 @@
 #include "graph/operator_reg.h"
 #include "graph/ge_local_context.h"
 #include "register/op_impl_registry.h"
+#include "register/optimization_option_registry.h"
 #include "faker/space_registry_faker.h"
 #include "graph/ir_definitions_recover.h"
 #include "graph/ge_local_context.h"
@@ -85,10 +86,14 @@ class NodeBuilder {
 }  // namespace
 
 class UtestDynamicShapePartition : public testing::Test {
-  protected:
-    void SetUp() {}
+ protected:
+  void SetUp() {}
 
-    void TearDown() {}
+  void TearDown() {}
+  static void ReInitOo() {
+    GetThreadLocalContext().GetOo().Initialize(GetThreadLocalContext().GetAllOptions(),
+                                               OptionRegistry::GetInstance().GetRegisteredOptTable());
+  }
 };
 
 TEST_F(UtestDynamicShapePartition, single_op_scene_success) {
@@ -1561,10 +1566,12 @@ TEST_F(UtestDynamicShapePartition, not_single_op_scene_success_stable_topo_bfs) 
   std::map<std::string, std::string> graph_options = GetThreadLocalContext().GetAllGraphOptions();
   graph_options[OPTION_TOPOSORTING_MODE] = "0";
   GetThreadLocalContext().SetGraphOption(graph_options);
+  ReInitOo();
   compute_graph->TopologicalSortingGraph();
   graph_options = GetThreadLocalContext().GetAllGraphOptions();
   graph_options[OPTION_TOPOSORTING_MODE] = "3";
   GetThreadLocalContext().SetGraphOption(graph_options);
+  ReInitOo();
   DynamicShapePartitioner partitioner(compute_graph);
   EXPECT_EQ(partitioner.Partition(), SUCCESS);
   EXPECT_EQ(compute_graph->GetAllSubgraphs().size(), 4);
@@ -1834,10 +1841,12 @@ TEST_F(UtestDynamicShapePartition, not_single_op_scene_success_stable_topo_cente
   std::map<std::string, std::string> graph_options = GetThreadLocalContext().GetAllGraphOptions();
   graph_options[OPTION_TOPOSORTING_MODE] = "2";
   GetThreadLocalContext().SetGraphOption(graph_options);
+  ReInitOo();
   compute_graph->TopologicalSortingGraph();
   graph_options = GetThreadLocalContext().GetAllGraphOptions();
   graph_options[OPTION_TOPOSORTING_MODE] = "3";
   GetThreadLocalContext().SetGraphOption(graph_options);
+  ReInitOo();
   DynamicShapePartitioner partitioner(compute_graph);
   EXPECT_EQ(partitioner.Partition(), SUCCESS);
   compute_graph->TopologicalSortingGraph();
@@ -1900,10 +1909,12 @@ TEST_F(UtestDynamicShapePartition, not_single_op_scene_success_stable_topo_tail_
   std::map<std::string, std::string> graph_options = GetThreadLocalContext().GetAllGraphOptions();
   graph_options[OPTION_TOPOSORTING_MODE] = "2";
   GetThreadLocalContext().SetGraphOption(graph_options);
+  ReInitOo();
   compute_graph->TopologicalSortingGraph();
   graph_options = GetThreadLocalContext().GetAllGraphOptions();
   graph_options[OPTION_TOPOSORTING_MODE] = "3";
   GetThreadLocalContext().SetGraphOption(graph_options);
+  ReInitOo();
   DynamicShapePartitioner partitioner(compute_graph);
   EXPECT_EQ(partitioner.Partition(), SUCCESS);
   compute_graph->TopologicalSortingGraph();

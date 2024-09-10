@@ -552,4 +552,6 @@ bool MemcpyAddrAsyncPass::IsFeatureMapRefreshableInStaticGraph(const ComputeGrap
   (void)GetContext().GetOption(OPTION_FEATURE_BASE_REFRESHABLE, refreshable);
   return (refreshable.compare(kRefreshable) == 0) && !graph->GetGraphUnknownFlag();
 }
+
+REG_PASS_OPTION("MemcpyAddrAsyncPass").LEVELS(OoLevel::kO1);
 }  // namespace ge

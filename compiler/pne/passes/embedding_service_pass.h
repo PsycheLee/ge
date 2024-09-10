@@ -182,19 +182,22 @@ class EmbeddingServicePass : public GraphPass {
                                   const int32_t index, const std::string &group, 
                                   const std::string &type);
 
-  Status CreateNpuSubgraphForEvict(const ComputeGraphPtr &graph, const int32_t index, const std::string &group);
+  Status CreateNpuSubgraphForEvict(const ComputeGraphPtr &graph, const int32_t index, const std::string &group,
+                                   const NodePtr &new_node, const std::string &type);
 
   static Status CreateAndLinkInputNodeForSaveRestore(const ComputeGraphPtr &graph, const NodePtr &input_node,
                                                      const int32_t index);
 
   Status CreateRemoteAllGatherNode(const ComputeGraphPtr &graph, const int32_t save_index, const std::string &node_type,
-                                   NodePtr &node, const int32_t rank_size);
+                                   NodePtr &node);
 
   Status CreateNpuGraphWithAllgather(const ComputeGraphPtr &graph, const int32_t index,
-                                     const std::string &group, const int32_t rank_size);
+                                     const std::string &group, const NodePtr &new_node, const std::string &type);
 
   Status CreateAndLinkHcomNode(const ComputeGraphPtr &graph, const int32_t index, const std::string &group,
-                               NodePtr &const_node, NodePtr &all_gather_node);
+                               const NodePtr &const_node, const std::string &type);
+
+  Status CreateAndLinkAllGatherNode(const ComputeGraphPtr &graph, const int32_t index, const NodePtr &new_node);
 
   static Status SetStreamLabelForFM(const NodePtr &feature_mapping_node, int32_t node_id);
 

@@ -155,6 +155,14 @@ Status FftsPlusArgsHelper::InitRuntimeAddr(DavinciModel *davinci_model) {
   return SUCCESS;
 }
 
+const std::string FftsPlusArgsHelper::GetMemCheckInfo(const std::string &op_name) const {
+  const auto iter = memcheck_infos_.find(op_name);
+  if (iter != memcheck_infos_.end()) {
+    return iter->second;
+  }
+  return "";
+}
+
 bool FftsPlusArgsHelper::CheckAndGetLevel2Offset(const uint32_t ctx_id, int64_t &sub_offset) {
   const auto iter = data_ctx_to_level2_offset_.find(ctx_id);
   if (iter != data_ctx_to_level2_offset_.cend()) {

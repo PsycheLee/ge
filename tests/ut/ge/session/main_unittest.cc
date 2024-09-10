@@ -22,12 +22,19 @@
 #include "framework/common/scope_guard.h"
 #include "graph/ge_local_context.h"
 #include "graph/passes/graph_builder_utils.h"
+#include "toolchain/slog.h"
+#include "common/plugin/plugin_manager.h"
+#include "ge_runtime_stub/include/common/share_graph.h"
+#include "ge_graph_dsl/graph_dsl.h"
+#include "register/optimization_option_registry.h"
+
 using namespace domi;
 using namespace ge;
 
 DECLARE_bool(help);
 DECLARE_int32(virtual_type);
 DECLARE_string(model);
+DECLARE_string(oo_level);
 const char *const kEnvName = "ASCEND_OPP_PATH";
 const string kOpsProto = "libopsproto_rt2.0.so";
 const string kOpMaster = "libopmaster_rt2.0.so";
@@ -104,26 +111,30 @@ class StubTensorFlowModelParser : public domi::ModelParser {
   StubTensorFlowModelParser() {}
   ~StubTensorFlowModelParser() {}
   domi::Status Parse(const char *file, ge::Graph &graph) {
-    return SUCCESS;
+    DEF_GRAPH(g1) {
+      CHAIN(NODE("cons1", "Const")->NODE("add1", "Add")->NODE("NetOutput", "NetOutput"));
+    };
+    graph = ToGeGraph(g1);
+    return ge::SUCCESS;
   }
   domi::Status ParseFromMemory(const char *data, uint32_t size, ge::ComputeGraphPtr &graph) {
-    return SUCCESS;
+    return ge::SUCCESS;
   }
   domi::Status ParseFromMemory(const char *data, uint32_t size, ge::Graph &graph) {
-    return SUCCESS;
+    return ge::SUCCESS;
   }
   domi::Status ParseProto(const google::protobuf::Message *proto, ge::ComputeGraphPtr &graph) {
-    return SUCCESS;
+    return ge::SUCCESS;
   }
   domi::Status ParseProtoWithSubgraph(const google::protobuf::Message *proto, GetGraphCallback callback,
                                       ge::ComputeGraphPtr &graph) {
-    return SUCCESS;
+    return ge::SUCCESS;
   }
   ge::DataType ConvertToGeDataType(const uint32_t type) {
     return DT_FLOAT;
   }
   domi::Status ParseAllGraph(const google::protobuf::Message *root_proto, ge::ComputeGraphPtr &root_graph) {
-    return SUCCESS;
+    return ge::SUCCESS;
   }
 };
 
@@ -137,15 +148,35 @@ class StubWeightsParser : public domi::WeightsParser {
   StubWeightsParser() {}
   ~StubWeightsParser() {}
   domi::Status Parse(const char *file, ge::Graph &graph) {
-    return SUCCESS;
+    return ge::SUCCESS;
   }
   domi::Status ParseFromMemory(const char *input, uint32_t lengt, ge::ComputeGraphPtr &graph) {
-    return SUCCESS;
+    return ge::SUCCESS;
   }
 };
 REGISTER_WEIGHTS_PARSER_CREATOR(CAFFE, StubWeightsParser);
 REGISTER_WEIGHTS_PARSER_CREATOR(ONNX, StubWeightsParser);
 REGISTER_WEIGHTS_PARSER_CREATOR(TENSORFLOW, StubWeightsParser);
+
+static std::string ConstructOppEnv() {
+  std::string path = GetModelPath();
+  path = path.substr(0, path.rfind('/'));
+  path = path.substr(0, path.rfind('/'));
+  path = path.substr(0, path.rfind('/') + 1);
+  std::string opp_path = path + "opp_oo_test/";
+  system(("mkdir -p " + opp_path).c_str());
+  mmSetEnv(kEnvName, opp_path.c_str(), 1);
+  std::string scene_path = opp_path + "scene.info";
+  system(("touch " + scene_path).c_str());
+  system(("echo 'os=linux' > " + scene_path).c_str());
+  system(("echo 'arch=x86_64' >> " + scene_path).c_str());
+  system("pwd");
+  std::string inner_proto_path = opp_path + kInner + kOpsProtoPath;
+  system(("mkdir -p " + inner_proto_path).c_str());
+  std::string inner_tiling_path = opp_path + kInner + kOpMasterPath;
+  system(("mkdir -p " + inner_tiling_path).c_str());
+  return opp_path;
+}
 }  // namespace
 
 TEST_F(UtestMain, MainImplTest_socversion_and_mode_fail01) {
@@ -1525,4 +1556,133 @@ TEST_F(UtestMain, MainImplTest_amct_interface) {
   options[COMPRESSION_OPTIMIZE_CONF] = "path_test";
   ret = CallAmctInterface(graph, options);
   EXPECT_NE(ret, 0);
+}
+
+TEST_F(UtestMain, GeFlags_oo_help) {
+  char *argv[] = {"atc",
+                  "--help"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, 0);
+}
+
+TEST_F(UtestMain, GeFlags_oo_init) {
+  const auto opp_path = ConstructOppEnv();
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--framework=3",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=Ascend910B",
+                  "--oo_level=O1",
+                  "--oo_constant_folding=true"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  EXPECT_EQ(FLAGS_oo_level, "O1");
+  std::string opt_value;
+  EXPECT_EQ(GetThreadLocalContext().GetOo().GetValue(OO_CONSTANT_FOLDING, opt_value), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(opt_value, "true");
+  system(("rm -rf " + opp_path).c_str());
+
+  GetThreadLocalContext().SetGlobalOption({});
+  GetThreadLocalContext().SetSessionOption({});
+  GetThreadLocalContext().SetGraphOption({});
+  GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
+}
+
+TEST_F(UtestMain, GeFlags_oo_init_param_valid) {
+  const auto opp_path = ConstructOppEnv();
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  std::string opt_value;
+
+  char *argv1[] = {"atc",
+                  "--framework=3",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=Ascend910B",
+                  "--oo_level=O1",
+                  "--oo_constant_folding=T"};
+  auto ret = main_impl(sizeof(argv1) / sizeof(argv1[0]), argv1);
+  EXPECT_NE(ret, 0);
+  EXPECT_EQ(FLAGS_oo_level, "O1");
+  EXPECT_EQ(GetThreadLocalContext().GetOo().GetValue(OO_CONSTANT_FOLDING, opt_value), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(opt_value, "true");
+
+  char *argv2[] = {"atc",
+                   "--framework=3",
+                   const_cast<char *>(om_arg.c_str()),
+                   const_cast<char *>(output_arg.c_str()),
+                   "--soc_version=Ascend910B",
+                   "--oo_level=O1",
+                   "--oo_constant_folding=1"};
+  ret = main_impl(sizeof(argv2) / sizeof(argv2[0]), argv2);
+  EXPECT_NE(ret, 0);
+  EXPECT_EQ(FLAGS_oo_level, "O1");
+  EXPECT_EQ(GetThreadLocalContext().GetOo().GetValue(OO_CONSTANT_FOLDING, opt_value), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(opt_value, "true");
+
+  char *argv3[] = {"atc",
+                   "--framework=3",
+                   const_cast<char *>(om_arg.c_str()),
+                   const_cast<char *>(output_arg.c_str()),
+                   "--soc_version=Ascend910B",
+                   "--oo_level=O1",
+                   "--oo_constant_folding=0"};
+  ret = main_impl(sizeof(argv3) / sizeof(argv3[0]), argv3);
+  EXPECT_NE(ret, 0);
+  EXPECT_EQ(FLAGS_oo_level, "O1");
+  EXPECT_EQ(GetThreadLocalContext().GetOo().GetValue(OO_CONSTANT_FOLDING, opt_value), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(opt_value, "true");
+
+  char *argv4[] = {"atc",
+                   "--framework=3",
+                   const_cast<char *>(om_arg.c_str()),
+                   const_cast<char *>(output_arg.c_str()),
+                   "--soc_version=Ascend910B",
+                   "--oo_level=O1",
+                   "--oo_constant_folding=t1"};
+  ret = main_impl(sizeof(argv4) / sizeof(argv4[0]), argv4);
+  EXPECT_NE(ret, 0);
+  EXPECT_EQ(FLAGS_oo_level, "O1");
+
+  GetThreadLocalContext().SetGlobalOption({});
+  GetThreadLocalContext().SetSessionOption({});
+  GetThreadLocalContext().SetGraphOption({});
+  GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
+}
+
+TEST_F(UtestMain, GeFlags_oo_init_param_invalid) {
+  const auto opp_path = ConstructOppEnv();
+  std::string om_arg = AtcFileFactory::Generatefile1("--model=", "add.pb");
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv[] = {"atc",
+                  "--framework=3",
+                  const_cast<char *>(om_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=Ascend910B",
+                  "--oo_level=O4",
+                  "--oo_constant_folding=true"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+  EXPECT_EQ(FLAGS_oo_level, "O4");
+  std::string opt_value;
+  EXPECT_NE(GetThreadLocalContext().GetOo().GetValue(OO_CONSTANT_FOLDING, opt_value), ge::GRAPH_SUCCESS);
+
+  char *argv4[] = {"atc",
+                   "--framework=3",
+                   const_cast<char *>(om_arg.c_str()),
+                   const_cast<char *>(output_arg.c_str()),
+                   "--soc_version=Ascend910B",
+                   "--oo_level=O1",
+                   "--oo_constant_folding=f1"};
+  ret = main_impl(sizeof(argv4) / sizeof(argv4[0]), argv4);
+  EXPECT_NE(ret, 0);
+  EXPECT_EQ(FLAGS_oo_level, "O1");
+  EXPECT_EQ(GetThreadLocalContext().GetOo().GetValue(OO_CONSTANT_FOLDING, opt_value), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(opt_value, "true");
+  GetThreadLocalContext().SetGlobalOption({});
+  GetThreadLocalContext().SetSessionOption({});
+  GetThreadLocalContext().SetGraphOption({});
+  GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
 }

@@ -53,4 +53,6 @@ Status StartOfSequencePass::Run(ComputeGraphPtr graph) {
   GELOGI("StartOfSequencePass end.");
   return SUCCESS;
 }
+
+REG_PASS_OPTION("StartOfSequencePass").LEVELS(OoLevel::kO0);
 }  // namespace ge

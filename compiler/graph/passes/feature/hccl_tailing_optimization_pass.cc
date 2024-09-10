@@ -64,4 +64,6 @@ Status HcclTailingOptimizationPass::CopyControlEdgesForTransOp(NodePtr &first_tr
 
   return SUCCESS;
 }
+
+REG_PASS_OPTION("HcclTailingOptimizationPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

@@ -630,4 +630,6 @@ std::string SubgraphMultiDimsClonePass::GetNodeName(const ComputeGraphPtr &graph
   node_name.append(graph->GetName()).append("/").append(name_prefix);
   return node_name;
 }
+
+REG_PASS_OPTION("SubgraphMultiDimsClonePass").LEVELS(OoLevel::kO1);
 }  // namespace ge

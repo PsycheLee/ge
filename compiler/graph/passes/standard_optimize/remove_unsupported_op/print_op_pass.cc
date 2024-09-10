@@ -25,4 +25,6 @@ Status PrintOpPass::Run(ge::NodePtr &node) {
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("PrintOpPass").LEVELS(OoLevel::kO0);
 }  // namespace ge
