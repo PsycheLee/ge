@@ -55,6 +55,11 @@ class AippSTest : public AtcTest {
     OperatorFactoryImpl::RegisterInferShapeFunc("Aipp", aipp_stub_infer_func);
   }
   void TearDown() override {
+    /** DT场景验证不同入口功能, 需要重置ctx全局对象. atc在SetDynamicInputSizeOptions中设置动态输入选项,
+     * 若不清空, 全局ctx会在session用例中被设置为LocalOmgContext, 导致用例失败
+     */
+    ge::OmgContext ctx;
+    domi::GetContext() = ctx;
     OperatorFactoryImpl::operator_infershape_funcs_->erase("Data");
     OperatorFactoryImpl::operator_infershape_funcs_->erase("Const");
     OperatorFactoryImpl::operator_infershape_funcs_->erase("NetOutput");

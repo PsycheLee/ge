@@ -24,6 +24,7 @@
 #include "common/share_graph.h"
 #include "ge_running_env/tensor_utils.h"
 #include "register/optimization_option_registry.h"
+#include "init_ge.h"
 
 namespace ge {
 /** 当前测试框架尚未完全支持通过 BuildGraph 接口编译、加载图, 部分算子走动态 shape 会找不到 converter
@@ -32,6 +33,9 @@ namespace ge {
 class OptimizationOptionSt : public testing::Test {
  protected:
   void SetUp() override {
+    ge::OmgContext ctx;
+    domi::GetContext() = ctx;
+    ReInitGe();
     global_options_ = ge::GetThreadLocalContext().GetAllGlobalOptions();
     graph_options_ = ge::GetThreadLocalContext().GetAllGraphOptions();
     session_options_ = ge::GetThreadLocalContext().GetAllSessionOptions();
@@ -127,7 +131,7 @@ graphStatus InferShapeFuncForReshape(Operator &op) {
   td->SetOriginDataType(op_desc->MutableInputDesc("x")->GetDataType());
   return ge::GRAPH_SUCCESS;
 }
-/*
+
 Graph CreateDynamicDimsGraphWithScalarInput() {
   DEF_GRAPH(test_graph) {
     const auto data0 =
@@ -151,7 +155,7 @@ Graph CreateDynamicDimsGraphWithScalarInput() {
   };
   return ToGeGraph(test_graph);
 }
-*/
+
 Graph CreateGraphWithReshape(const std::vector<int64_t> &shape0 = {2, 3, 4, 5},
                              const std::vector<int64_t> &shape1 = {2, 3, 20}) {
   DEF_GRAPH(test_graph) {
@@ -526,7 +530,6 @@ TEST_F(OptimizationOptionSt, CompileWithO1_Ok_DefaultTopoSortCompatibility) {
  *  3. BuildGraph 编译图
  *  预期结果: 分档构图正常
  */
- /* 用例间有依赖，后续单独上库
 TEST_F(OptimizationOptionSt, CompileWithO1_Ok_DynamicDimensionCompatibility) {
   auto multi_dims = MakeShared<FakeMultiDimsOptimizer>();
   ge_env.Install(FakeEngine("AIcoreEngine").GraphOptimizer("MultiDims", multi_dims));
@@ -538,12 +541,11 @@ TEST_F(OptimizationOptionSt, CompileWithO1_Ok_DynamicDimensionCompatibility) {
                                              {"ge.dynamicNodeType", "1"},
                                              {"ge.runFlag", "0"},
                                              {"ge.oo.level", "O1"}};
-  EXPECT_EQ(DoCompileGraph(graph, 1, options), SUCCESS);
+  EXPECT_EQ(DoCompileGraph(graph, 100, options), SUCCESS);
   // check result
   CHECK_GRAPH(PreRunAfterOptimize1) {
     EXPECT_EQ(graph->GetAllSubgraphs().size(), 3);
     EXPECT_EQ(graph->GetDirectNodesSize(), 8);
   };
 }
-*/
 }  // namespace ge

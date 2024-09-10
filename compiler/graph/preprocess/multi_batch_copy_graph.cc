@@ -60,7 +60,7 @@ Status ProcessMultiBatch(const ComputeGraphPtr &graph, const uint64_t session_id
                                          new (std::nothrow) SubgraphMultiDimsClonePass));
   GE_CHK_STATUS_RET(pass_manager.AddPass("MultiBatchClonePass", new (std::nothrow) MultiBatchClonePass(session_id)));
   const auto ret = pass_manager.Run(graph);
-  return (ret == NOT_CHANGED || ret == SUCCESS) ? SUCCESS : FAILED;
+  return ret;
 }
 
 //              +-----------+
