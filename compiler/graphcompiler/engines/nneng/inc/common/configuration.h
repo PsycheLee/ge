@@ -235,6 +235,18 @@ class Configuration {
    */
   Status GetCustomFilePath(string &custom_file_path);
 
+  void GetCompilerGraphFilePath(string &graph_file_path);
+
+  Status GetRealGraphFilePath(string &graph_file_path);
+
+  void GetComilerPassFilePath(string &compiler_pass_file_path);
+
+  Status GetRealPassFilePath(string &real_pass_file_path);
+
+  void GetCompilerFusionConfigFilePath(std::string &fusion_config_file_path) const;
+
+  string GetRealFusionConfigFilePath() const;
+
   bool IsInLicenseControlMap(const string &key) const;
 
   string GetFeLibPath() const;

@@ -11,6 +11,7 @@
 #define AIR_TEST_ENGINES_NNENG_GRAPH_CONSTRUCTOR_FE_LLT_UTILS_H_
 
 #include <string>
+#include <nlohmann/json.hpp>
 #include "graph/compute_graph.h"
 #include "common/aicore_util_types.h"
 
@@ -26,5 +27,8 @@ void InitWithOptions(const std::map<std::string, std::string> &options);
 void FillWeightValue(const ge::ComputeGraphPtr &graph);
 void FillGraphNodeParaType(const ge::ComputeGraphPtr &graph, fe::OpParamType type = fe::OpParamType::REQUIRED);
 void FillNodeParaType(const ge::NodePtr &node, fe::OpParamType type = fe::OpParamType::REQUIRED);
+void CreateDir(const std::string &path);
+void CreateFileAndFillContent(const std::string fileName,
+                              nlohmann::json json_obj = nlohmann::json::object(), const bool flag = false);
 }
 #endif  // AIR_TEST_ENGINES_NNENG_GRAPH_CONSTRUCTOR_FE_LLT_UTILS_H_

@@ -201,6 +201,10 @@ const std::string DEPTHWISE4TO6 = "DepthwiseWeight4DTo6D";
 const std::string FRAMEWORKOP = "FrameworkOp";
 const std::string PERMUTE = "Permute";
 const std::string STRIDEDSLICED = "StridedSliceD";
+const std::string GREATER = "Greater";
+const std::string NOTEQUAL = "NotEqual";
+const std::string TILE = "Tile";
+const std::string TILED = "TileD";
 
 const std::string SWITCH = "Switch";
 const std::string REFORMAT = "ReFormat";

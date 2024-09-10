@@ -22,7 +22,9 @@ namespace fe {
 const std::string CONFIG_KEY_ROOT = "rootdir";
 const std::string CONFIG_KEY_CUSTOM_PASS_FILE = "fusionpassmgr.aicore.custompasspath";
 const std::string CONFIG_KEY_BUILTIN_PASS_FILE = "fusionpassmgr.aicore.graphpasspath";
+const std::string CONFIG_KEY_COMPILER_PASS_FILE = "fusionpassmgr.aicore.compiler.graphpasspath";
 const std::string CONFIG_KEY_GRAPH_FILE = "fusionrulemgr.aicore.graphfilepath";
+const std::string CONFIG_KEY_COMPILER_GRAPH_FILE = "fusionrulemgr.aicore.compiler.graphfilepath";
 const std::string CONFIG_KEY_CUSTOM_FILE = "fusionrulemgr.aicore.customfilepath";
 const std::string CONFIG_KEY_ORIGINAL_NODES_ENABLE = "dump.originalnodes.enable";
 const std::string CONFIG_KEY_MIX_L2_ENABLE = "mix_l2.enable";
@@ -31,13 +33,16 @@ const std::string CONFIG_KEY_MAY_DUPLICATE_IN_AUTO_FUSION = "may.duplicate.in.au
 const std::string CONFIG_KEY_SGT_SLICE = "sgtslice";
 const std::string VECTOR_CORE_CONFIG_KEY_CUSTOM_PASS_FILE = "fusionpassmgr.vectorcore.custompasspath";
 const std::string VECTOR_CORE_CONFIG_KEY_BUILTIN_PASS_FILE = "fusionpassmgr.vectorcore.graphpasspath";
+const std::string VECTOR_CORE_CONFIG_KEY_COMPILER_PASS_FILE = "fusionpassmgr.vectorcore.compiler.graphpasspath";
 const std::string VECTOR_CORE_CONFIG_KEY_GRAPH_FILE = "fusionrulemgr.vectorcore.graphfilepath";
+const std::string VECTOR_CORE_CONFIG_KEY_COMPILER_GRAPH_FILE = "fusionrulemgr.vectorcore.compiler.graphfilepath";
 const std::string VECTOR_CORE_CONFIG_KEY_CUSTOM_FILE = "fusionrulemgr.vectorcore.customfilepath";
 const std::string DSA_CORE_CONFIG_KEY_CUSTOM_PASS_FILE = "fusionpassmgr.dsacore.custompasspath";
 const std::string DSA_CORE_CONFIG_KEY_BUILTIN_PASS_FILE = "fusionpassmgr.dsacore.graphpasspath";
 const std::string DSA_CORE_CONFIG_KEY_GRAPH_FILE = "fusionrulemgr.dsacore.graphfilepath";
 const std::string DSA_CORE_CONFIG_KEY_CUSTOM_FILE = "fusionrulemgr.dsacore.customfilepath";
 const std::string FUSION_CONFIG_BUILT_IN_FILE = "fusion.config.built-in.file";
+const std::string FUSION_CONFIG_COMPILER_FILE = "fusion.config.compiler.file";
 const std::string CONFIG_KEY_CHECK_SUBFORMAT_ENABLE = "check_subformat.enable";
 
 // constants value

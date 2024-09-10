@@ -15,6 +15,9 @@
 
 #define protected public
 #define private public
+#include "common/aicore_util_constants.h"
+#include "common/configuration.h"
+#include "fe_llt_utils.h"
 #include "graph_optimizer/fusion_common/fusion_pass_manager.h"
 #undef protected
 #undef private
@@ -67,4 +70,28 @@ TEST_F(FUSION_PASS_MANAGER_STEST, OpenPassPath_failed) {
   vector<string> get_pass_files;
   Status ret = fusion_pass_manager.OpenPassPath(file_path, get_pass_files);
   EXPECT_EQ(fe::FAILED, ret);
+}
+
+TEST_F(FUSION_PASS_MANAGER_STEST, test_InitFusionPassPlugin) {
+  FusionPassManager fusion_pass_manager;
+  std::string engine_name = fe::AI_CORE_NAME;
+  const std::string current_dir = "./";
+  const std::string aicore_so_path = current_dir + "plugin/opskernel/fusion_pass/";
+  std::cout << "aicore_so_path is " << aicore_so_path << std::endl;
+  CreateDir(aicore_so_path);
+  const std::string fileName = aicore_so_path + "libops_fusion_pass_aicore.so";
+  CreateFileAndFillContent(fileName);
+  Configuration::Instance(engine_name).lib_path_ = current_dir;
+  Status ret = fusion_pass_manager.InitFusionPassPlugin(engine_name);
+  EXPECT_EQ(fe::SUCCESS, ret);
+
+  engine_name = fe::VECTOR_CORE_NAME;
+  const std::string vectorcore_so_path = current_dir + "plugin/opskernel/fusion_pass/vector_core";
+  CreateDir(vectorcore_so_path);
+  const std::string vectorfileName = vectorcore_so_path + "libops_fusion_pass_vectorcore.so";
+  CreateFileAndFillContent(vectorfileName);
+  Configuration::Instance(engine_name).lib_path_ = current_dir;
+  ret = fusion_pass_manager.InitFusionPassPlugin(engine_name);
+  EXPECT_EQ(fe::SUCCESS, ret);
+  system(("rm -rf " + current_dir + "plugin").c_str());
 }

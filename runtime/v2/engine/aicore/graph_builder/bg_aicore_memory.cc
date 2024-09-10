@@ -15,6 +15,10 @@
 #include "engine/node_converter_utils.h"
 #include "engine/aicore/fe_rt2_common.h"
 
+namespace {
+const size_t kMaxDimNum = 8;
+const size_t kShapeBufferNum = kMaxDimNum + 1U;
+}  // namespace
 namespace gert {
 namespace bg {
 DevMemValueHolderPtr AllocShapeBufferMem(TensorPlacement placement, const ge::NodePtr &node,
@@ -31,7 +35,7 @@ DevMemValueHolderPtr AllocShapeBufferMem(TensorPlacement placement, const ge::No
                  placement);
 
   auto allocator_holder = global_data.GetOrCreateAllocator({placement, AllocatorUsage::kAllocNodeShapeBuffer});
-  const size_t kShapeBufferSize = 36U;
+  const size_t kShapeBufferSize = kShapeBufferNum * sizeof(uint64_t);
   size_t shape_buffer_size = node->GetOpDesc()->GetOutputsSize() * kShapeBufferSize;
   auto shape_buffer_size_holder = ValueHolder::CreateConst(&shape_buffer_size, sizeof(shape_buffer_size));
   auto mem = DevMemValueHolder::CreateSingleDataOutput(GetMemoryKernelsName(placement).alloc_name,
