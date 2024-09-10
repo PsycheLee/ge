@@ -902,6 +902,26 @@ Status FixPipeAddInputStrategy25::DoAddInput(ge::ComputeGraph &graph, const FixP
   return SUCCESS;
 }
 
+void FixPipeAddInputStrategy25::UpdateQuantScaleNodeShape(const ge::NodePtr &quant_scale_node) {
+  const ge::GeTensorDescPtr &quant_scale_node_input0_opdesc = quant_scale_node->GetOpDesc()->MutableInputDesc(0);
+  const ge::GeTensorDescPtr &quant_scale_node_input1_opdesc = quant_scale_node->GetOpDesc()->MutableInputDesc(1);
+  const ge::GeTensorDescPtr &quant_scale_node_output_opdesc = quant_scale_node->GetOpDesc()->MutableOutputDesc(0);
+  const ge::GeShape &quant_scale_input0_shape = quant_scale_node_input0_opdesc->MutableShape();
+  const ge::GeShape &quant_scale_input1_shape = quant_scale_node_input1_opdesc->MutableShape();
+  if (quant_scale_input0_shape == quant_scale_input1_shape) {
+    FE_LOGD("Node[%s, %s] x1 shape is same with x2, no need to broadcast.", quant_scale_node->GetName().c_str(),
+            quant_scale_node->GetType().c_str());
+    return;
+  }
+  auto broadcast_shape = GetBroadcastShape(quant_scale_input0_shape, quant_scale_input1_shape);
+  if (!(quant_scale_input0_shape == broadcast_shape)) {
+    FE_LOGD("Broadcast node[%s, %s] output shape from %s to new shape %s.", quant_scale_node->GetName().c_str(),
+            quant_scale_node->GetType().c_str(), quant_scale_input0_shape.ToString().c_str(),
+            broadcast_shape.ToString().c_str());
+    quant_scale_node_output_opdesc->SetShape(broadcast_shape);
+  }
+}
+
 void FixPipeAddInputStrategy25::UpdatePostNodeShape(const ge::NodePtr &pre_node, const ge::NodePtr &post_node) {
   ge::GeTensorDescPtr pre_tensor_desc = pre_node->GetOpDesc()->MutableInputDesc(1);
   ge::GeTensorDescPtr post_tensor_desc = post_node->GetOpDesc()->MutableInputDesc(1);

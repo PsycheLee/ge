@@ -654,6 +654,31 @@ TEST_F(fixpipe_addinputstrategy_st, DoAddInput25_003) {
   m_testpass.UpdatePostNodeShape(prelu_node, quant_node);
 }
 
+TEST_F(fixpipe_addinputstrategy_st, DoAddInput25_004) {
+  FixPipeAddInputStrategy25 m_testpass{};
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(GRAPH_NAME);
+  ge::GeShape ori_shape1({36});
+  ge::GeShape ori_shape2({1, 36, 407});
+  ge::GeShape shape1({1, 3, 1, 1, 16});
+  ge::GeShape shape2({1, 3, 1, 407, 16});
+  ge::OpDescPtr setquantscale_opdesc = std::make_shared<ge::OpDesc>("setquantscale", "SetQuantScale");
+  ge::GeTensorDesc tensor_desc((shape1), ge::FORMAT_NC1HWC0, ge::DT_FLOAT16);
+  ge::GeTensorDesc tensor_desc2((shape2), ge::FORMAT_NC1HWC0, ge::DT_FLOAT16);
+
+  tensor_desc.SetOriginFormat(ge::FORMAT_NCHW);
+  tensor_desc.SetOriginDataType(ge::DT_FLOAT);
+  tensor_desc.SetOriginShape(ori_shape1);
+  tensor_desc2.SetOriginFormat(ge::FORMAT_NCHW);
+  tensor_desc2.SetOriginDataType(ge::DT_FLOAT);
+  tensor_desc2.SetOriginShape(ori_shape2);
+  setquantscale_opdesc->AddOutputDesc(tensor_desc);
+  setquantscale_opdesc->AddInputDesc(tensor_desc);
+  setquantscale_opdesc->AddInputDesc(tensor_desc2);
+  auto setquantscale_node = graph->AddNode(setquantscale_opdesc);
+
+  m_testpass.UpdateQuantScaleNodeShape(setquantscale_node);
+}
+
 TEST_F(fixpipe_addinputstrategy_st, DoAddInputStrategy52) {
   FixPipeAddInputStrategy52 m_testpass{};
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(GRAPH_NAME);

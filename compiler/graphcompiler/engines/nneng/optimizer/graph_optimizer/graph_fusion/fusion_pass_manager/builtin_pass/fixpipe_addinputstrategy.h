@@ -134,6 +134,7 @@ public:
                     const FixPipeFunctionParamPtr &functpara,
                     std::vector<ge::NodePtr> &new_nodes) const override;
   static void UpdatePostNodeShape(const ge::NodePtr &pre_node, const ge::NodePtr &post_node);
+  static void UpdateQuantScaleNodeShape(const ge::NodePtr &quant_scale_node);
 };
 
 class AddInputStrategyDequntLut : public FixPipeAddInputBase {
