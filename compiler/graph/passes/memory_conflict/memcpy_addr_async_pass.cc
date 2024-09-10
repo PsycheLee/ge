@@ -41,8 +41,8 @@ Status MemcpyAddrAsyncPass::Run(ComputeGraphPtr graph) {
   int64_t value = 0;
   rtError_t rt_ret = rtGetRtCapability(FEATURE_TYPE_MEMCPY, MEMCPY_INFO_SUPPORT_ZEROCOPY, &value);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtGetRtCapability failed, ret = 0x%X", rt_ret);
-    GELOGE(RT_FAILED, "[Call][RtGetRtCapability] failed, ret = 0x%x.", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtGetRtCapability failed, ret = 0x%x", static_cast<uint32_t>(rt_ret));
+    GELOGE(RT_FAILED, "[Call][RtGetRtCapability] failed, ret = 0x%x.", static_cast<uint32_t>(rt_ret));
     return RT_FAILED;
   }
 
