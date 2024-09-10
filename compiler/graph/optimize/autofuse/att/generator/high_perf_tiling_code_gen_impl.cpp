@@ -26,18 +26,20 @@
 #endif
 
 namespace att {
-void HighPerfTilingCodeGenImpl::GenContainerOrTensorOccupyCode(std::string &func_call_code,
-                                                               std::string &func_define_code,
-                                                               const std::map<std::string, Expr> &expr_map,
-                                                               std::set<std::string> &var_names) {
+Status HighPerfTilingCodeGenImpl::GenContainerOrTensorOccupyCode(std::string &func_call_code,
+                                                                 std::string &func_define_code,
+                                                                 const std::map<std::string, Expr> &expr_map,
+                                                                 std::set<std::string> &var_names) {
   for (const auto &container_expr_item : expr_map) {
     const auto &var_name = container_expr_item.first;
     const auto &var_expr = container_expr_item.second;
+    ATT_CHECK_NOTNULL(var_expr, "Container[%s] expr does't exist.", var_name.c_str());
     if (var_names.find(var_name) == var_names.end()) {
       func_call_code += std::string("    Set") + var_name + "(tiling_data);\n";
       func_define_code += "  void Set" + var_name + "(" + config_.tiling_data_type_name + " &tiling_data) {\n";
       std::set<std::string> define_vars;
       for (const auto &origin_var : var_expr->GetPrimaryArgs()) {
+        ATT_CHECK_NOTNULL(origin_var, "Primary args of container[%s] expr does't exist.", var_name.c_str());
         if ((origin_var->GetExprType() == ExprType::EXPR_CONSTANT) ||
             (define_vars.find(origin_var->Str()) != define_vars.end())) {
           continue;
@@ -51,24 +53,32 @@ void HighPerfTilingCodeGenImpl::GenContainerOrTensorOccupyCode(std::string &func
       var_names.insert(var_name);
     }
   }
+  return SUCCESS;
 }
-void HighPerfTilingCodeGenImpl::GenOptionParamCode(const ModelInfo &model_info) {
+Status HighPerfTilingCodeGenImpl::GenOptionParamCode(const ModelInfo &model_info) {
   std::string func_call_code;
   std::string func_define_code;
   std::set<std::string> var_names;
-  GenContainerOrTensorOccupyCode(func_call_code, func_define_code, model_info.container_exprs, var_names);
-  GenContainerOrTensorOccupyCode(func_call_code, func_define_code, model_info.tensor_exprs, var_names);
+  ATT_CHK_STATUS_RET(GenContainerOrTensorOccupyCode(func_call_code, func_define_code,
+                                                    model_info.container_exprs, var_names),
+                                                    "Gen container occupy code failed.");
+  ATT_CHK_STATUS_RET(GenContainerOrTensorOccupyCode(func_call_code, func_define_code,
+                                                    model_info.tensor_exprs, var_names),
+                                                    "Gen tensor occupy code failed.");
   const auto iter = model_info.hardware_cons.find(HardwareDef::GM);
   if (iter != model_info.hardware_cons.end()) {
     std::map<std::string, Expr> hardware_expr;
     hardware_expr["gm_size"] = iter->second;
-    GenContainerOrTensorOccupyCode(func_call_code, func_define_code, hardware_expr, var_names);
+    ATT_CHK_STATUS_RET(GenContainerOrTensorOccupyCode(func_call_code, func_define_code,
+                                                      hardware_expr, var_names),
+                                                      "Gen gm_size code failed.");
   }
   tiling_func_.AddLine(" private:");
   tiling_func_.AddLine(func_define_code);
   tiling_func_.AddLine("  void ComputeOptionParam(" + config_.tiling_data_type_name + " &tiling_data) {");
   tiling_func_.AddLine(func_call_code);
   tiling_func_.AddLine("  }");
+  return SUCCESS;
 }
 
 void HighPerfTilingCodeGenImpl::GenConfig() {
@@ -226,7 +236,7 @@ Status HighPerfTilingCodeGenImpl::GenTilingSolver(const ModelInfo &model_info) {
   GenDoTiling(model_info, codes.second);
   GenEvaluateTiling(eval_codes.second);
   if (config_.gen_extra_infos) {
-    GenOptionParamCode(model_info);
+    ATT_CHK_STATUS_RET(GenOptionParamCode(model_info), "Gen optional param code failed.");
   }
   tiling_func_.AddLine("};");
   return SUCCESS;

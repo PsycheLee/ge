@@ -45,9 +45,9 @@ class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
   void GenReadWriteTilingImpl(const ModelInfo &model_info);
   void GenExtraTilingFuncInvoke(const ModelInfo &model_info);
   void GenExtraTilingFuncImpl(const ModelInfo &model_info);
-  void GenOptionParamCode(const ModelInfo &model_info);
-  void GenContainerOrTensorOccupyCode(std::string &func_call_code, std::string &func_define_code,
-                                      const std::map<std::string, Expr> &expr_map, std::set<std::string> &var_names);
+  Status GenOptionParamCode(const ModelInfo &model_info);
+  Status GenContainerOrTensorOccupyCode(std::string &func_call_code, std::string &func_define_code,
+                                        const std::map<std::string, Expr> &expr_map, std::set<std::string> &var_names);
   void GenPassExtraCode(const ModelInfo &model_info, std::string &pass_code);
 };
 }  // namespace att
