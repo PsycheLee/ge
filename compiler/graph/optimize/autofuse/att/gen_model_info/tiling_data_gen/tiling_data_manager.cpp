@@ -93,7 +93,7 @@ inline std::string GetTilingDataVar(const std::string &var_or_expr) {
 std::string StrCalcTail(const std::string &a, const std::string &b) {
   std::stringstream tail_calc_expr;
   tail_calc_expr << "(" << GetTilingDataVar(a) << " % " << GetTilingDataVar(b) << ") == 0 ? " << GetTilingDataVar(b)
-                 << "(" << GetTilingDataVar(a) << " % " << GetTilingDataVar(b) << ")";
+                 << " : (" << GetTilingDataVar(a) << " % " << GetTilingDataVar(b) << ")";
   return tail_calc_expr.str();
 }
 
