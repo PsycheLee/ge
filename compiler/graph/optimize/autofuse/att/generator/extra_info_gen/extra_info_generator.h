@@ -16,6 +16,7 @@
 
 #ifndef ATT_EXTRA_INFO_GENERATOR_H_
 #define ATT_EXRTA_INFO_GENERATOR_H_
+#include <set>
 #include <vector>
 #include <string>
 #include "log.h"
@@ -44,6 +45,12 @@ class ExtraInfoGenerator {
    */
   Status GetExtraTilingDataDef(const std::vector<ModelInfo> &model_info_list,
                                std::map<std::string, std::string> &type_name_to_definition_map);
+ /**
+   * @brief 获取tilingdata字段
+   * @param model_info 一个modelinfo
+   * @param tiling_vars 变量名
+   */
+  Status GetExtraTilingVars(const ModelInfo &model_info, std::set<std::string> &tiling_vars);
 
   /**
    * @brief 获取额外可推导的tilingdata字段的tiling实现
@@ -52,6 +59,7 @@ class ExtraInfoGenerator {
    */
   Status GetExtraTilingFuncDef(const ModelInfo &model_info, const ArgsManager &args_manager, 
                                std::map<std::string, std::string> &tiling_name_to_impl);
+
  private:
   void WriteCheckFunc(const ArgsManager &args_manager, std::pair<std::string, std::string> &func_call_to_def);
   void WriteAssignAttAndOutputSize(const ModelInfo &model_info, std::pair<std::string, std::string> &func_call_to_def);

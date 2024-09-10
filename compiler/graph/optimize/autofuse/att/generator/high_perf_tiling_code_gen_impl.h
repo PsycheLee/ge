@@ -25,8 +25,8 @@
 namespace att {
 class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
  public:
-  explicit HighPerfTilingCodeGenImpl(const TilingCodeGenConfig &config) :
-    TilingCodeGenImpl(config) {}
+  explicit HighPerfTilingCodeGenImpl(const TilingCodeGenConfig &config) : TilingCodeGenImpl(config) {}
+
  protected:
   Status GenTilingSolver(const ModelInfo &model_info) override;
   void GenSelectTiling(const TilingModelInfo &tiling_model_info) override;
@@ -34,20 +34,21 @@ class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
   void GenAdditionalFunc() override;
   void GenEntranceFunc() override;
   void GenCommonSolver(const TilingModelInfo &tiling_model_info) override;
+
  private:
   void ReadWriteOpTilingFunc(const TilingModelInfo &tiling_model_info);
   void EvaluateOpTilingFunc(const TilingModelInfo &tiling_model_info);
   void GenRecordTilingPerf(const TilingModelInfo &tiling_model_info);
   void GenSelectBestTiling(const TilingModelInfo &tiling_model_info);
-  void GenDoTiling(const ModelInfo &model_info, const std::string& invoke_codes);
-  void GenEvaluateTiling(const std::string& invoke_codes);
+  void GenDoTiling(const ModelInfo &model_info, const std::string &invoke_codes);
+  void GenEvaluateTiling(const std::string &invoke_codes);
+  void GenReadWriteTilingImpl(const ModelInfo &model_info);
   void GenExtraTilingFuncInvoke(const ModelInfo &model_info);
   void GenExtraTilingFuncImpl(const ModelInfo &model_info);
   void GenOptionParamCode(const ModelInfo &model_info);
-  void GenContainerOrTensorOccupyCode(
-    std::string &func_call_code, std::string &func_define_code,
-    const std::map<std::string, Expr> &expr_map,
-    std::set<std::string> &var_names);
+  void GenContainerOrTensorOccupyCode(std::string &func_call_code, std::string &func_define_code,
+                                      const std::map<std::string, Expr> &expr_map, std::set<std::string> &var_names);
+  void GenPassExtraCode(const ModelInfo &model_info, std::string &pass_code);
 };
-}
+}  // namespace att
 #endif

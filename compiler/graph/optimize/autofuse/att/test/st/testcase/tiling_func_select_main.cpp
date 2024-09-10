@@ -39,7 +39,7 @@ int TestCase1() {
     std::cout << "stepka"<< " = " << tilingData.get_stepka_size() << std::endl;
     std::cout << "stepkb"<< " = " << tilingData.get_stepkb_size() << std::endl;
     std::cout << "tiling_key"<< " = " << tilingData.get_tiling_key() << std::endl;
-    if ((tilingData.get_tiling_key() > 0)) {
+    if ((tilingData.get_tiling_key() == 0 || tilingData.get_tiling_key() == 1)) {
       std::cout << "Case select tiling func execute failed." << std::endl;
       return -1;
     }
@@ -49,6 +49,7 @@ int TestCase1() {
   std::cout << "Case select tiling func execute failed." << std::endl;
   return -1;
 }
+
 int main() {
   auto ret1 = TestCase1();
   if (ret1 ==0) {

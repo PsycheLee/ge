@@ -165,12 +165,51 @@ void HighPerfTilingCodeGenImpl::GenEvaluateTiling(const std::string &invoke_code
   tiling_func_.AddLine("  }");
 }
 
+void HighPerfTilingCodeGenImpl::GenPassExtraCode(const ModelInfo &model_info, std::string &pass_code) {
+  std::set<std::string> tiling_vars;
+  ExtraInfoGenerator extra_info_generator(extra_info_config_);
+  auto extra_tiling_data_ret = extra_info_generator.GetExtraTilingVars(model_info, tiling_vars);
+  if (extra_tiling_data_ret == SUCCESS) {
+    for (const auto &var : tiling_vars) {
+      pass_code += "    tiling_data.set_" + var + "(from_tiling.get_" + var + "());\n";
+    }
+  }
+}
+
+void HighPerfTilingCodeGenImpl::GenReadWriteTilingImpl(const ModelInfo &model_info) {
+  ArgsManager args_manager(model_info);
+  args_manager.Process(false);
+  std::string data_type = config_.tiling_data_type_name;
+  tiling_func_.AddLine("  bool ReadTilingData(" + data_type + " &tiling_data, " + data_type + " &to_tiling) {");
+  for (const auto &arg : args_manager.GetInputVars()) {
+    tiling_func_.AddLine("    to_tiling.set_" + arg->Str() + "(tiling_data.get_" + arg->Str() + "());");
+  }
+  for (const auto &pair : args_manager.GetTotalHardwareCons()) {
+    auto iter = g_hardware_name_map.find(pair.first);
+    if (iter != g_hardware_name_map.end()) {
+      tiling_func_.AddLine("    to_tiling.set_" + iter->second + "(tiling_data.get_" + iter->second + "());");
+    }
+  }
+  tiling_func_.AddLine("    return true;");
+  tiling_func_.AddLine("  }");
+  tiling_func_.AddLine("  bool WriteTilingData(" + data_type + " &from_tiling, " + data_type + " &tiling_data) {");
+  for (const auto &arg : args_manager.GetSearchableVars()) {
+    tiling_func_.AddLine("    tiling_data.set_" + arg->Str() + "(from_tiling.get_" + arg->Str() + "());");
+  }
+  if (config_.gen_extra_infos) {
+    std::string additional_code;
+    GenPassExtraCode(model_info, additional_code);
+    tiling_func_.AddLine(additional_code);
+  }
+  tiling_func_.AddLine("    return true;");
+  tiling_func_.AddLine("  }");
+}
+
 Status HighPerfTilingCodeGenImpl::GenTilingSolver(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
   SolverPassManager solver_pass_manager(args_manager, args_manager.GetTilingCaseId(), config_.tiling_data_type_name);
   const auto codes = solver_pass_manager.GenPass();
   const auto eval_codes = solver_pass_manager.GenObjPass();
-  const auto func_codes = solver_pass_manager.GetReadWriteTiling();
 #ifdef TILING_DATA_GEN
   for (auto &axes_tiling_data_impl : TilingDataManager::Instance().GetGeneralPostTilingFuncImpl(
            model_info.tiling_case_id, config_.tiling_data_type_name)) {
@@ -183,7 +222,7 @@ Status HighPerfTilingCodeGenImpl::GenTilingSolver(const ModelInfo &model_info) {
   tiling_func_.AddLine(std::string("class TilingCase") + std::to_string(args_manager.GetTilingCaseId()) +
                        "Impl : public TilingCaseImpl {");
   tiling_func_.AddLine(" public:");
-  tiling_func_.AddLine(func_codes);
+  GenReadWriteTilingImpl(model_info);
   GenDoTiling(model_info, codes.second);
   GenEvaluateTiling(eval_codes.second);
   if (config_.gen_extra_infos) {
@@ -269,9 +308,9 @@ void HighPerfTilingCodeGenImpl::GenRecordTilingPerf(const TilingModelInfo &tilin
   tiling_func_.AddLine("    return false;");
   tiling_func_.AddLine("  }");
   if (config_.with_tiling_ctx) {
-    tiling_func_.AddLine("  ret = EvaluateOpTiling(cur_obj, tiling_data, context, tilingCaseId);");
+    tiling_func_.AddLine("  ret = EvaluateOpTiling(cur_obj, tmp_tiling, context, tilingCaseId);");
   } else {
-    tiling_func_.AddLine("  ret = EvaluateOpTiling(cur_obj, tiling_data, tilingCaseId);");
+    tiling_func_.AddLine("  ret = EvaluateOpTiling(cur_obj, tmp_tiling, tilingCaseId);");
   }
   tiling_func_.AddLine("  if (ret && (obj < 0 || cur_obj < obj)) {");
   tiling_func_.AddLine("    if (!WriteOpTiling(tmp_tiling, tiling_data, tilingCaseId)){");
