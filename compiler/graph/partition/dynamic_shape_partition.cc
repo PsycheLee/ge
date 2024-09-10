@@ -148,6 +148,22 @@ Status IsSupportTilingSink(gert::DataDependentInterpreter &ddi, bool &is_support
                                                        is_support));
   return SUCCESS;
 }
+
+bool IsUnknownGraphOnlyContainDataNetOutput(const ComputeGraphPtr &graph) {
+  auto is_node_match = [](const NodePtr &node) -> bool {
+    return (OpTypeUtils::IsDataNode(node->GetType())) || (node->GetType() == NETOUTPUT);
+  };
+  bool has_unknown_node = false;
+  for (const auto &node : graph->GetAllNodes()) {
+    if (!is_node_match(node)) {
+      return false;
+    }
+    if (IsUnknownShape(node->GetOpDesc())) {
+      has_unknown_node = true;
+    }
+  }
+  return has_unknown_node;
+}
 } // namespace
 
 using Cluster = DynamicShapeCluster;
@@ -284,22 +300,6 @@ void DynamicShapePartitioner::SetRootGraphUnknown() const {
       (void)AttrUtils::SetBool(sub_node->GetOpDesc(), kOwnerGraphIsUnknown, true);
     }
   }
-}
-
-bool IsUnknownGraphOnlyContainDataNetOutput(const ComputeGraphPtr &graph) {
-  auto is_node_match = [](const NodePtr &node) -> bool {
-    return (OpTypeUtils::IsDataNode(node->GetType())) || (node->GetType() == NETOUTPUT);
-  };
-  bool has_unknown_node = false;
-  for (const auto &node : graph->GetAllNodes()) {
-    if (!is_node_match(node)) {
-      return false;
-    }
-    if (IsUnknownShape(node->GetOpDesc())) {
-      has_unknown_node = true;
-    }
-  }
-  return has_unknown_node;
 }
 
 Status DynamicShapePartitioner::Initialize() {

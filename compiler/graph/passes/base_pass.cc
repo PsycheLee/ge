@@ -243,6 +243,12 @@ NodePtr GetParentNodeOnRootGraph(const NodePtr &node) {
   }
   return top_parent_node;
 }
+
+void NotifyPassGraphStart(const ComputeGraphPtr &graph, const NamesToPass &names_to_pass) {
+  for (auto &name_to_pass : names_to_pass) {
+    name_to_pass.second->OnStartPassGraph(graph);
+  }
+}
 }  // namespace
 
 Status BaseNodePass::IsolateAndDeleteNode(NodePtr &node, const std::vector<int32_t> &io_map,
@@ -338,12 +344,6 @@ Status GEPass::Run(const NamesToPass &names_to_passes) {
 Status GEPass::AddPassAfterGraphOptimized(const NamesToPass &names_to_passes) {
   pass_after_graph_ = names_to_passes;
   return SUCCESS;
-}
-
-void NotifyPassGraphStart(const ComputeGraphPtr &graph, const NamesToPass &names_to_pass) {
-  for (auto &name_to_pass : names_to_pass) {
-    name_to_pass.second->OnStartPassGraph(graph);
-  }
 }
 
 Status GEPass::HandleLeakedSuspendNodes(const NamesToPass &names_to_passes, GraphLevelState &graph_state) const {
