@@ -79,7 +79,7 @@ class LLMDataDist::Impl {
 };
 
 ge::Status LLMDataDist::Impl::LLMDataDistInitialize(const std::map<ge::AscendString, ge::AscendString> &options) {
-  GELOGI("LLMDataDist initilize cluster id:%lu", cluster_id_);
+  GELOGI("LLMDataDist initialize cluster id:%lu", cluster_id_);
   std::lock_guard<std::mutex> lk(mutex_);
   if (!is_initialized_) {
     auto iter = options.find(LLM_OPTION_ROLE);
