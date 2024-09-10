@@ -37,7 +37,8 @@ const std::string kPhonyConcatOp = "PhonyConcat";
 constexpr uint64_t kDefaultOpFusionMinNumber = 2;
 constexpr uint64_t kTfDebugModeOff = 0;
 constexpr uint64_t kTfDebugModeOn = 1;
-const std::set<std::string> kBlackList = {"TensorListPushBack", "TensorListPopBack"};
+const std::set<std::string> kBlackList = {"TensorListPushBack", "TensorListPopBack",
+                                          "EmbeddingFeatureMappingTableSize", "EmbeddingFeatureMappingFind"};
 }
 
 namespace aicpu {
@@ -55,6 +56,7 @@ ge::Status TfOptimizer::Initialize() {
   InitTfDebugMode();
   InitOpFusionMinNum();
   Optimizer::InitOpCheckMode();
+  Optimizer::GetTfOpFussionOoLevel();
   return InitializeIr2TfParser();
 }
 
@@ -459,12 +461,12 @@ ge::Status TfOptimizer::MarkNodeForFusion(const ge::ComputeGraph &graph,
     bool op_async_flag = false;
 
     AICPU_CHECK_RES_WITH_LOG(GetOpFlagAndAsyncFlag(op_desc_ptr, all_op_info, tf_op_flag, op_async_flag),
-                             "MarkNodeForFusion GetOpFlagAndAsyncFlag failed, op_type [%s]", op_type.c_str())
+                             "Get Op flag and async flag failed, op_type [%s]", op_type.c_str())
     // if op is an async op, can't be fused
     if ((!op_async_flag) && (kBlackList.count(op_type) == 0U)) {
       if (tf_debug_flag || tf_op_flag) {
         tf_node_cluster.emplace_back(node);
-        AICPUE_LOGI("MarkNodeForFusion op[%s], op type[%s].",
+        AICPUE_LOGI("mark node for fusion op[%s], op type[%s].",
                     node->GetName().c_str(), op_type.c_str());
         continue;
       }
@@ -479,7 +481,8 @@ ge::Status TfOptimizer::MarkNodeForFusion(const ge::ComputeGraph &graph,
       tf_isolated_node_map[node->GetName()] = node;
     }
 
-    if ((static_cast<uint64_t>(tf_node_cluster.size()) >= op_fusion_min_num_) || (tf_debug_fusion)) {
+    if ((is_tf_op_fussion_oo_enable_ && (static_cast<uint64_t>(tf_node_cluster.size()) >= op_fusion_min_num_))
+       || (tf_debug_fusion)) {
       tf_debug_fusion = false;
       std::vector<ge::NodePtr> tmp_tf_node_cluster;
       tmp_tf_node_cluster.assign(tf_node_cluster.begin(), tf_node_cluster.end());
@@ -493,7 +496,8 @@ ge::Status TfOptimizer::MarkNodeForFusion(const ge::ComputeGraph &graph,
     tf_node_cluster.clear();
   }
   AICPUE_LOGI("tf_debug_fusion = %d", tf_debug_fusion);
-  if ((static_cast<uint64_t>(tf_node_cluster.size()) >= op_fusion_min_num_) || (tf_debug_fusion)) {
+  if ((is_tf_op_fussion_oo_enable_ && (static_cast<uint64_t>(tf_node_cluster.size()) >= op_fusion_min_num_))
+       || (tf_debug_fusion)) {
     std::vector<ge::NodePtr> tmp_tf_node_cluster;
     tmp_tf_node_cluster.assign(tf_node_cluster.begin(), tf_node_cluster.end());
     if (!tmp_tf_node_cluster.empty()) {

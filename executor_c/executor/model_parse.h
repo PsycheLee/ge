@@ -29,7 +29,7 @@ extern "C" {
 #define INNER_TASK_PARAM_PTR          (0x1 << TASK_PARAM)
 
 Status MdlPartitionParse(const ModelData *modelData, GeModelDesc *mdlDesc);
-Status ParseModelIoDescInfo(void *data, size_t size, ModelInOutInfo *info);
+Status ParseModelIoDescInfo(uint8_t *data, size_t size, ModelInOutInfo *info);
 void ModelInfoDestroy(void *base);
 Status ParsePartitionPreProcess(const ModelData *modelData, uint32_t *partitionNum);
 void InitModelInOutInfo(ModelInOutInfo *info);

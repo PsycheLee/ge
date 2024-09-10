@@ -188,7 +188,7 @@ void ModelInfoDestroy(void *base) {
   DeInitVector(&config->dims);
 }
 
-void InitModelInOutTensorDesc(Vector *descVector) {
+static void InitModelInOutTensorDesc(Vector *descVector) {
   InitVector(descVector, sizeof(ModelInOutTensorDesc));
   SetVectorDestroyItem(descVector, ModelInfoDestroy);
 }
@@ -233,7 +233,7 @@ void ResizeModelInOutTensorDesc(size_t size, Vector *descVector) {
   }
 }
 
-static Status GetModelInOutDesc(const uint8_t *data, size_t size, bool is_input, ModelInOutInfo *info) {
+static Status GetModelInOutDesc(uint8_t *data, size_t size, bool is_input, ModelInOutInfo *info) {
   size_t offset = 0UL;
   if (!CheckLenValid(size, offset, sizeof(uint32_t))) {
     return ACL_ERROR_GE_INTERNAL_ERROR;
@@ -302,15 +302,15 @@ static Status GetModelInOutDesc(const uint8_t *data, size_t size, bool is_input,
   return SUCCESS;
 }
 
-Status GetModelInputDesc(const uint8_t *data, size_t size, ModelInOutInfo *info) {
+static Status GetModelInputDesc(uint8_t *data, size_t size, ModelInOutInfo *info) {
   return GetModelInOutDesc(data, size, true, info);
 }
 
-Status GetModelOutputDesc(const uint8_t *data, size_t size, ModelInOutInfo *info) {
+static Status GetModelOutputDesc(uint8_t *data, size_t size, ModelInOutInfo *info) {
   return GetModelInOutDesc(data, size, false, info);
 }
 
-Status ParseModelIoDescInfo(void *data, size_t size, ModelInOutInfo *info) {
+Status ParseModelIoDescInfo(uint8_t *data, size_t size, ModelInOutInfo *info) {
   Status ret = ACL_ERROR_GE_INTERNAL_ERROR;
   size_t offset = 0UL;
   while (offset < size) {
@@ -355,8 +355,8 @@ Status ParseModelIoDescInfo(void *data, size_t size, ModelInOutInfo *info) {
   return SUCCESS;
 }
 
-Status ParserPartionFromFd(const ModelData *modelData, size_t offset,
-                           size_t size, void *appInfo, ParseFromFd parserFunc) {
+static Status ParserPartionFromFd(const ModelData *modelData, size_t offset,
+                                  size_t size, void *appInfo, ParseFromFd parserFunc) {
   uint8_t *data = (uint8_t *)mmMalloc(size * sizeof(uint8_t));
   if (data == NULL) {
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
@@ -378,8 +378,8 @@ Status ParserPartionFromFd(const ModelData *modelData, size_t offset,
   return SUCCESS;
 }
 
-Status ParseModelIoDesc(const ModelData *modelData, size_t offset, void *data,
-                        size_t size, GeModelDesc *mdlDesc) {
+static Status ParseModelIoDesc(const ModelData *modelData, size_t offset, uint8_t *data,
+                               size_t size, GeModelDesc *mdlDesc) {
   if (modelData->flag == NEED_READ_FROM_FD) {
     return ParserPartionFromFd(modelData, offset, size,
                                (void *)&mdlDesc->ioInfo,
@@ -459,7 +459,7 @@ static Status ProcFifoInfo(uint8_t *tlvValue, uint32_t len, GeModelDesc *mdlDesc
   return ACL_ERROR_GE_LOAD_MODEL;
 }
 
-Status ParseTlvList(uint8_t *tlvList, uint64_t tlvListLen, GeModelDesc *mdlDesc) {
+static Status ParseTlvList(uint8_t *tlvList, uint64_t tlvListLen, GeModelDesc *mdlDesc) {
   uint64_t offset = 0UL;
   while (CheckLenValid(tlvListLen, offset, sizeof(struct TlvHead))) {
     struct TlvHead *tlv = (struct TlvHead *)(tlvList + offset);
@@ -482,7 +482,7 @@ Status ParseTlvList(uint8_t *tlvList, uint64_t tlvListLen, GeModelDesc *mdlDesc)
   return SUCCESS;
 }
 
-Status ParseModelDescExtend(uint8_t *data, size_t size, GeModelDesc *mdlDesc) {
+static Status ParseModelDescExtend(uint8_t *data, size_t size, GeModelDesc *mdlDesc) {
   if (!CheckLenValid(size, 0, sizeof(struct ModelExtendHead))) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
            "part size[%zu] < sizeof(ModelExtendHead)[%zu].", size,
@@ -497,8 +497,8 @@ Status ParseModelDescExtend(uint8_t *data, size_t size, GeModelDesc *mdlDesc) {
   return ParseTlvList(data + sizeof(struct ModelExtendHead), extendDesc->len, mdlDesc);
 }
 
-Status ParseModelDescExtendInfo(const ModelData *modelData, size_t offset,
-                                void *data, size_t size, GeModelDesc *mdlDesc) {
+static Status ParseModelDescExtendInfo(const ModelData *modelData, size_t offset,
+                                       uint8_t *data, size_t size, GeModelDesc *mdlDesc) {
   if (modelData->flag == NEED_READ_FROM_FD) {
     return ParserPartionFromFd(modelData, offset, size, (void *)mdlDesc,
                                (ParseFromFd)ParseModelDescExtend);
@@ -524,7 +524,7 @@ Status MdlPartitionParse(const ModelData *modelData, GeModelDesc *mdlDesc) {
   for (size_t i = 0UL; i < partitionNum; ++i) {
     ModelPartitionMemInfo *partitionInfo = (ModelPartitionMemInfo *)(baseAddr + offset);
     size_t size = partitionInfo->mem_size;
-    void *data = partBaseAddr + partitionInfo->mem_offset;
+    uint8_t *data = partBaseAddr + partitionInfo->mem_offset;
     if ((partitionInfo->mem_offset > validLen) || (size == 0) ||
         (size > validLen - partitionInfo->mem_offset)) {
       GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "partition type %d, mem_size is %zu offset is %zu,"

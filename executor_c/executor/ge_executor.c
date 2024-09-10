@@ -159,7 +159,7 @@ Status GetModelDescInfoFromMem(const ModelData *modelData, ModelInOutInfo *info)
   return SUCCESS;
 }
 
-Status ModelDescInfoDepthCopy(GeModelDesc *mdlDesc, bool isInput, ModelInOutInfo *info) {
+static Status ModelDescInfoDepthCopy(GeModelDesc *mdlDesc, bool isInput, ModelInOutInfo *info) {
   Vector *descVector = isInput ? &info->input_desc : &info->output_desc;
   Vector *mdlDescVector = isInput ? &mdlDesc->ioInfo.input_desc : &mdlDesc->ioInfo.output_desc;
   size_t size;

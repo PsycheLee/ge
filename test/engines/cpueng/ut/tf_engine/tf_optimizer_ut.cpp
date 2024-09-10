@@ -23,6 +23,10 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/op_desc_utils_ex.h"
 #include "ge/ge_api_types.h"
+#include "graph/ge_context.h"
+#include "graph/ge_local_context.h"
+#include "graph/optimization_option.h"
+#include "register/optimization_option_registry.h"
 #include "common/sgt_slice_type.h"
 
 using namespace aicpu;
@@ -1092,4 +1096,76 @@ TEST(TfGraphOptimizer, InsertTfNodeDefToOp_Deterministic)
     ge::AttrUtils::GetBytes(op_desc_ptr, kTfNodeDef, buffer_2);
     std::string str2(reinterpret_cast<const char *>(buffer_2.GetData()), buffer_2.GetSize());
     ASSERT_EQ(str1, str2);
+}
+
+TEST(TfGraphOptimizer, OptimizeFusedGraphForOoLevel3_SUCCESS)
+{
+    std::map<std::string, std::string> ge_options = {{ge::OO_LEVEL, "O3"}};
+    const std::unordered_map<std::string, OoInfo> &registered_opt_table =
+      ge::OptionRegistry::GetInstance().GetRegisteredOptTable();
+    ge::GetThreadLocalContext().GetOo().Initialize(ge_options, registered_opt_table);
+    map<string, GraphOptimizerPtr> graphOptimizers;
+    GetGraphOptimizerObjs(graphOptimizers);
+    ASSERT_NE(graphOptimizers["aicpu_tf_optimizer"], nullptr);
+
+    shared_ptr<ComputeGraph> graphPtr = make_shared<ComputeGraph>("test_graph");
+    vector<int64_t> tensorShape = {1, 2, 3, 4};
+    GeTensorDesc tensor1(GeShape(tensorShape), FORMAT_NCHW, DT_INT32);
+    AttrUtils::SetListInt(tensor1, "ref_port_index", {1, 1, 1});
+    tensor1.SetOriginFormat(FORMAT_NCHW);
+    tensor1.SetOriginShape(GeShape(tensorShape));
+
+    OpDescPtr opDescPtr0 = make_shared<OpDesc>("placeholder", "PlaceHolder");
+    opDescPtr0->AddOutputDesc("z", tensor1);
+    auto node1 = graphPtr->AddNode(opDescPtr0);
+
+    OpDescPtr Op1DescPtr = make_shared<OpDesc>("add1", "Add");
+    Op1DescPtr->AddOutputDesc("z", tensor1);
+    auto node2 = graphPtr->AddNode(Op1DescPtr);
+    node2->AddLinkFrom(node1);
+
+    OpDescPtr Op2DescPtr = make_shared<OpDesc>("add2", "Add");
+    Op2DescPtr->AddOutputDesc("z", tensor1);
+    auto node3 = graphPtr->AddNode(Op2DescPtr);
+    node3->AddLinkFrom(node2);
+    map<string, string> options;
+    options[SOC_VERSION] = "Ascend910";
+    ASSERT_EQ(graphOptimizers["aicpu_tf_optimizer"]->Initialize(options, nullptr), SUCCESS);
+    ASSERT_EQ(graphOptimizers["aicpu_tf_optimizer"]->OptimizeFusedGraph(*(graphPtr.get())), SUCCESS);
+}
+
+TEST(TfGraphOptimizer, OptimizeFusedGraphForOoLevel1_SUCCESS)
+{
+    std::map<std::string, std::string> ge_options = {{ge::OO_LEVEL, "O1"}};
+    const std::unordered_map<std::string, OoInfo> &registered_opt_table =
+      ge::OptionRegistry::GetInstance().GetRegisteredOptTable();
+    ge::GetThreadLocalContext().GetOo().Initialize(ge_options, registered_opt_table);
+    map<string, GraphOptimizerPtr> graphOptimizers;
+    GetGraphOptimizerObjs(graphOptimizers);
+    ASSERT_NE(graphOptimizers["aicpu_tf_optimizer"], nullptr);
+
+    shared_ptr<ComputeGraph> graphPtr = make_shared<ComputeGraph>("test_graph");
+    vector<int64_t> tensorShape = {1, 2, 3, 4};
+    GeTensorDesc tensor1(GeShape(tensorShape), FORMAT_NCHW, DT_INT32);
+    AttrUtils::SetListInt(tensor1, "ref_port_index", {1, 1, 1});
+    tensor1.SetOriginFormat(FORMAT_NCHW);
+    tensor1.SetOriginShape(GeShape(tensorShape));
+
+    OpDescPtr opDescPtr0 = make_shared<OpDesc>("placeholder", "PlaceHolder");
+    opDescPtr0->AddOutputDesc("z", tensor1);
+    auto node1 = graphPtr->AddNode(opDescPtr0);
+
+    OpDescPtr Op1DescPtr = make_shared<OpDesc>("add1", "Add");
+    Op1DescPtr->AddOutputDesc("z", tensor1);
+    auto node2 = graphPtr->AddNode(Op1DescPtr);
+    node2->AddLinkFrom(node1);
+
+    OpDescPtr Op2DescPtr = make_shared<OpDesc>("add2", "Add");
+    Op2DescPtr->AddOutputDesc("z", tensor1);
+    auto node3 = graphPtr->AddNode(Op2DescPtr);
+    node3->AddLinkFrom(node2);
+    map<string, string> options;
+    options[SOC_VERSION] = "Ascend910";
+    ASSERT_EQ(graphOptimizers["aicpu_tf_optimizer"]->Initialize(options, nullptr), SUCCESS);
+    ASSERT_EQ(graphOptimizers["aicpu_tf_optimizer"]->OptimizeFusedGraph(*(graphPtr.get())), SUCCESS);
 }

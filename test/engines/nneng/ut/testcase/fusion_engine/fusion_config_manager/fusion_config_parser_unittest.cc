@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 #include "fe_llt_utils.h"
+#include "common/aicore_util_constants.h"
 #define protected public
 #define private public
 #include "graph/ge_tensor.h"
@@ -25,6 +26,7 @@
 #include "common/configuration.h"
 #include "common/util/op_info_util.h"
 #include "fusion_config_manager/fusion_config_parser.h"
+#include "register/optimization_option_registry.h"
 #include "register/graph_optimizer/buffer_fusion/buffer_fusion_pass_registry.h"
 #include "register/graph_optimizer/graph_fusion/fusion_pass_manager/fusion_pass_registry.h"
 #undef private
@@ -284,4 +286,17 @@ TEST_F(UTestFusionConfigParser, fusion_switch_07) {
   fusionConfigParserPtr->GetFusionPassNameBySwitch("UBFusion", false, close_ub_fusion_vec);
   vector<string> expect_ub_fusion_vec = {"TbeDxFixpipeFusionPass", "TbeMatmulFixPipeFusionPass"};
   EXPECT_EQ(close_ub_fusion_vec, expect_ub_fusion_vec);
+}
+
+TEST_F(UTestFusionConfigParser, fusion_switch_with_compile_level_1) {
+  FusionConfigParserPtr fusionConfigParserPtr = std::make_unique<FusionConfigParser>(fe::AI_CORE_NAME);
+  fusionConfigParserPtr->ParseFusionConfigFile();
+
+  bool ret = false;
+  ret = fusionConfigParserPtr->GetFusionSwitchByName("DEFAULT_OPEN_PASS1", "GraphFusion");
+  EXPECT_EQ(ret, true);
+  ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_[fe::kComLevelO1Opt] = fe::kStrFalse;
+  ret = fusionConfigParserPtr->GetFusionSwitchByName("DEFAULT_OPEN_PASS1", "GraphFusion");
+  EXPECT_EQ(ret, false);
+  ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_.clear();
 }

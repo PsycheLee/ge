@@ -32,8 +32,10 @@
 #include "fusion_config_manager/fusion_config_parser.h"
 #include "graph/ge_context.h"
 #include "ge/ge_api_types.h"
+#include "common/aicore_util_constants.h"
 #include "fusion_manager/fusion_manager.h"
 #include "graph/ge_local_context.h"
+#include "register/optimization_option_registry.h"
 #undef private
 #undef protected
 
@@ -1865,4 +1867,10 @@ TEST_F(configuration_st, session_graph_config_params_04) {
   EXPECT_EQ(precision_mode, "allow_fp32_to_fp16");
   ret = FEContextUtils::GetPrecisionMode(precision_mode);
   EXPECT_EQ(ret, SUCCESS);
+
+  config.SetEnableSmallChannel(true);
+  ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_[fe::kComLevelO1Opt] = fe::kStrFalse;
+  config.RefreshSmallChannel();
+  EXPECT_EQ(config.IsEnableSmallChannel(), false);
+  ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_.clear();
 }

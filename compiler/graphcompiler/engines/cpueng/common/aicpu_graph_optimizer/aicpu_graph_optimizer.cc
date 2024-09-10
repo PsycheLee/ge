@@ -42,7 +42,7 @@ const string kMemoryCopy = "MemcpyAsync";
 const string kHostAicpuExecPlacement = "HostAicpu";
 const string kDeviceAicpuExecPlacement = "DeviceAicpu";
 const uint8_t kImplementOnDevice = 2;
-const std::string AICPU_NAME_BLOCKING_OP_TIMEOUT = "_blocking_op_timeout";
+const std::string kOpsParallel = "aicpu_ops_parallel";
 }
 
 namespace aicpu {
@@ -89,8 +89,13 @@ ge::Status AicpuGraphOptimizer::Initialize(const map<string, string> &options,
       AICPUE_LOGD("cust_op_infos_ size is %zu", cust_op_infos_.size());
     }
   }
-  // get ops parallel rule info
-  GetOpsParallelRule();
+
+  GetGetOpsParallelOoLevel();
+
+  if (is_op_parallel_oo_enable_) {
+    // get ops parallel rule info
+    GetOpsParallelRule();
+  }
 
   // get host aicpu run mode and cpu computing ratio
   GetHostAicpuOpsRunMode();
@@ -118,6 +123,21 @@ ge::Status AicpuGraphOptimizer::GetAttributes(
     GraphOptimizerAttribute &attrs) const {
   attrs.engineName = engine_name_;
   return SUCCESS;
+}
+
+void AicpuGraphOptimizer::GetGetOpsParallelOoLevel() {                                 
+  std::string opt_value;
+  auto status = GetThreadLocalContext().GetOo().GetValue(kOpsParallel, opt_value);
+  AICPUE_LOGI("Get option[%s], opt_value[%s], status[%u].",
+               kOpsParallel.c_str(), opt_value.c_str(), status);
+  // 注册时未指定对应级别value或者获取到与注册不相等Value
+  if (opt_value == "false") {
+    AICPUE_LOGI("ops parallel disable in current level.");
+    is_op_parallel_oo_enable_ = false;
+  } else {
+    is_op_parallel_oo_enable_ = true;
+  }
+  return;
 }
 
 ge::Status AicpuGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph &graph) {
@@ -482,7 +502,9 @@ ge::Status AicpuGraphOptimizer::OptimizeFusedGraph(ComputeGraph &graph) {
     GraphOptimizerUtils::DumpGraph(graph, suffix);
   }
 
-  SetStreamLabelForOpsParallel(graph);
+  if (is_op_parallel_oo_enable_) {
+    SetStreamLabelForOpsParallel(graph);
+  }
 
   for (auto optimizer : optimizer_map_) {
     AICPU_CHECK_RES(optimizer.second->OptimizeFusedGraph(graph, all_op_info_))
@@ -672,8 +694,14 @@ void AicpuGraphOptimizer::SetAicpuAsyncOpTimeout(const ge::OpDescPtr &op_desc_pt
   static unordered_map<std::string, int64_t> async_ops_timeout = {{"OutfeedEnqueueOpV2", 0}};
   auto op_iter = async_ops_timeout.find(op_type);
   if (op_iter != async_ops_timeout.end()) {
-    (void)ge::AttrUtils::SetInt(op_desc_ptr, AICPU_NAME_BLOCKING_OP_TIMEOUT, op_iter->second);
+    (void)ge::AttrUtils::SetInt(op_desc_ptr, ATTR_NAME_BLOCKING_OP_TIMEOUT, op_iter->second);
     AICPUE_LOGI("Set op:%s timeout:%d", op_type.c_str(), op_iter->second);
   }
 }
+
+REG_OPTION(kOpsParallel)
+    .LEVELS(ge::OoLevel::kO0)
+    .DEFAULT_VALUES({{ge::OoLevel::kO0, "false"}, {ge::OoLevel::kO1, "false"},
+                     {ge::OoLevel::kO2, "true"}, {ge::OoLevel::kO3, "true"}});
+
 }  // namespace aicpu

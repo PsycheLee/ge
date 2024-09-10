@@ -23,13 +23,13 @@ uint32_t GenerateModelId(void) {
   return mmValueInc(&g_max_model_id, 1);
 }
 
-int32_t ModelDescRefObjCmp(void *a, void *b, void *appInfo) {
+static int32_t ModelDescRefObjCmp(void *a, void *b, void *appInfo) {
   (void)appInfo;
   // GE make sure a b not NULL
   return (int32_t)(*(ModelDescRefObj**)a)->modelDesc.modelId - (int32_t)(*(ModelDescRefObj**)b)->modelDesc.modelId;
 }
 
-void FreeModelDescMem(GeModelDesc *modelDesc) {
+static void FreeModelDescMem(GeModelDesc *modelDesc) {
   if ((modelDesc->innerPtrState & INNER_TBE_KERNELS_PTR) != 0) {
     (void)rtFree(modelDesc->part.kernelPtr);
     modelDesc->part.kernelPtr = NULL;
@@ -75,12 +75,12 @@ void DestoryModelDesc(GeModelDesc *modelDesc) {
   FreeModelDescMem(modelDesc);
 }
 
-void DestoryModelDescRef(RefObj *refObj) {
+static void DestoryModelDescRef(RefObj *refObj) {
   DestoryModelDesc(GetRefObjVal(refObj));
   mmFree(GET_MAIN_BY_MEMBER(refObj, ModelDescRefObj, refObj));
 }
 
-void DestoryModelDescRefObj(void *ptr) {
+static void DestoryModelDescRefObj(const void *ptr) {
   ModelDescRefObj *mdlDescRefObj = *(ModelDescRefObj **)ptr;
   ReleaseObjRef(&mdlDescRefObj->refObj, DestoryModelDescRef);
 }

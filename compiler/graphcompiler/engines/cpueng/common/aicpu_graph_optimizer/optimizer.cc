@@ -14,6 +14,8 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/op_desc_utils_ex.h"
 #include "graph/utils/type_utils.h"
+#include "graph/ge_local_context.h"
+#include "graph/ge_context.h"
 #include "util/constant.h"
 #include "util/log.h"
 #include "util/util.h"
@@ -31,6 +33,7 @@ constexpr uint64_t kOpCheckModeOff = 0;
 constexpr uint64_t kOpCheckModeOn = 1;
 constexpr int64_t kFormatAgnostic = 1;
 constexpr int64_t kShape4d = 4;
+const std::string kTfOpFussion = "tf_op_fussion";
 
 const set<Format> kGeFormatSet = {Format::FORMAT_NCHW, Format::FORMAT_NHWC, Format::FORMAT_ND};
 
@@ -64,6 +67,20 @@ Status Optimizer::GetFrameworkOpType(const OpDescPtr &op_desc_ptr,
   ge::OpDescUtilsEx::SetType(const_cast<OpDescPtr &>(op_desc_ptr), original_type);
   op_type = original_type;
   return SUCCESS;
+}
+
+void Optimizer::GetTfOpFussionOoLevel() {                                   
+  std::string opt_value;
+  auto status = GetThreadLocalContext().GetOo().GetValue(kTfOpFussion, opt_value);
+  AICPUE_LOGI("Get option[%s], opt_value[%s], status[%u].",
+               kTfOpFussion.c_str(), opt_value.c_str(), status);
+  if (opt_value == "false") {
+    AICPUE_LOGI("Tf op fussion may be disable in current level.");
+    is_tf_op_fussion_oo_enable_ = false;
+  } else {
+    is_tf_op_fussion_oo_enable_ = true;
+  }
+  return;
 }
 
 void Optimizer::InitOpCheckMode() {
@@ -293,4 +310,9 @@ void Optimizer::GetFormat(const map<string, string> &formats,
     format = ge::FORMAT_ND;
   }
 }
+
+REG_OPTION(kTfOpFussion)
+  .LEVELS(ge::OoLevel::kO0)
+  .DEFAULT_VALUES({{ge::OoLevel::kO0, "false"}, {ge::OoLevel::kO1, "false"},
+                   {ge::OoLevel::kO2, "true"}, {ge::OoLevel::kO3, "true"}});
 }  // namespace aicpu

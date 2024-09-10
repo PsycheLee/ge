@@ -39,7 +39,8 @@ static void *ModelGetIoAddr(uint32_t in_nums, uint32_t out_nums,
   }
   uint64_t *ioa_src_addr = output_data->io_addr;
   for (size_t i = 0UL; i < in_nums; ++i) {
-    ioa_src_addr[i] = (uint64_t)(uintptr_t)(((DataBlob *)(ConstVectorAt(&input_data->blobs, i)))->dataBuffer->data);
+    ioa_src_addr[i] =
+        (uint64_t)(uintptr_t)(((const DataBlob *)(ConstVectorAt(&input_data->blobs, i)))->dataBuffer->data);
   }
   uint32_t index = in_nums;
   for (size_t i = 0UL; i < out_nums; ++i) {
@@ -54,8 +55,8 @@ static void *ModelGetIoAddr(uint32_t in_nums, uint32_t out_nums,
   return (void *)ioa_src_addr;
 }
 
-Status ModelExecute(ExecHandleDesc *execDesc, bool sync, const InputData *input_data, OutputData *output_data,
-                    GeModelDesc *mdlDesc) {
+static Status ModelExecute(ExecHandleDesc *execDesc, bool sync, const InputData *input_data, OutputData *output_data,
+                           GeModelDesc *mdlDesc) {
   uint32_t sqid;
   Status rtRet = (Status)rtStreamGetSqid((rtStream_t)execDesc->stream, &sqid);
   if (rtRet != SUCCESS) {

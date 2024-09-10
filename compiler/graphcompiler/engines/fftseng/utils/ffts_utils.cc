@@ -421,6 +421,15 @@ bool IsMemoryEmpty(const ge::GeTensorDesc &tensor_desc) {
   return memory_size_calc_type == static_cast<int64_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY);
 }
 
+const std::vector<std::string> kRootGraphDataOpSet = {"Data", "RefData"};
+bool IsRootGraphData(const std::string &op_node_type) {
+  auto iter = std::find(kRootGraphDataOpSet.begin(), kRootGraphDataOpSet.end(), op_node_type);
+  if (iter != kRootGraphDataOpSet.end()) {
+    return true;
+  }
+  return false;
+}
+
 void CalcAllTensorSize(const ge::NodePtr &node, int64_t &cache_size) {
   FFTS_CHECK(node == nullptr || node->GetOpDesc() == nullptr, FFTS_LOGE("Node is nullptr!"), return);
   ge::OpDescPtr node_desc = node->GetOpDesc();

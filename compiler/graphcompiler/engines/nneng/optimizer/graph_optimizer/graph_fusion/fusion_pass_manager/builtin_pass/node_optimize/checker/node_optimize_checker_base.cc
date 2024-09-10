@@ -8,7 +8,6 @@
  * ===================================================================================================================*/
 
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/node_optimize/checker/node_optimize_checker_base.h"
-#include "graph/utils/op_type_utils.h"
 namespace fe {
 bool NodeOptimizeCheckerBase::IsDimC(const ge::NodePtr &node_ptr, const string &dim_attr, bool is_input) const {
   ge::OpDescPtr op_desc_ptr = node_ptr->GetOpDesc();
@@ -106,7 +105,7 @@ bool NodeOptimizeCheckerBase::IsInputNotData(const ge::NodePtr &node_ptr) const 
   if (input_node == nullptr) {
     return false;
   }
-  if (ge::OpTypeUtils::IsDataNode(input_node->GetOpDesc()->GetType())) {
+  if (IsRootGraphData(input_node->GetOpDesc()->GetType())) {
     return false;
   }
   return true;

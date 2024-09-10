@@ -20,6 +20,8 @@
 #include "common/platform_utils.h"
 #include "common/fe_context_utils.h"
 #include "common/fe_report_error.h"
+#include "common/aicore_util_constants.h"
+#include "register/optimization_option_registry.h"
 #include "common/config_parser/op_cust_dtypes_config_parser.h"
 #include "common/config_parser/op_impl_mode_config_parser.h"
 #include "common/config_parser/modify_mixlist_config_parser.h"
@@ -28,6 +30,7 @@
 #include "ge_common/ge_api_types.h"
 #include "graph/ge_context.h"
 #include "graph/tuning_utils.h"
+#include "graph/ge_local_context.h"
 #include "framework/common/ge_types.h"
 namespace fe {
 namespace {
@@ -41,6 +44,16 @@ enum OpStoreInfoIndex {
     ID_IS_FULL_PATH,      // ascend_custom_opp_path
     IDX_BOTTOM
 };
+
+std::map<ge::OoLevel, std::string> opt_values = {
+    {ge::OoLevel::kO0, kStrFalse},
+    {ge::OoLevel::kO1, kStrFalse},
+    {ge::OoLevel::kO2, kStrTrue},
+    {ge::OoLevel::kO3, kStrTrue}
+};
+REG_OPTION(kComLevelO1Opt)
+    .LEVELS(ge::OoLevel::kO0)
+    .DEFAULT_VALUES(opt_values);
 
 const size_t kHardwareInfoLen = 2;
 const float kDefaultCompressRatioThreshold = 0.8;
@@ -1420,6 +1433,7 @@ Status Configuration::RefreshParameters() {
     FE_LOGE("Fail to refresh mixlist from context.");
     return ret;
   }
+  RefreshSmallChannel();
   return SUCCESS;
 }
 
@@ -1433,6 +1447,16 @@ Status Configuration::InitDebugConfigParam() {
 Status Configuration::RefreshImplMode() {
   FE_CHECK_NOTNULL(impl_mode_parser_);
   return impl_mode_parser_->InitializeFromContext();
+}
+
+void Configuration::RefreshSmallChannel() {
+  std::string opt_val;
+  (void)ge::GetThreadLocalContext().GetOo().GetValue(kComLevelO1Opt, opt_val);
+  if (opt_val == kStrFalse) {
+    FE_LOGI("Force close small channel in current compile level.");
+    SetEnableSmallChannel(false);
+  }
+  return;
 }
 
 Status Configuration::RefreshCustDtypes() {

@@ -20,6 +20,7 @@
 #include "common/util/json_util.h"
 #include "common/fe_type_utils.h"
 #include "fusion_rule_manager/fusion_rule_parser/fusion_rule_parser_utils.h"
+#include "graph/ge_local_context.h"
 #include "register/graph_optimizer/buffer_fusion/buffer_fusion_pass_registry.h"
 #include "register/graph_optimizer/graph_fusion/fusion_pass_manager/fusion_pass_registry.h"
 
@@ -154,7 +155,16 @@ bool FusionConfigParser::GetFusionSwitchByName(const std::string &pass_name, con
     return IsPassAttrTypeOn(pass_attr, PassAttrType::SINGLE_OP_SCENE_MUST_ON);
   }
 
-  // 5. default pass switch is on
+  // 5. todo: ge.option check if is open
+  // 6. check global level
+  std::string opt_val;
+  (void)ge::GetThreadLocalContext().GetOo().GetValue(kComLevelO1Opt, opt_val);
+  if (opt_val == kStrFalse) {
+    FE_LOGD("The fusion_pass[%s] is not allowed in current level.", pass_name.c_str());
+    return false;
+  }
+
+  // 7. default pass switch is on
   FE_LOGD("The pass switch of [%s] will be on by default.", pass_name.c_str());
   return true;
 }

@@ -15,7 +15,6 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph_optimizer/spacesize_calculator/tensor_compute_util.h"
 #include "common/fe_utils.h"
-#include "graph/utils/op_type_utils.h"
 
 namespace fe {
 const uint64_t ONE_KILO_BYTE = 1024;  // 1KB
@@ -167,7 +166,7 @@ bool L2FusionComm::CheckData(const ge::OpDescPtr &op_desc) {
       return false;
     }
 
-    if (ge::OpTypeUtils::IsDataNode(parent_op_type)) {
+    if (IsRootGraphData(parent_op_type)) {
       return true;
     }
   }
@@ -197,7 +196,7 @@ bool L2FusionComm::IsNonValidOp(const ge::NodePtr &node) {
 }
 
 bool L2FusionComm::IsNonValidOpOrData(const ge::NodePtr &node) {
-  bool is_data = ge::OpTypeUtils::IsDataNode(node->GetType()) || CheckData(node->GetOpDesc());
+  bool is_data = IsRootGraphData(node->GetType()) || CheckData(node->GetOpDesc());
   FE_LOGD("Node named %s, op type is %s, is_data value is %d.", node->GetName().c_str(), node->GetType().c_str(),
           is_data);
 

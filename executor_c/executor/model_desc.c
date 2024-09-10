@@ -89,13 +89,14 @@ Status GetModelMemAndWeightSize(const ModelData *modelData, size_t *workSize, si
   return SUCCESS;
 }
 
-Status GetPartitionSizeFromMem(const ModelData *modelData, uint32_t partitionNum, GePartitionSize *mdlPartitionSize) {
+static Status GetPartitionSizeFromMem(const ModelData *modelData,
+                                      uint32_t partitionNum, GePartitionSize *mdlPartitionSize) {
   size_t offset = sizeof(ModelFileHeader) + sizeof(ModelPartitionTable);
   size_t base_offset = offset + partitionNum * sizeof(ModelPartitionMemInfo);
   uint64_t validLen = modelData->modelLen - base_offset;
 
   for (uint32_t i = 0; i < partitionNum; i++) {
-    ModelPartitionMemInfo *partitionMemInfo = (ModelPartitionMemInfo *)(modelData->modelData + offset);
+    ModelPartitionMemInfo *partitionMemInfo = (ModelPartitionMemInfo *)((uint8_t *)modelData->modelData + offset);
     if ((partitionMemInfo->mem_size == 0) || (partitionMemInfo->mem_offset + partitionMemInfo->mem_size > validLen)) {
       GELOGE(ACL_ERROR_GE_INTERNAL_ERROR,
              "partition type %d, mem_size is %zu offset is %zu, model_len is %zu, invalid",
@@ -120,7 +121,8 @@ Status GetPartitionSizeFromMem(const ModelData *modelData, uint32_t partitionNum
         mdlPartitionSize->dynamicTaskSize = (size_t)partitionMemInfo->mem_size;
         break;
       case PRE_MODEL_DESC: {
-        ModelDesc *modelDesc = (ModelDesc *)(modelData->modelData + base_offset + partitionMemInfo->mem_offset);
+        ModelDesc *modelDesc =
+            (ModelDesc *)((uint8_t *)modelData->modelData + base_offset + partitionMemInfo->mem_offset);
         mdlPartitionSize->workSize = (size_t)modelDesc->workspace_size;
         mdlPartitionSize->modelDescSize = sizeof(ModelDesc);
         break;
@@ -133,7 +135,7 @@ Status GetPartitionSizeFromMem(const ModelData *modelData, uint32_t partitionNum
   return SUCCESS;
 }
 
-Status GetPartitionSizeFromFd(mmFileHandle *fd, uint32_t partitionNum, GePartitionSize *mdlPartitionSize) {
+static Status GetPartitionSizeFromFd(mmFileHandle *fd, uint32_t partitionNum, GePartitionSize *mdlPartitionSize) {
   size_t offset = sizeof(ModelFileHeader) + sizeof(ModelPartitionTable);
   ModelPartitionMemInfo partitionMemInfos[MAX_PARTITION_NUM];
   size_t len = sizeof(ModelPartitionMemInfo) * partitionNum;

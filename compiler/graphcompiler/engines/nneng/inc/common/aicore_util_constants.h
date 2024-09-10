@@ -279,5 +279,7 @@ const std::map<int64_t, std::string> kOpImplIntToStr{
     {0x20, "enable_float_32_execution"},
     {0x40, "enable_hi_float_32_execution"}
 };
+
+constexpr const char* kComLevelO1Opt = "fe_compile_o1_opt";
 }  // namespace fe
 #endif  // FUSION_ENGINE_INC_COMMON_AICORE_UTIL_CONSTANTS_H_

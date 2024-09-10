@@ -169,6 +169,10 @@ bool CheckFileEmpty(const std::string &file_name) {
   return false;
 }
 
+bool IsRootGraphData(const std::string &op_node_type) {
+  return std::find(kRootGraphDataOpSet.begin(), kRootGraphDataOpSet.end(), op_node_type) != kRootGraphDataOpSet.end();
+}
+
 bool IsHeavyDataOp(const std::string &op_type) {
   return kHeavyDataOpType.count(op_type) != 0;
 }

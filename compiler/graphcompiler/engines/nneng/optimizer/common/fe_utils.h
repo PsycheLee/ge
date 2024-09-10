@@ -65,6 +65,8 @@ bool IsHeavyFormatMatmul(const ge::NodePtr &node);
  */
 bool CheckFileEmpty(const std::string &file_name);
 
+bool IsRootGraphData(const std::string &op_node_type);
+
 bool IsHeavyDataOp(const std::string &op_type);
 
 int GetDataTypeBits(const ge::DataType data_type);
