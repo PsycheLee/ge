@@ -18,6 +18,7 @@
 #include "expand_dimension.h"
 #include "faker/space_registry_faker.h"
 #include "exe_graph/runtime/gert_tensor_data.h"
+#include "runtime/v2/engine/aicore/kernel/set_output_shape_kernel.h"
 
 namespace gert {
 namespace kernel {
@@ -228,9 +229,13 @@ TEST_F(InferShapeKernelTest, test_InferShape_infer_fun_return_failed) {
   ASSERT_EQ(registry.FindKernelFuncs("InferShape")->run_func(run_context), 0x01);
 }
 
-TEST_F(InferShapeKernelTest, test_set_output_shape_success) {
-  uint32_t shape_data[18] = {4,5,6,7,8,1,1,1,1,5,11,12,13,14,15,1,1,1};
-  auto shape_tensor_data = std::make_unique<GertTensorData>(shape_data, 0U, kTensorPlacementEnd, -1);
+TEST_F(InferShapeKernelTest, test_set_output_shape_success_001) {
+  uint64_t shape_data[18] = {
+      2147483652, 5,  6,  7,  8,  1,  1, 1, 1,
+      2147483653, 11, 12, 13, 14, 15, 1, 1, 1
+  };
+  size_t shapebuffer_addr_size = 2 * sizeof(uint64_t) * 26;  
+  auto shape_tensor_data = std::make_unique<GertTensorData>(shape_data, shapebuffer_addr_size, kTensorPlacementEnd, -1);
   auto run_context = KernelRunContextFaker().KernelIONum(1, 2).NodeIoNum(1, 2).Build();
   StorageShape output1{{1,2,3,4}, {1,2,3,4}};
   StorageShape output2{{1,2,3,4}, {1,2,3,4}};
@@ -266,13 +271,75 @@ TEST_F(InferShapeKernelTest, test_set_output_shape_success) {
   ASSERT_EQ(msgs.size(), 2U);
 }
 
-TEST_F(InferShapeKernelTest, test_set_output_shape_fail) {
-  uint32_t shape_data[18] = {9,5,6,7,8,1,1,1,1};
-  auto shape_tensor_data = std::make_unique<GertTensorData>(shape_data, 0U, kTensorPlacementEnd, -1);
-  auto run_context = KernelRunContextFaker().KernelIONum(1, 1).NodeIoNum(1, 1).Build();
-  StorageShape output{{1,2,3,4}, {1,2,3,4}};
+TEST_F(InferShapeKernelTest, test_set_output_shape_success_002) {
+  uint32_t shape_data[36] = {
+      4, 5,  6,  7,  8,  1,  1, 1, 1,
+      5, 11, 12, 13, 14, 15, 1, 1, 1
+  };
+  size_t shapebuffer_addr_size = 2 * sizeof(uint64_t) * 9;
+  auto shape_tensor_data = std::make_unique<GertTensorData>(shape_data, shapebuffer_addr_size, kTensorPlacementEnd, -1);
+  auto run_context = KernelRunContextFaker().KernelIONum(1, 2).NodeIoNum(1, 2).Build();
+  StorageShape output1{{1,2,3,4}, {1,2,3,4}};
+  StorageShape output2{{1,2,3,4}, {1,2,3,4}};
   run_context.value_holder[0].Set(shape_tensor_data.get(), nullptr);
-  run_context.value_holder[1].Set(&output, nullptr);
+  run_context.value_holder[1].Set(&output1, nullptr);
+  run_context.value_holder[2].Set(&output2, nullptr);
+  ASSERT_EQ(kernel::SetOutputShape(run_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(output1.GetStorageShape().GetDimNum(), 4);
+  ASSERT_EQ(output1.GetOriginShape().GetDimNum(), 4);
+  ASSERT_EQ(output1.GetStorageShape().GetDim(0), 5);
+  ASSERT_EQ(output1.GetStorageShape().GetDim(1), 6);
+  ASSERT_EQ(output1.GetStorageShape().GetDim(2), 7);
+  ASSERT_EQ(output1.GetStorageShape().GetDim(3), 8);
+  ASSERT_EQ(output1.GetOriginShape().GetDim(0), 5);
+  ASSERT_EQ(output1.GetOriginShape().GetDim(1), 6);
+  ASSERT_EQ(output1.GetOriginShape().GetDim(2), 7);
+  ASSERT_EQ(output1.GetOriginShape().GetDim(3), 8);
+
+  ASSERT_EQ(output2.GetStorageShape().GetDimNum(), 5);
+  ASSERT_EQ(output2.GetOriginShape().GetDimNum(), 5);
+  ASSERT_EQ(output2.GetStorageShape().GetDim(0), 11);
+  ASSERT_EQ(output2.GetStorageShape().GetDim(1), 12);
+  ASSERT_EQ(output2.GetStorageShape().GetDim(2), 13);
+  ASSERT_EQ(output2.GetStorageShape().GetDim(3), 14);
+  ASSERT_EQ(output2.GetStorageShape().GetDim(4), 15);
+  ASSERT_EQ(output2.GetOriginShape().GetDim(0), 11);
+  ASSERT_EQ(output2.GetOriginShape().GetDim(1), 12);
+  ASSERT_EQ(output2.GetOriginShape().GetDim(2), 13);
+  ASSERT_EQ(output2.GetOriginShape().GetDim(3), 14);
+  ASSERT_EQ(output2.GetOriginShape().GetDim(4), 15);
+  auto set_output_shape = KernelRegistry::GetInstance().FindKernelFuncs("SetOutputShape");
+  auto msgs = set_output_shape->trace_printer(run_context);
+  ASSERT_EQ(msgs.size(), 2U);
+}
+
+TEST_F(InferShapeKernelTest, test_set_output_shape_fail_001) {
+  uint64_t shape_data[18] = {
+      2147483698, 5,  6,  7,  8,  1,  1, 1, 1,
+      2147483698, 11, 12, 13, 14, 15, 1, 1, 1
+  };
+  size_t shapebuffer_addr_size = 2 * sizeof(uint64_t) * 9;
+  auto shape_tensor_data = std::make_unique<GertTensorData>(shape_data, shapebuffer_addr_size, kTensorPlacementEnd, -1);
+  auto run_context = KernelRunContextFaker().KernelIONum(1, 2).NodeIoNum(1, 2).Build();
+  StorageShape output1{{1,2,3,4}, {1,2,3,4}};
+  StorageShape output2{{1,2,3,4}, {1,2,3,4}};
+  run_context.value_holder[0].Set(shape_tensor_data.get(), nullptr);
+  run_context.value_holder[1].Set(&output1, nullptr);
+  run_context.value_holder[2].Set(&output2, nullptr);
+  ASSERT_EQ(kernel::SetOutputShape(run_context), ge::GRAPH_FAILED);
+}
+
+TEST_F(InferShapeKernelTest, test_set_output_shape_fail_002) {
+  uint32_t shape_data[36] = {50, 5,  6,  7,  8,  1,  1, 1, 1,
+                             50, 11, 12, 13, 14, 15, 1, 1, 1};
+  size_t shapebuffer_addr_size = 2 * sizeof(uint64_t) * 9;
+  auto shape_tensor_data = std::make_unique<GertTensorData>(shape_data, shapebuffer_addr_size, kTensorPlacementEnd, -1);
+  auto run_context = KernelRunContextFaker().KernelIONum(1, 2).NodeIoNum(1, 2).Build();
+  StorageShape output1{{1,2,3,4}, {1,2,3,4}};
+  StorageShape output2{{1,2,3,4}, {1,2,3,4}};
+  run_context.value_holder[0].Set(shape_tensor_data.get(), nullptr);
+  run_context.value_holder[1].Set(&output1, nullptr);
+  run_context.value_holder[2].Set(&output2, nullptr);
   ASSERT_EQ(kernel::SetOutputShape(run_context), ge::GRAPH_FAILED);
 }
 }

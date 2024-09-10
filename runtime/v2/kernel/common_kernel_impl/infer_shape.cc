@@ -23,8 +23,6 @@
 namespace gert {
 namespace kernel {
 namespace {
-const size_t kMaxDimNum = 8U;
-const size_t kShapeBufferNum = kMaxDimNum + 1U;
 void ShapeToStringStream(std::stringstream &ss, const Shape &shape) {
   ss << "[";
   for (size_t j = 0U; j < shape.GetDimNum(); ++j) {
@@ -163,10 +161,6 @@ std::vector<std::string> InferShapeKernelTrace(const KernelContext *context) {
           PrintOutputShapeInfo(context)};
 }
 
-std::vector<std::string> SetOutputShapeKernelTrace(const KernelContext *context) {
-    return {PrintNodeType(context), PrintOutputShapeInfo(context)};
-}
-
 ge::graphStatus InferShape(KernelContext *context) {
   auto extend_context = reinterpret_cast<ExtendedKernelContext *>(context);
   auto compute_node_info = extend_context->GetComputeNodeInfo();
@@ -190,54 +184,7 @@ ge::graphStatus InferShape(KernelContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus SetOutputShape(KernelContext *context) {
-  auto shapebuffer_addr = context->GetInputValue<gert::GertTensorData *>(0);
-  auto extend_context = reinterpret_cast<ExtendedKernelContext *>(context);
-  auto compute_node_info = extend_context->GetComputeNodeInfo();
-  GE_ASSERT_NOTNULL(shapebuffer_addr);
-  GE_ASSERT_NOTNULL(compute_node_info);
-  const size_t output_size = compute_node_info->GetOutputsNum();
-  const size_t shapebuffer_size = output_size * sizeof(uint32_t) * kShapeBufferNum;
-  std::unique_ptr<uint8_t[]> host_shapebuffer(new (std::nothrow) uint8_t[shapebuffer_size]);
-  if (host_shapebuffer == nullptr) {
-    KLOGE("Fail to alloc host memory for op[%s, %s].",
-          compute_node_info->GetNodeName(), compute_node_info->GetNodeType());
-    return ge::GRAPH_FAILED;
-  }
-  const rtError_t ret = rtMemcpy(host_shapebuffer.get(), static_cast<uint64_t>(shapebuffer_size),
-                                 shapebuffer_addr->GetAddr(), static_cast<uint64_t>(shapebuffer_size),
-                                 RT_MEMCPY_DEVICE_TO_HOST);
-  if (ret != RT_ERROR_NONE) {
-    KLOGE("Fail to copy shape buffer data from device to host for op[%s, %s].",
-          compute_node_info->GetNodeName(), compute_node_info->GetNodeType());
-    return ge::GRAPH_FAILED;
-  }
-  const auto output_shapes_data = reinterpret_cast<uint32_t(*)[kShapeBufferNum]>(host_shapebuffer.get());
-  for (size_t i = 0U; i < output_size; ++i) {
-    auto output_shape = context->GetOutputPointer<StorageShape>(i);
-    if (output_shape == nullptr) {
-      continue;
-    }
-    const uint32_t dim_num = output_shapes_data[i][0];
-    if (dim_num > kMaxDimNum) {
-      KLOGE("Node[%s] output[%zu] dim_num=[%u] is greater than MaxDimNum[%zu]",
-            compute_node_info->GetNodeName(), i, dim_num, kMaxDimNum);
-      return ge::GRAPH_FAILED;
-    }
-    Shape& origin_shape = output_shape->MutableOriginShape();
-    Shape& storage_shape = output_shape->MutableStorageShape();
-    origin_shape.SetDimNum(0);
-    storage_shape.SetDimNum(0);
-    for (size_t j = 1U; j <= dim_num; ++j) {
-      origin_shape.AppendDim(static_cast<int64_t>(output_shapes_data[i][j]));
-      storage_shape.AppendDim(static_cast<int64_t>(output_shapes_data[i][j]));
-    }
-  }
-  return ge::GRAPH_SUCCESS;
-}
-
 REGISTER_KERNEL(InferShape).RunFunc(InferShape).OutputsCreator(BuildInferShapeOutputs)
     .TracePrinter(InferShapeKernelTrace);
-REGISTER_KERNEL(SetOutputShape).RunFunc(SetOutputShape).TracePrinter(SetOutputShapeKernelTrace);
 }  // namespace kernel
 }  // namespace gert

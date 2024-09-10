@@ -31,7 +31,7 @@ ge::graphStatus CalcAutoThreadInput(KernelContext *context, const ComputeNodeInf
     KLOGE("Anchor input indexes nullptr.");
     return ge::GRAPH_FAILED;
   }
-  auto indexes_vec = reinterpret_cast<const uint32_t*>(indexes->GetData());
+  auto indexes_vec = reinterpret_cast<const uint32_t *>(indexes->GetData());
   auto slice_in = context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(CalOffsetKey::INPUT_SLICE));
   if (slice_in == nullptr) {
     KLOGE("Anchor input slice nullptr.");
@@ -42,7 +42,7 @@ ge::graphStatus CalcAutoThreadInput(KernelContext *context, const ComputeNodeInf
     KLOGE("Slice num:%zu or input num:%zu is invalid.", slice_in->GetSize(), input_num);
     return ge::GRAPH_FAILED;
   }
-  auto slice_in_vec = reinterpret_cast<const Shape*>(slice_in->GetData());
+  auto slice_in_vec = reinterpret_cast<const Shape *>(slice_in->GetData());
   const size_t idx_num = indexes->GetSize();
   KLOGD("Cut input index num:%zu, input num:%zu.", idx_num, input_num);
   if (thread_dim == 1) {
@@ -84,7 +84,7 @@ ge::graphStatus CalcAutoThreadOutput(KernelContext *context, const ComputeNodeIn
     KLOGE("[Kernel][CalcAutoThreadOutput]Anchor output indexes nullptr.");
     return ge::GRAPH_FAILED;
   }
-  auto indexes_vec = reinterpret_cast<const uint32_t*>(indexes->GetData());
+  auto indexes_vec = reinterpret_cast<const uint32_t *>(indexes->GetData());
   auto slice_out = context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(CalOffsetKey::OUTPUT_SLICE));
   if (slice_out == nullptr) {
     KLOGE("[Kernel][CalcAutoThreadOutput]Anchor output slice nullptr.");
@@ -95,7 +95,7 @@ ge::graphStatus CalcAutoThreadOutput(KernelContext *context, const ComputeNodeIn
     KLOGE("[Kernel][CalcAutoThreadOutput]Slice num not equal to outputs num.");
     return ge::GRAPH_FAILED;
   }
-  auto slice_out_vec = reinterpret_cast<const Shape*>(slice_out->GetData());
+  auto slice_out_vec = reinterpret_cast<const Shape *>(slice_out->GetData());
   const size_t idx_num = indexes->GetSize();
   KLOGD("Cut output index num:%zu, output num:%zu.", idx_num, output_num);
   if (thread_dim == 1) {
@@ -164,7 +164,7 @@ ge::graphStatus AICoreGetAutoThreadParam(KernelContext *context) {
     KLOGE("Workspace ptr is null.");
     return ge::GRAPH_FAILED;
   }
-  auto workspace_vec = reinterpret_cast<const size_t*>(workspace->GetData());
+  auto workspace_vec = reinterpret_cast<const size_t *>(workspace->GetData());
   const size_t work_num = workspace->GetSize();
   if (count + work_num >= kMaxOffsetNum) {
     KLOGE("[Kernel][CalcAutoThreadWorkspace]Offset num over max size %zu.", kMaxOffsetNum);
@@ -175,8 +175,8 @@ ge::graphStatus AICoreGetAutoThreadParam(KernelContext *context) {
     auto_thread_param->offset_vec[count + j] = static_cast<uint64_t>(workspace_vec[j]);
   }
   auto_thread_param->input_output_num = count;
-  GELOGD("Cal param total offset num:%zu with thread dim:%u and schedule mode:%u.",
-         count, slice_num, static_cast<uint32_t>(auto_thread_param->schedule_mode));
+  GELOGD("Cal param total offset num:%zu with thread dim:%u and schedule mode:%u.", count, slice_num,
+         static_cast<uint32_t>(auto_thread_param->schedule_mode));
   return ge::GRAPH_SUCCESS;
 }
 
@@ -193,10 +193,12 @@ ge::graphStatus FillAutoThreadProfilingInfo(const KernelContext *context, Profil
   prof_info.SetBlockDim(block_dim);
   return ge::GRAPH_SUCCESS;
 }
-REGISTER_KERNEL(AICoreGetAutoThreadParam).RunFunc(AICoreGetAutoThreadParam).OutputsCreator(CreateThreadParam).
-    ProfilingInfoFiller(FillAutoThreadProfilingInfo);
+REGISTER_KERNEL(AICoreGetAutoThreadParam)
+    .RunFunc(AICoreGetAutoThreadParam)
+    .OutputsCreator(CreateThreadParam)
+    .ProfilingInfoFiller(FillAutoThreadProfilingInfo);
 
-inline void FillDataCtxDmu(rtFftsPlusDataCtx_t* ctx, const DataContextParam& data_para) {
+inline void FillDataCtxDmu(rtFftsPlusDataCtx_t *ctx, const DataContextParam &data_para) {
   GELOGD("NonTail length inner:%u, Tail length inner:%u.", data_para.nonTailLengthInner, data_para.tailLengthInner);
   ctx->nonTailLengthInner = data_para.nonTailLengthInner;
   ctx->nonTailNumInner = data_para.nonTailNumInner;
@@ -254,13 +256,13 @@ ge::graphStatus UpdateCmoCtxProc(const rtFftsPlusTaskInfo_t *task_info, const Co
     GELOGE(ge::FAILED, "Data context num less than windowsize.");
     return ge::GRAPH_FAILED;
   }
-  auto ctx_id_vec = reinterpret_cast<const uint32_t*>(ctx_ids->GetData());
-  rtFftsPlusComCtx_t *context_head = reinterpret_cast<rtFftsPlusComCtx_t*>(const_cast<void*>(task_info->descBuf));
+  auto ctx_id_vec = reinterpret_cast<const uint32_t *>(ctx_ids->GetData());
+  rtFftsPlusComCtx_t *context_head = reinterpret_cast<rtFftsPlusComCtx_t *>(const_cast<void *>(task_info->descBuf));
   uint16_t total_num = task_info->fftsPlusSqe->totalContextNum;
-  const auto &addr_base_vv = (type == 0) ? cmo_flush_data.flush_data->input_addr_vv :
-                              cmo_flush_data.flush_data->output_addr_vv;
-  const auto &thread_offset_v = (type == 0) ? cmo_flush_data.flush_data->input_offset :
-                                cmo_flush_data.flush_data->output_offset;
+  const auto &addr_base_vv =
+      (type == 0) ? cmo_flush_data.flush_data->input_addr_vv : cmo_flush_data.flush_data->output_addr_vv;
+  const auto &thread_offset_v =
+      (type == 0) ? cmo_flush_data.flush_data->input_offset : cmo_flush_data.flush_data->output_offset;
   uint32_t real_size = cmo_flush_data.real_size;
   if ((real_size >= kFFTSMaxThreadNum) || (real_size > cmo_flush_data.ori_window_size)) {
     GELOGE(ge::FAILED, "[FillDataCtx] Real size(%u) over threads(%zu)/ori_window(%u).", real_size, kFFTSMaxThreadNum,
@@ -280,7 +282,7 @@ ge::graphStatus UpdateCmoCtxProc(const rtFftsPlusTaskInfo_t *task_info, const Co
         GELOGE(ge::FAILED, "Data ctx[%u] over total num[%u].", ctx_Id, total_num);
         return ge::GRAPH_FAILED;
       }
-      auto data_ctx = reinterpret_cast<rtFftsPlusDataCtx_t*>(context_head + ctx_Id);
+      auto data_ctx = reinterpret_cast<rtFftsPlusDataCtx_t *>(context_head + ctx_Id);
       FillDataCtxDmu(data_ctx, data_para);
       uintptr_t para_base = addr_base_vv[data_para.index][j];
       FE_ASSERT_TRUE(para_base != 0U);
@@ -295,7 +297,7 @@ ge::graphStatus UpdateCmoCtxProc(const rtFftsPlusTaskInfo_t *task_info, const Co
 }
 
 ge::graphStatus GenerateInputCmoParam(KernelContext *context, size_t real_index, uint32_t index,
-    CmoFlushData &flush_data) {
+                                      CmoFlushData &flush_data) {
   if (index >= flush_data.no_tail_size_in || index >= flush_data.tail_size_in) {
     KLOGE("Input index is overflow.");
     return ge::GRAPH_FAILED;
@@ -330,8 +332,7 @@ ge::graphStatus GenerateInputCmoParam(KernelContext *context, size_t real_index,
     stride = kMaxBurstLen;
   }
   uint32_t dim0_val = non_tail_shape[0U];
-  if (GenerateDataCtxParam(dim0_val, flush_data.data_params[real_index], index, stride) !=
-      ge::GRAPH_SUCCESS) {
+  if (GenerateDataCtxParam(dim0_val, flush_data.data_params[real_index], index, stride) != ge::GRAPH_SUCCESS) {
     return ge::GRAPH_FAILED;
   }
   dim0_val = flush_data.tail_slice_in[index][0U];
@@ -339,8 +340,7 @@ ge::graphStatus GenerateInputCmoParam(KernelContext *context, size_t real_index,
 }
 
 ge::graphStatus GenerateOutputCmoParam(KernelContext *context, size_t real_index, uint32_t index,
-    CmoFlushData &flush_data)
-{
+                                       CmoFlushData &flush_data) {
   if (index >= flush_data.no_tail_size_out || index >= flush_data.tail_size_out) {
     KLOGE("[GenInputCmoParam]Output index is overflow.");
     return ge::GRAPH_FAILED;
@@ -375,23 +375,21 @@ ge::graphStatus GenerateOutputCmoParam(KernelContext *context, size_t real_index
     stride = kMaxBurstLen;
   }
   uint32_t dim0_val = non_tail_shape[0U];
-  if (GenerateDataCtxParam(dim0_val, flush_data.data_params[real_index], index,
-                           stride) != ge::GRAPH_SUCCESS) {
+  if (GenerateDataCtxParam(dim0_val, flush_data.data_params[real_index], index, stride) != ge::GRAPH_SUCCESS) {
     return ge::GRAPH_FAILED;
   }
   dim0_val = flush_data.tail_slice_out[index].GetDim(0U);
   return GenerateTailDataCtxParam(dim0_val, flush_data.data_params[real_index], stride);
 }
 
-inline ge::graphStatus GetCmoFlushDataEx(KernelContext *context, CmoFlushData &cmo_flush_data)
-{
+inline ge::graphStatus GetCmoFlushDataEx(KernelContext *context, CmoFlushData &cmo_flush_data) {
   auto tail_in = context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(UpdateKey::LAST_IN_SLICE));
   if (tail_in == nullptr) {
     KLOGE("[GenInputCmoParam]Tail slice of input is null.");
     return ge::GRAPH_FAILED;
   }
   cmo_flush_data.tail_size_in = tail_in->GetSize();
-  cmo_flush_data.tail_slice_in = reinterpret_cast<const Shape*>(tail_in->GetData());
+  cmo_flush_data.tail_slice_in = reinterpret_cast<const Shape *>(tail_in->GetData());
 
   auto non_tail_out = context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(UpdateKey::FIRST_OUT_SLICE));
   if (non_tail_out == nullptr) {
@@ -399,7 +397,7 @@ inline ge::graphStatus GetCmoFlushDataEx(KernelContext *context, CmoFlushData &c
     return ge::GRAPH_FAILED;
   }
   cmo_flush_data.no_tail_size_out = non_tail_out->GetSize();
-  cmo_flush_data.no_tail_slice_out = reinterpret_cast<const Shape*>(non_tail_out->GetData());
+  cmo_flush_data.no_tail_slice_out = reinterpret_cast<const Shape *>(non_tail_out->GetData());
 
   auto tail_out = context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(UpdateKey::LAST_OUT_SLICE));
   if (tail_out == nullptr) {
@@ -407,7 +405,7 @@ inline ge::graphStatus GetCmoFlushDataEx(KernelContext *context, CmoFlushData &c
     return ge::GRAPH_FAILED;
   }
   cmo_flush_data.tail_size_out = tail_out->GetSize();
-  cmo_flush_data.tail_slice_out = reinterpret_cast<const Shape*>(tail_out->GetData());
+  cmo_flush_data.tail_slice_out = reinterpret_cast<const Shape *>(tail_out->GetData());
   return ge::GRAPH_SUCCESS;
 }
 
@@ -421,13 +419,13 @@ inline ge::graphStatus GetCmoFlushData(KernelContext *context, const AICoreSubTa
     KLOGE("Get input value err.");
     return ge::GRAPH_FAILED;
   }
-  cmo_flush_data.real_size = cmo_flush_data.window_size <= cmo_flush_data.slice_num ?
-                             cmo_flush_data.window_size : cmo_flush_data.slice_num;
-  cmo_flush_data.data_params = reinterpret_cast<DataContextParam*>(param_str->MutableData());
+  cmo_flush_data.real_size =
+      cmo_flush_data.window_size <= cmo_flush_data.slice_num ? cmo_flush_data.window_size : cmo_flush_data.slice_num;
+  cmo_flush_data.data_params = reinterpret_cast<DataContextParam *>(param_str->MutableData());
   auto non_tail_in = context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(UpdateKey::FIRST_IN_SLICE));
   FE_ASSERT_NOTNULL(non_tail_in);
   cmo_flush_data.no_tail_size_in = non_tail_in->GetSize();
-  cmo_flush_data.no_tail_slice_in = reinterpret_cast<const Shape*>(non_tail_in->GetData());
+  cmo_flush_data.no_tail_slice_in = reinterpret_cast<const Shape *>(non_tail_in->GetData());
   return GetCmoFlushDataEx(context, cmo_flush_data);
 }
 
@@ -506,7 +504,7 @@ ge::graphStatus UpdateCmoProc(KernelContext *context, const rtFftsPlusTaskInfo_t
       continue;
     }
     GELOGD("Update %s's index num %zu.", i == 0U ? "input" : "output", idx_num);
-    auto idx_vec = reinterpret_cast<const int32_t*>(cmo_idx->GetData());
+    auto idx_vec = reinterpret_cast<const int32_t *>(cmo_idx->GetData());
     for (size_t index = 0U; index < idx_num; ++index) {
       // one tensor to one data_param
       Status ret;
@@ -535,7 +533,7 @@ ge::graphStatus AICoreUpdateContext(KernelContext *context) {
   GELOGD("Update AICore node begin.");
   auto flush_data = context->GetInputPointer<AICoreSubTaskFlush>(static_cast<size_t>(UpdateKey::FLUSH_DATA));
   FE_ASSERT_NOTNULL(flush_data);
-  auto task_info = context->GetInputValue<rtFftsPlusTaskInfo_t*>(static_cast<size_t>(UpdateKey::TASK_INFO));
+  auto task_info = context->GetInputValue<rtFftsPlusTaskInfo_t *>(static_cast<size_t>(UpdateKey::TASK_INFO));
   FE_ASSERT_NOTNULL(task_info);
   FE_ASSERT_NOTNULL(task_info->descBuf);
   FE_ASSERT_NOTNULL(task_info->fftsPlusSqe);
@@ -549,8 +547,8 @@ ge::graphStatus AICoreUpdateContext(KernelContext *context) {
     KLOGE("Thread dim is zero.");
     return ge::GRAPH_FAILED;
   }
-  auto *context_head = reinterpret_cast<rtFftsPlusComCtx_t*>(const_cast<void*>(task_info->descBuf));
-  auto ctx_id_vec = reinterpret_cast<const int32_t*>(ctx_ids->GetData());
+  auto *context_head = reinterpret_cast<rtFftsPlusComCtx_t *>(const_cast<void *>(task_info->descBuf));
+  auto ctx_id_vec = reinterpret_cast<const int32_t *>(ctx_ids->GetData());
   const size_t ctx_num = ctx_ids->GetSize();
   uint64_t paraBase = reinterpret_cast<uintptr_t>(flush_data->args_base);
   KLOGD("Update %zu ctx Base:0x%lx, block dim:%d/%d, thread dim:%u.", ctx_num, paraBase, flush_data->blk_dim,
@@ -563,12 +561,12 @@ ge::graphStatus AICoreUpdateContext(KernelContext *context) {
     }
     auto com_ctx = context_head + ctx_id_vec[idx];
     FE_ASSERT_NOTNULL(com_ctx);
-    GELOGD("Update context id[%d] type[%d], schedule mode[%u].",
-           ctx_id_vec[idx], com_ctx->contextType, static_cast<uint32_t>(flush_data->schedule_mode));
+    GELOGD("Update context id[%d] type[%d], schedule mode[%u].", ctx_id_vec[idx], com_ctx->contextType,
+           static_cast<uint32_t>(flush_data->schedule_mode));
     if (com_ctx->contextType == RT_CTX_TYPE_AICORE || com_ctx->contextType == RT_CTX_TYPE_AIV) {
-      UpdateDyAicAivCtx(reinterpret_cast<rtFftsPlusAicAivCtx_t*>(com_ctx), flush_data, paraBase);
-    }  else if (com_ctx->contextType == RT_CTX_TYPE_MIX_AIC || com_ctx->contextType == RT_CTX_TYPE_MIX_AIV) {
-      UpdateDyMixAicAivCtx(reinterpret_cast<rtFftsPlusMixAicAivCtx_t*>(com_ctx), flush_data, paraBase);
+      UpdateDyAicAivCtx(reinterpret_cast<rtFftsPlusAicAivCtx_t *>(com_ctx), flush_data, paraBase);
+    } else if (com_ctx->contextType == RT_CTX_TYPE_MIX_AIC || com_ctx->contextType == RT_CTX_TYPE_MIX_AIV) {
+      UpdateDyMixAicAivCtx(reinterpret_cast<rtFftsPlusMixAicAivCtx_t *>(com_ctx), flush_data, paraBase);
     } else {
       KLOGE("Not support context type:%d.", com_ctx->contextType);
       return ge::GRAPH_FAILED;
@@ -622,8 +620,8 @@ ge::graphStatus UpdateFFTSTilingShape(KernelContext *context) {
   FE_ASSERT_NOTNULL(depend_cv);
   auto slice_cv = context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(UpTilingKey::SLICE_SHAPE));
   FE_ASSERT_NOTNULL(slice_cv);
-  auto slice_ori_cv = context->GetInputPointer<gert::ContinuousVector>(
-      static_cast<size_t>(UpTilingKey::SLICE_ORI_SHAPE));
+  auto slice_ori_cv =
+      context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(UpTilingKey::SLICE_ORI_SHAPE));
   FE_ASSERT_NOTNULL(slice_ori_cv);
   size_t out_size = slice_cv->GetSize();
   if (out_size != context->GetOutputNum()) {
@@ -632,7 +630,7 @@ ge::graphStatus UpdateFFTSTilingShape(KernelContext *context) {
   }
   // only few op need origin shape when do tiling
   bool need_ori_shape = (out_size == slice_ori_cv->GetSize());
-  const auto depend_vec = reinterpret_cast<const size_t*>(depend_cv->GetData());
+  const auto depend_vec = reinterpret_cast<const size_t *>(depend_cv->GetData());
   KLOGD("Update tiling shape size[%zu], need ori shape flag[%d]", out_size, need_ori_shape);
   const auto shape_vec = reinterpret_cast<const Shape *>(slice_cv->GetData());
   const auto shape_ori_vec = reinterpret_cast<const Shape *>(slice_ori_cv->GetData());
@@ -656,7 +654,7 @@ ge::graphStatus UpdateFFTSTilingShape(KernelContext *context) {
 }
 
 ge::graphStatus BuildShapesOutputs(const ge::FastNode *node, KernelContext *context) {
-  (void) node;
+  (void)node;
   auto depend_cv = context->GetInputPointer<gert::ContinuousVector>(0U);
   size_t depend_size = depend_cv->GetSize();
   size_t out_size = context->GetOutputNum();
@@ -665,7 +663,7 @@ ge::graphStatus BuildShapesOutputs(const ge::FastNode *node, KernelContext *cont
     KLOGE("[Kernel][BuildShapesOutputs]Size not equal.");
     return ge::GRAPH_FAILED;
   }
-  const auto depend_vec = reinterpret_cast<const size_t*>(depend_cv->GetData());
+  const auto depend_vec = reinterpret_cast<const size_t *>(depend_cv->GetData());
   for (size_t index = 0U; index < out_size; ++index) {
     auto out_shape = context->GetOutput(index);
     FE_ASSERT_NOTNULL(out_shape);
@@ -700,8 +698,10 @@ std::vector<std::string> PrintTilingShape(const KernelContext *context) {
   msgs.emplace_back(ss.str());
   return msgs;
 }
-REGISTER_KERNEL(UpdateFFTSTilingShape).RunFunc(UpdateFFTSTilingShape).OutputsCreator(BuildShapesOutputs).
-    TracePrinter(PrintTilingShape);
+REGISTER_KERNEL(UpdateFFTSTilingShape)
+    .RunFunc(UpdateFFTSTilingShape)
+    .OutputsCreator(BuildShapesOutputs)
+    .TracePrinter(PrintTilingShape);
 
 ge::graphStatus FFTSCalculateWorkSpace(KernelContext *context) {
   auto thread_dim = context->GetInputValue<uint32_t>(0U);
@@ -723,11 +723,11 @@ ge::graphStatus FFTSCalculateWorkSpace(KernelContext *context) {
     return ge::GRAPH_FAILED;
   }
   GELOGD("FFTS calculate workspace begin with thread num:%u, work size:%zu.", thread_dim, work_size);
-  auto new_work_vec = static_cast<size_t*>(out_work->MutableData());
+  auto new_work_vec = static_cast<size_t *>(out_work->MutableData());
   const auto old_work_vec = reinterpret_cast<const size_t *>(workspace->GetData());
   const auto old_tail_work_vec = reinterpret_cast<const size_t *>(tail_workspace->GetData());
   for (size_t index = 0U; index < work_size; ++index) {
-    new_work_vec[index] = old_work_vec[index] * (thread_dim - 1) + old_tail_work_vec[index]; // 要计算多个tail的最大
+    new_work_vec[index] = old_work_vec[index] * (thread_dim - 1) + old_tail_work_vec[index];  // 要计算多个tail的最大
     GELOGD("Workspace index:%zu non tail size[%zu], tail size[%zu], all size[%zu].", index, old_work_vec[index],
            old_tail_work_vec[index], new_work_vec[index]);
   }
@@ -736,7 +736,7 @@ ge::graphStatus FFTSCalculateWorkSpace(KernelContext *context) {
 }
 
 ge::graphStatus BuildWorkspaceOutput(const ge::FastNode *node, KernelContext *context) {
-  (void) node;
+  (void)node;
   auto out_work = context->GetOutput(0);
   FE_ASSERT_NOTNULL(out_work);
   auto new_vec_holder = gert::ContinuousVector::Create<size_t>(gert::kDefaultWorkspaceCap);
@@ -760,7 +760,7 @@ ge::Status FFTSCalculateFftsMemory(KernelContext *context) {
     KLOGE("NoTail(%zu) or tail(%zu) size is invalid.", work_size, tail_slice->GetSize());
     return ge::GRAPH_FAILED;
   }
-  auto new_vec = static_cast<size_t*>(out_memory_size->MutableData());
+  auto new_vec = static_cast<size_t *>(out_memory_size->MutableData());
   const auto old_vec = reinterpret_cast<const size_t *>(no_tail_slice->GetData());
   const auto old_tail_vec = reinterpret_cast<const size_t *>(tail_slice->GetData());
   for (size_t index = 0U; index < work_size; ++index) {
@@ -796,22 +796,22 @@ ge::Status FFTSCalculateOutputFftsMemory(KernelContext *context) {
   } else {
     *out_shape = old_tail_vec[output_index];
   }
-  GELOGD("memory index:%zu non tail size[%ld], tail size[%ld], real size [%ld].",
-         output_index, old_vec[output_index].GetShapeSize(), old_tail_vec[output_index].GetShapeSize(),
-         out_shape->GetShapeSize());
+  GELOGD("memory index:%zu non tail size[%ld], tail size[%ld], real size [%ld].", output_index,
+         old_vec[output_index].GetShapeSize(), old_tail_vec[output_index].GetShapeSize(), out_shape->GetShapeSize());
 
   return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus BuildOutputFftsMemory(const ge::FastNode *node, KernelContext *context) {
-  (void) node;
+  (void)node;
   auto out_shapes = context->GetOutput(0);
   FE_ASSERT_NOTNULL(out_shapes);
   out_shapes->SetWithDefaultDeleter(new (std::nothrow) Shape());
   return ge::GRAPH_SUCCESS;
 }
-REGISTER_KERNEL(FFTSCalculateOutputFftsMemory).RunFunc(FFTSCalculateOutputFftsMemory)
-  .OutputsCreator(BuildOutputFftsMemory);
+REGISTER_KERNEL(FFTSCalculateOutputFftsMemory)
+    .RunFunc(FFTSCalculateOutputFftsMemory)
+    .OutputsCreator(BuildOutputFftsMemory);
 
 void AddCmoInvalidCtxId(KernelContext *context,
                         const size_t index, std::vector<int64_t>* &out_ctx_ids) {
@@ -829,14 +829,14 @@ void AddCmoInvalidCtxId(KernelContext *context,
 
 ge::Status FFTSCalcFftsMemoryReuseWithHistoryOutput(KernelContext *context,
                                                     const CalcFftsMemoryReuseInfo &calc_ffts_mem_reuse,
-                                                    const ContinuousVector* workspace_addrs,
-                                                    std::vector<int64_t>* &out_ctx_ids) {
+                                                    const ContinuousVector *workspace_addrs,
+                                                    std::vector<int64_t> *&out_ctx_ids) {
   if (calc_ffts_mem_reuse.old_output_size == 0U) {
     GELOGI("History output ffts memory addr is zero.");
     return ge::GRAPH_SUCCESS;
   }
   auto worspace_addrs_vec = reinterpret_cast<memory::FftsMemBlock *const *>(workspace_addrs->GetData());
-  auto old_real_index = // from end to begin
+  auto old_real_index =  // from end to begin
       calc_ffts_mem_reuse.old_output_index + calc_ffts_mem_reuse.old_output_size - kHistoryFftsMemIndexGap;
   for (size_t index = 0U; index < calc_ffts_mem_reuse.old_output_size; index += kHistoryFftsMemIndexGap) {
     auto old_output_addr = context->GetInputValue<memory::FftsMemBlock *>(old_real_index - index);
@@ -878,21 +878,21 @@ ge::Status FFTSCalculateFftsMemoryReuse(KernelContext *context) {
   GELOGD("Reuse info utput_addrs_size:%zu output_addrs_index:%zu old_output_size:%zu old_output_index:%zu",
          calc_ffts_mem_reuse.output_addrs_size, calc_ffts_mem_reuse.output_addrs_index,
          calc_ffts_mem_reuse.old_output_size, calc_ffts_mem_reuse.old_output_index);
-  FFTSCalcFftsMemoryReuseWithHistoryOutput(context, calc_ffts_mem_reuse, workspace_addrs,
-                                           out_ctxs);
+  FFTSCalcFftsMemoryReuseWithHistoryOutput(context, calc_ffts_mem_reuse, workspace_addrs, out_ctxs);
 
   return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus BuildFFTSCalculateFftsMemoryReuse(const ge::FastNode *node, KernelContext *context) {
-  (void) node;
+  (void)node;
   auto out_ctxs = context->GetOutput(0);
   FE_ASSERT_NOTNULL(out_ctxs);
   out_ctxs->SetWithDefaultDeleter(new (std::nothrow) std::vector<int64_t>);
   return ge::GRAPH_SUCCESS;
 }
-REGISTER_KERNEL(FFTSCalculateFftsMemoryReuse).RunFunc(FFTSCalculateFftsMemoryReuse)
-  .OutputsCreator(BuildFFTSCalculateFftsMemoryReuse);
+REGISTER_KERNEL(FFTSCalculateFftsMemoryReuse)
+    .RunFunc(FFTSCalculateFftsMemoryReuse)
+    .OutputsCreator(BuildFFTSCalculateFftsMemoryReuse);
 
 void InitCtxModeAddr(size_t index, const AICoreSubTaskFlush *flush_data, uintptr_t *args_host_data) {
   uint64_t mode_addr = 0U;
@@ -906,15 +906,15 @@ void InitCtxModeAddr(size_t index, const AICoreSubTaskFlush *flush_data, uintptr
 }
 
 bool InitCtxIoAddrs(size_t index, const gert::GertTensorData *tensor_data, const AICoreThreadParam *task_param,
-    AICoreSubTaskFlush *flush_data, uintptr_t *args_host_data) {
+                    AICoreSubTaskFlush *flush_data, uintptr_t *args_host_data) {
   FE_ASSERT_NOTNULL(tensor_data->GetAddr());
   const uintptr_t data_base = ge::PtrToValue(tensor_data->GetAddr());
   size_t tensor_size = tensor_data->GetSize();
   size_t io_index = flush_data->need_mode_addr ? (index - 1) : index;
   for (uint32_t i = 0U; i < flush_data->thread_dim; ++i) {
     const size_t ctx_io_idx = (flush_data->param_ptr_offset * i) + index;
-    GELOGD("Addr base:0x%lx, io index:%zu, thread:%u, thread_offset:%lu, args index:%zu, tensor_size:%zu.",
-           data_base, io_index, i, task_param->offset_vec[io_index], ctx_io_idx, tensor_size);
+    GELOGD("Addr base:0x%lx, io index:%zu, thread:%u, thread_offset:%lu, args index:%zu, tensor_size:%zu.", data_base,
+           io_index, i, task_param->offset_vec[io_index], ctx_io_idx, tensor_size);
     uint64_t offset = task_param->offset_vec[io_index] * i;
     FE_ASSERT_TRUE(offset < tensor_size);
     args_host_data[ctx_io_idx] = (data_base + offset);
@@ -934,10 +934,10 @@ bool InitCtxIoAddrs(const size_t index, const memory::FftsMemBlock *ffts_mem, co
   for (uint32_t i = 0U; i < flush_data->thread_dim; ++i) {
     const size_t ctx_io_idx = (flush_data->param_ptr_offset * i) + index;
     FE_ASSERT_NOTNULL(ffts_mem->Addr(i));
-    args_host_data[ctx_io_idx] = ge::PtrToValue(ffts_mem->Addr(i)); // l2 pool get thread [i]'s addr
+    args_host_data[ctx_io_idx] = ge::PtrToValue(ffts_mem->Addr(i));  // l2 pool get thread [i]'s addr
     size_t io_index = flush_data->need_mode_addr ? (index - 1) : index;
-    GELOGD("Addr base: 0x%lx, addr index: %zu, thread index: %u, args index: %zu",
-           args_host_data[ctx_io_idx], io_index, i, ctx_io_idx);
+    GELOGD("Addr base: 0x%lx, addr index: %zu, thread index: %u, args index: %zu", args_host_data[ctx_io_idx], io_index,
+           i, ctx_io_idx);
     if (io_index < task_param->input_num) {
       flush_data->input_addr_vv[io_index][i] = args_host_data[ctx_io_idx];
     } else if (io_index < task_param->input_output_num) {
@@ -947,29 +947,29 @@ bool InitCtxIoAddrs(const size_t index, const memory::FftsMemBlock *ffts_mem, co
   return true;
 }
 
-void InitL1WorkAddrs(const size_t index, const void* addr, AICoreSubTaskFlush *flush_data, uintptr_t *args_host_data) {
+void InitL1WorkAddrs(const size_t index, const void *addr, AICoreSubTaskFlush *flush_data, uintptr_t *args_host_data) {
   for (uint32_t i = 0U; i < flush_data->thread_dim; ++i) {
     const size_t ctx_io_idx = (flush_data->param_ptr_offset * i) + index;
     args_host_data[ctx_io_idx] = ge::PtrToValue(addr);
-    GELOGD("Addr base: 0x%lx, addr index: %zu, thread index: %u, args index: %zu",
-           args_host_data[ctx_io_idx], index, i, ctx_io_idx);
+    GELOGD("Addr base: 0x%lx, addr index: %zu, thread index: %u, args index: %zu", args_host_data[ctx_io_idx], index, i,
+           ctx_io_idx);
   }
 }
 
-void InitOpTiling(const size_t index, const AICoreSubTaskFlush *flush_data,
-                  uintptr_t *args_host_data, size_t tiling_offset, const void *args_addr) {
+void InitOpTiling(const size_t index, const AICoreSubTaskFlush *flush_data, uintptr_t *args_host_data,
+                  size_t tiling_offset, const void *args_addr) {
   const uintptr_t data_base = ge::PtrToValue(args_addr);
   for (uint32_t i = 0U; i < flush_data->thread_dim; ++i) {
     const auto data_pos = (i < (flush_data->thread_dim - 1U)) ? 0U : tiling_offset;
-    GELOGD("Addr base: 0x%lx, addr index: %zu, thread index: %u, thread addr offset: 0x%lx, args index: %zu",
-           data_base, index, i, data_pos, (flush_data->param_ptr_offset * i) + index);
+    GELOGD("Addr base: 0x%lx, addr index: %zu, thread index: %u, thread addr offset: 0x%lx, args index: %zu", data_base,
+           index, i, data_pos, (flush_data->param_ptr_offset * i) + index);
     const size_t ctx_io_idx = (flush_data->param_ptr_offset * i) + index;
     args_host_data[ctx_io_idx] = (data_base + data_pos);
   }
 }
 
-ge::graphStatus GetFlushDataVal(const KernelContext *context, AICoreSubTaskFlush* flush_data,
-                                const AICoreThreadParam* thread_para) {
+ge::graphStatus GetFlushDataVal(const KernelContext *context, AICoreSubTaskFlush *flush_data,
+                                const AICoreThreadParam *thread_para) {
   auto thread_dim = context->GetInputValue<uint32_t>(static_cast<size_t>(ArgsInKey::THREAD_DIM));
   auto window_size = context->GetInputValue<uint32_t>(static_cast<size_t>(ArgsInKey::WINDOW_SIZE));
   auto sink_ret = context->GetInputPointer<AICoreSinkRet>(static_cast<size_t>(ArgsInKey::SINK_RET));
@@ -1004,7 +1004,7 @@ ge::graphStatus FFTSUpdateAICoreArgs(KernelContext *context) {
   FE_ASSERT_NOTNULL(in_mem_type);
   auto out_mem_type = context->GetInputPointer<ContinuousVector>(static_cast<size_t>(ArgsInKey::OUT_MEM_TYPE));
   FE_ASSERT_NOTNULL(out_mem_type);
-  auto args_para = context->GetInputValue<NodeMemPara*>(static_cast<size_t>(ArgsInKey::ARGS_PARA));
+  auto args_para = context->GetInputValue<NodeMemPara *>(static_cast<size_t>(ArgsInKey::ARGS_PARA));
   FE_ASSERT_NOTNULL(args_para);
   FE_ASSERT_NOTNULL(args_para->host_addr);
   FE_ASSERT_NOTNULL(args_para->dev_addr);
@@ -1023,15 +1023,15 @@ ge::graphStatus FFTSUpdateAICoreArgs(KernelContext *context) {
     KLOGE("In/Out mem type size:%zu/%zu is invalid.", in_mem_type->GetSize(), out_mem_type->GetSize());
     return ge::GRAPH_FAILED;
   }
-  auto in_mem_type_vec = reinterpret_cast<const uint32_t*>(in_mem_type->GetData());
-  auto out_mem_type_vec = reinterpret_cast<const uint32_t*>(out_mem_type->GetData());
+  auto in_mem_type_vec = reinterpret_cast<const uint32_t *>(in_mem_type->GetData());
+  auto out_mem_type_vec = reinterpret_cast<const uint32_t *>(out_mem_type->GetData());
   size_t work_size = workspace->GetSize();
   size_t add_addr_size = flush_data->need_mode_addr ? 1U : 0U;
   flush_data->param_ptr_offset = add_addr_size + thread_para->input_output_num + work_size + 1;
   KLOGD("Update mode addr:%zu, args io:%u, workspace:%zu, check_res:%u.", add_addr_size, thread_para->input_output_num,
         work_size, check_res);
   auto rt_args = reinterpret_cast<RtFFTSKernelLaunchArgs *>(args_para->host_addr);
-  uintptr_t *args_base_addr = static_cast<uintptr_t*>(rt_args->GetArgBase());
+  uintptr_t *args_base_addr = static_cast<uintptr_t *>(rt_args->GetArgBase());
   FE_ASSERT_NOTNULL(args_base_addr);
   size_t tiling_offset = (check_res != 0U) ? rt_args->GetTilingOffset() : 0U;
   size_t args_pos = rt_args->GetArgsPos();
@@ -1042,7 +1042,7 @@ ge::graphStatus FFTSUpdateAICoreArgs(KernelContext *context) {
     return ge::GRAPH_FAILED;
   }
   size_t args_abs_pos = rt_args->GetArgsAbsPos();
-  flush_data->args_base = static_cast<void*>(&(static_cast<uint8_t*>(args_para->dev_addr)[args_abs_pos]));
+  flush_data->args_base = static_cast<void *>(&(static_cast<uint8_t *>(args_para->dev_addr)[args_abs_pos]));
   GELOGD("Args host pos[%zu], absolute pos[%zu], rtArgs base[%lx], dev args addr[%lx].", args_pos, args_abs_pos,
          args_para->host_addr, flush_data->args_base);
   size_t io_index = 0U;
@@ -1052,16 +1052,16 @@ ge::graphStatus FFTSUpdateAICoreArgs(KernelContext *context) {
   }
   // input + output
   for (size_t input_i = 0U; input_i < thread_para->input_output_num; ++input_i) {
-    uint32_t mem_pool_type = input_i < thread_para->input_num ? in_mem_type_vec[input_i] :
-                             out_mem_type_vec[input_i - thread_para->input_num];
+    uint32_t mem_pool_type = input_i < thread_para->input_num ? in_mem_type_vec[input_i]
+                                                              : out_mem_type_vec[input_i - thread_para->input_num];
     if (mem_pool_type == 0U) {
       auto tensor_data =
-        context->GetInputValue<gert::GertTensorData *>(static_cast<size_t>(ArgsInKey::IO_START) + input_i);
+          context->GetInputValue<gert::GertTensorData *>(static_cast<size_t>(ArgsInKey::IO_START) + input_i);
       FE_ASSERT_NOTNULL(tensor_data);
       FE_ASSERT_TRUE(InitCtxIoAddrs(io_index, tensor_data, thread_para, flush_data, args_host_data));
     } else {
       auto ffts_mem =
-        context->GetInputValue<memory::FftsMemBlock *>(static_cast<size_t>(ArgsInKey::IO_START) + input_i);
+          context->GetInputValue<memory::FftsMemBlock *>(static_cast<size_t>(ArgsInKey::IO_START) + input_i);
       FE_ASSERT_NOTNULL(ffts_mem);
       FE_ASSERT_TRUE(InitCtxIoAddrs(io_index, ffts_mem, thread_para, flush_data, args_host_data));
     }
@@ -1076,7 +1076,7 @@ ge::graphStatus FFTSUpdateAICoreArgs(KernelContext *context) {
   }
   // (tail)tiling data address
   size_t tiling_pos = rt_args->GetTilingAbsPos();
-  auto tiling_base = static_cast<void*>(&(static_cast<uint8_t*>(args_para->dev_addr)[tiling_pos]));
+  auto tiling_base = static_cast<void *>(&(static_cast<uint8_t *>(args_para->dev_addr)[tiling_pos]));
   InitOpTiling(io_index, flush_data, args_host_data, tiling_offset, tiling_base);
   KLOGD("Args host real size[%zu] with max size[%zu].", real_size, args_para->size);
   return ge::GRAPH_SUCCESS;
@@ -1110,12 +1110,12 @@ ge::graphStatus CalcShapesSize(size_t index, bool is_input, const ComputeNodeInf
 ge::graphStatus CalcAICoreThreadShapesSize(const KernelContext *context, bool is_input, size_t idx_num,
                                            std::vector<uint64_t> &non_tail_shapes_size_vec,
                                            std::vector<uint64_t> &tail_shapes_size_vec) {
-  auto slice = is_input ?
-               context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(DataDumpKey::IN_SHAPES)) :
-               context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(DataDumpKey::OUT_SHAPES));
+  auto slice = is_input
+                   ? context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(DataDumpKey::IN_SHAPES))
+                   : context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(DataDumpKey::OUT_SHAPES));
   auto last_slice =
-      is_input ? context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(DataDumpKey::LAST_IN_SHAPES)) :
-      context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(DataDumpKey::LAST_OUT_SHAPES));
+      is_input ? context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(DataDumpKey::LAST_IN_SHAPES))
+               : context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(DataDumpKey::LAST_OUT_SHAPES));
   if (slice == nullptr || last_slice == nullptr) {
     GELOGE(ge::FAILED, "[Kernel][CalcAICoreThreadOffset]Anchor %s slice nullptr or last slice nullptr.",
            is_input ? "input" : "output");
@@ -1128,8 +1128,8 @@ ge::graphStatus CalcAICoreThreadShapesSize(const KernelContext *context, bool is
     return ge::GRAPH_FAILED;
   }
 
-  auto slice_vec = reinterpret_cast<const Shape*>(slice->GetData());
-  auto last_slice_vec = reinterpret_cast<const Shape*>(last_slice->GetData());
+  auto slice_vec = reinterpret_cast<const Shape *>(slice->GetData());
+  auto last_slice_vec = reinterpret_cast<const Shape *>(last_slice->GetData());
   // non-tail and tail
   auto extend_context = reinterpret_cast<const ExtendedKernelContext *>(context);
   auto compute_node_info = extend_context->GetComputeNodeInfo();
@@ -1172,7 +1172,7 @@ inline ge::graphStatus GetAddrByMempoolType(uint32_t mem_pool_type, size_t input
                                             const std::vector<uint64_t> &output_non_tail_shapes_size_vec,
                                             const std::vector<uint32_t> &input_slice_indexes_vec,
                                             const std::vector<uint32_t> &output_slice_indexes_vec) {
-  if (mem_pool_type == 0U) { // one layer pool
+  if (mem_pool_type == 0U) {  // one layer pool
     auto tensor_data =
         context->GetInputValue<gert::GertTensorData *>(static_cast<size_t>(DataDumpKey::IO_START) + input_i);
     FE_ASSERT_NOTNULL(tensor_data);
@@ -1194,7 +1194,7 @@ inline ge::graphStatus GetAddrByMempoolType(uint32_t mem_pool_type, size_t input
       }
     }
     addr = static_cast<uint64_t>(data_base + thread_id * offset);
-  } else { // two layer pool
+  } else {  // two layer pool
     auto ffts_mem =
         context->GetInputValue<memory::FftsMemBlock *>(static_cast<size_t>(DataDumpKey::IO_START) + input_i);
     FE_ASSERT_NOTNULL(ffts_mem);
@@ -1203,13 +1203,12 @@ inline ge::graphStatus GetAddrByMempoolType(uint32_t mem_pool_type, size_t input
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus GetInputOutputSliceIndexes(const KernelContext *context,
-                                           std::vector<uint32_t> &input_slice_indexes_vec,
+ge::graphStatus GetInputOutputSliceIndexes(const KernelContext *context, std::vector<uint32_t> &input_slice_indexes_vec,
                                            std::vector<uint32_t> &output_slice_indexes_vec) {
   auto input_slice_indexes =
       context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(DataDumpKey::INPUT_SLICE_INDEXES));
   FE_ASSERT_NOTNULL(input_slice_indexes);
-  auto in_slice_indexes_vec = reinterpret_cast<const uint32_t*>(input_slice_indexes->GetData());
+  auto in_slice_indexes_vec = reinterpret_cast<const uint32_t *>(input_slice_indexes->GetData());
   const size_t input_slice_indexes_num = input_slice_indexes->GetSize();
   for (size_t i = 0; i < input_slice_indexes_num; ++i) {
     input_slice_indexes_vec.emplace_back(in_slice_indexes_vec[i]);
@@ -1217,7 +1216,7 @@ ge::graphStatus GetInputOutputSliceIndexes(const KernelContext *context,
   auto output_slice_indexes =
       context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(DataDumpKey::OUTPUT_SLICE_INDEXES));
   FE_ASSERT_NOTNULL(output_slice_indexes);
-  auto out_slice_indexes_vec = reinterpret_cast<const uint32_t*>(output_slice_indexes->GetData());
+  auto out_slice_indexes_vec = reinterpret_cast<const uint32_t *>(output_slice_indexes->GetData());
   const size_t output_slice_indexes_num = output_slice_indexes->GetSize();
   for (size_t i = 0; i < output_slice_indexes_num; ++i) {
     output_slice_indexes_vec.emplace_back(out_slice_indexes_vec[i]);
@@ -1248,12 +1247,12 @@ ge::graphStatus AICoreUpdateGeDataDumpInfo(const KernelContext *context, gert::D
     GELOGE(ge::FAILED, "In/Out mem type size:%zu/%zu is invalid.", in_mem_type->GetSize(), out_mem_type->GetSize());
     return ge::GRAPH_FAILED;
   }
-  auto in_mem_type_vec = reinterpret_cast<const uint32_t*>(in_mem_type->GetData());
-  auto out_mem_type_vec = reinterpret_cast<const uint32_t*>(out_mem_type->GetData());
+  auto in_mem_type_vec = reinterpret_cast<const uint32_t *>(in_mem_type->GetData());
+  auto out_mem_type_vec = reinterpret_cast<const uint32_t *>(out_mem_type->GetData());
 
   auto ctx_ids = context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(DataDumpKey::AICORE_CTX));
   FE_ASSERT_NOTNULL(ctx_ids);
-  auto ctx_id_vec = reinterpret_cast<const int32_t*>(ctx_ids->GetData());
+  auto ctx_id_vec = reinterpret_cast<const int32_t *>(ctx_ids->GetData());
 
   std::vector<uint64_t> input_non_tail_shapes_size_vec;
   std::vector<uint64_t> input_tail_shapes_size_vec;
@@ -1290,13 +1289,13 @@ ge::graphStatus AICoreUpdateGeDataDumpInfo(const KernelContext *context, gert::D
       bool is_input = input_i < input_num;
       size_t index = is_input ? input_i : (input_i - input_num);
       uint32_t mem_pool_type = is_input ? in_mem_type_vec[index] : out_mem_type_vec[index];
-      uint64_t addr_size = GetAddrSize(index, is_input, thread_id, thread_dim,
-                                       input_non_tail_shapes_size_vec, input_tail_shapes_size_vec,
-                                       output_non_tail_shapes_size_vec, output_tail_shapes_size_vec);
+      uint64_t addr_size =
+          GetAddrSize(index, is_input, thread_id, thread_dim, input_non_tail_shapes_size_vec,
+                      input_tail_shapes_size_vec, output_non_tail_shapes_size_vec, output_tail_shapes_size_vec);
       uint64_t addr = 0;
       if (GetAddrByMempoolType(mem_pool_type, input_i, is_input, index, thread_id, context, addr,
-                               input_non_tail_shapes_size_vec, output_non_tail_shapes_size_vec,
-                               input_slice_indexes_vec, output_slice_indexes_vec) != ge::GRAPH_SUCCESS) {
+                               input_non_tail_shapes_size_vec, output_non_tail_shapes_size_vec, input_slice_indexes_vec,
+                               output_slice_indexes_vec) != ge::GRAPH_SUCCESS) {
         return ge::GRAPH_FAILED;
       }
       if (wrapper.AddFftsCtxAddr(thread_id, is_input, addr, addr_size) != ge::GRAPH_SUCCESS) {
@@ -1313,11 +1312,11 @@ ge::graphStatus AICoreUpdateDataDumpInfo(KernelContext *context) {
   (void)context;
   return ge::GRAPH_SUCCESS;
 }
-REGISTER_KERNEL(AICoreUpdateDataDumpInfo).RunFunc(AICoreUpdateDataDumpInfo).
-    DataDumpInfoFiller(AICoreUpdateGeDataDumpInfo);
+REGISTER_KERNEL(AICoreUpdateDataDumpInfo)
+    .RunFunc(AICoreUpdateDataDumpInfo)
+    .DataDumpInfoFiller(AICoreUpdateGeDataDumpInfo);
 
-ge::graphStatus AICoreUpdateGeExceptionDumpInfo(const KernelContext *context,
-                                                gert::ExceptionDumpInfoWrapper &wrapper) {
+ge::graphStatus AICoreUpdateGeExceptionDumpInfo(const KernelContext *context, gert::ExceptionDumpInfoWrapper &wrapper) {
   uint32_t thread_dim = context->GetInputValue<uint32_t>(static_cast<size_t>(ExceptionDumpKey::THREAD_DIM));
   if (thread_dim == 0U) {
     GELOGE(ge::FAILED, "Thread dim is zero.");
@@ -1333,19 +1332,19 @@ ge::graphStatus AICoreUpdateGeExceptionDumpInfo(const KernelContext *context,
     for (uint32_t thread_id = 0; thread_id < thread_dim; ++thread_id) {
       uintptr_t workspace_addr = static_cast<uintptr_t>(ge::PtrToValue(addrs_data[i]->Addr(thread_id)));
       int64_t addr_size = static_cast<int64_t>(addrs_data[i]->GetSize());
-      GELOGD("Add workspace, index:%zu, thread_id:%u, workspace_addr:%lu, addr_size:%ld, work_size:%zu.",
-             i, thread_id, static_cast<uint64_t>(workspace_addr), addr_size, work_size);
+      GELOGD("Add workspace, index:%zu, thread_id:%u, workspace_addr:%lu, addr_size:%ld, work_size:%zu.", i, thread_id,
+             static_cast<uint64_t>(workspace_addr), addr_size, work_size);
       wrapper.AddWorkspace(workspace_addr, addr_size);
     }
   }
 
   // args
-  auto args_para = context->GetInputValue<NodeMemPara*>(static_cast<size_t>(ExceptionDumpKey::ARGS_PARA));
+  auto args_para = context->GetInputValue<NodeMemPara *>(static_cast<size_t>(ExceptionDumpKey::ARGS_PARA));
   FE_ASSERT_NOTNULL(args_para);
   FE_ASSERT_NOTNULL(args_para->host_addr);
   auto rt_args = reinterpret_cast<RtFFTSKernelLaunchArgs *>(args_para->host_addr);
-  uintptr_t args_addr = static_cast<uintptr_t>(
-      ge::PtrToValue(rt_args->GetArgsPointer<uint8_t>(RtFFTSKernelLaunchArgs::kArgsHostAddr)));
+  uintptr_t args_addr =
+      static_cast<uintptr_t>(ge::PtrToValue(rt_args->GetArgsPointer<uint8_t>(RtFFTSKernelLaunchArgs::kArgsHostAddr)));
   size_t args_size = rt_args->GetArgsCap(RtFFTSKernelLaunchArgs::kArgsHostAddr);
   GELOGD("Add host args, args_addr:%lu, args_size:%zu.", static_cast<uint64_t>(args_addr), args_size);
   wrapper.SetHostArgs(args_addr, args_size);
@@ -1357,8 +1356,9 @@ ge::graphStatus AICoreUpdateExceptionDumpInfo(KernelContext *context) {
   (void)context;
   return ge::GRAPH_SUCCESS;
 }
-REGISTER_KERNEL(AICoreUpdateExceptionDumpInfo).RunFunc(AICoreUpdateExceptionDumpInfo).
-    ExceptionDumpInfoFiller(AICoreUpdateGeExceptionDumpInfo);
+REGISTER_KERNEL(AICoreUpdateExceptionDumpInfo)
+    .RunFunc(AICoreUpdateExceptionDumpInfo)
+    .ExceptionDumpInfoFiller(AICoreUpdateGeExceptionDumpInfo);
 
 ge::graphStatus CreateFlushData(const ge::FastNode *node, KernelContext *context) {
   (void)node;
@@ -1369,13 +1369,13 @@ ge::graphStatus CreateFlushData(const ge::FastNode *node, KernelContext *context
 }
 
 void PrintArgs(const KernelContext *context, std::vector<std::string> &args_str) {
-  auto args_para = context->GetInputValue<NodeMemPara*>(static_cast<size_t>(ArgsInKey::ARGS_PARA));
+  auto args_para = context->GetInputValue<NodeMemPara *>(static_cast<size_t>(ArgsInKey::ARGS_PARA));
   if (args_para == nullptr) {
     args_str.emplace_back("Launch args pointer is null.");
     return;
   }
   auto rt_args = reinterpret_cast<RtFFTSKernelLaunchArgs *>(args_para->host_addr);
-  uintptr_t *args_base_addr = static_cast<uintptr_t*>(rt_args->GetArgBase());
+  uintptr_t *args_base_addr = static_cast<uintptr_t *>(rt_args->GetArgBase());
   std::stringstream ss;
   ss << "Tiling data: ";
   size_t print_size = (rt_args->GetArgsAbsPos() - rt_args->GetTilingAbsPos()) / sizeof(TensorAddress);
@@ -1399,16 +1399,18 @@ std::vector<std::string> PrintAICoreArgs(const KernelContext *context) {
   msgs.insert(msgs.cend(), args_str.cbegin(), args_str.cend());
   return msgs;
 }
-REGISTER_KERNEL(FFTSUpdateAICoreArgs).RunFunc(FFTSUpdateAICoreArgs).OutputsCreator(CreateFlushData).
-    TracePrinter(PrintAICoreArgs);
+REGISTER_KERNEL(FFTSUpdateAICoreArgs)
+    .RunFunc(FFTSUpdateAICoreArgs)
+    .OutputsCreator(CreateFlushData)
+    .TracePrinter(PrintAICoreArgs);
 
 ge::graphStatus SetNodeSkipCtx(KernelContext *context) {
-  auto discard_holder = context->GetInputValue<SkipCtxRecord*>(static_cast<size_t>(SkipInKey::DISCARD_HOLDER));
+  auto discard_holder = context->GetInputValue<SkipCtxRecord *>(static_cast<size_t>(SkipInKey::DISCARD_HOLDER));
   FE_ASSERT_NOTNULL(discard_holder);
   auto ctx_type = context->GetInputValue<uint32_t>(static_cast<size_t>(SkipInKey::CTX_TYPE));
   auto ctx_ids = context->GetInputPointer<ContinuousVector>(static_cast<size_t>(SkipInKey::CTX_ID));
   FE_ASSERT_NOTNULL(ctx_ids);
-  auto ctx_id_vec = reinterpret_cast<const uint32_t*>(ctx_ids->GetData());
+  auto ctx_id_vec = reinterpret_cast<const uint32_t *>(ctx_ids->GetData());
   size_t ctx_size = ctx_ids->GetSize();
   for (size_t i = 0; i < ctx_size; ++i) {
     GELOGD("Set skip node ctx id:%u type:%u.", ctx_id_vec[i], ctx_type);
@@ -1417,7 +1419,7 @@ ge::graphStatus SetNodeSkipCtx(KernelContext *context) {
 
   auto atom_ctx_ids = context->GetInputPointer<ContinuousVector>(static_cast<size_t>(SkipInKey::ATOMIC_CTX_ID));
   FE_ASSERT_NOTNULL(atom_ctx_ids);
-  ctx_id_vec = reinterpret_cast<const uint32_t*>(atom_ctx_ids->GetData());
+  ctx_id_vec = reinterpret_cast<const uint32_t *>(atom_ctx_ids->GetData());
   ctx_size = atom_ctx_ids->GetSize();
   for (size_t i = 0; i < ctx_size; ++i) {
     GELOGD("Set skip node atomic ctx id:%u.", ctx_id_vec[i]);
@@ -1425,10 +1427,10 @@ ge::graphStatus SetNodeSkipCtx(KernelContext *context) {
   }
 
   for (size_t i = 0U; i < kMaxCmoType; ++i) {
-    auto cmo_ctx_ids = context->GetInputPointer<gert::ContinuousVector>(
-        static_cast<size_t>(SkipInKey::PREFETCH_CTX_ID) + i);
+    auto cmo_ctx_ids =
+        context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(SkipInKey::PREFETCH_CTX_ID) + i);
     FE_ASSERT_NOTNULL(cmo_ctx_ids);
-    ctx_id_vec = reinterpret_cast<const uint32_t*>(cmo_ctx_ids->GetData());
+    ctx_id_vec = reinterpret_cast<const uint32_t *>(cmo_ctx_ids->GetData());
     ctx_size = cmo_ctx_ids->GetSize();
     for (size_t j = 0; j < ctx_size; ++j) {
       uint32_t cmo_type = static_cast<uint32_t>(RT_CTX_TYPE_FLUSH_DATA + i);
@@ -1462,5 +1464,5 @@ ge::graphStatus ExpandDfxWorkspaceSize(KernelContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 REGISTER_KERNEL(ExpandDfxWorkspaceSize).RunFunc(ExpandDfxWorkspaceSize);
-}
-}
+}  // namespace kernel
+}  // namespace gert
