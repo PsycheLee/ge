@@ -108,7 +108,7 @@ class EnginePartitioner {
                              ComputeGraphPtr &output_merged_compute_graph) const;
   Status MergeAllSubGraph(ComputeGraphPtr &output_merged_compute_graph,
                           const std::vector<SubGraphInfoPtr> &sub_graph_list,
-                          const GraphPartitionInfo &graph_info);
+                          const GraphPartitionInfo &graph_info) const;
   Status CheckValidIfEnd2PldEmpty(const GraphPartitionInfo &graph_info,
                                   ComputeGraphPtr &output_merged_compute_graph) const;
 
@@ -186,7 +186,7 @@ class EnginePartitioner {
                           const GraphPartitionInfo &graph_info) const;
 
   const NodeEngineMap &GetNodeEngineMap() const;
-  Status UpdateCorrespondNodeInPartitions(const ComputeGraphPtr &compute_graph, GraphPartitionInfo &graph_info);
+  Status UpdateCorrespondNodeInPartitions(const ComputeGraphPtr &compute_graph, GraphPartitionInfo &graph_info) const;
 
   Status SetMemberForSubGraphInfo(ge::SubGraphInfoPtr &sgi, const ComputeGraphPtr &sub_graph,
                                   const std::string &engine_name);

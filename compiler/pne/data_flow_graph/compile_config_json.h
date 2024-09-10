@@ -116,5 +116,6 @@ void from_json(const nlohmann::json &json_buff, CompileConfigJson::FlowNodeDeplo
 void from_json(const nlohmann::json &json_buff, CompileConfigJson::FlowNodeBatchDeployInfo &batch_deploy_info);
 void from_json(const nlohmann::json &json_buff, CompileConfigJson::TensorDescConfig &tensor_desc_config);
 void from_json(const nlohmann::json &json_buff, CompileConfigJson::FlowNodeBatchMemCfg &flow_node_batch_mem_cfg);
+void from_json(const nlohmann::json &json_buff, CompileConfigJson::RunningResourceInfo &running_resource_info);
 }  // namespace ge
 #endif  // AIR_COMPILER_PNE_DATA_FLOW_GRAPH_COMPILE_CONFIG_JSON_H

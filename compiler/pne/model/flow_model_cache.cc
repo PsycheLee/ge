@@ -507,9 +507,8 @@ Status FlowModelCache::UpdateFlowModelCache(const std::set<PneModelPtr> &refresh
                                                refreshed_models.size();
   ThreadPool pool(static_cast<uint32_t>(pool_size));
   std::vector<std::future<Status>> fut_rets;
-  for (auto model : refreshed_models) {
-    const auto &saved_model_path = model->GetSavedModelPath();
-    if (saved_model_path.empty()) {
+  for (const auto &model : refreshed_models) {
+    if (model->GetSavedModelPath().empty()) {
       continue;
     }
     auto fut = pool.commit([model]() -> Status {

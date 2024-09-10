@@ -339,7 +339,7 @@ Status InnerSession::AddGraph(uint32_t graph_id, const Graph &graph,
     REPORT_CALL_ERROR("E19999", "GraphManager AddGraph failed, InnerSession:%lu graphid: %u.", session_id_, graph_id);
     return ret;
   }
-  uint32_t device_id = GetContext().DeviceId();
+  const uint32_t device_id = GetContext().DeviceId();
   GELOGD("The device id is %u", device_id);
   ProfilingInit::Instance().SetDeviceIdByModelId(graph_id, device_id);
   ProfilingManager::Instance().SetGraphIdToDeviceMap(graph_id, device_id);
@@ -598,9 +598,9 @@ void InnerSession::UpdateThreadContextOptimize(uint32_t graph_id) {
   SetTrainFlagOption();
 }
 
-Status InnerSession::ExecuteGraphWithStreamAsync(uint32_t graph_id, rtStream_t stream,
-                                             const std::vector<gert::Tensor> &inputs,
-                                             std::vector<gert::Tensor> &outputs) {
+Status InnerSession::ExecuteGraphWithStreamAsync(uint32_t graph_id, const rtStream_t stream,
+                                                 const std::vector<gert::Tensor> &inputs,
+                                                 std::vector<gert::Tensor> &outputs) {
   if (logLevel_ <= DLOG_INFO) {
     GELOGI("Execute graph with stream begin, session id = %lu, graph id = %u,"
           "stream = %p, input size = %zu, output size = %zu",
