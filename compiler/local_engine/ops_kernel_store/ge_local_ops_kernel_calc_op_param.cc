@@ -180,7 +180,7 @@ int64_t GeLocalOpsKernelBuilderCalcOpParam::GetConcatOffset(const GeTensorDescPt
   return mem_offset;
 }
 
-graphStatus HasBufferFusionOffset(const Node &node, bool &has_fusion_offset) {
+graphStatus GeLocalOpsKernelBuilderCalcOpParam::HasBufferFusionOffset(const Node &node, bool &has_fusion_offset) {
   for (auto &in_data_anchor : node.GetAllInDataAnchors()) {
     GE_CHECK_NOTNULL(in_data_anchor);
     auto peer_out_data_anchor = in_data_anchor->GetPeerOutAnchor();

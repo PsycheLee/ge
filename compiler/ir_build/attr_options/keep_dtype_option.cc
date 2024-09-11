@@ -21,7 +21,7 @@ namespace {
 const size_t kMaxOpsNum = 10;
 }  // namespace
 
-void KeepDtypeReportError(const std::vector<std::string> &invalid_list, const std::string &cfg_path) {
+static void KeepDtypeReportError(const std::vector<std::string> &invalid_list, const std::string &cfg_path) {
   std::stringstream err_msg;
   size_t list_size = invalid_list.size();
   err_msg << "config file contains " << list_size;
