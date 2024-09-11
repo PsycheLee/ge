@@ -1478,7 +1478,7 @@ bool StreamAllocator::IsActivated(int64_t stream_id) const {
 // StreamSwitch  ->  StreamActive
 // FpBp loop:
 // StreamSwitch  ->  AssignAdd  ->  StreamActive
-NodePtr FindSwitchNodeBeforeLoopActiveNode(const NodePtr &active_node) {
+static NodePtr FindSwitchNodeBeforeLoopActiveNode(const NodePtr &active_node) {
   for (auto pre_node : active_node->GetInControlNodes()) {
     if (pre_node->GetType() == STREAMSWITCH) {
       return pre_node;
@@ -1618,9 +1618,9 @@ Status StreamAllocator::ReuseEvent(
                send_node->GetName().c_str(), recv_node->GetName().c_str(), event_id.size());
       }
       uint32_t old_event = event_id[0];
-      auto reuse_event_id = [](std::vector<uint32_t> &event_list, uint32_t old_event, uint32_t new_event) -> void {
-        event_list.erase(std::remove(event_list.begin(), event_list.end(), old_event), event_list.cend());
-        event_list.push_back(new_event);
+      auto reuse_event_id = [](std::vector<uint32_t> &event_list, uint32_t event_old, uint32_t event_new) -> void {
+        event_list.erase(std::remove(event_list.begin(), event_list.end(), event_old), event_list.cend());
+        event_list.push_back(event_new);
         return;
       };
       reuse_event_id(node_to_send_events_[send_node], old_event, new_event);

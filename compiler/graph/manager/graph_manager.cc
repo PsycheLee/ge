@@ -2203,13 +2203,8 @@ Status GraphManager::CheckpointHandle(const GraphId &graph_id, const ComputeGrap
     std::string desc_name;
     GE_CHECK_NOTNULL(in);
     auto out_anchor = in->GetPeerOutAnchor();
-    if (out_anchor == nullptr) {
-      REPORT_INNER_ERROR("E19999", "Peer anchor of op:%s(%s), in_index:%u is nullptr, graph_id:%u, check invalid",
-                         netoutput->GetName().c_str(), netoutput->GetType().c_str(), in->GetIdx(), graph_id);
-      GELOGE(FAILED, "[Get][PeerOutAnchor] Peer anchor of op:%s(%s), in_index:%u is nullptr, graph_id:%u",
-             netoutput->GetName().c_str(), netoutput->GetType().c_str(), in->GetIdx(), graph_id);
-      return FAILED;
-    }
+    GE_ASSERT_NOTNULL(out_anchor, "[Get][PeerOutAnchor] Peer anchor of op:%s(%s), in_index:%d is nullptr, graph_id:%u",
+                      netoutput->GetNamePtr(), netoutput->GetTypePtr(), in->GetIdx(), graph_id);
     ge::NodePtr peer_node = out_anchor->GetOwnerNode();
     // find the variable node in graph
     while (peer_node != nullptr && peer_node->GetType() != kVariable) {
@@ -2240,14 +2235,9 @@ Status GraphManager::CheckpointHandle(const GraphId &graph_id, const ComputeGrap
     }
     desc_name = peer_node->GetName();
     GELOGI("[GraphManager] CheckpointHandle, descName=%s.", desc_name.c_str());
-    if (in->GetIdx() >= static_cast<int32_t>(outputs.size())) {
-      REPORT_INNER_ERROR("E19999", "in index:%u of op:%s(%s) is out of outputs.size:%zu range, graph_id:%u, "
-                         "check invalid", in->GetIdx(), netoutput->GetName().c_str(),
-                         netoutput->GetType().c_str(), outputs.size(), graph_id);
-      GELOGE(FAILED, "[Check][Param] in index:%u of op:%s(%s) is out of outputs.size:%zu range, graph_id:%u",
-             in->GetIdx(), netoutput->GetName().c_str(), netoutput->GetType().c_str(), outputs.size(), graph_id);
-      return FAILED;
-    }
+    GE_ASSERT_TRUE(in->GetIdx() < static_cast<int32_t>(outputs.size()),
+                   "[Check][Param] in index:%d of op:%s(%s) is out of outputs.size:%zu range, graph_id:%u",
+                   in->GetIdx(), netoutput->GetName().c_str(), netoutput->GetTypePtr(), outputs.size(), graph_id);
     save_results.emplace(desc_name, TensorAdapter::AsTensor(outputs.at(in->GetIdx())));
   }
 
@@ -3605,7 +3595,7 @@ Status GraphManager::SaveVariables(const Graph &graph, const std::vector<std::st
   return SUCCESS;
 }
 
-Status FindVarNodeFromNetoutputIn(NodePtr &peer_node) {
+static Status FindVarNodeFromNetoutputIn(NodePtr &peer_node) {
   while (peer_node->GetType() != VARIABLE) {
     if (peer_node->GetAllInDataAnchors().size() != 1) {
       REPORT_INNER_ERROR("E19999", "peer node:%s(%s) of netoutput has more than 1 input in checkpoint Graph, "

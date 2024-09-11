@@ -90,11 +90,7 @@ using GetAttachedResourceInfoFuncV2 =
 using SetAttachedResourceFuncV2 =
     std::function<Status(const OpDescPtr &op_desc, const std::string &reuse_key, int64_t &resource_id)>;
 
-enum class SyncResType {
-  SYNC_RES_EVENT,
-  SYNC_RES_NOTIFY,
-  END
-};
+enum class SyncResType { kSyncResEvent, kSyncResNotify, kSyncResInvalid };
 
 class AttachedResourceAssignHelper {
  public:

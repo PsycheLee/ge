@@ -124,11 +124,11 @@ Status AssignAttachedNotifyPass::CheckAndGetAttachedNotifyInfoV2(
     return SUCCESS;
   }
   for (auto &attr : res_info_attrs) {
-    auto res_type = static_cast<int64_t>(SyncResType::END);
+    auto res_type = static_cast<int64_t>(SyncResType::kSyncResInvalid);
     (void)AttrUtils::GetInt(attr, ATTR_NAME_ATTACHED_RESOURCE_TYPE, res_type);
-    if (res_type != static_cast<int64_t>(SyncResType::SYNC_RES_NOTIFY)) {
+    if (res_type != static_cast<int64_t>(SyncResType::kSyncResNotify)) {
       GELOGI("Resource type [%d] is not equal to notify type[%d], will not assign attached notify", res_type,
-             static_cast<int64_t>(SyncResType::SYNC_RES_NOTIFY));
+             static_cast<int64_t>(SyncResType::kSyncResNotify));
       continue;
     }
     AttachedNotifyInfoV2 cur_attached_notify_info;
