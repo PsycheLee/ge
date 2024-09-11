@@ -131,7 +131,7 @@ Status UpdateNewShapeAndFormat(const UpdateInfo& update_info, ge::Format op_kern
     FE_LOGD("Op[name=%s,type=%s]: the %s [%u], the group is more than 1, set sub_format to be %ld.", op_name.c_str(),
             op_type.c_str(), IS_INPUT_TO_STRING(update_info.is_input), update_info.index, group);
     if (group > UINT16_MAX) {
-      REPORT_FE_ERROR("The group value [%ld] exceeds the maximum supported value [%u].", group, UINT16_MAX);
+      REPORT_FE_ERROR("The group value [%ld] exceeds the maximum supported value [%d].", group, UINT16_MAX);
       return FAILED;
     }
     if (support_sub_format.size() > 0) {

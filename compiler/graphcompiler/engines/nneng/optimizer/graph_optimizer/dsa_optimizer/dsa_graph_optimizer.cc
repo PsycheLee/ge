@@ -32,6 +32,8 @@ DSAGraphOptimizer::~DSAGraphOptimizer() {}
 
 Status DSAGraphOptimizer::Initialize(const std::map<string, string>& options,
                                      ge::OptimizeUtility *const optimize_utility) {
+  (void)options;
+  (void)optimize_utility;
   // if graph optimizer has been initialized, return success
   if (init_flag_) {
     FE_LOGW("DSAGraphOptimizer has been initialized.");

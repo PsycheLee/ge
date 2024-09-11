@@ -17,6 +17,7 @@
 namespace fe {
 std::string RealPath(const std::string& path);
 Status FcntlLockFile(const std::string &file, int fd, int type, uint32_t recursive_cnt);
+void LogOpenFileErrMsg(const std::string &file);
 Status ReadJsonFile(const std::string& file, nlohmann::json& json_obj);
 Status ReadJsonFileByLock(const std::string &file, nlohmann::json &json_obj);
 std::string GetSuffixJsonFile(const std::string &json_file_path, const std::string &suffix);

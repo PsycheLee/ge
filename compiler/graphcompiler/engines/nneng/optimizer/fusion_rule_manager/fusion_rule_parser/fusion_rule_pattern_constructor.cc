@@ -30,7 +30,7 @@ static const int VISTIED_TWICE = 1;
 static const int INIT_STATUS = -1;
 // -2 means that this anchor index is default
 static const int ANCHOR_INDEX_DEFAULT = -2;
-}  // namespace
+
 Status DumpIns(FusionRuleNodePtr node) {
   FE_CHECK(node == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][DumpIns] Input node is null."),
            return INTERNAL_ERROR);
@@ -111,121 +111,6 @@ Status DumpAttr(FusionRuleNodePtr node) {
   return SUCCESS;
 }
 
-Status FusionRulePatternConstructor::DumpInfo(FusionRulePatternPtr pattern) {
-  FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][DumpInfo] Input pattern is null."),
-           return INTERNAL_ERROR);
-  FE_LOGD("The fusion rule %s loaded is like this...", pattern->GetRuleName().c_str());
-  FE_LOGD("Input info:");
-  for (const auto &node : pattern->input_info_) {
-    FE_LOGD("    node:%s", node->GetNodeName().c_str());
-    if (DumpOuts(node) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][DumpInfo] Dump node:%s output info failed.",
-                      node->GetNodeName().c_str());
-      return INTERNAL_ERROR;
-    }
-  }
-
-  FE_LOGD("Output info:");
-  for (const auto &node : pattern->output_info_) {
-    FE_LOGD("    node:%s", node->GetNodeName().c_str());
-    if (DumpIns(node) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][DumpInfo] Dump node:%s input info failed.",
-                      node->GetNodeName().c_str());
-      return INTERNAL_ERROR;
-    }
-  }
-
-  FE_LOGD("Origin graph:");
-  for (const auto &node : pattern->origin_rule_nodes_) {
-    FE_LOGD("    node:%s", node->GetNodeName().c_str());
-    if (DumpIns(node) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][DumpInfo] Dump node:%s input info failed.",
-                      node->GetNodeName().c_str());
-      return INTERNAL_ERROR;
-    }
-    if (DumpOuts(node) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][DumpInfo] Dump node:%s output info failed.",
-                      node->GetNodeName().c_str());
-      return INTERNAL_ERROR;
-    }
-  }
-
-  FE_LOGD("Fusion graph:");
-  for (const auto &node : pattern->fusion_rule_nodes_) {
-    FE_LOGD("    node:%s", node->GetNodeName().c_str());
-    if (DumpIns(node) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][DumpInfo] Dump node:%s input info failed.",
-                      node->GetNodeName().c_str());
-      return INTERNAL_ERROR;
-    }
-    if (DumpOuts(node) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][DumpInfo] Dump node:%s output info failed.",
-                      node->GetNodeName().c_str());
-      return INTERNAL_ERROR;
-    }
-    if (DumpAttr(node) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][DumpInfo] Dump node:%s input info failed.",
-                      node->GetNodeName().c_str());
-      return INTERNAL_ERROR;
-    }
-  }
-
-  return SUCCESS;
-}
-
-Status FusionRulePatternConstructor::Construct(FusionRulePatternPtr pattern,
-                                               FusionRuleJsonPatternPtr fusion_rule_json_pattern) {
-  FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][Construct] Input pattern is null."),
-           return ILLEGAL_RULE);
-  FE_CHECK(fusion_rule_json_pattern == nullptr,
-           REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][Construct] Input fusion_rule_json_pattern is null."),
-           return ILLEGAL_RULE);
-  FE_LOGD("Start loading fusion rule %s...", fusion_rule_json_pattern->GetName().c_str());
-  pattern->rule_name_ = fusion_rule_json_pattern->GetName();
-
-  Status ret = LoadInputInfo(pattern, fusion_rule_json_pattern->GetInputInfos());
-  if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][Construct] Load fusion rule:%s failed, load input info failed.",
-                    pattern->rule_name_.c_str());
-    return ret;
-  }
-
-  ret = LoadOutputInfo(pattern, fusion_rule_json_pattern->GetOutputInfos());
-  if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][Construct] Load fusion rule:%s failed, load output info failed.",
-                    pattern->rule_name_.c_str());
-    return ret;
-  }
-
-  ret = LoadGraph(pattern, pattern->origin_rule_nodes_, fusion_rule_json_pattern->GetOriginGraph());
-  if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][Construct] Load fusion rule:%s failed, load origin graph failed.",
-                    pattern->rule_name_.c_str());
-    return ret;
-  }
-
-  ret = LoadGraph(pattern, pattern->fusion_rule_nodes_, fusion_rule_json_pattern->GetFusionGraph());
-  if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][Construct] Load fusion rule:%s failed, load fusion graph failed.",
-                    pattern->rule_name_.c_str());
-    return ret;
-  }
-
-  ret = CheckFusionRulePattern(pattern);
-  if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][Construct] Check fusion rule pattern validity failed.");
-    return ret;
-  }
-
-  if (DumpInfo(pattern) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][Construct] Dump fusion rule pattern:%s failed",
-                    pattern->rule_name_.c_str());
-    return INTERNAL_ERROR;
-  }
-
-  return SUCCESS;
-}
-
 /*
  *  @brief: Create dummy node for FusionRuleJsonAnchor, if anchor has "src",
  * create dummy node according to
@@ -268,117 +153,6 @@ Status CreateOuterInputNode(map<string, FusionRuleNodePtr> &input_nodes_map, Fus
       return ret;
     }
     input_nodes_map.emplace(make_pair(input_name, input_node));
-  }
-
-  return SUCCESS;
-}
-
-Status FusionRulePatternConstructor::LoadInputInfo(FusionRulePatternPtr pattern,
-                                                   const vector<FusionRuleJsonOuterPtr> &outer_inputs) {
-  FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdInputInfo] Input pattern is null."),
-           return ILLEGAL_RULE);
-
-  map<string, FusionRuleNodePtr> input_nodes_map;
-  map<string, FusionRuleAnchorPtr> input_anchors_map;
-
-  for (const auto &iter : outer_inputs) {
-    string input_name = iter->GetName();
-    // create or find exist input node to hold outer input anchor
-    FusionRuleNodePtr input_node = nullptr;
-    Status ret = CreateOuterInputNode(input_nodes_map, iter, input_node);
-    if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdInputInfo] Create outer input node for %s failed.",
-                      input_name.c_str());
-      return ret;
-    }
-    // then create outer input anchor
-    if (input_anchors_map.find(input_name) != input_anchors_map.end()) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdInputInfo] Anchor:%s already define, redeclaration.",
-                      input_name.c_str());
-      return ILLEGAL_RULE;
-    }
-
-    int anchor_index;
-    if (iter->HasSrc()) {
-      anchor_index = iter->GetSrcIndex();
-    } else {
-      // if not define src in outer inputs, means it's a unspecified input
-      // anchor
-      anchor_index = DEFAULT_ANCHOR_INDEX;
-    }
-
-    FusionRuleAnchorPtr anchor = nullptr;
-    FE_MAKE_SHARED(anchor = make_shared<FusionRuleAnchor>(), return INTERNAL_ERROR);
-    ret = FusionRuleAnchorConstructor::Construct(anchor, anchor_index, input_name);
-    if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdInputInfo] Create outer input anchor:%s failed.",
-                      input_name.c_str());
-      return ret;
-    }
-    input_anchors_map.emplace(make_pair(input_name, anchor));
-    // add link between node and anchor
-    ret = FusionRuleNodeConstructor::AddOutputAnchor(input_node, anchor);
-    if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdInputInfo] Add output anchor:%d to node:%s failed",
-                      anchor->GetAnchorIdx(), input_node->GetNodeName().c_str());
-      return ret;
-    }
-  }
-
-  for (const auto &iter : input_nodes_map) {
-    pattern->input_info_.push_back(iter.second);
-  }
-
-  return SUCCESS;
-}
-
-Status FusionRulePatternConstructor::LoadOutputInfo(FusionRulePatternPtr pattern,
-                                                    const vector<FusionRuleJsonOuterPtr> &outer_outputs) {
-  FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdOutInfo] Input pattern is null."),
-           return ILLEGAL_RULE);
-
-  map<string, FusionRuleNodePtr> output_nodes_map;
-
-  for (const auto &iter : outer_outputs) {
-    string output_name = iter->GetName();
-    // make a dummy node to hold outer output anchor
-    if (output_nodes_map.find(output_name) != output_nodes_map.end()) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdOutInfo] Output node:%s already define, redeclaration.",
-                      output_name.c_str());
-      return ILLEGAL_RULE;
-    }
-
-    FusionRuleNodePtr output_node = nullptr;
-    FE_MAKE_SHARED(output_node = make_shared<FusionRuleNode>(), return INTERNAL_ERROR);
-    Status ret = FusionRuleNodeConstructor::Construct(output_node, output_name, {});
-    if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdOutInfo] Create dummy outer output node:%s failed.",
-                      output_name.c_str());
-      return ret;
-    }
-    output_nodes_map.emplace(make_pair(output_name, output_node));
-
-    // outer outputs don't have "src" attr, so it's a unspecified output anchor
-    int anchor_index = DEFAULT_ANCHOR_INDEX;
-    FusionRuleAnchorPtr anchor = nullptr;
-    FE_MAKE_SHARED(anchor = make_shared<FusionRuleAnchor>(), return INTERNAL_ERROR);
-    ret = FusionRuleAnchorConstructor::Construct(anchor, anchor_index, output_name);
-    if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdOutInfo] Create outer output anchor:%s failed.",
-                      output_name.c_str());
-      return ret;
-    }
-    // add link between node and anchor
-    ret = FusionRuleNodeConstructor::AddInputAnchor(output_node, anchor);
-    if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdOutInfo] Add input anchor:%d to node:%s failed",
-                      anchor->GetAnchorIdx(), output_node->GetNodeName().c_str());
-      return ret;
-    }
-  }
-
-  for (const auto &iter : output_nodes_map) {
-    pattern->output_info_.push_back(iter.second);
   }
 
   return SUCCESS;
@@ -656,123 +430,6 @@ Status LoadNodes(const FusionRulePatternPtr &pattern, const FusionRuleJsonGraphP
   return SUCCESS;
 }
 
-Status FusionRulePatternConstructor::LoadGraph(FusionRulePatternPtr pattern, set<FusionRuleNodePtr> &rule_nodes,
-                                               FusionRuleJsonGraphPtr json_graph) {
-  FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdGph] Input pattern is null."),
-           return ILLEGAL_RULE);
-  if (rule_nodes.size() != 0) {
-    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdGph] ruleNodes in pattern already has element, load failed.");
-    return ILLEGAL_RULE;
-  }
-  FE_CHECK(json_graph == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdGph] Input json_graph is null."),
-           return ILLEGAL_RULE);
-
-  // firstly, create fusion graph's nodes, and add it to pattern's rule_nodes
-  map<string, FusionRuleNodePtr> nodes;
-  Status ret = LoadNodes(pattern, json_graph, rule_nodes, nodes);
-  if (ret != SUCCESS) {
-    return ret;
-  }
-
-  // then add anchor to fusion graph node, add link between nodes according to
-  // edges info
-  for (const auto &edge : json_graph->GetEdges()) {
-    FusionRuleAnchorPtr src_anchor = CreateInnerOutAnchor(edge->GetSrc(), nodes, pattern->GetInputInfo());
-    FE_CHECK(src_anchor == nullptr,
-             REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdGph] Fail to create src anchor and load edge."),
-             return ILLEGAL_RULE);
-
-    FusionRuleAnchorPtr dst_anchor = CreateInnerInAnchor(edge->GetDst(), nodes, pattern->GetOutputInfo());
-    FE_CHECK(dst_anchor == nullptr,
-             REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdGph] Fail to create dst anchor and load edge."),
-             return ILLEGAL_RULE);
-
-    Status in_ret = FusionRuleAnchorConstructor::AddEdge(src_anchor, dst_anchor, rule_nodes);
-    if (in_ret != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdGph] Add link between node:%s[%d] to node:%s[%d] failed.",
-                      src_anchor->GetOwnerNode()->GetNodeName().c_str(), src_anchor->GetAnchorIdx(),
-                      dst_anchor->GetOwnerNode()->GetNodeName().c_str(), dst_anchor->GetAnchorIdx());
-      return in_ret;
-    }
-  }
-  // at last, if graph has attr assginment expression, add it
-  ret = AddAttrAssignmentExpression(nodes, json_graph);
-  if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdGph] Add attr to releated node failed.");
-    return ret;
-  }
-
-  return SUCCESS;
-}
-
-Status FusionRulePatternConstructor::CheckFusionRulePattern(FusionRulePatternPtr pattern) {
-  FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkFusRulePtn] Input pattern is null."),
-           return ILLEGAL_RULE);
-  FE_LOGD("Start checking fusion rule %s...", pattern->GetRuleName().c_str());
-  Status ret = ILLEGAL_RULE;
-  // check outer input nodes's validity
-  for (const auto &node : pattern->input_info_) {
-    ret = FusionRuleNodeConstructor::CheckNodeValidity(node);
-    if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkFusRulePtn] Check outer input node's validity failed.");
-      return ret;
-    }
-  }
-  // check outer output nodes's validity
-  set<FusionRuleAnchorPtr> record_map;
-  for (const auto &node : pattern->output_info_) {
-    ret = FusionRuleNodeConstructor::CheckNodeValidity(node);
-    if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkFusRulePtn] Check outer output node's validity failed.");
-      return ret;
-    }
-    ret = FusionRuleNodeConstructor::CheckOuterOutputValidity(node, pattern);
-    if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkFusRulePtn] Check outer output node:%s's topo validity failed.",
-                      node->GetNodeName().c_str());
-      return ret;
-    }
-    ret = FusionRuleNodeConstructor::CheckOuterOutputUniqueInput(node, record_map);
-    if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkFusRulePtn] Check outer output node:%s's unique input failed.",
-                      node->GetNodeName().c_str());
-      return ret;
-    }
-  }
-  // check origin graph nodes's validity
-  for (const auto &node : pattern->origin_rule_nodes_) {
-    ret = FusionRuleNodeConstructor::CheckNodeValidity(node);
-    if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkFusRulePtn] Check origin graph node's validity failed.");
-      return ret;
-    }
-  }
-  // check fusion graph nodes's validity and set attr value's owner node
-  for (const auto &node : pattern->fusion_rule_nodes_) {
-    ret = FusionRuleNodeConstructor::CheckNodeValidity(node);
-    if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkFusRulePtn] Check fusion graph node's validity failed.");
-      return ret;
-    }
-
-    ret = FusionRuleNodeConstructor::SetAttrOwnerNode(node, pattern->GetOriginRuleNodes());
-    if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkFusRulePtn] Add node:%s's attrs owner node failed.",
-                      node->GetNodeName().c_str());
-      return ret;
-    }
-  }
-
-  // check fusion graph's topological structure
-  ret = TopoligicalSorting(pattern->input_info_, pattern->output_info_, pattern->fusion_rule_nodes_, true);
-  if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkFusRulePtn] Doing fusion graph tolological sorting failed.");
-    return ret;
-  }
-
-  return SUCCESS;
-}
-
 Status RecordAllNode(const vector<FusionRuleNodePtr> &input_info, const set<FusionRuleNodePtr> inner_nodes,
                      vector<FusionRuleNodePtr> &nodes) {
   for (const auto &node : input_info) {
@@ -909,6 +566,350 @@ void ProcessReadyNode(const set<FusionRuleNodePtr> &inner_nodes, FusionRuleNodeP
       }
     }
   }
+}
+}  // namespace
+
+Status FusionRulePatternConstructor::DumpInfo(FusionRulePatternPtr pattern) {
+  FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][DumpInfo] Input pattern is null."),
+           return INTERNAL_ERROR);
+  FE_LOGD("The fusion rule %s loaded is like this...", pattern->GetRuleName().c_str());
+  FE_LOGD("Input info:");
+  for (const auto &node : pattern->input_info_) {
+    FE_LOGD("    node:%s", node->GetNodeName().c_str());
+    if (DumpOuts(node) != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][DumpInfo] Dump node:%s output info failed.",
+                      node->GetNodeName().c_str());
+      return INTERNAL_ERROR;
+    }
+  }
+
+  FE_LOGD("Output info:");
+  for (const auto &node : pattern->output_info_) {
+    FE_LOGD("    node:%s", node->GetNodeName().c_str());
+    if (DumpIns(node) != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][DumpInfo] Dump node:%s input info failed.",
+                      node->GetNodeName().c_str());
+      return INTERNAL_ERROR;
+    }
+  }
+
+  FE_LOGD("Origin graph:");
+  for (const auto &node : pattern->origin_rule_nodes_) {
+    FE_LOGD("    node:%s", node->GetNodeName().c_str());
+    if (DumpIns(node) != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][DumpInfo] Dump node:%s input info failed.",
+                      node->GetNodeName().c_str());
+      return INTERNAL_ERROR;
+    }
+    if (DumpOuts(node) != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][DumpInfo] Dump node:%s output info failed.",
+                      node->GetNodeName().c_str());
+      return INTERNAL_ERROR;
+    }
+  }
+
+  FE_LOGD("Fusion graph:");
+  for (const auto &node : pattern->fusion_rule_nodes_) {
+    FE_LOGD("    node:%s", node->GetNodeName().c_str());
+    if (DumpIns(node) != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][DumpInfo] Dump node:%s input info failed.",
+                      node->GetNodeName().c_str());
+      return INTERNAL_ERROR;
+    }
+    if (DumpOuts(node) != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][DumpInfo] Dump node:%s output info failed.",
+                      node->GetNodeName().c_str());
+      return INTERNAL_ERROR;
+    }
+    if (DumpAttr(node) != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][DumpInfo] Dump node:%s input info failed.",
+                      node->GetNodeName().c_str());
+      return INTERNAL_ERROR;
+    }
+  }
+
+  return SUCCESS;
+}
+
+Status FusionRulePatternConstructor::Construct(FusionRulePatternPtr pattern,
+                                               FusionRuleJsonPatternPtr fusion_rule_json_pattern) {
+  FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][Construct] Input pattern is null."),
+           return ILLEGAL_RULE);
+  FE_CHECK(fusion_rule_json_pattern == nullptr,
+           REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][Construct] Input fusion_rule_json_pattern is null."),
+           return ILLEGAL_RULE);
+  FE_LOGD("Start loading fusion rule %s...", fusion_rule_json_pattern->GetName().c_str());
+  pattern->rule_name_ = fusion_rule_json_pattern->GetName();
+
+  Status ret = LoadInputInfo(pattern, fusion_rule_json_pattern->GetInputInfos());
+  if (ret != SUCCESS) {
+    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][Construct] Load fusion rule:%s failed, load input info failed.",
+                    pattern->rule_name_.c_str());
+    return ret;
+  }
+
+  ret = LoadOutputInfo(pattern, fusion_rule_json_pattern->GetOutputInfos());
+  if (ret != SUCCESS) {
+    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][Construct] Load fusion rule:%s failed, load output info failed.",
+                    pattern->rule_name_.c_str());
+    return ret;
+  }
+
+  ret = LoadGraph(pattern, pattern->origin_rule_nodes_, fusion_rule_json_pattern->GetOriginGraph());
+  if (ret != SUCCESS) {
+    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][Construct] Load fusion rule:%s failed, load origin graph failed.",
+                    pattern->rule_name_.c_str());
+    return ret;
+  }
+
+  ret = LoadGraph(pattern, pattern->fusion_rule_nodes_, fusion_rule_json_pattern->GetFusionGraph());
+  if (ret != SUCCESS) {
+    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][Construct] Load fusion rule:%s failed, load fusion graph failed.",
+                    pattern->rule_name_.c_str());
+    return ret;
+  }
+
+  ret = CheckFusionRulePattern(pattern);
+  if (ret != SUCCESS) {
+    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][Construct] Check fusion rule pattern validity failed.");
+    return ret;
+  }
+
+  if (DumpInfo(pattern) != SUCCESS) {
+    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][Construct] Dump fusion rule pattern:%s failed",
+                    pattern->rule_name_.c_str());
+    return INTERNAL_ERROR;
+  }
+
+  return SUCCESS;
+}
+
+Status FusionRulePatternConstructor::LoadInputInfo(FusionRulePatternPtr pattern,
+                                                   const vector<FusionRuleJsonOuterPtr> &outer_inputs) {
+  FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdInputInfo] Input pattern is null."),
+           return ILLEGAL_RULE);
+
+  map<string, FusionRuleNodePtr> input_nodes_map;
+  map<string, FusionRuleAnchorPtr> input_anchors_map;
+
+  for (const auto &iter : outer_inputs) {
+    string input_name = iter->GetName();
+    // create or find exist input node to hold outer input anchor
+    FusionRuleNodePtr input_node = nullptr;
+    Status ret = CreateOuterInputNode(input_nodes_map, iter, input_node);
+    if (ret != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdInputInfo] Create outer input node for %s failed.",
+                      input_name.c_str());
+      return ret;
+    }
+    // then create outer input anchor
+    if (input_anchors_map.find(input_name) != input_anchors_map.end()) {
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdInputInfo] Anchor:%s already define, redeclaration.",
+                      input_name.c_str());
+      return ILLEGAL_RULE;
+    }
+
+    int anchor_index;
+    if (iter->HasSrc()) {
+      anchor_index = iter->GetSrcIndex();
+    } else {
+      // if not define src in outer inputs, means it's a unspecified input
+      // anchor
+      anchor_index = DEFAULT_ANCHOR_INDEX;
+    }
+
+    FusionRuleAnchorPtr anchor = nullptr;
+    FE_MAKE_SHARED(anchor = make_shared<FusionRuleAnchor>(), return INTERNAL_ERROR);
+    ret = FusionRuleAnchorConstructor::Construct(anchor, anchor_index, input_name);
+    if (ret != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdInputInfo] Create outer input anchor:%s failed.",
+                      input_name.c_str());
+      return ret;
+    }
+    input_anchors_map.emplace(make_pair(input_name, anchor));
+    // add link between node and anchor
+    ret = FusionRuleNodeConstructor::AddOutputAnchor(input_node, anchor);
+    if (ret != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdInputInfo] Add output anchor:%d to node:%s failed",
+                      anchor->GetAnchorIdx(), input_node->GetNodeName().c_str());
+      return ret;
+    }
+  }
+
+  for (const auto &iter : input_nodes_map) {
+    pattern->input_info_.push_back(iter.second);
+  }
+
+  return SUCCESS;
+}
+
+Status FusionRulePatternConstructor::LoadOutputInfo(FusionRulePatternPtr pattern,
+                                                    const vector<FusionRuleJsonOuterPtr> &outer_outputs) {
+  FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdOutInfo] Input pattern is null."),
+           return ILLEGAL_RULE);
+
+  map<string, FusionRuleNodePtr> output_nodes_map;
+
+  for (const auto &iter : outer_outputs) {
+    string output_name = iter->GetName();
+    // make a dummy node to hold outer output anchor
+    if (output_nodes_map.find(output_name) != output_nodes_map.end()) {
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdOutInfo] Output node:%s already define, redeclaration.",
+                      output_name.c_str());
+      return ILLEGAL_RULE;
+    }
+
+    FusionRuleNodePtr output_node = nullptr;
+    FE_MAKE_SHARED(output_node = make_shared<FusionRuleNode>(), return INTERNAL_ERROR);
+    Status ret = FusionRuleNodeConstructor::Construct(output_node, output_name, {});
+    if (ret != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdOutInfo] Create dummy outer output node:%s failed.",
+                      output_name.c_str());
+      return ret;
+    }
+    output_nodes_map.emplace(make_pair(output_name, output_node));
+
+    // outer outputs don't have "src" attr, so it's a unspecified output anchor
+    int anchor_index = DEFAULT_ANCHOR_INDEX;
+    FusionRuleAnchorPtr anchor = nullptr;
+    FE_MAKE_SHARED(anchor = make_shared<FusionRuleAnchor>(), return INTERNAL_ERROR);
+    ret = FusionRuleAnchorConstructor::Construct(anchor, anchor_index, output_name);
+    if (ret != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdOutInfo] Create outer output anchor:%s failed.",
+                      output_name.c_str());
+      return ret;
+    }
+    // add link between node and anchor
+    ret = FusionRuleNodeConstructor::AddInputAnchor(output_node, anchor);
+    if (ret != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdOutInfo] Add input anchor:%d to node:%s failed",
+                      anchor->GetAnchorIdx(), output_node->GetNodeName().c_str());
+      return ret;
+    }
+  }
+
+  for (const auto &iter : output_nodes_map) {
+    pattern->output_info_.push_back(iter.second);
+  }
+
+  return SUCCESS;
+}
+
+Status FusionRulePatternConstructor::LoadGraph(FusionRulePatternPtr pattern, set<FusionRuleNodePtr> &rule_nodes,
+                                               FusionRuleJsonGraphPtr json_graph) {
+  FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdGph] Input pattern is null."),
+           return ILLEGAL_RULE);
+  if (rule_nodes.size() != 0) {
+    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdGph] ruleNodes in pattern already has element, load failed.");
+    return ILLEGAL_RULE;
+  }
+  FE_CHECK(json_graph == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdGph] Input json_graph is null."),
+           return ILLEGAL_RULE);
+
+  // firstly, create fusion graph's nodes, and add it to pattern's rule_nodes
+  map<string, FusionRuleNodePtr> nodes;
+  Status ret = LoadNodes(pattern, json_graph, rule_nodes, nodes);
+  if (ret != SUCCESS) {
+    return ret;
+  }
+
+  // then add anchor to fusion graph node, add link between nodes according to
+  // edges info
+  for (const auto &edge : json_graph->GetEdges()) {
+    FusionRuleAnchorPtr src_anchor = CreateInnerOutAnchor(edge->GetSrc(), nodes, pattern->GetInputInfo());
+    FE_CHECK(src_anchor == nullptr,
+             REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdGph] Fail to create src anchor and load edge."),
+             return ILLEGAL_RULE);
+
+    FusionRuleAnchorPtr dst_anchor = CreateInnerInAnchor(edge->GetDst(), nodes, pattern->GetOutputInfo());
+    FE_CHECK(dst_anchor == nullptr,
+             REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdGph] Fail to create dst anchor and load edge."),
+             return ILLEGAL_RULE);
+
+    Status in_ret = FusionRuleAnchorConstructor::AddEdge(src_anchor, dst_anchor, rule_nodes);
+    if (in_ret != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdGph] Add link between node:%s[%d] to node:%s[%d] failed.",
+                      src_anchor->GetOwnerNode()->GetNodeName().c_str(), src_anchor->GetAnchorIdx(),
+                      dst_anchor->GetOwnerNode()->GetNodeName().c_str(), dst_anchor->GetAnchorIdx());
+      return in_ret;
+    }
+  }
+  // at last, if graph has attr assginment expression, add it
+  ret = AddAttrAssignmentExpression(nodes, json_graph);
+  if (ret != SUCCESS) {
+    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdGph] Add attr to releated node failed.");
+    return ret;
+  }
+
+  return SUCCESS;
+}
+
+Status FusionRulePatternConstructor::CheckFusionRulePattern(FusionRulePatternPtr pattern) {
+  FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkFusRulePtn] Input pattern is null."),
+           return ILLEGAL_RULE);
+  FE_LOGD("Start checking fusion rule %s...", pattern->GetRuleName().c_str());
+  Status ret = ILLEGAL_RULE;
+  // check outer input nodes's validity
+  for (const auto &node : pattern->input_info_) {
+    ret = FusionRuleNodeConstructor::CheckNodeValidity(node);
+    if (ret != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkFusRulePtn] Check outer input node's validity failed.");
+      return ret;
+    }
+  }
+  // check outer output nodes's validity
+  set<FusionRuleAnchorPtr> record_map;
+  for (const auto &node : pattern->output_info_) {
+    ret = FusionRuleNodeConstructor::CheckNodeValidity(node);
+    if (ret != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkFusRulePtn] Check outer output node's validity failed.");
+      return ret;
+    }
+    ret = FusionRuleNodeConstructor::CheckOuterOutputValidity(node, pattern);
+    if (ret != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkFusRulePtn] Check outer output node:%s's topo validity failed.",
+                      node->GetNodeName().c_str());
+      return ret;
+    }
+    ret = FusionRuleNodeConstructor::CheckOuterOutputUniqueInput(node, record_map);
+    if (ret != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkFusRulePtn] Check outer output node:%s's unique input failed.",
+                      node->GetNodeName().c_str());
+      return ret;
+    }
+  }
+  // check origin graph nodes's validity
+  for (const auto &node : pattern->origin_rule_nodes_) {
+    ret = FusionRuleNodeConstructor::CheckNodeValidity(node);
+    if (ret != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkFusRulePtn] Check origin graph node's validity failed.");
+      return ret;
+    }
+  }
+  // check fusion graph nodes's validity and set attr value's owner node
+  for (const auto &node : pattern->fusion_rule_nodes_) {
+    ret = FusionRuleNodeConstructor::CheckNodeValidity(node);
+    if (ret != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkFusRulePtn] Check fusion graph node's validity failed.");
+      return ret;
+    }
+
+    ret = FusionRuleNodeConstructor::SetAttrOwnerNode(node, pattern->GetOriginRuleNodes());
+    if (ret != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkFusRulePtn] Add node:%s's attrs owner node failed.",
+                      node->GetNodeName().c_str());
+      return ret;
+    }
+  }
+
+  // check fusion graph's topological structure
+  ret = TopoligicalSorting(pattern->input_info_, pattern->output_info_, pattern->fusion_rule_nodes_, true);
+  if (ret != SUCCESS) {
+    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkFusRulePtn] Doing fusion graph tolological sorting failed.");
+    return ret;
+  }
+
+  return SUCCESS;
 }
 
 Status FusionRulePatternConstructor::TopoligicalSorting(const vector<FusionRuleNodePtr> &input_info,

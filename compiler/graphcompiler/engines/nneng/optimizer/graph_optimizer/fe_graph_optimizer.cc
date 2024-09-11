@@ -45,6 +45,19 @@
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 
 namespace fe {
+namespace {
+bool NeedDisableVector(const ge::NodePtr node_ptr) {
+  if (Configuration::Instance(AI_CORE_NAME).IsEnableVirtualType()) {
+    return true;
+  }
+  if (ge::AttrUtils::HasAttr(node_ptr->GetOpDesc(), ge::ATTR_NAME_DISABLE_ATTACHED_RESOURCE)) {
+    FE_LOGD("Node[%s] set disable vector.", node_ptr->GetNamePtr());
+    return true;
+  }
+  return false;
+}
+} // namespace
+
 const string kStageInit = "[GraphOpt][Init]";
 const string kStagePrepare = "[GraphOpt][Prepare]";
 const string kStageBeforeQuant = "[GraphOpt][BeforeQuant]";
@@ -138,6 +151,7 @@ Status FEGraphOptimizer::InitializeAllOpCompiler() {
 
 Status FEGraphOptimizer::Initialize(const std::map<string, string>& options,
                                     ge::OptimizeUtility *const optimize_utility) {
+  (void)options;
   // if graph optimizer has been initialized, return success
   FE_TIMECOST_START(FEGraphOptimizerInitialize);
   if (init_flag_) {
@@ -1174,17 +1188,6 @@ Status FEGraphOptimizer::GetAndPreProcessForAtomicNodes(ge::ComputeGraph& graph,
     }
   }
   return SUCCESS;
-}
-
-bool NeedDisableVector(const ge::NodePtr node_ptr) {
-  if (Configuration::Instance(AI_CORE_NAME).IsEnableVirtualType()) {
-    return true;
-  }
-  if (ge::AttrUtils::HasAttr(node_ptr->GetOpDesc(), ge::ATTR_NAME_DISABLE_ATTACHED_RESOURCE)) {
-    FE_LOGD("Node[%s] set disable vector.", node_ptr->GetNamePtr());
-    return true;
-  }
-  return false;
 }
 
 void FEGraphOptimizer::AllocMixResource(ge::ComputeGraph& graph) const {

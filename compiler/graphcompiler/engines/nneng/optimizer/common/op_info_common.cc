@@ -22,16 +22,12 @@
 #include "common/platform_utils.h"
 #include "common/scope_allocator.h"
 #include "expand_dimension.h"
-#include "transfer_shape_according_to_format.h"
 #include "graph/ge_context.h"
 #include "graph/utils/op_desc_utils.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "ops_store/ops_kernel_manager.h"
-#include "common/op_tiling/op_tiling_rt2.h"
 
 namespace fe {
-using TransformerShape = transformer::ShapeTransferAccordingToFormat;
-using RunInfoPtr = std::shared_ptr<optiling::utils::OpRunInfo>;
 std::mutex run_info_map_mutex;
 std::mutex graph_attr_mutex;
 std::unordered_map<std::string, RunInfoPtr> run_info_map;
@@ -515,6 +511,7 @@ bool IsThread1Node(const ge::NodePtr &node) {
 }
 
 bool NeedIgnoreOp(const ge::NodePtr &node, const bool use_op_type) {
+  (void)use_op_type;
   FE_CHECK((node == nullptr),
            REPORT_FE_ERROR("[SubGraphOpt][UbFusion][NeedIgnOp] null node in judging ValidOp"), return false);
   auto node_type = node->GetType();

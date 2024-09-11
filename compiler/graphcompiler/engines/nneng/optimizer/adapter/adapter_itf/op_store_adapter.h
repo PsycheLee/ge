@@ -107,60 +107,122 @@ class OpStoreAdapter {
    *  @return  true or false
    */
   virtual bool CheckSupport(const ge::NodePtr &node, CheckSupportParam &check_param,
-                            const bool &is_dynamic_impl, std::string &reason) { return true; }
+                            const bool &is_dynamic_impl, std::string &reason) {
+    (void)node;
+    (void)check_param;
+    (void)is_dynamic_impl;
+    (void)reason;
+    return true;
+  }
 
   virtual Status CompileOp(ScopeNodeIdMap &fusion_nodes_map, map<int64_t, std::string> &json_path_map,
                            std::vector<ge::NodePtr> &buff_fus_compile_failed_nodes,
-                           const std::vector<ge::NodePtr> &buff_fus_to_del_nodes) { return SUCCESS; }
+                           const std::vector<ge::NodePtr> &buff_fus_to_del_nodes) {
+    (void)fusion_nodes_map;
+    (void)json_path_map;
+    (void)buff_fus_compile_failed_nodes;
+    (void)buff_fus_to_del_nodes;
+    return SUCCESS;
+  }
 
-  virtual Status CompileOp(CompileInfoParam &compile_info) { return SUCCESS; }
+  virtual Status CompileOp(CompileInfoParam &compile_info) {
+    (void)compile_info;
+    return SUCCESS;
+  }
 
-  virtual Status PreCompileOp(vector<PreCompileNodePara> &compile_para_vec) { return SUCCESS; }
+  virtual Status PreCompileOp(vector<PreCompileNodePara> &compile_para_vec) {
+    (void)compile_para_vec;
+    return SUCCESS;
+  }
 
   virtual Status TaskFusion(const ScopeNodeIdMap &fusion_nodes_map, CompileResultMap &compile_ret_map) {
+    (void)fusion_nodes_map;
+    (void)compile_ret_map;
     return SUCCESS;
   }
 
   virtual Status GetLXOpCoreType(const ge::NodePtr &node, const OpKernelInfoPtr &op_kernel_info_ptr,
                                  const bool &is_dynamic_impl, std::string &lx_op_core_type_str) {
+    (void)node;
+    (void)op_kernel_info_ptr;
+    (void)is_dynamic_impl;
+    (void)lx_op_core_type_str;
     return SUCCESS;
   }
 
   virtual Status SelectOpFormat(const ge::NodePtr &node, const OpKernelInfoPtr &op_kernel_info_ptr,
                                 const bool &is_dynamic_impl, const HeavyFormatInfo &heavy_format_info,
-                                std::string &op_format_dtype_str) { return SUCCESS; }
+                                std::string &op_format_dtype_str) {
+    (void)node;
+    (void)op_kernel_info_ptr;
+    (void)is_dynamic_impl;
+    (void)heavy_format_info;
+    (void)op_format_dtype_str;
+    return SUCCESS;
+  }
 
   virtual Status SetTbeOpSliceInfo(const ge::NodePtr &node_ptr, OpKernelInfoPtr &op_kernel_info_ptr) {
+    (void)node_ptr;
+    (void)op_kernel_info_ptr;
     return SUCCESS;
   }
 
   virtual Status GeneralizeNode(const ge::NodePtr &node, const te::TbeOpInfo &op_info,
-                                te::TE_GENERALIZE_TYPE generalize_type) { return SUCCESS; }
+                                te::TE_GENERALIZE_TYPE generalize_type) {
+    (void)node;
+    (void)op_info;
+    (void)generalize_type;
+    return SUCCESS;
+  }
 
   virtual Status GetRangeLimitType(const ge::NodePtr &node_ptr,
                                    const te::TbeOpInfo &tbe_op_info, bool &is_limited) const {
+    (void)node_ptr;
+    (void)tbe_op_info;
+    (void)is_limited;
     return SUCCESS;
   }
 
   virtual Status LimitedNodesCheck(bool &is_support, const te::TbeOpInfo &tbe_op_info,
                                    std::vector<size_t> &upper_limited_input_indexs,
-                                   std::vector<size_t> &lower_limited_input_indexs) { return SUCCESS; }
+                                   std::vector<size_t> &lower_limited_input_indexs) {
+    (void)is_support;
+    (void)tbe_op_info;
+    (void)upper_limited_input_indexs;
+    (void)lower_limited_input_indexs;
+    return SUCCESS;
+  }
 
-  virtual Status IsGeneralizeFuncRegistered(bool &is_registered, const te::TbeOpInfo &op_info) { return SUCCESS; }
+  virtual Status IsGeneralizeFuncRegistered(bool &is_registered, const te::TbeOpInfo &op_info) {
+    (void)is_registered;
+    (void)op_info;
+    return SUCCESS;
+  }
 
   virtual Status GetOpUniqueKeys(const ge::NodePtr &node, const OpKernelInfoPtr &op_kernel_info_ptr,
-                                 std::vector<std::string> &op_unique_keys) { return SUCCESS; }
+                                 std::vector<std::string> &op_unique_keys) {
+    (void)node;
+    (void)op_kernel_info_ptr;
+    (void)op_unique_keys;
+    return SUCCESS;
+  }
 
   virtual Status FeedNodeGeneralInfo(const ge::NodePtr &node_ptr, NodeGeneralInfoPtr &node_info_ptr) const {
+    (void)node_ptr;
+    (void)node_info_ptr;
     return SUCCESS;
   }
 
   virtual Status FeedNodeGeneralInfoFromOpStore(const ge::NodePtr &node_ptr,
                                                 NodeGeneralInfoPtr &node_info_ptr) const {
+    (void)node_ptr;
+    (void)node_info_ptr;
     return SUCCESS;
   }
 
   virtual Status GetRangeLimit(const NodeGeneralInfoPtr &node_info_ptr, const ge::NodePtr &node_ptr) const {
+    (void)node_info_ptr;
+    (void)node_ptr;
     return SUCCESS;
   }
 
@@ -170,6 +232,9 @@ class OpStoreAdapter {
 
   virtual Status GetDynamicPromoteType(const ge::NodePtr &node, const OpKernelInfoPtr &op_kernel_info_ptr,
                                        std::string &promote_str) const {
+    (void)node;
+    (void)op_kernel_info_ptr;
+    (void)promote_str;
     return SUCCESS;
   }
 

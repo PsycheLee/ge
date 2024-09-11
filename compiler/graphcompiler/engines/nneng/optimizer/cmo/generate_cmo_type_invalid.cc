@@ -270,6 +270,8 @@ void GenerateCMOTypeInvalid::GenerateType(const ge::NodePtr &node,
                                           const StreamCtrlMap &stream_ctrls,
                                           std::unordered_map<ge::NodePtr, ge::NodePtr> &prefetch_cache_map,
                                           std::map<uint32_t, std::map<int64_t, ge::NodePtr>> &stream_node_map) {
+  (void)prefetch_cache_map;
+  (void)stream_node_map;
   /**
    * input check the parent output mem reuse info
    * workspace check current node mem reuse info

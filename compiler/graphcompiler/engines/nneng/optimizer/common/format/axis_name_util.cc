@@ -261,7 +261,7 @@ Status AxisNameUtil::GetNewAxisAttributeValue(const ge::OpDesc &op_desc, const g
   std::vector<std::string> axis_names;
   if (GetOriginalAxisName(op_desc, origin_format, origin_shape, axis_names) != SUCCESS) {
     REPORT_INNER_ERROR(EM_INNER_ERROR,
-                       "[GraphOpt][SetAxis][GetAxisName][Op %s,type=%s]:Get axis name for ori format %u failed!",
+                       "[GraphOpt][SetAxis][GetAxisName][Op %s,type=%s]:Get axis name for ori format %d failed!",
                        op_desc.GetName().c_str(), op_desc.GetType().c_str(), origin_format);
     FE_LOGW("[GraphOpt][SetAxis][GetAxisName][Op name=%s,type=%s]:Get axis name for format %u failed!",
             op_desc.GetName().c_str(), op_desc.GetType().c_str(), origin_format);
@@ -270,7 +270,7 @@ Status AxisNameUtil::GetNewAxisAttributeValue(const ge::OpDesc &op_desc, const g
   // get new axis info
   if (GetNewAxisInfoByName(op_desc, current_format, axis_names, axis_index_vec) != SUCCESS) {
     REPORT_INNER_ERROR(EM_INNER_ERROR,
-                       "[GraphOpt][SetAxis][GetAxisName][Op %s,type=%s]:Get axis name for current format %u failed!",
+                       "[GraphOpt][SetAxis][GetAxisName][Op %s,type=%s]:Get axis name for current format %d failed!",
                        op_desc.GetName().c_str(), op_desc.GetType().c_str(), current_format);
     FE_LOGW("[GraphOpt][SetAxis][GetAxisName][Op name=%s,type=%s]:Get axis name for ori format %u failed!",
             op_desc.GetName().c_str(), op_desc.GetType().c_str(), current_format);

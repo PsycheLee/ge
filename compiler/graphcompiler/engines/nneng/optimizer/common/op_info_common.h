@@ -19,6 +19,8 @@
 #include "common/string_utils.h"
 #include "ops_store/op_kernel_info.h"
 #include "external/graph/types.h"
+#include "transfer_shape_according_to_format.h"
+#include "common/op_tiling/op_tiling_rt2.h"
 
 namespace fe {
 struct HeavyFormatInfo {
@@ -38,6 +40,8 @@ struct HeavyFormatInfo {
 };
 
 using IndexNameMap = std::map<uint32_t, std::string>;
+using TransformerShape = transformer::ShapeTransferAccordingToFormat;
+using RunInfoPtr = std::shared_ptr<optiling::utils::OpRunInfo>;
 #define IS_INPUT_TO_STRING(is_input) ((is_input) ? "input" : "output")
 enum InputOrOutputIndex { INPUT_INDEX = 0, OUTPUT_INDEX = 1, INPUT_OUTPUT_INDEX_BOTTOM = 2 };
 
@@ -295,5 +299,26 @@ std::string GetFusionNodesDescStr(const std::vector<ge::NodePtr> &fusion_nodes);
 std::string GetFusionNodesDescStr(const std::vector<ge::Node*> &fusion_nodes);
 
 Status TilingForOneNode(const ge::NodePtr &node);
+
+bool CheckWeightTypeQualifiedWithCount(const ge::NodePtr& weight_node, const string& expected_type,
+                                       uint32_t& recursion_count);
+
+bool GetIsSingleOpFlag(const ge::ComputeGraph& graph, bool &isSingleFlag);
+
+void SetIsSingleOpFlag(ge::ComputeGraph& graph, const bool &isSingleFlag);
+
+void GetCoreTypeAndRatio(const int64_t cube_ratio, const int64_t vector_ratio,
+                         std::string &core_type, int32_t &ratio);
+
+Status UpdateMixByTilingKey(const ge::OpDescPtr &op_desc, const RunInfoPtr &tiling_info);
+
+Status TilingResultCheck(const ge::OpDescPtr &op_desc);
+
+void SetTilingResult(const ge::OpDescPtr &op_desc, const RunInfoPtr &tiling_info);
+
+Status UpdateTilingResult(const RunInfoPtr &tiling_info, const RunInfoPtr &temp_tiling_info);
+
+Status TilingForSoftSyncOp(const ge::NodePtr &node, PlatFormInfos &platform_infos,
+                           const RunInfoPtr &tiling_info);
 }  // namespace fe
 #endif  // FUSION_ENGINE_OPTIMIZER_COMMON_OP_INFO_COMMON_H_

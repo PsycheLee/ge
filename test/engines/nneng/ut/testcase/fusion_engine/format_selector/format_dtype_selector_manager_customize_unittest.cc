@@ -699,3 +699,30 @@ TEST_F(FormatDtypeSelectorManagerCustomizeUTest, parse_json_fallback)
   status = customize_selector_ptr->GetFallbackFlags(conv_kernel_, conv_node_, false, fallback_res);
   EXPECT_EQ(status, fe::SUCCESS);
 }
+
+TEST_F(FormatDtypeSelectorManagerCustomizeUTest, parse_json_fail)
+{
+  nlohmann::json json_object;
+  FormatDtypeInfo res;
+  std::shared_ptr<FormatDtypeOpCustomizeSelector> customize_selector_ptr =
+      std::make_shared<FormatDtypeOpCustomizeSelector>(AI_CORE_NAME);
+
+  nlohmann::json fail_json1;
+  fail_json1["invalid"] = "";
+  json_object["parse_fail"] = fail_json1;
+  Status status = customize_selector_ptr->ParseJsonStr(conv_node_, json_object.dump(), true, res);
+  EXPECT_EQ(status, fe::FAILED);
+
+  nlohmann::json fail_json2;
+  fail_json2["format"] = "ND";
+  json_object["parse_fail"] = fail_json2;
+  status = customize_selector_ptr->ParseJsonStr(conv_node_, json_object.dump(), true, res);
+  EXPECT_EQ(status, fe::FAILED);
+
+  nlohmann::json fail_json3;
+  fail_json3["format"] = "ND";
+  fail_json3["dtype"] = "float16";
+  json_object["parse_fail"] = fail_json3;
+  status = customize_selector_ptr->ParseJsonStr(conv_node_, json_object.dump(), true, res);
+  EXPECT_EQ(status, fe::FAILED);
+}

@@ -110,6 +110,91 @@ const std::map<ge::DataType, std::string> DATATYPE_STRING_MAP {{ge::DT_FLOAT, "f
                                                                {ge::DT_VARIANT, "variant"},
                                                                {ge::DT_INT4, "int4"},
                                                                {ge::DT_BF16, "bfloat16"}};
+
+void SetTbeTensorValueRange(const ge::OpDesc &op_desc, const ge::GeTensorDesc &tensor_desc,
+                            te::TbeOpTensor &tbe_tensor) {
+  std::vector<std::pair<int64_t, int64_t>> value_range = GetValueRange(tensor_desc);
+  FE_LOGD("[SubGraphOpt][SetTbeTensor][SetTValueRange] Value range of op [name : %s, type : %s] is [%s].",
+          op_desc.GetName().c_str(), op_desc.GetType().c_str(), ShapeRangeToStr(value_range).c_str());
+  tbe_tensor.SetValueRange(value_range);
+}
+
+bool GetAddTensorFlag(const ge::OpDesc &op_desc, const vector<uint32_t> &specific_input_index_vec) {
+  bool res = false;
+  if (!specific_input_index_vec.empty()) {
+    auto input_desc = op_desc.GetInputDescPtr(specific_input_index_vec.at(0));
+    auto primary_format = ge::GetPrimaryFormat(input_desc->GetFormat());
+    res = primary_format != ge::FORMAT_RESERVED && input_desc->GetDataType() != ge::DT_UNDEFINED
+            && input_desc->GetDataType() < ge::DT_MAX;
+  }
+  return res;
+}
+
+bool GetAddTensorFlag(const ge::OpDescPtr &op_desc, const vector<uint32_t> &specific_input_index_vec) {
+  return GetAddTensorFlag(*op_desc.get(), specific_input_index_vec);
+}
+
+void SetCDimReshapeValue(ge::GeTensorDesc &tensor_desc, te::TbeOpTensor &tensor) {
+  int64_t c_dim = -1;
+  (void)ge::AttrUtils::GetInt(tensor_desc, fe::ATTR_NAME_RESHAPE_CXVALUE, c_dim);
+  if (c_dim == -1) {
+    c_dim = GetAxisValueByName('C', tensor_desc);
+    FE_LOGD("cdim = -1 not come from reshape and value exist for 5hd or 4d = %lld,", c_dim);
+  }
+  tensor.SetCAxisValue(c_dim);
+  return;
+}
+
+void SetTbeTensorShape(const ge::OpDesc &op_desc, const TensorDescAndIndex &tensor_info, te::TbeOpTensor &tbe_tensor) {
+  bool stc_to_dyn_soft_sync = false;
+  (void)ge::AttrUtils::GetBool(op_desc, kStaticToDynamicSoftSyncOp, stc_to_dyn_soft_sync);
+  bool stc_tiling_depend = false;
+  (void)ge::AttrUtils::GetBool(op_desc, kDynamicTilingDependOp, stc_tiling_depend);
+  if (UnknownShapeUtils::IsUnknownShapeOp(op_desc) || stc_to_dyn_soft_sync || stc_tiling_depend) {
+    std::vector<std::pair<int64_t, int64_t>> shape_range = GetShapeRange(*tensor_info.tensor_desc_ptr.get());
+    std::vector<std::pair<int64_t, int64_t>> ori_shape_range;
+    (void)tensor_info.tensor_desc_ptr->GetOriginShapeRange(ori_shape_range);
+    FE_LOGD("Shape range of op[name:%s,type:%s] is %s, origin range is %s.", op_desc.GetName().c_str(),
+            op_desc.GetType().c_str(), ShapeRangeToStr(shape_range).c_str(), ShapeRangeToStr(ori_shape_range).c_str());
+    tbe_tensor.SetShapeRange(shape_range);
+    tbe_tensor.SetOriginShapeRange(ori_shape_range);
+    SetTbeTensorValueRange(op_desc, *tensor_info.tensor_desc_ptr.get(), tbe_tensor);
+  }
+
+  ge::Format primary_origin_format =
+          static_cast<ge::Format>(ge::GetPrimaryFormat(tensor_info.tensor_desc_ptr->GetOriginFormat()));
+  tbe_tensor.SetOriginFormat(ge::TypeUtils::FormatToSerialString(primary_origin_format));
+  std::vector<int64_t> dyn_ori_shape_vec;
+  std::vector<int64_t> ori_shape_vec = tensor_info.tensor_desc_ptr->GetOriginShape().GetDims();
+  (void)ge::AttrUtils::GetListInt(tensor_info.tensor_desc_ptr, kSoftSyncDynOriShape, dyn_ori_shape_vec);
+  if (!dyn_ori_shape_vec.empty()) {
+    ori_shape_vec = dyn_ori_shape_vec;
+  }
+  tbe_tensor.SetOriginShape(ori_shape_vec);
+  SetCDimReshapeValue(*tensor_info.tensor_desc_ptr.get(), tbe_tensor);
+  FE_LOGD("Op[name=%s,type=%s]: origin %s format is [%s], the index_in_op_kernel is [%zu].", op_desc.GetName().c_str(),
+          op_desc.GetType().c_str(), IS_INPUT_TO_STRING(tensor_info.is_input),
+          ge::TypeUtils::FormatToSerialString(tensor_info.tensor_desc_ptr->GetOriginFormat()).c_str(),
+          tensor_info.index_in_op_kernel);
+  string origin_shape_dims = GetShapeDims(ori_shape_vec);
+  FE_LOGD("Op[name=%s,type=%s]: origin %s shape is [%s].", op_desc.GetName().c_str(), op_desc.GetType().c_str(),
+          IS_INPUT_TO_STRING(tensor_info.is_input), origin_shape_dims.c_str());
+}
+
+Status SetTbeTensor(const ge::OpDesc &op_desc, const TensorDescAndIndex &tensor_info, te::TbeOpTensor &input_tensor) {
+  Status ret = CreateTbeTensor(op_desc, tensor_info, input_tensor);
+  if (ret != SUCCESS) {
+    return ret;
+  }
+
+  if (tensor_info.is_input) {
+    input_tensor.SetFirstLayer(tensor_info.is_first_layer_conv);
+  }
+
+  /* Set original format and dtype */
+  SetTbeTensorShape(op_desc, tensor_info, input_tensor);
+  return SUCCESS;
+}
 }
 
 const std::map<ge::DataType, SetConstValueWithDtypePtr> TbeInfoAssembler::set_const_value_func_map = {
@@ -385,14 +470,6 @@ void TbeInfoAssembler::FeedL2InputTensor(const ToOpStructPtr &l2_info, const ge:
   }
 }
 
-void SetTbeTensorValueRange(const ge::OpDesc &op_desc, const ge::GeTensorDesc &tensor_desc,
-                            te::TbeOpTensor &tbe_tensor) {
-  std::vector<std::pair<int64_t, int64_t>> value_range = GetValueRange(tensor_desc);
-  FE_LOGD("[SubGraphOpt][SetTbeTensor][SetTValueRange] Value range of op [name : %s, type : %s] is [%s].",
-          op_desc.GetName().c_str(), op_desc.GetType().c_str(), ShapeRangeToStr(value_range).c_str());
-  tbe_tensor.SetValueRange(value_range);
-}
-
 Status TbeInfoAssembler::SetInputTensorBaseInfo(const ge::OpDescPtr &op_desc,
                                                 const uint32_t &index_in_opdesc,
                                                 te::TbeOpTensor &input_tensor) const {
@@ -489,21 +566,6 @@ void TbeInfoAssembler::GetOpInputL1Attr(const ge::OpDescPtr &op_desc, std::vecto
           StringUtils::IntegerVecToString(op_input_l1_valid_size).c_str());
 }
 
-bool GetAddTensorFlag(const ge::OpDesc &op_desc, const vector<uint32_t> &specific_input_index_vec) {
-  bool res = false;
-  if (!specific_input_index_vec.empty()) {
-    auto input_desc = op_desc.GetInputDescPtr(specific_input_index_vec.at(0));
-    auto primary_format = ge::GetPrimaryFormat(input_desc->GetFormat());
-    res = primary_format != ge::FORMAT_RESERVED && input_desc->GetDataType() != ge::DT_UNDEFINED
-            && input_desc->GetDataType() < ge::DT_MAX;
-  }
-  return res;
-}
-
-bool GetAddTensorFlag(const ge::OpDescPtr &op_desc, const vector<uint32_t> &specific_input_index_vec) {
-  return GetAddTensorFlag(*op_desc.get(), specific_input_index_vec);
-}
-
 void TbeInfoAssembler::SetL1Info(te::TbeOpTensor &input_tensor, const std::vector<int64_t> &op_input_l1_flag,
                                  const std::vector<int64_t> &op_input_l1_addr,
                                  const std::vector<int64_t> &op_input_l1_valid_size,
@@ -519,16 +581,6 @@ void TbeInfoAssembler::SetL1Info(te::TbeOpTensor &input_tensor, const std::vecto
   }
 }
 
-void SetCDimReshapeValue(ge::GeTensorDesc &tensor_desc, te::TbeOpTensor &tensor) {
-  int64_t c_dim = -1;
-  (void)ge::AttrUtils::GetInt(tensor_desc, fe::ATTR_NAME_RESHAPE_CXVALUE, c_dim);
-  if (c_dim == -1) {
-    c_dim = GetAxisValueByName('C', tensor_desc);
-    FE_LOGD("cdim = -1 not come from reshape and value exist for 5hd or 4d = %lld,", c_dim);
-  }
-  tensor.SetCAxisValue(c_dim);
-  return;
-}
 /*
  *  @ingroup fe
  *  @brief   set inputs to tbe_op_info
@@ -883,7 +935,7 @@ Status CreateTbeTensor(const ge::OpDesc &op_desc, const TensorDescAndIndex &tens
   ge::DataType dtype = tensor_info.tensor_desc_ptr->GetDataType();
   auto data_type_iter = DATATYPE_STRING_MAP.find(dtype);
   if (data_type_iter == DATATYPE_STRING_MAP.end()) {
-    REPORT_INNER_ERROR(EM_INNER_ERROR, "Current data type[%u] of %s %u of op (name [%s], type [%s]) is not found.",
+    REPORT_INNER_ERROR(EM_INNER_ERROR, "Current data type[%d] of %s %u of op (name [%s], type [%s]) is not found.",
                        dtype, IS_INPUT_TO_STRING(tensor_info.is_input), tensor_info.index_in_opdesc,
                        op_desc.GetName().c_str(), op_desc.GetType().c_str());
     return FAILED;
@@ -916,57 +968,6 @@ Status CreateTbeTensor(const ge::OpDesc &op_desc, const TensorDescAndIndex &tens
 
   tbe_tensor = te::TbeOpTensor(tensor_info.name_in_op_kernel, shape_vec, dtype_str, primary_format_str);
   tbe_tensor.SetSubFormat(sub_format);
-  return SUCCESS;
-}
-
-void SetTbeTensorShape(const ge::OpDesc &op_desc, const TensorDescAndIndex &tensor_info, te::TbeOpTensor &tbe_tensor) {
-  bool stc_to_dyn_soft_sync = false;
-  (void)ge::AttrUtils::GetBool(op_desc, kStaticToDynamicSoftSyncOp, stc_to_dyn_soft_sync);
-  bool stc_tiling_depend = false;
-  (void)ge::AttrUtils::GetBool(op_desc, kDynamicTilingDependOp, stc_tiling_depend);
-  if (UnknownShapeUtils::IsUnknownShapeOp(op_desc) || stc_to_dyn_soft_sync || stc_tiling_depend) {
-    std::vector<std::pair<int64_t, int64_t>> shape_range = GetShapeRange(*tensor_info.tensor_desc_ptr.get());
-    std::vector<std::pair<int64_t, int64_t>> ori_shape_range;
-    (void)tensor_info.tensor_desc_ptr->GetOriginShapeRange(ori_shape_range);
-    FE_LOGD("Shape range of op[name:%s,type:%s] is %s, origin range is %s.", op_desc.GetName().c_str(),
-            op_desc.GetType().c_str(), ShapeRangeToStr(shape_range).c_str(), ShapeRangeToStr(ori_shape_range).c_str());
-    tbe_tensor.SetShapeRange(shape_range);
-    tbe_tensor.SetOriginShapeRange(ori_shape_range);
-    SetTbeTensorValueRange(op_desc, *tensor_info.tensor_desc_ptr.get(), tbe_tensor);
-  }
-
-  ge::Format primary_origin_format =
-          static_cast<ge::Format>(ge::GetPrimaryFormat(tensor_info.tensor_desc_ptr->GetOriginFormat()));
-  tbe_tensor.SetOriginFormat(ge::TypeUtils::FormatToSerialString(primary_origin_format));
-  std::vector<int64_t> dyn_ori_shape_vec;
-  std::vector<int64_t> ori_shape_vec = tensor_info.tensor_desc_ptr->GetOriginShape().GetDims();
-  (void)ge::AttrUtils::GetListInt(tensor_info.tensor_desc_ptr, kSoftSyncDynOriShape, dyn_ori_shape_vec);
-  if (!dyn_ori_shape_vec.empty()) {
-    ori_shape_vec = dyn_ori_shape_vec;
-  }
-  tbe_tensor.SetOriginShape(ori_shape_vec);
-  SetCDimReshapeValue(*tensor_info.tensor_desc_ptr.get(), tbe_tensor);
-  FE_LOGD("Op[name=%s,type=%s]: origin %s format is [%s], the index_in_op_kernel is [%zu].", op_desc.GetName().c_str(),
-          op_desc.GetType().c_str(), IS_INPUT_TO_STRING(tensor_info.is_input),
-          ge::TypeUtils::FormatToSerialString(tensor_info.tensor_desc_ptr->GetOriginFormat()).c_str(),
-          tensor_info.index_in_op_kernel);
-  string origin_shape_dims = GetShapeDims(ori_shape_vec);
-  FE_LOGD("Op[name=%s,type=%s]: origin %s shape is [%s].", op_desc.GetName().c_str(), op_desc.GetType().c_str(),
-          IS_INPUT_TO_STRING(tensor_info.is_input), origin_shape_dims.c_str());
-}
-
-Status SetTbeTensor(const ge::OpDesc &op_desc, const TensorDescAndIndex &tensor_info, te::TbeOpTensor &input_tensor) {
-  Status ret = CreateTbeTensor(op_desc, tensor_info, input_tensor);
-  if (ret != SUCCESS) {
-    return ret;
-  }
-
-  if (tensor_info.is_input) {
-    input_tensor.SetFirstLayer(tensor_info.is_first_layer_conv);
-  }
-
-  /* Set original format and dtype */
-  SetTbeTensorShape(op_desc, tensor_info, input_tensor);
   return SUCCESS;
 }
 
@@ -1308,7 +1309,7 @@ Status TbeInfoAssembler::FeedAttrsToTbeOpInfo(const ge::OpDesc &op_desc, const O
     string attr_name = iter->GetAttrName();
     auto func = k_attr_get_funcs.find(iter->GetAttrDType());
     if (func == k_attr_get_funcs.end()) {
-      REPORT_FE_ERROR("[SubGraphOpt][PreCompileOp][FeedAttr][Op %s, type=%s]: dtype %u of attr %s is invalid.",
+      REPORT_FE_ERROR("[SubGraphOpt][PreCompileOp][FeedAttr][Op %s, type=%s]: dtype %d of attr %s is invalid.",
                       op_desc.GetName().c_str(), op_desc.GetType().c_str(), iter->GetAttrDType(), attr_name.c_str());
       return FAILED;
     } else {
@@ -2022,7 +2023,7 @@ Status TbeInfoAssembler::GetSpecificIndex(const ge::OpDesc &op_desc, const Index
 
 template <typename T>
 void TbeInfoAssembler::GetConstValueVec(ge::GeTensorPtr &const_tensor_ptr, vector<T> &const_data_vec) {
-  T *const_data_ptr = (T *)const_tensor_ptr->GetData().GetData();
+  const T *const_data_ptr = reinterpret_cast<const T *>(const_tensor_ptr->GetData().GetData());
   if (const_data_ptr == nullptr) {
     REPORT_FE_ERROR("[SubGraphOpt][PreCompileOp][GetConstVal] const data ptr is null.");
     return;
@@ -2036,7 +2037,7 @@ void TbeInfoAssembler::GetConstValueVec(ge::GeTensorPtr &const_tensor_ptr, vecto
 
 Status TbeInfoAssembler::SetConstValueWithFloat16(ge::GeTensorPtr tensor_ptr, const std::string &tensor_name,
                                                   te::TbeOpTensor &op_tensor) {
-  uint16_t *const_data_ptr = (uint16_t *)tensor_ptr->GetData().GetData();
+  const uint16_t *const_data_ptr = reinterpret_cast<const uint16_t *>(tensor_ptr->GetData().GetData());
   FE_CHECK_NOTNULL(const_data_ptr);
   size_t size = tensor_ptr->GetData().GetSize() / sizeof(uint16_t);
   vector<float> const_data_vec;
@@ -2053,7 +2054,7 @@ Status TbeInfoAssembler::SetConstValueWithFloat16(ge::GeTensorPtr tensor_ptr, co
 
 Status TbeInfoAssembler::SetConstValueWithBf16(ge::GeTensorPtr tensor_ptr, const std::string &tensor_name,
                                                te::TbeOpTensor &op_tensor) {
-  uint16_t *const_data_ptr = (uint16_t *)tensor_ptr->GetData().GetData();
+  const uint16_t *const_data_ptr = reinterpret_cast<const uint16_t *>(tensor_ptr->GetData().GetData());
   FE_CHECK_NOTNULL(const_data_ptr);
   size_t size = tensor_ptr->GetData().GetSize() / sizeof(uint16_t);
   vector<float> const_data_vec;

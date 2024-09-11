@@ -182,6 +182,7 @@ Status FixPipeAddInputBase::CreateAndUpdateVectorMulsInput(ge::ComputeGraph &gra
                                                            const FixPipeNodeInfo &postfuzednode,
                                                            const FixPipeNodeInfo &tofuzednode,
                                                            std::vector<ge::NodePtr> &new_nodes) const {
+  (void)new_nodes;
   FE_LOGD("CreateAndUpdateVectorMulsInput start");
   auto tofuze_node = tofuzednode.GetNode();
   auto post_fuze_node = postfuzednode.GetNode();
@@ -227,6 +228,7 @@ Status FixPipeAddInputBase::CreateAndUpdateVectorMulScalarInput(ge::ComputeGraph
                                                                 const FixPipeFunctionParamPtr &functpara,
                                                                 const FixPipeNodeInfo &prefuzednode, const T &value,
                                                                 std::vector<ge::NodePtr> &new_nodes) const {
+  (void)new_nodes;
   auto pre_fuzed_node = prefuzednode.GetNode();
   if (FixpipeComm::CheckPeerOutNode(pre_fuzed_node, 1) != SUCCESS) {
     return FAILED;
@@ -321,6 +323,7 @@ Status FixPipeAddInputBase::CreateAndRelinkCastNode(ge::ComputeGraph &graph,
                                                     const ge::NodePtr &outputnode,
                                                     const int &input_index,
                                                     std::vector<ge::NodePtr> &new_nodes) const {
+  (void)new_nodes;
   if (inputnode == nullptr || outputnode == nullptr) {
     return FAILED;
   }
@@ -390,6 +393,7 @@ template <typename T>
 Status FixPipeAddInputBase::CreateAndUpdateSalarInput(ge::ComputeGraph &graph, const FixPipeFunctionParamPtr &functpara,
                                                       T value, const ge::DataType &data_type,
                                                       std::vector<ge::NodePtr> &new_nodes) const {
+  (void)new_nodes;
   ge::NodePtr fixpipenode = functpara->GetFixpipeNode();
   int input_index = functpara->GetParaIndex();
   ge::GeTensorDescPtr tensor_desc = fixpipenode->GetOpDesc()->MutableInputDesc(input_index);
@@ -662,6 +666,7 @@ uint32_t FixPipeAddInputBase::IsSameShape(const ge::GeTensorDescPtr &tensor_desc
 Status FixPipeAddInputStrategy21::DoAddInput(ge::ComputeGraph &graph, const FixPipePassInfo &match_pass,
                                              const FixPipeFunctionParamPtr &functpara,
                                              std::vector<ge::NodePtr> &new_nodes) const {
+  (void)new_nodes;
   FE_LOGD("FixPipeAddInputStrategy21 precove quant");
   if (!FixpipeComm::CheckIsInVector(match_pass.m_opnodes, functpara->GetFirstIndex())) {
     FE_LOGW("First node index[%u] is invalid for size of matched nodes is [%zu].",
@@ -678,6 +683,7 @@ Status FixPipeAddInputStrategy21::DoAddInput(ge::ComputeGraph &graph, const FixP
 Status FixPipeAddInputStrategy22::DoAddInput(ge::ComputeGraph &graph, const FixPipePassInfo &match_pass,
                                              const FixPipeFunctionParamPtr &functpara,
                                              std::vector<ge::NodePtr> &new_nodes) const {
+  (void)new_nodes;
   FE_LOGD("FixPipeAddInputStrategy22 dequant requant");
   if (!FixpipeComm::CheckIsInVector(match_pass.m_opnodes, functpara->GetFirstIndex())) {
     return FAILED;
@@ -727,6 +733,7 @@ Status FixPipeAddInputStrategy22::DoAddInput(ge::ComputeGraph &graph, const FixP
 Status FixPipeAddInputStrategy23::DoAddInput(ge::ComputeGraph &graph, const FixPipePassInfo &match_pass,
                                              const FixPipeFunctionParamPtr &functpara,
                                              std::vector<ge::NodePtr> &new_nodes) const {
+  (void)new_nodes;
   FE_LOGD("FixPipeAddInputStrategy23 add inputs begin.");
   if (!FixpipeComm::CheckIsInVector(match_pass.m_opnodes, functpara->GetFirstIndex())) {
     return FAILED;
@@ -773,6 +780,7 @@ Status FixPipeAddInputStrategy23::DoAddInput(ge::ComputeGraph &graph, const FixP
 Status FixPipeAddInputStrategy24::DoAddInput(ge::ComputeGraph &graph, const FixPipePassInfo &match_pass,
                                              const FixPipeFunctionParamPtr &functpara,
                                              std::vector<ge::NodePtr> &new_nodes) const {
+  (void)new_nodes;
   FE_LOGD("FixPipeAddInputStrategy24 add inputs begin.");
   if (!FixpipeComm::CheckIsInVector(match_pass.m_opnodes, functpara->GetFirstIndex()) ||
       !FixpipeComm::CheckIsInVector(match_pass.m_opnodes, functpara->GetSecondIndex())) {
@@ -838,6 +846,7 @@ Status FixPipeAddInputStrategy24::DoAddInput(ge::ComputeGraph &graph, const FixP
 Status FixPipeAddInputStrategy25::DoAddInput(ge::ComputeGraph &graph, const FixPipePassInfo &match_pass,
                                              const FixPipeFunctionParamPtr &functpara,
                                              std::vector<ge::NodePtr> &new_nodes) const {
+  (void)new_nodes;
   FE_LOGD("FixPipeAddInputStrategy25 add inputs begin.");
   if (!FixpipeComm::CheckIsInVector(match_pass.m_opnodes, functpara->GetFirstIndex()) ||
       !FixpipeComm::CheckIsInVector(match_pass.m_opnodes, functpara->GetSecondIndex())) {
@@ -968,6 +977,7 @@ void FixPipeAddInputStrategy25::UpdatePostNodeShape(const ge::NodePtr &pre_node,
 Status AddInputStrategyDequntLut::DoAddInput(ge::ComputeGraph &graph, const FixPipePassInfo &match_pass,
                                              const FixPipeFunctionParamPtr &functpara,
                                              std::vector<ge::NodePtr> &new_nodes) const {
+  (void)new_nodes;
   FE_LOGD("AddInputStrategyDequntLut add inputs begin.");
   if (!FixpipeComm::CheckIsInVector(match_pass.m_opnodes, functpara->GetFirstIndex()) ||
       !FixpipeComm::CheckIsInVector(match_pass.m_opnodes, functpara->GetSecondIndex())) {
@@ -1269,6 +1279,7 @@ Status FixPipeAddInputStrategy44::DoAddInput(ge::ComputeGraph &graph, const FixP
 Status FixPipeAddInputStrategy51::DoAddInput(ge::ComputeGraph &graph, const FixPipePassInfo &match_pass,
                                              const FixPipeFunctionParamPtr &functpara,
                                              std::vector<ge::NodePtr> &new_nodes) const {
+  (void)new_nodes;
   FE_LOGD("FixPipeAddInputStrategy51 post quant");
   if (!FixpipeComm::CheckIsInVector(match_pass.m_opnodes, functpara->GetFirstIndex())) {
     FE_LOGW("First node index[%u] is invalid for size of matched nodes is [%zu].",
@@ -1285,6 +1296,7 @@ Status FixPipeAddInputStrategy51::DoAddInput(ge::ComputeGraph &graph, const FixP
 Status FixPipeAddInputStrategy52::DoAddInput(ge::ComputeGraph &graph, const FixPipePassInfo &match_pass,
                                              const FixPipeFunctionParamPtr &functpara,
                                              std::vector<ge::NodePtr> &new_nodes) const {
+  (void)new_nodes;
   FE_LOGD("FixPipeAddInputStrategy52 post quant");
   if (!FixpipeComm::CheckIsInVector(match_pass.m_opnodes, functpara->GetFirstIndex())) {
     FE_LOGW("First node index[%u] is invalid for size of matched nodes is [%zu].",
@@ -1457,6 +1469,10 @@ Status FixPipeAddInputStrategy91::DoAddInput(ge::ComputeGraph &graph, const FixP
 Status FixPipeAddInputStrategyDefault::DoAddInput(ge::ComputeGraph &graph, const FixPipePassInfo &match_pass,
                                                   const FixPipeFunctionParamPtr &functpara,
                                                   std::vector<ge::NodePtr> &new_nodes) const {
+  (void)graph;
+  (void)match_pass;
+  (void)functpara;
+  (void)new_nodes;
   FE_LOGD("FixPipeAddInputStrategyDefault");
   return SUCCESS;
 }

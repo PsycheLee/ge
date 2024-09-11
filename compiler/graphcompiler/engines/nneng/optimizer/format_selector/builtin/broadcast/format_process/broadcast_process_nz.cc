@@ -14,6 +14,8 @@
 namespace fe {
 bool BroadcastProcessNz::CheckOriginFormat(const std::vector<ge::Format> &input_formats,
                                            const std::vector<ge::GeShape> &input_shapes) {
+  (void)input_formats;
+  (void)input_shapes;
   return true;
 }
 

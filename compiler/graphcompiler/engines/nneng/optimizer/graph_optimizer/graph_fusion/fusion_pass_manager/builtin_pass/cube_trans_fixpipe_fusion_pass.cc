@@ -30,6 +30,7 @@ std::vector<FusionPattern *> CubeTransFixpipeFusionPass::DefinePatterns() {
 
 Status CubeTransFixpipeFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping,
                                           std::vector<ge::NodePtr> &new_nodes) {
+  (void)new_nodes;
   ClearPasses();
 
   ge::NodePtr cube_node = GetNodeFromMapping(kPatternCube, mapping);

@@ -16,6 +16,7 @@ const uint32_t kInput0Index = 0;
 const uint32_t kInput1Index = 1;
 const size_t kMinMatMulDimCnt = 4;
 
+namespace {
 bool IsCubeMatMul(const ge::GeTensorDescPtr &input0, const ge::GeTensorDescPtr &input1) {
   const ge::GeShape &input0_shape = input0->GetShape();
   const ge::GeShape &input1_shape = input1->GetShape();
@@ -34,6 +35,7 @@ bool IsCubeMatMul(const ge::GeTensorDescPtr &input0, const ge::GeTensorDescPtr &
   }
 
   return true;
+}
 }
 
 Status MatMulEstimator::EstimateTime(PlatFormInfos &platform_info, const ge::OpDesc &op_desc,

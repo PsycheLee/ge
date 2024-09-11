@@ -56,6 +56,7 @@ vector<FusionPattern *> DepthwiseInsertTransDataFusionPass::DefinePatterns() {
 
 Status DepthwiseInsertTransDataFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping,
                                                   vector<ge::NodePtr> &new_nodes) {
+  (void)new_nodes;
   FE_LOGD("Start to do Depthwise Insert TransData node fusion pass.");
   ge::NodePtr depthwise_node = GetNodeFromMapping(PATTERN_DEPTHWISE, mapping);
   FE_CHECK_NOTNULL(depthwise_node);

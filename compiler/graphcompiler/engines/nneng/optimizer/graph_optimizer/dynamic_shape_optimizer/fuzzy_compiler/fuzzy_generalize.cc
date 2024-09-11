@@ -924,7 +924,7 @@ Status FuzzyGeneralize::RangeDecent(const ge::NodePtr &external_node, uint32_t &
       continue;
     }
     double step = decent_steps_[op_name][idx];
-    range_high = ceil(range[idx].second - step);
+    range_high = static_cast<int64_t>(ceil(range[idx].second - step));
     FE_LOGW("[GraphOpt][Prepare][RangeDecent]get idx %zu, step:%lf, %ld.", idx, step, range_high);
     if (range_high <= dim_num) {
       range_high = dim_num + 1;

@@ -620,21 +620,22 @@ struct ShapeAndFormatInfo {
   ge::DataType current_data_type;
   int64_t group_count;
   CalcShapeExtraAttr extra_attr;
-  ShapeAndFormatInfo(ge::GeShape old_shape, ge::GeShape &new_shape, ge::Format old_format,
-                     ge::Format new_format, ge::DataType current_data_type) :
-          old_shape(old_shape), new_shape(new_shape), old_format(old_format), new_format(new_format),
-          current_data_type(current_data_type), group_count(GROUPS_DEFAULT_VALUE),
+  ShapeAndFormatInfo(ge::GeShape old_shape_param, ge::GeShape &new_shape_param, ge::Format old_format_param,
+                     ge::Format new_format_param, ge::DataType current_data_type_param) :
+          old_shape(old_shape_param), new_shape(new_shape_param), old_format(old_format_param),
+          new_format(new_format_param), current_data_type(current_data_type_param), group_count(GROUPS_DEFAULT_VALUE),
           extra_attr({1, 1, -1}) {}
-  ShapeAndFormatInfo(ge::GeShape old_shape, ge::GeShape &new_shape, ge::Format old_format,
-                     ge::Format new_format, ge::DataType current_data_type, int64_t group_count) :
-          old_shape(old_shape), new_shape(new_shape), old_format(old_format), new_format(new_format),
-          current_data_type(current_data_type), group_count(group_count),
+  ShapeAndFormatInfo(ge::GeShape old_shape_param, ge::GeShape &new_shape_param, ge::Format old_format_param,
+                     ge::Format new_format_param, ge::DataType current_data_type_param, int64_t group_count_param) :
+          old_shape(old_shape_param), new_shape(new_shape_param), old_format(old_format_param),
+          new_format(new_format_param), current_data_type(current_data_type_param), group_count(group_count_param),
           extra_attr({1, 1, -1}) {}
-  ShapeAndFormatInfo(ge::GeShape old_shape, ge::GeShape &new_shape, ge::Format old_format,
-                     ge::Format new_format, ge::DataType current_data_type, int64_t group_count,
-                     CalcShapeExtraAttr extra_attr) :
-          old_shape(old_shape), new_shape(new_shape), old_format(old_format), new_format(new_format),
-          current_data_type(current_data_type), group_count(group_count), extra_attr(extra_attr) {}
+  ShapeAndFormatInfo(ge::GeShape old_shape_param, ge::GeShape &new_shape_param, ge::Format old_format_param,
+                     ge::Format new_format_param, ge::DataType current_data_type_param, int64_t group_count_param,
+                     CalcShapeExtraAttr extra_attr_param) :
+          old_shape(old_shape_param), new_shape(new_shape_param), old_format(old_format_param),
+          new_format(new_format_param), current_data_type(current_data_type_param), group_count(group_count_param),
+          extra_attr(extra_attr_param) {}
 };
 
 using ShapeAndFormat = struct ShapeAndFormatInfo;

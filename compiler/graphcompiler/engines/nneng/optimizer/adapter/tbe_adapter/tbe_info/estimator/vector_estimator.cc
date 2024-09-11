@@ -14,6 +14,7 @@ namespace fe {
 constexpr char const *kVecCalcSize = "vec_calc_size";
 const uint32_t kVecCoeff = 3;
 
+namespace {
 uint64_t GetLargestVectorShapeSize(const ge::OpDesc &op_desc) {
   int64_t largest_shape_size = 0;
   size_t output_size = op_desc.GetOutputsSize();
@@ -24,6 +25,7 @@ uint64_t GetLargestVectorShapeSize(const ge::OpDesc &op_desc) {
   }
 
   return static_cast<uint64_t>(largest_shape_size);
+}
 }
 
 Status VectorEstimator::GetVecCycle(PlatFormInfos &platform_info, const ge::OpDesc &op_desc,

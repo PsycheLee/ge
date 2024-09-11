@@ -34,6 +34,8 @@ std::vector<FusionPattern *> DealQuantScalePass::DefinePatterns() {
 
 Status DealQuantScalePass::Fusion(ge::ComputeGraph &graph, Mapping &mapping,
                                   vector<ge::NodePtr> &fusionNodes) {
+  (void)graph;
+  (void)fusionNodes;
   FE_LOGD("Start to do DealQuantScalePass.");
   if (!PlatformUtils::Instance().IsSupportFixpipe()) {
     FE_LOGD("[GraphOpt][GraphFusion][DealQauntSqrtMode] No need to deal qaunt node.");

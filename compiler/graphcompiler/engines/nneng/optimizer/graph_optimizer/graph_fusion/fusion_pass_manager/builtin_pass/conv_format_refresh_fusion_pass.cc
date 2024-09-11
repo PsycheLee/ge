@@ -36,6 +36,8 @@ vector<FusionPattern *> ConvFormatRefreshFusionPass::DefinePatterns() {
 
 Status ConvFormatRefreshFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping,
                                            vector<ge::NodePtr> &fusion_nodes) {
+  (void)graph;
+  (void)fusion_nodes;
   ge::NodePtr conv_node = GetNodeFromMapping(kPatternConv, mapping);
   FE_CHECK(conv_node == nullptr, REPORT_FE_ERROR("[GraphOpt][ConvFormatRefsh][Fusion] Conv node is nullptr."),
            return FAILED);

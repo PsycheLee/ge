@@ -63,85 +63,7 @@ inline int64_t GetImplyTypeToFusionOp(vector<ge::NodePtr> &fus_nodelist) {
   return imply_type;
 }
 
-ge::OpDescPtr FusionOpComm::CreateFusionOp(vector<ge::NodePtr> &fus_nodelist, const string &engine_name) {
-  if (fus_nodelist.empty()) {
-    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] fusNodelist is empty.");
-    return nullptr;
-  }
-
-  ge::NodePtr first_node = fus_nodelist[0];
-  FE_CHECK(first_node == nullptr,
-           REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] CreateFusionOp nullptr Pointer."), return nullptr);
-  ge::OpDescPtr fus_opdef = std::shared_ptr<OpDesc>(new (std::nothrow) OpDesc());
-  FE_CHECK(fus_opdef == nullptr,
-           REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] CreateFusionOp nullptr Pointer."), return nullptr);
-
-  std::string fusion_node_name;
-  fusion_node_name.clear();
-
-  for (ge::NodePtr &node : fus_nodelist) {
-    FE_CHECK(node == nullptr, REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] pScopeAllocator is nullptr."),
-             return nullptr);
-    fusion_node_name += node->GetOpDesc()->GetName();
-    if (fusion_node_name.size() > kMaxOpNmaLen) {
-      fusion_node_name = first_node->GetOpDesc()->GetName() + "_ub_fusion";
-      break;
-    }
-  }
-  fus_opdef->SetName(fusion_node_name);
-
-  ge::OpDescPtr first_op_desc = first_node->GetOpDesc();
-  if (CopyFusionScopeAttr(first_op_desc, fus_opdef) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] Failed to set fusion scope attr for Op[%s, optype[%s]].",
-                    fus_opdef->GetName().c_str(), fus_opdef->GetType().c_str());
-    return nullptr;
-  }
-
-  // copy pass_name
-  string pass_name;
-  if (ge::AttrUtils::GetStr(first_op_desc, kPassNameUbAttr, pass_name)) {
-    bool set_failed = (GraphPassUtil::StoreAndUpdataOriginFusionPassName(fus_opdef, fus_nodelist, pass_name) !=
-        SUCCESS) || (!ge::AttrUtils::SetStr(fus_opdef, kPassNameUbAttr, pass_name));
-    if (set_failed) {
-      REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] Op[%s, optype[%s]]: fail to set the attribute %s or %s.",
-                      first_op_desc->GetName().c_str(), first_op_desc->GetType().c_str(), kPassNameUbAttr.c_str(),
-                      kPassNameUbAttr.c_str());
-      return nullptr;
-    }
-  }
-
-  // copy session graph id
-  string session_graph_id;
-  if (ge::AttrUtils::GetStr(first_op_desc, ge::ATTR_NAME_SESSION_GRAPH_ID, session_graph_id)) {
-    if (!ge::AttrUtils::SetStr(fus_opdef, ge::ATTR_NAME_SESSION_GRAPH_ID, session_graph_id)) {
-      REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] Op[%s]: fail to set the attribute %s.",
-                      fusion_node_name.c_str(), ge::ATTR_NAME_SESSION_GRAPH_ID.c_str());
-      return nullptr;
-    }
-  }
-
-  int64_t imply_type = GetImplyTypeToFusionOp(fus_nodelist);
-  FE_CHECK(imply_type == -1,
-           REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] The imply_type -1 is invalid, it must be in [0,11]."),
-           return nullptr);
-
-  if (!AttrUtils::SetInt(fus_opdef, FE_IMPLY_TYPE, imply_type)) {
-    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] Op[%s]: set imply_type failed, the imply_type is %ld.",
-                    fusion_node_name.c_str(), imply_type);
-    return nullptr;
-  }
-
-  FE_LOGD("Op[%s]: the implytype is %ld", fusion_node_name.c_str(), imply_type);
-
-  ffts::ThreadSliceMapPtr slice_info_ptr = nullptr;
-  slice_info_ptr = first_node->GetOpDesc()->TryGetExtAttr(ffts::kAttrSgtStructInfo, slice_info_ptr);
-  if (!OpIsAutoThread(slice_info_ptr)) {
-    return SetTBEFusionOp(fus_nodelist, fus_opdef, engine_name, pass_name);
-  } else {
-    return SetMultiKernelTBEFusionOp(fus_nodelist, fus_opdef, engine_name, pass_name);
-  }
-}
-
+namespace {
 inline void SetGroupId(const ge::OpDescPtr &fus_opdef, const uint32_t &parallel_group_id) {
   uint32_t tmp_parallel_group_id = 0;
   if (!ge::AttrUtils::GetInt(fus_opdef, ge::ATTR_NAME_PARALLEL_GROUP_ID, tmp_parallel_group_id)) {
@@ -273,54 +195,9 @@ void FindFusionNodesOuterOutput(const ge::OutDataAnchorPtr &anchor, const ge::No
   }
 }
 
-/*
-data0   data1
-  \       /
-   \     /
-    \0  /1
-     conv data2
-      \0    / 1
-     dequant data3
-        \0   /1
-       dequant1
-          \0
-        output
-info:
-    1)conv/dequant/dequant1 is fusion_nodes
-    2)conv inplace {{0, 0}}
-    3) dequat inplace{{0, 0}, {0, 1}}
-    4)dequant inplace{{0, 0}, {0, 1}}
-how to get the fusion op inplace info:
-    1) traverse fusion_node_list, to find outer output node [dequant1]
-    2) traverse dequant1's all data anchor and to find satisfies its'  inplace output idx
-    3) to find the dequant1, inplace input idex (0, 1), whose src node is {dequant, data3}
-    4) to judge {dequant, data3} node is outer input node?
-    5) dequant is not outer input node, continue to find outer input node if dequant with inplace[travese]
-       data3 is outer input node, save the tensor ptr
-    repeat 2) -> 5) to find all out input [data1, data2, data3]
-    and final the fusion op inplace is {{0,1},{0,2},{0,3}}
-*/
-
-bool FusionOpComm::GetOutputInplaceAbilityAttrs(const vector<ge::NodePtr> &fus_nodelist,
-                                                vector<vector<ge::ConstGeTensorDescPtr>> &output_place) {
-  // find outer output
-  FE_LOGD("Start to Get fusion op OutputInplaceAbility");
-  std::set<ge::NodePtr> fus_node_set;
-  for (auto node : fus_nodelist) {
-    fus_node_set.emplace(node);
-  }
-  for (auto node : fus_nodelist) {
-    auto all_output_anchor = node->GetAllOutDataAnchors();
-    for (auto anchor : all_output_anchor) {
-      FindFusionNodesOuterOutput(anchor, node, fus_node_set, output_place);
-    }
-  }
-  // only output_place.size > 0, the fusion op with outputPlaceAbility
-  return output_place.size() > 0;
-}
-
 inline void SetGroupIdToFusionOp(const vector<ge::NodePtr> &fus_nodelist, const ge::OpDescPtr &fus_opdef,
                                  const string &engine_name) {
+  (void)engine_name;
   uint32_t parallel_group_id = DefaultGroupID;
   uint32_t general_parall_group_id = DefaultGroupID;
   for (const ge::NodePtr &node : fus_nodelist) {
@@ -564,7 +441,6 @@ inline void SetMultiKernelThreadKernelNameToFusionOp(const vector<ge::NodePtr> &
   }
 }
 
-
 inline void SetL1FusionSubGraphNoToFusionOp(const vector<ge::NodePtr> &fus_nodelist,
                                             const ge::OpDescPtr &fus_opdef) {
   string attr_name_l1_fusion_sub_graph_no = "_L1_fusion_sub_graph_no";
@@ -712,6 +588,220 @@ inline void SetSgtCoreTypeToFusionOp(const vector<ge::NodePtr> &fus_nodelist, co
     }
   }
   (void)ge::AttrUtils::SetStr(fus_opdef, kSgtCubeVectorCoreType, core_type);
+}
+
+Status SetTbeKernelBin(const ge::OpDescPtr &fus_opdef, const ge::NodePtr node, const string &attr_name,
+                       const string &key_name)
+{
+  FE_LOGD("Set kernel bin of node:%s, attr:%s, key_name:%s", node->GetName().c_str(), attr_name.c_str(),
+          key_name.c_str());
+  ge::OpKernelBinPtr tbe_kernel_ptr_old =
+      node->GetOpDesc()->TryGetExtAttr(attr_name, ge::OpKernelBinPtr());
+  FE_CHECK(tbe_kernel_ptr_old == nullptr,
+           REPORT_FE_ERROR("[MergeFusionNode][SetTbeKernelBin] Op[%s]: the tbe_kernel_ptr_old is nullptr.",
+                           node->GetName().c_str()), return FAILED);
+  auto buffer_size = tbe_kernel_ptr_old->GetBinDataSize();
+  std::vector<char> buffer_vec(tbe_kernel_ptr_old->GetBinData(), tbe_kernel_ptr_old->GetBinData() + buffer_size);
+  ge::OpKernelBinPtr tbe_kernel_ptr_fused = nullptr;
+  FE_MAKE_SHARED(tbe_kernel_ptr_fused =
+                     std::make_shared<ge::OpKernelBin>(key_name, std::move(buffer_vec)), return FAILED);
+  if (tbe_kernel_ptr_fused) {
+    fus_opdef->SetExtAttr(attr_name, tbe_kernel_ptr_fused);
+  }
+  return SUCCESS;
+}
+
+Status SetNormalFusionOpAttr(const vector<ge::NodePtr> &fus_nodelist, ge::OpDescPtr &fus_opdef,
+                             const ge::NodePtr first_node)
+{
+  FE_LOGD("Set normal fusion node attribute.");
+  std::string kernel_name;
+  ge::AttrUtils::GetStr(first_node->GetOpDesc(), kKernelName, kernel_name);
+  if (SetTbeKernelBin(fus_opdef, first_node, ge::OP_EXTATTR_NAME_TBE_KERNEL, kernel_name) != SUCCESS) {
+    return FAILED;
+  }
+  (void)ge::AttrUtils::SetStr(fus_opdef, ge::ATTR_NAME_TBE_KERNEL_NAME, kernel_name);
+  SetInt64AttrToFusionOp(fus_nodelist, fus_opdef, ATTR_NAME_TBE_KERNEL_SIZE);
+  SetBytesAttrToFusionOp(fus_nodelist, fus_opdef, ge::ATTR_NAME_TBE_KERNEL_BUFFER);
+  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, ge::TVM_ATTR_NAME_METADATA);
+  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, ATTR_NAME_KERNEL_LIST_FIRST_NAME);
+  return SUCCESS;
+}
+
+Status SetMixFusionOpAttr(const vector<ge::NodePtr> &fus_nodelist, ge::OpDescPtr &fus_opdef,
+                          const ge::NodePtr first_node)
+{
+  FE_LOGD("Set mix fusion node attribute.");
+  SetInt64AttrToFusionOp(fus_nodelist, fus_opdef, MIX_AIC_PREFIX + ATTR_NAME_TBE_KERNEL_SIZE);
+  SetInt64AttrToFusionOp(fus_nodelist, fus_opdef, MIX_AIV_PREFIX + ATTR_NAME_TBE_KERNEL_SIZE);
+  SetInt64AttrToFusionOp(fus_nodelist, fus_opdef, kTbeMixEnhancedPrefix + ATTR_NAME_TBE_KERNEL_SIZE);
+  SetBytesAttrToFusionOp(fus_nodelist, fus_opdef, MIX_AIC_PREFIX + ge::ATTR_NAME_TBE_KERNEL_BUFFER);
+  SetBytesAttrToFusionOp(fus_nodelist, fus_opdef, MIX_AIV_PREFIX + ge::ATTR_NAME_TBE_KERNEL_BUFFER);
+  SetBytesAttrToFusionOp(fus_nodelist, fus_opdef, kTbeMixEnhancedPrefix + ge::ATTR_NAME_TBE_KERNEL_BUFFER);
+  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, MIX_AIC_PREFIX + ge::TVM_ATTR_NAME_METADATA);
+  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, MIX_AIV_PREFIX + ge::TVM_ATTR_NAME_METADATA);
+  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, kTbeMixEnhancedPrefix + ge::TVM_ATTR_NAME_METADATA);
+  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, MIX_AIC_PREFIX + ge::ATTR_NAME_TBE_KERNEL_NAME);
+  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, MIX_AIV_PREFIX + ge::ATTR_NAME_TBE_KERNEL_NAME);
+  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, kTbeMixEnhancedPrefix + ge::ATTR_NAME_TBE_KERNEL_NAME);
+  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, MIX_AIC_PREFIX + ATTR_NAME_KERNEL_LIST_FIRST_NAME);
+  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, MIX_AIV_PREFIX + ATTR_NAME_KERNEL_LIST_FIRST_NAME);
+  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, kTbeMixEnhancedPrefix + ATTR_NAME_KERNEL_LIST_FIRST_NAME);
+  SetListStrAttrToFusionOp(fus_nodelist, fus_opdef, kKernelNamesPrefix);
+  std::string kernel_name;
+  if (ge::AttrUtils::GetStr(first_node->GetOpDesc(), MIX_AIC_PREFIX + kKernelName, kernel_name)) {
+    if (SetTbeKernelBin(fus_opdef, first_node, MIX_AIC_PREFIX + ge::OP_EXTATTR_NAME_TBE_KERNEL, kernel_name) !=
+        SUCCESS) {
+      return FAILED;
+    }
+  }
+  if (ge::AttrUtils::GetStr(first_node->GetOpDesc(), MIX_AIV_PREFIX + kKernelName, kernel_name)) {
+    if (SetTbeKernelBin(fus_opdef, first_node, MIX_AIV_PREFIX + ge::OP_EXTATTR_NAME_TBE_KERNEL, kernel_name) !=
+        SUCCESS) {
+      return FAILED;
+    }
+  }
+  if (ge::AttrUtils::GetStr(first_node->GetOpDesc(), kTbeMixEnhancedPrefix + kKernelName, kernel_name)) {
+    if (SetTbeKernelBin(fus_opdef, first_node, kTbeMixEnhancedPrefix + ge::OP_EXTATTR_NAME_TBE_KERNEL, kernel_name) !=
+        SUCCESS) {
+      return FAILED;
+    }
+  }
+  SetInt64AttrToFusionOp(fus_nodelist, fus_opdef, kTaskRadio);
+  SetInt64AttrToFusionOp(fus_nodelist, fus_opdef, kModeInArgsFirstField);
+  SetBoolAttrToFusionOp(fus_nodelist, fus_opdef, kAttrIntercoreSync);
+  SetBoolAttrToFusionOp(fus_nodelist, fus_opdef, kMixEnhancedKernel);
+  std::string mix_l2;
+  if (ge::AttrUtils::GetStr(first_node->GetOpDesc(), ATTR_NAME_ALIAS_ENGINE_NAME, mix_l2)) {
+    (void)ge::AttrUtils::SetStr(fus_opdef, ATTR_NAME_ALIAS_ENGINE_NAME, mix_l2);
+  }
+  return SUCCESS;
+}
+} // namespace
+
+ge::OpDescPtr FusionOpComm::CreateFusionOp(vector<ge::NodePtr> &fus_nodelist, const string &engine_name) {
+  if (fus_nodelist.empty()) {
+    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] fusNodelist is empty.");
+    return nullptr;
+  }
+
+  ge::NodePtr first_node = fus_nodelist[0];
+  FE_CHECK(first_node == nullptr,
+           REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] CreateFusionOp nullptr Pointer."), return nullptr);
+  ge::OpDescPtr fus_opdef = std::shared_ptr<OpDesc>(new (std::nothrow) OpDesc());
+  FE_CHECK(fus_opdef == nullptr,
+           REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] CreateFusionOp nullptr Pointer."), return nullptr);
+
+  std::string fusion_node_name;
+  fusion_node_name.clear();
+
+  for (ge::NodePtr &node : fus_nodelist) {
+    FE_CHECK(node == nullptr, REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] pScopeAllocator is nullptr."),
+             return nullptr);
+    fusion_node_name += node->GetOpDesc()->GetName();
+    if (fusion_node_name.size() > kMaxOpNmaLen) {
+      fusion_node_name = first_node->GetOpDesc()->GetName() + "_ub_fusion";
+      break;
+    }
+  }
+  fus_opdef->SetName(fusion_node_name);
+
+  ge::OpDescPtr first_op_desc = first_node->GetOpDesc();
+  if (CopyFusionScopeAttr(first_op_desc, fus_opdef) != SUCCESS) {
+    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] Failed to set fusion scope attr for Op[%s, optype[%s]].",
+                    fus_opdef->GetName().c_str(), fus_opdef->GetType().c_str());
+    return nullptr;
+  }
+
+  // copy pass_name
+  string pass_name;
+  if (ge::AttrUtils::GetStr(first_op_desc, kPassNameUbAttr, pass_name)) {
+    bool set_failed = (GraphPassUtil::StoreAndUpdataOriginFusionPassName(fus_opdef, fus_nodelist, pass_name) !=
+        SUCCESS) || (!ge::AttrUtils::SetStr(fus_opdef, kPassNameUbAttr, pass_name));
+    if (set_failed) {
+      REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] Op[%s, optype[%s]]: fail to set the attribute %s or %s.",
+                      first_op_desc->GetName().c_str(), first_op_desc->GetType().c_str(), kPassNameUbAttr.c_str(),
+                      kPassNameUbAttr.c_str());
+      return nullptr;
+    }
+  }
+
+  // copy session graph id
+  string session_graph_id;
+  if (ge::AttrUtils::GetStr(first_op_desc, ge::ATTR_NAME_SESSION_GRAPH_ID, session_graph_id)) {
+    if (!ge::AttrUtils::SetStr(fus_opdef, ge::ATTR_NAME_SESSION_GRAPH_ID, session_graph_id)) {
+      REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] Op[%s]: fail to set the attribute %s.",
+                      fusion_node_name.c_str(), ge::ATTR_NAME_SESSION_GRAPH_ID.c_str());
+      return nullptr;
+    }
+  }
+
+  int64_t imply_type = GetImplyTypeToFusionOp(fus_nodelist);
+  FE_CHECK(imply_type == -1,
+           REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] The imply_type -1 is invalid, it must be in [0,11]."),
+           return nullptr);
+
+  if (!AttrUtils::SetInt(fus_opdef, FE_IMPLY_TYPE, imply_type)) {
+    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] Op[%s]: set imply_type failed, the imply_type is %ld.",
+                    fusion_node_name.c_str(), imply_type);
+    return nullptr;
+  }
+
+  FE_LOGD("Op[%s]: the implytype is %ld", fusion_node_name.c_str(), imply_type);
+
+  ffts::ThreadSliceMapPtr slice_info_ptr = nullptr;
+  slice_info_ptr = first_node->GetOpDesc()->TryGetExtAttr(ffts::kAttrSgtStructInfo, slice_info_ptr);
+  if (!OpIsAutoThread(slice_info_ptr)) {
+    return SetTBEFusionOp(fus_nodelist, fus_opdef, engine_name, pass_name);
+  } else {
+    return SetMultiKernelTBEFusionOp(fus_nodelist, fus_opdef, engine_name, pass_name);
+  }
+}
+
+/*
+data0   data1
+  \       /
+   \     /
+    \0  /1
+     conv data2
+      \0    / 1
+     dequant data3
+        \0   /1
+       dequant1
+          \0
+        output
+info:
+    1)conv/dequant/dequant1 is fusion_nodes
+    2)conv inplace {{0, 0}}
+    3) dequat inplace{{0, 0}, {0, 1}}
+    4)dequant inplace{{0, 0}, {0, 1}}
+how to get the fusion op inplace info:
+    1) traverse fusion_node_list, to find outer output node [dequant1]
+    2) traverse dequant1's all data anchor and to find satisfies its'  inplace output idx
+    3) to find the dequant1, inplace input idex (0, 1), whose src node is {dequant, data3}
+    4) to judge {dequant, data3} node is outer input node?
+    5) dequant is not outer input node, continue to find outer input node if dequant with inplace[travese]
+       data3 is outer input node, save the tensor ptr
+    repeat 2) -> 5) to find all out input [data1, data2, data3]
+    and final the fusion op inplace is {{0,1},{0,2},{0,3}}
+*/
+
+bool FusionOpComm::GetOutputInplaceAbilityAttrs(const vector<ge::NodePtr> &fus_nodelist,
+                                                vector<vector<ge::ConstGeTensorDescPtr>> &output_place) {
+  // find outer output
+  FE_LOGD("Start to Get fusion op OutputInplaceAbility");
+  std::set<ge::NodePtr> fus_node_set;
+  for (auto node : fus_nodelist) {
+    fus_node_set.emplace(node);
+  }
+  for (auto node : fus_nodelist) {
+    auto all_output_anchor = node->GetAllOutDataAnchors();
+    for (auto anchor : all_output_anchor) {
+      FindFusionNodesOuterOutput(anchor, node, fus_node_set, output_place);
+    }
+  }
+  // only output_place.size > 0, the fusion op with outputPlaceAbility
+  return output_place.size() > 0;
 }
 
 ge::OpDescPtr FusionOpComm::SetMultiKernelTBEFusionOp(const vector<ge::NodePtr> &fus_nodelist,
@@ -878,94 +968,6 @@ Status FusionOpComm::CopyFusionScopeAttr(const ge::OpDescPtr &src_op_desc, ge::O
   }
   if (ge::AttrUtils::GetInt(src_op_desc, FAILED_L1_SCOPE_ID_ATTR, scope_id)) {
     (void)ge::AttrUtils::SetInt(dst_op_desc, FAILED_L1_SCOPE_ID_ATTR, scope_id);
-  }
-  return SUCCESS;
-}
-
-Status SetTbeKernelBin(const ge::OpDescPtr &fus_opdef, const ge::NodePtr node, const string &attr_name,
-                       const string &key_name)
-{
-  FE_LOGD("Set kernel bin of node:%s, attr:%s, key_name:%s", node->GetName().c_str(), attr_name.c_str(),
-          key_name.c_str());
-  ge::OpKernelBinPtr tbe_kernel_ptr_old =
-      node->GetOpDesc()->TryGetExtAttr(attr_name, ge::OpKernelBinPtr());
-  FE_CHECK(tbe_kernel_ptr_old == nullptr,
-           REPORT_FE_ERROR("[MergeFusionNode][SetTbeKernelBin] Op[%s]: the tbe_kernel_ptr_old is nullptr.",
-                           node->GetName().c_str()), return FAILED);
-  auto buffer_size = tbe_kernel_ptr_old->GetBinDataSize();
-  std::vector<char> buffer_vec(tbe_kernel_ptr_old->GetBinData(), tbe_kernel_ptr_old->GetBinData() + buffer_size);
-  ge::OpKernelBinPtr tbe_kernel_ptr_fused = nullptr;
-  FE_MAKE_SHARED(tbe_kernel_ptr_fused =
-                     std::make_shared<ge::OpKernelBin>(key_name, std::move(buffer_vec)), return FAILED);
-  if (tbe_kernel_ptr_fused) {
-    fus_opdef->SetExtAttr(attr_name, tbe_kernel_ptr_fused);
-  }
-  return SUCCESS;
-}
-
-Status SetNormalFusionOpAttr(const vector<ge::NodePtr> &fus_nodelist, ge::OpDescPtr &fus_opdef,
-                             const ge::NodePtr first_node)
-{
-  FE_LOGD("Set normal fusion node attribute.");
-  std::string kernel_name;
-  ge::AttrUtils::GetStr(first_node->GetOpDesc(), kKernelName, kernel_name);
-  if (SetTbeKernelBin(fus_opdef, first_node, ge::OP_EXTATTR_NAME_TBE_KERNEL, kernel_name) != SUCCESS) {
-    return FAILED;
-  }
-  (void)ge::AttrUtils::SetStr(fus_opdef, ge::ATTR_NAME_TBE_KERNEL_NAME, kernel_name);
-  SetInt64AttrToFusionOp(fus_nodelist, fus_opdef, ATTR_NAME_TBE_KERNEL_SIZE);
-  SetBytesAttrToFusionOp(fus_nodelist, fus_opdef, ge::ATTR_NAME_TBE_KERNEL_BUFFER);
-  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, ge::TVM_ATTR_NAME_METADATA);
-  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, ATTR_NAME_KERNEL_LIST_FIRST_NAME);
-  return SUCCESS;
-}
-
-Status SetMixFusionOpAttr(const vector<ge::NodePtr> &fus_nodelist, ge::OpDescPtr &fus_opdef,
-                          const ge::NodePtr first_node)
-{
-  FE_LOGD("Set mix fusion node attribute.");
-  SetInt64AttrToFusionOp(fus_nodelist, fus_opdef, MIX_AIC_PREFIX + ATTR_NAME_TBE_KERNEL_SIZE);
-  SetInt64AttrToFusionOp(fus_nodelist, fus_opdef, MIX_AIV_PREFIX + ATTR_NAME_TBE_KERNEL_SIZE);
-  SetInt64AttrToFusionOp(fus_nodelist, fus_opdef, kTbeMixEnhancedPrefix + ATTR_NAME_TBE_KERNEL_SIZE);
-  SetBytesAttrToFusionOp(fus_nodelist, fus_opdef, MIX_AIC_PREFIX + ge::ATTR_NAME_TBE_KERNEL_BUFFER);
-  SetBytesAttrToFusionOp(fus_nodelist, fus_opdef, MIX_AIV_PREFIX + ge::ATTR_NAME_TBE_KERNEL_BUFFER);
-  SetBytesAttrToFusionOp(fus_nodelist, fus_opdef, kTbeMixEnhancedPrefix + ge::ATTR_NAME_TBE_KERNEL_BUFFER);
-  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, MIX_AIC_PREFIX + ge::TVM_ATTR_NAME_METADATA);
-  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, MIX_AIV_PREFIX + ge::TVM_ATTR_NAME_METADATA);
-  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, kTbeMixEnhancedPrefix + ge::TVM_ATTR_NAME_METADATA);
-  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, MIX_AIC_PREFIX + ge::ATTR_NAME_TBE_KERNEL_NAME);
-  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, MIX_AIV_PREFIX + ge::ATTR_NAME_TBE_KERNEL_NAME);
-  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, kTbeMixEnhancedPrefix + ge::ATTR_NAME_TBE_KERNEL_NAME);
-  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, MIX_AIC_PREFIX + ATTR_NAME_KERNEL_LIST_FIRST_NAME);
-  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, MIX_AIV_PREFIX + ATTR_NAME_KERNEL_LIST_FIRST_NAME);
-  SetStrAttrToFusionOp(fus_nodelist, fus_opdef, kTbeMixEnhancedPrefix + ATTR_NAME_KERNEL_LIST_FIRST_NAME);
-  SetListStrAttrToFusionOp(fus_nodelist, fus_opdef, kKernelNamesPrefix);
-  std::string kernel_name;
-  if (ge::AttrUtils::GetStr(first_node->GetOpDesc(), MIX_AIC_PREFIX + kKernelName, kernel_name)) {
-    if (SetTbeKernelBin(fus_opdef, first_node, MIX_AIC_PREFIX + ge::OP_EXTATTR_NAME_TBE_KERNEL, kernel_name) !=
-        SUCCESS) {
-      return FAILED;
-    }
-  }
-  if (ge::AttrUtils::GetStr(first_node->GetOpDesc(), MIX_AIV_PREFIX + kKernelName, kernel_name)) {
-    if (SetTbeKernelBin(fus_opdef, first_node, MIX_AIV_PREFIX + ge::OP_EXTATTR_NAME_TBE_KERNEL, kernel_name) !=
-        SUCCESS) {
-      return FAILED;
-    }
-  }
-  if (ge::AttrUtils::GetStr(first_node->GetOpDesc(), kTbeMixEnhancedPrefix + kKernelName, kernel_name)) {
-    if (SetTbeKernelBin(fus_opdef, first_node, kTbeMixEnhancedPrefix + ge::OP_EXTATTR_NAME_TBE_KERNEL, kernel_name) !=
-        SUCCESS) {
-      return FAILED;
-    }
-  }
-  SetInt64AttrToFusionOp(fus_nodelist, fus_opdef, kTaskRadio);
-  SetInt64AttrToFusionOp(fus_nodelist, fus_opdef, kModeInArgsFirstField);
-  SetBoolAttrToFusionOp(fus_nodelist, fus_opdef, kAttrIntercoreSync);
-  SetBoolAttrToFusionOp(fus_nodelist, fus_opdef, kMixEnhancedKernel);
-  std::string mix_l2;
-  if (ge::AttrUtils::GetStr(first_node->GetOpDesc(), ATTR_NAME_ALIAS_ENGINE_NAME, mix_l2)) {
-    (void)ge::AttrUtils::SetStr(fus_opdef, ATTR_NAME_ALIAS_ENGINE_NAME, mix_l2);
   }
   return SUCCESS;
 }

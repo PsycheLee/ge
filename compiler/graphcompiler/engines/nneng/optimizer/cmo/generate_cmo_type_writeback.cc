@@ -59,6 +59,9 @@ void GenerateCMOTypeWriteback::GenerateType(const ge::NodePtr &node,
                                             const StreamCtrlMap &stream_ctrls,
                                             std::unordered_map<ge::NodePtr, ge::NodePtr> &prefetch_cache_map,
                                             std::map<uint32_t, std::map<int64_t, ge::NodePtr>> &stream_node_map) {
+  (void)stream_ctrls;
+  (void)prefetch_cache_map;
+  (void)stream_node_map;
   /**
    * only writeback output
    * parent node is aicore

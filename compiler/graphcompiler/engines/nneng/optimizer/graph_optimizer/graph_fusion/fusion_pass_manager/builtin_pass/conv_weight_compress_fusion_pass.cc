@@ -39,6 +39,73 @@
  *                                       relu
  */
 namespace fe {
+namespace {
+Status RelinkControlEdges(ge::NodePtr conv_node, ge::NodePtr conv_compress_node) {
+  // connect in control anchor
+  if (conv_node->GetInControlAnchor() != nullptr) {
+    if (!conv_node->GetInControlAnchor()->GetPeerOutControlAnchors().empty() &&
+        conv_compress_node->GetInControlAnchor() != nullptr) {
+      for (const ge::OutControlAnchorPtr &out_ctrl_anchor_ptr :
+           conv_node->GetInControlAnchor()->GetPeerOutControlAnchors()) {
+        if (ge::GraphUtils::AddEdge(out_ctrl_anchor_ptr, conv_compress_node->GetInControlAnchor()) !=
+            ge::GRAPH_SUCCESS) {
+          REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][RelkCtrlEdge] Fail to add input control edge for node[%s].",
+                          conv_compress_node->GetName().c_str());
+          return FAILED;
+        }
+      }
+    }
+  }
+  // connect out control anchor
+  if (conv_node->GetOutControlAnchor() != nullptr) {
+    if (!conv_node->GetOutControlAnchor()->GetPeerInControlAnchors().empty() &&
+        conv_compress_node->GetOutControlAnchor() != nullptr) {
+      for (const ge::InControlAnchorPtr &in_ctrl_anchor_ptr :
+           conv_node->GetOutControlAnchor()->GetPeerInControlAnchors()) {
+        if (ge::GraphUtils::AddEdge(conv_compress_node->GetOutControlAnchor(), in_ctrl_anchor_ptr) !=
+            ge::GRAPH_SUCCESS) {
+          REPORT_FE_ERROR(
+              "[GraphOpt][ConvWgtCmpsFus][RelkCtrlEdge] Fail to add output control edge for fusion node[%s].",
+              conv_compress_node->GetName().c_str());
+          return FAILED;
+        }
+      }
+    }
+  }
+  return SUCCESS;
+}
+
+Status RelinkDataEdgesOfMergeNode(ge::NodePtr conv_node, ge::NodePtr conv_compress_node, ge::NodePtr merge_node) {
+  auto conv_out_peer_data_anchors = conv_node->GetOutDataAnchor(0)->GetPeerInDataAnchors();
+  conv_node->GetOutDataAnchor(0)->UnlinkAll();
+
+  // link the input anchor of merge node
+  if (ge::GraphUtils::AddEdge(conv_node->GetOutDataAnchor(0), merge_node->GetInDataAnchor(0)) != ge::GRAPH_SUCCESS) {
+    REPORT_FE_ERROR(
+        "[GraphOpt][ConvWgtCmpsFus][RelkDataEdge] Fail to add edge between conv node[%s] and merge node[%s].",
+        conv_node->GetName().c_str(), merge_node->GetName().c_str());
+    return FAILED;
+  }
+  if (ge::GraphUtils::AddEdge(conv_compress_node->GetOutDataAnchor(0), merge_node->GetInDataAnchor(1)) !=
+      ge::GRAPH_SUCCESS) {
+    REPORT_FE_ERROR(
+        "[GraphOpt][ConvWgtCmpsFus][RelkDataEdge] Fail to add edge between conv compress node[%s] and merge node[%s].",
+        conv_compress_node->GetName().c_str(), merge_node->GetName().c_str());
+    return FAILED;
+  }
+
+  // link the output anchor of merge node
+  for (const auto &peer_in_data_anchor : conv_out_peer_data_anchors) {
+    if (ge::GraphUtils::AddEdge(merge_node->GetOutDataAnchor(0), peer_in_data_anchor) != ge::GRAPH_SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][RelkDataEdge] Fail to add edge for output anchor of merge node[%s].",
+                      merge_node->GetName().c_str());
+      return FAILED;
+    }
+  }
+  return SUCCESS;
+}
+} // namespace
+
 static const string PATTERN_CONV = "conv_pattern";
 static const std::map<std::string, std::string> CONV_COMPRESS_OP_TYPE_MAP {
     {CONV2D, kConv2DCompress}, {kFullyConnection, kFullyConnectionCompress}, {MATMULV2OP, kMatMulV2Compress},
@@ -50,7 +117,7 @@ static const std::string TENSOR_NAME_FILTER_COMPRESS = "filter_compress";
 static const std::string TENSOR_NAME_COMPRESS_INDEX = "compress_index";
 const uint64_t kRecursiveLoopMax = 10000000;
 uint64_t kFeRecursiveCnt = 0;
-const float kDefaultCompressRatioThreshold = 0.8;
+const float kDefaultCompressRatioThreshold = 0.8f;
 vector<FusionPattern *> ConvWeightCompressFusionPass::DefinePatterns() {
   vector<FusionPattern *> patterns;
   FusionPattern *pattern = new (std::nothrow) FusionPattern("ConvWeightCompressFusion");
@@ -66,6 +133,7 @@ vector<FusionPattern *> ConvWeightCompressFusionPass::DefinePatterns() {
 
 Status ConvWeightCompressFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping,
                                             vector<ge::NodePtr> &fusion_nodes) {
+  (void)fusion_nodes;
   ge::NodePtr conv_node = GetNodeFromMapping(PATTERN_CONV, mapping);
   FE_CHECK(conv_node == nullptr, REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][Fusion] Conv node is nullptr."),
            return FAILED);
@@ -165,71 +233,6 @@ Status ConvWeightCompressFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &ma
     return FAILED;
   }
   FE_LOGD("Finish converting to compress type of node[%s].", conv_compress_node->GetName().c_str());
-  return SUCCESS;
-}
-
-Status RelinkControlEdges(ge::NodePtr conv_node, ge::NodePtr conv_compress_node) {
-  // connect in control anchor
-  if (conv_node->GetInControlAnchor() != nullptr) {
-    if (!conv_node->GetInControlAnchor()->GetPeerOutControlAnchors().empty() &&
-        conv_compress_node->GetInControlAnchor() != nullptr) {
-      for (const ge::OutControlAnchorPtr &out_ctrl_anchor_ptr :
-           conv_node->GetInControlAnchor()->GetPeerOutControlAnchors()) {
-        if (ge::GraphUtils::AddEdge(out_ctrl_anchor_ptr, conv_compress_node->GetInControlAnchor()) !=
-            ge::GRAPH_SUCCESS) {
-          REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][RelkCtrlEdge] Fail to add input control edge for node[%s].",
-                          conv_compress_node->GetName().c_str());
-          return FAILED;
-        }
-      }
-    }
-  }
-  // connect out control anchor
-  if (conv_node->GetOutControlAnchor() != nullptr) {
-    if (!conv_node->GetOutControlAnchor()->GetPeerInControlAnchors().empty() &&
-        conv_compress_node->GetOutControlAnchor() != nullptr) {
-      for (const ge::InControlAnchorPtr &in_ctrl_anchor_ptr :
-           conv_node->GetOutControlAnchor()->GetPeerInControlAnchors()) {
-        if (ge::GraphUtils::AddEdge(conv_compress_node->GetOutControlAnchor(), in_ctrl_anchor_ptr) !=
-            ge::GRAPH_SUCCESS) {
-          REPORT_FE_ERROR(
-              "[GraphOpt][ConvWgtCmpsFus][RelkCtrlEdge] Fail to add output control edge for fusion node[%s].",
-              conv_compress_node->GetName().c_str());
-          return FAILED;
-        }
-      }
-    }
-  }
-  return SUCCESS;
-}
-
-Status RelinkDataEdgesOfMergeNode(ge::NodePtr conv_node, ge::NodePtr conv_compress_node, ge::NodePtr merge_node) {
-  auto conv_out_peer_data_anchors = conv_node->GetOutDataAnchor(0)->GetPeerInDataAnchors();
-  conv_node->GetOutDataAnchor(0)->UnlinkAll();
-
-  // link the input anchor of merge node
-  if (ge::GraphUtils::AddEdge(conv_node->GetOutDataAnchor(0), merge_node->GetInDataAnchor(0)) != ge::GRAPH_SUCCESS) {
-    REPORT_FE_ERROR(
-        "[GraphOpt][ConvWgtCmpsFus][RelkDataEdge] Fail to add edge between conv node[%s] and merge node[%s].",
-        conv_node->GetName().c_str(), merge_node->GetName().c_str());
-    return FAILED;
-  }
-  if (ge::GraphUtils::AddEdge(conv_compress_node->GetOutDataAnchor(0), merge_node->GetInDataAnchor(1)) !=
-      ge::GRAPH_SUCCESS) {
-    REPORT_FE_ERROR(
-        "[GraphOpt][ConvWgtCmpsFus][RelkDataEdge] Fail to add edge between conv compress node[%s] and merge node[%s].",
-        conv_compress_node->GetName().c_str(), merge_node->GetName().c_str());
-    return FAILED;
-  }
-
-  // link the output anchor of merge node
-  for (const auto &peer_in_data_anchor : conv_out_peer_data_anchors) {
-    if (ge::GraphUtils::AddEdge(merge_node->GetOutDataAnchor(0), peer_in_data_anchor) != ge::GRAPH_SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][RelkDataEdge] Fail to add edge for output anchor of merge node[%s].",
-                      merge_node->GetName().c_str());
-      return FAILED;
-    }
-  }
   return SUCCESS;
 }
 
