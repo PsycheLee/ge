@@ -27,6 +27,39 @@
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "register/graph_optimizer/fusion_common/graph_pass_util.h"
 namespace fe {
+namespace {
+ge::NodePtr GetCubeNode(const stack<FixPipeNodeInfo> &cur_pass) {
+  stack<FixPipeNodeInfo> tmp_pass(cur_pass);
+  ge::NodePtr node = nullptr;
+  while (!tmp_pass.empty()) {
+    node = tmp_pass.top().GetNode();
+    tmp_pass.pop();
+  }
+  return node;
+}
+
+void GetPath(ge::NodePtr &input_node, ge::NodePtr &cube_node, int32_t &path_size) {
+  int32_t max_depth = kEltMaxDepth;
+  ge::NodePtr cur_node = input_node;
+  while (max_depth > 0) {
+    if (cur_node == nullptr) {
+      break;
+    }
+    if (cur_node == cube_node) {
+      path_size++;
+      break;
+    }
+    auto cur_in_nodes = cur_node->GetInDataNodes();
+    if (!cur_in_nodes.empty()) {
+      cur_node = cur_in_nodes.at(0);
+    } else {
+      break;
+    }
+    max_depth--;
+  }
+}
+} // namespace
+
 const string kFixpipePassName = "FIXPIPEFUSIONPASS";
 constexpr uint32_t FIXPIPE_INPUT_2_INDEX = 2;
 constexpr uint32_t FIXPIPE_INPUT_3_INDEX = 3;
@@ -615,37 +648,6 @@ std::string FixPipePass::GetMergeInputNodeType(const ge::NodePtr &merge_node) co
       }
     }
     return merge_nodetype;
-  }
-}
-
-ge::NodePtr GetCubeNode(const stack<FixPipeNodeInfo> &cur_pass) {
-  stack<FixPipeNodeInfo> tmp_pass(cur_pass);
-  ge::NodePtr node = nullptr;
-  while (!tmp_pass.empty()) {
-    node = tmp_pass.top().GetNode();
-    tmp_pass.pop();
-  }
-  return node;
-}
-
-void GetPath(ge::NodePtr &input_node, ge::NodePtr &cube_node, int32_t &path_size) {
-  int32_t max_depth = kEltMaxDepth;
-  ge::NodePtr cur_node = input_node;
-  while (max_depth > 0) {
-    if (cur_node == nullptr) {
-      break;
-    }
-    if (cur_node == cube_node) {
-      path_size++;
-      break;
-    }
-    auto cur_in_nodes = cur_node->GetInDataNodes();
-    if (!cur_in_nodes.empty()) {
-      cur_node = cur_in_nodes.at(0);
-    } else {
-      break;
-    }
-    max_depth--;
   }
 }
 

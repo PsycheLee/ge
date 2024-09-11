@@ -13,16 +13,6 @@
 #include "graph/utils/type_utils.h"
 
 namespace fe {
-struct FormatProcessRegistry {
-  Status RegisterBuilder(OpPattern op_pattern, ge::Format support_format, FormatProcessBuilder builder) {
-    FE_LOGD("RegisterBuilder to register the Builder");
-    src_dst_builder[op_pattern][support_format] = std::move(builder);
-    return SUCCESS;
-  }
-
-  std::map<OpPattern, std::map<ge::Format, FormatProcessBuilder>> src_dst_builder;
-};
-
 FormatProcessRegistry &GetFormatProcessRegistry() {
   static FormatProcessRegistry registry;
   return registry;
@@ -50,7 +40,7 @@ bool FormatProcessExists(const FormatProccessArgs &args) {
   return dst_builder->second.count(args.support_format) > 0;
 }
 
-FormatProcessRegister::FormatProcessRegister(FormatProcessBuilder builder, OpPattern op_pattern, ge::Format format) {
+FormatProcessRegister::FormatProcessRegister(FormatProcessBuildFunc builder, OpPattern op_pattern, ge::Format format) {
   FE_LOGD("The parameter[pattern[%s]], parameter[format[%s]] of FormatProcessRegister",
           GetOpPatternString(op_pattern).c_str(), ge::TypeUtils::FormatToSerialString(format).c_str());
   auto ret = GetFormatProcessRegistry().RegisterBuilder(op_pattern, format, std::move(builder));

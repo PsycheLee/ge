@@ -20,6 +20,29 @@ using std::string;
 using std::vector;
 
 namespace fe {
+namespace {
+bool CheckNodeSupported(const vector<string> &types) {
+  std::ostringstream oss;
+  for (const auto &op_type : types) {
+    if (IsPlaceOrEnd(op_type)) {
+      return true;
+    }
+
+    auto fe_op_kernel_info_store = FusionRuleParserUtils::Instance()->GetValue();
+    FE_CHECK(fe_op_kernel_info_store == nullptr,
+             REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkNdSpt] The fe_op_kernel_info_store is nullptr."),
+             return ILLEGAL_JSON);
+    OpKernelInfoPtr op_kernel_info_ptr = nullptr;
+    Status ret = fe_op_kernel_info_store->GetHighPrioOpKernelInfoPtr(op_type, op_kernel_info_ptr);
+    if (ret == SUCCESS) {
+      return true;
+    }
+    oss << (op_type + ", ");
+  }
+  FE_LOGD("Can't find op type:[%s] in OpKernelInfoStore.", oss.str().c_str());
+  return false;
+}
+} // namespace
 
 Status FusionRuleJsonPattern::ParseToJsonPattern(const nlohmann::json &json_object) {
   FE_LOGD("Start parsing fusion rule...");
@@ -396,28 +419,6 @@ Status FusionRuleJsonEdge::ParseToJsonEdge(const nlohmann::json &json_object) {
     return ILLEGAL_JSON;
   }
   return SUCCESS;
-}
-
-bool CheckNodeSupported(const vector<string> &types) {
-  std::ostringstream oss;
-  for (const auto &op_type : types) {
-    if (IsPlaceOrEnd(op_type)) {
-      return true;
-    }
-
-    auto fe_op_kernel_info_store = FusionRuleParserUtils::Instance()->GetValue();
-    FE_CHECK(fe_op_kernel_info_store == nullptr,
-             REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkNdSpt] The fe_op_kernel_info_store is nullptr."),
-             return ILLEGAL_JSON);
-    OpKernelInfoPtr op_kernel_info_ptr = nullptr;
-    Status ret = fe_op_kernel_info_store->GetHighPrioOpKernelInfoPtr(op_type, op_kernel_info_ptr);
-    if (ret == SUCCESS) {
-      return true;
-    }
-    oss << (op_type + ", ");
-  }
-  FE_LOGD("Can't find op type:[%s] in OpKernelInfoStore.", oss.str().c_str());
-  return false;
 }
 
 Status FusionRuleJsonNode::ParseJson(const nlohmann::json &json_object) {

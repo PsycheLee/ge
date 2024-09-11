@@ -69,11 +69,23 @@ class FormatProcessBase {
 };
 
 using FormatProcessBasePtr = std::shared_ptr<FormatProcessBase>;
-using FormatProcessBuilder = std::function<std::shared_ptr<FormatProcessBase>()>;
+using FormatProcessBuildFunc = std::function<std::shared_ptr<FormatProcessBase>()>;
+
+struct FormatProcessRegistry {
+  Status RegisterBuilder(OpPattern op_pattern, ge::Format support_format, FormatProcessBuildFunc builder) {
+    FE_LOGD("[GraphOpt][GenBuiltInFmt][GetFmtProcsReg]RegisterBuilder to register the Builder");
+    src_dst_builder[op_pattern][support_format] = std::move(builder);
+    return SUCCESS;
+  }
+
+  std::map<OpPattern, std::map<ge::Format, FormatProcessBuildFunc>> src_dst_builder;
+};
+
+FormatProcessRegistry &GetFormatProcessRegistry();
 
 class FormatProcessRegister {
  public:
-  FormatProcessRegister(FormatProcessBuilder builder, OpPattern op_pattern, ge::Format format);
+  FormatProcessRegister(FormatProcessBuildFunc builder, OpPattern op_pattern, ge::Format format);
   ~FormatProcessRegister() = default;
 };
 
@@ -81,6 +93,7 @@ FormatProcessBasePtr BuildFormatProcess(const FormatProccessArgs &args);
 bool FormatProcessExists(const FormatProccessArgs &args);
 
 #define REGISTER_FORMAT_PROCESS(clazz, op_pattern, format_str, format)                                                 \
+  FormatProcessBasePtr create_##op_pattern##format_str##_process(); \
   FormatProcessBasePtr create_##op_pattern##format_str##_process() { return std::make_shared<clazz>(); } \
   FormatProcessRegister f_##op_pattern##format_str##_register(create_##op_pattern##format_str##_process, op_pattern,   \
                                                               format)

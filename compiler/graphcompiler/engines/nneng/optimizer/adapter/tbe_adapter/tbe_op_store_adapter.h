@@ -38,6 +38,8 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
    *  @return  SUCCESS or FAILED
    */
   Status Initialize(const std::map<std::string, std::string> &options) override;
+
+  using OpStoreAdapter::CompileOp;
   /*
    *  @ingroup fe
    *  @brief   compile fused op and single op, and generate .o and json files
@@ -157,6 +159,13 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
     std::unordered_map<uint64_t, TbeOpInfoPtr> task_tbe_info_map;
     std::unordered_map<int64_t, bool> failed_task_able_to_delete;
     std::unordered_map<uint64_t, OpKernelInfoPtr> task_kernel_info_map;
+
+    CompileTaskPara()
+      : task_num(0), is_fusion_check(false), compile_ret_map(nullptr), fusion_nodes_map(nullptr) {}
+    CompileTaskPara(uint64_t num)
+      : task_num(num), is_fusion_check(false), compile_ret_map(nullptr), fusion_nodes_map(nullptr) {}
+    CompileTaskPara(uint64_t num, bool fusion_check, CompileResultMap *ret_map, ScopeNodeIdMap *nodes_map)
+      : task_num(num), is_fusion_check(fusion_check), compile_ret_map(ret_map), fusion_nodes_map(nodes_map) {}
   };
 
   bool ConvertCheckSupportResult(const ge::NodePtr &node, const std::string &reason,
@@ -248,7 +257,7 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
   void GetAutoMode(const ScopeNodeIdMap &fusion_nodes_map, bool &auto_mode) const;
 
   // initialize required tbe api for tbe adapter
-  Status InitTbeFunctions(const PluginManagerPtr &plugin_manager_ptr);
+  Status InitTbeFunctions(const PluginManagerPtr &plugin_manager_ptr_param);
 
   void RollBackAttributes(std::vector<ge::Node *> &failed_nodes) const;
   Status SetTaskToTeFusion(CompileTaskPara &task_para, const std::vector<ge::NodePtr> &buff_fus_to_del_nodes,
@@ -297,8 +306,7 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
 
   inline bool IsFuzzCompileStrategy(const CompileStrategy &compile_strategy) const;
 
-  void ParseHardwareInfos(const std::map<std::string, std::string> &options,
-                          std::map<std::string, std::string> &new_options) const;
+  void ParseHardwareInfos(std::map<std::string, std::string> &new_options) const;
 
   void DealOpDebugDir(std::map<std::string, std::string> &new_options) const;
 

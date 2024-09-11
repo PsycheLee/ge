@@ -30,10 +30,7 @@ namespace {
 constexpr size_t kNumTwo = 2;
 }
 namespace fe {
-FormatDtypeOpBuiltinSelector::FormatDtypeOpBuiltinSelector() : FormatDtypeSelectorBase() {}
-
-FormatDtypeOpBuiltinSelector::~FormatDtypeOpBuiltinSelector() {}
-
+namespace {
 Status GetFormatDtypeForAllTensors(const vector<InputOrOutputInfoPtr> &all_tensor_info,
                                    map<string, vector<ge::Format>> &format_map, const ge::OpDescPtr &op_desc,
                                    FormatDtypeInfo &format_dtype_res, string &key) {
@@ -61,6 +58,35 @@ Status GetFormatDtypeForAllTensors(const vector<InputOrOutputInfoPtr> &all_tenso
   }
   return SUCCESS;
 }
+
+uint64_t CalcTotalSize(const vector<int64_t> &axis_new_value, const ge::GeShape &new_shape, const ge::OpDesc &op_desc,
+                       int data_size) {
+  int64_t axis_value_size = 1;
+  int64_t not_reduce_size = 1;
+  for (size_t i = 0; i < new_shape.GetDimNum(); i++) {
+    auto iter = find(axis_new_value.begin(), axis_new_value.end(), i);
+    if (iter != axis_new_value.end()) {
+      FE_MUL_OVERFLOW(axis_value_size, new_shape.GetDim(i), axis_value_size);
+    } else {
+      FE_MUL_OVERFLOW(not_reduce_size, new_shape.GetDim(i), not_reduce_size);
+    }
+  }
+  /* The min size needed is size of reduce axis plus size not reduce axis multiply coefficients
+   * coefficient is the max coefficient of reduce op : ReduceMean whose value is 2. */
+  uint64_t tmp1 = 0;
+  FE_ADD_OVERFLOW(axis_value_size, not_reduce_size, tmp1);
+  uint64_t total_size = 0;
+  FE_MUL_OVERFLOW(tmp1, data_size, total_size);
+  FE_MUL_OVERFLOW(total_size, REDUCE_COEFFICIENTS, total_size);
+  FE_LOGD("Op[name=%s,type=%s]: min size needed is %ld.", op_desc.GetName().c_str(), op_desc.GetType().c_str(),
+          total_size);
+  return total_size;
+}
+} // namespace
+
+FormatDtypeOpBuiltinSelector::FormatDtypeOpBuiltinSelector() : FormatDtypeSelectorBase() {}
+
+FormatDtypeOpBuiltinSelector::~FormatDtypeOpBuiltinSelector() {}
 
 Status FormatDtypeOpBuiltinSelector::GetAllSupportFormat(const OpKernelInfoPtr &op_kernel_info_ptr,
                                                const ge::NodePtr &node,
@@ -245,6 +271,7 @@ Status FormatDtypeOpBuiltinSelector::GetDynamicFormatDtype(const OpKernelInfoPtr
                                                            const HeavyFormatInfo &heavy_format_info,
                                                            FormatDtypeInfo &format_dtype_info,
                                                            uint32_t sub_format) {
+  (void)is_dynamic_check;
   auto op_desc = node->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc);
   string op_name = op_desc->GetName();
@@ -593,30 +620,6 @@ Status FormatDtypeOpBuiltinSelector::GetBroadcastNewSubformatVec(const OpKernelI
     (void)op_desc->SetExtAttr(EXT_DYNAMIC_SUB_FORMAT, format_dtype_res.sub_format_map);
   }
   return SUCCESS;
-}
-
-uint64_t CalcTotalSize(const vector<int64_t> &axis_new_value, const ge::GeShape &new_shape, const ge::OpDesc &op_desc,
-                       int data_size) {
-  int64_t axis_value_size = 1;
-  int64_t not_reduce_size = 1;
-  for (size_t i = 0; i < new_shape.GetDimNum(); i++) {
-    auto iter = find(axis_new_value.begin(), axis_new_value.end(), i);
-    if (iter != axis_new_value.end()) {
-      FE_MUL_OVERFLOW(axis_value_size, new_shape.GetDim(i), axis_value_size);
-    } else {
-      FE_MUL_OVERFLOW(not_reduce_size, new_shape.GetDim(i), not_reduce_size);
-    }
-  }
-  /* The min size needed is size of reduce axis plus size not reduce axis multiply coefficients
-   * coefficient is the max coefficient of reduce op : ReduceMean whose value is 2. */
-  uint64_t tmp1 = 0;
-  FE_ADD_OVERFLOW(axis_value_size, not_reduce_size, tmp1);
-  uint64_t total_size = 0;
-  FE_MUL_OVERFLOW(tmp1, data_size, total_size);
-  FE_MUL_OVERFLOW(total_size, REDUCE_COEFFICIENTS, total_size);
-  FE_LOGD("Op[name=%s,type=%s]: min size needed is %ld.", op_desc.GetName().c_str(), op_desc.GetType().c_str(),
-          total_size);
-  return total_size;
 }
 
 bool FormatDtypeOpBuiltinSelector::CheckUBSizeEnable(const ge::OpDesc &op_desc, const ge::Format &check_format,

@@ -15,6 +15,7 @@ bool ReduceFormatProcess::CheckOriginFormatAndShape(const vector<ge::Format> &in
                                                     const vector<ge::Format> &output_formats,
                                                     const vector<ge::GeShape> &shapes,
                                                     const size_t &dim) {
+  (void)output_formats;
   if (!CheckAccuracyOriginShapesDimNum(shapes, dim)) {
     FE_LOGD("The size of the origin shapes is != %zu.", dim);
     return false;

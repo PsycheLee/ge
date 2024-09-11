@@ -28,6 +28,7 @@ Status FormatDtypeOpKernelSelector::GetAllSupportFormat(const OpKernelInfoPtr &o
                                                const ge::NodePtr &node,
                                                const bool &is_dynamic_check,
                                                map<string, vector<ge::Format>> &format_map) {
+  (void)node;
   for (InputOrOutputInfoPtr input_or_output_info_ptr : op_kernel_info_ptr->GetAllInputInfo()) {
     string unique_name = input_or_output_info_ptr->GetUniqueName();
     if (is_dynamic_check) {
@@ -52,6 +53,7 @@ Status FormatDtypeOpKernelSelector::GetSupportFormatDtype(const OpKernelInfoPtr 
                                                           const ge::NodePtr &node,
                                                           const bool &is_dynamic_check,
                                                           FormatDtypeInfo &format_dtype_info) {
+  (void)node;
   for (InputOrOutputInfoPtr input_or_output_info_ptr : op_kernel_info_ptr->GetAllInputInfo()) {
     string unique_name = input_or_output_info_ptr->GetUniqueName();
     if (is_dynamic_check) {
@@ -91,6 +93,7 @@ Status FormatDtypeOpKernelSelector::GetSupportFormatDtype(const OpKernelInfoPtr 
 Status FormatDtypeOpKernelSelector::GetFallbackFlags(const OpKernelInfoPtr &op_kernel_info_ptr,
                                                      const ge::NodePtr &node, bool is_dynamic_check,
                                                      std::vector<bool> &fallback_res) {
+  (void)node;
   const FallbackFlags &fallback_flags = op_kernel_info_ptr->GetFallbackFlags();
   if (fallback_flags.fallbacks.empty() && fallback_flags.unknown_shape_fallbacks.empty()) {
     return SUCCESS;
@@ -106,6 +109,7 @@ Status FormatDtypeOpKernelSelector::GetFallbackFlags(const OpKernelInfoPtr &op_k
 Status FormatDtypeOpKernelSelector::GetSupportFormats(const OpKernelInfoPtr &op_kernel_info_ptr,
                                                       const InputOrOutputInfoPtr &input_or_output_info_ptr,
                                                       const ge::NodePtr &node, vector<ge::Format> &result) {
+  (void)op_kernel_info_ptr;
   auto op_desc = node->GetOpDesc();
   if (IsOpDynamicImpl(op_desc)) {
     result = input_or_output_info_ptr->GetUnknownShapeFormat();
@@ -120,6 +124,8 @@ Status FormatDtypeOpKernelSelector::GetSupportFormatSubFormat(const OpKernelInfo
                                                               const ge::NodePtr &node, vector<ge::Format> &format_res,
                                                               vector<uint32_t> &sub_format_res,
                                                               uint32_t sub_format) {
+  (void)op_kernel_info_ptr;
+  (void)sub_format;
   auto op_desc = node->GetOpDesc();
   if (IsOpDynamicImpl(op_desc)) {
     format_res = input_or_output_info_ptr->GetUnknownShapeFormat();
@@ -133,6 +139,7 @@ Status FormatDtypeOpKernelSelector::GetSupportFormatSubFormat(const OpKernelInfo
 Status FormatDtypeOpKernelSelector::GetSupportDataTypes(const OpKernelInfoPtr &op_kernel_info_ptr,
                                                         const InputOrOutputInfoPtr &input_or_output_info_ptr,
                                                         const ge::NodePtr &node, vector<ge::DataType> &result) {
+  (void)op_kernel_info_ptr;
   auto op_desc = node->GetOpDesc();
   if (IsOpDynamicImpl(op_desc)) {
     result = input_or_output_info_ptr->GetUnknownShapeDataType();
@@ -148,6 +155,12 @@ Status FormatDtypeOpKernelSelector::GetDynamicFormatDtype(const OpKernelInfoPtr 
                                                           const HeavyFormatInfo &heavy_format_info,
                                                           FormatDtypeInfo &format_dtype_info,
                                                           uint32_t sub_format) {
+  (void)op_kernel_info_ptr;
+  (void)node;
+  (void)is_dynamic_check;
+  (void)heavy_format_info;
+  (void)format_dtype_info;
+  (void)sub_format;
   return SUCCESS;
 }
 }  // namespace fe

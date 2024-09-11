@@ -73,6 +73,121 @@ std::string GetCoreType(const std::string &engine_name) {
   }
   return AI_CORE_TYPE;
 }
+
+void RestoreDataType(const ge::OpDescPtr &op_desc,
+    std::pair<std::vector<size_t>, std::vector<size_t>> &in_out_changed_idx_vec) {
+  if (!in_out_changed_idx_vec.first.empty()) {
+    for (auto &input_idx : in_out_changed_idx_vec.first) {
+      auto input_desc = op_desc->MutableInputDesc(input_idx);
+      input_desc->SetDataType(ge::DT_FLOAT);
+    }
+  }
+  if (!in_out_changed_idx_vec.second.empty()) {
+    for (auto &output_idx : in_out_changed_idx_vec.second) {
+      auto output_desc = op_desc->MutableOutputDesc(output_idx);
+      output_desc->SetDataType(ge::DT_FLOAT);
+    }
+  }
+}
+
+void CalcSliceShapeByRange(const std::vector<ffts::DimRange> &dim_range, ge::GeShape &slice_shape) {
+  vector<int64_t> dims;
+  for (auto &range : dim_range) {
+    dims.emplace_back(range.higher - range.lower);
+  }
+  slice_shape = ge::GeShape(dims);
+}
+
+void SetSgtSliceShaeForEachTensor(size_t tensor_idx, int32_t thread_idx, const ge::Node *node,
+                                  const ge::OpDesc::Vistor<ge::GeTensorDescPtr> &tensors,
+                                  const vector<vector<vector<ffts::DimRange>>> &slice_info,
+                                  const vector<vector<vector<int64_t>>> &ori_slice_shape, const string &attr_name) {
+
+  vector<vector<int64_t>> slice_dims_head_tail;
+  /* The shape is an array in which the first one is head slice shape and
+   * the second one is the tail slice shape */
+  (void)ge::AttrUtils::GetListListInt(tensors.at(tensor_idx), attr_name, slice_dims_head_tail);
+
+  ge::GeShape slice_shape;
+
+  if (attr_name == ATTR_NAME_SGT_SLICE_SHAPE) {
+    if (slice_info.empty()) {
+      FE_LOGD("Slice info is empty.");
+      return;
+    }
+    CalcSliceShapeByRange(slice_info[thread_idx][tensor_idx], slice_shape);
+  } else {
+    if (ori_slice_shape.empty()) {
+      FE_LOGD("Slice info is empty.");
+      return;
+    }
+    slice_shape = ge::GeShape(ori_slice_shape[thread_idx][tensor_idx]);
+  }
+
+  slice_dims_head_tail.emplace_back(slice_shape.GetDims());
+  auto tensor = tensors.at(tensor_idx);
+  (void)ge::AttrUtils::SetListListInt(tensor, attr_name, slice_dims_head_tail);
+  FE_LOGD("optype:%s, opname:%s, set thread %d's slice shape %s for tensor %s, tensor index %zu",
+          node->GetType().c_str(), node->GetName().c_str(), thread_idx,
+          StringUtils::IntegerVecToString(slice_shape.GetDims()).c_str(),
+          tensor->GetName().c_str(), tensor_idx);
+  FE_LOGD("Original shape is %s shape is %s",
+          StringUtils::IntegerVecToString(tensor->GetOriginShape().GetDims()).c_str(),
+          StringUtils::IntegerVecToString(tensor->MutableShape().GetDims()).c_str());
+
+}
+
+void ClearSgtAttr(std::vector<ge::Node *> &nodes) {
+  for (auto node : nodes) {
+    auto op_desc = node->GetOpDesc();
+    size_t input_size = op_desc->GetAllInputsSize();
+    for (size_t i = 0; i < input_size; i++) {
+      auto input_desc =  op_desc->MutableInputDesc(i);
+      if (input_desc == nullptr) {
+        continue;
+      }
+      vector<vector<int64_t>> sgt_slice;
+      vector<vector<int64_t>> empty_sgt_slice;
+      if (ge::AttrUtils::GetListListInt(input_desc, ATTR_NAME_SGT_SLICE_SHAPE, sgt_slice)) {
+        (void)ge::AttrUtils::SetListListInt(input_desc, ATTR_NAME_SGT_SLICE_SHAPE, empty_sgt_slice);
+      }
+    }
+
+    size_t output_size = op_desc->GetAllOutputsDescSize();
+    for (size_t i = 0; i < output_size; i++) {
+      auto output_desc =  op_desc->MutableOutputDesc(i);
+      if (output_desc == nullptr) {
+        continue;
+      }
+      vector<vector<int64_t>> empty_sgt_slice;
+      if (ge::AttrUtils::HasAttr(output_desc, ATTR_NAME_SGT_SLICE_SHAPE)) {
+        (void)ge::AttrUtils::SetListListInt(output_desc, ATTR_NAME_SGT_SLICE_SHAPE, empty_sgt_slice);
+      }
+    }
+  }
+}
+
+void SetThreadNodeName(const std::vector<ge::Node *> &nodes, vector<string> &old_names, const int32_t &i) {
+  for (size_t j = 0; j < nodes.size(); j++) {
+    string old_name = nodes[j]->GetOpDesc()->GetName();
+    old_names.push_back(old_name);
+    nodes[j]->GetOpDesc()->SetName(old_name + "_thread_" + to_string(i));
+  }
+}
+
+void SetNameForNodes(const vector<ge::Node *> &nodes,
+                     const vector<string> &names) {
+  for (size_t i = 0; i < nodes.size(); i++) {
+    nodes[i]->GetOpDesc()->SetName(names[i]);
+  }
+}
+
+bool CheckIsInnerOpStore(const FEOpsStoreInfo &ops_store) {
+  if (ops_store.op_impl_type == EN_IMPL_HW_TBE || ops_store.op_impl_type == EN_IMPL_VECTOR_CORE_HW_TBE) {
+    return true;
+  }
+  return false;
+}
 } // namespace
 
 TbeOpStoreAdapter::TbeOpStoreAdapter(const std::string &engine_name) : engine_name_(engine_name) {}
@@ -177,7 +292,7 @@ Status TbeOpStoreAdapter::ProcessFailPreCompTask(CompileTaskPara &task_para) con
     auto task_id = fin_task_pair.first;
     auto task_iter = task_para.task_node_map.find(task_id);
     if (task_iter == task_para.task_node_map.end()) {
-      REPORT_FE_ERROR("[SubGraphOpt][Pre-Comp] thread[%lu], not find task[%ld].", GetCurThreadId(), task_id);
+      REPORT_FE_ERROR("[SubGraphOpt][Pre-Comp] thread[%lu], not find task[%lu].", GetCurThreadId(), task_id);
       return FAILED;
     }
 
@@ -199,14 +314,14 @@ Status TbeOpStoreAdapter::ProcessSuccPreCompTask(CompileTaskPara &task_para) con
     auto task_id = fin_task_pair.first;
     auto task_iter = task_para.task_node_map.find(task_id);
     if (task_iter == task_para.task_node_map.end()) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][ProSucTask] Thread[%lu], not find task[%ld]", GetCurThreadId(),
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][ProSucTask] Thread[%lu], not find task[%lu]", GetCurThreadId(),
                       task_id);
       return FAILED;
     }
 
     auto task_kernel_iter = task_para.task_kernel_info_map.find(task_id);
     if (task_kernel_iter == task_para.task_kernel_info_map.end()) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][ProSucTask] Thread[%lu], not find kernel info ptr for task[%ld]",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][ProSucTask] Thread[%lu], not find kernel info ptr for task[%lu]",
                       GetCurThreadId(), task_id);
       return FAILED;
     }
@@ -563,7 +678,7 @@ Status TbeOpStoreAdapter::TaskFusion(const ScopeNodeIdMap &fusion_nodes_map, Com
     return SUCCESS;
   }
   uint64_t thread_id = GetCurThreadId();
-  CompileTaskPara task_para = {.task_num = 0};
+  CompileTaskPara task_para(0);
   for (const std::pair<int64_t, std::vector<ge::Node *>> &nodes_pair : fusion_nodes_map) {
     if (nodes_pair.second.empty()) {
       continue;
@@ -796,7 +911,7 @@ Status TbeOpStoreAdapter::ProcessLxFusionFailCompileTasks(CompileTaskPara &task_
     uint64_t task_id = iter->first;
     std::map<uint64_t, int64_t>::const_iterator scope_id_iter = task_para.task_scope_id_map.find(task_id);
     if (scope_id_iter == task_para.task_scope_id_map.end()) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][ProcessLxFusionFailTask] can not find scope id by task id[%lu].",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][ProcessLxFusionFailTask] can not find scope id by task id[%lu]",
                       task_id);
       return FAILED;
     }
@@ -804,7 +919,7 @@ Status TbeOpStoreAdapter::ProcessLxFusionFailCompileTasks(CompileTaskPara &task_
     int64_t scope_id = scope_id_iter->second;
     ScopeNodeIdMap::const_iterator nodes_iter = task_para.fusion_nodes_map->find(scope_id);
     if (nodes_iter == task_para.fusion_nodes_map->end()) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][ProcessLxFusionFailTask] can not find fusion nodes by scope id[%ld]",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][ProcessLxFusionFailTask] can not find fusion nodes by scope id[%ld].",
                       scope_id);
       return FAILED;
     }
@@ -841,7 +956,7 @@ void TbeOpStoreAdapter::SaveMsTuneErrorMsg(CompileTaskPara &task_para) const {
     uint64_t task_id = fin_task_pair.first;
     std::map<uint64_t, int64_t>::const_iterator task_iter = pre_scope_id_map.find(task_id);
     if (task_iter == pre_scope_id_map.end()) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][SaveMsTuneErrorMsg] Thread[%lu], not find taskId[%ld]", GetCurThreadId(),
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][SaveMsTuneErrorMsg] Thread[%lu], not find taskId[%lu]", GetCurThreadId(),
                       task_id);
       return;
     }
@@ -914,7 +1029,7 @@ Status TbeOpStoreAdapter::ProcessAllFailedCompileTasks(CompileTaskPara &task_par
     SaveMsTuneErrorMsg(task_para);
 
     if (ProcessLxFusionFailCompileTasks(task_para, l1_fusion_failed_nodes, buff_fus_compile_failed_nodes) != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][ProcLxFusFailedCompTask] Thread[%lu] Fail to process lx failed tasks.",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][ProcLxFusFailedCompTask] Thread[%lu] Fail to process lx failed tasks",
                       GetCurThreadId());
       return FAILED;
     }
@@ -969,15 +1084,14 @@ Status TbeOpStoreAdapter::ParallelCompileOp(CompileInfoParam &compile_info) {
   FE_CHECK(TeFusion == nullptr, REPORT_FE_ERROR("[SubGraphOpt][Compile][ParalCompOp] TeFusion is nullptr."),
            return FAILED);
   FE_TIMECOST_START(TeFusion);
-  CompileTaskPara task_para = {.task_num = 0, .is_fusion_check = compile_info.is_fusion_check,
-                               .compile_ret_map = &compile_info.compile_ret_map,
-                               .fusion_nodes_map = &compile_info.fusion_nodes_map};
+  CompileTaskPara task_para(0, compile_info.is_fusion_check, &compile_info.compile_ret_map,
+                            &compile_info.fusion_nodes_map);
   if (SetTaskToTeFusion(task_para, compile_info.buff_fus_compile_failed_nodes, compile_info.compile_strategy,
                         compile_info.is_fusion_check) != SUCCESS) {
     return FAILED;
   }
 
-  FE_LOGD("Thread[%lu], to set %lu tasks to compile.", GetCurThreadId(), task_para.task_num);
+  FE_LOGD("Thread[%lu], to set %lu tasks to compile", GetCurThreadId(), task_para.task_num);
   if (StopWaitTaskFinishInTuningAndAfterBuilderMode(compile_info.is_fusion_check, compile_info.compile_strategy)) {
     FE_LOGI("No need to wait task(%s) finish.", GetStrTaskIdByMap(task_para.task_scope_id_map).c_str());
     return SUCCESS;
@@ -991,7 +1105,7 @@ Status TbeOpStoreAdapter::ParallelCompileOp(CompileInfoParam &compile_info) {
   FE_TIMECOST_END(WaitTaskFinish, "ParallelCompileOp.WaitTaskFinish");
   // process success task
   if (ProcessSuccCompileTask(task_para) == FAILED) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][ParalCompOp] Thread[%lu] process successfully, task failed",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][ParalCompOp] Thread[%lu] process successfully, task failed.",
                     GetCurThreadId());
     return FAILED;
   }
@@ -1040,7 +1154,7 @@ Status TbeOpStoreAdapter::SetOpCompileResult(const int64_t scope_id, const ge::O
   }
 
   if (com_ret_info.json_file_path.empty()) {
-    REPORT_FE_ERROR("[SubGraphOpt][SetOpCompileResult] Json path of node %s is empty.",
+    REPORT_FE_ERROR("[SubGraphOpt][SetOpCompileResult] Json path of node %s is empty",
                     compile_op_desc->GetName().c_str());
     return FAILED;
   }
@@ -1146,7 +1260,7 @@ Status TbeOpStoreAdapter::SetTeTask(std::vector<ge::Node *> &node_vec, uint64_t 
     ErrorMessageDetail error_msg(EM_COMPLIE_FAILED,
                                  {node_vec[0]->GetOpDesc()->GetName(), node_vec[0]->GetOpDesc()->GetType()});
     ReportErrorMessage(error_msg);
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][SetTeTask] Compile te fusion op %s failed, tid:%lu, taskId:%lu.",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][SetTeTask] Compile te fusion op %s failed, tid:%lu, taskId:%lu",
                     op_desc_ptr->GetName().c_str(), thread_id, taskId);
     return FAILED;
   }
@@ -1209,7 +1323,7 @@ Status TbeOpStoreAdapter::SgtSetTeTask(std::vector<ge::Node *> &node_vec, uint64
     ErrorMessageDetail error_msg(EM_COMPLIE_FAILED,
                                  {node_vec[0]->GetOpDesc()->GetName(), node_vec[0]->GetOpDesc()->GetType()});
     ReportErrorMessage(error_msg);
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][SgtSetTeTask] Compile te fusion op %s failed, tid:%lu, taskId:%lu.",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][SgtSetTeTask] Compile te fusion op %s failed, tid:%lu, taskId:%lu",
                     op_desc_ptr->GetName().c_str(), thread_id, taskId);
     return FAILED;
   }
@@ -1343,7 +1457,7 @@ Status TbeOpStoreAdapter::ProcessSuccCompileTask(CompileTaskPara &task_para) con
       auto task_id = fin_task_pair.first;
       auto task_iter = task_para.task_scope_id_map.find(task_id);
       if (task_iter == task_para.task_scope_id_map.end()) {
-        REPORT_FE_ERROR("[SubGraphOpt][Compile][ProSucCmplTask] %lu, not find taskId[%ld]", GetCurThreadId(), task_id);
+        REPORT_FE_ERROR("[SubGraphOpt][Compile][ProSucCmplTask] %lu, not find taskId[%lu]", GetCurThreadId(), task_id);
         return FAILED;
       }
 
@@ -1371,7 +1485,7 @@ Status TbeOpStoreAdapter::DelScopeIdOfFailedNodes(CompileTaskPara &task_para) {
     auto task_id = fin_task_pair.first;
     auto task_iter = pre_scope_id_map.find(task_id);
     if (task_iter == pre_scope_id_map.end()) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][AutoFusionCheck] tid[%lu], not find taskId[%ld]", GetCurThreadId(),
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][AutoFusionCheck] tid[%lu], not find taskId[%lu]", GetCurThreadId(),
                       task_id);
       return FAILED;
     }
@@ -1419,7 +1533,7 @@ Status TbeOpStoreAdapter::SetFailedOpCompileTask(ge::Node* node, CompileTaskPara
   int64_t tmp_imply_type = 0;
   if (!ge::AttrUtils::GetInt(node->GetOpDesc(), FE_IMPLY_TYPE, tmp_imply_type)) {
     REPORT_FE_ERROR(
-        "[SubGraphOpt][Compile][ProcFailedCompTask] get imply type failed, op[%s, type %s], op_imply_type[%ld].",
+        "[SubGraphOpt][Compile][ProcFailedCompTask] get imply type failed, op[%s, type %s], op_imply_type[%ld]",
         node->GetOpDesc()->GetName().c_str(), node->GetType().c_str(), tmp_imply_type);
     return FAILED;
   }
@@ -1466,7 +1580,7 @@ Status TbeOpStoreAdapter::ProcessFailCompileTask(CompileTaskPara &task_para,
     auto task_id = fin_task_pair.first;
     auto task_iter = pre_scope_id_map.find(task_id);
     if (task_iter == pre_scope_id_map.end()) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][ProcFailedCompTask] tid[%lu], not find taskId[%ld]", GetCurThreadId(),
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][ProcFailedCompTask] tid[%lu], not find taskId[%lu]", GetCurThreadId(),
                       task_id);
       return FAILED;
     }
@@ -1493,101 +1607,101 @@ Status TbeOpStoreAdapter::ProcessFailCompileTask(CompileTaskPara &task_para,
   return SUCCESS;
 }
 
-Status TbeOpStoreAdapter::InitTbeFunctions(const PluginManagerPtr &plugin_manager_ptr) {
+Status TbeOpStoreAdapter::InitTbeFunctions(const PluginManagerPtr &plugin_manager_ptr_param) {
   const string TBE_SELECT_FORMAT_FUNC_NAME = "SelectTbeOpFormat";
-  Status ret = plugin_manager_ptr->GetFunctionFromTbePlugin<bool, const te::TbeOpInfo &, std::string &>(
+  Status ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<bool, const te::TbeOpInfo &, std::string &>(
       TBE_SELECT_FORMAT_FUNC_NAME, SelectTbeOpFormat);
   FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", TBE_SELECT_FORMAT_FUNC_NAME.c_str()), return FAILED);
 
   const string TBE_CHECK_SUPPORTED_FUNC_NAME = "CheckOpSupported";
-  ret = plugin_manager_ptr->GetFunctionFromTbePlugin<bool, te::TbeOpInfo &, te::CheckSupportedInfo &>(
+  ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<bool, te::TbeOpInfo &, te::CheckSupportedInfo &>(
       TBE_CHECK_SUPPORTED_FUNC_NAME, CheckTbeSupported);
   FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", TBE_CHECK_SUPPORTED_FUNC_NAME.c_str()), return FAILED);
 
   const string TBE_PRE_COMPILER_FUNC_NAME = "PreBuildTbeOp";
-  ret = plugin_manager_ptr->GetFunctionFromTbePlugin<bool, te::TbeOpInfo &, uint64_t, uint64_t>(
+  ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<bool, te::TbeOpInfo &, uint64_t, uint64_t>(
       TBE_PRE_COMPILER_FUNC_NAME, PreBuildTbeOp);
   FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", TBE_PRE_COMPILER_FUNC_NAME.c_str()), return FAILED);
 
   const string TBE_GET_OP_INFO_FUNC_NAME = "GetOpInfo";
-  ret = plugin_manager_ptr->GetFunctionFromTbePlugin<te::LX_QUERY_STATUS, const te::TbeOpInfo &, std::string &>(
+  ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<te::LX_QUERY_STATUS, const te::TbeOpInfo &, std::string &>(
       TBE_GET_OP_INFO_FUNC_NAME, GetOpInfo);
   FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", TBE_GET_OP_INFO_FUNC_NAME.c_str()), return FAILED);
 
   const string TBE_COMPILER_FUNC_NAME = "TeFusion";
-  ret = plugin_manager_ptr->GetFunctionFromTbePlugin<te::OpBuildResCode, std::vector<ge::Node *>, ge::OpDescPtr,
+  ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<te::OpBuildResCode, std::vector<ge::Node *>, ge::OpDescPtr,
       const std::vector<ge::NodePtr> &, uint64_t, uint64_t, const std::string &>(
       TBE_COMPILER_FUNC_NAME, TeFusion);
   FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", TBE_COMPILER_FUNC_NAME.c_str()), return FAILED);
 
   const string TBE_COMPILER_FUNC_NAME_V = "TeFusionV";
-  ret = plugin_manager_ptr->GetFunctionFromTbePlugin<te::OpBuildResCode, std::vector<ge::Node *>, ge::OpDescPtr,
+  ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<te::OpBuildResCode, std::vector<ge::Node *>, ge::OpDescPtr,
       const std::vector<ge::NodePtr> &, uint64_t, uint64_t, uint64_t, const std::string &>(
       TBE_COMPILER_FUNC_NAME_V, TeFusionV);
   FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", TBE_COMPILER_FUNC_NAME_V.c_str()), return FAILED);
 
   const string TBE_FUZZ_COMPILER_FUNC_NAME = "FuzzBuildTbeOp";
-  ret = plugin_manager_ptr->GetFunctionFromTbePlugin<te::OpBuildResCode, uint64_t, uint64_t, ge::Node &>(
+  ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<te::OpBuildResCode, uint64_t, uint64_t, ge::Node &>(
       TBE_FUZZ_COMPILER_FUNC_NAME, FuzzBuildTbeOp);
   FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", TBE_FUZZ_COMPILER_FUNC_NAME.c_str()), return FAILED);
 
   const string TBE_TASK_FUSION_FUNC_NAME = "TaskFusion";
-  ret = plugin_manager_ptr->GetFunctionFromTbePlugin<te::OpBuildResCode, const std::vector<ge::Node *> &, ge::OpDescPtr,
+  ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<te::OpBuildResCode, const std::vector<ge::Node *> &, ge::OpDescPtr,
       uint64_t, uint64_t>(TBE_TASK_FUSION_FUNC_NAME, TaskFusionFunc);
   FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", TBE_TASK_FUSION_FUNC_NAME.c_str()), return FAILED);
 
   const string TBE_WAIT_FINISH_FUNC_NAME = "WaitAllFinished";
-  ret = plugin_manager_ptr->GetFunctionFromTbePlugin<bool, uint64_t, vector<te::FinComTask> &>(
+  ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<bool, uint64_t, vector<te::FinComTask> &>(
       TBE_WAIT_FINISH_FUNC_NAME, WaitAllFinished);
   FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", TBE_WAIT_FINISH_FUNC_NAME.c_str()), return FAILED);
 
   const string TBE_INIT_FUNC_NAME = "TbeInitialize";
-  ret = plugin_manager_ptr->GetFunctionFromTbePlugin<bool, const std::map<std::string, std::string> &, bool *>(
+  ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<bool, const std::map<std::string, std::string> &, bool *>(
       TBE_INIT_FUNC_NAME, TbeInitialize);
   FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", TBE_INIT_FUNC_NAME.c_str()), return FAILED);
 
   const string TBE_FINALIZE_FUNC_NAME = "TbeFinalize";
-  ret = plugin_manager_ptr->GetFunctionFromTbePlugin<bool>(TBE_FINALIZE_FUNC_NAME, TbeFinalize);
+  ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<bool>(TBE_FINALIZE_FUNC_NAME, TbeFinalize);
   FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", TBE_FINALIZE_FUNC_NAME.c_str()), return FAILED);
 
   const string CHECK_IS_TBE_GENERALIZEFUNC_REGISTERED = "CheckIsTbeGeneralizeFuncRegistered";
-  ret = plugin_manager_ptr->GetFunctionFromTbePlugin<bool, const te::TbeOpInfo &, bool &>(
+  ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<bool, const te::TbeOpInfo &, bool &>(
       CHECK_IS_TBE_GENERALIZEFUNC_REGISTERED, CheckIsTbeGeneralizeFuncRegistered);
   FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", CHECK_IS_TBE_GENERALIZEFUNC_REGISTERED.c_str()),
            return FAILED);
 
   const string TE_GENERALIZE = "TeGeneralize";
-  ret = plugin_manager_ptr->GetFunctionFromTbePlugin<bool, const te::TbeOpInfo &, \
+  ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<bool, const te::TbeOpInfo &, \
       const te::TE_GENERALIZE_TYPE &, const ge::NodePtr &>(TE_GENERALIZE, TeGeneralize);
   FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", TE_GENERALIZE.c_str()), return FAILED);
 
   const string GET_SPECIFIC_INFO = "GetOpSpecificInfo";
-  ret = plugin_manager_ptr->GetFunctionFromTbePlugin<bool, const te::TbeOpInfo &, \
+  ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<bool, const te::TbeOpInfo &, \
       std::string &>(GET_SPECIFIC_INFO, GetOpSpecificInfo);
   FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", GET_SPECIFIC_INFO.c_str()), return FAILED);
 
   const string GET_OP_UNIQUE_KEY_FUNC_NAME = "GetOpUniqueKeys";
-  ret = plugin_manager_ptr->GetFunctionFromTbePlugin<bool, const te::TbeOpInfo &, std::vector<std::string> &>(
+  ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<bool, const te::TbeOpInfo &, std::vector<std::string> &>(
       GET_OP_UNIQUE_KEY_FUNC_NAME, GetOpUniqueKeyFunc);
   FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", GET_OP_UNIQUE_KEY_FUNC_NAME.c_str()), return FAILED);
 
   const string DYNAMIC_SHAPE_RANGE_CHECK = "DynamicShapeRangeCheck";
-  ret = plugin_manager_ptr->GetFunctionFromTbePlugin<bool, const te::TbeOpInfo &, \
+  ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<bool, const te::TbeOpInfo &, \
       bool &, std::vector<size_t> &, std::vector<size_t> &>(DYNAMIC_SHAPE_RANGE_CHECK, DynamicShapeRangeCheck);
   FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", DYNAMIC_SHAPE_RANGE_CHECK.c_str()), return FAILED);
 
   const string QUERYOPPATTERN = "QueryOpPattern";
-  ret = plugin_manager_ptr->GetFunctionFromTbePlugin<bool,
+  ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<bool,
       std::vector<std::pair<std::string, std::string>> &>(QUERYOPPATTERN, QueryOpPattern);
   FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", QUERYOPPATTERN.c_str()), return FAILED);
 
   const string GET_ALL_COMPILE_STATISTICS = "GetAllCompileStatistics";
-  ret = plugin_manager_ptr->GetFunctionFromTbePlugin<void,
+  ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<void,
           std::vector<std::string> &>(GET_ALL_COMPILE_STATISTICS, GetAllCompileStatistics);
   FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", GET_ALL_COMPILE_STATISTICS.c_str()), return FAILED);
 
   const string ISOPPKERNELINSTALL = "IsOppKernelInstalled";
-  ret = plugin_manager_ptr->GetFunctionFromTbePlugin<bool, bool, int64_t>(ISOPPKERNELINSTALL, IsOppKernelInstalled);
+  ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<bool, bool, int64_t>(ISOPPKERNELINSTALL, IsOppKernelInstalled);
   FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", ISOPPKERNELINSTALL.c_str()), return FAILED);
   return SUCCESS;
 }
@@ -1610,8 +1724,7 @@ Status TbeOpStoreAdapter::InitializeInnerHelp() {
   return SUCCESS;
 }
 
-void TbeOpStoreAdapter::ParseHardwareInfos(const std::map<std::string, std::string> &options,
-                                           std::map<std::string, std::string> &new_options) const {
+void TbeOpStoreAdapter::ParseHardwareInfos(std::map<std::string, std::string> &new_options) const {
   std::map<std::string, std::string> hardware_info = Configuration::Instance(AI_CORE_NAME).GetHardwareInfo();
   new_options.insert(hardware_info.begin(), hardware_info.end());
   if (new_options[ge::AICORE_NUM].empty() && new_options.find("ai_core_cnt") != new_options.end()) {
@@ -1699,7 +1812,7 @@ Status TbeOpStoreAdapter::InitializeInner(const std::map<std::string, std::strin
     }
   }
   DealOpDebugDir(new_options);
-  ParseHardwareInfos(options, new_options);
+  ParseHardwareInfos(new_options);
   new_options.emplace("short_soc_version", PlatformUtils::Instance().GetShortSocVersion());
 
   string l2_mode_str = Configuration::Instance(engine_name_).IsEnableL2Buffer() ? "1" : "0";
@@ -1913,22 +2026,6 @@ Status TbeOpStoreAdapter::UpdateTensorByMixPrecisionMode(const ge::NodePtr &node
   }
   in_out_changed_idx_vec.second = output_idx_vec;
   return SUCCESS;
-}
-
-void RestoreDataType(const ge::OpDescPtr &op_desc,
-    std::pair<std::vector<size_t>, std::vector<size_t>> &in_out_changed_idx_vec) {
-  if (!in_out_changed_idx_vec.first.empty()) {
-    for (auto &input_idx : in_out_changed_idx_vec.first) {
-      auto input_desc = op_desc->MutableInputDesc(input_idx);
-      input_desc->SetDataType(ge::DT_FLOAT);
-    }
-  }
-  if (!in_out_changed_idx_vec.second.empty()) {
-    for (auto &output_idx : in_out_changed_idx_vec.second) {
-      auto output_desc = op_desc->MutableOutputDesc(output_idx);
-      output_desc->SetDataType(ge::DT_FLOAT);
-    }
-  }
 }
 
 bool TbeOpStoreAdapter::AssembleTbeByMixPrecisionMode(const ge::NodePtr &node,
@@ -2254,7 +2351,7 @@ Status TbeOpStoreAdapter::GetSgtSliceTaskRollbackNode(CompileTaskPara &task_para
   for (auto task_itr = failed_tasks.begin(); task_itr != failed_tasks.end();) {
     auto task_id = task_itr->first;
     if (pre_scope_id_map.find(task_id) == pre_scope_id_map.end()) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][GetSgtSliceTaskRlb] tid[%lu], not find taskId[%ld].", GetCurThreadId(),
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][GetSgtSliceTaskRlb] tid[%lu], not find taskId[%lu].", GetCurThreadId(),
                       task_id);
       return FAILED;
     }
@@ -2314,60 +2411,13 @@ Status TbeOpStoreAdapter::GetSgtSliceTaskRollbackNode(CompileTaskPara &task_para
   return SUCCESS;
 }
 
-void CalcSliceShapeByRange(const std::vector<ffts::DimRange> &dim_range, ge::GeShape &slice_shape) {
-  vector<int64_t> dims;
-  for (auto &range : dim_range) {
-    dims.emplace_back(range.higher - range.lower);
-  }
-  slice_shape = ge::GeShape(dims);
-}
-
-void SetSgtSliceShaeForEachTensor(size_t tensor_idx, int32_t thread_idx, const ge::Node *node,
-                                  const ge::OpDesc::Vistor<ge::GeTensorDescPtr> &tensors,
-                                  const vector<vector<vector<ffts::DimRange>>> &slice_info,
-                                  const vector<vector<vector<int64_t>>> &ori_slice_shape, const string &attr_name) {
-
-  vector<vector<int64_t>> slice_dims_head_tail;
-  /* The shape is an array in which the first one is head slice shape and
-   * the second one is the tail slice shape */
-  (void)ge::AttrUtils::GetListListInt(tensors.at(tensor_idx), attr_name, slice_dims_head_tail);
-
-  ge::GeShape slice_shape;
-
-  if (attr_name == ATTR_NAME_SGT_SLICE_SHAPE) {
-    if (slice_info.empty()) {
-      FE_LOGD("Slice info is empty.");
-      return;
-    }
-    CalcSliceShapeByRange(slice_info[thread_idx][tensor_idx], slice_shape);
-  } else {
-    if (ori_slice_shape.empty()) {
-      FE_LOGD("Slice info is empty.");
-      return;
-    }
-    slice_shape = ge::GeShape(ori_slice_shape[thread_idx][tensor_idx]);
-  }
-
-  slice_dims_head_tail.emplace_back(slice_shape.GetDims());
-  auto tensor = tensors.at(tensor_idx);
-  (void)ge::AttrUtils::SetListListInt(tensor, attr_name, slice_dims_head_tail);
-  FE_LOGD("optype:%s, opname:%s, set thread %d's slice shape %s for tensor %s, tensor index %zu",
-          node->GetType().c_str(), node->GetName().c_str(), thread_idx,
-          StringUtils::IntegerVecToString(slice_shape.GetDims()).c_str(),
-          tensor->GetName().c_str(), tensor_idx);
-  FE_LOGD("Original shape is %s shape is %s",
-          StringUtils::IntegerVecToString(tensor->GetOriginShape().GetDims()).c_str(),
-          StringUtils::IntegerVecToString(tensor->MutableShape().GetDims()).c_str());
-
-}
-
 Status TbeOpStoreAdapter::SetSgtTensorSliceInfoToNodes(std::vector<ge::Node*> &compile_nodes,
                                                        int32_t thread_idx) const {
   for (const auto &node : compile_nodes) {
     ffts::ThreadSliceMapPtr slice_info_ptr = nullptr;
     slice_info_ptr = node->GetOpDesc()->TryGetExtAttr(ffts::kAttrSgtStructInfo, slice_info_ptr);
     if (slice_info_ptr == nullptr) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][SetSgtTensSliceInfo] This node has no slice info. op_type:%s, op_name:%s",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][SetSgtTensSliceInfo] This node has no slice info. op_type:%s, op_name:%s.",
                       node->GetType().c_str(), node->GetName().c_str());
       return FAILED;
     }
@@ -2395,51 +2445,6 @@ Status TbeOpStoreAdapter::SetSgtTensorSliceInfoToNodes(std::vector<ge::Node*> &c
     }
   }
   return SUCCESS;
-}
-
-void ClearSgtAttr(std::vector<ge::Node *> &nodes) {
-  for (auto node : nodes) {
-    auto op_desc = node->GetOpDesc();
-    size_t input_size = op_desc->GetAllInputsSize();
-    for (size_t i = 0; i < input_size; i++) {
-      auto input_desc =  op_desc->MutableInputDesc(i);
-      if (input_desc == nullptr) {
-        continue;
-      }
-      vector<vector<int64_t>> sgt_slice;
-      vector<vector<int64_t>> empty_sgt_slice;
-      if (ge::AttrUtils::GetListListInt(input_desc, ATTR_NAME_SGT_SLICE_SHAPE, sgt_slice)) {
-        (void)ge::AttrUtils::SetListListInt(input_desc, ATTR_NAME_SGT_SLICE_SHAPE, empty_sgt_slice);
-      }
-    }
-
-    size_t output_size = op_desc->GetAllOutputsDescSize();
-    for (size_t i = 0; i < output_size; i++) {
-      auto output_desc =  op_desc->MutableOutputDesc(i);
-      if (output_desc == nullptr) {
-        continue;
-      }
-      vector<vector<int64_t>> empty_sgt_slice;
-      if (ge::AttrUtils::HasAttr(output_desc, ATTR_NAME_SGT_SLICE_SHAPE)) {
-        (void)ge::AttrUtils::SetListListInt(output_desc, ATTR_NAME_SGT_SLICE_SHAPE, empty_sgt_slice);
-      }
-    }
-  }
-}
-
-void SetThreadNodeName(const std::vector<ge::Node *> &nodes, vector<string> &old_names, const int32_t &i) {
-  for (size_t j = 0; j < nodes.size(); j++) {
-    string old_name = nodes[j]->GetOpDesc()->GetName();
-    old_names.push_back(old_name);
-    nodes[j]->GetOpDesc()->SetName(old_name + "_thread_" + to_string(i));
-  }
-}
-
-void SetNameForNodes(const vector<ge::Node *> &nodes,
-                     const vector<string> &names) {
-  for (size_t i = 0; i < nodes.size(); i++) {
-    nodes[i]->GetOpDesc()->SetName(names[i]);
-  }
 }
 
 Status TbeOpStoreAdapter::SetTaskForOneScope(std::vector<ge::Node *> &nodes,
@@ -2558,7 +2563,7 @@ Status TbeOpStoreAdapter::ProcessSuccSgtSliceTask(CompileTaskPara &task_para) co
     for (auto &task_id : task_ids) {
       auto fin_task_itr = task_para.succ_tasks.find(task_id);
       if (fin_task_itr == task_para.succ_tasks.end()) {
-        REPORT_FE_ERROR("[SubGraphOpt][Compile][ProcSucSgtSlcTsk] Thread[%lu], Task[%ld]: not find in successful tasks",
+        REPORT_FE_ERROR("[SubGraphOpt][Compile][ProcSucSgtSlcTsk] Thread[%lu], Task[%lu]: not find in successful tasks",
                         GetCurThreadId(), task_id);
         return FAILED;
       }
@@ -2584,15 +2589,13 @@ Status TbeOpStoreAdapter::CompileMultiKernelSliceOp(ScopeNodeIdMap &fusion_nodes
   FE_CHECK(TeFusionV == nullptr, REPORT_FE_ERROR("[SubGraphOpt][Compile][CompSgtSliceOp] TeFusionV is nullptr."),
            return FAILED);
   FE_TIMECOST_START(TeFusionV);
-  CompileTaskPara task_para = {.task_num = 0, .is_fusion_check = false,
-                               .compile_ret_map = &compile_ret_map,
-                               .fusion_nodes_map = &fusion_nodes_map};
+  CompileTaskPara task_para(0, false, &compile_ret_map, &fusion_nodes_map);
 
   if (SetSgtSliceTaskToTeFusion(task_para, to_del_nodes) != SUCCESS) {
     return FAILED;
   }
 
-  FE_LOGD("Thread[%lu], to set %lu tasks to comp.", GetCurThreadId(), task_para.task_num);
+  FE_LOGD("Thread[%lu], to set %lu tasks to comp", GetCurThreadId(), task_para.task_num);
 
   // wait for finish
   FE_TIMECOST_START(WaitTaskFinish);
@@ -2816,13 +2819,6 @@ Status TbeOpStoreAdapter::FeedNodeGeneralInfo(const ge::NodePtr &node_ptr,
     return ret;
   }
   return GetRangeLimit(node_info_ptr, node_ptr);
-}
-
-bool CheckIsInnerOpStore(const FEOpsStoreInfo &ops_store) {
-  if (ops_store.op_impl_type == EN_IMPL_HW_TBE || ops_store.op_impl_type == EN_IMPL_VECTOR_CORE_HW_TBE) {
-    return true;
-  }
-  return false;
 }
 
 Status TbeOpStoreAdapter::FeedNodeGeneralInfoFromOpStore(const ge::NodePtr &node_ptr,

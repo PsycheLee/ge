@@ -12,6 +12,26 @@
 #include "graph/utils/type_utils.h"
 
 namespace fe {
+namespace {
+bool IsFormatValid(ge::Format &first_idtf_format, const ge::Format &current_format, const ge::GeShape &current_shape) {
+  bool is_scalar = IsScalarShape(current_shape);
+  if (current_format == ge::FORMAT_ND) {
+    return is_scalar;
+  } else {
+    if (is_scalar) {
+      return true;
+    } else {
+      if (first_idtf_format == ge::FORMAT_RESERVED) {
+        first_idtf_format = current_format;
+        return true;
+      } else {
+        return first_idtf_format == current_format;
+      }
+    }
+  }
+}
+} // namespace
+
 Status BroadcastFormatProcess::Process(const ge::OpDesc &op_desc, const FormatProccessArgs &args,
                                        FormatProccessResult &result) {
   auto support_format = args.support_format;
@@ -105,24 +125,6 @@ Status BroadcastFormatProcess::Process(const ge::OpDesc &op_desc, const FormatPr
   GenerateOutputFormats(output_shapes, support_format, out_support_formats);
   result.output_format_res.emplace_back(out_support_formats);
   return SUCCESS;
-}
-
-bool IsFormatValid(ge::Format &first_idtf_format, const ge::Format &current_format, const ge::GeShape &current_shape) {
-  bool is_scalar = IsScalarShape(current_shape);
-  if (current_format == ge::FORMAT_ND) {
-    return is_scalar;
-  } else {
-    if (is_scalar) {
-      return true;
-    } else {
-      if (first_idtf_format == ge::FORMAT_RESERVED) {
-        first_idtf_format = current_format;
-        return true;
-      } else {
-        return first_idtf_format == current_format;
-      }
-    }
-  }
 }
 
 bool BroadcastFormatProcess::CheckOriginFormat(const std::vector<ge::Format> &input_formats,

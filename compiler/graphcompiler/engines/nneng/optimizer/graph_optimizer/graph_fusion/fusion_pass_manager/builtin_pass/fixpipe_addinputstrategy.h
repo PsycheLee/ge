@@ -40,6 +40,10 @@ class FixPipeAddInputBase {
   FixPipeAddInputBase(){};
   virtual Status DoAddInput(ge::ComputeGraph &graph, const FixPipePassInfo &match_pass,
                             const FixPipeFunctionParamPtr &functpara, std::vector<ge::NodePtr> &new_nodes) const {
+    (void)graph;
+    (void)match_pass;
+    (void)functpara;
+    (void)new_nodes;
     return SUCCESS;
   }
   template <typename T>

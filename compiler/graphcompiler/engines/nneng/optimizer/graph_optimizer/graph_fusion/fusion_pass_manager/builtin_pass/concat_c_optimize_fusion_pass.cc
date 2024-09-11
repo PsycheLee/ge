@@ -41,7 +41,15 @@ const std::string kPatternQuant = "quant";
 const std::string kPatternReluOrQuant = "relu_or_quant";
 const std::string kOutputOffsetForBufferFusion = "_output_offset_for_buffer_fusion";
 const std::string kCanReusedForConcatCOptimize = "can_reused_for_concat_optimize";
+
+bool CheckMultiRef(const ge::InDataAnchorPtr &input_anchor) {
+  auto peer_out_anchor = input_anchor->GetPeerOutAnchor();
+  if (peer_out_anchor == nullptr) {
+    return false;
+  }
+  return peer_out_anchor->GetPeerInDataAnchors().size() > 1;
 }
+} // namespace
 
 ConcatCOptimizeFusionPass::ConcatCOptimizeFusionPass()
     : concat_dim_(-1),
@@ -121,6 +129,7 @@ vector<FusionPattern *> ConcatCOptimizeFusionPass::DefineInnerPatterns() {
 
 Status ConcatCOptimizeFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping,
                                           vector<ge::NodePtr> &fusion_nodes) {
+  (void)fusion_nodes;
   ge::NodePtr concat_node = GetNodeFromMapping(kPatternConcat, mapping);
   FE_CHECK(concat_node == nullptr, REPORT_FE_ERROR("[GraphOpt][ConCatCOptFus][Fus] Concat node is nullptr."),
            return FAILED);
@@ -258,8 +267,8 @@ bool ConcatCOptimizeFusionPass::CheckConcatDimAndAlignment(const ge::OpDescPtr &
     auto input_format = input_tensor.GetFormat();
     gert::Shape input_origin_shape;
     input_origin_shape.SetDimNum(input_origin_ge_shape.GetDimNum());
-    for (size_t i = 0; i < input_origin_ge_shape.GetDimNum(); ++i) {
-      input_origin_shape.SetDim(i, input_origin_ge_shape.GetDim(i));
+    for (size_t j = 0; j < input_origin_ge_shape.GetDimNum(); ++j) {
+      input_origin_shape.SetDim(j, input_origin_ge_shape.GetDim(j));
     }
     int64_t reshape_type_mask = 0;
     (void)ge::AttrUtils::GetInt(input_tensor, ge::ATTR_NAME_RESHAPE_TYPE_MASK, reshape_type_mask);
@@ -537,14 +546,6 @@ bool ConcatCOptimizeFusionPass::IsPreNodeAttrValid(const ge::OpDescPtr &pre_node
     return false;
   }
   return true;
-}
-
-bool CheckMultiRef(const ge::InDataAnchorPtr &input_anchor) {
-  auto peer_out_anchor = input_anchor->GetPeerOutAnchor();
-  if (peer_out_anchor == nullptr) {
-    return false;
-  }
-  return peer_out_anchor->GetPeerInDataAnchors().size() > 1;
 }
 
 void ConcatCOptimizeFusionPass::CheckPreNodeValid(const ge::NodePtr &node, bool &concat_c_optimize_flag) const {

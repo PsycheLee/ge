@@ -21,6 +21,9 @@ std::vector<FusionPattern *> FusionCycleDetector::DefinePatterns() {
 }
 
 Status FusionCycleDetector::Fusion(ge::ComputeGraph &graph, Mapping &mapping, std::vector<ge::NodePtr> &new_nodes) {
+  (void)graph;
+  (void)mapping;
+  (void)new_nodes;
   return SUCCESS;
 }
 

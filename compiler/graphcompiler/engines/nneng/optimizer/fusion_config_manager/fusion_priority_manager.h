@@ -65,14 +65,14 @@ struct FusionPassOrRule {
   bool need_topo_sort = false;
   FusionPassRegistry::PassDesc pass_desc;
 
-  FusionPassOrRule(std::string name, int32_t type,
-                   std::string method, int32_t priority,
-                   FusionPassRegistry::PassDesc pass_desc)
-    : name(std::move(name)),
-      type(type),
-      method(std::move(method)),
-      priority(priority),
-      pass_desc(pass_desc) {}
+  FusionPassOrRule(std::string name_param, int32_t type_param,
+                   std::string method_param, int32_t priority_param,
+                   FusionPassRegistry::PassDesc pass_desc_param)
+    : name(std::move(name_param)),
+      type(type_param),
+      method(std::move(method_param)),
+      priority(priority_param),
+      pass_desc(pass_desc_param) {}
 };
 
 struct FusionPassOrRuleFinder {
@@ -92,13 +92,13 @@ struct BufferFusionInfo {
   bool is_fusion_check;
   BufferFusionPassRegistry::CreateFn buffer_fusion_pass_create_fn;
 
-  BufferFusionInfo(const std::string &name, const int32_t priority, const bool is_auto_fusion,
-                   const bool is_fusion_check, BufferFusionPassRegistry::CreateFn buffer_fusion_pass_create_fn)
-    : name(name),
-      priority(priority),
-      is_auto_fusion(is_auto_fusion),
-      is_fusion_check(is_fusion_check),
-      buffer_fusion_pass_create_fn(buffer_fusion_pass_create_fn) {}
+  BufferFusionInfo(const std::string &name_param, const int32_t priority_param, const bool is_auto_fusion_param,
+                   const bool is_fusion_check_param, BufferFusionPassRegistry::CreateFn buffer_fusion_pass_create_fn_param)
+    : name(name_param),
+      priority(priority_param),
+      is_auto_fusion(is_auto_fusion_param),
+      is_fusion_check(is_fusion_check_param),
+      buffer_fusion_pass_create_fn(buffer_fusion_pass_create_fn_param) {}
 };
 
 struct BufferFusionFinder {

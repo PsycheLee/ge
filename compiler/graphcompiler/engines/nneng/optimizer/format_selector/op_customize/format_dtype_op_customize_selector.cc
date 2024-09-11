@@ -26,6 +26,48 @@ uint32_t GetSubFormatFromStr(const std::string &str) {
 
   return val;
 }
+
+Status CheckJsonValid(const nlohmann::json &j, const string &input_or_output_key) {
+  if (input_or_output_key.empty()) {
+    REPORT_FE_ERROR("[GraphOpt][Setcheck][ChkJsonValid] The input_or_output_key is empty.");
+    return FAILED;
+  }
+  if (!j[input_or_output_key].is_object()) {
+    REPORT_FE_ERROR(
+        "[GraphOpt][Setcheck][ChkJsonValid] The input_or_output is not an object, input_or_output_key is %s.",
+        input_or_output_key.c_str());
+    return FAILED;
+  }
+
+  if (input_or_output_key == STR_FALLBACK) {
+    if (j[input_or_output_key].find(STR_ENABLE) == j[input_or_output_key].end() &&
+        j[input_or_output_key].find(STR_UNKNOWN_SHAPE_ENABLE) == j[input_or_output_key].end()) {
+      REPORT_FE_ERROR(
+          "[GraphOpt][Setcheck][ChkJsonValid] The enable or unknownshape_enable of fallback can not be found.");
+      return FAILED;
+    }
+    return SUCCESS;
+  }
+
+  if (j[input_or_output_key].find(STR_FORMAT) == j[input_or_output_key].end() &&
+      j[input_or_output_key].find(STR_UNKNOWN_SHAPE_FORMAT) == j[input_or_output_key].end()) {
+    REPORT_FE_ERROR(
+        "[GraphOpt][Setcheck][ChkJsonValid] The format or unknown_format of input_or_output_key %s can not be found.",
+        input_or_output_key.c_str());
+    return FAILED;
+  }
+  if (j[input_or_output_key].find(STR_DTYPE) == j[input_or_output_key].end()) {
+    REPORT_FE_ERROR("[GraphOpt][Setcheck][ChkJsonValid] The data_type of input_or_output_key %s can not be found.",
+                    input_or_output_key.c_str());
+    return FAILED;
+  }
+  if (j[input_or_output_key].find(STR_NAME) == j[input_or_output_key].end()) {
+    REPORT_FE_ERROR("[GraphOpt][Setcheck][ChkJsonValid] The name of input_or_output_key %s can not be found.",
+                    input_or_output_key.c_str());
+    return FAILED;
+  }
+  return SUCCESS;
+}
 } // namespace
 
 FormatDtypeOpCustomizeSelector::FormatDtypeOpCustomizeSelector(const std::string &engine_name)
@@ -90,6 +132,7 @@ Status FormatDtypeOpCustomizeSelector::GetSupportFormatDtype(const OpKernelInfoP
 Status FormatDtypeOpCustomizeSelector::GetSupportFormats(const OpKernelInfoPtr &op_kernel_info_ptr,
                                                          const InputOrOutputInfoPtr &input_or_output_info_ptr,
                                                          const ge::NodePtr &node, vector<ge::Format> &result) {
+  (void)op_kernel_info_ptr;
   auto op_desc = node->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc);
   string op_name = op_desc->GetName();
@@ -113,6 +156,8 @@ Status FormatDtypeOpCustomizeSelector::GetSupportFormatSubFormat(const OpKernelI
                                                                  vector<ge::Format> &format_res,
                                                                  vector<uint32_t> &sub_format_res,
                                                                  uint32_t sub_format) {
+  (void)op_kernel_info_ptr;
+  (void)sub_format;
   auto op_desc = node->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc);
   string op_name = op_desc->GetName();
@@ -139,6 +184,7 @@ Status FormatDtypeOpCustomizeSelector::GetSupportFormatSubFormat(const OpKernelI
 Status FormatDtypeOpCustomizeSelector::GetSupportDataTypes(const OpKernelInfoPtr &op_kernel_info_ptr,
                                                            const InputOrOutputInfoPtr &input_or_output_info_ptr,
                                                            const ge::NodePtr &node, vector<ge::DataType> &result) {
+  (void)op_kernel_info_ptr;
   auto op_desc = node->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc);
   string op_name = op_desc->GetName();
@@ -159,6 +205,7 @@ Status FormatDtypeOpCustomizeSelector::GetSupportDataTypes(const OpKernelInfoPtr
 Status FormatDtypeOpCustomizeSelector::GetDynamicFormatDtype(
     const OpKernelInfoPtr &op_kernel_info_ptr, const ge::NodePtr &node, const bool &is_dynamic_check,
     const HeavyFormatInfo &heavy_format_info, FormatDtypeInfo &format_dtype_info, uint32_t sub_format) {
+  (void)sub_format;
   FE_CHECK_NOTNULL(op_kernel_info_ptr);
   auto op_desc = node->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc);
@@ -206,6 +253,8 @@ Status FormatDtypeOpCustomizeSelector::GetDynamicFormatDtype(
 Status FormatDtypeOpCustomizeSelector::GetFallbackFlags(const OpKernelInfoPtr &op_kernel_info_ptr,
                                                         const ge::NodePtr &node, bool is_dynamic_check,
                                                         std::vector<bool> &fallback_res) {
+  (void)op_kernel_info_ptr;
+  (void)is_dynamic_check;
   Status status = GetAllFallbackFromOpDesc(node->GetOpDesc(), fallback_res);
   if (status != SUCCESS) {
     FE_LOGW("[GraphOpt][FmtJdg][GetSptedFmt] Op[name=%s,type=%s]: cannot get fallback flags from select_format res.",
@@ -214,47 +263,6 @@ Status FormatDtypeOpCustomizeSelector::GetFallbackFlags(const OpKernelInfoPtr &o
   return SUCCESS;
 }
 
-Status CheckJsonValid(const nlohmann::json &j, const string &input_or_output_key) {
-  if (input_or_output_key.empty()) {
-    REPORT_FE_ERROR("[GraphOpt][Setcheck][ChkJsonValid] The input_or_output_key is empty.");
-    return FAILED;
-  }
-  if (!j[input_or_output_key].is_object()) {
-    REPORT_FE_ERROR(
-        "[GraphOpt][Setcheck][ChkJsonValid] The input_or_output is not an object, input_or_output_key is %s.",
-        input_or_output_key.c_str());
-    return FAILED;
-  }
-
-  if (input_or_output_key == STR_FALLBACK) {
-    if (j[input_or_output_key].find(STR_ENABLE) == j[input_or_output_key].end() &&
-        j[input_or_output_key].find(STR_UNKNOWN_SHAPE_ENABLE) == j[input_or_output_key].end()) {
-      REPORT_FE_ERROR(
-          "[GraphOpt][Setcheck][ChkJsonValid] The enable or unknownshape_enable of fallback can not be found.");
-      return FAILED;
-    }
-    return SUCCESS;
-  }
-
-  if (j[input_or_output_key].find(STR_FORMAT) == j[input_or_output_key].end() &&
-      j[input_or_output_key].find(STR_UNKNOWN_SHAPE_FORMAT) == j[input_or_output_key].end()) {
-    REPORT_FE_ERROR(
-        "[GraphOpt][Setcheck][ChkJsonValid] The format or unknown_format of input_or_output_key %s can not be found.",
-        input_or_output_key.c_str());
-    return FAILED;
-  }
-  if (j[input_or_output_key].find(STR_DTYPE) == j[input_or_output_key].end()) {
-    REPORT_FE_ERROR("[GraphOpt][Setcheck][ChkJsonValid] The data_type of input_or_output_key %s can not be found.",
-                    input_or_output_key.c_str());
-    return FAILED;
-  }
-  if (j[input_or_output_key].find(STR_NAME) == j[input_or_output_key].end()) {
-    REPORT_FE_ERROR("[GraphOpt][Setcheck][ChkJsonValid] The name of input_or_output_key %s can not be found.",
-                    input_or_output_key.c_str());
-    return FAILED;
-  }
-  return SUCCESS;
-}
 /**
  * {
  *   "input0":{

@@ -64,6 +64,8 @@ bool ReduceProcessNz::CheckOriginFormatAndShape(const vector<ge::Format> &input_
                                                 const vector<ge::Format> &output_formats,
                                                 const vector<ge::GeShape> &shapes,
                                                 const size_t &dim) {
+  (void)input_formats;
+  (void)output_formats;
   if (!CheckOriginShapesDimNum(shapes, dim)) {
     FE_LOGD("The shape size is < %zu.", dim);
     return false;

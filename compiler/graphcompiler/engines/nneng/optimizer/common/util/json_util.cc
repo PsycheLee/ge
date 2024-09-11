@@ -126,7 +126,7 @@ Status ReadJsonFileByLock(const std::string &file, nlohmann::json &json_obj) {
     }
 
     uint32_t recursive_cnt = 0;
-    int ifs_fd = static_cast<__gnu_cxx::stdio_filebuf<char> *const>(if_stream.rdbuf())->fd();
+    int ifs_fd = static_cast<__gnu_cxx::stdio_filebuf<char> *>(if_stream.rdbuf())->fd();
 
     do {
       if (FcntlLockFile(file, ifs_fd, F_RDLCK, recursive_cnt) == FAILED) {

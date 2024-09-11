@@ -15,6 +15,21 @@
 #include "graph/utils/graph_utils.h"
 
 namespace fe {
+namespace {
+void GetSingleOpPassName(const ge::ComputeGraph &graph, map<std::string, int32_t> &pass_match_map,
+                         map<std::string, int32_t> &pass_effect_map) {
+  vector<string> single_op_pass_names;
+  for (const ge::NodePtr &node : graph.GetDirectNode()) {
+    if (ge::AttrUtils::GetListStr(node->GetOpDesc(), kSingleOpUbPassNameAttr, single_op_pass_names)) {
+      for (const auto &pass_name : single_op_pass_names) {
+        pass_match_map[pass_name] += 1;
+        pass_effect_map[pass_name] += 1;
+      }
+    }
+  }
+}
+} // namespace
+
 BufferFusionInfoCollecter::BufferFusionInfoCollecter(){};
 
 BufferFusionInfoCollecter::~BufferFusionInfoCollecter(){};
@@ -75,19 +90,6 @@ Status BufferFusionInfoCollecter::GetPassNameOfFailedId(ge::ComputeGraph &graph,
   }
   FE_LOGD("Pass-label map size:%zu, label type: FAILED_ID_ATTR", pass_name_fusion_failed_id_map.size());
   return SUCCESS;
-}
-
-void GetSingleOpPassName(const ge::ComputeGraph &graph, map<std::string, int32_t> &pass_match_map,
-                         map<std::string, int32_t> &pass_effect_map) {
-  vector<string> single_op_pass_names;
-  for (const ge::NodePtr &node : graph.GetDirectNode()) {
-    if (ge::AttrUtils::GetListStr(node->GetOpDesc(), kSingleOpUbPassNameAttr, single_op_pass_names)) {
-      for (const auto &pass_name : single_op_pass_names) {
-        pass_match_map[pass_name] += 1;
-        pass_effect_map[pass_name] += 1;
-      }
-    }
-  }
 }
 
 Status BufferFusionInfoCollecter::CountBufferFusionTimes(ge::ComputeGraph &graph) const {

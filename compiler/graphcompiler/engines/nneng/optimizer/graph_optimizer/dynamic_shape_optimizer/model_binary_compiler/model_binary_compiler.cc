@@ -22,6 +22,82 @@
 #include "graph/utils/op_desc_utils.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 namespace fe {
+namespace {
+std::string GetVectorStr(std::vector<uint32_t> v, std::string name) {
+  nlohmann::json vector_str;
+  vector_str[name] = v;
+  return vector_str.dump(4);
+}
+
+std::string GetThreeVectorStr(std::vector<std::vector<std::vector<int64_t>>> vvv, std::string name) {
+  nlohmann::json vector_str;
+  vector_str[name] = vvv;
+  return vector_str.dump(4);
+}
+
+std::string GetIndexStr(const std::set<uint32_t> &index) {
+  std::string index_str = "{";
+  for (auto i = index.begin(); i != index.end(); ++i) {
+    index_str = index_str + std::to_string(*i) + ",";
+  }
+  index_str = index_str + "}";
+  return index_str;
+}
+
+std::string GetVectorDimRangeStr(std::vector<std::vector<std::vector<ffts::DimRange>>> tensor_slice, std::string name) {
+  std::vector<std::vector<std::vector<std::vector<int64_t>>>> vvvv;
+  for (size_t i = 0; i < tensor_slice.size(); ++i) {
+    std::vector<std::vector<std::vector<int64_t>>> vvv;
+    for (size_t j = 0; j < tensor_slice[i].size(); ++j) {
+      std::vector<std::vector<int64_t>> vv;
+      for (size_t k = 0; k < tensor_slice[i][j].size(); ++k) {
+        std::vector<int64_t> v;
+        v.emplace_back(tensor_slice[i][j][k].higher);
+        v.emplace_back(tensor_slice[i][j][k].lower);
+        vv.emplace_back(v);
+      }
+      vvv.emplace_back(vv);
+    }
+    vvvv.emplace_back(vvv);
+  }
+  nlohmann::json vector_str;
+  vector_str[name] = vvvv;
+  return vector_str.dump(4);
+}
+
+void PrintTensorSliceInfo(const ffts::ThreadSliceMapPtr &slice_info_ptr) {
+  FE_LOGD("************************Tensor slice info begin*****************************************");
+  FE_LOGD("%s.", GetThreeVectorStr(slice_info_ptr->ori_input_tensor_shape, "ori_input_tensor_shape").c_str());
+  FE_LOGD("%s.", GetThreeVectorStr(slice_info_ptr->ori_output_tensor_shape, "ori_output_tensor_shape").c_str());
+  FE_LOGD("%s.", GetVectorStr(slice_info_ptr->input_axis, "input_axis").c_str());
+  FE_LOGD("%s.", GetVectorStr(slice_info_ptr->output_axis, "output_axis").c_str());
+  FE_LOGD("%s.", GetVectorStr(slice_info_ptr->input_tensor_indexes, "input_tensor_indexes").c_str());
+  FE_LOGD("%s.", GetVectorStr(slice_info_ptr->output_tensor_indexes, "output_tensor_indexes").c_str());
+  FE_LOGD("%s.", GetVectorDimRangeStr(slice_info_ptr->input_tensor_slice, "input_tensor_slice").c_str());
+  FE_LOGD("%s.", GetVectorDimRangeStr(slice_info_ptr->output_tensor_slice, "output_tensor_slice").c_str());
+  FE_LOGD("%s.", GetVectorDimRangeStr(slice_info_ptr->ori_input_tensor_slice, "ori_input_tensor_slice").c_str());
+  FE_LOGD("%s.", GetVectorDimRangeStr(slice_info_ptr->ori_output_tensor_slice, "ori_output_tensor_slice").c_str());
+  FE_LOGD("************************Tensor slice info end*******************************************");
+}
+
+void CopyTensorSliceBasicsInfo(const ffts::ThreadSliceMapPtr &slice_info_ptr,
+    const ffts::ThreadSliceMapPtr &new_slice_info_ptr) {
+  new_slice_info_ptr->thread_scope_id = slice_info_ptr->thread_scope_id;
+  new_slice_info_ptr->is_first_node_in_topo_order = slice_info_ptr->is_first_node_in_topo_order;
+  new_slice_info_ptr->thread_mode = slice_info_ptr->thread_mode;
+  new_slice_info_ptr->node_num_in_thread_scope = slice_info_ptr->node_num_in_thread_scope;
+  new_slice_info_ptr->is_input_node_of_thread_scope = slice_info_ptr->is_input_node_of_thread_scope;
+  new_slice_info_ptr->is_output_node_of_thread_scope = slice_info_ptr->is_output_node_of_thread_scope;
+  new_slice_info_ptr->original_node = slice_info_ptr->original_node;
+  new_slice_info_ptr->slice_instance_num = slice_info_ptr->slice_instance_num;
+  new_slice_info_ptr->parallel_window_size = slice_info_ptr->parallel_window_size;
+  new_slice_info_ptr->thread_id = slice_info_ptr->thread_id;
+  new_slice_info_ptr->core_num = slice_info_ptr->core_num;
+  new_slice_info_ptr->cut_type = slice_info_ptr->cut_type;
+  new_slice_info_ptr->dependencies = slice_info_ptr->dependencies;
+}
+} // namespace
+
 ModelBinaryCompiler::ModelBinaryCompiler() {}
 
 ModelBinaryCompiler::~ModelBinaryCompiler() {}
@@ -259,63 +335,6 @@ Status ModelBinaryCompiler::GetSubGraphTensorSliceNodesInfo(const ge::ComputeGra
   return SUCCESS;
 }
 
-std::string GetVectorStr(std::vector<uint32_t> v, std::string name) {
-  nlohmann::json vector_str;
-  vector_str[name] = v;
-  return vector_str.dump(4);
-}
-
-std::string GetThreeVectorStr(std::vector<std::vector<std::vector<int64_t>>> vvv, std::string name) {
-  nlohmann::json vector_str;
-  vector_str[name] = vvv;
-  return vector_str.dump(4);
-}
-
-std::string GetIndexStr(const std::set<uint32_t> &index) {
-  std::string index_str = "{";
-  for (auto i = index.begin(); i != index.end(); ++i) {
-    index_str = index_str + std::to_string(*i) + ",";
-  }
-  index_str = index_str + "}";
-  return index_str;
-}
-
-std::string GetVectorDimRangeStr(std::vector<std::vector<std::vector<ffts::DimRange>>> tensor_slice, std::string name) {
-  std::vector<std::vector<std::vector<std::vector<int64_t>>>> vvvv;
-  for (size_t i = 0; i < tensor_slice.size(); ++i) {
-    std::vector<std::vector<std::vector<int64_t>>> vvv;
-    for (size_t j = 0; j < tensor_slice[i].size(); ++j) {
-      std::vector<std::vector<int64_t>> vv;
-      for (size_t k = 0; k < tensor_slice[i][j].size(); ++k) {
-        std::vector<int64_t> v;
-        v.emplace_back(tensor_slice[i][j][k].higher);
-        v.emplace_back(tensor_slice[i][j][k].lower);
-        vv.emplace_back(v);
-      }
-      vvv.emplace_back(vv);
-    }
-    vvvv.emplace_back(vvv);
-  }
-  nlohmann::json vector_str;
-  vector_str[name] = vvvv;
-  return vector_str.dump(4);
-}
-
-void PrintTensorSliceInfo(const ffts::ThreadSliceMapPtr &slice_info_ptr) {
-  FE_LOGD("************************Tensor slice info begin*****************************************");
-  FE_LOGD("%s.", GetThreeVectorStr(slice_info_ptr->ori_input_tensor_shape, "ori_input_tensor_shape").c_str());
-  FE_LOGD("%s.", GetThreeVectorStr(slice_info_ptr->ori_output_tensor_shape, "ori_output_tensor_shape").c_str());
-  FE_LOGD("%s.", GetVectorStr(slice_info_ptr->input_axis, "input_axis").c_str());
-  FE_LOGD("%s.", GetVectorStr(slice_info_ptr->output_axis, "output_axis").c_str());
-  FE_LOGD("%s.", GetVectorStr(slice_info_ptr->input_tensor_indexes, "input_tensor_indexes").c_str());
-  FE_LOGD("%s.", GetVectorStr(slice_info_ptr->output_tensor_indexes, "output_tensor_indexes").c_str());
-  FE_LOGD("%s.", GetVectorDimRangeStr(slice_info_ptr->input_tensor_slice, "input_tensor_slice").c_str());
-  FE_LOGD("%s.", GetVectorDimRangeStr(slice_info_ptr->output_tensor_slice, "output_tensor_slice").c_str());
-  FE_LOGD("%s.", GetVectorDimRangeStr(slice_info_ptr->ori_input_tensor_slice, "ori_input_tensor_slice").c_str());
-  FE_LOGD("%s.", GetVectorDimRangeStr(slice_info_ptr->ori_output_tensor_slice, "ori_output_tensor_slice").c_str());
-  FE_LOGD("************************Tensor slice info end*******************************************");
-}
-
 template<typename T>
 Status ModelBinaryCompiler::UpdateSingleTensorSliceInfo(const std::set<uint32_t> &index,
     std::vector<std::vector<T>> &slice_infos, std::vector<std::vector<T>> &new_slice_infos) const {
@@ -353,23 +372,6 @@ Status ModelBinaryCompiler::UpdateAxisAndTensorIndex(const std::set<uint32_t> &i
   }
 
   return SUCCESS;
-}
-
-void CopyTensorSliceBasicsInfo(const ffts::ThreadSliceMapPtr &slice_info_ptr,
-    const ffts::ThreadSliceMapPtr &new_slice_info_ptr) {
-  new_slice_info_ptr->thread_scope_id = slice_info_ptr->thread_scope_id;
-  new_slice_info_ptr->is_first_node_in_topo_order = slice_info_ptr->is_first_node_in_topo_order;
-  new_slice_info_ptr->thread_mode = slice_info_ptr->thread_mode;
-  new_slice_info_ptr->node_num_in_thread_scope = slice_info_ptr->node_num_in_thread_scope;
-  new_slice_info_ptr->is_input_node_of_thread_scope = slice_info_ptr->is_input_node_of_thread_scope;
-  new_slice_info_ptr->is_output_node_of_thread_scope = slice_info_ptr->is_output_node_of_thread_scope;
-  new_slice_info_ptr->original_node = slice_info_ptr->original_node;
-  new_slice_info_ptr->slice_instance_num = slice_info_ptr->slice_instance_num;
-  new_slice_info_ptr->parallel_window_size = slice_info_ptr->parallel_window_size;
-  new_slice_info_ptr->thread_id = slice_info_ptr->thread_id;
-  new_slice_info_ptr->core_num = slice_info_ptr->core_num;
-  new_slice_info_ptr->cut_type = slice_info_ptr->cut_type;
-  new_slice_info_ptr->dependencies = slice_info_ptr->dependencies;
 }
 
 Status ModelBinaryCompiler::SetTensorSliceInfo(const ge::NodePtr &node, const std::set<uint32_t> &index,

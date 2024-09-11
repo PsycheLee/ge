@@ -123,6 +123,8 @@ Status FixPipeAbilityProcessPass::SetConvFixpipeAbilityAttr(ge::NodePtr &cube_no
 
 Status FixPipeAbilityProcessPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping,
                                          std::vector<ge::NodePtr> &new_nodes) {
+  (void)graph;
+  (void)new_nodes;
   ge::NodePtr cube_node = GetNodeFromMapping(kPatternConv, mapping);
   FE_CHECK_NOTNULL(cube_node);
   ge::OpDescPtr cube_desc = cube_node->GetOpDesc();

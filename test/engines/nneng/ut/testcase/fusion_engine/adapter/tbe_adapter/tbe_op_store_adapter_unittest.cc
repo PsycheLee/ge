@@ -101,7 +101,7 @@ TEST_F(UTEST_tbe_op_store_adapter, parse_hardwareinfos_01)
   config.config_str_param_vec_[static_cast<size_t>(CONFIG_STR_PARAM::HardwareInfo)] = "ai_core_cnt:12;vector_core_cnt:16";
   config.ParseHardwareInfo();
   std::map<string, string> options = {{"ge.aicoreNum", "16"}};
-  tbe_adapter_ptr->ParseHardwareInfos(ge_options, options);
+  tbe_adapter_ptr->ParseHardwareInfos(options);
   EXPECT_EQ(options["ge.aicoreNum"], "16");
   EXPECT_EQ(options["ai_core_cnt"], "12");
   EXPECT_EQ(options["vector_core_cnt"], "16");
@@ -116,7 +116,7 @@ TEST_F(UTEST_tbe_op_store_adapter, parse_hardwareinfos_02)
   config.config_str_param_vec_[static_cast<size_t>(CONFIG_STR_PARAM::HardwareInfo)] = "ai_core_cnt:12;vector_core_cnt:16";
   config.ParseHardwareInfo();
   std::map<string, string> options = {};
-  tbe_adapter_ptr->ParseHardwareInfos(ge_options, options);
+  tbe_adapter_ptr->ParseHardwareInfos(options);
   EXPECT_EQ(options["ge.aicoreNum"], "12");
   EXPECT_EQ(options["ai_core_cnt"], "12");
   EXPECT_EQ(options["vector_core_cnt"], "16");

@@ -120,6 +120,7 @@ void GenerateCMOTypePrefetch::GenerateType(const ge::NodePtr &node,
                                            const StreamCtrlMap &stream_ctrls,
                                            std::unordered_map<ge::NodePtr, ge::NodePtr> &prefetch_cache_map,
                                            std::map<uint32_t, std::map<int64_t, ge::NodePtr>> &stream_node_map) {
+  (void)stream_ctrls;
   /**
    * only prefetch weight input
    * prefetch lable on parent node

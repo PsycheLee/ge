@@ -19,7 +19,21 @@
 namespace fe {
 namespace {
 constexpr const char* kCannKbKnowledge = "knowledge";
+
+bool HasPeerOutNode(const ge::Node *node, const int &anchor_index,
+                    ge::NodePtr &peer_out_node) {
+  auto in_anchor = node->GetInDataAnchor(anchor_index);
+  FE_CHECK(in_anchor == nullptr, FE_LOGW("index:%d in_anchor is nullptr",
+           anchor_index), return false);
+  auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
+  FE_CHECK(peer_out_anchor == nullptr, FE_LOGW("index:%d peer_out_anchor is nullptr",
+           anchor_index), return false);
+  peer_out_node = peer_out_anchor->GetOwnerNode();
+  FE_CHECK(peer_out_node == nullptr, FE_LOGW("index:%d peer_out_anchor is nullptr",
+           anchor_index), return false);
+  return true;
 }
+} // namespace
 
 void FeGraphUtils::DumpSubGraphAndOnnx(const ge::ComputeGraph &graph, const std::string &suffix) {
   for (auto subgraph : graph.GetAllSubgraphs()) {
@@ -298,20 +312,6 @@ bool FeGraphUtils::CheckTypeOnRootGraph(const std::unordered_set<string> &types,
     FE_LOGD("real parent node for %s is null.", parent_node->GetName().c_str());
   }
   return false;
-}
-
-bool HasPeerOutNode(const ge::Node *node, const int &anchor_index,
-                    ge::NodePtr &peer_out_node) {
-  auto in_anchor = node->GetInDataAnchor(anchor_index);
-  FE_CHECK(in_anchor == nullptr, FE_LOGW("index:%d in_anchor is nullptr",
-           anchor_index), return false);
-  auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
-  FE_CHECK(peer_out_anchor == nullptr, FE_LOGW("index:%d peer_out_anchor is nullptr",
-           anchor_index), return false);
-  peer_out_node = peer_out_anchor->GetOwnerNode();
-  FE_CHECK(peer_out_node == nullptr, FE_LOGW("index:%d peer_out_anchor is nullptr",
-           anchor_index), return false);
-  return true;
 }
 
 void FeGraphUtils::ProcessPartitionedCall(const std::string &name, std::string &type, ge::NodePtr &parent_node,

@@ -35,7 +35,7 @@ static const size_t kMaxTraceBufSize = 120;
 
 std::mutex g_report_error_msg_mutex;
 int64_t GetMicroSecondTime() {
-  struct timeval tv = {0};
+  struct timeval tv = {0, 0};
   int ret = gettimeofday(&tv, nullptr);
   if (ret != 0) {
     return 0;

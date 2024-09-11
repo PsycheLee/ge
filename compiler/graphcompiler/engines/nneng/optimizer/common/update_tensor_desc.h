@@ -23,6 +23,9 @@ struct UpdateInfo {
   const bool &is_input;
 };
 
+void CountNdInput(const UpdateInfo &update_info, ge::Format &ori_format,
+                  ge::NodePtr &node, size_t &count_input_is_nd);
+
 ge::GeShape GetNewShape(const ge::OpDescPtr& op_desc_ptr, const ge::GeShape& old_shape,
                         const ge::Format& old_format, const ge::Format& new_format,
                         const int64_t& op_imply_type, const ge::DataType& current_data_type,

@@ -40,6 +40,64 @@ bool CompareByRuleNode(FusionRulePatternPtr rule_a, FusionRulePatternPtr rule_b)
 }
 
 const string RULE_KEY = "Rules";
+
+/* if dtype pf one node of matched graph is int64 or uint64,attach invalid_flag to this matched graph */
+void CheckDtypeNotExpected(vector<GraphMatchResult> &match_results) {
+  FE_LOGD("start check match_results dtype.");
+  for (auto &matched_graph : match_results) {
+    for (const auto &node : matched_graph.origin_nodes) {
+      auto num_intputs = node.second->GetOpDesc()->GetAllInputsSize();
+      auto num_outputs = node.second->GetOpDesc()->GetAllOutputsDescSize();
+      for (size_t index = 0; index < num_intputs; ++index) {
+        auto input_tensor_desc = node.second->GetOpDesc()->MutableInputDesc(index);
+        auto dtype = input_tensor_desc->GetDataType();
+        if (dtype == ge::DT_INT64 || dtype == ge::DT_UINT64) {
+          matched_graph.valid_flag = false;
+          break;
+        }
+      }
+      for (uint32_t index = 0; index < num_outputs; ++index) {
+        auto output_tensor_desc = node.second->GetOpDesc()->MutableOutputDesc(index);
+        auto dtype = output_tensor_desc->GetDataType();
+        if (dtype == ge::DT_INT64 || dtype == ge::DT_UINT64) {
+          matched_graph.valid_flag = false;
+          break;
+        }
+      }
+    }
+  }
+}
+
+/* If one matched graph will lead to loop, just erase it. */
+void CorrectMatchedResult(const string& rule_name,
+                          const ge::ComputeGraph &graph,
+                          const std::shared_ptr<FusionCycleDetector> &detector,
+                          vector<GraphMatchResult> &matched_graphs,
+                          size_t &invalid_count) {
+  CheckDtypeNotExpected(matched_graphs);
+  if (rules_need_cycle_detection.count(rule_name) == 0) {
+    return;
+  }
+
+  std::vector<std::vector<ge::NodePtr>> all_scope_nodes;
+  for (auto &matched : matched_graphs) {
+    std::vector<ge::NodePtr> one_scope_nodes;
+    for (auto &node : matched.origin_nodes) {
+      one_scope_nodes.emplace_back(node.second);
+    }
+    if (!one_scope_nodes.empty()) {
+      FE_LOGD("Correct %s with first node %s.", rule_name.c_str(),
+              one_scope_nodes[0]->GetName().c_str());
+    }
+
+    all_scope_nodes.emplace_back(one_scope_nodes);
+    if (detector->CycleDetection(graph, all_scope_nodes)) {
+      FE_LOGD("Loop detected %s.", one_scope_nodes[0]->GetName().c_str());
+      matched.valid_flag = false;
+      ++invalid_count;
+    }
+  }
+}
 }  // namespace
 
 FusionRuleManager::FusionRuleManager(FEOpsKernelInfoStorePtr fe_ops_kernel_info_store_ptr)
@@ -262,64 +320,6 @@ Status FusionRuleManager::OpenJsonFileToItems(const string &file_path,
   }
 
   return SUCCESS;
-}
-
-/* if dtype pf one node of matched graph is int64 or uint64,attach invalid_flag to this matched graph */
-void CheckDtypeNotExpected(vector<GraphMatchResult> &match_results) {
-  FE_LOGD("start check match_results dtype.");
-  for (auto &matched_graph : match_results) {
-    for (const auto &node : matched_graph.origin_nodes) {
-      auto num_intputs = node.second->GetOpDesc()->GetAllInputsSize();
-      auto num_outputs = node.second->GetOpDesc()->GetAllOutputsDescSize();
-      for (size_t index = 0; index < num_intputs; ++index) {
-        auto input_tensor_desc = node.second->GetOpDesc()->MutableInputDesc(index);
-        auto dtype = input_tensor_desc->GetDataType();
-        if (dtype == ge::DT_INT64 || dtype == ge::DT_UINT64) {
-          matched_graph.valid_flag = false;
-          break;
-        }
-      }
-      for (uint32_t index = 0; index < num_outputs; ++index) {
-        auto output_tensor_desc = node.second->GetOpDesc()->MutableOutputDesc(index);
-        auto dtype = output_tensor_desc->GetDataType();
-        if (dtype == ge::DT_INT64 || dtype == ge::DT_UINT64) {
-          matched_graph.valid_flag = false;
-          break;
-        }
-      }
-    }
-  }
-}
-
-/* If one matched graph will lead to loop, just erase it. */
-void CorrectMatchedResult(const string& rule_name,
-                          const ge::ComputeGraph &graph,
-                          const std::shared_ptr<FusionCycleDetector> &detector,
-                          vector<GraphMatchResult> &matched_graphs,
-                          size_t &invalid_count) {
-  CheckDtypeNotExpected(matched_graphs);
-  if (rules_need_cycle_detection.count(rule_name) == 0) {
-    return;
-  }
-
-  std::vector<std::vector<ge::NodePtr>> all_scope_nodes;
-  for (auto &matched : matched_graphs) {
-    std::vector<ge::NodePtr> one_scope_nodes;
-    for (auto &node : matched.origin_nodes) {
-      one_scope_nodes.emplace_back(node.second);
-    }
-    if (!one_scope_nodes.empty()) {
-      FE_LOGD("Correct %s with first node %s.", rule_name.c_str(),
-              one_scope_nodes[0]->GetName().c_str());
-    }
-
-    all_scope_nodes.emplace_back(one_scope_nodes);
-    if (detector->CycleDetection(graph, all_scope_nodes)) {
-      FE_LOGD("Loop detected %s.", one_scope_nodes[0]->GetName().c_str());
-      matched.valid_flag = false;
-      ++invalid_count;
-    }
-  }
 }
 
 Status FusionRuleManager::MatchAndReplaceByRules(ge::ComputeGraph &graph, const std::string &rule_name,
