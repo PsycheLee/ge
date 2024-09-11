@@ -421,6 +421,9 @@ class MemoryBlock {
   }
 
   bool AddBatchChildBlock(MemoryBlock *block) {
+    if ((!first_continuous_block_) && block->first_continuous_block_) {
+      batch_used_size_ += MEM_ALIGN_SIZE;
+    }
     if ((batch_used_size_ <= Size()) && (block->Size() <= (Size() - batch_used_size_))) {
       block->child_block_ = true;
       batch_used_size_ += block->Size();
