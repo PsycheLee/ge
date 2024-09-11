@@ -953,7 +953,7 @@ Status PhysicalMemoryAllocator::UnmapMem(void *const va, size_t pa_index) {
   return SUCCESS;
 }
 
-Status PhysicalMemoryAllocator::ReserveMemAddress(void **va, size_t size) {
+Status PhysicalMemoryAllocator::ReserveMemAddress(void **va, size_t size) const {
   GE_WARN_ASSERT(rtReserveMemAddress(va, size, 0U, nullptr, 1U) == RT_ERROR_NONE);
   HP_LOGI("rtReserveMemAddress success va:%p size:%zu.", va, size);
   return SUCCESS;

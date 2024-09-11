@@ -215,7 +215,7 @@ class PhysicalMemoryAllocator {
   Status FreePhysical(size_t pa_index);
   Status MapMem(void *const va, size_t pa_index);
   Status UnmapMem(void *const va, size_t pa_index);
-  Status ReserveMemAddress(void **va, size_t size);
+  Status ReserveMemAddress(void **va, size_t size) const;
   Status ReleaseMemAddress(void *const va, size_t size);
 
  private:
