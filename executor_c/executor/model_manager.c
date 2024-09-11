@@ -80,7 +80,7 @@ static void DestoryModelDescRef(RefObj *refObj) {
   mmFree(GET_MAIN_BY_MEMBER(refObj, ModelDescRefObj, refObj));
 }
 
-static void DestoryModelDescRefObj(const void *ptr) {
+static void DestoryModelDescRefObj(void *ptr) {
   ModelDescRefObj *mdlDescRefObj = *(ModelDescRefObj **)ptr;
   ReleaseObjRef(&mdlDescRefObj->refObj, DestoryModelDescRef);
 }

@@ -289,7 +289,7 @@ static Status ConvertDumpPathCfg(CJsonObj *json, DumpConfig *dumpCfg) {
       dumpPathStr = GetCJsonString(dumpPathJson);
     }
   }
-  dumpCfg->dumpPath = StringDepthCpy((uint32_t)strlen(dumpPathStr), (void *)dumpPathStr);
+  dumpCfg->dumpPath = StringDepthCpy((uint32_t)strlen(dumpPathStr), dumpPathStr);
   if (dumpCfg->dumpPath == NULL) {
     return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
   }
@@ -332,7 +332,7 @@ static Status GetModelNameDumpConfig(CJsonObj *jsonObjIt, ModelDumpConfig *model
     modelDumpConfig->mdlName = NULL;
     return SUCCESS;
   }
-  char *modelName = StringDepthCpy((uint32_t)strlen(modelNameStr), (void *)modelNameStr);
+  char *modelName = StringDepthCpy((uint32_t)strlen(modelNameStr), modelNameStr);
   if (modelName == NULL) {
     return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
   }
@@ -360,7 +360,7 @@ static Status GetModelLayerDumpConfig(CJsonObj *jsonObjIt, ModelDumpConfig *mode
         layerStr = GetCJsonString(jsonObjIter);
       }
     }
-    char *layerName = StringDepthCpy((uint32_t)strlen(layerStr), (void *)layerStr);
+    char *layerName = StringDepthCpy((uint32_t)strlen(layerStr), layerStr);
     if (layerName == NULL) {
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
     }
