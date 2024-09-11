@@ -114,6 +114,11 @@ Expr Div(const Expr &a, const Expr &b) {
   if ((a == nullptr ) || (b == nullptr)) {
     return nullptr;
   }
+  auto is_zero = b->Eq(DoubleImm(0.0)) || b->Eq(IntImm(0));
+  if (is_zero) {
+    ATTLOGW("Div 0!");
+    return nullptr;
+  }
   auto res = ConstructExpr(a, b, OperationType::OP_DIV);
   if (res != nullptr) {
     return res;

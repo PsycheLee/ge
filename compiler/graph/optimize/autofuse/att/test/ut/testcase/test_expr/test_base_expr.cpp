@@ -300,6 +300,20 @@ TEST_F(ExprUTest, get_positive_args)
   EXPECT_TRUE(expr2->Eq(Sub(expr2_args[0][0], expr2_args[1][0])));
 }
 
+TEST_F(ExprUTest, div_int_0)
+{
+  auto expr0 = IntImm(2);
+  auto expr1 = IntImm(0);
+  EXPECT_EQ(Div(expr0, Mul(expr0, expr1)), nullptr);
+}
+
+TEST_F(ExprUTest, div_double_0)
+{
+  auto expr0 = DoubleImm(2);
+  auto expr1 = DoubleImm(0.0);
+  EXPECT_EQ(Div(expr0, Mul(expr0, expr1)), nullptr);
+}
+
 TEST_F(ExprUTest, simplify)
 {
   auto expr0 = Mul(IntImm(2), Var("x"));

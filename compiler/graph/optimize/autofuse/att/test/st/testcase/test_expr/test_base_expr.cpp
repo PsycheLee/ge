@@ -302,6 +302,19 @@ TEST_F(TestExpr, simplify)
   // DUMPS(r->__str__());
 }
 
+TEST_F(TestExpr, div_int_0)
+{
+  auto expr0 = IntImm(2);
+  auto expr1 = IntImm(0);
+  EXPECT_EQ(Div(expr0, Mul(expr0, expr1)), nullptr);
+}
+
+TEST_F(TestExpr, div_double_0)
+{
+  auto expr0 = DoubleImm(2);
+  auto expr1 = DoubleImm(0.0);
+  EXPECT_EQ(Div(expr0, Mul(expr0, expr1)), nullptr);
+}
 // int main()
 // {
 //   ::testing::InitGoogleTest();

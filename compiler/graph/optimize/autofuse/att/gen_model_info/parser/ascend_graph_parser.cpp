@@ -26,6 +26,20 @@ namespace att {
 
 const std::string kInputNamePrefix = "_input_";
 const std::string kOutputNamePrefix = "_output_";
+const uint32_t kDefaultAlign = 8U;
+
+static const std::unordered_set<std::string> kHighPriorityNodeTypes = {
+  "Load",
+  "Store",
+  "Abs",
+  "Sub",
+  "Div",
+  "Exp",
+  "Max",
+  "Sum",
+  "Cast",
+  "Broadcast",
+};
 
 AxisPosition ConvertAxisType(const ascir::Axis::Type &type) {
   static const std::map<ascir::Axis::Type, AxisPosition> axis_type_map = {
@@ -419,37 +433,18 @@ Status AscendGraphParser::GetTensorAttrs(const ge::NodePtr &node, const TensorPt
 }
 
 void AscendGraphParser::SetAxisPriority(const ascir::Graph &graph) {
-  static std::string move_gm_to_ub = "Load";
-  static std::string move_ub_to_gm = "Store";
-  static std::string abs = "Abs";
-  static std::string sub = "Sub";
-  static std::string div = "Div";
-  static std::string exp = "Exp";
-  static std::string max = "Max";
-  static std::string sum = "Sum";
-  static std::string cast = "Cast";
-  static std::string broadcast = "Broadcast";
-
-  static const std::unordered_set<std::string> node_types = {
-    move_gm_to_ub,
-    move_ub_to_gm,
-    abs,
-    sub,
-    div,
-    exp,
-    max,
-    sum,
-    cast,
-    broadcast,
-  };
   std::vector<SubAxisPtr> dims;
   for (auto &node : tuning_space_->node_infos) {
-    if (node_types.find(node.node_type) != node_types.end()) {
+    if (kHighPriorityNodeTypes.find(node.node_type) != kHighPriorityNodeTypes.end()) {
       dims = node.inputs[0]->dim_info.size() > node.outputs[0]->dim_info.size() ? node.inputs[0]->dim_info :
              node.outputs[0]->dim_info;
       if (dims.size() > 0U) {
         // 最后一个向量轴
-        dims.back()->is_node_innerest_dim = true;
+        auto innerest_dim = dims.back();
+        innerest_dim->is_node_innerest_dim = true;
+        if (innerest_dim->align == 1U) {
+          innerest_dim->align = kDefaultAlign;
+        }
       }
     }
   }
