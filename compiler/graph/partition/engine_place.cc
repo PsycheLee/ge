@@ -148,7 +148,7 @@ Status EnginePlacer::Run(bool direct_node_flag) {
           OpInfo op_info;
           GE_ASSERT_SUCCESS(SelectEngine(node_ptr, exclude_engines, is_check_support_success, op_info));
           if ((!op_info.engine.empty()) || (!op_info.opKernelLib.empty())) {
-            std::lock_guard<std::mutex> inner_lock(mutex_);
+            std::lock_guard<std::mutex> lock(mutex_);
             nodes_op_infos.emplace(node_ptr, op_info);
           }
           GE_ASSERT_TRUE(is_check_support_success);
