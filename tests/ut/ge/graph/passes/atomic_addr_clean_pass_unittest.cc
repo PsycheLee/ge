@@ -285,6 +285,38 @@ TEST_F(UtestGraphPassesAtomicAddrCleanPass, GraphWithOneHcomAllReduceAtomicNodeR
   EXPECT_EQ(1, CountOfAtomicMemsetNode());
 }
 
+TEST_F(UtestGraphPassesAtomicAddrCleanPass, GraphWithTwoHcomAllReduceAtomicNode) {
+  std::shared_ptr<GELib> instancePtr = ge::GELib::GetInstance();
+  OpsKernelManager &ops_kernel_manager = instancePtr->OpsKernelManagerObj();
+  OpInfo HCOMALLREDUCE_op = {"DNN_VM_TF", "hccl_kernel", 0, false, false, true};
+  OpInfo DATA_op = {"DNN_VM_TF", "ge_local", 0, false, false};
+  vector<OpInfo> op_infos;
+  op_infos.push_back(HCOMALLREDUCE_op);
+  vector<OpInfo> op_infos1;
+  op_infos1.push_back(DATA_op);
+  ops_kernel_manager.ops_kernel_info_.insert(std::make_pair(HCOMALLREDUCE, op_infos));
+  ops_kernel_manager.ops_kernel_info_.insert(std::make_pair(DATA, op_infos1));
+
+  auto node1 = NewNode("Op1", DATA_TYPE, 0, 1);
+  auto node2 = NewNode("Op2", HCOMALLREDUCE, 1, 1);
+  auto node3 = NewNode("Op3", HCOMALLREDUCE, 1, 1);
+  OpDescPtr op_desc2 = node2->GetOpDesc();
+  op_desc2->SetAttr("atomic_input_index", GeAttrValue::CreateFrom<GeAttrValue::LIST_INT>({123, 456}));
+  OpDescPtr op_desc3 = node3->GetOpDesc();
+  op_desc3->SetAttr("atomic_input_index", GeAttrValue::CreateFrom<GeAttrValue::LIST_INT>({123, 456}));
+  auto net_output = NewNode("NetOutput", NETOUTPUT, 3, 3);
+
+  GraphUtils::AddEdge(node1->GetOutDataAnchor(0), node2->GetInDataAnchor(0));
+  GraphUtils::AddEdge(node2->GetOutDataAnchor(0), node3->GetInDataAnchor(0));
+  GraphUtils::AddEdge(node3->GetOutDataAnchor(0), net_output->GetInDataAnchor(1));
+  auto ret = atomic_clean_pass_.Run(graph_);
+
+  EXPECT_EQ(ret, SUCCESS);
+  // data+two allreduce one atomic clean
+  EXPECT_EQ(1, CountOfAtomicMemsetNode());
+  EXPECT_EQ(node2->GetInControlAnchor()->GetPeerOutControlAnchors().size(), 1); // Op2 only has 1 control edge from atomic node
+}
+
 /*
  *     Op1
  *      |

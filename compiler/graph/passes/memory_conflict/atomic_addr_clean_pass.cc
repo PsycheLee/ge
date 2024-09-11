@@ -91,8 +91,7 @@ void AtomicAddrCleanPass::IsNeedCallCompileForUnknownGraph(std::vector<NodePtr> 
   while (iter != atomic_node_vec.cend()) {
     bool is_unknown_node = false;
     (void)ge::NodeUtils::GetNodeUnknownShapeStatus(**iter, is_unknown_node);
-    auto sub_iter = std::find(hcom_node_vec_.cbegin(), hcom_node_vec_.cend(), *iter);
-    if (is_unknown_node && sub_iter == hcom_node_vec_.cend()) {
+    if (is_unknown_node && !IsHcomAtomicNode(*iter)) {
       iter = atomic_node_vec.erase(iter);
     } else {
       iter++;
@@ -312,7 +311,10 @@ Status AtomicAddrCleanPass::HandleDispersedAtomicNodes(ComputeGraphPtr &graph,
     std::vector<int32_t> node_anchors_connect_netoutput;
     // If GetBool fail, attr is_connect_netoutput is an empty vector.
     (void)ge::AttrUtils::GetListInt(node->GetOpDesc(), ATTR_NAME_NODE_CONNECT_OUTPUT, node_anchors_connect_netoutput);
-    if (!node_anchors_connect_netoutput.empty()) {
+    // 背景：内存分配阶段atomic clean的内存分配在前，零拷贝在后，零拷贝会改输出内存地址，导致clean的内存不连续。
+    // 因此直连netoutput的，且需要清理输出的算子，需要单独插入clean算子
+    // 而hccl当前只需要清理输入，因此无须考虑直连输出与零拷贝的冲突场景。
+    if (!node_anchors_connect_netoutput.empty() && !IsHcomAtomicNode(node)) {
       NodePtr dispersed_clean_addr_node = InsertAtomicMemsetNode(graph);
       if (dispersed_clean_addr_node == nullptr) {
         GELOGE(FAILED, "[Insert][AtomicAddrCleanNode] in graph:%s failed. Ignore atomicAddrClean pass.",
@@ -433,20 +435,15 @@ Status AtomicAddrCleanPass::LinkToAtomicNode(const NodePtr &atomic_node, NodePtr
            atomic_clean_node->GetName().c_str(), atomic_clean_node->GetType().c_str());
     return INTERNAL_ERROR;
   }
-
-  graphStatus status = GraphUtils::AddEdge(out_ctrl_anchor, in_ctrl_anchor);
-  if (status != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
-                      out_ctrl_anchor->GetOwnerNode()->GetName().c_str(),
-                      out_ctrl_anchor->GetOwnerNode()->GetType().c_str(),
-                      in_ctrl_anchor->GetOwnerNode()->GetName().c_str(),
-                      in_ctrl_anchor->GetOwnerNode()->GetType().c_str());
-    GELOGE(INTERNAL_ERROR, "[Add][ControlEdge] between op:%s(%s) and op:%s(%s) failed",
-           out_ctrl_anchor->GetOwnerNode()->GetName().c_str(), out_ctrl_anchor->GetOwnerNode()->GetType().c_str(),
-           in_ctrl_anchor->GetOwnerNode()->GetName().c_str(), in_ctrl_anchor->GetOwnerNode()->GetType().c_str());
-    return INTERNAL_ERROR;
+  if (!out_ctrl_anchor->IsLinkedWith(in_ctrl_anchor)) {
+    graphStatus status = GraphUtils::AddEdge(out_ctrl_anchor, in_ctrl_anchor);
+    GE_ASSERT_GRAPH_SUCCESS(
+        status, "[Add][ControlEdge] between op:%s(%s) and op:%s(%s) failed",
+        out_ctrl_anchor->GetOwnerNode()->GetName().c_str(), out_ctrl_anchor->GetOwnerNode()->GetType().c_str(),
+        in_ctrl_anchor->GetOwnerNode()->GetName().c_str(), in_ctrl_anchor->GetOwnerNode()->GetType().c_str());
+    GELOGD("Graph add cleanAddrNode op out ctrl edge, dst node: %s.", atomic_node->GetName().c_str());
   }
-  GELOGD("Graph add cleanAddrNode op out ctrl edge, dst node: %s.", atomic_node->GetName().c_str());
+
   std::string stream_label;
   if (is_loop_graph_ && AttrUtils::GetStr(atomic_node->GetOpDesc(), ATTR_NAME_STREAM_LABEL, stream_label)) {
     if (!AttrUtils::SetStr(atomic_clean_node->GetOpDesc(), ATTR_NAME_STREAM_LABEL, stream_label)) {
@@ -506,8 +503,7 @@ bool AtomicAddrCleanPass::IsAllConnectHcclNode(const NodePtr &node) const {
         continue;
       }
       auto next_node = peerAnchor->GetOwnerNode();
-      const auto it = std::find(hcom_node_vec_.cbegin(), hcom_node_vec_.cend(), next_node);
-      if (it != hcom_node_vec_.cend()) {
+      if (IsHcomAtomicNode(next_node)) {
         next_node_have_hccl = true;
         break;
       }
@@ -616,6 +612,10 @@ Status AtomicAddrCleanPass::LinkToHcomPeerInNode(NodePtr &atomic_clean_node) con
   }
   GELOGD("[Link] Link to hcom peer in node success.");
   return SUCCESS;
+}
+bool AtomicAddrCleanPass::IsHcomAtomicNode(const NodePtr &node) const {
+  const auto it = std::find(hcom_node_vec_.cbegin(), hcom_node_vec_.cend(), node);
+  return (it != hcom_node_vec_.cend());
 }
 
 REG_PASS_OPTION("AtomicAddrCleanPass").LEVELS(OoLevel::kO1);
