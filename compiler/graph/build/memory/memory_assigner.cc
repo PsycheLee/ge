@@ -11,7 +11,6 @@
 #include <memory>
 #include "framework/common/debug/ge_log.h"
 #include "common/util/mem_utils.h"
-#include "checker.h"
 
 namespace ge {
 Status MemoryAssigner::AssignMemory(std::map<uint64_t, size_t> &mem_offsets,
@@ -67,8 +66,6 @@ Status MemoryAssigner::AssignMemory(std::map<uint64_t, size_t> &mem_offsets,
     GELOGE(ge::FAILED, "[Set][InputOffset] Fail! graph:%s", compute_graph_->GetName().c_str());
     return ge::FAILED;
   }
-
-  GE_ASSERT_SUCCESS(graph_mem_assigner_->NonContinuousInputAtomicCleanProc());
 
   if (graph_mem_assigner_->CheckOffset() != SUCCESS) {
     GELOGE(FAILED, "[Check][Offset] Fail! graph:%s", compute_graph_->GetName().c_str());

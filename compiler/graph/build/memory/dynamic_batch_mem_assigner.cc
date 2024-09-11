@@ -59,6 +59,9 @@ size_t GetBlocksSize(std::vector<MemoryBlock *> &blocks) {
   size_t block_size = 0U;
   for (auto block : blocks) {
     block->Resize();
+    if (block->first_continuous_block_) {
+      block_size += MEM_ALIGN_SIZE;
+    }
     block_size += block->Size();
   }
   return block_size;
@@ -70,6 +73,9 @@ void CreateBlocks(std::vector<MemoryBlock *> &blocks, std::vector<std::vector<Me
   std::vector<MemoryBlock *> split_blocks;
   for (auto block : blocks) {
     block->Resize();
+    if (block->first_continuous_block_) {
+      block_size += MEM_ALIGN_SIZE;
+    }
     // 内存扩展模式才需要切分，其它整个batch一块就行
     if (use_extend_size_memory && ((block_size + block->Size()) > kMaxSplitSizeForDynamicBatch)) {
       new_blocks.emplace_back(std::move(split_blocks));
@@ -144,6 +150,9 @@ MemoryBlock *DynamicBatchMemAssigner::CreateContinuousBlock(std::vector<MemoryBl
         memory_type = block->memory_type_;
       }
       block->Resize();
+      if (block->first_continuous_block_) {
+        continuous_block_size += MEM_ALIGN_SIZE;
+      }
       continuous_block_size += block->Size();
       continuous_block->AddChildBlock(block);
       life_end = std::max(life_end, block->GetLifeEnd(block->stream_id_));

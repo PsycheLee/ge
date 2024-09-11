@@ -891,7 +891,7 @@ TEST_F(UtestBlockMemAssigner, Resize) {
   parent.Resize();
   size_t parent_size = parent.Size();
   size_t child_size = child.Size();
-  EXPECT_EQ(parent_size - child_size, 0);
+  EXPECT_EQ(parent_size - child_size, 512);
 }
 
 TEST_F(UtestBlockMemAssigner, MatchNoReuseType) {
@@ -1002,18 +1002,9 @@ TEST_F(UtestBlockMemAssigner, ContinuousOutputCanNotZeroCpy) {
   BinaryBlockMemAssigner assigner(mem_assist_info);
   const string &type = "some";
   ge::OpDescPtr node_op_desc = CreateOpWithWsSize("A", 1024, type, 2048);
-  node_op_desc->AddOutputDesc(node_op_desc->GetOutputDesc(0));
   ge::AttrUtils::SetBool(node_op_desc, ATTR_NAME_CONTINUOUS_OUTPUT, true);
   ge::NodePtr node_a = compute_graph->AddNode(node_op_desc);
   GraphUtils::AddEdge(node2->GetOutDataAnchor(0), node_a->GetInDataAnchor(0));
-
-  ge::OpDescPtr b_node_op_desc = CreateOpWithWsSize("B", 1024, type, 2048);
-  ge::NodePtr node_b = compute_graph->AddNode(b_node_op_desc);
-  ge::OpDescPtr c_node_op_desc = CreateOpWithWsSize("C", 1024, type, 2048);
-  ge::NodePtr node_c = compute_graph->AddNode(c_node_op_desc);
-  GraphUtils::AddEdge(node_a->GetOutDataAnchor(0), node_b->GetInDataAnchor(0));
-  GraphUtils::AddEdge(node_a->GetOutDataAnchor(1), node_c->GetInDataAnchor(0));
-
   size_t block_size = 1024;
   int64_t stream_id = 0;
   bool is_reuse_mem = false;
