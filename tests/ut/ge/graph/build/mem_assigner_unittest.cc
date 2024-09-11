@@ -2802,15 +2802,15 @@ TEST_F(UtestMemoryAssignerTest, MemoryBlockTest1) {
   MemoryBlock *block2 = new MemoryBlock(reuse_strategy_, 1024);
   block->no_align_size_list_ = {1,2,3};
   block2->no_align_size_list_ = {1,2,3};
-  block->AddContinuousLifeReuseBlock(*block2);
+  EXPECT_NO_THROW(block->AddContinuousLifeReuseBlock(*block2));
   block->real_size_list_ = {1,2,3};
   block2->real_size_list_ = {1,2,3};
   block2->is_zero_copy_ = true;
   block->is_zero_copy_ = true;
-  block->AddZeroCopyLifeReuseBlock(*block2);
+  EXPECT_NO_THROW(block->AddZeroCopyLifeReuseBlock(*block2));
   block2->is_zero_copy_ = false;
   block->is_zero_copy_ = false;
-  block->AddZeroCopyLifeReuseBlock(*block2);
+  EXPECT_NO_THROW(block->AddZeroCopyLifeReuseBlock(*block2));
   delete block;
   delete block2;
 }

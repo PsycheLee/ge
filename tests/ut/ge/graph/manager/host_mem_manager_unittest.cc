@@ -34,7 +34,7 @@ TEST_F(UtestSharedMemAllocatorTest, malloc_zero_size) {
   info.fd=0;
   info.mem_size = 100;
   info.op_name = var_name;
-  (void)allocator.Allocate(info);
-  (void)allocator.DeAllocate(info);
+  EXPECT_EQ(allocator.Allocate(info), SUCCESS);
+  EXPECT_EQ(allocator.DeAllocate(info), SUCCESS);
 }
 } // namespace ge

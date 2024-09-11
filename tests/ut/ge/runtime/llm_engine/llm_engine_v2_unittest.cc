@@ -44,7 +44,7 @@ class LLMDataDistV2Test : public ::testing::Test {
 };
 TEST_F(LLMDataDistV2Test, TEST_FINALIZE_WHEN_NOT_INITILIZED) {
   LLMDataDist llm_engine(0);
-  llm_engine.LLMDataDistFinalize();
+  EXPECT_NO_THROW(llm_engine.LLMDataDistFinalize());
 }
 
 TEST_F(LLMDataDistV2Test, Decoder_LinkUnlinkClusters) {

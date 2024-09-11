@@ -777,7 +777,7 @@ TEST_F(GeIrBuildTest, TestBuildOptions) {
 TEST_F(GeIrBuildTest, TestDumpGraph) {
   auto graph = GraphFactory::SingeOpGraph2();
   std::string file_path = "dump.bin";
-  aclgrphDumpGraph(graph, file_path.c_str(), file_path.length());
+  EXPECT_EQ(aclgrphDumpGraph(graph, file_path.c_str(), file_path.length()), ge::GRAPH_SUCCESS);
 }
 
 TEST_F(GeIrBuildTest, TestSetOpAttr) {

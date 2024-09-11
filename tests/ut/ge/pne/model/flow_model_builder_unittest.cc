@@ -926,7 +926,8 @@ TEST_F(FlowModelBuilderTest, FlowModel_UpdateGraphDataOutTensorByInd) {
   std::shared_ptr<Graph> graph_ptr = MakeShared<ge::Graph>(graph);
 
   GeTensorDesc out_tensor;
-  InferShapeUtils::UpdateGraphDataOutTensorByIndex(root_graph, out_tensor, 0);
+  Status ret = InferShapeUtils::UpdateGraphDataOutTensorByIndex(root_graph, out_tensor, 0);
+  ASSERT_EQ(ret, SUCCESS);
 }
 
 TEST_F(FlowModelBuilderTest, GenDeployPlan) {

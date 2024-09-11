@@ -1718,7 +1718,7 @@ TEST_F(ExecutorDumperUT, ExceptionDump_FillExtraInfoNoCore_WithEmptyComputeNodeI
   auto node = FakeNodeHelper::FakeNode("test", "test");
   node.context.context->compute_node_info = nullptr;
   ExecutorDumper dumper{nullptr};
-  dumper.FillExtraOpInfo(node.node);
+  EXPECT_NO_THROW(dumper.FillExtraOpInfo(node.node));
 }
 
 TEST_F(ExecutorDumperUT, DoFftsplusExceptionDump_Ok) {

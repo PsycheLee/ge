@@ -246,5 +246,5 @@ TEST_F(FrameworkTest, AicoreParseAndTilingSuccessTwiceWithEmptyTiling) {
   optiling::utils::OpRunInfo run_info;
   auto op = ge::OpDescUtils::CreateOperatorFromNode(concatv2_node);
   fe::PlatFormInfos platform_infos;
-  optiling::AicoreRtParseAndTiling(op, platform_infos, run_info);
+  EXPECT_EQ(optiling::AicoreRtParseAndTiling(op, platform_infos, run_info), ge::GRAPH_SUCCESS);
 }

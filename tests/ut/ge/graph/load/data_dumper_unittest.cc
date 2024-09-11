@@ -391,24 +391,24 @@ TEST_F(UtestDataDumper, PrintCheckLog_test) {
   std::set<std::string> model_list = data_dumper.GetDumpProperties().GetAllDumpModel();
   data_dumper.SetDumpProperties(dump_properties1);
   std::string key("all");
-  data_dumper.PrintCheckLog(key);
+  EXPECT_NO_THROW(data_dumper.PrintCheckLog(key));
 
   DumpProperties dump_properties2;
   dump_properties2.SetDumpMode(dump_mode);
   dump_properties2.AddPropertyValue(dump_model, dump_layers);
   dump_properties2.SetDumpPath(dump_path);
   data_dumper.SetDumpProperties(dump_properties2);
-  data_dumper.PrintCheckLog(dump_model);
+  EXPECT_NO_THROW(data_dumper.PrintCheckLog(dump_model));
 }
 
 TEST_F(UtestDataDumper, SaveDumpInput_invalid) {
   RuntimeParam rts_param;
   DataDumper data_dumper(&rts_param);
 
-  data_dumper.SaveDumpInput(nullptr);
+  EXPECT_NO_THROW(data_dumper.SaveDumpInput(nullptr));
 
   NodePtr op_node = std::make_shared<Node>(nullptr, nullptr);
-  data_dumper.SaveDumpInput(op_node);
+  EXPECT_NO_THROW(data_dumper.SaveDumpInput(op_node));
 }
 
 TEST_F(UtestDataDumper, ReloadOpdebugInfoFailed) {

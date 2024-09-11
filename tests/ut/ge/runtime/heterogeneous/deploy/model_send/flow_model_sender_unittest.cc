@@ -75,7 +75,7 @@ TEST_F(FlowModelSenderTest, AddDynamicSchedInfo) {
   deploy_state.MutableDeployPlan().dynamic_sched_plan_.model_instances_num_["test"] = 2;
 
   deployer::SubmodelDesc submodel_desc;
-  flow_model_sender.AddDynamicSchedInfo(deploy_state, "test", submodel_desc);
+  EXPECT_NO_THROW(flow_model_sender.AddDynamicSchedInfo(deploy_state, "test", submodel_desc));
 }
 
 TEST_F(FlowModelSenderTest, AddErrDynamicSchedInfo) {
@@ -90,7 +90,7 @@ TEST_F(FlowModelSenderTest, AddErrDynamicSchedInfo) {
   deploy_state.MutableDeployPlan().dynamic_sched_plan_.model_instances_num_["test"] = 2;
 
   deployer::SubmodelDesc submodel_desc;
-  flow_model_sender.AddDynamicSchedInfo(deploy_state, "err_test", submodel_desc);
+  EXPECT_NO_THROW(flow_model_sender.AddDynamicSchedInfo(deploy_state, "err_test", submodel_desc));
 }
 
 TEST_F(FlowModelSenderTest, CacheLocalModel) {

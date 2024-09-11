@@ -304,6 +304,8 @@ class KvCache(object):
 
     @classmethod
     def create_cpu_cache(cls, cache_desc: CacheDesc, addrs: List[int]):
+        check_isinstance('cache_desc', cache_desc, CacheDesc)
+        check_isinstance('addrs', addrs, list, int)
         raise_if_false(cache_desc.placement == Placement.HOST, "cache_desc placement must be HOST")
         raise_if_false(cache_desc.num_tensors == len(addrs),
                        f"cache_desc num_tensors:{cache_desc.num_tensors} not equal addrs num:{len(addrs)}")

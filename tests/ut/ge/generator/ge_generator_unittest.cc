@@ -261,7 +261,7 @@ TEST_F(UtestGeGenerator, test_remove_const) {
   GeTensor tensor(tensor_desc);
   const vector<GeTensor> inputs = {tensor};
   vector<GeTensor> outputs;
-  generator.RemoveConst(inputs, outputs);
+  EXPECT_NO_THROW(generator.RemoveConst(inputs, outputs));
 }
 
 TEST_F(UtestGeGenerator, test_generate_online_model) {

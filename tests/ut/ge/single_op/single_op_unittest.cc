@@ -781,11 +781,13 @@ TEST_F(UtestSingleOp, test_TbeOpTask_AllocateWorkspaces) {
   op_desc->AddOutputDesc(GeTensorDesc(GeShape(std::vector<int64_t>{4}), FORMAT_NCHW, DT_INT32));
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("default");
   ge::NodePtr node = graph->AddNode(op_desc);
-  auto *task = new (std::nothrow) TbeOpTask(node);
-  task->stream_resource_ = new StreamResource(1);
-  task->stream_resource_->allocator_ = &task->stream_resource_->internal_allocator_;
-  delete task->stream_resource_;
-  delete task;
+  EXPECT_NO_THROW(
+    auto *task = new (std::nothrow) TbeOpTask(node);
+    task->stream_resource_ = new StreamResource(1);
+    task->stream_resource_->allocator_ = &task->stream_resource_->internal_allocator_;
+    delete task->stream_resource_;
+    delete task;
+  );
 }
 
 TEST_F(UtestSingleOp, test_TbeOpTask_CheckAndExecuteAtomic) {

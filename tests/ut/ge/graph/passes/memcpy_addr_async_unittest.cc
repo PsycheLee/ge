@@ -714,7 +714,7 @@ TEST_F(UtestMemcpyAddrAsyncPass, FindUserData)
   call_desc->AddInputDesc("x1", ge::GeTensorDesc(GeShape({1, 32, 8, 8}), FORMAT_NCHW));
   call_desc->AddOutputDesc("y", ge::GeTensorDesc(GeShape({1, 32, 8, 8}), FORMAT_NCHW));
   NodePtr call_node = call_graph->AddNode(call_desc);
-  pass.FindUserData(call_node, index);
+  EXPECT_NO_THROW(pass.FindUserData(call_node, index));
 }
 
 TEST_F(UtestMemcpyAddrAsyncPass, CreateMemcpyAddrAsyncNode)
@@ -729,6 +729,7 @@ TEST_F(UtestMemcpyAddrAsyncPass, CreateMemcpyAddrAsyncNode)
   MemcpyAddrAsyncPass pass;
   AttrUtils::SetStr(out_of_user_data->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "default");
   NodePtr nodePtr = pass.CreateMemcpyAddrAsyncNode(graph, out_data_anchor, out_of_user_data);
+  EXPECT_NE(nodePtr, nullptr);
 }
 
 TEST_F(UtestMemcpyAddrAsyncPass, MemcpyAddrAsyncPass_success_parent)

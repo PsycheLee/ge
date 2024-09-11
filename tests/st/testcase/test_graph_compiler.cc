@@ -2313,7 +2313,7 @@ TEST_F(GraphCompilerTest, test_data_flow_process) {
   Session session(options);
   session.AddGraph(1, graph_2, options);
   std::vector<InputTensorInfo> inputs;
-  (void)session.BuildGraph(1, inputs);
+  EXPECT_NE(session.BuildGraph(1, inputs), ge::SUCCESS);
 
 }
 

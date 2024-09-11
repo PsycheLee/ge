@@ -239,6 +239,6 @@ TEST_F(CommDomainManagerTest, DeployRankSize) {
 
 TEST_F(CommDomainManagerTest, DestroyRankTable_Run_Success) {
   CommDomainManager domain_manager;
-  domain_manager.DestroyRankTable();
+  EXPECT_NO_THROW(domain_manager.DestroyRankTable());
 }
 }  // namespace ge

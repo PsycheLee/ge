@@ -61,7 +61,7 @@ TEST_F(UtestMessage2Operator, pb2json_one_field_json) {
   attribute_tensor->add_dims(4);
   attribute_tensor->set_raw_data("\007");
   Json json;
-  ge::Pb2Json::Message2Json(input_node, std::set<std::string>{}, json, true);
+  EXPECT_NO_THROW(ge::Pb2Json::Message2Json(input_node, std::set<std::string>{}, json, true));
 }
 
 TEST_F(UtestMessage2Operator, pb2json_one_field_json_depth_max) {
@@ -74,7 +74,7 @@ TEST_F(UtestMessage2Operator, pb2json_one_field_json_depth_max) {
   attribute_tensor->add_dims(4);
   attribute_tensor->set_raw_data("\007");
   Json json;
-  ge::Pb2Json::Message2Json(input_node, std::set<std::string>{}, json, true, 21);
+  EXPECT_NO_THROW(ge::Pb2Json::Message2Json(input_node, std::set<std::string>{}, json, true, 21));
 }
 
 TEST_F(UtestMessage2Operator, pb2json_one_field_json_type) {
@@ -87,7 +87,7 @@ TEST_F(UtestMessage2Operator, pb2json_one_field_json_type) {
   attribute_tensor->add_dims(4);
   attribute_tensor->set_raw_data("\007");
   Json json;
-  ge::Pb2Json::Message2Json(input_node, std::set<std::string>{}, json, true);
+  EXPECT_NO_THROW(ge::Pb2Json::Message2Json(input_node, std::set<std::string>{}, json, true));
 }
 
 TEST_F(UtestMessage2Operator, enum_to_json_success) {

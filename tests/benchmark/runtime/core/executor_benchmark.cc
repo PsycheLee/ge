@@ -175,7 +175,7 @@ static void ParallelExecutorWithKernelRunForLstmpExeGraph(benchmark::State &stat
 
   GertRuntimeStub runtime_stub;
   runtime_stub.GetKernelStub().StubTiling();
-  auto option = MultiThreadExecutorOption(3U);
+  auto option = MultiThreadExecutorOption(kLeastThreadNumber);
   auto model_executor = ModelV2Executor::Create(exe_graph, option);
 
   auto allocator = memory::CachingMemAllocator::GetAllocator();

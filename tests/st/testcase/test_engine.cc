@@ -20,6 +20,6 @@ class OpsKernelManagerSt : public testing::Test {};
 TEST_F(OpsKernelManagerSt, register_test_ok) {
   GeRunningEnvFaker ge_env;
   ge_env.InstallDefault();
-  OpsKernelManager::GetInstance().InitGraphOptimizerPriority();
+  EXPECT_NO_THROW(OpsKernelManager::GetInstance().InitGraphOptimizerPriority());
 }
 }

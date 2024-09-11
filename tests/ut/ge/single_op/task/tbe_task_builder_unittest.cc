@@ -284,7 +284,7 @@ TEST_F(UtestTbeTaskBuilder, MemcpyAsyncTask_GetHostArgsAndSize) {
   MemcpyAsyncTask task{};
   uintptr_t args = 0;
   size_t args_size = 0;
-  task.GetHostArgsAndSize(args, args_size);
+  EXPECT_NO_THROW(task.GetHostArgsAndSize(args, args_size));
 }
 
 TEST_F(UtestTbeTaskBuilder, test_updatetilingargs) {

@@ -1135,7 +1135,7 @@ TEST_F(UtestVariableOpPassUnit, invalid_src_shape2) {
   formats::FormatTransferNhwcNc1hwc0 t2;
   formats::TransArgs args = formats::TransArgs();
   formats::TransResult ret;
-  t2.TransFormat(args, ret);
+  EXPECT_NE(t2.TransFormat(args, ret), ge::SUCCESS);
 }
 
 

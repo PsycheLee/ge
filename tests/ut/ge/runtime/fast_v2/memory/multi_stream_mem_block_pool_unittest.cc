@@ -42,13 +42,15 @@ TEST_F(MultiStreamMemBlockPoolUT, AcquireReleaseMultiple_Success) {
   auto holder = MultiStreamAllocatorFaker().StreamNum(2).Build();
   MultiStreamMemBlockPool pool;
 
-  std::vector<MultiStreamMemBlock *> blocks;
-  for (int32_t i = 0; i < 10; ++i) {
-    blocks.emplace_back(pool.Acquire(holder.at(0), holder.l1_allocator->Malloc(100), BlockAllocType::kMain));
-  }
-  for (auto &block : blocks) {
-    pool.Release(block);
-  }
+  EXPECT_NO_THROW(
+    std::vector<MultiStreamMemBlock *> blocks;
+    for (int32_t i = 0; i < 10; ++i) {
+      blocks.emplace_back(pool.Acquire(holder.at(0), holder.l1_allocator->Malloc(100), BlockAllocType::kMain));
+    }
+    for (auto &block : blocks) {
+      pool.Release(block);
+    }
+  );
 }
 }  // namespace memory
 }  // namespace gert

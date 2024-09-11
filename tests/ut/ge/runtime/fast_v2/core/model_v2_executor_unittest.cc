@@ -497,7 +497,7 @@ TEST_F(ExecutorUnitTest, MultiThreadExecutor_TaskSchedulerByKernel_Success){
 
   TaskProducerFactory::GetInstance().SetProducerType(TaskProducerType::KERNEL);
   ASSERT_EQ(TaskProducerFactory::GetInstance().GetProducerType(), TaskProducerType::KERNEL);
-  auto option = MultiThreadExecutorOption(3U);
+  auto option = MultiThreadExecutorOption(kLeastThreadNumber);
   auto compute_graph = std::make_shared<ge::ComputeGraph>("tests");
   auto root_model = GeModelBuilder(compute_graph).BuildGeRootModel();
   auto model_executor = ModelV2Executor::Create(exe_graph, option, root_model);
@@ -517,6 +517,22 @@ TEST_F(ExecutorUnitTest, MultiThreadExecutor_TaskSchedulerByKernel_Success){
                               2, reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
       ge::GRAPH_SUCCESS);
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+}
+
+TEST_F(ExecutorUnitTest, MultiThreadExecutor_LessCoreNum_Failed) {
+  auto exe_graph_with_root_model = BuildExeGraphFromSingleNode();
+  auto exe_graph = exe_graph_with_root_model.exe_graph;
+
+  GertRuntimeStub stub;
+  stub.GetKernelStub().AllKernelRegisteredAndSuccess();
+
+  TaskProducerFactory::GetInstance().SetProducerType(TaskProducerType::KERNEL);
+  ASSERT_EQ(TaskProducerFactory::GetInstance().GetProducerType(), TaskProducerType::KERNEL);
+  auto option = MultiThreadExecutorOption(kLeastThreadNumber - 1U);
+  auto compute_graph = std::make_shared<ge::ComputeGraph>("tests");
+  auto root_model = GeModelBuilder(compute_graph).BuildGeRootModel();
+  auto model_executor = ModelV2Executor::Create(exe_graph, option, root_model);
+  ASSERT_EQ(model_executor, nullptr);
 }
 
 TEST_F(ExecutorUnitTest, test_ExecuteSync_with_rtStreamSynchronize_timeout_run_failed) {

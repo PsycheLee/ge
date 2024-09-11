@@ -2924,7 +2924,7 @@ TEST_F(UtestTensorflowParser, tensorflow_UpdateEdgesControlInfo_test)
   info.node_name = "conv_conv5/BatchNorm/batchnorm/add";
   info.description = "";
   info.scope_pass = false;
-  model_parser.UpdateEdgesControlInfo(info);
+  EXPECT_NO_THROW(model_parser.UpdateEdgesControlInfo(info));
 }
 
 TEST_F(UtestTensorflowParser, tensorflow_OptimizeSnapShot_test)
@@ -3160,7 +3160,7 @@ TEST_F(UtestTensorflowParser, tensorflow_UpdateInnerInputMap_test)
   fusion_input_nodes.insert("post_node_a");
   TensorFlowModelParser model_parser;
   GenOriginContext(&model_parser, fusion_op_name);
-  model_parser.UpdateInnerInputMap(fusion_op_name, fusion_context, inner_nodes_name, fusion_input_nodes);
+  EXPECT_NO_THROW(model_parser.UpdateInnerInputMap(fusion_op_name, fusion_context, inner_nodes_name, fusion_input_nodes));
 }
 
 TEST_F(UtestTensorflowParser, tensorflow_UpdateInnerOutputMap_test)
@@ -3173,7 +3173,7 @@ TEST_F(UtestTensorflowParser, tensorflow_UpdateInnerOutputMap_test)
   fusion_output_nodes.insert("post_node_a");
   TensorFlowModelParser model_parser;
   GenOriginContext(&model_parser, fusion_op_name);
-  model_parser.UpdateInnerOutputMap(fusion_op_name, fusion_context, inner_nodes_name, fusion_output_nodes);
+  EXPECT_NO_THROW(model_parser.UpdateInnerOutputMap(fusion_op_name, fusion_context, inner_nodes_name, fusion_output_nodes));
 }
 
 TEST_F(UtestTensorflowParser, tensorflow_ScopePassManager_AddPass_test)
@@ -3629,7 +3629,8 @@ TEST_F(UtestTensorflowParser, op_set_get_success)
   ConstantOperator op;
   vector<int64_t> v;
   op.VectorAttr("key", v);
-  op.GetDType();
+  ge::DataType dt = op.GetDType();
+  ASSERT_EQ(dt, ge::DataType::DT_FLOAT);
 }
 
 TEST_F(UtestTensorflowParser, success_argop_get)
@@ -3715,10 +3716,10 @@ TEST_F(UtestTensorflowParser, tensorflow_Pb2Json_TypeBytes2String_test)
   Pb2Json toJson;
   std::string field_name = "offset";
   std::string type_bytes = "offset";
-  toJson.TypeBytes2String(field_name, type_bytes);
+  EXPECT_EQ(toJson.TypeBytes2String(field_name, type_bytes), type_bytes);
 
   field_name = "test";
-  toJson.TypeBytes2String(field_name, type_bytes);
+  EXPECT_EQ(toJson.TypeBytes2String(field_name, type_bytes), type_bytes);
 }
 
 TEST_F(UtestTensorflowParser, tensorflow_Pb2Json_RepeatedMessage2Json_test)
@@ -4986,7 +4987,7 @@ TEST_F(UtestTensorflowParser, tensorflow_SoftmaxAddAttr)
   TensorFlowModelParser modelParser;
   domi::tensorflow::GraphDef graph_def;
   graph_def.add_node();
-  modelParser.SoftmaxAddAttr(&graph_def);
+  EXPECT_NO_THROW(modelParser.SoftmaxAddAttr(&graph_def));
 }
 
 TEST_F(UtestTensorflowParser, tensorflow_InferInputFormats)

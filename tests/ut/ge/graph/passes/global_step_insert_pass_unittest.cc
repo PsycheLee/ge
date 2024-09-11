@@ -83,6 +83,7 @@ TEST_F(UtestGlobalStepInsertPass, InsertOp) {
   input_list.push_back(tensor_desc);
   output_list.push_back(tensor_desc);
   ptr = pass.InsertOp(graph, "type", "name", input_list, output_list);
+  EXPECT_NE(ptr, nullptr);
 }
 
 TEST_F(UtestGlobalStepInsertPass, RunSucess) {

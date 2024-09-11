@@ -1407,7 +1407,7 @@ TEST(UtestIrBuild, aclgrphBuildInitialize_test) {
 TEST(UtestIrBuild, aclgrphBuildInitialize_test_fail) {
   std::map<std::string, std::string> global_options2;
   global_options2["ge.optionInvalid"] = "invalid";
-  (void)ge::aclgrphBuildInitialize(global_options2);
+  EXPECT_EQ(ge::aclgrphBuildInitialize(global_options2), ge::GRAPH_SUCCESS);
   ge::aclgrphBuildFinalize();
 }
 

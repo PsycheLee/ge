@@ -377,7 +377,7 @@ class FFTSLoweringST : public testing::Test {
 
     TaskProducerFactory::GetInstance().SetProducerType(type);
     ASSERT_EQ(TaskProducerFactory::GetInstance().GetProducerType(), type);
-    auto option = MultiThreadExecutorOption(3U);
+    auto option = MultiThreadExecutorOption(kLeastThreadNumber);
     auto model_executor = ModelV2Executor::Create(exe_graph, option, root_model);
     ASSERT_NE(model_executor, nullptr);
 

@@ -81,7 +81,7 @@ void TaskParallelScheduleBy(const TaskProducerType &producer_type) {
 
   TaskProducerFactory::GetInstance().SetProducerType(producer_type);
   ASSERT_EQ(TaskProducerFactory::GetInstance().GetProducerType(), producer_type);
-  auto option = MultiThreadExecutorOption(3U);
+  auto option = MultiThreadExecutorOption(kLeastThreadNumber);
   auto model_executor = ModelV2Executor::Create(exe_graph, option, ge_root_model);
   ASSERT_NE(model_executor, nullptr);
 
@@ -143,7 +143,7 @@ void RunIfGraph(TensorHolder &pred_tensor, bool expect_branch, const TaskProduce
   ASSERT_NE(exe_graph, nullptr);
   TaskProducerFactory::GetInstance().SetProducerType(producer_type);
   ASSERT_EQ(TaskProducerFactory::GetInstance().GetProducerType(), producer_type);
-  auto option = MultiThreadExecutorOption(3U);
+  auto option = MultiThreadExecutorOption(kLeastThreadNumber);
   auto model_executor = ModelV2Executor::Create(exe_graph, option, ge_root_model);
   ASSERT_NE(model_executor, nullptr);
 
@@ -211,7 +211,7 @@ void RunWhileGraph(const TaskProducerType &producer_type) {
 
     TaskProducerFactory::GetInstance().SetProducerType(producer_type);
     ASSERT_EQ(TaskProducerFactory::GetInstance().GetProducerType(), producer_type);
-    auto option = MultiThreadExecutorOption(3U);
+    auto option = MultiThreadExecutorOption(kLeastThreadNumber);
     auto model_executor = ModelV2Executor::Create(exe_graph, option, ge_root_model);
     ASSERT_NE(model_executor, nullptr);
 
@@ -257,7 +257,7 @@ void RunCaseGraph(TensorHolder &index_tensor, const TaskProducerType &producer_t
   ASSERT_NE(exe_graph, nullptr);
   TaskProducerFactory::GetInstance().SetProducerType(producer_type);
   ASSERT_EQ(TaskProducerFactory::GetInstance().GetProducerType(), producer_type);
-  auto option = MultiThreadExecutorOption(3U);
+  auto option = MultiThreadExecutorOption(kLeastThreadNumber);
   auto model_executor = ModelV2Executor::Create(exe_graph, option, ge_root_model);
   ASSERT_NE(model_executor, nullptr);
 
@@ -296,7 +296,7 @@ void RunGraphFailThenSuccess(const TaskProducerType &producer_type) {
 
   TaskProducerFactory::GetInstance().SetProducerType(producer_type);
   ASSERT_EQ(TaskProducerFactory::GetInstance().GetProducerType(), producer_type);
-  auto option = MultiThreadExecutorOption(3U);
+  auto option = MultiThreadExecutorOption(kLeastThreadNumber);
   auto model_executor = ModelV2Executor::Create(exe_graph, option, ge_root_model);
   ASSERT_NE(model_executor, nullptr);
 

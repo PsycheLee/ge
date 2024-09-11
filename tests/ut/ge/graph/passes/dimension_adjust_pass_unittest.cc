@@ -179,7 +179,8 @@ TEST_F(UtestGraphPassesDimensionAdjustPass, node_get_original_type_failed) {
   NodePtr op_node = std::make_shared<Node>(expanddim_op_desc, graph);
 
   std::shared_ptr<DimensionAdjustPass> pass = std::make_shared<DimensionAdjustPass>();
-  (void)pass->Run(op_node);
+  ge::Status ret = pass->Run(op_node);
+  EXPECT_NE(ret, ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesDimensionAdjustPass, node_not_register_op) {

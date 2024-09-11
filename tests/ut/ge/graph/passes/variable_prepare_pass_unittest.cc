@@ -242,14 +242,14 @@ TEST_F(UtestGraphPassesVariablePreparePass, GetWritableNodeOutIndex) {
   VariablePrepareOpPass pass_;
   // invalid input failed
   std::vector<int32_t> vec;
-  pass_.GetWritableNodeOutIndex(nullptr, 0U, vec);
+  EXPECT_NO_THROW(pass_.GetWritableNodeOutIndex(nullptr, 0U, vec));
 }
 
 TEST_F(UtestGraphPassesVariablePreparePass, generate_ref_type_and_inputoutput_map_failed) {
   VariablePrepareOpPass pass_;
   // invalid input failed
   const NodePtr node = shared_ptr<ge::Node>(new (std::nothrow) ge::Node());
-  pass_.GenerateRefTypeAndInputOutputMap(node);
+  EXPECT_NO_THROW(pass_.GenerateRefTypeAndInputOutputMap(node));
 }
 
 TEST_F(UtestGraphPassesVariablePreparePass, variable_prepare_pass_control_op) {

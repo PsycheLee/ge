@@ -1154,7 +1154,7 @@ TEST_F(UtestGeExecutor, kernel_ex_InitDumpArgs) {
 
   KernelExTaskInfo kernel_ex_task_info;
   kernel_ex_task_info.davinci_model_ = &model;
-  kernel_ex_task_info.InitDumpArgs(nullptr, op_desc);
+  EXPECT_NO_THROW(kernel_ex_task_info.InitDumpArgs(nullptr, op_desc));
 }
 
 TEST_F(UtestGeExecutor, kernel_ex_InitDumpFlag) {
@@ -1172,7 +1172,7 @@ TEST_F(UtestGeExecutor, kernel_ex_InitDumpFlag) {
 
   KernelExTaskInfo kernel_ex_task_info;
   kernel_ex_task_info.davinci_model_ = &model;
-  kernel_ex_task_info.InitDumpFlag(op_desc);
+  EXPECT_NO_THROW(kernel_ex_task_info.InitDumpFlag(op_desc));
 }
 
 TEST_F(UtestGeExecutor, execute_graph_with_stream) {
@@ -1603,7 +1603,7 @@ TEST_F(UtestGeExecutor, SetAllocator_NoCoreDump) {
   int32_t fake_stream = 0;
   auto stream = reinterpret_cast<rtStream_t>(fake_stream);
   GeExecutor executor{};
-  executor.SetAllocator(stream, (ge::Allocator *)0x01);
+  EXPECT_EQ(executor.SetAllocator(stream, (ge::Allocator *)0x01), SUCCESS);
 }
 
 TEST_F(UtestGeExecutor, malloc_after_release_resource) {

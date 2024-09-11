@@ -97,10 +97,10 @@ TEST_F(AicpuSequenceConverterUT, ConvertAicpTfNode) {
   auto add_op_desc = graph->FindNode("add1")->GetOpDesc();
   add_op_desc->SetOpKernelLibName(ge::kEngineNameAiCpuTf.c_str());
   AiCpuTfTaskDefFaker aicpu_task_def_faker;
-auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).AddTaskDef("Add", aicpu_task_def_faker).Build();
   bg::LowerConstDataNode(global_data);
   LowerInput data_input = {{}, {}, &global_data};
-  bg::GetContainerIdHolder(data_input);
+  EXPECT_NE(bg::GetContainerIdHolder(data_input), nullptr);
 }
 }  // namespace gert

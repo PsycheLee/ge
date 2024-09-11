@@ -64,6 +64,6 @@ TEST_F(FlowRouteManagerTest, UpdateExceptionRoutes_Success) {
   FlowGwClientManager client_manager;
   std::vector<FlowGwClient::ExceptionDeviceInfo> devices;
   flow_route_manager.exchange_routes_[FlowRouteType::kModelFlowRoute][route_id] = ExchangeRoute{};
-  flow_route_manager.UpdateExceptionRoutes(FlowRouteType::kModelFlowRoute, route_id, client_manager, devices);
+  EXPECT_NO_THROW(flow_route_manager.UpdateExceptionRoutes(FlowRouteType::kModelFlowRoute, route_id, client_manager, devices));
 }
 }  // namespace ge
