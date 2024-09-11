@@ -16,6 +16,7 @@
 #include "common/plugin/ge_util.h"
 #include "securec.h"
 #include "framework/common/debug/ge_log.h"
+#include "framework/common/string_util.h"
 #include "plugin/engine/dnnengines.h"
 
 namespace ge {
@@ -50,7 +51,7 @@ DNNEnginePtr EngineManager::GetEngine(const std::string &engine_name) {
   auto engine = it->second;
   return engine;
 }
-namespace {
+
 void RegisterAiCoreEngine() {
   const std::string ai_core = "AIcoreEngine";
   std::vector<std::string> mem_type_aicore;
@@ -366,7 +367,6 @@ void RegisterFftsPlusEngine() {
   if (EngineManager::RegisterEngine(dnn_ffts_plus, ffts_plus_engine) != SUCCESS) {
     GELOGW("register ffts_plus_engine failed");
   }
-}
 }
 
 void GetDNNEngineObjs(std::map<std::string, DNNEnginePtr> &engines) {

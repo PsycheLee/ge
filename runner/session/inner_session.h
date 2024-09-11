@@ -51,8 +51,9 @@ class InnerSession {
 
   void UpdateThreadContextOptimize(uint32_t graph_id);
 
-  Status ExecuteGraphWithStreamAsync(uint32_t graph_id, const rtStream_t stream,
-                                     const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs);
+  Status ExecuteGraphWithStreamAsync(uint32_t graph_id, rtStream_t stream,
+                                 const std::vector<gert::Tensor> &inputs,
+                                 std::vector<gert::Tensor> &outputs);
 
   Status RunGraphDistribute(uint32_t graph_id, const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
                             std::map<int32_t, std::vector<Tensor>> &device_to_outputs);
