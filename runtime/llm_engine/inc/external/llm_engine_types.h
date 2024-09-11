@@ -149,6 +149,9 @@ constexpr const char LLM_OPTION_ENABLE_NN_INPUT_FUSION[] = "llm.EnableNnInputFus
 
 constexpr const char LLM_OPTION_ENABLE_SWITCH_ROLE[] = "llm.EnableSwitchRole";
 
+constexpr const char LLM_OPTION_MAX_PROMPT_LEN[] = "llm.MaxPromptLen";
+constexpr const char LLM_OPTION_BUF_POOL_CFG[] = "llm.BufPoolCfg";
+
 struct IpInfo {
   uint32_t ip = 0U;
   uint16_t port = 0U;

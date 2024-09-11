@@ -37,6 +37,7 @@ class LlmEngineSt(unittest.TestCase):
         llm_config.sync_kv_timeout = 12000
         llm_config.process_request_timeout = 12000
         llm_config.output_max_size = 100000
+        llm_config.buf_pool_cfg = '{"buf_cfg":[{"total_size":2097152,"blk_size":256,"max_buf_size":8192]}'
         engine_options = llm_config.gen_options()
         llm_engine = LLMEngine(LLMRole.PROMPT, 1, "auto")
 

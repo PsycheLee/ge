@@ -17,6 +17,7 @@
 #include "framework/pne/flow_model.h"
 #include "common/block_space_manager.h"
 #include "common/llm_ge_api.h"
+#include "nlohmann/json.hpp"
 
 namespace llm {
 constexpr size_t kDefaultModelNum = 1UL;
@@ -124,6 +125,10 @@ class NnModelIoInfo {
     return pipeline_stage_num_;
   }
 
+  uint32_t GetMaxPromptLength() const {
+    return max_prompt_len_;
+  }
+
   int64_t GetInputRefDataNum(const size_t stage_id) const {
     return num_ref_data_by_stage_id_[stage_id];
   }
@@ -157,6 +162,7 @@ class NnModelIoInfo {
 
   uint32_t inference_output_num_{0U};
   uint32_t inference_input_num_{0U};
+  uint32_t max_prompt_len_{0U};
   uint32_t postprocess_external_input_num_{0U};
   std::vector<int64_t> postprocess_model_output_indices_;
   std::vector<int64_t> inputs_batch_dim_index_;
@@ -178,6 +184,25 @@ struct FlowDataInfo {
   std::string name;
   uint32_t index;
   ge::TensorDesc tensor_desc;
+};
+
+struct BufCfg {
+  uint32_t total_size;
+  uint32_t blk_size;
+  uint32_t max_buf_size;
+  std::string page_type;
+
+  bool operator < (const BufCfg &other) const {
+    if (total_size != other.total_size) {
+      return total_size < other.total_size;
+    } else if (blk_size != other.blk_size) {
+      return blk_size < other.blk_size;
+    } else if (max_buf_size != other.max_buf_size) {
+      return max_buf_size < other.max_buf_size;
+    } else {
+      return page_type < other.page_type;
+    }
+  }
 };
 
 struct FlowNodeInfo {
@@ -203,11 +228,16 @@ class ProcessPointCompileConfig {
                       const std::vector<uint32_t> &output_indices);
   static ge::Status CreateModelPpCompileConfig(const std::string &compile_config_file, const uint32_t nn_input_num,
                                                const uint32_t kv_num);
-
+  void ConstructBufCfg(const std::set<uint32_t> &kv_tensor_size);
+  ge::Status CheckAndConstructBufCfg(const std::map<ge::AscendString, ge::AscendString> &options);
  private:
+  ge::Status CheckBufCfgValue(const BufCfg &buf_cfg) const;
+  ge::Status CheckBufPoolCfgJson(nlohmann::json buf_cfg_json) const;
+
   uint32_t input_num_;
   uint32_t output_num_;
   std::vector<UdfFuncInfo> udf_func_info_;
+  std::vector<BufCfg> buf_pool_cfg_;
 };
 
 struct FlowFuncDef {
@@ -295,6 +325,7 @@ class FlowGraphManager {
 
   void SetCacheEngineMode(bool cache_engine_mode);
   void SetParseModelIo(bool parse_model_io);
+  ge::Status GetKvTensorSizes(std::set<uint32_t> &kv_tensor_size) const;
  private:
   ge::Status ConvertInputModelsToOm(
       const std::map<ge::AscendString, std::vector<ge::ModelBufferData>> &model_type_to_buffer_datas,

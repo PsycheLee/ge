@@ -210,6 +210,7 @@ TEST_F(LLMDataDistV2STest, Decoder) {
       "{\"cluster_id\":0,\"logic_device_id\":[\"0:0:0:0\", "
       "\"0:0:1:0\"],\"listen_ip_info\":[{\"ip\":176163329,\"port\":6000},{\"ip\":176163329,\"port\":6000}]}";
   auto llm_options = GetOptions("Decoder", deploy_cluster_path);
+  llm_options["llm.BufPoolCfg"] = "{\"buf_cfg\":[{\"total_size\":2097152,\"blk_size\":256,\"max_buf_size\":8192}]}";
   // for dynamic shape test
 
   char_t flow_func_workspace[4096];
