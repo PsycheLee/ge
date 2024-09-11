@@ -2992,7 +2992,7 @@ MemoryBlock *BlockMemAssigner::ApplyMemory(const NodePtr &n, const std::vector<b
 
   auto block = reusable_block;
   if (block == nullptr) {
-    block = new(std::nothrow) MemoryBlock(reuse_strategy_, param.block_size, GetStreamId(node_op_desc), is_reuse_memory,
+    block = new(std::nothrow) MemoryBlock(reuse_strategy_, param.block_size, stream_id, is_reuse_memory,
                                           param.memory_type);
     GE_CHECK_NOTNULL_EXEC(block, return nullptr);
     memory_blocks_.emplace_back(block);
@@ -3023,7 +3023,7 @@ MemoryBlock *BlockMemAssigner::ApplyMemory(const NodePtr &n, const std::vector<b
   block->sub_graph_id_ = thread_scope_id;
   block->reuse_mem_ = block->reuse_mem_ && (post_reuse || pre_reuse);
   if (life_end_ != 0U) {
-    block->SetLifeTimeEnd((life_end_ == kMaxLifeTime) ? kDefaultLifeTime : life_end_, GetStreamId(node_op_desc));
+    block->SetLifeTimeEnd((life_end_ == kMaxLifeTime) ? kDefaultLifeTime : life_end_, stream_id);
     block->SetSymbolLifeEnd(life_end_);
   }
   const bool cal_theory_size = (batch_label.empty() || (batch_label == max_batch_label_))
