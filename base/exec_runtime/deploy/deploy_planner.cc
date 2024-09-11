@@ -2475,7 +2475,7 @@ Status DeployPlannerBase::CreateDynamicSchedTags(const int32_t src_endpoint_idx,
     entry_info = deploy_plan_.queues_[proxy_src_endpoint_idx];
   // 多对一场景为了保证group中tag id不一样，需要queue name唯一
   if (queue_info.queue_action == DeployPlan::QueueAction::kStatus) {
-    entry_info.name += deploy_plan_.queues_[proxy_dst_endpoint_idx].model_instance_name;
+    entry_info.name += deploy_plan_.queues_[proxy_src_endpoint_idx].model_instance_name;
   }
   // In src device, create output Queue -> Group of Tags
   std::pair<int32_t, int32_t> tag_pair;
