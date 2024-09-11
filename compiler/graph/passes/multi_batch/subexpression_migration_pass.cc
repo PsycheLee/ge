@@ -15,7 +15,6 @@
 #include "graph/passes/standard_optimize/constant_folding/folding_pass.h"
 
 namespace ge {
-namespace {
 constexpr uint32_t kDataOutIndex = 0;
 constexpr uint32_t kCaseInputBase = 1;
 constexpr uint32_t kInvalidParent = 0x7fffffffU;
@@ -80,7 +79,6 @@ bool IsSameOpDesc(const OpDescPtr &src_desc, const OpDescPtr &dst_desc) {
 
   return true;
 }
-}  // namespace
 
 Status SubexpressionMigrationPass::ClassifyInputAnchor(NodePtr &identity_node,
                                                        std::vector<int32_t> &data_input_anchor_index,
