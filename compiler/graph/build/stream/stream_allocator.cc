@@ -1119,10 +1119,10 @@ Status StreamAllocator::SplitStreamForOneNode(StreamSplitNodeInfo &stream_split_
   /// If the split stream num is greater than 1, the node behind the same
   /// stream must reset the new stream id.
   if (helper.added_stream_num_vec[stream_id] >= 1) {
-    StreamUtils::SetStreamId(op_desc, helper.new_stream_id_vec[stream_id],
+    StreamUtils::SetStreamId(op_desc, helper.latest_stream_id_vec[stream_id],
                              stream_split_node_info.split_for_attached_stream);
     GELOGI("op name [%s] is split to new stream id %lld, is attached stream: %zu", op_desc->GetName().c_str(),
-           helper.new_stream_id_vec[stream_id], static_cast<size_t>(stream_split_node_info.split_for_attached_stream));
+           helper.latest_stream_id_vec[stream_id], static_cast<size_t>(stream_split_node_info.split_for_attached_stream));
   }
 
   helper.pre_node_vec[stream_id] = cur_node;
@@ -1139,7 +1139,12 @@ Status StreamAllocator::SplitStreams(std::vector<std::set<int64_t>> &split_strea
   auto &helper = helper_;
   helper.Init(stream_num_);
 
-  GE_CHK_STATUS_RET(GetMaxStreamAndTask(false, helper.max_stream_count, helper.max_task_count),
+  bool is_huge_stream = false;
+  if (enable_single_stream_ && (!huge_streams_.empty())) {
+    is_huge_stream = true;
+    GELOGI("use huge stream");
+  }
+  GE_CHK_STATUS_RET(GetMaxStreamAndTask(is_huge_stream, helper.max_stream_count, helper.max_task_count),
                     "[Get][MaxCount] of stream and task failed.");
 
   // In some scenarios, an op carries multiple tasks. For example, cmo. An op may have 4~5 tasks.
@@ -1212,7 +1217,7 @@ Status StreamAllocator::SplitNodesToNewStream(const StreamSplitNodeInfo &stream_
     }
 
     helper.added_stream_num_vec[stream_id]++;
-    helper.new_stream_id_vec[stream_id] = helper.last_stream_id;
+    helper.latest_stream_id_vec[stream_id] = helper.last_stream_id;
     split_streams[stream_id].emplace(helper.last_stream_id);
     split_ori_stream_map_[helper.last_stream_id] = stream_id;
     node_split_stream_map_[cur_node] = helper.last_stream_id;

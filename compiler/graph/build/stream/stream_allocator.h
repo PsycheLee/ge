@@ -49,24 +49,24 @@ struct StreamSplitHelper {
     const size_t tmp_num = static_cast<size_t>(stream_num);
     stream_task_num_vec.resize(tmp_num);
     added_stream_num_vec.resize(tmp_num);
-    new_stream_id_vec.resize(tmp_num);
+    latest_stream_id_vec.resize(tmp_num);
     pre_node_vec.resize(tmp_num);
 
     last_stream_id = stream_num - 1;
     for (auto i = 0; i <= last_stream_id; i++) {
       stream_task_num_vec[i] = 0;
       added_stream_num_vec[i] = 0;
-      new_stream_id_vec[i] = i;
+      latest_stream_id_vec[i] = i;
       pre_node_vec[i] = nullptr;
     }
   }
 
   // stream_task_num_vec records the number of all nodes on each stream
   // added_stream_num_vec records the number of streams that each stream needs to increase
-  // new_stream_id_vec records the new physical stream id for each stream
+  // latest_stream_id_vec records the latest physical stream id for each stream
   std::vector<int64_t> stream_task_num_vec;
   std::vector<int64_t> added_stream_num_vec;
-  std::vector<int64_t> new_stream_id_vec;
+  std::vector<int64_t> latest_stream_id_vec;
   std::map<std::string, int64_t> stream_continuous_2_node_num_map;
   std::map<std::string, std::vector<NodePtr>> stream_continuous_2_nodes_map;
   // stream_2_nodes_map 记录的流拆分之前的stream和stream上所有节点的映射关系

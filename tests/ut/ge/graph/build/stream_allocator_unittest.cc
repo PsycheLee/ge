@@ -877,7 +877,38 @@ TEST_F(UtestStreamAllocator, AssignSingleStream_normal_stream_success) {
   EXPECT_EQ(allocator.huge_streams_.size(), 0);
 }
 
-TEST_F(UtestStreamAllocator, AssignSingleStream_huge_stream_success) {
+TEST_F(UtestStreamAllocator, SplitStreams_with_2_stream_success) {
+  ge::ComputeGraphPtr graph = make_shared<ge::ComputeGraph>("");
+
+  auto desc_temp_ptr = make_shared<ge::GeTensorDesc>();
+  auto desc_temp = *desc_temp_ptr;
+
+  // task count: kTaskNumPerNormalNode=3
+  ge::OpDescPtr op1 = make_shared<ge::OpDesc>("A", RELU);
+  op1->AddInputDesc(desc_temp);
+  op1->AddOutputDesc(desc_temp);
+  graph->AddNode(op1);
+
+  // task count: kTaskNumPerHcclNode=245
+  for (int i = 0; i < 5; ++i) {
+    ge::OpDescPtr op2 = make_shared<ge::OpDesc>("A" + std::to_string(i), HCOMALLREDUCE);
+    op2->AddInputDesc(desc_temp);
+    op2->AddOutputDesc(desc_temp);
+    graph->AddNode(op2);
+  }
+
+  Graph2SubGraphInfoList subgraphs;
+  StreamAllocator allocator(graph, subgraphs);
+  allocator.stream_num_ = 1;
+  allocator.main_stream_num_ = 1;
+  EXPECT_EQ(allocator.AssignSingleStream(), SUCCESS);
+
+  std::vector<std::set<int64_t>> split_stream(1);
+  EXPECT_EQ(allocator.SplitStreams(split_stream), SUCCESS);
+  EXPECT_EQ(allocator.stream_num_, 2);
+}
+
+TEST_F(UtestStreamAllocator, AssignSingleStream_huge_stream_SplitStreams_with_1_stream_success) {
   ge::ComputeGraphPtr graph = make_shared<ge::ComputeGraph>("");
 
   auto desc_temp_ptr = make_shared<ge::GeTensorDesc>();
@@ -905,6 +936,10 @@ TEST_F(UtestStreamAllocator, AssignSingleStream_huge_stream_success) {
   EXPECT_EQ(allocator.AssignSingleStream(), SUCCESS);
   EXPECT_EQ(allocator.huge_streams_.size(), 1);
   EXPECT_EQ(allocator.huge_streams_.front(), 0);
+
+  std::vector<std::set<int64_t>> split_stream(1);
+  EXPECT_EQ(allocator.SplitStreams(split_stream), SUCCESS);
+  EXPECT_EQ(allocator.stream_num_, 1);
 }
 
 TEST_F(UtestStreamAllocator, test_update_active_streams_for_subgraph) {
