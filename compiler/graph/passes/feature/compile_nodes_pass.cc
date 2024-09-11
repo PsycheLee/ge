@@ -185,7 +185,7 @@ graphStatus CompileNodesPass::CompileNodes(
     GELOGI("The node size of compile op of %s is %zu", kernel_nodes.first.c_str(), kernel_nodes.second.size());
     auto ret = kernel_info->CompileOp(kernel_nodes.second);
     if (ret != GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Call CompileOp failed, kernel_lib_name:%s, ret:%u",
+      REPORT_CALL_ERROR("E19999", "Call CompileOp failed, kernel_lib_name:%s, ret:%d",
                         kernel_nodes.first.c_str(), ret);
       GELOGE(ret, "[Compile][Op] failed, kernel name is %s", kernel_nodes.first.c_str());
       return GRAPH_FAILED;
