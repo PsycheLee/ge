@@ -540,8 +540,8 @@ Status CreateSubGraphWithScopePass::RefreshTensorShape(const NodePtr &node) {
   std::map<int64_t, std::vector<int64_t>> &shape_vec = node_to_input_shape_[node];
   std::map<int64_t, std::vector<std::vector<int64_t>>> &dims_map = node_to_multi_dims_[node];
   const std::function<Status(const NodePtr &, const int64_t, OutDataAnchorPtr &, NodePtr &)> get_peer_node =
-      [](const NodePtr &n, const int64_t index, OutDataAnchorPtr &peer_anchor, NodePtr &peer_node) -> Status {
-    auto input_anchor = n->GetInDataAnchor(index);
+      [](const NodePtr &node, const int64_t index, OutDataAnchorPtr &peer_anchor, NodePtr &peer_node) -> Status {
+    auto input_anchor = node->GetInDataAnchor(index);
     GE_CHECK_NOTNULL(input_anchor);
     peer_anchor = input_anchor->GetPeerOutAnchor();
     GE_CHECK_NOTNULL(peer_anchor);
