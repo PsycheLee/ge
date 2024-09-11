@@ -268,7 +268,6 @@ static GfStatus UpdateCmdFlagInfo(const int32_t index, const std::string &value)
     auto ret = info->second->SetFlagValue(value);
     if (ret == GF_SUCCESS) {
       GetUserOptions().emplace(info->second->GetFlagName(), value);
-      std::cout << "option " << info->second->GetFlagName() << "=" << value << std::endl;
     }
     return ret;
   }
