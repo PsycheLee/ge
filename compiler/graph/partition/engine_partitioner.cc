@@ -71,7 +71,7 @@ Status ge::EnginePartitioner::CheckValidIfEnd2PldEmpty(const GraphPartitionInfo 
 
 Status ge::EnginePartitioner::MergeAllSubGraph(ge::ComputeGraphPtr &output_merged_compute_graph,
                                                const std::vector<SubGraphInfoPtr> &sub_graph_list,
-                                               const GraphPartitionInfo &graph_info) const {
+                                               const GraphPartitionInfo &graph_info) {
   for (size_t rank = 0UL; rank < graph_info.rank_2_partitions_.size(); rank++) {
     std::string temp_stream;
     // sub_graph_list index is one ahead of rank_2_partitions_list index
@@ -1303,7 +1303,7 @@ const NodeEngineMap &EnginePartitioner::GetNodeEngineMap() const {
 }
 
 Status EnginePartitioner::UpdateCorrespondNodeInPartitions(const ComputeGraphPtr &compute_graph,
-                                                           GraphPartitionInfo &graph_info) const {
+                                                           GraphPartitionInfo &graph_info) {
   GELOGI("Graph partition info: %s", graph_info.output_name_.c_str());
   for (const auto &node_after_optimize : compute_graph->GetDirectNode()) {
     auto iter = graph_info.corresponding_node_in_partitions_.find(node_after_optimize->GetName());

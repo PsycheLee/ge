@@ -206,7 +206,7 @@ Status ParallelPartitioner::GraphParallelPartition(const std::map<std::string, s
   bool need_graph_parallel_optimize = ParallelOptionParser::Instance().NeedGraphParallelOptimize();
   bool is_auto_pipeline = ParallelOptionParser::Instance().IsAutoPipeline();
   auto instance = SemiAutoGraphOptimizeStrategy::Create(graph_parallel_option.opt_level);
-  GE_CHECK_NOTNULL(instance, "[Create][SemiAutoGraphOptimizeStrategy] failed, graph = %s.",
+  GE_CHECK_NOTNULL(instance, "[Create][GraphParallelStrategyPlugin] failed, graph = %s.",
                    compute_graph->GetName().c_str());
   Status ret = NOT_CHANGED;
   if (is_auto_pipeline) {
@@ -214,7 +214,7 @@ Status ParallelPartitioner::GraphParallelPartition(const std::map<std::string, s
     ParallelOptionParser::Instance().GetOptions(parallel_options);
     ret = instance->PipelineOptimize(input_option, graph_parallel_option, compute_graph);
     GE_CHK_BOOL_RET_STATUS(ret == NOT_CHANGED || ret == SUCCESS, FAILED,
-                           "[Call][PipelineOptimize] returned failed, ret = %u, graph[%s]", ret,
+                           "[Call][PipelineOptimize] returned failed, ret = %d, graph[%s]", ret,
                            compute_graph->GetName().c_str());
   }
   // pipeline do not set reshard, need call parallel optimize
@@ -235,7 +235,7 @@ Status ParallelPartitioner::GraphParallelPartition(const std::map<std::string, s
     GE_DUMP(compute_graph, "AfterGraphParallelOptimize");
   }
   is_partitioned = true;
-  GELOGI("[%s] partition for tensor parallel succeeded.", compute_graph->GetName().c_str());
+  GELOGI("[%s] partition for tensor parallel succeeded", compute_graph->GetName().c_str());
   return ret;
 }
 }  // namespace ge
