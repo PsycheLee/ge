@@ -908,8 +908,9 @@ TEST_F(UtestBlockMemAssigner, MatchNoReuseType) {
   mem_assist_info.compute_graph = builder->GetGraph();
   EXPECT_EQ(GraphUtils::GetRefMapping(mem_assist_info.compute_graph, mem_assist_info.symbol_to_anchors,
                                       mem_assist_info.anchor_to_symbol), GRAPH_SUCCESS);
+  BlockMemAssigner::PreparationForAssign(mem_assist_info);
   BinaryBlockMemAssigner mem_assigner(mem_assist_info);
-  mem_assigner.PreparationForAssign();
+
   std::vector<int64_t> range_ceils;
   mem_assigner.GetMemoryRanges(range_ceils);
   EXPECT_EQ(mem_assigner.symbol_mem_reuse_info_[node_index_io_a.ToString()].pre_reuse_flag_, false);
@@ -1036,8 +1037,8 @@ TEST_F(UtestBlockMemAssigner, DataOutDiffStream) {
   mem_assist_info.compute_graph = builder->GetGraph();
   EXPECT_EQ(GraphUtils::GetRefMapping(mem_assist_info.compute_graph, mem_assist_info.symbol_to_anchors,
                                       mem_assist_info.anchor_to_symbol), GRAPH_SUCCESS);
+  BlockMemAssigner::PreparationForAssign(mem_assist_info);
   BinaryBlockMemAssigner mem_assigner(mem_assist_info);
-  mem_assigner.PreparationForAssign();
   std::vector<int64_t> range_ceils;
   mem_assigner.GetMemoryRanges(range_ceils);
   mem_assigner.AssignMemoryWithReuse(range_ceils);
@@ -1060,8 +1061,8 @@ TEST_F(UtestBlockMemAssigner, DataOutSameStream) {
   mem_assist_info.compute_graph = builder->GetGraph();
   EXPECT_EQ(GraphUtils::GetRefMapping(mem_assist_info.compute_graph, mem_assist_info.symbol_to_anchors,
                                       mem_assist_info.anchor_to_symbol), GRAPH_SUCCESS);
+  BlockMemAssigner::PreparationForAssign(mem_assist_info);
   BinaryBlockMemAssigner mem_assigner(mem_assist_info);
-  mem_assigner.PreparationForAssign();
   std::vector<int64_t> range_ceils;
   mem_assigner.GetMemoryRanges(range_ceils);
   mem_assigner.AssignMemoryWithReuse(range_ceils);
@@ -1127,5 +1128,104 @@ TEST_F(UtestBlockMemAssigner, clone_block) {
   GELOGI("clone ReuseStrategy %p", &clone_block->GetReuseStrategy());
   EXPECT_EQ(clone_block->GetReuseStrategy().memory_priority_mode_, true);
   delete clone_block;
+}
+
+//     data
+//      |
+//      a (stream 0)
+//      |                +---------------+
+//  partitioncall0-------| data          |
+//      |                |  |            |
+//      c (stream 0)     |  b (stream 1) |
+//      |                |  |            |
+//      d (stream 0)     | netoutput1    |
+//      |                +---------------+
+//   netoutput
+//
+// 子图data连接的节点stream和子图输入不一致，校验data的复用
+TEST_F(UtestBlockMemAssigner, GetRealStreamIdForParentNode_Success) {
+  ge::ComputeGraphPtr graph = BuildSubGraphWithDiffStream();
+  MemAssistInfo mem_assist_info;
+  mem_assist_info.compute_graph = graph;
+  auto ret = GraphUtils::GetRefMapping(graph, mem_assist_info.symbol_to_anchors,
+                                       mem_assist_info.anchor_to_symbol);
+  EXPECT_EQ(ret, SUCCESS);
+  BlockMemAssigner::PreparationForAssign(mem_assist_info);
+  std::vector<int64_t> ranges;
+  BinaryBlockMemAssigner assigner(mem_assist_info);
+  assigner.SetReuseStrategy({false, true, false, true});
+  assigner.GetMemoryRanges(ranges);
+  assigner.AssignMemoryWithReuse(ranges);
+  const auto blocks = assigner.GetMemoryBlocks();
+  bool has_checked = false;
+  assigner.SetOpMemOffset(false);
+  for (const auto block : blocks) {
+    for (const auto &node : block->node_type_index_list_) {
+      if (node.mem_type_ != kOutput) {
+        continue;
+      }
+      if (node.node_->GetOpDesc()->GetName() == "partitioncall0") {
+        EXPECT_EQ(block->NodeTypeIndexList().back().stream_id_, 1U);
+        has_checked = true;
+      }
+    }
+  }
+  EXPECT_TRUE(has_checked);
+}
+
+/*
+ *  data1  data2
+ *     \    /
+ *       if
+ *       |
+ *       op
+ *       |
+ *    netoutput0
+ *
+ * then_subgraph                             else_subgraph
+ * +-------------------------------------+   +------------------------------------+
+ * |    data3                            |   |                                    |
+ * |     |                               |   |                                    |
+ * |    cast                             |   |    data5                           |
+ * |     |                               |   |     |                              |
+ * | partitioned_call1   +------------+  |   | partitioned_call2  +------------+  |
+ * |     |               |   data4    |  |   |     |              |    data6   |  |
+ * |  netoutput1         |     |      |  |   |  netoutput3        |      |     |  |
+ * |                     | netoutput2 |  |   |                    | netoutput4 |  |
+ * |                     +------------+  |   |                    +------------+  |
+ * +-------------------------------------+   +------------------------------------+
+ *
+ * partitioned_call1(stream1), partitioned_call2(stream2), data4(stream4), data6(stream6)
+ * if output 0 should use data4 and data6 stream id, but they are different, so set if output 0 no reuse
+ */
+TEST_F(UtestBlockMemAssigner, GetRealStreamIdForParentNode_NestingAndDiffStream) {
+  ge::ComputeGraphPtr graph = BuildNestingWrapperWithSubgraphNodeDiffStream();
+  MemAssistInfo mem_assist_info;
+  mem_assist_info.compute_graph = graph;
+  auto ret = GraphUtils::GetRefMapping(graph, mem_assist_info.symbol_to_anchors,
+                                       mem_assist_info.anchor_to_symbol);
+  EXPECT_EQ(ret, SUCCESS);
+  BlockMemAssigner::PreparationForAssign(mem_assist_info);
+
+  std::vector<int64_t> ranges;
+  BinaryBlockMemAssigner assigner(mem_assist_info);
+  assigner.SetReuseStrategy({false, true, false, true});
+  assigner.GetMemoryRanges(ranges);
+  assigner.AssignMemoryWithReuse(ranges);
+  const auto blocks = assigner.GetMemoryBlocks();
+  bool has_checked = false;
+  assigner.SetOpMemOffset(false);
+  for (const auto block : blocks) {
+    for (const auto &node : block->node_type_index_list_) {
+      if (node.mem_type_ != kOutput) {
+        continue;
+      }
+      if (node.node_->GetOpDesc()->GetName() == "if") {
+        EXPECT_FALSE(block->reuse_mem_);
+        has_checked = true;
+      }
+    }
+  }
+  EXPECT_TRUE(has_checked);
 }
 } // namespace ge

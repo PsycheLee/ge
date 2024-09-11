@@ -535,6 +535,7 @@ struct MemAssistInfo {
   AnchorToSymbol anchor_to_symbol;
   SymbolToAnchors symbol_to_anchors;
   NodeMemDepsAnalyzer node_deps_analyzer;
+  std::unordered_map<const Node *, std::vector<int64_t>> parent_nodes_to_stream_ids;
 };
 
 class BlockMemAssigner : public MemAssigner {
@@ -576,7 +577,8 @@ class BlockMemAssigner : public MemAssigner {
 
   /// PreAssign and SetOpMemOffset are not thread safe, can only be called from a single thread
   /// Other function must ensure thread safety, there will be multiple thread calls
-  void PreparationForAssign();
+  static Status PreparationForAssign(MemAssistInfo &mem_assist_info);
+  static Status SetRealStreamIdForParentNode(MemAssistInfo &mem_assist_info);
 
   void SetOpMemOffset(bool is_zero_copy) const;
 
@@ -692,6 +694,9 @@ class BlockMemAssigner : public MemAssigner {
   bool CheckIsZeroMemNodeOutputIndex(const NodePtr &n, uint32_t index) const;
 
   virtual bool NeedLevel2Reuse() { return true; };
+
+  Status GetRealStreamIdForParentNode(const NodePtr &node, const uint32_t out_index, int64_t &stream_id,
+                                      bool &is_reuse) const;
 
   std::map<uint64_t, size_t> mem_offsets_;
   ge::ComputeGraphPtr compute_graph_;
@@ -847,7 +852,8 @@ class BlockMemAssigner : public MemAssigner {
 
   int32_t GetAllRefCount(const NodeIndexIO &out_node_index_io, bool &is_reuse_zero_copy) const;
 
-  void OptimizeStreamIdForMemoryReuse(const NodePtr &node) const;
+  static void OptimizeStreamIdForMemoryReuse(const NodePtr &node);
+  static void SetRealStreamIdForDataNode(const Node *const node);
 
   void GetDiffStreamEdgeLife(const NodePtr &node, const std::set<int64_t> &exclude_merge_streams);
 
@@ -957,6 +963,7 @@ class BlockMemAssigner : public MemAssigner {
   std::unordered_map<OutDataAnchor *, std::list<OutDataAnchor *> *> same_out_group_;
   std::list<std::list<OutDataAnchor *>> same_out_group_holder_;
   bool is_static_model_addr_fixed_ = false;
+  const std::unordered_map<const Node *, std::vector<int64_t>> &parent_nodes_to_stream_ids_;
 };
 }  // namespace ge
 #endif  // GE_GRAPH_BUILD_MEMORY_BLOCK_MEM_ASSIGNER_H_
