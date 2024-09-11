@@ -342,4 +342,5 @@ Status AttachStreamLabelPass::UpdateSubgraphStreamLabel(const ComputeGraphPtr &g
   GELOGD("Finish to update subgraphs' stream label");
   return SUCCESS;
 }
+REG_PASS_OPTION("AttachStreamLabelPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

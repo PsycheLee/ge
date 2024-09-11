@@ -42,7 +42,7 @@ static ProfFuncs gProfFuncs = {0};
 static bool gMsprofEnable = false;
 
 static Status LoadProfSo(void) {
-  char *soName = "libprofapi.so";
+  const char *soName = "libprofapi.so";
   gProfHandle = dlopen(soName, RTLD_NOW);
   if (gProfHandle == NULL) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "call dlopen failed, so path[%s]. err message: %s", soName, dlerror());

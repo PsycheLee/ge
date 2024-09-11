@@ -70,4 +70,6 @@ Status RefIdentityDeleteOpPass::DealNoOutputRef(const NodePtr &ref_identity, con
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("RefIdentityDeleteOpPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

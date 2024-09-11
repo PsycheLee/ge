@@ -95,4 +95,6 @@ Status AssertPass::RemoveUnusedNode(std::vector<NodePtr> &nodes_unused) {
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("AssertPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

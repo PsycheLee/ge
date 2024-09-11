@@ -15,7 +15,7 @@
 #include "maintain_manager.h"
 
 typedef struct {
-  ModelData *modelData;
+  const ModelData *modelData;
   GeModelDesc *mdlDesc;
   Status ret;
 } ModelLoadParam;
@@ -104,7 +104,7 @@ Status LoadOfflineModelFromData(uint32_t *modelId, const ModelData *modelData) {
   }
 
   mdlDescRefObj->modelDesc.modelId = *modelId;
-  ModelData *data = (ModelData *)modelData;
+  const ModelData *data = modelData;
   ModelLoadParam param = {data, &mdlDescRefObj->modelDesc, result};
   mdlDescRefObj->appInfo = &param;
   InitRefObj(&mdlDescRefObj->refObj);

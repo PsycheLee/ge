@@ -516,4 +516,6 @@ Status ControlTriggerPass::ClearStatus() {
   control_trigger_map_.clear();
   return SUCCESS;
 }
+
+REG_PASS_OPTION("ControlTriggerPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

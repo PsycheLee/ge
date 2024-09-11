@@ -117,4 +117,6 @@ Status FuseDataNodesWithCommonInputPass::FuseDataNodes(
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("FuseDataNodesWithCommonInputPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

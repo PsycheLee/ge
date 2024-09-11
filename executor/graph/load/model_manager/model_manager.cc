@@ -294,6 +294,8 @@ Status MallocOutputsMemory(const GraphId &graph_id, const GraphNodePtr &graph_no
       CreateGertTensor(ge_tensor_descs[i], gert_tensor);
       auto mem_block = external_allocator->Malloc(ret_tensor_size[i]);
       GE_ASSERT((mem_block != nullptr), "malloc output memory failed by external allocator, graph_id:%u.", graph_id);
+      GE_ASSERT((mem_block->GetAddr() != nullptr),
+        "malloc output memory failed by external allocator, output memory addr is null, graph_id:%u.", graph_id);
       gert_tensor.SetData(gert::TensorData{mem_block, HbmManager, mem_block->GetSize(), gert_tensor.GetPlacement()});
       GELOGI("Alloc output memory success by external allocator, mem_block:%p, addr:%p, size:%u.", mem_block,
               mem_block->GetAddr(), ret_tensor_size[i]);
@@ -309,6 +311,8 @@ Status MallocOutputsMemory(const GraphId &graph_id, const GraphNodePtr &graph_no
     }
     auto mem_block = external_allocator->Malloc(ret_tensor_size[i]);
     GE_ASSERT((mem_block != nullptr), "malloc output memory failed by external allocator, graph_id:%u.", graph_id);
+    GE_ASSERT((mem_block->GetAddr() != nullptr),
+        "malloc output memory failed by external allocator, output memory addr is null, graph_id:%u.", graph_id);
     outputs[i].SetData(gert::TensorData{mem_block, HbmManager, mem_block->GetSize(), gert::kOnDeviceHbm});
     GELOGI("Alloc output memory success by external allocator, mem_block:%p, addr:%p, size:%u.", mem_block,
            mem_block->GetAddr(), ret_tensor_size[i]);
@@ -334,7 +338,8 @@ Status MallocOutputsMemory(const GraphId &graph_id, const GraphNodePtr &graph_no
       GeTensor ge_tensor(*(ge_tensor_descs[i]));
       auto mem_block = external_allocator->Malloc(ret_tensor_size[i]);
       GE_ASSERT((mem_block != nullptr), "malloc output memory failed by external allocator, graph_id:%u.", graph_id);
-
+      GE_ASSERT((mem_block->GetAddr() != nullptr),
+        "malloc output memory failed by external allocator, output memory addr is null, graph_id:%u.", graph_id);
       const auto deleter = [mem_block](uint8_t *device_data) {
         (void)device_data;
         GELOGI("Free output memory which alloc by external allocator, mem_block:%p, addr:%p.", mem_block,
@@ -358,7 +363,8 @@ Status MallocOutputsMemory(const GraphId &graph_id, const GraphNodePtr &graph_no
     }
     auto mem_block = external_allocator->Malloc(ret_tensor_size[i]);
     GE_ASSERT((mem_block != nullptr), "malloc output memory failed by external allocator, graph_id:%u.", graph_id);
-
+    GE_ASSERT((mem_block->GetAddr() != nullptr),
+        "malloc output memory failed by external allocator, output memory addr is null, graph_id:%u.", graph_id);
     const auto deleter = [mem_block](uint8_t *device_data) {
       (void)device_data;
       GELOGI("Free output memory which alloc by external allocator, mem_block:%p, addr:%p.", mem_block,

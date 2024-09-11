@@ -42,4 +42,6 @@ Status SetFftsPlusAttrPass::Run(ComputeGraphPtr graph) {
 
   return SUCCESS;
 }
+
+REG_PASS_OPTION("SetFftsPlusAttrPass").LEVELS(OoLevel::kO3);
 }

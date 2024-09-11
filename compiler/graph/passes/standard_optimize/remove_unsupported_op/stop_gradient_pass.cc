@@ -32,4 +32,6 @@ Status StopGradientPass::Run(NodePtr &node) {
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("StopGradientPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

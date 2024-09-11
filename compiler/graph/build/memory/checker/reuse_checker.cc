@@ -111,6 +111,43 @@ std::string NodeOutMemStr(const ReuseNodeMem &n) {
      << ", symbol_id: " << n.symbol_index;
   return ss.str();
 }
+
+int64_t GetMemoryType(const OpDesc *const op_desc, const int32_t out_index,
+                      const std::vector<int64_t> &output_memory_types) {
+  int64_t memory_type = RT_MEMORY_HBM;
+  if (static_cast<size_t>(out_index) < output_memory_types.size()) {
+    memory_type = output_memory_types[out_index];
+  } else {
+    if (ge::AttrUtils::GetInt(op_desc->MutableOutputDesc(out_index), ATTR_NAME_TENSOR_MEM_TYPE, memory_type)) {
+      GELOGI("node: %s out_index: %d, memory_type: %lld", op_desc->GetNamePtr(), out_index, memory_type);
+    }
+  }
+  return memory_type;
+}
+
+Status ModifySizeIfNeed(const OutDataAnchor *const out_data_anchor, int64_t &mem_size) {
+  // NoPaddingContinuousInput node last input, mem_size need use no-aligned size
+  for (const auto peer_in : out_data_anchor->GetPeerInDataAnchorsPtr()) {
+    if (!MemLayoutConflictUtil::IsNoPaddingContinuousInput(peer_in->GetOwnerNodeBarePtr())) {
+      continue;
+    }
+    const auto phony_concat_op_desc = peer_in->GetOwnerNodeBarePtr()->GetOpDescBarePtr();
+    GE_ASSERT_NOTNULL(phony_concat_op_desc);
+    if (phony_concat_op_desc->GetInputsSize() != static_cast<size_t>(peer_in->GetIdx()) + 1U) {
+      continue;
+    }
+    const auto op_desc = out_data_anchor->GetOwnerNodeBarePtr()->GetOpDescBarePtr();
+    GE_ASSERT_NOTNULL(op_desc);
+    size_t no_aligned_size = 0U;
+    GE_CHK_STATUS_RET(MemReuseUtils::GetNoAlignSize(*op_desc, static_cast<uint32_t>(out_data_anchor->GetIdx()),
+                                                    no_aligned_size),
+                      "Get node_name:%s, output_index:%d no align size failed",
+                      op_desc->GetNamePtr(), out_data_anchor->GetIdx());
+    GE_ASSERT_TRUE(no_aligned_size < static_cast<size_t>(std::numeric_limits<int64_t>::max()));
+    mem_size = static_cast<int64_t>(no_aligned_size);
+  }
+  return SUCCESS;
+}
 }  // namespacekMaxLogLen
 
 ReuseChecker::ReuseChecker(ComputeGraphPtr &graph, AnchorToSymbol anchor_to_symbol, SymbolToAnchors symbol_to_anchors)
@@ -194,19 +231,6 @@ Status ReuseChecker::CheckReuseNodes(OffsetReuseNodes &offset_reuse_nodes_map) {
   return SUCCESS;
 }
 
-int64_t GetMemoryType(const OpDesc *const op_desc, const int32_t out_index,
-                      const std::vector<int64_t> &output_memory_types) {
-  int64_t memory_type = RT_MEMORY_HBM;
-  if (static_cast<size_t>(out_index) < output_memory_types.size()) {
-    memory_type = output_memory_types[out_index];
-  } else {
-    if (ge::AttrUtils::GetInt(op_desc->MutableOutputDesc(out_index), ATTR_NAME_TENSOR_MEM_TYPE, memory_type)) {
-      GELOGI("node: %s out_index: %d, memory_type: %lld", op_desc->GetNamePtr(), out_index, memory_type);
-    }
-  }
-  return memory_type;
-}
-
 Status ReuseChecker::CollectNodeOffset() {
   for (const auto node_ptr : graph_->GetAllNodesPtr()) {
     if (NoNeedToCheck(node_ptr)) {
@@ -241,6 +265,7 @@ Status ReuseChecker::CollectNodeOffset() {
       const auto output_tensor_desc = op_desc->MutableOutputDesc(static_cast<uint32_t>(out_anchor_ptr->GetIdx()));
       int64_t mem_size = 0;
       BlockMemAssigner::GetTensorSize(*output_tensor_desc, mem_size);
+      ModifySizeIfNeed(out_anchor_ptr, mem_size);
       if (IsSkip(output_tensor_desc, memory_type, mem_size)) {
         continue;
       }

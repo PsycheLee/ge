@@ -1090,7 +1090,7 @@ Status HybridModelRtV2Executor::Execute(ExecuteArgs &args) {
 
 Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs &args) {
   gert::ModelExecuteArg model_args;
-  model_args.stream = stream_ = args.stream != nullptr ? args.stream : stream_;
+  model_args.stream = args.stream != nullptr ? args.stream : stream_;
   GELOGI("Start execute hybrid model v2 executor of graph %s, stream: %p", name_.c_str(), model_args.stream);
   const auto allocators = allocator_manager_.GetAllocator(run_ctx_.graph_name_, model_args.stream);
   GE_ASSERT_NOTNULL(allocators, "Failed get scalable allocators");

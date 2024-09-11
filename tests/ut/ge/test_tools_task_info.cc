@@ -370,7 +370,7 @@ void InitKernelWithHandleTaskDef_TE(const ComputeGraphPtr &graph, domi::ModelTas
   const auto op_desc = node->GetOpDesc();
   EXPECT_TRUE(AttrUtils::SetInt(op_desc, ATTR_NAME_IMPLY_TYPE, static_cast<uint32_t>(domi::ImplyType::TVM)));
 
-  std::vector<char> kernel_bin(64, '\0');
+  std::vector<char> kernel_bin(128, '\0');
   TBEKernelPtr kernel_handle = MakeShared<ge::OpKernelBin>(op_desc->GetName(), std::move(kernel_bin));
   EXPECT_TRUE(op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, kernel_handle));
   EXPECT_TRUE(AttrUtils::SetStr(op_desc, op_desc->GetName() + "_kernelname", op_desc->GetName()));
@@ -385,8 +385,8 @@ void InitKernelWithHandleTaskDef_TE(const ComputeGraphPtr &graph, domi::ModelTas
   task_def.set_stream_id(0);
 
   kernel_def.set_args_size(64);
-  string args(64, '1');
-  kernel_def.set_args(args.data(), 64);
+  string args(128, '1');
+  kernel_def.set_args(args.data(), 128);
 
   context.set_op_index(op_desc->GetId());
   context.set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));

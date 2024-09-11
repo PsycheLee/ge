@@ -164,4 +164,6 @@ void ReplaceTransShapePass::ReplaceControlEdges(NodePtr &old_node, NodePtr &new_
   CopyControlEdges(old_node, new_node);
   RemoveControlEdges(old_node);
 }
+
+REG_PASS_OPTION("ReplaceTransShapePass").LEVELS(OoLevel::kO0);
 }

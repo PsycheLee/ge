@@ -286,4 +286,6 @@ Status ConvertBatchAttrToUdfPass::Run(ge::ComputeGraphPtr graph) {
   GE_TIMESTAMP_EVENT_END(ConvertBatchAttrToUdfPass, trace_log.c_str());
   return SUCCESS;
 }
+
+REG_PASS_OPTION("ConvertBatchAttrToUdfPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

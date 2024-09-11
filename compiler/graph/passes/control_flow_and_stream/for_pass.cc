@@ -736,5 +736,6 @@ Status ForPass::UpdateForBodyInputMapping(const WhileInfo &while_info) {
 
   return SUCCESS;
 }
+REG_PASS_OPTION("ForPass").LEVELS(OoLevel::kO0);
 }  // namespace ge
 

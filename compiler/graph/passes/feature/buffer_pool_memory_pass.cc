@@ -720,4 +720,6 @@ NodePtr BufferPoolMemoryPass::BypassRefIoNodes(const NodePtr &node) {
          node->GetNamePtr(), op_type.c_str(), calc_node->GetNamePtr());
   return calc_node;
 }
+
+REG_PASS_OPTION("BufferPoolMemoryPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

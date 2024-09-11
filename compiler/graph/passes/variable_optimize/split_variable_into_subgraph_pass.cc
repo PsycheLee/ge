@@ -222,4 +222,6 @@ Status SplitVariableIntoSubgraphPass::CopyVarToSubgraph(const NodePtr &var, int3
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("SplitVariableIntoSubgraphPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

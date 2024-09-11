@@ -195,4 +195,6 @@ Status ConstantFuseSamePass::FuseConstNodes(ComputeGraphPtr &graph,
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("ConstantFuseSamePass").LEVELS(OoLevel::kO3);
 }  // namespace ge

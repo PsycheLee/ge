@@ -985,4 +985,6 @@ Status SwitchToStreamSwitchPass::UpdateControlFlowGroup(const ComputeGraphPtr &g
   GELOGD("SwitchToStreamSwitchPass Leave");
   return SUCCESS;
 }
+
+REG_PASS_OPTION("SwitchToStreamSwitchPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

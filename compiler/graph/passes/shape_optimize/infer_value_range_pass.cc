@@ -553,4 +553,6 @@ void InferValueRangePass::ConstructValueRange(const GeTensorPtr &left_tensor, co
     value_range.emplace_back(static_cast<int64_t>(*x), static_cast<int64_t>(*y));
   }
 }
+
+REG_PASS_OPTION("InferValueRangePass").LEVELS(OoLevel::kO1);
 }  // namespace ge

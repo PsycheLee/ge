@@ -41,4 +41,6 @@ Status UselessControlOutRemovePass::Run(NodePtr &node) {
 
   return SUCCESS;
 }
+
+REG_PASS_OPTION("UselessControlOutRemovePass").LEVELS(OoLevel::kO3);
 }  // namespace ge

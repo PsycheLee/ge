@@ -460,4 +460,6 @@ Status HcclContinuousMemcpyPass::ClearStatus() {
   node_num_map_.clear();
   return SUCCESS;
 }
+
+REG_PASS_OPTION("HcclContinuousMemcpyPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

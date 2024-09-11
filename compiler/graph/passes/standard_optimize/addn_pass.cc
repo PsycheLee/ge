@@ -39,4 +39,6 @@ Status AddNPass::Run(NodePtr &node) {
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("AddNPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

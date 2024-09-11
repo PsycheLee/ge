@@ -38,6 +38,7 @@
 #include "graph/preprocess/hccl_offline_option_builder.h"
 #include "graph/preprocess/root_graph_builder.h"
 #include "utils/file_utils.h"
+#include "register/optimization_option_registry.h"
 
 namespace {
 using json = nlohmann::json;
@@ -383,6 +384,8 @@ DEFINE_string(is_weight_clip, "1",
 "Optional;"
 "Ensure weight is finite by cliped when its datatype is floating-point data. 1(default): enable; 0: disable.");
 
+DEFINE_string(oo_level, "O3", "Optional; The optimization level of the graph optimizer");
+
 namespace ge {
 class GFlagUtils {
  public:
@@ -396,6 +399,12 @@ class GFlagUtils {
     std::stringstream os_help_info;
     std::stringstream cpu_help_info;
     GenHostEnvOsAndCpuHelpInfo(os_help_info, cpu_help_info);
+    std::vector<std::string> oo_help_info;
+    oo_help_info.resize(static_cast<size_t>(OoCategory::kEnd));
+    const auto ret = GenAndRegOptimizationOptions(oo_help_info);
+    if (ret == flgs::GF_FAILED) {
+      return ret;
+    }
     flgs::SetUsageMessage(
         "usage: atc <args>\n"
         "generate offline model example:\n"
@@ -412,6 +421,7 @@ class GFlagUtils {
         "                       5: convert ge dump txt file to JSON format;\n"
         "                       6: display model info;\n"
         "                       30: convert original graph to execute-om for nano(offline model)\n"
+        + oo_help_info[static_cast<size_t>(OoCategory::kGeneral)] +
         "\n[Input]\n"
         "  --distributed_cluster_build            build model for distribute mode or not\n"
         "  --model             Model file\n"
@@ -443,6 +453,7 @@ class GFlagUtils {
         "  --enable_graph_parallel        whether to enable parallel\n"
         "  --graph_parallel_option_path   parallel strategy configuration file\n"
         "  --cluster_config               logic cluster configuration of target environment\n"
+        + oo_help_info[static_cast<size_t>(OoCategory::kInput)] +
         "\n[Output]\n"
         "  --output            Output file path&name(needn't suffix, will add .om/.exeom automatically).\n"
         "                      If --mode is set to 30, an additional dbg file will be generated.\n"
@@ -453,7 +464,7 @@ class GFlagUtils {
         "                      \"node1:0:FP16;node2:1:FP32\", indicates setting the datatype of multiple out nodes.\n"
         "  --check_report      The pre-checking report file. Default value is: \"check_result.json\"\n"
         "  --json              The output json file path&name which is converted from a model\n" +
-        os_help_info.str() + cpu_help_info.str() +
+        os_help_info.str() + cpu_help_info.str() + oo_help_info[static_cast<size_t>(OoCategory::kOutput)] +
         "\n[Target]\n"
         "  --soc_version       The soc version.\n"
         "  --virtual_type      Set whether offline model can run on the virtual devices under compute "
@@ -462,6 +473,7 @@ class GFlagUtils {
         "  --core_type         Set core type AiCore or VectorCore. VectorCore: use vector core. "
         "Default value is: AiCore\n"
         "  --aicore_num        Set aicore num\n"
+        + oo_help_info[static_cast<size_t>(OoCategory::kTarget)] +
         "===== Advanced Functionality =====\n"
         "[Feature]\n"
         "  --out_nodes         Output nodes designated by users. Separate multiple nodes with semicolons (;)."
@@ -480,6 +492,7 @@ class GFlagUtils {
         "NC1HWC0, used with out_nodes. E.g.: \"true,true,false,true\"\n"
         "  --external_weight        Convert const to file constant, and save weight in file.\n"
         "                           0 (default): save weight in om.  1: save weight in file.\n"
+        + oo_help_info[static_cast<size_t>(OoCategory::kFeature)] +
         "\n[Model Tuning]\n"
         "  --disable_reuse_memory    The switch of reuse memory. Default value is : 0. "
         "0 means reuse memory, 1 means do not reuse memory.\n"
@@ -500,7 +513,9 @@ class GFlagUtils {
         "  --sparsity                Optional; enable structured sparse. 0(default): disable; 1: enable\n"
         "  --buffer_optimize         Set buffer optimize. Support \"l2_optimize\" (default), "
         "\"l1_optimize\", \"off_optimize\"\n"
-        "  --mdl_bank_path           Set the path of the custom repository generated after model tuning.\n"
+        "  --mdl_bank_path           Set the path of the custom repository generated after model tuning.\n" +
+        "  --oo_level                The graph optimization level. Support \"O1\", \"O3\"(default).\n"
+        + oo_help_info[static_cast<size_t>(OoCategory::kModelTuning)] +
         "\n[Operator Tuning]\n"
         "  --op_precision_mode     Set the path of operator precision mode configuration file (.ini)\n"
         "  --allow_hf32            enable hf32. false: disable; true: enable. (not support, reserved)\n"
@@ -522,6 +537,7 @@ class GFlagUtils {
         "  --optypelist_for_implmode    Appoint which op to select implmode, cooperated with op_select_implmode.\n"
         "                               Separate multiple nodes with commas (,). Use double quotation marks (\") "
         "to enclose each argument. E.g.: \"node_name1,node_name2\"\n"
+        + oo_help_info[static_cast<size_t>(OoCategory::kOperatorTuning)] +
         "\n[Debug]\n"
         "  --op_debug_level        Debug enable for TBE operator building.\n"
         "                          0 (default): Disable debug; 1: Enable TBE pipe_all, "
@@ -552,7 +568,8 @@ class GFlagUtils {
         "  --atomic_clean_policy    For selecting the atomic op clean memory policy.\n"
         "                           0 (default): centralized clean.  1: separate clean.\n"
         "  --deterministic          For deterministic calculation.\n"
-        "                           0 (default): deterministic off. 1: deterministic on.\n");
+        "                           0 (default): deterministic off. 1: deterministic on.\n"
+        + oo_help_info[static_cast<size_t>(OoCategory::kDebug)]);
 
     return flgs::ParseCommandLine(argc, argv);
   }
@@ -954,6 +971,23 @@ class GFlagUtils {
     }
 
     return true;
+  }
+
+  static flgs::GfStatus GenAndRegOptimizationOptions(std::vector<std::string> &oo_help_info) {
+    oo_help_info.resize(static_cast<size_t>(OoCategory::kEnd));
+    const auto &visible_opt_table = OptionRegistry::GetInstance().GetVisibleOptions(OoEntryPoint::kAtc);
+    for (const auto &opt : visible_opt_table) {
+      (void)ge::flgs::RegisterParamString(opt.first, "false", opt.second.help_text);
+      const auto iter = opt.second.show_infos.find(OoEntryPoint::kAtc);
+      GE_ASSERT_TRUE(iter != opt.second.show_infos.end(), "option [%s] not register help info", opt.first.c_str());
+      oo_help_info[static_cast<size_t>(iter->second.catagory)]
+          .append("  --")
+          .append(opt.first)
+          .append("           ")
+          .append(opt.second.help_text)
+          .append("\n");
+    }
+    return flgs::GF_SUCCESS;
   }
 };
 
@@ -1685,6 +1719,20 @@ Status GenerateSingleOp(const std::string& json_file_path) {
   return ret;
 }
 
+static Status AppendOptimizationOptions(std::map<std::string, std::string> &options) {
+  options.insert(std::pair<std::string, std::string>(OO_LEVEL, FLAGS_oo_level));
+  const auto &visible_opt_table = OptionRegistry::GetInstance().GetVisibleOptions(OoEntryPoint::kAtc);
+  for (const auto &opt : ge::flgs::GetUserOptions()) {
+    const auto iter = visible_opt_table.find(opt.first);
+    if (iter == visible_opt_table.end()) {
+      continue;
+    }
+    options.insert(std::pair<std::string, std::string>(iter->second.name, opt.second));
+    GELOGD("Insert optimization option:%s with value:%s success", iter->second.name.c_str(), opt.second.c_str());
+  }
+  return SUCCESS;
+}
+
 Status GenerateOmModel() {
   if (!CheckInputFormat()) {
     GELOGE(FAILED, "[Check][InputFormat]failed.");
@@ -1826,6 +1874,9 @@ Status GenerateOmModel() {
     options.insert(std::pair<std::string, std::string>(std::string(MODEL_RELATION_CONFIG),
                                                        FLAGS_model_relation_config));
   }
+
+  GE_ASSERT_SUCCESS(AppendOptimizationOptions(options), "Add optimization option failed");
+
   if ((!FLAGS_model_relation_config.empty() && (!FLAGS_shard_model_dir.empty()))) {
     if (OfflineModelConfigParser::Instance().ParserOfflineModelConfig(FLAGS_model_relation_config,
         FLAGS_shard_model_dir) != SUCCESS) {

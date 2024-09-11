@@ -123,5 +123,6 @@ Status CheckValidValueRange(const std::string &key, const std::string &value, co
 Status CheckIoReuseMemIndexesOption(const ComputeGraphPtr &compute_graph,
                                     const std::map<std::string, std::string> &options);
 Status CheckScreenPrinterOption(const std::map<std::string, std::string> &options);
+Status CheckOptimizationOptionValid(const std::map<std::string, std::string> &options);
 }
 #endif  // FRAMEWORK_DOMI_ATC_IR_COMMON_H_

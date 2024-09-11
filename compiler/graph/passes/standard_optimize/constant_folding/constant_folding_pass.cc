@@ -183,4 +183,6 @@ void ConstantFoldingPass::CollectCostTimeOfOpConstantFolding(const NodePtr &node
 string ConstantFoldingPass::GetPassName() const {
   return kPassName;
 }
+
+REG_PASS_OPTION("ConstantFoldingPass").SWITCH_OPT("ge.oo.constant_folding");
 }  // namespace ge

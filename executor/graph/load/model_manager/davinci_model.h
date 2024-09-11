@@ -465,6 +465,8 @@ class DavinciModel {
   void OnComputeDoneWithResult(const uint32_t data_id, uint32_t result, std::vector<Tensor> &outputs);
   void OnComputeDoneWithResultCallback(const std::shared_ptr<RunArgs> &args, const uint32_t data_id, uint32_t result,
                                        std::vector<Tensor> &outputs);
+  Status UpdateHbmFmMemBasesWithInnerMemory(uint8_t *mem_base, const size_t mem_size,
+                                            const size_t data_size);
   void ReturnSequenceResult(const std::shared_ptr<RunArgs> &args, const uint32_t data_id, OutputData &output_data,
                             bool seq_end_flag);
 

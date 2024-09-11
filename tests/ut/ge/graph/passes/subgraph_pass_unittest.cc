@@ -107,7 +107,7 @@ TEST_F(UtestGraphPassesSubgraphPass, add_memcpy_success) {
   }
 
   PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) SubgraphPass);
+  pass_managers.AddPass("SubgraphPass", new (std::nothrow) SubgraphPass);
   EXPECT_EQ(pass_managers.Run(graph), SUCCESS);
   EXPECT_FALSE(CheckMemcpyExist(graph));
   // TODO:
@@ -195,7 +195,7 @@ TEST_F(UtestGraphPassesSubgraphPass, while_subgraph_success) {
   }
 
   PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) SubgraphPass);
+  pass_managers.AddPass("SubgraphPass", new (std::nothrow) SubgraphPass);
   EXPECT_EQ(pass_managers.Run(graph), SUCCESS);
   EXPECT_FALSE(CheckMemcpyExist(graph));
   EXPECT_EQ(pass_managers.Run(subgraph1), SUCCESS);
@@ -262,7 +262,7 @@ TEST_F(UtestGraphPassesSubgraphPass, constant_case_subgraph_success) {
   }
 
   PassManager pass_managers;
-  pass_managers.AddPass("", new SubgraphPass);
+  pass_managers.AddPass("SubgraphPass", new SubgraphPass);
   EXPECT_EQ(pass_managers.Run(graph), SUCCESS);
   EXPECT_FALSE(CheckMemcpyExist(graph));
 }
@@ -320,7 +320,7 @@ TEST_F(UtestGraphPassesSubgraphPass, constant_while_subgraph_success) {
   }
 
   PassManager pass_managers;
-  pass_managers.AddPass("", new SubgraphPass);
+  pass_managers.AddPass("SubgraphPass", new SubgraphPass);
   // TODO:
   // EXPECT_EQ(pass_managers.Run(graph), SUCCESS);
   // EXPECT_TRUE(CheckMemcpyExist(graph));
@@ -448,7 +448,7 @@ TEST_F(UtestGraphPassesSubgraphPass, reassign_success) {
   }
 
   PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) SubgraphPass);
+  pass_managers.AddPass("SubgraphPass", new (std::nothrow) SubgraphPass);
   EXPECT_EQ(pass_managers.Run(graph), SUCCESS);
   EXPECT_FALSE(CheckMemcpyExist(graph));
   // TODO:
@@ -550,7 +550,7 @@ TEST_F(UtestGraphPassesSubgraphPass, while_body_success) {
   }
 
   PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) SubgraphPass);
+  pass_managers.AddPass("SubgraphPass", new (std::nothrow) SubgraphPass);
   EXPECT_EQ(pass_managers.Run(graph), SUCCESS);
   EXPECT_FALSE(CheckMemcpyExist(graph));
   EXPECT_EQ(CheckMemcpyNum(subgraph1), 3); // 1 for while input link to other nodes, 1 for data exchange in while-body
@@ -561,7 +561,7 @@ TEST_F(UtestGraphPassesSubgraphPass, while_body_success) {
     output_node->GetOpDesc()->MutableInputDesc(0)->SetShape(GeShape({-1,-1}));
     output_node->GetOpDesc()->MutableInputDesc(1)->SetShape(GeShape({-1,-1}));
     PassManager pass_managers;
-    pass_managers.AddPass("", new (std::nothrow) SubgraphPass);
+    pass_managers.AddPass("SubgraphPass", new (std::nothrow) SubgraphPass);
     EXPECT_EQ(pass_managers.Run(graph), SUCCESS);
   }
 }
@@ -600,7 +600,7 @@ TEST_F(UtestGraphPassesSubgraphPass, while_body_no_body_subgraph) {
   }
 
   PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) SubgraphPass);
+  pass_managers.AddPass("SubgraphPass", new (std::nothrow) SubgraphPass);
   EXPECT_NE(pass_managers.Run(graph), SUCCESS);
 }
 
@@ -626,7 +626,7 @@ TEST_F(UtestGraphPassesSubgraphPass, while_body_no_net_output) {
   graph->AddSubgraph(subgraph);
 
   PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) SubgraphPass);
+  pass_managers.AddPass("SubgraphPass", new (std::nothrow) SubgraphPass);
   EXPECT_NE(pass_managers.Run(graph), SUCCESS);
 }
 /*
@@ -656,7 +656,7 @@ TEST_F(UtestGraphPassesSubgraphPass, while_body_no_net_output) {
 TEST_F(UtestGraphPassesSubgraphPass, while_input_is_const_which_cross_paritioncall) {
   auto graph = gert::ShareGraph::WhileGraphInPartitionCall(true);
   PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) SubgraphPass);
+  pass_managers.AddPass("SubgraphPass", new (std::nothrow) SubgraphPass);
   EXPECT_EQ(pass_managers.Run(graph), SUCCESS);
   // TODO:
   // for (const auto &node : graph->GetAllNodes()) {
@@ -700,7 +700,7 @@ TEST_F(UtestGraphPassesSubgraphPass, while_input_is_const_which_cross_paritionca
 TEST_F(UtestGraphPassesSubgraphPass, condition_subgraph_symbol_conflict) {
   auto graph = gert::ShareGraph::IfWithKnownSubGraphAndMultiOutputs("test");
   PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) SubgraphPass);
+  pass_managers.AddPass("SubgraphPass", new (std::nothrow) SubgraphPass);
   EXPECT_EQ(pass_managers.Run(graph), SUCCESS);
   for (const auto &node : graph->GetAllNodes()) {
     if (node->GetType() == IF) {
@@ -774,7 +774,7 @@ TEST_F(UtestGraphPassesSubgraphPass, hcom_to_netoutput_discard_reuse_input_attr)
   subgraph->SetParentNode(p1);
   ge::AttrUtils::SetInt(main_graph->FindNode("data_0")->GetOpDesc(), "index", 0);
   PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) SubgraphPass);
+  pass_managers.AddPass("SubgraphPass", new (std::nothrow) SubgraphPass);
   EXPECT_EQ(pass_managers.Run(subgraph), SUCCESS);
   EXPECT_NE(subgraph->FindNode("output_1_input_0_Memcpy"), nullptr);
   bool after_reuse_flag = false;

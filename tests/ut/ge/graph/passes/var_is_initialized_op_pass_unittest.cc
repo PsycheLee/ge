@@ -665,7 +665,7 @@ TEST_F(UTEST_graph_passes_var_is_initialized_op_pass, init_before_VarIsInitializ
   ge::GEPass ge_pass(graph);
   ge::NamesToPass names_to_pass;
   VarIsInitializedOpPass var_pass;
-  names_to_pass.emplace_back("VarIsInit", &var_pass);
+  names_to_pass.emplace_back("VarIsInitializedOpPass", &var_pass);
   EXPECT_EQ(ge_pass.Run(names_to_pass), SUCCESS);
 
   auto var_is_init1 = graph->FindNode("var_is_init1");
@@ -688,7 +688,7 @@ TEST_F(UTEST_graph_passes_var_is_initialized_op_pass, init_after_VarIsInitialize
   ge::GEPass ge_pass(graph);
   ge::NamesToPass names_to_pass;
   VarIsInitializedOpPass var_pass;
-  names_to_pass.emplace_back("VarIsInit", &var_pass);
+  names_to_pass.emplace_back("VarIsInitializedOpPass", &var_pass);
   EXPECT_EQ(ge_pass.Run(names_to_pass), SUCCESS);
 
   auto var_is_init1 = graph->FindNode("var_is_init1");
@@ -715,7 +715,7 @@ TEST_F(UTEST_graph_passes_var_is_initialized_op_pass, init_parallel_VarIsInitial
   ge::GEPass ge_pass(graph);
   ge::NamesToPass names_to_pass;
   VarIsInitializedOpPass var_pass;
-  names_to_pass.emplace_back("VarIsInit", &var_pass);
+  names_to_pass.emplace_back("VarIsInitializedOpPass", &var_pass);
   EXPECT_EQ(ge_pass.Run(names_to_pass), SUCCESS);
 
   auto var_is_init1 = graph->FindNode("var_is_init1");
@@ -747,7 +747,7 @@ TEST_F(UTEST_graph_passes_var_is_initialized_op_pass, init_delivering) {
   ge::GEPass ge_pass(graph);
   ge::NamesToPass names_to_pass;
   VarIsInitializedOpPass var_pass;
-  names_to_pass.emplace_back("VarIsInit", &var_pass);
+  names_to_pass.emplace_back("VarIsInitializedOpPass", &var_pass);
   EXPECT_EQ(ge_pass.Run(names_to_pass), SUCCESS);
   std::map<std::string, std::set<std::string>> nodes_to_inited_vars({{"var1", {}},
                                                                      {"const1", {}},

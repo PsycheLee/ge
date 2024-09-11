@@ -67,6 +67,7 @@ struct MemLayoutConflictUtil {
   static bool IsContinuousInput(const NodePtr &node);
   static bool IsContinuousInput(const Node *node);
   static bool IsContinuousOutput(const NodePtr &node);
+  static bool IsContinuousOutput(const Node *node);
   static bool IsContainTargetType(const SmallVector<AnchorAttribute, ATTR_BIT_MAX_LEN> &type,
                                   const AnchorAttribute &target_type);
   static int64_t GetAnchorMemType(const NodePtr &node, const IOType io_type, const uint32_t index);

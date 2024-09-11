@@ -1689,6 +1689,49 @@ ComputeGraphPtr BuildPhonyConcatCascated() {
   return root_graph;
 }
 
+//          a
+//          |
+//          b   c
+//           \ /
+//           pc1
+//            |
+//            d
+//            |
+//         netoutput
+//
+ComputeGraphPtr BuildPhonyConcatSizeLessThanSumOfAllInputs() {
+  auto builder = block_mem_ut::GraphBuilder("root_graph");
+  const auto &a = builder.AddNode("a", ADD, 1, 1, 1, {60});
+  const auto &b = builder.AddNode("b", ADD, 1, 1, 1, {60});
+  const auto &c = builder.AddNode("c", ADD, 1, 1, 1, {60});
+  const auto &d = builder.AddNode("d", ADD, 1, 1, 1, {120});
+  const auto &pc1 = builder.AddNode("pc1", "PhonyConcat", 2, 1, 1, {120});
+  const auto &netoutput = builder.AddNode("partitioncall_0_netoutput", NETOUTPUT, 1, 0, 1, {120});
+
+  int64_t mem_size = 0;
+  BlockMemAssigner::GetTensorSize(*b->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  mem_size = (mem_size + 32) / 32 * 32 + 32;
+
+  TensorUtils::SetSize(*a->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  TensorUtils::SetSize(*b->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  TensorUtils::SetSize(*c->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+
+  builder.AddDataEdge(a, 0, b, 0);
+  builder.AddDataEdge(b, 0, pc1, 0);
+  builder.AddDataEdge(c, 0, pc1, 1);
+  builder.AddDataEdge(pc1, 0, d, 0);
+  builder.AddDataEdge(d, 0, netoutput, 0);
+
+  (void)AttrUtils::SetBool(pc1->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+  (void)AttrUtils::SetBool(pc1->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
+  (void)AttrUtils::SetBool(pc1->GetOpDesc(), ATTR_NAME_NOTASK, true);
+  (void)ge::AttrUtils::SetInt(pc1->GetOpDesc(), ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
+  const auto &root_graph = builder.GetGraph();
+
+  root_graph->TopologicalSorting();
+  return root_graph;
+}
+
 //    a   b
 //     \ /
 //     hcom

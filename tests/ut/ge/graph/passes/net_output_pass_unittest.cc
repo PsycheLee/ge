@@ -149,7 +149,7 @@ TEST_F(UtestGraphPassesNetOutputPass, add_ctrl_edge_for_netout_from_leaf_success
   std::vector<std::pair<ge::NodePtr, int32_t>> output_nodes = {{relu3, 0}};
   compute_graph->SetGraphOutNodesInfo(output_nodes);
   ge::PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) NetOutputPass);
+  pass_managers.AddPass("NetOutputPass", new (std::nothrow) NetOutputPass);
   Status status = pass_managers.Run(compute_graph);
   EXPECT_EQ(status, ge::SUCCESS);
   // check contain netoutput
@@ -194,7 +194,7 @@ TEST_F(UtestGraphPassesNetOutputPass, only_target_node_success) {
   std::vector<ge::NodePtr> target_nodes = {mul1, mul2};
   compute_graph->SetGraphTargetNodesInfo(target_nodes);
   ge::PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) NetOutputPass);
+  pass_managers.AddPass("NetOutputPass", new (std::nothrow) NetOutputPass);
   Status status = pass_managers.Run(compute_graph);
   EXPECT_EQ(status, ge::SUCCESS);
   // check contain netoutput
@@ -250,7 +250,7 @@ TEST_F(UtestGraphPassesNetOutputPass, targets_with_retval_success) {
   }
 
   ge::PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) NetOutputPass);
+  pass_managers.AddPass("NetOutputPass", new (std::nothrow) NetOutputPass);
   Status status = pass_managers.Run(compute_graph);
   EXPECT_EQ(status, ge::SUCCESS);
   // check contain netoutput
@@ -294,7 +294,7 @@ TEST_F(UtestGraphPassesNetOutputPass, output_node_and_target_node_no_duplicate_s
   std::vector<std::pair<ge::NodePtr, int32_t>> output_nodes = {{relu3, 0}};
   compute_graph->SetGraphOutNodesInfo(output_nodes);
   ge::PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) NetOutputPass);
+  pass_managers.AddPass("NetOutputPass", new (std::nothrow) NetOutputPass);
   Status status = pass_managers.Run(compute_graph);
   EXPECT_EQ(status, ge::SUCCESS);
   // check contain netoutput
@@ -342,7 +342,7 @@ TEST_F(UtestGraphPassesNetOutputPass, output_node_and_target_node_duplicate_succ
   std::vector<std::pair<ge::NodePtr, int32_t>> output_nodes = {{mul1, 0}, {mul2, 0}};
   compute_graph->SetGraphOutNodesInfo(output_nodes);
   ge::PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) NetOutputPass);
+  pass_managers.AddPass("NetOutputPass", new (std::nothrow) NetOutputPass);
   Status status = pass_managers.Run(compute_graph);
   EXPECT_EQ(status, ge::SUCCESS);
   // check contain netoutput
@@ -392,7 +392,7 @@ TEST_F(UtestGraphPassesNetOutputPass, net_output_node_and_target_node_success) {
   compute_graph->SetGraphTargetNodesInfo(target_nodes);
 
   ge::PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) NetOutputPass);
+  pass_managers.AddPass("NetOutputPass", new (std::nothrow) NetOutputPass);
   Status status = pass_managers.Run(compute_graph);
   EXPECT_EQ(status, ge::SUCCESS);
   // check contain netoutput
@@ -456,7 +456,7 @@ TEST_F(UtestGraphPassesNetOutputPass, net_output_node_and_output_nodes_and_targe
   std::vector<std::pair<ge::NodePtr, int32_t>> output_nodes = {{mul1, 0}, {mul2, 0}};
   compute_graph->SetGraphOutNodesInfo(output_nodes);
   ge::PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) NetOutputPass);
+  pass_managers.AddPass("NetOutputPass", new (std::nothrow) NetOutputPass);
   Status status = pass_managers.Run(compute_graph);
   EXPECT_EQ(status, ge::SUCCESS);
   // check contain netoutput
@@ -512,7 +512,7 @@ TEST_F(UtestGraphPassesNetOutputPass, net_output_node_and_output_nodes_and_targe
   std::vector<std::pair<ge::NodePtr, int32_t>> output_nodes = {{mul1, 0}};
   compute_graph->SetGraphOutNodesInfo(output_nodes);
   ge::PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) NetOutputPass);
+  pass_managers.AddPass("NetOutputPass", new (std::nothrow) NetOutputPass);
   Status status = pass_managers.Run(compute_graph);
   EXPECT_EQ(status, ge::SUCCESS);
   // check contain netoutput
@@ -576,7 +576,7 @@ TEST_F(UtestGraphPassesNetOutputPass, net_output_node_and_output_nodes_and_targe
   std::vector<std::pair<ge::NodePtr, int32_t>> output_nodes = {{mul1, 0}};
   compute_graph->SetGraphOutNodesInfo(output_nodes);
   ge::PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) NetOutputPass);
+  pass_managers.AddPass("NetOutputPass", new (std::nothrow) NetOutputPass);
   Status status = pass_managers.Run(compute_graph);
   EXPECT_EQ(status, ge::SUCCESS);
   // check contain netoutput
@@ -620,7 +620,7 @@ TEST_F(UtestGraphPassesNetOutputPass, no_output_no_target_no_retval_success) {
   std::vector<std::pair<ge::NodePtr, int32_t>> output_nodes = {{mul1, 0}, {mul2, 0}};
   compute_graph->SetGraphOutNodesInfo(output_nodes);
   ge::PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) NetOutputPass);
+  pass_managers.AddPass("NetOutputPass", new (std::nothrow) NetOutputPass);
   Status status = pass_managers.Run(compute_graph);
   EXPECT_EQ(status, ge::SUCCESS);
 }
@@ -629,7 +629,7 @@ TEST_F(UtestGraphPassesNetOutputPass, no_output_no_target_no_retval_no_outnodes_
   ge::ComputeGraphPtr compute_graph = build_graph();
 
   ge::PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) NetOutputPass);
+  pass_managers.AddPass("NetOutputPass", new (std::nothrow) NetOutputPass);
   Status status = pass_managers.Run(compute_graph);
   EXPECT_EQ(status, ge::SUCCESS);
 
@@ -652,7 +652,7 @@ TEST_F(UtestGraphPassesNetOutputPass, user_out_node_success) {
   compute_graph->SetGraphOutNodesInfo(output_nodes);
 
   ge::PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) NetOutputPass);
+  pass_managers.AddPass("NetOutputPass", new (std::nothrow) NetOutputPass);
   Status status = pass_managers.Run(compute_graph);
   EXPECT_EQ(status, ge::SUCCESS);
   NodePtr net_out_node = compute_graph->FindNode(NODE_NAME_NET_OUTPUT);
@@ -698,7 +698,7 @@ TEST_F(UtestGraphPassesNetOutputPass, retval_node_for_out_success) {
   }
 
   ge::PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) NetOutputPass);
+  pass_managers.AddPass("NetOutputPass", new (std::nothrow) NetOutputPass);
   Status status = pass_managers.Run(compute_graph);
   EXPECT_EQ(status, ge::SUCCESS);
   NodePtr net_out_node = compute_graph->FindNode(NODE_NAME_NET_OUTPUT);
@@ -748,7 +748,7 @@ TEST_F(UtestGraphPassesNetOutputPass, check_order_and_const_flag_success) {
   GraphUtils::AddEdge(mul2->GetOutDataAnchor(0), retval_node2->GetInDataAnchor(0));
 
   ge::PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) NetOutputPass);
+  pass_managers.AddPass("NetOutputPass", new (std::nothrow) NetOutputPass);
   Status status = pass_managers.Run(compute_graph);
   EXPECT_EQ(status, ge::SUCCESS);
   NodePtr net_out_node = compute_graph->FindNode(NODE_NAME_NET_OUTPUT);
@@ -803,7 +803,7 @@ TEST_F(UtestGraphPassesNetOutputPass, retval_node_check_fail) {
   }
 
   ge::PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) NetOutputPass);
+  pass_managers.AddPass("NetOutputPass", new (std::nothrow) NetOutputPass);
   Status status = pass_managers.Run(compute_graph);
   EXPECT_EQ(status, ge::INTERNAL_ERROR);
   NodePtr net_out_node = compute_graph->FindNode(NODE_NAME_NET_OUTPUT);
@@ -818,7 +818,7 @@ TEST_F(UtestGraphPassesNetOutputPass, out_node_update_desc_check_fail) {
   EXPECT_NE(netout_node, nullptr);
 
   ge::PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) NetOutputPass);
+  pass_managers.AddPass("NetOutputPass", new (std::nothrow) NetOutputPass);
   Status status = pass_managers.Run(compute_graph);
   EXPECT_EQ(status, ge::SUCCESS);
 }
@@ -838,7 +838,7 @@ TEST_F(UtestGraphPassesNetOutputPass, out_node_remove_check_fail) {
   EXPECT_EQ(mul1, nullptr);
 
   ge::PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) NetOutputPass);
+  pass_managers.AddPass("NetOutputPass", new (std::nothrow) NetOutputPass);
   Status status = pass_managers.Run(compute_graph);
   EXPECT_EQ(status, ge::SUCCESS);
 }
@@ -853,7 +853,7 @@ TEST_F(UtestGraphPassesNetOutputPass, clear_weight) {
 TEST_F(UtestGraphPassesNetOutputPass, try_to_set_output_node_info) {
   ge::ComputeGraphPtr compute_graph = build_graph();
   ge::PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) NetOutputPass);
+  pass_managers.AddPass("NetOutputPass", new (std::nothrow) NetOutputPass);
 
   auto &net_out_nodes = GetLocalOmgContext().net_out_nodes;
   net_out_nodes.clear();
@@ -960,7 +960,7 @@ TEST_F(UtestGraphPassesNetOutputPass, TryToSetOutputMaxSizeSuccess) {
   net_out_nodes.clear();
 
   ge::PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) NetOutputPass);
+  pass_managers.AddPass("NetOutputPass", new (std::nothrow) NetOutputPass);
   map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
 
   GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
@@ -1006,7 +1006,7 @@ TEST_F(UtestGraphPassesNetOutputPass, TryToSetOutputMaxSizeSuccess) {
 TEST_F(UtestGraphPassesNetOutputPass, TryToSetOutputMaxSizeInvalidOption) {
   ge::ComputeGraphPtr compute_graph = build_graph();
   ge::PassManager pass_managers;
-  pass_managers.AddPass("", new (std::nothrow) NetOutputPass);
+  pass_managers.AddPass("NetOutputPass", new (std::nothrow) NetOutputPass);
   map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
 
   GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){

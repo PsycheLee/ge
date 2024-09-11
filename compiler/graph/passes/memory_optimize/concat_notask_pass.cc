@@ -628,4 +628,5 @@ void ConcatNotaskPass::GetFirstOutAnchorNotInDeleteList(const ge::InDataAnchorPt
   return;
 }
 
+REG_PASS_OPTION("ConcatNotaskPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

@@ -40,4 +40,6 @@ Status DropOutPass::Run(NodePtr &node) {
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("DropOutPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

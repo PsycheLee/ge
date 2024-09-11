@@ -623,9 +623,6 @@ void GEPass::AddGlobalImmediateRepassNodeToQueueIfSeen(GraphLevelState &graph_st
 
 NamesToPass GEPass::FilterDisabledOptimizations(const NamesToPass &names_to_passes) {
   const auto &disabled_optimizations = PassUtils::GetDisabledOptimizations();
-  if (disabled_optimizations.empty()) {
-    return names_to_passes;
-  }
   NamesToPass filtered_names_to_passes;
   for (const auto &name_and_pass : names_to_passes) {
     if (PassUtils::IsOptimizationDisabled(disabled_optimizations, name_and_pass.first)) {

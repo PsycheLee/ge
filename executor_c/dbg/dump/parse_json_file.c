@@ -187,7 +187,7 @@ static bool IsValidDumpConfig(DumpConfig *config) {
 
 static void ConvertDumpModeCfg(CJsonObj *json, DumpConfig *dumpCfg) {
   uint32_t dumpMode = DUMP_MODE_INVALID;
-  char *dumpModeStr = "";
+  const char *dumpModeStr = "";
   CJsonObj *dumpModeJson = GetCJsonSubObj(json, DBG_DUMP_MODE);
   if (dumpModeJson != NULL) {
     if (CJsonIsString(dumpModeJson)) {
@@ -212,7 +212,7 @@ static void ConvertDumpModeCfg(CJsonObj *json, DumpConfig *dumpCfg) {
 
 static void ConvertDumpDebugCfg(CJsonObj *json, DumpConfig *dumpCfg) {
   uint32_t dumpDebug = DUMP_DEBUG_SWITCH_INVALID;
-  char *dumpDebugStr = "";
+  const char *dumpDebugStr = "";
   CJsonObj * dumpDebugJson = GetCJsonSubObj(json, DBG_DUMP_DEBUG);
   if (dumpDebugJson != NULL) {
     if (CJsonIsString(dumpDebugJson)) {
@@ -235,7 +235,7 @@ static void ConvertDumpDebugCfg(CJsonObj *json, DumpConfig *dumpCfg) {
 
 static void ConvertDumpSceneCfg(CJsonObj *json, DumpConfig *dumpCfg) {
   uint32_t dumpScene = DUMP_SCENE_INVALID;
-  char *dumpSceneStr = "";
+  const char *dumpSceneStr = "";
   CJsonObj * dumpSceneJson = GetCJsonSubObj(json, DBG_DUMP_SCENE);
   if (dumpSceneJson != NULL) {
     if (CJsonIsString(dumpSceneJson)) {
@@ -260,7 +260,7 @@ static void ConvertDumpSceneCfg(CJsonObj *json, DumpConfig *dumpCfg) {
 
 static void ConvertDumpDataCfg(CJsonObj *json, DumpConfig *dumpCfg) {
   uint32_t dumpData = DUMP_DATA_INVALID;
-  char *dumpDataStr = "";
+  const char *dumpDataStr = "";
   CJsonObj *dumpDataJson = GetCJsonSubObj(json, DBG_DUMP_DATA);
   if (dumpDataJson != NULL) {
     if (CJsonIsString(dumpDataJson)) {
@@ -282,7 +282,7 @@ static void ConvertDumpDataCfg(CJsonObj *json, DumpConfig *dumpCfg) {
 }
 
 static Status ConvertDumpPathCfg(CJsonObj *json, DumpConfig *dumpCfg) {
-  char *dumpPathStr = "";
+  const char *dumpPathStr = "";
   CJsonObj *dumpPathJson = GetCJsonSubObj(json, DBG_DUMP_PATH);
   if (dumpPathJson != NULL) {
     if (CJsonIsString(dumpPathJson)) {
@@ -299,7 +299,7 @@ static Status ConvertDumpPathCfg(CJsonObj *json, DumpConfig *dumpCfg) {
 
 static void ConvertDumpOpSwtichCfg(CJsonObj *json, DumpConfig *dumpCfg) {
   uint32_t dumpOpSwitch = DUMP_OP_SWITCH_INVALID;
-  char *dumpOpSwitchStr = "";
+  const char *dumpOpSwitchStr = "";
   CJsonObj * dumpOpSwitchJson = GetCJsonSubObj(json, DBG_DUMP_OP_SWITCH);
   if (dumpOpSwitchJson != NULL) {
     if (CJsonIsString(dumpOpSwitchJson)) {
@@ -322,7 +322,7 @@ static void ConvertDumpOpSwtichCfg(CJsonObj *json, DumpConfig *dumpCfg) {
 static Status GetModelNameDumpConfig(CJsonObj *jsonObjIt, ModelDumpConfig *modelDumpConfig,
                                      size_t index) {
   CJsonObj *modelNameJson = GetCJsonSubObj(jsonObjIt, DBG_DUMP_MODE_NAME);
-  char *modelNameStr = "";
+  const char *modelNameStr = "";
   if (modelNameJson != NULL) {
     if (CJsonIsString(modelNameJson)){
       modelNameStr = GetCJsonString(modelNameJson);
@@ -353,7 +353,7 @@ static Status GetModelLayerDumpConfig(CJsonObj *jsonObjIt, ModelDumpConfig *mode
   modelDumpConfig->is_layer_null = true;
   size_t layerSize = GetCJsonArraySize(layerJson);
   for (size_t i = 0; i < layerSize; ++i) {
-    char *layerStr = "";
+    const char *layerStr = "";
     CJsonObj *jsonObjIter = CJsonArrayAt(layerJson, i);
     if (jsonObjIter != NULL) {
       if (CJsonIsString(jsonObjIter)){

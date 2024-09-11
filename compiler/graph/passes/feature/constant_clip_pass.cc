@@ -208,4 +208,6 @@ NodePtr ConstantClipPass::CreateClipNode(const NodePtr &node) {
       clip_node->GetName().c_str(), const_min_node->GetName().c_str(), const_max_node->GetName().c_str());
   return clip_node;
 }
+
+REG_PASS_OPTION("ConstantClipPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

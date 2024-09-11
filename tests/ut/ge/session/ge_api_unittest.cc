@@ -27,6 +27,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "register/ops_kernel_builder_registry.h"
 #include "register/node_converter_registry.h"
+#include "register/optimization_option_registry.h"
 
 #include "macro_utils/dt_public_unscope.h"
 #include "depends/runtime/src/runtime_stub.h"
@@ -103,6 +104,10 @@ class UtestGeApi : public testing::Test {
     OperatorFactoryImpl::RegisterInferShapeFunc("Data", [](Operator &op) {return GRAPH_SUCCESS;});
     OperatorFactoryImpl::RegisterInferShapeFunc("Add", [](Operator &op) {return GRAPH_SUCCESS;});
     OperatorFactoryImpl::RegisterInferShapeFunc("NetOutput", [](Operator &op) {return GRAPH_SUCCESS;});
+    GetThreadLocalContext().SetGlobalOption({});
+    GetThreadLocalContext().SetSessionOption({});
+    GetThreadLocalContext().SetGraphOption({});
+    GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
   }
 
   void TearDown() override {
@@ -891,6 +896,7 @@ TEST_F(UtestGeApi, run_graph_with_stream_with_dynamic) {
 
   std::map<std::string, std::string> options;
   options[ge::OPTION_GRAPH_RUN_MODE] = "0";
+  options[ge::OO_LEVEL] = "O3";
   ge::GetThreadLocalContext().SetGraphOption(options);
   EXPECT_EQ(GEInitialize(options), SUCCESS);
   Session session(options);
@@ -1291,5 +1297,92 @@ TEST_F(UtestGeApi, PaRemapped_test) {
   EXPECT_NE(session.CompileGraph(graph_id), SUCCESS);
   EXPECT_NE(session.PaRemapped(0UL, 0UL, 64UL), SUCCESS);
   EXPECT_EQ(GEFinalize(), SUCCESS);
+}
+
+TEST_F(UtestGeApi, ge_session_oo_init) {
+  std::map<std::string, std::string> global_options;
+  global_options.emplace(OO_LEVEL, "O3");
+  global_options.emplace(OO_CONSTANT_FOLDING, "false");
+  EXPECT_EQ(GEInitialize(global_options), SUCCESS);
+
+  std::map<std::string, std::string> session_options;
+  session_options.emplace(OO_LEVEL, "O3");
+  session_options.emplace(OO_CONSTANT_FOLDING, "false");
+  Session session(session_options);
+
+  GraphId graph_id = 1;
+  ComputeGraphPtr compute_graph = gert::ShareGraph::AicoreGraph();
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  std::map<std::string, std::string> graph_options;
+  graph_options.emplace(OO_LEVEL, "O1");
+  graph_options.emplace(OO_CONSTANT_FOLDING, "true");
+  EXPECT_EQ(session.AddGraph(graph_id, graph, graph_options), SUCCESS);
+
+  vector<Tensor> inputs;
+  vector<Tensor> outputs;
+  EXPECT_NE(session.RunGraph(graph_id, inputs, outputs), SUCCESS);
+  std::string opt_value;
+  EXPECT_EQ(GetThreadLocalContext().GetOo().GetValue(OO_CONSTANT_FOLDING, opt_value), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(opt_value, "true");
+
+  EXPECT_EQ(session.RemoveGraph(graph_id), SUCCESS);
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+
+  GetThreadLocalContext().SetGlobalOption({});
+  GetThreadLocalContext().SetSessionOption({});
+  GetThreadLocalContext().SetGraphOption({});
+  GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
+}
+
+TEST_F(UtestGeApi, GEInitialize_oo_init_param_invalid) {
+  std::map<std::string, std::string> global_options;
+  global_options.emplace(OO_LEVEL, "O4");
+  global_options.emplace(OO_CONSTANT_FOLDING, "false");
+  EXPECT_NE(GEInitialize(global_options), SUCCESS);
+
+  global_options[OO_LEVEL] = "O1";
+  global_options[OO_CONSTANT_FOLDING] = "False";
+  EXPECT_NE(GEInitialize(global_options), SUCCESS);
+
+  global_options[OO_LEVEL] = "O1";
+  global_options[OO_CONSTANT_FOLDING] = "0";
+  EXPECT_NE(GEInitialize(global_options), SUCCESS);
+
+  GetThreadLocalContext().SetGlobalOption({});
+  GetThreadLocalContext().SetSessionOption({});
+  GetThreadLocalContext().SetGraphOption({});
+  GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
+}
+
+TEST_F(UtestGeApi, Session_oo_init_param_invalid) {
+  std::map<std::string, std::string> global_options;
+  EXPECT_EQ(GEInitialize(global_options), SUCCESS);
+
+  std::map<std::string, std::string> session_options;
+  Session session(session_options);
+
+
+  GraphId graph_id = 1;
+  ComputeGraphPtr compute_graph = gert::ShareGraph::AicoreGraph();
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  std::map<std::string, std::string> graph_options;
+  graph_options[OO_LEVEL] = "O4";
+  graph_options[OO_CONSTANT_FOLDING] = "false";
+  EXPECT_NE(session.AddGraph(graph_id, graph, graph_options), SUCCESS);
+
+  graph_options[OO_LEVEL] = "O1";
+  graph_options[OO_CONSTANT_FOLDING] = "False";
+  EXPECT_NE(session.AddGraph(graph_id, graph, graph_options), SUCCESS);
+
+  graph_options[OO_LEVEL] = "O1";
+  graph_options[OO_CONSTANT_FOLDING] = "0";
+  EXPECT_NE(session.AddGraph(graph_id, graph, graph_options), SUCCESS);
+
+  GetThreadLocalContext().SetGlobalOption({});
+  GetThreadLocalContext().SetSessionOption({});
+  GetThreadLocalContext().SetGraphOption({});
+  GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
 }
 }  // namespace ge

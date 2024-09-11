@@ -664,4 +664,6 @@ Status FlowCtrlPass::AddNoopAfterSwitchToCtrlAssign(ComputeGraphPtr &compute_gra
 
   return SUCCESS;
 }
+
+REG_PASS_OPTION("FlowCtrlPass").LEVELS(OoLevel::kO1);
 }  // namespace ge

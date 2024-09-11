@@ -13,6 +13,7 @@
 #include "framework/common/ge_inner_error_codes.h"
 #include "graph/compute_graph.h"
 #include "graph/op_desc.h"
+#include "pne/data_flow_graph/compile_config_json.h"
 #include "proto/udf_def.pb.h"
 #include "udf_model.h"
 
@@ -29,6 +30,9 @@ class UdfModelBuilder {
   Status Build(UdfModel &udf_model) const;
 
  private:
+  Status BuildFlowFuncOp(const OpDescPtr &op_desc, const bool is_heavy_load, const ComputeGraphPtr &graph,
+                         const std::vector<CompileConfigJson::BufCfg> &buffer_configs, UdfModel &udf_model) const;
+
   Status SetDeployResource(const OpDescPtr &op_desc, UdfModel &udf_model, bool is_heavy_load,
                            const std::string &resource_type) const;
 

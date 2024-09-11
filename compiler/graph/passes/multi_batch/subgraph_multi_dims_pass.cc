@@ -146,4 +146,6 @@ Status SubgraphMultiDimsPass::CreateUpdateTensorDescNodes(const ComputeGraphPtr 
   GELOGD("CreateUpdateTensorDescNodes end for subgraph[%s].", subgraph->GetName().c_str());
   return SUCCESS;
 }
+
+REG_PASS_OPTION("SubgraphMultiDimsPass").LEVELS(OoLevel::kO1);
 }  // namespace ge

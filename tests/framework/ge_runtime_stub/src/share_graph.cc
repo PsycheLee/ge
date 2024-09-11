@@ -6605,6 +6605,406 @@ ge::ComputeGraphPtr ShareGraph::ConcatV2ConstDependencyGraph() {
   netoutput->GetOpDesc()->SetSrcIndex({0});
   return graph;
 }
+
+/*
+ *    data1 data2   data3     datan
+ *       \    |     /    ...  /
+ *           IFA
+ *            |
+ *         netoutput
+ *
+ */
+ge::ComputeGraphPtr ShareGraph::IFASingleGraph() {
+  // root
+  std::vector<int64_t> query_shape = {1, 1, 3, 2};
+  auto data0 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_NCHW, DT_FLOAT16, query_shape)
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .Attr(ATTR_NAME_INDEX, 0)
+                   .Build("data0");
+  data0->SetOutputOffset({0});
+  std::vector<int64_t> key_shape = {3, 2};
+  auto data1 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_NCHW, DT_FLOAT16, key_shape)
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .Attr(ATTR_NAME_INDEX, 1)
+                   .Build("data1");
+  data1->SetOutputOffset({128});
+  auto data2 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_NCHW, DT_FLOAT16, key_shape)
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .Attr(ATTR_NAME_INDEX, 2)
+                   .Build("data2");
+  data2->SetOutputOffset({256});
+  auto data3 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_NCHW, DT_FLOAT16, key_shape)
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .Attr(ATTR_NAME_INDEX, 3)
+                   .Build("data3");
+  data3->SetOutputOffset({384});
+  auto data4 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_NCHW, DT_FLOAT16, key_shape)
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .Attr(ATTR_NAME_INDEX, 4)
+                   .Build("data4");
+  data4->SetOutputOffset({512});
+  auto data5 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_NCHW, DT_FLOAT16, key_shape)
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .Attr(ATTR_NAME_INDEX, 5)
+                   .Build("data5");
+  data5->SetOutputOffset({640});
+  auto data6 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_NCHW, DT_FLOAT16, key_shape)
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .Attr(ATTR_NAME_INDEX, 6)
+                   .Build("data6");
+  data6->SetOutputOffset({768});
+  std::vector<int64_t> mask_shape = {1};
+  auto data7 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_NCHW, DT_FLOAT16, mask_shape)
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .Attr(ATTR_NAME_INDEX, 7)
+                   .Build("data7");
+  data7->SetOutputOffset({896});
+  auto data8 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_NCHW, DT_FLOAT16, key_shape)
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .Attr(ATTR_NAME_INDEX, 8)
+                   .Build("data8");
+  data8->SetOutputOffset({928});
+  auto data9 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_NCHW, DT_FLOAT16, key_shape)
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .Attr(ATTR_NAME_INDEX, 9)
+                   .Build("data9");
+  data9->SetOutputOffset({1056});
+  auto ifa = OP_CFG("IncreFlashAttention").TensorDesc(FORMAT_NCHW, DT_FLOAT16, key_shape)
+      .Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF")
+      .InCnt(19).OutCnt(1).Build("IncreFlashAttention");
+
+  DEF_GRAPH(test) {
+    CHAIN(NODE(data0)->NODE(ifa)->NODE("netoutput", "NetOutput"));
+    CHAIN(NODE(data1)->EDGE(0, 1)->NODE(ifa));
+    CHAIN(NODE(data2)->EDGE(0, 2)->NODE(ifa));
+    CHAIN(NODE(data2)->EDGE(0, 3)->NODE(ifa));
+    CHAIN(NODE(data2)->EDGE(0, 4)->NODE(ifa));
+    CHAIN(NODE(data2)->EDGE(0, 5)->NODE(ifa));
+    CHAIN(NODE(data2)->EDGE(0, 6)->NODE(ifa));
+    CHAIN(NODE(data2)->EDGE(0, 9)->NODE(ifa));
+    CHAIN(NODE(data2)->EDGE(0, 15)->NODE(ifa));
+    CHAIN(NODE(data2)->EDGE(0, 16)->NODE(ifa));
+  };
+
+  auto graph = ToComputeGraph(test);
+  auto ifa_node = graph->FindNode("IncreFlashAttention");
+  auto netoutput = graph->FindNode("netoutput");
+
+  // set concatv2 shape and IR info
+  auto ifa_op = ifa_node->GetOpDesc();
+  ifa_op->MutableInputDesc(0)->SetShape(ge::GeShape({1, 1, 3, 2}));
+  for (size_t i = 0UL; i < 7; i++) {
+    ge::TensorUtils::SetSize(*(ifa_op->MutableInputDesc(i)), 24);
+  }
+  ifa_op->UpdateInputDesc(7, GeTensorDesc(GeShape(), FORMAT_RESERVED, DT_UNDEFINED));
+  ifa_op->UpdateInputDesc(8, GeTensorDesc(GeShape(), FORMAT_RESERVED, DT_UNDEFINED));
+  ifa_op->MutableInputDesc(9)->SetShape(ge::GeShape({1}));
+  ge::TensorUtils::SetSize(*(ifa_op->MutableInputDesc(9)), 4);
+  ifa_op->UpdateInputDesc(10, GeTensorDesc(GeShape(), FORMAT_RESERVED, DT_UNDEFINED));
+  ifa_op->UpdateInputDesc(11, GeTensorDesc(GeShape(), FORMAT_RESERVED, DT_UNDEFINED));
+  ifa_op->UpdateInputDesc(12, GeTensorDesc(GeShape(), FORMAT_RESERVED, DT_UNDEFINED));
+  ifa_op->UpdateInputDesc(13, GeTensorDesc(GeShape(), FORMAT_RESERVED, DT_UNDEFINED));
+  ifa_op->UpdateInputDesc(14, GeTensorDesc(GeShape(), FORMAT_RESERVED, DT_UNDEFINED));
+  ge::TensorUtils::SetSize(*(ifa_op->MutableInputDesc(15)), 24);
+  ge::TensorUtils::SetSize(*(ifa_op->MutableInputDesc(16)), 24);
+  ifa_op->UpdateInputDesc(17, GeTensorDesc(GeShape(), FORMAT_RESERVED, DT_UNDEFINED));
+  ifa_op->UpdateInputDesc(18, GeTensorDesc(GeShape(), FORMAT_RESERVED, DT_UNDEFINED));
+  ifa_op->MutableOutputDesc(0)->SetShape(ge::GeShape({1, 1, 3, 2}));
+  ge::TensorUtils::SetSize(*(ifa_op->MutableOutputDesc(0)), 24);
+
+  ifa_op->AppendIrInput("query", ge::kIrInputRequired);
+  ifa_op->AppendIrInput("key", ge::kIrInputDynamic);
+  ifa_op->AppendIrInput("value", ge::kIrInputDynamic);
+  ifa_op->AppendIrInput("pse_shift", ge::kIrInputOptional);
+  ifa_op->AppendIrInput("atten_mask", ge::kIrInputOptional);
+  ifa_op->AppendIrInput("actual_seq_lengths", ge::kIrInputOptional);
+  ifa_op->AppendIrInput("dequant_scale1", ge::kIrInputOptional);
+  ifa_op->AppendIrInput("quant_scale1", ge::kIrInputOptional);
+  ifa_op->AppendIrInput("dequant_scale2", ge::kIrInputOptional);
+  ifa_op->AppendIrInput("quant_scale2", ge::kIrInputOptional);
+  ifa_op->AppendIrInput("quant_offset2", ge::kIrInputOptional);
+  ifa_op->AppendIrInput("antiquant_scale", ge::kIrInputOptional);
+  ifa_op->AppendIrInput("antiquant_offset", ge::kIrInputOptional);
+  ifa_op->AppendIrInput("block_table", ge::kIrInputOptional);
+  ifa_op->AppendIrInput("kv_padding_size", ge::kIrInputOptional);
+  ifa_op->AppendIrOutput("attention_out", ge::kIrOutputRequired);
+  ifa_op->SetInputOffset({0, 128, 256, 384, 512, 640, 768, 0, 0, 896, 0, 0, 0, 0, 0, 928, 1056, 0, 0});
+  ifa_op->SetOutputOffset({1184});
+  ifa_op->MutableAllInputName() = {{"query", 0}, {"key0", 1}, {"key1", 2}, {"key2", 3}, {"value0", 4},
+                                   {"value1", 5}, {"value2", 6}, {"pse_shift", 7}, {"atten_mask", 8},
+                                   {"actual_seq_lengths", 9}, {"dequant_scale1", 10},
+                                   {"quant_scale1", 11}, {"dequant_scale2", 12},
+                                   {"quant_scale2", 13}, {"quant_offset2", 14},
+                                   {"antiquant_scale", 15}, {"antiquant_offset", 16},
+                                   {"block_table", 17}, {"kv_padding_size", 18}};
+  ifa_op->MutableAllOutputName() = {{"attention_out", 0}};
+
+  netoutput->GetOpDesc()->SetSrcName({"IncreFlashAttention"});
+  netoutput->GetOpDesc()->SetSrcIndex({0});
+  netoutput->GetOpDesc()->SetInputOffset({1184});
+  return graph;
+}
+
+/*
+ *    data1 data2
+ *       \    |   
+ *       CTCBeamSearchDecoder
+ *            |
+ *         netoutput
+ *
+ */
+ge::ComputeGraphPtr ShareGraph::CTCBeamSearchDecoderSingleGraph() {
+  // root
+  std::vector<int64_t> shape = {1, 1, 3, 2};
+  auto data0 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_NCHW, DT_FLOAT16, shape)
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .Attr(ATTR_NAME_INDEX, 0)
+                   .Build("data0");
+  auto data1 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_NCHW, DT_FLOAT16, shape)
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .Attr(ATTR_NAME_INDEX, 1)
+                   .Build("data1");
+  auto ctc = OP_CFG("CTCBeamSearchDecoder")
+      .TensorDesc(FORMAT_NCHW, DT_FLOAT16, shape)
+      .InCnt(2).OutCnt(4)
+      .Build("CTCBeamSearchDecoder");
+
+  auto add_n = OP_CFG("AddN")
+      .TensorDesc(FORMAT_NCHW, DT_FLOAT16, shape)
+      .InCnt(4).OutCnt(1).Build("AddN");
+
+  DEF_GRAPH(test) {
+    CHAIN(NODE(data0)->NODE(ctc)->NODE(add_n)->NODE("netoutput", "NetOutput"));
+    CHAIN(NODE(data1)->EDGE(0, 1)->NODE(ctc)->EDGE(1, 1)->NODE(add_n));
+    CHAIN(NODE(ctc)->EDGE(2, 2)->NODE(add_n));
+    CHAIN(NODE(ctc)->EDGE(3, 3)->NODE(add_n));
+  };
+  auto graph = ToComputeGraph(test);
+  auto ctc_node = graph->FindNode("CTCBeamSearchDecoder");
+  auto netoutput = graph->FindNode("netoutput");
+
+  // set concatv2 shape and IR info
+  auto ctc_op = ctc_node->GetOpDesc();
+  for (size_t i = 0UL; i < 4; i++) {
+    ge::TensorUtils::SetSize(*(ctc_op->MutableOutputDesc(i)), 24);
+  }
+  for (size_t i = 0UL; i < 2; i++) {
+    ge::TensorUtils::SetSize(*(ctc_op->MutableInputDesc(i)), 24);
+  }
+  ctc_op->AppendIrInput("inputs", ge::kIrInputRequired);
+  ctc_op->AppendIrInput("sequence_length", ge::kIrInputRequired);
+  ctc_op->AppendIrOutput("decoded_indices", ge::kIrOutputDynamic);
+  ctc_op->AppendIrOutput("decoded_values", ge::kIrOutputDynamic);
+  ctc_op->AppendIrOutput("decoded_shape", ge::kIrOutputDynamic);
+  ctc_op->MutableAllInputName() = {{"inputs", 0}, {"sequence_length", 1}};
+  ctc_op->MutableAllOutputName() = {{"decoded_indices0", 0}, {"decoded_indices1", 1},
+                                    {"decoded_shape0", 2}, {"decoded_shape1", 3}};
+
+  netoutput->GetOpDesc()->SetSrcName({"AddN"});
+  netoutput->GetOpDesc()->SetSrcIndex({0});
+  return graph;
+}
+
+/*
+ *    data1 data2   const
+ *       \    |     /
+ *      GroupedMatMulAllReduce
+ *            |
+ *         netoutput
+ *
+ */
+ge::ComputeGraphPtr ShareGraph::GroupedMatMulAllReduceSingleGraph() {
+  // root
+  std::vector<int64_t> shape = {1, 1, 3, 2};
+  auto data0 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_NCHW, DT_FLOAT16, shape)
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .Attr(ATTR_NAME_INDEX, 0)
+                   .Build("data0");
+  auto data1 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_NCHW, DT_FLOAT16, shape)
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .Attr(ATTR_NAME_INDEX, 1)
+                   .Build("data1");
+  auto data2 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_NCHW, DT_FLOAT16, shape)
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .Attr(ATTR_NAME_INDEX, 2)
+                   .Build("data2");
+  auto data3 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_NCHW, DT_FLOAT16, shape)
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .Attr(ATTR_NAME_INDEX, 3)
+                   .Build("data3");
+  std::vector<int64_t> list_shape = {1};
+  auto data4 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_NCHW, DT_FLOAT16, list_shape)
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .Attr(ATTR_NAME_INDEX, 4)
+                   .Build("data7");
+
+  auto matmul = OP_CFG("GroupedMatMulAllReduce")
+      .TensorDesc(FORMAT_NCHW, DT_FLOAT16, shape).InCnt(5).OutCnt(2)
+      .Build("GroupedMatMulAllReduce");
+
+  auto add_n = OP_CFG("AddN")
+      .TensorDesc(FORMAT_NCHW, DT_FLOAT16, shape)
+      .InCnt(2).OutCnt(1).Build("AddN");
+
+  DEF_GRAPH(test) {
+    CHAIN(NODE(data0)->NODE(matmul)->NODE(add_n)->NODE("netoutput", "NetOutput"));
+    CHAIN(NODE(data1)->EDGE(0, 1)->NODE(matmul)->EDGE(1, 1)->NODE(add_n));
+    CHAIN(NODE(data2)->EDGE(0, 2)->NODE(matmul));
+    CHAIN(NODE(data3)->EDGE(0, 3)->NODE(matmul));
+    CHAIN(NODE(data4)->EDGE(0, 4)->NODE(matmul));
+  };
+
+  auto graph = ToComputeGraph(test);
+  auto matmul_node = graph->FindNode("GroupedMatMulAllReduce");
+  auto netoutput = graph->FindNode("netoutput");
+
+  // set concatv2 shape and IR info
+  auto matmul_op = matmul_node->GetOpDesc();
+  matmul_op->MutableInputDesc(4)->SetShape(ge::GeShape({1}));
+  matmul_op->MutableOutputDesc(0)->SetShape(ge::GeShape({1, 1, 3, 2}));
+  matmul_op->MutableOutputDesc(1)->SetShape(ge::GeShape({1, 1, 3, 2}));
+  for (size_t i = 0UL; i < 4; i++) {
+    ge::TensorUtils::SetSize(*(matmul_op->MutableInputDesc(i)), 24);
+  }
+  ge::TensorUtils::SetSize(*(matmul_op->MutableInputDesc(4)), 4);
+  for (size_t i = 0UL; i < 2; i++) {
+    ge::TensorUtils::SetSize(*(matmul_op->MutableOutputDesc(i)), 24);
+  }
+  matmul_op->AppendIrInput("x", ge::kIrInputDynamic);
+  matmul_op->AppendIrInput("weight", ge::kIrInputDynamic);
+  matmul_op->AppendIrInput("bias", ge::kIrInputDynamic);
+  matmul_op->AppendIrInput("group_list", ge::kIrInputOptional);
+  matmul_op->AppendIrOutput("y", ge::kIrOutputDynamic);
+  matmul_op->MutableAllInputName() = {{"x0", 0}, {"x1", 1},  {"weight0", 2}, {"weight1", 3}, {"group_list", 4}};
+  matmul_op->MutableAllOutputName() = {{"y0", 0}, {"y1", 1}};
+
+  netoutput->GetOpDesc()->SetSrcName({"IncreFlashAttention"});
+  netoutput->GetOpDesc()->SetSrcIndex({0});
+  return graph;
+}
+
+/*
+ *    data0  data1 data2   data3
+ *       \    |     /      /
+ *         Batch
+ *            |
+ *         netoutput
+ *
+ */
+ge::ComputeGraphPtr ShareGraph::BatchSingleGraph() {
+  // root
+  std::vector<int64_t> shape = {1, 1, 3, 2};
+  auto data0 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_NCHW, DT_FLOAT16, shape)
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .Attr(ATTR_NAME_INDEX, 0)
+                   .Build("data0");
+  data0->SetOutputOffset({0});
+  auto data1 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_NCHW, DT_FLOAT16, shape)
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .Attr(ATTR_NAME_INDEX, 1)
+                   .Build("data1");
+  data1->SetOutputOffset({128});
+  auto data2 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_NCHW, DT_FLOAT16, shape)
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .Attr(ATTR_NAME_INDEX, 2)
+                   .Build("data2");
+  data2->SetOutputOffset({256});
+  auto data3 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_NCHW, DT_FLOAT16, shape)
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .Attr(ATTR_NAME_INDEX, 3)
+                   .Build("data3");
+  data3->SetOutputOffset({384});
+  auto batch = OP_CFG("Batch")
+      .TensorDesc(FORMAT_NCHW, DT_FLOAT16, shape)
+      .Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF")
+      .InCnt(4).OutCnt(4)
+      .Build("Batch");
+
+  auto add_n = OP_CFG("AddN")
+      .TensorDesc(FORMAT_NCHW, DT_FLOAT16, shape)
+      .InCnt(4).OutCnt(1).Build("AddN");
+  add_n->SetInputOffset({512, 640, 768, 896});
+  add_n->SetOutputOffset({1024});
+  DEF_GRAPH(test) {
+    CHAIN(NODE(data0)->NODE(batch)->NODE(add_n)->NODE("netoutput", "NetOutput"));
+    CHAIN(NODE(data1)->EDGE(0, 1)->NODE(batch)->EDGE(1, 1)->NODE(add_n));
+    CHAIN(NODE(data2)->EDGE(0, 2)->NODE(batch)->EDGE(2, 2)->NODE(add_n));
+    CHAIN(NODE(data3)->EDGE(0, 3)->NODE(batch)->EDGE(3, 3)->NODE(add_n));
+  };
+
+  auto graph = ToComputeGraph(test);
+  auto batch_node = graph->FindNode("Batch");
+  auto netoutput = graph->FindNode("netoutput");
+
+  // set concatv2 shape and IR info
+  auto batch_op = batch_node->GetOpDesc();
+
+  for (size_t i = 0UL; i < 4; i++) {
+    ge::TensorUtils::SetSize(*(batch_op->MutableOutputDesc(i)), 24);
+  }
+  for (size_t i = 0UL; i < 4; i++) {
+    ge::TensorUtils::SetSize(*(batch_op->MutableInputDesc(i)), 24);
+  }
+
+  batch_op->AppendIrInput("x_tensors", ge::kIrInputDynamic);
+  batch_op->AppendIrOutput("y_tensors", ge::kIrOutputDynamic);
+  batch_op->AppendIrOutput("y_index", ge::kIrOutputRequired);
+  batch_op->AppendIrOutput("y_id", ge::kIrOutputRequired);
+  batch_op->MutableAllInputName() = {{"x_tensors0", 0}, {"x_tensors1", 1},
+                                     {"x_tensors2", 2}, {"x_tensors3", 3}};
+  batch_op->MutableAllOutputName() = {{"y_tensors0", 0}, {"y_tensors1", 1},
+                                      {"y_index", 2}, {"y_id", 3}};
+  batch_op->SetInputOffset({0, 128, 256, 384});
+  batch_op->SetOutputOffset({512, 640, 768, 896});
+
+  netoutput->GetOpDesc()->SetSrcName({"AddN"});
+  netoutput->GetOpDesc()->SetSrcIndex({0});
+  netoutput->GetOpDesc()->SetInputOffset({1024});
+  return graph;
+}
+
 /*                   data3
                        |
                      cast

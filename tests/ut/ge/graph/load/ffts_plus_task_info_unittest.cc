@@ -1428,6 +1428,78 @@ TEST_F(UtestFftsPlusTaskInfo, fail_ffts_plus_task_info_hardware_mixaicaiv_ctx_1)
   task_info.Release();
 }
 
+// test FftsPlusTaskInfo Init hardware ctx
+TEST_F(UtestFftsPlusTaskInfo, sucess_ffts_plus_task_info_hardware_mixaicaiv_ctx_memcheck) {
+  DavinciModel davinci_model(0, nullptr);
+  domi::TaskDef task_def;
+  FftsPlusTaskInfo task_info;
+  rtStream_t stream = nullptr;
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
+  davinci_model.stream_list_ = {stream};
+  davinci_model.runtime_param_.mem_size = 0x45678;
+  task_def.set_stream_id(0);
+  g_qos_manager_stub_mock = "rtGetQosEnableStatus";
+
+  auto func = [](void *handle, const uint64_t tilingKey, const void *const stubFunc, const uint32_t flag,
+                 rtKernelDetailInfo_t *kernelInfo) -> int {
+    kernelInfo->functionInfoNum = 1;
+    kernelInfo->functionInfo[0].pcAddr = (void *)(0x1245);
+    kernelInfo->functionInfo[0].prefetchCnt = 1;
+    return RT_ERROR_NONE;
+  };
+  auto runtime_stub = std::make_shared<MockRuntime>();
+  RuntimeStub::SetInstance(runtime_stub);
+  EXPECT_CALL(*runtime_stub, rtKernelGetAddrAndPrefCntV2).WillRepeatedly(testing::Invoke(func));
+  domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
+
+  const auto &op_desc = CreateOpDesc("test", PARTITIONEDCALL);
+  std::vector<std::string> name_prefix = {"_mix_aic", "_mix_aiv"};
+  AttrUtils::SetListStr(op_desc, ATTR_NAME_KERNEL_NAMES_PREFIX, name_prefix);
+  AttrUtils::SetBool(op_desc, "_kernel_list_first_name", true);
+  AttrUtils::SetBool(op_desc, "_memcheck", true);
+  AttrUtils::SetInt(op_desc, "op_para_size", 128);
+  AttrUtils::SetInt(op_desc, "ori_op_para_size", 24);
+  auto run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
+  run_info->AddTilingData("6");
+  run_info->SetWorkspaces({1, 2, 3});
+  op_desc->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
+  AttrUtils::SetInt(op_desc, "ori_op_para_size", 24);
+  davinci_model.op_list_[0] = op_desc;
+
+  (void)AttrUtils::SetStr(op_desc, "_mix_aic" + ATTR_NAME_TBE_KERNEL_NAME, "00_0_kernel_mix_aic");
+  (void)AttrUtils::SetStr(op_desc, "_mix_aiv" + ATTR_NAME_TBE_KERNEL_NAME, "00_0_kernel_mix_aiv");
+  AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, "00_0_kernel");
+  std::string mix_aic_handle_name = davinci_model.GetBinHandleKey(*op_desc, "_mix_aic", false);
+  TBEHandleStore::GetInstance().StoreTBEHandle(mix_aic_handle_name, nullptr, nullptr);
+  std::string mix_aiv_handle_name = davinci_model.GetBinHandleKey(*op_desc, "_mix_aiv", false);
+  TBEHandleStore::GetInstance().StoreTBEHandle(mix_aiv_handle_name, nullptr, nullptr);
+
+  ffts_plus_task_def->set_op_index(0);
+  ffts_plus_task_def->set_addr_size(10);
+  InitTaskSQEInfo(ffts_plus_task_def);
+  InitTaskAdditionalDataInfo(ffts_plus_task_def);
+
+  domi::FftsPlusCtxDef *mixaicaivctx = ffts_plus_task_def->add_ffts_plus_ctx();
+  mixaicaivctx->set_op_index(0);
+  mixaicaivctx->set_context_id(0);
+  mixaicaivctx->set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_MIX_AIV));
+  domi::FftsPlusMixAicAivCtxDef *mixctxdef = mixaicaivctx->mutable_mix_aic_aiv_ctx();
+  InitMixAicAivCtx(mixctxdef);
+  mixctxdef->add_task_addr(std::numeric_limits<uint64_t>::max());
+  TaskRunParam task_run_param = {};
+  EXPECT_EQ(task_info.ParseTaskRunParam(task_def, &davinci_model, task_run_param), SUCCESS);
+
+  PisToArgs args;
+  g_arg_len = task_run_param.args_descs[0U].args_len;
+  rtMalloc(&g_dev, g_arg_len, RT_MEMORY_HBM, GE_MODULE_NAME_U16);
+  g_host = malloc(g_arg_len);
+  args[0U].host_addr = g_host;
+  args[0U].dev_addr = PtrToValue(g_dev);
+  EXPECT_EQ(task_info.Init(task_def, &davinci_model, args), SUCCESS);
+  task_info.Release();
+}
+
 TEST_F(UtestFftsPlusTaskInfo, fail_ffts_plus_task_info_hardware_mixaicaiv_ctx_2) {
   DavinciModel davinci_model(0, nullptr);
   domi::TaskDef task_def;

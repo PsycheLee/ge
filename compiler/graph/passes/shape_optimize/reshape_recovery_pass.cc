@@ -97,4 +97,6 @@ Status ReshapeRecoveryPass::Run(ComputeGraphPtr graph) {
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("ReshapeRecoveryPass").LEVELS(OoLevel::kO1);
 }  // namespace ge

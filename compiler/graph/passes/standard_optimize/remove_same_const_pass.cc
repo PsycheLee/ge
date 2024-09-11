@@ -292,4 +292,6 @@ Status RemoveSameConstPass::Run(ComputeGraphPtr graph) {
 
   return SUCCESS;
 }
+
+REG_PASS_OPTION("RemoveSameConstPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

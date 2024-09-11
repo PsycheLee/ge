@@ -146,4 +146,5 @@ Status MarkAgnosticPass::SetContinuousAttr(const NodePtr &node, const std::vecto
 
   return SUCCESS;
 }
+REG_PASS_OPTION("MarkAgnosticPass").LEVELS(OoLevel::kO1);
 }  // namespace ge

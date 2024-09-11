@@ -1180,4 +1180,6 @@ graphStatus SameTransdataBreadthFusionPass::DeleteTransdata(const Path &path) co
   GE_ASSERT_SUCCESS(GraphUtils::RemoveJustNode(trans->GetOwnerComputeGraph(), trans));
   return GRAPH_SUCCESS;
 }
+
+REG_PASS_OPTION("SameTransdataBreadthFusionPass").LEVELS(OoLevel::kO3);
 } // namespace ge

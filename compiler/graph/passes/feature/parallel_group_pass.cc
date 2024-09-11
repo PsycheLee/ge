@@ -365,4 +365,6 @@ bool ParallelGroupPass::IsIndirectConnect(const NodePtr &node_a, const NodePtr &
   }
   return false;
 }
+
+REG_PASS_OPTION("ParallelGroupPass").LEVELS(OoLevel::kO0);
 } // namespace ge

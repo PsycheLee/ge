@@ -15,9 +15,13 @@
 #include "ge/ge_api_types.h"
 #include "common/debug/ge_log.h"
 #include "exec_runtime/execution_runtime.h"
+#include "register/optimization_option_registry.h"
 
 namespace ge {
 Status GeOptInfo::SetOptInfo() {
+  GE_ASSERT_GRAPH_SUCCESS(GetThreadLocalContext().GetOo().Initialize(
+      GetThreadLocalContext().GetAllOptions(), OptionRegistry::GetInstance().GetRegisteredOptTable()));
+
   if (ExecutionRuntime::IsHeterogeneousHost()) {
     return SUCCESS;
   }

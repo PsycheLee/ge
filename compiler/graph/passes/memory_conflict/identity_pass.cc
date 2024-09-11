@@ -177,4 +177,6 @@ Status IdentityPass::SafelyRemoveIdentity(NodePtr &node, const std::vector<int32
   }
   return IsolateAndDeleteNode(node, io_map);
 }
+
+REG_PASS_OPTION("IdentityPass").LEVELS(OoLevel::kO3);
 }  // namespace ge

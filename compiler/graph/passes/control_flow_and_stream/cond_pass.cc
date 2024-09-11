@@ -310,4 +310,5 @@ OpDescPtr CondPass::AddCastOpDesc(const std::string &name, const GeTensorDesc &t
   }
   return cast_desc;
 }
+REG_PASS_OPTION("CondPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

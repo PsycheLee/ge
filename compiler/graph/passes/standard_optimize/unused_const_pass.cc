@@ -37,4 +37,6 @@ Status UnusedConstPass::Run(NodePtr &node) {
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("UnusedConstPass").LEVELS(OoLevel::kO1);
 }  // namespace ge

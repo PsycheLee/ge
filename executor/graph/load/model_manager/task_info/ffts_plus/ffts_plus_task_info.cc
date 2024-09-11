@@ -19,6 +19,7 @@
 #include "framework/common/types.h"
 #include "common/runtime_api_wrapper.h"
 #include "common/op_tiling/op_tiling_rt2.h"
+#include "common/op_tiling/tiling_memcheck.h"
 #include "engine/aicore/fe_rt2_common.h"
 #include "graph/args_format_desc.h"
 #include "graph/utils/op_desc_utils.h"
@@ -152,7 +153,6 @@ Status FftsPlusTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const
                                   ffts_flus_args_helper_->GetIoAddr().data(),
                                   static_cast<uintptr_t>(PtrToValue(args_)),
                                   args_size_, 0UL, need_raw_data_list);
-
   GELOGI("FftsPlusTaskInfo Init Success, node: %s.", op_desc_->GetNamePtr());
   return SUCCESS;
 }
@@ -477,7 +477,9 @@ Status FftsPlusTaskInfo::CalculateTilingDataSize(const OpDescPtr &op_desc, const
     tiling_info = op_desc->TryGetExtAttr(ATTR_NAME_OP_RUN_INFO, tiling_info);
   }
   if (tiling_info != nullptr) {
-    const size_t tiling_data_size = tiling_info->GetAllTilingData().str().size();
+    const size_t memcheck_size = ffts_flus_args_helper_->GetMemCheckInfo(op_desc->GetName()).size();
+    // memcheck场景下需要附加一段size
+    const size_t tiling_data_size = tiling_info->GetAllTilingData().str().size() + memcheck_size;
     tiling_data_len_ += MemSizeAlign(tiling_data_size);
   }
   GELOGD("op %s tiling data is %zu, is_atomic_op_type:%u", op_desc->GetName().c_str(), tiling_data_len_,
@@ -634,6 +636,29 @@ Status FftsPlusTaskInfo::InitTilingInfo() {
   return SUCCESS;
 }
 
+Status FftsPlusTaskInfo::TilingDataHandle(const domi::FftsPlusCtxDef &ctx_def,
+                                          const OpDescPtr &op_desc) const {
+  const auto ctx_type = static_cast<rtFftsPlusContextType_t>(ctx_def.context_type());
+  GE_ASSERT_SUCCESS(HandleSoftSyncOp(ctx_def.op_index(), op_desc),
+                    "Handle soft sync op %s failed.", op_desc->GetNamePtr());
+  if ((ctx_type == RT_CTX_TYPE_MIX_AIC) || (ctx_type == RT_CTX_TYPE_MIX_AIV)) {
+    std::shared_ptr<optiling::utils::OpRunInfo> tiling_info = nullptr;
+    tiling_info = op_desc->TryGetExtAttr(ATTR_NAME_OP_RUN_INFO, tiling_info);
+    // 没有tiling信息时啥都不处理
+    if (tiling_info != nullptr) {
+      ArgsFormatHolder args_format_holder;
+      (void)ffts_flus_args_helper_->CheckAndGetArgsFormats(static_cast<int64_t>(ctx_def.op_index()),
+          args_format_holder);
+      std::string memcheck_info;
+      GE_ASSERT_SUCCESS(optiling::TilingMemCheck::ConstructMemCheckInfo(op_desc, *tiling_info,
+          args_format_holder.arg_descs, memcheck_info),
+          "Append Memcheck info to tiling data: %s failed.", op_desc->GetNamePtr());
+      ffts_flus_args_helper_->SaveMemCheckInfo(op_desc->GetName(), memcheck_info);
+    }
+  }
+  return SUCCESS;
+}
+
 Status FftsPlusTaskInfo::PrePareForTransfer(const domi::TaskDef &task_def) {
   GE_ASSERT_NOTNULL(davinci_model_);
   GE_ASSERT_SUCCESS(SetStream(task_def.stream_id(), davinci_model_->GetStreamList()));
@@ -656,8 +681,7 @@ Status FftsPlusTaskInfo::PrePareForTransfer(const domi::TaskDef &task_def) {
     }
     const OpDescPtr sub_op_desc = davinci_model_->GetOpByIndex(ctx_def.op_index());
     if (!is_atomic_op_type) {
-      GE_ASSERT_SUCCESS(HandleSoftSyncOp(ctx_def.op_index(), sub_op_desc),
-                        "Handle soft sync op %s failed.", sub_op_desc->GetNamePtr());
+      GE_ASSERT_SUCCESS(TilingDataHandle(ctx_def, sub_op_desc));
     }
     const auto ctx_type = static_cast<rtFftsPlusContextType_t>(ctx_def.context_type());
     if (kCalTilingSizeCtxType.count(ctx_type) > 0U) {

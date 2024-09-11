@@ -51,6 +51,7 @@ set(SRC_LIST
     "common/platform_info_util.cc"
     "common/op_tiling/op_tiling_rt2.cc"
     "common/op_tiling/parse_context_cache_manager.cc"
+    "common/op_tiling/tiling_memcheck.cc"
     "common/error_tracking/error_tracking.cc"
     "graph/partition/default_subgraph_builder.cc"
     "graph/partition/graph_partitioner.cc"
@@ -160,6 +161,7 @@ set(SRC_BASE_LIST
     "common/host_resource_center/host_resource_serializer.cc"
     "common/host_resource_center/tiling_resource_manager.cc"
     "common/host_resource_center/weight_manager.cc"
+    "common/option_register.cc"
 )
 
 if (NOT ENABLE_D AND NOT ENABLE_ACL)

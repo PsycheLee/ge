@@ -20,6 +20,7 @@
 #include "common/ge_common/ge_types.h"
 #include "framework/common/types.h"
 #include "../../test_memory_shared_graph.h"
+#include "register/optimization_option_registry.h"
 
 namespace ge {
 namespace {
@@ -193,11 +194,15 @@ class UtestDependencyAnalyzer : public testing::Test {
     std::map<std::string, std::string> tmp_global_option;
     tmp_global_option.insert(std::make_pair(ge::OPTION_TOPOSORTING_MODE, "0"));
     ge::GetThreadLocalContext().SetGlobalOption(tmp_global_option);
+    GetThreadLocalContext().GetOo().Initialize(GetThreadLocalContext().GetAllOptions(),
+                                               OptionRegistry::GetInstance().GetRegisteredOptTable());
   }
   void TearDown() {
     ge::GetThreadLocalContext().SetGlobalOption(global_options_);
     ge::GetThreadLocalContext().SetGraphOption(graph_options_);
     ge::GetThreadLocalContext().SetSessionOption(session_options_);
+    GetThreadLocalContext().GetOo().Initialize(GetThreadLocalContext().GetAllOptions(),
+                                               OptionRegistry::GetInstance().GetRegisteredOptTable());
   }
   std::map<std::string, std::string> global_options_;
   std::map<std::string, std::string> graph_options_;

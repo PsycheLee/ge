@@ -334,4 +334,6 @@ Status SwapSpacePass::SwapInProcess(const ComputeGraphPtr &graph, const NodePtr 
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("SwapSpacePass").LEVELS(OoLevel::kO3);
 }  // namespace ge

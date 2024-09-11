@@ -46,7 +46,7 @@ class MarkAgnosticPassTest : public testing::Test {
     default_tensor_desc_->SetShape(shape);
     default_tensor_desc_->SetFormat(FORMAT_NCHW);
     default_tensor_desc_->SetDataType(DT_FLOAT);
-    pass_manager_.AddPass("", new MarkAgnosticPass());
+    pass_manager_.AddPass("MarkAgnosticPass", new MarkAgnosticPass());
   }
 
   NodePtr NewNode(const std::string &name, const std::string &type, int input_cnt, int output_cnt)

@@ -19,6 +19,7 @@
 #include "macro_utils/dt_public_unscope.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "graph/flow_graph/data_flow_attr_define.h"
+#include "pne/data_flow_graph/function_compile.h"
 
 namespace ge {
 static ComputeGraphPtr BuildComputeGraph(const std::string &path) {
@@ -375,6 +376,8 @@ TEST_F(UdfModelBuilderTest, Build_Failed_lock) {
 
 TEST_F(UdfModelBuilderTest, Build_builtin_udf) {
   ComputeGraphPtr compute_graph = BuildBuiltInUdfComputeGraph();
+  std::vector<CompileConfigJson::BufCfg> buf_cfg = {{100,256,100,"normal"}};
+  compute_graph->SetExtAttr("_user_buf_cfg", buf_cfg);
   UdfModel udf_model{compute_graph};
   EXPECT_EQ(UdfModelBuilder::GetInstance().Build(udf_model), SUCCESS);
 }

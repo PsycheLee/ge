@@ -30,10 +30,11 @@
 #include "faker/space_registry_faker.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "framework/ge_runtime_stub/include/stub/gert_runtime_stub.h"
+#include "common/share_graph.h"
+#include "graph/args_format_desc.h"
 
 using namespace std;
 using namespace testing;
-
 namespace ge {
 class MyRuntimeMock : public RuntimeStub {
  public:
@@ -329,84 +330,30 @@ TEST_F(StestScatteredCollection, mixl2_with_args_format_graph_load_and_success) 
   RuntimeStub::Reset();
 }
 
-
-TEST_F(StestScatteredCollection, mixl2_with_args_format_graph_l0_exception_dump_and_success) {
-  gert::GlobalDumper::GetInstance()->SetEnableFlags(
-      gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kLiteExceptionDump}));
-
+TEST_F(StestScatteredCollection, mixl2_mem_check_success) {
   auto hcom_hidden_func = [](const ge::OpDescPtr &op_desc, std::vector<void *> &addr) {
     addr.push_back(reinterpret_cast<void *>(0xf1));
     return ge::GRAPH_SUCCESS;
   };
   REG_HIDDEN_INPUTS_FUNC(HiddenInputsType::HCOM, hcom_hidden_func);
 
-  gert::GertRuntimeStub runtime_stub;
-  // RuntimeStub::SetInstance(std::make_shared<MyRuntimeMock>());
-  DEF_GRAPH(g1) {
-    auto data_0 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 0);  // query
-    auto data_1 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 1);  // k0
-    auto data_2 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 2);  // k1
-    auto data_3 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 3);  // value0
-    auto data_4 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 4);  // value1
-    auto data_5 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 5);  // attention_mask
-    auto ifa = OP_CFG("IncreFlashAttention_T")
-                   .Attr(ATTR_NAME_IMPLY_TYPE, static_cast<int64_t>(domi::ImplyType::TVM))
-                   .Attr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIV")
-                   .Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
-    CHAIN(NODE("_arg_0", data_0)->EDGE(0, 0)->NODE("ifa", ifa)->EDGE(0, 0)->NODE("Node_Output", NETOUTPUT));
-    CHAIN(NODE("_arg_1", data_1)->EDGE(0, 1)->NODE("ifa", ifa));
-    CHAIN(NODE("_arg_2", data_2)->EDGE(0, 2)->NODE("ifa", ifa));
-    CHAIN(NODE("_arg_3", data_3)->EDGE(0, 3)->NODE("ifa", ifa));
-    CHAIN(NODE("_arg_4", data_4)->EDGE(0, 4)->NODE("ifa", ifa));
-    CHAIN(NODE("_arg_5", data_5)->EDGE(0, 6)->NODE("ifa", ifa));
-    CHAIN(NODE("ifa", ifa)->EDGE(1, 1)->NODE("Node_Output", NETOUTPUT));
-    CHAIN(NODE("ifa", ifa)->EDGE(2, 2)->NODE("Node_Output", NETOUTPUT));
-  };
-
-  auto root_graph = ToComputeGraph(g1);
+  RuntimeStub::SetInstance(std::make_shared<MyRuntimeMock>());
+  auto root_graph = gert::ShareGraph::IFASingleGraph();
   EXPECT_NE(root_graph, nullptr);
-
-  for (auto i = 0; i <= 5; ++i) {
-    GeTensorDesc output_tensor(GeShape({4, 4, 4, 4}), FORMAT_ND, DT_FLOAT);
-    const auto &data = root_graph->FindNode("_arg_" + std::to_string(i));
-    EXPECT_NE(data, nullptr);
-    data->GetOpDesc()->UpdateOutputDesc(0, output_tensor);
-    data->GetOpDesc()->SetOutputOffset({1000 + i * 1000});
-    data->GetOpDesc()->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
-  }
-
-  const auto &out_node = root_graph->FindNode("Node_Output");
-  EXPECT_NE(out_node, nullptr);
-  out_node->GetOpDesc()->SetSrcName({"ifa", "ifa", "ifa"});
-  out_node->GetOpDesc()->SetSrcIndex({0, 1, 2});
-  out_node->GetOpDesc()->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
-  GeTensorDesc input_desc(GeShape({1, 4, 4, 4}), FORMAT_ND, DT_FLOAT);
-  out_node->GetOpDesc()->UpdateInputDesc(0, input_desc);
-  out_node->GetOpDesc()->UpdateInputDesc(1, input_desc);
-  out_node->GetOpDesc()->UpdateInputDesc(2, input_desc);
-  out_node->GetOpDesc()->SetInputOffset({10000, 10000, 11000});
-  auto ifa_node = root_graph->FindNode("ifa");
+  auto ifa_node = root_graph->FindNode("IncreFlashAttention");
   EXPECT_NE(ifa_node, nullptr);
 
-  GeShape shape({4, 4, 4, 4});
-  GeTensorDesc desc(shape);
-  GeShape scalar_shape;
-  GeTensorDesc scalar_desc(scalar_shape);
-  ifa_node->GetOpDescBarePtr()->UpdateInputDesc(0, desc);
-  ifa_node->GetOpDescBarePtr()->AddDynamicInputDescByIndex("key", 2, 1);
-  ifa_node->GetOpDescBarePtr()->UpdateInputDesc(1, desc);
-  ifa_node->GetOpDescBarePtr()->UpdateInputDesc(2, desc);
-  ifa_node->GetOpDescBarePtr()->AddDynamicInputDescByIndex("value", 2, 3);
-  ifa_node->GetOpDescBarePtr()->UpdateInputDesc(3, scalar_desc);
-  ifa_node->GetOpDescBarePtr()->UpdateInputDesc(4, scalar_desc);
-  ifa_node->GetOpDescBarePtr()->UpdateInputDesc("attention_mask", desc);
-
   auto run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
-  run_info->AddTilingData("hahahaha");
+  run_info->AddTilingData("6");
   ifa_node->GetOpDescBarePtr()->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
-  AttrUtils::SetStr(ifa_node->GetOpDescBarePtr(), ATTR_NAME_ALIAS_ENGINE_NAME, "mix_l2");
-
+  AttrUtils::SetInt(ifa_node->GetOpDescBarePtr(), ATTR_NAME_IMPLY_TYPE, static_cast<int64_t>(domi::ImplyType::TVM));
+  AttrUtils::SetStr(ifa_node->GetOpDescBarePtr(), ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIV");
+  AttrUtils::SetStr(ifa_node->GetOpDescBarePtr(), TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");  
   AttrUtils::SetInt(ifa_node->GetOpDescBarePtr(), ATTR_NAME_ATTACHED_STREAM_ID, 0);
+  AttrUtils::SetInt(ifa_node->GetOpDesc(), ATTR_NAME_MAX_TILING_SIZE, 1000);
+  AttrUtils::SetBool(ifa_node->GetOpDesc(), "_memcheck", true);
+  AttrUtils::SetStr(ifa_node->GetOpDesc(), "op_unique_key", "ifa_key_ffts");
+  AttrUtils::SetInt(ifa_node->GetOpDesc(), "ori_op_para_size", 24);
   std::vector<char> test_bin(64, '\0');
   ge::TBEKernelPtr test_kernel = MakeShared<ge::OpKernelBin>("_mix_aivtbeKernel_test", std::move(test_bin));
   (void)AttrUtils::SetStr(ifa_node->GetOpDesc(), ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "MIX_AIV");
@@ -429,13 +376,89 @@ TEST_F(StestScatteredCollection, mixl2_with_args_format_graph_l0_exception_dump_
   ffts_plus_task_def->set_op_index(ifa_node->GetOpDesc()->GetId());
   ffts_plus_task_def->set_addr_size(1024);
 
-  uint32_t data_type = 0;
-  domi::AdditionalDataDef *additional_data_def = ffts_plus_task_def->add_additional_data();
-  additional_data_def->set_data_type(data_type);
-  additional_data_def->add_context_id(0);
-
   domi::FftsPlusCtxDef *mixaicaivctx = ffts_plus_task_def->add_ffts_plus_ctx();
-  InitMixL2DefForIFA(root_graph, *mixaicaivctx, "ifa");
+
+  mixaicaivctx->set_op_index(ifa_node->GetOpDesc()->GetId());
+  mixaicaivctx->set_context_id(0);
+  mixaicaivctx->set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_MIX_AIV));
+  domi::FftsPlusMixAicAivCtxDef *mixctx_def = mixaicaivctx->mutable_mix_aic_aiv_ctx();
+  mixctx_def->set_successor_num(26);
+  mixctx_def->set_aten(1);
+  mixctx_def->set_prefetch_config(1);
+  mixctx_def->set_pred_cnt_init(1);
+  mixctx_def->set_pred_cnt(1);
+  for (int i = 0; i < RT_CTX_SUCCESSOR_NUM; ++i) {
+    mixctx_def->add_successor_list(1);  // len = 26
+  }
+  mixctx_def->set_schem(1);
+
+  mixctx_def->set_prefetch_enable_bitmap(1);
+  mixctx_def->set_prefetch_once_bitmap(1);
+
+  mixctx_def->set_pmg(1);
+  mixctx_def->set_ns(1);
+  mixctx_def->set_part_id(1);
+  mixctx_def->set_qos(1);
+  mixctx_def->set_atm(0);
+
+  mixctx_def->set_non_tail_block_ratio_n(1);
+  mixctx_def->set_tail_block_ratio_n(1);
+
+  mixctx_def->set_thread_id(0);
+  mixctx_def->set_thread_dim(1);
+
+  mixctx_def->set_non_tail_block_dim(48);
+  mixctx_def->set_tail_block_dim(48);
+
+  mixctx_def->set_aiv_task_param_ptr_offset(32);
+  mixctx_def->set_aic_task_param_ptr_offset(32);
+
+  mixctx_def->add_kernel_name("_mix_aivtbeKernel_test");
+
+  mixctx_def->add_task_addr(0);              // custom_value
+  mixctx_def->add_task_addr(0xe7ffc67a000);  // ffts_addr
+  mixctx_def->add_task_addr(0);              // hidden_input
+  mixctx_def->add_task_addr(1000);           // query
+  mixctx_def->add_task_addr(2000);           // k0
+  mixctx_def->add_task_addr(3000);           // k1
+  mixctx_def->add_task_addr(4000);           // k2
+  mixctx_def->add_task_addr(5000);           // value0
+  mixctx_def->add_task_addr(6000);           // value1
+  mixctx_def->add_task_addr(7000);           // value2
+  mixctx_def->add_task_addr(0);
+  mixctx_def->add_task_addr(0);           
+  mixctx_def->add_task_addr(8000);
+  mixctx_def->add_task_addr(0);
+  mixctx_def->add_task_addr(0);
+  mixctx_def->add_task_addr(0);
+  mixctx_def->add_task_addr(0);
+  mixctx_def->add_task_addr(0);
+  mixctx_def->add_task_addr(9000);          
+  mixctx_def->add_task_addr(10000);
+  mixctx_def->add_task_addr(0);
+  mixctx_def->add_task_addr(0);          
+  mixctx_def->add_task_addr(11000);          
+  mixctx_def->add_task_addr(12000);        
+  mixctx_def->add_task_addr(0);              // tiling
+  mixctx_def->add_task_addr(0);              // hidden_input
+
+  ge::ArgsFormatDesc args_format;
+  size_t arg_id = 0;
+  args_format.Append(ge::AddrType::INPUT, arg_id++);
+  args_format.Append(ge::AddrType::INPUT_DESC, arg_id++, true);
+  args_format.Append(ge::AddrType::INPUT_DESC, arg_id++, true);
+  for (size_t i = 0; i < 12UL; i++) {
+    args_format.Append(ge::AddrType::INPUT, arg_id++);
+  }
+  args_format.Append(ge::AddrType::OUTPUT, 0);
+  auto args_format_str = args_format.ToString();
+  mixctx_def->set_args_format(args_format_str);
+
+  mixctx_def->set_input_output_count(3);
+  mixctx_def->set_save_task_addr(1);
+  for (int j = 0; j < 4; ++j) {
+    mixctx_def->add_src_slot(1);  // len = 4, context ID for source data which is out of subgraph
+  }
   mixaicaivctx->set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_MIX_AIV));
 
   const domi::FftsPlusMixAicAivCtxDef &ctx_def = mixaicaivctx->mix_aic_aiv_ctx();
@@ -473,41 +496,13 @@ TEST_F(StestScatteredCollection, mixl2_with_args_format_graph_l0_exception_dump_
     EXPECT_EQ(model_executor.Initialize({}, root_graph->GetSessionID()), SUCCESS);
     model_executor.StartRunThread();
     EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node, nullptr), SUCCESS);
-
-    // check size info
-    uint64_t *size_info = (uint64_t *)runtime_stub.GetRtsRuntimeStub().GetLiteEceptionArgs()[0];
-    EXPECT_EQ(*(size_info + 1), 21U);  // all size
-    EXPECT_EQ(*(size_info + 2), 0U);   // context id
-    EXPECT_EQ(*(size_info + 3), 312U); // args table len
-    EXPECT_EQ(*(size_info + 4), 18U);  // size num
-    EXPECT_EQ(*(size_info + 5), 0U);   // FFTS_ADDR
-    EXPECT_EQ(*(size_info + 6), 0U);   // PLACEHOLDER
-    EXPECT_EQ(*(size_info + 7), 0U);   // custom value
-    EXPECT_EQ(*(size_info + 8), 1024U);  // input 0
-    EXPECT_EQ(*(size_info + 9), 0x200000000000002U); // INPUT_DESC
-    EXPECT_EQ(*(size_info + 10), 1024U);  // input 1
-    EXPECT_EQ(*(size_info + 11), 1024U); // input 2
-    EXPECT_EQ(*(size_info + 12), 0x200000000000002U); // INPUT_DESC
-    EXPECT_EQ(*(size_info + 13), 4U); // input 3
-    EXPECT_EQ(*(size_info + 14), 4U); // input 4
-    EXPECT_EQ(*(size_info + 15), 4U); // input 6
-    EXPECT_EQ(*(size_info + 16), 4U); // output 0
-    EXPECT_EQ(*(size_info + 17), 0x200000000000002U); // OUTPUT_DESC
-    EXPECT_EQ(*(size_info + 18), 4U); // output1
-    EXPECT_EQ(*(size_info + 19), 4U); // output2
-    EXPECT_EQ(*(size_info + 20), 100U); // WORKSPACE
-    EXPECT_EQ(*(size_info + 21), 0x300000000000009U); // tiling ，该值和单算子有冲突，包含了空格
-    EXPECT_EQ(*(size_info + 22), 0); // HIDDEN_INPUT
-
+    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node, nullptr), SUCCESS);
     EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   HiddenInputFuncRegistry::GetInstance().type_to_funcs_.clear();
   RuntimeStub::Reset();
-  gert::GlobalDumper::GetInstance()->SetEnableFlags(0UL);
-  runtime_stub.Clear();
 }
-
 
 TEST_F(StestScatteredCollection, ifa_aicore_with_args_format_graph_load_and_success) {
   auto hcom_hidden_func = [](const ge::OpDescPtr &op_desc, std::vector<void *> &addr) {

@@ -430,6 +430,7 @@ TEST_F(TilingUT, TilingMemCheck_succ) {
   auto param = gert::TilingData::CreateCap(2048);
   gert::StorageShape in_shape = {{1, 16, 256}, {1, 16, 256}};
   gert::StorageShape out_shape = {{1, 16, 256}, {1, 16, 1, 16, 16}};
+  int64_t shape_sizes[2] = {8224, 4128};
   auto tiling_ws = ContinuousVector::Create<int64_t>(2);
   auto tiling_ws_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(tiling_ws.get());
   tiling_ws_vc->SetSize(2);
@@ -447,7 +448,7 @@ TEST_F(TilingUT, TilingMemCheck_succ) {
   auto tmp_context_holder = KernelRunContextFaker()
       .NodeIoNum(1, 1)
       .IrInputNum(1)
-      .Inputs({&in_shape, &out_shape, param.get(), (void *)tiling_ws.get(), (void *)ori_param_size, (void *)in_args_sizes.get(), (void *)out_args_sizes.get()})
+      .Inputs({&in_shape, &out_shape, (void *)shape_sizes[0], param.get(), (void *)tiling_ws.get(), (void *)ori_param_size, (void *)in_args_sizes.get(), (void *)out_args_sizes.get()})
       .Outputs({&out_shape})
       .NodeInputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_ND)
       .NodeOutputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ)
@@ -486,6 +487,7 @@ TEST_F(TilingUT, TilingMemCheck2_succ) {
   auto param = gert::TilingData::CreateCap(2048);
   gert::StorageShape in_shape = {{1, 16, 256}, {1, 16, 256}};
   gert::StorageShape out_shape = {{1, 16, 256}, {1, 16, 1, 16, 16}};
+  int64_t shape_sizes[2] = {8224, 4128};
   auto tiling_ws = ContinuousVector::Create<int64_t>(2);
   auto tiling_ws_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(tiling_ws.get());
   tiling_ws_vc->SetSize(2);
@@ -507,7 +509,7 @@ TEST_F(TilingUT, TilingMemCheck2_succ) {
   auto tmp_context_holder = KernelRunContextFaker()
       .NodeIoNum(2, 2)
       .IrInputNum(2)
-      .Inputs({&in_shape, &in_shape, &out_shape, &out_shape,
+      .Inputs({&in_shape, &in_shape, &out_shape, &out_shape, (void *)shape_sizes[0], (void *)shape_sizes[1],
                param.get(),
                (void *)tiling_ws.get(), (void *)ori_param_size, (void *)input_args_sizes.get(), (void *)output_args_sizes.get()})
       .Outputs({&out_shape, &out_shape})
@@ -553,6 +555,58 @@ TEST_F(TilingUT, TilingMemCheck2_succ) {
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 16 * sizeof(int64_t)), 16 * sizeof(int64_t) + ori_param_size);
 }
 
+TEST_F(TilingUT, TilingMemCheck3_succ) {
+  // tiling data
+  auto param = gert::TilingData::CreateCap(2048);
+  gert::StorageShape in_shape = {{}, {}};
+  gert::StorageShape out_shape = {{}, {}};
+  int64_t shape_sizes[2] = {32, 32};
+  auto tiling_ws = ContinuousVector::Create<int64_t>(2);
+  auto tiling_ws_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(tiling_ws.get());
+  tiling_ws_vc->SetSize(2);
+  *tiling_ws_vc->MutableData() = 1;
+  *(tiling_ws_vc->MutableData() + 1) = 2;
+  int64_t ori_param_size = 20;
+  auto in_args_sizes = ContinuousVector::Create<int64_t>(2);
+  auto in_args_sizes_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(in_args_sizes.get());
+  in_args_sizes_vc->SetSize(2);
+  *in_args_sizes_vc->MutableData() = -1;
+  *(in_args_sizes_vc->MutableData() + 1) = 0;
+  auto out_args_sizes = ContinuousVector::Create<int64_t>(2);
+  auto out_args_sizes_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(out_args_sizes.get());
+  out_args_sizes_vc->SetSize(2);
+  *out_args_sizes_vc->MutableData() = 0;
+  *(out_args_sizes_vc->MutableData() + 1) = 0;
+  auto tmp_context_holder = KernelRunContextFaker()
+      .NodeIoNum(2, 2)
+      .IrInputNum(2)
+      .Inputs({&in_shape, &in_shape, &out_shape, &out_shape, (void *)shape_sizes[0], (void *)shape_sizes[1], param.get(), (void *)tiling_ws.get(), (void *)ori_param_size, (void *)in_args_sizes.get(), (void *)out_args_sizes.get()})
+      .Outputs({&out_shape, &out_shape})
+      .NodeInputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_ND)
+      .NodeInputTd(1, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_ND)
+      .NodeOutputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ)
+      .NodeOutputTd(1, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ)
+      .Build();
+
+  auto context = tmp_context_holder.GetContext<KernelContext>();
+  const KernelRegistry::KernelFuncs *tiling_append_data =
+      KernelRegistry::GetInstance().FindKernelFuncs("TilingAppendMemCheck");
+  ASSERT_EQ(tiling_append_data->outputs_creator(nullptr, context), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(tiling_append_data->run_func(context), ge::GRAPH_SUCCESS);
+  auto tiling_data = reinterpret_cast<TilingData *>(param.get());
+  int64_t total_size = 4 * sizeof(int64_t) + 2 * sizeof(int64_t) + sizeof(int64_t) + ori_param_size;
+  EXPECT_EQ(tiling_data->GetDataSize(), total_size);
+  auto inner_data = (uint8_t *)tiling_data->GetData() + ori_param_size;
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data)), 0);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + sizeof(int64_t)), 64);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 2 * sizeof(int64_t)), 32);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 3 * sizeof(int64_t)), 32);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 4 * sizeof(int64_t)), 1);
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 5 * sizeof(int64_t)), 2);
+  // dfx shape is null
+  EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 6 * sizeof(int64_t)), 6 * sizeof(int64_t) + ori_param_size);
+}
+
 TEST_F(TilingUT, TilingMemCheck_succ_aligned) {
   // tiling data
   auto param = gert::TilingData::CreateCap(2048);
@@ -562,6 +616,7 @@ TEST_F(TilingUT, TilingMemCheck_succ_aligned) {
 
   gert::StorageShape in_shape = {{1, 16, 256}, {1, 16, 256}};
   gert::StorageShape out_shape = {{1, 16, 256}, {1, 16, 1, 16, 16}};
+  int64_t shape_sizes[2] = {8224, 4128};
   auto tiling_ws = ContinuousVector::Create<int64_t>(2);
   auto tiling_ws_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(tiling_ws.get());
   tiling_ws_vc->SetSize(2);
@@ -579,7 +634,7 @@ TEST_F(TilingUT, TilingMemCheck_succ_aligned) {
   auto tmp_context_holder = KernelRunContextFaker()
       .NodeIoNum(1, 1)
       .IrInputNum(1)
-      .Inputs({&in_shape, &out_shape, param.get(), (void *)tiling_ws.get(), (void *)ori_param_size, (void *)in_args_sizes.get(), (void *)out_args_sizes.get()})
+      .Inputs({&in_shape, &out_shape, (void *)shape_sizes[0], param.get(), (void *)tiling_ws.get(), (void *)ori_param_size, (void *)in_args_sizes.get(), (void *)out_args_sizes.get()})
       .Outputs({&out_shape})
       .NodeInputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_ND)
       .NodeOutputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ)

@@ -216,4 +216,6 @@ bool MergePass::IsMergeInputNeedOptimized(const NodePtr &node) const {
   }
   return true;
 }
+
+REG_PASS_OPTION("MergePass").LEVELS(OoLevel::kO1);
 }  // namespace ge

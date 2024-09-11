@@ -136,4 +136,6 @@ Status MultiBatchPass::PreparingForGenMaskParallel(const ComputeGraphPtr &graph)
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("MultiBatchPass").LEVELS(OoLevel::kO1);
 }  // namespace ge

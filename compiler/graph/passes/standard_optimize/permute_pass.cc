@@ -115,4 +115,6 @@ Status PermutePass::Run(ComputeGraphPtr graph) {
     });
   return SUCCESS;
 }
+
+REG_PASS_OPTION("PermutePass").LEVELS(OoLevel::kO3);
 }  // namespace ge

@@ -168,4 +168,6 @@ Status DataFlowPreparePass::SetHandle(const std::map<std::string, std::unordered
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("DataFlowPreparePass").LEVELS(OoLevel::kO0);
 }  // namespace ge

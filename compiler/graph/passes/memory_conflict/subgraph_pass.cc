@@ -583,4 +583,6 @@ Status SubgraphPass::InsertNodeBetween(const OutDataAnchorPtr &src, const std::v
   }
   return SUCCESS;
 }
+
+REG_PASS_OPTION("SubgraphPass").LEVELS(OoLevel::kO0);
 }  // namespace ge

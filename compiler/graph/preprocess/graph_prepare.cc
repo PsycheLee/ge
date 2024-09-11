@@ -2313,7 +2313,7 @@ Status GraphPrepare::InferShapeForPreprocess(ComputeGraphPtr &compute_graph, Gra
   ConstantFoldingPass constant_folding_pass;
   names_to_passes.emplace_back("ConstantFoldingPass", &constant_folding_pass);
   InferValueRangePass infer_value_pass;
-  names_to_passes.emplace_back("InferValuePass", &infer_value_pass);
+  names_to_passes.emplace_back("InferValueRangePass", &infer_value_pass);
 
   Status ret = ge_passes.Run(names_to_passes);
   ShapeRefiner::ClearContextMap();
@@ -2377,7 +2377,7 @@ Status GraphPrepare::PrepareOptimize() {
     // so it is optimized only in the inference scenario
     names_to_passes.emplace_back("AssertPass", &assert_pass);
   }
-  names_to_passes.emplace_back("TransposeRemovePass", &unchanged_transpose_remove_pass);
+  names_to_passes.emplace_back("UnchangedTransposeRemovePass", &unchanged_transpose_remove_pass);
   names_to_passes.emplace_back("UnusedConstPass", &unused_const_pass);
   names_to_passes.emplace_back("StopGradientPass", &stop_gradient_pass);
   names_to_passes.emplace_back("PreventGradientPass", &prevent_gradient_pass);
@@ -2471,7 +2471,7 @@ void GraphPrepare::TypeConversionOfConstant() const {
 Status GraphPrepare::GraphEquivalentTransformation() {
   NamesToPass names_to_pass;
   ForPass for_pass;
-  names_to_pass.emplace_back("ForToWhilePass", &for_pass);
+  names_to_pass.emplace_back("ForPass", &for_pass);
   return GEPass(compute_graph_).Run(names_to_pass);
 }
 
