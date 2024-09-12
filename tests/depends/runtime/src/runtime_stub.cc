@@ -398,6 +398,9 @@ rtError_t RuntimeStub::rtModelGetTaskId(void *handle, uint32_t *task_id, uint32_
 rtError_t RuntimeStub::rtStreamWaitEvent(rtStream_t stream, rtEvent_t event) {
   return GET_STUB_RETURN_VALUE(rtStreamWaitEvent, rtError_t, RT_ERROR_NONE);
 }
+rtError_t RuntimeStub::rtStreamWaitEventWithTimeout(rtStream_t stream, rtEvent_t event, uint32_t timeout) {
+  return GET_STUB_RETURN_VALUE(rtStreamWaitEventWithTimeout, rtError_t, RT_ERROR_NONE);
+}
 rtError_t RuntimeStub::rtStreamCreate(rtStream_t *stream, int32_t priority) {
   const char * const kEnvRecordPath = "CONSTANT_FOLDING_PASS_4";
   char record_path[MMPA_MAX_PATH] = {};
@@ -476,6 +479,7 @@ void rtStubTearDown() {
   DEL_STUB_RETURN_VALUE(rtGetDevice, rtError_t);
   DEL_STUB_RETURN_VALUE(rtGetDeviceCapability, rtError_t);
   DEL_STUB_RETURN_VALUE(rtStreamWaitEvent, rtError_t);
+  DEL_STUB_RETURN_VALUE(rtStreamWaitEventWithTimeout, rtError_t);
   DEL_STUB_RETURN_VALUE(rtEventReset, rtError_t);
   DEL_STUB_RETURN_VALUE(rtEventCreate, rtError_t);
   DEL_STUB_RETURN_VALUE(rtGetEventID, rtError_t);
@@ -513,6 +517,11 @@ rtError_t rtGetDeviceCapability(int32_t device, int32_t moduleType, int32_t feat
 ADD_STUB_RETURN_VALUE(rtStreamWaitEvent, rtError_t);
 rtError_t rtStreamWaitEvent(rtStream_t stream, rtEvent_t event) {
   return ge::RuntimeStub::GetInstance()->rtStreamWaitEvent(stream, event);
+}
+
+ADD_STUB_RETURN_VALUE(rtStreamWaitEventWithTimeout, rtError_t);
+rtError_t rtStreamWaitEventWithTimeout(rtStream_t stream, rtEvent_t event, uint32_t timeout) {
+  return ge::RuntimeStub::GetInstance()->rtStreamWaitEventWithTimeout(stream, event, timeout);
 }
 
 ADD_STUB_RETURN_VALUE(rtEventReset, rtError_t);

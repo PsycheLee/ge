@@ -149,6 +149,11 @@ rtError_t rtStreamWaitEvent(rtStream_t stream, rtEvent_t event)
     return RT_ERROR_NONE;
 }
 
+rtError_t rtStreamWaitEventWithTimeout(rtStream_t stream, rtEvent_t event, uint32_t timeout)
+{
+    return RT_ERROR_NONE;
+}
+
 rtError_t rtGetDeviceCount(int32_t* count)
 {
     *count = 1;

@@ -221,6 +221,7 @@ class RuntimeStub {
     return RT_ERROR_NONE;
   }
   virtual rtError_t rtStreamWaitEvent(rtStream_t stream, rtEvent_t event);
+  virtual rtError_t rtStreamWaitEventWithTimeout(rtStream_t stream, rtEvent_t event, uint32_t timeout);
 
   virtual rtError_t rtStreamCreate(rtStream_t *stream, int32_t priority);
   virtual rtError_t rtStreamCreateWithFlags(rtStream_t *stream, int32_t priority, uint32_t flags);
@@ -336,6 +337,8 @@ RTS_STUB_OUTBOUND_EXTERN(rtGetRtCapability, int32_t, value);
 RTS_STUB_RETURN_EXTERN(rtGetTsMemType, uint32_t);
 
 RTS_STUB_RETURN_EXTERN(rtStreamWaitEvent, rtError_t);
+
+RTS_STUB_RETURN_EXTERN(rtStreamWaitEventWithTimeout, rtError_t);
 
 RTS_STUB_RETURN_EXTERN(rtEventReset, rtError_t);
 
