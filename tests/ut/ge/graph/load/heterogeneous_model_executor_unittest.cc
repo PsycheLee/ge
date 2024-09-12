@@ -593,15 +593,12 @@ TEST_F(HeterogeneousModelExecutorTest, TestFeedDataSuccess) {
 
   auto original_handle = ExecutionRuntime::handle_;
   ExecutionRuntime::handle_ = (void*)0x12345678;
-  std::vector<uint32_t> feed_indexes;
-  feed_indexes.resize(input_tensors.size());
-  // genertate feed indexes from 0
-  std::iota(feed_indexes.begin(), feed_indexes.end(), 0U);
   default_executor_->is_fusion_input_[1] = true;
   default_executor_->input_queue_attrs_[0].queue_id = UINT32_MAX;
-  Status ret = default_executor_->FeedData(feed_indexes, input_tensors, info, 1000);
+  Status ret = default_executor_->FeedData({}, input_tensors, info, 1000);
   ASSERT_EQ(ret, SUCCESS);
   info.SetFlowFlags(1U);
+  // empty input used for feed eos
   ret = default_executor_->FeedData({}, {}, info, 1000);
   ExecutionRuntime::handle_ = original_handle;
   ASSERT_EQ(ret, SUCCESS);
@@ -1948,6 +1945,9 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFeedFetchRedeploying) {
   auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
   EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
 
+  auto original_handle = ExecutionRuntime::handle_;
+  ExecutionRuntime::handle_ = (void*)0x12345678;
+
   ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
   default_executor_->deploy_state_ = 1U;
   {
@@ -1981,6 +1981,7 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFeedFetchRedeploying) {
   default_executor_->fetched_data_transids_.clear();
   default_executor_->deploy_state_ = 0U;
   default_executor_->abnormal_status_callback_info_ = nullptr;
+  ExecutionRuntime::handle_ = original_handle;
 }
 
 TEST_F(HeterogeneousModelExecutorTest, TestFeedDataSubhealthyState) {
