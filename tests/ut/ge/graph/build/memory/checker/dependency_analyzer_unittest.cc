@@ -1346,6 +1346,103 @@ TEST_F(UtestDependencyAnalyzer, GetReusable_Success_MultiSubGraph) {
 }
 
 /*
+                  ┌−−−−−−−−−−┐
+                  ╎ p1:      ╎
+                  ╎          ╎
+┌──────┐  (0,0)   ╎ ┌──────┐ ╎  (0,0)   ┌───────────┐
+│ data │ ───────> ╎ │  p1  │ ╎ ───────> │ netoutput │
+└──────┘          ╎ └──────┘ ╎          └───────────┘
+                  ╎   │      ╎
+                  ╎   │      ╎
+                  ╎   │      ╎
+                  ╎ ╔ ═ ═ ═╗ ╎
+                  ╎ ∥ sub1 ∥ ╎
+                  ╎ ╚ ═ ═ ═╝ ╎
+                  ╎          ╎
+                  └−−−−−−−−−−┘
+
+                                 sub1
+
+                       ┌−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−┐
+                       ╎ if:                                          ╎
+                       ╎                                              ╎
+┌───────────┐  (0,0)   ╎ ┌────────────────┐     ╔ ═ ═ ═╗     ╔ ═ ═ ═╗ ╎
+│ sub1_data │ ───────> ╎ │       if       │ ─── ∥ sub2 ∥ ─── ∥ sub3 ∥ ╎
+└───────────┘          ╎ └────────────────┘     ╚ ═ ═ ═╝     ╚ ═ ═ ═╝ ╎
+                       ╎                                              ╎
+                       └−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−−┘
+                           │
+                           │ (0,0)
+                           ∨
+                         ┌────────────────┐
+                         │ sub1_netoutput │
+                         └────────────────┘
+ */
+TEST_F(UtestDependencyAnalyzer, NestingSubgraph) {
+  const auto sub_data = OP_CFG(DATA).ParentNodeIndex(0);
+  DEF_GRAPH(sub2) {
+                    CHAIN(NODE("sub2_data", sub_data)->NODE("C", "C")->NODE("sub2_netoutput", NETOUTPUT));
+                  };
+  DEF_GRAPH(sub3) {
+                    CHAIN(NODE("sub3_data", sub_data)
+                              ->NODE("D", "D")
+                              ->NODE("sub3_netoutput", NETOUTPUT));
+                  };
+  DEF_GRAPH(sub1) {
+                    CHAIN(NODE("sub1_data", sub_data)
+                              ->NODE("if", IF, sub2, sub3)
+                              ->NODE("sub1_netoutput", NETOUTPUT));
+                  };
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("data", DATA)->NODE("p1", PARTITIONEDCALL, sub1)->NODE("netoutput", NETOUTPUT));
+                };
+
+  auto root_graph = ToComputeGraph(g1);
+  auto sub1_graph = ToComputeGraph(sub1);
+  auto sub2_graph = ToComputeGraph(sub2);
+  auto sub3_graph = ToComputeGraph(sub3);
+
+  auto p1 = root_graph->FindNode("p1");
+  auto if_parent = sub1_graph->FindNode("if");
+  ASSERT_NE(p1, nullptr);
+  ASSERT_NE(if_parent, nullptr);
+
+  sub1_graph->SetParentGraph(root_graph);
+  sub2_graph->SetParentGraph(sub1_graph);
+  sub3_graph->SetParentGraph(sub1_graph);
+  root_graph->SetParentGraph(nullptr);
+
+  sub1_graph->SetParentNode(p1);
+  sub2_graph->SetParentNode(if_parent);
+  sub3_graph->SetParentNode(if_parent);
+
+  root_graph->AddSubgraph("sub1_graph", sub1_graph);
+  root_graph->AddSubgraph("sub2_graph", sub2_graph);
+  root_graph->AddSubgraph("sub3_graph", sub3_graph);
+
+  p1->GetOpDesc()->AddSubgraphName("sub1_graph");
+  if_parent->GetOpDesc()->AddSubgraphName("sub2_graph");
+  if_parent->GetOpDesc()->AddSubgraphName("sub3_graph");
+
+  p1->GetOpDesc()->SetSubgraphInstanceName(0, "sub1_graph");
+  if_parent->GetOpDesc()->SetSubgraphInstanceName(0, "sub2_graph");
+  if_parent->GetOpDesc()->SetSubgraphInstanceName(1, "sub3_graph");
+
+  NetoutputParentIndexes indexes{{"sub1_netoutput", {0}}, {"sub2_netoutput", {0}}, {"sub3_netoutput", {0}}};
+  ASSERT_TRUE(AddParentIndexForNetoutput(root_graph, indexes));
+  root_graph->TopologicalSorting();
+
+  SymbolToAnchors symbol_to_anchors;
+  AnchorToSymbol anchor_to_symbol;
+  auto ret = GraphUtils::GetRefMapping(root_graph, symbol_to_anchors, anchor_to_symbol);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+
+  DependencyAnalyzer nmda = DependencyAnalyzer(root_graph, anchor_to_symbol, symbol_to_anchors);
+  nmda.Init();
+  nmda.Debug();
+}
+
+/*
  *      root graph
  *         data1(0)
  *          |

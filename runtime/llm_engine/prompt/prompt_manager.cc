@@ -193,8 +193,7 @@ ge::Status PromptManager::BuildUdfFlowFuncs(const std::string &compile_config_fi
   flow_func_info.flow_node_input_num = static_cast<uint32_t>(flow_node_inputs_num);
   targets.clear();
   flow_func_info.flow_node_output_num = flow_func_info.node_finished_clean_outputs_num +
-                                        flow_func_info.unlink_func_outputs_num +
-                                        model_num_ * flow_func_info.check_nn_func_outputs_num;
+      flow_func_info.unlink_func_outputs_num + model_num_ * flow_func_info.check_nn_func_outputs_num;
   flow_func_info.clean_func_outputs_indices.resize(flow_func_info.node_finished_clean_outputs_num);
   flow_func_info.unlink_func_outputs_indices.resize(flow_func_info.unlink_func_outputs_num);
   targets.insert(targets.end(), {&flow_func_info.clean_func_outputs_indices,
@@ -212,6 +211,8 @@ ge::Status PromptManager::BuildUdfFlowFuncs(const std::string &compile_config_fi
     }
   }
   LLMUtils::GenerateIndices(targets);
+  std::set<uint32_t> kv_tensor_size;
+  GE_CHK_STATUS_RET(flow_graph_manager_.GetKvTensorSizes(kv_tensor_size) , "Get kv tensor size failed.");
   ProcessPointCompileConfig process_point_compile_config = ProcessPointCompileConfig(
       flow_func_info.flow_node_input_num, flow_func_info.flow_node_output_num);
   CreateNnFuncOfCompileConfig(process_point_compile_config, flow_func_info, all_nn_func_inputs_indices);
@@ -220,6 +221,7 @@ ge::Status PromptManager::BuildUdfFlowFuncs(const std::string &compile_config_fi
                                               flow_func_info.clean_func_outputs_indices);
   process_point_compile_config.AddUdfFuncInfo("_BuiltIn_prompt_unlink_func", unlink_func_inputs_indices,
                                               flow_func_info.unlink_func_outputs_indices);
+  process_point_compile_config.ConstructBufCfg(kv_tensor_size);
   const auto ret = process_point_compile_config.CreateFuncPpCompileConfig(compile_config_file);
   GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ret, "create func pp compile config failed");
   return ge::SUCCESS;

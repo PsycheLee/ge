@@ -42,6 +42,7 @@ const int32_t kReuseMaxOpNum = 10;
 const int32_t kReuseMaxCharNum = 2000;
 const uint32_t kAutoMode = 1U;
 const std::set<ge::DataType> kNotPostReuseDataType = {ge::DT_RESOURCE, ge::DT_VARIANT};
+constexpr int64_t kParentNodeDefaultStreamId = -2;
 
 bool IsNodeSupportZeroCopy(const ge::Node *const node) {
   const auto op_engine = node->GetOpDesc()->GetOpKernelLibName();
@@ -1595,7 +1596,8 @@ std::string MemoryBlock::String() const {
 BlockMemAssigner::BlockMemAssigner(const MemAssistInfo &mem_assist_info)
     : compute_graph_(mem_assist_info.compute_graph), symbol_to_anchors_(mem_assist_info.symbol_to_anchors),
       anchor_to_symbol_(mem_assist_info.anchor_to_symbol), life_time_(0),
-      node_deps_analyzer_(mem_assist_info.node_deps_analyzer) {
+      node_deps_analyzer_(mem_assist_info.node_deps_analyzer),
+      parent_nodes_to_stream_ids_(mem_assist_info.parent_nodes_to_stream_ids) {
   std::string memory_optimization_policy;
   ge::GetContext().GetOption(MEMORY_OPTIMIZATION_POLICY, memory_optimization_policy);
   if (memory_optimization_policy == kMemoryPriority) {
@@ -1798,13 +1800,17 @@ void BlockMemAssigner::GetDiffStreamEdgeLife(const NodePtr &node, const std::set
 ///           \   |
 ///             d stream:1
 /// b can be reused as stream 1
-void BlockMemAssigner::OptimizeStreamIdForMemoryReuse(const NodePtr &node) const {
+void BlockMemAssigner::OptimizeStreamIdForMemoryReuse(const NodePtr &node) {
+  SetRealStreamIdForDataNode(node.get());
+  MemReuseStrategy::OptimizeDiffStream(node.get());
+}
+
+void BlockMemAssigner::SetRealStreamIdForDataNode(const Node *const node) {
   auto node_op_desc = node->GetOpDescBarePtr();
   if (node_op_desc == nullptr) {
     return;
   }
-
-  // not ffts sub graph, data use out put node's stream,
+// not ffts sub graph, data use out put node's stream,
   if (OpTypeUtils::IsDataNode(node->GetType()) && (GetStreamId(node->GetOpDescBarePtr()) == kInvalidStreamId)) {
     const auto &out_anchor = node->GetOutDataAnchor(0U);
     if (out_anchor != nullptr) {
@@ -1827,7 +1833,108 @@ void BlockMemAssigner::OptimizeStreamIdForMemoryReuse(const NodePtr &node) const
       }
     }
   }
-  MemReuseStrategy::OptimizeDiffStream(node.get());
+}
+
+Status GetNetoutputInNodeStream(const Node *const netoutput, const Node *const parent_node,
+                                std::unordered_map<const Node *, std::vector<int64_t>> &parent_nodes_to_stream_ids) {
+  auto &parent_node_to_stream_ids = parent_nodes_to_stream_ids[parent_node];
+  const auto &netoutput_op_desc = netoutput->GetOpDesc();
+  const auto input_size = netoutput->GetAllInDataAnchorsSize();
+  for (uint32_t i = 0U; i < input_size; ++i) {
+    const auto input_desc = netoutput_op_desc->GetInputDesc(i);
+    uint32_t parent_out_index = 0U;
+    if (!AttrUtils::GetInt(input_desc, ATTR_NAME_PARENT_NODE_INDEX, parent_out_index) ||
+        parent_out_index >= parent_node_to_stream_ids.size() ||
+        parent_node_to_stream_ids[parent_out_index] == kInvalidStreamId) {
+      continue;
+    }
+    const auto in_data_anchor = netoutput->GetInDataAnchor(i);
+    GE_ASSERT_NOTNULL(in_data_anchor);
+    GE_ASSERT_NOTNULL(in_data_anchor->GetPeerOutAnchor());
+    const auto input_node = in_data_anchor->GetPeerOutAnchor()->GetOwnerNodeBarePtr();
+    GE_ASSERT_NOTNULL(input_node);
+    const auto input_node_iter = parent_nodes_to_stream_ids.find(input_node);
+    int64_t input_node_stream_id = kInvalidStreamId;
+    // input_node is not a parent node
+    if (input_node_iter == parent_nodes_to_stream_ids.end()) {
+      input_node_stream_id = GetStreamId(input_node->GetOpDescBarePtr());
+    } else {
+      const auto input_node_out_index = in_data_anchor->GetPeerOutAnchor()->GetIdx();
+      GE_ASSERT_TRUE(static_cast<size_t>(input_node_out_index) <= input_node_iter->second.size(),
+                     "input_node_out_index: %d, input node output size: %zu, input node: %s",
+                     input_node_out_index, input_node_iter->second.size(), input_node->GetNamePtr());
+      input_node_stream_id = input_node_iter->second[input_node_out_index];
+    }
+    if ((parent_node_to_stream_ids[parent_out_index] != kParentNodeDefaultStreamId) &&
+        (parent_node_to_stream_ids[parent_out_index] != input_node_stream_id)) {
+      GELOGI("subgraph node has multi streams, set no reuse. node:%s(%s) output: %u, new stream id: %lld,"
+             ", original stream id: %lld, input_node: %s", parent_node->GetNamePtr(), parent_node->GetTypePtr(),
+             parent_out_index, input_node_stream_id, parent_node_to_stream_ids[parent_out_index],
+             input_node->GetNamePtr());
+      input_node_stream_id = kInvalidStreamId; // means no reuse
+    }
+    parent_node_to_stream_ids[parent_out_index] = input_node_stream_id;
+    GELOGI("get stream id from subgraph node. node:%s(%s) output: %u stream id: %lld, input_node: %s",
+           parent_node->GetNamePtr(), parent_node->GetTypePtr(), parent_out_index, input_node_stream_id,
+           input_node->GetNamePtr());
+  }
+  return SUCCESS;
+}
+
+// 对于父节点，stream应该使用对应真实节点的（子图内netoutput输入节点），如果有多个真实节点并且stream不同，则设置为不可复用
+Status BlockMemAssigner::SetRealStreamIdForParentNode(MemAssistInfo &mem_assist_info) {
+  const auto compute_graph = mem_assist_info.compute_graph;
+  auto &parent_nodes_to_stream_ids = mem_assist_info.parent_nodes_to_stream_ids;
+  const auto root_graph = GraphUtils::FindRootGraph(compute_graph);
+  GE_ASSERT_NOTNULL(root_graph);
+  // 父节点可能有多个输出，每个输出对应子图内netoutput的一个输入节点的输出，vector保存的是这些输入节点的stream id
+  std::map<int64_t, const Node *> ids_to_parent_node;
+  for (const NodePtr &n : compute_graph->GetAllNodes()) {
+    const auto op_desc = n->GetOpDescBarePtr();
+    GE_ASSERT_NOTNULL(op_desc);
+    if (op_desc->GetSubgraphInstanceNames().empty() || MemReuseUtils::IsFftsGraphNode(op_desc)) {
+      continue;
+    }
+    parent_nodes_to_stream_ids[n.get()].resize(op_desc->GetOutputsSize(), kParentNodeDefaultStreamId);
+    ids_to_parent_node[op_desc->GetId()] = n.get();
+  }
+
+  // 先处理topoid最大的，对于子图嵌套场景，保证了先处理最内层的
+  for (auto iter = ids_to_parent_node.rbegin(); iter != ids_to_parent_node.rend(); ++iter) {
+    const auto parent_node = iter->second;
+    for (const auto &subgraph_name : parent_node->GetOpDescBarePtr()->GetSubgraphInstanceNames()) {
+      const auto sub_graph = root_graph->GetSubgraph(subgraph_name);
+      if (sub_graph == nullptr) {
+        continue;
+      }
+      const auto netoutput = sub_graph->FindFirstNodeMatchType(NETOUTPUT);
+      GE_ASSERT_NOTNULL(netoutput);
+      GE_ASSERT_NOTNULL(netoutput->GetOpDesc());
+      GE_ASSERT_SUCCESS(GetNetoutputInNodeStream(netoutput.get(), parent_node, parent_nodes_to_stream_ids));
+    }
+  }
+  return SUCCESS;
+}
+
+// 对于父节点，stream应该使用对应真实节点的（子图内netoutput输入节点），如果有多个真实节点并且stream不同，则设置为不可复用
+Status BlockMemAssigner::GetRealStreamIdForParentNode(const NodePtr &node, const uint32_t out_index,
+    int64_t &stream_id, bool &is_reuse) const {
+  is_reuse = true;
+  const auto iter = parent_nodes_to_stream_ids_.find(node.get());
+  if ((iter == parent_nodes_to_stream_ids_.end()) ||
+      (out_index >= iter->second.size()) ||
+      (iter->second.at(out_index) == kParentNodeDefaultStreamId)) {
+    return SUCCESS;
+  }
+  if (iter->second.at(out_index) == kInvalidStreamId) {
+    is_reuse = false;
+    GELOGI("node %s(%s) out_index: %u has multi streams, set no reuse",
+           node->GetNamePtr(), node->GetTypePtr(), out_index);
+    return SUCCESS;
+  }
+  stream_id = iter->second.at(out_index);
+  GELOGI("node %s(%s) out_index: %u get stream %lld", node->GetNamePtr(), node->GetTypePtr(), stream_id);
+  return SUCCESS;
 }
 
 std::set<int64_t> GetStreamMergeAndOutStreams(const ge::ComputeGraphPtr &graph) {
@@ -1848,10 +1955,17 @@ std::set<int64_t> GetStreamMergeAndOutStreams(const ge::ComputeGraphPtr &graph) 
   return merge_and_out_streams;
 }
 
-void BlockMemAssigner::PreparationForAssign() {
-  for (const NodePtr &n : compute_graph_->GetAllNodes()) {
+/*
+ * 不能改为非static的，不能修改成员变量，因为在HybridMemAssigner中，
+ * 只有一个binary_assigner对象会调用该函数，其他开启多线程创建的assigner对象并没有调用这个接口
+ */
+Status BlockMemAssigner::PreparationForAssign(MemAssistInfo &mem_assist_info) {
+  for (const NodePtr &n : mem_assist_info.compute_graph->GetAllNodes()) {
     OptimizeStreamIdForMemoryReuse(n);
   }
+  // call after PreparationForAssign
+  GE_ASSERT_SUCCESS(BlockMemAssigner::SetRealStreamIdForParentNode(mem_assist_info));
+  return SUCCESS;
 }
 
 void BlockMemAssigner::GetOutAndWorkSpaceMem(std::vector<int64_t> &all_memory_size) {
@@ -2829,8 +2943,9 @@ MemoryBlock *BlockMemAssigner::ApplyMemory(const NodePtr &n, const std::vector<b
   (void)ge::AttrUtils::GetStr(node_op_desc, ATTR_NAME_BATCH_LABEL, batch_label);
   MemoryBlock *reusable_block = nullptr;
   const int32_t thread_scope_id = GetThreadScopeId(node_op_desc);
-  const auto stream_id = GetStreamId(node_op_desc);
+  auto stream_id = GetStreamId(node_op_desc);
   bool is_reuse_memory = false;
+  GetRealStreamIdForParentNode(n, param.out_index, stream_id, is_reuse_memory);
   bool no_reuse = false;
   std::string symbol;
   // model data output can't reuse other, but it can be reused
@@ -2854,7 +2969,7 @@ MemoryBlock *BlockMemAssigner::ApplyMemory(const NodePtr &n, const std::vector<b
   }
   const auto has_diff_stream_same_out = (param.mem_type == kOutput)
                                         && HasSameOutAnchorWithDiffStream(n.get(), param.out_index);
-  is_reuse_memory = is_ge_reuse_mem_ && (param.mem_type != kOutputDesc)
+  is_reuse_memory = is_reuse_memory && is_ge_reuse_mem_ && (param.mem_type != kOutputDesc)
       && !node_op_desc->HasAttr(kL2FusionDynamicConvergeOp) && !no_reuse && param.is_op_reuse_mem;
   auto &reusable_blocks = reusable_blocks_[param.memory_type][thread_scope_id][stream_id];
   // continuous memory reuse in level2 reuse
@@ -2877,7 +2992,7 @@ MemoryBlock *BlockMemAssigner::ApplyMemory(const NodePtr &n, const std::vector<b
 
   auto block = reusable_block;
   if (block == nullptr) {
-    block = new(std::nothrow) MemoryBlock(reuse_strategy_, param.block_size, GetStreamId(node_op_desc), is_reuse_memory,
+    block = new(std::nothrow) MemoryBlock(reuse_strategy_, param.block_size, stream_id, is_reuse_memory,
                                           param.memory_type);
     GE_CHECK_NOTNULL_EXEC(block, return nullptr);
     memory_blocks_.emplace_back(block);
@@ -2908,7 +3023,7 @@ MemoryBlock *BlockMemAssigner::ApplyMemory(const NodePtr &n, const std::vector<b
   block->sub_graph_id_ = thread_scope_id;
   block->reuse_mem_ = block->reuse_mem_ && (post_reuse || pre_reuse);
   if (life_end_ != 0U) {
-    block->SetLifeTimeEnd((life_end_ == kMaxLifeTime) ? kDefaultLifeTime : life_end_, GetStreamId(node_op_desc));
+    block->SetLifeTimeEnd((life_end_ == kMaxLifeTime) ? kDefaultLifeTime : life_end_, stream_id);
     block->SetSymbolLifeEnd(life_end_);
   }
   const bool cal_theory_size = (batch_label.empty() || (batch_label == max_batch_label_))

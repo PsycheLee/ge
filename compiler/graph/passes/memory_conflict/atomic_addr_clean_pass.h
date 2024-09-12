@@ -102,6 +102,8 @@ class AtomicAddrCleanPass : public GraphPass {
 
   static bool CheckAccuracySupported(const OpDescPtr &op_desc);
 
+  bool IsHcomAtomicNode(const ge::NodePtr &node) const;
+
   std::vector<NodePtr> hcom_node_vec_;
   bool is_loop_graph_ = false;
   std::vector<NodePtr> connect_notask_node_;

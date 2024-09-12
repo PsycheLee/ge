@@ -8,6 +8,8 @@
  * ===================================================================================================================*/
 
 #include "test_memory_shared_graph.h"
+#include "ge_graph_dsl/graph_dsl.h"
+
 namespace ge {
 namespace block_mem_ut {
 NodePtr GraphBuilder::AddNode(const std::string &name, const std::string &type, int in_cnt, int out_cnt,
@@ -1784,5 +1786,132 @@ ComputeGraphPtr BuildHcomWithBufferPoolId() {
   return root_graph;
 }
 
+//    a   b
+//     \ /
+//      c
+//      |
+//  netoutput
+//
+ComputeGraphPtr BuildGraphWithOutputNotAssign() {
+  auto builder = block_mem_ut::GraphBuilder("root_graph");
+  const auto &a = builder.AddNode("a", ADD, 0, 1, 1, {1, 1, 48, 448});
+  const auto &b = builder.AddNode("b", ADD, 0, 1, 1, {1, 1, 448, 448});
+  const auto &c = builder.AddNode("c", "ADD", 2, 2, 1, {1, 1, 448, 448});
+  const auto &netoutput = builder.AddNode("partitioncall_0_netoutput", NETOUTPUT, 1, 0, 1, {1, 1, 448, 448});
+
+  // workspace memory size
+  builder.AddDataEdge(a, 0, c, 0);
+  builder.AddDataEdge(b, 0, c, 1);
+  builder.AddDataEdge(c, 0, netoutput, 0);
+
+  ge::AttrUtils::SetInt(c->GetOpDescBarePtr()->MutableOutputDesc(1), ATTR_NAME_TENSOR_MEMORY_SCOPE, 2);
+
+  const auto &root_graph = builder.GetGraph();
+  root_graph->TopologicalSorting();
+  return root_graph;
+}
+
+/*
+ *  data1  data2
+ *     \    /
+ *       if
+ *       |
+ *       op
+ *       |
+ *    netoutput0
+ *
+ * then_subgraph                             else_subgraph
+ * +-------------------------------------+   +------------------------------------+
+ * |    data3                            |   |   data5                             |
+ * |     |                               |   |    |                               |
+ * |    cast                             |   |   cast2                            |
+ * |     |                               |   |     |                              |
+ * | partitioned_call1   +------------+  |   | partitioned_call2  +------------+  |
+ * |     |               |   data4    |  |   |     |              |    data6   |  |
+ * |  netoutput1         |     |      |  |   |  netoutput3        |      |     |  |
+ * |                     | netoutput2 |  |   |                    | netoutput4 |  |
+ * |                     +------------+  |   |                    +------------+  |
+ * +-------------------------------------+   +------------------------------------+
+ *
+ */
+ComputeGraphPtr BuildNestingWrapperWithSubgraphNodeDiffStream() {
+  const auto data4 = OP_CFG(DATA).ParentNodeIndex(0);
+  const auto data3 = OP_CFG(DATA).ParentNodeIndex(0);
+  DEF_GRAPH(sub_1) {
+    CHAIN(NODE("data4", data4)->NODE("netoutput2", NETOUTPUT));
+  };
+  DEF_GRAPH(then_) {
+    CHAIN(NODE("data3", data3)->NODE("cast", CAST)->NODE("partitioned_call1", PARTITIONEDCALL, sub_1)->NODE("netoutput1", NETOUTPUT));
+  };
+
+  const auto data6 = OP_CFG(DATA).ParentNodeIndex(0);
+  const auto data5 = OP_CFG(DATA).ParentNodeIndex(1);
+  DEF_GRAPH(sub_2) {
+    CHAIN(NODE("data6", data6)->NODE("netoutput4", NETOUTPUT));
+  };
+  DEF_GRAPH(else_) {
+    CHAIN(NODE("data5", data5)->NODE("cast2", CAST)->NODE("partitioned_call2", PARTITIONEDCALL, sub_2)->NODE("netoutput3", NETOUTPUT));
+  };
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("if", IF, then_, else_)
+              ->EDGE(0, 0)->NODE("op", CAST)->EDGE(0, 0)->NODE("netoutput0", NETOUTPUT));
+    CHAIN(NODE("data2", DATA)->EDGE(0, 1)->NODE("if"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto partitioned_call1_graph = ToComputeGraph(sub_1);
+  auto partitioned_call2_graph = ToComputeGraph(sub_2);
+  then_.Layout();
+  else_.Layout();
+  auto then_subgraph = graph->GetSubgraph("then_");
+  auto else_subgraph = graph->GetSubgraph("else_");
+  auto partitioned_call1_node = then_subgraph->FindNode("partitioned_call1");
+  auto partitioned_call2_node = else_subgraph->FindNode("partitioned_call2");
+  then_subgraph->SetParentGraph(graph);
+  else_subgraph->SetParentGraph(graph);
+  partitioned_call1_graph->SetParentNode(partitioned_call1_node);
+  partitioned_call2_graph->SetParentNode(partitioned_call2_node);
+  graph->AddSubGraph(partitioned_call1_graph);
+  graph->AddSubGraph(partitioned_call2_graph);
+
+  auto data4_node = partitioned_call1_graph->FindNode("data4");
+  data4_node->GetOpDescBarePtr()->SetStreamId(4);
+  auto data6_node = partitioned_call2_graph->FindNode("data6");
+  data6_node->GetOpDescBarePtr()->SetStreamId(6);
+  auto p1 = then_subgraph->FindNode("partitioned_call1");
+  p1->GetOpDescBarePtr()->SetStreamId(1);
+  auto p2 = else_subgraph->FindNode("partitioned_call2");
+  p2->GetOpDescBarePtr()->SetStreamId(2);
+
+  for (auto &node : graph->GetAllNodes()) {
+    if (node->GetType() == NETOUTPUT) {
+      if (node->GetOwnerComputeGraph()->GetParentNode() == nullptr) {
+        continue;
+      }
+      auto op_desc = node->GetOpDesc();
+      for (uint32_t index = 0U; index < op_desc->GetInputsSize(); ++index) {
+        AttrUtils::SetInt(op_desc->MutableInputDesc(index), ATTR_NAME_PARENT_NODE_INDEX, index);
+      }
+    }
+  }
+  for (auto &node : graph->GetAllNodes()) {
+    for (size_t i = 0U; i < node->GetOutDataNodesSize(); ++i) {
+      auto out_tensor = node->GetOpDescBarePtr()->MutableOutputDesc(i);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(out_tensor->GetShape(), out_tensor->GetFormat(), out_tensor->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*out_tensor, tensor_size);
+    }
+
+    for (size_t i = 0U; i < node->GetInDataNodesSize(); ++i) {
+      auto in_tensor = node->GetOpDescBarePtr()->MutableInputDesc(i);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(in_tensor->GetShape(), in_tensor->GetFormat(), in_tensor->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*in_tensor, tensor_size);
+    }
+  }
+  graph->TopologicalSorting();
+  return graph;
+}
 }  // namespace block_mem_ut
 } // namespace ge

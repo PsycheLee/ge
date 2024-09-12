@@ -182,6 +182,9 @@ const std::set<std::string> ir_builder_global_options = {CORE_TYPE,
   OPTION_EXEC_FORMAT_MODEL,
   OPTION_STATIC_MODEL_OPS_LOWER_LIMIT,
   OPTION_EXEC_INPUT_FUSION_SIZE,
+  OO_LEVEL,
+  OO_CONSTANT_FOLDING,
+  OO_DEAD_CODE_ELIMINATION,
 };
 }  // namespace ir_option
 
@@ -450,6 +453,9 @@ const std::set<std::string> ge_init_global_options = {OPTION_GRAPH_RUN_MODE,
   AICORE_NUM,
   OPTION_EXEC_INPUT_FUSION_SIZE,
   OPTION_EXEC_DYNAMIC_GRAPH_PARALLEL_MODE,
+  OO_LEVEL,
+  OO_CONSTANT_FOLDING,
+  OO_DEAD_CODE_ELIMINATION,
 };
 
 const std::set<std::string> session_options = {OPTION_GRAPH_RUN_MODE,
@@ -677,6 +683,9 @@ const std::set<std::string> session_options = {OPTION_GRAPH_RUN_MODE,
   AICORE_NUM,
   OPTION_EXEC_INPUT_FUSION_SIZE,
   OPTION_EXEC_DYNAMIC_GRAPH_PARALLEL_MODE,
+  OO_LEVEL,
+  OO_CONSTANT_FOLDING,
+  OO_DEAD_CODE_ELIMINATION,
 };
 
 const std::set<std::string> graph_options = {OPTION_EXEC_DEVICE_ID,
@@ -890,6 +899,9 @@ const std::set<std::string> graph_options = {OPTION_EXEC_DEVICE_ID,
   AICORE_NUM,
   OPTION_EXEC_INPUT_FUSION_SIZE,
   OPTION_EXEC_DYNAMIC_GRAPH_PARALLEL_MODE,
+  OO_LEVEL,
+  OO_CONSTANT_FOLDING,
+  OO_DEAD_CODE_ELIMINATION,
 };
 
 static Status CheckSupportedOptions(const std::map<std::string, std::string> &input_options,

@@ -84,7 +84,7 @@ bool NoNeedToCheck(const Node *node) {
 
 bool IsSkip(const GeTensorDescPtr &output_tensor_desc, const int64_t memory_type, const int64_t mem_size) {
   int32_t calc_type = 0;
-  const bool ret = ge::AttrUtils::GetInt(output_tensor_desc, ATTR_NAME_MEMORY_SIZE_CALC_TYPE, calc_type);
+  bool ret = ge::AttrUtils::GetInt(output_tensor_desc, ATTR_NAME_MEMORY_SIZE_CALC_TYPE, calc_type);
   if (ret && (calc_type == static_cast<int32_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY))) {
     return true;
   }
@@ -93,6 +93,11 @@ bool IsSkip(const GeTensorDescPtr &output_tensor_desc, const int64_t memory_type
     return true;
   }
   if (mem_size <= 0) {
+    return true;
+  }
+  int32_t tensor_type = 0;
+  ret = ge::AttrUtils::GetInt(output_tensor_desc, ATTR_NAME_TENSOR_MEMORY_SCOPE, tensor_type);
+  if (ret && tensor_type == kOutputMemoryGlobalType) {
     return true;
   }
   return false;
@@ -265,7 +270,7 @@ Status ReuseChecker::CollectNodeOffset() {
       const auto output_tensor_desc = op_desc->MutableOutputDesc(static_cast<uint32_t>(out_anchor_ptr->GetIdx()));
       int64_t mem_size = 0;
       BlockMemAssigner::GetTensorSize(*output_tensor_desc, mem_size);
-      ModifySizeIfNeed(out_anchor_ptr, mem_size);
+      GE_ASSERT_SUCCESS(ModifySizeIfNeed(out_anchor_ptr, mem_size));
       if (IsSkip(output_tensor_desc, memory_type, mem_size)) {
         continue;
       }

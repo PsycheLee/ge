@@ -277,7 +277,7 @@ static void LoadOpsProto() {
   OppSoManager::GetInstance().LoadOppPackage();
 }
 
-graphStatus aclgrphBuildInitializeImpl(std::map<std::string, std::string> &global_options) {
+static graphStatus aclgrphBuildInitializeImpl(std::map<std::string, std::string> &global_options) {
   GELOGD("Enter aclgrphInitialize start!");
   SetDefaultHostEnvOsAndHostEnvCpu(global_options[OPTION_HOST_ENV_OS], global_options[OPTION_HOST_ENV_CPU]);
   SetJitCompileTrue(global_options);
@@ -1487,7 +1487,7 @@ graphStatus aclgrphConvertToWeightRefreshableGraphs(const ge::Graph &origin_grap
   return builder.SplitForVariableInferGraph(compute_graph, const_names_tmp, weight_refreshable_graphs);
 }
 
-graphStatus aclgrphSaveModelImpl(const std::string &output_file, const ModelBufferData &model) {
+static graphStatus aclgrphSaveModelImpl(const std::string &output_file, const ModelBufferData &model) {
   ModelData model_data;
   model_data.model_data = model.data.get();
   model_data.model_len = model.length;

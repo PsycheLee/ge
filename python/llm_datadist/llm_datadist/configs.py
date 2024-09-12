@@ -184,6 +184,7 @@ class LlmConfig(object):
         self._process_request_timeout = ""
         self._output_max_size = ""
         self._mem_utilization = 0.95
+        self._buf_pool_cfg = ""
 
     def generate_options(self):
         """
@@ -206,6 +207,8 @@ class LlmConfig(object):
             self._options["llm.HcomClusterConfig"] = str(self.hcom_cluster_config)
         if self.deploy_res_path:
             self._options["llm.deployResPath"] = str(self.deploy_res_path)
+        if self.buf_pool_cfg:
+            self._options["llm.BufPoolCfg"] = str(self.buf_pool_cfg)
 
         # below is offline
         if self._cluster_info:
@@ -259,6 +262,15 @@ class LlmConfig(object):
     def deploy_res_path(self, deploy_res_path):
         check_isinstance("deploy_res_path", deploy_res_path, str)
         self._deploy_res_path = deploy_res_path
+
+    @property
+    def buf_pool_cfg(self):
+        return self._buf_pool_cfg
+
+    @buf_pool_cfg.setter
+    def buf_pool_cfg(self, buf_pool_cfg):
+        check_isinstance("buf_pool_cfg", buf_pool_cfg, str)
+        self._buf_pool_cfg = buf_pool_cfg
 
     @property
     def output_max_size(self):

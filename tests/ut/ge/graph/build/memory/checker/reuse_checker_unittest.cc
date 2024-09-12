@@ -295,6 +295,20 @@ TEST_F(UtestReuseChecker, SkipNodeWithBufferPoolId) {
   EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
 }
 
+//    a   b
+//     \ /
+//      c
+//      |
+//  netoutput
+//
+TEST_F(UtestReuseChecker, OutputNoAssignSkip) {
+  auto graph = block_mem_ut::BuildGraphWithOutputNotAssign();
+  MemoryAssigner memory_assigner(graph);
+  map<uint64_t, size_t> mem_offset;
+  size_t zero_memory_size = 0;
+  EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
+}
+
 //          a
 //          |
 //          b   c  shape[60] no alignaed size: 240, after 32 aligned: 256, after +32padding: 288
