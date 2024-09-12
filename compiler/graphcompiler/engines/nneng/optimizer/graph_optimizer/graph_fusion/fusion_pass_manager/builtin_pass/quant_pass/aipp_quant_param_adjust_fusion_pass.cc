@@ -68,6 +68,8 @@ Status AippQuantParamAdjust::UpdateAippJsonStr(const ge::NodePtr aipp_node, std:
 }
 
 Status AippQuantParamAdjust::Fusion(ge::ComputeGraph &graph, Mapping &mapping, vector<ge::NodePtr> &fusion_nodes) {
+  (void)graph;
+  (void)fusion_nodes;
   ge::NodePtr quant_node = GetNodeFromMapping(kPatternQuant, mapping);
   FE_CHECK_NOTNULL(quant_node);
   if (!quant_node->GetOpDesc()->HasAttr(kAippQuantNeedAdjust)) {

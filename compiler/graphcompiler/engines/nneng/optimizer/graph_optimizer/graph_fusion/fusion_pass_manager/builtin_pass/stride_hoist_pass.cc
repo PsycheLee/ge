@@ -701,6 +701,7 @@ Status StrideHoistingPass::ChangeGraph(ge::ComputeGraph &graph, vector<vector<ge
 }
 
 Status StrideHoistingPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping, vector<ge::NodePtr> &new_nodes) {
+  (void)new_nodes;
   vector<ge::NodePtr> nodes = GetNodesFromMapping(mapping);
   for (auto node : nodes) {
     if (node->GetType() == ASCEND_REQUANTS16) {

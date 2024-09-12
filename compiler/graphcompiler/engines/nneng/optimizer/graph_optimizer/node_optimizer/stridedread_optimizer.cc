@@ -20,6 +20,53 @@
 
 using ToOpStructPtr = std::shared_ptr<fe::ToOpStruct_t>;
 namespace fe {
+namespace {
+bool CheckSupportStrided(const ge::NodePtr &node) {
+  for (auto &out_node : node->GetOutDataNodes()) {
+    if (out_node == nullptr) {
+      continue;
+    }
+    auto op_desc = out_node->GetOpDesc();
+    string op_type = op_desc->GetType();
+    if (op_type == ASCEND_QUANT) {
+      auto quant_out = out_node->GetOutDataNodes();
+      if (quant_out.empty()) {
+        return false;
+      }
+      op_type = out_node->GetOutDataNodes().at(0)->GetType();
+    }
+    if (op_type != CONV2D) {
+      return false;
+    }
+    auto input_tensor = op_desc->MutableInputDesc(0);
+    if (input_tensor == nullptr) {
+      return false;
+    }
+    if (ge::GetPrimaryFormat(input_tensor->GetFormat()) != ge::FORMAT_NC1HWC0) {
+      return false;
+    }
+  }
+  return true;
+}
+
+void UpdateTensorDesc(ge::GeTensorDescPtr &tensor_desc, const ge::DataType &data_type) {
+  if (tensor_desc == nullptr) {
+    return;
+  }
+  tensor_desc->SetOriginDataType(data_type);
+  tensor_desc->SetDataType(data_type);
+  const ge::GeShape &ori_shape = tensor_desc->GetOriginShape();
+  ge::GeShape new_shape;
+  ShapeAndFormat shape_and_format_info = {ori_shape,
+                                          tensor_desc->MutableShape(),
+                                          tensor_desc->GetOriginFormat(),
+                                          static_cast<ge::Format>(ge::GetPrimaryFormat(tensor_desc->GetFormat())),
+                                          tensor_desc->GetDataType(),
+                                          static_cast<int64_t>(OpImplType::EN_IMPL_HW_TBE)};
+  (void)GetShapeAccordingToFormat(shape_and_format_info);
+}
+}  // namespace
+
 void StridedReadOptimizer::SetAttrForSplit(const ge::NodePtr &node, const ge::OpDescPtr &op_desc) const {
   FE_LOGD("Node[%s] start to set split attribute", node->GetName().c_str());
   (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_NOTASK, true);
@@ -150,51 +197,6 @@ Status StridedReadOptimizer::FeedToOpStructInfo(ge::OpDescPtr& op_desc, int64_t 
   (void)ge::AttrUtils::SetBool(op_desc, NEED_RE_PRECOMPILE, true);
   FE_LOGD("Op[%s] set ext split strided attr successfully.", op_desc->GetName().c_str());
   return fe::SUCCESS;
-}
-
-bool CheckSupportStrided(const ge::NodePtr &node) {
-  for (auto &out_node : node->GetOutDataNodes()) {
-    if (out_node == nullptr) {
-      continue;
-    }
-    auto op_desc = out_node->GetOpDesc();
-    string op_type = op_desc->GetType();
-    if (op_type == ASCEND_QUANT) {
-      auto quant_out = out_node->GetOutDataNodes();
-      if (quant_out.empty()) {
-        return false;
-      }
-      op_type = out_node->GetOutDataNodes().at(0)->GetType();
-    }
-    if (op_type != CONV2D) {
-      return false;
-    }
-    auto input_tensor = op_desc->MutableInputDesc(0);
-    if (input_tensor == nullptr) {
-      return false;
-    }
-    if (ge::GetPrimaryFormat(input_tensor->GetFormat()) != ge::FORMAT_NC1HWC0) {
-      return false;
-    }
-  }
-  return true;
-}
-
-void UpdateTensorDesc(ge::GeTensorDescPtr &tensor_desc, const ge::DataType &data_type) {
-  if (tensor_desc == nullptr) {
-    return;
-  }
-  tensor_desc->SetOriginDataType(data_type);
-  tensor_desc->SetDataType(data_type);
-  const ge::GeShape &ori_shape = tensor_desc->GetOriginShape();
-  ge::GeShape new_shape;
-  ShapeAndFormat shape_and_format_info = {ori_shape,
-                                          tensor_desc->MutableShape(),
-                                          tensor_desc->GetOriginFormat(),
-                                          static_cast<ge::Format>(ge::GetPrimaryFormat(tensor_desc->GetFormat())),
-                                          tensor_desc->GetDataType(),
-                                          static_cast<int64_t>(OpImplType::EN_IMPL_HW_TBE)};
-  (void)GetShapeAccordingToFormat(shape_and_format_info);
 }
 
 void StridedReadOptimizer::MoveQuantBeforeSplit(ge::ComputeGraph &graph, const ge::NodePtr &node) const {

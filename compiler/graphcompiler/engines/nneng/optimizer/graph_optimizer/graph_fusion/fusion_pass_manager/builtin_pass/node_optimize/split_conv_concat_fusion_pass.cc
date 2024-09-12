@@ -19,6 +19,87 @@ namespace {
 const int MIN_SPLIT_DIM_NUM = 2;
 constexpr char const *LEAKYRELU = "LeakyRelu";
 constexpr char const *kOffConvConcatSplit = "OFF_CONV_CONCAT_SPLIT";
+
+Status CheckQuantAndConvBeforeConcat(ge::InDataAnchorPtr &quant_in_data_anchor_ptr, ge::NodePtr &concat_prev_node,
+                                     SubGraphStructure &sub_graph_structure) {
+  sub_graph_structure.is_quant = (sub_graph_structure.fusion_type == FusionType::Reserved ||
+                                  sub_graph_structure.fusion_type == FusionType::HasQuant) &&
+                                  quant_in_data_anchor_ptr != nullptr;
+  sub_graph_structure.is_only_conv = (sub_graph_structure.fusion_type == FusionType::Reserved ||
+                                      sub_graph_structure.fusion_type == FusionType::OnlyConv) &&
+                                      concat_prev_node->GetType() == CONV2D;
+  sub_graph_structure.is_conv_and_dequant = (sub_graph_structure.fusion_type == FusionType::Reserved ||
+                                             sub_graph_structure.fusion_type == FusionType::ConvAndDequant) &&
+                                             concat_prev_node->GetType() == ASCEND_DEQUANT;
+  ge::NodePtr leaky_relu_prev_node;
+  if (concat_prev_node->GetType() == LEAKYRELU || concat_prev_node->GetType() == RELU) {
+    leaky_relu_prev_node = concat_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
+    sub_graph_structure.is_only_conv = (sub_graph_structure.fusion_type == FusionType::Reserved ||
+                                        sub_graph_structure.fusion_type == FusionType::OnlyConv) &&
+                                        leaky_relu_prev_node->GetType() == CONV2D;
+    sub_graph_structure.is_conv_and_dequant = (sub_graph_structure.fusion_type == FusionType::Reserved ||
+                                               sub_graph_structure.fusion_type == FusionType::ConvAndDequant) &&
+                                               leaky_relu_prev_node->GetType() == ASCEND_DEQUANT;
+  }
+  if (sub_graph_structure.is_quant) {
+    sub_graph_structure.fusion_type = FusionType::HasQuant;
+  } else if (sub_graph_structure.is_only_conv) {
+    sub_graph_structure.fusion_type = FusionType::OnlyConv;
+  } else if (sub_graph_structure.is_conv_and_dequant) {
+    sub_graph_structure.fusion_type = FusionType::ConvAndDequant;
+  } else {
+    return NOT_CHANGED;
+  }
+  return SUCCESS;
+}
+
+Status ParseAndCheckSplitNode(ge::InDataAnchorPtr &quant_in_data_anchor_ptr, ge::NodePtr &concat_prev_node,
+                              ge::NodePtr &split, SubGraphStructure &sub_graph_structure, string &split_name) {
+  ge::NodePtr leaky_relu_prev_node = nullptr;
+  ge::NodePtr leaky_relu_prev_prev_node = nullptr;
+  switch (sub_graph_structure.fusion_type) {
+    case FusionType::HasQuant:
+      split = quant_in_data_anchor_ptr->GetPeerOutAnchor()->GetOwnerNode();
+      break;
+
+    case FusionType::OnlyConv:
+      if (concat_prev_node->GetType() == LEAKYRELU || concat_prev_node->GetType() == RELU) {
+        leaky_relu_prev_node = concat_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
+        split = leaky_relu_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
+      } else {
+        split = concat_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
+      }
+      break;
+
+    case FusionType::ConvAndDequant:
+      if (concat_prev_node->GetType() == LEAKYRELU || concat_prev_node->GetType() == RELU) {
+        leaky_relu_prev_node = concat_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
+        leaky_relu_prev_prev_node = leaky_relu_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
+        split = leaky_relu_prev_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
+      } else {
+        ge::NodePtr concat_prev_prev_node = concat_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
+        split = concat_prev_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
+      }
+      break;
+
+    default:
+      break;
+  }
+
+  if (split == nullptr) {
+    return NOT_CHANGED;
+  }
+
+  if (split->GetType() != SPLITD && split->GetType() != SPLITVD) {
+    return NOT_CHANGED;
+  }
+  if (split_name.empty()) {
+    split_name = split->GetName();
+  } else if (split_name != split->GetName()) {
+    return NOT_CHANGED;
+  }
+  return SUCCESS;
+}
 } // namespace
 
 vector<string> SplitConvConcatFusionPass::GetNodeTypes() {
@@ -321,87 +402,6 @@ Status SplitConvConcatFusionPass::FusionConcat(vector<ge::NodePtr> &vector_dequa
     JudgeOp(strided_write_node);
   }
   GetNC1HWC0Shape(concat->GetOpDesc()->MutableOutputDesc(0), quant_data_type);
-  return SUCCESS;
-}
-
-Status CheckQuantAndConvBeforeConcat(ge::InDataAnchorPtr &quant_in_data_anchor_ptr, ge::NodePtr &concat_prev_node,
-                                     SubGraphStructure &sub_graph_structure) {
-  sub_graph_structure.is_quant = (sub_graph_structure.fusion_type == FusionType::Reserved ||
-                                  sub_graph_structure.fusion_type == FusionType::HasQuant) &&
-                                  quant_in_data_anchor_ptr != nullptr;
-  sub_graph_structure.is_only_conv = (sub_graph_structure.fusion_type == FusionType::Reserved ||
-                                      sub_graph_structure.fusion_type == FusionType::OnlyConv) &&
-                                      concat_prev_node->GetType() == CONV2D;
-  sub_graph_structure.is_conv_and_dequant = (sub_graph_structure.fusion_type == FusionType::Reserved ||
-                                             sub_graph_structure.fusion_type == FusionType::ConvAndDequant) &&
-                                             concat_prev_node->GetType() == ASCEND_DEQUANT;
-  ge::NodePtr leaky_relu_prev_node;
-  if (concat_prev_node->GetType() == LEAKYRELU || concat_prev_node->GetType() == RELU) {
-    leaky_relu_prev_node = concat_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
-    sub_graph_structure.is_only_conv = (sub_graph_structure.fusion_type == FusionType::Reserved ||
-                                        sub_graph_structure.fusion_type == FusionType::OnlyConv) &&
-                                        leaky_relu_prev_node->GetType() == CONV2D;
-    sub_graph_structure.is_conv_and_dequant = (sub_graph_structure.fusion_type == FusionType::Reserved ||
-                                               sub_graph_structure.fusion_type == FusionType::ConvAndDequant) &&
-                                               leaky_relu_prev_node->GetType() == ASCEND_DEQUANT;
-  }
-  if (sub_graph_structure.is_quant) {
-    sub_graph_structure.fusion_type = FusionType::HasQuant;
-  } else if (sub_graph_structure.is_only_conv) {
-    sub_graph_structure.fusion_type = FusionType::OnlyConv;
-  } else if (sub_graph_structure.is_conv_and_dequant) {
-    sub_graph_structure.fusion_type = FusionType::ConvAndDequant;
-  } else {
-    return NOT_CHANGED;
-  }
-  return SUCCESS;
-}
-
-Status ParseAndCheckSplitNode(ge::InDataAnchorPtr &quant_in_data_anchor_ptr, ge::NodePtr &concat_prev_node,
-                              ge::NodePtr &split, SubGraphStructure &sub_graph_structure, string &split_name) {
-  ge::NodePtr leaky_relu_prev_node = nullptr;
-  ge::NodePtr leaky_relu_prev_prev_node = nullptr;
-  switch (sub_graph_structure.fusion_type) {
-    case FusionType::HasQuant:
-      split = quant_in_data_anchor_ptr->GetPeerOutAnchor()->GetOwnerNode();
-      break;
-
-    case FusionType::OnlyConv:
-      if (concat_prev_node->GetType() == LEAKYRELU || concat_prev_node->GetType() == RELU) {
-        leaky_relu_prev_node = concat_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
-        split = leaky_relu_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
-      } else {
-        split = concat_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
-      }
-      break;
-
-    case FusionType::ConvAndDequant:
-      if (concat_prev_node->GetType() == LEAKYRELU || concat_prev_node->GetType() == RELU) {
-        leaky_relu_prev_node = concat_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
-        leaky_relu_prev_prev_node = leaky_relu_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
-        split = leaky_relu_prev_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
-      } else {
-        ge::NodePtr concat_prev_prev_node = concat_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
-        split = concat_prev_prev_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
-      }
-      break;
-
-    default:
-      break;
-  }
-
-  if (split == nullptr) {
-    return NOT_CHANGED;
-  }
-
-  if (split->GetType() != SPLITD && split->GetType() != SPLITVD) {
-    return NOT_CHANGED;
-  }
-  if (split_name.empty()) {
-    split_name = split->GetName();
-  } else if (split_name != split->GetName()) {
-    return NOT_CHANGED;
-  }
   return SUCCESS;
 }
 

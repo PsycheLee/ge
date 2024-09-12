@@ -63,193 +63,7 @@
 using std::vector;
 
 namespace fe {
-GraphFusion::GraphFusion(FusionRuleManagerPtr fusion_rule_mgr_ptr, FEOpsKernelInfoStorePtr ops_kernel_info_store_ptr,
-                         FusionPriorityMgrPtr fusion_priority_mgr_ptr)
-    : fusion_rule_mgr_ptr_(std::move(fusion_rule_mgr_ptr)),
-      ops_kernel_info_store_ptr_(std::move(ops_kernel_info_store_ptr)),
-      fusion_priority_mgr_ptr_(std::move(fusion_priority_mgr_ptr)) {}
-
-GraphFusion::~GraphFusion() = default;
-
-/*
- *  @ingroup fe
- *  @brief   run graph fusion
- *  @param   [in|out] compute graph
- *  @return  SUCCESS or FAILED or ERRCODE
- */
-Status GraphFusion::Fusion(ge::ComputeGraph &graph) {
-  if (fusion_rule_mgr_ptr_ == nullptr) {
-    REPORT_FE_ERROR("[GraphOpt][FirstRoundFusion] GraphFusion, fusion_rule_mgr_ptr_ is null.");
-    return FAILED;
-  }
-
-  if (fusion_priority_mgr_ptr_ == nullptr) {
-    REPORT_FE_ERROR("[GraphOpt][FirstRoundFusion] GraphFusion, fusion_priority_mgr_ptr_ is null.");
-    return FAILED;
-  }
-
-  Status ret = FusionEachGraph(graph);
-  if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FirstRoundFusion] MainGraph[%s]: RunGraphFusion unsuccessfully.",
-                    graph.GetName().c_str());
-    return ret;
-  }
-  FE_LOGI("MainGraph[%s]: RunGraphFusion successfully.", graph.GetName().c_str());
-
-  for (const auto &sub_graph : graph.GetAllSubgraphs()) {
-    Status in_ret = FusionEachGraph(*(sub_graph.get()));
-    if (in_ret != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FirstRoundFusion] SubGraph[%s]: RunGraphFusion unsuccessfully.",
-                      sub_graph->GetName().c_str());
-      return in_ret;
-    }
-    FE_LOGI("SubGraph[%s]: RunGraphFusion successfully.", sub_graph->GetName().c_str());
-  }
-  return SUCCESS;
-}
-
-Status GraphFusion::FusionPruningPass(ge::ComputeGraph &graph) {
-  FE_LOGD("Graph[%s] process fusion pruning pass.", graph.GetName().c_str());
-  FE_CHECK(fusion_priority_mgr_ptr_ == nullptr, FE_LOGE("Fusion_priority_mgr_ptr_ is null."), return FAILED);
-
-  Status ret = FusionEachPruningPass(graph);
-  if (ret != SUCCESS) {
-    FE_LOGE("MainGraph[%s]: FusionPruningPass unsuccessfully.", graph.GetName().c_str());
-    return ret;
-  }
-  FE_LOGI("MainGraph[%s]: FusionPruningPass successfully.", graph.GetName().c_str());
-
-  for (const auto &sub_graph : graph.GetAllSubgraphs()) {
-    Status in_ret = FusionEachPruningPass(*(sub_graph.get()));
-    if (in_ret != SUCCESS) {
-      FE_LOGE("SubGraph[%s]: FusionPruningPass not success.", sub_graph->GetName().c_str());
-      return in_ret;
-    }
-    FE_LOGI("SubGraph[%s]: FusionPruningPass success.", sub_graph->GetName().c_str());
-  }
-  return SUCCESS;
-}
-
-Status GraphFusion::RunGraphFusionPassByType(const string &stage, ge::ComputeGraph &graph,
-                                             GraphFusionPassType type) {
-  FE_TIMECOST_START(RunGraphFusionPassByType);
-  string pass_type_str = GetPassTypeString(type);
-  Status ret = RunBuiltInFusionByType(graph, type);
-  if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[%s][RunGraphFusion] MainGraph[%s]: Run graph fusion pass by type %s unsuccessfully.",
-                    stage.c_str(), graph.GetName().c_str(), pass_type_str.c_str());
-    return ret;
-  }
-
-  FE_LOGI("MainGraph[%s]: Run graph fusion pass by type %s successfully.", graph.GetName().c_str(),
-          pass_type_str.c_str());
-
-  for (const auto &sub_graph : graph.GetAllSubgraphs()) {
-    Status in_ret = RunBuiltInFusionByType(*(sub_graph.get()), type);
-    if (in_ret != SUCCESS) {
-      REPORT_FE_ERROR("[%s][RunGraphFusion] SubGraph[%s]: Run graph fusion pass by type %s not success.",
-                      stage.c_str(), sub_graph->GetName().c_str(), pass_type_str.c_str());
-      return in_ret;
-    }
-    FE_LOGI("SubGraph[%s]: Run graph fusion pass by type %s successfully.", sub_graph->GetName().c_str(),
-            pass_type_str.c_str());
-  }
-  FE_TIMECOST_END(RunGraphFusionPassByType, "GraphFusion::RunGraphFusionPassByType");
-  return SUCCESS;
-}
-
-Status GraphFusion::FusionEachGraph(ge::ComputeGraph &graph) {
-  bool is_single_op_scene = false;
-  (void) ge::AttrUtils::GetBool(graph, ge::ATTR_SINGLE_OP_SCENE, is_single_op_scene);
-  FE_LOGD("The attr is single op scene of graph[%s] is [%d].", graph.GetName().c_str(), is_single_op_scene);
-  const std::vector<FusionPassOrRule> &sorted_graph_fusion_vec =
-          fusion_priority_mgr_ptr_->GetSortedGraphFusionList(is_single_op_scene);
-  FE_LOGW_IF(sorted_graph_fusion_vec.empty(), "There is no registered graph fusion pass or rule.");
-  int64_t run_count_attr;
-  NodeMapInfoPtr node_map_info;
-  int64_t run_count = 0;
-  (void)ge::AttrUtils::SetInt(graph, "run_count", 0);
-  if (GraphNodeMapUtil::CreatAndSetOpTypeMap(node_map_info, graph) != SUCCESS) {
-    return FAILED;
-  }
-
-  for (const FusionPassOrRule &pass_or_rule : sorted_graph_fusion_vec) {
-    FE_TIMECOST_START(RunOnePassFusion);
-    FE_LOGD("Start Graph Fusion:%s Owner:%s Method:%s Priority:%d", pass_or_rule.name.c_str(),
-            GetPassTypeString(static_cast<GraphFusionPassType>(pass_or_rule.type)).c_str(),
-            pass_or_rule.method.c_str(),
-            FusionPriorityManager::GetRealPriority(pass_or_rule.priority));
-    Status ret = SUCCESS;
-    if (pass_or_rule.method == PASS_METHOD) {
-      if (find(GRAPH_FUSION_QUANT_PASS_VEC.begin(), GRAPH_FUSION_QUANT_PASS_VEC.end(),
-               pass_or_rule.type) == GRAPH_FUSION_QUANT_PASS_VEC.end()) {
-        ret = RunOnePassFusion(graph, pass_or_rule);
-        (void)ge::AttrUtils::GetInt(graph, "run_count", run_count_attr);
-        run_count++;
-        if (run_count_attr < run_count) {
-          FE_LOGI("pass:%s, run_count is not equal. run_count:%ld, cur_count:%ld", pass_or_rule.name.c_str(),
-                  run_count_attr, run_count);
-          (void)GraphNodeMapUtil::ReCreateNodeTypeMapInGraph(graph);
-          (void)ge::AttrUtils::SetInt(graph, "run_count", run_count);
-        }
-      }
-    } else if (pass_or_rule.method == RULE_METHOD) {
-      ret = RunOneRuleFusion(graph, pass_or_rule);
-    } else {
-      FE_LOGW("Unknown fusion method:%s.", pass_or_rule.method.c_str());
-      continue;
-    }
-    string out_s = "GraphFusion::RunOnePassFusion pass_name: " + pass_or_rule.name;
-    FE_TIMECOST_END_LOGI(RunOnePassFusion, out_s.c_str());
-    if (ret != SUCCESS) {
-      return FAILED;
-    }
-  }
-  if (GraphNodeMapUtil::ClearOpTypeMapToGraph(graph) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FirstRoundFusion] Failed to clear op type map.");
-    return FAILED;
-  }
-  return SUCCESS;
-}
-
-Status GraphFusion::FusionEachPruningPass(ge::ComputeGraph &graph) {
-  bool is_single_op_scene = false;
-  (void)ge::AttrUtils::GetBool(graph, ge::ATTR_SINGLE_OP_SCENE, is_single_op_scene);
-  FE_LOGD("The attr is single op scene of graph[%s] is [%d].", graph.GetName().c_str(), is_single_op_scene);
-  const std::vector<FusionPassOrRule> &sorted_graph_fusion_vec =
-      fusion_priority_mgr_ptr_->GetSortedGraphFusionList(is_single_op_scene);
-  FE_CHECK(sorted_graph_fusion_vec.empty(),
-           FE_LOGD("There is no registered graph fusion pass or rule."), return SUCCESS);
-
-  NodeMapInfoPtr node_map_info;
-  if (GraphNodeMapUtil::CreatAndSetOpTypeMap(node_map_info, graph) != SUCCESS) {
-    return FAILED;
-  }
-
-  for (const FusionPassOrRule &pass_or_rule : sorted_graph_fusion_vec) {
-    if (pass_or_rule.method != PASS_METHOD ||
-        !IsPassAttrTypeOn(pass_or_rule.pass_desc.attr, PassAttrType::PRUNING_FLAG)) {
-      continue;
-    }
-    FE_TIMECOST_START(RunOnePassFusion);
-    FE_LOGD("Start running pass fusion:%s, owner:%s, priority:%d.", pass_or_rule.name.c_str(),
-            GetPassTypeString(static_cast<GraphFusionPassType>(pass_or_rule.type)).c_str(),
-            FusionPriorityManager::GetRealPriority(pass_or_rule.priority));
-    Status ret = RunOnePassFusion(graph, pass_or_rule);
-    string out_s = "GraphFusion::FusionEachPruningPass pass_name: " + pass_or_rule.name;
-    FE_TIMECOST_END_LOGI(RunOnePassFusion, out_s.c_str());
-    if (ret != SUCCESS) {
-      FE_LOGE("Pruning passs fusion run:%s for graph %s failed.", pass_or_rule.name.c_str(), graph.GetName().c_str());
-      return FAILED;
-    }
-  }
-
-  if (GraphNodeMapUtil::ClearOpTypeMapToGraph(graph) != SUCCESS) {
-    return FAILED;
-  }
-  return SUCCESS;
-}
-
+namespace {
 CastOptimizationType GetCastOptimizationType(const ge::DataType &input_dtype, const ge::DataType &output_dtype) {
   /* input and output dtype should be one of the following:
    * a. input: fp32/fp16, output: arbitrary except fp32/fp16.
@@ -905,6 +719,227 @@ Status HandleTransDataAtTail(ge::NodePtr transdata, ge::NodePtr cast) {
   return SwitchTwoNode(cast, transdata);
 }
 
+void SetAllTesnorWithDtype(const ge::OpDescPtr &op_desc, ge::DataType dtype) {
+  std::vector<int64_t> invalid_input;
+  (void)ge::AttrUtils::GetListInt(op_desc, INPUT_FORMAT_AGNOSTIC_EXCEPTION, invalid_input);
+
+  for (size_t i = 0; i < op_desc->GetAllInputsSize(); ++i) {
+    auto input = op_desc->MutableInputDesc(i);
+    if (input == nullptr) {
+      continue;
+    }
+    if (std::find(invalid_input.begin(), invalid_input.end(), static_cast<int64_t>(i)) != invalid_input.end()) {
+      FE_LOGD("%s's input %zu is in exception.", op_desc->GetName().c_str(), i);
+      continue;
+    }
+    input->SetDataType(dtype);
+  }
+
+  std::vector<int64_t> invalid_output;
+  (void)ge::AttrUtils::GetListInt(op_desc, OUTPUT_FORMAT_AGNOSTIC_EXCEPTION, invalid_output);
+
+  for (size_t i = 0; i < op_desc->GetAllOutputsDescSize(); ++i) {
+    auto output = op_desc->MutableOutputDesc(i);
+    if (output == nullptr) {
+      continue;
+    }
+
+    if (std::find(invalid_output.begin(), invalid_output.end(), static_cast<int64_t>(i)) != invalid_output.end()) {
+      FE_LOGD("%s's output %zu is in exception.", op_desc->GetName().c_str(), i);
+      continue;
+    }
+    output->SetDataType(dtype);
+  }
+}
+}  // namespace
+
+GraphFusion::GraphFusion(FusionRuleManagerPtr fusion_rule_mgr_ptr, FEOpsKernelInfoStorePtr ops_kernel_info_store_ptr,
+                         FusionPriorityMgrPtr fusion_priority_mgr_ptr)
+    : fusion_rule_mgr_ptr_(std::move(fusion_rule_mgr_ptr)),
+      ops_kernel_info_store_ptr_(std::move(ops_kernel_info_store_ptr)),
+      fusion_priority_mgr_ptr_(std::move(fusion_priority_mgr_ptr)) {}
+
+GraphFusion::~GraphFusion() = default;
+
+/*
+ *  @ingroup fe
+ *  @brief   run graph fusion
+ *  @param   [in|out] compute graph
+ *  @return  SUCCESS or FAILED or ERRCODE
+ */
+Status GraphFusion::Fusion(ge::ComputeGraph &graph) {
+  if (fusion_rule_mgr_ptr_ == nullptr) {
+    REPORT_FE_ERROR("[GraphOpt][FirstRoundFusion] GraphFusion, fusion_rule_mgr_ptr_ is null.");
+    return FAILED;
+  }
+
+  if (fusion_priority_mgr_ptr_ == nullptr) {
+    REPORT_FE_ERROR("[GraphOpt][FirstRoundFusion] GraphFusion, fusion_priority_mgr_ptr_ is null.");
+    return FAILED;
+  }
+
+  Status ret = FusionEachGraph(graph);
+  if (ret != SUCCESS) {
+    REPORT_FE_ERROR("[GraphOpt][FirstRoundFusion] MainGraph[%s]: RunGraphFusion unsuccessfully.",
+                    graph.GetName().c_str());
+    return ret;
+  }
+  FE_LOGI("MainGraph[%s]: RunGraphFusion successfully.", graph.GetName().c_str());
+
+  for (const auto &sub_graph : graph.GetAllSubgraphs()) {
+    Status in_ret = FusionEachGraph(*(sub_graph.get()));
+    if (in_ret != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][FirstRoundFusion] SubGraph[%s]: RunGraphFusion unsuccessfully.",
+                      sub_graph->GetName().c_str());
+      return in_ret;
+    }
+    FE_LOGI("SubGraph[%s]: RunGraphFusion successfully.", sub_graph->GetName().c_str());
+  }
+  return SUCCESS;
+}
+
+Status GraphFusion::FusionPruningPass(ge::ComputeGraph &graph) {
+  FE_LOGD("Graph[%s] process fusion pruning pass.", graph.GetName().c_str());
+  FE_CHECK(fusion_priority_mgr_ptr_ == nullptr, FE_LOGE("Fusion_priority_mgr_ptr_ is null."), return FAILED);
+
+  Status ret = FusionEachPruningPass(graph);
+  if (ret != SUCCESS) {
+    FE_LOGE("MainGraph[%s]: FusionPruningPass unsuccessfully.", graph.GetName().c_str());
+    return ret;
+  }
+  FE_LOGI("MainGraph[%s]: FusionPruningPass successfully.", graph.GetName().c_str());
+
+  for (const auto &sub_graph : graph.GetAllSubgraphs()) {
+    Status in_ret = FusionEachPruningPass(*(sub_graph.get()));
+    if (in_ret != SUCCESS) {
+      FE_LOGE("SubGraph[%s]: FusionPruningPass not success.", sub_graph->GetName().c_str());
+      return in_ret;
+    }
+    FE_LOGI("SubGraph[%s]: FusionPruningPass success.", sub_graph->GetName().c_str());
+  }
+  return SUCCESS;
+}
+
+Status GraphFusion::RunGraphFusionPassByType(const string &stage, ge::ComputeGraph &graph,
+                                             GraphFusionPassType type) {
+  FE_TIMECOST_START(RunGraphFusionPassByType);
+  string pass_type_str = GetPassTypeString(type);
+  Status ret = RunBuiltInFusionByType(graph, type);
+  if (ret != SUCCESS) {
+    REPORT_FE_ERROR("[%s][RunGraphFusion] MainGraph[%s]: Run graph fusion pass by type %s unsuccessfully.",
+                    stage.c_str(), graph.GetName().c_str(), pass_type_str.c_str());
+    return ret;
+  }
+
+  FE_LOGI("MainGraph[%s]: Run graph fusion pass by type %s successfully.", graph.GetName().c_str(),
+          pass_type_str.c_str());
+
+  for (const auto &sub_graph : graph.GetAllSubgraphs()) {
+    Status in_ret = RunBuiltInFusionByType(*(sub_graph.get()), type);
+    if (in_ret != SUCCESS) {
+      REPORT_FE_ERROR("[%s][RunGraphFusion] SubGraph[%s]: Run graph fusion pass by type %s not success.",
+                      stage.c_str(), sub_graph->GetName().c_str(), pass_type_str.c_str());
+      return in_ret;
+    }
+    FE_LOGI("SubGraph[%s]: Run graph fusion pass by type %s successfully.", sub_graph->GetName().c_str(),
+            pass_type_str.c_str());
+  }
+  FE_TIMECOST_END(RunGraphFusionPassByType, "GraphFusion::RunGraphFusionPassByType");
+  return SUCCESS;
+}
+
+Status GraphFusion::FusionEachGraph(ge::ComputeGraph &graph) {
+  bool is_single_op_scene = false;
+  (void) ge::AttrUtils::GetBool(graph, ge::ATTR_SINGLE_OP_SCENE, is_single_op_scene);
+  FE_LOGD("The attr is single op scene of graph[%s] is [%d].", graph.GetName().c_str(), is_single_op_scene);
+  const std::vector<FusionPassOrRule> &sorted_graph_fusion_vec =
+          fusion_priority_mgr_ptr_->GetSortedGraphFusionList(is_single_op_scene);
+  FE_LOGW_IF(sorted_graph_fusion_vec.empty(), "There is no registered graph fusion pass or rule.");
+  int64_t run_count_attr;
+  NodeMapInfoPtr node_map_info;
+  int64_t run_count = 0;
+  (void)ge::AttrUtils::SetInt(graph, "run_count", 0);
+  if (GraphNodeMapUtil::CreatAndSetOpTypeMap(node_map_info, graph) != SUCCESS) {
+    return FAILED;
+  }
+
+  for (const FusionPassOrRule &pass_or_rule : sorted_graph_fusion_vec) {
+    FE_TIMECOST_START(RunOnePassFusion);
+    FE_LOGD("Start Graph Fusion:%s Owner:%s Method:%s Priority:%d", pass_or_rule.name.c_str(),
+            GetPassTypeString(static_cast<GraphFusionPassType>(pass_or_rule.type)).c_str(),
+            pass_or_rule.method.c_str(),
+            FusionPriorityManager::GetRealPriority(pass_or_rule.priority));
+    Status ret = SUCCESS;
+    if (pass_or_rule.method == PASS_METHOD) {
+      if (find(GRAPH_FUSION_QUANT_PASS_VEC.begin(), GRAPH_FUSION_QUANT_PASS_VEC.end(),
+               pass_or_rule.type) == GRAPH_FUSION_QUANT_PASS_VEC.end()) {
+        ret = RunOnePassFusion(graph, pass_or_rule);
+        (void)ge::AttrUtils::GetInt(graph, "run_count", run_count_attr);
+        run_count++;
+        if (run_count_attr < run_count) {
+          FE_LOGI("pass:%s, run_count is not equal. run_count:%ld, cur_count:%ld", pass_or_rule.name.c_str(),
+                  run_count_attr, run_count);
+          (void)GraphNodeMapUtil::ReCreateNodeTypeMapInGraph(graph);
+          (void)ge::AttrUtils::SetInt(graph, "run_count", run_count);
+        }
+      }
+    } else if (pass_or_rule.method == RULE_METHOD) {
+      ret = RunOneRuleFusion(graph, pass_or_rule);
+    } else {
+      FE_LOGW("Unknown fusion method:%s.", pass_or_rule.method.c_str());
+      continue;
+    }
+    string out_s = "GraphFusion::RunOnePassFusion pass_name: " + pass_or_rule.name;
+    FE_TIMECOST_END_LOGI(RunOnePassFusion, out_s.c_str());
+    if (ret != SUCCESS) {
+      return FAILED;
+    }
+  }
+  if (GraphNodeMapUtil::ClearOpTypeMapToGraph(graph) != SUCCESS) {
+    REPORT_FE_ERROR("[GraphOpt][FirstRoundFusion] Failed to clear op type map.");
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
+Status GraphFusion::FusionEachPruningPass(ge::ComputeGraph &graph) {
+  bool is_single_op_scene = false;
+  (void)ge::AttrUtils::GetBool(graph, ge::ATTR_SINGLE_OP_SCENE, is_single_op_scene);
+  FE_LOGD("The attr is single op scene of graph[%s] is [%d].", graph.GetName().c_str(), is_single_op_scene);
+  const std::vector<FusionPassOrRule> &sorted_graph_fusion_vec =
+      fusion_priority_mgr_ptr_->GetSortedGraphFusionList(is_single_op_scene);
+  FE_CHECK(sorted_graph_fusion_vec.empty(),
+           FE_LOGD("There is no registered graph fusion pass or rule."), return SUCCESS);
+
+  NodeMapInfoPtr node_map_info;
+  if (GraphNodeMapUtil::CreatAndSetOpTypeMap(node_map_info, graph) != SUCCESS) {
+    return FAILED;
+  }
+
+  for (const FusionPassOrRule &pass_or_rule : sorted_graph_fusion_vec) {
+    if (pass_or_rule.method != PASS_METHOD ||
+        !IsPassAttrTypeOn(pass_or_rule.pass_desc.attr, PassAttrType::PRUNING_FLAG)) {
+      continue;
+    }
+    FE_TIMECOST_START(RunOnePassFusion);
+    FE_LOGD("Start running pass fusion:%s, owner:%s, priority:%d.", pass_or_rule.name.c_str(),
+            GetPassTypeString(static_cast<GraphFusionPassType>(pass_or_rule.type)).c_str(),
+            FusionPriorityManager::GetRealPriority(pass_or_rule.priority));
+    Status ret = RunOnePassFusion(graph, pass_or_rule);
+    string out_s = "GraphFusion::FusionEachPruningPass pass_name: " + pass_or_rule.name;
+    FE_TIMECOST_END_LOGI(RunOnePassFusion, out_s.c_str());
+    if (ret != SUCCESS) {
+      FE_LOGE("Pruning passs fusion run:%s for graph %s failed.", pass_or_rule.name.c_str(), graph.GetName().c_str());
+      return FAILED;
+    }
+  }
+
+  if (GraphNodeMapUtil::ClearOpTypeMapToGraph(graph) != SUCCESS) {
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
 Status GraphFusion::SwitchTransDataAndCast(ge::ComputeGraph &graph,
                                            const vector<ge::NodePtr> &special_cast_list) const {
   CastOptimizationType type;
@@ -989,39 +1024,6 @@ Status GraphFusion::FusionQuantOp(ge::ComputeGraph &graph) {
   return SUCCESS;
 }
 
-void SetAllTesnorWithDtype(const ge::OpDescPtr &op_desc, ge::DataType dtype) {
-  std::vector<int64_t> invalid_input;
-  (void)ge::AttrUtils::GetListInt(op_desc, INPUT_FORMAT_AGNOSTIC_EXCEPTION, invalid_input);
-
-  for (size_t i = 0; i < op_desc->GetAllInputsSize(); ++i) {
-    auto input = op_desc->MutableInputDesc(i);
-    if (input == nullptr) {
-      continue;
-    }
-    if (std::find(invalid_input.begin(), invalid_input.end(), static_cast<int64_t>(i)) != invalid_input.end()) {
-      FE_LOGD("%s's input %zu is in exception.", op_desc->GetName().c_str(), i);
-      continue;
-    }
-    input->SetDataType(dtype);
-  }
-
-  std::vector<int64_t> invalid_output;
-  (void)ge::AttrUtils::GetListInt(op_desc, OUTPUT_FORMAT_AGNOSTIC_EXCEPTION, invalid_output);
-
-  for (size_t i = 0; i < op_desc->GetAllOutputsDescSize(); ++i) {
-    auto output = op_desc->MutableOutputDesc(i);
-    if (output == nullptr) {
-      continue;
-    }
-
-    if (std::find(invalid_output.begin(), invalid_output.end(), static_cast<int64_t>(i)) != invalid_output.end()) {
-      FE_LOGD("%s's output %zu is in exception.", op_desc->GetName().c_str(), i);
-      continue;
-    }
-    output->SetDataType(dtype);
-  }
-}
-
 Status GraphFusion::SetContinuousDtypeForSingleNode(ge::NodePtr &node) const {
   auto op_desc = node->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc);
@@ -1096,7 +1098,7 @@ Status GraphFusion::SetContinuousDtypeForOutput(const ge::ComputeGraph &graph) c
 Status GraphFusion::FusionQuantOpOfEachGraph(ge::ComputeGraph &graph) {
   Status ret = GraphFusionQuantByPass(graph);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FusionQuantOp] Graph[%s]: quant fusion failed, ret %d.", graph.GetName().c_str(), ret);
+    REPORT_FE_ERROR("[GraphOpt][FusionQuantOp] Graph[%s]: quant fusion failed, ret %u.", graph.GetName().c_str(), ret);
     return FAILED;
   }
   FE_LOGI("Graph[%s]: quant fusion successfully.", graph.GetName().c_str());

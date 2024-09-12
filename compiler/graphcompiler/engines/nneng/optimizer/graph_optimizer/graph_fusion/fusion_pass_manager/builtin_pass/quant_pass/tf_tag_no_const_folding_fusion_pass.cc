@@ -272,6 +272,8 @@ vector<FusionPattern *> TfTagNoConstFolding::DefinePatterns() {
 }
 
 Status TfTagNoConstFolding::Fusion(ge::ComputeGraph &graph, Mapping &mapping, vector<ge::NodePtr> &fusion_nodes) {
+  (void)graph;
+  (void)fusion_nodes;
   for (Mapping::const_iterator itr = mapping.cbegin(); itr != mapping.cend(); ++itr) {
     if (!ge::AttrUtils::SetBool(itr->second[0]->GetOpDesc(), ATTR_NO_FOLDING, true)) {
       REPORT_FE_ERROR("[GraphOpt][TfTagNoCstFold][Fus] set attr no folding failed!");

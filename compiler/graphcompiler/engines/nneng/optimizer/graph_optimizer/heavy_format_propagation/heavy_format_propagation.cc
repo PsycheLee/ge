@@ -60,7 +60,192 @@ inline void SetFormatC0ValOnTensorDesc(ge::GeTensorDescPtr &tensor_desc) {
     tensor_desc->SetFormat(new_format);
   }
 }
+
+bool IsWeightOrData(const ge::OpDescPtr &op_desc_ptr) {
+  // sub graph DATA is not DATA op
+  bool is_subgraph_data = FeGraphUtils::IsSubGraphData(op_desc_ptr);
+  if (!is_subgraph_data) {
+    return IsWeight(op_desc_ptr) || IsRootGraphData(op_desc_ptr->GetType());
+  }
+
+  return false;
+}
+
+Status CheckScalarOrResult(ge::ConstGeTensorDescPtr current_tensor, const TensorInfoPtr &tensor_info_ptr) {
+  auto &shape = current_tensor->GetShape();
+  if (shape.IsScalar() && tensor_info_ptr->format_selection_type == FormatSelectionType::FORMAT_PENETRATION) {
+    FE_LOGW("Stop traversing from this scalar weight %s!", tensor_info_ptr->op_desc_ptr->GetName().c_str());
+    return GRAPH_OPTIMIZER_STOP_TRAVERSING_SCALAR_WEIGHT;
+  }
+  if (IsScalarInputOrOutput(shape, current_tensor->GetFormat())) {
+    FE_LOGW("Stop traversing from this Scalar tensor %s!", tensor_info_ptr->op_desc_ptr->GetName().c_str());
+    return GRAPH_OPTIMIZER_STOP_TRAVERSING_SCALAR_TENSOR;
+  }
+  return SUCCESS;
+}
+
+static bool IsDtypeSensitiveOpForHeavyFormatConsistentWithOriFormat(const TensorInfoPtr &tensor_info_ptr) {
+  auto op_desc_ptr = tensor_info_ptr->op_desc_ptr;
+  if (op_desc_ptr == nullptr || op_desc_ptr->GetInputDescPtr(0) == nullptr ||
+      op_desc_ptr->GetOutputDescPtr(0) == nullptr) {
+    return false;
+  }
+  return (IsDtypeSensitiveOp(op_desc_ptr->GetType()) &&
+          (kDtypeSensitiveOpNotHeavy.count(op_desc_ptr->GetInputDescPtr(0)->GetDataType()) > 0 ||
+           kDtypeSensitiveOpNotHeavy.count(op_desc_ptr->GetOutputDescPtr(0)->GetDataType()) > 0));
+}
+
+/* In current stage: HWCN and NC1HWC0, NHWC and FRACTAL_Z are two
+ * inconsistent cases. */
+bool IsHeavyFormatConsistentWithOriFormat(const ge::GeTensorDescPtr &current_tensor,
+                                          const TensorInfoPtr &tensor_info_ptr) {
+  if (current_tensor->GetOriginFormat() == ge::FORMAT_HWCN && tensor_info_ptr->heavy_format == ge::FORMAT_NC1HWC0) {
+    return false;
+  }
+  if (current_tensor->GetOriginFormat() == ge::FORMAT_ND) {
+    if (tensor_info_ptr->heavy_format == ge::FORMAT_NC1HWC0 || tensor_info_ptr->heavy_format == ge::FORMAT_NDC1HWC0) {
+      return false;
+    }
+  }
+  if (current_tensor->GetOriginFormat() == ge::FORMAT_NHWC && tensor_info_ptr->heavy_format == ge::FORMAT_FRACTAL_Z) {
+    return false;
+  }
+  if (tensor_info_ptr->heavy_format == ge::FORMAT_FRACTAL_NZ) {
+    if (current_tensor->GetOriginShape().GetDimNum() < MINIMUM_NZ_SHAPE_DIM_NUM &&
+        !current_tensor->GetOriginShape().IsUnknownDimNum()) {
+      return false;
+    }
+  }
+  if (current_tensor->GetDataType() == ge::DT_INT64) {
+    return false;
+  }
+  if (current_tensor->GetOriginFormat() == ge::FORMAT_ND) {
+    if (tensor_info_ptr->heavy_format == ge::FORMAT_FRACTAL_Z &&
+        current_tensor->GetOriginShape().GetDimNum() > MINIMUM_NZ_SHAPE_DIM_NUM) {
+      return false;
+    }
+  }
+  if (IsDtypeSensitiveOpForHeavyFormatConsistentWithOriFormat(tensor_info_ptr)) {
+    return false;
+  }
+  return true;
+}
+
+Status GetCurrentTensor(const ge::NodePtr &current_node, const TensorInfoPtr &tensor_info_ptr,
+                        ge::ConstGeTensorDescPtr &current_tensor) {
+  if (tensor_info_ptr->is_input) {
+    if (static_cast<size_t>(tensor_info_ptr->anchor_index) >= current_node->GetOpDesc()->GetAllInputsDescPtr().size()) {
+      FE_LOGW("AnchorIndex %u is larger than %zu of op desc %s | %s", tensor_info_ptr->anchor_index,
+              current_node->GetOpDesc()->GetAllInputsDescPtr().size(), current_node->GetName().c_str(),
+              current_node->GetType().c_str());
+      return FAILED;
+    }
+    current_tensor = current_node->GetOpDesc()->GetInputDescPtr(tensor_info_ptr->anchor_index);
+  } else {
+    if (static_cast<size_t>(tensor_info_ptr->anchor_index) >=
+        current_node->GetOpDesc()->GetAllOutputsDescPtr().size()) {
+      FE_LOGW("AnchorIndex %u is larger than %zu of op desc %s | %s", tensor_info_ptr->anchor_index,
+              current_node->GetOpDesc()->GetAllOutputsDescPtr().size(), current_node->GetName().c_str(),
+              current_node->GetType().c_str());
+      return FAILED;
+    }
+    current_tensor = current_node->GetOpDesc()->GetOutputDescPtr(tensor_info_ptr->anchor_index);
+  }
+
+  if (current_tensor == nullptr) {
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
+ge::Format GetNewHeavyFormat(const TensorInfoPtr &tensor_info_ptr, int64_t &group) {
+  ge::Format new_heavy_format = tensor_info_ptr->heavy_format;
+  // if the heavy_format is fraz_g, try to set _fe_group attribute on tensor
+  if (std::find(FE_GROUP_RELA_FORMAT_VECTOR.begin(), FE_GROUP_RELA_FORMAT_VECTOR.end(),
+                tensor_info_ptr->heavy_format) != FE_GROUP_RELA_FORMAT_VECTOR.end()) {
+    new_heavy_format =
+        static_cast<ge::Format>(ge::GetFormatFromSub(tensor_info_ptr->heavy_format, tensor_info_ptr->sub_format));
+    group = tensor_info_ptr->sub_format;
+    if (group < GROUPS_DEFAULT_VALUE) {
+      group = GROUPS_DEFAULT_VALUE;
+    }
+  }
+  new_heavy_format =
+      static_cast<ge::Format>(ge::GetFormatFromC0(new_heavy_format, GetC0BitValFromC0(tensor_info_ptr->c0_format)));
+
+  return new_heavy_format;
+}
+
+Status GetCurrentTensor(const TensorInfoPtr &tensor_info_ptr, ge::GeTensorDescPtr &current_tensor) {
+  if (tensor_info_ptr->is_input) {
+    if (static_cast<size_t>(tensor_info_ptr->anchor_index) >=
+        tensor_info_ptr->op_desc_ptr->GetAllInputsDescPtr().size()) {
+      FE_LOGW("AnchorIndex %u is larger than %zu of op desc %s", tensor_info_ptr->anchor_index,
+              tensor_info_ptr->op_desc_ptr->GetAllInputsDescPtr().size(),
+              tensor_info_ptr->op_desc_ptr->GetName().c_str());
+      return FAILED;
+    }
+    current_tensor = tensor_info_ptr->op_desc_ptr->MutableInputDesc(tensor_info_ptr->anchor_index);
+  } else {
+    if (static_cast<size_t>(tensor_info_ptr->anchor_index) >=
+        tensor_info_ptr->op_desc_ptr->GetAllOutputsDescPtr().size()) {
+      FE_LOGW("AnchorIndex %u is larger than %zu of op desc %s", tensor_info_ptr->anchor_index,
+              tensor_info_ptr->op_desc_ptr->GetAllOutputsDescPtr().size(),
+              tensor_info_ptr->op_desc_ptr->GetName().c_str());
+      return FAILED;
+    }
+    current_tensor = tensor_info_ptr->op_desc_ptr->MutableOutputDesc(tensor_info_ptr->anchor_index);
+  }
+  FE_CHECK_NOTNULL(current_tensor);
+  return SUCCESS;
+}
+
+bool IsNextNodeVisitedOrNull(const ge::NodePtr &last_node, const ge::NodePtr &next_node) {
+  if (next_node == nullptr) {
+    return true;
+  }
+  if (last_node != nullptr && next_node != nullptr &&
+      (next_node->GetOwnerComputeGraph()->GetName() == last_node->GetOwnerComputeGraph()->GetName()) &&
+      (next_node->GetOpDesc()->GetId() == last_node->GetOpDesc()->GetId())) {
+    /* This means we are travering from this last_node, and we won't
+     * traverse forwards to this last_node again. */
+    FE_LOGD("This node %s has been visited, last node is %s.", next_node->GetName().c_str(),
+            last_node->GetName().c_str());
+    return true;
+  }
+  return false;
+}
+
+/* Only the reshape inserted by FE will be penetrable. */
+bool IsFEInsertedReshape(const ge::OpDescPtr &op_desc_ptr) {
+  bool is_inserted_by_ge = false;
+  if (ge::AttrUtils::GetBool(op_desc_ptr, ge::ATTR_INSERTED_BY_GE, is_inserted_by_ge)) {
+    /* If the dst trans node is inserted by ge, we won't insert any
+     * other trans nodes before it. */
+    if (is_inserted_by_ge) {
+      return (op_desc_ptr->GetType() == RESHAPE || op_desc_ptr->GetType() == UNSQUEEZE_V2 ||
+              op_desc_ptr->GetType() == SQUEEZE_V2) &&
+             is_inserted_by_ge;
+    }
+  }
+  return false;
+}
+
+/* Our system do not support the TransData of data type int64.
+ * If the cast is set as format agnostic, in some case, we must
+ * use the int64 TransData which is not supported. */
+void CorrectFmtAgnosticType(const ge::OpDescPtr &op_desc_ptr) {
+  if (IsDtypeSensitiveOp(op_desc_ptr->GetType()) &&
+      (op_desc_ptr->GetInputDescPtr(0)->GetDataType() == ge::DT_INT64 ||
+       op_desc_ptr->GetOutputDescPtr(0)->GetDataType() == ge::DT_INT64)) {
+    FE_LOGI("Cast %s contains int64 input or output, we do not allow it"
+            "as format agnostic op.", op_desc_ptr->GetName().c_str());
+    (void)ge::AttrUtils::SetInt(op_desc_ptr, FORMAT_AGNOSTIC, static_cast<int64_t>(
+      FormatSelectionType::FORMAT_DEPENDS_ON_OP_KERNEL_INFO));
+  }
+}
 }  // namespace
+
 HeavyFormatPropagation::HeavyFormatPropagation(const std::string &engine_name, RefRelationsPtr reflection_builder_ptr)
     : engine_name_(engine_name), reflection_builder_ptr_(reflection_builder_ptr), format_dtype_querier_ptr_(nullptr) {}
 
@@ -106,16 +291,6 @@ bool HeavyFormatPropagation::IsPropagateFromNode(const ge::NodePtr &node, const 
   return is_heavy_op && !is_cube_input_and_output_fp32;
 }
 
-bool IsWeightOrData(const ge::OpDescPtr &op_desc_ptr) {
-  // sub graph DATA is not DATA op
-  bool is_subgraph_data = FeGraphUtils::IsSubGraphData(op_desc_ptr);
-  if (!is_subgraph_data) {
-    return IsWeight(op_desc_ptr) || IsRootGraphData(op_desc_ptr->GetType());
-  }
-
-  return false;
-}
-
 bool HeavyFormatPropagation::IsConstNodeInSubGraph(const ge::NodePtr &node_ptr) const {
   if (node_ptr == nullptr) {
     return false;
@@ -134,65 +309,6 @@ bool HeavyFormatPropagation::IsConstNodeInSubGraph(const ge::NodePtr &node_ptr) 
   FE_LOGD("IsConstNodeInSubGraph parent node[%s, %s]", parent_node_ptr->GetName().c_str(),
           parent_node_ptr->GetType().c_str());
   return parent_node_ptr->GetType() == CONSTANTOP || parent_node_ptr->GetType() == CONSTANT;
-}
-
-Status CheckScalarOrResult(ge::ConstGeTensorDescPtr current_tensor, const TensorInfoPtr &tensor_info_ptr) {
-  auto &shape = current_tensor->GetShape();
-  if (shape.IsScalar() && tensor_info_ptr->format_selection_type == FormatSelectionType::FORMAT_PENETRATION) {
-    FE_LOGW("Stop traversing from this scalar weight %s!", tensor_info_ptr->op_desc_ptr->GetName().c_str());
-    return GRAPH_OPTIMIZER_STOP_TRAVERSING_SCALAR_WEIGHT;
-  }
-  if (IsScalarInputOrOutput(shape, current_tensor->GetFormat())) {
-    FE_LOGW("Stop traversing from this Scalar tensor %s!", tensor_info_ptr->op_desc_ptr->GetName().c_str());
-    return GRAPH_OPTIMIZER_STOP_TRAVERSING_SCALAR_TENSOR;
-  }
-  return SUCCESS;
-}
-
-static bool IsDtypeSensitiveOpForHeavyFormatConsistentWithOriFormat(const TensorInfoPtr &tensor_info_ptr) {
-  auto op_desc_ptr = tensor_info_ptr->op_desc_ptr;
-  if (op_desc_ptr == nullptr || op_desc_ptr->GetInputDescPtr(0) == nullptr ||
-      op_desc_ptr->GetOutputDescPtr(0) == nullptr) {
-    return false;
-  }
-  return (IsDtypeSensitiveOp(op_desc_ptr->GetType()) &&
-          (kDtypeSensitiveOpNotHeavy.count(op_desc_ptr->GetInputDescPtr(0)->GetDataType()) > 0 ||
-           kDtypeSensitiveOpNotHeavy.count(op_desc_ptr->GetOutputDescPtr(0)->GetDataType()) > 0));
-}
-/* In current stage: HWCN and NC1HWC0, NHWC and FRACTAL_Z are two
- * inconsistent cases. */
-bool IsHeavyFormatConsistentWithOriFormat(const ge::GeTensorDescPtr &current_tensor,
-                                          const TensorInfoPtr &tensor_info_ptr) {
-  if (current_tensor->GetOriginFormat() == ge::FORMAT_HWCN && tensor_info_ptr->heavy_format == ge::FORMAT_NC1HWC0) {
-    return false;
-  }
-  if (current_tensor->GetOriginFormat() == ge::FORMAT_ND) {
-    if (tensor_info_ptr->heavy_format == ge::FORMAT_NC1HWC0 || tensor_info_ptr->heavy_format == ge::FORMAT_NDC1HWC0) {
-      return false;
-    }
-  }
-  if (current_tensor->GetOriginFormat() == ge::FORMAT_NHWC && tensor_info_ptr->heavy_format == ge::FORMAT_FRACTAL_Z) {
-    return false;
-  }
-  if (tensor_info_ptr->heavy_format == ge::FORMAT_FRACTAL_NZ) {
-    if (current_tensor->GetOriginShape().GetDimNum() < MINIMUM_NZ_SHAPE_DIM_NUM &&
-        !current_tensor->GetOriginShape().IsUnknownDimNum()) {
-      return false;
-    }
-  }
-  if (current_tensor->GetDataType() == ge::DT_INT64) {
-    return false;
-  }
-  if (current_tensor->GetOriginFormat() == ge::FORMAT_ND) {
-    if (tensor_info_ptr->heavy_format == ge::FORMAT_FRACTAL_Z &&
-        current_tensor->GetOriginShape().GetDimNum() > MINIMUM_NZ_SHAPE_DIM_NUM) {
-      return false;
-    }
-  }
-  if (IsDtypeSensitiveOpForHeavyFormatConsistentWithOriFormat(tensor_info_ptr)) {
-    return false;
-  }
-  return true;
 }
 
 Status HeavyFormatPropagation::SetInferFormat(const TensorInfoPtr &tensor_info_ptr) {
@@ -256,32 +372,6 @@ Status HeavyFormatPropagation::SetInferFormat(const TensorInfoPtr &tensor_info_p
   return ret;
 }
 
-Status GetCurrentTensor(const ge::NodePtr &current_node, const TensorInfoPtr &tensor_info_ptr,
-                        ge::ConstGeTensorDescPtr &current_tensor) {
-  if (tensor_info_ptr->is_input) {
-    if (static_cast<size_t>(tensor_info_ptr->anchor_index) >= current_node->GetOpDesc()->GetAllInputsDescPtr().size()) {
-      FE_LOGW("AnchorIndex %u is larger than %zu of op desc %s | %s", tensor_info_ptr->anchor_index,
-              current_node->GetOpDesc()->GetAllInputsDescPtr().size(), current_node->GetName().c_str(),
-              current_node->GetType().c_str());
-      return FAILED;
-    }
-    current_tensor = current_node->GetOpDesc()->GetInputDescPtr(tensor_info_ptr->anchor_index);
-  } else {
-    if (static_cast<size_t>(tensor_info_ptr->anchor_index) >=
-        current_node->GetOpDesc()->GetAllOutputsDescPtr().size()) {
-      FE_LOGW("AnchorIndex %u is larger than %zu of op desc %s | %s", tensor_info_ptr->anchor_index,
-              current_node->GetOpDesc()->GetAllOutputsDescPtr().size(), current_node->GetName().c_str(),
-              current_node->GetType().c_str());
-      return FAILED;
-    }
-    current_tensor = current_node->GetOpDesc()->GetOutputDescPtr(tensor_info_ptr->anchor_index);
-  }
-
-  if (current_tensor == nullptr) {
-    return FAILED;
-  }
-  return SUCCESS;
-}
 Status HeavyFormatPropagation::GetFormatAndDtypeFromOpKernel(const ge::NodePtr &current_node,
                                                              const TensorInfoPtr &tensor_info_ptr,
                                                              const OpKernelInfoPtr &op_kernel_info_ptr) const {
@@ -339,30 +429,6 @@ Status HeavyFormatPropagation::GetFormatAndDtypeFromOpKernel(const ge::NodePtr &
   return SUCCESS;
 }
 
-Status GetCurrentTensor(const TensorInfoPtr &tensor_info_ptr, ge::GeTensorDescPtr &current_tensor) {
-  if (tensor_info_ptr->is_input) {
-    if (static_cast<size_t>(tensor_info_ptr->anchor_index) >=
-        tensor_info_ptr->op_desc_ptr->GetAllInputsDescPtr().size()) {
-      FE_LOGW("AnchorIndex %u is larger than %zu of op desc %s", tensor_info_ptr->anchor_index,
-              tensor_info_ptr->op_desc_ptr->GetAllInputsDescPtr().size(),
-              tensor_info_ptr->op_desc_ptr->GetName().c_str());
-      return FAILED;
-    }
-    current_tensor = tensor_info_ptr->op_desc_ptr->MutableInputDesc(tensor_info_ptr->anchor_index);
-  } else {
-    if (static_cast<size_t>(tensor_info_ptr->anchor_index) >=
-        tensor_info_ptr->op_desc_ptr->GetAllOutputsDescPtr().size()) {
-      FE_LOGW("AnchorIndex %u is larger than %zu of op desc %s", tensor_info_ptr->anchor_index,
-              tensor_info_ptr->op_desc_ptr->GetAllOutputsDescPtr().size(),
-              tensor_info_ptr->op_desc_ptr->GetName().c_str());
-      return FAILED;
-    }
-    current_tensor = tensor_info_ptr->op_desc_ptr->MutableOutputDesc(tensor_info_ptr->anchor_index);
-  }
-  FE_CHECK_NOTNULL(current_tensor);
-  return SUCCESS;
-}
-
 Status HeavyFormatPropagation::CheckSpecificSubGraphDataOrNetoutput(
     const TensorInfoPtr &tensor_info_ptr, bool &is_sub_graph_data_or_net_output,
     std::unordered_set<ge::RefCell, ge::RefCellHash> &reflections) {
@@ -413,24 +479,6 @@ void HeavyFormatPropagation::FindSameNameVariableNodes(const ge::NodePtr &node_p
       var_nodes.push_back(cell.node);
     }
   }
-}
-
-ge::Format GetNewHeavyFormat(const TensorInfoPtr &tensor_info_ptr, int64_t &group) {
-  ge::Format new_heavy_format = tensor_info_ptr->heavy_format;
-  // if the heavy_format is fraz_g, try to set _fe_group attribute on tensor
-  if (std::find(FE_GROUP_RELA_FORMAT_VECTOR.begin(), FE_GROUP_RELA_FORMAT_VECTOR.end(),
-                tensor_info_ptr->heavy_format) != FE_GROUP_RELA_FORMAT_VECTOR.end()) {
-    new_heavy_format =
-        static_cast<ge::Format>(ge::GetFormatFromSub(tensor_info_ptr->heavy_format, tensor_info_ptr->sub_format));
-    group = tensor_info_ptr->sub_format;
-    if (group < GROUPS_DEFAULT_VALUE) {
-      group = GROUPS_DEFAULT_VALUE;
-    }
-  }
-  new_heavy_format =
-      static_cast<ge::Format>(ge::GetFormatFromC0(new_heavy_format, GetC0BitValFromC0(tensor_info_ptr->c0_format)));
-
-  return new_heavy_format;
 }
 
 Status HeavyFormatPropagation::SetNewShape(const TensorInfoPtr &tensor_info_ptr,
@@ -564,35 +612,6 @@ Status HeavyFormatPropagation::SetFormatAndDTypeToOpdesc(const TensorInfoPtr &te
           tensor_info_ptr->op_desc_ptr->GetNamePtr(), tensor_info_ptr->op_desc_ptr->GetTypePtr(),
           tensor_info_ptr->format_index);
   return SUCCESS;
-}
-
-/* Only the reshape inserted by FE will be penetrable. */
-bool IsFEInsertedReshape(const ge::OpDescPtr &op_desc_ptr) {
-  bool is_inserted_by_ge = false;
-  if (ge::AttrUtils::GetBool(op_desc_ptr, ge::ATTR_INSERTED_BY_GE, is_inserted_by_ge)) {
-    /* If the dst trans node is inserted by ge, we won't insert any
-     * other trans nodes before it. */
-    if (is_inserted_by_ge) {
-      return (op_desc_ptr->GetType() == RESHAPE || op_desc_ptr->GetType() == UNSQUEEZE_V2 ||
-              op_desc_ptr->GetType() == SQUEEZE_V2) &&
-             is_inserted_by_ge;
-    }
-  }
-  return false;
-}
-
-/* Our system do not support the TransData of data type int64.
- * If the cast is set as format agnostic, in some case, we must
- * use the int64 TransData which is not supported. */
-void CorrectFmtAgnosticType(const ge::OpDescPtr &op_desc_ptr) {
-  if (IsDtypeSensitiveOp(op_desc_ptr->GetType()) &&
-      (op_desc_ptr->GetInputDescPtr(0)->GetDataType() == ge::DT_INT64 ||
-       op_desc_ptr->GetOutputDescPtr(0)->GetDataType() == ge::DT_INT64)) {
-    FE_LOGI("Cast %s contains int64 input or output, we do not allow it"
-            "as format agnostic op.", op_desc_ptr->GetName().c_str());
-    (void)ge::AttrUtils::SetInt(op_desc_ptr, FORMAT_AGNOSTIC, static_cast<int64_t>(
-      FormatSelectionType::FORMAT_DEPENDS_ON_OP_KERNEL_INFO));
-  }
 }
 
 void HeavyFormatPropagation::SetFormatAgnosticType(const ge::OpDescPtr &op_desc_ptr, const NodeInfoPtr &node_info) {
@@ -824,22 +843,6 @@ void HeavyFormatPropagation::CreateNextNodeInfo(const ge::NodePtr &next_node, co
     }
     AddNodeInfoToQueue(var_node_info, next_node_queue);
   }
-}
-
-bool IsNextNodeVisitedOrNull(const ge::NodePtr &last_node, const ge::NodePtr &next_node) {
-  if (next_node == nullptr) {
-    return true;
-  }
-  if (last_node != nullptr && next_node != nullptr &&
-      (next_node->GetOwnerComputeGraph()->GetName() == last_node->GetOwnerComputeGraph()->GetName()) &&
-      (next_node->GetOpDesc()->GetId() == last_node->GetOpDesc()->GetId())) {
-    /* This means we are travering from this last_node, and we won't
-     * traverse forwards to this last_node again. */
-    FE_LOGD("This node %s has been visited, last node is %s.", next_node->GetName().c_str(),
-            last_node->GetName().c_str());
-    return true;
-  }
-  return false;
 }
 
 Status HeavyFormatPropagation::SetFormats(const TensorInfoPtr &tensor_info_ptr,

@@ -32,7 +32,7 @@ Status SetDequantNodeAttr(ge::NodePtr &dequant_node, ge::NodePtr &host_node, con
   int scale_size = static_cast<int>(scale_input->GetData().size() / sizeof(uint64_t));
   std::uint8_t *data = const_cast<uint8_t *>(scale_input->GetData().data());
   uint64_t *scale_org_data = reinterpret_cast<uint64_t *>(data);
-  float scale_data[scale_size];
+  std::vector<float> scale_data(scale_size);
 
   FE_LOGD("Scale quant %f for dequant node: %s.", scale_quant, dequant_node->GetName().c_str());
   FE_CHECK(scale_org_data == nullptr,

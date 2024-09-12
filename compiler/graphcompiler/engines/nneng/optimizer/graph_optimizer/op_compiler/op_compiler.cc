@@ -45,8 +45,214 @@ const uint32_t kFFTSNoCompileThreadNum = 3;
 constexpr const char* kCannKbImplType = "impl_type";
 constexpr const char* kCannKbDynamicCompileStatic = "dynamic_compile_static";
 constexpr const char* kCannKbOpImplSwitch = "op_impl_switch";
-}
+
 using RelatedNodesMap = std::map<ge::NodePtr, std::shared_ptr<std::vector<ge::NodePtr>>>;
+
+bool IsNodeQualified(const ge::NodePtr &node, ffts::ThreadSliceMapPtr &slice_info_ptr) {
+  if (node->GetType() == OP_TYPE_END || node->GetType() == OP_TYPE_PLACE_HOLDER) {
+    return false;
+  }
+  slice_info_ptr = node->GetOpDesc()->TryGetExtAttr(ffts::kAttrSgtStructInfo, slice_info_ptr);
+  if (slice_info_ptr == nullptr) {
+    FE_LOGD("node %s does not have sgt slice info.", node->GetName().c_str());
+    return false;
+  }
+
+  return true;
+}
+
+void FullOriginalNode(const ge::NodePtr &node, const ffts::ThreadSliceMapPtr &slice_info_ptr) {
+  if (slice_info_ptr->original_node.empty()) {
+    auto op_name = node->GetName();
+    const string inner_str = "_lxslice";
+    auto pos = op_name.find(inner_str);
+    if (pos != string::npos && (pos + 1 < op_name.size())) {
+      slice_info_ptr->original_node = op_name.substr(0, pos);
+      auto pos_next_underline = op_name.find("_", pos + 1);
+      if (pos_next_underline != string::npos && (pos_next_underline + 1 < op_name.size())) {
+        slice_info_ptr->original_node += op_name.substr(pos_next_underline);
+        FE_LOGI("op_name %s's original node name is %s.", op_name.c_str(),
+                slice_info_ptr->original_node.c_str());
+      }
+    } else {
+      FE_LOGW("op_name %s is not valid.", op_name.c_str());
+    }
+  }
+}
+
+/*
+ *  @ingroup fe
+ *  @brief   Count all thread0 nodes and all their related same layer nodes.
+ *  In FFTS+ mode, all sliced nodes in the same layer are originated from
+ *  a same original node.
+ *  Their type, shape, format, attr are the same and we just need compile
+ *  them once. Other related same layer nodes will copy all necessary attributes
+ *  from the first compiled one(in tbe_json_parse.cc and AddRelatedThreadNode in
+ *  fusion_graph_merge.cc).
+ *  @param   [out]thread1_nodes: key: original node name, value: the pointer thread 1 node.
+ *  @param   [out]slice0_node_to_same_layer_nodes: key: the pointer of thread 0 node,
+ *  value: all related same layer nodes of this thread 0 node.
+ *  @return  SUCCESS or FAILED
+ */
+Status CountThread1Node(const ge::ComputeGraph::Vistor<ge::NodePtr> &direct_nodes,
+                        std::map<string, ge::NodePtr> &thread1_nodes,
+                        RelatedNodesMap &thread1_node_to_other_threads_nodes) {
+  for (auto &node : direct_nodes) {
+    ffts::ThreadSliceMapPtr slice_info_ptr = nullptr;
+    bool ret = IsNodeQualified(node, slice_info_ptr);
+    if (!ret) {
+      FE_LOGD("node %s is not qualified ffts node.", node->GetName().c_str());
+      continue;
+    }
+
+    uint32_t thread_mode = 1;
+    if (!ge::AttrUtils::GetInt(node->GetOpDesc(), kThreadMode, thread_mode) || thread_mode != 0) {
+      FE_LOGD("node %s is not in manual mode.", node->GetName().c_str());
+      return FAILED;
+    }
+
+    if (slice_info_ptr->slice_instance_num <= kFFTSNoCompileThreadNum) {
+      return FAILED;
+    }
+
+    bool is_virtual_op = false;
+    (void)ge::AttrUtils::GetBool(node->GetOpDesc(), ge::ATTR_NAME_NOTASK, is_virtual_op);
+    if (is_virtual_op) {
+      continue;
+    }
+
+    if (slice_info_ptr->thread_id != 1) {
+      continue;
+    }
+
+    FullOriginalNode(node, slice_info_ptr);
+    if (!slice_info_ptr->original_node.empty()) {
+      FE_LOGD("Add node %s into origin node %s's %p map.", node->GetName().c_str(),
+              slice_info_ptr->original_node.c_str(), node.get());
+      thread1_nodes.emplace(slice_info_ptr->original_node, node);
+      FE_MAKE_SHARED(thread1_node_to_other_threads_nodes[node] =
+                     std::make_shared<std::vector<ge::NodePtr>>(),
+                     return FAILED);
+    }
+  }
+  return SUCCESS;
+}
+
+void CountOtherThreadsNode(const ge::ComputeGraph::Vistor<ge::NodePtr> &direct_nodes,
+                           const std::map<string, ge::NodePtr> &thread1_nodes,
+                           RelatedNodesMap &thread1_node_to_other_threads_nodes) {
+  for (const auto &node : direct_nodes) {
+    ffts::ThreadSliceMapPtr slice_info_ptr = nullptr;
+    bool ret = IsNodeQualified(node, slice_info_ptr);
+    if (!ret || slice_info_ptr->thread_id == 0 || slice_info_ptr->thread_id == 1 ||
+        slice_info_ptr->thread_id == (slice_info_ptr->slice_instance_num - 1) ||
+        slice_info_ptr->slice_instance_num < kMinThreadNum) {
+      continue;
+    }
+    FullOriginalNode(node, slice_info_ptr);
+    FE_LOGD("node %s thread_id:%u, slice instance num %u, original node [%s].", node->GetName().c_str(),
+            slice_info_ptr->thread_id, slice_info_ptr->slice_instance_num,
+            slice_info_ptr->original_node.c_str());
+    if (slice_info_ptr->original_node.empty()) {
+      continue;
+    }
+    auto iter = thread1_nodes.find(slice_info_ptr->original_node);
+    if (iter == thread1_nodes.end()) {
+      FE_LOGD("Cannot find original node %s for node %s.", slice_info_ptr->original_node.c_str(),
+              node->GetName().c_str());
+      continue;
+    } else {
+      node->GetOpDesc()->SetExtAttr(kAttrThread1Node, iter->second);
+      (void)ge::AttrUtils::SetStr(node->GetOpDesc(), kOriginalNode, slice_info_ptr->original_node);
+      (void)node->GetOpDesc()->DelAttr(IS_NEED_TUNEFORMAT);
+      auto others_iter = thread1_node_to_other_threads_nodes.find(iter->second);
+      if (others_iter != thread1_node_to_other_threads_nodes.end()) {
+        others_iter->second->emplace_back(node);
+      }
+    }
+  }
+}
+
+Status GetParam(const ge::OpDescPtr& op_desc, int64_t& fm_h, int64_t& fm_w, int64_t& weight_h, int64_t& weight_w,
+                int64_t& cin, int64_t& cout, uint64_t& cube_k) {
+  auto fm_in_tensor_desc = op_desc->GetInputDescPtr(0);
+  FE_CHECK_NOTNULL(fm_in_tensor_desc);
+  auto weight_tensor_desc = op_desc->GetInputDescPtr(1);
+  FE_CHECK_NOTNULL(weight_tensor_desc);
+  auto fm_out_tensor_desc = op_desc->GetOutputDescPtr(0);
+  FE_CHECK_NOTNULL(fm_out_tensor_desc);
+  if (!GetDimValueByFormatAndShape(fm_out_tensor_desc->GetOriginFormat(), fm_out_tensor_desc->GetOriginShape(), "H",
+                                   fm_h)) {
+    REPORT_FE_ERROR(
+        "[SubGraphOpt][Compile][WeightCmprs][node %s]Failed to get Dim H of output feature map with format %d.",
+        op_desc->GetName().c_str(), fm_out_tensor_desc->GetOriginFormat());
+    return FAILED;
+  }
+  if (!GetDimValueByFormatAndShape(fm_out_tensor_desc->GetOriginFormat(), fm_out_tensor_desc->GetOriginShape(), "W",
+                                   fm_w)) {
+    REPORT_FE_ERROR(
+        "[SubGraphOpt][Compile][WeightCmprs][node %s]Failed to get Dim W of output feature map with format %d",
+        op_desc->GetName().c_str(), fm_out_tensor_desc->GetOriginFormat());
+    return FAILED;
+  }
+  if (!GetDimValueByFormatAndShape(weight_tensor_desc->GetOriginFormat(), weight_tensor_desc->GetOriginShape(), "H",
+                                   weight_h)) {
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][WeightCmprs][node %s]Failed to get Dim H of weight with format %d",
+                    op_desc->GetName().c_str(), weight_tensor_desc->GetOriginFormat());
+    return FAILED;
+  }
+  if (!GetDimValueByFormatAndShape(weight_tensor_desc->GetOriginFormat(), weight_tensor_desc->GetOriginShape(), "W",
+                                   weight_w)) {
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][WeightCmprs][node %s]Failed to get Dim W of weight with format %d",
+                    op_desc->GetName().c_str(), weight_tensor_desc->GetOriginFormat());
+    return FAILED;
+  }
+  if (!GetDimValueByFormatAndShape(fm_in_tensor_desc->GetOriginFormat(), fm_in_tensor_desc->GetOriginShape(), "C",
+                                   cin)) {
+    REPORT_FE_ERROR(
+        "[SubGraphOpt][Compile][WeightCmprs][node %s] Failed to get Dim C of input feature map with format %d",
+        op_desc->GetName().c_str(), fm_in_tensor_desc->GetOriginFormat());
+    return FAILED;
+  }
+  if (!GetDimValueByFormatAndShape(fm_out_tensor_desc->GetOriginFormat(), fm_out_tensor_desc->GetOriginShape(), "C",
+                                   cout)) {
+    REPORT_FE_ERROR(
+        "[SubGraphOpt][Compile][WeightCmprs][node %s] Failed to get Dim C of output feature map with format %d",
+        op_desc->GetName().c_str(), fm_out_tensor_desc->GetOriginFormat());
+    return FAILED;
+  }
+
+  // if data type is int8, cube_k should be 32
+  if (fm_in_tensor_desc->GetDataType() == ge::DT_INT8) {
+    cube_k = CUBE_K_OF_INT8;
+  }
+  return SUCCESS;
+}
+}  // namespace
+
+void ProcCompressOpMemType(const ge::NodePtr &node) {
+  // input TENSOR_INDEX_COMPRESS_INDEX(2) add new anchor to host op FC, so sgt set ATTR_NAME_INPUT_MEM_TYPE_LIST size
+  // not equal with node in size
+  bool ffts_node = false;
+  (void)ge::AttrUtils::GetBool(node->GetOpDesc(), kTypeFFTSPlus, ffts_node);
+  if (!ffts_node) {
+    return;
+  }
+  std::vector<int64_t> memory_type;
+  (void)ge::AttrUtils::GetListInt(node->GetOpDesc(), ge::ATTR_NAME_INPUT_MEM_TYPE_LIST, memory_type);
+  size_t in_size = node->GetOpDesc()->GetInputsSize();
+  if (memory_type.size() == in_size) {
+    return;
+  }
+  FE_LOGD("Resize in memory type from %zu to %zu.", memory_type.size(), in_size);
+  memory_type.clear();
+  memory_type.resize(in_size, RT_MEMORY_HBM);
+  (void)ge::AttrUtils::SetListInt(node->GetOpDesc(), ge::ATTR_NAME_INPUT_MEM_TYPE_LIST, memory_type);
+  std::vector<int64_t> input_offset = node->GetOpDesc()->GetInputOffset();
+  input_offset.resize(in_size, 0);
+  node->GetOpDesc()->SetInputOffset(input_offset);
+  return;
+}
 
 OpCompiler::OpCompiler(const std::string &compiler_name, const std::string &engine_name,
                        const LxFusionOptimizerPtr &lx_fusion_optimizer)
@@ -377,7 +583,7 @@ Status OpCompiler::SetPreCompParameter(
   }
 
   PreCompileNodePara pre_comp_node_para = {node.get(), op_kernel_info_ptr, imply_type_str, op_dsl_file_path,
-                                           session_graph_id};
+                                           session_graph_id, nullptr};
   if (pre_comp_map.find(op_store_adapter) == pre_comp_map.end()) {
     vector<PreCompileNodePara> pre_comp_node_para_vec;
     pre_comp_node_para_vec.push_back(pre_comp_node_para);
@@ -478,132 +684,6 @@ Status OpCompiler::UpdateNodeCompileParams(const ge::NodePtr &node, const OpKern
     }
   }
   return SUCCESS;
-}
-
-
-bool IsNodeQualified(const ge::NodePtr &node, ffts::ThreadSliceMapPtr &slice_info_ptr) {
-  if (node->GetType() == OP_TYPE_END || node->GetType() == OP_TYPE_PLACE_HOLDER) {
-    return false;
-  }
-  slice_info_ptr = node->GetOpDesc()->TryGetExtAttr(ffts::kAttrSgtStructInfo, slice_info_ptr);
-  if (slice_info_ptr == nullptr) {
-    FE_LOGD("node %s does not have sgt slice info.", node->GetName().c_str());
-    return false;
-  }
-
-  return true;
-}
-
-void FullOriginalNode(const ge::NodePtr &node, const ffts::ThreadSliceMapPtr &slice_info_ptr) {
-  if (slice_info_ptr->original_node.empty()) {
-    auto op_name = node->GetName();
-    const string inner_str = "_lxslice";
-    auto pos = op_name.find(inner_str);
-    if (pos != string::npos && (pos + 1 < op_name.size())) {
-      slice_info_ptr->original_node = op_name.substr(0, pos);
-      auto pos_next_underline = op_name.find("_", pos + 1);
-      if (pos_next_underline != string::npos && (pos_next_underline + 1 < op_name.size())) {
-        slice_info_ptr->original_node += op_name.substr(pos_next_underline);
-        FE_LOGI("op_name %s's original node name is %s.", op_name.c_str(),
-                slice_info_ptr->original_node.c_str());
-      }
-    } else {
-      FE_LOGW("op_name %s is not valid.", op_name.c_str());
-    }
-  }
-}
-
-/*
- *  @ingroup fe
- *  @brief   Count all thread0 nodes and all their related same layer nodes.
- *  In FFTS+ mode, all sliced nodes in the same layer are originated from
- *  a same original node.
- *  Their type, shape, format, attr are the same and we just need compile
- *  them once. Other related same layer nodes will copy all necessary attributes
- *  from the first compiled one(in tbe_json_parse.cc and AddRelatedThreadNode in
- *  fusion_graph_merge.cc).
- *  @param   [out]thread1_nodes: key: original node name, value: the pointer thread 1 node.
- *  @param   [out]slice0_node_to_same_layer_nodes: key: the pointer of thread 0 node,
- *  value: all related same layer nodes of this thread 0 node.
- *  @return  SUCCESS or FAILED
- */
-Status CountThread1Node(const ge::ComputeGraph::Vistor<ge::NodePtr> &direct_nodes,
-                        std::map<string, ge::NodePtr> &thread1_nodes,
-                        RelatedNodesMap &thread1_node_to_other_threads_nodes) {
-  for (auto &node : direct_nodes) {
-    ffts::ThreadSliceMapPtr slice_info_ptr = nullptr;
-    bool ret = IsNodeQualified(node, slice_info_ptr);
-    if (!ret) {
-      FE_LOGD("node %s is not qualified ffts node.", node->GetName().c_str());
-      continue;
-    }
-
-    uint32_t thread_mode = 1;
-    if (!ge::AttrUtils::GetInt(node->GetOpDesc(), kThreadMode, thread_mode) || thread_mode != 0) {
-      FE_LOGD("node %s is not in manual mode.", node->GetName().c_str());
-      return FAILED;
-    }
-
-    if (slice_info_ptr->slice_instance_num <= kFFTSNoCompileThreadNum) {
-      return FAILED;
-    }
-
-    bool is_virtual_op = false;
-    (void)ge::AttrUtils::GetBool(node->GetOpDesc(), ge::ATTR_NAME_NOTASK, is_virtual_op);
-    if (is_virtual_op) {
-      continue;
-    }
-
-    if (slice_info_ptr->thread_id != 1) {
-      continue;
-    }
-
-    FullOriginalNode(node, slice_info_ptr);
-    if (!slice_info_ptr->original_node.empty()) {
-      FE_LOGD("Add node %s into origin node %s's %p map.", node->GetName().c_str(),
-              slice_info_ptr->original_node.c_str(), node.get());
-      thread1_nodes.emplace(slice_info_ptr->original_node, node);
-      FE_MAKE_SHARED(thread1_node_to_other_threads_nodes[node] =
-                     std::make_shared<std::vector<ge::NodePtr>>(),
-                     return FAILED);
-    }
-  }
-  return SUCCESS;
-}
-
-void CountOtherThreadsNode(const ge::ComputeGraph::Vistor<ge::NodePtr> &direct_nodes,
-                           const std::map<string, ge::NodePtr> &thread1_nodes,
-                           RelatedNodesMap &thread1_node_to_other_threads_nodes) {
-  for (const auto &node : direct_nodes) {
-    ffts::ThreadSliceMapPtr slice_info_ptr = nullptr;
-    bool ret = IsNodeQualified(node, slice_info_ptr);
-    if (!ret || slice_info_ptr->thread_id == 0 || slice_info_ptr->thread_id == 1 ||
-        slice_info_ptr->thread_id == (slice_info_ptr->slice_instance_num - 1) ||
-        slice_info_ptr->slice_instance_num < kMinThreadNum) {
-      continue;
-    }
-    FullOriginalNode(node, slice_info_ptr);
-    FE_LOGD("node %s thread_id:%u, slice instance num %u, original node [%s].", node->GetName().c_str(),
-            slice_info_ptr->thread_id, slice_info_ptr->slice_instance_num,
-            slice_info_ptr->original_node.c_str());
-    if (slice_info_ptr->original_node.empty()) {
-      continue;
-    }
-    auto iter = thread1_nodes.find(slice_info_ptr->original_node);
-    if (iter == thread1_nodes.end()) {
-      FE_LOGD("Cannot find original node %s for node %s.", slice_info_ptr->original_node.c_str(),
-              node->GetName().c_str());
-      continue;
-    } else {
-      node->GetOpDesc()->SetExtAttr(kAttrThread1Node, iter->second);
-      (void)ge::AttrUtils::SetStr(node->GetOpDesc(), kOriginalNode, slice_info_ptr->original_node);
-      (void)node->GetOpDesc()->DelAttr(IS_NEED_TUNEFORMAT);
-      auto others_iter = thread1_node_to_other_threads_nodes.find(iter->second);
-      if (others_iter != thread1_node_to_other_threads_nodes.end()) {
-        others_iter->second->emplace_back(node);
-      }
-    }
-  }
 }
 
 void OpCompiler::MarkDuplicatedNode(const ge::ComputeGraph &graph) const {
@@ -1022,6 +1102,7 @@ Status OpCompiler::ParseJsonAndUpdateOp(const ge::NodePtr &node, const ge::OpDes
 
 Status OpCompiler::ParseJsonAndCompressOp(const ge::ComputeGraph& graph, const CompileResultMap& compile_ret_map,
                                           const std::vector<ge::NodePtr>& nodes_be_compiled) const {
+  (void)graph;
   map<int64_t, bool> is_json_parsed;
   bool is_after_merge_step = FEContextUtils::GetBuildStep() == ge::BUILD_STEP_AFTER_MERGE;
   // get info from json file and set op descriptor
@@ -1160,6 +1241,7 @@ bool OpCompiler::CheckCompiledFusionGraph(const ge::ComputeGraph& graph) const {
 Status OpCompiler::GetMixComFusionScope(const ge::ComputeGraph& graph,
                                         const std::vector<ge::NodePtr>& buff_fus_rollback_nodes,
                                         ScopeNodeIdMap &fusion_nodes_map, std::vector<ge::NodePtr> &nodes_be_compiled) {
+  (void)buff_fus_rollback_nodes;
   FE_LOGD("Graph has compiled fusion node, filter compiled nodes and calculate scope id when get need compile nodes.");
   std::string graph_name = graph.GetName();
   auto all_nodes = graph.GetDirectNode();
@@ -1202,6 +1284,7 @@ Status OpCompiler::CompileOp(ge::ComputeGraph& graph,
                              std::vector<ge::NodePtr>& buff_fus_compile_failed_nodes,
                              const std::vector<ge::NodePtr>& buff_fus_rollback_nodes,
                              const std::vector<ge::NodePtr>& buff_fus_to_del_nodes) {
+  (void)buff_fus_to_del_nodes;
   CompileInfoParam compile_info(buff_fus_compile_failed_nodes);
   vector<ge::NodePtr> nodes_be_compiled;
 
@@ -1269,62 +1352,6 @@ Status OpCompiler::PostCompileOp(ge::ComputeGraph& graph, std::vector<ge::NodePt
     return FAILED;
   }
 
-  return SUCCESS;
-}
-
-Status GetParam(const ge::OpDescPtr& op_desc, int64_t& fm_h, int64_t& fm_w, int64_t& weight_h, int64_t& weight_w,
-                int64_t& cin, int64_t& cout, uint64_t& cube_k) {
-  auto fm_in_tensor_desc = op_desc->GetInputDescPtr(0);
-  FE_CHECK_NOTNULL(fm_in_tensor_desc);
-  auto weight_tensor_desc = op_desc->GetInputDescPtr(1);
-  FE_CHECK_NOTNULL(weight_tensor_desc);
-  auto fm_out_tensor_desc = op_desc->GetOutputDescPtr(0);
-  FE_CHECK_NOTNULL(fm_out_tensor_desc);
-  if (!GetDimValueByFormatAndShape(fm_out_tensor_desc->GetOriginFormat(), fm_out_tensor_desc->GetOriginShape(), "H",
-                                   fm_h)) {
-    REPORT_FE_ERROR(
-        "[SubGraphOpt][Compile][WeightCmprs][node %s]Failed to get Dim H of output feature map with format %u.",
-        op_desc->GetName().c_str(), fm_out_tensor_desc->GetOriginFormat());
-    return FAILED;
-  }
-  if (!GetDimValueByFormatAndShape(fm_out_tensor_desc->GetOriginFormat(), fm_out_tensor_desc->GetOriginShape(), "W",
-                                   fm_w)) {
-    REPORT_FE_ERROR(
-        "[SubGraphOpt][Compile][WeightCmprs][node %s]Failed to get Dim W of output feature map with format %u",
-        op_desc->GetName().c_str(), fm_out_tensor_desc->GetOriginFormat());
-    return FAILED;
-  }
-  if (!GetDimValueByFormatAndShape(weight_tensor_desc->GetOriginFormat(), weight_tensor_desc->GetOriginShape(), "H",
-                                   weight_h)) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][WeightCmprs][node %s]Failed to get Dim H of weight with format %u",
-                    op_desc->GetName().c_str(), weight_tensor_desc->GetOriginFormat());
-    return FAILED;
-  }
-  if (!GetDimValueByFormatAndShape(weight_tensor_desc->GetOriginFormat(), weight_tensor_desc->GetOriginShape(), "W",
-                                   weight_w)) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][WeightCmprs][node %s]Failed to get Dim W of weight with format %u",
-                    op_desc->GetName().c_str(), weight_tensor_desc->GetOriginFormat());
-    return FAILED;
-  }
-  if (!GetDimValueByFormatAndShape(fm_in_tensor_desc->GetOriginFormat(), fm_in_tensor_desc->GetOriginShape(), "C",
-                                   cin)) {
-    REPORT_FE_ERROR(
-        "[SubGraphOpt][Compile][WeightCmprs][node %s] Failed to get Dim C of input feature map with format %u",
-        op_desc->GetName().c_str(), fm_in_tensor_desc->GetOriginFormat());
-    return FAILED;
-  }
-  if (!GetDimValueByFormatAndShape(fm_out_tensor_desc->GetOriginFormat(), fm_out_tensor_desc->GetOriginShape(), "C",
-                                   cout)) {
-    REPORT_FE_ERROR(
-        "[SubGraphOpt][Compile][WeightCmprs][node %s] Failed to get Dim C of output feature map with format %u",
-        op_desc->GetName().c_str(), fm_out_tensor_desc->GetOriginFormat());
-    return FAILED;
-  }
-
-  // if data type is int8, cube_k should be 32
-  if (fm_in_tensor_desc->GetDataType() == ge::DT_INT8) {
-    cube_k = CUBE_K_OF_INT8;
-  }
   return SUCCESS;
 }
 
@@ -1444,30 +1471,6 @@ Status OpCompiler::SetCompressWeightAttr(ge::NodePtr node) const {
     }
   }
   return SUCCESS;
-}
-
-void ProcCompressOpMemType(const ge::NodePtr &node) {
-  // input TENSOR_INDEX_COMPRESS_INDEX(2) add new anchor to host op FC, so sgt set ATTR_NAME_INPUT_MEM_TYPE_LIST size
-  // not equal with node in size
-  bool ffts_node = false;
-  (void)ge::AttrUtils::GetBool(node->GetOpDesc(), kTypeFFTSPlus, ffts_node);
-  if (!ffts_node) {
-    return;
-  }
-  std::vector<int64_t> memory_type;
-  (void)ge::AttrUtils::GetListInt(node->GetOpDesc(), ge::ATTR_NAME_INPUT_MEM_TYPE_LIST, memory_type);
-  size_t in_size = node->GetOpDesc()->GetInputsSize();
-  if (memory_type.size() == in_size) {
-    return;
-  }
-  FE_LOGD("Resize in memory type from %zu to %zu.", memory_type.size(), in_size);
-  memory_type.clear();
-  memory_type.resize(in_size, RT_MEMORY_HBM);
-  (void)ge::AttrUtils::SetListInt(node->GetOpDesc(), ge::ATTR_NAME_INPUT_MEM_TYPE_LIST, memory_type);
-  std::vector<int64_t> input_offset = node->GetOpDesc()->GetInputOffset();
-  input_offset.resize(in_size, 0);
-  node->GetOpDesc()->SetInputOffset(input_offset);
-  return;
 }
 
 Status OpCompiler::InsertCompressOp(const ge::NodePtr &node) const {

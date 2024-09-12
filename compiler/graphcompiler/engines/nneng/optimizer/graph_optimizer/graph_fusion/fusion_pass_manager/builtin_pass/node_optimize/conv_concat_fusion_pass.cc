@@ -21,7 +21,6 @@
 namespace fe {
 namespace {
 const std::unordered_set<std::string> kMaxPoolType = {"MaxPool", "MaxPoolV3", "Pooling"};
-}
 
 bool IsSwDataTypeQualified(ge::NodePtr &concat_node) {
   auto output0 = concat_node->GetOpDesc()->MutableOutputDesc(0);
@@ -38,9 +37,11 @@ bool IsSwDataTypeQualified(ge::NodePtr &concat_node) {
 
   return true;
 }
+}  // namespace
 
 Status ConvConcatFusionPass::DoFusion(ge::ComputeGraph &graph, ge::NodePtr &node_ptr,
                                       vector<ge::NodePtr> &fusion_nodes) {
+  (void)fusion_nodes;
   string node_name = node_ptr->GetName();
   FE_LOGD("Node[%s]: start to ConvConcatFusionPass.", node_name.c_str());
   // 1. match the pattern
@@ -295,6 +296,7 @@ Status ConvConcatFusionPass::DoQuantFusionByNode(ge::ComputeGraph &graph,
                                                  ge::NodePtr concat_node,
                                                  ge::NodePtr quant_node,
                                                  const ge::OutDataAnchor::Vistor<ge::InDataAnchorPtr> &in_anchors) {
+  (void)in_anchors;
   // create new quant op and add to graph
   FE_CHECK(quant_node == nullptr || quant_node->GetOpDesc()== nullptr,
     FE_LOGD("Get quant op desc failed."), return FAILED);

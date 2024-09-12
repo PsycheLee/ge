@@ -36,6 +36,7 @@ class OpCompilerBaseline : public OpCompiler {
 
   Status RunCompileProcess(ge::ComputeGraph& graph) override;
 
+  using OpCompiler::GetFusionScope;
   Status GetFusionScope(ge::ComputeGraph &graph, ScopeNodeIdMap &fusion_nodes_map,
                         std::vector<ge::NodePtr> &nodes_be_compiled,
                         std::vector<ge::NodePtr> &all_nodes_after_lx_fusion) override;

@@ -35,7 +35,17 @@ const std::unordered_map<std::string, std::string> kCoreTypeMapping {
     {kCoreTypeMixAICore, kCoreTypeMixAICore}
 };
 constexpr int64_t kOpParaSizeExp = 65279;
+
+bool IsThirdClassOp(const ge::OpDescPtr &op_desc) {
+  if (op_desc == nullptr) {
+    return false;
+  }
+  int32_t unknown_shape_type_val = 0;
+  (void) ge::AttrUtils::GetInt(op_desc, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, unknown_shape_type_val);
+  return static_cast<ge::UnknowShapeOpType>(unknown_shape_type_val) == ge::DEPEND_SHAPE_RANGE;
 }
+} // namespace
+
 TbeJsonFileParse::TbeJsonFileParse(ge::Node& node) : node_(node), op_desc_(node.GetOpDesc()) {
   json_parser_impl_ = std::unique_ptr<TbeJsonFileParseImpl>(new (std::nothrow) TbeJsonFileParseImpl());
   ffts_related_thread_nodes_ =
@@ -417,15 +427,6 @@ Status TbeJsonFileParse::ParseTvmWspMode() {
   const string unfolded_mode = "unfolded";
   (void)SetRelatedNodesStr(TBE_OP_ATOMIC_WSP_MODE, wsp_mode ? folded_mode : unfolded_mode);
   return SUCCESS;
-}
-
-bool IsThirdClassOp(const ge::OpDescPtr &op_desc) {
-  if (op_desc == nullptr) {
-    return false;
-  }
-  int32_t unknown_shape_type_val = 0;
-  (void) ge::AttrUtils::GetInt(op_desc, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, unknown_shape_type_val);
-  return static_cast<ge::UnknowShapeOpType>(unknown_shape_type_val) == ge::DEPEND_SHAPE_RANGE;
 }
 
 void TbeJsonFileParse::GetWorkspaceAtomicFlagAndOutputIndexFlag(const std::vector<int64_t> &parameters_index,
