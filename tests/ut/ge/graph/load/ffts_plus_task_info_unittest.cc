@@ -3614,11 +3614,11 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_profiling) {
 }
 
 TEST_F(UtestFftsPlusTaskInfo, load_mixl2_with_args_format_successfully) {
-  auto hcom_hidden_func = [](const ge::OpDescPtr &op_desc, void *&addr) {
-    addr = reinterpret_cast<void *>(0xf1);
+  auto hcom_hidden_funcs = [](const ge::OpDescPtr &op_desc, std::vector<void *> &addrs) {
+    addrs.push_back(reinterpret_cast<void *>(0xf1));
     return ge::GRAPH_SUCCESS;
   };
-  REG_HIDDEN_INPUT_FUNC(HiddenInputType::HCOM, hcom_hidden_func);
+  REG_HIDDEN_INPUTS_FUNC(HiddenInputsType::HCOM, hcom_hidden_funcs);
 
   DavinciModel davinci_model(0, nullptr);
   domi::TaskDef task_def;

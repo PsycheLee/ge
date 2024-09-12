@@ -1459,6 +1459,11 @@ TEST_F(GraphCompilerTest, test_partiton_stable_topo) {
   };
   auto graph = ToGeGraph(g1);
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+
+  auto node_tmp = compute_graph->FindNode("add3");
+  auto op_desc = node_tmp->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, ATTR_INPUT_MEMORY_TYPE, RT_MEMORY_HBM);
+
   compute_graph->TopologicalSorting();
   for (const auto &node : compute_graph->GetDirectNode()) {
     if (node->GetType() == "Data") {
