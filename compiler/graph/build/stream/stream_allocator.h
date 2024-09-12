@@ -53,7 +53,7 @@ struct StreamSplitHelper {
     pre_node_vec.resize(tmp_num);
 
     last_stream_id = stream_num - 1;
-    for (auto i = 0; i <= last_stream_id; i++) {
+    for (int64_t i = 0; i <= last_stream_id; i++) {
       stream_task_num_vec[i] = 0;
       added_stream_num_vec[i] = 0;
       latest_stream_id_vec[i] = i;
