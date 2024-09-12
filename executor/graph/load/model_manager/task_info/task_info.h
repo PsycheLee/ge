@@ -35,12 +35,13 @@ struct MemInfo {
   bool is_fixed_addr_prior;
   MemInfo() : MemInfo(0, 0, nullptr, false) {}
 
-  MemInfo(int64_t logic_memory_base, int64_t memory_size, uint8_t *const memory_base, bool is_fixed_addr_prior = false)
-      : logic_memory_base(logic_memory_base),
-        memory_size(memory_size),
-        memory_base(memory_base),
+  MemInfo(int64_t logic_memory_base_tmp, int64_t memory_size_tmp, uint8_t *const memory_base_tmp,
+          bool is_fixed_addr_prior_tmp = false)
+      : logic_memory_base(logic_memory_base_tmp),
+        memory_size(memory_size_tmp),
+        memory_base(memory_base_tmp),
         memory_type(RT_MEMORY_HBM),
-        is_fixed_addr_prior(is_fixed_addr_prior) {}
+        is_fixed_addr_prior(is_fixed_addr_prior_tmp) {}
 
   friend bool operator<(const MemInfo &left, const MemInfo &right) noexcept {
     // 加上大小是为了地址段匹配处理，不要擅自修改

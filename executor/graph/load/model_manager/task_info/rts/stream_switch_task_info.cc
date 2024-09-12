@@ -80,8 +80,8 @@ Status StreamSwitchTaskInfo::Distribute() {
   SetTaskTag(davinci_model_->GetOpByIndex(op_index_)->GetName().c_str());
   const rtError_t rt_ret = rtStreamSwitchEx(input_ptr_, cond_, value_ptr_, true_stream_, stream_, data_type_);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtStreamSwitchEx fail, ret:0x%X", rt_ret);
-    GELOGE(RT_FAILED, "[Call][RtStreamSwitchEx] failed, ret:0x%X", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtStreamSwitchEx fail, ret:%d", rt_ret);
+    GELOGE(RT_FAILED, "[Call][RtStreamSwitchEx] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
 

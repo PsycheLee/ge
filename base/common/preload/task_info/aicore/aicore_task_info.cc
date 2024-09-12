@@ -41,7 +41,7 @@ PreTaskResult GenerateAiCoreTask(const domi::TaskDef &task_def, const OpDescPtr 
   errno_t sec_ret = memcpy_s(pre_task_desc_info.kernel_args_info.kernel_args_data.get(), static_cast<size_t>(args_size),
                              kernel_def.args().data(), static_cast<size_t>(args_size));
   if (sec_ret != EOK) {
-    result.status = PreTaskStatus::ErrorStatus("memcpy_s failed, args_size:%u, ret:0x%X", args_size, sec_ret);
+    result.status = PreTaskStatus::ErrorStatus("memcpy_s failed, args_size:%u, ret:%d", args_size, sec_ret);
     return result;
   }
 
@@ -49,7 +49,7 @@ PreTaskResult GenerateAiCoreTask(const domi::TaskDef &task_def, const OpDescPtr 
   sec_ret = memcpy_s(pre_task_desc_info.kernel_args_info.kernel_args_data.get(), static_cast<size_t>(args_size),
                      args_offset_values.data(), args_offset_value_size);
   if (sec_ret != EOK) {
-    result.status = PreTaskStatus::ErrorStatus("memcpy_s failed, args_offset_value_size:%zu, ret:0x%X",
+    result.status = PreTaskStatus::ErrorStatus("memcpy_s failed, args_offset_value_size:%zu, ret:%d",
                                                args_offset_value_size, sec_ret);
     return result;
   }

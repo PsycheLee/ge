@@ -177,8 +177,8 @@ Status ProfilingTraceNodeTask::ExecuteAsync(TaskContext &context, const std::fun
     const rtError_t rt_ret = rtProfilerTraceEx(index_id, static_cast<uint64_t>(model_id_),
                                                static_cast<uint16_t>(log_time_stamp_id), context.GetStream());
     if (rt_ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "Call rtProfilerTraceEx failed, ret:0x%X", rt_ret);
-      GELOGE(RT_FAILED, "[Call][RtProfilerTraceEx] failed, ret:0x%X", rt_ret);
+      REPORT_CALL_ERROR("E19999", "Call rtProfilerTraceEx failed, ret:%d", rt_ret);
+      GELOGE(RT_FAILED, "[Call][RtProfilerTraceEx] failed, ret:%d", rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     }
     GELOGD("[%s] ProfilingTraceTask[%lu] execute success.", context.GetNodeName(), log_time_stamp_id);
@@ -204,8 +204,8 @@ Status StartOfSequenceTask::ExecuteAsync(TaskContext &context, const std::functi
   const rtError_t rt_ret = rtProfilerTraceEx(index_id, static_cast<uint64_t>(model_id_), kProfilingIterStartLogid,
                                              context.GetStream());
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtProfilerTraceEx failed, ret:0x%X", rt_ret);
-    GELOGE(RT_FAILED, "[Call][RtProfilerTraceEx] failed, ret:0x%X", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtProfilerTraceEx failed, ret:%d", rt_ret);
+    GELOGE(RT_FAILED, "[Call][RtProfilerTraceEx] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
 

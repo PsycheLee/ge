@@ -236,7 +236,7 @@ ge::Status GetStageMeaning(const ge::NodePtr &node, const ge::ComputeGraphPtr &g
     GE_ASSERT_NOTNULL(subgraph, "Subgraph %s of stage node %s not found", fn.c_str(), node->GetName().c_str());
     auto nodes = subgraph->GetAllNodes();
     // Stage has subgraph with global side effect
-    if (std::any_of(nodes.begin(), nodes.end(), [](const ge::NodePtr &node) { return IsStatefulNode(node); })) {
+    if (std::any_of(nodes.begin(), nodes.end(), IsStatefulNode)) {
       GELOGI("Stage %s is meaningful as contain stateful nodes", node->GetName().c_str());
       meaningful = true;
       return ge::SUCCESS;

@@ -1715,7 +1715,7 @@ bool HeterogeneousModelExecutor::FindGroupEntryIndexFromCache(DeployPlan::DstGro
       group_entry_index_and_name = groups_iter->second;
       GELOGI("DynamicSched, found routelabel cache info, trans_id=%d, route_label=%d,"
           " group_entry_index=%d", trans_id, route_label, group_entry_index_and_name.first);
-      const std::lock_guard<std::mutex> lk(queue_status_mu_);
+      const std::lock_guard<std::mutex> lk2(queue_status_mu_);
       ProcAfterFindGroupEntry(group_info, group_entry_index_and_name.first);
       return true;
     }

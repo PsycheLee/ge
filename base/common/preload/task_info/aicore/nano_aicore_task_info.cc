@@ -14,6 +14,7 @@
 #include "common/preload/task_info/pre_task_status.h"
 
 namespace ge {
+namespace {
 Status GenArgsInfo(const std::vector<uint64_t> &offset_list, rtParamBufDesc_t &param_buf_desc,
                    const std::vector<KernelArgsParam> &args_param) {
   GELOGD("begin to generate args info.");
@@ -116,6 +117,7 @@ void GenerateNanoAiCoreStaticTaskDesc(rtHwtsStaticTaskDesc_t &hwts_static_task_d
     GELOGD("get attr weight_prefetch_type success, prefetchNum: %u", hwts_static_task_desc.prefetchNum);
   }
 }
+} // namespace
 
 PreTaskResult GenerateNanoAiCoreTask(const domi::TaskDef &task_def, const OpDescPtr &op_desc,
                                      const PreTaskInput &pre_task_input) {

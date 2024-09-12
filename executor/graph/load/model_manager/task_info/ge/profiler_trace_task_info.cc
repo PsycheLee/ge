@@ -56,8 +56,8 @@ Status ProfilerTraceTaskInfo::Distribute() {
   const rtError_t rt_ret =
       rtProfilerTraceEx(1UL, static_cast<uint64_t>(model_id_), static_cast<uint16_t>(log_id_), stream_);
   if (rt_ret != RT_ERROR_NONE) {
-    GELOGE(ge::RT_FAILED, "[Call][rtProfilerTraceEx]Failed, ret 0x%X", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Call rtProfilerTraceEx failed, ret 0x%X", rt_ret);
+    GELOGE(ge::RT_FAILED, "[Call][rtProfilerTraceEx]Failed, ret %d", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtProfilerTraceEx failed, ret %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   GELOGI("ProfilerTraceTaskInfo Distribute Success.");

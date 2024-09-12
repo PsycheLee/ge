@@ -173,7 +173,7 @@ uint32_t GetCurrentSecondTimestap() {
   return static_cast<uint32_t>(total_use_time);
 }
 
-void RemoveDoubleHyphen(std::string &str) {
+static void RemoveDoubleHyphen(std::string &str) {
   size_t pos = 2UL;
   if (!str.empty()) {
     if (str.substr(0, pos) == "--") {

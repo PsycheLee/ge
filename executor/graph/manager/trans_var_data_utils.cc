@@ -29,9 +29,9 @@ class RtContextSwitchGuard {
   RtContextSwitchGuard(const rtCtxMode_t mode, const uint32_t device_id) {
     auto ret = rtCtxGetCurrent(&last_);
     if (ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "Call rtCtxGetCurrent failed, device_id:%u, ret:0x%X,",
+      REPORT_CALL_ERROR("E19999", "Call rtCtxGetCurrent failed, device_id:%u, ret:%d,",
                         device_id, ret);
-      GELOGE(RT_FAILED, "[Call][RtCtxGetCurrent] Failed to get current context, device_id:%u, ret:0x%X",
+      GELOGE(RT_FAILED, "[Call][RtCtxGetCurrent] Failed to get current context, device_id:%u, ret:%d",
              device_id, ret);
       return;
     }
@@ -44,8 +44,8 @@ class RtContextSwitchGuard {
 
     ret = rtCtxSetCurrent(current_);
     if (ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "Call rtCtxSetCurrent failed, device_id:%u, ret:0x%X", device_id, ret);
-      GELOGE(RT_FAILED, "[Call][RtCtxSetCurrent] failed, device_id:%u, ret:0x%X", device_id, ret);
+      REPORT_CALL_ERROR("E19999", "Call rtCtxSetCurrent failed, device_id:%u, ret:%d", device_id, ret);
+      GELOGE(RT_FAILED, "[Call][RtCtxSetCurrent] failed, device_id:%u, ret:%d", device_id, ret);
       return;
     }
     GELOGD("Create and switch rt context %p type %d for device %u, backup last %p.", current_, mode, device_id, last_);
@@ -97,9 +97,9 @@ Status CopyVarToDevice(const NodePtr &var, const formats::TransResult &trans_res
   const auto ret = rtMemcpy(var_addr, trans_result.length, PtrToPtr<uint8_t, void>(trans_result.data.get()),
                             trans_result.length, RT_MEMCPY_HOST_TO_DEVICE);
   if (ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, op:%s(%s), size:%" PRIu64 ", ret:0x%X,", var->GetName().c_str(),
+    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, op:%s(%s), size:%" PRIu64 ", ret:%d,", var->GetName().c_str(),
                       var->GetType().c_str(), static_cast<uint64_t>(trans_result.length), ret);
-    GELOGE(RT_FAILED, "[Call][RtMemcpy] failed, op:%s(%s), size:%lu, ret:0x%X,", var->GetName().c_str(),
+    GELOGE(RT_FAILED, "[Call][RtMemcpy] failed, op:%s(%s), size:%lu, ret:%d,", var->GetName().c_str(),
            var->GetType().c_str(), trans_result.length, ret);
     return RT_FAILED;
   }
@@ -120,9 +120,9 @@ Status CopyVarFromDevice(const uint64_t session_id, const NodePtr &var, std::uni
 
   uint8_t *const var_addr = VarManager::Instance(session_id)->GetVarMemoryAddr(var_logic, RT_MEMORY_HBM, device_id);
   if (var_addr == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Get variable memory addr failed, mem_type:%d, op:%s(%s), session_id:%" PRIu64 "",
+    REPORT_CALL_ERROR("E19999", "Get variable memory addr failed, mem_type:%u, op:%s(%s), session_id:%" PRIu64 "",
                       RT_MEMORY_HBM, var->GetName().c_str(), var->GetType().c_str(), session_id);
-    GELOGE(INTERNAL_ERROR, "[Get][VarMemoryAddr] failed, mem_type:%d, op:%s(%s), session_id:%lu",
+    GELOGE(INTERNAL_ERROR, "[Get][VarMemoryAddr] failed, mem_type:%u, op:%s(%s), session_id:%lu",
            RT_MEMORY_HBM, var->GetName().c_str(), var->GetType().c_str(), session_id);
     return INTERNAL_ERROR;
   }
@@ -145,9 +145,9 @@ Status CopyVarFromDevice(const uint64_t session_id, const NodePtr &var, std::uni
                                 PtrToPtr<uint8_t, void>(var_addr), static_cast<uint64_t>(var_size_bytes),
                                 RT_MEMCPY_DEVICE_TO_HOST);
   if (rt_rslt != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%" PRId64 ", op:%s(%s), session_id:%" PRIu64 ", ret:0x%X",
+    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%" PRId64 ", op:%s(%s), session_id:%" PRIu64 ", ret:%d",
                       var_size_bytes, var->GetName().c_str(), var->GetType().c_str(), session_id, rt_rslt);
-    GELOGE(RT_FAILED, "[Call][RtMemcpy] failed, size:%ld, op:%s(%s), session_id:%lu, ret:0x%X",
+    GELOGE(RT_FAILED, "[Call][RtMemcpy] failed, size:%ld, op:%s(%s), session_id:%lu, ret:%d",
            var_size_bytes, var->GetName().c_str(), var->GetType().c_str(), session_id, rt_rslt);
     return RT_FAILED;
   }
@@ -282,9 +282,9 @@ Status ReAssignVarAddr(const uint64_t session_id,
 
   uint8_t *const var_addr = VarManager::Instance(session_id)->GetVarMemoryAddr(var_logic, RT_MEMORY_HBM, device_id);
   if (var_addr == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Get variable memory addr failed, mem_type:%d, var_name:%s, session_id:%" PRIu64 ",",
+    REPORT_CALL_ERROR("E19999", "Get variable memory addr failed, mem_type:%u, var_name:%s, session_id:%" PRIu64 ",",
                       RT_MEMORY_HBM, var_name.c_str(), session_id);
-    GELOGE(INTERNAL_ERROR, "[Get][VarMemoryAddr] failed, mem_type:%d, var_name:%s, session_id:%lu",
+    GELOGE(INTERNAL_ERROR, "[Get][VarMemoryAddr] failed, mem_type:%u, var_name:%s, session_id:%lu",
            RT_MEMORY_HBM, var_name.c_str(), session_id);
     return INTERNAL_ERROR;
   }
@@ -471,9 +471,9 @@ Status TransVarDataUtils::TransAllVarData(const std::vector<NodePtr> &variable_n
       ErrorManager::GetInstance().SetErrorContext(error_context);
       const rtError_t rt_ret = rtCtxSetCurrent(ctx);
       if (rt_ret != RT_ERROR_NONE) {
-        REPORT_CALL_ERROR("E19999", "Call rtCtxSetCurrent failed, session_id:%" PRIu64 ", graph_id:%u, ret:0x%X.",
+        REPORT_CALL_ERROR("E19999", "Call rtCtxSetCurrent failed, session_id:%" PRIu64 ", graph_id:%u, ret:%d.",
                           inner_session_id, inner_graph_id, rt_ret);
-        GELOGE(RT_FAILED, "[Call][RtCtxSetCurrent] failed, session_id:%lu, graph_id:%u, ret:0x%X.", inner_session_id,
+        GELOGE(RT_FAILED, "[Call][RtCtxSetCurrent] failed, session_id:%lu, graph_id:%u, ret:%d.", inner_session_id,
                inner_graph_id, rt_ret);
         return RT_ERROR_TO_GE_STATUS(rt_ret);
       }

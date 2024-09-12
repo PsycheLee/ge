@@ -72,8 +72,8 @@ Status StreamActiveTaskInfo::Distribute() {
   SetTaskTag(davinci_model_->GetOpByIndex(op_index_)->GetName().c_str());
   const rtError_t rt_ret = rtStreamActive(active_stream_, stream_);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtStreamActive failed, ret:0x%X", rt_ret);
-    GELOGE(RT_FAILED, "[Call][RtStreamActive] failed, ret:0x%X", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtStreamActive failed, ret:%d", rt_ret);
+    GELOGE(RT_FAILED, "[Call][RtStreamActive] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
 

@@ -53,7 +53,7 @@ Status LocalExchangeService::CreateQueue(const int32_t device_id,
 
   const auto ret = rtMemQueueCreate(device_id, &queue_attr, &queue_id);
   if (ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemQueueCreate fail, ret: 0x%X", ret);
+    REPORT_CALL_ERROR("E19999", "Call rtMemQueueCreate fail, ret: %d", ret);
     GELOGE(RT_FAILED, "[CreateQueue] failed, rt_err = %d, device id = %d, queue name = %s, depth = %u",
            ret,
            device_id,
@@ -73,7 +73,7 @@ Status LocalExchangeService::DestroyQueue(const int32_t device_id, const uint32_
   GELOGD("[DestroyQueue] start, device id = %d, queue_id = %u", device_id, queue_id);
   const auto ret = rtMemQueueDestroy(device_id, queue_id);
   if (ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemQueueDestroy fail, ret: 0x%X", ret);
+    REPORT_CALL_ERROR("E19999", "Call rtMemQueueDestroy fail, ret: %d", ret);
     GELOGE(RT_FAILED, "[DestroyQueue] failed, rt_err = %d, device id = %d, queue id = %u",
            ret,
            device_id,
@@ -98,7 +98,7 @@ Status LocalExchangeService::Enqueue(const int32_t device_id, const uint32_t que
   buffer.buffInfo = &buffer_info;
   const auto ret = rtMemQueueEnQueueBuff(device_id, queue_id, &buffer, kQueueOpTimeout);
   if (ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemQueueEnQueueBuff fail, ret: 0x%X", ret);
+    REPORT_CALL_ERROR("E19999", "Call rtMemQueueEnQueueBuff fail, ret: %d", ret);
     GELOGE(RT_FAILED,
            "[Enqueue] [EnqueueBuffer] failed, device id = %d, queue_id = %u, size = %zu",
            device_id,
@@ -173,7 +173,7 @@ Status LocalExchangeService::Peek(const int32_t device_id, const uint32_t queue_
   GELOGD("[Peek] start, device id = %d, queue id = %u", device_id, queue_id);
   const auto ret = rtMemQueuePeek(device_id, queue_id, &size, kQueueOpTimeout);
   if (ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemQueuePeek fail, ret: 0x%X", ret);
+    REPORT_CALL_ERROR("E19999", "Call rtMemQueuePeek fail, ret: %d", ret);
     GELOGE(RT_FAILED, "[Peek] failed, rt_err = %d, device id = %d, queue id = %u", ret, device_id, queue_id);
     return RT_ERROR_TO_GE_STATUS(ret);
   }
@@ -194,7 +194,7 @@ Status LocalExchangeService::DequeueBuf(const int32_t device_id, const uint32_t 
   buffer.buffInfo = &buffer_info;
   const auto ret = rtMemQueueDeQueueBuff(device_id, queue_id, &buffer, kQueueOpTimeout);
   if (ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemQueueDeQueueBuff fail, ret: 0x%X", ret);
+    REPORT_CALL_ERROR("E19999", "Call rtMemQueueDeQueueBuff fail, ret: %d", ret);
     GELOGE(RT_FAILED, "[Dequeue] [DequeueBuffer] Failed, ret = %d, device id = %d, queue id = %u, size = %zu",
            ret,
            device_id,
@@ -284,7 +284,7 @@ Status LocalExchangeService::EnsureInitialized(const int32_t device_id) {
     GELOGI("[InitQueue] start, device id = %d", device_id);
     const auto ret = rtMemQueueInit(device_id);
     if (ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "Call rtMemQueueInit fail, ret: 0x%X", ret);
+      REPORT_CALL_ERROR("E19999", "Call rtMemQueueInit fail, ret: %d", ret);
       GELOGE(RT_FAILED, "[InitQueue] failed, rt_err = %d, device id = %d", ret, device_id);
       return RT_ERROR_TO_GE_STATUS(ret);
     }

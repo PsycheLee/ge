@@ -1733,8 +1733,8 @@ Status KernelTaskInfo::InitTVMTask(const domi::KernelDefWithHandle &kernel_def) 
   const errno_t sec_ret = memcpy_s(args_addr_.data(), static_cast<size_t>(args_size_),
                                    kernel_def.args().data(), static_cast<size_t>(kernel_def.args().size()));
   if (sec_ret != EOK) {
-        REPORT_CALL_ERROR("E19999", "Call memcpy_s fail, size:%u, ret:0x%X", args_size_, sec_ret);
-    GELOGE(FAILED, "[Call][Memcpy] failed, size:%u, ret:0x%X", args_size_, sec_ret);
+    REPORT_CALL_ERROR("E19999", "Call memcpy_s fail, size:%u, ret:%d", args_size_, sec_ret);
+    GELOGE(FAILED, "[Call][Memcpy] failed, size:%u, ret:%d", args_size_, sec_ret);
     return FAILED;
   }
 
@@ -1764,8 +1764,8 @@ Status KernelTaskInfo::InitTVMTask(const domi::KernelDef &kernel_def) {
   void *tmp_stub_func = nullptr;
   const rtError_t rt_ret = rtGetFunctionByName(bin_handle_key.c_str(), &tmp_stub_func);
   if (rt_ret != RT_ERROR_NONE) {
-        REPORT_CALL_ERROR("E19999", "Call rtGetFunctionByName failed op:%s(%s), bin_file_key:%s, ret:0x%X",
-                          op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), bin_handle_key.c_str(), rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtGetFunctionByName failed op:%s(%s), bin_file_key:%s, ret:%d",
+                      op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), bin_handle_key.c_str(), rt_ret);
     GELOGE(RT_FAILED, "[Execute][RtGetFunctionByName] failed for op:%s(%s), bin_file_key:%s",
            op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), bin_handle_key.c_str());
     return RT_ERROR_TO_GE_STATUS(rt_ret);
@@ -1776,8 +1776,8 @@ Status KernelTaskInfo::InitTVMTask(const domi::KernelDef &kernel_def) {
   errno_t sec_ret = memcpy_s(args_addr_.data(), static_cast<size_t>(args_size_),
                              kernel_def.args().data(), static_cast<size_t>(kernel_def.args().size()));
   if (sec_ret != EOK) {
-    REPORT_CALL_ERROR("E19999", "Call memcpy_s fail, size:%u, ret:0x%X", args_size_, sec_ret);
-    GELOGE(FAILED, "[Call][Memcpy] failed, size:%u, ret:0x%X", args_size_, sec_ret);
+    REPORT_CALL_ERROR("E19999", "Call memcpy_s fail, size:%u, ret:%d", args_size_, sec_ret);
+    GELOGE(FAILED, "[Call][Memcpy] failed, size:%u, ret:%d", args_size_, sec_ret);
     return FAILED;
   }
 
@@ -1961,8 +1961,8 @@ Status KernelTaskInfo::InitAICPUCustomTask(const OpDescPtr &op_desc, const domi:
   const errno_t sec_ret =
       memcpy_s(io_addrs_.data(), kernel_def.args().size(), kernel_def.args().data(), kernel_def.args().size());
   if (sec_ret != EOK) {
-    REPORT_CALL_ERROR("E19999", "Call memcpy_s fail, size:%zu, ret:0x%X", kernel_def.args().size(), sec_ret);
-    GELOGE(FAILED, "[Call][Memcpy] failed, size:%zu, ret:0x%X", kernel_def.args().size(), sec_ret);
+    REPORT_CALL_ERROR("E19999", "Call memcpy_s fail, size:%zu, ret:%d", kernel_def.args().size(), sec_ret);
+    GELOGE(FAILED, "[Call][Memcpy] failed, size:%zu, ret:%d", kernel_def.args().size(), sec_ret);
     return FAILED;
   }
 
@@ -2040,8 +2040,8 @@ Status KernelTaskInfo::InitAicpuTask(const OpDescPtr &op_desc, const domi::Kerne
   const errno_t sec_ret = memcpy_s(args_addr_.data(), static_cast<size_t>(args_size_), kernel_def.args().data(),
                                    static_cast<size_t>(kernel_def.args().size()));
   if (sec_ret != EOK) {
-    REPORT_CALL_ERROR("E19999", "Call memcpy_s fail, size:%u, ret:0x%X", args_size_, sec_ret);
-    GELOGE(FAILED, "[Call][Memcpy] failed, size:%u, ret:0x%X", args_size_, sec_ret);
+    REPORT_CALL_ERROR("E19999", "Call memcpy_s fail, size:%u, ret:%d", args_size_, sec_ret);
+    GELOGE(FAILED, "[Call][Memcpy] failed, size:%u, ret:%d", args_size_, sec_ret);
     return FAILED;
   }
   const auto aicpu_param_head = PtrToPtr<uint8_t, aicpu::AicpuParamHead>(args_addr_.data());

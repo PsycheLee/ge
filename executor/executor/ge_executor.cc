@@ -406,8 +406,8 @@ Status GeExecutor::SetDynamicBatchSize(const uint32_t model_id, void *const dyna
   // memcpy dynamic_batch_size from host to device
   const rtError_t rt_ret = rtMemcpy(dynamic_input_addr, length, &batch_size, size, RT_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemcpy, size:%" PRIu64 " ret:0x%X", length, rt_ret);
-    GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy dynamic batch input data failed! size:%lu ret:0x%X", length, rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtMemcpy, size:%" PRIu64 " ret:%d", length, rt_ret);
+    GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy dynamic batch input data failed! size:%lu ret:%d", length, rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   return SUCCESS;
@@ -464,9 +464,9 @@ Status GeExecutor::SetDynamicImageSize(const uint32_t model_id, void *const dyna
   rtError_t rt_ret =
       rtMemcpy(dynamic_input_addr, size, &image_height, size, RT_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed! size:%" PRIu64 ", ret:0x%X, model id:%u",
+    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed! size:%" PRIu64 ", ret:%d, model id:%u",
                       size, rt_ret, model_id);
-    GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy dynamic resolution input data failed! size:%lu, ret:0x%X, model id:%u",
+    GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy dynamic resolution input data failed! size:%lu, ret:%d, model id:%u",
            size, rt_ret, model_id);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
@@ -476,9 +476,9 @@ Status GeExecutor::SetDynamicImageSize(const uint32_t model_id, void *const dyna
   rt_ret = rtMemcpy(ValueToPtr(PtrToValue(dynamic_input_addr) + size), remain_size, &image_width,
                     size, RT_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed! size:%" PRIu64 ", ret:0x%X, model id:%u",
+    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed! size:%" PRIu64 ", ret:%d, model id:%u",
                       remain_size, rt_ret, model_id);
-    GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy dynamic resolution input data failed! size:%lu, ret:0x%X, model id:%u",
+    GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy dynamic resolution input data failed! size:%lu, ret:%d, model id:%u",
            remain_size, rt_ret, model_id);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
@@ -543,8 +543,8 @@ Status GeExecutor::SetDynamicDims(const uint32_t model_id, void *const dynamic_i
     rt_ret = rtMemcpy(ValueToPtr(PtrToValue(dynamic_input_addr) + (size * i)),
                       length - (size * i), &cur_dynamic_dims[i], size, RT_MEMCPY_HOST_TO_DEVICE);
     if (rt_ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%" PRIu64 ", ret:0x%X", (length - (size * i)), rt_ret);
-      GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy dynamic resolution input data failed! size:%lu, ret:0x%X",
+      REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%" PRIu64 ", ret:%d", (length - (size * i)), rt_ret);
+      GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy dynamic resolution input data failed! size:%lu, ret:%d",
              (length - (size * i)), rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     }
@@ -652,8 +652,8 @@ Status GeExecutor::SetDynamicAippData(const uint32_t model_id, void *const dynam
   // Memcpy real kAippDynamicBatchPara from host to device
   rtError_t rt_ret = rtMemcpy(dynamic_input_addr, length, &aipp_parms, real_aippParms_size, RT_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%" PRIu64 ", ret:0x%X", length, rt_ret);
-    GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy aipp_parms failed! size:%lu, ret:0x%X", length, rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%" PRIu64 ", ret:%d", length, rt_ret);
+    GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy aipp_parms failed! size:%lu, ret:%d", length, rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   const uint64_t remain_len = length - real_aippParms_size;
@@ -664,8 +664,8 @@ Status GeExecutor::SetDynamicAippData(const uint32_t model_id, void *const dynam
                       (remain_len - (i * sizeof(kAippDynamicBatchPara))), &(aipp_batch_para[i]),
                       sizeof(kAippDynamicBatchPara), RT_MEMCPY_HOST_TO_DEVICE);
     if (rt_ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, ret:0x%X", rt_ret);
-      GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy kAippDynamicBatchPara input data failed! ret:0x%X", rt_ret);
+      REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, ret:%d", rt_ret);
+      GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy kAippDynamicBatchPara input data failed! ret:%d", rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     }
   }
@@ -1141,8 +1141,8 @@ Status GeExecutor::GetMemAndWeightSize(const std::string &path, size_t &mem_size
   ModelData model;
   Status ret = GraphLoader::LoadDataFromFile(path, 0, model);
   if ((ret != SUCCESS) || (model.model_data == nullptr)) {
-    REPORT_CALL_ERROR("E19999", "load data from file failed, ret = %d", ret);
-    GELOGE(ret, "[Load][Data] from file failed. ret = %d", ret);
+    REPORT_CALL_ERROR("E19999", "load data from file failed, ret = %u", ret);
+    GELOGE(ret, "[Load][Data] from file failed. ret = %u", ret);
     return ret;
   }
 

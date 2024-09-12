@@ -253,8 +253,8 @@ rtError_t HandleCtrlSetStepInfo(const ProfStepInfoCmd_t &prof_set_stepinfo) {
   int32_t device_id = 0;
   const rtError_t rt_ret = rtGetDevice(&device_id);
   if (rt_ret != RT_ERROR_NONE) {
-    GELOGE(ge::RT_FAILED, "[Get][LogicDeviceId]Failed, ret 0x%X", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Get logic device id failed, ret 0x%X", rt_ret);
+    GELOGE(ge::RT_FAILED, "[Get][LogicDeviceId]Failed, ret %d", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Get logic device id failed, ret %d", rt_ret);
     return RT_ERROR;
   }
 

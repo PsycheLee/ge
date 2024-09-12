@@ -504,13 +504,13 @@ Status DeployPlannerBase::ResolveInvokedFusion() {
 
     const auto &invoke_model_keys = it.second.invoke_model_keys;
     for (const auto &invoke_model_key : invoke_model_keys) {
-      const auto &it = invoked_model_fusion_inputs.find(invoke_model_key);
-      if (it == invoked_model_fusion_inputs.cend()) {
+      const auto &it2 = invoked_model_fusion_inputs.find(invoke_model_key);
+      if (it2 == invoked_model_fusion_inputs.cend()) {
         GELOGI("Invoked model[invoke key:%s] is no need fusion invoked inputs without attr[%s].",
                model_instance_name.c_str(), kAttrNameInvokedModelFusionInputs);
         continue;
       }
-      const auto &fusion_inputs = it->second;
+      const auto &fusion_inputs = it2->second;
       auto invoked_model_queue_info = relation_reader_->GetInvokedModelQueueInfo(invoke_model_key);
       GE_CHECK_NOTNULL(invoked_model_queue_info, ", get invoked model queue info is null, model_name = %s",
                        model_instance_name.c_str());

@@ -194,9 +194,9 @@ Status TransFormatNchwToFzC04(const TransArgs &args, TransResult &result) {
         memcpy_s(PtrAdd(p_dst, static_cast<size_t>(dst_size), static_cast<size_t>(k) * static_cast<size_t>(stride)),
                  static_cast<size_t>(protected_size), p_start + (k * block), static_cast<size_t>(block));
     if (cpy_ret != EOK) {
-      GELOGE(ACL_ERROR_GE_MEMORY_OPERATE_FAILED, "[Set][Memcpy]Failed, block %zu, stride %zu, "
+      GELOGE(ACL_ERROR_GE_MEMORY_OPERATE_FAILED, "[Set][Memcpy]Failed, block %" PRId64 ", stride %" PRId64 ", "
              "protect_size %" PRId64 ", error_code %d", block, stride, protected_size, cpy_ret);
-      REPORT_CALL_ERROR("E19999", "[Set][Memcpy]Failed, block %" PRIu64 ", stride %" PRIu64 ", "
+      REPORT_CALL_ERROR("E19999", "[Set][Memcpy]Failed, block %" PRId64 ", stride %" PRId64 ", "
                         "protect_size %" PRId64 ", error_code %d", block, stride, protected_size, cpy_ret);
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
     }
@@ -273,9 +273,9 @@ Status PaddingNC(const TransArgs &args, TransArgs &args_tmp, std::shared_ptr<uin
                      static_cast<size_t>(protected_size),
                      p_start + (((i * c * h * w) + (j * h * w)) * dtype_size), static_cast<size_t>(block));
       if (ret != EOK) {
-        GELOGE(ACL_ERROR_GE_MEMORY_OPERATE_FAILED, "[Set][Memcpy]Failed, block %zu, "
+        GELOGE(ACL_ERROR_GE_MEMORY_OPERATE_FAILED, "[Set][Memcpy]Failed, block %" PRId64 ", "
                "protect_size %" PRId64 ", error_code %d", block, protected_size, ret);
-        REPORT_CALL_ERROR("E19999", "[Set][Memcpy]Failed, block %" PRIu64 ", protect_size %" PRId64 ", "
+        REPORT_CALL_ERROR("E19999", "[Set][Memcpy]Failed, block %" PRId64 ", protect_size %" PRId64 ", "
                           "error_code %d", block, protected_size, ret);
         return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
       }

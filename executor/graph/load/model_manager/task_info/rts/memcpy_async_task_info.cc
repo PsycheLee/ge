@@ -100,8 +100,8 @@ Status MemcpyAsyncTaskInfo::Distribute() {
   const rtError_t rt_ret = ge::rtMemcpyAsyncWithCfg(memcpy_info, static_cast<rtMemcpyKind_t>(kind_),
                                                     stream_, qosCfg_);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemcpyAsyncWithCfg failed, size:%" PRIu64 ", ret:0x%X", dst_max_, rt_ret);
-    GELOGE(RT_FAILED, "[Call][rtMemcpyAsyncWithCfg] failed, size:%lu, ret:0x%X", dst_max_, rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtMemcpyAsyncWithCfg failed, size:%" PRIu64 ", ret:%d", dst_max_, rt_ret);
+    GELOGE(RT_FAILED, "[Call][rtMemcpyAsyncWithCfg] failed, size:%lu, ret:%d", dst_max_, rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
 
