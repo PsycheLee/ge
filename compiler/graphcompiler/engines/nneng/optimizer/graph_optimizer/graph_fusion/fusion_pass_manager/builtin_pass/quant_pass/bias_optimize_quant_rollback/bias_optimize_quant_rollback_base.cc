@@ -299,7 +299,7 @@ Status BiasOptimizeQuantRollbackBase::SetQuantParameters(const ge::NodePtr &cube
   (void)ge::AttrUtils::GetFloat(quant_node->GetOpDesc(), ATTR_OFFSET, offset_a);
   offset_a = static_cast<int32_t>(offset_a);
   // get offset_a from cube_op
-  int64_t offset_temp = offset_a;
+  int64_t offset_temp = static_cast<int64_t>(offset_a);
   if (!ge::AttrUtils::SetInt(cube_node->GetOpDesc(), ATTR_OFFSET_X, offset_temp)) {
     REPORT_FE_ERROR("[GraphOpt][AvgPolQntPcsFus][SetQntPara] set conv offset failed!");
     return FAILED;
@@ -1029,18 +1029,18 @@ Status BiasOptimizeQuantRollbackBase::SetInt4OrInt8Flag(const ge::NodePtr &ascen
 
 Status BiasOptimizeQuantRollbackBase::SetCubeNodeDataType(const ge::NodePtr &cube_node, const ge::DataType &data_type,
                                                           const ge::DataType &target_data_type) const {
-  ge::OpDescPtr OpDesc = cube_node->GetOpDesc();
-  FE_LOGD("Node[%s] input size is %zu.", OpDesc->GetName().c_str(), cube_node->GetAllInDataAnchors().size());
+  ge::OpDescPtr op_desc = cube_node->GetOpDesc();
+  FE_LOGD("Node[%s] input size is %zu.", op_desc->GetName().c_str(), cube_node->GetAllInDataAnchors().size());
   for (size_t i = 0; i < cube_node->GetAllInDataAnchors().size(); ++i) {
-    if (OpDesc->MutableInputDesc(i) == nullptr) {
+    if (op_desc->MutableInputDesc(i) == nullptr) {
       continue;
     }
-    ge::GeTensorDesc input_desc = OpDesc->GetInputDesc(i);
+    ge::GeTensorDesc input_desc = op_desc->GetInputDesc(i);
     input_desc.SetDataType(target_data_type);
     input_desc.SetOriginDataType(target_data_type);
-    if (OpDesc->UpdateInputDesc(i, input_desc) != ge::GRAPH_SUCCESS) {
+    if (op_desc->UpdateInputDesc(i, input_desc) != ge::GRAPH_SUCCESS) {
       REPORT_FE_ERROR("[GraphOpt][AvgPolQntPcsFus][SetCubeNdDtype] Fail to update input desc of filter_node[%s].",
-                      OpDesc->GetName().c_str());
+                      op_desc->GetName().c_str());
       return FAILED;
     }
     auto in_data_anchor = cube_node->GetInDataAnchor(i);
@@ -1055,7 +1055,7 @@ Status BiasOptimizeQuantRollbackBase::SetCubeNodeDataType(const ge::NodePtr &cub
       continue;
     }
 
-    FE_LOGD("Now update the %zuth input desc of filterNode[%s].", i, OpDesc->GetName().c_str());
+    FE_LOGD("Now update the %zuth input desc of filterNode[%s].", i, op_desc->GetName().c_str());
     auto pre_out_data_anchor = in_data_anchor->GetPeerOutAnchor();
     if (pre_out_data_anchor == nullptr) {
       continue;
@@ -1077,12 +1077,12 @@ Status BiasOptimizeQuantRollbackBase::SetCubeNodeDataType(const ge::NodePtr &cub
       return FAILED;
     }
   }
-  ge::GeTensorDesc output_desc = OpDesc->GetOutputDesc(0);
+  ge::GeTensorDesc output_desc = op_desc->GetOutputDesc(0);
   output_desc.SetDataType(target_data_type);
   output_desc.SetOriginDataType(target_data_type);
-  if (OpDesc->UpdateOutputDesc(0, output_desc) != ge::GRAPH_SUCCESS) {
+  if (op_desc->UpdateOutputDesc(0, output_desc) != ge::GRAPH_SUCCESS) {
     REPORT_FE_ERROR("[GraphOpt][AvgPolQntPcsFus][SetCubeNdDtype] Fail to update output desc of filter_node[%s].",
-                    OpDesc->GetName().c_str());
+                    op_desc->GetName().c_str());
     return FAILED;
   }
   return SUCCESS;

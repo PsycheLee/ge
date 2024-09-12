@@ -217,7 +217,7 @@ Status OpCompilerFormatTune::SetTuneFormatReqAttr(const std::vector<InputOrOutpu
                                       format_map[cur_tensor_name].at(matched_format_index)));
     }
     if (!ge::AttrUtils::SetListInt(cur_tensor_desc, AOE_TUNEFORMAT_REQ, tuneformat_req_vec)) {
-      auto cur_tensor_desc_index = tensor_desc_index;
+      auto cur_tensor_desc_index = static_cast<int64_t>(tensor_desc_index);
       for (; cur_tensor_desc_index >= 0; cur_tensor_desc_index--) {
         tensor_descs.at(cur_tensor_desc_index)->DelAttr(AOE_TUNEFORMAT_REQ);
       }

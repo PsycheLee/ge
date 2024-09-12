@@ -26,7 +26,7 @@ static bool CheckISAArchVersionWithQuantType(ge::DataType quant_type) {
           (isa_arch_version == ISAArchVersion::EN_ISA_ARCH_V200 && quant_type == ge::DT_INT4));
 }
 
-const float kFloatEsp = 10e-6;
+const float kFloatEsp = 10e-6f;
 Status V100RequantFusionPass::DealQuant(vector<ge::NodePtr> &quant_nodes) const {
   for (vector<ge::NodePtr>::iterator i = quant_nodes.begin(); i < quant_nodes.end(); ++i) {
     // set origin scale to quant node

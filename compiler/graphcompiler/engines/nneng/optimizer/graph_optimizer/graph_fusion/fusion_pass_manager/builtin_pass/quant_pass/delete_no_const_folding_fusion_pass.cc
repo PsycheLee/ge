@@ -41,6 +41,8 @@ vector<FusionPattern *> DeleteNoConstFolding::DefinePatterns() {
 }
 
 Status DeleteNoConstFolding::Fusion(ge::ComputeGraph &graph, Mapping &mapping, vector<ge::NodePtr> &fusion_nodes) {
+  (void)graph;
+  (void)fusion_nodes;
   for (Mapping::iterator itr = mapping.begin(); itr != mapping.end(); ++itr) {
     FE_CHECK(itr->second.size() == 0, FE_LOGE("no node in mapping!"), return FAILED);
     auto node = itr->second[0];

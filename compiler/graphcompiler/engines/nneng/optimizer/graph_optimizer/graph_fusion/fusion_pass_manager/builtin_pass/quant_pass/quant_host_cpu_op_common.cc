@@ -19,7 +19,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
 namespace fe {
-const float kFloatEsp = 10e-6;
+const float kFloatEsp = 10e-6f;
 
 uint64_t GetHostCpuAtomicId() {
   static std::atomic<uint64_t> global_trans_atomic_id(0);

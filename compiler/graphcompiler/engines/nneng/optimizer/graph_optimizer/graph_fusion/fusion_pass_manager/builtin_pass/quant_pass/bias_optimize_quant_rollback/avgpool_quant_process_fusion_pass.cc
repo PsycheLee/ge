@@ -309,6 +309,8 @@ Status AvgPoolQuantProcessFusionPass::JudgePadAttr(const ge::NodePtr &cube_node,
 Status AvgPoolQuantProcessFusionPass::BiasOptimize(ge::ComputeGraph &graph, ge::NodePtr &cube_node,
                                                    ge::NodePtr &dequant_node, ge::NodePtr &quant_node,
                                                    vector<ge::NodePtr> &fusion_nodes) {
+  (void)graph;
+  (void)fusion_nodes;
   if (JudgeDeqscaleShape(dequant_node) != SUCCESS) {
     REPORT_FE_ERROR("[GraphOpt][AvgPolQntPcsFus][BiasOpti] Judge Node[%s] deq_scale failed.",
                     dequant_node->GetName().c_str());
@@ -338,6 +340,7 @@ Status AvgPoolQuantProcessFusionPass::BiasOptimize(ge::ComputeGraph &graph, ge::
 Status AvgPoolQuantProcessFusionPass::QuantRollback(ge::ComputeGraph &graph, ge::NodePtr &cube_node,
                                                     ge::NodePtr &dequant_ndoe, ge::NodePtr &quant_node,
                                                     vector<ge::NodePtr> &fusion_nodes) {
+  (void)fusion_nodes;
   // deal quant node: if quant is single reference, delete it; if not, change edge
   if (ChangeQuantNodeEdge(graph, cube_node, quant_node) != SUCCESS) {
     REPORT_FE_ERROR("[GraphOpt][AvgPolQntPcsFus][QntRollback] Delete quant node [%s] failed.",

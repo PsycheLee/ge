@@ -11,21 +11,7 @@
 #include "common/math_util.h"
 
 namespace fe {
-HeavyFormatSelector::HeavyFormatSelector(FormatDtypeQuerierPtr format_dtype_querier_ptr)
-    : format_dtype_querier_ptr_(format_dtype_querier_ptr),
-      precise_dtype_matcher_ptr_(nullptr),
-      input_and_output_kernel_(),
-      matched_index_() {}
-
-HeavyFormatSelector::~HeavyFormatSelector() {}
-
-Status HeavyFormatSelector::Initalize() {
-  FE_MAKE_SHARED(precise_dtype_matcher_ptr_ = std::make_shared<OpDtypePreciseMatcher>(), return FAILED);
-  input_and_output_kernel_.emplace_back();
-  input_and_output_kernel_.emplace_back();
-  return SUCCESS;
-}
-
+namespace {
 FormatScore GetFormatScore(const ge::Format &distributed_heavy_format, const int32_t &distributed_sub_format,
                            const ge::Format &current_original_format,
                            const ge::Format &kernel_format, const int32_t &kernel_sub_format) {
@@ -61,6 +47,22 @@ int32_t GetLargestElement(std::vector<T> vec) {
     }
   }
   return matched_index;
+}
+} // namespace
+
+HeavyFormatSelector::HeavyFormatSelector(FormatDtypeQuerierPtr format_dtype_querier_ptr)
+    : format_dtype_querier_ptr_(format_dtype_querier_ptr),
+      precise_dtype_matcher_ptr_(nullptr),
+      input_and_output_kernel_(),
+      matched_index_() {}
+
+HeavyFormatSelector::~HeavyFormatSelector() {}
+
+Status HeavyFormatSelector::Initalize() {
+  FE_MAKE_SHARED(precise_dtype_matcher_ptr_ = std::make_shared<OpDtypePreciseMatcher>(), return FAILED);
+  input_and_output_kernel_.emplace_back();
+  input_and_output_kernel_.emplace_back();
+  return SUCCESS;
 }
 
 Status HeavyFormatSelector::CalcFormatScore(const ge::OpDesc::Vistor<ge::GeTensorDescPtr> &all_tensors,

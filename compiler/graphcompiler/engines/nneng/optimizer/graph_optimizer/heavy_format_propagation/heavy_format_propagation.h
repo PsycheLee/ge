@@ -200,9 +200,9 @@ struct PeerFormatAndShapeInfo {
   int32_t peer_sub_format = 0;
   int32_t peer_c0_format = 0;
   ge::GeShape peer_shape;
-  PeerFormatAndShapeInfo(const ge::NodePtr &current_node, ge::Format format,
+  PeerFormatAndShapeInfo(const ge::NodePtr &current_node_param, ge::Format format,
                          int32_t sub_format, int32_t c0_format)
-      : current_node(current_node),
+      : current_node(current_node_param),
       peer_primary_format(format),
       peer_sub_format(sub_format),
       peer_c0_format(c0_format) {}

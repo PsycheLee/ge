@@ -33,7 +33,7 @@ const int32_t MAX_INT9_VALUE = 255;
 const int32_t MIN_INT9_VALUE = -256;
 const uint32_t SECONDE_OPDESC_INDEX = 2;
 const std::set<int8_t> kSupportQuantOffset = {-128, 0};
-const float kFloatEsp = 10e-6;
+const float kFloatEsp = 10e-6f;
 
 bool CheckISAArchVersionWithQuantType(ge::DataType quant_type) {
   ISAArchVersion isa_arch_version = PlatformUtils::Instance().GetIsaArchVersion();

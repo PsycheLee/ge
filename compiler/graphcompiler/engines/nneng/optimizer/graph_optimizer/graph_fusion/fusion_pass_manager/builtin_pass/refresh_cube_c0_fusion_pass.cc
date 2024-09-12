@@ -110,6 +110,8 @@ Status RefreshCubeC0FusionPass::UpdateTensorDesc(ge::NodePtr &node, ge::GeTensor
 
 Status RefreshCubeC0FusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping,
                                        std::vector<ge::NodePtr> &new_nodes) {
+  (void)graph;
+  (void)new_nodes;
   if (!PlatformUtils::Instance().IsEnableCubeHighPrecision()) {
     return NOT_CHANGED;
   }

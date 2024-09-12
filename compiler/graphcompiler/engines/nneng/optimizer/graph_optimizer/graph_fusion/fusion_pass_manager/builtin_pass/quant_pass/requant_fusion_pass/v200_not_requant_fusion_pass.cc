@@ -469,8 +469,8 @@ Status V200NotRequantFusionPass::InitRequantS16Op(ge::NodePtr requants16_node, g
   for (int i = 0; i < co; i++) {
     float_t scale_req;
     FE_FLOAT_MULCHECK(Scale_deq[i], scale_quant);
-    FE_FLOAT_MULCHECK(Scale_deq[i] * scale_quant, pow(SCALE_BASE, N[i]));
-    scale_req = Scale_deq[i] * scale_quant * pow(SCALE_BASE, N[i]);
+    FE_FLOAT_MULCHECK(Scale_deq[i] * scale_quant, static_cast<float_t>(pow(SCALE_BASE, N[i])));
+    scale_req = static_cast<float_t>(Scale_deq[i] * scale_quant * pow(SCALE_BASE, N[i]));
     scale64_data[i] = reinterpret_cast<uint32_t &>(scale_req);
     // set bias s9
     FE_LOGD("Node[%s]:offset is %d.", quant_node->GetName().c_str(), tmp_offset_quant);

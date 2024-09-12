@@ -534,6 +534,7 @@ Status FixPipePreQuantPass::HandlePattern0(ge::NodePtr head_node, ge::ComputeGra
 
 Status FixPipePreQuantPass::FusionImpl(ge::NodePtr head_node, ge::ComputeGraph &graph,
                                        std::vector<ge::NodePtr> &new_nodes) {
+  (void)new_nodes;
   ge::NodePtr merge_node = FixpipeComm::GetMergeNodeByCube(head_node);
   if (merge_node != nullptr) {
     head_node = merge_node;

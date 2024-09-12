@@ -32,6 +32,8 @@ vector<FusionPattern *> QuantBiasOptimizeSwitchFusionPass::DefinePatterns() {
 
 Status QuantBiasOptimizeSwitchFusionPass::Fusion(ge::ComputeGraph &graph, fe::PatternFusionBasePass::Mapping &mapping,
                                                  vector<ge::NodePtr> &fusion_nodes) {
+  (void)graph;
+  (void)fusion_nodes;
   if (Configuration::Instance(AI_CORE_NAME).IsEnableQuantBiasOptimize()) {
     return NOT_CHANGED;
   }
