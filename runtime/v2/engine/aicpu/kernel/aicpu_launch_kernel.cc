@@ -26,6 +26,7 @@
 #include "proto/task.pb.h"
 #include "common/plugin/ge_util.h"
 #include "core/debug/kernel_tracing.h"
+#include "core/executor/multi_thread_topological/executor/schedule/producer/producers/kernel_tags/critical_section_config.h"
 #include "aicpu_resource_manager.h"
 #include "engine/aicpu/graph_builder/bg_aicpu_arg.h"
 #include "aicpu_args_handler.h"
@@ -389,6 +390,7 @@ ge::graphStatus CreateOutputsForAllocHostCpuOutput(const ge::FastNode *node, Ker
 }
 REGISTER_KERNEL(AllocHostCpuOutputMemory)
     .RunFunc(AllocHostCpuOutputMemory)
-    .OutputsCreator(CreateOutputsForAllocHostCpuOutput);
+    .OutputsCreator(CreateOutputsForAllocHostCpuOutput)
+    .ConcurrentCriticalSectionKey(kKernelUseMemory);
 }  // namespace kernel
 }  // namespace gert
