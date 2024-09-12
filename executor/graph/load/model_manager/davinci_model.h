@@ -961,6 +961,8 @@ class DavinciModel {
   Status InitNodes(const ComputeGraphPtr &compute_graph);
   Status InitNoTaskAndDumpNeededNode(const OpDescPtr &op_desc);
 
+  void PrintHcclOps(const std::vector<std::pair<std::string, std::string>> &hccl_ops);
+
   /// @ingroup ge
   /// @brief Data Op Initialize.
   /// @param [in] ComputeGraphPtr: root graph of the model.

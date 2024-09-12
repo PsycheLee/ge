@@ -10,7 +10,7 @@
 #include "graph/load/model_manager/davinci_model.h"
 
 #include <numeric>
-
+#include <sstream>
 #include "common/ge_call_wrapper.h"
 #include "common/omg_util.h"
 #include "common/profiling/profiling_manager.h"
@@ -1216,6 +1216,24 @@ Status DavinciModel::PreProcessFileConstants(const ComputeGraphPtr &compute_grap
   return SUCCESS;
 }
 
+void DavinciModel::PrintHcclOps(const std::vector<std::pair<std::string, std::string>> &hccl_ops) {
+  if (!hccl_ops.empty()) {
+    std::stringstream ss;
+    ss << "print model_id [" << model_id_ << "] all hccl ops, start: ";
+    for (const auto &it : hccl_ops) {
+      ss << it.first << "[" << it.second << "], ";
+    }
+    ss << "end.";
+    // in case of being truncated out of log limit 1024, set up limit 800
+    const size_t max_log_string_len = 800U;
+    size_t index = 0U;
+    while (index < ss.str().length()) {
+      GEEVENT("%s", ss.str().substr(index, max_log_string_len).c_str());
+      index += max_log_string_len;
+    }
+  }
+}
+
 ///
 /// @ingroup ge
 /// @brief Travel all nodes and do some init.
@@ -1239,12 +1257,14 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
 
   std::map<std::string, OpDescPtr> variable_by_name;
   const auto &nodes = compute_graph->GetAllNodes();
+  std::vector<std::pair<std::string, std::string>> hccl_ops;
   for (size_t i = 0UL; i < nodes.size(); ++i) {
     const auto &node = nodes.at(i);
     const auto &op_desc = node->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);
-    if ((!has_hccl_task_) && (op_desc->GetOpKernelLibName() == ge::kEngineNameHccl)) {
+    if (op_desc->GetOpKernelLibName() == ge::kEngineNameHccl) {
       has_hccl_task_ = true;
+      hccl_ops.emplace_back(std::make_pair(op_desc->GetName(), op_desc->GetType()));
     }
     SaveSpecifyAttrValues(op_desc);
     GE_ASSERT_SUCCESS(DisableZeroCopyNode(op_desc));
@@ -1306,7 +1326,7 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
   for (auto &fut : fut_rets) {
     GE_CHK_STATUS_RET(fut.get(), "Failed to init nodes, graph:%s", compute_graph->GetName().c_str());
   }
-
+  PrintHcclOps(hccl_ops);
   GE_CHK_STATUS_RET(SetDataDumperArgs(compute_graph, variable_by_name), "[Set][DataDumperArgs] failed, graph: %s",
                     compute_graph->GetName().c_str());
   GE_TIMESTAMP_CALLNUM_EVENT_END(InitTbeHandle, "GraphLoader::InitTbeHandle.");
