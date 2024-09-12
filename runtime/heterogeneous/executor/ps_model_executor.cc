@@ -84,12 +84,12 @@ Status PsModelExecutor::LoadModel(const GeRootModelPtr &root_model,
   }
   GE_CHK_STATUS_RET_NOLOG(GetGlobalStepAddr(model_id_));
   CpuSchedEventDispatcher::GetInstance().Register(aicpu_model_id_, this);
-  run_thread_ = std::thread([&]() {
+  run_thread_ = std::thread([this]() {
     Run();
   });
   // load with aicpu-sd
   GELOGI("Begin to load embedding model with aicpu_sd, root_model_name = %s.", root_graph->GetName().c_str());
-  GE_CHK_STATUS_RET_NOLOG(LoadWithAicpuSd(root_model, model_queue_param));
+  GE_CHK_STATUS_RET(LoadWithAicpuSd(root_model, model_queue_param), "Failed to load with aicpusd.");
   return SUCCESS;
 }
 

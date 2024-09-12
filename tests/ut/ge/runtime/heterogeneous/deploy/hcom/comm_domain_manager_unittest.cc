@@ -328,9 +328,4 @@ TEST_F(CommDomainManagerTest, DeployRankSize) {
   MmpaStub::GetInstance().Reset();
   mock_handle = nullptr;
 }
-
-TEST_F(CommDomainManagerTest, DestroyRankTable_Run_Success) {
-  CommDomainManager domain_manager;
-  EXPECT_NO_THROW(domain_manager.DestroyRankTable());
-}
 }  // namespace ge

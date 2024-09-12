@@ -210,7 +210,8 @@ Status PsModelBuilder::CalculateBuffSize(::ModelCfgInfo &model_cfg, size_t max_n
   }
   // get worker num
   int32_t worker_num = 1;
-  GE_CHK_STATUS_RET(GetInt32ValueFromOption(OPTION_EXEC_WORKER_NUM, worker_num));
+  GE_CHK_STATUS_RET(GetInt32ValueFromOption(OPTION_EXEC_WORKER_NUM, worker_num),
+                    "Failed to get worker num from option.");
   GELOGI("option:%s value is %d.", OPTION_EXEC_WORKER_NUM, worker_num);
 
   size_t keys_size = sizeof(RuntimeTensorDesc) + max_num * sizeof(int64_t) * static_cast<size_t>(worker_num);
@@ -403,11 +404,11 @@ Status PsModelBuilder::GenModelCfgForSaveOrEvictGraph(const GeRootModelPtr &root
   model_cfg.tagId = -1;
   model_cfg.psId = ps_id_;
   // set rank id and rank table
-  GE_CHK_STATUS_RET_NOLOG(SetRankTable(model_cfg));
+  GE_CHK_STATUS_RET(SetRankTable(model_cfg), "Failed to set rank table for model_cfg.");
   // create commGroups
-  GE_CHK_STATUS_RET_NOLOG(CreateCommGroups(model_cfg));
+  GE_CHK_STATUS_RET(CreateCommGroups(model_cfg), "Failed to create comm group for model_cfg.");
   // create commOpLists
-  GE_CHK_STATUS_RET_NOLOG(CreateCommOpList(model_cfg));
+  GE_CHK_STATUS_RET(CreateCommOpList(model_cfg), "Failed to create comm op list for model_cfg.");
   return SUCCESS;
 }
 
@@ -438,32 +439,32 @@ Status PsModelBuilder::GenModelCfgForLookupOrUpdateGraph(const GeRootModelPtr &r
   model_cfg.outBuffPoolSizeAddr = ge::PtrToValue(out_buf_pool_sizes_.data());
   // get max num
   int32_t max_num = 0;
-  GE_CHK_BOOL_EXEC(AttrUtils::GetInt(root_graph, ATTR_NAME_MAX_KEY_NUM, max_num),
-                   return FAILED, "Get attr:%s failed.", ATTR_NAME_MAX_KEY_NUM.c_str());
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::GetInt(root_graph, ATTR_NAME_MAX_KEY_NUM, max_num),
+                         FAILED, "Failed to get attr:%s.", ATTR_NAME_MAX_KEY_NUM.c_str());
   GELOGD("Embedding attr:%s value is %d, root graph name = %s.",
          ATTR_NAME_MAX_KEY_NUM.c_str(), max_num, root_graph->GetName().c_str());
   // get embedding dim
-  GE_CHK_BOOL_EXEC(AttrUtils::GetInt(root_graph, ATTR_NAME_EMBEDDING_DIM, embedding_dim_),
-                   return FAILED, "Get attr:%s failed.", ATTR_NAME_MAX_KEY_NUM.c_str());
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::GetInt(root_graph, ATTR_NAME_EMBEDDING_DIM, embedding_dim_),
+                         FAILED, "Failed to get attr:%s.", ATTR_NAME_MAX_KEY_NUM.c_str());
   GELOGD("Embedding attr:%s value is %d, root graph name = %s.",
          ATTR_NAME_EMBEDDING_DIM.c_str(), embedding_dim_, root_graph->GetName().c_str());
   int32_t use_counter_filter = -1;
   if (embedding_graph_flag_ == EmbeddingGraphFlag::kCollLookupGraphFlag) {
-    GE_CHK_BOOL_EXEC(AttrUtils::GetInt(root_graph, "_use_counter_filter", use_counter_filter),
-                     return FAILED, "Get attr:%s failed.", ATTR_NAME_USE_COUNTER_FILTER.c_str());
+    GE_CHK_BOOL_RET_STATUS(AttrUtils::GetInt(root_graph, "_use_counter_filter", use_counter_filter),
+                           FAILED, "Failed to get attr:%s.", ATTR_NAME_USE_COUNTER_FILTER.c_str());
   }
   // calculate inBuffSize and outBuffSize
   GE_CHK_STATUS_RET_NOLOG(CalculateBuffSize(model_cfg, static_cast<size_t>(max_num),
                                             static_cast<size_t>(embedding_dim_), use_counter_filter));
   // get and set tag id
   int32_t tag_id = 0;
-  GE_CHK_BOOL_EXEC(AttrUtils::GetInt(root_graph, ATTR_NAME_TAG_ID, tag_id),
-  return FAILED, "Get attr:%s failed.", ATTR_NAME_TAG_ID.c_str());
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::GetInt(root_graph, ATTR_NAME_TAG_ID, tag_id), FAILED,
+                         "Failed to get attr:%s.", ATTR_NAME_TAG_ID.c_str());
   GELOGD("Embedding attr:%s value is %d, root graph name = %s.",
          ATTR_NAME_TAG_ID.c_str(), tag_id, root_graph->GetName().c_str());
   model_cfg.tagId = tag_id;
   // get and set rank table
-  GE_CHK_STATUS_RET_NOLOG(SetRankTable(model_cfg));
+  GE_CHK_STATUS_RET(SetRankTable(model_cfg), "Failed to set rank table and role table for modelCfg.");
   model_cfg.commGroupsAddr = 0UL;
   // set ps id
   model_cfg.psId = ps_id_;
@@ -552,20 +553,25 @@ Status PsModelBuilder::CreateCommGroups(::ModelCfgInfo &model_cfg) {
 Status PsModelBuilder::SetRankTable(::ModelCfgInfo &model_cfg) const {
   // rank id
   int32_t rank_id = -1;
-  GE_CHK_STATUS_RET(GetInt32ValueFromOption(OPTION_EXEC_RANK_ID, rank_id));
+  GE_CHK_STATUS_RET(GetInt32ValueFromOption(OPTION_EXEC_RANK_ID, rank_id),
+                    "Failed to get rank_id from option");
   model_cfg.rankId = rank_id;
   // rank table
   uint64_t rank_table_len = 0UL;
   uint64_t rank_table_addr = 0UL;
-  GE_CHK_STATUS_RET(GetUint64ValueFromOption(OPTION_EXEC_RANK_TABLE_LEN, rank_table_len));
-  GE_CHK_STATUS_RET(GetUint64ValueFromOption(OPTION_EXEC_RANK_TABLE_ADDR, rank_table_addr));
+  GE_CHK_STATUS_RET(GetUint64ValueFromOption(OPTION_EXEC_RANK_TABLE_LEN, rank_table_len),
+                    "Failed to get rank_table_len from option");
+  GE_CHK_STATUS_RET(GetUint64ValueFromOption(OPTION_EXEC_RANK_TABLE_ADDR, rank_table_addr),
+                    "Failed to get rank_table_addr from option");
   model_cfg.rankTableLen = rank_table_len;
   model_cfg.rankTableAddr = rank_table_addr;
   // role table
   uint64_t role_table_len = 0UL;
   uint64_t role_table_addr = 0UL;
-  GE_CHK_STATUS_RET(GetUint64ValueFromOption(OPTION_EXEC_ROLE_TABLE_LEN, role_table_len));
-  GE_CHK_STATUS_RET(GetUint64ValueFromOption(OPTION_EXEC_ROLE_TABLE_ADDR, role_table_addr));
+  GE_CHK_STATUS_RET(GetUint64ValueFromOption(OPTION_EXEC_ROLE_TABLE_LEN, role_table_len),
+                    "Failed to get role_table_len from option");
+  GE_CHK_STATUS_RET(GetUint64ValueFromOption(OPTION_EXEC_ROLE_TABLE_ADDR, role_table_addr),
+                    "Failed to get role_table_addr from option");
   model_cfg.roleTableLen = role_table_len;
   model_cfg.roleTableAddr = role_table_addr;
   return SUCCESS;
@@ -582,18 +588,18 @@ Status PsModelBuilder::BuildForLookupOrUpdateGraph() {
   uint32_t first_notify_id = 0;
   uint32_t next_notify_id = 0;
   GE_CHK_STATUS_RET(NotifyIdResourceManager::GetInstance().GenerateNotifyId(first_notify_id),
-                    "Generate notify id failed");
+                    "Failed to Generate notify id");
   GE_CHK_STATUS_RET(NotifyIdResourceManager::GetInstance().GenerateNotifyId(next_notify_id),
-                    "Generate notify id failed");
+                    "Failed to Generate notify id");
   notify_ids_.emplace_back(first_notify_id);
   notify_ids_.emplace_back(next_notify_id);
-  GELOGD("Generate notify id success, head_notify_id is [%d], next_notify_id is [%d]", first_notify_id, next_notify_id);
-  GE_CHK_STATUS_RET(AddPrepareMem(head_stream_id), "Add prepare memory task failed.");
-  GE_CHK_STATUS_RET(AddMarkStepTask(head_stream_id, true), "Add prepare memory task failed.");
-  GE_CHK_STATUS_RET(AddGetRemoteReq(head_stream_id), "Add get remote request task failed.");
-  GE_CHK_STATUS_RET(AddNotifyRecord(first_notify_id, head_stream_id), "Add notify record task failed.");
-  GE_CHK_STATUS_RET(AddNotifyWait(next_notify_id, head_stream_id), "Add notify wait task failed.");
-  GE_CHK_STATUS_RET(AddStreamRepeat(head_stream_id), "Add head stream repeat task failed.");
+  GELOGD("Success to Generate notify id, head_notify_id is [%d], next_notify_id is [%d]", first_notify_id, next_notify_id);
+  GE_CHK_STATUS_RET(AddPrepareMem(head_stream_id), "Failed to add prepare memory task.");
+  GE_CHK_STATUS_RET(AddMarkStepTask(head_stream_id, true), "Failed to add mark step task.");
+  GE_CHK_STATUS_RET(AddGetRemoteReq(head_stream_id), "Failed to add get remote request task.");
+  GE_CHK_STATUS_RET(AddNotifyRecord(first_notify_id, head_stream_id), "Failed to add notify record task.");
+  GE_CHK_STATUS_RET(AddNotifyWait(next_notify_id, head_stream_id), "Failed to add notify wait task.");
+  GE_CHK_STATUS_RET(AddStreamRepeat(head_stream_id), "Failed to add head stream repeat task.");
 
   model_.streams_.resize(2UL);
   auto &first_stream_info = model_.streams_.front();
@@ -602,14 +608,14 @@ Status PsModelBuilder::BuildForLookupOrUpdateGraph() {
   first_stream_info.taskNum = model_.tasks_[head_stream_id].size();
   first_stream_info.tasks = model_.tasks_[head_stream_id].data();
 
-  GE_CHK_STATUS_RET(AddNotifyWait(first_notify_id, next_stream_id), "Add notify wait task failed.");
-  GE_CHK_STATUS_RET(AddCpuZeroCpyForInput(next_stream_id), "Add zero copy task for input failed.");
-  GE_CHK_STATUS_RET(AddCpuZeroCpyForOutput(next_stream_id), "Add zero copy task for output failed.");
+  GE_CHK_STATUS_RET(AddNotifyWait(first_notify_id, next_stream_id), "Failed to add notify wait task.");
+  GE_CHK_STATUS_RET(AddCpuZeroCpyForInput(next_stream_id), "Failed to add zero copy task for input.");
+  GE_CHK_STATUS_RET(AddCpuZeroCpyForOutput(next_stream_id), "Failed to add zero copy task for output.");
   AddActivateTask(next_stream_id);
-  GE_CHK_STATUS_RET(AddNotifyRecord(next_notify_id, next_stream_id), "Add notify record task failed.");
+  GE_CHK_STATUS_RET(AddNotifyRecord(next_notify_id, next_stream_id), "Failed to add notify record task.");
   AddWaitEndGraph(next_stream_id);
-  GE_CHK_STATUS_RET(AddSetRemoteResp(next_stream_id), "Add set remote response task failed.");
-  GE_CHK_STATUS_RET(AddStreamRepeat(next_stream_id), "Add next stream repeat task failed.");
+  GE_CHK_STATUS_RET(AddSetRemoteResp(next_stream_id), "Failed to add set remote response task.");
+  GE_CHK_STATUS_RET(AddStreamRepeat(next_stream_id), "Failed to add next stream repeat task.");
 
   auto &next_stream_info = model_.streams_.back();
   next_stream_info.streamId = next_stream_id;
@@ -633,11 +639,11 @@ Status PsModelBuilder::BuildForSaveOrEvictGraph() {
 
   uint32_t stream_id = GenerateStreamId();
   uint32_t len = (embedding_graph_flag_ == EmbeddingGraphFlag::kEvictGraphFlag) ? 1 : 2;
-  GE_CHK_STATUS_RET(AddCollRemoteCommTask(stream_id, 0, len), "Add hcom broadcast task failed.");
+  GE_CHK_STATUS_RET(AddCollRemoteCommTask(stream_id, 0, len), "Failed to add hcom broadcast task.");
   AddActivateTask(stream_id);
   AddWaitEndGraph(stream_id);
-  GE_CHK_STATUS_RET(AddCollRemoteCommTask(stream_id, 1, len), "Add hcom gather task failed.");
-  GE_CHK_STATUS_RET(AddStreamRepeat(stream_id), "Add stream repeat task failed.");
+  GE_CHK_STATUS_RET(AddCollRemoteCommTask(stream_id, 1, len), "Failed to add hcom gather task.");
+  GE_CHK_STATUS_RET(AddStreamRepeat(stream_id), "Failed to add stream repeat task.");
 
   model_.streams_.resize(1UL);
   auto &stream_info = model_.streams_.front();
