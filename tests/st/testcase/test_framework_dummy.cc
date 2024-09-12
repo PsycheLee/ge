@@ -126,6 +126,58 @@ ge::graphStatus DummyTilingParse(gert::TilingParseContext *tiling_parse_context)
   return ge::GRAPH_SUCCESS;
 }
 IMPL_OP(ConcatV2).TilingParse<DummyCompileInfo>(DummyTilingParse).Tiling(DummyTiling);
+// 把输入的compile info写入out workspace，用于外部校验vn
+ge::graphStatus DummyTilingForDynamicAtomicAddrClean(gert::TilingContext *context) {
+  auto compute_node_info = context->GetComputeNodeInfo();
+  if (compute_node_info == nullptr) {
+    return ge::GRAPH_FAILED;
+  }
+  auto compile_info = reinterpret_cast<const DynamicAtomicAddrCleanCompileInfo *>(context->GetCompileInfo());
+  if (compile_info == nullptr) {
+    return ge::GRAPH_FAILED;
+  }
+  const std::vector<int64_t> &workspace_idx = compile_info->_workspace_index_list;
+
+  size_t clean_tensor_num = compute_node_info->GetInputsNum() - 1;
+
+  gert::TilingData *tiling_data = context->GetRawTilingData();
+  if (tiling_data == nullptr) {
+    GELOGE(ge::GRAPH_FAILED, "op: tiling_data nullptr!");
+    return ge::GRAPH_FAILED;
+  }
+
+  auto atomic_clean_context = reinterpret_cast<gert::AtomicCleanTilingContext *>(context);
+  // write workspace
+  size_t *workspace_size = context->GetWorkspaceSizes(6);
+  *workspace_size = compile_info->core_num;
+  *(workspace_size + 1) = compile_info->ub_size;
+  *(workspace_size + 2) = compile_info->workspace_num;
+  *(workspace_size + 3) = workspace_idx[0];
+
+  size_t idx = 0U;
+  for (; idx < clean_tensor_num; ++idx) {
+    auto tensor_size = atomic_clean_context->GetCleanOutputSize(idx);
+    *(workspace_size + 4 + idx) = tensor_size;
+  }
+
+  if (!workspace_idx.empty()) {
+    auto ws_sizes = atomic_clean_context->GetCleanWorkspaceSizes();
+    if (ws_sizes == nullptr) {
+      GELOGE(ge::GRAPH_FAILED, "op: ws_size nullptr!");
+      return ge::GRAPH_FAILED;
+    }
+    if (ws_sizes->GetSize() == 0U) {
+      GELOGE(ge::GRAPH_FAILED, "Clean workspace size is 0!");
+      return ge::GRAPH_FAILED;
+    }
+    auto ws_size_data = reinterpret_cast<const uint64_t *>(ws_sizes->GetData());
+    for (size_t i = 0U; i < workspace_idx.size(); ++i, ++idx) {
+      auto tensor_size = ws_size_data[workspace_idx[i]];
+      *(workspace_size + 4 + idx) = tensor_size;
+    }
+  }
+  return ge::GRAPH_SUCCESS;
+}
 }  // namespace
 class FrameworkTest : public testing::Test {
  protected:
@@ -247,4 +299,32 @@ TEST_F(FrameworkTest, AicoreParseAndTilingSuccessTwiceWithEmptyTiling) {
   auto op = ge::OpDescUtils::CreateOperatorFromNode(concatv2_node);
   fe::PlatFormInfos platform_infos;
   EXPECT_EQ(optiling::AicoreRtParseAndTiling(op, platform_infos, run_info), ge::GRAPH_SUCCESS);
+}
+
+TEST_F(FrameworkTest, AicoreWithAtomicParseAndTilingSuccess) {
+  gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  // mock dynamic atomic clean tiling func
+  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("trans1").tiling = DummyTilingForDynamicAtomicAddrClean;
+  auto graph = gert::ShareGraph::BuildAtomicAicoreGraph();
+  auto trans1_node = graph->FindNode("trans1");
+  trans1_node->GetOpDesc()->SetWorkspaceBytes({256,1,2}); // simulate trans1 node finished tiling
+  (void)ge::AttrUtils::SetListInt(trans1_node->GetOpDesc(), "tbe_op_atomic_dtypes", {0});
+  ge::TensorUtils::SetSize(*trans1_node->GetOpDesc()->MutableOutputDesc(0), 128);
+  std::map<int64_t, int64_t> index_2_workspace_size = {{0,5}};
+  std::map<string, std::map<int64_t, int64_t>> atomic_workspace_info = {{"trans1", index_2_workspace_size}};
+  trans1_node->GetOpDesc()->SetExtAttr(ge::EXT_ATTR_ATOMIC_WORKSPACE_INFO, atomic_workspace_info);
+
+  optiling::utils::OpRunInfo run_info;
+  fe::PlatFormInfos platform_infos;
+  auto op = ge::OpDescUtils::CreateOperatorFromNode(trans1_node);
+  graphStatus ret = optiling::AtomicRtParseAndTiling(op, platform_infos, run_info);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  // expect value
+  std::vector<std::pair<std::string, int64_t>> expect_value = {{"core_num", 8},         {"ub_size", 131072},
+                                                               {"workspace_num", 1},    {"workspace_index", 0},
+                                                               {"clean_out_size", 128}, {"clean_workspace_size", 256}};
+  auto workspace = run_info.GetAllWorkspaces();
+  for (size_t i = 0; i < run_info.GetWorkspaceNum(); ++i) {
+    EXPECT_EQ(workspace[i], expect_value[i].second);
+  }
 }

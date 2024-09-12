@@ -88,6 +88,7 @@ ge::graphStatus ConvertFromContextToRunInfo(gert::KernelContext *kernel_context,
   auto tiling_data = tiling_context->GetRawTilingData();
   run_info.AddTilingData(reinterpret_cast<ge::char_t *>(tiling_data->GetData()), tiling_data->GetDataSize());
   auto ws = kernel_context->GetOutputPointer<gert::ContinuousVector>(gert::TilingContext::kOutputWorkspace);
+  GE_ASSERT_NOTNULL(ws);
   std::vector<int64_t> workspaces(reinterpret_cast<const size_t *>(ws->GetData()),
                                   reinterpret_cast<const size_t *>(ws->GetData()) + ws->GetSize());
   run_info.SetWorkspaces(workspaces);
@@ -439,12 +440,15 @@ static ge::graphStatus AtomicCleanRtParseAndTiling(const ge::NodePtr &origin_nod
   }
   const auto aligned_max_size = ge::RoundUp(static_cast<uint64_t>(max_size), sizeof(uintptr_t));
   const auto tiling_data = gert::TilingData::CreateCap(aligned_max_size);
+  GE_ASSERT_NOTNULL(tiling_data);
   const auto workspace_size = gert::ContinuousVector::Create<size_t>(kMaxWorkspaceCount);
+  GE_ASSERT_NOTNULL(workspace_size);
 
   // get origin node worksapce
   const auto origin_op_desc = origin_node->GetOpDesc();
   const std::vector<int64_t> origin_workspace_bytes = origin_op_desc->GetWorkspaceBytes();
   const auto clean_workspace_size = gert::ContinuousVector::Create<size_t>(origin_workspace_bytes.size());
+  GE_ASSERT_NOTNULL(clean_workspace_size);
   const auto clean_workspace = reinterpret_cast<gert::TypedContinuousVector<size_t> *>(clean_workspace_size.get());
   GE_ASSERT_GRAPH_SUCCESS(clean_workspace->SetSize(origin_workspace_bytes.size()));
   GELOGD("Atomic node: %s tiling data size: %ld, workspace size: %zu.", op_desc->GetName().c_str(), aligned_max_size,
@@ -485,7 +489,9 @@ ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const co
   }
   const auto aligned_max_size = ge::RoundUp(static_cast<uint64_t>(max_size), sizeof(uintptr_t));
   const auto tiling_data = gert::TilingData::CreateCap(aligned_max_size);
+  GE_ASSERT_NOTNULL(tiling_data);
   const auto workspace_size = gert::ContinuousVector::Create<size_t>(kMaxWorkspaceCount);
+  GE_ASSERT_NOTNULL(workspace_size);
   std::string deterministic_str = "";
   (void)ge::GetThreadLocalContext().GetOption(ge::DETERMINISTIC, deterministic_str);
   int32_t deterministic = deterministic_str == "1" ? 1 : 0;
