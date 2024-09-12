@@ -673,6 +673,8 @@ TEST_F(UtestCaffeParser, CaffeOpParser_ConvertShape_test)
 
   EXPECT_NO_THROW(opParser.ConvertShape(*blob, shape));
   delete layer;
+  auto expect_shape = std::vector<int64_t>{1, 2, 1, 1};
+  EXPECT_EQ(shape, expect_shape);
 }
 
 TEST_F(UtestCaffeParser, CaffeModelParser_ParseInput_test)
