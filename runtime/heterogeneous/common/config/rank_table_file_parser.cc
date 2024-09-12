@@ -33,6 +33,8 @@ const std::string kConfigNodeAddr = "node_addr";
 const std::string kConfigRanks = "ranks";
 const std::string kConfigVersion = "version";
 const std::string kConfigPort = "port";
+const std::string kConfigSuperDeviceId = "super_device_id";
+const std::string kConfigHostIp = "host_ip";
 const std::string kNodeTypeAtlas800 = "ATLAS800";
 const std::string kNetworkModeCtrlDefaultPorts = "10023";
 const std::string kNetworkModeDataDefaultPorts = "18000~19000";
@@ -46,11 +48,13 @@ struct DevConfig {
   std::string ipaddr;
   int32_t rank_id = -1;
   int32_t os_id = 0;
+  int64_t super_device_id = -1;
 };
 
 struct ServerInfo {
   std::string ipaddr;
   bool is_local = false;
+  std::string server_id;
   std::vector<DevConfig> device_list;
 };
 
@@ -79,10 +83,16 @@ void from_json(const nlohmann::json &j, DevConfig &device_config) {
   } else {
     j.at(kConfigDeviceIp).get_to(device_config.ipaddr);
   }
+
+  if (j.contains(kConfigSuperDeviceId)) {
+    std::string super_device_id = j.at(kConfigSuperDeviceId).get<std::string>();
+    (void)ConvertToInt64(super_device_id, device_config.super_device_id);
+  }
+  
   std::string rank_id = j.at(kConfigRankId).get<std::string>();
   (void)ConvertToInt32(rank_id, device_config.rank_id);
-  GELOGI("Get server device config success, ipaddr = %s, device_id = %d, rank_id = %d",
-         device_config.ipaddr.c_str(), device_config.device_id, device_config.rank_id);
+  GELOGI("Get server device config success, ipaddr = %s, device_id = %d, rank_id = %d, super_device_id = %ld",
+         device_config.ipaddr.c_str(), device_config.device_id, device_config.rank_id, device_config.super_device_id);
 }
 
 void from_json(const nlohmann::json &j, ServerInfo &node_config) {
@@ -94,14 +104,20 @@ void from_json(const nlohmann::json &j, ServerInfo &node_config) {
   if (j.contains(kConfigNodeAddr)) {
     j.at(kConfigNodeAddr).get_to(node_config.ipaddr);
     j.at(kConfigRanks).get_to(node_config.device_list);
+  } else if (j.contains(kConfigHostIp)) {
+    j.at(kConfigHostIp).get_to(node_config.ipaddr);
+    j.at(kConfigDevice).get_to(node_config.device_list);
+    j.at(kConfigServerId).get_to(node_config.server_id);
   } else {
     j.at(kConfigServerId).get_to(node_config.ipaddr);
     j.at(kConfigDevice).get_to(node_config.device_list);
   }
   int32_t os_id = 0;
+  bool is_super_device_id = false;
   std::vector<DevConfig> device_list;
   for (size_t i = 0; i < node_config.device_list.size(); ++i) {
     auto &device = node_config.device_list[i];
+    is_super_device_id = (device.super_device_id >= 0) ? true : false;
     device.device_index = static_cast<int32_t>(i);
     device.os_id = os_id++;
     if (std::to_string(device.rank_id) == rank_id) {
@@ -120,6 +136,7 @@ void from_json(const nlohmann::json &j, ServerInfo &node_config) {
   host_cpu.device_type = CPU;
   host_cpu.ipaddr = node_config.ipaddr;
   host_cpu.device_id = 0;
+  host_cpu.super_device_id = is_super_device_id ? 0 : -1;
   host_cpu.device_index = -1;
   host_cpu.os_id = os_id++;
   node_config.device_list.emplace_back(host_cpu);
@@ -198,6 +215,7 @@ Status RankTableFileParser::ParseWorkerInfo(const std::string &file_path, Deploy
     node_config.is_local = server_info.is_local;
     node_config.is_device_soc = false;
     node_config.available_ports = kDefaultAvailPorts;
+    node_config.server_id = server_info.server_id;
     for (const auto &device : server_info.device_list) {
       DeviceConfig device_config;
       device_config.device_type = device.device_type;
@@ -212,6 +230,7 @@ Status RankTableFileParser::ParseWorkerInfo(const std::string &file_path, Deploy
       device_config.rank_id = device.rank_id;
       device_config.device_index = device.device_index;
       device_config.os_id = device.os_id;
+      device_config.super_device_id = device.super_device_id;
       node_config.device_list.emplace_back(device_config);
     }
     cluster.node_list.emplace_back(node_config);

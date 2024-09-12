@@ -1471,6 +1471,17 @@ TEST_F(STEST_helper_runtime, rank_table_file_version11_parser_success) {
   ge::GetThreadLocalContext().SetGlobalOption(options1);
 }
 
+TEST_F(STEST_helper_runtime, rank_table_file_version12_parser_success) {
+  std::map<std::string, std::string> options;
+  options[OPTION_EXEC_RANK_ID] = "0";
+  options[OPTION_EXEC_RANK_TABLE_FILE] = st_dir_path + "st_run_data/json/helper_runtime/host/rank_table_file_version_1_2.json";
+  ge::GetThreadLocalContext().SetGlobalOption(options);
+  ASSERT_EQ(Configurations::GetInstance().InitHostInformation(), ge::SUCCESS);
+  ASSERT_EQ(Configurations::GetInstance().InitDeviceInformation(), ge::SUCCESS);
+  std::map<std::string, std::string> options1;
+  ge::GetThreadLocalContext().SetGlobalOption(options1);
+}
+
 TEST_F(STEST_helper_runtime, test_var_manager_serial_deserial) {
   const map<string, string> options{};
   Status ret = VarManager::Instance(1)->Init(static_cast<uint32_t>(SessionVersion::MINI_VERSION), 1, 0, 0x5a5a);
