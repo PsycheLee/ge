@@ -641,3 +641,23 @@ class LlmEngineV2St(unittest.TestCase):
         src_to_dst = {3:4, 0:0, 1:1, 2:2, 5:6, 6:7, 7:8, 9:9}
         kv_cache_manager.swap_blocks(npu_cache, cpu_cache, src_to_dst)
         kv_cache_manager.swap_blocks(cpu_cache, npu_cache, src_to_dst)
+
+    def test_copy_blocks_validate(self):
+        cluster_id = 0
+        llm_datadist = LLMDataDist(LLMRole.DECODER, cluster_id)
+        llm_datadist.init(self._engine_options(False, cluster_id))
+
+        kv_cache_manager = llm_datadist.kv_cache_manager
+        cache_desc = CacheDesc(1, [2, 8], DataType.DT_FLOAT16)
+        kv_cache = kv_cache_manager.allocate_blocks_cache(cache_desc)
+        with self.assertRaises(TypeError) as ex:
+            kv_cache_manager.copy_blocks(kv_cache, {0: 2})
+            print(ex)
+            self.assertEqual("only support" in ex.__str__(), True)
+        print("copy_blocks validate2")
+        with self.assertRaises(TypeError) as ex:
+            kv_cache_manager.copy_blocks(kv_cache, {0: ["1"]})
+            print(ex)
+            self.assertEqual("inner type only support" in ex.__str__(), True)
+
+        llm_datadist.finalize()

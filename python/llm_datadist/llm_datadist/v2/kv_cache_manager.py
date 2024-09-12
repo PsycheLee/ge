@@ -13,7 +13,7 @@
 from typing import List, Optional, Tuple, Union, Dict
 from llm_datadist.configs import LLMRole
 from llm_datadist.utils import log
-from llm_datadist.utils.utils import check_isinstance
+from llm_datadist.utils.utils import check_isinstance, check_dict
 from llm_datadist.status import handle_llm_status, raise_if_false, raise_if_true
 from llm_datadist.v2.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement
 from llm_datadist.v2.llm_utils import (
@@ -206,10 +206,6 @@ class KvCacheManager(object):
         raise_if_true(self._is_cpu_cache(decoder_kv_cache), "Only support device cache")
         raise_if_false(len(prompt_blocks) > 0, "prompt_blocks can not be empty.")
         raise_if_false(len(decoder_blocks) > 0, "decoder_blocks can not be empty.")
-        self._pull_blocks_inner(prompt_cache_key, decoder_kv_cache, prompt_blocks, decoder_blocks)
-
-    def _pull_blocks_inner(self, prompt_cache_key: BlocksCacheKey, decoder_kv_cache: KvCache, prompt_blocks: List[int],
-                           decoder_blocks: List[int]):
         raise_if_false(len(prompt_blocks) == len(decoder_blocks),
                        "Param prompt_blocks and decoder_blocks size should be same.")
         log.info('[pull_blocks] start, target cache_id = %d, cache_key = %s',
@@ -317,6 +313,8 @@ class KvCacheManager(object):
             copy_block_info: 拷贝信息, (int, List[int])代表(原始block index, 目标block index)
         """
         check_isinstance("cache", cache, KvCache)
+        check_isinstance("copy_block_info", copy_block_info, dict)
+        check_dict("copy_block_info", copy_block_info, int, list, int)
         raise_if_true(self._is_cpu_cache(cache), "Only support device cache")
         copy_block_infos = [(src_block, dst_block) for src_block, dst_blocks in copy_block_info.items()
                             for dst_block in dst_blocks]
