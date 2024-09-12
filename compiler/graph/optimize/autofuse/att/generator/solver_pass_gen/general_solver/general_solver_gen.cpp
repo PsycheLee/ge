@@ -558,6 +558,7 @@ bool GeneralSolverGen::GenGetResult() {
   implCodes_ += tiling_case_id_;
   implCodes_ += "::GetResult(int32_t solution_num, uint64_t* solution, " + type_name_ + "& tiling_data)\n{\n";
   implCodes_ += "    if (solution_num > 0) {\n";
+  implCodes_ += "        ATT_LOG(\"Filling tilingdata for " + tiling_case_id_ + ", objective value = \" + std::to_string(GetObj(solution)))\n";
   implCodes_ += "        MapVarVal(solution, tiling_data);\n";
   implCodes_ += "    }\n";
   implCodes_ += "}\n\n";

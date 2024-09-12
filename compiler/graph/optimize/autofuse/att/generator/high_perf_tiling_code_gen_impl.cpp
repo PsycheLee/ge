@@ -329,6 +329,9 @@ void HighPerfTilingCodeGenImpl::GenRecordTilingPerf(const TilingModelInfo &tilin
   } else {
     tiling_func_.AddLine("  ret = EvaluateOpTiling(cur_obj, tmp_tiling, tilingCaseId);");
   }
+  tiling_func_.AddLine("  if (ret) {");
+  tiling_func_.AddLine("    ATT_LOG(\"Evaluate tilingCaseId:\" + std::to_string(tilingCaseId) + \", cur_obj:\" + std::to_string(cur_obj));");
+  tiling_func_.AddLine("  }");
   tiling_func_.AddLine("  if (ret && (obj < 0 || cur_obj < obj)) {");
   tiling_func_.AddLine("    if (!WriteOpTiling(tmp_tiling, tiling_data, tilingCaseId)){");
   tiling_func_.AddLine("      return false;");

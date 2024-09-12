@@ -582,9 +582,9 @@ namespace att
         general_solver += "    }\n";
         general_solver += "\n";
         general_solver += GenPublicFunc();
+        general_solver += "    SolverConfig solver_config_;\n";
         general_solver += "private:\n";
         general_solver += GenPrivateFunc();
-        general_solver += "    SolverConfig solver_config_;\n";
         general_solver += "    Result *result_{nullptr};\n";
         general_solver += "    VarInfo *var_info_{nullptr};\n";
         general_solver += "    ConsInfo *cons_info_{nullptr};\n";

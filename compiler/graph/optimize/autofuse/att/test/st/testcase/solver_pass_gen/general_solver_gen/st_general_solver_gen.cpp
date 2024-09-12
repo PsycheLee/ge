@@ -223,6 +223,7 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl) {
       "void GeneralSolverCase0::GetResult(int32_t solution_num, uint64_t* solution, TilingData& "
       "tiling_data)\n{\n";
   expect_codes += "    if (solution_num > 0) {\n";
+  expect_codes += "        ATT_LOG(\"Filling tilingdata for Case0, objective value = \" + std::to_string(GetObj(solution)))\n";
   expect_codes += "        MapVarVal(solution, tiling_data);\n";
   expect_codes += "    }\n";
   expect_codes += "}\n\n";

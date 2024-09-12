@@ -1,0 +1,67 @@
+#include <fstream>
+#include "gtest/gtest.h"
+#include "base/base_expr.h"
+#include "base/att_expr.h"
+#include "base/model_info.h"
+#include "generator/preprocess/args_manager.h"
+#include "gen_model_info/stub_graph.h"
+#include "select_model/stub_regex.h"
+#include "test_expr/test_stub.h"
+#include "stub/stub_model_info.h"
+#include "tiling_code_generator.h"
+
+using namespace att;
+
+class SelectModelST : public ::testing::Test {
+ public:
+  static void SetUpTestCase() {
+    std::cout << "Test begin." << std::endl;
+  }
+  static void TearDownTestCase() {
+    std::cout << "Test end." << std::endl;
+  }
+
+  void SetUp() override {
+  }
+
+  void TearDown() override {
+  }
+};
+
+TEST_F(SelectModelST, st_test_select_model) {
+  std::vector<ascir::Graph> graphs;
+  std::string json_info;
+  TilingModelInfo model_info_list;
+  TilingCodeGenConfig config;
+  TilingCodeGenerator generator;
+  ascir::Graph graph1("graph1");
+  ascir::Graph graph2("graph2");
+
+  FaBeforeAutoFuse(graph1);
+  FaAfterSchedulerSplitBlockFirst(graph1);
+  FaAfterQueBufAlloc(graph1);
+
+  FaBeforeAutoFuse(graph2);
+  FaAfterScheduler(graph2);
+  FaAfterQueBufAlloc(graph2);
+
+  graphs.emplace_back(graph1);
+  graphs.emplace_back(graph2);
+  GeneralModelInfo(graphs, model_info_list);
+
+  config.path = "./";
+  config.type = TilingImplType::HIGH_PERF;
+  config.gen_extra_infos = true;
+  config.tiling_data_type_name = "TilingData";
+
+  generator.GenTilingCode(model_info_list, config);
+  std::system("cp ../test/st/testcase/tiling_func_select_main_fa.cpp ./ -f");
+  std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
+  std::system("cp -r ../test/st/testcase/stub/register ./ -f");
+  std::system("g++ -DDEBUG tiling_func_select_main_fa.cpp tiling_func.cpp -I ./ -o tiling_func_select_main_fa");
+  auto ret = std::system("./tiling_func_select_main_fa > ./info.log");
+  EXPECT_EQ(ret, 0);
+
+  bool valid_tilingkey = CheckValidTilingkey();
+  EXPECT_EQ(valid_tilingkey, true);
+}

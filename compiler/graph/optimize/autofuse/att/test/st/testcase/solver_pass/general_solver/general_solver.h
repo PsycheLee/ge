@@ -438,6 +438,7 @@ public:
     virtual bool CheckLocalValid(double *leqs, int32_t idx) = 0;
     virtual void UpdateLeqs(uint64_t *vars, int32_t idx, double *leqs) = 0;
 
+    SolverConfig solver_config_;
 private:
     bool SetSolverInput(const SolverInput &input);
     bool SearchVars(uint64_t *vars) const;
@@ -471,7 +472,6 @@ private:
     bool is_feasible_{false};
     bool has_feasible_{false};
 
-    SolverConfig solver_config_;
     Result *result_{nullptr};
     VarInfo *var_info_{nullptr};
     ConsInfo *cons_info_{nullptr};

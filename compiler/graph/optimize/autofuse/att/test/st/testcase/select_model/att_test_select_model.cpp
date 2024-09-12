@@ -1,0 +1,166 @@
+#include <regex>
+#include <map>
+#include <fstream>
+#include "gtest/gtest.h"
+#include "base/base_expr.h"
+#include "base/att_expr.h"
+#include "base/model_info.h"
+#include "generator/preprocess/args_manager.h"
+#include "select_model/stub_regex.h"
+#include "test_expr/test_stub.h"
+#include "stub/stub_model_info.h"
+#include "tiling_code_generator.h"
+
+using namespace att;
+
+class TestSelectModel : public ::testing::Test {
+ public:
+  static void SetUpTestCase() {
+    std::cout << "Test begin." << std::endl;
+  }
+  static void TearDownTestCase() {
+    std::cout << "Test end." << std::endl;
+  }
+
+  void SetUp() override {
+    TilingModelInfo modelInfos;
+    TilingCodeGenConfig config;
+    TilingCodeGenerator generator;
+    model_info_ = CreateModelInfo();
+    auto model_info = GetMatmulL2TileInfo();
+    modelInfos.emplace_back(model_info);
+    modelInfos.emplace_back(model_info_);
+    config.path = "./";
+    config.type = TilingImplType::HIGH_PERF;
+    config.gen_extra_infos = true;
+    config.tiling_data_type_name = "MMTilingData";
+    generator.GenTilingCode(modelInfos, config);
+    std::system("cp ../test/st/testcase/tiling_func_select_main.cpp ./ -f");
+    std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
+    std::system("cp -r ../test/st/testcase/stub/register ./ -f");
+    std::system("g++ -DDEBUG tiling_func_select_main.cpp tiling_func.cpp -I ./ -o tiling_func_select_main");
+  }
+
+  void TearDown() override {
+  }
+ ModelInfo model_info_;
+};
+
+TEST_F(TestSelectModel, att_test_select_model_01) {
+  auto ret = std::system("./tiling_func_select_main 1024 2048 2048 -1 > ./info.log");
+  EXPECT_EQ(ret, 0);
+
+  std::ifstream file("./info.log");
+  std::string str;
+  std::string line;
+
+  if (file.is_open()) {
+    while (getline(file, line)) {
+      str += line + "\n";
+    }
+    file.close();
+  }
+  std::map<uint64_t, double> myMap;
+
+  std::regex pattern("tilingCaseId:(\\d+), cur_obj:(\\d+)");
+  std::sregex_iterator it(str.begin(), str.end(), pattern);
+  std::sregex_iterator end;
+  while (it != end) {
+    uint64_t key = stoi(it->str(1));
+    double value = stoi(it->str(2));
+    myMap[key] = value;
+    it++;
+  }
+
+  uint64_t used_key = ObtainOutput("tiling_key = (\\d+)");
+
+  bool has_visited = false;
+  for (auto it = myMap.begin(); it != myMap.end(); ++it) {
+    if (it->first == used_key) {
+      has_visited = true;
+      break;
+    }
+  }
+  EXPECT_TRUE(has_visited);
+
+  double min_obj = myMap[used_key];
+  for (auto it = myMap.begin(); it != myMap.end(); ++it) {
+    if (it->first != used_key) {
+      EXPECT_GT(it->second, min_obj);
+    }
+  }
+}
+
+TEST_F(TestSelectModel, att_test_select_model_02) {
+  auto ret = std::system("./tiling_func_select_main 8192 2048 2048 -1 > ./info.log");
+  EXPECT_EQ(ret, 0);
+
+  uint64_t used_key = ObtainOutput("tiling_key = (\\d+)");
+
+  std::string cmd = "./tiling_func_select_main 8192 2048 2048 " + std::to_string(used_key);
+  ret = std::system(cmd.c_str());
+  EXPECT_EQ(ret, 0);
+
+  uint64_t another_key = 0;
+  while (another_key < 2) {
+    if (another_key != used_key) {
+      break;
+    }
+    ++another_key;
+  }
+  std::string cmd2 = "./tiling_func_select_main 8192 2048 2048 " + std::to_string(another_key) + " > ./info.log";
+  ret = std::system(cmd2.c_str());
+  
+  EXPECT_TRUE(ExistOutput("Case select tiling func execute failed."));
+}
+
+TEST_F(TestSelectModel, att_test_select_model_03) {
+  auto ret = std::system("./tiling_func_select_main 1 1 0 -1 > ./info.log");
+  EXPECT_TRUE(ExistOutput("failed"));
+}
+
+TEST_F(TestSelectModel, att_test_select_model_04) {
+  auto ret = std::system("./tiling_func_select_main 8192 2048 2048 -1 > ./info.log");
+  
+  std::ifstream file("./info.log");
+  std::string str;
+  std::string line;
+
+  if (file.is_open()) {
+    while (getline(file, line)) {
+      str += line + "\n";
+    }
+    file.close();
+  }
+  std::map<uint64_t, double> myMap;
+  
+  std::regex pattern("tilingCaseId:(\\d+), cur_obj:(\\d+)");
+  std::sregex_iterator it(str.begin(), str.end(), pattern);
+  std::regex pattern2("Filling tilingdata for case(\\d+), objective value = (\\d+)");
+  std::sregex_iterator it2(str.begin(), str.end(), pattern2);
+  std::sregex_iterator end;
+  
+  while (it != end) {
+    uint64_t key = stoi(it->str(1));
+    double value = stoi(it->str(2));
+    myMap[key] = value;
+    it++;
+  }
+  
+  while (it2 != end) {
+    uint64_t key = stoi(it2->str(1));
+    double value = stoi(it2->str(2));
+    double ratio = (std::abs(myMap[key] - value) / value);
+    EXPECT_LE(ratio, 0.05);
+    it2++;
+  }
+}
+
+TEST_F(TestSelectModel, att_test_select_model_05)
+{
+  auto ret = std::system("./tiling_func_select_main 8192 2048 2048 -1 > ./info.log");
+  EXPECT_EQ(ret, 0);
+
+  uint64_t corenum = ObtainOutput("corenum = (\\d+)");
+  EXPECT_EQ(corenum, 20);
+}

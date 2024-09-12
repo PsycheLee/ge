@@ -88,10 +88,7 @@ Status TilingCodeGenImpl::GenTiling(const TilingModelInfo &tiling_model_info,
     tiling_func_.AddLine("#include \"exe_graph/runtime/tiling_context.h\"");
   }
   tiling_func_.AddLine("#ifdef DEBUG");
-  tiling_func_.AddLine("#define ATT_LOG(log)");
-  tiling_func_.AddLine("  do {");
-  tiling_func_.AddLine("    std::cout << \"[ERROR]\" << log << std::endl;");
-  tiling_func_.AddLine("  } while (0)");
+  tiling_func_.AddLine("#define ATT_LOG(log)  std::cout << \"[ERROR]\" << log << std::endl;");
   tiling_func_.AddLine("#else");
   tiling_func_.AddLine("#define ATT_LOG(log)");
   tiling_func_.AddLine("#endif");
