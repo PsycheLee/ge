@@ -206,5 +206,5 @@ Status SwitchDeadBranchElimination::Run(NodePtr &node) {
   return DeleteSwitchNode(node, pred_node, active_out_data_anchor);
 }
 
-REG_PASS_OPTION("SwitchDeadBranchElimination").LEVELS(OoLevel::kO1).SWITCH_OPT("ge.oo.dead_code_elimination");
+REG_PASS_OPTION("SwitchDeadBranchElimination").LEVELS(OoLevel::kO1).SWITCH_OPT(ge::OO_DEAD_CODE_ELIMINATION);
 }  // namespace ge

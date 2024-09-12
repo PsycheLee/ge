@@ -114,5 +114,5 @@ string ReplaceWithEmptyConstPass::GetPassName() const {
   return kPassName;
 }
 
-REG_PASS_OPTION("ReplaceWithEmptyConstPass").LEVELS(OoLevel::kO1).SWITCH_OPT("ge.oo.constant_folding");
+REG_PASS_OPTION("ReplaceWithEmptyConstPass").LEVELS(OoLevel::kO1).SWITCH_OPT(ge::OO_CONSTANT_FOLDING);
 }  // namespace ge
