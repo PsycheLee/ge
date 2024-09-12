@@ -454,12 +454,12 @@ bool NodeItem::IsHcclOp() const {
 //        \      /
 //        RESHAPE
 //   The node all inputs is root node or enter node , need set enter node for loop invariant
-bool NodeItem::IsInputEnterFeedNode(const NodePtr &node) const {
-  if (is_root_node_ || (node->GetType() == STREAMACTIVE)) {
+bool NodeItem::IsInputEnterFeedNode(const NodePtr &node_tmp) const {
+  if (is_root_node_ || (node_tmp->GetType() == STREAMACTIVE)) {
     return false;
   }
 
-  for (const auto &input_node : node->GetInAllNodes()) {
+  for (const auto &input_node : node_tmp->GetInAllNodes()) {
     if ((kEnterOpTypes.count(NodeUtils::GetNodeType(input_node)) == 0U) &&
         (!(input_node->GetInAllNodes().empty() || CheckIsOutLoop(input_node)))) {
       return false;

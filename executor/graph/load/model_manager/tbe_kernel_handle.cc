@@ -72,7 +72,7 @@ bool IsNeedAtomicCleanTask(const OpDescPtr &op_desc) {
   return need_gentask_atomic || is_soft_sync;
 }
 
-std::string GetKernelName(const OpDesc &op_desc, const std::string &prefix) {
+static std::string GetKernelName(const OpDesc &op_desc, const std::string &prefix) {
   std::string kernel_name;
   // mix
   if (kMixCorePrefix.count(prefix) > 0UL) {
@@ -89,7 +89,8 @@ std::string GetKernelName(const OpDesc &op_desc, const std::string &prefix) {
   return kernel_name;
 }
 
-KernelBinPtr GetKernelBin(const OpDesc &op_desc, const TBEKernelStore &tbe_kernel_store, const std::string &prefix) {
+static KernelBinPtr GetKernelBin(const OpDesc &op_desc, const TBEKernelStore &tbe_kernel_store,
+                                 const std::string &prefix) {
   const std::string ext_kernel_name = prefix + std::string(OP_EXTATTR_NAME_TBE_KERNEL);
   auto tbe_kernel = op_desc.TryGetExtAttr(ext_kernel_name, TBEKernelPtr());
   if (tbe_kernel == nullptr) {

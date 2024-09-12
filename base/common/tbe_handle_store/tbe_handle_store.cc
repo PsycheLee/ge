@@ -150,9 +150,9 @@ void TBEHandleStore::EraseTBEHandle(const std::map<std::string, uint32_t> &names
     } else {
       const rtError_t rt_ret = rtDevBinaryUnRegister(info.handle());
       if (rt_ret != RT_ERROR_NONE) {
-        REPORT_INNER_ERROR("E19999", "Call rtDevBinaryUnRegister failed for Kernel:%s fail, ret:0x%X",
+        REPORT_INNER_ERROR("E19999", "Call rtDevBinaryUnRegister failed for Kernel:%s fail, ret:%d",
                            item.first.c_str(), rt_ret);
-        GELOGE(INTERNAL_ERROR, "[Call][RtDevBinaryUnRegister] Kernel[%s] UnRegister handle fail:%u.",
+        GELOGE(INTERNAL_ERROR, "[Call][RtDevBinaryUnRegister] Kernel[%s] UnRegister handle fail:%d.",
                item.first.c_str(), rt_ret);
       }
       (void)handle_to_unique_ids_.erase(info.handle());

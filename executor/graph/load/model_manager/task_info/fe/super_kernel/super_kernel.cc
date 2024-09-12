@@ -23,17 +23,17 @@ Status SuperKernel::Launch(rtStream_t stream, const uint32_t dump_flag,
   rtError_t rt_ret = rtMalloc(&device_args_addr_, sizeof(args), RT_MEMORY_HBM,
                               GE_MODULE_NAME_U16);
   GE_IF_BOOL_EXEC(rt_ret != RT_ERROR_NONE,
-                  REPORT_CALL_ERROR("E19999", "Call rtMalloc failed, size:%" PRIu64 ", ret:0x%X",
+                  REPORT_CALL_ERROR("E19999", "Call rtMalloc failed, size:%" PRIu64 ", ret:%d",
                                     static_cast<uint64_t>(sizeof(args)), rt_ret);
-                  GELOGE(RT_FAILED, "[Call][RtMalloc] failied, size:%lu, ret:0x%X", sizeof(args), rt_ret);
+                  GELOGE(RT_FAILED, "[Call][RtMalloc] failied, size:%lu, ret:%d", sizeof(args), rt_ret);
                   return RT_ERROR_TO_GE_STATUS(rt_ret);)
   rt_ret = rtMemcpy(reinterpret_cast<void *>(device_args_addr_), sizeof(args), reinterpret_cast<void *>(args),
                     sizeof(args), RT_MEMCPY_HOST_TO_DEVICE);
   GE_IF_BOOL_EXEC(rt_ret != RT_ERROR_NONE,
                   (void)rtFree(device_args_addr_);
-                  REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%" PRIu64 ", ret:0x%X",
+                  REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%" PRIu64 ", ret:%d",
                                     static_cast<uint64_t>(sizeof(args)), rt_ret);
-                  GELOGE(RT_FAILED, "[Call][RtMemcpy] failied, size:%lu, ret:0x%X", sizeof(args), rt_ret);
+                  GELOGE(RT_FAILED, "[Call][RtMemcpy] failied, size:%lu, ret:%d", sizeof(args), rt_ret);
                   return RT_ERROR_TO_GE_STATUS(rt_ret);)
   SetTaskTag(op_name);
   rtArgsEx_t args_ex = {};
@@ -43,8 +43,8 @@ Status SuperKernel::Launch(rtStream_t stream, const uint32_t dump_flag,
   GE_IF_BOOL_EXEC(
       rt_ret != RT_ERROR_NONE,
       (void)rtFree(device_args_addr_);
-      REPORT_CALL_ERROR("E19999", "Call rtKernelLaunchWithFlag failed, dump_flag:%u, ret:0x%X", dump_flag, rt_ret);
-      GELOGE(RT_FAILED, "[Call][rtKernelLaunchWithFlag] failied. error: 0x%X", rt_ret);
+      REPORT_CALL_ERROR("E19999", "Call rtKernelLaunchWithFlag failed, dump_flag:%u, ret:%d", dump_flag, rt_ret);
+      GELOGE(RT_FAILED, "[Call][rtKernelLaunchWithFlag] failied. error: %d", rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);)
   return SUCCESS;
 }

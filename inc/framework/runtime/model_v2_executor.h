@@ -102,8 +102,9 @@ struct ModelLoadArg {
   RtSession *rt_session;
   OuterWeightMem outer_weight_mem;
   ModelLoadArg() : rt_session(nullptr), outer_weight_mem({nullptr, 0U}) {}
-  ModelLoadArg(RtSession *rt_session = nullptr, OuterWeightMem outer_weight_mem = {nullptr, 0U})
-      : rt_session(rt_session), outer_weight_mem(outer_weight_mem) {}
+  ModelLoadArg(RtSession *rt_session_tmp = nullptr, OuterWeightMem outer_weight_mem_tmp = {nullptr, 0U})
+      : rt_session(rt_session_tmp),
+        outer_weight_mem(outer_weight_mem_tmp) {}
 };
 
 static_assert(std::is_standard_layout<ModelLoadArg>::value, "The class ModelLoadArg must be a POD");

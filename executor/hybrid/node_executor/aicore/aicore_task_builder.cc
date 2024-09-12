@@ -53,9 +53,9 @@ Status AiCoreTaskBuilder::InitTaskDef() {
     } else if (task_type == RT_MODEL_TASK_KERNEL_EX) {
       aicpu_task_defs_.emplace_back(&task_def);
     } else {
-      GELOGE(INTERNAL_ERROR, "Only AI_CORE and AI_CPU kernel for aicore task, but got task_type %u", task_type);
+      GELOGE(INTERNAL_ERROR, "Only AI_CORE and AI_CPU kernel for aicore task, but got task_type %d", task_type);
       REPORT_INNER_ERROR("E19999",
-          "Only AI_CORE and AI_CPU kernel for aicore task, but got task_type %u", task_type);
+          "Only AI_CORE and AI_CPU kernel for aicore task, but got task_type %d", task_type);
       return INTERNAL_ERROR;
     }
   }

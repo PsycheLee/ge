@@ -108,13 +108,4 @@ GE_FUNC_VISIBILITY void UpdateParserCtxWithOmgCtx();
 GE_FUNC_VISIBILITY void PrintModelInfo(ge::proto::ModelDef *model_def, uint32_t modeldef_size);
 }  // namespace ge
 
-namespace domi {
-/**
- * @ingroup domi_omg
- * @brief get omg context
- * @return reference of OmgContext
- */
-GE_FUNC_VISIBILITY ge::OmgContext &GetContext();
-}  // namespace domi
-
 #endif  // INC_FRAMEWORK_OMG_OMG_H_

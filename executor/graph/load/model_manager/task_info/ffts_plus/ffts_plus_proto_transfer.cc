@@ -1447,9 +1447,9 @@ Status FftsPlusProtoTransfer::InitAicpuIoAddrs(const OpDescPtr &op_desc, const u
     const size_t addrs_size = sizeof(uint64_t) * io_addrs.size();
     const errno_t sec_ret = memcpy_s(ValueToPtr(io_addr), io_size, io_addrs.data(), addrs_size);
     if (sec_ret != EOK) {
-      REPORT_CALL_ERROR("E19999", "Call memcpy_s fail, io_size:%zu, addrs_size:%" PRIu64 ", ret:0x%X",
+      REPORT_CALL_ERROR("E19999", "Call memcpy_s fail, io_size:%zu, addrs_size:%" PRIu64 ", ret:%d",
                         io_size, static_cast<uint64_t>(addrs_size), sec_ret);
-      GELOGE(FAILED, "[Call][Memcpy] failed, io_size:%zu, addrs_size:%lu, ret:0x%X", io_size, addrs_size, sec_ret);
+      GELOGE(FAILED, "[Call][Memcpy] failed, io_size:%zu, addrs_size:%lu, ret:%d", io_size, addrs_size, sec_ret);
       return FAILED;
     }
   }

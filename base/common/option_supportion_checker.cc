@@ -7,6 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include "option_supportion_checker.h"
+
 #include "external/ge_common/ge_api_types.h"
 #include "common/ge_common/ge_types.h"
 #include "framework/common/debug/ge_log.h"

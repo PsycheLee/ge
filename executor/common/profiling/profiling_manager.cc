@@ -229,8 +229,8 @@ Status ProfilingManager::ProfileStepInfo(const uint64_t index_id, const uint32_t
          index_id, model_id, static_cast<uint32_t>(tag_id));
   rtError_t rt_ret = rtProfilerTraceEx(index_id, static_cast<uint64_t>(model_id), tag_id, stream);
   if (rt_ret != RT_ERROR_NONE) {
-    GELOGE(RT_FAILED, "[Call][rtProfilerTraceEx]Failed, ret 0x%X", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Call rtProfilerTraceEx failed, ret 0x%X", rt_ret);
+    GELOGE(RT_FAILED, "[Call][rtProfilerTraceEx]Failed, ret %d", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtProfilerTraceEx failed, ret %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   GELOGD("Profiling Step Info TraceTask execute async success, index_id = %lu, model_id = %u, tag_id = %u",
@@ -239,8 +239,8 @@ Status ProfilingManager::ProfileStepInfo(const uint64_t index_id, const uint32_t
   uint32_t stream_id = 0U;
   rt_ret = rtGetTaskIdAndStreamID(&task_id, &stream_id);
   if (rt_ret != RT_ERROR_NONE) {
-    GELOGE(RT_FAILED, "[Get][RtsInfo]Task_id and stream_id failed, ret 0x%X", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Get task_id and stream_id failed, ret 0x%X", rt_ret);
+    GELOGE(RT_FAILED, "[Get][RtsInfo]Task_id and stream_id failed, ret %d", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Get task_id and stream_id failed, ret %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   GELOGD("Get profiling args, task_id[%u], stream_id[%u]", task_id, stream_id);
@@ -267,7 +267,7 @@ void ProfilingManager::Record(const uint64_t element, const uint64_t event, cons
   int32_t device_id = 0;
   const rtError_t rt_ret = rtGetDevice(&device_id);
   if (rt_ret != RT_ERROR_NONE) {
-    GELOGW("[Get][LogicDeviceId]Failed, ret 0x%X", rt_ret);
+    GELOGW("[Get][LogicDeviceId]Failed, ret %d", rt_ret);
     return;
   }
   host_sch_data.element = element;
@@ -306,8 +306,8 @@ void ProfilingManager::ReportProfilingData(const uint32_t model_id, const std::v
   int32_t logic_device_id = 0;
   const rtError_t rt_ret = rtGetDevice(&logic_device_id);
   if (rt_ret != RT_ERROR_NONE) {
-    GELOGE(RT_FAILED, "[Get][LogicDeviceId]Failed, ret 0x%X", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Get logic device id failed, ret 0x%X", rt_ret);
+    GELOGE(RT_FAILED, "[Get][LogicDeviceId]Failed, ret %d", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Get logic device id failed, ret %d", rt_ret);
     return;
   }
   GELOGD("current logic_device_id:%d", logic_device_id);
@@ -631,8 +631,8 @@ bool ProfilingManager::ProfilingModelExecuteOn() const {
   int32_t logic_device_id = 0;
   const rtError_t rt_ret = rtGetDevice(&logic_device_id);
   if (rt_ret != RT_ERROR_NONE) {
-    GELOGE(RT_FAILED, "[Get][LogicDeviceId]Failed, ret 0x%X", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Get logic device id failed, ret 0x%X", rt_ret);
+    GELOGE(RT_FAILED, "[Get][LogicDeviceId]Failed, ret %d", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Get logic device id failed, ret %d", rt_ret);
   }
   GELOGI("Current logic_device_id:%d", logic_device_id);
 
@@ -656,8 +656,8 @@ Status ProfilingManager::PluginInit() {
       static_cast<uint32_t>(MsprofReporterCallbackType::MSPROF_REPORTER_INIT),
       nullptr, 0U);
   if (prof_ret != MSPROF_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Profiling reporter init failed, ret 0x%X", prof_ret);
-    GELOGE(INTERNAL_ERROR, "[Init][ProfilingReporter]Failed, ret 0x%X", prof_ret);
+    REPORT_CALL_ERROR("E19999", "Profiling reporter init failed, ret 0x%X", static_cast<uint32_t>(prof_ret));
+    GELOGE(INTERNAL_ERROR, "[Init][ProfilingReporter]Failed, ret 0x%X", static_cast<uint32_t>(prof_ret));
     return INTERNAL_ERROR;
   }
 
@@ -666,8 +666,9 @@ Status ProfilingManager::PluginInit() {
       static_cast<uint32_t>(MsprofReporterCallbackType::MSPROF_REPORTER_DATA_MAX_LEN),
       &reporter_max_len_, static_cast<uint32_t>(sizeof(uint32_t)));
   if (prof_ret != MSPROF_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Get profiling reporter data max len failed, ret 0x%X", prof_ret);
-    GELOGE(INTERNAL_ERROR, "[Get][ProfilingDataMaxLen]Failed, ret 0x%X", prof_ret);
+    REPORT_CALL_ERROR("E19999", "Get profiling reporter data max len failed, ret 0x%X",
+                      static_cast<uint32_t>(prof_ret));
+    GELOGE(INTERNAL_ERROR, "[Get][ProfilingDataMaxLen]Failed, ret 0x%X", static_cast<uint32_t>(prof_ret));
     return INTERNAL_ERROR;
   }
 
@@ -692,8 +693,8 @@ Status ProfilingManager::CallMsprofReport(ReporterData &reporter_data) const {
                                        static_cast<void *>(&reporter_data),
                                        static_cast<uint32_t>(sizeof(ReporterData)));
   if (ret != MSPROF_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Profiling reporter report failed, ret 0x%X", ret);
-    GELOGE(INTERNAL_ERROR, "[Call][ProfilingReporter]Failed, ret 0x%X", ret);
+    REPORT_CALL_ERROR("E19999", "Profiling reporter report failed, ret 0x%X", static_cast<uint32_t>(ret));
+    GELOGE(INTERNAL_ERROR, "[Call][ProfilingReporter]Failed, ret 0x%X", static_cast<uint32_t>(ret));
     return INTERNAL_ERROR;
   }
 

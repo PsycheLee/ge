@@ -33,7 +33,7 @@ Status SharedMemAllocator::Allocate(SharedMemInfo &mem_info) {
   rtMallocHostSharedMemoryOut output_para;
   const rtError_t rt_ret = rtMallocHostSharedMemory(&input_para, &output_para);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMallocHostSharedMemory fail, ret:0x%X", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtMallocHostSharedMemory fail, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][RtMallocHostSharedMemory] failed, devid:[%u].", device_id);
     return GE_GRAPH_MEMORY_ALLOC_FAILED;
   }
@@ -53,8 +53,8 @@ Status SharedMemAllocator::DeAllocate(const SharedMemInfo &mem_info) {
                                         mem_info.host_aligned_ptr->MutableGet(), mem_info.device_address};
   const rtError_t rt_ret = rtFreeHostSharedMemory(&free_para);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtFreeHostSharedMemory fail, ret:0x%X", rt_ret);
-    GELOGE(RT_FAILED, "[Call][RtFreeHostSharedMemory] failed, ret:0x%X.", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtFreeHostSharedMemory fail, ret:%d", rt_ret);
+    GELOGE(RT_FAILED, "[Call][RtFreeHostSharedMemory] failed, ret:%d.", rt_ret);
     return RT_FAILED;
   }
   return ge::SUCCESS;

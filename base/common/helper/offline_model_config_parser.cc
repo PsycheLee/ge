@@ -41,27 +41,27 @@ void to_json(nlohmann::json &json_obj, const HcomCommGroup &comm_group) {
                             {"group_rank_list", comm_group.group_rank_list}};
 }
 
-void from_json(const nlohmann::json &j, ge::DeployConfig &deploy_config) {
+static void from_json(const nlohmann::json &j, ge::DeployConfig &deploy_config) {
   (void)j.at("submodel_name").get_to(deploy_config.submodel_name);
   (void)j.at("deploy_device_id_list").get_to(deploy_config.deploy_device);
 }
 
-void from_json(const nlohmann::json &j, ge::SubModelNameId &submode_name_to_id) {
+static void from_json(const nlohmann::json &j, ge::SubModelNameId &submode_name_to_id) {
   (void)j.at("submodel_name").get_to(submode_name_to_id.submodel_name);
   (void)j.at("model_instance_id").get_to(submode_name_to_id.submode_id);
 }
 
-void from_json(const nlohmann::json &j, ge::CfgCommGroup &comm_group) {
+static void from_json(const nlohmann::json &j, ge::CfgCommGroup &comm_group) {
   (void)j.at("group_name").get_to(comm_group.group_name);
   (void)j.at("group_rank_list").get_to(comm_group.rank_list);
 }
 
-void from_json(const nlohmann::json &j, ge::CfgRankTable &cfg_rank_table) {
+static void from_json(const nlohmann::json &j, ge::CfgRankTable &cfg_rank_table) {
   (void)j.at("rank_id").get_to(cfg_rank_table.rank_id);
   (void)j.at("model_instance_id").get_to(cfg_rank_table.submodel_instance_id);
 }
 
-void from_json(const nlohmann::json &j, ge::ConfigModelRelation &model_relation) {
+static void from_json(const nlohmann::json &j, ge::ConfigModelRelation &model_relation) {
   (void)j.at("edge_type").get_to(model_relation.edge_type);
   (void)j.at("edge_src").get_to(model_relation.edge_src);
   (void)j.at("edge_dst").get_to(model_relation.edge_dst);
