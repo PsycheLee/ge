@@ -47,9 +47,9 @@ TEST_F(UtestNodeState, node_state_construction) {
   hybrid::FrameState frame_state = hybrid::FrameState();
   // mock switch
   ProfilingManager::Instance().device_id_.push_back(0);
-  ProfilingProperties::Instance().SetOpDetailProfiling(true);
+  EXPECT_NO_THROW(ProfilingProperties::Instance().SetOpDetailProfiling(true));
   hybrid::NodeState node_state(node_item, &subgraph_context, frame_state);
-  ProfilingProperties::Instance().SetOpDetailProfiling(false);
+  EXPECT_NO_THROW(ProfilingProperties::Instance().SetOpDetailProfiling(false));
 }
 
 //

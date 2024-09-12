@@ -43,6 +43,7 @@ TEST_F(FlowGraphManagerTest, TestLoadOmSuccess) {
       pair<ge::AscendString, ge::AscendString>(llm::LLM_OPTION_MODEL_KV_CACHE_SHAPES, "8192,8192;8192,8192"));
   options.insert(pair<ge::AscendString, ge::AscendString>(llm::LLM_OPTION_MODEL_KV_CACHE_DTYPES, "1;1"));
   options.insert(pair<ge::AscendString, ge::AscendString>(llm::LLM_OPTION_OUTPUT_NUM, "1"));
+  options.insert(pair<ge::AscendString, ge::AscendString>(llm::LLM_OPTION_MAX_PROMPT_LEN, "4096"));
   options.insert(pair<ge::AscendString, ge::AscendString>(llm::LLM_OPTION_ROLE, kPrompt));
   FlowGraphManager flow_graph_manager(1);
   EXPECT_EQ(flow_graph_manager.PrepareFlowGraphInfo({model_type_to_buffer_datas}, {options}, options), ge::SUCCESS);

@@ -283,7 +283,7 @@ class KvCacheManager(object):
     def _verify_caches(src: KvCache, dst: KvCache, src_to_dst: Dict[int, int]):
         check_isinstance("src", src, KvCache)
         check_isinstance("dst", dst, KvCache)
-        check_isinstance("src_to_dst", src_to_dst, Dict, int)
+        check_isinstance("src_to_dst", src_to_dst, dict, int)
 
         src_block_size = src.cache_desc.size // src.cache_desc.batch_size
         dst_block_size = dst.cache_desc.size // dst.cache_desc.batch_size

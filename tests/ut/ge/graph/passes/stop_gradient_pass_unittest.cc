@@ -169,7 +169,8 @@ TEST_F(UtestGraphPassesStopGradientPass, get_origenal_type_fail) {
   string type2 = "FrameworkOp";
   auto op_desc = node->GetOpDesc();
   ge::OpDescUtilsEx::SetType(op_desc, type2);
-  (void)pass_->Run(node);
+  ge::Status ret = pass_->Run(node);
+  EXPECT_NE(ret, ge::SUCCESS);
 }
 TEST_F(UtestGraphPassesStopGradientPass, size_check_fail) {
   vector<int64_t> dims_vec_0 = {8, 2};
@@ -195,7 +196,8 @@ TEST_F(UtestGraphPassesStopGradientPass, ir_infer_shape) {
       {"y", {2, 1, 5, 3}},
   });
 
-  auto test_op = op::StopGradient("test_op");
-
-  TEST_OPERATOR(test_op, i, o);
+  EXPECT_NO_THROW(
+    auto test_op = op::StopGradient("test_op");
+    TEST_OPERATOR(test_op, i, o);
+  );
 }

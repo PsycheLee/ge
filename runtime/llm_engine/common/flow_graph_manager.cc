@@ -18,6 +18,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_utils.h"
+#include "graph/utils/tensor_utils.h"
 #include "common/llm_utils.h"
 #include "external/llm_engine_types.h"
 #include "external/utils/extern_math_util.h"
@@ -53,6 +54,25 @@ constexpr const char kInvokeModelFusionInputs[] = "invoke_model_fusion_inputs";
 constexpr ge::float32_t kDefaultFloatValue = 0.0f;
 constexpr const char kEnableFlag[] = "1";
 constexpr uint32_t kDefaultGraphId = 0U;
+constexpr uint32_t kDefaultMaxPromptLen = 4 * 1024;
+// cfg0=2M  cfg1=32M
+const std::set<BufCfg> kDefaultNormalBufCfg = {{2 * 1024 * 1024, 256, 8 * 1024, "normal"},
+                                               {32 * 1024 * 1024, 8 * 1024, 8 * 1024 * 1024, "normal"}};
+// cfg0=2M  cfg1=66M
+const std::set<BufCfg> kDefaultHugeBufCfg = {{2 * 1024 * 1024, 256, 8 * 1024, "huge"},
+                                             {66 * 1024 * 1024, 8 * 1024, 64 * 1024 * 1024, "huge"}};
+constexpr uint32_t kNormalPageAtomicValue = 4 * 1024; // 4K
+constexpr uint32_t kHugePageAtomicValue = 2 * 1024 * 1024;  // 2M
+constexpr uint32_t kNormalDefaultBlkSize = 4 * 1024;
+constexpr uint32_t kHugeDefaultBlkSize = 8 * 1024;
+constexpr uint32_t kMaxBlkSize = 2 * 1024 * 1024;
+constexpr const char kNormalPageType[] = "normal";
+constexpr const char kHugePageType[] = "huge";
+constexpr char const kFuncPpBufCfg[] = "buf_cfg";
+constexpr char const kFuncPpBufCfgTotalSize[] = "total_size";
+constexpr char const kFuncPpBufCfgBlkSize[] = "blk_size";
+constexpr char const kFuncPpBufCfgMaxBufSize[] = "max_buf_size";
+constexpr char const kFuncPpBufCfgPageType[] = "page_type";
 
 ge::Status GetDataFlowDeployInfoPath(const std::map<std::string, std::vector<std::string>> &logic_dev_id_to_flow_nodes,
                                      const std::string &file_name, std::string &output_path) {
@@ -359,8 +379,15 @@ ge::Status NnModelIoInfo::ParserInferenceModelIoInfo(const std::map<ge::AscendSt
   } else {
     inference_input_num_ = static_cast<uint32_t>(inputs_data_dtypes_.size());
   }
-  GELOGI("Model input_num:%u, output_num:%u, kv cache num:%zu", inference_input_num_, inference_output_num_,
-         inputs_refdata_dtypes_.size());
+  max_prompt_len_ = kDefaultMaxPromptLen;
+  iter = options.find(LLM_OPTION_MAX_PROMPT_LEN);
+  if (iter != options.cend()) {
+    GE_CHK_BOOL_RET_STATUS(LLMUtils::ToNumber(iter->second.GetString(), max_prompt_len_) == ge::SUCCESS,
+        ge::LLM_PARAM_INVALID, "%s is not a int64 value.", iter->second.GetString());
+  }
+  GELOGI("Model input_num:%u, output_num:%u, kv cache num:%zu, max prompt length:%u", inference_input_num_,
+         inference_output_num_, inputs_refdata_dtypes_.size(), max_prompt_len_);
+
   GE_CHK_BOOL_RET_STATUS(
       LLMUtils::InitBatchDimIndex(options, inputs_data_shape_, inputs_batch_dim_index_) == ge::SUCCESS,
       ge::LLM_PARAM_INVALID, "[DecoderManager] InitBatchDimIndex failed.");
@@ -464,8 +491,7 @@ ge::Status ProcessPointCompileConfig::CreateFuncPpCompileConfig(const std::strin
   if ((func_in_num != input_num_) || (func_out_num != output_num_)) {
     GELOGE(ge::LLM_PARAM_INVALID,
            "in/out num between functions and invoke_json setting is different! fun_in_num:%u, fun_out_num:%u, "
-           "input_num:%u, output_num:%u",
-           func_in_num, func_out_num, input_num_, output_num_);
+           "input_num:%u, output_num:%u", func_in_num, func_out_num, input_num_, output_num_);
     return ge::LLM_PARAM_INVALID;
   }
   // Iterate through each function object, convert it to a JSON object, and add it to the func_list.
@@ -482,7 +508,17 @@ ge::Status ProcessPointCompileConfig::CreateFuncPpCompileConfig(const std::strin
     }
     invoke_document[kCompileConfigFuncList].push_back(func_json);
   }
-
+  if (!buf_pool_cfg_.empty()) {
+    invoke_document[kFuncPpBufCfg] = nlohmann::ordered_json::array();
+    for (const auto &cfg : buf_pool_cfg_) {
+      nlohmann::ordered_json cfg_json;
+      cfg_json[kFuncPpBufCfgTotalSize] = cfg.total_size;
+      cfg_json[kFuncPpBufCfgBlkSize] = cfg.blk_size;
+      cfg_json[kFuncPpBufCfgMaxBufSize] = cfg.max_buf_size;
+      cfg_json[kFuncPpBufCfgPageType] = cfg.page_type;
+      invoke_document[kFuncPpBufCfg].push_back(cfg_json);
+    }
+  }
   std::ofstream file(compile_config_file);
   if (file.is_open()) {
     file << invoke_document;
@@ -490,6 +526,121 @@ ge::Status ProcessPointCompileConfig::CreateFuncPpCompileConfig(const std::strin
     GELOGI("json data already write to %s success.", compile_config_file.c_str());
   } else {
     GELOGE(ge::LLM_PARAM_INVALID, "can not open file:%s to write json data.", compile_config_file.c_str());
+    return ge::LLM_PARAM_INVALID;
+  }
+  return ge::SUCCESS;
+}
+
+void ProcessPointCompileConfig::ConstructBufCfg(const std::set<uint32_t> &kv_tensor_size) {
+  std::map<uint32_t, BufCfg> total_size_to_normal_buf_cfg;
+  std::map<uint32_t, BufCfg> total_size_to_huge_buf_cfg;
+  std::set<uint32_t> normal_algin_set;
+  std::set<uint32_t> huge_algin_set;
+  for (const auto &tensor_size : kv_tensor_size) {
+    // skip to generate config while tensor size is less than 2M
+    if (tensor_size <= kHugePageAtomicValue) {
+      continue;
+    }
+    // algin as 4K
+    const uint32_t normal_align_size = (tensor_size + kNormalPageAtomicValue - 1U) & ~(kNormalPageAtomicValue - 1U);
+    (void)normal_algin_set.insert(normal_align_size);
+    // algin as 2M
+    const uint32_t huge_align_size = (tensor_size + kHugePageAtomicValue - 1U) & ~(kHugePageAtomicValue - 1U);
+    (void)huge_algin_set.insert(huge_align_size);
+    total_size_to_normal_buf_cfg[normal_align_size + kNormalPageAtomicValue] = {
+        .total_size = normal_align_size + kNormalPageAtomicValue, .blk_size = kNormalDefaultBlkSize,
+        .max_buf_size = normal_align_size, .page_type = kNormalPageType};
+    total_size_to_huge_buf_cfg[huge_align_size + kHugePageAtomicValue] = {
+        .total_size = huge_align_size + kHugePageAtomicValue, .blk_size = kHugeDefaultBlkSize,
+        .max_buf_size = huge_align_size, .page_type = kHugePageType};
+  }
+  if ((total_size_to_normal_buf_cfg.empty()) && (total_size_to_huge_buf_cfg.empty())) {
+    GELOGI("There is no valid tensor size to construct buf config. Using default buffer config.");
+    return;
+  }
+  // add default config
+  for (auto &default_normal_cfg : kDefaultNormalBufCfg) {
+    if ((total_size_to_normal_buf_cfg.find(default_normal_cfg.total_size) == total_size_to_normal_buf_cfg.cend()) &&
+        (normal_algin_set.count(default_normal_cfg.max_buf_size) == 0UL)) {
+        total_size_to_normal_buf_cfg[default_normal_cfg.total_size] = default_normal_cfg;
+    }
+  }
+  for (auto &default_huge_cfg : kDefaultHugeBufCfg) {
+    if ((total_size_to_huge_buf_cfg.find(default_huge_cfg.total_size) == total_size_to_huge_buf_cfg.cend()) &&
+        (huge_algin_set.count(default_huge_cfg.max_buf_size) == 0UL)) {
+        total_size_to_huge_buf_cfg[default_huge_cfg.total_size] = default_huge_cfg;
+    }
+  }
+  // push all config as order
+  for (const auto &buf_cfg : total_size_to_normal_buf_cfg) {
+    buf_pool_cfg_.emplace_back(buf_cfg.second);
+  }
+  for (const auto &buf_cfg : total_size_to_huge_buf_cfg) {
+    buf_pool_cfg_.emplace_back(buf_cfg.second);
+  }
+}
+
+ge::Status ProcessPointCompileConfig::CheckBufCfgValue(const BufCfg &buf_cfg) const {
+  GE_ASSERT_TRUE((buf_cfg.total_size > buf_cfg.max_buf_size) && (buf_cfg.max_buf_size >= buf_cfg.blk_size),
+      "The following three params not meet the requirement: total_size[%u] > max_buf_size[%u] >= blk_size[%u]",
+      buf_cfg.total_size, buf_cfg.max_buf_size, buf_cfg.blk_size);
+    GE_ASSERT_TRUE(buf_cfg.blk_size != 0, "The blk_size[%u] should not be 0.", buf_cfg.blk_size);
+    GE_ASSERT_TRUE((buf_cfg.blk_size & (buf_cfg.blk_size - 1U)) == 0U, "The blk_size[%u] should be 2^n.",
+                   buf_cfg.blk_size);
+    GE_ASSERT_TRUE(buf_cfg.blk_size <= kMaxBlkSize, "The blk_size[%u] should not greater than %u.", kMaxBlkSize);
+    GE_ASSERT_TRUE(buf_cfg.total_size % buf_cfg.blk_size == 0UL,
+        "The buffer size[%u] should be multiple of blk_size[%u].", buf_cfg.total_size, buf_cfg.blk_size);
+    return ge::SUCCESS;
+}
+
+ge::Status ProcessPointCompileConfig::CheckBufPoolCfgJson(nlohmann::json buf_cfg_json) const {
+  GE_ASSERT_TRUE(buf_cfg_json.contains(kFuncPpBufCfgTotalSize), "Config option must contain %s.",
+                 kFuncPpBufCfgTotalSize);
+  GE_ASSERT_TRUE(buf_cfg_json[kFuncPpBufCfgTotalSize].is_number_unsigned(),
+                 "From config option string %s should be unsigned int type.", kFuncPpBufCfgTotalSize);
+  GE_ASSERT_TRUE(buf_cfg_json.contains(kFuncPpBufCfgBlkSize), "Cfg option must contain %s.", kFuncPpBufCfgBlkSize);
+  GE_ASSERT_TRUE(buf_cfg_json[kFuncPpBufCfgBlkSize].is_number_unsigned(),
+                 "From config option string %s should be unsigned int type.", kFuncPpBufCfgBlkSize);
+  GE_ASSERT_TRUE(buf_cfg_json.contains(kFuncPpBufCfgMaxBufSize), "Cfg option must contain %s.",
+                 kFuncPpBufCfgMaxBufSize);
+  GE_ASSERT_TRUE(buf_cfg_json[kFuncPpBufCfgMaxBufSize].is_number_unsigned(),
+                 "From config option string %s should be unsigned int type.", kFuncPpBufCfgMaxBufSize);
+  return ge::SUCCESS;
+}
+
+ge::Status ProcessPointCompileConfig::CheckAndConstructBufCfg(
+      const std::map<ge::AscendString, ge::AscendString> &options) {
+  const auto iter = options.find(LLM_OPTION_BUF_POOL_CFG);
+  if (iter == options.end()) {
+    GELOGI("Buffer pool config is not set.");
+    return ge::SUCCESS;
+  }
+  std::string buf_cfg_str = iter->second.GetString();
+  GE_ASSERT_TRUE(!buf_cfg_str.empty(), "Buffer pool config can not be empty while this option is set.");
+  try {
+    nlohmann::json cfg_json = nlohmann::json::parse(buf_cfg_str);
+    GE_ASSERT_TRUE(cfg_json.contains(kFuncPpBufCfg),
+                   "Buffer pool config must contains buf_cfg list node.");
+    const auto &buf_cfg = cfg_json[kFuncPpBufCfg];
+    GE_ASSERT_TRUE(buf_cfg.is_array(), "buf_cfg should be array.");
+    GE_ASSERT_TRUE(buf_cfg.size() > 0, "buf_cfg should contain at least one element.");
+    uint32_t last_pool_size = 0U;
+    for (const auto &cfg_item : buf_cfg) {
+      GE_CHK_STATUS_RET(CheckBufPoolCfgJson(cfg_item), "Check buf cfg option json is invalid.");
+      BufCfg buf_cfg = {cfg_item[kFuncPpBufCfgTotalSize], cfg_item[kFuncPpBufCfgBlkSize],
+                        cfg_item[kFuncPpBufCfgMaxBufSize], kNormalPageType};
+      GE_CHK_STATUS_RET(CheckBufCfgValue(buf_cfg), "Check buffer config value failed.");
+      GE_ASSERT_TRUE(buf_cfg.total_size > last_pool_size, "Normal page type should be sorted. "
+          "But current size[%zu] is less or equal to last gear[%zu].", buf_cfg.total_size, last_pool_size);
+      last_pool_size = buf_cfg.total_size;
+      buf_pool_cfg_.emplace_back(buf_cfg);
+      buf_cfg.page_type = kHugePageType;
+      buf_pool_cfg_.emplace_back(buf_cfg);
+      GELOGI("Parse buf pool config success. total size[%u] block size[%u] max buf size[%u]",
+             buf_cfg.total_size, buf_cfg.blk_size, buf_cfg.max_buf_size);
+    }
+  } catch (const nlohmann::json::exception &e) {
+    GELOGE(ge::LLM_PARAM_INVALID, "Parse buf pool config, exception = %s", e.what());
     return ge::LLM_PARAM_INVALID;
   }
   return ge::SUCCESS;
@@ -800,6 +951,8 @@ ge::Status FlowGraphManager::ConstructFlowGraph(const FlowNodeDef &flow_node_def
                                                 flow_func_def.input_indices,
                                                 flow_func_def.output_indices);
   }
+  GE_CHK_STATUS_RET(process_point_compile_config.CheckAndConstructBufCfg(options),
+      "Construct buffer pool config by option failed.");
   const auto ret = process_point_compile_config.CreateFuncPpCompileConfig(compile_config_file);
   GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ret, "create func pp compile config failed");
 
@@ -845,6 +998,34 @@ void FlowGraphManager::SetCacheEngineMode(bool cache_engine_mode) {
 
 void FlowGraphManager::SetParseModelIo(bool parse_model_io) {
   parse_model_io_ = parse_model_io;
+}
+
+ge::Status FlowGraphManager::GetKvTensorSizes(std::set<uint32_t> &kv_tensor_size) const {
+  for (size_t i = 0; i < nn_model_io_infos_.size(); ++i) {
+    const auto &shapes = nn_model_io_infos_[i].GetInputsRefDataShape();
+    GE_ASSERT_TRUE(!shapes.empty(), "kv tensor can not be empty.");
+    auto shape = shapes[0];
+    uint32_t counter = 0U;
+    for (size_t j = 0; j < shape.size(); ++j) {
+      if (shape[j] == -1) {
+        shape[j] = nn_model_io_infos_[i].GetMaxPromptLength();
+        counter++;
+      }
+    }
+    GE_ASSERT_TRUE(counter <= 1U, "More than one dim value is -1 in kv ref data shapes.");
+    const auto &data_types = nn_model_io_infos_[i].GetInputsRefDataDtypes();
+    GE_ASSERT_TRUE(!data_types.empty(), "Kv cache refdata data types can not be empty while shapes is not empty.");
+    const auto &data_type = data_types[0];
+    int64_t tensor_size = -1;
+    const auto ret = ge::TensorUtils::CalcTensorMemSize(ge::GeShape(shape), ge::FORMAT_ND, data_type, tensor_size);
+    GE_CHK_STATUS_RET(ret, "get tensor size failed");
+    if (tensor_size > 0) {
+      (void)kv_tensor_size.insert(static_cast<uint32_t>(tensor_size));
+    } else {
+      GELOGW("There are negative dim value in shapes. Max prompt length option may not be set.");
+    }
+  }
+  return ge::SUCCESS;
 }
 
 ge::Status FlowGraphManager::GenerateUniquePathStr(const FlowNodeDef &flow_node_def,

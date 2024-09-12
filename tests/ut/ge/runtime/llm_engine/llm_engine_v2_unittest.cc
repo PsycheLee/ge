@@ -44,7 +44,53 @@ class LLMDataDistV2Test : public ::testing::Test {
 };
 TEST_F(LLMDataDistV2Test, TEST_FINALIZE_WHEN_NOT_INITILIZED) {
   LLMDataDist llm_engine(0);
-  llm_engine.LLMDataDistFinalize();
+  EXPECT_NO_THROW(llm_engine.LLMDataDistFinalize());
+}
+
+TEST_F(LLMDataDistV2Test, Prompt_With_buf_cfg_success) {
+  ge::LlmEngineOptionBuilder builder;
+  auto options = builder.Role(llm::RoleType::kPrompt).NumStages(1).Build();
+  LLMDataDist llm_engine(0);
+  options["llm.BufPoolCfg"] = "{\"buf_cfg\":[{\"total_size\":2097152,\"blk_size\":256,\"max_buf_size\":8192}]}";
+  EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::SUCCESS);
+}
+
+TEST_F(LLMDataDistV2Test, Prompt_With_buf_cfg_format_invalid) {
+  ge::LlmEngineOptionBuilder builder;
+  auto options = builder.Role(llm::RoleType::kPrompt).NumStages(1).Build();
+  LLMDataDist llm_engine(0);
+  options["llm.BufPoolCfg"] = "{\"buf_cfg\":[{\"total_size\":2097152,\"blk_size\":256,\"max_buf_size\":8192}}";
+  EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::LLM_PARAM_INVALID);
+}
+
+TEST_F(LLMDataDistV2Test, Prompt_With_buf_cfg_disorder) {
+  ge::LlmEngineOptionBuilder builder;
+  auto options = builder.Role(llm::RoleType::kPrompt).NumStages(1).Build();
+  LLMDataDist llm_engine(0);
+  options["llm.BufPoolCfg"] =
+      "{\"buf_cfg\":[{\"total_size\":33554432,\"blk_size\":256,\"max_buf_size\":8192},"
+                    "{\"total_size\":2097152,\"blk_size\":256,\"max_buf_size\":8192}]}";
+  EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::LLM_PARAM_INVALID);
+}
+
+TEST_F(LLMDataDistV2Test, Prompt_With_buf_cfg_blk_invalid) {
+  ge::LlmEngineOptionBuilder builder;
+  auto options = builder.Role(llm::RoleType::kPrompt).NumStages(1).Build();
+  LLMDataDist llm_engine(0);
+  options["llm.BufPoolCfg"] =
+      "{\"buf_cfg\":[{\"total_size\":33554432,\"blk_size\":257,\"max_buf_size\":8192},"
+                    "{\"total_size\":2097152,\"blk_size\":256,\"max_buf_size\":8192}]}";
+  EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::LLM_PARAM_INVALID);
+}
+
+TEST_F(LLMDataDistV2Test, Prompt_With_buf_cfg_buf_size_invalid) {
+  ge::LlmEngineOptionBuilder builder;
+  auto options = builder.Role(llm::RoleType::kPrompt).NumStages(1).Build();
+  LLMDataDist llm_engine(0);
+  options["llm.BufPoolCfg"] =
+      "{\"buf_cfg\":[{\"total_size\":33554432,\"blk_size\":8192,\"max_buf_size\":256},"
+                    "{\"total_size\":2097152,\"blk_size\":256,\"max_buf_size\":8192}]}";
+  EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::LLM_PARAM_INVALID);
 }
 
 TEST_F(LLMDataDistV2Test, Decoder_LinkUnlinkClusters) {

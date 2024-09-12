@@ -67,6 +67,8 @@ ComputeGraphPtr BuildPhonyConcatCascated();
 ComputeGraphPtr BuildHcomWithP2pMemoryType();
 ComputeGraphPtr BuildPhonyConcatSizeLessThanSumOfAllInputs();
 ComputeGraphPtr BuildHcomWithBufferPoolId();
+ComputeGraphPtr BuildGraphWithOutputNotAssign();
+ComputeGraphPtr BuildNestingWrapperWithSubgraphNodeDiffStream();
 } // namespace block_mem_ut
 } // namespace ge
 #endif  // AIR_CXX_TEST_MEMORY_SHARED_GRAPH_H

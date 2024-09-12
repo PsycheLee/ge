@@ -1808,16 +1808,16 @@ TEST_F(UtestModelManagerModelManager, test_execute_model3) {
   graph_node->SetFeatureBaseRefreshable(true);
   graph_node->SetAppRefreshFeatureMemoryFlag();
   
-  mm.ExecuteModelWithStreamAsync(model_id, graph_node, input_tensor,
-    output_tensor, stream);
+  EXPECT_NE(mm.ExecuteModelWithStreamAsync(model_id, graph_node, input_tensor,
+    output_tensor, stream), SUCCESS);
   
   std::vector<gert::Tensor> gert_input_tensor;
   std::vector<gert::Tensor> gert_output_tensor;
   gert_input_tensor.resize(1);
   gert_output_tensor.resize(1);
   
-  mm.ExecuteModelWithStreamAsync(model_id, graph_node, gert_input_tensor,
-    gert_output_tensor, stream);
+  EXPECT_NE(mm.ExecuteModelWithStreamAsync(model_id, graph_node, gert_input_tensor,
+    gert_output_tensor, stream), SUCCESS);
 }
 
 TEST_F(UtestModelManagerModelManager, CalcTensorSizeByShape_string) {

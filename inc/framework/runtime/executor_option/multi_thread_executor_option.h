@@ -19,7 +19,7 @@ constexpr size_t kLeastThreadNumber = 2U;  // least new thread num, one for norm
 
 class VISIBILITY_EXPORT MultiThreadExecutorOption : public ExecutorOption {
  public:
-  MultiThreadExecutorOption() : MultiThreadExecutorOption(3U) {}
+  MultiThreadExecutorOption() : MultiThreadExecutorOption(kLeastThreadNumber) {}
   explicit MultiThreadExecutorOption(size_t thread_num)
       : ExecutorOption(ExecutorType::kTopologicalMultiThread), thread_num_(thread_num) {}
   MultiThreadExecutorOption(ExecutorType executor_type, size_t thread_num)

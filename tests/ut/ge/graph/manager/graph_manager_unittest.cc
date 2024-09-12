@@ -1137,7 +1137,7 @@ TEST_F(UtestGraphManagerTest, test_SetAttrForHcomBroadCastOp) {
 
   ComputeGraphPtr compute_graph = std::shared_ptr<ge::ComputeGraph>(GraphUtilsEx::GetComputeGraph(graph));
 
-  graph_manager.SetAttrForHcomBroadCastOp(compute_graph);
+  EXPECT_NO_THROW(graph_manager.SetAttrForHcomBroadCastOp(compute_graph));
 }
 
 TEST_F(UtestGraphManagerTest, test_SubgraphPartitionAndOptimizationFailed) {
@@ -1443,8 +1443,8 @@ TEST_F(UtestGraphManagerTest, test_decrease_graph_count) {
   std::map<std::string, std::string> options;
   OmgContext context;
   graph_manager.AddGraph(graph_id, graph, options, context);
-  graph_manager.DecreaseGraphCount(graph_id);
-  graph_manager.DecreaseGraphCount(graph_id1);
+  EXPECT_NO_THROW(graph_manager.DecreaseGraphCount(graph_id));
+  EXPECT_NO_THROW(graph_manager.DecreaseGraphCount(graph_id1));
 }
 
 TEST_F(UtestGraphManagerTest, test_save_checkpoint1) {
@@ -1573,7 +1573,7 @@ TEST_F(UtestGraphManagerTest, test_get_graph_options) {
   GraphManager graph_manager;
   GraphNodePtr graph_node = nullptr;
   graph_manager.AddGraphNode(graph_id, graph_node);
-  graph_manager.GetGraphOptions(graph_id);
+  EXPECT_NO_THROW(graph_manager.GetGraphOptions(graph_id));
 }
 
 TEST_F(UtestGraphManagerTest, test_push_savedate2me) {
@@ -1644,7 +1644,7 @@ TEST_F(UtestGraphManagerTest, test_setattr_hcombroadcast1) {
   std::map<std::string, std::string> options;
   OmgContext context;
   graph_manager.AddGraph(graph_id, graph, options, context);
-  graph_manager.SetAttrForHcomBroadCastOp(compute_graph);
+  EXPECT_NO_THROW(graph_manager.SetAttrForHcomBroadCastOp(compute_graph));
 }
 
 TEST_F(UtestGraphManagerTest, test_setattr_hcombroadcast2) {
@@ -1656,7 +1656,7 @@ TEST_F(UtestGraphManagerTest, test_setattr_hcombroadcast2) {
   std::map<std::string, std::string> options;
   OmgContext context;
   graph_manager.AddGraph(graph_id, graph, options, context);
-  graph_manager.SetAttrForHcomBroadCastOp(compute_graph);
+  EXPECT_NO_THROW(graph_manager.SetAttrForHcomBroadCastOp(compute_graph));
 }
 
 TEST_F(UtestGraphManagerTest, test_graph_context) {
@@ -1711,7 +1711,7 @@ TEST_F(UtestGraphManagerTest, test_AdjustAssignOpData) {
   GraphManager graph_manager;
   ge::ut::GraphBuilder builder("graph");
   auto data = builder.AddNode("data", "Data", 1, 1);
-  graph_manager.AdjustAssignOpData(data);
+  EXPECT_NO_THROW(graph_manager.AdjustAssignOpData(data));
 }
 
 TEST_F(UtestGraphManagerTest, test_pre_run_thread) {

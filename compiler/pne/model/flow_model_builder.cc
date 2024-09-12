@@ -303,7 +303,7 @@ Status FlowModelBuilder::BuildModel(ComputeGraphPtr &root_graph, const std::vect
     bool is_data_flow_graph = false;
     (void)AttrUtils::GetBool(root_graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, is_data_flow_graph);
     if (is_data_flow_graph) {
-      GE_CHK_STATUS_RET_NOLOG(BuildDataFlowGraph(root_graph, input_tensors, options, flow_model, cache_param));
+      GE_CHK_STATUS_RET_NOLOG(BuildDataFlowGraph(root_graph, options, flow_model, cache_param));
     } else {
       ret = BuildHeterogeneousModel(root_graph, input_tensors, options, flow_model);
     }
@@ -784,7 +784,7 @@ Status FlowModelBuilder::BuildDataFlowSubGraphs(const DataFlowGraph &data_flow_g
   return BuildModelEschedPriority(flow_model);
 }
 
-Status FlowModelBuilder::BuildDataFlowGraph(ComputeGraphPtr &root_graph, const std::vector<GeTensor> &input_tensors,
+Status FlowModelBuilder::BuildDataFlowGraph(ComputeGraphPtr &root_graph,
                                             const std::map<std::string, std::string> &options,
                                             const FlowModelPtr &flow_model, const CacheParam &cache_param) {
   GE_TIMESTAMP_START(BuildDataFlowGraph);
@@ -797,7 +797,7 @@ Status FlowModelBuilder::BuildDataFlowGraph(ComputeGraphPtr &root_graph, const s
   // data flow graph must be flow graph
   is_flow_graph_ = true;
   // Normalize graph
-  GE_CHK_STATUS_RET(graph_prepare_->NormalizeGraph(root_graph, options, input_tensors),
+  GE_CHK_STATUS_RET(graph_prepare_->NormalizeGraph(root_graph, options, {}),
                     "[Normalize] failed, graph_name = %s", root_graph->GetName().c_str());
   GE_CHK_STATUS_RET(FlowGraphPartitioner::SupplementFlowAttr(root_graph),
                     "Failed to supplement flow attr for graph[%s].", root_graph->GetName().c_str());

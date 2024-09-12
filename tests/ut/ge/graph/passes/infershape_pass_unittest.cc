@@ -466,6 +466,6 @@ TEST_F(UtestGraphInfershapePass, infershape_pass_infer_shape_and_type1) {
   builder.AddDataEdge(data, 0, aipp_op, 0);
   builder.AddDataEdge(aipp_op, 0, conv, 0);
   InferShapePass infershape_pass;
-  infershape_pass.InferShapeAndType(aipp_op);
+  EXPECT_EQ(infershape_pass.InferShapeAndType(aipp_op), ge::GRAPH_SUCCESS);
 }
 }  // namespace ge

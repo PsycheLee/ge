@@ -36,6 +36,7 @@ class GE_FUNC_VISIBILITY GeLocalOpsKernelBuilderCalcOpParam {
       const std::vector<int64_t> &split_dim_list, const std::vector<int64_t> &split_num_list);
   static int64_t GetConcatOffset(const GeTensorDescPtr &tensor_desc, uint32_t node_idx,
       const std::vector<int64_t> &concat_dim_list, const std::vector<int64_t> &concat_num_list);
+  static graphStatus HasBufferFusionOffset(const Node &node, bool &has_fusion_offset);
 };
 }  // namespace ge_local
 }  // namespace ge

@@ -1330,6 +1330,10 @@ rtError_t rtGetMaxStreamAndTask(uint32_t streamType, uint32_t *maxStrCount, uint
   }
   *maxStrCount = 1024;
   *maxTaskCount = 1024;
+  if (streamType == RT_HUGE_STREAM) {
+    *maxStrCount = 8192;
+    *maxTaskCount = 8192;
+  }
   return RT_ERROR_NONE;
 }
 

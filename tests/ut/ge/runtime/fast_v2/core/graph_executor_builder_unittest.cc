@@ -309,7 +309,7 @@ TEST_F(GraphExecutorBuilderUT, ExecutorSelection_SelectTopoMultiThread_WhenMulti
 
   stub.GetSlogStub().Clear();
   ExeGraphExecutor executor;
-  auto option = MultiThreadExecutorOption(3U);
+  auto option = MultiThreadExecutorOption(kLeastThreadNumber);
   ASSERT_EQ(GraphExecutorBuilder({reinterpret_cast<ContinuousBuffer *>(mld.compute_node_info.get()),
                                   reinterpret_cast<ContinuousBuffer *>(mld.kernel_extend_info.get())},
                                  exe_graph.GetMainGraph(), &mld.symbols_to_value)

@@ -128,7 +128,7 @@ TEST_F(UtestOpsKernelManager, InitOpsKernelInfo) {
     instance.ops_kernel_info_["empty"] = std::vector<OpInfo>();
     instance.ops_kernel_info_["one"] = std::vector<OpInfo>();
     instance.ops_kernel_info_["one"].push_back(OpInfo());
-    instance.InitOpsKernelInfo();
+    EXPECT_NO_THROW(instance.InitOpsKernelInfo());
 }
 
 TEST_F(UtestOpsKernelManager, InitGraphOptimizers) {
@@ -170,7 +170,7 @@ TEST_F(UtestOpsKernelManager, ClassifyGraphOptimizers) {
     auto &instance = OpsKernelManager::GetInstance();
     instance.composite_engines_["name"] = std::set<std::string>();
     instance.graph_optimizers_["opt"] = std::make_shared<SubGraphOptimizer>();
-    instance.ClassifyGraphOptimizers();
+    EXPECT_NO_THROW(instance.ClassifyGraphOptimizers());
 }
 
 TEST_F(UtestOpsKernelManager, GetGraphOptimizerByEngine) {
@@ -179,6 +179,6 @@ TEST_F(UtestOpsKernelManager, GetGraphOptimizerByEngine) {
     std::vector<GraphOptimizerPtr> graph_optimizer;
     instance.composite_engines_["name"] = std::set<std::string>();
     instance.graph_optimizers_["opt"] = std::make_shared<SubGraphOptimizer>();
-    instance.GetGraphOptimizerByEngine(engine_name, graph_optimizer);
+    EXPECT_NO_THROW(instance.GetGraphOptimizerByEngine(engine_name, graph_optimizer));
 }
 } // namespace ge

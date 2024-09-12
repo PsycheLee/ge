@@ -514,6 +514,6 @@ TEST_F(UtestModelUtils, MallocFreeP2pMem_Success_WhenUserNotSetFixedP2pMem) {
 TEST_F(UtestModelUtils, GetGeRootModels_Suspend) {
   ge::PneModelPtr flow_model = nullptr;
   std::vector<std::shared_ptr<ge::PneModel>> result;
-  ModelUtils::GetGeRootModels(flow_model, result);
+  EXPECT_NO_THROW(ModelUtils::GetGeRootModels(flow_model, result));
 }
 }  // namespace ge

@@ -160,7 +160,8 @@ TEST_F(UtestGraphPassesGuaranteeConstPass, get_origenal_type_fail) {
   string type2 = "FrameworkOp";
   auto op_desc = node->GetOpDesc();
   ge::OpDescUtilsEx::SetType(op_desc, type2);
-  (void)guarantee_const_op_remove_pass_->Run(node);
+  ge::Status ret = guarantee_const_op_remove_pass_->Run(node);
+  EXPECT_NE(ret, ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesGuaranteeConstPass, int32_success_6) {
@@ -208,7 +209,9 @@ TEST_F(UtestGraphPassesGuaranteeConstPass, ir_infer_shape) {
   auto output = unordered_map<string, vector<int64_t>>({
       {"y", {3, 5, 3, 4}},
   });
-  auto guaranteeConst = op::GuaranteeConst("guaranteeconst");
 
-  TEST_OPERATOR(guaranteeConst, input, output);
+  EXPECT_NO_THROW(
+    auto guaranteeConst = op::GuaranteeConst("guaranteeconst");
+    TEST_OPERATOR(guaranteeConst, input, output);
+  );
 }

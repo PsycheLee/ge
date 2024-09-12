@@ -101,6 +101,17 @@ Graph BuildHCCLGraph() {
   return ToGeGraph(g1);
 }
 
+Graph BuildHCCLGraphWith5HcclNode() {
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("data1", DATA)->NODE("hcom1", HCOMALLREDUCE)->NODE("hcom2", HCOMALLREDUCE)
+                            ->NODE("hcom3", HCOMALLREDUCE)->NODE("hcom4", HCOMALLREDUCE)
+                            ->NODE("hcom5", HCOMALLREDUCE)->NODE("relu1", RELU)->NODE("output", NETOUTPUT));
+                  CHAIN(NODE("data2", DATA)->NODE("hcom1")->NODE("hcom2")
+                            ->NODE("hcom3")->NODE("hcom4")->NODE("hcom5")->NODE("relu2", RELU)->NODE("output"));
+                };
+  return ToGeGraph(g1);
+}
+
 /**
  *    Data1    Data2
  *       \      /
@@ -780,6 +791,42 @@ TEST_F(STEST_stream_allocator, single_stream) {
     EXPECT_NE(genmask2, nullptr);
     stream_id = genmask2->GetOpDesc()->GetStreamId();
     EXPECT_EQ(stream_id, 0);
+  };
+
+  options["ge.enableSingleStream"] = "false";
+  GetThreadLocalContext().SetGlobalOption(options);
+  ret = ge::GELib::Initialize(options);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST_F(STEST_stream_allocator, single_stream_with_huge_stream) {
+  auto graph = BuildHCCLGraphWith5HcclNode();
+  map<string, string> options;
+  options["ge.streamMaxParallelNum"] = "DNN_HCCL:10";
+  options["ge.enableSingleStream"] = "true";
+  GetThreadLocalContext().SetGlobalOption(options);
+
+  Status ret = ge::GELib::Initialize(options);
+  EXPECT_EQ(ret, SUCCESS);
+
+  Session session(options);
+  ret = session.AddGraph(0, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  // build input tensor
+  std::vector<InputTensorInfo> inputs;
+  // build_graph through session
+  ret = session.BuildGraph(0, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+
+  CHECK_GRAPH(PreRunAfterBuild) {
+    auto hcom1 = graph->FindNode("hcom1");
+    EXPECT_NE(hcom1, nullptr);
+    auto hcom1_stream_id = hcom1->GetOpDesc()->GetStreamId();
+    EXPECT_EQ(hcom1_stream_id, 0);
+    auto hcom5 = graph->FindNode("hcom5");
+    EXPECT_NE(hcom5, nullptr);
+    auto hcom5_stream_id = hcom5->GetOpDesc()->GetStreamId();
+    EXPECT_EQ(hcom5_stream_id, hcom1_stream_id);
   };
 
   options["ge.enableSingleStream"] = "false";

@@ -589,7 +589,7 @@ TEST_F(UtestGraphOptimizeTest, TranFrameOp) {
   GraphOptimize base_optimize;
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
   auto node = UtAddNode(graph, "data1", "DATA", 1, 1);
-  base_optimize.TranFrameOp(graph);
+  EXPECT_NO_THROW(base_optimize.TranFrameOp(graph));
 }
 
 TEST_F(UtestGraphOptimizeTest, SetOptionsFailed) {

@@ -162,8 +162,9 @@ Status RangeKernel::GetRange(const T start, const T limit, const T delta, GeTens
     return PARAM_INVALID;
   }
 
-  int64_t size = (std::is_integral<T>::value ? ((std::abs(limit - start) + std::abs(delta) - 1) / std::abs(delta))
-                                             : std::ceil(std::abs((limit - start) / delta)));
+  int64_t size = static_cast<int64_t>(std::is_integral<T>::value ? ((std::abs(limit - start)
+                                                                   + std::abs(delta) - 1) / std::abs(delta))
+                                                                 : std::ceil(std::abs((limit - start) / delta)));
   output->MutableTensorDesc().SetShape(GeShape());  // when size is 0
 
   if (size > 0) {

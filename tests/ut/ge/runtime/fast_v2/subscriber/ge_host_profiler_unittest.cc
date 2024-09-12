@@ -102,10 +102,10 @@ TEST_F(GeHostProfilerUT, RecordHostProfiling_Ok) {
 TEST_F(GeHostProfilerUT, Record_Failed_NullArg) {
   GlobalProfilingWrapper::GetInstance()->Init(
       BuiltInSubscriberUtil::BuildEnableFlags<ProfilingType>({ProfilingType::kGeHost}));
-  GeHostProfiler::OnExecuteEvent(0, nullptr, kModelStart, nullptr, kStatusSuccess);
-  GeHostProfiler::OnExecuteEvent(0, nullptr, kModelEnd, nullptr, kStatusSuccess);
-  GeHostProfiler::OnExecuteEvent(0, nullptr, kExecuteStart, nullptr, kStatusSuccess);
-  GeHostProfiler::OnExecuteEvent(0, nullptr, kExecuteEnd, nullptr, kStatusSuccess);
+  EXPECT_NO_THROW(GeHostProfiler::OnExecuteEvent(0, nullptr, kModelStart, nullptr, kStatusSuccess));
+  EXPECT_NO_THROW(GeHostProfiler::OnExecuteEvent(0, nullptr, kModelEnd, nullptr, kStatusSuccess));
+  EXPECT_NO_THROW(GeHostProfiler::OnExecuteEvent(0, nullptr, kExecuteStart, nullptr, kStatusSuccess));
+  EXPECT_NO_THROW(GeHostProfiler::OnExecuteEvent(0, nullptr, kExecuteEnd, nullptr, kStatusSuccess));
   EXPECT_EQ(GlobalProfilingWrapper::GetInstance()->GetRecordCount(), 0);
 }
 

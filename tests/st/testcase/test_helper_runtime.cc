@@ -5262,7 +5262,7 @@ TEST_F(STEST_helper_runtime, TestGetNodeStat) {
   std::unique_ptr<Deployer> deployer = nullptr;
   deployer.reset((Deployer*)(new LocalDeployer()));
   DeployerProxy::GetInstance().deployers_.emplace_back(std::move(deployer));
-  DeployerProxy::GetInstance().GetNodeStat();
+  EXPECT_EQ(DeployerProxy::GetInstance().GetNodeStat(), ge::SUCCESS);
   RuntimeStub::Reset();
 }
 

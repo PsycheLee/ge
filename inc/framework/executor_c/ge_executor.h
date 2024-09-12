@@ -23,7 +23,8 @@ Status GetModelDescInfo(uint32_t modelId, ModelInOutInfo *info);
 
 Status GetMemAndWeightSize(const char *fileName, size_t *workSize, size_t *weightSize);
 Status GetPartitionSize(const char *fileName, GePartitionSize *mdlPartitionSize);
-Status ExecModel(uint32_t modelId, ExecHandleDesc *execDesc, bool sync, InputData *inputData, OutputData *outputData);
+Status ExecModel(uint32_t modelId, ExecHandleDesc *execDesc, bool sync, const InputData *inputData,
+  OutputData *outputData);
 Status GeLoadModelFromData(uint32_t *modelId, const ModelData *data);
 Status LoadDataFromFile(const char *modelPath, ModelData *data);
 void FreeModelData(ModelData *data);

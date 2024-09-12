@@ -52,17 +52,19 @@ TEST_F(UtestGeOperator, get_dynamic_input_num) {
 TEST_F(UtestGeOperator, infer_format_func_register) {
   Operator add("add");
   std::function<graphStatus(Operator &)> func = nullptr;
-  add.InferFormatFuncRegister(func);
+  EXPECT_NO_THROW(add.InferFormatFuncRegister(func));
 }
 
 graphStatus TestFunc(Operator &op) { return 0; }
 TEST_F(UtestGeOperator, get_infer_format_func_register) {
-  (void)OperatorFactoryImpl::GetInferFormatFunc("add");
-  OperatorFactoryImpl::RegisterInferFormatFunc("add", TestFunc);
-  (void)OperatorFactoryImpl::GetInferFormatFunc("add");
+  EXPECT_NO_THROW(
+    (void)OperatorFactoryImpl::GetInferFormatFunc("add");
+    OperatorFactoryImpl::RegisterInferFormatFunc("add", TestFunc);
+    (void)OperatorFactoryImpl::GetInferFormatFunc("add");
+  );
 }
 
 TEST_F(UtestGeOperator, get_attr_names_and_types) {
   Operator attr("attr");
-  (void)attr.GetAllAttrNamesAndTypes();
+  EXPECT_NO_THROW((void)attr.GetAllAttrNamesAndTypes());
 }

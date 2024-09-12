@@ -116,11 +116,11 @@ TEST_F(UtestAclGraphParser, test_CheckConflictOp)
   std::map<std::string, std::pair<int, string>> custom_op_identifier_map;
   custom_op_identifier_map.insert(std::make_pair("ge", std::make_pair(1, "ge")));
   caffe_op_identifier_map.insert(std::make_pair("ge", std::make_pair(1, "ge")));
-  op.CheckConflictOp(caffe_proto_file, custom_proto_file, caffe_op_identifier_map, custom_op_identifier_map);
+  EXPECT_NO_THROW(op.CheckConflictOp(caffe_proto_file, custom_proto_file, caffe_op_identifier_map, custom_op_identifier_map));
 
   caffe_op_identifier_map.clear();
   caffe_op_identifier_map.insert(std::make_pair("ge", std::make_pair(2, "ge")));
-  op.CheckConflictOp(caffe_proto_file, custom_proto_file, caffe_op_identifier_map, custom_op_identifier_map);
+  EXPECT_NO_THROW(op.CheckConflictOp(caffe_proto_file, custom_proto_file, caffe_op_identifier_map, custom_op_identifier_map));
 }
 
 TEST_F(UtestAclGraphParser, test_CheckConflictIdentifier)
@@ -132,11 +132,11 @@ TEST_F(UtestAclGraphParser, test_CheckConflictIdentifier)
   std::map<int, std::pair<string, string>> custom_op_identifier_map;
   custom_op_identifier_map.insert(std::make_pair(1, std::make_pair("ge", "ge")));
   caffe_op_identifier_map.insert(std::make_pair(1, std::make_pair("ge", "ge")));
-  op.CheckConflictIdentifier(caffe_proto_file, custom_proto_file, caffe_op_identifier_map, custom_op_identifier_map);
+  EXPECT_NO_THROW(op.CheckConflictIdentifier(caffe_proto_file, custom_proto_file, caffe_op_identifier_map, custom_op_identifier_map));
 
   caffe_op_identifier_map.clear();
   caffe_op_identifier_map.insert(std::make_pair(1, std::make_pair("acl", "ge")));
-  op.CheckConflictIdentifier(caffe_proto_file, custom_proto_file, caffe_op_identifier_map, custom_op_identifier_map);
+  EXPECT_NO_THROW(op.CheckConflictIdentifier(caffe_proto_file, custom_proto_file, caffe_op_identifier_map, custom_op_identifier_map));
 }
 
 TEST_F(UtestAclGraphParser, test_AddCustomAndConflictLayer)
@@ -249,6 +249,7 @@ TEST_F(UtestAclGraphParser, test_GraphPasses)
   std::vector<std::pair<std::string, GraphPass *>> v;
   ge::parser::PassManager manager;
   v = manager.GraphPasses();
+  EXPECT_TRUE(v.empty());
 }
 
 TEST_F(UtestAclGraphParser, test_ClearHandles_)

@@ -378,8 +378,8 @@ class LLMDataDist(object):
         raise_if_false(self._role != role, f'role not changed, role = {role.name}')
         role_str = self._role_to_str(role)
         log.info(f'[switch_role] [{self._role.name}->{role.name}] start, {switch_options=}')
+        check_isinstance('switch_options', switch_options, dict)
         options = switch_options.copy() if switch_options is not None else {}
-        check_isinstance('switch_options', options, Dict)
         if role == LLMRole.PROMPT:
             raise_if_false('llm.listenIpInfo' in switch_options,
                            'Failed to switch to Prompt, option "llm.listenIpInfo" was specified')

@@ -155,7 +155,7 @@ TEST_F(ExecutorCallbackUT, CallbackCalled_Ok_MultiThreadTopo) {
   GertRuntimeStub stub;
   stub.GetKernelStub().AllKernelRegisteredAndSuccess();
 
-  auto option = MultiThreadExecutorOption(3U);
+  auto option = MultiThreadExecutorOption(kLeastThreadNumber);
   auto model_executor = ModelV2Executor::Create(graph, option, graph_2_rootmodel.root_model);
   ASSERT_NE(model_executor, nullptr);
 

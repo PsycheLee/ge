@@ -89,13 +89,14 @@ Status HybridMemAssigner::Assign() {
   }
   mem_assist_info_.compute_graph = compute_graph_;
   GE_ASSERT_SUCCESS(ProcessInplace(mem_assist_info_));
+  GE_ASSERT_SUCCESS(BlockMemAssigner::PreparationForAssign(mem_assist_info_));
   // name, memory assigner, memory size
   std::vector<std::pair<std::string, std::pair<std::unique_ptr<BlockMemAssigner>, size_t>>> memory_assigners;
   auto binary_assigner = MakeUnique<BinaryBlockMemAssigner>(mem_assist_info_);
   GE_CHECK_NOTNULL(binary_assigner);
   const bool memory_priority_mode = binary_assigner->IsMemoryPriorityMode();
   binary_assigner->SetReuseStrategy({false, true, false, memory_priority_mode});
-  binary_assigner->PreparationForAssign();
+
   std::future<void> reuse_checker_init_future;
   // 对于ffts+子图，内存优先模式会分配sub_stream，不走根据依赖关系内存复用
   const bool has_ffts_sub_graph = HasFftsSubGraph(compute_graph_);

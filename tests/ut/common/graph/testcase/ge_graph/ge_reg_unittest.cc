@@ -87,7 +87,7 @@ TEST_F(UtestGeOperatorReg, test_setoutputs_node_not_exist) {
   std::vector<Operator> outputs{data1};
 
   Graph graph("test_graph");
-  graph.SetInputs(inputs).SetOutputs(outputs);
+  EXPECT_NO_THROW(graph.SetInputs(inputs).SetOutputs(outputs));
 }
 
 bool buildGraph1(Graph &graph) {

@@ -58,20 +58,20 @@ TEST_F(ExecutorTracerUT, GetEnableFlagOK) {
 
 TEST_F(ExecutorTracerUT, OnExecuteEventJustReturn) {
   ExecutorTracer tracer(nullptr);
-  ExecutorTracer::OnExecuteEvent(0, nullptr, kExecuteStart, nullptr, 0);
+  EXPECT_NO_THROW(ExecutorTracer::OnExecuteEvent(0, nullptr, kExecuteStart, nullptr, 0));
 
   auto node_holder = FakeNodeHelper::FakeNode("test1", "test2", 1);
-  ExecutorTracer::OnExecuteEvent(0, &tracer, kExecuteStart, &node_holder.node, 0);
+  EXPECT_NO_THROW(ExecutorTracer::OnExecuteEvent(0, &tracer, kExecuteStart, &node_holder.node, 0));
 
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
-  ExecutorTracer::OnExecuteEvent(0, &tracer, kExecuteStart, &node_holder.node, 0);
+  EXPECT_NO_THROW(ExecutorTracer::OnExecuteEvent(0, &tracer, kExecuteStart, &node_holder.node, 0));
 }
 
 TEST_F(ExecutorTracerUT, OnExecuteEventWithoutTraceFuncOK) {
   ExecutorTracer tracer(nullptr);
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   auto node_holder = FakeNodeHelper::FakeNode("test1", "test2", 1);
-  ExecutorTracer::OnExecuteEvent(0, &tracer, kExecuteEnd, &node_holder.node, 0);
+  EXPECT_NO_THROW(ExecutorTracer::OnExecuteEvent(0, &tracer, kExecuteEnd, &node_holder.node, 0));
 }
 
 TEST_F(ExecutorTracerUT, OnExecuteEventWithTraceFuncOK) {
@@ -79,7 +79,7 @@ TEST_F(ExecutorTracerUT, OnExecuteEventWithTraceFuncOK) {
   ExecutorTracer tracer(nullptr);
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   auto node_holder = FakeNodeHelper::FakeNode("test1", "test2", 1);
-  ExecutorTracer::OnExecuteEvent(0, &tracer, kExecuteEnd, &node_holder.node, 0);
+  EXPECT_NO_THROW(ExecutorTracer::OnExecuteEvent(0, &tracer, kExecuteEnd, &node_holder.node, 0));
 }
 
 TEST_F(ExecutorTracerUT, TracePrinterWithSuperLongLogOK) {

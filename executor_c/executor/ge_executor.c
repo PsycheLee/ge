@@ -123,7 +123,7 @@ Status UnloadModel(uint32_t modelId) {
 }
 
 Status ExecModel(uint32_t modelId, ExecHandleDesc *execDesc, bool sync,
-                 InputData *inputData, OutputData *outputData) {
+                 const InputData *inputData, OutputData *outputData) {
   if (g_isInited != INIT_STATUS_INITIALIZED) {
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }

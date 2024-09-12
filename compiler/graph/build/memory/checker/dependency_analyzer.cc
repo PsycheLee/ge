@@ -625,13 +625,13 @@ void DependencyAnalyzer::InitWrapperInfo() {
       const auto &sub_graph = root_graph_->GetSubgraph(sub_graph_name);
       if (sub_graph != nullptr) {
         wrapper_info_holder_[parent_node].emplace_back(WrapperInfo(sub_graph, id_max_));
-        const Node *grand_parent_node = parent_node->GetOwnerComputeGraphBarePtr()->GetParentNodeBarePtr();
-        if (grand_parent_node != nullptr) {
-          parent_2_childs_map_[grand_parent_node].emplace_back(parent_node);
-        } else {
-          parents_on_root_graph_.insert(parent_node);
-        }
       }
+    }
+    const Node *grand_parent_node = parent_node->GetOwnerComputeGraphBarePtr()->GetParentNodeBarePtr();
+    if (grand_parent_node != nullptr) {
+      parent_2_childs_map_[grand_parent_node].emplace_back(parent_node);
+    } else {
+      parents_on_root_graph_.insert(parent_node);
     }
   }
   if (debug_mode) {
@@ -1049,6 +1049,8 @@ void DependencyAnalyzer::DebugWrapperInfo() const {
     }
     GELOGI("parent node: %lld(type: %s), children: [%s]", GetTopoId(parent_to_childs.first),
            parent_to_childs.first->GetTypePtr(), ss.str().c_str());
+    ss.str("");
+    ss.clear();
   }
   ss.str("");
   ss.clear();

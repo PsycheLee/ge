@@ -234,7 +234,7 @@ Status MasterModelDeployer::InitFlowGwInfo(DeployState &deploy_state) {
   std::vector<std::future<Status>> fut_rets;
   for (const auto &it : deploy_flowgw_infos) {
     const auto &deploy_flowgw_info = it.second;
-    auto fut = pool.commit([this, deploy_flowgw_info]() -> Status {
+    auto fut = pool.commit([this, &deploy_flowgw_info]() -> Status {
       GE_CHK_STATUS_RET(InitProcessResourceRequest(deploy_flowgw_info), "Failed to deploy rank table");
       return SUCCESS;
     });

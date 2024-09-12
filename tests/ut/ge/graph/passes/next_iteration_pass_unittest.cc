@@ -115,12 +115,12 @@ TEST_F(UtestGraphPassesNextIterationPass, HandleSwitchExitNodesFailed) {
 
   auto node = graph->FindNode("switch1");
   loop_group->switch_nodes.push_back(node);
-  pass_.HandleSwitchExitNodes(*loop_group, 0);
+  EXPECT_NO_THROW(pass_.HandleSwitchExitNodes(*loop_group, 0));
 
   loop_group->switch_nodes.clear();
   node = graph->FindNode("switch2");
   loop_group->switch_nodes.push_back(node);
-  pass_.HandleSwitchExitNodes(*loop_group, 0);
+  EXPECT_NO_THROW(pass_.HandleSwitchExitNodes(*loop_group, 0));
 }
 
 TEST_F(UtestGraphPassesNextIterationPass, BreakNextIterationFailed) {

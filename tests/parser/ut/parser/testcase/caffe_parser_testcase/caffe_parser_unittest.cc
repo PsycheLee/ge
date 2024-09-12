@@ -671,7 +671,7 @@ TEST_F(UtestCaffeParser, CaffeOpParser_ConvertShape_test)
   blob->set_width(1);
   std::vector<int64_t> shape;
 
-  opParser.ConvertShape(*blob, shape);
+  EXPECT_NO_THROW(opParser.ConvertShape(*blob, shape));
   delete layer;
 }
 
@@ -941,7 +941,7 @@ TEST_F(UtestCaffeParser, CaffeModelParser_RemapTopNameByLayer_test)
   std::string top_name = "Abs";
   int index = 1;
 
-  model_parser.RemapTopNameByLayer(*layer, top_name, index);
+  EXPECT_EQ(model_parser.RemapTopNameByLayer(*layer, top_name, index), "Abs_Abs_1");
 }
 
 TEST_F(UtestCaffeParser, CaffeModelParser_SaveDataLayerTops_test)
@@ -1202,7 +1202,7 @@ TEST_F(UtestCaffeParser, CaffeModelParser_AddBlobsToMap_test)
 
   layer->add_top("top");
   layer->add_bottom("bottom");
-  modelParser.AddBlobsToMap(*layer, inplace_blob_name_remapping);
+  EXPECT_EQ(modelParser.AddBlobsToMap(*layer, inplace_blob_name_remapping), SUCCESS);
 }
 
 TEST_F(UtestCaffeParser, CaffeWeightsParser_ReorderInput_test)

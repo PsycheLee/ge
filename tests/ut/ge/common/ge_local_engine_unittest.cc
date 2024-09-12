@@ -45,14 +45,14 @@ TEST_F(UtestGeLocalEngine, GetOpsKernelInfoStores) {
     auto &instance = GeLocalEngine::Instance();
     std::map<std::string, OpsKernelInfoStorePtr> ops_kernel_map;
     instance.GetOpsKernelInfoStores(ops_kernel_map);
-    GetOpsKernelInfoStores(ops_kernel_map);
+    EXPECT_NO_THROW(GetOpsKernelInfoStores(ops_kernel_map));
 }
 
 TEST_F(UtestGeLocalEngine, GetGraphOptimizerObjs) {
     auto &instance = GeLocalEngine::Instance();
     std::map<std::string, GraphOptimizerPtr> grpgh_opt_map;
     instance.GetGraphOptimizerObjs(grpgh_opt_map);
-    GetGraphOptimizerObjs(grpgh_opt_map);
+    EXPECT_NO_THROW(GetGraphOptimizerObjs(grpgh_opt_map));
 }
 
 TEST_F(UtestGeLocalEngine, Finalize) {

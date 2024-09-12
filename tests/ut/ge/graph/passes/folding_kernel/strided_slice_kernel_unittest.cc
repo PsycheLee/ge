@@ -54,7 +54,7 @@ TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, CheckInputSize) {
   vector<GeTensorPtr> outputs;
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(STRIDEDSLICE);
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_NE(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test2) {
@@ -81,7 +81,7 @@ TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test2) {
   vector<GeTensorPtr> outputs;
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(STRIDEDSLICE);
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_NE(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test3) {
@@ -110,7 +110,7 @@ TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test3) {
   vector<GeTensorPtr> outputs;
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(STRIDEDSLICE);
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_NE(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test4) {
@@ -140,7 +140,7 @@ TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test4) {
   vector<GeTensorPtr> outputs;
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(STRIDEDSLICE);
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_NE(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test5) {
@@ -171,7 +171,7 @@ TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test5) {
   vector<GeTensorPtr> outputs;
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(STRIDEDSLICE);
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_NE(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test6) {
@@ -203,7 +203,7 @@ TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test6) {
   vector<GeTensorPtr> outputs;
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(STRIDEDSLICE);
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_NE(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test7) {
@@ -236,7 +236,7 @@ TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test7) {
   vector<GeTensorPtr> outputs;
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(STRIDEDSLICE);
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_NE(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test8) {
@@ -270,7 +270,7 @@ TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test8) {
   vector<GeTensorPtr> outputs;
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(STRIDEDSLICE);
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_NE(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test9) {
@@ -303,7 +303,7 @@ TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test9) {
   vector<GeTensorPtr> outputs;
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(STRIDEDSLICE);
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_NE(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test10) {
@@ -337,7 +337,7 @@ TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test10) {
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(STRIDEDSLICE);
 
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_NE(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test11) {
@@ -371,7 +371,7 @@ TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test11) {
   vector<GeTensorPtr> outputs;
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(STRIDEDSLICE);
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_NE(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test12) {
@@ -405,7 +405,7 @@ TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test12) {
   vector<GeTensorPtr> outputs;
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(STRIDEDSLICE);
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_NE(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test13) {
@@ -439,7 +439,7 @@ TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test13) {
   vector<GeTensorPtr> outputs;
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(STRIDEDSLICE);
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_NE(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test14) {
@@ -473,7 +473,7 @@ TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test14) {
   vector<GeTensorPtr> outputs;
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(STRIDEDSLICE);
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_NE(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test15) {
@@ -507,7 +507,7 @@ TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test15) {
   vector<GeTensorPtr> outputs;
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(STRIDEDSLICE);
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_EQ(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test16) {
@@ -541,7 +541,7 @@ TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test16) {
   vector<GeTensorPtr> outputs;
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(STRIDEDSLICE);
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_NE(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test17) {
@@ -575,5 +575,5 @@ TEST_F(UtestGraphPassesFoldingKernelStridedSliceKernel, Test17) {
   vector<GeTensorPtr> outputs;
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(STRIDEDSLICE);
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_NE(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }
