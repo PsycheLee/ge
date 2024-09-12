@@ -125,8 +125,8 @@ size_t GetOutputFlowToNetoutputNum(const ge::NodePtr &node, uint32_t output_inde
   bool include_not_support_zero_copy_node = false;
   if (!same_anchors.empty()) {
     for (const auto &node_index_io : same_anchors) {
-      if ((node_index_io.io_type_ != ge::kIn) || (node_index_io.node_ == nullptr) ||
-          (node_index_io.node_ptr_->GetOpDescBarePtr() == nullptr)) {
+      if ((node_index_io.io_type_ != ge::kIn) && (node_index_io.node_ptr_ != nullptr) &&
+          (node_index_io.node_ptr_->GetOpDescBarePtr() != nullptr)) {
         if (!IsNodeSupportZeroCopy(node_index_io.node_ptr_)) {
           GELOGI("op[%s] not support zero copy", node_index_io.node_ptr_->GetNamePtr());
           include_not_support_zero_copy_node = true;
@@ -3210,13 +3210,6 @@ Status BlockMemAssigner::ApplyContinuousMemory(const NodePtr &n, const std::vect
   GetContinuousOutputMaxLife(n, symbol_to_anchors_, out_stream_edges_, max_life_time, streams);
   for (uint32_t index = 0U; index < static_cast<uint32_t>(node_op_desc->GetOutputsSize()); index++) {
     auto output_op_desc = node_op_desc->MutableOutputDesc(index);
-    if (output_op_desc == nullptr) {
-      REPORT_INNER_ERROR("E19999", "get output_desc failed, node_name:%s, output_index:%u",
-                         n->GetNamePtr(), index);
-      GELOGE(INTERNAL_ERROR, "[Get][OutputDesc]node_name:%s, output_index:%u", n->GetNamePtr(), index);
-      return INTERNAL_ERROR;
-    }
-
     if (CheckIsZeroMemNodeType(n->GetTypePtr()) || CheckIsZeroMemNodeOutputIndex(n, index)) {
       zero_memory_list_.emplace_back(n.get(), kOutput, index);
       continue;
@@ -3754,7 +3747,7 @@ void SetReleaseBlockLifeEnd(MemoryBlock *to_release, int64_t stream_id) {
 
 void BlockMemAssigner::ReleaseMemory(MemoryBlock *const to_release, std::vector<MemoryBlock *> &reusable_memory,
                                      int64_t stream_id, const std::string &symbol, bool no_release) {
-  if (to_release == nullptr) {
+  if ((to_release == nullptr) || to_release->NodeTypeIndexList().empty()) {
     GELOGE(FAILED, "[Check][Param] Input parameter to_release is null.");
     return;
   }
@@ -3768,7 +3761,7 @@ void BlockMemAssigner::ReleaseMemory(MemoryBlock *const to_release, std::vector<
     return;
   }
   int64_t max_life_time = life_time_;
-  bool need_process_diff_stream = (to_release->stream_id_ != stream_id) && (!to_release->NodeTypeIndexList().empty()) &&
+  bool need_process_diff_stream = (to_release->stream_id_ != stream_id) &&
                                   (to_release->NodeTypeIndexList().back().mem_type_ != kWorkspace);
   int64_t max_node_life_time_by_symbol = life_time_;
   if (need_process_diff_stream) {

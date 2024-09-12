@@ -100,7 +100,7 @@ struct MemLayoutConflictUtil {
                                                           std::vector<NodePtr> &data_nodes_change,
                                                           std::set<uint32_t> &bypass_index_no_change);
   static Status CheckWhileConflict(const NodePtr &ctrl_node,
-                                   std::vector<InDataAnchorPtr> &in_data_anchors);
+                                   std::vector<InDataAnchorPtr> &conflit_anchors);
   static bool IsCtrlNodeSubgraphExistMemConflictSymbol(const ComputeGraphPtr &graph);
  private:
   using SubGraphSolveConflictCall =

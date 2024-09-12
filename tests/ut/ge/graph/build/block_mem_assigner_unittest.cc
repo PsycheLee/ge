@@ -77,6 +77,8 @@ class UtestBlockMemAssigner : public testing::Test {
 
 TEST_F(UtestBlockMemAssigner, Normal) {
     EXPECT_NO_THROW(auto p1 = std::make_shared<MemoryBlock>(reuse_strategy_, 1024));
+    auto p1 = std::make_shared<MemoryBlock>(reuse_strategy_, 1024);
+    EXPECT_EQ(p1->Size(), 1024);
 }
 
 TEST_F(UtestBlockMemAssigner, AssignOutputMemoryWithReuse) {
@@ -117,15 +119,18 @@ TEST_F(UtestBlockMemAssigner, AssignMemoryWithReuse) {
     const char *const OP_NO_REUSE_MEM = "OP_NO_REUSE_MEM";
     setenv(OP_NO_REUSE_MEM, "FusedMulAddN,BatchNorm", 1);
     auto builder = std::make_shared<block_mem_ut::GraphBuilder>("graph");
+    ASSERT_NE(builder, nullptr);
     auto node = builder->AddNode("node", DATA, 1, 1);
+    ASSERT_NE(node, nullptr);
     ComputeGraphPtr root_graph = builder->GetGraph();
+    ASSERT_NE(root_graph, nullptr);
     auto p1_sub_builder = block_mem_ut::GraphBuilder("partitioncall_0_sub");
     const auto &partitioncall_0_const1 = p1_sub_builder.AddNode("partitioncall_0_const1", CONSTANT, 0, 1);
     const auto &partitioncall_0_netoutput = p1_sub_builder.AddNode("partitioncall_0_netoutput", NETOUTPUT, 1, 1);
     const auto &sub_graph = p1_sub_builder.GetGraph();
     sub_graph->SetParentNode(node);
     sub_graph->SetParentGraph(root_graph);
-    root_graph->AddSubgraph(sub_graph->GetName(), sub_graph);
+    ASSERT_EQ(root_graph->AddSubgraph(sub_graph->GetName(), sub_graph), SUCCESS);
     MemAssistInfo mem_assist_info;
     mem_assist_info.compute_graph = sub_graph;
     auto p1 = std::make_shared<FakBlockMemAssigner>(mem_assist_info);

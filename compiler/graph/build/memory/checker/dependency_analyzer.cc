@@ -254,7 +254,7 @@ std::string DependencyAnalyzer::WhyACannotReuseB(const ge::Node *a, uint32_t a_o
   if (b_output_nodes.empty()) {
     ss << NodeNameOut(b, b_output_index) << " has no output node, ";
     // 如果b的这个输出anchor没有连接输出节点，那么如果b能到达a及与a同符号的其他节点，那么a就能复用b
-    b_output_nodes.push_back(const_cast<ge::Node *>(b));
+    b_output_nodes.push_back(b);
   }
 
   for (const auto out_node : b_output_nodes) {
@@ -800,7 +800,7 @@ std::unordered_set<int64_t> DependencyAnalyzer::GetAllNodeIdsSameSymbolWithWrapp
   return ret;
 }
 
-void DependencyAnalyzer::PushPreNode(const Node *node, std::stack<const Node *> &node_stack) {
+void DependencyAnalyzer::PushPreNode(const Node *node, std::stack<const Node *> &node_stack) const {
   for (auto &pre_node : node->GetInNodesPtr()) {
     node_stack.push(pre_node);
   }

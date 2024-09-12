@@ -327,7 +327,7 @@ void ModelExecutor::StopQueue() {
   run_args_q_.Stop();
 }
 
-void ModelExecutor::ReturnError(const RunAsyncCallback &callback, const Status ret, const std::string &log_info) {
+void ModelExecutor::ReturnError(const RunAsyncCallback &callback, const Status ret, const std::string &log_info) const {
   GELOGE(ret, "%s.", log_info.c_str());
   if (callback != nullptr) {
     std::vector<Tensor> outputs;

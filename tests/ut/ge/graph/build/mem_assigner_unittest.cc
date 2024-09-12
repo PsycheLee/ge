@@ -2810,7 +2810,8 @@ TEST_F(UtestMemoryAssignerTest, MemoryBlockTest1) {
   EXPECT_NO_THROW(block->AddZeroCopyLifeReuseBlock(*block2));
   block2->is_zero_copy_ = false;
   block->is_zero_copy_ = false;
-  EXPECT_NO_THROW(block->AddZeroCopyLifeReuseBlock(*block2));
+  block->AddZeroCopyLifeReuseBlock(*block2);
+  EXPECT_FALSE(block->is_zero_copy_);
   delete block;
   delete block2;
 }

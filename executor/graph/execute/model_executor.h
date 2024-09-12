@@ -147,7 +147,7 @@ class ModelExecutor : public Executor {
 
   void RunThread();
   void StopQueue();
-  void ReturnError(const RunAsyncCallback &callback, const Status ret, const std::string &log_info);
+  void ReturnError(const RunAsyncCallback &callback, const Status ret, const std::string &log_info) const;
   bool DoReleaseModel(const FlowModelPtr &current_flow_model, const GraphNodePtr &loaded_graph_node) const;
 
   bool init_flag_{false};

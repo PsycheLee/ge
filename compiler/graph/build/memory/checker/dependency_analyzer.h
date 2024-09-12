@@ -120,7 +120,7 @@ class DependencyAnalyzer {
   void WrapperNotReachSubGraphNodes();
   std::unordered_set<int64_t> GetAllNodeIdsSameSymbolWithWrapper(const Node *node);
 
-  void PushPreNode(const Node *node, std::stack<const Node *> &node_stack);
+  void PushPreNode(const Node *node, std::stack<const Node *> &node_stack) const;
   void PushNextNode(const Node *node, std::stack<const Node *> &nodes_stack) const;
   void PushNotVisited(const vector_bit_t &visited_flag, std::stack<const Node *> &nodes_stack) const;
 
