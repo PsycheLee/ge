@@ -69,7 +69,9 @@ target_include_directories(att_ut PRIVATE
         ${TOP_DIR}/generator/preprocess
         ${TOP_DIR}/generator/solver_pass_gen
         ${TOP_DIR}/test/ut/testcase
-        ${TOP_DIR}/gen_model_info/inc
+        ${TOP_DIR}/ascir
+        ${TOP_DIR}/ascir/meta
+        ${TOP_DIR}/ascir/generator
         ${TOP_DIR}/gen_model_info
         testcase/gen_model_info
         ${INSTALL_BASE_DIR}/include/metadef/external
@@ -100,6 +102,7 @@ if(DEFINED DEFINE_ASCIR)
 target_link_libraries(att_ut PRIVATE
         GTest::gtest GTest::gmock GTest::gtest_main -lgcov
         att
+        ascir
         symengine
         Boost::boost
         register

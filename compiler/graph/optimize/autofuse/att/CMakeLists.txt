@@ -30,8 +30,8 @@ add_compile_options(-std=c++17)
 add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
 
 SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR})
-SET(INSTALL_BASE_DIR "/usr/local/Ascend/latest/opensdk/opensdk")
-
+SET(INSTALL_BASE_DIR "/home/jenkins/Ascend/ascend-toolkit/latest/opensdk/opensdk")
+message("INSTALL_BASE_DIR is " ${INSTALL_BASE_DIR})
 if (NOT DEFINED CMAKE_MODULE_PATH)
     set(CMAKE_MODULE_PATH
         ${ASCEND_3RD_LIB_PATH}/cmake/modules
@@ -60,6 +60,7 @@ if(DEFINED RUN_TEST)
 endif()
 
 if(DEFINED DEFINE_ASCIR)
+message("DEFINE_ASCIR is defined")
 file(GLOB SOURCES
     ${TOP_DIR}/base/*.cpp
     ${TOP_DIR}/generator/preprocess/*.cpp
@@ -76,13 +77,13 @@ file(GLOB SOURCES
     ${TOP_DIR}/gen_model_info/parser/*.cpp
     ${TOP_DIR}/gen_model_info/pass/*.cpp
     ${TOP_DIR}/gen_model_info/*.cpp
-    ${TOP_DIR}/gen_model_info/inc/*.cpp
     ${TOP_DIR}/gen_model_info/api_tiling_gen/*.cpp
     ${TOP_DIR}/gen_model_info/tiling_data_gen/*.cpp
     ${TOP_DIR}/gen_model_info/sketch_gen/*.cpp
     ${TOP_DIR}/gen_tiling_impl.cpp
     )
 else()
+message("DEFINE_ASCIR is not defined")
 file(GLOB SOURCES
     ${TOP_DIR}/base/*.cpp
     ${TOP_DIR}/generator/preprocess/*.cpp
@@ -114,7 +115,6 @@ else()
       ${SOURCES}
       )
 endif() 
-
 target_include_directories(att PRIVATE
         ${TOP_DIR}
         ${TOP_DIR}/base
@@ -123,7 +123,9 @@ target_include_directories(att PRIVATE
         ${TOP_DIR}/generator
         ${TOP_DIR}/generator/preprocess
         ${TOP_DIR}/generator/solver_pass_gen
-        ${TOP_DIR}/gen_model_info/inc
+        ${TOP_DIR}/ascir
+        ${TOP_DIR}/ascir/meta
+        ${TOP_DIR}/ascir/generator
         ${TOP_DIR}/gen_model_info
         ${INSTALL_BASE_DIR}/include/metadef/external
         ${INSTALL_BASE_DIR}/include/metadef/graph
@@ -157,6 +159,7 @@ target_link_options(att PRIVATE
         -rdynamic
         -Wl,-Bsymbolic
         -Wl,--exclude-libs,All
+        -L ${INSTALL_BASE_DIR}/lib
         )
 
 if(DEFINED RUN_TEST)
@@ -165,6 +168,7 @@ if(DEFINED RUN_TEST)
         symengine
         Boost::boost
         json
+        ascir
         )
     add_subdirectory(test)
 else()
@@ -174,3 +178,6 @@ else()
         json
     )
 endif()
+if (DEFINED DEFINE_ASCIR OR DEFINED RUN_TEST)
+    add_subdirectory(ascir)
+endif ()

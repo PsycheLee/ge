@@ -51,7 +51,6 @@ set(CMAKE_FIND_ROOT_PATH
         ${ASCEND_OPENSDK}/json)
 
 find_package(slog)
-
 target_include_directories(att_st PRIVATE
         ${TOP_DIR}
         ${TOP_DIR}/base
@@ -60,7 +59,9 @@ target_include_directories(att_st PRIVATE
         ${TOP_DIR}/generator
         ${TOP_DIR}/generator/preprocess
         ${TOP_DIR}/generator/solver_pass_gen
-        ${TOP_DIR}/gen_model_info/inc
+        ${TOP_DIR}/ascir
+        ${TOP_DIR}/ascir/meta
+        ${TOP_DIR}/ascir/generator
         ${TOP_DIR}/gen_model_info
         ${TOP_DIR}/test/st/testcase
         ${INSTALL_BASE_DIR}/include/metadef/external
@@ -93,6 +94,7 @@ target_link_libraries(att_st PRIVATE
         symengine
         Boost::boost
         att
+        ascir
         register
         graph graph_base gert
         exe_graph
