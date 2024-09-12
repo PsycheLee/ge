@@ -2237,7 +2237,7 @@ TEST_F(UtestMemoryAssignerTest, block_memory_assign_continuous_memory) {
     offset = it->second;
   }
 
-  EXPECT_EQ(offset, 5120);
+  EXPECT_EQ(offset, 3584);
   EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -2586,7 +2586,7 @@ TEST_F(UtestMemoryAssignerTest, multi_batch_reuse) {
   }
   EXPECT_EQ(offset, 11776);
   EXPECT_EQ(session_scope_offset, 1536);
-  EXPECT_EQ(p2p_offset, 5120);
+  EXPECT_EQ(p2p_offset, 4096);
   EXPECT_EQ(ret, SUCCESS);
 
   GraphMemSplitter graph_mem_splitter(hybridMemAssigner.GetPriorityAssinger()->GetMemoryBlocks(), 512);
@@ -2614,7 +2614,7 @@ TEST_F(UtestMemoryAssignerTest, multi_batch_reuse_continuous) {
   if (it != hybridMemAssigner.GetMemOffsets().end()) {
     session_scope_offset = it->second;
   }
-  EXPECT_EQ(offset, 12800);
+  EXPECT_EQ(offset, 11776);
   EXPECT_EQ(session_scope_offset, 1536);
   EXPECT_EQ(ret, SUCCESS);
 
@@ -3072,7 +3072,7 @@ TEST_F(UtestMemoryAssignerTest, graph_continuous_output_memory_reuse) {
     offset = it->second;
   }
 
-  EXPECT_EQ(offset, 44032);
+  EXPECT_EQ(offset, 40960);
 }
 
 TEST_F(UtestMemoryAssignerTest, graph_multi_stream_memory_reuse) {
@@ -3502,7 +3502,7 @@ TEST_F(UtestMemoryAssignerTest, graph_continuous_input_memory_reuse) {
       {{"A", kOutput, 0},
        {"D", kOutput, 0}
       }), GRAPH_SUCCESS);
-  EXPECT_EQ(offset, 10240);
+  EXPECT_EQ(offset, 9216);
 }
 
 // 单独清零场景，两块输入连续的内存之间可以复用
@@ -3525,7 +3525,7 @@ TEST_F(UtestMemoryAssignerTest, graph_continuous_input_memory_reuse_multi_ref) {
        {"F", kOutput, 0},
        {"I", kOutput, 0}
        }), GRAPH_SUCCESS);
-  EXPECT_EQ(offset, 18432);
+  EXPECT_EQ(offset, 17408);
 }
 
 TEST_F(UtestMemoryAssignerTest, graph_continuous_input_memory_reuse_multi_ref_diff_stream) {
@@ -3543,7 +3543,7 @@ TEST_F(UtestMemoryAssignerTest, graph_continuous_input_memory_reuse_multi_ref_di
     offset = it->second;
   }
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
-  EXPECT_EQ(offset, 21504);
+  EXPECT_EQ(offset, 20480);
 }
 
 TEST_F(UtestMemoryAssignerTest, test_l2_memory_type) {
@@ -3701,10 +3701,10 @@ TEST_F(UtestMemoryAssignerTest, graph_continuous_input_memory_reuse_fail) {
     offset = it->second;
   }
 
-  EXPECT_EQ(offset, 10240);
+  EXPECT_EQ(offset, 9216);
 }
 
-TEST_F(UtestMemoryAssignerTest, ReAssignContinuousMemoryFail) {
+TEST_F(UtestMemoryAssignerTest, ReAssignContinuousMemorySuccess) {
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("");
   OpDescPtr op_desc_two = std::make_shared<OpDesc>("node_two", "type");
   NodePtr node_two = graph->AddNode(op_desc_two);
@@ -3716,7 +3716,7 @@ TEST_F(UtestMemoryAssignerTest, ReAssignContinuousMemoryFail) {
   MemoryAssigner memory_assigner(graph);
   map<uint64_t, size_t> mem_offset;
   size_t zero_memory_size = 0U;
-  EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), ge::FAILED);
+  EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), SUCCESS);
 }
 
 // stream 0->1->2->0,当作相同流复用

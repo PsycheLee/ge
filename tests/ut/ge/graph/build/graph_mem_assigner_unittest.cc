@@ -529,7 +529,7 @@ TEST_F(UtestGraphMemAssigner, AssignContinuousInputMemoryWithAtomicProcessDirect
   EXPECT_EQ(graph_mem_assigner.AssignContinuousInputMemoryWithAtomicProcessDirectly(node3, nmap), false);
   EXPECT_EQ(ge::AttrUtils::SetBool(node3->GetOpDesc(), ATTR_NAME_CONTINUOUS_INPUT, true), true);
   ge::AttrUtils::SetBool(node4->GetOpDesc(), ATTR_NAME_CONTINUOUS_INPUT_ALLOC, true);
-  EXPECT_EQ(graph_mem_assigner.AssignContinuousInputMemoryWithAtomicProcessDirectly(node4, nmap), false);
+  EXPECT_EQ(graph_mem_assigner.AssignContinuousInputMemoryWithAtomicProcessDirectly(node4, nmap), true);
 }
 
 TEST_F(UtestGraphMemAssigner, CheckOffset) {
@@ -1727,9 +1727,9 @@ TEST_F(UtestGraphMemAssigner, large_static_sub_graph_split) {
   EXPECT_EQ(builder.BuildModelDef(model), SUCCESS);
   std::vector<std::vector<int64_t>> sub_mem_offsets;
   ge::AttrUtils::GetListListInt(&model, ATTR_MODEL_SUB_MEMORY_INFO, sub_mem_offsets);
-  EXPECT_EQ(sub_mem_offsets.size(), 6U);
-  EXPECT_EQ(sub_mem_offsets[2][1], 402654208);
-  EXPECT_EQ(sub_mem_offsets[2][2], 234882048);
+  EXPECT_EQ(sub_mem_offsets.size(), 5U);
+  EXPECT_EQ(sub_mem_offsets[2][1], 536870912);
+  EXPECT_EQ(sub_mem_offsets[2][2], 234881024);
   int64_t total_size = 0;
   for (size_t i = 0U; i < sub_mem_offsets.size(); ++i) {
     EXPECT_GE(sub_mem_offsets[i].size(), 3U);
@@ -1825,6 +1825,50 @@ TEST_F(UtestGraphMemAssigner, ConstConnectNoPaddingContinuousOutput_CheckOutputO
   int64_t output_0_size = 0;
   TensorUtils::GetTensorSizeInBytes(op_desc->GetOutputDesc(0), output_0_size);
   EXPECT_EQ(split_output_offset[1], split_output_offset[0] + output_0_size);
+}
+
+TEST_F(UtestGraphMemAssigner, NonContinuousInputAtomicCleanProcess_Success) {
+  DEF_GRAPH(graph) {
+                     auto atomic_memset = OP_CFG(MEMSET)
+                         .InCnt(1)
+                         .OutCnt(1)
+                         .TensorDesc(FORMAT_ND, DT_INT32, {16});
+                     auto data = OP_CFG(DATA)
+                         .InCnt(1)
+                         .OutCnt(1)
+                         .TensorDesc(FORMAT_ND, DT_INT32, {16});
+
+                     auto fake_type2_op1 = OP_CFG("HcomNode")
+                         .InCnt(1)
+                         .OutCnt(1)
+                         .TensorDesc(FORMAT_ND, DT_INT32, {16});
+
+                     auto net_output = OP_CFG(NETOUTPUT)
+                         .InCnt(1)
+                         .OutCnt(1)
+                         .TensorDesc(FORMAT_ND, DT_INT32, {-1});
+
+                     CHAIN(NODE("data", data)->NODE("atomic_node", fake_type2_op1)->NODE("Node_Output", net_output));
+                     CTRL_CHAIN(NODE("memset", atomic_memset)->NODE("atomic_node", fake_type2_op1));
+                   };
+  auto root_graph = ToComputeGraph(graph);
+  GraphMemoryAssigner graph_mem_assigner(root_graph);
+  auto atomic_node = root_graph->FindFirstNodeMatchType("HcomNode");
+  auto data = root_graph->FindFirstNodeMatchType(DATA);
+  MemoryOffset memory_offset(RT_MEMORY_HBM, 1UL, 0UL);
+  graph_mem_assigner.memory_offset_.emplace(RT_MEMORY_HBM, memory_offset);
+  graph_mem_assigner.memory_offset_.emplace(RT_MEMORY_HBM, memory_offset);
+  std::vector<int32_t> mem_type_list = {RT_MEMORY_HBM};
+  ge::AttrUtils::SetListInt(atomic_node->GetOpDesc(), ATTR_NAME_INPUT_MEM_TYPE_LIST, mem_type_list);
+  data->GetOpDesc()->SetOutputOffset({0});
+
+  auto atomic_memset = root_graph->FindFirstNodeMatchType(MEMSET);
+  EXPECT_EQ(AttrUtils::SetListInt(atomic_node->GetOpDesc(), ATOMIC_ATTR_INPUT_INDEX, {-1}), true);
+  ge::AttrUtils::SetBool(atomic_node->GetOpDesc(), ATTR_NAME_CONTINUOUS_INPUT_ALLOC, true);
+  atomic_node->GetOpDescBarePtr()->SetInputOffset({1024});
+  EXPECT_EQ(
+      graph_mem_assigner.NonContinuousInputAtomicCleanProc(),
+      SUCCESS);
 }
 
 TEST_F(UtestGraphMemAssigner, ConstConnectPhonySplit_CheckOutputOffset) {

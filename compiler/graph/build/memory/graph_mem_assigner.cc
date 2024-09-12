@@ -27,6 +27,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/build/memory/buffer_pool_mem_assigner.h"
+#include "graph/optimize/mem_layout_conflict_optimize/mem_layout_conflict_util.h"
 #include "graph/types.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/unfold/graph_unfolder.h"
@@ -726,37 +727,34 @@ Status GraphMemoryAssigner::AssignZeroCopyMemory(std::map<uint64_t, size_t> &mem
   return SUCCESS;
 }
 
-uint32_t GetContinuousMemoryType(const OpDescPtr &op_desc) {
-  if (op_desc == nullptr) {
+uint32_t GetContinuousMemoryType(const NodePtr &node) {
+  if (node->GetOpDescBarePtr() == nullptr) {
     return 0;
   };
 
-  bool is_continuous = false;
+  bool is_continuous = MemLayoutConflictUtil::IsContinuousInput(node);
   uint32_t continuous_type = 0;
-  // If GetBool fail, is_continuous is false.
-  (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_CONTINUOUS_INPUT, is_continuous);
   if (is_continuous) {
     continuous_type |= ContinuousType::kTypeInput;
   } else {
-    (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, is_continuous);
+    (void)ge::AttrUtils::GetBool(node->GetOpDescBarePtr(), ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, is_continuous);
     if (is_continuous) {
       bool attr_reuse = false;
-      (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_OUTPUT_REUSE_INPUT, attr_reuse);
+      (void)ge::AttrUtils::GetBool(node->GetOpDescBarePtr(), ATTR_NAME_OUTPUT_REUSE_INPUT, attr_reuse);
       if (attr_reuse) {
         continuous_type |= ContinuousType::kTypeInputNoPadding;
       }
     }
   }
 
-  is_continuous = false;
-  (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_CONTINUOUS_OUTPUT, is_continuous);
+  is_continuous = MemLayoutConflictUtil::IsContinuousOutput(node);
   if (is_continuous) {
     continuous_type |= ContinuousType::kTypeOutput;
   } else {
-    (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_NOPADDING_CONTINUOUS_OUTPUT, is_continuous);
+    (void)ge::AttrUtils::GetBool(node->GetOpDescBarePtr(), ATTR_NAME_NOPADDING_CONTINUOUS_OUTPUT, is_continuous);
     if (is_continuous) {
       bool attr_reuse = false;
-      (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_OUTPUT_REUSE_INPUT, attr_reuse);
+      (void)ge::AttrUtils::GetBool(node->GetOpDescBarePtr(), ATTR_NAME_OUTPUT_REUSE_INPUT, attr_reuse);
       if (attr_reuse) {
         continuous_type |= ContinuousType::kTypeOutputNoPadding;
       }
@@ -764,7 +762,7 @@ uint32_t GetContinuousMemoryType(const OpDescPtr &op_desc) {
   }
 
   if (continuous_type != 0) {
-    GELOGI("[Get][MemType:Continuous]Current node %s, value is %d", op_desc->GetName().c_str(), continuous_type);
+    GELOGI("[Get][MemType:Continuous]Current node %s, value is %d", node->GetName().c_str(), continuous_type);
   }
   return continuous_type;
 }
@@ -869,7 +867,7 @@ ge::Status UpdateNoPaddingContinousOutputOffsets(const NodePtr &node, const int6
                                                  const int64_t origin_inner_offset) {
   auto op_desc = node->GetOpDesc();
   GE_CHECK_NOTNULL(op_desc);
-  const auto continuous_type = GetContinuousMemoryType(op_desc);
+  const auto continuous_type = GetContinuousMemoryType(node);
   if ((continuous_type & ContinuousType::kTypeOutputNoPadding) == 0) {
     return ge::SUCCESS;
   }
@@ -943,15 +941,14 @@ bool IsInputFromSameNode(const ge::NodePtr &node, uint32_t &input_size) {
 }
 
 bool IsContinuousInputConflict(const ge::NodePtr &node, const int32_t indata_anchor_idx,
-    OutDataAnchorPtr outdata_anchor, bool &need_judge_multi_output_continous) {
-  bool is_peer_output_continuous = false;
-  auto peer_op_desc = outdata_anchor->GetOwnerNodeBarePtr()->GetOpDesc();
+                               OutDataAnchorPtr outdata_anchor, bool &need_judge_multi_output_continous) {
+  auto peer_node = outdata_anchor->GetOwnerNodeBarePtr();
+  GE_ASSERT_NOTNULL(peer_node);
+  auto peer_op_desc = peer_node->GetOpDesc();
   if (peer_op_desc == nullptr) {
     return true;
   }
-  // If GetBool fail, is_peer_output_continuous is false.
-  (void) ge::AttrUtils::GetBool(peer_op_desc, ATTR_NAME_CONTINUOUS_OUTPUT, is_peer_output_continuous);
-
+  bool is_peer_output_continuous = MemLayoutConflictUtil::IsContinuousOutput(peer_node);
   // Get peer node output size, if size == 1(peer node has only one output), continuous input of the node and
   // continuous output of the previous node is the same, we can support it. If size != 1, there may be
   // conflict between the two, we can not support it.
@@ -1097,7 +1094,7 @@ Status GraphMemoryAssigner::ReAssignContinuousMemory() {
     uint32_t continuous_type;
     std::map<NodePtr, uint32_t>::const_iterator iter = node_2_continuous_type.find(node);
     if (iter == node_2_continuous_type.cend()) {
-      continuous_type = GetContinuousMemoryType(node->GetOpDesc());
+      continuous_type = GetContinuousMemoryType(node);
       node_2_continuous_type.emplace(node, continuous_type);
     } else {
       continuous_type = iter->second;
@@ -1386,8 +1383,6 @@ Status GraphMemoryAssigner::AssignContinuousInputMemory(const ge::NodePtr &node,
   auto op_desc = node->GetOpDesc();
   GE_CHECK_NOTNULL(op_desc);
 
-  // The head and tail of hcom continuous input should be added 512
-  iter->second.mem_offset_ += MEM_ALIGN_SIZE;
   continuous_mem_start = iter->second.mem_offset_;
   int64_t mem_offset = iter->second.mem_offset_;
   int64_t extra_memory_size = 0;
@@ -1464,8 +1459,6 @@ Status GraphMemoryAssigner::AssignContinuousInputMemory(const ge::NodePtr &node,
     } else {
       ge::AlignMemOffset(align_size);
       mem_offset += align_size;
-      // The head and tail of hcom continuous input should be added 512
-      extra_memory_size = MEM_ALIGN_SIZE;
       real_size = tensor_desc_size;
     }
     std::vector<int64_t> output_list = peer_op_desc->GetOutputOffset();
@@ -1480,8 +1473,6 @@ Status GraphMemoryAssigner::AssignContinuousInputMemory(const ge::NodePtr &node,
   ge::AlignMemOffset(mem_offset);
   continuous_mem_size = mem_offset - continuous_mem_start;
 
-  // not allocate memory here, so no need add 512 in header
-  iter->second.mem_offset_ -= MEM_ALIGN_SIZE;
   return SUCCESS;
 }
 
@@ -1691,7 +1682,7 @@ Status GraphMemoryAssigner::FilterAtomicNodesForMemoryAssign(
               // If GetBool fail, attr is_connecting_output is an empty vector.
               (void) ge::AttrUtils::GetListInt(peer_in_node_desc, ATTR_NAME_NODE_CONNECT_OUTPUT, is_connecting_output);
               if (is_connecting_output.empty()) {
-                uint32_t continuous_type = GetContinuousMemoryType(peer_in_node_desc);
+                uint32_t continuous_type = GetContinuousMemoryType(peer_in_node);
                 GELOGI("op[%s] continuous_type: %u.", peer_in_node_desc->GetName().c_str(), continuous_type);
                 if (continuous_type == 0U) {
                   tmp_normal_atomic_nodes[batch_label].emplace_back(peer_in_node);
@@ -2021,6 +2012,10 @@ Status GraphMemoryAssigner::GetMemoryAssignmentStatus(const ge::NodePtr &node, i
   for (auto &input_anchor : input_anchors) {
     auto output_node = input_anchor->GetOwnerNode();
     GE_CHECK_NOTNULL(output_node->GetOpDesc());
+    const auto continous_input = MemLayoutConflictUtil::IsContinuousInput(output_node);
+    if (!continous_input) {
+      continue;
+    }
     /// Get input atomic attr of peer output op, if atomic_input_index[0] = -1, indicates that the atomic address
     /// has been assigned
     std::vector<int64_t> atomic_input_index;
@@ -3073,7 +3068,7 @@ bool GraphMemoryAssigner::AssignContinuousInputMemoryWithAtomicProcessDirectly(
     }
   }
   for (const auto &out_node : input_continuous_node->GetOutDataNodes()) {
-    auto continuous_type = GetContinuousMemoryType(out_node->GetOpDesc());
+    auto continuous_type = GetContinuousMemoryType(out_node);
     node_2_continuous_type.emplace(out_node, continuous_type);
     bool continuous_input = ((continuous_type & ContinuousType::kTypeInput) != 0) ||
                             ((continuous_type & ContinuousType::kTypeInputNoPadding) != 0);
@@ -3087,6 +3082,43 @@ bool GraphMemoryAssigner::AssignContinuousInputMemoryWithAtomicProcessDirectly(
   return true;
 }
 
+/*
+ * todo:当前只是hcom算子会设置输入需要atomic clean，且当hcom算子有多个输入时会设置连续输入，在另外一个函数中处理。
+ * 只有一个输入时在这里处理。还没有发现有其他算子会要求对输入清零
+ */
+ge::Status GraphMemoryAssigner::NonContinuousInputAtomicCleanProc() {
+  for (const auto &node : compute_graph_->GetAllNodes()) {
+    // Clean up atomic address, eg, hcom node
+    std::vector<int32_t> input_indexes;
+    // If GetListInt fail, input_indexes is empty.
+    (void)ge::AttrUtils::GetListInt(node->GetOpDesc(), ATOMIC_ATTR_INPUT_INDEX, input_indexes);
+    if (input_indexes.empty() || (input_indexes[0] != kAllInputAddrIsAtomic) ||
+        (node->GetOpDescBarePtr()->GetInputsSize() != 1U)) {
+      continue;
+    }
+    if (MemLayoutConflictUtil::IsContinuousInput(node) ) {
+      continue;
+    }
+    // check whether there is an atomic conflict between the current node and the peer out node
+    GE_ASSERT_TRUE(CheckInputIsSupportAtomic(node));
+    const auto &in_control_anchor = node->GetInControlAnchor();
+    GE_CHECK_NOTNULL(in_control_anchor);
+    for (const auto &peer_out_control_anchor : in_control_anchor->GetPeerOutControlAnchors()) {
+      GE_CHECK_NOTNULL(peer_out_control_anchor);
+      auto peer_out_node = peer_out_control_anchor->GetOwnerNode();
+      if (NodeUtils::IsLikeAtomicClean(peer_out_node)) {
+        const auto in_offset = node->GetOpDescBarePtr()->GetInputOffset().at(0);
+        int64_t in_size = 0;
+        TensorUtils::GetSize(node->GetOpDescBarePtr()->GetInputDesc(0U), in_size);
+        int64_t memory_type = RT_MEMORY_HBM;
+        GE_ASSERT_SUCCESS(GetNodeMemoryType(node, memory_type, "input"));
+        GE_ASSERT_SUCCESS(AppendAttrsToMemSetOp(peer_out_node, {node}, {in_offset}, {in_size}, memory_type),
+                          "[Set][AtomicCleanAttr]fail for node:%s", peer_out_node->GetName().c_str());
+      }
+    }
+  }
+  return SUCCESS;
+}
 ge::Status GraphMemoryAssigner::AssignContinuousInputMemoryWithAtomicProcess(const NodePtr &input_continuous_node,
                                                                              uint32_t continuous_type,
                                                                              bool reverse_refresh) {

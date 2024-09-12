@@ -50,29 +50,17 @@ void GraphMemSplitter::Split(const std::map<uint64_t, size_t> &mem_offset) {
     }
 
     int64_t mem_offset_base = static_cast<int64_t>(pre_block->HeadOffset());
-    // 如果是连续内存需要向前偏移512，hccl算子会在实际内存大小前后512位置写数据，总大小是实际大小+1024
-    bool add_continuous_memory = false;
-    if (pre_block->first_continuous_block_ && (mem_offset_base >= MEM_ALIGN_SIZE)) {
-      mem_offset_base -= MEM_ALIGN_SIZE;
-      add_continuous_memory = true;
-    }
     AddSubMemoryInfo({static_cast<int64_t>(pre_block->memory_type_), mem_offset_base,
-                      static_cast<int64_t>(block->HeadOffset() - mem_offset_base), is_fixed_addr_prior},
-                      add_continuous_memory);
+                      static_cast<int64_t>(block->HeadOffset() - mem_offset_base), is_fixed_addr_prior});
     pre_block = block;
     is_fixed_addr_prior = pre_block->is_fixed_addr_prior_;
   }
 
-  if (pre_block != nullptr) {
-    continuous_memory = pre_block->first_continuous_block_;
-  }
-
   // remaining blocks
-  AddMemoryInfo(mem_offset, continuous_memory, is_fixed_addr_prior);
+  AddMemoryInfo(mem_offset, is_fixed_addr_prior);
 }
 
-void GraphMemSplitter::AddMemoryInfo(const std::map<uint64_t, size_t> &mem_offset, bool continuous_memory,
-                                     bool is_fixed_addr_prior, bool io) {
+void GraphMemSplitter::AddMemoryInfo(const std::map<uint64_t, size_t> &mem_offset, bool is_fixed_addr_prior, bool io) {
   const auto it = mem_offset.find(RT_MEMORY_HBM);
   if (it != mem_offset.cend()) {
     if (sub_memory_infos_.empty()) {
@@ -80,24 +68,15 @@ void GraphMemSplitter::AddMemoryInfo(const std::map<uint64_t, size_t> &mem_offse
       AddSubMemoryInfo({RT_MEMORY_HBM, 0, static_cast<int64_t>(it->second), is_fixed_addr_prior});
     } else {
       int64_t mem_offset_base = sub_memory_infos_.back().mem_offset_base + sub_memory_infos_.back().mem_size;
-      if (continuous_memory && (mem_offset_base >= MEM_ALIGN_SIZE)) {
-        mem_offset_base -= MEM_ALIGN_SIZE;
-      } else {
-        continuous_memory = false;
-      }
-      AddSubMemoryInfo({RT_MEMORY_HBM, mem_offset_base, static_cast<int64_t>(it->second - mem_offset_base),
-                       is_fixed_addr_prior},
-                       continuous_memory, io);
+      AddSubMemoryInfo(
+          {RT_MEMORY_HBM, mem_offset_base, static_cast<int64_t>(it->second - mem_offset_base), is_fixed_addr_prior},
+          io);
     }
   }
 }
 
-void GraphMemSplitter::AddSubMemoryInfo(const SubMemoryInfo &sub_memory_info, bool continuous_memory, bool io) {
+void GraphMemSplitter::AddSubMemoryInfo(const SubMemoryInfo &sub_memory_info, bool io) {
   if ((sub_memory_info.mem_size > 0) || io) {
-    // 当前添加的是连续内存，mem_offset_base已经向前偏移了512，前一块内存大小需要减去512
-    if (continuous_memory && (!sub_memory_infos_.empty()) && (sub_memory_infos_.back().mem_size >= MEM_ALIGN_SIZE)) {
-      sub_memory_infos_.back().mem_size -= MEM_ALIGN_SIZE;
-    }
     sub_memory_infos_.emplace_back(sub_memory_info);
   }
 }
@@ -123,7 +102,7 @@ void GraphMemSplitter::AddIoMemoryInfo(const std::map<uint64_t, size_t> &mem_off
   }
 
   // 零拷贝大小为0也添加一个信息
-  AddMemoryInfo(mem_offset, false, false, true);
+  AddMemoryInfo(mem_offset, false, true);
 }
 
 std::vector<std::vector<int64_t>> GraphMemSplitter::GetSubMemOffsets() const {
