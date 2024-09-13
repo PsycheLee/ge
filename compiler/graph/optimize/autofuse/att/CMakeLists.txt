@@ -31,7 +31,7 @@ add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
 
 SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 SET(INSTALL_BASE_DIR "/home/jenkins/Ascend/ascend-toolkit/latest/opensdk/opensdk")
-message("INSTALL_BASE_DIR is " ${INSTALL_BASE_DIR})
+
 if (NOT DEFINED CMAKE_MODULE_PATH)
     set(CMAKE_MODULE_PATH
         ${ASCEND_3RD_LIB_PATH}/cmake/modules
@@ -50,6 +50,7 @@ endif()
 include(CMakePrintHelpers)
 message(STATUS "Variables in Att project:")
 cmake_print_variables(CMAKE_PREFIX_PATH)
+cmake_print_variables(INSTALL_BASE_DIR)
 
 find_package(SymEngine CONFIG REQUIRED)
 find_package(Boost CONFIG REQUIRED)
@@ -60,7 +61,7 @@ if(DEFINED RUN_TEST)
 endif()
 
 if(DEFINED DEFINE_ASCIR)
-message("DEFINE_ASCIR is defined")
+message(STATUS "DEFINE_ASCIR is defined")
 file(GLOB SOURCES
     ${TOP_DIR}/base/*.cpp
     ${TOP_DIR}/generator/preprocess/*.cpp
@@ -83,7 +84,7 @@ file(GLOB SOURCES
     ${TOP_DIR}/gen_tiling_impl.cpp
     )
 else()
-message("DEFINE_ASCIR is not defined")
+message(STATUS "DEFINE_ASCIR is not defined")
 file(GLOB SOURCES
     ${TOP_DIR}/base/*.cpp
     ${TOP_DIR}/generator/preprocess/*.cpp

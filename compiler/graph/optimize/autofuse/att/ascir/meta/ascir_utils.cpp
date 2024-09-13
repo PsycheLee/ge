@@ -17,12 +17,14 @@ std::string ascir::utils::IdentifierToStr(ascir::Identifier id) {
 
 static std::string DtypeToStr(ge::DataType dtype) {
   const char *TypeName[] = {
-    [ge::DT_FLOAT] = "float32",
-    [ge::DT_FLOAT16] = "float16",
+      [ge::DT_FLOAT] = "float32", [ge::DT_FLOAT16] = "float16", [ge::DT_INT8] = "int8_t",
+      [ge::DT_INT32] = "int32_t", [ge::DT_UINT8] = "uint8_t",   "",
+      [ge::DT_INT16] = "int16_t", [ge::DT_UINT16] = "uint16_t", [ge::DT_UINT32] = "uint32_t",
+      [ge::DT_INT64] = "int64_t", [ge::DT_UINT64] = "uint64_t",
   };
 
   if (dtype >= sizeof(TypeName) / sizeof(TypeName[0])) {
-      return "unknown";
+    return "unknown";
   }
   return TypeName[dtype];
 };
@@ -235,9 +237,14 @@ static std::stringstream &NodeAttrStr(std::stringstream &ss, const ascir::Graph 
 
     if (value.GetValueType() == ge::AnyValue::VT_INT) {
       ss << *value.Get<int64_t>();
+    } else if (value.GetValueType() == ge::AnyValue::VT_FLOAT) {
+      ss << *value.Get<float>();
+    } else if (value.GetValueType() == ge::AnyValue::VT_STRING) {
+      ss << *value.Get<string>();
     } else {
       ss << "Value of " << value.GetValueType();
     }
+
     ss << std::endl;
   }
 

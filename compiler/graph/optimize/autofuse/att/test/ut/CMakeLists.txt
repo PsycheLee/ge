@@ -31,6 +31,7 @@ file(GLOB SOURCES
     testcase/gen_model_info/parser/*.cpp
     testcase/gen_model_info/pass/*.cpp
     testcase/gen_model_info/*.cpp
+    testcase/ascir/*.cpp
     )
 else()
 file(GLOB SOURCES
@@ -103,6 +104,7 @@ target_link_libraries(att_ut PRIVATE
         GTest::gtest GTest::gmock GTest::gtest_main -lgcov
         att
         ascir
+        ascir_builtin_ops
         symengine
         Boost::boost
         register
