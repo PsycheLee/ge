@@ -418,6 +418,8 @@ TEST_F(TilingUT, TilingAppendWorkspace_succ) {
                 ->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
   auto context = run_context.GetContext<KernelContext>();
   EXPECT_EQ(kernel::TilingAppendWorkspace(context), ge::GRAPH_SUCCESS);
+  EXPECT_FALSE(KernelRegistry::GetInstance().FindKernelFuncs("TilingAppendWorkspace")
+                ->trace_printer(run_context).empty());
   auto res = run_context.value_holder[2].GetPointer<TypedContinuousVector<int64_t>>();
   EXPECT_EQ(res->GetSize(), 3);
   EXPECT_EQ(res->MutableData()[0], 1);

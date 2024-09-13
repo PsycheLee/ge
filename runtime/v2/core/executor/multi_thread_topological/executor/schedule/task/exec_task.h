@@ -13,6 +13,7 @@
 #include <vector>
 #include <limits>
 #include "exec_task_type.h"
+#include "ge/ge_api_types.h"
 #include "runtime/subscriber/executor_subscriber_c.h"
 #include "kernel/memory/util/link_node.h"
 #include "core/execution_data.h"

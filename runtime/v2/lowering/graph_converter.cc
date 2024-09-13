@@ -771,10 +771,9 @@ const LowerResult *LoweringComputeGraph(const ge::ComputeGraphPtr &graph, Loweri
   for (const auto &node : graph->GetDirectNode()) {
     GE_ASSERT_NOTNULL(node);
     auto lowering_reg_data = GetNodeConvertData(node);
-    if ((lowering_reg_data == nullptr) || (lowering_reg_data->converter == nullptr)) {
-      GELOGE(ge::FAILED, "Failed to get lowering func for node %s", node->GetName().c_str());
-      return nullptr;
-    }
+    GE_ASSERT_TRUE((lowering_reg_data != nullptr) && (lowering_reg_data->converter != nullptr),
+                   "Failed to get lowering func for node name[%s], node type[%s], engine[%s]",
+                   node->GetNamePtr(), node->GetTypePtr(), node->GetOpDescBarePtr()->GetOpKernelLibName().c_str());
 
     LowerInput inputs{{}, {}, &global_data};
     OrderInputs order_inputs;
@@ -784,8 +783,6 @@ const LowerResult *LoweringComputeGraph(const ge::ComputeGraphPtr &graph, Loweri
              ret.GetErrorMessage());
       return nullptr;
     }
-    GE_ASSERT_NOTNULL(lowering_reg_data);
-    GE_ASSERT_NOTNULL(lowering_reg_data->converter);
     ret = LoweringNode(node, inputs, order_inputs.ordered_inputs_list, lowering_reg_data->converter);
     if (!ret.IsSuccess()) {
       GELOGE(ge::FAILED, "Failed to lowering node %s, reason %s", node->GetName().c_str(), ret.GetErrorMessage());

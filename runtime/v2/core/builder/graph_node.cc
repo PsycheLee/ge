@@ -351,7 +351,7 @@ ge::graphStatus GraphNode::ReadInTopoInfo(const std::pair<ge::FastNode *, Node *
 }
 
 // 多线程执行器要求node执行严格按照计算图topo序，需要在topo序相邻的节点之间增加控制关系
-ge::graphStatus GraphNode::EnsureNodeExeInOrderInSubgraph(ge::ExecuteGraph *sub_exe_graph) {
+ge::graphStatus GraphNode::EnsureNodeExeInOrderInSubgraph(const ge::ExecuteGraph *sub_exe_graph) {
   std::map<int64_t, std::unordered_set<ge::FastNode *>> priority_to_target_nodes;
   for (const auto &node : sub_exe_graph->GetDirectNode()) {
     if (!IsLaunchOrHasSubGraphNode(node)) {

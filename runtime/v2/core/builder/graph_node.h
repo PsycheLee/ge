@@ -205,7 +205,7 @@ struct GraphNode {
   ge::graphStatus SetAdditionalInfo(const ge::FastNode *src_node, const ge::FastNode *dst_node, bool isAdd);
   ge::graphStatus AddAdditionalInfo(const ge::FastNode *src_node, const ge::FastNode *dst_node);
   ge::graphStatus RemoveAdditionalInfo(const ge::FastNode *src_node, const ge::FastNode *dst_node);
-  ge::graphStatus EnsureNodeExeInOrderInSubgraph(ge::ExecuteGraph *sub_exe_graph);
+  ge::graphStatus EnsureNodeExeInOrderInSubgraph(const ge::ExecuteGraph *sub_exe_graph);
 };
 }  // namespace gert
 
