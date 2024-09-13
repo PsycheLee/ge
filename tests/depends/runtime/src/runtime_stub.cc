@@ -1801,11 +1801,6 @@ RTS_API rtError_t rtDevVA2PA(uint64_t devAddr, uint64_t len, rtStream_t stm, boo
   return 0;
 }
 
-rtError_t rtStreamWaitEventWithTimeout(rtStream_t stream, rtEvent_t event, uint32_t timeout)
-{
-    return RT_ERROR_NONE;
-}
-
 rtError_t rtModelCheckCompatibility(const char_t *OmSoCVersion, const char_t *OMArchVersion) {
   if (std::string(__FUNCTION__) == g_runtime_stub_mock) {
     return -1;
