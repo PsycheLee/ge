@@ -300,3 +300,26 @@ TEST_F(UTestFusionConfigParser, fusion_switch_with_compile_level_1) {
   EXPECT_EQ(ret, false);
   ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_.clear();
 }
+
+TEST_F(UTestFusionConfigParser, fusion_switch_case) {
+  const std::string engine_name = fe::AI_CORE_NAME;
+  const std::string current_dir = "./";
+  const std::string json_path = current_dir + "plugin/opskernel/fusion_pass/config/";
+  CreateDir(json_path);
+  const std::string fileName = json_path + "fusion_config.json";
+  std::string ori_json_path = GetCodeDir() + "/test/engines/nneng/st/testcase/fusion_config_manager/builtin_config/fusion_config.json";
+  std::ifstream ifs(ori_json_path);
+  if (!ifs.is_open()) {
+    printf("open json[%s] failed, %s", ori_json_path.c_str(), strerror(errno));
+  }
+  nlohmann::json ori_json_value;
+  ifs >> ori_json_value;
+  CreateFileAndFillContent(fileName, ori_json_value, true);
+  Configuration::Instance(engine_name).lib_path_ = current_dir;
+
+  FusionConfigParserPtr fusionConfigParserPtr = std::make_unique<FusionConfigParser>(engine_name);
+  Status status = fusionConfigParserPtr->ParseFusionConfigFile();
+  EXPECT_EQ(status, SUCCESS);
+
+  system(("rm -rf " + current_dir + "plugin").c_str());
+}

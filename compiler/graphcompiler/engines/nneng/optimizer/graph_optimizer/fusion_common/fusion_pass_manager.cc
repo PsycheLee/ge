@@ -83,7 +83,7 @@ Status FusionPassManager::InitFusionPassPlugin(const std::string &engine_name) {
       }
     }
   }
-  if (Configuration::Instance(engine_name).GetRealPassFilePath(builtin_pass_file_path) == SUCCESS) {
+  if (Configuration::Instance(engine_name).GetBuiltinPassFilePath(builtin_pass_file_path) == SUCCESS) {
     if (builtin_pass_file_path.empty()) {
       FE_LOGI("Built-in pass file path is null.");
     } else {
