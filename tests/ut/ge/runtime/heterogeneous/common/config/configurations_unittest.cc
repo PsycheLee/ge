@@ -52,29 +52,31 @@ TEST_F(UtConfigurations, parse_server_info_success) {
   unsetenv("RESOURCE_CONFIG_PATH");
 }
 
+static const char* g_config_string = "{\"host\":{\
+  \"resourceType\":\"X86\",\
+  \"ctrlPanel\":{\
+    \"ipaddr\":\"192.168.1.38\",\
+    \"availPorts\":[\"1~60000\"]\
+  },\
+  \"dataPanel\":{\
+    \"ipaddr\":\"192.168.1.38\",\
+    \"availPorts\":[\"3000~5000\"]\
+  }\
+},\
+\"mode\":\"StaticAlloc\",\
+\"devList\":[\
+  {\
+    \"resourceType\":\"Ascend\",\
+    \"deviceId\":8888,\
+    \"ipaddr\":\"192.168.1.30\",\
+    \"port\":2509,\
+    \"token\":\"xxxxxxx\"\
+  }\
+]}";
+
 // host
 TEST_F(UtConfigurations, parse_config_info_from_env_success) {
-  setenv("HELPER_RES_CONFIG", "{\"host\":{\
-    \"resourceType\":\"X86\",\
-    \"ctrlPanel\":{\
-      \"ipaddr\":\"192.168.1.38\",\
-      \"availPorts\":[\"1~60000\"]\
-    },\
-    \"dataPanel\":{\
-      \"ipaddr\":\"192.168.1.38\",\
-      \"availPorts\":[\"3000~5000\"]\
-    }\
-  },\
-  \"mode\":\"StaticAlloc\",\
-  \"devList\":[\
-    {\
-      \"resourceType\":\"Ascend\",\
-      \"deviceId\":8888,\
-      \"ipaddr\":\"192.168.1.30\",\
-      \"port\":2509,\
-      \"token\":\"xxxxxxx\"\
-    }\
-  ]}", 1);
+  setenv("HELPER_RES_CONFIG", g_config_string, 1);
   setenv("ASCEND_LATEST_INSTALL_PATH", "./", 1);
   EXPECT_EQ(Configurations().InitHostInformation(), SUCCESS);
   unsetenv("HELPER_RES_CONFIG");

@@ -2361,11 +2361,11 @@ Status HeterogeneousModelExecutor::FeedRawData(const std::vector<RawData> &raw_d
 
 Status HeterogeneousModelExecutor::FeedData(const std::vector<uint32_t> &indexes, const std::vector<GeTensor> &inputs,
                                             const DataFlowInfo &info, const int32_t timeout) {
+  GE_CHK_BOOL_RET_STATUS(ExecutionRuntime::IsHeterogeneous(), FAILED, "Feed data is only support Heterogeneous.");
   GE_CHK_STATUS_RET_NOLOG(GetRedeployStatus());
   GE_CHK_BOOL_RET_STATUS(timeout >= kQueueNeverTimeout, FAILED, "timeout is invalid, must be >=%d, timeout=%d",
                          kQueueNeverTimeout, timeout);
   GELOGD("Start to feed data, size:%zu, timeout:%d", inputs.size(), timeout);
-  GE_CHK_BOOL_RET_STATUS(ExecutionRuntime::IsHeterogeneous(), FAILED, "Feed data is only support Heterogeneous.");
   ExchangeService::MsgInfo msg_info{};
   msg_info.start_time = info.GetStartTime();
   msg_info.end_time = info.GetEndTime();
@@ -2377,11 +2377,20 @@ Status HeterogeneousModelExecutor::FeedData(const std::vector<uint32_t> &indexes
   if (inputs.empty() && (!input_queue_attrs_.empty())) {
     GE_CHK_STATUS_RET_NOLOG(FeedEmptyEosData(control_info));
   } else {
+    std::vector<uint32_t> feed_indexes(indexes);
+    if (feed_indexes.empty()) {
+      feed_indexes.resize(input_queue_attrs_.size());
+      // generate feed indexes from 0
+      std::iota(feed_indexes.begin(), feed_indexes.end(), 0U);
+    }
+    // empty input is used for feed eos data
+    GE_ASSERT_TRUE(feed_indexes.size() == inputs.size(), "feed indexes size:%zu != inputs size:%zu.",
+                   feed_indexes.size(), inputs.size());
     std::map<DeployQueueAttr, std::vector<GeTensor>> fusion_inputs;
     std::map<size_t, size_t> enqueue_indexes;
-    for (size_t idx = 0U; idx < indexes.size(); ++idx) {
+    for (size_t idx = 0U; idx < feed_indexes.size(); ++idx) {
       const auto &input = inputs[idx];
-      const uint32_t i = indexes[idx];
+      const uint32_t i = feed_indexes[idx];
       GE_CHK_BOOL_RET_STATUS((i < input_queue_attrs_.size()), FAILED,
           "idx must be less than input num, idx=%zu, input num=%zu.", idx, input_queue_attrs_.size());
       const auto &queue_attr = input_queue_attrs_[i];

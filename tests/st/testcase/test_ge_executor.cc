@@ -1352,7 +1352,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_dynamic_memory) {
     {
       size_t mem_size = 0U; size_t weight_size = 0U;
       EXPECT_EQ(ge_executor_.GetMemAndWeightSize(model_data.model_data, model_data.model_len, mem_size, weight_size), SUCCESS);
-      EXPECT_EQ(model_mem_size, mem_size);
+      EXPECT_TRUE(model_mem_size == mem_size);
       EXPECT_EQ(model_weight_size, weight_size);
     }
 

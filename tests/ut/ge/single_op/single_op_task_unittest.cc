@@ -579,6 +579,7 @@ TEST_F(UtestSingleOpTask, test_blocking_aicpu_op_fail) {
     AiCpuTask aicpu_task;
     aicpu_task.SetOpDesc(op_desc);
     ASSERT_EQ(aicpu_task.SetExtInfoAndType(kernel_def.kernel_ext_info(), 0), SUCCESS);
+    RTS_STUB_RETURN_VALUE(rtStreamWaitEventWithTimeout, rtError_t, 0x78000001);
     RTS_STUB_RETURN_VALUE(rtStreamWaitEvent, rtError_t, 0x78000001);
     ASSERT_EQ(aicpu_task.LaunchKernel(stream), FAILED);
   }

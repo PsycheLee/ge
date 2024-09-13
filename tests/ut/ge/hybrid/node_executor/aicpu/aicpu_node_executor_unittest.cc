@@ -610,6 +610,7 @@ TEST_F(UtestAicpuNodeExecutor, aicpu_blocking_node_task_fail) {
     ASSERT_EQ(aicpu_node_task.LaunchTask(*node_state->GetTaskContext()), FAILED);
 
     ASSERT_EQ(aicpu_node_task.Init(hybrid_model), SUCCESS);
+    RTS_STUB_RETURN_VALUE(rtStreamWaitEventWithTimeout, rtError_t, 0x78000001);
     RTS_STUB_RETURN_VALUE(rtStreamWaitEvent, rtError_t, 0x78000001);
     ASSERT_EQ(aicpu_node_task.LaunchTask(*node_state->GetTaskContext()), FAILED);
   }
@@ -652,6 +653,7 @@ TEST_F(UtestAicpuNodeExecutor, aicpu_blocking_node_task_fail) {
     ASSERT_EQ(aicpu_tf_node_task->Init(hybrid_model), FAILED);
 
     ASSERT_EQ(aicpu_tf_node_task->Init(hybrid_model), SUCCESS);
+    RTS_STUB_RETURN_VALUE(rtStreamWaitEventWithTimeout, rtError_t, 0x78000001);
     RTS_STUB_RETURN_VALUE(rtStreamWaitEvent, rtError_t, 0x78000001);
     ASSERT_EQ(aicpu_tf_node_task->LaunchTask(*node_state->GetTaskContext()), FAILED);
   }

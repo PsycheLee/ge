@@ -132,6 +132,7 @@ Status LocalDeployer::Initialize() {
     device_info.SetNodePort(node_config.port);
     device_info.SetNodeMeshIndex(node_config.node_mesh_index);
     device_info.SetSupportFlowgw(device_config.support_flowgw);
+    device_info.SetSuperDeviceId(device_config.super_device_id);
     if (device_config.rank_id != kInvalidRankId) {
       device_info.AddRankId(device_config.rank_id);
     }
@@ -230,6 +231,7 @@ Status RemoteDeployer::InitNodeInfoByDeviceList() {
     device_info.SetNodePort(node_config_.port);
     device_info.SetNodeMeshIndex(node_config_.node_mesh_index);
     device_info.SetSupportFlowgw(device_config.support_flowgw);
+    device_info.SetSuperDeviceId(device_config.super_device_id);
     if (device_config.rank_id != kInvalidRankId) {
       device_info.AddRankId(device_config.rank_id);
     }

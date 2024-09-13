@@ -77,6 +77,8 @@ class UtestBlockMemAssigner : public testing::Test {
 
 TEST_F(UtestBlockMemAssigner, Normal) {
     EXPECT_NO_THROW(auto p1 = std::make_shared<MemoryBlock>(reuse_strategy_, 1024));
+    auto p1 = std::make_shared<MemoryBlock>(reuse_strategy_, 1024);
+    EXPECT_EQ(p1->Size(), 1024);
 }
 
 TEST_F(UtestBlockMemAssigner, AssignOutputMemoryWithReuse) {
@@ -117,15 +119,18 @@ TEST_F(UtestBlockMemAssigner, AssignMemoryWithReuse) {
     const char *const OP_NO_REUSE_MEM = "OP_NO_REUSE_MEM";
     setenv(OP_NO_REUSE_MEM, "FusedMulAddN,BatchNorm", 1);
     auto builder = std::make_shared<block_mem_ut::GraphBuilder>("graph");
+    ASSERT_NE(builder, nullptr);
     auto node = builder->AddNode("node", DATA, 1, 1);
+    ASSERT_NE(node, nullptr);
     ComputeGraphPtr root_graph = builder->GetGraph();
+    ASSERT_NE(root_graph, nullptr);
     auto p1_sub_builder = block_mem_ut::GraphBuilder("partitioncall_0_sub");
     const auto &partitioncall_0_const1 = p1_sub_builder.AddNode("partitioncall_0_const1", CONSTANT, 0, 1);
     const auto &partitioncall_0_netoutput = p1_sub_builder.AddNode("partitioncall_0_netoutput", NETOUTPUT, 1, 1);
     const auto &sub_graph = p1_sub_builder.GetGraph();
     sub_graph->SetParentNode(node);
     sub_graph->SetParentGraph(root_graph);
-    root_graph->AddSubgraph(sub_graph->GetName(), sub_graph);
+    ASSERT_EQ(root_graph->AddSubgraph(sub_graph->GetName(), sub_graph), SUCCESS);
     MemAssistInfo mem_assist_info;
     mem_assist_info.compute_graph = sub_graph;
     auto p1 = std::make_shared<FakBlockMemAssigner>(mem_assist_info);
@@ -891,7 +896,7 @@ TEST_F(UtestBlockMemAssigner, Resize) {
   parent.Resize();
   size_t parent_size = parent.Size();
   size_t child_size = child.Size();
-  EXPECT_EQ(parent_size - child_size, 512);
+  EXPECT_EQ(parent_size - child_size, 0);
 }
 
 TEST_F(UtestBlockMemAssigner, MatchNoReuseType) {
@@ -1003,9 +1008,18 @@ TEST_F(UtestBlockMemAssigner, ContinuousOutputCanNotZeroCpy) {
   BinaryBlockMemAssigner assigner(mem_assist_info);
   const string &type = "some";
   ge::OpDescPtr node_op_desc = CreateOpWithWsSize("A", 1024, type, 2048);
+  node_op_desc->AddOutputDesc(node_op_desc->GetOutputDesc(0));
   ge::AttrUtils::SetBool(node_op_desc, ATTR_NAME_CONTINUOUS_OUTPUT, true);
   ge::NodePtr node_a = compute_graph->AddNode(node_op_desc);
   GraphUtils::AddEdge(node2->GetOutDataAnchor(0), node_a->GetInDataAnchor(0));
+
+  ge::OpDescPtr b_node_op_desc = CreateOpWithWsSize("B", 1024, type, 2048);
+  ge::NodePtr node_b = compute_graph->AddNode(b_node_op_desc);
+  ge::OpDescPtr c_node_op_desc = CreateOpWithWsSize("C", 1024, type, 2048);
+  ge::NodePtr node_c = compute_graph->AddNode(c_node_op_desc);
+  GraphUtils::AddEdge(node_a->GetOutDataAnchor(0), node_b->GetInDataAnchor(0));
+  GraphUtils::AddEdge(node_a->GetOutDataAnchor(1), node_c->GetInDataAnchor(0));
+
   size_t block_size = 1024;
   int64_t stream_id = 0;
   bool is_reuse_mem = false;

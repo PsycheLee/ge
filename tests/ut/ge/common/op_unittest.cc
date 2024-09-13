@@ -29,8 +29,8 @@ class UtestOp : public testing::Test {
   }
 };
 
-TEST_F(UtestOp, Normal) {
-}
+// TEST_F(UtestOp, Normal) {
+// }
 
 }
 } // namespace ge

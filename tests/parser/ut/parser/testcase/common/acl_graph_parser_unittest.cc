@@ -120,7 +120,9 @@ TEST_F(UtestAclGraphParser, test_CheckConflictOp)
 
   caffe_op_identifier_map.clear();
   caffe_op_identifier_map.insert(std::make_pair("ge", std::make_pair(2, "ge")));
-  EXPECT_NO_THROW(op.CheckConflictOp(caffe_proto_file, custom_proto_file, caffe_op_identifier_map, custom_op_identifier_map));
+  op.CheckConflictOp(caffe_proto_file, custom_proto_file, caffe_op_identifier_map, custom_op_identifier_map);
+  EXPECT_NE(op.caffe_conflict_line_map_.size(), 0U);
+  EXPECT_NE(op.custom_repeat_line_map_.size(), 0U);
 }
 
 TEST_F(UtestAclGraphParser, test_CheckConflictIdentifier)
@@ -136,7 +138,9 @@ TEST_F(UtestAclGraphParser, test_CheckConflictIdentifier)
 
   caffe_op_identifier_map.clear();
   caffe_op_identifier_map.insert(std::make_pair(1, std::make_pair("acl", "ge")));
-  EXPECT_NO_THROW(op.CheckConflictIdentifier(caffe_proto_file, custom_proto_file, caffe_op_identifier_map, custom_op_identifier_map));
+  op.CheckConflictIdentifier(caffe_proto_file, custom_proto_file, caffe_op_identifier_map, custom_op_identifier_map);
+  EXPECT_NE(op.caffe_conflict_line_map_.size(), 0U);
+  EXPECT_NE(op.custom_repeat_line_map_.size(), 0U);
 }
 
 TEST_F(UtestAclGraphParser, test_AddCustomAndConflictLayer)
@@ -335,6 +339,7 @@ TEST_F(UtestAclGraphParser, test_operatoreq)
   fp16.val = 21504;
   int16_t int16 = fp16;
   int8 = fp16;
+  EXPECT_NE(int8, 0);
 }
 
 TEST_F(UtestAclGraphParser, test_pre_checker) {

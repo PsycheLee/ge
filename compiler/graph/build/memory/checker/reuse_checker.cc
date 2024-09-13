@@ -282,7 +282,7 @@ Status ReuseChecker::CollectNodeOffset() {
   return SUCCESS;
 }
 
-void ReuseChecker::ConstructReuseNodesMap(OffsetReuseNodes &offset_reuse_nodes_map) {
+void ReuseChecker::ConstructReuseNodesMap(OffsetReuseNodes &offset_reuse_nodes_map) const {
   auto iter = offset_reuse_nodes_map.begin();
   while (iter != offset_reuse_nodes_map.end()) {
     auto &reuse_nodes = iter->second;

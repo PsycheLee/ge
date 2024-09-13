@@ -176,6 +176,7 @@ Status ResourceManager::AddPsResources() {
       DeviceInfo device_info(node_id, node_info->GetDeviceList()[0].GetDeviceType(),
                              node_info->GetDeviceList()[0].GetDeviceId());
       device_info.SetHostIp(node_info->GetDeviceList()[0].GetHostIp()); // ipaddr of ctrl panel
+      device_info.SetSuperDeviceId(node_info->GetDeviceList()[0].GetSuperDeviceId());
       ps_info_list_.push_back(device_info);
       device_info_map_[device_info.GetNodeId()][device_info.GetDeviceId()]
                       [device_info.GetDeviceType()] = &(ps_info_list_.back());

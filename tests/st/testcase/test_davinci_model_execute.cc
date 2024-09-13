@@ -2889,7 +2889,7 @@ TEST_F(DavinciModelTest, davinci_model_error_tracking_test) {
     EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
     op_desc = nullptr;
     ErrorTracking::GetInstance().GetGraphTaskOpdescInfo(0, 0, op_desc);
-    EXPECT_EQ(op_desc, nullptr);
+    EXPECT_TRUE(op_desc == nullptr);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   GetThreadLocalContext().SetGraphOption(std::map<std::string, std::string>{{OPTION_EXEC_REUSE_ZERO_COPY_MEMORY, "1"}});

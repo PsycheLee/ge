@@ -496,7 +496,7 @@ TEST_F(ExternalAllocatorGraphTest, malloc_const_feature_success_unrefresh) {
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
   bool is_refreshable = false;
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_EQ(is_refreshable, false);
+  EXPECT_TRUE(is_refreshable == false);
 
   std::vector<uint8_t> weight_mem(weight_size, 0);
   std::vector<uint8_t> feature_mem(feature_size, 0);

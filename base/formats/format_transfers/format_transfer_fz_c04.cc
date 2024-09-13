@@ -189,7 +189,7 @@ Status TransFormatNchwToFzC04(const TransArgs &args, TransResult &result) {
   const auto p_start = trans_result_1.data.get();
   const auto p_dst = dst.get();
   auto protected_size = dst_size;
-  for (auto k = 0; k < n; k++) {
+  for (int64_t k = 0L; k < n; k++) {
     const auto cpy_ret =
         memcpy_s(PtrAdd(p_dst, static_cast<size_t>(dst_size), static_cast<size_t>(k) * static_cast<size_t>(stride)),
                  static_cast<size_t>(protected_size), p_start + (k * block), static_cast<size_t>(block));

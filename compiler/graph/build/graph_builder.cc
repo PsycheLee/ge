@@ -52,7 +52,7 @@ enum class NodeType : uint32_t {
 };
 }  // namespace
 namespace ge {
-NodeType TransferNodeType(const NodePtr &node) {
+static NodeType TransferNodeType(const NodePtr &node) {
   const std::string type = node->GetType();
   if (type == ge::DATA) {
     if (node->GetOwnerComputeGraph()->GetParentNode() == nullptr) {
@@ -69,7 +69,7 @@ NodeType TransferNodeType(const NodePtr &node) {
   return NodeType::kOthers;
 }
 
-Status HandleSubgraphNode(NodePtr &src_node, OutDataAnchorPtr &src_out_anchor) {
+static Status HandleSubgraphNode(NodePtr &src_node, OutDataAnchorPtr &src_out_anchor) {
   auto subgraph = NodeUtils::GetSubgraph(*src_node, 0);
   GE_CHECK_NOTNULL(subgraph);
   const NodePtr &net_output_node = subgraph->FindFirstNodeMatchType(NETOUTPUT);
@@ -84,7 +84,7 @@ Status HandleSubgraphNode(NodePtr &src_node, OutDataAnchorPtr &src_out_anchor) {
   return SUCCESS;
 }
 
-Status HandleSubgraphDataNode(NodePtr &src_node, OutDataAnchorPtr &src_out_anchor) {
+static Status HandleSubgraphDataNode(NodePtr &src_node, OutDataAnchorPtr &src_out_anchor) {
   uint32_t index = 0;
   if (!AttrUtils::GetInt(src_node->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, index)) {
     REPORT_INNER_ERROR("E19999", "get attr:%s failed from node:%s",
@@ -105,7 +105,7 @@ Status HandleSubgraphDataNode(NodePtr &src_node, OutDataAnchorPtr &src_out_ancho
   return SUCCESS;
 }
 
-void ConvertOpType(const ge::ComputeGraphPtr &compute_graph, const std::string &old_type, const std::string &new_type) {
+static void ConvertOpType(const ge::ComputeGraphPtr &compute_graph, const std::string &old_type, const std::string &new_type) {
   for (const auto &node : compute_graph->GetAllNodes()) {
     auto op_desc = node->GetOpDesc();
     if (op_desc->GetType() == old_type) {
@@ -114,7 +114,7 @@ void ConvertOpType(const ge::ComputeGraphPtr &compute_graph, const std::string &
   }
 }
 
-void ConvertConstOrConstantByLifecycle(const ge::ComputeGraphPtr &compute_graph) {
+static void ConvertConstOrConstantByLifecycle(const ge::ComputeGraphPtr &compute_graph) {
   bool train_flag = false;
   std::string run_mode;
   if ((GetContext().GetOption(ge::OPTION_GRAPH_RUN_MODE, run_mode) == SUCCESS) && (!run_mode.empty())) {
@@ -147,9 +147,9 @@ void ConvertConstOrConstantByLifecycle(const ge::ComputeGraphPtr &compute_graph)
   }
 }
 
-void RefreshStreamAttrs(AttrUtils::AttrHolderAdapter &&attr_holder, const int64_t total_stream_num,
-                        const int64_t main_stream_num, const int64_t event_num, const int64_t notify_num,
-                        const std::vector<uint32_t> &notify_types) {
+static void RefreshStreamAttrs(AttrUtils::AttrHolderAdapter &&attr_holder, const int64_t total_stream_num,
+                               const int64_t main_stream_num, const int64_t event_num, const int64_t notify_num,
+                               const std::vector<uint32_t> &notify_types) {
   (void)AttrUtils::SetInt(attr_holder.get(), ATTR_MODEL_STREAM_NUM, total_stream_num);
   (void)AttrUtils::SetInt(attr_holder.get(), ATTR_MODEL_EVENT_NUM, event_num);
   (void)AttrUtils::SetInt(attr_holder.get(), ATTR_MODEL_NOTIFY_NUM, notify_num);
@@ -980,15 +980,11 @@ Status GraphBuilder::AddOutputMemTypeForNode(const NodePtr &node) const {
       GE_IF_BOOL_EXEC(src_desc == nullptr, continue);
       GELOGD("[%s:%u] set attr output_memory_type %d", src_desc->GetName().c_str(), src_out_anchor->GetIdx(),
              mem_type);
-      if (!AttrUtils::SetInt(src_desc->MutableOutputDesc(src_out_anchor->GetIdx()), ATTR_OUTPUT_MEMORY_TYPE,
-                             mem_type)) {
-        REPORT_INNER_ERROR("E19999", "Set Attr:%s for node:%s(%s) out_index:%u failed",
-                           ATTR_OUTPUT_MEMORY_TYPE.c_str(), src_desc->GetName().c_str(), src_desc->GetType().c_str(),
-                           src_out_anchor->GetIdx());
-        GELOGE(INTERNAL_ERROR, "[Set][Attr] out_memory_type for [%s:%d] failed.", src_desc->GetName().c_str(),
-               src_out_anchor->GetIdx());
-        return INTERNAL_ERROR;
-      }
+      const bool ret =
+          AttrUtils::SetInt(src_desc->MutableOutputDesc(src_out_anchor->GetIdx()), ATTR_OUTPUT_MEMORY_TYPE, mem_type);
+      GE_ASSERT_TRUE(ret, "Set Attr:%s for node:%s(%s) out_index:%d failed",
+                     ATTR_OUTPUT_MEMORY_TYPE.c_str(), src_desc->GetName().c_str(), src_desc->GetType().c_str(),
+                     src_out_anchor->GetIdx());
       switch (TransferNodeType(src_node)) {
         case NodeType::kSubgraphNode:
           GE_CHK_STATUS_RET(HandleSubgraphNode(src_node, src_out_anchor),

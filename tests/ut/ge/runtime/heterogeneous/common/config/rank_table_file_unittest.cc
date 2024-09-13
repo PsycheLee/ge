@@ -44,6 +44,9 @@ TEST_F(UtRankTableParser, parse_rank_table_file_success) {
   ASSERT_EQ(information.node_config.node_mesh_index[0], 0);
   ASSERT_EQ(information.node_config.node_mesh_index[1], 0);
   ASSERT_EQ(information.node_config.device_list.size(), 3);
+  ASSERT_EQ(information.node_config.device_list[0].super_device_id, -1);
+  ASSERT_EQ(information.node_config.device_list[1].super_device_id, -1);
+  ASSERT_EQ(information.node_config.device_list[2].super_device_id, -1);
   ASSERT_EQ(information.node_config.node_type, "ATLAS800");
 }
 
@@ -70,6 +73,24 @@ TEST_F(UtRankTableParser, parse_wrong_rank_table_file) {
   std::string config_file = PathUtils::Join({data_path, "wrong_value/server/rank_table_invalid.json"});
   auto ret = ge::RankTableFileParser::ParseRankInfo(config_file, ip_to_rank);
   ASSERT_EQ(ret, ge::FAILED);
+}
+
+TEST_F(UtRankTableParser, parse_910c_rank_table_file_success) {
+  std::map<std::string, std::string> options;
+  options[OPTION_EXEC_RANK_ID] = "0";
+  ge::GetThreadLocalContext().SetGlobalOption(options);
+  ge::DeployerConfig information;
+
+  std::string config_file = PathUtils::Join({data_path, "valid/server/rank_table_file_1_2_version.json"});
+  auto ret = ge::RankTableFileParser::ParseWorkerInfo(config_file, information);
+  ASSERT_EQ(ret, ge::SUCCESS);
+  ASSERT_EQ(information.remote_node_config_list.size(), 0);
+  ASSERT_EQ(information.node_config.node_id, 0);
+  ASSERT_EQ(information.node_config.ipaddr, "172.16.10.24");
+  ASSERT_EQ(information.node_config.server_id, "90.90.97.37");
+  ASSERT_EQ(information.node_config.device_list.size(), 2);
+  ASSERT_EQ(information.node_config.device_list[0].super_device_id, 146800640);
+  ASSERT_EQ(information.node_config.device_list[1].super_device_id, 0);
 }
 }
 

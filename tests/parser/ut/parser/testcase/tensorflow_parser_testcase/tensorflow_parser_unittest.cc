@@ -2924,7 +2924,8 @@ TEST_F(UtestTensorflowParser, tensorflow_UpdateEdgesControlInfo_test)
   info.node_name = "conv_conv5/BatchNorm/batchnorm/add";
   info.description = "";
   info.scope_pass = false;
-  EXPECT_NO_THROW(model_parser.UpdateEdgesControlInfo(info));
+  model_parser.UpdateEdgesControlInfo(info);
+  EXPECT_EQ(model_parser.edges_control_map.size(), 0U);
 }
 
 TEST_F(UtestTensorflowParser, tensorflow_OptimizeSnapShot_test)
@@ -3160,7 +3161,8 @@ TEST_F(UtestTensorflowParser, tensorflow_UpdateInnerInputMap_test)
   fusion_input_nodes.insert("post_node_a");
   TensorFlowModelParser model_parser;
   GenOriginContext(&model_parser, fusion_op_name);
-  EXPECT_NO_THROW(model_parser.UpdateInnerInputMap(fusion_op_name, fusion_context, inner_nodes_name, fusion_input_nodes));
+  model_parser.UpdateInnerInputMap(fusion_op_name, fusion_context, inner_nodes_name, fusion_input_nodes);
+  EXPECT_NE(model_parser.op_node_context_map_[fusion_op_name].output_map.size(), 0U);
 }
 
 TEST_F(UtestTensorflowParser, tensorflow_UpdateInnerOutputMap_test)
@@ -3173,7 +3175,8 @@ TEST_F(UtestTensorflowParser, tensorflow_UpdateInnerOutputMap_test)
   fusion_output_nodes.insert("post_node_a");
   TensorFlowModelParser model_parser;
   GenOriginContext(&model_parser, fusion_op_name);
-  EXPECT_NO_THROW(model_parser.UpdateInnerOutputMap(fusion_op_name, fusion_context, inner_nodes_name, fusion_output_nodes));
+  model_parser.UpdateInnerOutputMap(fusion_op_name, fusion_context, inner_nodes_name, fusion_output_nodes);
+  EXPECT_NE(model_parser.op_node_context_map_[fusion_op_name].input_map.size(), 0U);
 }
 
 TEST_F(UtestTensorflowParser, tensorflow_ScopePassManager_AddPass_test)
@@ -3615,12 +3618,13 @@ TEST_F(UtestTensorflowParser, success_frameworkop_get)
   FrameworkOpOperator *frameworkOp=new FrameworkOpOperator();
   int64_t index = 1;
   std::string opdef_string = "tensorflow_parser";
-  frameworkOp->GetFrameworkType();
-  frameworkOp->GetNodeDefPkg();
+  frameworkOp->Frameworktype(0);
+  frameworkOp->NodeDefPkg("tf");
   frameworkOp->FuncDefPkg("func");
   frameworkOp->Index(index);
   frameworkOp->TfOpDef(opdef_string);
-  EXPECT_EQ(SUCCESS, SUCCESS);
+  EXPECT_EQ(frameworkOp->GetFrameworkType(), 0);
+  EXPECT_EQ(frameworkOp->GetNodeDefPkg(), "");
   delete frameworkOp;
 }
 
@@ -3650,12 +3654,11 @@ TEST_F(UtestTensorflowParser, success_operator)
   uint32_t index = 0;
   std::string type = "add";
   std::string key = "Add";
-  std::vector<int64_t> value;
-  int64_t tmp = 0;
-  value.emplace_back(tmp);
+  std::vector<int64_t> value{0};
   tfOperator.Input(in_op, index);
   tfOperator.Type(type);
   tfOperator.AttrVector(key, value);
+  EXPECT_NE(tfOperator.op_attrs_.size(), 0U);
 }
 
 TEST_F(UtestTensorflowParser, success_shapen_get)
@@ -3674,6 +3677,7 @@ TEST_F(UtestTensorflowParser, success_VarIsInitializedOpOperator_get)
   op.Name("x");
   std::vector<int64_t> value;
   op.VectorAttr("key", value);
+  EXPECT_NE(op.op_attrs_.size(), 0U);
 }
 
 TEST_F(UtestTensorflowParser, success_variable_op_get)
@@ -3684,6 +3688,7 @@ TEST_F(UtestTensorflowParser, success_variable_op_get)
   std::vector<int64_t> value;
   op.Placement("shared_name");
   op.MemType(mem_type);
+  EXPECT_NE(op.op_attrs_.size(), 0U);
 }
 
 TEST_F(UtestTensorflowParser, param_success_get)
@@ -3734,6 +3739,7 @@ TEST_F(UtestTensorflowParser, tensorflow_Pb2Json_RepeatedMessage2Json_test)
   bool enum2str = true;
   toJson.RepeatedMessage2Json((*node_def), field, reflection, black_fields, json, enum2str);
   delete field;
+  EXPECT_NE(json.size(), 0U);
 }
 
 TEST_F(UtestTensorflowParser, input_proto_real_path_success) {
@@ -4977,6 +4983,7 @@ TEST_F(UtestTensorflowParser, tensorflow_OptimizeTranspose)
   info.inputIdx = 0;
   std::map<std::string, DelTransposeInfo> transposeInfo = {{"ge", info}};
   modelParser.OptimizeTranspose(transposeInfo);
+  EXPECT_EQ(transposeInfo.begin()->second.inputIdx, 0);
 
   delete info.node_def;
   delete info.nextNodeDef;

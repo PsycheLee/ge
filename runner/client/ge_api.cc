@@ -1136,17 +1136,11 @@ uint64_t Session::GetSessionId() const {
 
 Status Session::FeedDataFlowGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, const DataFlowInfo &info,
                                   int32_t timeout) {
-  std::vector<uint32_t> feed_indexes;
-  feed_indexes.resize(inputs.size());
-  // genertate feed indexes from 0
-  std::iota(feed_indexes.begin(), feed_indexes.end(), 0U);
-  return FeedDataFlowGraph(graph_id, feed_indexes, inputs, info, timeout);
+  return FeedDataFlowGraph(graph_id, {}, inputs, info, timeout);
 }
 
 Status Session::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
                                   const std::vector<Tensor> &inputs, const DataFlowInfo &info, int32_t timeout) {
-  GE_ASSERT_TRUE(indexes.size() == inputs.size(), "indexes size:%zu != inputs size:%zu.", indexes.size(),
-                 inputs.size());
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Feed][Data]Failed because lack GEInitialize call before.");
     REPORT_INNER_ERROR("E19999", "Feed data failed because lack GEInitialize call before.");

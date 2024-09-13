@@ -268,7 +268,18 @@ void TransOpWithoutReshapeFusionPass::GetOutControlPeerAnchors(
       }
       auto iter = std::find(sub_graph_nodes_[index].begin(), sub_graph_nodes_[index].end(), peer_node);
       if (iter == sub_graph_nodes_[index].end()) {
-        if (j > 0) {
+       /*
+         opA
+          |
+        trans1 ---->opD
+          |          |
+        trans2<-----opE
+        临时方案：A-B-C-D若此链路上A所有控制输出节点，都被融合后链路的尾部算子控制，有控制边下移成环的风险。
+        转换算子一般为框架成图后插入，且insertbefore的场景的输出控制才重要。
+        因此认为链路头部的输出控制不重要，为避免成环，不处理头部转换算子的控制边
+        正式方案：控制边链接时需要遍历图，判断有成环风险后放弃融合。
+         */
+        if (j > 1U) {
           out_control_peer_in_control_anchors[index].push_back(peer_in_anchor);
         }
       } else {
@@ -1141,6 +1152,7 @@ graphStatus TransOpWithoutReshapeFusionPass::AddControlEdgeForNewTransNode(
     }
   }
 
+  // deprecated, there is no control anchor link to data anchor
   for (const auto &peer_in_anchor : out_control_peer_in_data_anchors_[index]) {
     GE_CHECK_NOTNULL(peer_in_anchor);
     GELOGI("add control edge.src:%s, dst:%s", new_trans_nodes.back()->GetName().c_str(),
@@ -1157,6 +1169,7 @@ graphStatus TransOpWithoutReshapeFusionPass::AddControlEdgeForNewTransNode(
     }
   }
 
+  // deprecated, there is no control anchor link to data anchor
   for (const auto &peer_in_anchor : out_data_peer_in_control_anchors_[index]) {
     GE_CHECK_NOTNULL(peer_in_anchor);
     GELOGI("add control edge.src:%s, dst:%s", new_trans_nodes.back()->GetName().c_str(),

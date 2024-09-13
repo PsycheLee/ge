@@ -1529,6 +1529,7 @@ Status EmbeddingServicePass::CreateDataNodeForUpdate(const ComputeGraphPtr &grap
 Status EmbeddingServicePass::CreateRemoteUpdateNode(const ComputeGraphPtr &graph, const NodePtr &old_node,
                                                     const int32_t tag_id, NodePtr &new_node,
                                                     int32_t &cur_update_tag_id) {
+  (void) cur_update_tag_id;
   auto old_op_desc = old_node->GetOpDesc();
   GE_CHECK_NOTNULL(old_op_desc);
   // create new op desc
@@ -1565,9 +1566,7 @@ Status EmbeddingServicePass::CreateRemoteUpdateNode(const ComputeGraphPtr &graph
   // set embedding attr
   // For dffm network, train and eval will repeat, tag_id for lookup
   // should avoid repeat.
-  int32_t update_tag_id = cur_update_tag_id +
-      tag_id % ge::EmbeddingServicePassManager::GetInstance().GetExecuteTimes() + kRemoteUpdateTagIdOffset;
-  GE_CHK_STATUS_RET(SetEmbeddingAttr(old_op_desc, op_desc, update_tag_id, embedding_dim),
+  GE_CHK_STATUS_RET(SetEmbeddingAttr(old_op_desc, op_desc, -1, embedding_dim),
                     "Failed to set embedding attr for op[%s].", node_name.c_str());
   GE_CHK_STATUS_RET(GetAndSetExtraAttr(old_op_desc, op_desc),
                     "Failed to set extra attr for op[%s].", node_name.c_str());

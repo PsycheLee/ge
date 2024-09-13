@@ -63,6 +63,7 @@ TEST_F(MpmcQueueParallelUnitTest, should_parallel_exec_by_one_producer_and_one_c
   std::thread ct(std::mem_fn(&MpmcQueueParallelUnitTest::consumer), this, values1);
   pt.join();
   ct.join();
+  ASSERT_LE(queue.GetSize(), QUEUE_LENGTH);
 }
 
 TEST_F(MpmcQueueParallelUnitTest, should_parallel_exec_by_one_comsumer_and_one_producer) {
@@ -70,6 +71,7 @@ TEST_F(MpmcQueueParallelUnitTest, should_parallel_exec_by_one_comsumer_and_one_p
   std::thread pt(std::mem_fn(&MpmcQueueParallelUnitTest::producer), this, items1);
   pt.join();
   ct.join();
+  ASSERT_LE(queue.GetSize(), QUEUE_LENGTH);
 }
 
 TEST_F(MpmcQueueParallelUnitTest, should_parallel_exec_by_one_producer_and_two_consumer) {
@@ -79,6 +81,7 @@ TEST_F(MpmcQueueParallelUnitTest, should_parallel_exec_by_one_producer_and_two_c
   pt.join();
   ct1.join();
   ct2.join();
+  ASSERT_LE(queue.GetSize(), QUEUE_LENGTH);
 }
 
 TEST_F(MpmcQueueParallelUnitTest, should_parallel_exec_by_two_producer_and_two_consumer) {
@@ -90,4 +93,5 @@ TEST_F(MpmcQueueParallelUnitTest, should_parallel_exec_by_two_producer_and_two_c
   pt2.join();
   ct1.join();
   ct2.join();
+  ASSERT_LE(queue.GetSize(), QUEUE_LENGTH);
 }

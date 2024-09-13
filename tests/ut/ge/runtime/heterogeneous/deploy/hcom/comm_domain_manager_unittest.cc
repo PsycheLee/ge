@@ -165,6 +165,98 @@ TEST_F(CommDomainManagerTest, run_cluster_parser_right_format) {
   ASSERT_EQ(ret_rank_table.nodes.size(), 1);
 }
 
+TEST_F(CommDomainManagerTest, GenerateNewRankTableFromClusterSpec_Success) {
+  std::string es_config_file = PathUtils::Join(
+      {EnvPath().GetAirBasePath(), "tests/ut/ge/runtime/data/valid/host/cluster_spec.json"});
+  setenv("ESCLUSTER_CONFIG_PATH", es_config_file.c_str(), 1);
+  EXPECT_EQ(ClusterSpec::GetInstance().InitClusterSpec(), SUCCESS);
+
+  DeviceInfo device_info(0, NPU, 0);
+  device_info.SetHostIp("172.16.10.24");
+  device_info.SetDeviceIp("192.168.10.254");
+  device_info.AddRankId(0);
+  ResourceManager::GetInstance().device_info_map_[0][0][NPU] = &device_info;
+  DeployerProxy::GetInstance().worker_node_ids_ = {0};
+  ResourceManager::GetInstance().AddWorkerResources();
+
+  DeviceInfo device_info1(0, CPU, 0);
+  device_info1.SetSuperDeviceId(0);
+  ResourceManager::GetInstance().device_info_map_[0][0][CPU] = &device_info1;
+  std::vector<int32_t> ps_node_ids = {0};
+  DeployerProxy::GetInstance().ps_node_ids_ = ps_node_ids;
+  ResourceManager::GetInstance().AddPsResources();
+
+  CommDomainManager domain_manager;
+  std::string rank_table_str = "";
+  std::string role_table_str = "";
+  std::map<std::string, std::string> options;
+  std::string config_file = PathUtils::Join(
+      {EnvPath().GetAirBasePath(), "tests/ut/ge/runtime/data/valid/server/rank_table_file_1_2_version.json"});
+  options[OPTION_EXEC_RANK_TABLE_FILE] = config_file;
+  options[OPTION_EXEC_RANK_ID] = "0";
+  setenv("RANK_ID", "0", 1);
+  ge::GetThreadLocalContext().SetGlobalOption(options);
+  EXPECT_EQ(Configurations::GetInstance().InitHostInformation(), SUCCESS);
+  auto ret1 = domain_manager.GenerateRankTableFromClusterSpec(rank_table_str, role_table_str);
+  EXPECT_EQ(ret1, SUCCESS);
+
+  std::string rank_table = domain_manager.GetRankTable();
+  std::string role_table = domain_manager.GetRoleTable();
+  domain_manager.DestroyRankTable();
+  std::map<std::string, std::string> null_options;
+  ge::GetThreadLocalContext().SetGlobalOption(null_options);
+  DeployerProxy::GetInstance().Finalize();
+  ResourceManager::GetInstance().Finalize();
+  ClusterSpec::GetInstance().Finalize();
+  Configurations::GetInstance().Finalize();
+  unsetenv("ESCLUSTER_CONFIG_PATH");
+  unsetenv("RANK_ID");
+}
+
+TEST_F(CommDomainManagerTest, GenerateNewRankTableFromClusterSpec_FAILED) {
+  std::string es_config_file = PathUtils::Join(
+      {EnvPath().GetAirBasePath(), "tests/ut/ge/runtime/data/valid/host/cluster_spec.json"});
+  setenv("ESCLUSTER_CONFIG_PATH", es_config_file.c_str(), 1);
+  EXPECT_EQ(ClusterSpec::GetInstance().InitClusterSpec(), SUCCESS);
+
+  DeviceInfo device_info(0, NPU, 0);
+  device_info.SetHostIp("172.16.10.24");
+  device_info.SetDeviceIp("192.168.10.254");
+  device_info.AddRankId(0);
+  ResourceManager::GetInstance().device_info_map_[0][0][NPU] = &device_info;
+  DeployerProxy::GetInstance().worker_node_ids_ = {0};
+  ResourceManager::GetInstance().AddWorkerResources();
+
+  DeviceInfo device_info1(0, CPU, 0);
+  device_info1.SetSuperDeviceId(0);
+  ResourceManager::GetInstance().device_info_map_[0][0][CPU] = &device_info1;
+  std::vector<int32_t> ps_node_ids = {0};
+  DeployerProxy::GetInstance().ps_node_ids_ = ps_node_ids;
+  ResourceManager::GetInstance().AddPsResources();
+  CommDomainManager domain_manager;
+  std::string rank_table_str = "";
+  std::string role_table_str = "";
+  std::map<std::string, std::string> options;
+  std::string config_file = PathUtils::Join(
+      {EnvPath().GetAirBasePath(), "tests/ut/ge/runtime/data/valid/server/rank_table_file_1_2_not_fit.json"});
+  options[OPTION_EXEC_RANK_TABLE_FILE] = config_file;
+  options[OPTION_EXEC_RANK_ID] = "0";
+  setenv("RANK_ID", "0", 1);
+  ge::GetThreadLocalContext().SetGlobalOption(options);
+  EXPECT_EQ(Configurations::GetInstance().InitHostInformation(), SUCCESS);
+  auto ret1 = domain_manager.GenerateRankTableFromClusterSpec(rank_table_str, role_table_str);
+  EXPECT_NE(ret1, SUCCESS);
+
+  std::map<std::string, std::string> null_options;
+  ge::GetThreadLocalContext().SetGlobalOption(null_options);
+  DeployerProxy::GetInstance().Finalize();
+  ResourceManager::GetInstance().Finalize();
+  ClusterSpec::GetInstance().Finalize();
+  Configurations::GetInstance().Finalize();
+  unsetenv("ESCLUSTER_CONFIG_PATH");
+  unsetenv("RANK_ID");
+}
+
 TEST_F(CommDomainManagerTest, GenerateRankTableFromClusterSpec_Success) {
   std::string es_config_file = PathUtils::Join(
       {EnvPath().GetAirBasePath(), "tests/ut/ge/runtime/data/valid/host/cluster_spec.json"});
@@ -235,10 +327,5 @@ TEST_F(CommDomainManagerTest, DeployRankSize) {
   EXPECT_EQ(domain_manager.SetHcomRankTable(rank_table), SUCCESS);
   MmpaStub::GetInstance().Reset();
   mock_handle = nullptr;
-}
-
-TEST_F(CommDomainManagerTest, DestroyRankTable_Run_Success) {
-  CommDomainManager domain_manager;
-  EXPECT_NO_THROW(domain_manager.DestroyRankTable());
 }
 }  // namespace ge

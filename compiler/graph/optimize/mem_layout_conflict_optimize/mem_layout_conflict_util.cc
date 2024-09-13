@@ -451,6 +451,11 @@ bool MemLayoutConflictUtil::IsContinuousInput(const Node *node) {
 
 bool MemLayoutConflictUtil::IsContinuousOutput(const NodePtr &node) {
   GE_ASSERT_NOTNULL(node);
+  return IsContinuousOutput(node.get());
+}
+
+bool MemLayoutConflictUtil::IsContinuousOutput(const Node *node) {
+  GE_ASSERT_NOTNULL(node);
   const auto op_desc = node->GetOpDescBarePtr();
   GE_ASSERT_NOTNULL(op_desc);
   bool is_output_continuous = false;
