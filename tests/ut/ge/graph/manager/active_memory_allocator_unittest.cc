@@ -47,14 +47,14 @@ TEST_F(UtestActiveMemoryAllocatorTest, RemoveAllocatorByDeviceId_DeviceAbsent) {
   auto allocator_origin = SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(1, 0);
   SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().RemoveAllocator(1, 2);
   auto allocator_new = SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(1, 0);
-  EXPECT_EQ(allocator_new, allocator_origin);
+  EXPECT_TRUE(allocator_new == allocator_origin);
 }
 
 TEST_F(UtestActiveMemoryAllocatorTest, RemoveAllocatorByDeviceId_SessionIdAbsent) {
   auto allocator_origin = SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(1, 0);
   SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().RemoveAllocator(2, 2);
   auto allocator_new = SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(1, 0);
-  EXPECT_EQ(allocator_new, allocator_origin);
+  EXPECT_TRUE(allocator_new == allocator_origin);
 }
 
 TEST_F(UtestActiveMemoryAllocatorTest, RemoveAllocatorBySessionId_Success) {
@@ -68,5 +68,5 @@ TEST_F(UtestActiveMemoryAllocatorTest, RemoveAllocatorBySessionId_SessionIdAbsen
   auto allocator_origin = SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(1, 0);
   SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().RemoveAllocator(2);
   auto allocator_new = SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(1, 0);
-  EXPECT_EQ(allocator_new, allocator_origin);
+  EXPECT_TRUE(allocator_new == allocator_origin);
 }

@@ -68,6 +68,6 @@ TEST_F(CpuTasksTest, testExecuteModeCheckSupported) {
   g_runtime_stub_mock = "rtCpuKernelLaunch";
   is_supported = false;
   ret = CpuTasks::ExecuteCheckSupported("gatherDequeue", is_supported);
-  EXPECT_EQ(is_supported, false);
+  EXPECT_TRUE(is_supported == false);
 }
 }  // namespace ge

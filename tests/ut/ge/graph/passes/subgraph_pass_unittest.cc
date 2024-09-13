@@ -780,6 +780,6 @@ TEST_F(UtestGraphPassesSubgraphPass, hcom_to_netoutput_discard_reuse_input_attr)
   bool after_reuse_flag = false;
   TensorUtils::GetReuseInput(subgraph->FindNode("output_1_input_0_Memcpy")->GetOpDesc()->GetOutputDesc(0),
                              after_reuse_flag);
-  EXPECT_EQ(after_reuse_flag, false);
+  EXPECT_TRUE(after_reuse_flag == false);
 }
 }  // namespace ge

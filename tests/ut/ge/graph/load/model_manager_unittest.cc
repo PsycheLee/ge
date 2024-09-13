@@ -1106,7 +1106,7 @@ TEST_F(UtestModelManagerModelManager, test_DynamicModel_GetModelMemAndWeightSize
   size_t weight_size = 0U;
   auto ret = ModelManager::GetModelMemAndWeightSize(data, mem_size, weight_size);
   delete [] (uint8_t *)data.model_data;
-  EXPECT_EQ(mem_size, 0U);
+  EXPECT_TRUE(mem_size == 0U);
   EXPECT_EQ(weight_size, 15U);
   EXPECT_EQ(ret, SUCCESS);
 }
@@ -1186,11 +1186,11 @@ TEST_F(UtestModelManagerModelManager, GetModelByCmd_Invalid) {
   uint32_t model_id = std::numeric_limits<uint32_t>::max();
   Command command;
   EXPECT_EQ(ModelManager::GetModelIdByCmd(command, model_id), PARAM_INVALID);
-  EXPECT_EQ(model_id, std::numeric_limits<uint32_t>::max());
+  EXPECT_TRUE(model_id == std::numeric_limits<uint32_t>::max());
 
   command.cmd_params.push_back(string("not model Id"));
   EXPECT_EQ(ModelManager::GetModelIdByCmd(command, model_id), PARAM_INVALID);
-  EXPECT_EQ(model_id, std::numeric_limits<uint32_t>::max());
+  EXPECT_TRUE(model_id == std::numeric_limits<uint32_t>::max());
 }
 
 TEST_F(UtestModelManagerModelManager, testParserPara) {

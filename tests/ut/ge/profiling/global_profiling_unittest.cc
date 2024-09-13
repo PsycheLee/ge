@@ -71,8 +71,8 @@ TEST_F(GlobalProfilingUT, RegisterStringOk) {
   auto ins = GlobalProfilingWrapper::GetInstance();
   const auto name_idx = ins->RegisterString("NodeName1");
   const auto type_idx = ins->RegisterString("InferShape");
-  EXPECT_EQ(ins->RegisterString("NodeName1"), name_idx);
-  EXPECT_EQ(ins->RegisterString("InferShape"), type_idx);
+  EXPECT_TRUE(ins->RegisterString("NodeName1") == name_idx);
+  EXPECT_TRUE(ins->RegisterString("InferShape") == type_idx);
 }
 TEST_F(GlobalProfilingUT, RegisterCallbackWorkOk) {
   ge::char_t current_path[MMPA_MAX_PATH] = {'\0'};

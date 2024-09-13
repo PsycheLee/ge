@@ -683,7 +683,7 @@ TEST_F(UtestTaskGeneratorTest, AutoFindBpOpIndex) {
   profiling_point2.bp_index = -1;
   ProfilingTaskUtils profiling_task_utils2({});
   EXPECT_EQ(profiling_task_utils2.AutoFindBpOpIndex(graph, profiling_point2, all_reduce_nodes), SUCCESS);
-  EXPECT_EQ(profiling_point2.bp_index, -1);
+  EXPECT_TRUE(profiling_point2.bp_index == -1);
   ProfilingExit();
 }
 

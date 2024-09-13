@@ -275,7 +275,7 @@ TEST_F(UtestTransopWithoutReshapeFusionPass, SetRemainNode) {
   bool val = false;
   op_desc = trans->GetOpDesc();
   op_desc->TryGetExtAttr(std::string("node_remain"), val);
-  EXPECT_EQ(val, false);
+  EXPECT_TRUE(val == false);
 }
 
 TEST_F(UtestTransopWithoutReshapeFusionPass, remove_all_duplicate_trans_op) {

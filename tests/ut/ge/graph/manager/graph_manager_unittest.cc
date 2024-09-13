@@ -4033,14 +4033,14 @@ TEST_F(UtestGraphManagerTest, GetCompiledGraphSummary_failed) {
     // mem size check
     size_t size = 0;
     EXPECT_EQ(summary->GetConstMemorySize(size), FAILED);
-    EXPECT_EQ(size, 0);
+    EXPECT_TRUE(size == 0);
 
     EXPECT_EQ(summary->GetFeatureMemorySize(size), FAILED);
-    EXPECT_EQ(size, 0);
+    EXPECT_TRUE(size == 0);
 
     // refreshable feature memorymem size check
     EXPECT_EQ(summary->GetRefreshableFeatureMemorySize(size), FAILED);
-    EXPECT_EQ(size, 0);
+    EXPECT_TRUE(size == 0);
 
     // refreshable feature memorymem size check
     EXPECT_EQ(summary->GetFixedFeatureMemorySize(size), SUCCESS);
@@ -4050,16 +4050,16 @@ TEST_F(UtestGraphManagerTest, GetCompiledGraphSummary_failed) {
     // check refreshable
     bool refreshable = false;
     EXPECT_EQ(summary->GetFeatureMemoryBaseRefreshable(refreshable), FAILED);
-    EXPECT_EQ(refreshable, false);
+    EXPECT_TRUE(refreshable == false);
   }
 
   {
     // check event/stream num
     size_t num = 0;
     EXPECT_EQ(summary->GetStreamNum(num), FAILED);
-    EXPECT_EQ(num, 0);
+    EXPECT_TRUE(num == 0);
     EXPECT_EQ(summary->GetEventNum(num), FAILED);
-    EXPECT_EQ(num, 0);
+    EXPECT_TRUE(num == 0);
   }
 
   {

@@ -389,7 +389,7 @@ TEST(UtestGraphPassesHcclMemcpyPass, CheckRWConflict_VarDirectConnectToPartition
   }
   GraphOptimize graph_optimizer1;
   EXPECT_EQ(graph_optimizer1.CheckRWConflict(graph, has_conflict), SUCCESS);
-  EXPECT_EQ(has_conflict, true);
+  EXPECT_TRUE(has_conflict == true);
 }
 
 TEST(UtestGraphPassesHcclMemcpyPass, HandleMemoryRWConflictWithSubgraphs) {

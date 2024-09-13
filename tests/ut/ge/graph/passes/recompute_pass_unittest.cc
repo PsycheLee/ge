@@ -261,12 +261,12 @@ TEST_F(UtestRecomputePass, test_normal_graph) {
     if (node->GetName() == "z") {
       bool is_recompute = false;
       (void)ge::AttrUtils::GetBool(node->GetOpDesc(), "_recompute", is_recompute);
-      EXPECT_EQ(is_recompute, false);
+      EXPECT_TRUE(is_recompute == false);
     }
     if (node->GetName() == "pow") {
       bool is_recompute = false;
       (void)ge::AttrUtils::GetBool(node->GetOpDesc(), "_recompute", is_recompute);
-      EXPECT_EQ(is_recompute, false);
+      EXPECT_TRUE(is_recompute == false);
     }
     if (node->GetName() == "Reshape_ReshapeRecoveryPass_1") {
       bool is_backward = false;

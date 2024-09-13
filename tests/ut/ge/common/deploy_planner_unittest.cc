@@ -346,7 +346,7 @@ TEST_F(DeployPlannerTest, GetEndpointFullName) {
   auto full_name_1 = deploy_planner.GetEndpointFullName(endpoint_info, q_idx);
   auto full_name_2 = deploy_planner.GetEndpointFullName(endpoint_info, q_idx);
   EXPECT_EQ(full_name_1, "deploy_planner.auto_generated:0");
-  EXPECT_EQ(full_name_2, full_name_1);
+  EXPECT_TRUE(full_name_2 == full_name_1);
 
   DeployPlanner deploy_planner2(nullptr);
   auto full_name_3 = deploy_planner2.GetEndpointFullName(endpoint_info, q_idx);

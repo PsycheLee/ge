@@ -97,7 +97,7 @@ TEST_F(UtestHcomUtil, test_GetHcomP2pCount_unsupport) {
   auto ret = ge::HcomOmeUtil::GetHcomP2pCount(op_desc->GetOutputDesc(0), HCCL_DATA_TYPE_FP32,
                                            HcomOperationType::HCOM_OP_TYPE_BROADCAST, count);
   EXPECT_EQ(ret, PARAM_INVALID);
-  EXPECT_EQ(count, 0);
+  EXPECT_TRUE(count == 0);
 }
 
 TEST_F(UtestHcomUtil, test_GetHcomCount_succ_2) {

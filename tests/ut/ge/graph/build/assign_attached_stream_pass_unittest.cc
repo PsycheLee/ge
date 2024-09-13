@@ -915,7 +915,7 @@ TEST_F(UtestAssignAttachedStreamPass, Case3_V2) {
   // 通信域g1内的relu3,relu4 分配了一样的attached stream id
   EXPECT_EQ(relu3->GetOpDescBarePtr()->GetAttachedStreamIds().size(), 1);
   EXPECT_EQ(relu4->GetOpDescBarePtr()->GetAttachedStreamIds().size(), 1);
-  EXPECT_EQ(relu4->GetOpDescBarePtr()->GetAttachedStreamIds()[0], relu4->GetOpDescBarePtr()->GetAttachedStreamIds()[0]);
+  EXPECT_EQ(relu3->GetOpDescBarePtr()->GetAttachedStreamIds()[0], relu4->GetOpDescBarePtr()->GetAttachedStreamIds()[0]);
 
   // 两个通信域的流不同， 虽然通信域的attached stream key一样
   EXPECT_NE(relu1->GetOpDescBarePtr()->GetAttachedStreamIds()[0], relu3->GetOpDescBarePtr()->GetAttachedStreamIds()[0]);

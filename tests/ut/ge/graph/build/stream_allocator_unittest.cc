@@ -1076,7 +1076,7 @@ TEST_F(UtestStreamAllocator, test_multi_dims_with_huge_task_num) {
       int32_t recv_id = -1;
       AttrUtils::GetInt(in_ctrl_nodes.at(0)->GetOpDescBarePtr(), "event_id", recv_id);
       EXPECT_TRUE(recv_id >= 0);
-      EXPECT_EQ(send_id, recv_id);
+      EXPECT_TRUE(send_id == recv_id);
     }
   }
 }
@@ -1307,8 +1307,8 @@ TEST_F(UtestStreamAllocator, single_stream_allow_rts_fail) {
   uint32_t max_stream_count = 0U;
   uint32_t max_task_count = 0U;
   EXPECT_NE(allocator.GetMaxStreamAndTask(false, max_stream_count, max_task_count), SUCCESS);
-  EXPECT_EQ(max_stream_count, 0U);
-  EXPECT_EQ(max_task_count, 0U);
+  EXPECT_TRUE(max_stream_count == 0U);
+  EXPECT_TRUE(max_task_count == 0U);
   g_runtime_stub_mock = "";
 }
 

@@ -28,7 +28,7 @@ TEST_F(UtestReusableStreamAllocator, dynamic_graph_reuse_stream_succ) {
   rtStream_t rt_stream2 = nullptr;
   // different model id, can reuse rt_stream1
   EXPECT_EQ(allocator->GetOrCreateRtStream(rt_stream2, 1, 0, RT_STREAM_DEFAULT, 2), 0);
-  EXPECT_EQ(rt_stream1, rt_stream2);
+  EXPECT_TRUE(rt_stream1 == rt_stream2);
   rtStream_t rt_stream3 = nullptr;
   // same model id with rt_stream1, can not reuse rt_stream1, create new stream
   EXPECT_EQ(allocator->GetOrCreateRtStream(rt_stream3, 0, 0, RT_STREAM_DEFAULT, 2), 0);

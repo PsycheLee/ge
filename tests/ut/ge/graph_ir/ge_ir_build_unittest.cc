@@ -414,7 +414,7 @@ TEST(UtestIrCommon, transfer_shape_to_range_succ) {
                                                  dynamic_batch_size, dynamic_image_size,
                                                  dynamic_dims);
   EXPECT_EQ(ret, ge::SUCCESS);
-  EXPECT_EQ(input_shape, "");
+  EXPECT_TRUE(input_shape == "");
   EXPECT_EQ(input_shape_range, "data:[-1,1~3,244,244];data1:[1~2,3,2]");
 
   input_shape = "data1:-1,1,244,244;data2:-1,3,2";
@@ -423,7 +423,7 @@ TEST(UtestIrCommon, transfer_shape_to_range_succ) {
                                           dynamic_batch_size, dynamic_image_size,
                                           dynamic_dims);
   EXPECT_EQ(ret, ge::SUCCESS);
-  EXPECT_EQ(input_shape, "");
+  EXPECT_TRUE(input_shape == "");
   EXPECT_EQ(input_shape_range, "data1:[-1,1,244,244];data2:[-1,3,2]");
 
   input_shape = "-1,1~3,244,244;1~2,3,2";
@@ -432,7 +432,7 @@ TEST(UtestIrCommon, transfer_shape_to_range_succ) {
                                           dynamic_batch_size, dynamic_image_size,
                                           dynamic_dims);
   EXPECT_EQ(ret, ge::SUCCESS);
-  EXPECT_EQ(input_shape, "");
+  EXPECT_TRUE(input_shape == "");
   EXPECT_EQ(input_shape_range, "[-1,1~3,244,244],[1~2,3,2]");
 
   input_shape = "2,244,244;1,3,2";
@@ -441,8 +441,8 @@ TEST(UtestIrCommon, transfer_shape_to_range_succ) {
                                           dynamic_batch_size, dynamic_image_size,
                                           dynamic_dims);
   EXPECT_EQ(ret, ge::SUCCESS);
-  EXPECT_EQ(input_shape, "2,244,244;1,3,2");
-  EXPECT_EQ(input_shape_range, "");
+  EXPECT_TRUE(input_shape == "2,244,244;1,3,2");
+  EXPECT_TRUE(input_shape_range == "");
 
   input_shape = "data:-1,1,244,244;data1:1,3,2";
   input_shape_range = "";
@@ -451,8 +451,8 @@ TEST(UtestIrCommon, transfer_shape_to_range_succ) {
                                           dynamic_batch_size, dynamic_image_size,
                                           dynamic_dims);
   EXPECT_EQ(ret, ge::SUCCESS);
-  EXPECT_EQ(input_shape, "data:-1,1,244,244;data1:1,3,2");
-  EXPECT_EQ(input_shape_range, "");
+  EXPECT_TRUE(input_shape == "data:-1,1,244,244;data1:1,3,2");
+  EXPECT_TRUE(input_shape_range == "");
 
   input_shape = "";
   input_shape_range = "data:[-1,1,244,244];data1:[1,3,2]";
@@ -461,8 +461,8 @@ TEST(UtestIrCommon, transfer_shape_to_range_succ) {
                                           dynamic_batch_size, dynamic_image_size,
                                           dynamic_dims);
   EXPECT_EQ(ret, ge::SUCCESS);
-  EXPECT_EQ(input_shape, "");
-  EXPECT_EQ(input_shape_range, "data:[-1,1,244,244];data1:[1,3,2]");
+  EXPECT_TRUE(input_shape == "");
+  EXPECT_TRUE(input_shape_range == "data:[-1,1,244,244];data1:[1,3,2]");
 
   input_shape = "data1;data2:-1,3,2";
   input_shape_range = "";
@@ -512,8 +512,8 @@ TEST(UtestIrCommon, transfer_shape_to_range_succ) {
                                           dynamic_batch_size, dynamic_image_size,
                                           dynamic_dims);
   EXPECT_EQ(ret, ge::SUCCESS);
-  EXPECT_EQ(input_shape, "");
-  EXPECT_EQ(input_shape_range, "data1:[-1,1,244,244];data2:[-1,3,2]");
+  EXPECT_TRUE(input_shape == "");
+  EXPECT_TRUE(input_shape_range == "data1:[-1,1,244,244];data2:[-1,3,2]");
 
   input_shape = "data2:1~3,3,2";
   input_shape_range = "";
@@ -682,8 +682,8 @@ TEST(UtestIrBuild, aclgrphConvertToWeightRefreshableGraphs) {
     }
   }
   EXPECT_EQ(variable_cnt, 2);
-  EXPECT_EQ(assign_cnt, 0);
-  EXPECT_EQ(if_cnt, 0);
+  EXPECT_TRUE(assign_cnt == 0);
+  EXPECT_TRUE(if_cnt == 0);
 
   for (auto &node : split_graphs.var_init_graph.GetAllNodes()) {
     AscendString tmp_name;
@@ -702,7 +702,7 @@ TEST(UtestIrBuild, aclgrphConvertToWeightRefreshableGraphs) {
   }
   EXPECT_EQ(variable_cnt, 4);
   EXPECT_EQ(assign_cnt, 2);
-  EXPECT_EQ(if_cnt, 0);
+  EXPECT_TRUE(if_cnt == 0);
 
   for (auto &node : split_graphs.var_update_graph.GetAllNodes()) {
     AscendString tmp_name;

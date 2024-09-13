@@ -298,7 +298,7 @@ TEST_F(LowerExeGraphFromModelUT, check_is_dynamic_model) {
             ge::SUCCESS);
   bool is_dynamic_model = true;
   ASSERT_EQ(IsDynamicModel(save_om_file_name.c_str(), is_dynamic_model), ge::GRAPH_SUCCESS);
-  EXPECT_EQ(is_dynamic_model, true);
+  EXPECT_TRUE(is_dynamic_model == true);
 }
 
 TEST_F(LowerExeGraphFromModelUT, load_data_from_file_fail) {

@@ -106,8 +106,8 @@ TEST_F(UtestCondBranchV1Pass, common_cond_branch_v1) {
     }
   }
 
-  EXPECT_EQ(switch_num, 0);
-  EXPECT_EQ(merge_num, 0);
+  EXPECT_TRUE(switch_num == 0);
+  EXPECT_TRUE(merge_num == 0);
   EXPECT_EQ(cast_num, 1);
   EXPECT_EQ(stream_switch_num, 2);
   EXPECT_EQ(memcpy_num, 2);

@@ -1099,7 +1099,7 @@ TEST_F(UtestDavinciModel, init_data_op_subgraph) {
 
   EXPECT_EQ(model.input_addrs_list_.size(), 0);
   EXPECT_EQ(model.output_addrs_list_.size(), 0);
-  EXPECT_EQ(data_op_index, 0);
+  EXPECT_TRUE(data_op_index == 0);
   EXPECT_TRUE(data_by_index.empty());
 }
 
@@ -2902,7 +2902,7 @@ TEST_F(UtestDavinciModel, get_total_memsize_exclude_zero_copy) {
   model.runtime_param_.zero_copy_size = 2048;
   int64_t total_useful_size = 0;
   EXPECT_EQ(model.GetTotalMemSizeExcludeZeroCopy(total_useful_size), FAILED);
-  EXPECT_EQ(total_useful_size, 0);
+  EXPECT_TRUE(total_useful_size == 0);
   model.runtime_param_.zero_copy_size = 512;
   EXPECT_EQ(model.GetTotalMemSizeExcludeZeroCopy(total_useful_size), SUCCESS);
   EXPECT_EQ(total_useful_size, 512);
@@ -4738,7 +4738,7 @@ TEST_F(UtestDavinciModel, SuperKernelUpdateTaskId_fail) {
   g_runtime_stub_mock = "rtModelGetTaskId";
   model.SuperKernelUpdateTaskId(skt_task_id);
 
-  EXPECT_EQ(skt_task_id, 0);
+  EXPECT_TRUE(skt_task_id == 0);
 }
 
 TEST_F(UtestDavinciModel, CheckModelNoInputAndOutput) {

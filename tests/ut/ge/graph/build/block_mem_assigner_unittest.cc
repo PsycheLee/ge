@@ -1058,7 +1058,7 @@ TEST_F(UtestBlockMemAssigner, DataOutDiffStream) {
   mem_assigner.AssignMemoryWithReuse(range_ceils);
   int64_t sub_stream_id = ge::kInvalidStreamId;
   ge::AttrUtils::GetInt(a->GetOpDesc(), ge::ATTR_NAME_SUB_STREAM_ID, sub_stream_id);
-  EXPECT_EQ(sub_stream_id, ge::kInvalidStreamId);
+  EXPECT_TRUE(sub_stream_id == ge::kInvalidStreamId);
 }
 
 TEST_F(UtestBlockMemAssigner, DataOutSameStream) {

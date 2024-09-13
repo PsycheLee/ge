@@ -917,7 +917,7 @@ TEST_F(UtestGraphMemAssigner, GetAtomicMemSetInputSize) {
   EXPECT_EQ(graph_mem_assigner.GetAtomicMemSetInputSize(node, memset_node, need_clean_atomic_inputs_size,
                                                         atomic_input_indexes),
             SUCCESS);
-  EXPECT_EQ(need_clean_atomic_inputs_size, 0);
+  EXPECT_TRUE(need_clean_atomic_inputs_size == 0);
 }
 
 TEST_F(UtestGraphMemAssigner, CheckContinuousMemType) {

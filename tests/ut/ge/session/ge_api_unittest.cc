@@ -535,7 +535,7 @@ TEST_F(UtestGeApi, ge_session_info_test) {
   uint64_t var_size = 0;
   std::map<uint32_t, std::vector<uint64_t>> graphs_mem_info;
   GetSessionMemInfo(session.GetSessionId(), var_size, graphs_mem_info);
-  EXPECT_EQ(var_size, 0);
+  EXPECT_TRUE(var_size == 0);
   for (auto item : graphs_mem_info) {
     for (auto mem : item.second) {
       EXPECT_EQ(mem, 0);
