@@ -36,6 +36,28 @@ using std::vector;
 using fe::StringUtils;
 
 namespace fe {
+namespace {
+bool GetTensorName(SupportedFormatAndDtype &info, const string &input_or_output, uint32_t index,
+                   const IndexNameMap &index_name_map, string &name) {
+  std::ostringstream reason_oss;
+  auto index_name_map_iter = index_name_map.find(index);
+  if (index_name_map_iter == index_name_map.end()) {
+    reason_oss << "the name of " << input_or_output << " [" << index << "] is not found";
+    info.reason = reason_oss.str();
+    REPORT_FE_ERROR("[ChkSpt][FEChk][GetTensorNm]Can not find the %s index %u in map whose size is %zu",
+                    input_or_output.c_str(), index, info.input_index_name_map.size());
+    return false;
+  }
+  name = index_name_map_iter->second;
+  return true;
+}
+
+void SetReason(string reason_str, OpNotSupportedReasonID id, UnSupportedReason &reason) {
+  reason.reason += reason_str;
+  reason.reason_id = static_cast<uint64_t>(id);
+}
+} // namespace
+
 /*
  *  @namespace fe
  *  @brief   check specified GeAttrValue::ValueType of op_desc_attr.Value() is in info_op_attr.vector<Values>
@@ -798,7 +820,7 @@ bool SubOpsStore::CheckInputSupported(const ge::NodePtr &node, uint32_t input_si
     if (input_index_name_map_iter == info.input_index_name_map.cend()) {
       reason_oss << "the name of input[" << in_index << "] is not found";
       info.reason = reason_oss.str();
-      REPORT_FE_ERROR("[ChkSpt][FEChk][ChkInSpt] Can not find the input index %d in map whose size is %zu",
+      REPORT_FE_ERROR("[ChkSpt][FEChk][ChkInSpt] Can not find the input index %u in map whose size is %zu",
                       in_index, info.input_index_name_map.size());
       return false;
     }
@@ -847,21 +869,6 @@ bool SubOpsStore::CheckOutputSupported(const ge::NodePtr &node, uint32_t output_
       return false;
     }
   }
-  return true;
-}
-
-bool GetTensorName(SupportedFormatAndDtype &info, const string &input_or_output, uint32_t index,
-                   const IndexNameMap &index_name_map, string &name) {
-  std::ostringstream reason_oss;
-  auto index_name_map_iter = index_name_map.find(index);
-  if (index_name_map_iter == index_name_map.end()) {
-    reason_oss << "the name of " << input_or_output << " [" << index << "] is not found";
-    info.reason = reason_oss.str();
-    REPORT_FE_ERROR("[ChkSpt][FEChk][GetTensorNm]Can not find the %s index %d in map whose size is %zu",
-                    input_or_output.c_str(), index, info.input_index_name_map.size());
-    return false;
-  }
-  name = index_name_map_iter->second;
   return true;
 }
 
@@ -978,11 +985,6 @@ bool SubOpsStore::CheckAllTensorsSupportedAccurateMode(const ge::NodePtr &node, 
   }
   info.reason = "The format and dtype is not precisely equivalent to format and dtype in op information library";
   return false;
-}
-
-void SetReason(string reason_str, OpNotSupportedReasonID id, UnSupportedReason &reason) {
-  reason.reason += reason_str;
-  reason.reason_id = static_cast<uint64_t>(id);
 }
 
 bool SubOpsStore::CheckOpSupported(const ge::NodePtr &node_ptr, const bool &is_dynamic_impl,

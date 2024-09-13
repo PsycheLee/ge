@@ -26,10 +26,6 @@ const std::set<std::string> kTransOpTypeSet = {TRANSDATA, CAST, TRANSPOSE, RESHA
 bool IsTransOpType(const string &op_type) {
   return kTransOpTypeSet.count(op_type) != 0;
 }
-}
-TransNodeMerging::TransNodeMerging() {}
-
-TransNodeMerging::~TransNodeMerging() {}
 
 bool CheckAxisC(ge::DataType original_data_type, int64_t multiply_result1, int64_t multiply_result2, int64_t dims1,
                 int64_t dims2) {
@@ -165,6 +161,118 @@ bool CheckTwoTransposePermAttrValid(const ge::OpDescPtr &src_op_desc, const ge::
   return true;
 }
 
+void UpdateAttrNames(ge::OpDescPtr dst_op_desc, ge::OpDescPtr old_src_op_desc, ge::OpDescPtr new_src_op_desc) {
+  auto src_name_of_dst_node = dst_op_desc->GetSrcName();
+  auto input_name_of_dst_node = dst_op_desc->GetInputName();
+
+  vector<string> new_src_name;
+  vector<string> new_input_name;
+
+  auto old_src_name = old_src_op_desc->GetName();
+  auto new_name = new_src_op_desc->GetName();
+  if (src_name_of_dst_node.size() == 0) {
+    new_src_name.push_back(new_name);
+  } else {
+    for (auto iter = src_name_of_dst_node.begin(); iter != src_name_of_dst_node.end(); iter++) {
+      if (*iter != old_src_name) {
+        new_src_name.push_back(*iter);
+      } else {
+        new_src_name.push_back(new_name);
+      }
+    }
+  }
+
+  if (input_name_of_dst_node.size() == 0) {
+    new_input_name.push_back(new_name);
+  } else {
+    for (auto iter = input_name_of_dst_node.begin(); iter != input_name_of_dst_node.end(); iter++) {
+      if (*iter != old_src_name) {
+        new_input_name.push_back(*iter);
+      } else {
+        new_input_name.push_back(new_name);
+      }
+    }
+  }
+
+  dst_op_desc->SetSrcName(new_src_name);
+  dst_op_desc->SetInputName(new_input_name);
+}
+
+Status RemoveNodeAndEdges(const BasicInfoForRemovingNode &info, bool father_node_nullflag,
+                          std::stack<uint32_t> &in_anchor_index_stack, ge::ComputeGraph &fused_graph) {
+  /* Third: Remove node itself from graph. */
+  /* If we encounter multiple peer in anchors, we cannot remove the node. So
+   * we remove the anchor relation between node and it's father, and add a
+   * edge between node and it's father's father.
+   */
+  if (info.dst_in_anchor_size_of_node == 1) {
+    if (ge::GraphUtils::IsolateNode(info.node, {0}) != ge::GRAPH_SUCCESS) {
+      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] [3]:Failed to remove edge from [%s] to [%s].",
+                      info.src_op_desc->GetNamePtr(), info.node->GetNamePtr());
+      return FAILED;
+    }
+    FE_LOGD("[Trans][Merge] Isolate Node %s.", info.node->GetNamePtr());
+
+    if (ge::GraphUtils::RemoveNodeWithoutRelink(fused_graph.shared_from_this(), info.node) != ge::GRAPH_SUCCESS) {
+      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] Graph[%s]: fail to remove node[%s, %s]).",
+                      fused_graph.GetName().c_str(), info.node->GetNamePtr(), info.node->GetTypePtr());
+      return FAILED;
+    }
+    uint32_t new_in_anchor_index = info.src_out_anchor->GetPeerInDataAnchors().size() - 1;
+    in_anchor_index_stack.push(new_in_anchor_index);
+    FE_LOGD("[Trans][Merge] Remove node (name [%s] type [%s])!", info.node->GetNamePtr(), info.node->GetTypePtr());
+  } else {
+    // relink data edge
+    if (ge::GraphUtils::RemoveEdge(info.out_anchor_of_node, info.dst_in_anchor) != ge::GRAPH_SUCCESS) {
+      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] [1]:Failed to remove edge from [%s] to [%s].",
+                      info.node->GetNamePtr(), info.dst_node->GetNamePtr());
+      return FAILED;
+    }
+    FE_LOGD("[Trans][Merge] Remove edge from [%s] to [%s].", info.node->GetNamePtr(), info.dst_node->GetNamePtr());
+
+    bool result = info.src_out_anchor != nullptr &&
+            ge::GraphUtils::AddEdge(info.src_out_anchor, info.dst_in_anchor) != ge::GRAPH_SUCCESS;
+    if (result) {
+      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] [2]:Failed to add edge from [%s] to [%s].",
+                      info.src_op_desc->GetNamePtr(), info.dst_node->GetNamePtr());
+      return FAILED;
+    }
+
+    // relink control edges
+    if (info.node->GetInControlAnchor() != nullptr && !info.node->GetInControlAnchor()->IsPeerOutAnchorsEmpty()) {
+      for (const ge::OutControlAnchorPtr &out_ctrl_anchor :
+           info.node->GetInControlAnchor()->GetPeerOutControlAnchors()) {
+        (void)ge::GraphUtils::AddEdge(out_ctrl_anchor, info.dst_node->GetInControlAnchor());
+      }
+    }
+    if (info.node->GetOutControlAnchor() != nullptr &&
+        !info.node->GetOutControlAnchor()->GetPeerInControlAnchors().empty()) {
+      for (const ge::InControlAnchorPtr &in_ctrl_anchor : info.node->GetOutControlAnchor()->GetPeerInControlAnchors()) {
+        (void)ge::GraphUtils::AddEdge(info.src_node->GetOutControlAnchor(), in_ctrl_anchor);
+      }
+    }
+
+    if (info.src_out_anchor->GetPeerInDataAnchors().empty()) {
+      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] Anchor %d's peer in data anchor is empty.",
+                      info.src_out_anchor->GetIdx());
+      return FAILED;
+    }
+    FE_LOGD("[Trans][Merge] Add edge from [%s] to [%s].",
+            info.src_op_desc->GetNamePtr(), info.dst_node->GetNamePtr());
+
+    FE_LOGI("We keep node (name [%s] type [%s]) in graph because its output has [%zu] peer input anchors.",
+            info.node->GetNamePtr(), info.node->GetTypePtr(), info.dst_in_anchor_size_of_node);
+    uint32_t new_in_anchor_index = info.src_out_anchor->GetPeerInDataAnchors().size() - 1;
+    in_anchor_index_stack.push(new_in_anchor_index);
+  }
+  UpdateAttrNames(info.dst_op_desc, info.node->GetOpDesc(), info.src_op_desc);
+  return SUCCESS;
+}
+} // namespace
+TransNodeMerging::TransNodeMerging() {}
+
+TransNodeMerging::~TransNodeMerging() {}
+
 bool TransNodeMerging::CheckTwoTransOpDescMergable(const ge::NodePtr &src_node,
                                                    const ge::NodePtr &dst_node,
                                                    const std::vector<ge::NodePtr> &origin_cast_list,
@@ -255,43 +363,6 @@ bool TransNodeMerging::CheckTwoTransOpDescMergable(const ge::NodePtr &src_node,
   }
 }
 
-void UpdateAttrNames(ge::OpDescPtr dst_op_desc, ge::OpDescPtr old_src_op_desc, ge::OpDescPtr new_src_op_desc) {
-  auto src_name_of_dst_node = dst_op_desc->GetSrcName();
-  auto input_name_of_dst_node = dst_op_desc->GetInputName();
-
-  vector<string> new_src_name;
-  vector<string> new_input_name;
-
-  auto old_src_name = old_src_op_desc->GetName();
-  auto new_name = new_src_op_desc->GetName();
-  if (src_name_of_dst_node.size() == 0) {
-    new_src_name.push_back(new_name);
-  } else {
-    for (auto iter = src_name_of_dst_node.begin(); iter != src_name_of_dst_node.end(); iter++) {
-      if (*iter != old_src_name) {
-        new_src_name.push_back(*iter);
-      } else {
-        new_src_name.push_back(new_name);
-      }
-    }
-  }
-
-  if (input_name_of_dst_node.size() == 0) {
-    new_input_name.push_back(new_name);
-  } else {
-    for (auto iter = input_name_of_dst_node.begin(); iter != input_name_of_dst_node.end(); iter++) {
-      if (*iter != old_src_name) {
-        new_input_name.push_back(*iter);
-      } else {
-        new_input_name.push_back(new_name);
-      }
-    }
-  }
-
-  dst_op_desc->SetSrcName(new_src_name);
-  dst_op_desc->SetInputName(new_input_name);
-}
-
 Status TransNodeMerging::MergeAllTransOps(ge::ComputeGraph &fused_graph,
                                           const std::vector<ge::NodePtr> &origin_cast_list,
                                           const bool check_list_flag) {
@@ -325,77 +396,6 @@ Status TransNodeMerging::MergeAllTransOps(ge::ComputeGraph &fused_graph,
     }
   }
   FE_LOGD("Merging trans op successfully for graph[%s].", fused_graph.GetName().c_str());
-  return SUCCESS;
-}
-
-Status RemoveNodeAndEdges(const BasicInfoForRemovingNode &info, bool father_node_nullflag,
-                          std::stack<uint32_t> &in_anchor_index_stack, ge::ComputeGraph &fused_graph) {
-  /* Third: Remove node itself from graph. */
-  /* If we encounter multiple peer in anchors, we cannot remove the node. So
-   * we remove the anchor relation between node and it's father, and add a
-   * edge between node and it's father's father.
-   */
-  if (info.dst_in_anchor_size_of_node == 1) {
-    if (ge::GraphUtils::IsolateNode(info.node, {0}) != ge::GRAPH_SUCCESS) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] [3]:Failed to remove edge from [%s] to [%s].",
-                      info.src_op_desc->GetNamePtr(), info.node->GetNamePtr());
-      return FAILED;
-    }
-    FE_LOGD("[Trans][Merge] Isolate Node %s.", info.node->GetNamePtr());
-
-    if (ge::GraphUtils::RemoveNodeWithoutRelink(fused_graph.shared_from_this(), info.node) != ge::GRAPH_SUCCESS) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] Graph[%s]: fail to remove node[%s, %s]).",
-                      fused_graph.GetName().c_str(), info.node->GetNamePtr(), info.node->GetTypePtr());
-      return FAILED;
-    }
-    uint32_t new_in_anchor_index = info.src_out_anchor->GetPeerInDataAnchors().size() - 1;
-    in_anchor_index_stack.push(new_in_anchor_index);
-    FE_LOGD("[Trans][Merge] Remove node (name [%s] type [%s])!", info.node->GetNamePtr(), info.node->GetTypePtr());
-  } else {
-    // relink data edge
-    if (ge::GraphUtils::RemoveEdge(info.out_anchor_of_node, info.dst_in_anchor) != ge::GRAPH_SUCCESS) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] [1]:Failed to remove edge from [%s] to [%s].",
-                      info.node->GetNamePtr(), info.dst_node->GetNamePtr());
-      return FAILED;
-    }
-    FE_LOGD("[Trans][Merge] Remove edge from [%s] to [%s].", info.node->GetNamePtr(), info.dst_node->GetNamePtr());
-
-    bool result = info.src_out_anchor != nullptr &&
-            ge::GraphUtils::AddEdge(info.src_out_anchor, info.dst_in_anchor) != ge::GRAPH_SUCCESS;
-    if (result) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] [2]:Failed to add edge from [%s] to [%s].",
-                      info.src_op_desc->GetNamePtr(), info.dst_node->GetNamePtr());
-      return FAILED;
-    }
-
-    // relink control edges
-    if (info.node->GetInControlAnchor() != nullptr && !info.node->GetInControlAnchor()->IsPeerOutAnchorsEmpty()) {
-      for (const ge::OutControlAnchorPtr &out_ctrl_anchor :
-           info.node->GetInControlAnchor()->GetPeerOutControlAnchors()) {
-        (void)ge::GraphUtils::AddEdge(out_ctrl_anchor, info.dst_node->GetInControlAnchor());
-      }
-    }
-    if (info.node->GetOutControlAnchor() != nullptr &&
-        !info.node->GetOutControlAnchor()->GetPeerInControlAnchors().empty()) {
-      for (const ge::InControlAnchorPtr &in_ctrl_anchor : info.node->GetOutControlAnchor()->GetPeerInControlAnchors()) {
-        (void)ge::GraphUtils::AddEdge(info.src_node->GetOutControlAnchor(), in_ctrl_anchor);
-      }
-    }
-
-    if (info.src_out_anchor->GetPeerInDataAnchors().empty()) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] Anchor %d's peer in data anchor is empty.",
-                      info.src_out_anchor->GetIdx());
-      return FAILED;
-    }
-    FE_LOGD("[Trans][Merge] Add edge from [%s] to [%s].",
-            info.src_op_desc->GetNamePtr(), info.dst_node->GetNamePtr());
-
-    FE_LOGI("We keep node (name [%s] type [%s]) in graph because its output has [%zu] peer input anchors.",
-            info.node->GetNamePtr(), info.node->GetTypePtr(), info.dst_in_anchor_size_of_node);
-    uint32_t new_in_anchor_index = info.src_out_anchor->GetPeerInDataAnchors().size() - 1;
-    in_anchor_index_stack.push(new_in_anchor_index);
-  }
-  UpdateAttrNames(info.dst_op_desc, info.node->GetOpDesc(), info.src_op_desc);
   return SUCCESS;
 }
 

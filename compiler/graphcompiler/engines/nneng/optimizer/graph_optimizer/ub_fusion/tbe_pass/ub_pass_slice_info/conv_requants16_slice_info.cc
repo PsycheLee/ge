@@ -20,6 +20,7 @@ Status ConvRequantS16SliceInfo::ModifySliceInfoByPattern(const ge::NodePtr &fusi
                                                          const vector<ge::NodePtr> &fusion_nodes,
                                                          OpCalcInfo &op_calc_info, size_t &input_size,
                                                          const bool &is_head_fusion) {
+  (void) fusion_nodes;
   size_t req_index = -1;
   size_t x1_index = -1;
   if (is_head_fusion) {

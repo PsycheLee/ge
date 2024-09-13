@@ -21,6 +21,12 @@
 namespace fe {
 class FusionGraphMerge;
 using FusionGraphMergePtr = std::shared_ptr<FusionGraphMerge>;
+
+Status CopyOutputSliceInfo(const ffts::ThreadSliceMap &a, size_t output_index, const ffts::ThreadSliceMapPtr &b,
+                           bool &is_consistent);
+void CopyBasicInfo(const ffts::ThreadSliceMap &a, const ffts::ThreadSliceMapPtr &b);
+Status CopyInputSliceInfo(const ffts::ThreadSliceMap &a, size_t input_index, const ffts::ThreadSliceMapPtr &b);
+
 class FusionGraphMerge {
  public:
   FusionGraphMerge(const std::string &scope_attr, const GraphCommPtr &graph_comm_ptr);
@@ -40,6 +46,7 @@ class FusionGraphMerge {
   Status MergeFusionNodeL2Info(const ge::ComputeGraph &fusion_graph);
 
   virtual Status AfterMergeFusionGraph(ge::ComputeGraph &graph) {
+    (void) graph;
     return SUCCESS;
   }
 

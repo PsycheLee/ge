@@ -180,11 +180,12 @@ Status L2FusionAllocation::AllocateInputData(const TensorL2AllocMap &tensor_l2_a
       continue;
     }
 
-    count_iter->second--;
-    FE_CHECK(count_iter->second < 0,
+    FE_CHECK(count_iter->second <= 0,
              REPORT_FE_ERROR("[StreamOpt][L2Opt][AllocInData] Count map value %zu is zero, id is %zu",
                              count_iter->second, it->first),
              return FAILED);
+    count_iter->second--;
+
     TensorL2AllocMap::const_iterator alloc_iter = tensor_l2_alloc_map.find(it->first);
     FE_LOGD("The size of tensor l2 alloc info is %zu.", tensor_l2_alloc_map.size());
     if (alloc_iter != tensor_l2_alloc_map.end()) {
@@ -204,7 +205,7 @@ Status L2FusionAllocation::InitDataAlloc(const TensorL2DataInfo &l2_data, const 
   tensor_alloc_info.pre_L2_page_offset_base = -1;
   if ((static_cast<int64_t>(max_page_num) - static_cast<int64_t>(page_num_left) < 0) ||
       (static_cast<int64_t>(max_page_num) - static_cast<int64_t>(page_num_left) > UINT8_MAX)) {
-    REPORT_FE_ERROR("[StreamOpt][L2Opt][InitDataAlloc] Fail to init l2 alloc info, max_page_num %d, page_num_left %d.",
+    REPORT_FE_ERROR("[StreamOpt][L2Opt][InitDataAlloc] Fail to init l2 alloc info, max_page_num %u, page_num_left %d.",
                     max_page_num, page_num_left);
     return FAILED;
   }

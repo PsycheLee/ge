@@ -41,6 +41,9 @@ extern Status SetSparsityCompressWeightShape(const ge::OpDescPtr &conv_desc, con
 Status RefreshConvShapeForSpasity(const ge::OpDescPtr &conv_desc);
 
 Status RefreshCompressShapeForSpasity(const ge::OpDescPtr &conv_desc, const ge::OpDescPtr &compress_opdesc);
+
+ge::GeShape ReshapeConvWeight(const ge::GeShape &src_shape,
+                              const ge::Format &src_format);
 }  // namespace fe
 
 #endif

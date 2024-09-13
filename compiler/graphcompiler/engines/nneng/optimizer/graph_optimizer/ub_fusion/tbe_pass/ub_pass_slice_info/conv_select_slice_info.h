@@ -20,6 +20,7 @@
 namespace fe {
 class ConvSelectSliceInfo : public UbPassSliceInfoBase {
  protected:
+ using UbPassSliceInfoBase::ModifySliceInfoByPattern;
   Status ModifySliceInfoByPattern(const ge::NodePtr &fusion_node, const vector<ge::NodePtr> &fusion_nodes,
                                   OpCalcInfo &op_calc_info, size_t &input_size, const bool &is_head_fusion) override;
 };

@@ -59,6 +59,7 @@ using PrecisonReduceCheckFunc = std::function<bool(const bool &, const fe::Preci
 using PrecisonReduceCheckFuncArray =
     std::array<PrecisonReduceCheckFunc, static_cast<size_t>(PrecisionReduceType::INVALID)>;
 using FormatDtypeQuerierPtr = std::shared_ptr<FormatDtypeQuerier>;
+
 /**
  * @brief Store ops kernel info of only one specific implement.
  * FEOpsKernelInfoStore consists of at most 8 SubOpsStore

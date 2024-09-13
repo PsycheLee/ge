@@ -352,7 +352,7 @@ Status FusionConfigParser::ParseFusionConfigFile() {
   FE_LOGD("Begin to parse fusion config file for [%s].", engine_name_.c_str());
   FE_TIMECOST_START(ParseFusionConfigFile);
 
-  string built_in_fusion_config_json_file = Configuration::Instance(engine_name_).GetRealFusionConfigFilePath();
+  string built_in_fusion_config_json_file = Configuration::Instance(engine_name_).GetBuiltInFusionConfigFilePath();
   string custom_fusion_config_json_file = FEContextUtils::GetFusionSwitchFilePath();
   if (is_first_init_) {
     is_first_init_ = false;

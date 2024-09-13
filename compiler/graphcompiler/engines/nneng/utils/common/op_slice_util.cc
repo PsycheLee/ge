@@ -16,6 +16,100 @@
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 
 namespace fe {
+namespace {
+bool IsScalarInputShape(const ge::GeShape& shape) {
+  return shape.IsScalar() || (shape.GetDimNum() == 1 && shape.GetDim(0) == 1);
+}
+
+Status SetElemWiseSliceInfoExCheckParam(const ge::OpDesc::Vistor<ge::GeTensorDescPtr> &op_input_desc_list,
+                                        const ge::OpDesc::Vistor<ge::GeTensorDescPtr> &op_output_desc_list,
+                                        int32_t &intput_more_dims_idx, int32_t &input_more_dims_size, int32_t &diff) {
+  if (op_input_desc_list.size() != 2) {
+    FE_LOGW("SetElemWiseSliceInfoExCheckParam has %zu input, not equal to 2.", op_input_desc_list.size());
+    return FAILED;
+  }
+  if (op_output_desc_list.size() != 1) {
+    FE_LOGW("SetElemWiseSliceInfoExCheckParam has %zu output, not equal to 1.", op_output_desc_list.size());
+    return FAILED;
+  }
+
+  auto &input0_shape = op_input_desc_list.at(0)->GetShape();
+  auto &input1_shape = op_input_desc_list.at(1)->GetShape();
+  int32_t input0_dim_size = static_cast<int32_t>(input0_shape.GetDimNum());
+  int32_t input1_dim_size = static_cast<int32_t>(input1_shape.GetDimNum());
+  if (input0_dim_size == input1_dim_size) {
+    FE_LOGW("SetElemWiseSliceInfoExCheckParam input0's size equal to input1's size %d", input0_dim_size);
+    return FAILED;
+  }
+  if (IsScalarInputShape(input0_shape) || IsScalarInputShape(input1_shape)) {
+    FE_LOGW("SetElemWiseSliceInfoExCheckParam has scalar input.");
+    return FAILED;
+  }
+  bool is_input0_more = input0_dim_size > input1_dim_size;
+  intput_more_dims_idx = is_input0_more ? 0 : 1;
+  input_more_dims_size = is_input0_more ? input0_dim_size : input1_dim_size;
+  int32_t out_dim_size = static_cast<int32_t>(op_output_desc_list.at(0)->GetShape().GetDims().size());
+  if (input_more_dims_size != out_dim_size) {
+    FE_LOGW("SetElemWiseSliceInfoExCheckParam input_more_dims_size:%d != out_dim_size:%d",
+            input_more_dims_size, out_dim_size);
+    return FAILED;
+  }
+  diff = std::abs(input0_dim_size - input1_dim_size);
+  return SUCCESS;
+}
+
+void InitializeStrategy(const ge::OpDescPtr &op_desc, size_t size, bool is_input,
+                        vector<vector<int64_t>> &all_strategies) {
+  for (size_t i = 0; i < size; i++) {
+    FE_LOGD("Add strategy for tensor %zu.", i);
+    ge::GeTensorDescPtr tensor_desc = is_input ? op_desc->MutableInputDesc(i) : op_desc->MutableOutputDesc(i);
+    if (tensor_desc == nullptr) {
+      continue;
+    }
+    size_t dim_num = tensor_desc->GetShape().GetDimNum();
+    vector<int64_t> default_st(dim_num, 0);
+    all_strategies.emplace_back(default_st);
+  }
+}
+
+void GenOneStrategy(size_t tensor_index, const std::vector<int64_t>& axis,
+                    const ge::GeTensorDescPtr& tensor_desc,
+                    vector<vector<int64_t>> &all_strategies) {
+  if (tensor_index >= all_strategies.size()) {
+    FE_LOGW("tensor index %zu is larger than the size of strategies(%zu).",
+            tensor_index, all_strategies.size());
+    return;
+  }
+  vector<int64_t> one_strategy;
+  size_t dim_num = tensor_desc->GetShape().GetDimNum();
+  for (size_t i = 0; i < dim_num; i++) {
+    if (std::find(axis.begin(), axis.end(), static_cast<int64_t>(i)) != axis.end()) {
+      one_strategy.push_back(1);
+    } else {
+      one_strategy.push_back(0);
+    }
+  }
+
+  all_strategies[tensor_index] = one_strategy;
+}
+
+void SetCutInfoAttr(const ge::OpDescPtr &op_desc, size_t size, bool is_input,
+                    const vector<vector<int64_t>> &all_strategies) {
+  for (size_t i = 0; i < size; i++) {
+    auto tensor_desc =
+        is_input ? op_desc->MutableInputDesc(i) : op_desc->MutableOutputDesc(i);
+    if (tensor_desc == nullptr) {
+      continue;
+    }
+    FE_LOGD("Set cut_info for input %zu.", i);
+    vector<vector<int64_t>> current_stgy;
+    (void)ge::AttrUtils::GetListListInt(tensor_desc, "_cut_info", current_stgy);
+    current_stgy.emplace_back(all_strategies[i]);
+    (void)ge::AttrUtils::SetListListInt(tensor_desc, "_cut_info", current_stgy);
+  }
+}
+} // namespace
+
 const size_t kSplitSize = 2;
 const int8_t kAxisHIndex = 2;
 const int8_t kAxisWIndex = 3;
@@ -427,10 +521,6 @@ void OpSliceUtil::SetMultiAxisSplitMap(AxisSplitMap& axis_split_map,
   SetOutputSplitInfo(axis_split_map, output_index, output_axis, sup_sw);
 }
 
-bool IsScalarInputShape(const ge::GeShape& shape) {
-  return shape.IsScalar() || (shape.GetDimNum() == 1 && shape.GetDim(0) == 1);
-}
-
 Status OpSliceUtil::CheckElemwiseInputAndOutputNum(ge::OpDescPtr op_desc_ptr, const bool &has_scalar,
                                                    const size_t &dim_size, const ge::Format &op_output_format) {
   auto op_input_desc_list = op_desc_ptr->GetAllInputsDescPtr();
@@ -472,43 +562,6 @@ Status OpSliceUtil::CheckElemwiseInputAndOutputNum(ge::OpDescPtr op_desc_ptr, co
     }
   }
   FE_LOGD("Check input and output info for node[%s] successfully.", op_desc_ptr->GetName().c_str());
-  return SUCCESS;
-}
-
-Status SetElemWiseSliceInfoExCheckParam(const ge::OpDesc::Vistor<ge::GeTensorDescPtr> &op_input_desc_list,
-                                        const ge::OpDesc::Vistor<ge::GeTensorDescPtr> &op_output_desc_list,
-                                        int32_t &intput_more_dims_idx, int32_t &input_more_dims_size, int32_t &diff) {
-  if (op_input_desc_list.size() != 2) {
-    FE_LOGW("SetElemWiseSliceInfoExCheckParam has %zu input, not equal to 2.", op_input_desc_list.size());
-    return FAILED;
-  }
-  if (op_output_desc_list.size() != 1) {
-    FE_LOGW("SetElemWiseSliceInfoExCheckParam has %zu output, not equal to 1.", op_output_desc_list.size());
-    return FAILED;
-  }
-
-  auto &input0_shape = op_input_desc_list.at(0)->GetShape();
-  auto &input1_shape = op_input_desc_list.at(1)->GetShape();
-  int32_t input0_dim_size = static_cast<int32_t>(input0_shape.GetDimNum());
-  int32_t input1_dim_size = static_cast<int32_t>(input1_shape.GetDimNum());
-  if (input0_dim_size == input1_dim_size) {
-    FE_LOGW("SetElemWiseSliceInfoExCheckParam input0's size equal to input1's size %d", input0_dim_size);
-    return FAILED;
-  }
-  if (IsScalarInputShape(input0_shape) || IsScalarInputShape(input1_shape)) {
-    FE_LOGW("SetElemWiseSliceInfoExCheckParam has scalar input.");
-    return FAILED;
-  }
-  bool is_input0_more = input0_dim_size > input1_dim_size;
-  intput_more_dims_idx = is_input0_more ? 0 : 1;
-  input_more_dims_size = is_input0_more ? input0_dim_size : input1_dim_size;
-  int32_t out_dim_size = static_cast<int32_t>(op_output_desc_list.at(0)->GetShape().GetDims().size());
-  if (input_more_dims_size != out_dim_size) {
-    FE_LOGW("SetElemWiseSliceInfoExCheckParam input_more_dims_size:%d != out_dim_size:%d",
-            input_more_dims_size, out_dim_size);
-    return FAILED;
-  }
-  diff = std::abs(input0_dim_size - input1_dim_size);
   return SUCCESS;
 }
 
@@ -902,57 +955,6 @@ void OpSliceUtil::ModifyAxex(std::vector<int64_t> &axes_vec, const int64_t &dim_
     }
   }
   return;
-}
-
-void InitializeStrategy(const ge::OpDescPtr &op_desc, size_t size, bool is_input,
-                        vector<vector<int64_t>> &all_strategies) {
-  for (size_t i = 0; i < size; i++) {
-    FE_LOGD("Add strategy for tensor %zu.", i);
-    ge::GeTensorDescPtr tensor_desc = is_input ? op_desc->MutableInputDesc(i) : op_desc->MutableOutputDesc(i);
-    if (tensor_desc == nullptr) {
-      continue;
-    }
-    size_t dim_num = tensor_desc->GetShape().GetDimNum();
-    vector<int64_t> default_st(dim_num, 0);
-    all_strategies.emplace_back(default_st);
-  }
-}
-
-void GenOneStrategy(size_t tensor_index, const std::vector<int64_t>& axis,
-                    const ge::GeTensorDescPtr& tensor_desc,
-                    vector<vector<int64_t>> &all_strategies) {
-  if (tensor_index >= all_strategies.size()) {
-    FE_LOGW("tensor index %zu is larger than the size of strategies(%zu).",
-            tensor_index, all_strategies.size());
-    return;
-  }
-  vector<int64_t> one_strategy;
-  size_t dim_num = tensor_desc->GetShape().GetDimNum();
-  for (size_t i = 0; i < dim_num; i++) {
-    if (std::find(axis.begin(), axis.end(), static_cast<int64_t>(i)) != axis.end()) {
-      one_strategy.push_back(1);
-    } else {
-      one_strategy.push_back(0);
-    }
-  }
-
-  all_strategies[tensor_index] = one_strategy;
-}
-
-void SetCutInfoAttr(const ge::OpDescPtr &op_desc, size_t size, bool is_input,
-                    const vector<vector<int64_t>> &all_strategies) {
-  for (size_t i = 0; i < size; i++) {
-    auto tensor_desc =
-        is_input ? op_desc->MutableInputDesc(i) : op_desc->MutableOutputDesc(i);
-    if (tensor_desc == nullptr) {
-      continue;
-    }
-    FE_LOGD("Set cut_info for input %zu.", i);
-    vector<vector<int64_t>> current_stgy;
-    (void)ge::AttrUtils::GetListListInt(tensor_desc, "_cut_info", current_stgy);
-    current_stgy.emplace_back(all_strategies[i]);
-    (void)ge::AttrUtils::SetListListInt(tensor_desc, "_cut_info", current_stgy);
-  }
 }
 
 Status OpSliceUtil::SetOpCutInfoOnTensor(const ge::OpDescPtr &op_desc, const OpCalcInfo &op_calc_info) {

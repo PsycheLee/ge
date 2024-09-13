@@ -20,6 +20,8 @@ Status ConvDequantS16SliceInfo::ModifySliceInfoByPattern(const ge::NodePtr &fusi
                                                          OpCalcInfo &op_calc_info, size_t &input_size,
                                                          const bool &is_head_fusion) {
   // if dequant node's deq_scale input is vector, no need to add split info
+  (void) fusion_nodes;
+  (void) is_head_fusion;
   ge::GeTensorDesc deq_scale_tensor = fusion_node->GetOpDesc()->GetInputDesc(FIRST_INDEX);
   if (deq_scale_tensor.GetOriginShape().GetDims().size() <= MIN_INPUT_NUM) {
     return SUCCESS;

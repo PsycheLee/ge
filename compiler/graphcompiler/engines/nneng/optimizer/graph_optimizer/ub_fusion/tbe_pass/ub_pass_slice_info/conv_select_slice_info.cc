@@ -16,6 +16,10 @@ Status ConvSelectSliceInfo::ModifySliceInfoByPattern(const ge::NodePtr &fusion_n
                                                      const vector<ge::NodePtr> &fusion_nodes,
                                                      OpCalcInfo &op_calc_info, size_t &input_size,
                                                      const bool &is_head_fusion) {
+  (void) fusion_node;
+  (void) input_size;
+  (void) is_head_fusion;
+  (void) fusion_nodes;
   std::vector<int64_t> axis_cut_h = {2};
   std::vector<int64_t> axis_cut_w = {3};
   // Del Hcut info and Wcut info from select split info

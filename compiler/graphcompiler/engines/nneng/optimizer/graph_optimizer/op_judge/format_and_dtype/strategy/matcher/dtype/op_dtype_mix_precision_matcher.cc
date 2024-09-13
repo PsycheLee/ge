@@ -19,6 +19,7 @@ OpDtypeMixPrecisionMatcher::~OpDtypeMixPrecisionMatcher() {}
 
 Status OpDtypeMixPrecisionMatcher::FindSuitableDtype(const vector<ge::DataType> &op_kernel_dtype_vec,
     const ge::DataType &expected_dtype, vector<uint32_t> &matched_index_vec, const ge::DataType &forbidden_dtype) {
+  (void) expected_dtype;
   uint32_t op_kernel_dtype_vec_size = op_kernel_dtype_vec.size();
   vector<uint32_t> temp_index_vec;
   for (auto iter = matched_index_vec.begin(); iter != matched_index_vec.end();) {
