@@ -827,7 +827,17 @@ TEST_F(GeApiTest, test_ExecuteGraphWithStreamAsync) {
   ret = session.LoadGraph(graph_id, options_invalid, nullptr);
   EXPECT_NE(ret, SUCCESS);
 
-  options.emplace("ge.exec.frozenInputIndexes", "1000");
+  options_invalid.clear();
+  options_invalid.emplace("ge.exec.frozenInputIndexes", "0,b,8");
+  ret = session.LoadGraph(graph_id, options_invalid, nullptr);
+  EXPECT_NE(ret, SUCCESS);
+
+  options_invalid.clear();
+  options_invalid.emplace("ge.exec.frozenInputIndexes", "0,99999999999999999999999999999999999999999999999999999999999999999999999,8");
+  ret = session.LoadGraph(graph_id, options_invalid, nullptr);
+  EXPECT_NE(ret, SUCCESS);
+
+  options.emplace("ge.exec.frozenInputIndexes", "0,1111,10");
   ret = session.LoadGraph(graph_id, options, nullptr);
   EXPECT_EQ(ret, SUCCESS);
 

@@ -17,7 +17,28 @@
 #include "ge/ge_api_types.h"
 
 namespace ge {
+namespace {
 const char_t *kFrozenInputIndexes = "ge.exec.frozenInputIndexes";
+
+constexpr size_t kIndexOfFrozenDataIndex = 0UL;
+constexpr size_t kIndexOfFrozenDataAddr = 1UL;
+constexpr size_t kIndexOfFrozenDataLen = 2UL;
+
+Status IsDigitStrings(const std::vector<std::string> &input_vec) {
+  for (const auto &input : input_vec) {
+    for (char ch : input) {
+      if (ch != ' ' && !isdigit(ch)) {
+        REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                           std::vector<std::string>({kFrozenInputIndexes, input.c_str(),
+                           " param index is not digit."}));
+        return GE_GRAPH_OPTIONS_INVALID;
+      }
+    }
+  }
+  return SUCCESS;
+}
+}
+
 GraphNode::GraphNode(const GraphId graph_id) : graph_id_(graph_id), sem_(1U), const_mem_(), feature_mem_() {
   std::string opt;
   (void)GetContext().GetOption(GRAPH_MAX_PARALLEL_MODEL_NUM, opt);
@@ -62,24 +83,30 @@ Status GraphNode::ParseFrozenInputIndex() {
   if (frozen_input.empty()) {
     return SUCCESS;
   }
-
-  std::vector<std::string> frozen_inputs = StringUtils::Split(frozen_input, ',');
-  for (auto &index : frozen_inputs) {
-    for (char c : index) {
-      if (c != ' ' && !isdigit(c)) {
-        REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-                          std::vector<std::string>({kFrozenInputIndexes, index.c_str(),
-                          " param index is not digit."}));
-        GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] Option:%s, param index:%s is not digit, check invalid",
-              kFrozenInputIndexes, index.c_str());
-        return GE_GRAPH_OPTIONS_INVALID;
-      }
-    }
-
+  // frozen input: ids(0;1;2) id,addr,len(0,100,4;1,200,4)
+  std::vector<std::string> frozen_input_vec = StringUtils::Split(frozen_input, ';');
+  for (auto &frozen_info : frozen_input_vec) {
+    std::vector<std::string> frozen_info_vec = StringUtils::Split(frozen_info, ',');
+    GE_ASSERT_TRUE((frozen_info_vec.size() == 1UL) || (frozen_info_vec.size() == 3UL),
+        "frozen info vector size should be 1 or 3 parsed by [%s]", frozen_info.c_str());
+    GE_ASSERT_SUCCESS(IsDigitStrings(frozen_info_vec),
+        "There are some invalid characters in frozen option value[%s].", frozen_input.c_str());
     int32_t frozen_input_index = -1;
-    GE_ASSERT_SUCCESS(ConvertToInt32(index, frozen_input_index));
+    GE_ASSERT_SUCCESS(ConvertToInt32(frozen_info_vec[kIndexOfFrozenDataIndex], frozen_input_index));
     GE_ASSERT_TRUE((frozen_input_index >= 0), "Frozen_input_index must be greater than zero: %u", frozen_input_index);
-    frozen_input_indexes_.insert(static_cast<uint32_t>(frozen_input_index));
+    (void)frozen_input_indexes_.insert(static_cast<uint32_t>(frozen_input_index));
+    if (frozen_info_vec.size() == 1UL) {
+      GELOGD("Parse frozen input index[%d] success.", frozen_input_index);
+      continue;
+    }
+    uint64_t addr = 0UL;
+    GE_ASSERT_SUCCESS(ConvertToUint64(frozen_info_vec[kIndexOfFrozenDataAddr], addr));
+    GE_ASSERT_TRUE(addr != 0UL, "Frozen input addr can not be nullptr.");
+    uint64_t len = 0UL;
+    GE_ASSERT_SUCCESS(ConvertToUint64(frozen_info_vec[kIndexOfFrozenDataLen], len));
+    GE_ASSERT_TRUE(len != 0UL, "Frozen input length can not be zero.");
+    frozen_index_to_node_info_[static_cast<uint32_t>(frozen_input_index)] = std::make_pair(addr, len);
+    GELOGI("Parse and set frozen addr[%lx] length[%lu] for input index[%d] success.", addr, len, frozen_input_index);
   }
   return SUCCESS;
 }

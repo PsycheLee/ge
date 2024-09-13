@@ -65,6 +65,7 @@ enum class DavinciModelCreateInput {
   kP2pFixedMemAddr,
   kP2pFixedMemSize,
   kP2pFixedMemTensorFromInit,
+  kFrozenInputIndicies,
   kDavinciModelCreateInputEnd
 };
 

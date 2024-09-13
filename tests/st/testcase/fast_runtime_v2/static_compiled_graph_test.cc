@@ -54,7 +54,10 @@ class StaticCompiledGraphTest : public bg::BgTest {
 TEST_F(StaticCompiledGraphTest, KnownSubgraph_ExecuteSuccess) {
   auto graph = ShareGraph::BuildWithKnownSubgraph();
   GertRuntimeStub stub;
-  graph->TopologicalSorting();
+  const auto back_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  auto new_options = back_options;
+  new_options["ge.exec.frozenInputIndexes"] = "0;1";
+  ge::GetThreadLocalContext().SetGlobalOption(new_options);  graph->TopologicalSorting();
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto faker = GlobalDataFaker(root_model);
   auto global_data = faker.FakeWithoutHandleAiCore("Conv2d", false).Build();
@@ -103,6 +106,7 @@ TEST_F(StaticCompiledGraphTest, KnownSubgraph_ExecuteSuccess) {
 
   rtStreamDestroy(stream);
   mem_block->Free();
+  ge::GetThreadLocalContext().SetGlobalOption(back_options);
 }
 
 TEST_F(StaticCompiledGraphTest, KnownSubgraph_WithVariable_And_SubMemInfo_ExecuteSuccess) {

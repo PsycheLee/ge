@@ -649,6 +649,60 @@ TEST_F(InputsConverterUt, ConvertDataOk) {
   EXPECT_EQ(data_node->GetOutDataNodesByIndex(0).front(), sink_tensor_node);
 }
 
+/*
+ * exepct graph:
+ *       netoutput
+ *            |
+ *           Data
+ */
+TEST_F(InputsConverterUt, ConvertDataWithFrozen) {
+  auto graph = BuildDataGraph();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto global_lowering_data = GlobalDataFaker(root_model).Build();
+  LowerInput lower_input = {{}, {}, &global_lowering_data};
+  auto data1 = graph->FindNode("data1");
+  const auto op_desc = data1->GetOpDesc();
+  EXPECT_TRUE(AttrUtils::SetBool(op_desc, "frozen_input", true));
+  EXPECT_TRUE(AttrUtils::SetInt(op_desc, "addr", 1111));
+  EXPECT_TRUE(AttrUtils::SetInt(op_desc, "size", 8 * 3 * 224 * 224 * sizeof(float)));
+  EXPECT_TRUE(AttrUtils::SetInt(op_desc, "placement", ge::Placement::kPlacementDevice));
+  std::vector<int64_t> input_shape = {8, 3, 224, 224};
+  EXPECT_TRUE(AttrUtils::SetListInt(op_desc, "storage_shape", input_shape));
+  EXPECT_TRUE(AttrUtils::SetListInt(op_desc, "origin_shape", input_shape));
+  EXPECT_TRUE(AttrUtils::SetDataType(op_desc, "dtype", DT_FLOAT));
+
+  auto ret = LoweringDataNode(data1, lower_input);
+  ASSERT_TRUE(ret.result.IsSuccess());
+  EXPECT_EQ(ret.order_holders.size(), 0);
+  EXPECT_EQ(ret.out_addrs.size(), 1);
+  EXPECT_EQ(ret.out_shapes.size(), 1);
+  auto root_graph = ret.out_addrs[0]->GetExecuteGraph();
+  ASSERT_NE(root_graph, nullptr);
+
+  ASSERT_EQ(ExeGraphSummaryChecker(root_graph)
+                .StrictDirectNodeTypes({{"Init", 1}, {"Main", 1}, {"DeInit", 1}}),
+            "success");
+  EXPECT_EQ(ret.out_addrs[0]->GetFastNode()->GetType(), "Init");
+
+  EXPECT_EQ(ret.out_addrs[0]->GetPlacement(), kOnDeviceHbm);
+
+  const auto output_shape_node = bg::HolderOnInit(ret.out_shapes[0])->GetFastNode();
+  ASSERT_NE(output_shape_node, nullptr);
+  ge::Buffer buf;
+  ge::AttrUtils::GetZeroCopyBytes(output_shape_node->GetOpDescPtr(), gert::kConstValue, buf);
+  auto storage_shape = reinterpret_cast<StorageShape *>(buf.GetData());
+  ASSERT_NE(storage_shape, nullptr);
+
+  ASSERT_EQ(storage_shape->GetOriginShape().GetDimNum(), input_shape.size());
+  for (size_t i = 0U; i < storage_shape->GetOriginShape().GetDimNum(); ++i) {
+    EXPECT_EQ(storage_shape->GetOriginShape().GetDim(i), input_shape[i]);
+  }
+  ASSERT_EQ(storage_shape->GetStorageShape().GetDimNum(), input_shape.size());
+  for (size_t i = 0U; i < storage_shape->GetStorageShape().GetDimNum(); ++i) {
+    EXPECT_EQ(storage_shape->GetStorageShape().GetDim(i), input_shape[i]);
+  }
+}
+
 TEST_F(InputsConverterUt, LoweringUnfedDataNode) {
   auto graph = []() {
     DEF_GRAPH(g) {

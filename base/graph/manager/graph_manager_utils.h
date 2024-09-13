@@ -227,8 +227,11 @@ class GraphNode {
     return frozen_input_indexes_;
   }
 
-  Status ParseFrozenInputIndex();
+  const std::map<uint32_t, std::pair<uint64_t, uint64_t>> &GetFrozenInputInfo() const {
+    return frozen_index_to_node_info_;
+  }
 
+  Status ParseFrozenInputIndex();
  private:
   GraphId graph_id_;
   std::map<std::string, std::string> options_;
@@ -271,6 +274,7 @@ class GraphNode {
   bool is_saved_net_output_tensor_info_flag_{false};
   std::vector<GeTensorDescPtr> ge_tensor_descs_;
   std::unordered_set<uint32_t> frozen_input_indexes_;
+  std::map<uint32_t, std::pair<uint64_t, uint64_t>> frozen_index_to_node_info_; // input_index-<addr,len>
 };
 
 using GraphNodePtr = std::shared_ptr<GraphNode>;

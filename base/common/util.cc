@@ -387,6 +387,21 @@ Status ConvertToInt64(const std::string &str, int64_t &val) {
   return SUCCESS;
 }
 
+Status ConvertToUint64(const std::string &str, uint64_t &val) {
+  try {
+    val = std::stoull(str);
+  } catch (std::invalid_argument &) {
+    GELOGE(FAILED, "[Parse][Param]Failed, digit str:%s is invalid", str.c_str());
+        REPORT_CALL_ERROR("E19999", "Parse param failed, digit str:%s is invalid", str.c_str());
+    return FAILED;
+  } catch (std::out_of_range &) {
+    GELOGE(FAILED, "[Parse][Param]Failed, digit str:%s cannot change to uint64 result of out of range", str.c_str());
+        REPORT_CALL_ERROR("E19999", "Parse param failed, digit str:%s cannot change to uint64", str.c_str());
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
 std::string GetErrorNumStr(const int32_t errorNum) {
   char_t err_buf[kMaxErrorStrLength + 1U] = {};
   const auto err_msg = mmGetErrorFormatMessage(errorNum, &err_buf[0], kMaxErrorStrLength);

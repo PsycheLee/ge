@@ -375,6 +375,54 @@ TEST_F(GraphExecutorWithKernelUnitTest, SingleNodeAiCore_ExecuteSuccess) {
   rtStreamDestroy(stream);
 }
 
+TEST_F(GraphExecutorWithKernelUnitTest, SingleNodeAiCore_with_frozen_input_ExecuteSuccess) {
+  dlog_setlevel(0,0,0);
+  auto graph = ShareGraph::BuildSingleNodeGraph();
+  auto op_desc = graph->FindNode("data2")->GetOpDesc();
+  EXPECT_TRUE(AttrUtils::SetBool(op_desc, "frozen_input", true));
+  EXPECT_TRUE(AttrUtils::SetInt(op_desc, "addr", 1111));
+  EXPECT_TRUE(AttrUtils::SetInt(op_desc, "size", 2048 * sizeof(float)));
+  EXPECT_TRUE(AttrUtils::SetInt(op_desc, "placement", ge::Placement::kPlacementDevice));
+  std::vector<int64_t> input_shape = {2048};
+  EXPECT_TRUE(AttrUtils::SetListInt(op_desc, "storage_shape", input_shape));
+  EXPECT_TRUE(AttrUtils::SetListInt(op_desc, "origin_shape", input_shape));
+  EXPECT_TRUE(AttrUtils::SetDataType(op_desc, "dtype", DT_FLOAT));
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
+
+  bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
+  ASSERT_NE(exe_graph, nullptr);
+  ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
+  ge::DumpGraph(exe_graph.get(), "E2EAddGraph");
+
+  GertRuntimeStub runtime_stub;
+  runtime_stub.GetKernelStub().StubTiling();
+
+  auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
+  ASSERT_NE(model_executor, nullptr);
+
+  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+
+  auto outputs = FakeTensors({2048}, 1);
+  auto inputs = FakeTensors({2048}, 2);
+
+  rtStream_t stream;
+  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+
+  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(), outputs.GetTensorList(),
+                                    outputs.size()),
+            ge::GRAPH_SUCCESS);
+
+  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(), outputs.GetTensorList(),
+                                    outputs.size()),
+            ge::GRAPH_SUCCESS);
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+  rtStreamDestroy(stream);
+}
+
 TEST_F(GraphExecutorWithKernelUnitTest, SingleNodeAiCore_GetOutNodeNameSuccess) {
   auto graph = ShareGraph::BuildSingleNodeGraph();
   graph->TopologicalSorting();

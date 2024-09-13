@@ -219,6 +219,11 @@ LowerResult LoweringDataNode(const ge::NodePtr &node, const LowerInput &lower_in
   global_data->SetValueHolders(kDataNodeCounter, nullptr);
 
   auto feed_tensor = ValueHolder::CreateFeed(index);
+  bool frozen_input = false;
+  (void)ge::AttrUtils::GetBool(op_desc, "frozen_input", frozen_input);
+  if (frozen_input) {
+    return LoweringConstPlaceHolderNode(node, lower_input);
+  }
   const int64_t logic_stream_id = op_desc->GetStreamId();
   auto stream_id_holder = bg::ValueHolder::CreateConst(&logic_stream_id, sizeof(logic_stream_id));
   GE_ASSERT_TRUE(IsValidHolder(stream_id_holder));
