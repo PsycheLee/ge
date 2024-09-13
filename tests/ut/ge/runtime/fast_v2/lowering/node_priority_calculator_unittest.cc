@@ -490,9 +490,9 @@ TEST_F(NodePriorityCalculatorUT, CalcPriority_CtrlNodesPriorityCorrect_If) {
   CheckFreeNodeLowestPriority(graph.get());
   CheckAllNodesHasPriority(graph.get());
 }
-TEST_F(NodePriorityCalculatorUT, CalcPriority_PriorityCorrect_While) {
-  // todo
-}
+// TEST_F(NodePriorityCalculatorUT, CalcPriority_PriorityCorrect_While) {
+//   // todo
+// }
 
 TEST_F(NodePriorityCalculatorUT, CalcPriority_Correct_LoweringFromLstmp) {
   auto graph = ShareGraph::LstmpGraph();

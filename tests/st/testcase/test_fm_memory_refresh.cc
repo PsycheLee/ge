@@ -1074,9 +1074,9 @@ TEST_F(FmMemoryRefreshTest, unrefreshable_graph_update_fm_failed) {
 
   bool is_refreshable = false;
   EXPECT_EQ(SUCCESS, summary1->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_EQ(is_refreshable, false);
+  EXPECT_TRUE(is_refreshable == false);
   EXPECT_EQ(SUCCESS, summary2->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_EQ(is_refreshable, true);
+  EXPECT_TRUE(is_refreshable == true);
 
   size_t feature_size = 0U;
   EXPECT_EQ(SUCCESS, summary1->GetFeatureMemorySize(feature_size));
@@ -1144,7 +1144,7 @@ TEST_F(FmMemoryRefreshTest, get_summary_netoutput_shapes) {
   for (const auto &shape : expected_shapes) {
     expected_size += shape.GetShapeSize();
   }
-  EXPECT_EQ(shapes_size, expected_size);
+  EXPECT_TRUE(shapes_size == expected_size);
 }
 
 /*
@@ -2843,7 +2843,7 @@ TEST_F(FmMemoryRefreshTest, data_input_output_reuse_mem_03) {
   EXPECT_EQ(SUCCESS, summary->GetRefreshableFeatureMemorySize(refreshable_feature_size));
   bool is_refreshable = false;
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_EQ(is_refreshable, false);
+  EXPECT_TRUE(is_refreshable == false);
 
   // set fm memory base
   std::vector<uint8_t> weight_mem(weight_size, 0);
@@ -3171,7 +3171,7 @@ TEST_F(FmMemoryRefreshTest, data_input_output_reuse_mem_04) {
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
   bool is_refreshable = false;
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_EQ(is_refreshable, true);
+  EXPECT_TRUE(is_refreshable == true);
 
   // set fm memory base
   std::vector<uint8_t> weight_mem(weight_size, 0);
@@ -3436,7 +3436,7 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_single_execution) {
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
   bool is_refreshable = false;
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_EQ(is_refreshable, true);
+  EXPECT_TRUE(is_refreshable == true);
 
   std::vector<std::pair<uint32_t, uint32_t>> io_indexes;
   EXPECT_EQ(summary->GetIOIndexesWithSameAddr(io_indexes), SUCCESS);
@@ -3526,7 +3526,7 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_fm_unchanged_and_multiple_execution
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
   bool is_refreshable = false;
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_EQ(is_refreshable, true);
+  EXPECT_TRUE(is_refreshable == true);
 
   std::vector<uint8_t> weight_mem(weight_size, 0);
   std::vector<uint8_t> feature_mem(feature_size, 0);
@@ -3616,7 +3616,7 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_fm_changed_and_multiple_executions)
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
   bool is_refreshable = false;
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_EQ(is_refreshable, true);
+  EXPECT_TRUE(is_refreshable == true);
 
   std::vector<uint8_t> weight_mem(weight_size, 0);
   std::vector<uint8_t> feature_mem(feature_size, 0);
@@ -3718,7 +3718,7 @@ TEST_F(FmMemoryRefreshTest, data_reuse_ok_when_single_execution) {
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
   bool is_refreshable = false;
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_EQ(is_refreshable, true);
+  EXPECT_TRUE(is_refreshable == true);
 
   std::vector<uint8_t> weight_mem(weight_size, 0);
   std::vector<uint8_t> feature_mem(feature_size, 0);
@@ -3813,7 +3813,7 @@ TEST_F(FmMemoryRefreshTest, data_reuse_ok_when_data_unchanged_and_multiple_execu
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
   bool is_refreshable = false;
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_EQ(is_refreshable, true);
+  EXPECT_TRUE(is_refreshable == true);
 
   std::vector<uint8_t> weight_mem(weight_size, 0);
   std::vector<uint8_t> feature_mem(feature_size, 0);
@@ -3912,7 +3912,7 @@ TEST_F(FmMemoryRefreshTest, data_reuse_ok_when_data_changed_and_multiple_executi
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
   bool is_refreshable = false;
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_EQ(is_refreshable, true);
+  EXPECT_TRUE(is_refreshable == true);
 
   std::vector<uint8_t> weight_mem(weight_size, 0);
   std::vector<uint8_t> feature_mem(feature_size, 0);
@@ -4000,7 +4000,7 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_aicpu_op_single_execution) {
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
   bool is_refreshable = false;
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_EQ(is_refreshable, true);
+  EXPECT_TRUE(is_refreshable == true);
 
   std::vector<uint8_t> weight_mem(weight_size, 0);
   std::vector<uint8_t> feature_mem(feature_size, 0);
@@ -4148,7 +4148,7 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_dsa_op_single_execution) {
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
   bool is_refreshable = false;
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_EQ(is_refreshable, true);
+  EXPECT_TRUE(is_refreshable == true);
 
   std::vector<uint8_t> weight_mem(weight_size, 0);
   std::vector<uint8_t> feature_mem(feature_size, 0);
@@ -4236,7 +4236,7 @@ TEST_F(FmMemoryRefreshTest, paremap_fm_not_support_refresh_when_dsa_op_single_ex
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
   bool is_refreshable = false;
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_EQ(is_refreshable, false);
+  EXPECT_TRUE(is_refreshable == false);
 
   std::vector<uint8_t> weight_mem(weight_size, 0);
   std::vector<uint8_t> feature_mem(feature_size, 0);
@@ -4324,7 +4324,7 @@ TEST_F(FmMemoryRefreshTest, rts_operater_directly_connect_to_data_node) {
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
   bool is_refreshable = false;
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_EQ(is_refreshable, true);
+  EXPECT_TRUE(is_refreshable == true);
 
   std::vector<uint8_t> weight_mem(weight_size, 0);
   std::vector<uint8_t> feature_mem(feature_size, 0);
@@ -4481,7 +4481,7 @@ TEST_F(FmMemoryRefreshTest, dsa_operater_directly_connect_to_netoutput) {
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
   bool is_refreshable = false;
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_EQ(is_refreshable, true);
+  EXPECT_TRUE(is_refreshable == true);
 
   std::vector<uint8_t> weight_mem(weight_size, 0);
   std::vector<uint8_t> feature_mem(feature_size, 0);
@@ -4569,19 +4569,19 @@ TEST_F(FmMemoryRefreshTest, host_scheduling_summary_check) {
   // mem size check
   size_t size = 0;
   EXPECT_EQ(summary->GetConstMemorySize(size), FAILED);
-  EXPECT_EQ(size, 0);
+  EXPECT_TRUE(size == 0);
   EXPECT_EQ(summary->GetFeatureMemorySize(size), FAILED);
-  EXPECT_EQ(size, 0);
+  EXPECT_TRUE(size == 0);
   // check refreshable
   bool refreshable = false;
   EXPECT_EQ(summary->GetFeatureMemoryBaseRefreshable(refreshable), FAILED);
-  EXPECT_EQ(refreshable, false);
+  EXPECT_TRUE(refreshable == false);
   // check event/stream num
   size_t num = 0;
   EXPECT_EQ(summary->GetStreamNum(num), FAILED);
-  EXPECT_EQ(num, 0);
+  EXPECT_TRUE(num == 0);
   EXPECT_EQ(summary->GetEventNum(num), FAILED);
-  EXPECT_EQ(num, 0);
+  EXPECT_TRUE(num == 0);
   //check outputshapes
   std::vector<ge::Shape> shapes;
   EXPECT_EQ(summary->GetOutputShapes(shapes), FAILED);
@@ -4655,7 +4655,7 @@ TEST_F(FmMemoryRefreshTest, zero_copy_ok_when_input_directly_connected_to_output
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
   bool is_refreshable = false;
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_EQ(is_refreshable, false);
+  EXPECT_TRUE(is_refreshable == false);
 
   std::vector<std::pair<uint32_t, uint32_t>> io_indexes;
   EXPECT_EQ(summary->GetIOIndexesWithSameAddr(io_indexes), SUCCESS);
@@ -4723,7 +4723,7 @@ TEST_F(FmMemoryRefreshTest, zero_copy_ok_when_input_directly_connected_to_output
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
   bool is_refreshable = false;
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_EQ(is_refreshable, false);
+  EXPECT_TRUE(is_refreshable == false);
 
   std::vector<std::pair<uint32_t, uint32_t>> io_indexes;
   EXPECT_EQ(summary->GetIOIndexesWithSameAddr(io_indexes), SUCCESS);
@@ -4985,7 +4985,7 @@ TEST_F(FmMemoryRefreshTest, set_fixed_fm_memory_static_0001) {
   EXPECT_EQ(SUCCESS, summary->GetRefreshableFeatureMemorySize(refreshable_feature_size));
   bool is_refreshable = false;
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_EQ(is_refreshable, true);
+  EXPECT_TRUE(is_refreshable == true);
 
   std::vector<uint8_t> fixed_feature_mem(fix_feature_size, 0);
   std::vector<uint8_t> refreshable_feature_mem(refreshable_feature_size, 0);
@@ -6774,7 +6774,7 @@ TEST_F(FmMemoryRefreshTest, set_fixed_fm_memory_static_0002) {
   EXPECT_EQ(SUCCESS, summary->GetRefreshableFeatureMemorySize(refreshable_feature_size));
   bool is_refreshable = false;
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_EQ(is_refreshable, true);
+  EXPECT_TRUE(is_refreshable == true);
 
   std::vector<uint8_t> fixed_feature_mem(fix_feature_size, 0);
   std::vector<uint8_t> refreshable_feature_mem(refreshable_feature_size, 0);
@@ -6831,7 +6831,7 @@ TEST_F(FmMemoryRefreshTest, set_fixed_fm_memory_static_0003) {
   EXPECT_EQ(SUCCESS, summary->GetRefreshableFeatureMemorySize(refreshable_feature_size));
   bool is_refreshable = false;
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_EQ(is_refreshable, true);
+  EXPECT_TRUE(is_refreshable == true);
 
   std::vector<uint8_t> fixed_feature_mem(fix_feature_size, 0);
   std::vector<uint8_t> refreshable_feature_mem(refreshable_feature_size, 0);
@@ -6878,7 +6878,7 @@ TEST_F(FmMemoryRefreshTest, set_fixed_fm_memory_static_0004) {
   EXPECT_EQ(SUCCESS, summary->GetRefreshableFeatureMemorySize(refreshable_feature_size));
   bool is_refreshable = false;
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_EQ(is_refreshable, true);
+  EXPECT_TRUE(is_refreshable == true);
 
   std::vector<uint8_t> fixed_feature_mem(fix_feature_size, 0);
   std::vector<uint8_t> refreshable_feature_mem(refreshable_feature_size, 0);
@@ -6985,7 +6985,7 @@ TEST_F(FmMemoryRefreshTest, set_fixed_fm_memory_static_0005) {
   EXPECT_EQ(SUCCESS, summary->GetRefreshableFeatureMemorySize(refreshable_feature_size));
   bool is_refreshable = false;
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_EQ(is_refreshable, true);
+  EXPECT_TRUE(is_refreshable == true);
 
   std::vector<uint8_t> fixed_feature_mem(fix_feature_size, 0);
   std::vector<uint8_t> refreshable_feature_mem(refreshable_feature_size, 0);

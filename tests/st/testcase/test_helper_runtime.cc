@@ -1519,10 +1519,10 @@ TEST_F(STEST_helper_runtime, test_var_manager_serial_deserial) {
   EXPECT_EQ(VarManager::Instance(1)->version_, SessionVersion::MINI_VERSION);
   EXPECT_EQ(VarManager::Instance(1)->device_id_, 0);
   EXPECT_EQ(VarManager::Instance(1)->job_id_, 0x5a5a);
-  EXPECT_EQ(VarManager::Instance(1)->graph_mem_max_size_, graph_mem_max_size);
-  EXPECT_EQ(VarManager::Instance(1)->var_mem_max_size_, var_mem_max_size);
-  EXPECT_EQ(VarManager::Instance(1)->var_mem_logic_base_, var_mem_logic_base);
-  EXPECT_EQ(VarManager::Instance(1)->use_max_mem_size_, use_max_mem_size);
+  EXPECT_TRUE(VarManager::Instance(1)->graph_mem_max_size_ == graph_mem_max_size);
+  EXPECT_TRUE(VarManager::Instance(1)->var_mem_max_size_ == var_mem_max_size);
+  EXPECT_TRUE(VarManager::Instance(1)->var_mem_logic_base_ == var_mem_logic_base);
+  EXPECT_TRUE(VarManager::Instance(1)->use_max_mem_size_ == use_max_mem_size);
   EXPECT_EQ(VarManager::Instance(1)->var_resource_->session_id_, 1);
 
   EXPECT_EQ(VarManager::Instance(1)->var_resource_->var_offset_map_.size(), 1);

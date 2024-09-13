@@ -358,7 +358,7 @@ TEST_F(SingleOpProfilingSt, HybridSingeOpGraphProfilingStartThenExecAndStop) {
   ProfilingData().HasRecord(kInferShape).HasRecord(kUpdateShape).HasRecord(kTiling).HasRecord(kRtKernelLaunch);
   // transdata1, matmul, transdata2, data1, data2, net_output has register 6 nodes
   EXPECT_TRUE(ProfilingTestUtil::Instance().GetHashCount() > 0);
-  int32_t current_profiling_time = ProfilingTestUtil::Instance().GetHashCount();
+  size_t current_profiling_time = ProfilingTestUtil::Instance().GetHashCount();
   // transdata1, matmul, transdata2 each has 5 types report
   EXPECT_EQ(report_time != 0, true);
   const auto last_call_profiling_time = report_time;
@@ -366,8 +366,8 @@ TEST_F(SingleOpProfilingSt, HybridSingeOpGraphProfilingStartThenExecAndStop) {
   ProfilingProperties::Instance().SetLoadProfiling(false);
   EXPECT_EQ(ge::GeExecutor::ExecuteAsync(singleOp, input_desc, input_buffers, output_desc, output_buffers), SUCCESS);
   // stop profiling, num not increase
-  EXPECT_EQ(ProfilingTestUtil::Instance().GetHashCount(), current_profiling_time);
-  EXPECT_EQ(last_call_profiling_time, last_call_profiling_time);
+  EXPECT_TRUE(ProfilingTestUtil::Instance().GetHashCount() == current_profiling_time);
+  EXPECT_TRUE(last_call_profiling_time == last_call_profiling_time);
   ProfilingTestUtil::Instance().Clear();
 }
 

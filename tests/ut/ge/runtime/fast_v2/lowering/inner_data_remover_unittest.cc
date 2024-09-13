@@ -764,7 +764,7 @@ TEST_F(InnerDataRemoverForSubgraphsUT, Success_IfInCase) {
 }
 
 // todo 当前while必须由lowering生成，无法自定义的while子图，因此暂时不覆盖while用例
-TEST_F(InnerDataRemoverForSubgraphsUT, RemoveSucessAndIndexCorrect_InWhileNode) {}
-TEST_F(InnerDataRemoverForSubgraphsUT, DoNotRemove_WhileNodeVariantInput) {}
+// TEST_F(InnerDataRemoverForSubgraphsUT, RemoveSucessAndIndexCorrect_InWhileNode) {}
+// TEST_F(InnerDataRemoverForSubgraphsUT, DoNotRemove_WhileNodeVariantInput) {}
 }  // namespace bg
 }  // namespace gert

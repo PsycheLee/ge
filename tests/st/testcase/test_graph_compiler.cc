@@ -1347,7 +1347,7 @@ TEST_F(GraphCompilerTest, test_build_no_tiling_fail) {
         EXPECT_EQ(
           AttrUtils::GetBool(node->GetOpDesc(), ATTR_NAME_OP_NO_TILING, is_no_tiling),
           true);
-        EXPECT_EQ(is_no_tiling, false);
+        EXPECT_TRUE(is_no_tiling == false);
       }
     }
   };

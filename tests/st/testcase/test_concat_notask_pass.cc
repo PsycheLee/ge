@@ -403,17 +403,17 @@ TEST_F(ConcatNotaskPassTest, concat_notask_lxfusion_op) {
   EXPECT_EQ(ret, SUCCESS);
   bool notask = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
-  EXPECT_EQ(notask, false);
+  EXPECT_TRUE(notask == false);
 
   bool can_reuse = true;
   auto output_tensor_desc = allgather_desc1->MutableOutputDesc(0);
   ge::AttrUtils::GetBool(output_tensor_desc, "can_reused_for_concat_optimize", can_reuse);
-  EXPECT_EQ(can_reuse, true);
+  EXPECT_TRUE(can_reuse == true);
 
   can_reuse = true;
   auto output_tensor_desc2 = allgather_desc2->MutableOutputDesc(0);
   ge::AttrUtils::GetBool(output_tensor_desc2, "can_reused_for_concat_optimize", can_reuse);
-  EXPECT_EQ(can_reuse, true);
+  EXPECT_TRUE(can_reuse == true);
 }
 
 TEST_F(ConcatNotaskPassTest, input_mem_type_invalid) {
@@ -466,17 +466,17 @@ TEST_F(ConcatNotaskPassTest, input_mem_type_invalid) {
   EXPECT_EQ(ret, SUCCESS);
   bool notask = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
-  EXPECT_EQ(notask, false);
+  EXPECT_TRUE(notask == false);
 
   bool can_reuse = true;
   auto output_tensor_desc = allgather_desc1->MutableOutputDesc(0);
   ge::AttrUtils::GetBool(output_tensor_desc, "can_reused_for_concat_optimize", can_reuse);
-  EXPECT_EQ(can_reuse, true);
+  EXPECT_TRUE(can_reuse == true);
 
   can_reuse = true;
   auto output_tensor_desc2 = allgather_desc2->MutableOutputDesc(0);
   ge::AttrUtils::GetBool(output_tensor_desc2, "can_reused_for_concat_optimize", can_reuse);
-  EXPECT_EQ(can_reuse, true);
+  EXPECT_TRUE(can_reuse == true);
 }
 
 TEST_F(ConcatNotaskPassTest, output_mem_type_invalid) {
@@ -528,17 +528,17 @@ TEST_F(ConcatNotaskPassTest, output_mem_type_invalid) {
   
   bool notask = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
-  EXPECT_EQ(notask, false);
+  EXPECT_TRUE(notask == false);
 
   bool can_reuse = true;
   auto output_tensor_desc = allgather_desc1->MutableOutputDesc(0);
   ge::AttrUtils::GetBool(output_tensor_desc, "can_reused_for_concat_optimize", can_reuse);
-  EXPECT_EQ(can_reuse, true);
+  EXPECT_TRUE(can_reuse == true);
 
   can_reuse = true;
   auto output_tensor_desc2 = allgather_desc2->MutableOutputDesc(0);
   ge::AttrUtils::GetBool(output_tensor_desc2, "can_reused_for_concat_optimize", can_reuse);
-  EXPECT_EQ(can_reuse, true);
+  EXPECT_TRUE(can_reuse == true);
 }
 
 TEST_F(ConcatNotaskPassTest, concat_notask_output_invalid) {
@@ -595,17 +595,17 @@ TEST_F(ConcatNotaskPassTest, concat_notask_output_invalid) {
   EXPECT_EQ(ret, SUCCESS);
   bool notask = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
-  EXPECT_EQ(notask, false);
+  EXPECT_TRUE(notask == false);
 
   bool can_reuse = true;
   auto output_tensor_desc = allgather_desc1->MutableOutputDesc(0);
   ge::AttrUtils::GetBool(output_tensor_desc, "can_reused_for_concat_optimize", can_reuse);
-  EXPECT_EQ(can_reuse, true);
+  EXPECT_TRUE(can_reuse == true);
 
   can_reuse = true;
   auto output_tensor_desc2 = allgather_desc2->MutableOutputDesc(0);
   ge::AttrUtils::GetBool(output_tensor_desc2, "can_reused_for_concat_optimize", can_reuse);
-  EXPECT_EQ(can_reuse, true);
+  EXPECT_TRUE(can_reuse == true);
 }
 
 TEST_F(ConcatNotaskPassTest, concat_notask_pre_node_attr_invalid) {
@@ -656,17 +656,17 @@ TEST_F(ConcatNotaskPassTest, concat_notask_pre_node_attr_invalid) {
   EXPECT_EQ(ret, SUCCESS);
   bool notask = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
-  EXPECT_EQ(notask, false);
+  EXPECT_TRUE(notask == false);
 
   bool can_reuse = true;
   auto output_tensor_desc = allgather_desc1->MutableOutputDesc(0);
   ge::AttrUtils::GetBool(output_tensor_desc, "can_reused_for_concat_optimize", can_reuse);
-  EXPECT_EQ(can_reuse, true);
+  EXPECT_TRUE(can_reuse == true);
 
   can_reuse = true;
   auto output_tensor_desc2 = allgather_desc2->MutableOutputDesc(0);
   ge::AttrUtils::GetBool(output_tensor_desc2, "can_reused_for_concat_optimize", can_reuse);
-  EXPECT_EQ(can_reuse, true);
+  EXPECT_TRUE(can_reuse == true);
 }
 
 TEST_F(ConcatNotaskPassTest, concat_notask_pre_node_attr_notask) {
@@ -717,17 +717,17 @@ TEST_F(ConcatNotaskPassTest, concat_notask_pre_node_attr_notask) {
   EXPECT_EQ(ret, SUCCESS);
   bool notask = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
-  EXPECT_EQ(notask, false);
+  EXPECT_TRUE(notask == false);
 
   bool can_reuse = true;
   auto output_tensor_desc = allgather_desc1->MutableOutputDesc(0);
   ge::AttrUtils::GetBool(output_tensor_desc, "can_reused_for_concat_optimize", can_reuse);
-  EXPECT_EQ(can_reuse, true);
+  EXPECT_TRUE(can_reuse == true);
 
   can_reuse = true;
   auto output_tensor_desc2 = allgather_desc2->MutableOutputDesc(0);
   ge::AttrUtils::GetBool(output_tensor_desc2, "can_reused_for_concat_optimize", can_reuse);
-  EXPECT_EQ(can_reuse, true);
+  EXPECT_TRUE(can_reuse == true);
 }
 
 TEST_F(ConcatNotaskPassTest, concat_notask_input_mem_type_not_same) {
@@ -779,17 +779,17 @@ TEST_F(ConcatNotaskPassTest, concat_notask_input_mem_type_not_same) {
   
   bool notask = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
-  EXPECT_EQ(notask, false);
+  EXPECT_TRUE(notask == false);
 
   bool can_reuse = true;
   auto output_tensor_desc = allgather_desc1->MutableOutputDesc(0);
   ge::AttrUtils::GetBool(output_tensor_desc, "can_reused_for_concat_optimize", can_reuse);
-  EXPECT_EQ(can_reuse, true);
+  EXPECT_TRUE(can_reuse == true);
 
   can_reuse = true;
   auto output_tensor_desc2 = allgather_desc2->MutableOutputDesc(0);
   ge::AttrUtils::GetBool(output_tensor_desc2, "can_reused_for_concat_optimize", can_reuse);
-  EXPECT_EQ(can_reuse, true);
+  EXPECT_TRUE(can_reuse == true);
 }
 
 TEST_F(ConcatNotaskPassTest, data_connect_to_concat) {
@@ -834,12 +834,12 @@ TEST_F(ConcatNotaskPassTest, data_connect_to_concat) {
   
   bool notask = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
-  EXPECT_EQ(notask, false);
+  EXPECT_TRUE(notask == false);
 
   bool can_reuse = true;
   auto output_tensor_desc2 = allgather_desc2->MutableOutputDesc(0);
   ge::AttrUtils::GetBool(output_tensor_desc2, "can_reused_for_concat_optimize", can_reuse);
-  EXPECT_EQ(can_reuse, true);
+  EXPECT_TRUE(can_reuse == true);
 }
 
 gert::LowerResult LoweringFoo(const ge::NodePtr &node, const gert::LowerInput &lower_input) {
@@ -933,17 +933,17 @@ TEST_F(ConcatNotaskPassTest, allgather_connect_to_concat_unknownop) {
   EXPECT_NE(ret, SUCCESS);
   bool notask = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
-  EXPECT_EQ(notask, false);
+  EXPECT_TRUE(notask == false);
 
   bool can_reuse = true;
   auto output_tensor_desc = allgather_desc1->MutableOutputDesc(0);
   ge::AttrUtils::GetBool(output_tensor_desc, "can_reused_for_concat_optimize", can_reuse);
-  EXPECT_EQ(can_reuse, true);
+  EXPECT_TRUE(can_reuse == true);
 
   can_reuse = true;
   auto output_tensor_desc2 = allgather_desc2->MutableOutputDesc(0);
   ge::AttrUtils::GetBool(output_tensor_desc2, "can_reused_for_concat_optimize", can_reuse);
-  EXPECT_EQ(can_reuse, true);
+  EXPECT_TRUE(can_reuse == true);
 }
 
 static Graph BuildRefDataWithStroageFormatTrainGraph1(Format storage_format, Format origin_format,
@@ -1328,7 +1328,7 @@ TEST_F(ConcatNotaskPassTest, conv_5hd_connect_to_concat_pre_outanchor_can_reuse)
 
   bool notask = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
-  EXPECT_EQ(notask, false);
+  EXPECT_TRUE(notask == false);
 }
 
 TEST_F(ConcatNotaskPassTest, conv_5hd_connect_to_concat_has_same_anchor) {
@@ -1364,7 +1364,7 @@ TEST_F(ConcatNotaskPassTest, conv_5hd_connect_to_concat_has_same_anchor) {
 
   bool notask = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
-  EXPECT_EQ(notask, false);
+  EXPECT_TRUE(notask == false);
 }
 
 TEST_F(ConcatNotaskPassTest, conv_5hd_connect_to_concat_c1_not_align) {
@@ -1400,7 +1400,7 @@ TEST_F(ConcatNotaskPassTest, conv_5hd_connect_to_concat_c1_not_align) {
 
   bool notask = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
-  EXPECT_EQ(notask, false);
+  EXPECT_TRUE(notask == false);
 }
 
 TEST_F(ConcatNotaskPassTest, conv_5hd_connect_to_concat_tensor_not_align) {
@@ -1436,7 +1436,7 @@ TEST_F(ConcatNotaskPassTest, conv_5hd_connect_to_concat_tensor_not_align) {
 
   bool notask = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
-  EXPECT_EQ(notask, false);
+  EXPECT_TRUE(notask == false);
 }
 
 TEST_F(ConcatNotaskPassTest, conv_5hd_connect_to_concat_dim_minus3) {
@@ -1509,7 +1509,7 @@ TEST_F(ConcatNotaskPassTest, conv_5hd_connect_to_concat_dim_minus1) {
 
   bool notask = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
-  EXPECT_EQ(notask, false);
+  EXPECT_TRUE(notask == false);
 }
 
 TEST_F(ConcatNotaskPassTest, nchw_to_hwcn_concat_dim0_fail) {
@@ -1545,6 +1545,6 @@ TEST_F(ConcatNotaskPassTest, nchw_to_hwcn_concat_dim0_fail) {
 
   bool notask = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
-  EXPECT_EQ(notask, false);
+  EXPECT_TRUE(notask == false);
 }
 }

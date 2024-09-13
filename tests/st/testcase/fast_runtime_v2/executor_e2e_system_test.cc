@@ -284,7 +284,7 @@ TEST_F(GraphExecutorWithKernelUnitTest, check_is_dynamic_model)
   ModelDataFaker().GeRootModel(ge_root_model).BuildUnknownShapeFile(save_om_file_name.c_str());
   bool is_dynamic_model = true;
   ASSERT_EQ(IsDynamicModel(save_om_file_name.c_str(), is_dynamic_model), ge::GRAPH_SUCCESS);
-  EXPECT_EQ(is_dynamic_model, true);
+  EXPECT_TRUE(is_dynamic_model == true);
 }
 
 TEST_F(GraphExecutorWithKernelUnitTest, check_is_dynamic_model_with_model)
@@ -294,7 +294,7 @@ TEST_F(GraphExecutorWithKernelUnitTest, check_is_dynamic_model_with_model)
   auto model_data_holder = ModelDataFaker().GeRootModel(ge_root_model).BuildUnknownShape();
   bool is_dynamic_model = true;
   ASSERT_EQ(IsDynamicModel(model_data_holder.Get().model_data, model_data_holder.Get().model_len, is_dynamic_model), ge::GRAPH_SUCCESS);
-  EXPECT_EQ(is_dynamic_model, true);
+  EXPECT_TRUE(is_dynamic_model == true);
   ASSERT_EQ(IsDynamicModel(model_data_holder.Get().model_data, 0UL, is_dynamic_model), ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID);
 }
 

@@ -1072,12 +1072,12 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case09_TwoStream_ExternalAllocator_Re
     ASSERT_EQ(model_executor->Execute({i3.value, external_allocator.get()}, inputs.GetTensorList(), inputs.size(),
                                       outputs.GetTensorList(), outputs.size()),
               ge::GRAPH_SUCCESS);
-    EXPECT_EQ(l1_device_allocator->GetScalableAllocator()->GetOccupiedMemSize(), origin_occupied_size);
+    EXPECT_TRUE(l1_device_allocator->GetScalableAllocator()->GetOccupiedMemSize() == origin_occupied_size);
 
     ASSERT_EQ(model_executor->Execute({i3.value, external_allocator.get()}, inputs.GetTensorList(), inputs.size(),
                                       outputs.GetTensorList(), outputs.size()),
               ge::GRAPH_SUCCESS);
-    EXPECT_EQ(l1_device_allocator->GetScalableAllocator()->GetOccupiedMemSize(), origin_occupied_size);
+    EXPECT_TRUE(l1_device_allocator->GetScalableAllocator()->GetOccupiedMemSize() == origin_occupied_size);
 
     ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
 

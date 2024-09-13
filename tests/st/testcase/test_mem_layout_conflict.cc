@@ -2040,7 +2040,7 @@ TEST_F(MemLayoutConflictTest, NoPaddingContinuousInAndNoPaddingContinuousInMix_N
         identity_cnt++;
       }
     }
-    EXPECT_EQ(identity_cnt, 0U);
+    EXPECT_TRUE(identity_cnt == 0U);
   };
 }
 /*
@@ -2294,7 +2294,7 @@ TEST_F(MemLayoutConflictTest, ImmutableOutAndNoPaddingContinuousInputInFftsSubgr
         identity_cnt++;
       }
     }
-    EXPECT_EQ(identity_cnt, 0U);
+    EXPECT_TRUE(identity_cnt == 0U);
   };
 }
 
@@ -2386,7 +2386,7 @@ TEST_F(MemLayoutConflictTest, NoPaddingContinuousInAndNoPaddingContinuousOutConn
         identity_cnt++;
       }
     }
-    EXPECT_EQ(identity_cnt, 0U);
+    EXPECT_TRUE(identity_cnt == 0U);
   };
 }
 
