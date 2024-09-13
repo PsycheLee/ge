@@ -95,7 +95,7 @@ Status ModelParserBase::ParseModelContent(const ModelData &model, uint8_t *&mode
                    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
                                       std::vector<std::string>({"om", model.om_name.c_str(), "invalid om file"}));
                    GELOGE(ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID,
-                          "[Check][Param] Invalid model. Model data size %" PRIu64 " must be"
+                          "[Check][Param] Invalid model. Model data size %" PRIu64 " must be "
                           "greater than or equal to %zu.",
                           model.model_len, sizeof(ModelFileHeader));
                    return ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID);

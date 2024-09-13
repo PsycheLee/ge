@@ -33,6 +33,7 @@
 #include "faker/space_registry_faker.h"
 #include "graph/utils/op_desc_utils.h"
 #include "engine/aicore/fe_rt2_common.h"
+#include "graph/args_format_desc.h"
 
 using namespace ge;
 extern std::string g_qos_manager_stub_mock;
@@ -1453,13 +1454,15 @@ TEST_F(UtestFftsPlusTaskInfo, sucess_ffts_plus_task_info_hardware_mixaicaiv_ctx_
   EXPECT_CALL(*runtime_stub, rtKernelGetAddrAndPrefCntV2).WillRepeatedly(testing::Invoke(func));
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
 
-  const auto &op_desc = CreateOpDesc("test", PARTITIONEDCALL);
+  const auto &op_desc = CreateOpDesc("test", PARTITIONEDCALL, 1);
   std::vector<std::string> name_prefix = {"_mix_aic", "_mix_aiv"};
   AttrUtils::SetListStr(op_desc, ATTR_NAME_KERNEL_NAMES_PREFIX, name_prefix);
   AttrUtils::SetBool(op_desc, "_kernel_list_first_name", true);
   AttrUtils::SetBool(op_desc, "_memcheck", true);
   AttrUtils::SetInt(op_desc, "op_para_size", 128);
   AttrUtils::SetInt(op_desc, "ori_op_para_size", 24);
+  op_desc->AppendIrInput("x1", ge::kIrInputDynamic);
+  op_desc->MutableAllInputName() = {{"x1", 0}};
   auto run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
   run_info->AddTilingData("6");
   run_info->SetWorkspaces({1, 2, 3});
@@ -1486,10 +1489,13 @@ TEST_F(UtestFftsPlusTaskInfo, sucess_ffts_plus_task_info_hardware_mixaicaiv_ctx_
   mixaicaivctx->set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_MIX_AIV));
   domi::FftsPlusMixAicAivCtxDef *mixctxdef = mixaicaivctx->mutable_mix_aic_aiv_ctx();
   InitMixAicAivCtx(mixctxdef);
+  ge::ArgsFormatDesc args_format;
+  args_format.Append(ge::AddrType::INPUT_DESC, 0);
+  auto args_format_str = args_format.ToString();
+  mixctxdef->set_args_format(args_format_str);
   mixctxdef->add_task_addr(std::numeric_limits<uint64_t>::max());
   TaskRunParam task_run_param = {};
   EXPECT_EQ(task_info.ParseTaskRunParam(task_def, &davinci_model, task_run_param), SUCCESS);
-
   PisToArgs args;
   g_arg_len = task_run_param.args_descs[0U].args_len;
   rtMalloc(&g_dev, g_arg_len, RT_MEMORY_HBM, GE_MODULE_NAME_U16);

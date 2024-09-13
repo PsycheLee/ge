@@ -375,6 +375,25 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicOutputEmptySucc
   EXPECT_EQ(memcheck_info_str, "0 24 24 112 112 112 112 0 1 2 4 1 1 3 2 4 1 1 3 2 176 ");
 }
 
+TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckEmptyArgsformatFailed) {
+  SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  auto graph = ShareGraph::CTCBeamSearchDecoderSingleGraph();
+  auto ctc_node = graph->FindNode("CTCBeamSearchDecoder");
+  ge::AttrUtils::SetStr(ctc_node->GetOpDesc(), COMPILE_INFO_JSON, "testst");
+  (void)ge::AttrUtils::SetBool(ctc_node->GetOpDesc(), "_memcheck", true);
+  (void)ge::AttrUtils::SetInt(ctc_node->GetOpDesc(), "ori_op_para_size", 24);
+  (void)ge::AttrUtils::SetInt(ctc_node->GetOpDesc(), "op_para_size", 1000);
+  utils::OpRunInfo run_info;
+  auto op = ge::OpDescUtils::CreateOperatorFromNode(ctc_node);
+  fe::PlatFormInfos platform_infos;
+  graphStatus ret = AicoreRtParseAndTiling(op, platform_infos, run_info);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  std::vector<ge::ArgDesc> arg_descs;
+  std::string memcheck_info;
+  ret = TilingMemCheck::ConstructMemCheckInfo(ctc_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
+  EXPECT_NE(ret, ge::SUCCESS);
+}
+
 TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicInputSuccess) {
   SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
   auto graph = ShareGraph::IFASingleGraph();
