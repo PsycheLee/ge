@@ -171,7 +171,7 @@ Status SendRecvReshardTaskHandler::SetCommPairGraphEngine(const CommPair &comm_p
                  "[Set][Attr] %s to src graph[%s]", comm_pair.src_device_index.engine_type.c_str(),
                  src_graph->GetName().c_str());
   const auto dst_graph = context_->GetOrCreateGraph(&comm_pair.dst_device_index);
-  GE_CHECK_NOTNULL(src_graph);
+  GE_CHECK_NOTNULL(dst_graph);
   GE_ASSERT_TRUE(AttrUtils::SetStr(dst_graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, comm_pair.dst_device_index.engine_type),
                  "[Set][Attr] %s to dst graph[%s]", comm_pair.dst_device_index.engine_type.c_str(),
                  src_graph->GetName().c_str());
