@@ -22,8 +22,12 @@ constexpr size_t kMaxSplitSizeForDynamicBatch = 400UL * 1024UL * 1024UL;
 
 class DynamicBatchMemAssigner {
  public:
-  explicit DynamicBatchMemAssigner(std::vector<MemoryBlock *> &memory_blocks, std::vector<MemoryBlock *> &blocks_store)
-      : memory_blocks_(memory_blocks), blocks_store_(blocks_store), use_extend_size_memory_(false) {}
+  explicit DynamicBatchMemAssigner(const ReuseStrategy &reuse_strategy, std::vector<MemoryBlock *> &memory_blocks,
+                                   std::vector<MemoryBlock *> &blocks_store)
+      : memory_blocks_(memory_blocks),
+        blocks_store_(blocks_store),
+        use_extend_size_memory_(false),
+        reuse_strategy_(reuse_strategy) {}
 
   ~DynamicBatchMemAssigner() {}
 
@@ -41,6 +45,7 @@ class DynamicBatchMemAssigner {
   std::vector<MemoryBlock *> &memory_blocks_;
   std::vector<MemoryBlock *> &blocks_store_;
   bool use_extend_size_memory_;
+  ReuseStrategy reuse_strategy_{};
 };
 
 }  // namespace ge

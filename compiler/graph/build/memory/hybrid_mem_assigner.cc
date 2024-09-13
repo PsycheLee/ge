@@ -95,7 +95,7 @@ Status HybridMemAssigner::Assign() {
   auto binary_assigner = MakeUnique<BinaryBlockMemAssigner>(mem_assist_info_);
   GE_CHECK_NOTNULL(binary_assigner);
   const bool memory_priority_mode = binary_assigner->IsMemoryPriorityMode();
-  binary_assigner->SetReuseStrategy({false, true, false, memory_priority_mode});
+  binary_assigner->SetReuseStrategy(ReuseStrategy(false, true, false, memory_priority_mode));
 
   std::future<void> reuse_checker_init_future;
   // 对于ffts+子图，内存优先模式会分配sub_stream，不走根据依赖关系内存复用
@@ -113,32 +113,32 @@ Status HybridMemAssigner::Assign() {
   if (!has_ffts_sub_graph) {
     auto max_assigner = MakeUnique<MaxBlockMemAssigner>(mem_assist_info_);
     GE_CHECK_NOTNULL(max_assigner);
-    max_assigner->SetReuseStrategy({true});
+    max_assigner->SetReuseStrategy(ReuseStrategy(true));
     memory_assigners.emplace_back(std::make_pair("max-block", std::make_pair(std::move(max_assigner), 0U)));
   }
 
   if (memory_priority_mode) {
     auto range_binary_assigner_descending_frfr = MakeUnique<BinaryBlockMemAssigner>(mem_assist_info_);
     GE_CHECK_NOTNULL(range_binary_assigner_descending_frfr);
-    range_binary_assigner_descending_frfr->SetReuseStrategy({true, false, true, memory_priority_mode});
+    range_binary_assigner_descending_frfr->SetReuseStrategy(ReuseStrategy(true, false, true, memory_priority_mode));
     memory_assigners.emplace_back(std::make_pair("range-binary-block-descending-frfr",
                                                  std::make_pair(std::move(range_binary_assigner_descending_frfr), 0U)));
 
     auto range_binary_assigner_ascending_frfr = MakeUnique<BinaryBlockMemAssigner>(mem_assist_info_);
     GE_CHECK_NOTNULL(range_binary_assigner_ascending_frfr);
-    range_binary_assigner_ascending_frfr->SetReuseStrategy({true, true, true, memory_priority_mode});
+    range_binary_assigner_ascending_frfr->SetReuseStrategy(ReuseStrategy(true, true, true, memory_priority_mode));
     memory_assigners.emplace_back(std::make_pair("range-binary-block-ascending-frfr",
                                                  std::make_pair(std::move(range_binary_assigner_ascending_frfr), 0U)));
 
     auto range_binary_assigner_descending_frlr = MakeUnique<BinaryBlockMemAssigner>(mem_assist_info_);
     GE_CHECK_NOTNULL(range_binary_assigner_descending_frlr);
-    range_binary_assigner_descending_frlr->SetReuseStrategy({true, false, false, memory_priority_mode});
+    range_binary_assigner_descending_frlr->SetReuseStrategy(ReuseStrategy(true, false, false, memory_priority_mode));
     memory_assigners.emplace_back(std::make_pair("range-binary-block-descending-frlr",
                                                  std::make_pair(std::move(range_binary_assigner_descending_frlr), 0U)));
 
     auto range_binary_assigner_ascending_frlr = MakeUnique<BinaryBlockMemAssigner>(mem_assist_info_);
     GE_CHECK_NOTNULL(range_binary_assigner_ascending_frlr);
-    range_binary_assigner_ascending_frlr->SetReuseStrategy({true, true, false, memory_priority_mode});
+    range_binary_assigner_ascending_frlr->SetReuseStrategy(ReuseStrategy(true, true, false, memory_priority_mode));
     memory_assigners.emplace_back(std::make_pair("range-binary-block-ascending-frlr",
                                                  std::make_pair(std::move(range_binary_assigner_ascending_frlr), 0U)));
   }

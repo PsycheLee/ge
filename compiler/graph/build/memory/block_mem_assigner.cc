@@ -4677,7 +4677,7 @@ void AddBlockMemOffset(std::map<uint64_t, size_t> &mem_offsets, MemoryBlock &blo
 /// |-not dynamic batch block-||-dynamic batch block batch3--|  |-zero copy block-|
 /// 和里理论值有偏差原因，batch内外没有复用，batch间有对齐策略
 void BlockMemAssigner::ResizeMemoryBlocks() {
-  DynamicBatchMemAssigner dynamic_batch_mem_assigner(memory_blocks_, blocks_store_);
+  DynamicBatchMemAssigner dynamic_batch_mem_assigner(reuse_strategy_, memory_blocks_, blocks_store_);
   dynamic_batch_mem_assigner.ResizeDynamicBatchBlocks();
   for (auto &memory_block : memory_blocks_) {
     if (memory_block == nullptr || memory_block->child_block_ || memory_block->is_zero_copy_) {
@@ -4852,7 +4852,7 @@ void BlockMemAssigner::SetOpMemOffset(bool is_zero_copy) const {
       if (var_mng->IsVarExist(VarMemAssignUtil::GetNameForVarManager(node_type_index.node_->GetOpDesc()))) {
         continue;
       }
-      MemoryBlock block(0, 0);
+      MemoryBlock block(reuse_strategy_, 0, 0);
       SetOffsetSize(node_type_index, block, 0UL, 0UL, 0);
     }
   }

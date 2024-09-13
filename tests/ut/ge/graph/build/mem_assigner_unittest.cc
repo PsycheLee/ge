@@ -2251,7 +2251,7 @@ TEST_F(UtestMemoryAssignerTest, block_memory_assign_continuous_memory_out_diff_s
   EXPECT_EQ(ret, SUCCESS);
   std::vector<int64_t> ranges;
   BinaryBlockMemAssigner assigner(mem_assist_info);
-  assigner.SetReuseStrategy({false, true, false, true});
+  assigner.SetReuseStrategy(ReuseStrategy{false, true, false, true});
   assigner.GetMemoryRanges(ranges);
   assigner.AssignMemoryWithReuse(ranges);
   const auto blocks = assigner.GetMemoryBlocks();

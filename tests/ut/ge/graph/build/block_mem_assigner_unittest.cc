@@ -578,7 +578,7 @@ TEST_F(UtestBlockMemAssigner, SubgraphDataStreamIsDifferentWithInput_CheckReuse)
   EXPECT_EQ(ret, SUCCESS);
   std::vector<int64_t> ranges;
   BinaryBlockMemAssigner assigner(mem_assist_info);
-  assigner.SetReuseStrategy({false, true, false, true});
+  assigner.SetReuseStrategy(ReuseStrategy{false, true, false, true});
   assigner.GetMemoryRanges(ranges);
   assigner.AssignMemoryWithReuse(ranges);
   const auto blocks = assigner.GetMemoryBlocks();
@@ -652,7 +652,7 @@ TEST_F(UtestBlockMemAssigner, SeperateAtomicCleanAndContinousInput) {
   EXPECT_EQ(ret, SUCCESS);
   std::vector<int64_t> ranges;
   BinaryBlockMemAssigner assigner(mem_assist_info);
-  assigner.SetReuseStrategy({false, true, false, true});
+  assigner.SetReuseStrategy(ReuseStrategy{false, true, false, true});
   assigner.GetMemoryRanges(ranges);
   assigner.AssignMemoryWithReuse(ranges);
   const auto blocks = assigner.GetMemoryBlocks();
@@ -749,7 +749,7 @@ TEST_F(UtestBlockMemAssigner, ContinousOutputResueLifeCheck) {
   EXPECT_EQ(ret, SUCCESS);
   std::vector<int64_t> ranges;
   BinaryBlockMemAssigner assigner(mem_assist_info);
-  assigner.SetReuseStrategy({false, true, false, true});
+  assigner.SetReuseStrategy(ReuseStrategy{false, true, false, true});
   assigner.GetMemoryRanges(ranges);
   assigner.AssignMemoryWithReuse(ranges);
   const auto blocks = assigner.GetMemoryBlocks();
@@ -838,7 +838,7 @@ TEST_F(UtestBlockMemAssigner, FixedAddrPriorCheck) {
   EXPECT_EQ(ret, SUCCESS);
   std::vector<int64_t> ranges;
   BinaryBlockMemAssigner assigner(mem_assist_info);
-  assigner.SetReuseStrategy({false, true, false, true});
+  assigner.SetReuseStrategy(ReuseStrategy{false, true, false, true});
   assigner.GetMemoryRanges(ranges);
   assigner.AssignMemoryWithReuse(ranges);
   const auto blocks = assigner.GetMemoryBlocks();
@@ -975,7 +975,7 @@ ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph_continuous
   EXPECT_EQ(ret, SUCCESS);
   std::vector<int64_t> ranges;
   BinaryBlockMemAssigner assigner(mem_assist_info);
-  assigner.SetReuseStrategy({false, true, false, true});
+  assigner.SetReuseStrategy(ReuseStrategy{false, true, false, true});
   assigner.GetMemoryRanges(ranges);
   assigner.AssignMemoryWithReuse(ranges);
   assigner.SetOpMemOffset(false);
@@ -1167,7 +1167,7 @@ TEST_F(UtestBlockMemAssigner, GetRealStreamIdForParentNode_Success) {
   BlockMemAssigner::PreparationForAssign(mem_assist_info);
   std::vector<int64_t> ranges;
   BinaryBlockMemAssigner assigner(mem_assist_info);
-  assigner.SetReuseStrategy({false, true, false, true});
+  assigner.SetReuseStrategy(ReuseStrategy{false, true, false, true});
   assigner.GetMemoryRanges(ranges);
   assigner.AssignMemoryWithReuse(ranges);
   const auto blocks = assigner.GetMemoryBlocks();
@@ -1223,7 +1223,7 @@ TEST_F(UtestBlockMemAssigner, GetRealStreamIdForParentNode_NestingAndDiffStream)
 
   std::vector<int64_t> ranges;
   BinaryBlockMemAssigner assigner(mem_assist_info);
-  assigner.SetReuseStrategy({false, true, false, true});
+  assigner.SetReuseStrategy(ReuseStrategy{false, true, false, true});
   assigner.GetMemoryRanges(ranges);
   assigner.AssignMemoryWithReuse(ranges);
   const auto blocks = assigner.GetMemoryBlocks();
