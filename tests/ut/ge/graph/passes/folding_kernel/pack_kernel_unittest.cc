@@ -110,7 +110,7 @@ TEST_F(UtestGraphPassesFoldingKernelPackKernel, Test2) {
   vector<GeTensorPtr> outputs;
 
   shared_ptr<Kernel> kernel = KernelFactory::Instance().Create(PACK);
-  (void)kernel->Compute(op_desc_ptr, input, outputs);
+  EXPECT_NE(kernel->Compute(op_desc_ptr, input, outputs), ge::SUCCESS);
 }
 
 TEST_F(UtestGraphPassesFoldingKernelPackKernel, Test3) {
