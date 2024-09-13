@@ -712,8 +712,8 @@ TEST_F(ProcessPointLoaderTest, LoadProcessPoint_failed_buf_cfg_huge_disorder) {
         {
           {{"total_size", 2097152}, {"blk_size", 256}, {"max_buf_size", 8192}, {"page_type", "normal"}},
           {{"total_size", 33554432}, {"blk_size", 8192}, {"max_buf_size", 8388608}, {"page_type", "normal"}},
-          {{"total_size", 33554432}, {"blk_size", 8192}, {"max_buf_size", 8388608}, {"page_type", "huge"}},
           {{"total_size", 2097152}, {"blk_size", 256}, {"max_buf_size", 8192}, {"page_type", "huge"}},
+          {{"total_size", 33554432}, {"blk_size", 256}, {"max_buf_size", 1024}, {"page_type", "huge"}},
         }
       },
     };

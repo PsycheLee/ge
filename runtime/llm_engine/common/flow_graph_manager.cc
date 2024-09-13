@@ -56,11 +56,11 @@ constexpr const char kEnableFlag[] = "1";
 constexpr uint32_t kDefaultGraphId = 0U;
 constexpr uint32_t kDefaultMaxPromptLen = 4 * 1024;
 // cfg0=2M  cfg1=32M
-const std::set<BufCfg> kDefaultNormalBufCfg = {{2 * 1024 * 1024, 256, 8 * 1024, "normal"},
-                                               {32 * 1024 * 1024, 8 * 1024, 8 * 1024 * 1024, "normal"}};
+const std::vector<BufCfg> kDefaultNormalBufCfgs = {{2 * 1024 * 1024, 256, 8 * 1024, "normal"},
+                                                   {32 * 1024 * 1024, 8 * 1024, 8 * 1024 * 1024, "normal"}};
 // cfg0=2M  cfg1=66M
-const std::set<BufCfg> kDefaultHugeBufCfg = {{2 * 1024 * 1024, 256, 8 * 1024, "huge"},
-                                             {66 * 1024 * 1024, 8 * 1024, 64 * 1024 * 1024, "huge"}};
+const std::vector<BufCfg> kDefaultHugeBufCfgs = {{2 * 1024 * 1024, 256, 8 * 1024, "huge"},
+                                                 {66 * 1024 * 1024, 8 * 1024, 64 * 1024 * 1024, "huge"}};
 constexpr uint32_t kNormalPageAtomicValue = 4 * 1024; // 4K
 constexpr uint32_t kHugePageAtomicValue = 2 * 1024 * 1024;  // 2M
 constexpr uint32_t kNormalDefaultBlkSize = 4 * 1024;
@@ -68,11 +68,11 @@ constexpr uint32_t kHugeDefaultBlkSize = 8 * 1024;
 constexpr uint32_t kMaxBlkSize = 2 * 1024 * 1024;
 constexpr const char kNormalPageType[] = "normal";
 constexpr const char kHugePageType[] = "huge";
-constexpr char const kFuncPpBufCfg[] = "buf_cfg";
-constexpr char const kFuncPpBufCfgTotalSize[] = "total_size";
-constexpr char const kFuncPpBufCfgBlkSize[] = "blk_size";
-constexpr char const kFuncPpBufCfgMaxBufSize[] = "max_buf_size";
-constexpr char const kFuncPpBufCfgPageType[] = "page_type";
+constexpr const char kFuncPpBufCfg[] = "buf_cfg";
+constexpr const char kFuncPpBufCfgTotalSize[] = "total_size";
+constexpr const char kFuncPpBufCfgBlkSize[] = "blk_size";
+constexpr const char kFuncPpBufCfgMaxBufSize[] = "max_buf_size";
+constexpr const char kFuncPpBufCfgPageType[] = "page_type";
 
 ge::Status GetDataFlowDeployInfoPath(const std::map<std::string, std::vector<std::string>> &logic_dev_id_to_flow_nodes,
                                      const std::string &file_name, std::string &output_path) {
@@ -531,12 +531,12 @@ ge::Status ProcessPointCompileConfig::CreateFuncPpCompileConfig(const std::strin
   return ge::SUCCESS;
 }
 
-void ProcessPointCompileConfig::ConstructBufCfg(const std::set<uint32_t> &kv_tensor_size) {
-  std::map<uint32_t, BufCfg> total_size_to_normal_buf_cfg;
-  std::map<uint32_t, BufCfg> total_size_to_huge_buf_cfg;
+void ProcessPointCompileConfig::ConstructBufCfg(const std::set<uint32_t> &kv_tensor_sizes) {
+  std::map<uint32_t, BufCfg> buf_size_to_normal_buf_cfg;
+  std::map<uint32_t, BufCfg> buf_size_to_huge_buf_cfg;
   std::set<uint32_t> normal_algin_set;
   std::set<uint32_t> huge_algin_set;
-  for (const auto &tensor_size : kv_tensor_size) {
+  for (const auto &tensor_size : kv_tensor_sizes) {
     // skip to generate config while tensor size is less than 2M
     if (tensor_size <= kHugePageAtomicValue) {
       continue;
@@ -547,35 +547,34 @@ void ProcessPointCompileConfig::ConstructBufCfg(const std::set<uint32_t> &kv_ten
     // algin as 2M
     const uint32_t huge_align_size = (tensor_size + kHugePageAtomicValue - 1U) & ~(kHugePageAtomicValue - 1U);
     (void)huge_algin_set.insert(huge_align_size);
-    total_size_to_normal_buf_cfg[normal_align_size + kNormalPageAtomicValue] = {
+    // ordered as max buf size
+    buf_size_to_normal_buf_cfg[normal_align_size] = {
         .total_size = normal_align_size + kNormalPageAtomicValue, .blk_size = kNormalDefaultBlkSize,
         .max_buf_size = normal_align_size, .page_type = kNormalPageType};
-    total_size_to_huge_buf_cfg[huge_align_size + kHugePageAtomicValue] = {
+    buf_size_to_huge_buf_cfg[huge_align_size] = {
         .total_size = huge_align_size + kHugePageAtomicValue, .blk_size = kHugeDefaultBlkSize,
         .max_buf_size = huge_align_size, .page_type = kHugePageType};
   }
-  if ((total_size_to_normal_buf_cfg.empty()) && (total_size_to_huge_buf_cfg.empty())) {
+  if ((buf_size_to_normal_buf_cfg.empty()) && (buf_size_to_huge_buf_cfg.empty())) {
     GELOGI("There is no valid tensor size to construct buf config. Using default buffer config.");
     return;
   }
   // add default config
-  for (auto &default_normal_cfg : kDefaultNormalBufCfg) {
-    if ((total_size_to_normal_buf_cfg.find(default_normal_cfg.total_size) == total_size_to_normal_buf_cfg.cend()) &&
-        (normal_algin_set.count(default_normal_cfg.max_buf_size) == 0UL)) {
-        total_size_to_normal_buf_cfg[default_normal_cfg.total_size] = default_normal_cfg;
+  for (auto &default_normal_cfg : kDefaultNormalBufCfgs) {
+    if (normal_algin_set.count(default_normal_cfg.max_buf_size) == 0UL) {
+        buf_size_to_normal_buf_cfg[default_normal_cfg.max_buf_size] = default_normal_cfg;
     }
   }
-  for (auto &default_huge_cfg : kDefaultHugeBufCfg) {
-    if ((total_size_to_huge_buf_cfg.find(default_huge_cfg.total_size) == total_size_to_huge_buf_cfg.cend()) &&
-        (huge_algin_set.count(default_huge_cfg.max_buf_size) == 0UL)) {
-        total_size_to_huge_buf_cfg[default_huge_cfg.total_size] = default_huge_cfg;
+  for (auto &default_huge_cfg : kDefaultHugeBufCfgs) {
+    if (huge_algin_set.count(default_huge_cfg.max_buf_size) == 0UL) {
+        buf_size_to_huge_buf_cfg[default_huge_cfg.max_buf_size] = default_huge_cfg;
     }
   }
   // push all config as order
-  for (const auto &buf_cfg : total_size_to_normal_buf_cfg) {
+  for (const auto &buf_cfg : buf_size_to_normal_buf_cfg) {
     buf_pool_cfg_.emplace_back(buf_cfg.second);
   }
-  for (const auto &buf_cfg : total_size_to_huge_buf_cfg) {
+  for (const auto &buf_cfg : buf_size_to_huge_buf_cfg) {
     buf_pool_cfg_.emplace_back(buf_cfg.second);
   }
 }
@@ -624,15 +623,15 @@ ge::Status ProcessPointCompileConfig::CheckAndConstructBufCfg(
     const auto &buf_cfg = cfg_json[kFuncPpBufCfg];
     GE_ASSERT_TRUE(buf_cfg.is_array(), "buf_cfg should be array.");
     GE_ASSERT_TRUE(buf_cfg.size() > 0, "buf_cfg should contain at least one element.");
-    uint32_t last_pool_size = 0U;
+    uint32_t last_max_buf_size = 0U;
     for (const auto &cfg_item : buf_cfg) {
       GE_CHK_STATUS_RET(CheckBufPoolCfgJson(cfg_item), "Check buf cfg option json is invalid.");
       BufCfg buf_cfg = {cfg_item[kFuncPpBufCfgTotalSize], cfg_item[kFuncPpBufCfgBlkSize],
                         cfg_item[kFuncPpBufCfgMaxBufSize], kNormalPageType};
       GE_CHK_STATUS_RET(CheckBufCfgValue(buf_cfg), "Check buffer config value failed.");
-      GE_ASSERT_TRUE(buf_cfg.total_size > last_pool_size, "Normal page type should be sorted. "
-          "But current size[%zu] is less or equal to last gear[%zu].", buf_cfg.total_size, last_pool_size);
-      last_pool_size = buf_cfg.total_size;
+      GE_ASSERT_TRUE(buf_cfg.max_buf_size > last_max_buf_size, "Normal page type should be sorted. "
+          "But current size[%zu] is less or equal to last gear[%zu].", buf_cfg.max_buf_size, last_max_buf_size);
+      last_max_buf_size = buf_cfg.max_buf_size;
       buf_pool_cfg_.emplace_back(buf_cfg);
       buf_cfg.page_type = kHugePageType;
       buf_pool_cfg_.emplace_back(buf_cfg);
@@ -1000,7 +999,7 @@ void FlowGraphManager::SetParseModelIo(bool parse_model_io) {
   parse_model_io_ = parse_model_io;
 }
 
-ge::Status FlowGraphManager::GetKvTensorSizes(std::set<uint32_t> &kv_tensor_size) const {
+ge::Status FlowGraphManager::GetKvTensorSizes(std::set<uint32_t> &kv_tensor_sizes) const {
   for (size_t i = 0; i < nn_model_io_infos_.size(); ++i) {
     const auto &shapes = nn_model_io_infos_[i].GetInputsRefDataShape();
     GE_ASSERT_TRUE(!shapes.empty(), "kv tensor can not be empty.");
@@ -1020,7 +1019,7 @@ ge::Status FlowGraphManager::GetKvTensorSizes(std::set<uint32_t> &kv_tensor_size
     const auto ret = ge::TensorUtils::CalcTensorMemSize(ge::GeShape(shape), ge::FORMAT_ND, data_type, tensor_size);
     GE_CHK_STATUS_RET(ret, "get tensor size failed");
     if (tensor_size > 0) {
-      (void)kv_tensor_size.insert(static_cast<uint32_t>(tensor_size));
+      (void)kv_tensor_sizes.insert(static_cast<uint32_t>(tensor_size));
     } else {
       GELOGW("There are negative dim value in shapes. Max prompt length option may not be set.");
     }

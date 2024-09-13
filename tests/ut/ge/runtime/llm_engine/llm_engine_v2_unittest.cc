@@ -69,7 +69,7 @@ TEST_F(LLMDataDistV2Test, Prompt_With_buf_cfg_disorder) {
   LLMDataDist llm_engine(0);
   options["llm.BufPoolCfg"] =
       "{\"buf_cfg\":[{\"total_size\":33554432,\"blk_size\":256,\"max_buf_size\":8192},"
-                    "{\"total_size\":2097152,\"blk_size\":256,\"max_buf_size\":8192}]}";
+                    "{\"total_size\":2097152,\"blk_size\":256,\"max_buf_size\":1024}]}";
   EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::LLM_PARAM_INVALID);
 }
 
