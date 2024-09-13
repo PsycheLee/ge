@@ -1150,7 +1150,7 @@ Status KernelTaskInfo::AssembleIoByArgsFormat() {
         break;
       }
       case AddrType::HIDDEN_INPUT: {
-        if (*reinterpret_cast<const HiddenInputType *>(arg_format.reserved) == HiddenInputType::HCOM) {
+        if (*reinterpret_cast<const HiddenInputsType *>(arg_format.reserved) == HiddenInputsType::HCOM) {
           if (context_addrs.empty()) {
             GE_ASSERT_SUCCESS(ArgsFormatUtils::GetHcomHiddenInputs(op_desc_, *davinci_model_, context_addrs));
           }
