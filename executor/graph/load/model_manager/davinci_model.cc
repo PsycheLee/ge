@@ -7057,7 +7057,7 @@ Status DavinciModel::ParseInputsDimsForGetNextNoSinkAndData(const std::vector<No
     if (op_desc == nullptr) {
       continue;
     }
-    int64_t index = 0;
+    uint64_t index = 0;
     if (!AttrUtils::GetInt(op_desc, ATTR_NAME_INDEX, index)) {
       REPORT_CALL_ERROR("E19999", "Get Attr:%s from op:%s(%s) fail", ATTR_NAME_INDEX.c_str(),
                         op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -7074,7 +7074,7 @@ Status DavinciModel::ParseInputsDimsForGetNextNoSinkAndData(const std::vector<No
     }
 
     const auto &shape_dims = tensor_input_dims.at(static_cast<size_t>(index));
-    GELOGI("Shape dims of %ld data is %s.", index, ToString(shape_dims).c_str());
+    GELOGI("Shape dims of %" PRIu64 " data is %s.", index, ToString(shape_dims).c_str());
     real_input_dims.emplace_back(shape_dims);
   }
   return SUCCESS;

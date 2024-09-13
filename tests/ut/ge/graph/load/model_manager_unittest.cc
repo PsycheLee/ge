@@ -1051,18 +1051,29 @@ TEST_F(UtestModelManagerModelManager, test_execute_model2) {
 }
 
 TEST_F(UtestModelManagerModelManager, test_ExternalAllocatorMalloc) {
-  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  auto external_allocator = MakeShared<ExternalAllocatorUtStub>();
   auto hybrid_model = std::make_shared<hybrid::HybridDavinciModel>();
-  GraphNodePtr graph_node = MakeShared<GraphNode>(0);
   GraphId graph_id = 1;
   ModelManager mm;
   const uint32_t model_id = 1;
   rtStream_t stream = (void*)0x111;
   ExternalAllocatorManager::SetExternalAllocator(stream, external_allocator);
+  EXPECT_EQ(ExternalAllocatorManager::GetExternalAllocator(stream), external_allocator);
   
+  GraphNodePtr graph_node = MakeShared<GraphNode>(0);
   graph_node->SetFeatureBaseRefreshable(true);
   graph_node->SetAppRefreshConstMemoryFlag();
-  mm.ExternalAllocatorMalloc(graph_id, model_id, graph_node, stream);
+  EXPECT_EQ(mm.ExternalAllocatorMalloc(graph_id, model_id, graph_node, stream), SUCCESS);
+  /* No memory allocated for refreshable node. */
+  EXPECT_EQ(graph_node->GetFeatureMemBlock(), nullptr);
+
+  GraphNodePtr graph_node2 = MakeShared<GraphNode>(0);
+  graph_node2->SetFeatureBaseRefreshable(false);
+  graph_node2->SetAppRefreshConstMemoryFlag();
+  EXPECT_EQ(mm.ExternalAllocatorMalloc(graph_id, model_id, graph_node2, stream), SUCCESS);
+  EXPECT_EQ(graph_node2->GetFeatureMemBlock(), external_allocator->GetBlockAddr());
+  FreeFeatureMemory(graph_node2);
+  EXPECT_EQ(external_allocator->GetBlockAddr(), nullptr);
 }
 
 TEST_F(UtestModelManagerModelManager, LoadClearAicpuSo_Invalid) {

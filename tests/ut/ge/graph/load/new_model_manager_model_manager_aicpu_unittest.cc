@@ -35,7 +35,7 @@ TEST_F(UtestModelManagerModelManagerAicpu, checkAicpuOptype) {
   aicpu_tf_list.emplace_back("FrameworkOp");
   aicpu_tf_list.emplace_back("Unique");
 
-  model_manager.LaunchKernelCheckAicpuOp(aicpu_op_list, aicpu_tf_list);
+  EXPECT_EQ(model_manager.LaunchKernelCheckAicpuOp(aicpu_op_list, aicpu_tf_list), SUCCESS);
   // Load allow listener is null
   // EXPECT_EQ(ge::FAILED, mm.LoadModelOffline(model_id, data, nullptr, nullptr));
 }
@@ -47,7 +47,7 @@ TEST_F(UtestModelManagerModelManagerAicpu, DestroyAicpuKernel) {
   aicpu_tf_list.emplace_back("FrameworkOp");
   aicpu_tf_list.emplace_back("Unique");
 
-  model_manager.DestroyAicpuKernel(0,0,0);
+  EXPECT_EQ(model_manager.DestroyAicpuKernel(0,0,0), SUCCESS);
   // Load allow listener is null
   // EXPECT_EQ(ge::FAILED, mm.LoadModelOffline(model_id, data, nullptr, nullptr));
 }

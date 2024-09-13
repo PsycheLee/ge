@@ -29,7 +29,6 @@
 #include "task_info_init_checker.h"
 #include "task_info_stubs.h"
 namespace ge {
-extern rtMemType_t GetRtsMemoryType(const ArgsPlacement placement, const int64_t size);
 namespace {
 const gert::RuntimeStubImpl::MemoryInfo *FindMemoryInfo(const gert::GertRuntimeStub &runtime_stub,
                                                         const std::vector<ModelArgsManager::ModelArgs> &model_args,
@@ -811,14 +810,9 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_OnlyModelIoCalled_IoChanged_NoModelI
 
 /**
  * todo 存在不支持刷新的model io时，这部分model io的更新函数不会被调用
+ * todo 当前构造不出完全不需要刷新的task来
  */
-TEST_F(ModelArgsManagerUT, UpdateForExecute_OnlyRefreshableModelIoCalled_IoChanged) {}
-TEST_F(ModelArgsManagerUT, UpdateForExecute_OnlyFmAndModelIoCalled_FmChanged) {
-  // todo 当前构造不出完全不需要刷新的task来
-}
-TEST_F(ModelArgsManagerUT, UpdateForExecute_OnlyFmAndModelIoCalled_FmAndIoChanged) {
-  // todo 当前构造不出完全不需要刷新的task来
-}
+
 TEST_F(ModelArgsManagerUT, UpdateForExecute_SqeLaunchedCorrect_SqePlacementExists) {
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.GetTaskInfoFactoryStub()
