@@ -36,19 +36,19 @@ struct RangeAndFormatInfo {
   ge::DataType current_data_type;
   int64_t op_impl_type;
   CalcShapeExtraAttr extra_attr;
-  RangeAndFormatInfo(ge::GeShape old_shape, vector<std::pair<int64_t, int64_t>> old_range,
-                     vector<std::pair<int64_t, int64_t>> &new_range, ge::Format old_format,
-                     ge::Format new_format, ge::DataType current_data_type, int64_t op_impl_type) :
-          old_shape(old_shape), old_range(old_range), new_range(new_range), old_format(old_format),
-          new_format(new_format), current_data_type(current_data_type), op_impl_type(op_impl_type),
+  RangeAndFormatInfo(ge::GeShape input_old_shape, vector<std::pair<int64_t, int64_t>> input_old_range,
+                     vector<std::pair<int64_t, int64_t>> &input_new_range, ge::Format input_old_format,
+                     ge::Format input_new_format, ge::DataType input_current_data_type, int64_t input_op_impl_type) :
+          old_shape(input_old_shape), old_range(input_old_range), new_range(input_new_range), old_format(input_old_format),
+          new_format(input_new_format), current_data_type(input_current_data_type), op_impl_type(input_op_impl_type),
           extra_attr(CalcShapeExtraAttr()) {}
-  RangeAndFormatInfo(ge::GeShape old_shape, vector<std::pair<int64_t, int64_t>> old_range,
-                     vector<std::pair<int64_t, int64_t>> &new_range, ge::Format old_format,
-                     ge::Format new_format, ge::DataType current_data_type, int64_t op_impl_type,
-                     CalcShapeExtraAttr extra_attr) :
-          old_shape(old_shape), old_range(old_range), new_range(new_range), old_format(old_format),
-          new_format(new_format), current_data_type(current_data_type), op_impl_type(op_impl_type),
-          extra_attr(extra_attr) {}
+  RangeAndFormatInfo(ge::GeShape input_old_shape, vector<std::pair<int64_t, int64_t>> input_old_range,
+                     vector<std::pair<int64_t, int64_t>> &input_new_range, ge::Format input_old_format,
+                     ge::Format input_new_format, ge::DataType input_current_data_type, int64_t input_op_impl_type,
+                     CalcShapeExtraAttr input_extra_attr) :
+          old_shape(input_old_shape), old_range(input_old_range), new_range(input_new_range), old_format(input_old_format),
+          new_format(input_new_format), current_data_type(input_current_data_type), op_impl_type(input_op_impl_type),
+          extra_attr(input_extra_attr) {}
 };
 
 using RangeAndFormat = struct RangeAndFormatInfo;

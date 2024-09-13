@@ -15,8 +15,13 @@
 #include "adapter/adapter_itf/task_builder_adapter.h"
 
 namespace fe {
+
+void ProcDfxBufferSize(const ge::OpDescPtr op_desc);
+Status GenerateExtTask(const ge::Node &node, ge::RunContext &context, std::vector<domi::TaskDef> &task_defs);
+
 class AICoreOpsKernelBuilder : public ge::OpsKernelBuilder {
  public:
+ using ge::OpsKernelBuilder::GenerateTask;
   /**
    * Constructor for AICoreOpsKernelBuilder
    */

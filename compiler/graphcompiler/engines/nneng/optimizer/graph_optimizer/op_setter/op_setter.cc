@@ -28,6 +28,21 @@
 #include "mmpa/mmpa_api.h"
 
 namespace fe {
+namespace {
+void PrintFallbackCfgInfo(const ge::NodePtr &node_ptr, const std::vector<bool> &fallback_info) {
+  if (!IsDebugLogLevel || fallback_info.empty()) {
+    return;
+  }
+  std::stringstream fallback_str;
+  fallback_str << "[";
+  for (const bool &fallback_cfg : fallback_info) {
+    fallback_str << std::boolalpha << fallback_cfg << ", ";
+  }
+  fallback_str << "]";
+  FE_LOGD("[JudgeInsert][SetAclnnAttr] Node[%s, %s] print fallback cfg %s.",
+          node_ptr->GetNamePtr(), node_ptr->GetTypePtr(), fallback_str.str().c_str());
+}
+} // namespace
 using OpSliceUtilPtr = std::shared_ptr<OpSliceUtil>;
 
 const std::map<string, string> OpSetter::attr_map_ = {{fe::STR_INPUT_MEM_CONTINUES, fe::ATTR_NAME_CONTINUOUS_INPUT},
@@ -356,20 +371,6 @@ void OpSetter::SetFallbackAttr(const ge::ComputeGraph &graph, const fe::Precisio
               node->GetNamePtr(), node->GetTypePtr());
     }
   }
-}
-
-void PrintFallbackCfgInfo(const ge::NodePtr &node_ptr, const std::vector<bool> &fallback_info) {
-  if (!IsDebugLogLevel || fallback_info.empty()) {
-    return;
-  }
-  std::stringstream fallback_str;
-  fallback_str << "[";
-  for (const bool &fallback_cfg : fallback_info) {
-    fallback_str << std::boolalpha << fallback_cfg << ", ";
-  }
-  fallback_str << "]";
-  FE_LOGD("[JudgeInsert][SetAclnnAttr] Node[%s, %s] print fallback cfg %s.",
-          node_ptr->GetNamePtr(), node_ptr->GetTypePtr(), fallback_str.str().c_str());
 }
 
 bool OpSetter::SetAclnnAttr(const ge::NodePtr &node_ptr, const uint32_t &matched_index,

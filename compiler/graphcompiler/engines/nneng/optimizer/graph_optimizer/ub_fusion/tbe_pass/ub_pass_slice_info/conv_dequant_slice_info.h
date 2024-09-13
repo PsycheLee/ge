@@ -20,6 +20,7 @@
 namespace fe {
 class ConvDequantSliceInfo : public DequantSliceInfo {
  protected:
+ using DequantSliceInfo::ModifySliceInfoByPattern;
   Status ModifySliceInfoByPattern(const ge::NodePtr &fusion_node, const vector<ge::NodePtr> &fusion_nodes,
           OpCalcInfo &op_calc_info, size_t &input_size, const bool &is_head_fusion) override;
   Status SetOutputSliceInfoForEltwise(const ge::NodePtr &fusion_node, OpCalcInfo &op_calc_info) const;

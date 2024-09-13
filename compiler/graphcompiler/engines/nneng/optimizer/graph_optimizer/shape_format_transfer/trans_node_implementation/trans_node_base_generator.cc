@@ -135,6 +135,8 @@ Status TransNodeBaseGenerator::SetNewShapeRange(const ge::OpDescPtr &op_desc_ptr
 }
 
 Status TransNodeBaseGenerator::AddNecessaryPeerNodes(ge::ComputeGraph &fused_graph, ge::NodePtr new_node) const {
+  (void) fused_graph;
+  (void) new_node;
   return SUCCESS;
 }
 

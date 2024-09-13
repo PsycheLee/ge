@@ -56,7 +56,7 @@ UbMatchedType GetMatchedPatternMode(std::string matched_pattern) {
   }
 }
 
-bool ComparePriority(const ge::NodePtr &left, const ge::NodePtr &right) {
+static bool ComparePriority(const ge::NodePtr &left, const ge::NodePtr &right) {
   std::string left_op_pattern;
   (void)ge::AttrUtils::GetStr(left->GetOpDesc(), kOpPattern, left_op_pattern);
   UbMatchedType left_matched_pattern = GetMatchedPatternMode(left_op_pattern);
@@ -66,7 +66,7 @@ bool ComparePriority(const ge::NodePtr &left, const ge::NodePtr &right) {
   return left_matched_pattern < right_matched_pattern;
 }
 
-bool CheckElemWiseNode(vector<ge::NodePtr> &fusion_nodes) {
+static bool CheckElemWiseNode(vector<ge::NodePtr> &fusion_nodes) {
   for (auto fusion_node : fusion_nodes) {
     if (fusion_node == nullptr) {
       continue;
@@ -89,7 +89,7 @@ bool CheckElemWiseNode(vector<ge::NodePtr> &fusion_nodes) {
   return false;
 }
 
-bool CheckHasBnReduce(const vector<ge::NodePtr> &fusion_nodes) {
+static bool CheckHasBnReduce(const vector<ge::NodePtr> &fusion_nodes) {
   for (const auto &fusion_node : fusion_nodes) {
     std::string op_pattern;
     (void)ge::AttrUtils::GetStr(fusion_node->GetOpDesc(), kOpPattern, op_pattern);
@@ -370,7 +370,8 @@ static Status GetTailNodesOfFusionOp(vector<ge::NodePtr> &fusion_nodes,
   }
   return SUCCESS;
 }
-string GetAxisByIndex(ge::Format op_format, int64_t index) {
+
+static string GetAxisByIndex(ge::Format op_format, int64_t index) {
   std::string op_format_str = ge::TypeUtils::FormatToSerialString(op_format);
   std::vector<string> sub_strs_vec;
   std::string temp = "";
@@ -394,11 +395,12 @@ string GetAxisByIndex(ge::Format op_format, int64_t index) {
   }
   return sub_strs_vec[index];
 }
+
 /** Check whether tail node out_split_infos can be split
  * If tail node out format equal to head node out format, then compare the axis_split number
  * Otherwise, check the actual split axis is equal
 */
-bool CheckAxisSplitChoice(const ge::NodePtr &node,
+static bool CheckAxisSplitChoice(const ge::NodePtr &node,
                           const std::pair<int64_t, ge::Format> &axis_split_choice_with_format,
                           size_t in_out_index, int64_t split_axis) {
   auto tail_node_op_format = static_cast<ge::Format>(GetPrimaryFormat(
@@ -415,7 +417,7 @@ bool CheckAxisSplitChoice(const ge::NodePtr &node,
   return tail_node_format.compare(head_node_format) == 0;
 }
 
-Status GetAxisSplitMapAtAxis(const ge::NodePtr &node,
+static Status GetAxisSplitMapAtAxis(const ge::NodePtr &node,
                              const std::pair<int64_t, ge::Format> &axis_split_choice_with_format,
                              AxisSplitMapPtr& selected_split_map) {
   OpCalcInfo op_slice_info;

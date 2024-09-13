@@ -66,7 +66,7 @@ void ProcDfxBufferSize(const ge::OpDescPtr op_desc) {
   return;
 }
 
-Status CalcAutoThreadParam(const ge::NodePtr nodePtr) {
+static Status CalcAutoThreadParam(const ge::NodePtr nodePtr) {
   ffts::ThreadSliceMapPtr slice_info_ptr = nullptr;
   slice_info_ptr = nodePtr->GetOpDesc()->TryGetExtAttr(ffts::kAttrSgtStructInfo, slice_info_ptr);
   if (slice_info_ptr == nullptr) {

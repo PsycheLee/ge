@@ -17,6 +17,12 @@ Status UbPassSliceInfoBase::ModifySliceInfoByPattern(const ge::NodePtr &fusion_n
                                                      const vector<ge::NodePtr> &fusion_nodes,
                                                      OpCalcInfo &op_calc_info, size_t &input_size,
                                                      const bool &is_head_fusion) {
+  (void) is_head_fusion;
+  (void) input_size;
+  (void) op_calc_info;
+  (void) fusion_nodes;
+  (void) fusion_node;
+  
   return SUCCESS;
 }
 

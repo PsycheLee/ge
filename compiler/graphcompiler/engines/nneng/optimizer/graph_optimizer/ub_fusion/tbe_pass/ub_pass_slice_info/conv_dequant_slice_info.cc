@@ -20,6 +20,7 @@ Status ConvDequantSliceInfo::ModifySliceInfoByPattern(const ge::NodePtr &fusion_
                                                       OpCalcInfo &op_calc_info, size_t &input_size,
                                                       const bool &is_head_fusion) {
   // need to judge mult output
+  (void) is_head_fusion;
   if (fusion_node->GetOutDataNodes().size() == DUAL_OUTPUT) {
     bool mult_output = false;
     auto first_node = fusion_node->GetOutDataNodes().at(0);

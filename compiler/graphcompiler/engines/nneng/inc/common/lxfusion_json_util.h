@@ -10,6 +10,7 @@
 #ifndef FUSION_ENGINE_INC_COMMON_LXFUSION_JSON_UTIL_H_
 #define FUSION_ENGINE_INC_COMMON_LXFUSION_JSON_UTIL_H_
 
+#include <nlohmann/json.hpp>
 #include "common/aicore_util_types.h"
 #include "common/aicore_util_attr_define.h"
 #include "graph_optimizer/fusion_common/op_slice_info.h"
@@ -57,5 +58,57 @@ void SetL2FusionInfoToNode(ge::OpDescPtr &op_desc_ptr, L2FusionInfoPtr &l2_fusio
 
 void SetStridedInfoToNode(ge::OpDescPtr& op_desc_ptr, ToOpStructPtr& strided_info_ptr,
                           const string& pointer_key, const string& json_key);
+
+void from_json(const nlohmann::json& json_value, L2FusionData_t& l2_fusion_data);
+
+void to_json(nlohmann::json& json_value, const rtSmData_t& rtSmData);
+
+void to_json(nlohmann::json& json_value, const InputReduceInfo& input_reduce_info);
+
+void to_json(nlohmann::json& json_value, const OutputReduceInfo& output_reduce_info);
+
+void to_json(nlohmann::json& json_value, const fe_sm_desc_t& fe_sm_desc);
+
+void to_json(nlohmann::json& json_value, const InputSplitInfo& input_split_info);
+
+void to_json(nlohmann::json& json_value, const OutputSplitInfo& output_split_info);
+
+void to_json(nlohmann::json& json_value, const ToOpStruct_t& op_struct);
+
+void to_json(nlohmann::json& json_value, const AxisSplitMap& axis_split_map);
+
+void to_json(nlohmann::json& json_value, const AxisReduceMap& axis_reduce_map);
+
+void to_json(nlohmann::json& json_value, const OpCalcInfo& op_calc_info);
+
+void to_json(nlohmann::json& json_value, const TaskL2FusionInfo_t& task_l2_fusion_info);
+
+void to_json(nlohmann::json& json_value, const rtSmDesc_t& rtSmDesc);
+
+void to_json(nlohmann::json& json_value, const L2FusionData_t& l2_fusion_data);
+
+void from_json(const nlohmann::json& json_value, AxisReduceMap& axis_reduce_map);
+
+void from_json(const nlohmann::json& json_value, InputReduceInfo& input_reduce_info);
+
+void from_json(const nlohmann::json& json_value, ToOpStruct_t& op_struct);
+
+void from_json(const nlohmann::json& json_value, OpCalcInfo& op_calc_info);
+
+void from_json(const nlohmann::json& json_value, OutputReduceInfo& output_reduce_info);
+
+void from_json(const nlohmann::json& json_value, rtSmData_t& rtSmData);
+
+void from_json(const nlohmann::json& json_value, fe_sm_desc_t& fe_sm_desc);
+
+void from_json(const nlohmann::json& json_value, AxisSplitMap& axis_split_map);
+
+void from_json(const nlohmann::json& json_value, InputSplitInfo& input_split_info);
+
+void from_json(const nlohmann::json& json_value, TaskL2FusionInfo_t& task_l2_fusion_info);
+
+void from_json(const nlohmann::json& json_value, rtSmDesc_t& rtSmDesc);
+
+void from_json(const nlohmann::json& json_value, OutputSplitInfo& output_split_info);
 } // namespace fe
 #endif  // FUSION_ENGINE_INC_COMMON_LXFUSION_JSON_UTIL_H_

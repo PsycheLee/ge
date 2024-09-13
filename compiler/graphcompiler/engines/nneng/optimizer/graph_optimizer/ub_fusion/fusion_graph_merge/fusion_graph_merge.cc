@@ -36,7 +36,116 @@ namespace {
 constexpr char kAttrRefPortIndex[] = "ref_port_index";
 const std::string kMaxDumpGraphLevel = "3";
 const std::string kStageMergeFusNode = "[SubGraphOpt][PostProcess][MergeFusNode]";
+
+string RangeVecToString(const std::vector<ffts::DimRange> &integer_vec) {
+  string temp;
+  for (auto &ele : integer_vec) {
+    temp += "{";
+    temp += std::to_string(ele.lower);
+    temp += ",";
+    temp += std::to_string(ele.higher);
+    temp += "}, ";
+  }
+  return temp;
 }
+
+void PrintTensorSliceInfo(const std::vector<std::vector<std::vector<ffts::DimRange>>> &tensor_slice) {
+  for (size_t i = 0; i < tensor_slice.size(); i++) {
+    FE_LOGD("Thread %zu:", i);
+    for (size_t j = 0; j < tensor_slice[i].size(); j++) {
+      FE_LOGD("input/output index : %zu", j);
+      FE_LOGD("%s", RangeVecToString(tensor_slice[i][j]).c_str());
+    }
+  }
+}
+
+void PrintSliceInfo(const ffts::ThreadSliceMap &obj) {
+  FE_LOGD("Print op slice info for op %s.", obj.original_node.c_str());
+  FE_LOGD("%u  %u  %u  %zu  %zu  %zu  %zu  %zu  %zu %zu %zu", obj.thread_scope_id, obj.slice_instance_num,
+          obj.thread_mode, obj.ori_input_tensor_shape.size(), obj.ori_output_tensor_shape.size(),
+          obj.input_tensor_slice.size(), obj.output_tensor_slice.size(), obj.ori_input_tensor_slice.size(),
+          obj.ori_output_tensor_slice.size(), obj.input_tensor_indexes.size(), obj.output_tensor_indexes.size());
+  FE_LOGD("ori_input_tensor_shape: ");
+  for (size_t i = 0; i < obj.ori_input_tensor_shape.size(); i++) {
+    FE_LOGD("Thread %zu:", i);
+    for (size_t j = 0; j < obj.ori_input_tensor_shape[i].size(); j++) {
+      FE_LOGD("ori input %zu:", j);
+      FE_LOGD("%s", StringUtils::IntegerVecToString(obj.ori_input_tensor_shape[i][j]).c_str());
+    }
+  }
+  FE_LOGD("END  ori_input_tensor_shape");
+
+  FE_LOGD("ori_output_tensor_shape: ");
+  for (size_t i = 0; i < obj.ori_output_tensor_shape.size(); i++) {
+    FE_LOGD("Thread %zu:", i);
+    for (size_t j = 0; j < obj.ori_output_tensor_shape[i].size(); j++) {
+      FE_LOGD("ori output %zu:", j);
+      FE_LOGD("%s", StringUtils::IntegerVecToString(obj.ori_output_tensor_shape[i][j]).c_str());
+    }
+  }
+  FE_LOGD("END  ori_output_tensor_shape");
+
+  FE_LOGD("input_tensor_slice: ");
+  PrintTensorSliceInfo(obj.input_tensor_slice);
+  FE_LOGD("END  input_tensor_slice");
+
+  FE_LOGD("output_tensor_slice: ");
+  PrintTensorSliceInfo(obj.output_tensor_slice);
+  FE_LOGD("END  output_tensor_slice");
+
+  FE_LOGD("ori_input_tensor_slice: ");
+  PrintTensorSliceInfo(obj.ori_input_tensor_slice);
+  FE_LOGD("END  ori_input_tensor_slice");
+
+  FE_LOGD("ori_output_tensor_slice: ");
+  PrintTensorSliceInfo(obj.ori_output_tensor_slice);
+  FE_LOGD("END  ori_output_tensor_slice");
+  FE_LOGD("input_tensor_indexes: ");
+  FE_LOGD("slice input index %s:", fe::StringUtils::IntegerVecToString(obj.input_tensor_indexes).c_str());
+  FE_LOGD("End input_tensor_indexes: ");
+  FE_LOGD("output_tensor_indexes: ");
+  FE_LOGD("slice output index %s:", fe::StringUtils::IntegerVecToString(obj.output_tensor_indexes).c_str());
+  FE_LOGD("End output_tensor_indexes: ");
+}
+
+void UpdateInputSgtSliceInfo(const ge::OpDescPtr &dst_op, uint32_t dst_anchor_index, ge::OpDescPtr &fus_op) {
+  ffts::ThreadSliceMapPtr ori_slice_info = nullptr;
+  ori_slice_info = dst_op->TryGetExtAttr(ffts::kAttrSgtStructInfo, ori_slice_info);
+
+  ffts::ThreadSliceMapPtr fused_slice_info = nullptr;
+  fused_slice_info = fus_op->TryGetExtAttr(ffts::kAttrSgtStructInfo, fused_slice_info);
+
+  if (ori_slice_info != nullptr) {
+    if (fused_slice_info == nullptr) {
+      FE_LOGI("fused_slice_info for fused op %s is nullptr, make a new one.", fus_op->GetName().c_str());
+      FE_MAKE_SHARED(fused_slice_info = std::make_shared<ffts::ThreadSliceMap>(), return);
+      if (fused_slice_info == nullptr) {
+        REPORT_FE_ERROR("[SubGraphOpt][Merge][UpdateSliceInfo]Make slice info pointer failed.");
+        return;
+      }
+      FE_LOGD("Copy all slice info from [%s] to [%s].", dst_op->GetName().c_str(), fus_op->GetName().c_str());
+      (void)ge::AttrUtils::SetInt(fus_op, "_thread_scope_id", ori_slice_info->thread_scope_id);
+      (void)ge::AttrUtils::SetInt(fus_op, "_thread_mode", ori_slice_info->thread_mode);
+
+      uint32_t thread_id = 0;
+      if (ge::AttrUtils::GetInt(dst_op, "_thread_id", thread_id)) {
+        (void)ge::AttrUtils::SetInt(fus_op, "_thread_id", thread_id);
+        FE_LOGD("Set fusion op[%s] thread id from attr thread id %u.", fus_op->GetName().c_str(), thread_id);
+      }
+
+      if (!ori_slice_info->thread_mode) {
+        (void)ge::AttrUtils::SetBool(fus_op, kTypeFFTSPlus, true);
+      }
+      CopyBasicInfo(*ori_slice_info.get(), fused_slice_info);
+    }
+
+    FE_LOGD("Copy input slice info from [%s] to [%s].", dst_op->GetName().c_str(), fus_op->GetName().c_str());
+    CopyInputSliceInfo(*ori_slice_info.get(), dst_anchor_index, fused_slice_info);
+    PrintSliceInfo(*fused_slice_info.get());
+    fus_op->SetExtAttr(ffts::kAttrSgtStructInfo, fused_slice_info);
+  }
+}
+} // namespace
 FusionGraphMerge::FusionGraphMerge(const std::string &scope_attr, const GraphCommPtr &graph_comm_ptr)
     : scope_attr_(scope_attr), graph_comm_ptr_(graph_comm_ptr) {}
 
@@ -557,77 +666,6 @@ Status FusionGraphMerge::CreateFusionOpNodeGraph(vector<FusionDataFlow> &fus_inp
   return SUCCESS;
 }
 
-string RangeVecToString(const std::vector<ffts::DimRange> &integer_vec) {
-  string temp;
-  for (auto &ele : integer_vec) {
-    temp += "{";
-    temp += std::to_string(ele.lower);
-    temp += ",";
-    temp += std::to_string(ele.higher);
-    temp += "}, ";
-  }
-  return temp;
-}
-
-void PrintTensorSliceInfo(const std::vector<std::vector<std::vector<ffts::DimRange>>> &tensor_slice) {
-  for (size_t i = 0; i < tensor_slice.size(); i++) {
-    FE_LOGD("Thread %zu:", i);
-    for (size_t j = 0; j < tensor_slice[i].size(); j++) {
-      FE_LOGD("input/output index : %zu", j);
-      FE_LOGD("%s", RangeVecToString(tensor_slice[i][j]).c_str());
-    }
-  }
-}
-
-void PrintSliceInfo(const ffts::ThreadSliceMap &obj) {
-  FE_LOGD("Print op slice info for op %s.", obj.original_node.c_str());
-  FE_LOGD("%u  %u  %u  %zu  %zu  %zu  %zu  %zu  %zu %zu %zu", obj.thread_scope_id, obj.slice_instance_num,
-          obj.thread_mode, obj.ori_input_tensor_shape.size(), obj.ori_output_tensor_shape.size(),
-          obj.input_tensor_slice.size(), obj.output_tensor_slice.size(), obj.ori_input_tensor_slice.size(),
-          obj.ori_output_tensor_slice.size(), obj.input_tensor_indexes.size(), obj.output_tensor_indexes.size());
-  FE_LOGD("ori_input_tensor_shape: ");
-  for (size_t i = 0; i < obj.ori_input_tensor_shape.size(); i++) {
-    FE_LOGD("Thread %zu:", i);
-    for (size_t j = 0; j < obj.ori_input_tensor_shape[i].size(); j++) {
-      FE_LOGD("ori input %zu:", j);
-      FE_LOGD("%s", StringUtils::IntegerVecToString(obj.ori_input_tensor_shape[i][j]).c_str());
-    }
-  }
-  FE_LOGD("END  ori_input_tensor_shape");
-
-  FE_LOGD("ori_output_tensor_shape: ");
-  for (size_t i = 0; i < obj.ori_output_tensor_shape.size(); i++) {
-    FE_LOGD("Thread %zu:", i);
-    for (size_t j = 0; j < obj.ori_output_tensor_shape[i].size(); j++) {
-      FE_LOGD("ori output %zu:", j);
-      FE_LOGD("%s", StringUtils::IntegerVecToString(obj.ori_output_tensor_shape[i][j]).c_str());
-    }
-  }
-  FE_LOGD("END  ori_output_tensor_shape");
-
-  FE_LOGD("input_tensor_slice: ");
-  PrintTensorSliceInfo(obj.input_tensor_slice);
-  FE_LOGD("END  input_tensor_slice");
-
-  FE_LOGD("output_tensor_slice: ");
-  PrintTensorSliceInfo(obj.output_tensor_slice);
-  FE_LOGD("END  output_tensor_slice");
-
-  FE_LOGD("ori_input_tensor_slice: ");
-  PrintTensorSliceInfo(obj.ori_input_tensor_slice);
-  FE_LOGD("END  ori_input_tensor_slice");
-
-  FE_LOGD("ori_output_tensor_slice: ");
-  PrintTensorSliceInfo(obj.ori_output_tensor_slice);
-  FE_LOGD("END  ori_output_tensor_slice");
-  FE_LOGD("input_tensor_indexes: ");
-  FE_LOGD("slice input index %s:", fe::StringUtils::IntegerVecToString(obj.input_tensor_indexes).c_str());
-  FE_LOGD("End input_tensor_indexes: ");
-  FE_LOGD("output_tensor_indexes: ");
-  FE_LOGD("slice output index %s:", fe::StringUtils::IntegerVecToString(obj.output_tensor_indexes).c_str());
-  FE_LOGD("End output_tensor_indexes: ");
-}
-
 Status FusionGraphMerge::ConvertSgtToJsonAttr(ge::OpDescPtr &fus_op) const {
   ffts::ThreadSliceMapPtr slice_info = nullptr;
   slice_info = fus_op->TryGetExtAttr(ffts::kAttrSgtStructInfo, slice_info);
@@ -667,7 +705,7 @@ Status FusionGraphMerge::AddFusionNodeOpDesc(ge::OpDescPtr &fus_op, std::vector<
   return SUCCESS;
 }
 
-Status CopySgtCutList(const std::vector<std::vector<int64_t>> &ori_cur_list,
+static Status CopySgtCutList(const std::vector<std::vector<int64_t>> &ori_cur_list,
                       std::vector<std::vector<int64_t>> &dst_cur_list) {
   if (ori_cur_list.empty()) {
     return FAILED;
@@ -922,7 +960,7 @@ Status FusionGraphMerge::AddFusionNodeOutputDesc(ge::OpDescPtr fus_op, vector<Fu
   return SUCCESS;
 }
 
-Status SetL1Attr(ge::OpDescPtr &fus_op, const vector<int64_t> &op_input_l1_flag,
+static Status SetL1Attr(ge::OpDescPtr &fus_op, const vector<int64_t> &op_input_l1_flag,
                  const vector<int64_t> &op_input_l1_addr, const vector<int64_t> &op_input_l1_valid_size) {
   bool need_set_l1_attr = false;
   for (int64_t l1_flag : op_input_l1_flag) {
@@ -1024,7 +1062,7 @@ Status CopyInputSliceInfo(const ffts::ThreadSliceMap &a, size_t input_index, con
   return SUCCESS;
 }
 
-void SetInputMemTypeAndOffset(ge::OpDescPtr &fus_op, const vector<int> &in_mem_type_fus_node,
+static void SetInputMemTypeAndOffset(ge::OpDescPtr &fus_op, const vector<int> &in_mem_type_fus_node,
                               const vector<int64_t> &FusNodeInputOffset) {
   if (!in_mem_type_fus_node.empty()) {
     (void)ge::AttrUtils::SetListInt(fus_op, ge::ATTR_NAME_INPUT_MEM_TYPE_LIST, in_mem_type_fus_node);
@@ -1032,44 +1070,6 @@ void SetInputMemTypeAndOffset(ge::OpDescPtr &fus_op, const vector<int> &in_mem_t
 
   if (!FusNodeInputOffset.empty()) {
     fus_op->SetInputOffset(FusNodeInputOffset);
-  }
-}
-
-void UpdateInputSgtSliceInfo(const ge::OpDescPtr &dst_op, uint32_t dst_anchor_index, ge::OpDescPtr &fus_op) {
-  ffts::ThreadSliceMapPtr ori_slice_info = nullptr;
-  ori_slice_info = dst_op->TryGetExtAttr(ffts::kAttrSgtStructInfo, ori_slice_info);
-
-  ffts::ThreadSliceMapPtr fused_slice_info = nullptr;
-  fused_slice_info = fus_op->TryGetExtAttr(ffts::kAttrSgtStructInfo, fused_slice_info);
-
-  if (ori_slice_info != nullptr) {
-    if (fused_slice_info == nullptr) {
-      FE_LOGI("fused_slice_info for fused op %s is nullptr, make a new one.", fus_op->GetName().c_str());
-      FE_MAKE_SHARED(fused_slice_info = std::make_shared<ffts::ThreadSliceMap>(), return);
-      if (fused_slice_info == nullptr) {
-        REPORT_FE_ERROR("[SubGraphOpt][Merge][UpdateSliceInfo]Make slice info pointer failed.");
-        return;
-      }
-      FE_LOGD("Copy all slice info from [%s] to [%s].", dst_op->GetName().c_str(), fus_op->GetName().c_str());
-      (void)ge::AttrUtils::SetInt(fus_op, "_thread_scope_id", ori_slice_info->thread_scope_id);
-      (void)ge::AttrUtils::SetInt(fus_op, "_thread_mode", ori_slice_info->thread_mode);
-
-      uint32_t thread_id = 0;
-      if (ge::AttrUtils::GetInt(dst_op, "_thread_id", thread_id)) {
-        (void)ge::AttrUtils::SetInt(fus_op, "_thread_id", thread_id);
-        FE_LOGD("Set fusion op[%s] thread id from attr thread id %u.", fus_op->GetName().c_str(), thread_id);
-      }
-
-      if (!ori_slice_info->thread_mode) {
-        (void)ge::AttrUtils::SetBool(fus_op, kTypeFFTSPlus, true);
-      }
-      CopyBasicInfo(*ori_slice_info.get(), fused_slice_info);
-    }
-
-    FE_LOGD("Copy input slice info from [%s] to [%s].", dst_op->GetName().c_str(), fus_op->GetName().c_str());
-    CopyInputSliceInfo(*ori_slice_info.get(), dst_anchor_index, fused_slice_info);
-    PrintSliceInfo(*fused_slice_info.get());
-    fus_op->SetExtAttr(ffts::kAttrSgtStructInfo, fused_slice_info);
   }
 }
 
@@ -1105,7 +1105,7 @@ void FusionGraphMerge::UpdateOutputRefPortIndex(ge::OpDescPtr &in_edge_dst_op_de
   }
 }
 
-Status SetInputParaTypeList(ge::OpDescPtr &op_desc, std::vector<uint32_t> &fusion_input_para_type,
+static Status SetInputParaTypeList(ge::OpDescPtr &op_desc, std::vector<uint32_t> &fusion_input_para_type,
                             const uint32_t &idx) {
   std::vector<uint32_t> dst_input_type_list;
   if (!ge::AttrUtils::GetListInt(op_desc, kInputParaTypeList, dst_input_type_list)) {
@@ -1764,7 +1764,7 @@ void FusionGraphMerge::DelAttrsInOriginalFusionOpGraph(ge::NodePtr &node) const 
   node_op_desc->DelAttr(COMPILE_INFO_JSON);
 }
 
-bool IsNeedCreateOriginalFusion() {
+static bool IsNeedCreateOriginalFusion() {
   std::string env_ge_graph = Configuration::Instance(AI_CORE_NAME).GetDumpGeGraph();
   std::string env_graph_level = Configuration::Instance(AI_CORE_NAME).GetDumpGraphLevel();
   FE_LOGD("The value of dump ge graph is [%s] and the value of dump graph level is [%s].",

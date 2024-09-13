@@ -56,7 +56,7 @@ REG_OPTION(kComLevelO1Opt)
     .DEFAULT_VALUES(opt_values);
 
 const size_t kHardwareInfoLen = 2;
-const float kDefaultCompressRatioThreshold = 0.8;
+const float kDefaultCompressRatioThreshold = 0.8f;
 constexpr char const *kShortSocVersionAscend035 = "Ascend035";
 constexpr char const *OP_STOREINFO_PREFIX = "op.store.";
 constexpr char const *NEED_PRECOMPILE_TRUE = "true";

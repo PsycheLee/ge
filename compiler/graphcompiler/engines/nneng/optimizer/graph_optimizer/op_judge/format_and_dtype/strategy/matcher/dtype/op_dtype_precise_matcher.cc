@@ -19,6 +19,7 @@ OpDtypePreciseMatcher::~OpDtypePreciseMatcher() {}
 Status OpDtypePreciseMatcher::FindSuitableDtype(const vector<ge::DataType> &op_kernel_dtype_vec,
                                                 const ge::DataType &expected_dtype, vector<uint32_t> &matched_index_vec,
                                                 const ge::DataType &dtype_forbid) {
+  (void) dtype_forbid;
   auto op_kernel_dtype_vec_size = op_kernel_dtype_vec.size();
   vector<uint32_t> priority_index_vec;
   for (auto iter = matched_index_vec.begin(); iter != matched_index_vec.end();

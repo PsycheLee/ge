@@ -8,8 +8,6 @@
  * ===================================================================================================================*/
 
 #include "common/lxfusion_json_util.h"
-#include <nlohmann/json.hpp>
-#include "common/fe_log.h"
 #include "common/fe_log.h"
 #include "common/aicore_util_attr_define.h"
 #include "graph/debug/ge_attr_define.h"

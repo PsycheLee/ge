@@ -25,6 +25,7 @@ namespace fe {
 REGISTER_OPS_KERNEL_BUILDER(kDsaCoreName, DsaOpsKernelBuilder);
 
 Status DsaOpsKernelBuilder::Initialize(const std::map<std::string, std::string> &options) {
+  (void) options;
   return SUCCESS;
 }
 
@@ -33,6 +34,7 @@ Status DsaOpsKernelBuilder::Finalize() {
 }
 
 Status DsaOpsKernelBuilder::CalcOpRunningParam(ge::Node &node) {
+  (void) node;
   return SUCCESS;
 }
 

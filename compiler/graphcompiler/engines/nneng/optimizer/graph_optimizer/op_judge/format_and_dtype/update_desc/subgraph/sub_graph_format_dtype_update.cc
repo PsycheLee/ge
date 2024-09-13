@@ -55,7 +55,7 @@ Status SubGraphFormatDtypeUpdate::UpdateDtypeOfRelatedEdges(const ge::GeTensorDe
   std::unordered_set<ge::RefCell, ge::RefCellHash> reflections;
   auto status = reflection_builder_ptr_->LookUpRefRelations(key, reflections);
   if (status != ge::GRAPH_SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdDtype] Node[%s]: fail to look up ref relations of %s %u.",
+    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdDtype] Node[%s]: fail to look up ref relations of %s %d.",
                     node_name.c_str(), IS_INPUT_TO_STRING(in_out_flag == ge::NODE_IN), index);
     return FAILED;
   }

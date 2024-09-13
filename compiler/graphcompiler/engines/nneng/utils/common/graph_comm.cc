@@ -508,6 +508,7 @@ Status GraphComm::MergeFusionNodeCtrlEdgeList(const ge::NodePtr &fus_node,
 
 Status GraphComm::MergeFusionNodeInputEdgeList(const ge::NodePtr &fus_node, const vector<ge::NodePtr> &fus_nodelist,
                                                const vector<FusionDataFlow> &fus_input_edge_list) {
+  (void) fus_nodelist;
   int32_t fusion_dst_index = -1;
 
   ClearFusionSrc();
@@ -562,6 +563,7 @@ Status GraphComm::MergeFusionNodeInputEdgeList(const ge::NodePtr &fus_node, cons
 
 Status GraphComm::MergeFunctionNodeInputEdgeList(const ge::NodePtr &fus_node, const vector<ge::NodePtr> &fus_nodelist,
                                                  const vector<FusionDataFlow> &fus_input_edge_list) {
+  (void) fus_nodelist;
   int32_t fusion_dst_index = -1;
 
   ClearFusionSrc();

@@ -45,6 +45,43 @@ using std::map;
 using std::string;
 using std::vector;
 namespace fe {
+namespace {
+uint64_t GenerateHashKey(const ge::OpDescPtr &op_desc_ptr) {
+  int64_t src_format = 0;
+  int64_t dst_format = 0;
+  (void)ge::AttrUtils::GetInt(op_desc_ptr, ATTR_NAME_DST_FORMAT, dst_format);
+  (void)ge::AttrUtils::GetInt(op_desc_ptr, ATTR_NAME_SRC_FORMAT, src_format);
+
+  /* hash key is 64-bits unsigned integer which consists of 8 bits of input0's
+   * format (bit 0 to 7), 8 bits of input0's data type (bit 8 to 15), 8
+   * bits of output0's format (bit 16 to 23), 8 bits of output0's data type
+   * (bit 24 to 31), 8 bits of attribute src_format (bit 32 to 39) and 8 bits
+   * attribute dst_format (bbit 40 to 47). The last 16 bits is reserved. */
+
+  uint64_t input0_format = static_cast<uint64_t>(ge::GetPrimaryFormat(op_desc_ptr->GetInputDescPtr(0)->GetFormat()));
+  uint64_t input0_data_type = static_cast<uint64_t>(op_desc_ptr->GetInputDescPtr(0)->GetDataType());
+  uint64_t output0_format = static_cast<uint64_t>(ge::GetPrimaryFormat(op_desc_ptr->GetOutputDescPtr(0)->GetFormat()));
+  uint64_t output0_data_type = static_cast<uint64_t>(op_desc_ptr->GetOutputDescPtr(0)->GetDataType());
+
+  uint64_t hash_key = ((input0_format) | (input0_data_type << static_cast<uint32_t>(BitShift::BIT_SHIFT_8)) |
+                       (output0_format << static_cast<uint32_t>(BitShift::BIT_SHIFT_16)) |
+                       (output0_data_type << static_cast<uint32_t>(BitShift::BIT_SHIFT_24)) |
+                       (static_cast<uint64_t>(src_format) << static_cast<uint32_t>(BitShift::BIT_SHIFT_32)) |
+                       (static_cast<uint64_t>(dst_format) << static_cast<uint32_t>(BitShift::BIT_SHIFT_40)));
+  return hash_key;
+}
+
+bool IsGeOp(const ge::NodePtr &node) {
+  ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
+  bool is_ge_op = false;
+  if (ge::AttrUtils::GetBool(op_desc_ptr, IS_GE_OP, is_ge_op) && is_ge_op) {
+    FE_LOGI("Op %s is ge op!", op_desc_ptr->GetName().c_str());
+    return true;
+  }
+  return false;
+}
+} // namespace
+
 using fe::StringUtils;
 using ScopeJsonMap_t = std::map<int64_t, std::string>;
 const std::string kAttrNameOriginalFusionGraph = "_original_fusion_graph";
@@ -85,6 +122,7 @@ FEOpsKernelInfoStore::FEOpsKernelInfoStore(std::string engine_name)
 FEOpsKernelInfoStore::~FEOpsKernelInfoStore() {}
 
 Status FEOpsKernelInfoStore::Initialize(const map<string, string> &options) {
+  (void) options;
   if (init_flag_) {
     FE_LOGD("FEOpsKernelStore has already been initialized.");
     return SUCCESS;
@@ -134,6 +172,7 @@ Status FEOpsKernelInfoStore::Finalize() {
 }
 
 Status FEOpsKernelInfoStore::CreateSession(const std::map<std::string, std::string> &session_options) {
+  (void) session_options;
   return SUCCESS;
 }
 
@@ -382,16 +421,6 @@ Status FEOpsKernelInfoStore::GetNotSupportedReasonByAttr(uint64_t &reason, std::
   return SUCCESS;
 }
 
-bool IsGeOp(const ge::NodePtr &node) {
-  ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
-  bool is_ge_op = false;
-  if (ge::AttrUtils::GetBool(op_desc_ptr, IS_GE_OP, is_ge_op) && is_ge_op) {
-    FE_LOGI("Op %s is ge op!", op_desc_ptr->GetName().c_str());
-    return true;
-  }
-  return false;
-}
-
 void FEOpsKernelInfoStore::SetCheckSupportedStaticFlag(bool stat_flag) { check_support_static_flag_ = stat_flag; }
 
 void FEOpsKernelInfoStore::CheckSocSupportDynamic(const ge::NodePtr &node, const bool &bres,
@@ -460,32 +489,6 @@ bool FEOpsKernelInfoStore::CheckAccuracySupported(const ge::NodePtr &node, std::
     return false;
   }
   return ret;
-}
-
-
-uint64_t GenerateHashKey(const ge::OpDescPtr &op_desc_ptr) {
-  int64_t src_format = 0;
-  int64_t dst_format = 0;
-  (void)ge::AttrUtils::GetInt(op_desc_ptr, ATTR_NAME_DST_FORMAT, dst_format);
-  (void)ge::AttrUtils::GetInt(op_desc_ptr, ATTR_NAME_SRC_FORMAT, src_format);
-
-  /* hash key is 64-bits unsigned integer which consists of 8 bits of input0's
-   * format (bit 0 to 7), 8 bits of input0's data type (bit 8 to 15), 8
-   * bits of output0's format (bit 16 to 23), 8 bits of output0's data type
-   * (bit 24 to 31), 8 bits of attribute src_format (bit 32 to 39) and 8 bits
-   * attribute dst_format (bbit 40 to 47). The last 16 bits is reserved. */
-
-  uint64_t input0_format = static_cast<uint64_t>(ge::GetPrimaryFormat(op_desc_ptr->GetInputDescPtr(0)->GetFormat()));
-  uint64_t input0_data_type = static_cast<uint64_t>(op_desc_ptr->GetInputDescPtr(0)->GetDataType());
-  uint64_t output0_format = static_cast<uint64_t>(ge::GetPrimaryFormat(op_desc_ptr->GetOutputDescPtr(0)->GetFormat()));
-  uint64_t output0_data_type = static_cast<uint64_t>(op_desc_ptr->GetOutputDescPtr(0)->GetDataType());
-
-  uint64_t hash_key = ((input0_format) | (input0_data_type << static_cast<uint32_t>(BitShift::BIT_SHIFT_8)) |
-                       (output0_format << static_cast<uint32_t>(BitShift::BIT_SHIFT_16)) |
-                       (output0_data_type << static_cast<uint32_t>(BitShift::BIT_SHIFT_24)) |
-                       (static_cast<uint64_t>(src_format) << static_cast<uint32_t>(BitShift::BIT_SHIFT_32)) |
-                       (static_cast<uint64_t>(dst_format) << static_cast<uint32_t>(BitShift::BIT_SHIFT_40)));
-  return hash_key;
 }
 
 bool FEOpsKernelInfoStore::CheckAccuracySupportByCache(const ge::OpDescPtr &op_desc_ptr) {
@@ -1029,7 +1032,7 @@ Status FEOpsKernelInfoStore::PrePareCompileParameter(
     }
 
     PreCompileNodePara pre_comp_node_para = {node.get(), op_kernel_info_ptr, imply_type_str, op_dsl_file_path,
-                                             session_graph_id};
+                                             session_graph_id, nullptr};
     if (node_map.find(op_store_adapter) == node_map.end()) {
       vector<PreCompileNodePara> pre_comp_node_para_vec;
       pre_comp_node_para_vec.push_back(pre_comp_node_para);
@@ -1157,7 +1160,7 @@ Status FEOpsKernelInfoStore::CompileSingleOp(const ge::NodePtr &node_ptr, const 
   return PreCompileAndCompile(node_map, node_ptr, fusion_node_map, is_fuzz_build);
 }
 
-void FillFusionNodeMapForTbeOp(ge::Node &node, OpImplType impl_type, ScopeNodeIdMap &fusion_node_map,
+static void FillFusionNodeMapForTbeOp(ge::Node &node, OpImplType impl_type, ScopeNodeIdMap &fusion_node_map,
                                int64_t &scope_id) {
   auto op_desc = node.GetOpDesc();
   bool impl_type_check = IsTbe(impl_type);
