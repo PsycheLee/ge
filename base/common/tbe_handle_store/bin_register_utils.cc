@@ -75,7 +75,7 @@ Status BinRegisterUtils::RegisterBin(const OpDesc &op_desc, const std::string &s
                       GELOGI("Get original type of json_string"));
       GELOGI("TBE: meta data: [%s]", tvm_meta_data.c_str());
       GE_IF_BOOL_EXEC(!tvm_meta_data.empty(), GE_CHK_RT_RET(rtMetadataRegister(bin_handle, tvm_meta_data.c_str())));
-      kernel_store.StoreTBEHandle(stub_name.c_str(), bin_handle, tbe_kernel);
+      GE_ASSERT_SUCCESS(kernel_store.StoreTBEHandle(stub_name.c_str(), bin_handle, tbe_kernel));
     } else {
       GELOGI("TBE: find the binfile_key[%s] in HandleMap", stub_name.c_str());
       kernel_store.ReferTBEHandle(stub_name.c_str());

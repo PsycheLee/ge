@@ -19,8 +19,8 @@
 #include <mutex>
 #include <string>
 #include <unordered_map>
-
 #include "framework/common/fmk_types.h"
+#include "ge/ge_api_types.h"
 #include "graph/op_kernel_bin.h"
 
 namespace ge {
@@ -28,7 +28,7 @@ class TbeHandleInfo {
  public:
   TbeHandleInfo(void *const handle, const OpKernelBinPtr &kernel) : handle_(handle), kernel_(kernel) {}
 
-  ~TbeHandleInfo() { handle_ = nullptr; }
+  ~TbeHandleInfo();
 
   void used_inc(const uint32_t num = 1U);
   void used_dec(const uint32_t num = 1U);
@@ -62,7 +62,7 @@ class TBEHandleStore {
   /// @param [in] handle: TBE handle addr to store.
   /// @param [in] kernel: TBE kernel bin to store.
   /// @return NA
-  void StoreTBEHandle(const std::string &name, void *handle, const OpKernelBinPtr &kernel);
+  Status StoreTBEHandle(const std::string &name, void *handle, const OpKernelBinPtr &kernel);
 
   /// @ingroup ge
   /// @brief Increase reference of registered TBE handle info.
@@ -84,7 +84,7 @@ class TBEHandleStore {
   TBEHandleStore() = default;
   ~TBEHandleStore() = default;
 
-  std::unordered_map<std::string, TbeHandleInfo> bin_key_to_handle_;
+  std::unordered_map<std::string, std::unique_ptr<TbeHandleInfo>> bin_key_to_handle_;
   std::unordered_map<void *, std::list<uint8_t>> handle_to_unique_ids_;
 };
 

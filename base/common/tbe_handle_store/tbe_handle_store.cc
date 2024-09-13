@@ -13,8 +13,17 @@
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/debug/log.h"
 #include "runtime/kernel.h"
+#include "common/plugin/ge_util.h"
+#include "common/checker.h"
 
 namespace ge {
+TbeHandleInfo::~TbeHandleInfo() {
+  if (handle_ != nullptr) {
+    GE_CHK_RT(rtDevBinaryUnRegister(handle_));
+  }
+  handle_ = nullptr;
+}
+
 void TbeHandleInfo::used_inc(const uint32_t num) {
   if (used_ > (std::numeric_limits<uint32_t>::max() - num)) {
     REPORT_INNER_ERROR("E19999", "Used:%u reach numeric max", used_);
@@ -64,8 +73,7 @@ bool TBEHandleStore::FindTBEHandle(const std::string &name, void *&handle) {
   if (it == bin_key_to_handle_.end()) {
     return false;
   } else {
-    TbeHandleInfo &info = it->second;
-    handle = info.handle();
+    handle = it->second->handle();
     return true;
   }
 }
@@ -78,17 +86,19 @@ bool TBEHandleStore::FindTBEHandle(const std::string &name, void *&handle) {
 /// @param [in] kernel: TBE kernel bin to store.
 /// @return NA
 ///
-void TBEHandleStore::StoreTBEHandle(const std::string &name, void *handle, const OpKernelBinPtr &kernel) {
+Status TBEHandleStore::StoreTBEHandle(const std::string &name, void *handle, const OpKernelBinPtr &kernel) {
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   const auto it = bin_key_to_handle_.find(name);
   if (it == bin_key_to_handle_.end()) {
-    TbeHandleInfo info(handle, kernel);
-    info.used_inc();
-    (void)bin_key_to_handle_.emplace(name, info);
+    std::unique_ptr<TbeHandleInfo> handle_info = ge::MakeUnique<TbeHandleInfo>(handle, kernel);
+    GE_ASSERT_NOTNULL(handle_info);
+    handle_info->used_inc();
+    (void)bin_key_to_handle_.emplace(name, std::move(handle_info));
   } else {
-    TbeHandleInfo &info = it->second;
-    info.used_inc();
+    auto &handle_info = it->second;
+    handle_info->used_inc();
   }
+  return SUCCESS;
 }
 
 ///
@@ -123,9 +133,7 @@ void TBEHandleStore::ReferTBEHandle(const std::string &name) {
     GELOGE(INTERNAL_ERROR, "[Check][Param] Kernel[%s] not found in stored.", name.c_str());
     return;
   }
-
-  TbeHandleInfo &info = it->second;
-  info.used_inc();
+  it->second->used_inc();
 }
 
 ///
@@ -137,25 +145,18 @@ void TBEHandleStore::ReferTBEHandle(const std::string &name) {
 void TBEHandleStore::EraseTBEHandle(const std::map<std::string, uint32_t> &names) {
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   for (auto &item : names) {
-   const auto it = bin_key_to_handle_.find(item.first);
+    const auto it = bin_key_to_handle_.find(item.first);
     if (it == bin_key_to_handle_.end()) {
       REPORT_INNER_ERROR("E19999", "Kernel:%s not found in stored check invalid", item.first.c_str());
       GELOGE(INTERNAL_ERROR, "[Check][Param] Kernel[%s] not found in stored.", item.first.c_str());
       continue;
     }
 
-    TbeHandleInfo &info = it->second;
-    if (info.used_num() > item.second) {
-      info.used_dec(item.second);
+    auto &info = it->second;
+    if (info->used_num() > item.second) {
+      info->used_dec(item.second);
     } else {
-      const rtError_t rt_ret = rtDevBinaryUnRegister(info.handle());
-      if (rt_ret != RT_ERROR_NONE) {
-        REPORT_INNER_ERROR("E19999", "Call rtDevBinaryUnRegister failed for Kernel:%s fail, ret:%d",
-                           item.first.c_str(), rt_ret);
-        GELOGE(INTERNAL_ERROR, "[Call][RtDevBinaryUnRegister] Kernel[%s] UnRegister handle fail:%d.",
-               item.first.c_str(), rt_ret);
-      }
-      (void)handle_to_unique_ids_.erase(info.handle());
+      (void)handle_to_unique_ids_.erase(info->handle());
       (void)bin_key_to_handle_.erase(it);
     }
   }

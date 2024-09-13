@@ -1855,7 +1855,6 @@ MixL2OpTask::~MixL2OpTask() noexcept {
   if (device_args_ != nullptr) {
     GE_FREE_RT_LOG(device_args_);
   }
-  bin_kernel_handle_.CleanTbeHandle();
   CleanRtFftsPlusTask(ffts_plus_task_info_);
 }
 

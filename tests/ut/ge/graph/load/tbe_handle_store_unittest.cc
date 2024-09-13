@@ -20,16 +20,19 @@ class UtestTBEHandleStore : public testing::Test {
   void SetUp() {
     TBEHandleStore &kernel_store = TBEHandleStore::GetInstance();
     kernel_store.bin_key_to_handle_.clear();
+    kernel_store.handle_to_unique_ids_.clear();
   }
 
   void TearDown() {
     TBEHandleStore &kernel_store = TBEHandleStore::GetInstance();
     kernel_store.bin_key_to_handle_.clear();
+    kernel_store.handle_to_unique_ids_.clear();
   }
 };
 
 TEST_F(UtestTBEHandleStore, test_store_tbe_handle) {
   TBEHandleStore &kernel_store = TBEHandleStore::GetInstance();
+  kernel_store.bin_key_to_handle_.clear();
 
   // not in store, can`t find.
   void *handle = nullptr;
@@ -49,9 +52,9 @@ TEST_F(UtestTBEHandleStore, test_store_tbe_handle) {
 
   auto it = kernel_store.bin_key_to_handle_.find(tbe_name1);
   EXPECT_NE(it, kernel_store.bin_key_to_handle_.end());
-  TbeHandleInfo &info1 = it->second;
-  EXPECT_EQ(info1.handle(), tbe_handle1);
-  EXPECT_EQ(info1.used_num(), 1);
+  auto &info1 = it->second;
+  EXPECT_EQ(info1->handle(), tbe_handle1);
+  EXPECT_EQ(info1->used_num(), 1);
 
   // store second, size is 1, num is 2.
   kernel_store.StoreTBEHandle(tbe_name1, tbe_handle1, tbe_kernel);
@@ -62,9 +65,9 @@ TEST_F(UtestTBEHandleStore, test_store_tbe_handle) {
 
   it = kernel_store.bin_key_to_handle_.find(tbe_name1);
   EXPECT_NE(it, kernel_store.bin_key_to_handle_.end());
-  TbeHandleInfo &info2 = it->second;
-  EXPECT_EQ(info2.handle(), tbe_handle1);
-  EXPECT_EQ(info2.used_num(), 2);
+  auto &info2 = it->second;
+  EXPECT_EQ(info2->handle(), tbe_handle1);
+  EXPECT_EQ(info2->used_num(), 2);
 
   // store other, size is 2, num is 2, num is 1.
   std::string tbe_name2("tbe_kernel_key2");
@@ -79,15 +82,15 @@ TEST_F(UtestTBEHandleStore, test_store_tbe_handle) {
 
   it = kernel_store.bin_key_to_handle_.find(tbe_name1);
   EXPECT_NE(it, kernel_store.bin_key_to_handle_.end());
-  TbeHandleInfo &info3 = it->second;
-  EXPECT_EQ(info3.handle(), tbe_handle1);
-  EXPECT_EQ(info3.used_num(), 2);
+  auto &info3 = it->second;
+  EXPECT_EQ(info3->handle(), tbe_handle1);
+  EXPECT_EQ(info3->used_num(), 2);
 
   it = kernel_store.bin_key_to_handle_.find(tbe_name2);
   EXPECT_NE(it, kernel_store.bin_key_to_handle_.end());
-  TbeHandleInfo &info4 = it->second;
-  EXPECT_EQ(info4.handle(), tbe_handle2);
-  EXPECT_EQ(info4.used_num(), 1);
+  auto &info4 = it->second;
+  EXPECT_EQ(info4->handle(), tbe_handle2);
+  EXPECT_EQ(info4->used_num(), 1);
 
   // For Refer
   kernel_store.ReferTBEHandle(tbe_name0);
