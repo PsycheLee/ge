@@ -65,8 +65,8 @@ const int32_t DEFAULT_OUTPUT_BIAS_2 = 128;
 const int32_t DEFAULT_INPUT_BIAS_0 = 16;
 const int32_t DEFAULT_INPUT_BIAS_1 = 128;
 const int32_t DEFAULT_INPUT_BIAS_2 = 128;
-const float DEFAULT_VAR_RECI_CHN = 1.0;
-const float EPSINON = 1e-6;
+const float DEFAULT_VAR_RECI_CHN = 1.0f;
+const float EPSINON = 1e-6f;
 const std::map<domi::AippOpParams::InputFormat, std::string> kInputFormatMap = {
   {domi::AippOpParams::YUV420SP_U8, "YUV420SP_U8"},
   {domi::AippOpParams::XRGB8888_U8, "XRGB8888_U8"},
@@ -1249,15 +1249,15 @@ Status AippOp::AddNodeToGraph(const NodePtr &aipp_node, int64_t max_dynamic_aipp
     TensorUtils::SetSize(input_tensor, max_dynamic_aipp_size);
     TensorUtils::SetSize(output_tensor, max_dynamic_aipp_size);
   }
-  auto stat1 = op_desc_ptr_data->AddInputDesc(input_tensor);
-  auto stat2 = op_desc_ptr_data->AddOutputDesc(output_tensor);
+  auto res_add_in = op_desc_ptr_data->AddInputDesc(input_tensor);
+  auto res_add_out = op_desc_ptr_data->AddOutputDesc(output_tensor);
 
   NodePtr aipp_data_node_ptr = graph->AddNode(op_desc_ptr_data);
   GE_CHECK_NOTNULL(aipp_data_node_ptr);
 
   // add node desc for aipp node
-  auto stat3 = aipp_node->GetOpDesc()->UpdateInputDesc(kAippParamsInputIndex, output_tensor);
-  if (stat1 != GRAPH_SUCCESS || stat2 != GRAPH_SUCCESS || stat3 != GRAPH_SUCCESS) {
+  auto res_update_in = aipp_node->GetOpDesc()->UpdateInputDesc(kAippParamsInputIndex, output_tensor);
+  if (res_add_in != GRAPH_SUCCESS || res_add_out != GRAPH_SUCCESS || res_update_in != GRAPH_SUCCESS) {
     REPORT_CALL_ERROR("E19999", "Add and Update InputDesc to op:%s(%s) failed, index:%d",
                       aipp_node->GetName().c_str(), aipp_node->GetType().c_str(), kAippParamsInputIndex);
     GELOGE(INTERNAL_ERROR, "[Update][InputDesc] to op:%s(%s) failed, index:%d",
@@ -1267,11 +1267,11 @@ Status AippOp::AddNodeToGraph(const NodePtr &aipp_node, int64_t max_dynamic_aipp
   // aipp_node should have two input data but now tbe only one input
   if (GraphUtils::AddEdge(aipp_data_node_ptr->GetOutDataAnchor(kAippDataOutputIndex),
                           aipp_node->GetInDataAnchor(kAippParamsInputIndex)) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERROR("E19999", "Add edge between op:%s(%s)(out_index:%u) and op:%s(%s)(in_index:%u) failed",
+    REPORT_INNER_ERROR("E19999", "Add edge between op:%s(%s)(out_index:%d) and op:%s(%s)(in_index:%d) failed",
                        aipp_data_node_ptr->GetName().c_str(), aipp_data_node_ptr->GetType().c_str(),
                        kAippDataOutputIndex, aipp_node->GetName().c_str(), aipp_node->GetType().c_str(),
                        kAippParamsInputIndex);
-    GELOGE(INTERNAL_ERROR, "[Add][Edge] between op:%s(%s)(out_index:%u) and op:%s(%s)(in_index:%u) failed",
+    GELOGE(INTERNAL_ERROR, "[Add][Edge] between op:%s(%s)(out_index:%d) and op:%s(%s)(in_index:%d) failed",
            aipp_data_node_ptr->GetName().c_str(), aipp_data_node_ptr->GetType().c_str(),
            kAippDataOutputIndex, aipp_node->GetName().c_str(), aipp_node->GetType().c_str(),
            kAippParamsInputIndex);

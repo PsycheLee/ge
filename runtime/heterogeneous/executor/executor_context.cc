@@ -207,7 +207,7 @@ ExecutorContext::ModelHandle::~ModelHandle() {
   }
 }
 
-Status ExecutorContext::SyncSharedVarManager(const deployer::ExecutorRequest &request) {
+Status ExecutorContext::SyncSharedVarManager(const deployer::ExecutorRequest &request) const {
   auto &sync_var_manager_request = request.sync_var_manager_message();
   const auto &var_manager_info = sync_var_manager_request.var_manager_info();
   auto session_id = var_manager_info.session_id();
