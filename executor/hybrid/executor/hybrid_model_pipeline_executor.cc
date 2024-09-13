@@ -169,9 +169,9 @@ Status StageExecutor::Start(const std::vector<TensorValue> &inputs, const std::v
     const auto sync_result = Synchronize();
     if (sync_result != SUCCESS) {
       GELOGE(sync_result,
-             "[Invoke][Synchronize][Executor: %d] Failed to sync result:%d. iteration = %ld",
+             "[Invoke][Synchronize][Executor: %d] Failed to sync result:%u. iteration = %ld",
              id_, sync_result, task_info.iteration);
-      REPORT_CALL_ERROR("E19999", "[Executor: %d] Failed to sync result:%d. iteration = %" PRId64 "",
+      REPORT_CALL_ERROR("E19999", "[Executor: %d] Failed to sync result:%u. iteration = %" PRId64 "",
                         id_, sync_result, task_info.iteration);
       if (context_.profiler != nullptr) {
         context_.profiler->Dump(std::cout);

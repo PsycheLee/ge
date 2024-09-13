@@ -1281,7 +1281,7 @@ TEST_F(DynamicGraphTest, TestGetMemAndWeightSizeFromDynamicOM) {
   EXPECT_EQ(ge_executor.GetMemAndWeightSize(model_data.model_data, model_data.model_len, mem_size, weight_size),
             SUCCESS);
   EXPECT_EQ(weight_size, 1024);
-  EXPECT_EQ(mem_size, 0U);
+  EXPECT_TRUE(mem_size == 0U);
   ExecDynamicOfflineModel(ge_executor, model_id);
   ge_executor.Finalize();
 }

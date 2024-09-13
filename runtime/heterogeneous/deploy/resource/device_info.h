@@ -150,6 +150,14 @@ class DeviceInfo {
     support_flowgw_ = support_flowgw;
   }
 
+  inline int64_t GetSuperDeviceId() const {
+    return super_device_id_;
+  }
+
+  inline void SetSuperDeviceId(int64_t super_device_id) {
+    super_device_id_ = super_device_id;
+  }
+
   inline std::string ToIndex() const {
     return StrJoin(node_mesh_index_.begin(), node_mesh_index_.end(), ":");
   }
@@ -189,6 +197,7 @@ class DeviceInfo {
   bool support_hcom_ = true;
   int32_t os_id_ = 0;
   std::string available_ports_;
+  int64_t super_device_id_ = -1;
 };
 }  // namespace ge
 

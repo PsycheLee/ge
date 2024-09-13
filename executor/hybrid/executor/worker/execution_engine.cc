@@ -68,8 +68,8 @@ static void ReportModelIdMapData(const uint32_t model_id, const uint64_t session
   int32_t logic_device_id = 0;
   const rtError_t rt_ret = rtGetDevice(&logic_device_id);
   if (rt_ret != RT_ERROR_NONE) {
-    GELOGE(RT_FAILED, "[Get][LogicDeviceId]Failed, ret 0x%X", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Get logic device id failed, ret 0x%X", rt_ret);
+    GELOGE(RT_FAILED, "[Get][LogicDeviceId]Failed, ret %d", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Get logic device id failed, ret %d", rt_ret);
     return;
   }
   const std::string tag_name = "id_map_info";

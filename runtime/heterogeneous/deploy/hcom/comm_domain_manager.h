@@ -24,12 +24,15 @@ struct CommDomainRank {
   std::string device_id;
   std::string port;
   std::string rank_ip;
+  std::string super_device_id;
   bool is_event_related;
+  bool is_support_super_device_id;
 };
 
 struct CommDomainNode {
   std::string node_addr;
   std::vector<CommDomainRank> ranks;
+  std::string server_id;
 };
 
 struct CommDomainRankTable {
@@ -99,6 +102,7 @@ class CommDomainManager {
                                       std::vector<CommDomainNode> &nodes,
                                       CommDomainNode *&node);
   bool IsSupportMultiDevices() const;
+  Status FindNodeServerId(const std::string &ipaddr, std::string &server_id);
  private:
   std::string rank_table_;
   std::string role_table_;

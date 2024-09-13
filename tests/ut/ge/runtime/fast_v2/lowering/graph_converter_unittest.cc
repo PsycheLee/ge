@@ -293,9 +293,9 @@ TEST_F(GraphConverterUT, OrderedHoldersConnectOk_BothFromInitNode) {
   EXPECT_EQ(fileconstant1_kernel->IsDirectlyControlledByNode(fileconstant0_kernel), true);
 }
 
-TEST_F(GraphConverterUT, OrderedHoldersConnectOk_MeetNoOrderedHoldersNode) {
-  // todo
-}
+// TEST_F(GraphConverterUT, OrderedHoldersConnectOk_MeetNoOrderedHoldersNode) {
+//   // todo
+// }
 
 TEST_F(GraphConverterUT, LoweringSingleNodeGraph) {
   auto graph = ShareGraph::BuildSingleNodeGraph();

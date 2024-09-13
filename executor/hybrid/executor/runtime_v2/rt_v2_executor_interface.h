@@ -18,8 +18,9 @@ namespace gert {
 class RtV2ExecutorInterface {
  public:
   struct RunConfig {
-    explicit RunConfig(size_t iterations_per_loop, ge::ProfilerCollector *profiler_collector = nullptr)
-        : iterations_per_loop(iterations_per_loop), profiler_collector(profiler_collector) {}
+    explicit RunConfig(size_t iterations_per_loop_tmp, ge::ProfilerCollector *profiler_collector_tmp = nullptr)
+        : iterations_per_loop(iterations_per_loop_tmp),
+          profiler_collector(profiler_collector_tmp) {}
     size_t iterations_per_loop;
     ge::ProfilerCollector *profiler_collector;
   };

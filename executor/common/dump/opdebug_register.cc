@@ -144,8 +144,8 @@ Status OpdebugRegister::MallocMemForOpdebug() {
   GELOGI("memory_type: %u", memory_type);
   rtError_t rt_ret = rtMalloc(&op_debug_addr_, kOpDebugMemorySize, memory_type, GE_MODULE_NAME_U16);
   if (rt_ret != RT_ERROR_NONE) {
-    GELOGE(RT_FAILED, "[Call][rtMalloc]Failed, ret 0x%X", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Call rtMalloc failed, ret 0x%X", rt_ret);
+    GELOGE(RT_FAILED, "[Call][rtMalloc]Failed, ret %d", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtMalloc failed, ret %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
 
@@ -153,14 +153,14 @@ Status OpdebugRegister::MallocMemForOpdebug() {
   // For data dump, aicpu needs the pointer to pointer that save the real debug address.
   rt_ret = rtMalloc(&p2p_debug_addr_, kDebugP2pSize, RT_MEMORY_HBM, GE_MODULE_NAME_U16);
   if (rt_ret != RT_ERROR_NONE) {
-    GELOGE(RT_FAILED, "[Call][rtMalloc]Failed, ret 0x%X", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Call rtMalloc failed, ret 0x%X", rt_ret);
+    GELOGE(RT_FAILED, "[Call][rtMalloc]Failed, ret %d", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtMalloc failed, ret %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   rt_ret = rtMemcpy(p2p_debug_addr_, sizeof(uint64_t), &debug_addrs_tmp, sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != RT_ERROR_NONE) {
-    GELOGE(RT_FAILED, "[Call][rtMemcpy]To p2p_addr error 0x%X", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Call rtMemcpy to p2p_addr error 0x%X", rt_ret);
+    GELOGE(RT_FAILED, "[Call][rtMemcpy]To p2p_addr error %d", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtMemcpy to p2p_addr error %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
 

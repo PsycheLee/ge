@@ -293,10 +293,10 @@ TEST_F(GeLocalEngineTest, DynamicGraph_BitcastInt4ToInt32_SqueezeDim) {
       EXPECT_EQ(node->GetOpDesc()->MutableOutputDesc(0)->GetShape().GetDims(), bitcast_out_shape);
       bool reuse_input_flag = false;
       TensorUtils::GetReuseInput(node->GetOpDesc()->GetOutputDesc(0), reuse_input_flag);
-      EXPECT_EQ(reuse_input_flag, false);
+      EXPECT_TRUE(reuse_input_flag == false);
     }
   }
-  EXPECT_EQ(is_bitcast_found, true);
+  EXPECT_TRUE(is_bitcast_found == true);
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
 

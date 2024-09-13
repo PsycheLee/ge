@@ -63,6 +63,7 @@ TEST_F(SpscQueueParallelUnitTest, should_parallel_exec_by_one_producer_and_one_c
   std::thread ct(std::mem_fn(&SpscQueueParallelUnitTest::consumer), this, values1);
   pt.join();
   ct.join();
+  ASSERT_LE(queue.GetSize(), QUEUE_LENGTH);
 }
 
 TEST_F(SpscQueueParallelUnitTest, should_parallel_exec_by_one_comsumer_and_one_producer) {
@@ -70,6 +71,7 @@ TEST_F(SpscQueueParallelUnitTest, should_parallel_exec_by_one_comsumer_and_one_p
   std::thread pt(std::mem_fn(&SpscQueueParallelUnitTest::producer), this, items);
   pt.join();
   ct.join();
+  ASSERT_LE(queue.GetSize(), QUEUE_LENGTH);
 }
 
 #if 0

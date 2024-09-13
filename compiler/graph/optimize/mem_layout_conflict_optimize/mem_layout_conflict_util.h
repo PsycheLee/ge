@@ -67,6 +67,7 @@ struct MemLayoutConflictUtil {
   static bool IsContinuousInput(const NodePtr &node);
   static bool IsContinuousInput(const Node *node);
   static bool IsContinuousOutput(const NodePtr &node);
+  static bool IsContinuousOutput(const Node *node);
   static bool IsContainTargetType(const SmallVector<AnchorAttribute, ATTR_BIT_MAX_LEN> &type,
                                   const AnchorAttribute &target_type);
   static int64_t GetAnchorMemType(const NodePtr &node, const IOType io_type, const uint32_t index);
@@ -100,7 +101,7 @@ struct MemLayoutConflictUtil {
                                                           std::vector<NodePtr> &data_nodes_change,
                                                           std::set<uint32_t> &bypass_index_no_change);
   static Status CheckWhileConflict(const NodePtr &ctrl_node,
-                                   std::vector<InDataAnchorPtr> &in_data_anchors);
+                                   std::vector<InDataAnchorPtr> &conflit_anchors);
   static bool IsCtrlNodeSubgraphExistMemConflictSymbol(const ComputeGraphPtr &graph);
  private:
   using SubGraphSolveConflictCall =

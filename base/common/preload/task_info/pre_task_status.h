@@ -32,7 +32,7 @@ class PreTaskStatus {
   PreTaskStatus &operator=(PreTaskStatus &&other) noexcept;
 
   static PreTaskStatus Success();
-  static PreTaskStatus ErrorStatus(const char_t *message, ...);
+  static PreTaskStatus ErrorStatus(const char_t *message, ...) __attribute__((format(printf, 1, 2)));
  private:
   char_t *status_ = nullptr;
 };

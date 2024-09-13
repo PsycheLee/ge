@@ -565,8 +565,8 @@ ge::Status GlobalProfilingWrapper::ProfileStepTrace(const uint64_t index_id, con
   const rtError_t rt_ret = rtProfilerTraceEx(index_id, static_cast<uint64_t>(model_id), tag_id, stream);
   const auto end_time = MsprofSysCycleTime();
   if (rt_ret != RT_ERROR_NONE) {
-    GELOGE(ge::RT_FAILED, "[Call][rtProfilerTraceEx]Failed, ret 0x%X", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Call rtProfilerTraceEx failed, ret 0x%X", rt_ret);
+    GELOGE(ge::RT_FAILED, "[Call][rtProfilerTraceEx]Failed, ret %d", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtProfilerTraceEx failed, ret %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   return ReportApiInfo(begin_time, end_time, static_cast<uint64_t>(tag_id),
@@ -694,7 +694,7 @@ ge::Status GlobalProfilingWrapper::ReportStaticOpMemInfo(const ge::ComputeGraphP
   info.threadId = static_cast<uint32_t>(mmGetTid());
   info.dataLen = sizeof(MsprofStaticOpMem);
 
-  auto GetHashID = [](const std::string &info) -> uint64_t { return MsprofGetHashId(info.c_str(), info.size()); };
+  auto GetHashID = [](const std::string &str) -> uint64_t { return MsprofGetHashId(str.c_str(), str.size()); };
 
   const std::string op_name = (op_desc == nullptr) ? "" : op_desc->GetName();
   const bool is_dyn_op = (graph->GetParentNodeBarePtr() == nullptr);

@@ -73,7 +73,7 @@ TEST_F(ZeroCopyST, ZeroCopy_Enabled_WhenOuptutGiven) {
   runtime_stub.Clear();
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(), outputs.data(), outputs.size()),
             ge::GRAPH_SUCCESS);
-  EXPECT_EQ(out_addr, output.GetTensor()->GetAddr());
+  EXPECT_TRUE(out_addr == output.GetTensor()->GetAddr());
   EXPECT_EQ(output.GetTensor()->GetOriginShape(), Shape({8 * 3 * 224 * 224}));
   EXPECT_EQ(output.GetTensor()->GetStorageShape(), Shape({8 * 3 * 224 * 224}));
   auto &launch_args = runtime_stub.GetRtsRuntimeStub().GetLaunchWithHandleArgs();
@@ -86,7 +86,7 @@ TEST_F(ZeroCopyST, ZeroCopy_Enabled_WhenOuptutGiven) {
   runtime_stub.Clear();
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(), outputs.data(), outputs.size()),
             ge::GRAPH_SUCCESS);
-  EXPECT_EQ(out_addr, output.GetTensor()->GetAddr());
+  EXPECT_TRUE(out_addr == output.GetTensor()->GetAddr());
   EXPECT_EQ(output.GetTensor()->GetOriginShape(), Shape({8 * 3 * 224 * 224}));
   EXPECT_EQ(output.GetTensor()->GetStorageShape(), Shape({8 * 3 * 224 * 224}));
   auto &launch_args1 = runtime_stub.GetRtsRuntimeStub().GetLaunchWithHandleArgs();
@@ -150,7 +150,7 @@ TEST_F(ZeroCopyST, ZeroCopy_If) {
   runtime_stub.Clear();
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(), outputs.data(), outputs.size()),
             ge::GRAPH_SUCCESS);
-  EXPECT_EQ(out_addr, output.GetTensor()->GetAddr());
+  EXPECT_TRUE(out_addr == output.GetTensor()->GetAddr());
   EXPECT_EQ(output.GetTensor()->GetOriginShape(), Shape({8 * 3 * 224 * 224}));
   EXPECT_EQ(output.GetTensor()->GetStorageShape(), Shape({8 * 3 * 224 * 224}));
   auto &launch_args = runtime_stub.GetRtsRuntimeStub().GetLaunchWithHandleArgs();
@@ -163,7 +163,7 @@ TEST_F(ZeroCopyST, ZeroCopy_If) {
   runtime_stub.Clear();
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(), outputs.data(), outputs.size()),
             ge::GRAPH_SUCCESS);
-  EXPECT_EQ(out_addr, output.GetTensor()->GetAddr());
+  EXPECT_TRUE(out_addr == output.GetTensor()->GetAddr());
   EXPECT_EQ(output.GetTensor()->GetOriginShape(), Shape({8 * 3 * 224 * 224}));
   EXPECT_EQ(output.GetTensor()->GetStorageShape(), Shape({8 * 3 * 224 * 224}));
   auto &launch_args1 = runtime_stub.GetRtsRuntimeStub().GetLaunchWithHandleArgs();
@@ -227,7 +227,7 @@ TEST_F(ZeroCopyST, ZeroCopy_Disable_WhenOuptutGivenButPlacementNotMatch) {
   runtime_stub.Clear();
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(), outputs.data(), outputs.size()),
             ge::GRAPH_SUCCESS);
-  EXPECT_EQ(out_addr, output.GetTensor()->GetAddr());
+  EXPECT_TRUE(out_addr == output.GetTensor()->GetAddr());
   EXPECT_EQ(output.GetTensor()->GetOriginShape(), Shape({8 * 3 * 224 * 224}));
   EXPECT_EQ(output.GetTensor()->GetStorageShape(), Shape({8 * 3 * 224 * 224}));
   auto &launch_args = runtime_stub.GetRtsRuntimeStub().GetLaunchWithHandleArgs();
@@ -240,7 +240,7 @@ TEST_F(ZeroCopyST, ZeroCopy_Disable_WhenOuptutGivenButPlacementNotMatch) {
   runtime_stub.Clear();
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(), outputs.data(), outputs.size()),
             ge::GRAPH_SUCCESS);
-  EXPECT_EQ(out_addr, output.GetTensor()->GetAddr());
+  EXPECT_TRUE(out_addr == output.GetTensor()->GetAddr());
   EXPECT_EQ(output.GetTensor()->GetOriginShape(), Shape({8 * 3 * 224 * 224}));
   EXPECT_EQ(output.GetTensor()->GetStorageShape(), Shape({8 * 3 * 224 * 224}));
   auto &launch_args1 = runtime_stub.GetRtsRuntimeStub().GetLaunchWithHandleArgs();
@@ -418,7 +418,7 @@ TEST_F(ZeroCopyST, AlwaysZeroCopy_Enabled_WhenOuptutGiven) {
   runtime_stub.Clear();
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(), outputs.data(), outputs.size()),
             ge::GRAPH_SUCCESS);
-  EXPECT_EQ(out_addr, output.GetTensor()->GetAddr());
+  EXPECT_TRUE(out_addr == output.GetTensor()->GetAddr());
   EXPECT_EQ(output.GetTensor()->GetOriginShape(), Shape({8 * 3 * 224 * 224}));
   EXPECT_EQ(output.GetTensor()->GetStorageShape(), Shape({8 * 3 * 224 * 224}));
   auto &launch_args = runtime_stub.GetRtsRuntimeStub().GetLaunchWithHandleArgs();
@@ -431,7 +431,7 @@ TEST_F(ZeroCopyST, AlwaysZeroCopy_Enabled_WhenOuptutGiven) {
   runtime_stub.Clear();
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(), outputs.data(), outputs.size()),
             ge::GRAPH_SUCCESS);
-  EXPECT_EQ(out_addr, output.GetTensor()->GetAddr());
+  EXPECT_TRUE(out_addr == output.GetTensor()->GetAddr());
   EXPECT_EQ(output.GetTensor()->GetOriginShape(), Shape({8 * 3 * 224 * 224}));
   EXPECT_EQ(output.GetTensor()->GetStorageShape(), Shape({8 * 3 * 224 * 224}));
   auto &launch_args1 = runtime_stub.GetRtsRuntimeStub().GetLaunchWithHandleArgs();
@@ -494,10 +494,10 @@ TEST_F(ZeroCopyST, AlwaysZeroCopy_Enabled_Unknown_Aicpu_WhenOuptutGiven) {
 
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(), outputs.data(), outputs.size()),
             ge::GRAPH_SUCCESS);
-  EXPECT_EQ(out_addr, output.GetTensor()->GetAddr());
+  EXPECT_TRUE(out_addr == output.GetTensor()->GetAddr());
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(), outputs.data(), outputs.size()),
             ge::GRAPH_SUCCESS);
-  EXPECT_EQ(out_addr, output.GetTensor()->GetAddr());
+  EXPECT_TRUE(out_addr == output.GetTensor()->GetAddr());
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
 }
@@ -555,7 +555,7 @@ TEST_F(ZeroCopyST, AlwaysZeroCopy_Success_WhenAllocNodeNotFound) {
   runtime_stub.Clear();
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.data(), inputs.size(), outputs.data(), outputs.size()),
             ge::GRAPH_SUCCESS);
-  EXPECT_EQ(out_addr, output.GetTensor()->GetAddr());
+  EXPECT_TRUE(out_addr == output.GetTensor()->GetAddr());
   EXPECT_EQ(output.GetTensor()->GetOriginShape(), Shape({2, 12}));
   EXPECT_EQ(output.GetTensor()->GetStorageShape(), Shape({2, 12}));
   EXPECT_EQ(output.GetTensor()->GetDataType(), ge::DT_FLOAT);
@@ -566,7 +566,7 @@ TEST_F(ZeroCopyST, AlwaysZeroCopy_Success_WhenAllocNodeNotFound) {
   runtime_stub.Clear();
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.data(), inputs.size(), outputs.data(), outputs.size()),
             ge::GRAPH_SUCCESS);
-  EXPECT_EQ(out_addr, output.GetTensor()->GetAddr());
+  EXPECT_TRUE(out_addr == output.GetTensor()->GetAddr());
   EXPECT_EQ(output.GetTensor()->GetOriginShape(), Shape({2, 12}));
   EXPECT_EQ(output.GetTensor()->GetStorageShape(), Shape({2, 12}));
   EXPECT_EQ(output.GetTensor()->GetDataType(), ge::DT_FLOAT);

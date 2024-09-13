@@ -25,6 +25,7 @@ struct DeviceConfig {
   int32_t rank_id = -1;
   std::string resource_type;
   int32_t os_id = 0;
+  int64_t super_device_id = -1;
   bool support_hcom = true;
   bool support_flowgw = true;
 };
@@ -49,6 +50,7 @@ struct NodeConfig {
   std::string available_ports;
   bool need_port_preemption = false;
   std::string auth_lib_path;
+  std::string server_id;
   bool operator<(const NodeConfig& other) const {
     return ipaddr.compare(other.ipaddr);
   }

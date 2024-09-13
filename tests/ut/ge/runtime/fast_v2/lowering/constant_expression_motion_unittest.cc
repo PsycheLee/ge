@@ -561,9 +561,9 @@ TEST_F(ConstantExpressionsMotionUT, MoveToInit_Succeess_PassSecondTimeHaveNewCE1
  *   InnerData  InnerData   data
  *
  */
-TEST_F(ConstantExpressionsMotionUT, MoveToInit_Succeess_PassSecondTimeHaveNewCE2) {
-  // todo not support yet
-}
+// TEST_F(ConstantExpressionsMotionUT, MoveToInit_Succeess_PassSecondTimeHaveNewCE2) {
+//   // todo not support yet
+// }
 /*
  * main graph:
  *  NetOutput

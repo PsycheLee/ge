@@ -1347,7 +1347,7 @@ TEST_F(GraphCompilerTest, test_build_no_tiling_fail) {
         EXPECT_EQ(
           AttrUtils::GetBool(node->GetOpDesc(), ATTR_NAME_OP_NO_TILING, is_no_tiling),
           true);
-        EXPECT_EQ(is_no_tiling, false);
+        EXPECT_TRUE(is_no_tiling == false);
       }
     }
   };
@@ -1459,6 +1459,11 @@ TEST_F(GraphCompilerTest, test_partiton_stable_topo) {
   };
   auto graph = ToGeGraph(g1);
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+
+  auto node_tmp = compute_graph->FindNode("add3");
+  auto op_desc = node_tmp->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, ATTR_INPUT_MEMORY_TYPE, RT_MEMORY_HBM);
+
   compute_graph->TopologicalSorting();
   for (const auto &node : compute_graph->GetDirectNode()) {
     if (node->GetType() == "Data") {
@@ -1583,21 +1588,6 @@ TEST_F(GraphCompilerTest, test_ffts_inner_no_reuse_plus) {
   EXPECT_EQ(graph_mem_assigner.AssignMemory(), SUCCESS);
 }
 
-TEST_F(GraphCompilerTest, ReAssignContinuousMemoryFail) {
-  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("");
-  OpDescPtr op_desc_two = std::make_shared<OpDesc>("node_two", "type");
-  NodePtr node_two = graph->AddNode(op_desc_two);
-  std::vector<int64_t> mem_type_list;
-  mem_type_list.emplace_back(66);
-  ge::AttrUtils::SetListInt(node_two->GetOpDesc(), ATTR_NAME_OUTPUT_MEM_TYPE_LIST, mem_type_list);
-  ge::AttrUtils::SetBool(node_two->GetOpDesc(), ATTR_NAME_CONTINUOUS_OUTPUT, true);
-
-  MemoryAssigner memory_assigner(graph);
-  map<uint64_t, size_t> mem_offset;
-  size_t zero_memory_size = 0U;
-  EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), ge::FAILED);
-}
-
 static void BuildContainUnSupportZerocopyNodeGraph(ComputeGraphPtr &root_graph, const std::string &name) {
   const auto SetOpSize = [](const ComputeGraph::Vistor<NodePtr> &all_nodes, int64_t size) {
     const static std::set<std::string> kGeLocalTypes{ DATA, CONSTANT, VARIABLE, NETOUTPUT, AIPP_DATA_TYPE };
@@ -1663,7 +1653,7 @@ TEST_F(GraphCompilerTest, test_build_assigner_memory) {
   ge::AttrUtils::SetListInt(node_two->GetOpDesc(), ATTR_NAME_OUTPUT_MEM_TYPE_LIST, mem_type_list);
   ge::AttrUtils::SetBool(node_two->GetOpDesc(), ATTR_NAME_CONTINUOUS_OUTPUT, true);
   ret = graph_mem_assigner.ReAssignContinuousMemory();
-  EXPECT_NE(ret, SUCCESS);
+  EXPECT_EQ(ret, SUCCESS);
 }
 
 TEST_F(GraphCompilerTest, test_multiple_output_continous_success) {
@@ -1708,6 +1698,95 @@ TEST_F(GraphCompilerTest, test_multiple_output_continous_success) {
   map<uint64_t, size_t> mem_type_to_offset  = {};
   auto ret = graph_mem_assigner.ReAssignMemory(mem_type_to_offset);
   EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST_F(GraphCompilerTest, test_multiple_output_to_single_in_continous_success) {
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  std::vector<int64_t> memtype_list = {RT_MEMORY_HBM, RT_MEMORY_HBM};
+  auto hcom1 = OP_CFG(HCOMALLREDUCE)
+                   .Attr(ATTR_NAME_INPUT_MEM_TYPE_LIST, memtype_list)
+                   .Attr(ATTR_NAME_OUTPUT_MEM_TYPE_LIST, memtype_list)
+                   .Attr(ATTR_NAME_CONTINUOUS_OUTPUT, true);
+  std::vector<int64_t> memtype_list_h2 = {RT_MEMORY_HBM};
+  auto hcom2 = OP_CFG(HCOMALLREDUCE)
+                   .Attr(ATTR_NAME_INPUT_MEM_TYPE_LIST, memtype_list_h2)
+                   .Attr(ATTR_NAME_OUTPUT_MEM_TYPE_LIST, memtype_list_h2)
+                   .Attr(ATTR_NAME_CONTINUOUS_INPUT, true);
+
+  auto data1 = OP_CFG(DATA);
+  auto data2 = OP_CFG(DATA);
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("hcom_1", hcom1));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("hcom_1", hcom1));
+    CHAIN(NODE("hcom_1", hcom1)->EDGE(0, 0)->NODE("hcom_2", hcom2));
+    CHAIN(NODE("hcom_2", hcom2)->EDGE(0, 0)->NODE("net_output", NETOUTPUT));
+    CHAIN(NODE("hcom_1", hcom2)->EDGE(1, 1)->NODE("net_output", NETOUTPUT));
+  };
+
+  GeShape shape({10, 32});
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+
+  auto data1_node = compute_graph->FindNode("data_1");
+  data1_node->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(shape);
+  data1_node->GetOpDescBarePtr()->MutableOutputDesc(0)->SetOriginShape(shape);
+
+  auto data2_node = compute_graph->FindNode("data_2");
+  data2_node->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(shape);
+  data2_node->GetOpDescBarePtr()->MutableOutputDesc(0)->SetOriginShape(shape);
+
+  auto hcom_node1 = compute_graph->FindNode("hcom_1");
+  auto op_desc = hcom_node1->GetOpDesc();
+  op_desc->SetWorkspace({0, 0});
+  op_desc->SetWorkspaceBytes({32, 32});
+  op_desc->MutableInputDesc(0)->SetShape(shape);
+  op_desc->MutableInputDesc(1)->SetShape(shape);
+  op_desc->MutableOutputDesc(0)->SetShape(shape);
+  op_desc->MutableOutputDesc(1)->SetShape(shape);
+  op_desc->MutableInputDesc(0)->SetOriginShape(shape);
+  op_desc->MutableInputDesc(1)->SetOriginShape(shape);
+  op_desc->MutableOutputDesc(0)->SetOriginShape(shape);
+  op_desc->MutableOutputDesc(1)->SetOriginShape(shape);
+  TensorUtils::SetSize(*op_desc->MutableInputDesc(0), 512);
+  TensorUtils::SetSize(*op_desc->MutableInputDesc(1), 512);
+  TensorUtils::SetSize(*op_desc->MutableOutputDesc(0), 512);
+  TensorUtils::SetSize(*op_desc->MutableOutputDesc(1), 512);
+
+  auto hcom_node2 = compute_graph->FindNode("hcom_2");
+  hcom_node2->GetOpDescBarePtr()->MutableInputDesc(0)->SetShape(shape);
+  hcom_node2->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(shape);
+  TensorUtils::SetSize(*hcom_node2->GetOpDescBarePtr()->MutableInputDesc(0), 512);
+  TensorUtils::SetSize(*hcom_node2->GetOpDescBarePtr()->MutableOutputDesc(0), 512);
+  hcom_node2->GetOpDescBarePtr()->MutableInputDesc(0)->SetOriginShape(shape);
+  hcom_node2->GetOpDescBarePtr()->MutableOutputDesc(0)->SetOriginShape(shape);
+  compute_graph->TopologicalSorting();
+
+  // new session & add graph
+  map<AscendString, AscendString> options;
+  Session session(options);
+  auto ret = session.AddGraph(0, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  // build input tensor
+  std::vector<InputTensorInfo> inputs;
+  // build_graph through session
+  ret = session.BuildGraph(0, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+
+  CHECK_GRAPH(PreRunAfterBuild) {
+    auto hcom1 = graph->FindNode("hcom_1");
+    ASSERT_NE(hcom1, nullptr);
+    auto hcom2 = graph->FindNode("hcom_2");
+    ASSERT_NE(hcom2, nullptr);
+    EXPECT_EQ(hcom1->GetOpDescBarePtr()->GetOutputOffset()[0U], hcom2->GetOpDescBarePtr()->GetInputOffset()[0U]);
+    std::size_t identity_nums{0UL};
+    for (const auto &node : graph->GetAllNodesPtr()) {
+      if (node->GetType() == IDENTITY) {
+        ++identity_nums;
+      }
+    }
+    EXPECT_EQ(identity_nums, 4UL);
+  };
 }
 
 TEST_F(GraphCompilerTest, test_dynamic_batch_continous_success) {
@@ -4529,6 +4608,11 @@ TEST_F(GraphCompilerTest, MemsetConnectToMemoryTypeP2P_CheckMemsetWorkspaceMemTy
                             .OutCnt(1)
                             .TensorDesc(FORMAT_ND, DT_INT32, {16});
 
+                        auto add = OP_CFG(ADD)
+                            .InCnt(1)
+                            .OutCnt(1)
+                            .TensorDesc(FORMAT_ND, DT_INT32, {16});
+
                         auto hcomallreduce = OP_CFG(HCOMALLREDUCE)
                             .InCnt(1)
                             .OutCnt(1)
@@ -4548,7 +4632,7 @@ TEST_F(GraphCompilerTest, MemsetConnectToMemoryTypeP2P_CheckMemsetWorkspaceMemTy
                             .OutCnt(1)
                             .TensorDesc(FORMAT_ND, DT_INT32, {16});
 
-                        CHAIN(NODE("data0", data0)->NODE("hcomallreduce", hcomallreduce)
+                        CHAIN(NODE("data0", data0)->NODE("add", add)->NODE("hcomallreduce", hcomallreduce)
                                   ->NODE("relu", relu)->NODE(NODE_NAME_NET_OUTPUT, net_output));
                       };
 
@@ -4633,7 +4717,7 @@ TEST_F(GraphCompilerTest, VarConnectNoPaddingContinuousOutputNode_RunSuccess) {
   runtime_stub.Clear();
   Synchronizer sync;
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
-  sync.WaitFor(30);
+  sync.WaitFor(5);
   runtime_stub.Clear();
   CHECK_GRAPH(PreRunAfterBuild) {
     auto split_node = graph->FindNode("split");

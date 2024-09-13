@@ -31,7 +31,7 @@ struct ReuseNodeMem {
 };
 
 struct ReuseNodeMemCompare {
-  bool operator()(const ReuseNodeMem &lh, const ReuseNodeMem &rh) {
+  bool operator()(const ReuseNodeMem &lh, const ReuseNodeMem &rh) const {
     return lh.topo_id < rh.topo_id;
   }
 };
@@ -64,7 +64,7 @@ class ReuseChecker {
 
  private:
   size_t GetSymbolIndex(const Node *node_ptr, const uint32_t out_index);
-  void ConstructReuseNodesMap(OffsetReuseNodes &offset_reuse_nodes_map);
+  void ConstructReuseNodesMap(OffsetReuseNodes &offset_reuse_nodes_map) const;
   Status CollectNodeOffset();
   Status CheckReuseNodes(OffsetReuseNodes &offset_reuse_nodes_map);
 

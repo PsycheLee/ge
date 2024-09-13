@@ -155,9 +155,9 @@ Status SubgraphContext::Await(const NodePtr &node) {
 
 void SubgraphContext::OnError(const Status error) {
   if (error != END_OF_SEQUENCE) {
-    GELOGE(error, "[Check][Param:error][%s] Error:%d occurred while executing graph.",
+    GELOGE(error, "[Check][Param:error][%s] Error:%X occurred while executing graph.",
            graph_item_->GetName().c_str(), error);
-    REPORT_INNER_ERROR("E19999", "[%s] Error:%d occurred while executing graph.",
+    REPORT_INNER_ERROR("E19999", "[%s] Error:%X occurred while executing graph.",
                        graph_item_->GetName().c_str(), error);
   }
   node_done_manager_.Destroy();

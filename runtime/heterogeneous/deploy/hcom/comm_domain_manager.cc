@@ -33,20 +33,34 @@ const std::string kDefaultAvailPorts = "61000~65535"; // ip_local_port_range is 
 void to_json(nlohmann::json &j, const CommDomainRank &p) {
   if (p.is_event_related && p.device_id == "-1") {
     j = nlohmann::json{{"rank_id", p.rank_id}, {"device_id", p.device_id}};
+  } else if (p.is_support_super_device_id) {
+    j = nlohmann::json{{"rank_id", p.rank_id}, {"device_id", p.device_id}, {"super_device_id", p.super_device_id},
+                       {"port", p.port}, {"rank_ip", p.rank_ip}};
   } else {
     j = nlohmann::json{{"rank_id", p.rank_id}, {"device_id", p.device_id}, {"port", p.port}, {"rank_ip", p.rank_ip}};
   }
 }
 
 void to_json(nlohmann::json &j, const CommDomainNode &p) {
-  j = nlohmann::json{{"node_addr", p.node_addr}, {"ranks", p.ranks}};
+  if (!p.server_id.empty()) {
+    j = nlohmann::json{{"server_id", p.server_id}, {"node_addr", p.node_addr}, {"device", p.ranks}};
+  } else {
+    j = nlohmann::json{{"node_addr", p.node_addr}, {"ranks", p.ranks}};
+  }
 }
 
 void to_json(nlohmann::json &j, const CommDomainRankTable &p) {
-  j = nlohmann::json{{"collective_id", p.collective_id},
-                     {"node_list", p.nodes},
-                     {"status", p.status},
-                     {"version", p.version}};
+  if (p.version == "1.2") {
+    j = nlohmann::json{{"collective_id", p.collective_id},
+                       {"server_list", p.nodes},
+                       {"status", p.status},
+                       {"version", p.version}};
+  } else {
+    j = nlohmann::json{{"collective_id", p.collective_id},
+                       {"node_list", p.nodes},
+                       {"status", p.status},
+                       {"version", p.version}};
+  }
 }
 
 void to_json(nlohmann::json &j, const CommDomainRole &p) {
@@ -123,6 +137,7 @@ Status CommDomainManager::TransToCommNodes(const std::vector<DeviceInfo> &device
         comm_rank.device_id = "-1";
         comm_rank.rank_id = std::to_string(rank_id);
         comm_rank.is_event_related = true;
+        comm_rank.is_support_super_device_id = false;
       } else {
         comm_rank.rank_id = std::to_string(rank_id);
         comm_rank.device_id = std::to_string(device_info.GetPhyDeviceId());
@@ -199,6 +214,19 @@ Status CommDomainManager::SetHcomRankTable(const std::string &rank_table) {
   return SUCCESS;
 }
 
+Status CommDomainManager::FindNodeServerId(const std::string &ipaddr, std::string &server_id) {
+  const auto &node_configs = Configurations::GetInstance().GetAllNodeConfigs();
+  for (size_t i = 0U; i < node_configs.size(); i++) {
+    const auto &node_config = node_configs[i];
+    if (ipaddr == node_config.ipaddr) {
+      server_id = node_config.server_id;
+      return SUCCESS;
+    }
+  }
+  GELOGE(FAILED, "Can not find server id by node ipaddr.");
+  return FAILED;
+}
+
 Status CommDomainManager::CreateNodesFromClusterSpec(CommDomainRankTable &rank_table,
                                                      CommDomainRoleTable &role_table) {
   GE_CHK_STATUS_RET_NOLOG(CreateNodesForWorker(rank_table.nodes, role_table.clients));
@@ -209,12 +237,22 @@ Status CommDomainManager::CreateNodesFromClusterSpec(CommDomainRankTable &rank_t
 Status CommDomainManager::CreateNodesForPs(std::vector<CommDomainNode> &nodes,
                                            std::vector<CommDomainRole> &servers) {
   // one ps server can deploy multi ps server processes which is described in cluster spec
+  bool is_support_super_device_id = false;
+  const auto &ps_info_list = ResourceManager::GetInstance().GetPsList();
+  if (ps_info_list.size() > 0) {
+    is_support_super_device_id = (ps_info_list[0].GetSuperDeviceId() == 0) ? true : false;
+  }
   auto &ps_nodes = ClusterSpec::GetInstance().GetGroupedNodes(EsNodeType::PS, PanelType::DATA);
   for (auto iter = ps_nodes.begin(); iter != ps_nodes.end(); ++iter) {
     std::string ipaddr = iter->first;
     CommDomainNode *node = nullptr;
     GE_CHK_STATUS_RET_NOLOG(GetOrCreateDomainNode(ipaddr, nodes, node));
     node->node_addr = ipaddr;
+    if (is_support_super_device_id) {
+      std::string server_id;
+      GE_CHK_STATUS_RET(FindNodeServerId(ipaddr, server_id), "FindNodeServerId failed, node addr %s", ipaddr.c_str());
+      node->server_id = server_id;
+    }
     const size_t rank_size = iter->second.size();
     std::vector<int32_t> avail_ports;
     GE_CHK_STATUS_RET_NOLOG(ClusterSpec::GetAvailPortsForDataPanel(iter->second.at(0).data_panel.available_ports,
@@ -236,7 +274,9 @@ Status CommDomainManager::CreateNodesForPs(std::vector<CommDomainNode> &nodes,
           .device_id = std::to_string(-1),
           .port = std::to_string(avail_ports.at(index)),
           .rank_ip = "",
-          .is_event_related = false
+          .super_device_id = std::to_string(-1),
+          .is_event_related = false,
+          .is_support_super_device_id = is_support_super_device_id ? true : false
       };
       node->ranks.push_back(rank);
       // record mapping relation between device key and rank_id/ps_id
@@ -244,7 +284,7 @@ Status CommDomainManager::CreateNodesForPs(std::vector<CommDomainNode> &nodes,
                         std::to_string(0);
       rank_map_[key].emplace_back(rank_id);
       GELOGD("Create ps node successfully, key = %s, data panel ip = %s, rank_id = %u, ps_id = %d.", key.c_str(),
-             ipaddr, rank_id, role.id);
+             ipaddr.c_str(), rank_id, role.id);
     }
   }
   return SUCCESS;
@@ -330,7 +370,9 @@ Status CommDomainManager::CreateNodesForWorker(std::vector<CommDomainNode> &node
           .device_id = std::to_string(device_info->GetPhyDeviceId()),
           .port = std::to_string(avail_ports.at(index)),
           .rank_ip = device_info->GetDeviceIp(),
-          .is_event_related = false
+          .super_device_id = std::to_string(device_info->GetSuperDeviceId()),
+          .is_event_related = false,
+          .is_support_super_device_id = (device_info->GetSuperDeviceId() >= 0) ? true : false
       };
       node->ranks.push_back(rank);
       // record mapping relation between device key and rank_id
@@ -354,6 +396,21 @@ Status CommDomainManager::GenerateRankTableFromClusterSpec(std::string &rank_tab
     return SUCCESS;
   }
 
+  std::string rank_table_file_path;
+  std::string version = "";
+  nlohmann::json rank_table_file;
+  (void)GetContext().GetOption(OPTION_EXEC_RANK_TABLE_FILE, rank_table_file_path);
+  if (rank_table_file_path != "") {
+    GE_CHK_STATUS_RET(JsonParser::ReadConfigFile(rank_table_file_path, rank_table_file),
+                      "Read config file:%s failed",
+                      rank_table_file_path.c_str());
+    try {
+      rank_table_file.at(kConfigVersion).get_to(version);
+    } catch (const nlohmann::json::exception &e) {
+      GELOGW("[Comm][Json]Get Rank Table Version Failed, exception:%s", e.what());
+    }
+  }
+
   std::lock_guard<std::mutex> lk(mu_);
   // create role table
   CommDomainRoleTable role_table;
@@ -361,7 +418,7 @@ Status CommDomainManager::GenerateRankTableFromClusterSpec(std::string &rank_tab
   CommDomainRankTable rank_table;
   rank_table.collective_id = "hcom-worldgroup";
   rank_table.status = "completed";
-  rank_table.version = "1.1";
+  rank_table.version = (version == "1.2") ? "1.2" : "1.1";
 
   rank_id_generator_ = 0U;
   GE_CHK_STATUS_RET_NOLOG(CreateNodesFromClusterSpec(rank_table, role_table));
@@ -377,18 +434,8 @@ Status CommDomainManager::GenerateRankTableFromClusterSpec(std::string &rank_tab
     return FAILED;
   }
   // if rank table version from env is 1.1, use it directly
-  std::string rank_table_file_path;
-  (void)GetContext().GetOption(OPTION_EXEC_RANK_TABLE_FILE, rank_table_file_path);
-  if (rank_table_file_path != "") {
-    nlohmann::json rank_table_file;
-    GE_CHK_STATUS_RET(JsonParser::ReadConfigFile(rank_table_file_path, rank_table_file),
-                      "Read config file:%s failed",
-                      rank_table_file_path.c_str());
-    std::string version;
-    rank_table_file.at(kConfigVersion).get_to(version);
-    if (version == "1.1") {
-      rank_table_ = rank_table_file.dump();
-    }
+  if (version == "1.1") {
+    rank_table_ = rank_table_file.dump();
   }
   rank_table_str = rank_table_;
   role_table_str = role_table_;

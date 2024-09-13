@@ -104,6 +104,8 @@ class GraphMemoryAssigner {
 
   Status ReAssignContinuousMemory();
 
+  Status NonContinuousInputAtomicCleanProc();
+
   Status SetMemReuseInfo() const;
 
   void RecordSubsequentReuseNodeInfo(const MemoryBlock *const memory_block,

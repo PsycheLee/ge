@@ -140,9 +140,9 @@ Status HcclNodeTask::ExecuteAsync(TaskContext &context, const std::function<void
   GE_CHK_STATUS_RET(ret, "FillHcomOpInfo failed, node name[%s].", context.GetNodeName());
   const auto callback = [op_desc, done_callback](const HcclResult stat) {
     if (stat != HCCL_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "call HcomExecEnqueueOperation failed for node %s(%s), ret: 0x%X",
+      REPORT_CALL_ERROR("E19999", "call HcomExecEnqueueOperation failed for node %s(%s), ret: %d",
                         op_desc->GetName().c_str(), op_desc->GetType().c_str(), stat);
-      GELOGE(HCCL_E_INTERNAL, "[Call][HcomExecEnqueueOperation] failed for node %s(%s), ret: 0x%X",
+      GELOGE(HCCL_E_INTERNAL, "[Call][HcomExecEnqueueOperation] failed for node %s(%s), ret: %d",
              op_desc->GetName().c_str(), op_desc->GetType().c_str(), stat);
     }
     if (done_callback != nullptr) {
@@ -153,9 +153,9 @@ Status HcclNodeTask::ExecuteAsync(TaskContext &context, const std::function<void
 
   const HcclResult hccl_ret = hcom_exec_enqueue_op(hcom_op_info, callback);
   if (hccl_ret != HCCL_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Call HcomExecEnqueueOperation failed for node:%s(%s), ret: 0x%X",
+    REPORT_CALL_ERROR("E19999", "Call HcomExecEnqueueOperation failed for node:%s(%s), ret: %d",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str(), hccl_ret);
-    GELOGE(HCCL_E_INTERNAL, "[Call][HcomExecEnqueueOperation] failed for node:%s(%s), ret: 0x%X",
+    GELOGE(HCCL_E_INTERNAL, "[Call][HcomExecEnqueueOperation] failed for node:%s(%s), ret: %d",
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), hccl_ret);
     return HCCL_E_INTERNAL;
   }
@@ -196,9 +196,9 @@ Status HcclNodeTask::ExecHcomRemoteOp(const TaskContext &context, const OpDescPt
 
   const auto callback = [op_desc, done_callback](const HcclResult stat) {
     if (stat != HCCL_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "call HcomExecEnqueueRemoteOperation failed for node %s(%s), ret: 0x%X",
+      REPORT_CALL_ERROR("E19999", "call HcomExecEnqueueRemoteOperation failed for node %s(%s), ret: %d",
                         op_desc->GetName().c_str(), op_desc->GetType().c_str(), stat);
-      GELOGE(HCCL_E_INTERNAL, "[Call][HcomExecEnqueueRemoteOperation] failed for node %s(%s), ret: 0x%X",
+      GELOGE(HCCL_E_INTERNAL, "[Call][HcomExecEnqueueRemoteOperation] failed for node %s(%s), ret: %d",
              op_desc->GetName().c_str(), op_desc->GetType().c_str(), stat);
     }
     if (done_callback != nullptr) {
@@ -208,10 +208,10 @@ Status HcclNodeTask::ExecHcomRemoteOp(const TaskContext &context, const OpDescPt
   };
   const HcclResult hccl_ret = hcom_exec_remote_op(hcom_remote_op_info, callback);
   GE_CHK_BOOL_EXEC(hccl_ret == HCCL_SUCCESS,
-                   REPORT_CALL_ERROR("E19999", "Call HcomExecEnqueueRemoteOperation failed for node:%s(%s), ret: 0x%X",
+                   REPORT_CALL_ERROR("E19999", "Call HcomExecEnqueueRemoteOperation failed for node:%s(%s), ret: %d",
                                      op_desc->GetName().c_str(), op_desc->GetType().c_str(), hccl_ret);
                    return HCCL_E_INTERNAL,
-                   "[Call][HcomExecEnqueueRemoteOperation] failed for node:%s(%s), ret: 0x%X",
+                   "[Call][HcomExecEnqueueRemoteOperation] failed for node:%s(%s), ret: %d",
                    op_desc->GetName().c_str(), op_desc->GetType().c_str(), hccl_ret);
   GELOGI("[%s] HcclNodeTask::ExecuteAsync success.", context.GetNodeName());
   return SUCCESS;
@@ -355,13 +355,12 @@ Status RdmaNodeTask::ExtractTensor(const TaskContext &context,
     }
   }
   const auto dims = remote_tensor->GetTensorDesc().GetShape().GetDims();
-  if ((dims.size() != kVarTableDims) && (dims.back() != static_cast<int64_t>(kVarTableRowCnt))) {
-    REPORT_INNER_ERROR("E19999", "Variable table shape check failed, number of shape dims:%" PRIu64 " not equal "
-        "expect:%zu and shape dims back:%" PRIu64 " not equal expect:%zu, node:%s(%s)",
-        static_cast<uint64_t>(dims.size()), kVarTableDims,
+  if ((dims.size() != kVarTableDims) && (static_cast<size_t>(dims.back()) != kVarTableRowCnt)) {
+    REPORT_INNER_ERROR("E19999", "Variable table shape check failed, number of shape dims:%zu not equal expect:%zu "
+        "and shape dims back:%" PRId64 " not equal expect:%zu, node:%s(%s)", dims.size(), kVarTableDims,
         dims.back(), kVarTableRowCnt, context.GetNodeName(), context.GetNodeItem().NodeType().c_str());
     GELOGE(PARAM_INVALID, "[Check][Param]Variable table shape check failed, number of shape dims:%zu not equal "
-        "expect:%zu and shape dims back:%zu not equal expect:%zu, node:%s(%s)", dims.size(), kVarTableDims,
+        "expect:%zu and shape dims back:%" PRId64 " not equal expect:%zu, node:%s(%s)", dims.size(), kVarTableDims,
         dims.back(), kVarTableRowCnt, context.GetNodeName(), context.GetNodeItem().NodeType().c_str());
     return PARAM_INVALID;
   }

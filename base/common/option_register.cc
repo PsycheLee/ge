@@ -11,7 +11,7 @@
 #include "register/optimization_option_registry.h"
 
 namespace ge {
-REG_OPTION("ge.oo.constant_folding")
+REG_OPTION(OO_CONSTANT_FOLDING)
     .LEVELS(OoLevel::kO1)
     .DEFAULT_VALUES({{OoLevel::kO1, "true"}, {OoLevel::kO3, "true"}})
     .CHECKER(OoInfoUtils::IsSwitchOptValueValid)
@@ -19,7 +19,7 @@ REG_OPTION("ge.oo.constant_folding")
     .SHOW_NAME(OoEntryPoint::kAtc, "oo_constant_folding", OoCategory::kModelTuning)
     .HELP("The switch of constant folding pass, false: disable; true: enable.");
 
-REG_OPTION("ge.oo.dead_code_elimination")
+REG_OPTION(OO_DEAD_CODE_ELIMINATION)
     .LEVELS(OoLevel::kO1)
     .DEFAULT_VALUES({{OoLevel::kO1, "true"}, {OoLevel::kO3, "true"}})
     .CHECKER(OoInfoUtils::IsSwitchOptValueValid)

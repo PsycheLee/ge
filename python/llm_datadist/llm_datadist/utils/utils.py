@@ -19,12 +19,14 @@ def check_inner(arg_name, arg_value, inner_class):
             raise TypeError(f"{arg_name} inner type only support {[inner_class]}, but got {format(type(val))}.")
 
 
-def check_dict(arg_name, arg_value: dict, k_class, v_class):
+def check_dict(arg_name, arg_value: dict, k_class, v_class, v_inner_class=None):
     for k, v in arg_value.items():
         if not isinstance(k, k_class):
             raise TypeError(
                 f"{arg_name} dict key only support {k_class}, but got {format(type(k))}.")
         if not isinstance(v, v_class):
+            if v_inner_class is not None:
+                check_inner("dict value", v, v_inner_class)
             raise TypeError(
                 f"{arg_name} dict value only support {v_class}, but got {format(type(v))}.")
 

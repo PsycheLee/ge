@@ -697,8 +697,8 @@ Status HybridModelRtV2Executor::RunCtx::Init(HybridModel *model) {
   return ge::SUCCESS;
 }
 
-void InitTraningTraceInfo(const ComputeGraphPtr compute_graph,
-    std::unordered_map<std::string, gert::TraceAttr> &node_names_to_attrs) {
+static void InitTraningTraceInfo(const ComputeGraphPtr compute_graph,
+                                 std::unordered_map<std::string, gert::TraceAttr> &node_names_to_attrs) {
   for (const auto &node : compute_graph->GetAllNodes()) {
     bool is_fp = false;
     if (ge::AttrUtils::GetBool(node->GetOpDesc(), ge::ATTR_NAME_INSERT_FP_PROFILILNG_TASK, is_fp)) {
@@ -898,8 +898,8 @@ Status HybridModelRtV2Executor::PostProcResult(std::vector<GeTensor> &outputs) c
   return ge::SUCCESS;
 }
 
-Status InputTensorValidate(const std::vector<gert::Tensor> &inputs, size_t inputs_num,
-                           bool host_exec_flag, uint8_t logLevel) {
+static Status InputTensorValidate(const std::vector<gert::Tensor> &inputs, size_t inputs_num,
+                                  bool host_exec_flag, uint8_t logLevel) {
   GE_ASSERT_EQ(inputs.size(), inputs_num);
   for (size_t i = 0U; i < inputs_num; ++i) {
     size_t size = inputs[i].GetSize();

@@ -270,8 +270,9 @@ Status MergeSymbolTable(const std::map<InDataAnchorPtr, OutDataAnchorPtr> &in_an
              ", input symbol: %s, output symbol: %s.",
              out_anchor->GetOwnerNode()->GetName().c_str(), input_info.ToString().c_str(),
              output_info.ToString().c_str(), input_symbol.c_str(), output_symbol.c_str());
+      auto &symbol_to_anchors = mem_assist_info.symbol_to_anchors[input_symbol];
       for (auto &it : mem_assist_info.symbol_to_anchors[output_symbol]) {
-        mem_assist_info.symbol_to_anchors[input_symbol].push_back(it);
+        symbol_to_anchors.emplace_back(it);
         mem_assist_info.anchor_to_symbol[it.ToString()] = input_symbol;
       }
       mem_assist_info.symbol_to_anchors.erase(output_symbol);

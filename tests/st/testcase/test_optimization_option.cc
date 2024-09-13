@@ -304,7 +304,7 @@ TEST_F(OptimizationOptionSt, CompileWithO1_Ok_StaticGraphDisableConstantFolding)
 
   auto graph = CreateGraphWithReshape();
   DUMP_GRAPH_WHEN("Build");
-  std::map<AscendString, AscendString> options = {{"ge.oo.level", "O1"}, {"ge.oo.constant_folding", "false"}};
+  std::map<AscendString, AscendString> options = {{"ge.oo.level", "O1"}, {ge::OO_CONSTANT_FOLDING, "false"}};
   EXPECT_EQ(DoCompileGraph(graph, 1, options), SUCCESS);
 
   CHECK_GRAPH(Build) {
@@ -423,7 +423,7 @@ TEST_F(OptimizationOptionSt, CompileWithO1_Ok_IfGraphDeadCodeElimination) {
 TEST_F(OptimizationOptionSt, CompileWithO1_Ok_IfGraphDisableDeadCodeElimination) {
   auto graph = CreateIfGraph();
   DUMP_GRAPH_WHEN("Build");
-  std::map<AscendString, AscendString> options = {{"ge.oo.level", "O1"}, {"ge.oo.dead_code_elimination", "false"}};
+  std::map<AscendString, AscendString> options = {{"ge.oo.level", "O1"}, {ge::OO_DEAD_CODE_ELIMINATION, "false"}};
   // 当前测试框架还不支持 BuildGraph 接口端到端编译、加载
   EXPECT_EQ(DoCompileGraph(graph, 1, options), SUCCESS);
 
@@ -443,7 +443,7 @@ TEST_F(OptimizationOptionSt, CompileWithO1_Ok_IfGraphDisableDeadCodeElimination)
 TEST_F(OptimizationOptionSt, CompileWithO1_Ok_SwitchMergeGraphDisableDeadCodeElimination) {
   auto graph = gert::ShareGraph::BuildSwitchMergeGraph();
   DUMP_GRAPH_WHEN("Build");
-  std::map<AscendString, AscendString> options = {{"ge.oo.level", "O1"}, {"ge.oo.dead_code_elimination", "false"}};
+  std::map<AscendString, AscendString> options = {{"ge.oo.level", "O1"}, {ge::OO_DEAD_CODE_ELIMINATION, "false"}};
   EXPECT_EQ(DoCompileGraph(graph, 1, options), SUCCESS);
 
   CHECK_GRAPH(Build) {
@@ -473,7 +473,7 @@ TEST_F(OptimizationOptionSt, CompileWithO1_Ok_TopoSortDisableConstantFoldingComp
   DUMP_GRAPH_WHEN("Build");
   auto graph = CreateGraphWithStaticAndDynamicShape();
   std::map<AscendString, AscendString> options = {
-      {"ge.oo.level", "O1"}, {"ge.oo.constant_folding", "false"}, {"ge.topoSortingMode", "1"}};
+      {"ge.oo.level", "O1"}, {ge::OO_CONSTANT_FOLDING, "false"}, {"ge.topoSortingMode", "1"}};
   EXPECT_NE(DoCompileGraph(graph, 1, options), SUCCESS);
 
   CHECK_GRAPH(Build) {

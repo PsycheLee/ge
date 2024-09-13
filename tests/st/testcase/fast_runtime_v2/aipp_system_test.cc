@@ -102,7 +102,7 @@ TEST_F(AippSystemTest, TestAippShapeV2SetAndGetSuccess) {
   ret = stream_executor->GetAippType(0, aipp_type, aipp_index);
   ASSERT_EQ(ret, ge::SUCCESS);
   EXPECT_EQ(aipp_type, ge::DATA_WITH_DYNAMIC_AIPP);
-  EXPECT_EQ(aipp_index, 0);
+  EXPECT_TRUE(aipp_index == 0);
 
   Shape tmp_shape({-1, -1, -1, -1});
 
