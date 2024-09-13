@@ -1772,7 +1772,7 @@ TEST_F(UtestKernelTaskInfo, blocking_aicpu_op_fail_02) {
   EXPECT_EQ(kernel_task_info.Distribute(), FAILED);
 
   EXPECT_EQ(kernel_task_info.InitAicpuTaskExtInfo(kernel_def.kernel_ext_info()), SUCCESS);
-  RTS_STUB_RETURN_VALUE(rtStreamWaitEvent, rtError_t, 0x78000001);
+  RTS_STUB_RETURN_VALUE(rtStreamWaitEventWithTimeout, rtError_t, 0x78000001);
   EXPECT_EQ(kernel_task_info.Distribute(), FAILED);
   kernel_task_info.Release();
 
