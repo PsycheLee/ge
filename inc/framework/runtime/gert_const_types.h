@@ -18,7 +18,7 @@ namespace gert {
 enum class ConstDataType {
   kRtSession = 0,
   KWeight,
-  kModelDesc,
+  kModelDescription,
   kTypeEnd,
 };
 
