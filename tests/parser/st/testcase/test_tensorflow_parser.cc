@@ -3558,12 +3558,13 @@ TEST_F(STestTensorflowParser, success_operator)
 
 TEST_F(STestTensorflowParser, success_shapen_get)
 {
-  ShapeNOperator *shapen =new ShapeNOperator();
-  shapen->GetInType();
-  shapen->GetInType();
-  shapen->GetOutType();
-  EXPECT_EQ(domi::SUCCESS, domi::SUCCESS);
-  delete shapen;
+  EXPECT_NO_THROW(
+    ShapeNOperator *shapen =new ShapeNOperator();
+    shapen->GetInType();
+    shapen->GetInType();
+    shapen->GetOutType();
+    delete shapen;
+  );
 }
 
 TEST_F(STestTensorflowParser, success_VarIsInitializedOpOperator_get)
@@ -3588,12 +3589,13 @@ TEST_F(STestTensorflowParser, success_variable_op_get)
 
 TEST_F(STestTensorflowParser, param_success_get)
 {
-  FillOperator* fillOp=new FillOperator();
-  fillOp->GetDataType();
-  fillOp->GetAlpha();
-  fillOp->GetBeta();
-  EXPECT_EQ(domi::SUCCESS, domi::SUCCESS);
-  delete fillOp;
+  EXPECT_NO_THROW(
+    FillOperator* fillOp=new FillOperator();
+    fillOp->GetDataType();
+    fillOp->GetAlpha();
+    fillOp->GetBeta();
+    delete fillOp;
+  );
 }
 
 TEST_F(STestTensorflowParser, tensorflow_Message2Operator_ParseOperatorAttrs_test)
