@@ -10,6 +10,7 @@
 #include "kernel/memory/allocator/scalable_allocator.h"
 #include <limits>
 #include <map>
+#include "common/checker.h"
 
 namespace gert {
 constexpr size_t kSafeTryCount = 1000U;
@@ -136,7 +137,7 @@ PageSpan *ScalableAllocator::FetchLayerSpan(const SpanLayerId layer_id) {
 }
 
 PageSpan *ScalableAllocator::FetchNewVaLayerSpan(const SpanLayerId layer_id) {
-  if (new_span_layers_.empty() || (layer_id > span_layer_capacity_) || (new_span_layers_[layer_id] == nullptr)) {
+  if (new_span_layers_.empty() || (layer_id >= span_layer_capacity_) || (new_span_layers_[layer_id] == nullptr)) {
     return nullptr;
   }
 
@@ -364,17 +365,17 @@ PageSpan *ScalableAllocator::ProcessNewVaSpan(ge::Allocator &allocator, PageSpan
     span = PopSpanFromLayer(*span_layers_[using_fit_layer_id]);
   }
   auto using_span = SplitSpan(allocator, using_fix_layer_id, using_fit_layer_id, span, reuse_size - free_size);
-  LOG_BY_TYPE(DLOG_INFO, "using span size:%zu realsize:%zu memaddr:%p index:%zu offset:%zu",
-              using_span->GetSize(), reuse_size - free_size, using_span->GetAddr(),
-              (reinterpret_cast<MemAddr>(using_span->GetAddr()) - reinterpret_cast<MemAddr>(base_addr_))
-                  / ge::kLargePageSize,
-              (reinterpret_cast<MemAddr>(using_span->GetAddr()) - reinterpret_cast<MemAddr>(base_addr_))
-                  & ge::kLargePageSizeMask);
-
-  auto new_va_span = FetchNewVaSpan(allocator, alloc_size, device_allocator_.GetExpandableAllocator().GetPaList());
   if (free_span != nullptr) {
     FreeSpanEx(free_span);
   }
+  GE_ASSERT_NOTNULL(using_span);
+  LOG_BY_TYPE(DLOG_INFO, "using span size:%zu realsize:%zu memaddr:%p index:%zu offset:%zu",
+            using_span->GetSize(), reuse_size - free_size, using_span->GetAddr(),
+            (reinterpret_cast<MemAddr>(using_span->GetAddr()) - reinterpret_cast<MemAddr>(base_addr_))
+                / ge::kLargePageSize,
+            (reinterpret_cast<MemAddr>(using_span->GetAddr()) - reinterpret_cast<MemAddr>(base_addr_))
+                & ge::kLargePageSizeMask);
+  auto new_va_span = FetchNewVaSpan(allocator, alloc_size, device_allocator_.GetExpandableAllocator().GetPaList());
   if (new_va_span == nullptr) {
     FreeSpanEx(using_span);
   } else {

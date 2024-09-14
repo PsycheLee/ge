@@ -77,7 +77,11 @@ ge::Status TensorUtils::CheckShapeByShapeRange(const Shape &shape, const ShapeRa
 
 GertTensorData TensorUtils::ToGertTensorData(memory::MultiStreamMemBlock *block, TensorPlacement placement,
                                              int64_t stream_id) {
-  return GertTensorData{block->GetSize(), placement, stream_id, block};
+  size_t size = 0UL;
+  if (block != nullptr) {
+    size = block->GetSize();
+  }
+  return GertTensorData{size, placement, stream_id, block};
 }
 
 ge::graphStatus HbmManager(void *block, TensorOperateType operate_type, void **out) {
