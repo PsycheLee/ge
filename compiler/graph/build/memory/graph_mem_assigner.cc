@@ -676,7 +676,7 @@ Status GraphMemoryAssigner::AssignZeroCopyMemory(std::map<uint64_t, size_t> &mem
 
     // set offset for non-input-fusion block
     memory_block->Resize();
-    memory_block->SetHeadOffset(mem_offset[RT_MEMORY_HBM]);
+    GE_ASSERT_SUCCESS(memory_block->SetHeadOffset(mem_offset[RT_MEMORY_HBM]));
     mem_offset[RT_MEMORY_HBM] += memory_block->Size();
     memory_block->SetTailOffset(mem_offset[RT_MEMORY_HBM] - 1);
   }
@@ -696,7 +696,7 @@ Status GraphMemoryAssigner::AssignZeroCopyMemory(std::map<uint64_t, size_t> &mem
   for (auto &item : graph_input_blocks) {
     auto memory_block = item.first;
     memory_block->Resize();
-    memory_block->SetHeadOffset(mem_offset[RT_MEMORY_HBM]);
+    GE_ASSERT_SUCCESS(memory_block->SetHeadOffset(mem_offset[RT_MEMORY_HBM]));
     mem_offset[RT_MEMORY_HBM] += memory_block->Size();
     memory_block->SetTailOffset(mem_offset[RT_MEMORY_HBM] - 1);
     GELOGI("graph-input-block size %zu, offset %zu, input size: %zu", memory_block->Size(), memory_block->HeadOffset(),

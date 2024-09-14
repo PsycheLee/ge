@@ -297,7 +297,7 @@ class MemoryBlock {
 
   size_t AlignSize();
 
-  void SetHeadOffset(size_t offset);
+  Status SetHeadOffset(size_t offset);
 
   void SetTailOffset(size_t offset);
 
@@ -570,7 +570,7 @@ class BlockMemAssigner : public MemAssigner {
   /// @brief traverse all nodes' outputs and needed workspace mem, apply memory, consider reuse memory
   /// @param [in] ranges memory range provided
   /// @author
-  void AssignMemoryWithReuse(std::vector<int64_t> &ranges);
+  Status AssignMemoryWithReuse(std::vector<int64_t> &ranges);
 
   std::string GetMaxBatchLabel() const { return max_batch_label_; }
 
@@ -589,7 +589,7 @@ class BlockMemAssigner : public MemAssigner {
   /// @ingroup domi
   /// @brief traverse all memory size, resize, and calculate offset
   /// @param [in&out] memory_blocks memory size, resize and calculate memory address after offset
-  void ResizeMemoryBlocks();
+  Status ResizeMemoryBlocks();
 
   void GetOutAndWorkSpaceMem(std::vector<int64_t> &all_memory_size);
 

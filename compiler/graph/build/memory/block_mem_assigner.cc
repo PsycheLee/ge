@@ -848,13 +848,16 @@ void GetContinuousOutputMaxLifeBySymbol(const Node *const node,
   GELOGI("Continuous output node:%s max life time:%ld by symbol", node->GetNamePtr(), max_life_time);
 }
 
-void SetChildHeadOffset(size_t offset, std::vector<MemoryBlock *> &blocks) {
+Status SetChildHeadOffset(size_t offset, size_t max_offset, std::vector<MemoryBlock *> &blocks) {
   for (auto block : blocks) {
     if (block != nullptr) {
-      block->SetHeadOffset(offset);
+      GE_ASSERT_SUCCESS(block->SetHeadOffset(offset), "set head offset failed, offset: %zu, block head offset: %zu,"
+                                                      " max_offset: %zu", offset, block->HeadOffset(), max_offset);
       offset += block->Size();
+      GE_ASSERT_TRUE(offset <= max_offset, "offset: %zu, max_offset: %zu", offset, max_offset);
     }
   }
+  return SUCCESS;
 }
 
 void SetChildTailOffset(size_t offset, std::vector<MemoryBlock *> &blocks) {
@@ -866,13 +869,20 @@ void SetChildTailOffset(size_t offset, std::vector<MemoryBlock *> &blocks) {
   }
 }
 
-void MemoryBlock::SetHeadOffset(size_t offset) {
+Status MemoryBlock::SetHeadOffset(size_t offset) {
   head_offset_ = offset;
-  SetChildHeadOffset(head_offset_, child_blocks_);
-  SetChildHeadOffset(head_offset_, sub_graph_blocks_);
+  GE_ASSERT_TRUE(head_offset_ < std::numeric_limits<size_t>::max() - block_size_,
+                 "head_offset_: %zu, block_size_: %zu", head_offset_, block_size_);
+  const auto max_offset = head_offset_ + block_size_;
+  GE_ASSERT_SUCCESS(SetChildHeadOffset(head_offset_, max_offset,  child_blocks_),
+                    "set child block failed, head_offset: %zu, max_offset: %zu", head_offset_, max_offset);
+  GE_ASSERT_SUCCESS(SetChildHeadOffset(head_offset_, max_offset,  sub_graph_blocks_),
+                    "set subgraph block failed, head_offset: %zu, max_offset: %zu", head_offset_, max_offset);
   for (auto &blocks : batch_to_blocks_) {
-    SetChildHeadOffset(head_offset_, blocks.second);
+    GE_ASSERT_SUCCESS(SetChildHeadOffset(head_offset_, max_offset, blocks.second),
+                      "set batch block failed, head_offset: %zu, max_offset: %zu", head_offset_, max_offset);
   }
+  return SUCCESS;
 }
 
 void MemoryBlock::SetTailOffset(size_t offset) {
@@ -1911,7 +1921,7 @@ Status BlockMemAssigner::GetRealStreamIdForParentNode(const NodePtr &node, const
     return SUCCESS;
   }
   stream_id = iter->second.at(out_index);
-  GELOGI("node %s(%s) out_index: %u get stream %lld", node->GetNamePtr(), node->GetTypePtr(), stream_id);
+  GELOGI("node %s(%s) out_index: %u get stream %lld", node->GetNamePtr(), node->GetTypePtr(), out_index, stream_id);
   return SUCCESS;
 }
 
@@ -4228,7 +4238,7 @@ void BlockMemAssigner::ParseIoReuseMemOption() {
 /// @brief traverse all nodes outputs and workspace in need, apply memory block considering memory reuse
 /// @param [in/out] ranges memory size provided
 /// @return Status result
-void BlockMemAssigner::AssignMemoryWithReuse(std::vector<int64_t> &ranges) {
+Status BlockMemAssigner::AssignMemoryWithReuse(std::vector<int64_t> &ranges) {
   // init global flags
   std::string ge_disable_reuse_mem;
   (void)ge::GetContext().GetOption(OPTION_EXEC_DISABLE_REUSED_MEMORY, ge_disable_reuse_mem);
@@ -4243,11 +4253,8 @@ void BlockMemAssigner::AssignMemoryWithReuse(std::vector<int64_t> &ranges) {
   }
 
   auto root_graph = GraphUtils::FindRootGraph(compute_graph_);
-  if (root_graph == nullptr) {
-    GELOGE(INTERNAL_ERROR, "[Check][RootGraph]Root graph is nullptr, graph:%s.", compute_graph_->GetName().c_str());
-    REPORT_INNER_ERROR("E19999", "Root graph is nullptr, graph:%s.", compute_graph_->GetName().c_str());
-    return;
-  }
+  GE_ASSERT_NOTNULL(root_graph, "[Check][RootGraph]Root graph is nullptr, graph:%s.",
+                    compute_graph_->GetName().c_str());
   root_unknown_shape_flag_ = root_graph->GetGraphUnknownFlag();
 
   (void) AttrUtils::GetBool(compute_graph_, ATTR_NAME_MEM_RELEASE_FIRST_REUSE_FIRST,
@@ -4262,12 +4269,11 @@ void BlockMemAssigner::AssignMemoryWithReuse(std::vector<int64_t> &ranges) {
   for (NodePtr &n : compute_graph_->GetAllNodes()) {
     auto node_op_desc = n->GetOpDescBarePtr();
     GE_IF_BOOL_EXEC(node_op_desc == nullptr, continue);
-    if (AssignOutputMemoryWithReuse(n, ranges) != SUCCESS) {
-      return;
-    }
-    if (AssignWorkSpaceMemoryWithReuse(n, ranges) != SUCCESS) {
-      return;
-    }
+    GE_ASSERT_SUCCESS(AssignOutputMemoryWithReuse(n, ranges), "node: %s(%s) assign output memory failed.",
+                      n->GetNamePtr(), n->GetTypePtr());
+
+    GE_ASSERT_SUCCESS(AssignWorkSpaceMemoryWithReuse(n, ranges), "node: %s(%s) assign workspace memory failed.",
+                      n->GetNamePtr(), n->GetTypePtr());
 
     if (ReuseByDependency(GetThreadScopeId(node_op_desc), IsNodeDepsAnalyzerInit())) {
       continue;
@@ -4287,10 +4293,11 @@ void BlockMemAssigner::AssignMemoryWithReuse(std::vector<int64_t> &ranges) {
 
   GE_IF_BOOL_EXEC(is_ge_reuse_mem_, ReuseBlocksByLifeTime());
   AssignContinuousBlocks();
-  ResizeMemoryBlocks();
+  GE_ASSERT_SUCCESS(ResizeMemoryBlocks(), "resize memory block failed");
 
   GELOGD("Memory blocks after resize:");
   PrintMemBlock();
+  return SUCCESS;
 }
 
 void BlockMemAssigner::PrintMemBlock() {
@@ -4647,26 +4654,20 @@ void BlockMemAssigner::ReuseSubGraphBlocksByLifeTime(std::vector<MemoryBlock *> 
   }
 }
 
-void AddBlockMemOffset(std::map<uint64_t, size_t> &mem_offsets, MemoryBlock &block) {
+Status AddBlockMemOffset(std::map<uint64_t, size_t> &mem_offsets, MemoryBlock &block) {
   auto it = mem_offsets.find(block.memory_type_);
   if (it == mem_offsets.end()) {
     auto result = mem_offsets.insert(std::pair<int64_t, size_t>(block.memory_type_, block.memory_type_logic_base_));
-    // Insert failure is unlikely
-    if (!result.second) {
-      return;
-    }
+    GE_ASSERT_TRUE(result.second);
     it = result.first;
   }
-
-  if (it == mem_offsets.end()) {
-    return;
-  }
-
+  GE_ASSERT_TRUE(it != mem_offsets.end());
   auto &mem_offset = it->second;
   block.Resize();
-  block.SetHeadOffset(mem_offset);
+  GE_ASSERT_SUCCESS(block.SetHeadOffset(mem_offset));
   mem_offset += block.Size();
   block.SetTailOffset(mem_offset - 1);
+  return SUCCESS;
 }
 
 /// @ingroup domi_omg
@@ -4676,14 +4677,14 @@ void AddBlockMemOffset(std::map<uint64_t, size_t> &mem_offsets, MemoryBlock &blo
 /// |-not dynamic batch block-||-dynamic batch block batch2----||-zero copy block-|
 /// |-not dynamic batch block-||-dynamic batch block batch3--|  |-zero copy block-|
 /// 和里理论值有偏差原因，batch内外没有复用，batch间有对齐策略
-void BlockMemAssigner::ResizeMemoryBlocks() {
+Status BlockMemAssigner::ResizeMemoryBlocks() {
   DynamicBatchMemAssigner dynamic_batch_mem_assigner(reuse_strategy_, memory_blocks_, blocks_store_);
   dynamic_batch_mem_assigner.ResizeDynamicBatchBlocks();
   for (auto &memory_block : memory_blocks_) {
     if (memory_block == nullptr || memory_block->child_block_ || memory_block->is_zero_copy_) {
       continue;
     }
-    AddBlockMemOffset(mem_offsets_, *memory_block);
+    GE_ASSERT_SUCCESS(AddBlockMemOffset(mem_offsets_, *memory_block));
   }
 
   for (auto &it : memory_stat_) {
@@ -4694,6 +4695,7 @@ void BlockMemAssigner::ResizeMemoryBlocks() {
     GELOGI("Reuse result:%s memory type:%lu mem_offset exclude zero_copy_memory:%zu.",
            (compute_graph_ != nullptr) ? compute_graph_->GetName().c_str() : "", it.first, it.second);
   }
+  return SUCCESS;
 }
 
 /// @ingroup domi
