@@ -115,7 +115,7 @@ class AicpuArgsHandler {
   const bool need_device_ext_;
   bool is_block_op_ = false;
   rtEvent_t rtEvent_ = nullptr;
-  uint32_t async_timeout_ = 0xFFFF;
+  uint32_t async_timeout_ = 0xFFFFFFFF;
 
   // for rtKernelLaunch
   rtAicpuArgsEx_t args_;

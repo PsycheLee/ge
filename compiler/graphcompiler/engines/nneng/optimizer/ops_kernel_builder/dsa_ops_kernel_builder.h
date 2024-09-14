@@ -16,6 +16,7 @@
 namespace fe {
 class DsaOpsKernelBuilder : public ge::OpsKernelBuilder {
  public:
+ using ge::OpsKernelBuilder::GenerateTask;
   /**
    * Constructor for DsaOpsKernelBuilder
    */

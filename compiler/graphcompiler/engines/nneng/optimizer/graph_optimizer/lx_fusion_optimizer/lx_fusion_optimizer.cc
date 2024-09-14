@@ -378,7 +378,7 @@ Status LxFusionOptimizer::LxFusionRecovery(ge::ComputeGraph& graph,
   bool recovery_status =
           (ret_pass != tune::SUCCESS || buff_fus_rollback_nodes.empty() || buff_fus_to_del_nodes.empty());
   if (recovery_status) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][Recovery] Failed to recover graph %s. Result is %u.",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][Recovery] Failed to recover graph %s. Result is %d.",
                     graph.GetName().c_str(), recovery_status);
     return FAILED;
   }

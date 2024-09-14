@@ -24,7 +24,29 @@ namespace {
 constexpr size_t kMixChildJsonNum = 2;
 constexpr size_t kRatioVecSize = 2;
 constexpr int32_t kTmpMixRation = 1;
+
+int32_t TransGeWorkspaceType(int32_t type) {
+  int32_t res_type = 0;
+  switch (type) {
+    case te::TBE_MEMORY_DDR:
+      res_type = RT_MEMORY_HBM;
+      break;
+
+    case te::TBE_MEMORY_L1:
+      res_type = RT_MEMORY_L1;
+      break;
+
+    case te::TBE_MEMORY_L2:
+      res_type = RT_MEMORY_L2;
+      break;
+
+    default:
+      res_type = RT_MEMORY_HBM;
+      break;
+  }
+  return res_type;
 }
+} // namespace
 
 void from_json(const nlohmann::json &json_value, KeyJsonList &json_list) {
   json_value.at("coreType").get_to(json_list.coreType);
@@ -85,28 +107,6 @@ Status TbeJsonFileParseImpl::ParseTvmKernelList(std::string &kernel_list_first) 
     FE_LOGE("ParseTvmKernelList get kernelName Exception:%s.", e.what());
   }
   return SUCCESS;
-}
-
-int32_t TransGeWorkspaceType(int32_t type) {
-  int32_t res_type = 0;
-  switch (type) {
-    case te::TBE_MEMORY_DDR:
-      res_type = RT_MEMORY_HBM;
-      break;
-
-    case te::TBE_MEMORY_L1:
-      res_type = RT_MEMORY_L1;
-      break;
-
-    case te::TBE_MEMORY_L2:
-      res_type = RT_MEMORY_L2;
-      break;
-
-    default:
-      res_type = RT_MEMORY_HBM;
-      break;
-  }
-  return res_type;
 }
 
 /* OpKernelBinPtr

@@ -187,7 +187,7 @@ Status FusionRuleManager::InitGraphRules(const std::string &engine_name) {
       }
     }
   }
-  if (Configuration::Instance(engine_name).GetRealGraphFilePath(graph_file_path) == SUCCESS) {
+  if (Configuration::Instance(engine_name).GetGraphFilePath(graph_file_path) == SUCCESS) {
     if (graph_file_path.empty()) {
       FE_LOGW("Input built-in graph fusion rule json file path is null.");
     } else {

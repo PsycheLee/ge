@@ -22,6 +22,7 @@ namespace aicpu {
 REGISTER_OPS_KERNEL_BUILDER(kHostCpuOpsKernelInfo, HostCpuOpsKernelBuilder);
 ge::Status HostCpuOpsKernelBuilder::Initialize(
     const std::map<std::string, std::string> &options) {
+  (void)options;
   AICPUE_LOGI("Begin to initialize host cpu ops kernel builder");
 
   AICPU_CHECK_RES(Finalize());

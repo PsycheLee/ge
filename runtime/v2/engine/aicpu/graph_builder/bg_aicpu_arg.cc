@@ -27,7 +27,6 @@ namespace gert {
 namespace bg {
 namespace {
 constexpr size_t kArgSize = 2U;
-const std::string AICPU_NAME_BLOCKING_OP_TIMEOUT = "_blocking_op_timeout";
 
 Shape GetShapeFromGeShape(const ge::GeShape &ge_shape) {
   Shape shape;
@@ -64,11 +63,11 @@ BlockInfo InitBlockInfo(const ge::OpDescPtr &op_desc, const bool &is_memcpy_task
   rtEvent_t rt_event = nullptr;
   uint32_t event_id = 0;
   bool is_blocking_aicpu_op = false;
-  uint32_t async_timeout = 0xFFFF;
+  uint32_t async_timeout = 0xFFFFFFFF;
   if (!is_memcpy_task) {
     (void) ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_IS_BLOCKING_OP, is_blocking_aicpu_op);
-    if (op_desc->HasAttr(AICPU_NAME_BLOCKING_OP_TIMEOUT)) {
-      (void)ge::AttrUtils::GetInt(op_desc, AICPU_NAME_BLOCKING_OP_TIMEOUT, async_timeout);
+    if (op_desc->HasAttr(ge::ATTR_NAME_BLOCKING_OP_TIMEOUT)) {
+      (void)ge::AttrUtils::GetInt(op_desc, ge::ATTR_NAME_BLOCKING_OP_TIMEOUT, async_timeout);
     }
   }
 

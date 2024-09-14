@@ -31,6 +31,10 @@ using BufferFusionFunc = std::function<Status(ge::ComputeGraph&, LxFusionOptimiz
 
 class OpCompiler;
 using OpCompilerPtr = std::shared_ptr<OpCompiler>;
+
+// used in pass
+void ProcCompressOpMemType(const ge::NodePtr &node);
+
 class OpCompiler {
  public:
   using ConstComputeGraph = const ge::ComputeGraph;
@@ -123,7 +127,10 @@ class OpCompiler {
                             std::vector<ge::NodePtr> &nodes_be_compiled,
                             std::vector<ge::NodePtr>& all_nodes_after_lx_fusion);
 
-  virtual Status RunCompileProcess(ge::ComputeGraph& graph) { return SUCCESS;};
+  virtual Status RunCompileProcess(ge::ComputeGraph& graph) {
+    (void)graph;
+    return SUCCESS;
+  };
 
   virtual Status GetFusionScope(const ge::ComputeGraph& graph, const std::vector<ge::NodePtr>& buff_fus_rollback_nodes,
                                 ScopeNodeIdMap &fusion_nodes_map, std::vector<ge::NodePtr> &nodes_be_compiled);

@@ -26,6 +26,10 @@ Status OpDtypeMatcherBase::Match(const vector<ge::DataType> &op_kernel_dtype_vec
 
 Status OpDtypeMatcherBase::FindSuitableDtype(const vector<ge::DataType> &op_kernel_dtype_vec,
     const ge::DataType &expected_dtype, vector<uint32_t> &matched_index_vec, const ge::DataType &dtype_forbid) {
+  (void) op_kernel_dtype_vec;
+  (void) expected_dtype;
+  (void) matched_index_vec;
+  (void) dtype_forbid;
   return SUCCESS;
 }
 Status OpDtypeMatcherBase::FindAccuracyDtype(const vector<ge::DataType> &op_kernel_dtype_vec,

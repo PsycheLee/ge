@@ -99,6 +99,9 @@ constexpr int32_t kMaxBlockDim = 65535;
 
 constexpr char kKeyDfxOption[] = "dfxOption";
 
+// nlohmann::json need this function to parse json
+void from_json(const nlohmann::json &json_value, KeyJsonList &json_list);
+
 class TbeJsonFileParseImpl {
  public:
   TbeJsonFileParseImpl() {};

@@ -16,6 +16,10 @@ Status ConvStridedSliceInfo::ModifySliceInfoByPattern(const ge::NodePtr &fusion_
                                                       const vector<ge::NodePtr> &fusion_nodes,
                                                       OpCalcInfo &op_calc_info, size_t &input_size,
                                                       const bool &is_head_fusion) {
+  (void) fusion_nodes;
+  (void) is_head_fusion;
+  (void) input_size;
+
   // 1. get axis from strided node
   int32_t axis = -1;
   (void)ge::AttrUtils::GetInt(fusion_node->GetOpDesc(), "axis", axis);

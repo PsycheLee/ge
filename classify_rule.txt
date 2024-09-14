@@ -25,7 +25,7 @@ test/engines/dvppeng
 executor_c
 
 [ge_executor_c_llt]
-test_c/ut/testcase/executor
+tests/test_c/ut/testcase/executor
 
 [graphengine]
 inc/

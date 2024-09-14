@@ -66,7 +66,102 @@ string AssmbleDescNames(const vector<BufferFusionOpDesc *> &curr_queue_descs) {
   }
   return node_name;
 }
+
+Status SaveMatchResult(bool not_any_and_output_op, BufferFusionOpDesc *out_desc,
+                       const ge::NodePtr &out_node, std::map<BufferFusionOpDesc *, bool> &usage_flags,
+                       MatchInfo& m_info) {
+  auto out_node_name = out_node->GetName();
+  if (not_any_and_output_op) {
+    m_info.m_st.queue_nodes.push_back(out_node);
+    m_info.m_st.queue_descs.push_back(out_desc);
+  }
+
+  /* If the desc is TBE_PATTERN_OUTPUT_NODE or TBE_PATTERN_OP_TYPE_ANY,
+   * the op_desc should also be inserted into matched output nodes.
+   * Because the TBE_PATTERN_OUTPUT_NODE and TBE_PATTERN_OP_TYPE_ANY will
+   * always be matched and if previous path is valid. When the father node
+   * is multi-output, for example:
+   *              convolution
+   *                   |
+   *                   |
+   *              element-wise (normal matched op desc)
+   *                  /\
+   *                 /  \
+   *                /    \
+   *      output-node   quant(which maybe optional)
+   *
+   * First, we match output-node and than in function GetCurrMatchStatus
+   * the output-node will be considered as matched. Then
+   * we recover the matching queue with op_desc element-wise.
+   *
+   * Then if the output-node is not recorded in the matched_output_nodes,
+   * we will still match the output-node again.
+   *
+   * Finally, the matching and recovering will be done infinitely.
+   *
+   * So, here we should put every matched node into matched_output_nodes.
+   * */
+  auto it = m_info.matched_output_nodes.find(out_desc->desc_name);
+  if (it != m_info.matched_output_nodes.end()) {
+    (it->second)[out_desc->repeate_curr].push_back(out_node_name);
+  } else {
+    std::map<int32_t, std::vector<std::string>> temp;
+    temp.insert(std::pair<int32_t, std::vector<std::string>>(out_desc->repeate_curr, {out_node_name}));
+    m_info.matched_output_nodes.insert(
+        std::pair<std::string, std::map<int32_t, std::vector<std::string>>>(out_desc->desc_name, temp));
+  }
+
+  // add fusioned node to mapping
+  m_info.m_st.m_rs.mapping[out_desc].push_back(out_node);
+  // repeat desc need to plus while has been matched
+  if (CheckInt64AddOverflow(out_desc->repeate_curr, 1) != SUCCESS) {
+    REPORT_FE_ERROR("[SubGraphOpt][UbFusion][MtcFollowNd] repeateCurr++ overflow. (out_desc:%s)",
+                    out_desc->desc_name.c_str());
+    return FAILED;
+  }
+  out_desc->repeate_curr++;
+  usage_flags[out_desc] = true;
+  return SUCCESS;
 }
+
+bool GetOutputs(BufferFusionOpDesc *op_desc, std::vector<BufferFusionOpDesc *> &outputs,
+                bool ignore_repeat = false) {
+  if (op_desc == nullptr) {
+    FE_LOGW("[GetOutputs][Check] op_desc is null.");
+    return false;
+  }
+
+  // add curr desc can be reused while repeat_curr < repeate_max
+  if ((!ignore_repeat) && (op_desc->repeate_curr < op_desc->repeate_max)) {
+    outputs.push_back(op_desc);
+  }
+
+  // check candidate desc
+  for (auto desc : op_desc->outputs) {
+    if (desc == nullptr) {
+      continue;
+    }
+
+    if (desc->repeate_curr >= desc->repeate_max) {
+      continue;
+    }
+    // add out desc
+    outputs.push_back(desc);
+
+    // add sub out_descs while repeate_min == 0
+    if (desc->repeate_min == 0) {
+      std::vector<BufferFusionOpDesc *> sub_output;
+      if (GetOutputs(desc, sub_output, true)) {
+        for (const auto &sub_desc : sub_output) {
+          outputs.push_back(sub_desc);
+        }
+      }
+    }
+  }
+
+  return true;
+}
+} // namespace
 
 BufferFusionPassRunner::BufferFusionPassRunner(const string &pass_name, BufferFusionPassBase *(*create_fn)(),
   const FusionCycleDetectorPtr &cycle_detector, const OpCompilerPtr &op_compiler, const bool is_fusion_check,
@@ -150,6 +245,7 @@ bool BufferFusionPassRunner::IsOpTypeExist(const ge::NodePtr node, const BufferF
  */
 bool BufferFusionPassRunner::SkipDiffSizeDesc(ge::NodePtr node, const BufferFusionOpDesc *op_desc,
                                               const string &pattern_name) const {
+  (void) pattern_name;
   FE_CHECK(node == nullptr, REPORT_FE_ERROR("[SubGraphOpt][UbFusion][SkipDiffSizeDesc] node is null."), return false);
   FE_CHECK(op_desc == nullptr,
            REPORT_FE_ERROR("[SubGraphOpt][UbFusion][SkipDiffSizeDesc] opDesc is null."), return false);
@@ -200,6 +296,8 @@ bool BufferFusionPassRunner::CheckPatternOpTypeMatch(ge::NodePtr node, const Buf
       break;
     case ONLY_SUPPORT_DYNAMIC:
       is_match = is_dyn_op;
+      break;
+    default:
       break;
   }
 
@@ -402,63 +500,6 @@ bool BufferFusionPassRunner::TempCycleDetection(const ge::NodePtr &out_node, boo
     }
   }
   return false;
-}
-
-Status SaveMatchResult(bool not_any_and_output_op, BufferFusionOpDesc *out_desc,
-                       const ge::NodePtr &out_node, std::map<BufferFusionOpDesc *, bool> &usage_flags,
-                       MatchInfo& m_info) {
-  auto out_node_name = out_node->GetName();
-  if (not_any_and_output_op) {
-    m_info.m_st.queue_nodes.push_back(out_node);
-    m_info.m_st.queue_descs.push_back(out_desc);
-  }
-
-  /* If the desc is TBE_PATTERN_OUTPUT_NODE or TBE_PATTERN_OP_TYPE_ANY,
-   * the op_desc should also be inserted into matched output nodes.
-   * Because the TBE_PATTERN_OUTPUT_NODE and TBE_PATTERN_OP_TYPE_ANY will
-   * always be matched and if previous path is valid. When the father node
-   * is multi-output, for example:
-   *              convolution
-   *                   |
-   *                   |
-   *              element-wise (normal matched op desc)
-   *                  /\
-   *                 /  \
-   *                /    \
-   *      output-node   quant(which maybe optional)
-   *
-   * First, we match output-node and than in function GetCurrMatchStatus
-   * the output-node will be considered as matched. Then
-   * we recover the matching queue with op_desc element-wise.
-   *
-   * Then if the output-node is not recorded in the matched_output_nodes,
-   * we will still match the output-node again.
-   *
-   * Finally, the matching and recovering will be done infinitely.
-   *
-   * So, here we should put every matched node into matched_output_nodes.
-   * */
-  auto it = m_info.matched_output_nodes.find(out_desc->desc_name);
-  if (it != m_info.matched_output_nodes.end()) {
-    (it->second)[out_desc->repeate_curr].push_back(out_node_name);
-  } else {
-    std::map<int32_t, std::vector<std::string>> temp;
-    temp.insert(std::pair<int32_t, std::vector<std::string>>(out_desc->repeate_curr, {out_node_name}));
-    m_info.matched_output_nodes.insert(
-        std::pair<std::string, std::map<int32_t, std::vector<std::string>>>(out_desc->desc_name, temp));
-  }
-
-  // add fusioned node to mapping
-  m_info.m_st.m_rs.mapping[out_desc].push_back(out_node);
-  // repeat desc need to plus while has been matched
-  if (CheckInt64AddOverflow(out_desc->repeate_curr, 1) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][UbFusion][MtcFollowNd] repeateCurr++ overflow. (out_desc:%s)",
-                    out_desc->desc_name.c_str());
-    return FAILED;
-  }
-  out_desc->repeate_curr++;
-  usage_flags[out_desc] = true;
-  return SUCCESS;
 }
 
 bool BufferFusionPassRunner::IsSgtInfoConsistant(const ge::NodePtr &consumer, const ge::NodePtr &producer) const {
@@ -798,44 +839,6 @@ void BufferFusionPassRunner::SaveQueueBeforeMatch(std::vector<BufferFusionOpDesc
 
     FE_LOGD("save queue for optional output.");
   }
-}
-
-bool GetOutputs(BufferFusionOpDesc *op_desc, std::vector<BufferFusionOpDesc *> &outputs,
-                bool ignore_repeat = false) {
-  if (op_desc == nullptr) {
-    FE_LOGW("[GetOutputs][Check] op_desc is null.");
-    return false;
-  }
-
-  // add curr desc can be reused while repeat_curr < repeate_max
-  if ((!ignore_repeat) && (op_desc->repeate_curr < op_desc->repeate_max)) {
-    outputs.push_back(op_desc);
-  }
-
-  // check candidate desc
-  for (auto desc : op_desc->outputs) {
-    if (desc == nullptr) {
-      continue;
-    }
-
-    if (desc->repeate_curr >= desc->repeate_max) {
-      continue;
-    }
-    // add out desc
-    outputs.push_back(desc);
-
-    // add sub out_descs while repeate_min == 0
-    if (desc->repeate_min == 0) {
-      std::vector<BufferFusionOpDesc *> sub_output;
-      if (GetOutputs(desc, sub_output, true)) {
-        for (const auto &sub_desc : sub_output) {
-          outputs.push_back(sub_desc);
-        }
-      }
-    }
-  }
-
-  return true;
 }
 
 void BufferFusionPassRunner::BreathFirstMatch(MatchInfo &m_info,

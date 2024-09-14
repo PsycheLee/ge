@@ -32,7 +32,14 @@ ge::Status DistributeWaitTaskForAicpuBlockingOp(rtStream_t stream, const AicpuAr
   const auto rt_event = arg_handler->GetRtEvent();
   GE_ASSERT_NOTNULL(rt_event);
   GE_ASSERT_RT_OK(rtSetTaskTag(op_name));
-  GE_ASSERT_RT_OK(rtStreamWaitEvent(stream, rt_event));
+  uint32_t async_timeout = arg_handler->GetAsyncTimeout();
+  GELOGI("Async timeout:0x%x.", async_timeout);
+  if (async_timeout != 0xFFFFFFFF) {
+    GE_ASSERT_RT_OK(rtStreamWaitEventWithTimeout(stream, rt_event, async_timeout));
+  } else {
+    GE_ASSERT_RT_OK(rtStreamWaitEvent(stream, rt_event));
+  }
+
   GE_ASSERT_RT_OK(rtSetTaskTag(op_name));
   GE_ASSERT_RT_OK(rtEventReset(rt_event, stream));
 

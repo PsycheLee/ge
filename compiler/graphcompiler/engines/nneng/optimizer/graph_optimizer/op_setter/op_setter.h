@@ -35,7 +35,7 @@ class OpSetter {
 
   void SetFallbackAttr(const ge::ComputeGraph &graph, const fe::PrecisionMode &precision_mode) const;
 
-  void DeleteAttr(ge::ComputeGraph& graph, const std::string &attr_name);
+  void DeleteFusionScope(ge::ComputeGraph& graph) const;
 
  private:
   static Status SetOpDescAttr(const OpKernelInfoPtr& op_kernel_info_ptr, const std::string& attr_name,

@@ -17,6 +17,45 @@
 #include "graph_optimizer/ub_fusion/base_buffer_fusion_pass_runner.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 namespace fe {
+namespace {
+size_t GetMaxUsersCountForSingleOutput(const ge::NodePtr &producer) {
+  size_t max_users_count = 0;
+  for (auto &output_anchor : producer->GetAllOutDataAnchors()) {
+    auto current_output_users_size = output_anchor->GetPeerInDataAnchors().size();
+    if (current_output_users_size > max_users_count) {
+      max_users_count = current_output_users_size;
+    }
+  }
+  FE_LOGD("Max out branch number for %s is %zu.", producer->GetName().c_str(), max_users_count);
+  return max_users_count;
+}
+
+/* If the producer is fusible, but it may be unfusible on some
+ * output edges. */
+bool CheckConsumerFusibleWithProducer(const ge::NodePtr &producer, const ge::NodePtr &consumer) {
+  vector<bool> all_consumers_fusible_default;
+  vector<bool> all_consumers_fusible =
+      producer->GetOpDesc()->TryGetExtAttr(CONSUMER_FUSIBLE_LIST, all_consumers_fusible_default);
+  uint32_t loop_count = 0;
+
+  for (auto &consumer_temp : producer->GetOutAllNodes()) {
+    if (consumer == consumer_temp) {
+      if (loop_count >= all_consumers_fusible.size()) {
+        FE_LOGW("The consumer index %u >= the size of attr %s of %s.", loop_count, CONSUMER_FUSIBLE_LIST.c_str(),
+                consumer->GetName().c_str());
+        return false;
+      }
+      return all_consumers_fusible[loop_count];
+    }
+    loop_count++;
+  }
+
+  FE_LOGW("Can not find this consumer %s from producer %s's peer out nodes.", consumer->GetName().c_str(),
+          producer->GetName().c_str());
+  return false;
+}
+} // namespace
+
 AutomaticBufferFusion::AutomaticBufferFusion(std::unique_ptr<ConnectionMatrix> connection_matrix)
     : max_out_branch_num_(MAX_OUT_BRANCH_NUMBER),
       may_duplicate_(false),
@@ -89,18 +128,6 @@ bool AutomaticBufferFusion::AbleToFuseOnAllPaths(const ge::NodePtr &producer, co
   }
   result.emplace(std::make_pair(producer, consumer), curr_result);
   return curr_result;
-}
-
-size_t GetMaxUsersCountForSingleOutput(const ge::NodePtr &producer) {
-  size_t max_users_count = 0;
-  for (auto &output_anchor : producer->GetAllOutDataAnchors()) {
-    auto current_output_users_size = output_anchor->GetPeerInDataAnchors().size();
-    if (current_output_users_size > max_users_count) {
-      max_users_count = current_output_users_size;
-    }
-  }
-  FE_LOGD("Max out branch number for %s is %zu.", producer->GetName().c_str(), max_users_count);
-  return max_users_count;
 }
 
 AutomaticBufferFusion::NodeSet AutomaticBufferFusion::ComputeAllUnFusibleNodes(ge::ComputeGraph &graph) {
@@ -205,31 +232,6 @@ bool AutomaticBufferFusion::IsScopeIdValid(const ge::NodePtr &node, int64_t &sco
     scope_id = -1;
   }
   return true;
-}
-
-/* If the producer is fusible, but it may be unfusible on some
- * output edges. */
-bool CheckConsumerFusibleWithProducer(const ge::NodePtr &producer, const ge::NodePtr &consumer) {
-  vector<bool> all_consumers_fusible_default;
-  vector<bool> all_consumers_fusible =
-      producer->GetOpDesc()->TryGetExtAttr(CONSUMER_FUSIBLE_LIST, all_consumers_fusible_default);
-  uint32_t loop_count = 0;
-
-  for (auto &consumer_temp : producer->GetOutAllNodes()) {
-    if (consumer == consumer_temp) {
-      if (loop_count >= all_consumers_fusible.size()) {
-        FE_LOGW("The consumer index %u >= the size of attr %s of %s.", loop_count, CONSUMER_FUSIBLE_LIST.c_str(),
-                consumer->GetName().c_str());
-        return false;
-      }
-      return all_consumers_fusible[loop_count];
-    }
-    loop_count++;
-  }
-
-  FE_LOGW("Can not find this consumer %s from producer %s's peer out nodes.", consumer->GetName().c_str(),
-          producer->GetName().c_str());
-  return false;
 }
 
 bool AutomaticBufferFusion::CheckPathExists(const ge::NodePtr &node1, int64_t consumer_scope_id,

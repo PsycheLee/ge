@@ -19,6 +19,9 @@ GenerateCMOTaskBase::~GenerateCMOTaskBase() {}
 
 Status GenerateCMOTaskBase::GenerateTask(std::vector<domi::TaskDef> &task_defs, const int32_t &stream_id,
                                          const std::vector<CmoAttr> &cmo_attrs) {
+  (void) stream_id;
+  (void) task_defs;
+  (void) cmo_attrs;
   return SUCCESS;
 }
 

@@ -25,6 +25,76 @@ using std::string;
 using std::vector;
 
 namespace fe {
+namespace {
+void UpdateInputDescForPeerNode(const ge::NodePtr &node, const map<ge::NodePtr, FusionRuleNodePtr> &fusion_nodes) {
+  for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
+    for (const auto &peer_out_anchor : out_anchor->GetPeerInDataAnchors()) {
+      auto peer_node = peer_out_anchor->GetOwnerNode();
+      if (fusion_nodes.find(peer_node) != fusion_nodes.end()) {
+        auto output_tensor = node->GetOpDesc()->MutableOutputDesc(out_anchor->GetIdx());
+        if (output_tensor == nullptr) {
+          continue;
+        }
+        FE_LOGD("the output desc of the node [%s]: format[%u], origin_format[%u], dtype[%u], shape[%s].",
+                node->GetName().c_str(), output_tensor->GetFormat(), output_tensor->GetOriginFormat(),
+                output_tensor->GetDataType(), GetShapeDims(output_tensor->MutableShape()).c_str());
+        auto peer_opdesc = peer_node->GetOpDesc();
+        peer_opdesc->UpdateInputDesc(peer_out_anchor->GetIdx(), *output_tensor);
+      }
+    }
+  }
+}
+
+bool InferShape(const ge::NodePtr &node) {
+  FE_LOGI("node %s: start to InferShapeAndType.", node->GetName().c_str());
+  if (ge::NodeUtilsEx::InferShapeAndType(node) != ge::SUCCESS) {
+    REPORT_FE_ERROR("[GraphOpt][RunFusionRule][InferShape] node[%s] InferShapeAndType failed", node->GetName().c_str());
+    return false;
+  }
+
+  FE_LOGI("node %s: start to InferOriginFormat.", node->GetName().c_str());
+  if (ge::NodeUtilsEx::InferOriginFormat(node) != ge::SUCCESS) {
+    REPORT_FE_ERROR("[GraphOpt][RunFusionRule][InferShape] node[%s] InferOriginFormat failed", node->GetName().c_str());
+    return false;
+  }
+  return true;
+}
+
+bool UpdateSingleFusedNode(const ge::NodePtr &node, const map<ge::NodePtr, FusionRuleNodePtr> &fusion_nodes,
+                           const map<FusionRuleAnchorPtr, set<ge::AnchorPtr>> &outer_outputs) {
+  auto rule_node = fusion_nodes.at(node);
+  const vector<FusionRuleAnchorPtr> &output_anchor = rule_node->GetOutputDataAnchors();
+  for (const auto &out_anchor : output_anchor) {
+    int output_index = out_anchor->GetAnchorIdx();
+    for (const auto &peer_rule_input_anchor : out_anchor->GetPeerAnchors()) {
+      if (outer_outputs.find(peer_rule_input_anchor) == outer_outputs.end()) {
+        REPORT_FE_ERROR("[GraphOpt][RunFusionRule][InfShpDtpFmt] node[%s] does not have output anchor",
+                        node->GetName().c_str());
+        return false;
+      }
+      auto input_anchors = outer_outputs.at(peer_rule_input_anchor);
+      for (auto const &input_anchor : input_anchors) {
+        ge::InDataAnchorPtr dst_data_anchor = ge::Anchor::DynamicAnchorCast<ge::InDataAnchor>(input_anchor);
+        if (dst_data_anchor == nullptr) {
+          continue;
+        }
+        auto peer_node = dst_data_anchor->GetOwnerNode();
+        auto input_tensor = peer_node->GetOpDesc()->GetInputDescPtr(dst_data_anchor->GetIdx());
+        FE_CHECK(input_tensor == nullptr,
+                 REPORT_FE_ERROR("[GraphOpt][RunFusionRule][InfShpDtpFmt] Input_tensor is null."), return false);
+        if (node->GetOpDesc()->UpdateOutputDesc(output_index, *input_tensor) == ge::GRAPH_FAILED) {
+          REPORT_FE_ERROR("[GraphOpt][RunFusionRule][InfShpDtpFmt] node[%s] update output desc failed",
+                          node->GetName().c_str());
+          return false;
+        }
+        break;
+      }
+    }
+  }
+  return true;
+}
+} // namespace
+
 const string NEED_INFER = "isNeedInfer";
 GraphReplace::GraphReplace(shared_ptr<FEOpsKernelInfoStore> ops_kernel_info_store_ptr)
     : ops_kernel_info_store_ptr_(ops_kernel_info_store_ptr) {}
@@ -872,73 +942,6 @@ bool GraphReplace::LinkOuterInputsEdge(const FusionRuleNodeMapping &fusion_nodes
   return true;
 }
 
-void UpdateInputDescForPeerNode(const ge::NodePtr &node, const map<ge::NodePtr, FusionRuleNodePtr> &fusion_nodes) {
-  for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
-    for (const auto &peer_out_anchor : out_anchor->GetPeerInDataAnchors()) {
-      auto peer_node = peer_out_anchor->GetOwnerNode();
-      if (fusion_nodes.find(peer_node) != fusion_nodes.end()) {
-        auto output_tensor = node->GetOpDesc()->MutableOutputDesc(out_anchor->GetIdx());
-        if (output_tensor == nullptr) {
-          continue;
-        }
-        FE_LOGD("the output desc of the node [%s]: format[%u], origin_format[%u], dtype[%u], shape[%s].",
-                node->GetName().c_str(), output_tensor->GetFormat(), output_tensor->GetOriginFormat(),
-                output_tensor->GetDataType(), GetShapeDims(output_tensor->MutableShape()).c_str());
-        auto peer_opdesc = peer_node->GetOpDesc();
-        peer_opdesc->UpdateInputDesc(peer_out_anchor->GetIdx(), *output_tensor);
-      }
-    }
-  }
-}
-
-bool InferShape(const ge::NodePtr &node) {
-  FE_LOGI("node %s: start to InferShapeAndType.", node->GetName().c_str());
-  if (ge::NodeUtilsEx::InferShapeAndType(node) != ge::SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][RunFusionRule][InferShape] node[%s] InferShapeAndType failed", node->GetName().c_str());
-    return false;
-  }
-
-  FE_LOGI("node %s: start to InferOriginFormat.", node->GetName().c_str());
-  if (ge::NodeUtilsEx::InferOriginFormat(node) != ge::SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][RunFusionRule][InferShape] node[%s] InferOriginFormat failed", node->GetName().c_str());
-    return false;
-  }
-  return true;
-}
-
-bool UpdateSingleFusedNode(const ge::NodePtr &node, const map<ge::NodePtr, FusionRuleNodePtr> &fusion_nodes,
-                           const map<FusionRuleAnchorPtr, set<ge::AnchorPtr>> &outer_outputs) {
-  auto rule_node = fusion_nodes.at(node);
-  const vector<FusionRuleAnchorPtr> &output_anchor = rule_node->GetOutputDataAnchors();
-  for (const auto &out_anchor : output_anchor) {
-    int output_index = out_anchor->GetAnchorIdx();
-    for (const auto &peer_rule_input_anchor : out_anchor->GetPeerAnchors()) {
-      if (outer_outputs.find(peer_rule_input_anchor) == outer_outputs.end()) {
-        REPORT_FE_ERROR("[GraphOpt][RunFusionRule][InfShpDtpFmt] node[%s] does not have output anchor",
-                        node->GetName().c_str());
-        return false;
-      }
-      auto input_anchors = outer_outputs.at(peer_rule_input_anchor);
-      for (auto const &input_anchor : input_anchors) {
-        ge::InDataAnchorPtr dst_data_anchor = ge::Anchor::DynamicAnchorCast<ge::InDataAnchor>(input_anchor);
-        if (dst_data_anchor == nullptr) {
-          continue;
-        }
-        auto peer_node = dst_data_anchor->GetOwnerNode();
-        auto input_tensor = peer_node->GetOpDesc()->GetInputDescPtr(dst_data_anchor->GetIdx());
-        FE_CHECK(input_tensor == nullptr,
-                 REPORT_FE_ERROR("[GraphOpt][RunFusionRule][InfShpDtpFmt] Input_tensor is null."), return false);
-        if (node->GetOpDesc()->UpdateOutputDesc(output_index, *input_tensor) == ge::GRAPH_FAILED) {
-          REPORT_FE_ERROR("[GraphOpt][RunFusionRule][InfShpDtpFmt] node[%s] update output desc failed",
-                          node->GetName().c_str());
-          return false;
-        }
-        break;
-      }
-    }
-  }
-  return true;
-}
 bool GraphReplace::InferShapeDtypeAndFormat(const vector<ge::NodePtr> &sort_nodes,
                                             const map<ge::NodePtr, FusionRuleNodePtr> &fusion_nodes,
                                             const map<FusionRuleAnchorPtr, set<ge::AnchorPtr>> &outer_outputs) const {

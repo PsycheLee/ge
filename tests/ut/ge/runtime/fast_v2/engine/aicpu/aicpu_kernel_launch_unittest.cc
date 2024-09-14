@@ -49,6 +49,10 @@ TEST_F(AicpuKernelLaunchUT, test_run_launch_tf_kernel) {
   std::string arg_data = "111";
   std::string task_info = "222";
   size_t ext_info_size = 20;
+  args_handler.SetAsyncTimeout(0);
+  args_handler.SetBlockOp(true);
+  rtEvent_t rtEvent = reinterpret_cast<void *>(1);
+  args_handler.SetRtEvent(rtEvent);
   args_handler.BuildTfArgs(arg_data , task_info, ext_info_size, 0, 0);
   run_context.value_holder[0].Set(&args_handler, nullptr);
 

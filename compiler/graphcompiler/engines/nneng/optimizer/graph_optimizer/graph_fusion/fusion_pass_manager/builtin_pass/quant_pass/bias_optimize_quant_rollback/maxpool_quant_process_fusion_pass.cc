@@ -48,6 +48,7 @@ vector<FusionPattern *> MaxPoolQuantProcessFusionPass::DefinePatterns() {
  */
 Status MaxPoolQuantProcessFusionPass::Fusion(ge::ComputeGraph &graph, fe::PatternFusionBasePass::Mapping &mapping,
                                              vector<ge::NodePtr> &fusion_nodes) {
+  (void)fusion_nodes;
   ge::NodePtr quant_node = GetNodeFromMapping(PATTERN_QUANT, mapping);
   ge::NodePtr antiquant = GetNodeFromMapping(PATTERN_ANTIQUANT, mapping);
   ge::NodePtr maxpool = GetNodeFromMapping(PATTERN_CUBE, mapping);

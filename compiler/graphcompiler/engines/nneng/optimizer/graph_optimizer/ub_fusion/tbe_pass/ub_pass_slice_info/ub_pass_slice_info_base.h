@@ -26,6 +26,7 @@ const std::vector<int64_t> kNc1hwc0CoutCutAxis = {1};
 
 class UbPassSliceInfoBase {
  public:
+  virtual ~UbPassSliceInfoBase() = default;
   virtual Status ModifySliceInfoByPattern(const ge::NodePtr &fusion_node, const vector<ge::NodePtr> &fusion_nodes,
                                           OpCalcInfo &op_calc_info, size_t &input_size, const bool &is_head_fusion);
   virtual Status ModifySliceInfoByPattern(const ge::NodePtr &fusion_node);

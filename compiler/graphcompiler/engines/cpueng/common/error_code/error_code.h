@@ -106,9 +106,9 @@ enum ViewErrorCode {
 struct State {
   ge::Status state;
   std::string msg;
-  State(ge::Status state, const std::string &msg) : state(state), msg(msg) {}
+  State(ge::Status state_local, const std::string &msg_local) : state(state_local), msg(msg_local) {}
 
-  State(ge::Status state) : state(state) {}
+  State(ge::Status state_local) : state(state_local) {}
 
   State() : state(ge::SUCCESS) {}
 };

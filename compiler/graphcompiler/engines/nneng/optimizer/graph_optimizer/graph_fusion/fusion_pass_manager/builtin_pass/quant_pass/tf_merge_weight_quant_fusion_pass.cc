@@ -646,6 +646,7 @@ Status TfMergeWeightQuantFusionPass::HandleCase2(ge::ComputeGraph &graph,
 */
 Status TfMergeWeightQuantFusionPass::Fusion(ge::ComputeGraph &graph,
     Mapping &mapping, vector<ge::NodePtr> &fusion_nodes) {
+  (void)fusion_nodes;
   ge::NodePtr cube_node = GetNodeFromMapping(PATN_CUBENODE, mapping);
   FE_CHECK(cube_node == nullptr, REPORT_FE_ERROR("[GraphOpt][TfMrgSubFus][Fus] get cube node failed."),
            return FAILED);

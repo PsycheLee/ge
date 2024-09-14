@@ -518,7 +518,7 @@ Status FftsTaskBuilder::GenMixL2CtxDef(const ge::OpDescPtr &op_desc, FftsPlusCtx
   bool no_ir_flag = op_desc->GetIrInputs().empty() && op_desc->GetIrOutputs().empty();
   FE_LOGD("Set schedule mode[%u] on task of op[%s, %s] with no IR flag:%d.", schedule_mode, op_desc->GetNamePtr(),
           op_desc->GetTypePtr(), no_ir_flag);  
-  if (!ge::AttrUtils::HasAttr(op_desc, kPassNameUbAttr) && !no_ir_flag) {
+  if (!ge::AttrUtils::HasAttr(op_desc, kAttrNameIsFusionOp) && !no_ir_flag) {
     ArgsFormatConstructor args_construct(op_desc, true);
     if (args_construct.ConstructNodeArgsDesc() != SUCCESS) {
       FE_LOGE("[FFTSTaskBuilder] [GenMixL2CtxDef] Construct args desc failed.");

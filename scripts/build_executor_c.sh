@@ -163,7 +163,7 @@ fi
 
 echo "---------------- GE-executor-c output generated ----------------"
 if [[ "X$ENABLE_GE_C_LLT" = "Xon" ]]; then
-    cp -rf ${BUILD_PATH}test_c/ut/testcase/executor/ut_ge_executor_c_utest ${OUTPUT_PATH}
+    cp -rf ${BUILD_PATH}tests/test_c/ut/testcase/executor/ut_ge_executor_c_utest ${OUTPUT_PATH}
     #execute ut testcase
     export LD_PRELOAD=$(gcc -print-file-name=libasan.so)
     echo "Begin to run tests WITH leaks check"
@@ -174,7 +174,7 @@ if [[ "X$ENABLE_GE_C_LLT" = "Xon" ]]; then
         exit 1;
     fi
     unset LD_PRELOAD
-    cp -rf ${BUILD_PATH}test_c/ut/testcase/executor/ut_ge_executor_c_liteos_utest ${OUTPUT_PATH}
+    cp -rf ${BUILD_PATH}tests/test_c/ut/testcase/executor/ut_ge_executor_c_liteos_utest ${OUTPUT_PATH}
     #execute ut testcase
     export LD_PRELOAD=$(gcc -print-file-name=libasan.so)
     echo "Begin to run tests WITH leaks check"
@@ -185,7 +185,7 @@ if [[ "X$ENABLE_GE_C_LLT" = "Xon" ]]; then
         exit 1;
     fi
     unset LD_PRELOAD
-    cp -rf ${BUILD_PATH}test_c/ut/testcase/executor/ut_dbg_liteos_static_utest ${OUTPUT_PATH}
+    cp -rf ${BUILD_PATH}tests/test_c/ut/testcase/executor/ut_dbg_liteos_static_utest ${OUTPUT_PATH}
     #execute ut testcase
     export LD_PRELOAD=$(gcc -print-file-name=libasan.so)
     echo "Begin to run tests WITH leaks check"
@@ -203,8 +203,8 @@ if [[ "X$ENABLE_GE_C_LLT" = "Xon" ]]; then
       if [[ "X$ENABLE_GE_C_UT" = "Xon" ]]; then
         rm -rf ${BASEPATH}/cov_executor_c_ut
         mk_dir ${BASEPATH}/cov_executor_c_ut
-        lcov -c -d ${BUILD_PATH}/test_c/ut/testcase/executor -o cov_executor_c_ut/tmp.info
-        lcov -r cov_executor_c_ut/tmp.info '*/output/*' '*/${BUILD_RELATIVE_PATH}/opensrc/*' '*/gtest_shared/*' '*/third_party/*' '*/test_c/*' '/usr/local/*' '/usr/include/*' '*/metadef/*' '*/parser/*' '*/c_base/*' -o cov_executor_c_ut/coverage.info
+        lcov -c -d ${BUILD_PATH}/tests/test_c/ut/testcase/executor -o cov_executor_c_ut/tmp.info
+        lcov -r cov_executor_c_ut/tmp.info '*/output/*' '*/${BUILD_RELATIVE_PATH}/opensrc/*' '*/gtest_shared/*' '*/third_party/*' '*/tests/test_c/*' '/usr/local/*' '/usr/include/*' '*/metadef/*' '*/parser/*' '*/c_base/*' -o cov_executor_c_ut/coverage.info
         cd ${BASEPATH}/cov_executor_c_ut
         genhtml coverage.info
       fi
@@ -212,8 +212,8 @@ if [[ "X$ENABLE_GE_C_LLT" = "Xon" ]]; then
       if [[ "X$ENABLE_GE_C_ST" = "Xon" ]]; then
         rm -rf ${BASEPATH}/cov_executor_c_st
         mk_dir ${BASEPATH}/cov_executor_c_st
-        lcov -c -d ${BUILD_PATH}/test_c/ut/testcase/executor -o cov_executor_c_st/tmp.info
-        lcov -r cov_executor_c_st/tmp.info '*/output/*' '*/${BUILD_RELATIVE_PATH}/opensrc/*' '*/gtest_shared/*' '*/third_party/*' '*/test_c/*' '/usr/local/*' '/usr/include/*' '*/metadef/*' '*/parser/*' '*/c_base/*' -o cov_executor_c_st/coverage.info
+        lcov -c -d ${BUILD_PATH}/tests/test_c/ut/testcase/executor -o cov_executor_c_st/tmp.info
+        lcov -r cov_executor_c_st/tmp.info '*/output/*' '*/${BUILD_RELATIVE_PATH}/opensrc/*' '*/gtest_shared/*' '*/third_party/*' '*/tests/test_c/*' '/usr/local/*' '/usr/include/*' '*/metadef/*' '*/parser/*' '*/c_base/*' -o cov_executor_c_st/coverage.info
         cd ${BASEPATH}/cov_executor_c_st
         genhtml coverage.info
       fi

@@ -32,9 +32,9 @@ bg::ValueHolderPtr GetContainerIdHolder(const LowerInput &lower_input) {
     auto session_id = GetSessionId(*lower_input.global_data);
     auto create_session = bg::FrameSelector::OnInitRoot([&session_id]() -> std::vector<bg::ValueHolderPtr> {
       auto init_graph_session_id = bg::HolderOnInit(session_id);
-      auto create_session = bg::ValueHolder::CreateSingleDataOutput("CreateSession", {init_graph_session_id});
-      bg::ValueHolder::CreateVoidGuarder("DestroySession", create_session, {});
-      return {create_session};
+      auto create_session_local = bg::ValueHolder::CreateSingleDataOutput("CreateSession", {init_graph_session_id});
+      bg::ValueHolder::CreateVoidGuarder("DestroySession", create_session_local, {});
+      return {create_session_local};
     });
 
     auto clear_container_builder = [&session_id, &container_id_holder] () -> bg::ValueHolderPtr {

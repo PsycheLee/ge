@@ -29,6 +29,7 @@ BaseEnginePtr TfEngine::Instance() {
 }
 
 ge::Status TfEngine::Initialize(const std::map<string, string> &options) {
+  (void)options;
   if (ops_kernel_info_store_ == nullptr) {
     ops_kernel_info_store_ = std::make_shared<AicpuOpsKernelInfoStore>(kTfEngine);
     if (ops_kernel_info_store_ == nullptr) {

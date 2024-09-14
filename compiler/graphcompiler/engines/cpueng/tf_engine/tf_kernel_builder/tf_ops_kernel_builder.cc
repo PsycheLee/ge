@@ -21,6 +21,7 @@ namespace aicpu {
 REGISTER_OPS_KERNEL_BUILDER(kTfOpsKernelInfo, AicpuTfOpsKernelBuilder);
 
 ge::Status AicpuTfOpsKernelBuilder::Initialize(const std::map<std::string, std::string> &options) {
+  (void)options;
   AICPUE_LOGI("Begin to initialize aicpu ops kernel builder.");
   AICPU_CHECK_RES(Finalize());
 

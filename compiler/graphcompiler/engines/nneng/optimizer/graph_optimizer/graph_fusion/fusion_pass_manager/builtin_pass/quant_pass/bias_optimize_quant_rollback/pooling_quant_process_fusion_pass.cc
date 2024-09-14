@@ -303,6 +303,8 @@ Status PoolingQuantProcessFusionPass::GetQuantProcessMode(ge::NodePtr &quant_nod
 Status PoolingQuantProcessFusionPass::BiasOptimize(ge::ComputeGraph &graph, ge::NodePtr &cube_node,
                                                    ge::NodePtr &dequant_node, ge::NodePtr &quant_node,
                                                    vector<ge::NodePtr> &fusion_nodes) {
+  (void)graph;
+  (void)fusion_nodes;
   if (JudgeDeqscaleShape(dequant_node) != SUCCESS) {
     REPORT_FE_ERROR("[GraphOpt][PoolQntPcsFus][BiasOpti] Judge Node[%s] deq_scale failed.",
                     dequant_node->GetName().c_str());
@@ -396,7 +398,7 @@ Status PoolingQuantProcessFusionPass::AddAntiQuantNode(ge::ComputeGraph &graph, 
   float offset = 0;
   (void)ge::AttrUtils::GetFloat(anti_quant, ATTR_SCALE, scale);
   (void)ge::AttrUtils::GetFloat(anti_quant, ATTR_OFFSET, offset);
-  (void)ge::AttrUtils::SetFloat(anti_quant, ATTR_SCALE, 1.0 / scale);
+  (void)ge::AttrUtils::SetFloat(anti_quant, ATTR_SCALE, 1.0f / scale);
   (void)ge::AttrUtils::SetFloat(anti_quant, ATTR_OFFSET, -offset);
   ge::NodePtr anti_quant_node = graph.AddNode(anti_quant);
   FE_CHECK_NOTNULL(anti_quant_node);

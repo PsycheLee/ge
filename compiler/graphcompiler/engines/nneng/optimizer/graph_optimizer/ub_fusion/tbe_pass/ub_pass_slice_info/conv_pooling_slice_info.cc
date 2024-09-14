@@ -17,6 +17,9 @@ Status ConvPoolingSliceInfo::ModifySliceInfoByPattern(const ge::NodePtr &fusion_
                                                       const vector<ge::NodePtr> &fusion_nodes,
                                                       OpCalcInfo &op_calc_info, size_t &input_size,
                                                       const bool &is_head_fusion) {
+  (void) fusion_nodes;
+  (void) input_size;
+  (void) is_head_fusion;
   ge::GeTensorDesc input_desc = fusion_node->GetOpDesc()->GetInputDesc(0);
   ge::Format input_format = static_cast<ge::Format>(ge::GetPrimaryFormat(input_desc.GetFormat()));
 

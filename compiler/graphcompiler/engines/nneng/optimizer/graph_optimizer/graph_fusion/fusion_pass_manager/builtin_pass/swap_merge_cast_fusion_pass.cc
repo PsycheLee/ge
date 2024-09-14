@@ -59,6 +59,7 @@ vector<FusionPattern *> SwapMergeCastFusionPass::DefinePatterns() {
 }
 
 Status SwapMergeCastFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping, vector<ge::NodePtr> &new_nodes) {
+  (void)new_nodes;
   ge::NodePtr merge_node = GetNodeFromMapping(PATTERN_MERGE, mapping);
   ge::NodePtr cast_node = GetNodeFromMapping(PATTERN_CAST, mapping);
 

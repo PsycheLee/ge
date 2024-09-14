@@ -29,11 +29,37 @@
 
 namespace fe {
 namespace {
-  const std::unordered_map<ge::Format, std::unordered_set<ge::Format>> kConflictFormat = {
-      {ge::FORMAT_FRACTAL_Z, {ge::FORMAT_FRACTAL_ZN_LSTM, ge::FORMAT_FRACTAL_NZ}},
-      {ge::FORMAT_FRACTAL_ZN_LSTM, {ge::FORMAT_FRACTAL_Z}}
-  };
+const std::unordered_map<ge::Format, std::unordered_set<ge::Format>> kConflictFormat = {
+    {ge::FORMAT_FRACTAL_Z, {ge::FORMAT_FRACTAL_ZN_LSTM, ge::FORMAT_FRACTAL_NZ}},
+    {ge::FORMAT_FRACTAL_ZN_LSTM, {ge::FORMAT_FRACTAL_Z}}
+};
+
+void SubstituteNDWithOriginalFormat(TransInfoPtr &trans_info_ptr) {
+  if (trans_info_ptr->src_out_primary_format == ge::FORMAT_ND) {
+    if (trans_info_ptr->src_out_primary_format != trans_info_ptr->src_out_original_format &&
+        !trans_info_ptr->src_out_shape.IsUnknownDimNum()) {
+      trans_info_ptr->src_out_shape = trans_info_ptr->dst_in_tensor_desc_ptr->GetOriginShape();
+    }
+    auto dst_in_origin_format = trans_info_ptr->dst_in_tensor_desc_ptr->GetOriginFormat();
+    trans_info_ptr->src_out_primary_format = static_cast<ge::Format>(ge::GetPrimaryFormat(dst_in_origin_format));
+    trans_info_ptr->init_src_out_primary_format = trans_info_ptr->src_out_primary_format;
+    trans_info_ptr->src_out_sub_format = ge::GetSubFormat(dst_in_origin_format);
+  }
+  if (trans_info_ptr->dst_in_primary_format == ge::FORMAT_ND) {
+    if (trans_info_ptr->dst_in_primary_format != trans_info_ptr->dst_in_original_format &&
+        !trans_info_ptr->src_out_shape.IsUnknownDimNum()) {
+      trans_info_ptr->dst_in_shape = trans_info_ptr->src_out_tensor_desc_ptr->GetOriginShape();
+    }
+    auto src_out_origin_format = trans_info_ptr->src_out_tensor_desc_ptr->GetOriginFormat();
+    trans_info_ptr->dst_in_primary_format = static_cast<ge::Format>(ge::GetPrimaryFormat(src_out_origin_format));
+    trans_info_ptr->init_dst_in_primary_format = trans_info_ptr->dst_in_primary_format;
+    trans_info_ptr->dst_in_sub_format = ge::GetSubFormat(src_out_origin_format);
+  }
+  if (trans_info_ptr->src_out_original_format == ge::FORMAT_ND) {
+    trans_info_ptr->src_out_original_format = trans_info_ptr->dst_in_tensor_desc_ptr->GetOriginFormat();
+  }
 }
+} // namespace
 
 Status TransNodeInsertion::AddTransNodeType(TransNodeBaseGenerator *trans_node_type) {
   FE_CHECK(
@@ -73,49 +99,6 @@ TransNodeInsertion::TransNodeInsertion(FEOpsKernelInfoStorePtr fe_ops_store_ptr)
 TransNodeInsertion::~TransNodeInsertion() {
   for (auto trans_node : whole_trans_nodes_vector_) {
     delete trans_node;
-  }
-}
-
-/* Check whether the parent Op Type is equal to one of the
- * element of input param op_type_list */
-bool CheckParentSpecificOp(ge::OpDescPtr parent_op_desc, std::vector<string> op_type_list) {
-  if (parent_op_desc->GetType() == OP_TYPE_PLACE_HOLDER || parent_op_desc->GetType() == OP_TYPE_END) {
-    string parent_op_type;
-    if (!ge::AttrUtils::GetStr(parent_op_desc, PARENT_OP_TYPE, parent_op_type)) {
-      return false;
-    }
-    for (auto &expected_op_type : op_type_list) {
-      if (parent_op_type == expected_op_type) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
-void SubstituteNDWithOriginalFormat(TransInfoPtr &trans_info_ptr) {
-  if (trans_info_ptr->src_out_primary_format == ge::FORMAT_ND) {
-    if (trans_info_ptr->src_out_primary_format != trans_info_ptr->src_out_original_format &&
-        !trans_info_ptr->src_out_shape.IsUnknownDimNum()) {
-      trans_info_ptr->src_out_shape = trans_info_ptr->dst_in_tensor_desc_ptr->GetOriginShape();
-    }
-    auto dst_in_origin_format = trans_info_ptr->dst_in_tensor_desc_ptr->GetOriginFormat();
-    trans_info_ptr->src_out_primary_format = static_cast<ge::Format>(ge::GetPrimaryFormat(dst_in_origin_format));
-    trans_info_ptr->init_src_out_primary_format = trans_info_ptr->src_out_primary_format;
-    trans_info_ptr->src_out_sub_format = ge::GetSubFormat(dst_in_origin_format);
-  }
-  if (trans_info_ptr->dst_in_primary_format == ge::FORMAT_ND) {
-    if (trans_info_ptr->dst_in_primary_format != trans_info_ptr->dst_in_original_format &&
-        !trans_info_ptr->src_out_shape.IsUnknownDimNum()) {
-      trans_info_ptr->dst_in_shape = trans_info_ptr->src_out_tensor_desc_ptr->GetOriginShape();
-    }
-    auto src_out_origin_format = trans_info_ptr->src_out_tensor_desc_ptr->GetOriginFormat();
-    trans_info_ptr->dst_in_primary_format = static_cast<ge::Format>(ge::GetPrimaryFormat(src_out_origin_format));
-    trans_info_ptr->init_dst_in_primary_format = trans_info_ptr->dst_in_primary_format;
-    trans_info_ptr->dst_in_sub_format = ge::GetSubFormat(src_out_origin_format);
-  }
-  if (trans_info_ptr->src_out_original_format == ge::FORMAT_ND) {
-    trans_info_ptr->src_out_original_format = trans_info_ptr->dst_in_tensor_desc_ptr->GetOriginFormat();
   }
 }
 

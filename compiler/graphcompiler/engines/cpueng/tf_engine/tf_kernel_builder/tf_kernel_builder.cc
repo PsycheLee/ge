@@ -228,7 +228,7 @@ ge::Status TfKernelBuilder::GenerateTask(const ge::Node &node, const ge::RunCont
     // unknow shape
     if (shape_type == ge::DEPEND_COMPUTE && !is_no_tiling) {
       // unknow type 4
-      STR_FWK_OP_KERNEL task = {0};
+      STR_FWK_OP_KERNEL task = {};
       std::string mem_copy_task_info;
       uint64_t data_info_size = static_cast<uint64_t>(op_desc_ptr->GetOutputsSize()) * kNum;
       GenMemCopyTask(data_info_size, task, mem_copy_task_info);
@@ -324,7 +324,7 @@ ge::Status TfKernelBuilder::GenerateFftsPlusTask(const ge::Node &node, const ge:
   domi::aicpuKernelDef *aicpu_kernel_def = aicpu_ctx->mutable_kernel();
   aicpu_kernel_def->set_so_name(kTfKernelSo);
   aicpu_kernel_def->set_kernel_name(kTfFunctionName);
-  STR_FWK_OP_KERNEL str_fwkop_kernel = { 0 };
+  STR_FWK_OP_KERNEL str_fwkop_kernel = {};
   std::string task_info;
   std::vector<char> task_ext_info;
   std::string temp_args;
@@ -496,6 +496,7 @@ ge::Status TfKernelBuilder::BuildAicpuFftsPlusKernel(const ge::Node &node,
 }
 
 rtError_t TfKernelBuilder::GetTaskInfoCallback(rtModel_t model, rtTaskInfo_t *task_info) {
+  (void)model;
   AICPUE_LOGI("Invoke the runtime successfully, begin to get the task_info in the callback.");
   // Verify the task info
   if (task_info == nullptr) {

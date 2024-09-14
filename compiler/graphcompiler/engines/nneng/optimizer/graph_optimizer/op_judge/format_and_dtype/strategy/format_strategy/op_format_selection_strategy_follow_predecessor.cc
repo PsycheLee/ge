@@ -10,16 +10,7 @@
 #include "op_format_selection_strategy_follow_predecessor.h"
 
 namespace fe {
-OpFormatSelectionStrategyFollowPredecessor::OpFormatSelectionStrategyFollowPredecessor(
-    FormatDtypeQuerierPtr format_dtype_querier_ptr)
-    : format_dtype_querier_ptr_(format_dtype_querier_ptr) {}
-
-Status OpFormatSelectionStrategyFollowPredecessor::Initialize() {
-  FE_MAKE_SHARED(format_matcher_ = std::make_shared<OpFormatMatcher>(), return FAILED);
-  FE_CHECK_NOTNULL(format_matcher_);
-  return SUCCESS;
-}
-
+namespace {
 /* In Pytorch: The Data op's output format will be heavy format and there are
  * only Data->Op->NetOutput(three ops) in each build graph. So we can not
  * distribute heavy format from heavy op. The only way to reduce the number of
@@ -41,6 +32,17 @@ bool IsHeavyData(const ge::Format& father_output_format, const string& father_op
   } else {
     return false;
   }
+}
+} // namespace
+
+OpFormatSelectionStrategyFollowPredecessor::OpFormatSelectionStrategyFollowPredecessor(
+    FormatDtypeQuerierPtr format_dtype_querier_ptr)
+    : format_dtype_querier_ptr_(format_dtype_querier_ptr) {}
+
+Status OpFormatSelectionStrategyFollowPredecessor::Initialize() {
+  FE_MAKE_SHARED(format_matcher_ = std::make_shared<OpFormatMatcher>(), return FAILED);
+  FE_CHECK_NOTNULL(format_matcher_);
+  return SUCCESS;
 }
 
 OpFormatSelectionStrategyFollowPredecessor::~OpFormatSelectionStrategyFollowPredecessor() {}

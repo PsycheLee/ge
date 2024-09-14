@@ -28,6 +28,21 @@
 #include "mmpa/mmpa_api.h"
 
 namespace fe {
+namespace {
+void PrintFallbackCfgInfo(const ge::NodePtr &node_ptr, const std::vector<bool> &fallback_info) {
+  if (!IsDebugLogLevel || fallback_info.empty()) {
+    return;
+  }
+  std::stringstream fallback_str;
+  fallback_str << "[";
+  for (const bool &fallback_cfg : fallback_info) {
+    fallback_str << std::boolalpha << fallback_cfg << ", ";
+  }
+  fallback_str << "]";
+  FE_LOGD("[JudgeInsert][SetAclnnAttr] Node[%s, %s] print fallback cfg %s.",
+          node_ptr->GetNamePtr(), node_ptr->GetTypePtr(), fallback_str.str().c_str());
+}
+} // namespace
 using OpSliceUtilPtr = std::shared_ptr<OpSliceUtil>;
 
 const std::map<string, string> OpSetter::attr_map_ = {{fe::STR_INPUT_MEM_CONTINUES, fe::ATTR_NAME_CONTINUOUS_INPUT},
@@ -358,20 +373,6 @@ void OpSetter::SetFallbackAttr(const ge::ComputeGraph &graph, const fe::Precisio
   }
 }
 
-void PrintFallbackCfgInfo(const ge::NodePtr &node_ptr, const std::vector<bool> &fallback_info) {
-  if (!IsDebugLogLevel || fallback_info.empty()) {
-    return;
-  }
-  std::stringstream fallback_str;
-  fallback_str << "[";
-  for (const bool &fallback_cfg : fallback_info) {
-    fallback_str << std::boolalpha << fallback_cfg << ", ";
-  }
-  fallback_str << "]";
-  FE_LOGD("[JudgeInsert][SetAclnnAttr] Node[%s, %s] print fallback cfg %s.",
-          node_ptr->GetNamePtr(), node_ptr->GetTypePtr(), fallback_str.str().c_str());
-}
-
 bool OpSetter::SetAclnnAttr(const ge::NodePtr &node_ptr, const uint32_t &matched_index,
                             const OpKernelInfoPtr &op_kernel_info_ptr, const fe::PrecisionMode &precision_mode) const {
   FE_LOGD("[JudgeInsert][SetAclnnAttr] Ready to check fallback for node[%s, %s].",
@@ -422,8 +423,8 @@ bool OpSetter::SetAclnnAttr(const ge::NodePtr &node_ptr, const uint32_t &matched
   return false;
 }
 
-void OpSetter::DeleteAttr(ge::ComputeGraph& graph, const std::string &attr_name) {
-  for (auto &node : graph.GetDirectNode()) {
+void OpSetter::DeleteFusionScope(ge::ComputeGraph& graph) const {
+  for (auto &node : graph.GetAllNodes()) {
     if (node == nullptr) {
       continue;
     }
@@ -431,10 +432,14 @@ void OpSetter::DeleteAttr(ge::ComputeGraph& graph, const std::string &attr_name)
     if (op_desc == nullptr) {
       continue;
     }
-    if (!op_desc->HasAttr(attr_name)) {
+    int64_t scope_id = 0;
+    if (!ge::AttrUtils::GetInt(op_desc, SCOPE_ID_ATTR, scope_id)) {
       continue;
     }
-    (void)op_desc->DelAttr(attr_name);
+    if (scope_id >= 0) {
+      ge::AttrUtils::SetBool(op_desc, kAttrNameIsFusionOp, true);
+    }
+    (void)op_desc->DelAttr(SCOPE_ID_ATTR);
   }
 }
 

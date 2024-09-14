@@ -44,29 +44,13 @@ struct MixTaskPara {
   int64_t sub_offset;
   uint32_t kernel_type;
 };
+
 enum class CoreNumType {
   ALL_CORE,
   AI_CORE,
   VECTOR_CORE,
   TYPE_NUM
 };
-}
-
-Status TaskBuilder::GenerateKernelTask(const ge::Node &node, const ge::RunContext &context,
-                                       std::vector<domi::TaskDef> &task_defs) {
-  FE_LOGD("TaskBuilder::GenerateKernelTask begin, node name:%s, type:%s.", node.GetName().c_str(),
-          node.GetType().c_str());
-  FE_TIMECOST_START(GenerateTask);
-  TaskBuilderContext task_context;
-  if (InitTaskContext(context, task_context) != SUCCESS) {
-    FE_LOGE("Failed to init task context.");
-    return FAILED;
-  }
-
-  Status status = GenerateKernelTask(node, task_context, task_defs);
-  FE_TIMECOST_END_LOGI(GenerateTask, "TaskBuilder::GenerateTask");
-  return status;
-}
 
 MixTaskPara CalcMixTaskParaByType(string &core_type, int64_t block_dim, int64_t ai_core_num,
                                   int64_t vec_core_num, int64_t all_core_num, int64_t ratio) {
@@ -130,6 +114,7 @@ Status UpdateMixAiCoreTask(MixTaskPara &para, domi::TaskDef& main_task, domi::Ta
 
 Status FillMixExtraTask(const ge::Node &node, string &core_type, MixTaskPara &para, domi::TaskDef& main_task,
                         std::vector<domi::TaskDef> &task_defs) {
+  (void) core_type;
   int64_t main_stream_id = node.GetOpDesc()->GetStreamId();
   int64_t sub_stream_id = node.GetOpDesc()->GetAttachedStreamId();
   FE_LOGD("Mix node[%s] stream id:%ld sub stream id:%ld.", node.GetNamePtr(), main_stream_id, sub_stream_id);
@@ -263,6 +248,23 @@ Status GenerateMixTask(const ge::Node &node, std::vector<domi::TaskDef> &task_de
   } else {
     return GenerateStaMixTask(node, core_type, ai_task, task_defs, core_num_v);
   }
+}
+} // namespace
+
+Status TaskBuilder::GenerateKernelTask(const ge::Node &node, const ge::RunContext &context,
+                                       std::vector<domi::TaskDef> &task_defs) {
+  FE_LOGD("TaskBuilder::GenerateKernelTask begin, node name:%s, type:%s.", node.GetName().c_str(),
+          node.GetType().c_str());
+  FE_TIMECOST_START(GenerateTask);
+  TaskBuilderContext task_context;
+  if (InitTaskContext(context, task_context) != SUCCESS) {
+    FE_LOGE("Failed to init task context.");
+    return FAILED;
+  }
+
+  Status status = GenerateKernelTask(node, task_context, task_defs);
+  FE_TIMECOST_END_LOGI(GenerateTask, "TaskBuilder::GenerateTask");
+  return status;
 }
 
 Status TaskBuilder::GenerateKernelTask(const ge::Node &node, TaskBuilderContext &task_context,
@@ -407,7 +409,7 @@ Status TaskBuilder::DoGenerateTask(const ge::Node &node, TaskBuilderContext &tas
 }
 
 Status TaskBuilder::GenerateOpArgsFormat(const ge::OpDescPtr &op_desc, std::string &args_format_str) {
-  if (ge::AttrUtils::HasAttr(op_desc, kPassNameUbAttr)) {
+  if (ge::AttrUtils::HasAttr(op_desc, kAttrNameIsFusionOp)) {
     return SUCCESS;
   }
   int64_t l1_scope_id = 0;

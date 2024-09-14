@@ -47,6 +47,7 @@ vector<FusionPattern *> CastReluCastFusionPass::DefinePatterns() {
 
 Status CastReluCastFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping,
                                       vector<ge::NodePtr> &new_nodes) {
+  (void)new_nodes;
   ge::NodePtr cast_Node0 = GetNodeFromMapping(kPatternCast0, mapping);
   FE_CHECK(cast_Node0 == nullptr, REPORT_FE_ERROR("cast_Node0 is null,fusion failed."),
            return NOT_CHANGED);

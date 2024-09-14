@@ -349,7 +349,8 @@ Status Conv2DQuantProcessFusionPass::PostProcAfterOptimize(vector<ge::NodePtr> &
   int64_t mean_tmp = 0;
   std::vector<int64_t> aipp_mean_vec;
   for (size_t i = 0; i < aipp_chn_info_.mean_chn_vec.size(); ++i) {
-    mean_tmp = round((aipp_chn_info_.mean_chn_vec[i] + aipp_chn_info_.min_chn_vec[i]) - mean_aipp_) + kBaseOffset;
+    mean_tmp = static_cast<int64_t>(round(static_cast<double>(aipp_chn_info_.mean_chn_vec[i] +
+                aipp_chn_info_.min_chn_vec[i]) - mean_aipp_)) + kBaseOffset;
     aipp_mean_vec.emplace_back(mean_tmp);
   }
   if (!ge::AttrUtils::SetListInt(aipp_node_->GetOpDesc(), kAippQuantMeanVec, aipp_mean_vec)) {

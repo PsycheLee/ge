@@ -15,20 +15,32 @@
 #include "graph_optimizer/shape_format_transfer/trans_node_manager/trans_node_insertion/trans_node_insertion.h"
 
 namespace fe {
-const int kNewNodeInputSizeLimit = 2;
+namespace {
+Status GetReshapeSizeAndFirstDim(ge::Format src_out_primary_format, const ge::GeShape &src_out_shape,
+                                 size_t &reshape_size, int64_t &first_dim) {
+  if (src_out_primary_format == ge::FORMAT_FRACTAL_Z_3D) {
+    reshape_size = 7;  // shape size of C1DHWNCoC0
+  } else {
+    reshape_size = 6;  // shape size of C1HWNCoC0
+  }
 
-uint32_t CountBitsInInt32(uint32_t input_integer) {
-  uint32_t sum = 0;
-  uint32_t temp = input_integer;
-  temp = temp - ((temp >> 1) & 0x55555555);
-  temp = (temp & 0x33333333) + ((temp >> 2) & 0x33333333);
-  temp = (temp + (temp >> 4)) & 0x0F0F0F0F;
-  temp = temp + (temp >> 8);
-  temp = temp + (temp >> 16);
-  sum += (temp & 0x3F);
+  if (src_out_shape.GetDimNum() != reshape_size) {
+    REPORT_FE_ERROR("[GraphOpt][Trans][Reshape] The shape size is not equals 6 or 7, can not reshape.");
+    return FAILED;
+  }
 
-  return sum;
+  if (src_out_primary_format == ge::FORMAT_FRACTAL_Z_3D) {
+    first_dim = src_out_shape.GetDim(C1DHWNCoC0_DIM_C1) * src_out_shape.GetDim(C1DHWNCoC0_DIM_D) *
+                src_out_shape.GetDim(C1DHWNCoC0_DIM_H) * src_out_shape.GetDim(C1DHWNCoC0_DIM_W);
+  } else {
+    first_dim = src_out_shape.GetDim(C1HWNCoC0_DIM_C1) * src_out_shape.GetDim(C1HWNCoC0_DIM_H) *
+                src_out_shape.GetDim(C1HWNCoC0_DIM_W);
+  }
+  return SUCCESS;
 }
+} // namespace
+
+const int kNewNodeInputSizeLimit = 2;
 
 TransNodeReshapeGenerator::TransNodeReshapeGenerator(FEOpsKernelInfoStorePtr fe_ops_store_ptr,
                                                      TransInfoPtr trans_info_ptr)
@@ -228,29 +240,6 @@ Status TransNodeReshapeGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, co
   if (AddEdgesAndFreshTransInfo(fused_graph, op_desc_ptr) != SUCCESS) {
     FE_LOGD("Add edge failed!");
     return FAILED;
-  }
-  return SUCCESS;
-}
-
-Status GetReshapeSizeAndFirstDim(ge::Format src_out_primary_format, const ge::GeShape &src_out_shape,
-                                 size_t &reshape_size, int64_t &first_dim) {
-  if (src_out_primary_format == ge::FORMAT_FRACTAL_Z_3D) {
-    reshape_size = 7;  // shape size of C1DHWNCoC0
-  } else {
-    reshape_size = 6;  // shape size of C1HWNCoC0
-  }
-
-  if (src_out_shape.GetDimNum() != reshape_size) {
-    REPORT_FE_ERROR("[GraphOpt][Trans][Reshape] The shape size is not equals 6 or 7, can not reshape.");
-    return FAILED;
-  }
-
-  if (src_out_primary_format == ge::FORMAT_FRACTAL_Z_3D) {
-    first_dim = src_out_shape.GetDim(C1DHWNCoC0_DIM_C1) * src_out_shape.GetDim(C1DHWNCoC0_DIM_D) *
-                src_out_shape.GetDim(C1DHWNCoC0_DIM_H) * src_out_shape.GetDim(C1DHWNCoC0_DIM_W);
-  } else {
-    first_dim = src_out_shape.GetDim(C1HWNCoC0_DIM_C1) * src_out_shape.GetDim(C1HWNCoC0_DIM_H) *
-                src_out_shape.GetDim(C1HWNCoC0_DIM_W);
   }
   return SUCCESS;
 }

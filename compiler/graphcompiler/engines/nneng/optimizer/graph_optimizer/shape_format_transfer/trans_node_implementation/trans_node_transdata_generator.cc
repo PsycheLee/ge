@@ -30,7 +30,29 @@ static const trans_data_map kTransdataMap = {
     {CalcStrategyId(ge::FORMAT_NC1HWC0, ge::FORMAT_HWCN, kStrategyIdExtDeft), ge::FORMAT_NCHW},
     {CalcStrategyId(ge::FORMAT_NC1HWC0, ge::FORMAT_FRACTAL_Z, kStrategyIdExtDeft), ge::FORMAT_NCHW},
 };
+
+bool IsNeedToUpdateOutputShapeByOriginalShape(TransInfoPtr trans_info_ptr) {
+  bool is_common_format = false;
+  for (auto iter : FE_ORIGIN_FORMAT_VECTOR) {
+    if (iter == trans_info_ptr->src_out_primary_format) {
+      is_common_format = true;
+      break;
+    }
+  }
+  if (is_common_format) {
+    return false;
+  } else if ((trans_info_ptr->src_out_primary_format == ge::FORMAT_NC1HWC0 ||
+              trans_info_ptr->src_out_primary_format == ge::FORMAT_NC1HWC0_C04) &&
+             (trans_info_ptr->src_out_original_shape.GetDimNum() > DIM_DEFAULT_SIZE ||
+              trans_info_ptr->src_out_original_shape.GetDimNum() == 0)) {
+    /* Src out format is 5HD and it's original shape is already 5HD or empty,
+     * we don't need to calculate the new shape by original shape. */
+    return false;
+  } else {
+    return true;
+  }
 }
+} // namespace
 
 TransNodeTransdataGenerator::TransNodeTransdataGenerator(FEOpsKernelInfoStorePtr fe_ops_store_ptr,
                                                          TransInfoPtr trans_info_ptr)
@@ -75,28 +97,6 @@ Status TransNodeTransdataGenerator::AddTransNode(ge::ComputeGraph &fused_graph, 
 
   return AddOpAndNode(fused_graph, ge::GeShape(), out_format_new_node, out_sub_format,
                       trans_info_ptr->src_out_data_type);
-}
-
-bool IsNeedToUpdateOutputShapeByOriginalShape(TransInfoPtr trans_info_ptr) {
-  bool is_common_format = false;
-  for (auto iter : FE_ORIGIN_FORMAT_VECTOR) {
-    if (iter == trans_info_ptr->src_out_primary_format) {
-      is_common_format = true;
-      break;
-    }
-  }
-  if (is_common_format) {
-    return false;
-  } else if ((trans_info_ptr->src_out_primary_format == ge::FORMAT_NC1HWC0 ||
-              trans_info_ptr->src_out_primary_format == ge::FORMAT_NC1HWC0_C04) &&
-             (trans_info_ptr->src_out_original_shape.GetDimNum() > DIM_DEFAULT_SIZE ||
-              trans_info_ptr->src_out_original_shape.GetDimNum() == 0)) {
-    /* Src out format is 5HD and it's original shape is already 5HD or empty,
-     * we don't need to calculate the new shape by original shape. */
-    return false;
-  } else {
-    return true;
-  }
 }
 
 /* Get input and output shape of op transdata. */

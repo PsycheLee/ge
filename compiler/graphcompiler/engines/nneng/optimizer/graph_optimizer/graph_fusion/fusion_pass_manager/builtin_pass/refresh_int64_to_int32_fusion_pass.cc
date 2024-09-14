@@ -126,6 +126,8 @@ Status RefreshInt64ToInt32FusionPass::RefreshInt64ToInt32(const ge::ComputeGraph
 
 Status RefreshInt64ToInt32FusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping,
                                              vector<ge::NodePtr> &fusionNodes) {
+  (void)mapping;
+  (void)fusionNodes;
   FE_LOGD("Start to do RefreshInt64ToInt32FusionPass");
   if (HasBeenMatched(graph)) {
     return SUCCESS;
