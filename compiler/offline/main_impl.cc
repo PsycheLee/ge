@@ -989,6 +989,7 @@ class GFlagUtils {
   }
 };
 
+namespace {
 void SetDynamicInputSizeOptions() {
   if (!FLAGS_dynamic_batch_size.empty()) {
     domi::GetContext().dynamic_batch_size = FLAGS_dynamic_batch_size;
@@ -1316,6 +1317,9 @@ static Status SetAttrOptions(Graph &graph) {
 
   return SUCCESS;
 }
+}
+
+Status CallAmctInterface(Graph &graph, std::map<std::string, std::string> &options);
 
 Status CallAmctInterface(Graph &graph, std::map<std::string, std::string> &options) {
   auto it = options.find(std::string(ge::COMPRESSION_OPTIMIZE_CONF));
@@ -1330,6 +1334,7 @@ Status CallAmctInterface(Graph &graph, std::map<std::string, std::string> &optio
   return SUCCESS;
 }
 
+namespace {
 static Status GenerateOfflineModel(GeGenerator &ge_generator, Graph graph,
                                    std::string output, std::vector<GeTensor> inputs) {
   std::map<int32_t, OfflineModelFormat> flags_mode_map = {
@@ -1954,6 +1959,9 @@ Status DisplayModelInfo() {
          "it can be used only with the [--om] parameter!", static_cast<uint32_t>(RunMode::DISPLAY_OM_INFO));
   return FAILED;
 }
+}
+
+Status ConvertPbtxtToJson();
 
 Status ConvertPbtxtToJson() {
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
@@ -1992,6 +2000,7 @@ Status ConvertPbtxtToJson() {
   return SUCCESS;
 }
 
+namespace{
 int32_t init() {
   domi::GetContext().atc_cmdline = flgs::GetArgv();
   // set log level
@@ -2092,6 +2101,7 @@ Status UpdateCheckReportPath() {
     }
   }
   return SUCCESS;
+}
 }
 
 int32_t main_impl(int32_t argc, char* argv[]) {
