@@ -63,15 +63,15 @@ ge::graphStatus GetCtrlGraphInfo(const ge::FastNode *const node, const ge::FastN
 }
 
 bool IsNodeConnected(const ge::FastNode *src, const ge::FastNode *dst) {
-  for (auto &edges : src->GetAllOutDataEdgesRef()) {
-    for (auto &edge : edges) {
+  for (const auto &edges : src->GetAllOutDataEdgesRef()) {
+    for (const auto &edge : edges) {
       if ((edge != nullptr) && (edge->dst == dst)) {
         return true;
       }
     }
   }
 
-  for (auto &edge : src->GetAllOutControlEdgesRef()) {
+  for (const auto &edge : src->GetAllOutControlEdgesRef()) {
     if ((edge != nullptr) && (edge->dst == dst)) {
       return true;
     }
@@ -127,14 +127,14 @@ ge::graphStatus GraphNode::GuardGraphByPivotAndDone(ge::ExecuteGraph *const grap
       GE_ASSERT_GRAPH_SUCCESS(AddAdditionalInfo(pivot, body_node));
     }
   }
-  auto net_output = ge::ExecuteGraphUtils::FindFirstNodeMatchType(graph, "InnerNetOutput");
+  const auto net_output = ge::ExecuteGraphUtils::FindFirstNodeMatchType(graph, "InnerNetOutput");
   GE_ASSERT_NOTNULL(net_output);
   for (const auto body_output : net_output->GetAllInNodes()) {
     GE_ASSERT_GRAPH_SUCCESS(AddAdditionalInfo(body_output, done));
   }
   for (const auto node : graph->GetDirectNode()) {
     // 除InnerNetOutput之外的所有叶子节点
-    if ((node->GetAllOutNodes().empty()) && (node->GetType() != "InnerNetOutput")) {
+    if ((node->GetAllOutNodes().empty()) && (!IsInnerOutput(node->GetTypePtr()))) {
       GELOGD("Add additional info from src node[%s] to dst node[%s]", node->GetNamePtr(), done->GetNamePtr());
       GE_ASSERT_GRAPH_SUCCESS(AddAdditionalInfo(node, done));
     }
@@ -162,8 +162,8 @@ ge::graphStatus GraphNode::ReadInIfOrCase(const ge::FastNode *const node) {
 
   // full connect control edges: BranchPivot --> BranchSubgraphNodes --> BranchDone
   for (const auto cond_node : cond_graph->GetDirectNode()) {
-    const auto &op_type = cond_node->GetType();
-    if ((op_type != "BranchPivot") && (op_type != "BranchDone")) {
+    const auto &op_type = cond_node->GetTypePtr();
+    if ((!IsBranchPivot(op_type)) && (!IsBranchDone(op_type))) {
       continue;
     }
 
@@ -174,8 +174,8 @@ ge::graphStatus GraphNode::ReadInIfOrCase(const ge::FastNode *const node) {
     GE_ASSERT_NOTNULL(branch_graph, "Failed to find branch graph for node %s, index %d", node->GetNamePtr(),
                       branch_index);
 
-    if (op_type == "BranchDone") {
-      auto net_output = ge::ExecuteGraphUtils::FindFirstNodeMatchType(branch_graph, "InnerNetOutput");
+    if (IsBranchDone(op_type)) {
+      const auto net_output = ge::ExecuteGraphUtils::FindFirstNodeMatchType(branch_graph, "InnerNetOutput");
       GE_ASSERT_NOTNULL(net_output, "No InnerNetOutput node in subgraph %d from node %s", branch_index,
                         node->GetNamePtr());
       for (const auto in : net_output->GetAllInNodes()) {
@@ -183,7 +183,7 @@ ge::graphStatus GraphNode::ReadInIfOrCase(const ge::FastNode *const node) {
       }
       for (const auto tmp_node : branch_graph->GetDirectNode()) {
         // 除InnerNetOutput之外的所有叶子节点
-        if (tmp_node->GetAllOutNodes().empty() && (tmp_node->GetType() != "InnerNetOutput")) {
+        if (tmp_node->GetAllOutNodes().empty() && (!IsInnerOutput(tmp_node->GetTypePtr()))) {
           GE_ASSERT_GRAPH_SUCCESS(AddAdditionalInfo(tmp_node, cond_node));
         }
       }
@@ -309,7 +309,7 @@ ge::graphStatus GraphNode::RemoveAdditionalInfo(const ge::FastNode *src_node, co
 }
 
 ge::graphStatus GraphNode::SetAdditionalInfo(const ge::FastNode *src_node,
-                                                const ge::FastNode *dst_node, bool isAdd) {
+                                             const ge::FastNode *dst_node, bool isAdd) {
   auto is_no_need_update = [](const char *node_type) {
     return IsGraphInputNode(node_type) || IsGraphOutputNode(node_type) || IsUsrOutputNode(node_type) ||
            IsMemTransferNode(node_type) || IsStroreConstDataNode(node_type);
@@ -367,8 +367,8 @@ ge::graphStatus GraphNode::EnsureNodeExeInOrderInSubgraph(const ge::ExecuteGraph
     if (next_it == priority_to_target_nodes.end()) {
       break;
     }
-    auto end_nodes = GetGroupEndNodes(it->second);
-    auto start_nodes = GetGroupStartNodes(next_it->second);
+    const auto end_nodes = GetGroupEndNodes(it->second);
+    const auto start_nodes = GetGroupStartNodes(next_it->second);
     for (auto &end_node : end_nodes) {
       for (auto &start_node : start_nodes) {
         if (!IsNodeConnected(end_node, start_node)) {
@@ -381,7 +381,7 @@ ge::graphStatus GraphNode::EnsureNodeExeInOrderInSubgraph(const ge::ExecuteGraph
 }
 
 ge::graphStatus GraphNode::EnsureNodeExeInOrder(ge::ExecuteGraph *exe_graph) {
-  auto root_graph = ge::ExecuteGraphUtils::FindRootGraph(exe_graph);
+  const auto root_graph = ge::ExecuteGraphUtils::FindRootGraph(exe_graph);
   GE_ASSERT_NOTNULL(root_graph);
   for (const auto &sub_graph : root_graph->GetAllSubgraphs()) {
     GE_ASSERT_GRAPH_SUCCESS(EnsureNodeExeInOrderInSubgraph(sub_graph));

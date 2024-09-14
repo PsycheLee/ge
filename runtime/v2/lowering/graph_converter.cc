@@ -53,15 +53,15 @@ HyperStatus CollectLowerResultOfInDataNodes(const ge::NodePtr &node, int32_t inp
     const auto &peer_node = peer_node_and_anchor.first;
     auto out_index = peer_node_and_anchor.second->GetIdx();
 
-    const auto *const_lower_result = peer_node->GetOpDescBarePtr()->GetExtAttr<PlacedLoweringResult>(kLoweringResult);
-    if (const_lower_result == nullptr) {
+    auto *lower_result = peer_node->GetOpDescBarePtr()->GetExtAttr<PlacedLoweringResult>(kLoweringResult);
+    if (lower_result == nullptr) {
       return HyperStatus::ErrorStatus(
           static_cast<const char *>(
-              "Failed to construct LowerInput for node %s, because can not find the lower result on input node %s."),
-          node->GetName().c_str(), peer_node->GetName().c_str());
+              "Failed to construct LowerInput for node %s, because can not find the lower result on input node name:%s,"
+              " type:%s, engine:%s."), node->GetNamePtr(), peer_node->GetNamePtr(), peer_node->GetTypePtr(),
+              peer_node->GetOpDescBarePtr()->GetOpKernelLibName().c_str());
     }
-    // todo 提供非const获取接口
-    auto *lower_result = const_cast<PlacedLoweringResult *>(const_lower_result);
+
     bool is_data_dependent = false;
     auto ret = ddi.IsDataDependent(static_cast<int32_t>(lower_input.input_shapes.size()), is_data_dependent);
     if (ret != ge::SUCCESS) {
@@ -79,10 +79,10 @@ HyperStatus CollectLowerResultOfInDataNodes(const ge::NodePtr &node, int32_t inp
             node->GetName().c_str(), peer_node->GetName().c_str(), lower_input.input_shapes.size());
       }
     }
-    GELOGD("Node: %s input: %zu data/tiling depend flag: %d/%d, peer node: %s, type: %s.", node->GetNamePtr(),
-           lower_input.input_shapes.size(), is_data_dependent, is_tiling_dependent, peer_node->GetNamePtr(),
-           peer_node->GetTypePtr());
-    is_data_dependent = ((is_data_dependent) || (is_tiling_dependent));
+    GELOGD("Node: %s, type: %s input: %zu data/tiling depend flag: %d/%d, peer node: %s, type: %s.", node->GetNamePtr(),
+           node->GetTypePtr(), lower_input.input_shapes.size(), is_data_dependent, is_tiling_dependent,
+           peer_node->GetNamePtr(), peer_node->GetTypePtr());
+    is_data_dependent = (is_data_dependent || is_tiling_dependent);
 
     auto holder = bg::ValueHolder::SetScopedCurrentComputeNode(peer_node);
     const auto &result =

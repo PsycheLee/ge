@@ -163,6 +163,9 @@ inline bool IsWatcherPlaceholderNode(const char *const node_type) {
 inline bool IsBranchPivot(const char *const node_type) {
   return (strcmp(node_type, "BranchPivot") == 0);
 }
+inline bool IsBranchDone(const char *const node_type) {
+  return (strcmp(node_type, "BranchDone") == 0);
+}
 inline bool IsSyncStreamNode(const char *const node_type) {
   return (strcmp(node_type, "SyncStream") == 0);
 }

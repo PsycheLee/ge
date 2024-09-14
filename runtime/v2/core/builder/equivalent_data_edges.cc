@@ -13,6 +13,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/execute_graph_utils.h"
 #include "graph/utils/fast_node_utils.h"
+#include "core/builder/node_types.h"
 
 namespace gert {
 namespace {
@@ -60,10 +61,10 @@ ge::graphStatus EquivalentDataEdges::ConstructIoEquivalent(const std::vector<ge:
 
 ge::graphStatus EquivalentDataEdges::ConstructInnerDataOutputEquivalent(const std::vector<ge::FastNode *> &all_nodes) {
   for (const auto node : all_nodes) {
-    if (node->GetType() == "InnerData") {
+    if (IsInnerDataType(node->GetTypePtr())) {
       GE_ASSERT_GRAPH_SUCCESS(ConstructInnerDataEquivalent(node));
     }
-    if (node->GetType() == "InnerNetOutput") {
+    if (IsInnerOutput(node->GetTypePtr())) {
       GE_ASSERT_GRAPH_SUCCESS(ConstructInnerOutputEquivalent(node));
     }
   }
