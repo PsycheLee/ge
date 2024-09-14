@@ -423,8 +423,8 @@ bool OpSetter::SetAclnnAttr(const ge::NodePtr &node_ptr, const uint32_t &matched
   return false;
 }
 
-void OpSetter::DeleteAttr(ge::ComputeGraph& graph, const std::string &attr_name) {
-  for (auto &node : graph.GetDirectNode()) {
+void OpSetter::DeleteFusionScope(ge::ComputeGraph& graph) const {
+  for (auto &node : graph.GetAllNodes()) {
     if (node == nullptr) {
       continue;
     }
@@ -432,10 +432,14 @@ void OpSetter::DeleteAttr(ge::ComputeGraph& graph, const std::string &attr_name)
     if (op_desc == nullptr) {
       continue;
     }
-    if (!op_desc->HasAttr(attr_name)) {
+    int64_t scope_id = 0;
+    if (!ge::AttrUtils::GetInt(op_desc, SCOPE_ID_ATTR, scope_id)) {
       continue;
     }
-    (void)op_desc->DelAttr(attr_name);
+    if (scope_id >= 0) {
+      ge::AttrUtils::SetBool(op_desc, kAttrNameIsFusionOp, true);
+    }
+    (void)op_desc->DelAttr(SCOPE_ID_ATTR);
   }
 }
 
