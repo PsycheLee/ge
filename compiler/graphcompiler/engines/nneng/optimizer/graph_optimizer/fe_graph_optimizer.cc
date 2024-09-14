@@ -1834,7 +1834,7 @@ Status FEGraphOptimizer::OptimizeGraphBeforeBuild(ge::ComputeGraph& graph) {
              FE_LOGD("SplitOptimizer subgraph failed, subgraph [%s].",
                      subgraph->GetName().c_str()), return FAILED);
   }
-  op_setter_ptr_->DeleteAttr(graph, SCOPE_ID_ATTR);
+  op_setter_ptr_->DeleteFusionScope(graph);
   return SUCCESS;
 }
 

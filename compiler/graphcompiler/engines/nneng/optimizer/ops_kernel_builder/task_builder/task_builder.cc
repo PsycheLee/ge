@@ -409,7 +409,7 @@ Status TaskBuilder::DoGenerateTask(const ge::Node &node, TaskBuilderContext &tas
 }
 
 Status TaskBuilder::GenerateOpArgsFormat(const ge::OpDescPtr &op_desc, std::string &args_format_str) {
-  if (ge::AttrUtils::HasAttr(op_desc, kPassNameUbAttr)) {
+  if (ge::AttrUtils::HasAttr(op_desc, kAttrNameIsFusionOp)) {
     return SUCCESS;
   }
   int64_t l1_scope_id = 0;

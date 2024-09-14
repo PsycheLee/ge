@@ -46,6 +46,8 @@ const std::string kPassNameAttr = "pass_name";
 
 const std::string kPassNameUbAttr = "pass_name_ub";
 
+const std::string kAttrNameIsFusionOp = "_is_fusion_op";
+
 const std::string kOpConstValueList = "_const_value_list";
 
 const std::string L1_SCOPE_ID_ATTR = "_l1_fusion_scope";
