@@ -285,7 +285,7 @@ Status DsaTaskBuilder::GetWorkspaceInfo(const ge::Node &node, DsaWorkspace &work
 
   auto workspaces = desc_ptr->GetWorkspace();
   if (workspaces.size() < kNeededWorkspaceCount) {
-    for (size_t i = 0; i < kNeededWorkspaceCount - workspaces.size(); ++i) {
+    for (size_t i = workspaces.size(); i < kNeededWorkspaceCount; ++i) {
       workspaces.emplace_back(0);
     }
   }

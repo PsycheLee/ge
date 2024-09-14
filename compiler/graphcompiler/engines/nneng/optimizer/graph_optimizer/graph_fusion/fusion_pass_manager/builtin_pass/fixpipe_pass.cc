@@ -403,9 +403,6 @@ Status FixPipePass::FiltrNodeStrategyForQuant(const FixPipeNodeInfo &cur_node, c
     if (prenode.GetNode() == nullptr) {
       return SUCCESS;
     }
-    if (prenode.GetBelongUnitType() != kPostAct) {
-      return SUCCESS;
-    }
   }
   float scale = 0.0;
   (void)ge::AttrUtils::GetFloat(cur_node.GetNode()->GetOpDesc(), ATTR_SCALE, scale);
