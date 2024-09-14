@@ -54,24 +54,20 @@ void CgContext::SetLoopAxes(std::vector<Axis> axes) {
     loop_axis_ids_cache_.emplace_back(axis.id);
   }
 }
-void CgContext::PushLoopAxes(const vector<Axis> &axes) {
-  for (const auto &axis : axes) {
-    loop_axes_.emplace_back(axis);
-    loop_axis_ids_cache_.emplace_back(axis.id);
-  }
+void CgContext::PushLoopAxis(const Axis &axis) {
+  loop_axes_.emplace_back(axis);
+  loop_axis_ids_cache_.emplace_back(axis.id);
 }
-void CgContext::PopBackLoopAxes(const vector<Axis> &axes) {
-  for (auto iter = axes.rbegin(); iter != axes.rend(); ++iter) {
-    if (loop_axis_ids_cache_.empty()) {
-      throw std::invalid_argument("Axes stack is empty");
-    }
-    auto last_id = *(loop_axis_ids_cache_.rbegin());
-    if (last_id != iter->id) {
-      throw std::invalid_argument("Pop Axes order unmatch");
-    }
-    loop_axis_ids_cache_.pop_back();
-    loop_axes_.pop_back();
+void CgContext::PopBackLoopAxis(const Axis &axis) {
+  if (loop_axis_ids_cache_.empty()) {
+    throw std::invalid_argument("Axes stack is empty");
   }
+  auto last_id = *(loop_axis_ids_cache_.rbegin());
+  if (last_id != axis.id) {
+    throw std::invalid_argument("Pop Axis order unmatch");
+  }
+  loop_axis_ids_cache_.pop_back();
+  loop_axes_.pop_back();
 }
 const std::vector<AxisId> &CgContext::GetLoopAxisIds() const {
   return loop_axis_ids_cache_;
@@ -101,20 +97,20 @@ const LoopOption &CgContext::GetOption() const {
   return option_;
 }
 LoopGuard::~LoopGuard() {
-  context_->PopBackLoopAxes(loop_axes_);
+  context_->PopBackLoopAxis(axis_);
 }
-LoopGuard::LoopGuard(std::vector<Axis> axes) {
+LoopGuard::LoopGuard(const Axis &axis) {
   context_ = CgContext::GetSharedThreadLocalContext();
   if (context_ == nullptr) {
     context_ = std::make_shared<CgContext>();
     CgContext::SetThreadLocalContext(context_);
   }
 
-  loop_axes_ = std::move(axes);
-  context_->PushLoopAxes(loop_axes_);
+  axis_ = axis;
+  context_->PushLoopAxis(axis_);
 }
-std::unique_ptr<LoopGuard> LoopGuard::Create(std::vector<Axis> axes, const LoopOption &option) {
-  auto loop_guard = std::make_unique<LoopGuard>(std::move(axes));
+std::unique_ptr<LoopGuard> LoopGuard::Create(const Axis &axis, const LoopOption &option) {
+  auto loop_guard = std::make_unique<LoopGuard>(axis);
   loop_guard->context_->SetOption(option);
   return loop_guard;
 }

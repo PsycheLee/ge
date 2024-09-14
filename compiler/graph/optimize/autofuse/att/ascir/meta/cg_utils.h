@@ -36,8 +36,8 @@ class CgContext {
   const std::vector<Axis> &GetLoopAxes() const;
   const std::vector<AxisId> &GetLoopAxisIds() const;
   void SetLoopAxes(std::vector<Axis> axes);
-  void PushLoopAxes(const std::vector<Axis> &axes);
-  void PopBackLoopAxes(const std::vector<Axis> &axes);
+  void PushLoopAxis(const Axis &axis);
+  void PopBackLoopAxis(const Axis &axis);
 
   void SetBlockLoopEnd(AxisId id);
   AxisId GetBlockLoopEnd() const;
@@ -60,19 +60,17 @@ class CgContext {
 
 class LoopGuard {
  public:
-  explicit LoopGuard(std::vector<Axis> axes);
+  explicit LoopGuard(const Axis &axis);
   ~LoopGuard();
 
-  template <typename... Args>
-  static std::unique_ptr<LoopGuard> Create(Args... args) {
-    std::vector<Axis> axes = {args...};
-    return Create(std::move(axes), {});
+  static std::unique_ptr<LoopGuard> Create(const Axis &axis) {
+    return Create(axis, {});
   }
 
-  static std::unique_ptr<LoopGuard> Create(std::vector<Axis> axes, const LoopOption &option);
+  static std::unique_ptr<LoopGuard> Create(const Axis &axis, const LoopOption &option);
 
  private:
-  std::vector<Axis> loop_axes_;
+  Axis axis_;
   std::shared_ptr<CgContext> context_;
 };
 using Axes = std::vector<Axis>;
@@ -87,17 +85,17 @@ class VectorizedLoopGuard {
   ~VectorizedLoopGuard();
 };
 
-#define INNER_LOOP_COUNTER_1(counter, ...)                                                               \
-  for (auto guarder_##counter = ascir::cg::LoopGuard::Create(__VA_ARGS__); guarder_##counter != nullptr; \
+#define INNER_LOOP_COUNTER_1(counter, axis)                                                       \
+  for (auto guarder_##counter = ascir::cg::LoopGuard::Create(axis); guarder_##counter != nullptr; \
        guarder_##counter = nullptr)
-#define INNER_LOOP_COUNTER(counter, ...) INNER_LOOP_COUNTER_1(counter, __VA_ARGS__)
-#define LOOP(...) INNER_LOOP_COUNTER(__COUNTER__, __VA_ARGS__)
+#define INNER_LOOP_COUNTER(counter, axis) INNER_LOOP_COUNTER_1(counter, axis)
+#define LOOP(axis) INNER_LOOP_COUNTER(__COUNTER__, axis)
 
-#define OPTION_LOOP_COUNTER_1(counter, axes, option)                                                      \
-  for (auto guarder_##counter = ascir::cg::LoopGuard::Create(axes, option); guarder_##counter != nullptr; \
+#define OPTION_LOOP_COUNTER_1(counter, axis, option)                                                      \
+  for (auto guarder_##counter = ascir::cg::LoopGuard::Create(axis, option); guarder_##counter != nullptr; \
        guarder_##counter = nullptr)
-#define OPTION_LOOP_COUNTER(counter, axes, option) OPTION_LOOP_COUNTER_1(counter, axes, option)
-#define OPTION_LOOP(axes, option) OPTION_LOOP_COUNTER(__COUNTER__, axes, option)
+#define OPTION_LOOP_COUNTER(counter, axis, option) OPTION_LOOP_COUNTER_1(counter, axis, option)
+#define OPTION_LOOP(axis, option) OPTION_LOOP_COUNTER(__COUNTER__, axis, option)
 
 #define SET_SCHED_AXIS_IF_IN_CONTEXT()                            \
   do {                                                            \

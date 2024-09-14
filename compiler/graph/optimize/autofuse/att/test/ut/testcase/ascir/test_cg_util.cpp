@@ -30,10 +30,14 @@ TEST(CgUtils, LoopGuardContextOk) {
   int64_t count = 0;
   ASSERT_EQ(CgContext::GetThreadLocalContext(), nullptr);
   ASSERT_EQ(CgContext::GetSharedThreadLocalContext(), nullptr);
-  LOOP(a, b, c) {
-    ++count;
-    ASSERT_NE(CgContext::GetThreadLocalContext(), nullptr);
-    ASSERT_NE(CgContext::GetSharedThreadLocalContext(), nullptr);
+  LOOP(a) {
+    LOOP(b) {
+      LOOP(c) {
+        ++count;
+        ASSERT_NE(CgContext::GetThreadLocalContext(), nullptr);
+        ASSERT_NE(CgContext::GetSharedThreadLocalContext(), nullptr);
+      }
+    }
   }
   ASSERT_EQ(count, 1);
   ASSERT_EQ(CgContext::GetThreadLocalContext(), nullptr);
@@ -51,21 +55,32 @@ TEST(CgUtils, OptionLoopGuardContextOk) {
   int64_t count = 0;
   ASSERT_EQ(CgContext::GetThreadLocalContext(), nullptr);
   ASSERT_EQ(CgContext::GetSharedThreadLocalContext(), nullptr);
-  LOOP(Axes{a, b, c}, LoopOption{}) {
-    ++count;
-    ASSERT_NE(CgContext::GetThreadLocalContext(), nullptr);
-    ASSERT_EQ(CgContext::GetThreadLocalContext()->GetOption().pad_tensor_axes_to_loop, false);
-    ASSERT_NE(CgContext::GetSharedThreadLocalContext(), nullptr);
+  LOOP(a) {
+    LOOP(b) {
+      OPTION_LOOP(c, LoopOption{}) {
+        ++count;
+        ASSERT_NE(CgContext::GetThreadLocalContext(), nullptr);
+        ASSERT_EQ(CgContext::GetThreadLocalContext()->GetOption().pad_tensor_axes_to_loop, false);
+        ASSERT_NE(CgContext::GetSharedThreadLocalContext(), nullptr);
+      }
+    }
   }
   ASSERT_EQ(count, 1);
   ASSERT_EQ(CgContext::GetThreadLocalContext(), nullptr);
   ASSERT_EQ(CgContext::GetSharedThreadLocalContext(), nullptr);
 
-  LOOP(Axes{a, b, c}, LoopOption{.pad_tensor_axes_to_loop = true}) {
-    ++count;
+  OPTION_LOOP(a, LoopOption{.pad_tensor_axes_to_loop = true}) {
     ASSERT_NE(CgContext::GetThreadLocalContext(), nullptr);
     ASSERT_EQ(CgContext::GetThreadLocalContext()->GetOption().pad_tensor_axes_to_loop, true);
     ASSERT_NE(CgContext::GetSharedThreadLocalContext(), nullptr);
+    LOOP(b) {
+      LOOP(c) {
+        ++count;
+        ASSERT_NE(CgContext::GetThreadLocalContext(), nullptr);
+        ASSERT_EQ(CgContext::GetThreadLocalContext()->GetOption().pad_tensor_axes_to_loop, false);
+        ASSERT_NE(CgContext::GetSharedThreadLocalContext(), nullptr);
+      }
+    }
   }
   ASSERT_EQ(count, 2);
   ASSERT_EQ(CgContext::GetThreadLocalContext(), nullptr);
@@ -89,34 +104,36 @@ TEST(CgUtils, NestedLoopGuardContextOk) {
     EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[0].name, a.name);
     EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[0].id, a.id);
 
-    LOOP(b, c) {
-      ASSERT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes().size(), 3UL);
-      EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[0].name, a.name);
-      EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[0].id, a.id);
-      EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[1].name, b.name);
-      EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[1].id, b.id);
-      EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[2].name, c.name);
-      EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[2].id, c.id);
-
-      LOOP(d) {
-        ASSERT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes().size(), 4UL);
+    LOOP(b) {
+      LOOP(c) {
+        ASSERT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes().size(), 3UL);
         EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[0].name, a.name);
         EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[0].id, a.id);
         EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[1].name, b.name);
         EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[1].id, b.id);
         EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[2].name, c.name);
         EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[2].id, c.id);
-        EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[3].name, d.name);
-        EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[3].id, d.id);
-      }
 
-      ASSERT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes().size(), 3UL);
-      EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[0].name, a.name);
-      EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[0].id, a.id);
-      EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[1].name, b.name);
-      EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[1].id, b.id);
-      EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[2].name, c.name);
-      EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[2].id, c.id);
+        LOOP(d) {
+          ASSERT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes().size(), 4UL);
+          EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[0].name, a.name);
+          EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[0].id, a.id);
+          EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[1].name, b.name);
+          EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[1].id, b.id);
+          EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[2].name, c.name);
+          EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[2].id, c.id);
+          EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[3].name, d.name);
+          EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[3].id, d.id);
+        }
+
+        ASSERT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes().size(), 3UL);
+        EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[0].name, a.name);
+        EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[0].id, a.id);
+        EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[1].name, b.name);
+        EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[1].id, b.id);
+        EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[2].name, c.name);
+        EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[2].id, c.id);
+      }
     }
 
     ASSERT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes().size(), 1UL);
@@ -135,14 +152,18 @@ TEST(CgUtils, LoopGuardAxisOk) {
   auto b = graph.CreateAxis("b", B);
   auto c = graph.CreateAxis("c", C);
 
-  LOOP(a, b, c) {
-    ASSERT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes().size(), 3UL);
-    EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[0].name, a.name);
-    EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[0].id, a.id);
-    EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[1].name, b.name);
-    EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[1].id, b.id);
-    EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[2].name, c.name);
-    EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[2].id, c.id);
+  LOOP(a) {
+    LOOP(b) {
+      LOOP(c) {
+        ASSERT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes().size(), 3UL);
+        EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[0].name, a.name);
+        EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[0].id, a.id);
+        EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[1].name, b.name);
+        EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[1].id, b.id);
+        EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[2].name, c.name);
+        EXPECT_EQ(CgContext::GetThreadLocalContext()->GetLoopAxes()[2].id, c.id);
+      }
+    }
   }
 }
 TEST(CgUtils, LoopGuard_SchedAxis_Ok) {
@@ -154,10 +175,14 @@ TEST(CgUtils, LoopGuard_SchedAxis_Ok) {
   auto b = graph.CreateAxis("b", B);
   auto c = graph.CreateAxis("c", C);
 
-  LOOP(a, b, c) {
-    auto data0 = ContiguousData("data0", graph, ge::DT_FLOAT, {a, b});
-    auto data1 = ContiguousData("data1", graph, ge::DT_FLOAT, {b, c});
-    auto mm = MatMul("mm", data0.y, data1.y);
+  LOOP(a) {
+    LOOP(b) {
+      LOOP(c) {
+        auto data0 = ContiguousData("data0", graph, ge::DT_FLOAT, {a, b});
+        auto data1 = ContiguousData("data1", graph, ge::DT_FLOAT, {b, c});
+        auto mm = MatMul("mm", data0.y, data1.y);
+      }
+    }
   }
 
   auto data0 = graph.Find("data0");
@@ -201,8 +226,12 @@ TEST(PadTensorAxisToSched, NotConfigPad_DoNotPad) {
   data.y.repeats = {A};
   data.y.strides = {SizeExpr::One()};
 
-  LOOP(a, b, c) {
-    ASSERT_TRUE(PadOutputViewToSched(data.y));
+  LOOP(a) {
+    LOOP(b) {
+      LOOP(c) {
+        ASSERT_TRUE(PadOutputViewToSched(data.y));
+      }
+    }
   }
   EXPECT_EQ(static_cast<std::vector<AxisId>>(data.y.axis), std::vector<AxisId>({a.id}));
   EXPECT_EQ(static_cast<std::vector<SizeExpr>>(data.y.repeats), std::vector<SizeExpr>({A}));
@@ -221,10 +250,14 @@ TEST(PadTensorAxisToSched, NoNeedPad_Ok) {
   data.y.axis = {a.id, b.id, c.id};
   data.y.repeats = {A, B, C};
   data.y.strides = {C, SizeExpr::Zero(), SizeExpr::One()};
-
-  OPTION_LOOP(Axes({a, b, c}), LoopOption{true}) {
-    ASSERT_TRUE(PadOutputViewToSched(data.y));
+  LOOP(a) {
+    LOOP(b) {
+      OPTION_LOOP(c, LoopOption{true}) {
+        ASSERT_TRUE(PadOutputViewToSched(data.y));
+      }
+    }
   }
+
   EXPECT_EQ(static_cast<std::vector<AxisId>>(data.y.axis), std::vector<AxisId>({a.id, b.id, c.id}));
   EXPECT_EQ(static_cast<std::vector<SizeExpr>>(data.y.repeats), std::vector<SizeExpr>({A, B, C}));
   EXPECT_EQ(static_cast<std::vector<SizeExpr>>(data.y.strides),
@@ -243,9 +276,14 @@ TEST(PadTensorAxisToSched, PadHead) {
 
   ops::Data data("data");
   data.y.SetContiguousView({c, d});
-
-  OPTION_LOOP(Axes({a, b, c, d}), LoopOption{true}) {
-    ASSERT_TRUE(PadOutputViewToSched(data.y));
+  LOOP(a) {
+    LOOP(b) {
+      LOOP(c) {
+        OPTION_LOOP(d, LoopOption{true}) {
+          ASSERT_TRUE(PadOutputViewToSched(data.y));
+        }
+      }
+    }
   }
   EXPECT_EQ(static_cast<std::vector<AxisId>>(data.y.axis), std::vector<AxisId>({a.id, b.id, c.id, d.id}));
   EXPECT_EQ(static_cast<std::vector<SizeExpr>>(data.y.repeats),
@@ -266,10 +304,16 @@ TEST(PadTensorAxisToSched, PadTail) {
 
   ops::Data data("data");
   data.y.SetContiguousView({a, b});
-
-  OPTION_LOOP(Axes({a, b, c, d}), LoopOption{true}) {
-    ASSERT_TRUE(PadOutputViewToSched(data.y));
+  LOOP(a) {
+    LOOP(b) {
+      LOOP(c) {
+        OPTION_LOOP(d, LoopOption{true}) {
+          ASSERT_TRUE(PadOutputViewToSched(data.y));
+        }
+      }
+    }
   }
+
   EXPECT_EQ(static_cast<std::vector<AxisId>>(data.y.axis), std::vector<AxisId>({a.id, b.id, c.id, d.id}));
   EXPECT_EQ(static_cast<std::vector<SizeExpr>>(data.y.repeats),
             std::vector<SizeExpr>({A, B, SizeExpr::One(), SizeExpr::One()}));
@@ -292,8 +336,14 @@ TEST(PadTensorAxisToSched, PadTail_NotContiguous) {
   data.y.repeats = {A, SizeExpr::One(), C};
   data.y.strides = {C, SizeExpr::Zero(), SizeExpr::One()};
 
-  OPTION_LOOP(Axes({a, b, c, d}), LoopOption{true}) {
-    ASSERT_TRUE(PadOutputViewToSched(data.y));
+  LOOP(a) {
+    LOOP(b) {
+      LOOP(c) {
+        OPTION_LOOP(d, LoopOption{true}) {
+          ASSERT_TRUE(PadOutputViewToSched(data.y));
+        }
+      }
+    }
   }
   EXPECT_EQ(static_cast<std::vector<AxisId>>(data.y.axis), std::vector<AxisId>({a.id, b.id, c.id, d.id}));
   EXPECT_EQ(static_cast<std::vector<SizeExpr>>(data.y.repeats),
@@ -315,8 +365,14 @@ TEST(PadTensorAxisToSched, PadMiddle) {
   ops::Data data("data");
   data.y.SetContiguousView({a, d});
 
-  OPTION_LOOP(Axes({a, b, c, d}), LoopOption{true}) {
-    ASSERT_TRUE(PadOutputViewToSched(data.y));
+  LOOP(a) {
+    LOOP(b) {
+      LOOP(c) {
+        OPTION_LOOP(d, LoopOption{true}) {
+          ASSERT_TRUE(PadOutputViewToSched(data.y));
+        }
+      }
+    }
   }
   EXPECT_EQ(static_cast<std::vector<AxisId>>(data.y.axis), std::vector<AxisId>({a.id, b.id, c.id, d.id}));
   EXPECT_EQ(static_cast<std::vector<SizeExpr>>(data.y.repeats),
@@ -338,8 +394,14 @@ TEST(PadTensorAxisToSched, PadMultiple) {
   ops::Data data("data");
   data.y.SetContiguousView({b, d});
 
-  OPTION_LOOP(Axes({a, b, c, d}), LoopOption{true}) {
-    ASSERT_TRUE(PadOutputViewToSched(data.y));
+  LOOP(a) {
+    LOOP(b) {
+      LOOP(c) {
+        OPTION_LOOP(d, LoopOption{true}) {
+          ASSERT_TRUE(PadOutputViewToSched(data.y));
+        }
+      }
+    }
   }
   EXPECT_EQ(static_cast<std::vector<AxisId>>(data.y.axis), std::vector<AxisId>({a.id, b.id, c.id, d.id}));
   EXPECT_EQ(static_cast<std::vector<SizeExpr>>(data.y.repeats),
@@ -361,8 +423,14 @@ TEST(PadTensorAxisToSched, SameAxisNumButNotMatch_Failed) {
   ops::Data data("data");
   data.y.SetContiguousView({b, a, c, d});
 
-  OPTION_LOOP(Axes({a, b, c, d}), LoopOption{true}) {
-    ASSERT_FALSE(PadOutputViewToSched(data.y));
+  LOOP(a) {
+    LOOP(b) {
+      LOOP(c) {
+        OPTION_LOOP(d, LoopOption{true}) {
+          ASSERT_FALSE(PadOutputViewToSched(data.y));
+        }
+      }
+    }
   }
 }
 TEST(PadTensorAxisToSched, DiffAxisNumAndNotMatch1_Failed) {
@@ -379,8 +447,12 @@ TEST(PadTensorAxisToSched, DiffAxisNumAndNotMatch1_Failed) {
   ops::Data data("data");
   data.y.SetContiguousView({a, b, c, d});
 
-  OPTION_LOOP(Axes({a, b, c}), LoopOption{true}) {
-    ASSERT_FALSE(PadOutputViewToSched(data.y));
+  LOOP(a) {
+    LOOP(b) {
+      OPTION_LOOP(c, LoopOption{true}) {
+        ASSERT_FALSE(PadOutputViewToSched(data.y));
+      }
+    }
   }
 }
 TEST(PadTensorAxisToSched, DiffAxisNumAndNotMatch2_Failed) {
@@ -397,8 +469,14 @@ TEST(PadTensorAxisToSched, DiffAxisNumAndNotMatch2_Failed) {
   ops::Data data("data");
   data.y.SetContiguousView({a, c, b});
 
-  OPTION_LOOP(Axes({a, b, c, d}), LoopOption{true}) {
-    ASSERT_FALSE(PadOutputViewToSched(data.y));
+  LOOP(a) {
+    LOOP(b) {
+      LOOP(c) {
+        OPTION_LOOP(d, LoopOption{true}) {
+          ASSERT_FALSE(PadOutputViewToSched(data.y));
+        }
+      }
+    }
   }
 }
 TEST(AutoPadAxis, Ok) {
@@ -412,12 +490,18 @@ TEST(AutoPadAxis, Ok) {
   auto c = graph.CreateAxis("c", C);
   auto d = graph.CreateAxis("d", D);
 
-  OPTION_LOOP(Axes({a, b, c, d}), LoopOption{true}) {
-    auto data0 = ContiguousData("data0", graph, ge::DT_FLOAT16, {a, b, d});
-    auto data1 = ContiguousData("data1", graph, ge::DT_FLOAT16, {a, c, d});
-    auto mm = MatMul("mm", data0.y, data1.y);
-    mm.y.SetContiguousView({a, b, c});
-    PadOutputViewToSched(mm.y);
+  LOOP(a) {
+    LOOP(b) {
+      LOOP(c) {
+        OPTION_LOOP(d, LoopOption{true}) {
+          auto data0 = ContiguousData("data0", graph, ge::DT_FLOAT16, {a, b, d});
+          auto data1 = ContiguousData("data1", graph, ge::DT_FLOAT16, {a, c, d});
+          auto mm = MatMul("mm", data0.y, data1.y);
+          mm.y.SetContiguousView({a, b, c});
+          PadOutputViewToSched(mm.y);
+        }
+      }
+    }
   }
 
   auto d0 = graph.Find("data0");
