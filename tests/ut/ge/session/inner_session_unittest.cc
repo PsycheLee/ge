@@ -191,7 +191,7 @@ TEST_F(UtestInnerSession, InnerLoadGraph_test) {
   // graph compiled
   graph_node->SetRunFlag(false);
   graph_node->SetCompiledFlag(true);
-  options.emplace("ge.exec.frozenInputIndexes", "1,2");
+  options.emplace("ge.exec.frozenInputIndexes", "1;2");
   EXPECT_EQ(inner_session.LoadGraph(graph_id, options, nullptr), SUCCESS);
   
   // graph has been loaded

@@ -66,7 +66,7 @@ TEST_F(UtestGraphPassesPrunePass, no_net_out_put_node) {
   EXPECT_EQ(ge::SUCCESS, status);
 
   uint64_t size = graph->GetDirectNode().size();
-  EXPECT_EQ(size, size_ori);
+  EXPECT_TRUE(size == size_ori);
 }
 // case2: one net path with one bypass branch
 TEST_F(UtestGraphPassesPrunePass, has_net_out_put_node_with_only_one_path) {
@@ -246,7 +246,7 @@ TEST_F(UtestGraphPassesPrunePass, has_net_out_put_node_with_multi_path) {
   (void)PassManager::Run(graph, passes);
 
   uint64_t size_after_proc = graph->GetDirectNode().size();
-  EXPECT_EQ(size_ori, size_after_proc);
+  EXPECT_TRUE(size_ori == size_after_proc);
 }
 // case 5: circle,diamand style
 TEST_F(UtestGraphPassesPrunePass, multi_net_out_put_node_with_circle_net) {
@@ -319,7 +319,7 @@ TEST_F(UtestGraphPassesPrunePass, multi_net_out_put_node_with_circle_net) {
   Status status = PassManager::Run(graph, passes);
   EXPECT_EQ(ge::SUCCESS, status);
   uint64_t size_after_proc = graph->GetDirectNode().size();
-  EXPECT_EQ(size_ori, size_after_proc);
+  EXPECT_TRUE(size_ori == size_after_proc);
 }
 
 // case 6: two mix circle and multi path,diamand style

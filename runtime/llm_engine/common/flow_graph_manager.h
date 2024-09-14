@@ -191,18 +191,6 @@ struct BufCfg {
   uint32_t blk_size;
   uint32_t max_buf_size;
   std::string page_type;
-
-  bool operator < (const BufCfg &other) const {
-    if (total_size != other.total_size) {
-      return total_size < other.total_size;
-    } else if (blk_size != other.blk_size) {
-      return blk_size < other.blk_size;
-    } else if (max_buf_size != other.max_buf_size) {
-      return max_buf_size < other.max_buf_size;
-    } else {
-      return page_type < other.page_type;
-    }
-  }
 };
 
 struct FlowNodeInfo {
@@ -228,7 +216,7 @@ class ProcessPointCompileConfig {
                       const std::vector<uint32_t> &output_indices);
   static ge::Status CreateModelPpCompileConfig(const std::string &compile_config_file, const uint32_t nn_input_num,
                                                const uint32_t kv_num);
-  void ConstructBufCfg(const std::set<uint32_t> &kv_tensor_size);
+  void ConstructBufCfg(const std::set<uint32_t> &kv_tensor_sizes);
   ge::Status CheckAndConstructBufCfg(const std::map<ge::AscendString, ge::AscendString> &options);
  private:
   ge::Status CheckBufCfgValue(const BufCfg &buf_cfg) const;
@@ -325,7 +313,7 @@ class FlowGraphManager {
 
   void SetCacheEngineMode(bool cache_engine_mode);
   void SetParseModelIo(bool parse_model_io);
-  ge::Status GetKvTensorSizes(std::set<uint32_t> &kv_tensor_size) const;
+  ge::Status GetKvTensorSizes(std::set<uint32_t> &kv_tensor_sizes) const;
  private:
   ge::Status ConvertInputModelsToOm(
       const std::map<ge::AscendString, std::vector<ge::ModelBufferData>> &model_type_to_buffer_datas,

@@ -59,9 +59,11 @@ using DiffStreamEdgeLife = std::map<int32_t, std::map<int64_t, std::map<int64_t,
 enum OpMemoryType { kOutput, kWorkspace, kOutputDesc };
 
 struct ReuseStrategy {
-  ReuseStrategy(bool use_range = false, bool ascending_sort = true, bool reuse_first_release = false,
-                bool memory_priority_mode = false, bool diff_stream_priority = false)
-      : use_range_(use_range), ascending_sort_(ascending_sort), reuse_first_release_(reuse_first_release),
+  explicit ReuseStrategy(bool use_range = false, bool ascending_sort = true, bool reuse_first_release = false,
+                         bool memory_priority_mode = false, bool diff_stream_priority = false)
+      : use_range_(use_range),
+        ascending_sort_(ascending_sort),
+        reuse_first_release_(reuse_first_release),
         memory_priority_mode_(memory_priority_mode) {}
   bool use_range_ = false;
   bool ascending_sort_ = true;

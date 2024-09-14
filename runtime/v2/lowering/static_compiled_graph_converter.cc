@@ -45,6 +45,7 @@ constexpr uint64_t kSessionScopeMemory = 0x100000000U;
 constexpr uint32_t kFlattenOffsetKey = 0U;
 constexpr uint32_t kFlattenSizeKey = 1U;
 constexpr const char_t *kStaticModelAddrFixed = "ge.exec.static_model_addr_fixed";
+constexpr const char_t *kRootGraphFrozenInput = "ge.exec.frozenInputIndexes";
 constexpr size_t kHbmFixedAddrIndex = 0UL;
 constexpr size_t kHbmFixedSizeIndex = 1UL;
 constexpr size_t kHbmFixedTensorDataIndex = 2UL;
@@ -189,7 +190,9 @@ std::vector<bg::ValueHolderPtr> CreateDavinciModelOnInitRoot(const ge::ComputeGr
   const auto root_graph_id_holder = bg::ValueHolder::CreateConst(&root_graph_id, sizeof(uint32_t));
   std::string is_addr_fixed_opt;
   (void)ge::GetContext().GetOption(kStaticModelAddrFixed, is_addr_fixed_opt);
-
+  std::string frozen_input;
+  (void)ge::GetContext().GetOption(kRootGraphFrozenInput, frozen_input);
+  const auto frozen_holder = bg::ValueHolder::CreateConst(frozen_input.c_str(), frozen_input.size() + 1UL, true);
   std::vector<bg::ValueHolderPtr> fixed_holder;
   GE_ASSERT_SUCCESS(MallocFixedFeatureMemIfNeed(global_data, fixed_holder));
 
@@ -202,7 +205,7 @@ std::vector<bg::ValueHolderPtr> CreateDavinciModelOnInitRoot(const ge::ComputeGr
          bg::HolderOnInit(bg::ReusableStreamAllocator(global_data)), fixed_holder[kHbmFixedAddrIndex],
          fixed_holder[kHbmFixedSizeIndex], bg::HolderOnInit(fixed_holder[kHbmFixedTensorDataIndex]),
          fixed_holder[kP2pFixedAddrIndex], fixed_holder[kP2pFixedSizeIndex],
-         bg::HolderOnInit(fixed_holder[kP2pFixedTensorDataIndex])},
+         bg::HolderOnInit(fixed_holder[kP2pFixedTensorDataIndex]), frozen_holder},
         1U);
   }
 

@@ -960,7 +960,7 @@ TEST_F(UtestDynamicShapePartition, mark_unknown_and_no_tiling_nodes) {
   EXPECT_EQ(partitioner.unknown_shape_nodes_.size(), 3);
   bool is_no_tiling = false;
   EXPECT_EQ(AttrUtils::GetBool(where_desc, ATTR_NAME_OP_NO_TILING, is_no_tiling), true);
-  EXPECT_EQ(is_no_tiling, false);
+  EXPECT_TRUE(is_no_tiling == false);
 }
 
 TEST_F(UtestDynamicShapePartition, test_node_support_no_tiling) {

@@ -32,6 +32,29 @@ std::vector<std::string> PrintTilingData(const KernelContext *context) {
   PrintHex(reinterpret_cast<uint8_t *>(addr), size, ss);
   return {ss.str()};
 }
+
+std::vector<std::string> TilingAppendWorkSpaceTracer(const KernelContext *context) {
+  auto tiling_ws = context->GetInputPointer<gert::ContinuousVector>(0U);
+  GE_ASSERT_NOTNULL(tiling_ws);
+  auto known_ws = context->GetInputPointer<gert::ContinuousVector>(1U);
+  GE_ASSERT_NOTNULL(known_ws);
+
+  std::stringstream ss;
+  ss << "Tiling workspace num: " << tiling_ws->GetSize() << ", known workspace num: " << known_ws->GetSize()
+     << ", Tiling append workspace num: " << known_ws->GetSize() << ", append workspace size:[";
+  auto ws_concat = const_cast<TypedContinuousVector<int64_t> *>(
+      context->GetOutputPointer<TypedContinuousVector<int64_t>>(0U));
+  GE_ASSERT_NOTNULL(ws_concat);
+  auto ws_data = ws_concat->MutableData();
+  for (size_t i = 0UL; i < ws_concat->GetSize(); ++i) {
+    ss << ws_data[i];
+    if (i != ws_concat->GetSize() - 1UL) {
+      ss << " ";
+    }
+  }
+  ss << "]";
+  return {ss.str()};
+}
 }  // namespace
 
 #define FIND_IMPL_FOR_TILING(node_type, func_name, space_registry)                                      \
@@ -123,12 +146,10 @@ ge::graphStatus TilingAppendWorkspace(KernelContext *context) {
   std::vector<int64_t> known_workspaces(static_cast<const size_t *>(known_ws->GetData()),
                                         static_cast<const size_t *>(known_ws->GetData()) + known_ws->GetSize());
   GE_ASSERT_TRUE(tiling_workspaces.size() <= known_workspaces.size());
-  GELOGD("Tiling workspace size: %zu, known workspace size: %zu.", tiling_ws->GetSize(), known_ws->GetSize());
 
   auto ws_concat = context->GetOutputPointer<TypedContinuousVector<int64_t>>(0U);
   GE_ASSERT_NOTNULL(ws_concat);
   ws_concat->SetSize(known_ws->GetSize());
-  GELOGD("Concat workspace size is %zu.", ws_concat->GetSize());
 
   auto ws_data = ws_concat->MutableData();
   for (size_t i = 0U; i < tiling_ws->GetSize(); ++i) {
@@ -143,7 +164,8 @@ ge::graphStatus TilingAppendWorkspace(KernelContext *context) {
 
 REGISTER_KERNEL(TilingAppendWorkspace)
     .RunFunc(TilingAppendWorkspace)
-    .OutputsCreator(BuildTilingOutputsAppendWorkspace);
+    .OutputsCreator(BuildTilingOutputsAppendWorkspace)
+    .TracePrinter(TilingAppendWorkSpaceTracer);
 
 static ge::graphStatus AlignWorkspaceSizes(KernelContext *context) {
   auto workspace = context->GetOutputPointer<TypedContinuousVector<size_t>>(TilingContext::kOutputWorkspace);

@@ -279,7 +279,7 @@ TEST_F(UtestGraphInfershapePass, update_tensordesc_when_not_changed) {
   InferShapePass infershape_pass;
   bool changed = false;
   infershape_pass.UpdateTensorDesc(src_tensor_desc_ptr, dst_tensor_desc_ptr, changed);
-  EXPECT_EQ(changed, false);
+  EXPECT_TRUE(changed == false);
 }
 
 TEST_F(UtestGraphInfershapePass, update_output_from_subgraphs_failed) {

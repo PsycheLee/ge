@@ -112,22 +112,22 @@ TEST_F(UtestGeProfilingInit, InitProfOptions) {
   std::map<std::string, std::string> options;
   ret = ProfilingInit::Instance().InitProfOptions(options, prof_conf, is_execute_profiling);
   EXPECT_EQ(ret, ge::SUCCESS);
-  EXPECT_EQ(is_execute_profiling, false);
+  EXPECT_TRUE(is_execute_profiling == false);
 
   options[ge::OPTION_EXEC_PROFILING_MODE] = "1";
   ret = ProfilingInit::Instance().InitProfOptions(options, prof_conf, is_execute_profiling);
   EXPECT_EQ(ret, ge::SUCCESS);
-  EXPECT_EQ(is_execute_profiling, false);
+  EXPECT_TRUE(is_execute_profiling == false);
 
   options[ge::OPTION_EXEC_PROFILING_OPTIONS] = "";
   ret = ProfilingInit::Instance().InitProfOptions(options, prof_conf, is_execute_profiling);
   EXPECT_EQ(ret, ge::SUCCESS);
-  EXPECT_EQ(is_execute_profiling, false);
+  EXPECT_TRUE(is_execute_profiling == false);
 
   options[ge::OPTION_EXEC_PROFILING_OPTIONS] = "invalid options";
   ret = ProfilingInit::Instance().InitProfOptions(options, prof_conf, is_execute_profiling);
   EXPECT_EQ(ret, ge::PARAM_INVALID);
-  EXPECT_EQ(is_execute_profiling, false);
+  EXPECT_TRUE(is_execute_profiling == false);
 
   const char* defaultProfOptions = R"({"output":"./","training_trace":"on","task_trace":"on",
   "hccl":"on","aicpu":"on","aic_metrics":"PipeUtilization","msproftx":"off"})";

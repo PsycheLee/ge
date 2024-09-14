@@ -36,8 +36,9 @@ TEST_F(MultiStreamMemBlockPoolUT, Acquire_ReuseSuccess) {
   auto backup_block = block;
   pool.Release(block);
   block = pool.Acquire(holder.at(0), mb2, BlockAllocType::kMain);
-  EXPECT_EQ(block, backup_block);
+  EXPECT_TRUE(block == backup_block);
 }
+
 TEST_F(MultiStreamMemBlockPoolUT, AcquireReleaseMultiple_Success) {
   auto holder = MultiStreamAllocatorFaker().StreamNum(2).Build();
   MultiStreamMemBlockPool pool;

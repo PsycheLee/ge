@@ -141,7 +141,7 @@ TEST_F(ExecutorSubscribersSchedulerUT, AddDuplicatedBuiltInSubscriber_Ok) {
 
   ess.AddBuiltIn<GeHostProfiler>(BuiltInSubscriberType::kGeProfiling, 1UL, nullptr, kSubExeGraphTypeEnd, kEnableFunc);
   auto profiler2 = ess.GetBuiltInSubscriber<GeHostProfiler>(BuiltInSubscriberType::kGeProfiling);
-  EXPECT_EQ(profiler, profiler2);
+  EXPECT_TRUE(profiler == profiler2);
   EXPECT_EQ(ess.GetSize(), 1UL);
 }
 TEST_F(ExecutorSubscribersSchedulerUT, RemoveSubscriber_Ok) {

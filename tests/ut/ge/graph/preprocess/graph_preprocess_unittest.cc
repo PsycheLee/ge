@@ -1148,7 +1148,7 @@ TEST_F(UtestGraphPreproces, test_updar_variable_formats_insert_reshape) {
       int sub_format = 0;
       AttrUtils::GetInt(node->GetOpDesc(), "groups", sub_format);
       EXPECT_EQ(dst_format, "");
-      EXPECT_EQ(sub_format, 0);
+      EXPECT_TRUE(sub_format == 0);
     }
   }
   std::vector<int> empty_shape;

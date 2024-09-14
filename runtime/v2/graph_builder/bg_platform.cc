@@ -46,7 +46,7 @@ ValueHolderPtr AppendCoreTypeToPlatform(const ge::NodePtr &node, LoweringGlobalD
       auto platform_info = HolderOnInit(bg::GetPlatformInfo(global_data));
       GE_ASSERT_NOTNULL(platform_info);
       auto core_type_holder = HolderOnInit(bg::GetCoreType(node, global_data));
-      GE_ASSERT_NOTNULL(platform_info);
+      GE_ASSERT_NOTNULL(core_type_holder);
       return bg::ValueHolder::CreateDataOutput("AppendCoreTypeToPlatform", {platform_info, core_type_holder}, 1U);
     });
   };

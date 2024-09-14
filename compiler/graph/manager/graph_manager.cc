@@ -1173,10 +1173,56 @@ Status GraphManager::LoadGraph(const FlowModelPtr &flow_root_model,
   return SUCCESS;
 }
 
+Status GraphManager::SetFrozenInputAttrs(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node) {
+  GE_CHECK_NOTNULL(graph_node);
+  const auto &index_to_node_info = graph_node->GetFrozenInputInfo();
+  const auto &frozen_indicies = graph_node->GetFrozenInputIndex();
+  if (index_to_node_info.empty()) {
+    GELOGI("There are no addr and len attr set in frozen index option.");
+    return SUCCESS;
+  }
+  GE_CHECK_NOTNULL(flow_root_model);
+  const auto root_graph = flow_root_model->GetRootGraph();
+  GE_CHECK_NOTNULL(root_graph);
+  for (const auto &node : root_graph->GetDirectNode()) {
+    GE_CHECK_NOTNULL(node);
+    const auto &op_desc = node->GetOpDesc();
+    GE_CHECK_NOTNULL(op_desc);
+    if (!OpTypeUtils::IsDataNode(op_desc->GetType())) {
+      continue;
+    }
+    int32_t index = -1;
+    GE_ASSERT_TRUE(AttrUtils::GetInt(op_desc, ge::ATTR_NAME_INDEX, index), "Failed to get attr[%s] from node [%s]",
+        ge::ATTR_NAME_INDEX.c_str(), node->GetName().c_str());
+    GE_ASSERT_TRUE(index >= 0, "Invalid index:%d", index);
+    if (frozen_indicies.count(static_cast<uint32_t>(index)) == 0UL) {
+      continue;
+    }
+    const auto iter = index_to_node_info.find(static_cast<uint32_t>(index));
+    GE_ASSERT_TRUE(iter != index_to_node_info.cend(), "Can not find frozen addr and length for input[%d]", index);
+    GE_ASSERT_TRUE(AttrUtils::SetBool(op_desc, "frozen_input", true), "Set frozen input attr failed.");
+    GE_ASSERT_TRUE(AttrUtils::SetInt(op_desc, "addr", iter->second.first), "Set frozen input addr attr failed.");
+    GE_ASSERT_TRUE(AttrUtils::SetInt(op_desc, "size", iter->second.second), "Set frozen input size attr failed.");
+    GE_ASSERT_TRUE(AttrUtils::SetInt(op_desc, "placement", ge::Placement::kPlacementDevice),
+                   "Set frozen data placement attr failed.");
+    const auto &input_desc = op_desc->GetInputDesc(0);
+    const auto &input_shape = input_desc.GetShape().GetDims();
+    GE_ASSERT_TRUE(AttrUtils::SetListInt(op_desc, "storage_shape", input_shape), "Set storage_shape attr failed.");
+    GE_ASSERT_TRUE(AttrUtils::SetListInt(op_desc, "origin_shape", input_shape), "Set origin_shape attr failed.");
+    const auto &data_type = input_desc.GetDataType();
+    GE_ASSERT_TRUE(AttrUtils::SetDataType(op_desc, "dtype", data_type), "Set data type attr failed.");
+    GELOGI("Set attrs fro frozen input node[%s], addr[%lu], len[%lu], shape[%s] datatype[%d].",
+        node->GetName().c_str(), iter->second.first, iter->second.second,
+        input_desc.GetShape().ToString().c_str(), static_cast<int32_t>(data_type));
+  }
+  return SUCCESS;
+}
+
 Status GraphManager::LoadGraph(const uint32_t graph_id, const FlowModelPtr &flow_root_model,
                                const GraphNodePtr &graph_node, const rtStream_t stream) {
   GE_CHECK_NOTNULL(graph_node);
   GE_ASSERT_SUCCESS(graph_node->ParseFrozenInputIndex(), "Parse frozen input index failed");
+  GE_ASSERT_SUCCESS(SetFrozenInputAttrs(flow_root_model, graph_node), "Set frozen input attrs failed");
   AllocatorPtr external_allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
   if (external_allocator != nullptr) {
     if (logLevel_ <= DLOG_DEBUG) {

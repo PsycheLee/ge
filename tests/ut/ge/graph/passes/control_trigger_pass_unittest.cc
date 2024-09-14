@@ -1340,8 +1340,8 @@ TEST_F(UtestControlTriggerPass, no_valid_switch_run_success) {
 
   EXPECT_EQ(switch_num, 1);
   EXPECT_EQ(identity_num, 1);
-  EXPECT_EQ(const_num, 0);
-  EXPECT_EQ(merge_num, 0);
+  EXPECT_TRUE(const_num == 0);
+  EXPECT_TRUE(merge_num == 0);
 }
 
 TEST_F(UtestControlTriggerPass, enter) {
@@ -1443,7 +1443,7 @@ TEST_F(UtestControlTriggerPass, FindSwitchNode_cond_branch_f) {
   EXPECT_EQ(control_trigger_pass.FindSwitchNode(in_ctrl_node, find_switch_node, branch_flag), domi::SUCCESS);
 
   EXPECT_EQ(find_switch_node == switch_node, true);
-  EXPECT_EQ(branch_flag, false);
+  EXPECT_TRUE(branch_flag == false);
 }
 
 TEST_F(UtestControlTriggerPass, FindSwitchNode_cond_branch_t) {
@@ -1480,7 +1480,7 @@ TEST_F(UtestControlTriggerPass, FindSwitchNode_out_cond_branch_1) {
   EXPECT_EQ(control_trigger_pass.FindSwitchNode(in_ctrl_node, switch_node, branch_flag), domi::SUCCESS);
 
   EXPECT_EQ(switch_node == nullptr, true);
-  EXPECT_EQ(branch_flag, false);
+  EXPECT_TRUE(branch_flag == false);
 }
 
 TEST_F(UtestControlTriggerPass, FindSwitchNode_out_cond_branch_2) {
@@ -1498,7 +1498,7 @@ TEST_F(UtestControlTriggerPass, FindSwitchNode_out_cond_branch_2) {
   EXPECT_EQ(control_trigger_pass.FindSwitchNode(in_ctrl_node, switch_node, branch_flag), domi::SUCCESS);
 
   EXPECT_EQ(switch_node == nullptr, true);
-  EXPECT_EQ(branch_flag, false);
+  EXPECT_TRUE(branch_flag == false);
 }
 
 TEST_F(UtestControlTriggerPass, FindSwitchNode_switch_ctrl_edge) {
@@ -1516,7 +1516,7 @@ TEST_F(UtestControlTriggerPass, FindSwitchNode_switch_ctrl_edge) {
   EXPECT_EQ(control_trigger_pass.FindSwitchNode(in_ctrl_node, switch_node, branch_flag), domi::SUCCESS);
 
   EXPECT_EQ(switch_node == nullptr, true);
-  EXPECT_EQ(branch_flag, false);
+  EXPECT_TRUE(branch_flag == false);
 }
 
 TEST_F(UtestControlTriggerPass, FindSwitchNode_nested_cond_branch_1) {
@@ -1592,7 +1592,7 @@ TEST_F(UtestControlTriggerPass, FindSwitchNode_loop_branch_t) {
   EXPECT_EQ(control_trigger_pass.FindSwitchNode(in_ctrl_node, find_switch_node, branch_flag), domi::SUCCESS);
 
   EXPECT_EQ(find_switch_node == nullptr, true);
-  EXPECT_EQ(branch_flag, false);
+  EXPECT_TRUE(branch_flag == false);
 }
 
 TEST_F(UtestControlTriggerPass, FindSwitchNode_loop_branch_f) {
@@ -1611,7 +1611,7 @@ TEST_F(UtestControlTriggerPass, FindSwitchNode_loop_branch_f) {
   EXPECT_EQ(control_trigger_pass.FindSwitchNode(in_ctrl_node, find_switch_node, branch_flag), domi::SUCCESS);
 
   EXPECT_EQ(find_switch_node == nullptr, true);
-  EXPECT_EQ(branch_flag, false);
+  EXPECT_TRUE(branch_flag == false);
 }
 
 TEST_F(UtestControlTriggerPass, FindSwitchNode_nested_loop_branch_t) {
@@ -1630,7 +1630,7 @@ TEST_F(UtestControlTriggerPass, FindSwitchNode_nested_loop_branch_t) {
   EXPECT_EQ(control_trigger_pass.FindSwitchNode(in_ctrl_node, find_switch_node, branch_flag), domi::SUCCESS);
 
   EXPECT_EQ(find_switch_node == nullptr, true);
-  EXPECT_EQ(branch_flag, false);
+  EXPECT_TRUE(branch_flag == false);
 }
 
 TEST_F(UtestControlTriggerPass, FindSwitchNode_nested_loop_branch_f) {
@@ -1649,7 +1649,7 @@ TEST_F(UtestControlTriggerPass, FindSwitchNode_nested_loop_branch_f) {
   EXPECT_EQ(control_trigger_pass.FindSwitchNode(in_ctrl_node, find_switch_node, branch_flag), domi::SUCCESS);
 
   EXPECT_EQ(find_switch_node == nullptr, true);
-  EXPECT_EQ(branch_flag, false);
+  EXPECT_TRUE(branch_flag == false);
 }
 
 TEST_F(UtestControlTriggerPass, FindSwitchNode_loop_cond_out) {
@@ -1667,7 +1667,7 @@ TEST_F(UtestControlTriggerPass, FindSwitchNode_loop_cond_out) {
   EXPECT_EQ(control_trigger_pass.FindSwitchNode(in_ctrl_node, find_switch_node, branch_flag), domi::SUCCESS);
 
   EXPECT_EQ(find_switch_node == nullptr, true);
-  EXPECT_EQ(branch_flag, false);
+  EXPECT_TRUE(branch_flag == false);
 }
 
 
@@ -1744,7 +1744,7 @@ TEST_F(UtestControlTriggerPass, FindSwitchNode_cond_loop_t) {
   EXPECT_EQ(control_trigger_pass.FindSwitchNode(in_ctrl_node, find_switch_node, branch_flag), domi::SUCCESS);
 
   EXPECT_EQ(find_switch_node == nullptr, true);
-  EXPECT_EQ(branch_flag, false);
+  EXPECT_TRUE(branch_flag == false);
 }
 
 TEST_F(UtestControlTriggerPass, multi_branch_succ) {

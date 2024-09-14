@@ -56,6 +56,14 @@ TEST_F(ExecutorTracerUT, GetEnableFlagOK) {
   EXPECT_EQ(GlobalTracer::GetInstance()->GetEnableFlags(), 1);
 }
 
+TEST_F(ExecutorTracerUT, OnExecuteEventWithTraceFuncOK) {
+  REGISTER_KERNEL(KernelRegistryTest1).TracePrinter(TestTraceFunc);
+  ExecutorTracer tracer(nullptr);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
+  auto node_holder = FakeNodeHelper::FakeNode("test1", "test2", 1);
+  EXPECT_NO_THROW(ExecutorTracer::OnExecuteEvent(0, &tracer, kExecuteEnd, &node_holder.node, 0));
+}
+
 TEST_F(ExecutorTracerUT, OnExecuteEventJustReturn) {
   ExecutorTracer tracer(nullptr);
   EXPECT_NO_THROW(ExecutorTracer::OnExecuteEvent(0, nullptr, kExecuteStart, nullptr, 0));
@@ -68,14 +76,6 @@ TEST_F(ExecutorTracerUT, OnExecuteEventJustReturn) {
 }
 
 TEST_F(ExecutorTracerUT, OnExecuteEventWithoutTraceFuncOK) {
-  ExecutorTracer tracer(nullptr);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
-  auto node_holder = FakeNodeHelper::FakeNode("test1", "test2", 1);
-  EXPECT_NO_THROW(ExecutorTracer::OnExecuteEvent(0, &tracer, kExecuteEnd, &node_holder.node, 0));
-}
-
-TEST_F(ExecutorTracerUT, OnExecuteEventWithTraceFuncOK) {
-  REGISTER_KERNEL(KernelRegistryTest1).TracePrinter(TestTraceFunc);
   ExecutorTracer tracer(nullptr);
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   auto node_holder = FakeNodeHelper::FakeNode("test1", "test2", 1);

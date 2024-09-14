@@ -248,7 +248,7 @@ Status TBEKernelHandle::FunctionRegister(const OpDescPtr &op_desc, const std::st
 
     GE_CHK_STATUS_RET(InitMetaData(op_desc, thread_index, bin_handle, prefix), "Init tvm meta data of %s failed.",
                       op_desc->GetName().c_str());
-    bin_handle_store.StoreTBEHandle(bin_handle_key, bin_handle, tbe_kernel);
+    GE_ASSERT_SUCCESS(bin_handle_store.StoreTBEHandle(bin_handle_key, bin_handle, tbe_kernel));
   } else {
     GELOGI("TBE: Bin with key [%s] has been registered.", bin_handle_key.c_str());
     bin_handle_store.ReferTBEHandle(bin_handle_key);
@@ -413,7 +413,7 @@ Status TBEKernelHandle::RegisterDynamicKernel(const OpDescPtr &op_desc, const st
     binary.length = tbe_kernel->GetBinDataSize();
     GELOGD("TBE: binary.length: %lu", binary.length);
     GE_CHK_RT_RET(rtRegisterAllKernel(&binary, &bin_handle));
-    bin_handle_store.StoreTBEHandle(handle_key, bin_handle, tbe_kernel);
+    GE_ASSERT_SUCCESS(bin_handle_store.StoreTBEHandle(handle_key, bin_handle, tbe_kernel));
   } else {
     GELOGI("TBE: Bin with key [%s] has been registered.", handle_key.c_str());
     bin_handle_store.ReferTBEHandle(handle_key);

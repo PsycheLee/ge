@@ -189,7 +189,7 @@ TEST_F(UtestGraphPassesGetOriginalFormatPass, no_transpose_success) {
     }
     if ("testh" == n->GetOpDesc()->GetType()) {
       AttrUtils::GetInt(n->GetOpDesc(), ATTR_NAME_FORMAT, ori_format);
-      EXPECT_EQ(ori_format, 0);
+      EXPECT_TRUE(ori_format == 0);
     }
   }
 }
@@ -223,7 +223,7 @@ TEST_F(UtestGraphPassesGetOriginalFormatPass, infered_format_need_to_reset_succe
     }
     if ("testh" == n->GetOpDesc()->GetType()) {
       AttrUtils::GetInt(n->GetOpDesc(), ATTR_NAME_FORMAT, ori_format);
-      EXPECT_EQ(ori_format, 1);
+      EXPECT_TRUE(ori_format == 1);
     }
   }
 }

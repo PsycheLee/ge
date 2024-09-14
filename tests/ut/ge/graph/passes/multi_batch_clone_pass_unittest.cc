@@ -498,9 +498,9 @@ TEST_F(UtestMultiBatchClonePass, DataOutputDescSizeCheck) {
     for (const auto &node : sub_graph->GetAllNodes()) {
       if (node->GetType() == "Data") {
         int64_t size = 0;
-	auto tensor_desc = node->GetOpDesc()->GetOutputDesc(0);
-	TensorUtils::GetSize(tensor_desc, size);
-	EXPECT_EQ(size, 0);
+        auto tensor_desc = node->GetOpDesc()->GetOutputDesc(0);
+        TensorUtils::GetSize(tensor_desc, size);
+        EXPECT_TRUE(size == 0);
       }
     }
   }

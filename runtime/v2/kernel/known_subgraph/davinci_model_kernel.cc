@@ -10,6 +10,7 @@
 #include "kernel/known_subgraph/davinci_model_kernel.h"
 #include <cstddef>
 #include <iostream>
+#include <algorithm>
 #include "runtime/kernel.h"
 #include "graph/ge_error_codes.h"
 #include "graph/def_types.h"
@@ -21,6 +22,8 @@
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/reusable_stream_allocator.h"
 #include "graph/utils/graph_utils.h"
+#include "graph/utils/op_type_utils.h"
+#include "graph/utils/node_utils.h"
 #include "common/model/ge_model.h"
 #include "kernel/known_subgraph/davinci_model_tracing.h"
 #include "exe_graph/runtime/gert_tensor_data.h"
@@ -64,7 +67,7 @@ ge::GeModelPtr GetGeModel(const KernelContext *const context) {
   return ge_model_holder->shared_from_this();
 }
 
-ge::Status UpdateModelGraphInputIndex(const ge::ComputeGraphPtr &graph) {
+ge::Status UpdateModelGraphInputIndex(const ge::ComputeGraphPtr &graph, std::set<uint32_t> &input_index_set) {
   GE_ASSERT_NOTNULL(graph);
   for (const auto node : graph->GetDirectNodePtr()) {
     if (node->GetType() != ge::DATA) {
@@ -76,6 +79,49 @@ ge::Status UpdateModelGraphInputIndex(const ge::ComputeGraphPtr &graph) {
     if (ge::AttrUtils::GetInt(op_desc, ge::ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
       GELOGI("Update model %s data %s index to %u", graph->GetName().c_str(), node->GetNamePtr(), parent_index);
       GE_ASSERT(ge::AttrUtils::SetInt(op_desc, ge::ATTR_NAME_INDEX, parent_index));
+      (void)input_index_set.insert(parent_index);
+    }
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status GetValidFrozenIndicies(const std::string &frozen_inputs, const ge::ComputeGraphPtr &graph,
+                                  std::set<uint32_t> &input_index_set,
+                                  std::unordered_set<uint32_t> &valid_frozen_index_set) {
+  if (frozen_inputs.empty()) {
+    GELOGD("Frozen inputs option is empty. Skip to set frozen inputs fro static model.");
+    return ge::SUCCESS;
+  }
+  // Parse frozen inputs option
+  std::vector<std::string> frozen_inputs_list = ge::StringUtils::Split(frozen_inputs, ';');
+  std::set<uint32_t> all_frozen_indicies;
+  for (auto &index : frozen_inputs_list) {
+    std::vector<std::string> index_list = ge::StringUtils::Split(index, ',');
+    GE_ASSERT_TRUE(!index_list.empty(), "Split frozen string [%s] failed.", index.c_str());
+    int32_t frozen_input_index = -1;
+    GE_ASSERT_SUCCESS(ge::ConvertToInt32(index_list[0UL], frozen_input_index), "Convert frozen input index failed.");
+    GE_ASSERT_TRUE(frozen_input_index >= 0, "Frozen input index should be greater than or equal to 0.");
+    (void)all_frozen_indicies.insert(static_cast<uint32_t>(frozen_input_index));
+  }
+  GE_ASSERT_NOTNULL(graph);
+  const auto parent_node = graph->GetParentNodeBarePtr();
+  GE_ASSERT_NOTNULL(parent_node);
+  for (const auto &parent_index : input_index_set) {
+    // get data index in root graph
+    const auto out_node = ge::NodeUtils::GetInDataNodeByIndex(*parent_node, parent_index);
+    GE_ASSERT_NOTNULL(out_node);
+    if (!ge::OpTypeUtils::IsDataNode(out_node->GetType())) {
+      continue;
+    }
+    const auto &out_data_op_desc = out_node->GetOpDescBarePtr();
+    GE_ASSERT_NOTNULL(out_data_op_desc);
+    int32_t index = -1;
+    (void)ge::AttrUtils::GetInt(out_data_op_desc, ge::ATTR_NAME_INDEX, index);
+    GE_ASSERT_TRUE(index >= 0, "Input index should be greater than or equal to 0.");
+    // check data index from root graph frozen or not
+    if (all_frozen_indicies.find(static_cast<uint32_t>(index)) != all_frozen_indicies.cend()) {
+      (void)valid_frozen_index_set.insert(parent_index);
+      GELOGI("Set static model input index[%u] frozen mapping root graph input index[%u]", parent_index, index);
     }
   }
   return ge::SUCCESS;
@@ -138,7 +184,8 @@ ge::graphStatus DavinciModelCreate(KernelContext *context) {
   GE_CHECK_NOTNULL(context);
   ge::GeModelPtr ge_model = GetGeModel(context);
   GE_CHECK_NOTNULL(ge_model);
-  GE_ASSERT_SUCCESS(UpdateModelGraphInputIndex(ge_model->GetGraph()));
+  std::set<uint32_t> input_index_set;
+  GE_ASSERT_SUCCESS(UpdateModelGraphInputIndex(ge_model->GetGraph(), input_index_set));
 
   auto davinci_model_ptr = ge::MakeUnique<ge::DavinciModel>(0, nullptr);
   GE_CHECK_NOTNULL(davinci_model_ptr);
@@ -187,7 +234,14 @@ ge::graphStatus DavinciModelCreate(KernelContext *context) {
     GELOGE(ge::GRAPH_FAILED, "davinci model init failed");
     return ret;
   }
-
+  const auto frozen_indices_holder = context->GetInputPointer<ge::char_t *>(
+      static_cast<size_t>(DavinciModelCreateInput::kFrozenInputIndicies));
+  GE_ASSERT_NOTNULL(frozen_indices_holder);
+  std::string frozen_inputs(*frozen_indices_holder);
+  std::unordered_set<uint32_t> valid_frozen_inputs;
+  GE_ASSERT_SUCCESS(GetValidFrozenIndicies(frozen_inputs, ge_model->GetGraph(), input_index_set, valid_frozen_inputs),
+                    "Get valid frozen indicies failed");
+  davinci_model_ptr->GenNoFrozenInputIndexes(valid_frozen_inputs);
   auto chain = context->GetOutput(0U);
   GE_CHECK_NOTNULL(chain);
   chain->SetWithDefaultDeleter(davinci_model_ptr.get());
@@ -379,7 +433,8 @@ ge::graphStatus DavinciModelCreateV2(KernelContext *context) {
   GE_CHECK_NOTNULL(context);
   ge::GeModelPtr ge_model = GetGeModel(context);
   GE_CHECK_NOTNULL(ge_model);
-  GE_ASSERT_SUCCESS(UpdateModelGraphInputIndex(ge_model->GetGraph()));
+  std::set<uint32_t> input_index_set_no_use;
+  GE_ASSERT_SUCCESS(UpdateModelGraphInputIndex(ge_model->GetGraph(), input_index_set_no_use));
 
   auto davinci_model_ptr = ge::MakeUnique<ge::DavinciModel>(0, nullptr);
   GE_CHECK_NOTNULL(davinci_model_ptr);

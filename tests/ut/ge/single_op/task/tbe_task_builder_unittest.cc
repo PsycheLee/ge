@@ -55,7 +55,7 @@ TEST_F(UtestTbeTaskBuilder, test_KernelBinRegistry_GetUnique) {
   std::string test = "test";
   const char *out1 = KernelBinRegistry::GetInstance().GetUnique(test.c_str());
   const char *out2 = KernelBinRegistry::GetInstance().GetUnique(test.c_str());
-  EXPECT_EQ(out1, out2);
+  EXPECT_TRUE(out1 == out2);
 }
 
 TEST_F(UtestTbeTaskBuilder, test_KernelBinRegistry_GetStubFunc) {

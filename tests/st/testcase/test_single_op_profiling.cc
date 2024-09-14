@@ -325,26 +325,26 @@ TEST_F(SingleOpProfilingSt, HybridSingeOpGraphProfilingStartThenExecAndStop) {
   uint32_t unint_time = 0;
   uint32_t max_len = 0;
   auto func = [&](uint32_t moduleId, uint32_t type, void *data, uint32_t len) {
-  switch (type) {
-    case MSPROF_REPORTER_REPORT:
-      report_time++;
-      break;
-    case MSPROF_REPORTER_INIT:
-      init_time++;
-      break;
-    case MSPROF_REPORTER_UNINIT:
-      unint_time++;
-      break;
-    case MSPROF_REPORTER_DATA_MAX_LEN:
-      max_len++;
-      break;
-    case MSPROF_REPORTER_HASH:
-      break;
-    default:
-      break;
-  }
-  return 0;
-};
+    switch (type) {
+      case MSPROF_REPORTER_REPORT:
+        report_time++;
+        break;
+      case MSPROF_REPORTER_INIT:
+        init_time++;
+        break;
+      case MSPROF_REPORTER_UNINIT:
+        unint_time++;
+        break;
+      case MSPROF_REPORTER_DATA_MAX_LEN:
+        max_len++;
+        break;
+      case MSPROF_REPORTER_HASH:
+        break;
+      default:
+        break;
+    }
+    return 0;
+  };
   ProfilingTestUtil::Instance().SetProfFunc(func);
   EXPECT_EQ(ProfilingManager::Instance().ProfStartProfiling(kAllSwitchOn, config_para), FAILED);
   config_para.insert(std::pair<string, string>{key, val});
@@ -367,7 +367,7 @@ TEST_F(SingleOpProfilingSt, HybridSingeOpGraphProfilingStartThenExecAndStop) {
   EXPECT_EQ(ge::GeExecutor::ExecuteAsync(singleOp, input_desc, input_buffers, output_desc, output_buffers), SUCCESS);
   // stop profiling, num not increase
   EXPECT_TRUE(ProfilingTestUtil::Instance().GetHashCount() == current_profiling_time);
-  EXPECT_TRUE(last_call_profiling_time == last_call_profiling_time);
+  EXPECT_TRUE(last_call_profiling_time == report_time);
   ProfilingTestUtil::Instance().Clear();
 }
 

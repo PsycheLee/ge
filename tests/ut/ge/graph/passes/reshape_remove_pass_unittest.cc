@@ -161,6 +161,6 @@ TEST_F(UtestReshapeRemovePass, keep_reshape_output_of_subgraph) {
       break;
     }
   }
-  EXPECT_EQ(has_reshape, true);
+  EXPECT_TRUE(has_reshape == true);
 }
 }  // namespace ge

@@ -22,7 +22,7 @@ class MultiThreadExecutionDataBuilder : public ExecutionDataBuilder {
     return base_ed_builder_.GetOrderedGraphToExeNodes();
   }
  private:
-  ge::graphStatus CreateExecutionData(GraphNode &graph_node, TopologicalExecutionData *execution_data,
+  ge::graphStatus CreateExecutionData(GraphNode &graph_node, TopologicalExecutionData *topo_execution_data,
                                       ResourceGuard *resource_guard) const;
  private:
   SequentialExecutionDataBuilder base_ed_builder_;

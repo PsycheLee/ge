@@ -184,7 +184,7 @@ TEST_F(UtestSingleOp, test_singleop_execute_async1) {
   EXPECT_EQ(single_op.model_param_->runtime_param.mem_base, 0U);
   EXPECT_EQ(single_op.ExecuteAsync(input_buffers, output_buffers), SUCCESS);
   EXPECT_EQ(tbe_task->args_ex_.args, (void *)tbe_task->args_.get());
-  EXPECT_EQ(tbe_task->args_ex_.argsSize, tbe_task->arg_size_);
+  EXPECT_TRUE(tbe_task->args_ex_.argsSize == tbe_task->arg_size_);
   EXPECT_EQ(tbe_task->args_ex_.hostInputInfoNum, 1);
   EXPECT_NE(tbe_task->args_ex_.hostInputInfoPtr, nullptr);
   if (tbe_task->args_ex_.hostInputInfoPtr != nullptr) {

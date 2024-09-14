@@ -3262,6 +3262,225 @@ TEST_F(UtestGraphManagerTest, ExecuteGraphWithStreamAsync_external_allocator_inv
   EXPECT_NE(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs), SUCCESS);
 }
 
+TEST_F(UtestGraphManagerTest, LoadGraph_with_frozen_inputs) {
+  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  map<std::string, std::string> graph_options_new = ge::GetThreadLocalContext().GetAllGraphOptions();
+
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  GraphManager graph_manager;
+  Graph graph("test_graph");
+  CreateGraph(graph);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs;
+  GeModelPtr ge_model;
+  GraphNodePtr graph_node;
+  GraphId graph_id = 1;
+  CreateSummaryCompiledModel(graph_node, ge_model);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  graph_node->SetComputeGraph(compute_graph);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+  graph_node->SetAppRefreshConstMemoryFlag();
+  graph_node->SetAppRefreshFeatureMemoryFlag();
+  std::shared_ptr<Graph> graph_ptr = MakeShared<ge::Graph>(graph);
+  graph_node->SetGraph(graph_ptr);
+  graph_manager.options_.run_graph_flag = true;
+  graph_options_new["ge.exec.frozenInputIndexes"] = "0,1111,8";
+  GetThreadLocalContext().SetGraphOption(graph_options_new);
+  graph_node->GetFlowModel()->SetRootGraph(compute_graph);
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  EXPECT_EQ(graph_manager.LoadGraph(graph_id, graph_node->GetFlowModel(), graph_node, nullptr), SUCCESS);
+  const auto flow_model = graph_node->GetFlowModel();
+  const auto root_graph = flow_model->GetRootGraph();
+  for (const auto &node : root_graph->GetDirectNode()) {
+    if (node->GetType() == "Data") {
+      const auto op_desc = node->GetOpDesc();
+      int32_t index = -1;
+      AttrUtils::GetInt(op_desc, ge::ATTR_NAME_INDEX, index);
+      if (index == 0) {
+        bool frozen_input = false;
+        EXPECT_EQ(ge::AttrUtils::GetBool(op_desc, "frozen_input", frozen_input), true);
+        EXPECT_EQ(frozen_input, true);
+        int64_t device_addr = 0L;
+        EXPECT_EQ(ge::AttrUtils::GetInt(op_desc, "addr", device_addr), true);
+        EXPECT_EQ(device_addr, 1111);
+        int64_t len = 0L;
+        EXPECT_EQ(ge::AttrUtils::GetInt(op_desc, "size", len), true);
+        EXPECT_EQ(len, 8);
+        int64_t placement;
+        EXPECT_EQ(ge::AttrUtils::GetInt(op_desc, "placement", placement), true);
+        EXPECT_EQ(placement, ge::Placement::kPlacementDevice);
+        std::vector<int64_t> shape;
+        EXPECT_EQ(ge::AttrUtils::GetListInt(op_desc, "storage_shape", shape), true);
+        EXPECT_EQ(ge::AttrUtils::GetListInt(op_desc, "origin_shape", shape), true);
+        DataType data_type = DT_UNDEFINED;
+        EXPECT_EQ(ge::AttrUtils::GetDataType(op_desc, "dtype", data_type), true);
+      }
+    }
+  }
+  GetThreadLocalContext().SetGraphOption(graph_options);
+}
+
+TEST_F(UtestGraphManagerTest, LoadGraph_with_frozen_inputs_index_diff) {
+  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  map<std::string, std::string> graph_options_new = ge::GetThreadLocalContext().GetAllGraphOptions();
+
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  GraphManager graph_manager;
+  Graph graph("test_graph");
+  CreateGraph(graph);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs;
+  GeModelPtr ge_model;
+  GraphNodePtr graph_node;
+  GraphId graph_id = 1;
+  CreateSummaryCompiledModel(graph_node, ge_model);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  graph_node->SetComputeGraph(compute_graph);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+  graph_node->SetAppRefreshConstMemoryFlag();
+  graph_node->SetAppRefreshFeatureMemoryFlag();
+  std::shared_ptr<Graph> graph_ptr = MakeShared<ge::Graph>(graph);
+  graph_node->SetGraph(graph_ptr);
+  graph_manager.options_.run_graph_flag = true;
+  graph_options_new["ge.exec.frozenInputIndexes"] = "1,1111,8";
+  GetThreadLocalContext().SetGraphOption(graph_options_new);
+  graph_node->GetFlowModel()->SetRootGraph(compute_graph);
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  EXPECT_EQ(graph_manager.LoadGraph(graph_id, graph_node->GetFlowModel(), graph_node, nullptr), SUCCESS);
+  const auto flow_model = graph_node->GetFlowModel();
+  const auto root_graph = flow_model->GetRootGraph();
+  for (const auto &node : root_graph->GetDirectNode()) {
+    if (node->GetType() == "Data") {
+      const auto op_desc = node->GetOpDesc();
+      int32_t index = -1;
+      AttrUtils::GetInt(op_desc, ge::ATTR_NAME_INDEX, index);
+      if (index == 0) {
+        bool frozen_input = false;
+        EXPECT_EQ(ge::AttrUtils::GetBool(op_desc, "frozen_input", frozen_input), false);
+      }
+    }
+  }
+  GetThreadLocalContext().SetGraphOption(graph_options);
+}
+
+TEST_F(UtestGraphManagerTest, LoadGraph_with_frozen_inputs_addr_invalid) {
+  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  map<std::string, std::string> graph_options_new = ge::GetThreadLocalContext().GetAllGraphOptions();
+
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  GraphManager graph_manager;
+  Graph graph("test_graph");
+  CreateGraph(graph);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs;
+  GeModelPtr ge_model;
+  GraphNodePtr graph_node;
+  GraphId graph_id = 1;
+  CreateSummaryCompiledModel(graph_node, ge_model);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  graph_node->SetComputeGraph(compute_graph);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+  graph_node->SetAppRefreshConstMemoryFlag();
+  graph_node->SetAppRefreshFeatureMemoryFlag();
+  std::shared_ptr<Graph> graph_ptr = MakeShared<ge::Graph>(graph);
+  graph_node->SetGraph(graph_ptr);
+  graph_manager.options_.run_graph_flag = true;
+  graph_options_new["ge.exec.frozenInputIndexes"] = "1,a,8";
+  GetThreadLocalContext().SetGraphOption(graph_options_new);
+  graph_node->GetFlowModel()->SetRootGraph(compute_graph);
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  EXPECT_EQ(graph_manager.LoadGraph(graph_id, graph_node->GetFlowModel(), graph_node, nullptr), PARAM_INVALID);
+  GetThreadLocalContext().SetGraphOption(graph_options);
+}
+
+TEST_F(UtestGraphManagerTest, LoadGraph_with_frozen_inputs_addr_out_of_range) {
+  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  map<std::string, std::string> graph_options_new = ge::GetThreadLocalContext().GetAllGraphOptions();
+
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  GraphManager graph_manager;
+  Graph graph("test_graph");
+  CreateGraph(graph);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs;
+  GeModelPtr ge_model;
+  GraphNodePtr graph_node;
+  GraphId graph_id = 1;
+  CreateSummaryCompiledModel(graph_node, ge_model);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  graph_node->SetComputeGraph(compute_graph);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+  graph_node->SetAppRefreshConstMemoryFlag();
+  graph_node->SetAppRefreshFeatureMemoryFlag();
+  std::shared_ptr<Graph> graph_ptr = MakeShared<ge::Graph>(graph);
+  graph_node->SetGraph(graph_ptr);
+  graph_manager.options_.run_graph_flag = true;
+  graph_options_new["ge.exec.frozenInputIndexes"] = "1,999999999999999999999999999999999999999999999999999999999999999999999999999999999,8";
+  GetThreadLocalContext().SetGraphOption(graph_options_new);
+  graph_node->GetFlowModel()->SetRootGraph(compute_graph);
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  EXPECT_EQ(graph_manager.LoadGraph(graph_id, graph_node->GetFlowModel(), graph_node, nullptr), PARAM_INVALID);
+  GetThreadLocalContext().SetGraphOption(graph_options);
+}
+
+TEST_F(UtestGraphManagerTest, LoadGraph_with_frozen_inputs_number_invalid) {
+  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  map<std::string, std::string> graph_options_new = ge::GetThreadLocalContext().GetAllGraphOptions();
+
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  GraphManager graph_manager;
+  Graph graph("test_graph");
+  CreateGraph(graph);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs;
+  GeModelPtr ge_model;
+  GraphNodePtr graph_node;
+  GraphId graph_id = 1;
+  CreateSummaryCompiledModel(graph_node, ge_model);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  graph_node->SetComputeGraph(compute_graph);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+  graph_node->SetAppRefreshConstMemoryFlag();
+  graph_node->SetAppRefreshFeatureMemoryFlag();
+  std::shared_ptr<Graph> graph_ptr = MakeShared<ge::Graph>(graph);
+  graph_node->SetGraph(graph_ptr);
+  graph_manager.options_.run_graph_flag = true;
+  graph_options_new["ge.exec.frozenInputIndexes"] = "0,1111;1";
+  GetThreadLocalContext().SetGraphOption(graph_options_new);
+  graph_node->GetFlowModel()->SetRootGraph(compute_graph);
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  EXPECT_NE(graph_manager.LoadGraph(graph_id, graph_node->GetFlowModel(), graph_node, nullptr), SUCCESS);
+  const auto flow_model = graph_node->GetFlowModel();
+  const auto root_graph = flow_model->GetRootGraph();
+  for (const auto &node : root_graph->GetDirectNode()) {
+    if (node->GetType() == "Data") {
+      const auto op_desc = node->GetOpDesc();
+      int32_t index = -1;
+      AttrUtils::GetInt(op_desc, ge::ATTR_NAME_INDEX, index);
+      if (index == 0) {
+        bool frozen_input = false;
+        EXPECT_EQ(ge::AttrUtils::GetBool(op_desc, "frozen_input", frozen_input), false);
+      }
+    }
+  }
+  GetThreadLocalContext().SetGraphOption(graph_options);
+}
+
 void CreateSummaryCompiledModelWithTwoOutputs(GraphNodePtr &graph_node, GeModelPtr &ge_model) {
   auto compute_graph = CreateGraphWithConstOneAndOutputTwo();
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
@@ -4033,14 +4252,14 @@ TEST_F(UtestGraphManagerTest, GetCompiledGraphSummary_failed) {
     // mem size check
     size_t size = 0;
     EXPECT_EQ(summary->GetConstMemorySize(size), FAILED);
-    EXPECT_EQ(size, 0);
+    EXPECT_TRUE(size == 0);
 
     EXPECT_EQ(summary->GetFeatureMemorySize(size), FAILED);
-    EXPECT_EQ(size, 0);
+    EXPECT_TRUE(size == 0);
 
     // refreshable feature memorymem size check
     EXPECT_EQ(summary->GetRefreshableFeatureMemorySize(size), FAILED);
-    EXPECT_EQ(size, 0);
+    EXPECT_TRUE(size == 0);
 
     // refreshable feature memorymem size check
     EXPECT_EQ(summary->GetFixedFeatureMemorySize(size), SUCCESS);
@@ -4050,16 +4269,16 @@ TEST_F(UtestGraphManagerTest, GetCompiledGraphSummary_failed) {
     // check refreshable
     bool refreshable = false;
     EXPECT_EQ(summary->GetFeatureMemoryBaseRefreshable(refreshable), FAILED);
-    EXPECT_EQ(refreshable, false);
+    EXPECT_TRUE(refreshable == false);
   }
 
   {
     // check event/stream num
     size_t num = 0;
     EXPECT_EQ(summary->GetStreamNum(num), FAILED);
-    EXPECT_EQ(num, 0);
+    EXPECT_TRUE(num == 0);
     EXPECT_EQ(summary->GetEventNum(num), FAILED);
-    EXPECT_EQ(num, 0);
+    EXPECT_TRUE(num == 0);
   }
 
   {

@@ -36,6 +36,7 @@ const void *kFileConstantBase = reinterpret_cast<void *>(0x202208122106);
 const void *kOffset = reinterpret_cast<void *>(0x996246);
 
 const void *kInputAddressBase = reinterpret_cast<void *>(0x110);
+constexpr const char* kInputFrozenIndex = "0,1\0";
 
 enum InputsCommon {
   kDavinciModel,
@@ -70,7 +71,7 @@ class DavinciModelUt : public testing::Test {
     context_holder_with_davinci_model_ = BuildContextForCreateDavinciModel(space_registry_array);
     auto ret = registry.FindKernelFuncs("DavinciModelCreate")->run_func(context_holder_with_davinci_model_);
     EXPECT_EQ(ret, ge::SUCCESS);
-    davinci_model_ = context_holder_with_davinci_model_.value_holder[10].GetPointer<ge::DavinciModel>();
+    davinci_model_ = context_holder_with_davinci_model_.value_holder[15].GetPointer<ge::DavinciModel>();
     EXPECT_NE(davinci_model_, nullptr);
     auto ret2 = registry.FindKernelFuncs("DavinciModelCreate")->trace_printer(context_holder_with_davinci_model_);
     EXPECT_FALSE(ret2.empty());
@@ -107,7 +108,7 @@ class DavinciModelUt : public testing::Test {
     weight_data_ = std::unique_ptr<uint8_t[]>(new (std::nothrow) uint8_t[weight_size]);
     weight_info_ = {weight_data_.get(), weight_size, kTensorPlacementEnd, -1};
 
-    KernelRunContextHolder context = BuildKernelRunContext(10, 1);
+    KernelRunContextHolder context = BuildKernelRunContext(15, 1);
     context.value_holder[0].Set(ge_model, nullptr);
     context.value_holder[1].Set((void *)session_id_, nullptr);
     context.value_holder[2].Set(&weight_info_, nullptr);
@@ -122,6 +123,12 @@ class DavinciModelUt : public testing::Test {
     context.value_holder[7].Set((void *)reusable_stream_allocator_.back().get(), nullptr);
     context.value_holder[8].Set((void *)1, nullptr);
     context.value_holder[9].Set((void *)1, nullptr);
+    context.value_holder[10].Set((void *)1, nullptr);
+    context.value_holder[11].Set((void *)1, nullptr);
+    context.value_holder[12].Set((void *)1, nullptr);
+    context.value_holder[13].Set((void *)1, nullptr);
+    auto frozen_inputs_data = static_cast<void *>(const_cast<char *>(kInputFrozenIndex));
+    context.value_holder[14].Set(frozen_inputs_data, nullptr);
     (void)bg::ValueHolder::PopGraphFrame();
     return context;
   }

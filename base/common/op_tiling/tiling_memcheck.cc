@@ -141,13 +141,15 @@ ge::graphStatus TilingMemCheck::ConstructMemCheckInfo(const ge::OpDescPtr &op_de
   GE_ASSERT_NOTNULL(op_desc);
   bool value = false;
   if ((!ge::AttrUtils::GetBool(op_desc, kMemoryCheck, value)) || (!value)) {
-    GELOGI("Memcheck is not enable, op name: %s", op_desc->GetName().c_str());
+    GELOGI("Memcheck is not enable, op name: %s", op_desc->GetNamePtr());
     return ge::SUCCESS;
   }
   const int64_t tiling_data_size = static_cast<int64_t>(run_info.GetAllTilingData().str().size());
   if (tiling_data_size == 0) {
     return ge::SUCCESS;
   }
+  GE_ASSERT_TRUE(!arg_descs.empty(),
+      "Node: %s has no args fomrat, can not support memory check", op_desc->GetNamePtr());
   // tiling
   int64_t max_size = -1;
   if (!ge::AttrUtils::GetInt(op_desc, kMaxTilingSize, max_size) || max_size < 0) {

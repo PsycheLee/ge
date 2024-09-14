@@ -155,7 +155,7 @@ TEST_F(SummaryAndCheckPointTest, test_generate_and_run_checkpoint_graph) {
     ASSERT_EQ(var_node->GetOutAllNodes().at(0)->GetType(), "Save");
   };
   EXPECT_EQ(var_values.size(), 1);
-  EXPECT_EQ(called_count, 0); // checkpoint graph gen by GetVariables should ignore checkpoint graph check
+  EXPECT_TRUE(called_count == 0); // checkpoint graph gen by GetVariables should ignore checkpoint graph check
 }
 
 TEST_F(SummaryAndCheckPointTest, test_optimize_summary_graph) {

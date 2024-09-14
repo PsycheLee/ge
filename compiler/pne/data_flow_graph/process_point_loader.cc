@@ -355,8 +355,8 @@ Status ProcessPointLoader::CheckBufConfigIsValid(const std::vector<CompileConfig
   }
   GE_ASSERT_TRUE(user_buf_cfg.size() <= kMaxBufCfgNum, "The user buf config num[%zu] is out of range. "
                  "Valid range is (0, %u]", user_buf_cfg.size(), kMaxBufCfgNum);
-  uint32_t last_normal_pool_size = 0U;
-  uint32_t last_huge_pool_size = 0U;
+  uint32_t last_normal_max_buf_size = 0U;
+  uint32_t last_huge_max_buf_size = 0U;
   for (const auto &item : user_buf_cfg) {
     GE_ASSERT_TRUE((item.total_size > item.max_buf_size) && (item.max_buf_size >= item.blk_size),
         "The following three params not meet the requirement: total_size[%u] > max_buf_size[%u] >= blk_size[%u]",
@@ -367,21 +367,21 @@ Status ProcessPointLoader::CheckBufConfigIsValid(const std::vector<CompileConfig
     GE_ASSERT_TRUE(item.total_size % item.blk_size == 0U, "The total_size[%u] should be multiple of blk_size[%u].",
                    item.total_size, item.blk_size);
     if (item.page_type == kPageTypeNormal) {
-      if (item.total_size <= last_normal_pool_size) {
+      if (item.max_buf_size <= last_normal_max_buf_size) {
         GELOGE(FAILED, "Normal page type should be sorted. But current size[%zu] is less or equal to last gear[%zu].",
-               item.total_size, last_normal_pool_size);
+               item.max_buf_size, last_normal_max_buf_size);
         return FAILED;
       }
-      last_normal_pool_size = item.total_size;
+      last_normal_max_buf_size = item.max_buf_size;
       GE_ASSERT_TRUE(item.total_size % kNormalPageAtomicValue == 0UL, "The normal page size[%u] should be multiple of %u",
                      item.total_size, kNormalPageAtomicValue);
     } else if (item.page_type == kPageTypeHuge) {
-      if (item.total_size <= last_huge_pool_size) {
+      if (item.max_buf_size <= last_huge_max_buf_size) {
         GELOGE(FAILED, "Huge page type should be sorted. But current size[%zu] is less or equal to last gear[%zu].",
-               item.total_size, last_huge_pool_size);
+               item.max_buf_size, last_huge_max_buf_size);
         return FAILED;
       }
-      last_huge_pool_size = item.total_size;
+      last_huge_max_buf_size = item.max_buf_size;
       GE_ASSERT_TRUE(item.total_size % kHugePageAtomicValue == 0UL, "The huge page size[%u] should be multiple of %u",
                      item.total_size, kHugePageAtomicValue);
     } else {

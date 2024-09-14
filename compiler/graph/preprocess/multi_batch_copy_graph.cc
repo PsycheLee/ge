@@ -50,18 +50,6 @@ inline bool IsGetNextType(const NodePtr &node) {
                   GELOGW("Get original type failed"); return false);
   return (original_type == kGetNextName);
 }
-}  // namespace
-
-Status ProcessMultiBatch(const ComputeGraphPtr &graph, const uint64_t session_id) {
-  PassManager pass_manager;
-  GE_CHK_STATUS_RET(pass_manager.AddPass("CreateSubGraphWithScopePass",
-                                         new (std::nothrow) CreateSubGraphWithScopePass));
-  GE_CHK_STATUS_RET(pass_manager.AddPass("SubgraphMultiDimsClonePass",
-                                         new (std::nothrow) SubgraphMultiDimsClonePass));
-  GE_CHK_STATUS_RET(pass_manager.AddPass("MultiBatchClonePass", new (std::nothrow) MultiBatchClonePass(session_id)));
-  const auto ret = pass_manager.Run(graph);
-  return ret;
-}
 
 //              +-----------+
 //              |   Data    |                      +-----------+       +-----------+       +-----------+
@@ -161,6 +149,18 @@ void GetDirectOutputShape(const ComputeGraphPtr &graph, const NodePtr &node,
     GELOGI("The static output shape msg is %s", static_output_shape.c_str());
     dynamic_output_dims.emplace_back(static_output_shape);
   }
+}
+}  // namespace
+
+Status ProcessMultiBatch(const ComputeGraphPtr &graph, const uint64_t session_id) {
+  PassManager pass_manager;
+  GE_CHK_STATUS_RET(pass_manager.AddPass("CreateSubGraphWithScopePass",
+                                         new (std::nothrow) CreateSubGraphWithScopePass));
+  GE_CHK_STATUS_RET(pass_manager.AddPass("SubgraphMultiDimsClonePass",
+                                         new (std::nothrow) SubgraphMultiDimsClonePass));
+  GE_CHK_STATUS_RET(pass_manager.AddPass("MultiBatchClonePass", new (std::nothrow) MultiBatchClonePass(session_id)));
+  const auto ret = pass_manager.Run(graph);
+  return ret;
 }
 
 Status GetDynamicOutputShape(const ComputeGraphPtr &graph) {

@@ -276,5 +276,8 @@ class ModelArgsManager {
   uint64_t pa_remap_match_support_num_{0UL};
   uint64_t pa_remap_match_nosupport_num_{0UL};
 };
+
+rtMemType_t GetRtsMemoryType(const ArgsPlacement placement, const int64_t size);
+
 }  // namespace ge
 #endif  // AIR_CXX_EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_TASK_INFO_MODEL_ARGS_MANAGER_H_

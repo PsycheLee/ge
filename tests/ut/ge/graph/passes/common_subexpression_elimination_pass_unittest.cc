@@ -540,10 +540,6 @@ TEST_F(UTestCommonSubexpressionEliminationPass, SuccessContainsAttr) {
   EXPECT_EQ(GetNames(const3->GetOutNodes()), std::set<std::string>({FindFirstNode(graph, "CseAddYes", {"add3", "add4"})}));
 }
 
-// TEST_F(UTestCommonSubexpressionEliminationPass, SuccessTwoGroups) {
-//
-// }
-
 TEST_F(UTestCommonSubexpressionEliminationPass, NoCse) {
   auto graph = BuildGraph1();
   auto add1 = graph->FindNode("add1");

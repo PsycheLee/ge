@@ -114,7 +114,7 @@ void OpTaskProducer::UpdateExecTask(Node *node, std::map<std::string, uint32_t> 
     all_tasks_[task_id].AddKernel(node);
     kernel_id_to_task_id_[node->node_id] = task_id;
     GELOGD("add to existed op's task, task id: %u, task type: %u, kernel name: %s, kernel type: %s", task_id,
-           (size_t)type, reinterpret_cast<const ExtendedKernelContext *>(&node->context)->GetKernelName(),
+           static_cast<size_t>(type), reinterpret_cast<const ExtendedKernelContext *>(&node->context)->GetKernelName(),
            reinterpret_cast<const ExtendedKernelContext *>(&node->context)->GetKernelType());
   }
 }
@@ -141,7 +141,7 @@ void OpTaskProducer::InsertExeTask(Node *node, ExecTaskType type) {
   in_degrees_.emplace_back(0U);
   wait_in_degrees_.emplace_back(0U);
   kernel_id_to_task_id_[node->node_id] = all_tasks_.size() - 1;
-  GELOGD("new task, task id: %u, task type: %u, kernel name: %s, kernel type: %s", task_id, (size_t)type,
+  GELOGD("new task, task id: %u, task type: %u, kernel name: %s, kernel type: %s", task_id, static_cast<size_t>(type),
          reinterpret_cast<const ExtendedKernelContext *>(&node->context)->GetKernelName(),
          reinterpret_cast<const ExtendedKernelContext *>(&node->context)->GetKernelType());
 }
@@ -151,7 +151,7 @@ void OpTaskProducer::AppendExeTask(Node *prev, Node *current) {
   all_tasks_[task_id].AddKernel(current);
   kernel_id_to_task_id_[current->node_id] = task_id;
   GELOGD("add to existed op's task, task id: %u, task type: %u, kernel name: %s, kernel type: %s", task_id,
-         (size_t)all_tasks_[task_id].GetType(),
+         static_cast<size_t>(all_tasks_[task_id].GetType()),
          reinterpret_cast<const ExtendedKernelContext *>(&current->context)->GetKernelName(),
          reinterpret_cast<const ExtendedKernelContext *>(&current->context)->GetKernelType());
 }

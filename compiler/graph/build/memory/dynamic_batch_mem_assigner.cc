@@ -120,7 +120,7 @@ void DynamicBatchMemAssigner::ResizeDynamicBatchBlocks() {
 
 MemoryBlock *DynamicBatchMemAssigner::CreateContinuousBlock(std::vector<MemoryBlock *> &continuous_blocks) {
   GE_WARN_ASSERT(!continuous_blocks.empty());
-  auto continuous_block = new(std::nothrow) MemoryBlock(0, -1, true);
+  auto continuous_block = new (std::nothrow) MemoryBlock(reuse_strategy_, 0, -1, true);
   GE_ASSERT_TRUE(continuous_block != nullptr);
 
   // create blocks_store_ to assure blocks deleted finally

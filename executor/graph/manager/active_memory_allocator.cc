@@ -421,26 +421,26 @@ Status ExpandableActiveMemoryAllocatorImp::MallocPhysicalMemory(uint8_t *const v
   };
 
   for (size_t index = 0U; index < pa_list_size; ++index) {
-    auto &physical_memory = physical_memorys_[pa_list[index]];
-    if (!physical_memory.is_using) {
-      physical_memory.is_using = true;
+    auto &phys_mem = physical_memorys_[pa_list[index]];
+    if (!phys_mem.is_using) {
+      phys_mem.is_using = true;
       if (!need_map) {
         continue;
       }
       void *map_addr = reinterpret_cast<void *>(virtual_memory_addr + (index << page_size_bits_));
-      if (physical_memory_allocator_->MapMem(map_addr, HanleToIndex(physical_memory.handle)) != SUCCESS) {
-        physical_memory.is_using = false;
+      if (physical_memory_allocator_->MapMem(map_addr, HanleToIndex(phys_mem.handle)) != SUCCESS) {
+        phys_mem.is_using = false;
         unmap_func(index);
         return FAILED;
       }
       HP_LOGD("MapMem addr:%p index:%zu size:%zu success, virtual_memory_addr:%p.",
-              map_addr, physical_memory.index, page_size_, virtual_memory_addr);
+              map_addr, phys_mem.index, page_size_, virtual_memory_addr);
       map_count_++;
-      physical_memory.physical_map_count++;
+      phys_mem.physical_map_count++;
       continue;
     }
     GELOGI("PHYSICAL_MEM_USING index:%zu ref_count:%zu is_using:%d", pa_list[index],
-           physical_memory.ref_count, physical_memory.is_using);
+           phys_mem.ref_count, phys_mem.is_using);
     // index对应的物理内存被占用，回滚未被占用的物理内存状态
     for (size_t i = 0U; i < index; ++i) {
       auto &physical_memory = physical_memorys_[pa_list[i]];

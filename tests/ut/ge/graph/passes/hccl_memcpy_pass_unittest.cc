@@ -219,7 +219,7 @@ TEST_F(UtestGraphPassesHcclMemcpyPass, run_success)
     }
   }
 
-  EXPECT_EQ(has_memcpy_async, true);
+  EXPECT_TRUE(has_memcpy_async == true);
 }
 
 TEST_F(UtestGraphPassesHcclMemcpyPass, run_sub_graph_success) {
@@ -242,7 +242,7 @@ TEST_F(UtestGraphPassesHcclMemcpyPass, run_sub_graph_success) {
     }
   }
 
-  EXPECT_EQ(has_memcpy_async, true);
+  EXPECT_TRUE(has_memcpy_async == true);
 }
 
 TEST_F(UtestGraphPassesHcclMemcpyPass, create_memcpy_node_success)

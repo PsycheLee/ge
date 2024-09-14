@@ -342,7 +342,7 @@ TEST_F(ExecutorUnitTest, TestAippSetAndGetSuccess) {
   ret = stream_executor->GetAippType(0, aipp_type, aipp_index);
   ASSERT_EQ(ret, ge::SUCCESS);
   EXPECT_EQ(aipp_type, ge::DATA_WITH_DYNAMIC_AIPP);
-  EXPECT_EQ(aipp_index, 0);
+  EXPECT_TRUE(aipp_index == 0);
 
   ge::OriginInputInfo orig_input_info;
   std::vector<ge::InputOutputDims> input_dims;

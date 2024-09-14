@@ -1051,18 +1051,29 @@ TEST_F(UtestModelManagerModelManager, test_execute_model2) {
 }
 
 TEST_F(UtestModelManagerModelManager, test_ExternalAllocatorMalloc) {
-  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  auto external_allocator = MakeShared<ExternalAllocatorUtStub>();
   auto hybrid_model = std::make_shared<hybrid::HybridDavinciModel>();
-  GraphNodePtr graph_node = MakeShared<GraphNode>(0);
   GraphId graph_id = 1;
   ModelManager mm;
   const uint32_t model_id = 1;
   rtStream_t stream = (void*)0x111;
   ExternalAllocatorManager::SetExternalAllocator(stream, external_allocator);
+  EXPECT_EQ(ExternalAllocatorManager::GetExternalAllocator(stream), external_allocator);
   
+  GraphNodePtr graph_node = MakeShared<GraphNode>(0);
   graph_node->SetFeatureBaseRefreshable(true);
   graph_node->SetAppRefreshConstMemoryFlag();
-  mm.ExternalAllocatorMalloc(graph_id, model_id, graph_node, stream);
+  EXPECT_EQ(mm.ExternalAllocatorMalloc(graph_id, model_id, graph_node, stream), SUCCESS);
+  /* No memory allocated for refreshable node. */
+  EXPECT_EQ(graph_node->GetFeatureMemBlock(), nullptr);
+
+  GraphNodePtr graph_node2 = MakeShared<GraphNode>(0);
+  graph_node2->SetFeatureBaseRefreshable(false);
+  graph_node2->SetAppRefreshConstMemoryFlag();
+  EXPECT_EQ(mm.ExternalAllocatorMalloc(graph_id, model_id, graph_node2, stream), SUCCESS);
+  EXPECT_EQ(graph_node2->GetFeatureMemBlock(), external_allocator->GetBlockAddr());
+  FreeFeatureMemory(graph_node2);
+  EXPECT_EQ(external_allocator->GetBlockAddr(), nullptr);
 }
 
 TEST_F(UtestModelManagerModelManager, LoadClearAicpuSo_Invalid) {
@@ -1106,7 +1117,7 @@ TEST_F(UtestModelManagerModelManager, test_DynamicModel_GetModelMemAndWeightSize
   size_t weight_size = 0U;
   auto ret = ModelManager::GetModelMemAndWeightSize(data, mem_size, weight_size);
   delete [] (uint8_t *)data.model_data;
-  EXPECT_EQ(mem_size, 0U);
+  EXPECT_TRUE(mem_size == 0U);
   EXPECT_EQ(weight_size, 15U);
   EXPECT_EQ(ret, SUCCESS);
 }
@@ -1186,11 +1197,11 @@ TEST_F(UtestModelManagerModelManager, GetModelByCmd_Invalid) {
   uint32_t model_id = std::numeric_limits<uint32_t>::max();
   Command command;
   EXPECT_EQ(ModelManager::GetModelIdByCmd(command, model_id), PARAM_INVALID);
-  EXPECT_EQ(model_id, std::numeric_limits<uint32_t>::max());
+  EXPECT_TRUE(model_id == std::numeric_limits<uint32_t>::max());
 
   command.cmd_params.push_back(string("not model Id"));
   EXPECT_EQ(ModelManager::GetModelIdByCmd(command, model_id), PARAM_INVALID);
-  EXPECT_EQ(model_id, std::numeric_limits<uint32_t>::max());
+  EXPECT_TRUE(model_id == std::numeric_limits<uint32_t>::max());
 }
 
 TEST_F(UtestModelManagerModelManager, testParserPara) {

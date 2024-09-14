@@ -117,7 +117,7 @@ class ExecutorContext {
 
   virtual Status GetModel(uint32_t root_model_id, std::map<uint32_t, std::unique_ptr<ModelHandle>> *&submodel_map);
 
-  Status SyncSharedVarManager(const deployer::ExecutorRequest &request);
+  Status SyncSharedVarManager(const deployer::ExecutorRequest &request) const;
 
   Status LoadVarManager(const deployer::ExecutorRequest &request);
 
