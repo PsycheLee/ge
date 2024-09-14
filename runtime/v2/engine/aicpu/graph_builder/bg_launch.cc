@@ -111,9 +111,9 @@ ValueHolderPtr AicpuCCLaunchKernel(const ValueHolderPtr &args_handler, const Val
     ge::ModelManager::GetInstance().LoadCustAicpuSo(op_desc, so_name, loaded);
     if (!loaded) {
       auto launch_cust = FrameSelector::OnInitRoot([]() -> std::vector<ValueHolderPtr> {
-        auto launch_cust = bg::ValueHolder::CreateSingleDataOutput("LaunchAicpuCustKernel", {});
-        bg::ValueHolder::CreateVoidGuarder("ClearAicpuCustKernel", launch_cust, {});
-        return {launch_cust};
+        auto launch_cust_local = bg::ValueHolder::CreateSingleDataOutput("LaunchAicpuCustKernel", {});
+        bg::ValueHolder::CreateVoidGuarder("ClearAicpuCustKernel", launch_cust_local, {});
+        return {launch_cust_local};
       });
     }
   }

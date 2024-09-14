@@ -260,8 +260,8 @@ bg::ValueHolderPtr GetStepId(LoweringGlobalData &global_data) {
   if (AicpuResourceManager::GetInstance().IsSingleOp()) {
     // must set node on init graph
     auto step_id = bg::FrameSelector::OnInitRoot([]() -> std::vector<bg::ValueHolderPtr> {
-      int64_t step_id = 0;
-      return std::vector<bg::ValueHolderPtr>({bg::ValueHolder::CreateConst(&step_id, sizeof(step_id))});
+      int64_t step_id_local = 0;
+      return std::vector<bg::ValueHolderPtr>({bg::ValueHolder::CreateConst(&step_id_local, sizeof(step_id_local))});
     });
     return step_id[0];
   }

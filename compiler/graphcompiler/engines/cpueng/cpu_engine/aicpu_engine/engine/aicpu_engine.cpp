@@ -27,6 +27,7 @@ BaseEnginePtr AicpuEngine::Instance() {
 
 ge::Status AicpuEngine::Initialize(
     const std::map<std::string, std::string> &options) {
+  (void)options;
   if (ops_kernel_info_store_ == nullptr) {
     ops_kernel_info_store_ =
         std::make_shared<AicpuOpsKernelInfoStore>(kAicpuEngine);
