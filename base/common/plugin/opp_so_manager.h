@@ -12,6 +12,7 @@
 
 #include <map>
 #include "framework/common/ge_inner_error_codes.h"
+#include "common/plugin/plugin_manager.h"
 
 namespace ge {
 class OppSoManager {
@@ -20,13 +21,14 @@ class OppSoManager {
   ~OppSoManager() = default;
   static OppSoManager &GetInstance();
   void LoadOppPackage() const;
+  void LoadOpApiSo();
 
  private:
   void LoadOpsProtoSo(bool is_split = true) const;
   void LoadOpMasterSo(bool is_split = true) const;
-
   void LoadUpgradedOpsProtoSo() const;
   void LoadUpgradedOpMasterSo() const;
+  PluginManager plugin_manager_;
 };
 }  // namespace ge
 
