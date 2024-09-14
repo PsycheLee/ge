@@ -134,6 +134,7 @@ InnerSession::InnerSession(uint64_t session_id, const std::map<std::string, std:
 Status InnerSession::InitializeVarManager() {
   int32_t version = static_cast<int32_t>(SessionVersion::ClOUD_VERSION);
   const int32_t DEFAULT_JOB_ID = 0;
+  GE_CHECK_NOTNULL(VarManager::Instance(session_id_));
   Status ret = VarManager::Instance(session_id_)->Init(version, session_id_, GetContext().DeviceId(), DEFAULT_JOB_ID);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Init][VarManager] failed.");
