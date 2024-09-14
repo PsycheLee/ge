@@ -36,8 +36,8 @@ set(GE_EXECUTOR_C_DBG_TESTED_FILES
 )
 
 set(GE_EXECUTOR_C_TESTED_STUB
-    ${AIR_CODE_DIR}/test_c/ut/testcase/executor/gmock_stub/ascend_rt_stub.cc
-    ${AIR_CODE_DIR}/test_c/ut/testcase/executor/gmock_stub/mmpa_api_stub.cc
+    ${AIR_CODE_DIR}/tests/test_c/ut/testcase/executor/gmock_stub/ascend_rt_stub.cc
+    ${AIR_CODE_DIR}/tests/test_c/ut/testcase/executor/gmock_stub/mmpa_api_stub.cc
 )
 
 
@@ -67,8 +67,8 @@ target_include_directories(ut_ge_executor_c_utest PRIVATE
     ${AIR_CODE_DIR}/inc/framework/executor_c/
     ${AIR_CODE_DIR}/inc/framework/executor_c/c_base
     ${AIR_CODE_DIR}/inc/framework/
-    ${AIR_CODE_DIR}/test_c/ut/testcase/executor
-    ${AIR_CODE_DIR}/test_c/ut/testcase/executor/gmock_stub
+    ${AIR_CODE_DIR}/tests/test_c/ut/testcase/executor
+    ${AIR_CODE_DIR}/tests/test_c/ut/testcase/executor/gmock_stub
 )
 
 target_compile_options(ut_ge_executor_c_utest PRIVATE
@@ -138,8 +138,8 @@ target_include_directories(ut_ge_executor_c_liteos_utest PRIVATE
     ${AIR_CODE_DIR}/inc/framework/executor_c/
     ${AIR_CODE_DIR}/inc/framework/executor_c/c_base
     ${AIR_CODE_DIR}/inc/framework/
-    ${AIR_CODE_DIR}/test_c/ut/testcase/executor
-    ${AIR_CODE_DIR}/test_c/ut/testcase/executor/gmock_stub
+    ${AIR_CODE_DIR}/tests/test_c/ut/testcase/executor
+    ${AIR_CODE_DIR}/tests/test_c/ut/testcase/executor/gmock_stub
 )
 
 target_compile_options(ut_ge_executor_c_liteos_utest PRIVATE
@@ -169,8 +169,8 @@ target_link_libraries(ut_ge_executor_c_liteos_utest
 
 # liteos static
 set(DBG_TESTED_STATIC_STUB
-    ${AIR_CODE_DIR}/test_c/ut/testcase/executor/gmock_stub/dbg_stub.cc
-    ${AIR_CODE_DIR}/test_c/ut/testcase/executor/gmock_stub/mmpa_api_stub.cc
+    ${AIR_CODE_DIR}/tests/test_c/ut/testcase/executor/gmock_stub/dbg_stub.cc
+    ${AIR_CODE_DIR}/tests/test_c/ut/testcase/executor/gmock_stub/mmpa_api_stub.cc
 )
 
 set(DBG_LITEOS_STATIC_FILES
@@ -199,8 +199,8 @@ target_include_directories(ut_dbg_liteos_static_utest PRIVATE
     ${AIR_CODE_DIR}/inc
     ${AIR_CODE_DIR}/inc/framework/executor_c/
     ${AIR_CODE_DIR}/inc/framework/executor_c/c_base
-    ${AIR_CODE_DIR}/test_c/ut/testcase/executor
-    ${AIR_CODE_DIR}/test_c/ut/testcase/executor/gmock_stub
+    ${AIR_CODE_DIR}/tests/test_c/ut/testcase/executor
+    ${AIR_CODE_DIR}/tests/test_c/ut/testcase/executor/gmock_stub
 )
 
 target_compile_options(ut_dbg_liteos_static_utest PRIVATE

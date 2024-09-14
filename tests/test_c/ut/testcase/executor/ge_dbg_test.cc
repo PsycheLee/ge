@@ -67,7 +67,7 @@ TEST_F(UtestGEDBGTest, GeDbgDumpInit) {
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
   EXPECT_CALL(RtStubMock::GetInstance(), dlsym(_,_)).Times(2).WillOnce(Return((void *)StopDataDumpMock))
     .WillOnce(Return((void *)StopDataDumpMock));
-  const char *filePath = "../test_c/ut/testcase/data/acl.json";
+  const char *filePath = "../tests/test_c/ut/testcase/data/acl.json";
   EXPECT_CALL(RtStubMock::GetInstance(), rtDumpInit()).WillRepeatedly(Return(0));
   Status ret = DbgDumpInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
@@ -79,7 +79,7 @@ TEST_F(UtestGEDBGTest, GeDbgDumpInitWithFailAccess) {
   int testNum = 1;
   void *ptr = &testNum;
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillRepeatedly(Invoke(mmMalloc_Normal_Invoke));
-  const char *filePath = "../test_c/ut/testcase/data/acl.json";
+  const char *filePath = "../tests/test_c/ut/testcase/data/acl.json";
   EXPECT_CALL(RtStubMock::GetInstance(), access(_,_)).Times(1).WillOnce(Return(1));
   Status ret = DbgDumpInit(filePath); // covers access fail in CheckDumpPath
   ASSERT_EQ(ret, SUCCESS);
@@ -92,7 +92,7 @@ TEST_F(UtestGEDBGTest, GeDbgDumpInitWithGetModelNameFail) {
   int testNum = 1;
   void *ptr = &testNum;
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillRepeatedly(Invoke(mmMalloc_Normal_Invoke));
-  const char *filePath = "../test_c/ut/testcase/data/acl.json";
+  const char *filePath = "../tests/test_c/ut/testcase/data/acl.json";
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).Times(2).WillOnce(mmMalloc_Normal_Invoke).WillOnce(Invoke(mmMalloc_Abnormal_Invoke));
   Status ret = DbgDumpInit(filePath); // covers malloc fail in GetModelName
   ASSERT_EQ(ret, SUCCESS);
@@ -105,7 +105,7 @@ TEST_F(UtestGEDBGTest, GeDbgDumpInitWithGetModelLayerFail) {
   int testNum = 1;
   void *ptr = &testNum;
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillRepeatedly(Invoke(mmMalloc_Normal_Invoke));
-  const char *filePath = "../test_c/ut/testcase/data/acl.json";
+  const char *filePath = "../tests/test_c/ut/testcase/data/acl.json";
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).Times(3).WillOnce(mmMalloc_Normal_Invoke).WillOnce(mmMalloc_Normal_Invoke).WillOnce(Invoke(mmMalloc_Abnormal_Invoke));
   Status ret = DbgDumpInit(filePath); // covers malloc fail in GetModelLayer
   ASSERT_EQ(ret, SUCCESS);
@@ -140,7 +140,7 @@ TEST_F(UtestGEDBGTest, GeDbgDumpInitWithNullStopDumpFunc) {
   EXPECT_CALL(RtStubMock::GetInstance(), dlopen(_,_)).Times(1).WillOnce(Return(ptr));
   EXPECT_CALL(RtStubMock::GetInstance(), dlsym(_,_)).Times(2).WillOnce(Return((void *)InitDataDumpMock))
     .WillOnce(Return(nullptr));
-  const char *filePath = "../test_c/ut/testcase/data/acl.json";
+  const char *filePath = "../tests/test_c/ut/testcase/data/acl.json";
   Status ret = DbgDumpInit(filePath);
   ASSERT_NE(ret, SUCCESS);
 }
@@ -153,7 +153,7 @@ TEST_F(UtestGEDBGTest, GeDbgCreateModelHandle) {
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
   EXPECT_CALL(RtStubMock::GetInstance(), dlsym(_,_)).Times(2).WillOnce(Return((void *)StopDataDumpMock))
     .WillOnce(Return((void *)StopDataDumpMock));
-  const char *filePath = "../test_c/ut/testcase/data/acl.json";
+  const char *filePath = "../tests/test_c/ut/testcase/data/acl.json";
   Status ret = DbgDumpInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
   void *handle = DbgCreateModelHandle();
@@ -186,7 +186,7 @@ TEST_F(UtestGEDBGTest, GeInitDumpThreadWithDlfuncFail) {
 }
 
 TEST_F(UtestGEDBGTest, GeDumpInitAndDeinitWithNormalMode) {
-  const char *filePath1 = "../test_c/ut/testcase/data/aclCase1.json";
+  const char *filePath1 = "../tests/test_c/ut/testcase/data/aclCase1.json";
   Status ret = DbgDumpInit(filePath1);
   ASSERT_EQ(ret, SUCCESS);
   ret = DbgDumpDeInit();
@@ -200,7 +200,7 @@ TEST_F(UtestGEDBGTest, HandleDumpConfigWithDebugOff) {
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
   EXPECT_CALL(RtStubMock::GetInstance(), dlsym(_,_)).Times(2).WillOnce(Return((void *)StopDataDumpMock))
     .WillOnce(Return((void *)StopDataDumpMock));
-  const char *filePath2 = "../test_c/ut/testcase/data/aclCase2.json";
+  const char *filePath2 = "../tests/test_c/ut/testcase/data/aclCase2.json";
   Status ret = DbgDumpInit(filePath2);
   ASSERT_EQ(ret, SUCCESS);
   ret = DbgDumpDeInit();
@@ -214,7 +214,7 @@ TEST_F(UtestGEDBGTest, HandleDumpConfigWithStatsData) {
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
   EXPECT_CALL(RtStubMock::GetInstance(), dlsym(_,_)).Times(2).WillOnce(Return((void *)StopDataDumpMock))
     .WillOnce(Return((void *)StopDataDumpMock));
-  const char *filePath3 = "../test_c/ut/testcase/data/aclCase3.json";
+  const char *filePath3 = "../tests/test_c/ut/testcase/data/aclCase3.json";
   Status ret = DbgDumpInit(filePath3);
   ASSERT_EQ(ret, SUCCESS);
   ret = DbgDumpDeInit();
@@ -222,7 +222,7 @@ TEST_F(UtestGEDBGTest, HandleDumpConfigWithStatsData) {
 }
 
 TEST_F(UtestGEDBGTest, HandleDumpConfigWithInvalidFormat) {
-  const char *filePath4 = "../test_c/ut/testcase/data/aclCase4.json";
+  const char *filePath4 = "../tests/test_c/ut/testcase/data/aclCase4.json";
   Status ret = DbgDumpInit(filePath4);
   ASSERT_EQ(ret, SUCCESS);
   ret = DbgDumpDeInit();
@@ -230,7 +230,7 @@ TEST_F(UtestGEDBGTest, HandleDumpConfigWithInvalidFormat) {
 }
 
 TEST_F(UtestGEDBGTest, HandleDumpConfigWithDebugOn) {
-  const char *filePath5 = "../test_c/ut/testcase/data/aclCase5.json";
+  const char *filePath5 = "../tests/test_c/ut/testcase/data/aclCase5.json";
   Status ret = DbgDumpInit(filePath5);
   ASSERT_EQ(ret, SUCCESS);
   ret = DbgDumpDeInit();
@@ -238,79 +238,79 @@ TEST_F(UtestGEDBGTest, HandleDumpConfigWithDebugOn) {
 }
 
 TEST_F(UtestGEDBGTest, HandleDumpConfigWithUnnormalWithNoList) {
-  const char *filePath1 = "../test_c/ut/testcase/data/aclCaseInvalidList1.json";
+  const char *filePath1 = "../tests/test_c/ut/testcase/data/aclCaseInvalidList1.json";
   Status ret = DbgDumpInit(filePath1);
   ASSERT_EQ(ret, SUCCESS);
 }
 
 TEST_F(UtestGEDBGTest, HandleDumpConfigUnnormalWithEmptyList) {
-  const char *filePath2 = "../test_c/ut/testcase/data/aclCaseInvalidList2.json";
+  const char *filePath2 = "../tests/test_c/ut/testcase/data/aclCaseInvalidList2.json";
   Status ret = DbgDumpInit(filePath2);
   ASSERT_EQ(ret, SUCCESS);
 }
 
 TEST_F(UtestGEDBGTest, GeHandleDumpConfigUnnormalWithEmptyModelName) {
-  const char *filePath3 = "../test_c/ut/testcase/data/aclCaseInvalidList3.json";
+  const char *filePath3 = "../tests/test_c/ut/testcase/data/aclCaseInvalidList3.json";
   Status ret = DbgDumpInit(filePath3);
   ASSERT_EQ(ret, SUCCESS);
 }
 
 TEST_F(UtestGEDBGTest, HandleDumpConfigUnnormalWithEmptyListOnExceptionMode) {
-  const char *filePath4 = "../test_c/ut/testcase/data/aclCaseInvalidList4.json";
+  const char *filePath4 = "../tests/test_c/ut/testcase/data/aclCaseInvalidList4.json";
   Status ret = DbgDumpInit(filePath4);
   ASSERT_EQ(ret, SUCCESS);
 }
 
 TEST_F(UtestGEDBGTest, HandleDumpConfigUnnormalWithUnlegalList) {
-  const char *filePath5 = "../test_c/ut/testcase/data/aclCaseInvalidList5.json";
+  const char *filePath5 = "../tests/test_c/ut/testcase/data/aclCaseInvalidList5.json";
   Status ret = DbgDumpInit(filePath5);
   ASSERT_EQ(ret, SUCCESS);
 }
 
 TEST_F(UtestGEDBGTest, HandleDumpConfigUnnormalWithEmptyLayer) {
-  const char *filePath6 = "../test_c/ut/testcase/data/aclCaseInvalidList6.json";
+  const char *filePath6 = "../tests/test_c/ut/testcase/data/aclCaseInvalidList6.json";
   Status ret = DbgDumpInit(filePath6);
   ASSERT_EQ(ret, SUCCESS);
 }
 
 TEST_F(UtestGEDBGTest, HandleDumpConfigUnnormalWithNoPath) {
-  const char *filePath11 = "../test_c/ut/testcase/data/aclCaseInvalidPath.json";
+  const char *filePath11 = "../tests/test_c/ut/testcase/data/aclCaseInvalidPath.json";
   Status ret = DbgDumpInit(filePath11);
   ASSERT_EQ(ret, SUCCESS);
 }
 
 TEST_F(UtestGEDBGTest, HandleDumpConfigUnnormalWithEmptyPath) {
-  const char *filePath12 = "../test_c/ut/testcase/data/aclCaseInvalidPath2.json";
+  const char *filePath12 = "../tests/test_c/ut/testcase/data/aclCaseInvalidPath2.json";
   Status ret = DbgDumpInit(filePath12);
   ASSERT_EQ(ret, SUCCESS);
 }
 
 TEST_F(UtestGEDBGTest, HandleDumpConfigUnnormalWithUnlegalPath) {
-  const char *filePath13 = "../test_c/ut/testcase/data/aclCaseInvalidPath3.json";
+  const char *filePath13 = "../tests/test_c/ut/testcase/data/aclCaseInvalidPath3.json";
   Status ret = DbgDumpInit(filePath13);
   ASSERT_EQ(ret, SUCCESS);
 }
 
 TEST_F(UtestGEDBGTest, HandleDumpConfigUnnormalWithInvalidScene) {
-  const char *filePath21 = "../test_c/ut/testcase/data/aclCaseInvalidScene.json";
+  const char *filePath21 = "../tests/test_c/ut/testcase/data/aclCaseInvalidScene.json";
   Status ret = DbgDumpInit(filePath21);
   ASSERT_EQ(ret, SUCCESS);
 }
 
 TEST_F(UtestGEDBGTest, HandleDumpConfigUnnormalWithInvalidMode) {
-  const char *filePath22 = "../test_c/ut/testcase/data/aclCaseInvalidMode.json";
+  const char *filePath22 = "../tests/test_c/ut/testcase/data/aclCaseInvalidMode.json";
   Status ret = DbgDumpInit(filePath22);
   ASSERT_EQ(ret, SUCCESS);
 }
 
 TEST_F(UtestGEDBGTest, HandleDumpConfigUnnormalWithInvalidData) {
-  const char *filePath23 = "../test_c/ut/testcase/data/aclCaseInvalidData.json";
+  const char *filePath23 = "../tests/test_c/ut/testcase/data/aclCaseInvalidData.json";
   Status ret = DbgDumpInit(filePath23);
   ASSERT_EQ(ret, SUCCESS);
 }
 
 TEST_F(UtestGEDBGTest, HandleDumpConfigUnnormalWithInvalidSwitch) {
-  const char *filePath24 = "../test_c/ut/testcase/data/aclCaseInvalidSwitch.json";
+  const char *filePath24 = "../tests/test_c/ut/testcase/data/aclCaseInvalidSwitch.json";
   Status ret = DbgDumpInit(filePath24);
   ASSERT_EQ(ret, SUCCESS);
 }
@@ -336,7 +336,7 @@ TEST_F(UtestGEDBGTest, GeParseDbgCaseWithNoDbgFile) {
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
   EXPECT_CALL(RtStubMock::GetInstance(), dlsym(_,_)).Times(2).WillOnce(Return((void *)StopDataDumpMock))
     .WillOnce(Return((void *)StopDataDumpMock));
-  const char *filePath = "../test_c/ut/testcase/data/acl.json";
+  const char *filePath = "../tests/test_c/ut/testcase/data/acl.json";
   Status ret = DbgDumpInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
   void *handle = DbgCreateModelHandle();
@@ -395,7 +395,7 @@ TEST_F(UtestGEDBGTest, GeParseDbgCaseWithDumpProcessMallocFail) {
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
   EXPECT_CALL(RtStubMock::GetInstance(), dlsym(_,_)).Times(2).WillOnce(Return((void *)StopDataDumpMock))
     .WillOnce(Return((void *)StopDataDumpMock));
-  const char *filePath = "../test_c/ut/testcase/data/acl.json";
+  const char *filePath = "../tests/test_c/ut/testcase/data/acl.json";
   Status ret = DbgDumpInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
   rtMdlLoad_t mdlLoad;
@@ -467,7 +467,7 @@ TEST_F(UtestGEDBGTest, GeParseDbgCaseWithSetDumpFlagError) {
   EXPECT_CALL(RtStubMock::GetInstance(), rtSetTaskDescDumpFlag(_,_,_)).Times(2).WillOnce(Return(-1)).WillOnce(Return(RT_ERROR_NONE));
   EXPECT_CALL(RtStubMock::GetInstance(), rtMsgSend(_,_,_,_,_)).Times(4).WillOnce(Return(-1)).WillOnce(Return(RT_ERROR_NONE)).WillOnce(Return(-1))
     .WillOnce(Return(RT_ERROR_NONE));
-  const char *filePath = "../test_c/ut/testcase/data/acl.json";
+  const char *filePath = "../tests/test_c/ut/testcase/data/acl.json";
   Status ret = DbgDumpInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
   void *handle0 = DbgCreateModelHandle();
@@ -546,7 +546,7 @@ TEST_F(UtestGEDBGTest, GeParseDbgCaseWithDumpProcessMemcpyFail) {
   EXPECT_CALL(RtStubMock::GetInstance(), dlsym(_,_)).Times(2).WillOnce(Return((void *)StopDataDumpMock))
     .WillOnce(Return((void *)StopDataDumpMock));
   EXPECT_CALL(RtStubMock::GetInstance(), rtSetTaskDescDumpFlag(_,_,_)).Times(1).WillOnce(Return(RT_ERROR_NONE));
-  const char *filePath = "../test_c/ut/testcase/data/aclCase8.json";
+  const char *filePath = "../tests/test_c/ut/testcase/data/aclCase8.json";
   Status ret = DbgDumpInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
   void *handle = DbgCreateModelHandle();
@@ -597,7 +597,7 @@ TEST_F(UtestGEDBGTest, GeParseDbgCaseUnnormal) {
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
   EXPECT_CALL(RtStubMock::GetInstance(), dlsym(_,_)).Times(2).WillOnce(Return((void *)StopDataDumpMock))
     .WillOnce(Return((void *)StopDataDumpMock));
-  const char *filePath = "../test_c/ut/testcase/data/aclCase8.json";
+  const char *filePath = "../tests/test_c/ut/testcase/data/aclCase8.json";
   Status ret = DbgDumpInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
   void *handle = DbgCreateModelHandle();
@@ -632,7 +632,7 @@ TEST_F(UtestGEDBGTest, GeOpNameMatchOpErr) {
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
   EXPECT_CALL(RtStubMock::GetInstance(), dlsym(_,_)).Times(2).WillOnce(Return((void *)StopDataDumpMock))
     .WillOnce(Return((void *)StopDataDumpMock));
-  const char *filePath = "../test_c/ut/testcase/data/acl.json";
+  const char *filePath = "../tests/test_c/ut/testcase/data/acl.json";
   Status ret = DbgDumpInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
   const char *opName = "concatv2";
@@ -658,7 +658,7 @@ TEST_F(UtestGEDBGTest, GeOpNameMatchOpMallocErr) {
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
   EXPECT_CALL(RtStubMock::GetInstance(), dlsym(_,_)).Times(2).WillOnce(Return((void *)StopDataDumpMock))
     .WillOnce(Return((void *)StopDataDumpMock));
-  const char *filePath = "../test_c/ut/testcase/data/acl.json";
+  const char *filePath = "../tests/test_c/ut/testcase/data/acl.json";
   Status ret = DbgDumpInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
   const char *opName = "concatv2";
@@ -684,7 +684,7 @@ TEST_F(UtestGEDBGTest, GeOpNameMatchNull) {
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
   EXPECT_CALL(RtStubMock::GetInstance(), dlsym(_,_)).Times(2).WillOnce(Return((void *)StopDataDumpMock))
     .WillOnce(Return((void *)StopDataDumpMock));
-  const char *filePath = "../test_c/ut/testcase/data/acl.json";
+  const char *filePath = "../tests/test_c/ut/testcase/data/acl.json";
   Status ret = DbgDumpInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
   const char *mdlName = "concat_nano";
@@ -704,7 +704,7 @@ TEST_F(UtestGEDBGTest, GeOpNameMatchMdlErr) {
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
   EXPECT_CALL(RtStubMock::GetInstance(), dlsym(_,_)).Times(2).WillOnce(Return((void *)StopDataDumpMock))
     .WillOnce(Return((void *)StopDataDumpMock));
-  const char *filePath = "../test_c/ut/testcase/data/acl.json";
+  const char *filePath = "../tests/test_c/ut/testcase/data/acl.json";
   Status ret = DbgDumpInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
   const char *opName = "concatv2";
@@ -726,7 +726,7 @@ TEST_F(UtestGEDBGTest, GeOpNameMatchSuccess) {
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
   EXPECT_CALL(RtStubMock::GetInstance(), dlsym(_,_)).Times(2).WillOnce(Return((void *)StopDataDumpMock))
     .WillOnce(Return((void *)StopDataDumpMock));
-  const char *filePath = "../test_c/ut/testcase/data/aclCase6.json";
+  const char *filePath = "../tests/test_c/ut/testcase/data/aclCase6.json";
   Status ret = DbgDumpInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
   const char *opName = "concatv2";
@@ -741,7 +741,7 @@ TEST_F(UtestGEDBGTest, GeOpNameMatchSuccess) {
 }
 
 TEST_F(UtestGEDBGTest, GeDumpPostProcessCaseWithFormatErr) {
-  const char *filePath4 = "../test_c/ut/testcase/data/aclCase4.json";
+  const char *filePath4 = "../tests/test_c/ut/testcase/data/aclCase4.json";
   Status ret = DbgDumpInit(filePath4);
   ASSERT_EQ(ret, SUCCESS);
   uint32_t modelId;
@@ -790,7 +790,7 @@ TEST_F(UtestGEDBGTest, GeDumpPostProcessCaseWithDumpOn) {
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
   EXPECT_CALL(RtStubMock::GetInstance(), dlsym(_,_)).Times(2).WillOnce(Return((void *)StopDataDumpMock))
     .WillOnce(Return((void *)StopDataDumpMock));
-  const char *filePath = "../test_c/ut/testcase/data/aclCase7.json";
+  const char *filePath = "../tests/test_c/ut/testcase/data/aclCase7.json";
   Status ret = DbgDumpInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
   void *handle = DbgCreateModelHandle();
@@ -855,7 +855,7 @@ TEST_F(UtestGEDBGTest, GeDumpOverFlowCaseWithEmptyList) {
   EXPECT_CALL(RtStubMock::GetInstance(), dlsym(_,_)).Times(2).WillOnce(Return((void *)StopDataDumpMock))
     .WillOnce(Return((void *)StopDataDumpMock));
   EXPECT_CALL(RtStubMock::GetInstance(), rtMsgSend(_,_,_,_,_)).Times(2).WillOnce(Return(RT_ERROR_NONE)).WillOnce(Return(RT_ERROR_NONE));
-  const char *filePath = "../test_c/ut/testcase/data/aclCase9.json";
+  const char *filePath = "../tests/test_c/ut/testcase/data/aclCase9.json";
   Status ret = DbgDumpInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
   void *handle = DbgCreateModelHandle();
@@ -892,7 +892,7 @@ TEST_F(UtestGEDBGTest, GeDumpOverFlowCaseWithNoList) {
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
   EXPECT_CALL(RtStubMock::GetInstance(), dlsym(_,_)).Times(2).WillOnce(Return((void *)StopDataDumpMock))
     .WillOnce(Return((void *)StopDataDumpMock));
-  const char *filePath = "../test_c/ut/testcase/data/aclCase10.json";
+  const char *filePath = "../tests/test_c/ut/testcase/data/aclCase10.json";
   Status ret = DbgDumpInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
   ret = DbgDumpDeInit();
@@ -900,7 +900,7 @@ TEST_F(UtestGEDBGTest, GeDumpOverFlowCaseWithNoList) {
 }
 
 TEST_F(UtestGEDBGTest, GeDumpOverFlowCaseWithNormalList) {
-  const char *filePath = "../test_c/ut/testcase/data/aclCase13.json";
+  const char *filePath = "../tests/test_c/ut/testcase/data/aclCase13.json";
   Status ret = DbgDumpInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
   ret = DbgDumpDeInit();
@@ -943,7 +943,7 @@ TEST_F(UtestGEDBGTest, GeDumpExceptionCaseWithSwitchOff) {
   EXPECT_CALL(RtStubMock::GetInstance(), dlsym(_,_)).Times(2).WillOnce(Return((void *)StopDataDumpMock))
     .WillOnce(Return((void *)StopDataDumpMock));
   EXPECT_CALL(RtStubMock::GetInstance(), rtMsgSend(_,_,_,_,_)).Times(2).WillOnce(Return(RT_ERROR_NONE)).WillOnce(Return(RT_ERROR_NONE));
-  const char *filePath = "../test_c/ut/testcase/data/aclCase11.json";
+  const char *filePath = "../tests/test_c/ut/testcase/data/aclCase11.json";
   Status ret = DbgDumpInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
   void *handle = DbgCreateModelHandle();
@@ -966,7 +966,7 @@ TEST_F(UtestGEDBGTest, GeDumpExceptionCaseWithSwitchOff) {
 }
 
 TEST_F(UtestGEDBGTest, GeDumpExceptionCaseWithSwitchOn) {
-  const char *filePath = "../test_c/ut/testcase/data/aclCase14.json";
+  const char *filePath = "../tests/test_c/ut/testcase/data/aclCase14.json";
   Status ret = DbgDumpInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
   ret = DbgDumpDeInit();
@@ -980,7 +980,7 @@ TEST_F(UtestGEDBGTest, GeDumpNormal) {
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
   EXPECT_CALL(RtStubMock::GetInstance(), dlsym(_,_)).Times(2).WillOnce(Return((void *)StopDataDumpMock))
     .WillOnce(Return((void *)StopDataDumpMock));
-  const char *filePath = "../test_c/ut/testcase/data/aclCase12.json";
+  const char *filePath = "../tests/test_c/ut/testcase/data/aclCase12.json";
   Status ret = DbgDumpInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
   ret = DbgDumpDeInit();

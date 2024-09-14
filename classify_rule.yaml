@@ -91,7 +91,7 @@ ge_executor_c:
       - inc/framework/executor_c/
     unrelease:
       - scripts/build_executor_c.sh
-      - test_c
+      - tests/test_c
   llt:
     ut_check:true
     st_check:true

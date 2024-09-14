@@ -100,7 +100,7 @@ TEST_F(UtestGEProfilingTest, profiling_so_unnormal) {
   void *ptr = &testNum;
   EXPECT_CALL(RtStubMock::GetInstance(), dlopen(_, _)).Times(1).WillOnce(Return(nullptr));
   EXPECT_CALL(RtStubMock::GetInstance(), dlerror()).Times(1).WillOnce(Return(nullptr));
-  const char *filePath = "../test_c/ut/testcase/executor/data/acl_profiling.json";
+  const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling.json";
   uint32_t len;
   Status ret = DbgInit(filePath);
   ASSERT_NE(ret, SUCCESS);
@@ -132,7 +132,7 @@ TEST_F(UtestGEProfilingTest, profiling_so_test_with_null_initFunc) {
       .WillOnce(Return(nullptr));
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
 
-  const char *filePath = "../test_c/ut/testcase/executor/data/acl_profiling.json";
+  const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling.json";
   Status ret = DbgInit(filePath);
   ASSERT_NE(ret, SUCCESS);
 
@@ -150,7 +150,7 @@ TEST_F(UtestGEProfilingTest, profiling_so_test_with_null_callbackFunc) {
       .WillOnce(Return(nullptr));
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
 
-  const char *filePath = "../test_c/ut/testcase/executor/data/acl_profiling.json";
+  const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling.json";
   Status ret = DbgInit(filePath);
   ASSERT_NE(ret, SUCCESS);
 
@@ -169,7 +169,7 @@ TEST_F(UtestGEProfilingTest, profiling_so_test_with_null_hashFunc) {
       .WillOnce(Return(nullptr));
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
 
-  const char *filePath = "../test_c/ut/testcase/executor/data/acl_profiling.json";
+  const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling.json";
   Status ret = DbgInit(filePath);
   ASSERT_NE(ret, SUCCESS);
 
@@ -189,7 +189,7 @@ TEST_F(UtestGEProfilingTest, profiling_so_test_with_null_timeFunc) {
       .WillOnce(Return(nullptr));
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
 
-  const char *filePath = "../test_c/ut/testcase/executor/data/acl_profiling.json";
+  const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling.json";
   Status ret = DbgInit(filePath);
   ASSERT_NE(ret, SUCCESS);
 
@@ -210,7 +210,7 @@ TEST_F(UtestGEProfilingTest, profiling_so_test_with_null_reportFunc) {
       .WillOnce(Return(nullptr));
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
 
-  const char *filePath = "../test_c/ut/testcase/executor/data/acl_profiling.json";
+  const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling.json";
   Status ret = DbgInit(filePath);
   ASSERT_NE(ret, SUCCESS);
 
@@ -232,7 +232,7 @@ TEST_F(UtestGEProfilingTest, profiling_so_test_with_null_finalizeFunc) {
       .WillOnce(Return(nullptr));
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
 
-  const char *filePath = "../test_c/ut/testcase/executor/data/acl_profiling.json";
+  const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling.json";
   Status ret = DbgInit(filePath);
   ASSERT_NE(ret, SUCCESS);
 
@@ -255,7 +255,7 @@ TEST_F(UtestGEProfilingTest, profiling_so_test_with_null_deviceFunc) {
       .WillOnce(Return(nullptr));
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
 
-  const char *filePath = "../test_c/ut/testcase/executor/data/acl_profiling.json";
+  const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling.json";
   Status ret = DbgInit(filePath);
   ASSERT_NE(ret, SUCCESS);
 
@@ -277,7 +277,7 @@ TEST_F(UtestGEProfilingTest, profiling_so_test_with_unnormal_callbackFunc) {
       .WillOnce(Return((void *)msprof_deinit))
       .WillOnce(Return((void *)msprof_notify));
 
-  const char *filePath = "../test_c/ut/testcase/executor/data/acl_profiling.json";
+  const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling.json";
   Status ret = DbgInit(filePath);
   ASSERT_NE(ret, SUCCESS);
 
@@ -300,10 +300,10 @@ TEST_F(UtestGEProfilingTest, profiling_so_test_with_unnormal_initFunc) {
       .WillOnce(Return((void *)msprof_deinit))
       .WillOnce(Return((void *)msprof_notify));
 
-  const char *filePath = "../test_c/ut/testcase/executor/data/acl_profiling.json";
+  const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling.json";
   Status ret = DbgInit(filePath);
   ASSERT_NE(ret, SUCCESS);
-  
+
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
   ret = DbgDeInit();
   ASSERT_EQ(ret, SUCCESS);
@@ -322,7 +322,7 @@ TEST_F(UtestGEProfilingTest, profiling_so_test_with_invalid_reportFunc) {
       .WillOnce(Return(nullptr)); // test reportFunc is null
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
 
-  const char *filePath = "../test_c/ut/testcase/executor/data/acl_profiling.json";
+  const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling.json";
   Status ret = DbgInit(filePath);
   uint32_t modelId = 0;
   char om[] = "concat_nano";
@@ -347,7 +347,7 @@ TEST_F(UtestGEProfilingTest, profiling_so_test_with_null_handle) {
       .WillOnce(Return((void *)msprof_deinit))
       .WillOnce(Return((void *)msprof_notify));
 
-  const char *filePath = "../test_c/ut/testcase/executor/data/acl_profiling.json";
+  const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling.json";
   Status ret = DbgInit(filePath);
 
   uint32_t modelId = 0;
@@ -374,7 +374,7 @@ TEST_F(UtestGEProfilingTest, profiling_so_test_with_unnormal_deinitFunc) {
       .WillOnce(Return((void *)msprof_deinit_unnormal))
       .WillOnce(Return((void *)msprof_notify));
 
-  const char *filePath = "../test_c/ut/testcase/executor/data/acl_profiling.json";
+  const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling.json";
   Status ret = DbgInit(filePath);
 
   EXPECT_CALL(RtStubMock::GetInstance(), dlclose(_)).Times(1).WillOnce(Return(0));
@@ -396,7 +396,7 @@ TEST_F(UtestGEProfilingTest, profiling_so_test_with_unnormal_notifyFunc) {
       .WillOnce(Return((void *)msprof_deinit))
       .WillOnce(Return((void *)msprof_notify_unnormal));
 
-  const char *filePath = "../test_c/ut/testcase/executor/data/acl_profiling.json";
+  const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling.json";
   Status ret = DbgInit(filePath);
 
   ret = DbgNotifySetDevice(0, 0);
@@ -408,7 +408,7 @@ TEST_F(UtestGEProfilingTest, profiling_so_test_with_unnormal_notifyFunc) {
 }
 
 TEST_F(UtestGEProfilingTest, profiling_so_with_unnormal_jsonConfig) {
-  const char *filePath = "../test_c/ut/testcase/executor/data/acl_profiling_unnormal.json";
+  const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling_unnormal.json";
   Status ret = DbgInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
 }
@@ -427,7 +427,7 @@ TEST_F(UtestGEProfilingTest, profiling_so_normal) {
       .WillOnce(Return((void *)msprof_deinit))
       .WillOnce(Return((void *)msprof_notify));
 
-  const char *filePath = "../test_c/ut/testcase/executor/data/acl_profiling.json";
+  const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling.json";
   uint32_t len;
   Status ret = DbgInit(filePath);
   ASSERT_EQ(ret, SUCCESS);

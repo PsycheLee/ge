@@ -86,7 +86,7 @@ TEST_F(DbgLiteOSTest, profiling_static_callback) {
 TEST_F(DbgLiteOSTest, profiling_static_unnormal) {
   int testNum = 1;
   void *ptr = &testNum;
-  const char *filePath = "../test_c/ut/testcase/executor/data/acl_profiling1.json";
+  const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling1.json";
   uint32_t len;
   Status ret = DbgProfInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
@@ -112,13 +112,13 @@ TEST_F(DbgLiteOSTest, profiling_static_unnormal) {
 TEST_F(DbgLiteOSTest, profiling_static_normal) {
   int testNum = 1;
   void *ptr = &testNum;
-  char buf[80];  
-  getcwd(buf,sizeof(buf));  
+  char buf[80];
+  getcwd(buf,sizeof(buf));
   printf("current working directory: %s\n", buf);
   fflush(stdout);
 
   std::string str = buf;
-	
+
 	std::cout << str << std::endl;
   std::cerr << str << std::endl;
 
@@ -127,7 +127,7 @@ TEST_F(DbgLiteOSTest, profiling_static_normal) {
   EXPECT_CALL(DbgStubMock::GetInstance(), MsprofReportAdditionalInfo(_,_,_)).Times(1).WillOnce(Return(SUCCESS));
   EXPECT_CALL(DbgStubMock::GetInstance(), MsprofFinalize()).Times(1).WillOnce(Return(SUCCESS));
   EXPECT_CALL(DbgStubMock::GetInstance(), MsprofNotifySetDevice(_,_,_)).Times(1).WillOnce(Return(SUCCESS));
-  const char *filePath = "../test_c/ut/testcase/executor/data/acl_profiling.json";
+  const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling.json";
   uint32_t len;
   Status ret = DbgProfInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
@@ -156,7 +156,7 @@ TEST_F(DbgLiteOSTest, profiling_static_callback_unnormal) {
   EXPECT_CALL(DbgStubMock::GetInstance(), MsprofReportAdditionalInfo(_,_,_)).Times(1).WillOnce(Return(SUCCESS));
   EXPECT_CALL(DbgStubMock::GetInstance(), MsprofFinalize()).Times(1).WillOnce(Return(SUCCESS));
   EXPECT_CALL(DbgStubMock::GetInstance(), MsprofNotifySetDevice(_,_,_)).Times(1).WillOnce(Return(SUCCESS));
-  const char *filePath = "../test_c/ut/testcase/executor/data/acl_profiling.json";
+  const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling.json";
   uint32_t len;
   Status ret = DbgProfInit(filePath);
   ASSERT_NE(ret, SUCCESS);
@@ -186,7 +186,7 @@ TEST_F(DbgLiteOSTest, profiling_static_init_unnormal) {
   EXPECT_CALL(DbgStubMock::GetInstance(), MsprofReportAdditionalInfo(_,_,_)).Times(1).WillOnce(Return(SUCCESS));
   EXPECT_CALL(DbgStubMock::GetInstance(), MsprofFinalize()).Times(1).WillOnce(Return(SUCCESS));
   EXPECT_CALL(DbgStubMock::GetInstance(), MsprofNotifySetDevice(_,_,_)).Times(1).WillOnce(Return(SUCCESS));
-  const char *filePath = "../test_c/ut/testcase/executor/data/acl_profiling.json";
+  const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling.json";
   uint32_t len;
   Status ret = DbgProfInit(filePath);
   ASSERT_NE(ret, SUCCESS);
@@ -216,7 +216,7 @@ TEST_F(DbgLiteOSTest, profiling_static_report_unnormal) {
   EXPECT_CALL(DbgStubMock::GetInstance(), MsprofReportAdditionalInfo(_,_,_)).Times(1).WillOnce(Return(-1));
   EXPECT_CALL(DbgStubMock::GetInstance(), MsprofFinalize()).Times(1).WillOnce(Return(SUCCESS));
   EXPECT_CALL(DbgStubMock::GetInstance(), MsprofNotifySetDevice(_,_,_)).Times(1).WillOnce(Return(SUCCESS));
-  const char *filePath = "../test_c/ut/testcase/executor/data/acl_profiling.json";
+  const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling.json";
   uint32_t len;
   Status ret = DbgProfInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
@@ -246,7 +246,7 @@ TEST_F(DbgLiteOSTest, profiling_static_setdevice_unnormal) {
   EXPECT_CALL(DbgStubMock::GetInstance(), MsprofReportAdditionalInfo(_,_,_)).Times(1).WillOnce(Return(SUCCESS));
   EXPECT_CALL(DbgStubMock::GetInstance(), MsprofFinalize()).Times(1).WillOnce(Return(SUCCESS));
   EXPECT_CALL(DbgStubMock::GetInstance(), MsprofNotifySetDevice(_,_,_)).Times(1).WillOnce(Return(-1));
-  const char *filePath = "../test_c/ut/testcase/executor/data/acl_profiling.json";
+  const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling.json";
   uint32_t len;
   Status ret = DbgProfInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
@@ -276,7 +276,7 @@ TEST_F(DbgLiteOSTest, profiling_static_finalize_unnormal) {
   EXPECT_CALL(DbgStubMock::GetInstance(), MsprofReportAdditionalInfo(_,_,_)).Times(1).WillOnce(Return(SUCCESS));
   EXPECT_CALL(DbgStubMock::GetInstance(), MsprofFinalize()).Times(1).WillOnce(Return(-1));
   EXPECT_CALL(DbgStubMock::GetInstance(), MsprofNotifySetDevice(_,_,_)).Times(1).WillOnce(Return(SUCCESS));
-  const char *filePath = "../test_c/ut/testcase/executor/data/acl_profiling.json";
+  const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling.json";
   uint32_t len;
   Status ret = DbgProfInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
