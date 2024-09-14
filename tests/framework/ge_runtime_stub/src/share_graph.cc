@@ -1461,6 +1461,65 @@ ComputeGraphPtr ShareGraph::BuildSingleHcclNodeGraph(const std::string &node_typ
 
 /*
  *
+ *    netoutput
+ *       |
+ *   hcomreduce
+ *      /
+ *     add1
+ *    /  \
+ * data1  data2
+ */
+ComputeGraphPtr ShareGraph::BuildTwoHcclNodeGraph(const std::string &node_type,
+                                                     std::vector<std::initializer_list<int64_t>> shape,
+                                                     std::vector<std::initializer_list<int64_t>> min_shape,
+                                                     std::vector<std::initializer_list<int64_t>> max_shape) {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")->NODE("add1", node_type)->NODE("hcom_reduce", node_type)
+        ->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("add1", node_type));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[0]);
+  SetShapeRangeNoStorage(data1->GetOpDesc(), min_shape[0], max_shape[0]);
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+
+  auto data2 = graph->FindNode("data2");
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
+  SetNoStorage(data2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[0]);
+  SetShapeRangeNoStorage(data2->GetOpDesc(), min_shape[0], max_shape[0]);
+  data2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+
+  auto add1 = graph->FindNode("add1");
+  add1->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  add1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(add1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[1]);
+  SetShapeRangeNoStorage(add1->GetOpDesc(), min_shape[1], max_shape[1]);
+  AttrUtils::SetInt(add1->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 4);
+  AddCompileResult(add1, false);
+
+  auto hcom_reduce = graph->FindNode("hcom_reduce");
+  hcom_reduce->GetOpDesc()->MutableAllInputName() = {{"x1", 0}};
+  hcom_reduce->GetOpDesc()->SetOpKernelLibName("ops_kernel_info_hccl");
+  SetNoStorage(hcom_reduce->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[1]);
+  SetShapeRangeNoStorage(hcom_reduce->GetOpDesc(), min_shape[1], max_shape[1]);
+  AttrUtils::SetInt(hcom_reduce->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 1);
+  int32_t root_id = 0;
+  AttrUtils::SetInt(hcom_reduce->GetOpDesc(), HCOM_ATTR_ROOT_RANK, root_id);
+
+  auto noutput = graph->FindNode("NetOutput");
+  SetNoStorage(noutput->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[2]);
+  SetShapeRangeNoStorage(noutput->GetOpDesc(), min_shape[2], max_shape[2]);
+
+  graph->FindNode("NetOutput")->GetOpDesc()->SetSrcName({"hcom_reduce"});
+  graph->FindNode("NetOutput")->GetOpDesc()->SetSrcIndex({0});
+  return graph;
+}
+
+/*
+ *
  *  count   seed   mean   stddev
  *       \   \      /     /
  *           randomnormal
