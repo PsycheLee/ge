@@ -6756,13 +6756,13 @@ ge::ComputeGraphPtr ShareGraph::IFASingleGraph() {
     CHAIN(NODE(data0)->NODE(ifa)->NODE("netoutput", "NetOutput"));
     CHAIN(NODE(data1)->EDGE(0, 1)->NODE(ifa));
     CHAIN(NODE(data2)->EDGE(0, 2)->NODE(ifa));
-    CHAIN(NODE(data2)->EDGE(0, 3)->NODE(ifa));
-    CHAIN(NODE(data2)->EDGE(0, 4)->NODE(ifa));
-    CHAIN(NODE(data2)->EDGE(0, 5)->NODE(ifa));
-    CHAIN(NODE(data2)->EDGE(0, 6)->NODE(ifa));
-    CHAIN(NODE(data2)->EDGE(0, 9)->NODE(ifa));
-    CHAIN(NODE(data2)->EDGE(0, 15)->NODE(ifa));
-    CHAIN(NODE(data2)->EDGE(0, 16)->NODE(ifa));
+    CHAIN(NODE(data3)->EDGE(0, 3)->NODE(ifa));
+    CHAIN(NODE(data4)->EDGE(0, 4)->NODE(ifa));
+    CHAIN(NODE(data5)->EDGE(0, 5)->NODE(ifa));
+    CHAIN(NODE(data6)->EDGE(0, 6)->NODE(ifa));
+    CHAIN(NODE(data7)->EDGE(0, 9)->NODE(ifa));
+    CHAIN(NODE(data8)->EDGE(0, 15)->NODE(ifa));
+    CHAIN(NODE(data9)->EDGE(0, 16)->NODE(ifa));
   };
 
   auto graph = ToComputeGraph(test);
