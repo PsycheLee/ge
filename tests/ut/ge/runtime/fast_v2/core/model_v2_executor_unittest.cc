@@ -27,7 +27,6 @@
 #include "framework/runtime/executor_option/multi_thread_executor_option.h"
 #include "core/executor/multi_thread_topological/executor/schedule/producer/task_producer_factory.h"
 #include "graph/ge_context.h"
-#include "depends/tprt/src/tprt_stub.h"
 #include "graph/utils/graph_dump_utils.h"
 #include "framework/runtime/model_rt_var_manager.h"
 
@@ -582,35 +581,6 @@ TEST_F(ExecutorUnitTest, TestHostCacheCapacityEnv_nook) {
   unsetenv(kEnableHostCache);
 }
 
-TEST_F(ExecutorUnitTest, TprtGraphExecutor_Success){
-  auto exe_graph_with_root_model = BuildExeGraphFromSingleNode();
-  auto exe_graph = exe_graph_with_root_model.exe_graph;
-  ASSERT_NE(exe_graph, nullptr);
-  ge::DumpGraph(exe_graph.get(), "ExecutorBuilder_ExeGraph");
-
-  GertRuntimeStub stub;
-  stub.GetSlogStub().SetLevel(3);
-  stub.GetKernelStub().AllKernelRegisteredAndSuccess();
-
-  auto option = MultiThreadExecutorOption(ExecutorType::kTprt, 2U);
-  auto model_executor = ModelV2Executor::Create(exe_graph, option, exe_graph_with_root_model.root_model);
-
-  ASSERT_NE(model_executor, nullptr);
-  ASSERT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
-
-  auto outputs = FakeTensors({2}, 1);
-  auto input0 =
-      FakeValue<Tensor>(Tensor{{{256}, {256}}, {ge::FORMAT_ND, ge::FORMAT_ND, {}}, kOnDeviceHbm, ge::DT_FLOAT16, 0});
-  auto input1 =
-      FakeValue<Tensor>(Tensor{{{256}, {256}}, {ge::FORMAT_ND, ge::FORMAT_ND, {}}, kOnDeviceHbm, ge::DT_FLOAT16, 0});
-  auto input2 = FakeValue<uint64_t>(0);
-
-  ASSERT_EQ(
-      model_executor->Execute({input2.value}, std::vector<Tensor *>({input0.holder.get(), input1.holder.get()}).data(),
-                              2, reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
-      ge::GRAPH_SUCCESS);
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-}
 TEST_F(ExecutorUnitTest, ExecutorArg_IndexCorrect) {
   ASSERT_EQ(static_cast<int32_t>(ExecuteArgIndex::kNum), 4);
   ASSERT_EQ(static_cast<int32_t>(ExecuteArgIndex::kNotifies), -4);

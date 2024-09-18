@@ -190,7 +190,6 @@ list(APPEND STUB_LIBS
     hccl_stub
     qos_manager_stub
     error_manager_stub
-    tprt_stub
     ascend_protobuf
     json
 )
@@ -405,5 +404,4 @@ stub_module(error_manager metadef_graph)
 stub_module(register metadef_graph)
 stub_module(exe_graph metadef_graph)
 stub_module(qos_manager qos_manager_stub)
-stub_module(tprt tprt_stub)
 
