@@ -122,7 +122,6 @@ add_subdirectory(runtime)
 add_subdirectory(compiler)
 add_subdirectory(executor)
 add_subdirectory(runner)
-add_subdirectory(executor_c)
 add_subdirectory(python)
 add_subdirectory(parser)
 

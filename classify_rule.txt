@@ -22,7 +22,7 @@ test/engines/cpueng
 test/engines/dvppeng
 
 [ge_executor_c]
-executor_c
+runtime/c
 
 [ge_executor_c_llt]
 tests/test_c/ut/testcase/executor
