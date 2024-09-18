@@ -1315,7 +1315,7 @@ void InitMixL2DefForIFA(const ComputeGraphPtr &graph, domi::FftsPlusCtxDef &ctx_
   mixctx_def->add_task_addr(0);              // tiling
   mixctx_def->add_task_addr(0);              // hidden_input
 
-  mixctx_def->set_args_format("{#12345}{ffts_addr}{}{i0}{i_desc1}{i_desc2}{i4}{o0}{o_desc1}{ws0}{t_ffts.non_tail}{hi.hcom0*}");
+  mixctx_def->set_args_format("{ffts_addr}{#12345}{}{i0}{i_desc1}{i_desc2}{i4}{o0}{o_desc1}{ws0}{t_ffts.non_tail}{hi.hcom0*}");
 
   mixctx_def->set_input_output_count(3);
   mixctx_def->set_save_task_addr(1);

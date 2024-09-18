@@ -3005,7 +3005,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_args_format_graph_load_and_success) {
   EXPECT_EQ(kernel_task_info.Distribute(), SUCCESS);
 
   auto cust_to_relevant = kernel_task_info.cust_to_relevant_offset_;
-  std::map<uint64_t, uint64_t> golden = {{0, 0}, {1, 28}, {2, 29}, {3, 30}, {4, 31}, {5, 3}, {6, 32}, {7, 33}};
+  std::map<uint64_t, uint64_t> golden = {{0, 0}, {1, 18}, {2, 19}, {3, 25}, {4, 26}, {5, 3}, {6, 32}, {7, 33}};
   EXPECT_EQ(golden, cust_to_relevant);
 
   free((void*)args[0].dev_addr);
@@ -3304,7 +3304,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_tiling_sink_graph_load_and_success) {
   EXPECT_EQ(kernel_task_info.Distribute(), SUCCESS);
 
   auto cust_to_relevant = kernel_task_info.cust_to_relevant_offset_;
-  std::map<uint64_t, uint64_t> golden = {{0, 0}, {1, 29}, {2, 30}, {3, 31}, {4, 32}, {5, 3}, {6, 33}, {7, 34}};
+  std::map<uint64_t, uint64_t> golden = {{0, 0}, {1, 19}, {2, 20}, {3, 26}, {4, 27}, {5, 3}, {6, 33}, {7, 34}};
   EXPECT_EQ(golden, cust_to_relevant);
 
   EXPECT_EQ(kernel_task_info.l0_dump_list_.size(), 14UL);

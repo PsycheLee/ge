@@ -725,32 +725,22 @@ Status FftsPlusProtoTransfer::ConstructArgsFromFormat(const domi::FftsPlusMixAic
     }
   }
 
-  const size_t io_size = ffts_plus_args_helper_->GetIoAddrSize();
-  for (const auto &shape : format_holder.shape_infos) {
-    ffts_plus_args_helper_->AppendAbsoluteAddrs(shape, "shape info");
-  }
-
-  GE_ASSERT(format_holder.offset_idx.size() == dynamic_addr_start_idxes.size());
+  GE_ASSERT(format_holder.shape_infos.size() == dynamic_addr_start_idxes.size());
   GE_ASSERT(level1_addr_cnt.size() == dynamic_addr_start_idxes.size());
   GE_ASSERT(level0_addr_idx.size() == dynamic_addr_start_idxes.size());
   for (size_t idx = 0UL; idx < dynamic_addr_start_idxes.size(); ++idx) {
-    GE_ASSERT(format_holder.offset_idx[idx] < format_holder.shape_infos.size());
-    const size_t ptr_offset_idx = io_size + format_holder.offset_idx[idx];
-    GE_ASSERT(ptr_offset_idx < ffts_plus_args_helper_->GetIoAddrSize());
-
-    const uint64_t offset_addr =
-        static_cast<uint64_t>(args_base_ + ptr_offset_idx * sizeof(uint64_t));
-
+    const size_t ptr_offset_idx = ffts_plus_args_helper_->GetIoAddrSize();
+    const uint64_t offset_addr = static_cast<uint64_t>(args_base_ + ptr_offset_idx * sizeof(uint64_t));
     // addr to ptr offset
     GE_ASSERT_SUCCESS(ffts_plus_args_helper_->UpdateIoAddrByIndex(level0_addr_idx[idx], offset_addr));
 
-    // ptr offset to real addr
-    uint64_t ptr_offset =
-      static_cast<uint64_t>((ffts_plus_args_helper_->GetIoAddrSize() - ptr_offset_idx) * sizeof(uint64_t));
-    GE_ASSERT_SUCCESS(ffts_plus_args_helper_->UpdateIoAddrByIndex(ptr_offset_idx, ptr_offset));
+    auto &shape_info = format_holder.shape_infos[idx];
+    for (auto &info : shape_info) {
+      ffts_plus_args_helper_->AppendAbsoluteAddrs(info, "shape_info");
+    }
 
-    GELOGI("Node[%s] io desc idx[%zu], io desc val[%lu], offset idx[%zu], offset val[%lu], level1 addr cnt[%zu]",
-      op_desc_->GetNamePtr(), level0_addr_idx[idx], offset_addr, ptr_offset_idx, ptr_offset, level1_addr_cnt[idx]);
+    GELOGI("Node[%s] io desc idx[%zu], io desc val[%lu], offset idx[%zu], level1 addr cnt[%zu]", op_desc_->GetNamePtr(),
+           level0_addr_idx[idx], offset_addr, ptr_offset_idx, level1_addr_cnt[idx]);
     for (size_t dyn_idx = 0UL; dyn_idx < level1_addr_cnt[idx]; ++dyn_idx) {
       const int32_t dyn_addr_idx = static_cast<int32_t>(dyn_idx + dynamic_addr_start_idxes[idx].first);
       GE_ASSERT(dyn_addr_idx < ctx_def.task_addr_size(), "addr index:[%d] is out of range", dyn_addr_idx);
