@@ -354,7 +354,7 @@ void InitKernelTaskDef_TE(const ComputeGraphPtr &graph, domi::ModelTaskDef &mode
 
   kernel_def.set_stub_func("stub_func");
   kernel_def.set_args_size(64);
-  string args(64, '1');
+  string args(64, static_cast<char>(0xFF));
   kernel_def.set_args(args.data(), 64);
 
   context.set_op_index(op_desc->GetId());

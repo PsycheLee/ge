@@ -148,7 +148,8 @@ TEST_F(UtestKernelExTaskInfo, success_kernel_ex_task_info_copy) {
   kernel_ex_def->set_task_info_size(task_info.size());
   kernel_ex_def->set_op_index(0);
   model.op_list_[0] = CreateOpDesc("FrameworkOp", "FrameworkOp");
-
+  MemAllocation not_change_mem_item = {0U, 0U, UINT64_MAX, ge::MemAllocation::Type::ABSOLUTE, 0U};
+  model.logical_mem_allocations_.emplace_back(not_change_mem_item);
   std::vector<uint8_t> args_info(sizeof(STR_FWK_OP_KERNEL) + 10, 0);
   kernel_ex_def->set_args(args_info.data(), args_info.size());
   kernel_ex_def->set_args_size(args_info.size());
