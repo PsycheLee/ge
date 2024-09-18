@@ -1,7 +1,9 @@
 approvers:
-- gegenhua
-reviewers:
-- xchu42
-- sheng-nan
-- ji_chen 
 - wqtshg
+- zhangfan_hq
+reviewers:
+- sheng-nan
+- chengyuan14
+
+options:
+ no_parent_owners: true
