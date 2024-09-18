@@ -2382,17 +2382,21 @@ TEST_F(HeterogeneousModelExecutorTest, TestAlignFetchDataOverLimit) {
   ASSERT_EQ(default_executor_->data_aligner_map_.size(), 1);
   auto aligner = default_executor_->data_aligner_map_.begin()->second;
   ExchangeService::MsgInfo msg_info{};
-  ExchangeService::ControlInfo control_info{};
-  control_info.msg_info = &msg_info;
   msg_info.start_time = 123;
   msg_info.ret_code = 999;
   msg_info.trans_id = 100;
   GeTensor tensor;
-  EXPECT_EQ(aligner->PushAndAlignData(0, control_info, tensor, outputs, info), SUCCESS);
+  TensorWithHeader tensor_with_header{};
+  tensor_with_header.tensor = tensor;
+  tensor_with_header.msg_info = msg_info;
+  bool is_aligned = false;
+  EXPECT_EQ(aligner->PushAndAlignData(0, tensor_with_header, outputs, info, is_aligned), SUCCESS);
   msg_info.trans_id = 101;
-  EXPECT_EQ(aligner->PushAndAlignData(1, control_info, tensor, outputs, info), SUCCESS);
+  tensor_with_header.msg_info = msg_info;
+  EXPECT_EQ(aligner->PushAndAlignData(1, tensor_with_header, outputs, info, is_aligned), SUCCESS);
   msg_info.trans_id = 103;
-  EXPECT_EQ(aligner->PushAndAlignData(0, control_info, tensor, outputs, info), SUCCESS);
+  tensor_with_header.msg_info = msg_info;
+  EXPECT_EQ(aligner->PushAndAlignData(0, tensor_with_header, outputs, info, is_aligned), SUCCESS);
 
   ret = default_executor_->FetchData({}, outputs, info, 1000U);
   ASSERT_EQ(ret, 999);

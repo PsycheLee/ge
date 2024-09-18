@@ -38,7 +38,7 @@ class AlignCacheData {
   bool IsExpire(const std::chrono::steady_clock::time_point &current_time, int32_t timeout) const;
   bool IsEmpty() const;
 
-  Status Push(size_t idx, GeTensor &&data, const ExchangeService::ControlInfo &control_info);
+  Status Push(size_t idx, TensorWithHeader data);
 
   Status Take(std::vector<GeTensor> &data, DataFlowInfo &info);
 
@@ -55,8 +55,8 @@ class DataFlowDataAligner {
                       const CheckIgnoreTransIdFunc &check_ignore_trans_id_func);
   ~DataFlowDataAligner();
 
-  Status PushAndAlignData(uint32_t queue_idx, const ExchangeService::ControlInfo &control_info, GeTensor data,
-                          std::vector<GeTensor> &output, DataFlowInfo &info);
+  Status PushAndAlignData(uint32_t queue_idx, TensorWithHeader tensor_with_header, std::vector<GeTensor> &output,
+                          DataFlowInfo &info, bool &is_aligned);
   uint32_t SelectNextQueueIdx();
 
   Status TryTakeExpiredOrOverLimitData(std::vector<GeTensor> &data, DataFlowInfo &info);
