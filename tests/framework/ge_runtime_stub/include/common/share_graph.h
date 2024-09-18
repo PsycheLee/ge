@@ -80,6 +80,11 @@ struct ShareGraph {
       std::vector<std::initializer_list<int64_t>> shape = {{-1}, {-1}, {-1}},
       std::vector<std::initializer_list<int64_t>> min_shape = {{1}, {1}, {1}},
       std::vector<std::initializer_list<int64_t>> max_shape = {{-1}, {-1}, {-1}});
+  static ge::ComputeGraphPtr BuildTwoHcclNodeGraph(
+      const std::string &node_type = "HcomReduce",
+      std::vector<std::initializer_list<int64_t>> shape = {{-1}, {-1}, {-1}},
+      std::vector<std::initializer_list<int64_t>> min_shape = {{1}, {1}, {1}},
+      std::vector<std::initializer_list<int64_t>> max_shape = {{-1}, {-1}, {-1}});
   static ge::ComputeGraphPtr BuildAiCoreThirdClassNodeGraph();
   static ge::ComputeGraphPtr BuildTwoAddNodeGraph();
   static ge::ComputeGraphPtr BuildStaticTwoAddNodeGraph();

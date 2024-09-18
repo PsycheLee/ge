@@ -76,8 +76,8 @@ add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/st/testcase/test_single_op.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_stream_allocator.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_ge_ir_build.cc"
-     "${AIR_CODE_DIR}/tests/st/testcase/test_dynamic_graph.cc"
-     "${AIR_CODE_DIR}/tests/st/testcase/test_ge_api.cc"
+    "${AIR_CODE_DIR}/tests/st/testcase/test_dynamic_graph.cc"
+    "${AIR_CODE_DIR}/tests/st/testcase/test_ge_api.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_model_helper.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_profiling_init.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_variable_accelerate.cc"
@@ -108,6 +108,7 @@ add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/st/testcase/test_input_merge_copy.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_concat_notask_pass.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_optimization_option.cc"
+    "${AIR_CODE_DIR}/tests/st/testcase/dump/static_shape/static_shape_dump_test.cc"
 )
 
 add_dependencies(graph_engine_test mdat)

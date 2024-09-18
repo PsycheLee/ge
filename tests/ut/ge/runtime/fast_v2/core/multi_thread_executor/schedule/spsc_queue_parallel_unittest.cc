@@ -73,15 +73,3 @@ TEST_F(SpscQueueParallelUnitTest, should_parallel_exec_by_one_comsumer_and_one_p
   ct.join();
   ASSERT_LE(queue.GetSize(), QUEUE_LENGTH);
 }
-
-#if 0
-// Should be failed when open TSAN !!!
-TEST_F(SpscQueueParallelUnitTest, should_parallel_exec_by_one_producer_and_two_consumer) {
-	std::thread pt(std::mem_fn(&SpscQueueParallelUnitTest::producer), this, items);
-	std::thread ct1(std::mem_fn(&SpscQueueParallelUnitTest::consumer), this, values1);
-	std::thread ct2(std::mem_fn(&SpscQueueParallelUnitTest::consumer), this, values2);
-	pt.join();
-	ct1.join();
-	ct2.join();
-}
-#endif

@@ -43,17 +43,17 @@ class DumpChecker {
     const std::string proto_info(opMappingInfoStr, static_cast<uint64_t>(length));
     OpMappingInfo op_mapping_info;
     GE_ASSERT_TRUE(op_mapping_info.ParseFromString(proto_info));
-    GE_ASSERT_SUCCESS(CheckStreamIdAndTaskId(op_mapping_info));
 
     if (op_mapping_info.flag() == 1U) {
       load_op_mapping_infos_.emplace_back(op_mapping_info, need_unload);
+      GELOGI("Insert LoadOpMappingInfo success, cur size: %u.", load_op_mapping_infos_.size());
     } else if (op_mapping_info.flag() == 0U) {
       unload_op_mapping_infos_.emplace_back(op_mapping_info);
+      GELOGI("Insert UnLoadOpMappingInfo success, cur size: %u.", unload_op_mapping_infos_.size());
     } else {
       GELOGE(FAILED, "[LoadOpMappingInfo] failed, load_flag: %u is invalid", op_mapping_info.flag());
       return PARAM_INVALID;
     }
-    GELOGI("LoadOpMappingInfo success.");
     return ge::SUCCESS;
   }
 
@@ -63,6 +63,11 @@ class DumpChecker {
 
   uint32_t GetUnLoadOpMappingInfoSize() {
     return unload_op_mapping_infos_.size();
+  }
+
+  void ClearAllOpMappingInfos() {
+    load_op_mapping_infos_.clear();
+    unload_op_mapping_infos_.clear();
   }
 
   uint32_t GetOpMappingInfoTaskSize(const std::string op_name) {
@@ -178,17 +183,25 @@ class DumpChecker {
   }
 
   uint64_t GetTaskInputAddr(const std::string op_name, const int32_t input_id) {
-    DumpTask task;
-    if ((GetDumpTaskByOpName(op_name, task) == ge::SUCCESS) && (input_id < task.input().size())) {
-      return task.input(input_id).address();
+    for (auto &load_op_mapping_info : load_op_mapping_infos_) {
+      for (int32_t id = 0; id < load_op_mapping_info.op_mapping_info.task_size(); id++) {
+        const DumpTask &task = load_op_mapping_info.op_mapping_info.task(id);
+        if ((task.op().op_name() == op_name) && (input_id < task.input().size())) {
+          return task.input(input_id).address();
+        }
+      }
     }
     return UINT64_MAX;
   }
 
   uint64_t GetTaskOutputAddr(const std::string op_name, const int32_t output_id) {
-    DumpTask task;
-    if ((GetDumpTaskByOpName(op_name, task) == ge::SUCCESS) && (output_id < task.output().size())) {
-      return task.output(output_id).address();
+    for (auto &load_op_mapping_info : load_op_mapping_infos_) {
+      for (int32_t id = 0; id < load_op_mapping_info.op_mapping_info.task_size(); id++) {
+        const DumpTask &task = load_op_mapping_info.op_mapping_info.task(id);
+        if ((task.op().op_name() == op_name) && (output_id < task.output().size())) {
+          return task.output(output_id).address();
+        }
+      }
     }
     return UINT64_MAX;
   }
@@ -236,8 +249,10 @@ class DumpChecker {
     return true;
   }
 
- private:
-  ge::Status CheckStreamIdAndTaskId(const OpMappingInfo &op_mapping_info) {
+  ge::Status CheckStreamIdAndTaskId(const char_t *opMappingInfoStr, uint32_t length) {
+    const std::string proto_info(opMappingInfoStr, static_cast<uint64_t>(length));
+    OpMappingInfo op_mapping_info;
+    GE_ASSERT_TRUE(op_mapping_info.ParseFromString(proto_info));
     for (int32_t id = 0; id < op_mapping_info.task_size(); id++) {
       if ((op_mapping_info.task(id).stream_id() > UINT16_MAX) ||
          (op_mapping_info.task(id).task_id() > UINT16_MAX)) {
@@ -248,7 +263,7 @@ class DumpChecker {
     }
     return ge::SUCCESS;
   }
-
+ private:
   bool IsOpMappingInfoClearByModelId(OpMappingInfo &op_mapping_info) {
     // 判断上层有没有传递model_id
     if (op_mapping_info.model_id_param_case() == 0) {
@@ -346,17 +361,23 @@ class DumpCheckRuntimeStub : public RuntimeStub {
     char opMappingInfoStr[proto_size + 1];
     opMappingInfoStr[proto_size] = '\0';
     (void)memcpy_s(opMappingInfoStr, proto_size + 1, proto_mem, proto_size);
+    GE_ASSERT_SUCCESS(dump_checker_.CheckStreamIdAndTaskId(opMappingInfoStr, proto_size));
     return dump_checker_.LoadOpMappingInfo(opMappingInfoStr, proto_size, false);
   }
 
-  rtError_t rtFftsPlusTaskLaunchWithFlag(rtFftsPlusTaskInfo_t *fftsPlusTaskInfo, rtStream_t stream, uint32_t flag) {
-    const char_t *opMappingInfoStr = static_cast<const char_t *>(fftsPlusTaskInfo->fftsPlusDumpInfo.loadDumpInfo);
-    uint32_t length = fftsPlusTaskInfo->fftsPlusDumpInfo.loadDumpInfolen;
-    GE_ASSERT_SUCCESS(dump_checker_.LoadOpMappingInfo(opMappingInfoStr, length, true));
+  rtError_t rtGeneralCtrl(uintptr_t *ctrl, uint32_t num, uint32_t type) {
+    GELOGI("Enter rtGeneralCtrl.");
+    if (type == RT_GNL_CTRL_TYPE_FFTS_PLUS_FLAG) {
+      rtFftsPlusTaskInfo_t *task_info = PtrToPtr<void, rtFftsPlusTaskInfo_t>(ValueToPtr(*ctrl));
+      const char_t *opMappingInfoStr = static_cast<const char_t *>(task_info->fftsPlusDumpInfo.loadDumpInfo);
+      uint32_t length = task_info->fftsPlusDumpInfo.loadDumpInfolen;
+      GE_ASSERT_SUCCESS(dump_checker_.LoadOpMappingInfo(opMappingInfoStr, length, true));
 
-    opMappingInfoStr = static_cast<const char_t *>(fftsPlusTaskInfo->fftsPlusDumpInfo.unloadDumpInfo);
-    length = fftsPlusTaskInfo->fftsPlusDumpInfo.unloadDumpInfolen;
-    GE_ASSERT_SUCCESS(dump_checker_.LoadOpMappingInfo(opMappingInfoStr, length));
+      opMappingInfoStr = static_cast<const char_t *>(task_info->fftsPlusDumpInfo.unloadDumpInfo);
+      length = task_info->fftsPlusDumpInfo.unloadDumpInfolen;
+      GE_ASSERT_SUCCESS(dump_checker_.CheckStreamIdAndTaskId(opMappingInfoStr, length));
+      GE_ASSERT_SUCCESS(dump_checker_.LoadOpMappingInfo(opMappingInfoStr, length));
+    }
     return RT_ERROR_NONE;
   }
 
@@ -365,6 +386,12 @@ class DumpCheckRuntimeStub : public RuntimeStub {
       return RT_ERROR_NONE;
     }
     return memcpy_s(dst, dest_max, src, count);
+  }
+
+  rtError_t rtMalloc(void **dev_ptr, uint64_t size, rtMemType_t type, uint16_t moduleId) {
+    *dev_ptr = new uint8_t[size];
+    memset_s(*dev_ptr, size, 0, size);
+    return RT_ERROR_NONE;
   }
 
   DumpChecker &GetDumpChecker() {

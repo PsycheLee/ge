@@ -15,7 +15,7 @@
 namespace gert {
 namespace bg {
 ValueHolderPtr GetModelDesc(const LoweringGlobalData &global_data) {
-  return global_data.GetUniqueValueHolder(GetConstDataTypeStr(ConstDataType::kModelDesc));
+  return global_data.GetUniqueValueHolder(GetConstDataTypeStr(ConstDataType::kModelDescription));
 }
 
 ValueHolderPtr GetSpaceRegistry(const LoweringGlobalData &global_data, ge::OppImplVersion opp_impl_version) {

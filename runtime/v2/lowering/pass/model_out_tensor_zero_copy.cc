@@ -108,11 +108,12 @@ ge::graphStatus AppendInputForAllocNode(ge::FastNode *alloc_node, int32_t output
   GE_ASSERT_NOTNULL(graph);
   auto alloc_input_num = alloc_node->GetDataInNum();
   GE_ASSERT_SUCCESS(ge::FastNodeUtils::AppendInputEdgeInfo(alloc_node, alloc_input_num + 1U));
-  std::stringstream inner_data_name_ss;
+  std::string inner_data_name;
   static std::atomic<uint64_t> id{0U};
-  inner_data_name_ss << "OutputData_" << output_index << "_" << graph->GetName() << "_InnerData_" << id.fetch_add(1U);
-  GELOGI("AppendInputForAllocNode create InnerData:%s", inner_data_name_ss.str().c_str());
-  auto op_desc = ge::MakeShared<ge::OpDesc>(inner_data_name_ss.str(), kInnerData);
+  inner_data_name.append("OutputData_").append(std::to_string(output_index)).append("_").append(graph->GetName())
+                 .append("_InnerData_").append(std::to_string(id.fetch_add(1U)));
+  GELOGI("AppendInputForAllocNode create InnerData:%s", inner_data_name.c_str());
+  auto op_desc = ge::MakeShared<ge::OpDesc>(inner_data_name, kInnerData);
   GE_ASSERT_NOTNULL(op_desc);
   const auto parent_node = graph->GetParentNodeBarePtr();
   GE_ASSERT_NOTNULL(parent_node);

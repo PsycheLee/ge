@@ -283,10 +283,10 @@ ge::graphStatus CollectIoEdges(const ConstantExpressionMotion &cem, const CeNode
 }
 
 ge::FastNode *CreateInnerData(ge::ExecuteGraph *const graph, int64_t index) {
-  std::stringstream name_ss;
   static std::atomic<uint64_t> cem_index{0U};
-  name_ss << "CEM_" << graph->GetName() << "_InnerData_" << cem_index.fetch_add(1U);
-  auto op_desc = ge::MakeShared<ge::OpDesc>(name_ss.str(), kInnerData);
+  std::string name;
+  name.append("CEM_").append(graph->GetName()).append("_InnerData_").append(std::to_string(cem_index.fetch_add(1U)));
+  auto op_desc = ge::MakeShared<ge::OpDesc>(name, kInnerData);
   if (op_desc == nullptr) {
     return nullptr;
   }

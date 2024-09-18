@@ -5119,11 +5119,11 @@ bool DavinciModel::OpNeedPrint(const OpDescPtr &op_desc) const {
 
 void DavinciModel::SaveDfxInfo(const uint32_t op_idx, const domi::TaskDef &task_def, const TaskInfo &task_info) {
   const OpDescPtr &op_desc = GetOpByIndex(op_idx);
-  GELOGD("Start to SaveDfxinfo for op[%s]", op_desc->GetName().c_str());
   if (op_desc == nullptr) {
     GELOGW("Node not found for profiling, index: %u", op_idx);
     return;
   }
+  GELOGD("Start to SaveDfxinfo for op[%s]", op_desc->GetName().c_str());
 
   if (task_info.GetDumpArgs() != 0U) {
     const bool call_dump = (OpNeedDump(op_desc) || OpNeedDumpOnWatcherModel(op_desc->GetName())) &&
