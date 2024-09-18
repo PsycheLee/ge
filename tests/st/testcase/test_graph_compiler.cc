@@ -4048,7 +4048,7 @@ TEST_F(GraphCompilerTest, hccl_sequence_adjust_succ) {
   uint64_t var_size = 0;
   std::map<uint32_t, std::vector<uint64_t>> graphs_mem_info;
   EXPECT_EQ(GetSessionMemInfo(session.GetSessionId(), var_size, graphs_mem_info), SUCCESS);
-  EXPECT_EQ(var_size, 0);
+  EXPECT_TRUE(var_size == 0);
   for (auto item : graphs_mem_info) {
     for (auto mem : item.second) {
       EXPECT_NE(mem, 0);
@@ -4156,7 +4156,7 @@ TEST_F(GraphCompilerTest, test_link_allreduce_to_output) {
         break;
       }
     }
-    EXPECT_EQ(has_ar, true);
+    EXPECT_TRUE(has_ar == true);
   };
 }
 
