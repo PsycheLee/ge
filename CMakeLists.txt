@@ -132,7 +132,7 @@ if (GE_C_DT)
     add_subdirectory(tests/test_c)
 endif ()
 if (ENGINE_DT)
-    add_subdirectory(test)
+    add_subdirectory(tests/engines)
 endif ()
 
 add_custom_target(select_targets)

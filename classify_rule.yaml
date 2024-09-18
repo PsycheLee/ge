@@ -108,7 +108,7 @@ fe:
       - compiler/graphcompiler/CMakeLists.txt
       - compiler/graphcompiler/engines/CMakeLists.txt
     unrelease:
-      - test/engines/nneng
+      - tests/engines/nneng
       - cmake
       - scripts/build.sh
       - scripts/build_fe.sh
@@ -123,7 +123,7 @@ ffts:
     release:
       - compiler/graphcompiler/engines/fftseng
     unrelease:
-      - test/engines/fftseng
+      - tests/engines/fftseng
       - scripts/build_ffts.sh
   llt:
     ut_check:true
@@ -136,7 +136,7 @@ aicpu:
     release:
       - compiler/graphcompiler/engines/cpueng
     unrelease:
-      - test/engines/cpueng
+      - tests/engines/cpueng
   llt:
     ut_check:true
     st_check:true
@@ -148,7 +148,7 @@ dvpp:
     release:
       - compiler/graphcompiler/engines/dvppeng
     unrelease:
-      - test/engines/dvppeng
+      - tests/engines/dvppeng
       - compiler/graphcompiler/engines/dvppeng/ascend910b/dvpp_optimizer_910b.cc
   llt:
     ut_check:true

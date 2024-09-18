@@ -214,15 +214,15 @@ run_llt()
   export ASCEND_OPP_PATH=$ASCEND_INSTALL_PATH/opp
   export PATH=$ASCEND_INSTALL_PATH/compiler/ccec_compiler/bin:$PATH
   export TE_PARALLEL_COMPILER=1
-  cd "${BASEPATH}/build/test/engines/nneng/depends/te_fusion/"
+  cd "${BASEPATH}/build/tests/engines/nneng/depends/te_fusion/"
   ln -sf libte_fusion_stub.so libte_fusion.so
   cd "${BASEPATH}"
   if [ "X$ENABLE_UT" = "Xon" ];then
-    cd "${BASEPATH}/build/test/engines/nneng/"
+    cd "${BASEPATH}/build/tests/engines/nneng/"
     mkdir -p ./ut/plugin/opskernel/fe_config/
     ln -sf ../depends/te_fusion/libte_fusion_stub.so ./ut/libte_fusion.so
     ln -sf ../../../depends/graph_tuner/libgraph_tuner_stub.so ./ut/plugin/opskernel/libgraph_tuner.so
-    cp "${BASEPATH}/compiler/graphcompiler/engines/nneng/optimizer/fe_config/fe.ini" "${BASEPATH}/build/test/engines/nneng/ut/plugin/opskernel/fe_config"
+    cp "${BASEPATH}/compiler/graphcompiler/engines/nneng/optimizer/fe_config/fe.ini" "${BASEPATH}/build/tests/engines/nneng/ut/plugin/opskernel/fe_config"
     cd "${BASEPATH}/../"
     if [ "X$ENABLE_ASAN" = "Xtrue" ];then
       USE_ASAN=`gcc -print-file-name=libasan.so`
@@ -230,9 +230,9 @@ run_llt()
       export ASAN_OPTIONS=detect_leaks=0
     fi
     if [ "X$LLT_FILTER" = "X" ];then
-      ./$AIRDIR/build/test/engines/nneng/ut/fe_ut
+      ./$AIRDIR/build/tests/engines/nneng/ut/fe_ut
     else
-      ./$AIRDIR/build/test/engines/nneng/ut/fe_ut --gtest_filter="$LLT_FILTER"
+      ./$AIRDIR/build/tests/engines/nneng/ut/fe_ut --gtest_filter="$LLT_FILTER"
     fi
     if [ "X$ENABLE_ASAN" = "Xtrue" ];then
       unset LD_PRELOAD
@@ -242,7 +242,7 @@ run_llt()
     then
       cd "${BASEPATH}"
       mkdir "${BASEPATH}/cov_fe_ut/"
-      lcov -c -d build/test/engines/nneng/ut -o cov_fe_ut/tmp.info
+      lcov -c -d build/tests/engines/nneng/ut -o cov_fe_ut/tmp.info
       lcov -r cov_fe_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*'  -o cov_fe_ut/coverage.info
       cd "${BASEPATH}/cov_fe_ut/"
       genhtml coverage.info
@@ -250,22 +250,22 @@ run_llt()
     fi
   fi
   if [ "X$ENABLE_ST" = "Xon" ];then
-    cd "${BASEPATH}/build/test/engines/nneng/"
+    cd "${BASEPATH}/build/tests/engines/nneng/"
     mkdir -p ./st/plugin/opskernel/fe_config/
     ln -sf ../depends/te_fusion/libte_fusion_stub.so ./st/libte_fusion.so
     ln -sf ../../../depends/graph_tuner/libgraph_tuner_stub.so ./st/plugin/opskernel/libgraph_tuner.so
-    cp "${BASEPATH}/compiler/graphcompiler/engines/nneng/optimizer/fe_config/fe.ini" "${BASEPATH}/build/test/engines/nneng/st/plugin/opskernel/fe_config"
+    cp "${BASEPATH}/compiler/graphcompiler/engines/nneng/optimizer/fe_config/fe.ini" "${BASEPATH}/build/tests/engines/nneng/st/plugin/opskernel/fe_config"
     cd "${BASEPATH}/../"
     if [ "X$LLT_FILTER" = "X" ];then
-      ./$AIRDIR/build/test/engines/nneng/st/fe_st
+      ./$AIRDIR/build/tests/engines/nneng/st/fe_st
     else
-      ./$AIRDIR/build/test/engines/nneng/st/fe_st --gtest_filter="$LLT_FILTER"
+      ./$AIRDIR/build/tests/engines/nneng/st/fe_st --gtest_filter="$LLT_FILTER"
     fi
     if [ "X$ENABLE_LLT_COV" = "Xon" ]
     then
       cd "${BASEPATH}"
       mkdir "${BASEPATH}/cov_fe_st/"
-      lcov -c -d build/test/engines/nneng/st -o cov_fe_st/tmp.info
+      lcov -c -d build/tests/engines/nneng/st -o cov_fe_st/tmp.info
       lcov -r cov_fe_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*'  -o cov_fe_st/coverage.info
       cd "${BASEPATH}/cov_fe_st/"
       genhtml coverage.info
@@ -276,19 +276,19 @@ run_llt()
     install_python_stub_file
     echo "---------------- Begin to run fe whole process st ----------------"
     cd "${BASEPATH}/../"
-    ./$AIRDIR/build/test/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeWholeProcess310P3.*
-    ./$AIRDIR/build/test/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeWholeProcess910A.*
-    ./$AIRDIR/build/test/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeWholeProcess910B.*
-    ./$AIRDIR/build/test/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeOmConsistencyCheck.*
-    ./$AIRDIR/build/test/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeWholeProcess310B.*
-    ./$AIRDIR/build/test/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeWholeProcessNano.*
+    ./$AIRDIR/build/tests/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeWholeProcess310P3.*
+    ./$AIRDIR/build/tests/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeWholeProcess910A.*
+    ./$AIRDIR/build/tests/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeWholeProcess910B.*
+    ./$AIRDIR/build/tests/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeOmConsistencyCheck.*
+    ./$AIRDIR/build/tests/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeWholeProcess310B.*
+    ./$AIRDIR/build/tests/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeWholeProcessNano.*
     echo "---------------- Finish the fe whole process st ----------------"
     restore_python_stub_file
     if [ "X$ENABLE_LLT_COV" = "Xon" ]
     then
       cd "${BASEPATH}"
       mkdir "${BASEPATH}/cov_fe_st_whole_process/"
-      lcov -c -d build/test/engines/nneng/st -o cov_fe_st_whole_process/tmp.info
+      lcov -c -d build/tests/engines/nneng/st -o cov_fe_st_whole_process/tmp.info
       lcov -r cov_fe_st_whole_process/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*'  -o cov_fe_st_whole_process/coverage.info
       cd "${BASEPATH}/cov_fe_st_whole_process/"
       genhtml coverage.info
@@ -296,7 +296,7 @@ run_llt()
   fi
   if [ "X$ENABLE_FE_BENCHMARK" = "Xon" ];then
      cd "${BASEPATH}/../"
-     ./$AIRDIR/build/test/engines/nneng/benchmark/fe_benchmark
+     ./$AIRDIR/build/tests/engines/nneng/benchmark/fe_benchmark
   fi
   cd "${BASEPATH}"
 }

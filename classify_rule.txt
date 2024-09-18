@@ -10,16 +10,16 @@ compiler/graphcompiler/engines/fftseng
 compiler/graphcompiler/engines/cpueng
 
 [fe_llt]
-test/engines/nneng
+tests/engines/nneng
 
 [ffts_llt]
-test/engines/fftseng
+tests/engines/fftseng
 
 [aicpu_llt]
-test/engines/cpueng
+tests/engines/cpueng
 
 [dvpp_llt]
-test/engines/dvppeng
+tests/engines/dvppeng
 
 [ge_executor_c]
 runtime/c
