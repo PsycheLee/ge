@@ -20,6 +20,7 @@
 #include "exe_graph/runtime/infer_shape_context.h"
 #include "exe_graph/runtime/infer_shape_range_context.h"
 #include "register/op_impl_registry.h"
+#include "depends/checker/shape_checker.h"
 #include "common/bg_test.h"
 #include <iostream>
 
@@ -28,19 +29,19 @@ namespace gert {
 namespace {
 ge::graphStatus InferShapeForFakeNode(InferShapeContext *context) {
   std::cout << "fake node infershape" << std::endl;
-  std::vector<int64_t> expect_dims = {16, 2, 2, 1};
+  Shape expect_shape({16, 2, 2, 1});
   auto input_tensor0 = context->GetInputTensor(0UL);
   EXPECT_EQ(input_tensor0->GetDataType(), ge::DT_FLOAT);
-  EXPECT_EQ(input_tensor0->GetStorageShape().GetDims(), expect_dims);
-  EXPECT_EQ(input_tensor0->GetOriginShape().GetDims(), expect_dims);
+  ShapeChecker::CheckShape(input_tensor0->GetStorageShape(), expect_shape);
+  ShapeChecker::CheckShape(input_tensor0->GetOriginShape(), expect_shape);
   EXPECT_EQ(input_tensor0->GetStorageFormat(), ge::FORMAT_NCHW);
   EXPECT_EQ(input_tensor0->GetOriginFormat(), ge::FORMAT_NCHW);
   EXPECT_EQ(input_tensor0->GetAddr(), nullptr);
   EXPECT_EQ(input_tensor0->GetSize(), 0);
   auto input_tensor1 = context->GetInputTensor(1UL);
   EXPECT_EQ(input_tensor1->GetDataType(), ge::DT_FLOAT);
-  EXPECT_EQ(input_tensor1->GetStorageShape().GetDims(), expect_dims);
-  EXPECT_EQ(input_tensor1->GetOriginShape().GetDims(), expect_dims);
+  ShapeChecker::CheckShape(input_tensor1->GetStorageShape(), expect_shape);
+  ShapeChecker::CheckShape(input_tensor1->GetOriginShape(), expect_shape);  
   EXPECT_EQ(input_tensor1->GetStorageFormat(), ge::FORMAT_NCHW);
   EXPECT_EQ(input_tensor1->GetOriginFormat(), ge::FORMAT_NCHW);
   EXPECT_EQ(input_tensor1->GetAddr(), nullptr);
@@ -56,19 +57,19 @@ struct FakeNodeCompileInfo {
 
 ge::graphStatus TilingForFakeNode(TilingContext *context) {
   std::cout << "fake node tiling" << std::endl;
-  std::vector<int64_t> expect_dims = {16, 2, 2, 1};
+  Shape expect_shape({16, 2, 2, 1});
   auto input_tensor0 = context->GetInputTensor(0UL);
   EXPECT_EQ(input_tensor0->GetDataType(), ge::DT_FLOAT);
-  EXPECT_EQ(input_tensor0->GetStorageShape().GetDims(), expect_dims);
-  EXPECT_EQ(input_tensor0->GetOriginShape().GetDims(), expect_dims);
+  ShapeChecker::CheckShape(input_tensor0->GetStorageShape(), expect_shape);
+  ShapeChecker::CheckShape(input_tensor0->GetOriginShape(), expect_shape);
   EXPECT_EQ(input_tensor0->GetStorageFormat(), ge::FORMAT_NCHW);
   EXPECT_EQ(input_tensor0->GetOriginFormat(), ge::FORMAT_NCHW);
   EXPECT_EQ(input_tensor0->GetAddr(), nullptr);
   EXPECT_EQ(input_tensor0->GetSize(), 0);
   auto input_tensor1 = context->GetInputTensor(1UL);
   EXPECT_EQ(input_tensor1->GetDataType(), ge::DT_FLOAT);
-  EXPECT_EQ(input_tensor1->GetStorageShape().GetDims(), expect_dims);
-  EXPECT_EQ(input_tensor1->GetOriginShape().GetDims(), expect_dims);
+  ShapeChecker::CheckShape(input_tensor1->GetStorageShape(), expect_shape);
+  ShapeChecker::CheckShape(input_tensor1->GetOriginShape(), expect_shape);  
   EXPECT_EQ(input_tensor1->GetStorageFormat(), ge::FORMAT_NCHW);
   EXPECT_EQ(input_tensor1->GetOriginFormat(), ge::FORMAT_NCHW);
   EXPECT_EQ(input_tensor1->GetAddr(), nullptr);
@@ -84,20 +85,20 @@ ge::graphStatus TilingParseForFakeNode(TilingParseContext *context) {
 
 ge::graphStatus InferShapeRangeForFakeNode(InferShapeRangeContext *context) {
   std::cout << "fake node infershaperange" << std::endl;
-  std::vector<int64_t> expect_dims = {16, 2, 2, 1};
+  Shape expect_shape({16, 2, 2, 1});
   auto input_tensor_range0 = context->GetInputTensorRange(0UL);
   auto input_min_tensor0 = input_tensor_range0->GetMin();
   EXPECT_EQ(input_min_tensor0->GetDataType(), ge::DT_FLOAT);
-  EXPECT_EQ(input_min_tensor0->GetStorageShape().GetDims(), expect_dims);
-  EXPECT_EQ(input_min_tensor0->GetOriginShape().GetDims(), expect_dims);
+  ShapeChecker::CheckShape(input_min_tensor0->GetStorageShape(), expect_shape);
+  ShapeChecker::CheckShape(input_min_tensor0->GetOriginShape(), expect_shape);
   EXPECT_EQ(input_min_tensor0->GetStorageFormat(), ge::FORMAT_NCHW);
   EXPECT_EQ(input_min_tensor0->GetOriginFormat(), ge::FORMAT_NCHW);
   EXPECT_EQ(input_min_tensor0->GetAddr(), nullptr);
   EXPECT_EQ(input_min_tensor0->GetSize(), 0);
   auto input_max_tensor0 = input_tensor_range0->GetMax();
   EXPECT_EQ(input_max_tensor0->GetDataType(), ge::DT_FLOAT);
-  EXPECT_EQ(input_max_tensor0->GetStorageShape().GetDims(), expect_dims);
-  EXPECT_EQ(input_max_tensor0->GetOriginShape().GetDims(), expect_dims);
+  ShapeChecker::CheckShape(input_max_tensor0->GetStorageShape(), expect_shape);
+  ShapeChecker::CheckShape(input_max_tensor0->GetOriginShape(), expect_shape);
   EXPECT_EQ(input_max_tensor0->GetStorageFormat(), ge::FORMAT_NCHW);
   EXPECT_EQ(input_max_tensor0->GetOriginFormat(), ge::FORMAT_NCHW);
   EXPECT_EQ(input_max_tensor0->GetAddr(), nullptr);
@@ -105,16 +106,17 @@ ge::graphStatus InferShapeRangeForFakeNode(InferShapeRangeContext *context) {
   auto input_tensor_range1 = context->GetInputTensorRange(1UL);
   auto input_min_tensor1 = input_tensor_range1->GetMin();
   EXPECT_EQ(input_min_tensor1->GetDataType(), ge::DT_FLOAT);
-  EXPECT_EQ(input_min_tensor1->GetStorageShape().GetDims(), expect_dims);
-  EXPECT_EQ(input_min_tensor1->GetOriginShape().GetDims(), expect_dims);
+  ShapeChecker::CheckShape(input_min_tensor1->GetStorageShape(), expect_shape);
+  ShapeChecker::CheckShape(input_min_tensor1->GetOriginShape(), expect_shape);
+
   EXPECT_EQ(input_min_tensor1->GetStorageFormat(), ge::FORMAT_NCHW);
   EXPECT_EQ(input_min_tensor1->GetOriginFormat(), ge::FORMAT_NCHW);
   EXPECT_EQ(input_min_tensor1->GetAddr(), nullptr);
   EXPECT_EQ(input_min_tensor1->GetSize(), 0);
   auto input_max_tensor1 = input_tensor_range1->GetMax();
   EXPECT_EQ(input_max_tensor1->GetDataType(), ge::DT_FLOAT);
-  EXPECT_EQ(input_max_tensor1->GetStorageShape().GetDims(), expect_dims);
-  EXPECT_EQ(input_max_tensor1->GetOriginShape().GetDims(), expect_dims);
+  ShapeChecker::CheckShape(input_max_tensor1->GetStorageShape(), expect_shape);
+  ShapeChecker::CheckShape(input_max_tensor1->GetOriginShape(), expect_shape);
   EXPECT_EQ(input_max_tensor1->GetStorageFormat(), ge::FORMAT_NCHW);
   EXPECT_EQ(input_max_tensor1->GetOriginFormat(), ge::FORMAT_NCHW);
   EXPECT_EQ(input_max_tensor1->GetAddr(), nullptr);

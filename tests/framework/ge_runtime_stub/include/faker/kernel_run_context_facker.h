@@ -20,6 +20,7 @@
 #include "graph/node.h"
 #include "exe_graph/runtime/tiling_context.h"
 #include "register/op_impl_registry.h"
+#include "register/op_impl_kernel_registry.h"
 
 namespace gert {
 struct KernelRunContextHolder {
