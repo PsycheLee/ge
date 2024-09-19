@@ -72,6 +72,7 @@ ge::MemBlock *CachingMemAllocator::Malloc(size_t size) {
 
 CachingMemAllocator::CachingMemAllocator(const uint32_t device_id)
     : rts_mem_allocator_(*RtsCachingMemAllocator::GetAllocator(device_id, RT_MEMORY_HBM), device_id, "rt2 memory pool"),
+      // 不加nothrow，理由：由于构造函数无法返回失败，且这是关键资源申请，如果申请失败允许进程退出。
       memory_pool_(new ScalableAllocator(span_allocator_, rts_mem_allocator_, ScalableConfig())) {
   GELOGI("create caching memory allocator, %s", memory_pool_->GetId().c_str());
 }
@@ -82,8 +83,8 @@ CachingMemAllocator::CachingMemAllocator(const uint32_t device_id, const rtMemTy
 CachingMemAllocator::CachingMemAllocator(const std::string &graph_name, const uint32_t device_id,
                                          const rtMemType_t memory_type)
     : rts_mem_allocator_(*RtsCachingMemAllocator::GetAllocator(device_id, memory_type), device_id, "rt2 memory pool"),
+    // 不加nothrow，理由：由于构造函数无法返回失败，且这是关键资源申请，如果申请失败允许进程退出。
       memory_pool_(new ScalableAllocator(span_allocator_, rts_mem_allocator_, ScalableConfig(), graph_name)) {
-  sync_memory_pool_.reset(new (std::nothrow) CachingMemAllocator(device_id));
   const std::lock_guard<std::mutex> lock(mutex_);
   caching_mem_allocator_pool_.emplace_back(this);
   GELOGI("create caching memory allocator, %s", memory_pool_->GetId().c_str());
@@ -92,8 +93,8 @@ CachingMemAllocator::CachingMemAllocator(const std::string &graph_name, const ui
 CachingMemAllocator::CachingMemAllocator(const uint32_t device_id, const rtMemType_t memory_type,
                                          ScalableConfig &config)
     : rts_mem_allocator_(*RtsCachingMemAllocator::GetAllocator(device_id, memory_type), device_id, "rt2 memory pool"),
+    // 不加nothrow，理由：由于构造函数无法返回失败，且这是关键资源申请，如果申请失败允许进程退出。
       memory_pool_(new ScalableAllocator(span_allocator_, rts_mem_allocator_, config)) {
-  sync_memory_pool_.reset(new (std::nothrow) CachingMemAllocator(device_id));
   const std::lock_guard<std::mutex> lock(mutex_);
   caching_mem_allocator_pool_.emplace_back(this);
   GELOGI("create caching memory allocator, %s", memory_pool_->GetId().c_str());

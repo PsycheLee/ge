@@ -12,6 +12,7 @@
 
 #include <new>
 #include "kernel/memory/util/link.h"
+#include "common/checker.h"
 
 namespace gert {
 template<typename T>
@@ -40,6 +41,7 @@ class ObjectAllocator {
     Element *elem = reinterpret_cast<Element *>(elems.pop_front());
     if (!elem) {
       elem = new (std::nothrow) Element();
+      GE_ASSERT_NOTNULL(elem);
     }
     return reinterpret_cast<T *>(elem->buff);
   }

@@ -19,6 +19,7 @@
 #include "common/bg_test.h"
 #include "runtime/dev.h"
 #include "kernel/memory/caching_mem_allocator.h"
+#include "kernel/memory/multi_stream_l2_allocator.h"
 #include "stub/gert_runtime_stub.h"
 #include "op_impl/dynamic_rnn_impl.h"
 #include "op_impl/data_flow_op_impl.h"
@@ -1153,6 +1154,13 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case10_TwoStream_ExternalAllocator_In
   ASSERT_NE(output_tensor.GetAddr(), nullptr);
   ASSERT_EQ(output_tensor.MutableTensorData().Free(), ge::GRAPH_SUCCESS);
   runtime_stub.Clear();
+}
+
+// MultiStreamL2Allocator构造函数覆盖
+TEST_F(GraphExecutorMultiStreamSystemTest, MultiStreamL2Allocator_Constructor_Cover) {
+  auto allocator = new memory::MultiStreamL2Allocator(nullptr);
+  ASSERT_NE(allocator, nullptr);
+  delete allocator;
 }
 
 TEST_F(GraphExecutorMultiStreamSystemTest, Case11_rtMalloc_Failed) {

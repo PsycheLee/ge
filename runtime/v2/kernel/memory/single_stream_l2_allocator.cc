@@ -41,6 +41,7 @@ GertTensorData SingleStreamL2Allocator::MallocTensorData(size_t size) {
 }
 
 GertMemBlock *SingleStreamL2Allocator::Malloc(size_t size) {
+  GE_ASSERT_NOTNULL(l1_allocator_);
   auto block = l1_allocator_->Malloc(size);
   if (block != nullptr) {
     if (GetPlacement() == kOnDeviceHbm) {
@@ -89,6 +90,7 @@ int64_t SingleStreamL2Allocator::GetStreamNum() {
 }
 
 TensorData SingleStreamL2Allocator::MallocTensorDataFromL1(size_t size) {
+  GE_ASSERT_NOTNULL(l1_allocator_);
   return TensorUtils::ToTensorData(l1_allocator_->Malloc(size), size, GetPlacement());
 }
 

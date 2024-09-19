@@ -80,7 +80,6 @@ struct CachingMemAllocator : public ge::Allocator, public MemSynchronizer {
   RtsFirstLevelPool rts_mem_allocator_;
   SpanAllocatorImp span_allocator_;
   std::unique_ptr<MemoryPool> memory_pool_;
-  std::shared_ptr<CachingMemAllocator> sync_memory_pool_;
   rtStream_t stream_ = nullptr;
 };
 }  // namespace memory

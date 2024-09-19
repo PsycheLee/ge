@@ -30,12 +30,10 @@ class SpanAllocatorImp : public SpanAllocator {
   ~SpanAllocatorImp() = default;
   PageSpan *Alloc() override {
     auto span = span_allocator_.Alloc();
-    GELOGD("PageSpan addr:%p", span);
     return span;
   }
 
   void Free(PageSpan &span) override {
-    GELOGD("PageSpan addr:%p", &span);
     span_allocator_.Free(span);
   }
  private:
