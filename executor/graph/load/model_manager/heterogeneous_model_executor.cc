@@ -2517,9 +2517,10 @@ Status HeterogeneousModelExecutor::AlignFetchData(const std::vector<uint32_t> &f
       GELOGW("raise exception by user");
       return ACL_ERROR_GE_USER_RAISE_EXCEPTION;
     }
-    GE_CHK_STATUS_RET(data_aligner->TryTakeExpiredOrOverLimitData(outputs, info),
+    bool has_output = false;
+    GE_CHK_STATUS_RET(data_aligner->TryTakeExpiredOrOverLimitData(outputs, info, has_output),
                       "take expire or over limit data failed");
-    if (!outputs.empty() || ((info.GetFlowFlags() & kNullDataFlagBit) != 0U)) {
+    if (has_output) {
       GELOGW("aligner has expired or over limit data");
       return ACL_ERROR_GE_DATA_NOT_ALIGNED;
     }

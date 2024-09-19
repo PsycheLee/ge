@@ -184,16 +184,17 @@ void DataFlowDataAligner::ClearCacheByTransId(uint64_t trans_id) {
          ToString(queue_idxes_).c_str());
 }
 
-Status DataFlowDataAligner::TryTakeExpiredOrOverLimitData(std::vector<GeTensor> &data, DataFlowInfo &info) {
-  Status ret = TryTakeExpired(data, info);
+Status DataFlowDataAligner::TryTakeExpiredOrOverLimitData(std::vector<GeTensor> &data, DataFlowInfo &info, bool &has_output) {
+  has_output = false;
+  Status ret = TryTakeExpired(data, info, has_output);
   // when null data, data may be empty.
-  if ((ret != SUCCESS) || (!data.empty()) || ((info.GetFlowFlags() & kNullDataFlagBit) != 0)) {
+  if ((ret != SUCCESS) || has_output) {
     return ret;
   }
-  return TryTakeOverLimit(data, info);
+  return TryTakeOverLimit(data, info, has_output);
 }
 
-Status DataFlowDataAligner::TryTakeOverLimit(std::vector<GeTensor> &data, DataFlowInfo &info) {
+Status DataFlowDataAligner::TryTakeOverLimit(std::vector<GeTensor> &data, DataFlowInfo &info, bool &has_output) {
   std::lock_guard<std::mutex> guard(mt_);
   if (wait_align_data_.size() <= align_attrs_.align_max_cache_num) {
     return SUCCESS;
@@ -209,6 +210,7 @@ Status DataFlowDataAligner::TryTakeOverLimit(std::vector<GeTensor> &data, DataFl
       GELOGW("cache size=%zu is over limit size %u, take trans id=%lu, data label=%u not finish, need take next time.",
              wait_align_data_.size(), align_attrs_.align_max_cache_num, begin->first.first, begin->first.second);
     }
+    has_output = true;
     return ret;
   }
   while (wait_align_data_.size() > align_attrs_.align_max_cache_num) {
@@ -220,7 +222,7 @@ Status DataFlowDataAligner::TryTakeOverLimit(std::vector<GeTensor> &data, DataFl
   return SUCCESS;
 }
 
-Status DataFlowDataAligner::TryTakeExpired(std::vector<GeTensor> &data, DataFlowInfo &info) {
+Status DataFlowDataAligner::TryTakeExpired(std::vector<GeTensor> &data, DataFlowInfo &info, bool &has_output) {
   constexpr const int32_t kAlignNeverTimeout = -1;
   if (align_attrs_.align_timeout == kAlignNeverTimeout) {
     return SUCCESS;
@@ -247,6 +249,7 @@ Status DataFlowDataAligner::TryTakeExpired(std::vector<GeTensor> &data, DataFlow
     } else {
       GELOGW("data trans id=%lu, data label=%u is expire, and take not finish.", iter->first.first, iter->first.second);
     }
+    has_output = true;
     return ret;
   }
   return SUCCESS;

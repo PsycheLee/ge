@@ -194,8 +194,10 @@ TEST_F(DataFlowDataAlignerTest, normal_align_out_of_order) {
   EXPECT_EQ(aligner.PushAndAlignData(6, tensor_with_header, output, info, is_aligned), SUCCESS);
   EXPECT_TRUE(output.empty());
 
-  EXPECT_EQ(aligner.TryTakeOverLimit(output, info), SUCCESS);
+  bool has_output = true;
+  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info, has_output), SUCCESS);
   EXPECT_TRUE(output.empty());
+  EXPECT_FALSE(has_output);
 
   EXPECT_EQ(aligner.SelectNextQueueIdx(), 7);
   EXPECT_EQ(aligner.wait_align_data_.size(), 1);
@@ -339,8 +341,10 @@ TEST_F(DataFlowDataAlignerTest, normal_align_over_limit_no_drop) {
   // repeat trans id and data label just as one group
   EXPECT_EQ(aligner.wait_align_data_.size(), 1);
 
-  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info), SUCCESS);
+  bool has_output = false;
+  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info, has_output), SUCCESS);
   EXPECT_TRUE(output.empty());
+  EXPECT_FALSE(has_output);
 
   EXPECT_EQ(aligner.SelectNextQueueIdx(), 7);
   EXPECT_EQ(aligner.wait_align_data_.size(), 1);
@@ -357,7 +361,9 @@ TEST_F(DataFlowDataAlignerTest, normal_align_over_limit_no_drop) {
   EXPECT_EQ(aligner.wait_align_data_.size(), 2);
   EXPECT_TRUE(output.empty());
 
-  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info), SUCCESS);
+  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info, has_output), SUCCESS);
+  EXPECT_TRUE(output.empty());
+  EXPECT_FALSE(has_output);
 
   msg_info.trans_id = 3;
   msg_info.data_label = 0;
@@ -368,13 +374,90 @@ TEST_F(DataFlowDataAlignerTest, normal_align_over_limit_no_drop) {
   ASSERT_EQ(output.size(), 0);
   EXPECT_EQ(aligner.wait_align_data_.size(), 3);
 
-  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info), SUCCESS);
+  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info, has_output), SUCCESS);
   ASSERT_EQ(output.size(), 1);
+  EXPECT_TRUE(has_output);
   EXPECT_EQ(aligner.wait_align_data_.size(), 3);
 
   output.clear();
-  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info), SUCCESS);
+  has_output = false;
+  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info, has_output), SUCCESS);
   ASSERT_EQ(output.size(), 1);
+  EXPECT_TRUE(has_output);
+  EXPECT_EQ(aligner.wait_align_data_.size(), 2);
+}
+
+TEST_F(DataFlowDataAlignerTest, normal_align_over_limit_no_drop_null_data) {
+  std::vector<uint32_t> queue_idxes{6, 7};
+  InputAlignAttrs input_align_attrs{};
+  input_align_attrs.align_max_cache_num = 2;
+  input_align_attrs.drop_when_not_align = false;
+  input_align_attrs.align_timeout = 100000;
+  auto check_ignore_trans_id_func = [](uint64_t trans_id) -> bool { return false; };
+  DataFlowDataAligner aligner(queue_idxes, input_align_attrs, check_ignore_trans_id_func);
+  ExchangeService::MsgInfo msg_info{};
+  msg_info.trans_id = 1;
+  msg_info.data_label = 0;
+  constexpr uint64_t expect_start_time = 6;
+  msg_info.start_time = expect_start_time;
+  msg_info.data_flag = kNullDataFlagBit;
+  GeTensor data0;
+  std::vector<GeTensor> output;
+  DataFlowInfo info;
+  TensorWithHeader tensor_with_header{};
+  tensor_with_header.tensor = data0;
+  tensor_with_header.msg_info = msg_info;
+  bool is_aligned = false;
+  EXPECT_EQ(aligner.PushAndAlignData(6, tensor_with_header, output, info, is_aligned), SUCCESS);
+  EXPECT_TRUE(output.empty());
+  tensor_with_header.tensor = data0;
+  tensor_with_header.msg_info = msg_info;
+  EXPECT_EQ(aligner.PushAndAlignData(6, tensor_with_header, output, info, is_aligned), SUCCESS);
+  EXPECT_TRUE(output.empty());
+  // repeat trans id and data label just as one group
+  EXPECT_EQ(aligner.wait_align_data_.size(), 1);
+
+  bool has_output = false;
+  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info, has_output), SUCCESS);
+  EXPECT_TRUE(output.empty());
+  EXPECT_FALSE(has_output);
+
+  EXPECT_EQ(aligner.SelectNextQueueIdx(), 7);
+  EXPECT_EQ(aligner.wait_align_data_.size(), 1);
+  msg_info.trans_id = 2;
+  msg_info.data_label = 0;
+  GeTensor data1;
+  tensor_with_header.tensor = data0;
+  tensor_with_header.msg_info = msg_info;
+  EXPECT_EQ(aligner.PushAndAlignData(7, tensor_with_header, output, info, is_aligned), SUCCESS);
+
+  EXPECT_EQ(aligner.wait_align_data_.size(), 2);
+  EXPECT_TRUE(output.empty());
+
+  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info, has_output), SUCCESS);
+  EXPECT_TRUE(output.empty());
+  EXPECT_FALSE(has_output);
+
+  msg_info.trans_id = 3;
+  msg_info.data_label = 0;
+  tensor_with_header.tensor = data0;
+  tensor_with_header.msg_info = msg_info;
+  EXPECT_EQ(aligner.PushAndAlignData(6, tensor_with_header, output, info, is_aligned), SUCCESS);
+  ASSERT_EQ(output.size(), 0);
+  EXPECT_EQ(aligner.wait_align_data_.size(), 3);
+
+  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info, has_output), SUCCESS);
+  // null data output is empty
+  ASSERT_EQ(output.size(), 0);
+  EXPECT_TRUE(has_output);
+  EXPECT_EQ(aligner.wait_align_data_.size(), 3);
+
+  output.clear();
+  has_output = false;
+  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info, has_output), SUCCESS);
+  // null data output is empty
+  ASSERT_EQ(output.size(), 0);
+  EXPECT_TRUE(has_output);
   EXPECT_EQ(aligner.wait_align_data_.size(), 2);
 }
 
@@ -413,8 +496,10 @@ TEST_F(DataFlowDataAlignerTest, normal_align_over_limit_drop) {
   // repeat trans id and data label only count 1.
   EXPECT_EQ(aligner.wait_align_data_.size(), 1);
 
-  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info), SUCCESS);
+  bool has_output = true;
+  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info, has_output), SUCCESS);
   EXPECT_TRUE(output.empty());
+  EXPECT_FALSE(has_output);
 
   EXPECT_EQ(aligner.SelectNextQueueIdx(), 7);
   EXPECT_EQ(aligner.wait_align_data_.size(), 1);
@@ -431,7 +516,8 @@ TEST_F(DataFlowDataAlignerTest, normal_align_over_limit_drop) {
   EXPECT_EQ(aligner.wait_align_data_.size(), 2);
   EXPECT_TRUE(output.empty());
 
-  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info), SUCCESS);
+  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info, has_output), SUCCESS);
+  EXPECT_FALSE(has_output);
 
   msg_info.trans_id = 3;
   msg_info.data_label = 0;
@@ -442,9 +528,10 @@ TEST_F(DataFlowDataAlignerTest, normal_align_over_limit_drop) {
   ASSERT_EQ(output.size(), 0);
   EXPECT_EQ(aligner.wait_align_data_.size(), 3);
 
-  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info), SUCCESS);
+  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info, has_output), SUCCESS);
   // drop data no return data
   ASSERT_EQ(output.size(), 0);
+  EXPECT_FALSE(has_output);
   EXPECT_EQ(aligner.wait_align_data_.size(), 2);
   aligner.ClearCache();
   EXPECT_EQ(aligner.wait_align_data_.size(), 0);
@@ -473,8 +560,10 @@ TEST_F(DataFlowDataAlignerTest, normal_align_over_time_no_drop) {
   tensor_with_header.tensor = data0;
   tensor_with_header.msg_info = msg_info;
   bool is_aligned = false;
-  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info), SUCCESS);
+  bool has_output = true;
+  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info, has_output), SUCCESS);
   EXPECT_TRUE(output.empty());
+  EXPECT_FALSE(has_output);
   EXPECT_EQ(aligner.PushAndAlignData(6, std::move(tensor_with_header), output, info, is_aligned), SUCCESS);
   EXPECT_TRUE(output.empty());
   EXPECT_EQ(aligner.wait_align_data_.size(), 1);
@@ -485,20 +574,81 @@ TEST_F(DataFlowDataAlignerTest, normal_align_over_time_no_drop) {
   EXPECT_TRUE(output.empty());
   EXPECT_EQ(aligner.wait_align_data_.size(), 1);
 
-  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info), SUCCESS);
+  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info, has_output), SUCCESS);
   EXPECT_TRUE(output.empty());
+  EXPECT_FALSE(has_output);
   EXPECT_EQ(aligner.wait_align_data_.size(), 1);
   EXPECT_EQ(aligner.cache_nums_, std::vector<size_t>({2, 0}));
 
   aligner.wait_align_data_.begin()->second.start_time_ -= 2000ms;
 
-  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info), SUCCESS);
+  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info, has_output), SUCCESS);
   EXPECT_FALSE(output.empty());
+  EXPECT_TRUE(has_output);
   EXPECT_EQ(aligner.wait_align_data_.size(), 1);
   EXPECT_EQ(aligner.cache_nums_, std::vector<size_t>({1, 0}));
   output.clear();
-  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info), SUCCESS);
+  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info, has_output), SUCCESS);
   EXPECT_FALSE(output.empty());
+  EXPECT_TRUE(has_output);
+  EXPECT_EQ(aligner.wait_align_data_.size(), 0);
+  EXPECT_EQ(aligner.cache_nums_, std::vector<size_t>({0, 0}));
+}
+
+TEST_F(DataFlowDataAlignerTest, normal_align_over_time_no_drop_null_data) {
+  std::vector<uint32_t> queue_idxes{6, 7};
+  InputAlignAttrs input_align_attrs{};
+  input_align_attrs.align_max_cache_num = 2;
+  input_align_attrs.drop_when_not_align = false;
+  input_align_attrs.align_timeout = 1000;
+  auto check_ignore_trans_id_func = [](uint64_t trans_id) -> bool { return false; };
+  DataFlowDataAligner aligner(queue_idxes, input_align_attrs, check_ignore_trans_id_func);
+  ExchangeService::MsgInfo msg_info{};
+  msg_info.trans_id = 1;
+  msg_info.data_label = 0;
+  constexpr uint64_t expect_start_time = 6;
+  msg_info.start_time = expect_start_time;
+  msg_info.data_flag = kNullDataFlagBit;
+  GeTensor data0;
+  std::vector<GeTensor> output;
+  DataFlowInfo info;
+  TensorWithHeader tensor_with_header{};
+  tensor_with_header.tensor = data0;
+  tensor_with_header.msg_info = msg_info;
+  bool is_aligned = false;
+  bool has_output = true;
+  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info, has_output), SUCCESS);
+  EXPECT_TRUE(output.empty());
+  EXPECT_FALSE(has_output);
+  EXPECT_EQ(aligner.PushAndAlignData(6, tensor_with_header, output, info, is_aligned), SUCCESS);
+  EXPECT_TRUE(output.empty());
+  EXPECT_EQ(aligner.wait_align_data_.size(), 1);
+
+  tensor_with_header.tensor = data0;
+  tensor_with_header.msg_info = msg_info;
+  EXPECT_EQ(aligner.PushAndAlignData(6, tensor_with_header, output, info, is_aligned), SUCCESS);
+  EXPECT_TRUE(output.empty());
+  EXPECT_EQ(aligner.wait_align_data_.size(), 1);
+
+  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info, has_output), SUCCESS);
+  EXPECT_TRUE(output.empty());
+  EXPECT_FALSE(has_output);
+  EXPECT_EQ(aligner.wait_align_data_.size(), 1);
+  EXPECT_EQ(aligner.cache_nums_, std::vector<size_t>({2, 0}));
+
+  aligner.wait_align_data_.begin()->second.start_time_ -= 2000ms;
+
+  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info, has_output), SUCCESS);
+  // null data without output
+  EXPECT_TRUE(output.empty());
+  EXPECT_TRUE(has_output);
+  EXPECT_EQ(aligner.wait_align_data_.size(), 1);
+  EXPECT_EQ(aligner.cache_nums_, std::vector<size_t>({1, 0}));
+  output.clear();
+  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info, has_output), SUCCESS);
+  // null data without output
+  EXPECT_TRUE(output.empty());
+  EXPECT_TRUE(has_output);
   EXPECT_EQ(aligner.wait_align_data_.size(), 0);
   EXPECT_EQ(aligner.cache_nums_, std::vector<size_t>({0, 0}));
 }
@@ -522,8 +672,10 @@ TEST_F(DataFlowDataAlignerTest, normal_align_over_time_drop) {
                  sizeof(expect_data0));
   std::vector<GeTensor> output;
   DataFlowInfo info;
-  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info), SUCCESS);
+  bool has_output = true;
+  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info, has_output), SUCCESS);
   EXPECT_TRUE(output.empty());
+  EXPECT_FALSE(has_output);
 
   TensorWithHeader tensor_with_header{};
   tensor_with_header.tensor = data0;
@@ -533,14 +685,16 @@ TEST_F(DataFlowDataAlignerTest, normal_align_over_time_drop) {
   EXPECT_TRUE(output.empty());
   EXPECT_EQ(aligner.wait_align_data_.size(), 1);
 
-  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info), SUCCESS);
+  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info, has_output), SUCCESS);
   EXPECT_TRUE(output.empty());
+  EXPECT_FALSE(has_output);
   EXPECT_EQ(aligner.wait_align_data_.size(), 1);
 
   aligner.wait_align_data_.begin()->second.start_time_ -= 2000ms;
 
-  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info), SUCCESS);
+  EXPECT_EQ(aligner.TryTakeExpiredOrOverLimitData(output, info, has_output), SUCCESS);
   EXPECT_TRUE(output.empty());
+  EXPECT_FALSE(has_output);
   EXPECT_EQ(aligner.wait_align_data_.size(), 0);
   EXPECT_EQ(aligner.cache_nums_, std::vector<size_t>({0, 0}));
 }
