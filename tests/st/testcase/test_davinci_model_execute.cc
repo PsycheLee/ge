@@ -1258,7 +1258,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_datadump_on_watcher_model_success
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 32));
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
   EXPECT_EQ(model_mgr.model_map_.size(), 1);
-  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 1UL);
+  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetOpMappingInfoTaskSize("Less_To_add_n"), 5UL);
 
   EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
