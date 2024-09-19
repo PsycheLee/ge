@@ -368,7 +368,7 @@ Status RdmaNodeTask::ExtractTensor(const TaskContext &context,
   AllocationAttr attr;
   if (context.GetNodeItem().NodeType() == HCOMREMOTEREAD) {
     size_t remote_size = 0UL;
-    for (auto idx = 0UL; idx < static_cast<size_t>(dims.front()); ++idx) {
+    for (size_t idx = 0UL; idx < static_cast<size_t>(dims.front()); ++idx) {
       FMK_INT64_MULCHECK(idx, kVarTableRowCnt);
       const auto size_ptr = PtrAdd<const uint64_t>(data, remote_tensor->GetData().GetSize(),
                                                    (idx * kVarTableRowCnt) + kVarTableIdxLen);
@@ -377,7 +377,7 @@ Status RdmaNodeTask::ExtractTensor(const TaskContext &context,
     }
     GE_CHECK_NOTNULL(NpuMemoryAllocator::GetAllocator());
     attr.SetMemType(MemStorageType::RDMA_HBM);
-    for (auto i = 0; i < context.NumOutputs(); ++i) {
+    for (int32_t i = 0; i < context.NumOutputs(); ++i) {
       GELOGD("Allocate rdma memory for node %s, size: %zu", context.GetNodeName(), remote_size);
       auto tensor_buffer = TensorBuffer::Create(NpuMemoryAllocator::GetAllocator(), remote_size, &attr);
       GE_CHK_STATUS_RET(context.SetOutput(i, TensorValue(std::shared_ptr<TensorBuffer>(tensor_buffer.release()))));

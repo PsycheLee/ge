@@ -124,7 +124,7 @@ Status AicpuNodeTaskBase::UpdateOutputShapeFromExtInfo(TaskContext &context) {
   // copy to host buf
   GE_CHK_RT_RET(rtMemcpy(aicpu_ext_handle_.GetExtInfo(), aicpu_ext_handle_.GetExtInfoLen(),
                          ext_info_addr_dev_->GetData(), ext_info_addr_dev_->GetSize(), callback_memcpy_kind_));
-  for (auto i = 0; i < node_item_->num_outputs; ++i) {
+  for (int32_t i = 0; i < node_item_->num_outputs; ++i) {
     GeShape shape;
     // not support update data type now, just for param
     DataType data_type;
@@ -444,7 +444,7 @@ Status AicpuTfNodeTask::InitForDependComputeTask() {
   }
 
   output_summary_.resize(static_cast<size_t>(node_item_->num_outputs));
-  for (auto i = 0; i < node_item_->num_outputs; ++i) {
+  for (int32_t i = 0; i < node_item_->num_outputs; ++i) {
     GE_CHK_STATUS_RET(AllocTensorBuffer(sizeof(aicpu::FWKAdapter::ResultSummary),
                                         output_summary_[static_cast<size_t>(i)]),
                       "[Alloc][TensorBuffer] failed for Node[%s(%s)] to copy result summary info, size = %zu.",
@@ -726,7 +726,7 @@ Status AicpuNodeTaskBase::AllocOutputBuffer(const TaskContext &context, const in
 
 Status AicpuNodeTaskBase::ReadResultSummaryAndPrepareMemory(const TaskContext &context,
                                                             std::vector<std::unique_ptr<TensorBuffer>> &out_shape_hbm) {
-  for (auto i = 0; i < node_item_->num_outputs; ++i) {
+  for (int32_t i = 0; i < node_item_->num_outputs; ++i) {
     auto &result_summary = output_summary_host_[static_cast<size_t>(i)];
     GE_CHK_RT_RET(rtMemcpy(&result_summary, sizeof(aicpu::FWKAdapter::ResultSummary),
                            output_summary_[static_cast<size_t>(i)]->GetData(),
@@ -812,7 +812,7 @@ Status AicpuNodeTaskBase::PrepareCopyInputs(const TaskContext &context,
   std::vector<uint64_t> copy_input_src;
   std::vector<uint64_t> copy_input_dst;
 
-  for (auto i = 0; i < node_item_->num_outputs; ++i) {
+  for (int32_t i = 0; i < node_item_->num_outputs; ++i) {
     const auto &summary = output_summary_host_[static_cast<size_t>(i)];
     GELOGD("Node[%s] out[%d] summary, shape data=0x%lx, shape data size=%lu, raw data=0x%lx, raw data size=%lu.",
            node_name_.c_str(), i,
@@ -853,7 +853,7 @@ Status AicpuNodeTaskBase::UpdateShapeByHbmBuffer(const TaskContext &context,
                          INTERNAL_ERROR,
                          "[Check][Param] Node[%s(%s)] has %d outputs but out shape is %zu",
                          node_name_.c_str(), node_type_.c_str(), node_item_->num_outputs, out_shape_hbm.size());
-  for (auto i = 0; i < node_item_->num_outputs; ++i) {
+  for (int32_t i = 0; i < node_item_->num_outputs; ++i) {
     const auto &result_summary = output_summary_host_[static_cast<size_t>(i)];
     std::vector<int64_t> shape_dims;
     if (result_summary.shape_data_size > 0U) {
@@ -929,7 +929,7 @@ Status AicpuTfNodeTask::UpdateIoAddr(TaskContext &context) {
   const auto args = MakeUnique<uint8_t[]>(input_output_addr_->GetSize());
   GE_CHECK_NOTNULL(args);
   uint64_t *io_addrs = PtrToPtr<uint8_t, uint64_t>(args.get());
-  for (auto i = 0; i < node_item_->num_inputs; ++i) {
+  for (int32_t i = 0; i < node_item_->num_inputs; ++i) {
     const auto inputData = context.GetInput(i);
     GE_CHECK_NOTNULL(inputData);
     GELOGD("Node[%s] input[%d] addr = %p, size = %zu, mem_type = %d", node_name_.c_str(), i,
@@ -959,7 +959,7 @@ Status AicpuTfNodeTask::UpdateIoAddr(TaskContext &context) {
                            "[Check][Size]Node[%s(%s)] has %d output but %zu output summary not equal.",
                            node_name_.c_str(), node_type_.c_str(), node_item_->num_outputs, output_summary_.size());
 
-    for (auto j = 0; j < node_item_->num_outputs; ++j) {
+    for (int32_t j = 0; j < node_item_->num_outputs; ++j) {
       *io_addrs = PtrToValue(output_summary_[static_cast<size_t>(j)]->GetData());
       io_addrs++;
     }
@@ -1118,7 +1118,7 @@ Status AicpuNodeTask::InitForDependComputeTask() {
   }
 
   output_summary_.resize(static_cast<size_t>(node_item_->num_outputs));
-  for (auto i = 0; i < node_item_->num_outputs; ++i) {
+  for (int32_t i = 0; i < node_item_->num_outputs; ++i) {
     GE_CHK_STATUS_RET(AllocTensorBuffer(sizeof(aicpu::FWKAdapter::ResultSummary),
                                         output_summary_[static_cast<size_t>(i)]),
                       "[Alloc][TensorBuffer] failed for Node[%s(%s)] to copy result summary info, size = %zu.",
@@ -1303,7 +1303,7 @@ Status AicpuNodeTask::UpdateIoAddr(TaskContext &context) {
   uint64_t *io_addrs = PtrToPtr<uint8_t, uint64_t>(&args_[sizeof(aicpu::AicpuParamHead)]);
   GE_CHECK_LE((((static_cast<size_t>(node_item_->num_inputs + node_item_->num_outputs)) * sizeof(uint64_t)) +
               sizeof(aicpu::AicpuParamHead)), args_size_);
-  for (auto i = 0; i < node_item_->num_inputs; ++i) {
+  for (int32_t i = 0; i < node_item_->num_inputs; ++i) {
     const auto inputData = context.GetInput(i);
     GE_CHECK_NOTNULL(inputData);
 
@@ -1316,7 +1316,7 @@ Status AicpuNodeTask::UpdateIoAddr(TaskContext &context) {
   if ((!node_item_->is_dynamic) || (unknown_type_ != DEPEND_COMPUTE)) {
     // unknown type 4 do this in call back.
     GE_CHK_STATUS_RET_NOLOG(context.AllocateOutputs());
-    for (auto j = 0; j < node_item_->num_outputs; ++j) {
+    for (int32_t j = 0; j < node_item_->num_outputs; ++j) {
       const auto outputData = context.GetOutput(j);
       GE_CHECK_NOTNULL(outputData);
       GELOGD("Node[%s] output[%d] addr = %p, size = %zu",
@@ -1332,7 +1332,7 @@ Status AicpuNodeTask::UpdateIoAddr(TaskContext &context) {
                            "[Check][Size] Node[%s(%s)] has %d output but %zu output summary not equal.",
                            node_name_.c_str(), node_type_.c_str(), node_item_->num_outputs, output_summary_.size());
 
-    for (auto j = 0; j < node_item_->num_outputs; ++j) {
+    for (int32_t j = 0; j < node_item_->num_outputs; ++j) {
       *io_addrs = PtrToValue(output_summary_[static_cast<size_t>(j)]->GetData());
       io_addrs++;
     }

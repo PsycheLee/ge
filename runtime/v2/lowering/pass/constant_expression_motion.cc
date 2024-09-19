@@ -586,7 +586,7 @@ ge::graphStatus AddCtrlFromInitNodesToCeNodes(ge::ExecuteGraph *const init_graph
 // 获取main图对应init图中的等价节点
 void GetEquivalantNodes(const LoweringGlobalData *global_data, EquivalantNodesFromMainToInit &equivalant_nodes) {
   // 获取不同placement下主流L2 allocator的等价节点
-  for (auto i = 0; i < kTensorPlacementEnd; ++i) {
+  for (int32_t i = 0; i < kTensorPlacementEnd; ++i) {
     AllocatorDesc desc{static_cast<TensorPlacement>(i), AllocatorUsage::kAllocNodeOutput};
     auto init_l2_allocator = global_data->GetInitL2Allocator(desc);
     auto main_l2_allocator = global_data->GetMainL2Allocator(kDefaultMainStreamId, desc);

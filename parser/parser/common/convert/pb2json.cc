@@ -48,7 +48,7 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY void Pb2Json::Message2Json(cons
 
   auto count = descriptor->field_count();
 
-  for (auto i = 0; i < count; ++i) {
+  for (int32_t i = 0; i < count; ++i) {
     const auto field = descriptor->field(i);
     if (field == nullptr) {
       return;
@@ -175,7 +175,7 @@ void Pb2Json::RepeatedMessage2Json(const ProtobufMsg &message, const ProtobufFie
     return;
   }
 
-  for (auto i = 0; i < reflection->FieldSize(message, field); ++i) {
+  for (int32_t i = 0; i < reflection->FieldSize(message, field); ++i) {
     Json tmp_json;
     switch (field->type()) {
       case ProtobufFieldDescriptor::TYPE_MESSAGE: {
