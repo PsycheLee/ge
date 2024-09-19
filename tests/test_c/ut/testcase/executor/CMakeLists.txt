@@ -14,25 +14,25 @@ find_package(runtime_static MODULE REQUIRED)
 
 # ge executor c ut
 set(GE_EXECUTOR_C_TESTED_FILES
-    ${AIR_CODE_DIR}/executor_c/executor/ge_executor.c
-    ${AIR_CODE_DIR}/executor_c/executor/model_loader.c
-    ${AIR_CODE_DIR}/executor_c/executor/model_full_load.c
-    ${AIR_CODE_DIR}/executor_c/executor/model_executor.c
-    ${AIR_CODE_DIR}/executor_c/executor/model_desc.c
-    ${AIR_CODE_DIR}/executor_c/executor/model_parse.c
-    ${AIR_CODE_DIR}/executor_c/executor/maintain_manager_dynamic.c
-    ${AIR_CODE_DIR}/executor_c/executor/model_manager.c
+    ${AIR_CODE_DIR}/runtime/c/executor/ge_executor.c
+    ${AIR_CODE_DIR}/runtime/c/executor/model_loader.c
+    ${AIR_CODE_DIR}/runtime/c/executor/model_full_load.c
+    ${AIR_CODE_DIR}/runtime/c/executor/model_executor.c
+    ${AIR_CODE_DIR}/runtime/c/executor/model_desc.c
+    ${AIR_CODE_DIR}/runtime/c/executor/model_parse.c
+    ${AIR_CODE_DIR}/runtime/c/executor/maintain_manager_dynamic.c
+    ${AIR_CODE_DIR}/runtime/c/executor/model_manager.c
 )
 
 set(GE_EXECUTOR_C_DBG_TESTED_FILES
-    ${AIR_CODE_DIR}/executor_c/dbg/dump/dump_config.c
-    ${AIR_CODE_DIR}/executor_c/dbg/dump/dump.c
-    ${AIR_CODE_DIR}/executor_c/dbg/dump/dump_thread_manager_dynamic.c
-    ${AIR_CODE_DIR}/executor_c/dbg/dump/parse_dbg_file.c
-    ${AIR_CODE_DIR}/executor_c/dbg/dump/parse_json_file.c
-    ${AIR_CODE_DIR}/executor_c/dbg/dump/tlv_parse.c
-    ${AIR_CODE_DIR}/executor_c/dbg/profiling/profiling_dynamic.c
-    ${AIR_CODE_DIR}/executor_c/dbg/dbg_main.c
+    ${AIR_CODE_DIR}/runtime/c/dbg/dump/dump_config.c
+    ${AIR_CODE_DIR}/runtime/c/dbg/dump/dump.c
+    ${AIR_CODE_DIR}/runtime/c/dbg/dump/dump_thread_manager_dynamic.c
+    ${AIR_CODE_DIR}/runtime/c/dbg/dump/parse_dbg_file.c
+    ${AIR_CODE_DIR}/runtime/c/dbg/dump/parse_json_file.c
+    ${AIR_CODE_DIR}/runtime/c/dbg/dump/tlv_parse.c
+    ${AIR_CODE_DIR}/runtime/c/dbg/profiling/profiling_dynamic.c
+    ${AIR_CODE_DIR}/runtime/c/dbg/dbg_main.c
 )
 
 set(GE_EXECUTOR_C_TESTED_STUB
@@ -57,12 +57,10 @@ add_executable(ut_ge_executor_c_utest
 )
 
 target_include_directories(ut_ge_executor_c_utest PRIVATE
-    ${AIR_CODE_DIR}/executor_c/common/
-    ${AIR_CODE_DIR}/executor_c/common/inc
-    ${AIR_CODE_DIR}/executor_c/dbg/profiling
-    ${AIR_CODE_DIR}/executor_c/dbg/
-    ${AIR_CODE_DIR}/executor_c/executor/
-    ${AIR_CODE_DIR}/executor_c/dbg/dump/
+    ${AIR_CODE_DIR}/runtime/c/dbg/profiling
+    ${AIR_CODE_DIR}/runtime/c/dbg/
+    ${AIR_CODE_DIR}/runtime/c/executor/
+    ${AIR_CODE_DIR}/runtime/c/dbg/dump/
     ${AIR_CODE_DIR}/inc
     ${AIR_CODE_DIR}/inc/framework/executor_c/
     ${AIR_CODE_DIR}/inc/framework/executor_c/c_base
@@ -98,20 +96,20 @@ target_link_libraries(ut_ge_executor_c_utest
 
 # LiteOS
 set(GE_EXECUTOR_C_LITEOS_TESTED_FILES
-    ${AIR_CODE_DIR}/executor_c/executor/ge_executor.c
-    ${AIR_CODE_DIR}/executor_c/executor/model_loader.c
-    ${AIR_CODE_DIR}/executor_c/executor/model_executor.c
-    ${AIR_CODE_DIR}/executor_c/executor/model_desc.c
-    ${AIR_CODE_DIR}/executor_c/executor/model_parse.c
-    ${AIR_CODE_DIR}/executor_c/executor/model_manager.c
-    ${AIR_CODE_DIR}/executor_c/executor/model_segment_load.c
-    ${AIR_CODE_DIR}/executor_c/executor/maintain_manager_static.c
+    ${AIR_CODE_DIR}/runtime/c/executor/ge_executor.c
+    ${AIR_CODE_DIR}/runtime/c/executor/model_loader.c
+    ${AIR_CODE_DIR}/runtime/c/executor/model_executor.c
+    ${AIR_CODE_DIR}/runtime/c/executor/model_desc.c
+    ${AIR_CODE_DIR}/runtime/c/executor/model_parse.c
+    ${AIR_CODE_DIR}/runtime/c/executor/model_manager.c
+    ${AIR_CODE_DIR}/runtime/c/executor/model_segment_load.c
+    ${AIR_CODE_DIR}/runtime/c/executor/maintain_manager_static.c
 )
 
 set(GE_EXECUTOR_C_DBG_LITEOS_TESTED_FILES
-    ${AIR_CODE_DIR}/executor_c/dbg/dbg_stub_liteos/dump/dump.c
-    ${AIR_CODE_DIR}/executor_c/dbg/dbg_stub_liteos/profiling/profiling.c
-    ${AIR_CODE_DIR}/executor_c/dbg/dbg_main.c
+    ${AIR_CODE_DIR}/runtime/c/dbg/dbg_stub_liteos/dump/dump.c
+    ${AIR_CODE_DIR}/runtime/c/dbg/dbg_stub_liteos/profiling/profiling.c
+    ${AIR_CODE_DIR}/runtime/c/dbg/dbg_main.c
 )
 
 
@@ -128,12 +126,10 @@ add_executable(ut_ge_executor_c_liteos_utest
 )
 
 target_include_directories(ut_ge_executor_c_liteos_utest PRIVATE
-    ${AIR_CODE_DIR}/executor_c/common/
-    ${AIR_CODE_DIR}/executor_c/common/inc
-    ${AIR_CODE_DIR}/executor_c/dbg/profiling
-    ${AIR_CODE_DIR}/executor_c/dbg/
-    ${AIR_CODE_DIR}/executor_c/executor/
-    ${AIR_CODE_DIR}/executor_c/dbg/dump/
+    ${AIR_CODE_DIR}/runtime/c/dbg/profiling
+    ${AIR_CODE_DIR}/runtime/c/dbg/
+    ${AIR_CODE_DIR}/runtime/c/executor/
+    ${AIR_CODE_DIR}/runtime/c/dbg/dump/
     ${AIR_CODE_DIR}/inc
     ${AIR_CODE_DIR}/inc/framework/executor_c/
     ${AIR_CODE_DIR}/inc/framework/executor_c/c_base
@@ -174,8 +170,8 @@ set(DBG_TESTED_STATIC_STUB
 )
 
 set(DBG_LITEOS_STATIC_FILES
-    ${AIR_CODE_DIR}/executor_c/dbg/profiling/profiling_static.c
-    ${AIR_CODE_DIR}/executor_c/dbg/dump/dump_thread_manager_static.c
+    ${AIR_CODE_DIR}/runtime/c/dbg/profiling/profiling_static.c
+    ${AIR_CODE_DIR}/runtime/c/dbg/dump/dump_thread_manager_static.c
 )
 
 set(DBG_LITEOS_TESTCASE_FILES
@@ -190,12 +186,10 @@ add_executable(ut_dbg_liteos_static_utest
 )
 
 target_include_directories(ut_dbg_liteos_static_utest PRIVATE
-    ${AIR_CODE_DIR}/executor_c/common/
-    ${AIR_CODE_DIR}/executor_c/common/inc
-    ${AIR_CODE_DIR}/executor_c/dbg/profiling
-    ${AIR_CODE_DIR}/executor_c/dbg/
-    ${AIR_CODE_DIR}/executor_c/executor/
-    ${AIR_CODE_DIR}/executor_c/dbg/dump/
+    ${AIR_CODE_DIR}/runtime/c/dbg/profiling
+    ${AIR_CODE_DIR}/runtime/c/dbg/
+    ${AIR_CODE_DIR}/runtime/c/executor/
+    ${AIR_CODE_DIR}/runtime/c/dbg/dump/
     ${AIR_CODE_DIR}/inc
     ${AIR_CODE_DIR}/inc/framework/executor_c/
     ${AIR_CODE_DIR}/inc/framework/executor_c/c_base

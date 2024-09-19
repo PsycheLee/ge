@@ -91,9 +91,9 @@ const std::string kDvppOpsJsonFilePathBaseOnEnvPathNew =
 
 #ifdef RUN_TEST
 const std::string kDvppOpsJsonFilePath =
-    "../../../../../test/engines/dvppeng/stub/";
+    "../../../../../tests/engines/dvppeng/stub/";
 const std::string kDvppOpsJsonFilePathNew =
-    "../../../../../test/engines/dvppeng/stub/";
+    "../../../../../tests/engines/dvppeng/stub/";
 #else // ifdef RUN_TEST
 const std::string kDvppOpsJsonFilePath =
     "/usr/local/Ascend/opp/op_impl/built-in/dvpp/dvpp_kernel/config/";

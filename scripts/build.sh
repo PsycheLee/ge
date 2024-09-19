@@ -244,24 +244,24 @@ run_llt_with_cov()
   cd "${BASEPATH}"
   if [ "X$ENABLE_FE_LLT" = "Xon" ]
   then
-    cd "${BASEPATH}/build/test/engines/nneng/depends/te_fusion/"
+    cd "${BASEPATH}/build/tests/engines/nneng/depends/te_fusion/"
     ln -sf libte_fusion_stub.so libte_fusion.so
     cd "${BASEPATH}"
     if [ "X$ENABLE_UT" = "Xon" ]
     then
       echo "---------------- Begin to run fe ut ----------------"
-      cd "${BASEPATH}/build/test/engines/nneng/"
+      cd "${BASEPATH}/build/tests/engines/nneng/"
       mk_dir ./ut/plugin/opskernel/fe_config/
       ln -sf ../depends/te_fusion/libte_fusion_stub.so ./ut/libte_fusion.so
       ln -sf ../../../depends/graph_tuner/libgraph_tuner_stub.so ./ut/plugin/opskernel/libgraph_tuner.so
-      cp "${BASEPATH}/compiler/graphcompiler/engines/nneng/optimizer/fe_config/fe.ini" "${BASEPATH}/build/test/engines/nneng/ut/plugin/opskernel/fe_config"
+      cp "${BASEPATH}/compiler/graphcompiler/engines/nneng/optimizer/fe_config/fe.ini" "${BASEPATH}/build/tests/engines/nneng/ut/plugin/opskernel/fe_config"
       cd "${BASEPATH}/../"
       if [ "X$ENABLE_ASAN" = "Xtrue" ];then
         USE_ASAN=`gcc -print-file-name=libasan.so`
         export LD_PRELOAD=${USE_ASAN}:/usr/lib/x86_64-linux-gnu/libstdc++.so.6
         export ASAN_OPTIONS=detect_leaks=0
       fi
-      ./$AIRDIR/build/test/engines/nneng/ut/fe_ut
+      ./$AIRDIR/build/tests/engines/nneng/ut/fe_ut
       if [ "X$ENABLE_ASAN" = "Xtrue" ];then
         unset LD_PRELOAD
         unset ASAN_OPTIONS
@@ -272,7 +272,7 @@ run_llt_with_cov()
         echo "---------------- Begin to generate coverage of fe ut ----------------"
         cd "${BASEPATH}"
         mk_dir "${BASEPATH}/cov_fe_ut/"
-        lcov -c -d build/test/engines/nneng/ut -o cov_fe_ut/tmp.info
+        lcov -c -d build/tests/engines/nneng/ut -o cov_fe_ut/tmp.info
         lcov -r cov_fe_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*'  -o cov_fe_ut/coverage.info
         cd "${BASEPATH}/cov_fe_ut/"
         genhtml coverage.info
@@ -282,19 +282,19 @@ run_llt_with_cov()
     if [ "X$ENABLE_ST" = "Xon" ]
     then
       echo "---------------- Begin to run fe st ----------------"
-      cd "${BASEPATH}/build/test/engines/nneng/"
+      cd "${BASEPATH}/build/tests/engines/nneng/"
       mk_dir ./st/plugin/opskernel/fe_config/
       ln -sf ../depends/te_fusion/libte_fusion_stub.so ./st/libte_fusion.so
       ln -sf ../../../depends/graph_tuner/libgraph_tuner_stub.so ./st/plugin/opskernel/libgraph_tuner.so
-      cp "${BASEPATH}/compiler/graphcompiler/engines/nneng/optimizer/fe_config/fe.ini" "${BASEPATH}/build/test/engines/nneng/st/plugin/opskernel/fe_config"
+      cp "${BASEPATH}/compiler/graphcompiler/engines/nneng/optimizer/fe_config/fe.ini" "${BASEPATH}/build/tests/engines/nneng/st/plugin/opskernel/fe_config"
       cd "${BASEPATH}/../"
-      ./$AIRDIR/build/test/engines/nneng/st/fe_st
+      ./$AIRDIR/build/tests/engines/nneng/st/fe_st
       echo "---------------- Finish the fe st ----------------"
       if [ "X$ENABLE_LLT_COV" = "Xon" ]
       then
         cd "${BASEPATH}"
         mk_dir "${BASEPATH}/cov_fe_st/"
-        lcov -c -d build/test/engines/nneng/st -o cov_fe_st/tmp.info
+        lcov -c -d build/tests/engines/nneng/st -o cov_fe_st/tmp.info
         lcov -r cov_fe_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*'  -o cov_fe_st/coverage.info
         cd "${BASEPATH}/cov_fe_st/"
         genhtml coverage.info
@@ -306,12 +306,12 @@ run_llt_with_cov()
       echo "---------------- Begin to run fe whole process st ----------------"
       cd "${BASEPATH}/../"
       date
-      ./$AIRDIR/build/test/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeWholeProcess310P3.*
-      ./$AIRDIR/build/test/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeWholeProcess910A.*
-      ./$AIRDIR/build/test/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeWholeProcess910B.*
-      ./$AIRDIR/build/test/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeOmConsistencyCheck.*
-      ./$AIRDIR/build/test/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeWholeProcess310B.*
-      ./$AIRDIR/build/test/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeWholeProcessNano.*
+      ./$AIRDIR/build/tests/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeWholeProcess310P3.*
+      ./$AIRDIR/build/tests/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeWholeProcess910A.*
+      ./$AIRDIR/build/tests/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeWholeProcess910B.*
+      ./$AIRDIR/build/tests/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeOmConsistencyCheck.*
+      ./$AIRDIR/build/tests/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeWholeProcess310B.*
+      ./$AIRDIR/build/tests/engines/nneng/st_whole_process/fe_st_whole_process --gtest_filter=STestFeWholeProcessNano.*
       date
       echo "---------------- Finish the fe whole process st ----------------"
       restore_python_stub_file
@@ -319,7 +319,7 @@ run_llt_with_cov()
       then
         cd "${BASEPATH}"
         mk_dir "${BASEPATH}/cov_fe_st_whole_process/"
-        lcov -c -d build/test/engines/nneng/st -o cov_fe_st_whole_process/tmp.info
+        lcov -c -d build/tests/engines/nneng/st -o cov_fe_st_whole_process/tmp.info
         lcov -r cov_fe_st_whole_process/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*'  -o cov_fe_st_whole_process/coverage.info
         cd "${BASEPATH}/cov_fe_st_whole_process/"
         genhtml coverage.info
@@ -332,14 +332,14 @@ run_llt_with_cov()
     then
       echo "---------------- Begin to run ffts ut ----------------"
       cd "${BASEPATH}/../"
-      ./$AIRDIR/build/test/engines/fftseng/ut/ffts_ut
+      ./$AIRDIR/build/tests/engines/fftseng/ut/ffts_ut
       echo "---------------- Finish the ffts ut ----------------"
       if [ "X$ENABLE_LLT_COV" = "Xon" ]
       then
         echo "---------------- Begin to generate coverage of ffts ut ----------------"
         cd "${BASEPATH}"
         mk_dir "${BASEPATH}/cov_ffts_ut/"
-        lcov -c -d build/test/engines/fftseng/ut -o cov_ffts_ut/tmp.info
+        lcov -c -d build/tests/engines/fftseng/ut -o cov_ffts_ut/tmp.info
         lcov -r cov_ffts_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*'  -o cov_ffts_ut/coverage.info
         cd "${BASEPATH}/cov_ffts_ut/"
         genhtml coverage.info
@@ -350,13 +350,13 @@ run_llt_with_cov()
     then
       echo "---------------- Begin to run ffts st ----------------"
       cd "${BASEPATH}/../"
-      ./$AIRDIR/build/test/engines/fftseng/st/ffts_st
+      ./$AIRDIR/build/tests/engines/fftseng/st/ffts_st
       echo "---------------- Finish the ffts st ----------------"
       if [ "X$ENABLE_LLT_COV" = "Xon" ]
       then
         cd "${BASEPATH}"
         mk_dir "${BASEPATH}/cov_ffts_st/"
-        lcov -c -d build/test/engines/fftseng/st -o cov_ffts_st/tmp.info
+        lcov -c -d build/tests/engines/fftseng/st -o cov_ffts_st/tmp.info
         lcov -r cov_ffts_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*'  -o cov_ffts_st/coverage.info
         cd "${BASEPATH}/cov_ffts_st/"
         genhtml coverage.info
@@ -370,7 +370,7 @@ run_llt_with_cov()
     then
       echo "---------------- Begin to run aicpu ut ----------------"
       unset ASCEND_OPP_PATH
-      cd "${BASEPATH}/build/test/engines/cpueng/ut/"
+      cd "${BASEPATH}/build/tests/engines/cpueng/ut/"
       ./host_engine_utest
       ./cpu_engine_utest
       ./tf_engine_utest
@@ -384,7 +384,7 @@ run_llt_with_cov()
           rm -rf "${BASEPATH}/cov_aicpu_ut/"
         fi
         mk_dir "${BASEPATH}/cov_aicpu_ut/"
-        lcov -c -d build/test/engines/cpueng/ut -o cov_aicpu_ut/tmp.info
+        lcov -c -d build/tests/engines/cpueng/ut -o cov_aicpu_ut/tmp.info
         lcov -r cov_aicpu_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*'  -o cov_aicpu_ut/coverage.info
         cd "${BASEPATH}/cov_aicpu_ut/"
         genhtml coverage.info
@@ -395,7 +395,7 @@ run_llt_with_cov()
     then
       echo "---------------- Begin to run aicpu st ----------------"
       unset ASCEND_OPP_PATH
-      cd "${BASEPATH}/build/test/engines/cpueng/st/"
+      cd "${BASEPATH}/build/tests/engines/cpueng/st/"
       ./host_engine_stest
       ./cpu_engine_stest
       ./tf_engine_stest
@@ -408,7 +408,7 @@ run_llt_with_cov()
           rm -rf "${BASEPATH}/cov_aicpu_st/"
         fi
         mk_dir "${BASEPATH}/cov_aicpu_st/"
-        lcov -c -d build/test/engines/cpueng/st -o cov_aicpu_st/tmp.info
+        lcov -c -d build/tests/engines/cpueng/st -o cov_aicpu_st/tmp.info
         lcov -r cov_aicpu_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*'  -o cov_aicpu_st/coverage.info
         cd "${BASEPATH}/cov_aicpu_st/"
         genhtml coverage.info
@@ -423,7 +423,7 @@ run_llt_with_cov()
     then
       echo "---------------- Begin to run dvpp ut ----------------"
       unset ASCEND_OPP_PATH
-      cd "${BASEPATH}/build/test/engines/dvppeng/ut/"
+      cd "${BASEPATH}/build/tests/engines/dvppeng/ut/"
       ./dvpp_engine_utest
       export ASCEND_OPP_PATH=$ASCEND_CUSTOM_PATH/opp
       echo "---------------- Finish run dvpp ut ------------------"
@@ -435,7 +435,7 @@ run_llt_with_cov()
           rm -rf "${BASEPATH}/cov_dvpp_ut/"
         fi
         mk_dir "${BASEPATH}/cov_dvpp_ut/"
-        lcov -c -d ${BASEPATH}/build/test/engines/dvppeng/ut -o ${BASEPATH}/cov_dvpp_ut/tmp.info
+        lcov -c -d ${BASEPATH}/build/tests/engines/dvppeng/ut -o ${BASEPATH}/cov_dvpp_ut/tmp.info
         lcov -r ${BASEPATH}/cov_dvpp_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' -o ${BASEPATH}/cov_dvpp_ut/coverage.info
         cd "${BASEPATH}/cov_dvpp_ut/"
         genhtml coverage.info
@@ -447,7 +447,7 @@ run_llt_with_cov()
     then
       echo "---------------- Begin to run dvpp st ----------------"
       unset ASCEND_OPP_PATH
-      cd "${BASEPATH}/build/test/engines/dvppeng/ut/"
+      cd "${BASEPATH}/build/tests/engines/dvppeng/ut/"
       ./dvpp_engine_utest
       export ASCEND_OPP_PATH=$ASCEND_CUSTOM_PATH/opp
       echo "---------------- Finish run dvpp st ------------------"
@@ -458,7 +458,7 @@ run_llt_with_cov()
           rm -rf "${BASEPATH}/cov_dvpp_st/"
         fi
         mk_dir "${BASEPATH}/cov_dvpp_st/"
-        lcov -c -d ${BASEPATH}/build/test/engines/dvppeng/ut -o ${BASEPATH}/cov_dvpp_st/tmp.info
+        lcov -c -d ${BASEPATH}/build/tests/engines/dvppeng/ut -o ${BASEPATH}/cov_dvpp_st/tmp.info
         lcov -r ${BASEPATH}/cov_dvpp_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' -o ${BASEPATH}/cov_dvpp_st/coverage.info
         cd "${BASEPATH}/cov_dvpp_st/"
         genhtml coverage.info
