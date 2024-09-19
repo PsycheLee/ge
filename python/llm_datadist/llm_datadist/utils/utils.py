@@ -25,10 +25,10 @@ def check_dict(arg_name, arg_value: dict, k_class, v_class, v_inner_class=None):
             raise TypeError(
                 f"{arg_name} dict key only support {k_class}, but got {format(type(k))}.")
         if not isinstance(v, v_class):
-            if v_inner_class is not None:
-                check_inner("dict value", v, v_inner_class)
             raise TypeError(
                 f"{arg_name} dict value only support {v_class}, but got {format(type(v))}.")
+        elif v_inner_class is not None:
+            check_inner("dict value", v, v_inner_class)
 
 
 def check_isinstance(arg_name, arg_value, classes, inner_class=None):
