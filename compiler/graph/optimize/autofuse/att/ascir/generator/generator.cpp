@@ -152,7 +152,21 @@ class FunctionGenerator {
     }
   }
   virtual void GenReturn(std::stringstream &ss) const {
-    ss << "  return op;" << std::endl;
+    if (def_.output_defs.empty()) {
+      ss << "  return op;" << std::endl;
+    } else if (def_.output_defs.size() == 1U) {
+      ss << "  return op." << def_.output_defs[0U] << ";" << std::endl;
+    } else {
+      ss << "  return std::make_tuple(";
+      for (size_t i = 0; i < def_.output_defs.size(); ++i) {
+        if (i == 0) {
+          ss << "op." << def_.output_defs[i];
+        } else {
+          ss << " ,op." << def_.output_defs[i];
+        }
+      }
+      ss << ");" << std::endl;
+    }
     ss << "}" << std::endl;
   }
 
@@ -187,7 +201,7 @@ void ascir::FunctionGenerator::GenDefinition(std::stringstream &ss) const {
   }
 
   // ascir::ops::OpType OpType(const char *name, const OperatorOutput<IndexN> &x_in, ...) {
-  ss << "ascir::ops::" << def_.type << ' ' << def_.type << "(const char *name";
+  ss << "auto "<< def_.type << "(const char *name";
   if (!input_defs->empty()) {
     for (size_t i = 0UL; i < input_defs->size(); ++i) {
       const auto &input_def = input_defs->at(i);
@@ -203,7 +217,10 @@ void ascir::FunctionGenerator::GenDefinition(std::stringstream &ss) const {
   ss << ") {" << std::endl;
 }
 void ascir::FunctionGenerator::GenInstantiation(std::stringstream &ss) const {
-  ss << "  ascir::ops::" << def_.type << " op(name);" << std::endl;
+  ss << "  const auto &op_ptr = std::make_shared<ascir::ops::" << def_.type << ">(name);" << std::endl;
+  ss << "  auto &op = *op_ptr;" << std::endl;
+  ss << "  const auto &desc = ge::OpDescUtils::GetOpDescFromOperator(op);" << std::endl;
+  ss << "  desc->SetExtAttr(RELATED_OP, op_ptr);" << std::endl;
   if (def_.start_node) {
     ss << "  graph.AddNode(op);" << std::endl;
   } else {
@@ -245,7 +262,7 @@ class StartNodeFuncGenerator : public FunctionGenerator {
   void GenDefinition(std::stringstream &ss) const override {
     // inline ascir::ops::OpType OpType
     ss << "inline "
-       << "ascir::ops::" << def_.type << ' ' << def_.type << "(const char *name, ascir::Graph &graph, ge::DataType dt"
+       << "auto" << ' ' << def_.type << "(const char *name, ascir::Graph &graph, ge::DataType dt"
        << ", const std::vector<ascir::AxisId> &axes"
        << ", const std::vector<ascir::SizeExpr> &repeats"
        << ", const std::vector<ascir::SizeExpr> &strides";
@@ -276,7 +293,7 @@ class ContiguousStartNodeFuncGenerator : FunctionGenerator {
   }
   void GenDefinition(std::stringstream &ss) const override {
     ss << "inline "
-       << "ascir::ops::" << def_.type << " Contiguous" << def_.type
+       << "auto" << " Contiguous" << def_.type
        << "(const char *name, ascir::Graph &graph, ge::DataType dt"
        << ", const std::vector<ascir::Axis> &axes";
 
@@ -299,9 +316,11 @@ class ConstantStartNodeGenerator : public FunctionGenerator {
   void Gen(std::stringstream &ss) const override {
     ss << R"(
 inline ascir::ops::Constant Constant(const char *name, ascir::Graph &graph, const ge::Tensor &value) {
-  ascir::ops::Constant op(name);
+  const auto &op_ptr = std::make_shared<ascir::ops::Constant>(name);
+  auto &op = *op_ptr;
+  const auto &desc = ge::OpDescUtils::GetOpDescFromOperator(op);
+  desc->SetExtAttr(RELATED_OP, op_ptr);
   graph.AddNode(op);
-
   op.value = value;
 
   op.attr.sched.exec_order = GenNextExecId(op);
@@ -311,7 +330,7 @@ inline ascir::ops::Constant Constant(const char *name, ascir::Graph &graph, cons
 
   THROW(PadOutputViewToSched(op.y));
 
-  return op;
+  return op.y;
 }
 
 template<typename T>

@@ -34,8 +34,8 @@ TEST(AscirCast, DataType_Ok) {
   ascir::Graph graph("test_graph");
 
   auto data = ascir::cg::ContiguousData("test_op1", graph, ge::DT_FLOAT, {});
-  auto cast = ascir::cg::Cast("cast", data.y, ge::DT_FLOAT16);
-  graph.SetInputs({data});
+  auto cast = ascir::cg::Cast("cast", data, ge::DT_FLOAT16);
+  graph.SetInputs({data.GetOwnerOp()});
 
 
   auto cast_node = ge::GraphUtilsEx::GetComputeGraph(graph)->FindNode("cast");
@@ -83,14 +83,13 @@ TEST(AscirOps_StartNode, Ok) {
 TEST(AscirOps_StartNode, ConstantOk1) {
   ascir::Graph graph("test_graph");
   auto c1 = ascir::cg::Constant("c1", graph, 10);
-  c1.y.dtype = ge::DT_INT64;
-  graph.SetInputs({c1});
-  graph.SetOutputs({c1});
+  c1.dtype = ge::DT_INT64;
+  graph.SetInputs({c1.GetOwnerOp()});
 
   auto c1_ret = graph.Find("c1");
   EXPECT_EQ(c1_ret.outputs[0].dtype, ge::DT_INT64);
   EXPECT_EQ(c1_ret.outputs[0].axis().size(), 0);
-  auto c1_op_desc = ge::OpDescUtils::GetOpDescFromOperator(c1);
+  auto c1_op_desc = ge::OpDescUtils::GetOpDescFromOperator(c1.GetOwnerOp());
   float value;
   ASSERT_TRUE(ge::AttrUtils::GetFloat(c1_op_desc, "value", value));
   EXPECT_FLOAT_EQ(value, 10);
@@ -128,14 +127,13 @@ Nodes:
 TEST(AscirOps_StartNode, ConstantOk2) {
   ascir::Graph graph("test_graph");
   auto c1 = ascir::cg::Constant("c1", graph, 11.1);
-  c1.y.dtype = ge::DT_FLOAT;
-  graph.SetInputs({c1});
-  graph.SetOutputs({c1});
+  c1.dtype = ge::DT_FLOAT;
+  graph.SetInputs({c1.GetOwnerOp()});
 
   auto c1_ret = graph.Find("c1");
   EXPECT_EQ(c1_ret.outputs[0].dtype, ge::DT_FLOAT);
   EXPECT_EQ(c1_ret.outputs[0].axis().size(), 0);
-  auto c1_op_desc = ge::OpDescUtils::GetOpDescFromOperator(c1);
+  auto c1_op_desc = ge::OpDescUtils::GetOpDescFromOperator(c1.GetOwnerOp());
   float value;
   ASSERT_TRUE(ge::AttrUtils::GetFloat(c1_op_desc, "value", value));
   EXPECT_FLOAT_EQ(value, 11.1);
@@ -208,7 +206,7 @@ TEST(AscirOps_FlashSoftmaxInferDataType, Ok) {
   auto data1 = ascir::cg::ContiguousData("data1", graph, ge::DT_FLOAT16, {a, b, c});
   auto data2 = ascir::cg::ContiguousData("data2", graph, ge::DT_FLOAT16, {a, b, c});
 
-  ascir::cg::FlashSoftmax("fs", data0.y, data1.y, data2.y);
+  ascir::cg::FlashSoftmax("fs", data0, data1, data2);
 
   auto fs = graph.Find("fs");
   EXPECT_EQ(fs.outputs[0].dtype, ge::DT_INT32);
@@ -228,7 +226,7 @@ TEST(AscirOps, ExecOrderIncreaseOk) {
   auto data1 = ascir::cg::ContiguousData("data1", graph, ge::DT_FLOAT16, {a, b, c});
   auto data2 = ascir::cg::ContiguousData("data2", graph, ge::DT_FLOAT16, {a, b, c});
 
-  ascir::cg::FlashSoftmax("fs", data0.y, data1.y, data2.y);
+  ascir::cg::FlashSoftmax("fs", data0, data1, data2);
 
   auto data0_node = graph.Find("data0");
   auto data1_node = graph.Find("data1");
@@ -251,7 +249,7 @@ TEST(AscirOps_LoadInferView, Ok) {
 
   auto data0 = ascir::cg::ContiguousData("data0", graph, ge::DT_FLOAT16, {a, b, c});
 
-  auto l = ascir::cg::Load("fs", data0.y);
+  auto l = ascir::cg::Load("fs", data0);
 
   auto load = graph.Find("fs");
   ASSERT_EQ(load.outputs.GetAll().size(), 1);

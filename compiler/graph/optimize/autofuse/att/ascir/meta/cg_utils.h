@@ -20,6 +20,7 @@
 #include "ascir.h"
 namespace ascir {
 namespace cg {
+constexpr char RELATED_OP[] = "RelatedOp";
 #define THROW(condition) if (!(condition)) throw std::runtime_error("Check Failed: " #condition);
 struct LoopOption {
   bool pad_tensor_axes_to_loop;

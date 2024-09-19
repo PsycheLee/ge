@@ -180,7 +180,7 @@ TEST(CgUtils, LoopGuard_SchedAxis_Ok) {
       LOOP(c) {
         auto data0 = ContiguousData("data0", graph, ge::DT_FLOAT, {a, b});
         auto data1 = ContiguousData("data1", graph, ge::DT_FLOAT, {b, c});
-        auto mm = MatMul("mm", data0.y, data1.y);
+        auto mm = MatMul("mm", data0, data1);
       }
     }
   }
@@ -496,9 +496,9 @@ TEST(AutoPadAxis, Ok) {
         OPTION_LOOP(d, LoopOption{true}) {
           auto data0 = ContiguousData("data0", graph, ge::DT_FLOAT16, {a, b, d});
           auto data1 = ContiguousData("data1", graph, ge::DT_FLOAT16, {a, c, d});
-          auto mm = MatMul("mm", data0.y, data1.y);
-          mm.y.SetContiguousView({a, b, c});
-          PadOutputViewToSched(mm.y);
+          auto mm = MatMul("mm", data0, data1);
+          mm.SetContiguousView({a, b, c});
+          PadOutputViewToSched(mm);
         }
       }
     }

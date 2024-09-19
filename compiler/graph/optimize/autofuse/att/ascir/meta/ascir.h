@@ -963,6 +963,10 @@ union OperatorOutput {
     repeats = tmp_repeats;
     strides = tmp_strides;
   }
+
+  const ge::Operator &GetOwnerOp() {
+    return *__op;
+  }
 };
 
 template<const char* Name, typename Type>
@@ -1434,7 +1438,7 @@ using ImplGraph = Graph;
     };                                                                               \
     static constexpr const char *Type = #type;                                       \
     ascir::NodeAttr attr;                                                            \
-    inline type(const char *name) : ge::op::type(name), __op(this), attr(*this) {} \
+    inline type(const char *name) : ge::op::type(name), __op(this), attr(*this) {}   \
   };
 
 #define OPS_ATTR_NAME(name) \
