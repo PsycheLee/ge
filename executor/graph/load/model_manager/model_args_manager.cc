@@ -295,7 +295,7 @@ Status ModelArgsManager::PaRemapped(const uint64_t va, const uint64_t new_pa, co
   if (flag == kUnknown) {  // 全部是未识别
     GELOGI("va unkown, va:[0x%lx], va len:[0x%lx].", va, len);
     return PARAM_INVALID;
-  } else if (flag & kNoSupport) { // 只要有一个不支持remap，返回失败
+  } else if ((flag & (kNoSupport)) == kNoSupport) { // 只要有一个不支持remap，返回失败
     GELOGI("va no support remap, match support num %lu, match no support num %lu.",
       pa_remap_match_support_num_, pa_remap_match_nosupport_num_);
     return FAILED;
