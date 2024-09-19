@@ -31,16 +31,19 @@ const char_t *const kRt2SoSuffix = "rt2.0.so";
 const char_t *const kCtSoSuffix = "ct.so";
 const char_t *const kRtSoSuffix = "rt.so";
 const char_t *const kOpApiSuffix = "lib64/libopapi.so";
-void GetOppSoList(const std::string &opp_so_path, std::vector<std::string> &so_list, bool is_split = true) {
+
+void GetOppSoList(const std::string &opp_so_path, std::vector<std::string> &so_list, bool is_split) {
   if (opp_so_path.find(kBuiltIn) != std::string::npos) {
-    if (is_split) {
-      PluginManager::GetFileListWithSuffix(opp_so_path, kCtSoSuffix, so_list);
-      PluginManager::GetFileListWithSuffix(opp_so_path, kRtSoSuffix, so_list);
-    } else {
-      PluginManager::GetFileListWithSuffix(opp_so_path, kRt2SoSuffix, so_list);
-    }
+    // *_ct.so all need to be loaded
+    // *_rt.so* is mutually exclusive with *rt2.0.so*
+    PluginManager::GetFileListWithSuffix(opp_so_path, kCtSoSuffix, so_list);
+    const auto &rt_so_name = is_split ? kRtSoSuffix : kRt2SoSuffix;
+    PluginManager::GetFileListWithSuffix(opp_so_path, rt_so_name, so_list);
   } else {
     PluginManager::GetFileListWithSuffix(opp_so_path, kSoSuffix, so_list);
+  }
+  for (const auto &so_name : so_list) {
+    GELOGD("GetOppSoList from path %s, so_name is %s", opp_so_path.c_str(), so_name.c_str());
   }
 }
 void LoadSoAndInitDefault(const std::vector<std::string> &so_list, OppImplVersion opp_impl_version) {
