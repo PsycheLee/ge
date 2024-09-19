@@ -296,7 +296,7 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicInputDescSucces
   ret = TilingMemCheck::ConstructMemCheckInfo(ifa_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
   EXPECT_EQ(ret, ge::SUCCESS);
   std::string memcheck_info_str = parse_int(memcheck_info);
-  EXPECT_EQ(memcheck_info_str, "0 24 112 112 112 112 112 112 0 0 4 0 0 0 0 0 24 24 0 0 24 0 1 2 4 1 1 3 2 1 1 2 3 2 2 3 2 4 1 1 3 2 352 ");
+  EXPECT_EQ(memcheck_info_str, "0 24 112 112 0 0 4 0 0 0 0 0 24 24 0 0 24 0 1 2 4 1 1 3 2 1 1 2 3 2 2 3 2 4 1 1 3 2 320 ");
 }
 
 TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckOptionalInputNoPlaceholderSuccess) {
@@ -323,7 +323,7 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckOptionalInputNoPlaceho
   ret = TilingMemCheck::ConstructMemCheckInfo(ifa_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
   EXPECT_EQ(ret, ge::SUCCESS);
   std::string memcheck_info_str = parse_int(memcheck_info);
-  EXPECT_EQ(memcheck_info_str, "0 24 112 112 112 112 112 112 4 24 24 24 0 1 2 4 1 1 3 2 1 1 2 3 2 2 3 2 4 1 1 3 2 280 ");
+  EXPECT_EQ(memcheck_info_str, "0 24 112 112 4 24 24 24 0 1 2 4 1 1 3 2 1 1 2 3 2 2 3 2 4 1 1 3 2 248 ");
 }
 
 TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicInputEmptySuccess) {
@@ -347,7 +347,7 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicInputEmptySucce
   ret = TilingMemCheck::ConstructMemCheckInfo(matmul_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
   EXPECT_EQ(ret, ge::SUCCESS);
   std::string memcheck_info_str = parse_int(memcheck_info);
-  EXPECT_EQ(memcheck_info_str, "112 112 112 112 4 112 112 0 1 2 1 1 112 ");
+  EXPECT_EQ(memcheck_info_str, "112 112 4 112 0 1 2 1 1 88 ");
 }
 
 TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicOutputEmptySuccess) {
@@ -372,7 +372,7 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicOutputEmptySucc
   ret = TilingMemCheck::ConstructMemCheckInfo(ctc_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
   EXPECT_EQ(ret, ge::SUCCESS);
   std::string memcheck_info_str = parse_int(memcheck_info);
-  EXPECT_EQ(memcheck_info_str, "0 24 24 112 112 112 112 0 1 2 4 1 1 3 2 4 1 1 3 2 176 ");
+  EXPECT_EQ(memcheck_info_str, "0 24 24 112 112 0 1 2 4 1 1 3 2 4 1 1 3 2 160 ");
 }
 
 TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckEmptyArgsformatFailed) {
@@ -482,7 +482,34 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicOutputDescSucce
   ret = TilingMemCheck::ConstructMemCheckInfo(batch_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
   EXPECT_EQ(ret, ge::SUCCESS);
   std::string memcheck_info_str = parse_int(memcheck_info);
-  EXPECT_EQ(memcheck_info_str, "0 208 208 208 208 112 112 24 24 0 1 2 4 1 1 3 2 4 1 1 3 2 192 ");
+  EXPECT_EQ(memcheck_info_str, "0 208 112 24 24 0 1 2 4 1 1 3 2 4 1 1 3 2 160 ");
+}
+
+TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckHiddenInputSuccess) {
+  SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  auto graph = ShareGraph::BatchSingleGraph();
+  auto batch_node = graph->FindNode("Batch");
+  ge::AttrUtils::SetStr(batch_node->GetOpDesc(), COMPILE_INFO_JSON, "testst");
+  (void)ge::AttrUtils::SetBool(batch_node->GetOpDesc(), "_memcheck", true);
+  (void)ge::AttrUtils::SetInt(batch_node->GetOpDesc(), "ori_op_para_size", 24);
+  utils::OpRunInfo run_info;
+  auto op = ge::OpDescUtils::CreateOperatorFromNode(batch_node);
+  fe::PlatFormInfos platform_infos;
+  graphStatus ret = AicoreRtParseAndTiling(op, platform_infos, run_info);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+
+  std::vector<ge::ArgDesc> arg_descs;
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::INPUT_DESC, 0, true);
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::HIDDEN_INPUT, 1);
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::OUTPUT_DESC, 0, true);
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::OUTPUT, 1);
+  ge::ArgsFormatDescUtils::Append(arg_descs, ge::AddrType::OUTPUT, 2);
+
+  std::string memcheck_info;
+  ret = TilingMemCheck::ConstructMemCheckInfo(batch_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  std::string memcheck_info_str = parse_int(memcheck_info);
+  EXPECT_EQ(memcheck_info_str, "0 208 32 112 24 24 0 1 2 4 1 1 3 2 4 1 1 3 2 168 ");
 }
 
 TEST_F(RegisterOpTilingRT2UT, AicoreWithAtomicParseAndTilingSuccess) {

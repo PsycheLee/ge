@@ -329,7 +329,6 @@ TEST_F(CreateSubgraphWithScopePassTest, one_data_two_output_success) {
     add0->GetOpDesc()->UpdateInputDesc(1, tensor_desc0);
     add0->GetOpDesc()->UpdateOutputDesc(0, tensor_desc0);
 
-
     auto netoutput = MakeNode(graph, 1, 0, "netoutput", NETOUTPUT);
     netoutput->GetOpDesc()->UpdateInputDesc(0, tensor_desc0);
 
