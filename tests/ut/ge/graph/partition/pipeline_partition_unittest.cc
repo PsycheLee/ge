@@ -18,6 +18,7 @@
 #include "common/omg_util.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/manager/graph_manager.h"
+#include "register/optimization_option_registry.h"
 
 namespace {
 const char *const ATTR_OUTPUT_PIPELINE = "_output_pipeline";  // just for compile, need remove it and add it in metadef!
@@ -68,7 +69,9 @@ class NodeBuilder {
 
 class UtestPipelinePartition : public testing::Test {
  protected:
-  void SetUp() {}
+  void SetUp() {
+    GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
+  }
 
   void TearDown() {}
 };
