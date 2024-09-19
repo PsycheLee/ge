@@ -170,41 +170,40 @@ Status FftsPlusTaskInfo::InitShapeInfosArgs(const domi::FftsPlusCtxDef &ctx_def)
   }
   for (const auto &arg_desc : holder.arg_descs) {
     if (arg_desc.addr_type == AddrType::INPUT_DESC) {
+      std::vector<int64_t> shape_info{0};  // placeholder for offset
       GE_ASSERT((arg_desc.ir_idx >= 0) && (static_cast<size_t>(arg_desc.ir_idx) < holder.ir_input_2_range.size()));
       const auto &ir_range = holder.ir_input_2_range[static_cast<size_t>(arg_desc.ir_idx)];
-      holder.offset_idx.push_back(holder.shape_infos.size());
-      holder.shape_infos.push_back(0);  // placeholder
       for (size_t idx = 0UL; idx < ir_range.second; ++idx) {
         auto input_desc = op_desc->MutableInputDesc(static_cast<uint32_t>(ir_range.first + idx));
         GE_ASSERT_NOTNULL(input_desc);
-        AppendShapeDesc(*input_desc, holder.shape_infos);
+        AppendShapeDesc(*input_desc, shape_info);
       }
+      shape_info[0UL] = static_cast<int64_t>(shape_info.size() * sizeof(uintptr_t));
+      for (size_t idx = 0UL; idx < shape_info.size(); idx++) {
+        GELOGI("Node [%s] idx[%zu] shape info[%ld]", op_desc->GetNamePtr(), idx, shape_info[idx]);
+      }
+      holder.shape_infos.push_back(shape_info);
     }
     if (arg_desc.addr_type == AddrType::OUTPUT_DESC) {
       GE_ASSERT((arg_desc.ir_idx >= 0) && (static_cast<size_t>(arg_desc.ir_idx) < holder.ir_output_2_range.size()));
       const auto &ir_range = holder.ir_output_2_range[static_cast<size_t>(arg_desc.ir_idx)];
-      holder.offset_idx.push_back(holder.shape_infos.size());
-      holder.shape_infos.push_back(0);  // placeholder
+      std::vector<int64_t> shape_info{0};  // placeholder for offset
       for (size_t idx = 0UL; idx < ir_range.second; ++idx) {
         auto output_desc = op_desc->MutableOutputDesc(static_cast<uint32_t>(ir_range.first + idx));
         GE_ASSERT_NOTNULL(output_desc);
-        AppendShapeDesc(*output_desc, holder.shape_infos);
+        AppendShapeDesc(*output_desc, shape_info);
       }
+      shape_info[0UL] = static_cast<int64_t>(shape_info.size() * sizeof(uintptr_t));
+      for (size_t idx = 0UL; idx < shape_info.size(); idx++) {
+        GELOGI("Node [%s] idx[%zu] shape info[%ld]", op_desc->GetNamePtr(), idx, shape_info[idx]);
+      }
+      holder.shape_infos.push_back(shape_info);
     }
-  }
-
-  for (auto &offset : holder.offset_idx) {
-      GELOGI("Node [%s] shape offset idx [%lu]", op_desc->GetNamePtr(), offset);
-  }
-
-  for (size_t idx = 0; idx < holder.shape_infos.size(); idx++) {
-      GELOGI("Node [%s] idx[%lu] shape info[%lu]", op_desc->GetNamePtr(), idx, holder.shape_infos[idx]);
   }
 
   ffts_flus_args_helper_->SaveArgsFormats(static_cast<int64_t>(ctx_def.op_index()), holder);
   return SUCCESS;
 }
-
 
 Status FftsPlusTaskInfo::ParseArgsFormat(const domi::FftsPlusCtxDef &ctx_def) const {
   const auto ctx_type = static_cast<rtFftsPlusContextType_t>(ctx_def.context_type());

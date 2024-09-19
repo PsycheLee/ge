@@ -20,7 +20,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/operator_reg.h"
 #include "common/util.h"
-
+#include "depends/checker/shape_checker.h"
 #include "graph/detail/model_serialize_imp.h"
 #include "graph_builder/bg_compatible_utils.h"
 
@@ -274,16 +274,16 @@ TEST_F(InferShapeRangeCompatibleKernelTest, test_infershape_InferShapeRangeFuncV
   auto infer_range_context = run_context.GetContext<KernelContext>();
   auto shape_range = infer_range_context->GetOutputPointer<Range<Shape>>(0UL);
   ASSERT_NE(shape_range, nullptr);
-  EXPECT_EQ(shape_range->GetMin()->GetDims(), expect_out_min_shape.GetOriginShape().GetDims());
-  EXPECT_EQ(shape_range->GetMax()->GetDims(), expect_out_max_shape.GetOriginShape().GetDims());
+  ShapeChecker::CheckShape(*shape_range->GetMin(), expect_out_min_shape.GetOriginShape());
+  ShapeChecker::CheckShape(*shape_range->GetMax(), expect_out_max_shape.GetOriginShape());
 
   auto tensor_range = infer_range_context->GetOutputPointer<TensorRange>(0UL);
   ASSERT_NE(tensor_range, nullptr);
-  EXPECT_EQ(tensor_range->GetMin()->GetOriginShape().GetDims(), expect_out_min_shape.GetOriginShape().GetDims());
-  EXPECT_EQ(tensor_range->GetMin()->GetStorageShape().GetDims().size(), 0UL);
+  ShapeChecker::CheckShape(tensor_range->GetMin()->GetOriginShape(), expect_out_min_shape.GetOriginShape());
+  EXPECT_EQ(tensor_range->GetMin()->GetStorageShape().GetDimNum(), 0UL);
   EXPECT_EQ(tensor_range->GetMin()->GetAddr(), nullptr);
-  EXPECT_EQ(tensor_range->GetMax()->GetOriginShape().GetDims(), expect_out_max_shape.GetOriginShape().GetDims());
-  EXPECT_EQ(tensor_range->GetMax()->GetStorageShape().GetDims(), expect_out_max_shape.GetStorageShape().GetDims());
+  ShapeChecker::CheckShape(tensor_range->GetMax()->GetOriginShape(), expect_out_max_shape.GetOriginShape());
+  ShapeChecker::CheckShape(tensor_range->GetMax()->GetStorageShape(), expect_out_max_shape.GetStorageShape());
   EXPECT_EQ(tensor_range->GetMax()->GetAddr(), nullptr);
   run_context.FreeAll();
 }

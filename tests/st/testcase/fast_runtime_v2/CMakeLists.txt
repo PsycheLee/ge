@@ -59,8 +59,7 @@ target_link_libraries(st_fast_runtime2_test PRIVATE
         metadef_headers
         -Wl,--no-as-needed
         gert_op_impl
-        profiler_stub
-        tprt_stub)
+        profiler_stub)
 
 include(CTest)
 enable_testing()

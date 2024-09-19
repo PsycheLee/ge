@@ -27,6 +27,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph/ge_local_context.h"
 #include "depends/runtime/src/runtime_stub.h"
+#include "common/share_graph.h"
 
 namespace ge {
 namespace {
@@ -375,6 +376,20 @@ TEST_F(CreateSubgraphWithScopePassTest, output_with_ctrl_edge_success) {
   add0 = graph->FindNode("add0");
   AttrUtils::SetStr(add0->GetOpDesc(), ATTR_NAME_SUBGRAPH_MULTI_DIMS_INPUT_SHAPE, "0:-1;1:-1");
   AttrUtils::SetStr(add0->GetOpDesc(), ATTR_NAME_SUBGRAPH_MULTI_DIMS_INPUT_DIMS, "1,1;10,10;20,20");
+  EXPECT_EQ(pass_manager.Run(graph), SUCCESS);
+  RuntimeStub::Reset();
+}
+
+TEST_F(CreateSubgraphWithScopePassTest, global_graph_trans_to_subgraph) {
+  std::map<std::string, std::string> options{
+          {"ge.inputShape", "data0:1,1,-1,-1;data1:-1,-1;data2:-1,-1;data3:-1,-1;data4:-1,-1;data5:-1,-1;data6:-1,-1;data7:-1;data8:-1,-1;data9:-1,-1"},
+          {"ge.dynamicDims", "2,3,2,3,2,3,2,3,2,3,2,3,2,3,1,2,3,2,3;3,4,3,4,3,4,3,4,3,4,3,4,3,4,1,3,4,3,4"},
+          {"ge.dynamicNodeType", "1"}};
+  GetThreadLocalContext().SetGlobalOption(options);
+  auto graph = gert::ShareGraph::IFASingleGraph();
+  PassManager pass_manager;
+  pass_manager.AddPass("CreateSubGraphWithScopePass", new (std::nothrow) CreateSubGraphWithScopePass);
+  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
   EXPECT_EQ(pass_manager.Run(graph), SUCCESS);
   RuntimeStub::Reset();
 }

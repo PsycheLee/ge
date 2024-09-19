@@ -243,40 +243,4 @@ TEST_F(ExecutorCallbackUT, MultipleSubscribers_Ok) {
   EXPECT_EQ(arg2->start_events.size(), arg2->success_events.size());
   EXPECT_EQ(arg1->start_events.size(), arg2->start_events.size());
 }
-
-TEST_F(ExecutorCallbackUT, CallbackCalled_Ok_TprtGraph) {
-  auto graph_2_rootmodel = BuildExeGraphFromSingleNode();
-  auto graph = graph_2_rootmodel.exe_graph;
-  ASSERT_NE(graph, nullptr);
-
-  GertRuntimeStub stub;
-  stub.GetKernelStub().AllKernelRegisteredAndSuccess();
-
-  auto option = MultiThreadExecutorOption(ExecutorType::kTprt,2U);
-  auto model_executor = ModelV2Executor::Create(graph, option, graph_2_rootmodel.root_model);
-  ASSERT_NE(model_executor, nullptr);
-
-  auto arg = model_executor->GetSubscribers().AddSubscriber<TestSubscriber>();
-  ASSERT_NE(arg, nullptr);
-
-  ASSERT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
-  auto outputs = FakeTensors({2}, 1);
-  auto input0 =
-      FakeValue<Tensor>(Tensor{{{256}, {256}}, {ge::FORMAT_ND, ge::FORMAT_ND, {}}, kOnDeviceHbm, ge::DT_FLOAT16, 0});
-  auto input1 =
-      FakeValue<Tensor>(Tensor{{{256}, {256}}, {ge::FORMAT_ND, ge::FORMAT_ND, {}}, kOnDeviceHbm, ge::DT_FLOAT16, 0});
-  auto input2 = FakeValue<uint64_t>(0);
-
-  ASSERT_EQ(model_executor->Execute({input2.value},
-                                    std::vector<Tensor *>({input0.holder.get(), input1.holder.get()}).data(), 2,
-                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
-            ge::GRAPH_SUCCESS);
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-
-  EXPECT_FALSE(arg->start_events.empty());
-  EXPECT_EQ(arg->start_events.size(), arg->success_events.size());
-  EXPECT_TRUE(arg->failed_events.empty());
-  EXPECT_TRUE(arg->unknown_events.empty());
-  EXPECT_EQ(arg->model_start_events.size(), arg->model_end_events.size());
-}
 }  // namespace gert

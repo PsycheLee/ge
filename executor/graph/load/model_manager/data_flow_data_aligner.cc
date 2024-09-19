@@ -24,13 +24,7 @@ AlignCacheData::~AlignCacheData() {
   queue_data_.clear();
 }
 
-Status AlignCacheData::Push(size_t idx, GeTensor &&data, const ExchangeService::ControlInfo &control_info) {
-  GE_ASSERT_NOTNULL(control_info.msg_info);
-  TensorWithHeader tensor_with_header{};
-  tensor_with_header.tensor = std::move(data);
-  tensor_with_header.msg_info = *control_info.msg_info;
-  auto mem_ret = memcpy_s(tensor_with_header.user_data, kMaxUserDataSize, control_info.user_data, kMaxUserDataSize);
-  GE_ASSERT_EOK(mem_ret, "copy user data failed, copy size=%zu", kMaxUserDataSize);
+Status AlignCacheData::Push(size_t idx, TensorWithHeader tensor_with_header) {
   queue_data_[idx].push(std::move(tensor_with_header));
   ++cache_nums_[idx];
   return SUCCESS;
@@ -115,17 +109,17 @@ DataFlowDataAligner::~DataFlowDataAligner() {
   }
 }
 
-Status DataFlowDataAligner::PushAndAlignData(uint32_t queue_idx, const ExchangeService::ControlInfo &control_info,
-                                             GeTensor data, std::vector<GeTensor> &output, DataFlowInfo &info) {
-  GE_ASSERT_NOTNULL(control_info.msg_info);
+Status DataFlowDataAligner::PushAndAlignData(uint32_t queue_idx, TensorWithHeader tensor_with_header,
+                                             std::vector<GeTensor> &output, DataFlowInfo &info, bool &is_aligned) {
+  is_aligned = false;
   std::lock_guard<std::mutex> guard(mt_);
   auto queue_find_ret = queue_idx_order_.find(queue_idx);
   GE_ASSERT_TRUE(queue_find_ret != queue_idx_order_.end(), "queue idx is invalid, queue_idx=%u, valid idx list=%s",
                  queue_idx, ToString(queue_idxes_).c_str());
 
   size_t idx = queue_find_ret->second;
-  uint64_t trans_id = control_info.msg_info->trans_id;
-  uint32_t data_label = control_info.msg_info->data_label;
+  uint64_t trans_id = tensor_with_header.msg_info.trans_id;
+  uint32_t data_label = tensor_with_header.msg_info.data_label;
   if ((check_ignore_trans_id_func_ != nullptr) && check_ignore_trans_id_func_(trans_id)) {
     GELOGW("trans_id=%lu, data_label=%u is dropped as it is ignored.", trans_id, data_label);
     return SUCCESS;
@@ -145,13 +139,14 @@ Status DataFlowDataAligner::PushAndAlignData(uint32_t queue_idx, const ExchangeS
       (void)wait_align_data_.erase(trans_id_and_data_label);
     }
   });
-  GE_CHK_STATUS_RET(cache_data.Push(idx, std::move(data), control_info),
+  GE_CHK_STATUS_RET(cache_data.Push(idx, std::move(tensor_with_header)),
                     "save queue_idx[%u] trans_id[%lu] data_label[%u] to the [%zu]th cache queue failed", queue_idx,
                     trans_id, data_label, idx);
   GELOGD("save queue_idx[%u] trans_id[%lu] data_label[%u] to the [%zu]th cache queue success.", queue_idx, trans_id,
          data_label, idx);
   if (cache_data.IsComplete()) {
-    GELOGD("trans_id[%lu] data_label[%u] align complete.", trans_id, data_label);
+    GELOGI("trans_id[%lu] data_label[%u] align complete.", trans_id, data_label);
+    is_aligned = true;
     return cache_data.Take(output, info);
   }
   return SUCCESS;

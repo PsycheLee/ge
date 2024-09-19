@@ -487,9 +487,9 @@ Status CreateSubGraphWithScopePass::ParseSubGraphMultiAttrs(const NodePtr &node,
     GE_RT_PARAM_INVALID_WITH_LOG_IF_TRUE(tensor_shape.size() != kDefaultShapePairSize,
                                          "parse tensor_shape failed, shape is [%s]", it.c_str());
     int64_t index = std::strtol(tensor_shape[0U].c_str(), nullptr, kDecimal);  // decimal
-    GE_RT_PARAM_INVALID_WITH_LOG_IF_TRUE(index >= static_cast<int64_t>(op_desc->GetInputsSize()),
+    GE_RT_PARAM_INVALID_WITH_LOG_IF_TRUE(index >= static_cast<int64_t>(op_desc->GetAllInputsSize()),
                                          "Invalid input shape for node[%s], input size[%zu], index[%ld]",
-                                         op_desc->GetName().c_str(), op_desc->GetInputsSize(), index);
+                                         op_desc->GetName().c_str(), op_desc->GetAllInputsSize(), index);
     std::vector<int64_t> shape;
     for (const auto &dim : ge::StringUtils::Split(tensor_shape[1], ',')) {
       shape.push_back(std::strtol(dim.c_str(), nullptr, kDecimal));
