@@ -2553,10 +2553,18 @@ Status HeterogeneousModelExecutor::AlignFetchData(const std::vector<uint32_t> &f
       break;
     }
     GELOGD("Dequeue output[%u] end, model id=%u, queue id=%u", queue_idx, model_id_, queue_id);
-    GE_CHK_STATUS_RET(data_aligner->PushAndAlignData(queue_idx, control_info, output_tensor, outputs, info),
-                      "push and align data return failed, queue_idx=%u.", queue_idx);
+
+    TensorWithHeader tensor_with_header{};
+    tensor_with_header.tensor = std::move(output_tensor);
+    tensor_with_header.msg_info = *control_info.msg_info;
+    auto mem_ret = memcpy_s(tensor_with_header.user_data, kMaxUserDataSize, control_info.user_data, kMaxUserDataSize);
+    GE_ASSERT_EOK(mem_ret, "copy user data failed, copy size=%zu", kMaxUserDataSize);
+    bool is_aligned = false;
+    GE_CHK_STATUS_RET(
+        data_aligner->PushAndAlignData(queue_idx, std::move(tensor_with_header), outputs, info, is_aligned),
+        "push and align data return failed, queue_idx=%u.", queue_idx);
     // align return output or null data.
-    if (!outputs.empty() || ((info.GetFlowFlags() & kNullDataFlagBit) != 0U)) {
+    if (is_aligned) {
       return SUCCESS;
     }
     // clear ret code

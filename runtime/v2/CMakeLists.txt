@@ -62,7 +62,6 @@ target_link_libraries(gert_static PRIVATE
         json
         ascend_protobuf_static
         c_sec
-        tprt
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
 )
@@ -97,7 +96,6 @@ target_link_libraries(gert PRIVATE
         ge_executor_shared # known_subgraph use davinci model
         davinci_executor
         hybrid_executor
-        tprt
         -Wl,--as-needed
         json
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>

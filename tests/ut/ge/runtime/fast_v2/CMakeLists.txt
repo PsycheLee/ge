@@ -55,7 +55,6 @@ target_link_libraries(ut_fast_runtime2_test PRIVATE
         gert_op_impl 
         ge_graph_dsl 
         ge_runtime_stub
-        tprt_stub
         ge_executor_shared 
         davinci_executor 
         hybrid_executor

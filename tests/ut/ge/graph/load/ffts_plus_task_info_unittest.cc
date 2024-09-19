@@ -3637,8 +3637,8 @@ TEST_F(UtestFftsPlusTaskInfo, load_mixl2_with_args_format_successfully) {
   task_def.set_stream_id(0);
   g_qos_manager_stub_mock = "rtGetQosEnableStatus";
 
-  auto func = [](void *handle, const uint64_t tilingKey, const void *const stubFunc,
-                 const uint32_t flag, rtKernelDetailInfo_t *kernelInfo) -> int {
+  auto func = [](void *handle, const uint64_t tilingKey, const void *const stubFunc, const uint32_t flag,
+                 rtKernelDetailInfo_t *kernelInfo) -> int {
     kernelInfo->functionInfoNum = 1;
     kernelInfo->functionInfo[0].pcAddr = (void *)(0x1245);
     kernelInfo->functionInfo[0].prefetchCnt = 1;
@@ -3672,12 +3672,14 @@ TEST_F(UtestFftsPlusTaskInfo, load_mixl2_with_args_format_successfully) {
   op_desc->UpdateOutputDesc("attention_out1", scalar_desc);
 
   auto ifa_node = root_graph->AddNode(op_desc);
+  auto tiling_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
+  tiling_info->AddTilingData("666");
+  ifa_node->GetOpDesc()->SetExtAttr(ge::ATTR_NAME_OP_RUN_INFO, tiling_info);
   std::vector<std::string> name_prefix = {"_mix_aiv"};
   AttrUtils::SetListStr(op_desc, ATTR_NAME_KERNEL_NAMES_PREFIX, name_prefix);
   AttrUtils::SetBool(op_desc, "_kernel_list_first_name", true);
   davinci_model.op_list_[0] = op_desc;
-  davinci_model.operator_list_[0] =
-      MakeShared<Operator>(OpDescUtils::CreateOperatorFromNode(ifa_node));
+  davinci_model.operator_list_[0] = MakeShared<Operator>(OpDescUtils::CreateOperatorFromNode(ifa_node));
   AttrUtils::SetInt(op_desc, ATTR_NAME_ATTACHED_STREAM_ID, 0);
   rtStream_t stream1 = nullptr;
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream1, 0, 0, 0);
@@ -3690,7 +3692,7 @@ TEST_F(UtestFftsPlusTaskInfo, load_mixl2_with_args_format_successfully) {
   std::string mix_aiv_handle_name = davinci_model.GetBinHandleKey(*op_desc, "_mix_aiv", false);
   TBEHandleStore::GetInstance().StoreTBEHandle(mix_aiv_handle_name, nullptr, nullptr);
   ffts_plus_task_def->set_op_index(0);
-  ffts_plus_task_def->set_addr_size(44);
+  ffts_plus_task_def->set_addr_size(45);
   InitTaskSQEInfo(ffts_plus_task_def);
   InitTaskAdditionalDataInfo(ffts_plus_task_def);
 
@@ -3712,13 +3714,21 @@ TEST_F(UtestFftsPlusTaskInfo, load_mixl2_with_args_format_successfully) {
   auto arg_holder = task_info.ffts_flus_args_helper_->op_to_format_holder_;
   EXPECT_TRUE(!arg_holder.empty());
 
-  auto offset_idx = arg_holder[0].offset_idx;
-  EXPECT_EQ(offset_idx[0], 0);
-  EXPECT_EQ(offset_idx[1], 11);
-  EXPECT_EQ(offset_idx[2], 19);
+  // level2_addr
+  EXPECT_EQ(task_info.ffts_flus_args_helper_->io_addrs_[4],
+            PtrToValue(task_info.ffts_flus_args_helper_->args_dev_) + 12 * sizeof(uintptr_t));
+  EXPECT_EQ(task_info.ffts_flus_args_helper_->io_addrs_[5],
+            PtrToValue(task_info.ffts_flus_args_helper_->args_dev_) + 25 * sizeof(uintptr_t));
+  EXPECT_EQ(task_info.ffts_flus_args_helper_->io_addrs_[8],
+            PtrToValue(task_info.ffts_flus_args_helper_->args_dev_) + 35 * sizeof(uintptr_t));
+
+  // offset_val
+  EXPECT_EQ(task_info.ffts_flus_args_helper_->io_addrs_[12], 88);
+  EXPECT_EQ(task_info.ffts_flus_args_helper_->io_addrs_[25], 64);
+  EXPECT_EQ(task_info.ffts_flus_args_helper_->io_addrs_[35], 64);
 
   auto cust_to_relevant = task_info.ffts_flus_args_helper_->cust_to_relevant_offset_;
-  std::map<uint64_t, uint64_t> golden = {{0, 2}, {1, 37}, {2, 38}, {3, 39}, {4, 40}, {6, 6}, {7, 41}, {8, 42}};
+  std::map<uint64_t, uint64_t> golden = {{0, 2}, {1, 22}, {2, 23}, {3, 32}, {4, 33}, {6, 6}, {7, 42}, {8, 43}};
   EXPECT_EQ(golden, cust_to_relevant);
   HiddenInputFuncRegistry::GetInstance().type_to_funcs_.clear();
   task_info.Release();
@@ -3830,13 +3840,8 @@ TEST_F(UtestFftsPlusTaskInfo, load_ifa_with_tiling_dependence_successfully) {
   auto arg_holder = task_info.ffts_flus_args_helper_->op_to_format_holder_;
   EXPECT_TRUE(!arg_holder.empty());
 
-  auto offset_idx = arg_holder[0].offset_idx;
-  EXPECT_EQ(offset_idx[0], 0);
-  EXPECT_EQ(offset_idx[1], 11);
-  EXPECT_EQ(offset_idx[2], 19);
-
   auto cust_to_relevant = task_info.ffts_flus_args_helper_->cust_to_relevant_offset_;
-  std::map<uint64_t, uint64_t> golden = {{0, 1}, {1, 37}, {2, 38}, {3, 39}, {4, 40}, {6, 5}, {7, 41}, {8, 42}};
+  std::map<uint64_t, uint64_t> golden = {{0, 1}, {1, 21}, {2, 22}, {3, 31}, {4, 32}, {6, 5}, {7, 41}, {8, 42}};
   EXPECT_EQ(golden, cust_to_relevant);
 
   // distribute

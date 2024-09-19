@@ -129,7 +129,6 @@ ge::Status LlmFlowModelSaver::SaveFlowModelToOm(uint64_t cluster_id,
   GE_ASSERT_TRUE(!flow_model->GetSubmodels().empty(), "%s submodules is empty.", flow_model->GetModelName().c_str());
   const std::string &flow_model_name = flow_model->GetSubmodels().begin()->first;
   GELOGD("flow_model_name: %s.", flow_model_name.c_str());
-  GE_CHECK_NOTNULL(flow_model, "flow model is nullptr");
   GE_CHK_STATUS_RET(RenameFileConstant(flow_model, model_index, idx), "rename flow model:%s file constant name failed",
                     flow_model_name.c_str());
   const std::string prefix = need_hcom_info ? kFlowModelNamePrefix : kPostProcessModelNamePrefix;

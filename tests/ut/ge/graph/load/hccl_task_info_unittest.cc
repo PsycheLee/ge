@@ -281,6 +281,9 @@ TEST_F(UtestHcclTaskInfo, hccl_task_overflow_dump) {
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = {stream};
   model.stream_flag_list_ = {0};
+  MemAllocation not_change_mem_item = {0U, 0U, UINT64_MAX, ge::MemAllocation::Type::ABSOLUTE, 0U};
+  model.logical_mem_allocations_.emplace_back(not_change_mem_item);
+
   OpsKernelExecutorManager::GetInstance().Initialize({});
   OpsKernelExecutorManager::GetInstance().executors_[kEngineNameHccl] = std::make_shared<HcclOpsKernelInfoStore>();
 
@@ -383,6 +386,8 @@ TEST_F(UtestHcclTaskInfo, success_hccl_get_private_def_by_task_def) {
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
   model.stream_flag_list_.push_back(0);
+  MemAllocation not_change_mem_item = {0U, 0U, UINT64_MAX, ge::MemAllocation::Type::ABSOLUTE, 0U};
+  model.logical_mem_allocations_.emplace_back(not_change_mem_item);
   // for GetPrivateDefByTaskDef
   std::string value = "hccl_task";
   task7->set_private_def(value);
@@ -621,6 +626,8 @@ TEST_F(UtestHcclTaskInfo, success_task_init_with_qos) {
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = {stream};
   model.stream_flag_list_ = {0};
+  MemAllocation not_change_mem_item = {0U, 0U, UINT64_MAX, ge::MemAllocation::Type::ABSOLUTE, 0U};
+  model.logical_mem_allocations_.emplace_back(not_change_mem_item);
   OpsKernelExecutorManager::GetInstance().Initialize({});
   OpsKernelExecutorManager::GetInstance().executors_[kEngineNameHccl] = std::make_shared<HcclOpsKernelInfoStore>();
 

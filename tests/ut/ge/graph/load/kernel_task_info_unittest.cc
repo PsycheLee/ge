@@ -785,7 +785,8 @@ TEST_F(UtestKernelTaskInfo, init_kernel_taskInfo_with_aicpu_kernel_type) {
   model.op_list_[op_desc->GetId()] = op_desc;
   const auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromOpDesc(op_desc));
   model.operator_list_[op_desc->GetId()] = operator_info;
-
+  MemAllocation not_change_mem_item = {0U, 0U, UINT64_MAX, ge::MemAllocation::Type::ABSOLUTE, 0U};
+  model.logical_mem_allocations_.emplace_back(not_change_mem_item);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef &task_def = *model_task_def.add_task();
   domi::KernelDef &kernel_def = *task_def.mutable_kernel();
@@ -920,6 +921,8 @@ TEST_F(UtestKernelTaskInfo, init_kernel_taskInfo_with_aicpu_kernel_type_fail) {
   model.op_list_[op_desc->GetId()] = op_desc;
   const auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromOpDesc(op_desc));
   model.operator_list_[op_desc->GetId()] = operator_info;
+  MemAllocation not_change_mem_item = {0U, 0U, UINT64_MAX, ge::MemAllocation::Type::ABSOLUTE, 0U};
+  model.logical_mem_allocations_.emplace_back(not_change_mem_item);
   AttrUtils::SetBool(op_desc, "_AllShape", true);
 
   domi::ModelTaskDef model_task_def;
@@ -981,7 +984,8 @@ TEST_F(UtestKernelTaskInfo, init_kernel_taskInfo_with_aicpu_kernel_type_fail2) {
   model.op_list_[op_desc->GetId()] = op_desc;
   const auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromOpDesc(op_desc));
   model.operator_list_[op_desc->GetId()] = operator_info;
-
+  MemAllocation not_change_mem_item = {0U, 0U, UINT64_MAX, ge::MemAllocation::Type::ABSOLUTE, 0U};
+  model.logical_mem_allocations_.emplace_back(not_change_mem_item);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef &task_def = *model_task_def.add_task();
   domi::KernelDef &kernel_def = *task_def.mutable_kernel();
@@ -1384,7 +1388,8 @@ TEST_F(UtestKernelTaskInfo, int_task_cust_aicpu) {
   std::vector<char> kernel_bin(128, '0');
   const auto aicpu_kernel = MakeShared<OpKernelBin>(op_desc->GetName(), std::move(kernel_bin));
   model.ge_model_->cust_aicpu_kernal_store_.AddKernel(aicpu_kernel);
-
+  MemAllocation not_change_mem_item = {0U, 0U, UINT64_MAX, ge::MemAllocation::Type::ABSOLUTE, 0U};
+  model.logical_mem_allocations_.emplace_back(not_change_mem_item);
   domi::TaskDef &task_def = *model_task_def->add_task();
   task_def.set_type(RT_MODEL_TASK_KERNEL);
   task_def.set_stream_id(op_desc->GetStreamId());
@@ -1463,7 +1468,8 @@ TEST_F(UtestKernelTaskInfo, int_task_cust_aicpu_known) {
   std::vector<char> kernel_bin(128, '0');
   const auto aicpu_kernel = MakeShared<OpKernelBin>(op_desc->GetName(), std::move(kernel_bin));
   model.ge_model_->cust_aicpu_kernal_store_.AddKernel(aicpu_kernel);
-
+  MemAllocation not_change_mem_item = {0U, 0U, UINT64_MAX, ge::MemAllocation::Type::ABSOLUTE, 0U};
+  model.logical_mem_allocations_.emplace_back(not_change_mem_item);
   domi::TaskDef &task_def = *model_task_def->add_task();
   task_def.set_type(RT_MODEL_TASK_KERNEL);
   task_def.set_stream_id(op_desc->GetStreamId());
@@ -3005,7 +3011,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_args_format_graph_load_and_success) {
   EXPECT_EQ(kernel_task_info.Distribute(), SUCCESS);
 
   auto cust_to_relevant = kernel_task_info.cust_to_relevant_offset_;
-  std::map<uint64_t, uint64_t> golden = {{0, 0}, {1, 28}, {2, 29}, {3, 30}, {4, 31}, {5, 3}, {6, 32}, {7, 33}};
+  std::map<uint64_t, uint64_t> golden = {{0, 0}, {1, 18}, {2, 19}, {3, 25}, {4, 26}, {5, 3}, {6, 32}, {7, 33}};
   EXPECT_EQ(golden, cust_to_relevant);
 
   free((void*)args[0].dev_addr);
@@ -3304,7 +3310,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_tiling_sink_graph_load_and_success) {
   EXPECT_EQ(kernel_task_info.Distribute(), SUCCESS);
 
   auto cust_to_relevant = kernel_task_info.cust_to_relevant_offset_;
-  std::map<uint64_t, uint64_t> golden = {{0, 0}, {1, 29}, {2, 30}, {3, 31}, {4, 32}, {5, 3}, {6, 33}, {7, 34}};
+  std::map<uint64_t, uint64_t> golden = {{0, 0}, {1, 19}, {2, 20}, {3, 26}, {4, 27}, {5, 3}, {6, 33}, {7, 34}};
   EXPECT_EQ(golden, cust_to_relevant);
 
   EXPECT_EQ(kernel_task_info.l0_dump_list_.size(), 14UL);

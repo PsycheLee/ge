@@ -7,14 +7,21 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef TPRT_EXECUTION_DATA_H
-#define TPRT_EXECUTION_DATA_H
-#include "core/executor/topological/execution_data/topological_execution_data.h"
-#include "core/executor/tprt_graph/executor/schedule/tprt_graph_scheduler.h"
+#ifndef AIR_CXX_TESTS_FRAMEWORK_GE_RUNTIME_STUB_INCLUDE_SHAPE_CHECKER_H_
+#define AIR_CXX_TESTS_FRAMEWORK_GE_RUNTIME_STUB_INCLUDE_SHAPE_CHECKER_H_
+#include <utility>
+#include "exe_graph/runtime/storage_shape.h"
 
-struct TprtExecutionData {
-  TopologicalExecutionData topo_ed;
-  gert::TprtGraphScheduler *scheduler;
+namespace gert {
+class ShapeChecker {
+ public:
+  static void CheckShape(const Shape &shape, const Shape &expect_shape) {
+    EXPECT_EQ(shape.GetDimNum(), expect_shape.GetDimNum());
+    for (size_t i = 0UL; i < shape.GetDimNum(); i++) {
+      EXPECT_EQ(shape.GetDim(i), expect_shape.GetDim(i));
+    }
+  }
 };
+}  // namespace gert
 
-#endif  // TPRT_EXECUTION_DATA_H
+#endif

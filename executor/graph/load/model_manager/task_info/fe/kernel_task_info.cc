@@ -898,26 +898,29 @@ Status KernelTaskInfo::ParseArgsFormat() {
       GE_ASSERT(arg_format.ir_idx >= 0 &&
                 static_cast<size_t>(arg_format.ir_idx) < args_format_holder_.ir_input_2_range.size());
       const auto &ir_range = args_format_holder_.ir_input_2_range[static_cast<size_t>(arg_format.ir_idx)];
-      args_format_holder_.offset_idx.push_back(args_format_holder_.shape_infos.size());
-      args_format_holder_.shape_infos.push_back(0);  // placeholder
-      args_format_holder_.level1_addr_cnt += ir_range.second;
+      std::vector<int64_t> shape_info{0};  // placeholder for offset
       for (size_t idx = 0UL; idx < ir_range.second; ++idx) {
         auto input_desc = op_desc_->MutableInputDesc(static_cast<uint32_t>(ir_range.first + idx));
         GE_ASSERT_NOTNULL(input_desc);
-        AppendShapeDesc(*input_desc, args_format_holder_.shape_infos);
+        AppendShapeDesc(*input_desc, shape_info);
       }
+      shape_info[0UL] = static_cast<int64_t>(shape_info.size() * sizeof(uintptr_t));
+      args_format_holder_.level1_addr_cnt += ir_range.second + shape_info.size();
+      args_format_holder_.shape_infos.push_back(shape_info);
     } else if (arg_format.addr_type == AddrType::OUTPUT_DESC) {
       GE_ASSERT(arg_format.ir_idx >= 0 &&
                 static_cast<size_t>(arg_format.ir_idx) < args_format_holder_.ir_output_2_range.size());
       const auto &ir_range = args_format_holder_.ir_output_2_range[static_cast<size_t>(arg_format.ir_idx)];
-      args_format_holder_.offset_idx.push_back(args_format_holder_.shape_infos.size());
-      args_format_holder_.shape_infos.push_back(0);  // placeholder
+      std::vector<int64_t> shape_info{0};  // placeholder for offset
       args_format_holder_.level1_addr_cnt += ir_range.second;
       for (size_t idx = 0UL; idx < ir_range.second; ++idx) {
         auto output_desc = op_desc_->MutableOutputDesc(static_cast<uint32_t>(ir_range.first + idx));
         GE_ASSERT_NOTNULL(output_desc);
-        AppendShapeDesc(*output_desc, args_format_holder_.shape_infos);
+        AppendShapeDesc(*output_desc, shape_info);
       }
+      shape_info[0UL] = static_cast<int64_t>(shape_info.size() * sizeof(uintptr_t));
+      args_format_holder_.level1_addr_cnt += ir_range.second + shape_info.size();
+      args_format_holder_.shape_infos.push_back(shape_info);
     } else if (arg_format.addr_type == AddrType::TILING_CONTEXT &&
                arg_format.ir_idx == static_cast<int32_t>(TilingContextSubType::TILING_CONTEXT)) {
       const auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance()
@@ -950,27 +953,22 @@ size_t KernelTaskInfo::GetArgsSizeByFormat() const {
 
 Status KernelTaskInfo::AssembleShapeInfoAddrs(const std::vector<ArgDesc> &dynamic_args_desc,
                                               const std::vector<size_t> &level2_addr_idx) {
-  // copy shape_infos
-  const size_t io_size = io_addrs_.size();
-  (void)io_addrs_.insert(io_addrs_.cend(), args_format_holder_.shape_infos.cbegin(),
-                         args_format_holder_.shape_infos.cend());
-  (void)io_addr_mem_types_.insert(io_addr_mem_types_.cend(), args_format_holder_.shape_infos.size(), kAbsoluteMemType);
-
   std::map<size_t, std::pair<size_t, size_t>> &ir_input_2_range = args_format_holder_.ir_input_2_range;
   std::map<size_t, std::pair<size_t, size_t>> &ir_output_2_range = args_format_holder_.ir_output_2_range;
   // append additional level1 addr
-  GE_ASSERT(dynamic_args_desc.size() == args_format_holder_.offset_idx.size());
+  GE_ASSERT(dynamic_args_desc.size() == args_format_holder_.shape_infos.size());
   for (size_t i = 0UL; i < dynamic_args_desc.size(); ++i) {
-    GE_ASSERT(args_format_holder_.offset_idx[i] < args_format_holder_.shape_infos.size());
-    const size_t ptr_offset_idx = io_size + args_format_holder_.offset_idx[i];
-    GE_ASSERT(ptr_offset_idx < io_addrs_.size());
+    auto &shape_info = args_format_holder_.shape_infos[i];
+    const size_t ptr_offset_idx = io_addrs_.size();
     GE_ASSERT(level2_addr_idx[i] < io_addrs_.size());
     // addr to ptr offset
     io_addrs_[level2_addr_idx[i]] = PtrToValue(args_) + static_cast<uint64_t>(ptr_offset_idx * sizeof(uint64_t));
-    // ptr_offset to real addr
-    io_addrs_[ptr_offset_idx] = static_cast<uint64_t>((io_addrs_.size() - ptr_offset_idx) * sizeof(uint64_t));
     GELOGD("Set ptr_offset idx:[%zu], addr:[%lx] value:[%lx]", ptr_offset_idx, io_addrs_[level2_addr_idx[i]],
            io_addrs_[ptr_offset_idx]);
+    // copy shape_infos
+    (void)io_addrs_.insert(io_addrs_.cend(), shape_info.cbegin(), shape_info.cend());
+    (void)io_addr_mem_types_.insert(io_addr_mem_types_.cend(), shape_info.size(), kAbsoluteMemType);
+
     if (dynamic_args_desc[i].addr_type == AddrType::INPUT_DESC) {
       const size_t ir_idx = static_cast<size_t>(dynamic_args_desc[i].ir_idx);
       const auto &range_pair = ir_input_2_range[ir_idx];
@@ -2437,8 +2435,7 @@ size_t KernelTaskInfo::GetExtraArgsSize(const DavinciModel &davinci_model, const
   }
 
   // level2 addr
-  const size_t shape_info_size =
-      (args_format_holder_.shape_infos.size() + args_format_holder_.level1_addr_cnt) * sizeof(int64_t);
+  const size_t shape_info_size = args_format_holder_.level1_addr_cnt * sizeof(int64_t);
   extra_size += shape_info_size;
 
   // tiling sink tensor size

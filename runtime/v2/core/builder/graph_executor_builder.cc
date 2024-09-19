@@ -24,8 +24,6 @@
 #include "core/executor/host_cache/executor/cached_executor.h"
 #include "core/executor/multi_thread_topological/execution_data/multi_thread_execution_data_builder.h"
 #include "core/executor/multi_thread_topological/executor/multi_thread_topological_executor.h"
-#include "core/executor/tprt_graph/execution_data/tprt_execution_data_builder.h"
-#include "core/executor/tprt_graph/executor/tprt_graph_executor.h"
 #include "framework/runtime/executor_option/rt_cache_executor_option.h"
 #include "framework/runtime/executor_option/multi_thread_executor_option.h"
 
@@ -34,7 +32,7 @@ namespace {
 const char_t *GetExecutorTypeStr(ExecutorType e_type) {
   constexpr static const char_t *kTypeNames[static_cast<size_t>(ExecutorType::kEnd) + 1U] = {
       "sequential-executor", "general-topo-executor", "priority-topo-executor",
-      "host-cache-executor", "multi-thread-topo-executor", "tprt-graph-executor", "unknown"};
+      "host-cache-executor", "multi-thread-topo-executor", "unknown"};
   if (e_type > ExecutorType::kEnd) {
     e_type = ExecutorType::kEnd;
   }
@@ -91,8 +89,6 @@ std::unique_ptr<ExecutionDataBuilder> CreateExecutionDataBuilder(ExecutorType ex
       return ge::MakeUnique<ExecutionDataWithCacheBuilder>(executor_builder);
     case ExecutorType::kTopologicalMultiThread:
       return ge::MakeUnique<MultiThreadExecutionDataBuilder>(executor_builder);
-    case ExecutorType::kTprt:
-      return ge::MakeUnique<TprtExecutionDataBuilder>(executor_builder);
     default:
       return nullptr;
   }
@@ -119,9 +115,6 @@ ge::graphStatus SetExecuteFunc(ExecutorType executor_type, ExeGraphExecutor &exe
       return ge::GRAPH_SUCCESS;
     case ExecutorType::kTopologicalMultiThread:
       executor.SetExecuteFunc(MultiThreadTopologicalExecute, MultiThreadTopologicalExecuteWithCallback);
-      return ge::GRAPH_SUCCESS;
-    case ExecutorType::kTprt:
-      executor.SetExecuteFunc(TprtGraphExecute, TprtGraphExecuteWithCallback);
       return ge::GRAPH_SUCCESS;
     default:
       return ge::GRAPH_FAILED;

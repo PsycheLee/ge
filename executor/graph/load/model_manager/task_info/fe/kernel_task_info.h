@@ -30,8 +30,7 @@ struct ArgsFormatInfo {
   std::map<size_t, std::pair<size_t, size_t>> ir_output_2_range;
   std::vector<ArgDesc> arg_descs;
   // header for shape infos
-  std::vector<int64_t> shape_infos;
-  std::vector<size_t> offset_idx;
+  std::vector<std::vector<int64_t>> shape_infos;
   size_t level1_addr_cnt{0UL};
   // tiling sink_addr
   std::vector<size_t> tiling_depends_input_idx;

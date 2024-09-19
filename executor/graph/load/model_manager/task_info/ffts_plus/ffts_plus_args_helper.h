@@ -27,8 +27,7 @@ struct ArgsFormatHolder {
   std::map<size_t, std::pair<size_t, size_t>> ir_input_2_range;
   std::map<size_t, std::pair<size_t, size_t>> ir_output_2_range;
   std::vector<ArgDesc> arg_descs;
-  std::vector<int64_t> shape_infos;
-  std::vector<size_t> offset_idx;
+  std::vector<std::vector<int64_t>> shape_infos;
 };
 
 class FftsPlusProtoTransfer;

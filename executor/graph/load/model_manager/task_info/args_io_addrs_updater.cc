@@ -29,6 +29,7 @@ Status ArgsIoAddrsUpdater::Init(std::vector<MemAllocation> &logical_mem_allocati
                                 const std::vector<uint8_t> &refreshable_flags,
                                 const ArgsIoAddrsUpdater::OpInfo &op_info) {
   GE_ASSERT_TRUE(logical_addrs.size() == refreshable_flags.size());
+  GE_ASSERT_TRUE(logical_mem_allocations.size() >= 1U); // absolute allocation
   const auto match_id = [&logical_mem_allocations] (const uint64_t addr) -> size_t {
     for (auto &item : logical_mem_allocations) {
       if ((addr >= item.logical_addr) && (addr < (item.logical_addr + item.data_size))) {
@@ -36,7 +37,7 @@ Status ArgsIoAddrsUpdater::Init(std::vector<MemAllocation> &logical_mem_allocati
         return static_cast<size_t>(item.id);
       }
     }
-    return logical_mem_allocations.size();
+    return (logical_mem_allocations.size() - 1U); // 匹配不上allocation表，按照absolute处理
   };
 
   op_info_ = op_info;
@@ -47,7 +48,7 @@ Status ArgsIoAddrsUpdater::Init(std::vector<MemAllocation> &logical_mem_allocati
     const auto refreshable_flag = refreshable_flags[io_index];
     const size_t id_addr_matched = match_id(addr);
     const size_t id = (refreshable_flag == 1U) ? id_addr_matched : (logical_mem_allocations.size() - 1U);
-    if (id >= logical_mem_allocations.size()) {
+    if (id_addr_matched >= logical_mem_allocations.size()) {
       REPORT_INNER_ERROR("E19999", "Can not match any logic mem item");
       GELOGE(INTERNAL_ERROR, "addr:0x%lx can not match any logic mem item", addr);
       return INTERNAL_ERROR;
