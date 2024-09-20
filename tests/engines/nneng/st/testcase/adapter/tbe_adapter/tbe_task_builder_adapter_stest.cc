@@ -880,6 +880,35 @@ TEST_F(STEST_TbeTaskBuilderAdapter, CheckArrayValue) {
   const std::string name = "input1";
   int32_t input_num = 2;
   vector<void *> array(2);
-  Status ret = tbe_task_builder_adapter->CheckArrayValue(const_cast<const void **>(array.data()), input_num, name);
+  int32_t array_size = 2;
+  Status ret = tbe_task_builder_adapter->CheckArrayValue(const_cast<const void **>(array.data()),
+                                                         array_size, input_num, name);
   EXPECT_EQ(ret, fe::SUCCESS);
+}
+
+TEST_F(STEST_TbeTaskBuilderAdapter, CheckArrayValue_02) {
+  NodePtr node_ptr = CreateNodeWithInputNode(VARIABLE);
+  auto tbe_task_builder_adapter =
+      shared_ptr<TbeTaskBuilderAdapter>(new (nothrow) TbeTaskBuilderAdapter(*node_ptr, context_));
+
+  const std::string name = "input1";
+  int32_t input_num = 3;
+  vector<void *> array(2);
+  int32_t array_size = 2;
+  Status ret = tbe_task_builder_adapter->CheckArrayValue(const_cast<const void **>(array.data()),
+                                                         array_size, input_num, name);
+  EXPECT_EQ(ret, fe::SUCCESS);
+}
+
+TEST_F(STEST_TbeTaskBuilderAdapter, AppendGlobalData) {
+  NodePtr node_ptr = CreateNodeWithInputNode(VARIABLE);
+  auto tbe_task_builder_adapter =
+      shared_ptr<TbeTaskBuilderAdapter>(new (nothrow) TbeTaskBuilderAdapter(*node_ptr, context_));
+
+  OpDescPtr op_desc_ptr = node_ptr->GetOpDesc();
+  ge::AttrUtils::SetInt(op_desc_ptr, "globalworkspace_size", 32);
+  ge::AttrUtils::SetInt(op_desc_ptr, "globalworkspace_type", 32);
+  vector<void *> device_addrs;
+
+  tbe_task_builder_adapter->AppendGlobalData(device_addrs);
 }

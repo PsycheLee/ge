@@ -223,11 +223,18 @@ void TbeTaskBuilderAdapter::DisplayRtL2CtrlInfo(const rtL2Ctrl_t &l2ctrl, bool e
   }
 }
 
-Status TbeTaskBuilderAdapter::CheckArrayValue(const void *array[], int32_t num, const string& name) const {
+Status TbeTaskBuilderAdapter::CheckArrayValue(const void *array[], int32_t array_size,
+                                              int32_t num, const string& name) const {
   if (array == nullptr) {
     FE_LOGD("%s is nullptr! Please check.", name.c_str());
   } else {
-    for (int i = 0; i < num; i++) {
+    int32_t check_size = num;
+    if (array_size < num) {
+      check_size = array_size;
+      FE_LOGD("[GenTask][TbeFwd][Check][Node %s type %s] The %s array_size[%d] < num[%d] !",
+              op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), name.c_str(), array_size, num);
+    }
+    for (int i = 0; i < check_size; i++) {
       if (array[i] == nullptr) {
         FE_LOGD("[GenTask][TbeFwd][Check][Node %s type %s] The %s[%d] now is nullptr!",
                 op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), name.c_str(), i);
@@ -237,17 +244,17 @@ Status TbeTaskBuilderAdapter::CheckArrayValue(const void *array[], int32_t num, 
   return SUCCESS;
 }
 
-Status TbeTaskBuilderAdapter::CheckForForward(const void *args, const void *x[],
+Status TbeTaskBuilderAdapter::CheckForForward(const void *args, const void *x[], int32_t x_array_size,
                                               const void *y[], int32_t input_num, int32_t output_num) const {
   FE_CHECK_NOTNULL(args);
   string x_name = "x";
-  Status result = CheckArrayValue(x, input_num, x_name);
+  Status result = CheckArrayValue(x, x_array_size, input_num, x_name);
   if (result != SUCCESS) {
     return result;
   }
 
   string y_name = "y";
-  result = CheckArrayValue(y, output_num, y_name);
+  result = CheckArrayValue(y, output_num, output_num, y_name);
   if (result != SUCCESS) {
     return result;
   }
@@ -390,9 +397,10 @@ Status TbeTaskBuilderAdapter::DealKernelLaunchForL2Fusion(int32_t input_num, int
 }
 
 Status TbeTaskBuilderAdapter::TbeForward(const uint32_t core_dim, const void *args, uint32_t args_size,
-                                         int32_t input_num, const void *x[], int32_t output_num, const void *y[],
-                                         int32_t workspace_num, domi::TaskDef &task_def) {
-  Status ret = CheckForForward(args, x, const_cast<const void **>(y), input_num, output_num);
+                                         int32_t input_num, const void *x[], int32_t x_array_size,
+                                         int32_t output_num,const void *y[], int32_t workspace_num,
+                                         domi::TaskDef &task_def) {
+  Status ret = CheckForForward(args, x, x_array_size, const_cast<const void **>(y), input_num, output_num);
   if (ret != SUCCESS) {
     return ret;
   }
@@ -826,6 +834,20 @@ void TbeTaskBuilderAdapter::AppendArgsTilingData(vector<void *> &device_addrs) {
   }
 }
 
+void TbeTaskBuilderAdapter::AppendGlobalData(vector<void *> &device_addrs) {
+  int64_t globalworkspace_size = 0;
+  int64_t globalworkspace_type = 0;
+  if (ge::AttrUtils::GetInt(op_desc_, kGlobalworkspaceSize, globalworkspace_size)) {
+    (void)ge::AttrUtils::GetInt(op_desc_, kGlobalworkspaceType, globalworkspace_type);
+    FE_LOGD("Get Globalworkspace size[%ld] and type[%ld] from node[%s, %s]", globalworkspace_size,
+            globalworkspace_type, op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
+    if (globalworkspace_size > 0) {
+      uint8_t *globalworkspace_data_ptr = nullptr;
+      device_addrs.push_back((void*)globalworkspace_data_ptr);
+    }
+  }
+}
+
 Status TbeTaskBuilderAdapter::Run(domi::TaskDef &task_def) {
   domi::KernelDefWithHandle *kernel_def_with_handle = task_def.mutable_kernel_with_handle();
   FE_CHECK_NOTNULL(kernel_def_with_handle);
@@ -853,17 +875,7 @@ Status TbeTaskBuilderAdapter::Run(domi::TaskDef &task_def) {
   device_addrs.insert(device_addrs.cend(), input_l1_addrs_.cbegin(), input_l1_addrs_.cend());
 
   AppendArgsTilingData(device_addrs);
-  int64_t globalworkspace_size = 0;
-  int64_t globalworkspace_type = 0;
-  if (ge::AttrUtils::GetInt(op_desc_, kGlobalworkspaceSize, globalworkspace_size)) {
-    (void)ge::AttrUtils::GetInt(op_desc_, kGlobalworkspaceType, globalworkspace_type);
-    FE_LOGD("Get Globalworkspace size[%ld] and type[%ld] from node[%s, %s]", globalworkspace_size,
-            globalworkspace_type, op_name.c_str(), op_type.c_str());
-    if (globalworkspace_size > 0) {
-      uint8_t *globalworkspace_data_ptr = nullptr;
-      device_addrs.push_back((void*)globalworkspace_data_ptr);
-    }
-  }
+  AppendGlobalData(device_addrs);
 
   size_t input_num = ge::OpDescUtils::GetNonConstInputsSize(node_) + ge::OpDescUtils::GetWeights(node_).size();
   size_t output_num = output_addrs_.size();
@@ -873,7 +885,8 @@ Status TbeTaskBuilderAdapter::Run(domi::TaskDef &task_def) {
 
   Status ret = TbeForward(block_dim_, device_addrs.data(), sizeof(void *) * device_addrs.size(),
                           static_cast<int32_t>(input_num), const_cast<const void **>(input_addrs_.data()),
-                          static_cast<int32_t>(output_num), const_cast<const void **>(output_addrs_.data()),
+                          static_cast<int32_t>(input_addrs_.size()), static_cast<int32_t>(output_num),
+                          const_cast<const void **>(output_addrs_.data()), 
                           static_cast<int32_t>(workspace_addrs_.size()), task_def);
   if (ret != SUCCESS) {
     REPORT_FE_ERROR("[GenTask][Run][Node %s type %s] TbeForward failed, ret[0x%X]",
