@@ -337,8 +337,7 @@ void DSATaskInfo::PostDumpProcess(const domi::TaskDef &task_def) {
   const uint32_t op_index = dsatask_def.op_index();
   const auto op_desc = davinci_model_->GetOpByIndex(op_index);
   if (davinci_model_->OpNoNeedDumpOnWatcherModel(op_desc->GetName())) {
-    LayerOpOnWatcherModeInfo op_info = {task_id_, stream_id_, op_desc};
-    davinci_model_->SaveLayerOpInfoOnWatcherMode(op_info);
+    GELOGI("No need to save common dump task in watcher mode");
     return;
   }
 

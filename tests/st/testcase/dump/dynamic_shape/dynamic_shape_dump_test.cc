@@ -1078,4 +1078,43 @@ TEST_F(DynamicShapeDumpST, Dynamic_DataDump_Ffts_Plus_SingleOp) {
   rtStreamDestroy(stream);
   ge::RuntimeStub::Reset();
 }
+TEST_F(DynamicShapeDumpST, Dynamic_WatchDump_Graph) {
+  ge::diagnoseSwitch::EnableDataDump();
+  ge::DumpProperties dump_properties;
+  dump_properties.SetDumpStatus("on"); // open data dump
+  dump_properties.SetDumpMode("all");
+  dump_properties.AddPropertyValue(ge::DUMP_LAYER_OP_MODEL, {"add1"});
+  dump_properties.AddPropertyValue(ge::DUMP_WATCHER_MODEL, {"add2"});
+  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
+  ASSERT_EQ(ge::DumpManager::GetInstance().GetDumpProperties(0).IsDumpOpen(), true);
+
+  std::unique_ptr<ModelV2Executor> model_executor;
+  BuildGraphExecutor(model_executor);
+  RtSession rt_session(ge::kInferSessionId);
+  rtStream_t stream;
+  auto dump_checker_stub = std::make_shared<ge::DumpCheckRuntimeStub>();
+  ge::RuntimeStub::SetInstance(dump_checker_stub);
+  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+  EXPECT_EQ(model_executor->Load({i3.value}, {&rt_session}), ge::GRAPH_SUCCESS);
+  auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
+  auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
+  auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
+  auto inputs = FakeTensors({2048}, 2, (void *)mem_block_2.get());
+
+  ASSERT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
+            reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()), ge::GRAPH_SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+
+  // check dump task
+  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 0U);
+  dump_checker_stub->GetDumpChecker().ClearAllOpMappingInfos();
+
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+  ge::diagnoseSwitch::DisableDumper();
+  rtStreamDestroy(stream);
+  ge::RuntimeStub::Reset();
+}
 }  // namespace gert
