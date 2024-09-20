@@ -15,7 +15,6 @@
 #include "common/share_graph.h"
 #include "ge/ge_api_error_codes.h"
 #include "stub/gert_runtime_stub.h"
-
 #include "macro_utils/dt_public_scope.h"
 #include "exec_runtime/execution_runtime.h"
 #include "common/plugin/ge_util.h"
@@ -28,8 +27,6 @@
 #include "register/ops_kernel_builder_registry.h"
 #include "register/node_converter_registry.h"
 #include "register/optimization_option_registry.h"
-
-#include "macro_utils/dt_public_unscope.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "graph/load/graph_loader.h"
@@ -37,6 +34,13 @@
 #include "external/ge/ge_api_types.h"
 #include "inc/graph/operator_factory_impl.h"
 #include "runtime/local_execution_runtime.h"
+#include "ge_running_env/ge_running_env_faker.h"
+#include "ge_running_env/fake_op.h"
+#include "ge_running_env/fake_graph_optimizer.h"
+#include "graph/utils/tensor_adapter.h"
+#include "graph/label/label_maker.h"
+#include "init/gelib.h"
+#include "graph/build/stream/stream_utils.h"
 
 using namespace std;
 
@@ -44,6 +48,15 @@ extern ge::SessionManager *GetSessionManager();
 
 namespace ge {
 namespace {
+class FakeLabelMaker : public LabelMaker {
+ public:
+  FakeLabelMaker(const ComputeGraphPtr &graph, const NodePtr &owner) : LabelMaker(graph, owner) {}
+
+  ~FakeLabelMaker() override {}
+
+  virtual Status Run(uint32_t &label_index) { return ge::GRAPH_SUCCESS; }
+};
+
 class RuntimeMock : public RuntimeStub {
  public:
   rtError_t rtGetIsHeterogenous(int32_t *heterogeneous) override {
@@ -77,9 +90,9 @@ class ExternalAllocatorUtStub : public Allocator {
   }
 };
 
-class FakeOpsKernelBuilder : public OpsKernelBuilder {
+class GeFakeOpsKernelBuilder : public OpsKernelBuilder {
  public:
-  FakeOpsKernelBuilder() = default;
+  GeFakeOpsKernelBuilder() = default;
 
  private:
   Status Initialize(const map<std::string, std::string> &options) override {
@@ -97,6 +110,8 @@ class FakeOpsKernelBuilder : public OpsKernelBuilder {
 };
 }  // namespace
 
+REGISTER_LABEL_MAKER(PARTITIONEDCALL, FakeLabelMaker);
+REGISTER_LABEL_MAKER(CASE, FakeLabelMaker);
 
 class UtestGeApi : public testing::Test {
  protected:
@@ -817,7 +832,7 @@ TEST_F(UtestGeApi, run_graph_with_stream_async) {
   rtstub.StubByNodeTypes({"Data", "Add", "NetOutput"});
   rtstub.GetKernelStub().AllKernelRegisteredAndSuccess();
 
-  OpsKernelBuilderPtr builder = MakeShared<FakeOpsKernelBuilder>();
+  OpsKernelBuilderPtr builder = MakeShared<GeFakeOpsKernelBuilder>();
   OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameAiCore, builder);
   OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameGeLocal, builder);
   vector<Tensor> inputs;
@@ -875,9 +890,10 @@ TEST_F(UtestGeApi, run_graph_with_stream_with_dynamic) {
   rtstub.StubByNodeTypes({"Data", "Add", "NetOutput"});
   rtstub.GetKernelStub().AllKernelRegisteredAndSuccess();
 
-  OpsKernelBuilderPtr builder = MakeShared<FakeOpsKernelBuilder>();
+  OpsKernelBuilderPtr builder = MakeShared<GeFakeOpsKernelBuilder>();
   OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameAiCore, builder);
   OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameGeLocal, builder);
+
   vector<Tensor> inputs;
   vector<Tensor> outputs;
   ge::Tensor tensor1;
@@ -918,13 +934,157 @@ TEST_F(UtestGeApi, run_graph_with_stream_with_dynamic) {
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
 
+ge::graphStatus StubInferShape(ge::Operator &op) {
+  auto x_input_desc = op.GetInputDesc(0);
+  auto x_shape = x_input_desc.GetShape().GetDims();
+  auto x_type = x_input_desc.GetDataType();
+  std::vector<std::pair<int64_t, int64_t>> x_shape_range;
+  (void)x_input_desc.GetShapeRange(x_shape_range);
+  TensorDesc op_output_desc = op.GetOutputDesc(0);
+  op_output_desc.SetShape(ge::Shape(x_shape));
+  op_output_desc.SetOriginShape(ge::Shape(x_shape));
+  op_output_desc.SetDataType(x_type);
+  if (!x_shape_range.empty()) {
+    op_output_desc.SetShapeRange(x_shape_range);
+  }
+  auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
+  return op_desc->UpdateOutputDesc(0, TensorAdapter::TensorDesc2GeTensorDesc(op_output_desc));
+}
+
+ge::graphStatus GetShapeInferShape(ge::Operator &op) {
+  std::cout << "Enter infershape getshape" << std::endl;
+  std::vector<std::string> tiling_inline_engine;
+  tiling_inline_engine.push_back("AIcoreEngine");
+  vector<std::string> export_shape_engine;
+  export_shape_engine.push_back("AIcoreEngine");
+  op.SetAttr("_op_tiling_inline_engine", tiling_inline_engine);
+  op.SetAttr("_op_export_shape_engine", export_shape_engine);
+  return ge::GRAPH_SUCCESS;
+}
+
+TEST_F(UtestGeApi, run_graph_with_stream_with_multi_batch) {
+  vector<Tensor> inputs;
+  vector<Tensor> outputs;
+  ge::Tensor tensor1;
+  TensorDesc tensor_desc1(Shape({3, 3, 3, 3}), FORMAT_NCHW, DT_FLOAT);
+  tensor1.SetTensorDesc(tensor_desc1);
+  std::vector<uint8_t> data({1, 2, 3, 4});
+  tensor1.SetData(data);
+  inputs.emplace_back(tensor1);
+
+  ge::Tensor tensor2;
+  TensorDesc tensor_desc2(Shape({3, 3, 3, 3}), FORMAT_NCHW, DT_FLOAT);
+  tensor2.SetTensorDesc(tensor_desc2);
+  std::vector<uint8_t> data2({1, 2, 3, 4});
+  tensor2.SetData(data2);
+  outputs.emplace_back(tensor2);
+
+  std::map<std::string, std::string> options;
+  options["ge.inputShape"] = "data1:-1,-1,-1;data2:-1,-1,-1";
+  options["ge.dynamicDims"] = "1,1,1,1,1,1;3,3,3,3,3,3;5,5,5,5,5,5";
+  options["ge.dynamicNodeType"] = "1";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+  Session session(options);
+  ComputeGraphPtr com_graph = gert::ShareGraph::AicoreGraph();
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(com_graph);
+
+  GraphId graph_id = 4;
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("Data");
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("Add");
+  OperatorFactoryImpl::operator_infershape_funcs_->erase("NetOutput");
+  auto instance_ptr = ge::GELib::GetInstance();
+  EXPECT_NE(instance_ptr, nullptr);
+  //  SchedulerConf conf;
+  SchedulerConf scheduler_conf;
+  scheduler_conf.cal_engines["DNN_VM_GE_LOCAL"] = std::make_shared<EngineConf>();
+  scheduler_conf.cal_engines["DNN_VM_GE_LOCAL"]->name = "DNN_VM_GE_LOCAL";
+  scheduler_conf.cal_engines["DNN_VM_GE_LOCAL"]->id = "DNN_VM_GE_LOCAL";
+  scheduler_conf.cal_engines["DNN_VM_GE_LOCAL"]->independent = false;
+  scheduler_conf.cal_engines["DNN_VM_GE_LOCAL"]->attach = true;
+  scheduler_conf.cal_engines["DNN_VM_GE_LOCAL"]->skip_assign_stream = true;
+
+  scheduler_conf.cal_engines["AIcoreEngine"] = std::make_shared<EngineConf>();
+  scheduler_conf.cal_engines["AIcoreEngine"]->name = "AIcoreEngine";
+  scheduler_conf.cal_engines["AIcoreEngine"]->id = "AIcoreEngine";
+  scheduler_conf.cal_engines["AIcoreEngine"]->independent = false;
+  scheduler_conf.cal_engines["AIcoreEngine"]->attach = false;
+  scheduler_conf.cal_engines["AIcoreEngine"]->skip_assign_stream = false;
+
+  scheduler_conf.cal_engines["DNN_VM_AICPU"] = std::make_shared<EngineConf>();
+  scheduler_conf.cal_engines["DNN_VM_AICPU"]->name = "DNN_VM_AICPU";
+  scheduler_conf.cal_engines["DNN_VM_AICPU"]->id = "DNN_VM_AICPU";
+  scheduler_conf.cal_engines["DNN_VM_AICPU"]->independent = false;
+  scheduler_conf.cal_engines["DNN_VM_AICPU"]->attach = true;
+  scheduler_conf.cal_engines["DNN_VM_AICPU"]->skip_assign_stream = false;
+
+  scheduler_conf.cal_engines["DNN_VM_GE_LOCAL_OP_STORE"] = std::make_shared<EngineConf>();
+  scheduler_conf.cal_engines["DNN_VM_GE_LOCAL_OP_STORE"]->name = "DNN_VM_GE_LOCAL_OP_STORE";
+  scheduler_conf.cal_engines["DNN_VM_GE_LOCAL_OP_STORE"]->id = "DNN_VM_GE_LOCAL_OP_STORE";
+  scheduler_conf.cal_engines["DNN_VM_GE_LOCAL_OP_STORE"]->independent = false;
+  scheduler_conf.cal_engines["DNN_VM_GE_LOCAL_OP_STORE"]->attach = true;
+  scheduler_conf.cal_engines["DNN_VM_GE_LOCAL_OP_STORE"]->skip_assign_stream = true;
+
+  instance_ptr->DNNEngineManagerObj().schedulers_["multi_batch"] = scheduler_conf;
+
+  GeRunningEnvFaker ge_env;
+  auto multi_dims = MakeShared<FakeMultiDimsOptimizer>();
+  ge_env.Install(FakeEngine("AIcoreEngine").KernelInfoStore("AiCoreLib").GraphOptimizer("AIcoreEngine").Priority(PriorityEnum::COST_0));
+  ge_env.Install(FakeEngine("VectorEngine").KernelInfoStore("VectorLib").GraphOptimizer("VectorEngine").Priority(PriorityEnum::COST_1));
+  ge_env.Install(FakeEngine("DNN_VM_AICPU").KernelInfoStore("AicpuLib").GraphOptimizer("aicpu_tf_optimizer").Priority(PriorityEnum::COST_3));
+  ge_env.Install(FakeEngine("DNN_VM_AICPU_ASCEND").KernelInfoStore("AicpuAscendLib").GraphOptimizer("aicpu_ascend_optimizer").Priority(PriorityEnum::COST_2));
+  ge_env.Install(FakeEngine("DNN_HCCL").KernelInfoStore("ops_kernel_info_hccl").GraphOptimizer("hccl_graph_optimizer").GraphOptimizer("hvd_graph_optimizer").Priority(PriorityEnum::COST_1));
+  ge_env.Install(FakeEngine("DNN_VM_RTS").KernelInfoStore("RTSLib").GraphOptimizer("DNN_VM_RTS_GRAPH_OPTIMIZER_STORE").Priority(PriorityEnum::COST_1));
+  ge_env.Install(FakeEngine("DNN_VM_GE_LOCAL").KernelInfoStore("DNN_VM_GE_LOCAL_OP_STORE").GraphOptimizer("DNN_VM_HOST_CPU_OPTIMIZER").Priority(PriorityEnum::COST_9));
+  ge_env.Install(FakeEngine("DNN_VM_HOST_CPU").KernelInfoStore("DNN_VM_HOST_CPU_OP_STORE").GraphOptimizer("DNN_VM_HOST_CPU_OPTIMIZER").Priority(PriorityEnum::COST_10));
+  ge_env.Install(FakeEngine("DSAEngine").KernelInfoStore("DSAEngine").Priority(PriorityEnum::COST_1));
+  ge_env.Install(FakeEngine("AIcoreEngine").GraphOptimizer("MultiDims", multi_dims));
+  ge_env.Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("AicpuLib"));
+  ge_env.Install(FakeOp(CASE).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(STREAMACTIVE).InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp(EXIT).InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp(SEND).InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp(SENDNOTIFY).InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp(RECV).InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp("MapIndex").InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp("UpdateTensorDesc").InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp("LabelSet").InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp("LabelSwitchByIndex").InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp("LabelGotoEx").InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp(CONSTANTOP).InfoStoreAndBuilder("AicpuLib"));
+  ge_env.Install(FakeOp(CONSTANT).InfoStoreAndBuilder("AicpuLib"));
+  ge_env.Install(FakeOp(MUL).InferShape(StubInferShape).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(DATA).InferShape(StubInferShape).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(ADD).InferShape(StubInferShape).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(PARTITIONEDCALL).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp("GetShape").InferShape(GetShapeInferShape).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(CONCAT).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(CONCATV2).InfoStoreAndBuilder("AiCoreLib"));
+  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
+
+  EXPECT_EQ(session.AddGraph(graph_id, graph, options), SUCCESS);
+  EXPECT_EQ(session.CompileGraph(graph_id), SUCCESS);
+  auto summary = session.GetCompiledGraphSummary(graph_id);
+  ASSERT_NE(summary, nullptr);
+  // dynamic shape graph
+  EXPECT_EQ(summary->IsStatic(), true);
+  std::vector<ge::Shape> output_shape;
+  EXPECT_EQ(summary->GetOutputShapes(output_shape), ge::SUCCESS);
+  std::vector<int64_t> expect_dims{5, 5, 5};
+  ASSERT_EQ(output_shape.size(), 1);
+  EXPECT_EQ(output_shape[0].GetDims(), expect_dims);
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+  RuntimeStub::Reset();
+  ge_env.Reset();
+}
+
 TEST_F(UtestGeApi, feed_graph_without_run) {
   gert::GertRuntimeStub rtstub;
   rtstub.GetRtsRuntimeStub().Clear();
   rtstub.StubByNodeTypes({"Data", "Add", "NetOutput"});
   rtstub.GetKernelStub().AllKernelRegisteredAndSuccess();
 
-  OpsKernelBuilderPtr builder = MakeShared<FakeOpsKernelBuilder>();
+  OpsKernelBuilderPtr builder = MakeShared<GeFakeOpsKernelBuilder>();
   OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameAiCore, builder);
   OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameGeLocal, builder);
   vector<Tensor> inputs;
@@ -965,7 +1125,7 @@ TEST_F(UtestGeApi, feed_graph_by_rawdata) {
   rtstub.StubByNodeTypes({"Data", "Add", "NetOutput"});
   rtstub.GetKernelStub().AllKernelRegisteredAndSuccess();
 
-  OpsKernelBuilderPtr builder = MakeShared<FakeOpsKernelBuilder>();
+  OpsKernelBuilderPtr builder = MakeShared<GeFakeOpsKernelBuilder>();
   OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameAiCore, builder);
   OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameGeLocal, builder);
   vector<Tensor> inputs;
@@ -1092,7 +1252,7 @@ TEST_F(UtestGeApi, run_graph_distribute) {
   rtstub.StubByNodeTypes({"Data", "Add", "NetOutput"});
   rtstub.GetKernelStub().AllKernelRegisteredAndSuccess();
 
-  OpsKernelBuilderPtr builder = MakeShared<FakeOpsKernelBuilder>();
+  OpsKernelBuilderPtr builder = MakeShared<GeFakeOpsKernelBuilder>();
   OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameAiCore, builder);
   OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameGeLocal, builder);
   vector<Tensor> inputs;
@@ -1168,7 +1328,7 @@ TEST_F(UtestGeApi, add_graph_and_shard_graphs_success) {
   rtstub.StubByNodeTypes({"Data", "Add", "NetOutput"});
   rtstub.GetKernelStub().AllKernelRegisteredAndSuccess();
 
-  OpsKernelBuilderPtr builder = MakeShared<FakeOpsKernelBuilder>();
+  OpsKernelBuilderPtr builder = MakeShared<GeFakeOpsKernelBuilder>();
   OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameAiCore, builder);
   OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameGeLocal, builder);
 
