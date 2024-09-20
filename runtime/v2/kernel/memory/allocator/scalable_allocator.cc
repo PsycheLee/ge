@@ -33,6 +33,7 @@ ScalableAllocator::ScalableAllocator(SpanAllocator &span_allocator, DeviceMemAll
       graph_name_(graph_name) {
   span_layers_.resize(span_layer_capacity_);
   new_span_layers_.resize(span_layer_capacity_);
+  // 不加nothrow，理由：由于构造函数无法返回失败，且这是关键资源申请，如果申请失败允许进程退出。
   auto layer_lut = config_.enable_quick_layer_mode
                            ? static_cast<SpanLayerLut *>(new SpanLayerQuickLut{span_layers_})
                            : static_cast<SpanLayerLut *>(new SpanLayerSeqLut{span_layers_});
@@ -198,6 +199,7 @@ PageSpan *ScalableAllocator::FetchNewVaSpan(ge::Allocator &allocator, const MemS
   }
 
   if (reuse) {
+    GE_ASSERT_NOTNULL(span);
     LOG_BY_TYPE(DLOG_INFO, "reuse new_va_span try_count:%zu size:%zu span_size:%zu mem_addr_:%p",
                 try_count, size, span->GetSize(), span->GetAddr());
     // 复用已有的span，释放新占用的内存
@@ -352,6 +354,7 @@ PageSpan *ScalableAllocator::ProcessNewVaSpan(ge::Allocator &allocator, PageSpan
     SpanLayerId free_fix_layer_id = SpanLayerId_GetIdFromSize(free_size, config_.page_idem_num);
     SpanLayerId free_fit_layer_id = SpanLayerId_GetIdFromSize(span->GetSize(), config_.page_idem_num);
     free_span = SplitSpan(allocator, free_fix_layer_id, free_fit_layer_id, span, free_size);
+    GE_ASSERT_NOTNULL(free_span);
     LOG_BY_TYPE(DLOG_INFO, "free span size:%zu realsize:%zu left_size:%zu next_size:%zu",
                 free_span->GetSize(), free_size, span->GetSize(), reuse_size - free_size);
   } else {
@@ -397,6 +400,7 @@ PageSpan *ScalableAllocator::ProcessPaUsingSpan(ge::Allocator &allocator, PageSp
     SpanLayerId using_fix_layer_id = SpanLayerId_GetIdFromSize(reuse_size, config_.page_idem_num);
     SpanLayerId using_fit_layer_id = SpanLayerId_GetIdFromSize(span->GetSize(), config_.page_idem_num);
     span = SplitSpan(allocator, using_fix_layer_id, using_fit_layer_id, span, reuse_size);
+    GE_ASSERT_NOTNULL(span);
     span->SetRealSize(reuse_size);
     LOG_BY_TYPE(DLOG_INFO, "using span size:%zu realsize:%zu alloc_size:%zu", span->GetSize(), reuse_size,
                 alloc_size);

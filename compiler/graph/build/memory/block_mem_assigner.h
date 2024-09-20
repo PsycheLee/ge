@@ -353,13 +353,13 @@ class MemoryBlock {
   std::vector<MemoryBlock *> AllChildBlockList() const;
 
   inline void SetRefLifeTimeEnd() {
-    for (auto index = 0U; index < node_type_index_list_.size(); ++index) {
+    for (size_t index = 0U; index < node_type_index_list_.size(); ++index) {
       auto &node_type_index = node_type_index_list_[index];
       if (!node_type_index.next_is_ref_input_ || node_type_index.ref_input_) {
         continue;
       }
       size_t ref_end_index = index;
-      for (auto i = index + 1U; i < node_type_index_list_.size(); ++i) {
+      for (size_t i = index + 1U; i < node_type_index_list_.size(); ++i) {
         if (!node_type_index_list_[i].ref_input_) {
           break;
         }

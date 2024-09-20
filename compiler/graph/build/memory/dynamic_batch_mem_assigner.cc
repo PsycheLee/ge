@@ -42,7 +42,7 @@ void AddBlockToMaxBatchBlock(std::vector<MemoryBlock *> &max_batch_blocks, std::
   std::sort(blocks.begin(), blocks.end(), cmp);
   for (auto max_batch_block : max_batch_blocks) {
     max_batch_block->Reset();
-    for (auto i = 0U; i < blocks.size(); ++i) {
+    for (size_t i = 0U; i < blocks.size(); ++i) {
       auto block = blocks[i];
       if (block->child_block_) {
         continue;

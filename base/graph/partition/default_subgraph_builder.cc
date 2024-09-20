@@ -199,7 +199,7 @@ graphStatus DefaultSubgraphBuilder::BuildSubgraphFrame() {
 }
 
 graphStatus DefaultSubgraphBuilder::CombineToPartitionedCallDataInputs() {
-  for (auto id = 0U; id < inputs_.size(); id++) {
+  for (size_t id = 0U; id < inputs_.size(); id++) {
     const auto &anchor = inputs_[id];
     const auto &src_anchor = anchor->GetPeerOutAnchor();
     const auto src_node = src_anchor->GetOwnerNodeBarePtr();
@@ -226,7 +226,7 @@ graphStatus DefaultSubgraphBuilder::CombineToPartitionedCallDataInputs() {
 }
 
 graphStatus DefaultSubgraphBuilder::CombineToPartitionedCallDataOutputs() const {
-  for (auto id = 0U; id < outputs_.size(); id++) {
+  for (size_t id = 0U; id < outputs_.size(); id++) {
     const auto &out_anchor = outputs_[id];
     const auto &dst_anchors = out_anchor->GetPeerAnchors();
     for (const auto &dst_anchor : dst_anchors) {

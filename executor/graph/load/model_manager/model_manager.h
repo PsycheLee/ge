@@ -151,7 +151,7 @@ class ModelManager {
 
   Status DataInputTensor(const uint32_t model_id, const std::vector<Tensor> &inputs);
 
-  Status DataInputTensor(const uint32_t model_id, const std::shared_ptr<RunArgs> &inputs);
+  Status DataInputTensor(const uint32_t model_id, const std::shared_ptr<RunArgs> &args);
 
   /// @ingroup domi_ome
   /// @brief model start to run

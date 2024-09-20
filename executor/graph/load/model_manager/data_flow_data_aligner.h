@@ -59,7 +59,7 @@ class DataFlowDataAligner {
                           DataFlowInfo &info, bool &is_aligned);
   uint32_t SelectNextQueueIdx();
 
-  Status TryTakeExpiredOrOverLimitData(std::vector<GeTensor> &data, DataFlowInfo &info);
+  Status TryTakeExpiredOrOverLimitData(std::vector<GeTensor> &data, DataFlowInfo &info, bool &has_output);
 
   void ClearCacheByTransId(uint64_t trans_id);
   void ClearCache();
@@ -68,8 +68,8 @@ class DataFlowDataAligner {
   }
 
  private:
-  Status TryTakeExpired(std::vector<GeTensor> &data, DataFlowInfo &info);
-  Status TryTakeOverLimit(std::vector<GeTensor> &data, DataFlowInfo &info);
+  Status TryTakeExpired(std::vector<GeTensor> &data, DataFlowInfo &info, bool &has_output);
+  Status TryTakeOverLimit(std::vector<GeTensor> &data, DataFlowInfo &info, bool &has_output);
 
   std::mutex mt_;
   const std::vector<uint32_t> queue_idxes_;

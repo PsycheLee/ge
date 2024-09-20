@@ -55,6 +55,7 @@ constexpr ge::float32_t kDefaultFloatValue = 0.0f;
 constexpr const char kEnableFlag[] = "1";
 constexpr uint32_t kDefaultGraphId = 0U;
 constexpr uint32_t kDefaultMaxPromptLen = 4 * 1024;
+constexpr uint32_t kRuntimeTensorDescSize = 1024U;
 // cfg0=2M  cfg1=32M
 const std::vector<BufCfg> kDefaultNormalBufCfgs = {{2 * 1024 * 1024, 256, 8 * 1024, "normal"},
                                                    {32 * 1024 * 1024, 8 * 1024, 8 * 1024 * 1024, "normal"}};
@@ -537,15 +538,17 @@ void ProcessPointCompileConfig::ConstructBufCfg(const std::set<uint32_t> &kv_ten
   std::set<uint32_t> normal_algin_set;
   std::set<uint32_t> huge_algin_set;
   for (const auto &tensor_size : kv_tensor_sizes) {
-    // skip to generate config while tensor size is less than 2M
-    if (tensor_size <= kHugePageAtomicValue) {
+    // skip to generate config while tensor size is less than 2M or tensor_size+1024+2M>uint32_max
+    if ((tensor_size <= kHugePageAtomicValue) ||
+        (tensor_size > (UINT32_MAX - kRuntimeTensorDescSize - kHugePageAtomicValue))) {
       continue;
     }
+    uint32_t size_with_desc = kRuntimeTensorDescSize + tensor_size;
     // algin as 4K
-    const uint32_t normal_align_size = (tensor_size + kNormalPageAtomicValue - 1U) & ~(kNormalPageAtomicValue - 1U);
+    const uint32_t normal_align_size = (size_with_desc + kNormalPageAtomicValue - 1U) & ~(kNormalPageAtomicValue - 1U);
     (void)normal_algin_set.insert(normal_align_size);
     // algin as 2M
-    const uint32_t huge_align_size = (tensor_size + kHugePageAtomicValue - 1U) & ~(kHugePageAtomicValue - 1U);
+    const uint32_t huge_align_size = (size_with_desc + kHugePageAtomicValue - 1U) & ~(kHugePageAtomicValue - 1U);
     (void)huge_algin_set.insert(huge_align_size);
     // ordered as max buf size
     buf_size_to_normal_buf_cfg[normal_align_size] = {
@@ -577,9 +580,13 @@ void ProcessPointCompileConfig::ConstructBufCfg(const std::set<uint32_t> &kv_ten
   for (const auto &buf_cfg : buf_size_to_huge_buf_cfg) {
     buf_pool_cfg_.emplace_back(buf_cfg.second);
   }
+  return;
 }
 
 ge::Status ProcessPointCompileConfig::CheckBufCfgValue(const BufCfg &buf_cfg) const {
+  GE_ASSERT_TRUE(buf_cfg.total_size != 0U, "Total size can not be zero or larger than UINT32_MAX");
+  GE_ASSERT_TRUE(buf_cfg.max_buf_size != 0U, "max buf size can not be zero or larger than UINT32_MAX");
+  GE_ASSERT_TRUE(buf_cfg.blk_size != 0U, "blk size not be zero or larger than UINT32_MAX");
   GE_ASSERT_TRUE((buf_cfg.total_size > buf_cfg.max_buf_size) && (buf_cfg.max_buf_size >= buf_cfg.blk_size),
       "The following three params not meet the requirement: total_size[%u] > max_buf_size[%u] >= blk_size[%u]",
       buf_cfg.total_size, buf_cfg.max_buf_size, buf_cfg.blk_size);

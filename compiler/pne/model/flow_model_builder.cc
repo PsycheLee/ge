@@ -1580,7 +1580,7 @@ Status InferShapeUtils::UpdateTensorDescFromGraphToParentNode(const ComputeGraph
   const auto netoutput = subgraph->FindFirstNodeMatchType(NETOUTPUT);
   if (netoutput != nullptr) {
     const auto &netoutput_op = netoutput->GetOpDesc();
-    for (auto idx = 0UL; idx < netoutput_op->GetInputsSize(); ++idx) {
+    for (size_t idx = 0UL; idx < netoutput_op->GetInputsSize(); ++idx) {
       // Partitioner should ensure order
       // skip the offload fake outputDesc
       if (idx >= parent_node->GetAllOutDataAnchorsSize()) {

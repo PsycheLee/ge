@@ -558,7 +558,7 @@ void ExpandableActiveMemoryAllocatorImp::ReleasePhysicalMemory(PhysicalMemoryInf
 Status ExpandableActiveMemoryAllocatorImp::MallocPhysicalMemoryByIndex(const std::string &purpose, size_t index,
     size_t index_end, bool need_alloc_pa, size_t &reuse_size) {
   auto release_func = [index_end, this](const size_t index_begin) {
-    for (size_t i = index_end; i > index_begin; --i) {
+    for (int64_t i = static_cast<int64_t>(index_end); i > static_cast<int64_t>(index_begin); --i) {
       ReleasePhysicalMemory(physical_memorys_[i]);
     }
 
@@ -754,7 +754,9 @@ void ExpandableActiveMemoryAllocatorImp::ReleasePhysicalMemoryByIndex(const size
     (void) physical_memory_allocator_->UnmapMem(map_addr, HanleToIndex(physical_memory.handle));
     map_count_--;
     (void) physical_memory_allocator_->FreePhysical(HanleToIndex(physical_memory.handle));
-    physical_memory_size_ -= page_size_;
+    if (physical_memory_size_ >= page_size_) {
+      physical_memory_size_ -= page_size_;
+    }
     physical_memory.handle = nullptr;
     physical_memory.is_physical_recycle = true;
     GELOGI("Unmap and free addr:%p size:%zu success, total physical_memory_size:%zu index:%zu physical_map_count:%zu.",

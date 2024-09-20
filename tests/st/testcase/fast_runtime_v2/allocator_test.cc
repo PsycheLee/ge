@@ -490,4 +490,63 @@ TEST_F(Runtime2AllocatorSystemTest, expandable_memory_allocator_hole) {
   graph_options[ge::STATIC_MEMORY_POLICY] = "0";
   ge::GetThreadLocalContext().SetGraphOption(graph_options);
 }
+
+TEST_F(Runtime2AllocatorSystemTest, expandable_memory_allocator_hole_12M) {
+  std::map<std::string, std::string> graph_options;
+  graph_options[ge::STATIC_MEMORY_POLICY] = "3";
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+  size_t alloc_size = 12U * 1024U * 1024U;
+  auto caching_allocator = memory::CachingMemAllocator::GetAllocator();
+  auto scalable_allocator = caching_allocator->GetScalableAllocator();
+
+  auto span1 = caching_allocator->Malloc(alloc_size);
+  // va |--11|1111|
+  ASSERT_NE(span1, nullptr);
+
+  auto span2 = caching_allocator->Malloc(10U * 1024U *1024U);
+  // va |-222|2211|1111|
+  ASSERT_NE(span2, nullptr);
+
+  auto addr2 = span2->GetAddr();
+  span1->Free(); // 12M
+  // va |-222|22--|----|
+
+  auto span3 = caching_allocator->Malloc(alloc_size * 2); // 36M
+  // new_va |3333|3333|3333|
+  // va |3333|3333|-222|22--|3333|
+
+  auto addr3 = span3->GetAddr();
+  ASSERT_NE(addr2, addr3);
+  span2->Free(); // 24M
+  // new_va |3333|3333|3333|
+  // va |3333|3333|----|----|3333|
+
+  auto span4 = caching_allocator->Malloc(32U * 1024U * 1024U); // 56M
+  // new_va |3333|3333|3333|
+  // va |4444|4444|3333|3333|4444|4444|3333|
+
+  auto addr4 = span4->GetAddr();
+  ASSERT_NE(addr4, addr2);
+  span3->Free();// 32M
+  // new_va |----|----|----|
+  // va |4444|4444|----|----|4444|4444|----|
+
+  auto span5 = caching_allocator->Malloc(alloc_size * 2); // 56M
+  // new_va |5555|5555|5555|
+  // va |4444|4444|5555|5555|4444|4444|5555|
+
+  auto addr5 = span5->GetAddr();
+  ASSERT_EQ(addr5, addr3);
+  ASSERT_NE(static_cast<const uint8_t *>(span5->GetAddr()),
+            static_cast<const uint8_t *>(span4->GetAddr()) + 16 * 1024U *1024U);
+  ASSERT_EQ(scalable_allocator->GetReachTheoryRate(), static_cast<float>(ge::kRatioBase));
+  span5->Free();
+  span4->Free();
+  ASSERT_EQ(scalable_allocator->GetStatics().empty(), false);
+  scalable_allocator->Finalize(false);
+  caching_allocator.reset(nullptr);
+  graph_options[ge::STATIC_MEMORY_POLICY] = "0";
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+}
+
 }  // namespace gert

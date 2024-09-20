@@ -242,7 +242,7 @@ class ModelArgsManager {
   Status GenModelArgsRefreshInfosForTask(std::vector<TaskArgsRefreshInfo> &infos,
                                          PisToArgs &pls_to_args, const NodePtr &node);
 
-  Status GenAllocationToIowPaRemapInfos(TaskInfoPtr task_info, const NodePtr &node, std::vector<IowPaRemapInfo>);
+  Status GenAllocationToIowPaRemapInfos(TaskInfoPtr task_info, const NodePtr &node, std::vector<IowPaRemapInfo> pa_remap_infos);
 
   void InitForUpdate();
  private:

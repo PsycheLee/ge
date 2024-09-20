@@ -24,6 +24,7 @@
 #include "graph/manager/graph_manager.h"
 #include "graph/passes/graph_builder_utils.h"
 #include "graph/utils/graph_utils_ex.h"
+#include "register/optimization_option_registry.h"
 
 namespace ge {
 namespace {
@@ -78,7 +79,7 @@ class UtestHeterogeneousPartition : public testing::Test {
     auto fn_cpu = []()->::ge::ProcessNodeEngine * { return new (std::nothrow) ge::CPUProcessNodeEngine(); };
     ProcessNodeEngineManager::GetInstance().RegisterEngine("NPU", npu_engine, fn);
     ProcessNodeEngineManager::GetInstance().RegisterEngine("HOST_CPU", host_cpu_engine, fn_cpu);
-
+    GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
   }
   NodePtr MyAddNode(ut::GraphBuilder &builder, const std::string &name, const std::string &type, int in_cnt, int out_cnt,
                     Format format = FORMAT_NCHW, DataType data_type = DT_FLOAT) {

@@ -636,12 +636,12 @@ Status DeployContext::SetDynamicSchedModelInfo(deployer::ExecutorRequest_LoadMod
   auto *const status_queues_def = model_info->mutable_status_queues();
   SetModelQueuesAttrs(submodel_desc.model_instance_name(), model_input_queues,
                       model_output_queues, *status_queues_def);
-  for (auto i = 0U; i < model_input_queues.size(); i++) {
+  for (size_t i = 0U; i < model_input_queues.size(); i++) {
     GELOGI("DynamicSched, add model info to load request, name=%s, status input indice=%d, phy input id=%d",
            submodel_desc.model_name().c_str(), submodel_desc.status_input_queue_indices()[i],
            model_input_queues[i].queue_id);
   }
-  for (auto i = 0U; i < model_output_queues.size(); i++) {
+  for (size_t i = 0U; i < model_output_queues.size(); i++) {
     GELOGI("DynamicSched, add model info to load request, name=%s, status output indice=%d, phy output id=%d",
            submodel_desc.model_name().c_str(), submodel_desc.status_output_queue_indices()[i],
            model_output_queues[i].queue_id);

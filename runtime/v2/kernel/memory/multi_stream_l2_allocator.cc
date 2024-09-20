@@ -25,7 +25,8 @@ MultiStreamL2Allocator::MultiStreamL2Allocator(
     TypedContinuousVector<L2MemPool *> *all_l2_mem_pool)
     : GertAllocator(stream_id, placement),
       l1_allocator_{nullptr},
-      own_allocator_(ge::MakeUnique<L2MemPool>(nullptr, nullptr, all_l2_mem_pool)),
+      // 不加nothrow，理由：由于构造函数无法返回失败，且这是关键资源申请，如果申请失败允许进程退出。
+      own_allocator_(std::unique_ptr<L2MemPool>(new L2MemPool(nullptr, nullptr, all_l2_mem_pool))),
       stream_ids_to_allocator_{stream_ids_to_allocator},
       ms_block_pool_(),
       ti_allocator_(*this, ms_block_pool_),
@@ -37,7 +38,8 @@ MultiStreamL2Allocator::MultiStreamL2Allocator(
     TypedContinuousVector<L2MemPool *> *all_l2_mem_pool)
     : GertAllocator(stream_id, placement),
       l1_allocator_(allocator),
-      own_allocator_(ge::MakeUnique<L2MemPool>(allocator, stream, all_l2_mem_pool)),
+      // 不加nothrow，理由：由于构造函数无法返回失败，且这是关键资源申请，如果申请失败允许进程退出。
+      own_allocator_(std::unique_ptr<L2MemPool>(new L2MemPool(allocator, stream, all_l2_mem_pool))),
       stream_ids_to_allocator_(stream_ids_to_allocator),
       ms_block_pool_(),
       ti_allocator_(*this, ms_block_pool_),

@@ -387,7 +387,7 @@ bool DynamicShapePartitioner::IsNeedMarkDynamicTilingDepend(const NodePtr &node)
   return false;
 }
 
-void DynamicShapePartitioner::MarkDynamicTilingDependNoe(const ComputeGraphPtr &compute_graph) {
+void DynamicShapePartitioner::MarkDynamicTilingDependNoe(const ComputeGraphPtr &compute_graph) const {
   for (const auto &node : compute_graph->GetAllNodes()) {
     if (IsNeedMarkDynamicTilingDepend(node)) {
       // 此属性主要是标记此算子是动态的tilingDepend算子，可以减少后续查找注册信息的操作

@@ -422,7 +422,7 @@ Status ExecutionEngine::DoExecuteAsync(const NodeState &node_state,
 
 Status ExecutionEngine::ValidateInputTensors(const NodeState &node_state, const TaskContext &task_context) {
   (void)node_state;
-  for (auto i = 0; i < task_context.NumInputs(); ++i) {
+  for (int32_t i = 0; i < task_context.NumInputs(); ++i) {
     if (task_context.SkipSufficiencyOfInputCheck(i)) {
       GELOGD("[%s] Skipping input which no need to check, index:%d.", task_context.GetNodeName(), i);
       continue;

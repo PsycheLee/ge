@@ -14,10 +14,13 @@
 #include "common/checker.h"
 #include "common/util/mem_utils.h"
 #include "graph/debug/ge_attr_define.h"
+#include "graph/ge_local_context.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/preprocess/graph_prepare.h"
 #include "framework/common/debug/log.h"
 #include "common/helper/offline_model_config_parser.h"
+#include "register/optimization_option_registry.h"
+
 namespace ge {
 namespace {
 const std::string kRootGraphName = "CombineRootGraph";
@@ -72,6 +75,8 @@ Status RootGraphBuilder::BuildRootGraph(const std::map<std::string, std::string>
 
 Status RootGraphBuilder::PreProcessSubgraph(const ComputeGraphPtr &graph,
                                             const std::map<std::string, std::string> &options) const {
+  GE_ASSERT_GRAPH_SUCCESS(GetThreadLocalContext().GetOo().Initialize(
+      GetThreadLocalContext().GetAllOptions(), OptionRegistry::GetInstance().GetRegisteredOptTable()));
   std::map<int32_t, GeTensor> index_to_input_tensors;
   int32_t index = 0;
   for (const auto &node : graph->GetDirectNode()) {
