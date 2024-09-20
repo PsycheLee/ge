@@ -2847,6 +2847,32 @@ TEST_F(UtestMemoryAssignerTest, MemoryBlockTest2) {
   delete block2;
 }
 
+TEST_F(UtestMemoryAssignerTest, AddContinuousLifeReuseBlock_HasChildCannotBeChild) {
+  MemoryBlock *block = new MemoryBlock(reuse_strategy_, 512);
+  MemoryBlock *block2 = new MemoryBlock(reuse_strategy_, 1024);
+  MemoryBlock *block3 = new MemoryBlock(reuse_strategy_, 512);
+  block->child_blocks_.emplace_back(block3);
+  block->no_align_size_list_ = {1,2,3};
+  block2->no_align_size_list_ = {1,2,3};
+  block2->continuous_block_ = true;
+  block->AddContinuousLifeReuseBlock(*block2);
+  EXPECT_FALSE(block->child_block_);
+
+  block->child_block_ = false;
+  block->real_size_list_ = {0};
+  block2->real_size_list_ = {0};
+  block->max_real_size_ = 0;
+  block2->max_real_size_ = 0;
+  block2->is_zero_copy_ = true;
+  block->is_zero_copy_ = false;
+  block->AddZeroCopyLifeReuseBlock(*block2);
+  EXPECT_FALSE(block->child_block_);
+
+  delete block;
+  delete block2;
+  delete block3;
+}
+
 TEST_F(UtestMemoryAssignerTest, graph_ref_not_zero_copy) {
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("");
   MakeOutputNotZeroCopyGraph(graph);

@@ -998,7 +998,7 @@ void MemoryBlock::AddContinuousLifeReuseBlock(MemoryBlock &block) {
     parent = this;
     child  = &block;
    } else if (((block.child_offset_ + AlignSize()) <= *it_block) && (block.IsNoAlignSizeReuseBlock()) &&
-              (AlignSize() == block.AlignSize())) {
+              (AlignSize() == block.AlignSize()) && child_blocks_.empty()) {
     parent = &block;
     child  = this;
   } else {
@@ -1042,7 +1042,7 @@ void MemoryBlock::AddZeroCopyLifeReuseBlock(MemoryBlock &block) {
     child  = &block;
    } else if ((((block.child_offset_ + AlignSize()) <= *it_block) || ((child_offset_ == 0UL) &&
               (block.child_offset_ == 0UL) && (*it_block == *it_this))) && block.is_zero_copy_ &&
-              (AlignSize() == block.AlignSize())) {
+              (AlignSize() == block.AlignSize()) && child_blocks_.empty()) {
     parent = &block;
     child  = this;
   } else {
