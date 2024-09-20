@@ -76,7 +76,6 @@ bool GenTilingImplAutoFuse(const std::vector<ascir::Graph> &graphs, std::map<std
   }
   TilingCodeGenConfig generator_config;
   generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.path = "";
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = false;
   generator_config.gen_extra_infos = false;

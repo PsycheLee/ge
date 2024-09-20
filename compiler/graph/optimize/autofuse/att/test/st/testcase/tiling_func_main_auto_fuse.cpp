@@ -2,11 +2,11 @@
 #include "tiling_data.h"
 using namespace optiling;
 int main() {
-  LoadTilingData tilingData;
-  tilingData.set_S0(64);
-  tilingData.set_S1(2048);
-  tilingData.set_S2(2048);
-  tilingData.set_block_dim(20);
+  NpuKernel0TilingData tilingData;
+  tilingData.set_s0(2);
+  tilingData.set_s1(2048);
+  tilingData.set_s2(32);
+  tilingData.set_block_dim(48);
   tilingData.set_ub_size(180 * 1024);
   // tilingData.z = 0;
   const auto status = GetTiling(tilingData);

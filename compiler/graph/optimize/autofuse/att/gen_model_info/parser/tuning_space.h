@@ -137,6 +137,7 @@ struct SubAxis {
   //轴关联信息
   std::vector<std::string> orig_axis_name; // 原始轴信息
   Expr parent_size; // 直接父轴大小
+  // 上面两个信息是否和下面的有重复定义
   std::vector<SubAxisPtr> orig_axis;
   std::vector<SubAxisPtr> parent_axis;
 

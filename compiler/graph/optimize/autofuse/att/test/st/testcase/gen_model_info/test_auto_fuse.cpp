@@ -1,0 +1,286 @@
+#include <iostream>
+#include <fstream>
+#include "gtest/gtest.h"
+#include "tiling_code_generator.h"
+#include "api_tiling_gen/gen_api_tiling.h"
+#include "gen_model_info/stub_graph.h"
+#include "base/att_const_values.h"
+#include "gen_tiling_impl.h"
+
+using namespace att;
+class TestAutoFuse : public ::testing::Test {
+ public:
+  static void TearDownTestCase()
+  {
+    std::cout << "Test end." << std::endl;
+  }
+  static void SetUpTestCase()
+  {
+    std::cout << "Test begin." << std::endl;
+  }
+  void SetUp() override {
+     // Code here will be called immediately after the constructor (right
+     // before each test).
+  }
+
+  void TearDown() override {
+     // Code here will be called immediately after each test (right
+     // before the destructor).
+  }
+};
+
+void AutoFuseBeforeAutoFuse(ascir::Graph &graph) {
+  auto ONE = ascir::SizeExpr::One();
+  auto ZERO = ascir::SizeExpr::Zero();
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto z0 = graph.CreateAxis("z0", s0*s1);
+  auto z1 = graph.CreateAxis("z1", s2);
+
+  auto axis_list = {z0.id, z1.id};
+  std::initializer_list<ascir::SizeExpr> repeats = {s0*s1, s2};
+  std::initializer_list<ascir::SizeExpr> broad_strides = {s2, ONE};
+  std::initializer_list<ascir::SizeExpr> init_strides = {ZERO, ONE};
+  
+  int32_t exec_order = 0;
+  Data data("data");
+  data.attr.sched.exec_order = exec_order++;
+  data.attr.sched.axis = axis_list;
+  data.y.dtype = ge::DT_FLOAT16;
+  data.y.axis = axis_list;
+  data.y.repeats = repeats;
+  data.y.strides = init_strides;
+
+  Load load("load");
+  load.x = data.y;
+  load.attr.sched.exec_order = exec_order++;
+  load.attr.sched.axis = axis_list;
+  load.y.dtype = ge::DT_FLOAT16;
+  load.y.axis = axis_list;
+  load.y.repeats = repeats;
+  load.y.strides = init_strides;
+
+  Data data1("data1");
+  data1.attr.sched.exec_order = exec_order++;
+  data1.attr.sched.axis = axis_list;
+  data1.y.dtype = ge::DT_FLOAT16;
+  data1.y.axis = axis_list;
+  data1.y.repeats = repeats;
+  data1.y.strides = broad_strides;
+
+  Load load1("load1");
+  load1.x = data1.y;
+  load1.attr.sched.exec_order = exec_order++;
+  load1.attr.sched.axis = axis_list;
+  load1.y.dtype = ge::DT_FLOAT16;
+  load1.y.axis = axis_list;
+  load1.y.repeats = repeats;
+  load1.y.strides = broad_strides;
+
+  Broadcast bro("bro");
+  bro.x = load.y;
+  bro.attr.sched.exec_order = exec_order++;
+  bro.attr.sched.axis = axis_list;
+  bro.y.dtype = ge::DT_FLOAT16;
+  bro.y.axis = axis_list;
+  bro.y.repeats = repeats;
+  bro.y.strides = broad_strides;
+
+  ascir::ops::Add add("add");
+  add.x1 = bro.y;
+  add.x2 = load1.y;
+  add.attr.sched.exec_order = exec_order++;
+  add.attr.sched.axis = axis_list;
+  add.y.dtype = ge::DT_FLOAT16;
+  add.y.axis = axis_list;
+  add.y.repeats = repeats;
+  add.y.strides = broad_strides;
+
+  Store store("store");
+  store.x = add.y;
+  store.attr.sched.exec_order = exec_order++;
+  store.attr.sched.axis = axis_list;
+  store.y.dtype = ge::DT_FLOAT16;
+  store.y.axis = axis_list;
+  store.y.repeats = repeats;
+  store.y.strides = broad_strides;
+
+  Output data_out("out");
+  data_out.x = store.y;
+  data_out.attr.sched.exec_order = exec_order++;
+  data_out.y.dtype = ge::DT_FLOAT16;
+  data_out.y.axis = axis_list;
+  data_out.y.repeats = repeats;
+  data_out.y.strides = broad_strides;
+  std::cout << graph.axis[0].id << std::endl;
+  graph.SetInputs({data, data1});
+  std::cout << graph.axis[0].id << std::endl;
+  graph.SetOutputs({data_out});
+  std::cout << graph.axis[0].id << std::endl;
+}
+
+void AutoFuseAfterScheduler(ascir::Graph &graph) {
+  auto z0 = graph.axis[0].id;
+  auto z1 = graph.axis[1].id;
+  auto ONE = ascir::SizeExpr::One();
+  auto ZERO = ascir::SizeExpr::Zero();
+  auto s0 = graph.size_var[0];
+  auto s1 = graph.size_var[1];
+  auto s2 = graph.size_var[2];
+
+  auto [z1T, z1t] = graph.TileSplit(z1);
+  auto z1t_size = graph.size_var[3];
+  auto z0z1T = graph.MergeAxis({z0, z1T.id});
+  auto [z0z1TB, z0z1Tb] = graph.BlockSplit(z0z1T.id);
+
+  auto axis_list = {z0, z1T.id, z1t.id};
+  std::initializer_list<ascir::SizeExpr> repeats = {s0*s1, s2/z1t_size, z1t_size};
+  std::initializer_list<ascir::SizeExpr> broad_strides = {s2, z1t_size, ONE};
+  std::initializer_list<ascir::SizeExpr> init_strides = {ZERO, z1t_size, ONE};
+
+  auto data = graph.Find("data");
+  graph.ApplySplit(data, z1T.id, z1t.id, z1);
+  graph.ApplyMerge(data, z0z1T.id);
+  graph.ApplySplit(data, z0z1TB.id, z0z1Tb.id, z0z1T.id);
+  data.attr.sched.loop_axis = z0z1Tb.id;
+  data.outputs[0].axis = axis_list;
+  data.outputs[0].repeats = repeats;
+  data.outputs[0].strides = init_strides;
+  data.outputs[0].vectorized_axis = {z1t.id};
+
+  auto load = graph.Find("load");
+  graph.ApplySplit(load, z1T.id, z1t.id, z1);
+  graph.ApplyMerge(load, z0z1T.id);
+  graph.ApplySplit(load, z0z1TB.id, z0z1Tb.id, z0z1T.id);
+  load.attr.sched.loop_axis = z0z1Tb.id;
+  load.outputs[0].axis = axis_list;
+  load.outputs[0].repeats = repeats;
+  load.outputs[0].strides = init_strides;
+  load.outputs[0].vectorized_axis = {z1t.id};
+
+  auto data1 = graph.Find("data1");
+  graph.ApplySplit(data1, z1T.id, z1t.id, z1);
+  graph.ApplyMerge(data1, z0z1T.id);
+  graph.ApplySplit(data1, z0z1TB.id, z0z1Tb.id, z0z1T.id);
+  data1.attr.sched.loop_axis = z0z1Tb.id;
+  data1.outputs[0].vectorized_axis = {z1t.id};
+
+  auto load1 = graph.Find("load1");
+  graph.ApplySplit(load1, z1T.id, z1t.id, z1);
+  graph.ApplyMerge(load1, z0z1T.id);
+  graph.ApplySplit(load1, z0z1TB.id, z0z1Tb.id, z0z1T.id);
+  load1.attr.sched.loop_axis = z0z1Tb.id;
+  load1.outputs[0].vectorized_axis = {z1t.id};
+
+  auto bro = graph.Find("bro");
+  graph.ApplySplit(bro, z1T.id, z1t.id, z1);
+  graph.ApplyMerge(bro, z0z1T.id);
+  graph.ApplySplit(bro, z0z1TB.id, z0z1Tb.id, z0z1T.id);
+  bro.attr.sched.loop_axis = z0z1Tb.id;
+  bro.outputs[0].vectorized_axis = {z1t.id};
+
+  auto add =  graph.Find("add");
+  graph.ApplySplit(add, z1T.id, z1t.id, z1);
+  graph.ApplyMerge(add, z0z1T.id);
+  graph.ApplySplit(add, z0z1TB.id, z0z1Tb.id, z0z1T.id);
+  add.attr.sched.loop_axis = z0z1Tb.id;
+  add.outputs[0].vectorized_axis = {z1t.id};
+
+  auto store = graph.Find("store");
+  graph.ApplySplit(store, z1T.id, z1t.id, z1);
+  graph.ApplyMerge(store, z0z1T.id);
+  graph.ApplySplit(store, z0z1TB.id, z0z1Tb.id, z0z1T.id);
+  store.attr.sched.loop_axis = z0z1Tb.id;
+  store.outputs[0].vectorized_axis = {z1t.id};
+}
+
+void AutoFuseAfterQueBufAlloc(ascir::Graph &graph) {
+  int32_t tensorID = 0;
+  int32_t bufID = 0;
+  int32_t loadBuf = bufID++;
+  int32_t addBuf = bufID++;
+  int32_t load1Buf = bufID++;
+  int32_t broadBuf = bufID++;
+  auto data = graph.Find("data");
+  data.outputs[0].mem.tensor_id = tensorID++;
+  data.outputs[0].mem.hardware = ascir::MEM_HARDWARE_GM;
+  data.outputs[0].mem.position = ascir::POSITION_GM;
+  data.outputs[0].buf.id = ascir::ID_NONE;
+
+  auto load = graph.Find("load");
+  load.outputs[0].mem.tensor_id = tensorID++;
+  load.outputs[0].mem.alloc_type = ascir::ALLOC_TYPE_BUFFER;
+  load.outputs[0].mem.hardware = ascir::MEM_HARDWARE_UB;
+  load.outputs[0].mem.position = ascir::POSITION_VECIN;
+  load.outputs[0].buf.id = loadBuf;
+
+  auto data1 = graph.Find("data1");
+  data1.outputs[0].mem.tensor_id = tensorID++;
+  data1.outputs[0].mem.hardware = ascir::MEM_HARDWARE_GM;
+  data1.outputs[0].mem.position = ascir::POSITION_GM;
+  data1.outputs[0].buf.id = ascir::ID_NONE;
+
+  auto load1 = graph.Find("load1");
+  load1.outputs[0].mem.tensor_id = tensorID++;
+  load1.outputs[0].mem.alloc_type = ascir::ALLOC_TYPE_BUFFER;
+  load1.outputs[0].mem.hardware = ascir::MEM_HARDWARE_UB;
+  load1.outputs[0].mem.position = ascir::POSITION_VECIN;
+  load1.outputs[0].buf.id = load1Buf;
+
+  auto bro = graph.Find("bro");
+  load1.outputs[0].mem.tensor_id = tensorID++;
+  load1.outputs[0].mem.alloc_type = ascir::ALLOC_TYPE_BUFFER;
+  load1.outputs[0].mem.hardware = ascir::MEM_HARDWARE_UB;
+  load1.outputs[0].mem.position = ascir::POSITION_VECIN;
+  load1.outputs[0].buf.id = broadBuf;
+
+  auto add =  graph.Find("add");
+  add.outputs[0].mem.tensor_id = tensorID++;
+  add.outputs[0].mem.alloc_type = ascir::ALLOC_TYPE_BUFFER;
+  add.outputs[0].mem.hardware = ascir::MEM_HARDWARE_UB;
+  add.outputs[0].mem.position = ascir::POSITION_VECIN;
+  add.outputs[0].buf.id = addBuf;
+
+  auto store = graph.Find("store");
+  store.outputs[0].mem.tensor_id = tensorID++;
+  store.outputs[0].mem.alloc_type = ascir::ALLOC_TYPE_BUFFER;
+  store.outputs[0].mem.hardware = ascir::MEM_HARDWARE_UB;
+  store.outputs[0].mem.position = ascir::POSITION_VECIN;
+  store.outputs[0].buf.id = addBuf;
+}
+
+TEST_F(TestAutoFuse, case0)
+{
+  std::vector<ascir::Graph> graphs;
+  std::vector<att::ModelInfo> model_info_list;
+
+  ascir::Graph graph("graph");
+  AutoFuseBeforeAutoFuse(graph);
+  AutoFuseAfterScheduler(graph);
+  AutoFuseAfterQueBufAlloc(graph);
+
+  graphs.emplace_back(graph);
+  std::map<std::string, std::string> options;
+  options.emplace(kTilingDataTypeName, "NpuKernel0TilingData");
+  options.emplace(kOutputFilePath, kDefaultFilePath);
+  std::string tiling_func;
+  auto res = GenTilingImplAutoFuse(graphs, options, tiling_func);
+  std::ofstream oss;
+  oss.open("autofuse_tiling_func.cpp", std::ios::out);
+  oss << tiling_func;
+  oss.close();
+  EXPECT_EQ(res, true);
+  options.emplace(kGenTilingDataDef, "1");
+  res = GenTilingImpl(graphs, options);
+  EXPECT_EQ(res, true);
+  auto ret = std::system("cp ../test/st/testcase/tiling_func_main_auto_fuse.cpp ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
+  EXPECT_EQ(ret, 0);
+
+  ret = std::system("g++ tiling_func_main_auto_fuse.cpp tiling_func.cpp -I ./ -o tiling_func_main_autofuse");
+  EXPECT_EQ(ret, 0);
+
+  ret = std::system("./tiling_func_main_autofuse");
+}

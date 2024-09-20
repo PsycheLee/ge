@@ -18,8 +18,7 @@
 cmake_minimum_required(VERSION 3.14)
 project (Att[CXX])
 
-SET(INSTALL_BASE_DIR "/home/jenkins/Ascend/ascend-toolkit/latest/opensdk/opensdk")
-
+set(INSTALL_BASE_DIR "/home/jenkins/Ascend/ascend-toolkit/latest/opensdk/opensdk")
 set(INSTALL_LIBRARY_DIR lib)
 set(INSTALL_RUNTIME_DIR bin)
 set(INSTALL_INCLUDE_DIR include)

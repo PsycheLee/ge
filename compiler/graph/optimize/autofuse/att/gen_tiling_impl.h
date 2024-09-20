@@ -41,10 +41,8 @@ bool GenTilingImpl(const std::vector<ascir::Graph> &graphs, std::map<std::string
  * @param options 生成Tiling的选项
  * @param tiling_func 生成的Tiling计算逻辑
  *        "tiling_data_type_name": TilingData的类型名， 默认graph->Name() + "TilingData"
- *        "output_file_path": 生成Tiling的输出文件路径, 默认不设置。
- *        "gen_extra_info": "0"表示不生成额外信息，"1"表示生成额外信息.默认"0"(额外信息包括外轴大小，各个tensorsize, 高阶api tiling等)
- *        "dump_debug_info": Value为落盘路径。落盘路径不为空则表示将中间关键信息落盘, 默认空;(debug信息包括tuningspace,modelinfo, tilingfunc等信息)
- *        "gen_tiling_data_def":"0"不生成tilingdata的声明。"1"表示生成tilingdata的声明。默认"0"。
+ *        "dump_debug_info": Value为落盘路径。落盘路径不为空则表示将中间关键信息落盘, 默认空;(debug信息包括tuningspace,modelinfo, tilingfunc等信息,
+ *                           该功能暂时不支持设置)
  * @return 是否成功
  */
 bool GenTilingImplAutoFuse(const std::vector<ascir::Graph> &graphs, std::map<std::string, std::string> &options,
