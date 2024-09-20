@@ -1216,7 +1216,7 @@ Status DavinciModel::PreProcessFileConstants(const ComputeGraphPtr &compute_grap
   return SUCCESS;
 }
 
-void DavinciModel::PrintHcclOps(const std::vector<std::pair<std::string, std::string>> &hccl_ops) {
+void DavinciModel::PrintHcclOps(const std::vector<std::pair<std::string, std::string>> &hccl_ops) const {
   if (!hccl_ops.empty()) {
     std::stringstream ss;
     ss << "print model_id [" << model_id_ << "] all hccl ops, start: ";
@@ -1643,7 +1643,7 @@ Status DavinciModel::GenInputMemAllocations(const std::map<uint32_t, OpDescPtr> 
     int64_t size = 0L;
     const OpDescPtr &op_desc = item.second;
     const auto tensor_desc = op_desc->GetOutputDescPtr(kDataIndex);
-    if ((tensor_desc != NULL) && (TensorUtils::GetTensorSizeInBytes(*tensor_desc, size) == GRAPH_SUCCESS)) {
+    if ((tensor_desc != nullptr) && (TensorUtils::GetTensorSizeInBytes(*tensor_desc, size) == GRAPH_SUCCESS)) {
       tensor_size = static_cast<uint64_t>(size);
     }
 
@@ -1873,7 +1873,7 @@ void DavinciModel::InitModelInputsMergeCopyHostMem() {
     GELOGW("[InputMergeCopy][New] host buffer failed, size:%" PRIu64, input_merge_copy_mem_size_);
     return;
   }
-  (void)memset_s(input_merge_copy_mem_base_.get(), 0U, input_merge_copy_mem_size_, input_merge_copy_mem_size_);
+  (void)memset_s(input_merge_copy_mem_base_.get(), input_merge_copy_mem_size_, 0U, input_merge_copy_mem_size_);
 
   // record offset for fusion copy input
   for (auto iter : input_index_and_logical_addr) {
@@ -6505,7 +6505,7 @@ uint8_t *DavinciModel::MallocFeatureMapMem(const size_t data_size) {
     GE_ASSERT_TRUE(data_size > fixed_mem_size_, "data size:%zu less than or equal fix mem size:%zu",
       data_size, fixed_mem_size_);
     const size_t mem_size = data_size - fixed_mem_size_;
-    
+
     temp_mem_base = mem_instance.MallocMemory(purpose, mem_size, GetDeviceId());
     GE_ASSERT_NOTNULL(temp_mem_base);
     auto ret = rtMemset(temp_mem_base, mem_size, 0U, mem_size);
@@ -6516,7 +6516,7 @@ uint8_t *DavinciModel::MallocFeatureMapMem(const size_t data_size) {
       return nullptr;
     }
     dev_mem_statistic_.alloc_size += mem_size;
-    
+
     // 非扩展模式，fix fm设置场景，fm为多段需要单独赋值，该场景默认IO内存外部分配, ge内部分配了并不使用
     if (runtime_param_.fixed_mem_base != 0U) {
       if (UpdateHbmFmMemBasesWithInnerMemory(temp_mem_base, mem_size, data_size) != SUCCESS) {
@@ -6525,7 +6525,7 @@ uint8_t *DavinciModel::MallocFeatureMapMem(const size_t data_size) {
         return nullptr;
       }
     }
-    
+
     return temp_mem_base;
   }
 }
@@ -6555,7 +6555,7 @@ Status DavinciModel::UpdateHbmFmMemBasesWithInnerMemory(uint8_t *mem_base, const
   }
   return SUCCESS;
 }
- 
+
 Status DavinciModel::MallocExMem() {
   GE_CHK_STATUS_RET(ModelUtils::MallocExMem(GetDeviceId(), runtime_param_),
                     "MallocExMem fail, model_id:%u", model_id_);

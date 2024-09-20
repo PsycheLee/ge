@@ -611,15 +611,15 @@ class DavinciModel {
     return GetDumpProperties().IsLayerNeedDump(dump_model_name_, om_name_, op_name);
   }
 
-  bool OpNeedSetDumpFlagOnWatcherModel(const std::string &op_name) {
+  bool OpNeedSetDumpFlagOnWatcherModel(const std::string &op_name) const {
     return (GetDumpProperties().IsLayerOpOnWatcherMode(op_name) || GetDumpProperties().IsWatcherNode(op_name));
   }
 
-  bool OpNeedDumpOnWatcherModel(const std::string &op_name) {
+  bool OpNeedDumpOnWatcherModel(const std::string &op_name) const {
     return GetDumpProperties().IsWatcherNode(op_name);
   }
 
-  bool OpNoNeedDumpOnWatcherModel(const std::string &op_name) {
+  bool OpNoNeedDumpOnWatcherModel(const std::string &op_name) const {
     return (GetDumpProperties().IsLayerOpOnWatcherMode(op_name) &&
       (!GetDumpProperties().IsWatcherNode(op_name)));
   }
@@ -961,7 +961,7 @@ class DavinciModel {
   Status InitNodes(const ComputeGraphPtr &compute_graph);
   Status InitNoTaskAndDumpNeededNode(const OpDescPtr &op_desc);
 
-  void PrintHcclOps(const std::vector<std::pair<std::string, std::string>> &hccl_ops);
+  void PrintHcclOps(const std::vector<std::pair<std::string, std::string>> &hccl_ops) const;
 
   /// @ingroup ge
   /// @brief Data Op Initialize.
