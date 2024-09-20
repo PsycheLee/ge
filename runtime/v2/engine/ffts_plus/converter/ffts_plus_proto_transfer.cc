@@ -215,7 +215,7 @@ ge::Status FftsPlusProtoTransfer::InitFftsPlusCtx(const domi::FftsPlusTaskDef &t
       temp_ctx->contextType = ctx_type;
       GE_CHK_STATUS_RET(it->second(this, ctx_def, temp_ctx), "Init fftsplusCtx failed, ctx_index:%d", i);
     } else {
-      REPORT_INNER_ERROR("E19999", "Unsupported ctx type %u", ctx_type);
+      REPORT_INNER_ERROR("E19999", "Unsupported ctx type %d", ctx_type);
       GELOGE(ge::FAILED, "[Check][CtxType] Unsupported ctx type %u", ctx_type);
       return ge::FAILED;
     }

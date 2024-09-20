@@ -316,6 +316,8 @@ Status TilingResultCheck(const ge::OpDescPtr &op_desc);
 
 void SetTilingResult(const ge::OpDescPtr &op_desc, const RunInfoPtr &tiling_info);
 
+Status GetRunInfoFromGe(const ge::NodePtr &node, const PlatFormInfos &platform_infos, const RunInfoPtr &tiling_info);
+
 Status UpdateTilingResult(const RunInfoPtr &tiling_info, const RunInfoPtr &temp_tiling_info);
 
 Status TilingForSoftSyncOp(const ge::NodePtr &node, PlatFormInfos &platform_infos,

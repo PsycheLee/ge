@@ -17,6 +17,7 @@
 #include "engine/aicore/fe_rt2_common.h"
 
 namespace gert {
+namespace {
 void FFTSGraphPreThread(const ge::ComputeGraphPtr sub_graph, const LowerInput &lower_input,
                         std::vector<bg::ValueHolderPtr> &ret) {
   auto pre_thread_func = SgtPluginManager::GetInstance().GetPreThreadFunc();
@@ -142,54 +143,6 @@ ge::Status FFTSSubGraphTransfer(const ge::NodePtr &node, const ge::ComputeGraphP
   return ge::SUCCESS;
 }
 
-// todo add hash value between each memory block to check
-ge::Status AllocGraphAllMem(const ge::NodePtr &node, const ge::ComputeGraphPtr &sub_graph,
-    const LowerInput &lower_input, FFTSAllMemPara &all_mem_para) {
-  std::unique_ptr<uint8_t[]> task_data = nullptr;
-  size_t task_size = 0;
-  if (FFTSSubGraphTransfer(node, sub_graph, lower_input.global_data, task_size, task_data) != ge::GRAPH_SUCCESS) {
-    return ge::FAILED;
-  }
-  all_mem_para.task_data = bg::ValueHolder::CreateConst(task_data.get(), task_size); // 申请的是task ctx的内存
-  FFTSAddNodeMemPara(all_mem_para, task_size, task_size, nullptr, node->GetName());
-  for (const auto &sub_node : sub_graph->GetDirectNode()) {
-    if (IsNoNeedCalcSize(sub_node)) {
-      GELOGD("Node[%s] type[%s] no need calc args size.", sub_node->GetName().c_str(), sub_node->GetType().c_str());
-      continue;
-    }
-    size_t size = 0;
-    size_t pre_size = 0;
-    std::unique_ptr<uint8_t[]> pre_args_data;
-    auto cal_func = GetNodeCalculater(sub_node);
-    if (cal_func == nullptr) {
-      GELOGE(ge::FAILED, "Node[%s] not find calc args size func.", sub_node->GetName().c_str());
-      return ge::FAILED;
-    }
-    if (cal_func(sub_node, lower_input.global_data, size, pre_size, pre_args_data) != ge::GRAPH_SUCCESS) {
-      GELOGE(ge::FAILED, "Node[%s] calc args size failed.", sub_node->GetName().c_str());
-      return ge::FAILED;
-    }
-    FFTSAddNodeMemPara(all_mem_para, size, pre_size, std::move(pre_args_data), sub_node->GetName());
-  }
-  GELOGD("Alloc graph total size:%zu.", all_mem_para.total_size);
-  if (!EnableHostCache()) {
-    all_mem_para.host_addr_base = bg::AllocMemOnInit(kOnHost, all_mem_para.total_size, *lower_input.global_data);
-  } else {
-    GELOGD("Alloc ffts mem on main graph.");
-    auto args_size = bg::ValueHolder::CreateConst(&all_mem_para.total_size, sizeof(all_mem_para.total_size));
-    all_mem_para.host_addr_base = bg::AllocMem(kOnHost, {args_size}, *lower_input.global_data,
-                                               node->GetOpDesc()->GetStreamId());
-  }
-  GE_ASSERT_NOTNULL(all_mem_para.host_addr_base);
-  all_mem_para.dev_addr_base = bg::AllocMemOnInit(kOnDeviceHbm, all_mem_para.total_size, *lower_input.global_data);
-  GE_ASSERT_NOTNULL(all_mem_para.dev_addr_base);
-  if (CreateMemoryGuard(all_mem_para) != ge::SUCCESS) {
-    GELOGE(ge::FAILED, "Create memory guard failed.");
-    return ge::FAILED;
-  }
-  return ge::SUCCESS;
-}
-
 /*
  * Trans all class 2 op's depend input to host tensor, and replace partitioncall's LowerInput
  * */
@@ -296,15 +249,15 @@ const LowerResult *LoweringFFTSPlusSubgraph(const ge::NodePtr &node, const ge::C
       return nullptr;
     }
     OrderInputs order_inputs;
-    auto ret = ConstructFFTSInputs(sub_node, lowering_reg->require_placement, order_inputs, inputs, all_args_para);
-    if (ret != ge::SUCCESS) {
+    auto ret1 = ConstructFFTSInputs(sub_node, lowering_reg->require_placement, order_inputs, inputs, all_args_para);
+    if (ret1 != ge::SUCCESS) {
       GELOGE(ge::FAILED, "Failed to construct inputs for node %s.", sub_node->GetName().c_str());
       return nullptr;
     }
     (void)sub_node->GetOpDesc()->SetExtAttr(kFftsMemAllocVecHolder, *history_mem_info_ptr_ptr);
-    auto ret1 = LoweringFFTSNode(sub_node, inputs, order_inputs.ordered_inputs_list, lowering_reg->converter);
-    if (!ret1.IsSuccess()) {
-      GELOGE(ge::FAILED, "Failed to lowering node %s, reason %s", sub_node->GetName().c_str(), ret1.GetErrorMessage());
+    auto ret2 = LoweringFFTSNode(sub_node, inputs, order_inputs.ordered_inputs_list, lowering_reg->converter);
+    if (!ret2.IsSuccess()) {
+      GELOGE(ge::FAILED, "Failed to lowering node %s, reason %s", sub_node->GetName().c_str(), ret2.GetErrorMessage());
       return nullptr;
     }
     if (LowingNodePostProc(sub_node, free_vec, alloc_vec, history_mem_info_ptr_ptr, &graph_result) == ge::FAILED) {
@@ -466,4 +419,53 @@ LowerResult LoweringFFTSPlusGraph(const ge::NodePtr &node, const LowerInput &low
   return *lower_ret;
 }
 REGISTER_NODE_CONVERTER(ge::kFFTSGraphLowerFunc.c_str(), LoweringFFTSPlusGraph);
+} // namespace
+
+// todo add hash value between each memory block to check
+ge::Status AllocGraphAllMem(const ge::NodePtr &node, const ge::ComputeGraphPtr &sub_graph,
+    const LowerInput &lower_input, FFTSAllMemPara &all_mem_para) {
+  std::unique_ptr<uint8_t[]> task_data = nullptr;
+  size_t task_size = 0;
+  if (FFTSSubGraphTransfer(node, sub_graph, lower_input.global_data, task_size, task_data) != ge::GRAPH_SUCCESS) {
+    return ge::FAILED;
+  }
+  all_mem_para.task_data = bg::ValueHolder::CreateConst(task_data.get(), task_size); // 申请的是task ctx的内存
+  FFTSAddNodeMemPara(all_mem_para, task_size, task_size, nullptr, node->GetName());
+  for (const auto &sub_node : sub_graph->GetDirectNode()) {
+    if (IsNoNeedCalcSize(sub_node)) {
+      GELOGD("Node[%s] type[%s] no need calc args size.", sub_node->GetName().c_str(), sub_node->GetType().c_str());
+      continue;
+    }
+    size_t size = 0;
+    size_t pre_size = 0;
+    std::unique_ptr<uint8_t[]> pre_args_data;
+    auto cal_func = GetNodeCalculater(sub_node);
+    if (cal_func == nullptr) {
+      GELOGE(ge::FAILED, "Node[%s] not find calc args size func.", sub_node->GetName().c_str());
+      return ge::FAILED;
+    }
+    if (cal_func(sub_node, lower_input.global_data, size, pre_size, pre_args_data) != ge::GRAPH_SUCCESS) {
+      GELOGE(ge::FAILED, "Node[%s] calc args size failed.", sub_node->GetName().c_str());
+      return ge::FAILED;
+    }
+    FFTSAddNodeMemPara(all_mem_para, size, pre_size, std::move(pre_args_data), sub_node->GetName());
+  }
+  GELOGD("Alloc graph total size:%zu.", all_mem_para.total_size);
+  if (!EnableHostCache()) {
+    all_mem_para.host_addr_base = bg::AllocMemOnInit(kOnHost, all_mem_para.total_size, *lower_input.global_data);
+  } else {
+    GELOGD("Alloc ffts mem on main graph.");
+    auto args_size = bg::ValueHolder::CreateConst(&all_mem_para.total_size, sizeof(all_mem_para.total_size));
+    all_mem_para.host_addr_base = bg::AllocMem(kOnHost, {args_size}, *lower_input.global_data,
+                                               node->GetOpDesc()->GetStreamId());
+  }
+  GE_ASSERT_NOTNULL(all_mem_para.host_addr_base);
+  all_mem_para.dev_addr_base = bg::AllocMemOnInit(kOnDeviceHbm, all_mem_para.total_size, *lower_input.global_data);
+  GE_ASSERT_NOTNULL(all_mem_para.dev_addr_base);
+  if (CreateMemoryGuard(all_mem_para) != ge::SUCCESS) {
+    GELOGE(ge::FAILED, "Create memory guard failed.");
+    return ge::FAILED;
+  }
+  return ge::SUCCESS;
+}
 } // namespace gert

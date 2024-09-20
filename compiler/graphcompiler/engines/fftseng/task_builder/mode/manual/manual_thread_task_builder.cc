@@ -938,6 +938,9 @@ Status ManualTheadTaskBuilder::DoWithWhileSwitchActive(ge::NodePtr &control_node
                                                        ge::NodePtr &node,
                                                        ge::ComputeGraphPtr cur_graph,
                                                        std::vector<ge::ComputeGraphPtr> &sub_graphs) const {
+  (void)control_node;
+  (void)cur_graph;
+  (void)sub_graphs;
   FFTS_LOGD("enter DoWithWhileSwitchActive node:%s", node->GetName().c_str());
   DeleteNode(node);
   return SUCCESS;

@@ -37,7 +37,6 @@ std::vector<std::string> PrintStarsLaunchArgs(const KernelContext *context) {
      << "address " << address << ", len " << len << ", stream " << stream;
   return {ss.str()};
 }
-}  // namespace
 
 ge::graphStatus StarsTaskLaunchKernel(KernelContext *context) {
   auto address = context->GetInputValue<void *>(static_cast<size_t>(StarsLaunchCommon::kAddress));
@@ -51,5 +50,6 @@ ge::graphStatus StarsTaskLaunchKernel(KernelContext *context) {
   return SUCCESS;
 }
 REGISTER_KERNEL(StarsTaskLaunchKernel).RunFunc(StarsTaskLaunchKernel).TracePrinter(PrintStarsLaunchArgs);
+}  // namespace
 }  // namespace kernel
 }  // namespace gert

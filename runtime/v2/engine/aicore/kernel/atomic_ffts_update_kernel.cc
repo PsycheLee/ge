@@ -29,6 +29,7 @@
 #include "exe_graph/runtime/shape_utils.h"
 namespace gert {
 namespace kernel {
+namespace {
 ge::graphStatus AtomicUpdateContext(KernelContext *context) {
   GELOGD("Update atomic node begin.");
   auto flush_data = context->GetInputValue<AICoreSubTaskFlush*>(static_cast<size_t>(AtomUpdateKey::FLUSH_DATA));
@@ -261,5 +262,6 @@ std::vector<std::string> PrintAtomicArgs(const KernelContext *context) {
 }
 REGISTER_KERNEL(FFTSUpdateAtomicArgs).RunFunc(FFTSUpdateAtomicArgs).OutputsCreator(CreateAtomicFlushData).
     TracePrinter(PrintAtomicArgs);
-}
-}
+}  // namespace
+}  // namespace kernel
+}  // namespace gert

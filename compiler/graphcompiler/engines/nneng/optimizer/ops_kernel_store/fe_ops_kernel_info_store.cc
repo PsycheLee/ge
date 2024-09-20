@@ -177,6 +177,7 @@ Status FEOpsKernelInfoStore::CreateSession(const std::map<std::string, std::stri
 }
 
 Status FEOpsKernelInfoStore::DestroySession(const std::map<std::string, std::string> &session_options) {
+  (void) session_options;
   return SUCCESS;
 }
 

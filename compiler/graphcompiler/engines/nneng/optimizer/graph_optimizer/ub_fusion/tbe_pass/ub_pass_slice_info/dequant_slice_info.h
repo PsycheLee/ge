@@ -17,6 +17,7 @@
 namespace fe {
 class DequantSliceInfo : public UbPassSliceInfoBase {
  public:
+  using UbPassSliceInfoBase::ModifySliceInfoByPattern;
   Status ModifySliceInfoByPattern(const ge::NodePtr &fusion_node) override;
 };
 }

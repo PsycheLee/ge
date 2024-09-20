@@ -24,10 +24,9 @@
 #include "exe_graph/runtime/data_dependent_interpreter.h"
 namespace gert {
 namespace {
-  const std::vector<std::string> CMO_CTX_KEY = {"_data_prefetch_ctx_id_list", "_invalid_ctx_id_list",
-                                              "_write_back_ctx_id_list"};
-  const uint8_t kMaxMempoolTypeSize = 2;
-}
+const std::vector<std::string> CMO_CTX_KEY = {"_data_prefetch_ctx_id_list", "_invalid_ctx_id_list",
+                                            "_write_back_ctx_id_list"};
+const uint8_t kMaxMempoolTypeSize = 2;
 
 bg::ValueHolderPtr CalAutoThreadParam(const ge::NodePtr &node, const FFTSLowerInput &lower_input,
     std::vector<bg::ValueHolderPtr> &thread_ret, const bg::ValueHolderPtr &workspaces_size,
@@ -69,10 +68,10 @@ void InsertCMOCtxList(const ge::NodePtr &node, std::vector<bg::ValueHolderPtr> &
       col_size = ctx_id_vv[0].size();
     }
     ctx_id_vec.resize(window_size * col_size);
-    for (size_t i = 0; i < ctx_id_vv.size(); ++i) {
-      for (size_t j = 0; (j < col_size) && (j < ctx_id_vv[i].size()); ++j) {
-        ctx_id_vec[window_size * j + i] = static_cast<uint32_t>(ctx_id_vv[i][j]);
-        GELOGD("Set pos:%zu, context id:%ld.", window_size * j + i, ctx_id_vv[i][j]);
+    for (size_t j = 0; j < ctx_id_vv.size(); ++j) {
+      for (size_t k = 0; (k < col_size) && (k < ctx_id_vv[j].size()); ++k) {
+        ctx_id_vec[window_size * k + j] = static_cast<uint32_t>(ctx_id_vv[j][k]);
+        GELOGD("Set pos:%zu, context id:%ld.", window_size * k + j, ctx_id_vv[j][k]);
       }
     }
     auto ctx_holder = bg::CreateContVecHolder(ctx_id_vec);
@@ -186,28 +185,28 @@ std::vector<bg::ValueHolderPtr> FFTSTiling(const ge::NodePtr &node, const FFTSLo
       },
       [&node, &launch_arg, &platform_info, &lower_input, &depend_index_holder, &out_depend_index_holder, &thread_ret,
        &input_size, &output_size, &depend_index]() -> std::vector<bg::ValueHolderPtr> {
-        std::vector<bg::ValueHolderPtr> inputs = {depend_index_holder};
-        inputs.emplace_back(thread_ret[static_cast<size_t>(kernel::ThreadOutKey::LAST_IN_SHAPES)]);
-        inputs.emplace_back(thread_ret[static_cast<size_t>(kernel::ThreadOutKey::LAST_ORI_IN_SHAPES)]);
-        inputs.insert(inputs.cend(), lower_input.input_shapes.cbegin(), lower_input.input_shapes.cend());
-        auto last_in_shapes = bg::ValueHolder::CreateDataOutput("UpdateFFTSTilingShape", inputs, input_size);
+        std::vector<bg::ValueHolderPtr> inputs1 = {depend_index_holder};
+        inputs1.emplace_back(thread_ret[static_cast<size_t>(kernel::ThreadOutKey::LAST_IN_SHAPES)]);
+        inputs1.emplace_back(thread_ret[static_cast<size_t>(kernel::ThreadOutKey::LAST_ORI_IN_SHAPES)]);
+        inputs1.insert(inputs1.cend(), lower_input.input_shapes.cbegin(), lower_input.input_shapes.cend());
+        auto last_in_shapes = bg::ValueHolder::CreateDataOutput("UpdateFFTSTilingShape", inputs1, input_size);
         for (size_t i = 0; i < input_size; ++i) {
           if (depend_index[i] == 1U) {
             last_in_shapes[i]->RefFrom(lower_input.input_shapes[i]);
           }
         }
-        inputs.clear();
-        inputs.emplace_back(out_depend_index_holder);
-        inputs.emplace_back(thread_ret[static_cast<size_t>(kernel::ThreadOutKey::LAST_OUT_SHAPES)]);
-        inputs.emplace_back(thread_ret[static_cast<size_t>(kernel::ThreadOutKey::LAST_ORI_OUT_SHAPES)]);
-        auto last_out_shapes = bg::ValueHolder::CreateDataOutput("UpdateFFTSTilingShape", inputs, output_size);
-        auto tiling_ret = bg::Tiling(node, last_in_shapes, last_out_shapes, platform_info, *(lower_input.global_data));
-        CHECK_HOLDERS_ALL_OK_RET(tiling_ret, static_cast<size_t>(TilingContext::kOutputNum), return {});
+        inputs1.clear();
+        inputs1.emplace_back(out_depend_index_holder);
+        inputs1.emplace_back(thread_ret[static_cast<size_t>(kernel::ThreadOutKey::LAST_OUT_SHAPES)]);
+        inputs1.emplace_back(thread_ret[static_cast<size_t>(kernel::ThreadOutKey::LAST_ORI_OUT_SHAPES)]);
+        auto last_out_shapes = bg::ValueHolder::CreateDataOutput("UpdateFFTSTilingShape", inputs1, output_size);
+        auto tiling_ret1 = bg::Tiling(node, last_in_shapes, last_out_shapes, platform_info, *(lower_input.global_data));
+        CHECK_HOLDERS_ALL_OK_RET(tiling_ret1, static_cast<size_t>(TilingContext::kOutputNum), return {});
         bg::ValueHolder::AddDependency(launch_arg[static_cast<size_t>(AllocFFTSArgOutputs::kTailTilingDataBase)],
-                                       tiling_ret[TilingContext::kOutputTilingData]);
-        tiling_ret[TilingContext::kOutputTilingData]->RefFrom(
+                                       tiling_ret1[TilingContext::kOutputTilingData]);
+        tiling_ret1[TilingContext::kOutputTilingData]->RefFrom(
             launch_arg[static_cast<size_t>(AllocFFTSArgOutputs::kTailTilingDataBase)]);
-        return tiling_ret;
+        return tiling_ret1;
       });
   tiling_ret.insert(tiling_ret.cend(), tail_tiling_ret.cbegin(), tail_tiling_ret.cend());
   tiling_ret.emplace_back(cond);
@@ -255,16 +254,6 @@ bg::ValueHolderPtr AICoreUpdateArgs(const ge::NodePtr &node, std::vector<bg::Val
   inputs.insert(inputs.cend(), lower_input.input_addrs.cbegin(), lower_input.input_addrs.cend());
   inputs.insert(inputs.cend(), output_addrs.cbegin(), output_addrs.cend());
   return bg::ValueHolder::CreateSingleDataOutput("FFTSUpdateAICoreArgs", inputs);
-}
-
-bg::ValueHolderPtr CalculateAllWorkSpace(std::vector<bg::ValueHolderPtr> &tiling_ret,
-                                         const FFTSLowerInput &lower_input) {
-  std::vector<bg::ValueHolderPtr> inputs;
-  inputs.emplace_back(lower_input.thread_dim);
-  inputs.emplace_back(tiling_ret[TilingContext::kOutputWorkspace]);
-  inputs.emplace_back(tiling_ret[static_cast<size_t>(TilingContext::kOutputNum) +
-                                 static_cast<size_t>(TilingContext::kOutputWorkspace)]);
-  return bg::ValueHolder::CreateSingleDataOutput("FFTSCalculateWorkSpace", inputs);
 }
 
 bg::ValueHolderPtr CalculateWorkSpaceAllocMemorySize(const std::vector<bg::ValueHolderPtr> &tiling_ret) {
@@ -866,6 +855,7 @@ LowerResult LoweringFFTSAiCoreDyNode(const ge::NodePtr &node, const FFTSLowerInp
 
   return {HyperStatus::Success(), {if_outputs[0]}, output_shapes, if_outputs};
 }
+} // namespace
 
 LowerResult LoweringFFTSAiCoreNode(const ge::NodePtr &node, const FFTSLowerInput &lower_input) {
   bool is_unknown = false;

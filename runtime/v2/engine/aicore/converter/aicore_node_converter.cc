@@ -278,7 +278,7 @@ DfxExeArg GetOpDfxExeArg(const ge::NodePtr &node) {
   return dfx_exe_arg;
 }
 
-ge::Status LoadAtomicWorkspace(const ge::OpDescPtr &op_desc) {
+static ge::Status LoadAtomicWorkspace(const ge::OpDescPtr &op_desc) {
   std::map<std::string, std::map<int64_t, int64_t>> workspace_info;
   workspace_info = op_desc->TryGetExtAttr(ge::EXT_ATTR_ATOMIC_WORKSPACE_INFO, workspace_info);
   if (!workspace_info.empty()) {
@@ -310,7 +310,7 @@ ge::Status LoadAtomicWorkspace(const ge::OpDescPtr &op_desc) {
   return ge::SUCCESS;
 }
 
-ge::Status GetCleanIndexes(const ge::NodePtr &node, std::vector<int64_t> &clean_workspace_indexes,
+static ge::Status GetCleanIndexes(const ge::NodePtr &node, std::vector<int64_t> &clean_workspace_indexes,
                            std::vector<int64_t> &clean_output_indexes) {
   const auto &op_desc = node->GetOpDesc();
   GELOGI("Begin to do Atomic optiling for op[%s, %s].", op_desc->GetNamePtr(), op_desc->GetTypePtr());
@@ -462,7 +462,7 @@ ge::NodePtr BuildAtomicNode(const ge::NodePtr &origin_node, const bg::AtomicLowe
   return clean_node;
 }
 
-bg::ValueHolderPtr LaunchAtomic(const ge::NodePtr &node, const LowerInput &lower_input,
+static bg::ValueHolderPtr LaunchAtomic(const ge::NodePtr &node, const LowerInput &lower_input,
                                 const LoweringGlobalData::NodeCompileResult *compile_result,
                                 const bg::AtomicLoweringArg &atomic_lowering_arg) {
   if (compile_result->task_defs.size() < AtomicTaskdefMinNum) {
@@ -548,7 +548,7 @@ bg::ValueHolderPtr LaunchAtomic(const ge::NodePtr &node, const LowerInput &lower
   return launch_arg;
 }
 
-bg::ValueHolderPtr LaunchStaticAtomic(const ge::NodePtr &node, const LowerInput &lower_input,
+static bg::ValueHolderPtr LaunchStaticAtomic(const ge::NodePtr &node, const LowerInput &lower_input,
                                       const LoweringGlobalData::NodeCompileResult *compile_result,
                                       const bg::AtomicLoweringArg &atomic_lowering_arg) {
   if (compile_result->task_defs.size() < AtomicTaskdefMinNum) {
@@ -605,12 +605,12 @@ bg::ValueHolderPtr LaunchStaticAtomic(const ge::NodePtr &node, const LowerInput 
   return launch_arg;
 }
 
-bg::ValueHolderPtr ReportErrInRunning(const LowerInput &lower_input) {
+static bg::ValueHolderPtr ReportErrInRunning(const LowerInput &lower_input) {
   return bg::ValueHolder::CreateVoid<bg::ValueHolder>("ReportRollbackError",
                                                       ConvertDevMemValueHoldersToValueHolders(lower_input.input_addrs));
 }
 
-std::vector<bg::DevMemValueHolderPtr> RollbackAiCpuProc(const ge::NodePtr &node, const LowerInput &lower_input,
+static std::vector<bg::DevMemValueHolderPtr> RollbackAiCpuProc(const ge::NodePtr &node, const LowerInput &lower_input,
                                                         const std::vector<bg::ValueHolderPtr> &output_shapes) {
   auto output_sizes = bg::CalcTensorSize(node, output_shapes);
   auto output_addrs = bg::AllocOutputMemory(kOnDeviceHbm, node, output_sizes,
@@ -640,7 +640,7 @@ std::vector<bg::DevMemValueHolderPtr> RollbackAiCpuProc(const ge::NodePtr &node,
   return ret;
 }
 
-std::vector<bg::DevMemValueHolderPtr> AicoreProcWithHandle(const ge::NodePtr &node, const LowerInput &lower_input,
+static std::vector<bg::DevMemValueHolderPtr> AicoreProcWithHandle(const ge::NodePtr &node, const LowerInput &lower_input,
                                                            std::vector<bg::ValueHolderPtr> &output_shapes,
                                                            ProcArgs &proc_arg) {
   auto compile_result = lower_input.global_data->FindCompiledResult(node);
@@ -719,7 +719,7 @@ std::vector<bg::DevMemValueHolderPtr> AicoreProcWithHandle(const ge::NodePtr &no
   return output_addrs;
 }
 
-std::vector<bg::DevMemValueHolderPtr> LoweringWithHandleProc(const ge::NodePtr &node, const LowerInput &lower_input,
+static std::vector<bg::DevMemValueHolderPtr> LoweringWithHandleProc(const ge::NodePtr &node, const LowerInput &lower_input,
                                                              ProcArgs &proc_arg,
                                                              std::vector<bg::ValueHolderPtr> &output_shapes) {
   // 2. tiling
@@ -766,7 +766,7 @@ std::vector<bg::DevMemValueHolderPtr> LoweringWithHandleProc(const ge::NodePtr &
   return output_addrs;
 }
 
-LowerResult LoweringAiCoreNodeWithHandle(const ge::NodePtr &node, const LowerInput &lower_input) {
+static LowerResult LoweringAiCoreNodeWithHandle(const ge::NodePtr &node, const LowerInput &lower_input) {
   GELOGD("Lowering node[%s] with handle begin.", node->GetNamePtr());
   auto compile_result = lower_input.global_data->FindCompiledResult(node);
   // 0. alloc rt arg
@@ -821,7 +821,7 @@ LowerResult LoweringAiCoreNodeWithHandle(const ge::NodePtr &node, const LowerInp
   return {HyperStatus::Success(), {if_outputs[0]}, output_shapes, if_outputs};
 }
 
-std::vector<bg::DevMemValueHolderPtr> AicoreProcWithFlag(const ge::NodePtr &node, const LowerInput &lower_input,
+static std::vector<bg::DevMemValueHolderPtr> AicoreProcWithFlag(const ge::NodePtr &node, const LowerInput &lower_input,
                                                          std::vector<bg::ValueHolderPtr> &output_shapes,
                                                          ProcArgs &proc_arg) {
   auto compile_result = lower_input.global_data->FindCompiledResult(node);
@@ -891,7 +891,7 @@ std::vector<bg::DevMemValueHolderPtr> AicoreProcWithFlag(const ge::NodePtr &node
   return output_addrs;
 }
 
-std::vector<bg::ValueHolderPtr> WithFlagTilingProc(const ge::NodePtr &node, const LowerInput &lower_input,
+static std::vector<bg::ValueHolderPtr> WithFlagTilingProc(const ge::NodePtr &node, const LowerInput &lower_input,
     const std::vector<bg::ValueHolderPtr> &output_shapes, const bg::ValueHolderPtr &platform_info) {
   if(!node->GetOpDesc()->HasAttr(optiling::COMPILE_INFO_JSON)) {
     std::vector<bg::ValueHolderPtr> ret_v(static_cast<size_t>(TilingContext::kOutputNum), nullptr);
@@ -914,7 +914,7 @@ std::vector<bg::ValueHolderPtr> WithFlagTilingProc(const ge::NodePtr &node, cons
   return bg::Tiling(node, lower_input.input_shapes, output_shapes, platform_info, *(lower_input.global_data));
 }
 
-std::vector<bg::DevMemValueHolderPtr> LoweringWithFlagProc(const ge::NodePtr &node, const LowerInput &lower_input,
+static std::vector<bg::DevMemValueHolderPtr> LoweringWithFlagProc(const ge::NodePtr &node, const LowerInput &lower_input,
                                                            ProcArgs &proc_arg,
                                                            std::vector<bg::ValueHolderPtr> &output_shapes) {
   // 2. tiling
@@ -962,7 +962,7 @@ std::vector<bg::DevMemValueHolderPtr> LoweringWithFlagProc(const ge::NodePtr &no
   return output_addrs;
 }
 
-LowerResult LoweringAiCoreNodeWithFlag(const ge::NodePtr &node, const LowerInput &lower_input) {
+static LowerResult LoweringAiCoreNodeWithFlag(const ge::NodePtr &node, const LowerInput &lower_input) {
   GELOGD("Lowering node[%s] with flag begin.", node->GetNamePtr());
   auto compile_result = lower_input.global_data->FindCompiledResult(node);
   // 0. alloc rt arg

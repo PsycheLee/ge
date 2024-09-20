@@ -118,6 +118,8 @@ FFTSPlusGraphOptimizer::~FFTSPlusGraphOptimizer() {}
 
 Status FFTSPlusGraphOptimizer::Initialize(const std::map<std::string, std::string>& options,
                                           ge::OptimizeUtility *const optimize_utility) {
+  (void)options;
+  (void)optimize_utility;
   FFTS_LOGI("Begin to init FFTSPlusGraphOptimizer.");
   // if graph optimizer has been initialized, return success
   if (GetPlatformFFTSMode() != FFTSMode::FFTS_MODE_FFTS_PLUS) {
@@ -286,6 +288,7 @@ Status FFTSPlusGraphOptimizer::GetAttributes(ge::GraphOptimizerAttribute& attrs)
 }
 
 Status FFTSPlusGraphOptimizer::OptimizeWholeGraph(ge::ComputeGraph& graph) {
+  (void)graph;
   return SUCCESS;
 }
 
@@ -334,7 +337,7 @@ static void SetReuseInputAttr(ge::OpDescPtr &function_op_desc)
   }
 }
 
-Status UpdateNodeInputAxis(ge::NodePtr node, ffts::ThreadSliceMapPtr slice_info_ptr)
+static Status UpdateNodeInputAxis(ge::NodePtr node, ffts::ThreadSliceMapPtr slice_info_ptr)
 {
   if (slice_info_ptr->input_tensor_indexes.size() != slice_info_ptr->input_axis.size()) {
     REPORT_FFTS_ERROR("[GraphOptimizer][UpdateNodeInputAxis]Input cut tensor size not equal with cut axis.");
@@ -376,7 +379,7 @@ Status UpdateNodeInputAxis(ge::NodePtr node, ffts::ThreadSliceMapPtr slice_info_
   return SUCCESS;
 }
 
-Status UpdateNodeOutputAxis(ge::NodePtr node, ffts::ThreadSliceMapPtr slice_info_ptr)
+static Status UpdateNodeOutputAxis(ge::NodePtr node, ffts::ThreadSliceMapPtr slice_info_ptr)
 {
   if (slice_info_ptr->output_tensor_indexes.size() != slice_info_ptr->output_axis.size()) {
     FFTS_LOGE("[GraphOptimizer][UpdateNodeOutputAxis]Input cut tensor size not equal with cut axis.");

@@ -38,7 +38,7 @@ constexpr size_t kDSAInputAddrSize = 3U;
 constexpr size_t kDSAStatelessAddrSize = 5U;
 constexpr size_t kKernelCredit = 100U;
 
-bg::ValueHolderPtr CreateVectorHolder(const std::vector<int64_t> &workspaces) {
+static bg::ValueHolderPtr CreateVectorHolder(const std::vector<int64_t> &workspaces) {
   size_t total_size = 0U;
   auto vec_holder = ContinuousVector::Create<int64_t>(workspaces.size(), total_size);
   auto vec = reinterpret_cast<ContinuousVector *>(vec_holder.get());
@@ -99,7 +99,7 @@ void LoweringDsaNodeFillTaskInfo(std::vector<bg::ValueHolderPtr> &inputs,
          input1_value_string.c_str(), input2_value_string.c_str());
 }
 
-LowerResult LoweringDsaCoreNodeCommon(const ge::NodePtr &node, const LowerInput &lower_input,
+static LowerResult LoweringDsaCoreNodeCommon(const ge::NodePtr &node, const LowerInput &lower_input,
                                       const domi::TaskDef *task_def) {
   const domi::DSATaskDef &dsa_task = task_def->dsa_task();
   GELOGD("LoweringDsaCoreNodeCommon Enter, node:[%s, %s]", node->GetName().c_str(), node->GetType().c_str());

@@ -30,13 +30,12 @@
 #include "framework/runtime/subscriber/global_dumper.h"
 #include "inc/graph/small_vector.h"
 namespace gert {
+namespace kernel {
 namespace {
 constexpr uint32_t kBitLen16Max = 0xFFFFU;
 constexpr size_t kBitOffset = 16U;
 constexpr size_t kFFTSDumpExtNum = 3U;
-}  // namespace
 
-namespace kernel {
 Status UpdateMixL2AicAivCtx(rtFftsPlusMixAicAivCtx_t *ctx, const AICoreSubTaskFlush *flush_data,
                             const uint32_t block_dim, const uint32_t schedule_mode) {
   const uint64_t paraBase = reinterpret_cast<uintptr_t>(flush_data->args_base);
@@ -503,5 +502,6 @@ ge::graphStatus CopyAtomicTilingdata(KernelContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 REGISTER_KERNEL(CopyAtomicTilingdata).RunFunc(CopyAtomicTilingdata);
+}  // namespace
 }  // namespace kernel
 }  // namespace gert

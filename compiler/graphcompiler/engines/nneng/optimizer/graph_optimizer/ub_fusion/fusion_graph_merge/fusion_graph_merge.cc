@@ -1590,14 +1590,14 @@ void FusionGraphMerge::CalcPassStridedOutSize(const ge::NodePtr &fus_node_ptr, v
       int32_t real_calc_flag = 1;
       ge::GeTensorDesc tmp_td = src_op_out_index_in_fus_op[i].second->GetOpDesc()->GetOutputDesc(
           src_op_out_index_in_fus_op[i].first);
-      auto fus_opdesc = fus_node_ptr->GetOpDesc();
+      auto cur_fus_opdesc = fus_node_ptr->GetOpDesc();
       if (!optimize_info->slice_output_shape.empty() &&
           src_op_out_index_in_fus_op[i].first < optimize_info->slice_output_shape.size() &&
           !optimize_info->slice_output_shape[src_op_out_index_in_fus_op[i].first].empty()) {
         tmp_td.SetShape(ge::GeShape(optimize_info->slice_output_shape[src_op_out_index_in_fus_op[i].first]));
       }
       (void)TensorComputeUtil::CalcTensorSize(tmp_td, tensor_size, real_calc_flag);
-      (void)ge::AttrUtils::SetInt(fus_opdesc->MutableOutputDesc(i), ge::ATTR_NAME_SPECIAL_OUTPUT_SIZE, tensor_size);
+      (void)ge::AttrUtils::SetInt(cur_fus_opdesc->MutableOutputDesc(i), ge::ATTR_NAME_SPECIAL_OUTPUT_SIZE, tensor_size);
     }
   }
 }

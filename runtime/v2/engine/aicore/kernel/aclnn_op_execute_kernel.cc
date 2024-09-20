@@ -47,7 +47,7 @@ ge::graphStatus ExecuteOpFunc(KernelContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus CreateBlockMemoryOutput(const ge::FastNode *node, KernelContext *context) {
+static ge::graphStatus CreateBlockMemoryOutput(const ge::FastNode *node, KernelContext *context) {
   (void)node;
   auto block_memory = context->GetOutput(static_cast<size_t>(OpExecuteOutputIndex::kBlockMemory));
   FE_ASSERT_NOTNULL(block_memory);

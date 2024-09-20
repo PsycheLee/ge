@@ -49,6 +49,7 @@ inline void UpdateLabelCtx(KernelContext *context, rtFftsPlusComCtx_t *comCtx, u
   return;
 }
 
+namespace {
 enum class UpdateComKey {
   CTX_ID = 0,
   THREAD_DIM = 1,
@@ -318,5 +319,6 @@ ge::graphStatus FFTSRollbackSkipCtx(KernelContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 REGISTER_KERNEL(FFTSRollbackSkipCtx).RunFunc(FFTSRollbackSkipCtx);
+}  // namespace
 }  // namespace kernel
 }  // namespace gert

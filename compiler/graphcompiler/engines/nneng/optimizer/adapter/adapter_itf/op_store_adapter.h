@@ -238,7 +238,9 @@ class OpStoreAdapter {
     return SUCCESS;
   }
 
-  virtual void GetAllCompileStatisticsMsg(std::vector<std::string> &statistics_msg) const {}
+  virtual void GetAllCompileStatisticsMsg(std::vector<std::string> &statistics_msg) const {
+    (void)statistics_msg;
+  }
 
   virtual bool JudgeBuiltInOppKernelInstalled() const {
     return true;

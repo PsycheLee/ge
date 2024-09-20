@@ -16,7 +16,7 @@
 namespace fe {
 namespace {
 const string kInsertedByFe = "_inserted_by_fe";
-}
+
 static const trans_pose_map kTransposeMap = {
     /* dst format is FORMAT_C1HWNCoC0 */
     {CalcStrategyId(ge::FORMAT_NCHW, ge::FORMAT_C1HWNCoC0, kStrategyIdExtDeft), ge::FORMAT_HWCN},
@@ -91,6 +91,7 @@ Status SetTransposeOrder(ge::Format input_format, ge::Format output_format, ge::
 
   return SUCCESS;
 }
+} // namespace
 
 TransNodeTransposeGenerator::TransNodeTransposeGenerator(FEOpsKernelInfoStorePtr fe_ops_store_ptr,
                                                          TransInfoPtr trans_info_ptr)

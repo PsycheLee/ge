@@ -22,6 +22,7 @@
 #include "register/op_tiling/op_tiling_constants.h"
 #include "exe_graph/runtime/data_dependent_interpreter.h"
 namespace gert {
+namespace {
 ge::graphStatus CollectNodeCmoInfo(const ge::NodePtr &node, std::vector<bg::ValueHolderPtr>& inputs,
                                    uint32_t window_size) {
   // CMO IO INDEX AND CONTEXT ID
@@ -384,6 +385,7 @@ LowerResult LoweringFFTSAutoAiCoreNode(const ge::NodePtr &node, const FFTSLowerI
   }
   return {HyperStatus::Success(), {update_ret}, output_shapes, output_addrs};
 }
+}  // namespace
 
 LowerResult LoweringFFTSAiCoreStaNode(const ge::NodePtr &node, const FFTSLowerInput &lower_input) {
   if (node->GetOpDesc()->HasAttr(kFFTSThreadDim)) {

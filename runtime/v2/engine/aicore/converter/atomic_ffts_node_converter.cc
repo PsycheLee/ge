@@ -68,7 +68,7 @@ void ConstructArgsInputs(const ge::OpDescPtr &atomic_op_desc, std::vector<bg::Va
   inputs.emplace_back(bg::CreateContVecHolder(work_clear_indexes));
   inputs.emplace_back(bg::CreateContVecHolder(output_clean_indexes));
 }
-}  // namespace
+
 bg::ValueHolderPtr AtomicUpdateArgs(std::vector<bg::ValueHolderPtr> &inputs,
                                     const std::vector<bg::DevMemValueHolderPtr> &output_clean_addrs,
                                     const AtomicFFTSLowerArg &atomic_lowering_arg) {
@@ -192,6 +192,7 @@ ge::graphStatus AtomicNodeTiling(const ge::NodePtr &node, const FFTSLowerInput &
   }
   return ge::GRAPH_SUCCESS;
 }
+}  // namespace
 
 bg::ValueHolderPtr LaunchFFTSAtomicClean(const ge::NodePtr &node, const FFTSLowerInput &lower_input,
     const AtomicFFTSLowerArg &lower_args) {

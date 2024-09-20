@@ -79,6 +79,7 @@ class FFTSPlusOpsKernelBuilder : public ge::OpsKernelBuilder {
    * @param tasks Task list
    * @return Status SUCCESS / FAILED or others
    */
+  using ge::OpsKernelBuilder::GenerateTask;
   Status GenerateTask(const ge::Node &node, ge::RunContext &context, std::vector<domi::TaskDef> &task_defs) override;
 
  private:

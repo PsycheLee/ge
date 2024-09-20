@@ -27,6 +27,7 @@ Status UbPassSliceInfoBase::ModifySliceInfoByPattern(const ge::NodePtr &fusion_n
 }
 
 Status UbPassSliceInfoBase::ModifySliceInfoByPattern(const ge::NodePtr &fusion_node) {
+  (void) fusion_node;
   return SUCCESS;
 }
 

@@ -68,7 +68,6 @@ namespace {
     bg::ValueHolderPtr c_ratio_holder;
     bg::ValueHolderPtr v_ratio_holder;
   };
-}
 
 ge::Status UpdateContextByDynRatio(const ge::NodePtr &node, const MixProcArgs &proc_args,
                                    std::vector<bg::ValueHolderPtr> &inputs) {
@@ -601,13 +600,13 @@ LowerResult LoweringFFTSPlusMixL2(const ge::NodePtr &node, const LowerInput &low
         auto output_sizes = bg::CalcTensorSize(node, proc_args.output_shapes);
         auto memory = bg::AllocOutputMemory(kOnDeviceHbm, node, output_sizes,
                                             lower_input.input_addrs, *(lower_input.global_data));
-        std::vector<bg::ValueHolderPtr> ret(memory.begin(), memory.end());
-        return ret;
+        std::vector<bg::ValueHolderPtr> ret1(memory.begin(), memory.end());
+        return ret1;
       },
       [&node, &lower_input, &proc_args, is_unknown]()->std::vector<bg::ValueHolderPtr> {
         auto result = LoweringProc(node, lower_input, proc_args, is_unknown);
-        std::vector<bg::ValueHolderPtr> ret(result.begin(), result.end());
-        return ret;
+        std::vector<bg::ValueHolderPtr> ret1(result.begin(), result.end());
+        return ret1;
       },
       node->GetOpDesc()->GetStreamId());
   if (if_outputs.size() != proc_args.output_shapes.size() || if_outputs.empty()) {
@@ -620,4 +619,5 @@ LowerResult LoweringFFTSPlusMixL2(const ge::NodePtr &node, const LowerInput &low
   return {HyperStatus::Success(), {if_outputs[0]}, proc_args.output_shapes, if_outputs};
 }
 REGISTER_NODE_CONVERTER_PLACEMENT(ge::kFFTSMixL2LowerFunc.c_str(), kOnDeviceHbm, LoweringFFTSPlusMixL2);
+}  // namespace
 }  // namespace gert

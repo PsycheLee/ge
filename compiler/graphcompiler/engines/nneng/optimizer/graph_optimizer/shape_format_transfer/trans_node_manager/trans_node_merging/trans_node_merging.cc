@@ -200,6 +200,7 @@ void UpdateAttrNames(ge::OpDescPtr dst_op_desc, ge::OpDescPtr old_src_op_desc, g
 
 Status RemoveNodeAndEdges(const BasicInfoForRemovingNode &info, bool father_node_nullflag,
                           std::stack<uint32_t> &in_anchor_index_stack, ge::ComputeGraph &fused_graph) {
+  (void)father_node_nullflag;
   /* Third: Remove node itself from graph. */
   /* If we encounter multiple peer in anchors, we cannot remove the node. So
    * we remove the anchor relation between node and it's father, and add a

@@ -169,22 +169,6 @@ bool IsAllKernelTask(const ge::OpDescPtr &op_desc) {
   return op_desc->HasAttr(kAllKernel) || op_desc->HasAttr(kMixAicAllKernel) || op_desc->HasAttr(kMixAivAllKernel) ||
          op_desc->HasAttr(kMixEnhancedAllKernel);
 }
-}  // namespace
-
-bg::ValueHolderPtr SinkBinForAicore(const ge::NodePtr &node,
-                                    const LoweringGlobalData::NodeCompileResult *compile_result) {
-  auto task_def = GetTaskDef(node, compile_result, TaskDefType::kAICore);
-  if (task_def == nullptr) {
-    GELOGE(ge::FAILED, "Failed to get task-def from node %s", node->GetName().c_str());
-    return nullptr;
-  }
-  return BuildBinData(node, *task_def,
-                      AttrKeys{ge::OP_EXTATTR_NAME_TBE_KERNEL,
-                               ge::TVM_ATTR_NAME_MAGIC,
-                               ge::TVM_ATTR_NAME_METADATA,
-                               node->GetName() + "_kernelname",
-                               "_kernelname"});
-}
 
 bg::ValueHolderPtr SinkFFTSStaManualNodeBin(const ge::NodePtr &node, const bg::ValueHolderPtr bin_data,
                                             const AttrKeys &keys) {
@@ -253,51 +237,6 @@ bool BuildAutoNodeBinData(std::vector<ge::OpKernelBinPtr> &kernel_bin_ptr_vec,
   return true;
 }
 
-bg::ValueHolderPtr SinkFFTSStaAutoNodeBin(const ge::NodePtr &node) {
-  GELOGD("Sink ffts auto node[%s].", node->GetName().c_str());
-  std::vector<std::string> magic_vec;
-  (void)ge::AttrUtils::GetListStr(node->GetOpDesc(), ge::TVM_ATTR_NAME_THREAD_MAGIC, magic_vec);
-  std::vector<ge::OpKernelBinPtr> kernel_bin_ptr_vec;
-  kernel_bin_ptr_vec = node->GetOpDesc()->TryGetExtAttr(ge::OP_EXTATTR_NAME_THREAD_TBE_KERNEL, kernel_bin_ptr_vec);
-  if (magic_vec.size() != kernel_bin_ptr_vec.size()) {
-    GELOGE(ge::FAILED, "Magic size[%zu] not equal to kernel size[%zu].", magic_vec.size(), kernel_bin_ptr_vec.size());
-    return nullptr;
-  }
-  std::vector<bg::ValueHolderPtr> bin_vec;
-  if (!BuildAutoNodeBinData(kernel_bin_ptr_vec, magic_vec, bin_vec)) {
-    GELOGE(ge::FAILED, "Node[%s] build auto bin data failed.", node->GetName().c_str());
-    return nullptr;
-  }
-  std::vector<std::string> tbe_kernel_name_vec;
-  std::vector<std::string> meta_data_vec;
-  (void)ge::AttrUtils::GetListStr(node->GetOpDesc(),
-                                  ge::ATTR_NAME_THREAD_TBE_KERNEL_NAME, tbe_kernel_name_vec);
-  (void)ge::AttrUtils::GetListStr(node->GetOpDesc(),
-                                  ge::TVM_ATTR_NAME_THREAD_METADATA, meta_data_vec);
-  size_t kernel_num = tbe_kernel_name_vec.size();
-  if (kernel_num != kernel_bin_ptr_vec.size() || meta_data_vec.size() != kernel_num) {
-    GELOGE(ge::FAILED, "Kernel name size[%zu] not equal kernel size[%zu].", tbe_kernel_name_vec.size(),
-           kernel_bin_ptr_vec.size());
-    return nullptr;
-  }
-  std::vector<bg::ValueHolderPtr> sink_inputs;
-  sink_inputs.emplace_back(bg::ValueHolder::CreateConst(&kernel_num, sizeof(kernel_num)));
-  std::string stub_name_str = node->GetOpDesc()->GetName();
-  auto stub_name = bg::ValueHolder::CreateConst(stub_name_str.c_str(), stub_name_str.size() + 1, true);
-  for (size_t i = 0; i < kernel_num; ++i) {
-    auto &kernel_name = tbe_kernel_name_vec[i];
-    auto kernel_name_h = bg::ValueHolder::CreateConst(kernel_name.c_str(), kernel_name.size() + 1, true);
-    sink_inputs.emplace_back(kernel_name_h);
-    sink_inputs.emplace_back(stub_name);
-    auto &metadata = meta_data_vec[i];
-    GELOGD("Metadata for node:%s is[%s]", node->GetName().c_str(), metadata.c_str());
-    auto metadata_h = bg::ValueHolder::CreateConst(metadata.c_str(), metadata.size() + 1, true);
-    sink_inputs.emplace_back(metadata_h);
-    sink_inputs.emplace_back(bin_vec[i]);
-  }
-  return bg::ValueHolder::CreateSingleDataOutput("SinkFFTSStaAutoNodeBin", sink_inputs);
-}
-
 bg::ValueHolderPtr SinkBinForFFTS(const ge::NodePtr &node, std::vector<bg::ValueHolderPtr> &tiling_ret,
                                   const AttrKeys &keys) {
   std::unique_ptr<uint8_t[]> bin_data_holder;
@@ -326,38 +265,6 @@ bg::ValueHolderPtr SinkBinForFFTS(const ge::NodePtr &node, std::vector<bg::Value
     GELOGD("Sink FFTSPlus static bin for node:%s", node->GetNamePtr());
     return SinkFFTSStaManualNodeBin(node, bin_data, keys);
   }
-}
-
-bg::ValueHolderPtr SinkBinForFFTSAicore(const ge::NodePtr &node, std::vector<bg::ValueHolderPtr> &tiling_ret) {
-  return SinkBinForFFTS(node, tiling_ret,
-                        AttrKeys{ge::OP_EXTATTR_NAME_TBE_KERNEL,
-                                 ge::TVM_ATTR_NAME_MAGIC,
-                                 ge::TVM_ATTR_NAME_METADATA,
-                                 node->GetName() + "_kernelname",
-                                 "_kernelname"});
-}
-
-bg::ValueHolderPtr SinkFFTSAtomicBin(const ge::NodePtr &node) {
-  std::vector<bg::ValueHolderPtr> tiling_ret;
-  return SinkBinForFFTS(node, tiling_ret,
-                        AttrKeys{ge::EXT_ATTR_ATOMIC_TBE_KERNEL,
-                                 ge::ATOMIC_ATTR_TVM_MAGIC,
-                                 ge::ATOMIC_ATTR_TVM_METADATA,
-                                 node->GetName() + "_atomic_kernelname",
-                                 "_atomic_kernelname"});
-}
-
-bg::ValueHolderPtr SinkAtomicBin(const ge::NodePtr &node, const LoweringGlobalData::NodeCompileResult *compile_result) {
-  auto task_def = GetTaskDef(node, compile_result, TaskDefType::kAtomicClean);
-  if (task_def == nullptr) {
-    return nullptr;
-  }
-  return BuildBinData(node, *task_def,
-                      AttrKeys{ge::EXT_ATTR_ATOMIC_TBE_KERNEL,
-                               ge::ATOMIC_ATTR_TVM_MAGIC,
-                               ge::ATOMIC_ATTR_TVM_METADATA,
-                               node->GetName() + "_atomic_kernelname",
-                               "_atomic_kernelname"});
 }
 
 bg::ValueHolderPtr CreateMixBinData(const ge::NodePtr &node, const std::string &prefix, const std::string &bin_id) {
@@ -460,6 +367,100 @@ gert::kernel::MIX_KERNEL_REQ_TYPE GetMixAiCoreKernelType(const ge::OpDescPtr &op
                       : gert::kernel::MIX_KERNEL_REQ_TYPE::MIX_SINGLE_KERNEL;
   }
 }
+}  // namespace
+
+bg::ValueHolderPtr SinkBinForAicore(const ge::NodePtr &node,
+                                    const LoweringGlobalData::NodeCompileResult *compile_result) {
+  auto task_def = GetTaskDef(node, compile_result, TaskDefType::kAICore);
+  if (task_def == nullptr) {
+    GELOGE(ge::FAILED, "Failed to get task-def from node %s", node->GetName().c_str());
+    return nullptr;
+  }
+  return BuildBinData(node, *task_def,
+                      AttrKeys{ge::OP_EXTATTR_NAME_TBE_KERNEL,
+                               ge::TVM_ATTR_NAME_MAGIC,
+                               ge::TVM_ATTR_NAME_METADATA,
+                               node->GetName() + "_kernelname",
+                               "_kernelname"});
+}
+
+bg::ValueHolderPtr SinkFFTSStaAutoNodeBin(const ge::NodePtr &node) {
+  GELOGD("Sink ffts auto node[%s].", node->GetName().c_str());
+  std::vector<std::string> magic_vec;
+  (void)ge::AttrUtils::GetListStr(node->GetOpDesc(), ge::TVM_ATTR_NAME_THREAD_MAGIC, magic_vec);
+  std::vector<ge::OpKernelBinPtr> kernel_bin_ptr_vec;
+  kernel_bin_ptr_vec = node->GetOpDesc()->TryGetExtAttr(ge::OP_EXTATTR_NAME_THREAD_TBE_KERNEL, kernel_bin_ptr_vec);
+  if (magic_vec.size() != kernel_bin_ptr_vec.size()) {
+    GELOGE(ge::FAILED, "Magic size[%zu] not equal to kernel size[%zu].", magic_vec.size(), kernel_bin_ptr_vec.size());
+    return nullptr;
+  }
+  std::vector<bg::ValueHolderPtr> bin_vec;
+  if (!BuildAutoNodeBinData(kernel_bin_ptr_vec, magic_vec, bin_vec)) {
+    GELOGE(ge::FAILED, "Node[%s] build auto bin data failed.", node->GetName().c_str());
+    return nullptr;
+  }
+  std::vector<std::string> tbe_kernel_name_vec;
+  std::vector<std::string> meta_data_vec;
+  (void)ge::AttrUtils::GetListStr(node->GetOpDesc(),
+                                  ge::ATTR_NAME_THREAD_TBE_KERNEL_NAME, tbe_kernel_name_vec);
+  (void)ge::AttrUtils::GetListStr(node->GetOpDesc(),
+                                  ge::TVM_ATTR_NAME_THREAD_METADATA, meta_data_vec);
+  size_t kernel_num = tbe_kernel_name_vec.size();
+  if (kernel_num != kernel_bin_ptr_vec.size() || meta_data_vec.size() != kernel_num) {
+    GELOGE(ge::FAILED, "Kernel name size[%zu] not equal kernel size[%zu].", tbe_kernel_name_vec.size(),
+           kernel_bin_ptr_vec.size());
+    return nullptr;
+  }
+  std::vector<bg::ValueHolderPtr> sink_inputs;
+  sink_inputs.emplace_back(bg::ValueHolder::CreateConst(&kernel_num, sizeof(kernel_num)));
+  std::string stub_name_str = node->GetOpDesc()->GetName();
+  auto stub_name = bg::ValueHolder::CreateConst(stub_name_str.c_str(), stub_name_str.size() + 1, true);
+  for (size_t i = 0; i < kernel_num; ++i) {
+    auto &kernel_name = tbe_kernel_name_vec[i];
+    auto kernel_name_h = bg::ValueHolder::CreateConst(kernel_name.c_str(), kernel_name.size() + 1, true);
+    sink_inputs.emplace_back(kernel_name_h);
+    sink_inputs.emplace_back(stub_name);
+    auto &metadata = meta_data_vec[i];
+    GELOGD("Metadata for node:%s is[%s]", node->GetName().c_str(), metadata.c_str());
+    auto metadata_h = bg::ValueHolder::CreateConst(metadata.c_str(), metadata.size() + 1, true);
+    sink_inputs.emplace_back(metadata_h);
+    sink_inputs.emplace_back(bin_vec[i]);
+  }
+  return bg::ValueHolder::CreateSingleDataOutput("SinkFFTSStaAutoNodeBin", sink_inputs);
+}
+
+bg::ValueHolderPtr SinkBinForFFTSAicore(const ge::NodePtr &node, std::vector<bg::ValueHolderPtr> &tiling_ret) {
+  return SinkBinForFFTS(node, tiling_ret,
+                        AttrKeys{ge::OP_EXTATTR_NAME_TBE_KERNEL,
+                                 ge::TVM_ATTR_NAME_MAGIC,
+                                 ge::TVM_ATTR_NAME_METADATA,
+                                 node->GetName() + "_kernelname",
+                                 "_kernelname"});
+}
+
+bg::ValueHolderPtr SinkFFTSAtomicBin(const ge::NodePtr &node) {
+  std::vector<bg::ValueHolderPtr> tiling_ret;
+  return SinkBinForFFTS(node, tiling_ret,
+                        AttrKeys{ge::EXT_ATTR_ATOMIC_TBE_KERNEL,
+                                 ge::ATOMIC_ATTR_TVM_MAGIC,
+                                 ge::ATOMIC_ATTR_TVM_METADATA,
+                                 node->GetName() + "_atomic_kernelname",
+                                 "_atomic_kernelname"});
+}
+
+bg::ValueHolderPtr SinkAtomicBin(const ge::NodePtr &node, const LoweringGlobalData::NodeCompileResult *compile_result) {
+  auto task_def = GetTaskDef(node, compile_result, TaskDefType::kAtomicClean);
+  if (task_def == nullptr) {
+    return nullptr;
+  }
+  return BuildBinData(node, *task_def,
+                      AttrKeys{ge::EXT_ATTR_ATOMIC_TBE_KERNEL,
+                               ge::ATOMIC_ATTR_TVM_MAGIC,
+                               ge::ATOMIC_ATTR_TVM_METADATA,
+                               node->GetName() + "_atomic_kernelname",
+                               "_atomic_kernelname"});
+}
+
 bg::ValueHolderPtr SinkBinForMixAiCore(const ge::NodePtr &node, std::vector<bg::ValueHolderPtr> &tiling_ret) {
   std::vector<std::string> names_prefix;
   (void)ge::AttrUtils::GetListStr(node->GetOpDesc(), ge::ATTR_NAME_KERNEL_NAMES_PREFIX, names_prefix);
