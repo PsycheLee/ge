@@ -75,7 +75,7 @@ TEST_F(UtRankTableParser, parse_wrong_rank_table_file) {
   ASSERT_EQ(ret, ge::FAILED);
 }
 
-TEST_F(UtRankTableParser, parse_910c_rank_table_file_success) {
+TEST_F(UtRankTableParser, parse_1_2_version_rank_table_file_success) {
   std::map<std::string, std::string> options;
   options[OPTION_EXEC_RANK_ID] = "0";
   ge::GetThreadLocalContext().SetGlobalOption(options);
