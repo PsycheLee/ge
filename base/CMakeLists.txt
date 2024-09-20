@@ -456,10 +456,58 @@ target_link_libraries(ge_common_base
 )
 endif ()
 
+
+############ libge_common_base.a ############
+if ("${PRODUCT}" STREQUAL "ascend031")
+    target_clone(ge_common_base ge_common_base_static STATIC)
+
+    add_dependencies(ge_common_base_static graphengine_protos)
+
+    target_compile_options(ge_common_base_static PRIVATE
+        -Os
+        -fvisibility=hidden
+        -fvisibility-inlines-hidden
+        -ffunction-sections
+        -fdata-sections
+    )
+
+    set_target_properties(ge_common_base_static PROPERTIES
+        OUTPUT_NAME ge_common_base
+    )
+endif ()
+
+
+#############################################
+set(STUB_HEADER_LIST
+    ${AIR_CODE_DIR}/base/common/error_tracking/error_tracking.h
+    ${AIR_CODE_DIR}/base/common/omg_util.h
+    ${AIR_CODE_DIR}/base/common/op_tiling/op_tiling_rt2.h
+    ${AIR_CODE_DIR}/base/common/plugin/opp_so_manager.h
+    ${AIR_CODE_DIR}/base/common/plugin/runtime_plugin_loader.h
+    ${AIR_CODE_DIR}/base/common/tbe_handle_store/bin_register_utils.h
+    ${AIR_CODE_DIR}/base/local_engine/engine/host_cpu_engine.h
+)
+
+list(TRANSFORM STUB_HEADER_LIST
+    REPLACE "^.*/([^/]+)\\.h$" "${CMAKE_CURRENT_BINARY_DIR}/stub_\\1.cc"
+    OUTPUT_VARIABLE STUB_SRC_LIST
+)
+
+add_custom_command(
+    OUTPUT ${STUB_SRC_LIST}
+    COMMAND echo "Generating stub files."
+            && ${HI_PYTHON} ${METADEF_DIR}/tests/stub/gen_stubapi.py ${CMAKE_CURRENT_BINARY_DIR} ${STUB_HEADER_LIST}
+            && echo "Generating stub files end."
+)
+
+add_custom_target(stub_ge_common DEPENDS ${STUB_SRC_LIST})
+
 ############ libge_common_stub.so w/static protobuf ############
 add_library(ge_common_stub SHARED
-    ${AIR_CODE_DIR}/base/stub/common_stub.cc
+    ${STUB_SRC_LIST}
 )
+
+add_dependencies(ge_common_stub stub_ge_common)
 
 target_compile_definitions(ge_common_stub PRIVATE
     PROTOBUF_INLINE_NOT_IN_HEADERS=0
@@ -471,7 +519,9 @@ target_compile_definitions(ge_common_stub PRIVATE
     FUNC_VISIBILITY
 )
 
-target_compile_options(ge_common_stub PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
+target_compile_options(ge_common_stub PRIVATE
+    -fvisibility=default -O2 -fno-common -Wfloat-equal
+)
 
 target_include_directories(ge_common_stub PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -490,15 +540,11 @@ target_link_libraries(ge_common_stub
     PRIVATE
         intf_pub
         slog_headers
+        metadef_headers
+        runtime_headers
         msprof_headers
         mmpa_headers
-        runtime_headers
-        metadef_headers
-        ascend_protobuf_static
-        -Wl,--no-as-needed
-        c_sec
-        -Wl,--as-needed
-        json
+        c_sec_headers
         -lrt
         -ldl
     PUBLIC
@@ -509,6 +555,25 @@ set_target_properties(ge_common_stub PROPERTIES
     OUTPUT_NAME ge_common
     LIBRARY_OUTPUT_DIRECTORY stub
 )
+
+
+############ libge_common_stub.a w/static protobuf ############
+if ("${PRODUCT}" STREQUAL "ascend031")
+    target_clone(ge_common_stub ge_common_static_stub STATIC)
+
+    add_dependencies(ge_common_static_stub stub_ge_common)
+
+    target_compile_options(ge_common_static_stub PRIVATE
+        -ffunction-sections
+        -fdata-sections
+    )
+
+    set_target_properties(ge_common_static_stub PROPERTIES
+        OUTPUT_NAME ge_common
+        ARCHIVE_OUTPUT_DIRECTORY stub
+    )
+endif ()
+
 
 install(TARGETS ge_common_stub OPTIONAL
     LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}/${CMAKE_SYSTEM_PROCESSOR}/stub

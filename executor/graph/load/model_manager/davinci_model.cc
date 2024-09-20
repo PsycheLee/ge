@@ -923,7 +923,7 @@ void DavinciModel::UpdateTaskTypeStat(const uint32_t task_type, const uint64_t s
 void DavinciModel::PrintfModelProfOfModelLoad() {
   // 打印一条加载所需总时间, GraphLoader是日志关键字
   mdl_prof_.init_end = ge::GetCurrentTimestamp();
-  GEEVENT("[GEPERFTRACE] The time cost of GraphLoader::DavinciModel::Init is [%lu] micro second, "
+  GEEVENT("[GEPERFTRACE] The time cost of GraphLoader::DavinciModel::Init is [%" PRIu64 "] micro second, "
           "name[%s]model_id[%u]graph_id[%u].", (mdl_prof_.init_end - mdl_prof_.init_begin), name_.c_str(), model_id_,
           runtime_param_.graph_id);
 
@@ -4123,7 +4123,7 @@ Status DavinciModel::InitOutputTensorInfo(const OpDescPtr &op_desc) {
     const GeShape &shape = input_desc->GetShape();
     bool is_no_tiling = false;
     (void)AttrUtils::GetBool(input_desc, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, is_no_tiling);
-    GELOGI("Output size is %ld, output shape is %s, no tiling is %d.",
+    GELOGI("Output size is %" PRId64 ", output shape is %s, no tiling is %d.",
            size, ToString(shape.GetDims()).c_str(), static_cast<int32_t>(is_no_tiling));
     output_buffer_size_.emplace_back(size);
     output_shape_info_.emplace_back(shape);

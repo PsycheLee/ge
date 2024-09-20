@@ -191,7 +191,7 @@ Status HcclTaskInfo::GetTaskIowPaRemapInfos(std::vector<IowPaRemapInfo> &infos) 
   GE_ASSERT_EQ(mem_allocation_and_offset.size(), io_tensor_size.size());
 
   for (size_t i = 0U; i < mem_allocation_and_offset.size(); i++) {
-    IowPaRemapInfo iow_pa_remap_info;
+    IowPaRemapInfo iow_pa_remap_info{};
     iow_pa_remap_info.allocation_id = mem_allocation_and_offset[i].id;
     iow_pa_remap_info.allocation_offset = mem_allocation_and_offset[i].offset;
     iow_pa_remap_info.tensor_size = io_tensor_size[i];

@@ -54,6 +54,8 @@ target_link_libraries(st_fast_runtime2_test PRIVATE
         ge_graph_dsl
         ge_runtime_stub
         ge_executor
+        davinci_executor
+        hybrid_executor
         ge_common
         ge_common_base
         metadef_headers

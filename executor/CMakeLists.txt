@@ -191,9 +191,6 @@ message("CMAKE_CXX_COMPILER_VERSION = ${CMAKE_CXX_COMPILER_VERSION}")
 ######## mini_acllib_win: libge_executor.a ########
 add_library(ge_executor STATIC
     ${EXECUTOR_SRC_LIST}
-    ${DAVINCI_SRC_LIST}
-    ${SINGLE_OP_SRC_LIST}
-    ${HYBRID_SRC_LIST}
 )
 
 add_dependencies(ge_executor
@@ -204,6 +201,11 @@ target_compile_options(ge_executor PRIVATE
     $<$<OR:$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>,$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:${AIR_COMMON_COMPILE_OPTION}>
     $<$<AND:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,$<STREQUAL:${CMAKE_CONFIGURATION_TYPES},Debug>>:/MTd>
     $<$<AND:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,$<STREQUAL:${CMAKE_CONFIGURATION_TYPES},Release>>:/MT>
+    -Os
+    -fvisibility=hidden
+    -fvisibility-inlines-hidden
+    -ffunction-sections
+    -fdata-sections
 )
 
 target_compile_definitions(ge_executor PRIVATE
@@ -385,6 +387,27 @@ target_link_libraries(davinci_executor
     air_headers
 )
 
+######## libdavinci_executor.a ########
+if ("${PRODUCT}" STREQUAL "ascend031")
+    target_clone(davinci_executor davinci_executor_static STATIC)
+
+    add_dependencies(davinci_executor_static graphengine_protos)
+
+    target_compile_definitions(davinci_executor_static PRIVATE LOG_CPP)
+
+    target_compile_options(davinci_executor_static PRIVATE
+        -Os
+        -fvisibility=hidden
+        -fvisibility-inlines-hidden
+        -ffunction-sections
+        -fdata-sections
+    )
+
+    set_target_properties(davinci_executor_static PROPERTIES
+        OUTPUT_NAME davinci_executor
+    )
+endif ()
+
 
 ######## libhybrid_executor.so ########
 add_library(hybrid_executor SHARED
@@ -457,19 +480,42 @@ target_link_libraries(hybrid_executor
 )
 
 
+####################################################
+set(STUB_HEADER_LIST
+    ${AIR_CODE_DIR}/executor/common/utils/executor_utils.h
+    ${AIR_CODE_DIR}/executor/hybrid/common/npu_memory_allocator.h
+    ${AIR_CODE_DIR}/executor/hybrid/hybrid_davinci_model.h
+    ${AIR_CODE_DIR}/executor/single_op/single_op.h
+    ${AIR_CODE_DIR}/executor/single_op/single_op_manager.h
+    ${AIR_CODE_DIR}/executor/single_op/stream_resource.h
+)
+
+list(TRANSFORM STUB_HEADER_LIST
+    REPLACE "^.*/([^/]+)\\.h$" "${CMAKE_CURRENT_BINARY_DIR}/stub_\\1.cc"
+    OUTPUT_VARIABLE STUB_SRC_LIST
+)
+
+add_custom_command(
+    OUTPUT ${STUB_SRC_LIST}
+    COMMAND echo "Generating stub files."
+            && ${HI_PYTHON} ${METADEF_DIR}/tests/stub/gen_stubapi.py ${CMAKE_CURRENT_BINARY_DIR} ${STUB_HEADER_LIST}
+            && echo "Generating stub files end."
+)
+
+add_custom_target(stub_hybrid_executor DEPENDS ${STUB_SRC_LIST})
+
 ############ stub/libhybrid_executor.so ############
 add_library(hybrid_executor_stub SHARED
-    ${AIR_CODE_DIR}/executor/single_op/single_op_stub.cc
-    ${AIR_CODE_DIR}/executor/hybrid/hybrid_davinci_model_stub.cc
+   ${STUB_SRC_LIST}
 )
 
 add_dependencies(hybrid_executor_stub
     graphengine_protos
+    stub_hybrid_executor
 )
 
 target_compile_options(hybrid_executor_stub PRIVATE
-    -fno-common -Wextra -Wfloat-equal -fvisibility=default
-    -O2
+    -fno-common -Wfloat-equal -fvisibility=default -Os
 )
 
 target_compile_definitions(hybrid_executor_stub PRIVATE
@@ -497,10 +543,8 @@ target_link_libraries(hybrid_executor_stub PRIVATE
     runtime_headers
     metadef_headers
     cce_headers
-    -Wl,--no-as-needed
-    ascend_protobuf
-    c_sec
-    -Wl,--as-needed
+    c_sec_headers
+    ascend_protobuf_shared_headers
     $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
     -ldl
   PUBLIC
@@ -511,6 +555,27 @@ set_target_properties(hybrid_executor_stub PROPERTIES
     OUTPUT_NAME hybrid_executor
     LIBRARY_OUTPUT_DIRECTORY stub
 )
+
+############ stub/libhybrid_executor.so ############
+if ("${PRODUCT}" STREQUAL "ascend031")
+    target_clone(hybrid_executor_stub hybrid_executor_static_stub STATIC)
+
+    add_dependencies(hybrid_executor_static_stub
+        graphengine_protos
+        stub_hybrid_executor
+    )
+
+    target_compile_options(hybrid_executor_static_stub PRIVATE
+        -ffunction-sections
+        -fdata-sections
+    )
+
+    set_target_properties(hybrid_executor_static_stub PROPERTIES
+        OUTPUT_NAME hybrid_executor
+        ARCHIVE_OUTPUT_DIRECTORY stub
+    )
+endif ()
+
 
 install(TARGETS hybrid_executor_stub OPTIONAL
     LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}/${CMAKE_SYSTEM_PROCESSOR}/stub

@@ -7,8 +7,6 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-file(GLOB_RECURSE RUNTIME2_STUB_SRCS CONFIGURE_DEPENDS "${AIR_CODE_DIR}/runtime/stub/*.cc")
-
 set(GERT_INCLUDING_PATH
     ${AIR_CODE_DIR}/base
     ${AIR_CODE_DIR}/runtime/v2
@@ -32,33 +30,74 @@ set(GERT_COMPILE_DEF
     LOG_CPP
 )
 
-add_library(gert_stub SHARED ${RUNTIME2_STUB_SRCS})
+#######################################################
+set(STUB_HEADER_LIST
+    ${AIR_CODE_DIR}/inc/framework/runtime/exe_graph_resource_guard.h
+    ${AIR_CODE_DIR}/inc/framework/runtime/gert_api.h
+    ${AIR_CODE_DIR}/inc/framework/runtime/mem_allocator.h
+    ${AIR_CODE_DIR}/inc/framework/runtime/model_v2_executor.h
+    ${AIR_CODE_DIR}/inc/framework/runtime/model_desc.h
+    ${AIR_CODE_DIR}/inc/framework/runtime/stream_executor.h
+    ${AIR_CODE_DIR}/inc/framework/runtime/subscriber/executor_subscribers_scheduler.h
+)
+
+list(TRANSFORM STUB_HEADER_LIST
+    REPLACE "^.*/([^/]+)\\.h$" "${CMAKE_CURRENT_BINARY_DIR}/stub_\\1.cc"
+    OUTPUT_VARIABLE STUB_SRC_LIST
+)
+
+add_custom_command(
+    OUTPUT ${STUB_SRC_LIST}
+    COMMAND echo "Generating stub files."
+            && ${HI_PYTHON} ${METADEF_DIR}/tests/stub/gen_stubapi.py ${CMAKE_CURRENT_BINARY_DIR} ${STUB_HEADER_LIST}
+            && echo "Generating stub files end."
+)
+
+add_custom_target(stub_gert DEPENDS ${STUB_SRC_LIST})
+
+############### stub/libgert.so ###############
+add_library(gert_stub SHARED ${STUB_SRC_LIST})
+add_dependencies(gert_stub stub_gert)
 target_include_directories(gert_stub PRIVATE ${GERT_INCLUDING_PATH})
 target_compile_definitions(gert_stub PRIVATE ${GERT_COMPILE_DEF})
 target_link_libraries(gert_stub PRIVATE
     intf_pub
-    cce_headers
-    msprof_headers
+    slog_headers
+    metadef_headers
     mmpa_headers
-    datagw_headers
+    msprof_headers
+    runtime_headers
+    c_sec_headers
     ${AIR_COMMON_LINK_OPTION}
-    -Wl,--no-as-needed
-    runtime
-    slog
-    error_manager
-    c_sec
-    -Wl,--as-needed
-    json
     $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
     -ldl
 )
 
-target_compile_options(gert_stub PRIVATE ${AIR_COMMON_COMPILE_OPTION})
+target_compile_options(gert_stub PRIVATE
+    -fvisibility=hidden -Os -fno-common -Wfloat-equal
+)
 
 set_target_properties(gert_stub PROPERTIES
     OUTPUT_NAME gert
     LIBRARY_OUTPUT_DIRECTORY stub
 )
+
+############### stub/libgert.a ###############
+if ("${PRODUCT}" STREQUAL "ascend031")
+    target_clone(gert_stub gert_static_stub STATIC)
+    
+    add_dependencies(gert_static_stub stub_gert)
+    
+    target_compile_options(gert_static_stub PRIVATE
+        -ffunction-sections
+        -fdata-sections
+    )
+    
+    set_target_properties(gert_static_stub PROPERTIES
+        OUTPUT_NAME gert
+        ARCHIVE_OUTPUT_DIRECTORY stub
+    )
+endif ()
 
 install(TARGETS gert_stub OPTIONAL
     LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}/${CMAKE_SYSTEM_PROCESSOR}/stub

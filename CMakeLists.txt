@@ -109,6 +109,7 @@ else ()
     set(OP_PROTO_DIR ${TOP_DIR}/asl/ops/cann/ops/built-in/op_proto/inc)
 endif ()
 include(cmake/python_depends.cmake)
+include(${METADEF_DIR}/cmake/common_funcs.cmake)
 
 set(METADEF_PROTO_DIR ${METADEF_DIR}/proto)
 message("metadef proto dir is ${METADEF_PROTO_DIR}")
@@ -317,6 +318,16 @@ if (NOT BUILD_OPEN_PROJECT)
                 ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL COMPONENT opensdk
                 RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR} OPTIONAL COMPONENT opensdk
                 )
+
+        if ("${PRODUCT}" STREQUAL "ascend031")
+            install(TARGETS ge_executor ge_common_base_static davinci_executor_static
+                ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL
+            )
+
+            install(TARGETS ge_common_static_stub hybrid_executor_static_stub gert_static_stub
+                ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR}/${CMAKE_SYSTEM_PROCESSOR}/stub OPTIONAL
+            )
+        endif ()
     endif ()
 
     install(TARGETS fwk_stub_ge_runner

@@ -531,6 +531,9 @@ VOID *mmDlsym(VOID *handle, const CHAR *funcName) {
   if ((handle == libopmaster_rt2_name.data()) && (funcName == std::string("GetRegisteredOpNum"))) {
     return (void *)GetRegisteredOpNum;
   }
+  if ((handle == libopmaster_rt2_name.data()) && (funcName == std::string("GetRegisteredOpCtNum"))) {
+    return (void *)GetRegisteredOpNum;
+  }
   if ((handle == libopmaster_rt2_name.data()) && (funcName == std::string("GetOpImplFunctions"))) {
     return (void *)GetOpImplFunctions1;
   }
