@@ -505,7 +505,17 @@ Status FEGraphOptimizer::HeavyFormatPropagate(ge::ComputeGraph& graph,
   std::string opt_val;
   (void)ge::GetThreadLocalContext().GetOo().GetValue(kComLevelO1Opt, opt_val);
   if (opt_val == kStrFalse) {
-    return SUCCESS;
+    bool is_quant_scene = false;
+    for (const ge::NodePtr &node : graph.GetDirectNode()) {
+      if (node->GetType() == ASCEND_QUANT || node->GetType() == OP_TYPE_QUANTIZE) {
+        is_quant_scene = true;
+        break;
+      }
+    }
+    FE_LOGI("O1 level quant scene flag is [%d].", is_quant_scene);
+    if (!is_quant_scene) {
+      return SUCCESS;
+    }
   }
   FGO_RUN_AND_DUMP_WITH_EVENT(true, "FeDistHeavyFormat", heavy_format_prop_ptr->PropagateHeavyFormat, graph);
   return SUCCESS;

@@ -701,6 +701,7 @@ Status TfMergeWeightQuantFusionPass::Fusion(ge::ComputeGraph &graph,
   }
   return SUCCESS;
 }
+
 REG_PASS("TfMergeWeightQuantFusionPass", BUILT_IN_TF_MERGE_SUB_GRAPH_PASS,
-         TfMergeWeightQuantFusionPass, SINGLE_SCENE_OPEN | FE_PASS | FORBIDDEN_CLOSE);
+         TfMergeWeightQuantFusionPass, SINGLE_SCENE_OPEN | FE_PASS | COMPILE_LEVEL_O1);
 }  // namespace fe

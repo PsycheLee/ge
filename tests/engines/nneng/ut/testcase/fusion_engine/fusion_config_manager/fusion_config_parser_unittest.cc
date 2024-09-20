@@ -288,6 +288,22 @@ TEST_F(UTestFusionConfigParser, fusion_switch_07) {
   EXPECT_EQ(close_ub_fusion_vec, expect_ub_fusion_vec);
 }
 
+class TestCompileLevelPass : public PatternFusionBasePass {
+ protected:
+  vector<FusionPattern *> DefinePatterns() override {
+    vector<FusionPattern *> patterns;
+    FusionPattern *pattern1 = new (std::nothrow) FusionPattern("TestGenPattern1");
+    FE_CHECK(pattern1 == nullptr, FE_LOGE("New a pattern1 object failed."),  return patterns);
+    pattern1->AddOpDesc("TestGen", {"TestGen"})
+        .SetOutput("TestGen");
+    patterns.push_back(pattern1);
+  };
+
+  Status Fusion(ge::ComputeGraph &graph, Mapping &mapping, vector<ge::NodePtr> &fusion_nodes) override {
+    return fe::SUCCESS;
+  }
+};
+
 TEST_F(UTestFusionConfigParser, fusion_switch_with_compile_level_1) {
   FusionConfigParserPtr fusionConfigParserPtr = std::make_unique<FusionConfigParser>(fe::AI_CORE_NAME);
   fusionConfigParserPtr->ParseFusionConfigFile();
@@ -299,6 +315,10 @@ TEST_F(UTestFusionConfigParser, fusion_switch_with_compile_level_1) {
   ret = fusionConfigParserPtr->GetFusionSwitchByName("DEFAULT_OPEN_PASS1", "GraphFusion");
   EXPECT_EQ(ret, false);
   ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_.clear();
+
+  REG_PASS("DEFAULT_OPEN_PASS2", BUILT_IN_GRAPH_PASS, TestCompileLevelPass, COMPILE_LEVEL_O1);
+  ret = fusionConfigParserPtr->GetFusionSwitchByName("DEFAULT_OPEN_PASS2", "GraphFusion");
+  EXPECT_EQ(ret, false);
 }
 
 TEST_F(UTestFusionConfigParser, fusion_switch_case) {
