@@ -60,6 +60,8 @@ bool IsPeerOutWeight(ge::NodePtr &node, const int &anchor_index,
 
 bool IsSubGraphData(const ge::OpDescPtr &op_desc_ptr);
 
+bool HasPeerOutNode(const ge::NodePtr &node, const int &anchor_index, ge::NodePtr &peer_out_node);
+
 bool IsSubGraphDataWithControlEdge(const ge::NodePtr &node, uint32_t recurise_cnt);
 
 bool IsSubGraphNetOutput(const ge::OpDescPtr &op_desc_ptr);

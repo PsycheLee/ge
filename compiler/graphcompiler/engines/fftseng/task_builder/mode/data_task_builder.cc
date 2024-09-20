@@ -10,6 +10,7 @@
 #include "data_task_builder.h"
 
 namespace ffts {
+namespace {
 const int64_t kMaxBurstLen = 201326592;
 static const std::map<CACHE_OPERATION, std::tuple<string, ContextType, bool, string>> kDataOptInfo = {
   std::make_pair(CACHE_OPERATION::PREFETCH,
@@ -19,12 +20,6 @@ static const std::map<CACHE_OPERATION, std::tuple<string, ContextType, bool, str
   std::make_pair(CACHE_OPERATION::WRITE_BACK,
                  std::make_tuple(kWriteBackBm, RT_CTX_TYPE_WRITEBACK_DATA, false, "write back"))
 };
-
-DataTaskBuilder::DataTaskBuilder() : operation_(CACHE_OPERATION::CACHE_OPERATION_BOTTOM) {}
-
-DataTaskBuilder::DataTaskBuilder(CACHE_OPERATION operation) : operation_(operation), burst_len_(kMaxBurstLen) {}
-
-DataTaskBuilder::~DataTaskBuilder() {}
 
 Status SetDataContextId(size_t anchor_index, const ge::NodePtr &node, bool is_input,
                         std::vector<uint32_t> &ctx_id_vec) {
@@ -39,6 +34,13 @@ Status SetDataContextId(size_t anchor_index, const ge::NodePtr &node, bool is_in
   (void)ge::AttrUtils::SetListInt(desc_ptr, kTensorCtxId, ctx_id_vec);
   return SUCCESS;
 }
+}  // namespace
+
+DataTaskBuilder::DataTaskBuilder() : operation_(CACHE_OPERATION::CACHE_OPERATION_BOTTOM) {}
+
+DataTaskBuilder::DataTaskBuilder(CACHE_OPERATION operation) : operation_(operation), burst_len_(kMaxBurstLen) {}
+
+DataTaskBuilder::~DataTaskBuilder() {}
 
 Status DataTaskBuilder::GenManualDataCtxDef(const ge::NodePtr &node, domi::FftsPlusTaskDef *ffts_plus_task_def) {
   FFTS_LOGD("DataTaskBuilder::GenManualContextDef begin, node name:%s, node type:%s.", node->GetName().c_str(),
@@ -264,7 +266,7 @@ std::vector<int> DataTaskBuilder::GetIndices(const ge::NodePtr &node) const {
         FFTS_LOGD("Node[%s] in tensor:%u is scalar.", node->GetName().c_str(), idx);
         continue;
       }
-      if (idx >= 0 && idx < kMaxIdx) {
+      if (idx < kMaxIdx) {
         indices.emplace_back(in_anchor->GetIdx());
       }
     }

@@ -47,7 +47,7 @@ bool UbPassSliceInfoManager::CheckOpPatternSliceInfoUpdate(const string &op_patt
   return (SLICE_INFO_UPDATE_OP_PATTERN.count(op_pattern) != 0);
 }
 
-UbMatchedType GetMatchedPatternMode(std::string matched_pattern) {
+static UbMatchedType GetMatchedPatternMode(std::string matched_pattern) {
   auto iter = op_pattern_to_matched_map.find(matched_pattern);
   if (iter == op_pattern_to_matched_map.end()) {
     return UbMatchedType::MATCHED_RESERVED;

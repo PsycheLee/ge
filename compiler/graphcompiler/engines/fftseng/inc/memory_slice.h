@@ -65,7 +65,5 @@ class MemorySlice {
   MemorySlice(const MemorySlice &builder) = delete;
   MemorySlice &operator=(const MemorySlice &builder) = delete;
 };
-Status GetPeerNodeAndOutIdx(const ge::NodePtr &ori_node, int32_t ori_index,
-                            ge::NodePtr &peer_node, int32_t &peer_index);
 }  // namespace ffts
 #endif // FFTS_ENGINE_TASK_BUILDER_MODE_MEMORY_SLICE_H_

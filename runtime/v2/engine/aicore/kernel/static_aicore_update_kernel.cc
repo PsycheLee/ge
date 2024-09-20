@@ -97,7 +97,7 @@ struct AutoArgProc {
   uintptr_t *args_host_data{nullptr};
   size_t in_num{0U};
 };
-}
+
 ge::graphStatus StaManualUpdateContext(KernelContext *context) {
   KLOGD("Update AICore static node begin.");
   auto flush_data = context->GetInputPointer<AICoreSubTaskFlush>(static_cast<size_t>(StaUpdateKey::FLUSH_DATA));
@@ -683,5 +683,6 @@ ge::graphStatus FillStaAutoProfilingInfo(const KernelContext *context, Profiling
   return ge::GRAPH_SUCCESS;
 }
 REGISTER_KERNEL(StaAutoUpdateContext).RunFunc(StaAutoUpdateContext).ProfilingInfoFiller(FillStaAutoProfilingInfo);
-}
-}
+}  // namespace
+}  // namespace kernel
+}  // namespace gert

@@ -17,6 +17,7 @@
 #include "rescope_utils.h"
 
 namespace ffts {
+namespace {
 constexpr int64_t kHbmSize = 2147483648;
 constexpr int64_t kOneHundred = 100;
 constexpr size_t kMaxNodesSize = 2000;
@@ -42,7 +43,6 @@ bool IsKnownOutputEmptyNode(const ge::NodePtr &node) {
   FFTS_LOGD("Node %s is empty output tensor.", node->GetNamePtr());
   return true;
 }
-
 
 bool IsNodeUnSupportFFTS(const ge::NodePtr &node) {
   FFTS_CHECK(node == nullptr, FFTS_LOGW("node is nullptr."), return true);
@@ -83,6 +83,7 @@ bool IsNodeUnSupportFFTS(const ge::NodePtr &node) {
   };
   return op_type_list.count(node->GetType()) > 0;
 }
+} // namespace
 
 bool SubGraphUnion::IsMergeable(const size_t parent_cluster, const size_t child_cluster, const size_t upper_bound) {
   if (clusters_[parent_cluster]->nodes.empty() || clusters_[child_cluster]->nodes.empty()) {

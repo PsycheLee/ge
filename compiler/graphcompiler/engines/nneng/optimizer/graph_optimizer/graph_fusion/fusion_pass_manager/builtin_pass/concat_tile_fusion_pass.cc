@@ -460,6 +460,7 @@ Status ConcatTileFusionPass::DoTileFusion(const ge::NodePtr &concat_node,
                             ge::ComputeGraph &graph, const ge::OpDescPtr &replace_concat_node,
                             const std::vector<std::vector<ge::NodePtr>> &sorted_nodes,
                             std::vector<std::pair<int32_t, ge::NodePtr>> &concat_node_peer_output_nodes) {
+  (void)replace_concat_node;
   FE_LOGD("Start to do tile fusion");
   uint32_t new_concat_num = 0;
   for (auto sorted_tile_node :sorted_nodes) {
@@ -746,6 +747,7 @@ Status ConcatTileFusionPass::DoFusion(ge::NodePtr &concat_node, ge::ComputeGraph
 
 Status ConcatTileFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping, 
                                     vector<ge::NodePtr> &fusion_nodes) {
+  (void)fusion_nodes;
   FE_LOGD("Strat to ConcatTileFusionPass");
   ge::NodePtr concat_node = GetNodeFromMapping(kPatternConcat, mapping);
   FE_CHECK(concat_node == nullptr, FE_LOGW("[GraphOpt][ConcatTileFusion] Concat node is nullptr."),

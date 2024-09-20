@@ -20,6 +20,47 @@
 #include "inc/ffts_utils.h"
 
 namespace ffts {
+namespace {
+void FillComCtxForNode(const ge::NodePtr &up_node, uint32_t recurise_cnt,
+                       FftsPlusComCtx_t &sub_ffts_plus_context_elem) {
+  if (recurise_cnt == 0) {
+    FFTS_LOGI("Recurise cnt reduce to 0, not continue to process.");
+    return;
+  }
+  ge::OpDescPtr up_op_desc = up_node->GetOpDesc();
+  if (up_op_desc == nullptr) {
+    return;
+  }
+  bool has_ctx_id = up_op_desc->HasAttr(kContextId);
+  if (IsPhonyOp(up_op_desc) || !has_ctx_id) {
+    FFTS_LOGD("Node name:%s, type:%s, has_ctx_id:%d.", up_op_desc->GetName().c_str(), up_op_desc->GetType().c_str(),
+              has_ctx_id);
+    for (const auto &peer_node : up_node->GetOutAllNodes()) {
+      FFTS_CHECK(peer_node == nullptr, FFTS_LOGW("peer_node is nullptr"), return);
+      FFTS_LOGD("Node name:%s, type:%s, out node name:%s, type:%s.", up_op_desc->GetName().c_str(),
+                up_op_desc->GetType().c_str(), peer_node->GetName().c_str(), peer_node->GetType().c_str());
+      FillComCtxForNode(peer_node, recurise_cnt - 1, sub_ffts_plus_context_elem);
+    }
+    return;
+  }
+
+  if (kHCCLOpType.count(up_op_desc->GetType()) > 0) {
+    return;
+  }
+  uint32_t context_id = 0;
+  if (ge::AttrUtils::GetInt(up_op_desc, kContextId, context_id)) {
+    FFTS_LOGD("Out node name:%s, node type:%s, add succlist context_id:%u.", up_op_desc->GetName().c_str(),
+              up_op_desc->GetType().c_str(), context_id);
+    sub_ffts_plus_context_elem.succ_list.emplace_back(context_id);
+  } else {
+    FFTS_LOGI("Out node name:%s, node type:%s get context id failed.", up_op_desc->GetName().c_str(),
+              up_op_desc->GetType().c_str());
+  }
+
+  return;
+}
+} //namespace
+
 FFTSPlusTaskBuilder::FFTSPlusTaskBuilder() {}
 
 FFTSPlusTaskBuilder::~FFTSPlusTaskBuilder() {}
@@ -456,46 +497,6 @@ bool FFTSPlusTaskBuilder::GetJumpLabelSetContextid(const ge::NodePtr &node,
   return false;
 }
 
-void FillComCtxForNode(const ge::NodePtr &up_node, uint32_t recurise_cnt,
-                       FftsPlusComCtx_t &sub_ffts_plus_context_elem) {
-  if (recurise_cnt == 0) {
-    FFTS_LOGI("Recurise cnt reduce to 0, not continue to process.");
-    return;
-  }
-  ge::OpDescPtr up_op_desc = up_node->GetOpDesc();
-  if (up_op_desc == nullptr) {
-      return;
-  }
-  bool has_ctx_id = up_op_desc->HasAttr(kContextId);
-  if (IsPhonyOp(up_op_desc) || !has_ctx_id) {
-    FFTS_LOGD("Node name:%s, type:%s, has_ctx_id:%d.", up_op_desc->GetName().c_str(),
-              up_op_desc->GetType().c_str(), has_ctx_id);
-    for (const auto &peer_node : up_node->GetOutAllNodes()) {
-      FFTS_CHECK(peer_node == nullptr, FFTS_LOGW("peer_node is nullptr"), return);
-      FFTS_LOGD("Node name:%s, type:%s, out node name:%s, type:%s.", up_op_desc->GetName().c_str(),
-                up_op_desc->GetType().c_str(), peer_node->GetName().c_str(), peer_node->GetType().c_str());
-      FillComCtxForNode(peer_node, recurise_cnt - 1, sub_ffts_plus_context_elem);
-    }
-    return;
-  }
-
-  if (kHCCLOpType.count(up_op_desc->GetType()) > 0) {
-    return;
-  }
-  uint32_t context_id = 0;
-  if (ge::AttrUtils::GetInt(up_op_desc, kContextId, context_id)) {
-    FFTS_LOGD("Out node name:%s, node type:%s, add succlist context_id:%u.", up_op_desc->GetName().c_str(),
-              up_op_desc->GetType().c_str(), context_id);
-    sub_ffts_plus_context_elem.succ_list.emplace_back(context_id);
-  } else {
-    FFTS_LOGI("Out node name:%s, node type:%s get context id failed.", up_op_desc->GetName().c_str(),
-              up_op_desc->GetType().c_str());
-  }
-
-  return;
-}
-
-
 void FFTSPlusTaskBuilder::FillManualCustomersInfoCommon(const ge::NodePtr &up_node,
                                                         ge::OpDescPtr up_op_desc,
                                                         FftsPlusComCtx_t &sub_ffts_plus_context_elem) const {
@@ -672,7 +673,7 @@ Status FFTSPlusTaskBuilder::FillCustomersInfo(const ge::NodePtr &node, FftsPlusC
 Status FFTSPlusTaskBuilder::GenFftsPlusDependencyInfo(const ge::NodePtr &node,
                                                       vector<FftsPlusComCtx_t> &sub_ffts_plus_context) const {
   FFTS_CHECK_NOTNULL(node);
-  FftsPlusComCtx_t sub_ffts_plus_context_elem = {0};
+  FftsPlusComCtx_t sub_ffts_plus_context_elem = {0, 0, 0, {}};
   FillProducersInfo(node, sub_ffts_plus_context_elem);
   FillCustomersInfo(node, sub_ffts_plus_context_elem, sub_ffts_plus_context);
   return SUCCESS;

@@ -29,6 +29,27 @@ HyperStatus AddDependencyForFFTSOrder(const std::vector<bg::ValueHolderPtr> &ord
   }
   return HyperStatus::Success();
 }
+
+std::vector<uint32_t> ConstructMemoryTypes(const ge::NodePtr &node) {
+  std::vector<uint32_t> input_mem_pool_types;
+  for (const auto &peer_node_and_anchor : node->GetInDataNodesAndAnchors()) {
+    const auto &peer_node = peer_node_and_anchor.first;
+    auto out_index = peer_node_and_anchor.second->GetIdx();
+
+    const auto *mem_pool_types =
+        peer_node->GetOpDesc()->GetExtAttr<std::vector<uint32_t>>(kFtfsMemoryPoolType);
+    if (mem_pool_types != nullptr && mem_pool_types->size() == peer_node->GetAllOutDataAnchorsSize()) {
+      input_mem_pool_types.emplace_back((*mem_pool_types)[out_index]);
+    } else {
+      // only pre node is data, it will be level 1 mem pool, others should have this attr
+      GELOGD("Peer node[%s] has no kFtfsMemoryPoolType attr, as frist memory pool.", peer_node->GetName().c_str());
+      input_mem_pool_types.emplace_back(0);
+    }
+    GELOGD("Node[%s]'s input index[%zu] memory type[%u].",
+           node->GetName().c_str(), input_mem_pool_types.size() - 1, *(input_mem_pool_types.rbegin()));
+  }
+  return input_mem_pool_types;
+}
 }  // namespace
 
 FFTSNodeCalculaterRegistry::NodeCalculater GetNodeCalculater(const ge::NodePtr &node) {
@@ -161,27 +182,6 @@ std::vector<bg::ValueHolderPtr> RedirectLaunchArgs(const bg::ValueHolderPtr args
   auto launch_arg = bg::ValueHolder::CreateDataOutput("RedirectLaunchArgs", {args_para},
                                                       static_cast<size_t>(AllocFFTSArgOutputs::kNum));
   return launch_arg;
-}
-
-std::vector<uint32_t> ConstructMemoryTypes(const ge::NodePtr &node) {
-  std::vector<uint32_t> input_mem_pool_types;
-  for (const auto &peer_node_and_anchor : node->GetInDataNodesAndAnchors()) {
-    const auto &peer_node = peer_node_and_anchor.first;
-    auto out_index = peer_node_and_anchor.second->GetIdx();
-
-    const auto *mem_pool_types =
-        peer_node->GetOpDesc()->GetExtAttr<std::vector<uint32_t>>(kFtfsMemoryPoolType);
-    if (mem_pool_types != nullptr && mem_pool_types->size() == peer_node->GetAllOutDataAnchorsSize()) {
-      input_mem_pool_types.emplace_back((*mem_pool_types)[out_index]);
-    } else {
-      // only pre node is data, it will be level 1 mem pool, others should have this attr
-      GELOGD("Peer node[%s] has no kFtfsMemoryPoolType attr, as frist memory pool.", peer_node->GetName().c_str());
-      input_mem_pool_types.emplace_back(0);
-    }
-    GELOGD("Node[%s]'s input index[%zu] memory type[%u].",
-           node->GetName().c_str(), input_mem_pool_types.size() - 1, *(input_mem_pool_types.rbegin()));
-  }
-  return input_mem_pool_types;
 }
 
 const FFTSNodeConverterRegistry::ConverterRegisterData *GetFFTSNodeConvertData(const ge::NodePtr &node) {

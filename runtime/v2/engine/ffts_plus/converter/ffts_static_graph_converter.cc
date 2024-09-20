@@ -15,6 +15,7 @@
 #include "engine/aicore/fe_rt2_common.h"
 
 namespace gert {
+namespace{
 ge::graphStatus InitStaticFFTSInputs(const ge::ComputeGraphPtr &sub_graph, FFTSLowerInput &inputs,
                                      const LowerInput &lower_input, const bg::ValueHolderPtr task_info) {
   uint32_t window_size = 0;
@@ -110,4 +111,5 @@ LowerResult LoweringFFTSPlusStaticGraph(const ge::NodePtr &node, const LowerInpu
   return *lower_ret;
 }
 REGISTER_NODE_CONVERTER(ge::kFFTSStaticGraphLowerFunc.c_str(), LoweringFFTSPlusStaticGraph);
+}  // namespace
 } // namespace gert

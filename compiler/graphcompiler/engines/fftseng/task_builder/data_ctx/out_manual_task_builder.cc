@@ -238,6 +238,7 @@ Status OutTaskBuilder::FillManualDataCtx(size_t out_anchor_index, const ge::Node
 Status OutTaskBuilder::UpdateInvalidCtxWithMemReuse(const ge::NodePtr &node, int &data_ctx_id,
                                                     const size_t &window_id,
                                                     domi::FftsPlusTaskDef *ffts_plus_task_def) {
+  (void)window_id;
   ge::NodePtr phony_op = nullptr;
   FFTS_LOGD("[GenTsk][DataTsk][UpdateInvalidCtxWithMemReuse][node %s, type %s] UpdateInvalidCtxWithMemReuse enter.",
             node->GetName().c_str(), node->GetType().c_str());

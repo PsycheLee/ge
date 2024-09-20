@@ -41,6 +41,9 @@ struct EdgeLists {
   vector<fe::FusionDataFlow> output_ctrl_edge_list;
 };
 
+Status CheckIfUnknownSubGraph(ge::ComputeGraph& graph, bool &unknown_flag);
+bool IsFullStaticInDynamicGraph(bool unknown_flag, const std::vector<ge::NodePtr> &node_vec);
+
 class FFTSPlusGraphOptimizer : public ge::GraphOptimizer {
  public:
   FFTSPlusGraphOptimizer();

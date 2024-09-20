@@ -59,7 +59,9 @@ void SetL2FusionInfoToNode(ge::OpDescPtr &op_desc_ptr, L2FusionInfoPtr &l2_fusio
 void SetStridedInfoToNode(ge::OpDescPtr& op_desc_ptr, ToOpStructPtr& strided_info_ptr,
                           const string& pointer_key, const string& json_key);
 
-void from_json(const nlohmann::json& json_value, L2FusionData_t& l2_fusion_data);
+void to_json(nlohmann::json& json_value, const rtSmData_t& rtSmData);
+
+void to_json(nlohmann::json& json_value, const rtSmDesc_t& rtSmDesc);
 
 void to_json(nlohmann::json& json_value, const rtSmData_t& rtSmData);
 
@@ -86,6 +88,12 @@ void to_json(nlohmann::json& json_value, const TaskL2FusionInfo_t& task_l2_fusio
 void to_json(nlohmann::json& json_value, const rtSmDesc_t& rtSmDesc);
 
 void to_json(nlohmann::json& json_value, const L2FusionData_t& l2_fusion_data);
+
+void from_json(const nlohmann::json& json_value, rtSmData_t& rtSmData);
+
+void from_json(const nlohmann::json& json_value, rtSmDesc_t& rtSmDesc);
+
+void from_json(const nlohmann::json& json_value, L2FusionData_t& l2_fusion_data);
 
 void from_json(const nlohmann::json& json_value, AxisReduceMap& axis_reduce_map);
 

@@ -41,7 +41,10 @@ AICoreOpsKernelBuilder::AICoreOpsKernelBuilder() {}
 
 AICoreOpsKernelBuilder::~AICoreOpsKernelBuilder() {}
 
-Status AICoreOpsKernelBuilder::Initialize(const std::map<std::string, std::string> &options) { return SUCCESS; }
+Status AICoreOpsKernelBuilder::Initialize(const std::map<std::string, std::string> &options) {
+  (void)options;
+  return SUCCESS;
+}
 
 Status AICoreOpsKernelBuilder::Finalize() { return SUCCESS; }
 

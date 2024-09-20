@@ -34,20 +34,6 @@ const std::string kEngineNameAicpuFfts = "ffts_plus_aicpu_ascend";
 const std::string kEngineNameAicpuTfFfts = "ffts_plus_aicpu_tf";
 constexpr const ge::char_t *kFtfsMemoryPoolType = "_ffts_memory_pool_type";
 constexpr const ge::char_t *kFtfsSubGraphOutputsIndex = "_ffts_subgraph_outputs_index";
-}  // namespace
-
-bg::ValueHolderPtr UpdateAicpuContext(const ge::NodePtr &node, const FFTSLowerInput &lower_input,
-                                      bg::ValueHolderPtr flush_data) {
-  std::vector<uint32_t> ctx_id_vec;
-  (void)ge::AttrUtils::GetListInt(node->GetOpDescBarePtr(), "_context_id_list", ctx_id_vec);
-  auto ctx_holder = bg::CreateContVecHolder(ctx_id_vec);
-  std::vector<bg::ValueHolderPtr> inputs;
-  inputs.emplace_back(flush_data);
-  inputs.emplace_back(ctx_holder);
-  // thread_dim
-  inputs.emplace_back(lower_input.thread_dim);
-  return bg::ValueHolder::CreateSingleDataOutput("AICpuUpdateContext", inputs);
-}
 
 bg::ValueHolderPtr CalAutoThreadParam(const ge::NodePtr &node, const FFTSLowerInput &lower_input,
                                       std::vector<bg::ValueHolderPtr> &thread_ret) {
@@ -67,6 +53,22 @@ bg::ValueHolderPtr CalAutoThreadParam(const ge::NodePtr &node, const FFTSLowerIn
   inputs.emplace_back(thread_ret[static_cast<size_t>(SliceShapeIndex::kNotLastInShapes)]);
   inputs.emplace_back(thread_ret[static_cast<size_t>(SliceShapeIndex::kNotLastOutShapes)]);
   return bg::ValueHolder::CreateSingleDataOutput("AICpuGetAutoThreadParam", inputs);
+}
+
+
+}  // namespace
+
+bg::ValueHolderPtr UpdateAicpuContext(const ge::NodePtr &node, const FFTSLowerInput &lower_input,
+                                      bg::ValueHolderPtr flush_data) {
+  std::vector<uint32_t> ctx_id_vec;
+  (void)ge::AttrUtils::GetListInt(node->GetOpDescBarePtr(), "_context_id_list", ctx_id_vec);
+  auto ctx_holder = bg::CreateContVecHolder(ctx_id_vec);
+  std::vector<bg::ValueHolderPtr> inputs;
+  inputs.emplace_back(flush_data);
+  inputs.emplace_back(ctx_holder);
+  // thread_dim
+  inputs.emplace_back(lower_input.thread_dim);
+  return bg::ValueHolder::CreateSingleDataOutput("AICpuUpdateContext", inputs);
 }
 
 bg::ValueHolderPtr AicpuCalcFftsOutputAllocMem(const std::vector<bg::ValueHolderPtr> &thread_ret, const size_t index) {

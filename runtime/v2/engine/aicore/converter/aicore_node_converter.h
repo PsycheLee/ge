@@ -30,5 +30,7 @@ ge::NodePtr BuildAtomicNode(const ge::NodePtr &origin_node, const bg::AtomicLowe
 bool NeedCheckEmptyOutput(const ge::NodePtr &node);
 bool IsSingleOpScene(const ge::NodePtr &node);
 DfxExeArg GetOpDfxExeArg(const ge::NodePtr &node);
+ge::Status AddDataNodeForAtomic(ge::ComputeGraphPtr &graph, ge::NodePtr &clean_node, size_t output_size);
+LowerResult LoweringStaticAicoreNode(const ge::NodePtr &node, const LowerInput &lower_input);
 }
 #endif  // AIR_CXX_RUNTIME_V2_NODE_CONVERTER_AICORE_NODE_CONVERTER_H_

@@ -58,9 +58,10 @@ class TbeTaskBuilderAdapter : public TaskBuilderAdapter {
 
  private:
   uint32_t block_dim_;
-  Status TbeForward(const uint32_t core_dim, const void *args,
-                    uint32_t args_size, int32_t input_num, const void *x[], int32_t output_num, const void *y[],
-                    int32_t workspace_num, domi::TaskDef &task_def);
+  Status TbeForward(const uint32_t core_dim, const void *args, uint32_t args_size,
+                    int32_t input_num, const void *x[], int32_t x_array_size,
+                    int32_t output_num,const void *y[], int32_t workspace_num,
+                    domi::TaskDef &task_def);
 
   Status SaveTeCoreL2FlowDataForL2Buffer(int32_t input_num, int32_t output_num, uint64_t cur_ptr,
                                          const void *x[], const void *y[],
@@ -79,9 +80,9 @@ class TbeTaskBuilderAdapter : public TaskBuilderAdapter {
 
   void SetInputAddrFromDataBase(const size_t input_index, const int64_t &input_offset);
 
-  Status CheckArrayValue(const void *array[], int32_t num, const string& name) const;
+  Status CheckArrayValue(const void *array[], int32_t x_array_size, int32_t num, const string& name) const;
 
-  Status CheckForForward(const void *args, const void *x[], const void *y[],
+  Status CheckForForward(const void *args, const void *x[], int32_t x_array_size, const void *y[],
                          int32_t input_num, int32_t output_num) const;
 
   Status CheckTensorSize(const ge::GeTensorDesc &tensor_desc, uint32_t i, bool is_input,
@@ -124,6 +125,8 @@ class TbeTaskBuilderAdapter : public TaskBuilderAdapter {
   bool GetUnknownShapeFlag();
 
   void AppendArgsTilingData(vector<void *> &device_addrs);
+
+  void AppendGlobalData(vector<void *> &device_addrs);
 
   void AppendOptInputForBinaryReuse();
 };

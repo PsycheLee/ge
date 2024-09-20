@@ -36,6 +36,8 @@
 #include "graph_optimizer/op_compiler/op_compiler_normal.h"
 #include "graph_optimizer/op_compiler/op_compiler_optune.h"
 #include "graph_optimizer/op_compiler/op_compiler_mstune_before_ub_match.h"
+#include "graph/ge_local_context.h"
+#include "register/optimization_option_registry.h"
 #undef protected
 #undef private
 
@@ -4766,4 +4768,42 @@ TEST_F(UTEST_fusion_engine_fe_graph_optimizer, concat_lxslice_notask_fail) {
       EXPECT_EQ(no_task, false);
     }
   }
+}
+
+TEST_F(UTEST_fusion_engine_fe_graph_optimizer, compile_level_heavy_prop_test1) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  OpDescPtr placeholder1 = std::make_shared<OpDesc>("placeholder1", OP_TYPE_PLACE_HOLDER);
+  OpDescPtr placeholder2 = std::make_shared<OpDesc>("placeholder2", OP_TYPE_PLACE_HOLDER);
+  OpDescPtr mul = std::make_shared<OpDesc>("mul", "Mul");
+  ge::AttrUtils::SetStr(placeholder1, PARENT_OP_TYPE, "Const");
+  ge::AttrUtils::SetStr(placeholder2, ge::ATTR_NAME_PLD_FRONT_NODE_ENGINE_NAME, "DNN_VM_AICPU_ASCEND");
+  placeholder1->AddOutputDesc(ge::GeTensorDesc(ge::GeShape({4, 4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  placeholder2->AddOutputDesc(ge::GeTensorDesc(ge::GeShape({4, 4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  mul->AddInputDesc(ge::GeTensorDesc(ge::GeShape({4, 4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  mul->AddInputDesc(ge::GeTensorDesc(ge::GeShape({4, 4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  mul->AddOutputDesc(ge::GeTensorDesc(ge::GeShape({4, 4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  ge::AttrUtils::SetInt(mul, FE_IMPLY_TYPE, 6);
+  ge::NodePtr pld1 = graph->AddNode(placeholder1);
+  ge::NodePtr pld2 = graph->AddNode(placeholder2);
+  ge::NodePtr mul_node = graph->AddNode(mul);
+  ge::GraphUtils::AddEdge(pld1->GetOutDataAnchor(0), mul_node->GetInDataAnchor(0));
+  ge::GraphUtils::AddEdge(pld2->GetOutDataAnchor(0), mul_node->GetInDataAnchor(1));
+
+  auto fe_graph_optimizer_ptr = std::make_shared<FEGraphOptimizer>(ops_kernel_info_store_ptr_, AI_CORE_NAME);
+  PlatformUtils::Instance().soc_version_ = "Ascend310P3";
+  PlatformUtils::Instance().short_soc_version_ = "Ascend310P";
+  auto reflection_builder_ptr = std::make_shared<ge::RefRelations>();
+  HeavyFormatPropagationPtr heavy_format_propagator =
+      std::make_shared<HeavyFormatPropagation>(AI_CORE_NAME, reflection_builder_ptr);
+
+  ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_[fe::kComLevelO1Opt] = fe::kStrFalse;
+
+  auto ret = fe_graph_optimizer_ptr->HeavyFormatPropagate(*graph, heavy_format_propagator);
+  EXPECT_EQ(ret, fe::SUCCESS);
+
+
+  mul->SetType(ASCEND_QUANT);
+  ret = fe_graph_optimizer_ptr->HeavyFormatPropagate(*graph, heavy_format_propagator);
+  EXPECT_EQ(ret, fe::SUCCESS);
+  ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_.clear();
 }

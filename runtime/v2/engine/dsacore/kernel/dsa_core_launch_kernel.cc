@@ -32,7 +32,6 @@ constexpr size_t kDSAArgsInputAddrSize = 4U;
 constexpr size_t kDSAStatelessAddrSize = 5U;
 constexpr size_t k32Bits = 32U;
 constexpr uint32_t kMask32Bits = 0xFFFFFFFFU;
-}
 
 enum class DsaInfo {
   kSqeData,  //
@@ -182,4 +181,5 @@ ge::graphStatus DsaCoreUpdateSqeArg(KernelContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 REGISTER_KERNEL(UpdateSqeArg).RunFunc(DsaCoreUpdateSqeArg);
+}  // namespace
 }  // namespace gert

@@ -21,6 +21,7 @@
 #include "common/fe_type_utils.h"
 #include "fusion_rule_manager/fusion_rule_parser/fusion_rule_parser_utils.h"
 #include "graph/ge_local_context.h"
+#include "register/pass_option_utils.h"
 #include "register/graph_optimizer/buffer_fusion/buffer_fusion_pass_registry.h"
 #include "register/graph_optimizer/graph_fusion/fusion_pass_manager/fusion_pass_registry.h"
 
@@ -156,6 +157,11 @@ bool FusionConfigParser::GetFusionSwitchByName(const std::string &pass_name, con
   }
 
   // 5. todo: ge.option check if is open
+  bool enable_flag = true;
+  if (ge::PassOptionUtils::CheckIsPassEnabled(pass_name, enable_flag) == ge::GRAPH_SUCCESS) {
+    FE_LOGD("The fusion_pass[%s] switch is [%d] in current level.", pass_name.c_str(), enable_flag);
+    return enable_flag;
+  }
   // 6. check global level
   std::string opt_val;
   (void)ge::GetThreadLocalContext().GetOo().GetValue(kComLevelO1Opt, opt_val);

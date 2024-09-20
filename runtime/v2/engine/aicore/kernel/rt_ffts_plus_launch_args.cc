@@ -19,6 +19,48 @@
 #include "common/plugin/ge_util.h"
 
 namespace gert {
+namespace{
+ge::graphStatus SetDynamicArgsSize(RtFFTSKernelLaunchArgs::ArgsDesc &args_desc, bool is_input, size_t desc_size,
+                                   size_t all_size) {
+  desc_size = desc_size * sizeof(DynDesc);
+  desc_size = ge::MemSizeAlign(desc_size, static_cast<uint32_t>(sizeof(uint64_t)));
+  GELOGD("Calc dynamic %s io desc_size:%zu all_size %zu.", is_input ? "input" : "output", desc_size, all_size);
+  if (is_input) {
+    FE_ASSERT_TRUE(args_desc.SetSize(RtFFTSKernelLaunchArgs::kDyInputsDescData, desc_size));
+    FE_ASSERT_TRUE(args_desc.SetSize(RtFFTSKernelLaunchArgs::kDyInputsHostAddr, all_size));
+  } else {
+    FE_ASSERT_TRUE(args_desc.SetSize(RtFFTSKernelLaunchArgs::kDyOutputsDescData, desc_size));
+    FE_ASSERT_TRUE(args_desc.SetSize(RtFFTSKernelLaunchArgs::kDyOutputsHostAddr, all_size));
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus RedirectLaunchArgs(KernelContext *context) {
+  auto args_para = context->GetInputValue<NodeMemPara*>(static_cast<size_t>(0));
+  FE_ASSERT_NOTNULL(args_para);
+  auto tiling_data = context->GetOutput(static_cast<size_t>(AllocFFTSArgOutputs::kTilingDataBase));
+  FE_ASSERT_NOTNULL(tiling_data);
+  auto tail_tiling_data = context->GetOutput(static_cast<size_t>(AllocFFTSArgOutputs::kTailTilingDataBase));
+  FE_ASSERT_NOTNULL(tail_tiling_data);
+  auto atomic_tiling_data = context->GetOutput(static_cast<size_t>(AllocFFTSArgOutputs::kAtomTilingDataBase));
+  FE_ASSERT_NOTNULL(atomic_tiling_data);
+  auto atomic_tail_tiling_data = context->GetOutput(static_cast<size_t>(AllocFFTSArgOutputs::kAtomTailTilingDataBase));
+  FE_ASSERT_NOTNULL(atomic_tail_tiling_data);
+  GELOGD("Redirect launch args with host addr:%lx.", args_para->host_addr);
+  auto arg = reinterpret_cast<RtFFTSKernelLaunchArgs *>(args_para->host_addr);
+  if (arg->RedirectTilingAddr() != ge::GRAPH_SUCCESS) {
+    GELOGE(ge::FAILED, "Args redirect tiling addr failed.");
+    return ge::GRAPH_FAILED;
+  }
+  tiling_data->Set(&arg->GetTilingData(), nullptr);
+  tail_tiling_data->Set(&arg->GetTailTilingData(), nullptr);
+  atomic_tiling_data->Set(&arg->GetAtomTilingData(), nullptr);
+  atomic_tail_tiling_data->Set(&arg->GetAtomTailTilingData(), nullptr);
+  return ge::GRAPH_SUCCESS;
+}
+REGISTER_KERNEL(RedirectLaunchArgs).RunFunc(RedirectLaunchArgs);
+} // namespace
+
 std::unique_ptr<uint8_t[]> RtFFTSKernelLaunchArgs::ComputeNodeDesc::Create(size_t &total_size) {
   total_size = sizeof(ComputeNodeDesc);
   auto holder = ge::MakeUnique<uint8_t[]>(total_size);
@@ -70,21 +112,6 @@ ge::graphStatus RtFFTSKernelLaunchArgs::CalcAtomicArgsSize(const RtFFTSKernelLau
     return ge::GRAPH_FAILED;
   }
   GELOGD("Add atomic tiling size:%zu, args size:%zu.", tiling_data_size, args_size);
-  return ge::GRAPH_SUCCESS;
-}
-
-ge::graphStatus SetDynamicArgsSize(RtFFTSKernelLaunchArgs::ArgsDesc &args_desc, bool is_input, size_t desc_size,
-                                   size_t all_size) {
-  desc_size = desc_size * sizeof(DynDesc);
-  desc_size = ge::MemSizeAlign(desc_size, static_cast<uint32_t>(sizeof(uint64_t)));
-  GELOGD("Calc dynamic %s io desc_size:%zu all_size %zu.", is_input ? "input" : "output", desc_size, all_size);
-  if (is_input) {
-    FE_ASSERT_TRUE(args_desc.SetSize(RtFFTSKernelLaunchArgs::kDyInputsDescData, desc_size));
-    FE_ASSERT_TRUE(args_desc.SetSize(RtFFTSKernelLaunchArgs::kDyInputsHostAddr, all_size));
-  } else {
-    FE_ASSERT_TRUE(args_desc.SetSize(RtFFTSKernelLaunchArgs::kDyOutputsDescData, desc_size));
-    FE_ASSERT_TRUE(args_desc.SetSize(RtFFTSKernelLaunchArgs::kDyOutputsHostAddr, all_size));
-  }
   return ge::GRAPH_SUCCESS;
 }
 
@@ -386,29 +413,4 @@ std::unique_ptr<uint8_t[]> RtFFTSKernelLaunchArgs::Create(const ge::NodePtr &nod
   size = total_size;
   return holder;
 }
-
-ge::graphStatus RedirectLaunchArgs(KernelContext *context) {
-  auto args_para = context->GetInputValue<NodeMemPara*>(static_cast<size_t>(0));
-  FE_ASSERT_NOTNULL(args_para);
-  auto tiling_data = context->GetOutput(static_cast<size_t>(AllocFFTSArgOutputs::kTilingDataBase));
-  FE_ASSERT_NOTNULL(tiling_data);
-  auto tail_tiling_data = context->GetOutput(static_cast<size_t>(AllocFFTSArgOutputs::kTailTilingDataBase));
-  FE_ASSERT_NOTNULL(tail_tiling_data);
-  auto atomic_tiling_data = context->GetOutput(static_cast<size_t>(AllocFFTSArgOutputs::kAtomTilingDataBase));
-  FE_ASSERT_NOTNULL(atomic_tiling_data);
-  auto atomic_tail_tiling_data = context->GetOutput(static_cast<size_t>(AllocFFTSArgOutputs::kAtomTailTilingDataBase));
-  FE_ASSERT_NOTNULL(atomic_tail_tiling_data);
-  GELOGD("Redirect launch args with host addr:%lx.", args_para->host_addr);
-  auto arg = reinterpret_cast<RtFFTSKernelLaunchArgs *>(args_para->host_addr);
-  if (arg->RedirectTilingAddr() != ge::GRAPH_SUCCESS) {
-    GELOGE(ge::FAILED, "Args redirect tiling addr failed.");
-    return ge::GRAPH_FAILED;
-  }
-  tiling_data->Set(&arg->GetTilingData(), nullptr);
-  tail_tiling_data->Set(&arg->GetTailTilingData(), nullptr);
-  atomic_tiling_data->Set(&arg->GetAtomTilingData(), nullptr);
-  atomic_tail_tiling_data->Set(&arg->GetAtomTailTilingData(), nullptr);
-  return ge::GRAPH_SUCCESS;
-}
-REGISTER_KERNEL(RedirectLaunchArgs).RunFunc(RedirectLaunchArgs);
 }  // namespace gert

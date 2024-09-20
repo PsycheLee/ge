@@ -23,6 +23,23 @@
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "register/op_ext_gentask_registry.h"
 namespace ffts {
+namespace{
+void PrintCtxPathContent(uint32_t type, FftsPlusContextPath &ctx_path) {
+  FFTS_LOGD("Ctx_path content: ctx_id:%u, type:%u, pre_cnt:%u, policy_pri:%d, max_pre_index:%d,"
+            "pre_list size:%zu, cmo_list size:%zu, label_list size:%zu, succ_list size:%zu",
+            ctx_path.ctx_id, type, ctx_path.pre_cnt, ctx_path.policy_pri, ctx_path.max_pre_index,
+            ctx_path.pre_list.size(), ctx_path.cmo_list.size(), ctx_path.label_list.size(), ctx_path.succ_list.size());
+  LoopPrintIntergerVec(ctx_path.pre_list, "PrintCtxPathContent Ctx_path content: ctx_id:%u, pre_list:",
+                       ctx_path.ctx_id);
+  LoopPrintIntergerVec(ctx_path.cmo_list, "PrintCtxPathContent Ctx_path content: ctx_id:%u, cmo_list:",
+                       ctx_path.ctx_id);
+  LoopPrintIntergerVec(ctx_path.label_list, "PrintCtxPathContent Ctx_path content: ctx_id:%u, label_list:",
+                       ctx_path.ctx_id);
+  LoopPrintIntergerVec(ctx_path.succ_list, "PrintCtxPathContent Ctx_path content: ctx_id:%u, succ_list:",
+                       ctx_path.ctx_id);
+}
+} // namespace
+
 const std::string kFFTSPlusCoreName = "ffts_plus";
 const uint64_t max_preload_context_num = 1000;
 constexpr uint32_t kUInt8Max = 255;
@@ -63,6 +80,7 @@ FFTSPlusOpsKernelBuilder::FFTSPlusOpsKernelBuilder() {}
 FFTSPlusOpsKernelBuilder::~FFTSPlusOpsKernelBuilder() {}
 
 Status FFTSPlusOpsKernelBuilder::Initialize(const std::map<std::string, std::string> &options) {
+  (void)options;
   FFTS_LOGI("Begin to init FFTSPlusOpsKernelBuilder.");
   if (GetPlatformFFTSMode() != FFTSMode::FFTS_MODE_FFTS_PLUS) {
     FFTS_LOGW("FFTSPlusOpsKernelBuilder ffts_plus flag is 0");
@@ -117,6 +135,7 @@ Status FFTSPlusOpsKernelBuilder::Finalize() {
 }
 
 Status FFTSPlusOpsKernelBuilder::CalcOpRunningParam(ge::Node &node) {
+  (void)node;
   return SUCCESS;
 }
 
@@ -204,21 +223,6 @@ Status FFTSPlusOpsKernelBuilder::InitLibPath() {
   }
   FFTS_LOGD("The real path of lib is: %s", lib_path_.c_str());
   return SUCCESS;
-}
-
-void PrintCtxPathContent(uint32_t type, FftsPlusContextPath &ctx_path) {
-  FFTS_LOGD("Ctx_path content: ctx_id:%u, type:%u, pre_cnt:%u, policy_pri:%d, max_pre_index:%d,"
-            "pre_list size:%zu, cmo_list size:%zu, label_list size:%zu, succ_list size:%zu",
-            ctx_path.ctx_id, type, ctx_path.pre_cnt, ctx_path.policy_pri, ctx_path.max_pre_index,
-            ctx_path.pre_list.size(), ctx_path.cmo_list.size(), ctx_path.label_list.size(), ctx_path.succ_list.size());
-  LoopPrintIntergerVec(ctx_path.pre_list, "PrintCtxPathContent Ctx_path content: ctx_id:%u, pre_list:",
-                       ctx_path.ctx_id);
-  LoopPrintIntergerVec(ctx_path.cmo_list, "PrintCtxPathContent Ctx_path content: ctx_id:%u, cmo_list:",
-                       ctx_path.ctx_id);
-  LoopPrintIntergerVec(ctx_path.label_list, "PrintCtxPathContent Ctx_path content: ctx_id:%u, label_list:",
-                       ctx_path.ctx_id);
-  LoopPrintIntergerVec(ctx_path.succ_list, "PrintCtxPathContent Ctx_path content: ctx_id:%u, succ_list:",
-                       ctx_path.ctx_id);
 }
 
 Status FFTSPlusOpsKernelBuilder::SetSingleCtxPolicyPri(uint32_t type, domi::FftsPlusCtxDef *ffts_plus_ctx_def,

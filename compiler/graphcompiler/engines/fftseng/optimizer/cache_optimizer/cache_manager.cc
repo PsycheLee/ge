@@ -185,7 +185,7 @@ void CacheManager::SetPersistScopeIds(const ge::NodePtr &node, PartitionToDataNo
   }
 }
 
-void SetPersistAttr(const ge::NodePtr &node, int64_t max_cache_size, uint32_t persist_id) {
+static void SetPersistAttr(const ge::NodePtr &node, int64_t max_cache_size, uint32_t persist_id) {
   auto owner_sub_graph = node->GetOwnerComputeGraph();
   FFTS_CHECK(owner_sub_graph == nullptr, FFTS_LOGW("owner_sub_graph is nullptr."), return);
   auto function_node = owner_sub_graph->GetParentNode();
@@ -261,7 +261,7 @@ void CacheManager::HandleCachePersist(ge::NodePtr &node) {
   }
 }
 
-bool IsForwardWardOp(const ge::OpDescPtr &op) {
+static bool IsForwardWardOp(const ge::OpDescPtr &op) {
   bool backward = false;
   (void)ge::AttrUtils::GetBool(op, kBackWard, backward);
   if (!backward && op->GetName().find(kGradients) == string::npos &&
@@ -272,7 +272,7 @@ bool IsForwardWardOp(const ge::OpDescPtr &op) {
   return false;
 }
 
-bool IsFirstSliceOp(const ge::OpDescPtr &op) {
+static bool IsFirstSliceOp(const ge::OpDescPtr &op) {
   ffts::ThreadSliceMapPtr slice_info_ptr = nullptr;
   slice_info_ptr = op->TryGetExtAttr(kAttrSgtStructInfo, slice_info_ptr);
   if (slice_info_ptr == nullptr) {
@@ -285,7 +285,7 @@ bool IsFirstSliceOp(const ge::OpDescPtr &op) {
   return false;
 }
 
-void SetPrefetchInThreadScope(const ge::OpDescPtr &op, const ge::NodePtr &peer_node,
+static void SetPrefetchInThreadScope(const ge::OpDescPtr &op, const ge::NodePtr &peer_node,
                               const size_t &i, size_t data_size, uint64_t &prefetch_enable_bm) {
   if (data_size > Configuration::Instance().GetInnerPrefetchDataSizeUpperTh() ||
       data_size < Configuration::Instance().GetInnerPrefetchDataSizeLowerTh()) {
@@ -306,7 +306,7 @@ void SetPrefetchInThreadScope(const ge::OpDescPtr &op, const ge::NodePtr &peer_n
   }
 }
 
-bool NeedOutterPrefetch(const ge::NodePtr &node, const ge::NodePtr &peer_node, size_t data_size) {
+static bool NeedOutterPrefetch(const ge::NodePtr &node, const ge::NodePtr &peer_node, size_t data_size) {
   if (data_size > Configuration::Instance().GetOuterPrefetchDataSizeUpperTh() ||
       data_size < Configuration::Instance().GetOuterPrefetchDataSizeLowerTh()) {
     FFTS_LOGD("Cannot do prefetch for outer input node %s and peer %s, size %zu.",
@@ -340,7 +340,7 @@ bool NeedOutterPrefetch(const ge::NodePtr &node, const ge::NodePtr &peer_node, s
   return false;
 }
 
-Status SetPrefetchBitmap(const ge::NodePtr &node) {
+static Status SetPrefetchBitmap(const ge::NodePtr &node) {
   FFTS_CHECK_NOTNULL(node);
   uint32_t curr_id = 0;
   auto node_name = node->GetName();
@@ -395,7 +395,8 @@ Status SetPrefetchBitmap(const ge::NodePtr &node) {
   return SUCCESS;
 }
 
-bool IsSubGraphBoundary(const ge::NodePtr &phony_concat, uint32_t curr_id) {
+static bool IsSubGraphBoundary(const ge::NodePtr &phony_concat, uint32_t curr_id) {
+  (void)curr_id;
   if (!IsPhonyOp(phony_concat->GetOpDesc())) {
     return false;
   }
@@ -425,7 +426,7 @@ const uint64_t kRightShift8 = 8;
 const uint64_t kRightShift16 = 16;
 const uint64_t kRightShift32 = 32;
 
-uint64_t CountBits(uint64_t x)
+static uint64_t CountBits(uint64_t x)
 {
   x -= (x >> kRightShift1) & kM1;
   x = (x & kM2) + ((x >> kRightShift2) & kM2);
@@ -436,7 +437,7 @@ uint64_t CountBits(uint64_t x)
   return x & 0x7f;
 }
 
-void SetWriteBackInThreadScope(const ge::NodePtr &node, const ge::NodePtr &peer_in_node,
+static void SetWriteBackInThreadScope(const ge::NodePtr &node, const ge::NodePtr &peer_in_node,
                                const size_t &i, CACHE_OPERATION &operation) {
   bool backward_peer_in = false;
   (void)ge::AttrUtils::GetBool(peer_in_node->GetOpDesc(), kBackWard, backward_peer_in);
@@ -451,7 +452,7 @@ void SetWriteBackInThreadScope(const ge::NodePtr &node, const ge::NodePtr &peer_
   }
 }
 
-void CheckInnerWriteBackCount(const ge::NodePtr &node, uint64_t &write_back_bm,
+static void CheckInnerWriteBackCount(const ge::NodePtr &node, uint64_t &write_back_bm,
                               uint64_t &inner_write_back_bm, uint64_t &invalidate_bm) {
   uint64_t inner_write_back_counts = CountBits(inner_write_back_bm);
   FFTS_LOGD("Inner write back counts are %lu.",
@@ -467,7 +468,7 @@ void CheckInnerWriteBackCount(const ge::NodePtr &node, uint64_t &write_back_bm,
   (void)ge::AttrUtils::SetInt(node->GetOpDesc(), kInvalidateBm, invalidate_bm);
 }
 
-bool IsInputOnlyOneData(const ge::NodePtr &node) {
+static bool IsInputOnlyOneData(const ge::NodePtr &node) {
   auto in_data_nodes = node->GetInDataNodes();
   if (in_data_nodes.size() == 1 && IsRootGraphData(in_data_nodes.at(0)->GetType())) {
     return true;
@@ -476,11 +477,11 @@ bool IsInputOnlyOneData(const ge::NodePtr &node) {
   return false;
 }
 
-Status GetCmoTypeForPeerIns(const ge::NodePtr &node,
-                            const size_t &i,
-                            const uint32_t &curr_id,
-                            const bool &input_only_one_data,
-                            CACHE_OPERATION &operation) {
+static Status GetCmoTypeForPeerIns(const ge::NodePtr &node,
+                                   const size_t &i,
+                                   const uint32_t &curr_id,
+                                   const bool &input_only_one_data,
+                                   CACHE_OPERATION &operation) {
   auto out_anchor = node->GetOutDataAnchor((static_cast<int>(i)));
   if (out_anchor == nullptr) {
     return NOT_CHANGED;
@@ -562,7 +563,7 @@ Status GetCmoTypeForPeerIns(const ge::NodePtr &node,
   return SUCCESS;
 }
 
-Status SetInvalidateAndWriteBack(const ge::NodePtr &node) {
+static Status SetInvalidateAndWriteBack(const ge::NodePtr &node) {
   uint32_t curr_id = 0;
   if (!ge::AttrUtils::GetInt(node->GetOpDesc(), ge::ATTR_NAME_THREAD_SCOPE_ID, curr_id)) {
     return SUCCESS;

@@ -12,10 +12,7 @@
 #include "common/string_utils.h"
 
 namespace ffts {
-CollectionOpsTaskBuilder::CollectionOpsTaskBuilder() {}
-
-CollectionOpsTaskBuilder::~CollectionOpsTaskBuilder() {}
-
+namespace {
 Status FillHCCLCtxDef(const domi::FftsPlusCtxDef &hccl_sub_task, domi::FftsPlusCtxDef *ffts_plus_ctx_def,
                       std::map<int64_t, int32_t> &subtask_input_cnt, int32_t &index,
                       vector<FftsPlusComCtx_t> &sub_ffts_plus_context)
@@ -87,6 +84,11 @@ Status ModifyHCCLInputNodeSuccList(const ge::NodePtr &node, std::map<int64_t, in
   }
   return SUCCESS;
 }
+}  // namespace
+
+CollectionOpsTaskBuilder::CollectionOpsTaskBuilder() {}
+
+CollectionOpsTaskBuilder::~CollectionOpsTaskBuilder() {}
 
 void CollectionOpsTaskBuilder::GetSubtaskInputCnt(const std::vector<std::vector<int64_t>> &adjacency_list,
                                                   std::map<int64_t, int32_t> &subtask_input_cnt) const {

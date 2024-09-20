@@ -11,6 +11,7 @@
 #include "inc/ffts_utils.h"
 
 namespace ffts {
+namespace {
 const uint32_t kDimIndex = 2;
 
 Status Block2DataCtxParam(const Block &block, int64_t dtype_size, int64_t burst_len,
@@ -142,26 +143,6 @@ Status DimensionMerge(const std::vector<int64_t> &shape,
   return SUCCESS;
 }
 
-Status MemorySlice::GenerateDataCtxParam(const std::vector<int64_t> &shape,
-                                         const std::vector<DimRange> &slice,
-                                         ge::DataType dtype, int64_t burst_len,
-                                         std::vector<DataContextParam> &data_ctx) {
-  Block block;
-  if (DimensionMerge(shape, slice, block) != SUCCESS) {
-    return FAILED;
-  } else {
-    auto iter = DATATYPE_SIZE_MAP.find(dtype);
-    if (iter == DATATYPE_SIZE_MAP.end()) {
-      FFTS_LOGD("Data type %u is not found in DATATYPE_SIZE_MAP.", dtype);
-      return FAILED;
-    }
-    int64_t dtype_size = iter->second;
-    FFTS_LOGD("Burst len and data type size is %ld and %ld.", burst_len, dtype_size);
-    (void)Block2DataCtxParam(block, dtype_size, burst_len, data_ctx);
-  }
-  return SUCCESS;
-}
-
 Status GetPeerNodeAndOutIdx(const ge::NodePtr &ori_node, int32_t ori_index,
                             ge::NodePtr &peer_node, int32_t &peer_index) {
   auto in_anchor = ori_node->GetInDataAnchor(ori_index);
@@ -233,6 +214,27 @@ Status GetSliceList(const ge::NodePtr &node, int index, bool is_input, ge::GeTen
       }
       slice_list.push_back(slice_info_ptr->output_tensor_slice[last_index][index]);
     }
+  }
+  return SUCCESS;
+}
+}  // namespace
+
+Status MemorySlice::GenerateDataCtxParam(const std::vector<int64_t> &shape,
+                                         const std::vector<DimRange> &slice,
+                                         ge::DataType dtype, int64_t burst_len,
+                                         std::vector<DataContextParam> &data_ctx) {
+  Block block;
+  if (DimensionMerge(shape, slice, block) != SUCCESS) {
+    return FAILED;
+  } else {
+    auto iter = DATATYPE_SIZE_MAP.find(dtype);
+    if (iter == DATATYPE_SIZE_MAP.end()) {
+      FFTS_LOGD("Data type %u is not found in DATATYPE_SIZE_MAP.", dtype);
+      return FAILED;
+    }
+    int64_t dtype_size = iter->second;
+    FFTS_LOGD("Burst len and data type size is %ld and %ld.", burst_len, dtype_size);
+    (void)Block2DataCtxParam(block, dtype_size, burst_len, data_ctx);
   }
   return SUCCESS;
 }

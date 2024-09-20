@@ -49,8 +49,9 @@ Status Mixl2ModeTaskBuilder::GenFftsPlusContextId(ge::ComputeGraph &sgt_graph,
   return SUCCESS;
 }
 
-void GenerateAtomicCtx(const ge::NodePtr node, const std::vector<ge::NodePtr> &memset_nodes,
+static void GenerateAtomicCtx(const ge::NodePtr node, const std::vector<ge::NodePtr> &memset_nodes,
                        domi::FftsPlusTaskDef *ffts_plus_task_def) {
+  (void)node;
   if (memset_nodes.empty()) {
     return;
   }

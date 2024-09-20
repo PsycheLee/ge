@@ -82,6 +82,8 @@ class FFTSPlusTaskBuilder {
   Status GenerateTaskDef(const ge::NodePtr &node, domi::FftsPlusTaskDef *ffts_plus_task_def);
 
   virtual Status GenContextDef(const ge::NodePtr &node, domi::FftsPlusTaskDef *ffts_plus_task_def) {
+    (void)node;
+    (void)ffts_plus_task_def;
     return SUCCESS;
   };
 

@@ -36,6 +36,11 @@ class DataTaskBuilder : public FFTSPlusTaskBuilder {
 
   virtual Status FillManualDataCtx(size_t out_anchor_index, const ge::NodePtr &node, const DataContextParam &param,
                                    domi::FftsPlusTaskDef *ffts_plus_task_def, domi::FftsPlusDataCtxDef *data_ctx_def) {
+    (void)out_anchor_index;
+    (void)node;
+    (void)param;
+    (void)ffts_plus_task_def;
+    (void)data_ctx_def;
     return SUCCESS;
   };
 
@@ -44,11 +49,21 @@ class DataTaskBuilder : public FFTSPlusTaskBuilder {
   virtual Status FillAutoDataCtx(size_t out_anchor_index, const ge::NodePtr &node,
                                  const std::vector<DataContextParam> &params, domi::FftsPlusTaskDef *ffts_plus_task_def,
                                  domi::FftsPlusDataCtxDef *data_ctx_def, const size_t &window_id) {
+    (void)out_anchor_index;
+    (void)node;
+    (void)params;
+    (void)ffts_plus_task_def;
+    (void)data_ctx_def;
+    (void)window_id;
     return SUCCESS;
   };
 
   virtual Status UpdateInvalidCtxWithMemReuse(const ge::NodePtr &node, int &data_ctx_id, const size_t &window_id,
                                               domi::FftsPlusTaskDef *ffts_plus_task_def) {
+    (void)node;
+    (void)data_ctx_id;
+    (void)window_id;
+    (void)ffts_plus_task_def;
     return SUCCESS;
   }
   Status GenDynamicDataCtxDef(const ge::NodePtr &node, domi::FftsPlusTaskDef *ffts_plus_task_def);
@@ -57,6 +72,11 @@ class DataTaskBuilder : public FFTSPlusTaskBuilder {
                                     domi::FftsPlusTaskDef *ffts_plus_task_def,
                                     const rtFftsPlusContextType_t &context_type,
                                     const vector<uint32_t> &context_id_list) {
+    (void)out_anchor_index;
+    (void)node;
+    (void)ffts_plus_task_def;
+    (void)context_type;
+    (void)context_id_list;
     return SUCCESS;
   };
 
@@ -132,6 +152,5 @@ class DataTaskBuilder : public FFTSPlusTaskBuilder {
 
   int64_t burst_len_ = 0;
 };
-
 }  // namespace ffts
 #endif // FFTS_ENGINE_TASK_BUILDER_MODE_DATA_TASK_BUILDER_H_
