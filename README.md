@@ -134,6 +134,8 @@ some-path-name
     │   └── abseil-cpp-20220623.1.tar.gz
     ├── benchmark
     │   └── v1.5.5.tar.gz
+    ├── boost
+    │   └── boost_1_82_0.tar.gz
     ├── cares
     │   └── c-ares-cares-1_18_1.tar.gz
     ├── ge_gtest
@@ -153,6 +155,8 @@ some-path-name
     │   └── v2.10.3.tar.gz
     ├── re2
     │   └── re2-2021-11-01.tar.gz
+    ├── symengine
+    │   └── v0.10.1.zip
     └── zlib
         └── zlib-v1.2.13.tar.gz
 ```

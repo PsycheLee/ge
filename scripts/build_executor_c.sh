@@ -156,7 +156,7 @@ rm -f ${OUTPUT_PATH}/libgtest*.so
 rm -f ${OUTPUT_PATH}/lib*_stub.so
 
 chmod -R 750 ${OUTPUT_PATH}
-OUTPUT_SO_LIST=`find ${OUTPUT_PATH} -name "*.so*" -print0 | xargs -0`
+OUTPUT_SO_LIST=$(find ${OUTPUT_PATH} -name "*.so*" -print0 | xargs -0)
 if [ -n "${OUTPUT_SO_LIST}" ]; then
     chmod 500 ${OUTPUT_SO_LIST}
 fi
