@@ -326,7 +326,7 @@ TEST_F(StestScatteredCollection, mixl2_with_args_format_graph_load_and_success) 
     EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
-  HiddenInputFuncRegistry::GetInstance().type_to_funcs_.clear();
+  HiddenInputsFuncRegistry::GetInstance().type_to_funcs_.clear();
   RuntimeStub::Reset();
 }
 
@@ -500,7 +500,7 @@ TEST_F(StestScatteredCollection, mixl2_mem_check_success) {
     EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
-  HiddenInputFuncRegistry::GetInstance().type_to_funcs_.clear();
+  HiddenInputsFuncRegistry::GetInstance().type_to_funcs_.clear();
   RuntimeStub::Reset();
 }
 
@@ -656,7 +656,7 @@ TEST_F(StestScatteredCollection, ifa_aicore_with_args_format_graph_load_and_succ
     EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
-  HiddenInputFuncRegistry::GetInstance().type_to_funcs_.clear();
+  HiddenInputsFuncRegistry::GetInstance().type_to_funcs_.clear();
   RuntimeStub::Reset();
 }
 
@@ -830,7 +830,7 @@ TEST_F(StestScatteredCollection, ifa_aicore_with_tiling_sink_graph_load_and_succ
     EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
-  HiddenInputFuncRegistry::GetInstance().type_to_funcs_.clear();
+  HiddenInputsFuncRegistry::GetInstance().type_to_funcs_.clear();
   RuntimeStub::Reset();
 }
 
@@ -1019,7 +1019,7 @@ TEST_F(StestScatteredCollection, mc2kernel_runtime_tiling_success) {
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   RuntimeStub::Reset();
-  HiddenInputFuncRegistry::GetInstance().type_to_funcs_.clear();
+  HiddenInputsFuncRegistry::GetInstance().type_to_funcs_.clear();
 }
 
 TEST_F(StestScatteredCollection, mc2kernel_graph_load_and_success) {
@@ -1164,7 +1164,7 @@ TEST_F(StestScatteredCollection, mc2kernel_graph_load_and_success) {
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
   RuntimeStub::Reset();
-  HiddenInputFuncRegistry::GetInstance().type_to_funcs_.clear();
+  HiddenInputsFuncRegistry::GetInstance().type_to_funcs_.clear();
 }
 }  // namespace ge
 

@@ -3730,7 +3730,7 @@ TEST_F(UtestFftsPlusTaskInfo, load_mixl2_with_args_format_successfully) {
   auto cust_to_relevant = task_info.ffts_flus_args_helper_->cust_to_relevant_offset_;
   std::map<uint64_t, uint64_t> golden = {{0, 2}, {1, 22}, {2, 23}, {3, 32}, {4, 33}, {6, 6}, {7, 42}, {8, 43}};
   EXPECT_EQ(golden, cust_to_relevant);
-  HiddenInputFuncRegistry::GetInstance().type_to_funcs_.clear();
+  HiddenInputsFuncRegistry::GetInstance().type_to_funcs_.clear();
   task_info.Release();
   rtStreamDestroy(stream);
 }
