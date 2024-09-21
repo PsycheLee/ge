@@ -4177,14 +4177,14 @@ Status DavinciModel::BuildOutputShapeInfo(const size_t output_idx, std::vector<i
   return SUCCESS;
 }
 
-void DavinciModel::GeShapeAsRtShape(const ge::GeShape &ge_shape, gert::Shape &gert_shape) {
+void DavinciModel::GeShapeAsRtShape(const ge::GeShape &ge_shape, gert::Shape &gert_shape) const {
   gert_shape.SetDimNum(ge_shape.GetDims().size());
   for (size_t i = 0U; i < ge_shape.GetMutableDims().size(); ++i) {
     gert_shape.SetDim(i, ge_shape.GetDim(i));
   }
 }
 
-std::vector<int64_t> DavinciModel::GetGertTensorDims(gert::Shape &gert_shape) {
+std::vector<int64_t> DavinciModel::GetGertTensorDims(gert::Shape &gert_shape) const {
   std::vector<int64_t> dims;
   size_t dim_num = gert_shape.GetDimNum();
   dims.resize(dim_num);
@@ -5368,7 +5368,8 @@ void DavinciModel::CreateMultiBatchDataBuffer(std::vector<DataBuffer> &blobs) {
   blobs.push_back(data);
 }
 
-void DavinciModel::GetGeTensorBlobs(InputData &input_data, const std::vector<GeTensor> &input_tensor) {
+void DavinciModel::GetGeTensorBlobs(InputData &input_data,
+  const std::vector<GeTensor> &input_tensor) const {
   if (input_data.blobs.size() == 0) {
       input_data.blobs.resize(input_tensor.size());
       for (size_t i = 0U; i < input_tensor.size(); i++) {
@@ -5381,7 +5382,7 @@ void DavinciModel::GetGeTensorBlobs(InputData &input_data, const std::vector<GeT
     }
 }
 
-std::vector<int64_t> DavinciModel::GetTensorDims(const gert::Shape &shape) {
+std::vector<int64_t> DavinciModel::GetTensorDims(const gert::Shape &shape) const {
   std::vector<int64_t> dims;
   size_t dimNum = shape.GetDimNum();
   dims.resize(dimNum);
@@ -5393,7 +5394,8 @@ std::vector<int64_t> DavinciModel::GetTensorDims(const gert::Shape &shape) {
   return dims;
 }
 
-void DavinciModel::GetGeTensorBlobs(InputData &input_data, const std::vector<gert::Tensor> &input_tensor) {
+void DavinciModel::GetGeTensorBlobs(InputData &input_data,
+  const std::vector<gert::Tensor> &input_tensor) const {
   if (input_data.blobs.size() == 0) {
       input_data.blobs.resize(input_tensor.size());
       for (size_t i = 0U; i < input_tensor.size(); i++) {

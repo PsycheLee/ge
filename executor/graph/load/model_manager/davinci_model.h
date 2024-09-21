@@ -260,7 +260,7 @@ class DavinciModel {
                        const std::vector<gert::Tensor> &output_tensor);
 
   void GetGeTensorBlobs(InputData &input_data,
-                        const std::vector<gert::Tensor> &input_tensor);
+                        const std::vector<gert::Tensor> &input_tensor) const;
 
   Status UpdateAllNodeArgs(const InputData &input_data, const OutputData &output_data,
                            const std::vector<gert::Tensor> &input_tensor,
@@ -281,13 +281,13 @@ class DavinciModel {
   Status CopyOutputForNoZeroCopy(const std::vector<gert::Tensor> &output_tensor,
                                  const std::map<uint32_t, MemAllocationSlice> &copy_infos);
 
-  std::vector<int64_t> GetTensorDims(const gert::Shape &shape);
+  std::vector<int64_t> GetTensorDims(const gert::Shape &shape) const;
 
   void UpdateOutputTensorShape(std::vector<gert::Tensor> &output_tensor);
 
-  void GeShapeAsRtShape(const ge::GeShape &ge_shape, gert::Shape &gert_shape);
+  void GeShapeAsRtShape(const ge::GeShape &ge_shape, gert::Shape &gert_shape) const;
 
-  std::vector<int64_t> GetGertTensorDims(gert::Shape &gert_shape);
+  std::vector<int64_t> GetGertTensorDims(gert::Shape &gert_shape) const;
 
   void GenNoFrozenInputIndexes(std::unordered_set<uint32_t>& frozen_input_indexes);
 
@@ -886,7 +886,7 @@ class DavinciModel {
 
   void FreeInnerFeatureMapMem();
 
-  void GetGeTensorBlobs(InputData &input_data, const std::vector<GeTensor> &input_tensor);
+  void GetGeTensorBlobs(InputData &input_data, const std::vector<GeTensor> &input_tensor) const;
 
   Status HandleInputData(InputData &input_data);
 
