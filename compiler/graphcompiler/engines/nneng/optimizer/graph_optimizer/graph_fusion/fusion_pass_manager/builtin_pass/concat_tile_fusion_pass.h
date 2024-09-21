@@ -70,7 +70,7 @@ private:
                       ge::ComputeGraph &graph, const ge::OpDescPtr &replace_concat_node,
                       const std::vector<std::vector<ge::NodePtr>> &sorted_nodes,
                       std::vector<std::pair<int32_t, ge::NodePtr>> &concat_node_peer_output_nodes);                                          
-  bool GetConcatDim(const ge::NodePtr &concat_node);
+  bool GetConcatDim(const ge::NodePtr &concat_node, const int32_t &indx);
   Status ParseConcatNode(const ge::NodePtr &node);
   Status ReplaceConcatNodeAddOutputs(ge::OpDescPtr &replace_concat_node, const ge::NodePtr &concat_node,
                                      bool &is_only_op,
@@ -80,10 +80,10 @@ private:
           std::vector<ge::OutDataAnchorPtr> &concat_node_peer_output_anchors,
           std::vector<ge::InDataAnchorPtr> &concat_node_peer_input_anchors);
   Status GetShapeLimited(const ge::DataType &data_type);
-  bool GetConcatConstantNode(const ge::NodePtr &concat_node);
+  bool GetConcatConstantNode(const ge::NodePtr &concat_node, int32_t &indx);
   Status RemoveTileEdge(vector<ge::NodePtr> &src_nodes, vector<ge::NodePtr> &dst_nodes,
                         const ge::NodePtr &concat_node);
-  Status ConcatAddConcatDimsInfo(const ge::NodePtr &new_concat_node);
+  Status ConcatAddConcatDimsInfo(const ge::NodePtr &new_concat_node, std::vector<ge::NodePtr> &tile_inputs);
   Status AddConcatDim(const ge::OpDescPtr &replace_concat_node);
   Status AddConcatNode(const ge::NodePtr &concat_node, const ge::OpDescPtr &concat_tile,
                        const ge::NodePtr &tile_node, const std::vector<ge::NodePtr> tile_inputs);
@@ -92,7 +92,7 @@ private:
                       std::vector<std::vector<ge::NodePtr>> &sorted_nodes);
   Status UpdateConcatTileTensor(ge::OpDescPtr &new_concat_op_desc, ge::NodePtr &tile_node,
                                 const int64_t &concat_shape, const int64_t &concat_ori_shape,
-                                ge::GeTensorDescPtr &tile_input_output_tensor);
+                                ge::GeTensorDesc &tile_input_output_tensor);
   Status GetConcatValueByConcatdim(const vector<ge::NodePtr> &inputs,
                                    int64_t &concat_shape_dim, int64_t &concat_ori_shape_dim,
                                    ge::OpDescPtr &new_concat_op_desc);
