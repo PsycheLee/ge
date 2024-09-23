@@ -4248,8 +4248,8 @@ TEST_F(LLMEngineTest, DecoderInputFusionTest) {
       {llm::LLM_OPTION_SYNC_KV_CACHE_WAIT_TIME, "20"},
       {llm::LLM_OPTION_NN_EXECUTE_WAIT_TIME, "100"},
       {llm::LLM_OPTION_BATCH_MODE, llm::LLM_BATCH_MODE_MANUAL},
-      {llm::LLM_OPTION_ENABLE_NN_INPUT_FUSION, "1"}};
-
+      {llm::LLM_OPTION_ENABLE_NN_INPUT_FUSION, "1"},
+      {llm::LLM_OPTION_MAX_PROMPT_LEN, "4096"}};
   // 初始化之前设置
   ModelBufferData model_buffer_data;
   FlowModelPtr flow_model = nullptr;

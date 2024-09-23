@@ -49,6 +49,28 @@ TEST_F(FlowGraphManagerTest, TestLoadOmSuccess) {
   EXPECT_EQ(flow_graph_manager.PrepareFlowGraphInfo({model_type_to_buffer_datas}, {options}, options), ge::SUCCESS);
 }
 
+TEST_F(FlowGraphManagerTest, TestLoadOmOptionFailed) {
+  char_t om_path[4096]{};
+  (void)realpath("../tests/st/testcase/llm_engine/om_path/llm_model_buff.om", om_path);
+  std::map<ge::AscendString, std::vector<ge::ModelBufferData>> model_type_to_buffer_datas;
+  std::map<ge::AscendString, ge::AscendString> options;
+  options.insert(pair<ge::AscendString, ge::AscendString>(llm::LLM_OPTION_OM_CACHE_PATH, ge::AscendString(om_path)));
+  std::string deploy_cluster_path =
+      "{\"cluster_id\":0,\"logic_device_id\":[\"0:0:0:0\"],\"listen_ip_info\":[{\"ip\":176163329,\"port\":6000}]}";
+  options.insert(pair<ge::AscendString, ge::AscendString>(llm::LLM_OPTION_CLUSTER_INFO, deploy_cluster_path.c_str()));
+  options.insert(pair<ge::AscendString, ge::AscendString>(llm::LLM_OPTION_MODEL_INPUTS_SHAPES,
+                                                          "2,8192,8192;2,8192,8192;2,8192,8192;2,8192,8192"));
+  options.insert(pair<ge::AscendString, ge::AscendString>(llm::LLM_OPTION_MODEL_INPUTS_DTYPES, "0;0;0;0"));
+  options.insert(
+      pair<ge::AscendString, ge::AscendString>(llm::LLM_OPTION_MODEL_KV_CACHE_SHAPES, "8192,8192;8192,8192"));
+  options.insert(pair<ge::AscendString, ge::AscendString>(llm::LLM_OPTION_MODEL_KV_CACHE_DTYPES, "1;1"));
+  options.insert(pair<ge::AscendString, ge::AscendString>(llm::LLM_OPTION_OUTPUT_NUM, "1"));
+  options.insert(pair<ge::AscendString, ge::AscendString>(llm::LLM_OPTION_MAX_PROMPT_LEN, "-100"));
+  options.insert(pair<ge::AscendString, ge::AscendString>(llm::LLM_OPTION_ROLE, kPrompt));
+  FlowGraphManager flow_graph_manager(1);
+  EXPECT_NE(flow_graph_manager.PrepareFlowGraphInfo({model_type_to_buffer_datas}, {options}, options), ge::SUCCESS);
+}
+
 TEST_F(FlowGraphManagerTest, ModelContainsPostprocess_ParamCheckFailed) {
   // 构建选项参数
   std::string ref_shapes;
