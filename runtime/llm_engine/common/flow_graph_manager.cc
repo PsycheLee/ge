@@ -593,7 +593,7 @@ ge::Status ProcessPointCompileConfig::CheckBufCfgValue(const BufCfg &buf_cfg) co
     GE_ASSERT_TRUE(buf_cfg.blk_size != 0, "The blk_size[%u] should not be 0.", buf_cfg.blk_size);
     GE_ASSERT_TRUE((buf_cfg.blk_size & (buf_cfg.blk_size - 1U)) == 0U, "The blk_size[%u] should be 2^n.",
                    buf_cfg.blk_size);
-    GE_ASSERT_TRUE(buf_cfg.blk_size <= kMaxBlkSize, "The blk_size[%u] should not greater than %u.", kMaxBlkSize);
+    GE_ASSERT_TRUE(buf_cfg.blk_size <= kMaxBlkSize, "The blk_size[%u] should not greater than 2M.", buf_cfg.blk_size);
     GE_ASSERT_TRUE(buf_cfg.total_size % buf_cfg.blk_size == 0UL,
         "The buffer size[%u] should be multiple of blk_size[%u].", buf_cfg.total_size, buf_cfg.blk_size);
     return ge::SUCCESS;

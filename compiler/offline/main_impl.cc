@@ -71,7 +71,7 @@ const std::string kOffline = "offline";
 void SetSingleCompileThread(std::map<std::string, std::string> &options) {
   char compile_thread_env[MMPA_MAX_PATH] = {'\0'};
   INT32 res = mmGetEnv(kMultiThreadCompile, &(compile_thread_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
-  int64_t compile_thread = (res == EN_OK) ? std::stol(&(compile_thread_env[0U]), nullptr, kBaseOfIntergerValue)
+  int64_t compile_thread = (res == EN_OK) ? std::strtol(&(compile_thread_env[0U]), nullptr, kBaseOfIntergerValue)
       : kEnableFlag;
   options.emplace(kMultiThreadCompile, std::to_string(compile_thread));
 }

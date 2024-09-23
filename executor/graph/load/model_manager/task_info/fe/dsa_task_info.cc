@@ -54,6 +54,13 @@ Status DSATaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const davi
   GetAddrs(iow_addrs);
   GE_ASSERT_SUCCESS(InitSqe(op_desc, dsa_task));
 
+  (void)workspace_io_addrs_.insert(workspace_io_addrs_.cend(), input_data_addrs_.cbegin(), input_data_addrs_.cend());
+  (void)workspace_io_addrs_.insert(workspace_io_addrs_.cend(), output_data_addrs_.cbegin(), output_data_addrs_.cend());
+  (void)hbm_args_refresh_flags_.insert(hbm_args_refresh_flags_.cend(), input_addr_refresh_.cbegin(),
+      input_addr_refresh_.cend());
+  (void)hbm_args_refresh_flags_.insert(hbm_args_refresh_flags_.cend(), output_addr_refresh_.cbegin(),
+      output_addr_refresh_.cend());
+
   if (support_refresh_) {
     // args updater init
     GE_ASSERT_SUCCESS(sqe_args_updater_.Init(davinci_model_->GetLogicalMemAllocation(), sqe_io_addrs_,
@@ -337,8 +344,7 @@ void DSATaskInfo::PostDumpProcess(const domi::TaskDef &task_def) {
   const uint32_t op_index = dsatask_def.op_index();
   const auto op_desc = davinci_model_->GetOpByIndex(op_index);
   if (davinci_model_->OpNoNeedDumpOnWatcherModel(op_desc->GetName())) {
-    LayerOpOnWatcherModeInfo op_info = {task_id_, stream_id_, op_desc};
-    davinci_model_->SaveLayerOpInfoOnWatcherMode(op_info);
+    GELOGI("No need to save common dump task in watcher mode");
     return;
   }
 
@@ -367,12 +373,6 @@ void DSATaskInfo::PostDumpProcess(const domi::TaskDef &task_def) {
     // Dump of second-level addresses
     davinci_model_->SaveDumpTask(id, op_desc, static_cast<uintptr_t>(dump_args_), {false, {}});
   }
-
-  (void)workspace_io_addrs_.insert(workspace_io_addrs_.cend(), dump_io_addr.cbegin(), dump_io_addr.cend());
-  (void)hbm_args_refresh_flags_.insert(hbm_args_refresh_flags_.cend(), input_addr_refresh_.cbegin(),
-      input_addr_refresh_.cend());
-  (void)hbm_args_refresh_flags_.insert(hbm_args_refresh_flags_.cend(), output_addr_refresh_.cbegin(),
-      output_addr_refresh_.cend());
 
   return;
 }

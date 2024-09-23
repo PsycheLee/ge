@@ -1192,10 +1192,8 @@ Status GraphManager::SetFrozenInputAttrs(const FlowModelPtr &flow_root_model, co
       continue;
     }
     int32_t index = -1;
-    GE_ASSERT_TRUE(AttrUtils::GetInt(op_desc, ge::ATTR_NAME_INDEX, index), "Failed to get attr[%s] from node [%s]",
-        ge::ATTR_NAME_INDEX.c_str(), node->GetName().c_str());
-    GE_ASSERT_TRUE(index >= 0, "Invalid index:%d", index);
-    if (frozen_indicies.count(static_cast<uint32_t>(index)) == 0UL) {
+    if ((!AttrUtils::GetInt(op_desc, ge::ATTR_NAME_INDEX, index)) ||
+        (frozen_indicies.count(static_cast<uint32_t>(index)) == 0UL)) {
       continue;
     }
     const auto iter = index_to_node_info.find(static_cast<uint32_t>(index));

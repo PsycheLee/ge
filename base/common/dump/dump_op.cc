@@ -103,7 +103,7 @@ static void SetLoopAddrToOpMapping(const uintptr_t step_id, const uintptr_t loop
 }
 
 void DumpOp::DumpWorkspace(toolkit::aicpu::dump::Task &task) {
-  for (size_t i = 0U; i < space_addrs_.size(); ++i) {
+  for (size_t i = 0UL; i < space_addrs_.size(); ++i) {
     const uint64_t addr = static_cast<uint64_t>(space_addrs_[i].first);
     const uint64_t size = static_cast<uint64_t>(space_addrs_[i].second);
     GELOGI("workspace_info: %p %zu", addr, size);
@@ -133,7 +133,7 @@ Status DumpOp::DumpOutput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_
                           const std::vector<uintptr_t> &addrs, bool ffts_flag) const {
   const auto &output_descs = op_desc->GetAllOutputsDesc();
   GELOGI("Start dump output in Launch dump op, size %u.", output_descs.size());
-  for (size_t i = 0U; i < output_descs.size(); ++i) {
+  for (size_t i = 0UL; i < output_descs.size(); ++i) {
     if ((i >= addrs.size()) || (!ffts_flag && addrs[i] == reinterpret_cast<uintptr_t>(nullptr))) {
       GELOGW("[Dumper] Node name %s, i is %zu, output addrs size is %zu", op_desc->GetName().c_str(), i,
              addrs.size());
@@ -172,16 +172,19 @@ Status DumpOp::DumpOutput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_
 Status DumpOp::DumpInput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_desc,
                          const std::vector<uintptr_t> &addrs, bool ffts_flag) const {
   const auto &input_descs = op_desc->GetAllInputsDesc();
-  GELOGI("Start dump input in Launch dump op, size %u.", input_descs.size());
-  size_t idx = 0UL;
-  for (size_t i = 0U; i < input_descs.size(); ++i) {
+  GELOGI("Start dump input in Launch dump op, input_descs %u, addr size %u.", input_descs.size(), addrs.size());
+  size_t addr_id = 0UL;
+  size_t i = 0UL;
+  while ((i < input_descs.size()) && (addr_id < addrs.size())) {
+    GELOGI("[Dumper] Node name %s, input_descs %zu, addr %zu", op_desc->GetName().c_str(), i, addr_id);
     if (input_descs.at(i).GetShape().IsUnknownShape()) {
+      i++;
       continue;
     }
-    if ((idx >= addrs.size()) || (!ffts_flag && addrs[idx] == reinterpret_cast<uintptr_t>(nullptr))) {
-      GELOGW("[Dumper] Node name %s, idx is %zu, input addrs size is %zu", op_desc->GetName().c_str(), idx,
+    if (!ffts_flag && addrs[addr_id] == reinterpret_cast<uintptr_t>(nullptr)) {
+      GELOGW("[Dumper] Node name %s, addr_id is %zu, input addrs size is %zu", op_desc->GetName().c_str(), addr_id,
              addrs.size());
-      ++idx;
+      addr_id++;
       continue;
     }
     toolkit::aicpu::dump::Input input;
@@ -206,12 +209,13 @@ Status DumpOp::DumpInput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_d
     }
     GELOGD("Get input size in launch dump op is %ld.", input_size);
     input.set_size(static_cast<uint64_t>(input_size));
-    GELOGD("[Dumper] Node [%s] input %zu addr is %p.", op_desc->GetName().c_str(), idx, addrs[idx]);
-    input.set_address(static_cast<uint64_t>(addrs[idx]));
+    GELOGD("[Dumper] Node [%s] input %zu addr is %p.", op_desc->GetName().c_str(), addr_id, addrs[addr_id]);
+    input.set_address(static_cast<uint64_t>(addrs[addr_id]));
     input.set_offset(std::numeric_limits<uint64_t>::max());
     input.set_addr_type(GetAddrType(task, input_descs.at(i)));
     task.mutable_input()->Add(std::move(input));
-    ++idx;
+    addr_id++;
+    i++;
   }
   return SUCCESS;
 }
@@ -279,7 +283,7 @@ Status DumpOp::ExecutorDumpOp(bool need_device_args) {
       static_cast<uint32_t>(sizeof(aicpu::AicpuParamHead)) +
       (io_addr_num * static_cast<uint32_t>(sizeof(uint64_t)));
   std::array<uint8_t, args_size> args = {};
-  size_t args_pos = 0U;
+  size_t args_pos = 0UL;
   aicpu::AicpuParamHead &param_head = *(static_cast<aicpu::AicpuParamHead *>(static_cast<void *>(&args[args_pos])));
   args_pos += sizeof(aicpu::AicpuParamHead);
   param_head.length = args_size;

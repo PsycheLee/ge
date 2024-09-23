@@ -923,7 +923,7 @@ void DavinciModel::UpdateTaskTypeStat(const uint32_t task_type, const uint64_t s
 void DavinciModel::PrintfModelProfOfModelLoad() {
   // 打印一条加载所需总时间, GraphLoader是日志关键字
   mdl_prof_.init_end = ge::GetCurrentTimestamp();
-  GEEVENT("[GEPERFTRACE] The time cost of GraphLoader::DavinciModel::Init is [%lu] micro second, "
+  GEEVENT("[GEPERFTRACE] The time cost of GraphLoader::DavinciModel::Init is [%" PRIu64 "] micro second, "
           "name[%s]model_id[%u]graph_id[%u].", (mdl_prof_.init_end - mdl_prof_.init_begin), name_.c_str(), model_id_,
           runtime_param_.graph_id);
 
@@ -1216,7 +1216,7 @@ Status DavinciModel::PreProcessFileConstants(const ComputeGraphPtr &compute_grap
   return SUCCESS;
 }
 
-void DavinciModel::PrintHcclOps(const std::vector<std::pair<std::string, std::string>> &hccl_ops) {
+void DavinciModel::PrintHcclOps(const std::vector<std::pair<std::string, std::string>> &hccl_ops) const {
   if (!hccl_ops.empty()) {
     std::stringstream ss;
     ss << "print model_id [" << model_id_ << "] all hccl ops, start: ";
@@ -1643,7 +1643,7 @@ Status DavinciModel::GenInputMemAllocations(const std::map<uint32_t, OpDescPtr> 
     int64_t size = 0L;
     const OpDescPtr &op_desc = item.second;
     const auto tensor_desc = op_desc->GetOutputDescPtr(kDataIndex);
-    if ((tensor_desc != NULL) && (TensorUtils::GetTensorSizeInBytes(*tensor_desc, size) == GRAPH_SUCCESS)) {
+    if ((tensor_desc != nullptr) && (TensorUtils::GetTensorSizeInBytes(*tensor_desc, size) == GRAPH_SUCCESS)) {
       tensor_size = static_cast<uint64_t>(size);
     }
 
@@ -1873,7 +1873,7 @@ void DavinciModel::InitModelInputsMergeCopyHostMem() {
     GELOGW("[InputMergeCopy][New] host buffer failed, size:%" PRIu64, input_merge_copy_mem_size_);
     return;
   }
-  (void)memset_s(input_merge_copy_mem_base_.get(), 0U, input_merge_copy_mem_size_, input_merge_copy_mem_size_);
+  (void)memset_s(input_merge_copy_mem_base_.get(), input_merge_copy_mem_size_, 0U, input_merge_copy_mem_size_);
 
   // record offset for fusion copy input
   for (auto iter : input_index_and_logical_addr) {
@@ -4123,7 +4123,7 @@ Status DavinciModel::InitOutputTensorInfo(const OpDescPtr &op_desc) {
     const GeShape &shape = input_desc->GetShape();
     bool is_no_tiling = false;
     (void)AttrUtils::GetBool(input_desc, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, is_no_tiling);
-    GELOGI("Output size is %ld, output shape is %s, no tiling is %d.",
+    GELOGI("Output size is %" PRId64 ", output shape is %s, no tiling is %d.",
            size, ToString(shape.GetDims()).c_str(), static_cast<int32_t>(is_no_tiling));
     output_buffer_size_.emplace_back(size);
     output_shape_info_.emplace_back(shape);
@@ -4177,14 +4177,14 @@ Status DavinciModel::BuildOutputShapeInfo(const size_t output_idx, std::vector<i
   return SUCCESS;
 }
 
-void DavinciModel::GeShapeAsRtShape(const ge::GeShape &ge_shape, gert::Shape &gert_shape) {
+void DavinciModel::GeShapeAsRtShape(const ge::GeShape &ge_shape, gert::Shape &gert_shape) const {
   gert_shape.SetDimNum(ge_shape.GetDims().size());
   for (size_t i = 0U; i < ge_shape.GetMutableDims().size(); ++i) {
     gert_shape.SetDim(i, ge_shape.GetDim(i));
   }
 }
 
-std::vector<int64_t> DavinciModel::GetGertTensorDims(gert::Shape &gert_shape) {
+std::vector<int64_t> DavinciModel::GetGertTensorDims(gert::Shape &gert_shape) const {
   std::vector<int64_t> dims;
   size_t dim_num = gert_shape.GetDimNum();
   dims.resize(dim_num);
@@ -5368,7 +5368,8 @@ void DavinciModel::CreateMultiBatchDataBuffer(std::vector<DataBuffer> &blobs) {
   blobs.push_back(data);
 }
 
-void DavinciModel::GetGeTensorBlobs(InputData &input_data, const std::vector<GeTensor> &input_tensor) {
+void DavinciModel::GetGeTensorBlobs(InputData &input_data,
+  const std::vector<GeTensor> &input_tensor) const {
   if (input_data.blobs.size() == 0) {
       input_data.blobs.resize(input_tensor.size());
       for (size_t i = 0U; i < input_tensor.size(); i++) {
@@ -5381,7 +5382,7 @@ void DavinciModel::GetGeTensorBlobs(InputData &input_data, const std::vector<GeT
     }
 }
 
-std::vector<int64_t> DavinciModel::GetTensorDims(const gert::Shape &shape) {
+std::vector<int64_t> DavinciModel::GetTensorDims(const gert::Shape &shape) const {
   std::vector<int64_t> dims;
   size_t dimNum = shape.GetDimNum();
   dims.resize(dimNum);
@@ -5393,7 +5394,8 @@ std::vector<int64_t> DavinciModel::GetTensorDims(const gert::Shape &shape) {
   return dims;
 }
 
-void DavinciModel::GetGeTensorBlobs(InputData &input_data, const std::vector<gert::Tensor> &input_tensor) {
+void DavinciModel::GetGeTensorBlobs(InputData &input_data,
+  const std::vector<gert::Tensor> &input_tensor) const {
   if (input_data.blobs.size() == 0) {
       input_data.blobs.resize(input_tensor.size());
       for (size_t i = 0U; i < input_tensor.size(); i++) {
@@ -6505,7 +6507,7 @@ uint8_t *DavinciModel::MallocFeatureMapMem(const size_t data_size) {
     GE_ASSERT_TRUE(data_size > fixed_mem_size_, "data size:%zu less than or equal fix mem size:%zu",
       data_size, fixed_mem_size_);
     const size_t mem_size = data_size - fixed_mem_size_;
-    
+
     temp_mem_base = mem_instance.MallocMemory(purpose, mem_size, GetDeviceId());
     GE_ASSERT_NOTNULL(temp_mem_base);
     auto ret = rtMemset(temp_mem_base, mem_size, 0U, mem_size);
@@ -6516,7 +6518,7 @@ uint8_t *DavinciModel::MallocFeatureMapMem(const size_t data_size) {
       return nullptr;
     }
     dev_mem_statistic_.alloc_size += mem_size;
-    
+
     // 非扩展模式，fix fm设置场景，fm为多段需要单独赋值，该场景默认IO内存外部分配, ge内部分配了并不使用
     if (runtime_param_.fixed_mem_base != 0U) {
       if (UpdateHbmFmMemBasesWithInnerMemory(temp_mem_base, mem_size, data_size) != SUCCESS) {
@@ -6525,7 +6527,7 @@ uint8_t *DavinciModel::MallocFeatureMapMem(const size_t data_size) {
         return nullptr;
       }
     }
-    
+
     return temp_mem_base;
   }
 }
@@ -6555,7 +6557,7 @@ Status DavinciModel::UpdateHbmFmMemBasesWithInnerMemory(uint8_t *mem_base, const
   }
   return SUCCESS;
 }
- 
+
 Status DavinciModel::MallocExMem() {
   GE_CHK_STATUS_RET(ModelUtils::MallocExMem(GetDeviceId(), runtime_param_),
                     "MallocExMem fail, model_id:%u", model_id_);

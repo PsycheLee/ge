@@ -149,5 +149,7 @@ struct TransTaskInfo {
   rtFftsPlusTaskInfo_t rt_task_info{};
   uint8_t args[1];
 };
+ge::graphStatus InitStaticFFTSInputs(const ge::ComputeGraphPtr &sub_graph, FFTSLowerInput &inputs,
+                                     const LowerInput &lower_input, const bg::ValueHolderPtr task_info);
 }  // namespace gert
 #endif  // AIR_CXX_RUNTIME_V2_ENGINE_FFTS_PLUS_FFTS_PLUS_PROTO_TRANSFER_H_

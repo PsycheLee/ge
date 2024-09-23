@@ -104,7 +104,7 @@ TEST_F(OppSoManagerUT, LoadOppSo) {
   OppSoManager::GetInstance().LoadOppPackage();
 
   auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
-  EXPECT_EQ(space_registry, nullptr);
+  EXPECT_NE(space_registry, nullptr);
   RemoveTempPaths(temp_paths);
 }
 
@@ -113,7 +113,7 @@ TEST_F(OppSoManagerUT, LoadSplitAndUpgradedOppSo_suc) {
   gert::CreateBuiltInSplitAndUpgradedSo(paths);
   OppSoManager::GetInstance().LoadOppPackage();
   auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
-  EXPECT_EQ(space_registry, nullptr);
+  EXPECT_NE(space_registry, nullptr);
   space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry(OppImplVersion::kOppKernel);
   EXPECT_EQ(space_registry, nullptr);
   for (const auto &path : paths) {

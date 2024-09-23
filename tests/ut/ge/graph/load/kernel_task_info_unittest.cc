@@ -2259,7 +2259,7 @@ TEST_F(UtestKernelTaskInfo, mc2_static_bin_reuse) {
                         std::move(task_run_param.parsed_workspace_addrs)};
   EXPECT_EQ(kernel_task_info.Init(aicpu_task, &model, args, persistant_workspace, iow_addrs), SUCCESS);
 
-  HiddenInputFuncRegistry::GetInstance().type_to_funcs_.clear();
+  HiddenInputsFuncRegistry::GetInstance().type_to_funcs_.clear();
   free((void*)args[0].dev_addr);
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   rtFree((void*)model.globalworkspace_overflow_addr_);
@@ -2847,7 +2847,7 @@ TEST_F(UtestKernelTaskInfo, init_mc2_cust_aicpu_success) {
   auto resource_list = op_desc->GetExtAttr<shared_ptr<std::vector<void *>>>("_rt_resource_list");
   EXPECT_NE(resource_list, nullptr);
   EXPECT_EQ(resource_list->get()->size(), 1UL);
-  HiddenInputFuncRegistry::GetInstance().type_to_funcs_.clear();
+  HiddenInputsFuncRegistry::GetInstance().type_to_funcs_.clear();
 }
 
 TEST_F(UtestKernelTaskInfo, ifa_with_args_format_graph_load_and_success) {

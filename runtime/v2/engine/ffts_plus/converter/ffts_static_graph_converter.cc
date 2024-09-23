@@ -16,33 +16,6 @@
 
 namespace gert {
 namespace{
-ge::graphStatus InitStaticFFTSInputs(const ge::ComputeGraphPtr &sub_graph, FFTSLowerInput &inputs,
-                                     const LowerInput &lower_input, const bg::ValueHolderPtr task_info) {
-  uint32_t window_size = 0;
-  uint32_t thread_dim = 0;
-  for (const auto &sub_node : sub_graph->GetDirectNode()) {
-    if (!sub_node->GetOpDesc()->HasAttr(kFFTSWindowSize)) {
-      continue;
-    }
-    (void)ge::AttrUtils::GetInt(sub_node->GetOpDesc(), kFFTSWindowSize, window_size);
-    (void)ge::AttrUtils::GetInt(sub_node->GetOpDesc(), kFFTSThreadDim, thread_dim);
-    if (window_size == 0 || thread_dim == 0) {
-      GELOGE(ge::FAILED, "Window size(%u) or thread dim(%u) is invalid.", window_size, thread_dim);
-      return ge::GRAPH_FAILED;
-    }
-    break;
-  }
-  if (window_size > 0) {
-    inputs.thread_dim = bg::ValueHolder::CreateConst(&thread_dim, sizeof(thread_dim));
-    inputs.window_size = bg::ValueHolder::CreateConst(&window_size, sizeof(window_size));
-    inputs.ffts_mem_allocator = bg::CreateFftsMemAllocator(inputs.window_size, *(lower_input.global_data));
-    FE_ASSERT_NOTNULL(inputs.ffts_mem_allocator);
-  }
-  inputs.global_data = lower_input.global_data;
-  inputs.task_info = task_info;
-  return ge::GRAPH_SUCCESS;
-}
-
 const LowerResult *LoweringFFTSPlusStaticSubgraph(const ge::NodePtr &node, const ge::ComputeGraphPtr &sub_graph,
     const LowerInput &lower_input) {
   FFTSAllMemPara all_args_para;
@@ -112,4 +85,30 @@ LowerResult LoweringFFTSPlusStaticGraph(const ge::NodePtr &node, const LowerInpu
 }
 REGISTER_NODE_CONVERTER(ge::kFFTSStaticGraphLowerFunc.c_str(), LoweringFFTSPlusStaticGraph);
 }  // namespace
+ge::graphStatus InitStaticFFTSInputs(const ge::ComputeGraphPtr &sub_graph, FFTSLowerInput &inputs,
+                                     const LowerInput &lower_input, const bg::ValueHolderPtr task_info) {
+  uint32_t window_size = 0;
+  uint32_t thread_dim = 0;
+  for (const auto &sub_node : sub_graph->GetDirectNode()) {
+    if (!sub_node->GetOpDesc()->HasAttr(kFFTSWindowSize)) {
+      continue;
+    }
+    (void)ge::AttrUtils::GetInt(sub_node->GetOpDesc(), kFFTSWindowSize, window_size);
+    (void)ge::AttrUtils::GetInt(sub_node->GetOpDesc(), kFFTSThreadDim, thread_dim);
+    if (window_size == 0 || thread_dim == 0) {
+      GELOGE(ge::FAILED, "Window size(%u) or thread dim(%u) is invalid.", window_size, thread_dim);
+      return ge::GRAPH_FAILED;
+    }
+    break;
+  }
+  if (window_size > 0) {
+    inputs.thread_dim = bg::ValueHolder::CreateConst(&thread_dim, sizeof(thread_dim));
+    inputs.window_size = bg::ValueHolder::CreateConst(&window_size, sizeof(window_size));
+    inputs.ffts_mem_allocator = bg::CreateFftsMemAllocator(inputs.window_size, *(lower_input.global_data));
+    FE_ASSERT_NOTNULL(inputs.ffts_mem_allocator);
+  }
+  inputs.global_data = lower_input.global_data;
+  inputs.task_info = task_info;
+  return ge::GRAPH_SUCCESS;
+}
 } // namespace gert

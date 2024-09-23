@@ -2429,4 +2429,20 @@ TEST_F(ExecutorDumperUT, OverflowDump_FFTSPlus_Ok_new) {
   EXPECT_EQ(dumper->DoDataDump(dump_unit, properties), ge::SUCCESS);
   ge::DumpManager::GetInstance().RemoveDumpProperties(0);
 }
+
+TEST_F(ExecutorDumperUT, DoDataDump_WatchModeFailed) {
+  GlobalDumper::GetInstance()->SetEnableFlags(1UL);
+  auto executor = BuildExecutorFromSingleNodeForDump();
+  ASSERT_NE(executor, nullptr);
+  auto dumper = executor->GetSubscribers().MutableBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper);
+  ASSERT_NE(dumper, nullptr);
+  uint64_t i = FindFirstNonEmptyId(dumper);
+  auto fake_node = FakeNodeHelper::FakeNode("add1", "test", i);
+  ge::DumpProperties dump_properties;
+  dump_properties.AddPropertyValue("LAYER_OP_MODEL_NEED_DUMP_AND_IT_IS_NOT_A_MODEL_NAME", {"test"});
+  dump_properties.AddPropertyValue("WATCHER_MODEL_NEED_DUMP_AND_IT_IS_NOT_A_MODEL_NAME", {"test"});
+  dump_properties.SetDumpMode("all");
+  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
+  EXPECT_EQ(dumper->OnUpdateDumpUnit(kExecuteEnd, fake_node.node), ge::SUCCESS);
+}
 }  // namespace gert

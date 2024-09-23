@@ -225,7 +225,7 @@ run_llt()
     cp "${BASEPATH}/compiler/graphcompiler/engines/nneng/optimizer/fe_config/fe.ini" "${BASEPATH}/build/tests/engines/nneng/ut/plugin/opskernel/fe_config"
     cd "${BASEPATH}/../"
     if [ "X$ENABLE_ASAN" = "Xtrue" ];then
-      USE_ASAN=`gcc -print-file-name=libasan.so`
+      USE_ASAN=$(gcc -print-file-name=libasan.so)
       export LD_PRELOAD=${USE_ASAN}:/usr/lib/x86_64-linux-gnu/libstdc++.so.6
       export ASAN_OPTIONS=detect_leaks=0
     fi
