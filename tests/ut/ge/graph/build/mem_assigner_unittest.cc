@@ -2461,12 +2461,14 @@ TEST_F(UtestMemoryAssignerTest, graph_memory_assign_atomic_output_and_workspace)
     EXPECT_EQ(set_attr, true);
 
     GraphMemoryAssigner graph_memory_assigner(graph);
+    graph_memory_assigner.mem_assigner_.reset(new(std::nothrow) HybridMemAssigner(graph));
     graph_memory_assigner.memory_offset_.insert({RT_MEMORY_HBM, MemoryOffset(RT_MEMORY_HBM, 0)});
-    vector<int64_t> mem_offset_end;
-    std::vector<int64_t> real_atomic_sizes;
-    Status ret = graph_memory_assigner.AssignAtomicOutputAndWorkspaceMemory(node, mem_offset_end, real_atomic_sizes);
+    std::map<int64_t, std::vector<int64_t>> mem_type_to_offset_end;
+    std::map<int64_t, std::vector<int64_t>> mem_type_to_real_atomic_sizes;
+    Status ret = graph_memory_assigner.AssignAtomicOutputAndWorkspaceMemory(node, mem_type_to_offset_end,
+                                                                            mem_type_to_real_atomic_sizes);
     EXPECT_EQ(ret, SUCCESS);
-    EXPECT_EQ(mem_offset_end.size(), 2);
+    EXPECT_EQ(mem_type_to_offset_end[RT_MEMORY_HBM].size(), 2);
     MemoryOffset mem_offset = graph_memory_assigner.memory_offset_.at(RT_MEMORY_HBM);
     EXPECT_EQ(mem_offset.mem_offset_, 1024);
   }
@@ -2477,12 +2479,14 @@ TEST_F(UtestMemoryAssignerTest, graph_memory_assign_atomic_output_and_workspace)
     EXPECT_EQ(set_attr, true);
 
     GraphMemoryAssigner graph_memory_assigner(graph);
+    graph_memory_assigner.mem_assigner_.reset(new(std::nothrow) HybridMemAssigner(graph));
     graph_memory_assigner.memory_offset_.insert({RT_MEMORY_HBM, MemoryOffset(RT_MEMORY_HBM, 0)});
-    vector<int64_t> mem_offset_end;
-    std::vector<int64_t> real_atomic_sizes;
-    Status ret = graph_memory_assigner.AssignAtomicOutputAndWorkspaceMemory(node, mem_offset_end, real_atomic_sizes);
+    std::map<int64_t, std::vector<int64_t>> mem_type_to_offset_end;
+    std::map<int64_t, std::vector<int64_t>> mem_type_to_real_atomic_sizes;
+    Status ret = graph_memory_assigner.AssignAtomicOutputAndWorkspaceMemory(node, mem_type_to_offset_end,
+                                                                            mem_type_to_real_atomic_sizes);
     EXPECT_EQ(ret, SUCCESS);
-    EXPECT_EQ(mem_offset_end.size(), 2);
+    EXPECT_EQ(mem_type_to_offset_end[RT_MEMORY_HBM].size(), 2);
     MemoryOffset mem_offset = graph_memory_assigner.memory_offset_.at(RT_MEMORY_HBM);
     EXPECT_EQ(mem_offset.mem_offset_, 1024);
   }

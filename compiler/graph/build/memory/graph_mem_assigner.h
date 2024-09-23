@@ -189,21 +189,22 @@ class GraphMemoryAssigner {
 
   Status GetMemoryAssignmentStatus(const NodePtr &node, int64_t output_index, bool &is_mem_assigned) const;
 
-  Status AssignAtomicOutputMemory(const NodePtr &node, std::vector<int64_t> &mem_offset_end,
-                                  std::vector<int64_t> &real_atomic_sizes);
+  Status AssignAtomicOutputMemory(const NodePtr &node, std::map<int64_t, std::vector<int64_t>> &mem_type_to_offset_end,
+                                  std::map<int64_t, std::vector<int64_t>> &mem_type_to_real_atomic_sizes);
 
   Status AssignOrdinaryAtomicWorkspaceMemory(const OpDescPtr &op_desc,
                                              std::map<std::string, std::map<int64_t, int64_t>> &workspace_info,
-                                             std::vector<int64_t> &mem_offset_end,
-                                             std::vector<int64_t> &real_atomic_sizes);
+                                             std::map<int64_t, std::vector<int64_t>> &mem_type_to_offset_end,
+                                             std::map<int64_t, std::vector<int64_t>> &mem_type_to_real_atomic_sizes);
 
   Status AssignFusionAtomicWorkspaceMemory(const OpDescPtr &op_desc,
                                            std::map<std::string, std::map<int64_t, int64_t>> &workspace_info,
-                                           std::vector<int64_t> &mem_offset_end,
-                                           std::vector<int64_t> &real_atomic_sizes);
+                                           std::map<int64_t, std::vector<int64_t>> &mem_type_to_offset_end,
+                                           std::map<int64_t, std::vector<int64_t>> &mem_type_to_real_atomic_sizes);
 
-  Status AssignAtomicOutputAndWorkspaceMemory(const NodePtr &node, std::vector<int64_t> &mem_offset_end,
-                                              std::vector<int64_t> &real_atomic_sizes);
+  Status AssignAtomicOutputAndWorkspaceMemory(const NodePtr &node,
+                                              std::map<int64_t, std::vector<int64_t>> &mem_type_to_offset_end,
+                                              std::map<int64_t, std::vector<int64_t>> &mem_type_to_real_atomic_sizes);
 
   Status AssignConnectNetOutputAtomicMemory(std::vector<NodePtr> &connect_netoutput_nodes);
 
