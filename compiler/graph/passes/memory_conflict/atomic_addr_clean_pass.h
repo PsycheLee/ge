@@ -98,7 +98,7 @@ class AtomicAddrCleanPass : public GraphPass {
 
   Status LinkToHcomPeerInNode(NodePtr &atomic_clean_node) const;
 
-  void IsNeedCallCompileForUnknownGraph(std::vector<NodePtr> &atomic_node_vec);
+  void IsNeedCallCompileForUnknownGraph(std::vector<NodePtr> &atomic_node_vec) const;
 
   static bool CheckAccuracySupported(const OpDescPtr &op_desc);
 
