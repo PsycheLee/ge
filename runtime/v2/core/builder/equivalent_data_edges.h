@@ -42,8 +42,8 @@ struct EquivalentDataEdges {
           .append(")");
     }
   };
-  uint64_t Encode(const EndPoint end_point);
-  EndPoint Decode(uint64_t endpoint);
+  uint64_t Encode(const EndPoint end_point) const;
+  EndPoint Decode(uint64_t endpoint) const;
 
   void Add(uint64_t endpoint);
   void Merge(uint64_t endpoint1, uint64_t endpoint2);
