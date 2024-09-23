@@ -14,7 +14,6 @@
 #include <string>
 #include "ge_error_codes.h"
 #include "ge_api_types.h"
-#include "graph/ascend_string.h"
 
 #ifdef __GNUC__
 #define ATTRIBUTED_DEPRECATED(replacement) __attribute__((deprecated("Please use " #replacement " instead.")))
@@ -72,7 +71,7 @@ class GE_FUNC_VISIBILITY StatusFactory {
   }
 
   AscendString GetErrDescV2(const uint32_t err) {
-    const auto iter_find = static_cast<const std::map<uint32_t, std::string>::const_iterator>(err_desc_.find(err));
+    const std::map<uint32_t, std::string>::const_iterator iter_find = err_desc_.find(err);
     if (iter_find == err_desc_.cend()) {
       return AscendString("");
     }

@@ -456,16 +456,16 @@ void NodeDeployer::UpdateFileConstantOutput(bool convert_to_const, OpDescPtr &tp
 Status NodeDeployer::CommitSlicingTaskForFileConstant(const DeviceIndex &device_index,
                                                       const std::vector<DimSlice> &current_sharding,
                                                       const std::vector<int64_t> &new_shape, NodePtr &tp_node) {
-  auto tp_op = tp_node->GetOpDesc();
-  auto original_desc = tp_op->GetOutputDesc(0U);
+  auto original_tp_op = tp_node->GetOpDesc();
+  auto original_desc = original_tp_op->GetOutputDesc(0U);
   FileConstantSliceInfo file_constant_info{};
-  GE_ASSERT_SUCCESS(FileConstantSliceUtils::GetFileConstantSliceInfo(tp_op, current_sharding, file_constant_info),
+  GE_ASSERT_SUCCESS(FileConstantSliceUtils::GetFileConstantSliceInfo(original_tp_op, current_sharding, file_constant_info),
                     "[Get][ShardingFileConstantInfo] failed, op:%s", tp_node->GetNamePtr());
   // store original tensor desc
   bool external_weight = ParallelOptionParser::Instance().IsTargetShardedGraph();
   const auto &shard_info = GetFileConstantShardInfo(file_constant_info.file_path, current_sharding);
   bool can_reuse = FileConstantSliceUtils::CanReuseSlicedFileConstant(tp_node, shard_info);
-  UpdateFileConstantOutput(!(external_weight && can_reuse), tp_op, new_shape);
+  UpdateFileConstantOutput(!(external_weight && can_reuse), original_tp_op, new_shape);
   GELOGI(
       "UpdateOutputForFileConstant [%s][%s] after sliced shape[%s], before slice shape:%s, original shape:%s, need "
       "slice:%d, slice dim:%zu, slice length:%zu, slice offset:%zu, file length:%zu.",

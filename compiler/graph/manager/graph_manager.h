@@ -127,13 +127,13 @@ class GraphManager : public ProcessNodeEngineImpl {
                     uint64_t session_id = 0, bool async = false);
   
   Status InnerLoadGraph(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node,
-                        const rtStream_t stream = nullptr);
+                        const rtStream_t stream = nullptr) const;
   
   Status LoadGraph(const uint32_t graph_id, const FlowModelPtr &flow_root_model,
                    const GraphNodePtr &graph_node, const rtStream_t stream);
 
   Status LoadGraph(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node,
-                   const rtStream_t stream);
+                   const rtStream_t stream) const;
 
   Status BuildGraphForUnregisteredOp(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
                                      FlowModelPtr &flow_model, uint64_t session_id);
@@ -184,7 +184,7 @@ class GraphManager : public ProcessNodeEngineImpl {
 
   Status GenerateInfershapeGraph(GraphId &graph_id);
 
-  Status CheckGraphVaildBeforeExecute(const GraphId &graph_id, GraphNodePtr &graph_node);
+  Status CheckGraphVaildBeforeExecute(const GraphId &graph_id, GraphNodePtr &graph_node) const;
 
   const std::map<std::string, std::string> *GetGraphOptions(uint32_t graph_id);
 
@@ -302,7 +302,7 @@ class GraphManager : public ProcessNodeEngineImpl {
 
   Status InnerExecuteGraphWithStream(const GraphNodePtr &graph_node, const GraphId &graph_id,
                                      rtStream_t stream, const std::vector<gert::Tensor> &inputs,
-                                     std::vector<gert::Tensor> &outputs);
+                                     std::vector<gert::Tensor> &outputs) const;
 
   Status ParseOptions(const std::map<std::string, std::string> &options);
 
@@ -463,7 +463,7 @@ class GraphManager : public ProcessNodeEngineImpl {
                                      const size_t size, bool &fixed_mem_not_exist);
 
   static Status ComputeHashForConstNodes(const ComputeGraphPtr &compute_graph);
-  void SaveCompiledMemSize(const GraphNodePtr &graph_node, const CompiledGraphSummaryPtr &summary);
+  void SaveCompiledMemSize(const GraphNodePtr &graph_node, const CompiledGraphSummaryPtr &summary) const;
 
   std::atomic_bool thread_run_flag_{false};
   BlockingQueue<std::shared_ptr<RunArgs>> prerun_args_q_{};

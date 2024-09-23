@@ -39,7 +39,20 @@ class GE_FUNC_VISIBILITY EngineManager {
   static DNNEnginePtr GetEngine(const std::string &engine_name);
   static std::unique_ptr<std::map<std::string, DNNEnginePtr>> engine_map_;
 };
-
+void RegisterAiCoreEngine();
+void RegisterVectorEngine();
+void RegisterDsaEngine();
+void RegisterDvppEngine();
+void RegisterAiCpuEngine();
+void RegisterAiCpuTFEngine();
+void RegisterAICpuAscendFftsPlusEngine();
+void RegisterAICpuFftsPlusEngine();
+void RegisterGeLocalEngine();
+void RegisterHostCpuEngine();
+void RegisterRtsEngine();
+void RegisterRtsFftsPlusEngine();
+void RegisterHcclEngine();
+void RegisterFftsPlusEngine();
 extern "C" {
 GE_FUNC_VISIBILITY void GetDNNEngineObjs(std::map<std::string, DNNEnginePtr> &engines);
 }

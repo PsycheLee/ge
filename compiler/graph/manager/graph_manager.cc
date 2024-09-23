@@ -1104,8 +1104,8 @@ Status GraphManager::SubexpressionMigration(ComputeGraphPtr &compute_graph) cons
 }
 
 Status GraphManager::InnerExecuteGraphWithStream(const GraphNodePtr &graph_node, const GraphId &graph_id,
-                                             rtStream_t stream, const std::vector<gert::Tensor> &inputs,
-                                             std::vector<gert::Tensor> &outputs) {
+                                                 rtStream_t stream, const std::vector<gert::Tensor> &inputs,
+                                                 std::vector<gert::Tensor> &outputs) const {
   GE_CHECK_NOTNULL(executor_);
   return executor_->ExecuteGraphWithStream(graph_node, graph_id, stream, inputs, outputs);
 }
@@ -1166,7 +1166,7 @@ Status GraphManager::StartForRunGraph(const GraphNodePtr &graph_node, const std:
 }
 
 Status GraphManager::LoadGraph(const FlowModelPtr &flow_root_model,
-                               const GraphNodePtr &graph_node, const rtStream_t stream) {
+                               const GraphNodePtr &graph_node, const rtStream_t stream) const {
   (void)flow_root_model;
   (void)graph_node;
   (void)stream;
@@ -1237,7 +1237,7 @@ Status GraphManager::LoadGraph(const uint32_t graph_id, const FlowModelPtr &flow
 }
 
 Status GraphManager::InnerLoadGraph(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node,
-                               const rtStream_t stream) {
+                                    const rtStream_t stream) const {
   GE_CHECK_NOTNULL(graph_node);
   GELOGI("[LoadGraph] run_graph_flag[%d], graph_id[%u]", options_.run_graph_flag, graph_node->GetGraphId());
   if (!options_.run_graph_flag) {
@@ -1312,7 +1312,7 @@ Status GraphManager::NormalizeInputsOutputs(const ComputeGraphPtr &compute_graph
   return SUCCESS;
 }
 
-Status GraphManager::CheckGraphVaildBeforeExecute(const GraphId &graph_id, GraphNodePtr &graph_node) {
+Status GraphManager::CheckGraphVaildBeforeExecute(const GraphId &graph_id, GraphNodePtr &graph_node) const {
   Status ret = GetGraphNode(graph_id, graph_node);
   if (ret != SUCCESS) {
     REPORT_INNER_ERROR("E19999", "graph id = %u not exist in graph_map, check invalid.", graph_id);
@@ -4533,7 +4533,7 @@ bool GraphManager::IsContainVariable(const ComputeGraphPtr &compute_graph) const
   return false;
 }
 
-void GraphManager::SaveCompiledMemSize(const GraphNodePtr &graph_node, const CompiledGraphSummaryPtr &summary) {
+void GraphManager::SaveCompiledMemSize(const GraphNodePtr &graph_node, const CompiledGraphSummaryPtr &summary) const {
   size_t const_size = 0UL;
   size_t feature_mem_size = 0UL;
   size_t refreshable_feature_mem_size = 0UL;
