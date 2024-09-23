@@ -82,6 +82,7 @@ class HcclTaskInfo : public TaskInfo {
 
   bool IsFeatureBaseRefreshable(const ge::DavinciModel *const davinci_model) const;
   Status AssembleAttachedRtStream(GETaskInfo &ge_task_info) const;
+  void HcclWatcherModeProcess();
   DavinciModel *davinci_model_{nullptr};
   uint32_t id_{0U};
   uint32_t logic_stream_id_{0U};

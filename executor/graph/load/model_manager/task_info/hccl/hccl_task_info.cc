@@ -377,6 +377,27 @@ Status HcclTaskInfo::GetTypeSizeByDataType(const ge::DataType data_type, int64_t
   return SUCCESS;
 }
 
+void HcclTaskInfo::HcclWatcherModeProcess() {
+  if (davinci_model_->OpNeedDumpOnWatcherModel(hccl_op_desc_->GetName())) {
+    std::vector<uintptr_t> args;
+    for (size_t i = 0U; i < io_addrs_.size(); i++) {
+      args.emplace_back(static_cast<uintptr_t>(io_addrs_[i]));
+    }
+    FirstLevelAddressInfo first_level_address_info{true, args};
+
+    davinci_model_->SaveDumpTask({0U, 0U, 0U, 0U}, hccl_op_desc_, static_cast<uintptr_t>(PtrToValue(args.data())),
+                                 first_level_address_info);
+    GELOGI("Save hccl dump watcher op %s, op type: %s, input size: %zu, output size: %zu",
+           hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str(), hccl_op_desc_->GetInputsSize(),
+           hccl_op_desc_->GetOutputsSize());
+  }
+
+  if (davinci_model_->OpNoNeedDumpOnWatcherModel(hccl_op_desc_->GetName())) {
+    GELOGW("Set hccl op in DUMP_LAYER_OP_MODEL is not support", hccl_op_desc_->GetName().c_str());
+  }
+  return;
+}
+
 void HcclTaskInfo::PostProcess(const domi::TaskDef &task_def) {
   const auto &hccl_def = task_def.kernel_hccl();
   const uint32_t op_index = hccl_def.op_index();
@@ -425,12 +446,7 @@ void HcclTaskInfo::PostProcess(const domi::TaskDef &task_def) {
     }
   }
 
-  if (davinci_model_->OpNoNeedDumpOnWatcherModel(op_desc->GetName())) {
-    for (size_t i = 0U; i < hccl_dump_infos_.size(); i++) {
-      LayerOpOnWatcherModeInfo op_info = {hccl_dump_infos_[i].task_id, hccl_dump_infos_[i].stream_id, op_desc};
-      davinci_model_->SaveLayerOpInfoOnWatcherMode(op_info);
-    }
-  }
+  HcclWatcherModeProcess();
 
   davinci_model_->SaveProfilingTaskDescInfo(op_desc, *this, task_def);
 }

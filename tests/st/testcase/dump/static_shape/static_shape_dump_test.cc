@@ -823,4 +823,115 @@ TEST_F(StaticShapeDumpST, Static_OverflowDump_Ffts_Plus_Graph) {
     RuntimeStub::Reset();
   }
 }
+
+TEST_F(StaticShapeDumpST, Static_DataDump_Hccl_Graph_In_Watcher_Mode) {
+  uint32_t mem_offset = 0U;
+  ComputeGraphPtr graph;
+  auto &model_mgr = ModelManager::GetInstance();
+  model_mgr.model_map_.clear();
+  BuildHcclSampleGraph(graph, mem_offset);
+  EXPECT_NE(graph, nullptr);
+
+  GeModelPtr ge_model;
+  BuildGraphModel(graph, ge_model, mem_offset);
+  EXPECT_NE(ge_model, nullptr);
+
+  int64_t value_0 = 127;
+  int64_t value_1 = 100;
+  int64_t value_2 = 258;
+  int64_t value_3 = 512;
+  // Tensor for input.
+  std::vector<int64_t> dims = {1};
+  TensorDesc tensor_desc(Shape(dims), FORMAT_ND, DT_INT64);
+  Tensor tensor_0(tensor_desc, (uint8_t *)&value_0, sizeof(value_0));
+  Tensor tensor_1(tensor_desc, (uint8_t *)&value_1, sizeof(value_1));
+  Tensor tensor_2(tensor_desc, (uint8_t *)&value_2, sizeof(value_2));
+  Tensor tensor_3(tensor_desc, (uint8_t *)&value_3, sizeof(value_3));
+  const std::vector<Tensor> input_tensors{ tensor_0, tensor_1, tensor_2, tensor_3 };
+
+  // Tensor for input.
+  GeTensorDesc sync_tensor_desc(GeShape(dims), FORMAT_ND, DT_INT64);
+  GeTensor sync_tensor_0(sync_tensor_desc, (uint8_t *)&value_0, sizeof(value_0));
+  GeTensor sync_tensor_1(sync_tensor_desc, (uint8_t *)&value_1, sizeof(value_1));
+  GeTensor sync_tensor_2(sync_tensor_desc, (uint8_t *)&value_2, sizeof(value_2));
+  GeTensor sync_tensor_3(sync_tensor_desc, (uint8_t *)&value_3, sizeof(value_3));
+  const std::vector<GeTensor> sync_inputs{ sync_tensor_0, sync_tensor_1, sync_tensor_2, sync_tensor_3 };
+
+  std::vector<uint32_t> model_ids;
+
+  const uint64_t session_id = graph->GetSessionID();
+  DumpProperties dump_properties;
+  dump_properties.SetDumpMode("output");
+  dump_properties.AddPropertyValue(DUMP_LAYER_OP_MODEL, {"add_n"});
+  dump_properties.AddPropertyValue(DUMP_WATCHER_MODEL, {"HcomAllreduce"});
+  DumpManager::GetInstance().RemoveDumpProperties(session_id);
+  DumpManager::GetInstance().AddDumpProperties(session_id, dump_properties);
+  auto dump_checker_stub = std::make_shared<DumpCheckRuntimeStub>();
+  RuntimeStub::SetInstance(dump_checker_stub);
+
+  setenv(kEnvGeuseStaticMemory, "1", 1);
+  {
+    // Test LoadModelOnline: RunAsyncListener
+    const auto ge_root_model = MakeShared<GeRootModel>();
+    ge_root_model->Initialize(graph);
+    auto flow_root_model = MakeShared<FlowModel>(graph);
+    const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
+    ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
+    flow_root_model->AddSubModel(ge_root_model);
+    graph_node->SetFlowModel(flow_root_model);
+    graph_node->IncreaseLoadCount();
+
+    // Callback for execute.
+    std::mutex run_mutex;
+    std::condition_variable model_run_cv;
+    Status run_status = FAILED;
+    std::vector<Tensor> run_outputs;
+    const auto callback = [&](Status status, std::vector<Tensor> &outputs) {
+      std::unique_lock<std::mutex> lock(run_mutex);
+      run_status = status;
+      run_outputs.swap(outputs);
+      model_run_cv.notify_one();
+    };
+
+    // RunArgs of Graph.
+    GEThreadLocalContext context;
+    context.SetGraphOption(
+        {{OPTION_EXEC_DYNAMIC_EXECUTE_MODE, "lazy_recompile"}, {OPTION_EXEC_ENABLE_COPY_OUTPUT_ADDR, "1"}});
+    error_message::Context error_context;
+    graph_node->Lock();
+    std::shared_ptr<RunArgs> arg;
+    arg = std::make_shared<RunArgs>();
+    ASSERT_TRUE(arg != nullptr);
+    arg->graph_node = graph_node;
+    arg->graph_id = graph->GetGraphID();
+    arg->session_id = graph->GetSessionID();
+    arg->error_context = error_context;
+    arg->input_tensor = input_tensors;
+    arg->context = context;
+    arg->callback = callback;
+    // Load and execute.
+    ModelExecutor model_executor;
+    EXPECT_EQ(model_executor.Initialize({}, graph->GetSessionID()), SUCCESS);
+    EXPECT_EQ(model_mgr.model_map_.size(), 0);
+    model_executor.StartRunThread();
+    EXPECT_EQ(model_executor.PushRunArgs(arg), SUCCESS);
+
+    // Wait for execute.
+    std::unique_lock<std::mutex> lock(run_mutex);
+    EXPECT_EQ(model_run_cv.wait_for(lock, std::chrono::seconds(10)), std::cv_status::no_timeout);
+    EXPECT_EQ(run_status, SUCCESS);
+    model_ids.emplace_back(ge_root_model->GetModelId());
+    EXPECT_EQ(model_mgr.model_map_.size(), 1);
+
+    // check dump task
+    EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 1U);
+
+    // Unload model of graph
+    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
+    EXPECT_EQ(model_mgr.model_map_.size(), 0);
+    EXPECT_EQ(model_executor.Finalize(), SUCCESS);
+  }
+  RuntimeStub::Reset();
+  unsetenv(kEnvGeuseStaticMemory);
+}
 } // namespace ge
