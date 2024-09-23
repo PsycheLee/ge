@@ -811,8 +811,6 @@ TEST_F(FFTSGraphLoweringUT, ffts_plus_auto_static_lowering_success) {
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0UL);
 }
 
-extern ge::graphStatus InitStaticFFTSInputs(const ge::ComputeGraphPtr &sub_graph, FFTSLowerInput &inputs,
-                                            const LowerInput &lower_input, const bg::ValueHolderPtr task_info);
 TEST_F(FFTSGraphLoweringUT, init_static_input_test) {
   ComputeGraphPtr root_graph;
   ComputeGraphPtr ffts_plus_graph;
