@@ -12614,6 +12614,13 @@
         {
             "srcOpType": "EmbeddingFeatureMappingFind",
             "dstOpType": "EmbeddingFeatureMappingFind",
+            "attrsMapDesc":[
+                {
+                    "srcFieldName":"__dynamic_output_feature_id_cnt",
+                    "dstFieldName":"num",
+                    "parserExpress":""
+                }
+            ],
             "outputRefDesc": [
                 {
                     "srcInOutputName":"feature_id",
@@ -12653,6 +12660,13 @@
         {
             "srcOpType": "EmbeddingFeatureMappingInsert",
             "dstOpType": "EmbeddingFeatureMappingInsert",
+            "attrsMapDesc":[
+                {
+                    "srcFieldName":"__dynamic_input_feature_id_cnt",
+                    "dstFieldName":"num",
+                    "parserExpress":""
+                }
+            ],
             "inputAttrMapDesc":[
                 {
                     "srcFieldName":"feature_id",
