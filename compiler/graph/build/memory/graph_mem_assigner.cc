@@ -2616,6 +2616,10 @@ ge::Status GraphMemoryAssigner::UpdateOpInputOffset(const NodePtr &node) const {
         }
       }
     }
+    if (MemReuseUtils::IsAllOutRefAllInput(node)) {
+      node->GetOpDesc()->SetOutputOffset(input_list);
+      GELOGI("node: %s(%s) update output offset from input offset", node->GetNamePtr(), node->GetTypePtr());
+    }
   } else if (OpTypeUtils::IsDataNode(node->GetType())) {
     if (UpdateConstArgsOffset(node, input_list) != SUCCESS) {
       GELOGE(FAILED, "[Update][Offset:Input:Const]fail for node:%s ", node->GetName().c_str());

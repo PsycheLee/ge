@@ -11,6 +11,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "common/checker.h"
 #include "graph/utils/tensor_utils.h"
+#include "graph/utils/graph_utils.h"
 #include "graph/utils/type_utils.h"
 
 
@@ -91,6 +92,18 @@ Status MemReuseUtils::GetNoAlignSize(const ge::OpDesc &desc, uint32_t index, siz
                     desc.GetNamePtr(), index);
   size = static_cast<size_t>(tensor_size);
   return SUCCESS;
+}
+
+bool MemReuseUtils::IsAllOutRefAllInput(const NodePtr &node) {
+  GE_ASSERT_NOTNULL(node);
+  for (const auto &out_data_anchor : node->GetAllOutDataAnchors()) {
+    int32_t reuse_input_index = 0;
+    if ((!GraphUtils::IsRefFromInput(out_data_anchor, reuse_input_index)) ||
+        (reuse_input_index != out_data_anchor->GetIdx())) {
+      return false;
+    }
+  }
+  return true;
 }
 
 bool GetDiffStreamNodes(const Node *const node, const int64_t stream_id, std::vector<const Node *> &diff_stream_nodes,

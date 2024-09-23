@@ -1922,4 +1922,31 @@ TEST_F(UtestGraphMemAssigner, ConstConnectPhonySplit_CheckOutputOffset) {
   EXPECT_EQ(split_input_offset[0], split_output_offset[0]);
   EXPECT_EQ(split_output_offset[1], split_output_offset[0] + output_0_size);
 }
+
+TEST_F(UtestGraphMemAssigner, PhonyConcatConnectToHcomBroadCast_CheckOffsetSuccess) {
+  auto hcombroadcast = OP_CFG(HCOMBROADCAST).Attr(ATTR_NAME_REFERENCE, true).InNames({"x", "y"}).OutNames({"x", "y"});
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("a", CAST)->NODE("hcombroadcast", hcombroadcast)->NODE("d", ADD));
+                  CHAIN(NODE("b", CAST)->NODE("c", CAST)->NODE("pc", PHONYCONCAT)->NODE("hcombroadcast", hcombroadcast)->NODE("d", ADD)->NODE("netoutput", NETOUTPUT));
+                };
+
+  auto graph = ToComputeGraph(g1);
+  auto pc_node = graph->FindNode("pc");
+  ASSERT_NE(pc_node, nullptr);
+  (void)ge::AttrUtils::SetBool(pc_node->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+  (void)ge::AttrUtils::SetBool(pc_node->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
+  (void)ge::AttrUtils::SetInt(pc_node->GetOpDesc(), ge::ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
+
+  UpdateGraphTensorSize(graph);
+  graph->TopologicalSorting();
+
+  std::map<uint64_t, size_t> mem_type_to_mem_offset;
+  size_t zero_copy_mem_size;
+  VarManager::Instance(graph->GetSessionID())->Init(0, graph->GetSessionID(), 0, 0);
+  MemoryAssigner mem_assigner(graph);
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_type_to_mem_offset, zero_copy_mem_size), SUCCESS);
+
+  auto a_node = graph->FindNode("a");
+  EXPECT_FALSE(MemReuseUtils::IsAllOutRefAllInput(a_node));
+}
 } // namespace ge

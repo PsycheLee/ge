@@ -33,6 +33,7 @@ class MemReuseUtils {
   static bool IsMergeNode(const Node *node);
   static bool IsNoPaddingContinuousInput(const Node *node);
   static Status GetNoAlignSize(const ge::OpDesc &desc, uint32_t index, size_t &size);
+  static bool IsAllOutRefAllInput(const NodePtr &node);
 };
 
 class MemReuseStrategy {
