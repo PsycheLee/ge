@@ -76,10 +76,10 @@ inline ge::graphStatus CheckModelInputsNum(const void *void_ed, size_t tensor_nu
 }  // namespace
 using ge::Status;
 ge::graphStatus ModelV2Executor::ArrangeModelLoadArg(const ModelLoadArg &arg, std::vector<void *> &const_inputs) const {
-  // 默认sessionid为0的session
   if (arg.rt_session == nullptr) {
-    GE_ASSERT_NOTNULL(default_session_);
-    const_inputs.emplace_back(default_session_.get());
+    // 默认sessionid为uint64_max的session
+    static RtSession default_session(std::numeric_limits<uint64_t>::max());
+    const_inputs.emplace_back(&default_session);
   } else {
     const_inputs.emplace_back(arg.rt_session);
   }
@@ -163,10 +163,6 @@ ge::Status ModelV2Executor::InitRtVarManager(const ModelLoadArg &load_arg) {
         rt_session->SetVarManager(rt_var_manager.get());
       }
     }
-  } else {
-    uint64_t session_id = ge::SessionIdManager::GetNextSessionId();
-    default_session_ = ge::MakeUnique<RtSession>(session_id);
-    GE_ASSERT_NOTNULL(default_session_);
   }
   return ge::SUCCESS;
 }
