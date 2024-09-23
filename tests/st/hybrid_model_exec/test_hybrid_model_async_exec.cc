@@ -893,6 +893,38 @@ TEST_F(HybridModelAsyncTest, Test_multi_thread_executor_with_invalid_value) {
   unsetenv("MAX_RUNTIME_CORE_NUMBER");
 }
 
+TEST_F(HybridModelAsyncTest, Test_multi_thread_executor_success) {
+  char_t max_runtime_core_path[MMPA_MAX_PATH] = "2";
+  mmSetEnv("MAX_RUNTIME_CORE_NUMBER", &max_runtime_core_path[0U], MMPA_MAX_PATH);
+  auto graph = ShareGraph::AicoreGraph();
+  GertRuntimeStub runtime_stub;
+  runtime_stub.GetSlogStub().SetLevelInfo();
+  auto netoutput = graph->FindFirstNodeMatchType(ge::NETOUTPUT);
+  ASSERT_NE(netoutput, nullptr);
+  auto desc = netoutput->GetOpDesc()->MutableInputDesc(0);
+  ASSERT_NE(desc, nullptr);
+  desc->SetDataType(ge::DT_INT4);
+
+  auto data = graph->FindFirstNodeMatchType("Data");
+  data->GetOpDesc()->MutableOutputDesc(0)->SetDataType(ge::DT_INT4);
+  data->GetOpDesc()->MutableInputDesc(0)->SetDataType(ge::DT_INT4);
+
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.BuildGeRootModel();
+
+  HybridModel hybrid_model(ge_root_model);
+  hybrid_model.root_graph_item_.reset(new GraphItem);
+  hybrid_model.root_graph_ = ge_root_model->GetRootGraph();
+  EXPECT_EQ(hybrid_model.Init(), SUCCESS);
+  EXPECT_TRUE(hybrid_model.execute_by_rt_v2_);
+
+  HybridModelAsyncExecutor executor(&hybrid_model);
+  rtStream_t stream = (void *)0x01;
+  EXPECT_EQ(executor.Init(stream), SUCCESS);
+  unsetenv("MAX_RUNTIME_CORE_NUMBER");
+}
+
 TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_host_input) {
   auto graph = ShareGraph::AicoreGraph();
   graph->TopologicalSorting();
