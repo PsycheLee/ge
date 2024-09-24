@@ -96,16 +96,12 @@ Status ForPass::BuildForInfo(const ComputeGraphPtr &root_graph, const NodePtr &n
   OutDataAnchorPtr start = FindInputWithIndex(node, FOR_START_INPUT);
   OutDataAnchorPtr limit = FindInputWithIndex(node, FOR_LIMIT_INPUT);
   OutDataAnchorPtr delta = FindInputWithIndex(node, FOR_DELTA_INPUT);
-  if ((start == nullptr) || (limit == nullptr) || (delta == nullptr)) {
-    REPORT_INNER_ERROR("E19999", "FOR_START_INPUT index:%d or FOR_LIMIT_INPUT index:%d or FOR_DELTA_INPUT index:%d "
-                       "in data anchor of op:%s(%s) lack, check invalid",
-                       FOR_START_INPUT, FOR_LIMIT_INPUT, FOR_DELTA_INPUT,
-                       node->GetName().c_str(), node->GetType().c_str());
-    GELOGE(FAILED, "[Check][Param] FOR_START_INPUT index:%d or FOR_LIMIT_INPUT index:%d or FOR_DELTA_INPUT index:%d "
-           "in data anchor of op:%s(%s) lack",
-           FOR_START_INPUT, FOR_LIMIT_INPUT, FOR_DELTA_INPUT, node->GetName().c_str(), node->GetType().c_str());
-    return FAILED;
-  }
+  GE_CHECK_NOTNULL(start, "FOR_START_INPUT index:%u in data anchor of op:%s(%s) lack, check invalid", FOR_START_INPUT,
+                   node->GetName().c_str(), node->GetType().c_str());
+  GE_CHECK_NOTNULL(limit, "FOR_LIMIT_INPUT index:%u in data anchor of op:%s(%s) lack, check invalid", FOR_LIMIT_INPUT,
+                   node->GetName().c_str(), node->GetType().c_str());
+  GE_CHECK_NOTNULL(delta, "FOR_DELTA_INPUT index:%u in data anchor of op:%s(%s) lack, check invalid", FOR_DELTA_INPUT,
+                   node->GetName().c_str(), node->GetType().c_str());
 
   std::vector<OutDataAnchorPtr> data_inputs;
   std::vector<std::vector<InDataAnchorPtr>> data_outputs;
