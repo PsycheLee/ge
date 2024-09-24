@@ -140,7 +140,7 @@ TEST_F(UtestCpuQueueSchedule, CpuTaskInfo_Init_args_valid) {
   cpu_task_process_input_mem_cp.args_ = ValueToPtr(99);
   cpu_task_process_input_mem_cp.args_size_ = 1;
 
-  g_runtime_stub_mock = "rtCpuKernelLaunch";
+  g_runtime_stub_mock = "rtCpuKernelLaunchWithFlag";
   EXPECT_EQ(cpu_task_zero_copy.Distribute(), FAILED);
   EXPECT_EQ(cpu_task_model_dequeue.Distribute(), FAILED);
   EXPECT_EQ(cpu_task_model_repeat.Distribute(), FAILED);
@@ -495,7 +495,8 @@ TEST_F(UtestCpuQueueSchedule, CpuInputMemCpy_Init_failed) {
 }
 
 TEST_F(UtestCpuQueueSchedule, CpuInputMemCpy_Init_Succ) {
-  rtStream_t stream = nullptr;
+  int32_t stream_addr = 0x123;
+  rtStream_t stream = static_cast<void *>(&stream_addr);
   CpuTaskProcessInputsMemCopy cpu_task_input_cp(stream);
   std::vector<uintptr_t> mbuf_list;
   std::vector<uintptr_t> data_addr_list;
@@ -506,7 +507,7 @@ TEST_F(UtestCpuQueueSchedule, CpuInputMemCpy_Init_Succ) {
   length_list.emplace_back(12);
   input_fusion_offset_list.emplace_back(0);
   EXPECT_EQ(cpu_task_input_cp.Init(mbuf_list, data_addr_list, length_list, input_fusion_offset_list), SUCCESS);
-  EXPECT_NE(cpu_task_input_cp.Distribute(), SUCCESS);
+  EXPECT_EQ(cpu_task_input_cp.Distribute(), SUCCESS);
 }
 
 TEST_F(UtestCpuQueueSchedule, CpuInputShapeCheck_Init_failed) {
@@ -528,7 +529,8 @@ TEST_F(UtestCpuQueueSchedule, CpuInputShapeCheck_Init_failed) {
 }
 
 TEST_F(UtestCpuQueueSchedule, CpuInputShapeCheck_Init_Succ) {
-  rtStream_t stream = nullptr;
+  int32_t stream_addr = 0x123;
+  rtStream_t stream = static_cast<void *>(&stream_addr);
   CpuTaskProcessInputsShapeCheck cpu_task_input_shape_chk(stream);
   std::vector<uintptr_t> mbuf_list;
   std::vector<int32_t> input_fusion_offset_list;
@@ -536,6 +538,6 @@ TEST_F(UtestCpuQueueSchedule, CpuInputShapeCheck_Init_Succ) {
   input_fusion_offset_list.emplace_back(0);
 
   EXPECT_EQ(cpu_task_input_shape_chk.Init(mbuf_list, input_fusion_offset_list), SUCCESS);
-  EXPECT_NE(cpu_task_input_shape_chk.Distribute(), SUCCESS);
+  EXPECT_EQ(cpu_task_input_shape_chk.Distribute(), SUCCESS);
 }
 }  // namespace ge

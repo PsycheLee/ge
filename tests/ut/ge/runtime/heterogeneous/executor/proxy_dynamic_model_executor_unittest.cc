@@ -287,7 +287,7 @@ TEST_F(ProxyDynamicModelExecutorTest, TestProxyDynamicModel_Withoumaxsize_Execut
   model_queue_param.output_queues_attrs = {out_queue_0};
   MockProxyDynamicModelExecutor executor;
   executor.Initialize();
-  g_runtime_stub_mock = "rtCpuKernelLaunch";
+  g_runtime_stub_mock = "rtCpuKernelLaunchWithFlag";
   EXPECT_EQ(executor.LoadModel(root_model, model_queue_param), FAILED);
   executor.Finalize();
   g_runtime_stub_mock = "";

@@ -99,6 +99,7 @@ class SchedTaskInfo {
   virtual Status Release();
 
  protected:
+  Status LaunchCpuKernel(const char *kernel_name) const;
   void *args_ = nullptr;
   uint64_t args_size_ = 0UL;
   rtStream_t stream_ = nullptr;

@@ -32,8 +32,11 @@ Status CpuTasks::ExecuteKernel(const std::string &kernel_name, const std::vector
   rtStream_t stream = nullptr;
   GE_CHK_RT_RET(rtStreamCreate(&stream, kDefaultPriority));
   GE_MAKE_GUARD_RTSTREAM(stream);
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, kernel_name.c_str(), kKernelBlockDim, args.data(),
-                                  static_cast<uint32_t>(args.size()), nullptr, stream));
+  rtArgsEx_t args_info = {};
+  args_info.args = const_cast<void *>(static_cast<const void *>(args.data()));
+  args_info.argsSize = static_cast<uint32_t>(args.size());
+  GE_CHK_RT_RET(rtCpuKernelLaunchWithFlag(nullptr,
+      kernel_name.c_str(), kKernelBlockDim, &args_info, nullptr, stream, RT_KERNEL_DEFAULT));
   GELOGD("Launch cpu kernel successfully, kernel name = %s.", kernel_name.c_str());
   GE_CHK_RT_RET(rtStreamSynchronize(stream));
   GELOGD("Stream synchronize successfully, kernel name = %s.", kernel_name.c_str());

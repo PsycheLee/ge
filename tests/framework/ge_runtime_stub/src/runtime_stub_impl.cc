@@ -147,18 +147,6 @@ rtError_t RuntimeStubImpl::rtRegisterAllKernel(const rtDevBinary_t *bin, void **
   return RT_ERROR_NONE;
 }
 
-rtError_t RuntimeStubImpl::rtCpuKernelLaunch(const void *so_name, const void *kernel_name, uint32_t block_dim,
-                                             const void *args, uint32_t args_size, rtSmDesc_t *sm_desc,
-                                             rtStream_t stream) {
-  const std::lock_guard<std::mutex> lk(mtx_);
-  all_launch_args_.emplace_back(kernel_name, block_dim, args, args_size, stream, std::move(last_tag_));
-  std::string kernel_name_str = reinterpret_cast<const char *>(kernel_name);
-  cpu_launch_args_[kernel_name_str].emplace_back(&all_launch_args_.back());
-  task_id_++;
-  stream_stub_.LaunchTaskToStream(TaskTypeOnStream::rtCpuKernelLaunch, stream);
-  return RT_ERROR_NONE;
-}
-
 rtError_t RuntimeStubImpl::rtCpuKernelLaunchWithFlag(const void *so_name, const void *kernel_name, uint32_t block_dim,
                                                      const rtArgsEx_t *args, rtSmDesc_t *smDesc, rtStream_t stream,
                                                      uint32_t flags) {
