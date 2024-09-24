@@ -195,6 +195,44 @@ ComputeGraphPtr MakeMultiDimsGraph() {
   return ToComputeGraph(g1);
 }
 
+ComputeGraphPtr MakeMultiDimsGraphWithStreamLabel() {
+  auto data1 = OP_CFG(DATA).StreamId(0);
+  auto add1 = OP_CFG(ADD).StreamId(0);
+  auto case1 = OP_CFG(CASE).StreamId(0).Attr(ATTR_NAME_BATCH_NUM, 2);
+  auto netoutput1 = OP_CFG(NETOUTPUT).StreamId(0);
+  auto sub_data = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 0);
+  auto sub_relu1 = OP_CFG(RELU).StreamId(0);
+  auto sub_relu2 = OP_CFG(RELU).StreamId(1);
+  std::string stream_label = "label0";
+  sub_relu2.Attr(ATTR_NAME_STREAM_LABEL, stream_label);
+  auto sub_relu3 = OP_CFG(RELU).StreamId(0);
+  auto sub_relu4 = OP_CFG(RELU).StreamId(2);
+  sub_relu4.Attr(ATTR_NAME_STREAM_LABEL, stream_label);
+  auto sub_output1 = OP_CFG(NETOUTPUT).StreamId(1);
+  auto sub_output2 = OP_CFG(NETOUTPUT).StreamId(2);
+  DEF_GRAPH(batch_0) {
+                       CHAIN(NODE("sub_data1", sub_data)
+                                 ->NODE("sub_relu1", sub_relu1)
+                                 ->NODE("sub_relu2", sub_relu2)
+                                 ->NODE("Sub_Output1", sub_output1));
+                     };
+
+  DEF_GRAPH(batch_1) {
+                       CHAIN(NODE("sub_data2", sub_data)
+                                 ->NODE("sub_relu3", sub_relu3)
+                                 ->NODE("sub_relu4", sub_relu4)
+                                 ->NODE("Sub_Output2", sub_output2));
+                     };
+
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("data0", data1)->EDGE(0, 0)->NODE("add1", add1)->NODE("case", case1, batch_0, batch_1)
+                            ->NODE("netoutput", netoutput1));
+                  CHAIN(NODE("data1", data1)->EDGE(0, 1)->NODE("add1")->NODE("case"));
+                };
+
+  return ToComputeGraph(g1);
+}
+
 void MakeSwitchGraph(ge::ComputeGraphPtr graph, const string &stream_label) {
   auto desc_temp_ptr = make_shared<ge::GeTensorDesc>();
   auto desc_temp = *desc_temp_ptr;
@@ -404,6 +442,26 @@ TEST_F(UtestStreamAllocator, SetActiveStreamsForSubgraphs_first_active_node_succ
   Graph2SubGraphInfoList subgraphs;
   StreamAllocator allocator(root_graph, subgraphs);
   EXPECT_EQ(allocator.SetActiveStreamsForSubgraphs(), SUCCESS);
+}
+
+TEST_F(UtestStreamAllocator, InsertSyncEvents_MultiDims_StreamLabel_success) {
+  // construct graph
+  std::string func_node_name = "PartitionedCall_0";
+  const auto &root_graph = MakeMultiDimsGraphWithStreamLabel();
+  Graph2SubGraphInfoList subgraphs;
+  StreamAllocator allocator(root_graph, subgraphs);
+  auto sub_relu2 = root_graph->GetSubgraph("batch_0")->FindNode("sub_relu2");
+  ASSERT_NE(sub_relu2, nullptr);
+  auto sub_relu4 = root_graph->GetSubgraph("batch_1")->FindNode("sub_relu4");
+  ASSERT_NE(sub_relu4, nullptr);
+  std::set<NodePtr> specific_activated_nodes = {sub_relu2, sub_relu4};
+  std::string stream_label = "label0";
+  allocator.specific_activated_labels_[stream_label] = specific_activated_nodes;
+  EXPECT_EQ(allocator.InsertSyncEvents(EventType::kEvent), SUCCESS);
+  ASSERT_EQ(allocator.event_num_, 2);
+  EXPECT_EQ(allocator.OptimizeByStreamActivate(EventType::kEvent, allocator.node_to_send_events_,
+                                               allocator.node_to_recv_events_),
+            SUCCESS);
 }
 
 TEST_F(UtestStreamAllocator, InsertSyncEvents_success) {

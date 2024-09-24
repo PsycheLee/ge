@@ -286,6 +286,9 @@ void CollectSubgraphStreams(const OpDescPtr &op_desc, const GetStreamIdFunc &get
   (void)subgraph_streams.emplace(stream_id);
   GELOGI("Get valid stream %ld from node %s %s", stream_id, op_desc->GetNamePtr(), op_desc->GetTypePtr());
 }
+bool IsBelongToSameGraph(const NodePtr &node1, const NodePtr &node2) {
+  return node1->GetOwnerComputeGraphBarePtr() == node2->GetOwnerComputeGraphBarePtr();
+}
 }  // namespace
 StreamAllocator::StreamAllocator(ComputeGraphPtr whole_graph, const Graph2SubGraphInfoList &subgraphs)
     : whole_graph_(std::move(whole_graph)), subgraphs_(subgraphs) {
@@ -850,7 +853,8 @@ Status StreamAllocator::InsertOneEventInTwoNodes(const EventType insert_event_ty
       for (const auto &active_node : iter->second) {
         OpDescPtr active_op = active_node->GetOpDesc();
         GE_CHECK_NOTNULL(active_op);
-        if ((cur_stream_id == active_op->GetStreamId()) && (cur_desc->GetId() <= active_op->GetId())) {
+        if (IsBelongToSameGraph(cur_node, active_node) && (cur_stream_id == active_op->GetStreamId()) &&
+            (cur_desc->GetId() <= active_op->GetId())) {
           GELOGI("No need to insert %s between node %s and %s.", GetEventTypeStr(insert_event_type).c_str(),
                  cur_node->GetName().c_str(), next_node->GetName().c_str());
           return SUCCESS;
@@ -1016,6 +1020,7 @@ bool StreamAllocator::IsRecvNodeActivatedBySendNode(const NodePtr &send_node_ptr
     while (!activate_stream_nodes.empty()) {
       std::set<NodePtr> activate_stream_nodes_temp;
       for (const auto &activate_stream_node : activate_stream_nodes) {
+        if (!IsBelongToSameGraph(send_node_ptr, activate_stream_node)) continue;
         GE_IF_BOOL_EXEC(activate_stream_node->GetOpDesc() == nullptr, continue);
         if (visited_nodes.find(activate_stream_node) != visited_nodes.end() ||
             AttrUtils::HasAttr(activate_stream_node->GetOpDesc(), ATTR_NAME_IS_LOOP_ACTIVE)) {
