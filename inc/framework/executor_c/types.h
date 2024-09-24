@@ -11,7 +11,7 @@
 #define INC_FRAMEWORK_EXECUTOR_C_TYPES_H_
 #include <stdint.h>
 #include <stddef.h>
-#include "c_base_api.h"
+#include "vector.h"
 #if defined(__cplusplus)
 extern "C" {
 #endif
