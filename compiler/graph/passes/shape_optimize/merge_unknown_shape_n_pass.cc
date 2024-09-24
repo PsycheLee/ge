@@ -137,15 +137,8 @@ Status MergeUnknownShapeNPass::ReplaceControlAnchors(const NodePtr &new_node, co
     }
     const auto ret = GraphUtils::ReplaceEdgeDst(peer_out_anchor,
                                                 old_node->GetInControlAnchor(), new_in_control_anchor);
-    if (ret != SUCCESS) {
-      REPORT_CALL_ERROR("E18888", "Add edge from %s to %s failed, ret:%d",
-                        peer_out_anchor->GetOwnerNode()->GetName().c_str(),
-                        new_in_control_anchor->GetOwnerNode()->GetName().c_str(), ret);
-      GELOGE(FAILED, "[Add][Edge] from %s to %s failed, ret:%d",
-             peer_out_anchor->GetOwnerNode()->GetName().c_str(),
-             new_in_control_anchor->GetOwnerNode()->GetName().c_str(), ret);
-      return FAILED;
-    }
+    GE_ASSERT_SUCCESS(ret, "Add edge from %s to %s failed, ret:%u", peer_out_anchor->GetOwnerNode()->GetName().c_str(),
+                      new_in_control_anchor->GetOwnerNode()->GetName().c_str(), ret);
   }
   const auto old_out_control_anchor = old_node->GetOutControlAnchor();
   GE_CHECK_NOTNULL(old_out_control_anchor);
@@ -162,15 +155,9 @@ Status MergeUnknownShapeNPass::ReplaceControlAnchors(const NodePtr &new_node, co
       continue;
     }
     const auto ret = GraphUtils::ReplaceEdgeSrc(old_out_control_anchor, peer_in_anchor, new_out_control_anchor);
-    if (ret != SUCCESS) {
-      REPORT_CALL_ERROR("E18888", "AddEdge from %s to %s failed, ret:%d",
-                        new_out_control_anchor->GetOwnerNode()->GetName().c_str(),
-                        peer_in_anchor->GetOwnerNode()->GetName().c_str(), ret);
-      GELOGE(FAILED, "[Add][Edge] from %s to %s failed, ret:%d",
-             new_out_control_anchor->GetOwnerNode()->GetName().c_str(),
-             peer_in_anchor->GetOwnerNode()->GetName().c_str(), ret);
-      return FAILED;
-    }
+    GE_ASSERT_SUCCESS(ret, "AddEdge from %s to %s failed, ret:%u",
+                      new_out_control_anchor->GetOwnerNode()->GetName().c_str(),
+                      peer_in_anchor->GetOwnerNode()->GetName().c_str(), ret);
   }
   return SUCCESS;
 }
