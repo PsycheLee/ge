@@ -82,6 +82,7 @@ class DynamicShapePartitioner : public BasePartitioner {
   Status CollectSpreadUnknownShapeNodes(NodePtr node);
   Status IsUnknownShapeGraph(const ge::ComputeGraphPtr &graph, bool &is_unknown);
   Status JudgeUnknownShapeForTilingDependNode(const NodePtr &node, bool &is_dynamic) const;
+  bool IsNodeSupportAddrRefresh(const NodePtr &node) const;
   Status IsUnknownShapeNode(ge::NodePtr node, bool &is_unknown);
   Status CtrlEdgeTransfer() const;
   std::string GetSubgraphName(const BaseCluster &cluster) const override;

@@ -1700,6 +1700,56 @@ TEST_F(GraphCompilerTest, test_multiple_output_continous_success) {
   EXPECT_EQ(ret, SUCCESS);
 }
 
+TEST_F(GraphCompilerTest, test_partition_mark_support_addr_refresh) {
+  constexpr char_t kIsSupportAddrRefresh[] = "_is_support_addr_refresh";
+  DEF_GRAPH(g1) {
+    auto data1 = OP_CFG(DATA)
+        .InCnt(1)
+        .OutCnt(1)
+        .Attr(ATTR_NAME_INDEX, 0)
+        .TensorDesc(FORMAT_ND, DT_INT32, {10,10});
+
+    auto neg = OP_CFG(NEG)
+        .InCnt(1)
+        .OutCnt(1)
+        .Attr(kIsSupportAddrRefresh, false)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {10,10})
+        .Attr(ATTR_NAME_STREAM_LABEL, "aaa");
+
+    auto neg1 = OP_CFG(NEG)
+        .InCnt(1)
+        .OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {10,10})
+        .Attr(ATTR_NAME_STREAM_LABEL, "aaa");
+
+    auto net_output = OP_CFG(NETOUTPUT)
+        .InCnt(1)
+        .InputAttr(0, ATTR_NAME_INDEX, 0)
+        .OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {16});
+    CHAIN(NODE("data1", data1)->NODE("neg", neg)->NODE("neg1", neg1)->NODE("net_output", net_output));
+  };
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto neg_node = compute_graph->FindNode("neg");
+  ASSERT_NE(neg_node, nullptr);
+
+  // new session & add graph
+  map<AscendString, AscendString> options;
+  Session session(options);
+  auto ret = session.AddGraph(0, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  // build input tensor
+  std::vector<InputTensorInfo> inputs;
+  // build_graph through session
+  ret = session.CompileGraph(0);
+  EXPECT_EQ(ret, SUCCESS);
+
+  bool is_force_unknown = false;
+  EXPECT_EQ(AttrUtils::GetBool(neg_node->GetOpDescBarePtr(), ATTR_NAME_FORCE_UNKNOWN_SHAPE, is_force_unknown), true);
+  EXPECT_EQ(is_force_unknown, true);
+}
+
 TEST_F(GraphCompilerTest, test_multiple_output_to_single_in_continous_success) {
   vector<std::string> engine_list = {"AIcoreEngine"};
   std::vector<int64_t> memtype_list = {RT_MEMORY_HBM, RT_MEMORY_HBM};
@@ -2098,6 +2148,8 @@ TEST_F(GraphCompilerTest, test_subgraph_multi_dims) {
 }
 
 TEST_F(GraphCompilerTest, VariableInDynamicSubGraph_Build_Success) {
+  const auto old_level = ge::SlogStub::GetInstance()->GetLevel();
+  ge::SlogStub::GetInstance()->SetLevel(DLOG_INFO);
   setenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM", "1", 0);
   GeRunningEnvFaker ge_env;
   FakeMultiDimsEngine(ge_env);
@@ -2159,6 +2211,7 @@ TEST_F(GraphCompilerTest, VariableInDynamicSubGraph_Build_Success) {
   ge_env.Reset();
   ge_env.InstallDefault();
   unsetenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM");
+  ge::SlogStub::GetInstance()->SetLevel(old_level);
 }
 
 TEST_F(GraphCompilerTest, test_dynamic_stack_handle_and_engine) {
