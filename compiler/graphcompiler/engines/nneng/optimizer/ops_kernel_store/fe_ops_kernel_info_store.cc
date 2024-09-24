@@ -122,7 +122,7 @@ FEOpsKernelInfoStore::FEOpsKernelInfoStore(std::string engine_name)
 FEOpsKernelInfoStore::~FEOpsKernelInfoStore() {}
 
 Status FEOpsKernelInfoStore::Initialize(const map<string, string> &options) {
-  (void) options;
+  (void)options;
   if (init_flag_) {
     FE_LOGD("FEOpsKernelStore has already been initialized.");
     return SUCCESS;
@@ -172,12 +172,12 @@ Status FEOpsKernelInfoStore::Finalize() {
 }
 
 Status FEOpsKernelInfoStore::CreateSession(const std::map<std::string, std::string> &session_options) {
-  (void) session_options;
+  (void)session_options;
   return SUCCESS;
 }
 
 Status FEOpsKernelInfoStore::DestroySession(const std::map<std::string, std::string> &session_options) {
-  (void) session_options;
+  (void)session_options;
   return SUCCESS;
 }
 
