@@ -2279,6 +2279,28 @@ bool IsSeparateCleanContinuousInputNode(const Node *const node) {
   return false;
 }
 
+bool IsContinue(const Node *const node, const int32_t input_index) {
+  std::stack<InDataAnchor *> in_data_anchor_stack;
+  in_data_anchor_stack.push(node->GetInDataAnchor(input_index).get());
+  while (!in_data_anchor_stack.empty()) {
+    const auto in_data_anchor = in_data_anchor_stack.top();
+    in_data_anchor_stack.pop();
+    if (MemLayoutConflictUtil::IsContinuousInput(in_data_anchor->GetOwnerNodeBarePtr())) {
+      return true;
+    }
+    const auto cur_node = in_data_anchor->GetOwnerNodeBarePtr();
+    for (const auto &out_data_anchor : cur_node->GetAllOutDataAnchors()) {
+      int32_t reuse_in_index;
+      if (GraphUtils::IsRefFromInput(out_data_anchor, reuse_in_index) && (reuse_in_index == in_data_anchor->GetIdx())) {
+        for (const auto &peer_in_anchor : out_data_anchor->GetPeerInDataAnchorsPtr()) {
+          in_data_anchor_stack.push(peer_in_anchor);
+        }
+      }
+    }
+  }
+  return false;
+}
+
 bool BlockMemAssigner::IsOutNodeSetContinuousInput(const NodePtr &n, uint32_t out_index, std::string &peer_name,
                                                    uint32_t &peer_input_index, bool &no_need_assign_memory,
                                                    bool &is_reuse_zero_copy, std::set<int64_t> &streams) {
@@ -2331,7 +2353,7 @@ bool BlockMemAssigner::IsOutNodeSetContinuousInput(const NodePtr &n, uint32_t ou
     if (is_input_continuous) {
       has_lx_fusion_attr = true;
     } else {
-      is_input_continuous = MemLayoutConflictUtil::IsContinuousInput(peer_node);
+      is_input_continuous = IsContinue(peer_node, peer_in_anchor->GetIdx());
     }
     if (!is_input_continuous) {
       continue;  // peer node does not need continuous memory

@@ -56,6 +56,7 @@ ComputeGraphPtr BuildFftsGraphWithPreReuseFalseNode();
 ComputeGraphPtr BuildGraphWithTwoFftsSubGraphsWithPhonyConcat();
 ComputeGraphPtr BuildGraphWithTwoFftsSubGraphs();
 ComputeGraphPtr BuildSubGraphWithDiffStream();
+ComputeGraphPtr BuildRefNodeConnectContinuousInputNode();
 ComputeGraphPtr BuildDataRefConst();
 ComputeGraphPtr BuildReuseWithOutNodeWrapper();
 ComputeGraphPtr BuildGraphWithDtVariant();
