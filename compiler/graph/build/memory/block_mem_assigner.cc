@@ -2740,7 +2740,7 @@ void BlockMemAssigner::PrintSymbolMap() {
   }
 }
 
-void BlockMemAssigner::GetSymbolMemType(const std::list<NodeIndexIO> &node_index_io_list, int64_t &memory_type) const {
+void BlockMemAssigner::GetSymbolMemType(const std::list<NodeIndexIO> &node_index_io_list, int64_t &memory_type) {
   memory_type = RT_MEMORY_HBM;
   std::vector<int64_t> memory_types;
   for (auto &node_index_io : node_index_io_list) {

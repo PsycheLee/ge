@@ -899,7 +899,7 @@ Status ShardedGraphBuilder::HandleSubgraphData(const OpDescPtr &data_op,
   } else {
     GELOGD("Root data node already created, index = %u, name = %s", data_index, root_data_node->GetName().c_str());
     GE_CHK_BOOL_RET_STATUS(data_op->GetOutputDesc(0) == root_data_node->GetOpDesc()->GetOutputDesc(0),
-                           FAILED, "tensor desc mismatch prev data node, index = %d, current node = %s",
+                           FAILED, "tensor desc mismatch prev data node, index = %u, current node = %s",
                            data_index, data_op->GetName().c_str());
   }
   GE_CHK_BOOL_RET_STATUS(AttrUtils::SetInt(data_op, ATTR_NAME_PARENT_NODE_INDEX, parent_data_index),

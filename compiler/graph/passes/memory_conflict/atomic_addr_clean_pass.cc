@@ -86,7 +86,7 @@ Status AtomicAddrCleanPass::Run(ComputeGraphPtr graph) {
   return SUCCESS;
 }
 
-void AtomicAddrCleanPass::IsNeedCallCompileForUnknownGraph(std::vector<NodePtr> &atomic_node_vec) {
+void AtomicAddrCleanPass::IsNeedCallCompileForUnknownGraph(std::vector<NodePtr> &atomic_node_vec) const {
   auto iter = atomic_node_vec.cbegin();
   while (iter != atomic_node_vec.cend()) {
     bool is_unknown_node = false;

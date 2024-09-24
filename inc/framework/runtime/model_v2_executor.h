@@ -255,7 +255,6 @@ class VISIBILITY_EXPORT ModelV2Executor {
   EventAllocator builtin_event_allocator_;
   StreamAllocator builtin_stream_allocator_; // insure stream destroy before event
   NotifyAllocator builtin_notify_allocator_;
-  std::unique_ptr<RtSession> default_session_;
   uint64_t load_session_id_{std::numeric_limits<uint64_t>::max()};
 };
 }  // namespace gert

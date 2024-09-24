@@ -1580,72 +1580,98 @@ Status GraphMemoryAssigner::ReAssignAtomicMemory() {
   std::map<std::string, std::vector<NodePtr>> connecting_output_atomic_nodes;
   Status status = FilterAtomicNodesForMemoryAssign(normal_atomic_and_clean_nodes_map, connecting_output_atomic_nodes);
   if (status != SUCCESS) {
-    GELOGE(status, "[Filter][AtomicNode]failed in graph_id:%u, graph_name:%s",
-           compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
+    GELOGE(status, "[Filter][AtomicNode]failed in graph_id:%u, graph_name:%s", compute_graph_->GetGraphID(),
+           compute_graph_->GetName().c_str());
     return status;
   }
 
-  auto mem_iter = memory_offset_.find(RT_MEMORY_HBM);
-  if (mem_iter == memory_offset_.end()) {
-    REPORT_INNER_ERROR("E19999", "InnerData memory_offset_ does not have type[HBM], not expected, "
-                       "graph_id:%u, graph_name:%s", compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
-    GELOGE(FAILED, "[Check][InnerData]memory_offset_ does not have memory type[HBM]"
-           "graph_id:%u, graph_name:%s", compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
-    return FAILED;
+  std::map<int64_t, size_t> mem_type_to_batch_atomic_mem_start;
+  std::map<int64_t, size_t> mem_type_to_batch_max_offset;
+  for (const auto &offset_iter : memory_offset_) {
+    mem_type_to_batch_atomic_mem_start[offset_iter.first] = offset_iter.second.mem_offset_;
+    mem_type_to_batch_max_offset[offset_iter.first] = offset_iter.second.mem_offset_;
   }
 
-  auto batch_atomic_mem_start = static_cast<int64_t>(mem_iter->second.mem_offset_);
-  int64_t batch_max_mem_offset = batch_atomic_mem_start;
   for (auto &iter_batch : normal_atomic_and_clean_nodes_map) {
-    mem_iter->second.mem_offset_ = batch_atomic_mem_start;
-    for (auto &iter : iter_batch.second) {
-      auto atomic_mem_start = static_cast<int64_t>(mem_iter->second.mem_offset_);
-      GELOGD("Begin to reAssign atomic memory, atomic address memory start = %ld", atomic_mem_start);
-      std::vector<int64_t> atomic_nodes_mem_starts;
-      std::vector<int64_t> atomic_nodes_mem_sizes;
-      for (auto &atomic_node : iter.second) {
-        std::vector<int64_t> mem_offset_ends;
-        std::vector<int64_t> real_atomic_sizes;
-        status = AssignAtomicOutputAndWorkspaceMemory(atomic_node, mem_offset_ends, real_atomic_sizes);
-        if (status != SUCCESS) {
-          GELOGE(status, "[Assign][Memory]output atomic mem and workspace mem, fail for node name is %s.",
-                 atomic_node->GetName().c_str());
-          return status;
-        }
-        std::vector<int64_t> atomic_mem_starts{};
-        real_atomic_sizes.clear();
-        GetMemSetStartAddrsAndSizes(atomic_node, atomic_mem_start,
-                                    mem_offset_ends, real_atomic_sizes, atomic_mem_starts);
-        MergeSingleNodeMemSetStartAddrsAndSizes(atomic_node, atomic_mem_starts, real_atomic_sizes);
-        atomic_nodes_mem_starts.insert(atomic_nodes_mem_starts.cend(), atomic_mem_starts.cbegin(),
-                                       atomic_mem_starts.cend());
-        atomic_nodes_mem_sizes.insert(atomic_nodes_mem_sizes.cend(), real_atomic_sizes.cbegin(),
-                                      real_atomic_sizes.cend());
-        // update start addr
-        atomic_mem_start = static_cast<int64_t>(mem_iter->second.mem_offset_);
-      }
-      // atomic_mem_start address corresponding to first atomic node's output
-      GE_CHK_STATUS_RET(AppendAttrsToMemSetOp(iter.first,
-                                              MergeNodesMemSetStartAddrsAndSizesAttrs(
-                                                  iter.second, atomic_nodes_mem_starts, atomic_nodes_mem_sizes),
-                                              atomic_nodes_mem_starts, atomic_nodes_mem_sizes, RT_MEMORY_HBM),
-                        "[Set][Attr]fail for atomic addr clean node %s.", iter.first->GetName().c_str());
+    for (auto &offset_iter : memory_offset_) {
+      offset_iter.second.mem_offset_ = mem_type_to_batch_atomic_mem_start[offset_iter.first];
     }
-    batch_max_mem_offset = std::max(batch_max_mem_offset, static_cast<int64_t>(mem_iter->second.mem_offset_));
+
+    for (auto &iter : iter_batch.second) {
+      std::map<int64_t, size_t> mem_type_to_atomic_mem_start;
+      for (const auto &offset_iter : memory_offset_) {
+        mem_type_to_atomic_mem_start[offset_iter.first] = offset_iter.second.mem_offset_;
+      }
+      std::map<int64_t, std::vector<int64_t>> type_to_atomic_nodes_mem_starts;
+      std::map<int64_t, std::vector<int64_t>> type_to_atomic_nodes_mem_sizes;
+      for (auto &atomic_node : iter.second) {
+        std::map<int64_t, std::vector<int64_t>> mem_type_to_offset_ends;
+        std::map<int64_t, std::vector<int64_t>> mem_type_to_real_atomic_sizes;
+        GE_ASSERT_SUCCESS(
+            AssignAtomicOutputAndWorkspaceMemory(atomic_node, mem_type_to_offset_ends, mem_type_to_real_atomic_sizes),
+            "[Assign][Memory]output atomic mem and workspace mem, fail for node name is %s.",
+            atomic_node->GetNamePtr());
+        for (const auto &mem_iter : memory_offset_) {
+          auto atomic_mem_start = static_cast<int64_t>(mem_type_to_atomic_mem_start[mem_iter.first]);
+          GELOGD("Begin to reAssign atomic memory, atomic address memory start = %ld, mem_type=[%ld].",
+                 atomic_mem_start, mem_iter.first);
+          std::vector<int64_t> atomic_mem_starts{};
+          std::vector<int64_t> real_atomic_sizes{};
+          GetMemSetStartAddrsAndSizes(atomic_node, atomic_mem_start, mem_type_to_offset_ends[mem_iter.first],
+                                      real_atomic_sizes, atomic_mem_starts);
+          MergeSingleNodeMemSetStartAddrsAndSizes(atomic_node, atomic_mem_starts, real_atomic_sizes);
+
+          type_to_atomic_nodes_mem_starts[mem_iter.first].insert(type_to_atomic_nodes_mem_starts[mem_iter.first].cend(),
+                                                                 atomic_mem_starts.cbegin(), atomic_mem_starts.cend());
+          type_to_atomic_nodes_mem_sizes[mem_iter.first].insert(type_to_atomic_nodes_mem_sizes[mem_iter.first].cend(),
+                                                                real_atomic_sizes.cbegin(), real_atomic_sizes.cend());
+          // update start addr
+          mem_type_to_atomic_mem_start[mem_iter.first] = mem_iter.second.mem_offset_;
+        }
+      }
+      for (auto &atomic_addr_iter : type_to_atomic_nodes_mem_starts) {
+        // atomic_mem_start address corresponding to first atomic node's output
+        auto &atomic_nodes_mem_sizes = type_to_atomic_nodes_mem_sizes[atomic_addr_iter.first];
+        GE_CHK_STATUS_RET(
+            AppendAttrsToMemSetOp(
+                iter.first,
+                MergeNodesMemSetStartAddrsAndSizesAttrs(iter.second, atomic_addr_iter.second, atomic_nodes_mem_sizes),
+                atomic_addr_iter.second, atomic_nodes_mem_sizes, atomic_addr_iter.first),
+            "[Set][Attr]fail for atomic addr clean node %s.", iter.first->GetName().c_str());
+      }
+    }
+
+    for (const auto &offset_iter : memory_offset_) {
+      mem_type_to_batch_max_offset[offset_iter.first] =
+          std::max(mem_type_to_batch_max_offset[offset_iter.first], offset_iter.second.mem_offset_);
+    }
   }
 
-  mem_iter->second.mem_offset_ = static_cast<size_t>(batch_max_mem_offset);
-  batch_atomic_mem_start = batch_max_mem_offset;
+  for (auto &offset_iter : memory_offset_) {
+    offset_iter.second.mem_offset_ = mem_type_to_batch_max_offset[offset_iter.first];
+    mem_type_to_batch_atomic_mem_start[offset_iter.first] = mem_type_to_batch_max_offset[offset_iter.first];
+  }
+
   for (auto &iter_batch : connecting_output_atomic_nodes) {
-    mem_iter->second.mem_offset_ = batch_atomic_mem_start;
+    for (auto &offset_iter : memory_offset_) {
+      offset_iter.second.mem_offset_ = mem_type_to_batch_atomic_mem_start[offset_iter.first];
+    }
     if (AssignConnectNetOutputAtomicMemory(iter_batch.second) != SUCCESS) {
-      GELOGE(FAILED, "[Assign][Memory]for nodes that connect to netoutput failed."
-             "graph_id:%u, graph_name:%s", compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
+      GELOGE(FAILED,
+             "[Assign][Memory]for nodes that connect to netoutput failed."
+             "graph_id:%u, graph_name:%s",
+             compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
       return FAILED;
     }
-    batch_max_mem_offset = std::max(batch_max_mem_offset, static_cast<int64_t>(mem_iter->second.mem_offset_));
+
+    for (const auto &offset_iter : memory_offset_) {
+      mem_type_to_batch_max_offset[offset_iter.first] =
+          std::max(mem_type_to_batch_max_offset[offset_iter.first], offset_iter.second.mem_offset_);
+    }
   }
-  mem_iter->second.mem_offset_ = static_cast<size_t>(batch_max_mem_offset);
+  for (auto &offset_iter : memory_offset_) {
+    offset_iter.second.mem_offset_ = mem_type_to_batch_max_offset[offset_iter.first];
+  }
   return SUCCESS;
 }
 
@@ -1734,13 +1760,13 @@ bool GraphMemoryAssigner::CheckAtomicNodeIsSupportRef(const ge::OpDescPtr &op_de
   return true;
 }
 
-Status GraphMemoryAssigner::AssignAtomicOutputAndWorkspaceMemory(const ge::NodePtr &node,
-                                                                 std::vector<int64_t> &mem_offset_end,
-                                                                 std::vector<int64_t> &real_atomic_sizes) {
+Status GraphMemoryAssigner::AssignAtomicOutputAndWorkspaceMemory(
+    const ge::NodePtr &node, std::map<int64_t, std::vector<int64_t>> &mem_type_to_offset_end,
+    std::map<int64_t, std::vector<int64_t>> &mem_type_to_real_atomic_sizes) {
   auto node_op_desc = node->GetOpDesc();
   GE_CHECK_NOTNULL(node_op_desc);
   // Assign atomic node output memory
-  Status ret = AssignAtomicOutputMemory(node, mem_offset_end, real_atomic_sizes);
+  Status ret = AssignAtomicOutputMemory(node, mem_type_to_offset_end, mem_type_to_real_atomic_sizes);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Assign][Memory:Ouput:Atomic]Failed for node:%s.", node_op_desc->GetName().c_str());
     return ret;
@@ -1756,10 +1782,12 @@ Status GraphMemoryAssigner::AssignAtomicOutputAndWorkspaceMemory(const ge::NodeP
 
     if (is_fusion_node) {
       // Assign fusion atomic node workspace memory
-      ret = AssignFusionAtomicWorkspaceMemory(node_op_desc, atomic_workspace_info, mem_offset_end, real_atomic_sizes);
+      ret = AssignFusionAtomicWorkspaceMemory(node_op_desc, atomic_workspace_info, mem_type_to_offset_end,
+                                              mem_type_to_real_atomic_sizes);
     } else {
       // Assign single ordinary atomic node workspace memory, not include fusion node
-      ret = AssignOrdinaryAtomicWorkspaceMemory(node_op_desc, atomic_workspace_info, mem_offset_end, real_atomic_sizes);
+      ret = AssignOrdinaryAtomicWorkspaceMemory(node_op_desc, atomic_workspace_info, mem_type_to_offset_end,
+                                                mem_type_to_real_atomic_sizes);
     }
     if (ret != SUCCESS) {
       GELOGE(ret, "[Assign][Memory:Atomic:Workspace]fail for node:%s.", node_op_desc->GetName().c_str());
@@ -1773,14 +1801,6 @@ Status GraphMemoryAssigner::AssignAtomicOutputAndWorkspaceMemory(const ge::NodeP
 }
 
 Status GraphMemoryAssigner::AssignConnectNetOutputAtomicMemory(std::vector<NodePtr> &connect_netoutput_nodes) {
-  MemoryOffsetMap::const_iterator iter = memory_offset_.find(RT_MEMORY_HBM);
-  if (iter == memory_offset_.cend()) {
-    REPORT_INNER_ERROR("E19999", "InnerData memory_offset_ does not have type[HBM], not expected, "
-                       "graph_id:%u, graph_name:%s", compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
-    GELOGE(FAILED, "[Check][InnerData]memory_offset_ does not have memory type[HBM]"
-           "graph_id:%u, graph_name:%s", compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
-    return FAILED;
-  }
   for (auto &node : connect_netoutput_nodes) {
     GE_CHECK_NOTNULL(node);
     if (node->GetOpDesc() == nullptr) {
@@ -1788,23 +1808,33 @@ Status GraphMemoryAssigner::AssignConnectNetOutputAtomicMemory(std::vector<NodeP
       continue;
     }
 
-    // Atomic memory start addr
-    int64_t original_atomic_mem_start = static_cast<int64_t>(iter->second.mem_offset_);
-    GELOGD("Start to assign memory of atomic node, node name: %s, node type: %s, mem_offset: %ld.",
-           node->GetName().c_str(), node->GetOpDesc()->GetType().c_str(), original_atomic_mem_start);
-    std::vector<int64_t> mem_offset_end;
-    std::vector<int64_t> real_atomic_sizes;
-    if (AssignAtomicOutputAndWorkspaceMemory(node, mem_offset_end, real_atomic_sizes) != SUCCESS) {
+    std::map<int64_t, size_t> mem_type_to_original_atomic_mem_start;
+    for (auto &offset_iter : memory_offset_) {
+      mem_type_to_original_atomic_mem_start[offset_iter.first] = offset_iter.second.mem_offset_;
+    }
+
+    std::map<int64_t, std::vector<int64_t>> mem_type_to_offset_ends;
+    std::map<int64_t, std::vector<int64_t>> mem_type_to_real_atomic_sizes;
+    if (AssignAtomicOutputAndWorkspaceMemory(node, mem_type_to_offset_ends, mem_type_to_real_atomic_sizes) != SUCCESS) {
       GELOGE(FAILED, "[Assign][Memory]output atomic mem and workspace mem, fail for node name is %s.",
              node->GetName().c_str());
       return FAILED;
     }
-
     // All atomic nodes use atomic_addr_clean op independently, so we need to set the attr separately.
-    if (SetIndependentAtomicAttr(node, original_atomic_mem_start, mem_offset_end, real_atomic_sizes, RT_MEMORY_HBM) !=
-        SUCCESS) {
-      GELOGE(FAILED, "[Set][Attr:IndependentAtomic]fail for node:%s", node->GetName().c_str());
-      return FAILED;
+    for (auto &offset_iter : mem_type_to_offset_ends) {
+      const int64_t mem_type = offset_iter.first;
+      MemoryOffsetMap::const_iterator iter = memory_offset_.find(mem_type);
+      GE_ASSERT_TRUE(iter != memory_offset_.cend(), "InnerData memory_offset_ does not have type[%ld], not expected",
+                     mem_type);
+      // Atomic memory start addr
+      const int64_t original_atomic_mem_start =
+          static_cast<int64_t>(mem_type_to_original_atomic_mem_start[iter->first]);
+      GELOGD("Start to assign memory of atomic node, node name: %s, node type: %s, mem_offset: %ld.",
+             node->GetName().c_str(), node->GetOpDesc()->GetType().c_str(), original_atomic_mem_start);
+
+      GE_ASSERT_SUCCESS(SetIndependentAtomicAttr(node, original_atomic_mem_start, offset_iter.second,
+                                                 mem_type_to_real_atomic_sizes[mem_type], mem_type),
+                        "[Set][Attr:IndependentAtomic]fail for node:%s", node->GetNamePtr());
     }
   }
   return SUCCESS;
@@ -1915,12 +1945,12 @@ bool GraphMemoryAssigner::CheckInputIsSupportAtomic(const ge::NodePtr &node) con
   return true;
 }
 
-Status GraphMemoryAssigner::AssignAtomicOutputMemory(const ge::NodePtr &node, std::vector<int64_t> &mem_offset_end,
-                                                     std::vector<int64_t> &real_atomic_sizes) {
+Status GraphMemoryAssigner::AssignAtomicOutputMemory(
+    const ge::NodePtr &node, std::map<int64_t, std::vector<int64_t>> &mem_type_to_offset_end,
+    std::map<int64_t, std::vector<int64_t>> &mem_type_to_real_atomic_sizes) {
   auto op_desc = node->GetOpDesc();
-  GE_IF_BOOL_EXEC(op_desc == nullptr, GELOGE(ge::FAILED, "op_desc is null."); return ge::FAILED);
-  mem_offset_end.clear();
-  GELOGD("Begin to assign atomic output memory, node = %s.", op_desc->GetName().c_str());
+  GE_ASSERT_NOTNULL(op_desc);
+  GELOGD("Begin to assign atomic output memory, node = %s.", op_desc->GetNamePtr());
 
   std::vector<int64_t> atomic_output_index;
   // If GetListInt fail, atomic_output_index is empty.
@@ -1936,14 +1966,6 @@ Status GraphMemoryAssigner::AssignAtomicOutputMemory(const ge::NodePtr &node, st
     return ge::FAILED;
   }
   auto output_list_size = static_cast<int64_t>(output_list.size());
-  auto iter = memory_offset_.find(RT_MEMORY_HBM);
-  if (iter == memory_offset_.end()) {
-    REPORT_INNER_ERROR("E19999", "InnerData memory_offset_ does not have type[HBM], not expected, "
-                       "graph_id:%u, graph_name:%s", compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
-    GELOGE(FAILED, "[Check][InnerData]memory_offset_ does not have memory type[HBM]"
-           "graph_id:%u, graph_name:%s", compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
-    return FAILED;
-  }
   for (auto &output_index : atomic_output_index) {
     if (output_index >= output_list_size) {
       std::string error =
@@ -1975,20 +1997,38 @@ Status GraphMemoryAssigner::AssignAtomicOutputMemory(const ge::NodePtr &node, st
     if (ge::TensorUtils::GetSize(*output_desc, size) != SUCCESS) {
       GELOGI("Tensor has no size");
     }
+    GE_CHECK_NOTNULL(mem_assigner_);
+    int64_t memory_type = RT_MEMORY_HBM;
+    NodeIndexIO node_index_io(node.get(), output_index, kOut);
+    const auto &symbol_to_anchors = mem_assigner_->GetSymbolToAnchors();
+    const auto &anchors_to_symbol = mem_assigner_->GetAnchorToSymbol();
+    const auto symbol_iter = anchors_to_symbol.find(node_index_io.ToString());
+    if (symbol_iter != anchors_to_symbol.end()) {
+      const auto &anchor_iter = symbol_to_anchors.find(symbol_iter->second);
+      if (anchor_iter != symbol_to_anchors.end()) {
+        BlockMemAssigner::GetSymbolMemType(anchor_iter->second, memory_type);
+      }
+    }
 
+    auto iter = memory_offset_.find(memory_type);
+    GE_ASSERT_TRUE(iter != memory_offset_.end(),
+                   "InnerData memory_offset_ does not have type[HBM], not expected, "
+                   "graph_id:%u, graph_name:%s",
+                   compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
     output_list[output_index] = iter->second.mem_offset_;
     std::string batch_label;
     (void)ge::AttrUtils::GetStr(op_desc, ATTR_NAME_BATCH_LABEL, batch_label);
     iter->second.mem_offset_ += size;
-    AlignMemOffset(MEM_ALIGN_SIZE, RT_MEMORY_HBM);
-    mem_offset_end.emplace_back(iter->second.mem_offset_);
-    real_atomic_sizes.emplace_back(size);
+    AlignMemOffset(MEM_ALIGN_SIZE, memory_type);
+    mem_type_to_offset_end[memory_type].emplace_back(iter->second.mem_offset_);
+    mem_type_to_real_atomic_sizes[memory_type].emplace_back(size);
     iter->second.theory_min_ += (iter->second.mem_offset_ - output_list[output_index]);
-    GELOGI("[IMAS]Atomic output : Set %s name[%s] optype[%s] output[%ld] offset to [%zu] stream_id[%ld] memtype[%u] "
-           "size[%ld] real_size[%ld] batch[%s].", compute_graph_->GetName().c_str(),
-           op_desc->GetName().substr(0, kMaxLogLen).c_str(), node->GetType().c_str(), output_index,
-           iter->second.mem_offset_, op_desc->GetStreamId(), RT_MEMORY_HBM,
-           (iter->second.mem_offset_ - output_list[output_index]), size, batch_label.c_str());
+    GELOGI(
+        "[IMAS]Atomic output : Set %s name[%s] optype[%s] output[%ld] offset to [%zu] stream_id[%ld] memtype[%u] "
+        "size[%ld] real_size[%ld] batch[%s].",
+        compute_graph_->GetName().c_str(), op_desc->GetName().substr(0, kMaxLogLen).c_str(), node->GetType().c_str(),
+        output_index, iter->second.mem_offset_, op_desc->GetStreamId(), RT_MEMORY_HBM,
+        (iter->second.mem_offset_ - output_list[output_index]), size, batch_label.c_str());
     CANN_PROFILING_REPORT_STATIC_OP_MEM_INFO(compute_graph_, op_desc, size, kMinLifeTime, kMaxLifeTime);
   }
 
@@ -2030,7 +2070,8 @@ Status GraphMemoryAssigner::GetMemoryAssignmentStatus(const ge::NodePtr &node, i
 
 Status GraphMemoryAssigner::AssignOrdinaryAtomicWorkspaceMemory(
     const ge::OpDescPtr &op_desc, std::map<std::string, std::map<int64_t, int64_t>> &workspace_info,
-    std::vector<int64_t> &mem_offset_end, std::vector<int64_t> &real_atomic_sizes) {
+    std::map<int64_t, std::vector<int64_t>> &mem_type_to_offset_end,
+    std::map<int64_t, std::vector<int64_t>> &mem_type_to_real_atomic_sizes) {
   GELOGI("Begin to reassign normal atomic memory, node = %s.", op_desc->GetName().c_str());
   auto mem_type_iter = memory_offset_.find(RT_MEMORY_HBM);
   if (mem_type_iter == memory_offset_.end()) {
@@ -2071,8 +2112,8 @@ Status GraphMemoryAssigner::AssignOrdinaryAtomicWorkspaceMemory(
       size_t tmp_mem_offset = mem_type_iter->second.mem_offset_;
       mem_type_iter->second.mem_offset_ += workspace_size;
       AlignMemOffset(MEM_ALIGN_SIZE, RT_MEMORY_HBM);
-      mem_offset_end.emplace_back(mem_type_iter->second.mem_offset_);
-      real_atomic_sizes.emplace_back(mem_type_iter->second.mem_offset_ - tmp_mem_offset);
+      mem_type_to_offset_end[RT_MEMORY_HBM].emplace_back(mem_type_iter->second.mem_offset_);
+      mem_type_to_real_atomic_sizes[RT_MEMORY_HBM].emplace_back(mem_type_iter->second.mem_offset_ - tmp_mem_offset);
       mem_type_iter->second.theory_min_ += (mem_type_iter->second.mem_offset_ - tmp_mem_offset);
       GELOGI(
           "[IMAS]Atomic ordinary workspace : Set %s name[%s] optype[%s] workspace[%lu] offset to [%zu] stream_id[%ld] "
@@ -2090,7 +2131,8 @@ Status GraphMemoryAssigner::AssignOrdinaryAtomicWorkspaceMemory(
 
 Status GraphMemoryAssigner::AssignFusionAtomicWorkspaceMemory(
     const ge::OpDescPtr &op_desc, std::map<std::string, std::map<int64_t, int64_t>> &workspace_info,
-    std::vector<int64_t> &mem_offset_end, std::vector<int64_t> &real_atomic_sizes) {
+    std::map<int64_t, std::vector<int64_t>> &mem_type_to_offset_end,
+    std::map<int64_t, std::vector<int64_t>> &mem_type_to_real_atomic_sizes) {
   GELOGI("Begin to reassign fusion atomic memory, node = %s.", op_desc->GetName().c_str());
   auto mem_type_iter = memory_offset_.find(RT_MEMORY_HBM);
   if (mem_type_iter == memory_offset_.end()) {
@@ -2125,9 +2167,9 @@ Status GraphMemoryAssigner::AssignFusionAtomicWorkspaceMemory(
       size_t tmp_mem_offset = mem_type_iter->second.mem_offset_;
       mem_type_iter->second.mem_offset_ += workspace_size;
       AlignMemOffset(MEM_ALIGN_SIZE, RT_MEMORY_HBM);
-      mem_offset_end.emplace_back(mem_type_iter->second.mem_offset_);
+      mem_type_to_offset_end[RT_MEMORY_HBM].emplace_back(mem_type_iter->second.mem_offset_);
       index_offset.insert(std::make_pair(workspace_index, workspace_offset));
-      real_atomic_sizes.emplace_back(mem_type_iter->second.mem_offset_ - tmp_mem_offset);
+      mem_type_to_real_atomic_sizes[RT_MEMORY_HBM].emplace_back(mem_type_iter->second.mem_offset_ - tmp_mem_offset);
       mem_type_iter->second.theory_min_ += (mem_type_iter->second.mem_offset_ - tmp_mem_offset);
     }
     sub_node_workspace_offset.insert(std::make_pair(iter.first, index_offset));
@@ -2615,6 +2657,10 @@ ge::Status GraphMemoryAssigner::UpdateOpInputOffset(const NodePtr &node) const {
           input_list.emplace_back(cur_node_input_list.at(anchor->GetIdx()));
         }
       }
+    }
+    if (MemReuseUtils::IsAllOutRefAllInput(node)) {
+      node->GetOpDesc()->SetOutputOffset(input_list);
+      GELOGI("node: %s(%s) update output offset from input offset", node->GetNamePtr(), node->GetTypePtr());
     }
   } else if (OpTypeUtils::IsDataNode(node->GetType())) {
     if (UpdateConstArgsOffset(node, input_list) != SUCCESS) {

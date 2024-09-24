@@ -383,8 +383,12 @@ ge::Status NnModelIoInfo::ParserInferenceModelIoInfo(const std::map<ge::AscendSt
   max_prompt_len_ = kDefaultMaxPromptLen;
   iter = options.find(LLM_OPTION_MAX_PROMPT_LEN);
   if (iter != options.cend()) {
-    GE_CHK_BOOL_RET_STATUS(LLMUtils::ToNumber(iter->second.GetString(), max_prompt_len_) == ge::SUCCESS,
-        ge::LLM_PARAM_INVALID, "%s is not a int64 value.", iter->second.GetString());
+    int32_t max_len = -1;
+    GE_CHK_BOOL_RET_STATUS(LLMUtils::ToNumber(iter->second.GetString(), max_len) == ge::SUCCESS,
+        ge::LLM_PARAM_INVALID, "%s is not a illegal value of option[%s].", iter->second.GetString(),
+        LLM_OPTION_MAX_PROMPT_LEN);
+    GE_ASSERT_TRUE(max_len > 0, "Value of option[%s] must be greater than 0.", LLM_OPTION_MAX_PROMPT_LEN);
+    max_prompt_len_ = static_cast<uint32_t>(max_len);
   }
   GELOGI("Model input_num:%u, output_num:%u, kv cache num:%zu, max prompt length:%u", inference_input_num_,
          inference_output_num_, inputs_refdata_dtypes_.size(), max_prompt_len_);

@@ -213,12 +213,12 @@ void EquivalentDataEdges::Merge(uint64_t endpoint1, uint64_t endpoint2) {
   }
 }
 
-uint64_t EquivalentDataEdges::Encode(const EquivalentDataEdges::EndPoint end_point) {
+uint64_t EquivalentDataEdges::Encode(const EquivalentDataEdges::EndPoint end_point) const {
   return (static_cast<uint64_t>(end_point.id) | static_cast<uint64_t>(end_point.index) << 32UL |
           static_cast<uint64_t>(end_point.direction) << 63UL);
 }
 
-EquivalentDataEdges::EndPoint EquivalentDataEdges::Decode(uint64_t endpoint) {
+EquivalentDataEdges::EndPoint EquivalentDataEdges::Decode(uint64_t endpoint) const {
   return {endpoint & 0xffffffffUL, (endpoint >> 32UL) & 0x7fffffffUL, endpoint >> 63UL};
 }
 }  // namespace gert

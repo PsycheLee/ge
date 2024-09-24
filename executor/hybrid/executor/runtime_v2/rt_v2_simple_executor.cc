@@ -39,10 +39,10 @@ std::unique_ptr<RtV2SimpleExecutor> RtV2SimpleExecutor::Create(const ge::GeRootM
   GE_ASSERT_SUCCESS(ge::ConvertToInt32(std::string(max_runtime_core_num), max_core_num));
   std::unique_ptr<ModelV2Executor> executor = nullptr;
   GELOGD("max runtime core number is %d", max_core_num);
-  if (max_core_num < static_cast<int32_t>(kLeastCoreNumber)) {
+  if (max_core_num < static_cast<int32_t>(kLeastThreadNumber)) {
     executor = gert::ModelV2Executor::Create(graph, model);
   } else {
-    MultiThreadExecutorOption option(ExecutorType::kTopologicalMultiThread, max_core_num - 1);
+    MultiThreadExecutorOption option(ExecutorType::kTopologicalMultiThread, max_core_num);
     executor = gert::ModelV2Executor::Create(graph, option, model);
   }
   GE_ASSERT_NOTNULL(executor, "Failed create rt2 executor for exec graph %s", graph->GetName().c_str());

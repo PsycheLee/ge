@@ -295,39 +295,6 @@ graphStatus InferShapePass::CallInferShapeFunc(NodePtr &node, Operator &op) cons
 
   const auto &op_type = op_desc->GetType();
   auto ret = OpDescUtilsEx::CallInferFunc(op_desc, op);
-  if (ret == GRAPH_PARAM_INVALID) {
-    // Op ir no infer func, try to get infer func from operator factory
-
-    auto node_op = ge::OperatorFactory::CreateOperator("node_op", op_desc->GetType().c_str());
-    if (node_op.IsEmpty()) {
-      GELOGW("get op from OperatorFactory fail. opType: %s", op_type.c_str());
-      return ret;
-    }
-
-    GELOGD("get op from OperatorFactory success. opType: %s", op_type.c_str());
-    auto temp_op_desc = ge::OpDescUtils::GetOpDescFromOperator(node_op);
-    node_op.BreakConnect();
-    if (temp_op_desc == nullptr) {
-      REPORT_CALL_ERROR("E19999", "GetOpDescFromOperator failed, return nullptr.");
-      GELOGE(GRAPH_FAILED, "[Get][OpDesc] temp op desc is null");
-      return GRAPH_FAILED;
-    }
-    if (!op_desc->UpdateInputName(temp_op_desc->GetAllInputName())) {
-      GELOGW("InferShapeAndType UpdateInputName failed");
-      for (const auto &out_desc : op_desc->GetAllOutputsDescPtr()) {
-        if (out_desc != nullptr && out_desc->GetShape().GetDims().empty()) {
-          break;
-        }
-        return GRAPH_SUCCESS;
-      }
-    }
-    if (!op_desc->UpdateOutputName(temp_op_desc->GetAllOutputName())) {
-      GELOGW("InferShapeAndType UpdateOutputName failed");
-    }
-    op_desc->AddInferFunc(temp_op_desc->GetInferFunc());
-    ret = OpDescUtilsEx::CallInferFunc(op_desc, op);
-    GELOGI("op CallInferFunc second. ret: %u", ret);
-  }
   return ret;
 }
 

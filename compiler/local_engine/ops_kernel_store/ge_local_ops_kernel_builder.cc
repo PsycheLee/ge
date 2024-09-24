@@ -80,7 +80,7 @@ graphStatus GeLocalOpsKernelBuilder::CalcMemSizeByNodeType(OpDescPtr &op_desc, G
     return TensorUtils::CalcTensorMemSizeForNoTiling(output_tensor, format, data_type, output_mem_size);
   }
   GE_ASSERT_SUCCESS(TensorUtils::CalcTensorMemSize(output_shape, format, data_type, output_mem_size));
-  if (node_type == PHONYCONCAT) {
+  if ((node_type == PHONYCONCAT) || (node_type == PARTITIONEDCALL)) {
     output_mem_size = AlignOutputMemSize(output_mem_size);
   }
   return SUCCESS;

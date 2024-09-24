@@ -12,7 +12,7 @@
 #include <vector>
 #include "inc/common/ge_common/ge_inner_error_codes.h"
 #include "common/checker.h"
-
+#include "framework/common/types.h"
 #include "macro_utils/dt_public_scope.h"
 #include "local_engine/ops_kernel_store/ge_local_ops_kernel_builder.h"
 #include "graph/utils/tensor_utils.h"
@@ -564,6 +564,39 @@ TEST_F(UtestGeLocalOpsKernelBuilder, PhonyConcat_CheckSize_32Padding) {
   int64_t mem_size = 0;
   ge::TensorUtils::GetSize(*output_tensor_desc, mem_size);
   EXPECT_EQ(mem_size, 1056);
+}
+
+TEST_F(UtestGeLocalOpsKernelBuilder, PartitionedCall_CheckSize_32Padding) {
+  auto partitioned_call = OP_CFG(PARTITIONEDCALL)
+                              .InCnt(2)
+                              .OutCnt(1)
+                              .TensorDesc(FORMAT_NCHW, DT_FLOAT, {4, 50, 50, 8})
+                              .Attr(ATTR_NAME_SUBGRAPH_MULTI_DIMS_INDEX, 0);
+  auto data_1 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_FLOAT, {4, 50, 50, 8});
+  auto data_2 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_FLOAT, {4, 50, 50, 8});
+  auto data_3 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_FLOAT, {4, 50, 50, 8});
+  auto add = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {4, 50, 50, 8});
+  auto cast = OP_CFG(CAST).TensorDesc(FORMAT_NCHW, DT_INT32, {4, 50, 50, 8});
+  auto net_output = OP_CFG(NETOUTPUT).TensorDesc(FORMAT_NCHW, DT_FLOAT, {4, 50, 50, 8});
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data_1)->EDGE(0, 0)->NODE("add", add));
+    CHAIN(NODE("data_2", data_2)->EDGE(0, 1)->NODE("add"));
+    CHAIN(NODE("data_3", data_3)->EDGE(0, 0)->NODE("partitioned_call", partitioned_call));
+    CHAIN(NODE("add")->EDGE(0, 1)->NODE("partitioned_call")->EDGE(0, 0)->NODE("cast", cast));
+    CHAIN(NODE("cast")->EDGE(0, 0)->NODE("net_output", net_output));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+
+  auto p = std::make_shared<GeLocalOpsKernelBuilder>();
+  auto partitioned_call_node = compute_graph->FindNode("partitioned_call");
+  EXPECT_EQ(p->CalcOpRunningParam(*partitioned_call_node), SUCCESS);
+  const auto output_tensor_desc =
+      partitioned_call_node->GetOpDescBarePtr()->MutableOutputDesc(static_cast<uint32_t>(0));
+  int64_t mem_size = 0;
+  ge::TensorUtils::GetSize(*output_tensor_desc, mem_size);
+  EXPECT_EQ(mem_size, 320032);
 }
 }
 } // namespace ge

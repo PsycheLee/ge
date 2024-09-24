@@ -19,6 +19,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/op_type_utils.h"
+#include "graph/utils/tensor_utils.h"
 
 namespace {
 using namespace ge;
@@ -205,6 +206,7 @@ OpDescPtr CreateIdentityOpDesc(const NodePtr &src_node, int32_t out_anchor_idx) 
   std::string identity_name = src_node->GetName() + "_" + IDENTITY + std::to_string(next_num);
   OpDescBuilder op_desc_builder(identity_name, IDENTITY);
   auto data_desc = src_node->GetOpDesc()->GetOutputDesc(out_anchor_idx);
+  ge::TensorUtils::SetReuseInput(data_desc, false);
   auto identity_op_desc = op_desc_builder.AddInput("x", data_desc).AddOutput("y", data_desc).Build();
   std::string batch_label;
   if ((AttrUtils::GetStr(src_node->GetOpDesc(), ATTR_NAME_BATCH_LABEL, batch_label)) && (!batch_label.empty())) {

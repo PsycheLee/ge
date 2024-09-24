@@ -673,7 +673,6 @@ TEST_F(UtestGraphMemAssigner, AssignConnectNetOutputAtomicMemory) {
   auto node = UtAddNode(graph, "data", DATA, 1, 1);
   GraphMemoryAssigner graph_mem_assigner(graph);
   std::vector<NodePtr> connect_netoutput_nodes;
-  EXPECT_EQ(graph_mem_assigner.AssignConnectNetOutputAtomicMemory(connect_netoutput_nodes), FAILED);
   graph_mem_assigner.memory_offset_.insert(std::make_pair<int64_t, MemoryOffset>(2, MemoryOffset(1, 0)));
   EXPECT_EQ(graph_mem_assigner.AssignConnectNetOutputAtomicMemory(connect_netoutput_nodes), SUCCESS);
 }
@@ -1000,11 +999,12 @@ TEST_F(UtestGraphMemAssigner, ReAssignAtomicMemoryMergeNodesAttrs) {
   EXPECT_EQ(AttrUtils::SetListInt(atomic_node1->GetOpDesc(), "atomic_output_index", value), true);
   EXPECT_EQ(AttrUtils::SetListInt(atomic_node2->GetOpDesc(), "atomic_output_index", value), true);
   // init graph_mem_assigner
+  graph_mem_assigner.mem_assigner_.reset(new(std::nothrow) HybridMemAssigner(graph));
   MemoryOffset memory_offset(RT_MEMORY_HBM, 0UL, 0x10);
   graph_mem_assigner.memory_offset_.emplace(RT_MEMORY_HBM, memory_offset);
   EXPECT_EQ(graph_mem_assigner.ReAssignAtomicMemory(), SUCCESS);
-  ASSERT_EQ(GetAtomicMemSizeList(atomic_memset).size(), 1);
-  ASSERT_EQ(GetAtomicAddrList(atomic_memset).size(), 1);
+  EXPECT_EQ(GetAtomicMemSizeList(atomic_memset).size(), 1);
+  EXPECT_EQ(GetAtomicAddrList(atomic_memset).size(), 1);
   std::vector<int64_t> expect_memory_size{MEM_ALIGN_SIZE * 3};
   std::vector<int64_t> expect_memory_start{0};
   EXPECT_EQ(GetAtomicMemSizeList(atomic_memset), expect_memory_size);
@@ -1077,6 +1077,7 @@ TEST_F(UtestGraphMemAssigner, ReAssignAtomicMemoryWithOutMergeNodesAttrs) {
   EXPECT_EQ(AttrUtils::SetListInt(atomic_node0->GetOpDesc(), TBE_OP_ATOMIC_INT64_VALUES, {0}), true);
   EXPECT_EQ(AttrUtils::SetListFloat(atomic_node1->GetOpDesc(), TBE_OP_ATOMIC_FLOAT_VALUES, {0.1}), true);
   EXPECT_EQ(AttrUtils::SetListInt(atomic_node2->GetOpDesc(), TBE_OP_ATOMIC_INT64_VALUES, {0}), true);
+  graph_mem_assigner.mem_assigner_.reset(new(std::nothrow) HybridMemAssigner(graph));
   EXPECT_EQ(graph_mem_assigner.ReAssignAtomicMemory(), SUCCESS);
   ASSERT_EQ(GetAtomicMemSizeList(atomic_memset).size(), 3);
   ASSERT_EQ(GetAtomicAddrList(atomic_memset).size(), 3);
@@ -1154,6 +1155,7 @@ TEST_F(UtestGraphMemAssigner, ReAssignAtomicMemoryWithOutMergeNodesMultiAttrs) {
   EXPECT_EQ(AttrUtils::SetListInt(atomic_node0->GetOpDesc(), TBE_OP_ATOMIC_INT64_VALUES, {0, 0}), true);
   EXPECT_EQ(AttrUtils::SetListFloat(atomic_node1->GetOpDesc(), TBE_OP_ATOMIC_FLOAT_VALUES, {0.1, 0.1}), true);
   EXPECT_EQ(AttrUtils::SetListInt(atomic_node2->GetOpDesc(), TBE_OP_ATOMIC_INT64_VALUES, {0, 0}), true);
+  graph_mem_assigner.mem_assigner_.reset(new(std::nothrow) HybridMemAssigner(graph));
   EXPECT_EQ(graph_mem_assigner.ReAssignAtomicMemory(), SUCCESS);
   ASSERT_EQ(GetAtomicMemSizeList(atomic_memset).size(), 3);
   ASSERT_EQ(GetAtomicAddrList(atomic_memset).size(), 3);
@@ -1191,6 +1193,30 @@ TEST_F(UtestGraphMemAssigner, ReAssignAtomicMemoryFilter) {
   is_connecting_output.push_back(1);
   AttrUtils::SetListInt(node2->GetOpDesc(), "_is_connected_to_netoutput", is_connecting_output);
   EXPECT_NE(graph_mem_assigner.ReAssignAtomicMemory(), SUCCESS);
+}
+
+TEST_F(UtestGraphMemAssigner, ReAssignAtomicMemoryConnectToNetoutput) {
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
+  auto node1 = UtAddNode(graph, "atom1", ATOMICADDRCLEAN, 1, 1);
+  auto node2 = UtAddNode(graph, "atom2", ATOMICADDRCLEAN, 1, 1);
+  EXPECT_EQ(node1->GetOutControlAnchor()->LinkTo(node2->GetInControlAnchor()), GRAPH_SUCCESS);
+  AttrUtils::SetBool(node2->GetOpDesc(), "is_atomic_node", true);
+  std::vector<uint32_t> value{0};
+  AttrUtils::SetListInt(node2->GetOpDesc(), "atomic_output_index", value);
+  node2->GetOpDesc()->SetOutputOffset({0});
+  AttrUtils::SetBool(node2->GetOpDesc(), "is_atomic_node", true);
+  AttrUtils::SetStr(node2->GetOpDesc(), "_batch_label", "batch_label");
+  std::vector<int32_t> is_connecting_output;
+  AttrUtils::SetListInt(node2->GetOpDesc(), "_is_connected_to_netoutput", is_connecting_output);
+  GraphMemoryAssigner graph_mem_assigner(graph);
+  graph_mem_assigner.mem_assigner_.reset(new(std::nothrow) HybridMemAssigner(graph));
+  graph_mem_assigner.memory_offset_.insert(std::make_pair<int64_t, MemoryOffset>(2, MemoryOffset(1, 0)));
+  graph_mem_assigner.memory_offset_.insert(std::make_pair<int64_t, MemoryOffset>(17, MemoryOffset(17, 2000)));
+  EXPECT_EQ(graph_mem_assigner.CheckAtomicNodeIsSupportRef(node2->GetOpDesc()), true);
+  EXPECT_EQ(graph_mem_assigner.ReAssignAtomicMemory(), SUCCESS);
+  is_connecting_output.push_back(1);
+  AttrUtils::SetListInt(node2->GetOpDesc(), "_is_connected_to_netoutput", is_connecting_output);
+  EXPECT_EQ(graph_mem_assigner.ReAssignAtomicMemory(), SUCCESS);
 }
 
 TEST_F(UtestGraphMemAssigner, ReAssignMemoryFailed) {
@@ -1285,15 +1311,23 @@ TEST_F(UtestGraphMemAssigner, AssignAtomicOutputMemory) {
   ge::AttrUtils::SetListInt(node->GetOpDesc(), "atomic_output_index", atomic_output_index);
   GraphMemoryAssigner graph_mem_assigner(graph);
   std::vector<int64_t> real_atomic_sizes;
-  EXPECT_EQ(graph_mem_assigner.AssignAtomicOutputMemory(node, mem_offset_end, real_atomic_sizes), FAILED);
+
+  graph_mem_assigner.mem_assigner_.reset(new(std::nothrow) HybridMemAssigner(graph));
+  std::map<int64_t, std::vector<int64_t>> mem_type_to_offset_end;
+  std::map<int64_t, std::vector<int64_t>> mem_type_to_real_atomic_sizes;
+  EXPECT_EQ(graph_mem_assigner.AssignAtomicOutputMemory(node, mem_type_to_offset_end, mem_type_to_real_atomic_sizes),
+            PARAM_INVALID);
   atomic_output_index.push_back(2);
   ge::AttrUtils::SetListInt(node->GetOpDesc(), "atomic_output_index", atomic_output_index);
-  EXPECT_EQ(graph_mem_assigner.AssignAtomicOutputMemory(node, mem_offset_end, real_atomic_sizes), FAILED);
+  mem_type_to_offset_end.clear();
+  mem_type_to_real_atomic_sizes.clear();
+  EXPECT_EQ(graph_mem_assigner.AssignAtomicOutputMemory(node, mem_type_to_offset_end, mem_type_to_real_atomic_sizes),
+            FAILED);
 }
 
 TEST_F(UtestGraphMemAssigner, AssignAtomicOutputMemoryParamInvalid) {
-  std::vector<int64_t> mem_offset_end;
-  std::vector<int64_t> real_atomic_sizes;
+  std::map<int64_t, std::vector<int64_t>> mem_type_to_offset_end;
+  std::map<int64_t, std::vector<int64_t>> mem_type_to_real_atomic_sizes;
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
   auto node = UtAddNode(graph, "data", DATA, 1, 1);
   std::vector<int64_t> output_list;
@@ -1304,23 +1338,28 @@ TEST_F(UtestGraphMemAssigner, AssignAtomicOutputMemoryParamInvalid) {
   ge::AttrUtils::SetListInt(node->GetOpDesc(), "atomic_output_index", atomic_output_index);
   GraphMemoryAssigner graph_mem_assigner(graph);
   graph_mem_assigner.memory_offset_.insert(std::make_pair<int64_t, MemoryOffset>(2, MemoryOffset(1, 0)));
-  EXPECT_EQ(graph_mem_assigner.AssignAtomicOutputMemory(node, mem_offset_end, real_atomic_sizes), PARAM_INVALID);
+  EXPECT_EQ(graph_mem_assigner.AssignAtomicOutputMemory(node, mem_type_to_offset_end, mem_type_to_real_atomic_sizes),
+            PARAM_INVALID);
 }
 
 TEST_F(UtestGraphMemAssigner, AssignOrdinaryAtomicWorkspaceMemory) {
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
   auto node = UtAddNode(graph, "data", DATA, 1, 1);
   std::map<std::string, std::map<int64_t, int64_t>> workspace_info;
-  std::vector<int64_t> mem_offset_end;
-  std::vector<int64_t> real_atomic_sizes;
+  std::map<int64_t, std::vector<int64_t>> mem_type_to_offset_end;
+  std::map<int64_t, std::vector<int64_t>> mem_type_to_real_atomic_sizes;
   GraphMemoryAssigner graph_mem_assigner(graph);
   graph_mem_assigner.memory_offset_.insert(std::make_pair<int64_t, MemoryOffset>(2, MemoryOffset(1, 0)));
   workspace_info["noname"] = std::map<int64_t, int64_t>();
-  EXPECT_EQ(graph_mem_assigner.AssignOrdinaryAtomicWorkspaceMemory(node->GetOpDesc(), workspace_info, mem_offset_end,
-                                                                   real_atomic_sizes), PARAM_INVALID);
+  EXPECT_EQ(graph_mem_assigner.AssignOrdinaryAtomicWorkspaceMemory(
+                node->GetOpDesc(), workspace_info, mem_type_to_offset_end, mem_type_to_real_atomic_sizes),
+            PARAM_INVALID);
   graph_mem_assigner.memory_offset_.clear();
-  EXPECT_EQ(graph_mem_assigner.AssignOrdinaryAtomicWorkspaceMemory(node->GetOpDesc(), workspace_info, mem_offset_end,
-                                                                   real_atomic_sizes), FAILED);
+  mem_type_to_offset_end.clear();
+  mem_type_to_real_atomic_sizes.clear();
+  EXPECT_EQ(graph_mem_assigner.AssignOrdinaryAtomicWorkspaceMemory(
+                node->GetOpDesc(), workspace_info, mem_type_to_offset_end, mem_type_to_real_atomic_sizes),
+            FAILED);
 }
 
 TEST_F(UtestGraphMemAssigner, AssignFusionAtomicWorkspaceMemory1) {
@@ -1329,15 +1368,15 @@ TEST_F(UtestGraphMemAssigner, AssignFusionAtomicWorkspaceMemory1) {
   std::map<std::string, std::map<int64_t, int64_t>> workspace_info;
   std::map<int64_t, int64_t> tmp{{1, 512}};
   workspace_info.insert(std::make_pair("tmp", tmp));
-  std::vector<int64_t> mem_offset_end;
-  std::vector<int64_t> real_atomic_sizes;
+  std::map<int64_t, std::vector<int64_t>> mem_type_to_offset_end;
+  std::map<int64_t, std::vector<int64_t>> mem_type_to_real_atomic_sizes;
   GraphMemoryAssigner graph_mem_assigner(graph);
   graph_mem_assigner.memory_offset_.clear();
   graph_mem_assigner.memory_offset_.insert(std::make_pair<int64_t, MemoryOffset>(RT_MEMORY_HBM, MemoryOffset(1, 1024)));
-  EXPECT_EQ(graph_mem_assigner.AssignFusionAtomicWorkspaceMemory(node->GetOpDesc(), workspace_info, mem_offset_end,
-                                                                 real_atomic_sizes),
+  EXPECT_EQ(graph_mem_assigner.AssignFusionAtomicWorkspaceMemory(node->GetOpDesc(), workspace_info,
+                                                                 mem_type_to_offset_end, mem_type_to_real_atomic_sizes),
             SUCCESS);
-  for (auto size : real_atomic_sizes) {
+  for (auto size : mem_type_to_real_atomic_sizes[RT_MEMORY_HBM]) {
     EXPECT_EQ(size % 512, 0);
   }
 }
@@ -1346,11 +1385,12 @@ TEST_F(UtestGraphMemAssigner, AssignFusionAtomicWorkspaceMemory) {
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
   auto node = UtAddNode(graph, "data", DATA, 1, 1);
   std::map<std::string, std::map<int64_t, int64_t>> workspace_info;
-  std::vector<int64_t> mem_offset_end;
-  std::vector<int64_t> real_atomic_sizes;
+  std::map<int64_t, std::vector<int64_t>> mem_type_to_offset_end;
+  std::map<int64_t, std::vector<int64_t>> mem_type_to_real_atomic_sizes;
   GraphMemoryAssigner graph_mem_assigner(graph);
-  EXPECT_EQ(graph_mem_assigner.AssignFusionAtomicWorkspaceMemory(node->GetOpDesc(), workspace_info, mem_offset_end,
-                                                                 real_atomic_sizes), FAILED);
+  EXPECT_EQ(graph_mem_assigner.AssignFusionAtomicWorkspaceMemory(node->GetOpDesc(), workspace_info,
+                                                                 mem_type_to_offset_end, mem_type_to_real_atomic_sizes),
+            FAILED);
 }
 
 TEST_F(UtestGraphMemAssigner, SetInputOffset) {
@@ -1921,5 +1961,32 @@ TEST_F(UtestGraphMemAssigner, ConstConnectPhonySplit_CheckOutputOffset) {
 
   EXPECT_EQ(split_input_offset[0], split_output_offset[0]);
   EXPECT_EQ(split_output_offset[1], split_output_offset[0] + output_0_size);
+}
+
+TEST_F(UtestGraphMemAssigner, PhonyConcatConnectToHcomBroadCast_CheckOffsetSuccess) {
+  auto hcombroadcast = OP_CFG(HCOMBROADCAST).Attr(ATTR_NAME_REFERENCE, true).InNames({"x", "y"}).OutNames({"x", "y"});
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("a", CAST)->NODE("hcombroadcast", hcombroadcast)->NODE("d", ADD));
+                  CHAIN(NODE("b", CAST)->NODE("c", CAST)->NODE("pc", PHONYCONCAT)->NODE("hcombroadcast", hcombroadcast)->NODE("d", ADD)->NODE("netoutput", NETOUTPUT));
+                };
+
+  auto graph = ToComputeGraph(g1);
+  auto pc_node = graph->FindNode("pc");
+  ASSERT_NE(pc_node, nullptr);
+  (void)ge::AttrUtils::SetBool(pc_node->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+  (void)ge::AttrUtils::SetBool(pc_node->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
+  (void)ge::AttrUtils::SetInt(pc_node->GetOpDesc(), ge::ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
+
+  UpdateGraphTensorSize(graph);
+  graph->TopologicalSorting();
+
+  std::map<uint64_t, size_t> mem_type_to_mem_offset;
+  size_t zero_copy_mem_size;
+  VarManager::Instance(graph->GetSessionID())->Init(0, graph->GetSessionID(), 0, 0);
+  MemoryAssigner mem_assigner(graph);
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_type_to_mem_offset, zero_copy_mem_size), SUCCESS);
+
+  auto a_node = graph->FindNode("a");
+  EXPECT_FALSE(MemReuseUtils::IsAllOutRefAllInput(a_node));
 }
 } // namespace ge

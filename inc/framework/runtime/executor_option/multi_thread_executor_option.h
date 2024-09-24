@@ -14,7 +14,6 @@
 #include "framework/runtime/executor_option/executor_option.h"
 
 namespace gert {
-constexpr size_t kLeastCoreNumber = 3U;    // least core num, one for schedule, two for workers
 constexpr size_t kLeastThreadNumber = 2U;  // least new thread num, one for normal worker, one for memory worker
 
 class VISIBILITY_EXPORT MultiThreadExecutorOption : public ExecutorOption {

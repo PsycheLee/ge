@@ -17,7 +17,7 @@ namespace ge {
 class PsModelExecutor : public DynamicModelExecutor {
  public:
   explicit PsModelExecutor(int32_t ps_id);
-  ~PsModelExecutor() = default;
+  ~PsModelExecutor() override = default;
 
   Status ExecuteDirectly(const GeRootModelPtr &root_model) override;
   Status LoadModel(const GeRootModelPtr &root_model, const ModelQueueParam &model_queue_param) override;

@@ -659,12 +659,13 @@ class BlockMemAssigner : public MemAssigner {
   /// @return void
   void PrintSymbolMap();
 
+ public:
   /// @ingroup GE
   /// @brief Get the memory type corresponding to the current symbol.
   /// @param [in] node_index_io_list
   /// @param [out] memory_type
   /// @return void
-  void GetSymbolMemType(const std::list<NodeIndexIO> &node_index_io_list, int64_t &memory_type) const;
+  static void GetSymbolMemType(const std::list<NodeIndexIO> &node_index_io_list, int64_t &memory_type);
 
   /// @ingroup GE
   /// @brief add the memory type with symbol.
