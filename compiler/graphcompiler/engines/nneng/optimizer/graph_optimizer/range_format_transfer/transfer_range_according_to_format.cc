@@ -39,8 +39,8 @@ const std::map<ge::Format, GetNewRangeByAxisValueAndFormatPtr> RangeTransferAcco
 Status RangeTransferAccordingToFormat::GetNCHWRangeByAxisValue(
     vector<std::pair<int64_t, int64_t>> &new_range, const int64_t &impl_type,
     const vector<std::pair<int64_t, int64_t>> &range_value, const vector<std::pair<int64_t, int64_t>> &nd_range_value) {
-  (void) impl_type;
-  (void) nd_range_value;
+  (void)impl_type;
+  (void)nd_range_value;
   new_range.clear();
   if (range_value.empty()) {
     FE_LOGW("AxisValue is empty!");
@@ -57,8 +57,8 @@ Status RangeTransferAccordingToFormat::GetNCHWRangeByAxisValue(
 Status RangeTransferAccordingToFormat::GetNHWCRangeByAxisValue(
     vector<std::pair<int64_t, int64_t>> &new_range, const int64_t &impl_type,
     const vector<std::pair<int64_t, int64_t>> &range_value, const vector<std::pair<int64_t, int64_t>> &nd_range_value) {
-  (void) nd_range_value;
-  (void) impl_type;
+  (void)nd_range_value;
+  (void)impl_type;
   new_range.clear();
   if (range_value.empty()) {
     FE_LOGW("AxisValue is empty!");
@@ -75,8 +75,8 @@ Status RangeTransferAccordingToFormat::GetNHWCRangeByAxisValue(
 Status RangeTransferAccordingToFormat::GetFzWinoRangeByAxisValue(
     vector<std::pair<int64_t, int64_t>> &new_range, const int64_t &impl_type,
     const vector<std::pair<int64_t, int64_t>> &range_value, const vector<std::pair<int64_t, int64_t>> &nd_range_value) {
-  (void) impl_type;
-  (void) nd_range_value;
+  (void)impl_type;
+  (void)nd_range_value;
   new_range.clear();
   if (range_value.empty()) {
     FE_LOGW("AxisValue is empty!");
@@ -101,7 +101,7 @@ Status RangeTransferAccordingToFormat::GetFzWinoRangeByAxisValue(
 Status RangeTransferAccordingToFormat::GetNC1HWC0RangeByAxisValue(
     vector<std::pair<int64_t, int64_t>> &new_range, const int64_t &impl_type,
     const vector<std::pair<int64_t, int64_t>> &range_value, const vector<std::pair<int64_t, int64_t>> &nd_range_value) {
-  (void) nd_range_value;
+  (void)nd_range_value;
   new_range.clear();
   if (range_value.empty()) {
     FE_LOGW("AxisValue is empty!");
@@ -127,8 +127,8 @@ Status RangeTransferAccordingToFormat::GetNC1HWC0RangeByAxisValue(
 Status RangeTransferAccordingToFormat::GetC1HWC0RangeByAxisValue(
     vector<std::pair<int64_t, int64_t>> &new_range, const int64_t &impl_type,
     const vector<std::pair<int64_t, int64_t>> &range_value, const vector<std::pair<int64_t, int64_t>> &nd_range_value) {
-  (void) nd_range_value;
-  (void) impl_type;
+  (void)nd_range_value;
+  (void)impl_type;
   new_range.clear();
   if (range_value.empty()) {
     FE_LOGW("AxisValue is empty!");
@@ -144,7 +144,7 @@ Status RangeTransferAccordingToFormat::GetC1HWC0RangeByAxisValue(
 Status RangeTransferAccordingToFormat::GetFzRangeByAxisValue(
     vector<std::pair<int64_t, int64_t>> &new_range, const int64_t &impl_type,
     const vector<std::pair<int64_t, int64_t>> &range_value, const vector<std::pair<int64_t, int64_t>> &nd_range_value) {
-  (void) impl_type;
+  (void)impl_type;
   new_range.clear();
   if (range_value.empty()) {
     FE_LOGW("AxisValue is empty!");
@@ -204,7 +204,7 @@ Status RangeTransferAccordingToFormat::GetFzRangeByAxisValue(
 Status RangeTransferAccordingToFormat::GetFzC04RangeByAxisValue(
     vector<std::pair<int64_t, int64_t>> &new_range, const int64_t &impl_type,
     const vector<std::pair<int64_t, int64_t>> &range_value, const vector<std::pair<int64_t, int64_t>> &nd_range_value) {
-  (void) nd_range_value;
+  (void)nd_range_value;
   new_range.clear();
   if (range_value.empty()) {
     FE_LOGW("AxisValue is empty!");
@@ -245,8 +245,8 @@ Status RangeTransferAccordingToFormat::GetFzC04RangeByAxisValue(
 Status RangeTransferAccordingToFormat::GetHWCNRangeByAxisValue(
     vector<std::pair<int64_t, int64_t>> &new_range, const int64_t &impl_type,
     const vector<std::pair<int64_t, int64_t>> &range_value, const vector<std::pair<int64_t, int64_t>> &nd_range_value) {
-  (void) nd_range_value;
-  (void) impl_type;
+  (void)nd_range_value;
+  (void)impl_type;
   if (range_value.empty()) {
     FE_LOGW("AxisValue is empty!");
     return SUCCESS;
@@ -262,8 +262,8 @@ Status RangeTransferAccordingToFormat::GetHWCNRangeByAxisValue(
 Status RangeTransferAccordingToFormat::GetCHWNRangeByAxisValue(
     vector<std::pair<int64_t, int64_t>> &new_range, const int64_t &impl_type,
     const vector<std::pair<int64_t, int64_t>> &range_value, const vector<std::pair<int64_t, int64_t>> &nd_range_value) {
-  (void) nd_range_value;
-  (void) impl_type;
+  (void)nd_range_value;
+  (void)impl_type;
   new_range.clear();
   if (range_value.empty()) {
     FE_LOGW("AxisValue is empty!");
@@ -280,8 +280,8 @@ Status RangeTransferAccordingToFormat::GetCHWNRangeByAxisValue(
 Status RangeTransferAccordingToFormat::GetC1HWNCoC0RangeByAxisValue(
     vector<std::pair<int64_t, int64_t>> &new_range, const int64_t &impl_type,
     const vector<std::pair<int64_t, int64_t>> &range_value, const vector<std::pair<int64_t, int64_t>> &nd_range_value) {
-  (void) impl_type;
-  (void) nd_range_value;
+  (void)impl_type;
+  (void)nd_range_value;
   new_range.clear();
   if (range_value.empty()) {
     FE_LOGW("AxisValue is empty!");
@@ -299,7 +299,7 @@ Status RangeTransferAccordingToFormat::GetC1HWNCoC0RangeByAxisValue(
 Status RangeTransferAccordingToFormat::GetNzRangeByAxisValue(
     vector<std::pair<int64_t, int64_t>> &new_range, const int64_t &impl_type,
     const vector<std::pair<int64_t, int64_t>> &range_value, const vector<std::pair<int64_t, int64_t>> &nd_range_value) {
-  (void) impl_type;
+  (void)impl_type;
   if (nd_range_value.empty()) {
     FE_LOGW("Format ND dim value is empty!");
     return SUCCESS;
@@ -338,8 +338,8 @@ Status RangeTransferAccordingToFormat::GetNzRangeByAxisValue(
 Status RangeTransferAccordingToFormat::GetNDC1HWC0RangeByAxisValue(
     vector<std::pair<int64_t, int64_t>> &new_range, const int64_t &impl_type,
     const vector<std::pair<int64_t, int64_t>> &range_value, const vector<std::pair<int64_t, int64_t>> &nd_range_value) {
-  (void) impl_type;
-  (void) nd_range_value;
+  (void)impl_type;
+  (void)nd_range_value;
   new_range.clear();
   if (range_value.empty()) {
     FE_LOGW("AxisValue is empty!");
@@ -358,8 +358,8 @@ Status RangeTransferAccordingToFormat::GetNDC1HWC0RangeByAxisValue(
 Status RangeTransferAccordingToFormat::GetFz3DRangeByAxisValue(
     vector<std::pair<int64_t, int64_t>> &new_range, const int64_t &impl_type,
     const vector<std::pair<int64_t, int64_t>> &range_value, const vector<std::pair<int64_t, int64_t>> &nd_range_value) {
-  (void) impl_type;
-  (void) nd_range_value;
+  (void)impl_type;
+  (void)nd_range_value;
   new_range.clear();
   if (range_value.empty()) {
     FE_LOGW("AxisValue is empty!");
@@ -396,8 +396,8 @@ Status RangeTransferAccordingToFormat::GetFz3DRangeByAxisValue(
 Status RangeTransferAccordingToFormat::GetFz3DTransposeRangeByAxisValue(
     vector<std::pair<int64_t, int64_t>> &new_range, const int64_t &impl_type,
     const vector<std::pair<int64_t, int64_t>> &range_value, const vector<std::pair<int64_t, int64_t>> &nd_range_value) {
-  (void) impl_type;
-  (void) nd_range_value;
+  (void)impl_type;
+  (void)nd_range_value;
   new_range.clear();
   if (range_value.empty()) {
     FE_LOGW("AxisValue is empty!");
@@ -435,7 +435,7 @@ Status RangeTransferAccordingToFormat::GetFz3DTransposeRangeByAxisValue(
 Status RangeTransferAccordingToFormat::GetFznRNNRangeByAxisValue(
     vector<std::pair<int64_t, int64_t>> &new_range, const int64_t &impl_type,
     const vector<std::pair<int64_t, int64_t>> &range_value, const vector<std::pair<int64_t, int64_t>> &nd_range_value) {
-  (void) impl_type;
+  (void)impl_type;
   new_range = nd_range_value;
   if (nd_range_value.empty()) {
     FE_LOGW("Format ND dim value is empty!");
@@ -487,7 +487,7 @@ Status RangeTransferAccordingToFormat::GetFznRNNRangeByAxisValue(
 Status RangeTransferAccordingToFormat::GetNDRNNRangeByAxisValue(
     vector<std::pair<int64_t, int64_t>> &new_range, const int64_t &impl_type,
     const vector<std::pair<int64_t, int64_t>> &range_value, const vector<std::pair<int64_t, int64_t>> &nd_range_value) {
-  (void) impl_type;
+  (void)impl_type;
   new_range = nd_range_value;
   if (nd_range_value.empty()) {
     FE_LOGW("Format ND dim value is empty!");

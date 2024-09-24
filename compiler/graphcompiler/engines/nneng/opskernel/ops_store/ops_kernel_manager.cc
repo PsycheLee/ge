@@ -36,7 +36,7 @@ OpsKernelManager &OpsKernelManager::Instance(const std::string &engine_name) {
   if (iter != ops_kernel_map.end()) {
     return iter->second;
   }
-  FE_LOGD("Engine name %s is not found, using the default instance.", engine_name.c_str());
+  FE_LOGD("Engine name [%s] is not found, using the default instance.", engine_name.c_str());
   /* If engine_name is invalid, we just return the first element of map
    * config_map */
   return ops_kernel_map.begin()->second;
