@@ -923,6 +923,7 @@ ge::Status FlowGraphManager::PrepareFlowGraphInfo(
   inference_model_paths_.resize(model_defines.size());
   nn_model_io_infos_.resize(model_defines.size(), NnModelIoInfo());
   pp_model_paths_.resize(model_defines.size());
+  GE_CHK_STATUS_RET(LLMUtils::ParseEnableBufCfg(options, enable_buf_cfg_), "Enable buf cfg option is invalid.");
   deploy_info_.SetCacheEngineMode(cache_engine_mode_);
   ge::Status ret = deploy_info_.ParserDeployInfo(options, cluster_id_);
   for (size_t i = 0; i < model_defines.size(); ++i) {

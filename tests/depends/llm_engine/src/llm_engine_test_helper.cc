@@ -141,6 +141,7 @@ std::map<AscendString, AscendString> &LlmEngineOptionBuilder::Build() {
       {llm::LLM_OPTION_PROCESS_REQUEST_WAIT_TIME, "1000"},
       {llm::LLM_OPTION_SYNC_KV_CACHE_WAIT_TIME, "20"},
       {llm::LLM_OPTION_NN_EXECUTE_WAIT_TIME, "100"},
+      {llm::LLM_OPTION_ENABLE_BUF_CFG, "1"},
       {llm::LLM_OPTION_HCOM_CLUSTER_CONFIG, hcom_cluster_config.c_str()},
   };
 
