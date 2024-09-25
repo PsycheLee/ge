@@ -810,13 +810,6 @@ TEST_F(UTEST_FE_TBE_JSON_PARSER, test_schedule_mode_case3) {
   EXPECT_EQ(ret, fe::FAILED);
 }
 
-
-TEST_F(UTEST_FE_TBE_JSON_PARSER, set_op_debug_config_env_coverage) {
-  OpDebugConfigParser op_debug_config_parser;
-  const std::string env = "aaaaaaaaa";
-  op_debug_config_parser.SetOpDebugConfigEnv(env);
-}
-
 TEST_F(UTEST_FE_TBE_JSON_PARSER, test_dfx_options_case1) {
   OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");

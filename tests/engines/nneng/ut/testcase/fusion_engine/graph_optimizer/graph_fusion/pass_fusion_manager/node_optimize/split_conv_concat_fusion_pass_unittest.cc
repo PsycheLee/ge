@@ -750,6 +750,7 @@ TEST_F(UTEST_split_conv_concat_fusion_pass, con2d_input_is_data) {
   SplitConvConcatFusionPass pass;
   vector<GraphPass *> passes = {&pass};
   Status status = PassManager::Run(*graph, passes);
+  EXPECT_NE(status, fe::SUCCESS);
   DumpGraph(graph, GRAPH_NAME);
 }
 
@@ -782,6 +783,7 @@ TEST_F(UTEST_split_conv_concat_fusion_pass, con2d_dequant_success) {
   vector<GraphPass *> passes = {&pass};
   DumpGraph(graph, GRAPH_NAME);
   Status status = PassManager::Run(*graph, passes);
+  EXPECT_EQ(status, fe::SUCCESS);
   CheckGraph(graph);
 }
 
@@ -792,6 +794,7 @@ TEST_F(UTEST_split_conv_concat_fusion_pass, con2d_dequant_relu_success) {
   vector<GraphPass *> passes = {&pass};
   DumpGraph(graph, GRAPH_NAME);
   Status status = PassManager::Run(*graph, passes);
+  EXPECT_EQ(status, fe::SUCCESS);
   CheckGraph(graph);
 }
 
@@ -802,6 +805,7 @@ TEST_F(UTEST_split_conv_concat_fusion_pass, split_con2d_leakyrelu_concat_success
   vector<GraphPass *> passes = {&pass};
   DumpGraph(graph, GRAPH_NAME);
   Status status = PassManager::Run(*graph, passes);
+  EXPECT_EQ(status, NOT_CHANGED);
 }
 
 TEST_F(UTEST_split_conv_concat_fusion_pass, split_conv2d_success) {

@@ -3205,7 +3205,7 @@ TEST_F(UTEST_fusion_engine_fe_graph_optimizer, test1)
   tbe_adapter_ptr->CheckIsTbeGeneralizeFuncRegistered = checkIsRegisteredException;
   tbe_adapter_ptr->TeGeneralize = teGeneralizeException;
   Status status = fe_graph_optimizer_->graph_fusion_ptr_->Fusion(*(graph.get()));
-
+  EXPECT_EQ(fe::SUCCESS, status);
   ComputeGraphPtr parent_graph = std::make_shared<ComputeGraph>("parent_graph");
   auto parent_const = MakeNode(parent_graph, 0, 1, "parent_const", "Const");
   auto parent_case = MakeNode(parent_graph, 3, 1, "parent_case", "Case");

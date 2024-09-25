@@ -277,7 +277,7 @@ TEST_F(UTEST_fusion_engine_dsa_graph_optimizer, dsa_op_store_adapter_finalize)
   dsa_adapter_ptr->init_flag = false;
   dsa_adapter_ptr->Finalize();
   dsa_adapter_ptr->init_flag = true;
-  dsa_adapter_ptr->Finalize();
+  EXPECT_EQ(fe::SUCCESS, dsa_adapter_ptr->Finalize());
 }
 
 TEST_F(UTEST_fusion_engine_dsa_graph_optimizer, initialize_success)

@@ -81,6 +81,7 @@ TEST_F(tensor_compute_util_ut, verify_tensor_fail2)
     GeTensorDescPtr tensor_desc_ptr = std::make_shared<GeTensorDesc>(shape, FORMAT_NCHW, (ge::DataType)24);
     tensor_desc_ptr->SetDataType((ge::DataType)24);
     Status status = TensorComputeUtil::VerifyTensor(*tensor_desc_ptr.get());
+    EXPECT_EQ(status, fe::SUCCESS);
 }
 
 TEST_F(tensor_compute_util_ut, verify_tensor_fail3)

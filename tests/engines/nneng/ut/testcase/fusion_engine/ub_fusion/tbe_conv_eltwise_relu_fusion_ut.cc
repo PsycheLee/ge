@@ -2131,7 +2131,7 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, converage) {
   // BufferFusion(graph, graph_out);
   std::shared_ptr<GraphComm> graph_comm_ptr = std::make_shared<GraphComm>(
       "engineName");
-  graph_comm_ptr->Initialize();
+  EXPECT_EQ(graph_comm_ptr->Initialize(), SUCCESS);
   std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr =
       std::make_shared<FusionPriorityManager>("engineName", nullptr);
   std::shared_ptr<BufferFusion> sub_graph_optimizer_ptr =

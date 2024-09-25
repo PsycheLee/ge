@@ -2493,6 +2493,7 @@ TEST_F(UTEST_fusion_engine_heavy_format_distribution, heavy_format_find_samename
   HeavyFormatPropagationPtr heavt_format_propagator = std::make_shared<HeavyFormatPropagation>(AI_CORE_NAME, reflection_builder_ptr_);
   heavt_format_propagator->Initialize();
   heavt_format_propagator->FindSameNameVariableNodes(node, var_nodes);
+  EXPECT_EQ(var_nodes.size(), 0);
 }
 
 TEST_F(UTEST_fusion_engine_heavy_format_distribution, heavy_format_get_nextnode_info_fail)
@@ -2504,6 +2505,7 @@ TEST_F(UTEST_fusion_engine_heavy_format_distribution, heavy_format_get_nextnode_
   const NodeInfoPtr curr_node_info;
   const TensorInfoPtr tensor_info_ptr;
   heavt_format_propagator->GetNextNodesInfoBackWards(next_node_queue, peer_out_anchor, curr_node_info, tensor_info_ptr);
+  EXPECT_EQ(next_node_queue.size(), 0);
 }
 
 TEST_F(UTEST_fusion_engine_heavy_format_distribution, refresh_heavy_op_c0_val) {

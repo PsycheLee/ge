@@ -203,6 +203,7 @@ TEST_F(FftsPlusGraphOptimizerUTest, Initialize_FAILED) {
   uint32_t init_ret = fe::PlatformInfoManager::Instance().LoadConfigFile(real_path);
 
   Status ret = ffts_plus_graph_optimizer_ptr->Initialize(options, nullptr);
+  EXPECT_NE(ffts::FAILED, ret);
   EngineManager::Instance(kFFTSPlusCoreName).soc_version_ = pre_soc_version;
   fe::PlatformInfoManager::Instance().platform_infos_map_.clear();
 }
@@ -668,24 +669,28 @@ TEST_F(FftsPlusGraphOptimizerUTest, OptimizeGraphBeforeBuild_WINDOWSIZE) {
   graph->AddSubgraph(sub_graph->GetName(), sub_graph);
   graph->SetExtAttr("part_src_graph", graph);
   Status status = ffts_plus_graph_optimizer_ptr->OptimizeGraphBeforeBuild(*graph);
+  EXPECT_EQ(ffts::SUCCESS, status);
 }
 
 TEST_F(FftsPlusGraphOptimizerUTest, JudgeSubGraphFftsMode_WINDOWSIZE_FAILE_1) {
   auto sub_graph = std::make_shared<ComputeGraph>("_sgt_sub_graph");
   CreateGraph1(sub_graph);
   Status status = ffts_plus_graph_optimizer_ptr->JudgeSubGraphFftsMode(*sub_graph);
+  EXPECT_EQ(ffts::SUCCESS, status);
 }
 
 TEST_F(FftsPlusGraphOptimizerUTest, JudgeSubGraphFftsMode_WINDOWSIZE_FAILE_2) {
    auto sub_graph = std::make_shared<ComputeGraph>("_sgt_sub_graph");
   CreateGraph2(sub_graph);
   Status status = ffts_plus_graph_optimizer_ptr->JudgeSubGraphFftsMode(*sub_graph);
+  EXPECT_EQ(ffts::SUCCESS, status);
 }
 
 TEST_F(FftsPlusGraphOptimizerUTest, JudgeSubGraphFftsMode_WINDOWSIZE_FAILE_3) {
   auto sub_graph = std::make_shared<ComputeGraph>("_sgt_sub_graph");
   CreateGraph3(sub_graph);
   Status status = ffts_plus_graph_optimizer_ptr->JudgeSubGraphFftsMode(*sub_graph);
+  EXPECT_EQ(ffts::SUCCESS, status);
 }
 
 TEST_F(FftsPlusGraphOptimizerUTest, OptimizeFusedGraph_CONVERAGE) {
@@ -695,4 +700,5 @@ TEST_F(FftsPlusGraphOptimizerUTest, OptimizeFusedGraph_CONVERAGE) {
   ffts_plus_graph_optimizer_ptr->init_flag_ = true;
   ffts_plus_graph_optimizer_ptr->FFTSOptimizer_ = FFTSOptimizerStub2;
   Status ret = ffts_plus_graph_optimizer_ptr->OptimizeFusedGraph(*graph);
+  EXPECT_EQ(ffts::SUCCESS, ret);
 }

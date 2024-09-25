@@ -665,7 +665,7 @@ TEST_F(TBE_MULTI_OUTPUT_FUSION_SLICE_INFO_UNITTEST, pass_case5) {
   graph_comm_ptr->Initialize();
   std::vector<ge::NodePtr> fusion_nodes = {conv_node1, fixpipenode1, fixpipenode2};
   OpCalcInfo op_calc_info;
-  UbPassSliceInfoManager::CalcSliceInfoForFusionOp(fusion_nodes, op_calc_info);
+  EXPECT_EQ(UbPassSliceInfoManager::CalcSliceInfoForFusionOp(fusion_nodes, op_calc_info), fe::FAILED);
   string op_slice_info_str;
   GetOpSliceInfoFromJson(op_calc_info, op_slice_info_str);
   std::cout << "fusion op slice info is : " << std::endl << op_slice_info_str << std::endl;

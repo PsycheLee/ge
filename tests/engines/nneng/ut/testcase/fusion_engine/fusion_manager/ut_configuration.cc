@@ -1128,11 +1128,11 @@ TEST_F(configuration_ut, OpCustomizeDtype_003)
   PlatformUtils::Instance().soc_version_ = soc_version;
   options.emplace(ge::PRECISION_MODE, ALLOW_FP32_TO_FP16);
   options.insert(std::make_pair("ge.customizeDtypes", GetCodeDir() + "/tests/engines/nneng/ut/stub/asdad"));
-  config.Initialize(options);
+  EXPECT_EQ(config.Initialize(options), fe::FAILED);
 }
 
 TEST_F(configuration_ut, OpCustomizeDtype_004)
-  {
+{
   Configuration config(fe::AI_CORE_NAME);
   config.cust_dtypes_parser_ = std::make_shared<OpCustDtypesConfigParser>();
   map<string, string> options;

@@ -711,11 +711,12 @@ TEST_F(UTEST_TbeTaskBuilderAdapter, MemCpyForL2IdAndL2Addr_1) {
   auto tbe_task_builder_adapter =
       shared_ptr<TbeTaskBuilderAdapter>(new (nothrow) TbeTaskBuilderAdapter(*node_ptr, context_));
 
-  uint64_t cur_ptr;
+  uint64_t cur_ptr = 0;
   uint32_t l2_args_size = 1;
   int64_t data_in_l2_id;
   uint64_t data_in_l2_addr;
   tbe_task_builder_adapter->MemCpyForL2IdAndL2Addr(cur_ptr, l2_args_size, data_in_l2_id, data_in_l2_addr);
+  EXPECT_EQ(cur_ptr, 0);
 }
 
 TEST_F(UTEST_TbeTaskBuilderAdapter, MemCpyForL2IdAndL2Addr_2) {
@@ -728,6 +729,7 @@ TEST_F(UTEST_TbeTaskBuilderAdapter, MemCpyForL2IdAndL2Addr_2) {
   int64_t data_in_l2_id;
   uint64_t data_in_l2_addr;
   tbe_task_builder_adapter->MemCpyForL2IdAndL2Addr(cur_ptr, l2_args_size, data_in_l2_id, data_in_l2_addr);
+  EXPECT_EQ(cur_ptr, 0);
 }
 
 TEST_F(UTEST_TbeTaskBuilderAdapter, DealInputOutputWithDdr) {
@@ -739,6 +741,7 @@ TEST_F(UTEST_TbeTaskBuilderAdapter, DealInputOutputWithDdr) {
   uint64_t cur_ptr = 0;
   uint32_t l2_args_size;
   tbe_task_builder_adapter->DealInputOutputWithDdr(data_num, cur_ptr, l2_args_size);
+  EXPECT_EQ(cur_ptr, 0);
 }
 
 TEST_F(UTEST_TbeTaskBuilderAdapter, DealInputOutputL2_DataMap_1) {
@@ -756,6 +759,7 @@ TEST_F(UTEST_TbeTaskBuilderAdapter, DealInputOutputL2_DataMap_1) {
   tbe_task_builder_adapter->DealInputOutputL2DataMap(l2datamap, data_num, (const void **)x_addrs.data(),
                                                      (const void **)y_addrs.data(),
                                                      cur_ptr, l2_args_size, is_input);
+  EXPECT_EQ(l2_args_size, 0);
 }
 
   // L2Data l2_data_ = {1, 2, 3};
@@ -779,6 +783,7 @@ TEST_F(UTEST_TbeTaskBuilderAdapter, DealInputOutputL2_DataMap_2) {
   bool is_input = false;
   tbe_task_builder_adapter->DealInputOutputL2DataMap(l2datamap, data_num, (const void **)x_addrs.data(), (const void **)y_addrs.data(),
                                                      cur_ptr, l2_args_size, is_input);
+  EXPECT_EQ(l2_args_size, 0);
 }
 
 TEST_F(UTEST_TbeTaskBuilderAdapter, DealInputOutputL2_FusionDataMap_1) {
@@ -795,6 +800,7 @@ TEST_F(UTEST_TbeTaskBuilderAdapter, DealInputOutputL2_FusionDataMap_1) {
 
   tbe_task_builder_adapter->DealInputOutputL2DataMap(l2datamap, data_num, (const void **)x_addrs.data(), (const void **)y_addrs.data(),
                                                      cur_ptr, l2_args_size, is_input);
+  EXPECT_EQ(l2_args_size, 0);
 }
 
 TEST_F(UTEST_TbeTaskBuilderAdapter, DealInputOutputL2_FusionDataMap_2) {
@@ -816,6 +822,7 @@ TEST_F(UTEST_TbeTaskBuilderAdapter, DealInputOutputL2_FusionDataMap_2) {
 
   tbe_task_builder_adapter->DealInputOutputL2DataMap(l2datamap, data_num, (const void **)x_addrs.data(), (const void **)y_addrs.data(),
                                                      cur_ptr, l2_args_size, is_input);
+  EXPECT_EQ(l2_args_size, 0);
 }
 
 TEST_F(UTEST_TbeTaskBuilderAdapter, SaveTeCoreL2FlowDataForL2Fusion_failed1) {
@@ -905,7 +912,7 @@ TEST_F(UTEST_TbeTaskBuilderAdapter, kernel_launch_with_handle_1) {
 }
 
 TEST_F(UTEST_TbeTaskBuilderAdapter, coverage_01) {
-  int32_t input_num;
+  int32_t input_num = 0;
   int32_t output_num;
   uint64_t cur_ptr;
   void *x = nullptr;
@@ -918,6 +925,7 @@ TEST_F(UTEST_TbeTaskBuilderAdapter, coverage_01) {
 
   adapter_->SaveTeCoreL2FlowDataForL2Fusion(input_num, output_num, cur_ptr, xx, yy, tel2ctrl, l2_args_size,
       workspace_num);
+  EXPECT_EQ(input_num, 0);
 }
 
 TEST_F(UTEST_TbeTaskBuilderAdapter, coverage_02) {
@@ -944,6 +952,7 @@ TEST_F(UTEST_TbeTaskBuilderAdapter, coverage_02) {
 
   adapter_->DealKernelLaunchForL2Fusion(input_num, output_num, cur_ptr, xx, yy, tel2ctrl, args_size, l2_args_size,
       stub_dev_func, core_dim, tmp_buf, workspace_num, task_def);
+  EXPECT_EQ(l2_args_size, 0);
   delete []ptr;
 }
 
@@ -972,6 +981,7 @@ TEST_F(UTEST_TbeTaskBuilderAdapter, coverage_02_1) {
   ge::AttrUtils::SetStr(adapter_->node_.GetOpDesc(), ATTR_NAME_KERNEL_LIST_FIRST_NAME, "test");
   adapter_->DealKernelLaunchForL2Fusion(input_num, output_num, cur_ptr, xx, yy, tel2ctrl, args_size, l2_args_size,
       stub_dev_func, core_dim, tmp_buf, workspace_num, task_def);
+  EXPECT_EQ(l2_args_size, 0);
   delete []ptr;
 }
 
@@ -986,6 +996,7 @@ TEST_F(UTEST_TbeTaskBuilderAdapter, set_bit_test) {
   size_t index = 0;
   auto largebitmap = fe::LargeBitMap(index);
   largebitmap.SetBit(index);
+  EXPECT_EQ(largebitmap.GetBit(index), false);
 }
 
 TEST_F(UTEST_TbeTaskBuilderAdapter, get_bit_test) {
@@ -1007,6 +1018,7 @@ TEST_F(UTEST_TbeTaskBuilderAdapter, set_input_addr_from_database) {
   ge::OpDescPtr op_desc_ = std::make_shared<OpDesc>("test", "test");
   (void)ge::AttrUtils::SetInt(op_desc_, "_tensor_memory_type", -1);
   adapter_->SetInputAddrFromDataBase(input_index, input_offset);
+  EXPECT_EQ(adapter_->input_addrs_.empty(), false);
 }
 
 TEST_F(UTEST_TbeTaskBuilderAdapter, init_input) {

@@ -349,7 +349,7 @@ TEST_F(UTEST_CACHE_PERSISTETNT, converage_02) {
   ge::NodePtr const_node;
   ge::NodePtr place_holder0;
   ge::NodePtr place_holder1;
-  CreateGraphOfFunctionOp1(graph, const_node, place_holder0, place_holder1, GeShape({3, 12, 5, 6}));
+  EXPECT_EQ(CreateGraphOfFunctionOp1(graph, const_node, place_holder0, place_holder1, GeShape({3, 12, 5, 6})), ffts::SUCCESS);
   for (auto &node : graph->GetAllNodes()) {
     uint32_t thread_scope_id = 0xFFFFFFFF;
     if (node->GetType() == "PartitionedCall") {

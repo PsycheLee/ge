@@ -228,6 +228,7 @@ TEST_F(UTEST_trans_sub_graph_to_function_op, test_sub_judge_function)
 
   inputTensorSlice.push_back(threadSlice);
   outputTensorSlice.push_back(threadSlice);
+  EXPECT_EQ(outputTensorSlice.size(), inputTensorSlice.size());
   graph_optimizer_ptr_->GetSliceInfo(*graph);
   for (auto &node : graph->GetDirectNode()) {
     graph_optimizer_ptr_->JudgeThreadTensorAlignedAndAlarm(node, inputTensorSlice, true);

@@ -1163,6 +1163,7 @@ TEST_F(UTEST_FE_TBE_COMPILER, case_feed_attrs_to_tbe_opinfo_failed9) {
     ge::AttrUtils::SetListListInt(*(op.get()), "x1", vecvec_int_value1);
     TbeInfoAssembler feed_attrs_to_tbe_op_info;
     Status ret = feed_attrs_to_tbe_op_info.FeedAttrsToTbeOpInfo(*(op.get()), op_kernel_info_ptr, op_info);
+    EXPECT_EQ(fe::SUCCESS, ret);
 }
 
 TEST_F(UTEST_FE_TBE_COMPILER, case_feed_attrs_to_tbe_opinfo_listfloat_success) {
@@ -2777,6 +2778,7 @@ TEST_F(UTEST_FE_TBE_COMPILER, case_need_to_wait_task_finish) {
   options.emplace(ge::BUILD_STEP, ge::BUILD_STEP_AFTER_BUILDER);
   ge::GetThreadLocalContext().SetGraphOption(options);
   Status ret = compile_tbe_op.ParallelCompileOp(compile_info);
+  EXPECT_EQ(fe::SUCCESS, ret);
 }
 
 TEST_F(UTEST_FE_TBE_COMPILER, case_wait_task_finish_fail) {
@@ -2801,6 +2803,7 @@ TEST_F(UTEST_FE_TBE_COMPILER, case_wait_task_finish_fail) {
   fusion_nodes.insert(std::make_pair(0, vector_node_ptr));
   compile_info.fusion_nodes_map = fusion_nodes;
   Status ret = compile_tbe_op.ParallelCompileOp(compile_info);
+  EXPECT_EQ(fe::SUCCESS, ret);
 }
 
 TEST_F(UTEST_FE_TBE_COMPILER, set_precompile_pattern_case1) {

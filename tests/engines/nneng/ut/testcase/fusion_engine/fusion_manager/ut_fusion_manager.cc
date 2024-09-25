@@ -380,6 +380,7 @@ TEST_F(fusion_manager_unittest, init_platform_info_test)
     PlatformInfoManager::Instance().platform_info_map_.clear();
     PlatformInfoManager::Instance().platform_infos_map_.clear();
     PlatformInfoManager::Instance().init_flag_ = false;
+    EXPECT_EQ(PlatformInfoManager::Instance().init_flag_, false);
 }
 
 TEST_F(fusion_manager_unittest, platform_info_manager_test6) {
