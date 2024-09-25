@@ -131,6 +131,7 @@ TEST_F(StreamExecutorST, OneStream_ExecuteSuccess_Memcheck) {
   ASSERT_NE(add, nullptr);
   auto op_desc = add->GetOpDesc();
   ge::AttrUtils::SetBool(op_desc, "_memcheck", true);
+  ge::AttrUtils::SetInt(op_desc, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 3);
   (void)ge::AttrUtils::SetStr(op_desc, "dynamicParamMode", "folded_with_desc");
   (void)ge::AttrUtils::SetListListInt(op_desc, "_dynamic_inputs_indexes", {{1}});
   (void)ge::AttrUtils::SetListListInt(op_desc, "_dynamic_outputs_indexes", {{0}}); 
