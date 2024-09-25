@@ -37,6 +37,38 @@ void TilingAppendDfxShapeInfo(const ge::GeShape &shape,
 }
 
 ge::graphStatus AppendInputSizeAndDfxShapeInfo(const ge::OpDescPtr &op_desc,
+                                               std::vector<int64_t> &tiling_vec,
+                                               std::vector<int64_t> &tiling_dfx_shape_info) {
+  auto input_descs = op_desc->GetAllInputsDescPtr();
+  for (size_t i = 0UL; i < input_descs.size(); i++) {
+    const auto tensor = input_descs.at(i);
+    GE_ASSERT_NOTNULL(tensor);
+    int64_t tensor_size = 0L;
+    GE_ASSERT_SUCCESS(ge::TensorUtils::GetSize(*tensor, tensor_size));
+    GELOGI("Append input tensor size, node[%s], index: %zu, tensor size: %lld",
+        op_desc->GetNamePtr(), i, tensor_size);
+    tiling_vec.emplace_back(tensor_size);
+    TilingAppendDfxShapeInfo(tensor->GetShape(), tiling_dfx_shape_info);
+  }
+  return ge::SUCCESS;
+}
+
+ge::graphStatus AppendOutputSizeAndDfxShapeInfo(const ge::OpDescPtr &op_desc,
+                                                std::vector<int64_t> &tiling_vec,
+                                                std::vector<int64_t> &tiling_dfx_shape_info) {
+  for (size_t i = 0UL; i < op_desc->GetOutputsSize(); i++) {
+    const auto tensor = op_desc->GetOutputDesc(static_cast<uint32_t>(i));
+    int64_t tensor_size = 0L;
+    GE_ASSERT_SUCCESS(ge::TensorUtils::GetSize(tensor, tensor_size));
+    GELOGI("Append output tensor size, node[%s], index: %zu, tensor size: %lld",
+        op_desc->GetNamePtr(), i, tensor_size);
+    tiling_vec.emplace_back(tensor_size);
+    TilingAppendDfxShapeInfo(tensor.GetShape(), tiling_dfx_shape_info);
+  }
+  return ge::SUCCESS;
+}
+
+ge::graphStatus AppendInputSizeAndDfxShapeInfo(const ge::OpDescPtr &op_desc,
     const std::vector<ge::ArgDesc> &arg_descs, std::vector<int64_t> &tiling_vec,
     std::vector<int64_t> &tiling_dfx_shape_info) {
   std::map<size_t, std::pair<size_t, size_t>> ir_input_2_range;
@@ -161,8 +193,6 @@ ge::graphStatus TilingMemCheck::ConstructMemCheckInfo(const ge::OpDescPtr &op_de
   if (tiling_data_size == 0) {
     return ge::SUCCESS;
   }
-  GE_ASSERT_TRUE(!arg_descs.empty(),
-      "Node: %s has no args fomrat, can not support memory check", op_desc->GetNamePtr());
   // tiling
   int64_t max_size = -1;
   if (!ge::AttrUtils::GetInt(op_desc, kMaxTilingSize, max_size) || max_size < 0) {
@@ -179,8 +209,16 @@ ge::graphStatus TilingMemCheck::ConstructMemCheckInfo(const ge::OpDescPtr &op_de
   memcheck_data->SetDataSize(static_cast<size_t>(memcheck_start_size));
   std::vector<int64_t> tiling_vec;
   std::vector<int64_t> tiling_dfx_shape_info;
-  GE_ASSERT_SUCCESS(AppendInputSizeAndDfxShapeInfo(op_desc, arg_descs, tiling_vec, tiling_dfx_shape_info));
-  GE_ASSERT_SUCCESS(AppendOutputSizeAndDfxShapeInfo(op_desc, arg_descs, tiling_vec, tiling_dfx_shape_info));
+  if (!arg_descs.empty()) {
+    GELOGI("Get memcheck info from args format, node: %s", op_desc->GetNamePtr());
+    GE_ASSERT_SUCCESS(AppendInputSizeAndDfxShapeInfo(op_desc, arg_descs, tiling_vec, tiling_dfx_shape_info));
+    GE_ASSERT_SUCCESS(AppendOutputSizeAndDfxShapeInfo(op_desc, arg_descs, tiling_vec, tiling_dfx_shape_info));
+  } else {
+    GELOGI("Get memcheck info from graph ir, node: %s", op_desc->GetNamePtr());
+    GE_ASSERT_SUCCESS(AppendInputSizeAndDfxShapeInfo(op_desc, tiling_vec, tiling_dfx_shape_info));
+    GE_ASSERT_SUCCESS(AppendOutputSizeAndDfxShapeInfo(op_desc, tiling_vec, tiling_dfx_shape_info));
+  }
+
   (void)tiling_vec.insert(tiling_vec.cend(),
       run_info.GetAllWorkspaces().cbegin(), run_info.GetAllWorkspaces().cend());
   (void)tiling_vec.insert(tiling_vec.cend(), tiling_dfx_shape_info.cbegin(), tiling_dfx_shape_info.cend());
