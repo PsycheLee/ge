@@ -20,6 +20,7 @@
 #include "framework/common/types.h"
 #include "framework/memory/memory_assigner.h"
 #include "../../test_memory_shared_graph.h"
+#include "tuning_utils.h"
 
 namespace ge {
 class UtestReuseChecker : public testing::Test {
@@ -32,7 +33,6 @@ class UtestReuseChecker : public testing::Test {
     std::map<std::string, std::string> tmp_global_option;
     tmp_global_option.insert(std::make_pair(ge::OPTION_TOPOSORTING_MODE, "0"));
     ge::GetThreadLocalContext().SetGlobalOption(tmp_global_option);
-    setenv("GE_MEMORY_REUSE_CHECK", "1", 1);
   }
   void TearDown() {
     ge::GetThreadLocalContext().SetGlobalOption(global_options_);
@@ -44,8 +44,11 @@ class UtestReuseChecker : public testing::Test {
   std::map<std::string, std::string> session_options_;
 };
 
-TEST_F(UtestReuseChecker, GE_MEMORY_REUSE_CHECK_NotSet) {
-  unsetenv("GE_MEMORY_REUSE_CHECK");
+TEST_F(UtestReuseChecker, TuningModeSkipMemoryCheck) {
+  std::map<std::string, std::string> tmp_global_option;
+  tmp_global_option.insert(std::make_pair(BUILD_MODE, BUILD_MODE_TUNING));
+  ge::GetThreadLocalContext().SetGlobalOption(tmp_global_option);
+
   VarManager::Instance(0)->Destory();
   VarManager::Instance(0)->Init(0, 0, 0, 0);
   auto graph = block_mem_ut::BuildGraphWithRefVarSrcVarName();
@@ -56,7 +59,7 @@ TEST_F(UtestReuseChecker, GE_MEMORY_REUSE_CHECK_NotSet) {
   stub.GetSlogStub().Clear();
   dlog_setlevel(GE_MODULE_NAME, 1, 0); // 接口无法返回error，需要校验日志。
   EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
-  EXPECT_GE(stub.GetSlogStub().FindInfoLogEndsWith("skip memory reuse check. Set GE_MEMORY_REUSE_CHECK=1 to enable memory reuse check function"), 0);
+  EXPECT_GE(stub.GetSlogStub().FindInfoLogEndsWith("option ge.buildMode is set to tuning, skip memory reuse check"), 0);
   dlog_setlevel(GE_MODULE_NAME, 3, 0); // 接口无法返回error，需要校验日志。
 }
 
