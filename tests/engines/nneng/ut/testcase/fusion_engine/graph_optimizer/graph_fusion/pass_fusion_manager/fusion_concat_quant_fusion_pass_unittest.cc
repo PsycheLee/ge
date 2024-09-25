@@ -586,91 +586,88 @@ protected:
   }
 };
 TEST_F(fusion_concat_quant_fusion_cast_ut, concat_quant01) {
-vector <ge::DataType> quant_data_types = {ge::DT_INT8};
-for (auto quant_data_type: quant_data_types) {
-ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
-InitGraph1(graph, quant_data_type);
-ConcatQuantFusionPass pass;
-vector<GraphPass *> passes = {&pass};
-Status status = PassManager::Run(*graph, passes);
-DumpGraph(graph, "test");
-EXPECT_EQ(fe::SUCCESS, status);
-
-}
+  vector<ge::DataType> quant_data_types = {ge::DT_INT8};
+  for (auto quant_data_type : quant_data_types) {
+    ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
+    InitGraph1(graph, quant_data_type);
+    ConcatQuantFusionPass pass;
+    vector<GraphPass *> passes = {&pass};
+    Status status = PassManager::Run(*graph, passes);
+    DumpGraph(graph, "test");
+    EXPECT_EQ(fe::SUCCESS, status);
+  }
 }
 
 TEST_F(fusion_concat_quant_fusion_cast_ut, concat_quant02) {
-vector <ge::DataType> quant_data_types = {ge::DT_INT8};
-for (auto quant_data_type: quant_data_types) {
-ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
-InitGraph2(graph, quant_data_type);
-ConcatQuantFusionPass pass;
-vector<GraphPass *> passes = {&pass};
-Status status = PassManager::Run(*graph, passes);
-DumpGraph(graph, "test");
-EXPECT_EQ(fe::NOT_CHANGED, status);
-
-}
+  vector<ge::DataType> quant_data_types = {ge::DT_INT8};
+  for (auto quant_data_type : quant_data_types) {
+    ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
+    InitGraph2(graph, quant_data_type);
+    ConcatQuantFusionPass pass;
+    vector<GraphPass *> passes = {&pass};
+    Status status = PassManager::Run(*graph, passes);
+    DumpGraph(graph, "test");
+    EXPECT_EQ(fe::NOT_CHANGED, status);
+  }
 }
 TEST_F(fusion_concat_quant_fusion_cast_ut, concat_quant03) {
-vector <ge::DataType> quant_data_types = {ge::DT_INT8};
-for (auto quant_data_type: quant_data_types) {
-ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
-InitGraph3(graph, quant_data_type);
-ConcatQuantFusionPass pass;
-vector<GraphPass *> passes = {&pass};
-Status status = PassManager::Run(*graph, passes);
-DumpGraph(graph, "test");
-EXPECT_EQ(fe::SUCCESS, status);
-
-}
+  vector<ge::DataType> quant_data_types = {ge::DT_INT8};
+  for (auto quant_data_type : quant_data_types) {
+    ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
+    InitGraph3(graph, quant_data_type);
+    ConcatQuantFusionPass pass;
+    vector<GraphPass *> passes = {&pass};
+    Status status = PassManager::Run(*graph, passes);
+    DumpGraph(graph, "test");
+    EXPECT_EQ(fe::SUCCESS, status);
+  }
 }
 
 TEST_F(fusion_concat_quant_fusion_cast_ut, no_same_input) {
-vector <ge::DataType> quant_data_types = {ge::DT_INT4, ge::DT_INT8};
-for (auto quant_data_type: quant_data_types) {
-ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
-InitGraph(graph, quant_data_type);
-ConcatQuantFusionPass pass;
-vector<GraphPass *> passes = {&pass};
-Status status = PassManager::Run(*graph, passes);
-DumpGraph(graph, "test");
-size_t node_num = graph->GetDirectNodesSize();
-EXPECT_EQ(node_num, 7);
-}
+  vector<ge::DataType> quant_data_types = {ge::DT_INT4, ge::DT_INT8};
+  for (auto quant_data_type : quant_data_types) {
+    ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
+    InitGraph(graph, quant_data_type);
+    ConcatQuantFusionPass pass;
+    vector<GraphPass *> passes = {&pass};
+    Status status = PassManager::Run(*graph, passes);
+    DumpGraph(graph, "test");
+    size_t node_num = graph->GetDirectNodesSize();
+    EXPECT_EQ(node_num, 7);
+  }
 }
 
 TEST_F(fusion_concat_quant_fusion_cast_ut, same_input) {
-vector <ge::DataType> quant_data_types = {ge::DT_INT4, ge::DT_INT8};
-for (auto quant_data_type: quant_data_types) {
-ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
-InitSameInputGraph(graph, quant_data_type);
-ConcatQuantFusionPass pass;
-vector<GraphPass *> passes = {&pass};
-Status status = PassManager::Run(*graph, passes);
-DumpGraph(graph, "test");
-size_t node_num = graph->GetDirectNodesSize();
-EXPECT_EQ(node_num, 8);
-}
+  vector<ge::DataType> quant_data_types = {ge::DT_INT4, ge::DT_INT8};
+  for (auto quant_data_type : quant_data_types) {
+    ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
+    InitSameInputGraph(graph, quant_data_type);
+    ConcatQuantFusionPass pass;
+    vector<GraphPass *> passes = {&pass};
+    Status status = PassManager::Run(*graph, passes);
+    DumpGraph(graph, "test");
+    size_t node_num = graph->GetDirectNodesSize();
+    EXPECT_EQ(node_num, 8);
+  }
 }
 
 TEST_F(fusion_concat_quant_fusion_cast_ut, same_input_diff_quant) {
-vector <ge::DataType> quant_data_types = {ge::DT_INT4, ge::DT_INT8};
-for (auto quant_data_type: quant_data_types) {
-ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
-InitSameInputDiffQuantGraph(graph, quant_data_type);
-ConcatQuantFusionPass pass;
-vector<GraphPass *> passes = {&pass};
-Status status = PassManager::Run(*graph, passes);
-DumpGraph(graph, "test");
-size_t node_num = graph->GetDirectNodesSize();
-EXPECT_EQ(node_num, 8);
-}
+  vector<ge::DataType> quant_data_types = {ge::DT_INT4, ge::DT_INT8};
+  for (auto quant_data_type : quant_data_types) {
+    ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
+    InitSameInputDiffQuantGraph(graph, quant_data_type);
+    ConcatQuantFusionPass pass;
+    vector<GraphPass *> passes = {&pass};
+    Status status = PassManager::Run(*graph, passes);
+    DumpGraph(graph, "test");
+    size_t node_num = graph->GetDirectNodesSize();
+    EXPECT_EQ(node_num, 8);
+  }
 }
 
 TEST_F(fusion_concat_quant_fusion_cast_ut, relu_concat_quant) {
-  vector <ge::DataType> quant_data_types = {ge::DT_INT4, ge::DT_INT8};
-  for (auto quant_data_type: quant_data_types) {
+  vector<ge::DataType> quant_data_types = {ge::DT_INT4, ge::DT_INT8};
+  for (auto quant_data_type : quant_data_types) {
     ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
     InitDequantConcatQuantGraph(graph, quant_data_type);
     ConcatQuantFusionPass pass;
@@ -678,13 +675,14 @@ TEST_F(fusion_concat_quant_fusion_cast_ut, relu_concat_quant) {
     Status status = PassManager::Run(*graph, passes);
     DumpGraph(graph, "test");
     size_t node_num = graph->GetDirectNodesSize();
+    EXPECT_NE(node_num, 0);
     printf("node_num:%d\n", node_num);
   }
 }
 
 TEST_F(fusion_concat_quant_fusion_cast_ut, relu_concat_failed_01) {
-  vector <ge::DataType> quant_data_types = {ge::DT_INT4, ge::DT_INT8};
-  for (auto quant_data_type: quant_data_types) {
+  vector<ge::DataType> quant_data_types = {ge::DT_INT4, ge::DT_INT8};
+  for (auto quant_data_type : quant_data_types) {
     ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
     InitDequantPoolConcatQuantGraph(graph, quant_data_type);
     ConcatQuantFusionPass pass;
@@ -692,14 +690,14 @@ TEST_F(fusion_concat_quant_fusion_cast_ut, relu_concat_failed_01) {
     Status status = PassManager::Run(*graph, passes);
     DumpGraph(graph, "test");
     size_t node_num = graph->GetDirectNodesSize();
-    // EXPECT_EQ(node_num, 8);
+    EXPECT_EQ(node_num, 8);
     printf("node_num:%d\n", node_num);
   }
 }
 
 TEST_F(fusion_concat_quant_fusion_cast_ut, relu_concat_failed_02) {
-  vector <ge::DataType> quant_data_types = {ge::DT_INT4, ge::DT_INT8};
-  for (auto quant_data_type: quant_data_types) {
+  vector<ge::DataType> quant_data_types = {ge::DT_INT4, ge::DT_INT8};
+  for (auto quant_data_type : quant_data_types) {
     ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
     InitPoolDequantConcatQuantGraph(graph, quant_data_type);
     ConcatQuantFusionPass pass;
@@ -707,7 +705,7 @@ TEST_F(fusion_concat_quant_fusion_cast_ut, relu_concat_failed_02) {
     Status status = PassManager::Run(*graph, passes);
     DumpGraph(graph, "test");
     size_t node_num = graph->GetDirectNodesSize();
-    // EXPECT_EQ(node_num, 8);
+    EXPECT_EQ(node_num, 8);
     printf("node_num:%d\n", node_num);
   }
 }

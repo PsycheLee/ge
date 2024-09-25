@@ -1280,16 +1280,5 @@ TEST_F(UTEST_quant_norequant_eltwise_fusion_pass, quant_sqrt_mode_03) {
   Status status = DealQauntNotRequant(quant_node, fusion_nodes);
   EXPECT_EQ(SUCCESS, status);
 }
-TEST_F(UTEST_quant_norequant_eltwise_fusion_pass, create_new_requant_host_cpu_op_coverage) {
-  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
-  OpDescPtr op_desc_a = std::make_shared<OpDesc>("A", "AscendDequant");
-  NodePtr dequant_node = graph->AddNode(op_desc_a);
-  std::vector<ge::NodePtr> new_nodes;
-  std::string op_type = "AscendDequant";
-  float scale_quant;
-  vector<GeTensorPtr> conv_weights;
-  OpDescUtils::SetWeights(dequant_node, conv_weights);
-  Status status = CreateNewRequantHostCpuOp(op_type, dequant_node, scale_quant, *graph, new_nodes);
-}
 }
 

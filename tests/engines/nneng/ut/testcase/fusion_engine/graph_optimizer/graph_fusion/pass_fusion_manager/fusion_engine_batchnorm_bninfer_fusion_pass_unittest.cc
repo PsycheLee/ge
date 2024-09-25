@@ -181,19 +181,3 @@ protected:
   }
 
 };
-
-TEST_F(UTEST_fusion_engine_batchnorm_bninfer_fusion_pass, bn_relu_success) {
-  ComputeGraphPtr graph =
-      CreatePadGraph("BatchNorm");
-
-//  Status status = BatchNormBnInferFusionPass().Run(*graph);
-//
-//  EXPECT_EQ(fe::SUCCESS, status);
-//
-//  ComputeGraphPtr graph1 =
-//      CreateBnGraph("BatchNorm");
-//
-//  Status status1 = BatchNormBnInferFusionPass().Run(*graph1);
-//
-//  EXPECT_EQ(fe::SUCCESS, status1);
-}

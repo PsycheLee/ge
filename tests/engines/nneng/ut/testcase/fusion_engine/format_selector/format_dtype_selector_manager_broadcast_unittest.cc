@@ -797,8 +797,8 @@ TEST_F(FormatDtypeSelectorManagerBroadcastUTest, broadcast_check_newshape_suppor
   vector<ge::DataType> input_datype = {ge::DT_FLOAT16, ge::DT_FLOAT16};
   vector<ge::GeShape> input_shape = {ge::GeShape({2,3,4,5,16}), ge::GeShape({2,4,5,45})};
   ge::Format new_format = ge::FORMAT_ND;
-  broadcast_format_pr.CheckNewShapeSupportBroadcast(*op_desc_ptr, input_format, input_datype, input_shape, new_format, 1);
-
+  bool ret =  broadcast_format_pr.CheckNewShapeSupportBroadcast(*op_desc_ptr, input_format, input_datype, input_shape, new_format, 1);
+  EXPECT_EQ(ret, false);
 }
 
 TEST_F(FormatDtypeSelectorManagerBroadcastUTest, broadcast_check_newshape_support_1) {

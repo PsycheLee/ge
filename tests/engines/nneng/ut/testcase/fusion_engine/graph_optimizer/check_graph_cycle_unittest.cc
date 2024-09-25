@@ -172,6 +172,7 @@ TEST_F(UTEST_check_graph_cycle_unittest, report_cycle_after_pass_fusion) {
   map<string, string> options;
   string soc_version = "Ascend310";
   PlatformUtils::Instance().soc_version_ = soc_version;
+  EXPECT_EQ(PlatformUtils::Instance().soc_version_, "Ascend310");
   config.Initialize(options);
   auto create_func = []() -> ::fe::GraphPass * { return new (std::nothrow) ConcatQuantFusionPass(); };
   FusionPassRegistry::PassDesc pass_desc = {4, create_func};
@@ -191,6 +192,7 @@ TEST_F(UTEST_check_graph_cycle_unittest, report_cycle_after_rule_fusion) {
   map<string, string> options;
   string soc_version = "Ascend310";
   PlatformUtils::Instance().soc_version_ = soc_version;
+  EXPECT_EQ(PlatformUtils::Instance().soc_version_, "Ascend310");
   config.Initialize(options);
   auto create_func = []() -> ::fe::GraphPass * { return new (std::nothrow) ConcatQuantFusionPass(); };
   FusionPassRegistry::PassDesc pass_desc = {0, create_func};

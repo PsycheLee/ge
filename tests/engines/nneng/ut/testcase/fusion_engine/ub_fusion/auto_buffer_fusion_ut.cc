@@ -864,7 +864,7 @@ TEST_F(UB_FUSION_UT_AUTO_FUSION_PASS_RUNNER, update_op_slice_info_01) {
   
   std::shared_ptr<FusionCycleDetector> cycle_detector;
   FE_MAKE_SHARED(cycle_detector = std::make_shared<FusionCycleDetector>(),);
-  cycle_detector->Initialize(*graph);
+  EXPECT_EQ(cycle_detector->Initialize(*graph), fe::SUCCESS);
   auto create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) TestFusionPass1(); };
   AutoBufferFusionPassRunner *test_pass = new (std::nothrow)
       AutoBufferFusionPassRunner("test_pass", create_fn, cycle_detector, op_compiler_ptr_);

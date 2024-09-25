@@ -52,7 +52,18 @@ graphengine:
       - runtime/v2/CMakeLists.txt
       - runtime/stub/tiny_stub.cc
       - runtime/llm_engine/llm_error_codes.cc
-      - tests
+      - tests/benchmark
+      - tests/bin
+      - tests/depends
+      - tests/docs
+      - tests/framework
+      - tests/parser
+      - tests/python_tests
+      - tests/st
+      - tests/test_c
+      - tests/ut
+      - tests/CMakeLists.txt
+      - tests/run_test.sh
       - scripts/build
       - scripts/clean
       - scripts/config
@@ -75,7 +86,6 @@ graphengine:
       - executor/hybrid/hybrid_davinci_model_stub.cc
       - build.sh
       - build_third_party.sh
-      - tests/run_test.sh
       - parser/stub
       - parser/func_to_graph
       - README.en.md
@@ -109,6 +119,7 @@ fe:
       - compiler/graphcompiler/engines/CMakeLists.txt
     unrelease:
       - tests/engines/nneng
+      - tests/engines/CMakeLists.txt
       - cmake
       - scripts/build.sh
       - scripts/build_fe.sh

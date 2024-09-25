@@ -84,8 +84,10 @@ TEST_F(fixpipe_common_ut, ReadPlatFormConfig02) {
     for (auto iter = inputmap_.begin(); iter != inputmap_.end(); iter++) {
       std::string key = iter->first;
       std::vector<std::string> dtype_vector = iter->second;
+      EXPECT_EQ(key.find(kFixpipeConfigKey), 0);
       std::cout << "fixpipe_test 3.1 key = " << key << std::endl;
       for (auto values : iter->second) { 
+        EXPECT_NE(values.find(UINT_LIST_NAME), 0);
         std::cout << "fixpipe_test 3.2 value = " << values << "  "; 
       }
       std::cout << std::endl;

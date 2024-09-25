@@ -692,6 +692,7 @@ TEST_F(fixpipe_addinputstrategy_ut, DoAddInput25_001) {
   prelu_node->GetOpDesc()->MutableInputDesc(1)->SetOriginFormat(format1);
   quant_node->GetOpDesc()->MutableInputDesc(1)->SetOriginFormat(format2);
   m_testpass.UpdatePostNodeShape(prelu_node, quant_node);
+  EXPECT_EQ(quant_node->GetOpDesc()->MutableInputDesc(1)->MutableShape(), shape1);
 }
 
 TEST_F(fixpipe_addinputstrategy_ut, DoAddInput25_002) {
@@ -725,6 +726,7 @@ TEST_F(fixpipe_addinputstrategy_ut, DoAddInput25_002) {
   prelu_node->GetOpDesc()->MutableInputDesc(1)->SetOriginFormat(format1);
   quant_node->GetOpDesc()->MutableInputDesc(1)->SetOriginFormat(format2);
   m_testpass.UpdatePostNodeShape(prelu_node, quant_node);
+  EXPECT_EQ(quant_node->GetOpDesc()->MutableInputDesc(1)->MutableShape(), shape1);
 }
 
 TEST_F(fixpipe_addinputstrategy_ut, DoAddInput25_003) {
@@ -785,6 +787,7 @@ TEST_F(fixpipe_addinputstrategy_ut, DoAddInput25_004) {
   auto setquantscale_node = graph->AddNode(setquantscale_opdesc);
 
   m_testpass.UpdateQuantScaleNodeShape(setquantscale_node);
+  EXPECT_EQ(setquantscale_node->GetOpDesc()->GetInputDesc(0).GetShape(), shape1);
 }
 
 TEST_F(fixpipe_addinputstrategy_ut, DoAddInput31) {

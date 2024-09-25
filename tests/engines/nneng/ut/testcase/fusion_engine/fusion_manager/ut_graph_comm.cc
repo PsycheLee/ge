@@ -197,6 +197,7 @@ TEST_F(graph_comm_ut, convarage) {
   auto fusion_op_comm = std::make_shared<FusionOpComm>();
   vector<ge::NodePtr> fus_nodelist;
   fus_nodelist.push_back(conv_node);
+  EXPECT_EQ(fus_nodelist.size(), 1);
   OpDescPtr new_conv_desc = std::shared_ptr<OpDesc>(new (std::nothrow) OpDesc());
   fusion_op_comm->SetTBEFusionOp(fus_nodelist, new_conv_desc, "engineName", "");
 }

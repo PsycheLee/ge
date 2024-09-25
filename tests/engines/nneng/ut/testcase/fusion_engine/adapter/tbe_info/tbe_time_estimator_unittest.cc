@@ -775,4 +775,5 @@ TEST_F(UTestTbeTimeEstimator, test_set_impl_mode_enum_not_equal_zero) {
   (void)ge::AttrUtils::SetInt(conv, OP_CUSTOM_IMPL_MODE_ENUM, 1);
   te::TbeOpInfo op_info = te::TbeOpInfo("", "", "", "");
   tbe_info_assembler_ptr_->SetOpImplMode(AI_CORE_NAME, conv, op_info);
+  EXPECT_EQ(op_info.GetOpImplMode(), "default");
 }

@@ -45,6 +45,7 @@ TEST_F(PluginManagerUTEST, Close_Handle_Fail_2) {
 	void *h = &a;
 	pm.handle = h;
   Status ret = pm.CloseHandle();
+  EXPECT_EQ(ret, FAILED);
 }
 
 TEST_F(PluginManagerUTEST, converage_01) {
@@ -55,4 +56,5 @@ TEST_F(PluginManagerUTEST, converage_01) {
   ge::AttrUtils::SetInt(op, "_parent_node_index", 0);
   auto node = graph->AddNode(op);
   IsNodeSpecificType(types, node, matched);
+  EXPECT_EQ(matched, false);
 }

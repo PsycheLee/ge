@@ -557,6 +557,7 @@ TEST_F(UTEST_fusion_engine_tf_merge_conv2dbpi_fusion_pass, set_const_value_to_at
   std::string attr_name;
   fe::TfMergeConv2DBackpropInputFusionPass pass1;
   pass1.SetConstValueToAttr(op_desc, const_tensor, dtype, attr_name);
+  EXPECT_EQ(attr_name, "");
 }
 
 TEST_F(UTEST_fusion_engine_tf_merge_conv2dbpi_fusion_pass, check_tf_merge_conv2d_backprop_input_fusion_pass) {
@@ -576,4 +577,5 @@ TEST_F(UTEST_fusion_engine_tf_merge_conv2dbpi_fusion_pass, check_tf_merge_conv2d
 
   vector<fe::GraphPass *> passes = {&pass, &pass1, &pass2};
   Status status = fe::PassManager::Run(*graph, passes);
+  EXPECT_EQ(fe::SUCCESS, status);
 }

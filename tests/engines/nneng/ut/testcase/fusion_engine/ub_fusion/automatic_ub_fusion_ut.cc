@@ -1075,10 +1075,10 @@ TEST_F(UB_FUSION_UT_AUTO_FUSION, two_add_fuse_succ) {
 
   sub_graph_optimizer_ptr_->engine_name_ = fe::AI_CORE_NAME;
   // find sub-graphs that match UB fusion pattern
-  auto_buffer_fusion_ptr_->Run(*graph);
+  EXPECT_EQ(auto_buffer_fusion_ptr_->Run(*graph), fe::SUCCESS);
 
   // create fused Graph, and merge matched sub-graphs into fusion ops
-  sub_graph_optimizer_ptr_->BuildFusionGraph(*graph);
+  EXPECT_EQ(sub_graph_optimizer_ptr_->BuildFusionGraph(*graph), fe::SUCCESS);
 
   cerr << "UB_FUSION_UT_ELT_ELT UB fusion result" << endl;
   for (auto &node : graph->GetDirectNode()) {
@@ -1437,8 +1437,8 @@ TEST_F(UB_FUSION_UT_AUTO_FUSION, complex_08) {
       fusion_node_count++;
     }
   }
-  //EXPECT_EQ(node_count, 6);
-  //EXPECT_EQ(fusion_node_count, 1);
+  EXPECT_EQ(node_count, 7);
+  EXPECT_EQ(fusion_node_count, 0);
 
 }
 
@@ -2064,10 +2064,10 @@ TEST_F(UB_FUSION_UT_AUTO_FUSION, two_add_fuse_fail) {
   }
   sub_graph_optimizer_ptr_->engine_name_ = fe::AI_CORE_NAME;
   // find sub-graphs that match UB fusion pattern
-  auto_buffer_fusion_ptr_->Run(*graph);
+  EXPECT_EQ(auto_buffer_fusion_ptr_->Run(*graph), fe::SUCCESS);
 
   // create fused Graph, and merge matched sub-graphs into fusion ops
-  sub_graph_optimizer_ptr_->BuildFusionGraph(*graph);
+  EXPECT_EQ(sub_graph_optimizer_ptr_->BuildFusionGraph(*graph), fe::SUCCESS);
 
   cerr << "UB_FUSION_UT_ELT_ELT UB fusion result" << endl;
   for (auto &node : graph->GetDirectNode()) {

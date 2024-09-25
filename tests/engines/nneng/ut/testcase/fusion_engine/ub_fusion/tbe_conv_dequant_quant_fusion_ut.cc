@@ -1368,8 +1368,8 @@ TEST_F(UB_FUSION_UT_CONV_DEQUANT_QUANT, tbe_conv_dequant_quant_pass_has_oriname)
   }
   sub_graph_optimizer_ptr->engine_name_ = fe::AI_CORE_NAME;
   // find sub-graphs that match UB fusion pattern
-  sub_graph_optimizer_ptr->MatchFusionPatternFromGraph(*graph_out);
+  EXPCET_EQ(sub_graph_optimizer_ptr->MatchFusionPatternFromGraph(*graph_out), SUCCESS);
 
   // create fused Graph, and merge matched sub-graphs into fusion ops
-  sub_graph_optimizer_ptr->BuildFusionGraph(*graph_out);
+  EXPECT_EQ(sub_graph_optimizer_ptr->BuildFusionGraph(*graph_out), SUCCESS);
 }

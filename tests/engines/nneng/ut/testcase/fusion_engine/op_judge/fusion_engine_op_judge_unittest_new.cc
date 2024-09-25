@@ -2710,8 +2710,9 @@ TEST_F(UTEST_fusion_engine_op_judge_new_unittest, test_func_Generate_initial_mat
   g_op->AddOutputDesc("z", tensor_desc);
   ge::AttrUtils::SetInt(g_op, FE_IMPLY_TYPE, 6);
   ge::NodePtr g_node = graph->AddNode(g_op);
-  strategy_manager_ptr->GenerateInitialMatchedIndexVec(is_matched_index_vec_inited,
-      matched_index_vec, input_format_vec);
+  EXPECT_EQ(strategy_manager_ptr->GenerateInitialMatchedIndexVec(is_matched_index_vec_inited, matched_index_vec,
+                                                                 input_format_vec),
+            fe::SUCCESS);
 }
 
 TEST_F(UTEST_fusion_engine_op_judge_new_unittest, skip_speical_cast_on_non_es_board)
@@ -3847,5 +3848,5 @@ TEST_F(UTEST_fusion_engine_op_judge_new_unittest, PromoteTypeMatch) {
   std::vector<std::vector<int>> promote_inputs_indexes;
   std::vector<uint32_t> matched_index_vec;
   promote_inputs_indexes.emplace_back(tmp_vec);
-  op_format_dtype_judge_ptr->PromoteTypeMatch(op_judge_param, promote_inputs_indexes, matched_index_vec);
+  EXPECT_EQ(op_format_dtype_judge_ptr->PromoteTypeMatch(op_judge_param, promote_inputs_indexes, matched_index_vec), fe::FAILED);
 }

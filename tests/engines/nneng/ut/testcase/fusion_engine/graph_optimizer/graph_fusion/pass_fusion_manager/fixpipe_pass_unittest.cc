@@ -4619,6 +4619,7 @@ TEST_F(fixpipe_pass_ut, GenraterPass65) {
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(GRAPH_NAME);
   std::cout << "fixpipe_test : GenraterPass65" << std::endl;
   bool ret = m_testpass.ReadConfig(false);;
+  EXPECT_EQ(true, ret);
   m_testpass.InitInput();
   FixPipePreQuantPass m_pretestpass;
   m_pretestpass.ReadConfig();
@@ -4627,14 +4628,17 @@ TEST_F(fixpipe_pass_ut, GenraterPass65) {
   DumpTestGraph(graph);
   vector<GraphPass *> passes;
   passes.push_back(&m_pretestpass);
+  EXPECT_EQ(passes.empty(), false);
   Status status = PassManager::Run(*graph, passes);
   std::cout << "fixpipe_test  after prepass GenraterPass65" << std::endl;
   DumpTestGraph(graph);
   passes.clear();
   passes.push_back(&m_testpass);
   status = PassManager::Run(*graph, passes);
+  EXPECT_EQ(SUCCESS, status);
   std::cout << "fixpipe_test  after fixpipepass GenraterPass65" << std::endl;
   DumpTestGraph(graph);
+
 }
 
 TEST_F(fixpipe_pass_ut, GenraterPass66) {
@@ -4650,7 +4654,8 @@ TEST_F(fixpipe_pass_ut, GenraterPass66) {
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(GRAPH_NAME);
   std::cout << "fixpipe_test : GenraterPass66" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
-  bool ret = m_testpass.ReadConfig(false);;
+  bool ret = m_testpass.ReadConfig(false);
+  EXPECT_EQ(true, ret);
   m_testpass.InitInput();
   FixPipePreQuantPass m_pretestpass;
   m_pretestpass.ReadConfig();
@@ -4665,6 +4670,7 @@ TEST_F(fixpipe_pass_ut, GenraterPass66) {
   passes.clear();
   passes.push_back(&m_testpass);
   status = PassManager::Run(*graph, passes);
+  EXPECT_EQ(SUCCESS, status);
   std::cout << "fixpipe_test  after fixpipepass GenraterPass66" << std::endl;
   DumpTestGraph(graph);
 }
@@ -5018,6 +5024,7 @@ TEST_F(fixpipe_pass_ut, FiltrNodeStrategyForEltWise02) {
   std::cout << "fixpipe_test : GenraterPass67" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   bool ret = m_testpass.ReadConfig(false);;
+  EXPECT_EQ(true, ret);
   m_testpass.InitInput();
   FixPipePreQuantPass m_pretestpass;
   m_pretestpass.ReadConfig();
@@ -5032,6 +5039,7 @@ TEST_F(fixpipe_pass_ut, FiltrNodeStrategyForEltWise02) {
   passes.clear();
   passes.push_back(&m_testpass);
   status = PassManager::Run(*graph, passes);
+  EXPECT_EQ(SUCCESS, status);
   std::cout << "fixpipe_test  after fixpipepass GenraterPass67" << std::endl;
   DumpTestGraph(graph);
 }
@@ -5049,7 +5057,8 @@ TEST_F(fixpipe_pass_ut, FiltrNodeStrategyForEltWise03) {
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>(GRAPH_NAME);
   std::cout << "fixpipe_test : GenraterPass68" << std::endl;
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
-  bool ret = m_testpass.ReadConfig(false);;
+  bool ret = m_testpass.ReadConfig(false);
+  EXPECT_EQ(true, ret);
   m_testpass.InitInput();
   FixPipePreQuantPass m_pretestpass;
   m_pretestpass.ReadConfig();
@@ -5064,6 +5073,7 @@ TEST_F(fixpipe_pass_ut, FiltrNodeStrategyForEltWise03) {
   passes.clear();
   passes.push_back(&m_testpass);
   status = PassManager::Run(*graph, passes);
+  EXPECT_EQ(SUCCESS, status);
   std::cout << "fixpipe_test  after fixpipepass GenraterPass68" << std::endl;
   DumpTestGraph(graph);
 }
