@@ -292,11 +292,8 @@ Status ConvConcatFusionPass::SetPreNodeAttr(const ge::NodePtr &node_ptr) const {
   return SUCCESS;
 }
 
-Status ConvConcatFusionPass::DoQuantFusionByNode(ge::ComputeGraph &graph,
-                                                 ge::NodePtr concat_node,
-                                                 ge::NodePtr quant_node,
-                                                 const ge::OutDataAnchor::Vistor<ge::InDataAnchorPtr> &in_anchors) {
-  (void)in_anchors;
+Status ConvConcatFusionPass::DoQuantFusionByNode(ge::ComputeGraph &graph, ge::NodePtr concat_node,
+                                                 ge::NodePtr quant_node) {
   // create new quant op and add to graph
   FE_CHECK(quant_node == nullptr || quant_node->GetOpDesc()== nullptr,
     FE_LOGD("Get quant op desc failed."), return FAILED);
@@ -315,10 +312,8 @@ Status ConvConcatFusionPass::DoQuantFusionByNode(ge::ComputeGraph &graph,
 
     Status ret;
     if (pre_node->GetType() != STRIDEDWRITE) {
-      FE_LOGW("concat previous node is not stride_write, move quant before concat");
       ret = InsertNode(in_anchor->GetPeerOutAnchor(), in_anchor, new_quant_node, quant_data_type);
     } else {
-      FE_LOGW("concat previous node is stride_write, move quant before stride_write");
       ret = InsertNode(pre_node->GetInDataAnchor(0)->GetPeerOutAnchor(), pre_node->GetInDataAnchor(0),
                        new_quant_node, quant_data_type);
     }
@@ -335,7 +330,6 @@ Status ConvConcatFusionPass::DoQuantFusionByNode(ge::ComputeGraph &graph,
   }
   GetNC1HWC0Shape(concat_node->GetOpDesc()->MutableOutputDesc(0), quant_data_type);
   // remove old quant op
-  // Vector<ge::NodePtr
   ge::OutDataAnchorPtr out_data_anchor = concat_node->GetOutDataAnchor(0);
   FE_CHECK_NOTNULL(out_data_anchor);
   vector<ge::NodePtr> quant_nodes;
@@ -344,14 +338,16 @@ Status ConvConcatFusionPass::DoQuantFusionByNode(ge::ComputeGraph &graph,
     FE_CHECK_NOTNULL(current_quan_node);
     quant_nodes.push_back(current_quan_node);
   }
-  for (size_t j = 0; j < quant_nodes.size(); ++j) {
-    FE_LOGD("RemoveNode:%s", quant_nodes[j]->GetName().c_str());
-    if (graph.RemoveNode(quant_nodes[j])) {
+
+  for (const ge::NodePtr &peer_quant_node : quant_nodes) {
+    FE_LOGD("RemoveNode [%s, %s]", peer_quant_node->GetNamePtr(), peer_quant_node->GetTypePtr());
+    if (graph.RemoveNode(peer_quant_node)) {
       REPORT_FE_ERROR("[GraphOpt][ConvConcatFus][DoQuantFus] remove node %s failed.",
-                      quant_nodes[j]->GetName().c_str());
+                      peer_quant_node->GetName().c_str());
       return FAILED;
     }
   }
+
   return SUCCESS;
 }
 
@@ -376,7 +372,7 @@ Status ConvConcatFusionPass::DoQuantFusion(ge::ComputeGraph &graph, ge::NodePtr 
         return NOT_CHANGED;
       }
       // fusion quant ,move quant before stridewrite
-      ret = DoQuantFusionByNode(graph, concat_node, quant_node, in_anchors);
+      ret = DoQuantFusionByNode(graph, concat_node, quant_node);
       if (ret != SUCCESS) {
         REPORT_FE_ERROR("[GraphOpt][ConvConcatFus][DoQuantFus] fuse node:%s failed.", quant_node->GetName().c_str());
         return FAILED;

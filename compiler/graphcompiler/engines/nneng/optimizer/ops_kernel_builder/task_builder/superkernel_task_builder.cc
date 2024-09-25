@@ -255,7 +255,7 @@ Status SuperkernelTaskBuilder::DoTaskFusion(const ScopeNodeIdMap &fusion_nodes_m
     auto task_iter = scope_task_defs_map.find(nodes_pair.first);
     if (task_iter == scope_task_defs_map.end()) {
       FE_LOGE("Failed to find task def after task fusion for node[%s, %s].",
-              first_node->GetName().c_str(), first_node->GetType().c_str());
+              first_node->GetNamePtr(), first_node->GetTypePtr());
       return FAILED;
     }
 

@@ -63,10 +63,7 @@ void TbeFixPipeFusionPass::CheckFixPipeNode(const ge::NodePtr &cube_node, vector
       }
       auto peer_node = peer_in_anchor->GetOwnerNode();
       auto peer_anchor_index = peer_in_anchor->GetIdx();
-      FE_LOGD("peernodename = %s type = %s idx= %u",
-              peer_node->GetName().c_str(),
-              peer_node->GetType().c_str(),
-              peer_anchor_index);
+      FE_LOGD("Peer node[%s, %s], anchor idx[%u]", peer_node->GetNamePtr(), peer_node->GetTypePtr(), peer_anchor_index);
       if (peer_node->GetType() != kFixPipe) {
         continue;
       }
@@ -86,9 +83,7 @@ void TbeFixPipeFusionPass::CheckFixPipeNode(const ge::NodePtr &cube_node, vector
     if (node == nullptr) {
       continue;
     }
-    FE_LOGD("fusionnode name = %s type = %s",
-            node->GetName().c_str(),
-            node->GetType().c_str());
+    FE_LOGD("fusionnode name = %s type = %s", node->GetName().c_str(), node->GetType().c_str());
     if (node->GetType() == kFixPipe) {
       FE_LOGD("find valid fixpipe node after check");
       check_fixpipe = true;

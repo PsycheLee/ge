@@ -877,6 +877,9 @@ TEST_F(UTEST_fusion_engine_fuzzy_generalize, fuzzy_generalize_feedInputsRootSet)
     }
   }
 
+  // CorrectCAxisByOriginalFormat
+  EXPECT_EQ(fuzzy_ptr->CorrectCAxisByOriginalFormat(ge::FORMAT_FRACTAL_Z, bn_node, data_node, "input_name"), fe::FAILED);
+
   fuzzy_ptr->decent_steps_.clear();
   fuzzy_ptr->decent_times_count_.clear();
   fuzzy_ptr->external_input_nodes_.clear();

@@ -221,11 +221,8 @@ Status GetParam(const ge::OpDescPtr& op_desc, int64_t& fm_h, int64_t& fm_w, int6
         op_desc->GetName().c_str(), fm_out_tensor_desc->GetOriginFormat());
     return FAILED;
   }
-
   // if data type is int8, cube_k should be 32
-  if (fm_in_tensor_desc->GetDataType() == ge::DT_INT8) {
-    cube_k = CUBE_K_OF_INT8;
-  }
+  cube_k = (fm_in_tensor_desc->GetDataType() == ge::DT_INT8) ? CUBE_K_OF_INT8 : cube_k;
   return SUCCESS;
 }
 }  // namespace

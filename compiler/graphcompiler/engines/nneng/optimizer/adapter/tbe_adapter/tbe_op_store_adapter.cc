@@ -2823,11 +2823,8 @@ Status TbeOpStoreAdapter::FeedNodeGeneralInfo(const ge::NodePtr &node_ptr,
 
 Status TbeOpStoreAdapter::FeedNodeGeneralInfoFromOpStore(const ge::NodePtr &node_ptr,
                                                          NodeGeneralInfoPtr &node_info_ptr) const {
-  FE_LOGD("node[%s, %s] begin to check support dynamic shape by op store.",
-          node_ptr->GetName().c_str(), node_ptr->GetType().c_str());
-  ge::OpDescPtr op_desc_ptr = node_ptr->GetOpDesc();
+  FE_LOGD("node[%s, %s] begin to check support dynamic shape.", node_ptr->GetNamePtr(), node_ptr->GetTypePtr());
   const std::vector<FEOpsStoreInfo> &fe_ops_store_info_vec = Configuration::Instance(engine_name_).GetOpsStoreInfo();
-
   std::ostringstream reason_oss;
   TbeOpInfoPtr op_info_ptr;
   OpKernelInfoPtr op_kernel_ptr = nullptr;
@@ -2839,7 +2836,7 @@ Status TbeOpStoreAdapter::FeedNodeGeneralInfoFromOpStore(const ge::NodePtr &node
     UnSupportedReason sub_store_reason;
     OpStoreAdapterPtr op_store_adapter = nullptr;
     op_kernel_ptr = OpsKernelManager::Instance(engine_name_)
-        .GetOpKernelInfoByOpType(ops_store.fe_ops_store_name, op_desc_ptr->GetType());
+        .GetOpKernelInfoByOpType(ops_store.fe_ops_store_name, node_ptr->GetType());
     if (op_kernel_ptr == nullptr) {
       continue;
     }
@@ -2853,12 +2850,12 @@ Status TbeOpStoreAdapter::FeedNodeGeneralInfoFromOpStore(const ge::NodePtr &node
       op_dsl_file_path = ops_store.op_impl_file_path;
     }
 
-    FE_MAKE_SHARED(op_info_ptr = std::make_shared<te::TbeOpInfo>(op_desc_ptr->GetName(), op_dsl_file_path,
-                                                                 op_desc_ptr->GetType(), GetCoreType(engine_name_)),
+    FE_MAKE_SHARED(op_info_ptr = std::make_shared<te::TbeOpInfo>(node_ptr->GetName(), op_dsl_file_path,
+                                                                 node_ptr->GetType(), GetCoreType(engine_name_)),
                    return OP_STORE_MAKE_SHARED_FAILED);
     if (tbe_info_assembler_ptr_->AssembleTbeInfo(node_ptr, op_kernel_ptr, engine_name_, *op_info_ptr) != SUCCESS) {
       FE_LOGW("[GraphOpt][ShapeAndValueGeneralize][CheckIsGeneralizableGraph] Node[%s, %s]: fail to assemble tbe info.",
-              op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
+              node_ptr->GetName().c_str(), node_ptr->GetType().c_str());
       return INTERNAL_ERROR;
     }
     SetOpSpecificInfoToTbeOpInfo(op_kernel_ptr, *op_info_ptr);

@@ -1803,14 +1803,13 @@ void TbeInfoAssembler::CalibrateCoreNum(const ge::OpDesc &op_desc, const string 
     options[ge::AICORE_NUM] = options["ai_core_cnt"];
     return;
   }
-  bool virtual_env = Configuration::Instance(engine_name).IsEnableVirtualType();
   bool is_soft_sync_op = false;
   bool dynamic_compile_static = false;
   if (op_kernel_info_ptr != nullptr) {
     is_soft_sync_op = op_kernel_info_ptr->IsSoftSyncOp();
     dynamic_compile_static = op_kernel_info_ptr->IsDynamicCompileStatic();
   }
-  if (virtual_env && is_soft_sync_op && core_num_str.empty()) {
+  if (Configuration::Instance(engine_name).IsEnableVirtualType() && is_soft_sync_op && core_num_str.empty()) {
     if (dynamic_compile_static) {
       std::string origin_core_num;
       (void)all_plat_info_.platform_info.GetPlatformRes(kCfgSocInfo, kCfgAiCoreCnt, origin_core_num);
