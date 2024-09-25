@@ -79,11 +79,6 @@ constexpr const char* K_INPUT = "Input";
 constexpr const char* K_OUTPUT = "Output";
 constexpr int64_t kOverflowUserSize = INT64_MAX - kDataMemAlignSizeCompare;
 
-// "MIX_AIC" represents mix op has two kernel bins, cube > vector in radio
-// "MIX_AIV" represents mix op has two kernel bins, vector > cube in radio
-// "MIX" represents mix op has one kernel bin;
-const std::set<std::string> kMixCoreType = {"MIX_AIC", "MIX_AIV", "MIX"};
-
 const std::set<std::string> kIoNodeTypes { QUEUE_DATA, NETOUTPUT };
 
 const std::set<std::string> hccl_op_types({ge::HCOMBROADCAST, ge::HCOMALLGATHER, ge::HCOMALLREDUCE,
@@ -6045,14 +6040,11 @@ Status DavinciModel::InitTbeHandle(const OpDescPtr &op_desc) {
     return bin_kernel_handle_.RegisterAutoThreadHandle(op_desc, ge_model_->GetTBEKernelStore());
   }
 
-  std::string core_type;
-  (void)AttrUtils::GetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
   const bool is_dynamic = IsAllKernelTask(op_desc);
-  GELOGD("kernel name: %s, core type: %s, is dynamic: %d.", op_desc->GetNamePtr(), core_type.c_str(), is_dynamic);
-
-  if (kMixCoreType.count(core_type) > 0U) {
-    std::vector<std::string> names_prefix;
-    (void)AttrUtils::GetListStr(op_desc, ATTR_NAME_KERNEL_NAMES_PREFIX, names_prefix);
+  GELOGD("kernel name: %s, is dynamic: %d.", op_desc->GetNamePtr(), is_dynamic);
+  std::vector<std::string> names_prefix;
+  (void)AttrUtils::GetListStr(op_desc, ATTR_NAME_KERNEL_NAMES_PREFIX, names_prefix);
+  if (!names_prefix.empty()) {
     if (is_dynamic) {
       for (const auto &prefix : names_prefix) {
         GE_CHK_STATUS_RET_NOLOG(
