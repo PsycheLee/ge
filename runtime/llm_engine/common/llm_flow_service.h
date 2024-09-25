@@ -176,6 +176,7 @@ class LlmFlowService {
   std::vector<FlowFuncDef> flow_func_defs_;
   std::array<size_t, static_cast<size_t>(FlowFuncType::kMax)> flow_func_indices_;
   SpmdLinkManager link_manager_;
+  int32_t sync_kv_wait_time_ = 1000;
 };
 }  // namespace llm
 #endif  // AIR_RUNTIME_LLM_ENGINE_COMMON_LLM_FLOW_SERVICE_H
