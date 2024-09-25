@@ -376,9 +376,9 @@ Status ConcatTileFusionPass::GetConcatValueByConcatdim(const vector<ge::NodePtr>
     concat_shape_dim += data_shape[concat_dim_];
     concat_ori_shape_dim += ori_data_shape[concat_dim_];
     // new concat node input is inputs output
-    FE_CHECK(new_concat_op_desc->AddInputDesc(*tile_input_output_tensor) != ge::GRAPH_SUCCESS,
-             FE_LOGW("Node[%s, %s] add input desc failed", new_concat_op_desc->GetNamePtr(), new_concat_op_desc->GetTypePtr()),
-             return FAILED);
+    FE_CHECK(new_concat_op_desc->AddInputDesc("x" + to_string(i), *tile_input_output_tensor) != ge::GRAPH_SUCCESS,
+             FE_LOGW("Node[%s, %s] add input desc failed", new_concat_op_desc->GetNamePtr(),
+             new_concat_op_desc->GetTypePtr()), return FAILED);
   }
   return SUCCESS;
 }
@@ -566,9 +566,11 @@ Status ConcatTileFusionPass::ReplaceConcatNodeAddInputs(const ge::NodePtr &conca
            FE_LOGE("Get concat node[%s]'s inputs failed", concat_node->GetNamePtr()), return FAILED);
 
   std::sort(concat_node_peer_output_info.begin(), concat_node_peer_output_info.end(), CompareNodeAnchorIndx);
+  int32_t indx = 0;
   for (auto peer_out_node_info : concat_node_peer_output_info) {
-    replace_concat_node->AddInputDesc(*peer_out_node_info.second.second);
+    replace_concat_node->AddInputDesc("x" + to_string(indx), *peer_out_node_info.second.second);
     concat_node_peer_output_anchors.emplace_back(peer_out_node_info.second.first);
+    indx++;
   }
   FE_LOGD("Replace concat node[%s] with inputs is [%zu]", replace_concat_node->GetNamePtr(),
           concat_node_peer_output_info.size());
