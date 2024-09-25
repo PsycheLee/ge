@@ -413,9 +413,9 @@ class Impl {
   graphStatus GenerateVariableInferGraph(const ComputeGraphPtr &origin_graph,
                                           const vector<std::string> &const_names, Graph &infer_graph,
                                           std::vector<ge::NodePtr> &const_nodes,
-                                          std::vector<ge::NodePtr> &var_nodes);
+                                          std::vector<ge::NodePtr> &var_nodes) const;
   graphStatus GenerateVariableInitGraph(const std::vector<ge::NodePtr> &var_nodes,
-                                        const std::vector<ge::NodePtr> &const_nodes, Graph &init_graph);
+                                        const std::vector<ge::NodePtr> &const_nodes, Graph &init_graph) const;
   graphStatus GenerateVariableUpdateGraph(const std::vector<ge::NodePtr> &var_nodes, Graph &update_graph);
 
   NodePtr InsertOp(ComputeGraphPtr &compute_graph, const std::string &node_type,
@@ -425,7 +425,8 @@ class Impl {
 
   NodePtr InsertIfNode(const ge::NodePtr &var_node, ComputeGraphPtr &compute_graph) const;
 
-  graphStatus ConstructIfSubgraphs(const ge::NodePtr &var_node, ge::NodePtr &if_node, ComputeGraphPtr &compute_graph);
+  graphStatus ConstructIfSubgraphs(const ge::NodePtr &var_node, ge::NodePtr &if_node,
+                                   ComputeGraphPtr &compute_graph) const;
 
   graphStatus BuildModel(const Graph &graph, const std::map<std::string, std::string> &options,
                          ModelBufferData &model);
@@ -1117,7 +1118,7 @@ graphStatus Impl::SplitForVariableInferGraph(const ComputeGraphPtr &origin_graph
 }
 graphStatus Impl::GenerateVariableInferGraph(const ComputeGraphPtr &origin_graph,
                                              const vector<std::string> &const_names, Graph &infer_graph,
-                                             vector<ge::NodePtr> &const_nodes, vector<ge::NodePtr> &var_nodes) {
+                                             vector<ge::NodePtr> &const_nodes, vector<ge::NodePtr> &var_nodes) const {
   std::string infer_graph_name = "var_infer_graph";
   auto infer_compute_graph = MakeShared<ComputeGraph>(infer_graph_name);
   GE_ASSERT_NOTNULL(infer_compute_graph);
@@ -1191,7 +1192,7 @@ NodePtr Impl::InsertOp(ComputeGraphPtr &compute_graph, const string &node_type, 
 //    assign_1         assign_2
 graphStatus Impl::GenerateVariableInitGraph(const vector<ge::NodePtr> &var_nodes,
                                             const vector<ge::NodePtr> &const_nodes,
-                                            Graph &init_graph) {
+                                            Graph &init_graph) const {
   GE_ASSERT_TRUE(var_nodes.size() == const_nodes.size());
   std::string init_graph_name = "var_init_graph";
   auto init_compute_graph = MakeShared<ComputeGraph>(init_graph_name);
@@ -1266,7 +1267,8 @@ NodePtr Impl::InsertIfNode(const NodePtr &var_node, ComputeGraphPtr &compute_gra
   return if_node;
 }
 
-graphStatus Impl::ConstructIfSubgraphs(const NodePtr &var_node, NodePtr &if_node, ComputeGraphPtr &compute_graph) {
+graphStatus Impl::ConstructIfSubgraphs(const NodePtr &var_node, NodePtr &if_node,
+                                       ComputeGraphPtr &compute_graph) const {
   auto if_op_desc = if_node->GetOpDesc();
   std::string then_graph_name = var_node->GetOpDesc()->GetName() + "_then_graph";
   auto then_graph = MakeShared<ComputeGraph>(then_graph_name);

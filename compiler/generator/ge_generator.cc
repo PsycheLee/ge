@@ -1493,7 +1493,7 @@ Status GeGenerator::SetCurrentSessionId(const uint64_t session_id) const {
 Status GeGenerator::SetExternalGraphRebuildStateCtrl(void *rebuild_ctrl) const {
   GE_ASSERT_NOTNULL(impl_);
   impl_->rebuild_ctrl_.reset(PtrToPtr<void, GraphRebuildStateCtrl>(rebuild_ctrl),
-      [] (GraphRebuildStateCtrl *rebuild_ctrl_param) { (void)rebuild_ctrl_param; GELOGI("no delete rebuild"); });
+      [] (const GraphRebuildStateCtrl *rebuild_ctrl_param) { (void)rebuild_ctrl_param; GELOGI("no delete rebuild"); });
   impl_->graph_manager_.SetExternalGraphRebuildStateCtrl(impl_->rebuild_ctrl_);
   return SUCCESS;
 }
