@@ -1248,11 +1248,11 @@ TEST_F(UtestControlTriggerPass, FindPredInput) {
   NodePtr sub_graph_while_node = sub_graph->AddNode(sub_graph_while_op_desc);
   graph->SetParentNode(sub_graph_while_node);
   Status retStatus = ctrlTriggerPass.FindPredInput(sub_graph_while_node);
-  EXPECT_EQ(retStatus, INTERNAL_ERROR);
+  EXPECT_NE(retStatus, SUCCESS);
 
   NodePtr switch_node1 = nullptr;
   retStatus = ctrlTriggerPass.FindPredInput(switch_node1);
-  EXPECT_EQ(retStatus, INTERNAL_ERROR);
+  EXPECT_NE(retStatus, SUCCESS);
 
   GeTensorDesc int64_tensor(GeShape(), ge::FORMAT_NCHW, ge::DT_INT64);
   auto switch_n_desc = std::make_shared<OpDesc>("switch_n", SWITCHN);

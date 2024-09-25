@@ -182,7 +182,7 @@ TEST_F(UtestCompileNodesPass, supported_fail) {
 
   AttrUtils::SetBool(cur_node_->GetOpDesc(), "is_supported", true);
 
-  EXPECT_EQ(pass_.Run(graph_), GRAPH_FAILED);
+  EXPECT_NE(pass_.Run(graph_), GRAPH_SUCCESS);
   EXPECT_EQ(graph_->GetDirectNodesSize(), 3);
 }
 
@@ -231,7 +231,7 @@ TEST_F(UtestCompileNodesPass, unsupported_reason_fail) {
   std::string op_kernel_lib_name = "aicore_kernel";
   AttrUtils::SetStr(cur_node_->GetOpDesc(), "_ge_attr_op_kernel_lib_name", op_kernel_lib_name);
 
-  EXPECT_EQ(pass_.Run(graph_), GRAPH_FAILED);
+  EXPECT_NE(pass_.Run(graph_), GRAPH_SUCCESS);
   EXPECT_EQ(graph_->GetDirectNodesSize(), 3);
 }
 

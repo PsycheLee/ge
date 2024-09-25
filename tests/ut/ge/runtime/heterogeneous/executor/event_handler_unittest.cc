@@ -1166,7 +1166,7 @@ TEST_F(EventHandlerTest, LoadDynamicModelWithQ_Failed) {
   handler.context_ = MakeUnique<MockExecutorContext>();
   handler.context_->LocalContext().AddLocalModel(0, 0, root_model);
   ASSERT_FALSE(handler.context_.get() == nullptr);
-  g_runtime_stub_mock = "rtCpuKernelLaunch";
+  g_runtime_stub_mock = "rtCpuKernelLaunchWithFlag";
   auto ret = handler.BatchLoadModels(request);
   EXPECT_EQ(ret, FAILED);
   g_runtime_stub_mock.clear();

@@ -780,6 +780,14 @@ Status DynamicShapePartitioner::ChangeSmallClusterType(const size_t threshold) c
     if (dynamic_cluster->IsKnownShape() && (dynamic_cluster->Nodes().size() < threshold)) {
       dynamic_cluster->SetTypeIndex(kUnknownShapeTypeIndex);
     }
+    if (IsLogEnable(GE_MODULE_NAME, DLOG_INFO)) {
+      std::string nodes_name;
+      for (const auto &node : dynamic_cluster->Nodes()) {
+        nodes_name.append(node->GetName()).append(" ");
+      }
+      GELOGI("Cluster size[%zu] is less than threshold[%zu], change small cluster[%zu] to unknown, nodes(%s)",
+             cluster->Id(), dynamic_cluster->Nodes().size(), threshold, nodes_name.c_str());
+    }
   }
   return SUCCESS;
 }
@@ -1148,6 +1156,19 @@ Status DynamicShapePartitioner::MarkOpNoTiling(const NodePtr &node, bool no_tili
   GELOGI("mark op[%s] no tiling success", opdesc->GetName().c_str());
   return SUCCESS;
 }
+
+bool DynamicShapePartitioner::IsNodeSupportAddrRefresh(const NodePtr &node) const {
+  constexpr char_t kIsSupportAddrRefresh[] = "_is_support_addr_refresh";
+  bool is_support_addr_refresh = true;
+  bool got = AttrUtils::GetBool(node->GetOpDescBarePtr(), kIsSupportAddrRefresh, is_support_addr_refresh);
+  if (got && (!is_support_addr_refresh)) {
+    GELOGI("Mark node[%s,%s] force unknown as is not support address refresh", node->GetNamePtr(), node->GetTypePtr());
+    (void)ge::AttrUtils::SetBool(node->GetOpDescBarePtr(), ATTR_NAME_FORCE_UNKNOWN_SHAPE, true);
+    return false;
+  }
+  return true;
+}
+
 Status DynamicShapePartitioner::JudgeUnknownShapeForTilingDependNode(const NodePtr &node, bool &is_dynamic) const {
   gert::DataDependentInterpreter ddi(node,
       gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
@@ -1164,10 +1185,10 @@ Status DynamicShapePartitioner::JudgeUnknownShapeForTilingDependNode(const NodeP
   GE_ASSERT_TRUE(is_support);
   GE_ASSERT_SUCCESS(IsSupportTilingSink(ddi, is_support));
   if (is_support) {
-    GELOGD("Node: %s is tilingDependent support tiling sink", node->GetName().c_str());
+    GELOGI("Node: %s is tilingDependent support tiling sink", node->GetName().c_str());
     is_dynamic = false;
   } else {
-    GELOGD("Node: %s is dynamic tilingDependent", node->GetName().c_str());
+    GELOGI("Mark node[%s,%s] force unknown as dynamic tilingDependent", node->GetNamePtr(), node->GetTypePtr());
     is_dynamic = true;
     // tilingDepend算子当tilingDepend的输入是非const算子且不支持tiling下沉时
     // 需要强制走动态，防止后续流程由于其shape是静态的而改变图的状态
@@ -1272,7 +1293,8 @@ Status DynamicShapePartitioner::IsUnknownShapeNode(NodePtr node, bool &is_unknow
     unknown_shape_no_tiling_nodes_.insert(node);
   }
   GE_ASSERT_SUCCESS(JudgeUnknownShapeForTilingDependNode(node, is_unknown));
-  if (is_unknown) {
+  if (is_unknown || (!IsNodeSupportAddrRefresh(node))) {
+    is_unknown = true;
     return SUCCESS;
   }
   is_unknown = false;
@@ -1367,7 +1389,7 @@ Status DynamicShapePartitioner::CheckIfSubgraphUnknown(const ComputeGraphPtr &gr
       break;
     }
     if (AttrUtils::GetBool(desc, ATTR_NAME_FORCE_UNKNOWN_SHAPE, forced_unknown) && forced_unknown) {
-      GELOGD("node %s was marked as unknown shape.", node->GetName().c_str());
+      GELOGI("node %s was marked as force unknown shape.", node->GetName().c_str());
       is_unknown_shape = true;
       break;
     }
@@ -1446,6 +1468,10 @@ void DynamicShapeCluster::Merge(std::shared_ptr<BaseCluster> other) {
   const auto other_dynamic_shape_cluster = std::dynamic_pointer_cast<DynamicShapeCluster>(other);
   if (!IsUnknownShape() && (other_dynamic_shape_cluster != nullptr) && other_dynamic_shape_cluster->IsUnknownShape()) {
     SetTypeIndex(other->GetTypeIndex());
+    GELOGD(
+        "Set cluster[%zu] type index[%d] to other cluster[%zu] type index[%d], as other is unknown and this cluster is "
+        "not unknown", Id(), GetTypeIndex(), other->Id(), other->GetTypeIndex());
   }
+  GELOGD("Merge cluster[%zu] to other cluster[%zu].", Id(), other->Id());
 }
 }  // namespace ge

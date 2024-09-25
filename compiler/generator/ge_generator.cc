@@ -983,7 +983,7 @@ Status GeGenerator::BuildOriginalGraphInfo(OpDescPtr &op_desc, const std::vector
   return SUCCESS;
 }
 
-void IsOutputNodesAllknownShape(const NodePtr &output_node, bool &output_nodes_all_known_shape) {
+static void IsOutputNodesAllknownShape(const NodePtr &output_node, bool &output_nodes_all_known_shape) {
   if (output_node == nullptr) {
     GELOGI("output_node is nullptr in Is_output_nodes_all_known_shape.");
     return;
@@ -1493,7 +1493,7 @@ Status GeGenerator::SetCurrentSessionId(const uint64_t session_id) const {
 Status GeGenerator::SetExternalGraphRebuildStateCtrl(void *rebuild_ctrl) const {
   GE_ASSERT_NOTNULL(impl_);
   impl_->rebuild_ctrl_.reset(PtrToPtr<void, GraphRebuildStateCtrl>(rebuild_ctrl),
-      [] (GraphRebuildStateCtrl *rebuild_ctrl) { (void)rebuild_ctrl; GELOGI("no delete rebuild"); });
+      [] (GraphRebuildStateCtrl *rebuild_ctrl_param) { (void)rebuild_ctrl_param; GELOGI("no delete rebuild"); });
   impl_->graph_manager_.SetExternalGraphRebuildStateCtrl(impl_->rebuild_ctrl_);
   return SUCCESS;
 }
@@ -1576,7 +1576,7 @@ Status GeGenerator::Impl::BuildModel(const Graph &graph, const std::vector<GeTen
   const std::map<std::string, std::string> options = GetThreadLocalContext().GetAllGraphOptions();
   Status ret = graph_manager_.AddGraph(graph_id, graph, options, omg_context_);
   if (ret != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "add graph(id:%u) failed, ret:%d", graph_id, ret);
+    REPORT_CALL_ERROR("E19999", "add graph(id:%u) failed, ret:%u", graph_id, ret);
     GELOGE(GE_GENERATOR_GRAPH_MANAGER_ADD_GRAPH_FAILED, "[Add][Graph] fail, graph id: %u", graph_id);
     (void)graph_manager_.Finalize();
     return GE_GENERATOR_GRAPH_MANAGER_ADD_GRAPH_FAILED;

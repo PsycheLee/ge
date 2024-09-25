@@ -34,6 +34,7 @@
 #include "runtime/dev.h"
 #include "runtime_stub.h"
 #include "common/ge_common/ge_types.h"
+#include "depends/slog/src/slog_stub.h"
 #include <set>
 
 
@@ -292,6 +293,8 @@ TEST_F(UtestDynamicShapePartition, TestSingleOpWithSubGraph) {
 }
 
 TEST_F(UtestDynamicShapePartition, TestSubGraphUnKnownShape) {
+  const auto old_level = ge::SlogStub::GetInstance()->GetLevel();
+  ge::SlogStub::GetInstance()->SetLevel(DLOG_INFO);
   DEF_GRAPH(partitioned_call) {
     auto cond_data = OP_CFG(DATA)
         .InCnt(1)
@@ -415,6 +418,7 @@ TEST_F(UtestDynamicShapePartition, TestSubGraphUnKnownShape) {
   EXPECT_EQ(partitioner.Partition(), SUCCESS);
   EXPECT_EQ(sub_graph_b0->GetGraphUnknownFlag(), true);
   EXPECT_EQ(sub_graph_b1->GetGraphUnknownFlag(), true);
+  ge::SlogStub::GetInstance()->SetLevel(old_level);
 }
 
 TEST_F(UtestDynamicShapePartition, TestSubGraphForceUnKnownShape) {
@@ -1419,6 +1423,53 @@ TEST_F(UtestDynamicShapePartition, partition_unknown_graph_set_invalid_static_mo
   DynamicShapePartitioner partitioner(graph, false);
   EXPECT_NE(partitioner.Partition(), SUCCESS);
   GetThreadLocalContext().SetGraphOption({});
+}
+
+TEST_F(UtestDynamicShapePartition, partition_mark_support_addr_refresh) {
+  constexpr char_t kIsSupportAddrRefresh[] = "_is_support_addr_refresh";
+  DEF_GRAPH(g1) {
+    auto data1 = OP_CFG(DATA)
+        .InCnt(1)
+        .OutCnt(1)
+        .Attr(ATTR_NAME_INDEX, 0)
+        .TensorDesc(FORMAT_ND, DT_INT32, {10,10});
+
+    auto neg = OP_CFG(NEG)
+        .InCnt(1)
+        .OutCnt(1)
+        .Attr(kIsSupportAddrRefresh, false)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {10,10})
+        .Attr(ATTR_NAME_STREAM_LABEL, "aaa");
+
+    auto neg1 = OP_CFG(NEG)
+        .InCnt(1)
+        .OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {10,10})
+        .Attr(ATTR_NAME_STREAM_LABEL, "aaa");
+
+    auto net_output = OP_CFG(NETOUTPUT)
+        .InCnt(1)
+        .OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {16});
+    CHAIN(NODE("data1", data1)->NODE("neg", neg)->NODE("neg1", neg1)->NODE("net_output", net_output));
+  };
+  ComputeGraphPtr graph = ToComputeGraph(g1);
+  auto neg_node = graph->FindNode("neg");
+  ASSERT_NE(neg_node, nullptr);
+
+  AttrUtils::SetStr(*graph, ATTR_NAME_SESSION_GRAPH_ID, "session_graph_id");
+  DynamicShapePartitioner partitioner(graph, false);
+  EXPECT_EQ(partitioner.Partition(), SUCCESS);
+  bool is_force_unknown = false;
+  EXPECT_EQ(AttrUtils::GetBool(neg_node->GetOpDescBarePtr(), ATTR_NAME_FORCE_UNKNOWN_SHAPE, is_force_unknown), true);
+  EXPECT_EQ(is_force_unknown, true);
+  EXPECT_EQ(graph->GetAllSubgraphs().size(), 1);
+  ASSERT_EQ(graph->GetDirectNodePtr().size(), 3);
+  bool is_unknown = false;
+  EXPECT_EQ(
+      AttrUtils::GetBool(graph->GetDirectNodePtr().at(1)->GetOpDescBarePtr(), ATTR_NAME_IS_UNKNOWN_SHAPE, is_unknown),
+      true);
+  EXPECT_EQ(is_unknown, true);
 }
 
 ComputeGraphPtr BuildCaseSubGraph(const bool is_multi_batch) {

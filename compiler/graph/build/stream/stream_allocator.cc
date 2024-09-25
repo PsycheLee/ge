@@ -286,6 +286,9 @@ void CollectSubgraphStreams(const OpDescPtr &op_desc, const GetStreamIdFunc &get
   (void)subgraph_streams.emplace(stream_id);
   GELOGI("Get valid stream %ld from node %s %s", stream_id, op_desc->GetNamePtr(), op_desc->GetTypePtr());
 }
+bool IsBelongToSameGraph(const NodePtr &node1, const NodePtr &node2) {
+  return node1->GetOwnerComputeGraphBarePtr() == node2->GetOwnerComputeGraphBarePtr();
+}
 }  // namespace
 StreamAllocator::StreamAllocator(ComputeGraphPtr whole_graph, const Graph2SubGraphInfoList &subgraphs)
     : whole_graph_(std::move(whole_graph)), subgraphs_(subgraphs) {
@@ -850,7 +853,8 @@ Status StreamAllocator::InsertOneEventInTwoNodes(const EventType insert_event_ty
       for (const auto &active_node : iter->second) {
         OpDescPtr active_op = active_node->GetOpDesc();
         GE_CHECK_NOTNULL(active_op);
-        if ((cur_stream_id == active_op->GetStreamId()) && (cur_desc->GetId() <= active_op->GetId())) {
+        if (IsBelongToSameGraph(cur_node, active_node) && (cur_stream_id == active_op->GetStreamId()) &&
+            (cur_desc->GetId() <= active_op->GetId())) {
           GELOGI("No need to insert %s between node %s and %s.", GetEventTypeStr(insert_event_type).c_str(),
                  cur_node->GetName().c_str(), next_node->GetName().c_str());
           return SUCCESS;
@@ -1016,6 +1020,7 @@ bool StreamAllocator::IsRecvNodeActivatedBySendNode(const NodePtr &send_node_ptr
     while (!activate_stream_nodes.empty()) {
       std::set<NodePtr> activate_stream_nodes_temp;
       for (const auto &activate_stream_node : activate_stream_nodes) {
+        if (!IsBelongToSameGraph(send_node_ptr, activate_stream_node)) continue;
         GE_IF_BOOL_EXEC(activate_stream_node->GetOpDesc() == nullptr, continue);
         if (visited_nodes.find(activate_stream_node) != visited_nodes.end() ||
             AttrUtils::HasAttr(activate_stream_node->GetOpDesc(), ATTR_NAME_IS_LOOP_ACTIVE)) {
@@ -1483,7 +1488,7 @@ bool StreamAllocator::IsActivated(int64_t stream_id) const {
 // StreamSwitch  ->  StreamActive
 // FpBp loop:
 // StreamSwitch  ->  AssignAdd  ->  StreamActive
-NodePtr FindSwitchNodeBeforeLoopActiveNode(const NodePtr &active_node) {
+static NodePtr FindSwitchNodeBeforeLoopActiveNode(const NodePtr &active_node) {
   for (auto pre_node : active_node->GetInControlNodes()) {
     if (pre_node->GetType() == STREAMSWITCH) {
       return pre_node;
@@ -1623,9 +1628,9 @@ Status StreamAllocator::ReuseEvent(
                send_node->GetName().c_str(), recv_node->GetName().c_str(), event_id.size());
       }
       uint32_t old_event = event_id[0];
-      auto reuse_event_id = [](std::vector<uint32_t> &event_list, uint32_t old_event, uint32_t new_event) -> void {
-        event_list.erase(std::remove(event_list.begin(), event_list.end(), old_event), event_list.cend());
-        event_list.push_back(new_event);
+      auto reuse_event_id = [](std::vector<uint32_t> &event_list, uint32_t event_old, uint32_t event_new) -> void {
+        event_list.erase(std::remove(event_list.begin(), event_list.end(), event_old), event_list.cend());
+        event_list.push_back(event_new);
         return;
       };
       reuse_event_id(node_to_send_events_[send_node], old_event, new_event);

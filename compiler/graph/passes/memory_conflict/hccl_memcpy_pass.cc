@@ -264,34 +264,16 @@ Status HcclMemcpyPass::InsertAssignAfterBroadcastIfNeed(const ComputeGraphPtr &g
   GE_CHECK_NOTNULL(hccl_out_anchor);
 
   Status ret = hccl_out_anchor->LinkTo(assign_node->GetInDataAnchor(kAnchorAssignValueIndex));
-  if (ret != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Op:%s(%s) out index:%d link to op:%s(%s) in index:%u failed",
-                      hccl_out_anchor->GetOwnerNode()->GetName().c_str(),
-                      hccl_out_anchor->GetOwnerNode()->GetType().c_str(), hccl_out_anchor->GetIdx(),
-                      assign_node->GetName().c_str(), assign_node->GetType().c_str(),
-                      kAnchorAssignValueIndex);
-    GELOGE(INTERNAL_ERROR, "[Add][Edge] Op:%s(%s) out index:%d link to op:%s(%s) in index:%u failed",
-           hccl_out_anchor->GetOwnerNode()->GetName().c_str(),
-           hccl_out_anchor->GetOwnerNode()->GetType().c_str(), hccl_out_anchor->GetIdx(),
-           assign_node->GetName().c_str(), assign_node->GetType().c_str(),
-           kAnchorAssignValueIndex);
-    return FAILED;
-  }
+  GE_ASSERT_SUCCESS(ret, "Op:%s(%s) out index:%d link to op:%s(%s) in index:%d failed",
+                    hccl_out_anchor->GetOwnerNode()->GetName().c_str(),
+                    hccl_out_anchor->GetOwnerNode()->GetType().c_str(), hccl_out_anchor->GetIdx(),
+                    assign_node->GetName().c_str(), assign_node->GetType().c_str(), kAnchorAssignValueIndex);
 
   ret = var_out_anchor->LinkTo(assign_node->GetInDataAnchor(kAnchorAssignRefIndex));
-  if (ret != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Op:%s(%s) out index:%d link to op:%s(%s) in index:%u failed",
-                      var_out_anchor->GetOwnerNode()->GetName().c_str(),
-                      var_out_anchor->GetOwnerNode()->GetType().c_str(), var_out_anchor->GetIdx(),
-                      assign_node->GetName().c_str(), assign_node->GetType().c_str(),
-                      kAnchorAssignRefIndex);
-    GELOGE(INTERNAL_ERROR, "[Add][Edge] Op:%s(%s) out index:%d link to op:%s(%s) in index:%u failed",
-           var_out_anchor->GetOwnerNode()->GetName().c_str(),
-           var_out_anchor->GetOwnerNode()->GetType().c_str(), var_out_anchor->GetIdx(),
-           assign_node->GetName().c_str(), assign_node->GetType().c_str(),
-           kAnchorAssignRefIndex);
-    return FAILED;
-  }
+  GE_ASSERT_SUCCESS(ret, "Op:%s(%s) out index:%d link to op:%s(%s) in index:%d failed",
+                    var_out_anchor->GetOwnerNode()->GetName().c_str(),
+                    var_out_anchor->GetOwnerNode()->GetType().c_str(), var_out_anchor->GetIdx(),
+                    assign_node->GetName().c_str(), assign_node->GetType().c_str(), kAnchorAssignRefIndex);
 
   // add control edge between assign node and node after broadcast node
   OutControlAnchorPtr assign_out_control_anchor = assign_node->GetOutControlAnchor();

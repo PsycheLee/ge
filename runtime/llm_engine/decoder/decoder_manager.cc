@@ -303,8 +303,6 @@ ge::Status DecoderManager::BuildUdfFlowFuncs(const std::string &compile_config_f
     }
   }
   LLMUtils::GenerateIndices(targets);
-  std::set<uint32_t> kv_tensor_sizes;
-  GE_CHK_STATUS_RET(flow_graph_manager_.GetKvTensorSizes(kv_tensor_sizes) , "Get kv tensor size failed.");
   ProcessPointCompileConfig process_point_compile_config = ProcessPointCompileConfig(
       decoder_flow_funcs_info.flow_node_input_num, decoder_flow_funcs_info.flow_node_output_num);
   CreateNnFuncOfCompileConfig(process_point_compile_config, decoder_flow_funcs_info, all_nn_func_inputs_indices);
@@ -314,7 +312,11 @@ ge::Status DecoderManager::BuildUdfFlowFuncs(const std::string &compile_config_f
                                               decoder_flow_funcs_info.merge_kv_func_output_indices);
   process_point_compile_config.AddUdfFuncInfo("_BuiltIn_update_link_func", link_func_inputs_indices,
                                               decoder_flow_funcs_info.link_func_outputs_indices);
-  process_point_compile_config.ConstructBufCfg(kv_tensor_sizes);
+  if (flow_graph_manager_.GetEnableBufCfg()) {
+    std::set<uint32_t> kv_tensor_sizes;
+    GE_CHK_STATUS_RET(flow_graph_manager_.GetKvTensorSizes(kv_tensor_sizes) , "Get kv tensor size failed.");
+    process_point_compile_config.ConstructBufCfg(kv_tensor_sizes);
+  }
   const auto ret = process_point_compile_config.CreateFuncPpCompileConfig(compile_config_file);
   GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ret, "create func pp compile config failed");
   return ge::SUCCESS;

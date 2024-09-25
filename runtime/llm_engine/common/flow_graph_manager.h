@@ -306,6 +306,10 @@ class FlowGraphManager {
     return stage_id == ((nn_model_io_infos_[model_index].GetPipelineStageNum() - 1U)) && (device_index_in_stage == 0U);
   }
 
+  bool GetEnableBufCfg() const {
+    return enable_buf_cfg_;
+  }
+
   void CreateFlowDataInfo(const std::string &prefix, const std::vector<uint32_t> &indices,
                           std::vector<std::vector<int64_t>> inputs_data_shape,
                           std::vector<ge::DataType> inputs_data_dtypes,
@@ -345,6 +349,7 @@ class FlowGraphManager {
   uint64_t cluster_id_;
   bool cache_engine_mode_ = false;
   bool parse_model_io_ = true;
+  bool enable_buf_cfg_ = false;
   DeployInfo deploy_info_;
   std::string unique_path_str_;
   std::vector<NnModelIoInfo> nn_model_io_infos_;

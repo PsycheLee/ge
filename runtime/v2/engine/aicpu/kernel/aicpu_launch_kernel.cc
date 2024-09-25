@@ -244,8 +244,8 @@ ge::graphStatus AicpuLaunchCCKernel(KernelContext *context) {
   }
   const auto &arg_ex = args_handler->GetArgsEx();
   const auto &op_name = args_handler->GetNodeName();
-  GE_ASSERT_RT_OK(rtAicpuKernelLaunchExWithArgs(rt_kernel_type, op_name.c_str(), block_dim, &arg_ex, nullptr, stream,
-                                                flag));
+  GE_ASSERT_RT_OK(rtAicpuKernelLaunchExWithArgs(rt_kernel_type,
+      op_name.c_str(), block_dim, &arg_ex, nullptr, stream, flag));
 
   return DistributeAsyncWaitTask(stream, op_name, args_handler);
 }

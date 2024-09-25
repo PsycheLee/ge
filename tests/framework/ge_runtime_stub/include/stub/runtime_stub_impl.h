@@ -161,8 +161,6 @@ class RuntimeStubImpl : public ge::RuntimeStub {
                                      rtStream_t stm, uint32_t flags, const rtTaskCfgInfo_t *cfgInfo) override;
   rtError_t rtGetFunctionByName(const char *stub_name, void **stub_func) override;
   rtError_t rtRegisterAllKernel(const rtDevBinary_t *bin, void **handle) override;
-  rtError_t rtCpuKernelLaunch(const void *so_name, const void *kernel_name, uint32_t block_dim, const void *args,
-                              uint32_t args_size, rtSmDesc_t *sm_desc, rtStream_t stream) override;
   rtError_t rtCpuKernelLaunchWithFlag(const void *so_name, const void *kernel_name, uint32_t block_dim,
                                       const rtArgsEx_t *args, rtSmDesc_t *smDesc, rtStream_t stream,
                                       uint32_t flags) override;

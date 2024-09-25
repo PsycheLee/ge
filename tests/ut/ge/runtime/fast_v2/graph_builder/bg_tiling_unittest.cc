@@ -557,7 +557,6 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck2) {
 }
 
 TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck3) {
-  dlog_setlevel(0, 0, 0);
   auto in_shape0 = ValueHolder::CreateFeed(0);
   auto in_shape1 = ValueHolder::CreateFeed(1);
   auto out_shape = ValueHolder::CreateFeed(2);
@@ -611,7 +610,61 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck3) {
                  {"TilingAppendWorkspace", 1}, {"TilingAppendMemCheck", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
   TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
   ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
-  dlog_setlevel(3, 3, 3);
+}
+
+TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck4) {
+  auto in_shape0 = ValueHolder::CreateFeed(0);
+  auto in_shape1 = ValueHolder::CreateFeed(1);
+  auto out_shape = ValueHolder::CreateFeed(2);
+  auto platform = ValueHolder::CreateFeed(3);
+  auto graph = BuildTwoInputsGraph("Add");
+  ASSERT_NE(graph, nullptr);
+  auto add_node = graph->FindNode("Add");
+  ASSERT_NE(add_node, nullptr);
+  AddCompiledJson(add_node, false);
+  auto op_desc = add_node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  op_desc->AppendIrInput("input0", kIrInputDynamic);
+  op_desc->AppendIrInput("input1", kIrInputDynamic);
+  op_desc->AppendIrOutput("output", kIrOutputRequired);
+  (void)ge::AttrUtils::SetStr(op_desc, "dynamicParamMode", "folded_with_desc");
+  (void)ge::AttrUtils::SetListListInt(op_desc, "_dynamic_inputs_indexes", {{1}});
+  std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
+  auto &task_def = *model_task_def->add_task();
+  task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  domi::KernelDefWithHandle *kernel_def = task_def.mutable_kernel_with_handle();
+  kernel_def->set_args_size(64);
+  string args(64, '1');
+  kernel_def->set_args(args.data(), 64);
+  domi::KernelContext *context = kernel_def->mutable_context();
+  context->set_op_index(op_desc->GetId());
+  context->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
+  context->set_args_format("{i0}{i_desc1}{o0}{ws0}{overflow_addr}");
+
+  LoweringGlobalData global_data;
+  global_data.AddCompiledResult(add_node, {{task_def}});
+  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+  bg::LowerConstDataNode(global_data);
+  auto task_defs = global_data.FindCompiledResult(add_node)->GetTaskDefs();
+  auto task_def_tmp = task_defs[0];
+  auto kernel_def_tmp = task_def_tmp.mutable_kernel();
+  GELOGI("arg format: %s", kernel_def_tmp->context().args_format().c_str());
+
+  op_desc->SetWorkspaceBytes({4, 8});
+  ge::AttrUtils::SetBool(op_desc, "_memcheck", true);
+  auto tiling_rets = Tiling(add_node, {in_shape0, in_shape1}, {out_shape}, platform, global_data);
+  auto frame = ValueHolder::PopGraphFrame();
+  ASSERT_NE(frame, nullptr);
+  auto exe_graph = frame->GetExecuteGraph().get();
+  ASSERT_NE(exe_graph, nullptr);
+  DumpGraph(exe_graph, "TilingUT");
+
+  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes(
+                {{"Data", 4}, {"Tiling", 1}, {"TilingParse", 1}, {"InnerData", 1}, {"Const", 8},
+                 {"TilingAppendWorkspace", 1}, {"TilingAppendMemCheck", 1}, {"CalcTensorSizeFromStorage", 1}}), "success");
+  TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
+  ASSERT_EQ(tiling_rets.size(), TilingContext::kOutputNum);
 }
 
 TEST_F(BgTilingUT, BgTiling_JsonConstCorrect) {

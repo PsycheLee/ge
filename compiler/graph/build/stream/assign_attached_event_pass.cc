@@ -107,11 +107,11 @@ Status AssignAttachedEventPass::CheckAndGetAttachedEventInfoV2(const ge::OpDescP
     return SUCCESS;
   }
   for (auto &attr : res_info_attrs) {
-    auto res_type = static_cast<int64_t>(SyncResType::END);
+    auto res_type = static_cast<int64_t>(SyncResType::kSyncResInvalid);
     (void) AttrUtils::GetInt(attr, ATTR_NAME_ATTACHED_RESOURCE_TYPE, res_type);
-    if (res_type != static_cast<int64_t>(SyncResType::SYNC_RES_EVENT)) {
+    if (res_type != static_cast<int64_t>(SyncResType::kSyncResEvent)) {
       GELOGI("Resource type [%d] is not equal to event type[%d], will not assign attached event", res_type,
-             static_cast<int64_t>(SyncResType::SYNC_RES_EVENT));
+             static_cast<int64_t>(SyncResType::kSyncResEvent));
       continue;
     }
     AttachedEventInfoV2 cur_attached_event_info;

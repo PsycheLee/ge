@@ -175,13 +175,8 @@ Status StreamGraphOptimizer::OptimizeStreamedWholeGraph(const ComputeGraphPtr &c
     GELOGI("Begin to optimize streamed whole graph by engine %s.", iter.first.c_str());
     GE_CHECK_NOTNULL(iter.second);
     Status ret = iter.second->OptimizeStreamedWholeGraph(*comp_graph);
-    if (ret != SUCCESS) {
-      REPORT_INNER_ERROR("E19999", "Call OptimizeStreamedWholeGraph failed, ret:%d, engine_name:%s, graph_name:%s",
-                         ret, iter.first.c_str(), comp_graph->GetName().c_str());
-      GELOGE(ret, "[Call][OptimizeStreamedWholeGraph] failed, ret:%d, engine_name:%s, graph_name:%s", ret,
-             iter.first.c_str(), comp_graph->GetName().c_str());
-      return ret;
-    }
+    GE_ASSERT_SUCCESS(ret, "[Call][OptimizeStreamedWholeGraph] failed, ret:%u, engine_name:%s, graph_name:%s",
+                      iter.first.c_str(), comp_graph->GetName().c_str());
   }
   return SUCCESS;
 }

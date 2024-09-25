@@ -565,21 +565,16 @@ Status SubgraphPass::InsertNodeBetween(const OutDataAnchorPtr &src, const std::v
   for (const auto &dst : dsts) {
     GELOGD("Insert node %s between %s->%s.", insert_node->GetName().c_str(), src->GetOwnerNode()->GetName().c_str(),
            dst->GetOwnerNode()->GetName().c_str());
-    if ((GraphUtils::RemoveEdge(src, dst) != GRAPH_SUCCESS) ||
-        (GraphUtils::AddEdge(insert_node->GetOutDataAnchor(output_index), dst) != GRAPH_SUCCESS)) {
-      REPORT_CALL_ERROR("E19999", "Remove edge between op:%s(%s)(index:%d) and op:%s(%s)(index:%u) or "
-                        "Add edge between op:%s(%s)(index:%d) and op:%s(%s)(index:%u) failed",
-                        src->GetOwnerNode()->GetName().c_str(), src->GetOwnerNode()->GetType().c_str(), src->GetIdx(),
-                        dst->GetOwnerNode()->GetName().c_str(), dst->GetOwnerNode()->GetType().c_str(), dst->GetIdx(),
-                        insert_node->GetName().c_str(), insert_node->GetType().c_str(), output_index,
-                        dst->GetOwnerNode()->GetName().c_str(), dst->GetOwnerNode()->GetType().c_str(), dst->GetIdx());
-      GELOGE(FAILED, "[Replace][DataEdge] %s:%d->%s:%d by %s:%u->%s:%d failed.",
-             src->GetOwnerNode()->GetName().c_str(), src->GetIdx(),
-             dst->GetOwnerNode()->GetName().c_str(), dst->GetIdx(),
-             insert_node->GetName().c_str(), output_index,
-             dst->GetOwnerNode()->GetName().c_str(), dst->GetIdx());
-      return FAILED;
-    }
+    GE_CHK_BOOL_RET_STATUS((GraphUtils::RemoveEdge(src, dst) == GRAPH_SUCCESS) &&
+                               (GraphUtils::AddEdge(insert_node->GetOutDataAnchor(output_index), dst) == GRAPH_SUCCESS),
+                           FAILED,
+                           "Remove edge between op:%s(%s)(index:%d) and op:%s(%s)(index:%d) or "
+                           "Add edge between op:%s(%s)(index:%u) and op:%s(%s)(index:%d) failed",
+                           src->GetOwnerNode()->GetName().c_str(), src->GetOwnerNode()->GetType().c_str(),
+                           src->GetIdx(), dst->GetOwnerNode()->GetName().c_str(),
+                           dst->GetOwnerNode()->GetType().c_str(), dst->GetIdx(), insert_node->GetName().c_str(),
+                           insert_node->GetType().c_str(), output_index, dst->GetOwnerNode()->GetName().c_str(),
+                           dst->GetOwnerNode()->GetType().c_str(), dst->GetIdx());
   }
   return SUCCESS;
 }
