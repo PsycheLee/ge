@@ -19,6 +19,7 @@
 #include "high_perf_tiling_code_gen_impl.h"
 #include "log.h"
 #include "base/att_const_values.h"
+#include "tiling_data_gen/tiling_data_generator.h"
 namespace att {
 
 Status TilingCodeGenerator::GenTilingCode(const TilingModelInfo &model_infos, const TilingCodeGenConfig &config) {
@@ -49,13 +50,13 @@ Status TilingCodeGenerator::GenTilingCode(const TilingModelInfo &model_infos, co
 Status TilingCodeGenerator::GenTilingCode(const TilingModelInfo &model_infos, const TilingCodeGenConfig &config,
                                           std::map<std::string, std::string> &tiling_res) {
   ATTLOGI("Start to gen tiling code.");
-  TilingCodeGenImplPtr impl = CreateTilingCodeGenImpl(config);
+  TilingCodeGenImplPtr impl = CreateTilingCodeGenImpl(config, model_infos);
   if (impl == nullptr) {
     ATTLOGE(FAILED, "Create tiling code gen impl failed, type[%d].",
       static_cast<int32_t>(config.type));
     return FAILED;
   }
-  if (impl->GenTiling(model_infos, tiling_res) != SUCCESS) {
+  if (impl->GenTiling(tiling_res) != SUCCESS) {
     ATTLOGE(FAILED, "Gen tiling code impl failed, type[%d].",
       static_cast<int32_t>(config.type));
     return FAILED;
@@ -67,12 +68,11 @@ Status TilingCodeGenerator::GenTilingCode(const TilingModelInfo &model_infos, co
   return SUCCESS;
 }
 
-TilingCodeGenImplPtr TilingCodeGenerator::CreateTilingCodeGenImpl(
-  const TilingCodeGenConfig &config) {
+TilingCodeGenImplPtr TilingCodeGenerator::CreateTilingCodeGenImpl(const TilingCodeGenConfig &config,
+                                                                  const TilingModelInfo &model_infos) {
   TilingCodeGenImplPtr impl;
   if (config.type == TilingImplType::HIGH_PERF) {
-    impl = std::shared_ptr<HighPerfTilingCodeGenImpl>(
-      new (std::nothrow) HighPerfTilingCodeGenImpl(config));
+    impl = std::shared_ptr<HighPerfTilingCodeGenImpl>(MakeShared<HighPerfTilingCodeGenImpl>(config, model_infos));
   }
   return impl;
 }

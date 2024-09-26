@@ -36,8 +36,8 @@
 namespace att {
 class MockHighPerfTilingCodeGenImpl : public HighPerfTilingCodeGenImpl {
   public:
-    MockHighPerfTilingCodeGenImpl(const TilingCodeGenConfig &config) :
-      HighPerfTilingCodeGenImpl(config) {}
+    MockHighPerfTilingCodeGenImpl(const TilingCodeGenConfig &config, const TilingModelInfo &model_infos) :
+      HighPerfTilingCodeGenImpl(config, model_infos) {}
   protected:
     Status GenTilingSolver(const ModelInfo &model_info) override {
       return FAILED;
@@ -47,9 +47,9 @@ class MockHighPerfTilingCodeGenImpl : public HighPerfTilingCodeGenImpl {
 class MockTilingCodeGenerator : public TilingCodeGenerator {
   protected:
     TilingCodeGenImplPtr CreateTilingCodeGenImpl(
-      const TilingCodeGenConfig &config) override {
+      const TilingCodeGenConfig &config, const TilingModelInfo &model_infos) override {
       std::shared_ptr<MockHighPerfTilingCodeGenImpl> impl =
-        std::make_shared<MockHighPerfTilingCodeGenImpl>(config);
+        std::make_shared<MockHighPerfTilingCodeGenImpl>(config, model_infos);
       return impl;
     }
 };
@@ -80,6 +80,19 @@ TEST(GeneratorUT, Normal) {
 TEST(GeneratorUT, GenWithTilingCTX) {
   TilingModelInfo modelInfos;
   ModelInfo modelInfo = CreateModelInfo();
+  modelInfos.emplace_back(modelInfo);
+  TilingCodeGenConfig config;
+  config.path = "./";
+  config.type = TilingImplType::HIGH_PERF;
+  config.gen_extra_infos = true;
+  config.with_tiling_ctx = true;
+  TilingCodeGenerator generator;
+  EXPECT_EQ(generator.GenTilingCode(modelInfos, config), SUCCESS);
+}
+
+TEST(GeneratorUT, GenWithTilingCTXAlignM) {
+  TilingModelInfo modelInfos;
+  ModelInfo modelInfo = CreateModelInfo(8);
   modelInfos.emplace_back(modelInfo);
   TilingCodeGenConfig config;
   config.path = "./";

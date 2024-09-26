@@ -17,7 +17,7 @@
 #include "gen_model_info.h"
 #include <fstream>
 #include "expr_gen/generate_tiling_expr.h"
-#include "tiling_data_gen//tiling_data_manager.h"
+#include "tiling_data_gen/tiling_data_generator.h"
 #include "parser/ascend_graph_parser.h"
 #include "sketch_gen/sketch_gen.h"
 #include "pass/pass_mgr.h"
@@ -48,12 +48,6 @@ Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, Tunin
   att::GenerateTilingExpr tiling_expr(tuning_space);
   ATT_CHK_STATUS_RET(tiling_expr.Generate(model_info),
                     "Get basic expr constraint failed.");
-#ifdef TILING_DATA_GEN
-  // option step: generate axes tiling data, such as loop num, tail size, tail block args.
-  ATT_CHK_STATUS_RET(TilingDataManager::Instance().GenTilingData(tuning_space, model_info.tiling_case_id),
-                     "Generate tiling data failed, tiling_key[%u].", model_info.tiling_case_id);
-#endif
-
 #ifdef OPEN_ATT_CONFIG
   // step3: call passes to get configs
   ATTConfig att_config;
@@ -293,11 +287,6 @@ Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vecto
     if ((options.find(kGenExtraInfo)) != options.end() && (options.at(kGenExtraInfo) == kIsTrue)) {
       ATT_CHK_STATUS_RET(GetApiTilingInfo(graph, options.at(kTilingDataTypeName), tiling_key),
                          "Generate api tiling info failed.");
-      ATT_CHK_STATUS_RET(TilingDataManager::Instance().GenTilingData(tuning_space, model_info.tiling_case_id),
-                     "Generate tiling data failed, tiling_key[%u].", model_info.tiling_case_id);
-    } else {
-      ATT_CHK_STATUS_RET(TilingDataManager::Instance().GenTilingData(tuning_space, model_info.tiling_case_id, true),
-                     "Generate tiling data failed, tiling_key[%u].", model_info.tiling_case_id);
     }
     model_info_list.emplace_back(model_info);
     tiling_key++;

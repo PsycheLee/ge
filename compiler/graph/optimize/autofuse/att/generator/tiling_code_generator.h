@@ -28,7 +28,8 @@ class TilingCodeGenerator {
                        std::map<std::string, std::string> &tiling_res);
   Status GenTilingCode(const TilingModelInfo &model_infos, const TilingCodeGenConfig &config);
   protected:
-    virtual TilingCodeGenImplPtr CreateTilingCodeGenImpl(const TilingCodeGenConfig &config);
+  virtual TilingCodeGenImplPtr CreateTilingCodeGenImpl(const TilingCodeGenConfig &config,
+                                                       const TilingModelInfo &model_infos);
 };
-} // namespace att
+}  // namespace att
 #endif

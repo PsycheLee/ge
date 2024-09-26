@@ -23,47 +23,46 @@
 #include "error_code.h"
 #include "base/model_info.h"
 #include "preprocess/args_manager.h"
+#include "extra_info_config.h"
+#include "tiling_data_gen/tiling_data_generator.h"
 namespace att {
-struct ExtraInfoConfig {
-  std::string tiling_data_type_name{"TilingData"};
-  bool do_api_tiling{false};  // 控制高阶api tiling是否需要生成
-  bool do_input_args_proc{false};  // 控制入参校验逻辑是否需要生成
-  bool do_axes_calc{false};  // 控制外轴、尾轴等逻辑是否需要生成
-  bool do_buf_use_calc{false};  // 控制buffer占用以及tensor大小等逻辑是否需要生成
-
-  bool with_tiling_ctx{false};
-};
-
 class ExtraInfoGenerator {
  public:
-  explicit ExtraInfoGenerator(const ExtraInfoConfig &config) : config_(config) {}
-  ~ ExtraInfoGenerator() {}
+  ExtraInfoGenerator(const ExtraInfoConfig &config, const std::vector<ModelInfo> &model_info_list,
+                     const TilingDataGenerator &tiling_data_manager)
+      : config_(config), tiling_data_generator_(tiling_data_manager), model_info_list_(model_info_list) {}
+  ~ExtraInfoGenerator() = default;
   /**
-   * @brief 获取tilingdata字段的定义
-   * @param model_info_list 所有的modelinfo
-   * @param type_name_to_definition_map tilingdata字段的类型名--tilingdata定义 例如 LoopNumData -- "struct LoopNumData {... }"
+   * @brief 获取所有的modelinfo tilingdata字段的定义
+   * @param model_info_list
+   * @param type_name_to_definition_map tilingdata字段的类型名--tilingdata定义 例如 LoopNumData -- "struct LoopNumData
+   * {... }"
    */
-  Status GetExtraTilingDataDef(const std::vector<ModelInfo> &model_info_list,
-                               std::map<std::string, std::string> &type_name_to_definition_map);
+  Status GetExtraTilingDataDef(std::map<std::string, std::string> &type_name_to_definition_map);
  /**
    * @brief 获取tilingdata字段
-   * @param model_info 一个modelinfo
+   * @param const uint32_t tiling_key 一个modelinfo
    * @param tiling_vars 变量名
    */
-  Status GetExtraTilingVars(const ModelInfo &model_info, std::set<std::string> &tiling_vars);
+  Status GetExtraTilingVars(const uint32_t tiling_key, std::set<std::string> &tiling_vars);
 
   /**
    * @brief 获取额外可推导的tilingdata字段的tiling实现
-   * @param model_info 一个modelinfo，每个modelinfo需要生成的实现不一样。
+   * @param const uint32_t tiling_key 一个modelinfo，每个modelinfo需要生成的实现不一样。
    * @param tiling_name_to_impl 函数名--函数实现。例如，GenApiTiling -- GenApiTiling(TilingData& tiling_data) {...}
    */
-  Status GetExtraTilingFuncDef(const ModelInfo &model_info, const ArgsManager &args_manager, 
+  Status GetExtraTilingFuncDef(const uint32_t tiling_key, const ArgsManager &args_manager,
                                std::map<std::string, std::string> &tiling_name_to_impl);
 
  private:
   void WriteCheckFunc(const ArgsManager &args_manager, std::pair<std::string, std::string> &func_call_to_def);
   void WriteAssignAttAndOutputSize(const ModelInfo &model_info, std::pair<std::string, std::string> &func_call_to_def);
+  std::string WriteCoreParamData(const ModelInfo &model_info, const TilingDataGenType tiling_data_gen_type,
+                                 std::set<std::string> &tiling_data_vars);
+  const ModelInfo *GetModelInfo(const uint32_t tiling_key) const;
+  const TilingDataGenerator &tiling_data_generator_;
   const ExtraInfoConfig &config_;
+  const std::vector<ModelInfo> &model_info_list_;
 };
 }  // namespace att
 #endif // ATT_EXRTA_INFO_GENERATOR_H_

@@ -18,9 +18,7 @@
 #include <set>
 #include "code_printer.h"
 #include "generator_utils/tilingdata_gen_utils.h"
-#ifdef TILING_DATA_GEN
-#include "gen_model_info/tiling_data_gen/tiling_data_manager.h"
-#endif
+#include "tiling_data_gen/tiling_data_generator.h"
 #ifdef API_TILING_GEN
 #include "gen_model_info/api_tiling_gen/gen_api_tiling.h"
 #endif
@@ -28,7 +26,6 @@
 namespace att {
 // ------------------------------以下为tilingfunc实现------------------------------
 // 返回值 std::map<std::string, std::string> 调用实现 -- 函数；函数返回值bool
-
 void WritePlatformFunc(CodePrinter &printer) {
   printer.AddLine("  auto platformInfoPtr = context->GetPlatformInfo();");
   printer.AddLine("  if (platformInfoPtr == nullptr) {");
@@ -162,26 +159,12 @@ void ExtraInfoGenerator::WriteAssignAttAndOutputSize(const ModelInfo &model_info
 
 //  --------------------------------以下为tilingdata定义---------------------------
 //  返回值std::string tilingdata定义
-
-std::string WriteOptionalAtt(std::set<std::string> &tiling_data_vars, const std::map<uint32_t, Optional> &optionals) {
+std::string ExtraInfoGenerator::WriteCoreParamData(const ModelInfo &model_info,
+                                                   const TilingDataGenType tiling_data_gen_type,
+                                                   std::set<std::string> &tiling_data_vars) {
   CodePrinter printer;
-  for (const auto &optional : optionals) {
-    const std::string var_name = optional.second.optional_name.empty()
-                                     ? std::string("optional_att") + std::to_string(optional.first)
-                                     : optional.second.optional_name;
-    const auto iter = tiling_data_vars.find(var_name);
-    if (iter == tiling_data_vars.end()) {
-      TilingDataGenUtils::AddElementDefinition(printer, optional.second.data_type, var_name);
-      tiling_data_vars.insert(var_name);
-    }
-  }
-  return printer.GetOutputStr();
-}
-
-#ifdef TILING_DATA_GEN
-std::string WriteCoreParamData(const ModelInfo &model_info, std::set<std::string> &tiling_data_vars) {
-  CodePrinter printer;
-  const auto &tiling_datas = TilingDataManager::Instance().GetTilingDataWithAnnotation(model_info.tiling_case_id);
+  const auto &tiling_datas =
+      tiling_data_generator_.GetTilingDataWithAnnotation(model_info.tiling_case_id, tiling_data_gen_type);
   for (const auto &tiling_data_name : tiling_datas) {
     printer.AddLine(tiling_data_name.second);
     std::vector<std::string> tiling_data_name_vec{tiling_data_name.first};
@@ -189,45 +172,6 @@ std::string WriteCoreParamData(const ModelInfo &model_info, std::set<std::string
     ATTLOGD("Write tiling data: name[%s]", tiling_data_name.first.c_str());
   }
   return printer.GetOutputStr();
-}
-#endif
-
-void GenTensorParam(CodePrinter &printer, const ModelInfo &model_info, std::set<std::string> &tiling_data_vars) {
-  std::vector<std::string> tensors_name;
-  for (const auto &tensor : model_info.tensor_exprs) {
-    tensors_name.emplace_back(tensor.first);
-  }
-  TilingDataGenUtils::WriteTilingDataElement(printer, tiling_data_vars, tensors_name);
-}
-
-void GenContainerParam(CodePrinter &printer, const ModelInfo &model_info, std::set<std::string> &tiling_data_vars) {
-  std::vector<std::string> containers_name;
-  for (const auto &container : model_info.container_exprs) {
-    containers_name.emplace_back(container.first);
-  }
-  TilingDataGenUtils::WriteTilingDataElement(printer, tiling_data_vars, containers_name);
-}
-
-std::string GenOptionParam(const ModelInfo &model_info, std::set<std::string> &tiling_data_vars) {
-  CodePrinter printer;
-  GenContainerParam(printer, model_info, tiling_data_vars);
-  GenTensorParam(printer, model_info, tiling_data_vars);
-  return printer.GetOutputStr();
-}
-
-std::string GenGMSizeParam(const ModelInfo &model_info, std::set<std::string> &tiling_data_vars) {
-  std::vector<std::string> gm_size_tiling_data;
-  gm_size_tiling_data.emplace_back("gm_size");
-  for (uint32_t output_index = 0; output_index < model_info.output_size; output_index++) {
-    std::string output_total_size_name = std::string("output") + std::to_string(output_index) + "_total_size";
-    std::string output_single_core_size_name =
-        std::string("output") + std::to_string(output_index) + "_single_core_size";
-    gm_size_tiling_data.emplace_back(output_total_size_name);
-    gm_size_tiling_data.emplace_back(output_single_core_size_name);
-  }
-  CodePrinter dumper;
-  TilingDataGenUtils::WriteTilingDataElement(dumper, tiling_data_vars, gm_size_tiling_data);
-  return dumper.GetOutputStr();
 }
 
 #ifdef API_TILING_GEN
@@ -237,22 +181,16 @@ std::string GenApiTilingParam(const uint32_t tiling_case_id, std::set<std::strin
 }
 #endif
 
-Status ExtraInfoGenerator::GetExtraTilingDataDef(const std::vector<ModelInfo> &model_info_list,
-                                                 std::map<std::string, std::string> &type_name_to_definition) {
+Status ExtraInfoGenerator::GetExtraTilingDataDef(std::map<std::string, std::string> &type_name_to_definition) {
   std::set<std::string> tiling_data_vars;
-  for (const auto &model_info : model_info_list) {
-    if (config_.do_axes_calc) {
-#ifdef TILING_DATA_GEN
-      // 轴对应的TilingData相关参数
-      type_name_to_definition["CoreParams"] += WriteCoreParamData(model_info, tiling_data_vars);
-#endif
-    }
-    if (config_.do_buf_use_calc) {
-      type_name_to_definition["BufParams"] += GenOptionParam(model_info, tiling_data_vars);
-      type_name_to_definition["GMSize"] += GenGMSizeParam(model_info, tiling_data_vars);
-      type_name_to_definition["AttrParams"] += WriteOptionalAtt(tiling_data_vars,
-                                               model_info.graph_input_infos.optional_atts);
-    }
+  for (const auto &model_info : model_info_list_) {
+    // 轴对应的TilingData相关参数
+    type_name_to_definition["CoreParams"] +=
+        WriteCoreParamData(model_info, TilingDataGenType::AXES_TILING_DATA_GEN, tiling_data_vars);
+    type_name_to_definition["MemoryParams"] +=
+        WriteCoreParamData(model_info, TilingDataGenType::MEMORY_TILING_DATA_GEN, tiling_data_vars);
+    type_name_to_definition["AttrParams"] +=
+        WriteCoreParamData(model_info, TilingDataGenType::ATTR_TILING_DATA_GEN, tiling_data_vars);
     if (config_.do_api_tiling) {
 #ifdef API_TILING_GEN
       type_name_to_definition["ApiParams"] += GenApiTilingParam(model_info.tiling_case_id, tiling_data_vars);
@@ -262,18 +200,13 @@ Status ExtraInfoGenerator::GetExtraTilingDataDef(const std::vector<ModelInfo> &m
   return SUCCESS;
 }
 
-Status ExtraInfoGenerator::GetExtraTilingVars(const ModelInfo &model_info, std::set<std::string> &tiling_vars) {
-  if (config_.do_axes_calc) {
-#ifdef TILING_DATA_GEN
-    // 轴对应的TilingData相关参数
-    WriteCoreParamData(model_info, tiling_vars);
-#endif
-  }
-  if (config_.do_buf_use_calc) {
-    GenOptionParam(model_info, tiling_vars);
-    GenGMSizeParam(model_info, tiling_vars);
-    WriteOptionalAtt(tiling_vars, model_info.graph_input_infos.optional_atts);
-  }
+Status ExtraInfoGenerator::GetExtraTilingVars(const uint32_t tiling_key, std::set<std::string> &tiling_vars) {
+  const auto model_info = GetModelInfo(tiling_key);
+  ATT_CHECK_NOTNULL(model_info);
+  // 轴对应的TilingData相关参数
+  WriteCoreParamData(*model_info, TilingDataGenType::AXES_TILING_DATA_GEN, tiling_vars);
+  WriteCoreParamData(*model_info, TilingDataGenType::MEMORY_TILING_DATA_GEN, tiling_vars);
+  WriteCoreParamData(*model_info, TilingDataGenType::ATTR_TILING_DATA_GEN, tiling_vars);
   if (config_.do_api_tiling) {
 #ifdef API_TILING_GEN
     GenApiTilingParam(model_info.tiling_case_id, tiling_vars);
@@ -282,8 +215,10 @@ Status ExtraInfoGenerator::GetExtraTilingVars(const ModelInfo &model_info, std::
   return SUCCESS;
 }
 
-Status ExtraInfoGenerator::GetExtraTilingFuncDef(const ModelInfo &model_info, const ArgsManager &args_manager,
+Status ExtraInfoGenerator::GetExtraTilingFuncDef(const uint32_t tiling_key, const ArgsManager &args_manager,
                                                  std::map<std::string, std::string> &tiling_call_to_impl) {
+  const auto model_info = GetModelInfo(tiling_key);
+  ATT_CHECK_NOTNULL(model_info);
   if (config_.do_input_args_proc) {
     std::pair<std::string, std::string> input_check;
     WriteCheckFunc(args_manager, input_check);
@@ -291,9 +226,18 @@ Status ExtraInfoGenerator::GetExtraTilingFuncDef(const ModelInfo &model_info, co
   }
   if (config_.do_buf_use_calc) {
     std::pair<std::string, std::string> buf_occupy;
-    WriteAssignAttAndOutputSize(model_info, buf_occupy);
+    WriteAssignAttAndOutputSize(*model_info, buf_occupy);
     tiling_call_to_impl.emplace(buf_occupy);
   }
   return SUCCESS;
+}
+
+const ModelInfo *ExtraInfoGenerator::GetModelInfo(const uint32_t tiling_key) const {
+  for (const auto &model_info : model_info_list_) {
+    if (model_info.tiling_case_id == tiling_key) {
+      return &model_info;
+    }
+  }
+  return nullptr;
 }
 }  // namespace att

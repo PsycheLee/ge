@@ -1,6 +1,6 @@
 #include "solver_pass_manager/stub_model_info.h"
 namespace att {
-ModelInfo CreateModelInfo()
+ModelInfo CreateModelInfo(const uint32_t m_align)
 {
   ModelInfo model_info;
   // set m
@@ -29,6 +29,7 @@ ModelInfo CreateModelInfo()
   m->is_node_innerest_dim = false;
   sym_m->value_range.first = 1;
   sym_m->value_range.second = 10000;
+  sym_m->align = m_align;
   m->size = sym_m;
   
   tilem->name = "tilem";

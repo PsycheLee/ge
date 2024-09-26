@@ -17,6 +17,7 @@
 #ifndef ATT_GENERATOR_CONFIG_H_
 #define ATT_GENERATOR_CONFIG_H_
 #include <string>
+#include <sstream>
 namespace att {
 enum class TilingImplType {
     HIGH_PERF,
@@ -30,6 +31,17 @@ struct TilingCodeGenConfig {
     bool gen_extra_infos{false};
     bool gen_tiling_data{true};
     bool with_tiling_ctx{false};
+    std::string Debug() const {
+      std::stringstream ss;
+      ss << "TilingCodeGenConfig[type(" << static_cast<int32_t>(type) << ")"
+         << ", path(" << path << ")"
+         << ", tiling_data_type_name(" << tiling_data_type_name << ")"
+         << ", gen_extra_infos(" << gen_extra_infos << ")"
+         << ", gen_tiling_data(" << gen_tiling_data << ")"
+         << ", with_tiling_ctx(" << with_tiling_ctx << ")"
+         << "]";
+      return ss.str();
+    }
 };
 }  // namespace att
 #endif  // ATT_GENERATOR_CONFIG_H

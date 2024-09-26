@@ -24,36 +24,41 @@
 #include "error_code.h"
 #include "model_info.h"
 #include "generator_config.h"
+#include "tiling_data_gen/tiling_data_generator.h"
 #include "extra_info_gen/extra_info_generator.h"
 
 namespace att {
 class TilingCodeGenImpl {
  public:
-  explicit TilingCodeGenImpl(const TilingCodeGenConfig &config);
-  Status GenTiling(const TilingModelInfo &tiling_model_info,
-                   std::map<std::string, std::string> &tiling_res);
+  TilingCodeGenImpl(const TilingCodeGenConfig &config, const TilingModelInfo &tiling_model_info);
+  Status GenTiling(std::map<std::string, std::string> &tiling_res);
 
  protected:
   virtual Status GenTilingSolver(const ModelInfo &model_info) = 0;
   virtual void GenConfig() {};
   virtual void GenAdditionalFunc() {};
   virtual void GenEntranceFunc();
-  virtual void GenSelectTiling(const TilingModelInfo &tiling_model_info) {};
-  virtual void GenCommonSolver(const TilingModelInfo &tiling_model_info) {};
-  void GenImplPtr(const TilingModelInfo &tiling_model_info);
+  virtual void GenSelectTiling() {};
+  virtual void GenCommonSolver() {};
+  void GenImplPtr();
   CodePrinter tiling_data_;
   CodePrinter tiling_func_;
   std::string output_path_;
   TilingCodeGenConfig config_;
   ExtraInfoConfig extra_info_config_;
+  TilingDataGenerator tiling_data_manager_;
+  ExtraInfoGenerator extra_info_generator_;
+  const TilingModelInfo &tiling_model_info_;
  private:
   Status GenTilingData(const TilingModelInfo &tiling_model_info, std::string &tiling_data_def);
   void GenTilingDataHead();
   void GenTilingDataTail();
   void GenCommonCode();
-  void GenDoOpTiling(const TilingModelInfo &tiling_model_info);
-  void GenEntrance(const TilingModelInfo &tiling_model_info);
-  Status GenExtraInfoImpl(const TilingModelInfo &tiling_model_info);
+  void GenDoOpTiling();
+  void GenEntrance();
+  Status GenExtraInfoImpl();
+  Status GenBaseTilingData(const std::vector<ModelInfo> &model_info_list,
+                           std::map<std::string, std::string> &type_name_to_definition);
 };
 
 using TilingCodeGenImplPtr = std::shared_ptr<TilingCodeGenImpl>;

@@ -72,6 +72,7 @@ file(GLOB SOURCES
     ${TOP_DIR}/generator/solver_pass_gen/l2_solver/*.cpp
     ${TOP_DIR}/generator/extra_info_gen/*.cpp
     ${TOP_DIR}/generator/generator_utils/*.cpp
+    ${TOP_DIR}/generator/tiling_data_gen/*.cpp
     ${TOP_DIR}/util/*.cpp
     ${TOP_DIR}/gen_model_info/api_perf_register/*.cpp
     ${TOP_DIR}/gen_model_info/expr_gen/*.cpp
@@ -79,7 +80,6 @@ file(GLOB SOURCES
     ${TOP_DIR}/gen_model_info/pass/*.cpp
     ${TOP_DIR}/gen_model_info/*.cpp
     ${TOP_DIR}/gen_model_info/api_tiling_gen/*.cpp
-    ${TOP_DIR}/gen_model_info/tiling_data_gen/*.cpp
     ${TOP_DIR}/gen_model_info/sketch_gen/*.cpp
     ${TOP_DIR}/gen_tiling_impl.cpp
     )
@@ -96,6 +96,7 @@ file(GLOB SOURCES
     ${TOP_DIR}/generator/solver_pass_gen/l2_solver/*.cpp
     ${TOP_DIR}/generator/extra_info_gen/*.cpp
     ${TOP_DIR}/generator/generator_utils/*.cpp
+    ${TOP_DIR}/generator/tiling_data_gen/*.cpp
     ${TOP_DIR}/util/*.cpp
     )
 endif()

@@ -60,12 +60,22 @@ enum class AxisPosition {
 };
 
 enum class TilingDataType {
+  // Axis params
   AXIS_ALIGNED_SIZE = 0,
   AXIS_LOOP_NUM,
   AXIS_TAIL_SIZE,
   SPLIT_OUTER_AXIS_TAIL_LOOP_NUM,
   SPLIT_OUTER_AXIS_TAIL_TAIL_SIZE,
+  // genera params
   USED_BLOCK_DIM,
+  // buffer params
+  BUFFER_SIZE,
+  TENSOR_SIZE,
+  GM_SIZE,
+  OUTPUT_GM_SIZE,
+  OUTPUT_SINGLE_CORE_SIZE,
+  // attr params
+  ATTR_PARAMS,
   TILING_DATA_TYPE_ERR = std::numeric_limits<int32_t>::max(),
 };
 

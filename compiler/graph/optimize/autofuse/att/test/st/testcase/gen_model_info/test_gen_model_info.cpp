@@ -4,6 +4,7 @@
 #include "api_tiling_gen/gen_api_tiling.h"
 #include "gen_model_info/stub_graph.h"
 #include "base/att_const_values.h"
+#include "gen_tiling_impl.h"
 
 using namespace att;
 class TestGenModelInfo : public ::testing::Test {
@@ -50,6 +51,32 @@ TEST_F(TestGenModelInfo, case0)
   EXPECT_EQ(generator.GenTilingCode(model_info_list, config), SUCCESS);
 
   auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
+  EXPECT_EQ(ret, 0);
+
+  ret = std::system("g++ tiling_func_main_fa.cpp tiling_func.cpp -I ./ -o tiling_func_main_fa");
+  EXPECT_EQ(ret, 0);
+
+  ret = std::system("./tiling_func_main_fa");
+}
+
+TEST_F(TestGenModelInfo, case0_gen_tiling_impl)
+{
+  std::vector<ge::AscGraph> graphs;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+
+  ge::AscGraph graph("graph");
+  FaBeforeAutoFuse(graph);
+  FaAfterScheduler(graph);
+  FaAfterQueBufAlloc(graph);
+  graphs.emplace_back(graph);
+  std::map<std::string, std::string> options;
+  EXPECT_EQ(att::GenTilingImpl(graphs, options), true);
+
+  auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
+  ret = std::system("sed -i 's/TilingData/graphTilingData/g' tiling_func_main_fa.cpp");
   ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
   ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
   EXPECT_EQ(ret, 0);
