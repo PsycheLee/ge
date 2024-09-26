@@ -123,6 +123,17 @@ class DeployContext {
 
   void ClearAbnormalDeviceInfo();
 
+  Status UpdateProfilingInfoProcess(const deployer::SendProfInfoRequest &req_body);
+
+  Status UpdateLocalProfiling(const bool is_prof_start, const std::string &prof_data,
+                              const std::vector<uint32_t> &model_ids);
+
+  Status UpdateLocalProfilingInfo(const bool is_prof_start, const std::string &prof_data,
+                                  const uint32_t model_id);
+
+  Status UpdateProfiling(const bool is_prof_start, const std::string &prof_data,
+                         const ExecutorManager::ExecutorKey &key);
+
  private:
   friend class DeployerServiceImpl;
 

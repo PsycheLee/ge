@@ -115,6 +115,11 @@ Status LocalModelDeployer::UndeployModel(const DeployedModel &deployed_model) {
   return SUCCESS;
 }
 
+Status LocalModelDeployer::UpdateProfilingInfo(const bool is_prof_start) {
+  (void)is_prof_start;
+  return SUCCESS;
+}
+
 Status LocalModelDeployer::LoadSubmodels(const DeployPlan &deploy_plan,
                                          LocalModelDeployer::DeployedModel &deployed_model) {
   for (const auto &it : deploy_plan.GetSubmodels()) {

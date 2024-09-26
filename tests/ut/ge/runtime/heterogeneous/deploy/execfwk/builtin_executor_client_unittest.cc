@@ -237,5 +237,28 @@ TEST_F(BuiltinExecutorClientTest, TestExceptionNotify) {
   ret_code = 999;
   EXPECT_NE(client.DataFlowExceptionNotify(req_body), SUCCESS);
 }
+
+TEST_F(BuiltinExecutorClientTest, TestUpdateProf) {
+  uint32_t ret_code = 0;
+  class MockExecutorMessageClient : public ExecutorMessageClient {
+   public:
+    MockExecutorMessageClient(std::function<uint32_t()> get_ret_code)
+        : ExecutorMessageClient(0), get_ret_code_(get_ret_code) {}
+    Status WaitResponse(deployer::ExecutorResponse &response, int64_t timeout = -1) override {
+      response.set_error_code(get_ret_code_());
+      return SUCCESS;
+    }
+
+   private:
+    std::function<uint32_t()> get_ret_code_;
+  };
+  BuiltinExecutorClient client(0);
+  client.message_client_.reset(new MockExecutorMessageClient([&ret_code]() { return ret_code; }));
+  client.is_host_ = true;
+  deployer::ExecutorRequest_UpdateProfRequest req_body;
+  req_body.set_is_prof_start(1);
+  req_body.set_prof_data("test");
+  EXPECT_EQ(client.UpdateProfilingFromExecutor(req_body), SUCCESS);
+}
 }  // namespace ge
 

@@ -557,6 +557,59 @@ Status DeployContext::PrepareExecutors(const DeployState &deploy_state) {
   return SUCCESS;
 }
 
+Status DeployContext::UpdateLocalProfiling(const bool is_prof_start, const std::string &prof_data,
+                                           const std::vector<uint32_t> &model_ids) {
+  for (const auto it : model_ids) {
+    GELOGD("UpdateLocalProfiling, is_prof_start = %d, model_id = %u", is_prof_start, it);
+    GE_CHK_STATUS(UpdateLocalProfilingInfo(is_prof_start, prof_data, it), "UpdateLocalProf failed, model id %u", it);
+  }
+  return SUCCESS;
+}
+
+Status DeployContext::UpdateLocalProfilingInfo(const bool is_prof_start, const std::string &prof_data,
+                                               const uint32_t model_id) {
+  std::lock_guard<std::mutex> lk(mu_);
+  auto it = submodel_devices_.find(model_id);
+  if (it == submodel_devices_.end()) {
+    GELOGI("Model not deployed, model_id = %u", model_id);
+  } else {
+    auto parallel_num = it->second.size();
+    GELOGI("Update local profiling info in parallel, num = %zu", parallel_num);
+    ThreadPool pool(static_cast<uint32_t>(parallel_num));
+    std::vector<std::future<Status>> fut_rets;
+    for (auto &executor_key : it->second) {
+      auto fut = pool.commit([this, &executor_key, model_id, is_prof_start, &prof_data]() -> Status {
+        GE_CHK_STATUS_RET(UpdateProfiling(is_prof_start, prof_data, executor_key),
+                          "Update profiling failed, model_id %u.", model_id);
+        return SUCCESS;
+      });
+      fut_rets.emplace_back(std::move(fut));
+    }
+    for (auto &fut : fut_rets) {
+      GE_CHK_STATUS_RET(fut.get(), "Failed to UpdateLocalProfilingInfo");
+    }
+  }
+  GELOGI("Update local profiling info successfully.");
+  return SUCCESS;
+}
+Status DeployContext::UpdateProfiling(const bool is_prof_start, const std::string &prof_data,
+                                      const ExecutorManager::ExecutorKey &key) {
+  PneExecutorClient *executor = nullptr;
+  GE_CHK_STATUS_RET(executor_manager_.GetExecutorClient(key, &executor),
+                    "[Update][profiling] Failed to get executor");
+
+  deployer::ExecutorRequest_UpdateProfRequest prof_message;
+  prof_message.set_is_prof_start(is_prof_start);
+  prof_message.set_prof_data(prof_data);
+  GE_TIMESTAMP_START(UpdateProfilingFromExecutor);
+  GE_CHK_STATUS_RET(executor->UpdateProfilingFromExecutor(prof_message),
+                    "[Update][Profiling] Failed to update profiling info");
+  GE_TIMESTAMP_EVENT_END(UpdateProfilingFromExecutor, "update profiling info");
+  GELOGD("[Update][Profiling] succeeded, device_id = %d, device_type = %d, is_prof_start = %d",
+         key.device_id, key.device_type, is_prof_start);
+  return SUCCESS;
+}
+
 Status DeployContext::BuildModelEventTable(const deployer::SubmodelDesc &submodel_desc,
                                            std::string &event_table) const {
   const auto event_descs = submodel_desc.event_descs();
@@ -1152,6 +1205,13 @@ Status DeployContext::DataFlowExceptionNotifyProcess(const deployer::DataFlowExc
     }
   }
   return SUCCESS;
+}
+
+Status DeployContext::UpdateProfilingInfoProcess(const deployer::SendProfInfoRequest &req_body) {
+  bool is_prof_start = req_body.is_prof_start();
+  const std::string &prof_data = req_body.prof_data();
+  uint32_t model_id = req_body.model_id();
+  return UpdateLocalProfilingInfo(is_prof_start, prof_data, model_id);
 }
 
 Status DeployContext::PreDeployLocalFlowRoute(uint32_t root_model_id) {

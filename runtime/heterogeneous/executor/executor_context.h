@@ -149,6 +149,8 @@ class ExecutorContext {
 
   static void UpdateOptions(const deployer::Options &options);
 
+  Status UpdateProfInfo(const deployer::ExecutorRequest &request);
+
  protected:
   virtual std::unique_ptr<std::istream> CreateInputStream(const std::string &path) const;
   virtual ModelHandle *GetOrCreateModelHandle(uint32_t root_model_id, uint32_t model_id);

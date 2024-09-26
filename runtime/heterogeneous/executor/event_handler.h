@@ -43,6 +43,7 @@ class EventHandler {
                                    const deployer::DataFlowExceptionNotify &exception_notify) const;
   Status BatchLoadModels(deployer::ExecutorRequest &request);
   Status BatchParseAndLoadModels(const deployer::ExecutorRequest_BatchLoadModelMessage &model_messages);
+  void HandleProfInfo(deployer::ExecutorRequest &request, deployer::ExecutorResponse &response);
 
   std::unique_ptr<ExecutorContext> context_;
   bool once_inited_ = false;

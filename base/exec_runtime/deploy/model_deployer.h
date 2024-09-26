@@ -89,6 +89,8 @@ class ModelDeployer {
   /// @return                     true if has deployed model, otherwise returns false
   virtual bool EverDeployedModel() const { return true; };
 
+  virtual Status UpdateProfilingInfo(const bool) {return SUCCESS; };
+
   /// Get local device node mesh index
   /// @return                     empty means not support
   virtual Status GetDeviceMeshIndex(const int32_t, std::vector<int32_t> &)  { return UNSUPPORTED; };

@@ -41,6 +41,11 @@ class UdfExecutorClient : public PneExecutorClient {
   Status PreProcess(const std::vector<deployer::SubmodelDesc> &model_descs,
                     const std::string &base_dir) override;
   Status LoadModel(deployer::ExecutorRequest_BatchLoadModelMessage load_model_desc) override;
+  Status UpdateProfilingFromExecutor(deployer::ExecutorRequest_UpdateProfRequest &prof_message) override {
+    (void) prof_message;
+    return SUCCESS;
+  }
+  
   Status UnloadModel(uint32_t model_id) override;
   ProcStatus GetSubProcStat() override;
   void GetAbnormalModelInsName(std::map<uint32_t, std::vector<std::string>> &abnormal_model_instances_name) override;
