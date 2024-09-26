@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "executor/graph/load/model_manager/task_node_map.h"
+#include "graph/load/model_manager/task_node_map.h"
 #include <gtest/gtest.h>
 #include "common/share_graph.h"
 namespace ge {

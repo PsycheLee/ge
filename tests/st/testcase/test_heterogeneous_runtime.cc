@@ -25,7 +25,7 @@
 #include "exec_runtime/execution_runtime.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "exec_runtime/runtime_tensor_desc.h"
-#include "executor/runtime/local_execution_runtime.h"
+#include "runtime/local_execution_runtime.h"
 #include "compiler/pne/udf/udf_process_node_engine.h"
 
 #include "macro_utils/dt_public_scope.h"

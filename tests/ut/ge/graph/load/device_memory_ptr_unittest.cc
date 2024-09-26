@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "executor/graph/load/model_manager/device_memory_ptr.h"
+#include "graph/load/model_manager/device_memory_ptr.h"
 #include <gtest/gtest.h>
 #include "stub/gert_runtime_stub.h"
 #include "runtime/mem.h"

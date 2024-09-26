@@ -168,7 +168,7 @@ target_include_directories(helper_runtime PUBLIC
     ${CMAKE_BINARY_DIR}/proto_grpc/deployer
     ${AIR_CODE_DIR}
     ${AIR_CODE_DIR}/base
-    ${AIR_CODE_DIR}/executor
+    ${AIR_CODE_DIR}/runtime/v1
     ${AIR_CODE_DIR}/compiler
     ${AIR_CODE_DIR}/runtime
     ${AIR_CODE_DIR}/runtime/v2
@@ -236,7 +236,7 @@ target_include_directories(helper_runtime_no_grpc PUBLIC
         ${CMAKE_BINARY_DIR}/proto_grpc/deployer
         ${AIR_CODE_DIR}
         ${AIR_CODE_DIR}/base
-        ${AIR_CODE_DIR}/executor
+        ${AIR_CODE_DIR}/runtime/v1
         ${AIR_CODE_DIR}/runtime
         ${AIR_CODE_DIR}/runtime/v2
         ${AIR_CODE_DIR}/runtime/heterogeneous

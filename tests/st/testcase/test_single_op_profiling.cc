@@ -8,12 +8,12 @@
  * ===================================================================================================================*/
 
 #include "macro_utils/dt_public_scope.h"
-#include "executor/single_op/single_op.h"
+#include "single_op/single_op.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "framework/common/profiling_definitions.h"
 #include "framework/common/ge_types.h"
 #include "framework/executor/ge_executor.h"
-#include "executor/single_op/task/tbe_task_builder.h"
+#include "single_op/task/tbe_task_builder.h"
 #include "common/profiling/profiling_manager.h"
 #include "common/tbe_handle_store/tbe_handle_store.h"
 #include "utils/taskdef_builder.h"

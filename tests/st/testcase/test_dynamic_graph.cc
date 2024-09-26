@@ -71,7 +71,7 @@
 #include "faker/global_data_faker.h"
 #include "framework/ge_runtime_stub/include/stub/gert_runtime_stub.h"
 #include "depends/profiler/src/profiling_test_util.h"
-#include "executor/graph/manager/host_mem_manager.h"
+#include "graph/manager/host_mem_manager.h"
 
 namespace ge {
 namespace {

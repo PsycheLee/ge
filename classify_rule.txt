@@ -45,7 +45,6 @@ compiler/opskernel_manager/
 compiler/opt_info/
 compiler/plugin/
 compiler/pne/
-executor/
 runner/
 third_party/inc/
 third_party/parser/

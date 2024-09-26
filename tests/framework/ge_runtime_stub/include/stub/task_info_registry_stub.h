@@ -9,7 +9,7 @@
 
 #ifndef AIR_CXX_TESTS_FRAMEWORK_GE_RUNTIME_STUB_INCLUDE_STUB_TASK_INFO_REGISTRY_STUB_H_
 #define AIR_CXX_TESTS_FRAMEWORK_GE_RUNTIME_STUB_INCLUDE_STUB_TASK_INFO_REGISTRY_STUB_H_
-#include "executor/graph/load/model_manager/task_info/task_info_factory.h"
+#include "graph/load/model_manager/task_info/task_info_factory.h"
 #include "graph/utils/graph_utils.h"
 namespace ge {
 struct OpIndexAndIo {

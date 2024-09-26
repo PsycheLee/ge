@@ -26,7 +26,7 @@ add_library(op_tiling_rt2_stub SHARED
 add_dependencies(op_tiling_rt2_stub op_tiling_rt2_proto)
 
 target_include_directories(op_tiling_rt2_stub PRIVATE
-        ${AIR_CODE_DIR}/executor
+        ${AIR_CODE_DIR}/runtime/v1
         ${AIR_CODE_DIR}/base
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/inc/framework

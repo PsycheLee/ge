@@ -20,7 +20,7 @@
 #include "graph/manager/graph_manager.h"
 #include "opskernel_manager/ops_kernel_manager.h"
 #include "graph/build/memory/binary_block_mem_assigner.h"
-#include "executor/hybrid/node_executor/node_executor.h"
+#include "hybrid/node_executor/node_executor.h"
 #include "macro_utils/dt_public_unscope.h"
 
 #include "ge_graph_dsl/graph_dsl.h"

@@ -11,7 +11,7 @@
 #define AIR_CXX_TESTS_UT_GE_GRAPH_LOAD_FIXED_ADDR_BULK_CHECKER_H_
 #include <set>
 #include "stub/gert_runtime_stub.h"
-#include "executor/graph/load/model_manager/task_args_refresh_type_classifier.h"
+#include "graph/load/model_manager/task_args_refresh_type_classifier.h"
 #include "task_args_refresh_type_classifier_common_header.h"
 namespace ge {
 class FixedAddrBulkChecker {

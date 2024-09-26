@@ -9,8 +9,8 @@
 
 #ifndef AIR_CXX_TESTS_FRAMEWORK_GE_RUNTIME_STUB_INCLUDE_FAKER_TASK_RUN_PARAM_FAKER_H_
 #define AIR_CXX_TESTS_FRAMEWORK_GE_RUNTIME_STUB_INCLUDE_FAKER_TASK_RUN_PARAM_FAKER_H_
-#include "executor/graph/load/model_manager/task_info/task_info.h"
-#include "executor/graph/load/model_manager/model_utils.h"
+#include "graph/load/model_manager/task_info/task_info.h"
+#include "graph/load/model_manager/model_utils.h"
 namespace ge {
 class TaskRunParamFaker {
  public:
