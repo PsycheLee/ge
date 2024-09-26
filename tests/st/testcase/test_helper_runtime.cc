@@ -32,7 +32,7 @@
 #include "common/config/json_parser.h"
 #include "common/config/config_parser.h"
 #include "common/file_constant_utils.h"
-#include "executor/hybrid/node_executor/node_executor.h"
+#include "hybrid/node_executor/node_executor.h"
 #include "common/mem_grp/memory_group_manager.h"
 #include "common/data_flow/queue/heterogeneous_exchange_service.h"
 #include "common/subprocess/subprocess_manager.h"

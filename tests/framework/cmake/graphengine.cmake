@@ -126,7 +126,7 @@ file(GLOB_RECURSE GE_SRCS CONFIGURE_DEPENDS
     "${AIR_CODE_DIR}/compiler/pne/udf/udf_process_node_engine.cc"
     "${AIR_CODE_DIR}/compiler/pne/partition/*.cc"
     "${AIR_CODE_DIR}/compiler/pne/passes/*.cc"
-    "${AIR_CODE_DIR}/executor/*.cc"
+    "${AIR_CODE_DIR}/runtime/v1/*.cc"
     "${AIR_CODE_DIR}/runner/*.cc"
 )
 
@@ -137,8 +137,8 @@ file(GLOB_RECURSE GE_SUB_ENGINE_SRCS CONFIGURE_DEPENDS
 list(REMOVE_ITEM GE_SRCS
     ${NN_ENGINE_SRC}
     ${AIR_CODE_DIR}/compiler/offline/main.cc
-    ${AIR_CODE_DIR}/executor/hybrid/hybrid_davinci_model_stub.cc
-    ${AIR_CODE_DIR}/executor/single_op/single_op_stub.cc
+    ${AIR_CODE_DIR}/runtime/v1/hybrid/hybrid_davinci_model_stub.cc
+    ${AIR_CODE_DIR}/runtime/v1/single_op/single_op_stub.cc
 )
 
 list(APPEND GE_SRCS ${GE_SUB_ENGINE_SRCS})
@@ -148,7 +148,7 @@ target_include_directories(graphengine_inc INTERFACE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${AIR_CODE_DIR}/base"
     "${AIR_CODE_DIR}/compiler"
-    "${AIR_CODE_DIR}/executor"
+    "${AIR_CODE_DIR}/runtime/v1"
     "${AIR_CODE_DIR}/runtime/v2"
     "${AIR_CODE_DIR}/runner"
     "${AIR_CODE_DIR}/inc"

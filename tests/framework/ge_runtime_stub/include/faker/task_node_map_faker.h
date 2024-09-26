@@ -9,8 +9,8 @@
 
 #ifndef AIR_CXX_TESTS_FRAMEWORK_GE_RUNTIME_STUB_INCLUDE_FAKER_TASK_NODE_MAP_FAKER_H_
 #define AIR_CXX_TESTS_FRAMEWORK_GE_RUNTIME_STUB_INCLUDE_FAKER_TASK_NODE_MAP_FAKER_H_
-#include "executor/graph/load/model_manager/task_node_map.h"
-#include "executor/graph/load/model_manager/task_info/task_info.h"
+#include "graph/load/model_manager/task_node_map.h"
+#include "graph/load/model_manager/task_info/task_info.h"
 
 #include <cstdlib>
 #include <map>

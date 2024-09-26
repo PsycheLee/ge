@@ -19,7 +19,7 @@ target_compile_definitions(ge_runtime_stub PRIVATE
 
 target_include_directories(ge_runtime_stub PUBLIC
         ${AIR_CODE_DIR}
-        ${AIR_CODE_DIR}/executor
+        ${AIR_CODE_DIR}/runtime/v1
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/base
         ${AIR_CODE_DIR}/runtime/v2

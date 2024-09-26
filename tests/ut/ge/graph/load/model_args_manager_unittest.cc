@@ -11,9 +11,9 @@
 #include <memory>
 #define protected public
 #define private public
-#include "executor/graph/load/model_manager/model_args_manager.h"
-#include "executor/graph/load/model_manager/davinci_model.h"
-#include "executor/graph/load/model_manager/task_info/task_info.h"
+#include "graph/load/model_manager/model_args_manager.h"
+#include "graph/load/model_manager/davinci_model.h"
+#include "graph/load/model_manager/task_info/task_info.h"
 
 #include "common/share_graph.h"
 #include "faker/active_mem_base_faker.h"

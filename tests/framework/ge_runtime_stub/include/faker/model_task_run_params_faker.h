@@ -11,7 +11,7 @@
 #define AIR_CXX_TESTS_FRAMEWORK_GE_RUNTIME_STUB_INCLUDE_FAKER_MODEL_TASK_RUN_PARAMS_FAKER_H_
 #include "task_run_param_faker.h"
 #include "task_node_map_faker.h"
-#include "executor/graph/load/model_manager/task_info/task_info.h"
+#include "graph/load/model_manager/task_info/task_info.h"
 #include <vector>
 namespace ge {
 class ModelTaskRunParamsFaker {

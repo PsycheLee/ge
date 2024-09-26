@@ -9,7 +9,7 @@
 
 #ifndef AIR_CXX_TESTS_FRAMEWORK_GE_RUNTIME_STUB_INCLUDE_FAKER_DAVINCI_MODEL_FAKER_H_
 #define AIR_CXX_TESTS_FRAMEWORK_GE_RUNTIME_STUB_INCLUDE_FAKER_DAVINCI_MODEL_FAKER_H_
-#include "executor/graph/load/model_manager/davinci_model.h"
+#include "graph/load/model_manager/davinci_model.h"
 #include "stub/task_info_registry_stub.h"
 namespace ge {
 class DavinciModelFaker {
