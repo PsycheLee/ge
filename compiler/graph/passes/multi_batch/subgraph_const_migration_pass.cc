@@ -16,6 +16,7 @@
 #include "proto/ge_ir.pb.h"
 
 namespace ge {
+namespace {
 constexpr uint32_t kZeroIndex = 0;
 constexpr uint32_t kCaseInputBase = 1;
 constexpr uint32_t kInvalidParent = 0x7fffffffU;
@@ -57,6 +58,7 @@ bool IsSameConstNode(const NodePtr &src_node, const NodePtr &dst_node) {
   // value equal
   return src_attr_def.data() == dst_attr_def.data();
 }
+}  // namespace
 
 /***********************************************************************************************************************
                                                                              +-----------+

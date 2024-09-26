@@ -47,6 +47,15 @@ Status SchedTaskInfo::Release() {
   args_size_ = 0UL;
   return SUCCESS;
 }
+Status SchedTaskInfo::LaunchCpuKernel(const char *kernel_name) const {
+  rtArgsEx_t args_info = {};
+  args_info.args = args_;
+  args_info.argsSize = static_cast<uint32_t>(args_size_);
+  args_info.isNoNeedH2DCopy = 1U;
+  GE_CHK_RT_RET(rtCpuKernelLaunchWithFlag(nullptr, kernel_name, kCoreDim,
+      &args_info, nullptr, stream_, RT_KERNEL_DEFAULT));
+  return SUCCESS;
+}
 
 Status SchedTaskModelDequeue::Init(const uint32_t queue_id, uint64_t &mbuf_addr) {
   GE_CHK_BOOL_RET_STATUS((args_ == nullptr) && (args_size_ == 0UL), FAILED,
@@ -65,8 +74,7 @@ Status SchedTaskModelDequeue::Init(const uint32_t queue_id, uint64_t &mbuf_addr)
 Status SchedTaskModelDequeue::Distribute() {
   GE_CHK_BOOL_RET_STATUS((args_ != nullptr) && (args_size_ != 0UL) && (stream_ != nullptr), FAILED,
                          "Task:%s not initialized, distribute failed, size:%lu.", kSchedTaskModelDequeue, args_size_);
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, kSchedTaskModelDequeue, kCoreDim,
-                                  args_, static_cast<uint32_t>(args_size_), nullptr, stream_));
+  GE_CHK_RT_RET(LaunchCpuKernel(kSchedTaskModelDequeue));
   GELOGI("Success to launch task:%s.", kSchedTaskModelDequeue);
   return SUCCESS;
 }
@@ -87,8 +95,7 @@ Status SchedTaskModelEnqueue::Init(const uint32_t queue_id, const uint64_t mbuf_
 Status SchedTaskModelEnqueue::Distribute() {
   GE_CHK_BOOL_RET_STATUS((args_ != nullptr) && (args_size_ != 0UL) && (stream_ != nullptr), FAILED,
                          "Task:%s not initialized, distribute failed, size:%lu", kSchedTaskModelEnqueue, args_size_);
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, kSchedTaskModelEnqueue, kCoreDim,
-                                  args_, static_cast<uint32_t>(args_size_), nullptr, stream_));
+  GE_CHK_RT_RET(LaunchCpuKernel(kSchedTaskModelEnqueue));
   GELOGI("Success to launch task:%s.", kSchedTaskModelEnqueue);
   return SUCCESS;
 }
@@ -147,8 +154,7 @@ Status SchedTaskModelBatchDequeue::Distribute() {
   GE_CHK_BOOL_RET_STATUS((args_ != nullptr) && (args_size_ != 0UL) && (stream_ != nullptr), FAILED,
                          "Task:%s not initialized, distribute failed, size:%lu.",
                          kSchedTaskModelBatchDequeue, args_size_);
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, kSchedTaskModelBatchDequeue, kCoreDim,
-                                  args_, static_cast<uint32_t>(args_size_), nullptr, stream_));
+  GE_CHK_RT_RET(LaunchCpuKernel(kSchedTaskModelBatchDequeue));
   GELOGI("Success to launch task:%s.", kSchedTaskModelBatchDequeue);
   return SUCCESS;
 }
@@ -221,8 +227,7 @@ Status SchedTaskModelGatherDequeue::Distribute() {
   GE_CHK_BOOL_RET_STATUS((args_ != nullptr) && (args_size_ != 0UL) && (stream_ != nullptr), FAILED,
                          "Task:%s not initialized, distribute failed, size:%lu.",
                          kSchedTaskModelGatherDequeue, args_size_);
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, kSchedTaskModelGatherDequeue, kCoreDim,
-                                  args_, static_cast<uint32_t>(args_size_), nullptr, stream_));
+  GE_CHK_RT_RET(LaunchCpuKernel(kSchedTaskModelGatherDequeue));
   GELOGI("Success to launch task:%s.", kSchedTaskModelGatherDequeue);
   return SUCCESS;
 }
@@ -307,8 +312,7 @@ Status SchedTaskPrepareDynamicInputOutput::Distribute() {
   GE_CHK_BOOL_RET_STATUS((args_ != nullptr) && (args_size_ != 0UL) && (stream_ != nullptr), FAILED,
                          "Task:%s not initialized, distribute failed, size:%lu.",
                          kernel_name.c_str(), args_size_);
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, kernel_name.c_str(), kCoreDim,
-                                  args_, static_cast<uint32_t>(args_size_), nullptr, stream_));
+  GE_CHK_RT_RET(LaunchCpuKernel(kernel_name.c_str()));
   GELOGI("Success to launch task:%s.", kernel_name.c_str());
   return SUCCESS;
 }
@@ -348,8 +352,7 @@ Status SchedTaskModelBatchEnqueue::Distribute() {
   GE_CHK_BOOL_RET_STATUS((args_ != nullptr) && (args_size_ != 0UL) && (stream_ != nullptr), FAILED,
                          "Task:%s not initialized, distribute failed, size:%lu.",
                          kSchedTaskModelBatchEnqueue, args_size_);
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, kSchedTaskModelBatchEnqueue, kCoreDim,
-                                  args_, static_cast<uint32_t>(args_size_), nullptr, stream_));
+  GE_CHK_RT_RET(LaunchCpuKernel(kSchedTaskModelBatchEnqueue));
   GELOGI("Success to launch task:%s.", kSchedTaskModelBatchEnqueue);
   return SUCCESS;
 }
@@ -425,8 +428,7 @@ Status SchedTaskPostprocessDynamicOutput::Distribute() {
   GE_CHK_BOOL_RET_STATUS((args_ != nullptr) && (args_size_ != 0UL) && (stream_ != nullptr), FAILED,
                          "Task:%s not initialized, distribute failed, size:%lu.",
                          kernel_name.c_str(), args_size_);
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, kernel_name.c_str(), kCoreDim,
-                                  args_, static_cast<uint32_t>(args_size_), nullptr, stream_));
+  GE_CHK_RT_RET(LaunchCpuKernel(kernel_name.c_str()));
   GELOGI("Success to launch task:%s.", kernel_name.c_str());
   return SUCCESS;
 }
@@ -446,8 +448,7 @@ Status SchedTaskNotifyWait::Init(const uint32_t notify_id) {
 Status SchedTaskNotifyWait::Distribute() {
   GE_CHK_BOOL_RET_STATUS((args_ != nullptr) && (args_size_ != 0UL) && (stream_ != nullptr), FAILED,
                          "Task:%s not initialized, distribute failed, size:%lu.", kSchedTaskNotifyWait, args_size_);
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, kSchedTaskNotifyWait, kCoreDim,
-                                  args_, static_cast<uint32_t>(args_size_), nullptr, stream_));
+  GE_CHK_RT_RET(LaunchCpuKernel(kSchedTaskNotifyWait));
   GELOGI("Success to launch task:%s.", kSchedTaskNotifyWait);
   return SUCCESS;
 }
@@ -456,8 +457,7 @@ Status SchedTaskNotifyRecord::Distribute() {
   GE_CHK_BOOL_RET_STATUS((args_ != nullptr) && (args_size_ != 0UL) && (stream_ != nullptr), FAILED,
                          "Task:%s not initialized, distribute failed, size:%lu.",
                          kSchedTaskNotifyRecord, args_size_);
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, kSchedTaskNotifyRecord, kCoreDim,
-                                  args_, static_cast<uint32_t>(args_size_), nullptr, stream_));
+  GE_CHK_RT_RET(LaunchCpuKernel(kSchedTaskNotifyRecord));
   GELOGI("Success to launch task:%s.", kSchedTaskNotifyRecord);
   return SUCCESS;
 }
@@ -498,8 +498,7 @@ Status SchedTaskZeroCopy::Init(const std::vector<uint64_t> &src_addrs, std::vect
 Status SchedTaskZeroCopy::Distribute() {
   GE_CHK_BOOL_RET_STATUS((args_ != nullptr) && (args_size_ != 0UL) && (stream_ != nullptr), FAILED,
                          "Task:%s not initialized, distribute failed, size:%lu.", kSchedTaskZeroCopy, args_size_);
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, kSchedTaskZeroCopy, kCoreDim,
-                                  args_, static_cast<uint32_t>(args_size_), nullptr, stream_));
+  GE_CHK_RT_RET(LaunchCpuKernel(kSchedTaskZeroCopy));
   GELOGI("Success to launch task:%s.", kSchedTaskZeroCopy);
   return SUCCESS;
 }
@@ -524,8 +523,7 @@ Status SchedTaskStreamRepeat::Distribute() {
   GE_CHK_BOOL_RET_STATUS((args_ != nullptr) && (args_size_ != 0UL) && (stream_ != nullptr), FAILED,
                          "Task:%s not initialized, distribute failed, size:%lu.",
                          kSchedTaskStreamRepeat, args_size_);
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, kSchedTaskStreamRepeat, kCoreDim,
-                                  args_, static_cast<uint32_t>(args_size_), nullptr, stream_));
+  GE_CHK_RT_RET(LaunchCpuKernel(kSchedTaskStreamRepeat));
   GELOGI("Success to launch task:%s.", kSchedTaskStreamRepeat);
   return SUCCESS;
 }
@@ -558,8 +556,7 @@ Status SchedTaskMarkStep::Distribute() {
   GE_CHK_BOOL_RET_STATUS((args_ != nullptr) && (args_size_ != 0UL) && (stream_ != nullptr), FAILED,
                          "Task:%s not initialized, distribute failed, size:%lu.",
                          kSchedTaskMarkStep, args_size_);
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, kSchedTaskMarkStep, kCoreDim,
-                                  args_, static_cast<uint32_t>(args_size_), nullptr, stream_));
+  GE_CHK_RT_RET(LaunchCpuKernel(kSchedTaskMarkStep));
   GELOGI("Success to launch task:%s.", kSchedTaskMarkStep);
   return SUCCESS;
 }

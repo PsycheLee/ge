@@ -78,9 +78,7 @@ Status CpuTaskModelDequeue::Distribute() {
     GELOGE(FAILED, "[Check][Param] Task not initialized, distribute failed, size:%u", args_size_);
     return FAILED;
   }
-
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, kCpuTaskModelDequeue.data(), kCoreDim, args_, args_size_, nullptr, stream_));
-
+  GE_CHK_RT_RET(LaunchCpuKernel(kCpuTaskModelDequeue));
   GELOGI("Cpu kernel launch model dequeue task success.");
   return SUCCESS;
 }
@@ -258,7 +256,7 @@ Status CpuTaskZeroCopy::Distribute() {
   }
 
   const std::string zero_cpy_task = (has_tensor_desc_ ? kCpuTaskZeroCopyV2 : kCpuTaskZeroCopy);
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, zero_cpy_task.data(), kCoreDim, args_, args_size_, nullptr, stream_));
+  GE_CHK_RT_RET(LaunchCpuKernel(zero_cpy_task));
 
   GELOGI("Cpu kernel launch zero copy task success.");
   return SUCCESS;
@@ -353,8 +351,7 @@ Status CpuTaskProcessOutput::Distribute() {
   } else {
     kernel_name = kCpuTaskDynOutputPostProcess;
   }
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, kernel_name.data(), kCoreDim, args_, args_size_, nullptr, stream_));
-
+  GE_CHK_RT_RET(LaunchCpuKernel(kernel_name));
   GELOGI("Cpu kernel launch %s output task success.", kernel_name.c_str());
   return SUCCESS;
 }
@@ -394,8 +391,7 @@ Status CpuTaskModelEnqueue::Distribute() {
     GELOGE(FAILED, "[Check][Param] Task not initialized, distribute failed, size:%u", args_size_);
     return FAILED;
   }
-
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, kCpuTaskModelEnqueue.data(), kCoreDim, args_, args_size_, nullptr, stream_));
+  GE_CHK_RT_RET(LaunchCpuKernel(kCpuTaskModelEnqueue));
 
   GELOGI("Cpu kernel launch model enqueue task success.");
   return SUCCESS;
@@ -473,9 +469,7 @@ Status CpuTaskMarkStep::Init(const GroupInfo &group_info, const std::string &dum
 Status CpuTaskMarkStep::Distribute() {
   GE_CHK_BOOL_RET_STATUS((args_ != nullptr) && (args_size_ != 0U) && (stream_ != nullptr),
                          FAILED, "[Check][Param] Task not initialized, distribute failed, size:%u", args_size_);
-
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, kCpuTaskMarkStep.data(), kCoreDim, args_, args_size_, nullptr, stream_));
-
+  GE_CHK_RT_RET(LaunchCpuKernel(kCpuTaskMarkStep));
   GELOGI("Cpu kernel launch mark dump step task success.");
   return SUCCESS;
 }
@@ -510,9 +504,7 @@ Status CpuTaskWaitEndGraph::Distribute() {
     GELOGE(FAILED, "[Check][Param] Task not initialized, distribute failed, size:%u", args_size_);
     return FAILED;
   }
-
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, kCpuTaskWaitEndGraph.data(), kCoreDim, args_, args_size_, nullptr, stream_));
-
+  GE_CHK_RT_RET(LaunchCpuKernel(kCpuTaskWaitEndGraph));
   GELOGI("Cpu kernel launch wait end task success.");
   return SUCCESS;
 }
@@ -551,10 +543,7 @@ Status CpuTaskModelReportStatus::Distribute() {
     GELOGE(FAILED, "[Check][Param] Task not initialized, distribute failed, size:%u", args_size_);
     return FAILED;
   }
-
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, kCpuTaskModelReportStatus.data(),
-                                  kCoreDim, args_, args_size_, nullptr, stream_));
-
+  GE_CHK_RT_RET(LaunchCpuKernel(kCpuTaskModelReportStatus));
   GELOGI("Cpu kernel launch repeat task success.");
   return SUCCESS;
 }
@@ -589,9 +578,7 @@ Status CpuTaskModelRepeat::Distribute() {
     GELOGE(FAILED, "[Check][Param] Task not initialized, distribute failed, size:%u", args_size_);
     return FAILED;
   }
-
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, kCpuTaskModelRepeat.data(), kCoreDim, args_, args_size_, nullptr, stream_));
-
+  GE_CHK_RT_RET(LaunchCpuKernel(kCpuTaskModelRepeat));
   GELOGI("Cpu kernel launch repeat task success.");
   return SUCCESS;
 }
@@ -642,8 +629,7 @@ Status CpuTaskModelBatchDequeue::Init(const uint32_t align_interval,
 Status CpuTaskModelBatchDequeue::Distribute() {
   GE_CHK_BOOL_RET_STATUS((args_ != nullptr) && (args_size_ != 0U) && (stream_ != nullptr),
                          FAILED, "[Check][Param] Task not initialized, distribute failed, size:%u", args_size_);
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, kCpuTaskModelBatchDequeue.data(), kCoreDim,
-                                  args_, args_size_, nullptr, stream_));
+  GE_CHK_RT_RET(LaunchCpuKernel(kCpuTaskModelBatchDequeue));
   GELOGI("Cpu kernel launch model batch dequeue task success.");
   return SUCCESS;
 }
@@ -715,8 +701,7 @@ Status CpuTaskModelGatherDequeue::Init(const std::vector<QueueAttrs> &queues,
 Status CpuTaskModelGatherDequeue::Distribute() {
   GE_CHK_BOOL_RET_STATUS((args_ != nullptr) && (args_size_ != 0U) && (stream_ != nullptr),
                          FAILED, "[Check][Param] Task not initialized, distribute failed, size:%u", args_size_);
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, kCpuTaskModelGatherDequeue.data(), kCoreDim,
-                                  args_, args_size_, nullptr, stream_));
+  GE_CHK_RT_RET(LaunchCpuKernel(kCpuTaskModelGatherDequeue));
   GELOGI("Cpu kernel launch model gather dequeue task success.");
   return SUCCESS;
 }
@@ -788,9 +773,7 @@ Status CpuTaskProcessInputsMemCopy::Distribute() {
     GELOGE(FAILED, "[Check][Param] Task not initialized, distribute failed, size:%u", args_size_);
     return FAILED;
   }
-
-  GE_CHK_RT_RET(rtCpuKernelLaunch(nullptr, KCpuTaskMemCopyInput.data(), kCoreDim, args_, args_size_, nullptr, stream_));
-
+  GE_CHK_RT_RET(LaunchCpuKernel(KCpuTaskMemCopyInput));
   GELOGI("Cpu kernel launch input memory copy task success.");
   return SUCCESS;
 }
@@ -849,14 +832,22 @@ Status CpuTaskProcessInputsShapeCheck::Distribute() {
     GELOGE(FAILED, "[Check][Param] Task not initialized, distribute failed, size:%u", args_size_);
     return FAILED;
   }
-
-  GE_CHK_RT_RET(
-      rtCpuKernelLaunch(nullptr, KCpuTaskCheckInputTensorDesc.data(), kCoreDim, args_, args_size_, nullptr, stream_));
+  GE_CHK_RT_RET(LaunchCpuKernel(KCpuTaskCheckInputTensorDesc));
   GELOGI("Cpu kernel launch input shape check task success.");
   return SUCCESS;
 }
 
 CpuTaskProcessInputsShapeCheck::~CpuTaskProcessInputsShapeCheck() {
   GE_FREE_RT_LOG(shape_validation_addr_);
+}
+
+Status CpuTaskInfo::LaunchCpuKernel(const std::string &kernel_name) const {
+  rtArgsEx_t args_info = {};
+  args_info.args = args_;
+  args_info.argsSize = args_size_;
+  args_info.isNoNeedH2DCopy = 1U;
+  GE_CHK_RT_RET(rtCpuKernelLaunchWithFlag(nullptr,
+      kernel_name.data(), kCoreDim, &args_info, nullptr, stream_, RT_KERNEL_DEFAULT));
+  return SUCCESS;
 }
 }  // namespace ge

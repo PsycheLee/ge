@@ -152,13 +152,11 @@ Status AiCpuResources::ExecuteKernel(const char_t *const so_name,
   rtStream_t stream = nullptr;
   GE_CHK_RT_RET(rtStreamCreate(&stream, kDefaultPriority));
   GE_MAKE_GUARD_RTSTREAM(stream);
-  GE_CHK_RT_RET(rtCpuKernelLaunch(so_name,
-                                  kernel_name.c_str(),
-                                  kKernelBlockDim,
-                                  task_args.data(),
-                                  static_cast<uint32_t>(task_args.size()),
-                                  nullptr,
-                                  stream));
+  rtArgsEx_t args_info = {};
+  args_info.args = const_cast<void *>(static_cast<const void *>(task_args.data()));
+  args_info.argsSize = static_cast<uint32_t>(task_args.size());
+  GE_CHK_RT_RET(rtCpuKernelLaunchWithFlag(so_name,
+      kernel_name.c_str(), kKernelBlockDim, &args_info, nullptr, stream, RT_KERNEL_DEFAULT));
   GELOGD("Launch kernel successfully, kernel name = %s", kernel_name.c_str());
   GE_CHK_RT_RET(rtStreamSynchronize(stream));
   GELOGD("Sync stream successfully, kernel name = %s", kernel_name.c_str());

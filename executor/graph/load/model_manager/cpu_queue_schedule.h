@@ -142,6 +142,7 @@ class CpuTaskInfo : public TaskInfo {
   }
 
  protected:
+  Status LaunchCpuKernel(const std::string &kernel_name) const;
   void *args_{nullptr};
   uint32_t args_size_{0U};
  private:

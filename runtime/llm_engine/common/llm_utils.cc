@@ -594,6 +594,22 @@ bool LLMUtils::ParseEnableSwitchRole(const std::map<ge::AscendString, ge::Ascend
   return false;
 }
 
+ge::Status LLMUtils::ParseEnableBufCfg(const std::map<ge::AscendString, ge::AscendString> &options, bool &enable) {
+  enable = false;
+  const auto iter = options.find(LLM_OPTION_ENABLE_BUF_CFG);
+  if (iter != options.cend()) {
+    const std::string &value = iter->second.GetString();
+    GE_ASSERT_TRUE((value == kEnableFlag) || (value == kDisableFlag),
+                   "Option %s value (\"%s\") is invalid, should be \"0\" or \"1\"",
+                   LLM_OPTION_ENABLE_BUF_CFG, value.c_str());
+    GELOGI("Option %s = %s", LLM_OPTION_ENABLE_BUF_CFG, iter->second.GetString());
+    enable = (iter->second == kEnableFlag);
+    return ge::SUCCESS;
+  }
+  GELOGI("Option %s not set", LLM_OPTION_ENABLE_BUF_CFG);
+  return ge::SUCCESS;
+}
+
 ge::Status LLMUtils::ParserDeviceId(const std::map<ge::AscendString, ge::AscendString> &options, int32_t &device_id) {
   const auto it = options.find(ge::OPTION_EXEC_DEVICE_ID);
   if (it != options.cend()) {

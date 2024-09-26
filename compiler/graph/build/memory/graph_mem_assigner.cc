@@ -3142,7 +3142,7 @@ ge::Status GraphMemoryAssigner::NonContinuousInputAtomicCleanProc() {
         (node->GetOpDescBarePtr()->GetInputsSize() != 1U)) {
       continue;
     }
-    if (MemLayoutConflictUtil::IsContinuousInput(node) ) {
+    if (MemLayoutConflictUtil::IsContinuousInput(node)) {
       continue;
     }
     // check whether there is an atomic conflict between the current node and the peer out node
@@ -3153,18 +3153,22 @@ ge::Status GraphMemoryAssigner::NonContinuousInputAtomicCleanProc() {
       GE_CHECK_NOTNULL(peer_out_control_anchor);
       auto peer_out_node = peer_out_control_anchor->GetOwnerNode();
       if (NodeUtils::IsLikeAtomicClean(peer_out_node)) {
-        const auto in_offset = node->GetOpDescBarePtr()->GetInputOffset().at(0);
+        const auto &input_offsets = node->GetOpDescBarePtr()->GetInputOffset();
+        GE_ASSERT_TRUE(!input_offsets.empty(),
+                       "The input_offset is empty, please confirm whether memory has been allocated for node [%s].",
+                       node->GetNamePtr());
         int64_t in_size = 0;
-        TensorUtils::GetSize(node->GetOpDescBarePtr()->GetInputDesc(0U), in_size);
+        (void)TensorUtils::GetSize(node->GetOpDescBarePtr()->GetInputDesc(0U), in_size);
         int64_t memory_type = RT_MEMORY_HBM;
         GE_ASSERT_SUCCESS(GetNodeMemoryType(node, memory_type, "input"));
-        GE_ASSERT_SUCCESS(AppendAttrsToMemSetOp(peer_out_node, {node}, {in_offset}, {in_size}, memory_type),
+        GE_ASSERT_SUCCESS(AppendAttrsToMemSetOp(peer_out_node, {node}, {input_offsets[0UL]}, {in_size}, memory_type),
                           "[Set][AtomicCleanAttr]fail for node:%s", peer_out_node->GetName().c_str());
       }
     }
   }
   return SUCCESS;
 }
+
 ge::Status GraphMemoryAssigner::AssignContinuousInputMemoryWithAtomicProcess(const NodePtr &input_continuous_node,
                                                                              uint32_t continuous_type,
                                                                              bool reverse_refresh) {

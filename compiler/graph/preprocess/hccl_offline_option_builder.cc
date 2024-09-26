@@ -21,6 +21,9 @@
 #include "ge/ge_api_error_codes.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/ge_local_context.h"
+
+#define USED_BY_JSON __attribute__((unused)) static
+
 namespace ge {
 namespace {
 const std::string kAscend310P3 = "Ascend310P3";
@@ -51,42 +54,42 @@ Status TransJsonToDump(const T &orignal_data, std::string &json_to_str) {
 }
 } // namespace
 
-void to_json(nlohmann::json &json_obj, const ge::RankMap &rank_map) {
+USED_BY_JSON void to_json(nlohmann::json &json_obj, const ge::RankMap &rank_map) {
   json_obj = nlohmann::json{{"rank_id", std::to_string(rank_map.rank_id)},
                              {"item_id", std::to_string(rank_map.logic_device_id)}};
 }
 
-void to_json(nlohmann::json &json_obj, const ge::NodeInfo &node_info) {
+USED_BY_JSON void to_json(nlohmann::json &json_obj, const ge::NodeInfo &node_info) {
   json_obj = nlohmann::json{{"node_id", std::to_string(node_info.node_id)},
                              {"rank_list", node_info.logic_rank_id_to_device_id}};
 }
 
-void to_json(nlohmann::json &json_obj, const ge::LogicRankTable &logic_rank_table) {
+USED_BY_JSON void to_json(nlohmann::json &json_obj, const ge::LogicRankTable &logic_rank_table) {
   json_obj = nlohmann::json{{"node_list", logic_rank_table.node_infos},
                             {"status", kRankTableStatus},
                             {"version", kRankTableVersion}};
 }
 
-void from_json(const nlohmann::json &j, ge::ConfigItemInfo &item) {
+USED_BY_JSON void from_json(const nlohmann::json &j, ge::ConfigItemInfo &item) {
   j.at("item_id").get_to(item.item_id);
 }
 
-void from_json(const nlohmann::json &j, ge::ConfigNodeInfo &node) {
+USED_BY_JSON void from_json(const nlohmann::json &j, ge::ConfigNodeInfo &node) {
   j.at("node_id").get_to(node.node_id);
   j.at("item_list").get_to(node.item_list);
 }
 
-void from_json(const nlohmann::json &j, ge::ConfigClusters &cluster) {
+USED_BY_JSON void from_json(const nlohmann::json &j, ge::ConfigClusters &cluster) {
   j.at("cluster_nodes").get_to(cluster.node_list);
 }
 
-void from_json(const nlohmann::json &j, ge::ConfigDeviceIds &conf_device_ids) {
+USED_BY_JSON void from_json(const nlohmann::json &j, ge::ConfigDeviceIds &conf_device_ids) {
   if (j.contains("device_id")) {
     j.at("device_id").get_to(conf_device_ids.device_id);
   }
 }
 
-void from_json(const nlohmann::json &j, ge::ConfigItemDefList &conf_device_list) {
+USED_BY_JSON void from_json(const nlohmann::json &j, ge::ConfigItemDefList &conf_device_list) {
   if (j.contains("device_list")) {
     j.at("device_list").get_to(conf_device_list.device_infos);
   } else {

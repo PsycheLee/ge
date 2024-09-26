@@ -1283,7 +1283,43 @@ ComputeGraphPtr BuildGraphWithTwoFftsSubGraphs() {
   return root_graph;
 }
 
+/*
+ *  a       b          c
+ *  |       |          |
+ *  |   hcombroadcast  |
+ *   \      |         /
+ *     hcombroadcast2
+ *          |
+ *          d
+ */
+ComputeGraphPtr BuildRefNodeConnectContinuousInputNode() {
+  auto hcombroadcast = OP_CFG(HCOMBROADCAST).Attr(ATTR_NAME_CONTINUOUS_INPUT, true).Attr(ATTR_NAME_REFERENCE, true).InNames({"x"}).OutNames({"x"});
+  auto hcombroadcast2 = OP_CFG(HCOMBROADCAST).Attr(ATTR_NAME_CONTINUOUS_INPUT, true).Attr(ATTR_NAME_REFERENCE, true).InNames({"x", "y", "z"}).OutNames({"x", "y", "z"});
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("a", CAST)->NODE("hcombroadcast2", hcombroadcast2)->NODE("d", ADD)->NODE("netoutput", NETOUTPUT));
+                  CHAIN(NODE("b", CAST)->NODE("hcombroadcast", hcombroadcast)->NODE("hcombroadcast2", hcombroadcast2));
+                  CHAIN(NODE("c", CAST)->NODE("hcombroadcast2", hcombroadcast2));
+                };
 
+  auto graph = ToComputeGraph(g1);
+  for (auto &node : graph->GetAllNodes()) {
+    for (size_t i = 0U; i < node->GetOutDataNodesSize(); ++i) {
+      auto out_tensor = node->GetOpDescBarePtr()->MutableOutputDesc(i);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(out_tensor->GetShape(), out_tensor->GetFormat(), out_tensor->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*out_tensor, tensor_size);
+    }
+
+    for (size_t i = 0U; i < node->GetInDataNodesSize(); ++i) {
+      auto in_tensor = node->GetOpDescBarePtr()->MutableInputDesc(i);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(in_tensor->GetShape(), in_tensor->GetFormat(), in_tensor->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*in_tensor, tensor_size);
+    }
+  }
+  graph->TopologicalSorting();
+  return graph;
+}
 //     data
 //      |
 //      a (stream 0)

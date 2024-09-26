@@ -50,7 +50,7 @@ TEST_F(CpuTasksTest, testExceptionNotify) {
 TEST_F(CpuTasksTest, testCheckExceptionNotify) {
   auto ret = CpuTasks::CheckSupportExceptionNotify();
   EXPECT_EQ(ret, SUCCESS);
-  g_runtime_stub_mock = "rtCpuKernelLaunch";
+  g_runtime_stub_mock = "rtCpuKernelLaunchWithFlag";
   ret = CpuTasks::CheckSupportExceptionNotify();
   EXPECT_NE(ret, SUCCESS);
   g_runtime_stub_mock.clear();
@@ -65,7 +65,7 @@ TEST_F(CpuTasksTest, testExecuteModeCheckSupported) {
   ret = CpuTasks::ExecuteCheckSupported("gatherDequeue", is_supported);
   EXPECT_EQ(ret, SUCCESS);
   EXPECT_EQ(is_supported, true);
-  g_runtime_stub_mock = "rtCpuKernelLaunch";
+  g_runtime_stub_mock = "rtCpuKernelLaunchWithFlag";
   is_supported = false;
   ret = CpuTasks::ExecuteCheckSupported("gatherDequeue", is_supported);
   EXPECT_TRUE(is_supported == false);

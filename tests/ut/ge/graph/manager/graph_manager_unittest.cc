@@ -1611,7 +1611,7 @@ TEST_F(UtestGraphManagerTest, test_checkpoint_handle) {
   auto compute_graph1 = CreateGraphWithVariableOutput();
   Graph graph1 = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph1);
   std::vector<GeTensor> outputs;
-  EXPECT_EQ(graph_manager.CheckpointHandle(graph_id, compute_graph1, outputs), FAILED);
+  EXPECT_EQ(graph_manager.CheckpointHandle(graph_id, compute_graph1, outputs), PARAM_INVALID);
   auto compute_graph2 = CreateGraphNoOutput();
   Graph graph2 = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph2);
   outputs.clear();
@@ -1619,7 +1619,7 @@ TEST_F(UtestGraphManagerTest, test_checkpoint_handle) {
   auto compute_graph3 = CreateGraphWithVariableOutput1();
   Graph graph3 = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph3);
   outputs.clear();
-  EXPECT_EQ(graph_manager.CheckpointHandle(graph_id, compute_graph3, outputs), FAILED);
+  EXPECT_EQ(graph_manager.CheckpointHandle(graph_id, compute_graph3, outputs), PARAM_INVALID);
 }
 
 TEST_F(UtestGraphManagerTest, test_summary_handle) {

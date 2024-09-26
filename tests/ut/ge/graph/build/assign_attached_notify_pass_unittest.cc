@@ -243,7 +243,7 @@ ComputeGraphPtr CreateGraph0_V2() {
   (void)ge::AttrUtils::SetStr(attached_notify, ATTR_NAME_ATTACHED_RESOURCE_NAME, "group0");
   (void)ge::AttrUtils::SetStr(attached_notify, ATTR_NAME_ATTACHED_RESOURCE_REUSE_KEY, "an0");
   (void)ge::AttrUtils::SetInt(attached_notify, ge::ATTR_NAME_ATTACHED_RESOURCE_TYPE,
-                              static_cast<int64_t>(SyncResType::SYNC_RES_NOTIFY));
+                              static_cast<int64_t>(SyncResType::kSyncResNotify));
   (void)ge::AttrUtils::SetBool(attached_notify, ge::ATTR_NAME_ATTACHED_RESOURCE_REQUIRED_FLAG, true);
   std::vector<NamedAttrs> attached_sync_res_info_list_from_attr;
   attached_sync_res_info_list_from_attr.emplace_back(attached_notify);
@@ -267,7 +267,7 @@ ComputeGraphPtr CreateGraph1WithSubgraphs_V2() {
   (void)ge::AttrUtils::SetStr(attached_notify, ATTR_NAME_ATTACHED_RESOURCE_NAME, "group0");
   (void)ge::AttrUtils::SetStr(attached_notify, ATTR_NAME_ATTACHED_RESOURCE_REUSE_KEY, "an0");
   (void)ge::AttrUtils::SetInt(attached_notify, ge::ATTR_NAME_ATTACHED_RESOURCE_TYPE,
-                              static_cast<int64_t>(SyncResType::SYNC_RES_NOTIFY));
+                              static_cast<int64_t>(SyncResType::kSyncResNotify));
   (void)ge::AttrUtils::SetBool(attached_notify, ge::ATTR_NAME_ATTACHED_RESOURCE_REQUIRED_FLAG, true);
   std::vector<NamedAttrs> attached_sync_res_info_list_from_attr;
   attached_sync_res_info_list_from_attr.emplace_back(attached_notify);
@@ -314,7 +314,7 @@ ComputeGraphPtr CreateGraph1_V2() {
   (void)ge::AttrUtils::SetStr(attached_notify, ATTR_NAME_ATTACHED_RESOURCE_NAME, "group0");
   (void)ge::AttrUtils::SetStr(attached_notify, ATTR_NAME_ATTACHED_RESOURCE_REUSE_KEY, "an0");
   (void)ge::AttrUtils::SetInt(attached_notify, ge::ATTR_NAME_ATTACHED_RESOURCE_TYPE,
-                              static_cast<int64_t>(SyncResType::SYNC_RES_NOTIFY));
+                              static_cast<int64_t>(SyncResType::kSyncResNotify));
   (void)ge::AttrUtils::SetBool(attached_notify, ge::ATTR_NAME_ATTACHED_RESOURCE_REQUIRED_FLAG, true);
   std::vector<NamedAttrs> attached_sync_res_info_list_from_attr;
   attached_sync_res_info_list_from_attr.emplace_back(attached_notify);
@@ -345,7 +345,7 @@ ComputeGraphPtr CreateGraph2_V2() {
   (void)ge::AttrUtils::SetStr(attached_notify, ATTR_NAME_ATTACHED_RESOURCE_NAME, "group0");
   (void)ge::AttrUtils::SetStr(attached_notify, ATTR_NAME_ATTACHED_RESOURCE_REUSE_KEY, "an0");
   (void)ge::AttrUtils::SetInt(attached_notify, ge::ATTR_NAME_ATTACHED_RESOURCE_TYPE,
-                              static_cast<int64_t>(SyncResType::SYNC_RES_NOTIFY));
+                              static_cast<int64_t>(SyncResType::kSyncResNotify));
   (void)ge::AttrUtils::SetBool(attached_notify, ge::ATTR_NAME_ATTACHED_RESOURCE_REQUIRED_FLAG, true);
   std::vector<NamedAttrs> attached_sync_res_info_list_from_attr;
   attached_sync_res_info_list_from_attr.emplace_back(attached_notify);
@@ -365,7 +365,7 @@ ComputeGraphPtr CreateGraph2_V2() {
   EXPECT_TRUE(ge::AttrUtils::SetStr(attached_notify2, ATTR_NAME_ATTACHED_RESOURCE_NAME, "group1"));
   EXPECT_TRUE(ge::AttrUtils::SetStr(attached_notify2, ATTR_NAME_ATTACHED_RESOURCE_REUSE_KEY, "an2"));
   EXPECT_TRUE(ge::AttrUtils::SetInt(attached_notify2, ge::ATTR_NAME_ATTACHED_RESOURCE_TYPE,
-                              static_cast<int64_t>(SyncResType::SYNC_RES_NOTIFY)));
+                              static_cast<int64_t>(SyncResType::kSyncResNotify)));
   EXPECT_TRUE(ge::AttrUtils::SetBool(attached_notify2, ge::ATTR_NAME_ATTACHED_RESOURCE_REQUIRED_FLAG, true));
   std::vector<NamedAttrs> attached_sync_res_info_list_from_attr2;
   attached_sync_res_info_list_from_attr2.emplace_back(attached_notify2);
@@ -394,7 +394,7 @@ ComputeGraphPtr CreateGraph3_V2() {
   (void)ge::AttrUtils::SetStr(attached_notify, ATTR_NAME_ATTACHED_RESOURCE_NAME, "group0");
   (void)ge::AttrUtils::SetStr(attached_notify, ATTR_NAME_ATTACHED_RESOURCE_REUSE_KEY, "an0");
   (void)ge::AttrUtils::SetInt(attached_notify, ge::ATTR_NAME_ATTACHED_RESOURCE_TYPE,
-                              static_cast<int64_t>(SyncResType::SYNC_RES_NOTIFY));
+                              static_cast<int64_t>(SyncResType::kSyncResNotify));
   (void)ge::AttrUtils::SetBool(attached_notify, ge::ATTR_NAME_ATTACHED_RESOURCE_REQUIRED_FLAG, true);
   std::vector<NamedAttrs> attached_sync_res_info_list_from_attr;
   attached_sync_res_info_list_from_attr.emplace_back(attached_notify);
@@ -438,7 +438,7 @@ ComputeGraphPtr CreateGraph5_V2() {
   (void)ge::AttrUtils::SetStr(attached_event, ATTR_NAME_ATTACHED_RESOURCE_NAME, "group0");
   (void)ge::AttrUtils::SetStr(attached_event, ge::ATTR_NAME_ATTACHED_RESOURCE_REUSE_KEY, "as0");
   (void)ge::AttrUtils::SetInt(attached_event, ge::ATTR_NAME_ATTACHED_RESOURCE_TYPE,
-                              static_cast<int64_t>(SyncResType::SYNC_RES_NOTIFY));
+                              static_cast<int64_t>(SyncResType::kSyncResNotify));
   (void)ge::AttrUtils::SetBool(attached_event, ge::ATTR_NAME_ATTACHED_RESOURCE_REQUIRED_FLAG, true);
   (void)ge::AttrUtils::SetListNamedAttrs(relu1->GetOpDesc(), ge::ATTR_NAME_ATTACHED_SYNC_RES_INFO_LIST,
                                          {attached_event});
@@ -468,7 +468,7 @@ ComputeGraphPtr CreateGraph4_V2() {
   EXPECT_TRUE(AttrUtils::SetStr(named_attrs, ATTR_NAME_ATTACHED_RESOURCE_NAME, "notify"));
   EXPECT_TRUE(AttrUtils::SetStr(named_attrs, ATTR_NAME_ATTACHED_RESOURCE_REUSE_KEY, "res_key0"));
   EXPECT_TRUE(AttrUtils::SetInt(named_attrs, ATTR_NAME_ATTACHED_RESOURCE_TYPE,
-                                static_cast<int64_t>(SyncResType::SYNC_RES_EVENT)));
+                                static_cast<int64_t>(SyncResType::kSyncResEvent)));
   EXPECT_TRUE(AttrUtils::SetBool(named_attrs, ATTR_NAME_ATTACHED_RESOURCE_REQUIRED_FLAG, true));
   EXPECT_TRUE(AttrUtils::SetListNamedAttrs(relu1->GetOpDesc(), ATTR_NAME_ATTACHED_SYNC_RES_INFO_LIST, {named_attrs}));
   return graph;

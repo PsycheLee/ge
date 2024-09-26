@@ -585,12 +585,7 @@ Status AtomicAddrCleanPass::CallCompileOp(const std::vector<NodePtr> &atomic_nod
     auto ret = kernel_info->CompileOp(node_vector);
     GELOGI("The atomic node size of compile op of %s is %zu", kernel_lib_name.c_str(), node_vector.size());
     GE_TIMESTAMP_ADD(UnknownGraphCompileOp);
-    if (ret != ge::SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Call CompileOp failed, kernel_lib_name:%s, ret:%d",
-                        kernel_lib_name.c_str(), ret);
-      GELOGE(ret, "[Compile][AtomicOp] failed, kernel lib name is %s", kernel_lib_name.c_str());
-      return ret;
-    }
+    GE_ASSERT_SUCCESS(ret, "Call CompileOp failed, kernel_lib_name:%s, ret:%u", kernel_lib_name.c_str(), ret);
   }
   GE_TIMESTAMP_CALLNUM_END(UnknownGraphCompileOp, "AtomicAddrCleanPass::CallCompileOp");
   return SUCCESS;

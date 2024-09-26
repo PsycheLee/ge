@@ -17,6 +17,7 @@
 #include "proto/op_mapping.pb.h"
 #include "aicpu/common/aicpu_task_struct.h"
 #include "inc/framework/common/debug/ge_log.h"
+#include "aicpu/aicpu_schedule/aicpusd_info.h"
 #include "common/checker.h"
 #include "tests/depends/runtime/src/runtime_stub.h"
 
@@ -350,6 +351,17 @@ class DumpCheckRuntimeStub : public RuntimeStub {
 
   rtError_t rtCpuKernelLaunchWithFlag(const void *so_name, const void *kernel_name, uint32_t block_dim,
                                       const rtArgsEx_t *args, rtSmDesc_t *smDesc, rtStream_t stream, uint32_t flags) {
+    std::string kernel(reinterpret_cast<const char *>(kernel_name));
+    if (kernel != "DumpDataInfo") {
+      if (std::string(__FUNCTION__) == g_runtime_stub_mock) {
+        return -1;
+      }
+      if (kernel == "CheckKernelSupported") {
+        const auto *ptr = reinterpret_cast<const CheckKernelSupportedConfig *>(args->args);
+        *(reinterpret_cast<int32_t *>(reinterpret_cast<uintptr_t>(ptr->checkResultAddr))) = 0;
+      }
+      return RT_ERROR_NONE;
+    }
     GE_ASSERT_NOTNULL(args->args);
     size_t args_pos = sizeof(aicpu::AicpuParamHead);
     auto proto_arg = *reinterpret_cast<const uint64_t *>(reinterpret_cast<const uint8_t *>(args->args) + args_pos);

@@ -2106,8 +2106,11 @@ Status ModelManager::LaunchKernelCustAicpuSo(const std::string &kernel_name) {
 
   constexpr uint32_t batch_args_size = static_cast<uint32_t>(sizeof(BatchLoadOpFromBufArgs));
   GE_CHK_RT(rtStreamCreate(&stream, 0));
-  GE_CHK_RT(rtCpuKernelLaunch(nullptr, kernel_name.c_str(), 1U, static_cast<void *>(&batch_cust_so),
-                              batch_args_size, nullptr, stream));
+  rtArgsEx_t args_info = {};
+  args_info.args = const_cast<void *>(static_cast<void *>(&batch_cust_so));
+  args_info.argsSize = batch_args_size;
+  GE_CHK_RT(rtCpuKernelLaunchWithFlag(nullptr,
+      kernel_name.c_str(), 1U, &args_info, nullptr, stream, RT_KERNEL_DEFAULT));
 
   GE_CHK_RT_RET(rtStreamSynchronize(stream));
   GELOGI("Cpu kernel launch task success.");
@@ -2414,7 +2417,11 @@ Status ModelManager::LaunchKernelCheckAicpuOp(const std::vector<std::string> &ai
   GE_MAKE_GUARD(stream_guard, [&stream]() {
     GE_CHK_RT(rtStreamDestroy(stream));
   });
-  GE_CHK_RT(rtCpuKernelLaunch(nullptr, kernel_name.c_str(), 1U, args.get(), args_size, nullptr, stream));
+  rtArgsEx_t args_info = {};
+  args_info.args = const_cast<void *>(static_cast<void *>(args.get()));
+  args_info.argsSize = args_size;
+  GE_CHK_RT(rtCpuKernelLaunchWithFlag(nullptr,
+      kernel_name.c_str(), 1U, &args_info, nullptr, stream, RT_KERNEL_DEFAULT));
 
   GE_CHK_RT_RET(rtStreamSynchronize(stream));
 

@@ -10,7 +10,6 @@
 #include <string>
 #include <map>
 #include <queue>
-
 #include "securec.h"
 #include "aicpu/aicpu_schedule/aicpu_op_type_list.h"
 #include "mmpa/mmpa_api.h"
@@ -327,14 +326,16 @@ rtError_t RuntimeStub::rtMemQueueEnQueue(int32_t dev_id, uint32_t qid, void *mem
   return 0;
 }
 
-rtError_t RuntimeStub::rtCpuKernelLaunch(const void *so_name, const void *kernel_name, uint32_t block_dim, const void *args,
-                            uint32_t args_size, rtSmDesc_t *sm_desc, rtStream_t stream) {
+rtError_t RuntimeStub::rtCpuKernelLaunchWithFlag(const void *soName, const void *kernelName,
+                                                 uint32_t blockDim, const rtArgsEx_t *args,
+                                                 rtSmDesc_t *smDesc, rtStream_t stream,
+                                                 uint32_t flags) {
   if (std::string(__FUNCTION__) == g_runtime_stub_mock) {
     return -1;
   }
-  std::string kernel(reinterpret_cast<const char *>(kernel_name));
+  std::string kernel(reinterpret_cast<const char *>(kernelName));
   if (kernel == "CheckKernelSupported") {
-    const auto *ptr = reinterpret_cast<const CheckKernelSupportedConfig *>(args);
+    const auto *ptr = reinterpret_cast<const CheckKernelSupportedConfig *>(args->args);
     *(reinterpret_cast<int32_t *>(reinterpret_cast<uintptr_t>(ptr->checkResultAddr))) = 0;
   }
   return RT_ERROR_NONE;
@@ -1075,11 +1076,6 @@ rtError_t rtSetExceptionExtInfo(const rtArgsSizeInfo_t *const sizeInfo) {
   return ge::RuntimeStub::GetInstance()->rtSetExceptionExtInfo(sizeInfo);
 }
 
-rtError_t rtCpuKernelLaunch(const void *so_name, const void *kernel_name, uint32_t block_dim, const void *args,
-                            uint32_t args_size, rtSmDesc_t *sm_desc, rtStream_t stream) {
-  return ge::RuntimeStub::GetInstance()->rtCpuKernelLaunch(so_name, kernel_name, block_dim, args, args_size, sm_desc, stream);
-}
-
 rtError_t rtModelGetTaskId(void *handle, uint32_t *task_id, uint32_t *stream_id) {
   if (std::string(__FUNCTION__) == g_runtime_stub_mock) {
     return -1;
@@ -1448,11 +1444,6 @@ rtError_t rtAicpuKernelLaunchExWithArgs(uint32_t kernelType, const char *opName,
                                         rtStream_t stream, uint32_t flags) {
   return ge::RuntimeStub::GetInstance()->rtAicpuKernelLaunchExWithArgs(kernelType, opName, blockDim, argsInfo,
                                                                        smDesc, stream, flags);
-}
-
-rtError_t rtAicpuKernelLaunch(const rtKernelLaunchNames_t *launchNames, uint32_t blockDim, const void *args,
-                              uint32_t argSize, rtSmDesc_t *smDesc, rtStream_t stream) {
-  return RT_ERROR_NONE;
 }
 
 rtError_t rtSetDeviceIdByGeModelIdx(uint32_t modelIdx, uint32_t deviceId) {

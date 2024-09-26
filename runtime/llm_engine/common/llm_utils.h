@@ -111,6 +111,8 @@ class LLMUtils {
 
   static bool ParseEnableSwitchRole(const std::map<ge::AscendString, ge::AscendString> &options);
 
+  static ge::Status ParseEnableBufCfg(const std::map<ge::AscendString, ge::AscendString> &options, bool &enable);
+
   static std::string DebugString(const CacheKey &cache_key);
 
   static std::string AddModelPpClosure(const FlowGraphManager &flow_graph_manager, const size_t model_id,

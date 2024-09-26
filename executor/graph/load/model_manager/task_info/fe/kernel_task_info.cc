@@ -2368,6 +2368,7 @@ Status KernelTaskInfo::AssembleKernelNamesAndLaunch() {
   SetTaskTag(op_name.c_str());
   args_ex_.args = args_;
   args_ex_.argsSize = args_size_;
+  args_ex_.isNoNeedH2DCopy = 1;
   // blockDim is reserved parameter, set to 1
   GE_CHK_RT_RET(rtAicpuKernelLaunchWithFlag(PtrToPtr<void, rtKernelLaunchNames_t>(kernel_name_arg_), block_dim_,
                                             &args_ex_, nullptr, stream_, dump_flag_));
@@ -2382,6 +2383,7 @@ Status KernelTaskInfo::LaunchAicpuKernelWithArgs() {
   aicpu_args_ex_.kernelOffsetInfoPtr = nullptr;
   aicpu_args_ex_.hostInputInfoNum = 0U;
   aicpu_args_ex_.kernelOffsetInfoNum = 0U;
+  aicpu_args_ex_.isNoNeedH2DCopy = 1;
 
   uint32_t flag = RT_KERNEL_DEFAULT;
   if (kernel_type_ == ccKernelType::CUST_AI_CPU) {

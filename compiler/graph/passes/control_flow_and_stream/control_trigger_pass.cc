@@ -486,23 +486,11 @@ Status ControlTriggerPass::FindPredInput(const NodePtr &switch_node) {
   }
 
   InDataAnchorPtr in_cond_anchor = switch_node->GetInDataAnchor(SWITCH_PRED_INPUT);
-  if (in_cond_anchor == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Index:%d in anchor of switch_node:%s(%s) is nullptr, check invalid",
-                       SWITCH_PRED_INPUT,
-                       switch_node->GetName().c_str(), switch_node->GetType().c_str());
-    GELOGE(INTERNAL_ERROR, "[Get][InDataAnchor] Index:%d in anchor of switch_node:%s(%s) is nullptr",
-           SWITCH_PRED_INPUT, switch_node->GetName().c_str(), switch_node->GetType().c_str());
-    return INTERNAL_ERROR;
-  }
+  GE_CHECK_NOTNULL(in_cond_anchor, "Index:%u in anchor of switch_node:%s(%s) is nullptr, check invalid",
+                   SWITCH_PRED_INPUT, switch_node->GetName().c_str(), switch_node->GetType().c_str());
   OutDataAnchorPtr pred_cond_anchor = in_cond_anchor->GetPeerOutAnchor();
-  if (pred_cond_anchor == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Index:%d in anchor of switch_node:%s(%s), it's peer anchor is nullptr, "
-                       "check invalid", SWITCH_PRED_INPUT,
-                       switch_node->GetName().c_str(), switch_node->GetType().c_str());
-    GELOGE(INTERNAL_ERROR, "Index:%d in anchor of switch_node:%s(%s), it's peer anchor is nullptr",
-           SWITCH_PRED_INPUT, switch_node->GetName().c_str(), switch_node->GetType().c_str());
-    return INTERNAL_ERROR;
-  }
+  GE_CHECK_NOTNULL(pred_cond_anchor, "Index:%u in anchor of switch_node:%s(%s), it's peer anchor is nullptr, "
+                   "check invalid", SWITCH_PRED_INPUT, switch_node->GetName().c_str(), switch_node->GetType().c_str());
 
   switch_cond_map_[switch_node] = pred_cond_anchor->GetOwnerNode();
   return SUCCESS;

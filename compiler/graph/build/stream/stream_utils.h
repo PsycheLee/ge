@@ -34,8 +34,8 @@ struct Subgraph {
 
   SubgraphPtr reused_subgraph = nullptr;
 
-  Subgraph(const SubGraphInfo &subgraph_info, const EngineConf &engine_conf)
-      : subgraph_info(subgraph_info), engine_conf(engine_conf) {}
+  Subgraph(const SubGraphInfo &sub_info, const EngineConf &conf)
+      : subgraph_info(sub_info), engine_conf(conf) {}
 };
 
 class StreamUtils {

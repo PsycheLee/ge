@@ -64,9 +64,8 @@ class RuntimeStub {
   }
   virtual rtError_t rtCpuKernelLaunchWithFlag(const void *soName, const void *kernelName, uint32_t blockDim,
                                                 const rtArgsEx_t *args, rtSmDesc_t *smDesc, rtStream_t stream,
-                                                uint32_t flags) {
-    return RT_ERROR_NONE;
-  }
+                                                uint32_t flags);
+
   virtual rtError_t rtAicpuKernelLaunchWithFlag(const rtKernelLaunchNames_t *launchNames, uint32_t blockDim,
                                                   const rtArgsEx_t *args, rtSmDesc_t *smDesc, rtStream_t stream,
                                                   uint32_t flags) {
@@ -180,9 +179,6 @@ class RuntimeStub {
   virtual rtError_t rtMbufGetPrivInfo(rtMbufPtr_t mbuf, void **priv, uint64_t *size);
 
   virtual rtError_t rtMemQueueEnQueue(int32_t dev_id, uint32_t qid, void *mem_buf);
-
-  virtual rtError_t rtCpuKernelLaunch(const void *so_name, const void *kernel_name, uint32_t block_dim,
-                                      const void *args, uint32_t args_size, rtSmDesc_t *sm_desc, rtStream_t stream);
 
   virtual rtError_t rtGeneralCtrl(uintptr_t *ctrl, uint32_t num, uint32_t type);
 
