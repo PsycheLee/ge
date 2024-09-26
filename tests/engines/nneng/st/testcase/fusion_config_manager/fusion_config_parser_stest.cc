@@ -172,7 +172,7 @@ TEST_F(STestFusionConfigParser, fusion_switch_fail1) {
   ge::GetThreadLocalContext().graph_options_[ge::FUSION_SWITCH_FILE] =
       GetCodeDir() + "/tests/engines/nneng/st/testcase/fusion_config_manager/custom_config/fusion_switch.cfg";
   FusionConfigParserPtr fusionConfigParserPtr = std::make_unique<FusionConfigParser>(fe::AI_CORE_NAME);
-  fusionConfigParserPtr->ParseFusionConfigFile();
+  EXPECT_EQ(fusionConfigParserPtr->ParseFusionConfigFile(), FAILED);
 }
 
 TEST_F(STestFusionConfigParser, fusion_switch_fail2) {
@@ -184,8 +184,11 @@ TEST_F(STestFusionConfigParser, fusion_switch_fail2) {
   nlohmann::json custom_fusion_config_json;
   std::map<std::string, std::string> error_key_map;
   std::map<string, bool> old_fusion_switch_map;
-  fusionConfigParserPtr->VerifyAndParserCustomFile("./::test", custom_fusion_config_json, old_fusion_switch_map);
-  fusionConfigParserPtr->VerifyAndParserCustomFile("test", custom_fusion_config_json, old_fusion_switch_map);
+  EXPECT_NE(
+      fusionConfigParserPtr->VerifyAndParserCustomFile("./::test", custom_fusion_config_json, old_fusion_switch_map),
+      SUCCESS);
+  EXPECT_NE(fusionConfigParserPtr->VerifyAndParserCustomFile("test", custom_fusion_config_json, old_fusion_switch_map),
+            SUCCESS);
 }
 
 TEST_F(STestFusionConfigParser, fusion_switch_05) {

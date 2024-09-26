@@ -185,5 +185,5 @@ TEST_F(TRANS_NODE_REFORMAT_GENERATOR_STEST, InsertTransDataNode)
   const int64_t impl_type = 1;
   std::vector<std::pair<int64_t, int64_t>> range_value = {{1, 1}, {2, 2}, {3, 5}, {6, 8}, {1, 7}, {32, 32}};
   std::vector<std::pair<int64_t, int64_t>> nd_value = {{1, 1}, {2, 2}, {3, 5}, {6, 8}, {1, 7}, {32, 32}};
-  (void)RangeTransferAccordingToFormat ::GetFzWinoRangeByAxisValue(new_range, impl_type, range_value, nd_value);
+  EXPECT_EQ(RangeTransferAccordingToFormat ::GetFzWinoRangeByAxisValue(new_range, impl_type, range_value, nd_value), fe::SUCCESS);
 }

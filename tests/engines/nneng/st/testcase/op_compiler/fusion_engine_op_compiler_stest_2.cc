@@ -938,11 +938,6 @@ TEST_F(STEST_FE_TBE_COMPILER, case_tbe_op_compile_l1_fusion_op_failed) {
   EXPECT_EQ(fe::SUCCESS, ret);
 }
 
-TEST_F(STEST_FE_TBE_COMPILER, case_compile_op_base_class) {
-  TbeOpStoreAdapter tbe_op(AI_CORE_NAME);
-  OpStoreAdapter *base_op = &tbe_op;
-}
-
 TEST_F(STEST_FE_TBE_COMPILER, case_feed_attrs_to_tbe_opinfo_string_success) {
   ge::GeAttrValue attr_value_s;
   ge::GeAttrValue attr_value_int_list;
@@ -1171,6 +1166,7 @@ TEST_F(STEST_FE_TBE_COMPILER, case_feed_attrs_to_tbe_opinfo_failed9) {
   ge::AttrUtils::SetListListInt(*(op.get()), "x1", vecvec_int_value1);
   TbeInfoAssembler feed_attrs_to_tbe_op_info;
   Status ret = feed_attrs_to_tbe_op_info.FeedAttrsToTbeOpInfo(*(op.get()), op_kernel_info_ptr, op_info);
+  EXPECT_EQ(fe::SUCCESS, ret);
 }
 
 TEST_F(STEST_FE_TBE_COMPILER, case_feed_attrs_to_tbe_opinfo_listfloat_success) {

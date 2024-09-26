@@ -1081,8 +1081,7 @@ TEST_F(configuration_st, OpCustomizeDtype_002)
   EXPECT_EQ(bres, false);
 }
 
-TEST_F(configuration_st, OpCustomizeDtype_003)
-{
+TEST_F(configuration_st, OpCustomizeDtype_003) {
   Configuration config(fe::AI_CORE_NAME);
   map<string, string> options;
   std::string tmp = "";
@@ -1091,7 +1090,7 @@ TEST_F(configuration_st, OpCustomizeDtype_003)
   PlatformUtils::Instance().soc_version_ = soc_version;
   options.emplace(ge::PRECISION_MODE, ALLOW_FP32_TO_FP16);
   options.insert(std::make_pair("ge.customizeDtypes", GetCodeDir() + "/tests/engines/nneng/ut/stub/asdad"));
-  config.Initialize(options);
+  EXPECT_EQ(config.Initialize(options), fe::FAILED);
 }
 
 TEST_F(configuration_st, OpCustomizeDtype_004)

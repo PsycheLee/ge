@@ -576,7 +576,7 @@ TEST_F(fixpipe_addinputstrategy_st, DoAddInput25_001) {
   prelu_node->GetOpDesc()->AddInputDesc(out_desc2);
   quant_node->GetOpDesc()->AddInputDesc(out_desc1);
   quant_node->GetOpDesc()->AddInputDesc(out_desc2);
-
+  EXPECT_NE(prelu_node->GetOpDesc()->GetInputDescPtr(0), prelu_node->GetOpDesc()->GetInputDescPtr(1));
   ge::Format format1 = static_cast<ge::Format>(ge::GetFormatFromC0(ge::FORMAT_NC1HWC0, 6));
   ge::Format format2 = static_cast<ge::Format>(ge::GetFormatFromC0(ge::FORMAT_NC1HWC0, 6));
   prelu_node->GetOpDesc()->MutableInputDesc(1)->SetFormat(format1);
@@ -609,7 +609,7 @@ TEST_F(fixpipe_addinputstrategy_st, DoAddInput25_002) {
   prelu_node->GetOpDesc()->AddInputDesc(out_desc2);
   quant_node->GetOpDesc()->AddInputDesc(out_desc1);
   quant_node->GetOpDesc()->AddInputDesc(out_desc2);
-
+  EXPECT_NE(prelu_node->GetOpDesc()->GetInputDescPtr(0), prelu_node->GetOpDesc()->GetInputDescPtr(1));
   ge::Format format1 = static_cast<ge::Format>(ge::GetFormatFromC0(ge::FORMAT_NC1HWC0, 6));
   ge::Format format2 = static_cast<ge::Format>(ge::GetFormatFromC0(ge::FORMAT_NC1HWC0, 8));
   prelu_node->GetOpDesc()->MutableInputDesc(1)->SetFormat(format1);
@@ -642,7 +642,7 @@ TEST_F(fixpipe_addinputstrategy_st, DoAddInput25_003) {
   prelu_node->GetOpDesc()->AddInputDesc(out_desc2);
   quant_node->GetOpDesc()->AddInputDesc(out_desc1);
   quant_node->GetOpDesc()->AddInputDesc(out_desc2);
-
+  EXPECT_NE(prelu_node->GetOpDesc()->GetInputDescPtr(0), prelu_node->GetOpDesc()->GetInputDescPtr(1));
   ge::Format format1 = static_cast<ge::Format>(ge::GetFormatFromC0(ge::FORMAT_NC1HWC0, 6));
   ge::Format format2 = static_cast<ge::Format>(ge::GetFormatFromC0(ge::FORMAT_NC1HWC0, 8));
   prelu_node->GetOpDesc()->MutableInputDesc(1)->SetFormat(format1);
@@ -675,7 +675,7 @@ TEST_F(fixpipe_addinputstrategy_st, DoAddInput25_004) {
   setquantscale_opdesc->AddInputDesc(tensor_desc);
   setquantscale_opdesc->AddInputDesc(tensor_desc2);
   auto setquantscale_node = graph->AddNode(setquantscale_opdesc);
-
+  EXPECT_NE(setquantscale_node->GetOpDesc()->GetOutputDescPtr(0), setquantscale_node->GetOpDesc()->GetInputDescPtr(1));
   m_testpass.UpdateQuantScaleNodeShape(setquantscale_node);
 }
 

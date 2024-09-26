@@ -1052,7 +1052,7 @@ TEST_F(UBFUSION_ST, for_coverage)
   shared_ptr <BufferFusion> graph_builder(new BufferFusion(graph_comm_ptr,
                                                            fusion_priority_mgr_ptr, nullptr));
   graph_builder->SetEngineName(fe::AI_CORE_NAME);
-  graph_builder->MatchFusionPattern(*model_graph);
+  EXPECT_EQ(fe::SUCCESS, graph_builder->MatchFusionPattern(*model_graph));
   cout << "=======================graph=============================" << endl;
   PrintGraph(model_graph);
   int64_t scope_id1 = 0;
@@ -3652,10 +3652,10 @@ TEST_F(UBFUSION_ST, fusion_test_tefusion_bifurcated_with_circle_nesting2)
 
     // find sub-graphs that match UB fusion pattern
     //ComputeGraphPtr origin_graph_ptr = std::make_shared<ComputeGraph>(*model_graph);
-    sub_graph_optimizer_ptr->MatchFusionPatternFromGraph(*model_graph);
+    EXPECT_EQ(sub_graph_optimizer_ptr->MatchFusionPatternFromGraph(*model_graph), fe::SUCCESS);
 
     // create fused Graph, and merge matched sub-graphs into fusion ops
-    sub_graph_optimizer_ptr->BuildFusionGraph(*model_graph);
+    EXPECT_EQ(sub_graph_optimizer_ptr->BuildFusionGraph(*model_graph), fe::SUCCESS);
 
     uint32_t id = 0;
 
@@ -3753,7 +3753,7 @@ TEST_F(UBFUSION_ST, create_original_fusion_op_graph) {
 
   vector<ge::NodePtr> fus_nodelist;
   fus_nodelist.push_back(relu_node1);
-
+  EXPECT_EQ(fus_nodelist.empty(), false);
   std::shared_ptr<GraphComm> graph_comm_ptr = std::make_shared<GraphComm>(AI_CORE_NAME);
   std::unique_ptr<FusionGraphMerge> ub_fusion_graph_merge_ptr_ =
           std::unique_ptr<FusionGraphMerge>(new (std::nothrow) UBFusionGraphMerge(SCOPE_ID_ATTR, graph_comm_ptr));
@@ -3934,6 +3934,7 @@ TEST_F(UBFUSION_ST, change_scope_id_test) {
 TEST_F(UBFUSION_ST, test_vector_core_buffer_fusion) {
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test");
   RunUbFusion(graph, fe::VECTOR_CORE_NAME);
+  EXPECT_EQ(graph->GetDirectNode().size(), 0);
 }
 
 TEST_F(UBFUSION_ST, test_get_fusion_nodes) {
@@ -4128,7 +4129,7 @@ TEST_F(UBFUSION_ST, outputInplaceAbilityx0) {
   graph_common->Initialize();
   auto fusion_graph_merge_ptr =
       std::make_shared<FusionGraphMerge>("fusion_scope", graph_common);
-  fusion_graph_merge_ptr->MergeEachFusionNode(*graph, fus_nodelist);
+  EXPECT_EQ(fusion_graph_merge_ptr->MergeEachFusionNode(*graph, fus_nodelist), fe::SUCCESS);
 }
 
 TEST_F(UBFUSION_ST, outputInplaceAbilityx01) {
@@ -4224,7 +4225,7 @@ TEST_F(UBFUSION_ST, outputInplaceAbilityx01) {
   graph_common->Initialize();
   auto fusion_graph_merge_ptr =
       std::make_shared<FusionGraphMerge>("fusion_scope", graph_common);
-  fusion_graph_merge_ptr->MergeEachFusionNode(*graph, fus_nodelist);
+  EXPECT_EQ(fusion_graph_merge_ptr->MergeEachFusionNode(*graph, fus_nodelist), fe::SUCCESS);
 }
 
 

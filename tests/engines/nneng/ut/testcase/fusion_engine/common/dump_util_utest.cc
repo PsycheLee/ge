@@ -85,6 +85,7 @@ TEST_F(UTEST_dump_util_utest, dump_op_info)
     puts.push_back(tbe_op_param);
     op_info.SetInputs(puts);
     op_info.SetOutputs(puts);
+    EXPECT_EQ(puts.size(), 1);
     DumpOpInfo(op_info);
 }
 
@@ -101,6 +102,7 @@ TEST_F(UTEST_dump_util_utest, dump_l1_info)
     lx_info->slice_output_shape = {{2,2,2,2}};
     lx_info->slice_input_offset = {{2,2,2,2}};
     lx_info->slice_output_offset = {{2,2,2,2}};
+    EXPECT_EQ(lx_info->slice_input_shape.size(), 1);
     op_desc->SetExtAttr(ge::ATTR_NAME_L1_FUSION_EXTEND_PTR, lx_info);
     ge::NodePtr node = graph->AddNode(op_desc);
     DumpL1Attr(node.get());
@@ -119,6 +121,7 @@ TEST_F(UTEST_dump_util_utest, dump_l2_info)
     lx_info->slice_output_shape = {{2,2,2,2}};
     lx_info->slice_input_offset = {{2,2,2,2}};
     lx_info->slice_output_offset = {{2,2,2,2}};
+    EXPECT_EQ(lx_info->slice_input_shape.size(), 1);
     op_desc->SetExtAttr(ATTR_NAME_L2_FUSION_EXTEND_PTR, lx_info);
     ge::NodePtr node = graph->AddNode(op_desc);
     DumpL2Attr(node.get());

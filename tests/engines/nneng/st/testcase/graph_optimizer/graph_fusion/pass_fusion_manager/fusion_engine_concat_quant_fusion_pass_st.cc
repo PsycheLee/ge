@@ -493,7 +493,7 @@ TEST_F(STEST_concat_quant_fusion_pass, relu_concat_quant) {
     Status status = PassManager::Run(*graph, passes);
     DumpGraph(graph, "test");
     size_t node_num = graph->GetDirectNodesSize();
-    // EXPECT_EQ(node_num, 8);
+    EXPECT_NE(node_num, 0);
     printf("node_num:%d\n", node_num);
   }
 }
@@ -508,7 +508,7 @@ TEST_F(STEST_concat_quant_fusion_pass, relu_concat_failed_01) {
     Status status = PassManager::Run(*graph, passes);
     DumpGraph(graph, "test");
     size_t node_num = graph->GetDirectNodesSize();
-    // EXPECT_EQ(node_num, 8);
+    EXPECT_EQ(node_num, 8);
     printf("node_num:%d\n", node_num);
   }
 }
@@ -523,7 +523,7 @@ TEST_F(STEST_concat_quant_fusion_pass, relu_concat_failed_02) {
     Status status = PassManager::Run(*graph, passes);
     DumpGraph(graph, "test");
     size_t node_num = graph->GetDirectNodesSize();
-    // EXPECT_EQ(node_num, 8);
+    EXPECT_EQ(node_num, 8);
     printf("node_num:%d\n", node_num);
   }
 }

@@ -312,7 +312,8 @@ TEST_F(FFTSTaskBuilderAdapterSTest, gen_mix_l2_taskdef) {
   vector<void *> input_addrs(2, nullptr);
   vector<void *> output_addrs(1, nullptr);
   ffts_task_builder_adapter_ptr->FeedArgsInfo(domi::ArgsInfo_ArgsType_INPUT, domi::ArgsInfo_ArgsFormat_DIRECT_ADDR, 0);
-  ffts_task_builder_adapter_ptr->FeedArgsInfo(domi::ArgsInfo_ArgsType_INPUT, domi::ArgsInfo_ArgsFormat_DIRECT_ADDR, 0xFFFFFFFFU);
+  ffts_task_builder_adapter_ptr->FeedArgsInfo(domi::ArgsInfo_ArgsType_INPUT, domi::ArgsInfo_ArgsFormat_DIRECT_ADDR,
+                                              0xFFFFFFFFU);
   ffts_task_builder_adapter_ptr->FeedArgsInfo(domi::ArgsInfo_ArgsType_INPUT, domi::ArgsInfo_ArgsFormat_DIRECT_ADDR, 1);
   ffts_task_builder_adapter_ptr->FeedArgsInfo(domi::ArgsInfo_ArgsType_OUTPUT, domi::ArgsInfo_ArgsFormat_DIRECT_ADDR, 0);
   FftsTaskBuilderPtr ffts_task_builder = std::make_shared<FftsTaskBuilder>();
@@ -327,7 +328,7 @@ TEST_F(FFTSTaskBuilderAdapterSTest, gen_mix_l2_taskdef) {
   node->GetOpDesc()->AppendIrOutput("__output0", ge::kIrOutputRequired);
   std::vector<uint32_t> output_type_list = {0};
   (void)ge::AttrUtils::SetListInt(node->GetOpDesc(), kOutputParaTypeList, output_type_list);
-  ffts_task_builder->GenMixL2CtxDef(node->GetOpDesc(), ctx);
+  EXPECT_EQ(ffts_task_builder->GenMixL2CtxDef(node->GetOpDesc(), ctx), fe::SUCCESS);
 }
 
 TEST_F(FFTSTaskBuilderAdapterSTest, gen_dyn_and_opt_mix_l2_taskdef) {

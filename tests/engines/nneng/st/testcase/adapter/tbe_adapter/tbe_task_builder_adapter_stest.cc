@@ -739,6 +739,7 @@ TEST_F(STEST_TbeTaskBuilderAdapter, set_input_addr_from_database) {
   ge::OpDescPtr op_desc_ = std::make_shared<OpDesc>("test", "test");
   (void)ge::AttrUtils::SetInt(op_desc_, "_tensor_memory_type", -1);
   adapter_->SetInputAddrFromDataBase(input_index, input_offset);
+  EXPECT_EQ(adapter_->input_addrs_.empty(), false);
 }
 
 TEST_F(STEST_TbeTaskBuilderAdapter, coverage_01) {
@@ -753,7 +754,9 @@ TEST_F(STEST_TbeTaskBuilderAdapter, coverage_01) {
   uint32_t l2_args_size;
   uint32_t workspace_num;
 
-  adapter_->SaveTeCoreL2FlowDataForL2Fusion(input_num, output_num, cur_ptr, xx, yy, tel2ctrl, l2_args_size, workspace_num);
+  EXPECT_NE(adapter_->SaveTeCoreL2FlowDataForL2Fusion(input_num, output_num, cur_ptr, xx, yy, tel2ctrl, l2_args_size,
+                                                      workspace_num),
+            fe::SUCCESS);
 }
 
 TEST_F(STEST_TbeTaskBuilderAdapter, coverage_02) {
@@ -778,8 +781,10 @@ TEST_F(STEST_TbeTaskBuilderAdapter, coverage_02) {
   int32_t workspace_num = 1;
   domi::TaskDef task_def;
 
-  adapter_->DealKernelLaunchForL2Fusion(input_num, output_num, cur_ptr, xx, yy, tel2ctrl, args_size, l2_args_size,
-      stub_dev_func, core_dim, tmp_buf, workspace_num, task_def);
+  EXPECT_EQ(
+      adapter_->DealKernelLaunchForL2Fusion(input_num, output_num, cur_ptr, xx, yy, tel2ctrl, args_size, l2_args_size,
+                                            stub_dev_func, core_dim, tmp_buf, workspace_num, task_def),
+      fe::SUCCESS);
   delete []ptr;
 }
 
@@ -806,9 +811,11 @@ TEST_F(STEST_TbeTaskBuilderAdapter, coverage_02_1) {
   domi::TaskDef task_def;
 
   ge::AttrUtils::SetStr(adapter_->node_.GetOpDesc(), ATTR_NAME_KERNEL_LIST_FIRST_NAME, "test");
-  adapter_->DealKernelLaunchForL2Fusion(input_num, output_num, cur_ptr, xx, yy, tel2ctrl, args_size, l2_args_size,
-      stub_dev_func, core_dim, tmp_buf, workspace_num, task_def);
-  delete []ptr;
+  EXPECT_EQ(
+      adapter_->DealKernelLaunchForL2Fusion(input_num, output_num, cur_ptr, xx, yy, tel2ctrl, args_size, l2_args_size,
+                                            stub_dev_func, core_dim, tmp_buf, workspace_num, task_def),
+      fe::SUCCESS);
+  delete[] ptr;
 }
 
 TEST_F(STEST_TbeTaskBuilderAdapter, init_input) {
