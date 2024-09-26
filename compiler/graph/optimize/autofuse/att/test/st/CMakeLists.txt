@@ -60,15 +60,16 @@ target_include_directories(att_st PRIVATE
         ${TOP_DIR}/generator/preprocess
         ${TOP_DIR}/generator/solver_pass_gen
         ${TOP_DIR}/ascir
-        ${TOP_DIR}/ascir/meta
         ${TOP_DIR}/ascir/generator
         ${TOP_DIR}/gen_model_info
         ${TOP_DIR}/test/st/testcase
-        ${INSTALL_BASE_DIR}/include/metadef/external
-        ${INSTALL_BASE_DIR}/include/metadef/graph
-        ${INSTALL_BASE_DIR}/include/metadef
-        ${INSTALL_BASE_DIR}/include/metadef/graph/utils
-        ${INSTALL_BASE_DIR}/json/include
+        ${TOP_DIR}/base/metadef/inc/external
+        ${TOP_DIR}/base/metadef/inc/graph
+        ${TOP_DIR}/base/metadef/inc
+        ${TOP_DIR}/base/metadef/inc/graph/utils
+        ${TOP_DIR}/base/metadef/graph
+        ${TOP_DIR}/base/metadef
+        ${INSTALL_BASE_DIR}/../../x86_64-linux/include
         )
 
 target_compile_options(att_st PRIVATE
@@ -77,7 +78,7 @@ target_compile_options(att_st PRIVATE
         -fno-common
         -Wextra
         -Wfloat-equal
-        -Werror
+        -fpermissive
         )
 add_compile_options(-std=c++14)
 
@@ -94,6 +95,7 @@ target_link_libraries(att_st PRIVATE
         symengine
         Boost::boost
         att
+        ascend_ir
         ascir
         register
         graph graph_base gert

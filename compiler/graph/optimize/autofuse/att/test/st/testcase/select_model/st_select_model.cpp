@@ -29,13 +29,13 @@ class SelectModelST : public ::testing::Test {
 };
 
 TEST_F(SelectModelST, st_test_select_model) {
-  std::vector<ascir::Graph> graphs;
+  std::vector<ge::AscGraph> graphs;
   std::string json_info;
   TilingModelInfo model_info_list;
   TilingCodeGenConfig config;
   TilingCodeGenerator generator;
-  ascir::Graph graph1("graph1");
-  ascir::Graph graph2("graph2");
+  ge::AscGraph graph1("graph1");
+  ge::AscGraph graph2("graph2");
 
   FaBeforeAutoFuse(graph1);
   FaAfterSchedulerSplitBlockFirst(graph1);
@@ -47,7 +47,7 @@ TEST_F(SelectModelST, st_test_select_model) {
 
   graphs.emplace_back(graph1);
   graphs.emplace_back(graph2);
-  GeneralModelInfo(graphs, model_info_list);
+  GenerateModelInfo(graphs, model_info_list);
 
   config.path = "./";
   config.type = TilingImplType::HIGH_PERF;

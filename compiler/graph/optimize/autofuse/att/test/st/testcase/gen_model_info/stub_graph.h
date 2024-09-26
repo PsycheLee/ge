@@ -2,12 +2,11 @@
 #define STUB_GRAPH_H_
 #include "gen_model_info.h"
 #include "ascir_ops.h"
-#include "ascir_utils.h"
-using namespace ascir::ops;
+
 namespace att {
-void FaBeforeAutoFuse(ascir::Graph &graph);
-void FaAfterSchedulerSplitBlockFirst(ascir::Graph &graph);
-void FaAfterScheduler(ascir::Graph &graph);
-void FaAfterQueBufAlloc(ascir::Graph &graph);
+void FaBeforeAutoFuse(ge::AscGraph &graph);
+void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph);
+void FaAfterScheduler(ge::AscGraph &graph);
+void FaAfterQueBufAlloc(ge::AscGraph &graph);
 }
 #endif

@@ -36,8 +36,8 @@ constexpr uint32_t kVarType = 2U;
 constexpr uint32_t kDefaultAlignValue = 1U;
 const std::string kModelInfoFilePath = "./";
 
-Status GeneralModelInfo(const ascir::Graph &graph, ModelInfo &model_info, TuningSpacePtr &tuning_space,
-                        const uint32_t tiling_case_id) {
+Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, TuningSpacePtr &tuning_space,
+                         const uint32_t tiling_case_id) {
   model_info.tiling_case_id = tiling_case_id;
   // step1: get tuningspace from compute graph
   ATT_CHECK_NOTNULL(tuning_space, "Create tuning space failed.");
@@ -60,6 +60,7 @@ Status GeneralModelInfo(const ascir::Graph &graph, ModelInfo &model_info, Tuning
   std::vector<PassFunc> pass_funcs;
   ATTPassMgr::Instance().GetPassList(pass_funcs);
   for (auto &pass_func : pass_funcs) {
+    ATT_CHECK_NOTNULL(pass_func, "Get pass func failed.");
     std::map<std::string, std::string> config_str;
     if (!pass_func(tuning_space, config_str)) {
       ATTLOGE(FAILED, "Run pass failed.");
@@ -78,14 +79,14 @@ Status GeneralModelInfo(const ascir::Graph &graph, ModelInfo &model_info, Tuning
   return SUCCESS;
 }
 
-Status GeneralModelInfo(const std::vector<ascir::Graph> &graph_list,
-                        std::vector<ModelInfo> &model_info_list) {
+Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list,
+                         std::vector<ModelInfo> &model_info_list) {
   uint32_t tiling_key = 0U;
-  // 这里打桩
   for (auto &graph : graph_list) {
     ModelInfo model_info;
     TuningSpacePtr tuning_space = MakeShared<TuningSpace>();
-    ATT_CHK_STATUS_RET(GeneralModelInfo(graph, model_info, tuning_space, tiling_key++), "General model info failed.");
+    ATT_CHECK_NOTNULL(tuning_space, "Make tuning space failed.");
+    ATT_CHK_STATUS_RET(GenerateModelInfo(graph, model_info, tuning_space, tiling_key++), "General model info failed.");
     model_info_list.emplace_back(model_info);
   }
   if (model_info_list.empty()) {
@@ -97,6 +98,7 @@ Status GeneralModelInfo(const std::vector<ascir::Graph> &graph_list,
 
 void to_json(nlohmann::json &j, const SymInfoPtr &arg) {
   if (arg == nullptr) {
+    ATTLOGW("sym info null.");
     return;
   }
   auto type = 0U;
@@ -112,16 +114,22 @@ void to_json(nlohmann::json &j, const SymInfoPtr &arg) {
   Expr max_value = IntImm(0);
   auto var_arg = std::dynamic_pointer_cast<SymVarInfo>(arg);
   std::pair<int64_t, int64_t> value_range;
+  std::string symbol_expr;
   if (var_arg != nullptr) {
     type = kVarType;
     max_value = var_arg->max_value;
     related_scope = var_arg->related_scope;
     align = var_arg->align;
     value_range = var_arg->value_range;
+    symbol_expr = arg->symbol_expr == nullptr ? "" : arg->symbol_expr->Str();
   }
-  j = nlohmann::json{
-    {"type", type},
-    {"symbol_expr", arg->symbol_expr->Str()},
+  if (max_value == nullptr) {
+    ATTLOGW("json info null.");
+    return;
+  }
+  j = nlohmann::json {
+    {"type", (type == kConstType) ? "const" : "var"},
+    {"symbol_expr", symbol_expr},
     {"const_value", const_value},
     {"max_value", max_value},
     {"related_scope", related_scope},
@@ -133,6 +141,7 @@ void to_json(nlohmann::json &j, const SymInfoPtr &arg) {
 
 void to_json(nlohmann::json &j, const std::shared_ptr<AttAxis> &arg) {
   if (arg == nullptr) {
+    ATTLOGW("axis att info null.");
     return;
   }
   std::string orig_axis;
@@ -145,7 +154,7 @@ void to_json(nlohmann::json &j, const std::shared_ptr<AttAxis> &arg) {
     from_axis += axis->name;
     from_axis += ",";
   }
-  j = nlohmann::json{
+  j = nlohmann::json {
     {"name", arg->name},
     {"axis_pos", arg->axis_pos},
     {"bind_multicore", arg->bind_multicore},
@@ -159,7 +168,7 @@ void to_json(nlohmann::json &j, const std::shared_ptr<AttAxis> &arg) {
 
 #ifdef OPEN_SPARSE
 void to_json(nlohmann::json &j, const SparseArg &arg) {
-  j = nlohmann::json{
+  j = nlohmann::json {
     {"name", arg.name},
     {"sparse_type", arg.sparse_group.sparse_type},
     {"group_id", arg.sparse_group.group_id},
@@ -172,15 +181,34 @@ void to_json(nlohmann::json &j, const SparseArg &arg) {
 
 #ifdef OPEN_ATT_CONFIG
 void to_json(nlohmann::json &j, const ATTConfig &info) {
-  j = nlohmann::json{
+  j = nlohmann::json {
     {"config_inputs", info.config_names},
     {"align_config", info.config_value},
   };
 }
 #endif
 
+
+void to_json(nlohmann::json &j, const HardwareDef &type) {
+  j = nlohmann::json {
+    {HardwareType2Str.at(type)},
+  };
+}
+
+void to_json(nlohmann::json &j, const AxisPosition &type) {
+  j = nlohmann::json {
+    {AxisType2Str.at(type)},
+  };
+}
+
+void to_json(nlohmann::json &j, const PipeType &type) {
+  j = nlohmann::json {
+    {PipeType2Str.at(type)},
+  };
+}
+
 void to_json(nlohmann::json &j, const ModelInfo &info) {
-  j = nlohmann::json{
+  j = nlohmann::json {
     {"tiling_case_id", info.tiling_case_id},
     {"hardware_cons", info.hardware_cons},
     {"eq_exprs", info.eq_exprs},
@@ -245,15 +273,16 @@ void DumpModelInfo(const std::vector<ModelInfo> &model_info_list, std::string du
   }
 }
 
-Status GeneralModelInfo(const std::vector<ascir::Graph> &graph_list, std::vector<ModelInfo> &model_info_list,
-                        const std::map<std::string, std::string> &options) {
+Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vector<ModelInfo> &model_info_list,
+                         const std::map<std::string, std::string> &options) {
   uint32_t tiling_key = 0U;
   // 这里打桩
   for (auto &graph : graph_list) {
     ModelInfo model_info;
     model_info.tiling_case_id = tiling_key;
     TuningSpacePtr tuning_space = MakeShared<TuningSpace>();
-    ATT_CHK_STATUS_RET(GeneralModelInfo(graph, model_info, tuning_space), "General model info failed.");
+    ATT_CHECK_NOTNULL(tuning_space, "Make tuning space failed.");
+    ATT_CHK_STATUS_RET(GenerateModelInfo(graph, model_info, tuning_space), "General model info failed.");
     if (options.find(kDumpDebugInfo) != options.end()) {
       SketchGenerator sketch_gen(graph, tuning_space);
       std::string sketch;

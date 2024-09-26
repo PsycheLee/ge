@@ -63,12 +63,11 @@ ModelInfo CreateModelInfo()
   model_info.arg_list.emplace_back(stepm);
   model_info.arg_list.emplace_back(basem);
   Optional test_optional;
-  test_optional.idx = 1U;
   test_optional.optional_name = "test";
   test_optional.data_type = "int32_t";
   test_optional.min_value = "1";
   test_optional.max_value = "100";
-  model_info.optional_atts.emplace_back(test_optional);
+  model_info.graph_input_infos.optional_atts[1U] = test_optional;
   
   // set n
   Expr expr_n = Var("n_size");

@@ -580,8 +580,8 @@ uint32_t ArgsManager::GetTilingCaseId() const {
   return tiling_case_id;
 }
 
-const std::vector<Optional>& ArgsManager::GetOptionalAtts() const {
-  return model_info_.optional_atts;
+const std::map<uint32_t, Optional>& ArgsManager::GetOptionalAtts() const {
+  return model_info_.graph_input_infos.optional_atts;
 }
 
 void ArgsManager::Reset() {

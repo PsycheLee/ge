@@ -40,7 +40,7 @@ class TestArgListManager : public ::testing::Test {
 
 TEST_F(TestArgListManager, case0)
 {
-  ascir::Graph graph("graph");
+  ge::AscGraph graph("graph");
   att::FaBeforeAutoFuse(graph);
   att::FaAfterScheduler(graph);
   att::FaAfterQueBufAlloc(graph);

@@ -21,7 +21,7 @@
 #include <vector>
 #include <map>
 #include "log.h"
-#include "ascir.h"
+#include "ascend_ir.h"
 #include "base_expr.h"
 #include "base_types.h"
 #include "error_code.h"
@@ -29,11 +29,11 @@
 #include "parser/tuning_space.h"
 
 namespace att {
-Status GeneralModelInfo(const ascir::Graph &graph, ModelInfo &model_info, TuningSpacePtr &tuning_space,
-                        const uint32_t tiling_case_id = 0U);
-Status GeneralModelInfo(const std::vector<ascir::Graph> &graph_list, std::vector<ModelInfo> &model_info_list);
-Status GeneralModelInfo(const std::vector<ascir::Graph> &graph_list, std::vector<ModelInfo> &model_info_list,
-                        const std::map<std::string, std::string> &options);
+Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, TuningSpacePtr &tuning_space,
+                         const uint32_t tiling_case_id = 0U);
+Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vector<ModelInfo> &model_info_list);
+Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vector<ModelInfo> &model_info_list,
+                         const std::map<std::string, std::string> &options);
 Status MakeJson(ModelInfo &model_info, std::string &json_info);
 Status MakeJson(std::vector<ModelInfo> &model_info_list, std::string &json_info);
 } // namespace att

@@ -18,8 +18,7 @@
 #define SKETCH_GEN_H_
 
 #include "graph/compute_graph.h"
-#include "ascir.h"
-#include "ascir_utils.h"
+#include "ascend_ir.h"
 #include "graph/node.h"
 #include "base_types.h"
 #include "base_expr.h"
@@ -33,7 +32,7 @@ namespace att {
    
 class SketchGenerator {
 public:
-  SketchGenerator(const ascir::Graph &graph, TuningSpacePtr &tuning_space) : graph_(graph), tuning_space_(tuning_space) {}
+  SketchGenerator(const ge::AscGraph &graph, TuningSpacePtr &tuning_space) : graph_(graph), tuning_space_(tuning_space) {}
   SketchGenerator() = default;
   Status GenSketch(std::string &sketch, std::string sketch_path);
 
@@ -42,12 +41,12 @@ private:
   void GenBufAllocInfo(std::string &buf_alloc);
   void GenAxisRelations(std::string &axis_relation);
   void GenInputOutputInfo(std::string &input_output_info);
-  Status GenNodeForLoop(ascir::NodeView &node, std::vector<int64_t> &dumped_axes, std::string &for_loop);
-  Status GenNodeInfo(ascir::NodeView &node, std::string &node_info);
-  Status GenInputInfo(ascir::NodeView &node, std::string &input_info);
-  ascir::Graph graph_;
-  std::map<int64_t, ascir::Axis> axes_info_; 
-  std::map<size_t, ge::NodePtr> exc_order_node_; 
+  Status GenNodeForLoop(ge::AscNodePtr &node, std::vector<int64_t> &dumped_axes, std::string &for_loop);
+  Status GenNodeInfo(ge::AscNodePtr &node, std::string &node_info);
+  Status GenInputInfo(ge::AscNodePtr &node, std::string &input_info);
+  ge::AscGraph graph_;
+  std::map<int64_t, ge::AxisPtr> axes_info_;
+  std::map<size_t, ge::AscNodePtr> exc_order_node_;
   std::map<std::string, NodeInfo> node_info_map_;
   std::map<int32_t, ContainerPtr> container_id_map_;
   std::map<std::string, SubAxisPtr> sub_axis_map_;

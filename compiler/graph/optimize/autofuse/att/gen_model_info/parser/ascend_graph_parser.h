@@ -23,7 +23,7 @@
 
 namespace att {
 struct ScheduleAttr {
-  std::vector<ascir::Axis> sched_axis_info; // sched axis info
+  std::vector<ge::AxisPtr> sched_axis_info; // sched axis info
   std::vector<int64_t> block_out_dim_info; // block outer axis ids
   int64_t exe_order;
   int64_t loop_axis_id;
@@ -35,69 +35,69 @@ public:
   explicit AscendGraphParser(TuningSpacePtr tuning_space) : tuning_space_(tuning_space) {}
   virtual ~AscendGraphParser() = default;
 
-  Status GraphParser(const ascir::Graph &graph);
+  Status GraphParser(const ge::AscGraph &graph);
 
 private:
   // 获取所有轴对应的原始轴id
-  void ParserOriginAxis(const ascir::Graph &graph);
+  Status ParserOriginAxis(const ge::AscGraph &graph);
 
   // 根据图中node解析调度信息
-  void ParserSchedInfo(const ascir::Graph &graph);
+  Status ParserSchedInfo(const ge::AscGraph &graph);
 
   // 创建求解器需要的轴信息
-  Status CreateSubAxisInfo(const ascir::Graph &graph);
+  Status CreateSubAxisInfo(const ge::AscGraph &graph);
 
   // 把ascir 轴转换为 att轴信息
-  void ParserSubAxis(const ascir::Axis &axis, const ascir::Graph &graph, SubAxisPtr &sub_axis_ptr);
+  void ParserSubAxis(const ge::AxisPtr &axis, const ge::AscGraph &graph, SubAxisPtr &sub_axis_ptr);
 
   // 构建轴之间的关系，轴的父轴和原始轴
   void MakeSubAxisRelation(void);
 
   // 解析tensor内存信息
-  Status ParseTensorMemInfo(const ascir::TensorAttr &ascir_tensor_info, const TensorPtr &tensor);
+  Status ParseTensorMemInfo(const ge::AscTensorAttr &ascir_tensor_info, const TensorPtr &tensor);
 
   void ComputeTensorOrigIdx(TensorPtr &tensor);
 
   // 计算tensor大小
-  void ComputeTensorSizes(TensorPtr &tensor, ascir::TensorView &tensor_view, const ascir::Graph &graph,
+  void ComputeTensorSizes(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr, const ge::AscGraph &graph,
                           const std::vector<int64_t> &loop_inside_axis);
 
   // 获取tensor的大小
-  Status GetTensorSizes(TensorPtr &tensor, ascir::TensorView &tensor_view, const ascir::Graph &graph,
+  Status GetTensorSizes(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr, const ge::AscGraph &graph,
                         int64_t &loop_axis, const std::vector<int64_t> &loop_inside_axis_ids);
 
   // 获取tensor属性信息
-  Status GetTensorAttrs(const ge::NodePtr &node, const TensorPtr &tensor,
-    size_t id, bool input);
+  Status GetTensorAttrs(const ge::AscNodePtr &node, const TensorPtr &tensor,
+                        size_t id, bool input);
 
   // 设置遍历轴优先级和默认值
-  void SetAxisPriority(const ascir::Graph &graph);
+  Status SetAxisPriority(const ge::AscGraph &graph);
 
   // 解析node output tensors
-  Status ParserNodeOutputInfos(const ge::NodePtr &ge_node, const ascir::Graph &graph,
+  Status ParserNodeOutputInfos(const ge::AscNodePtr &ge_node, const ge::AscGraph &graph,
                                int64_t &loop_axis, NodeInfo &node_info,
                                const std::vector<int64_t> &loop_inside_axis);
 
-  void UpdateTensorLocType(const ge::NodePtr &ge_node, size_t &in_id, TensorPtr &tensor);
+  void UpdateTensorLocType(const ge::AscNodePtr &ge_node, size_t &in_id, TensorPtr &tensor);
 
   // 解析node input tensors
-  Status ParserNodeInputInfos(const ge::NodePtr &ge_node, const ascir::Graph &graph,
+  Status ParserNodeInputInfos(const ge::AscNodePtr &ge_node, const ge::AscGraph &graph,
                               int64_t &loop_axis, NodeInfo &node_info,
                               const std::vector<int64_t> &loop_inside_axis);
   // 解析block outer信息
-  void ParserBlockDimInfo(const ascir::Graph &graph);
+  void ParserBlockDimInfo(const ge::AscGraph &graph);
 
   // 转换ascendir的size，后续统一无需转换
-  SizeInfo ConvertAscirSize(const ascir::SizeExpr &tensor_size, const ascir::Graph &graph);
+  SizeInfo ConvertAscirSize(const ge::SizeExpr &tensor_size, const ge::AscGraph &graph);
 
   // 更新共存tensor信息，设置tensor对应的container
   void UpdateContainer(ContainerPtr &container, const int32_t new_id);
 
   // 转换node信息到tuning space
-  Status ConvertNodeInfos(const ge::NodePtr &node, const ScheduleAttr &attrs, const ascir::Graph &graph);
+  Status ConvertNodeInfos(const ge::AscNodePtr &node, const ScheduleAttr &attrs, const ge::AscGraph &graph);
 
   // 把graph信息解析为tuning space
-  Status ConvertToTuningSpace(const ascir::Graph &graph);
+  Status ConvertToTuningSpace(const ge::AscGraph &graph);
 
   // 更新tensor信息到tuning space
   void AssembleTensorInfos();
@@ -105,12 +105,23 @@ private:
   // sparse场景
   void GetAxisInfoForSparse();
 
-  void FIndOrigAxisFirstVecAxis(std::vector<int64_t> vec);
+  void FIndOrigAxisFirstVecAxis(std::vector<int64_t> &vec);
 
-  Status ParserSparseInfos(const ascir::Graph &graph);
+  Status ParserSparseInfos(const ge::AscGraph &graph);
 
   // 解析ascir graph可选属性信息
-  void ParserOptionalInfos(const ascir::Graph &graph);
+  void ParserOptionalInfos(const ge::AscGraph &graph);
+
+  // 校验轴id是否有效
+  Status CheckAxisIdValid(const int64_t axis_id);
+
+  Status CheckAxisIdValid(std::vector<int64_t> &axis_ids);
+
+  // 解析图输入节点dtype、format、axis map信息
+  Status ParserGraphInputInfos(const ge::AscGraph &graph);
+
+  // 校验axis map信息是否配置正确
+  Status CheckGraphInputInfos();
 
   // 打印tuning space信息
   std::string TuningSpacePrint(const SubAxis &sub_axis);
@@ -126,15 +137,15 @@ private:
 private:
   std::map<std::string, TensorPtr> tensor_info_; // 记录所有tensor信息，目前未用到
   std::map<size_t, SubAxisPtr> sub_axes_info_; // 轴id到att处理过的轴信息
-  std::map<size_t, ge::NodePtr> exc_order_node_; // <执行序，执行node>
-  std::map<int64_t, ascir::Axis> axes_info_; // 记录图上的所有轴信息
+  std::map<size_t, ge::AscNodePtr> exc_order_node_; // <执行序，执行node>
+  std::map<int64_t, ge::AxisPtr> axes_info_; // 记录图上的所有轴信息
   std::map<int32_t, ContainerPtr> queue_containers_; // 图上的queue信息
   std::map<int32_t, ContainerPtr> buf_containers_; // 图上的buf信息
   std::unordered_map<int64_t, std::vector<int64_t>> orig_axes_info_; // 获取所有轴对应的原始轴id
   std::unordered_map<int64_t, std::vector<int64_t>> parent_axes_info_; // 获取所有轴对应父轴id
   std::unordered_map<int64_t, int64_t> orig_to_first_vec_id_; // 一个原始轴出现在第一个vectorized轴id（稀疏场景）
   std::map<ContainerPtr, std::map<int32_t, std::vector<TensorPtr>>> combined_tensors_; // 一个container里面的tensor是否共存
-  std::map<ge::NodePtr, ScheduleAttr> graph_sched_info_; // node的调度信息
+  std::map<ge::AscNodePtr, ScheduleAttr> graph_sched_info_; // node的调度信息
   TuningSpacePtr tuning_space_;
 };
 } // namespace att

@@ -185,9 +185,9 @@ TEST(CgUtils, LoopGuard_SchedAxis_Ok) {
     }
   }
 
-  auto data0 = graph.Find("data0");
-  auto data1 = graph.Find("data1");
-  auto mm = graph.Find("mm");
+  auto data0 = graph.FindNode("data0");
+  auto data1 = graph.FindNode("data1");
+  auto mm = graph.FindNode("mm");
   ASSERT_EQ(std::vector<AxisId>(data0.attr.sched.axis), std::vector<AxisId>({a.id, b.id, c.id}));
   ASSERT_EQ(std::vector<AxisId>(data1.attr.sched.axis), std::vector<AxisId>({a.id, b.id, c.id}));
   ASSERT_EQ(std::vector<AxisId>(mm.attr.sched.axis), std::vector<AxisId>({a.id, b.id, c.id}));
@@ -504,17 +504,17 @@ TEST(AutoPadAxis, Ok) {
     }
   }
 
-  auto d0 = graph.Find("data0");
+  auto d0 = graph.FindNode("data0");
   EXPECT_EQ(d0.outputs[0].axis(), std::vector<AxisId>({a.id, b.id, c.id, d.id}));
   EXPECT_EQ(d0.outputs[0].repeats(), std::vector<SizeExpr>({A, B, SizeExpr::One(), D}));
   EXPECT_EQ(d0.outputs[0].strides(), std::vector<SizeExpr>({B * D, D, SizeExpr::Zero(), SizeExpr::One()}));
 
-  auto d1 = graph.Find("data1");
+  auto d1 = graph.FindNode("data1");
   EXPECT_EQ(d1.outputs[0].axis(), std::vector<AxisId>({a.id, b.id, c.id, d.id}));
   EXPECT_EQ(d1.outputs[0].repeats(), std::vector<SizeExpr>({A, SizeExpr::One(), C, D}));
   EXPECT_EQ(d1.outputs[0].strides(), std::vector<SizeExpr>({C * D, SizeExpr::Zero(), D, SizeExpr::One()}));
 
-  auto mm = graph.Find("mm");
+  auto mm = graph.FindNode("mm");
   EXPECT_EQ(mm.outputs[0].axis(), std::vector<AxisId>({a.id, b.id, c.id, d.id}));
   EXPECT_EQ(mm.outputs[0].repeats(), std::vector<SizeExpr>({A, B, C, SizeExpr::One()}));
   EXPECT_EQ(mm.outputs[0].strides(), std::vector<SizeExpr>({B * C, C, SizeExpr::One(), SizeExpr::Zero()}));

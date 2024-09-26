@@ -29,17 +29,16 @@ class TestGenModelInfo : public ::testing::Test {
 
 TEST_F(TestGenModelInfo, case0)
 {
-  std::vector<ascir::Graph> graphs;
+  std::vector<ge::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
 
-  ascir::Graph graph("graph");
+  ge::AscGraph graph("graph");
   FaBeforeAutoFuse(graph);
   FaAfterScheduler(graph);
   FaAfterQueBufAlloc(graph);
-
   graphs.emplace_back(graph);
-  att::GeneralModelInfo(graphs, model_info_list);
+  att::GenerateModelInfo(graphs, model_info_list);
   att::MakeJson(model_info_list, json_info);
   std::cout << json_info << std::endl;
 
@@ -63,9 +62,9 @@ TEST_F(TestGenModelInfo, case0)
 
 TEST_F(TestGenModelInfo, case1)
 {
-  std::vector<ascir::Graph> graphs;
+  std::vector<ge::AscGraph> graphs;
 
-  ascir::Graph graph("graph");
+  ge::AscGraph graph("graph");
   FaBeforeAutoFuse(graph);
   FaAfterScheduler(graph);
   FaAfterQueBufAlloc(graph);
@@ -80,16 +79,16 @@ TEST_F(TestGenModelInfo, case1)
 
 TEST_F(TestGenModelInfo, case2_axes_tiling_data_gen)
 {
-  std::vector<ascir::Graph> graphs;
+  std::vector<ge::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
-  ascir::Graph graph("graph");
+  ge::AscGraph graph("graph");
   FaBeforeAutoFuse(graph);
   FaAfterSchedulerSplitBlockFirst(graph);
   FaAfterQueBufAlloc(graph);
 
   graphs.emplace_back(graph);
-  att::GeneralModelInfo(graphs, model_info_list);
+  att::GenerateModelInfo(graphs, model_info_list);
   att::MakeJson(model_info_list, json_info);
   std::cout << json_info << std::endl;
 
@@ -108,10 +107,10 @@ TEST_F(TestGenModelInfo, case2_axes_tiling_data_gen)
 
 TEST_F(TestGenModelInfo, test_sketch_gen)
 {
-  std::vector<ascir::Graph> graphs;
+  std::vector<ge::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
-  ascir::Graph graph("graph");
+  ge::AscGraph graph("graph");
   FaBeforeAutoFuse(graph);
   FaAfterScheduler(graph);
   FaAfterQueBufAlloc(graph);
@@ -119,5 +118,5 @@ TEST_F(TestGenModelInfo, test_sketch_gen)
   graphs.emplace_back(graph);
   std::map<std::string, std::string> options;
   options[kDumpDebugInfo] = "./";
-  EXPECT_EQ(att::GeneralModelInfo(graphs, model_info_list, options), SUCCESS);
+  EXPECT_EQ(att::GenerateModelInfo(graphs, model_info_list, options), SUCCESS);
 }

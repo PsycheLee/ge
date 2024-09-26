@@ -475,7 +475,7 @@ std::map<PipeType, Expr> DivCompute(const std::string &op_type, const std::vecto
 
 std::map<PipeType, Expr> CastCompute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                      const std::vector<TensorShapeInfo> &output_shapes,
-                                    const std::map<HardwareDef, Expr> &left_space) {
+                                     const std::map<HardwareDef, Expr> &left_space) {
   Expr constant = IntImm(18);
   std::map<PipeType, Expr> perf;
   perf[GetPipeType(op_type)] = constant;
@@ -519,7 +519,7 @@ std::map<PipeType, Expr> LoadApi(const std::string &op_type, const std::vector<T
   Expr h;
   std::map<PipeType, Expr> perf;
   (void)left_space;
-  if (output_shapes.size() == 0U) {
+  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
     return perf;
   }
   if (input_shapes[0].loc == HardwareDef::GM) {

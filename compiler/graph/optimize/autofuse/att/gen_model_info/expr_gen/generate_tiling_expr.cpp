@@ -124,8 +124,9 @@ Status GenerateTilingExpr::MakeArg(const SubAxisPtr &sub_axis,
   arg_info->is_node_innerest_dim = sub_axis->is_node_innerest_dim;
   arg_info->bind_multicore = sub_axis->is_bind_multi_core;
   arg_info->is_last = sub_axis->is_last;
+  arg_info->axis_continuous_map = sub_axis->axis_continuous_map;
   if (sub_axis->value == kVarValue) {
-    Expr expr = ArgListManager::GetInstance().GetArgExpr(sub_axis->name);     // todo size 需要赋值
+    Expr expr = ArgListManager::GetInstance().GetArgExpr(sub_axis->name);
     auto size = MakeShared<SymVarInfo>(expr);
     ATT_CHECK_NOTNULL(size, "Create sym var info failed.");
     size->align = sub_axis->align;
@@ -272,7 +273,7 @@ Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
   GetOutputSize(model_info.output_size);
   ATTLOGD("Get constraints success.");
 
-  model_info.optional_atts = tuning_space_->optional_atts;
+  model_info.graph_input_infos = tuning_space_->graph_input_infos;
   return SUCCESS;
 }
 

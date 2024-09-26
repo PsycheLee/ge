@@ -37,17 +37,17 @@ class TestGenModelInfo : public ::testing::Test {
 
 TEST_F(TestGenModelInfo, case0)
 {
-  std::vector<ascir::Graph> graphs;
+  std::vector<ge::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
 
-  ascir::Graph graph("graph");
+  ge::AscGraph graph("graph");
   att::FaBeforeAutoFuse(graph);
   att::FaAfterScheduler(graph);
   att::FaAfterQueBufAlloc(graph);
   graphs.emplace_back(graph);
 
-  EXPECT_EQ(att::GeneralModelInfo(graphs, model_info_list), att::SUCCESS);
+  EXPECT_EQ(att::GenerateModelInfo(graphs, model_info_list), att::SUCCESS);
   EXPECT_EQ(att::MakeJson(model_info_list, json_info), att::SUCCESS);
 }
 

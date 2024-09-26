@@ -38,11 +38,14 @@ void SketchGenerator::PreProcess() {
       split_relation_map_[parent_axis].emplace_back(sub_axis);
     }
   }
-  for (auto &ax : graph_.axis()) {
-    axes_info_[ax.id] = ax; // 记录ascend ir轴信息便于后续搜索
+  for (auto &ax : graph_.GetAllAxis()) {
+    axes_info_[ax->id] = ax; // 记录ascend ir轴信息便于后续搜索
   }
-  for (auto node : graph_.GetAllNodes()) {
-    auto exe_order = node.attr.sched.exec_order();
+  for (const auto &node : graph_.GetAllNodes()) {
+    if (node == nullptr) {
+      continue;
+    }
+    auto exe_order = node->attr.sched.exec_order;
     exc_order_node_[exe_order] = node;
   }
   for (auto &node_info : tuning_space_->node_infos) {
@@ -119,20 +122,19 @@ void SketchGenerator::GenAxisRelations(std::string &axis_relation) {
 
 void SketchGenerator::GenInputOutputInfo(std::string &input_output_info) {
   std::stringstream ss;
-  auto inputs = graph_.GraphInputs();
   ss << "inputs: [";
-  for (auto input : inputs) {
+  for (auto input : graph_.GetInputNodes()) {
+    if (input == nullptr) {
+      continue;
+    }
     ss << input->GetName() << ",";
   }
   ss <<"]\n";
-  auto outputs = graph_.GraphOutputs();
-  ss << "outputs: [";
-  for (auto output : outputs) {
-    ss << output->GetName() << ",";
-  }
-  ss << "]\n";
   ss << "workspace: [";
   for (auto node : graph_.GetAllNodes()) {
+    if (node == nullptr) {
+      continue;
+    }
     if (node->GetType() == kNodeWorkspace) {
       ss << node->GetName() << ",";
     }
@@ -141,10 +143,10 @@ void SketchGenerator::GenInputOutputInfo(std::string &input_output_info) {
   input_output_info = ss.str();
 }
 
-Status SketchGenerator::GenNodeForLoop(ascir::NodeView &node, std::vector<int64_t> &dumped_axes, std::string &for_loop) {
+Status SketchGenerator::GenNodeForLoop(ge::AscNodePtr &node, std::vector<int64_t> &dumped_axes, std::string &for_loop) {
   std::stringstream ss;
   uint32_t depth=0u;
-  for (auto &axis_id : node.attr.sched.axis()) {
+  for (auto &axis_id : node->attr.sched.axis) {
     if (std::find(dumped_axes.begin(), dumped_axes.end(), axis_id) == dumped_axes.end()) {
       dumped_axes.emplace_back(axis_id);
       // 遍历到loop_axis停止
@@ -155,7 +157,7 @@ Status SketchGenerator::GenNodeForLoop(ascir::NodeView &node, std::vector<int64_
         ATTLOGE(FAILED, "axis_id[%ld] is not valid", axis_id);
         return FAILED;
       }
-      auto &name = axes_info_[axis_id].name;
+      auto &name = axes_info_[axis_id]->name;
       if (sub_axis_map_.find(name) == sub_axis_map_.end()) {
         ATTLOGE(FAILED, "axis_name[%s] is not valid", name.c_str());
         return FAILED;
@@ -164,7 +166,7 @@ Status SketchGenerator::GenNodeForLoop(ascir::NodeView &node, std::vector<int64_
       ss << "for " << name << " in range(" << sub_axis->repeat.GetSize()->Str() << ")\n";
     }
     depth++;
-    if (axis_id == node.attr.sched.loop_axis()) {
+    if (axis_id == node->attr.sched.loop_axis) {
       break;
     }
   }
@@ -175,14 +177,14 @@ Status SketchGenerator::GenNodeForLoop(ascir::NodeView &node, std::vector<int64_
   return SUCCESS;
 }
 
-Status SketchGenerator::GenNodeInfo(ascir::NodeView &node, std::string &node_info_str) {
+Status SketchGenerator::GenNodeInfo(ge::AscNodePtr &node, std::string &node_info_str) {
   std::stringstream ss;
   if (node_info_map_.find(node->GetName()) == node_info_map_.end()) {
     ATTLOGE(FAILED, "node name [%s] is not valid", node->GetName().c_str());
     return FAILED;
   }
   auto node_info = node_info_map_[node->GetName()];
-  for (size_t out_id = 0U; out_id < node->GetOpDesc()->GetAllOutputsDescSize(); out_id++) {
+  for (size_t out_id = 0U; out_id < node->outputs().size(); out_id++) {
     if (out_id >= node_info.outputs.size()) {
       return FAILED;
     }
@@ -211,7 +213,7 @@ Status SketchGenerator::GenNodeInfo(ascir::NodeView &node, std::string &node_inf
       auto &container = container_id_map_[container_id];
       ss << container->name << "_" << BaseTypeUtils::DumpHardware(tensor_info->loc);
     }
-    if (out_id != node->GetOpDesc()->GetAllOutputsDescSize()-1) {
+    if (out_id != node->outputs().size() - 1) {
       ss << ", ";
     }
   }
@@ -219,10 +221,10 @@ Status SketchGenerator::GenNodeInfo(ascir::NodeView &node, std::string &node_inf
   return SUCCESS;
 }
 
-Status SketchGenerator::GenInputInfo(ascir::NodeView &node, std::string &input_info) {
+Status SketchGenerator::GenInputInfo(ge::AscNodePtr &node, std::string &input_info) {
   std::stringstream ss;
   ss << " = " << node->GetName() << "(";
-  for (size_t in_id = 0U; in_id < node->GetOpDesc()->GetAllInputsSize(); in_id++) {
+  for (size_t in_id = 0U; in_id < node->inputs.Size(); in_id++) {
     auto peer_out = node->GetInDataAnchor(in_id)->GetPeerOutAnchor();
     if (peer_out != nullptr) {
       auto peer_out_idx = peer_out->GetIdx();
@@ -239,7 +241,7 @@ Status SketchGenerator::GenInputInfo(ascir::NodeView &node, std::string &input_i
         auto &peer_tensor_info = peer_node_info.outputs[peer_out_idx];
         ss << peer_tensor_info->name;
       }
-      if (in_id != node->GetOpDesc()->GetAllInputsSize()-1) {
+      if (in_id != node->inputs.Size() - 1) {
         ss << ", ";
       }
     }
@@ -276,8 +278,8 @@ Status SketchGenerator::GenSketch(std::string &sketch, std::string sketch_path) 
   GenBufAllocInfo(buf_alloc);
   ss << buf_alloc;
   for (auto &node_order : exc_order_node_) {
-    auto node = (ascir::NodeView)node_order.second;
-    if (node.attr.sched.axis().empty()) {
+    auto node = node_order.second;
+    if (node->attr.sched.axis.empty()) {
       continue;
     }
     std::string for_loop;

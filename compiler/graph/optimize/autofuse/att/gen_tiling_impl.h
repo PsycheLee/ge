@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 #include <map>
-#include "ascir.h"
+#include "ascend_ir.h"
 
 namespace att {
 extern "C" {
@@ -33,7 +33,7 @@ extern "C" {
  *        "gen_tiling_data_def":"0"不生成tilingdata的声明。"1"表示生成tilingdata的声明。默认"1"。
  * @return 是否成功
  */
-bool GenTilingImpl(const std::vector<ascir::Graph> &graphs, std::map<std::string, std::string> &options);
+bool GenTilingImpl(const std::vector<ge::AscGraph> &graphs, std::map<std::string, std::string> &options);
 
 /**
  * @brief 生成Tiling函数
@@ -45,7 +45,7 @@ bool GenTilingImpl(const std::vector<ascir::Graph> &graphs, std::map<std::string
  *                           该功能暂时不支持设置)
  * @return 是否成功
  */
-bool GenTilingImplAutoFuse(const std::vector<ascir::Graph> &graphs, std::map<std::string, std::string> &options,
+bool GenTilingImplAutoFuse(const std::vector<ge::AscGraph> &graphs, std::map<std::string, std::string> &options,
                            std::string &tiling_func);
 }  // extern C
 }  // namespace att

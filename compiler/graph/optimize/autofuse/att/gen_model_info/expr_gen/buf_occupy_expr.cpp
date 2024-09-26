@@ -42,11 +42,11 @@ void BufOccupyExpr::SummaryBufferOccup(std::unordered_map<HardwareDef, Expr> &cu
 
 Status BufOccupyExpr::GetCoTensorSizeExpr(const std::vector<std::vector<TensorPtr>> &co_tensors, Expr &expr) {
   for (const auto &tensors : co_tensors) {
-    Expr total_size{nullptr};
+    Expr total_size;
     for (const auto &tensor : tensors) {
       Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(tensor->name);
       ATT_CHECK_NOTNULL(tensor_size_expr, "Tensor [%s] has no expr.", tensor->name.c_str());
-      if (total_size!= nullptr) {
+      if (total_size != nullptr) {
         total_size = att::Add(total_size, tensor_size_expr);
       } else {
         total_size = tensor_size_expr;
@@ -91,13 +91,14 @@ Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareDef, 
     Expr buffer_num_expr = ArgListManager::GetInstance().GetArgExpr(container->name);
     if (buffer_num_expr != nullptr) {
       container_occup_expr = att::Mul(container_occup_expr, buffer_num_expr);
-      ATT_CHECK_NOTNULL(container_occup_expr, "Container [%s] has no expr.", container->name.c_str());
-      ATTLOGD("Get container [%s] occupy : [%s]", container->name.c_str(),
-              container_occup_expr->Str().c_str());
     }
+    ATT_CHECK_NOTNULL(container_occup_expr, "Container [%s] has no expr.", container->name.c_str());
+    ATTLOGD("Get container [%s] occupy : [%s]", container->name.c_str(),
+            container_occup_expr->Str().c_str());
     container_exprs[container->name] = container_occup_expr;
     for (const auto &scope : container->buf_location) {
       SummaryBufferOccup(buffer_occup, scope, container_occup_expr);
+      ATT_CHECK_NOTNULL(buffer_occup[scope], "Get scope [%d] occupy faild.", static_cast<int32_t>(scope));
       ATTLOGD("Get scope [%d] occupy : [%s]", static_cast<int32_t>(scope), buffer_occup[scope]->Str().c_str());
     }
   }

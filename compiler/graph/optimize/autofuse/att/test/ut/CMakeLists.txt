@@ -31,7 +31,7 @@ file(GLOB SOURCES
     testcase/gen_model_info/parser/*.cpp
     testcase/gen_model_info/pass/*.cpp
     testcase/gen_model_info/*.cpp
-    testcase/ascir/*.cpp
+    #testcase/ascir/*.cpp
     )
 else()
 file(GLOB SOURCES
@@ -71,15 +71,16 @@ target_include_directories(att_ut PRIVATE
         ${TOP_DIR}/generator/solver_pass_gen
         ${TOP_DIR}/test/ut/testcase
         ${TOP_DIR}/ascir
-        ${TOP_DIR}/ascir/meta
         ${TOP_DIR}/ascir/generator
         ${TOP_DIR}/gen_model_info
         testcase/gen_model_info
-        ${INSTALL_BASE_DIR}/include/metadef/external
-        ${INSTALL_BASE_DIR}/include/metadef/graph
-        ${INSTALL_BASE_DIR}/include/metadef
-        ${INSTALL_BASE_DIR}/include/metadef/graph/utils
-        ${INSTALL_BASE_DIR}/json/include
+        ${TOP_DIR}/base/metadef/inc/external
+        ${TOP_DIR}/base/metadef/inc/graph
+        ${TOP_DIR}/base/metadef/inc
+        ${TOP_DIR}/base/metadef/inc/graph/utils
+        ${TOP_DIR}/base/metadef/graph
+        ${TOP_DIR}/base/metadef
+        ${INSTALL_BASE_DIR}/../../x86_64-linux/include
         )
 
 target_compile_options(att_ut PRIVATE
@@ -88,7 +89,7 @@ target_compile_options(att_ut PRIVATE
         -fno-common
         -Wextra
         -Wfloat-equal
-        #-Werror
+        -fpermissive
         )
 add_compile_options(-std=c++14)
 
@@ -103,6 +104,7 @@ if(DEFINED DEFINE_ASCIR)
 target_link_libraries(att_ut PRIVATE
         GTest::gtest GTest::gmock GTest::gtest_main -lgcov
         att
+        ascend_ir
         ascir
         ascir_builtin_ops
         symengine

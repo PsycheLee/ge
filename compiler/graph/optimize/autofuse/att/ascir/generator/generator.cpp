@@ -35,38 +35,24 @@ const char *GetPureFileName(const char *path) {
 }
 
 void GenAscIr(const AscIrDef &def, std::stringstream &ss) {
-  if (def.attr_defs.empty()) {
-    ss << "REG_OPS(" << def.type << ")" << std::endl;
-  } else {
-    ss << "REG_OPS_WITH_ATTR(" << def.type << ")" << std::endl;
-  }
+  ss << "REG_ASCIR_OP(" << def.type << ")" << std::endl;
 
-  // generate attr definitions
-  const auto &attr_defs = def.attr_defs;
-  if (!attr_defs.empty()) {
-    ss << "  OPS_ATTR_NAME_START()" << std::endl;
-    for (const auto &attr_def : attr_defs) {
-      ss << "    OPS_ATTR_NAME(" << attr_def.name << ")" << std::endl;
-    }
-    ss << "  OPS_ATTR_NAME_END()" << std::endl;
-
-    for (const auto &attr_def : attr_defs) {
-      ss << "  OPS_ATTR(" << attr_def.name << ", " << attr_def.asc_ir_type << ")" << std::endl;
-    }
-  }
 
   // generate input output definitions
   const auto &input_defs = def.input_defs;
   for (size_t i = 0UL; i < input_defs.size(); ++i) {
-    ss << "  OPS_INPUT(" << i << ", " << input_defs[i] << ")" << std::endl;
+    ss << "  ASCIR_OP_INPUT(" << i << ", " << input_defs[i] << ")" << std::endl;
   }
 
   const auto &output_defs = def.output_defs;
   for (size_t i = 0UL; i < output_defs.size(); ++i) {
-    ss << "  OPS_OUTPUT(" << i << ", " << output_defs[i] << ")" << std::endl;
+    ss << "  ASCIR_OP_OUTPUT(" << i << ", " << output_defs[i] << ")" << std::endl;
   }
-
-  ss << "END_OPS(" << def.type << ")" << std::endl;
+  if (def.start_node) {
+    ss << "END_ASCIR_START_OPS(" << def.type << ")" << std::endl;
+  } else {
+    ss << "END_ASCIR_OPS(" << def.type << ")" << std::endl;
+  }
 }
 
 void GenGeIr(const AscIrDef &def, std::stringstream &ss) {
@@ -439,8 +425,8 @@ void GenAll(std::stringstream &ss) {
   std::stringstream ss_asc_ir;
   std::stringstream ss_ge_ir;
 
-  ss << R"(#include "ascir_ops_utils.h")" << std::endl << std::endl;
-  ss << R"(#include "cg_utils.h")" << std::endl << std::endl;
+  ss << R"(#include "ascend_ir.h")" << std::endl << std::endl;
+  ss << R"(#include "ascend_reg_ops.h")" << std::endl << std::endl;
   ss << "#include <variant>" << std::endl;
   ss << "#include <type_traits>" << std::endl;
   ss << "#include <tuple>" << std::endl << std::endl;
@@ -458,13 +444,12 @@ void GenAll(std::stringstream &ss) {
     GenGeIr(key_and_def.second, ss);
     ss << "}" << std::endl;  // namespace ge
 
-    ss << "namespace ascir {" << std::endl;
-    ss << "namespace ops {" << std::endl;
+    ss << "namespace ge {" << std::endl;
     GenAscIr(key_and_def.second, ss);
-    ss << "}" << std::endl;               // namespace ops
     ss << "}" << std::endl << std::endl;  // namespace ascir
   }
 
+#if 0
   ss << "namespace ascir {" << std::endl;
   ss << "namespace cg {" << std::endl;
   for (const auto &key_and_def : ordered_keys_to_def) {
@@ -474,6 +459,7 @@ void GenAll(std::stringstream &ss) {
   }
   ss << "}" << std::endl;               // namespace cg
   ss << "}" << std::endl << std::endl;  // namespace ascir
+#endif
 }
 
 void GenHeaderFileToStream(const char *path, std::stringstream &ss) {

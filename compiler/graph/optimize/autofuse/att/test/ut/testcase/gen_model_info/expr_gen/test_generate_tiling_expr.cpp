@@ -36,7 +36,7 @@ class TestGenerateTilingExpr : public ::testing::Test {
   }
   void SetUp() override
   {
-    ascir::Graph graph("graph");
+    ge::AscGraph graph("graph");
     att::FaBeforeAutoFuse(graph);
     att::FaAfterScheduler(graph);
     att::FaAfterQueBufAlloc(graph);

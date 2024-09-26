@@ -88,16 +88,17 @@ void ExtraInfoGenerator::WriteCheckFunc(const ArgsManager &args_manager,
   if (config_.with_tiling_ctx) {
     WritePlatformFunc(printer);
     for (const auto &optional_att : optional_atts) {
-      auto var_name = optional_att.optional_name + "_ptr";
-      printer.AddLine("  auto " + var_name + " = attrs->GetAttrPointer<" + optional_att.data_type + ">(" +
-                      std::to_string(optional_att.idx) + "U);");
+      auto var_name = optional_att.second.optional_name + "_ptr";
+      printer.AddLine("  auto " + var_name + " = attrs->GetAttrPointer<" + optional_att.second.data_type + ">(" +
+                      std::to_string(optional_att.first) + "U);");
       printer.AddLine("  if (" + var_name + " == nullptr) {");
       printer.AddLine("    ATT_LOG(\"" + var_name + " is nullptr!\");");
       printer.AddLine("    return false;");
       printer.AddLine("  }");
-      printer.AddLine("  " + optional_att.data_type + " " + optional_att.optional_name + " = *" + var_name + ";");
-      auto valid_cond = "(" + optional_att.optional_name + " < " + optional_att.min_value + ") || (" +
-                        optional_att.optional_name + " > " + optional_att.max_value + ")";
+      printer.AddLine("  " + optional_att.second.data_type + " " + optional_att.second.optional_name +
+                      " = *" + var_name + ";");
+      auto valid_cond = "(" + optional_att.second.optional_name + " < " + optional_att.second.min_value + ") || (" +
+                        optional_att.second.optional_name + " > " + optional_att.second.max_value + ")";
       printer.AddLine("  if (" + valid_cond + ") {");
       printer.AddLine("    ATT_LOG(\"" + valid_cond + ", invalid optional att!\");");
       printer.AddLine("    return false;");
@@ -126,7 +127,7 @@ void ExtraInfoGenerator::WriteAssignAttAndOutputSize(const ModelInfo &model_info
   CodePrinter printer;
   // 获取输入数据有效值
   uint32_t tiling_id = model_info.tiling_case_id;
-  auto optional_atts = model_info.optional_atts;
+  auto optional_atts = model_info.graph_input_infos.optional_atts;
 
   if (config_.with_tiling_ctx) {
     printer.AddLine("void AssignAttAndOutputSize" + std::to_string(tiling_id) + "(" + config_.tiling_data_type_name +
@@ -134,11 +135,13 @@ void ExtraInfoGenerator::WriteAssignAttAndOutputSize(const ModelInfo &model_info
     printer.AddLine("{");
     printer.AddLine("  auto attrs = context->GetAttrs();");
     for (const auto &optional_att : optional_atts) {
-      auto var_name = optional_att.optional_name + "_ptr";
-      printer.AddLine("  auto " + var_name + " = attrs->GetAttrPointer<" + optional_att.data_type + ">(" +
-                      std::to_string(optional_att.idx) + "U);");
-      printer.AddLine("  " + optional_att.data_type + " " + optional_att.optional_name + " = *" + var_name + ";");
-      printer.AddLine("  tiling_data.set_" + optional_att.optional_name + "(" + optional_att.optional_name + ");");
+      auto var_name = optional_att.second.optional_name + "_ptr";
+      printer.AddLine("  auto " + var_name + " = attrs->GetAttrPointer<" + optional_att.second.data_type + ">(" +
+                      std::to_string(optional_att.first) + "U);");
+      printer.AddLine("  " + optional_att.second.data_type + " " + optional_att.second.optional_name +
+                      " = *" + var_name + ";");
+      printer.AddLine("  tiling_data.set_" + optional_att.second.optional_name + 
+                      "(" + optional_att.second.optional_name + ");");
     }
     for (uint32_t output_index = 0U; output_index < model_info.output_size; output_index++) {
       printer.AddLine("  tiling_data.set_" + std::string("output") + std::to_string(output_index) +
@@ -160,15 +163,15 @@ void ExtraInfoGenerator::WriteAssignAttAndOutputSize(const ModelInfo &model_info
 //  --------------------------------以下为tilingdata定义---------------------------
 //  返回值std::string tilingdata定义
 
-std::string WriteOptionalAtt(std::set<std::string> &tiling_data_vars, const std::vector<Optional> &optionals) {
+std::string WriteOptionalAtt(std::set<std::string> &tiling_data_vars, const std::map<uint32_t, Optional> &optionals) {
   CodePrinter printer;
   for (const auto &optional : optionals) {
-    const std::string var_name = optional.optional_name.empty()
-                                     ? std::string("optional_att") + std::to_string(optional.idx)
-                                     : optional.optional_name;
+    const std::string var_name = optional.second.optional_name.empty()
+                                     ? std::string("optional_att") + std::to_string(optional.first)
+                                     : optional.second.optional_name;
     const auto iter = tiling_data_vars.find(var_name);
     if (iter == tiling_data_vars.end()) {
-      TilingDataGenUtils::AddElementDefinition(printer, optional.data_type, var_name);
+      TilingDataGenUtils::AddElementDefinition(printer, optional.second.data_type, var_name);
       tiling_data_vars.insert(var_name);
     }
   }
@@ -247,7 +250,8 @@ Status ExtraInfoGenerator::GetExtraTilingDataDef(const std::vector<ModelInfo> &m
     if (config_.do_buf_use_calc) {
       type_name_to_definition["BufParams"] += GenOptionParam(model_info, tiling_data_vars);
       type_name_to_definition["GMSize"] += GenGMSizeParam(model_info, tiling_data_vars);
-      type_name_to_definition["AttrParams"] += WriteOptionalAtt(tiling_data_vars, model_info.optional_atts);
+      type_name_to_definition["AttrParams"] += WriteOptionalAtt(tiling_data_vars,
+                                               model_info.graph_input_infos.optional_atts);
     }
     if (config_.do_api_tiling) {
 #ifdef API_TILING_GEN
@@ -268,7 +272,7 @@ Status ExtraInfoGenerator::GetExtraTilingVars(const ModelInfo &model_info, std::
   if (config_.do_buf_use_calc) {
     GenOptionParam(model_info, tiling_vars);
     GenGMSizeParam(model_info, tiling_vars);
-    WriteOptionalAtt(tiling_vars, model_info.optional_atts);
+    WriteOptionalAtt(tiling_vars, model_info.graph_input_infos.optional_atts);
   }
   if (config_.do_api_tiling) {
 #ifdef API_TILING_GEN

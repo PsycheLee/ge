@@ -53,8 +53,8 @@ private:
   // 获取node loop times
   Status GetNodeExeTime(const NodeInfo &node, Expr &exe_time);
 
-  void GetTensorRange(std::vector<std::unordered_map<uint32_t, TensorRange>> &input_tensor_range,
-                      const NodeInfo &node, std::vector<TensorPtr> &l2_inputs);
+  Status GetTensorRange(std::vector<std::unordered_map<uint32_t, TensorRange>> &input_tensor_range,
+                        const NodeInfo &node, std::vector<TensorPtr> &l2_inputs);
 
   Status GetL2PerfExpr(std::map<PipeType, Expr> &pipe_costs, const NodeInfo &node,
                        std::vector<TensorPtr> &l2_inputs, std::map<uint32_t, uint32_t> &tensor_ids);

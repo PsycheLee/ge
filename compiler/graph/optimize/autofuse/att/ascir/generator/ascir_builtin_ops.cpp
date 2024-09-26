@@ -21,9 +21,9 @@ namespace ascir {
 EXPORT_GENERATOR()
 
 // todo: to be deleted，无输入节点需要图提供特别的接口
-REG_ASC_IR_1IO(Data).StartNode();
+REG_ASC_IR_START_NODE(Data);
 REG_ASC_IR_START_NODE(Constant).Attr<float>("value");
-REG_ASC_IR_1IO(Workspace).StartNode();
+REG_ASC_IR_START_NODE(Workspace);
 REG_ASC_IR_START_NODE(TbufData);
 REG_ASC_IR_1IO(Output);
 

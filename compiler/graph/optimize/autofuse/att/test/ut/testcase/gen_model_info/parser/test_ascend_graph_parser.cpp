@@ -33,7 +33,7 @@ class TestAscendGraphParser : public ::testing::Test {
   }
   void SetUp() override
   {
-    graph = MakeShared<ascir::Graph>("graph");
+    graph = MakeShared<ge::AscGraph>("graph");
     EXPECT_NE(graph, nullptr);
     att::FaBeforeAutoFuse(*graph);
     att::FaAfterScheduler(*graph);
@@ -42,32 +42,32 @@ class TestAscendGraphParser : public ::testing::Test {
   void TearDown() override
   {
   }
-  std::shared_ptr<ascir::Graph> graph;
+  std::shared_ptr<ge::AscGraph> graph;
 };
 
 TEST_F(TestAscendGraphParser, case1)
 {
-  ascir::Graph graph1("graph");
+  ge::AscGraph graph1("graph");
   att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser ascend_graph_parser(tuning_space);
   EXPECT_EQ(ascend_graph_parser.GraphParser(graph1), att::SUCCESS);
 }
 
-extern AxisPosition ConvertAxisType(const ascir::Axis::Type &type);
+extern AxisPosition ConvertAxisType(const ge::Axis::Type &type);
 TEST_F(TestAscendGraphParser, ValidAxisTypes)
 {
-  EXPECT_EQ(ConvertAxisType(ascir::Axis::AXIS_TYPE_ORIGINAL), AxisPosition::ORIGIN);
-  EXPECT_EQ(ConvertAxisType(ascir::Axis::AXIS_TYPE_BLOCK_OUTER), AxisPosition::OUTER);
-  EXPECT_EQ(ConvertAxisType(ascir::Axis::AXIS_TYPE_BLOCK_INNER), AxisPosition::INNER);
-  EXPECT_EQ(ConvertAxisType(ascir::Axis::AXIS_TYPE_TILE_OUTER), AxisPosition::OUTER);
-  EXPECT_EQ(ConvertAxisType(ascir::Axis::AXIS_TYPE_TILE_INNER), AxisPosition::INNER);
-  EXPECT_EQ(ConvertAxisType(ascir::Axis::AXIS_TYPE_MERGED), AxisPosition::MERGED);
+  EXPECT_EQ(ConvertAxisType(ge::Axis::AXIS_TYPE_ORIGINAL), AxisPosition::ORIGIN);
+  EXPECT_EQ(ConvertAxisType(ge::Axis::AXIS_TYPE_BLOCK_OUTER), AxisPosition::OUTER);
+  EXPECT_EQ(ConvertAxisType(ge::Axis::AXIS_TYPE_BLOCK_INNER), AxisPosition::INNER);
+  EXPECT_EQ(ConvertAxisType(ge::Axis::AXIS_TYPE_TILE_OUTER), AxisPosition::OUTER);
+  EXPECT_EQ(ConvertAxisType(ge::Axis::AXIS_TYPE_TILE_INNER), AxisPosition::INNER);
+  EXPECT_EQ(ConvertAxisType(ge::Axis::AXIS_TYPE_MERGED), AxisPosition::MERGED);
 }
 
 TEST_F(TestAscendGraphParser, InvalidAxisType)
 {
-  EXPECT_EQ(ConvertAxisType(static_cast<ascir::Axis::Type>(-1)), AxisPosition::POSERR);
+  EXPECT_EQ(ConvertAxisType(static_cast<ge::Axis::Type>(-1)), AxisPosition::POSERR);
 }
 
 TEST_F(TestAscendGraphParser, BasicOriginAxisParsing)
@@ -76,6 +76,7 @@ TEST_F(TestAscendGraphParser, BasicOriginAxisParsing)
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser parser(tuning_space);
 
+  parser.ParserSchedInfo(*graph);
   parser.ParserOriginAxis(*graph);
   EXPECT_EQ(parser.orig_to_first_vec_id_.size(), 7);
   EXPECT_EQ(parser.orig_axes_info_.size(), 18);
@@ -113,8 +114,8 @@ TEST_F(TestAscendGraphParser, BasicSubAxisParsing)
   SubAxisPtr sub_axis_ptr = std::make_shared<SubAxis>();
   EXPECT_NE(sub_axis_ptr, nullptr);
 
-  EXPECT_GE(graph->axis().size(), 1);
-  parser.ParserSubAxis(graph->axis()[0], *graph, sub_axis_ptr);
+  EXPECT_GE(graph->GetAllAxis().size(), 1);
+  parser.ParserSubAxis(graph->GetAllAxis()[0], *graph, sub_axis_ptr);
   EXPECT_EQ(sub_axis_ptr->name, "b");
   EXPECT_FALSE(sub_axis_ptr->is_bind_multi_core);
   EXPECT_FALSE(sub_axis_ptr->enable_pad);
@@ -134,7 +135,7 @@ TEST_F(TestAscendGraphParser, BasicPrioritySetting)
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser parser(tuning_space);
 
-  ascir::Graph graph1("graph1");
+  ge::AscGraph graph1("graph1");
   NodeInfo node1;
   node1.node_type = "Load";
   node1.inputs.push_back(std::make_shared<Tensor>());
@@ -253,12 +254,11 @@ TEST_F(TestAscendGraphParser, BasicScenario)
   att::AscendGraphParser parser(tuning_space);
 
   parser.ParserOptionalInfos(*graph);
-  ASSERT_EQ(parser.tuning_space_->optional_atts.size(), 1);
-  EXPECT_EQ(parser.tuning_space_->optional_atts[0].idx, 1);
-  EXPECT_EQ(parser.tuning_space_->optional_atts[0].optional_name, "head_num");
-  EXPECT_EQ(parser.tuning_space_->optional_atts[0].data_type, "int32_t");
-  EXPECT_EQ(parser.tuning_space_->optional_atts[0].min_value, "1");
-  EXPECT_EQ(parser.tuning_space_->optional_atts[0].max_value, "10");
+  ASSERT_EQ(parser.tuning_space_->graph_input_infos.optional_atts.size(), 1);
+  EXPECT_EQ(parser.tuning_space_->graph_input_infos.optional_atts[1].optional_name, "head_num");
+  EXPECT_EQ(parser.tuning_space_->graph_input_infos.optional_atts[1].data_type, "int32_t");
+  EXPECT_EQ(parser.tuning_space_->graph_input_infos.optional_atts[1].min_value, "1");
+  EXPECT_EQ(parser.tuning_space_->graph_input_infos.optional_atts[1].max_value, "10");
 }
 
 TEST_F(TestAscendGraphParser, ConvertToTuningSpace)
@@ -270,7 +270,7 @@ TEST_F(TestAscendGraphParser, ConvertToTuningSpace)
   Status status = parser.ConvertToTuningSpace(*graph);
   EXPECT_EQ(status, SUCCESS);
   ASSERT_EQ(parser.tuning_space_->sub_axes.size(), 0);
-  ASSERT_EQ(parser.tuning_space_->optional_atts.size(), 1);
+  ASSERT_EQ(parser.tuning_space_->graph_input_infos.optional_atts.size(), 1);
   ASSERT_EQ(parser.tuning_space_->block_dim.size(), 0);
 }
 }

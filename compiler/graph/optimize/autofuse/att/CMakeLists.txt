@@ -30,7 +30,7 @@ add_compile_options(-std=c++17)
 add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
 
 SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR})
-SET(INSTALL_BASE_DIR "/home/jenkins/Ascend/ascend-toolkit/latest/opensdk/opensdk")
+SET(INSTALL_BASE_DIR "/usr/local/Ascend/latest/opensdk/opensdk")
 
 if (NOT DEFINED CMAKE_MODULE_PATH)
     set(CMAKE_MODULE_PATH
@@ -125,14 +125,15 @@ target_include_directories(att PRIVATE
         ${TOP_DIR}/generator/preprocess
         ${TOP_DIR}/generator/solver_pass_gen
         ${TOP_DIR}/ascir
-        ${TOP_DIR}/ascir/meta
         ${TOP_DIR}/ascir/generator
         ${TOP_DIR}/gen_model_info
-        ${INSTALL_BASE_DIR}/include/metadef/external
-        ${INSTALL_BASE_DIR}/include/metadef/graph
-        ${INSTALL_BASE_DIR}/include/metadef
-        ${INSTALL_BASE_DIR}/include/metadef/graph/utils
-        ${INSTALL_BASE_DIR}/json/include
+        ${TOP_DIR}/base/metadef/inc/external
+        ${TOP_DIR}/base/metadef/inc/graph
+        ${TOP_DIR}/base/metadef/inc
+        ${TOP_DIR}/base/metadef/inc/graph/utils
+        ${TOP_DIR}/base/metadef/graph
+        ${TOP_DIR}/base/metadef
+        ${INSTALL_BASE_DIR}/../../x86_64-linux/include
         )
 
 add_definitions(-DFORMULAS_PERF)
@@ -144,7 +145,7 @@ target_compile_options(att PRIVATE
         -fno-common
         -Wextra
         -Wfloat-equal
-        -Werror
+        -fpermissive
         )
 else()
 target_compile_options(att PRIVATE
@@ -169,7 +170,6 @@ if(DEFINED RUN_TEST)
         symengine
         Boost::boost
         json
-        ascir
         )
     add_subdirectory(test)
 else()

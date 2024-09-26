@@ -61,6 +61,7 @@ struct AttAxis {
   SymInfoPtr size;  // 用于表达轴的size
   std::vector<std::shared_ptr<AttAxis>> orig_axis;  // 原始轴的信息
   std::vector<std::shared_ptr<AttAxis>> from_axis;  // 父轴的信息
+  std::map<uint32_t, std::vector<int32_t>> axis_continuous_map; // key:对应输入的索引，value：dim索引范围
 };
 
 using AttAxisPtr = std::shared_ptr<AttAxis>;
@@ -73,11 +74,20 @@ struct ATTConfig {
 #endif
 
 struct Optional {
-  uint32_t idx;
   std::string optional_name;
   std::string data_type;
   std::string min_value;
   std::string max_value;
+};
+
+struct InputTensor {
+  int32_t data_type;
+  int32_t format;
+};
+
+struct GraphInputInfo {
+  std::map<uint32_t, Optional> optional_atts; // graph的可选属性信息 key:index
+  std::map<uint32_t, InputTensor> input_atts; // graph的输入tensor信息 key:index
 };
 
 struct ModelInfo {
@@ -89,7 +99,7 @@ struct ModelInfo {
   std::vector<AttAxisPtr> arg_list;  // 用于描述轴以及轴size的信息
   std::map<std::string, Expr> container_exprs;
   std::map<std::string, Expr> tensor_exprs;
-  std::vector<Optional> optional_atts;
+  GraphInputInfo graph_input_infos; // graph输入信息
   uint32_t output_size;
 };
 

@@ -9,7 +9,7 @@ int main() {
   tilingData.set_block_dim(48);
   tilingData.set_ub_size(180 * 1024);
   // tilingData.z = 0;
-  const auto status = GetTiling(tilingData);
+  const auto status = GetTiling(tilingData, 0U);
   if ((status)) {
     std::cout << "z1t"<< " = " << tilingData.get_z1t_size() << std::endl;
     std::cout << "z0z1Tb"<< " = " << tilingData.get_z0z1Tb_size() << std::endl;

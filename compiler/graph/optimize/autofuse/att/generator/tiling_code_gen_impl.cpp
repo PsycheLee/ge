@@ -150,7 +150,7 @@ void TilingCodeGenImpl::GenTilingDataHead() {
 
 void TilingCodeGenImpl::GenTilingDataTail() {
   tiling_data_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
-                       " &tiling_data, int32_t tilingCaseId);");
+                       " &tiling_data, int32_t tilingCaseId = -1);");
   tiling_data_.AddLine("} // namespace optiling");
   tiling_data_.AddLine("#endif");
 }
@@ -340,9 +340,9 @@ void TilingCodeGenImpl::GenEntranceFunc()
 void TilingCodeGenImpl::GenEntrance(const TilingModelInfo &tiling_model_info) {
   if (config_.with_tiling_ctx) {
     tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
-                        " &tiling_data, gert::TilingContext *context, int32_t tilingCaseId = -1)");
+                        " &tiling_data, gert::TilingContext *context, int32_t tilingCaseId)");
   } else {
-    tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, int32_t tilingCaseId = -1)");
+    tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, int32_t tilingCaseId)");
   }
   tiling_func_.AddLine("{");
   tiling_func_.AddLine("  bool ret;");

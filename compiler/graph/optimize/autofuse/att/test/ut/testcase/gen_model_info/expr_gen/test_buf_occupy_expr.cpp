@@ -41,7 +41,7 @@ class TestBufOccupyExpr : public ::testing::Test {
 
 TEST_F(TestBufOccupyExpr, case0)
 {
-  ascir::Graph graph("graph");
+  ge::AscGraph graph("graph");
   att::FaBeforeAutoFuse(graph);
   att::FaAfterScheduler(graph);
   att::FaAfterQueBufAlloc(graph);

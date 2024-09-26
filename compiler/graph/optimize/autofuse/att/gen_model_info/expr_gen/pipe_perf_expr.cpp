@@ -152,8 +152,9 @@ Status PipePerfExpr::GetNodeExeTime(const NodeInfo &node, Expr &exe_time) {
   return SUCCESS;
 }
 
-void PipePerfExpr::GetTensorRange(std::vector<std::unordered_map<uint32_t, TensorRange>> &input_tensor_range,
-                                  const NodeInfo &node, std::vector<TensorPtr> &l2_inputs) {
+#if OPEN_L2_PERF
+Status PipePerfExpr::GetTensorRange(std::vector<std::unordered_map<uint32_t, TensorRange>> &input_tensor_range,
+                                    const NodeInfo &node, std::vector<TensorPtr> &l2_inputs) {
   for (auto input_tensor : l2_inputs) {
     std::unordered_map<uint32_t, TensorRange> gm_l2_map;
     TensorRange ori_tensor_range;
@@ -167,13 +168,17 @@ void PipePerfExpr::GetTensorRange(std::vector<std::unordered_map<uint32_t, Tenso
         auto dim_info = input_tensor->ori_dim_info[i];
         auto repeat_info = input_tensor->ori_repeat[i];
         dim_range.lower_bound = IntImm(0U);
+        ATT_CHECK_NOTNULL(dim_range.lower_bound, "Create expr failed.");
         dim_range.upper_bound = repeat_info.GetSize();
+        ATT_CHECK_NOTNULL(dim_range.upper_bound, "Create expr failed.");
         coordinate.emplace_back(dim_range);
         ori_coordinate.emplace_back(dim_range);
         continue;
       }
       dim_range.lower_bound = IntImm(0U);
       dim_range.upper_bound = IntImm(1U);
+      ATT_CHECK_NOTNULL(dim_range.lower_bound, "Create expr failed.");
+      ATT_CHECK_NOTNULL(dim_range.upper_bound, "Create expr failed.");
       auto dim_info = input_tensor->ori_dim_info[i];
       auto repeat_info = input_tensor->ori_repeat[i];
       auto axis_name = dim_info->name;
@@ -182,7 +187,9 @@ void PipePerfExpr::GetTensorRange(std::vector<std::unordered_map<uint32_t, Tenso
         for (uint32_t j = 0U; j < output_tensor->ori_stride.size(); j++) {
           if (output_tensor->ori_dim_info[j]->name == axis_name) {
             ori_dim_range.lower_bound = IntImm(0U);
+            ATT_CHECK_NOTNULL(ori_dim_range.lower_bound, "Create expr failed.");
             ori_dim_range.upper_bound = output_tensor->ori_repeat[j].GetSize();
+            ATT_CHECK_NOTNULL(ori_dim_range.upper_bound, "Create expr failed.");
             break;
           }
         }
@@ -200,13 +207,14 @@ void PipePerfExpr::GetTensorRange(std::vector<std::unordered_map<uint32_t, Tenso
     gm_l2_map[1] = diff_tensor_range;
     input_tensor_range.emplace_back(gm_l2_map);
   }
+  return SUCCESS;
 }
 
 Status PipePerfExpr::GetL2PerfExpr(std::map<PipeType, Expr> &pipe_costs, const NodeInfo &node,
                                    std::vector<TensorPtr> &l2_inputs, std::map<uint32_t, uint32_t> &tensor_ids) {
   std::vector<std::unordered_map<uint32_t, TensorRange>> input_tensor_range;
-
-  GetTensorRange(input_tensor_range, node, l2_inputs);
+  ATT_CHK_STATUS_RET(GetTensorRange(input_tensor_range, node, l2_inputs),
+                     "Get node [%s] tensor range failed.", node.name.c_str());
   std::vector<std::vector<uint32_t>> seq;
   for (auto &map : input_tensor_range) {
     std::vector<uint32_t> num;
@@ -244,7 +252,7 @@ Status PipePerfExpr::GetL2PerfExpr(std::map<PipeType, Expr> &pipe_costs, const N
     ATTLOGD("Get node [%s] exe times [%s]", node.name.c_str(), node_exe_times->Str().c_str());
     std::map<PipeType, Expr> node_perf;
     ATT_CHK_STATUS_RET(GetNodePerfWithL2(node, node_perf, buffer_map),
-                        "Get node [%s] perf failed.", node.name.c_str());
+                       "Get node [%s] perf failed.", node.name.c_str());
     for (auto &pipe_cost : node_perf) {
       ATT_CHECK_NOTNULL(pipe_cost.second, "Get node perf expr failed.");
       ATTLOGD("Get node [%s] perf times [%s]", node.name.c_str(), pipe_cost.second->Str().c_str());
@@ -260,6 +268,7 @@ Status PipePerfExpr::GetL2PerfExpr(std::map<PipeType, Expr> &pipe_costs, const N
   }
   return SUCCESS;
 }
+#endif
 
 void PipePerfExpr::TensorRangePrint(TensorRange &tensor_range, const string &name) {
   std::stringstream ss;
@@ -285,10 +294,14 @@ Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs) {
     std::map<uint32_t, uint32_t> tensor_ids; // stride==0的index
     bool is_input_from_l2 = CheckInputL2ApiNodes(node, l2_inputs, tensor_ids);
     if (is_input_from_l2) {
+#if OPEN_L2_PERF
       ATT_CHK_STATUS_RET(GetL2PerfExpr(pipe_costs, node, l2_inputs, tensor_ids),
                          "Get node [%s] l2 perf failed.", node.name.c_str());
+#else
+      return SUCCESS;
+#endif
     } else {
-      Expr node_exe_times{nullptr};
+      Expr node_exe_times;
       ATT_CHK_STATUS_RET(GetNodeExeTime(node, node_exe_times),
                          "Get node [%s] exec times failed.", node.name.c_str());
       ATTLOGD("Get node [%s] exe times [%s]", node.name.c_str(), node_exe_times->Str().c_str());
