@@ -574,6 +574,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck3) {
   op_desc->AppendIrOutput("output", kIrOutputRequired);
   (void)ge::AttrUtils::SetStr(op_desc, "dynamicParamMode", "folded_with_desc");
   (void)ge::AttrUtils::SetListListInt(op_desc, "_dynamic_inputs_indexes", {{1}});
+  (void)ge::AttrUtils::SetInt(op_desc, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 3);
   std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
   auto &task_def = *model_task_def->add_task();
   task_def.set_type(RT_MODEL_TASK_KERNEL);

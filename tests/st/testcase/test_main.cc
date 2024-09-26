@@ -21,7 +21,6 @@ using namespace ge;
 
 int main(int argc, char **argv) {
   setenv("GE_PROFILING_TO_STD_OUT", "1", true);
-  setenv("GE_MEMORY_REUSE_CHECK", "1", true);
   // Init running dir env
   DirEnv::GetInstance().InitDir();
 

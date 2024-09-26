@@ -431,6 +431,23 @@ ge::Status GetArgsFormatForTilingData(const ge::NodePtr &node, std::string &args
   return ge::SUCCESS;
 }
 
+void CheckThirdClassOp(const ge::NodePtr &node, std::vector<int64_t> &out_args_sizes) {
+  const size_t kMaxDimNum = 8;
+  const size_t kShapeBufferNum = kMaxDimNum + 1U;
+  int32_t unknown_shape_type_val = 0;
+  const auto op_desc = node->GetOpDescBarePtr();
+  (void)ge::AttrUtils::GetInt(op_desc, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, unknown_shape_type_val);
+  // only for third class op
+  if (static_cast<ge::UnknowShapeOpType>(unknown_shape_type_val) != ge::DEPEND_SHAPE_RANGE) {
+    return;
+  }
+  const size_t shape_buffer_size = node->GetOpDesc()->GetOutputsSize() * (kShapeBufferNum * sizeof(uint64_t));
+  GELOGI("OP [%s] is third class op, shape buf size:%zu.", op_desc->GetNamePtr(), shape_buffer_size);
+  if (shape_buffer_size != 0) {
+    out_args_sizes.push_back(static_cast<int64_t>(shape_buffer_size));
+  }
+}
+
 ge::Status BuildTilingAppendMemCheckInputs(const ge::NodePtr &node, std::vector<ValueHolderPtr> &input_vec,
                                            const std::vector<ValueHolderPtr> &input_shapes,
                                            const std::vector<ValueHolderPtr> &output_shapes,
@@ -470,6 +487,8 @@ ge::Status BuildTilingAppendMemCheckInputs(const ge::NodePtr &node, std::vector<
     in_args_sizes.insert(in_args_sizes.end(), input_shapes.size(), 0L);
     out_args_sizes.insert(out_args_sizes.end(), output_shapes.size(), 0L);
   }
+  CheckThirdClassOp(node, out_args_sizes);
+
   input_vec.emplace_back(CreateContVecHolder(in_args_sizes));
   input_vec.emplace_back(CreateContVecHolder(out_args_sizes));
   return ge::SUCCESS;
