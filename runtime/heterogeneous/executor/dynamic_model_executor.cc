@@ -634,11 +634,11 @@ Status DynamicModelExecutor::UpdateTensorDesc(const RuntimeTensorDesc &runtime_t
   auto num_ori_dims = runtime_tensor_desc.original_shape[0];
   GE_CHK_BOOL_RET_STATUS((num_dims >= 0) && (num_dims <= kMaxDimSize),
                          UNSUPPORTED,
-                         "shape dim number out of range, num_dims = %ld, max = %lu",
+                         "shape dim number out of range, num_dims = %ld, max = %ld",
                          num_dims, kMaxDimSize);
   GE_CHK_BOOL_RET_STATUS((num_ori_dims >= 0) && (num_ori_dims <= kMaxDimSize),
                          UNSUPPORTED,
-                         "original shape dim number out of range, num_dims = %ld, max = %lu",
+                         "original shape dim number out of range, num_dims = %ld, max = %ld",
                          num_dims, kMaxDimSize);
   GeShape shape(std::vector<int64_t>(&runtime_tensor_desc.shape[1], &runtime_tensor_desc.shape[1 + num_dims]));
   if (num_ori_dims == 0) {  // origin shape not set, or is scalar(in which case original format equals to format)
@@ -664,7 +664,7 @@ Status DynamicModelExecutor::UpdateRuntimeShape(const GeShape &shape, int64_t (&
   auto num_dims = static_cast<int64_t>(shape.GetDimNum());
   GE_CHK_BOOL_RET_STATUS(num_dims <= kMaxDimSize,
                          UNSUPPORTED,
-                         "shape dim number out of range, num_dims = %ld, max = %zu",
+                         "shape dim number out of range, num_dims = %ld, max = %ld",
                          num_dims, kMaxDimSize);
   shape_buffer[0] = num_dims;
   for (size_t i = 0; i < shape.GetDimNum(); ++i) {

@@ -309,15 +309,15 @@ Status HeterogeneousModelDeployer::ClearNodelExceptionData(uint32_t node_id, uin
 
   deployer::DeployerResponse response;
   GE_CHK_STATUS_RET(DeployerProxy::GetInstance().SendRequest(node_id, request, response),
-                    "[ClearModelExceptionData] failed to send request, node_id = %d, msg_type = %d",
+                    "[ClearModelExceptionData] failed to send request, node_id = %u, msg_type = %d",
                     node_id, type);
   GE_CHK_BOOL_RET_STATUS(response.error_code() == SUCCESS,
                         FAILED,
-                        "ClearModelExceptionData failed, node_id = %d, msg_type = %d, "
+                        "ClearModelExceptionData failed, node_id = %u, msg_type = %d, "
                         "error code = %u, error message = %s", node_id, type,
                         response.error_code(),
                         response.error_message().c_str());
-  GELOGD("[ClearModelExceptionData] succeeded, node_id = %d, msg_type = %d", node_id, type);
+  GELOGD("[ClearModelExceptionData] succeeded, node_id = %u, msg_type = %d", node_id, type);
   return SUCCESS;
 }
 

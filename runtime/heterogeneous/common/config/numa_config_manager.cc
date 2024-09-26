@@ -35,12 +35,12 @@ constexpr const char_t *kItemDefAicType = "[DAVINCI_V100:10]";
 constexpr const char_t *kItemDefLinksMode = "HCCS:192Gb";
 }  // namespace
 
-void to_json(nlohmann::json &j, const ItemDeviceInfo &item_device_info) {
+static void to_json(nlohmann::json &j, const ItemDeviceInfo &item_device_info) {
   j = Json();
   j["device_id"] = item_device_info.device_id;
 }
 
-void to_json(nlohmann::json &j, const ItemDef &item_def) {
+static void to_json(nlohmann::json &j, const ItemDef &item_def) {
   j = Json();
   j["item_type"] = item_def.item_type;
   if (!item_def.resource_type.empty()) {
@@ -56,17 +56,17 @@ void to_json(nlohmann::json &j, const ItemDef &item_def) {
   }
 }
 
-void to_json(nlohmann::json &j, const LinkPair &link_pair) {
+static void to_json(nlohmann::json &j, const LinkPair &link_pair) {
   j = std::vector<int32_t>{link_pair.id, link_pair.pair_id};
 }
 
-void to_json(nlohmann::json &j, const ItemTopology &item_topology) {
+static void to_json(nlohmann::json &j, const ItemTopology &item_topology) {
   j = Json();
   j["links_mode"] = item_topology.links_mode;
   j["links"] = item_topology.links;
 }
 
-void to_json(nlohmann::json &j, const NodeDef &node_def) {
+static void to_json(nlohmann::json &j, const NodeDef &node_def) {
   j = Json();
   j["node_type"] = node_def.node_type;
   if (!node_def.resource_type.empty()) {
@@ -82,13 +82,13 @@ void to_json(nlohmann::json &j, const NodeDef &node_def) {
   }
 }
 
-void to_json(nlohmann::json &j, const Plane &plane) {
+static void to_json(nlohmann::json &j, const Plane &plane) {
   j = Json();
   j["plane_id"] = plane.plane_id;
   j["devices"] = plane.devices;
 }
 
-void to_json(nlohmann::json &j, const NodesTopology &nodes_topology) {
+static void to_json(nlohmann::json &j, const NodesTopology &nodes_topology) {
   j = Json();
   j["type"] = nodes_topology.type;
   if (!nodes_topology.protocol.empty()) {
@@ -97,7 +97,7 @@ void to_json(nlohmann::json &j, const NodesTopology &nodes_topology) {
   j["topos"] = nodes_topology.topos;
 }
 
-void to_json(nlohmann::json &j, const ItemInfo &item_info) {
+static void to_json(nlohmann::json &j, const ItemInfo &item_info) {
   j = Json();
   j["item_id"] = item_info.item_id;
   if (item_info.device_id >= 0) {
@@ -105,7 +105,7 @@ void to_json(nlohmann::json &j, const ItemInfo &item_info) {
   }
 }
 
-void to_json(nlohmann::json &j, const ClusterNode &cluster_node) {
+static void to_json(nlohmann::json &j, const ClusterNode &cluster_node) {
   j = Json();
   j["node_id"] = cluster_node.node_id;
   j["node_type"] = cluster_node.node_type;
@@ -116,7 +116,7 @@ void to_json(nlohmann::json &j, const ClusterNode &cluster_node) {
   j["item_list"] = cluster_node.item_list;
 }
 
-void to_json(nlohmann::json &j, const ClusterInfo &cluster_info) {
+static void to_json(nlohmann::json &j, const ClusterInfo &cluster_info) {
   j = Json();
   j["cluster_nodes"] = cluster_info.cluster_nodes;
   if (cluster_info.has_nodes_topology) {
@@ -124,7 +124,7 @@ void to_json(nlohmann::json &j, const ClusterInfo &cluster_info) {
   }
 }
 
-void to_json(nlohmann::json &j, const NumaConfig &numa_config) {
+static void to_json(nlohmann::json &j, const NumaConfig &numa_config) {
   j = Json();
   j["cluster"] = numa_config.cluster;
   j["node_def"] = numa_config.node_def;

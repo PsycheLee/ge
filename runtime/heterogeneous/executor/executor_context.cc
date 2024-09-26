@@ -41,7 +41,7 @@ constexpr int32_t kDefaultAttachQueueTimeout = 3000;  // 3s
 constexpr const char_t *kAttrNameInvokedByBuiltIn = "_dflow_invoked_by_built_in";
 }  // namespace
 
-void to_json(nlohmann::json &j, const HcomCommGroup &comm_group) {
+static void to_json(nlohmann::json &j, const HcomCommGroup &comm_group) {
   j = nlohmann::json{{"group_name", comm_group.group_name}, {"group_rank_list", comm_group.group_rank_list}};
 }
 

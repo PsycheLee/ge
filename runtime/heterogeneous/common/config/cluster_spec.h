@@ -20,8 +20,8 @@
 
 namespace ge {
 enum class PanelType {
-  CTRL = 0,
-  DATA = 1,
+  PANEL_CTRL = 0,
+  PANEL_DATA = 1,
 };
 
 enum class EsNodeType {

@@ -196,7 +196,7 @@ Status FlowGwClient::InitFlowGwClient() const {
   GE_CHECK_NOTNULL(dgw_client);
   constexpr uint32_t kMaxInitTimes = 30U;
   while (count++ < kMaxInitTimes) {
-    GEEVENT("Init datagw client begin, flowgw server pid=%u, "
+    GEEVENT("Init datagw client begin, flowgw server pid=%d, "
             "device id=%u, is_proxy = %d, number of initializations=%u.",
             pid_, device_id_, static_cast<int32_t>(is_proxy_), count);
     int32_t res = dgw_client->Initialize(pid_, proc_sign, is_proxy_, kWaitTimeoutInSec);
@@ -209,8 +209,8 @@ Status FlowGwClient::InitFlowGwClient() const {
     (void) mmSleep(kWaitTimeInMilliSecond);
   }
 
-  GELOGE(FAILED, "Init datagw client failed, dgw server pid=%u, device id=%u.", pid_, device_id_);
-  REPORT_CALL_ERROR("E19999", "Init datagw client failed, dgw server pid=%u, device id=%u.", pid_, device_id_);
+  GELOGE(FAILED, "Init datagw client failed, dgw server pid=%d, device id=%u.", pid_, device_id_);
+  REPORT_CALL_ERROR("E19999", "Init datagw client failed, dgw server pid=%d, device id=%u.", pid_, device_id_);
   return FAILED;
 }
 
@@ -239,7 +239,7 @@ Status FlowGwClient::WaitConfigEffect() {
   GE_CHECK_NOTNULL(dgw_client);
   int32_t ret = dgw_client->WaitConfigEffect(0, kWaitTimeoutInSec);
   GE_CHK_BOOL_RET_STATUS(ret == 0 || ret == kFlowGwNotSupport, FAILED,
-                         "[Wait][ConfigEffect] failed, ret = %d, device_id = %u, pid = %u.", ret, device_id_, pid_);
+                         "[Wait][ConfigEffect] failed, ret = %d, device_id = %u, pid = %d.", ret, device_id_, pid_);
   return SUCCESS;
 }
 
@@ -699,13 +699,13 @@ Status FlowGwClient::ConfigSchedInfoToDataGw(const uint32_t device_id, const int
   std::vector<int32_t> results;
   int32_t ret = dgw_client->UpdateConfig(cfg, results, kWaitTimeoutInSec);
   if (ret != 0) {
-    GELOGE(FAILED, "DynamicSched cfg failed, ret = %d, device id=%u, input queue id=%d, output queue id=%d,"
+    GELOGE(FAILED, "DynamicSched cfg failed, ret = %d, device id=%u, input queue id=%u, output queue id=%u,"
            " datagw pid=%d.", ret, device_id, input, output, pid_);
-    REPORT_CALL_ERROR("E19999", "DynamicSched cfg failed, ret = %d, device id=%u, input queue id=%d, "
-                      "output queue id=%d, datagw pid=%d.", ret, device_id, input, output, pid_);
+    REPORT_CALL_ERROR("E19999", "DynamicSched cfg failed, ret = %d, device id=%u, input queue id=%u, "
+                      "output queue id=%u, datagw pid=%d.", ret, device_id, input, output, pid_);
     return FAILED;
   }
-  GELOGD("DynamicSched cfg succ, root_model_id=%u, device id=%u, input queue id=%d, output queue id=%d,"
+  GELOGD("DynamicSched cfg succ, root_model_id=%u, device id=%u, input queue id=%u, output queue id=%u,"
          " datagw pid=%d, is_proxy=%d.", root_model_id, device_id, input, output, pid_, is_proxy);
   return SUCCESS;
 }

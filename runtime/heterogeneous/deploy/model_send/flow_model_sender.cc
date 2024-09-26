@@ -622,9 +622,9 @@ void FlowModelSender::AddDynamicSchedInfo(const DeployState &deploy_state, const
                                           deployer::SubmodelDesc &submodel_desc) {
   uint32_t instance_num = 0U;
   auto &model_instances_num = deploy_state.GetDeployPlan().GetDynamicSchedPlan().GetModelInstanceNum();
-  auto iter = model_instances_num.find(model_instance_name);
-  if (iter != model_instances_num.end()) {
-    instance_num = iter->second;
+  auto ins_iter = model_instances_num.find(model_instance_name);
+  if (ins_iter != model_instances_num.end()) {
+    instance_num = ins_iter->second;
   } else {
     GELOGI("DynamicSched single instance model no need report status, model name=%s.",
            model_instance_name.c_str());
@@ -948,8 +948,8 @@ Status FlowModelSender::TransferSubmodels(DeployState &deploy_state) {
   }
   ThreadPool thread_pool(tranfer_times > kMaxTransferPoolSize ? kMaxTransferPoolSize : tranfer_times);
   std::vector<std::future<Status>> deploy_futures;
-  for (auto &fut : model_buffer_futs) {
-    auto ret = fut.get();
+  for (auto &buffer_fut : model_buffer_futs) {
+    auto ret = buffer_fut.get();
     const auto &pne_model = std::get<1>(ret);
     const auto &model_buff = std::get<2>(ret);
     GE_CHK_STATUS_RET(std::get<0>(ret), "Failed to serialize model, model_name = %s",
@@ -961,8 +961,8 @@ Status FlowModelSender::TransferSubmodels(DeployState &deploy_state) {
                                                     submodel_id, model_buff]() -> Status {
         GEEVENT("[Transfer][Submodel] in deploying start, root_model_id = %u, submodel_id = %u, target_node_id = %d",
                 deploy_state.GetRootModelId(), submodel_id, target_node_id);
-        const auto ret = TransferModel(target_node_id, deploy_state, pne_model, model_buff);
-        GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, ret,
+        const auto trans_ret = TransferModel(target_node_id, deploy_state, pne_model, model_buff);
+        GE_CHK_BOOL_RET_STATUS(trans_ret == SUCCESS, trans_ret,
                                "[Transfer][Submodel] failed, root_model_id = %u, submodel_id = %u, target_node_id = %d",
                                deploy_state.GetRootModelId(), submodel_id, target_node_id);
         GEEVENT("[Transfer][Submodel] in deploying success, root_model_id = %u, submodel_id = %u, target_node_id = %d",

@@ -101,9 +101,9 @@ const std::unordered_map<std::string, std::vector<EsNodeCfg>> &ClusterSpec::GetG
     const PanelType panel_type) const {
   std::lock_guard<std::mutex> lk(mu_);
   if (node_type == EsNodeType::PS) {
-    return (panel_type == PanelType::DATA) ? ps_nodes_by_data_ip_ : ps_nodes_by_ctrl_ip_;
+    return (panel_type == PanelType::PANEL_DATA) ? ps_nodes_by_data_ip_ : ps_nodes_by_ctrl_ip_;
   }
-  return (panel_type == PanelType::DATA) ? worker_nodes_by_data_ip_ : worker_nodes_by_ctrl_ip_;
+  return (panel_type == PanelType::PANEL_DATA) ? worker_nodes_by_data_ip_ : worker_nodes_by_ctrl_ip_;
 }
 
 Status ClusterSpec::GetAvailPortForCtrlPanel(const std::string &ports_range, int32_t &avail_port) {

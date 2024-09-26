@@ -193,7 +193,7 @@ void HeterogeneousProfiler::PrintHeterogeneousProfilerData() {
           auto duration = record.second[kEndTimestampIndex] - record.second[kStartimestampIndex];
           totalDuration += duration;
           recordNum++;
-          maxDuration = duration > maxDuration ? maxDuration : maxDuration;
+          maxDuration = duration > maxDuration ? duration : maxDuration;
           ss << "[Duration]:" << duration << "us";
         } else {
           ss << "[Invalid start timestamp]:" << record.second[kStartimestampIndex] <<
