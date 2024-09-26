@@ -168,6 +168,14 @@ Status ReuseChecker::Init() {
 }
 
 Status ReuseChecker::Check() {
+  /*
+   * 规避方案：规避调优场景中GE组件删除no_task和连续输入属性后导致的内存分配错误问题
+   * 方案详述：
+   * 规避原因：调优场景不关注子图上板执行精度，只关注执行性能，因此内存分配错误可以接受，这里判断是调优场景，跳过内存检查。
+   * 正式方案：需要在TuningUtil中将删除no_task和连续输入属性的逻辑删除，由内存排布冲突检查和解决模块插入identity解决内存排布的冲突问题。
+   * 正式方案计划10.11之前合入主线，并关注调优场景用例可能会出现的新问题，所有问题解决后再合入商分。
+   * 方案约束：无
+   */
   std::string build_mode;
   (void)ge::GetContext().GetOption(BUILD_MODE, build_mode);
   if (build_mode == BUILD_MODE_TUNING) {
