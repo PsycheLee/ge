@@ -274,11 +274,29 @@ Status CompiledGraphSummary::SummaryData::SetOutputTensorInfo(const GeModelPtr &
     if (node->GetType() == NETOUTPUT) {
       const auto &tensor_descs = node->GetOpDesc()->GetAllInputsDescPtr();
       uint32_t id = 0U;
+      bool is_no_tiling = false;
+      (void)ge::AttrUtils::GetBool(node->GetOpDesc(), ATTR_NAME_OP_NO_TILING, is_no_tiling);
       for (const auto &tensor_desc : tensor_descs) {
+        GE_ASSERT_NOTNULL(tensor_desc);
+        std::vector<int64_t> output_dims;
+        if ((is_no_tiling) && (tensor_desc->GetShape().IsUnknownShape())) {
+          // no tiling场景，此场景输出shape不受输入shape影响，虽然输入shape存在-1，但是依然可以下沉
+          // 当前子图分档场景下，netoutput是notiling的，他的输入shape存在-1，需要适配成获取shaperange中的
+          // max_shape给用户
+          std::vector<std::pair<int64_t, int64_t>> shape_ranges;
+          GE_ASSERT_SUCCESS(tensor_desc->GetShapeRange(shape_ranges));
+          for (const auto &range : shape_ranges) {
+            output_dims.emplace_back(range.second);
+          }
+          GE_ASSERT_TRUE(!output_dims.empty(),
+              "No tiling node: %s shape is unknown, but has no shape range.", node->GetNamePtr());
+        } else {
+          output_dims = tensor_desc->GetShape().GetDims();
+        }
         GELOGD("Node:%s input[%u] shape:%s datatype:%s", node->GetName().c_str(), id++,
-                tensor_desc->GetShape().ToString().c_str(),
+                GeShape(output_dims).ToString().c_str(),
                 TypeUtils::DataTypeToSerialString(tensor_desc->GetDataType()).c_str());
-        netoutput_shapes_.emplace_back(Shape(tensor_desc->GetShape().GetDims()));
+        netoutput_shapes_.emplace_back(Shape(output_dims));
         netoutput_dtypes_.emplace_back(tensor_desc->GetDataType());
       }
     }
