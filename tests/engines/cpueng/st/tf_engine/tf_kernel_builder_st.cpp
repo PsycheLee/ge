@@ -249,7 +249,8 @@ TEST(TfKernelBuilder, GetTaskInfoCallback_SUCCESS)
     string str = "tf kernel";
     taskInfo.u.kernelTaskEx.args = (void *)(str.c_str());
     taskInfo.u.kernelTaskEx.argsSize = str.size();
-    TfKernelBuilder::GetTaskInfoCallback(runContext.model, &taskInfo);
+    auto ret = TfKernelBuilder::GetTaskInfoCallback(runContext.model, &taskInfo);
+    ASSERT_EQ(ret, 0);
 }
 
 TEST(TfKernelBuilder, GenerateTask_UNKNOWSHAPE_SUCCESS)
