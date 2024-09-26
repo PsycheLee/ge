@@ -186,8 +186,8 @@ struct DecoderRequest {
   bool is_free = false;
   std::chrono::steady_clock::time_point tp_request_start;
   std::chrono::steady_clock::time_point tp_timeout;
-  bool operator<(const DecoderRequest& req) {
-    return tp_request_start < req.tp_request_start;
+  bool operator<(const DecoderRequest& request) {
+    return tp_request_start < request.tp_request_start;
   }
 };
 

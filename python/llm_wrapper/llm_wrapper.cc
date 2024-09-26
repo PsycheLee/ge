@@ -54,7 +54,6 @@ LLMReqWrapper UnpackLLMReq(const LLMReqTuple &llm_req_tuple) {
   llm_req.sequence_length = std::get<kIndexSeqLen>(llm_req_tuple);
   return llm_req;
 }
-}  // namespace
 
 ge::Status PyCreateLlmEngine(uint64_t cluster_id) {
   GE_CHK_BOOL_RET_STATUS(llm_engine == nullptr, ge::FAILED, "Repeat Init");
@@ -180,9 +179,9 @@ std::pair<ge::Status, std::vector<TensorIdAndDesc>> PyRunPrompt(uint64_t model_i
                                                                 const std::vector<uintptr_t> &inputs) {
   return PyRunModel(model_id, {llm_req_tuple}, inputs, [](LLMModelWrapper *llm_model,
                                                           const std::vector<LLMReqWrapper> &llm_reqs,
-                                                          const std::vector<ge::Tensor> &inputs,
+                                                          const std::vector<ge::Tensor> &inputs_tensor,
                                                           std::vector<ge::Tensor> &outputs) -> ge::Status {
-    return llm_model->RunPrompt(llm_reqs.front(), inputs, outputs);
+    return llm_model->RunPrompt(llm_reqs.front(), inputs_tensor, outputs);
   });
 }
 
@@ -191,9 +190,9 @@ std::pair<ge::Status, std::vector<TensorIdAndDesc>> PyRunPromptBatch(uint64_t mo
                                                                      const std::vector<uintptr_t> &inputs) {
   return PyRunModel(model_id, reqs, inputs, [](LLMModelWrapper *llm_model,
                                                const std::vector<LLMReqWrapper> &llm_reqs,
-                                               const std::vector<ge::Tensor> &inputs,
+                                               const std::vector<ge::Tensor> &inputs_tensor,
                                                std::vector<ge::Tensor> &outputs) -> ge::Status {
-    return llm_model->RunPromptBatch(llm_reqs, inputs, outputs);
+    return llm_model->RunPromptBatch(llm_reqs, inputs_tensor, outputs);
   });
 }
 
@@ -202,9 +201,9 @@ std::pair<ge::Status, std::vector<TensorIdAndDesc>> PyRunDecoderAutoBatch(uint64
                                                                           const std::vector<uintptr_t> &inputs) {
   return PyRunModel(model_id, {req}, inputs, [](LLMModelWrapper *llm_model,
                                                 const std::vector<LLMReqWrapper> &llm_reqs,
-                                                const std::vector<ge::Tensor> &inputs,
+                                                const std::vector<ge::Tensor> &inputs_tensor,
                                                 std::vector<ge::Tensor> &outputs) -> ge::Status {
-    return llm_model->RunDecoderAutoBatch(llm_reqs.front(), inputs, outputs);
+    return llm_model->RunDecoderAutoBatch(llm_reqs.front(), inputs_tensor, outputs);
   });
 }
 
@@ -213,9 +212,9 @@ std::pair<ge::Status, std::vector<TensorIdAndDesc>> PyRunDecoderBatch(uint64_t m
                                                                       const std::vector<uintptr_t> &inputs) {
   return PyRunModel(model_id, reqs, inputs, [](LLMModelWrapper *llm_model,
                                                const std::vector<LLMReqWrapper> &llm_reqs,
-                                               const std::vector<ge::Tensor> &inputs,
+                                               const std::vector<ge::Tensor> &inputs_tensor,
                                                std::vector<ge::Tensor> &outputs) -> ge::Status {
-    return llm_model->RunDecoderBatch(llm_reqs, inputs, outputs);
+    return llm_model->RunDecoderBatch(llm_reqs, inputs_tensor, outputs);
   });
 }
 
@@ -342,6 +341,7 @@ void BuildDataDistFuncs(py::module &m) {
   (void) m.def("swap_blocks", &LLMDataDistWrapper::SwapBlocks, py::call_guard<py::gil_scoped_release>());
   (void) m.def("dict_to_vector", &PyDictToVector, py::call_guard<py::gil_scoped_release>());
 }
+}  // namespace
 
 PYBIND11_MODULE(llm_wrapper, m) {
   BindLlmEngine(m);

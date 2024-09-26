@@ -241,7 +241,7 @@ TEST_F(PromptManagerTest, RunPrompt_MultiBatch_AutoBatching) {
   auto options = builder.InputShapes(input_shapes)
       .InputDataTypes(input_dtypes)
       .InputBatchDimIndices({0, 1, 0, 0, -1, 0})
-      .Role(llm::RoleType::kPrompt).Build();
+      .Role(llm::RoleType::PROMPT).Build();
   options[llm::LLM_OPTION_MODEL_INPUTS_PADDING] = "0:128;1:0;2:0;3:128";
   llm::LLMEngine llm_engine(1);
   ASSERT_EQ(llm_engine.LLMEngineInitializeV2(builder.GetModelTypeToModelBufferDatas(), options), SUCCESS);
@@ -282,7 +282,7 @@ TEST_F(PromptManagerTest, RunPrompt_MultiBatch_AutoBatching_Prefix) {
   auto options = builder.InputShapes(input_shapes)
       .InputDataTypes(input_dtypes)
       .InputBatchDimIndices({0, 1, 0, 0, -1, 0})
-      .Role(llm::RoleType::kPrompt).Build();
+      .Role(llm::RoleType::PROMPT).Build();
   options[llm::LLM_OPTION_MODEL_INPUTS_PADDING] = "0:128;1:0;2:0;3:128";
   llm::LLMEngine llm_engine(1);
   ASSERT_EQ(llm_engine.LLMEngineInitializeV2(builder.GetModelTypeToModelBufferDatas(), options), SUCCESS);
@@ -319,7 +319,7 @@ TEST_F(PromptManagerTest, RunPrompt_MultiBatch_AutoBatching_2Stage) {
   auto options = builder.InputShapes(input_shapes)
       .InputDataTypes(input_dtypes)
       .InputBatchDimIndices({0, 1, 0, 0, -1, 0})
-      .Role(llm::RoleType::kPrompt).NumStages(2).Build();
+      .Role(llm::RoleType::PROMPT).NumStages(2).Build();
   llm::LLMEngine llm_engine(1);
   ASSERT_EQ(llm_engine.LLMEngineInitializeV2(builder.GetModelTypeToModelBufferDatas(), options), SUCCESS);
 
@@ -354,7 +354,7 @@ TEST_F(PromptManagerTest, RunPrompt_MultiBatch_ManualBatching) {
   auto options = builder.InputShapes(input_shapes)
       .InputDataTypes(input_dtypes)
       .InputBatchDimIndices({0, 1, 0, 0, -1, 0})
-      .BatchMode("manual").Role(llm::RoleType::kPrompt).Build();
+      .BatchMode("manual").Role(llm::RoleType::PROMPT).Build();
   llm::LLMEngine llm_engine(1);
   ASSERT_EQ(llm_engine.LLMEngineInitializeV2(builder.GetModelTypeToModelBufferDatas(), options), SUCCESS);
 
@@ -382,7 +382,7 @@ TEST_F(PromptManagerTest, RunPrompt_MultiBatch_ManualBatching_Prefix) {
   auto options = builder.InputShapes(input_shapes)
       .InputDataTypes(input_dtypes)
       .InputBatchDimIndices({0, 1, 0, 0, -1, 0})
-      .BatchMode("manual").Role(llm::RoleType::kPrompt).Build();
+      .BatchMode("manual").Role(llm::RoleType::PROMPT).Build();
   llm::LLMEngine llm_engine(1);
   ASSERT_EQ(llm_engine.LLMEngineInitializeV2(builder.GetModelTypeToModelBufferDatas(), options), SUCCESS);
 
@@ -415,7 +415,7 @@ TEST_F(PromptManagerTest, RunPrompt_MultiBatch_ManualBatching_InvalidParam) {
   auto options = builder.InputShapes(input_shapes)
       .InputDataTypes(input_dtypes)
       .InputBatchDimIndices({0, 1, 0, 0, -1, 0})
-      .BatchMode("manual").Role(llm::RoleType::kPrompt).Build();
+      .BatchMode("manual").Role(llm::RoleType::PROMPT).Build();
   llm::LLMEngine llm_engine(1);
   ASSERT_EQ(llm_engine.LLMEngineInitializeV2(builder.GetModelTypeToModelBufferDatas(), options), SUCCESS);
 
@@ -439,7 +439,7 @@ TEST_F(PromptManagerTest, RunPrompt_MultiBatch_ManualBatching_InvalidParam2) {
   auto options = builder.InputShapes(input_shapes)
       .InputDataTypes(input_dtypes)
       .InputBatchDimIndices({0, 1, 0, 0, -1, 0})
-      .BatchMode("manual").Role(llm::RoleType::kPrompt).Build();
+      .BatchMode("manual").Role(llm::RoleType::PROMPT).Build();
   llm::LLMEngine llm_engine(1);
   ASSERT_EQ(llm_engine.LLMEngineInitializeV2(builder.GetModelTypeToModelBufferDatas(), options), SUCCESS);
 
@@ -471,7 +471,7 @@ TEST_F(PromptManagerTest, RunPrompt_Check_Dtype) {
                      .InputDataTypes(input_dtypes)
                      .InputBatchDimIndices({0, 1, 0, 0, -1, 0})
                      .BatchMode("manual")
-                     .Role(llm::RoleType::kPrompt)
+                     .Role(llm::RoleType::PROMPT)
                      .Build();
   llm::LLMEngine llm_engine(1);
   ASSERT_EQ(llm_engine.LLMEngineInitializeV2(builder.GetModelTypeToModelBufferDatas(), options), SUCCESS);

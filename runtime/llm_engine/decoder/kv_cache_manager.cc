@@ -67,8 +67,8 @@ ge::Status KvCacheManager::PullKv(const LLMReq &llm_req, const int32_t timeout_i
     GE_CHK_STATUS_RET(ret, "Request[%lu] allocate block failed, ret = %u", llm_req.GetReqId());
   }
   const auto req_id = llm_req.GetReqId();
-  auto max_block_num_per_seq = std::ceil(static_cast<ge::float32_t>(paged_attention_options->max_seq_len) /
-                                                                       paged_attention_options->block_size);
+  auto max_block_num_per_seq = static_cast<uint64_t>(std::ceil(
+      static_cast<ge::float32_t>(paged_attention_options->max_seq_len) / paged_attention_options->block_size));
   uint64_t len = sizeof(PullKvReqInfo) + max_block_num_per_seq * sizeof(uint64_t);
   PullKvReqInfo* sync_req_info = (PullKvReqInfo*)malloc(len);
   GE_CHECK_NOTNULL(sync_req_info);
@@ -298,7 +298,7 @@ ge::Status KvCacheManager::CheckRequests(const std::vector<uint64_t> &req_ids, c
     const auto req_id = req_ids[batch_idx];
     GE_CHK_BOOL_RET_STATUS((req_id == UINT64_MAX) || (req_id == cur_model_req_id_by_batch_idx[batch_id][batch_idx]),
                            ge::LLM_PARAM_INVALID,
-                           "Request [%lu] not in batch [%d:%zu], batch already occupied by Request [%ld], "
+                           "Request [%lu] not in batch [%d:%zu], batch already occupied by Request [%lu], "
                            "req_ids = %s, batch_state = %s",
                            req_id, batch_id, batch_idx, cur_model_req_id_by_batch_idx[batch_id][batch_idx],
                            ge::ToString(req_ids).c_str(), BatchStateToString().c_str());
