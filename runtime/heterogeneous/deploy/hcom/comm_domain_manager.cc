@@ -30,7 +30,7 @@ constexpr uint32_t kDefaultRootRank = 0U;
 const std::string kDefaultAvailPorts = "61000~65535"; // ip_local_port_range is 32768~60999
 }  // namespace
 
-void to_json(nlohmann::json &j, const CommDomainRank &p) {
+static void to_json(nlohmann::json &j, const CommDomainRank &p) {
   if (p.is_event_related && p.device_id == "-1") {
     j = nlohmann::json{{"rank_id", p.rank_id}, {"device_id", p.device_id}};
   } else if (p.is_support_super_device_id) {
@@ -41,7 +41,7 @@ void to_json(nlohmann::json &j, const CommDomainRank &p) {
   }
 }
 
-void to_json(nlohmann::json &j, const CommDomainNode &p) {
+static void to_json(nlohmann::json &j, const CommDomainNode &p) {
   if (!p.server_id.empty()) {
     j = nlohmann::json{{"server_id", p.server_id}, {"node_addr", p.node_addr}, {"device", p.ranks}};
   } else {
@@ -49,7 +49,7 @@ void to_json(nlohmann::json &j, const CommDomainNode &p) {
   }
 }
 
-void to_json(nlohmann::json &j, const CommDomainRankTable &p) {
+static void to_json(nlohmann::json &j, const CommDomainRankTable &p) {
   if (p.version == "1.2") {
     j = nlohmann::json{{"collective_id", p.collective_id},
                        {"server_list", p.nodes},
@@ -63,11 +63,11 @@ void to_json(nlohmann::json &j, const CommDomainRankTable &p) {
   }
 }
 
-void to_json(nlohmann::json &j, const CommDomainRole &p) {
+static void to_json(nlohmann::json &j, const CommDomainRole &p) {
   j = nlohmann::json{{"IP", p.ipaddr}, {"port", p.port}, {"id", p.id}};
 }
 
-void to_json(nlohmann::json &j, const CommDomainRoleTable &p) {
+static void to_json(nlohmann::json &j, const CommDomainRoleTable &p) {
   j = nlohmann::json{{"Servers", p.servers}, {"Clients", p.clients}};
 }
 
@@ -242,7 +242,7 @@ Status CommDomainManager::CreateNodesForPs(std::vector<CommDomainNode> &nodes,
   if (ps_info_list.size() > 0) {
     is_support_super_device_id = (ps_info_list[0].GetSuperDeviceId() == 0) ? true : false;
   }
-  auto &ps_nodes = ClusterSpec::GetInstance().GetGroupedNodes(EsNodeType::PS, PanelType::DATA);
+  auto &ps_nodes = ClusterSpec::GetInstance().GetGroupedNodes(EsNodeType::PS, PanelType::PANEL_DATA);
   for (auto iter = ps_nodes.begin(); iter != ps_nodes.end(); ++iter) {
     std::string ipaddr = iter->first;
     CommDomainNode *node = nullptr;
@@ -323,7 +323,7 @@ Status CommDomainManager::CreateNodesForWorker(std::vector<CommDomainNode> &node
 
   bool is_support_multi_devices = IsSupportMultiDevices();
   auto &worker_nodes = ClusterSpec::GetInstance().GetGroupedNodes(EsNodeType::WORKER,
-                                                                  PanelType::DATA);
+                                                                  PanelType::PANEL_DATA);
   for (auto iter = worker_nodes.begin(); iter != worker_nodes.end(); ++iter) {
     const auto &device_ip = iter->first;
     const auto &work_node_list = iter->second;

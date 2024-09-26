@@ -49,12 +49,12 @@ struct CommDomainNodeInfo {
   std::vector<CommDomainRankInfo> ranks;
 };
 
-void from_json(const nlohmann::json &j, CommDomainRankInfo &domain_info) {
+static void from_json(const nlohmann::json &j, CommDomainRankInfo &domain_info) {
   j.at("rank_id").get_to(domain_info.rank_id);
   j.at("device_id").get_to(domain_info.device_id);
 }
 
-void from_json(const nlohmann::json &j, CommDomainNodeInfo &domain_info) {
+static void from_json(const nlohmann::json &j, CommDomainNodeInfo &domain_info) {
   j.at("node_addr").get_to(domain_info.node_addr);
   j.at("ranks").get_to(domain_info.ranks);
 }

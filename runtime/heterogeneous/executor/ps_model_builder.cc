@@ -142,7 +142,7 @@ struct RemoteCommParam {
 };
 }  // namespace
 
-void from_json(const nlohmann::json &j, HcomCommGroup &comm_group) {
+static void from_json(const nlohmann::json &j, HcomCommGroup &comm_group) {
   j.at("group_name").get_to(comm_group.group_name);
   j.at("group_rank_list").get_to(comm_group.group_rank_list);
 }

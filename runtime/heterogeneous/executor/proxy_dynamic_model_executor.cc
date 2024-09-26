@@ -476,7 +476,7 @@ Status ProxyDynamicModelExecutor::EnsureQueueResourceInitialized(const int32_t d
   }
   const auto ret = rtMemQueueInit(device_id);
   if (ret != RT_ERROR_NONE && ret != ACL_ERROR_RT_REPEATED_INIT) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemQueueInit fail, ret: 0x%X", ret);
+    REPORT_CALL_ERROR("E19999", "Call rtMemQueueInit fail, ret: 0x%X", static_cast<uint32_t>(ret));
     GELOGE(RT_FAILED, "[InitQueue] failed, rt_err = %d, device id = %d", ret, device_id);
     return RT_ERROR_TO_GE_STATUS(ret);
   }
@@ -574,8 +574,8 @@ Status ProxyDynamicModelExecutor::EnqueueMbuf(const int32_t device_id, const uin
 Status ProxyDynamicModelExecutor::OnInputsReady(rtMbufPtr_t req_msg_mbuf, rtMbufPtr_t resp_msg_mbuf) {
   GELOGD("Begin to activate model, device_id = %d, model_id = %u, runtime_model_id = %u.",
          device_id_, model_id_, runtime_model_id_);
-  auto callback = [this](Status status, void *req_msg_mbuf, void *resp_msg_mbuf) {
-    OnModelExecuted(status, req_msg_mbuf, resp_msg_mbuf);
+  auto callback = [this](Status status, void *req, void *resp) {
+    OnModelExecuted(status, req, resp);
     if (status != SUCCESS) {
       GELOGE(FAILED, "Execute model failed, model_id = %u.", model_id_);
     }
