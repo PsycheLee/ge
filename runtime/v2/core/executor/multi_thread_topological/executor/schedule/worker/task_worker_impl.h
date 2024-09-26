@@ -165,14 +165,14 @@ class TaskWorkerImpl : public TaskWorker {
     int32_t deviceId;
     auto rtErr = rtGetDevice(&deviceId);
     if (rtErr != RT_ERROR_NONE) {
-      GELOGW("Failed to get device id, ret 0x%X", rtErr);
-      REPORT_CALL_ERROR("E19999", "Get device id failed, ret 0x%X", rtErr);
+      GELOGW("Failed to get device id, ret %d", rtErr);
+      REPORT_CALL_ERROR("E19999", "Get device id failed, ret %d", rtErr);
     }
     ret = rtGetPriCtxByDeviceId(deviceId, &ctx);
     if ((ret == RT_ERROR_NONE) && (ctx != nullptr)) {
       return;
     }
-    GELOGW("Failed to get current context, ret 0x%X", ret);
+    GELOGW("Failed to get current context, ret %d", ret);
     return;
   }
 
@@ -192,8 +192,8 @@ class TaskWorkerImpl : public TaskWorker {
       if (!thread->Start([this, &thread, ctx, ge_context, error_context]() {
             auto rtErr = rtCtxSetCurrent(ctx);
             if (rtErr != RT_ERROR_NONE) {
-              GELOGW("Failed to set current context, ret 0x%X", rtErr);
-              REPORT_CALL_ERROR("E19999", "Set context failed, ret 0x%X", rtErr);
+              GELOGW("Failed to set current context, ret %d", rtErr);
+              REPORT_CALL_ERROR("E19999", "Set context failed, ret %d", rtErr);
             }
             ge::GetThreadLocalContext() = ge_context;
             ErrorManager::GetInstance().SetErrorContext(error_context);
