@@ -78,6 +78,7 @@ constexpr const char_t *kStaticModelAddrFixed = "ge.exec.static_model_addr_fixed
 constexpr const char* K_INPUT = "Input";
 constexpr const char* K_OUTPUT = "Output";
 constexpr int64_t kOverflowUserSize = INT64_MAX - kDataMemAlignSizeCompare;
+constexpr uint32_t kTilingSinkBlockDim = 0xFFFFFFFF;
 
 // "MIX_AIC" represents mix op has two kernel bins, cube > vector in radio
 // "MIX_AIV" represents mix op has two kernel bins, vector > cube in radio
@@ -4887,23 +4888,27 @@ MsprofGeTaskType DavinciModel::GetTaskType(const domi::FftsPlusCtxDef &ctx_def) 
 
 uint32_t DavinciModel::GetBlockDim(const rtModelTaskType_t type, const domi::TaskDef &task_def,
   const OpDescPtr &op_desc) const {
-  const auto &context = task_def.kernel().context();
-  const auto kernel_type = static_cast<ccKernelType>(context.kernel_type());
+  uint32_t block_dim = 0;
   bool is_tiling_depend = false;
+  ccKernelType kernel_type = ge::ccKernelType::INVALID;
+  
+  if ((type == RT_MODEL_TASK_KERNEL) || (type == RT_MODEL_TASK_VECTOR_KERNEL)) {
+    const auto &context = task_def.kernel().context();
+    kernel_type = static_cast<ccKernelType>(context.kernel_type());
+    block_dim = task_def.kernel().block_dim();
+  }
+  if ((type == RT_MODEL_TASK_ALL_KERNEL) || (type == RT_MODEL_TASK_VECTOR_ALL_KERNEL)) {
+    const auto &context = task_def.kernel_with_handle().context();
+    kernel_type = static_cast<ccKernelType>(context.kernel_type());
+    block_dim = task_def.kernel_with_handle().block_dim();
+  }
   (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, is_tiling_depend);
   if (is_tiling_depend && ModelUtils::IsAICoreKernel(kernel_type)) {
     GELOGD("Op %s is tiling dependent, set block dim to maximum value.", op_desc->GetName().c_str());
-    return 0xFFFFFFFF;
+    return kTilingSinkBlockDim;
   }
 
-  if ((type == RT_MODEL_TASK_KERNEL) || (type == RT_MODEL_TASK_VECTOR_KERNEL)) {
-    return task_def.kernel().block_dim();
-  }
-  if ((type == RT_MODEL_TASK_ALL_KERNEL) || (type == RT_MODEL_TASK_VECTOR_ALL_KERNEL)) {
-    return task_def.kernel_with_handle().block_dim();
-  }
-  GELOGW("Unknown kernel type, record block dim as 0.");
-  return 0U;
+  return block_dim;
 }
 
 uint32_t DavinciModel::GetBlockDim(const domi::FftsPlusCtxDef &ctx_def) const {
@@ -4918,7 +4923,7 @@ uint32_t DavinciModel::GetBlockDim(const domi::FftsPlusCtxDef &ctx_def) const {
     bool is_tiling_depend = false;
     (void)ge::AttrUtils::GetBool(ctx_op_desc, ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, is_tiling_depend);
     if (is_tiling_depend) {
-      block_dim = 0xFFFFFFFF;
+      block_dim = kTilingSinkBlockDim;
     } else {
       const auto &mixaicaiv_ctx_def = ctx_def.mix_aic_aiv_ctx();
       const uint32_t mix_non_tail_block_dim = mixaicaiv_ctx_def.non_tail_block_dim();
