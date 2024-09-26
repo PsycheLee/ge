@@ -90,7 +90,7 @@ ge::Status PromptBatchState::ParseCopyArgs(const ModelIoDesc &model_io_desc) {
       GE_CHK_BOOL_RET_STATUS((shape_dims.size() - 1U - batch_dim_index) <= kMaxDimNumAfterDimIndex,
                              ge::LLM_PARAM_INVALID,
                              "No more than 2 dims are supported after batch_dim, "
-                             "input_index = %zu, batch_dim_index = %zu, shape = %s",
+                             "input_index = %zu, batch_dim_index = %ld, shape = %s",
                              input_index, batch_dim_index, ge::ToString(shape_dims).c_str());
       const auto copy_times = std::accumulate(shape_dims.cbegin(), shape_dims.cbegin() + batch_dim_index,
                                               1, std::multiplies<int64_t>());
@@ -114,7 +114,7 @@ ge::Status PromptBatchState::CollectDynamicDims(const std::vector<int64_t> &shap
       GE_CHK_BOOL_RET_STATUS(static_cast<int64_t>(dim_idx) > batch_dim_index,
                              ge::LLM_PARAM_INVALID,
                              "Dynamic dims are not supported before batch_dim, "
-                             "batch_dim_index = %zu, shape = %s",
+                             "batch_dim_index = %ld, shape = %s",
                              batch_dim_index, ge::ToString(shape_dims).c_str());
       dynamic_dims.emplace_back(dim_idx);
     }

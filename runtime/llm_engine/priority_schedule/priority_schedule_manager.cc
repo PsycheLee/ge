@@ -153,10 +153,10 @@ ge::Status PriorityScheduleManager::Initialize(const std::map<ge::AscendString, 
 }
 
 ge::Status PriorityScheduleManager::CheckOptions() const {
-  const auto &prompt_input_shapes = input_shapes_[static_cast<size_t>(RoleType::kPrompt)];
-  const auto &prompt_input_dtypes = input_dtypes_[static_cast<size_t>(RoleType::kPrompt)];
-  const auto &decoder_input_shapes = input_shapes_[static_cast<size_t>(RoleType::kDecoder)];
-  const auto &decoder_input_dtypes = input_dtypes_[static_cast<size_t>(RoleType::kDecoder)];
+  const auto &prompt_input_shapes = input_shapes_[static_cast<size_t>(RoleType::PROMPT)];
+  const auto &prompt_input_dtypes = input_dtypes_[static_cast<size_t>(RoleType::PROMPT)];
+  const auto &decoder_input_shapes = input_shapes_[static_cast<size_t>(RoleType::DECODER)];
+  const auto &decoder_input_dtypes = input_dtypes_[static_cast<size_t>(RoleType::DECODER)];
   GE_ASSERT_TRUE(((decoder_input_shapes.size() == inputs_batch_dim_index_.size()) &&
                   (decoder_input_shapes.size() == batch_input_tensors_.size()) &&
                   (prompt_input_dtypes.size() == prompt_input_shapes.size()) &&
@@ -193,8 +193,9 @@ ge::Status PriorityScheduleManager::InitOptions(const std::map<ge::AscendString,
                    LLM_OPTION_PAGED_ATTENTION_BLOCK_SIZE);
     GE_ASSERT_TRUE(paged_attention_options_.blocks_num != 0, "option[%s] should not be set 0",
                    LLM_OPTION_PAGED_ATTENTION_BLOCKS_NUM);
-    max_block_num_per_seq_ = std::ceil(static_cast<float64_t>(paged_attention_options_.max_seq_len) /
-                                       static_cast<float64_t>(paged_attention_options_.block_size));
+    max_block_num_per_seq_ =
+        static_cast<int64_t>(std::ceil(static_cast<float64_t>(paged_attention_options_.max_seq_len) /
+                                       static_cast<float64_t>(paged_attention_options_.block_size)));
     block_space_manager_.Init(paged_attention_options_.max_prompt_len, paged_attention_options_.max_seq_len,
                               paged_attention_options_.blocks_num, paged_attention_options_.block_size);
   }
@@ -257,7 +258,7 @@ ge::Status PriorityScheduleManager::InitGraphs(const std::map<ge::AscendString, 
 }
 
 ge::Status PriorityScheduleManager::InitBatch(const std::map<ge::AscendString, ge::AscendString> &options) {
-  const auto &decoder_input_shape = input_shapes_[static_cast<size_t>(RoleType::kDecoder)];
+  const auto &decoder_input_shape = input_shapes_[static_cast<size_t>(RoleType::DECODER)];
   GE_ASSERT_SUCCESS(LLMUtils::InitBatchDimIndex(options, decoder_input_shape, inputs_batch_dim_index_));
   GE_ASSERT_SUCCESS(LLMUtils::InitBatchSize(decoder_input_shape, inputs_batch_dim_index_, batch_size_));
   GE_ASSERT_SUCCESS(LLMUtils::InitBatchInputsPadding(options, decoder_input_shape, inputs_batch_padding_));
@@ -280,12 +281,12 @@ ge::Status PriorityScheduleManager::InitShapesAndDtypes(const std::map<ge::Ascen
   GE_ASSERT_SUCCESS(LLMUtils::InitMultiInputShapeAndDtype(options, LLM_OPTION_MODEL_INPUTS_SHAPES,
                                                           LLM_OPTION_MODEL_INPUTS_DTYPES, input_shapes, input_dtypes),
                     "do not get the %s or %s option", LLM_OPTION_MODEL_INPUTS_SHAPES, LLM_OPTION_MODEL_INPUTS_DTYPES);
-  GE_ASSERT_TRUE(input_shapes.size() == static_cast<size_t>(RoleType::kRoleTypeEnd));
-  GE_ASSERT_TRUE(input_dtypes.size() == static_cast<size_t>(RoleType::kRoleTypeEnd));
-  input_shapes_[static_cast<size_t>(RoleType::kPrompt)] = input_shapes[static_cast<size_t>(RoleType::kPrompt)];
-  input_shapes_[static_cast<size_t>(RoleType::kDecoder)] = input_shapes[static_cast<size_t>(RoleType::kDecoder)];
-  input_dtypes_[static_cast<size_t>(RoleType::kPrompt)] = input_dtypes[static_cast<size_t>(RoleType::kPrompt)];
-  input_dtypes_[static_cast<size_t>(RoleType::kDecoder)] = input_dtypes[static_cast<size_t>(RoleType::kDecoder)];
+  GE_ASSERT_TRUE(input_shapes.size() == static_cast<size_t>(RoleType::ROLE_TYPE_END));
+  GE_ASSERT_TRUE(input_dtypes.size() == static_cast<size_t>(RoleType::ROLE_TYPE_END));
+  input_shapes_[static_cast<size_t>(RoleType::PROMPT)] = input_shapes[static_cast<size_t>(RoleType::PROMPT)];
+  input_shapes_[static_cast<size_t>(RoleType::DECODER)] = input_shapes[static_cast<size_t>(RoleType::DECODER)];
+  input_dtypes_[static_cast<size_t>(RoleType::PROMPT)] = input_dtypes[static_cast<size_t>(RoleType::PROMPT)];
+  input_dtypes_[static_cast<size_t>(RoleType::DECODER)] = input_dtypes[static_cast<size_t>(RoleType::DECODER)];
 
   std::vector<std::vector<std::vector<int64_t>>> kv_shapes;
   std::vector<std::vector<ge::DataType>> kv_dtypes;
@@ -302,10 +303,10 @@ ge::Status PriorityScheduleManager::InitShapesAndDtypes(const std::map<ge::Ascen
 
 // 只有position_ids输入需要设置padding，其他默认设置为0
 ge::Status PriorityScheduleManager::InitBatchInputTensors() {
-  GE_ASSERT_TRUE(input_shapes_[static_cast<size_t>(RoleType::kDecoder)].size() == inputs_batch_dim_index_.size());
-  for (size_t i = 0UL; i < input_shapes_[static_cast<size_t>(RoleType::kDecoder)].size(); ++i) {
-    const auto &data_type = input_dtypes_[static_cast<size_t>(RoleType::kDecoder)][i];
-    auto input_vec = input_shapes_[static_cast<size_t>(RoleType::kDecoder)][i];
+  GE_ASSERT_TRUE(input_shapes_[static_cast<size_t>(RoleType::DECODER)].size() == inputs_batch_dim_index_.size());
+  for (size_t i = 0UL; i < input_shapes_[static_cast<size_t>(RoleType::DECODER)].size(); ++i) {
+    const auto &data_type = input_dtypes_[static_cast<size_t>(RoleType::DECODER)][i];
+    auto input_vec = input_shapes_[static_cast<size_t>(RoleType::DECODER)][i];
     if (IsDynamicBatch()) {
       input_vec[inputs_batch_dim_index_[i]] = cache_info_.GetBatchSize();
     }
@@ -360,7 +361,7 @@ ge::Status PriorityScheduleManager::InitBatchInputTensors() {
     GELOGD("[InitOption]model inputs tensor[%zu] value:%zu.", i, inputs_batch_padding_[i]);
     batch_input_tensors_.emplace_back(tensor);
     decoder_user_inputs_.emplace_back(
-        ge::TensorDesc(ge::Shape(input_shapes_[static_cast<size_t>(RoleType::kDecoder)][i]), ge::FORMAT_ND, data_type));
+        ge::TensorDesc(ge::Shape(input_shapes_[static_cast<size_t>(RoleType::DECODER)][i]), ge::FORMAT_ND, data_type));
   }
   return ge::SUCCESS;
 }
@@ -376,7 +377,7 @@ void PriorityScheduleManager::ExecutePrompt(const size_t prompt_index) {
     RunArgs run_args;
     {
       std::lock_guard<std::mutex> lock(prompt_request_mtx_);
-      if (!role_type_to_thread_args_q_[static_cast<size_t>(RoleType::kPrompt)].Pop(run_args,
+      if (!role_type_to_thread_args_q_[static_cast<size_t>(RoleType::PROMPT)].Pop(run_args,
                                                                                    prompt_request_to_states_)) {
         GELOGD("[PriorityScheduleInputThread][RunPrompt]prompt[%zu] can not pop from queue and will continue",
                prompt_index);
@@ -393,7 +394,7 @@ void PriorityScheduleManager::ExecutePrompt(const size_t prompt_index) {
       return;
     }
   } while (!is_prompt_already_warmup_ && cache_info_.IsIdle() &&
-           !role_type_to_thread_args_q_[static_cast<size_t>(RoleType::kPrompt)].Empty());
+           !role_type_to_thread_args_q_[static_cast<size_t>(RoleType::PROMPT)].Empty());
   is_prompt_already_warmup_ = true;
 }
 
@@ -532,15 +533,15 @@ bool PriorityScheduleManager::DecoderInputsCheck(size_t batch_index, RunArgs &ru
   const auto &llm_req = batch_index_to_req.second;
   int32_t waited_time = 0;
   while ((cache_info_.batch_index_to_req_[batch_index].first.cache_status == CacheInfo::CacheStatus::kOccupied) &&
-         !role_type_to_thread_args_q_[static_cast<size_t>(RoleType::kDecoder)].IsReqExist(llm_req) &&
+         !role_type_to_thread_args_q_[static_cast<size_t>(RoleType::DECODER)].IsReqExist(llm_req) &&
          waited_time < wait_time_info_.input_wait_time * kInputWaitTimeCnt) {
     usleep(kWaitTime);
     waited_time += kWaitTime;
     continue;
   }
 
-  if (role_type_to_thread_args_q_[static_cast<size_t>(RoleType::kDecoder)].Empty() ||
-      !role_type_to_thread_args_q_[static_cast<size_t>(RoleType::kDecoder)].Pop(run_args, llm_req)) {
+  if (role_type_to_thread_args_q_[static_cast<size_t>(RoleType::DECODER)].Empty() ||
+      !role_type_to_thread_args_q_[static_cast<size_t>(RoleType::DECODER)].Pop(run_args, llm_req)) {
     return false;
   }
 
@@ -570,8 +571,8 @@ ge::Status PriorityScheduleManager::AssembleDecoderInputs(
 
     GE_ASSERT_SUCCESS(
         LLMUtils::UpdateBatchInputs(run_args.input_tensor, batch_index,
-                                    input_shapes_[static_cast<size_t>(RoleType::kDecoder)], inputs_batch_dim_index_,
-                                    input_dtypes_[static_cast<size_t>(RoleType::kDecoder)], batch_input_tensors_),
+                                    input_shapes_[static_cast<size_t>(RoleType::DECODER)], inputs_batch_dim_index_,
+                                    input_dtypes_[static_cast<size_t>(RoleType::DECODER)], batch_input_tensors_),
         "[PriorityScheduleManager] update batch index:%lu tensor failed.", batch_index);
     active_batch_index_callback.emplace(batch_index, std::pair<RunArgs, ge::Status>{run_args, ge::SUCCESS});
     batch_occupied_info[batch_index] = 1;
@@ -839,8 +840,8 @@ ge::Status PriorityScheduleManager::ConstructNonUserInputTensorDesc() {
 ge::Status PriorityScheduleManager::BuildPromptGraphAndInitRefTensor() {
   const auto start = std::chrono::steady_clock::now();
   std::vector<ge::Tensor> prompt_inputs;
-  const auto &prompt_input_shapes = input_shapes_[static_cast<size_t>(RoleType::kPrompt)];
-  const auto &prompt_input_dtypes = input_dtypes_[static_cast<size_t>(RoleType::kPrompt)];
+  const auto &prompt_input_shapes = input_shapes_[static_cast<size_t>(RoleType::PROMPT)];
+  const auto &prompt_input_dtypes = input_dtypes_[static_cast<size_t>(RoleType::PROMPT)];
   for (size_t i = 0UL; i < prompt_input_shapes.size(); ++i) {
     prompt_inputs.emplace_back(
         ge::TensorDesc(ge::Shape(prompt_input_shapes[i]), ge::FORMAT_ND, prompt_input_dtypes[i]));
@@ -924,14 +925,14 @@ void PriorityScheduleManager::LlmPriorityScheduleInputThread() {
   }
 
   while (thread_run_flag_) {
-    if (role_type_to_thread_args_q_[static_cast<size_t>(RoleType::kPrompt)].Empty() &&
-        role_type_to_thread_args_q_[static_cast<size_t>(RoleType::kDecoder)].Empty()) {
+    if (role_type_to_thread_args_q_[static_cast<size_t>(RoleType::PROMPT)].Empty() &&
+        role_type_to_thread_args_q_[static_cast<size_t>(RoleType::DECODER)].Empty()) {
       continue;
     }
 
     for (size_t i = 0UL; i < prompt_m_; ++i) {
       GELOGI("[PriorityScheduleInputThread][RunPrompt]begin to run prompt:%zu", i);
-      if (!cache_info_.IsIdle() || role_type_to_thread_args_q_[static_cast<size_t>(RoleType::kPrompt)].Empty()) {
+      if (!cache_info_.IsIdle() || role_type_to_thread_args_q_[static_cast<size_t>(RoleType::PROMPT)].Empty()) {
         continue;
       }
 
@@ -944,7 +945,7 @@ void PriorityScheduleManager::LlmPriorityScheduleInputThread() {
 
     for (size_t i = 0UL; i < decoder_n_; ++i) {
       GELOGI("[PriorityScheduleInputThread][RunDecoder]begin to run decoder:%zu", i);
-      if (role_type_to_thread_args_q_[static_cast<size_t>(RoleType::kDecoder)].Empty()) {
+      if (role_type_to_thread_args_q_[static_cast<size_t>(RoleType::DECODER)].Empty()) {
         continue;
       }
 
@@ -973,8 +974,8 @@ void PriorityScheduleManager::LlmPriorityScheduleInputThread() {
 
 void PriorityScheduleManager::StopQueue() {
   thread_run_flag_.store(false);
-  role_type_to_thread_args_q_[static_cast<size_t>(RoleType::kPrompt)].Stop();
-  role_type_to_thread_args_q_[static_cast<size_t>(RoleType::kDecoder)].Stop();
+  role_type_to_thread_args_q_[static_cast<size_t>(RoleType::PROMPT)].Stop();
+  role_type_to_thread_args_q_[static_cast<size_t>(RoleType::DECODER)].Stop();
 }
 
 void PriorityScheduleManager::ReturnPriorityScheduleError(const RunArgs &args, const ge::Status &ret,

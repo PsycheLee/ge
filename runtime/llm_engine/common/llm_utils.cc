@@ -496,11 +496,11 @@ ge::Status LLMUtils::InitPagedAttentionOptions(const std::map<ge::AscendString, 
   }
 
   const auto parser_func = [options](const ge::AscendString key, uint64_t &value) -> ge::Status {
-    const auto iter = options.find(key);
-    if (iter != options.cend()) {
+    const auto it = options.find(key);
+    if (it != options.cend()) {
       int64_t tmp = 0;
-      GE_ASSERT_SUCCESS(ge::ConvertToInt64(iter->second.GetString(), tmp), "convert [%s][%s] to int failed.",
-                        key.GetString(), iter->second.GetString());
+      GE_ASSERT_SUCCESS(ge::ConvertToInt64(it->second.GetString(), tmp), "convert [%s][%s] to int failed.",
+                        key.GetString(), it->second.GetString());
       GE_ASSERT_TRUE(tmp >= 0, "option %s can not be negative", key.GetString());
       value = static_cast<uint64_t>(tmp);
     }

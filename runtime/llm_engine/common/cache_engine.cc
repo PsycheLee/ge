@@ -225,7 +225,7 @@ ge::Status CacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_key, c
     const auto batch_size = static_cast<uint32_t>(it->second.shape.front());
     GE_CHK_BOOL_RET_STATUS(pull_cache_param.batch_index < batch_size,
                            ge::LLM_PARAM_INVALID,
-                           "[cache_id:%ld][Pull] failed, dst_batch_index (%d) out of range [0, %u)",
+                           "[cache_id:%ld][Pull] failed, dst_batch_index (%u) out of range [0, %u)",
                            cache_id, pull_cache_param.batch_index, batch_size);
     num_tensors = it->second.num_tensors;
   }
@@ -257,13 +257,13 @@ ge::Status CacheEngine::CopyCache(const CopyCacheParam &copy_cache_param) {
     const auto src_batch_size = static_cast<uint32_t>(src_desc.shape.front());
     GE_CHK_BOOL_RET_STATUS(src_batch_index < src_batch_size,
                            ge::LLM_PARAM_INVALID,
-                           "[Copy][%ld->%ld] failed, src_batch_index (%d) out of range [0, %u)",
+                           "[Copy][%ld->%ld] failed, src_batch_index (%u) out of range [0, %u)",
                            src_id, dst_id, src_batch_index, src_batch_size);
     const auto &dst_desc = it_dst->second;
     const auto dst_batch_size = static_cast<uint32_t>(dst_desc.shape.front());
     GE_CHK_BOOL_RET_STATUS(dst_batch_index < dst_batch_size,
                            ge::LLM_PARAM_INVALID,
-                           "[Copy][%ld->%ld] failed, dst_batch_index (%d) out of range [0, %u)",
+                           "[Copy][%ld->%ld] failed, dst_batch_index (%u) out of range [0, %u)",
                            src_id, dst_id, dst_batch_index, dst_batch_size);
     GE_CHK_BOOL_RET_STATUS(src_desc.num_tensors == dst_desc.num_tensors,
                            ge::LLM_PARAM_INVALID,
