@@ -256,7 +256,7 @@ class GraphManager : public ProcessNodeEngineImpl {
                     std::vector<std::pair<uint64_t, uint64_t>> &cross_ranges) const;
   // temporary solution, set rebuild_ctrl from external to share variable change between different graph_manager object
   void SetExternalGraphRebuildStateCtrl(std::shared_ptr<GraphRebuildStateCtrl> &rebuild_ctrl);
-  Status SetFrozenInputAttrs(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node);
+  Status SetFrozenInputAttrs(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node) const;
  private:
   struct CompilerStages {
     GraphPrepare preparer;

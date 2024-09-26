@@ -1173,7 +1173,7 @@ Status GraphManager::LoadGraph(const FlowModelPtr &flow_root_model,
   return SUCCESS;
 }
 
-Status GraphManager::SetFrozenInputAttrs(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node) {
+Status GraphManager::SetFrozenInputAttrs(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node) const {
   GE_CHECK_NOTNULL(graph_node);
   const auto &index_to_node_info = graph_node->GetFrozenInputInfo();
   const auto &frozen_indicies = graph_node->GetFrozenInputIndex();
