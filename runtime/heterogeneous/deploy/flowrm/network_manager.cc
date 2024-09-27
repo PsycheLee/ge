@@ -48,8 +48,8 @@ Status NetworkManager::BindMainPort() {
     return FAILED;
   }
   if ((end_port <= start_port) || (start_port > kMaxPort) || (end_port > kMaxPort)) {
-    REPORT_INNER_ERROR("E19999", "[Invaild][Port] start_port[%d] is larger than end_port[%d].", start_port, end_port);
-    GELOGE(FAILED, "[Invaild][Port] start_port[%d] is larger than end_port[%d].", start_port, end_port);
+    REPORT_INNER_ERROR("E19999", "[Invaild][Port] start_port[%u] is larger than end_port[%u].", start_port, end_port);
+    GELOGE(FAILED, "[Invaild][Port] start_port[%u] is larger than end_port[%u].", start_port, end_port);
     return FAILED;
   }
 

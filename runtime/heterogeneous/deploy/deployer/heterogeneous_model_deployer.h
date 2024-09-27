@@ -22,6 +22,8 @@ class HeterogeneousModelDeployer {
   static Status ClearNodelExceptionData(uint32_t node_id, uint32_t model_id,
                                         const std::vector<DeployPlan::DeviceInfo> &device_infos,
                                         const int32_t type);
+  static Status UpdateRemoteProfiling(const bool is_prof_start, const std::string &prof_data,
+                                      const std::map<uint32_t, std::set<int32_t>> &model_id_to_nodes);
  private:
   static Status DoDeployModel(DeployContext &deploy_context, DeployState &deploy_state);
   static Status DoDeployModelWithFlow(DeployContext &deploy_context, DeployState &deploy_state);

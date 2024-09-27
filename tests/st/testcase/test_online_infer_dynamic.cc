@@ -28,8 +28,13 @@
 #include "ge_running_env/ge_running_env_faker.h"
 #include "ge_running_env/fake_graph_optimizer.h"
 #include "graph/utils/graph_utils_ex.h"
+#include "graph/utils/op_desc_utils.h"
 #include "runtime/subscriber/global_dumper.h"
 #include "macro_utils/dt_public_unscope.h"
+#include "graph/operator_factory_impl.h"
+#include "ge_running_env/fake_op.h"
+#include "graph/utils/tensor_adapter.h"
+
 using namespace std;
 using namespace testing;
 
@@ -1111,33 +1116,115 @@ TEST_F(OnlineInferTest, online_infer_dynamic_execute_invalide_input) {
   }
 }
 
+ge::graphStatus StubInferShape(ge::Operator &op) {
+  auto x_input_desc = op.GetInputDesc(0);
+  auto x_shape = x_input_desc.GetShape().GetDims();
+  auto x_type = x_input_desc.GetDataType();
+  std::vector<std::pair<int64_t, int64_t>> x_shape_range;
+  (void)x_input_desc.GetShapeRange(x_shape_range);
+  TensorDesc op_output_desc = op.GetOutputDesc(0);
+  op_output_desc.SetShape(ge::Shape(x_shape));
+  op_output_desc.SetOriginShape(ge::Shape(x_shape));
+  op_output_desc.SetDataType(x_type);
+  if (!x_shape_range.empty()) {
+    op_output_desc.SetShapeRange(x_shape_range);
+  }
+  auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
+  return op_desc->UpdateOutputDesc(0, TensorAdapter::TensorDesc2GeTensorDesc(op_output_desc));
+}
+
+ge::graphStatus GetShapeInferShape(ge::Operator &op) {
+  std::cout << "Enter infershape getshape" << std::endl;
+  std::vector<std::string> tiling_inline_engine;
+  tiling_inline_engine.push_back("AIcoreEngine");
+  vector<std::string> export_shape_engine;
+  export_shape_engine.push_back("AIcoreEngine");
+  op.SetAttr("_op_tiling_inline_engine", tiling_inline_engine);
+  op.SetAttr("_op_export_shape_engine", export_shape_engine);
+  return ge::GRAPH_SUCCESS;
+}
+
 void FakeMultiDimsEngine(GeRunningEnvFaker &ge_env) {
   auto multi_dims = MakeShared<FakeMultiDimsOptimizer>();
   ge_env.InstallDefault();
   ge_env.Install(FakeEngine("AIcoreEngine").GraphOptimizer("MultiDims", multi_dims));
+  ge_env.Install(FakeOp(MUL).InferShape(StubInferShape).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(DATA).InferShape(StubInferShape).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(ADD).InferShape(StubInferShape).InfoStoreAndBuilder("AiCoreLib"));
 }
 
 TEST_F(OnlineInferTest, online_infer_dynamic_dims_graph) {
   GeRunningEnvFaker ge_env;
-  FakeMultiDimsEngine(ge_env);
+  auto multi_dims = MakeShared<FakeMultiDimsOptimizer>();
+  ge_env.Install(FakeEngine("AIcoreEngine").KernelInfoStore("AiCoreLib").GraphOptimizer("AIcoreEngine").Priority(PriorityEnum::COST_0));
+  ge_env.Install(FakeEngine("VectorEngine").KernelInfoStore("VectorLib").GraphOptimizer("VectorEngine").Priority(PriorityEnum::COST_1));
+  ge_env.Install(FakeEngine("DNN_VM_AICPU").KernelInfoStore("AicpuLib").GraphOptimizer("aicpu_tf_optimizer").Priority(PriorityEnum::COST_3));
+  ge_env.Install(FakeEngine("DNN_VM_AICPU_ASCEND").KernelInfoStore("AicpuAscendLib").GraphOptimizer("aicpu_ascend_optimizer").Priority(PriorityEnum::COST_2));
+  ge_env.Install(FakeEngine("DNN_HCCL").KernelInfoStore("ops_kernel_info_hccl").GraphOptimizer("hccl_graph_optimizer").GraphOptimizer("hvd_graph_optimizer").Priority(PriorityEnum::COST_1));
+  ge_env.Install(FakeEngine("DNN_VM_RTS").KernelInfoStore("RTSLib").GraphOptimizer("DNN_VM_RTS_GRAPH_OPTIMIZER_STORE").Priority(PriorityEnum::COST_1));
+  ge_env.Install(FakeEngine("DNN_VM_GE_LOCAL").KernelInfoStore("DNN_VM_GE_LOCAL_OP_STORE").GraphOptimizer("DNN_VM_HOST_CPU_OPTIMIZER").Priority(PriorityEnum::COST_9));
+  ge_env.Install(FakeEngine("DNN_VM_HOST_CPU").KernelInfoStore("DNN_VM_HOST_CPU_OP_STORE").GraphOptimizer("DNN_VM_HOST_CPU_OPTIMIZER").Priority(PriorityEnum::COST_10));
+  ge_env.Install(FakeEngine("DSAEngine").KernelInfoStore("DSAEngine").Priority(PriorityEnum::COST_1));
+  ge_env.Install(FakeEngine("AIcoreEngine").GraphOptimizer("MultiDims", multi_dims));
+  ge_env.Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("AicpuLib"));
+  ge_env.Install(FakeOp(CASE).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(STREAMACTIVE).InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp(EXIT).InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp(SEND).InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp(SENDNOTIFY).InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp(RECV).InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp("MapIndex").InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp("UpdateTensorDesc").InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp("LabelSet").InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp("LabelSwitchByIndex").InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp("LabelGotoEx").InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp(CONSTANTOP).InfoStoreAndBuilder("AicpuLib"));
+  ge_env.Install(FakeOp(CONSTANT).InfoStoreAndBuilder("AicpuLib"));
+  ge_env.Install(FakeOp(MUL).InferShape(StubInferShape).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(DATA).InferShape(StubInferShape).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(ADD).InferShape(StubInferShape).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(PARTITIONEDCALL).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp("GetShape").InferShape(GetShapeInferShape).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(CONCAT).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(CONCATV2).InfoStoreAndBuilder("AiCoreLib"));
   Graph graph = CreateDynamicDimsGraph();
   const auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   auto add0 = compute_graph->FindNode("add0");
   ASSERT_NE(add0, nullptr);
   AttrUtils::SetStr(add0->GetOpDesc(), ATTR_NAME_SUBGRAPH_MULTI_DIMS_INPUT_SHAPE, "0:-1;1:-1");
   AttrUtils::SetStr(add0->GetOpDesc(), ATTR_NAME_SUBGRAPH_MULTI_DIMS_INPUT_DIMS, "1,1;10,10;20,20");
-
+  auto net_output = compute_graph->FindNode("net_output");
+  auto input0 = net_output->GetOpDesc()->MutableInputDesc(0);
+  std::vector<std::pair<int64_t, int64_t>> shape_range;
+  shape_range.emplace_back(std::make_pair(1, 20));
+  input0->SetShapeRange(shape_range);
+  input0->GetOriginShapeRange(shape_range);
   RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
   DUMP_GRAPH_WHEN("PreRunAfterOptimize1");
   // new session & add graph
   map<AscendString, AscendString> options = {
       {"ge.inputShape", "data0:-1;data1:-1"}, {"ge.dynamicDims", "1,1;10,10;20,20"}, {"ge.dynamicNodeType", "1"}};
-  OnlineInferDynCompile(graph, 1, options);
+  Session session(options);
+  auto ret = session.AddGraph(10, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  // build input tensor
+  std::vector<InputTensorInfo> inputs;
+  // build_graph through session
+  ret = session.BuildGraph(10, inputs);
   // check result
   CHECK_GRAPH(PreRunAfterOptimize1) {
     EXPECT_EQ(graph->GetAllSubgraphs().size(), 4);
     EXPECT_EQ(graph->GetDirectNodesSize(), 4);
   };
+
+  const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(10);
+  ASSERT_NE(summary, nullptr);
+  std::vector<ge::Shape> output_shape;
+  EXPECT_EQ(summary->GetOutputShapes(output_shape), ge::SUCCESS);
+  std::vector<int64_t> expect_dims{20};
+  ASSERT_EQ(output_shape.size(), 1);
+  EXPECT_EQ(output_shape[0].GetDims(), expect_dims);
+
   RuntimeStub::Reset();
   ge_env.Reset();
   ge_env.InstallDefault();

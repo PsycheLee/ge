@@ -367,10 +367,10 @@ ge::graphStatus GraphNode::EnsureNodeExeInOrderInSubgraph(const ge::ExecuteGraph
     if (next_it == priority_to_target_nodes.end()) {
       break;
     }
-    const auto end_nodes = GetGroupEndNodes(it->second);
-    const auto start_nodes = GetGroupStartNodes(next_it->second);
-    for (auto &end_node : end_nodes) {
-      for (auto &start_node : start_nodes) {
+    const auto group_end_nodes = GetGroupEndNodes(it->second);
+    const auto group_start_nodes = GetGroupStartNodes(next_it->second);
+    for (auto &end_node : group_end_nodes) {
+      for (auto &start_node : group_start_nodes) {
         if (!IsNodeConnected(end_node, start_node)) {
           GE_ASSERT_GRAPH_SUCCESS(AddAdditionalInfo(end_node, start_node));
         }

@@ -102,7 +102,7 @@ class ProfilingProperties {
   bool is_training_trace_ = false;
   bool is_load_offline_flag_ = false;
   std::atomic<bool> is_inited_{false};
-  std::string device_command_params_;  // key: device_id, value: profiling config data
+  std::string device_command_params_;  // profiling config data
   std::atomic<bool> is_op_detail_profiling_{false};
   std::atomic<bool> is_task_event_profiling_{false};
   std::string fp_point_;

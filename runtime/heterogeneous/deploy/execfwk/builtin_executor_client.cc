@@ -182,6 +182,24 @@ Status BuiltinExecutorClient::LoadModel(deployer::ExecutorRequest_BatchLoadModel
   return SUCCESS;
 }
 
+Status BuiltinExecutorClient::UpdateProfilingFromExecutor(deployer::ExecutorRequest_UpdateProfRequest &prof_message) {
+  GELOGD("[Update][profiling] begin.");
+  if (!is_host_) {
+    GELOGI("[Update][profiling] only support host for now.");
+    return SUCCESS;
+  }
+  deployer::ExecutorRequest executor_request;
+  *executor_request.mutable_update_prof_message() = prof_message;
+  deployer::ExecutorResponse executor_response;
+  constexpr int64_t kTimeoutSec = 300; // s
+  GE_CHK_STATUS_RET(message_client_->SendRequest(executor_request, executor_response, kTimeoutSec),
+                    "[Update][profiling] Failed to send request to executor, device_id = %d", GetDeviceId());
+  GE_CHK_BOOL_RET_STATUS(executor_response.error_code() == SUCCESS, FAILED,
+                         "[Update][profiling] failed, error message=%s.",
+                         executor_response.error_message().c_str());
+  return SUCCESS;
+}
+
 void BuiltinExecutorClient::ParserLoadWithSyncEvent(const deployer::ExecutorRequest &request) {
   load_with_sync_event_ = false;
   const auto &message = request.batch_load_model_message();

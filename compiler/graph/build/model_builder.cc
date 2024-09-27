@@ -55,10 +55,6 @@ constexpr const ge::char_t *kVectorCore = "VectorCore";
 constexpr const ge::char_t *kCoreType = "ge.engineType";
 constexpr const ge::char_t *kEnableL1Fusion = "ge.l1Fusion";
 constexpr const ge::char_t *kAttrEntrySymbolOfElf = "_kernelname";
-// "MIX_AIC" repersents mix op has two kernel bins, cube > vector in radio
-// "MIX_AIV" repersents mix op has two kernel bins, vector > cube in radio
-// "MIX" repersents mix op has one kernel bin;
-const std::set<std::string> kMixOpCoreType = {"MIX_AIC", "MIX_AIV", "MIX"};
 
 bool IsGeLocalOp(const ge::ConstOpDescPtr &op_desc) {
   auto type = op_desc->GetType();
@@ -927,11 +923,11 @@ Status ModelBuilder::SaveFftsPlusTBEKernel(const OpDescPtr &op_desc) {
     return SUCCESS;
   };
 
-  std::string core_type;
-  (void)AttrUtils::GetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
-  if (kMixOpCoreType.count(core_type) > 0U) {
-    std::vector<std::string> names_prefix;
-    (void)AttrUtils::GetListStr(op_desc, ATTR_NAME_KERNEL_NAMES_PREFIX, names_prefix);
+  std::vector<std::string> names_prefix;
+  (void)AttrUtils::GetListStr(op_desc, ATTR_NAME_KERNEL_NAMES_PREFIX, names_prefix);
+  if (!names_prefix.empty()) {
+    std::string core_type;
+    (void)AttrUtils::GetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
     for (const auto &prefix : names_prefix) {
       GE_CHK_STATUS_RET_NOLOG(SaveMixTBE(prefix, core_type));
     }

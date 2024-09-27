@@ -19,6 +19,7 @@
 #include "deploy/resource/resource_manager.h"
 #include "deploy/model_send/flow_model_sender.h"
 #include "exec_runtime/execution_runtime.h"
+#include "deploy/hcom/comm_domain_manager.h"
 #include "macro_utils/dt_public_unscope.h"
 
 #include "proto/deployer.pb.h"
@@ -159,6 +160,7 @@ class MasterModelDeployerTest : public testing::Test {
     HeterogeneousStubEnv::ClearEnv();
   }
 
+
  private:
   HeterogeneousStubEnv stub_env_;
 };
@@ -215,6 +217,7 @@ TEST_F(MasterModelDeployerTest, TestDeployModel_Success) {
   ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
   ASSERT_EQ(model_deployer.deployed_models_.size(), 1);
   ASSERT_EQ(model_deployer.EverDeployedModel(), true);
+  ASSERT_EQ(model_deployer.UpdateProfilingInfo(true), SUCCESS);
   ASSERT_EQ(model_deployer.Undeploy(deploy_result.model_id), SUCCESS);
   ASSERT_EQ(model_deployer.deployed_models_.size(), 0);
   ASSERT_NE(deploy_result.dev_abnormal_callback, nullptr);
@@ -592,6 +595,7 @@ TEST_F(MasterModelDeployerTest, TestDynamicSchedDeployModel_Success) {
   RuntimeStub::SetInstance(mock_runtime);
   ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
   ASSERT_EQ(model_deployer.deployed_models_.size(), 1);
+  ASSERT_EQ(model_deployer.UpdateProfilingInfo(true), SUCCESS);
   ASSERT_EQ(model_deployer.Undeploy(deploy_result.model_id), SUCCESS);
   ASSERT_EQ(model_deployer.deployed_models_.size(), 0);
   RuntimeStub::Reset();
@@ -641,6 +645,7 @@ TEST_F(MasterModelDeployerTest, TestExceptionClearDeployModel_Success) {
     device_infos.push_back(device_info);
   }
   ASSERT_EQ(model_deployer.abnormal_status_handler_.ClearModelExceptionData(0, device_infos), SUCCESS);
+  ASSERT_EQ(model_deployer.UpdateProfilingInfo(true), SUCCESS);
   ASSERT_EQ(model_deployer.Undeploy(deploy_result.model_id), SUCCESS);
   ASSERT_EQ(model_deployer.deployed_models_.size(), 0);
 }
@@ -690,6 +695,7 @@ TEST_F(MasterModelDeployerTest, TestExceptionClearDeployModelOneModel_Success) {
     break;
   }
   ASSERT_EQ(model_deployer.abnormal_status_handler_.ClearModelExceptionData(0, device_infos), SUCCESS);
+  ASSERT_EQ(model_deployer.UpdateProfilingInfo(true), SUCCESS);
   ASSERT_EQ(model_deployer.Undeploy(deploy_result.model_id), SUCCESS);
   ASSERT_EQ(model_deployer.deployed_models_.size(), 0);
 }
@@ -1523,5 +1529,16 @@ TEST_F(MasterModelDeployerTest, TestNotifyException) {
   EXPECT_EQ(ret, SUCCESS);
   ret = model_deployer.NotifyException(999, notify);
   EXPECT_NE(ret, SUCCESS);
+}
+
+TEST_F(MasterModelDeployerTest, TestUpdateProf_OtherRank) {
+  std::map<std::string, std::string> graph_options = GetThreadLocalContext().GetAllGraphOptions();
+  graph_options[OPTION_EXEC_RANK_ID] = "10";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  MasterModelDeployer model_deployer;
+  ASSERT_EQ(model_deployer.UpdateProfilingInfo(true), SUCCESS);
+  ASSERT_EQ(model_deployer.Finalize(), SUCCESS);
+  graph_options.clear();
+  GetThreadLocalContext().SetGraphOption(graph_options);
 }
 }  // namespace ge

@@ -567,7 +567,7 @@ class PipelineStageModelTestRunner {
     LlmEngineOptionBuilder option_builder;
     llm_options_ = option_builder.PipelineExecution(enable_pipeline_execution_)
         .PostProcess(enable_post_process_)
-        .Role(role_ == "Prompt" ? llm::RoleType::kPrompt : llm::RoleType::kDecoder)
+        .Role(role_ == "Prompt" ? llm::RoleType::PROMPT : llm::RoleType::DECODER)
         .BatchMode(batch_model_)
         .NumStages(num_stages_)
         .Build();

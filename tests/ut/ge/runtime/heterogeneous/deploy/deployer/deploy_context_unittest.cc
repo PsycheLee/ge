@@ -530,8 +530,14 @@ TEST_F(DeployContextTest, TestLoadModel) {
   
   PneExecutorClientCreatorRegistrar<MockPneExecutorClient> registrar("MOCK_ENGINE_NAME");
 
+  deployer::SendProfInfoRequest req_body;
+  req_body.set_is_prof_start(1);
+  req_body.set_prof_data("test");
+  req_body.set_model_id(1);
+
   EXPECT_EQ(context.PreDeployLocalFlowRoute(1), SUCCESS);
   EXPECT_EQ(context.LoadLocalModel(1), SUCCESS);
+  EXPECT_EQ(context.UpdateProfilingInfoProcess(req_body), SUCCESS);
   EXPECT_EQ(context.UnloadSubmodels(1), SUCCESS);
 }
 
@@ -593,8 +599,14 @@ TEST_F(DeployContextTest, TestLoadModelNpu) {
 
   PneExecutorClientCreatorRegistrar<MockPneExecutorClient> registrar("MOCK_ENGINE_NAME");
 
+  deployer::SendProfInfoRequest req_body;
+  req_body.set_is_prof_start(1);
+  req_body.set_prof_data("test");
+  req_body.set_model_id(1);
+
   EXPECT_EQ(context.PreDeployLocalFlowRoute(1), SUCCESS);
   EXPECT_EQ(context.LoadLocalModel(1), SUCCESS);
+  EXPECT_EQ(context.UpdateProfilingInfoProcess(req_body), SUCCESS);
   EXPECT_EQ(context.UnloadSubmodels(1), SUCCESS);
 }
 

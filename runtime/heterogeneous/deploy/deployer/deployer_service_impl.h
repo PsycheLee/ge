@@ -139,6 +139,10 @@ class DeployerServiceImpl {
   static void DataFlowExceptionNotifyProcess(DeployContext &context, const deployer::DeployerRequest &request,
                                              deployer::DeployerResponse &response);
 
+  static void UpdateProfilingInfoProcess(DeployContext &context,
+                                         const deployer::DeployerRequest &request,
+                                         deployer::DeployerResponse &response);
+
  private:
   std::map<deployer::DeployerRequestType, ProcessFunc> process_fns_;
   std::mutex mu_;

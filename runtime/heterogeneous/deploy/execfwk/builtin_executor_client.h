@@ -33,6 +33,7 @@ class BuiltinExecutorClient : public PneExecutorClient {
   }
   Status ClearModelRunningData(uint32_t model_id, int32_t type, const std::set<int32_t> &device_ids) override;
   Status DataFlowExceptionNotify(const deployer::DataFlowExceptionNotifyRequest &req_body) override;
+  Status UpdateProfilingFromExecutor(deployer::ExecutorRequest_UpdateProfRequest &prof_message) override;
 
  protected:
   virtual Status ForAndInit(int32_t device_id, std::unique_ptr<ExecutorMessageClient> &message_client);

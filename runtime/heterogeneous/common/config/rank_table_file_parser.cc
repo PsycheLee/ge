@@ -72,7 +72,7 @@ struct ClusterConfig {
   ClusterNodesTopology nodes_topology;
 };
 
-void from_json(const nlohmann::json &j, DevConfig &device_config) {
+static void from_json(const nlohmann::json &j, DevConfig &device_config) {
   std::string device_id = j.at(kConfigDeviceId).get<std::string>();
   if (device_id == "-1") {
     return;
@@ -95,7 +95,7 @@ void from_json(const nlohmann::json &j, DevConfig &device_config) {
          device_config.ipaddr.c_str(), device_config.device_id, device_config.rank_id, device_config.super_device_id);
 }
 
-void from_json(const nlohmann::json &j, ServerInfo &node_config) {
+static void from_json(const nlohmann::json &j, ServerInfo &node_config) {
   std::string rank_id;
   if (GetContext().GetOption(OPTION_EXEC_RANK_ID, rank_id) != GRAPH_SUCCESS) {
     GELOGW("Option: %s is not exist.", OPTION_EXEC_RANK_ID);
@@ -142,7 +142,7 @@ void from_json(const nlohmann::json &j, ServerInfo &node_config) {
   node_config.device_list.emplace_back(host_cpu);
 }
 
-void from_json(const nlohmann::json &j, ServerClusterConfig &server_config) {
+static void from_json(const nlohmann::json &j, ServerClusterConfig &server_config) {
   std::string version;
   j.at(kConfigVersion).get_to(version);
   GELOGD("Get rank table version is %s", version.c_str());

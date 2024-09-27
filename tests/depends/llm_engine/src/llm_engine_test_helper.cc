@@ -170,7 +170,7 @@ const vector<DataType> &LlmEngineOptionBuilder::GetInputDtypes() const {
 }
 
 LlmEngineOptionBuilder &LlmEngineOptionBuilder::Role(llm::RoleType role_type) {
-  role_ = role_type == llm::RoleType::kPrompt ? "Prompt" : "Decoder";
+  role_ = role_type == llm::RoleType::PROMPT ? "Prompt" : "Decoder";
   return *this;
 }
 

@@ -29,6 +29,8 @@ class LocalModelDeployer : public ModelDeployer {
 
   bool EverDeployedModel() const override;
 
+  Status UpdateProfilingInfo(const bool is_prof_start) override;
+
  protected:
   virtual Status LoadSubmodelWithQueue(const GeRootModelPtr &root_model,
                                        const std::vector<uint32_t> &input_queue_ids,

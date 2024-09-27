@@ -480,6 +480,12 @@ static void ProfileCommandProf(GeExecutor &ge_executor, const uint32_t model_id)
   }
 
   {
+    Command command{.cmd_type = "prof_start",
+                    .cmd_params = { "heterogeneous_host", "1"}};
+    EXPECT_EQ(ge_executor.CommandHandle(command), SUCCESS);
+  }
+
+  {
     Command command{.cmd_type = "prof_model_subscribe",
                     .cmd_params = { PROFILE_MODEL_ID, std::to_string(model_id) },
                     .module_index = PROF_MODEL_LOAD_MASK | PROF_TRAINING_TRACE | PROF_OP_DETAIL_MASK };
@@ -492,6 +498,12 @@ static void ProfileCommandFini(GeExecutor &ge_executor, const uint32_t model_id)
     Command command{.cmd_type = "prof_stop",
                     .cmd_params = { "devNums", "1", "devIdList", "0", PROFILE_MODEL_ID, std::to_string(model_id) },
                     .module_index = PROF_MODEL_LOAD_MASK | PROF_TRAINING_TRACE | PROF_OP_DETAIL_MASK };
+    EXPECT_EQ(ge_executor.CommandHandle(command), SUCCESS);
+  }
+
+  {
+    Command command{.cmd_type = "prof_stop",
+                    .cmd_params = { "heterogeneous_host", "1"}};
     EXPECT_EQ(ge_executor.CommandHandle(command), SUCCESS);
   }
 

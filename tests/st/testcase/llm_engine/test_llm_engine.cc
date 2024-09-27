@@ -529,7 +529,7 @@ class PipelineStageModelTestRunner {
     LlmEngineOptionBuilder option_builder;
     options = option_builder.PipelineExecution(enable_pipeline_execution_)
         .PostProcess(enable_post_process_)
-        .Role(role_ == "Prompt" ? llm::RoleType::kPrompt : llm::RoleType::kDecoder)
+        .Role(role_ == "Prompt" ? llm::RoleType::PROMPT : llm::RoleType::DECODER)
         .BatchMode(batch_model_)
         .NumStages(num_stages_)
         .Build();
@@ -3999,7 +3999,7 @@ TEST_F(LLMEngineTest, RunPrompt_MultiBatch_AutoBatching) {
   auto options = builder.InputShapes(input_shapes)
       .InputDataTypes(input_dtypes)
       .InputBatchDimIndices({0, 1, 0, 0, -1, 0})
-      .Role(llm::RoleType::kPrompt).Build();
+      .Role(llm::RoleType::PROMPT).Build();
   llm::LLMEngine llm_engine(1);
   ASSERT_EQ(llm_engine.LLMEngineInitializeV2(builder.GetModelTypeToModelBufferDatas(), options), SUCCESS);
 
@@ -4034,7 +4034,7 @@ TEST_F(LLMEngineTest, RunPrompt_MultiBatch_ManualBatching) {
   auto options = builder.InputShapes(input_shapes)
       .InputDataTypes(input_dtypes)
       .InputBatchDimIndices({0, 1, 0, 0, -1, 0})
-      .BatchMode("manual").Role(llm::RoleType::kPrompt).Build();
+      .BatchMode("manual").Role(llm::RoleType::PROMPT).Build();
   llm::LLMEngine llm_engine(1);
   ASSERT_EQ(llm_engine.LLMEngineInitializeV2(builder.GetModelTypeToModelBufferDatas(), options), SUCCESS);
 
@@ -4057,7 +4057,7 @@ TEST_F(LLMEngineTest, RunPrompt_MultiBatch_ManualBatching_DynamicBatch) {
   auto options = builder.InputShapes(input_shapes)
       .InputDataTypes(input_dtypes)
       .InputBatchDimIndices({0, 1, 0, 0, -1, 0})
-      .BatchMode("manual").Role(llm::RoleType::kPrompt).Build();
+      .BatchMode("manual").Role(llm::RoleType::PROMPT).Build();
   llm::LLMEngine llm_engine(1);
   ASSERT_EQ(llm_engine.LLMEngineInitializeV2(builder.GetModelTypeToModelBufferDatas(), options), SUCCESS);
 
@@ -4082,7 +4082,7 @@ TEST_F(LLMEngineTest, RunPrompt_Check_Dtype) {
                      .InputDataTypes(input_dtypes)
                      .InputBatchDimIndices({0, 1, 0, 0, -1, 0})
                      .BatchMode("manual")
-                     .Role(llm::RoleType::kPrompt)
+                     .Role(llm::RoleType::PROMPT)
                      .Build();
   llm::LLMEngine llm_engine(1);
   ASSERT_EQ(llm_engine.LLMEngineInitializeV2(builder.GetModelTypeToModelBufferDatas(), options), SUCCESS);

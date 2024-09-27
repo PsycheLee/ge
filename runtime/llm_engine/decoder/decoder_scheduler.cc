@@ -327,8 +327,8 @@ ge::Status DecoderScheduler::ExecuteModelAsync(const BatchManager &batch_state,
           (ge::Status ret, std::vector<ge::Tensor> &outputs) mutable -> void {
         defer_lock->unlock(); // 提前释放, 处理回调同时可以copy KV
         const auto tp_end = std::chrono::steady_clock::now();
-        const auto cost_in_us = std::chrono::duration_cast<std::chrono::microseconds>(tp_end - tp_feed_end);
-        GEEVENT("[LlmPerf] FetchOutput ended, batch_id = %d, elapsed_us = %ld", batch_id, cost_in_us.count());
+        const auto cost = std::chrono::duration_cast<std::chrono::microseconds>(tp_end - tp_feed_end);
+        GEEVENT("[LlmPerf] FetchOutput ended, batch_id = %d, elapsed_us = %ld", batch_id, cost.count());
         (void) CallbackOutputs(requests, ret, outputs, batch_index_to_output_tensors);
       };
   model_executor_.RegisterCallback(std::move(callback));
@@ -524,8 +524,8 @@ ge::Status DecoderScheduler::InitPagedAttentionInput() {
   }
   int64_t batch_size = static_cast<int64_t>(IsDynamicBatch() ? paged_attention_options_->max_seqs_num : batch_size_);
   paged_attention_inputs_.clear();
-  max_block_num_per_seq_ = std::ceil(static_cast<ge::float32_t>(paged_attention_options_->max_seq_len) /
-                                                                   paged_attention_options_->block_size);
+  max_block_num_per_seq_ = static_cast<int64_t>(std::ceil(
+      static_cast<ge::float32_t>(paged_attention_options_->max_seq_len) / paged_attention_options_->block_size));
   paged_attention_inputs_.emplace_back(ge::TensorDesc(ge::Shape({batch_size, max_block_num_per_seq_}),
                                                       ge::FORMAT_ND, ge::DT_INT32));
   paged_attention_inputs_data_.Init(batch_size, max_block_num_per_seq_);

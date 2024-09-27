@@ -340,6 +340,7 @@ TEST_F(LocalModelDeployerTest, TestRollbackWhenLoadFailed) {
   flow_model->AddSubModel(root_model);
   DeployResult deploy_result;
   ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), INTERNAL_ERROR);
+  ASSERT_EQ(model_deployer.UpdateProfilingInfo(true), SUCCESS);
 }
 
 TEST_F(LocalModelDeployerTest, TestLoadSubmodelWithQueueFailed) {

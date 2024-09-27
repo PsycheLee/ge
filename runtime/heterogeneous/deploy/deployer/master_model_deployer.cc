@@ -35,6 +35,7 @@
 #include "deploy/deployer/deployer_authentication.h"
 #include "deploy/abnormal_status_handler/device_abnormal_status_handler.h"
 #include "common/utils/memory_statistic_manager.h"
+#include "common/profiling/profiling_properties.h"
 
 namespace ge {
 namespace {
@@ -451,6 +452,32 @@ Status MasterModelDeployer::Undeploy(const uint32_t model_id) {
   }
   DelCallback(model_id);
   UndeployModel(deployed_model);
+  return SUCCESS;
+}
+
+Status MasterModelDeployer::UpdateProfilingInfo(const bool is_prof_start) {
+  std::string rank_id;
+  (void)GetContext().GetOption(OPTION_EXEC_RANK_ID, rank_id);
+  // embedding service rank 0 control all ps executor
+  if (!rank_id.empty() && rank_id != "0") {
+    return SUCCESS;
+  }
+  const std::string &config_data = ProfilingProperties::Instance().GetDeviceConfigData();
+  std::map<uint32_t, std::set<int32_t>> model_id_to_nodes;
+  std::vector<uint32_t> model_ids;
+  {
+    std::lock_guard<std::mutex> lk(mu_);
+    for (auto &it : deployed_models_) {
+      auto &deployed_model = it.second;
+      model_id_to_nodes[it.first] = deployed_model.deployed_remote_nodes;
+      model_ids.emplace_back(it.first);
+      GELOGI("[UpdateProfilingInfo] model id = %u.", it.first);
+    }
+  }
+  GE_CHK_STATUS(DeployContext::LocalContext().UpdateLocalProfiling(is_prof_start, config_data, model_ids),
+                "Filed to UpdateLocalProfilingInfo");
+  GE_CHK_STATUS(HeterogeneousModelDeployer::UpdateRemoteProfiling(is_prof_start, config_data,
+                model_id_to_nodes), "Filed to UpdateRemoteProfiling");
   return SUCCESS;
 }
 

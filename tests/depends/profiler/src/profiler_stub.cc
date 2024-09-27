@@ -87,3 +87,25 @@ uint64_t MsprofGetHashId(const char *hashInfo, size_t length) {
 int32_t MsprofSetConfig(uint32_t configType, const char *config, size_t configLength) {
   return 0;
 }
+
+int32_t MsprofStart(uint32_t dataType, const void *data, uint32_t dataLen) {
+  const char * const kEnvRecordPath = "MS_PROF_FOR_HOST_FAIL";
+  char record_path[MMPA_MAX_PATH] = {};
+  (void)mmGetEnv(kEnvRecordPath, &record_path[0], static_cast<uint32_t>(MMPA_MAX_PATH));
+
+  if (std::string(&record_path[0]).find("mock_fail") != std::string::npos) {
+    return -1;
+  }
+  return 0;
+}
+
+int32_t MsprofStop(uint32_t dataType, const void *data, uint32_t dataLen) {
+  const char * const kEnvRecordPath = "MS_PROF_FOR_HOST_FAIL";
+  char record_path[MMPA_MAX_PATH] = {};
+  (void)mmGetEnv(kEnvRecordPath, &record_path[0], static_cast<uint32_t>(MMPA_MAX_PATH));
+
+  if (std::string(&record_path[0]).find("mock_fail") != std::string::npos) {
+    return -1;
+  }
+  return 0;
+}

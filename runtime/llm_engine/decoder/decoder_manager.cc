@@ -764,8 +764,8 @@ ge::Status DecoderManager::GeneratePagedAttentionInput(const std::vector<LLMReq>
                               });
   int64_t actual_batch_size = IsDynamicBatch(model_id) ? (max->second + 1) : batch_sizes_[model_id];
   const auto &paged_attention_options = all_paged_attention_options_[model_id];
-  int64_t max_block_num_per_seq =
-      std::ceil(static_cast<ge::float32_t>(paged_attention_options->max_seq_len) / paged_attention_options->block_size);
+  int64_t max_block_num_per_seq = static_cast<int64_t>(std::ceil(
+      static_cast<ge::float32_t>(paged_attention_options->max_seq_len) / paged_attention_options->block_size));
   all_paged_attention_inputs_datas_[model_id].Init(actual_batch_size, max_block_num_per_seq);
   for (size_t i = 0U; i < requests.size(); ++i) {
     auto request = requests[i];
@@ -800,8 +800,8 @@ ge::Status DecoderManager::GeneratePagedAttentionInput(const std::vector<LLMReq>
 ge::Status DecoderManager::CreateSingleBatchPagedAttentionInput () {
   // auto batching method.
   const auto &paged_attention_options = all_paged_attention_options_[0UL];
-  int64_t max_block_num_per_seq =
-      std::ceil(static_cast<ge::float32_t>(paged_attention_options->max_seq_len) / paged_attention_options->block_size);
+  int64_t max_block_num_per_seq = static_cast<int64_t>(std::ceil(
+      static_cast<ge::float32_t>(paged_attention_options->max_seq_len) / paged_attention_options->block_size));
   single_batch_paged_attention_inputs_.clear();
   single_batch_paged_attention_inputs_.emplace_back(ge::TensorDesc(ge::Shape({1, max_block_num_per_seq}),
                                                                    ge::FORMAT_ND, ge::DT_INT32));
