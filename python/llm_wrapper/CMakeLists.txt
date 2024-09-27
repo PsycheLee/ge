@@ -21,9 +21,9 @@ if (NOT ENABLE_TEST)
             ${METADEF_DIR}/inc/external
             ${AIR_CODE_DIR}/inc
             ${AIR_CODE_DIR}/base
-            ${AIR_CODE_DIR}/runtime/llm_datadist
             ${AIR_CODE_DIR}/inc/external
-            ${AIR_CODE_DIR}/inc/external/llm_datadist
+            ${AIR_CODE_DIR}/runtime/llm_engine/inc/external
+            ${AIR_CODE_DIR}/runtime/llm_engine/inc
     )
 
     target_link_libraries(llm_wrapper PRIVATE
