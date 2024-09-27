@@ -43,6 +43,9 @@ namespace att
     }
     for (auto const_var : const_vars_)
     {
+      if (const_var.first == nullptr) {
+        continue;
+      }
       ss << "    uint32_t " << const_var.first->Str() << "{" << const_var.second << "};\n";
     }
     ss << "};\n";
@@ -63,7 +66,7 @@ namespace att
     ss << AddAnotationBlock(strs, "  ");
 
     ss << "bool " << tiling_case_id_ << "L0TileSolver::CheckBufferUseValid() {\n";
-    for (uint32_t i = 0; i < l0_args_.size(); i++)
+    for (size_t i = 0u; i < l0_args_.size(); i++)
     {
       ss << "  if ((input_.l0_vars == nullptr) || (" << i << " >= " << l0_args_.size() << ")) {\n";
       ss << "  #ifdef DEBUG\n";
@@ -97,17 +100,19 @@ namespace att
 
   void L0TileSolverGen::GetLargestAlign(const Expr &arg, uint32_t &max_align)
   {
-    if (father_args_map_.find(arg) != father_args_map_.end())
+    auto iter = father_args_map_.find(arg);
+    if (iter != father_args_map_.end())
     {
-      Expr father_arg = father_args_map_[arg];
-      if (arg_align_map_.find(father_arg) == arg_align_map_.end())
+      Expr father_arg = iter->second;
+      auto arg_align_iter = arg_align_map_.find(father_arg);
+      if (arg_align_iter == arg_align_map_.end())
       {
         ATTLOGE(FAILED, "arg align map does not find arg [%s]",
                 father_arg->Str().c_str());
         max_align = 0;
         return;
       }
-      uint32_t align = arg_align_map_[father_arg];
+      uint32_t align = arg_align_iter->second;
       max_align = std::max(max_align, align);
       GetLargestAlign(father_arg, max_align);
     }
@@ -115,6 +120,9 @@ namespace att
 
   bool L0TileSolverGen::IsMulticoreArg(const Expr &arg)
   {
+    if (arg == nullptr) {
+      return false;
+    }
     for (auto mc_arg : mc_args_)
     {
       if (mc_arg->Str() == arg->Str())
@@ -131,11 +139,12 @@ namespace att
     {
       return true;
     }
-    if (father_args_map_.find(arg) == father_args_map_.end())
+    auto iter = father_args_map_.find(arg);
+    if (iter == father_args_map_.end())
     {
       return false;
     }
-    return IsBindMulticore(father_args_map_[arg]);
+    return IsBindMulticore(iter->second);
   }
 
   std::string L0TileSolverGen::GenSolverInvoke()
@@ -169,7 +178,7 @@ namespace att
        << "{\n" << "  L0TileInput l0_input;\n" << "  l0_input.l0_vars = new(std::nothrow) L0Var["
        << std::to_string(l0_args_.size()) << "];\n" << "  l0_input.size = " << std::to_string(l0_args_.size())
        << ";\n" << "  l0_input.core_num = tiling_data.get_" + BaseTypeUtils::DumpHardware(HardwareDef::CORENUM) + "();\n";
-    for (uint32_t i = 0; i < l0_args_.size(); i++)
+    for (size_t i = 0u; i < l0_args_.size(); i++)
     {
       auto l0_arg = l0_args_[i];
       ss << "  L0Var " << l0_arg->Str() << ";\n";
@@ -223,7 +232,7 @@ namespace att
       ss << "  solver.Set" << BaseTypeUtils::DumpHardware(hardware) << "(tiling_data.get_" << BaseTypeUtils::DumpHardware(hardware) << "());\n";
     }
     ss << "  if (!solver.Run()) {\n" << "  #ifdef DEBUG\n" << "    ATT_LOG(\"l0 solver run failed\");\n" << "  #endif\n" << "    return false;\n" << "  }\n" << "  uint32_t *output = solver.GetOutput();\n";
-    for (uint32_t i = 0; i < l0_args_.size(); i++)
+    for (size_t i = 0u; i < l0_args_.size(); i++)
     {
       auto l0_arg = l0_args_[i];
       ss << "  if ((output == nullptr) || (" << i << " >= " << l0_args_.size() << ")) {\n" << "  #ifdef DEBUG\n" << "      ATT_LOG(\"output is nullptr or overflow\");\n" << "  #endif\n" << "    return false;\n" << "  }\n" << "  tiling_data.set_" << l0_arg->Str() << "(output[" << std::to_string(i) << "]);\n";

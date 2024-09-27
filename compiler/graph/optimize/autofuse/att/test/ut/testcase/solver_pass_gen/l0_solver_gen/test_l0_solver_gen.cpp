@@ -39,15 +39,18 @@ TEST_F(TestL0SolverGen, TEST_IS_MULTICORE_ARG)
   Expr tilem = Var("tilem");
   Expr tilen = Var("tilen");
   Expr basem = Var("basem");
+  Expr null_expr = nullptr;
   solver_gen.mc_args_.emplace_back(tilem);
   solver_gen.mc_args_.emplace_back(tilen);
   bool case0_is_mc = solver_gen.IsMulticoreArg(tilem);
   bool case1_is_mc = solver_gen.IsMulticoreArg(tilen);
   bool case2_is_mc = solver_gen.IsMulticoreArg(basem);
+  bool case3_is_mc = solver_gen.IsMulticoreArg(null_expr);
   
   EXPECT_EQ(case0_is_mc, true);
   EXPECT_EQ(case1_is_mc, true);
   EXPECT_EQ(case2_is_mc, false);
+  EXPECT_EQ(case3_is_mc, false);
 }
 
 TEST_F(TestL0SolverGen, TEST_IS_BIND_MULTICORE)
@@ -94,6 +97,7 @@ TEST_F(TestL0SolverGen, TEST_GEN_SOLVER)
   std::vector<Expr> ori_args;
   std::vector<Expr> l0_args;
   std::vector<Expr> mc_args;
+  std::map<Expr, uint32_t> const_args;
   std::map<Expr, Expr, ExprCmp> father_args_map;
   std::map<Expr, uint32_t, ExprCmp> arg_align_map;
   std::map<Expr, Expr, ExprCmp> ori_arg_map;
@@ -106,6 +110,7 @@ TEST_F(TestL0SolverGen, TEST_GEN_SOLVER)
   Expr basem = Var("basem");
   Expr basen = Var("basen");
   Expr basek = Var("basek");
+  Expr constbl = Var("bl");
   Expr buffer_use = Add(Mul(basem, basek), Mul(basen, basek));
 
   std::map<HardwareDef, Expr> buffer_use_map;
@@ -136,12 +141,15 @@ TEST_F(TestL0SolverGen, TEST_GEN_SOLVER)
   arg_align_map[tilem] = 256;
   arg_align_map[tilen] = 16;
 
+  const_args[constbl] = 8;
+
   solver_gen.SetMulticoreArgs(mc_args);
   solver_gen.SetFatherArgsMap(father_args_map);
   solver_gen.SetArgAlignMap(arg_align_map);
   solver_gen.SetArgtMaxValueMap(ori_arg_map);
   solver_gen.SetL0Args(l0_args);
   solver_gen.SetBufferUseAlg(buffer_use_map);
+  solver_gen.SetConstVars(const_args);
   std::string impl_code = solver_gen.GenSolverImpl();
   std::string invoke_code = solver_gen.GenSolverInvoke();
   EXPECT_NE(impl_code, "");

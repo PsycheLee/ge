@@ -21,6 +21,9 @@ namespace att
   const uint32_t FAILED = 1;
   bool L2TileSolverGen::IsRepeatArgs(const Expr &arg) const
   {
+    if (arg == nullptr) {
+      return false;
+    }
     if (l2_use_->ContainVar(arg))
     {
       return true;
@@ -35,11 +38,14 @@ namespace att
     for (auto &arg : const_vars_) {
       input_and_const_args.emplace_back(arg.first);
     }
-    for (uint32_t i = 0; i < input_and_const_args.size(); i++)
+    for (size_t i = 0u; i < input_and_const_args.size(); i++)
     {
       bool has_repeat_arg = true;
       for (auto &l2_arg : l2_args_)
       {
+        if (l2_arg == nullptr) {
+          return false;
+        }
         if (input_and_const_args[i]->Eq(arg_max_value_map_.at(l2_arg)))
         {
           has_repeat_arg = false;
@@ -82,11 +88,11 @@ namespace att
     ss << AddAnotationBlock(strs);
 
     ss << "uint64_t " << tiling_case_id_ << "L2TileSolver::GetL2Use() {\n";
-    for (uint32_t i = 0; i < l2_args_.size(); i++)
+    for (size_t i = 0u; i < l2_args_.size(); i++)
     {
       ss << "  uint64_t " << l2_args_[i]->Str() << " = input_.l2_vars[" << std::to_string(i) << "].value;\n";
     }
-    for (uint32_t i = 0; i < input_args_.size(); i++)
+    for (size_t i = 0u; i < input_args_.size(); i++)
     {
       if (l2_use_->ContainVar(input_args_[i]))
       {
@@ -140,12 +146,13 @@ namespace att
 
   Expr L2TileSolverGen::GetRelateL0Arg(const Expr &l2_arg)
   {
-    if (arg_max_value_map_.find(l2_arg) == arg_max_value_map_.end())
+    auto iter = arg_max_value_map_.find(l2_arg);
+    if (iter == arg_max_value_map_.end())
     {
       ATTLOGE(FAILED, "Ori arg map does not find l2 arg[%s]", l2_arg->Str().c_str());
       return nullptr;
     }
-    Expr ori_l2_arg = arg_max_value_map_[l2_arg];
+    Expr ori_l2_arg = iter->second;
     for (auto l0_arg : l0_args_)
     {
       if (arg_max_value_map_.find(l0_arg) == arg_max_value_map_.end())
@@ -187,8 +194,7 @@ namespace att
     return AddAnotationBlock(strs);
   }
 
-  std::string L2TileSolverGen::GenSolverInvokeFunc()
-  {
+  std::string L2TileSolverGen::GenSolverInvokeFunc() {
     std::stringstream ss;
     ss << GenSolverInvokeDoc();
     ss << "bool Gen" << tiling_case_id_ << "L2Solver(" + type_name_ + "& tiling_data)\n";
@@ -198,23 +204,21 @@ namespace att
     ss << "  l2_input.size = " << std::to_string(l2_args_.size()) << ";\n";
     ss << "  l2_input.core_num = tiling_data.get_" + BaseTypeUtils::DumpHardware(HardwareDef::CORENUM) + "();\n";
     ss << "  l2_input.l2_size = EMPIRIC_L2_SIZE;\n";
-    for (uint32_t i = 0; i < l2_args_.size(); i++)
-    {
+    for (size_t i = 0u; i < l2_args_.size(); i++) {
       auto l2_arg = l2_args_[i];
       ss << "  L2Var " << l2_arg->Str() << ";\n";
       ss << "  " << l2_arg->Str() << ".max_value = tiling_data.get_" << arg_max_value_map_[l2_arg]->Str() << "();\n";
-      if (arg_align_map_.find(l2_arg) == arg_align_map_.end())
-      {
+      if (arg_align_map_.find(l2_arg) == arg_align_map_.end()) {
         ATTLOGE(FAILED, "Arg align map does not find l2 arg[%s]", l2_arg->Str().c_str());
         return SOLVER_GEN_ERROR;
       }
       ss << "  " << l2_arg->Str() << ".align = " << std::to_string(arg_align_map_[l2_arg]) << ";\n";
-      if (GetRelateL0Arg(l2_arg) == nullptr)
-      {
+      auto relate_l0_arg = GetRelateL0Arg(l2_arg);
+      if (relate_l0_arg == nullptr) {
         ATTLOGE(FAILED, "Get relate l0 arg failed");
         return SOLVER_GEN_ERROR;
       }
-      ss << "  " << l2_arg->Str() << ".base_val = tiling_data.get_" << GetRelateL0Arg(l2_arg)->Str() << "();\n";
+      ss << "  " << l2_arg->Str() << ".base_val = tiling_data.get_" << relate_l0_arg->Str() << "();\n";
       ss << "  l2_input.l2_vars[" << std::to_string(i) << "] = " << l2_arg->Str() << ";\n";
     }
     ss << "  " << tiling_case_id_ << "L2TileSolver l2_solver(l2_input, tiling_data);\n";
@@ -225,8 +229,7 @@ namespace att
     ss << "    return false;\n";
     ss << "  }\n";
     ss << "  uint32_t *output = l2_solver.GetL2Tile();\n";
-    for (uint32_t i = 0; i < l2_args_.size(); i++)
-    {
+    for (size_t i = 0u; i < l2_args_.size(); i++) {
       auto l2_arg = l2_args_[i];
       ss << "  if ((output == nullptr) || (" << i << " >= " << l2_args_.size() << ")) {\n";
       ss << "  #ifdef DEBUG\n";

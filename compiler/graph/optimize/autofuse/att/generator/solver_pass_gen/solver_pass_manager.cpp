@@ -18,8 +18,10 @@
 namespace att {
 bool SolverPassManager::CheckArgExist(Expr new_arg, std::vector<Expr> args) {
   for (auto arg : args) {
-    if (new_arg->Str() == arg->Str()) {
-      return true;
+    if ((arg != nullptr) && (new_arg != nullptr)) {
+      if (new_arg->Str() == arg->Str()) {
+        return true;
+      }
     }
   }
   return false;

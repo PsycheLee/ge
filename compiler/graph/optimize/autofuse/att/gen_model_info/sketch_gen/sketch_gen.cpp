@@ -21,7 +21,6 @@
 #include <queue>
 
 namespace att {
-const std::string sketch_file_name = "sketch";
 void SketchGenerator::PreProcess() {
   for (auto &sub_axis : tuning_space_->sub_axes) {
     auto &axis_name = sub_axis->name;
