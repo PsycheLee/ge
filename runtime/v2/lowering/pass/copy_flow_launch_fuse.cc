@@ -372,7 +372,20 @@ ge::graphStatus AddCtrlEdgeFromTilingNode(ge::FastNode *const copy_flow_launch_n
   for (const auto src_node : kernel_launch_node->GetInDataNodes()) {
     GELOGD("src node name %s, src node type %s", src_node->GetNamePtr(), src_node->GetTypePtr());
     if ((src_node->GetType() == "Tiling") || (src_node->GetType() == "FallibleTiling")) {
-      tilling_nodes.emplace(src_node);
+      bool has_memcheck = false;
+      for (const auto dst_node : src_node->GetAllOutNodes()) {
+        // 一个tiling只有一个memcheck
+        // 当开启oom工具时，TilingAppendMemCheck会向tilingData中拼一块memcheck内存
+        // 需要保证随路拷贝在TilingAppendMemCheck之后执行
+        if (dst_node->GetType() == "TilingAppendMemCheck") {
+          tilling_nodes.emplace(dst_node);
+          has_memcheck = true;
+          break;
+        }
+      }
+      if (!has_memcheck) {
+        tilling_nodes.emplace(src_node);
+      }
     }
   }
 
@@ -474,7 +487,6 @@ ge::graphStatus FuseCopyNodes(ge::FastNode *const launch_node, std::vector<CopyN
 
 ge::graphStatus CopyFlowLaunchFuse::Run(ge::ExecuteGraph *const graph, bool &changed) {
   GE_TIMESTAMP_START(CopyFlowLaunchFuse);
-
   const auto kernel_launch_nodes = graph->GetAllNodes(IsTargetLaunchNode);
   ge::DumpGraph(graph, "CopyFlowLaunchBefore");
   for (const auto node : kernel_launch_nodes) {
