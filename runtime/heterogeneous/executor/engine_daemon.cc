@@ -42,7 +42,6 @@ constexpr int32_t kAdxErrorNone = 0;
 constexpr uint32_t kModelExeErr = 507018U;
 constexpr char_t kDumpoff[] = "off";
 constexpr char_t kProfilingPath[] = "/var/log/npu/profiling/";
-constexpr char_t kResourceConfigPath[] = "RESOURCE_CONFIG_PATH";
 constexpr char_t kLogLevelEnvName[] = "ASCEND_GLOBAL_LOG_LEVEL";
 const char_t * const kArgsKeyBaseDir = "--base_dir";
 const char_t * const kArgsKeyDeviceId = "--device_id";

@@ -593,6 +593,12 @@ TEST_F(HeterogeneousModelExecutorTest, TestFeedDataSuccess) {
 
   auto original_handle = ExecutionRuntime::handle_;
   ExecutionRuntime::handle_ = (void*)0x12345678;
+  auto options_bk = GetThreadLocalContext().GetAllSessionOptions();
+  auto options = options_bk;
+  options.emplace(RESOURCE_CONFIG_PATH, "xxx");
+  GetThreadLocalContext().SetSessionOption(options);
+  GE_MAKE_GUARD(recover, [options_bk]() { GetThreadLocalContext().SetSessionOption(options_bk); });
+
   default_executor_->is_fusion_input_[1] = true;
   default_executor_->input_queue_attrs_[0].queue_id = UINT32_MAX;
   Status ret = default_executor_->FeedData({}, input_tensors, info, 1000);
@@ -626,6 +632,12 @@ TEST_F(HeterogeneousModelExecutorTest, TestFeedRawDataSuccess) {
 
   auto original_handle = ExecutionRuntime::handle_;
   ExecutionRuntime::handle_ = (void*)0x12345678;
+  auto options_bk = GetThreadLocalContext().GetAllSessionOptions();
+  auto options = options_bk;
+  options.emplace(RESOURCE_CONFIG_PATH, "xxx");
+  GetThreadLocalContext().SetSessionOption(options);
+  GE_MAKE_GUARD(recover, [options_bk]() { GetThreadLocalContext().SetSessionOption(options_bk); });
+
   std::vector<uint32_t> feed_indexes;
   feed_indexes.resize(input_tensors.size());
   // genertate feed indexes from 0
@@ -679,6 +691,11 @@ TEST_F(HeterogeneousModelExecutorTest, TestFeedDataWithSingleInputSuccess) {
 
   auto original_handle = ExecutionRuntime::handle_;
   ExecutionRuntime::handle_ = (void*)0x12345678;
+  auto options_bk = GetThreadLocalContext().GetAllSessionOptions();
+  auto options = options_bk;
+  options.emplace(RESOURCE_CONFIG_PATH, "xxx");
+  GetThreadLocalContext().SetSessionOption(options);
+  GE_MAKE_GUARD(recover, [options_bk]() { GetThreadLocalContext().SetSessionOption(options_bk); });
   std::vector<uint32_t> feed_indexes;
   feed_indexes.resize(input_tensors.size());
   // genertate feed indexes from 0
@@ -697,6 +714,11 @@ TEST_F(HeterogeneousModelExecutorTest, TestFetchDataSameElement) {
 
   auto original_handle = ExecutionRuntime::handle_;
   ExecutionRuntime::handle_ = (void*)0x12345678;
+  auto options_bk = GetThreadLocalContext().GetAllSessionOptions();
+  auto options = options_bk;
+  options.emplace(RESOURCE_CONFIG_PATH, "xxx");
+  GetThreadLocalContext().SetSessionOption(options);
+  GE_MAKE_GUARD(recover, [options_bk]() { GetThreadLocalContext().SetSessionOption(options_bk); });
   DataFlowInfo info;
   std::vector<GeTensor> outputs;
   Status ret = default_executor_->FetchData({0, 0}, outputs, info, 1000U);
@@ -720,6 +742,11 @@ TEST_F(HeterogeneousModelExecutorTest, TestFetchDataSuccess) {
   std::vector<GeTensor> outputs;
   auto original_handle = ExecutionRuntime::handle_;
   ExecutionRuntime::handle_ = (void*)0x12345678;
+  auto options_bk = GetThreadLocalContext().GetAllSessionOptions();
+  auto options = options_bk;
+  options.emplace(RESOURCE_CONFIG_PATH, "xxx");
+  GetThreadLocalContext().SetSessionOption(options);
+  GE_MAKE_GUARD(recover, [options_bk]() { GetThreadLocalContext().SetSessionOption(options_bk); });
   Status ret = default_executor_->FetchData({}, outputs, info, 1000U);
   ExecutionRuntime::handle_ = original_handle;
   ASSERT_EQ(ret, SUCCESS);
@@ -742,6 +769,11 @@ TEST_F(HeterogeneousModelExecutorTest, TestFetchDataEOS) {
   std::vector<GeTensor> outputs;
   auto original_handle = ExecutionRuntime::handle_;
   ExecutionRuntime::handle_ = (void *)0x12345678;
+  auto options_bk = GetThreadLocalContext().GetAllSessionOptions();
+  auto options = options_bk;
+  options.emplace(RESOURCE_CONFIG_PATH, "xxx");
+  GetThreadLocalContext().SetSessionOption(options);
+  GE_MAKE_GUARD(recover, [options_bk]() { GetThreadLocalContext().SetSessionOption(options_bk); });
   Status ret = default_executor_->FetchData({}, outputs, info, 1000U);
   ExecutionRuntime::handle_ = original_handle;
   ASSERT_EQ(ret, END_OF_SEQUENCE);
@@ -801,6 +833,11 @@ TEST_F(HeterogeneousModelExecutorTest, TestMbufEnqueueSuccess) {
   auto original_handle = ExecutionRuntime::handle_;
   ExecutionRuntime::handle_ = (void *)0x12345678;
   ASSERT_TRUE(ExecutionRuntime::handle_ != nullptr);
+  auto options_bk = GetThreadLocalContext().GetAllSessionOptions();
+  auto options = options_bk;
+  options.emplace(RESOURCE_CONFIG_PATH, "xxx");
+  GetThreadLocalContext().SetSessionOption(options);
+  GE_MAKE_GUARD(recover, [options_bk]() { GetThreadLocalContext().SetSessionOption(options_bk); });
   ASSERT_TRUE(ExecutionRuntime::IsHeterogeneous());
   ASSERT_TRUE(ExecutionRuntime::GetInstance() != nullptr);
 
@@ -1787,6 +1824,11 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFetchDataSuccess) {
   std::vector<GeTensor> outputs;
   auto original_handle = ExecutionRuntime::handle_;
   ExecutionRuntime::handle_ = (void*)0x12345678;
+  auto options_bk = GetThreadLocalContext().GetAllSessionOptions();
+  auto options = options_bk;
+  options.emplace(RESOURCE_CONFIG_PATH, "xxx");
+  GetThreadLocalContext().SetSessionOption(options);
+  GE_MAKE_GUARD(recover, [options_bk]() { GetThreadLocalContext().SetSessionOption(options_bk); });
   Status ret = default_executor_->FetchData({}, outputs, info, 1000U);
   ExecutionRuntime::handle_ = original_handle;
   ASSERT_EQ(ret, SUCCESS);
@@ -1947,6 +1989,11 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFeedFetchRedeploying) {
 
   auto original_handle = ExecutionRuntime::handle_;
   ExecutionRuntime::handle_ = (void*)0x12345678;
+  auto options_bk = GetThreadLocalContext().GetAllSessionOptions();
+  auto options = options_bk;
+  options.emplace(RESOURCE_CONFIG_PATH, "xxx");
+  GetThreadLocalContext().SetSessionOption(options);
+  GE_MAKE_GUARD(recover, [options_bk]() { GetThreadLocalContext().SetSessionOption(options_bk); });
 
   ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
   default_executor_->deploy_state_ = 1U;
@@ -2007,6 +2054,11 @@ TEST_F(HeterogeneousModelExecutorTest, TestFeedDataSubhealthyState) {
 
   auto original_handle = ExecutionRuntime::handle_;
   ExecutionRuntime::handle_ = (void*)0x12345678;
+  auto options_bk = GetThreadLocalContext().GetAllSessionOptions();
+  auto options = options_bk;
+  options.emplace(RESOURCE_CONFIG_PATH, "xxx");
+  GetThreadLocalContext().SetSessionOption(options);
+  GE_MAKE_GUARD(recover, [options_bk]() { GetThreadLocalContext().SetSessionOption(options_bk); });
   std::vector<uint32_t> feed_indexes;
   feed_indexes.resize(input_tensors.size());
   // genertate feed indexes from 0
@@ -2037,6 +2089,11 @@ TEST_F(HeterogeneousModelExecutorTest, TestFetchDataSubhealthyState) {
   std::vector<GeTensor> outputs;
   auto original_handle = ExecutionRuntime::handle_;
   ExecutionRuntime::handle_ = (void*)0x12345678;
+  auto options_bk = GetThreadLocalContext().GetAllSessionOptions();
+  auto options = options_bk;
+  options.emplace(RESOURCE_CONFIG_PATH, "xxx");
+  GetThreadLocalContext().SetSessionOption(options);
+  GE_MAKE_GUARD(recover, [options_bk]() { GetThreadLocalContext().SetSessionOption(options_bk); });
   default_executor_->deploy_state_ = kCallbackRedeployDone;
   Status ret = default_executor_->FetchData({}, outputs, info, 1000U);
   ExecutionRuntime::handle_ = original_handle;
@@ -2143,6 +2200,11 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFeedDataSuccess) {
 
   auto original_handle = ExecutionRuntime::handle_;
   ExecutionRuntime::handle_ = (void*)0x12345678;
+  auto options_bk = GetThreadLocalContext().GetAllSessionOptions();
+  auto options = options_bk;
+  options.emplace(RESOURCE_CONFIG_PATH, "xxx");
+  GetThreadLocalContext().SetSessionOption(options);
+  GE_MAKE_GUARD(recover, [options_bk]() { GetThreadLocalContext().SetSessionOption(options_bk); });
   std::vector<uint32_t> feed_indexes;
   feed_indexes.resize(input_tensors.size());
   // genertate feed indexes from 0
@@ -2298,6 +2360,11 @@ TEST_F(HeterogeneousModelExecutorTest, TestAlignFetchDataSuccess) {
   std::vector<GeTensor> outputs;
   auto original_handle = ExecutionRuntime::handle_;
   ExecutionRuntime::handle_ = (void*)0x12345678;
+  auto options_bk = GetThreadLocalContext().GetAllSessionOptions();
+  auto options = options_bk;
+  options.emplace(RESOURCE_CONFIG_PATH, "xxx");
+  GetThreadLocalContext().SetSessionOption(options);
+  GE_MAKE_GUARD(recover, [options_bk]() { GetThreadLocalContext().SetSessionOption(options_bk); });
   Status ret = default_executor_->FetchData({}, outputs, info, 1000U);
   ExecutionRuntime::handle_ = original_handle;
   ASSERT_EQ(ret, SUCCESS);
@@ -2316,6 +2383,11 @@ TEST_F(HeterogeneousModelExecutorTest, TestAlignFetchDataTimeout) {
   std::vector<GeTensor> outputs;
   auto original_handle = ExecutionRuntime::handle_;
   ExecutionRuntime::handle_ = (void*)0x12345678;
+  auto options_bk = GetThreadLocalContext().GetAllSessionOptions();
+  auto options = options_bk;
+  options.emplace(RESOURCE_CONFIG_PATH, "xxx");
+  GetThreadLocalContext().SetSessionOption(options);
+  GE_MAKE_GUARD(recover, [options_bk]() { GetThreadLocalContext().SetSessionOption(options_bk); });
   Status ret = default_executor_->FetchData({}, outputs, info, 1100U);
   ExecutionRuntime::handle_ = original_handle;
   ASSERT_EQ(ret, ACL_ERROR_RT_QUEUE_EMPTY);
@@ -2334,6 +2406,11 @@ TEST_F(HeterogeneousModelExecutorTest, TestAlignFetchDataFailed) {
   std::vector<GeTensor> outputs;
   auto original_handle = ExecutionRuntime::handle_;
   ExecutionRuntime::handle_ = (void*)0x12345678;
+  auto options_bk = GetThreadLocalContext().GetAllSessionOptions();
+  auto options = options_bk;
+  options.emplace(RESOURCE_CONFIG_PATH, "xxx");
+  GetThreadLocalContext().SetSessionOption(options);
+  GE_MAKE_GUARD(recover, [options_bk]() { GetThreadLocalContext().SetSessionOption(options_bk); });
   Status ret = default_executor_->FetchData({}, outputs, info, 1100U);
   ExecutionRuntime::handle_ = original_handle;
   ASSERT_EQ(ret, ACL_ERROR_RT_AICPU_EXCEPTION);
@@ -2375,6 +2452,11 @@ TEST_F(HeterogeneousModelExecutorTest, TestAlignFetchDataOverLimit) {
   std::vector<GeTensor> outputs;
   auto original_handle = ExecutionRuntime::handle_;
   ExecutionRuntime::handle_ = (void*)0x12345678;
+  auto options_bk = GetThreadLocalContext().GetAllSessionOptions();
+  auto options = options_bk;
+  options.emplace(RESOURCE_CONFIG_PATH, "xxx");
+  GetThreadLocalContext().SetSessionOption(options);
+  GE_MAKE_GUARD(recover, [options_bk]() { GetThreadLocalContext().SetSessionOption(options_bk); });
   auto ret = default_executor_->FetchData({}, outputs, info, 1000U);
   ASSERT_EQ(ret, SUCCESS);
   EXPECT_EQ(outputs.size(), default_executor_->output_queue_attrs_.size());
@@ -2447,6 +2529,11 @@ TEST_F(HeterogeneousModelExecutorTest, TestAlignFetchDataWithException) {
 
   auto original_handle = ExecutionRuntime::handle_;
   ExecutionRuntime::handle_ = (void*)0x12345678;
+  auto options_bk = GetThreadLocalContext().GetAllSessionOptions();
+  auto options = options_bk;
+  options.emplace(RESOURCE_CONFIG_PATH, "xxx");
+  GetThreadLocalContext().SetSessionOption(options);
+  GE_MAKE_GUARD(recover, [options_bk]() { GetThreadLocalContext().SetSessionOption(options_bk); });
   DataFlowInfo info;
   std::vector<GeTensor> outputs;
   auto ret = default_executor_->FetchData({}, outputs, info, 1000U);

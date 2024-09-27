@@ -657,6 +657,7 @@ TEST_F(PartitionGraphTest, TestParallelPartitionTest1) {
   std::map<std::string, std::string> options_map;
   options_map.emplace(std::string(ENABLE_GRAPH_PARALLEL), "1");
   options_map.emplace(std::string(GRAPH_PARALLEL_OPTION_PATH), std::string(path));
+  options_map.emplace(std::string(RESOURCE_CONFIG_PATH), "xxx");
   DoBuildModel(graph, options_map);
   EXPECT_EQ(root_graph->GetAllSubgraphs().size(), 2);
   auto npu_root_graph = root_graph->GetAllSubgraphs().at(0);
@@ -755,6 +756,7 @@ TEST_F(PartitionGraphTest, TestParallelPartitionTest2) {
   std::map<std::string, std::string> options_map;
   options_map.emplace(std::string(ENABLE_GRAPH_PARALLEL), "1");
   options_map.emplace(std::string(GRAPH_PARALLEL_OPTION_PATH), std::string(path));
+  options_map.emplace(std::string(RESOURCE_CONFIG_PATH), "xxx");
   DoBuildModel(graph, options_map);
   // npu: data(s1)->op1(s1)->op2(flow,s1)->op3(s2,pipeline1)->op4(s2)->netoutput
   // host_cpu: data->op5(host_cpu)->netoutput(s2)

@@ -15,9 +15,15 @@
 #include "runner/session/session_utils.h"
 
 namespace llm {
+namespace {
+const char *const RESOURCE_CONFIG_PATH = "ge.resourceConfigPath";
+}
+
 std::unique_ptr<GeApi> GeApi::instance_;
 ge::Status GeApi::Initialize(const std::map<ge::AscendString, ge::AscendString> &options) {
-  GE_CHK_STATUS_RET(ge::GEInitialize(options));
+  auto init_options = options;
+  init_options.erase(RESOURCE_CONFIG_PATH);
+  GE_CHK_STATUS_RET(ge::GEInitialize(init_options));
   sess_ = ge::MakeShared<ge::Session>(options);
   GE_CHECK_NOTNULL(sess_);
   return ge::SUCCESS;
