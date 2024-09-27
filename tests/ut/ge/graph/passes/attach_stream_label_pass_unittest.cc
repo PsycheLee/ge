@@ -67,7 +67,8 @@ TEST_F(UtestAttachStreamLabelPass, test_UpdateSubgraphStreamLabel_succ) {
     if (node->GetType() == "Cmo") {
       std::string stream_label;
       EXPECT_TRUE(AttrUtils::GetStr(node->GetOpDesc(), ATTR_NAME_STREAM_LABEL, stream_label));
-      EXPECT_EQ(stream_label, "_Cmo");
+      std::string expect_stream_label = node->GetOwnerComputeGraphBarePtr()->GetName() + "_Cmo";
+      EXPECT_EQ(stream_label, expect_stream_label);
     }
   }
 }
