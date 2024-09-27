@@ -38,6 +38,15 @@ namespace gert {
 class DynamicShapeDumpST : public bg::BgTest {
   void SetUp() {}
  public:
+  explicit DynamicShapeDumpST() 
+    : input_mem_(new uint8_t[2048 * 4]), 
+      output_mem_(new uint8_t[2048 * 4]),
+      inputs_({2048}, 2, input_mem_.get()),
+      outputs_({2048}, 1, output_mem_.get()) {
+    }
+
+  ~DynamicShapeDumpST() {}
+
   void BuildSingleOpExecutor(std::unique_ptr<ModelV2Executor> &model_executor, LoweringOption option={}) {
     while (bg::ValueHolder::PopGraphFrame() != nullptr) {}
     auto graph = ShareGraph::BuildSingleNodeGraph();
@@ -83,9 +92,7 @@ class DynamicShapeDumpST : public bg::BgTest {
       auto kernel_extend_info = const_cast<KernelExtendInfo *>(reinterpret_cast<const KernelExtendInfo *>(
         execution_data->base_ed.nodes[i]->context.kernel_extend_info));
       if (IsAiCoreLaunchNode(kernel_extend_info->GetKernelType())) {
-        dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
         GELOGI("[Dumper] SetKernelType LaunchHcomKernel");
-        dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
         kernel_extend_info->SetKernelType("LaunchHcomKernel");
       }
     }
@@ -200,9 +207,7 @@ class DynamicShapeDumpST : public bg::BgTest {
       auto kernel_extend_info = const_cast<KernelExtendInfo *>(reinterpret_cast<const KernelExtendInfo *>(
         execution_data->base_ed.nodes[i]->context.kernel_extend_info));
       if (IsAiCoreLaunchNode(kernel_extend_info->GetKernelType())) {
-        dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
         GELOGI("[Dumper] SetKernelType LaunchHcomKernel");
-        dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
         kernel_extend_info->SetKernelType("LaunchHcomKernel");
       }
     }
@@ -211,7 +216,7 @@ class DynamicShapeDumpST : public bg::BgTest {
     ge::diagnoseSwitch::DisableProfiling();
   }
 
-  void BuildAclnnGraphOpExecutor(std::unique_ptr<ModelV2Executor> &model_executor, LoweringOption option={}) {
+  void BuildAclnnGraphExecutor(std::unique_ptr<ModelV2Executor> &model_executor, LoweringOption option={}) {
     while (bg::ValueHolder::PopGraphFrame() != nullptr) {}
     auto graph = ShareGraph::BuildTwoAddNodeGraph();
     graph->TopologicalSorting();
@@ -239,6 +244,103 @@ class DynamicShapeDumpST : public bg::BgTest {
     ge::diagnoseSwitch::DisableProfiling();
   }
 
+  void SetDataDumpProperties(const std::set<std::string> &layers = {}, const std::set<std::string> &watcher = {}) {
+    ge::diagnoseSwitch::EnableDataDump();
+    ge::DumpProperties dump_properties;
+    dump_properties.SetDumpStatus("on"); // open data dump
+    dump_properties.SetDumpMode("all");
+    dump_properties.SetDumpOpSwitch("on");
+    if (!layers.empty()) {
+      dump_properties.AddPropertyValue(ge::DUMP_LAYER_OP_MODEL, layers);
+    }
+    if (!watcher.empty()) {
+      dump_properties.AddPropertyValue(ge::DUMP_WATCHER_MODEL, watcher);
+    }
+    ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
+    ASSERT_EQ(ge::DumpManager::GetInstance().GetDumpProperties(0).IsDumpOpen(), true);
+    dump_checker_stub_ = std::make_shared<ge::DumpCheckRuntimeStub>();
+    ge::RuntimeStub::SetInstance(dump_checker_stub_);
+  }
+
+  void SetOverFlowDumpProperties() {
+    ge::diagnoseSwitch::EnableOverflowDump();
+    ge::DumpProperties dump_properties;
+    dump_properties.InitInferOpDebug(); // open debug dump
+    dump_properties.SetDumpMode("all");
+    ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
+    ASSERT_EQ(ge::DumpManager::GetInstance().GetDumpProperties(0).IsOpDebugOpen(), true);
+    dump_checker_stub_ = std::make_shared<ge::DumpCheckRuntimeStub>();
+    ge::RuntimeStub::SetInstance(dump_checker_stub_);
+  }
+
+  void LoadAndExecuteModel() {
+    ASSERT_EQ(rtStreamCreate(&stream_, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+    EXPECT_EQ(model_executor_->Load({stream_}, {&rt_session_}), ge::GRAPH_SUCCESS);
+
+    ASSERT_NE(model_executor_->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
+    ASSERT_EQ(model_executor_->Execute({stream_}, inputs_.GetTensorList(), inputs_.size(),
+              reinterpret_cast<Tensor **>(outputs_.GetAddrList()), outputs_.size()), ge::GRAPH_SUCCESS);
+  }
+
+  void LoadAndExecuteFftsPlusModel(const std::vector<std::string> &node_names) {
+    ASSERT_EQ(rtStreamCreate(&stream_, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+    size_t descBufLen = sizeof(rtFftsPlusComCtx_t) * static_cast<size_t>(10);
+    size_t total_size = sizeof(TransTaskInfo) + descBufLen + sizeof(rtFftsPlusSqe_t);
+    ffts_task_info_holder_ = ge::MakeUnique<uint8_t[]>(total_size);
+    TransTaskInfo *pre_data_ptr = reinterpret_cast<TransTaskInfo *>(ffts_task_info_holder_.get());
+    size_t buf_offset = sizeof(rtFftsPlusSqe_t);
+    pre_data_ptr->offsets[static_cast<size_t>(InfoStType::kDescBuf)] = buf_offset;
+    pre_data_ptr->rt_task_info.descBufLen = descBufLen;
+    pre_data_ptr->rt_task_info.descBuf = ffts_task_info_holder_.get() + sizeof(TransTaskInfo);
+    ffts_node_para_.host_addr = pre_data_ptr;
+    ffts_node_para_.dev_addr = pre_data_ptr;
+    ffts_need_launch_ = 1;
+    ffts_context_holder_ = KernelRunContextFaker()
+                      .NodeName(std::move("test"))
+                      .KernelIONum(2, 0)
+                      .Inputs({reinterpret_cast<void *>(stream_), &ffts_node_para_, &ffts_need_launch_})
+                      .KernelType("LaunchFFTSPlusTask")
+                      .KernelName("LaunchFFTSPlusTask")
+                      .Build();
+    auto dumper = model_executor_->GetSubscribers().MutableBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper);
+    ge::Context dump_context;
+    dump_context.context_id = 0;
+    dump_context.thread_id = 0;
+    for (std::string iter : node_names) {
+      dumper->node_names_to_dump_units_[iter].context_list.emplace_back(dump_context);
+      dumper->node_names_to_dump_units_[iter].need_overflow_dump = true;
+    }
+    auto execution_data = reinterpret_cast<const ExecutionData *>(model_executor_->GetExeGraphExecutor(kMainExeGraph)->GetExecutionData());
+    for (size_t i = 0UL; i < execution_data->base_ed.node_num; ++i) {
+      auto kernel_extend_info = const_cast<KernelExtendInfo *>(reinterpret_cast<const KernelExtendInfo *>(
+        execution_data->base_ed.nodes[i]->context.kernel_extend_info));
+      if (IsAiCoreLaunchNode(kernel_extend_info->GetKernelType())) {
+        GELOGI("[Dumper] SetKernelType LaunchFFTSPlusTask");
+        const auto node_info = static_cast<const ComputeNodeInfo *>(execution_data->base_ed.nodes[i]->context.compute_node_info);
+        memcpy(&(execution_data->base_ed.nodes[i]->context), ffts_context_holder_.context,
+          sizeof(KernelRunContext) + 2 * sizeof(AsyncAnyValue *));
+        execution_data->base_ed.nodes[i]->context.compute_node_info = node_info;
+        auto kernel_funcs = KernelRegistry::GetInstance().FindKernelFuncs("LaunchFFTSPlusTask");
+        if (kernel_funcs != nullptr) {
+          GELOGI("[Dumper] SetKernelFunc LaunchFFTSPlusTask, op: %s", node_info->GetNodeName());
+          execution_data->base_ed.nodes[i]->func = reinterpret_cast<KernelFunc>(kernel_funcs->run_func);
+        }
+      }
+    }
+    EXPECT_EQ(model_executor_->Load({stream_}, {&rt_session_}), ge::GRAPH_SUCCESS);
+    ASSERT_NE(model_executor_->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
+    ASSERT_EQ(model_executor_->Execute({stream_}, inputs_.GetTensorList(), inputs_.size(),
+                                       reinterpret_cast<Tensor **>(outputs_.GetAddrList()), outputs_.size()),
+                                       ge::GRAPH_SUCCESS);
+  }
+
+  void UnloadModelAndDestroyResource() {
+    ASSERT_EQ(model_executor_->UnLoad(), ge::GRAPH_SUCCESS);
+    ge::diagnoseSwitch::DisableDumper();
+    rtStreamDestroy(stream_);
+    ge::RuntimeStub::Reset();
+  }
+
  protected:
   void TearDown() {
     ge::diagnoseSwitch::MutableProfiling().SetEnableFlag(0);
@@ -247,874 +349,240 @@ class DynamicShapeDumpST : public bg::BgTest {
     GlobalProfilingWrapper::GetInstance()->Free();
     ge::DumpManager::GetInstance().RemoveDumpProperties(ge::kInferSessionId); // need clear otherwise can not emplace
   }
+  rtStream_t stream_;
+  std::unique_ptr<ModelV2Executor> model_executor_;
+  std::shared_ptr<ge::DumpCheckRuntimeStub> dump_checker_stub_;
+  std::unique_ptr<uint8_t[]> input_mem_;
+  std::unique_ptr<uint8_t[]> output_mem_;
+  FakeTensors inputs_;
+  FakeTensors outputs_;
+  RtSession rt_session_{ge::kInferSessionId};
+  NodeMemPara ffts_node_para_;
+  KernelRunContextHolder ffts_context_holder_;
+  std::unique_ptr<uint8_t[]> ffts_task_info_holder_;
+  uint32_t ffts_need_launch_{0};
 };
 
 TEST_F(DynamicShapeDumpST, Dynamic_OverflowDump_Graph) {
-  ge::diagnoseSwitch::EnableOverflowDump();
   mmSetEnv("SYNCSTREAM_OVERFLOW_RET", "aicore", 1);  // for rtStreamSynchronizeWithTimeout stub
-  ge::DumpProperties dump_properties;
-  dump_properties.InitInferOpDebug(); // open debug dump
-  dump_properties.SetDumpMode("all");
-  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
-  ASSERT_EQ(ge::DumpManager::GetInstance().GetDumpProperties(0).IsOpDebugOpen(), true);
-
-  std::unique_ptr<ModelV2Executor> model_executor;
-  BuildGraphExecutor(model_executor);
-  RtSession rt_session(ge::kInferSessionId);
-  rtStream_t stream;
-  auto dump_checker_stub = std::make_shared<ge::DumpCheckRuntimeStub>();
-  ge::RuntimeStub::SetInstance(dump_checker_stub);
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
-  EXPECT_EQ(model_executor->Load({i3.value}, {&rt_session}), ge::GRAPH_SUCCESS);
-  auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
-  auto inputs = FakeTensors({2048}, 2, (void *)mem_block_2.get());
-
-  ASSERT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-            reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()), ge::GRAPH_SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  SetOverFlowDumpProperties();
+  BuildGraphExecutor(model_executor_);
+  LoadAndExecuteModel();
 
   // check dump task
-  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 3U);
-  EXPECT_TRUE(dump_checker_stub->GetDumpChecker().CheckOpMappingInfoClear());
-  dump_checker_stub->GetDumpChecker().ClearAllOpMappingInfos();
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetLoadOpMappingInfoSize(), 3U);
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetModelName("add1"), "test_model");
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetModelId("add1"), 0);
+  EXPECT_TRUE(dump_checker_stub_->GetDumpChecker().CheckOpMappingInfoClear());
+  dump_checker_stub_->GetDumpChecker().ClearAllOpMappingInfos();
 
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-            reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()), ge::GRAPH_SUCCESS);
-  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 3U);
-  EXPECT_TRUE(dump_checker_stub->GetDumpChecker().CheckOpMappingInfoClear());
+  ASSERT_EQ(model_executor_->Execute({stream_}, inputs_.GetTensorList(), inputs_.size(),
+            reinterpret_cast<Tensor **>(outputs_.GetAddrList()), outputs_.size()), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetLoadOpMappingInfoSize(), 3U);
+  EXPECT_TRUE(dump_checker_stub_->GetDumpChecker().CheckOpMappingInfoClear());
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetStepId(), 1U);
 
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  ge::diagnoseSwitch::DisableDumper();
-  rtStreamDestroy(stream);
-  ge::RuntimeStub::Reset();
+  UnloadModelAndDestroyResource();
   unsetenv("SYNCSTREAM_OVERFLOW_RET");
 }
 
 TEST_F(DynamicShapeDumpST, Dynamic_OverflowDump_SingleOp) {
-  ge::diagnoseSwitch::EnableOverflowDump();
   mmSetEnv("SYNCSTREAM_OVERFLOW_RET", "aicore", 1);  // for rtStreamSynchronizeWithTimeout stub
-  ge::DumpProperties dump_properties;
-  dump_properties.InitInferOpDebug(); // open debug dump
-  dump_properties.SetDumpMode("all");
-  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
-  ASSERT_EQ(ge::DumpManager::GetInstance().GetDumpProperties(0).IsOpDebugOpen(), true);
-
-  std::unique_ptr<ModelV2Executor> model_executor;
-  BuildSingleOpExecutor(model_executor);
-  RtSession rt_session(ge::kInferSessionId);
-  rtStream_t stream;
-  auto dump_checker_stub = std::make_shared<ge::DumpCheckRuntimeStub>();
-  ge::RuntimeStub::SetInstance(dump_checker_stub);
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
-  EXPECT_EQ(model_executor->Load({i3.value}, {&rt_session}), ge::GRAPH_SUCCESS);
-  auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
-  auto inputs = FakeTensors({2048}, 2, (void *)mem_block_2.get());
-
-  ASSERT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
-            ge::GRAPH_SUCCESS);
+  SetOverFlowDumpProperties();
+  BuildSingleOpExecutor(model_executor_);
+  LoadAndExecuteModel();
 
   // check dump task
-  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 2U);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetLoadOpMappingInfoSize(), 2U);
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetModelName("add1"), "");
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetModelId("add1"), UINT32_MAX);
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetStepId(), UINT32_MAX);
 
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  ge::diagnoseSwitch::DisableDumper();
-  rtStreamDestroy(stream);
-  ge::RuntimeStub::Reset();
+  UnloadModelAndDestroyResource();
   unsetenv("SYNCSTREAM_OVERFLOW_RET");
 }
 
 TEST_F(DynamicShapeDumpST, Dynamic_OverflowDump_Hccl_Graph) {
-  ge::diagnoseSwitch::EnableOverflowDump();
   mmSetEnv("SYNCSTREAM_OVERFLOW_RET", "aicore", 1);  // for rtStreamSynchronizeWithTimeout stub
-  ge::DumpProperties dump_properties;
-  dump_properties.InitInferOpDebug(); // open debug dump
-  dump_properties.SetDumpMode("all");
-  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
-  ASSERT_EQ(ge::DumpManager::GetInstance().GetDumpProperties(0).IsOpDebugOpen(), true);
-
-  std::unique_ptr<ModelV2Executor> model_executor;
-  BuildHcclGraphExecutor(model_executor);
-  RtSession rt_session(ge::kInferSessionId);
-  rtStream_t stream;
-  auto dump_checker_stub = std::make_shared<ge::DumpCheckRuntimeStub>();
-  ge::RuntimeStub::SetInstance(dump_checker_stub);
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
-  EXPECT_EQ(model_executor->Load({i3.value}, {&rt_session}), ge::GRAPH_SUCCESS);
-  auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
-  auto inputs = FakeTensors({2048}, 2, (void *)mem_block_2.get());
-
-  ASSERT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
-            ge::GRAPH_SUCCESS);
+  SetOverFlowDumpProperties();
+  BuildHcclGraphExecutor(model_executor_);
+  LoadAndExecuteModel();
 
   // check dump task
-  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 1U);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetLoadOpMappingInfoSize(), 1U);
 
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  ge::diagnoseSwitch::DisableDumper();
-  rtStreamDestroy(stream);
-  ge::RuntimeStub::Reset();
+  UnloadModelAndDestroyResource();
   unsetenv("SYNCSTREAM_OVERFLOW_RET");
 }
 
 TEST_F(DynamicShapeDumpST, Dynamic_OverflowDump_Hccl_SingleOp) {
-  ge::diagnoseSwitch::EnableOverflowDump();
   mmSetEnv("SYNCSTREAM_OVERFLOW_RET", "aicore", 1);  // for rtStreamSynchronizeWithTimeout stub
-  ge::DumpProperties dump_properties;
-  dump_properties.InitInferOpDebug(); // open debug dump
-  dump_properties.SetDumpMode("all");
-  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
-  ASSERT_EQ(ge::DumpManager::GetInstance().GetDumpProperties(0).IsOpDebugOpen(), true);
-
-  std::unique_ptr<ModelV2Executor> model_executor;
-  BuildHcclSingleOpExecutor(model_executor);
-  RtSession rt_session(ge::kInferSessionId);
-  rtStream_t stream;
-  auto dump_checker_stub = std::make_shared<ge::DumpCheckRuntimeStub>();
-  ge::RuntimeStub::SetInstance(dump_checker_stub);
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
-  EXPECT_EQ(model_executor->Load({i3.value}, {&rt_session}), ge::GRAPH_SUCCESS);
-  auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
-  auto inputs = FakeTensors({2048}, 2, (void *)mem_block_2.get());
-
-  ASSERT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
-            ge::GRAPH_SUCCESS);
+  SetOverFlowDumpProperties();
+  BuildHcclSingleOpExecutor(model_executor_);
+  LoadAndExecuteModel();
 
   // check dump task
   // 暂不支持Hccl算子的溢出检测，所以仅有1个OpDebug任务
-  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 1U);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetLoadOpMappingInfoSize(), 1U);
 
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  ge::diagnoseSwitch::DisableDumper();
-  rtStreamDestroy(stream);
-  ge::RuntimeStub::Reset();
+  UnloadModelAndDestroyResource();
   unsetenv("SYNCSTREAM_OVERFLOW_RET");
 }
 
 TEST_F(DynamicShapeDumpST, Dynamic_OverflowDump_Aclnn_Graph) {
-  ge::diagnoseSwitch::EnableOverflowDump();
   mmSetEnv("SYNCSTREAM_OVERFLOW_RET", "aicore", 1);  // for rtStreamSynchronizeWithTimeout stub
-  ge::DumpProperties dump_properties;
-  dump_properties.InitInferOpDebug(); // open debug dump
-  dump_properties.SetDumpMode("all");
-  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
-  ASSERT_EQ(ge::DumpManager::GetInstance().GetDumpProperties(0).IsOpDebugOpen(), true);
-
-  std::unique_ptr<ModelV2Executor> model_executor;
-  BuildAclnnGraphOpExecutor(model_executor);
-  RtSession rt_session(ge::kInferSessionId);
-  rtStream_t stream;
-  auto dump_checker_stub = std::make_shared<ge::DumpCheckRuntimeStub>();
-  ge::RuntimeStub::SetInstance(dump_checker_stub);
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
-  EXPECT_EQ(model_executor->Load({i3.value}, {&rt_session}), ge::GRAPH_SUCCESS);
-  auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
-  auto inputs = FakeTensors({2048}, 2, (void *)mem_block_2.get());
-
-  ASSERT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
-            ge::GRAPH_SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  SetOverFlowDumpProperties();
+  BuildAclnnGraphExecutor(model_executor_);
+  LoadAndExecuteModel();
 
   // check dump task
-  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 3U);
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetLoadOpMappingInfoSize(), 3U);
 
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  ge::diagnoseSwitch::DisableDumper();
-  rtStreamDestroy(stream);
-  ge::RuntimeStub::Reset();
+  UnloadModelAndDestroyResource();
   unsetenv("SYNCSTREAM_OVERFLOW_RET");
 }
 
 TEST_F(DynamicShapeDumpST, Dynamic_OverflowDump_Aclnn_SingleOP) {
-  ge::diagnoseSwitch::EnableOverflowDump();
   mmSetEnv("SYNCSTREAM_OVERFLOW_RET", "aicore", 1);  // for rtStreamSynchronizeWithTimeout stub
-  ge::DumpProperties dump_properties;
-  dump_properties.InitInferOpDebug(); // open debug dump
-  dump_properties.SetDumpMode("all");
-  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
-  ASSERT_EQ(ge::DumpManager::GetInstance().GetDumpProperties(0).IsOpDebugOpen(), true);
-
-  std::unique_ptr<ModelV2Executor> model_executor;
-  BuildAclnnSingleOpExecutor(model_executor);
-  RtSession rt_session(ge::kInferSessionId);
-  rtStream_t stream;
-  auto dump_checker_stub = std::make_shared<ge::DumpCheckRuntimeStub>();
-  ge::RuntimeStub::SetInstance(dump_checker_stub);
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
-  EXPECT_EQ(model_executor->Load({i3.value}, {&rt_session}), ge::GRAPH_SUCCESS);
-  auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
-  auto inputs = FakeTensors({2048}, 2, (void *)mem_block_2.get());
-
-  ASSERT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
-            ge::GRAPH_SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  SetOverFlowDumpProperties();
+  BuildAclnnSingleOpExecutor(model_executor_);
+  LoadAndExecuteModel();
 
   // check dump task
-  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 2U);
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetLoadOpMappingInfoSize(), 2U);
 
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  ge::diagnoseSwitch::DisableDumper();
-  rtStreamDestroy(stream);
-  ge::RuntimeStub::Reset();
+  UnloadModelAndDestroyResource();
   unsetenv("SYNCSTREAM_OVERFLOW_RET");
 }
 
 TEST_F(DynamicShapeDumpST, Dynamic_OverflowDump_Ffts_Plus_Graph) {
-  ge::diagnoseSwitch::EnableOverflowDump();
-  ge::DumpProperties dump_properties;
-  dump_properties.InitInferOpDebug(); // open debug dump
-  dump_properties.SetDumpMode("all");
-  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
-  ASSERT_EQ(ge::DumpManager::GetInstance().GetDumpProperties(0).IsOpDebugOpen(), true);
-
-  std::unique_ptr<ModelV2Executor> model_executor;
-  NodeMemPara node_para;
-  KernelRunContextHolder context_holder;
-  rtStream_t stream_ = reinterpret_cast<void *>(0x12);
-  size_t descBufLen = sizeof(rtFftsPlusComCtx_t) * static_cast<size_t>(10);
-  size_t total_size = sizeof(TransTaskInfo) + descBufLen + sizeof(rtFftsPlusSqe_t);
-  auto holder = ge::MakeUnique<uint8_t[]>(total_size);
-  TransTaskInfo *pre_data_ptr = reinterpret_cast<TransTaskInfo *>(holder.get());
-  size_t buf_offset = sizeof(rtFftsPlusSqe_t);
-  pre_data_ptr->offsets[static_cast<size_t>(InfoStType::kDescBuf)] = buf_offset;
-  pre_data_ptr->rt_task_info.descBufLen = descBufLen;
-  pre_data_ptr->rt_task_info.descBuf = holder.get() + sizeof(TransTaskInfo);
-  node_para.host_addr = pre_data_ptr;
-  node_para.dev_addr = pre_data_ptr;
-  uint32_t need_launch = 1;
-  context_holder = KernelRunContextFaker()
-                    .NodeName(std::move("test"))
-                    .KernelIONum(2, 0)
-                    .Inputs({reinterpret_cast<void *>(stream_), &node_para, &need_launch})
-                    .KernelType("LaunchFFTSPlusTask")
-                    .KernelName("LaunchFFTSPlusTask")
-                    .Build();
-  BuildGraphExecutor(model_executor);
-  auto dumper = model_executor->GetSubscribers().MutableBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper);
-  ge::Context dump_context;
-  dump_context.context_id = 0;
-  dump_context.thread_id = 0;
-  auto &dump_unit1 = dumper->node_names_to_dump_units_["add1"];
-  dump_unit1.context_list.emplace_back(dump_context);
-  dump_unit1.need_overflow_dump = true;
-  auto &dump_unit2 = dumper->node_names_to_dump_units_["add2"];
-  dump_unit2.context_list.emplace_back(dump_context);
-  dump_unit2.need_overflow_dump = true;
-  auto execution_data = reinterpret_cast<const ExecutionData *>(model_executor->GetExeGraphExecutor(kMainExeGraph)->GetExecutionData());
-  for (size_t i = 0UL; i < execution_data->base_ed.node_num; ++i) {
-    auto kernel_extend_info = const_cast<KernelExtendInfo *>(reinterpret_cast<const KernelExtendInfo *>(
-      execution_data->base_ed.nodes[i]->context.kernel_extend_info));
-    if (IsAiCoreLaunchNode(kernel_extend_info->GetKernelType())) {
-      dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-      GELOGI("[Dumper] SetKernelType LaunchFFTSPlusTask");
-      const auto node_info = static_cast<const ComputeNodeInfo *>(execution_data->base_ed.nodes[i]->context.compute_node_info);
-      memcpy(&(execution_data->base_ed.nodes[i]->context), context_holder.context,
-        sizeof(KernelRunContext) + 2 * sizeof(AsyncAnyValue *));
-      execution_data->base_ed.nodes[i]->context.compute_node_info = node_info;
-      auto kernel_funcs = KernelRegistry::GetInstance().FindKernelFuncs("LaunchFFTSPlusTask");
-      if (kernel_funcs != nullptr) {
-        GELOGI("[Dumper] SetKernelFunc LaunchFFTSPlusTask, op: %s", node_info->GetNodeName());
-        execution_data->base_ed.nodes[i]->func = reinterpret_cast<KernelFunc>(kernel_funcs->run_func);
-      }
-      dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
-    }
-  }
-  RtSession rt_session(ge::kInferSessionId);
-  rtStream_t stream;
-  auto dump_checker_stub = std::make_shared<ge::DumpCheckRuntimeStub>();
-  ge::RuntimeStub::SetInstance(dump_checker_stub);
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
-  EXPECT_EQ(model_executor->Load({i3.value}, {&rt_session}), ge::GRAPH_SUCCESS);
-  auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
-  auto inputs = FakeTensors({2048}, 2, (void *)mem_block_2.get());
-
-  ASSERT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
-            ge::GRAPH_SUCCESS);
+  SetOverFlowDumpProperties();
+  BuildGraphExecutor(model_executor_);
+  LoadAndExecuteFftsPlusModel({"add1", "add2"});
 
   // check dump task
-  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 3U);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetLoadOpMappingInfoSize(), 3U);
 
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  ge::diagnoseSwitch::DisableDumper();
-  rtStreamDestroy(stream);
-  ge::RuntimeStub::Reset();
+  UnloadModelAndDestroyResource();
 }
 
 TEST_F(DynamicShapeDumpST, Dynamic_OverflowDump_Ffts_Plus_SingleOp) {
-  ge::diagnoseSwitch::EnableOverflowDump();
-  ge::DumpProperties dump_properties;
-  dump_properties.InitInferOpDebug(); // open debug dump
-  dump_properties.SetDumpMode("all");
-  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
-  ASSERT_EQ(ge::DumpManager::GetInstance().GetDumpProperties(0).IsOpDebugOpen(), true);
-
-  std::unique_ptr<ModelV2Executor> model_executor;
-  NodeMemPara node_para;
-  KernelRunContextHolder context_holder;
-  rtStream_t stream_ = reinterpret_cast<void *>(0x12);
-  size_t descBufLen = sizeof(rtFftsPlusComCtx_t) * static_cast<size_t>(10);
-  size_t total_size = sizeof(TransTaskInfo) + descBufLen + sizeof(rtFftsPlusSqe_t);
-  auto holder = ge::MakeUnique<uint8_t[]>(total_size);
-  TransTaskInfo *pre_data_ptr = reinterpret_cast<TransTaskInfo *>(holder.get());
-  size_t buf_offset = sizeof(rtFftsPlusSqe_t);
-  pre_data_ptr->offsets[static_cast<size_t>(InfoStType::kDescBuf)] = buf_offset;
-  pre_data_ptr->rt_task_info.descBufLen = descBufLen;
-  pre_data_ptr->rt_task_info.descBuf = holder.get() + sizeof(TransTaskInfo);
-  node_para.host_addr = pre_data_ptr;
-  node_para.dev_addr = pre_data_ptr;
-  uint32_t need_launch = 1;
-  context_holder = KernelRunContextFaker()
-                    .NodeName(std::move("test"))
-                    .KernelIONum(2, 0)
-                    .Inputs({reinterpret_cast<void *>(stream_), &node_para, &need_launch})
-                    .KernelType("LaunchFFTSPlusTask")
-                    .KernelName("LaunchFFTSPlusTask")
-                    .Build();
-  BuildSingleOpExecutor(model_executor);
-  auto dumper = model_executor->GetSubscribers().MutableBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper);
-  auto &dump_unit = dumper->node_names_to_dump_units_["add1"];
-  ge::Context dump_context;
-  dump_context.context_id = 0;
-  dump_context.thread_id = 0;
-  dump_unit.context_list.emplace_back(dump_context);
-  dump_unit.need_overflow_dump = true;
-  auto execution_data = reinterpret_cast<const ExecutionData *>(model_executor->GetExeGraphExecutor(kMainExeGraph)->GetExecutionData());
-  for (size_t i = 0UL; i < execution_data->base_ed.node_num; ++i) {
-    auto kernel_extend_info = const_cast<KernelExtendInfo *>(reinterpret_cast<const KernelExtendInfo *>(
-      execution_data->base_ed.nodes[i]->context.kernel_extend_info));
-    if (IsAiCoreLaunchNode(kernel_extend_info->GetKernelType())) {
-      dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-      GELOGI("[Dumper] SetKernelType LaunchFFTSPlusTask");
-      const auto node_info = static_cast<const ComputeNodeInfo *>(execution_data->base_ed.nodes[i]->context.compute_node_info);
-      memcpy(&(execution_data->base_ed.nodes[i]->context), context_holder.context,
-        sizeof(KernelRunContext) + 2 * sizeof(AsyncAnyValue *));
-      execution_data->base_ed.nodes[i]->context.compute_node_info = node_info;
-      auto kernel_funcs = KernelRegistry::GetInstance().FindKernelFuncs("LaunchFFTSPlusTask");
-      if (kernel_funcs != nullptr) {
-        GELOGI("[Dumper] SetKernelFunc LaunchFFTSPlusTask, op: %s", node_info->GetNodeName());
-        execution_data->base_ed.nodes[i]->func = reinterpret_cast<KernelFunc>(kernel_funcs->run_func);
-      }
-      dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
-    }
-  }
-  RtSession rt_session(ge::kInferSessionId);
-  rtStream_t stream;
-  auto dump_checker_stub = std::make_shared<ge::DumpCheckRuntimeStub>();
-  ge::RuntimeStub::SetInstance(dump_checker_stub);
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
-  EXPECT_EQ(model_executor->Load({i3.value}, {&rt_session}), ge::GRAPH_SUCCESS);
-  auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
-  auto inputs = FakeTensors({2048}, 2, (void *)mem_block_2.get());
-
-  ASSERT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
-            ge::GRAPH_SUCCESS);
+  SetOverFlowDumpProperties();
+  BuildSingleOpExecutor(model_executor_);
+  LoadAndExecuteFftsPlusModel({"add1"});
 
   // check dump task
-  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 2U);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetLoadOpMappingInfoSize(), 2U);
 
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  ge::diagnoseSwitch::DisableDumper();
-  rtStreamDestroy(stream);
-  ge::RuntimeStub::Reset();
+  UnloadModelAndDestroyResource();
 }
 
 TEST_F(DynamicShapeDumpST, Dynamic_DataDump_Graph) {
-  ge::diagnoseSwitch::EnableDataDump();
-  ge::DumpProperties dump_properties;
-  dump_properties.SetDumpStatus("on"); // open data dump
-  dump_properties.SetDumpMode("all");
-  dump_properties.AddPropertyValue(ge::DUMP_LAYER_OP_MODEL, {"add1", "add2"});
-  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
-  ASSERT_EQ(ge::DumpManager::GetInstance().GetDumpProperties(0).IsDumpOpen(), true);
-
-  std::unique_ptr<ModelV2Executor> model_executor;
-  BuildGraphExecutor(model_executor);
-  RtSession rt_session(ge::kInferSessionId);
-  rtStream_t stream;
-  auto dump_checker_stub = std::make_shared<ge::DumpCheckRuntimeStub>();
-  ge::RuntimeStub::SetInstance(dump_checker_stub);
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
-  EXPECT_EQ(model_executor->Load({i3.value}, {&rt_session}), ge::GRAPH_SUCCESS);
-  auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
-  auto inputs = FakeTensors({2048}, 2, (void *)mem_block_2.get());
-
-  ASSERT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-            reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()), ge::GRAPH_SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  SetDataDumpProperties({"add1", "add2"});
+  BuildGraphExecutor(model_executor_);
+  LoadAndExecuteModel();
 
   // check dump task
-  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 2U);
-  dump_checker_stub->GetDumpChecker().ClearAllOpMappingInfos();
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetLoadOpMappingInfoSize(), 2U);
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetModelName("add1"), "test_model");
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetModelId("add1"), 0);
+  dump_checker_stub_->GetDumpChecker().ClearAllOpMappingInfos();
 
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-            reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()), ge::GRAPH_SUCCESS);
-  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 2U);
+  ASSERT_EQ(model_executor_->Execute({stream_}, inputs_.GetTensorList(), inputs_.size(),
+            reinterpret_cast<Tensor **>(outputs_.GetAddrList()), outputs_.size()), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetLoadOpMappingInfoSize(), 2U);
 
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  ge::diagnoseSwitch::DisableDumper();
-  rtStreamDestroy(stream);
-  ge::RuntimeStub::Reset();
+  UnloadModelAndDestroyResource();
 }
 
 TEST_F(DynamicShapeDumpST, Dynamic_DataDump_SingleOp) {
-  ge::diagnoseSwitch::EnableDataDump();
-  ge::DumpProperties dump_properties;
-  dump_properties.SetDumpStatus("on"); // open data dump
-  dump_properties.SetDumpMode("all");
-  dump_properties.AddPropertyValue(ge::DUMP_LAYER_OP_MODEL, {"add1"});
-  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
-  ASSERT_EQ(ge::DumpManager::GetInstance().GetDumpProperties(0).IsDumpOpen(), true);
-
-  std::unique_ptr<ModelV2Executor> model_executor;
-  BuildSingleOpExecutor(model_executor);
-  RtSession rt_session(ge::kInferSessionId);
-  rtStream_t stream;
-  auto dump_checker_stub = std::make_shared<ge::DumpCheckRuntimeStub>();
-  ge::RuntimeStub::SetInstance(dump_checker_stub);
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
-  EXPECT_EQ(model_executor->Load({i3.value}, {&rt_session}), ge::GRAPH_SUCCESS);
-  auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
-  auto inputs = FakeTensors({2048}, 2, (void *)mem_block_2.get());
-
-  ASSERT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
-            ge::GRAPH_SUCCESS);
+  SetDataDumpProperties({"add1"});
+  BuildSingleOpExecutor(model_executor_);
+  LoadAndExecuteModel();
 
   // check dump task
-  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 1U);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetLoadOpMappingInfoSize(), 1U);
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetStepId(), UINT32_MAX);
 
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  ge::diagnoseSwitch::DisableDumper();
-  rtStreamDestroy(stream);
-  ge::RuntimeStub::Reset();
+  UnloadModelAndDestroyResource();
 }
 
 TEST_F(DynamicShapeDumpST, Dynamic_DataDump_Hccl_Graph) {
-  ge::diagnoseSwitch::EnableDataDump();
-  ge::DumpProperties dump_properties;
-  dump_properties.SetDumpStatus("on"); // open data dump
-  dump_properties.SetDumpMode("all");
-  dump_properties.AddPropertyValue(ge::DUMP_LAYER_OP_MODEL, {"add1", "add2"});
-  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
-  ASSERT_EQ(ge::DumpManager::GetInstance().GetDumpProperties(0).IsDumpOpen(), true);
-
-  std::unique_ptr<ModelV2Executor> model_executor;
-  BuildHcclGraphExecutor(model_executor);
-  RtSession rt_session(ge::kInferSessionId);
-  rtStream_t stream;
-  auto dump_checker_stub = std::make_shared<ge::DumpCheckRuntimeStub>();
-  ge::RuntimeStub::SetInstance(dump_checker_stub);
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
-  EXPECT_EQ(model_executor->Load({i3.value}, {&rt_session}), ge::GRAPH_SUCCESS);
-  auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
-  auto inputs = FakeTensors({2048}, 2, (void *)mem_block_2.get());
-
-  ASSERT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
-            ge::GRAPH_SUCCESS);
+  SetDataDumpProperties({"add1", "add2"});
+  BuildHcclGraphExecutor(model_executor_);
+  LoadAndExecuteModel();
 
   // check dump task
-  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 4U);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetLoadOpMappingInfoSize(), 4U);
 
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  ge::diagnoseSwitch::DisableDumper();
-  rtStreamDestroy(stream);
-  ge::RuntimeStub::Reset();
+  UnloadModelAndDestroyResource();
 }
 
 TEST_F(DynamicShapeDumpST, Dynamic_DataDump_Hccl_SingleOp) {
-  ge::diagnoseSwitch::EnableDataDump();
-  ge::DumpProperties dump_properties;
-  dump_properties.SetDumpStatus("on"); // open data dump
-  dump_properties.SetDumpMode("all");
-  dump_properties.AddPropertyValue(ge::DUMP_LAYER_OP_MODEL, {"add1"});
-  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
-  ASSERT_EQ(ge::DumpManager::GetInstance().GetDumpProperties(0).IsDumpOpen(), true);
-
-  std::unique_ptr<ModelV2Executor> model_executor;
-  BuildHcclSingleOpExecutor(model_executor);
-  RtSession rt_session(ge::kInferSessionId);
-  rtStream_t stream;
-  auto dump_checker_stub = std::make_shared<ge::DumpCheckRuntimeStub>();
-  ge::RuntimeStub::SetInstance(dump_checker_stub);
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
-  EXPECT_EQ(model_executor->Load({i3.value}, {&rt_session}), ge::GRAPH_SUCCESS);
-  auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
-  auto inputs = FakeTensors({2048}, 2, (void *)mem_block_2.get());
-
-  ASSERT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
-            ge::GRAPH_SUCCESS);
+  SetDataDumpProperties({"add1"});
+  BuildHcclSingleOpExecutor(model_executor_);
+  LoadAndExecuteModel();
 
   // check dump task
-  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 2U);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetLoadOpMappingInfoSize(), 2U);
 
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  ge::diagnoseSwitch::DisableDumper();
-  rtStreamDestroy(stream);
-  ge::RuntimeStub::Reset();
+  UnloadModelAndDestroyResource();
 }
 
 TEST_F(DynamicShapeDumpST, Dynamic_DataDump_Aclnn_Graph) {
-  ge::diagnoseSwitch::EnableDataDump();
-  ge::DumpProperties dump_properties;
-  dump_properties.SetDumpStatus("on"); // open data dump
-  dump_properties.SetDumpMode("all");
-  dump_properties.AddPropertyValue(ge::DUMP_LAYER_OP_MODEL, {"add1", "add2"});
-  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
-  ASSERT_EQ(ge::DumpManager::GetInstance().GetDumpProperties(0).IsDumpOpen(), true);
-
-  std::unique_ptr<ModelV2Executor> model_executor;
-  BuildAclnnGraphOpExecutor(model_executor);
-  RtSession rt_session(ge::kInferSessionId);
-  rtStream_t stream;
-  auto dump_checker_stub = std::make_shared<ge::DumpCheckRuntimeStub>();
-  ge::RuntimeStub::SetInstance(dump_checker_stub);
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
-  EXPECT_EQ(model_executor->Load({i3.value}, {&rt_session}), ge::GRAPH_SUCCESS);
-  auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
-  auto inputs = FakeTensors({2048}, 2, (void *)mem_block_2.get());
-
-  ASSERT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
-            ge::GRAPH_SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  SetDataDumpProperties({"add1", "add2"});
+  BuildAclnnGraphExecutor(model_executor_);
+  LoadAndExecuteModel();
 
   // check dump task
-  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 2U);
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetLoadOpMappingInfoSize(), 2U);
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetTaskInputSize("add1"), 2U);
 
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  ge::diagnoseSwitch::DisableDumper();
-  rtStreamDestroy(stream);
-  ge::RuntimeStub::Reset();
+  UnloadModelAndDestroyResource();
 }
 
 TEST_F(DynamicShapeDumpST, Dynamic_DataDump_Aclnn_SingleOp) {
-  ge::diagnoseSwitch::EnableDataDump();
-  ge::DumpProperties dump_properties;
-  dump_properties.SetDumpStatus("on"); // open data dump
-  dump_properties.SetDumpMode("all");
-  dump_properties.AddPropertyValue(ge::DUMP_LAYER_OP_MODEL, {"add1", "add2"});
-  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
-  ASSERT_EQ(ge::DumpManager::GetInstance().GetDumpProperties(0).IsDumpOpen(), true);
-
-  std::unique_ptr<ModelV2Executor> model_executor;
-  BuildAclnnSingleOpExecutor(model_executor);
-  RtSession rt_session(ge::kInferSessionId);
-  rtStream_t stream;
-  auto dump_checker_stub = std::make_shared<ge::DumpCheckRuntimeStub>();
-  ge::RuntimeStub::SetInstance(dump_checker_stub);
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
-  EXPECT_EQ(model_executor->Load({i3.value}, {&rt_session}), ge::GRAPH_SUCCESS);
-  auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
-  auto inputs = FakeTensors({2048}, 2, (void *)mem_block_2.get());
-
-  ASSERT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
-            ge::GRAPH_SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  SetDataDumpProperties({"add1"});
+  BuildAclnnSingleOpExecutor(model_executor_);
+  LoadAndExecuteModel();
 
   // check dump task
-  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 1U);
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetLoadOpMappingInfoSize(), 1U);
 
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  ge::diagnoseSwitch::DisableDumper();
-  rtStreamDestroy(stream);
-  ge::RuntimeStub::Reset();
+  UnloadModelAndDestroyResource();
 }
 
 TEST_F(DynamicShapeDumpST, Dynamic_DataDump_Ffts_Plus_Graph) {
-  ge::diagnoseSwitch::EnableDataDump();
-  ge::DumpProperties dump_properties;
-  dump_properties.SetDumpStatus("on"); // open data dump
-  dump_properties.SetDumpMode("all");
-  dump_properties.AddPropertyValue(ge::DUMP_LAYER_OP_MODEL, {"add1", "add2"});
-  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
-  ASSERT_EQ(ge::DumpManager::GetInstance().GetDumpProperties(0).IsDumpOpen(), true);
-
-  std::unique_ptr<ModelV2Executor> model_executor;
-  NodeMemPara node_para;
-  KernelRunContextHolder context_holder;
-  rtStream_t stream_ = reinterpret_cast<void *>(0x12);
-  size_t descBufLen = sizeof(rtFftsPlusComCtx_t) * static_cast<size_t>(10);
-  size_t total_size = sizeof(TransTaskInfo) + descBufLen + sizeof(rtFftsPlusSqe_t);
-  auto holder = ge::MakeUnique<uint8_t[]>(total_size);
-  TransTaskInfo *pre_data_ptr = reinterpret_cast<TransTaskInfo *>(holder.get());
-  size_t buf_offset = sizeof(rtFftsPlusSqe_t);
-  pre_data_ptr->offsets[static_cast<size_t>(InfoStType::kDescBuf)] = buf_offset;
-  pre_data_ptr->rt_task_info.descBufLen = descBufLen;
-  pre_data_ptr->rt_task_info.descBuf = holder.get() + sizeof(TransTaskInfo);
-  node_para.host_addr = pre_data_ptr;
-  node_para.dev_addr = pre_data_ptr;
-  uint32_t need_launch = 1;
-  context_holder = KernelRunContextFaker()
-                    .NodeName(std::move("test"))
-                    .KernelIONum(2, 0)
-                    .Inputs({reinterpret_cast<void *>(stream_), &node_para, &need_launch})
-                    .KernelType("LaunchFFTSPlusTask")
-                    .KernelName("LaunchFFTSPlusTask")
-                    .Build();
-  BuildGraphExecutor(model_executor);
-  auto dumper = model_executor->GetSubscribers().MutableBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper);
-  ge::Context dump_context;
-  dump_context.context_id = 0;
-  dump_context.thread_id = 0;
-  auto &dump_unit1 = dumper->node_names_to_dump_units_["add1"];
-  dump_unit1.context_list.emplace_back(dump_context);
-  auto &dump_unit2 = dumper->node_names_to_dump_units_["add2"];
-  dump_unit2.context_list.emplace_back(dump_context);
-  auto execution_data = reinterpret_cast<const ExecutionData *>(model_executor->GetExeGraphExecutor(kMainExeGraph)->GetExecutionData());
-  for (size_t i = 0UL; i < execution_data->base_ed.node_num; ++i) {
-    auto kernel_extend_info = const_cast<KernelExtendInfo *>(reinterpret_cast<const KernelExtendInfo *>(
-      execution_data->base_ed.nodes[i]->context.kernel_extend_info));
-    if (IsAiCoreLaunchNode(kernel_extend_info->GetKernelType())) {
-      dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-      GELOGI("[Dumper] SetKernelType LaunchFFTSPlusTask");
-      const auto node_info = static_cast<const ComputeNodeInfo *>(execution_data->base_ed.nodes[i]->context.compute_node_info);
-      memcpy(&(execution_data->base_ed.nodes[i]->context), context_holder.context,
-        sizeof(KernelRunContext) + 2 * sizeof(AsyncAnyValue *));
-      execution_data->base_ed.nodes[i]->context.compute_node_info = node_info;
-      auto kernel_funcs = KernelRegistry::GetInstance().FindKernelFuncs("LaunchFFTSPlusTask");
-      if (kernel_funcs != nullptr) {
-        GELOGI("[Dumper] SetKernelFunc LaunchFFTSPlusTask, op: %s", node_info->GetNodeName());
-        execution_data->base_ed.nodes[i]->func = reinterpret_cast<KernelFunc>(kernel_funcs->run_func);
-      }
-      dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
-    }
-  }
-  RtSession rt_session(ge::kInferSessionId);
-  rtStream_t stream;
-  auto dump_checker_stub = std::make_shared<ge::DumpCheckRuntimeStub>();
-  ge::RuntimeStub::SetInstance(dump_checker_stub);
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
-  EXPECT_EQ(model_executor->Load({i3.value}, {&rt_session}), ge::GRAPH_SUCCESS);
-  auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
-  auto inputs = FakeTensors({2048}, 2, (void *)mem_block_2.get());
-
-  ASSERT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
-            ge::GRAPH_SUCCESS);
+  SetDataDumpProperties({"add1", "add2"});
+  BuildGraphExecutor(model_executor_);
+  LoadAndExecuteFftsPlusModel({"add1", "add2"});
 
   // check dump task
-  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 2U);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetLoadOpMappingInfoSize(), 2U);
 
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  ge::diagnoseSwitch::DisableDumper();
-  rtStreamDestroy(stream);
-  ge::RuntimeStub::Reset();
+  UnloadModelAndDestroyResource();
 }
 
 TEST_F(DynamicShapeDumpST, Dynamic_DataDump_Ffts_Plus_SingleOp) {
-  ge::diagnoseSwitch::EnableDataDump();
-  ge::DumpProperties dump_properties;
-  dump_properties.SetDumpStatus("on"); // open data dump
-  dump_properties.SetDumpMode("all");
-  dump_properties.AddPropertyValue(ge::DUMP_LAYER_OP_MODEL, {"add1"});
-  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
-  ASSERT_EQ(ge::DumpManager::GetInstance().GetDumpProperties(0).IsDumpOpen(), true);
-
-  std::unique_ptr<ModelV2Executor> model_executor;
-  NodeMemPara node_para;
-  KernelRunContextHolder context_holder;
-  rtStream_t stream_ = reinterpret_cast<void *>(0x12);
-  size_t descBufLen = sizeof(rtFftsPlusComCtx_t) * static_cast<size_t>(10);
-  size_t total_size = sizeof(TransTaskInfo) + descBufLen + sizeof(rtFftsPlusSqe_t);
-  auto holder = ge::MakeUnique<uint8_t[]>(total_size);
-  TransTaskInfo *pre_data_ptr = reinterpret_cast<TransTaskInfo *>(holder.get());
-  size_t buf_offset = sizeof(rtFftsPlusSqe_t);
-  pre_data_ptr->offsets[static_cast<size_t>(InfoStType::kDescBuf)] = buf_offset;
-  pre_data_ptr->rt_task_info.descBufLen = descBufLen;
-  pre_data_ptr->rt_task_info.descBuf = holder.get() + sizeof(TransTaskInfo);
-  node_para.host_addr = pre_data_ptr;
-  node_para.dev_addr = pre_data_ptr;
-  uint32_t need_launch = 1;
-  context_holder = KernelRunContextFaker()
-                    .NodeName(std::move("test"))
-                    .KernelIONum(2, 0)
-                    .Inputs({reinterpret_cast<void *>(stream_), &node_para, &need_launch})
-                    .KernelType("LaunchFFTSPlusTask")
-                    .KernelName("LaunchFFTSPlusTask")
-                    .Build();
-  BuildSingleOpExecutor(model_executor);
-  auto dumper = model_executor->GetSubscribers().MutableBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper);
-  auto &dump_unit = dumper->node_names_to_dump_units_["add1"];
-  ge::Context dump_context;
-  dump_context.context_id = 0;
-  dump_context.thread_id = 0;
-  dump_unit.context_list.emplace_back(dump_context);
-  auto execution_data = reinterpret_cast<const ExecutionData *>(model_executor->GetExeGraphExecutor(kMainExeGraph)->GetExecutionData());
-  for (size_t i = 0UL; i < execution_data->base_ed.node_num; ++i) {
-    auto kernel_extend_info = const_cast<KernelExtendInfo *>(reinterpret_cast<const KernelExtendInfo *>(
-      execution_data->base_ed.nodes[i]->context.kernel_extend_info));
-    if (IsAiCoreLaunchNode(kernel_extend_info->GetKernelType())) {
-      dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-      GELOGI("[Dumper] SetKernelType LaunchFFTSPlusTask");
-      const auto node_info = static_cast<const ComputeNodeInfo *>(execution_data->base_ed.nodes[i]->context.compute_node_info);
-      memcpy(&(execution_data->base_ed.nodes[i]->context), context_holder.context,
-        sizeof(KernelRunContext) + 2 * sizeof(AsyncAnyValue *));
-      execution_data->base_ed.nodes[i]->context.compute_node_info = node_info;
-      auto kernel_funcs = KernelRegistry::GetInstance().FindKernelFuncs("LaunchFFTSPlusTask");
-      if (kernel_funcs != nullptr) {
-        GELOGI("[Dumper] SetKernelFunc LaunchFFTSPlusTask, op: %s", node_info->GetNodeName());
-        execution_data->base_ed.nodes[i]->func = reinterpret_cast<KernelFunc>(kernel_funcs->run_func);
-      }
-      dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
-    }
-  }
-  RtSession rt_session(ge::kInferSessionId);
-  rtStream_t stream;
-  auto dump_checker_stub = std::make_shared<ge::DumpCheckRuntimeStub>();
-  ge::RuntimeStub::SetInstance(dump_checker_stub);
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
-  EXPECT_EQ(model_executor->Load({i3.value}, {&rt_session}), ge::GRAPH_SUCCESS);
-  auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
-  auto inputs = FakeTensors({2048}, 2, (void *)mem_block_2.get());
-
-  ASSERT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
-            ge::GRAPH_SUCCESS);
+  SetDataDumpProperties({"add1"});
+  BuildSingleOpExecutor(model_executor_);
+  LoadAndExecuteFftsPlusModel({"add1"});
 
   // check dump task
-  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 1U);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetLoadOpMappingInfoSize(), 1U);
 
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  ge::diagnoseSwitch::DisableDumper();
-  rtStreamDestroy(stream);
-  ge::RuntimeStub::Reset();
+  UnloadModelAndDestroyResource();
 }
 TEST_F(DynamicShapeDumpST, Dynamic_WatchDump_Graph) {
-  ge::diagnoseSwitch::EnableDataDump();
-  ge::DumpProperties dump_properties;
-  dump_properties.SetDumpStatus("on"); // open data dump
-  dump_properties.SetDumpMode("all");
-  dump_properties.AddPropertyValue(ge::DUMP_LAYER_OP_MODEL, {"add1"});
-  dump_properties.AddPropertyValue(ge::DUMP_WATCHER_MODEL, {"add2"});
-  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
-  ASSERT_EQ(ge::DumpManager::GetInstance().GetDumpProperties(0).IsDumpOpen(), true);
+  SetDataDumpProperties({"add1"}, {"add2"});
 
-  std::unique_ptr<ModelV2Executor> model_executor;
-  BuildGraphExecutor(model_executor);
-  RtSession rt_session(ge::kInferSessionId);
-  rtStream_t stream;
-  auto dump_checker_stub = std::make_shared<ge::DumpCheckRuntimeStub>();
-  ge::RuntimeStub::SetInstance(dump_checker_stub);
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
-  EXPECT_EQ(model_executor->Load({i3.value}, {&rt_session}), ge::GRAPH_SUCCESS);
-  auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
-  auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
-  auto inputs = FakeTensors({2048}, 2, (void *)mem_block_2.get());
-
-  ASSERT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-            reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()), ge::GRAPH_SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  BuildGraphExecutor(model_executor_);
+  LoadAndExecuteModel();
 
   // check dump task
-  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 0U);
-  dump_checker_stub->GetDumpChecker().ClearAllOpMappingInfos();
+  EXPECT_EQ(dump_checker_stub_->GetDumpChecker().GetLoadOpMappingInfoSize(), 0U);
+  dump_checker_stub_->GetDumpChecker().ClearAllOpMappingInfos();
 
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  ge::diagnoseSwitch::DisableDumper();
-  rtStreamDestroy(stream);
-  ge::RuntimeStub::Reset();
+  UnloadModelAndDestroyResource();
 }
 }  // namespace gert
