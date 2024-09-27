@@ -13,7 +13,7 @@ add_executable(st_fast_runtime2_test
         "${AIR_CODE_DIR}/tests/depends/graph_tuner/rt2_src/graph_tunner_rt2_stub.cc"
         "${AIR_CODE_DIR}/tests/ut/ge/ffts_plus_proto_tools.cc"
         "${AIR_CODE_DIR}/tests/ut/ge/test_tools_task_info.cc"
-        "${AIR_CODE_DIR}/executor/common/dump/data_dumper.cc"
+        "${AIR_CODE_DIR}/runtime/v1/common/dump/data_dumper.cc"
         "${AIR_CODE_DIR}/tests/st/testcase/dump/dynamic_shape/dynamic_shape_dump_test.cc"
         ${RUNTIME2_TEST_SRCS})
 
@@ -31,7 +31,7 @@ target_include_directories(st_fast_runtime2_test PRIVATE
         ${AIR_CODE_DIR}/base
         ${AIR_CODE_DIR}/runtime/v2
         ${AIR_CODE_DIR}/runtime/v2/engine
-        ${AIR_CODE_DIR}/executor
+        ${AIR_CODE_DIR}/runtime/v1
         ${AIR_CODE_DIR}/compiler
         ${AIR_CODE_DIR}/tests/depends/
         ${AIR_CODE_DIR}/tests/

@@ -173,7 +173,7 @@ target_include_directories(model_deployer PRIVATE
         ${AIR_CODE_DIR}/base
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
-        ${AIR_CODE_DIR}/executor
+        ${AIR_CODE_DIR}/runtime/v1
         ${AIR_CODE_DIR}/runtime/v2
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto
@@ -316,7 +316,7 @@ set(EXECUTOR_COMMON_SRC_LIST
 
 set(NPU_EXECUTOR_INC_LIST
         ${AIR_CODE_DIR}/base
-        ${AIR_CODE_DIR}/executor
+        ${AIR_CODE_DIR}/runtime/v1
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/runtime/v2
@@ -413,7 +413,7 @@ target_link_libraries(npu_executor_main PRIVATE
 ########################################## host_cpu_executor ###############################
 set(HOST_CPU_EXECUTOR_INC_LIST
         ${AIR_CODE_DIR}/base
-        ${AIR_CODE_DIR}/executor
+        ${AIR_CODE_DIR}/runtime/v1
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/runtime/v2

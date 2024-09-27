@@ -9,7 +9,7 @@
 
 #ifndef AIR_CXX_TESTS_UT_GE_GRAPH_LOAD_TASK_ARGS_REFRESH_TYPE_CLASSIFIER_COMMON_HEADER_H_
 #define AIR_CXX_TESTS_UT_GE_GRAPH_LOAD_TASK_ARGS_REFRESH_TYPE_CLASSIFIER_COMMON_HEADER_H_
-#include "executor/graph/load/model_manager/task_args_refresh_type_classifier.h"
+#include "graph/load/model_manager/task_args_refresh_type_classifier.h"
 
 namespace ge {
 inline bool operator<(const TaskArgsRefreshTypeClassifier::TaskFixedAddr &lhs,

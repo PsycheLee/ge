@@ -24,7 +24,6 @@ graphengine:
       - compiler/opt_info/
       - compiler/plugin/
       - compiler/pne/
-      - executor/
       - inc/external/
       - inc/framework/common/
       - inc/framework/engine/

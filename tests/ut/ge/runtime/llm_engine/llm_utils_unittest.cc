@@ -22,7 +22,7 @@
 #include "inc/external/llm_engine.h"
 #include "inc/common/llm_inner_types.h"
 
-#include "executor/graph/execute/model_executor.h"
+#include "graph/execute/model_executor.h"
 #include "common/share_graph.h"
 #include "compiler/inc/kernel_factory.h"
 #include "external/graph/operator_factory.h"

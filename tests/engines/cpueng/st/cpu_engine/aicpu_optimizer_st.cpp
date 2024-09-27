@@ -775,10 +775,7 @@ TEST(AicpuGraphOptimizer, ValidateStr_FAILED)
 
     mode = "libcpu_kernels_v[0-9]]]]]]]]]]]]]]+";
     ASSERT_EQ(ValidateStr(str, mode), false);
-}
 
-TEST(AicpuGraphOptimizer, CheckAndSetSocVersion_SUCCESS)
-{
     AicpuOptimizer optimizer;
     optimizer.CheckAndSetSocVersion("Ascend310");
     optimizer.CheckAndSetSocVersion("Ascend910A");

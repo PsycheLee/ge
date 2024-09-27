@@ -33,7 +33,7 @@ target_include_directories(ut_fast_runtime2_test PRIVATE
         ${AIR_CODE_DIR}/tests/depends/
         ${AIR_CODE_DIR}/runtime/v2
         ${AIR_CODE_DIR}/runtime/v2/engine
-        ${AIR_CODE_DIR}/executor
+        ${AIR_CODE_DIR}/runtime/v1
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/inc/framework

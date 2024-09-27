@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "executor/graph/load/model_manager/task_info/task_info.h"
+#include "graph/load/model_manager/task_info/task_info.h"
 #include <gtest/gtest.h>
 namespace ge {
 class TaskInfoUT : public testing::Test {};

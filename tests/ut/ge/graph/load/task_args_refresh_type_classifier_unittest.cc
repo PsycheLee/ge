@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "executor/graph/load/model_manager/task_args_refresh_type_classifier.h"
+#include "graph/load/model_manager/task_args_refresh_type_classifier.h"
 #include <gtest/gtest.h>
 
 #include "faker/task_run_param_faker.h"

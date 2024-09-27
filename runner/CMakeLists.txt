@@ -43,7 +43,7 @@ target_include_directories(ge_runner SYSTEM PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${AIR_CODE_DIR}/base
     ${AIR_CODE_DIR}/compiler
-    ${AIR_CODE_DIR}/executor
+    ${AIR_CODE_DIR}/runtime/v1
     ${AIR_CODE_DIR}/inc
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/framework

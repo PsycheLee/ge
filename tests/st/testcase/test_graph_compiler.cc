@@ -20,7 +20,7 @@
 #include "graph/manager/graph_manager.h"
 #include "opskernel_manager/ops_kernel_manager.h"
 #include "graph/build/memory/binary_block_mem_assigner.h"
-#include "executor/hybrid/node_executor/node_executor.h"
+#include "hybrid/node_executor/node_executor.h"
 #include "macro_utils/dt_public_unscope.h"
 
 #include "ge_graph_dsl/graph_dsl.h"
@@ -1227,7 +1227,6 @@ class GraphCompilerTest : public testing::Test {
     const std::vector<rtMemType_t> mem_type{RT_MEMORY_HBM, RT_MEMORY_P2P_DDR};
     (void) ge::MemManager::Instance().Initialize(mem_type);
     MockGenerateTask();
-    setenv("GE_MEMORY_REUSE_CHECK", "1", 1);
   }
   void TearDown() {
     char runtime2_env[MMPA_MAX_PATH] = {'1'};
@@ -4488,8 +4487,11 @@ TEST_F(GraphCompilerTest, test_build_with_after_qos) {
   EXPECT_EQ(ret, SUCCESS);
 }
 
-TEST_F(GraphCompilerTest, GE_MEMORY_REUSE_CHECK_NotSet) {
-  unsetenv("GE_MEMORY_REUSE_CHECK");
+TEST_F(GraphCompilerTest, TuningModeSkipMemoryCheck) {
+  std::map<std::string, std::string> tmp_global_option;
+  tmp_global_option.insert(std::make_pair(BUILD_MODE, BUILD_MODE_TUNING));
+  ge::GetThreadLocalContext().SetGlobalOption(tmp_global_option);
+
   auto graph_optimizer = MockGraphOptimizer(kGraphOptimizerOption::kMockSameMemSetAttrs);
   DEF_GRAPH(ge_graph) {
                         auto data0 = OP_CFG(DATA)

@@ -17,6 +17,8 @@
 #include "graph/build/memory/block_mem_assigner.h"
 #include "graph/optimize/mem_layout_conflict_optimize/mem_layout_conflict_util.h"
 #include "graph/unfold/graph_unfolder.h"
+#include "graph/ge_context.h"
+#include "tuning_utils.h"
 
 namespace ge {
 namespace {
@@ -166,6 +168,13 @@ Status ReuseChecker::Init() {
 }
 
 Status ReuseChecker::Check() {
+  std::string build_mode;
+  (void)ge::GetContext().GetOption(BUILD_MODE, build_mode);
+  if (build_mode == BUILD_MODE_TUNING) {
+    GELOGI("graph %s, option %s is set to %s, skip memory reuse check.", graph_->GetName().c_str(), BUILD_MODE,
+           BUILD_MODE_TUNING);
+    return SUCCESS;
+  }
   GELOGI("memory reuse check start, graph: %s", graph_->GetName().c_str());
   GE_ASSERT_TRUE(deps_analyzer_.IsInit());
   GE_ASSERT_SUCCESS(CollectNodeOffset());

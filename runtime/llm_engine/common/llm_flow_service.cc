@@ -103,6 +103,7 @@ ge::Status LlmFlowService::Initialize(const std::map<ge::AscendString, ge::Ascen
   GE_CHK_STATUS_RET(deploy_info_.ParserDeployInfo(options, cluster_id_), "Failed to parse deploy info");
   DecoderWaitTimeInfo wait_time_info{};
   GE_CHK_STATUS_RET(LLMUtils::ParserWaitTimeInfo(options, wait_time_info), "parser wait time info failed");
+  sync_kv_wait_time_ = wait_time_info.sync_kv_wait_time;
   device_indices_ = deploy_info_.GetDeviceIndices();
   const auto &logical_device_ids = deploy_info_.GetLogicalDeviceIds();
   is_spmd_ = device_indices_.size() == 1U;
@@ -514,6 +515,7 @@ ge::Status LlmFlowService::PullCache(int64_t cache_id,
   req_info->batch_index = pull_cache_param.batch_index;
   req_info->block_len = pull_cache_param.size > 0 ? static_cast<uint64_t>(pull_cache_param.size) : 0UL;
   req_info->block_count = static_cast<uint32_t>(pull_cache_param.decoder_blocks.size());
+  req_info->timeout = sync_kv_wait_time_;
   for (uint32_t i = 0U; i < req_info->block_count; ++i) {
     req_info->block_indices[i] = pull_cache_param.decoder_blocks[i];
   }

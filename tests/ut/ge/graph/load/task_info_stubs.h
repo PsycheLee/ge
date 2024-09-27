@@ -9,7 +9,7 @@
 
 #ifndef AIR_CXX_TESTS_UT_GE_GRAPH_LOAD_TASK_INFO_STUBS_H_
 #define AIR_CXX_TESTS_UT_GE_GRAPH_LOAD_TASK_INFO_STUBS_H_
-#include "executor/graph/load/model_manager/task_info/task_info.h"
+#include "graph/load/model_manager/task_info/task_info.h"
 namespace ge {
 namespace {
 uint32_t GenTaskId() {
