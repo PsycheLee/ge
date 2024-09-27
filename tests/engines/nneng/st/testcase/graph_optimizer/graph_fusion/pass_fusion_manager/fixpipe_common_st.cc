@@ -80,6 +80,7 @@ TEST_F(fixpipe_common_st, ReadPlatFormConfig02) {
   if (PlatformInfoManager::Instance().GetPlatformInfos(soc_version, platform_infos, opti_compilation_infos) ==
       SUCCESS) {
     std::map<std::string, std::vector<std::string>> inputmap_ = opti_compilation_infos.GetFixPipeDtypeMap();
+    EXPECT_EQ(true, inputmap_.size() > 0);
     for (auto iter = inputmap_.begin(); iter != inputmap_.end(); iter++) {
       std::string key = iter->first;
       std::vector<std::string> dtype_vector = iter->second;

@@ -2955,49 +2955,48 @@ TEST_F(STEST_fusion_engine_fe_graph_optimizer, data_split_notask_succ) {
   }
 }
 
-TEST_F(STEST_fusion_engine_fe_graph_optimizer, add_test)
-{
-auto graph = std::make_shared<ComputeGraph>("test");
-CreateBatchNormGraph(graph);
+TEST_F(STEST_fusion_engine_fe_graph_optimizer, add_test) {
+  auto graph = std::make_shared<ComputeGraph>("test");
+  CreateBatchNormGraph(graph);
 
-ComputeGraphPtr parent_graph = std::make_shared<ComputeGraph>("parent_graph");
-auto parent_const = MakeNode(parent_graph, 0, 1, "parent_const", "Const");
-auto parent_case = MakeNode(parent_graph, 3, 1, "parent_case", "Case");
-auto parent_output = MakeNode(parent_graph, 1, 0, "parent_output", "NetOutput");
+  ComputeGraphPtr parent_graph = std::make_shared<ComputeGraph>("parent_graph");
+  auto parent_const = MakeNode(parent_graph, 0, 1, "parent_const", "Const");
+  auto parent_case = MakeNode(parent_graph, 3, 1, "parent_case", "Case");
+  auto parent_output = MakeNode(parent_graph, 1, 0, "parent_output", "NetOutput");
 
-GeTensorDesc tensor_desc(GeShape({1,3,224,224}), FORMAT_NCHW, DT_FLOAT);
+  GeTensorDesc tensor_desc(GeShape({1, 3, 224, 224}), FORMAT_NCHW, DT_FLOAT);
 
-parent_const->GetOpDesc()->UpdateOutputDesc(0, tensor_desc);
-parent_case->GetOpDesc()->UpdateInputDesc(0, tensor_desc);
-parent_case->GetOpDesc()->UpdateInputDesc(1, tensor_desc);
-parent_case->GetOpDesc()->UpdateInputDesc(2, tensor_desc);
-parent_case->GetOpDesc()->UpdateOutputDesc(0, tensor_desc);
+  parent_const->GetOpDesc()->UpdateOutputDesc(0, tensor_desc);
+  parent_case->GetOpDesc()->UpdateInputDesc(0, tensor_desc);
+  parent_case->GetOpDesc()->UpdateInputDesc(1, tensor_desc);
+  parent_case->GetOpDesc()->UpdateInputDesc(2, tensor_desc);
+  parent_case->GetOpDesc()->UpdateOutputDesc(0, tensor_desc);
 
-GraphUtils::AddEdge(parent_const->GetOutDataAnchor(0), parent_case->GetInDataAnchor(0));
-GraphUtils::AddEdge(parent_const->GetOutDataAnchor(0), parent_case->GetInDataAnchor(1));
-GraphUtils::AddEdge(parent_const->GetOutDataAnchor(0), parent_case->GetInDataAnchor(2));
-GraphUtils::AddEdge(parent_case->GetOutDataAnchor(0), parent_output->GetInDataAnchor(0));
+  GraphUtils::AddEdge(parent_const->GetOutDataAnchor(0), parent_case->GetInDataAnchor(0));
+  GraphUtils::AddEdge(parent_const->GetOutDataAnchor(0), parent_case->GetInDataAnchor(1));
+  GraphUtils::AddEdge(parent_const->GetOutDataAnchor(0), parent_case->GetInDataAnchor(2));
+  GraphUtils::AddEdge(parent_case->GetOutDataAnchor(0), parent_output->GetInDataAnchor(0));
 
-ComputeGraphPtr sub_graph = std::make_shared<ComputeGraph>("sub_graph");
-auto data0 = MakeNode(sub_graph, 1, 1, "data0", "Data");
-data0->GetOpDesc()->UpdateInputDesc(0, tensor_desc);
-data0->GetOpDesc()->UpdateOutputDesc(0, tensor_desc);
-auto data1 = MakeNode(sub_graph, 1, 1, "data1", "Data");
-data1->GetOpDesc()->UpdateInputDesc(0, tensor_desc);
-data1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc);
-auto data2 = MakeNode(sub_graph, 1, 1, "data2", "Data");
-data2->GetOpDesc()->UpdateInputDesc(0, tensor_desc);
-data2->GetOpDesc()->UpdateOutputDesc(0, tensor_desc);
-(void)AttrUtils::SetInt(data0->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, 0);
-(void)AttrUtils::SetInt(data1->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, 1);
-(void)AttrUtils::SetInt(data2->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, 2);
+  ComputeGraphPtr sub_graph = std::make_shared<ComputeGraph>("sub_graph");
+  auto data0 = MakeNode(sub_graph, 1, 1, "data0", "Data");
+  data0->GetOpDesc()->UpdateInputDesc(0, tensor_desc);
+  data0->GetOpDesc()->UpdateOutputDesc(0, tensor_desc);
+  auto data1 = MakeNode(sub_graph, 1, 1, "data1", "Data");
+  data1->GetOpDesc()->UpdateInputDesc(0, tensor_desc);
+  data1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc);
+  auto data2 = MakeNode(sub_graph, 1, 1, "data2", "Data");
+  data2->GetOpDesc()->UpdateInputDesc(0, tensor_desc);
+  data2->GetOpDesc()->UpdateOutputDesc(0, tensor_desc);
+  (void)AttrUtils::SetInt(data0->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, 0);
+  (void)AttrUtils::SetInt(data1->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, 1);
+  (void)AttrUtils::SetInt(data2->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, 2);
 
-sub_graph->SetParentNode(parent_case);
-sub_graph->SetParentGraph(parent_graph);
-parent_graph->AddSubgraph(sub_graph->GetName(), sub_graph);
+  sub_graph->SetParentNode(parent_case);
+  sub_graph->SetParentGraph(parent_graph);
+  parent_graph->AddSubgraph(sub_graph->GetName(), sub_graph);
 
-graph_fusion_ptr_->Fusion(*(parent_graph.get()));
-graph_fusion_ptr_->JudgeQuantMode(*(parent_graph.get()));
+  EXPECT_EQ(graph_fusion_ptr_->Fusion(*(parent_graph.get())), fe::SUCCESS);
+  EXPECT_EQ(graph_fusion_ptr_->JudgeQuantMode(*(parent_graph.get())), fe::SUCCESS);
 }
 
 TEST_F(STEST_fusion_engine_fe_graph_optimizer, get_op_compiler_fail) {

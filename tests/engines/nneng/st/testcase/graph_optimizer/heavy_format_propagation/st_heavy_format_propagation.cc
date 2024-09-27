@@ -1848,8 +1848,9 @@ TEST_F(STEST_fusion_engine_heavy_format_distribution, heavy_format_find_samename
   NodePtr node = nullptr;
   vector<ge::NodePtr> var_nodes;
   HeavyFormatPropagationPtr heavt_format_propagator = std::make_shared<HeavyFormatPropagation>(AI_CORE_NAME, reflection_builder_ptr_);
-  heavt_format_propagator->Initialize();
+  EXPECT_EQ(heavt_format_propagator->Initialize(), fe::SUCCESS);
   heavt_format_propagator->FindSameNameVariableNodes(node, var_nodes);
+  EXPECT_EQ(var_nodes.size(), 0);
 }
 
 TEST_F(STEST_fusion_engine_heavy_format_distribution, heavy_format_distribution_heavy_format)

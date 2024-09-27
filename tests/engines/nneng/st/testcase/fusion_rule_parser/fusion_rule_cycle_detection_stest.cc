@@ -642,7 +642,7 @@ TEST_F(STEST_FUSION_RULE_CYCLE_DETECTION, coverage_06) {
   std::map<const std::shared_ptr<fe::FusionPattern::OpDesc>, std::vector<ge::NodePtr>, fe::CmpKey> mapping;
   std::vector<ge::NodePtr> new_nodes;
 
-  detector.Fusion(graph, mapping, new_nodes);
+  EXPECT_EQ(detector.Fusion(graph, mapping, new_nodes), fe::SUCCESS);
   detector.DefinePatterns();
 }
 

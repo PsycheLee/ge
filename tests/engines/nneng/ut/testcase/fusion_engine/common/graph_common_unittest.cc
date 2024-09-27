@@ -259,4 +259,5 @@ TEST_F(UTEST_graph_common_unittest, CreateFunctionOp_3)
   ge::AttrUtils::SetStr(bn_node->GetOpDesc(), ge::ATTR_NAME_SESSION_GRAPH_ID, "1");
   std::vector<ge::NodePtr> node_vec = {bn_node, cast1_node};
   ge::OpDescPtr opdesc = graph_comm_ptr_->CreateFunctionOp(node_vec);
+  EXPECT_NE(opdesc, nullptr);
 }

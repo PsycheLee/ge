@@ -573,8 +573,7 @@ Status RangeTransferAccordingToFormat::GetRangeAccordingToFormat(RangeAndFormat 
   if (range_and_format_info.new_format == ge::FORMAT_NC1HWC0_C04) {
     c0 = SHAPE_DIM_VALUE_C04;
   }
-  FE_LOGD("range_and_format_info.old_range = %s",
-          ShapeRangeToStr(range_and_format_info.old_range).c_str());
+  FE_LOGD("range_and_format_info.old_range = %s", ShapeRangeToStr(range_and_format_info.old_range).c_str());
   Status status =
       RangeAxisUtil::GetRangeAxisValueByOriginFormat(range_and_format_info.old_range, range_and_format_info.old_format,
                                                      range_and_format_info.old_shape.GetDims(), c0, range_value);

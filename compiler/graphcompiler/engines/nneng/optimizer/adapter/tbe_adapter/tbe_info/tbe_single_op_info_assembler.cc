@@ -339,8 +339,7 @@ Status TbeSingleOpInfoAssembler::AssembleSingleTbeInfo(ge::Node *node, te::TbeOp
                     op_desc_ptr->GetName().c_str());
     return FAILED;
   }
-  FE_LOGD("Op[name=%s,type=%s]: tbe_op_info.opFileName=[%s].", node->GetName().c_str(), node->GetType().c_str(),
-          opFileName.c_str());
+  FE_LOGD("Op[%s, %s]: tbe_op_info.opFileName=[%s].", node->GetNamePtr(), node->GetTypePtr(), opFileName.c_str());
   vector<OpTensorStruct> op_input_tensor_struct;
   if (ParseInputInfoFromOp(node, op_desc_ptr, op_input_tensor_struct) != SUCCESS) {
     REPORT_FE_ERROR("[SubGraphOpt][Compile][AssmSingleTbeInfo] Fail to get _unregst_oppath of node[%s]",

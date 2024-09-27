@@ -4878,11 +4878,13 @@ TEST_F(fixpipe_pass_st, GenraterPass66) {
   vector<GraphPass *> passes;
   passes.push_back(&m_pretestpass);
   Status status = PassManager::Run(*graph, passes);
+  EXPECT_NE(SUCCESS, status);
   std::cout << "fixpipe_test  after prepass GenraterPass66" << std::endl;
   DumpTestGraph(graph);
   passes.clear();
   passes.push_back(&m_testpass);
   status = PassManager::Run(*graph, passes);
+  EXPECT_EQ(SUCCESS, status);
   std::cout << "fixpipe_test  after fixpipepass GenraterPass66" << std::endl;
   DumpTestGraph(graph);
 
@@ -5044,11 +5046,13 @@ TEST_F(fixpipe_pass_st, FiltrNodeStrategyForEltWise03) {
   vector<GraphPass *> passes;
   passes.push_back(&m_pretestpass);
   Status status = PassManager::Run(*graph, passes);
+  EXPECT_NE(SUCCESS, status);
   std::cout << "fixpipe_test  after prepass GenraterPass68" << std::endl;
   DumpTestGraph(graph);
   passes.clear();
   passes.push_back(&m_testpass);
   status = PassManager::Run(*graph, passes);
+  EXPECT_EQ(SUCCESS, status);
   std::cout << "fixpipe_test  after fixpipepass GenraterPass68" << std::endl;
   DumpTestGraph(graph);
 

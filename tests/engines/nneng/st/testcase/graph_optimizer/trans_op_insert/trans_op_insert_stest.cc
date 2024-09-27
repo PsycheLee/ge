@@ -2442,8 +2442,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransDataNodeBeforeEndOfNetOutput_02)
   EXPECT_EQ(count_node, 4);
 }
 
-TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransDataNodeBeforeEndOfNetOutput_03)
-{
+TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransDataNodeBeforeEndOfNetOutput_03) {
   // src:cce op, dst:cce op
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph");
 
@@ -2475,35 +2474,35 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransDataNodeBeforeEndOfNetOutput_03)
   trans_op_insert.Initialize();
   Status status = trans_op_insert.InsertAndMergeTransNodes(*(graph.get()));
 
-  // ASSERT_EQ(fe::SUCCESS, status);
+  ASSERT_EQ(fe::SUCCESS, status);
   int count_node = 0;
   for (auto node : graph->GetDirectNode()) {
-    // ASSERT_NE(node, nullptr);
+    ASSERT_NE(node, nullptr);
     count_node++;
     if (node->GetType() == "TransData") {
       {
         ge::GeShape shape_check = node->GetOpDesc()->GetInputDescPtr(0)->GetShape();
         auto size = shape_check.GetDimNum();
-        // ASSERT_EQ(size, 4);
+        ASSERT_EQ(size, 4);
         vector<int64_t> input_vec_of_b = shape_check.GetDims();
-        // EXPECT_EQ(input_vec_of_b[0], 512);
-        // EXPECT_EQ(input_vec_of_b[1], 1);
-        // EXPECT_EQ(input_vec_of_b[2], 5);
-        // EXPECT_EQ(input_vec_of_b[3], 5);
+        EXPECT_EQ(input_vec_of_b[0], 512);
+        EXPECT_EQ(input_vec_of_b[1], 1);
+        EXPECT_EQ(input_vec_of_b[2], 5);
+        EXPECT_EQ(input_vec_of_b[3], 5);
       }
       {
         ge::GeShape shape_check = node->GetOpDesc()->GetOutputDescPtr(0)->GetShape();
         auto size = shape_check.GetDimNum();
-        // ASSERT_EQ(size, 4);
+        ASSERT_EQ(size, 4);
         vector<int64_t> input_vec_of_b = shape_check.GetDims();
-        // EXPECT_EQ(input_vec_of_b[0], 32);
-        // EXPECT_EQ(input_vec_of_b[1], 5);
-        // EXPECT_EQ(input_vec_of_b[2], 5);
-        // EXPECT_EQ(input_vec_of_b[3], 16);
+        EXPECT_EQ(input_vec_of_b[0], 32);
+        EXPECT_EQ(input_vec_of_b[1], 5);
+        EXPECT_EQ(input_vec_of_b[2], 5);
+        EXPECT_EQ(input_vec_of_b[3], 16);
       }
     }
   }
-  // EXPECT_EQ(count_node, 3);
+  EXPECT_EQ(count_node, 2);
 }
 
 TEST_F(STEST_FE_TRANSOP_INSERT, test_dynamic_shape_not_same)

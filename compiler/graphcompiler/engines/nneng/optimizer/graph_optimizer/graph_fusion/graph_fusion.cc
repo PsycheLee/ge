@@ -854,7 +854,6 @@ Status GraphFusion::FusionEachGraph(ge::ComputeGraph &graph) {
   FE_LOGD("The attr is single op scene of graph[%s] is [%d].", graph.GetName().c_str(), is_single_op_scene);
   const std::vector<FusionPassOrRule> &sorted_graph_fusion_vec =
           fusion_priority_mgr_ptr_->GetSortedGraphFusionList(is_single_op_scene);
-  FE_LOGW_IF(sorted_graph_fusion_vec.empty(), "There is no registered graph fusion pass or rule.");
   int64_t run_count_attr;
   NodeMapInfoPtr node_map_info;
   int64_t run_count = 0;

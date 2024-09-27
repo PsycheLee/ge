@@ -1384,8 +1384,10 @@ TEST_F(STEST_fusion_engine_op_compiler, change_buffer_optimize_1)
   options.emplace("ge.bufferOptimize", "l1_optimize");
   std::map<std::string, std::string> new_options;
   tbe_adapter_ptr->ChangeBufferOptimize(options, new_options);
+  EXPECT_EQ(new_options.size(), 0);
   options["ge.bufferOptimize"] = "l2_optimize";
   tbe_adapter_ptr->ChangeBufferOptimize(options, new_options);
+  EXPECT_EQ(new_options.size(), 0);
 }
 
 TEST_F(STEST_fusion_engine_op_compiler, init_tbe_func)
@@ -2414,8 +2416,8 @@ TEST_F(STEST_fusion_engine_op_compiler, op_compiler_coverage) {
   buff_fus_compile_failed_nodes.emplace_back(Node1);
   buff_fus_compile_failed_nodes.emplace_back(Node2);
   CompileInfoParam compile_info(buff_fus_compile_failed_nodes);
-  op_compiler_ptr->ReCompileL1FusionFailedNodes(*graph, compile_info);
+  EXPECT_EQ(op_compiler_ptr->ReCompileL1FusionFailedNodes(*graph, compile_info), fe::SUCCESS);
 
   std::vector<CompileResultInfo> compile_results;
-  op_compiler_ptr->ParseSgtTvmJsonToSetAttr(Node1, weight_op_desc1, compile_results);
+  EXPECT_NE(op_compiler_ptr->ParseSgtTvmJsonToSetAttr(Node1, weight_op_desc1, compile_results), fe::SUCCESS);
 }

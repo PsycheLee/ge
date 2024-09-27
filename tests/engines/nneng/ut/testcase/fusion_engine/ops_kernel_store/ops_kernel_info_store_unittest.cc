@@ -338,7 +338,7 @@ TEST_F(FEOpsKernelInfoStoreTest, initialize_fail){
 
     fe_ops_kernel_info_store_ptr->Initialize(options);
     Status ret = fe_ops_kernel_info_store_ptr->Initialize(options);
-
+    EXPECT_EQ(fe::SUCCESS, ret);
 }
 
 TEST_F(FEOpsKernelInfoStoreTest, initialize_succ){
@@ -2787,7 +2787,7 @@ TEST_F(FEOpsKernelInfoStoreTest, set_dynamic_custom_op_store_info_2)
   ge::AttrUtils::SetStr(node_a->GetOpDesc(), CUSTOM_OP_IMPL_CONFIG_PATH, op_store_path);
 
   Status ret = fe_ops_kernel_info_store_ptr->SetDynamicCustomOpStoreInfo(*graph);
-//  EXPECT_EQ(fe::SUCCESS, ret);
+  EXPECT_NE(fe::SUCCESS, ret);
 }
 
 TEST_F(FEOpsKernelInfoStoreTest, set_dynamic_custom_op_store_info_3)
@@ -3199,7 +3199,7 @@ TEST_F(FEOpsKernelInfoStoreTest, outputInplaceAbility)
   std::vector<std::vector<int64_t>> output_inplace = {{0,0},{0,1}};
   op_kernel_info_ptr->SetOutputIplaceInfo(output_inplace);
   TbeInfoAssembler t;
-  t.Initialize();
+  EXPECT_EQ(t.Initialize(), fe::SUCCESS);
   t.SetOutputInplaceAttr(op_desc_ptr_t, op_kernel_info_ptr);
   std::vector<std::vector<int64_t>> inplace;
   ge::AttrUtils::GetListListInt(op_desc_ptr_t, kAttrOutputInplaceAbility, inplace);
@@ -3268,6 +3268,7 @@ TEST_F(FEOpsKernelInfoStoreTest, precompile_02)
   TensorDescAndIndex tensor_info = {output0_desc_ptr, "y", 0, 0, false};
 
   Status ret = CreateTbeTensor(*op_desc_ptr_t.get(), tensor_info, output_tensor);
+  EXPECT_EQ(ret, fe::SUCCESS);
 }
 
 TEST_F(FEOpsKernelInfoStoreTest, precompile_03)
@@ -3720,7 +3721,7 @@ TEST_F(FEOpsKernelInfoStoreTest, update_op_info_store_success)
   shared_ptr<fe::SubOpInfoStore> sub_ops_kernel_ptr = std::make_shared<fe::SubOpInfoStore>(tbe_custom);
   std::map<std::string, OpContent> op_content_map;
   OpContent op_content;
-  sub_ops_kernel_ptr->GetOpContentByOpType("conv", op_content);
+  EXPECT_NE(sub_ops_kernel_ptr->GetOpContentByOpType("conv", op_content), fe::SUCCESS);
   sub_ops_kernel_ptr->op_content_map_.emplace(std::make_pair("conv", op_content));
 }
 

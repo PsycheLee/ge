@@ -81,6 +81,7 @@ TEST_F(tensor_compute_util_st, verify_tensor_fail2)
     tensor_desc.SetFormat(FORMAT_NCHW);
     tensor_desc.SetDataType(DT_UNDEFINED);
     Status status = TensorComputeUtil::VerifyTensor(tensor_desc);
+    EXPECT_NE(status, fe::SUCCESS);
 }
 
 TEST_F(tensor_compute_util_st, verify_tensor_fail3)

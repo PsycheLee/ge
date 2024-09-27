@@ -426,8 +426,7 @@ Status FormatDtypeOpCustomizeSelector::ConvertFormatDtype(const string &format_v
     }
   } else {
     for (auto &sub_format_str : sub_format_str_vec) {
-      uint32_t sub_format = GetSubFormatFromStr(sub_format_str);
-      sub_format_vec.emplace_back(sub_format);
+      sub_format_vec.emplace_back(GetSubFormatFromStr(sub_format_str));
     }
   }
   return SUCCESS;

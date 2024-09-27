@@ -280,34 +280,32 @@ Status TbeTaskBuilderAdapter::DealKernelLaunchForL2Buffer(int32_t input_num, int
                                                           const std::string &stub_func, const uint32_t core_dim,
                                                           const void *tmp_buf, int32_t workspace_num,
                                                           domi::TaskDef &task_def) {
-  auto op_name = node_.GetName();
-  auto op_type = node_.GetType();
   bool kernelRet = false;
   std::string first_kernel_name;
   Status ret = SaveTeCoreL2FlowDataForL2Buffer(input_num, output_num, cur_ptr, x, y, tel2ctrl, l2_args_size,
                                                workspace_num);
   if (ret == SUCCESS) {
     FE_LOGD("Node[type=%s,name=%s]: L2 alloc infomation get success, core_dim=%d, args_size=%d, l2_args_size=%d.",
-            op_type.c_str(), op_name.c_str(), core_dim, args_size, l2_args_size);
+            node_.GetTypePtr(), node_.GetNamePtr(), core_dim, args_size, l2_args_size);
 
     for (uint64_t idx = 0; idx < ((args_size) / sizeof(uint64_t)); ++idx) {
       uint64_t current_address =
           *(reinterpret_cast<uint64_t *>(reinterpret_cast<uintptr_t>(tmp_buf) + idx * sizeof(uint64_t)));
-      FE_LOGD("Node[type=%s,name=%s]: do distribute index[%ld], args=[%ld] is ddr address value.", op_type.c_str(),
-              op_name.c_str(), idx, current_address);
+      FE_LOGD("Node[type=%s,name=%s]: do distribute index[%ld], args=[%ld] is ddr address value.", node_.GetTypePtr(),
+              node_.GetNamePtr(), idx, current_address);
     }
     uint32_t index_of_offset_base = 2;
     for (uint64_t idx = 0; idx < (l2_args_size / (sizeof(uint64_t))); ++idx) {
       if (idx % index_of_offset_base == 0) {
         uint64_t current_address =
             *(reinterpret_cast<uint64_t *>(reinterpret_cast<uintptr_t>(tmp_buf) + args_size + idx * sizeof(int64_t)));
-        FE_LOGD("Node[type=%s,name=%s]: do distribute index[%ld], args=[%ld] is l2 index value.", op_type.c_str(),
-                op_name.c_str(), idx, current_address);
+        FE_LOGD("Node[type=%s,name=%s]: do distribute index[%ld], args=[%ld] is l2 index value.", node_.GetTypePtr(),
+                node_.GetNamePtr(), idx, current_address);
       } else {
         uint64_t current_address =
             *(reinterpret_cast<uint64_t *>(reinterpret_cast<uintptr_t>(tmp_buf) + args_size + idx * sizeof(uint64_t)));
-        FE_LOGD("Node[type=%s,name=%s]: do distribute index[%ld], args=[%lu] is l2 offset value.", op_type.c_str(),
-                op_name.c_str(), idx, current_address);
+        FE_LOGD("Node[type=%s,name=%s]: do distribute index[%ld], args=[%lu] is l2 offset value.", node_.GetTypePtr(),
+                node_.GetNamePtr(), idx, current_address);
       }
     }
     if (ge::AttrUtils::GetStr(node_.GetOpDesc(), ATTR_NAME_KERNEL_LIST_FIRST_NAME, first_kernel_name)) {
@@ -318,8 +316,8 @@ Status TbeTaskBuilderAdapter::DealKernelLaunchForL2Buffer(int32_t input_num, int
                                                 task_def);
     }
   } else {
-    FE_LOGD("Node[type=%s,name=%s]: can not find L2 alloc infomation and use the ddr address.", op_type.c_str(),
-            op_name.c_str());
+    FE_LOGD("Node[type=%s,name=%s]: can not find L2 alloc infomation and use the ddr address.", node_.GetTypePtr(),
+            node_.GetNamePtr());
     if (ge::AttrUtils::GetStr(node_.GetOpDesc(), ATTR_NAME_KERNEL_LIST_FIRST_NAME, first_kernel_name)) {
       kernelRet = TbeKernelLaunch::KernelLaunchWithHandle(core_dim, tmp_buf, args_size, nullptr, task_def);
     } else {
@@ -857,16 +855,8 @@ Status TbeTaskBuilderAdapter::Run(domi::TaskDef &task_def) {
   }
   const auto &op_type = op_desc_->GetType();
   const auto &op_name = op_desc_->GetName();
-  FE_LOGD("Node[type=%s,name=%s]: start to run.", op_type.c_str(), op_name.c_str());
-  if (input_addrs_.empty()) {
-    FE_LOGD("Node[type=%s,name=%s]: inputAddrs_ is empty!", op_type.c_str(), op_name.c_str());
-  }
-  if (output_addrs_.empty()) {
-    FE_LOGD("Node[type=%s,name=%s]: outputAddrs_ is empty!", op_type.c_str(), op_name.c_str());
-  }
-  if (input_l1_addrs_.empty()) {
-    FE_LOGD("Node[type=%s,name=%s]: inputL1Addrs_ is empty!", op_type.c_str(), op_name.c_str());
-  }
+  FE_LOGD("Node[%s, %s]: start to run, input addrs size[%zu], output addrs size[%zu], input l1 addrs size[%zu].",
+          op_type.c_str(), op_name.c_str(), input_addrs_.size(), output_addrs_.size(), input_l1_addrs_.size());
 
   vector<void *> device_addrs;
   device_addrs.insert(device_addrs.cend(), input_addrs_.cbegin(), input_addrs_.cend());
@@ -879,7 +869,6 @@ Status TbeTaskBuilderAdapter::Run(domi::TaskDef &task_def) {
 
   size_t input_num = ge::OpDescUtils::GetNonConstInputsSize(node_) + ge::OpDescUtils::GetWeights(node_).size();
   size_t output_num = output_addrs_.size();
-  FE_LOGD("Node[%s, %s]: start to call TbeForward.", op_type.c_str(), op_name.c_str());
   FE_LOGD("Node[%s, %s]: input_num=%zu, output_num=%zu, workspace_addrs_size=%zu, device_addrs_size=%zu.",
           op_type.c_str(), op_name.c_str(), input_num, output_num, workspace_addrs_.size(), device_addrs.size());
 

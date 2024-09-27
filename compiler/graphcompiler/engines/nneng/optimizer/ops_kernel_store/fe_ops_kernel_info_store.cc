@@ -276,11 +276,9 @@ bool FEOpsKernelInfoStore::CheckIsDynamicShape(const SubOpsStorePtr &sub_ops_sto
       if (is_dynamic_impl) {
         (void)ge::AttrUtils::SetBool(op_desc_ptr, ATTR_NAME_IS_OP_DYNAMIC_IMPL, is_dynamic_impl);
       }
-      FE_LOGD("[CheckSupp][CheckDynamic] Node[%s, %s]: check support successfully.", node->GetName().c_str(),
-              node->GetType().c_str());
+      FE_LOGD("[CheckSupp][CheckDynamic] Node[%s, %s]: check support success.", node->GetNamePtr(), node->GetTypePtr());
       FE_LOGD("[CheckSupp][CheckDynamic] Node[%s, %s]: is_dynamic=%d, is_all_impl_checked=%d, is_dynamic_impl=%d.",
-              node->GetName().c_str(), node->GetType().c_str(), is_support_dynamic, check_param.all_impl_checked,
-              is_dynamic_impl);
+          node->GetNamePtr(), node->GetTypePtr(), is_support_dynamic, check_param.all_impl_checked, is_dynamic_impl);
       return true;
     }
   }
@@ -1000,11 +998,10 @@ Status FEOpsKernelInfoStore::PrePareCompileParameter(
                     GetImplTypeString(impl_type).c_str());
     return OP_COMPILER_CHECK_FALSE_FAILED;
   }
-  std::string imply_type_str = op_store_info.fe_ops_store_name;
 
   // get registered precompile function
   OpKernelInfoPtr op_kernel_info_ptr =
-      OpsKernelManager::Instance(engine_name_).GetOpKernelInfoByOpType(imply_type_str, op_type);
+      OpsKernelManager::Instance(engine_name_).GetOpKernelInfoByOpType(op_store_info.fe_ops_store_name, op_type);
   if (!op_desc_ptr->HasAttr(ge::ATTR_NAME_UNREGST_OPPATH)) {
     FE_CHECK(op_kernel_info_ptr == nullptr,
              REPORT_FE_ERROR("[SubGraphOpt][Compile][PrepCompParm] opKernelInfoPtr is nullptr."), return FAILED);
@@ -1025,15 +1022,14 @@ Status FEOpsKernelInfoStore::PrePareCompileParameter(
     op_dsl_file_path = op_store_info.op_impl_file_path;
   }
 
-  bool is_tbe = IsTbe(impl_type);
-  if (is_tbe) {
+  if (IsTbe(impl_type)) {
     string session_graph_id;
     if (!ge::AttrUtils::GetStr(node->GetOpDesc(), ge::ATTR_NAME_SESSION_GRAPH_ID, session_graph_id)) {
       FE_LOGW("%s get session_graph_id failed", node->GetName().c_str());
     }
 
-    PreCompileNodePara pre_comp_node_para = {node.get(), op_kernel_info_ptr, imply_type_str, op_dsl_file_path,
-                                             session_graph_id, nullptr};
+    PreCompileNodePara pre_comp_node_para = {node.get(), op_kernel_info_ptr, op_store_info.fe_ops_store_name,
+                                             op_dsl_file_path, session_graph_id, nullptr};
     if (node_map.find(op_store_adapter) == node_map.end()) {
       vector<PreCompileNodePara> pre_comp_node_para_vec;
       pre_comp_node_para_vec.push_back(pre_comp_node_para);

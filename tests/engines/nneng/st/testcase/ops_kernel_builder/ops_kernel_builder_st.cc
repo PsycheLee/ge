@@ -225,4 +225,5 @@ TEST_F(AICoreOpsKernelBuilderSTest, GenerateTask_memset)
   (void)ge::AttrUtils::SetBool(src_op, "OwnerGraphIsUnknown", true);
   (void)ge::AttrUtils::SetStr(src_op, fe::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIC");
   Status ret = aicore_ops_kernel_builder_ptr->GenerateTask(*src_node.get(), context, tasks);
+  EXPECT_NE(fe::SUCCESS, ret);
 }

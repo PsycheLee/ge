@@ -1509,7 +1509,6 @@ Status FusionGraphMerge::GetFusionAnchorInfo(const std::string &origin_name,
 }
 
 Status FusionGraphMerge::RefreshFusionNodeDataFlow(ge::NodePtr fus_node, const ge::ComputeGraph &fusion_graph) {
-  ge::OpDescPtr fusion_op_desc = fus_node->GetOpDesc();
   std::map<ge::NodePtr, std::map<ge::AnchorPtr, ge::AnchorPtr>> fusion_op_anchors_map;
   ge::kFusionDataFlowVec_t fus_dataflow_list;
 
@@ -1518,7 +1517,7 @@ Status FusionGraphMerge::RefreshFusionNodeDataFlow(ge::NodePtr fus_node, const g
     return FAILED;
   }
   fus_node->SetFusionInputFlowList(fus_dataflow_list);
-  fusion_op_desc->SetExtAttr("InEdgeAnchorMap", fusion_op_anchors_map);
+  fus_node->GetOpDesc()->SetExtAttr("InEdgeAnchorMap", fusion_op_anchors_map);
 
   fusion_op_anchors_map.clear();
   fus_dataflow_list.clear();
@@ -1527,11 +1526,10 @@ Status FusionGraphMerge::RefreshFusionNodeDataFlow(ge::NodePtr fus_node, const g
     return FAILED;
   }
   fus_node->SetFusionOutputFlowList(fus_dataflow_list);
-  fusion_op_desc->SetExtAttr("OutEdgeAnchorMap", fusion_op_anchors_map);
+  fus_node->GetOpDesc()->SetExtAttr("OutEdgeAnchorMap", fusion_op_anchors_map);
 
   SetDataOutPutMapingAttr(fusion_op_anchors_map);
-  std::string build_mode_value = FEContextUtils::GetBuildMode();
-  if (build_mode_value == ge::BUILD_MODE_TUNING ||
+  if (FEContextUtils::GetBuildMode() == ge::BUILD_MODE_TUNING ||
       (Configuration::Instance(AI_CORE_NAME).EnableL2Fusion() && CheckL2FusionFusionStrategy(fusion_graph))) {
     for (auto iter = fusion_op_anchors_map.cbegin(); iter != fusion_op_anchors_map.cend(); iter++) {
       for (auto iter_vec = iter->second.begin(); iter_vec != iter->second.end(); iter_vec++) {
@@ -1552,8 +1550,7 @@ Status FusionGraphMerge::RefreshFusionNodeDataFlow(ge::NodePtr fus_node, const g
                             fus_node->GetName().c_str());
             return FAILED;
           }
-          std::string fus_name_temp = map_temp->second.begin()->second->GetName();
-          if (fusion_node->GetName() == fus_name_temp) {
+          if (fusion_node->GetName() == map_temp->second.begin()->second->GetName()) {
             map_temp->second.emplace(std::make_pair(fusion_anchor_idx, fusion_node));
             fusion_op_name_map_all_.insert(std::make_pair(original_name, map_temp->second));
           } else {

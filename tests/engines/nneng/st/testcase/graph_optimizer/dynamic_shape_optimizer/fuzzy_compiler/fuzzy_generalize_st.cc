@@ -1343,7 +1343,7 @@ TEST_F(STEST_fusion_engine_fuzzy_generalize, get_subgraphs_by_curnode_002) {
   InputNodeGeneralize input_node_generalize(fuzzy_ptr->external_input_nodes_, graph_type,
                                             fuzzy_ptr->node_info_map_, tbe_op_store_adapter_, nullptr);
   std::vector<ge::ComputeGraphPtr> cur_node_subgraph = input_node_generalize.GetSubgraphsByCurNode(data_node);
-  //EXPECT_EQ(cur_node_subgraph.empty(), false);
+  EXPECT_EQ(cur_node_subgraph.empty(), true);
 }
 
 TEST_F(STEST_fusion_engine_fuzzy_generalize, unlimited_node_generalize) {
@@ -1409,6 +1409,7 @@ TEST_F(STEST_fusion_engine_fuzzy_generalize, GeneralizeFirstNodeOfGraph) {
                                             fuzzy_ptr->node_info_map_, tbe_op_store_adapter_, nullptr);
   tbe_op_store_adapter_->TeGeneralize = TeGeneralizeException;
   Status res = input_node_generalize.GeneralizeFirstNodeOfGraph(bn_node);
+  EXPECT_EQ(res, fe::FAILED);
 }
 
 TEST_F(STEST_fusion_engine_fuzzy_generalize, downgrades_test) {
@@ -1694,14 +1695,14 @@ TEST_F(STEST_fusion_engine_fuzzy_generalize, coverage_increase) {
   std::vector<ge::NodePtr> limited_nodes;
   limited_nodes.emplace_back(bn_node);
   bool btmp = false;
-  fuzzy_ptr->CheckAndUpdateLimitedNodes(tbe_op_store_adapter_, limited_nodes, btmp);
+  EXPECT_EQ(fuzzy_ptr->CheckAndUpdateLimitedNodes(tbe_op_store_adapter_, limited_nodes, btmp), fe::SUCCESS);
   std::vector<size_t> limited_input_indexs;
-  fuzzy_ptr->Downgrades(bn_node, false, limited_input_indexs, btmp);
+  EXPECT_NE(fuzzy_ptr->Downgrades(bn_node, false, limited_input_indexs, btmp), fe::SUCCESS);
 
   std::map<std::string, ge::NodePtr> new_input_nodes;
   new_input_nodes.insert(std::make_pair("nnnnnnnn", bn_node));
-  fuzzy_ptr->UpdateDynamicShapeToNewInputNode(sub_graph_input_nodes, new_input_nodes);
-  fuzzy_ptr->UpdateDynamicShapeToNewBakGraph(*graph);
+  EXPECT_NE(fuzzy_ptr->UpdateDynamicShapeToNewInputNode(sub_graph_input_nodes, new_input_nodes), fe::SUCCESS);
+  EXPECT_EQ(fuzzy_ptr->UpdateDynamicShapeToNewBakGraph(*graph), fe::SUCCESS);
   fuzzy_ptr->external_input_nodes_.clear();
   fuzzy_ptr->InitOriginalGraphInfos(*graph);
 

@@ -360,6 +360,7 @@ TEST_F(STEST_TbeInfoAssembler, feed_l1_input_tensor1) {
   te::TbeOpTensor input_tensor;
   TbeInfoAssembler tbe_info_assembler;
   tbe_info_assembler.FeedL1InputTensor(l1_info, op_desc, input_idx_name_map, index_in_opdesc, input_tensor);
+  EXPECT_EQ(input_idx_name_map.size(), 0);
 }
 
 TEST_F(STEST_TbeInfoAssembler, feed_l1_input_tensor2) {
@@ -378,6 +379,7 @@ TEST_F(STEST_TbeInfoAssembler, feed_l1_input_tensor2) {
   te::TbeOpTensor input_tensor;
   TbeInfoAssembler tbe_info_assembler;
   tbe_info_assembler.FeedL1InputTensor(l1_info, op_desc, input_idx_name_map, index_in_opdesc, input_tensor);
+  EXPECT_EQ(input_idx_name_map.size(), 0);
 }
 
 TEST_F(STEST_TbeInfoAssembler, feed_l1_input_tensor3) {
@@ -399,6 +401,7 @@ TEST_F(STEST_TbeInfoAssembler, feed_l1_input_tensor3) {
   te::TbeOpTensor input_tensor;
   TbeInfoAssembler tbe_info_assembler;
   tbe_info_assembler.FeedL1InputTensor(l1_info, op_desc, input_idx_name_map, index_in_opdesc, input_tensor);
+  EXPECT_EQ(input_idx_name_map.size(), 0);
 }
 
 TEST_F(STEST_TbeInfoAssembler, feed_l2_input_tensor1) {
@@ -412,6 +415,7 @@ TEST_F(STEST_TbeInfoAssembler, feed_l2_input_tensor1) {
   te::TbeOpTensor input_tensor;
   TbeInfoAssembler tbe_info_assembler;
   tbe_info_assembler.FeedL2InputTensor(l2_info, op_desc, input_idx_name_map, index_in_opdesc, input_tensor);
+  EXPECT_EQ(input_idx_name_map.size(), 0);
 }
 
 TEST_F(STEST_TbeInfoAssembler, feed_l2_input_tensor2) {
@@ -425,6 +429,7 @@ TEST_F(STEST_TbeInfoAssembler, feed_l2_input_tensor2) {
   te::TbeOpTensor input_tensor;
   TbeInfoAssembler tbe_info_assembler;
   tbe_info_assembler.FeedL2InputTensor(l2_info, op_desc, input_idx_name_map, index_in_opdesc, input_tensor);
+  EXPECT_EQ(input_idx_name_map.size(), 0);
 }
 
 TEST_F(STEST_TbeInfoAssembler, feed_l2_input_tensor3) {
@@ -446,6 +451,7 @@ TEST_F(STEST_TbeInfoAssembler, feed_l2_input_tensor3) {
   te::TbeOpTensor input_tensor;
   TbeInfoAssembler tbe_info_assembler;
   tbe_info_assembler.FeedL2InputTensor(l2_info, op_desc, input_idx_name_map, index_in_opdesc, input_tensor);
+  EXPECT_EQ(input_idx_name_map.size(), 0);
 }
 
 TEST_F(STEST_TbeInfoAssembler, feed_fusion_output_tensor1) {
@@ -466,6 +472,7 @@ TEST_F(STEST_TbeInfoAssembler, feed_fusion_output_tensor1) {
   TbeInfoAssembler tbe_info_assembler;
   te::TbeOpTensor output_tensor;
   tbe_info_assembler.FeedFusionOutputTensor(fusion_info, op_desc, output_idx_name_map, index_in_opdesc, output_tensor);
+  EXPECT_EQ(output_idx_name_map.size(), 0);
 }
 
 TEST_F(STEST_TbeInfoAssembler, feed_fusion_output_tensor2) {
@@ -486,6 +493,7 @@ TEST_F(STEST_TbeInfoAssembler, feed_fusion_output_tensor2) {
   TbeInfoAssembler tbe_info_assembler;
   te::TbeOpTensor output_tensor;
   tbe_info_assembler.FeedFusionOutputTensor(fusion_info, op_desc, output_idx_name_map, index_in_opdesc, output_tensor);
+  EXPECT_EQ(output_idx_name_map.size(), 0);
 }
 
 TEST_F(STEST_TbeInfoAssembler, feed_fusion_output_tensor3) {
@@ -507,6 +515,7 @@ TEST_F(STEST_TbeInfoAssembler, feed_fusion_output_tensor3) {
   TbeInfoAssembler tbe_info_assembler;
   te::TbeOpTensor output_tensor;
   tbe_info_assembler.FeedFusionOutputTensor(fusion_info, op_desc, output_idx_name_map, index_in_opdesc, output_tensor);
+  EXPECT_EQ(output_idx_name_map.size(), 0);
 }
 
 TEST_F(STEST_TbeInfoAssembler, getOutputInplaceAttr) {

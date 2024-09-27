@@ -824,11 +824,7 @@ Status FEGraphOptimizer::CheckAndSetAtomicAttr(const ge::OpDescPtr &op_desc, boo
       }
     }
     if (!output_index.empty()) {
-      if (!ge::AttrUtils::SetListInt(op_desc, ge::ATOMIC_ATTR_OUTPUT_INDEX, output_index)) {
-        REPORT_FE_ERROR("[GraphOpt][SetAttr][SetListInt] Set op [%s] output atomic info to op_desc failed!",
-                        op_desc->GetName().c_str());
-        return fe::FAILED;
-      }
+      (void)ge::AttrUtils::SetListInt(op_desc, ge::ATOMIC_ATTR_OUTPUT_INDEX, output_index);
       atomic_node_flag = true;
     }
     FE_LOGD("finish set tbe op [%s] output_index atomic info.", op_desc->GetName().c_str());

@@ -126,11 +126,7 @@ Status V100RequantFusionPass::Pattern0Parse(ge::NodePtr dequant_node,
     return NOT_CHANGED;
   }
   del_relu_flag = (relu_del != 0) ? true : false;
-  if (!ge::AttrUtils::SetBool(dequant_node->GetOpDesc(), ATTR_DEL_RELU, del_relu_flag)) {
-    REPORT_FE_ERROR("[GraphOpt][V100ReqntFus][Ptn0Parse] Set relu del failed! node name: %s",
-                    dequant_node->GetName().c_str());
-    return FAILED;
-  }
+  (void)ge::AttrUtils::SetBool(dequant_node->GetOpDesc(), ATTR_DEL_RELU, del_relu_flag);
   dequants.push_back(dequant_node);
   scale_quant = scale_base;
   return SUCCESS;

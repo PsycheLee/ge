@@ -233,8 +233,6 @@ Status OpFormatDtypeStrategyManager::GetAllPossibleDtypeIndexByPrecisionMode(
     vector<uint32_t> &matched_index_vec) {
   FE_CHECK_NOTNULL(node_ptr);
   auto op_desc_ptr = node_ptr->GetOpDesc();
-  const string &op_name = op_desc_ptr->GetName();
-  const string &op_type = op_desc_ptr->GetType();
   /* When matched index is empty, we need to set this flag = false. */
   bool is_matched_index_vec_inited = !matched_index_vec.empty();
   for (const auto &prio_index_iter : prio_index_map) {
@@ -248,32 +246,30 @@ Status OpFormatDtypeStrategyManager::GetAllPossibleDtypeIndexByPrecisionMode(
     auto tensor_iter = tensor_index_name_map.find(i);
     if (tensor_iter == tensor_index_name_map.end()) {
       REPORT_FE_ERROR("[GraphOpt][FmtJdg][SetDtypeFmt][Op %s,type=%s]: the %s %d is not found in the ops store.",
-          op_name.c_str(), op_type.c_str(), IS_INPUT_TO_STRING(is_input), i);
+          op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr(), IS_INPUT_TO_STRING(is_input), i);
       return OP_JUDGE_MAP_KEY_FIND_FAILED;
     }
     InputOrOutputInfoPtr tesor_kernel_info_ptr = nullptr;
     Status ret = op_kernel_info_ptr->GetTensorInfoByName(is_input, tensor_iter->second, tesor_kernel_info_ptr);
-    if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetTsInfo][Op %s,type=%s]: %s %d of %s is not found in the ops store.",
-                      op_name.c_str(), op_type.c_str(), IS_INPUT_TO_STRING(is_input), i, op_name.c_str());
+    if (ret != SUCCESS || tesor_kernel_info_ptr == nullptr) {
+      REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetTsInfo][Op %s,type=%s]: %s %d is not found in the ops store.",
+                      op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr(), IS_INPUT_TO_STRING(is_input), i);
       return ret;
     }
-
-    FE_CHECK_NOTNULL(tesor_kernel_info_ptr);
 
     // 4.2 initialize all input format and dtype as supported
     std::vector<ge::Format> format_vec;
     if (format_dtype_querier_ptr_->GetSupportFormats(op_kernel_info_ptr, tesor_kernel_info_ptr, node_ptr,
                                                      format_vec) != SUCCESS) {
       REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptFmt][Op %s,type=%s]: Fail to get the support formats.",
-                      op_name.c_str(), op_type.c_str());
+                      op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
       return FAILED;
     }
 
     GenerateInitialMatchedIndexVec(is_matched_index_vec_inited, matched_index_vec, format_vec);
     if (format_vec.empty()) {
       REPORT_FE_ERROR("[GraphOpt][FmtJdg][GenerInitMtcIdxVec] Node[%s, %s]: the format vec of %s %d is empty.",
-                      op_name.c_str(), op_type.c_str(), IS_INPUT_TO_STRING(is_input), i);
+                      op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr(), IS_INPUT_TO_STRING(is_input), i);
       return OP_JUDGE_CHECK_FALSE_FAILED;
     }
 
@@ -287,7 +283,7 @@ Status OpFormatDtypeStrategyManager::GetAllPossibleDtypeIndexByPrecisionMode(
     ret = MatchByDifferentMode(basic_info);
     if (ret != SUCCESS) {
       REPORT_FE_ERROR("[GraphOpt][FmtJdg][Match][Op %s,type=%s]: Failed to match dtype for tensor %d of node %s",
-                      op_name.c_str(), op_type.c_str(), i, node_ptr->GetName().c_str());
+                      op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr(), i, node_ptr->GetName().c_str());
       return ret;
     }
   }

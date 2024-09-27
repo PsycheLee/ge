@@ -782,24 +782,23 @@ slice_info_ptr->output_tensor_slice = {{{{0, 3}, {0, 2}, {0, 3}, {0, 3}, {0, 2}}
   EXPECT_EQ(fe::SUCCESS, ret);
 }
 
-TEST_F(STEST_TaskBuilder, generate_kernel_task_succ)
-{
-ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
-OpDescPtr src_op = std::make_shared<OpDesc>("A", "A");
-GeTensorDesc src_tensor_desc(GeShape({5, 2, 3, 3, 2}), ge::FORMAT_NC1HWC0, ge::DT_FLOAT16);
-src_tensor_desc.SetOriginShape(GeShape({5, 11, 3, 13}));
-src_tensor_desc.SetOriginFormat(ge::FORMAT_NHWC);
-ge::AttrUtils::SetInt(src_op, fe::FE_IMPLY_TYPE, 6);
-ge::AttrUtils::SetStr(src_op, "tvm_magic", "RT_DEV_BINARY_MAGIC_ELF");
-src_op->AddOutputDesc(src_tensor_desc);
-src_op->AddInputDesc(src_tensor_desc);
+TEST_F(STEST_TaskBuilder, generate_kernel_task_succ) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
+  OpDescPtr src_op = std::make_shared<OpDesc>("A", "A");
+  GeTensorDesc src_tensor_desc(GeShape({5, 2, 3, 3, 2}), ge::FORMAT_NC1HWC0, ge::DT_FLOAT16);
+  src_tensor_desc.SetOriginShape(GeShape({5, 11, 3, 13}));
+  src_tensor_desc.SetOriginFormat(ge::FORMAT_NHWC);
+  ge::AttrUtils::SetInt(src_op, fe::FE_IMPLY_TYPE, 6);
+  ge::AttrUtils::SetStr(src_op, "tvm_magic", "RT_DEV_BINARY_MAGIC_ELF");
+  src_op->AddOutputDesc(src_tensor_desc);
+  src_op->AddInputDesc(src_tensor_desc);
 
-(void)ge::AttrUtils::SetStr(src_op, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIC");
-auto src_node = graph->AddNode(src_op);
-std::vector<domi::TaskDef> tasks;
+  (void)ge::AttrUtils::SetStr(src_op, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIC");
+  auto src_node = graph->AddNode(src_op);
+  std::vector<domi::TaskDef> tasks;
 
-Status ret = aicore_ops_kernel_builder_ptr->GenerateTask(*src_node, context_, tasks);
-//EXPECT_EQ(fe::SUCCESS, ret);
+  Status ret = aicore_ops_kernel_builder_ptr->GenerateTask(*src_node, context_, tasks);
+  EXPECT_EQ(fe::FAILED, ret);
 }
 
 TEST_F(STEST_TaskBuilder, generate_manual_mix_aic_aiv_ctx_succ) {

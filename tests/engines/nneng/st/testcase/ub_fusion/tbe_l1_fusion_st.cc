@@ -314,7 +314,7 @@ TEST_F(TbeL1FusionSTest, coverage_01) {
 
   std::map<std::int64_t, ge::NodePtr> inner;
   merge.fusion_op_name_map_all_.emplace(std::make_pair("test", inner));
-  merge.SetL2NameAndIndex(origin_l2_info, fusion_l2_info);
+  EXPECT_EQ(merge.SetL2NameAndIndex(origin_l2_info, fusion_l2_info), fe::SUCCESS);
 }
 
 TEST_F(TbeL1FusionSTest, coverage_02) {
@@ -350,7 +350,7 @@ TEST_F(TbeL1FusionSTest, coverage_02) {
 
   merge.fusion_op_name_map_all_.emplace(std::make_pair("test", inner));
 
-  merge.SetL2NameAndIndex(origin_l2_info, fusion_l2_info);
+  EXPECT_EQ(merge.SetL2NameAndIndex(origin_l2_info, fusion_l2_info), fe::SUCCESS);
 }
 
 TEST_F(TbeL1FusionSTest, coverage_03) {
@@ -387,7 +387,7 @@ TEST_F(TbeL1FusionSTest, coverage_03) {
 
   merge.fusion_op_name_map_all_.emplace(std::make_pair("test", inner));
 
-  merge.SetL2NameAndIndex(origin_l2_info, fusion_l2_info);
+  EXPECT_EQ(merge.SetL2NameAndIndex(origin_l2_info, fusion_l2_info), fe::SUCCESS);
 }
 
 TEST_F(TbeL1FusionSTest, coverage_04) {

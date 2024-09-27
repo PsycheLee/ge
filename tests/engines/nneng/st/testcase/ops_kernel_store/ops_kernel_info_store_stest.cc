@@ -1401,6 +1401,7 @@ TEST_F(STEST_OP_KERNEL_INFO_STORE, precompile_02)
   TensorDescAndIndex tensor_info = {output0_desc_ptr, "y", 0, 0, false};
 
   Status ret = CreateTbeTensor(*op_desc_ptr_t.get(), tensor_info, output_tensor);
+  EXPECT_EQ(ret, ge::SUCCESS);
 }
 
 TEST_F(STEST_OP_KERNEL_INFO_STORE, precompile_03)
@@ -1456,6 +1457,7 @@ TEST_F(STEST_OP_KERNEL_INFO_STORE, outputInplaceAbility)
   t.SetOutputInplaceAttr(op_desc_ptr_t, op_kernel_info_ptr);
   std::vector<std::vector<int64_t>> inplace;
   ge::AttrUtils::GetListListInt(op_desc_ptr_t, kAttrOutputInplaceAbility, inplace);
+  EXPECT_EQ(inplace.empty(), true);
 }
 
 TEST_F(STEST_OP_KERNEL_INFO_STORE, parseOutputInplace)
@@ -2133,7 +2135,7 @@ TEST_F(STEST_OP_KERNEL_INFO_STORE, update_op_info_store_success)
   shared_ptr<fe::SubOpInfoStore> sub_ops_kernel_ptr = std::make_shared<fe::SubOpInfoStore>(tbe_custom);
   std::map<std::string, OpContent> op_content_map;
   OpContent op_content;
-  sub_ops_kernel_ptr->GetOpContentByOpType("conv", op_content);
+  EXPECT_EQ(sub_ops_kernel_ptr->GetOpContentByOpType("conv", op_content), fe::FAILED);
   sub_ops_kernel_ptr->op_content_map_.emplace(std::make_pair("conv", op_content));
 }
 
