@@ -23,7 +23,7 @@ from llm_datadist.v2.config import EngineConfig
 
 _INVALID_ID = 2 ** 64 - 1
 
-_TEST_BASE_DIR = '../tests/st/testcase/llm_engine'
+_TEST_BASE_DIR = '../tests/st/testcase/llm_datadist'
 
 
 class MyModelRunner(ModelRunner):
