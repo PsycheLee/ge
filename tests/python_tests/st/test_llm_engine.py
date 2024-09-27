@@ -83,7 +83,7 @@ class LlmEngineSt(unittest.TestCase):
         model_config.ref_input_shapes = "1,8192;1,8192"
         model_config.ref_input_dtypes = [DataType.DT_STRING, DataType.DT_STRING]
         model_options = model_config.gen_options()
-        llm_model = llm_engine.add_model([os.path.abspath("../tests/st/testcase/llm_datadist/om_path/llm_model_buff.om")],
+        llm_model = llm_engine.add_model([os.path.abspath("../tests/st/testcase/llm_engine/om_path/llm_model_buff.om")],
                                          model_options)
         self.assertEqual(llm_engine.init(engine_options), LLMStatusCode.LLM_SUCCESS)
 
@@ -111,7 +111,7 @@ class LlmEngineSt(unittest.TestCase):
         engine_options = llm_config.gen_options()
         llm_engine = LLMEngine(LLMRole.DECODER, 1, "manual")
 
-        model_paths = [os.path.abspath("../tests/st/testcase/llm_datadist/om_path/llm_model_buff.om")]
+        model_paths = [os.path.abspath("../tests/st/testcase/llm_engine/om_path/llm_model_buff.om")]
         model_config = ModelConfig()
         model_config.ge_options = {
             "ge.flowGraphMemMaxSize": "10000000"
@@ -182,7 +182,7 @@ class LlmEngineSt(unittest.TestCase):
         engine_options = llm_config.gen_options()
         llm_engine = LLMEngine(LLMRole.DECODER, 1, "auto")
 
-        model_paths = [os.path.abspath("../tests/st/testcase/llm_datadist/om_path/llm_model_buff.om")]
+        model_paths = [os.path.abspath("../tests/st/testcase/llm_engine/om_path/llm_model_buff.om")]
         model_config = ModelConfig()
         model_config.ge_options = {
             "ge.flowGraphMemMaxSize": "10000000"
@@ -233,7 +233,7 @@ class LlmEngineSt(unittest.TestCase):
         engine_options = llm_config.gen_options()
         llm_engine = LLMEngine(LLMRole.PROMPT, 1, "auto")
 
-        model_paths = [os.path.abspath("../tests/st/testcase/llm_datadist/om_path/llm_model_buff.om")]
+        model_paths = [os.path.abspath("../tests/st/testcase/llm_engine/om_path/llm_model_buff.om")]
         model_config = ModelConfig()
         model_config.ge_options = {
             "ge.flowGraphMemMaxSize": "10000000"
@@ -332,7 +332,7 @@ class LlmEngineSt(unittest.TestCase):
         model_config.postprocess_input_dtypes = [DataType.DT_FLOAT]
         model_config.postprocess_output_nums = "1"
         model_options = model_config.gen_options()
-        llm_model = llm_engine.add_model([os.path.abspath("../tests/st/testcase/llm_datadist/om_path/llm_model_buff.om")],
+        llm_model = llm_engine.add_model([os.path.abspath("../tests/st/testcase/llm_engine/om_path/llm_model_buff.om")],
                                          model_options, "1.om")
         try:
             llm_engine.init(engine_options)
@@ -369,7 +369,7 @@ class LlmEngineSt(unittest.TestCase):
         model_config.page_attention_max_seq_len = 1024
         model_config.page_attention_single_block_size = 1024
         model_options = model_config.gen_options()
-        llm_model = llm_engine.add_model([os.path.abspath("../tests/st/testcase/llm_datadist/om_path/llm_model_buff.om")],
+        llm_model = llm_engine.add_model([os.path.abspath("../tests/st/testcase/llm_engine/om_path/llm_model_buff.om")],
                                          model_options)
         self.assertEqual(llm_engine.init(engine_options), LLMStatusCode.LLM_SUCCESS)
 
@@ -401,8 +401,8 @@ class LlmEngineSt(unittest.TestCase):
         model_config.pipeline_execution = False
         model_config.output_mapping = "mapping"
         model_options = model_config.gen_options()
-        llm_model = llm_engine.add_model([os.path.abspath("../tests/st/testcase/llm_datadist/om_path/llm_model_buff.om"),
-                                          os.path.abspath("../tests/st/testcase/llm_datadist/om_path/llm_model_buff.om")],
+        llm_model = llm_engine.add_model([os.path.abspath("../tests/st/testcase/llm_engine/om_path/llm_model_buff.om"),
+                                          os.path.abspath("../tests/st/testcase/llm_engine/om_path/llm_model_buff.om")],
                                          model_options)
         self.assertEqual(llm_engine.init(engine_options), LLMStatusCode.LLM_SUCCESS)
 
