@@ -500,7 +500,7 @@ Status FEGraphOptimizer::GraphFusionAfterJudge(ge::ComputeGraph& graph) const {
   return SUCCESS;
 }
 
-Status FEGraphOptimizer::HeavyFormatPropagate(ge::ComputeGraph& graph,
+Status FEGraphOptimizer::HeavyFormatPropagate(ge::ComputeGraph &graph,
                                               HeavyFormatPropagationPtr heavy_format_prop_ptr) {
   std::string opt_val;
   (void)ge::GetThreadLocalContext().GetOo().GetValue(kComLevelO1Opt, opt_val);

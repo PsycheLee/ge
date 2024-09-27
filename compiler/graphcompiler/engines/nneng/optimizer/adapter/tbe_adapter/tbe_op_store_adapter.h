@@ -160,12 +160,11 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
     std::unordered_map<int64_t, bool> failed_task_able_to_delete;
     std::unordered_map<uint64_t, OpKernelInfoPtr> task_kernel_info_map;
 
-    CompileTaskPara()
-      : task_num(0), is_fusion_check(false), compile_ret_map(nullptr), fusion_nodes_map(nullptr) {}
-    CompileTaskPara(uint64_t num)
-      : task_num(num), is_fusion_check(false), compile_ret_map(nullptr), fusion_nodes_map(nullptr) {}
+    CompileTaskPara() : task_num(0), is_fusion_check(false), compile_ret_map(nullptr), fusion_nodes_map(nullptr) {}
+    explicit CompileTaskPara(uint64_t num)
+        : task_num(num), is_fusion_check(false), compile_ret_map(nullptr), fusion_nodes_map(nullptr) {}
     CompileTaskPara(uint64_t num, bool fusion_check, CompileResultMap *ret_map, ScopeNodeIdMap *nodes_map)
-      : task_num(num), is_fusion_check(fusion_check), compile_ret_map(ret_map), fusion_nodes_map(nodes_map) {}
+        : task_num(num), is_fusion_check(fusion_check), compile_ret_map(ret_map), fusion_nodes_map(nodes_map) {}
   };
 
   bool ConvertCheckSupportResult(const ge::NodePtr &node, const std::string &reason,

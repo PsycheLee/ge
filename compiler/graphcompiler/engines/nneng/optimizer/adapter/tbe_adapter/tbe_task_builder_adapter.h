@@ -80,7 +80,7 @@ class TbeTaskBuilderAdapter : public TaskBuilderAdapter {
 
   void SetInputAddrFromDataBase(const size_t input_index, const int64_t &input_offset);
 
-  Status CheckArrayValue(const void *array[], int32_t x_array_size, int32_t num, const string& name) const;
+  Status CheckArrayValue(const void *array[], int32_t array_size, int32_t num, const string& name) const;
 
   Status CheckForForward(const void *args, const void *x[], int32_t x_array_size, const void *y[],
                          int32_t input_num, int32_t output_num) const;
