@@ -416,7 +416,7 @@ class Impl {
                                           std::vector<ge::NodePtr> &var_nodes) const;
   graphStatus GenerateVariableInitGraph(const std::vector<ge::NodePtr> &var_nodes,
                                         const std::vector<ge::NodePtr> &const_nodes, Graph &init_graph) const;
-  graphStatus GenerateVariableUpdateGraph(const std::vector<ge::NodePtr> &var_nodes, Graph &update_graph);
+  graphStatus GenerateVariableUpdateGraph(const std::vector<ge::NodePtr> &var_nodes, Graph &update_graph) const;
 
   NodePtr InsertOp(ComputeGraphPtr &compute_graph, const std::string &node_type,
                    const std::string &node_name,
@@ -1228,7 +1228,7 @@ graphStatus Impl::GenerateVariableInitGraph(const vector<ge::NodePtr> &var_nodes
 //     |         |    |   \     /         \      /     |
 //    if1       if2   |  assign_1         assign_2     |
 //                    +--------------------------------+
-graphStatus Impl::GenerateVariableUpdateGraph(const vector<ge::NodePtr> &var_nodes, Graph &update_graph) {
+graphStatus Impl::GenerateVariableUpdateGraph(const vector<ge::NodePtr> &var_nodes, Graph &update_graph) const {
   std::string update_graph_name = "var_update_graph";
   auto update_compute_graph = MakeShared<ComputeGraph>(update_graph_name);
   GE_ASSERT_NOTNULL(update_compute_graph);
