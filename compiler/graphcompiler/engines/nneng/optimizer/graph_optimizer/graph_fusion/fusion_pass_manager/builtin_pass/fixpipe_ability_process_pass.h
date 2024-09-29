@@ -16,19 +16,11 @@
 
 #ifndef FUSION_ENGINE_OPTIMIZER_GRAPH_OPTIMIZER_GRAPH_FUSION_FUSION_PASS_MANAGER_BUILTIN_PASS_FIXPIPE_ABILITY_PROCESS_PASS_H_
 #define FUSION_ENGINE_OPTIMIZER_GRAPH_OPTIMIZER_GRAPH_FUSION_FUSION_PASS_MANAGER_BUILTIN_PASS_FIXPIPE_ABILITY_PROCESS_PASS_H_
-
-#include <map>
 #include <queue>
-#include <stack>
-#include <string>
-#include <set>
-#include <unordered_set>
 #include <vector>
-
 #include "common/fe_log.h"
 #include "graph/anchor.h"
 #include "graph/compute_graph.h"
-#include "graph/debug/ge_attr_define.h"
 #include "graph/node.h"
 #include "graph/op_desc.h"
 #include "graph/ge_tensor.h"
@@ -49,10 +41,10 @@ class FixPipeAbilityProcessPass : public PatternFusionBasePass {
   Status Fusion(ge::ComputeGraph &graph, Mapping &mapping, std::vector<ge::NodePtr> &new_nodes) override;
 
  private:
-  static bool CheckMatmulNode(const ge::NodePtr &conv_node);
-  static bool CheckConv3DNode(const ge::NodePtr &conv_node);
-  static Status CheckCubeNode(ge::NodePtr &conv_node);
-  static Status SetConvFixpipeAbilityAttr(ge::NodePtr &conv_node);
+  static bool CheckMatmulNode(const ge::NodePtr &cube_node);
+  static bool CheckConv3DNode(const ge::NodePtr &cube_node);
+  static Status CheckCubeNode(ge::NodePtr &cube_node);
+  static Status SetConvFixpipeAbilityAttr(ge::NodePtr &cube_node);
 };
 }  // namespace fe
 

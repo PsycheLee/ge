@@ -22,6 +22,9 @@ namespace {
 const int32_t kDecimal = 10;
 const size_t kAicVersionSize = 3;
 constexpr const char* kShortSocVersionAscend310P = "Ascend310P";
+constexpr const char* kSocVersionAscend310 = "Ascend310";
+constexpr const char* kSocVersionAscend910 = "Ascend910";
+constexpr const char* kSocVersionAscend910A = "Ascend910A";
 constexpr const char* SOC_VERSION_HI3796CV300ES = "Hi3796CV300ES";
 constexpr const char* SOC_VERSION_HI3796CV300CS = "Hi3796CV300CS";
 constexpr const char* SOC_VERSION_SD3403 = "SD3403";
@@ -32,7 +35,7 @@ const std::unordered_set<std::string> kLhisiSocVersionSet = {SOC_VERSION_HI3796C
                                                              SOC_VERSION_SD3403};
 
 const std::unordered_set<std::string> kUnsupportDynamicShapeSocVersionSet = {
-        SOC_VERSION_ASCEND310, SOC_VERSION_SD3403,
+        kSocVersionAscend310, SOC_VERSION_SD3403,
         SOC_VERSION_HI3796CV300ES, SOC_VERSION_HI3796CV300CS
 };
 
@@ -92,9 +95,9 @@ Status PlatformUtils::Initialize(const std::map<string, string> &options) {
   if (iter != options.end() && !iter->second.empty()) {
     FE_LOGI("The value of [%s] from ge options is [%s].", ge::SOC_VERSION.c_str(), iter->second.c_str());
     soc_version_ = iter->second;
-    if (soc_version_ == fe::SOC_VERSION_ASCEND910) {
+    if (soc_version_ == fe::kSocVersionAscend910) {
       FE_LOGI("The soc_version is Ascend910, it will be replaced by Ascend910A.");
-      soc_version_ =  fe::SOC_VERSION_ASCEND910A;
+      soc_version_ =  fe::kSocVersionAscend910A;
     }
   } else {
     ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID,
@@ -607,6 +610,10 @@ bool PlatformUtils::IsDCSoc() const {
 
 bool PlatformUtils::IsLhisiSoc() const {
   return kLhisiSocVersionSet.count(soc_version_) != 0;
+}
+
+bool PlatformUtils::IsMiniSoc() const {
+  return soc_version_ == kSocVersionAscend310;
 }
 
 bool PlatformUtils::IsSocSupportDynamicShape() const {

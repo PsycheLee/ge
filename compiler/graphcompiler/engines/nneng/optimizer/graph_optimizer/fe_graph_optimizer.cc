@@ -500,7 +500,7 @@ Status FEGraphOptimizer::GraphFusionAfterJudge(ge::ComputeGraph& graph) const {
   return SUCCESS;
 }
 
-Status FEGraphOptimizer::HeavyFormatPropagate(ge::ComputeGraph& graph,
+Status FEGraphOptimizer::HeavyFormatPropagate(ge::ComputeGraph &graph,
                                               HeavyFormatPropagationPtr heavy_format_prop_ptr) {
   std::string opt_val;
   (void)ge::GetThreadLocalContext().GetOo().GetValue(kComLevelO1Opt, opt_val);
@@ -659,7 +659,7 @@ Status FEGraphOptimizer::OptimizeAfterStage1(ge::ComputeGraph &graph) {
     return status;
   }
 
-  if (PlatformUtils::Instance().GetSocVersion() != SOC_VERSION_ASCEND310) {
+  if (!PlatformUtils::Instance().IsMiniSoc()) {
     FE_LOGD("Optimizing after stage1 only takes effect for mini.");
     return SUCCESS;
   }

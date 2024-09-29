@@ -124,13 +124,13 @@ class MockMmpa : public fe::MmpaStubApi {
 void FeRunningEnv::InitBasicOptions(const std::map<string, string> &options) {
   options_.clear();
   ascend_options_.clear();
-  options_[ge::SOC_VERSION] = fe::SOC_VERSION_ASCEND910;
+  options_[ge::SOC_VERSION] = "Ascend910";
   options_[ge::AICORE_NUM] = "32";
   options_[ge::CORE_TYPE] = fe::AI_CORE_TYPE;
   options_[ge::PRECISION_MODE] = fe::ALLOW_FP32_TO_FP16;
 
   ge::AscendString key = ge::AscendString(ge::SOC_VERSION.c_str());
-  ascend_options_[key] = fe::SOC_VERSION_ASCEND910;
+  ascend_options_[key] = "Ascend910";
 
   key = ge::AscendString(ge::AICORE_NUM.c_str());
   ascend_options_[key] = "32";

@@ -191,10 +191,6 @@ constexpr const char* kFoldedWithDesc = "folded_with_desc";
 constexpr const char* kUnFolded = "unfolded";
 constexpr const char* kAttrOutputInplaceAbility = "_output_inplace_ability";
 
-constexpr const char* SOC_VERSION_ASCEND310 = "Ascend310";
-constexpr const char* SOC_VERSION_ASCEND910 = "Ascend910";
-constexpr const char* SOC_VERSION_ASCEND910A = "Ascend910A";
-
 constexpr const char* kInvalidPattern = "Opaque";
 constexpr const char* kMemoryCheck = "_memcheck";
 constexpr const char* kAippConfigPath = "aipp_config_path";
@@ -202,6 +198,9 @@ constexpr const char* kInfNan = "INF_NAN";
 const std::string kStrTrue = "true";
 const std::string kStrFalse = "false";
 const std::string kFixPipeOpt = "{\"fixpipe_fusion\":true}";
+
+// no usage for fe, keep it for op pass
+constexpr const char* SOC_VERSION_ASCEND310 = "Ascend310";
 
 constexpr const char* kFESingleOpScene = "_fe_single_op_scene";
 constexpr const char* kStrRangeLimit = "rangeLimit";

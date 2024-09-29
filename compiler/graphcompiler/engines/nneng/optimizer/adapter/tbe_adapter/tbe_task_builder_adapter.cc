@@ -837,11 +837,11 @@ void TbeTaskBuilderAdapter::AppendGlobalData(vector<void *> &device_addrs) {
   int64_t globalworkspace_type = 0;
   if (ge::AttrUtils::GetInt(op_desc_, kGlobalworkspaceSize, globalworkspace_size)) {
     (void)ge::AttrUtils::GetInt(op_desc_, kGlobalworkspaceType, globalworkspace_type);
-    FE_LOGD("Get Globalworkspace size[%ld] and type[%ld] from node[%s, %s]", globalworkspace_size,
-            globalworkspace_type, op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
+    FE_LOGD("Get Globalworkspace size[%ld] and type[%ld] from node[%s, %s]", globalworkspace_size, globalworkspace_type,
+            op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
     if (globalworkspace_size > 0) {
       uint8_t *globalworkspace_data_ptr = nullptr;
-      device_addrs.push_back((void*)globalworkspace_data_ptr);
+      device_addrs.push_back(static_cast<void *>(globalworkspace_data_ptr));
     }
   }
 }

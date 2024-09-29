@@ -55,15 +55,16 @@ private:
                         std::map<std::vector<int32_t>, std::vector<ge::NodePtr>> &concat_tile_inputs);
   bool GetFusionNodes(const ge::InDataAnchorPtr &in_data_anchor,
                       std::map<std::vector<int32_t>, std::vector<ge::NodePtr>> &concat_tile_inputs);
-  void GetTileFusionNodes(const ge::NodePtr &node, std::map<std::vector<int32_t>, std::vector<ge::NodePtr>> &concat_tile_inputs);
-  bool GetTileBroadcastDims(const ge::NodePtr &tile_node, std::vector<int32_t> &tile_broadcast_dims);
+  void GetTileFusionNodes(const ge::NodePtr &tile_node,
+                          std::map<std::vector<int32_t>, std::vector<ge::NodePtr>> &concat_tile_inputs);
+  bool GetTileBroadcastDims(const ge::NodePtr &tile_node, std::vector<int32_t> &tile_broadcast_dims) const;
   bool CheckTileBroadcastDimsAndInputShape(const std::vector<int64_t> &input_shape,
-                                    const std::vector<int32_t> &tile_broadcast_dims);
-  Status RemoveInputEdges(vector<ge::NodePtr> &src_nodes, vector<ge::NodePtr> &dst_nodes);
-  Status RemoveConcatEdges(const ge::NodePtr &concat_node, vector<ge::NodePtr> &input_nodes);
+                                           const std::vector<int32_t> &tile_broadcast_dims) const;
+  Status RemoveInputEdges(vector<ge::NodePtr> &src_nodes, vector<ge::NodePtr> &dst_nodes) const;
+  Status RemoveConcatEdges(const ge::NodePtr &concat_node, vector<ge::NodePtr> &input_nodes) const;
   Status DoFusion(ge::NodePtr &concat_node, ge::ComputeGraph &graph,
                   std::map<std::vector<int32_t>, std::vector<ge::NodePtr>> &concat_tile_inputs);
-  Status AddConcatEdges(const ge::NodePtr &concat_node, vector<ge::NodePtr> &input_nodes);
+  Status AddConcatEdges(const ge::NodePtr &concat_node, vector<ge::NodePtr> &input_nodes) const;
   Status InsertConcatOp(ge::OpDescPtr &new_concat_op_desc, const vector<ge::NodePtr> &inputs,
                         ge::NodePtr &tile_node);
   Status DoTileFusion(const ge::NodePtr &concat_node,
@@ -71,14 +72,14 @@ private:
                       const std::vector<std::vector<ge::NodePtr>> &sorted_nodes,
                       std::vector<std::pair<int32_t, ge::NodePtr>> &concat_node_peer_output_nodes);                                          
   bool GetConcatDim(const ge::NodePtr &concat_node, const int32_t &indx);
-  Status ParseConcatNode(const ge::NodePtr &node);
+  Status ParseConcatNode(const ge::NodePtr &concat_node);
   Status ReplaceConcatNodeAddOutputs(ge::OpDescPtr &replace_concat_node, const ge::NodePtr &concat_node,
                                      bool &is_only_op,
                                      std::vector<ge::OutDataAnchorPtr> &concat_node_peer_output_anchors,
-                                     std::vector<ge::InDataAnchorPtr> &concat_node_peer_input_anchors);
-  Status RelinkReplaceConcatNode(const ge::NodePtr &node,
-          std::vector<ge::OutDataAnchorPtr> &concat_node_peer_output_anchors,
-          std::vector<ge::InDataAnchorPtr> &concat_node_peer_input_anchors);
+                                     std::vector<ge::InDataAnchorPtr> &concat_node_peer_input_anchors) const;
+  Status RelinkReplaceConcatNode(const ge::NodePtr &replace_concat_node,
+                                 std::vector<ge::OutDataAnchorPtr> &concat_node_peer_output_anchors,
+                                 std::vector<ge::InDataAnchorPtr> &concat_node_peer_input_anchors) const;
   Status GetShapeLimited(const ge::DataType &data_type);
   bool GetConcatConstantNode(const ge::NodePtr &concat_node, int32_t &indx);
   Status RemoveTileEdge(vector<ge::NodePtr> &src_nodes, vector<ge::NodePtr> &dst_nodes,
@@ -90,28 +91,27 @@ private:
   bool IsValidTileNode(const ge::NodePtr &tile_node, std::vector<int32_t> &tile_broadcast_dims);
   bool IsNeedToFusion(std::map<std::vector<int32_t>, std::vector<ge::NodePtr>> &concat_tile_inputs,
                       std::vector<std::vector<ge::NodePtr>> &sorted_nodes);
-  Status UpdateConcatTileTensor(ge::OpDescPtr &new_concat_op_desc, ge::NodePtr &tile_node,
-                                const int64_t &concat_shape, const int64_t &concat_ori_shape,
-                                ge::GeTensorDesc &tile_input_output_tensor);
-  Status GetConcatValueByConcatdim(const vector<ge::NodePtr> &inputs,
-                                   int64_t &concat_shape_dim, int64_t &concat_ori_shape_dim,
-                                   ge::OpDescPtr &new_concat_op_desc);
+  Status UpdateConcatTileTensor(ge::OpDescPtr &new_concat_op_desc, ge::NodePtr &tile_node, const int64_t &concat_shape,
+                                const int64_t &concat_ori_shape, ge::GeTensorDesc &tile_input_output_tensor) const;
+  Status GetConcatValueByConcatdim(const vector<ge::NodePtr> &inputs, int64_t &concat_shape_dim,
+                                   int64_t &concat_ori_shape_dim, ge::OpDescPtr &new_concat_op_desc) const;
   Status DoAddTileEdges(ge::NodePtr &tile_node, ge::NodePtr &new_concat_node,
                         std::vector<ge::NodePtr> &tile_inputs);
   Status DoReplaceConcatFusion(ge::NodePtr &concat_node, ge::OpDescPtr &replace_concat,
                                ge::ComputeGraph &graph,
                                std::vector<std::pair<int32_t, ge::NodePtr>> &concat_node_peer_output_nodes,
                                std::vector<ge::InDataAnchorPtr> &concat_node_peer_input_anchors);
-  
+
   Status GetConcatOriginInputInfo(const ge::NodePtr &concat_node,
-  std::vector<std::pair<int32_t, std::pair<ge::OutDataAnchorPtr, ge::GeTensorDescPtr>>> &concat_node_peer_output_info);
+                                  std::vector<std::pair<int32_t, std::pair<ge::OutDataAnchorPtr, ge::GeTensorDescPtr>>>
+                                      &concat_node_peer_output_info) const;
 
   Status ReplaceConcatNodeAddInputs(const ge::NodePtr &concat_node,
       ge::OpDescPtr &replace_concat_node, std::vector<std::pair<int32_t, ge::NodePtr>> &concat_node_peer_output_nodes,
       std::vector<ge::OutDataAnchorPtr> &concat_node_peer_output_anchors);
   void GetSortedTiledNodes(std::vector<std::vector<ge::NodePtr>> &sorted_nodes,
-                           const std::vector<pair<int32_t, ge::NodePtr>> &tmp_nodes);
-  
+                           const std::vector<pair<int32_t, ge::NodePtr>> &tmp_nodes) const;
+
   void SortContinuityTileNodes(std::vector<ge::NodePtr> &tile_nodes,
                                std::vector<std::vector<ge::NodePtr>> &sorted_nodes);
   

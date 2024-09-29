@@ -26,9 +26,9 @@ namespace fe {
  *  @param   [in/out] output_map       map to recorde outputs's name
  *  @return  SUCCESS or FAILED
  */
-void DumpOpInfoTensor(std::vector<te::TbeOpParam> &puts, std::string &debug_str);
+void DumpOpInfoTensor(const std::vector<te::TbeOpParam> &op_params, std::string &debug_str);
 
-void DumpOpInfo(te::TbeOpInfo &op_info);
+void DumpOpInfo(const te::TbeOpInfo &op_info);
 
 void DumpL1Attr(const ge::Node *node);
 

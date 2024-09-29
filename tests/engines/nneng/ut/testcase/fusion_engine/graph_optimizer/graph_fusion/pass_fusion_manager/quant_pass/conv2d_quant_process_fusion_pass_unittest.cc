@@ -48,7 +48,7 @@ class UTEST_CONV2D_QUANT_PROCESS_FUSION : public testing::Test {
  *          dequant
  */
 TEST_F(UTEST_CONV2D_QUANT_PROCESS_FUSION, Fusion_1) {
-  PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::IsaArchVersion)] = static_cast<int64_t>(ISAArchVersion::EN_ISA_ARCH_V220);
+  PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::IsaArchVersion)] = static_cast<int64_t>(ISAArchVersion::EN_ISA_ARCH_V200);
   PlatformUtils::Instance().soc_version_ = "Ascend310P3";
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
   //创建待融合网络
@@ -129,7 +129,7 @@ TEST_F(UTEST_CONV2D_QUANT_PROCESS_FUSION, Fusion_1) {
   PlatformUtils::Instance().soc_version_ = "Ascend310P3";
   status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
   EXPECT_EQ(fe::SUCCESS, status);
-  PlatformUtils::Instance().short_soc_version_ = "Ascend910B";
+  PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::IsaArchVersion)] = static_cast<int64_t>(ISAArchVersion::EN_ISA_ARCH_V220);
   status = PassManager::Run(*graph, passes, ops_kernel_info_store_);
   EXPECT_EQ(fe::SUCCESS, status);
   EXPECT_EQ(pass1.aipp_with_first_conv_type_, AIPPFirstConvType::NONE_TYPE);

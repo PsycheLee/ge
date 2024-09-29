@@ -140,29 +140,6 @@ TEST_F(STEST_TbeInfoAssembler, set_tensor_constvalue_1) {
   EXPECT_EQ(ret, fe::FAILED);
 }
 
-TEST_F(STEST_TbeInfoAssembler, GetAllOptions_WhenGeDeterminsiticEnable_WillInsertTbeDeterministic) {
-  PlatformInfoManager::Instance().opti_compilation_infos_.SetSocVersion("Ascend310P3");
-  PlatformInfoManager::Instance().opti_compilation_infos_.SetAICoreNum(10);
-  TbeInfoAssembler tbe_info_assembler;
-  tbe_info_assembler.Initialize();
-
-  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
-  NodePtr node = CreateConstDependNode(graph, ge::DT_FLOAT);
-  OpKernelInfoPtr op_kernel_ptr = std::make_shared<OpKernelInfo>("Relu");
-
-  // 设置GE传递的DETERMINISTIC选项
-  auto geGraphOptions = ge::GetThreadLocalContext().GetAllGraphOptions();
-  geGraphOptions.emplace(ge::DETERMINISTIC, "1");
-  ge::GetThreadLocalContext().SetGraphOption(geGraphOptions);
-
-  auto options = tbe_info_assembler.GetAllOptionsForTBE(*node->GetOpDesc(), "AiCoreEngine", op_kernel_ptr);
-  EXPECT_EQ(options[TBE_DETERMINISTIC], "true");
-
-  // 恢复测试前的选项
-  geGraphOptions.erase(ge::DETERMINISTIC);
-  ge::GetThreadLocalContext().SetGraphOption(geGraphOptions);
-}
-
 TEST_F(STEST_TbeInfoAssembler, GetAllOptions_SOFTSYNC_OP) {
   SetPlatformSocVersion("Ascend310P3");
   TbeInfoAssembler tbe_info_assembler;

@@ -74,6 +74,8 @@ class PlatformUtils {
 
   bool IsLhisiSoc() const;
 
+  bool IsMiniSoc() const;
+
   bool IsSocSupportDynamicShape() const;
 
   const std::vector<uint32_t> &GetVirTypeList() const;
