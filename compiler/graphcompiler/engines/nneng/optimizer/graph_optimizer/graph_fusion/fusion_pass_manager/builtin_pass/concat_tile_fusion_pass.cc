@@ -701,6 +701,8 @@ Status ConcatTileFusionPass::ParseConcatNode(const ge::NodePtr &concat_node) {
     int32_t indx = 0;
     FE_LOGD("Node[%s, %s] without concat_dim attr", concat_node->GetNamePtr(), concat_node->GetTypePtr());
     FE_CHECK(!GetConcatConstantNode(concat_node, indx), FE_LOGW("Can't find const node"), return NOT_CHANGED);
+    FE_CHECK(CheckControlEdge(concat_dim_input_node_),
+            FE_LOGW("Concat node's concat_dim with conctrl edges, Coundn't be supported"), return NOT_CHANGED);
     if (!GetConcatDim(concat_node, indx)) {
       return NOT_CHANGED;
     }
