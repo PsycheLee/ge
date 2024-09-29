@@ -96,7 +96,7 @@ target_link_libraries(att_st PRIVATE
         Boost::boost
         att
         ascend_ir
-        ascir
+        ascir_ops_headers
         register
         graph graph_base gert
         exe_graph

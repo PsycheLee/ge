@@ -105,7 +105,7 @@ target_link_libraries(att_ut PRIVATE
         GTest::gtest GTest::gmock GTest::gtest_main -lgcov
         att
         ascend_ir
-        ascir
+        ascir_ops_headers
         symengine
         Boost::boost
         register
