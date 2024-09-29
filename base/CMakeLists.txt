@@ -482,6 +482,7 @@ set(STUB_HEADER_LIST
     ${AIR_CODE_DIR}/base/common/error_tracking/error_tracking.h
     ${AIR_CODE_DIR}/base/common/omg_util.h
     ${AIR_CODE_DIR}/base/common/op_tiling/op_tiling_rt2.h
+    ${AIR_CODE_DIR}/base/common/op_tiling/tiling_memcheck.h
     ${AIR_CODE_DIR}/base/common/plugin/opp_so_manager.h
     ${AIR_CODE_DIR}/base/common/plugin/runtime_plugin_loader.h
     ${AIR_CODE_DIR}/base/common/tbe_handle_store/bin_register_utils.h

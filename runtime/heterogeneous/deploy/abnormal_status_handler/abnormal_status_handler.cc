@@ -587,11 +587,9 @@ Status AbnormalStatusHandler::GetFilePath(std::string &config_dir,
 Status AbnormalStatusHandler::GetMonitorFilePath(std::string &file_path) {
   if (Configurations::GetInstance().IsServer()) {
     GELOGI("AbnormalStatusMonitor, try get resource config path, on server");
-    if (GetFilePath(file_path, kResourceConfigPath) == SUCCESS) {
-      GELOGI("AbnormalStatusMonitor, get resource config path[%s] success",
-          file_path.c_str());
-      return SUCCESS;
-    }
+    GE_CHK_STATUS_RET(Configurations::GetResourceConfigPath(file_path), "Failed to get resource file");
+    GELOGI("AbnormalStatusMonitor, get resource config path[%s] success", file_path.c_str());
+    return SUCCESS;
   } else {
     GELOGI("AbnormalStatusMonitor, try get helper res file path, not on server");
     std::string path;

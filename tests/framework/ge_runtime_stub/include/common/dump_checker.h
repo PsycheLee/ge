@@ -24,6 +24,9 @@
 using OpMappingInfo = toolkit::aicpu::dump::OpMappingInfo;
 using DumpTask = toolkit::aicpu::dump::Task;
 using DumpData = toolkit::aicpu::dump::DumpData;
+constexpr uint32_t kModelName = 2U;
+constexpr uint32_t kModelId = 3U;
+constexpr uint32_t kStepIdAddr = 4U;
 
 namespace ge {
 
@@ -44,6 +47,10 @@ class DumpChecker {
     const std::string proto_info(opMappingInfoStr, static_cast<uint64_t>(length));
     OpMappingInfo op_mapping_info;
     GE_ASSERT_TRUE(op_mapping_info.ParseFromString(proto_info));
+    if (op_mapping_info.step_id_case() == kStepIdAddr) {
+      global_step_id_ = *static_cast<uint32_t*>(ge::ValueToPtr(op_mapping_info.step_id_addr()));
+      GELOGI("Set global_step_id_: %u.", global_step_id_);
+    }
 
     if (op_mapping_info.flag() == 1U) {
       load_op_mapping_infos_.emplace_back(op_mapping_info, need_unload);
@@ -69,6 +76,8 @@ class DumpChecker {
   void ClearAllOpMappingInfos() {
     load_op_mapping_infos_.clear();
     unload_op_mapping_infos_.clear();
+    GELOGI("Clear OpMappingInfo success, loadMap size: %u, unloadMap size: %u", load_op_mapping_infos_.size(),
+      unload_op_mapping_infos_.size());
   }
 
   uint32_t GetOpMappingInfoTaskSize(const std::string op_name) {
@@ -89,7 +98,8 @@ class DumpChecker {
 
   std::string GetModelName(const std::string op_name) {
     OpMappingInfo op_mapping_info;
-    if (GetOpMappingInfoByOpName(op_name, op_mapping_info) == ge::SUCCESS) {
+    if ((GetOpMappingInfoByOpName(op_name, op_mapping_info) == ge::SUCCESS) &&
+      (op_mapping_info.model_name_param_case() == kModelName)) {
       return op_mapping_info.model_name();
     }
     return std::string();
@@ -97,10 +107,15 @@ class DumpChecker {
 
   uint32_t GetModelId(const std::string op_name) {
     OpMappingInfo op_mapping_info;
-    if (GetOpMappingInfoByOpName(op_name, op_mapping_info) == ge::SUCCESS) {
+    if ((GetOpMappingInfoByOpName(op_name, op_mapping_info) == ge::SUCCESS) &&
+      (op_mapping_info.model_id_param_case() == kModelId)) {
       return op_mapping_info.model_id();
     }
     return UINT32_MAX;
+  }
+
+  uint32_t GetStepId() {
+    return global_step_id_;
   }
 
   std::string GetDumpStep(const std::string op_name) {
@@ -205,6 +220,30 @@ class DumpChecker {
       }
     }
     return UINT64_MAX;
+  }
+
+  uint64_t GetTaskInputSize(const std::string op_name) {
+    for (auto &load_op_mapping_info : load_op_mapping_infos_) {
+      for (int32_t id = 0; id < load_op_mapping_info.op_mapping_info.task_size(); id++) {
+        const DumpTask &task = load_op_mapping_info.op_mapping_info.task(id);
+        if ((task.op().op_name() == op_name) && (task.input().size() > 0)) {
+          return task.input().size();
+        }
+      }
+    }
+    return 0UL;
+  }
+
+  uint64_t GetTaskOutputSize(const std::string op_name, const int32_t output_id) {
+    for (auto &load_op_mapping_info : load_op_mapping_infos_) {
+      for (int32_t id = 0; id < load_op_mapping_info.op_mapping_info.task_size(); id++) {
+        const DumpTask &task = load_op_mapping_info.op_mapping_info.task(id);
+        if ((task.op().op_name() == op_name) && (task.output().size() > 0)) {
+          return task.output().size();
+        }
+      }
+    }
+    return 0UL;
   }
 
   uint64_t GetTaskWorkspaceAddr(const std::string op_name, const int32_t workspace_id) {
@@ -339,6 +378,7 @@ class DumpChecker {
  private:
   std::vector<OpMappingInfoWithFlag> load_op_mapping_infos_;
   std::vector<OpMappingInfo> unload_op_mapping_infos_;
+  uint32_t global_step_id_{UINT32_MAX};
 };
 
 class DumpCheckRuntimeStub : public RuntimeStub {

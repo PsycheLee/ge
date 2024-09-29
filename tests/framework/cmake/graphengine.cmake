@@ -137,8 +137,6 @@ file(GLOB_RECURSE GE_SUB_ENGINE_SRCS CONFIGURE_DEPENDS
 list(REMOVE_ITEM GE_SRCS
     ${NN_ENGINE_SRC}
     ${AIR_CODE_DIR}/compiler/offline/main.cc
-    ${AIR_CODE_DIR}/runtime/v1/hybrid/hybrid_davinci_model_stub.cc
-    ${AIR_CODE_DIR}/runtime/v1/single_op/single_op_stub.cc
 )
 
 list(APPEND GE_SRCS ${GE_SUB_ENGINE_SRCS})

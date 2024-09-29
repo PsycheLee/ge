@@ -15,6 +15,7 @@
 #include "common/utils/deploy_location.h"
 #include "common/utils/process_utils.h"
 #include "common/checker.h"
+#include "framework/common/ge_types.h"
 #include "graph/ge_context.h"
 #include "utils/file_utils.h"
 
@@ -220,16 +221,24 @@ const std::vector<NodeConfig> &Configurations::GetRemoteNodeConfigs() const {
   return information_.remote_node_config_list;
 }
 
-Status Configurations::GetResourceConfigPath(std::string &config_dir) const {
+Status Configurations::GetResourceConfigPath(std::string &config_dir) {
+  std::string resource_path;
   char_t file_path[kMaxPathLen]{};
   const int32_t ret = mmGetEnv(kResourceConfigPath, file_path, kMaxPathLen);
-  GE_CHK_BOOL_RET_STATUS(ret == EN_OK, ACL_ERROR_GE_PARAM_INVALID, "Env RESOURCE_CONFIG_PATH doesn't exist.");
-  const std::string real_path = RealPath(file_path);
+  if (ret != EN_OK) {
+    (void)ge::GetContext().GetOption(RESOURCE_CONFIG_PATH, resource_path);
+    GE_CHK_BOOL_RET_STATUS(!resource_path.empty(), ACL_ERROR_GE_PARAM_INVALID,
+                           "Env RESOURCE_CONFIG_PATH or option[%s] doesn't exist.", RESOURCE_CONFIG_PATH);
+    GEEVENT("Get config dir[%s] success from option[%s]", resource_path.c_str(), RESOURCE_CONFIG_PATH);
+  } else {
+    resource_path = file_path;
+    GEEVENT("Get config dir[%s] success from env[%s]", file_path, kResourceConfigPath);
+  }
+  const std::string real_path = RealPath(resource_path.c_str());
   GE_CHK_BOOL_RET_STATUS(!real_path.empty(),
                          ACL_ERROR_GE_PARAM_INVALID,
-                         "The path[%s] of env[%s] is invalid", file_path, kResourceConfigPath);
-  config_dir = file_path;
-  GEEVENT("Get config dir[%s] success from env[%s]", file_path, kResourceConfigPath);
+                         "The path[%s] is invalid", resource_path.c_str());
+  config_dir = resource_path;
   return SUCCESS;
 }
 
@@ -251,8 +260,10 @@ const NodeConfig &Configurations::GetLocalNode() const {
   return information_.node_config;
 }
 
-bool Configurations::IsServer() const {
-  return std::getenv(kResourceConfigPath) != nullptr;
+bool Configurations::IsServer() {
+  std::string resource_path;
+  (void)ge::GetContext().GetOption(RESOURCE_CONFIG_PATH, resource_path);
+  return (std::getenv(kResourceConfigPath) != nullptr) || (!resource_path.empty());
 }
 
 bool Configurations::IsExistRankTable() {
