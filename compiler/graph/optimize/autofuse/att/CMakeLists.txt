@@ -30,8 +30,13 @@ add_compile_options(-std=c++17)
 add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
 
 SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR})
-SET(INSTALL_BASE_DIR "/usr/local/Ascend/latest/opensdk/opensdk")
+if (DEFINED DEFINE_ASCIR OR DEFINED RUN_TEST)
+    add_subdirectory(${TOP_DIR}/base/metadef)
+endif ()
 
+if (NOT DEFINED INSTALL_BASE_DIR)
+    SET(INSTALL_BASE_DIR "/home/jenkins/Ascend/ascend-toolkit/latest/opensdk/opensdk")
+endif()
 if (NOT DEFINED CMAKE_MODULE_PATH)
     set(CMAKE_MODULE_PATH
         ${ASCEND_3RD_LIB_PATH}/cmake/modules
@@ -51,6 +56,7 @@ include(CMakePrintHelpers)
 message(STATUS "Variables in Att project:")
 cmake_print_variables(CMAKE_PREFIX_PATH)
 cmake_print_variables(INSTALL_BASE_DIR)
+cmake_print_variables(ENABLE_OPEN_SRC)
 
 find_package(SymEngine CONFIG REQUIRED)
 find_package(Boost CONFIG REQUIRED)

@@ -31,7 +31,7 @@ file(GLOB SOURCES
     testcase/gen_model_info/parser/*.cpp
     testcase/gen_model_info/pass/*.cpp
     testcase/gen_model_info/*.cpp
-    #testcase/ascir/*.cpp
+    testcase/ascir/*.cpp
     )
 else()
 file(GLOB SOURCES
@@ -106,11 +106,10 @@ target_link_libraries(att_ut PRIVATE
         att
         ascend_ir
         ascir
-        ascir_builtin_ops
         symengine
         Boost::boost
         register
-        graph graph_base gert
+        graph graph_base gert error_manager
         exe_graph
         json
         )

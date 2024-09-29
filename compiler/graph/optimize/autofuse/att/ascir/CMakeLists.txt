@@ -1,4 +1,3 @@
-#add_subdirectory(meta)
 add_subdirectory(generator)
 
 add_library(ascir INTERFACE)

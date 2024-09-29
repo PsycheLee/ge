@@ -15,14 +15,13 @@
  */
 #include "ascir_register.h"
 #include "graph/types.h"
-#include "graph/tensor.h"
-
+namespace ge {
 namespace ascir {
 EXPORT_GENERATOR()
 
 // todo: to be deleted，无输入节点需要图提供特别的接口
 REG_ASC_IR_START_NODE(Data);
-REG_ASC_IR_START_NODE(Constant).Attr<float>("value");
+REG_ASC_IR_START_NODE(Constant);
 REG_ASC_IR_START_NODE(Workspace);
 REG_ASC_IR_START_NODE(TbufData);
 REG_ASC_IR_1IO(Output);
@@ -48,11 +47,7 @@ END_OPS(Nop)
 }
  */
 REG_ASC_IR_1IO(Nop).UseFirstInputDataType();
-REG_ASC_IR_1IO(Cast)
-    .Attr<ge::DataType>("dst_type")
-    .InferDataType([](const AscIrDef &def, std::stringstream &ss) {
-      ss << "  op.y.dtype = dst_type;" << std::endl;
-    });
+REG_ASC_IR_1IO(Cast);
 
 REG_ASC_IR_1IO(Abs).UseFirstInputDataType().UseFirstInputView();
 REG_ASC_IR_1IO(Exp).UseFirstInputDataType().UseFirstInputView();
@@ -71,9 +66,10 @@ REG_ASC_IR_2I1O(Muls).UseFirstInputDataType().UseFirstInputView();
 REG_ASC_IR_2I1O(MatMul).UseFirstInputDataType();
 
 REG_ASC_IR(FlashSoftmax)
-    .Inputs({"x1", "x2", "x3"})
+.Inputs({"x1", "x2", "x3"})
     .Outputs({"y1", "y2", "y3"})
     .UseFirstInputDataType();
 REG_ASC_IR_2I1O(Dropout).UseFirstInputDataType();
 REG_ASC_IR_2I1O(Select).UseFirstInputDataType();
 }  // namespace ascir
+}

@@ -376,7 +376,7 @@ void FaAfterApiInfo(ge::AscGraph &graph) {
 
   auto load1 = graph.FindNode("load1");
   load1->attr.api.type = ge::ApiType::API_TYPE_COMPUTE;
-  load1->attr.api.unit = ge::ComputeUnit::UNIT_MTE;
+  load1->attr.api.unit = ge::ComputeUnit::UNIT_NONE;
 
   auto pse = graph.FindNode("pse");
   pse->attr.api.type = ge::ApiType::API_TYPE_BUFFER;
@@ -384,7 +384,7 @@ void FaAfterApiInfo(ge::AscGraph &graph) {
 
   auto loadPse = graph.FindNode("loadPse");
   loadPse->attr.api.type = ge::ApiType::API_TYPE_BUFFER;
-  loadPse->attr.api.unit = ge::ComputeUnit::UNIT_MTE;
+  loadPse->attr.api.unit = ge::ComputeUnit::UNIT_NONE;
 
   auto castPse = graph.FindNode("castPse");
   castPse->attr.api.type = ge::ApiType::API_TYPE_COMPUTE;
@@ -408,7 +408,7 @@ void FaAfterApiInfo(ge::AscGraph &graph) {
 
   auto loadAttenMask = graph.FindNode("loadAttenMask");
   loadAttenMask->attr.api.type = ge::ApiType::API_TYPE_COMPUTE;
-  loadAttenMask->attr.api.unit = ge::ComputeUnit::UNIT_MTE;
+  loadAttenMask->attr.api.unit = ge::ComputeUnit::UNIT_NONE;
 
   auto select = graph.FindNode("select");
   select->attr.api.type = ge::ApiType::API_TYPE_COMPUTE;
@@ -428,7 +428,7 @@ void FaAfterApiInfo(ge::AscGraph &graph) {
 
   auto storeSoftmaxMax = graph.FindNode("storeSoftmaxMax");
   storeSoftmaxMax->attr.api.type = ge::ApiType::API_TYPE_COMPUTE;
-  storeSoftmaxMax->attr.api.unit = ge::ComputeUnit::UNIT_MTE;
+  storeSoftmaxMax->attr.api.unit = ge::ComputeUnit::UNIT_NONE;
 
   auto softmaxMax = graph.FindNode("softmaxMax");
   softmaxMax->attr.api.type = ge::ApiType::API_TYPE_BUFFER;
@@ -440,7 +440,7 @@ void FaAfterApiInfo(ge::AscGraph &graph) {
 
   auto loadDropMask = graph.FindNode("loadDropMask");
   loadDropMask->attr.api.type = ge::ApiType::API_TYPE_COMPUTE;
-  loadDropMask->attr.api.unit = ge::ComputeUnit::UNIT_MTE;
+  loadDropMask->attr.api.unit = ge::ComputeUnit::UNIT_NONE;
 
   auto dropout = graph.FindNode("dropout");
   dropout->attr.api.type = ge::ApiType::API_TYPE_BUFFER;
@@ -452,7 +452,7 @@ void FaAfterApiInfo(ge::AscGraph &graph) {
 
   auto storeVec1Res = graph.FindNode("storeVec1Res");
   storeVec1Res->attr.api.type = ge::ApiType::API_TYPE_COMPUTE;
-  storeVec1Res->attr.api.unit = ge::ComputeUnit::UNIT_MTE;
+  storeVec1Res->attr.api.unit = ge::ComputeUnit::UNIT_NONE;
 
   auto value = graph.FindNode("value");
   value->attr.api.type = ge::ApiType::API_TYPE_BUFFER;
@@ -464,7 +464,7 @@ void FaAfterApiInfo(ge::AscGraph &graph) {
 
   auto load2 = graph.FindNode("load2");
   load2->attr.api.type = ge::ApiType::API_TYPE_COMPUTE;
-  load2->attr.api.unit = ge::ComputeUnit::UNIT_MTE;
+  load2->attr.api.unit = ge::ComputeUnit::UNIT_NONE;
 
   auto addResOut = graph.FindNode("addResOut");
   addResOut->attr.api.type = ge::ApiType::API_TYPE_BUFFER;
@@ -472,7 +472,7 @@ void FaAfterApiInfo(ge::AscGraph &graph) {
 
   auto loadAddResOut = graph.FindNode("loadAddResOut");
   loadAddResOut->attr.api.type = ge::ApiType::API_TYPE_COMPUTE;
-  loadAddResOut->attr.api.unit = ge::ComputeUnit::UNIT_MTE;
+  loadAddResOut->attr.api.unit = ge::ComputeUnit::UNIT_NONE;
 
   auto mulRes = graph.FindNode("mulRes");
   mulRes->attr.api.type = ge::ApiType::API_TYPE_COMPUTE;
@@ -492,7 +492,7 @@ void FaAfterApiInfo(ge::AscGraph &graph) {
 
   auto store = graph.FindNode("store");
   store->attr.api.type = ge::ApiType::API_TYPE_COMPUTE;
-  store->attr.api.unit = ge::ComputeUnit::UNIT_MTE;
+  store->attr.api.unit = ge::ComputeUnit::UNIT_NONE;
 
   auto buf = graph.FindNode("buf");
   buf->attr.api.type = ge::ApiType::API_TYPE_BUFFER;
