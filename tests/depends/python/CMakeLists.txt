@@ -25,7 +25,7 @@ target_include_directories(llm_wrapper PRIVATE
         ${METADEF_DIR}/inc/external
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
-        ${AIR_CODE_DIR}/runtime/llm_engine/inc/external
+        ${AIR_CODE_DIR}/inc/external/llm_datadist
         ${AIR_CODE_DIR}
         ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
         ${AIR_CODE_DIR}/runtime/heterogeneous
@@ -33,14 +33,13 @@ target_include_directories(llm_wrapper PRIVATE
         ${AIR_CODE_DIR}/runtime/deploy/deployer/device_mgr
         ${CMAKE_BINARY_DIR}/proto/ge
         ${CMAKE_BINARY_DIR}/proto/ge/proto
-        ${AIR_CODE_DIR}/runtime/llm_engine
-        ${AIR_CODE_DIR}/runtime/llm_engine/flow_func
-        ${AIR_CODE_DIR}/runtime/llm_engine/common
-        ${AIR_CODE_DIR}/runtime/llm_engine/prompt
-        ${AIR_CODE_DIR}/runtime/llm_engine/decoder
-        ${AIR_CODE_DIR}/runtime/llm_engine/priority_schedule
-        ${AIR_CODE_DIR}/runtime/llm_engine/inc
-        ${AIR_CODE_DIR}/tests/depends/llm_engine/src
+        ${AIR_CODE_DIR}/runtime/llm_datadist
+        ${AIR_CODE_DIR}/runtime/llm_datadist/flow_func
+        ${AIR_CODE_DIR}/runtime/llm_datadist/common
+        ${AIR_CODE_DIR}/runtime/llm_datadist/prompt
+        ${AIR_CODE_DIR}/runtime/llm_datadist/decoder
+        ${AIR_CODE_DIR}/runtime/llm_datadist/priority_schedule
+        ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
 )
 
 target_link_libraries(llm_wrapper PRIVATE
