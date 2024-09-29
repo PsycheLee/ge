@@ -103,6 +103,7 @@ void RunGraphAsyncCallback(ge::Status ret, uint64_t session_id, uint32_t graph_i
   if (callback != nullptr) {
     callback(ret, outputs);
   }
+  GELOGI("run graph async finished, session_id: %lu, graph_id: %u, result=%u", session_id, graph_id, ret);
 }
 }  // namespace
 
@@ -341,7 +342,7 @@ Status GEFinalize() {
   GRAPH_PROFILING_REG(gert::GeProfInfoType::kGEFinalize);
   // check init status
   if (!g_ge_initialized) {
-    GELOGW("[FINAL][FINAL]GEFinalize is called before GEInitialize");
+    GELOGW("[FINAL]GEFinalize is called before GEInitialize");
     return SUCCESS;
   }
   std::lock_guard<std::mutex> lock(g_ge_release_mutex);
