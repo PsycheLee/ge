@@ -650,23 +650,23 @@ ge::Status BuildFftsPlusAicpuNodeDef(const ge::OpDescPtr &op_desc_ptr,
 }
 
 ge::OpDescPtr CreateConstNode(const int insertPosition) {
-  ge::GeTensorPtr tensor = MakeShared<ge::GeTensor>();
+  ge::GeTensorPtr op_tensor = MakeShared<ge::GeTensor>();
   auto shape = ge::GeShape(std::vector<int64_t>({kConstdim}));
-  tensor->MutableTensorDesc().SetDataType(ge::DT_INT32);
-  tensor->MutableTensorDesc().SetFormat(ge::FORMAT_ND);
-  tensor->MutableTensorDesc().SetShape(shape);
-  tensor->MutableTensorDesc().SetOriginDataType(ge::DT_INT32);
-  tensor->MutableTensorDesc().SetOriginFormat(ge::FORMAT_ND);
-  tensor->MutableTensorDesc().SetOriginShape(shape);
+  op_tensor->MutableTensorDesc().SetDataType(ge::DT_INT32);
+  op_tensor->MutableTensorDesc().SetFormat(ge::FORMAT_ND);
+  op_tensor->MutableTensorDesc().SetShape(shape);
+  op_tensor->MutableTensorDesc().SetOriginDataType(ge::DT_INT32);
+  op_tensor->MutableTensorDesc().SetOriginFormat(ge::FORMAT_ND);
+  op_tensor->MutableTensorDesc().SetOriginShape(shape);
   // NCDHW->NDHWC
   std::vector<int32_t> tensor_value = {0, 2, 3, 4, 1};
   if (insertPosition == 1) {
     // NDHWC->NCDHW
     tensor_value = {0, 4, 1, 2, 3};
   }
-  tensor->SetData(reinterpret_cast<uint8_t *>(tensor_value.data()),
+  op_tensor->SetData(reinterpret_cast<uint8_t *>(tensor_value.data()),
                   kConstdim * sizeof(int32_t));
-  ge::OpDescPtr const_desc = ge::OpDescUtils::CreateConstOp(tensor);
+  ge::OpDescPtr const_desc = ge::OpDescUtils::CreateConstOp(op_tensor);
   if (const_desc == nullptr) {
     return nullptr;
   }
@@ -687,24 +687,24 @@ ge::NodePtr CreateTransposeNode(ge::ComputeGraph &graph, const std::string &name
     return nullptr;
   }
 
-  ge::OpDescPtr op_desc = MakeShared<ge::OpDesc>(name.c_str(), "Transpose");
-  if (op_desc == nullptr) {
+  ge::OpDescPtr transpose_op_desc = MakeShared<ge::OpDesc>(name.c_str(), "Transpose");
+  if (transpose_op_desc == nullptr) {
     AICPU_REPORT_CALL_ERROR("[New][OpDesc Transpose] failed");
     return nullptr;
   }
 
-  op_desc->SetOpEngineName("DNN_VM_AICPU");
-  op_desc->SetOpKernelLibName(kTfKernelInfoChoice);
+  transpose_op_desc->SetOpEngineName("DNN_VM_AICPU");
+  transpose_op_desc->SetOpKernelLibName(kTfKernelInfoChoice);
 
-  ge::Status ret = op_desc->AddInputDesc("x", tensor_desc);
+  ge::Status ret = transpose_op_desc->AddInputDesc("x", tensor_desc);
   if (ret != ge::GRAPH_SUCCESS) {
-    AICPU_REPORT_CALL_ERROR("Call ge::AddInputDesc  x failed ret[%d]", ret);
+    AICPU_REPORT_CALL_ERROR("Call ge::AddInputDesc  x failed ret[%u]", ret);
     return nullptr;
   }
 
-  ret = op_desc->AddInputDesc("perm", perm_const_desc->GetOutputDesc(0));
+  ret = transpose_op_desc->AddInputDesc("perm", perm_const_desc->GetOutputDesc(0));
   if (ret != ge::GRAPH_SUCCESS) {
-    AICPU_REPORT_CALL_ERROR("Call ge::AddInputDesc  x failed ret[%d]", ret);
+    AICPU_REPORT_CALL_ERROR("Call ge::AddInputDesc  x failed ret[%u]", ret);
     return nullptr;
   }
   vector<int64_t> x_shape = tensor_desc.GetShape().GetDims();
@@ -726,16 +726,16 @@ ge::NodePtr CreateTransposeNode(ge::ComputeGraph &graph, const std::string &name
     tensor_desc.SetShape(ge::GeShape({x_shape}));
   }
 
-  ret = op_desc->AddOutputDesc(tensor_desc);
+  ret = transpose_op_desc->AddOutputDesc(tensor_desc);
   if (ret != ge::GRAPH_SUCCESS) {
-    AICPU_REPORT_CALL_ERROR("Call ge::AddOutputDesc failed ret[%d]", ret);
+    AICPU_REPORT_CALL_ERROR("Call ge::AddOutputDesc failed ret[%u]", ret);
     return nullptr;
   }
   /* The output shape of reshape depends on the weight value of its
    * second input which name is "shape". */
-  op_desc->SetOpInferDepends({"perm"});
-  ge::NodePtr transpose = graph.AddNode(op_desc);
-  if (transpose == nullptr) {
+  transpose_op_desc->SetOpInferDepends({"perm"});
+  ge::NodePtr transpose_node = graph.AddNode(transpose_op_desc);
+  if (transpose_node == nullptr) {
     return nullptr;
   }
   ge::NodePtr perm_node = graph.AddNode(perm_const_desc);
@@ -744,12 +744,12 @@ ge::NodePtr CreateTransposeNode(ge::ComputeGraph &graph, const std::string &name
     return nullptr;
   }
   ret = ge::GraphUtils::AddEdge(perm_node->GetOutDataAnchor(0),
-                                transpose->GetInDataAnchor(1));
+                                transpose_node->GetInDataAnchor(1));
   if (ret != ge::GRAPH_SUCCESS) {
-    AICPU_REPORT_CALL_ERROR("Call ge::AddOutputDesc failed ret[%d]", ret);
+    AICPU_REPORT_CALL_ERROR("Call ge::AddOutputDesc failed ret[%u]", ret);
     return nullptr;
   }
-  return transpose;
+  return transpose_node;
 }
 
 ge::Status GenerateTransposeAfterNode(ge::ComputeGraph &graph, const ge::NodePtr &node) {

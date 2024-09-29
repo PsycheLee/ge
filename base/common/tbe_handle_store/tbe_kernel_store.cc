@@ -11,13 +11,6 @@
 #include "graph/utils/attr_utils.h"
 #include "graph/debug/ge_attr_define.h"
 
-namespace {
-// "MIX_AIC" represents mix op has two kernel bins, cube > vector in radio
-// "MIX_AIV" represents mix op has two kernel bins, vector > cube in radio
-// "MIX" represents mix op has one kernel bin;
-const std::set<std::string> kMixCoreType = {"MIX_AIC", "MIX_AIV", "MIX"};
-}
-
 namespace ge {
 void TBEKernelStore::AddTBEKernel(const TBEKernelPtr &kernel) {
   AddKernel(kernel);
@@ -25,9 +18,9 @@ void TBEKernelStore::AddTBEKernel(const TBEKernelPtr &kernel) {
 
 void TBEKernelStore::LoadTBEKernelBinToOpDesc(const std::shared_ptr<ge::OpDesc> &op_desc) const {
   if (op_desc != nullptr) {
-    std::string core_type;
-    (void)AttrUtils::GetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
-    if (kMixCoreType.count(core_type) > 0UL) {
+    std::vector<std::string> names_prefix;
+    (void)AttrUtils::GetListStr(op_desc, ATTR_NAME_KERNEL_NAMES_PREFIX, names_prefix);
+    if (!names_prefix.empty()) {
       const auto LoadMixTbeKernel = [&op_desc, this](const std::string &prefix) {
         std::string kernel_name;
         (void)AttrUtils::GetStr(op_desc, prefix + ATTR_NAME_TBE_KERNEL_NAME, kernel_name);
@@ -39,8 +32,6 @@ void TBEKernelStore::LoadTBEKernelBinToOpDesc(const std::shared_ptr<ge::OpDesc> 
                  ext_kernel_name.c_str(), kernel->GetName().c_str(), kernel->GetBinDataSize());
         }
       };
-      std::vector<std::string> names_prefix;
-      (void)AttrUtils::GetListStr(op_desc, ATTR_NAME_KERNEL_NAMES_PREFIX, names_prefix);
       for (const auto &prefix : names_prefix) {
         LoadMixTbeKernel(prefix);
       }

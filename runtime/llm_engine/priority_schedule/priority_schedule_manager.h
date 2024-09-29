@@ -90,7 +90,7 @@ struct CacheInfo {
   std::mutex mutex_;
 };
 
-enum class RoleType : uint32_t { kPrompt = 0, kDecoder, kRoleTypeEnd };
+enum class RoleType : uint32_t { PROMPT = 0, DECODER, ROLE_TYPE_END };
 
 class PriorityScheduleManager {
  public:
@@ -148,8 +148,8 @@ class PriorityScheduleManager {
   ge::Status BuildPromptGraphAndInitRefTensor();
   ge::Status BuildDecoderGraphAndInitRefTensor();
 
-  std::array<std::vector<std::vector<int64_t>>, static_cast<size_t>(RoleType::kRoleTypeEnd)> input_shapes_;
-  std::array<std::vector<ge::DataType>, static_cast<size_t>(RoleType::kRoleTypeEnd)> input_dtypes_{};
+  std::array<std::vector<std::vector<int64_t>>, static_cast<size_t>(RoleType::ROLE_TYPE_END)> input_shapes_;
+  std::array<std::vector<ge::DataType>, static_cast<size_t>(RoleType::ROLE_TYPE_END)> input_dtypes_{};
   std::vector<std::vector<int64_t>> kv_shapes_{};
   std::vector<ge::DataType> kv_dtypes_{};
   std::vector<int64_t> inputs_batch_dim_index_{};
@@ -161,7 +161,7 @@ class PriorityScheduleManager {
   std::thread priority_schedule_thread_;
   std::atomic_bool thread_run_flag_{false};
   std::atomic_bool is_finalized_{false};
-  std::array<DecoderRequestQueue, static_cast<size_t>(RoleType::kRoleTypeEnd)> role_type_to_thread_args_q_;
+  std::array<DecoderRequestQueue, static_cast<size_t>(RoleType::ROLE_TYPE_END)> role_type_to_thread_args_q_;
   size_t prompt_m_{0};
   size_t decoder_n_{0};
   std::map<LLMReq, RequestState> prompt_request_to_states_;

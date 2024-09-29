@@ -57,6 +57,28 @@ std::vector<ValueHolderPtr> CreateTiling() {
   return ValueHolder::CreateDataOutput("Tiling", inputs, TilingContext::kOutputNum);
 };
 
+std::vector<ValueHolderPtr> CreateTilingMemCheck() {
+  std::vector<ValueHolderPtr> inputs = {
+      ValueHolder::CreateFeed(0),
+      ValueHolder::CreateFeed(0),
+      ValueHolder::CreateFeed(0),
+      ValueHolder::CreateSingleDataOutput("InnerData", {}),
+      ValueHolder::CreateSingleDataOutput("InnerData", {}),
+      ValueHolder::CreateSingleDataOutput("InnerData", {}),
+  };
+  auto tiling_ret = ValueHolder::CreateDataOutput("Tiling", inputs, TilingContext::kOutputNum);
+  int64_t known_worspace = 5;
+  tiling_ret[TilingContext::kOutputWorkspace] = ValueHolder::CreateSingleDataOutput(
+      "TilingAppendWorkspace", {tiling_ret[TilingContext::kOutputWorkspace],
+      ValueHolder::CreateConst(&known_worspace, sizeof(known_worspace))});
+  std::vector<ValueHolderPtr> input_vec;
+  input_vec.emplace_back(tiling_ret[TilingContext::kOutputTilingData]);
+  input_vec.emplace_back(tiling_ret[TilingContext::kOutputWorkspace]);
+  tiling_ret[TilingContext::kOutputWorkspace] =
+      ValueHolder::CreateSingleDataOutput("TilingAppendMemCheck", input_vec);
+  return tiling_ret;
+};
+
 ValueHolderPtr CreateAllocBatchHbm() {
   std::vector<ValueHolderPtr> inputs = {
       ValueHolder::CreateFeed(0),
@@ -79,7 +101,24 @@ std::vector<ValueHolderPtr> CreateLaunchKernelWithHandleCommonInputs() {
       ValueHolder::CreateSingleDataOutput("InnerData", {}),
       ValueHolder::CreateSingleDataOutput("InnerData", {}),
   };
+  return inputs;
+}
 
+std::vector<ValueHolderPtr> CreateLaunchKernelWithHandleCommonInputsMemCheck() {
+  auto tiling_out = CreateTilingMemCheck();
+  std::vector<ValueHolderPtr> inputs = {
+      ValueHolder::CreateFeed(0),
+      ValueHolder::CreateSingleDataOutput("InnerData", {}),
+      tiling_out[1],
+      ValueHolder::CreateSingleDataOutput("InnerData", {}),
+      ValueHolder::CreateSingleDataOutput("InnerData", {}),
+      ValueHolder::CreateSingleDataOutput("InnerData", {}),
+      ValueHolder::CreateSingleDataOutput("InnerData", {}),
+      tiling_out[0],
+      ValueHolder::CreateSingleDataOutput("InnerData", {}),
+      ValueHolder::CreateSingleDataOutput("InnerData", {}),
+      ValueHolder::CreateSingleDataOutput("InnerData", {}),
+  };
   return inputs;
 }
 
@@ -1104,6 +1143,99 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelWithHandle_2LaunchKernel_H2D) {
                 {"LaunchKernelWithHandle", 0},
             }),
             "success");
+}
+/*
+ *before HostInputsProcFuse pass:
+ *                 netoutput
+ *                    |
+ *           LaunchKernelWithHandle
+ *           /                  \
+ *  MakeSureTensorAtDevice     data2
+ *        |
+ * CalTensorSizeFromStorage
+ *        |
+ *    SplitTensor
+ *        |
+ *      data1
+ *
+ *
+ * after HostInputsProcFuse pass:
+ *                  netoutput
+ *                      |
+ *            LaunchKernelWithHandle
+ *                   /        \
+ *          CopyFlowLaunch   data2
+ *              /
+ * CalTensorSizeFromStorage
+ *        |
+ *    SplitTensor
+ *        |
+ *      data1
+ *
+ */
+TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelWithHandle_1H1D_MEMCHECK) {
+  auto make_sure_tensor_at_device = CreateMakeSureTensorAtDevice();
+  auto launch_kernel_inputs = CreateLaunchKernelWithHandleCommonInputsMemCheck();
+  launch_kernel_inputs.emplace_back(make_sure_tensor_at_device);
+  launch_kernel_inputs.emplace_back(CreateAllocBatchHbm());
+  auto launch_kernel = ValueHolder::CreateSingleDataOutput("LaunchKernelWithHandle", launch_kernel_inputs);
+  auto launch_op_desc = launch_kernel->GetFastNode()->GetOpDescBarePtr();
+  auto td = launch_op_desc->MutableOutputDesc(0);
+  ge::AttrUtils::SetStr(td, kRefFromNode, "AllocLaunchArg");
+  ge::AttrUtils::SetInt(td, kRefFromIndex, 1);
+  auto frame = ValueHolder::PopGraphFrame({launch_kernel}, {});
+  ASSERT_NE(frame, nullptr);
+  auto graph = frame->GetExecuteGraph();
+  ASSERT_NE(graph, nullptr);
+
+  EXPECT_EQ(ExeGraphSummaryChecker(graph.get())
+                .StrictDirectNodeTypes({{"AllocBatchHbm", 1},
+                                        {"CalcTensorSizeFromStorage", 1},
+                                        {"Const", 2},
+                                        {"MakeSureTensorAtDevice", 1},
+                                        {"Data", 8},
+                                        {"FreeMemory", 1},
+                                        {"InnerData", 13},
+                                        {"LaunchKernelWithHandle", 1},
+                                        {"SplitTensor", 1},
+                                        {"Tiling", 1},
+                                        {"TilingAppendMemCheck", 1},
+                                        {"TilingAppendWorkspace", 1},
+                                        {"NetOutput", 1}}),
+            "success");
+
+  bool changed = false;
+  EXPECT_EQ(CopyFlowLaunchFuse().Run(graph.get(), changed), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(changed, true);
+  ASSERT_NE(graph, nullptr);
+  EXPECT_EQ(ExeGraphSummaryChecker(graph.get())
+                .StrictDirectNodeTypes({{"AllocBatchHbm", 1},
+                                        {"CalcTensorSizeFromStorage", 1},
+                                        {"Const", 4},
+                                        {"CopyFlowLaunch", 1},
+                                        {"Data", 8},
+                                        {"FreeMemory", 1},
+                                        {"InnerData", 13},
+                                        {"LaunchKernelWithHandle", 1},
+                                        {"SplitTensor", 1},
+                                        {"Tiling", 1},
+                                        {"TilingAppendMemCheck", 1},
+                                        {"TilingAppendWorkspace", 1},
+                                        {"NetOutput", 1}}),
+            "success");
+
+  std::string ref_node_name;
+  int32_t ref_index;
+  auto copy_flow_launch_nodes = ge::ExecuteGraphUtils::FindNodesByTypeFromAllNodes(graph.get(), "CopyFlowLaunch");
+  for (auto &node : copy_flow_launch_nodes) {
+    auto op_desc = node->GetOpDescBarePtr();
+    EXPECT_EQ(ge::AttrUtils::GetStr(op_desc->GetOutputDesc(0), kRefFromNode, ref_node_name), true);
+    EXPECT_EQ(ge::AttrUtils::GetInt(op_desc->GetOutputDesc(0), kRefFromIndex, ref_index), true);
+    EXPECT_EQ(ref_node_name, "AllocLaunchArg");
+    EXPECT_EQ(ref_index, 1);
+    FastNodeTopoChecker topo_checker(node);
+    EXPECT_EQ(topo_checker.InChecker().CtrlFromByType("TilingAppendMemCheck").Result(), "success");
+  }
 }
 }  // namespace bg
 }  // namespace gert

@@ -128,7 +128,7 @@ ge::Status LLMEngine::LlmEngineImpl::RunPromptAsync(const LLMReq &req, const std
     return ge::FAILED;
   }
   if (run_mode_ == RunMode::kPrioritySchedule) {
-    return priority_schedule_manager_->RunPriorityScheduleAsync(RoleType::kPrompt, req, inputs, callback);
+    return priority_schedule_manager_->RunPriorityScheduleAsync(RoleType::PROMPT, req, inputs, callback);
   }
 
   if (role_ != kPrompt) {
@@ -155,7 +155,7 @@ ge::Status LLMEngine::LlmEngineImpl::RunPrompt(const LLMReq &req, const std::vec
     return ge::FAILED;
   }
   if (run_mode_ == RunMode::kPrioritySchedule) {
-    return priority_schedule_manager_->RunPrioritySchedule(RoleType::kPrompt, req, inputs, output);
+    return priority_schedule_manager_->RunPrioritySchedule(RoleType::PROMPT, req, inputs, output);
   }
 
   if (role_ != kPrompt) {
@@ -193,7 +193,7 @@ ge::Status LLMEngine::LlmEngineImpl::RunDecoderAsync(const LLMReq &req, const st
     return ge::FAILED;
   }
   if (run_mode_ == RunMode::kPrioritySchedule) {
-    return priority_schedule_manager_->RunPriorityScheduleAsync(RoleType::kDecoder, req, inputs, callback);
+    return priority_schedule_manager_->RunPriorityScheduleAsync(RoleType::DECODER, req, inputs, callback);
   }
 
   if (role_ != kDecoder) {
@@ -219,7 +219,7 @@ ge::Status LLMEngine::LlmEngineImpl::RunDecoder(const LLMReq &req, const std::ve
     return ge::FAILED;
   }
   if (run_mode_ == RunMode::kPrioritySchedule) {
-    return priority_schedule_manager_->RunPrioritySchedule(RoleType::kDecoder, req, inputs, output);
+    return priority_schedule_manager_->RunPrioritySchedule(RoleType::DECODER, req, inputs, output);
   }
 
   if (role_ != kDecoder) {

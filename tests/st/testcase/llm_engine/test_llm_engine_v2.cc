@@ -281,7 +281,7 @@ TEST_F(LLMDataDistV2STest, RunModel) {
                      .InputDataTypes(input_dtypes)
                      .InputBatchDimIndices({0, 1, 0, 0, -1, 0})
                      .BatchMode("manual")
-                     .Role(llm::RoleType::kPrompt)
+                     .Role(llm::RoleType::PROMPT)
                      .Build();
   options[llm::LLM_OPTION_RUN_MODE] = "CacheEngine";
   llm::LLMDataDist llm_engine(1);
@@ -314,7 +314,7 @@ TEST_F(LLMDataDistV2STest, SafeFinalize) {
   llm::GeApi::instance_.reset(api_stub);
 
   ge::LlmEngineOptionBuilder builder;
-  auto options = builder.Role(llm::RoleType::kDecoder).NumStages(1).Build();
+  auto options = builder.Role(llm::RoleType::DECODER).NumStages(1).Build();
   llm::LLMDataDist llm_engine(0);
   EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::SUCCESS);
   // Finalize by LLM
@@ -333,7 +333,7 @@ TEST_F(LLMDataDistV2STest, SafeFinalize) {
 
 TEST_F(LLMDataDistV2STest, SwitchRoleFailed_OptionNotEnabled) {
   ge::LlmEngineOptionBuilder builder;
-  auto options = builder.Role(llm::RoleType::kDecoder).NumStages(1).Build();
+  auto options = builder.Role(llm::RoleType::DECODER).NumStages(1).Build();
   llm::LLMDataDist llm_engine(0);
   options[llm::LLM_OPTION_ROLE] = "Mix";
   EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::SUCCESS);
@@ -342,7 +342,7 @@ TEST_F(LLMDataDistV2STest, SwitchRoleFailed_OptionNotEnabled) {
 
 TEST_F(LLMDataDistV2STest, SwitchRoleFailed_LackRequiredOption) {
   ge::LlmEngineOptionBuilder builder;
-  auto options = builder.Role(llm::RoleType::kDecoder).NumStages(1).Build();
+  auto options = builder.Role(llm::RoleType::DECODER).NumStages(1).Build();
   llm::LLMDataDist llm_engine(0);
   options[llm::LLM_OPTION_ROLE] = "Mix";
   options[llm::LLM_OPTION_ENABLE_SWITCH_ROLE] = "1";
@@ -352,7 +352,7 @@ TEST_F(LLMDataDistV2STest, SwitchRoleFailed_LackRequiredOption) {
 
 TEST_F(LLMDataDistV2STest, SwitchRoleSuccess) {
   ge::LlmEngineOptionBuilder builder;
-  auto options = builder.Role(llm::RoleType::kDecoder).NumStages(1).Build();
+  auto options = builder.Role(llm::RoleType::DECODER).NumStages(1).Build();
   llm::LLMDataDist llm_engine(0);
   options[llm::LLM_OPTION_ROLE] = "Mix";
   options[llm::LLM_OPTION_ENABLE_SWITCH_ROLE] = "1";
@@ -393,7 +393,7 @@ TEST_F(LLMDataDistV2STest, Init_WithDeviceId) {
 TEST_F(LLMDataDistV2STest, SwapBlocks) {
   llm::GeApi::instance_.reset(new GeApiStub1());
   ge::LlmEngineOptionBuilder builder;
-  auto options = builder.Role(llm::RoleType::kPrompt).NumStages(1).Build();
+  auto options = builder.Role(llm::RoleType::PROMPT).NumStages(1).Build();
 
   options.emplace(ge::OPTION_EXEC_RANK_ID, "1");
   llm::LLMDataDist llm_engine(0);

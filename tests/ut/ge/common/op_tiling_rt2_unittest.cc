@@ -375,7 +375,7 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicOutputEmptySucc
   EXPECT_EQ(memcheck_info_str, "0 24 24 112 112 0 1 2 4 1 1 3 2 4 1 1 3 2 160 ");
 }
 
-TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckEmptyArgsformatFailed) {
+TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckEmptyArgsformat1) {
   SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
   auto graph = ShareGraph::CTCBeamSearchDecoderSingleGraph();
   auto ctc_node = graph->FindNode("CTCBeamSearchDecoder");
@@ -391,7 +391,29 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckEmptyArgsformatFailed)
   std::vector<ge::ArgDesc> arg_descs;
   std::string memcheck_info;
   ret = TilingMemCheck::ConstructMemCheckInfo(ctc_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
-  EXPECT_NE(ret, ge::SUCCESS);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  std::string memcheck_info_str = parse_int(memcheck_info);
+  EXPECT_EQ(memcheck_info_str, "0 24 24 24 24 24 24 0 1 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 4 1 1 3 2 336 ");
+}
+
+TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckEmptyArgsformat2) {
+  SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  auto graph = ShareGraph::IFASingleGraph();
+  auto ifa_node = graph->FindNode("IncreFlashAttention");
+  ge::AttrUtils::SetStr(ifa_node->GetOpDesc(), COMPILE_INFO_JSON, "testst");
+  (void)ge::AttrUtils::SetBool(ifa_node->GetOpDesc(), "_memcheck", true);
+  (void)ge::AttrUtils::SetInt(ifa_node->GetOpDesc(), "ori_op_para_size", 24);
+  utils::OpRunInfo run_info;
+  auto op = ge::OpDescUtils::CreateOperatorFromNode(ifa_node);
+  fe::PlatFormInfos platform_infos;
+  graphStatus ret = AicoreRtParseAndTiling(op, platform_infos, run_info);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  std::vector<ge::ArgDesc> arg_descs;
+  std::string memcheck_info;
+  ret = TilingMemCheck::ConstructMemCheckInfo(ifa_node->GetOpDesc(), run_info, arg_descs, memcheck_info);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  std::string memcheck_info_str = parse_int(memcheck_info);
+  EXPECT_EQ(memcheck_info_str, "0 24 24 24 24 24 24 24 4 24 24 24 0 1 2 4 1 1 3 2 2 3 2 2 3 2 2 3 2 2 3 2 2 3 2 2 3 2 1 1 2 3 2 2 3 2 4 1 1 3 2 424 ");
 }
 
 TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicInputSuccess) {

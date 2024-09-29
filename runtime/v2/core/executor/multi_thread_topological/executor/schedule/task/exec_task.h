@@ -17,7 +17,6 @@
 #include "runtime/subscriber/executor_subscriber_c.h"
 #include "kernel/memory/util/link_node.h"
 #include "core/execution_data.h"
-#include "ge/ge_api_types.h"
 
 namespace gert {
 class ExecTask : public LinkNode<ExecTask> {

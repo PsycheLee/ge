@@ -30,7 +30,7 @@ class RtsApiUtils {
     rtMemBuffCfg_t buff_cfg{};
     auto ret = rtMbufInit(&buff_cfg);
     GE_CHK_BOOL_RET_STATUS(ret == SUCCESS || ret == ACL_ERROR_RT_REPEATED_INIT,
-                           RT_FAILED, "Invoke rtMbufInit failed, ret = 0x%X", ret);
+                           RT_FAILED, "Invoke rtMbufInit failed, ret = 0x%X", static_cast<uint32_t>(ret));
     return SUCCESS;
   }
 
@@ -52,7 +52,7 @@ class RtsApiUtils {
   static inline Status MemQueueInit(int32_t device_id) {
     auto ret = rtMemQueueInit(device_id);
     GE_CHK_BOOL_RET_STATUS(ret == SUCCESS || ret == ACL_ERROR_RT_REPEATED_INIT,
-                           RT_FAILED, "Invoke rtMemQueueInit failed, device_id = %d, ret = 0x%X", device_id, ret);
+                           RT_FAILED, "Invoke rtMemQueueInit failed, device_id = %d, ret = 0x%X", device_id, static_cast<uint32_t>(ret));
     return SUCCESS;
   }
 

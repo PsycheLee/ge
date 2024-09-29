@@ -13,7 +13,9 @@
 #include "graph/operator_factory.h"
 
 FAKE_NS_BEGIN
-auto default_infer_fun = [](Operator &op) -> graphStatus { return GRAPH_SUCCESS; };
+auto default_infer_fun = [](Operator &op) -> graphStatus { 
+  return GRAPH_SUCCESS;
+};
 
 FakeOp::FakeOp(const std::string &op_type) : op_type_(op_type), info_fun_(default_infer_fun) {}
 

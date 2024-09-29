@@ -58,7 +58,7 @@ Status MemoryGroupManager::MemGrpAddProc(const std::string &group_name, const pi
   attr.write = 1;
   const auto ret = rtMemGrpAddProc(group_name.c_str(), pid, &attr);
   if (ret != RT_ERROR_NONE && ret != ACL_ERROR_RT_REPEATED_INIT) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemGrpAddProc fail, ret: 0x%X", ret);
+    REPORT_CALL_ERROR("E19999", "Call rtMemGrpAddProc fail, ret: 0x%X", static_cast<uint32_t>(ret));
     GELOGE(RT_FAILED, "[rtMemGrpAddProc] failed, rt_err = %d, group_name is[%s]", ret, group_name.c_str());
     return RT_ERROR_TO_GE_STATUS(ret);
   }

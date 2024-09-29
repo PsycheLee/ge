@@ -3459,6 +3459,22 @@ TEST_F(UtestDavinciModel, save_profile_task_info) {
   context.set_kernel_type(static_cast<uint32_t>(ccKernelType::AI_CPU));
   block_dim = model.GetBlockDim(static_cast<rtModelTaskType_t>(task_def.type()), task_def, ifa_op_desc);
   EXPECT_EQ(block_dim, 7);
+
+  task_def.mutable_kernel()->set_block_dim(0);
+  task_def.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  task_def.mutable_kernel_with_handle()->set_block_dim(8);
+  auto & all_kernel_def = *task_def.mutable_kernel_with_handle();
+  auto & all_kernel_context = *all_kernel_def.mutable_context();
+  all_kernel_context.set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
+  (void)ge::AttrUtils::SetBool(ifa_op_desc, ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, false);
+  block_dim = model.GetBlockDim(static_cast<rtModelTaskType_t>(task_def.type()), task_def, ifa_op_desc);
+  EXPECT_EQ(block_dim, 8);
+  (void)ge::AttrUtils::SetBool(ifa_op_desc, ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, true);
+  block_dim = model.GetBlockDim(static_cast<rtModelTaskType_t>(task_def.type()), task_def, ifa_op_desc);
+  EXPECT_EQ(block_dim, 0xFFFFFFFF);
+  all_kernel_context.set_kernel_type(static_cast<uint32_t>(ccKernelType::AI_CPU));
+  block_dim = model.GetBlockDim(static_cast<rtModelTaskType_t>(task_def.type()), task_def, ifa_op_desc);
+  EXPECT_EQ(block_dim, 8);
 }
 
 TEST_F(UtestDavinciModel, save_profile_task_info_vector) {

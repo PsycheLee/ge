@@ -109,29 +109,29 @@ struct NodeDefConfig {
   std::vector<ItemConfig> item_config_list;
 };
 
-void from_json(const nlohmann::json &j, ItemDefConfig &item_def_config) {
+static void from_json(const nlohmann::json &j, ItemDefConfig &item_def_config) {
   AssignOptionalField(item_def_config.item_type, kConfigItemType, j);
   AssignOptionalField(item_def_config.resource_type, kConfigResourceType, j, kResoureTypeAscend);
 }
 
-void from_json(const nlohmann::json &j, ItemConfig &item_config) {
+static void from_json(const nlohmann::json &j, ItemConfig &item_config) {
   AssignOptionalField(item_config.item_type, kConfigItemType, j);
 }
 
-void from_json(const nlohmann::json &j, NodeDefConfig &node_def_config) {
+static void from_json(const nlohmann::json &j, NodeDefConfig &node_def_config) {
   AssignOptionalField(node_def_config.node_type, kConfigNodeType, j);
   auto default_resource_type = DeployLocation::IsX86() ? kResoureTypeX86 : kResoureTypeAarch;
   AssignOptionalField(node_def_config.resource_type, kConfigResourceType, j, default_resource_type);
   AssignOptionalField(node_def_config.item_config_list, kConfigItem, j);
 }
 
-void from_json(const nlohmann::json &j, ClusterNodesTopology &nodes_topology) {
+static void from_json(const nlohmann::json &j, ClusterNodesTopology &nodes_topology) {
   AssignOptionalField(nodes_topology.protocol, kConfigProtocol, j, kProtocolTypeRdma);
   const auto &pos = nodes_topology.protocol.find(':');
   nodes_topology.protocol = nodes_topology.protocol.substr(0, pos);
 }
 
-void from_json(const nlohmann::json &j, ClusterConfig &cluster_config) {
+static void from_json(const nlohmann::json &j, ClusterConfig &cluster_config) {
   AssignRequiredField(cluster_config.node_list, kConfigClusterNodes, j);
   std::sort(cluster_config.node_list.begin(), cluster_config.node_list.end(),
             [](const NodeConfig &lhs, const NodeConfig &rhs) -> bool {
@@ -140,11 +140,11 @@ void from_json(const nlohmann::json &j, ClusterConfig &cluster_config) {
   AssignOptionalField(cluster_config.nodes_topology, kConfigNodesTopology, j);
 }
 
-void from_json(const nlohmann::json &j, NetworkInfo &network_info) {
+static void from_json(const nlohmann::json &j, NetworkInfo &network_info) {
   AssignOptionalField(network_info.available_ports, kConfigAvailPorts, j, kDefaultAvailPorts);
 }
 
-void from_json(const nlohmann::json &j, NodeConfig &node_config) {
+static void from_json(const nlohmann::json &j, NodeConfig &node_config) {
   AssignRequiredField(node_config.node_id, kConfigNodeId, j);
   AssignRequiredField(node_config.node_type, kConfigNodeType, j);
   AssignRequiredField(node_config.ipaddr, kConfigIpaddr, j);
@@ -183,7 +183,7 @@ void from_json(const nlohmann::json &j, NodeConfig &node_config) {
   node_config.is_device_soc = false;
 }
 
-void from_json(const nlohmann::json &j, DeviceConfig &device_config) {
+static void from_json(const nlohmann::json &j, DeviceConfig &device_config) {
   AssignRequiredField(device_config.ipaddr, kConfigIpaddr, j);
   AssignRequiredField(device_config.device_id, kConfigItemId, j);
   AssignRequiredField(device_config.phy_device_id, kConfigDeviceId, j);

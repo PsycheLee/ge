@@ -32,17 +32,17 @@ struct GroupRanks {
   std::vector<uint32_t> ranks;
 };
 
-void from_json(const nlohmann::json &j, struct ModelRank &d) {
+static void from_json(const nlohmann::json &j, struct ModelRank &d) {
   j.at("model_instance_id").get_to(d.model);
   j.at("rank_id").get_to(d.rank);
 }
 
-void from_json(const nlohmann::json &j, struct ModeDevice &d) {
+static void from_json(const nlohmann::json &j, struct ModeDevice &d) {
   j.at("model_instance_id").get_to(d.model);
   j.at("device_id").get_to(d.device);
 }
 
-void from_json(const nlohmann::json &j, struct GroupRanks &d) {
+static void from_json(const nlohmann::json &j, struct GroupRanks &d) {
   j.at("group_id").get_to(d.group);
   j.at("group_rank_list").get_to(d.ranks);
 }
@@ -74,8 +74,8 @@ Status RankParser::ParseClusterInfo(const std::string &hccl_cluster_info, const 
         std::vector<uint32_t> &rs = find->second;
         const auto &f = model_to_rank_.find(t.model);
         if (f == model_to_rank_.end()) {
-          GELOGE(FAILED, "[Check][Rank]Cannot find model:%d.", t.model);
-          REPORT_CALL_ERROR("E19999", "Cannot find model:%d.", t.model);
+          GELOGE(FAILED, "[Check][Rank]Cannot find model:%u.", t.model);
+          REPORT_CALL_ERROR("E19999", "Cannot find model:%u.", t.model);
           return FAILED;
         }
         rs.emplace_back(f->second);
@@ -84,8 +84,8 @@ Status RankParser::ParseClusterInfo(const std::string &hccl_cluster_info, const 
         std::vector<uint32_t> rs;
         const auto &f = model_to_rank_.find(t.model);
         if (f == model_to_rank_.end()) {
-          GELOGE(FAILED, "[Check][Rank]Cannot find model:%d.", t.model);
-          REPORT_CALL_ERROR("E19999", "Cannot find model:%d.", t.model);
+          GELOGE(FAILED, "[Check][Rank]Cannot find model:%u.", t.model);
+          REPORT_CALL_ERROR("E19999", "Cannot find model:%u.", t.model);
           return FAILED;
         }
         rs.emplace_back(f->second);

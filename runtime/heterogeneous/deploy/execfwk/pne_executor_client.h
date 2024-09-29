@@ -55,6 +55,7 @@ class PneExecutorClient {
   virtual void GetAbnormalModelInsName(std::map<uint32_t, std::vector<std::string>> &abnormal_model_instances_name) = 0;
   virtual Status ClearModelRunningData(uint32_t model_id, int32_t type, const std::set<int32_t> &device_ids) = 0;
   virtual Status DataFlowExceptionNotify(const deployer::DataFlowExceptionNotifyRequest &req_body) = 0;
+  virtual Status UpdateProfilingFromExecutor(deployer::ExecutorRequest_UpdateProfRequest &prof_message) = 0;
 
   void SetContext(const ClientContext& context);
 

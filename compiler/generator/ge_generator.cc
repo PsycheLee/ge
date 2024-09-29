@@ -1612,7 +1612,7 @@ Status GeGenerator::Impl::BuildModelWithGraphId(const GraphId &graph_id, const s
 
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   if (ret != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "build graph failed, graph id:%u, ret:%d", graph_id, ret);
+    REPORT_CALL_ERROR("E19999", "build graph failed, graph id:%u, ret:%u", graph_id, ret);
     GELOGE(GE_GENERATOR_GRAPH_MANAGER_BUILD_GRAPH_FAILED, "[Build][Graph] fail, graph id: %u", graph_id);
   }
   if (session_id_ == UINT64_MAX) { // default session_id_ need to destroy session resource internal

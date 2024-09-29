@@ -56,6 +56,7 @@ REGISTER_REQUEST_PROCESSOR(deployer::kHeartbeat, DeployerServiceImpl::HeartbeatP
 REGISTER_REQUEST_PROCESSOR(deployer::kDatagwSchedInfo, DeployerServiceImpl::DataGwSchedInfo);
 REGISTER_REQUEST_PROCESSOR(deployer::kClearModelData, DeployerServiceImpl::ClearModelRunningData);
 REGISTER_REQUEST_PROCESSOR(deployer::kDataFlowExceptionNotify, DeployerServiceImpl::DataFlowExceptionNotifyProcess);
+REGISTER_REQUEST_PROCESSOR(deployer::kUpdateProfilingInfo, DeployerServiceImpl::UpdateProfilingInfoProcess);
 
 DeployerServiceImpl &DeployerServiceImpl::GetInstance() {
   static DeployerServiceImpl instance;
@@ -289,6 +290,17 @@ void DeployerServiceImpl::DataFlowExceptionNotifyProcess(DeployContext &context,
     GELOGE(FAILED, "Failed to process data flow exception notify data.");
     response.set_error_code(FAILED);
     response.set_error_message("Failed to process data flow exception notify data");
+  }
+}
+
+void DeployerServiceImpl::UpdateProfilingInfoProcess(DeployContext &context,
+                                                     const deployer::DeployerRequest &request,
+                                                     deployer::DeployerResponse &response) {
+  const auto &req_body = request.prof_info();
+  auto ret = context.UpdateProfilingInfoProcess(req_body);
+  if (ret != SUCCESS) {
+    response.set_error_code(FAILED);
+    response.set_error_message("Failed to update profiling info");
   }
 }
 }  // namespace ge

@@ -409,4 +409,22 @@ TEST_F(DeployerServiceImplTest, ExceptionNotify) {
   DeployerServiceImpl::DataFlowExceptionNotifyProcess(context, request, response);
   EXPECT_EQ(response.error_code(), FAILED);
 }
+
+TEST_F(DeployerServiceImplTest, UpdateProfInfo) {
+  ge::DeployerServiceImpl deployer_service;
+  deployer::DeployerRequest request;
+  request.set_type(deployer::kUpdateProfilingInfo);
+  auto prof_info = request.mutable_prof_info();
+  prof_info->set_model_id(2);
+  prof_info->set_is_prof_start(1);
+  prof_info->set_prof_data("test");
+
+  deployer::DeployerResponse response;
+  DeployContext context;
+  ExecutorManager::ExecutorKey key = {};
+  key.engine_name = PNE_ID_CPU;
+  context.submodel_devices_[2].emplace(key);
+  DeployerServiceImpl::UpdateProfilingInfoProcess(context, request, response);
+  EXPECT_EQ(response.error_code(), FAILED);
+}
 }

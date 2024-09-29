@@ -11,6 +11,7 @@
 
 #include <cstring>
 #include <utility>
+#include "ge/ge_api_types.h"
 #include "executor_builder.h"
 #include "common/types.h"
 #include "framework/common/debug/ge_log.h"
@@ -33,7 +34,7 @@
 #include "graph/utils/fast_node_utils.h"
 #include "graph/utils/execute_graph_utils.h"
 #include "graph/debug/ge_attr_define.h"
-#include "graph/utils//attr_utils.h"
+#include "graph/utils/attr_utils.h"
 #include "framework/runtime/model_rt_var_manager.h"
 #include "graph/manager/session_id_manager.h"
 

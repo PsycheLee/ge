@@ -466,11 +466,11 @@ Status HeterogeneousExchangeDeployer::Undeploy(ExchangeService &exchange_service
 bool HeterogeneousExchangeDeployer::CheckExceptionEndpoint(const ExchangeEndpoint *endpoint,
     const std::vector<FlowGwClient::ExceptionDeviceInfo> &devices) {
   std::vector<FlowGwClient::ExceptionDeviceInfo> endpoint_devices;
-  FlowGwClient::ExceptionDeviceInfo endpoint_device;
-  endpoint_device.node_id = endpoint->node_id;
-  endpoint_device.device_id = endpoint->device_id;
-  endpoint_device.device_type = endpoint->device_type;
-  endpoint_devices.emplace_back(endpoint_device);
+  FlowGwClient::ExceptionDeviceInfo exception_device;
+  exception_device.node_id = endpoint->node_id;
+  exception_device.device_id = endpoint->device_id;
+  exception_device.device_type = endpoint->device_type;
+  endpoint_devices.emplace_back(exception_device);
   // tag需要考虑本device和对端device
   if (endpoint->type == ExchangeEndpointType::kEndpointTypeTag) {
     FlowGwClient::ExceptionDeviceInfo peer_endpoint_device;
