@@ -13,6 +13,8 @@ BASEPATH=$(cd "$(dirname $0)/.."; pwd)
 AIRDIR="$(basename $BASEPATH)"
 OUTPUT_PATH="${BASEPATH}/output"
 BUILD_PATH="${BASEPATH}/build/"
+ASCEND_INSTALL_PATH="/mnt/d/Ascend"
+ASCEND_3RD_LIB_PATH="/mnt/3rd_lib_path"
 
 export AIR_CODE_DIR=${AIRDIR}
 echo "AIR_CODE_DIR=${AIR_CODE_DIR}"
@@ -67,7 +69,6 @@ checkopts()
   LLT_FILTER=""
   BUILD_METADEF="on"
   CMAKE_BUILD_TYPE="Release"
-  ASCEND_INSTALL_PATH="/mnt/d/Ascend"
   # Process the options
   while getopts 'bushj:p:f:d:crw' opt
   do

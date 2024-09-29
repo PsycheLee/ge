@@ -40,7 +40,6 @@ constexpr char const *kTbeSoName = "libte_fusion.so";
 constexpr char const *kHiddenSize = "hidden_size";
 constexpr char const *kInputSize = "input_size";
 constexpr char const *kStateSize = "state_size";
-constexpr char const *kVectorFpCeiling = "ge.fpCeilingMode";
 constexpr char const *kShapeNotSupport = "The shape is not support now";
 constexpr char const *kOnlyFusionCheck = "_only_fusion_check";
 constexpr char const *kJsonFilePath = "json_file_path";
@@ -48,14 +47,10 @@ constexpr char const *kBinFilePath = "bin_file_path";
 constexpr char const *kJsonValuePtr = "json_value_ptr";
 constexpr char const *kBinValuePtr = "bin_value_ptr";
 constexpr const char* kOpDebugConfigTe = "op_debug_config_te";
+constexpr const char* kEnableSuperkernelPlus = "enable_superkernel_plus";
 constexpr int64_t kThreadSleepCost = 25;
 constexpr uint32_t kMaxPathSize = 1024U;
-const std::string kAllOpImplPath = "all_ops_impl_path";
 const std::string kStageGeneralizeGraph = "[GraphOptimizePrepare][ShapeAndValueGeneralize][GeneralizeGraph]";
-
-const std::map<std::string, std::string> TBE_INIT_OPTION_KEY_MAP {
-    {ge::OPTION_EXEC_DEVICE_ID, TBE_DEVICE_ID},
-    {ge::DETERMINISTIC, TBE_DETERMINISTIC}};
 
 const std::map<CompileStrategy, std::string> kCompileStrategyStrMap {
         {CompileStrategy::COMPILE_STRATEGY_KEEP_OPTUNE, "set by fe: keep compiling in op tune"},
@@ -1724,16 +1719,15 @@ Status TbeOpStoreAdapter::InitializeInnerHelp() {
   return SUCCESS;
 }
 
-void TbeOpStoreAdapter::ParseHardwareInfos(std::map<std::string, std::string> &new_options) const {
+void TbeOpStoreAdapter::ParseHardwareInfos(std::map<std::string, std::string> &new_options) {
   std::map<std::string, std::string> hardware_info = Configuration::Instance(AI_CORE_NAME).GetHardwareInfo();
   new_options.insert(hardware_info.begin(), hardware_info.end());
   if (new_options[ge::AICORE_NUM].empty() && new_options.find("ai_core_cnt") != new_options.end()) {
     new_options[ge::AICORE_NUM] = new_options["ai_core_cnt"];
   }
-  return;
 }
 
-void TbeOpStoreAdapter::DealOpDebugDir(std::map<std::string, std::string> &new_options) const {
+void TbeOpStoreAdapter::DealOpDebugDir(std::map<std::string, std::string> &new_options) {
   FE_LOGD("Start to deal debug dir.");
   auto option_iter = new_options.find(ge::DEBUG_DIR);
   if ((option_iter == new_options.end()) || (option_iter->second == "")) {
@@ -1752,19 +1746,6 @@ void TbeOpStoreAdapter::DealOpDebugDir(std::map<std::string, std::string> &new_o
     }
     delete[] path;
   }
-}
-
-bool TbeOpStoreAdapter::CheckOptionsValue(const std::string &option_key,
-                                          const std::string &option_value) const {
-  if (option_key == TBE_DETERMINISTIC) {
-    if (option_value != "0" && option_value != "1") {
-      ErrorMessageDetail error_msg(EM_INPUT_OPTION_INVALID, {option_value,
-                                  ge::DETERMINISTIC, "Invalid value, must be 0 or 1"});
-      ReportErrorMessage(error_msg);
-      return false;
-    }
-  }
-  return true;
 }
 
 Status TbeOpStoreAdapter::InitializeInner(const std::map<std::string, std::string> &options) {
@@ -1797,38 +1778,39 @@ Status TbeOpStoreAdapter::InitializeInner(const std::map<std::string, std::strin
     REPORT_FE_ERROR("[GraphOpt][InitializeInner][InitTbeFunc]: Failed to initialize TbeFunctions.");
     return FAILED;
   }
-  std::map<std::string, std::string> new_options = options;
-  for (auto key_map_iter = TBE_INIT_OPTION_KEY_MAP.begin(); key_map_iter != TBE_INIT_OPTION_KEY_MAP.end();
-       key_map_iter++) {
-    auto option_iter = options.find(key_map_iter->first);
-    if (option_iter != options.end()) {
-      if (!CheckOptionsValue(key_map_iter->second, option_iter->second)) {
-        FE_LOGE("[GraphOpt][InitializeInner][InitTbeFunc]: Failed to check options[%s] value.",
-                ge::GetContext().GetReadableName(key_map_iter->first).c_str());
-        return FAILED;
-      }
-      new_options.insert(std::pair<string, string>(key_map_iter->second, option_iter->second));
-      FE_LOGD("Options for TbeInitialize:[%s, %s]", key_map_iter->second.c_str(), option_iter->second.c_str());
-    }
+
+  if (InitializeTeFusion(options) != SUCCESS) {
+    REPORT_FE_ERROR("[GraphOpt][InitializeInner][InitTeFusion]: Failed to initialize TeFusion.");
+    return FAILED;
   }
+
+  init_flag = true;
+  FE_LOGI("Initialize tbe op store adapter successfully.");
+  return SUCCESS;
+}
+
+Status TbeOpStoreAdapter::InitializeTeFusion(const std::map<std::string, std::string> &options) {
+  std::map<std::string, std::string> new_options = options;
   DealOpDebugDir(new_options);
   ParseHardwareInfos(new_options);
-  new_options.emplace("short_soc_version", PlatformUtils::Instance().GetShortSocVersion());
-
-  string l2_mode_str = Configuration::Instance(engine_name_).IsEnableL2Buffer() ? "1" : "0";
-  new_options.insert(std::pair<string, string>(TBE_L2_MODE, l2_mode_str));
-  new_options[kFeEngineType] = engine_name_;
   ChangeBufferOptimize(options, new_options);
 
-  // add op_precision_str
+  new_options.emplace("short_soc_version", PlatformUtils::Instance().GetShortSocVersion());
+
   Configuration &config = Configuration::Instance(engine_name_);
+  string l2_mode_str = config.IsEnableL2Buffer() ? "1" : "0";
+  new_options.emplace(TBE_L2_MODE, l2_mode_str);
+  FE_LOGD("Set option [l2_mode, %s].", l2_mode_str.c_str());
+  if (config.IsEnableSuperkernelPlus()) {
+    new_options.emplace(kEnableSuperkernelPlus, kStrTrue);
+    FE_LOGD("Set option [%s, %s].", kEnableSuperkernelPlus, kStrTrue.c_str());
+  }
   for (const std::pair<std::string, std::string> &op_binary_path_pair : config.GetBinaryPathMap()) {
     new_options.emplace(op_binary_path_pair.first, op_binary_path_pair.second);
-    FE_LOGD("Insert options[%s, %s].", op_binary_path_pair.first.c_str(), op_binary_path_pair.second.c_str());
+    FE_LOGD("Insert options [%s, %s].", op_binary_path_pair.first.c_str(), op_binary_path_pair.second.c_str());
   }
   new_options.emplace(kOpDebugConfigTe, config.GetOpDebugConfig());
-  const std::string &all_impl_path = config.GetAllOpsImplPath();
-  new_options[kAllOpImplPath] = all_impl_path;
+  FE_LOGD("Set option [%s, %s].", kOpDebugConfigTe, config.GetOpDebugConfig().c_str());
 
   if (!TbeInitialize(new_options, &support_parallel_compile)) {
     REPORT_FE_ERROR("[GraphOpt][InitializeInner][InitTbeFunc] Failed to init tbe.");
@@ -1838,9 +1820,6 @@ Status TbeOpStoreAdapter::InitializeInner(const std::map<std::string, std::strin
     return FAILED;
   }
   TraceHandleManager::Instance().SubmitGlobalTrace("TeFusion has been initialized successfully.");
-
-  init_flag = true;
-  FE_LOGI("Initialize tbe op store adapter successfully.");
   return SUCCESS;
 }
 
@@ -1866,7 +1845,7 @@ void TbeOpStoreAdapter::ChangeBufferOptimize(const std::map<std::string, std::st
                                              std::map<std::string, std::string> &new_options) {
   auto iter = options.find(ge::BUFFER_OPTIMIZE);
   if (iter != options.end()) {
-    if (iter->second == L2_OPTIMIZE && !Configuration::Instance(engine_name_).EnableL2Fusion()) {
+    if (iter->second == L2_OPTIMIZE && !Configuration::Instance(AI_CORE_NAME).EnableL2Fusion()) {
       new_options[ge::BUFFER_OPTIMIZE] = OFF_OPTIMIZE;
     }
   } else {

@@ -17,14 +17,6 @@
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/fusion_pass_registry.h"
 
 namespace fe {
-namespace {
-constexpr const char* SHORT_SOC_VERSION_ASCEND910B = "Ascend910B";
-constexpr const char* SHORT_SOC_VERSION_ASCEND910_93 = "Ascend910_93";
-
-// opp not support first aipp with first conv yet
-const std::unordered_set<std::string> kAIPPNotSupportedShortVersion = {SHORT_SOC_VERSION_ASCEND910B,
-                                                                       SHORT_SOC_VERSION_ASCEND910_93};
-}
 /*
  *  fusion pattern
  *           input
@@ -239,8 +231,7 @@ Status Conv2DQuantProcessFusionPass::IsAippWithFirstConv(const ge::NodePtr &quan
     return SUCCESS;
   }
   ISAArchVersion arch_version = PlatformUtils::Instance().GetIsaArchVersion();
-  std::string short_soc_version = PlatformUtils::Instance().GetShortSocVersion();
-  if (kAIPPNotSupportedShortVersion.count(short_soc_version) != 0 || (arch_version == ISAArchVersion::EN_ISA_ARCH_V100)) {
+  if ((arch_version == ISAArchVersion::EN_ISA_ARCH_V220) || (arch_version == ISAArchVersion::EN_ISA_ARCH_V100)) {
     FE_LOGD("Current version not support yet.");
     return SUCCESS;
   }

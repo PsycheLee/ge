@@ -17,16 +17,8 @@ namespace fe {
 constexpr char AI_CORE_TYPE[] = "AiCore";
 constexpr char VECTOR_CORE_TYPE[] = "VectorCore";
 constexpr char CUBE_CORE_TYPE[] = "CubeCore";
-constexpr char kMixCoreType[] = "MixAiCore";
-constexpr char TRUE_STR[] = "true";
-constexpr char FALSE_STR[] = "false";
-constexpr char MUST_PRECOMPILE[] = "need_precompile";
 constexpr char TBE_L2_MODE[] = "l2_mode";
-constexpr char TBE_DEVICE_ID[] = "device_id";
-constexpr char TBE_DETERMINISTIC[] = "deterministic";
-constexpr char OP_STATUS_CHECK[] = "ge.status_check";
 
-constexpr char kFeEngineType[] = "fe.engineType";
 // fusion switch
 constexpr char const *UB_FUSION = "UBFusion";
 constexpr char const *GRAPH_FUSION = "GraphFusion";

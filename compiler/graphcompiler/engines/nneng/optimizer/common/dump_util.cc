@@ -12,134 +12,56 @@
 #include "common/fe_log.h"
 #include "common/aicore_util_types.h"
 #include "common/aicore_util_attr_define.h"
+#include "common/string_utils.h"
 #include "graph/debug/ge_attr_define.h"
 
 namespace fe {
 using ToOpStructPtr = std::shared_ptr<ToOpStruct_t>;
 
-void DumpOpInfoTensor(std::vector<te::TbeOpParam> &puts, std::string &debug_str) {
-  te::TensorType type = te::TensorType::TT_REQ;
-  std::vector<int64_t> shape;
-  std::vector<int64_t> offset;
-  std::vector<te::TbeOpTensor> tensors;
-  std::string format;
-  int32_t sub_format = 0;
-  std::string dtype;
-  size_t value = 0;
-  te::ATTR_SHAPETYPE shapetype;
+void DumpOpInfoTensor(const std::vector<te::TbeOpParam> &op_params, std::string &debug_str) {
   std::ostringstream debug_oss;
-  string str;
-  for (size_t i = 0; i < puts.size(); i++) {
-    tensors.clear();
+  for (size_t i = 0; i < op_params.size(); i++) {
     debug_oss << std::endl << "tensor[" << std::to_string(i) << "]";
-    debug_oss << std::endl << "tensor type : " << std::to_string(type);
-    puts.at(i).GetTensors(tensors);
-    for (auto &tensor : tensors) {
-      str.clear();
-      tensor.GetName(str);
-      debug_oss << std::endl << "name : " << str;
-
-      str.clear();
-      tensor.GetShape(shape);
-      for (auto ele : shape) {
-        str += std::to_string(ele);
-        str += ", ";
-      }
-      debug_oss << std::endl << "shape : [" << str << "]";
-
-      str.clear();
-      tensor.GetOriginShape(shape);
-      for (auto ele : shape) {
-        str += std::to_string(ele);
-        str += ", ";
-      }
-      debug_oss << std::endl << "origin shape : [" << str << "]";
-
-      tensor.GetShapeType(shapetype);
-      debug_oss << std::endl << "shape type : " << std::to_string(shapetype);
-
-      tensor.GetFormat(format);
-      debug_oss << std::endl << "format : " << format;
-
-      tensor.GetSubFormat(sub_format);
-      debug_oss << std::endl << "sub_format : " << sub_format;
-
-      tensor.GetOriginFormat(format);
-      debug_oss << std::endl << "origin format : " << format;
-
-      str.clear();
-      tensor.GetType(str);
-      debug_oss << std::endl << "dtype : " << str;
-
-      tensor.GetAddrType(value);
-      debug_oss << std::endl << "addr type : " << std::to_string(value);
-
-      tensor.GetL1WorkspaceFlag(value);
-
-      debug_oss << std::endl << "L1WorkspaceFlag : " << std::to_string(value);
-
-      str.clear();
-      tensor.GetSliceOffset(offset);
-      for (auto ele : offset) {
-        str += std::to_string(ele);
-        str += ", ";
-      }
-      debug_oss << std::endl << "slice offset : " << str;
-
-      str.clear();
-      tensor.GetValidShape(shape);
-      for (auto ele : shape) {
-        str += std::to_string(ele);
-        str += ", ";
-      }
-      debug_oss << std::endl << "valid shape : " << str;
-
-      str.clear();
-      tensor.GetSgtSliceShape(shape);
-      for (auto ele : shape) {
-        str += std::to_string(ele);
-        str += ", ";
-      }
-      debug_oss << std::endl << "sgt slice shape : " << str;
+    debug_oss << std::endl << "tensor type : " << std::to_string(op_params.at(i).GetType());
+    const std::vector<te::TbeOpTensor> &tensors = op_params.at(i).GetTensors();
+    for (const te::TbeOpTensor &tensor : tensors) {
+      debug_oss << std::endl << "name : " << tensor.GetName();
+      debug_oss << std::endl << "shape : [" << StringUtils::IntegerVecToString(tensor.GetShape()) << "]";
+      debug_oss << std::endl << "origin shape : [" << StringUtils::IntegerVecToString(tensor.GetOriginShape()) << "]";
+      debug_oss << std::endl << "shape type : " << std::to_string(tensor.GetShapeType());
+      debug_oss << std::endl << "format : " << tensor.GetFormat();
+      debug_oss << std::endl << "sub_format : " << tensor.GetSubFormat();
+      debug_oss << std::endl << "origin format : " << tensor.GetOriginFormat();
+      debug_oss << std::endl << "dtype : " << tensor.GetType();
+      debug_oss << std::endl << "addr type : " << std::to_string(tensor.GetAddrType());
+      debug_oss << std::endl << "L1WorkspaceFlag : " << std::to_string(tensor.GetL1WorkspaceFlag());
+      debug_oss << std::endl << "slice offset : " << StringUtils::IntegerVecToString(tensor.GetSliceOffset());
+      debug_oss << std::endl << "valid shape : " << StringUtils::IntegerVecToString(tensor.GetValidShape());
+      debug_oss << std::endl << "sgt slice shape : " << StringUtils::IntegerVecToString(tensor.GetSgtSliceShape());
     }
   }
   debug_oss << std::endl;
   debug_str = debug_oss.str();
 }
 
-void DumpOpInfo(te::TbeOpInfo &op_info) {
-  string str;
-
+void DumpOpInfo(const te::TbeOpInfo &op_info) {
   std::ostringstream debug_oss;
-  int64_t value = 0;
-  (void)op_info.GetName(str);
-  debug_oss << std::endl << "name : " << str;
-  (void)op_info.GetOpFileName(str);
-  debug_oss << std::endl << "OpFileName : " << str;
-  (void)op_info.GetOpFuncName(str);
-  debug_oss << std::endl << "OpFuncName : " << str;
-  (void)op_info.GetCheckSupportedFunc(str);
-  debug_oss << std::endl << "CheckSupportedFunc : " << str;
-  (void)op_info.GetPattern(str);
-  debug_oss << std::endl << "Pattern : " << str;
-  (void)op_info.GetKernelName(str);
-  debug_oss << std::endl << "KernelName : " << str;
-  (void)op_info.GetL1Space(value);
-  debug_oss << std::endl << "L1Space : " << std::to_string(value);
+  debug_oss << std::endl << "name : " << op_info.GetName();
+  debug_oss << std::endl << "OpFileName : " << op_info.GetOpFileName();
+  debug_oss << std::endl << "OpFuncName : " << op_info.GetOpFuncName();
+  debug_oss << std::endl << "CheckSupportedFunc : " << op_info.GetCheckSupportedFunc();
+  debug_oss << std::endl << "Pattern : " << op_info.GetPattern();
+  debug_oss << std::endl << "KernelName : " << op_info.GetKernelName();
+  debug_oss << std::endl << "L1Space : " << std::to_string(op_info.GetL1Space());
   debug_oss << std::endl;
   FE_LOGD("Dump Op info. %s.", debug_oss.str().c_str());
 
-  str.clear();
-  std::vector<te::TbeOpParam> inputs;
-  std::vector<te::TbeOpParam> outputs;
-  (void)op_info.GetInputs(inputs);
   string debug_str;
-  DumpOpInfoTensor(inputs, debug_str);
+  DumpOpInfoTensor(op_info.GetInputs(), debug_str);
   FE_LOGD("Dump Op info inputs, %s.", debug_str.c_str());
 
-  (void)op_info.GetOutputs(outputs);
   debug_str.clear();
-  DumpOpInfoTensor(outputs, debug_str);
+  DumpOpInfoTensor(op_info.GetOutputs(), debug_str);
   FE_LOGD("Dump Op info outputs, %s.", debug_str.c_str());
 }
 

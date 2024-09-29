@@ -146,29 +146,6 @@ TEST_F(UTEST_TbeInfoAssembler, get_options_02) {
   EXPECT_NE(options[ge::OP_DEBUG_LEVEL], "2");
 }
 
-TEST_F(UTEST_TbeInfoAssembler, GetAllOptions_WhenGeDeterminsiticEnable_WillInsertTbeDeterministic) {
-  PlatformInfoManager::Instance().opti_compilation_infos_.SetSocVersion("Ascend310P3");
-  PlatformInfoManager::Instance().opti_compilation_infos_.SetAICoreNum(10);
-  TbeInfoAssembler tbe_info_assembler;
-  tbe_info_assembler.Initialize();
-
-  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
-  NodePtr node = CreateConstDependNode(graph, ge::DT_FLOAT);
-  OpKernelInfoPtr op_kernel_ptr = std::make_shared<OpKernelInfo>("Relu");
-
-  // 设置GE传递的DETERMINISTIC选项
-  auto geGraphOptions = ge::GetThreadLocalContext().GetAllGraphOptions();
-  geGraphOptions.emplace(ge::DETERMINISTIC, "1");
-  ge::GetThreadLocalContext().SetGraphOption(geGraphOptions);
-
-  auto options = tbe_info_assembler.GetAllOptionsForTBE(*node->GetOpDesc(), "AiCoreEngine", op_kernel_ptr);
-  EXPECT_EQ(options[TBE_DETERMINISTIC], "true");
-
-  // 恢复测试前的选项
-  geGraphOptions.erase(ge::DETERMINISTIC);
-  ge::GetThreadLocalContext().SetGraphOption(geGraphOptions);
-}
-
 TEST_F(UTEST_TbeInfoAssembler, GetAllOptions_SOFTSYNC_OP) {
   SetPlatformSocVersion("Ascend310P3");
   TbeInfoAssembler tbe_info_assembler;
@@ -534,46 +511,6 @@ TEST_F(UTEST_TbeInfoAssembler, feed_fusion_output_tensor3) {
   te::TbeOpTensor output_tensor;
   tbe_info_assembler.FeedFusionOutputTensor(fusion_info, op_desc, output_idx_name_map, index_in_opdesc, output_tensor);
   EXPECT_EQ(output_idx_name_map.size(), 0);
-}
-
-TEST_F(UTEST_TbeInfoAssembler, custom_op_skip_precompile_with_coreType_001) {
-  string path = GetCodeDir() + "/tests/engines/nneng/config/data/platform_config";
-  string real_path = RealPath(path);
-  PlatformInfoManager::Instance().platform_info_map_.clear();
-  PlatformInfoManager::Instance().platform_infos_map_.clear();
-  PlatformInfoManager::Instance().LoadConfigFile(real_path);
-  PlatformInfoManager::Instance().opti_compilation_infos_.SetSocVersion("Ascend310P3");
-  PlatformInfoManager::Instance().opti_compilation_infos_.SetAICoreNum(10);
-  TbeInfoAssembler tbe_info_assembler;
-  tbe_info_assembler.Initialize();
-  putenv("NPU_COLLECT_PATH=x");
-  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
-  NodePtr node = CreateConstDependNode(graph, ge::DT_FLOAT);
-  (void)ge::AttrUtils::SetInt(*node->GetOpDesc(), FE_IMPLY_TYPE, 2);
-  OpKernelInfoPtr op_kernel_ptr = std::make_shared<OpKernelInfo>("Relu");
-  op_kernel_ptr->op_str_param_2_vec_[static_cast<size_t>(OP_KERNEL_STR_PARAM::CoreType)] = {};
-  auto options = tbe_info_assembler.GetAllOptionsForTBE(*node->GetOpDesc(), "AiCoreEngine", op_kernel_ptr);
-  EXPECT_EQ(options[MUST_PRECOMPILE], "true");
-}
-
-TEST_F(UTEST_TbeInfoAssembler, custom_op_skip_precompile_with_coreType_002) {
-  string path = GetCodeDir() + "/tests/engines/nneng/config/data/platform_config";
-  string real_path = RealPath(path);
-  PlatformInfoManager::Instance().platform_info_map_.clear();
-  PlatformInfoManager::Instance().platform_infos_map_.clear();
-  PlatformInfoManager::Instance().LoadConfigFile(real_path);
-  PlatformInfoManager::Instance().opti_compilation_infos_.SetSocVersion("Ascend310P3");
-  PlatformInfoManager::Instance().opti_compilation_infos_.SetAICoreNum(10);
-  TbeInfoAssembler tbe_info_assembler;
-  tbe_info_assembler.Initialize();
-  putenv("NPU_COLLECT_PATH=x");
-  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
-  NodePtr node = CreateConstDependNode(graph, ge::DT_FLOAT);
-  (void)ge::AttrUtils::SetInt(*node->GetOpDesc(), FE_IMPLY_TYPE, 2);
-  OpKernelInfoPtr op_kernel_ptr = std::make_shared<OpKernelInfo>("Relu");
-  op_kernel_ptr->op_str_param_2_vec_[static_cast<size_t>(OP_KERNEL_STR_PARAM::CoreType)] = {"dynamic"};
-  auto options = tbe_info_assembler.GetAllOptionsForTBE(*node->GetOpDesc(), "AiCoreEngine", op_kernel_ptr);
-  EXPECT_EQ(options[MUST_PRECOMPILE], "false");
 }
 
 TEST_F(UTEST_TbeInfoAssembler, getOutputInplaceAttr) {

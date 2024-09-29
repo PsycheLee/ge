@@ -60,6 +60,8 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
 
   Status InitializeInner(const std::map<std::string, std::string> &options);
 
+  Status InitializeTeFusion(const std::map<std::string, std::string> &options);
+
   Status InitializeInnerHelp();
 
   /*
@@ -237,8 +239,8 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
 
   Status SerialPreCompileOp(vector<PreCompileNodePara> &compile_para_vec);
 
-  void ChangeBufferOptimize(const std::map<std::string, std::string> &options,
-                            std::map<std::string, std::string> &new_options);
+  static void ChangeBufferOptimize(const std::map<std::string, std::string> &options,
+                                   std::map<std::string, std::string> &new_options);
 
   static void SetOpCompileInfo(const ge::OpDescPtr &op_desc_ptr, const std::vector<ge::Node *> &nodes);
 
@@ -305,11 +307,9 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
 
   inline bool IsFuzzCompileStrategy(const CompileStrategy &compile_strategy) const;
 
-  void ParseHardwareInfos(std::map<std::string, std::string> &new_options) const;
+  static void ParseHardwareInfos(std::map<std::string, std::string> &new_options);
 
-  void DealOpDebugDir(std::map<std::string, std::string> &new_options) const;
-
-  bool CheckOptionsValue(const std::string &option_key, const std::string &option_value) const;
+  static void DealOpDebugDir(std::map<std::string, std::string> &new_options);
 
   template <typename T>
   Status GetOpSpecificInfoByKey(const te::TbeOpInfo &op_info, const std::string &key, T &value) const;
