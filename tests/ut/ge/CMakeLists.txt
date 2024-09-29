@@ -2060,53 +2060,53 @@ set_target_properties(ge_manual_test PROPERTIES CXX_STANDARD 17)
 # test files
 set(LLM_ENGINE_TEST_FILES
         "test.cc"
-        "runtime/llm_engine/llm_engine_unitest.cc"
-        "runtime/llm_engine/llm_engine_v2_unittest.cc"
+        "runtime/llm_datadist/llm_engine_unitest.cc"
+        "runtime/llm_datadist/llm_engine_v2_unittest.cc"
         "graph/passes/graph_builder_utils.cc"
         "graph/utils/buffer_pool_graph_builder.cc"
         "graph/bin_cache/node_compile_cache_module_unittest.cc"
-        "runtime/llm_engine/llm_utils_unittest.cc"
-        "runtime/llm_engine/prompt_manager_unittest.cc"
-        "runtime/llm_engine/decoder_manager_unittest.cc"
+        "runtime/llm_datadist/llm_utils_unittest.cc"
+        "runtime/llm_datadist/prompt_manager_unittest.cc"
+        "runtime/llm_datadist/decoder_manager_unittest.cc"
         "runtime/heterogeneous/stub/stub_models.cc"
-        "runtime/llm_engine/decoder_scheduler_unittest.cc"
-        "runtime/llm_engine/batch_manager_unittest.cc"
-        "runtime/llm_engine/flow_graph_manager_unittest.cc"
-        "runtime/llm_engine/block_space_manager_unittest.cc"
-        "runtime/llm_engine/priority_schedule_manager_unittest.cc"
+        "runtime/llm_datadist/decoder_scheduler_unittest.cc"
+        "runtime/llm_datadist/batch_manager_unittest.cc"
+        "runtime/llm_datadist/flow_graph_manager_unittest.cc"
+        "runtime/llm_datadist/block_space_manager_unittest.cc"
+        "runtime/llm_datadist/priority_schedule_manager_unittest.cc"
 )
 
 # ut_llm_engine_utest
 set(LLM_ENGINE_SRC_FILES
-        "${AIR_CODE_DIR}/runtime/llm_engine/common/llm_utils.cc"
-        "${AIR_CODE_DIR}/runtime/llm_engine/common/llm_ge_api.cc"
-        "${AIR_CODE_DIR}/runtime/llm_engine/common/llm_req_queue.cc"
-        "${AIR_CODE_DIR}/runtime/llm_engine/common/llm_common.cc"
-        "${AIR_CODE_DIR}/runtime/llm_engine/common/flow_graph_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_engine/common/llm_flow_model_saver.cc"
-        "${AIR_CODE_DIR}/runtime/llm_engine/common/block_space_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_engine/prompt/prompt_batch_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_engine/prompt/prompt_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_engine/prompt/prompt_model_executor.cc"
-        "${AIR_CODE_DIR}/runtime/llm_engine/decoder/batch_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_engine/decoder/kv_cache_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_engine/decoder/decoder_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_engine/decoder/decoder_model_executor.cc"
-        "${AIR_CODE_DIR}/runtime/llm_engine/decoder/decoder_scheduler.cc"
-        "${AIR_CODE_DIR}/runtime/llm_engine/llm_engine.cc"
-        "${AIR_CODE_DIR}/runtime/llm_engine/llm_datadist.cc"
-        "${AIR_CODE_DIR}/runtime/llm_engine/llm_error_codes.cc"
-        "${AIR_CODE_DIR}/runtime/llm_engine/decoder/decoder_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_engine/priority_schedule/priority_schedule_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_engine/common/link_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_engine/common/cache_engine.cc"
-        "${AIR_CODE_DIR}/runtime/llm_engine/common/llm_flow_service.cc"
-        "${AIR_CODE_DIR}/runtime/llm_engine/common/offline_model_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/common/llm_utils.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/common/llm_ge_api.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/common/llm_req_queue.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/common/llm_common.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/common/flow_graph_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/common/llm_flow_model_saver.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/common/block_space_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/prompt/prompt_batch_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/prompt/prompt_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/prompt/prompt_model_executor.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/decoder/batch_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/decoder/kv_cache_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/decoder/decoder_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/decoder/decoder_model_executor.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/decoder/decoder_scheduler.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/llm_engine.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/llm_error_codes.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/decoder/decoder_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/priority_schedule/priority_schedule_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/common/link_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/common/cache_engine.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/common/llm_flow_service.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/common/offline_model_manager.cc"
 )
 set(LLM_ENGINE_STUB_SRC_FILES
-        "${AIR_CODE_DIR}/tests/depends/llm_engine/src/ascend_string_stub.cc"
-        "${AIR_CODE_DIR}/tests/depends/llm_engine/src/llm_engine_test_helper.cc"
-        "${AIR_CODE_DIR}/tests/depends/llm_engine/src/cache_engine_stubs.cc"
+        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/ascend_string_stub.cc"
+        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/llm_engine_test_helper.cc"
+        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/cache_engine_stubs.cc"
 )
 add_executable(ut_llm_engine_utest
         ${LLM_ENGINE_SRC_FILES}
@@ -2135,13 +2135,11 @@ target_include_directories(ut_llm_engine_utest PRIVATE
         ${AIR_CODE_DIR}/runtime/communication
         ${AIR_CODE_DIR}/tests/ut/ge/runtime/fast_v2
         ${AIR_CODE_DIR}/tests/depends/op_stub
-        ${AIR_CODE_DIR}/tests/depends/llm_engine
-        ${AIR_CODE_DIR}/runtime/llm_engine
-        ${AIR_CODE_DIR}/runtime/llm_engine/inc
-        ${AIR_CODE_DIR}/runtime/llm_engine/inc/flow_func
+        ${AIR_CODE_DIR}/tests/depends/llm_datadist
+        ${AIR_CODE_DIR}/runtime/llm_datadist
         ${AIR_CODE_DIR}/runtime/heterogeneous
         ${AIR_CODE_DIR}/tests/ut/ge/runtime/heterogeneous/
-        ${AIR_CODE_DIR}/tests/depends/llm_engine/src
+        ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
         )
 
 target_link_libraries(ut_llm_engine_utest
