@@ -14,14 +14,14 @@ GE提供了Ascend Graph构图接口，开发者可通过构图接口全新构造
 
 ```angular2html
 ├── base                              # 基础的方法定义
-├── compiler                          # 图编译相关目录
-├── executor                          # 图执行目录
-├── executor_c                        # 轻量化图执行
+├── cmake                             # cmake公共脚本
+├── compiler                          # 编译时相关目录
 ├── inc                               # 头文件
-├── runner                            # 图执行相关入口
-├── runtime                           # 运行时Runtime
-├── scripts                           # 编译构建脚本 
-├── tests tests test_c                # 开发者测试目录
+├── parser                            # 业界前端框架IR转AIR实现，当前支持tensorflow/onnx/caffe/mindspore
+├── python                            # python实现和API，当前llm-datalist提供python API
+├── runner                            # 编译与执行的在线模式入口
+├── runtime                           # 运行时相关目录
+├── tests                             # 开发者测试目录
 ```
 
 ## 环境准备
