@@ -244,7 +244,7 @@ TEST_F(TestAscendGraphParser, NonSparseScenario)
   att::AscendGraphParser parser(tuning_space);
 
   parser.ParserBlockDimInfo(*graph);
-  ASSERT_EQ(parser.tuning_space_->block_dim.size(), 0);
+  ASSERT_EQ(parser.tuning_space_->block_dims.size(), 0);
 }
 
 TEST_F(TestAscendGraphParser, BasicScenario)
@@ -271,6 +271,6 @@ TEST_F(TestAscendGraphParser, ConvertToTuningSpace)
   EXPECT_EQ(status, SUCCESS);
   ASSERT_EQ(parser.tuning_space_->sub_axes.size(), 0);
   ASSERT_EQ(parser.tuning_space_->graph_input_infos.optional_atts.size(), 1);
-  ASSERT_EQ(parser.tuning_space_->block_dim.size(), 0);
+  ASSERT_EQ(parser.tuning_space_->block_dims.size(), 0);
 }
 }

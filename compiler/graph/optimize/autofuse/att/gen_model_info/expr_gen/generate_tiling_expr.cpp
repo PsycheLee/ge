@@ -40,74 +40,18 @@ Status GenerateTilingExpr::GetPipePerformance(std::map<PipeType, Expr> &pipe_per
   return SUCCESS;
 }
 
-Status GenerateTilingExpr::GetDepthConstraint(std::map<std::string, std::vector<Expr>> &depth_cons) {
-  std::unordered_map<std::string, std::pair<SizeInfo, uint32_t>> node_depth; // node_exe_times_str, loops_times, depth
-  std::pair<SizeInfo, uint32_t> pair_info;
-  for (auto &node_info : tuning_space_->node_infos) {
-    if ((node_info.node_type == kNodeData) || (node_info.node_type == kNodeWorkspace) ||
-        (node_info.node_type == kNodeOutput)) {
-      continue;
-    }
-    // 添加node loop time表达式
-    ArgListManager::GetInstance().AddArgExpr(node_info.name, node_info.loops_times);
-    Expr node_exe_times = ArgListManager::GetInstance().GetArgExpr(node_info.name);
-    ATT_CHECK_NOTNULL(node_exe_times, "Get node[%s] exe time expr failed.", node_info.name.c_str());
-
-    std::string node_exe_times_str = node_exe_times->Str().c_str();
-    if (node_depth.find(node_exe_times_str) == node_depth.end()) {
-      pair_info = std::make_pair(node_info.loops_times, node_info.depth);
-      node_depth.emplace(node_exe_times_str, pair_info);
-    } else {
-      node_depth[node_exe_times_str].second = node_depth[node_exe_times_str].second > node_info.depth ?
-                                              node_depth[node_exe_times_str].second : node_info.depth;
-    }
-  }
-  Expr left;
-  Expr right;
-  Expr cur_var;
-  for (auto &depth : node_depth) {
-    left = IntImm(1U);
-    right = IntImm(depth.second.second);
-    for (auto &num : depth.second.first.nums) {
-      cur_var = Var(num);
-      left = Mul(left, cur_var);
-    }
-    for (auto &den : depth.second.first.dens) {
-      cur_var = Var(den);
-      right = Mul(right, cur_var);
-    }
-    left = Sub(right, left);
-    ATT_CHECK_NOTNULL(left, "Get depth expr failed.");
-    depth_cons[g_father_to_child_larger].emplace_back(left);
-  }
-  return SUCCESS;
-}
-
 Status GenerateTilingExpr::GetCoreConstraint(std::map<HardwareDef, Expr> &hardware_cons) {
   Expr block_dim_max_expr = IntImm(0U);
   // 所有block dim取最大值
-  for (auto &core_info : tuning_space_->block_dim) {
-    Expr cur_var;
+  for (auto &core_info : tuning_space_->block_dims) {
     Expr block_dim_expr = IntImm(1U);
-    if (core_info.nums.size() == 0U) {
-      block_dim_expr = IntImm(1U);
-    } else {
-      for (auto &num : core_info.nums) {
-        cur_var = ArgListManager::GetInstance().GetArgExpr(num);
-        if (cur_var == nullptr) {
-          cur_var = Var(num);
-          ArgListManager::GetInstance().SetArgExpr(num, cur_var);
-        }
-        block_dim_expr = Mul(block_dim_expr, cur_var);
+    for (auto &block_axis : core_info) {
+      auto axis_size = ArgListManager::GetInstance().GetArgExpr(block_axis->name);
+      if (axis_size == nullptr) {
+        axis_size = block_axis->repeat.GetSize();
+        ArgListManager::GetInstance().SetArgExpr(block_axis->name, axis_size);
       }
-    }
-    for (auto &den : core_info.dens) {
-      cur_var = ArgListManager::GetInstance().GetArgExpr(den);
-      if (cur_var == nullptr) {
-        cur_var = Var(den);
-        ArgListManager::GetInstance().SetArgExpr(den, cur_var);
-      }
-      block_dim_expr = Div(block_dim_expr, cur_var);
+      block_dim_expr = Mul(block_dim_expr, axis_size);
     }
     block_dim_max_expr = Max(block_dim_expr, block_dim_max_expr);
     ATT_CHECK_NOTNULL(block_dim_max_expr, "Get block dim expr failed.");
@@ -181,8 +125,11 @@ Status GenerateTilingExpr::GetSubAxisArgs(std::vector<AttAxisPtr> &arg_lists) {
 void GenerateTilingExpr::GetAxisConstraints(std::map<std::string, std::vector<Expr>> &eq_exprs,
                                             std::map<std::string, std::vector<Expr>> &leq_exprs) {
   for (const auto &cur_axis : tuning_space_->sub_axes) {
-    if ((cur_axis->axis_type != AxisPosition::OUTER) && (cur_axis->parent_size != nullptr)) {
-      auto father_size = cur_axis->parent_size;
+    if ((cur_axis->axis_type != AxisPosition::OUTER) && (!cur_axis->parent_axis.empty())) {
+      Expr father_size = IntImm(1U);
+      for (auto &father : cur_axis->parent_axis) {
+        father_size = Mul(father_size, ArgListManager::GetInstance().GetArgExpr(father->name));
+      }
       auto size = cur_axis->GetRepeat();
       if (cur_axis->enable_tail == false) {
         eq_exprs[g_father_to_child_no_tail].emplace_back(Div(father_size, size));
@@ -256,7 +203,6 @@ Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
                      "Get core constraints failed.");
   ATTLOGD("Get core constraints success.");
 
-  // 队列深度无需约束ATT_CHK_STATUS_RET(GetDepthConstraint(model_info.leq_exprs), "Get depth constraints failed.");
   ATT_CHK_STATUS_RET(GetPipePerformance(model_info.objects),
                      "Get perf objects failed.");
   ATTLOGD("Get perf objects success.");

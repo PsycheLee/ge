@@ -315,6 +315,29 @@ TEST_F(TestExpr, div_double_0)
   auto expr1 = DoubleImm(0.0);
   EXPECT_EQ(Div(expr0, Mul(expr0, expr1)), nullptr);
 }
+
+TEST_F(TestExpr, test_ceil) {
+  auto expr1 = Div(Var("x"), Var("y"));
+  auto expr2 = Ceiling(expr1);
+  auto expr3 = Mul(Var("x"), expr2);
+  std::cout << expr3->Str() << std::endl;
+  auto expr4 = Mul(Var("x"), expr1);
+  EXPECT_FALSE(expr3->Eq(expr4));
+  auto non_neg_args = expr3->GetNonNegArgs();
+  auto args = expr3->GetPrimaryArgs();
+  for (auto arg : args) {
+    std::cout << arg->Str() << std::endl;
+  }
+  EXPECT_EQ(args.size(), 3);
+  expr3 = expr3->Replace({{Var("x"), Mul(IntImm(16),Var("x_aligned"))}});
+  std::cout << expr3->Str() << std::endl;
+}
+
+TEST_F(TestExpr, create_func) {
+  Expr expr = Var("a");
+  Expr r = expr->CreateFunc("myfunc", {Var("x"), Var("y")});
+  EXPECT_TRUE(r->GetOpType() == OperationType::OP_SELF_DEFINED_FUNC);
+}
 // int main()
 // {
 //   ::testing::InitGoogleTest();

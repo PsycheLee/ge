@@ -43,9 +43,6 @@ private:
   // 获取算子流水约束
   Status GetPipePerformance(std::map<PipeType, Expr> &pipe_perf_object);
 
-  // 获取buffer depth约束
-  Status GetDepthConstraint(std::map<std::string, std::vector<Expr>> &depth_cons);
-
   // 获取block dim约束
   Status GetCoreConstraint(std::map<HardwareDef, Expr> &hardware_cons);
 

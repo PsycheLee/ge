@@ -345,6 +345,12 @@ TEST_F(ExprUTest, simplify)
   // DUMPS(r->__str__());
 }
 
+TEST_F(ExprUTest, create_func) {
+  Expr expr = Var("a");
+  Expr r = expr->CreateFunc("myfunc", {Var("x"), Var("y")});
+  EXPECT_TRUE(r->GetOpType() == OperationType::OP_SELF_DEFINED_FUNC);
+}
+
 // int main()
 // {
 //   ::testing::InitGoogleTest();

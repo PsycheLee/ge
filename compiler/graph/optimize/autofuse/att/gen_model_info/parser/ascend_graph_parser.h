@@ -101,6 +101,7 @@ private:
 
   // 更新tensor信息到tuning space
   void AssembleTensorInfos();
+  Status ModifySubAxisSize();
 
   // sparse场景
   void GetAxisInfoForSparse();

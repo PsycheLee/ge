@@ -157,29 +157,19 @@ Status GetOneParentAxesTilingDataSize(const AttAxisPtr &parent_size, std::string
   std::unordered_set<std::string> parent_contain_vars;
   ATT_CHECK_NOTNULL(parent_size->size);
   ATT_CHECK_NOTNULL(parent_size->size->symbol_expr);
+  ATTLOGD("Parent size expr: %s", parent_size->size->symbol_expr->Str().c_str());
   for (const auto &primary_arg : parent_size->size->symbol_expr->GetPrimaryArgs()) {
     ATT_CHECK_NOTNULL(primary_arg, "Axis[%s] parent primary_arg is null", parent_size->name.c_str());
     if (primary_arg->GetExprType() == ExprType::EXPR_VARIABLE) {
       parent_contain_vars.insert(primary_arg->Str());
     }
   }
-  // \w 匹配字母、数字及下划线，+ 表示一个或多个
-  // 正则表达式用于匹配由字母、数字、下划线组成的变量名
-  std::regex var_regex(R"(\b[\w]+\b)");
-  std::smatch matches;
-  const auto &expression = parent_size->size->symbol_expr->Str();
-  std::string::const_iterator search_start(expression.cbegin());
-  while (std::regex_search(search_start, expression.cend(), matches, var_regex)) {
-    if (!parent_contain_vars.insert(matches[0]).second) {
-      result += matches.prefix().str();
-      result += kTilingDataPrefix + matches[0].str() + kTilingDataSuffix;
-    } else {
-      parent_contain_vars.erase(matches[0]);
-      result += matches[0].str();
-    }
-    search_start = matches.suffix().first;  // 更新搜索起始位置
+  std::map<Expr, Expr> var_replacement;
+  for (auto &var : parent_contain_vars) {
+    ATTLOGD("contains var: %s", var.c_str());
+    var_replacement.emplace(Var(var), Var(kTilingDataPrefix + var + kTilingDataSuffix));
   }
-  result += std::string(search_start, expression.cend());  // 添加剩余的字符串
+  result += parent_size->size->symbol_expr->Replace(var_replacement)->Str();
   return SUCCESS;
 }
 

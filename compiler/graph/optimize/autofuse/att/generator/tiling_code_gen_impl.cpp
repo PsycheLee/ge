@@ -90,6 +90,7 @@ Status TilingCodeGenImpl::GenTiling(std::map<std::string, std::string> &tiling_r
   if (config_.with_tiling_ctx) {
     tiling_func_.AddLine("#include \"exe_graph/runtime/tiling_context.h\"");
   }
+  tiling_func_.AddLine("#define ceiling(a) (a)");
   tiling_func_.AddLine("#ifdef DEBUG");
   tiling_func_.AddLine("#define ATT_LOG(log)  std::cout << \"[ERROR]\" << log << std::endl;");
   tiling_func_.AddLine("#else");

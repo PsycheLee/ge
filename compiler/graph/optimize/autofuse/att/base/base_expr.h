@@ -42,6 +42,8 @@ enum OperationType : size_t {
   OP_DIV,  // div:mul(a, pow(b, -1)) in symengine
   OP_POW,
   OP_LOG,  // div(log(arg), log(base)) -> mul(log(arg), pow(log(base), -1)) in symengine
+  OP_CEIL,
+  OP_SELF_DEFINED_FUNC,
   OP_NONE = std::numeric_limits<size_t>::max()
 };
 
@@ -67,6 +69,7 @@ class BaseExpr {
   virtual OperationType GetOpType() const = 0;
   /**
    * @brief 对当前表达式中的表达式进行替换，例如 y= x+2. y.replace({x, 2*x}) -> y = 2*x + 2
+   *        注意当前symengine对div sub的表达式替换能力有缺失，需要用户自己保证，例如x/y*z->Replace({{x/y, m}})会替换失败
    * @param map<Expr, Epxr> key被替换的表达式，value待替换的表达式 
    */
   virtual std::shared_ptr<BaseExpr> Replace(const std::map<std::shared_ptr<BaseExpr>,
@@ -94,7 +97,7 @@ class BaseExpr {
    */
   virtual std::array<std::vector<std::shared_ptr<BaseExpr>>, kSizeTwo> GetNonNegArgs() const = 0;
   /**
-   * @brief 获取表达式最基础的元素。例如x - (y * z)，返回{x, y, z}
+   * @brief 获取表达式最基础的元素。例如x - (y * z)，返回{x, y, z}, 注意该接口没有依据字符去重
    */
   virtual std::vector<std::shared_ptr<BaseExpr>> GetPrimaryArgs() const = 0;
   /**
@@ -102,6 +105,8 @@ class BaseExpr {
    *        只支持pow和mul两种表达式的判断。其他表达式返回false；
    */
   virtual bool IsNegative() const = 0;
+  virtual std::shared_ptr<BaseExpr> CreateFunc(const std::string &func_name,
+                                               const std::vector<std::shared_ptr<BaseExpr>> &args) const = 0;
 };
 
 using Expr = std::shared_ptr<BaseExpr>;
@@ -146,5 +151,6 @@ Expr DoubleImm(const double);
 Expr IntImm(const int32_t);
 Expr IntImm(const uint32_t);
 Expr IntImm(const int64_t);
+Expr Ceiling(const Expr &a);
 }  // namepsace att
 #endif  // ATTT_BASIC_EXPR_H_

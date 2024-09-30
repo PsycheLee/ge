@@ -49,19 +49,8 @@ Status ArgListManager::LoadArgList(const TuningSpacePtr &tuning_space) {
 }
 
 Status ArgListManager::SizeInfoExpr(Expr &expr, const SizeInfo &size_info) {
-  Expr cur_var;
-  for (auto &num : size_info.nums) {
-    cur_var = GetArgExpr(num);
-    ATT_CHECK_NOTNULL(cur_var, "Varible [%s] is not collected.", num.c_str());
-    expr = Mul(expr, cur_var);
-    ATT_CHECK_NOTNULL(expr, "Update expr failed.");
-  }
-  for (auto &den : size_info.dens) {
-    cur_var = GetArgExpr(den);
-    ATT_CHECK_NOTNULL(cur_var, "Varible [%s] is not collected.", den.c_str());
-    expr = Div(expr, cur_var);
-    ATT_CHECK_NOTNULL(expr, "Update expr failed.");
-  }
+  expr = size_info.GetSize();
+  ATT_CHECK_NOTNULL(expr, "Update expr failed.");
   return SUCCESS;
 }
 

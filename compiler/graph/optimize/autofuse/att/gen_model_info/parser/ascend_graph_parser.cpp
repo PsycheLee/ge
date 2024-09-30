@@ -17,12 +17,12 @@
 #include "ascend_graph_parser.h"
 #include <fstream>
 #include <algorithm>
+#include <stack>
 #include <queue>
 #include "ascend_ir.h"
 #include "log.h"
 
 namespace att {
-
 const std::string kInputNamePrefix = "_input_";
 const std::string kOutputNamePrefix = "_output_";
 const uint32_t kDefaultAlign = 8U;
@@ -152,6 +152,86 @@ Status AscendGraphParser::ParserSchedInfo(const ge::AscGraph &graph) {
   return SUCCESS;
 }
 
+inline void VisitChildNodes(const std::map<SubAxisPtr, std::vector<SubAxisPtr>> &graph,
+                            std::stack<SubAxisPtr> &s,
+                            std::map<SubAxisPtr, bool> &visited,
+                            std::vector<SubAxisPtr> &result) {
+  SubAxisPtr node = s.top();
+  bool is_leaf = true;
+  if (graph.find(node) == graph.end()) {
+    s.pop();
+    result.emplace_back(node);
+    return;
+  }
+  auto &childs = graph.at(node);
+  for (uint32_t i = 0u; i < childs.size(); i++) {
+    if (!visited[childs[i]]) {
+      s.push(childs[i]);
+      visited[childs[i]] = true;
+      is_leaf = false;
+    }
+  }
+  if (is_leaf) {
+    s.pop();
+    result.emplace_back(node);
+  }
+}
+
+std::vector<SubAxisPtr> GetVisitOrderGraph(const std::map<SubAxisPtr, std::vector<SubAxisPtr>> &graph) {
+  std::map<SubAxisPtr, bool> visited;
+  for (auto iter = graph.begin(); iter != graph.end(); iter++) {
+    visited[iter->first] == false;
+    for (uint32_t i = 0u; i < iter->second.size(); i++) {
+      visited[iter->second[i]] = false;
+    }
+  }
+  std::stack<SubAxisPtr> s;
+  std::vector<SubAxisPtr> result;
+  for (auto iter = graph.begin(); iter != graph.end(); iter++) {
+    if (!visited[iter->first]) {
+      s.push(iter->first);
+      visited[iter->first] = true;
+      while (!s.empty()) {
+        VisitChildNodes(graph, s, visited, result);
+      }
+    }
+  }
+  return result;
+}
+
+Status AscendGraphParser::ModifySubAxisSize() {
+  std::map<SubAxisPtr, std::vector<SubAxisPtr>> parent_to_childs;
+  for (auto &sub_axis : sub_axes_info_) {
+    for (auto &parent : sub_axis.second->parent_axis) {
+      parent_to_childs[parent].emplace_back(sub_axis.second);
+    }
+  }
+  // 叶子节点到根节点的顺序
+  auto axis_orders = GetVisitOrderGraph(parent_to_childs);
+  // 逆序遍历
+  for (auto iter = axis_orders.rbegin(); iter != axis_orders.rend(); iter++) {
+    if ((*iter)->parent_axis.empty()) {
+      continue;
+    }
+    SizeInfo axis_size = (*iter)->repeat;
+    Expr target_expr = IntImm(1);
+    for (auto &parent_sub_axis : (*iter)->parent_axis) {
+      ATTLOGD("Get axis [%s] parent axis [%s].", (*iter)->name.c_str(), parent_sub_axis->name.c_str());
+      if (axis_size.IsContain(parent_sub_axis->repeat)) {
+        target_expr = Mul(target_expr, parent_sub_axis->repeat.GetSize());
+        axis_size = axis_size.Subs(parent_sub_axis->repeat);
+      }
+    }
+    ATTLOGD("Get axis [%s] parent size [%s].", (*iter)->name.c_str(), target_expr->Str().c_str());
+    if (target_expr->Eq(IntImm(1))) {
+      continue;
+    }
+    target_expr = Ceiling(Mul(target_expr, axis_size.GetSize()));
+    (*iter)->repeat.size_expr_ = target_expr;
+  }
+  return SUCCESS;
+}
+
 Status AscendGraphParser::CreateSubAxisInfo(const ge::AscGraph &graph) {
   std::vector<std::string> orig_name;
   for (auto &axis_info : graph.GetAllAxis()) {
@@ -172,7 +252,12 @@ Status AscendGraphParser::CreateSubAxisInfo(const ge::AscGraph &graph) {
       orig_name.clear();
     }
   }
-
+  for (auto &ax : graph.GetAllAxis()) {
+    ATT_CHECK_NOTNULL(ax, "Get sub axes failed.");
+    for (size_t i = 0U; i < ax->from.size(); i++) {
+      parent_axes_info_[ax->id].push_back(ax->from[i]);
+    }
+  }
   //  BindMulticore属性传递到原始轴
   int64_t origin_axis;
   for (auto &axis_info : graph.GetAllAxis()) {
@@ -183,22 +268,8 @@ Status AscendGraphParser::CreateSubAxisInfo(const ge::AscGraph &graph) {
       }
     }
   }
-
-  // 获取parent轴大小
-  Expr father_size;
-  for (auto &ax : graph.GetAllAxis()) {
-    ATT_CHECK_NOTNULL(ax, "Get sub axes failed.");
-    for (size_t i = 0U; i < ax->from.size(); i++) {
-      if (i == 0U) {
-        father_size = sub_axes_info_[ax->from[i]]->GetRepeat();
-      } else {
-        father_size = Mul(father_size, sub_axes_info_[ax->from[i]]->GetRepeat());
-      }
-      parent_axes_info_[ax->id].push_back(ax->from[i]);
-    }
-    sub_axes_info_[ax->id]->parent_size = father_size;
-  }
   MakeSubAxisRelation();
+  ModifySubAxisSize();
   return SUCCESS;
 }
 
@@ -647,13 +718,8 @@ Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, const 
                      "Parser node input info failed.");
 
   for (const auto &axis_info : attrs.sched_axis_info) {
-    if (axes_info_.find(axis_info->id) != axes_info_.end()) {
-      for (auto &num : axes_info_[axis_info->id]->size.nums) {
-        node_info.loops_times.nums.emplace_back(graph.GetAllSizeVar()[num]->name);
-      }
-      for (auto &den : axes_info_[axis_info->id]->size.dens) {
-        node_info.loops_times.dens.emplace_back(graph.GetAllSizeVar()[den]->name);
-      }
+    if (sub_axes_info_.find(axis_info->id) != sub_axes_info_.end()) {
+      node_info.loop_axes.emplace_back(sub_axes_info_[axis_info->id]);
     }
   }
   tuning_space_->node_infos.emplace_back(node_info);
@@ -694,17 +760,14 @@ void AscendGraphParser::ParserBlockDimInfo(const ge::AscGraph &graph) {
       continue;
     }
     visited.emplace_back(block_info);
-    SizeInfo size_info;
-    for (auto &axis_id : block_info) {
-      auto size = axes_info_[axis_id]->size;
-      for (auto &num : size.nums) {
-        size_info.nums.emplace_back(graph.GetAllSizeVar()[num]->name);
-      }
-      for (auto &den : size.dens) {
-        size_info.dens.emplace_back(graph.GetAllSizeVar()[den]->name);
-      }
+  }
+  for (auto &block_ids : visited) {
+    std::vector<SubAxisPtr> sub_axes;
+    for (auto &block_id : block_ids) {
+      ATT_CHECK_NOTNULL(sub_axes_info_[block_id], "Get sub axis info failed.");
+      sub_axes.emplace_back(sub_axes_info_[block_id]);
     }
-    tuning_space_->block_dim.emplace_back(size_info);
+    tuning_space_->block_dims.emplace_back(sub_axes);
   }
 }
 
@@ -936,7 +999,10 @@ Status AscendGraphParser::GraphParser(const ge::AscGraph &graph) {
 
 std::string AscendGraphParser::TuningSpacePrint(const NodeInfo &node_info) {
   std::ostringstream oss;
-  Expr size = node_info.loops_times.GetSize();
+  Expr size = IntImm(1U);
+  for (auto &loop_axis : node_info.loop_axes) {
+    size = Mul(size, loop_axis->repeat.GetSize());
+  } 
   std::string loop_times = (size != nullptr) ? size->Str() : "";
   oss << "NodeInfo{\n";
   oss << "name: \"" << node_info.name << "\", ";
@@ -1006,7 +1072,6 @@ std::string AscendGraphParser::TuningSpacePrint(const SubAxis &sub_axis) {
   for (auto &name : sub_axis.orig_axis_name) {
     oss << name << ",";
   }
-  oss << ", parent_size: " << ((sub_axis.parent_size != nullptr) ? sub_axis.parent_size->Str() : "");
   oss << ", parent_axis_name: ";
   for (auto &axis : sub_axis.parent_axis) {
     oss << axis->name << ",";
@@ -1082,8 +1147,12 @@ std::string AscendGraphParser::TuningSpacePrint() {
   oss << "}, \n\n";
 
   oss << "block_dim: {\n";
-  for (const auto &dim : tuning_space_->block_dim) {
-      oss << ((dim.GetSize() != nullptr) ? dim.GetSize()->Str() : "") << "\n";
+  for (const auto &dim_group : tuning_space_->block_dims) {
+    oss << "group: ";
+    for (const auto &dim : dim_group) {
+      oss << dim->name << ",";
+    }
+    oss << ";\n";
   }
   oss << "}, \n\n";
 

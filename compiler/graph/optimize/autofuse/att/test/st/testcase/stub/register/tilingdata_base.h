@@ -15,6 +15,12 @@ struct struct_name {
   type field_name##_ = 0;
 
 #define TILING_DATA_FIELD_DEF_STRUCT(struct_type, field_name)  \
+  void set_##field_name(struct_type field_name) {         \
+    this->field_name##_ = field_name;              \
+  }                                                \
+  struct_type get_##field_name() const {                  \
+    return this->field_name##_;                    \
+  }                                                \
   struct_type field_name##_;
 
 #define END_TILING_DATA_DEF };

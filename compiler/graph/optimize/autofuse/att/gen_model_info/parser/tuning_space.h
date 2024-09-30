@@ -78,6 +78,12 @@ const std::unordered_map<PipeType, std::string> PipeType2Str = {
 struct SizeInfo {
   Expr GetSize() const
   {
+    if (size_expr_ != nullptr) {
+      return size_expr_;
+    }
+    if (value > kDefaultSizeValue) {
+      return IntImm(value);
+    }
     if (is_zero) {
       Expr size = IntImm(0);
       return size;
@@ -96,14 +102,48 @@ struct SizeInfo {
       cur_size = Var(den);
       size = Div(size, cur_size);
     }
-
     return size;
   }
+  Expr size_expr_{nullptr};
 
   int64_t value = kDefaultSizeValue;
   bool is_zero = false;
   std::vector<std::string> nums;
   std::vector<std::string> dens;
+  bool IsContain(const SizeInfo &size) {
+    std::set<std::string> nums_set(nums.begin(), nums.end());
+    std::set<std::string> dens_set(dens.begin(), dens.end());
+    for (auto &num : size.nums) {
+      if (nums_set.find(num) == nums_set.end()) {
+        return false;
+      }
+    }
+    for (auto &den : size.dens) {
+      if (dens_set.find(den) == dens_set.end()) {
+        return false;
+      }
+    }
+    return true;
+  }
+  SizeInfo Subs(const SizeInfo &size) {
+    if (!IsContain(size)) {
+      return *this;
+    }
+    std::set<std::string> input_nums_set(size.nums.begin(), size.nums.end());
+    std::set<std::string> input_dens_set(size.dens.begin(), size.dens.end());
+    SizeInfo subs_info;
+    for (auto &num : this->nums) {
+      if (input_nums_set.find(num) == input_nums_set.end()) {
+        subs_info.nums.push_back(num);
+      }
+    }
+    for (auto &den : this->dens) {
+      if (input_dens_set.find(den) == input_dens_set.end()) {
+        subs_info.dens.push_back(den);
+      }
+    }
+    return subs_info;
+  }
   std::pair<int64_t, int64_t> value_range = {-1, -1};
 };
 
@@ -140,7 +180,6 @@ struct SubAxis {
     for (auto &name : orig_axis_name) {
       ss << name << ",";
     }
-    ss << ", parent_size: " << ((parent_size != nullptr) ? parent_size->Str() : "");
     ss << ", parent_axis_name: ";
     for (auto &axis : parent_axis) {
       ss << axis->name << ",";
@@ -168,7 +207,6 @@ struct SubAxis {
 
   //轴关联信息
   std::vector<std::string> orig_axis_name; // 原始轴信息
-  Expr parent_size; // 直接父轴大小
   // 上面两个信息是否和下面的有重复定义
   std::vector<SubAxisPtr> orig_axis;
   std::vector<SubAxisPtr> parent_axis;
@@ -249,7 +287,7 @@ struct NodeInfo {
   std::string trans_config; // 预留
   std::vector<TensorPtr> inputs; // node 输入tensor
   std::vector<TensorPtr> outputs; // node 输出tensor
-  SizeInfo loops_times; // node loop size
+  std::vector<SubAxisPtr> loop_axes; // node loop size
   uint32_t depth = 1U; // node 输出tensor mem队列深度最大值
 };
 
@@ -290,7 +328,7 @@ struct TuningSpace {
   std::vector<ContainerPtr> containers; // queue和buf所有信息
   std::vector<SubAxisPtr> sub_axes; // 所有轴信息
   std::vector<NodeInfo> node_infos; // 所有ascir api信息
-  std::vector<SizeInfo> block_dim; // block outer轴大小
+  std::vector<std::vector<SubAxisPtr>> block_dims; // block outer轴大小
   std::map<SubAxisPtr, std::set<HardwareDef>> related_scopes; // 向量轴涉及多少mem 类型
   GraphInputInfo graph_input_infos; // graph输入信息
 };

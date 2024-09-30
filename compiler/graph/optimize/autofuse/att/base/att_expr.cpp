@@ -59,7 +59,7 @@ inline std::vector<Expr> GetTotalExprs(
 }
 
 std::vector<std::shared_ptr<BaseExpr>> AttExpr::GetPrimaryArgs() const {
-  std::vector<Expr> single_args;
+  std::set<Expr> single_args;
   auto total_args = GetTotalExprs(GetNonNegArgs());
   std::queue<Expr> args_queue;
   for (auto &arg : total_args) {
@@ -70,13 +70,14 @@ std::vector<std::shared_ptr<BaseExpr>> AttExpr::GetPrimaryArgs() const {
     args_queue.pop();
     auto arg_elements = GetTotalExprs(arg->GetNonNegArgs());
     if (arg_elements.size() == 0u) {
-      single_args.push_back(arg);
+      single_args.insert(arg);
     }
     for (auto &element : arg_elements) {
       args_queue.push(element);
     }
   }
-  return single_args;
+  std::vector<Expr> args_list(single_args.begin(), single_args.end());
+  return args_list;
 }
 
 bool AttExpr::ContainVar(const Expr &e) const {
@@ -130,6 +131,12 @@ OperationType AttExpr::GetOpType() const {
   }
   if (SymEngine::is_a<SymEngine::Log>(*expr_)) {
     return OperationType::OP_LOG;
+  }
+  if (SymEngine::is_a<SymEngine::Ceiling>(*expr_)) {
+    return OperationType::OP_CEIL;
+  }
+  if (SymEngine::is_a<SymEngine::FunctionSymbol>(*expr_)) {
+    return OperationType::OP_SELF_DEFINED_FUNC;
   }
   return OperationType::OP_NONE;
 }
@@ -221,6 +228,21 @@ bool AttExpr::IsNegative() const {
     }
   }
   return false;
+}
+
+Expr AttExpr::CreateFunc(const std::string &func_name,
+                         const std::vector<Expr> &args) const {
+  SymEngine::vec_basic args_list;
+  std::string func_name_ = func_name;
+  for (const auto &arg : args) {
+    auto att_arg = std::dynamic_pointer_cast<AttExpr>(arg);
+    if (att_arg == nullptr) {
+      return nullptr;
+    }
+    args_list.push_back(att_arg->expr_);
+  }
+  auto func = SymEngine::make_rcp<const SymEngine::FunctionSymbol>(func_name_, args_list);
+  return GetExpr(func);
 }
 
 std::array<std::vector<Expr>, kSizeTwo> AttExpr::GetNonNegArgs() const {

@@ -85,6 +85,10 @@ class AttExpr : public BaseExpr {
    *        只支持pow和mul两种表达式的判断。其他表达式返回false；
    */
   virtual bool IsNegative() const override;
+  /**
+   * @brief 创建自定义函数，例如createfunc("myfun", {x, y}) -> myfun(x, y)
+   */
+  Expr CreateFunc(const std::string &func_name, const std::vector<Expr> &args) const override;
   SymEngine::RCP<const SymEngine::Basic> expr_;
   // 用来断言字符的属性，例如字符对应的取值是正整数。
   SymEngine::set_basic expr_attrs_;

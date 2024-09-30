@@ -51,13 +51,6 @@ class TestGenerateTilingExpr : public ::testing::Test {
   }
 };
 
-TEST_F(TestGenerateTilingExpr, case0)
-{
-  std::map<std::string, std::vector<Expr>> depth_cons;
-  GenerateTilingExpr generate_expr(tuning_space);
-  EXPECT_EQ(generate_expr.GetDepthConstraint(depth_cons), SUCCESS);
-}
-
 TEST_F(TestGenerateTilingExpr, case1)
 {
   std::map<HardwareDef, Expr> hardware_cons;

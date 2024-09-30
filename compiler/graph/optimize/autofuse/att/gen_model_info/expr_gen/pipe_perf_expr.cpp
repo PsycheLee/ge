@@ -146,9 +146,12 @@ bool PipePerfExpr::CheckInputL2ApiNodes(const NodeInfo &node, std::vector<Tensor
 }
 
 Status PipePerfExpr::GetNodeExeTime(const NodeInfo &node, Expr &exe_time) {
-  ArgListManager::GetInstance().AddArgExpr(node.name, node.loops_times);
-  exe_time = ArgListManager::GetInstance().GetArgExpr(node.name);
+  exe_time = IntImm(1U);
+  for (auto &loop_axis : node.loop_axes) {
+    exe_time = Mul(exe_time, loop_axis->repeat.GetSize());
+  }
   ATT_CHECK_NOTNULL(exe_time, "Get node exe times expr failed.");
+  ArgListManager::GetInstance().SetArgExpr(node.name, exe_time);
   return SUCCESS;
 }
 

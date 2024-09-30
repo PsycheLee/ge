@@ -36,6 +36,7 @@ const std::string kPrintMax = "Max";
 const std::string kPrintMin = "Min";
 const std::string kPrintExp = "exp";
 const std::string kPrintSqrt = "sqrt";
+const std::string kPrintCeil = "ceiling";
 const std::string kPrintErr = "error";
 const std::string kPrintDelim = ", ";
 const std::string kPrintBracket_L = "(";
@@ -58,6 +59,11 @@ std::string PrintArgs(const std::vector<Expr> &args, const std::string &delim) {
   }
   return res;
 }
+
+std::string DefaultCeilPrinter(const std::vector<Expr> &args) {
+  return kPrintCeil + kPrintBracket_L + PrintArgs(args, kPrintDelim) + kPrintBracket_R;
+}
+REGISTER_EXPR_DEFAULT_PRINTER(OP_CEIL, DefaultCeilPrinter);
 
 std::string DefaultAddPrinter(const std::vector<Expr> &args) {
   std::vector<Expr> positive_args;

@@ -19,6 +19,7 @@
 #include <string>
 #include <queue>
 #include <array>
+#include <fstream>
 
 #include "common_utils/error_code.h"
 #include "common_utils/log.h"
@@ -48,10 +49,14 @@ bool ArgsManager::ReplaceVars(ExprExprMap &replaced_vars, ExprExprMap &replaceme
     old_to_new_expr_replacement.insert(expr_pair);
   }
   for (auto &hardware_cons : hardware_cons_) {
+    ATTLOGD("hardware cons before: %s", hardware_cons.second->Str().c_str());
     hardware_cons.second = hardware_cons.second->Replace(old_to_new_expr_replacement)->Simplify();
+    ATTLOGD("hardware cons after: %s", hardware_cons.second->Str().c_str());
   }
   for (auto &pipe_cost : objs_) {
+    ATTLOGD("obj before: %s", pipe_cost.second->Str().c_str());
     pipe_cost.second = pipe_cost.second->Replace(old_to_new_expr_replacement)->Simplify();
+    ATTLOGD("obj after: %s", pipe_cost.second->Str().c_str());
   }
   for (auto &leq_expr : cut_leq_cons_) {
     leq_expr = leq_expr->Replace(old_to_new_expr_replacement)->Simplify();

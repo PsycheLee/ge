@@ -221,4 +221,16 @@ Expr Rational(const int32_t a, const int32_t b) {
   auto expr = SymEngine::Rational::from_two_ints(a, b);
   return GetExpr(expr);
 }
+
+Expr Ceiling(const Expr &a) {
+  if (a == nullptr) {
+    return nullptr;
+  }
+  auto real_expr = std::dynamic_pointer_cast<AttExpr>(a);
+  if (real_expr == nullptr) {
+    return nullptr;
+  }
+  SymEngine::RCP<const SymEngine::Basic> expr = SymEngine::ceiling(real_expr->expr_);
+  return GetExpr(expr);
+}
 }  // namespace att

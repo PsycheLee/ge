@@ -46,27 +46,7 @@ public:
   // 添加表达式
   Status AddArgExpr(const std::string &name, const SizeInfo &size_info)
   {
-    Expr arg = IntImm(1U);
-    Expr cur_var;
-    if (size_info.value > kDefaultSizeValue) {
-      arg = IntImm(size_info.value);
-      return SetArgExpr(name, arg);
-    }
-    if (size_info.nums.size() == 0U) {
-      arg = IntImm(1U);
-    } else {
-      for (auto &num : size_info.nums) {
-        cur_var = Var(num);
-        SetArgExpr(num, cur_var);
-        arg = Mul(arg, cur_var);
-      }
-    }
-    for (auto &den : size_info.dens) {
-      cur_var = Var(den);
-      SetArgExpr(den, cur_var);
-      arg = Div(arg, cur_var);
-    }
-    return SetArgExpr(name, arg);
+    return SetArgExpr(name, size_info.GetSize());
   }
 
   // 根据name查找表达式

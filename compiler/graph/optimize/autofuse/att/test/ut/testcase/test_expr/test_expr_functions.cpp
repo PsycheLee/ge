@@ -29,6 +29,11 @@ class UTExpr : public BaseExpr
   }
   virtual bool ContainVar(const Expr& e) const override { return false; }
   virtual bool IsNegative() const override { return false; }
+  virtual std::shared_ptr<BaseExpr> CreateFunc(const std::string &func_name,
+                                               const std::vector<std::shared_ptr<BaseExpr>> &args) const
+  {
+    return nullptr;
+  }
  private:
   std::string name_;
 };
@@ -63,6 +68,14 @@ class ExprFuncUTest : public ::testing::Test {
   Expr y;
   Expr null_y;
 };
+
+TEST_F(ExprFuncUTest, test_create_ceil) {
+  Expr arg = nullptr;
+  EXPECT_TRUE(Ceiling(arg) == nullptr);
+  auto expr = Ceiling(stub_x);
+  EXPECT_TRUE(expr == nullptr);
+
+}
 
 TEST_F(ExprFuncUTest, test_create_add)
 {
@@ -136,5 +149,36 @@ TEST_F(ExprFuncUTest, test_create_log)
   EXPECT_TRUE(Log(stub_x, null_y) == nullptr);
   EXPECT_TRUE(Log(x, y) != nullptr);
   EXPECT_EQ(Log(x, y)->Str(), "(log(y) / (log(x)))");
+}
+
+TEST_F(ExprFuncUTest, test_ceil) {
+  auto expr1 = Div(Var("x"), Var("y"));
+  auto expr2 = Ceiling(expr1);
+  auto expr3 = Mul(Var("x"), expr2);
+  std::cout << expr3->Str() << std::endl;
+  auto expr4 = Mul(Var("x"), expr1);
+  EXPECT_FALSE(expr3->Eq(expr4));
+  auto non_neg_args = expr3->GetNonNegArgs();
+  for (auto arg : non_neg_args[0]) {
+    std::cout << "non_neg: " << arg->Str() << std::endl;
+  }
+  for (auto arg : non_neg_args[1]) {
+    std::cout << "non_neg: " << arg->Str() << std::endl;
+  }
+
+  auto args = expr3->GetPrimaryArgs();
+  for (auto arg : args) {
+    std::cout << arg->Str() << std::endl;
+  }
+  EXPECT_EQ(args.size(), 3);
+  expr3 = expr3->Replace({{Var("x"), Mul(IntImm(16),Var("x_aligned"))}});
+  std::cout << expr3->Str() << std::endl;
+  auto expr5 = Mul(Add(Var("x"), Var("y")), Var("x"));
+  EXPECT_TRUE(expr5->ContainVar(Var("x")));
+  std::cout << expr5->Str() << std::endl;
+  args = expr5->GetPrimaryArgs();
+  for (auto arg : args) {
+    std::cout << arg->Str() << std::endl;
+  }
 }
 } // namespace att
