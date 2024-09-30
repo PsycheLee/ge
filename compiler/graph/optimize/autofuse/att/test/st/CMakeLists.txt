@@ -5,7 +5,6 @@ SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 set(CMAKE_BUILD_TYPE Debug)
 # option for generator axes tiling data, such as axis_loop_num, axis_tail_size ...
 add_definitions(-DTILING_DATA_GEN=1)
-if(DEFINED DEFINE_ASCIR)
 file(GLOB SOURCES
     testcase/test_expr/*.cpp
     testcase/solver_pass_gen/general_solver_gen/*.cpp
@@ -22,21 +21,6 @@ file(GLOB SOURCES
     testcase/gen_model_info/*.cpp
     testcase/gen_model_info/api_tiling_gen/*.cpp
     )
-else()
-file(GLOB SOURCES
-    testcase/test_expr/*.cpp
-    testcase/solver_pass_gen/general_solver_gen/*.cpp
-    testcase/solver_pass_gen/l2_solver_gen/*.cpp
-    testcase/solver_pass_gen/l0_solver_gen/*.cpp
-    testcase/solver_pass/l0_solver/*.cpp
-    testcase/solver_pass/l2_solver/*.cpp
-    testcase/solver_pass/general_solver/*.cpp
-    testcase/solver_pass_manager/*.cpp
-    testcase/stub/*.cpp
-    testcase/att_st_test/att_test.cpp
-    testcase/utils_test/*.cpp
-    )
-endif()
 
 add_executable(att_st
         #testcase/test_generator.cpp
@@ -69,7 +53,7 @@ target_include_directories(att_st PRIVATE
         ${TOP_DIR}/base/metadef/inc/graph/utils
         ${TOP_DIR}/base/metadef/graph
         ${TOP_DIR}/base/metadef
-        ${INSTALL_BASE_DIR}/../../x86_64-linux/include
+        ${ASCEND_INSTALL_PATH}/include
         )
 
 target_compile_options(att_st PRIVATE
@@ -86,10 +70,8 @@ target_link_options(att_st PRIVATE
         -rdynamic
         -Wl,-Bsymbolic
         -Wl,--exclude-libs,All
-        -L ${INSTALL_BASE_DIR}/lib
         )
 
-if(DEFINED DEFINE_ASCIR)
 target_link_libraries(att_st PRIVATE
         GTest::gtest GTest::gtest_main -lgcov
         symengine
@@ -98,16 +80,7 @@ target_link_libraries(att_st PRIVATE
         ascend_ir
         ascir_ops_headers
         register
-        graph graph_base gert
+        graph graph_base
         exe_graph
         json
         )
-else()
-target_link_libraries(att_st PRIVATE
-        GTest::gtest GTest::gtest_main -lgcov
-        symengine
-        Boost::boost
-        att
-        json
-        )
-endif()

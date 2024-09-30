@@ -40,6 +40,7 @@ usage() {
 checkopts() {
   THREAD_NUM=8
   ASCEND_3RD_LIB_PATH="$BASEPATH/../output/third_party"
+  ASCEND_INSTALL_PATH="/home/jenkins/Ascend/ascend-toolkit/latest/"
   # Process the options
   parsed_args=$(getopt -a -o usbcj:hv -l ut,benchmark,cov,help,verbose,ascend_install_path:,ascend_3rd_lib_path: -- "$@") || {
     usage
@@ -60,6 +61,10 @@ checkopts() {
         ;;
       --ascend_3rd_lib_path)
         ASCEND_3RD_LIB_PATH="$(realpath $2)"
+        shift 2
+        ;;
+      --ascend_install_path)
+        ASCEND_INSTALL_PATH="$(realpath $2)"
         shift 2
         ;;
       --)
@@ -101,8 +106,9 @@ build_att() {
 
   BUILD_PATH="${BASEPATH}/${BUILD_RELATIVE_PATH}/"
   CMAKE_ARGS="-D ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH} \
-  -D ENABLE_OPEN_SRC=True"
-
+    -D ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH} \
+    -D ENABLE_OPEN_SRC=True \
+    -D RUN_TEST=0"
   echo "CMAKE_ARGS is: $CMAKE_ARGS"
   cmake_generate_make "${BUILD_PATH}" "${CMAKE_ARGS}"
 

@@ -6,7 +6,6 @@ target_link_options(ascir_builtin_ops PRIVATE
         -rdynamic
         -Wl,-Bsymbolic
         -Wl,--exclude-libs,All
-        -L ${INSTALL_BASE_DIR}/lib
         )
 target_link_libraries(ascir_builtin_ops PRIVATE ascir_register)
 target_include_directories(ascir_builtin_ops PRIVATE

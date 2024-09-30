@@ -14,7 +14,6 @@ set (CMAKE_C_FLAGS   "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fsta
 
 SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 
-if(DEFINED DEFINE_ASCIR)
 file(GLOB SOURCES
     testcase/test_expr/*.cpp
     testcase/solver_pass_gen/general_solver_gen/*.cpp
@@ -33,31 +32,10 @@ file(GLOB SOURCES
     testcase/gen_model_info/*.cpp
     testcase/ascir/*.cpp
     )
-else()
-file(GLOB SOURCES
-    testcase/test_expr/*.cpp
-    testcase/solver_pass_gen/general_solver_gen/*.cpp
-    testcase/solver_pass_gen/l2_solver_gen/*.cpp
-    testcase/solver_pass_gen/l0_solver_gen/*.cpp
-    testcase/solver_pass/l0_solver/*.cpp
-    testcase/solver_pass/l2_solver/*.cpp
-    testcase/solver_pass/general_solver/*.cpp
-    testcase/solver_pass_manager/*.cpp
-    testcase/code_printer/*.cpp
-    testcase/att_generator_unittest.cpp
-    )
-endif()
 
 add_executable(att_ut
         ${SOURCES}
         )
-
-set(ASCEND_ROOT $ENV{ASCEND_AICPU_PATH}) # e.g. /usr/local/Ascend/ascend-toolkit/latest
-set(ASCEND_OPENSDK $ENV{ASCEND_CUSTOM_PATH}/opensdk/opensdk) # e.g. /usr/local/Ascend/latest/opensdk/opensdk
-set(CMAKE_FIND_ROOT_PATH
-        ${ASCEND_OPENSDK}/cmake
-        ${ASCEND_OPENSDK}/gtest
-        ${ASCEND_OPENSDK}/json)
 
 find_package(slog)
 
@@ -80,7 +58,7 @@ target_include_directories(att_ut PRIVATE
         ${TOP_DIR}/base/metadef/inc/graph/utils
         ${TOP_DIR}/base/metadef/graph
         ${TOP_DIR}/base/metadef
-        ${INSTALL_BASE_DIR}/../../x86_64-linux/include
+        ${ASCEND_INSTALL_PATH}/include
         )
 
 target_compile_options(att_ut PRIVATE
@@ -97,10 +75,8 @@ target_link_options(att_ut PRIVATE
         -rdynamic
         -Wl,-Bsymbolic
         -Wl,--exclude-libs,All
-        -L ${INSTALL_BASE_DIR}/lib
         )
 
-if(DEFINED DEFINE_ASCIR)
 target_link_libraries(att_ut PRIVATE
         GTest::gtest GTest::gmock GTest::gtest_main -lgcov
         att
@@ -109,16 +85,7 @@ target_link_libraries(att_ut PRIVATE
         symengine
         Boost::boost
         register
-        graph graph_base gert error_manager
+        graph graph_base error_manager
         exe_graph
         json
         )
-else()
-target_link_libraries(att_ut PRIVATE
-        GTest::gtest GTest::gmock GTest::gtest_main -lgcov
-        att
-        symengine
-        Boost::boost
-        json
-        )
-endif()

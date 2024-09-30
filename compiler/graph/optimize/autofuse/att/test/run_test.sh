@@ -18,7 +18,7 @@ BUILD_RELATIVE_PATH="build"
 usage() {
   echo "Usage:"
   echo "  sh run_test.sh [-h | --help] [-v | --verbose] [-j<N>] [-u | --ut] [-b | --benchmark] [-c | --cov] [-ascir]"
-  echo "                 [--ascend_install_path=<PATH>] [--ascend_3rd_lib_path=<PATH>] [--install_base_dir=<PATH>]"
+  echo "                 [--ascend_install_path=<PATH>] [--ascend_3rd_lib_path=<PATH>]"
   echo ""
   echo "Options:"
   echo "    -h, --help       Print usage"
@@ -34,8 +34,6 @@ usage() {
   echo "                     Set ascend package install path, default /home/jenkins/Ascend/ascend-toolkit/latest/"
   echo "        --ascend_3rd_lib_path=<PATH>"
   echo "                     Set ascend third_party package install path, default ./output/third_party"
-  echo "        --install_base_dir=<PATH>"
-  echo "                     Set opensdk package install path, default /home/jenkins/Ascend/ascend-toolkit/latest/opensdk/opensdk"
   echo ""
 }
 
@@ -44,12 +42,10 @@ checkopts() {
   THREAD_NUM=8
   ENABLE_ATT_UT="off"
   ENABLE_ATT_ST="off"
-  ENABLE_ASCIR="on" #默认开启
   ASCEND_3RD_LIB_PATH="$BASEPATH/../output/third_party"
   ASCEND_INSTALL_PATH="/home/jenkins/Ascend/ascend-toolkit/latest/"
-  INSTALL_BASE_DIR="/home/jenkins/Ascend/ascend-toolkit/latest/opensdk/opensdk"
   # Process the options
-  parsed_args=$(getopt -a -o usbcj:hv -l ut,benchmark,cov,help,verbose,ascir,ascend_install_path:,ascend_3rd_lib_path:,install_base_dir: -- "$@") || {
+  parsed_args=$(getopt -a -o usbcj:hv -l ut,benchmark,cov,help,verbose,ascir,ascend_install_path:,ascend_3rd_lib_path: -- "$@") || {
     usage
     exit 1
   }
@@ -82,17 +78,9 @@ checkopts() {
         ASCEND_INSTALL_PATH="$(realpath $2)"
         shift 2
         ;;
-      --install_base_dir)
-        INSTALL_BASE_DIR="$(realpath $2)"
-        shift 2
-        ;;
       --)
         shift
         break
-        ;;
-      -ascir | --ascir)
-        ENABLE_ASCIR="on"
-        shift
         ;;
       *)
         echo "Undefined option: $1"
@@ -131,12 +119,8 @@ build_att() {
   CMAKE_ARGS="-D ENABLE_OPEN_SRC=True \
               -D ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH} \
               -D ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH} \
-              -D INSTALL_BASE_DIR=${INSTALL_BASE_DIR} \
               -D CMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
               -D RUN_TEST=0"
-  if [[ "X$ENABLE_ASCIR" = "Xon" ]]; then
-      CMAKE_ARGS+=" -D DEFINE_ASCIR=1"
-  fi
 
   echo "CMAKE_ARGS is: $CMAKE_ARGS"
   cmake_generate_make "${BUILD_PATH}" "${CMAKE_ARGS}"

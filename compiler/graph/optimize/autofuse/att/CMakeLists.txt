@@ -30,13 +30,10 @@ add_compile_options(-std=c++17)
 add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
 
 SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR})
-if (DEFINED DEFINE_ASCIR OR DEFINED RUN_TEST)
+if (DEFINED RUN_TEST)
     add_subdirectory(${TOP_DIR}/base/metadef)
 endif ()
 
-if (NOT DEFINED INSTALL_BASE_DIR)
-    SET(INSTALL_BASE_DIR "/home/jenkins/Ascend/ascend-toolkit/latest/opensdk/opensdk")
-endif()
 if (NOT DEFINED CMAKE_MODULE_PATH)
     set(CMAKE_MODULE_PATH
         ${ASCEND_3RD_LIB_PATH}/cmake/modules
@@ -66,8 +63,6 @@ if(DEFINED RUN_TEST)
     add_definitions(-DRUN_TEST)
 endif()
 
-if(DEFINED DEFINE_ASCIR)
-message(STATUS "DEFINE_ASCIR is defined")
 file(GLOB SOURCES
     ${TOP_DIR}/base/*.cpp
     ${TOP_DIR}/generator/preprocess/*.cpp
@@ -89,23 +84,6 @@ file(GLOB SOURCES
     ${TOP_DIR}/gen_model_info/sketch_gen/*.cpp
     ${TOP_DIR}/gen_tiling_impl.cpp
     )
-else()
-message(STATUS "DEFINE_ASCIR is not defined")
-file(GLOB SOURCES
-    ${TOP_DIR}/base/*.cpp
-    ${TOP_DIR}/generator/preprocess/*.cpp
-    ${TOP_DIR}/generator/solver_pass/*.cpp
-    ${TOP_DIR}/generaotr/extra_info_gen/*.cpp
-    ${TOP_DIR}/generator/solver_pass_gen/*.cpp
-    ${TOP_DIR}/generator/solver_pass_gen/general_solver/*.cpp
-    ${TOP_DIR}/generator/solver_pass_gen/l0_solver/*.cpp
-    ${TOP_DIR}/generator/solver_pass_gen/l2_solver/*.cpp
-    ${TOP_DIR}/generator/extra_info_gen/*.cpp
-    ${TOP_DIR}/generator/generator_utils/*.cpp
-    ${TOP_DIR}/generator/tiling_data_gen/*.cpp
-    ${TOP_DIR}/util/*.cpp
-    )
-endif()
 
 
 if(DEFINED RUN_TEST)
@@ -140,7 +118,7 @@ target_include_directories(att PRIVATE
         ${TOP_DIR}/base/metadef/inc/graph/utils
         ${TOP_DIR}/base/metadef/graph
         ${TOP_DIR}/base/metadef
-        ${INSTALL_BASE_DIR}/../../x86_64-linux/include
+        ${ASCEND_INSTALL_PATH}/include
         )
 
 add_definitions(-DFORMULAS_PERF)
@@ -168,7 +146,6 @@ target_link_options(att PRIVATE
         -rdynamic
         -Wl,-Bsymbolic
         -Wl,--exclude-libs,All
-        -L ${INSTALL_BASE_DIR}/lib
         )
 
 if(DEFINED RUN_TEST)
@@ -186,6 +163,6 @@ else()
         json
     )
 endif()
-if (DEFINED DEFINE_ASCIR OR DEFINED RUN_TEST)
+if (DEFINED RUN_TEST)
     add_subdirectory(ascir)
 endif ()

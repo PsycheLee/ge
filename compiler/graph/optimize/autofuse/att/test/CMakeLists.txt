@@ -18,10 +18,6 @@
 cmake_minimum_required(VERSION 3.14)
 project (Att[CXX])
 
-if (NOT DEFINED INSTALL_BASE_DIR)
-    SET(INSTALL_BASE_DIR "/home/jenkins/Ascend/ascend-toolkit/latest/opensdk/opensdk")
-endif()
-
 set(INSTALL_LIBRARY_DIR lib)
 set(INSTALL_RUNTIME_DIR bin)
 set(INSTALL_INCLUDE_DIR include)
@@ -29,7 +25,6 @@ set(INSTALL_CONFIG_DIR cmake)
 
 include(CMakePackageConfigHelpers)
 include(CMakePrintHelpers)
-cmake_print_variables(INSTALL_BASE_DIR)
 
 set(CMAKE_PREFIX_PATH
     ${ASCEND_3RD_LIB_PATH}/gtest_shared/lib64/cmake/GTest
