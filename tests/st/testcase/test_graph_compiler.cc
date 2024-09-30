@@ -4286,7 +4286,7 @@ TEST_F(GraphCompilerTest, test_recompute) {
   DUMP_GRAPH_WHEN("AfterRecompute")
   make_graph_can_recompute(graph);
   map<AscendString, AscendString> options{
-      {RECOMPUTE, "manual"}, {RESOURCE_CONFIG_PATH, "/tmp"}, {OPTION_GRAPH_RUN_MODE, "1"},
+      {RECOMPUTE, "manual"}, {OPTION_GRAPH_RUN_MODE, "1"},
       {AscendString(ge::VARIABLE_MEMORY_MAX_SIZE), AscendString("12800")}};
   Session session(options);
   session.AddGraph(1, ge::GraphUtilsEx::CreateGraphFromComputeGraph(graph), options);
@@ -4314,7 +4314,7 @@ TEST_F(GraphCompilerTest, test_small_topo_bp_node_create_cycle_graph) {
   DUMP_GRAPH_WHEN("AfterRecompute")
   make_graph_can_recompute1(graph, true);
   map<AscendString, AscendString> options{
-      {RECOMPUTE, "manual"}, {RESOURCE_CONFIG_PATH, "/tmp"}, {OPTION_GRAPH_RUN_MODE, "1"},
+      {RECOMPUTE, "manual"}, {OPTION_GRAPH_RUN_MODE, "1"},
       {AscendString(ge::VARIABLE_MEMORY_MAX_SIZE), AscendString("12800")}};
   Session session(options);
   session.AddGraph(1, ge::GraphUtilsEx::CreateGraphFromComputeGraph(graph), options);
@@ -4352,7 +4352,7 @@ TEST_F(GraphCompilerTest, test_auto_recompute) {
 TEST_F(GraphCompilerTest, test_aoe_recompute_dump) {
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("recompute_graph");
   make_graph_can_recompute1(graph);
-  map<std::string, std::string> options{{RESOURCE_CONFIG_PATH, "/tmp"}, {BUILD_MODE, BUILD_MODE_TUNING}};
+  map<std::string, std::string> options{{BUILD_MODE, BUILD_MODE_TUNING}};
   Session session(options);
   map<std::string, std::string> graph_options{{RECOMPUTE, "auto"}, {TUNING_PATH, "./test_aoe.txt"}};
   session.AddGraph(1, ge::GraphUtilsEx::CreateGraphFromComputeGraph(graph), graph_options);

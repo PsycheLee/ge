@@ -23,7 +23,7 @@ from llm_datadist.v2.config import EngineConfig
 
 _INVALID_ID = 2 ** 64 - 1
 
-_TEST_BASE_DIR = '../tests/st/testcase/llm_engine'
+_TEST_BASE_DIR = '../tests/st/testcase/llm_datadist'
 
 
 class MyModelRunner(ModelRunner):
@@ -50,7 +50,7 @@ class LlmEngineV2St(unittest.TestCase):
         print("End ", self._testMethodName)
 
     @staticmethod
-    def _engine_options(is_prompt: bool, cluster_id: int = 0, rank_id: int = -1):
+    def _engine_options(is_prompt: bool, cluster_id: int = 0, rank_id: int = -1, resource_path: str = ''):
         cluster_info = {
             'cluster_id': cluster_id, 'logic_device_id': ['0:0:0:0', '0:0:1:0', '0:0:2:0', '0:0:3:0'],
         }
@@ -61,6 +61,8 @@ class LlmEngineV2St(unittest.TestCase):
         engine_options = {'llm.ClusterInfo': json.dumps(cluster_info)}
         if rank_id != -1:
             engine_options['ge.exec.rankId'] = str(rank_id)
+        if resource_path != '':
+            engine_options['ge.resourceConfigPath'] = resource_path
         return engine_options
 
     @staticmethod
@@ -222,9 +224,9 @@ class LlmEngineV2St(unittest.TestCase):
             'llm.RefInputDtypes': '3;3',
             'llm.OmCachePath': model_path,
         }
-        os.environ['RESOURCE_CONFIG_PATH'] = _TEST_BASE_DIR + '/json_file/numa_config.json'
+        resource_path = _TEST_BASE_DIR + '/json_file/numa_config.json'
         llm_model = llm_engine.add_model(model_options, None)
-        llm_engine.init(self._engine_options(True, cluster_id, 1))
+        llm_engine.init(self._engine_options(True, cluster_id, 1, resource_path))
         llm_req = self._llm_req(1, _INVALID_ID, prompt_length=256)
         llm_req_with_prefix = self._llm_req(2, 1, prompt_length=256)
         prefix_req = self._llm_req(_INVALID_ID, 1, prompt_length=128)
@@ -235,7 +237,8 @@ class LlmEngineV2St(unittest.TestCase):
     def test_decoder_model_with_offline_model_runner(self):
         cluster_id = 0
         llm_engine = LLMDataDist(LLMRole.DECODER, cluster_id)
-        llm_engine.init(self._engine_options(False, cluster_id, 1))
+        resource_path = _TEST_BASE_DIR + '/json_file/numa_config.json'
+        llm_engine.init(self._engine_options(False, cluster_id, 1, resource_path))
         model_path = _TEST_BASE_DIR + '/om_path/llm_model_buff.om'
         model_options = {
             'llm.RefInputShapes': '4,256;4,256',
@@ -243,7 +246,6 @@ class LlmEngineV2St(unittest.TestCase):
             'llm.RefInputSeqLenDimIndex': '1',
             'llm.OmCachePath': model_path,
         }
-        os.environ['RESOURCE_CONFIG_PATH'] = _TEST_BASE_DIR + '/json_file/numa_config.json'
         llm_model = llm_engine.add_model(model_options, None)
 
         # mock prompt allocate kv
@@ -265,12 +267,12 @@ class LlmEngineV2St(unittest.TestCase):
     def test_invalid_options(self):
         cluster_id = 0
         llm_engine = LLMDataDist(LLMRole.DECODER, cluster_id)
-        llm_engine.init(self._engine_options(False, cluster_id, 1))
+        resource_path = _TEST_BASE_DIR + '/json_file/numa_config.json'
+        llm_engine.init(self._engine_options(False, cluster_id, 1, resource_path))
         model_options = {
             'llm.RefInputShapes': '4,256;4,256',
             'llm.RefInputDtypes': '2333;2333',
         }
-        os.environ['RESOURCE_CONFIG_PATH'] = _TEST_BASE_DIR + '/json_file/numa_config.json'
         with self.assertRaises(LLMException) as ex:
             llm_engine.add_model(model_options, None)
         self.assertEqual(ex.exception.status_code, LLMStatusCode.LLM_PARAM_INVALID)
@@ -396,9 +398,9 @@ class LlmEngineV2St(unittest.TestCase):
             'llm.RefInputDtypes': '3;3',
             'llm.OmCachePath': model_path,
         })
-        os.environ['RESOURCE_CONFIG_PATH'] = _TEST_BASE_DIR + '/json_file/numa_config.json'
+        resource_path = _TEST_BASE_DIR + '/json_file/numa_config.json'
         llm_model = llm_engine.add_model(model_options, None)
-        llm_engine.init(self._engine_options(True, cluster_id, 1))
+        llm_engine.init(self._engine_options(True, cluster_id, 1, resource_path))
         llm_req_with_prefix = self._llm_req(2, 1, prompt_length=256)
         prefix_req = self._llm_req(_INVALID_ID, 1, prompt_length=128)
         llm_model.preload_prompt_prefix(prefix_req, [])
@@ -450,9 +452,9 @@ class LlmEngineV2St(unittest.TestCase):
             'llm.RefInputDtypes': '3;3',
             'llm.OmCachePath': model_path,
         })
-        os.environ['RESOURCE_CONFIG_PATH'] = _TEST_BASE_DIR + '/json_file/numa_config.json'
+        resource_path = _TEST_BASE_DIR + '/json_file/numa_config.json'
         llm_model = llm_engine.add_model(model_options, None)
-        llm_engine.init(self._engine_options(True, cluster_id, 1))
+        llm_engine.init(self._engine_options(True, cluster_id, 1, resource_path))
         has_e = False
         try:
             prefix_req = self._llm_req(_INVALID_ID, 1, prompt_length=128)
@@ -502,6 +504,7 @@ class LlmEngineV2St(unittest.TestCase):
         llm_config.device_id = 0
         llm_config.enable_switch_role = True
         options = llm_config.generate_options()
+        os.environ['RESOURCE_CONFIG_PATH'] = _TEST_BASE_DIR + '/json_file/numa_config.json'
         engine.init(options)
         model_options = {
             'llm.RefInputShapes': '4,256;4,256',

@@ -103,13 +103,13 @@ class Configurations {
 
   Status GetToken(const NodeConfig &config, std::string &token) const;
 
-  bool IsServer() const;
+  static bool IsServer();
 
   bool IsExistRankTable();
 
   std::string GetDeployResDir();
 
-  Status GetResourceConfigPath(std::string &config_dir) const;
+  static Status GetResourceConfigPath(std::string &config_dir);
 
   static Status GetConfigDir(std::string &config_dir);
 

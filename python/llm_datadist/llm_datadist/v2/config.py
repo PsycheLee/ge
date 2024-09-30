@@ -27,7 +27,7 @@ class ClusterConfig:
     @classmethod
     def from_engine_options(cls, engine_options: Dict[str, str]) -> 'ClusterConfig':
         logical_device_id_to_rank_id = cls._parse_rank_mapping(engine_options)
-        logical_device_id_to_device_id = cls._parse_numa_config()
+        logical_device_id_to_device_id = cls._parse_numa_config(engine_options)
         local_rank_ids = []
         if 'ge.exec.rankId' in engine_options:
             rank_id = int(engine_options['ge.exec.rankId'])
@@ -65,10 +65,9 @@ class ClusterConfig:
         return logical_device_id_to_rank_id
 
     @staticmethod
-    def _parse_numa_config() -> Dict[str, int]:
-        numa_config_path = os.getenv('RESOURCE_CONFIG_PATH', "")
-        raise_if_false(numa_config_path != "",
-                       "environment variable 'RESOURCE_CONFIG_PATH' is not defined or empty")
+    def _parse_numa_config(engine_options) -> Dict[str, int]:
+        raise_if_false('ge.resourceConfigPath' in engine_options, "option 'ge.resourceConfigPath' is not defined")
+        numa_config_path = engine_options['ge.resourceConfigPath']
         with open(numa_config_path) as f:
             numa_config = json.load(f)
         logical_device_id_to_device_id: Dict[str, int] = {}
@@ -166,7 +165,9 @@ class EngineConfig:
         converted_options = llm_config.gen_options()
         engine_options['llm.ClusterInfo'] = converted_options['llm.ClusterInfo']
         # create numa config if needed
-        if 'RESOURCE_CONFIG_PATH' not in os.environ:
+        if 'RESOURCE_CONFIG_PATH' in os.environ:
+            numa_config_path = os.getenv('RESOURCE_CONFIG_PATH', "")
+        else:
             raise_if_false('ge.exec.deviceId' in engine_options,
                            'neither llm.ClusterInfo nor ge.exec.deviceId was specified')
             device_id = engine_options['ge.exec.deviceId']
@@ -177,8 +178,8 @@ class EngineConfig:
             numa_config_path = os.path.realpath(f'stub_numa_config_{role.name.lower()}_{device_id}.json')
             with open(numa_config_path, 'w') as f:
                 f.write(numa_config_str)
-            os.environ['RESOURCE_CONFIG_PATH'] = numa_config_path
-        log.info('using numa config: %s', os.environ['RESOURCE_CONFIG_PATH'])
+        engine_options['ge.resourceConfigPath'] = numa_config_path
+        log.info('using numa config: %s', numa_config_path)
 
     @staticmethod
     def parse_listen_ip_info(listen_ip_info: str) -> (int, int):

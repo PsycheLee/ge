@@ -554,6 +554,14 @@ bool CheckCacheResult(const std::string &cache_dir, const std::string &graph_key
   return true;
 }
 
+class HeterogenousRuntimeMock : public RuntimeStub {
+ public:
+  rtError_t rtGetIsHeterogenous(int32_t *heterogeneous) override {
+    *heterogeneous = 1;
+    return RT_ERROR_NONE;
+  }
+};
+
 struct StubMbufInfo {
   size_t size = 0;
   size_t len = 0;
@@ -846,6 +854,7 @@ cd -
 
   void SetUp() {
     ExecutionRuntime::instance_ = ge::MakeShared<ExecutionRuntimeMock>();
+    RuntimeStub::SetInstance(std::make_shared<HeterogenousRuntimeMock>());
     MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
     CreateCompilerJson("./cpu_compile.json");
     PrepareForOnlyHostUdf();
@@ -1023,6 +1032,7 @@ cd -
     ExecutionRuntime::instance_ = nullptr;
     ExecutionRuntime::FinalizeExecutionRuntime();
     MmpaStub::GetInstance().Reset();
+    RuntimeStub::Reset();
     mock_handle = nullptr;
     remove("./pp0_config.json");
     remove("./libxxx.so");

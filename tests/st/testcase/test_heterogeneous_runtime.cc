@@ -1360,6 +1360,7 @@ TEST_F(HeterogeneousRuntimeTest, TestLoadModelFromFile) {
     auto &global_options = GetMutableGlobalOptions();
     global_options[OPTION_EXEC_MODEL_DEPLOY_MODE] = "SPMD";
     global_options[OPTION_EXEC_MODEL_DEPLOY_DEVICELIST] = "[0,1]";
+    global_options[RESOURCE_CONFIG_PATH] = "xxx";
   }
   mock_handle = (void *) 0xffffffff;
   mock_method = (void *) &InitializeHeterogeneousRuntime;

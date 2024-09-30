@@ -85,7 +85,6 @@ TEST_F(ExecutionRuntimeTest, TestInitAndFinalize) {
   const std::map<std::string, std::string> options;
   ASSERT_EQ(ExecutionRuntime::InitHeterogeneousRuntime(options), SUCCESS); // error load so
   ASSERT_TRUE(ExecutionRuntime::handle_ != nullptr);
-  ASSERT_TRUE(ExecutionRuntime::IsHeterogeneous());
   ASSERT_TRUE(ExecutionRuntime::GetInstance() != nullptr);
   ASSERT_TRUE(ExecutionRuntime::GetInstance()->GetCompileHostResourceType().empty());
   ASSERT_TRUE(ExecutionRuntime::GetInstance()->GetCompileDeviceInfo().empty());

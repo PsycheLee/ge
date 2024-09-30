@@ -263,7 +263,10 @@ Status AttachStreamLabelPass::SetEnterLabel(const std::vector<NodePtr> &enter_no
 
 Status AttachStreamLabelPass::SetCmoStreamLabel(const std::vector<NodePtr> &cmo_nodes) const {
   for (const auto &cmo_node : cmo_nodes) {
-    GE_ASSERT_TRUE(AttrUtils::SetStr(cmo_node->GetOpDesc(), ge::ATTR_NAME_STREAM_LABEL, kCmoDefaultStreamLabel));
+    auto cmo_node_graph = cmo_node->GetOwnerComputeGraphBarePtr();
+    GE_ASSERT_NOTNULL(cmo_node_graph);
+    std::string stream_label = cmo_node_graph->GetName() + kCmoDefaultStreamLabel;
+    GE_ASSERT_TRUE(AttrUtils::SetStr(cmo_node->GetOpDesc(), ge::ATTR_NAME_STREAM_LABEL, stream_label));
   }
   return SUCCESS;
 }

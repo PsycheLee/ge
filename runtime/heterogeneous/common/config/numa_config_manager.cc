@@ -12,6 +12,7 @@
 #include "common/config/json_parser.h"
 #include "common/config/config_parser.h"
 #include "graph/ge_global_options.h"
+#include "graph/ge_context.h"
 #include "framework/common/ge_types.h"
 #include "common/plugin/ge_util.h"
 #include "deploy/deployer/deployer_proxy.h"
@@ -286,9 +287,12 @@ Status NumaConfigManager::InitHostNumaConfig(NumaConfig &numa_config) {
 }
 
 bool NumaConfigManager::ExportOptionSupported() {
-  return std::getenv(kHelperResConfig) != nullptr ||
-         std::getenv(kHelperResFilePath) != nullptr ||
-         std::getenv(kResourceConfigPath) != nullptr;
+  std::string resource_path;
+  (void)ge::GetContext().GetOption(RESOURCE_CONFIG_PATH, resource_path);
+  return (std::getenv(kHelperResConfig) != nullptr) ||
+         (std::getenv(kHelperResFilePath) != nullptr) ||
+         (std::getenv(kResourceConfigPath) != nullptr) ||
+         (!resource_path.empty());
 }
 
 Status NumaConfigManager::InitNumaConfig() {

@@ -12,6 +12,7 @@
 #include "graph/utils/type_utils.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/ge_global_options.h"
+#include "graph/ge_context.h"
 #include "framework/common/ge_types.h"
 
 namespace {
@@ -486,7 +487,9 @@ Status CompileConfigJson::GetResourceTypeFromNumaConfig(std::set<std::string> &r
 }
 
 bool CompileConfigJson::IsDeviceSoc() {
+  std::string resource_path;
+  (void)ge::GetContext().GetOption(RESOURCE_CONFIG_PATH, resource_path);
   // depend on Configurations is_device_soc policy.
-  return std::getenv(kResourceConfigPathEnv) == nullptr;
+  return std::getenv(kResourceConfigPathEnv) == nullptr && resource_path.empty();
 }
 }  // namespace ge

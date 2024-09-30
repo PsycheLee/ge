@@ -114,7 +114,10 @@ bool ExecutionRuntime::IsHeterogeneousHost() {
 }
 
 bool ExecutionRuntime::IsHeterogeneous() {
-  if (handle_ != nullptr) {
+  std::string resource_path;
+  (void)ge::GetContext().GetOption(RESOURCE_CONFIG_PATH, resource_path);
+  if (!resource_path.empty()) {
+    GELOGI("Get is heterogenous from option[%s], path = %s", RESOURCE_CONFIG_PATH, resource_path.c_str());
     return true;
   }
 
