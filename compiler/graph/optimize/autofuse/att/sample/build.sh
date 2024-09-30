@@ -1,4 +1,4 @@
-  #!/bin/bash
+#!/bin/bash
 # Copyright (c) 2024 Huawei Technologies Co., Ltd.
 # This file is a part of the CANN Open Software.
 # Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
@@ -31,10 +31,20 @@ usage() {
   echo ""
 }
 
-# if used in yellow zone, should modify this path
-export INSTALL_BASE_DIR=/home/zhangshengjie/Ascend/latest/opensdk/opensdk
-# to set ATT_PROJECT_PATH
-export ATT_PROJECT_PATH=/home/zhangshengjie/code/ASCGEN2/ascgen-dev/att
+set_env() {
+  # if used in yellow zone, should modify this path
+  if [ -z "$INSTALL_BASE_DIR" ]; then
+      export INSTALL_BASE_DIR=${HOME}/Ascend/latest/opensdk/opensdk
+      echo "INSTALL_BASE_DIR is not set, set to $INSTALL_BASE_DIR"
+  fi
+
+  if [ -z "$ATT_PROJECT_PATH" ]; then
+      export ATT_PROJECT_PATH=/home
+      echo "ATT_PROJECT_PATH is not set, set to $ATT_PROJECT_PATH"
+  fi
+}
+
+set_env
 # sample的目录
 SAMPLE_PATH=$(dirname "$(realpath $0)")
 # ATT的目录
@@ -45,62 +55,45 @@ DEMO_PATH=${SAMPLE_PATH}"/examples/"
 USER_SRC_PATH=${SAMPLE_PATH}"/user_src"
 OPENSDK_RELATIVE_LIB_DIR="lib/"
 BUILD_RELATIVE_PATH="build/"
-CMAKE_BUILD_TYPE="gen" # gen | clean
+CMAKE_BUILD_TYPE="" # gen | clean
 GEN_TARGET="" # code | data
 TEST_SRC="" # flash_attention or none
 THREAD_NUM=8
 
-PrepareAscirDepends() {
-  # depends的目录
-  DEPENDS_PATH_DIR=${SAMPLE_PATH}"/depends/"
-  ASCIR_RELATIVE_PATH="/ascir/"
-  ASCIR_PATH=${PROJECT_PATH}${ASCIR_RELATIVE_PATH}
-  # TODO it will deleted when ascir_ops.h and libascir_meta.so is in pkg, copy ascir depends
-  if [ ! -d ${DEPENDS_PATH_DIR} ]; then
-    echo "mkdir ${DEPENDS_PATH_DIR}"
-    mkdir ${DEPENDS_PATH_DIR}
-  fi
-  if [ ! -d ${DEPENDS_PATH_DIR}${ASCIR_RELATIVE_PATH} ]; then
-    echo "cp -rf ${ASCIR_PATH} ${DEPENDS_PATH_DIR}${ASCIR_RELATIVE_PATH}"
-    cp -rf ${ASCIR_PATH} ${DEPENDS_PATH_DIR}${ASCIR_RELATIVE_PATH}
-  fi
-}
-
-CMakeCommand() {
+cmake_command() {
   mkdir ${BUILD_RELATIVE_PATH}
   cd ${BUILD_RELATIVE_PATH}
   cmake ../
 }
-PrepareLib() {
+
+prepare_lib() {
   export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${INSTALL_BASE_DIR}"/lib/"
   export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${ASCEND_3RD_LIB_PATH}
-  # 拷贝so到链接位置
-  ATT_LIB_RELATIVE_NAME="libatt.so"
-  SYMENGINE_LIB_RELATIVE_NAME="libsymengine.so"
-  SYMENGINE_LIB_RELATIVE_DIR="../output/third_party/symengine/lib/"
   # depend opensdk
   INSTALL_OPENSDK_LIB_PATH=${INSTALL_BASE_DIR}"/lib/"
   # depend att
-  ATT_LIB_FULL_NAME=${PROJECT_PATH}/${BUILD_RELATIVE_PATH}${ATT_LIB_RELATIVE_NAME}
+  ATT_LIB_FULL_NAME=${PROJECT_PATH}/${BUILD_RELATIVE_PATH}"libatt.so"
   # depend third party
-  SYMENGINE_LIB_FULL_NAME=${PROJECT_PATH}"/"${SYMENGINE_LIB_RELATIVE_DIR}${SYMENGINE_LIB_RELATIVE_NAME}
+  SYMENGINE_LIB_FULL_NAME=${PROJECT_PATH}/../output/third_party/symengine/lib/libsymengine.so
   # 临时方案，后续会把libatt.so和libsymengine.so放在Ascend包中
   if [ ! -f ${ATT_LIB_FULL_NAME} ]; then
-    echo "WARNING:${ATT_LIB_FULL_NAME} is not exist, need to make libatt.so first!"
+    echo "WARNING:${ATT_LIB_FULL_NAME} is not exist, maybe you should specify INSTALL_BASE_DIR and need to make libatt.so first!"
     exit 0
   fi
-  echo "copy from ${ATT_LIB_FULL_NAME} to ${INSTALL_OPENSDK_LIB_PATH}"
+  echo "sudo cp ${ATT_LIB_FULL_NAME} ${INSTALL_OPENSDK_LIB_PATH}"
   sudo cp ${ATT_LIB_FULL_NAME} ${INSTALL_OPENSDK_LIB_PATH}
   # install libsymengine.so
   if [ ! -f ${SYMENGINE_LIB_FULL_NAME} ]; then
     echo "WARNING:${SYMENGINE_LIB_FULL_NAME} is not exist, need to run build_third_party.sh first to make libsymengine.so!"
     exit 0
   fi
-  echo "copy from ${SYMENGINE_LIB_FULL_NAME} to ${INSTALL_OPENSDK_LIB_PATH}"
+  echo "sudo cp ${SYMENGINE_LIB_FULL_NAME} ${INSTALL_OPENSDK_LIB_PATH}"
   sudo cp ${SYMENGINE_LIB_FULL_NAME} ${INSTALL_OPENSDK_LIB_PATH}
+  echo "sudo cp ${PROJECT_PATH}/build/base/metadef/graph/ascend_ir/generator/*.so ${INSTALL_OPENSDK_LIB_PATH}"
+  sudo cp ${PROJECT_PATH}/build/base/metadef/graph/ascend_ir/generator/*.so ${INSTALL_OPENSDK_LIB_PATH}
 }
 
-DeployDemoCase() {
+deploy_demo_case() {
   if [ -n "$DEMO_PATH$TEST_SRC" ]; then
     # copy path
     echo "cp -rf ${DEMO_PATH}${TEST_SRC}"/user_src" ${SAMPLE_PATH}"
@@ -108,7 +101,7 @@ DeployDemoCase() {
   fi
 }
 
-CheckGenCodeSuccess() {
+check_gen_code_success() {
   if [ $? -eq 0 ]; then
     # 检查是否存在匹配 *tiling*.cpp 的文件
     if [ -z "$(ls *tiling*.cpp 2> /dev/null)" ]; then
@@ -127,26 +120,25 @@ CheckGenCodeSuccess() {
   fi
 }
 
-ExecuteDataGen() {
+execute_data_gen() {
   chmod 777 *
-  ST_PROJECT_RELATIVE_PATH="st_project"
+  ST_PROJECT_RELATIVE_PATH="gen_data_st"
   cp data_gen ${SAMPLE_PATH}"/"${ST_PROJECT_RELATIVE_PATH}
   echo "cd ${SAMPLE_PATH}/${ST_PROJECT_RELATIVE_PATH}"
   cd ${SAMPLE_PATH}"/"${ST_PROJECT_RELATIVE_PATH}
   ./data_gen input_shapes.json | tee st_data_output.log
 }
 
-BuildCodeOrData() {
+gen_target() {
   if [ "$CMAKE_BUILD_TYPE" != "gen" ]; then
     echo "please input -g or --gen if you want to gen code | data"
     exit 1
   fi
   if [ "$TEST_SRC" != "" ]; then
-    DeployDemoCase
+    deploy_demo_case
   fi
-#  PrepareAscirDepends
-  PrepareLib
-  CMakeCommand
+  prepare_lib
+  cmake_command
   if [ "$GEN_TARGET" == "code" ]; then
     echo "Generating code..."
     # 生成ST代码
@@ -154,18 +146,21 @@ BuildCodeOrData() {
     chmod 777 *
     ./code_gen
     # 校验文件是否成功生成
-    CheckGenCodeSuccess
-    cp *.cpp *.h input_shapes.json ${SAMPLE_PATH}/st_project/
+    check_gen_code_success
+    cp *.cpp *.h input_shapes.json ${SAMPLE_PATH}/gen_data_st/
   elif [ "$GEN_TARGET" == "data" ]; then
     echo "Generating data..."
     # 生成ST数据
     make data_gen -j${THREAD_NUM}
     chmod 777 *
-    ExecuteDataGen
+    execute_data_gen
+  else
+    echo "Invalid target $GEN_TARGET"
+    exit 1
   fi
 }
 
-CleanProject() {
+clean_project() {
   echo "Clean the project..."
   echo "rm -rf ${SAMPLE_PATH}/${BUILD_RELATIVE_PATH}"
   rm -rf ${SAMPLE_PATH}/${BUILD_RELATIVE_PATH}
@@ -277,15 +272,16 @@ checkopts() {
 }
 
 main() {
-  cd $SAMPLE_PATH; pwd
+  echo "cd $SAMPLE_PATH"
+  cd $SAMPLE_PATH
   checkopts "$@"
   echo "---------------- Att sample build start ----------------"
   case "$CMAKE_BUILD_TYPE" in
     gen)
-      BuildCodeOrData
+      gen_target
       ;;
     clean)
-      CleanProject
+      clean_project
       ;;
     *)
       echo "Invalid build mode: $CMAKE_BUILD_TYPE"

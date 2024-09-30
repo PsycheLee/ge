@@ -25,22 +25,6 @@ PARENT_DIR=$(dirname "$SCRIPT_DIR")
 OUTPUT_PATH=$1
 OUTPUT_SAMPLE_DIR=${OUTPUT_PATH}/sample/
 
-PrepareAscirDepends() {
-  # depends的目录
-  DEPENDS_PATH_DIR=${OUTPUT_SAMPLE_DIR}"depends/"
-  ASCIR_RELATIVE_PATH="ascir/"
-  ASCIR_PATH=${PARENT_DIR}/${ASCIR_RELATIVE_PATH}
-  # TODO it will deleted when ascir_ops.h and libascir_meta.so is in pkg, copy ascir depends
-  if [ ! -d ${DEPENDS_PATH_DIR} ]; then
-    echo "mkdir ${DEPENDS_PATH_DIR}"
-    mkdir ${DEPENDS_PATH_DIR}
-  fi
-  if [ ! -d ${DEPENDS_PATH_DIR}${ASCIR_RELATIVE_PATH} ]; then
-    echo "cp -rf ${ASCIR_PATH} ${DEPENDS_PATH_DIR}${ASCIR_RELATIVE_PATH}"
-    cp -rf ${ASCIR_PATH} ${DEPENDS_PATH_DIR}${ASCIR_RELATIVE_PATH}
-  fi
-}
-
 # 检查输出路径是否存在，如果不存在，则创建它
 if [ ! -d "$OUTPUT_SAMPLE_DIR" ]; then
   mkdir -p "$OUTPUT_SAMPLE_DIR"
@@ -48,8 +32,6 @@ fi
 
 # 复制当前目录下的所有文件到输出路径，除了install.sh
 cp -r -- "$SCRIPT_DIR"/* "$OUTPUT_SAMPLE_DIR"
-# 复制依赖
-PrepareAscirDepends
 # 排除install.sh
 rm -f "$OUTPUT_SAMPLE_DIR/install.sh"
 
@@ -57,8 +39,8 @@ rm -f "$OUTPUT_SAMPLE_DIR/install.sh"
 BUILD_SCRIPT_PATH="$SCRIPT_DIR/build.sh"
 
 if [ -f "$BUILD_SCRIPT_PATH" ]; then
-  sed -i "s|^export ATT_PROJECT_PATH=.*|export ATT_PROJECT_PATH=$PARENT_DIR|" "$BUILD_SCRIPT_PATH"
-  echo "Updated ATT_PROJECT_PATH in build.sh to $PARENT_DIR"
+  sed -i "s|export ATT_PROJECT_PATH=.*|export ATT_PROJECT_PATH=$PARENT_DIR|" "$BUILD_SCRIPT_PATH"
+  echo "Updated build.sh file: sed -i \"s|export ATT_PROJECT_PATH=.*|export ATT_PROJECT_PATH=$PARENT_DIR|\" \"$BUILD_SCRIPT_PATH\""
 else
   echo "build.sh not found in the same directory as install.sh"
 fi

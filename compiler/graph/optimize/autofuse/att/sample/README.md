@@ -41,11 +41,11 @@ ascir(Ascend IR)用于描述AscendC算子内部数据流/调度逻辑(轴的切�
 ### 构建ATT Tiling工程
 用户完成Ascend构图后，就可以对工程进行编译构建，在sample目录下执行：
 ```shell
-bash build.sh --build_type gen --target code
+bash build.sh --build_type=gen --target=code
 ```
-注意：当前工程提供demo，使用命令:
+注意1：当前工程提供demo，使用命令:
 ```shell
-bash build.sh --example flash_attention --build_type gen --target code
+bash build.sh --example=flash_attention --build_type=gen --target=code
 ```
 可以拷贝demo程序并生成工程。
 编译构建用于生成tiling_func.cpp/tiling_data.h及验证结果需要的input_shapes.json及tiling_func_st.cpp到st_project目录内。
@@ -56,6 +56,6 @@ bash build.sh --example flash_attention --build_type gen --target code
 ### 生成ST工程输出
 完成ST工程的修改后，在sample目录下执行：
 ```shell
-bash build.sh --build_type gen --target data
+bash build.sh --build_type=gen --target=data
 ```
 对ST工程进行编译和执行，用户可以校验获得的结果是否符合自己的预期。

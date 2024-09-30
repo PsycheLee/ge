@@ -16,12 +16,14 @@
 
 #ifndef SAMPLEPROJECT_ATT_SAMPLE_USER_INC_CUSTOM_ASCEND_GRAPH_H_
 #define SAMPLEPROJECT_ATT_SAMPLE_USER_INC_CUSTOM_ASCEND_GRAPH_H_
-#include "meta/ascir.h"
 #include "graph/ascend_ir.h"
+#include "depends/common/error_code.h"
 // only define one graph, if you want to support multi graphs, need to make same adaptor
 extern "C" {
 void BuildOriginGraph(ge::AscGraph &graph);
 void AddScheInfoToGraph(ge::AscGraph &graph);
 void AddBuffInfoToGraph(ge::AscGraph &graph);
+Status GenerateAscGraphs(std::vector<ge::AscGraph> &graphs);
+void GeneratorAttOptions(std::map<std::string, std::string> &options);
 }
 #endif  // SAMPLEPROJECT_ATT_SAMPLE_USER_INC_CUSTOM_ASCEND_GRAPH_H_

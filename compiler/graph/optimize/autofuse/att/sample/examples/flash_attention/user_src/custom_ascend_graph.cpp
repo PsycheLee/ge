@@ -14,10 +14,9 @@
  * limitations under the License.
  */
 #include "custom_ascend_graph.h"
-#include "meta/ascir_ops_utils.h"
 #include "graph/ascend_ir.h"
 #include "ascir_ops.h"
-using namespace ascir::ops;
+using namespace ge::ascir_op;
 // TODO to be modify to new ascir ir
 void BuildOriginGraph(ge::AscGraph &graph) {
   auto ONE = ge::SizeExpr::One();
@@ -1023,4 +1022,19 @@ void AddBuffInfoToGraph(ge::AscGraph &graph) {
   storeSoftmaxMax->outputs[0].mem.position = ge::Position::POSITION_GM;
   storeSoftmaxMax->outputs[0].opt.ref_tensor = 0;
   storeSoftmaxMax->outputs[0].opt.merge_scope = 0;
+}
+
+Status GenerateAscGraphs(std::vector<ge::AscGraph> &graphs) {
+  std::map<std::string, std::string> options;
+  ge::AscGraph graph("graph");
+  BuildOriginGraph(graph);
+  AddScheInfoToGraph(graph);
+  AddBuffInfoToGraph(graph);
+  graph.SetTilingKey(0);
+  graphs.emplace_back(graph);
+  return SUCCESS;
+}
+
+void GeneratorAttOptions(std::map<std::string, std::string> &options) {
+  (void)options;
 }

@@ -19,15 +19,14 @@
 #include <cstdio>
 #include <vector>
 #include <string>
-#include "meta/ascir.h"
 #include "graph/ascend_ir.h"
 #include "depends/common/error_code.h"
 namespace att {
 class GenExecTilingUtils {
  public:
-  static Status GenInputJson(const std::vector<std::pair<uint32_t, ge::AscGraph>> &keys_to_graphs,
+  static Status GenInputJson(std::vector<ge::AscGraph> &graphs,
                              const std::string &output_path);
-  static Status GenExecFunc(const std::vector<std::pair<uint32_t, ge::AscGraph>> &keys_to_graphs,
+  static Status GenExecFunc(std::vector<ge::AscGraph> &graphs,
                             const std::string &output_path);
 };
 }  // namespace att

@@ -17,8 +17,8 @@
 #define ATT_CODE_PRINTER_H_
 #include <string>
 #include <sstream>
-#include "utils/common/log.h"
-#include "utils/common/error_code.h"
+#include "depends/common/log.h"
+#include "depends/common/error_code.h"
 namespace att {
 class CodePrinter {
  public:

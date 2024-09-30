@@ -34,9 +34,12 @@ SET(ATT_PROJECT_PATH $ENV{ATT_PROJECT_PATH})
 message(STATUS "Using environment variable: $ENV{ATT_PROJECT_PATH}")
 # TODO 后续不再使用opensdk，这里需要删掉
 SET(INSTALL_BASE_DIR $ENV{INSTALL_BASE_DIR})
-message(STATUS "Using environment variable: ${INSTALL_BASE_DIR}")
-message(STATUS "Using environment variable: ${SAMPLE_PROJECT_PATH}")
-message(STATUS "Using environment variable: ${ATT_PROJECT_PATH}")
+message(STATUS "Using environment variable INSTALL_BASE_DIR: ${INSTALL_BASE_DIR}")
+message(STATUS "Using environment variable SAMPLE_PROJECT_PATH: ${SAMPLE_PROJECT_PATH}")
+message(STATUS "Using environment variable ATT_PROJECT_PATH: ${ATT_PROJECT_PATH}")
+message(STATUS "Using environment variable LD_LIBRARY_PATH: $ENV{LD_LIBRARY_PATH}")
+
+link_directories(${ATT_PROJECT_PATH})
 
 file(GLOB USER_SOURCES
         ${SAMPLE_PROJECT_PATH}/user_src/*.cpp
@@ -67,8 +70,6 @@ set(COMMON_LINK_OPTIONS
         -L ${INSTALL_BASE_DIR}/lib
         )
 
-add_subdirectory(depends/ascir)
-
 add_executable(code_gen
         ${USER_SOURCES}
         ${SAMPLE_PROJECT_CODE_GEN_SOURCES}
@@ -94,6 +95,13 @@ target_include_directories(code_gen PRIVATE
         ${INSTALL_BASE_DIR}/json/include
         ${INSTALL_BASE_DIR}/c_sec/include
         ${INSTALL_BASE_DIR}/include/slog
+
+        ${ATT_PROJECT_PATH}/base/metadef/
+        ${ATT_PROJECT_PATH}/base/metadef/graph/ascend_ir
+        ${ATT_PROJECT_PATH}/base/metadef/inc/external
+        ${ATT_PROJECT_PATH}/base/metadef/graph/
+        ${ATT_PROJECT_PATH}/base/metadef/graph/debug
+        ${ATT_PROJECT_PATH}/ascir
         )
 target_compile_options(code_gen PRIVATE ${COMMON_COMPILE_OPTIONS})
 target_link_options(code_gen PRIVATE ${COMMON_LINK_OPTIONS})
@@ -102,13 +110,13 @@ target_link_libraries(code_gen PRIVATE
         graph
         graph_base
         ascend_ir
-        ascir
+        error_manager
         symengine # TODO need to pkg to compiler pkg, now should cp to opensdk pkg
         att # TODO need to pkg to compiler pkg, now should cp to opensdk pkg
         )
 
 file(GLOB SAMPLE_PROJECT_DATA_GEN_SOURCE
-        ${SAMPLE_PROJECT_PATH}/st_project/*.cpp
+        ${SAMPLE_PROJECT_PATH}/gen_data_st/*.cpp
         )
 
 # all st file copy to st_project dir

@@ -14,14 +14,24 @@
  * limitations under the License.
  */
 #include "custom_ascend_graph.h"
+#include "graph/ascend_ir.h"
 #include "ascir_ops.h"
-using namespace ascir::ops;
-void BuildOriginGraph(ascir::Graph &graph) {
+using namespace ge::ascir_op;
+void BuildOriginGraph(ge::AscGraph &graph) {
   (void)graph;
 }
-void AddScheInfoToGraph(ascir::Graph &graph) {
+void AddScheInfoToGraph(ge::AscGraph &graph) {
   (void)graph;
 }
-void AddBuffInfoToGraph(ascir::Graph &graph) {
+void AddBuffInfoToGraph(ge::AscGraph &graph) {
   (void)graph;
+}
+
+Status GenerateAscGraphs(std::vector<ge::AscGraph> &graphs) {
+  (void)graphs;
+  return SUCCESS;
+}
+
+void GeneratorAttOptions(std::map<std::string, std::string> &options) {
+  (void)options;
 }

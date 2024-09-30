@@ -14,10 +14,12 @@
  * limitations under the License.
  */
 #include "generator/ascir_register.h"
-using namespace ascir;
-namespace att {
-// This is a optional file.
-// If you want to define self-define op, you should define input/output of op
-// for example:
+namespace ge {
+namespace ascir {
+// 这是一个可选文件
+// 你如果希望自定义算子，需要在这个文件中定义算子的原型定义（包括算子的输入/输出/属性等）
+// 比如新增一个VfCall节点:
 REG_ASC_IR(VfCall1).Inputs({"x1", "x2", "x3", "x4"}).Outputs({"y1", "y2"}).UseFirstInputDataType().UseFirstInputView();
+// 另外，增加自定义AscendC api类型后，需要同步增加perf里性能公式的注册
 }  // namespace att
+}

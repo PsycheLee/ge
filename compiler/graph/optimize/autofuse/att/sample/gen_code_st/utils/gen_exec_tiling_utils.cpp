@@ -218,14 +218,13 @@ std::map<int64_t, std::string> GetIdsToVarNames(const ge::AscGraph &graph) {
 }
 
 std::map<uint32_t, std::map<std::string, std::vector<std::string>>> GetKeysToOriginalAxisNames(
-    const std::vector<std::pair<uint32_t, ge::AscGraph>> &keys_to_graphs) {
+    std::vector<ge::AscGraph> &graphs) {
   std::map<uint32_t, std::map<std::string, std::vector<std::string>>> keys_to_axes_names;
-  for (const auto &key_to_graph : keys_to_graphs) {
-    const auto tiling_key = key_to_graph.first;
-    const auto &graph = key_to_graph.second;
+  for (auto &graph : graphs) {
+    const auto tiling_key = graph.GetTilingKey();
     const std::map<int64_t, std::string> id_to_var_name = GetIdsToVarNames(graph);
     for (auto &axis_info : graph.GetAllAxis()) {
-      if (axis_info->type == static_cast<int32_t>(ascir::Axis::AXIS_TYPE_ORIGINAL)) {
+      if (axis_info->type == static_cast<int32_t>(ge::Axis::AXIS_TYPE_ORIGINAL)) {
         const auto &iter = id_to_var_name.find(axis_info->id);
         if (iter != id_to_var_name.cend()) {
           keys_to_axes_names[tiling_key][graph.GetName()].emplace_back(iter->second);
@@ -237,17 +236,16 @@ std::map<uint32_t, std::map<std::string, std::vector<std::string>>> GetKeysToOri
 }
 }  // namespace
 
-Status GenExecTilingUtils::GenInputJson(const std::vector<std::pair<uint32_t, ge::AscGraph>> &keys_to_graphs,
+Status GenExecTilingUtils::GenInputJson(std::vector<ge::AscGraph> &graphs,
                                         const std::string &output_path) {
   constexpr int32_t kAxisDefaultSize = 1;
   UserInput user_input;
-  for (const auto &key_to_graph : keys_to_graphs) {
-    const auto &graph = key_to_graph.second;
+  for (auto &graph : graphs) {
     InputShape input_shape;
-    input_shape.tiling_key = key_to_graph.first;
+    input_shape.tiling_key = graph.GetTilingKey();
     const std::map<int64_t, std::string> id_to_var_name = GetIdsToVarNames(graph);
     for (auto &axis_info : graph.GetAllAxis()) {
-      if (axis_info->type == static_cast<int32_t>(ascir::Axis::AXIS_TYPE_ORIGINAL)) {
+      if (axis_info->type == static_cast<int32_t>(ge::Axis::AXIS_TYPE_ORIGINAL)) {
         const auto &iter = id_to_var_name.find(axis_info->id);
         if (iter != id_to_var_name.cend()) {
           input_shape.axes.emplace_back(iter->second, kAxisDefaultSize);
@@ -264,15 +262,15 @@ Status GenExecTilingUtils::GenInputJson(const std::vector<std::pair<uint32_t, ge
   return SUCCESS;
 }
 
-Status GenExecTilingUtils::GenExecFunc(const std::vector<std::pair<uint32_t, ge::AscGraph>> &keys_to_graphs,
+Status GenExecTilingUtils::GenExecFunc(std::vector<ge::AscGraph> &graphs,
                                        const std::string &output_path) {
   CodePrinter code_printer;
-  const auto &keys_to_axes_names = GetKeysToOriginalAxisNames(keys_to_graphs);
+  const auto &keys_to_axes_names = GetKeysToOriginalAxisNames(graphs);
   GenSTHead(keys_to_axes_names, code_printer);
   GenSetTilingAxisFunc(keys_to_axes_names, code_printer);
   GenGetSettingFunc(keys_to_axes_names, code_printer);
   GenMainFunc(keys_to_axes_names, code_printer);
-  constexpr char kTilingFuncStName[] = "tiling_func_st.cpp";
+  constexpr char kTilingFuncStName[] = "exec_tiling_func.cpp";
   code_printer.SaveToFile(output_path + kTilingFuncStName);
   return SUCCESS;
 }
