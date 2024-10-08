@@ -9,6 +9,9 @@
 # ======================================================================================================================
 
 # print usage message
+BASEPATH=$(cd "$(dirname $0)/../../../"; pwd)
+echo "BASEPATH=$BASEPATH"
+OUTPUT_PATH="${BASEPATH}/output"
 usage() {
   echo "Usage:"
   echo "  sh build.sh [-h | help] [--build_type=<gen|clean>] [--test=<flash_attention>] [--target=<code|data>]"
@@ -16,7 +19,7 @@ usage() {
   echo ""
   echo "Options:"
   echo "    -h, help       Print usage"
-  echo "    --test         test demo project(flash_attention), for examples: -t flash_attention"
+  echo "    --example      test demo project(flash_attention), for examples: -t flash_attention"
   echo "    --build_type   build type mode, support <gen|clean>, default gen mode,
                            gen mode: generator tiling func, tiling st project or generator tiling data result
                            clean mode: clean st project build files"
@@ -33,71 +36,65 @@ usage() {
 
 set_env() {
   # if used in yellow zone, should modify this path
-  if [ -z "$INSTALL_BASE_DIR" ]; then
-      export INSTALL_BASE_DIR=${HOME}/Ascend/latest/opensdk/opensdk
-      echo "INSTALL_BASE_DIR is not set, set to $INSTALL_BASE_DIR"
+  if [ -z "$ASCEND_3RD_LIB_PATH" ]; then
+      ASCEND_3RD_LIB_PATH="$BASEPATH/../output/third_party"
+      echo "ASCEND_3RD_LIB_PATH is not set, set to $ASCEND_3RD_LIB_PATH"
   fi
 
   if [ -z "$ATT_PROJECT_PATH" ]; then
-      export ATT_PROJECT_PATH=/home
+      export ATT_PROJECT_PATH=$BASEPATH
       echo "ATT_PROJECT_PATH is not set, set to $ATT_PROJECT_PATH"
   fi
 }
 
-set_env
-# sample的目录
-SAMPLE_PATH=$(dirname "$(realpath $0)")
-# ATT的目录
-PROJECT_PATH=${ATT_PROJECT_PATH}
-# demo(flash_attention)的目录
-DEMO_PATH=${SAMPLE_PATH}"/examples/"
-# 给用户构图/自定义算子的目录
-USER_SRC_PATH=${SAMPLE_PATH}"/user_src"
-OPENSDK_RELATIVE_LIB_DIR="lib/"
-BUILD_RELATIVE_PATH="build/"
-CMAKE_BUILD_TYPE="" # gen | clean
-GEN_TARGET="" # code | data
-TEST_SRC="" # flash_attention or none
-THREAD_NUM=8
+init_var() {
+  # sample的目录
+  SAMPLE_PATH=$(dirname "$(realpath $0)")
+  # ATT的目录
+  PROJECT_PATH=${ATT_PROJECT_PATH}
+  # demo(flash_attention)的目录
+  DEMO_PATH=${SAMPLE_PATH}"/examples/"
+  # 给用户构图/自定义算子的目录
+  USER_SRC_PATH=${SAMPLE_PATH}"/user_src"
+  OPENSDK_RELATIVE_LIB_DIR="lib/"
+  BUILD_RELATIVE_PATH="build/"
+  CMAKE_BUILD_TYPE="" # gen | clean
+  GEN_TARGET="" # code | data
+  EXAMPLE="" # flash_attention or none
+  THREAD_NUM=8
+}
 
 cmake_command() {
+  CMAKE_ARGS="-D ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH} \
+              -D ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH}"
+  echo "CMAKE_ARGS is: $CMAKE_ARGS"
   mkdir ${BUILD_RELATIVE_PATH}
+  echo "mkdir ${BUILD_RELATIVE_PATH}"
   cd ${BUILD_RELATIVE_PATH}
-  cmake ../
+  echo "cd ${BUILD_RELATIVE_PATH}"
+  cmake ${CMAKE_ARGS} ../
+  echo "cmake ${CMAKE_ARGS} ../"
+  if [ 0 -ne $? ]; then
+    echo "execute command: cmake ${CMAKE_ARGS} .. failed."
+    exit 1
+  fi
 }
 
 prepare_lib() {
-  export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${INSTALL_BASE_DIR}"/lib/"
-  export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${ASCEND_3RD_LIB_PATH}
-  # depend opensdk
-  INSTALL_OPENSDK_LIB_PATH=${INSTALL_BASE_DIR}"/lib/"
-  # depend att
-  ATT_LIB_FULL_NAME=${PROJECT_PATH}/${BUILD_RELATIVE_PATH}"libatt.so"
-  # depend third party
-  SYMENGINE_LIB_FULL_NAME=${PROJECT_PATH}/../output/third_party/symengine/lib/libsymengine.so
-  # 临时方案，后续会把libatt.so和libsymengine.so放在Ascend包中
-  if [ ! -f ${ATT_LIB_FULL_NAME} ]; then
-    echo "WARNING:${ATT_LIB_FULL_NAME} is not exist, maybe you should specify INSTALL_BASE_DIR and need to make libatt.so first!"
-    exit 0
-  fi
-  echo "sudo cp ${ATT_LIB_FULL_NAME} ${INSTALL_OPENSDK_LIB_PATH}"
-  sudo cp ${ATT_LIB_FULL_NAME} ${INSTALL_OPENSDK_LIB_PATH}
-  # install libsymengine.so
-  if [ ! -f ${SYMENGINE_LIB_FULL_NAME} ]; then
-    echo "WARNING:${SYMENGINE_LIB_FULL_NAME} is not exist, need to run build_third_party.sh first to make libsymengine.so!"
-    exit 0
-  fi
-  echo "sudo cp ${SYMENGINE_LIB_FULL_NAME} ${INSTALL_OPENSDK_LIB_PATH}"
-  sudo cp ${SYMENGINE_LIB_FULL_NAME} ${INSTALL_OPENSDK_LIB_PATH}
-  echo "sudo cp ${PROJECT_PATH}/build/base/metadef/graph/ascend_ir/generator/*.so ${INSTALL_OPENSDK_LIB_PATH}"
-  sudo cp ${PROJECT_PATH}/build/base/metadef/graph/ascend_ir/generator/*.so ${INSTALL_OPENSDK_LIB_PATH}
+  export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${ASCEND_3RD_LIB_PATH}/symengine/lib/
+  echo "add ${ASCEND_3RD_LIB_PATH}/symengine/lib/ to LD_LIBRARY_PATH"
+  so_directories=$(find "${PROJECT_PATH}" -type f -name '*.so' -exec dirname {} \; | sort | uniq)
+  for dir in $so_directories; do
+    export LD_LIBRARY_PATH=$dir:$LD_LIBRARY_PATH
+    echo "Scans dir=$dir"
+  done
 }
 
-deploy_demo_case() {
-  if [ -n "$DEMO_PATH$TEST_SRC" ]; then
+deploy_example() {
+  if [ -n "$DEMO_PATH$EXAMPLE" ]; then
     # copy path
-    echo "cp -rf ${DEMO_PATH}${TEST_SRC}"/user_src" ${SAMPLE_PATH}"
-    cp -rf ${DEMO_PATH}${TEST_SRC}"/user_src" ${SAMPLE_PATH}
+    echo "cp -rf ${DEMO_PATH}${EXAMPLE}"/user_src" ${SAMPLE_PATH}"
+    cp -rf ${DEMO_PATH}${EXAMPLE}"/user_src" ${SAMPLE_PATH}
   fi
 }
 
@@ -134,8 +131,8 @@ gen_target() {
     echo "please input -g or --gen if you want to gen code | data"
     exit 1
   fi
-  if [ "$TEST_SRC" != "" ]; then
-    deploy_demo_case
+  if [ "$EXAMPLE" != "" ]; then
+    deploy_example
   fi
   prepare_lib
   cmake_command
@@ -143,16 +140,22 @@ gen_target() {
     echo "Generating code..."
     # 生成ST代码
     make code_gen -j${THREAD_NUM}
+    echo "make code_gen -j${THREAD_NUM}"
     chmod 777 *
+    echo "chmod 777 *"
     ./code_gen
+    echo "./code_gen"
     # 校验文件是否成功生成
     check_gen_code_success
     cp *.cpp *.h input_shapes.json ${SAMPLE_PATH}/gen_data_st/
+    echo "cp *.cpp *.h input_shapes.json ${SAMPLE_PATH}/gen_data_st/"
   elif [ "$GEN_TARGET" == "data" ]; then
     echo "Generating data..."
     # 生成ST数据
     make data_gen -j${THREAD_NUM}
+    echo "make data_gen -j${THREAD_NUM}"
     chmod 777 *
+    echo "chmod 777 *"
     execute_data_gen
   else
     echo "Invalid target $GEN_TARGET"
@@ -177,7 +180,6 @@ check_example() {
   fi
 }
 
-# check value of build_type option
 # usage: check_build_type build_type
 check_build_type() {
   arg_value="$1"
@@ -201,13 +203,11 @@ check_target() {
 # parse and set options
 checkopts() {
   OUTPUT_PATH="${BASEPATH}/output"
-
   if [ -n "$ASCEND_INSTALL_PATH" ]; then
     ASCEND_INSTALL_PATH="$ASCEND_INSTALL_PATH"
   else
-    ASCEND_INSTALL_PATH="/usr/local/Ascend/ascend-toolkit/latest"
+    ASCEND_INSTALL_PATH="/home/jenkins/Ascend/ascend-toolkit/latest"
   fi
-
   # Process the options
   parsed_args=$(getopt -a -o j:hv -l help,ascend_install_path:,ascend_3rd_lib_path:,output_path:,build_type:,target:,example: -- "$@") || {
     usage
@@ -232,8 +232,8 @@ checkopts() {
         shift 2
         ;;
       --ascend_3rd_lib_path)
-        echo "ASCEND_3RD_LIB_PATH="$(realpath $2)""
         ASCEND_3RD_LIB_PATH="$(realpath $2)"
+        echo "ASCEND_3RD_LIB_PATH="$(realpath $2)""
         shift 2
         ;;
       --output_path)
@@ -241,9 +241,9 @@ checkopts() {
         shift 2
         ;;
       --example)
-        echo "TEST_SRC="$2""
+        echo "EXAMPLE="$2""
         check_example "$2" build_type
-        TEST_SRC="$2"
+        EXAMPLE="$2"
         shift 2
         ;;
       --build_type)
@@ -272,6 +272,8 @@ checkopts() {
 }
 
 main() {
+  set_env
+  init_var
   echo "cd $SAMPLE_PATH"
   cd $SAMPLE_PATH
   checkopts "$@"

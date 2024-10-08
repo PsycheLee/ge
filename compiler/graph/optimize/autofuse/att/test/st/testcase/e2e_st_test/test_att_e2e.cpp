@@ -1,0 +1,108 @@
+#include <iostream>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <regex>
+#include <map>
+#include "gtest/gtest.h"
+#include "tiling_code_generator.h"
+#include "api_tiling_gen/gen_api_tiling.h"
+#include "gen_model_info/stub_graph.h"
+#include "base/att_const_values.h"
+#include "gen_tiling_impl.h"
+
+using namespace att;
+class TestAttE2e : public ::testing::Test {
+ public:
+  static void TearDownTestCase()
+  {
+    std::cout << "Test end." << std::endl;
+  }
+  static void SetUpTestCase()
+  {
+    std::cout << "Test begin." << std::endl;
+  }
+  void SetUp() override {
+    // Code here will be called immediately after the constructor (right
+    // before each test).
+    system("../sample/install.sh ./test/");
+  }
+
+  void TearDown() override {
+    // Code here will be called immediately after each test (right
+    // before the destructor).
+    system("./test/sample/build.sh --build_type=clean");
+    system("rm -rf ./test/sample/");
+  }
+};
+
+std::string ReadFile(const std::string& filename) {
+  std::ifstream file(filename, std::ios::binary);
+  std::string content;
+
+  if (file) {
+    std::ostringstream ss;
+    ss << file.rdbuf();
+    content = ss.str();
+  }
+  file.close();
+  return content;
+}
+
+std::map<std::string, std::string> ParseKeyValuePairs(const std::string& log) {
+  std::map<std::string, std::string> keyValuePairs;
+  std::regex keyValuePairRegex("(\\w+)=([\\w]+)"); // 正则表达式匹配键值对
+  std::sregex_iterator begin(log.begin(), log.end(), keyValuePairRegex);
+  std::sregex_iterator end;
+
+  for (std::sregex_iterator i = begin; i != end; ++i) {
+    std::smatch match = *i;
+    std::string key = match.str(1);
+    std::string value = match.str(2);
+    keyValuePairs[key] = value;
+  }
+  return keyValuePairs;
+}
+
+bool FileExists(const std::string& filename) {
+  std::ifstream file(filename);
+  return file.good();
+}
+
+
+TEST_F(TestAttE2e, test_flash_attention_001) {
+  auto ret = std::system("./test/sample/build.sh --build_type=clean");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("./test/sample/build.sh --build_type=gen --target=code --example=flash_attention");
+  EXPECT_EQ(ret, 0);
+  ASSERT_TRUE(FileExists("./test/sample/gen_data_st/tiling_data.h"));
+  ASSERT_TRUE(FileExists("./test/sample/gen_data_st/tiling_func.cpp"));
+  std::system("ls ./test/sample/gen_data_st/exec_tiling_func.cpp");
+  ret = std::system("sed -i 's|// TODO output can be modified by user|"
+      "ATTLOGI(\"Get tiling data:get_block_dim=%u, get_s2t_size=%u, get_s1t_size=%u, get_bngs1Tb_size=%u, get_s1tt_size=%u, get_s1tt_size=%u, get_s1tt2_size=%u\", tiling_data.get_block_dim(), tiling_data.get_s2t_size(), tiling_data.get_s1t_size(), tiling_data.get_bngs1Tb_size(), tiling_data.get_s1tt_size(), tiling_data.get_s1tt_size(), tiling_data.get_s1tt2_size());|' ./test/sample/gen_data_st/exec_tiling_func.cpp");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("./test/sample/build.sh --build_type=gen --target=data | grep 'Get tiling data' | tee result.txt");
+  EXPECT_EQ(ret, 0);
+  auto read_string = ReadFile("./result.txt");
+  std::map<std::string, std::string> result = ParseKeyValuePairs(read_string);
+  std::map<std::string, std::string> expect_res = {
+      {"get_bngs1Tb_size", "16"},
+      {"get_s1t_size", "128"},
+      {"get_s1tt2_size", "128"},
+      {"get_s1tt_size", "40"},
+      {"get_s2t_size", "256"}
+  };
+  for (const auto &pair : expect_res) {
+    EXPECT_EQ(pair.second, result[pair.first]);
+  }
+  ret = std::system("rm result.txt");
+}
+
+TEST_F(TestAttE2e, test_empty_project_002) {
+  auto ret = std::system("./test/sample/build.sh --build_type=clean");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("./test/sample/build.sh --build_type=gen --target=code");
+  EXPECT_NE(ret, 0);
+  ASSERT_FALSE(FileExists("./test/sample/gen_data_st/tiling_data.h"));
+  ASSERT_FALSE(FileExists("./test/sample/gen_data_st/tiling_func.cpp"));
+}

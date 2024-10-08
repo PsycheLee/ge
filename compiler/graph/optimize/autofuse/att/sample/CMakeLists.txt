@@ -31,15 +31,19 @@ add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
 include(CMakePrintHelpers)
 SET(SAMPLE_PROJECT_PATH ${CMAKE_CURRENT_SOURCE_DIR})
 SET(ATT_PROJECT_PATH $ENV{ATT_PROJECT_PATH})
-message(STATUS "Using environment variable: $ENV{ATT_PROJECT_PATH}")
-# TODO 后续不再使用opensdk，这里需要删掉
-SET(INSTALL_BASE_DIR $ENV{INSTALL_BASE_DIR})
-message(STATUS "Using environment variable INSTALL_BASE_DIR: ${INSTALL_BASE_DIR}")
+message(STATUS "Using environment variable ATT_PROJECT_PATH: $ENV{ATT_PROJECT_PATH}")
 message(STATUS "Using environment variable SAMPLE_PROJECT_PATH: ${SAMPLE_PROJECT_PATH}")
 message(STATUS "Using environment variable ATT_PROJECT_PATH: ${ATT_PROJECT_PATH}")
 message(STATUS "Using environment variable LD_LIBRARY_PATH: $ENV{LD_LIBRARY_PATH}")
+message(STATUS "Using environment variable ASCEND_INSTALL_PATH: ${ASCEND_INSTALL_PATH}")
 
-link_directories(${ATT_PROJECT_PATH})
+foreach(dir $ENV{LD_LIBRARY_PATH})
+    file(TO_CMAKE_PATH "${dir}" dir)
+    message(STATUS "Using environment variable enum: ${dir}")
+    link_directories(${dir})
+endforeach()
+
+set(CMAKE_VERBOSE_MAKEFILE ON)
 
 file(GLOB USER_SOURCES
         ${SAMPLE_PROJECT_PATH}/user_src/*.cpp
@@ -66,8 +70,7 @@ set(COMMON_LINK_OPTIONS
         -rdynamic
         -Wl,-Bsymbolic
         -Wl,--exclude-libs,-rpath
-        # link to opensdk lib
-        -L ${INSTALL_BASE_DIR}/lib
+        -L ${ASCEND_3RD_LIB_PATH}/symengine/lib
         )
 
 add_executable(code_gen
@@ -80,39 +83,32 @@ target_include_directories(code_gen PRIVATE
         ${SAMPLE_PROJECT_PATH}/user_inc
         ${SAMPLE_PROJECT_PATH}/depends/ascir
         ${SAMPLE_PROJECT_PATH}/depends/common
-        # copy ascir_ops.h to project include dir
         ${SAMPLE_PROJECT_PATH}/build/ascir_builtin_ops
-        # TODO to be deleted, copy gen_tiling_impl.h to project include dir
         ${ATT_PROJECT_PATH}/
-        # TODO to be deleted, copy ascendc_api_perf.h to project include dir
         ${ATT_PROJECT_PATH}/base/
         ${ATT_PROJECT_PATH}/base/metadef/inc
         ${ATT_PROJECT_PATH}/base/metadef/inc/graph
         ${ATT_PROJECT_PATH}/gen_model_info/api_perf_register/
-        # MOVE FROM ATT_ST
         ${ATT_PROJECT_PATH}/build/ascir_builtin_ops
-        # TODO 后续不再使用opensdk，这里需要替换
-        ${INSTALL_BASE_DIR}/json/include
-        ${INSTALL_BASE_DIR}/c_sec/include
-        ${INSTALL_BASE_DIR}/include/slog
-
         ${ATT_PROJECT_PATH}/base/metadef/
         ${ATT_PROJECT_PATH}/base/metadef/graph/ascend_ir
         ${ATT_PROJECT_PATH}/base/metadef/inc/external
         ${ATT_PROJECT_PATH}/base/metadef/graph/
         ${ATT_PROJECT_PATH}/base/metadef/graph/debug
         ${ATT_PROJECT_PATH}/ascir
+        ${ASCEND_INSTALL_PATH}/include
+        ${ASCEND_3RD_LIB_PATH}/json/include
         )
 target_compile_options(code_gen PRIVATE ${COMMON_COMPILE_OPTIONS})
 target_link_options(code_gen PRIVATE ${COMMON_LINK_OPTIONS})
 target_link_libraries(code_gen PRIVATE
-        ascir_register # TODO need to pkg to compiler pkg, now should copy file to depends
+        ascir_register # depend on metadef
         graph
         graph_base
         ascend_ir
         error_manager
-        symengine # TODO need to pkg to compiler pkg, now should cp to opensdk pkg
-        att # TODO need to pkg to compiler pkg, now should cp to opensdk pkg
+        symengine # depend on metadef
+        att # depend on att source
         )
 
 file(GLOB SAMPLE_PROJECT_DATA_GEN_SOURCE
@@ -135,6 +131,5 @@ target_include_directories(data_gen PRIVATE
         ${SAMPLE_PROJECT_PATH}/user_inc
         ${SAMPLE_PROJECT_PATH}/gen_data_st/stub
         ${SAMPLE_PROJECT_PATH}/depends/common
-        # TODO to be deleted
-        ${INSTALL_BASE_DIR}/json/include
+        ${ASCEND_3RD_LIB_PATH}/json/include
         )

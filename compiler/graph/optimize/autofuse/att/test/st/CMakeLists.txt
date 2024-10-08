@@ -3,8 +3,6 @@ set (CMAKE_C_FLAGS   "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fsta
 
 SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 set(CMAKE_BUILD_TYPE Debug)
-# option for generator axes tiling data, such as axis_loop_num, axis_tail_size ...
-add_definitions(-DTILING_DATA_GEN=1)
 file(GLOB SOURCES
     testcase/test_expr/*.cpp
     testcase/solver_pass_gen/general_solver_gen/*.cpp
@@ -20,6 +18,7 @@ file(GLOB SOURCES
     testcase/utils_test/*.cpp
     testcase/gen_model_info/*.cpp
     testcase/gen_model_info/api_tiling_gen/*.cpp
+    testcase/e2e_st_test/*.cpp
     )
 
 add_executable(att_st
