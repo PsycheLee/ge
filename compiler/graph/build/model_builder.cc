@@ -757,15 +757,8 @@ Status ModelBuilder::MergeWeights() {
         src_ptr = src_ptr + SECUREC_MEM_MAX_LEN;
       }
       auto err = memcpy_s(reinterpret_cast<void *>(dst_ptr), left_size, reinterpret_cast<void *>(src_ptr), left_size);
-      if (err != EOK) {
-        REPORT_CALL_ERROR("E19999", "mem copy failed. errret:%u, "
-                          "dst_ptr:%lx, dst_size:%lu, src_ptr:%lx, src_size:%lu,",
-                          err, dst_ptr, SECUREC_MEM_MAX_LEN, src_ptr, SECUREC_MEM_MAX_LEN);
-        GELOGE(FAILED, "[Update][Data] mem copy failed. errret:%u, "
-               "dst_ptr:%lx, dst_size:%lu, src_ptr:%lx, src_size:%lu",
-               err, dst_ptr, SECUREC_MEM_MAX_LEN, src_ptr, SECUREC_MEM_MAX_LEN);
-        return FAILED;
-      }
+      GE_ASSERT_EOK(err, "mem copy failed. err ret:%d, dst_ptr:%lx, dst_size:%lu, src_ptr:%lx, src_size:%lu,", err,
+                    dst_ptr, SECUREC_MEM_MAX_LEN, src_ptr, SECUREC_MEM_MAX_LEN);
       weight_offset_need_feeded_.erase(static_cast<size_t>(offset));
     }
     weight->ClearData();

@@ -1464,7 +1464,7 @@ TEST_F(UtestGraphManagerTest, test_save_checkpoint1) {
   outputs.push_back(te);
   std::map<std::string, Tensor> var_results = {{"data1", te},};
   std::map<std::string, Tensor> var_results1;
-  EXPECT_EQ(graph_manager.SaveCheckPointResult(graph, outputs1, var_results1), FAILED);
+  EXPECT_NE(graph_manager.SaveCheckPointResult(graph, outputs1, var_results1), SUCCESS);
   EXPECT_EQ(graph_manager.SaveCheckPointResult(graph, outputs, var_results), SUCCESS);
 }
 

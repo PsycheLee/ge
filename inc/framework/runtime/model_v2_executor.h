@@ -225,7 +225,7 @@ class VISIBILITY_EXPORT ModelV2Executor {
   ge::graphStatus OccupyStreamResource(const ModelExecuteArg &arg, TypedContinuousVector<rtStream_t> *&streams,
                                        TypedContinuousVector<rtEvent_t> *&events,
                                        TypedContinuousVector<rtNotify_t> *&notifies);
-  ge::Status InitRtVarManager(const ModelLoadArg &load_arg);
+  ge::Status InitRtVarManager(const ModelLoadArg &load_arg) const;
 
  private:
   // to keep host resource live longer than resource_guard_

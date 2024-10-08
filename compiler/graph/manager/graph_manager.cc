@@ -2270,13 +2270,9 @@ Status GraphManager::CheckpointHandle(const GraphId &graph_id, const ComputeGrap
         }
       }
     }
-    if (peer_node == nullptr) {
-      REPORT_INNER_ERROR("E19999", "Peer anchor node of op:%s(%s), in_index:%u is nullptr, graph_id:%u, check invalid",
-                         netoutput->GetName().c_str(), netoutput->GetType().c_str(), in->GetIdx(), graph_id);
-      GELOGE(FAILED, "[Check][Param] Peer anchor node of op:%s(%s), in_index:%u is nullptr, graph_id:%u",
-             netoutput->GetName().c_str(), netoutput->GetType().c_str(), in->GetIdx(), graph_id);
-      return FAILED;
-    }
+    GE_ASSERT_NOTNULL(peer_node, "Peer anchor node of op:%s(%s), in_index:%d is nullptr, graph_id:%u, check invalid",
+                      netoutput->GetNamePtr(), netoutput->GetTypePtr(), in->GetIdx(), graph_id);
+
     desc_name = peer_node->GetName();
     GELOGI("[GraphManager] CheckpointHandle, descName=%s.", desc_name.c_str());
     GE_ASSERT_TRUE(in->GetIdx() < static_cast<int32_t>(outputs.size()),
@@ -3691,12 +3687,10 @@ Status GraphManager::SaveCheckPointResult(const Graph &graph, const std::vector<
     }
     auto var_name = peer_node->GetName();
     GELOGI("[GraphManager] SaveVariables, varName is %s.", var_name.c_str());
-    if (in->GetIdx() >= static_cast<int32_t>(outputs.size())) {
-      REPORT_INNER_ERROR("E19999", "In index:%u of netoutput is out of outputs.size:%zu range in checkpoint Graph, "
-                         "check invalid", in->GetIdx(), outputs.size());
-      GELOGE(FAILED, "[Check][Param] variable index[%d] out of range[%zu].", in->GetIdx(), outputs.size());
-      return FAILED;
-    }
+    GE_ASSERT_TRUE(in->GetIdx() < static_cast<int32_t>(outputs.size()),
+                   "In index:%d of output node is out of outputs.size:%zu range in checkpoint Graph, "
+                   "check invalid",
+                   in->GetIdx(), outputs.size());
     var_results.emplace(var_name, outputs.at(in->GetIdx()));
   }
   return SUCCESS;
