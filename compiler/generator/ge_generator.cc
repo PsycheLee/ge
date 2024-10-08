@@ -658,7 +658,7 @@ Status GeGenerator::GenerateModel(const Graph &graph, const std::string &file_na
   impl_->is_offline_ = is_offline;
   Status ret = impl_->BuildModel(graph, inputs, flow_model);
   if (ret != SUCCESS) {
-    GELOGE(ret, "[Build][Model] failed, ret:%d.", ret);
+    GELOGE(ret, "[Build][Model] failed, ret:%u.", ret);
     if (impl_->graph_manager_.Finalize() != SUCCESS) {
       GELOGE(FAILED, "[Call][Finalize] graph_manager finalize fail.");
     }
@@ -705,7 +705,7 @@ Status GeGenerator::GenerateModel(const Graph &graph, const std::string &file_na
     ret = impl_->SaveFlowModel(file_name_prefix, flow_model, model);
   }
   if (ret != SUCCESS) {
-    GELOGE(ret, "[Save][RootModel] failed, ret:%d, file:%s", ret, file_name_prefix.c_str());
+    GELOGE(ret, "[Save][RootModel] failed, ret:%u, file:%s", ret, file_name_prefix.c_str());
     if (impl_->graph_manager_.Finalize() != SUCCESS) {
       GELOGE(FAILED, "graph_manager finalize fail.");
     }
@@ -1629,7 +1629,7 @@ Status GeGenerator::Impl::GenerateInfershapeGraph(const Graph &graph) {
   const std::map<std::string, std::string> options;
   Status ret = graph_manager_.AddGraph(graph_id, graph, options, omg_context_);
   if (ret != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "add graph failed, graph id:%u, ret:%d", graph_id, ret);
+    REPORT_CALL_ERROR("E19999", "add graph failed, graph id:%u, ret:%u", graph_id, ret);
     GELOGE(GE_GENERATOR_GRAPH_MANAGER_ADD_GRAPH_FAILED, "[Add][Graph] failed, graph id: %u", graph_id);
     (void)graph_manager_.Finalize();
     return GE_GENERATOR_GRAPH_MANAGER_ADD_GRAPH_FAILED;
@@ -1637,9 +1637,9 @@ Status GeGenerator::Impl::GenerateInfershapeGraph(const Graph &graph) {
 
   ret = graph_manager_.GenerateInfershapeGraph(graph_id);
   if (ret != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "GenerateInfershapeGraph failed, graph id:%u, ret:%d", graph_id, ret);
+    REPORT_CALL_ERROR("E19999", "GenerateInfershapeGraph failed, graph id:%u, ret:%u", graph_id, ret);
     GELOGE(GE_GENERATOR_GRAPH_MANAGER_BUILD_GRAPH_FAILED,
-           "[Generate][Graph] failed, graph id:%u, ret:%d", graph_id, ret);
+           "[Generate][Graph] failed, graph id:%u, ret:%u", graph_id, ret);
     return GE_GENERATOR_GRAPH_MANAGER_BUILD_GRAPH_FAILED;
   }
 
