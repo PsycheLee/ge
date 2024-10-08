@@ -286,23 +286,22 @@ class UB_FUSION_UT_CONV_STRIDED_QUANT : public testing::Test {
 };
 
 TEST_F(UB_FUSION_UT_CONV_STRIDED_QUANT, strideconv1) {
-
   ComputeGraphPtr graph_out = std::make_shared<ComputeGraph>("test");
   BuildGrapStridedConv1(graph_out, 1);
   graph_out->TopologicalSorting();
   graph_out->Dump();
-// BufferFusion(graph, graph_out);
+  // BufferFusion(graph, graph_out);
   std::shared_ptr<GraphComm> graph_comm_ptr = std::make_shared<GraphComm>("engineName");
   graph_comm_ptr->Initialize();
   std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr =
-          std::make_shared<FusionPriorityManager>("engineName", nullptr);
+      std::make_shared<FusionPriorityManager>("engineName", nullptr);
   std::shared_ptr<BufferFusion> sub_graph_optimizer_ptr =
-          std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
+      std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
 
   std::shared_ptr<GraphComm> graph_comm(new (std::nothrow) GraphComm("engineName"));
   graph_comm->Initialize();
   if ((graph_comm.get() == nullptr)) {
-    EXPECT_EQ(true, false);
+    EXPECT_TRUE(true == false);
   }
   uint32_t id = 0;
 
@@ -311,18 +310,17 @@ TEST_F(UB_FUSION_UT_CONV_STRIDED_QUANT, strideconv1) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
       cerr << "scope id : " << scope_id << endl;
     }
     id++;
   }
   sub_graph_optimizer_ptr->engine_name_ = fe::AI_CORE_NAME;
-// find sub-graphs that match UB fusion pattern
+  // find sub-graphs that match UB fusion pattern
   sub_graph_optimizer_ptr->MatchFusionPatternFromGraph(*graph_out);
 
-// create fused Graph, and merge matched sub-graphs into fusion ops
+  // create fused Graph, and merge matched sub-graphs into fusion ops
   sub_graph_optimizer_ptr->BuildFusionGraph(*graph_out);
 
   id = 0;
@@ -332,10 +330,8 @@ TEST_F(UB_FUSION_UT_CONV_STRIDED_QUANT, strideconv1) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
-    if (node->GetOpDesc()->GetType() == "StridedRead" &&
-        node->GetName() == "readconvdequantquantwrite") {
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
+    if (node->GetOpDesc()->GetType() == "StridedRead" && node->GetName() == "readconvdequantquantwrite") {
       find = 1;
     }
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
@@ -344,28 +340,27 @@ TEST_F(UB_FUSION_UT_CONV_STRIDED_QUANT, strideconv1) {
     id++;
   }
 
-  EXPECT_EQ(find, 1);
+  EXPECT_TURE(find == 1);
 }
 
 TEST_F(UB_FUSION_UT_CONV_STRIDED_QUANT, strideconv2) {
-
   ComputeGraphPtr graph_out = std::make_shared<ComputeGraph>("test");
   BuildGrapStridedConv2(graph_out, 1);
   graph_out->TopologicalSorting();
   graph_out->Dump();
-// BufferFusion(graph, graph_out);
+  // BufferFusion(graph, graph_out);
   std::shared_ptr<GraphComm> graph_comm_ptr = std::make_shared<GraphComm>("engineName");
   graph_comm_ptr->Initialize();
   std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr =
-          std::make_shared<FusionPriorityManager>("engineName", nullptr);
+      std::make_shared<FusionPriorityManager>("engineName", nullptr);
   std::shared_ptr<BufferFusion> sub_graph_optimizer_ptr =
-          std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
+      std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
 
   std::shared_ptr<GraphComm> graph_comm(new (std::nothrow) GraphComm("engineName"));
   graph_comm->Initialize();
 
   if ((graph_comm.get() == nullptr)) {
-    EXPECT_EQ(true, false);
+    EXPECT_TRUE(true == false);
   }
   uint32_t id = 0;
 
@@ -374,18 +369,17 @@ TEST_F(UB_FUSION_UT_CONV_STRIDED_QUANT, strideconv2) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
       cerr << "scope id : " << scope_id << endl;
     }
     id++;
   }
   sub_graph_optimizer_ptr->engine_name_ = fe::AI_CORE_NAME;
-// find sub-graphs that match UB fusion pattern
+  // find sub-graphs that match UB fusion pattern
   sub_graph_optimizer_ptr->MatchFusionPatternFromGraph(*graph_out);
 
-// create fused Graph, and merge matched sub-graphs into fusion ops
+  // create fused Graph, and merge matched sub-graphs into fusion ops
   sub_graph_optimizer_ptr->BuildFusionGraph(*graph_out);
 
   id = 0;
@@ -395,10 +389,8 @@ TEST_F(UB_FUSION_UT_CONV_STRIDED_QUANT, strideconv2) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
-    if (node->GetOpDesc()->GetType() == "StridedRead" &&
-        node->GetName() == "readconvdequantwrite") {
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
+    if (node->GetOpDesc()->GetType() == "StridedRead" && node->GetName() == "readconvdequantwrite") {
       find = 1;
     }
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
@@ -407,27 +399,26 @@ TEST_F(UB_FUSION_UT_CONV_STRIDED_QUANT, strideconv2) {
     id++;
   }
 
-  EXPECT_EQ(find, 1);
+  EXPECT_TRUE(find == 1);
 }
 
 TEST_F(UB_FUSION_UT_CONV_STRIDED_QUANT, strideconv3) {
-
   ComputeGraphPtr graph_out = std::make_shared<ComputeGraph>("test");
   BuildGrapStridedConv3(graph_out, 1);
   graph_out->TopologicalSorting();
   graph_out->Dump();
-// BufferFusion(graph, graph_out);
+  // BufferFusion(graph, graph_out);
   std::shared_ptr<GraphComm> graph_comm_ptr = std::make_shared<GraphComm>("engineName");
   graph_comm_ptr->Initialize();
   std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr =
-          std::make_shared<FusionPriorityManager>("engineName", nullptr);
+      std::make_shared<FusionPriorityManager>("engineName", nullptr);
   std::shared_ptr<BufferFusion> sub_graph_optimizer_ptr =
-          std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
+      std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
 
   std::shared_ptr<GraphComm> graph_comm(new (std::nothrow) GraphComm("engineName"));
   graph_comm->Initialize();
   if ((graph_comm.get() == nullptr)) {
-    EXPECT_EQ(true, false);
+    EXPECT_TRUE(true == false);
   }
   uint32_t id = 0;
 
@@ -436,18 +427,17 @@ TEST_F(UB_FUSION_UT_CONV_STRIDED_QUANT, strideconv3) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
       cerr << "scope id : " << scope_id << endl;
     }
     id++;
   }
   sub_graph_optimizer_ptr->engine_name_ = fe::AI_CORE_NAME;
-// find sub-graphs that match UB fusion pattern
+  // find sub-graphs that match UB fusion pattern
   sub_graph_optimizer_ptr->MatchFusionPatternFromGraph(*graph_out);
 
-// create fused Graph, and merge matched sub-graphs into fusion ops
+  // create fused Graph, and merge matched sub-graphs into fusion ops
   sub_graph_optimizer_ptr->BuildFusionGraph(*graph_out);
 
   id = 0;
@@ -457,10 +447,8 @@ TEST_F(UB_FUSION_UT_CONV_STRIDED_QUANT, strideconv3) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
-    if (node->GetOpDesc()->GetType() == "Conv2D" &&
-        node->GetName() == "convdequantwrite") {
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
+    if (node->GetOpDesc()->GetType() == "Conv2D" && node->GetName() == "convdequantwrite") {
       find = 1;
     }
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
@@ -469,5 +457,5 @@ TEST_F(UB_FUSION_UT_CONV_STRIDED_QUANT, strideconv3) {
     id++;
   }
 
-  EXPECT_EQ(find, 1);
+  EXPECT_TRUE(find == 1);
 }

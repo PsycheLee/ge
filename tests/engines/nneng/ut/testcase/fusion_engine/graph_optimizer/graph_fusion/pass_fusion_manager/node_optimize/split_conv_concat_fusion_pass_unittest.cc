@@ -827,6 +827,7 @@ TEST_F(UTEST_split_conv_concat_fusion_pass, split_conv2d_input_is_data) {
   vector<GraphPass *> passes = {&pass};
   Status status = PassManager::Run(*graph, passes);
   DumpGraph(graph, GRAPH_NAME);
+  EXPECT_EQ(status, NOT_CHANGED);
 }
 
 TEST_F(UTEST_split_conv_concat_fusion_pass, split_conv2d_invalid) {
@@ -837,6 +838,7 @@ TEST_F(UTEST_split_conv_concat_fusion_pass, split_conv2d_invalid) {
   vector<GraphPass *> passes = {&pass};
   Status status = PassManager::Run(*graph, passes);
   DumpGraph(graph, GRAPH_NAME);
+  EXPECT_EQ(status, NOT_CHANGED);
 }
 
 TEST_F(UTEST_split_conv_concat_fusion_pass, split_conv2d_input_no_task) {
@@ -852,6 +854,7 @@ TEST_F(UTEST_split_conv_concat_fusion_pass, split_conv2d_input_no_task) {
   vector<GraphPass *> passes = {&pass};
   Status status = PassManager::Run(*graph, passes);
   DumpGraph(graph, GRAPH_NAME);
+  EXPECT_EQ(status, NOT_CHANGED);
 }
 
 TEST_F(UTEST_split_conv_concat_fusion_pass, split_conv2d_input_virtual_op) {
@@ -867,6 +870,7 @@ TEST_F(UTEST_split_conv_concat_fusion_pass, split_conv2d_input_virtual_op) {
   vector<GraphPass *> passes = {&pass};
   Status status = PassManager::Run(*graph, passes);
   DumpGraph(graph, GRAPH_NAME);
+  EXPECT_EQ(status, NOT_CHANGED);
 }
 
 TEST_F(UTEST_split_conv_concat_fusion_pass, split_conv2d_input_continuous_input) {
@@ -882,6 +886,7 @@ TEST_F(UTEST_split_conv_concat_fusion_pass, split_conv2d_input_continuous_input)
   vector<GraphPass *> passes = {&pass};
   Status status = PassManager::Run(*graph, passes);
   DumpGraph(graph, GRAPH_NAME);
+  EXPECT_EQ(status, NOT_CHANGED);
 }
 
 TEST_F(UTEST_split_conv_concat_fusion_pass, split_conv2d_input_atomic_output) {
@@ -897,6 +902,7 @@ TEST_F(UTEST_split_conv_concat_fusion_pass, split_conv2d_input_atomic_output) {
   vector<GraphPass *> passes = {&pass};
   Status status = PassManager::Run(*graph, passes);
   DumpGraph(graph, GRAPH_NAME);
+  EXPECT_EQ(status, NOT_CHANGED);
 }
 
 TEST_F(UTEST_split_conv_concat_fusion_pass, split_conv2d_output_atomic_output) {
@@ -912,6 +918,7 @@ TEST_F(UTEST_split_conv_concat_fusion_pass, split_conv2d_output_atomic_output) {
   vector<GraphPass *> passes = {&pass};
   Status status = PassManager::Run(*graph, passes);
   DumpGraph(graph, GRAPH_NAME);
+  EXPECT_EQ(status, NOT_CHANGED);
 }
 
 TEST_F(UTEST_split_conv_concat_fusion_pass, split_conv2d_invalid_input) {

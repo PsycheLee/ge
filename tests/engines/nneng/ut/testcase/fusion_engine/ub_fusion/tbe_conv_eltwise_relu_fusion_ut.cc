@@ -1307,7 +1307,7 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_data_eltwise_relu) {
   std::shared_ptr<GraphComm> graph_comm_ptr = std::make_shared<GraphComm>("engineName");
   graph_comm_ptr->Initialize();
   std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr =
-          std::make_shared<FusionPriorityManager>("engineName", nullptr);
+      std::make_shared<FusionPriorityManager>("engineName", nullptr);
   std::shared_ptr<BufferFusion> sub_graph_optimizer_ptr =
       std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
   uint32_t id = 0;
@@ -1317,8 +1317,7 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_data_eltwise_relu) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
       cerr << "scope id : " << scope_id << endl;
     }
@@ -1338,10 +1337,8 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_data_eltwise_relu) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
-    if (node->GetOpDesc()->GetType() == "Convolution" &&
-        node->GetName() == "convelemrelu") {
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
+    if (node->GetOpDesc()->GetType() == "Convolution" && node->GetName() == "convelemrelu") {
       find = 1;
       string session_graph_id = "";
       ge::AttrUtils::GetStr(node->GetOpDesc(), ge::ATTR_NAME_SESSION_GRAPH_ID, session_graph_id);
@@ -1353,8 +1350,9 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_data_eltwise_relu) {
     id++;
   }
 
-  EXPECT_EQ(find, 1);
+  EXPECT_TRUE(find == 1);
 }
+
 TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_data_eltwise_relu_l2_fusion) {
   ComputeGraphPtr graph_out = std::make_shared<ComputeGraph>("test");
   BuildGraphForL2Fusion1(graph_out, 1);
@@ -1364,15 +1362,15 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_data_eltwise_relu_l2_fusion) {
   std::shared_ptr<GraphComm> graph_comm_ptr = std::make_shared<GraphComm>("engineName");
   graph_comm_ptr->Initialize();
   std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr =
-          std::make_shared<FusionPriorityManager>("engineName", nullptr);
+      std::make_shared<FusionPriorityManager>("engineName", nullptr);
   std::shared_ptr<BufferFusion> sub_graph_optimizer_ptr =
       std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
-    Configuration& config = Configuration::Instance(fe::AI_CORE_NAME);
-    config.is_init_ = false;
-    map<string, string> options;
-    string soc_version = "Ascend910A";
-    PlatformUtils::Instance().soc_version_ = soc_version;
-    config.Initialize(options);
+  Configuration &config = Configuration::Instance(fe::AI_CORE_NAME);
+  config.is_init_ = false;
+  map<string, string> options;
+  string soc_version = "Ascend910A";
+  PlatformUtils::Instance().soc_version_ = soc_version;
+  config.Initialize(options);
 
   uint32_t id = 0;
 
@@ -1381,8 +1379,7 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_data_eltwise_relu_l2_fusion) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
       cerr << "scope id : " << scope_id << endl;
     }
@@ -1402,22 +1399,19 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_data_eltwise_relu_l2_fusion) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
-    if (node->GetOpDesc()->GetType() == "Convolution" &&
-        node->GetName() == "convelemelem1relu") {
-        find = 1;
-        L2FusionInfoPtr l2_info;
-        l2_info = node->GetOpDesc()->TryGetExtAttr(
-                ATTR_NAME_TASK_L2_FUSION_INFO_EXTEND_PTR, l2_info);
-        if(l2_info == nullptr){
-            cerr<<node->GetName()<<" does not has l2_info" << endl;
-        } else {
-            cerr<<" l2_info->node_name:"<< l2_info->node_name << endl;
-            cerr<<" l2_info->output[0].l2Index:"<< l2_info->output[0].l2Index << endl;
-            cerr<<" l2_info->output[0].l2Addr:"<< l2_info->output[0].l2Addr << endl;
-            cerr<<" l2_info->output[0].l2PageNum:"<< l2_info->output[0].l2PageNum << endl;
-        }
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
+    if (node->GetOpDesc()->GetType() == "Convolution" && node->GetName() == "convelemelem1relu") {
+      find = 1;
+      L2FusionInfoPtr l2_info;
+      l2_info = node->GetOpDesc()->TryGetExtAttr(ATTR_NAME_TASK_L2_FUSION_INFO_EXTEND_PTR, l2_info);
+      if (l2_info == nullptr) {
+        cerr << node->GetName() << " does not has l2_info" << endl;
+      } else {
+        cerr << " l2_info->node_name:" << l2_info->node_name << endl;
+        cerr << " l2_info->output[0].l2Index:" << l2_info->output[0].l2Index << endl;
+        cerr << " l2_info->output[0].l2Addr:" << l2_info->output[0].l2Addr << endl;
+        cerr << " l2_info->output[0].l2PageNum:" << l2_info->output[0].l2PageNum << endl;
+      }
     }
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
       cerr << "scope id : " << scope_id << endl;
@@ -1425,8 +1419,9 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_data_eltwise_relu_l2_fusion) {
     id++;
   }
 
-  EXPECT_EQ(find, 1);
+  EXPECT_TRUE(find == 1);
 }
+
 TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_conv_eltwise_relu) {
   ComputeGraphPtr graph_out = std::make_shared<ComputeGraph>("test");
   BuildGraph2(graph_out, 1);
@@ -1436,7 +1431,7 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_conv_eltwise_relu) {
   std::shared_ptr<GraphComm> graph_comm_ptr = std::make_shared<GraphComm>("engineName");
   graph_comm_ptr->Initialize();
   std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr =
-          std::make_shared<FusionPriorityManager>("engineName", nullptr);
+      std::make_shared<FusionPriorityManager>("engineName", nullptr);
   std::shared_ptr<BufferFusion> sub_graph_optimizer_ptr =
       std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
   uint32_t id = 0;
@@ -1446,8 +1441,7 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_conv_eltwise_relu) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
       cerr << "scope id : " << scope_id << endl;
     }
@@ -1467,10 +1461,8 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_conv_eltwise_relu) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
-    if (node->GetOpDesc()->GetType() == "Convolution" &&
-        node->GetName() == "convelemrelu") {
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
+    if (node->GetOpDesc()->GetType() == "Convolution" && node->GetName() == "convelemrelu") {
       find = 1;
     }
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
@@ -1479,7 +1471,7 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_conv_eltwise_relu) {
     id++;
   }
 
-  EXPECT_EQ(find, 1);
+  EXPECT_TRUE(find == 1);
 }
 
 TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_conv_eltwise_relu3) {
@@ -1491,7 +1483,7 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_conv_eltwise_relu3) {
   std::shared_ptr<GraphComm> graph_comm_ptr = std::make_shared<GraphComm>("engineName");
   graph_comm_ptr->Initialize();
   std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr =
-          std::make_shared<FusionPriorityManager>("engineName", nullptr);
+      std::make_shared<FusionPriorityManager>("engineName", nullptr);
   std::shared_ptr<BufferFusion> sub_graph_optimizer_ptr =
       std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr;
 
@@ -1502,8 +1494,7 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_conv_eltwise_relu3) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
       cerr << "scope id : " << scope_id << endl;
     }
@@ -1523,10 +1514,8 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_conv_eltwise_relu3) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
-    if (node->GetOpDesc()->GetType() == "Convolution" &&
-        node->GetName() == "convelemrelu") {
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
+    if (node->GetOpDesc()->GetType() == "Convolution" && node->GetName() == "convelemrelu") {
       find = 1;
     }
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
@@ -1535,7 +1524,7 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_conv_eltwise_relu3) {
     id++;
   }
 
-  EXPECT_EQ(find, 1);
+  EXPECT_TRUE(find == 1);
 }
 
 TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_conv_eltwise_relu4) {
@@ -1705,7 +1694,6 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_conv_eltwise_relu6) {
 }
 
 TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_relu_quant_fusion_pass) {
-
   ComputeGraphPtr graph_out = std::make_shared<ComputeGraph>("test");
   BuildGraphConvReluQuant(graph_out, 1);
   graph_out->TopologicalSorting();
@@ -1714,9 +1702,9 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_relu_quant_fusion_pass) {
   std::shared_ptr<GraphComm> graph_comm_ptr = std::make_shared<GraphComm>("engineName");
   graph_comm_ptr->Initialize();
   std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr =
-          std::make_shared<FusionPriorityManager>("engineName", nullptr);
+      std::make_shared<FusionPriorityManager>("engineName", nullptr);
   std::shared_ptr<BufferFusion> sub_graph_optimizer_ptr =
-          std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
+      std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
   uint32_t id = 0;
 
   cerr << endl;
@@ -1724,8 +1712,7 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_relu_quant_fusion_pass) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
       cerr << "scope id : " << scope_id << endl;
     }
@@ -1745,10 +1732,8 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_relu_quant_fusion_pass) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
-    if (node->GetOpDesc()->GetType() == "Convolution" &&
-        node->GetName() == "convreluquant") {
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
+    if (node->GetOpDesc()->GetType() == "Convolution" && node->GetName() == "convreluquant") {
       find = 1;
     }
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
@@ -1757,10 +1742,10 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_relu_quant_fusion_pass) {
     id++;
   }
 
-  EXPECT_EQ(find, 1);
+  EXPECT_TRUE(find == 1);
 }
-TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_leakyrelu_quant_fusion_pass) {
 
+TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_leakyrelu_quant_fusion_pass) {
   ComputeGraphPtr graph_out = std::make_shared<ComputeGraph>("test");
   BuildGraphConvLeakyReluQuant1(graph_out, 1);
   graph_out->TopologicalSorting();
@@ -1769,9 +1754,9 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_leakyrelu_quant_fusion_pass) {
   std::shared_ptr<GraphComm> graph_comm_ptr = std::make_shared<GraphComm>("engineName");
   graph_comm_ptr->Initialize();
   std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr =
-          std::make_shared<FusionPriorityManager>("engineName", nullptr);
+      std::make_shared<FusionPriorityManager>("engineName", nullptr);
   std::shared_ptr<BufferFusion> sub_graph_optimizer_ptr =
-          std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
+      std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
 
   uint32_t id = 0;
 
@@ -1780,8 +1765,7 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_leakyrelu_quant_fusion_pass) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
       cerr << "scope id : " << scope_id << endl;
     }
@@ -1801,10 +1785,8 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_leakyrelu_quant_fusion_pass) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
-    if (node->GetOpDesc()->GetType() == "Convolution" &&
-        node->GetName() == "convreluquant") {
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
+    if (node->GetOpDesc()->GetType() == "Convolution" && node->GetName() == "convreluquant") {
       find = 1;
     }
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
@@ -1813,10 +1795,10 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_leakyrelu_quant_fusion_pass) {
     id++;
   }
 
-  EXPECT_EQ(find, 1);
+  EXPECT_TRUE(find == 1);
 }
-TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_leakyrelu_quant_fusion_pass_no_fusion) {
 
+TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_leakyrelu_quant_fusion_pass_no_fusion) {
   ComputeGraphPtr graph_out = std::make_shared<ComputeGraph>("test");
   BuildGraphConvLeakyReluQuant2(graph_out, 1);
   graph_out->TopologicalSorting();
@@ -1825,9 +1807,9 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_leakyrelu_quant_fusion_pass_no_fusion) {
   std::shared_ptr<GraphComm> graph_comm_ptr = std::make_shared<GraphComm>("engineName");
   graph_comm_ptr->Initialize();
   std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr =
-          std::make_shared<FusionPriorityManager>("engineName", nullptr);
+      std::make_shared<FusionPriorityManager>("engineName", nullptr);
   std::shared_ptr<BufferFusion> sub_graph_optimizer_ptr =
-          std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
+      std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
 
   uint32_t id = 0;
 
@@ -1836,8 +1818,7 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_leakyrelu_quant_fusion_pass_no_fusion) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
       cerr << "scope id : " << scope_id << endl;
     }
@@ -1857,10 +1838,8 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_leakyrelu_quant_fusion_pass_no_fusion) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
-    if (node->GetOpDesc()->GetType() == "Convolution" &&
-        node->GetName() == "convreluquant") {
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
+    if (node->GetOpDesc()->GetType() == "Convolution" && node->GetName() == "convreluquant") {
       find = 1;
     }
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
@@ -1869,10 +1848,10 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_leakyrelu_quant_fusion_pass_no_fusion) {
     id++;
   }
 
-  EXPECT_EQ(find, 1);
+  EXPECT_TRUE(find == 1);
 }
-TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_eltwise_relu_quant_fusion_pass) {
 
+TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_eltwise_relu_quant_fusion_pass) {
   ComputeGraphPtr graph_out = std::make_shared<ComputeGraph>("test");
   BuildGraphConvEltReluQuant1(graph_out, 1);
   graph_out->TopologicalSorting();
@@ -1881,9 +1860,9 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_eltwise_relu_quant_fusion_pass) {
   std::shared_ptr<GraphComm> graph_comm_ptr = std::make_shared<GraphComm>("engineName");
   graph_comm_ptr->Initialize();
   std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr =
-          std::make_shared<FusionPriorityManager>("engineName", nullptr);
+      std::make_shared<FusionPriorityManager>("engineName", nullptr);
   std::shared_ptr<BufferFusion> sub_graph_optimizer_ptr =
-          std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
+      std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
 
   uint32_t id = 0;
 
@@ -1892,8 +1871,7 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_eltwise_relu_quant_fusion_pass) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
       cerr << "scope id : " << scope_id << endl;
     }
@@ -1913,10 +1891,8 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_eltwise_relu_quant_fusion_pass) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
-    if (node->GetOpDesc()->GetType() == "Convolution" &&
-        node->GetName() == "conveltwisereluquant") {
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
+    if (node->GetOpDesc()->GetType() == "Convolution" && node->GetName() == "conveltwisereluquant") {
       find = 1;
     }
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
@@ -1925,8 +1901,9 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_eltwise_relu_quant_fusion_pass) {
     id++;
   }
 
-  EXPECT_EQ(find, 1);
+  EXPECT_TRUE(find == 1);
 }
+
 TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_eltwise_relu_quant_fusion_pass_no_fusion) {
 
   ComputeGraphPtr graph_out = std::make_shared<ComputeGraph>("test");
@@ -2004,7 +1981,7 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, double_conv_data_eltwise_relu) {
   std::shared_ptr<GraphComm> graph_comm_ptr = std::make_shared<GraphComm>("engineName");
   graph_comm_ptr->Initialize();
   std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr =
-          std::make_shared<FusionPriorityManager>("engineName", nullptr);
+      std::make_shared<FusionPriorityManager>("engineName", nullptr);
   std::shared_ptr<BufferFusion> sub_graph_optimizer_ptr =
       std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
   uint32_t id = 0;
@@ -2014,8 +1991,7 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, double_conv_data_eltwise_relu) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
       cerr << "scope id : " << scope_id << endl;
     }
@@ -2035,8 +2011,7 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, double_conv_data_eltwise_relu) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
     if (node->GetOpDesc()->GetType() == "Conv2D" &&
         (node->GetName() == "conv1elemrelu" || node->GetName() == "convelemrelu")) {
       find = 1;
@@ -2050,7 +2025,7 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, double_conv_data_eltwise_relu) {
     id++;
   }
 
-  EXPECT_EQ(find, 1);
+  EXPECT_TRUE(find == 1);
 }
 
 /************************
@@ -2073,7 +2048,7 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, double_conv_data_eltwise_relu_1) {
   std::shared_ptr<GraphComm> graph_comm_ptr = std::make_shared<GraphComm>("engineName");
   graph_comm_ptr->Initialize();
   std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr =
-          std::make_shared<FusionPriorityManager>("engineName", nullptr);
+      std::make_shared<FusionPriorityManager>("engineName", nullptr);
   std::shared_ptr<BufferFusion> sub_graph_optimizer_ptr =
       std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
   uint32_t id = 0;
@@ -2083,8 +2058,7 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, double_conv_data_eltwise_relu_1) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
       cerr << "scope id : " << scope_id << endl;
     }
@@ -2104,8 +2078,7 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, double_conv_data_eltwise_relu_1) {
   for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
     if (node->GetOpDesc()->GetType() == "Conv2D" &&
         (node->GetName() == "conv1elemrelu" || node->GetName() == "convelemrelu")) {
       find = 1;
@@ -2119,7 +2092,7 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, double_conv_data_eltwise_relu_1) {
     id++;
   }
 
-  EXPECT_EQ(find, 1);
+  EXPECT_TRUE(find == 1);
 }
 
 TEST_F(UB_FUSION_UT_CONV_ELT_RELU, converage) {
@@ -2154,8 +2127,7 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_data_eltwise) {
   graph_out->TopologicalSorting();
   graph_out->Dump();
   // BufferFusion(graph, graph_out);
-  std::shared_ptr<GraphComm> graph_comm_ptr =
-      std::make_shared<GraphComm>("engineName");
+  std::shared_ptr<GraphComm> graph_comm_ptr = std::make_shared<GraphComm>("engineName");
   graph_comm_ptr->Initialize();
   std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr =
       std::make_shared<FusionPriorityManager>("engineName", nullptr);
@@ -2165,11 +2137,10 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_data_eltwise) {
 
   cerr << endl;
   cerr << "UB_FUSION_UT_CONV_ELT UB fusion before" << endl;
-  for (auto& node : graph_out->GetDirectNode()) {
+  for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
       cerr << "scope id : " << scope_id << endl;
     }
@@ -2186,17 +2157,14 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_data_eltwise) {
   int find = 0;
   cerr << endl;
   cerr << "UB_FUSION_UT_CONV_ELT UB fusion result" << endl;
-  for (auto& node : graph_out->GetDirectNode()) {
+  for (auto &node : graph_out->GetDirectNode()) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName()
-         << ", type:" << node->GetOpDesc()->GetType() << endl;
-    if (node->GetOpDesc()->GetType() == "Conv2D" &&
-        node->GetName() == "convelem") {
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
+    if (node->GetOpDesc()->GetType() == "Conv2D" && node->GetName() == "convelem") {
       find = 1;
       string session_graph_id = "";
-      ge::AttrUtils::GetStr(node->GetOpDesc(), ge::ATTR_NAME_SESSION_GRAPH_ID,
-                            session_graph_id);
+      ge::AttrUtils::GetStr(node->GetOpDesc(), ge::ATTR_NAME_SESSION_GRAPH_ID, session_graph_id);
       EXPECT_EQ(session_graph_id, "_0_1_2_3");
     }
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
@@ -2205,5 +2173,5 @@ TEST_F(UB_FUSION_UT_CONV_ELT_RELU, conv_data_eltwise) {
     id++;
   }
 
-  EXPECT_EQ(find, 1);
+  EXPECT_TRUE(find == 1);
 }
