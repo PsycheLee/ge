@@ -10,6 +10,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
+import os
 from .llm_engine import LLMEngine
 from .status import LLMStatusCode, LLMException, Status
 from .configs import LLMReq, LLMClusterInfo, LLMRole, LlmConfig, ModelConfig, LlmConfig as LLMConfig
@@ -24,3 +25,9 @@ __all__ = ["LLMReq", "LLMClusterInfo", "LLMEngine", "LLMStatusCode", "LLMExcepti
            "LLMRole", "LlmConfig", "LLMConfig", "ModelConfig", "TensorDesc", "Tensor", "DataType", "Status",
            "KvCacheManager", "CacheDesc", "CacheKey", "CacheKeyByIdAndIndex", "KvCache", "Cache",
            "ModelRunner", "BlocksCacheKey", "LLMDataDist", "Placement", "RegisterMemStatus"]
+
+_ENV_VAR_NAME_AUTO_USE_UC_MEMORY = 'AUTO_USE_UC_MEMORY'
+
+if _ENV_VAR_NAME_AUTO_USE_UC_MEMORY not in os.environ:
+    os.environ[_ENV_VAR_NAME_AUTO_USE_UC_MEMORY] = '0'
+
