@@ -1,0 +1,238 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "v2/h2d_data_transfer_job.h"
+#include <numeric>
+
+namespace llm {
+namespace {
+constexpr size_t kDefaultBlockSize = 2 * 1024 * 1024;
+constexpr size_t kDefaultBufferNum = 2U;
+class BufferState {
+ public:
+  virtual ge::Status UpdateState(BufferContext &context) const = 0;
+};
+
+class BufferStateIdle : public BufferState {
+ public:
+  static const size_t kStateId = 0;
+  ge::Status UpdateState(BufferContext &context) const override;
+};
+
+class BufferStateCopy : public BufferState {
+ public:
+  static const size_t kStateId = 1;
+  ge::Status UpdateState(BufferContext &context) const override;
+
+ private:
+  static ge::Status CopyAsync(BufferContext &context, size_t slice_index);
+};
+
+class BufferStateTransfer : public BufferState {
+ public:
+  static const size_t kStateId = 2;
+  ge::Status UpdateState(BufferContext &context) const override;
+
+  static ge::Status BatchPutAsync(BufferContext &context);
+};
+
+class BufferStateEnd : public BufferState {
+ public:
+  static const size_t kStateId = 3;
+  ge::Status UpdateState(BufferContext &) const override {
+    // do nothing
+    return ge::SUCCESS;
+  }
+};
+
+constexpr BufferStateIdle kIdleBufferState;
+constexpr BufferStateCopy kCopyBufferState;
+constexpr BufferStateTransfer kTransferBufferState;
+constexpr BufferStateEnd kEndBufferState;
+
+constexpr std::array<const BufferState *, 4U>
+    kBufferStates{&kIdleBufferState, &kCopyBufferState, &kTransferBufferState, &kEndBufferState};
+}  // namespace
+
+ge::Status H2DDataTransferJob::Initialize(const CacheEntry &cache_entry, CommEntity &comm_entity, uint64_t offset) {
+  comm_entity_ = &comm_entity;
+  src_task_generator_ = TaskBatcher(buffer_size_);
+  dst_task_generator_ = TaskBatcher(buffer_size_);
+  const auto &request = comm_entity.GetRequest();
+  uint32_t block_size = cache_entry.stride;
+  if (cache_entry.num_blocks == 0) {
+    // cont.
+    block_size = std::min(kDefaultBlockSize, static_cast<size_t>(request.pull_size));
+  }
+  src_task_generator_.Initialize(cache_entry.cache_addrs.size(),
+                                 block_size,
+                                 request.buffer_info_count,
+                                 &request.transfer_infos[request.dst_addr_count]);
+  dst_task_generator_.Initialize(cache_entry.cache_addrs.size(),
+                                 block_size,
+                                 request.buffer_info_count,
+                                 &request.transfer_infos[request.dst_addr_count + request.buffer_info_count]);
+  for (size_t i = 0U; i < kDefaultBufferNum; ++i) {
+    BufferContext buffer_context{};
+    buffer_context.buffer_index = i;
+    buffer_context.offset = offset;
+    buffer_context.stream = comm_entity.GetStream();
+    buffer_context.comm_entity = &comm_entity;
+    buffer_context.thread_pool = &thread_pool_;
+    buffer_context.src_task_batcher = &src_task_generator_;
+    buffer_context.dst_task_batcher = &dst_task_generator_;
+    buffer_context.data_addresses = cache_entry.cache_addrs;
+    buffer_context.request = &request;
+    buffer_context.rt_context = comm_entity.GetCurrentContext();
+    buffers_.emplace_back(std::move(buffer_context));
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status H2DDataTransferJob::Process(bool &is_done) {
+  size_t done_count = 0;
+  for (auto &buffer_context : buffers_) {
+    if (buffer_context.buffer == nullptr) {
+      auto mem_pool = comm_entity_->GetHostMemPool();
+      buffer_context.buffer = mem_pool->AllocShared(buffer_size_);
+      if (buffer_context.buffer == nullptr) {
+        GELOGW("Failed to allocate buffer memory, size = %zu, try next time", buffer_size_);
+        continue;
+      }
+    }
+
+    bool state_changed = true;
+    while (state_changed) {
+      int prev_state = buffer_context.state;
+      GE_CHK_STATUS_RET(kBufferStates[buffer_context.state]->UpdateState(buffer_context));
+      state_changed = (prev_state != buffer_context.state);
+    }
+    if (buffer_context.state == BufferStateEnd::kStateId) {
+      ++done_count;
+    }
+  }
+  is_done = (done_count == buffers_.size());
+  if (is_done) {
+    GE_CHK_STATUS_RET(comm_entity_->SendResponse(ge::SUCCESS), "Failed to send response");
+    GELOGI("Process done, send end flag");
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status BufferStateIdle::UpdateState(BufferContext &context) const {
+  context.buffer_slices = context.src_task_batcher->NextBatch();
+  if (context.buffer_slices.empty()) {
+    GELOGI("Buffer[%zu] changed to END state", context.buffer_index);
+    context.state = BufferStateEnd::kStateId;
+  } else {
+    GELOGI("Buffer[%zu] Next batch generated, num_tasks = %zu", context.buffer_index, context.buffer_slices.size());
+    for (auto &task : context.buffer_slices) {
+      GELOGI("buffer offset = %zu, data_index = %u, data_offset = %lu, data_size = %u",
+             task.buffer_offset,
+             task.data_index,
+             task.data_offset,
+             task.data_size);
+    }
+    GELOGI("Buffer[%zu] changed to COPY state", context.buffer_index);
+    context.dst_buffer_slices = context.dst_task_batcher->NextBatch();
+    context.state = BufferStateCopy::kStateId;
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status BufferStateCopy::UpdateState(BufferContext &context) const {
+  if (context.copy_futures.empty()) {
+    context.batch_copy_start = std::chrono::steady_clock::now();
+    const auto &tasks = context.buffer_slices;
+    for (size_t i = 0; i < tasks.size(); ++i) {
+      auto fut = context.thread_pool->commit([&context, i]() -> ge::Status {
+        return BufferStateCopy::CopyAsync(context, i);
+      });
+      context.copy_futures.emplace_back(std::move(fut));
+    }
+  } else {
+    bool need_wait = false;
+    for (auto &fut : context.copy_futures) {
+      if (fut.valid()) {
+        if (fut.wait_for(std::chrono::microseconds(1)) == std::future_status::ready) {
+          auto ret = fut.get();
+          GE_CHK_STATUS_RET(ret, "copy failed");
+        } else {
+          need_wait = true;
+          break;
+        }
+      }
+    }
+    if (!need_wait) {
+      auto tp_end = std::chrono::steady_clock::now();
+      auto cost = std::chrono::duration_cast<std::chrono::microseconds>(tp_end - context.batch_copy_start).count();
+      context.state = BufferStateTransfer::kStateId;
+      GELOGI("Buffer[%zu] changed to TRANSFER state, copy_num = %zu, copy_size = %u, cost = %ld",
+             context.buffer_index, context.buffer_slices.size(), context.buffer_slices.front().data_size, cost);
+      context.copy_futures.clear();
+    }
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status BufferStateCopy::CopyAsync(BufferContext &context, size_t slice_index) {
+  GE_CHK_RT_RET(rtCtxSetCurrent(context.rt_context));
+  const auto &tasks = context.buffer_slices;
+  auto &task = tasks[slice_index];
+  auto src_addr = ge::PtrToPtr<void, uint8_t>(context.data_addresses[task.data_index].get()) +
+      task.data_offset + context.offset;
+  auto dst_addr = ge::PtrToPtr<void, uint8_t>(context.buffer.get()) + task.buffer_offset;
+  GE_CHK_RT_RET(rtMemcpy(dst_addr, task.data_size, src_addr, task.data_size, RT_MEMCPY_HOST_TO_HOST));
+  GELOGI("Buffer[%zu] copy success, src_offset = %lu, dst_offset = %lu, size = %u",
+         context.buffer_index,
+         task.data_offset + context.offset,
+         task.buffer_offset,
+         task.data_size);
+  return ge::SUCCESS;
+}
+
+ge::Status BufferStateTransfer::UpdateState(BufferContext &context) const {
+  if (context.event == nullptr) {
+    // BatchPut
+    GE_CHK_STATUS_RET(BatchPutAsync(context));
+    GE_CHK_RT_RET(rtEventCreate(&context.event));
+    GE_CHK_RT_RET(rtEventRecord(context.event, context.stream));
+  } else {
+    rtEventStatus event_status{};
+    rtEventQueryStatus(context.event, &event_status);
+    if (event_status != RT_EVENT_RECORDED) {
+      // 没有wait到，等待下一次, 不更新task index
+      GELOGI("Buffer[%zu] transfer not ended", context.buffer_index);
+    } else {
+      rtEventDestroy(context.event);
+      context.event = nullptr;
+      context.state = BufferStateIdle::kStateId;
+      GELOGI("Buffer[%zu] changed to IDLE state", context.buffer_index);
+    }
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status BufferStateTransfer::BatchPutAsync(BufferContext &context) {
+  const auto buffer = ge::PtrToPtr<void, uint8_t>(context.buffer.get());
+  std::vector<HcclOneSideOpDesc> op_desc_batch;
+  op_desc_batch.reserve(context.dst_buffer_slices.size());
+  for (const auto &task : context.dst_buffer_slices) {
+    const auto src_addr = buffer + task.buffer_offset;
+    const auto dst_addr =
+        ge::PtrToPtr<void, uint8_t>(context.request->transfer_infos[task.data_index].dst_addr) + task.data_offset;
+    op_desc_batch.emplace_back(HcclOneSideOpDesc{src_addr, dst_addr, task.data_size, HCCL_DATA_TYPE_UINT8});
+    GELOGI("Buffer[%zu] [BatchPut] task added, src_offset = %lu, dst_offset = %lu, size = %u",
+           context.buffer_index, task.buffer_offset, task.data_offset, task.data_size);
+  }
+  GE_CHK_STATUS_RET(context.comm_entity->BatchPutAsync(op_desc_batch), "Failed to batch put data");
+  GELOGI("Buffer[%zu] BatchPutAsync success", context.buffer_index);
+  return ge::SUCCESS;
+}
+}  // namespace llm

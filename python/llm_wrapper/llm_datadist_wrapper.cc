@@ -18,7 +18,18 @@ namespace llm {
 std::unique_ptr<LLMDataDist> LLMDataDistWrapper::llm_data_dist;
 
 namespace {
-CopyCacheParam UnpackCopyCacheParam(CopyCacheParamTuple cache_param_tuple) {
+ge::Status CollectTensors(const std::map<int32_t, std::vector<uintptr_t>> &device_id_to_inputs,
+                          std::map<int32_t, std::vector<ge::Tensor>> &device_id_to_input_tensors) {
+  for (const auto &device_id_and_tensor_ids : device_id_to_inputs) {
+    std::vector<ge::Tensor> tensors;
+    GE_CHK_STATUS_RET(LLMTensor::TensorIdsToTensors(device_id_and_tensor_ids.second, tensors));
+    device_id_to_input_tensors.emplace(device_id_and_tensor_ids.first, std::move(tensors));
+  }
+  return ge::SUCCESS;
+}
+}  // namespace
+
+CopyCacheParam LLMDataDistWrapper::UnpackCopyCacheParam(CopyCacheParamTuple cache_param_tuple) {
   constexpr size_t kIndexDstCacheId = 0;
   constexpr size_t kIndexSrcCacheId = 1;
   constexpr size_t kIndexDstCBatchIndex = 2;
@@ -39,20 +50,24 @@ CopyCacheParam UnpackCopyCacheParam(CopyCacheParamTuple cache_param_tuple) {
   return copy_cache_param;
 }
 
-CacheDesc UnpackCacheDesc(const CacheDescTuple &cache_desc_tuple) {
+CacheDesc LLMDataDistWrapper::UnpackCacheDesc(const CacheDescTuple &cache_desc_tuple) {
   constexpr size_t kIndexNumTensors = 0;
   constexpr size_t kIndexDataType = 1;
   constexpr size_t kIndexDimIndex = 2;
   constexpr size_t kIndexShape = 3;
+  constexpr size_t kPlacement = 4;
+  constexpr size_t kIsBlocks = 5;
   CacheDesc cache_desc{};
   cache_desc.num_tensors = std::get<kIndexNumTensors>(cache_desc_tuple);
   cache_desc.data_type = static_cast<ge::DataType>(std::get<kIndexDataType>(cache_desc_tuple));
   cache_desc.seq_len_dim_index = std::get<kIndexDimIndex>(cache_desc_tuple);
   cache_desc.shape = std::get<kIndexShape>(cache_desc_tuple);
+  cache_desc.placement = std::get<kPlacement>(cache_desc_tuple);
+  cache_desc.is_blocks = std::get<kIsBlocks>(cache_desc_tuple);
   return cache_desc;
 }
 
-CacheKey UnpackCacheKey(const CacheKeyTuple &cache_key_tuple) {
+CacheKey LLMDataDistWrapper::UnpackCacheKey(const CacheKeyTuple &cache_key_tuple) {
   constexpr size_t kIndexPromptClusterId = 0;
   constexpr size_t kIndexPromptCacheId = 1;
   constexpr size_t kIndexPromptBatchIndex = 2;
@@ -71,7 +86,7 @@ CacheKey UnpackCacheKey(const CacheKeyTuple &cache_key_tuple) {
   return cache_key;
 }
 
-Cache UnpackCacheTuple(const CacheTuple &cache_tuple) {
+Cache LLMDataDistWrapper::UnpackCacheTuple(const CacheTuple &cache_tuple) {
   constexpr size_t kIndexCacheId = 0;
   constexpr size_t kIndexAddrs = 1;
   Cache cache{};
@@ -80,7 +95,7 @@ Cache UnpackCacheTuple(const CacheTuple &cache_tuple) {
   return cache;
 }
 
-std::vector<CacheKey> UnpackCacheKeys(const std::vector<CacheKeyTuple> &cache_key_tuples) {
+std::vector<CacheKey> LLMDataDistWrapper::UnpackCacheKeys(const std::vector<CacheKeyTuple> &cache_key_tuples) {
   std::vector<CacheKey> cache_keys;
   cache_keys.reserve(cache_key_tuples.size());
   for (const auto &cache_key_tuple : cache_key_tuples) {
@@ -89,7 +104,7 @@ std::vector<CacheKey> UnpackCacheKeys(const std::vector<CacheKeyTuple> &cache_ke
   return cache_keys;
 }
 
-PullCacheParam UnpackPullCacheParam(const PullCacheParamTuple &pull_cache_param_tuple) {
+PullCacheParam LLMDataDistWrapper::UnpackPullCacheParam(const PullCacheParamTuple &pull_cache_param_tuple) {
   constexpr size_t kIndexSize = 0;
   constexpr size_t kIndexBatchIndex = 1;
   constexpr size_t kIndexPromptBlocks = 2;
@@ -101,18 +116,6 @@ PullCacheParam UnpackPullCacheParam(const PullCacheParamTuple &pull_cache_param_
   pull_cache_param.decoder_blocks = std::get<kIndexDecoderBlocks>(pull_cache_param_tuple);
   return pull_cache_param;
 }
-
-ge::Status CollectTensors(const std::map<int32_t, std::vector<uintptr_t>> &device_id_to_inputs,
-                          std::map<int32_t, std::vector<ge::Tensor>> &device_id_to_input_tensors) {
-  for (const auto &device_id_and_tensor_ids : device_id_to_inputs) {
-    std::vector<ge::Tensor> tensors;
-    GE_CHK_STATUS_RET(LLMTensor::TensorIdsToTensors(device_id_and_tensor_ids.second, tensors));
-    device_id_to_input_tensors.emplace(device_id_and_tensor_ids.first, std::move(tensors));
-  }
-  return ge::SUCCESS;
-}
-}  // namespace
-
 
 ge::Status LLMDataDistWrapper::Init(uint64_t cluster_id, const std::map<std::string, std::string> &options) {
   GE_CHK_BOOL_RET_STATUS(llm_data_dist == nullptr, ge::FAILED, "Repeat Init");

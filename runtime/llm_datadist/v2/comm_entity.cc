@@ -1,0 +1,366 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "v2/comm_entity.h"
+#include "graph/def_types.h"
+#include "common/ge_common/debug/log.h"
+#include "v2/fsm/state_manager.h"
+#include "v2/data_transfer_job.h"
+#include "cache_manager.h"
+#include "v2/utils/sync_flag.h"
+
+namespace llm {
+namespace {
+constexpr uint64_t kDefaultMetaMemSize = 1024U * 1024U;
+constexpr uint64_t kMetaNum = 2U;
+constexpr uint32_t kFlagSize = 8U;
+constexpr size_t kAlignment = 4096U;
+constexpr size_t kMaxOpDescNum = 64U;
+}  // namespace
+
+CommEntity::CommEntity(uint64_t comm_id, uint64_t cluster_id, uint32_t rank_id, uint64_t local_cluster_id,
+                       uint32_t local_rank_id, HcclComm comm)
+    : comm_id_(comm_id),
+      cluster_id_(cluster_id),
+      rank_id_(rank_id),
+      local_cluster_id_(local_cluster_id),
+      local_rank_id_(local_rank_id),
+      stream_(nullptr),
+      comm_(comm) {
+  std::stringstream ss;
+  ss << "local:" << local_cluster_id_ << "_" << local_rank_id_ << " ";
+  ss << "remote:" << cluster_id_ << "_" << rank_id_;
+  desc_ = ss.str();
+}
+
+ge::Status CommEntity::Initialize() {
+  req_ = ge::MakeShared<ge::AlignedPtr>(kMetaNum * kDefaultMetaMemSize, kAlignment);
+  GE_CHECK_NOTNULL(req_);
+  resp_ = ge::MakeShared<ge::AlignedPtr>(kMetaNum * kDefaultMetaMemSize, kAlignment);
+  GE_CHECK_NOTNULL(resp_);
+  return ge::SUCCESS;
+}
+
+CommEntity::~CommEntity() {
+  Dump();
+}
+
+const std::string &CommEntity::GetDesc() const {
+  return desc_;
+}
+
+void CommEntity::MarkEntityDestroying() {
+  cur_state_ = FsmState::FSM_DESTROYING_STATE;
+}
+
+void CommEntity::MarkEntityDestroyed() {
+  cur_state_ = FsmState::FSM_DESTROYED_STATE;
+}
+
+void CommEntity::MarkEntityError() {
+  cur_state_ = FsmState::FSM_ERROR_STATE;
+}
+
+void CommEntity::MarkEntityIdle() {
+  cur_state_ = FsmState::FSM_IDLE_STATE;
+  ClearReqFlag();
+}
+
+ge::Status CommEntity::ProcessState() {
+  const auto state = StateManager::GetInstance().GetState(cur_state_);
+  GE_CHK_BOOL_RET_STATUS(state != nullptr, ge::FAILED, "Failed to get state:%s, entity:%s",
+                         StateManager::GetInstance().GetStateDesc(cur_state_).c_str(), desc_.c_str());
+  return state->Process(*this);
+}
+
+ge::Status CommEntity::ChangeState(FsmState next_state) {
+  cur_state_ = next_state;
+  const auto state = StateManager::GetInstance().GetState(next_state);
+  GE_CHK_BOOL_RET_STATUS(state != nullptr, ge::FAILED, "Failed to get state:%s, entity:%s",
+                         StateManager::GetInstance().GetStateDesc(next_state).c_str(), desc_.c_str());
+  return state->Preprocess(*this);
+}
+
+int8_t *CommEntity::GetCacheInfoFlag() const {
+  // 解析本地地址上的flag信息, todo hccl操作remote addr和本地读取addr会不会有冲突
+  return ge::PtrToPtr<void, int8_t>(info_.local_req_flag_ptr);
+}
+
+void CommEntity::ClearReqFlag() const {
+  int8_t *ptr = ge::PtrToPtr<void, int8_t>(info_.local_req_flag_ptr);
+  *ptr = 0;
+}
+
+void CommEntity::SetInfo() {
+  /**
+   * receive area      send area
+   * ----------------|-----------
+   * flag content    |flag content
+   */
+  // receive area
+  info_.local_req_flag_ptr = req_->MutableGet();
+  info_.local_req_ptr = req_->MutableGet() + kFlagSize;
+  info_.local_resp_flag_ptr = resp_->MutableGet();
+  info_.local_resp_ptr = resp_->MutableGet()+ kFlagSize;
+
+  // send area
+  info_.send_buffer_req_flag_ptr = req_->MutableGet() + kDefaultMetaMemSize;
+  info_.send_buffer_req_ptr = info_.send_buffer_req_flag_ptr + kFlagSize;
+  info_.send_buffer_resp_flag_ptr = resp_->MutableGet() + kDefaultMetaMemSize;
+  info_.send_buffer_resp_ptr = info_.send_buffer_resp_flag_ptr + kFlagSize;
+
+  // only need remote receive area
+  // no need check index here.
+  info_.remote_flag_ptr = remote_mems_[0U].addr;
+  info_.remote_req_ptr = ge::ValueToPtr(ge::PtrToValue(info_.remote_flag_ptr) + kFlagSize);
+  info_.remote_resp_flag_ptr = remote_mems_[1U].addr;
+  info_.remote_resp_ptr = ge::ValueToPtr(ge::PtrToValue(info_.remote_resp_flag_ptr) + kFlagSize);
+  GELOGI(
+      "local_req_flag_ptr:%p, local_resp_flag_ptr:%p, send_req_ptr:%p, send_resp_ptr:%p, remote_flag_ptr:%p, "
+      "remote_resp_ptr:%p", info_.local_req_flag_ptr, info_.local_resp_flag_ptr,
+      info_.send_buffer_req_flag_ptr, info_.send_buffer_resp_flag_ptr,
+      info_.remote_flag_ptr, info_.remote_resp_flag_ptr);
+}
+
+void *CommEntity::GetReq(){
+  return ge::PtrToPtr<uint8_t, void>(req_->MutableGet());
+}
+
+void *CommEntity::GetResp() {
+  return ge::PtrToPtr<uint8_t, void>(resp_->MutableGet());
+}
+
+rtStream_t CommEntity::GetStream() const {
+  return stream_;
+}
+
+void CommEntity::SetStream(rtStream_t stream) {
+  stream_ = stream;
+}
+
+HcclComm CommEntity::GetComm() const {
+  return comm_;
+}
+
+std::vector<HcclMemDesc> &CommEntity::GetMemDescs() {
+  return mem_descs_;
+}
+
+std::vector<HcclMemDesc> &CommEntity::GetEnabledAccessMemDescs() {
+  return enabled_access_mem_descs_;
+}
+
+std::vector<HcclMem> &CommEntity::GetRemoteMems() {
+  return remote_mems_;
+}
+
+uint64_t CommEntity::GetClusterId() const {
+  return cluster_id_;
+}
+
+uint64_t CommEntity::GetCommId() const {
+  return comm_id_;
+}
+
+const EntityInfo &CommEntity::GetEntityInfo() const {
+  return info_;
+}
+
+void CommEntity::SetCacheManager(CacheManager *cache_manager) {
+  cache_manager_ = cache_manager;
+}
+
+CacheManager *CommEntity::GetCacheManager() const {
+  return cache_manager_;
+}
+
+uint32_t CommEntity::GetRankId() const {
+  return rank_id_;
+}
+
+FsmState CommEntity::GetCurState() const {
+  return cur_state_;
+}
+
+rtContext_t CommEntity::GetCurrentContext() const {
+  return rt_context_;
+}
+
+void CommEntity::SetContext(rtContext_t context) {
+  rt_context_ = context;
+}
+
+void CommEntity::SetHostMemPool(LlmMemPool *host_mem_pool) {
+  host_mem_pool_ = host_mem_pool;
+}
+
+LlmMemPool *CommEntity::GetHostMemPool() const {
+  return host_mem_pool_;
+}
+
+ge::Status CommEntity::BatchPutAsync(std::vector<HcclOneSideOpDesc> &op_descs, rtStream_t stream) {
+  auto stream_to_use = stream != nullptr ? stream : stream_;
+  const auto start = std::chrono::steady_clock::now();
+  auto ret = HcclAdapter::GetInstance().HcclBatchPut(comm_, rank_id_, op_descs.data(), op_descs.size(), stream_to_use);
+  GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS, ge::FAILED, "Failed to invoke HcclBatchPut, ret = %d",
+                         static_cast<int32_t>(ret));
+  const auto end = std::chrono::steady_clock::now();
+  const auto cost = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
+  GELOGI("HcclBatchPut success, num = %zu, cost = %ld", op_descs.size(), cost);
+  StatisticManager::GetInstance().UpdateCost(
+      cost, send_statistic_info_.batch_put_times, send_statistic_info_.batch_put_min_cost,
+      send_statistic_info_.batch_put_max_cost, send_statistic_info_.batch_put_total_cost);
+  return ge::SUCCESS;
+}
+
+SendStatisticInfo &CommEntity::GetSendStatisticInfo() {
+  return send_statistic_info_;
+}
+
+RecvStatisticInfo &CommEntity::GetRecvStatisticInfo() {
+  return recv_statistic_info_;
+}
+
+void CommEntity::Dump() const {
+  const uint64_t batch_put_avg_time =
+      send_statistic_info_.batch_put_times == 0U
+          ? 0U
+          : send_statistic_info_.batch_put_total_cost / send_statistic_info_.batch_put_times;
+  const uint64_t event_record_avg_time =
+      send_statistic_info_.event_record_times == 0U
+          ? 0U
+          : send_statistic_info_.event_record_total_cost / send_statistic_info_.event_record_times;
+  GEEVENT(
+      "Comm entity info:desc[%s], Send statistic info: batch put info[times:%lu, max:%lu us, min:%lu us, avg_cost:%lu "
+      "us], "
+      "send total num:%lu, "
+      "event record info[times:%lu, avg_cost:%lu us], sync flag put times:%lu, req info put times:%lu. "
+      "Recv statistic info:req_info get time:%lu, sync_flag get time:%lu",
+      desc_.c_str(), send_statistic_info_.batch_put_times, send_statistic_info_.batch_put_max_cost,
+      send_statistic_info_.batch_put_min_cost, batch_put_avg_time, send_statistic_info_.send_total_num,
+      send_statistic_info_.event_record_times, event_record_avg_time, send_statistic_info_.sync_flag_put_times,
+      send_statistic_info_.req_info_put_times, recv_statistic_info_.req_info_get_times,
+      recv_statistic_info_.sync_flag_get_times);
+}
+
+ge::Status CommEntity::SendRequest(const FillRequestFunc &fill_request_func, rtStream_t stream) {
+  uint64_t req_size = 0U;
+  auto &req_info = *ge::PtrToPtr<void, TransferCacheReq>(info_.send_buffer_req_ptr);
+  fill_request_func(req_info, req_size);
+  auto *local_sync_flag_ptr = ge::PtrToPtr<void, int8_t>(info_.send_buffer_req_flag_ptr);
+  *local_sync_flag_ptr = 1;
+  HcclOneSideOpDesc request_and_flag_desc[2]{
+      {info_.send_buffer_req_ptr, info_.remote_req_ptr, req_size, HCCL_DATA_TYPE_UINT8},
+      {info_.send_buffer_req_flag_ptr, info_.remote_flag_ptr, 1, HCCL_DATA_TYPE_UINT8}
+  };
+  auto ret =
+      HcclAdapter::GetInstance().HcclBatchPut(comm_, rank_id_, request_and_flag_desc, 2U, stream);
+  GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS,
+                         ge::FAILED,
+                         "put request and flag to remote_cluster[%lu] failed",
+                         cluster_id_);
+  return ge::SUCCESS;
+}
+
+ge::Status CommEntity::SendResponse(ge::Status status) {
+  return SendResponse([status](ResponseInfo &response_info, uint64_t &size) -> void {
+    response_info.ret_code = static_cast<int32_t>(status);
+    size = sizeof(ResponseInfo);
+  });
+}
+
+ge::Status CommEntity::SendResponse(const FillResponseFunc &fill_response_func) {
+  uint64_t resp_size = 0U;
+  auto &resp_info = *ge::PtrToPtr<void, ResponseInfo>(info_.send_buffer_resp_ptr);
+  fill_response_func(resp_info, resp_size);
+  auto *local_sync_flag_ptr = ge::PtrToPtr<void, int8_t>(info_.send_buffer_resp_flag_ptr);
+  *local_sync_flag_ptr = 1;
+  HcclOneSideOpDesc response_and_flag_desc[2]{
+      {info_.send_buffer_resp_ptr, info_.remote_resp_ptr, resp_size, HCCL_DATA_TYPE_UINT8},
+      {info_.send_buffer_resp_flag_ptr, info_.remote_resp_flag_ptr, 1, HCCL_DATA_TYPE_UINT8}};
+  auto ret = HcclAdapter::GetInstance().HcclBatchPut(comm_, rank_id_, response_and_flag_desc, 2U, stream_);
+  GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS, ge::FAILED, "put response and flag to remote_cluster[%lu] failed",
+                         cluster_id_);
+  send_statistic_info_.sync_flag_put_times++;
+  return ge::SUCCESS;
+}
+
+ge::Status CommEntity::GetResponse(const ResponseInfo *&response_info,
+                                   const std::chrono::steady_clock::time_point *end_time_point) const {
+  GE_CHK_BOOL_RET_STATUS(SyncFlag(info_.local_resp_flag_ptr)
+                             .Wait(end_time_point) != 0,
+                         ge::FAILED,
+                         "wait resp flag timeout");
+  GELOGI("response received");
+  response_info = ge::PtrToPtr<void, ResponseInfo>(info_.local_resp_ptr);
+  return ge::SUCCESS;
+}
+
+const TransferCacheReq &CommEntity::GetRequest() const {
+  return *ge::PtrToPtr<void, TransferCacheReq>(info_.local_req_ptr);
+}
+
+const std::unique_ptr<DataTransferJob> &CommEntity::GetDataTransferJob() const {
+  return data_transfer_job_;
+}
+
+void CommEntity::SetDataTransferJob(std::unique_ptr<DataTransferJob> &&data_transfer_job) {
+  data_transfer_job_ = std::move(data_transfer_job);
+}
+
+void CommEntity::SetTimeoutPoint(const std::chrono::steady_clock::time_point &timeout_point) {
+  timeout_point_ = timeout_point;
+}
+
+const std::chrono::steady_clock::time_point &CommEntity::GetTimeoutPoint() const {
+  return timeout_point_;
+}
+
+void CommEntity::ClearResponseFlags() {
+  *ge::PtrToPtr<void, int32_t>(info_.local_resp_flag_ptr) = 0;
+}
+
+const pair<uint64_t, uint64_t> &CommEntity::GetCacheKeyToRemove() const {
+  return cache_key_to_remove_;
+}
+
+void CommEntity::SetCacheKeyToRemove(const pair<uint64_t, uint64_t> &cache_key_to_remove) {
+  cache_key_to_remove_ = cache_key_to_remove;
+}
+
+void BufferedSender::Initialize(CommEntity &comm_entity, rtStream_t stream) {
+  comm_entity_ = &comm_entity;
+  stream_ = stream;
+  op_descs_.reserve(kMaxOpDescNum);
+}
+
+ge::Status BufferedSender::Put(void *local_addr, void *remote_addr, size_t size, bool flush) {
+  HcclOneSideOpDesc desc{};
+  desc.dataType = HCCL_DATA_TYPE_UINT8;
+  desc.localAddr = local_addr;
+  desc.remoteAddr = remote_addr;
+  desc.count = size;
+  op_descs_.emplace_back(desc);
+  if (flush || (op_descs_.size() == op_descs_.capacity())) {
+    return Flush();
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status BufferedSender::Flush() {
+  if (!op_descs_.empty()) {
+    auto ret = comm_entity_->BatchPutAsync(op_descs_, stream_);
+    GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS, ge::FAILED, "Failed to invoke HcclBatchPut, ret = %d",
+                           static_cast<int32_t>(ret));
+    GELOGI("Put success, buffer_num = %zu", op_descs_.size());
+    op_descs_.clear();
+  }
+  return ge::SUCCESS;
+}
+}  // namespace llm

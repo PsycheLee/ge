@@ -10,6 +10,7 @@
 #ifndef GE_GRAPH_BUILD_MEMORY_CHECKER_REUSE_CHECKER_H_
 #define GE_GRAPH_BUILD_MEMORY_CHECKER_REUSE_CHECKER_H_
 
+#include <limits>
 #include <map>
 #include <set>
 #include <string>

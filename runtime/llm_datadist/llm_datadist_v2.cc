@@ -1,0 +1,207 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "llm_datadist_v2.h"
+#include "llm_utils.h"
+#include "v2/llm_datadist_timer.h"
+#include "v2/statistic_manager.h"
+#include "common/plugin/ge_util.h"
+
+namespace llm {
+ge::Status LLMDataDistV2::LLMDataDistInitialize(const std::map<ge::AscendString, ge::AscendString> &options) {
+  GELOGI("LLMDataDist initilize cluster id:%lu", cluster_id_);
+  std::lock_guard<std::mutex> lk(mutex_);
+  if (!is_initialized_.load()) {
+    auto iter = options.find(LLM_OPTION_ROLE);
+    GE_ASSERT_TRUE(iter != options.end(), "[LLMDataDist] option:%s not found.", LLM_OPTION_ROLE);
+    std::string role = iter->second.GetString();
+    GELOGI("LLMDataDist role:%s.", role.c_str());
+    GE_CHK_STATUS_RET(HcclAdapter::GetInstance().Initialize(), "HcclSoManager initialize failed.");
+
+    cache_manager_ = ge::MakeUnique<CacheManager>();
+    comm_entity_manager_ = ge::MakeUnique<CommEntityManager>();
+    comm_link_mgr_ = ge::MakeUnique<CommLinkManager>(cluster_id_);
+    GE_CHECK_NOTNULL(comm_link_mgr_);
+    comm_link_mgr_->SetCommEntityManager(comm_entity_manager_.get());
+    comm_link_mgr_->SetCacheManager(cache_manager_.get());
+    data_cache_engine_ = ge::MakeUnique<DataCacheEngine>();
+    GE_CHECK_NOTNULL(data_cache_engine_);
+    data_cache_engine_->SetCommEntityManager(comm_entity_manager_.get());
+    data_cache_engine_->SetCacheManager(cache_manager_.get());
+
+    int32_t device_id = 0;
+    GE_CHK_STATUS_RET(LLMUtils::ParserDeviceId(options, device_id), "Failed to get device id");
+    GE_CHK_STATUS_RET(comm_link_mgr_->Initialize(device_id), "CommLinkManager initialize failed.");
+    GE_CHK_STATUS_RET(comm_entity_manager_->Initialize(), "CommEntityManager initialize failed.");
+    GE_CHK_STATUS_RET(data_cache_engine_->Initialize(options), "DataCacheEngine initialize failed.");
+
+    LlmDatadistTimer::Instance().Init();
+    statistic_timer_handle_ = LlmDatadistTimer::Instance().CreateTimer([this]() {
+      StatisticManager::GetInstance().Dump();
+      comm_entity_manager_->Dump();
+    });
+    constexpr uint32_t kStatisticTimerPeriod = 80U * 1000U;
+    (void)LlmDatadistTimer::Instance().StartTimer(statistic_timer_handle_, kStatisticTimerPeriod, false);
+
+    is_initialized_ = true;
+    GELOGI("[LLMDataDist] cluster:[%lu] init success", cluster_id_);
+  }
+  return ge::SUCCESS;
+}
+
+void LLMDataDistV2::LLMDataDistFinalize() {
+  std::lock_guard<std::mutex> lk(mutex_);
+  if (!is_initialized_.load()) {
+    GELOGW("[LLMDataDist] cluster:%lu is not initialized", cluster_id_);
+    return;
+  }
+  data_cache_engine_->Finalize();
+  comm_link_mgr_->Finalize();
+  comm_entity_manager_->Finalize();
+
+  HcclAdapter::GetInstance().Finalize();
+
+  StatisticManager::GetInstance().Dump();
+  comm_entity_manager_->Dump();
+  StatisticManager::GetInstance().Reset();
+  if (statistic_timer_handle_ != nullptr) {
+    (void)LlmDatadistTimer::Instance().StopTimer(statistic_timer_handle_);
+    (void)LlmDatadistTimer::Instance().DeleteTimer(statistic_timer_handle_);
+    statistic_timer_handle_ = nullptr;
+  }
+  LlmDatadistTimer::Instance().Finalize();
+
+  is_initialized_.store(false);
+  GELOGI("LLMDataDist Finalize end.");
+}
+
+LLMDataDistV2::~LLMDataDistV2() {
+  if (is_initialized_.load()) {
+    LLMDataDistFinalize();
+  }
+}
+
+ge::Status LLMDataDistV2::Link(const std::map<uint64_t, uint32_t> &cluster2rank, std::string &rank_table,
+                               uint64_t &comm_id) {
+  const auto start = std::chrono::steady_clock::now();
+  GE_CHK_BOOL_RET_STATUS(is_initialized_.load(), ge::FAILED, "Llm datadist of cluster:%lu is not initialized.",
+                         cluster_id_);
+  std::lock_guard<std::mutex> lk(mutex_);
+  GE_CHK_STATUS_RET(comm_link_mgr_->Link(cluster2rank, rank_table, comm_id), "Link failed.");
+  const auto end = std::chrono::steady_clock::now();
+  auto &func_statistic_info = StatisticManager::GetInstance().GetFuncStatisticInfo();
+  const uint64_t cost = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
+  StatisticManager::UpdateCost(cost, func_statistic_info.link_func_times, func_statistic_info.link_func_min_cost,
+                               func_statistic_info.link_func_max_cost, func_statistic_info.link_func_total_cost);
+  return ge::SUCCESS;
+}
+
+ge::Status LLMDataDistV2::Unlink(uint64_t comm_id) {
+  const auto start = std::chrono::steady_clock::now();
+  GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed), ge::FAILED,
+                         "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
+  std::lock_guard<std::mutex> lk(mutex_);
+  GE_CHK_STATUS_RET(comm_link_mgr_->Unlink(comm_id), "Unlink failed.");
+  const auto end = std::chrono::steady_clock::now();
+  auto &func_statistic_info = StatisticManager::GetInstance().GetFuncStatisticInfo();
+  const uint64_t cost = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
+  StatisticManager::UpdateCost(cost, func_statistic_info.unlink_func_times, func_statistic_info.unlink_func_min_cost,
+                               func_statistic_info.unlink_func_max_cost, func_statistic_info.unlink_func_total_cost);
+  return ge::SUCCESS;
+}
+
+ge::Status LLMDataDistV2::QueryRegisterMemStatus(uint64_t comm_id, RegisterMemoryStatus &status) {
+  GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed), ge::FAILED,
+                         "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
+  GE_CHK_STATUS_RET(comm_link_mgr_->QueryRegisterMemStatus(comm_id, status), "QueryRegisterMemStatus failed.");
+  return ge::SUCCESS;
+}
+
+ge::Status LLMDataDistV2::RegisterCache(const CacheDesc &cache_desc, Cache &cache,
+                                        const std::vector<CacheKey> &cache_keys) {
+  GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed), ge::FAILED,
+                         "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
+  std::lock_guard<std::mutex> lk(mutex_);
+  auto &func_statistic_info = StatisticManager::GetInstance().GetFuncStatisticInfo();
+  func_statistic_info.register_func_times++;
+  return data_cache_engine_->Register(cache_desc, cache_keys, cache);
+}
+
+ge::Status LLMDataDistV2::AllocateCache(const CacheDesc &cache_desc, Cache &cache,
+                                        const std::vector<CacheKey> &cache_keys) {
+  GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed), ge::FAILED,
+                         "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
+  auto &mem_statistic_info = StatisticManager::GetInstance().GetMemoryStatisticInfo();
+  mem_statistic_info.alloc_times++;
+  return data_cache_engine_->Allocate(cache_desc, cache_keys, cache);
+}
+
+ge::Status LLMDataDistV2::DeallocateCache(int64_t cache_id) {
+  GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed), ge::FAILED,
+                         "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
+  auto &mem_statistic_info = StatisticManager::GetInstance().GetMemoryStatisticInfo();
+  mem_statistic_info.free_times++;
+  return data_cache_engine_->Deallocate(cache_id);
+}
+
+ge::Status LLMDataDistV2::PullCache(int64_t cache_id, const CacheKey &cache_key,
+                                    const PullCacheParam &pull_cache_param) {
+  const auto start = std::chrono::steady_clock::now();
+  GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed), ge::FAILED,
+                         "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
+  std::lock_guard<std::mutex> lk(mutex_);
+  GE_CHK_STATUS_RET(data_cache_engine_->PullCache(cache_id, cache_key, pull_cache_param), "pull cache failed");
+  const auto end = std::chrono::steady_clock::now();
+  auto &func_statistic_info = StatisticManager::GetInstance().GetFuncStatisticInfo();
+  const uint64_t cost = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
+  StatisticManager::UpdateCost(cost, func_statistic_info.pull_func_times, func_statistic_info.pull_func_min_cost,
+                               func_statistic_info.pull_func_max_cost, func_statistic_info.pull_func_total_cost);
+  return ge::SUCCESS;
+}
+
+ge::Status LLMDataDistV2::CopyCache(const CopyCacheParam &copy_cache_param) {
+  const auto start = std::chrono::steady_clock::now();
+  GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed), ge::FAILED,
+                         "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
+  GE_CHK_STATUS_RET(data_cache_engine_->CopyCache(copy_cache_param), "copy cache failed");
+  const auto end = std::chrono::steady_clock::now();
+  auto &func_statistic_info = StatisticManager::GetInstance().GetFuncStatisticInfo();
+  const uint64_t cost = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
+  StatisticManager::UpdateCost(cost, func_statistic_info.copy_func_times, func_statistic_info.copy_func_min_cost,
+                               func_statistic_info.copy_func_max_cost, func_statistic_info.copy_func_total_cost);
+  return ge::SUCCESS;
+}
+
+ge::Status LLMDataDistV2::RemoveCacheKey(const CacheKey &cache_key) {
+  GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed), ge::FAILED,
+                         "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
+  return data_cache_engine_->RemoveCacheKey(cache_key);
+}
+
+ge::Status LLMDataDistV2::SwapBlocks(const Cache &src, const Cache &dst, const uint64_t block_size, const uint32_t type,
+                                     const std::vector<std::pair<int64_t, int64_t>> &block_mapping) {
+  const auto start = std::chrono::steady_clock::now();
+  GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed), ge::FAILED,
+                         "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
+  GE_CHK_STATUS_RET(data_cache_engine_->SwapBlocks(src, dst, block_size, type, block_mapping), "swap blocks failed");
+  const auto end = std::chrono::steady_clock::now();
+  auto &func_statistic_info = StatisticManager::GetInstance().GetFuncStatisticInfo();
+  const uint64_t cost = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
+  StatisticManager::UpdateCost(cost, func_statistic_info.swap_func_times, func_statistic_info.swap_func_min_cost,
+                               func_statistic_info.swap_func_max_cost, func_statistic_info.swap_func_total_cost);
+  return ge::SUCCESS;
+}
+
+ge::Status LLMDataDistV2::CheckCapacity(const size_t seq_len) {
+  GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed), ge::FAILED,
+                         "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
+  GE_CHK_STATUS_RET(data_cache_engine_->CheckCapacity(seq_len), "check capacity failed, seq_len:%zu", seq_len);
+  return ge::SUCCESS;
+}
+}  // namespace llm

@@ -278,6 +278,11 @@ class RuntimeStub {
     return RT_ERROR_NONE;
   }
 
+  virtual rtError_t rtEventQueryStatus(rtEvent_t evt, rtEventStatus_t *status) {
+    *status = RT_EVENT_RECORDED;
+    return RT_ERROR_NONE;
+  }
+
  private:
   static std::mutex mutex_;
   static std::shared_ptr<RuntimeStub> instance_;
@@ -332,6 +337,8 @@ RTS_STUB_RETURN_EXTERN(rtStreamWaitEvent, rtError_t);
 RTS_STUB_RETURN_EXTERN(rtStreamWaitEventWithTimeout, rtError_t);
 
 RTS_STUB_RETURN_EXTERN(rtEventReset, rtError_t);
+
+RTS_STUB_RETURN_EXTERN(rtEventQueryStatus, rtError_t);
 
 RTS_STUB_RETURN_EXTERN(rtEventCreate, rtError_t);
 RTS_STUB_OUTBOUND_EXTERN(rtEventCreate, rtEvent_t, event);

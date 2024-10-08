@@ -1,0 +1,59 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_ENTITY_MANAGER_H_
+#define CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_ENTITY_MANAGER_H_
+
+#include <vector>
+#include <thread>
+#include "ge/ge_api_types.h"
+#include "common/llm_inner_types.h"
+#include "common/blocking_queue.h"
+#include "v2/comm_entity.h"
+#include "v2/llm_mem_pool.h"
+#include "graph/aligned_ptr.h"
+
+namespace llm {
+using EntityPtr = std::shared_ptr<CommEntity>;
+struct CommAddr {
+  void *addr;
+  uint64_t size;
+  HcclMemType type;
+};
+class CommEntityManager {
+ public:
+  CommEntityManager() = default;
+  ~CommEntityManager() = default;
+  ge::Status Initialize();
+  void Finalize();
+  ge::Status CreateEntity(uint64_t comm_id, uint64_t cluster_id, uint32_t rank_id, uint64_t local_cluster_id,
+                          uint32_t local_rank_id, HcclComm comm, EntityPtr &entity_ptr);
+  ge::Status RegisterCommMemAddr(void *addr, uint64_t size, HcclMemType type);
+  const vector<CommAddr> &GetCommMemAddrs() const;
+  EntityPtr GetEntityByRemoteClusterId(uint64_t remote_cluster_id);
+  std::vector<EntityPtr> QueryEntityByCommId(uint64_t comm_id);
+  void Dump() const;
+  std::mutex &GetMutex();
+
+ private:
+  void HandleCacheRequest();
+
+  std::unordered_map<uint64_t, EntityPtr> entity_map_{};
+  std::vector<CommAddr> comm_mem_addrs_;
+  std::atomic_bool running_{true};
+  bool need_handle_request_ = false;
+  std::thread cache_engine_thread_;
+  std::unique_ptr<LlmMemPool> host_mem_pool_{};
+  std::shared_ptr<ge::AlignedPtr> host_buffer_;
+  std::mutex mutex_;
+  rtContext_t rt_context_{};
+  std::atomic_uint64_t entity_id_gen_{1LU};
+};
+}  // namespace llm
+#endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_ENTITY_MANAGER_H_

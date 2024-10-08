@@ -530,6 +530,10 @@ rtError_t rtEventReset(rtEvent_t event, rtStream_t stream) {
   return GET_STUB_RETURN_VALUE(rtEventReset, rtError_t, RT_ERROR_NONE);
 }
 
+RTS_API rtError_t rtEventQueryStatus(rtEvent_t evt, rtEventStatus_t *status) {
+  return ge::RuntimeStub::GetInstance()->rtEventQueryStatus(evt, status);
+}
+
 ADD_STUB_RETURN_VALUE(rtEventCreate, rtError_t);
 rtError_t rtEventCreate(rtEvent_t *event) {
   if (__FUNCTION__ == g_runtime_stub_mock) {

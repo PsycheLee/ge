@@ -12,10 +12,11 @@
 
 #include "kernel/memory/config/default_config.h"
 #include "inc/external/graph/types.h"
+#include "common/ge_visibility.h"
 
 namespace gert {
 constexpr ge::float64_t kMaxMemorySizeRatio = 0.95;
-struct ScalableConfig {
+struct VISIBILITY_EXPORT ScalableConfig {
   ScalableConfig();
   size_t page_idem_num{PAGE_SIZE_IDEM_DEFAULT};
   MemSize huge_page_mem_size{HUGE_PAGE_MEMORY_DEFAULT};

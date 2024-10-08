@@ -197,10 +197,30 @@ target_link_libraries(helper_runtime_test
 ################################################################################
 # build llm_engine_test
 set(LLM_ENGINE_SRC_FILES
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/data_cache_engine.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/utils/task_batcher.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/utils/sync_flag.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/llm_mem_pool.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/d2h_data_transfer_job.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/h2d_data_transfer_job.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/comm_entity.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/comm_entity_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/cache_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/d2d_data_transfer_job.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/fsm/idle_state.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/fsm/receive_state.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/fsm/send_state.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/fsm/state_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/hccl_adapter.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/statistic_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/llm_datadist_timer.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/comm_link_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/common/swap_impl.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/common/llm_utils.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/common/llm_ge_api.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/common/llm_req_queue.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/common/llm_common.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/common/swap_impl.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/common/link_manager.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/common/flow_graph_manager.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/common/llm_flow_model_saver.cc"
@@ -218,6 +238,7 @@ set(LLM_ENGINE_SRC_FILES
         "${AIR_CODE_DIR}/runtime/llm_datadist/decoder/decoder_scheduler.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/priority_schedule/priority_schedule_manager.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_engine.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist_v2.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_error_codes.cc"
         "${AIR_CODE_DIR}/compiler/pne/data_flow_graph/data_flow_operators.cc"
@@ -226,9 +247,10 @@ set(LLM_ENGINE_SRC_FILES
 set(LLM_ENGINE_TEST_FILES
         "${AIR_CODE_DIR}/tests/st/testcase/llm_datadist/test_llm_engine.cc"
         llm_datadist/test_llm_engine_v2.cc
+        llm_datadist/test_data_cache_engine.cc
 )
 set(LLM_ENGINE_STUB_SRC_FILES
-        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/ascend_string_stub.cc"
+        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/data_cache_engine_test_helper.cc"
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/llm_engine_test_helper.cc"
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/cache_engine_stubs.cc"
 )
