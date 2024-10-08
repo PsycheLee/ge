@@ -97,10 +97,8 @@ Status FusionManager::Initialize(const std::string &engine_name, const map<strin
 
   inited_ = true;
   (void)FusionConfigInfo::Instance().Initialize();
-  Configuration &config_inst = Configuration::Instance(engine_name);
-  Status config_status = config_inst.Initialize(options);
-  if (config_status != SUCCESS) {
-    REPORT_FE_ERROR("[FusionMngr][Init] Failed to initialize configuration, return status is [%u]", config_status);
+  if (Configuration::Instance(engine_name).Initialize(options) != SUCCESS) {
+    REPORT_FE_ERROR("[FusionMngr][Init] Failed to initialize configuration.");
     return CONFIGURATION_INIT_FAILED;
   }
 

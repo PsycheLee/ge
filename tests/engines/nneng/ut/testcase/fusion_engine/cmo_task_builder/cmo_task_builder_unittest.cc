@@ -103,7 +103,7 @@ TEST_F(CMOTaskBuilderTest, cmo_task_builder_prefetch) {
   context.dataMemSize = 2048 * 1000;
   CMOTaskBuilderPtr cmo_task_builder_ptr = std::make_shared<CMOTaskBuilder>();
 
-  (void)cmo_task_builder_ptr->GenerateCMOTask(*add1_node, task_defs, context, true);
+  EXPECT_EQ(cmo_task_builder_ptr->GenerateCMOTask(*add1_node, task_defs, context, true), SUCCESS);
 }
 
 TEST_F(CMOTaskBuilderTest, cmo_task_builder_invalid) {
@@ -176,7 +176,7 @@ TEST_F(CMOTaskBuilderTest, cmo_task_builder_invalid) {
   context.dataMemSize = 2048 * 1000;
   CMOTaskBuilderPtr cmo_task_builder_ptr = std::make_shared<CMOTaskBuilder>();
 
-  (void)cmo_task_builder_ptr->GenerateCMOTask(*mul1_node, task_defs, context, false);
+  EXPECT_EQ(cmo_task_builder_ptr->GenerateCMOTask(*mul1_node, task_defs, context, false), SUCCESS);
 }
 
 TEST_F(CMOTaskBuilderTest, cmo_task_builder_invalid_output) {
@@ -249,7 +249,7 @@ TEST_F(CMOTaskBuilderTest, cmo_task_builder_invalid_output) {
   context.dataMemSize = 2048 * 1000;
   CMOTaskBuilderPtr cmo_task_builder_ptr = std::make_shared<CMOTaskBuilder>();
 
-  (void)cmo_task_builder_ptr->GenerateCMOTask(*mul1_node, task_defs, context, false);
+  EXPECT_EQ(cmo_task_builder_ptr->GenerateCMOTask(*mul1_node, task_defs, context, false), SUCCESS);
 }
 
 TEST_F(CMOTaskBuilderTest, cmo_task_builder_invalid_workspace) {
@@ -322,7 +322,7 @@ TEST_F(CMOTaskBuilderTest, cmo_task_builder_invalid_workspace) {
   context.dataMemSize = 2048 * 1000;
   CMOTaskBuilderPtr cmo_task_builder_ptr = std::make_shared<CMOTaskBuilder>();
 
-  (void)cmo_task_builder_ptr->GenerateCMOTask(*mul1_node, task_defs, context, false);
+  EXPECT_EQ(cmo_task_builder_ptr->GenerateCMOTask(*mul1_node, task_defs, context, false), SUCCESS);
 }
 
 TEST_F(CMOTaskBuilderTest, cmo_task_builder_barrier) {
@@ -395,7 +395,7 @@ TEST_F(CMOTaskBuilderTest, cmo_task_builder_barrier) {
   context.dataMemSize = 2048 * 1000;
   CMOTaskBuilderPtr cmo_task_builder_ptr = std::make_shared<CMOTaskBuilder>();
 
-  (void)cmo_task_builder_ptr->GenerateCMOTask(*mul2_node, task_defs, context, true);
+  EXPECT_EQ(cmo_task_builder_ptr->GenerateCMOTask(*mul2_node, task_defs, context, true), SUCCESS);
 }
 
 TEST_F(CMOTaskBuilderTest, cmo_task_builder_barrier_output) {
@@ -468,7 +468,7 @@ TEST_F(CMOTaskBuilderTest, cmo_task_builder_barrier_output) {
   context.dataMemSize = 2048 * 1000;
   CMOTaskBuilderPtr cmo_task_builder_ptr = std::make_shared<CMOTaskBuilder>();
 
-  (void)cmo_task_builder_ptr->GenerateCMOTask(*mul2_node, task_defs, context, true);
+  EXPECT_EQ(cmo_task_builder_ptr->GenerateCMOTask(*mul2_node, task_defs, context, true), SUCCESS);
 }
 
 TEST_F(CMOTaskBuilderTest, cmo_task_builder_barrier_workspace) {
@@ -541,7 +541,7 @@ TEST_F(CMOTaskBuilderTest, cmo_task_builder_barrier_workspace) {
   context.dataMemSize = 2048 * 1000;
   CMOTaskBuilderPtr cmo_task_builder_ptr = std::make_shared<CMOTaskBuilder>();
 
-  (void)cmo_task_builder_ptr->GenerateCMOTask(*mul2_node, task_defs, context, true);
+  EXPECT_EQ(cmo_task_builder_ptr->GenerateCMOTask(*mul2_node, task_defs, context, true), SUCCESS);
 }
 
 TEST_F(CMOTaskBuilderTest, cmo_task_builder_writeback) {
@@ -614,7 +614,7 @@ TEST_F(CMOTaskBuilderTest, cmo_task_builder_writeback) {
   context.dataMemSize = 20480000;
   CMOTaskBuilderPtr cmo_task_builder_ptr = std::make_shared<CMOTaskBuilder>();
 
-  (void)cmo_task_builder_ptr->GenerateCMOTask(*mul2_node, task_defs, context, false);
+  EXPECT_EQ(cmo_task_builder_ptr->GenerateCMOTask(*mul2_node, task_defs, context, false), SUCCESS);
 }
 
 TEST_F(CMOTaskBuilderTest, cmo_task_builder_writeback_output) {
@@ -687,7 +687,7 @@ TEST_F(CMOTaskBuilderTest, cmo_task_builder_writeback_output) {
   context.dataMemSize = 20480000;
   CMOTaskBuilderPtr cmo_task_builder_ptr = std::make_shared<CMOTaskBuilder>();
 
-  (void)cmo_task_builder_ptr->GenerateCMOTask(*mul2_node, task_defs, context, false);
+  EXPECT_EQ(cmo_task_builder_ptr->GenerateCMOTask(*mul2_node, task_defs, context, false), SUCCESS);
 }
 
 TEST_F(CMOTaskBuilderTest, cmo_task_builder_writeback_workspace) {
@@ -760,7 +760,7 @@ TEST_F(CMOTaskBuilderTest, cmo_task_builder_writeback_workspace) {
   context.dataMemSize = 20480000;
   CMOTaskBuilderPtr cmo_task_builder_ptr = std::make_shared<CMOTaskBuilder>();
 
-  (void)cmo_task_builder_ptr->GenerateCMOTask(*mul2_node, task_defs, context, false);
+  EXPECT_EQ(cmo_task_builder_ptr->GenerateCMOTask(*mul2_node, task_defs, context, false), SUCCESS);
 }
 
 TEST_F(CMOTaskBuilderTest, cmo_task_builder_no_writeback) {
@@ -833,5 +833,5 @@ TEST_F(CMOTaskBuilderTest, cmo_task_builder_no_writeback) {
   context.dataMemSize = 2048000;
   CMOTaskBuilderPtr cmo_task_builder_ptr = std::make_shared<CMOTaskBuilder>();
 
-  (void)cmo_task_builder_ptr->GenerateCMOTask(*add1_node, task_defs, context, true);
+  EXPECT_EQ(cmo_task_builder_ptr->GenerateCMOTask(*add1_node, task_defs, context, true), SUCCESS);
 }

@@ -373,10 +373,9 @@ Status FuzzyGeneralize::GetReshapeType(const ge::Format &origin_format, ge::GeSh
 Status FuzzyGeneralize::CorrectCAxisByOriginalFormat(const ge::Format &origin_format, const ge::NodePtr &input_node,
                                                      const ge::NodePtr &first_node, const std::string &input_name)
                                                      const {
-  const std::string input_node_name = input_node->GetName();
-  auto iter_input = original_input_nodes_.find(input_node_name);
+  auto iter_input = original_input_nodes_.find(input_node->GetName());
   if (iter_input == original_input_nodes_.end()) {
-    FE_LOGW("[GraphOpt][Prepare][Generalize] can not find node[%s] in original_input_nodes_.", input_node_name.c_str());
+    FE_LOGW("[GraphOpt][Prepare][Generalize] can not find node[%s] in original_input_nodes.", input_node->GetNamePtr());
     return FAILED;
   }
   ge::NodePtr ori_input_node = iter_input->second;
@@ -393,7 +392,7 @@ Status FuzzyGeneralize::CorrectCAxisByOriginalFormat(const ge::Format &origin_fo
   size_t c_idx = reshape_type.find('C');
   if (c_idx == std::string::npos) {
     FE_LOGD("[GraphOpt][Prepare][Generalize] reshape_type does not contains char C, input name[%s] node[%s].",
-            input_name.c_str(), input_node_name.c_str());
+            input_name.c_str(), input_node->GetNamePtr());
     return SUCCESS;
   }
 
@@ -423,7 +422,7 @@ Status FuzzyGeneralize::CorrectCAxisByOriginalFormat(const ge::Format &origin_fo
     FE_LOGD("[GraphOpt][Prepare][Generalize] After corrent C axis, shape is %s, range is %s.",
             ShapeToString(shape.GetDims()).c_str(), RangeToString(range).c_str());
   } else {
-    FE_LOGW("[GraphOpt][Prepare][Generalize] format size of node[%s] is bigger then 4.", input_node_name.c_str());
+    FE_LOGW("[GraphOpt][Prepare][Generalize] format size of node[%s] is bigger then 4.", input_node->GetNamePtr());
     return FAILED;
   }
 

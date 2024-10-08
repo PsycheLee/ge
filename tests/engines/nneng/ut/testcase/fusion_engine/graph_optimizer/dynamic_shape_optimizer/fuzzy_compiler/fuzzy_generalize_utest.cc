@@ -877,6 +877,9 @@ TEST_F(UTEST_fusion_engine_fuzzy_generalize, fuzzy_generalize_feedInputsRootSet)
     }
   }
 
+  // CorrectCAxisByOriginalFormat
+  EXPECT_EQ(fuzzy_ptr->CorrectCAxisByOriginalFormat(ge::FORMAT_FRACTAL_Z, bn_node, data_node, "input_name"), fe::FAILED);
+
   fuzzy_ptr->decent_steps_.clear();
   fuzzy_ptr->decent_times_count_.clear();
   fuzzy_ptr->external_input_nodes_.clear();
@@ -1342,7 +1345,7 @@ TEST_F(UTEST_fusion_engine_fuzzy_generalize, get_subgraphs_by_curnode_002) {
   InputNodeGeneralize input_node_generalize(fuzzy_ptr->external_input_nodes_, graph_type,
                                             fuzzy_ptr->node_info_map_, tbe_op_store_adapter_, nullptr);
   std::vector<ge::ComputeGraphPtr> cur_node_subgraph = input_node_generalize.GetSubgraphsByCurNode(data_node);
-  //EXPECT_EQ(cur_node_subgraph.empty(), false);
+  EXPECT_EQ(cur_node_subgraph.empty(), true);
 }
 
 TEST_F(UTEST_fusion_engine_fuzzy_generalize, unlimited_node_generalize) {
@@ -1408,6 +1411,7 @@ TEST_F(UTEST_fusion_engine_fuzzy_generalize, GeneralizeFirstNodeOfGraph) {
                                             fuzzy_ptr->node_info_map_, tbe_op_store_adapter_, nullptr);
   tbe_op_store_adapter_->TeGeneralize = TeGeneralizeException;
   Status res = input_node_generalize.GeneralizeFirstNodeOfGraph(bn_node);
+  EXPECT_EQ(res, fe::FAILED);
 }
 
 TEST_F(UTEST_fusion_engine_fuzzy_generalize, downgrades_test) {
@@ -1696,7 +1700,7 @@ TEST_F(UTEST_fusion_engine_fuzzy_generalize, coverage_increase) {
   fuzzy_ptr->CheckAndUpdateLimitedNodes(tbe_op_store_adapter_, limited_nodes, btmp);
   std::vector<size_t> limited_input_indexs;
   fuzzy_ptr->Downgrades(bn_node, false, limited_input_indexs, btmp);
-
+  EXPECT_EQ(limited_input_indexs.size(), 0);
   std::map<std::string, ge::NodePtr> new_input_nodes;
   new_input_nodes.insert(std::make_pair("nnnnnnnn", bn_node));
   fuzzy_ptr->UpdateDynamicShapeToNewInputNode(sub_graph_input_nodes, new_input_nodes);

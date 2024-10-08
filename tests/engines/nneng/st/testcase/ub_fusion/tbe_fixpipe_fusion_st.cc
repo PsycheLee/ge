@@ -1159,7 +1159,7 @@ TEST_F(FIXPIPE_UB_ST, pass_case6) {
       cycle_detector, buffer_fusion_optimizer);
   tbe_ub_fusion_pass->AddPass("TbeFixPipeFusionPass", AI_CORE_NAME, fixpipeubfusion, UB_FUSION);
 
-  tbe_ub_fusion_pass->Run(*graph_out);
+  EXPECT_EQ(tbe_ub_fusion_pass->Run(*graph_out), fe::SUCCESS);
   std::cout << "fixpipe_test : after fusion " << std::endl;
   DumpTestGraph(graph_out);
 }
@@ -1294,7 +1294,7 @@ TEST_F(FIXPIPE_UB_ST, pass_case8) {
   graph_comm_ptr->Initialize();
   std::vector<ge::NodePtr> fusion_nodes = {conv_node1, fixpipenode1, fixpipenode2};
   OpCalcInfo op_calc_info;
-  UbPassSliceInfoManager::CalcSliceInfoForFusionOp(fusion_nodes, op_calc_info);
+  EXPECT_NE(UbPassSliceInfoManager::CalcSliceInfoForFusionOp(fusion_nodes, op_calc_info), fe::SUCCESS);
   string op_slice_info_str;
   GetOpSliceInfoFromJson(op_calc_info, op_slice_info_str);
   std::cout << "fusion op slice info is : " << std::endl << op_slice_info_str << std::endl;

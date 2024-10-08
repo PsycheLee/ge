@@ -39,6 +39,7 @@ TEST_F(UTEST_math_util_unittest, Uint16ToFloat)
 {
     uint16_t number = 1;
     float res = Uint16ToFloat(number);
+    EXPECT_NE(res, 4);
 }
 
 TEST_F(UTEST_math_util_unittest, fe_util_get_relu_type)

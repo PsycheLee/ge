@@ -3618,14 +3618,14 @@ TEST_F(UTEST_FE_TRANSOP_INSERT, test_dynamic_shape_not_same_reverse)
   EXPECT_EQ(count_node, 4);
 }
 
-TEST_F(UTEST_FE_TRANSOP_INSERT, InsertTransDataNode)
-{
+TEST_F(UTEST_FE_TRANSOP_INSERT, InsertTransDataNode) {
   // src:cce op, dst:cce op
-  std::vector<std::pair<int64_t, int64_t>> new_range = {{0,1}};
+  std::vector<std::pair<int64_t, int64_t>> new_range = {{0, 1}};
   const int64_t impl_type = 1;
   std::vector<std::pair<int64_t, int64_t>> range_value = {{1, 1}, {2, 2}, {3, 5}, {6, 8}, {1, 7}, {32, 32}};
   std::vector<std::pair<int64_t, int64_t>> nd_value = {{1, 1}, {2, 2}, {3, 5}, {6, 8}, {1, 7}, {32, 32}};
-  (void)RangeTransferAccordingToFormat ::GetFzWinoRangeByAxisValue(new_range, impl_type, range_value, nd_value);
+  EXPECT_EQ(RangeTransferAccordingToFormat ::GetFzWinoRangeByAxisValue(new_range, impl_type, range_value, nd_value),
+            fe::SUCCESS);
 }
 
 TEST_F(UTEST_FE_TRANSOP_INSERT, insert_trans_node_between_dump_op)

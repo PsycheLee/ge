@@ -80,12 +80,12 @@ struct DfxExeArg {
       GELOGE(ge::FAILED, "Size[%zu] not expect.", (holders).size());  \
       return_expr;                                                    \
     }                                                                 \
-    for (const auto &holder1 : (holders)) {                            \
-      if (holder1 == nullptr) {                                        \
+    for (const auto &holder_inter : (holders)) {                            \
+      if (holder_inter == nullptr) {                                        \
         GELOGE(ge::FAILED, "Holder is null.");                        \
         return_expr;                                                  \
       }                                                               \
-      if (!holder1->IsOk()) {                                          \
+      if (!holder_inter->IsOk()) {                                          \
         GELOGE(ge::FAILED, "Holder is not ok.");                      \
         return_expr;                                                  \
       }                                                               \

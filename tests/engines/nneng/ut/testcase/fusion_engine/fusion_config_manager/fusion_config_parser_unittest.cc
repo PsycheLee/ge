@@ -233,7 +233,7 @@ TEST_F(UTestFusionConfigParser, fusion_switch_fail1) {
     GetCodeDir() + "/tests/engines/nneng/st/testcase/fusion_config_manager/custom_config/fusion_switch.cfg";
   Configuration::Instance(fe::AI_CORE_NAME).config_str_param_vec_[static_cast<size_t>(CONFIG_STR_PARAM::FusionLicense)] = allStr;
   FusionConfigParserPtr fusionConfigParserPtr = std::make_unique<FusionConfigParser>(fe::AI_CORE_NAME);
-  fusionConfigParserPtr->ParseFusionConfigFile();
+  EXPECT_EQ(fusionConfigParserPtr->ParseFusionConfigFile(), FAILED);
   Configuration::Instance(fe::AI_CORE_NAME).config_str_param_vec_[static_cast<size_t>(CONFIG_STR_PARAM::FusionLicense)] = nullStr;
 }
 
@@ -245,7 +245,7 @@ TEST_F(UTestFusionConfigParser, fusion_switch_fail2) {
     GetCodeDir() + "/tests/engines/nneng/st/testcase/fusion_config_manager/custom_config/fusion_switch1.cfg";
   Configuration::Instance(fe::AI_CORE_NAME).config_str_param_vec_[static_cast<size_t>(CONFIG_STR_PARAM::FusionLicense)] = allStr;
   FusionConfigParserPtr fusionConfigParserPtr = std::make_unique<FusionConfigParser>(fe::AI_CORE_NAME);
-  fusionConfigParserPtr->ParseFusionConfigFile();
+  EXPECT_EQ(fusionConfigParserPtr->ParseFusionConfigFile(), FAILED);
   nlohmann::json custom_fusion_config_json;
   std::map<std::string, std::string> error_key_map;
   std::map<string, bool> old_fusion_switch_map;

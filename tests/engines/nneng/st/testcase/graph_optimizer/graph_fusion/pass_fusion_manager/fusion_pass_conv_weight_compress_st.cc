@@ -639,4 +639,8 @@ TEST_F(fusion_pass_conv_weight_compress_st, weight_compress_judge_case2)
   ge::NodePtr weight_node = graph->FindNode("const1");
   weight_compress_type = static_cast<int64_t>(WeightCompressJudge::CompareCompressType(weight_node, true));
   EXPECT_EQ(weight_compress_type, 1);
+
+  weight_node->GetOpDesc()->DelAttr(ge::ATTR_NAME_WEIGHTS);
+  weight_compress_type = static_cast<int64_t>(WeightCompressJudge::CompareCompressType(weight_node, true));
+  EXPECT_EQ(weight_compress_type, 2);
 }

@@ -78,10 +78,8 @@ Status BufferFusion::RunBuiltInFusion(ge::ComputeGraph &graph) {
 }
 
 Status BufferFusion::RunRegisterBufferFusionPass(ge::ComputeGraph &graph, BufferFusionPassType pass_type) {
-  string graph_name = graph.GetName();
   string pass_type_str = GetBufferFusionPassTypeString(pass_type);
-  FE_LOGD("GraphName[%s]PassType[%s]: start to run register buffer fusion pass.", graph_name.c_str(),
-          pass_type_str.c_str());
+  FE_LOGD("Graph[%s]PassType[%s]start to run reg buffer fusion pass.", graph.GetName().c_str(), pass_type_str.c_str());
   FE_CHECK(fusion_priority_mgr_ptr_ == nullptr,
            REPORT_FE_ERROR("[SubGraphOpt][PostProcess][RunRegBufFus] The fusion_priority_mgr_ptr_ is null."),
            return FAILED);
@@ -122,14 +120,13 @@ Status BufferFusion::RunRegisterBufferFusionPass(ge::ComputeGraph &graph, Buffer
     FE_CHECK_NOTNULL(buffer_fusion_pass_runner_ptr);
     Status ret = buffer_fusion_pass_runner_ptr->Run(graph);
     if (ret != SUCCESS) {
-      REPORT_FE_ERROR(
-          "[SubGraphOpt][UB][Match] Run buffer fusion pass failed, result %u, graph name[%s], pass[%s], type[%s]", ret,
-          graph_name.c_str(), sorted_buffer_fusion_info.name.c_str(), pass_type_str.c_str());
+      REPORT_FE_ERROR("[SubGraphOpt][UBMatch] Run buffer fusion pass failed, result[%u], graph[%s], pass[%s], type[%s]",
+                      ret, graph.GetName().c_str(), sorted_buffer_fusion_info.name.c_str(), pass_type_str.c_str());
       return ret;
     }
     FE_LOGD("Run buffer fusion pass successfully, pass name:%s.", sorted_buffer_fusion_info.name.c_str());
   }
-  FE_LOGD("GraphName[%s]PassType[%s]: end to run register buffer fusion pass.", graph_name.c_str(),
+  FE_LOGD("GraphName[%s]PassType[%s]: end to run register buffer fusion pass.", graph.GetName().c_str(),
           pass_type_str.c_str());
   return SUCCESS;
 }

@@ -831,7 +831,7 @@ Status OpKernelInfoConstructor::InitFallback(const OpContent &op_content, const 
 }
 
 Status OpKernelInfoConstructor::ParseFallbackFlags(const OpContent &op_content, const string &fallback_key,
-                                                   std::vector<bool> &cfg_fallbacks) {
+                                                   std::vector<bool> &cfg_fallbacks) const {
   string fallback_str;
   if (GetStrFromOpContent(op_content, STR_FALLBACK, fallback_key, fallback_str) != SUCCESS) {
     return SUCCESS;

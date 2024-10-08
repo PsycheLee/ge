@@ -11,6 +11,7 @@
 #define GE_EXECUTOR_C_MODEL_MANAGER_H_
 #include "framework/executor_c/ge_executor_types.h"
 #include "framework/executor_c/types.h"
+#include "ref_obj.h"
 #ifdef __cplusplus
 extern "C" {
 #endif

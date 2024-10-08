@@ -126,18 +126,15 @@ Status UbPassSliceInfoManager::SetSliceInfoForFusionNodes(vector<ge::NodePtr> &f
     FE_LOGD("Conv node is nullptr, not set fusion slice info.");
     return SUCCESS;
   }
-  if (CheckElemWiseNode(fusion_nodes)) {
+  if (CheckElemWiseNode(fusion_nodes) || CheckHasBnReduce(fusion_nodes)) {
     return SUCCESS;
   }
-  if (CheckHasBnReduce(fusion_nodes)) {
-    return SUCCESS;
-  }
+
   GetOpSliceInfoFromJson(op_calc_info, op_calc_info_str);
   UbPassSliceInfoBasePtr slice_info_base_ptr = nullptr;
   for (auto fusion_node : fusion_nodes) {
     FE_LOGD("TRAVEL NODE name[%s] type[%s].", fusion_node->GetName().c_str(), fusion_node->GetType().c_str());
     if ((fusion_node->GetType() == CONV2D) || (fusion_node->GetType() == DEPTHWISECONV2D)) {
-      FE_LOGD("TRAVEL NODE CONV name[%s] type[%s].", fusion_node->GetName().c_str(), fusion_node->GetType().c_str());
       continue;
     }
     std::string op_pattern;

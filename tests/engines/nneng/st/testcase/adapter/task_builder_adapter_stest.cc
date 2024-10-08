@@ -283,12 +283,6 @@ TEST_F(STEST_TaskBuilderAdapter, set_func_state_test) {
   EXPECT_EQ(ret, false);
 }
 
-TEST_F(STEST_TaskBuilderAdapter, set_bit_test) {
-  size_t index = 0;
-  auto largebitmap = fe::LargeBitMap(index);
-  largebitmap.SetBit(index);
-}
-
 TEST_F(STEST_TaskBuilderAdapter, get_bit_test) {
   size_t index = 0;
   auto largebitmap = fe::LargeBitMap(index);

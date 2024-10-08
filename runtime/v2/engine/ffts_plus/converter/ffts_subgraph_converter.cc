@@ -249,15 +249,15 @@ const LowerResult *LoweringFFTSPlusSubgraph(const ge::NodePtr &node, const ge::C
       return nullptr;
     }
     OrderInputs order_inputs;
-    auto ret1 = ConstructFFTSInputs(sub_node, lowering_reg->require_placement, order_inputs, inputs, all_args_para);
-    if (ret1 != ge::SUCCESS) {
+    auto construct_ret = ConstructFFTSInputs(sub_node, lowering_reg->require_placement, order_inputs, inputs, all_args_para);
+    if (construct_ret != ge::SUCCESS) {
       GELOGE(ge::FAILED, "Failed to construct inputs for node %s.", sub_node->GetName().c_str());
       return nullptr;
     }
     (void)sub_node->GetOpDesc()->SetExtAttr(kFftsMemAllocVecHolder, *history_mem_info_ptr_ptr);
-    auto ret2 = LoweringFFTSNode(sub_node, inputs, order_inputs.ordered_inputs_list, lowering_reg->converter);
-    if (!ret2.IsSuccess()) {
-      GELOGE(ge::FAILED, "Failed to lowering node %s, reason %s", sub_node->GetName().c_str(), ret2.GetErrorMessage());
+    auto lowering_ret = LoweringFFTSNode(sub_node, inputs, order_inputs.ordered_inputs_list, lowering_reg->converter);
+    if (!lowering_ret.IsSuccess()) {
+      GELOGE(ge::FAILED, "Failed to lowering node %s, reason %s", sub_node->GetName().c_str(), lowering_ret.GetErrorMessage());
       return nullptr;
     }
     if (LowingNodePostProc(sub_node, free_vec, alloc_vec, history_mem_info_ptr_ptr, &graph_result) == ge::FAILED) {

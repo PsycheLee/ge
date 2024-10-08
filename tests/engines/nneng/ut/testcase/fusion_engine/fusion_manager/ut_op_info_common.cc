@@ -423,6 +423,7 @@ TEST_F(op_info_common_ut, copy_weight_attr_to_placeholder_test) {
   ge::ComputeGraphPtr compute_graph = std::make_shared<ge::ComputeGraph>("default");
   ge::NodePtr node = compute_graph->AddNode(op_desc);
   CopyWeightAttrToPlaceHolder(node);
+  EXPECT_EQ(node->GetOpDesc()->GetOutputOffset()[0], 4);
 }
 
 TEST_F(op_info_common_ut, is_thread1_node) {

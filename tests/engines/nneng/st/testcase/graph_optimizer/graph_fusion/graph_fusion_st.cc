@@ -137,7 +137,7 @@ class GRAPH_FUSION_ST : public testing::Test {
 TEST_F(GRAPH_FUSION_ST, converage_03) {
   int32_t priority = CUSTOM_CFG_DOWN_PRIORITY_MIN;
   fusion_priority_mgr_->AdjustDownStagePriority(priority);
-  fusion_priority_mgr_->GetRealPriority(RESERVED_FOR_DOWN_PRIORITY + 1);
+  EXPECT_EQ(fusion_priority_mgr_->GetRealPriority(RESERVED_FOR_DOWN_PRIORITY + 1), 1);
 }
 
 class TestPass : public PatternFusionBasePass {
@@ -441,7 +441,7 @@ TEST_F(GRAPH_FUSION_ST, converage_10) {
   NodeTypeMapPtr node_type_map = std::make_shared<NodeTypeMap>(node_map);
   info->node_type_map = node_type_map;
   graph->SetExtAttr("NodeMapInfo", info);
-  fe::GraphNodeMapUtil::ReCreateNodeTypeMapInGraph(*graph);
+  EXPECT_EQ(fe::GraphNodeMapUtil::ReCreateNodeTypeMapInGraph(*graph), fe::SUCCESS);
 }
 
 TEST_F(GRAPH_FUSION_ST, converage_11) {
@@ -491,6 +491,8 @@ TEST_F(GRAPH_FUSION_ST, converage_13) {
   (void)ge::AttrUtils::SetStr(*graph, ge::ATTR_NAME_SESSION_GRAPH_ID, "session_graph_id_100");
   std::string graph_id = "";
   FeGraphUtils::GetGraphIdFromAttr(*graph, graph_id);
+  EXPECT_EQ(matched, false);
+  EXPECT_EQ(graph_id, "graph_id_100");
 }
 
 TEST_F(GRAPH_FUSION_ST, converage_19) {

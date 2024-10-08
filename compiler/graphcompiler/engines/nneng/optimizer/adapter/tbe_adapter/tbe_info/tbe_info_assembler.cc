@@ -1803,14 +1803,13 @@ void TbeInfoAssembler::CalibrateCoreNum(const ge::OpDesc &op_desc, const string 
     options[ge::AICORE_NUM] = options["ai_core_cnt"];
     return;
   }
-  bool virtual_env = Configuration::Instance(engine_name).IsEnableVirtualType();
   bool is_soft_sync_op = false;
   bool dynamic_compile_static = false;
   if (op_kernel_info_ptr != nullptr) {
     is_soft_sync_op = op_kernel_info_ptr->IsSoftSyncOp();
     dynamic_compile_static = op_kernel_info_ptr->IsDynamicCompileStatic();
   }
-  if (virtual_env && is_soft_sync_op && core_num_str.empty()) {
+  if (Configuration::Instance(engine_name).IsEnableVirtualType() && is_soft_sync_op && core_num_str.empty()) {
     if (dynamic_compile_static) {
       std::string origin_core_num;
       (void)all_plat_info_.platform_info.GetPlatformRes(kCfgSocInfo, kCfgAiCoreCnt, origin_core_num);
@@ -1848,54 +1847,12 @@ void TbeInfoAssembler::CalibrateCoreNum(const ge::OpDesc &op_desc, const string 
 map<std::string, std::string> TbeInfoAssembler::GetAllOptionsForTBE(const ge::OpDesc &op_desc,
                                                                     const string &engine_name,
                                                                     const OpKernelInfoPtr &op_kernel_info_ptr) {
-  map<std::string, std::string> options = ge::GetThreadLocalContext().GetAllOptions();
-
-  auto iter = options.find(ge::OPTION_EXEC_DEVICE_ID);
-  if (iter != options.end()) {
-    options.insert(std::pair<string, string>(TBE_DEVICE_ID, iter->second));
-  }
-
-  iter = options.find(OP_STATUS_CHECK);
-  if (iter != options.end()) {
-    options.insert(std::pair<string, string>(OP_STATUS_CHECK, iter->second));
-  } else {
-    options.insert(std::pair<string, string>(OP_STATUS_CHECK, kStrTrue));
-  }
-
-  iter = options.find(ge::DETERMINISTIC);
-  if (iter != options.end() && iter->second == "1") {
-    options.insert(std::pair<string, string>(TBE_DETERMINISTIC, kStrTrue));
-  }
-
-  string l2_mode_str = Configuration::Instance(AI_CORE_NAME).IsEnableL2Buffer() ? "1" : "0";
-  options.insert(std::pair<string, string>(TBE_L2_MODE, l2_mode_str));
-
-  options.insert(std::pair<string, string>(kFeEngineType, engine_name));
-  FE_LOGD("fe.engineType is %s", engine_name.c_str());
-
-  std::string must_precompile_str = FALSE_STR;
-  if (op_kernel_info_ptr != nullptr) {
-    if (op_kernel_info_ptr->GetCoreTypeVec().size() > 1 ||
-        (op_kernel_info_ptr->GetCoreTypeVec().size() == 0 && IsCustomOp(op_desc))) {
-      must_precompile_str = TRUE_STR;
-    }
-  }
-  options.insert(std::pair<string, string>(MUST_PRECOMPILE, must_precompile_str));
-  FE_LOGD("Set op[%s] need precompile flag is %s", op_desc.GetName().c_str(), must_precompile_str.c_str());
-
+  map<std::string, std::string> options;
   if (Configuration::Instance(AI_CORE_NAME).IsEnableSuperkernelPlus()) {
     options.insert(std::pair<string, string>(kEnableSuperkernelPlus, kStrTrue));
     FE_LOGD("Set enable superkernel plus for op[%s].", op_desc.GetName().c_str());
   }
 
-  string op_debug_config = Configuration::Instance(AI_CORE_NAME).GetOpDebugConfig();
-  if (!op_debug_config.empty()) {
-    options.emplace(kOpDebugConfigTe, op_debug_config);
-    FE_LOGD("Set op_debug_config [%s] for op[%s].", op_debug_config.c_str(), op_desc.GetName().c_str());
-  }
-
-  const std::map<string, string> &hardware_info = Configuration::Instance(AI_CORE_NAME).GetHardwareInfo();
-  options.insert(hardware_info.begin(), hardware_info.end());
   CalibrateCoreNum(op_desc, engine_name, op_kernel_info_ptr, options);
   return options;
 }

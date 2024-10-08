@@ -1517,8 +1517,10 @@ TEST_F(UTEST_fusion_engine_op_compiler, change_buffer_optimize_1)
   options.emplace("ge.bufferOptimize", "l1_optimize");
   std::map<std::string, std::string> new_options;
   tbe_adapter_ptr->ChangeBufferOptimize(options, new_options);
+  EXPECT_EQ(new_options["ge.bufferOptimize"], "");
   options["ge.bufferOptimize"] = "l2_optimize";
   tbe_adapter_ptr->ChangeBufferOptimize(options, new_options);
+  EXPECT_EQ(new_options["ge.bufferOptimize"], "off_optimize");
 }
 
 TEST_F(UTEST_fusion_engine_op_compiler, init_tbe_func)
@@ -1864,6 +1866,7 @@ TEST_F(UTEST_fusion_engine_op_compiler, run_compile_process_case3) {
   GraphUtils::AddEdge(conv1_node->GetOutDataAnchor(0), relu1_node->GetInDataAnchor(0));
   GraphUtils::AddEdge(relu1_node->GetOutDataAnchor(0), conv2_node->GetInDataAnchor(1));
   GraphUtils::AddEdge(conv2_node->GetOutDataAnchor(0), relu2_node->GetInDataAnchor(0));
+  EXPECT_EQ(graph->GetDirectNode().size(), 4);
 }
 
 TEST_F(UTEST_fusion_engine_op_compiler, compile_op_l1_fusion_rollback_case1) {
@@ -3056,7 +3059,7 @@ TEST_F(UTEST_fusion_engine_op_compiler, op_compiler_coverage) {
   buff_fus_compile_failed_nodes.emplace_back(Node1);
   buff_fus_compile_failed_nodes.emplace_back(Node2);
   CompileInfoParam compile_info(buff_fus_compile_failed_nodes);
-  op_compiler_ptr->ReCompileL1FusionFailedNodes(*graph, compile_info);
+  EXPECT_EQ(op_compiler_ptr->ReCompileL1FusionFailedNodes(*graph, compile_info), fe::SUCCESS);
 
   std::vector<CompileResultInfo> compile_results;
   op_compiler_ptr->ParseSgtTvmJsonToSetAttr(Node1, weight_op_desc1, compile_results);

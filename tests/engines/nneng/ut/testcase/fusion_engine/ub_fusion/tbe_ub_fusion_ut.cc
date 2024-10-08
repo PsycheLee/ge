@@ -602,7 +602,7 @@ TEST_F(UBFUSION_UT, outputInplaceAbilityx0) {
   graph_common->Initialize();
   auto fusion_graph_merge_ptr =
       std::make_shared<FusionGraphMerge>("fusion_scope", graph_common);
-  fusion_graph_merge_ptr->MergeEachFusionNode(*graph, fus_nodelist);
+  EXPECT_EQ(fusion_graph_merge_ptr->MergeEachFusionNode(*graph, fus_nodelist), fe::SUCCESS);
 }
 
 TEST_F(UBFUSION_UT, outputInplaceAbilityx01) {
@@ -698,7 +698,7 @@ TEST_F(UBFUSION_UT, outputInplaceAbilityx01) {
   graph_common->Initialize();
   auto fusion_graph_merge_ptr =
       std::make_shared<FusionGraphMerge>("fusion_scope", graph_common);
-  fusion_graph_merge_ptr->MergeEachFusionNode(*graph, fus_nodelist);
+  EXPECT_EQ(fusion_graph_merge_ptr->MergeEachFusionNode(*graph, fus_nodelist), fe::SUCCESS);
 }
 
 /************************
@@ -1212,307 +1212,304 @@ TEST_F(UBFUSION_UT, fusion_test_tefusion_complex)
 *                   |       V
 *                 nodec2   nodeu1
 *************************/
-TEST_F(UBFUSION_UT, for_coverage)
-{
-    // initial node
-    ComputeGraphPtr model_graph = std::make_shared<ComputeGraph>("modelgraph");
+TEST_F(UBFUSION_UT, for_coverage) {
+  // initial node
+  ComputeGraphPtr model_graph = std::make_shared<ComputeGraph>("modelgraph");
 
-    map<string, vector<desc_info>> src_map;
-    map<string, vector<desc_info>> dst_map;
-    map<string, vector<desc_info>>::iterator it;
-    desc_info dsc_info;
-    vector<desc_info> desc_tmp;
-    desc_tmp.clear();
-    src_map.insert(pair<string, vector<desc_info>> ("nodec1", desc_tmp));
-    src_map.insert(pair<string, vector<desc_info>> ("nodec2", desc_tmp));
-    src_map.insert(pair<string, vector<desc_info>> ("nodec3", desc_tmp));
-    src_map.insert(pair<string, vector<desc_info>> ("nodec4", desc_tmp));
-    src_map.insert(pair<string, vector<desc_info>> ("nodec5", desc_tmp));
-    src_map.insert(pair<string, vector<desc_info>> ("noder", desc_tmp));
-    src_map.insert(pair<string, vector<desc_info>> ("nodee", desc_tmp));
-    src_map.insert(pair<string, vector<desc_info>> ("multiOutput", desc_tmp));
+  map<string, vector<desc_info>> src_map;
+  map<string, vector<desc_info>> dst_map;
+  map<string, vector<desc_info>>::iterator it;
+  desc_info dsc_info;
+  vector<desc_info> desc_tmp;
+  desc_tmp.clear();
+  src_map.insert(pair<string, vector<desc_info>>("nodec1", desc_tmp));
+  src_map.insert(pair<string, vector<desc_info>>("nodec2", desc_tmp));
+  src_map.insert(pair<string, vector<desc_info>>("nodec3", desc_tmp));
+  src_map.insert(pair<string, vector<desc_info>>("nodec4", desc_tmp));
+  src_map.insert(pair<string, vector<desc_info>>("nodec5", desc_tmp));
+  src_map.insert(pair<string, vector<desc_info>>("noder", desc_tmp));
+  src_map.insert(pair<string, vector<desc_info>>("nodee", desc_tmp));
+  src_map.insert(pair<string, vector<desc_info>>("multiOutput", desc_tmp));
 
-    dst_map.insert(pair<string, vector<desc_info>> ("nodec1", desc_tmp));
-    dst_map.insert(pair<string, vector<desc_info>> ("nodec2", desc_tmp));
-    dst_map.insert(pair<string, vector<desc_info>> ("nodec3", desc_tmp));
-    dst_map.insert(pair<string, vector<desc_info>> ("nodec4", desc_tmp));
-    dst_map.insert(pair<string, vector<desc_info>> ("nodec5", desc_tmp));
-    dst_map.insert(pair<string, vector<desc_info>> ("noder", desc_tmp));
-    dst_map.insert(pair<string, vector<desc_info>> ("nodee", desc_tmp));
-    dst_map.insert(pair<string, vector<desc_info>> ("multiOutput", desc_tmp));
+  dst_map.insert(pair<string, vector<desc_info>>("nodec1", desc_tmp));
+  dst_map.insert(pair<string, vector<desc_info>>("nodec2", desc_tmp));
+  dst_map.insert(pair<string, vector<desc_info>>("nodec3", desc_tmp));
+  dst_map.insert(pair<string, vector<desc_info>>("nodec4", desc_tmp));
+  dst_map.insert(pair<string, vector<desc_info>>("nodec5", desc_tmp));
+  dst_map.insert(pair<string, vector<desc_info>>("noder", desc_tmp));
+  dst_map.insert(pair<string, vector<desc_info>>("nodee", desc_tmp));
+  dst_map.insert(pair<string, vector<desc_info>>("multiOutput", desc_tmp));
 
-    OpDescPtr OpDesc;
-    vector<OpDescPtr> op_list;
-    vector<string> src_name_list;
-    vector<string> dst_name_list;
-    GeTensorDesc input_desc;
-    GeTensorDesc input_desc1;
-    GeTensorDesc input_desc2;
-    GeTensorDesc output_desc;
-    GeTensorDesc output_desc1;
-    GeTensorDesc output_desc2;
-    vector<GeTensorDesc> input_desc_list;
-    vector<GeTensorDesc> output_desc_list;
+  OpDescPtr OpDesc;
+  vector<OpDescPtr> op_list;
+  vector<string> src_name_list;
+  vector<string> dst_name_list;
+  GeTensorDesc input_desc;
+  GeTensorDesc input_desc1;
+  GeTensorDesc input_desc2;
+  GeTensorDesc output_desc;
+  GeTensorDesc output_desc1;
+  GeTensorDesc output_desc2;
+  vector<GeTensorDesc> input_desc_list;
+  vector<GeTensorDesc> output_desc_list;
 
-    // nodec1
-    filltensordesc(input_desc, 1, 16, 200, 200, DT_FLOAT16, FORMAT_NCHW);
-    filltensordesc(output_desc, 1, 16, 160, 160, DT_FLOAT16, FORMAT_NCHW);
-    src_name_list.clear();
-    src_name_list.push_back("nodec5");
-    dst_name_list.clear();
-    dst_name_list.push_back("noder");
-    input_desc_list.clear();
-    input_desc_list.push_back(input_desc);
-    output_desc_list.clear();
-    output_desc_list.push_back(output_desc);
-    OpDesc = CreateOpDefUbFusion("nodec1", "Data", src_name_list, dst_name_list, input_desc_list, output_desc_list);
-    ge::AttrUtils::SetListStr(OpDesc, OPDESC_DST_NAME, dst_name_list);
-    ge::AttrUtils::SetListStr(OpDesc, OPDESC_SRC_NAME, src_name_list);
-    op_list.push_back(OpDesc);
+  // nodec1
+  filltensordesc(input_desc, 1, 16, 200, 200, DT_FLOAT16, FORMAT_NCHW);
+  filltensordesc(output_desc, 1, 16, 160, 160, DT_FLOAT16, FORMAT_NCHW);
+  src_name_list.clear();
+  src_name_list.push_back("nodec5");
+  dst_name_list.clear();
+  dst_name_list.push_back("noder");
+  input_desc_list.clear();
+  input_desc_list.push_back(input_desc);
+  output_desc_list.clear();
+  output_desc_list.push_back(output_desc);
+  OpDesc = CreateOpDefUbFusion("nodec1", "Data", src_name_list, dst_name_list, input_desc_list, output_desc_list);
+  ge::AttrUtils::SetListStr(OpDesc, OPDESC_DST_NAME, dst_name_list);
+  ge::AttrUtils::SetListStr(OpDesc, OPDESC_SRC_NAME, src_name_list);
+  op_list.push_back(OpDesc);
 
-    it = dst_map.find("nodec1");
-    vector<desc_info> &vec1 = it->second;
-    dsc_info.targetname = "noder";
-    dsc_info.index = 0;
-    vec1.push_back(dsc_info);
-    SetTvmType(OpDesc);
-    SetAICoreOp(OpDesc);
-    SetPattern(OpDesc, "ElemWise");
+  it = dst_map.find("nodec1");
+  vector<desc_info> &vec1 = it->second;
+  dsc_info.targetname = "noder";
+  dsc_info.index = 0;
+  vec1.push_back(dsc_info);
+  SetTvmType(OpDesc);
+  SetAICoreOp(OpDesc);
+  SetPattern(OpDesc, "ElemWise");
 
-    // nodec5
-    filltensordesc(input_desc, 1, 16, 500, 500, DT_FLOAT16, FORMAT_NCHW);
-    filltensordesc(output_desc, 1, 16, 170, 170, DT_FLOAT16, FORMAT_NCHW);
-    src_name_list.clear();
-    dst_name_list.clear();
-    dst_name_list.push_back("nodec1");
-    input_desc_list.clear();
-    input_desc_list.push_back(input_desc);
-    output_desc_list.clear();
-    output_desc_list.push_back(output_desc);
-    OpDesc = CreateOpDefUbFusion("nodec5", "Data", src_name_list, dst_name_list, input_desc_list, output_desc_list);
-    ge::AttrUtils::SetListStr(OpDesc, OPDESC_DST_NAME, dst_name_list);
-    op_list.push_back(OpDesc);
+  // nodec5
+  filltensordesc(input_desc, 1, 16, 500, 500, DT_FLOAT16, FORMAT_NCHW);
+  filltensordesc(output_desc, 1, 16, 170, 170, DT_FLOAT16, FORMAT_NCHW);
+  src_name_list.clear();
+  dst_name_list.clear();
+  dst_name_list.push_back("nodec1");
+  input_desc_list.clear();
+  input_desc_list.push_back(input_desc);
+  output_desc_list.clear();
+  output_desc_list.push_back(output_desc);
+  OpDesc = CreateOpDefUbFusion("nodec5", "Data", src_name_list, dst_name_list, input_desc_list, output_desc_list);
+  ge::AttrUtils::SetListStr(OpDesc, OPDESC_DST_NAME, dst_name_list);
+  op_list.push_back(OpDesc);
 
-    it = dst_map.find("nodec5");
-    vector<desc_info> &vec2 = it->second;
-    dsc_info.targetname = "nodec1";
-    dsc_info.index = 0;
-    vec2.push_back(dsc_info);
-    SetTvmType(OpDesc);
-    SetAICoreOp(OpDesc);
-    SetPattern(OpDesc, "ElemWise");
+  it = dst_map.find("nodec5");
+  vector<desc_info> &vec2 = it->second;
+  dsc_info.targetname = "nodec1";
+  dsc_info.index = 0;
+  vec2.push_back(dsc_info);
+  SetTvmType(OpDesc);
+  SetAICoreOp(OpDesc);
+  SetPattern(OpDesc, "ElemWise");
 
-    // noder
-    filltensordesc(input_desc, 1, 16, 160, 160, DT_FLOAT16, FORMAT_NCHW);
-    filltensordesc(output_desc, 1, 16, 180, 180, DT_FLOAT16, FORMAT_NCHW);
-    src_name_list.clear();
-    src_name_list.push_back("nodec1");
-    dst_name_list.clear();
-    dst_name_list.push_back("nodee");
-    input_desc_list.clear();
-    input_desc_list.push_back(input_desc);
-    output_desc_list.clear();
-    output_desc_list.push_back(output_desc);
-    OpDesc = CreateOpDefUbFusion("noder", "noder", src_name_list, dst_name_list, input_desc_list, output_desc_list);
-    ge::AttrUtils::SetListStr(OpDesc, OPDESC_DST_NAME, dst_name_list);
-    ge::AttrUtils::SetListStr(OpDesc, OPDESC_SRC_NAME, src_name_list);
-    SetTvmType(OpDesc);
-    op_list.push_back(OpDesc);
+  // noder
+  filltensordesc(input_desc, 1, 16, 160, 160, DT_FLOAT16, FORMAT_NCHW);
+  filltensordesc(output_desc, 1, 16, 180, 180, DT_FLOAT16, FORMAT_NCHW);
+  src_name_list.clear();
+  src_name_list.push_back("nodec1");
+  dst_name_list.clear();
+  dst_name_list.push_back("nodee");
+  input_desc_list.clear();
+  input_desc_list.push_back(input_desc);
+  output_desc_list.clear();
+  output_desc_list.push_back(output_desc);
+  OpDesc = CreateOpDefUbFusion("noder", "noder", src_name_list, dst_name_list, input_desc_list, output_desc_list);
+  ge::AttrUtils::SetListStr(OpDesc, OPDESC_DST_NAME, dst_name_list);
+  ge::AttrUtils::SetListStr(OpDesc, OPDESC_SRC_NAME, src_name_list);
+  SetTvmType(OpDesc);
+  op_list.push_back(OpDesc);
 
-    it = dst_map.find("noder");
-    vector<desc_info> &vec3 = it->second;
-    dsc_info.targetname = "nodee";
-    dsc_info.index = 0;
-    vec3.push_back(dsc_info);
+  it = dst_map.find("noder");
+  vector<desc_info> &vec3 = it->second;
+  dsc_info.targetname = "nodee";
+  dsc_info.index = 0;
+  vec3.push_back(dsc_info);
 
-    it = src_map.find("noder");
-    vector<desc_info> &vec4 = it->second;
-    dsc_info.targetname = "nodec1";
-    dsc_info.index = 0;
-    vec4.push_back(dsc_info);
-    SetTvmType(OpDesc);
-    SetAICoreOp(OpDesc);
-    SetPattern(OpDesc, "ElemWise");
+  it = src_map.find("noder");
+  vector<desc_info> &vec4 = it->second;
+  dsc_info.targetname = "nodec1";
+  dsc_info.index = 0;
+  vec4.push_back(dsc_info);
+  SetTvmType(OpDesc);
+  SetAICoreOp(OpDesc);
+  SetPattern(OpDesc, "ElemWise");
 
-    // nodee
-    filltensordesc(input_desc, 1, 16, 160, 160, DT_FLOAT16, FORMAT_NCHW);
-    filltensordesc(input_desc1, 1, 16, 170, 170, DT_FLOAT16, FORMAT_NCHW);
-    filltensordesc(input_desc2, 1, 16, 180, 180, DT_FLOAT16, FORMAT_NCHW);
-    filltensordesc(output_desc, 1, 16, 190, 190, DT_FLOAT16, FORMAT_NCHW);
-    src_name_list.clear();
-    src_name_list.push_back("noder");
-    dst_name_list.clear();
-    dst_name_list.push_back("multiOutput");
-    input_desc_list.clear();
-    input_desc_list.push_back(input_desc);
-    input_desc_list.push_back(input_desc1);
-    input_desc_list.push_back(input_desc2);
-    output_desc_list.clear();
-    output_desc_list.push_back(output_desc);
-    OpDesc = CreateOpDefUbFusion("nodee", "nodee", src_name_list, dst_name_list, input_desc_list, output_desc_list);
-    ge::AttrUtils::SetListStr(OpDesc, OPDESC_DST_NAME, dst_name_list);
-    ge::AttrUtils::SetListStr(OpDesc, OPDESC_SRC_NAME, src_name_list);
+  // nodee
+  filltensordesc(input_desc, 1, 16, 160, 160, DT_FLOAT16, FORMAT_NCHW);
+  filltensordesc(input_desc1, 1, 16, 170, 170, DT_FLOAT16, FORMAT_NCHW);
+  filltensordesc(input_desc2, 1, 16, 180, 180, DT_FLOAT16, FORMAT_NCHW);
+  filltensordesc(output_desc, 1, 16, 190, 190, DT_FLOAT16, FORMAT_NCHW);
+  src_name_list.clear();
+  src_name_list.push_back("noder");
+  dst_name_list.clear();
+  dst_name_list.push_back("multiOutput");
+  input_desc_list.clear();
+  input_desc_list.push_back(input_desc);
+  input_desc_list.push_back(input_desc1);
+  input_desc_list.push_back(input_desc2);
+  output_desc_list.clear();
+  output_desc_list.push_back(output_desc);
+  OpDesc = CreateOpDefUbFusion("nodee", "nodee", src_name_list, dst_name_list, input_desc_list, output_desc_list);
+  ge::AttrUtils::SetListStr(OpDesc, OPDESC_DST_NAME, dst_name_list);
+  ge::AttrUtils::SetListStr(OpDesc, OPDESC_SRC_NAME, src_name_list);
 
-    SetTvmType(OpDesc);
-    op_list.push_back(OpDesc);
+  SetTvmType(OpDesc);
+  op_list.push_back(OpDesc);
 
-    it = src_map.find("nodee");
-    vector<desc_info> &vec5 = it->second;
-    dsc_info.targetname = "noder";
-    dsc_info.index = 2;
-    vec5.push_back(dsc_info);
+  it = src_map.find("nodee");
+  vector<desc_info> &vec5 = it->second;
+  dsc_info.targetname = "noder";
+  dsc_info.index = 2;
+  vec5.push_back(dsc_info);
 
-    it = dst_map.find("nodee");
-    vector<desc_info> &vec6 = it->second;
-    dsc_info.targetname = "multiOutput";
-    dsc_info.index = 0;
-    vec6.push_back(dsc_info);
-    SetTvmType(OpDesc);
-    SetAICoreOp(OpDesc);
-    SetPattern(OpDesc, "ElemWise");
+  it = dst_map.find("nodee");
+  vector<desc_info> &vec6 = it->second;
+  dsc_info.targetname = "multiOutput";
+  dsc_info.index = 0;
+  vec6.push_back(dsc_info);
+  SetTvmType(OpDesc);
+  SetAICoreOp(OpDesc);
+  SetPattern(OpDesc, "ElemWise");
 
-    // multi_output
-    filltensordesc(input_desc, 1, 16, 190, 190, DT_FLOAT16, FORMAT_NCHW);
-    filltensordesc(output_desc, 1, 16, 200, 200, DT_FLOAT16, FORMAT_NCHW);
-    filltensordesc(output_desc1, 1, 16, 201, 201, DT_FLOAT16, FORMAT_NCHW);
-    src_name_list.clear();
-    src_name_list.push_back("nodee");
-    dst_name_list.clear();
-    dst_name_list.push_back("nodec2");
-    dst_name_list.push_back("nodec4");
-    input_desc_list.clear();
-    input_desc_list.push_back(input_desc);
-    output_desc_list.clear();
-    output_desc_list.push_back(output_desc);
-    output_desc_list.push_back(output_desc1);
-    OpDesc = CreateOpDefUbFusion("multiOutput", "multiOutput", src_name_list, dst_name_list, input_desc_list, output_desc_list);
-    ge::AttrUtils::SetListStr(OpDesc, OPDESC_DST_NAME, dst_name_list);
-    ge::AttrUtils::SetListStr(OpDesc, OPDESC_SRC_NAME, src_name_list);
+  // multi_output
+  filltensordesc(input_desc, 1, 16, 190, 190, DT_FLOAT16, FORMAT_NCHW);
+  filltensordesc(output_desc, 1, 16, 200, 200, DT_FLOAT16, FORMAT_NCHW);
+  filltensordesc(output_desc1, 1, 16, 201, 201, DT_FLOAT16, FORMAT_NCHW);
+  src_name_list.clear();
+  src_name_list.push_back("nodee");
+  dst_name_list.clear();
+  dst_name_list.push_back("nodec2");
+  dst_name_list.push_back("nodec4");
+  input_desc_list.clear();
+  input_desc_list.push_back(input_desc);
+  output_desc_list.clear();
+  output_desc_list.push_back(output_desc);
+  output_desc_list.push_back(output_desc1);
+  OpDesc = CreateOpDefUbFusion("multiOutput", "multiOutput", src_name_list, dst_name_list, input_desc_list,
+                               output_desc_list);
+  ge::AttrUtils::SetListStr(OpDesc, OPDESC_DST_NAME, dst_name_list);
+  ge::AttrUtils::SetListStr(OpDesc, OPDESC_SRC_NAME, src_name_list);
 
-    SetTvmType(OpDesc);
-    op_list.push_back(OpDesc);
+  SetTvmType(OpDesc);
+  op_list.push_back(OpDesc);
 
-    it = dst_map.find("multiOutput");
-    vector<desc_info> &vec7 = it->second;
-    dsc_info.targetname = "nodec2";
-    dsc_info.index = 4;
-    vec7.push_back(dsc_info);
+  it = dst_map.find("multiOutput");
+  vector<desc_info> &vec7 = it->second;
+  dsc_info.targetname = "nodec2";
+  dsc_info.index = 4;
+  vec7.push_back(dsc_info);
 
-    dsc_info.targetname = "nodec4";
-    dsc_info.index = 0;
-    vec7.push_back(dsc_info);
+  dsc_info.targetname = "nodec4";
+  dsc_info.index = 0;
+  vec7.push_back(dsc_info);
 
-    it = src_map.find("multiOutput");
-    vector<desc_info> &vec8 = it->second;
-    dsc_info.targetname = "nodee";
-    dsc_info.index = 1;
-    vec8.push_back(dsc_info);
+  it = src_map.find("multiOutput");
+  vector<desc_info> &vec8 = it->second;
+  dsc_info.targetname = "nodee";
+  dsc_info.index = 1;
+  vec8.push_back(dsc_info);
 
-    SetTvmType(OpDesc);
-    SetAICoreOp(OpDesc);
-    set_pattern(OpDesc, "ElemWise");
+  SetTvmType(OpDesc);
+  SetAICoreOp(OpDesc);
+  set_pattern(OpDesc, "ElemWise");
 
-    // nodec2
-    filltensordesc(input_desc, 1, 16, 200, 200, DT_FLOAT16, FORMAT_NCHW);
-    filltensordesc(output_desc, 1, 16, 207, 207, DT_FLOAT16, FORMAT_NCHW);
-    src_name_list.clear();
-    src_name_list.push_back("multiOutput");
-    dst_name_list.clear();
-    dst_name_list.push_back("nodec3");
-    input_desc_list.clear();
-    input_desc_list.push_back(input_desc);
-    output_desc_list.clear();
-    output_desc_list.push_back(output_desc);
-    OpDesc = CreateOpDefUbFusion("nodec2", "nodec2", src_name_list, dst_name_list, input_desc_list, output_desc_list);
-    ge::AttrUtils::SetListStr(OpDesc, OPDESC_DST_NAME, dst_name_list);
-    ge::AttrUtils::SetListStr(OpDesc, OPDESC_SRC_NAME, src_name_list);
-    op_list.push_back(OpDesc);
+  // nodec2
+  filltensordesc(input_desc, 1, 16, 200, 200, DT_FLOAT16, FORMAT_NCHW);
+  filltensordesc(output_desc, 1, 16, 207, 207, DT_FLOAT16, FORMAT_NCHW);
+  src_name_list.clear();
+  src_name_list.push_back("multiOutput");
+  dst_name_list.clear();
+  dst_name_list.push_back("nodec3");
+  input_desc_list.clear();
+  input_desc_list.push_back(input_desc);
+  output_desc_list.clear();
+  output_desc_list.push_back(output_desc);
+  OpDesc = CreateOpDefUbFusion("nodec2", "nodec2", src_name_list, dst_name_list, input_desc_list, output_desc_list);
+  ge::AttrUtils::SetListStr(OpDesc, OPDESC_DST_NAME, dst_name_list);
+  ge::AttrUtils::SetListStr(OpDesc, OPDESC_SRC_NAME, src_name_list);
+  op_list.push_back(OpDesc);
 
-    it = src_map.find("nodec2");
-    vector<desc_info> &vec9 = it->second;
-    dsc_info.targetname = "multiOutput";
-    dsc_info.index = 0;
-    vec9.push_back(dsc_info);
+  it = src_map.find("nodec2");
+  vector<desc_info> &vec9 = it->second;
+  dsc_info.targetname = "multiOutput";
+  dsc_info.index = 0;
+  vec9.push_back(dsc_info);
 
-    dsc_info.targetname = "nodec3";
-    dsc_info.index = 1;
-    vec7.push_back(dsc_info);
+  dsc_info.targetname = "nodec3";
+  dsc_info.index = 1;
+  vec7.push_back(dsc_info);
 
+  SetTvmType(OpDesc);
+  SetAICoreOp(OpDesc);
+  set_pattern(OpDesc, "ElemWise");
 
-    SetTvmType(OpDesc);
-    SetAICoreOp(OpDesc);
-    set_pattern(OpDesc, "ElemWise");
+  // nodec3
+  filltensordesc(input_desc, 1, 16, 201, 201, DT_FLOAT16, FORMAT_NCHW);
+  filltensordesc(output_desc, 1, 16, 208, 208, DT_FLOAT16, FORMAT_NCHW);
+  src_name_list.clear();
+  src_name_list.push_back("nodec2");
+  dst_name_list.clear();
+  input_desc_list.clear();
+  input_desc_list.push_back(input_desc);
+  output_desc_list.clear();
+  output_desc_list.push_back(output_desc);
+  OpDesc = CreateOpDefUbFusion("nodec3", "nodec", src_name_list, dst_name_list, input_desc_list, output_desc_list);
+  ge::AttrUtils::SetListStr(OpDesc, OPDESC_SRC_NAME, src_name_list);
+  op_list.push_back(OpDesc);
 
-    // nodec3
-    filltensordesc(input_desc, 1, 16, 201, 201, DT_FLOAT16, FORMAT_NCHW);
-    filltensordesc(output_desc, 1, 16, 208, 208, DT_FLOAT16, FORMAT_NCHW);
-    src_name_list.clear();
-    src_name_list.push_back("nodec2");
-    dst_name_list.clear();
-    input_desc_list.clear();
-    input_desc_list.push_back(input_desc);
-    output_desc_list.clear();
-    output_desc_list.push_back(output_desc);
-    OpDesc = CreateOpDefUbFusion("nodec3", "nodec", src_name_list, dst_name_list, input_desc_list, output_desc_list);
-    ge::AttrUtils::SetListStr(OpDesc, OPDESC_SRC_NAME, src_name_list);
-    op_list.push_back(OpDesc);
+  it = src_map.find("nodec3");
+  vector<desc_info> &vec10 = it->second;
+  dsc_info.targetname = "nodec2";
+  dsc_info.index = 0;
+  vec10.push_back(dsc_info);
+  SetTvmType(OpDesc);
+  SetAICoreOp(OpDesc);
 
-    it = src_map.find("nodec3");
-    vector<desc_info> &vec10 = it->second;
-    dsc_info.targetname = "nodec2";
-    dsc_info.index = 0;
-    vec10.push_back(dsc_info);
-    SetTvmType(OpDesc);
-    SetAICoreOp(OpDesc);
+  // nodec4
+  filltensordesc(input_desc, 1, 16, 201, 201, DT_FLOAT16, FORMAT_NCHW);
+  filltensordesc(output_desc, 1, 16, 209, 209, DT_FLOAT16, FORMAT_NCHW);
+  src_name_list.clear();
+  src_name_list.push_back("multiOutput");
+  dst_name_list.clear();
+  input_desc_list.clear();
+  input_desc_list.push_back(input_desc);
+  output_desc_list.clear();
+  output_desc_list.push_back(output_desc);
+  OpDesc = CreateOpDefUbFusion("nodec4", "nodec", src_name_list, dst_name_list, input_desc_list, output_desc_list);
+  ge::AttrUtils::SetListStr(OpDesc, OPDESC_SRC_NAME, src_name_list);
+  op_list.push_back(OpDesc);
 
-    // nodec4
-    filltensordesc(input_desc, 1, 16, 201, 201, DT_FLOAT16, FORMAT_NCHW);
-    filltensordesc(output_desc, 1, 16, 209, 209, DT_FLOAT16, FORMAT_NCHW);
-    src_name_list.clear();
-    src_name_list.push_back("multiOutput");
-    dst_name_list.clear();
-    input_desc_list.clear();
-    input_desc_list.push_back(input_desc);
-    output_desc_list.clear();
-    output_desc_list.push_back(output_desc);
-    OpDesc = CreateOpDefUbFusion("nodec4", "nodec", src_name_list, dst_name_list, input_desc_list, output_desc_list);
-    ge::AttrUtils::SetListStr(OpDesc, OPDESC_SRC_NAME, src_name_list);
-    op_list.push_back(OpDesc);
+  it = src_map.find("nodec4");
+  vector<desc_info> &vec11 = it->second;
+  dsc_info.targetname = "multiOutput";
+  dsc_info.index = 0;
+  vec11.push_back(dsc_info);
+  SetTvmType(OpDesc);
+  SetAICoreOp(OpDesc);
+  set_pattern(OpDesc, "Elem");
 
-    it = src_map.find("nodec4");
-    vector<desc_info> &vec11 = it->second;
-    dsc_info.targetname = "multiOutput";
-    dsc_info.index = 0;
-    vec11.push_back(dsc_info);
-    SetTvmType(OpDesc);
-    SetAICoreOp(OpDesc);
-    set_pattern(OpDesc, "Elem");
+  cout << "=======================test pattern=============================" << endl;
 
-    cout << "=======================test pattern=============================" << endl;
-
-    CreateModelGraph(model_graph, op_list, src_map, dst_map);
-    std::shared_ptr<GraphComm> graph_comm_ptr = std::make_shared<GraphComm>("engineName");
-    graph_comm_ptr->Initialize();
-    std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr =
+  CreateModelGraph(model_graph, op_list, src_map, dst_map);
+  std::shared_ptr<GraphComm> graph_comm_ptr = std::make_shared<GraphComm>("engineName");
+  graph_comm_ptr->Initialize();
+  std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr =
       std::make_shared<FusionPriorityManager>("engineName", nullptr);
-    shared_ptr <BufferFusion> graph_builder(new BufferFusion(graph_comm_ptr,
-                                                             fusion_priority_mgr_ptr, nullptr));
-    graph_builder->SetEngineName(fe::AI_CORE_NAME);
-    graph_builder->MatchFusionPattern(*model_graph);
-    cout << "=======================graph=============================" << endl;
-    PrintGraph(model_graph);
-    int64_t scope_id1 = 0;
-    for (NodePtr node: model_graph->GetAllNodes()) {
+  shared_ptr<BufferFusion> graph_builder(new BufferFusion(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr));
+  graph_builder->SetEngineName(fe::AI_CORE_NAME);
+  EXPECT_EQ(graph_builder->MatchFusionPattern(*model_graph), fe::SUCCESS);
+  cout << "=======================graph=============================" << endl;
+  PrintGraph(model_graph);
+  int64_t scope_id1 = 0;
+  for (NodePtr node : model_graph->GetAllNodes()) {
     string pattern = "";
     GetPattern(node->GetOpDesc(), pattern);
     if (ScopeAllocator::GetScopeAttr(node->GetOpDesc(), scope_id1)) {
-    cout << "name: " << node->GetName().c_str() << "====scope_id: " << scope_id1 << "========type: "
-    << pattern << endl;
+      cout << "name: " << node->GetName().c_str() << "====scope_id: " << scope_id1 << "========type: " << pattern
+           << endl;
     } else {
-    cout << "name: " << node->GetName().c_str() << "=====no scope ID" << "=======type: " << pattern
-    << endl;
-}
-}
+      cout << "name: " << node->GetName().c_str() << "=====no scope ID" << "=======type: " << pattern << endl;
+    }
+  }
 }
 
 /*****************************************************
@@ -4155,10 +4152,10 @@ TEST_F(UBFUSION_UT, fusion_test_tefusion_bifurcated_with_circle_nesting2)
 
         // find sub-graphs that match UB fusion pattern
         //ComputeGraphPtr origin_graph_ptr = std::make_shared<ComputeGraph>(*model_graph);
-        sub_graph_optimizer_ptr->MatchFusionPatternFromGraph(*model_graph);
+        EXPECT_EQ(sub_graph_optimizer_ptr->MatchFusionPatternFromGraph(*model_graph), fe::SUCCESS);
 
         // create fused Graph, and merge matched sub-graphs into fusion ops
-        sub_graph_optimizer_ptr->BuildFusionGraph(*model_graph);
+        EXPECT_EQ(sub_graph_optimizer_ptr->BuildFusionGraph(*model_graph), fe::SUCCESS);
 
         uint32_t id = 0;
 
@@ -4270,6 +4267,7 @@ TEST_F(UBFUSION_UT, create_original_fusion_op_graph) {
 
   vector<ge::NodePtr> fus_nodelist;
   fus_nodelist.push_back(relu_node1);
+  EXPECT_EQ(fus_nodelist.size(), 1);
 
   std::shared_ptr<GraphComm> graph_comm_ptr = std::make_shared<GraphComm>(AI_CORE_NAME);
   std::unique_ptr<FusionGraphMerge> ub_fusion_graph_merge_ptr_ =
@@ -4280,6 +4278,7 @@ TEST_F(UBFUSION_UT, create_original_fusion_op_graph) {
 TEST_F(UBFUSION_UT, test_vector_core_buffer_fusion) {
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test");
   RunUbFusion(graph, fe::VECTOR_CORE_NAME);
+  EXPECT_EQ(graph->GetDirectNode().size(), 0);
 }
 
 TEST_F(UBFUSION_UT, test_get_fusion_nodes) {

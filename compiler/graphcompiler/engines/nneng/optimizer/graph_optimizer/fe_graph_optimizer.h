@@ -315,7 +315,8 @@ class FEGraphOptimizer : public ge::GraphOptimizer {
 
   static void SetSkpScopeAttr(const std::vector<ge::NodePtr> &match_nodes);
 
-  Status HeavyFormatPropagate(ge::ComputeGraph& graph, HeavyFormatPropagationPtr heavy_format_prop);
+  Status HeavyFormatPropagate(ge::ComputeGraph &graph, HeavyFormatPropagationPtr heavy_format_prop_ptr);
+
  private:
   // op info mgr
   FEOpsKernelInfoStorePtr ops_kernel_info_store_ptr_;

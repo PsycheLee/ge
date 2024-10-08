@@ -175,23 +175,4 @@ namespace fe {
     }
 
   };
-
-TEST_F(STEST_optimizer_fusion_bnhost_fusion_pass, test_bnhost_fusion_success) {
-ge::ComputeGraphPtr graph = CreateSucessGraph();
-
-//fe::HostBNFusionPass pass;
-//vector<fe::GraphPass *> passes = {&pass};
-//fe::Status status = fe::PassManager::Run(*graph, passes);
-//EXPECT_EQ(fe::SUCCESS, status);
-}
-TEST_F(STEST_optimizer_fusion_bnhost_fusion_pass, test_bnhost_fusion_success2) {
-ge::ComputeGraphPtr graph = CreateSucessGraph2();
-
-//fe::HostBNFusionPass pass;
-//vector<fe::GraphPass *> passes = {&pass};
-//fe::Status status = fe::PassManager::Run(*graph, passes);
-//EXPECT_EQ(fe::SUCCESS, status);
-}
-
-
 }

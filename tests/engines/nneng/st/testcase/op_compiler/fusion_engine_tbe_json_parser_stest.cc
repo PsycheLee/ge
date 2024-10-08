@@ -553,9 +553,10 @@ TEST_F(STEST_FE_TBE_JSON_PARSER, case_parse_tvm_wsp_mode_suc)
 }
 
 TEST_F(STEST_FE_TBE_JSON_PARSER, set_op_debug_config_env_coverage) {
-    OpDebugConfigParser op_debug_config_parser;
-    const std::string env = "aaaaaaaaa";
-    op_debug_config_parser.SetOpDebugConfigEnv(env);
+  OpDebugConfigParser op_debug_config_parser;
+  const std::string env = "aaaaaaaaa";
+  op_debug_config_parser.SetOpDebugConfigEnv(env);
+  EXPECT_EQ(op_debug_config_parser.op_debug_config_, "dump_bin,dump_cce,dump_loc,ccec_g");
 }
 
 TEST_F(STEST_FE_TBE_JSON_PARSER, test_dfx_options_case1) {

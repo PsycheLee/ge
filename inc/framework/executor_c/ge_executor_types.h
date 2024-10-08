@@ -12,7 +12,8 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <stdbool.h>
-#include "c_base_api.h"
+#include "mmpa_api.h"
+#include "vector.h"
 #if defined(__cplusplus)
 extern "C" {
 #endif

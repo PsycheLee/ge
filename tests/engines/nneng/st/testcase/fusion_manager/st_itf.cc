@@ -42,7 +42,12 @@ TEST_F(itfhandler_st, initialize_success)
   ret = Finalize();
   EXPECT_EQ(ret, SUCCESS);
   fe::InitPlatformInfo("Ascend910B1", true);
+  options["ge.bufferOptimize"] = "lx_optimize";
   ret = Initialize(options);
+  EXPECT_NE(ret, fe::SUCCESS);
+  options["ge.bufferOptimize"] = "l2_optimize";
+  ret = Initialize(options);
+  EXPECT_EQ(ret, fe::SUCCESS);
   map<string, OpsKernelInfoStorePtr> op_kern_infos;
   GetOpsKernelInfoStores(op_kern_infos);
   EXPECT_EQ(op_kern_infos.size(), 2);

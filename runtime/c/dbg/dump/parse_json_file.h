@@ -10,7 +10,6 @@
 #ifndef GE_EXECUTOR_C_DBG_PARSE_JSON_FILE_H_
 #define GE_EXECUTOR_C_DBG_PARSE_JSON_FILE_H_
 #include <stdbool.h>
-#include "vector.h"
 #include "json_parser.h"
 #include "framework/executor_c/ge_executor_types.h"
 #ifdef __cplusplus

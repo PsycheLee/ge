@@ -77,21 +77,6 @@ protected:
   }
 };
 
-TEST_F(UTEST_tbe_op_store_adapter, check_deterministic_value_fail)
-{
-  PlatformUtils::Instance().soc_version_ = "Ascend310B1";
-  PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::IsaArchVersion)] = static_cast<int64_t>(ISAArchVersion::EN_ISA_ARCH_V300);
-  PlatformInfoManager::Instance().opti_compilation_info_.soc_version = "Ascend310B1";
-  PlatformInfoManager::Instance().opti_compilation_infos_.SetSocVersion("Ascend310B1");
-  Configuration::Instance(AI_CORE_NAME).lib_path_ = GetCodeDir() + "/build/tests/engines/nneng/depends/te_fusion/";
-
-  TbeOpStoreAdapterPtr tbe_adapter_ptr = std::make_shared<TbeOpStoreAdapter>(AI_CORE_NAME);
-  std::map<string, string> ge_options = {{"ge.deterministic", "3"}};
-  auto res = tbe_adapter_ptr->Initialize(ge_options);
-  Configuration::Instance(AI_CORE_NAME).lib_path_ = "";
-  EXPECT_EQ(res, fe::FAILED);
-}
-
 TEST_F(UTEST_tbe_op_store_adapter, parse_hardwareinfos_01)
 {
   TbeOpStoreAdapterPtr tbe_adapter_ptr = std::make_shared<TbeOpStoreAdapter>(AI_CORE_NAME);

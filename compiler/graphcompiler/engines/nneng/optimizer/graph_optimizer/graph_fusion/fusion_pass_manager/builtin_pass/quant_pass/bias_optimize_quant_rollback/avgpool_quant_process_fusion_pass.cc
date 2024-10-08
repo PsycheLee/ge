@@ -135,9 +135,8 @@ bool AvgPoolQuantProcessFusionPass::SetQuantProcessModeFromStridesKsizeDataforma
     return true;
   }
 
-  bool AicoreSupport = true;
   FE_INT64_MULCHECK(ksizeH, ksizeW);
-  AicoreSupport = (ksizeH * ksizeW <= kAvgKernelSizeHMulW) || (ksizeH < kAvgKernelSize && ksizeW < kAvgKernelSize);
+  bool AicoreSupport = (ksizeH * ksizeW <= kAvgKernelSizeHMulW) || (ksizeH < kAvgKernelSize && ksizeW < kAvgKernelSize);
   if (!AicoreSupport) {
     FE_LOGI("aicore is not support,QUANT_ROLLBACK");
     quant_process_mode = QuantProcessMode::QUANT_ROLLBACK;
@@ -232,11 +231,11 @@ Status AvgPoolQuantProcessFusionPass::GetQuantProcessMode(ge::NodePtr &quant_nod
     quant_process_mode = QuantProcessMode::QUANT_ROLLBACK;
     return SUCCESS;
   }
-  int32_t index_ci;
+
   ge::OpDescPtr op_desc_ptr = quant_node->GetOpDesc();
   auto input_shape = op_desc_ptr->MutableInputDesc(0)->MutableShape();
   ge::Format input_format = static_cast<ge::Format>(ge::GetPrimaryFormat(op_desc_ptr->GetInputDescPtr(0)->GetFormat()));
-  index_ci = GetAxisIndexByFormat(input_format, "C");
+  int32_t index_ci = GetAxisIndexByFormat(input_format, "C");
   if (index_ci < 0) {
     REPORT_FE_ERROR("[GraphOpt][AvgPolQntPcsFus][GetQntPcsMode] Can not get C index of format [%s]",
                     ge::TypeUtils::FormatToSerialString(input_format).c_str());

@@ -363,14 +363,10 @@ bool GraphMatcher::MatchOriginNodeInputs(FusionRuleNodePtr rule_node, NodePtr gr
   }
   // The rest of the graph anchors should not have predecessors.
   for (size_t idx = rule_data_anchors.size(); idx < graph_data_anchors.size(); idx++) {
-    ge::InDataAnchorPtr graph_anchor = graph_data_anchors.at(idx);
-    if (graph_anchor != nullptr) {
-      auto peer_anchor = graph_anchor->GetPeerOutAnchor();
-      if (peer_anchor != nullptr) {
-        FE_LOGW("Some input anchors in graph have no corresponding rules, rule[%s], rule node[%s].",
-                rule_->GetRuleName().c_str(), rule_node->GetNodeName().c_str());
-        return false;
-      }
+    if (graph_data_anchors.at(idx) != nullptr && graph_data_anchors.at(idx)->GetPeerOutAnchor() != nullptr) {
+      FE_LOGW("Some input anchors in graph have no corresponding rules, rule[%s], rule node[%s].",
+              rule_->GetRuleName().c_str(), rule_node->GetNodeName().c_str());
+      return false;
     }
   }
   return true;

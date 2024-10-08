@@ -269,5 +269,6 @@ TEST_F(op_info_common_st, copy_weight_attr_to_placeholder_test) {
   op_desc->SetOutputOffset(std::vector<int64_t>{4});
   ge::ComputeGraphPtr compute_graph = std::make_shared<ge::ComputeGraph>("default");
   ge::NodePtr node = compute_graph->AddNode(op_desc);
+  EXPECT_EQ(compute_graph->GetDirectNode().size(), 1);
   fe::CopyWeightAttrToPlaceHolder(node);
 }

@@ -168,23 +168,20 @@ WeightCompressType WeightCompressJudge::CompareCompressType(const ge::NodePtr &w
   }
   ge::GeTensorPtr weight_tensor = weights[0];
   if (weight_tensor == nullptr) {
-    FE_LOGW("Node[%s, %s]: the weight tensor is nullptr.", weight_node->GetName().c_str(),
-            weight_node->GetType().c_str());
+    FE_LOGW("Node[%s, %s]: the weight tensor is nullptr.", weight_node->GetNamePtr(), weight_node->GetTypePtr());
     return WeightCompressType::DISABLE_COMPRESS;
   }
   char *weight_data = const_cast<char *>(reinterpret_cast<const char *>((weight_tensor->GetData().data())));
   if (weight_data == nullptr) {
-    FE_LOGW("Node[%s, %s]: the weight data is nullptr.", weight_node->GetName().c_str(),
-            weight_node->GetType().c_str());
+    FE_LOGW("Node[%s, %s]: the weight data is nullptr.", weight_node->GetNamePtr(), weight_node->GetTypePtr());
     return WeightCompressType::DISABLE_COMPRESS;
   }
 
   size_t weight_size = weight_tensor->GetData().size();
-  FE_LOGD("Node[%s, %s]: the weight size is %zu.", weight_node->GetName().c_str(), weight_node->GetType().c_str(),
-          weight_size);
+  FE_LOGD("Node[%s, %s]: the weight size is %zu.", weight_node->GetNamePtr(), weight_node->GetTypePtr(), weight_size);
   if (weight_size == 0 || weight_size % FRACTAL_SIZE_MIN != 0) {
-    FE_LOGW("Node[%s, %s]: the weight data is empty or is not multiple of 512.", weight_node->GetName().c_str(),
-            weight_node->GetType().c_str());
+    FE_LOGW("Node[%s, %s]: the weight data is empty or is not multiple of 512.", weight_node->GetNamePtr(),
+            weight_node->GetTypePtr());
     return WeightCompressType::DISABLE_COMPRESS;
   }
 

@@ -17,6 +17,11 @@
 #include "graph_optimizer/graph_optimize_register_error_codes.h"
 #include "graph/compute_graph.h"
 
+void from_json(const nlohmann::json& json_value, rtSmData_t& rtSmData);
+void from_json(const nlohmann::json& json_value, rtSmDesc_t& rtSmDesc);
+void to_json(nlohmann::json& json_value, const rtSmData_t& rtSmData);
+void to_json(nlohmann::json& json_value, const rtSmDesc_t& rtSmDesc);
+
 namespace fe {
 using ToOpStructPtr = std::shared_ptr<fe::ToOpStruct_t>;
 using L2FusionInfoPtr = std::shared_ptr<fe::TaskL2FusionInfo_t>;
@@ -59,12 +64,6 @@ void SetL2FusionInfoToNode(ge::OpDescPtr &op_desc_ptr, L2FusionInfoPtr &l2_fusio
 void SetStridedInfoToNode(ge::OpDescPtr& op_desc_ptr, ToOpStructPtr& strided_info_ptr,
                           const string& pointer_key, const string& json_key);
 
-void to_json(nlohmann::json& json_value, const rtSmData_t& rtSmData);
-
-void to_json(nlohmann::json& json_value, const rtSmDesc_t& rtSmDesc);
-
-void to_json(nlohmann::json& json_value, const rtSmData_t& rtSmData);
-
 void to_json(nlohmann::json& json_value, const InputReduceInfo& input_reduce_info);
 
 void to_json(nlohmann::json& json_value, const OutputReduceInfo& output_reduce_info);
@@ -85,13 +84,7 @@ void to_json(nlohmann::json& json_value, const OpCalcInfo& op_calc_info);
 
 void to_json(nlohmann::json& json_value, const TaskL2FusionInfo_t& task_l2_fusion_info);
 
-void to_json(nlohmann::json& json_value, const rtSmDesc_t& rtSmDesc);
-
 void to_json(nlohmann::json& json_value, const L2FusionData_t& l2_fusion_data);
-
-void from_json(const nlohmann::json& json_value, rtSmData_t& rtSmData);
-
-void from_json(const nlohmann::json& json_value, rtSmDesc_t& rtSmDesc);
 
 void from_json(const nlohmann::json& json_value, L2FusionData_t& l2_fusion_data);
 
@@ -105,8 +98,6 @@ void from_json(const nlohmann::json& json_value, OpCalcInfo& op_calc_info);
 
 void from_json(const nlohmann::json& json_value, OutputReduceInfo& output_reduce_info);
 
-void from_json(const nlohmann::json& json_value, rtSmData_t& rtSmData);
-
 void from_json(const nlohmann::json& json_value, fe_sm_desc_t& fe_sm_desc);
 
 void from_json(const nlohmann::json& json_value, AxisSplitMap& axis_split_map);
@@ -114,8 +105,6 @@ void from_json(const nlohmann::json& json_value, AxisSplitMap& axis_split_map);
 void from_json(const nlohmann::json& json_value, InputSplitInfo& input_split_info);
 
 void from_json(const nlohmann::json& json_value, TaskL2FusionInfo_t& task_l2_fusion_info);
-
-void from_json(const nlohmann::json& json_value, rtSmDesc_t& rtSmDesc);
 
 void from_json(const nlohmann::json& json_value, OutputSplitInfo& output_split_info);
 } // namespace fe

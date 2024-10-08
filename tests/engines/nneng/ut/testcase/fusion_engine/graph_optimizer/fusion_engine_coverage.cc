@@ -69,6 +69,7 @@ TEST_F(UTestFusionEngineCoverage, coverage5_1_option) {
 
   vector<ge::NodePtr> fusionNodes;
   pass.BiasOptimize(*(graph.get()), node, node, node, fusionNodes);
+  EXPECT_EQ(fusionNodes.size(), 0);
 }
 
 TEST_F(UTestFusionEngineCoverage, coverage6) {
@@ -80,47 +81,82 @@ TEST_F(UTestFusionEngineCoverage, coverage6) {
   vector<std::pair<int64_t, int64_t>> range_value_not_empty(8, {1, 1});
   vector<std::pair<int64_t, int64_t>> nd_range_value_not_empty(8, {1, 2});
 
-  RangeTransferAccordingToFormat::GetNCHWRangeByAxisValue(new_range, impl_type, range_value, nd_range_value);
+  EXPECT_EQ(RangeTransferAccordingToFormat::GetNCHWRangeByAxisValue(new_range, impl_type, range_value, nd_range_value),
+            fe::SUCCESS);
 
-  RangeTransferAccordingToFormat::GetNHWCRangeByAxisValue(new_range, impl_type, range_value, nd_range_value);
+  EXPECT_EQ(RangeTransferAccordingToFormat::GetNHWCRangeByAxisValue(new_range, impl_type, range_value, nd_range_value),
+            fe::SUCCESS);
 
-  RangeTransferAccordingToFormat::GetNHWCRangeByAxisValue(new_range, impl_type, range_value_not_empty, nd_range_value);
+  EXPECT_EQ(RangeTransferAccordingToFormat::GetNHWCRangeByAxisValue(new_range, impl_type, range_value_not_empty,
+                                                                    nd_range_value),
+            fe::SUCCESS);
 
-  RangeTransferAccordingToFormat::GetC1HWC0RangeByAxisValue(new_range, impl_type, range_value_not_empty, nd_range_value);
+  EXPECT_EQ(RangeTransferAccordingToFormat::GetC1HWC0RangeByAxisValue(new_range, impl_type, range_value_not_empty,
+                                                                      nd_range_value),
+            fe::SUCCESS);
 
-  RangeTransferAccordingToFormat::GetNC1HWC0RangeByAxisValue(new_range, impl_type, range_value, nd_range_value);
+  EXPECT_EQ(
+      RangeTransferAccordingToFormat::GetNC1HWC0RangeByAxisValue(new_range, impl_type, range_value, nd_range_value),
+      fe::SUCCESS);
 
-  RangeTransferAccordingToFormat::GetC1HWC0RangeByAxisValue(new_range, impl_type, range_value, nd_range_value);
+  EXPECT_EQ(
+      RangeTransferAccordingToFormat::GetC1HWC0RangeByAxisValue(new_range, impl_type, range_value, nd_range_value),
+      fe::SUCCESS);
 
-  RangeTransferAccordingToFormat::GetFzRangeByAxisValue(new_range, impl_type, range_value, nd_range_value);
+  EXPECT_EQ(RangeTransferAccordingToFormat::GetFzRangeByAxisValue(new_range, impl_type, range_value, nd_range_value),
+            fe::SUCCESS);
 
-  RangeTransferAccordingToFormat::GetFzRangeByAxisValue(new_range, impl_type, range_value_not_empty, nd_range_value);
+  EXPECT_EQ(RangeTransferAccordingToFormat::GetFzRangeByAxisValue(new_range, impl_type, range_value_not_empty,
+                                                                  nd_range_value),
+            fe::SUCCESS);
 
-  RangeTransferAccordingToFormat::GetFzRangeByAxisValue(new_range, impl_type, range_value_not_empty, nd_range_value_not_empty);
+  EXPECT_EQ(RangeTransferAccordingToFormat::GetFzRangeByAxisValue(new_range, impl_type, range_value_not_empty,
+                                                                  nd_range_value_not_empty),
+            fe::SUCCESS);
 
-  RangeTransferAccordingToFormat::GetFzC04RangeByAxisValue(new_range, impl_type, range_value, nd_range_value);
+  EXPECT_EQ(RangeTransferAccordingToFormat::GetFzC04RangeByAxisValue(new_range, impl_type, range_value, nd_range_value),
+            fe::SUCCESS);
 
-  RangeTransferAccordingToFormat::GetHWCNRangeByAxisValue(new_range, impl_type, range_value, nd_range_value);
+  EXPECT_EQ(RangeTransferAccordingToFormat::GetHWCNRangeByAxisValue(new_range, impl_type, range_value, nd_range_value),
+            fe::SUCCESS);
 
-  RangeTransferAccordingToFormat::GetHWCNRangeByAxisValue(new_range, impl_type, range_value_not_empty, nd_range_value);
+  EXPECT_EQ(RangeTransferAccordingToFormat::GetHWCNRangeByAxisValue(new_range, impl_type, range_value_not_empty,
+                                                                    nd_range_value),
+            fe::SUCCESS);
 
-  RangeTransferAccordingToFormat::GetCHWNRangeByAxisValue(new_range, impl_type, range_value, nd_range_value);
+  EXPECT_EQ(RangeTransferAccordingToFormat::GetCHWNRangeByAxisValue(new_range, impl_type, range_value, nd_range_value),
+            fe::SUCCESS);
 
-  RangeTransferAccordingToFormat::GetCHWNRangeByAxisValue(new_range, impl_type, range_value_not_empty, nd_range_value);
+  EXPECT_EQ(RangeTransferAccordingToFormat::GetCHWNRangeByAxisValue(new_range, impl_type, range_value_not_empty,
+                                                                    nd_range_value),
+            fe::SUCCESS);
 
-  RangeTransferAccordingToFormat::GetC1HWNCoC0RangeByAxisValue(new_range, impl_type, range_value, nd_range_value);
+  EXPECT_EQ(
+      RangeTransferAccordingToFormat::GetC1HWNCoC0RangeByAxisValue(new_range, impl_type, range_value, nd_range_value),
+      fe::SUCCESS);
 
-  RangeTransferAccordingToFormat::GetC1HWNCoC0RangeByAxisValue(new_range, impl_type, range_value_not_empty, nd_range_value);
+  EXPECT_EQ(RangeTransferAccordingToFormat::GetC1HWNCoC0RangeByAxisValue(new_range, impl_type, range_value_not_empty,
+                                                                         nd_range_value),
+            fe::SUCCESS);
 
-  RangeTransferAccordingToFormat::GetNzRangeByAxisValue(new_range, impl_type, range_value, nd_range_value);
+  EXPECT_EQ(RangeTransferAccordingToFormat::GetNzRangeByAxisValue(new_range, impl_type, range_value, nd_range_value),
+            fe::SUCCESS);
 
-  RangeTransferAccordingToFormat::GetNzRangeByAxisValue(new_range, impl_type, range_value, range_value_not_empty);
+  EXPECT_EQ(
+      RangeTransferAccordingToFormat::GetNzRangeByAxisValue(new_range, impl_type, range_value, range_value_not_empty),
+      fe::SUCCESS);
 
-  RangeTransferAccordingToFormat::GetNDC1HWC0RangeByAxisValue(new_range, impl_type, range_value, range_value_not_empty);
+  EXPECT_EQ(RangeTransferAccordingToFormat::GetNDC1HWC0RangeByAxisValue(new_range, impl_type, range_value,
+                                                                        range_value_not_empty),
+            fe::SUCCESS);
 
-  RangeTransferAccordingToFormat::GetFz3DRangeByAxisValue(new_range, impl_type, range_value, range_value_not_empty);
+  EXPECT_EQ(
+      RangeTransferAccordingToFormat::GetFz3DRangeByAxisValue(new_range, impl_type, range_value, range_value_not_empty),
+      fe::SUCCESS);
 
-  RangeTransferAccordingToFormat::GetFz3DTransposeRangeByAxisValue(new_range, impl_type, range_value, range_value_not_empty);
+  EXPECT_EQ(RangeTransferAccordingToFormat::GetFz3DTransposeRangeByAxisValue(new_range, impl_type, range_value,
+                                                                             range_value_not_empty),
+            fe::SUCCESS);
 
   RangeTransferAccordingToFormat::GetFznRNNRangeByAxisValue(new_range, impl_type, range_value, range_value_not_empty);
 
@@ -131,14 +167,12 @@ TEST_F(UTestFusionEngineCoverage, coverage6) {
   ge::Format new_format = old_format;
   ge::DataType current_data_type = ge::DT_UNDEFINED;
   int64_t op_impl_type = 1;
-  RangeAndFormat range_and_format_info = {old_shape, old_range, new_range,
-                                       old_format, new_format, current_data_type,
-                                       op_impl_type};
+  RangeAndFormat range_and_format_info = {old_shape,  old_range,         new_range,   old_format,
+                                          new_format, current_data_type, op_impl_type};
   RangeTransferAccordingToFormat::GetRangeAccordingToFormat(range_and_format_info);
 
-  RangeAndFormat range_and_format_info1 = {old_shape, old_range, new_range,
-                                       ge::FORMAT_NC1HWC0, ge::FORMAT_NC1HWC0,
-                                       current_data_type, op_impl_type};
+  RangeAndFormat range_and_format_info1 = {old_shape,          old_range,         new_range,   ge::FORMAT_NC1HWC0,
+                                           ge::FORMAT_NC1HWC0, current_data_type, op_impl_type};
   RangeTransferAccordingToFormat::GetRangeAccordingToFormat(range_and_format_info1);
 }
 
@@ -151,14 +185,12 @@ TEST_F(UTestFusionEngineCoverage, coverage8) {
   ge::DataType current_data_type = ge::DT_UNDEFINED;
   int64_t group_count = 0;
   ge::GeShape new_shape;
-  ShapeAndFormat format_info = {old_shape, new_shape, old_format, new_format,
-                               current_data_type, group_count};
-  GetShapeAccordingToFormat(format_info);
+  ShapeAndFormat format_info = {old_shape, new_shape, old_format, new_format, current_data_type, group_count};
+  EXPECT_EQ(GetShapeAccordingToFormat(format_info), fe::SUCCESS);
 
-  ShapeAndFormat format_info1 = {old_shape, new_shape, ge::FORMAT_NC1HWC0,
-                               ge::FORMAT_NC1HWC0, current_data_type,
-                               group_count};
-  GetShapeAccordingToFormat(format_info1);
+  ShapeAndFormat format_info1 = {old_shape,          new_shape,         ge::FORMAT_NC1HWC0,
+                                 ge::FORMAT_NC1HWC0, current_data_type, group_count};
+  EXPECT_EQ(GetShapeAccordingToFormat(format_info1), fe::SUCCESS);
 }
 
 TEST_F(UTestFusionEngineCoverage, coverage9) {
@@ -196,25 +228,27 @@ TEST_F(UTestFusionEngineCoverage, coverage9) {
   InputOrOutputInfoPtr input_or_output_info;
   uint32_t dtype_and_format_size_of_first_input;
   OpPattern op_pattern = OP_PATTERN_BROADCAST;
-  constructor.InitDtypeByPattern(map_info, input_or_output_info,
-                                 dtype_and_format_size_of_first_input, op_pattern);
+  EXPECT_EQ(
+      constructor.InitDtypeByPattern(map_info, input_or_output_info, dtype_and_format_size_of_first_input, op_pattern),
+      fe::FAILED);
 }
 
 TEST_F(UTestFusionEngineCoverage, axis_util_01) {
   int64_t c0 = 16;
-  vector<int64_t> dim_vec = {3,4,5,6,7,8,9,10};
-  vector<int64_t> axis_value = {3,4,5,6,7,8,9,10};
+  vector<int64_t> dim_vec = {3, 4, 5, 6, 7, 8, 9, 10};
+  vector<int64_t> axis_value = {3, 4, 5, 6, 7, 8, 9, 10};
   vector<int64_t> nd_value;
-  AxisUtil::GetAxisValueByOriginFormat(ge::FORMAT_NHWC, dim_vec, c0, axis_value, nd_value);
+  EXPECT_EQ(AxisUtil::GetAxisValueByOriginFormat(ge::FORMAT_NHWC, dim_vec, c0, axis_value, nd_value), fe::SUCCESS);
 
-  AxisUtil::GetAxisValueByOriginFormat(ge::FORMAT_CHWN, dim_vec, c0, axis_value, nd_value);
+  EXPECT_EQ(AxisUtil::GetAxisValueByOriginFormat(ge::FORMAT_CHWN, dim_vec, c0, axis_value, nd_value), fe::SUCCESS);
 
-  AxisUtil::GetAxisValueByOriginFormat(ge::FORMAT_NC1HWC0, dim_vec, c0, axis_value, nd_value);
+  EXPECT_EQ(AxisUtil::GetAxisValueByOriginFormat(ge::FORMAT_NC1HWC0, dim_vec, c0, axis_value, nd_value), fe::SUCCESS);
 
-  AxisUtil::GetAxisValueByOriginFormat(ge::FORMAT_FRACTAL_Z, dim_vec, c0, axis_value, nd_value);
+  EXPECT_EQ(AxisUtil::GetAxisValueByOriginFormat(ge::FORMAT_FRACTAL_Z, dim_vec, c0, axis_value, nd_value), fe::SUCCESS);
 
-  AxisUtil::GetAxisValueByOriginFormat(ge::FORMAT_DHWNC, dim_vec, c0, axis_value, nd_value);
+  EXPECT_EQ(AxisUtil::GetAxisValueByOriginFormat(ge::FORMAT_DHWNC, dim_vec, c0, axis_value, nd_value), fe::SUCCESS);
 }
+
 TEST_F(UTestFusionEngineCoverage, axis_util_02) {
   ge::OpDescPtr op_desc_ptr = std::make_shared<OpDesc>("test", "testop");
   ge::GeShape shape({1, 1, 1, 1});
@@ -235,20 +269,4 @@ TEST_F(UTestFusionEngineCoverage, axis_util_03) {
   ge::AttrUtils::SetBool(*op_desc_ptr.get(), "noop_with_empty_axes", true);
   AxisUtil::GetOriginAxisAttribute(*op_desc_ptr.get(), shape, axis_index_vec);
   EXPECT_GE(axis_index_vec.size(), 0);
-}
-
-TEST_F(UTestFusionEngineCoverage, CheckTwoTransOpDescMergable_01) {
-  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test_graph");
-  ge::OpDescPtr src_op_desc_ptr = std::make_shared<OpDesc>("reshape1", "Reshape");
-  ge::NodePtr node = graph->AddNode(src_op_desc_ptr);
-  ge::OpDescPtr dst_op_desc_ptr = std::make_shared<OpDesc>("reshape2", "Reshape");
-  ge::GeShape shape({1, 1, -1, -1});
-  GeTensorDesc tensor_desc(shape, ge::FORMAT_NCHW, ge::DT_FLOAT);
-  src_op_desc_ptr->AddInputDesc(tensor_desc);
-  dst_op_desc_ptr->AddInputDesc(tensor_desc);
-  src_op_desc_ptr->AddOutputDesc(tensor_desc);
-  dst_op_desc_ptr->AddOutputDesc(tensor_desc);
-  TransNodeMerging trans_merge;
-  // bool res = trans_merge.CheckTwoTransOpDescMergable(node, dst_op_desc_ptr, {});
-  // EXPECT_GE(res, false);
 }

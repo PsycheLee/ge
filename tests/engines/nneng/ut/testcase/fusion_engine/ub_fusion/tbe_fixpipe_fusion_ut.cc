@@ -927,7 +927,7 @@ TEST_F(FIXPIPE_UB_UNITTEST, pass_case6) {
       cycle_detector, buffer_fusion_optimizer);
   tbe_ub_fusion_pass->AddPass("TbeFixPipeFusionPass", AI_CORE_NAME, fixpipeubfusion, UB_FUSION);
 
-  tbe_ub_fusion_pass->Run(*graph_out);
+  EXPECT_EQ(tbe_ub_fusion_pass->Run(*graph_out), fe::SUCCESS);
   std::cout << "fixpipe_test : after fusion " << std::endl;
   DumpTestGraph(graph_out);
 }

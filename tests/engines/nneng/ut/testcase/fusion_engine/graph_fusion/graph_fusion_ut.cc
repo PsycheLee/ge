@@ -188,8 +188,8 @@ std::vector<FusionPassOrRule> SortGraphFusionFun() {
 
 TEST_F(GRAPH_FUSION_UT, converage_03) {
   int32_t priority = CUSTOM_CFG_DOWN_PRIORITY_MIN;
-  fusion_priority_mgr_->AdjustDownStagePriority(priority);
-  fusion_priority_mgr_->GetRealPriority(RESERVED_FOR_DOWN_PRIORITY + 1);
+  EXPECT_EQ(fusion_priority_mgr_->AdjustDownStagePriority(priority), 12000);
+  EXPECT_EQ(fusion_priority_mgr_->GetRealPriority(RESERVED_FOR_DOWN_PRIORITY + 1), 1);
 }
 
 class TestPass : public PatternFusionBasePass {
@@ -489,10 +489,10 @@ TEST_F(GRAPH_FUSION_UT, converage_08) {
 }
 
 TEST_F(GRAPH_FUSION_UT, converage_09) {
-  fusion_pass_mgr_->Initialize(AI_CORE_NAME);
+  EXPECT_EQ(fusion_pass_mgr_->Initialize(AI_CORE_NAME), fe::SUCCESS);
   fusion_pass_mgr_->Finalize();
 
-  fusion_pass_mgr_->Initialize(VECTOR_CORE_NAME);
+  EXPECT_EQ(fusion_pass_mgr_->Initialize(VECTOR_CORE_NAME), fe::SUCCESS);
   fusion_pass_mgr_->Finalize();
 }
 
@@ -508,7 +508,7 @@ TEST_F(GRAPH_FUSION_UT, converage_09_1) {
   Configuration::Instance(VECTOR_CORE_NAME).content_map_[VECTOR_CORE_CONFIG_KEY_BUILTIN_PASS_FILE] =
       GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/graph_optimizer/graph_fusion/pass_fusion_manager/libops_fusion_pass_aicore.so";
 
-  fusion_pass_mgr_->Initialize(AI_CORE_NAME);
+  EXPECT_EQ(fusion_pass_mgr_->Initialize(AI_CORE_NAME), fe::SUCCESS);
   fusion_pass_mgr_->Finalize();
 }
 
@@ -524,7 +524,7 @@ TEST_F(GRAPH_FUSION_UT, converage_09_2) {
   Configuration::Instance(VECTOR_CORE_NAME).content_map_[VECTOR_CORE_CONFIG_KEY_BUILTIN_PASS_FILE] =
       GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/graph_optimizer/graph_fusion/pass_fusion_manager/libops_fusion_pass_aicore.so";
 
-  fusion_pass_mgr_->Initialize(VECTOR_CORE_NAME);
+  EXPECT_EQ(fusion_pass_mgr_->Initialize(VECTOR_CORE_NAME), fe::SUCCESS);
   fusion_pass_mgr_->Finalize();
 }
 
@@ -542,7 +542,7 @@ TEST_F(GRAPH_FUSION_UT, converage_09_3) {
 
   Configuration::Instance(AI_CORE_NAME).lib_path_ =
       GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/l2_optimizer/plugin/opskernel/";
-  fusion_pass_mgr_->Initialize(AI_CORE_NAME);
+  EXPECT_EQ(fusion_pass_mgr_->Initialize(AI_CORE_NAME), fe::SUCCESS);
   fusion_pass_mgr_->Finalize();
 }
 
@@ -560,7 +560,7 @@ TEST_F(GRAPH_FUSION_UT, converage_09_4) {
 
   Configuration::Instance(VECTOR_CORE_NAME).lib_path_ =
       GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/l2_optimizer/plugin/opskernel/";
-  fusion_pass_mgr_->Initialize(VECTOR_CORE_NAME);
+  EXPECT_EQ(fusion_pass_mgr_->Initialize(VECTOR_CORE_NAME), fe::SUCCESS);
   fusion_pass_mgr_->Finalize();
 }
 
@@ -580,7 +580,7 @@ TEST_F(GRAPH_FUSION_UT, converage_10) {
   NodeTypeMapPtr node_type_map = std::make_shared<NodeTypeMap>(node_map);
   info->node_type_map = node_type_map;
   graph->SetExtAttr("NodeMapInfo", info);
-  fe::GraphNodeMapUtil::ReCreateNodeTypeMapInGraph(*graph);
+  EXPECT_EQ(fe::GraphNodeMapUtil::ReCreateNodeTypeMapInGraph(*graph), fe::SUCCESS);
 }
 
 TEST_F(GRAPH_FUSION_UT, converage_11) {
@@ -627,9 +627,11 @@ TEST_F(GRAPH_FUSION_UT, converage_13) {
   ge::AttrUtils::SetInt(op, ge::ATTR_NAME_PARENT_NODE_INDEX, 0);
   auto node = graph->AddNode(op);
   FeGraphUtils::IsNodeSpecificType(types, node, matched);
+  EXPECT_EQ(matched, false);
   (void)ge::AttrUtils::SetStr(*graph, ge::ATTR_NAME_SESSION_GRAPH_ID, "session_graph_id_100");
   std::string graph_id = "";
   FeGraphUtils::GetGraphIdFromAttr(*graph, graph_id);
+  EXPECT_EQ(graph_id, "graph_id_100");
 }
 
 TEST_F(GRAPH_FUSION_UT, converage_19) {

@@ -589,8 +589,8 @@ Status AutoTheadTaskBuilder::GenSubGraphTaskDef(std::vector<ge::NodePtr> &memset
   }
   for (auto &sub_node : sub_graph_nodes) {
     TaskBuilderType task_builder_type;
-    Status status1 = GetNodeContextTypeByNode(sub_node, task_builder_type);
-    if (status1 != SUCCESS) {
+    status = GetNodeContextTypeByNode(sub_node, task_builder_type);
+    if (status != SUCCESS) {
       return FAILED;
     }
     FFTSPlusTaskBuilderPtr task_builder = GetTaskBuilder(task_builder_type);

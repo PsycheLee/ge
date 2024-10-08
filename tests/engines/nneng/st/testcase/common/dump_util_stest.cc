@@ -83,6 +83,7 @@ TEST_F(STEST_dump_util_stest, dump_op_info)
     tbe_op_tensor.SetValidShape(slice_shape);
     tbe_op_tensor.SetSliceOffset(offset);
     tensors.push_back(tbe_op_tensor);
+    EXPECT_EQ(tensors.size(), 1);
     tbe_op_param.SetTensors(tensors);
     puts.push_back(tbe_op_param);
     op_info.SetInputs(puts);
@@ -105,6 +106,7 @@ TEST_F(STEST_dump_util_stest, dump_l1_info)
     lx_info->slice_output_offset = {{2,2,2,2}};
     op_desc->SetExtAttr(ge::ATTR_NAME_L1_FUSION_EXTEND_PTR, lx_info);
     ge::NodePtr node = graph->AddNode(op_desc);
+    EXPECT_EQ(graph.get(), node->GetOwnerComputeGraph().get());
     DumpL1Attr(node.get());
 }
 
@@ -123,6 +125,7 @@ TEST_F(STEST_dump_util_stest, dump_l2_info)
     lx_info->slice_output_offset = {{2,2,2,2}};
     op_desc->SetExtAttr(ATTR_NAME_L2_FUSION_EXTEND_PTR, lx_info);
     ge::NodePtr node = graph->AddNode(op_desc);
+    EXPECT_EQ(graph.get(), node->GetOwnerComputeGraph().get());
     DumpL2Attr(node.get());
 }
 
