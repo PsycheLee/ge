@@ -175,6 +175,56 @@ TEST_F(UTEST_dump_op, launch_dump_op_input) {
   free(addr_out);
 }
 
+TEST_F(UTEST_dump_op, launch_dump_op_with_invalid_input) {
+  DumpOp dump_op;
+  DumpProperties dump_properties;
+
+  OpDescPtr op_desc = std::make_shared<ge::OpDesc>("conv", "conv");
+  op_desc->SetStreamId(0);
+  op_desc->SetId(0);
+
+  op_desc->SetWorkspace({});
+  op_desc->SetWorkspaceBytes({});
+  op_desc->SetInputOffset({100, 200});
+  op_desc->SetOutputOffset({100, 200});
+
+  GeTensorDesc tensor0(GeShape(), FORMAT_RESERVED, DT_UNDEFINED);
+  ge::AttrUtils::SetStr(tensor0, ATTR_DATA_DUMP_REF, "conv:input:1");
+  ge::AttrUtils::SetBool(tensor0, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, true);
+  op_desc->AddInputDesc(tensor0);
+  op_desc->AddInputDesc(tensor0);
+
+  GeTensorDesc tensor1(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  ge::AttrUtils::SetStr(tensor1, ATTR_DATA_DUMP_REF, "conv:input:2");
+  ge::AttrUtils::SetBool(tensor1, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, true);
+  op_desc->AddInputDesc(tensor1);
+  op_desc->AddInputDesc(tensor1);
+
+  std::set<std::string> temp;
+  dump_properties.model_dump_properties_map_.emplace("model1", temp);
+  dump_properties.enable_dump_ = "1";
+  dump_properties.dump_mode_ = "input";
+  dump_op.SetDynamicModelInfo("model1", "model2", 1);
+
+  std::vector<uintptr_t> input_addrs;
+  std::vector<uintptr_t> output_addrs;
+  int64_t *addr_in0 = nullptr;
+  int64_t *addr_in1 = (int64_t *)malloc(1024);
+  int64_t *addr_out = (int64_t *)malloc(1024);
+  input_addrs.push_back(reinterpret_cast<uintptr_t>(addr_in0));
+  input_addrs.push_back(reinterpret_cast<uintptr_t>(addr_in1));
+  output_addrs.push_back(reinterpret_cast<uintptr_t>(addr_out));
+  dump_op.SetDumpInfo(dump_properties, op_desc, input_addrs, output_addrs, nullptr);
+  auto ret = dump_op.LaunchDumpOp(false);
+  EXPECT_EQ(ret, ge::SUCCESS);
+
+  toolkit::aicpu::dump::Task task;
+  EXPECT_EQ(dump_op.DumpInput(task, op_desc, input_addrs), ge::SUCCESS);
+
+  free(addr_in1);
+  free(addr_out);
+}
+
 TEST_F(UTEST_dump_op, launch_dump_op_output) {
   DumpOp dump_op;
   DumpProperties dump_properties;

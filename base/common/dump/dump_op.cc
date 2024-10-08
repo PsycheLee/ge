@@ -171,36 +171,34 @@ Status DumpOp::DumpOutput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_
 
 Status DumpOp::DumpInput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_desc,
                          const std::vector<uintptr_t> &addrs, bool ffts_flag) const {
-  const auto &input_descs = op_desc->GetAllInputsDesc();
-  GELOGI("Start dump input in Launch dump op, input_descs %u, addr size %u.", input_descs.size(), addrs.size());
-  size_t addr_id = 0UL;
-  size_t i = 0UL;
-  while ((i < input_descs.size()) && (addr_id < addrs.size())) {
-    GELOGI("[Dumper] Node name %s, input_descs %zu, addr %zu", op_desc->GetName().c_str(), i, addr_id);
-    if (input_descs.at(i).GetShape().IsUnknownShape()) {
-      i++;
+  GeTensorDescPtr input_descs;
+  GELOGI("Start dump input in Launch dump op %s, input_descs size %zu, addr size %zu.", op_desc->GetName().c_str(),
+    op_desc->GetAllInputsSize(), addrs.size());
+  for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); i++) {
+    GELOGI("[Dumper] Node name %s, input_descs id %zu", op_desc->GetName().c_str(), i);
+    input_descs = op_desc->MutableInputDesc(static_cast<uint32_t>(i));
+    if ((input_descs == nullptr) || (input_descs->GetShape().IsUnknownShape())) {
       continue;
     }
-    if (!ffts_flag && addrs[addr_id] == reinterpret_cast<uintptr_t>(nullptr)) {
-      GELOGW("[Dumper] Node name %s, addr_id is %zu, input addrs size is %zu", op_desc->GetName().c_str(), addr_id,
+    if ((i > addrs.size()) || (!ffts_flag && addrs[i] == reinterpret_cast<uintptr_t>(nullptr))) {
+      GELOGW("[Dumper] Node name %s, addr_id is %zu, input addrs size is %zu", op_desc->GetName().c_str(), i,
              addrs.size());
-      addr_id++;
       continue;
     }
     toolkit::aicpu::dump::Input input;
-    input.set_data_type(static_cast<int32_t>(DataTypeUtil::GetIrDataType(input_descs.at(i).GetDataType())));
-    input.set_format(static_cast<int32_t>(input_descs.at(i).GetFormat()));
+    input.set_data_type(static_cast<int32_t>(DataTypeUtil::GetIrDataType(input_descs->GetDataType())));
+    input.set_format(static_cast<int32_t>(input_descs->GetFormat()));
 
     GELOGD("Get op[%s:%s] input_desc[shape:%s, original shape:%s]", op_desc->GetNamePtr(), op_desc->GetTypePtr(),
-           input_descs.at(i).GetShape().ToString().c_str(), input_descs.at(i).GetOriginShape().ToString().c_str());
-    for (const int64_t dim : input_descs.at(i).GetShape().GetDims()) {
+           input_descs->GetShape().ToString().c_str(), input_descs->GetOriginShape().ToString().c_str());
+    for (const int64_t dim : input_descs->GetShape().GetDims()) {
       input.mutable_shape()->add_dim(static_cast<uint64_t>(dim));
     }
-    for (const int64_t dim : input_descs.at(i).GetOriginShape().GetDims()) {
+    for (const int64_t dim : input_descs->GetOriginShape().GetDims()) {
       input.mutable_origin_shape()->add_dim(static_cast<uint64_t>(dim));
     }
     int64_t input_size = 0;
-    if (TensorUtils::GetTensorSizeInBytes(input_descs.at(i), input_size) != SUCCESS) {
+    if (TensorUtils::GetTensorSizeInBytes(*input_descs, input_size) != SUCCESS) {
       GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Get][TensorSize]Failed, input %zu, node %s(%s)",
              i, op_desc->GetName().c_str(), op_desc->GetType().c_str());
       REPORT_CALL_ERROR("E19999", "Get input %zu tensor size of node %s(%s) failed",
@@ -209,13 +207,11 @@ Status DumpOp::DumpInput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_d
     }
     GELOGD("Get input size in launch dump op is %ld.", input_size);
     input.set_size(static_cast<uint64_t>(input_size));
-    GELOGD("[Dumper] Node [%s] input %zu addr is %p.", op_desc->GetName().c_str(), addr_id, addrs[addr_id]);
-    input.set_address(static_cast<uint64_t>(addrs[addr_id]));
+    GELOGD("[Dumper] Node [%s] input %zu addr is %p.", op_desc->GetName().c_str(), i, addrs[i]);
+    input.set_address(static_cast<uint64_t>(addrs[i]));
     input.set_offset(std::numeric_limits<uint64_t>::max());
-    input.set_addr_type(GetAddrType(task, input_descs.at(i)));
+    input.set_addr_type(GetAddrType(task, *input_descs));
     task.mutable_input()->Add(std::move(input));
-    addr_id++;
-    i++;
   }
   return SUCCESS;
 }
