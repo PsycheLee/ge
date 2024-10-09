@@ -25,7 +25,7 @@ class CpuTasks {
   static Status CheckSupportExceptionNotify();
  private:
   static Status CheckAicpuTsKernelSupported(const std::string &kernel_name, bool &is_supported);
-  static Status ExecuteKernel(const std::string &kernel_name, const std::vector<uint8_t> &args);
+  static Status ExecuteKernel(const std::string &kernel_name, std::vector<uint8_t> &args);
 };
 }  // namespace ge
 

@@ -28,12 +28,12 @@ constexpr int32_t kClearTypeStop = 1;
 constexpr int32_t kClearTypeClear = 2;
 }  // namespace
 
-Status CpuTasks::ExecuteKernel(const std::string &kernel_name, const std::vector<uint8_t> &args) {
+Status CpuTasks::ExecuteKernel(const std::string &kernel_name, std::vector<uint8_t> &args) {
   rtStream_t stream = nullptr;
   GE_CHK_RT_RET(rtStreamCreate(&stream, kDefaultPriority));
   GE_MAKE_GUARD_RTSTREAM(stream);
   rtArgsEx_t args_info = {};
-  args_info.args = const_cast<void *>(static_cast<const void *>(args.data()));
+  args_info.args = static_cast<void *>(args.data());
   args_info.argsSize = static_cast<uint32_t>(args.size());
   GE_CHK_RT_RET(rtCpuKernelLaunchWithFlag(nullptr,
       kernel_name.c_str(), kKernelBlockDim, &args_info, nullptr, stream, RT_KERNEL_DEFAULT));

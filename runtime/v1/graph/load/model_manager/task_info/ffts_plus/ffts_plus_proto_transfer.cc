@@ -159,6 +159,12 @@ Status FftsPlusProtoTransfer::Transfer(const OpDescPtr &op_desc, const domi::Fft
     GELOGI("Init ctx begin, node %s, args_base=0x%lx, ctx_num=%d", op_desc->GetName().c_str(), args_base_, ctx_num);
     GE_CHK_STATUS_RET_NOLOG(InitFftsPlusCtx(ffts_plus_task_def, desc_buf, ctx_num));
   }
+
+  if (op_desc->HasAttr(ATTR_NAME_ALIAS_ENGINE_NAME) && (ctx_num == 1)) {
+    const domi::FftsPlusCtxDef &ctx_def = ffts_plus_task_def.ffts_plus_ctx(0);
+    ffts_plus_sqe->subType = static_cast<uint8_t>(ctx_def.context_type());
+  }
+
   return SUCCESS;
 }
 

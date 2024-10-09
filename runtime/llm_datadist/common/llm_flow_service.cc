@@ -11,6 +11,8 @@
 
 namespace llm {
 namespace {
+constexpr int64_t kMillsToMicros = 1000;
+
 void AddFuncDef(FlowNodeDef &flow_node_def,
                 const std::string &func_name,
                 std::vector<uint32_t> input_indices,
@@ -515,7 +517,7 @@ ge::Status LlmFlowService::PullCache(int64_t cache_id,
   req_info->batch_index = pull_cache_param.batch_index;
   req_info->block_len = pull_cache_param.size > 0 ? static_cast<uint64_t>(pull_cache_param.size) : 0UL;
   req_info->block_count = static_cast<uint32_t>(pull_cache_param.decoder_blocks.size());
-  req_info->timeout = sync_kv_wait_time_;
+  req_info->timeout = sync_kv_wait_time_ * kMillsToMicros;
   for (uint32_t i = 0U; i < req_info->block_count; ++i) {
     req_info->block_indices[i] = pull_cache_param.decoder_blocks[i];
   }

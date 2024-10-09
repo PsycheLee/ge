@@ -150,7 +150,7 @@ ge::graphStatus ModelV2Executor::SpecifyArgsInputs(const ModelExecuteArg &arg, s
   return ge::GRAPH_SUCCESS;
 }
 
-ge::Status ModelV2Executor::InitRtVarManager(const ModelLoadArg &load_arg) {
+ge::Status ModelV2Executor::InitRtVarManager(const ModelLoadArg &load_arg) const {
   RtSession *rt_session = load_arg.rt_session;
   if (rt_session != nullptr) {
     if (load_session_id_ != std::numeric_limits<uint64_t>::max()) {
