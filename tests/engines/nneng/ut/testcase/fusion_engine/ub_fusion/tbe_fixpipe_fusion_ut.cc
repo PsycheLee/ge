@@ -790,7 +790,8 @@ TEST_F(FIXPIPE_UB_UNITTEST, pass_case2) {
 
 TEST_F(FIXPIPE_UB_UNITTEST, pass_case3) {
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
-  PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::IsaArchVersion)] = static_cast<int64_t>(ISAArchVersion::EN_ISA_ARCH_V300);
+  PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::IsaArchVersion)] =
+      static_cast<int64_t>(ISAArchVersion::EN_ISA_ARCH_V300);
   PlatformInfoManager::Instance().opti_compilation_info_.soc_version = "Ascend310B1";
   PlatformInfoManager::Instance().opti_compilation_infos_.SetSocVersion("Ascend310B1");
 
@@ -802,8 +803,7 @@ TEST_F(FIXPIPE_UB_UNITTEST, pass_case3) {
       std::make_shared<FusionPriorityManager>("engineName", nullptr);
   std::vector<BufferFusionInfo> sorted_buffer_fusion_vec = SortedBufferFusionFun();
   fusion_priority_mgr_ptr->sorted_buffer_fusion_vec_ = sorted_buffer_fusion_vec;
-  shared_ptr <BufferFusion> graph_builder(new BufferFusion(graph_comm_ptr,
-                                                           fusion_priority_mgr_ptr, nullptr));
+  shared_ptr<BufferFusion> graph_builder(new BufferFusion(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr));
 
   graph_builder->engine_name_ = fe::AI_CORE_NAME;
   graph_builder->MatchFusionPatternFromGraph(*graph);
@@ -817,16 +817,16 @@ TEST_F(FIXPIPE_UB_UNITTEST, pass_case3) {
     cerr << "id:" << id << endl;
     uint32_t scope_id = 0;
     cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
-    cerr << "name:" <<  node->GetName() << endl;
+    cerr << "name:" << node->GetName() << endl;
     if (node->GetOpDesc()->GetType() == "Mul" && node->GetName() == "muladd") {
       find = 1;
     }
     if (AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
       cerr << "scope id : " << scope_id << endl;
     }
-      id++;
+    id++;
   }
-  EXPECT_EQ(find, 1);
+  EXPECT_TRUE(find == 1);
 
   PlatformInfoManager::Instance().opti_compilation_info_.soc_version = "Ascend310";
   PlatformInfoManager::Instance().opti_compilation_infos_.SetSocVersion("Ascend310");
@@ -836,7 +836,8 @@ TEST_F(FIXPIPE_UB_UNITTEST, pass_case3) {
 TEST_F(FIXPIPE_UB_UNITTEST, weight_is_c04) {
   PlatformUtils::Instance().soc_version_ = "Ascend310B1";
   PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::SupportFixpipe)] = 1;
-  PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::IsaArchVersion)] = static_cast<int64_t>(ISAArchVersion::EN_ISA_ARCH_V300);
+  PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::IsaArchVersion)] =
+      static_cast<int64_t>(ISAArchVersion::EN_ISA_ARCH_V300);
   PlatformInfoManager::Instance().opti_compilation_info_.soc_version = "Ascend310B1";
   PlatformInfoManager::Instance().opti_compilation_infos_.SetSocVersion("Ascend310B1");
 
@@ -856,24 +857,23 @@ TEST_F(FIXPIPE_UB_UNITTEST, weight_is_c04) {
   std::shared_ptr<GraphComm> graph_comm_ptr = std::make_shared<GraphComm>("engineName");
   graph_comm_ptr->Initialize();
   std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr =
-          std::make_shared<FusionPriorityManager>("engineName", nullptr);
+      std::make_shared<FusionPriorityManager>("engineName", nullptr);
   std::shared_ptr<FusionCycleDetector> cycle_detector;
-  FE_MAKE_SHARED(cycle_detector = std::make_shared<FusionCycleDetector>(),);
+  FE_MAKE_SHARED(cycle_detector = std::make_shared<FusionCycleDetector>(), );
   BufferFusionOptimizerPtr buffer_fusion_optimizer = std::make_shared<BufferFusionOptimizer>();
   buffer_fusion_optimizer->Initialize(*graph_out);
   std::shared_ptr<BufferFusion> sub_graph_optimizer_ptr =
-          std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
-  std::shared_ptr<UbPassManager> tbe_ub_fusion_pass =
-          std::make_shared<UbPassManager>();
+      std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
+  std::shared_ptr<UbPassManager> tbe_ub_fusion_pass = std::make_shared<UbPassManager>();
 
   std::cout << "FIXPIPE_UB_ST UB fusion before" << std::endl;
   DumpTestGraph(graph_out);
 
   sub_graph_optimizer_ptr->engine_name_ = fe::AI_CORE_NAME;
   // find sub-graphs that match UB fusion pattern
-  BufferFusionPassRunner *fixpipeubfusion = new(std::nothrow) BufferFusionPassRunner(
-          "TbeFixPipeFusionPass", []() -> BufferFusionPassBase * { return new(std::nothrow) TbeFixPipeFusionPass(); },
-          cycle_detector, buffer_fusion_optimizer);
+  BufferFusionPassRunner *fixpipeubfusion = new (std::nothrow) BufferFusionPassRunner(
+      "TbeFixPipeFusionPass", []() -> BufferFusionPassBase * { return new (std::nothrow) TbeFixPipeFusionPass(); },
+      cycle_detector, buffer_fusion_optimizer);
   tbe_ub_fusion_pass->AddPass("TbeFixPipeFusionPass", AI_CORE_NAME, fixpipeubfusion, UB_FUSION);
   tbe_ub_fusion_pass->Run(*graph_out);
   std::cout << "fixpipe_test : after fusion " << std::endl;
@@ -888,7 +888,7 @@ TEST_F(FIXPIPE_UB_UNITTEST, weight_is_c04) {
       break;
     }
   }
-  EXPECT_EQ(find, 1);
+  EXPECT_TRUE(find == 1);
   PlatformUtils::Instance().soc_version_ = "Ascend310";
   PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::SupportFixpipe)] = 0;
 }

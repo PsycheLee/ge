@@ -497,7 +497,7 @@ TEST_F(UB_FUSION_UT_CONV_DEQUANT, conv_dequant) {
     }
     id++;
   }
-  EXPECT_EQ(find, 1);
+  EXPECT_TRUE(find == 1);
 }
 
 TEST_F(UB_FUSION_UT_CONV_DEQUANT, conv_bias_dequant) {
@@ -545,7 +545,7 @@ TEST_F(UB_FUSION_UT_CONV_DEQUANT, conv_bias_dequant) {
     }
     id++;
   }
-  EXPECT_EQ(find, 1);
+  EXPECT_TRUE(find == 1);
 }
 
 TEST_F(UB_FUSION_UT_CONV_DEQUANT, conv_conv_dequant) {
@@ -594,7 +594,7 @@ TEST_F(UB_FUSION_UT_CONV_DEQUANT, conv_conv_dequant) {
     }
     id++;
   }
-  EXPECT_EQ(find, 1);
+  EXPECT_TRUE(find == 1);
 }
 
 TEST_F(UB_FUSION_UT_CONV_DEQUANT, conv_dequant_leakyrelu) {
@@ -643,7 +643,7 @@ TEST_F(UB_FUSION_UT_CONV_DEQUANT, conv_dequant_leakyrelu) {
     }
     id++;
   }
-  EXPECT_EQ(find, 1);
+  EXPECT_TRUE(find == 1);
 }
 
 TEST_F(UB_FUSION_UT_CONV_DEQUANT, conv_dequant_prelu) {
@@ -692,5 +692,5 @@ TEST_F(UB_FUSION_UT_CONV_DEQUANT, conv_dequant_prelu) {
     }
     id++;
   }
-  EXPECT_EQ(find, 1);
+  EXPECT_TRUE(find == 1);
 }

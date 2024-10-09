@@ -1365,18 +1365,13 @@ TEST_F(FormatDtypeSelectorManagerSTest, converage_02) {
       std::make_shared<FormatDtypeOpCustomizeSelector>(AI_CORE_NAME);
   auto op_desc = std::make_shared<OpDesc>("test", "Test");
   FormatDtypeInfo format_dtype_info;
-  format_dtype_info.format_map = {
-      {"test", {ge::FORMAT_NCHW}}
-  };
+  format_dtype_info.format_map = {{"test", {ge::FORMAT_NCHW}}};
 
-  format_dtype_info.sub_format_map = {
-      {"test", {1}}
-  };
+  format_dtype_info.sub_format_map = {{"test", {1}}};
 
-  format_dtype_info.data_type_map = {
-      {"test", {ge::DT_FLOAT}}
-  };
-  customize_selector_ptr->SaveDynamicFormatDtype(format_dtype_info, op_desc);
+  format_dtype_info.data_type_map = {{"test", {ge::DT_FLOAT}}};
+  Status ret = customize_selector_ptr->SaveDynamicFormatDtype(format_dtype_info, op_desc);
+  EXPECT_EQ(ret, fe::SUCCESS);
 }
 
 TEST_F(FormatDtypeSelectorManagerSTest, get_reduce_new_format_dtype_test) {

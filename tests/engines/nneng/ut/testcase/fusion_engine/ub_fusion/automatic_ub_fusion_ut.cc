@@ -1409,7 +1409,6 @@ TEST_F(UB_FUSION_UT_AUTO_FUSION, complex_07) {
   EXPECT_EQ(fusion_node_count, 1);
 }
 
-
 TEST_F(UB_FUSION_UT_AUTO_FUSION, complex_08) {
   ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test");
   BuildGraph_11(graph);
@@ -1426,8 +1425,7 @@ TEST_F(UB_FUSION_UT_AUTO_FUSION, complex_08) {
   for (auto &node : graph->GetDirectNode()) {
     node_count++;
     uint32_t scope_id = 0;
-    cerr << "name: " << node->GetName() << ", type:"
-         << node->GetOpDesc()->GetType() << endl;
+    cerr << "name: " << node->GetName() << ", type:" << node->GetOpDesc()->GetType() << endl;
 
     if (ge::AttrUtils::GetInt(node->GetOpDesc(), SCOPE_ID_ATTR, scope_id)) {
       cerr << "scope id : " << scope_id << endl;
@@ -1437,9 +1435,8 @@ TEST_F(UB_FUSION_UT_AUTO_FUSION, complex_08) {
       fusion_node_count++;
     }
   }
-  EXPECT_EQ(node_count, 7);
-  EXPECT_EQ(fusion_node_count, 0);
-
+  EXPECT_TRUE(node_count == 7);
+  EXPECT_TRUE(fusion_node_count == 0);
 }
 
 TEST_F(UB_FUSION_UT_AUTO_FUSION, complex_09) {

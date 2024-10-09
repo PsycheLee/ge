@@ -918,4 +918,5 @@ TEST_F(STEST_TbeTaskBuilderAdapter, AppendGlobalData) {
   vector<void *> device_addrs;
 
   tbe_task_builder_adapter->AppendGlobalData(device_addrs);
+  EXPECT_EQ(device_addrs.size(), 1);
 }
