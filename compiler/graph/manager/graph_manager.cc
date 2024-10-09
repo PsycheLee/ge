@@ -1206,12 +1206,16 @@ Status GraphManager::SetFrozenInputAttrs(const FlowModelPtr &flow_root_model, co
     const auto &input_desc = op_desc->GetInputDesc(0);
     const auto &input_shape = input_desc.GetShape().GetDims();
     GE_ASSERT_TRUE(AttrUtils::SetListInt(op_desc, "storage_shape", input_shape), "Set storage_shape attr failed.");
-    GE_ASSERT_TRUE(AttrUtils::SetListInt(op_desc, "origin_shape", input_shape), "Set origin_shape attr failed.");
+    const auto &org_input_shape = input_desc.GetOriginShape().GetDims();
+    GE_ASSERT_TRUE(AttrUtils::SetListInt(op_desc, "origin_shape", org_input_shape), "Set origin_shape attr failed.");
     const auto &data_type = input_desc.GetDataType();
     GE_ASSERT_TRUE(AttrUtils::SetDataType(op_desc, "dtype", data_type), "Set data type attr failed.");
-    GELOGI("Set attrs fro frozen input node[%s], addr[%lu], len[%lu], shape[%s] datatype[%d].",
+    GELOGI("Set attrs for frozen input node[%s], addr[%lu], len[%lu], storage shape[%s], storage format[%d],"
+           " original shape[%s], original format[%d], datatype[%d].",
         node->GetName().c_str(), iter->second.first, iter->second.second,
-        input_desc.GetShape().ToString().c_str(), static_cast<int32_t>(data_type));
+        input_desc.GetShape().ToString().c_str(), static_cast<int32_t>(input_desc.GetFormat()),
+        input_desc.GetOriginShape().ToString().c_str(), static_cast<int32_t>(input_desc.GetOriginFormat()),
+        static_cast<int32_t>(data_type));
   }
   return SUCCESS;
 }

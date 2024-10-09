@@ -35,7 +35,7 @@ graphengine:
       - inc/framework/runtime/
       - runner/
       - runtime/heterogeneous
-      - runtime/llm_engine
+      - runtime/llm_datadist
       - runtime/stub
       - runtime/v2
       - third_party/inc/qos/
@@ -43,6 +43,7 @@ graphengine:
       - python/metadef_wrapper
       - parser/parser/
     unrelease:
+      - runtime/llm_datadist/llm_error_codes.cc
       - python/llm_wrapper/CMakeLists.txt
       - python/llm_wrapper/llm_wrapper.cc
       - python/metadef_wrapper/CMakeLists.txt

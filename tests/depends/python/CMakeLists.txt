@@ -12,6 +12,7 @@ set(LLM_ENGINE_WRAPPER_SRC_FILES
         "${AIR_CODE_DIR}/python/llm_wrapper/llm_tensor.cc"
         "${AIR_CODE_DIR}/python/llm_wrapper/llm_engine_wrapper.cc"
         "${AIR_CODE_DIR}/python/llm_wrapper/llm_datadist_wrapper.cc"
+        "${AIR_CODE_DIR}/python/llm_wrapper/llm_datadist_v2_wrapper.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/llm_ge_api.cc")
 
 add_library(llm_wrapper MODULE

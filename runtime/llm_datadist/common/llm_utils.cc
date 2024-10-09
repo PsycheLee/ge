@@ -651,4 +651,37 @@ std::string LLMUtils::AddModelPpClosure(const FlowGraphManager &flow_graph_manag
   pp.AddInvokedClosure(modelpp_depend_key.c_str(), invoke_prompt_modelpp);
   return modelpp_depend_key;
 }
+
+void LLMUtils::FindContiguousBlockIndexPair(const std::vector<std::pair<int64_t, int64_t>> &block_mapping,
+                                            std::vector<std::vector<std::pair<int64_t, int64_t>>> &result) {
+  const auto start = std::chrono::steady_clock::now();
+  if (block_mapping.empty()) {
+    return;
+  }
+  std::vector<std::pair<int64_t, int64_t>> current_group;
+  auto iter = block_mapping.begin();
+  current_group.push_back(*iter);
+  int64_t prev_key = iter->first;
+  int64_t prev_value = iter->second;
+  ++iter;
+
+  while (iter != block_mapping.end()) {
+    if ((iter->first == prev_key + 1) && (iter->second == prev_value + 1)) {
+      current_group.push_back(*iter);
+    } else {
+      result.push_back(current_group);
+      current_group.clear();
+      current_group.push_back(*iter);
+    }
+    prev_key = iter->first;
+    prev_value = iter->second;
+    ++iter;
+  }
+  if (!current_group.empty()) {
+    result.push_back(current_group);
+  }
+  const auto end = std::chrono::steady_clock::now();
+  GELOGI("[LlmPerf] find contiguous block index pair cost time:%zu us",
+         std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
+}
 }  // namespace llm

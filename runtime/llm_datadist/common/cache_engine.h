@@ -35,10 +35,6 @@ class CacheEngine {
   }
 
  private:
-  ge::Status SwapInBlocks(const std::vector<uintptr_t> &src_addrs, const std::vector<uintptr_t> &dst_addrs,
-                          const uint64_t block_size, const std::vector<std::pair<int64_t, int64_t>> &block_mapping);
-  ge::Status SwapOutBlocks(const std::vector<uintptr_t> &src_addrs, const std::vector<uintptr_t> &dst_addrs,
-                           const uint64_t block_size, const std::vector<std::pair<int64_t, int64_t>> &block_mapping);
   std::mutex mu_;
   std::atomic_int64_t cache_id_gen_{1};
   LlmFlowService *llm_flow_service_;

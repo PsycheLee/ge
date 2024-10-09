@@ -161,8 +161,14 @@ TEST_F(UtestGeAipp, test_Validate_Params) {
 
   AippOp aipp_op;
   domi::AippOpParams params;
-  params.set_aipp_mode(domi::AippOpParams::undefined);
+  int32_t val = 10;
+  ::domi::AippOpParams_AippMode *value = (::domi::AippOpParams_AippMode *)(&val);
+  params.set_aipp_mode(*value);
   auto ret = aipp_op.ValidateParams();
+  ASSERT_EQ(ret, PARAM_INVALID);
+
+  params.set_aipp_mode(domi::AippOpParams::undefined);
+  ret = aipp_op.ValidateParams();
   ASSERT_EQ(ret, PARAM_INVALID);
 
   AippOp aipp_op1;

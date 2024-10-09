@@ -119,6 +119,9 @@ class LLMUtils {
                                        const int32_t device_id, const int64_t cluster_id, ge::dflow::FunctionPp &pp);
 
   static ge::Status ParserDeviceId(const std::map<ge::AscendString, ge::AscendString> &options, int32_t &device_id);
+
+  static void FindContiguousBlockIndexPair(const std::vector<std::pair<int64_t, int64_t>> &block_mapping,
+                                           std::vector<std::vector<std::pair<int64_t, int64_t>>> &result);
 };
 template <typename T>
 std::string ToString(const std::vector<std::vector<T>> &v) {

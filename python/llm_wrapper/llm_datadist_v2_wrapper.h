@@ -1,0 +1,58 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef CANN_GRAPH_ENGINE_PYTHON_LLM_WRAPPER_LLM_DATADIST_V2_WRAPPER_H
+#define CANN_GRAPH_ENGINE_PYTHON_LLM_WRAPPER_LLM_DATADIST_V2_WRAPPER_H
+
+#include <pybind11/numpy.h>
+#include "llm_datadist_v2.h"
+#include "llm_datadist_wrapper.h"
+
+namespace llm {
+
+class LLMDataDistV2Wrapper {
+ public:
+  static ge::Status Init(uint64_t cluster_id, const std::map<std::string, std::string> &options);
+
+  static void Finalize();
+
+  static std::pair<ge::Status, uint64_t> Link(const std::map<uint64_t, uint32_t> &cluster2rank,
+                                              std::string &rank_table);
+
+  static ge::Status Unlink(uint64_t comm_id);
+
+  static std::pair<ge::Status, uint32_t> QueryRegisterMemStatus(uint64_t comm_id);
+
+  static std::pair<ge::Status, CacheTuple> RegisterCache(const CacheDescTuple &cache_desc,
+                                                         const std::vector<uintptr_t> &tensor_addrs,
+                                                         const std::vector<CacheKeyTuple> &cache_keys = {});
+
+  static std::pair<ge::Status, CacheTuple> AllocateCache(const CacheDescTuple &cache_desc,
+                                                         const std::vector<CacheKeyTuple> &cache_keys);
+
+  static ge::Status DeallocateCache(int64_t cache_id);
+
+  static ge::Status PullCache(int64_t cache_id, const CacheKeyTuple &cache_key,
+                              const PullCacheParamTuple &pull_cache_param);
+
+  static ge::Status CopyCache(CopyCacheParamTuple copy_cache_param);
+
+  static ge::Status RemoveCacheKey(const CacheKeyTuple &cache_key_tuple);
+
+  static ge::Status SwapBlocks(const CacheTuple &src, const CacheTuple &dst, uint64_t block_size, uint32_t type,
+                               const std::vector<std::pair<int64_t, int64_t>> &block_mapping);
+
+  static ge::Status CheckCapacity(const size_t seq_len);
+
+ private:
+  static std::unique_ptr<LLMDataDistV2> llm_data_dist;
+};
+}  // namespace llm
+
+#endif  // D_CANN_GRAPH_ENGINE_PYTHON_LLM_WRAPPER_LLM_DATADIST_V2_WRAPPER_H

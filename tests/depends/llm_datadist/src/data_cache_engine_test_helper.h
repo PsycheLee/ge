@@ -1,0 +1,228 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef CANN_GRAPH_ENGINE_TESTS_DEPENDS_LLM_ENGINE_DATA_CACHE_ENGINE_TEST_HELPER_H_
+#define CANN_GRAPH_ENGINE_TESTS_DEPENDS_LLM_ENGINE_DATA_CACHE_ENGINE_TEST_HELPER_H_
+
+#include <gtest/gtest.h>
+#include <numeric>
+#include "v2/data_cache_engine.h"
+#include "depends/mmpa/src/mmpa_stub.h"
+#include "depends/runtime/src/runtime_stub.h"
+
+namespace llm {
+class HcclApiStub {
+ public:
+  HcclApiStub() = default;
+  virtual ~HcclApiStub() = default;
+  static HcclApiStub &GetInstance();
+
+  virtual HcclResult HcclRegisterMem(HcclComm comm,
+                                     uint32_t remoteRank,
+                                     int type,
+                                     void *addr,
+                                     uint64_t size,
+                                     HcclMemDesc *desc);
+  virtual HcclResult HcclDeregisterMem(HcclComm comm, HcclMemDesc *desc);
+  virtual HcclResult HcclExchangeMemDesc(HcclComm comm, uint32_t remoteRank, HcclMemDescs *local, int timeout,
+                                         HcclMemDescs *remote, uint32_t *actualNum);
+  virtual HcclResult HcclEnableMemAccess(HcclComm comm, HcclMemDesc *remoteDesc, HcclMem *remoteMem);
+  virtual HcclResult HcclDisableMemAccess(HcclComm comm, HcclMemDesc *remoteDesc);
+  virtual HcclResult HcclCommInitClusterInfoMem(const char *cluster, uint32_t rank, HcclComm *comm);
+  virtual HcclResult HcclCommDestroy(HcclComm comm);
+  virtual HcclResult HcclBatchPut(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
+                                  rtStream_t stream);
+  static void SetStub(std::unique_ptr<HcclApiStub> instance);
+
+ private:
+  static std::unique_ptr<HcclApiStub> instance_;
+};
+
+class MockMmpaForHcclApi : public ge::MmpaStubApiGe {
+ public:
+  static void Install() {
+    ge::MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHcclApi>());
+  }
+  static void Reset() {
+    ge::MmpaStub::GetInstance().Reset();
+  }
+
+  void *DlOpen(const char *file_name, int32_t mode) override;
+
+  void *DlSym(void *handle, const char *func_name) override;
+
+  int32_t DlClose(void *handle) override;
+
+ private:
+  static HcclResult HcclRegisterMem(HcclComm comm,
+                                    uint32_t remoteRank,
+                                    int type,
+                                    void *addr,
+                                    uint64_t size,
+                                    HcclMemDesc *desc) {
+    return HcclApiStub::GetInstance().HcclRegisterMem(comm, remoteRank, type, addr, size, desc);
+  }
+  static HcclResult HcclDeregisterMem(HcclComm comm, HcclMemDesc *desc) {
+    return HcclApiStub::GetInstance().HcclDeregisterMem(comm, desc);
+  }
+  static HcclResult HcclExchangeMemDesc(HcclComm comm, uint32_t remoteRank, HcclMemDescs *local, int timeout,
+                                        HcclMemDescs *remote, uint32_t *actualNum) {
+    return HcclApiStub::GetInstance().HcclExchangeMemDesc(comm, remoteRank, local, timeout, remote, actualNum);
+  }
+  static HcclResult HcclEnableMemAccess(HcclComm comm, HcclMemDesc *remoteDesc, HcclMem *remoteMem) {
+    return HcclApiStub::GetInstance().HcclEnableMemAccess(comm, remoteDesc, remoteMem);
+  }
+  static HcclResult HcclDisableMemAccess(HcclComm comm, HcclMemDesc *remoteDesc) {
+    return HcclApiStub::GetInstance().HcclDisableMemAccess(comm, remoteDesc);
+  }
+  static HcclResult HcclCommInitClusterInfoMem(const char *cluster, uint32_t rank, HcclComm *comm) {
+    return HcclApiStub::GetInstance().HcclCommInitClusterInfoMem(cluster, rank, comm);
+  }
+  static HcclResult HcclCommDestroy(HcclComm comm) {
+    return HcclApiStub::GetInstance().HcclCommDestroy(comm);
+  }
+  static HcclResult HcclBatchPut(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
+                                 rtStream_t stream) {
+    return HcclApiStub::GetInstance().HcclBatchPut(comm, remoteRank, desc, descNum, stream);
+  }
+};
+
+class DataCacheEngineRuntimeMock : public ge::RuntimeStub {
+ public:
+  rtError_t rtEventQueryStatus(rtEvent_t evt, rtEventStatus_t *status) override {
+    if (++counter_ % 5 == 0) {
+      *status = RT_EVENT_RECORDED;
+    } else {
+      *status = RT_EVENT_INIT;
+    }
+    return RT_ERROR_NONE;
+  }
+
+ private:
+  int32_t counter_ = 0;
+};
+
+class DataCacheEngineTestContext {
+ public:
+  void Finalize();
+
+  void Initialize(size_t pool_size = 102428800);
+
+  llm::CommEntity &GetCommEntry();
+
+  llm::DataCacheEngine &CacheEngine();
+
+  static void LinkEntities(llm::CommEntity &src_comm_entity, llm::CommEntity &dst_comm_entity);
+
+ private:
+  llm::DataCacheEngine cache_engine_;
+  std::shared_ptr<llm::CommEntity> comm_entity_;
+  llm::CacheManager cache_manager_;
+  llm::CommEntityManager comm_entity_manager_;
+};
+
+class DataCacheEngineTestRunner {
+ public:
+  explicit DataCacheEngineTestRunner(size_t pool_size = 2 * 1024 * 1024) {
+    src_test_context_.Initialize(pool_size);
+    dst_test_context_.Initialize(pool_size);
+    llm::DataCacheEngineTestContext::LinkEntities(src_test_context_.GetCommEntry(), dst_test_context_.GetCommEntry());
+  }
+
+  ~DataCacheEngineTestRunner() {
+    Finalize();
+  }
+
+  void Initialize(const llm::CacheDesc &src_cache_desc,
+                  const llm::CacheDesc &dst_cache_desc,
+                  const llm::PullCacheParam &pull_cache_param,
+                  const std::vector<llm::CacheKey> *cache_keys = nullptr) {
+    std::vector<llm::CacheKey> src_cachey_keys;
+    std::vector<llm::CacheKey> dst_cachey_keys;
+    if (!pull_cache_param.prompt_blocks.empty()) {
+      src_cachey_keys.resize(1);
+      src_cachey_keys.front().is_allocate_blocks = true;
+    }
+    if (cache_keys != nullptr) {
+      src_cachey_keys = *cache_keys;
+    }
+
+    src_host_buffers_.resize(8, std::vector<int32_t>(8 * 1024 * 1024));
+    dst_host_buffers_.resize(8, std::vector<int32_t>(8 * 1024 * 1024));
+    AllocateOrRegisterCache(src_cache_desc, src_cachey_keys, true);
+    AllocateOrRegisterCache(dst_cache_desc, dst_cachey_keys, false);
+  }
+
+  void Finalize() {
+    src_test_context_.Finalize();
+    dst_test_context_.Finalize();
+  }
+
+  void AllocateOrRegisterCache(const CacheDesc &cache_desc, std::vector<CacheKey> &cache_keys, bool src_or_dst) {
+    auto &cache_engine = src_or_dst ? src_test_context_.CacheEngine() : dst_test_context_.CacheEngine();
+    auto &cache = src_or_dst ? src_cache_ : dst_cache_;
+    auto &host_buffers = src_or_dst ? src_host_buffers_ : dst_host_buffers_;
+    if (cache_desc.placement == 1 && (!register_dev_mem_)) {
+      ASSERT_EQ(cache_engine.Allocate(cache_desc, cache_keys, cache), ge::SUCCESS);
+    } else {
+      cache.per_device_tensor_addrs.resize(1);
+      for (auto &host_buffer : host_buffers) {
+        cache.per_device_tensor_addrs[0].emplace_back(reinterpret_cast<uintptr_t>(&host_buffer[0]));
+      }
+      ASSERT_EQ(cache_engine.Register(cache_desc, cache_keys, cache), ge::SUCCESS);
+    }
+
+    if (src_or_dst) {
+      auto start = reinterpret_cast<int32_t *>(cache.per_device_tensor_addrs[0][0]);
+      auto end = start + ge::GeShape(cache_desc.shape).GetShapeSize();
+      std::iota(start, end, 1);
+    }
+  }
+
+  ge::Status Run(const llm::PullCacheParam &pull_cache_param, const llm::CacheKey *cache_key = nullptr) {
+    llm::CacheKey pull_cache_key{};
+    if (cache_key != nullptr) {
+      pull_cache_key = *cache_key;
+    } else {
+      pull_cache_key.prompt_cluster_id = 0;
+      pull_cache_key.prompt_cache_id = 1;
+    }
+
+    return dst_test_context_.CacheEngine().PullCache(dst_cache_.cache_id, pull_cache_key, pull_cache_param);
+  }
+
+  void GetCacheData(std::vector<int32_t> &pull_result) {
+    auto pulled_data = reinterpret_cast<int32_t *>(dst_cache_.per_device_tensor_addrs[0][0]);
+    memcpy(pull_result.data(), pulled_data, sizeof(int32_t) * pull_result.size());
+  }
+
+  const Cache &GetDstCache() const {
+    return dst_cache_;
+  }
+
+  DataCacheEngineTestContext &GetSrcTestContext() {
+    return src_test_context_;
+  }
+
+  void SetRegisterDevMem(bool register_dev_mem) {
+    register_dev_mem_ = register_dev_mem;
+  }
+
+ private:
+  llm::DataCacheEngineTestContext src_test_context_;
+  llm::DataCacheEngineTestContext dst_test_context_;
+  std::vector<std::vector<int32_t>> src_host_buffers_;
+  std::vector<std::vector<int32_t>> dst_host_buffers_;
+  llm::Cache src_cache_;
+  llm::Cache dst_cache_;
+  bool register_dev_mem_ = false;
+};
+}  // namespace llm
+
+#endif // CANN_GRAPH_ENGINE_TESTS_DEPENDS_LLM_ENGINE_DATA_CACHE_ENGINE_TEST_HELPER_H_

@@ -234,6 +234,12 @@ Status SubprocessManager::Execute(const std::string &path,
     ::prctl(PR_SET_PDEATHSIG, subprocess_config.death_signal);
   }
 
+  constexpr const char_t *kEnvAutoUseUcMemory = "AUTO_USE_UC_MEMORY";
+  constexpr int32_t kEnvNoOverwrite = 0;
+  // only when AUTO_USE_UC_MEMORY not exist, set it to 0(close).
+  // it can be deleted when mbuf support double page table (all supported drivers).
+  (void)mmSetEnv(kEnvAutoUseUcMemory, "0", kEnvNoOverwrite);
+
   // set env variables
   for (const auto &kv : subprocess_config.envs) {
     const std::string &env_name = kv.first;

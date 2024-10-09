@@ -477,7 +477,7 @@ class LlmEngineV2St(unittest.TestCase):
         }
         llm_model = decoder_engine.add_model(model_options, MyModelRunner(0))
         # 模拟被其它框架Finalize
-        decoder_engine._llm_engine.finalize()
+        decoder_engine._llm_datadist.finalize()
         _shutdown_handler()
         decoder_engine._is_initialized = False
         LLMDataDist.llm_engine_instance = None

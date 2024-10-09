@@ -51,7 +51,7 @@ TEST_F(FlowGraphManagerTest, TestLoadOmSuccess) {
 
 TEST_F(FlowGraphManagerTest, TestLoadOmOptionFailed) {
   char_t om_path[4096]{};
-  (void)realpath("../tests/st/testcase/llm_engine/om_path/llm_model_buff.om", om_path);
+  (void)realpath("../tests/st/testcase/llm_datadist/om_path/llm_model_buff.om", om_path);
   std::map<ge::AscendString, std::vector<ge::ModelBufferData>> model_type_to_buffer_datas;
   std::map<ge::AscendString, ge::AscendString> options;
   options.insert(pair<ge::AscendString, ge::AscendString>(llm::LLM_OPTION_OM_CACHE_PATH, ge::AscendString(om_path)));
@@ -73,7 +73,7 @@ TEST_F(FlowGraphManagerTest, TestLoadOmOptionFailed) {
 
 TEST_F(FlowGraphManagerTest, TestLoadEnableBufCfgOmOptionFailed) {
   char_t om_path[4096]{};
-  (void)realpath("../tests/st/testcase/llm_engine/om_path/llm_model_buff.om", om_path);
+  (void)realpath("../tests/st/testcase/llm/om_path/llm_model_buff.om", om_path);
   std::map<ge::AscendString, std::vector<ge::ModelBufferData>> model_type_to_buffer_datas;
   std::map<ge::AscendString, ge::AscendString> options;
   options.insert(pair<ge::AscendString, ge::AscendString>(llm::LLM_OPTION_OM_CACHE_PATH, ge::AscendString(om_path)));

@@ -255,7 +255,7 @@ class KvCacheManager(object):
         raise_if_false(size == -1 or size > 0,
                        '[pull_cache] param check failed, size ({0}) is invalid, should be = -1 or > 0', size)
         if isinstance(cache_key, CacheKey):
-            KvCacheManager._check_cache_key(cache_key)
+            KvCacheManager.check_cache_key(cache_key)
             packed_cache_key = pack_cache_key(cache_key)
         else:
             packed_cache_key = pack_cache_key_by_id(cache_key)
@@ -267,7 +267,7 @@ class KvCacheManager(object):
         log.info('[pull_cache] success')
 
     @staticmethod
-    def _check_cache_key(cache_key: CacheKey) -> None:
+    def check_cache_key(cache_key: CacheKey) -> None:
         raise_if_true(is_invalid_id(cache_key.req_id) and is_invalid_id(cache_key.prefix_id),
                       f'one of req id and prefix id should contain valid value:[0, 2**64-1), '
                       f'req id:{cache_key.req_id},prefix id{cache_key.prefix_id}.')
@@ -427,7 +427,7 @@ class KvCacheManager(object):
         dst_cache = (default_cache_id, dst.per_device_tensor_addrs)
         ret = self._llm_engine.swap_blocks(src_cache, dst_cache, block_size, swap_type,
                                            self._llm_engine.dict_to_vector(src_to_dst))
-        handle_llm_status(ret, '[swap_blocks', 'swap blocks failed')
+        handle_llm_status(ret, '[swap_blocks]', 'swap blocks failed')
 
     def _check_role(self, func_name, role: LLMRole) -> None:
         raise_if_false(self._role == role,

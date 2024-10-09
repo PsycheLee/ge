@@ -115,6 +115,8 @@ class PageSpan : public ge::MemBlock, public LinkNode<PageSpan> {
   std::vector<size_t> &GetPaList() {
     return pa_list_;
   }
+
+  void SetSplitable(bool splitable);
  private:
   BlockAddr block_addr_{nullptr};
   PageLen page_len_{0};
@@ -126,6 +128,7 @@ class PageSpan : public ge::MemBlock, public LinkNode<PageSpan> {
   size_t real_size_{0U};
   PageSpan *ref_span_{nullptr};
   bool new_va_span_{false};
+  bool splitable_{false};
 };
 }
 

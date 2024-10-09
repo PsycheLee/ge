@@ -9,24 +9,26 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
-
+import copy
+import json
 from typing import Any, Dict, List, Tuple, Optional, Union
 import atexit
-from llm_datadist.v2.llm_wrapper import LLMDataDistWrapper
 from llm_datadist import llm_wrapper
-from llm_datadist.utils.utils import check_isinstance
+from llm_datadist.utils.utils import check_isinstance, check_dict
 from llm_datadist.utils import log
-from llm_datadist.status import code_2_status, handle_llm_status, raise_if_false, LLMStatusCode, LLMException
+from llm_datadist.status import (code_2_status, handle_llm_status, raise_if_false, raise_if_true, LLMStatusCode,
+                                 LLMException)
 from llm_datadist.configs import LLMRole, LLMClusterInfo, LLMReq
 from llm_datadist.v2.config import EngineConfig
 from llm_datadist.v2.decoder_pa_model import DecoderPAModel
 from llm_datadist.v2.prompt_pa_model import PromptPAModel
-from llm_datadist.v2.llm_types import ModelRunner, CapacityState
+from llm_datadist.v2.llm_types import ModelRunner, CapacityState, RegisterMemStatus, int_to_mem_status_dict
 from llm_datadist.v2.offline_model_runner import SwitchableOfflineModelRunner, PAModelRunner
 from llm_datadist.v2.decoder_model import DecoderModel
 from llm_datadist.v2.prompt_model import PromptModel
 from llm_datadist.v2.mix_model import MixModel
 from llm_datadist.v2.kv_cache_manager import KvCacheManager
+from llm_datadist.v2.cache_manager import CacheManager
 from llm_datadist.v2._token_manager import TokenManager
 
 __all__ = ['LLMModel', 'LLMDataDist', 'KvCacheManager']
@@ -227,14 +229,17 @@ class LLMDataDist(object):
         check_isinstance("cluster_id", cluster_id, int)
         self._models: List[LLMModel] = []
         self._kv_cache_manager = None
+        self._cache_manager = None
         self._role = role
         self._cluster_id = cluster_id
-        self._llm_engine = llm_wrapper
+        self._llm_datadist = llm_wrapper
         self._engine_config = None
         self._is_initialized = False
         self._pending_models = []
         self._engine_options: Dict[str, str] = {}
         self._token_manager: TokenManager = None
+        self._enable_cache_mgr = False
+        self._enable_free_comm = False
 
     @staticmethod
     def _get_flow_graph_max_size(options: Dict[str, str]) -> int:
@@ -257,30 +262,99 @@ class LLMDataDist(object):
         """
         if self._is_initialized:
             return
-        raise_if_false(LLMDataDist.llm_engine_instance is None,
-                       'Cannot init multiple LLM engines',
+        raise_if_false(LLMDataDist.llm_engine_instance is None, 'Cannot init multiple LLM engines',
                        status_code=LLMStatusCode.LLM_FAILED)
         check_isinstance("options", options, dict)
         self._engine_options = options
         self._engine_options['llm.Role'] = self._role_to_str(self._role)
-        EngineConfig.gen_cluster_info_if_not_exist(self._cluster_id, self._role, self._engine_options)
+        self._enable_cache_mgr = "llm.EnableCacheManager" in options and options["llm.EnableCacheManager"] == "1"
         log.info('options = %s', self._engine_options)
         # 统计全量空闲的token数
         self._token_manager = TokenManager(self._get_flow_graph_max_size(options))
 
-        ret = self._llm_engine.initialize(self._cluster_id, self._engine_options)
-        handle_llm_status(ret, '[LLMDataDist.init]', f'Failed to initialize llm engine, options = {options}')
-        self._kv_cache_manager = KvCacheManager(self._llm_engine, self._role)
-        self._is_initialized = True
+        if self._enable_cache_mgr:
+            ret = self._llm_datadist.initialize_v2(self._cluster_id, self._engine_options)
+            handle_llm_status(ret, '[LLMDataDist.init]', f'Failed to initialize llm datadist, options = {options}')
+            self._cache_manager = CacheManager(self._llm_datadist, options)
+        else:
+            EngineConfig.gen_cluster_info_if_not_exist(self._cluster_id, self._role, self._engine_options)
+            ret = self._llm_datadist.initialize(self._cluster_id, self._engine_options)
+            handle_llm_status(ret, '[LLMDataDist.init]', f'Failed to initialize llm datadist, options = {options}')
+            self._kv_cache_manager = KvCacheManager(self._llm_datadist, self._role)
+            for model, model_options, model_runner in self._pending_models:
+                if model_runner is None:
+                    model_runner = self._create_offline_model_runner(model_options)
+                    log.info('load offline model success, model_id = %d', model.model_id)
+                log.info('load pending model: %d start', model.model_id)
+                model.init(model_runner, self._kv_cache_manager, self._token_manager)
+                log.info('load pending model: %d end', model.model_id)
+            self._pending_models = None
         LLMDataDist.llm_engine_instance = self
-        for model, model_options, model_runner in self._pending_models:
-            if model_runner is None:
-                model_runner = self._create_offline_model_runner(model_options)
-                log.info('load offline model success, model_id = %d', model.model_id)
-            log.info('load pending model: %d start', model.model_id)
-            model.init(model_runner, self._kv_cache_manager, self._token_manager)
-            log.info('load pending model: %d end', model.model_id)
-        self._pending_models = None
+        self._is_initialized = True
+
+    def _check_is_cache_mgr_mode(self, func_name):
+        raise_if_false(self._enable_cache_mgr,
+                       '{0} is not supported when llm.EnableCacheManager is not configured.',
+                       func_name)
+
+    def _check_is_not_cache_mgr_mode(self, func_name):
+        raise_if_false(not self._enable_cache_mgr,
+                       '{0} is not supported when llm.EnableCacheManager is configured.',
+                       func_name)
+
+    def link(self, cluster2rank: Dict[int, int], rank_table: str) -> int:
+        """
+        :param cluster2rank:
+        :param rank_table:
+        :return: comm id
+        """
+        self._check_is_cache_mgr_mode('link')
+        check_isinstance("cluster2rank", cluster2rank, dict)
+        check_dict("cluster2rank", cluster2rank, int, int)
+        check_isinstance("rank_table", rank_table, str)
+        ranks = list(cluster2rank.values())
+        raise_if_false(len(ranks) > 1, "cluster num must be bigger than 1.")
+        ranks_copy = copy.copy(ranks)
+        ranks_copy.sort()
+        raise_if_false(ranks == ranks_copy, "rank in cluster2rank must be ordered")
+        cluster_ids = list(cluster2rank.keys())
+        raise_if_false(len(cluster_ids) == len(set(cluster_ids)), "cluster id in cluster2rank can not be dumplicated.")
+        ret, comm_id = self._llm_datadist.link(cluster2rank, rank_table)
+        handle_llm_status(ret, '[link]', cluster2rank)
+        self.cache_manager.set_is_call_linked()
+        return comm_id
+
+    def unlink(self, comm_id: int):
+        """
+        :param comm_id:
+        :return:
+        """
+        self._check_is_cache_mgr_mode('unlink')
+        ret = self._llm_datadist.unlink(comm_id)
+        handle_llm_status(ret, '[unlink]', comm_id)
+
+    def query_register_mem_status(self, comm_id: int) -> RegisterMemStatus:
+        """
+        :param comm_id:
+        :return:
+        """
+        self._check_is_cache_mgr_mode('query_register_mem_status')
+        ret, status = self._llm_datadist.query_register_mem_status(comm_id)
+        handle_llm_status(ret, '[query_register_mem_status]', comm_id)
+        self.cache_manager.set_is_memory_prepared()
+        return int_to_mem_status_dict[status] if status in int_to_mem_status_dict else RegisterMemStatus.FAILED
+
+    @property
+    def cache_manager(self) -> CacheManager:
+        """
+        获取KvCacheManager
+
+        Returns:
+            KvCacheManager
+        """
+        self._check_is_inited()
+        self._check_is_cache_mgr_mode('cache_manager')
+        return self._cache_manager
 
     def finalize(self) -> None:
         """
@@ -292,8 +366,14 @@ class LLMDataDist(object):
             for model in self._models:
                 model.finalize()
         finally:
-            self._llm_engine.finalize()
-            self._kv_cache_manager._initialized = False
+            if self._enable_cache_mgr:
+                self._llm_datadist.finalize_v2()
+            else:
+                self._llm_datadist.finalize()
+            if self._kv_cache_manager is not None:
+                self._kv_cache_manager._initialized = False
+            if self._cache_manager is not None:
+                self._cache_manager._initialized = False
             self._is_initialized = False
             LLMDataDist.llm_engine_instance = None
 
@@ -308,6 +388,7 @@ class LLMDataDist(object):
         Returns:
             LLMModel
         """
+        self._check_is_not_cache_mgr_mode('add_model')
         if model_runner is not None:
             check_isinstance('model_runner', model_runner, [ModelRunner])
         check_isinstance('model_options', model_options, dict)
@@ -328,10 +409,10 @@ class LLMDataDist(object):
 
     def _create_offline_model_runner(self, model_options: Dict[str, str]) -> ModelRunner:
         if "llm.EnablePagedAttention" in model_options and model_options["llm.EnablePagedAttention"] == "1":
-            ret, model_id = self._llm_engine.add_model(model_options)
+            ret, model_id = self._llm_datadist.add_model(model_options)
             handle_llm_status(ret, LLMException, "Failed to load model")
-            return PAModelRunner(self._llm_engine, self._cluster_config(), model_id)
-        model_runner = SwitchableOfflineModelRunner(self._llm_engine,
+            return PAModelRunner(self._llm_datadist, self._cluster_config(), model_id)
+        model_runner = SwitchableOfflineModelRunner(self._llm_datadist,
                                                     self._cluster_config(),
                                                     model_options)
         model_runner.switch_role(self._role)
@@ -344,6 +425,7 @@ class LLMDataDist(object):
 
     def link_clusters(self, clusters: Union[List[LLMClusterInfo], Tuple[LLMClusterInfo]], timeout=3000):
         self._check_is_inited()
+        self._check_is_not_cache_mgr_mode('link_clusters')
         check_isinstance("timeout", timeout, int)
         raise_if_false(timeout > 0, "Param timeout should be greater than 0.")
         check_isinstance("clusters", clusters, [list, tuple], LLMClusterInfo)
@@ -351,11 +433,12 @@ class LLMDataDist(object):
                          0,
                          cluster.local_ip_info_list,
                          cluster.remote_ip_info_list) for cluster in clusters]
-        ret, rets = self._llm_engine.link_clusters(cluster_list, timeout)
+        ret, rets = self._llm_datadist.link_clusters(cluster_list, timeout)
         return code_2_status(ret), [code_2_status(cluster_ret) for cluster_ret in rets]
 
     def unlink_clusters(self, clusters: Union[List[LLMClusterInfo], Tuple[LLMClusterInfo]], timeout=3000):
         self._check_is_inited()
+        self._check_is_not_cache_mgr_mode('unlink_clusters')
         check_isinstance("timeout", timeout, int)
         raise_if_false(timeout > 0, "Param timeout should be greater than 0.")
         check_isinstance("clusters", clusters, [list, tuple], LLMClusterInfo)
@@ -363,10 +446,11 @@ class LLMDataDist(object):
                          0,
                          cluster.local_ip_info_list,
                          cluster.remote_ip_info_list) for cluster in clusters]
-        ret, rets = self._llm_engine.unlink_clusters(cluster_list, timeout)
+        ret, rets = self._llm_datadist.unlink_clusters(cluster_list, timeout)
         return code_2_status(ret), [code_2_status(cluster_ret) for cluster_ret in rets]
 
     def complete_request(self, llm_req: LLMReq):
+        self._check_is_not_cache_mgr_mode('complete_request')
         check_isinstance('llm_req', llm_req, LLMReq)
         self._check_is_inited()
         for model in self._models:
@@ -374,6 +458,8 @@ class LLMDataDist(object):
 
     def switch_role(self, role: LLMRole, switch_options: Optional[Dict[str, str]] = None):
         self._check_is_inited()
+        if self._enable_cache_mgr:
+            return True
         check_isinstance('role', role, LLMRole)
         raise_if_false(self._role != role, f'role not changed, role = {role.name}')
         role_str = self._role_to_str(role)
@@ -387,7 +473,7 @@ class LLMDataDist(object):
             ip, port = EngineConfig.parse_listen_ip_info(listen_ip_info)
             options['llm.ListenIp'] = str(ip)
             options['llm.ListenPort'] = str(port)
-        ret = self._llm_engine.switch_role(role_str, options)
+        ret = self._llm_datadist.switch_role(role_str, options)
         handle_llm_status(ret,
                           '[LLMEngine.switch_role]',
                           f'Failed to switch role, role = {role}, options = {options}')
@@ -408,9 +494,15 @@ class LLMDataDist(object):
         return role_mapping[role]
 
     def check_capacity(self, seq_len: int) -> CapacityState:
+        check_isinstance("seq_len", seq_len, int)
+        if self._enable_cache_mgr:
+            ret = self._llm_datadist.check_capacity(seq_len)
+            is_available = True
+            if ret != int(llm_wrapper.kSuccess):
+                is_available = False
+            return CapacityState(is_available, 0, 0)
         raise_if_false(self._role == LLMRole.PROMPT, 'check_capacity must be called in prompt role')
         raise_if_false(self._models, 'check_capacity must be called after add_model')
-        check_isinstance("seq_len", seq_len, int)
         all_model_per_token_size = 0
         for model in self._models:
             raise_if_false(model.mem_size_per_token != 0,
@@ -433,6 +525,7 @@ class LLMDataDist(object):
             KvCacheManager
         """
         self._check_is_inited()
+        self._check_is_not_cache_mgr_mode('complete_request')
         return self._kv_cache_manager
 
     @property
@@ -442,7 +535,7 @@ class LLMDataDist(object):
 
 def _shutdown_handler():
     if LLMDataDist.llm_engine_instance is not None:
-        log.info('[shutdown_handler] finalize llm engine')
+        log.info('[shutdown_handler] finalize llm datadist')
         try:
             LLMDataDist.llm_engine_instance.finalize()
         except LLMException as e:

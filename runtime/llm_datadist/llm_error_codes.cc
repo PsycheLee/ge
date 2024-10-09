@@ -18,7 +18,7 @@ GE_ERRORNO_EXTERNAL(LLM_REPEAT_REQUEST, "repeat request!");
 GE_ERRORNO_EXTERNAL(LLM_REQUEST_ALREADY_COMPLETED, "request already complete!");
 GE_ERRORNO_EXTERNAL(LLM_PARAM_INVALID, "parameter is invalid!");
 GE_ERRORNO_EXTERNAL(LLM_ENGINE_FINALIZED, "llm engine finalized!");
-GE_ERRORNO_EXTERNAL(LLM_NOT_YET_LINK, "decoder cluster is no link with prompt!");
+GE_ERRORNO_EXTERNAL(LLM_NOT_YET_LINK, "decoder cluster is not linked with prompt!");
 GE_ERRORNO_EXTERNAL(LLM_ALREADY_LINK, "decoder cluster is already linked with prompt cluster!");
 GE_ERRORNO_EXTERNAL(LLM_LINK_FAILED, "decoder cluster link with prompt cluster failed!");
 GE_ERRORNO_EXTERNAL(LLM_UNLINK_FAILED, "decoder cluster unlink with prompt cluster failed!");
@@ -33,5 +33,6 @@ GE_ERRORNO_EXTERNAL(LLM_NO_FREE_BLOCK, "No free block.");
 GE_ERRORNO_EXTERNAL(LLM_BLOCKS_OUT_OF_MEMORY, "Block is out of memory.");
 GE_ERRORNO_EXTERNAL(LLM_EXIST_LINK, "Link existed when switching role, unlink before switch.");
 GE_ERRORNO_EXTERNAL(LLM_FEATURE_NOT_ENABLED, "Feature is not enabled.");
+GE_ERRORNO_EXTERNAL(LLM_TIMEOUT, "process timeout.");
 }  // namespace
 }  // namespace ge

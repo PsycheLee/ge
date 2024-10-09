@@ -26,7 +26,9 @@ BlockAddr DeviceAllocator::Alloc(const MemSize size) {
     GELOGI("DeviceAllocator::Alloc device_id:%u, size:%llu, block_addr:%p", mem_allocator_.GetDeviceId(), size, ptr);
     occupied_size_ += size;
   } else {
-    GELOGE(ge::FAILED, "DeviceAllocator::Alloc failed device_id:%u, size:%llu", mem_allocator_.GetDeviceId(), size);
+    if (log_error_if_alloc_failed_) {
+      GELOGE(ge::FAILED, "DeviceAllocator::Alloc failed device_id:%u, size:%llu", mem_allocator_.GetDeviceId(), size);
+    }
   }
   return ptr;
 }
@@ -43,6 +45,10 @@ void DeviceAllocator::Free(ge::MemBlock *const addr) {
       occupied_size_ -= size;
     }
   }
+}
+
+void DeviceAllocator::SetLogErrorIfAllocFailed(bool log_error_if_alloc_failed) {
+  log_error_if_alloc_failed_ = log_error_if_alloc_failed;
 }
 
 RtMemAllocator::RtMemAllocator(ge::Allocator &allocator, const DeviceId device_id, const uint32_t mem_type)

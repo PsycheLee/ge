@@ -119,26 +119,7 @@ INT32 mmFStatGet(INT32 fd, mmStat_t *buf) {
 }
 
 INT32 mmMkdir(const CHAR *lp_path_name, mmMode_t mode) {
-  INT32 t_mode = mode;
-  INT32 ret = EN_OK;
-
-  if (NULL == lp_path_name) {
-    syslog(LOG_ERR, "The input path is null.\r\n");
-    return EN_INVALID_PARAM;
-  }
-
-  if (t_mode < MMPA_ZERO) {
-    syslog(LOG_ERR, "The input mode is wrong.\r\n");
-    return EN_INVALID_PARAM;
-  }
-
-  ret = mkdir(lp_path_name, mode);
-
-  if (EN_OK != ret) {
-    syslog(LOG_ERR, "Failed to create the directory, the ret is %s.\r\n", strerror(errno));
-    return EN_ERROR;
-  }
-  return EN_OK;
+  return ge::MmpaStub::GetInstance().GetImpl()->mmMkdir(lp_path_name, mode);
 }
 
 INT32 mmRmdir(const CHAR *lp_path_name) {
@@ -303,14 +284,7 @@ VOID mmScandirFree(mmDirent **entryList, INT32 count)
 
 INT32 mmAccess2(const CHAR *pathName, INT32 mode)
 {
-  if (pathName == NULL) {
-    return EN_INVALID_PARAM;
-  }
-  INT32 ret = access(pathName, mode);
-  if (ret != EN_OK) {
-    return EN_ERROR;
-  }
-  return EN_OK;
+  return ge::MmpaStub::GetInstance().GetImpl()->mmAccess2(pathName, mode);
 }
 
 INT32 mmGetTimeOfDay(mmTimeval *timeVal, mmTimezone *timeZone) {

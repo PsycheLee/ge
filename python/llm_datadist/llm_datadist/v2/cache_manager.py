@@ -1,0 +1,380 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# -------------------------------------------------------------------
+# Copyright (c) 2024 Huawei Technologies Co., Ltd.
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ======================================================================================================================
+
+from typing import List, Optional, Tuple, Union, Dict
+
+from llm_datadist import KvCacheManager
+from llm_datadist.status import handle_llm_status, raise_if_false, raise_if_true
+from llm_datadist.utils import log
+from llm_datadist.utils.utils import check_isinstance, check_dict
+from llm_datadist.v2.llm_types import CacheDesc, Cache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement
+from llm_datadist.v2.llm_utils import (
+    is_invalid_id, is_valid_id, pack_cache_desc, pack_cache_key, pack_block_cache_key, \
+    pack_cache_key_by_id
+)
+
+_INVALID_ID = 2 ** 64 - 1
+
+
+class CacheManager(object):
+    """
+    提供了一组Cache的操作函数, 在LLMEngine初始化后通过LLMEngine获取实例
+
+    Examples:
+        >>> from llm_datadist import LLMRole, LLMDataDist
+        >>> # init LLMDataDist
+        >>> cluster_id = 0
+        >>> datadist = LLMDataDist(LLMRole.PROMPT, cluster_id)
+        >>> engine_options = {}
+        >>> datadist.init(engine_options)
+        >>> # get CacheManager
+        >>> cache_manager = datadist.cache_manager
+    """
+
+    def __init__(self, llm_datadist, options) -> None:
+        self._llm_datadist = llm_datadist
+        self._initialized = True
+        self._is_call_linked = False
+        self._is_memory_prepared = False
+        self._enabled_mem_pool = "llm.MemPoolConfig" in options and len(options["llm.MemPoolConfig"]) > 0
+
+    def allocate_blocks_cache(self,
+                              cache_desc: CacheDesc,
+                              blocks_cache_key: Optional[BlocksCacheKey] = None) -> Cache:
+        """
+        分配Blocks Cache, cache分配成功后
+        需通过deallocate_blocks_cache释放
+
+        Args:
+            cache_desc: Cache描述
+            blocks_cache_key(Optional): 仅当LLMRole为PROMPT时可设置, 用于在DECODER拉取KV
+        Returns:
+            Cache
+
+        """
+        check_isinstance("cache_desc", cache_desc, CacheDesc)
+        check_isinstance("blocks_cache_key", blocks_cache_key, BlocksCacheKey)
+        raise_if_false(self._enabled_mem_pool, 'you should config memory pool firstly.')
+        raise_if_false(cache_desc.placement == Placement.DEVICE, 'you can only allocate device cache.')
+        wrapped_cache_keys = [pack_block_cache_key(blocks_cache_key)] if blocks_cache_key is not None else []
+        cache_desc._is_blocks = True
+        ret, cache_id_and_addr = self._llm_datadist.allocate_cache_v2(pack_cache_desc(cache_desc),
+                                                                      wrapped_cache_keys)
+        handle_llm_status(ret, '[allocate_blocks_cache]', cache_desc)
+        cache = Cache(cache_id_and_addr[0], cache_desc, cache_id_and_addr[1][0], self, False, True)
+        log.info('[allocate_blocks_cache] success, cache_id = %d', cache.cache_id)
+        return cache
+
+    def allocate_cache(self,
+                       cache_desc: CacheDesc,
+                       cache_keys: Union[Tuple[CacheKey], List[CacheKey]] = ()) -> Cache:
+        """
+        分配Cache, cache分配成功后, 会同时被cache_id与cache_keys(如果传了)引用, 只有当这些引用都解除后, cache所占用的资源才会实际释放
+        cache_id的引用需通过deallocate_cache解除
+        cache_keys的引用则可以通过以下2种方式解除:
+            1. DECODER调用pull_kv接口, pull_kv成功后解除
+            2. PROMPT调用remove_cache_key接口
+
+        Args:
+            cache_desc: Cache描述
+            cache_keys(Optional): 仅当LLMRole为PROMPT时可设置, 用于在DECODER拉取KV
+                如果Cache的batch size > 1, 则需要提供相同数量的CacheKey, 分别引用一组kv tensor
+                如果当次推理的batch未占用满，即存在无效batch index，则需要插入特殊的CacheKey(req_id = UINT64_MAX)占位,
+                如果空闲的batch_index在末尾，则可以省略
+        Returns:
+            Cache
+        """
+        check_isinstance("cache_desc", cache_desc, CacheDesc)
+        check_isinstance("cache_keys", cache_keys, [list, tuple], CacheKey)
+        raise_if_false(self._enabled_mem_pool, 'you should config memory pool firstly.')
+        raise_if_false(cache_desc.placement == Placement.DEVICE, 'you can only allocate device cache.')
+        log.info('[allocate_cache] start, cache_desc = %s, cache_keys = %s', cache_desc, cache_keys)
+        wrapped_cache_keys = [pack_cache_key(cache_key) for cache_key in cache_keys]
+        ret, cache_id_and_addr = self._llm_datadist.allocate_cache_v2(pack_cache_desc(cache_desc),
+                                                                      wrapped_cache_keys)
+        handle_llm_status(ret, '[allocate_cache]', cache_desc)
+        cache = Cache(cache_id_and_addr[0], cache_desc, cache_id_and_addr[1][0], self, False, False)
+        log.info('[allocate_cache] success, cache_id = %d', cache.cache_id)
+        return cache
+
+    def copy_blocks(self, cache: Cache, copy_block_info: Dict[int, List[int]]):
+        """
+        Args:
+            cache: 目标缓存
+            copy_block_info: 拷贝信息, (int, List[int])代表(原始block index, 目标block index)
+        """
+        check_isinstance("cache", cache, Cache)
+        check_isinstance("copy_block_info", copy_block_info, dict)
+        check_dict("copy_block_info", copy_block_info, int, list, int)
+        raise_if_false(cache.is_blocks_cache, 'param check failed, cache should be blocks cache.')
+        copy_block_infos = [(src_block, dst_block) for src_block, dst_blocks in copy_block_info.items()
+                            for dst_block in dst_blocks]
+        param = (cache.cache_id, cache.cache_id, 0, 0, 0, -1, _INVALID_ID, copy_block_infos)
+        ret = self._llm_datadist.copy_cache_v2(param)
+        handle_llm_status(ret, '[copy_blocks]', "cache id is:%s" % cache.cache_id)
+
+    def copy_cache(self,
+                   dst: Cache,
+                   src: Cache,
+                   dst_batch_index: int = 0,
+                   src_batch_index: int = 0,
+                   offset: int = 0,
+                   size: int = -1,
+                   req_id: Optional[int] = None) -> None:
+        """
+        拷贝KV, src/dst的CacheDesc需要匹配
+
+        Args:
+            dst: 目标Cache
+            src: 源Cache
+            dst_batch_index: 目标Cache的batch_index
+            src_batch_index: 源Cache的batch_index
+            offset: 每个tensor的偏移
+            size: 每个tensor拷贝的大小
+            req_id(Optional): 本次操作关联的req_id, 仅用于维测
+        """
+        check_isinstance("dst", dst, Cache)
+        check_isinstance("src", src, Cache)
+        check_isinstance("dst_batch_index", dst_batch_index, int)
+        check_isinstance("src_batch_index", src_batch_index, int)
+        check_isinstance("offset", offset, int)
+        check_isinstance("size", size, int)
+        raise_if_true(src.is_blocks_cache, 'param check failed, src cache can not be blocks cache.')
+        raise_if_true(dst.is_blocks_cache, 'param check failed, dst cache can not be blocks cache.')
+        raise_if_false(size == -1 or size > 0,
+                       '[copy_cache] param check failed, size ({0}) is invalid, should be = -1 or > 0', size)
+        if req_id is not None:
+            check_isinstance("req_id", req_id, int)
+        else:
+            req_id = _INVALID_ID
+        param = (dst.cache_id, src.cache_id, dst_batch_index, src_batch_index, offset, size, req_id, [])
+        log.info('[copy_cache] start, param = %s', param)
+        ret = self._llm_datadist.copy_cache_v2(param)
+        handle_llm_status(ret, '[copy_cache]', param)
+        log.info('[copy_cache] success')
+
+    def deallocate_blocks_cache(self, cache: Cache) -> None:
+        check_isinstance("cache", cache, Cache)
+        raise_if_false(cache.is_blocks_cache, 'param check failed, cache should be blocks cache.')
+        log.info('[deallocate_blocks_cache] start, cache_id = %d', cache.cache_id)
+        ret = self._llm_datadist.deallocate_cache_v2(cache.cache_id)
+        handle_llm_status(ret, '[deallocate_blocks_cache]', f'cache_id = {cache.cache_id}')
+        cache._device_tensor_addrs = []
+        cache._valid = False
+        log.info('[deallocate_blocks_cache] success')
+
+    def deallocate_cache(self, cache: Cache) -> None:
+        """
+        释放Cache, 如果该Cache在Allocate时关联了CacheKey, 则实际的释放会延后到所有的CacheKey被拉取或执行了remove_cache_key
+        释放之后，不应再对该Cache做任何操作
+
+        Args:
+            cache: Cache
+
+        Examples:
+            see examples of allocate_cache
+        """
+        check_isinstance("cache", cache, Cache)
+        raise_if_true(cache.is_blocks_cache, 'param check failed, cache can not be blocks cache.')
+        log.info('[deallocate_cache] start, cache_id = %d', cache.cache_id)
+        ret = self._llm_datadist.deallocate_cache_v2(cache.cache_id)
+        handle_llm_status(ret, '[deallocate_cache]', f'cache_id = {cache.cache_id}')
+        cache._device_tensor_addrs = []
+        cache._valid = False
+        log.info('[deallocate_cache] success')
+
+    def pull_blocks(self, src_cache_key: Union[CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey],
+                    dst_cache: Cache, src_blocks: Optional[Union[Tuple[int], List[int]]] = (),
+                    dst_blocks: Union[Tuple[int], List[int]] = ()):
+        """
+        PA模式下拉取KV
+        Args:
+            src_cache_key: prompt缓存key
+            dst_cache: decoder目标缓存
+            src_blocks: prompt block列表
+            dst_blocks: decoder block列表
+        """
+        check_isinstance("src_cache_key", src_cache_key, [CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey])
+        check_isinstance("dst_cache", dst_cache, Cache)
+        check_isinstance("src_blocks", src_blocks, [list, tuple], int)
+        check_isinstance("dst_blocks", dst_blocks, [list, tuple], int)
+        raise_if_false(dst_cache.is_blocks_cache, 'param check failed, dst_cache should be blocks cache.')
+        raise_if_false(len(dst_blocks) > 0, "dst_blocks can not be empty.")
+        if isinstance(src_cache_key, BlocksCacheKey):
+            raise_if_false(len(src_blocks) > 0, "src_blocks can not be empty.")
+            packed_cache_key = pack_block_cache_key(src_cache_key)
+        else:
+            if isinstance(src_cache_key, CacheKey):
+                KvCacheManager.check_cache_key(src_cache_key)
+            raise_if_false(len(src_blocks) == 0,
+                           "src_blocks should be empty when src_cache_key is not instance of BlocksCacheKey.")
+            packed_cache_key = pack_cache_key(src_cache_key) if isinstance(src_cache_key, CacheKey) \
+                else pack_cache_key_by_id(src_cache_key)
+        raise_if_false(self._is_memory_prepared, "you should check whether memory is prepared or not firstly.")
+        log.info('[pull_blocks] start, target cache_id = %d, cache_key = %s',
+                 dst_cache.cache_id, src_cache_key)
+        param = (-1, 0, src_blocks, dst_blocks)
+        ret = self._llm_datadist.pull_cache_v2(dst_cache.cache_id, packed_cache_key, param)
+        handle_llm_status(ret, '[pull_blocks]', src_cache_key)
+        log.info('[pull_blocks] success')
+
+    def pull_cache(self,
+                   cache_key: Union[CacheKey, CacheKeyByIdAndIndex],
+                   cache: Cache,
+                   batch_index: int = 0,
+                   size: int = -1) -> None:
+        """
+        Args:
+            cache_key: CacheKey或CacheKeyByIdAndIndex
+            cache: 目标Cache
+            batch_index: batch index
+            size: 拉取的tensor大小, -1表示拉取全部大小
+        """
+        check_isinstance("cache_key", cache_key, [CacheKey, CacheKeyByIdAndIndex])
+        check_isinstance("cache", cache, Cache)
+        check_isinstance("batch_index", batch_index, int)
+        check_isinstance("size", size, int)
+        raise_if_true(cache.is_blocks_cache, 'param check failed, cache can not be blocks cache.')
+        raise_if_false(size == -1 or size > 0,
+                       '[pull_cache] param check failed, size ({0}) is invalid, should be = -1 or > 0', size)
+        raise_if_false(self._is_memory_prepared, "you should check whether memory is prepared or not firstly.")
+        if isinstance(cache_key, CacheKey):
+            KvCacheManager.check_cache_key(cache_key)
+            packed_cache_key = pack_cache_key(cache_key)
+        else:
+            packed_cache_key = pack_cache_key_by_id(cache_key)
+        log.info('[pull_cache] start, cache_id = %d, batch_index = %d, size = %d, cache_key = %s',
+                 cache.cache_id, batch_index, size, cache_key)
+        param = (size, batch_index, [], [])
+        ret = self._llm_datadist.pull_cache_v2(cache.cache_id, packed_cache_key, param)
+        handle_llm_status(ret, '[pull_cache]', cache_key)
+        log.info('[pull_cache] success')
+
+    def register_cache(self, cache_desc: CacheDesc, device_addrs: List[int]) -> Cache:
+        """
+        Args:
+            cache_desc: Cache描述
+            device_addrs: device addrs of cache tensors
+        """
+        check_isinstance("cache_desc", cache_desc, CacheDesc)
+        check_isinstance("device_addrs", device_addrs, list, int)
+        raise_if_false(len(device_addrs) > 0, "device_addrs can not be empty.")
+        raise_if_false(len(device_addrs) == cache_desc.num_tensors,
+                       "device_addrs length should be equal to num_tensors.")
+        raise_if_true((cache_desc.placement == Placement.DEVICE) and self._is_call_linked,
+                      "you can not register device cache after link.")
+        ret, cache_id_and_addr = self._llm_datadist.register_cache(pack_cache_desc(cache_desc), device_addrs, [])
+        handle_llm_status(ret, '[register_cache]', cache_desc)
+        cache = Cache(cache_id_and_addr[0], cache_desc, cache_id_and_addr[1][0], self, True, False)
+        log.info('[register_cache] success, cache_id = %d', cache.cache_id)
+        return cache
+
+    def register_blocks_cache(self, cache_desc: CacheDesc, device_addrs: List[int],
+                              blocks_cache_key: Optional[BlocksCacheKey] = None) -> Cache:
+        """
+        Args:
+            cache_desc: Cache描述
+            device_addrs: device addrs of cache tensors
+            blocks_cache_key(Optional): BlocksCacheKey
+        """
+        check_isinstance("cache_desc", cache_desc, CacheDesc)
+        check_isinstance("device_addrs", device_addrs, list, int)
+        check_isinstance("blocks_cache_key", blocks_cache_key, BlocksCacheKey)
+        raise_if_true((cache_desc.placement == Placement.DEVICE) and self._is_call_linked,
+                      "you can not register device cache after link.")
+        raise_if_false(len(device_addrs) > 0, "device_addrs can not be empty.")
+        cache_desc._is_blocks = True
+        cache_keys = [pack_block_cache_key(blocks_cache_key)] if blocks_cache_key is not None else []
+        ret, cache_id_and_addr = self._llm_datadist.register_cache(pack_cache_desc(cache_desc), device_addrs,
+                                                                   cache_keys)
+        handle_llm_status(ret, '[register_cache]', cache_desc)
+        cache = Cache(cache_id_and_addr[0], cache_desc, cache_id_and_addr[1][0], self, True, True)
+        log.info('[register_cache] success, cache_id = %d', cache.cache_id)
+        return cache
+
+    def remove_cache_key(self, cache_key: CacheKey) -> None:
+        """
+        移除CacheKey, 仅当LLMRole为PROMPT时可调用
+        移除CacheKey后, 该Cache将无法再被pull_cache拉取
+
+        Args:
+            cache_key: CacheKey
+
+        Examples:
+            see examples of allocate_cache
+        """
+        check_isinstance("cache_key", cache_key, CacheKey)
+        log.info('[remove_cache_key] start, cache_key = %s', cache_key)
+        ret = self._llm_datadist.remove_cache_key_v2(pack_cache_key(cache_key))
+        handle_llm_status(ret, '[remove_cache_key]', cache_key)
+        log.info('[remove_cache_key] success')
+
+    def set_is_call_linked(self):
+        self._is_call_linked = True
+
+    def set_is_memory_prepared(self):
+        self._is_memory_prepared = True
+
+    @staticmethod
+    def _verify_caches(src_cache: Cache, dst_cache: Cache, src_to_dst: Dict[int, int]):
+        check_isinstance("src", src_cache, Cache)
+        check_isinstance("dst", dst_cache, Cache)
+        raise_if_false(src_cache.is_blocks_cache, 'param check failed, src cache should be blocks cache.')
+        raise_if_false(dst_cache.is_blocks_cache, 'param check failed, dst cache should be blocks cache.')
+        check_isinstance("src_to_dst", src_to_dst, dict, int)
+
+        src_block_size = src_cache.cache_desc.size // src_cache.cache_desc.batch_size
+        dst_block_size = dst_cache.cache_desc.size // dst_cache.cache_desc.batch_size
+        raise_if_false(src_block_size == dst_block_size,
+                       f"src block size:{src_block_size} and dst block size:{dst_block_size} must be equal")
+        log.info("src and dst cache block size:%d", src_block_size)
+
+        src_num_tensors = src_cache.cache_desc.num_tensors
+        dst_num_tensors = dst_cache.cache_desc.num_tensors
+        raise_if_false(src_num_tensors == dst_num_tensors,
+                       f"src num_tensors:{src_num_tensors} and dst num_tensors:{dst_num_tensors} must be equal")
+        log.info("src and dst cache num:%d", src_num_tensors)
+
+        src_block_num = src_cache.cache_desc.batch_size
+        dst_block_num = dst_cache.cache_desc.batch_size
+        log.info("src num block:%d, dst num block:%d", src_num_tensors, dst_block_num)
+        for src_block_index, dst_block_index in src_to_dst.items():
+            raise_if_false(0 <= src_block_index < src_block_num,
+                           f"src_block_index:{src_block_index} must be in [0, {src_block_num})")
+            raise_if_false(0 <= dst_block_index < dst_block_num,
+                           f"dst_block_index:{dst_block_index} must be in [0, {dst_block_num})")
+
+    def swap_blocks(self, src_cache: Cache, dst_cache: Cache, src_to_dst: Dict[int, int]) -> None:
+        """
+        交换blocks
+
+        Args:
+            src: 源KvCache
+            dst: 目的KvCache
+            src_to_dst: block index的字典
+        """
+        self._verify_caches(src_cache, dst_cache, src_to_dst)
+        src_placement = src_cache.cache_desc.placement
+        dst_placement = dst_cache.cache_desc.placement
+        is_swap_in = (src_placement == Placement.HOST) and (dst_placement == Placement.DEVICE)
+        is_swap_out = (src_placement == Placement.DEVICE) and (dst_placement == Placement.HOST)
+        raise_if_false(is_swap_in or is_swap_out,
+                       f"swap src placement:{src_placement} to dst placement:{dst_placement} is not support")
+
+        # 0标识swap in，标识swap out
+        swap_type = 0 if is_swap_in else 1
+        block_size = src_cache.cache_desc.size // src_cache.cache_desc.batch_size
+        default_cache_id = -1
+        ret = self._llm_datadist.swap_blocks_v2((default_cache_id, [src_cache.device_tensor_addrs]),
+                                                (default_cache_id, [dst_cache.device_tensor_addrs]),
+                                                block_size, swap_type, self._llm_datadist.dict_to_vector(src_to_dst))
+        handle_llm_status(ret, '[swap_blocks]', 'swap blocks failed')

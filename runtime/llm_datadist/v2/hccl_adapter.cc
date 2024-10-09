@@ -1,0 +1,182 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "v2/hccl_adapter.h"
+#include "mmpa/mmpa_api.h"
+#include "v2/statistic_manager.h"
+
+namespace llm {
+namespace {
+constexpr const char *kHcclSoName = "libhccl.so";
+constexpr const char *kHcclHeteroSoName = "libhccl_heterog.so";
+constexpr const char *kHcclRegisterMemName = "HcclRegisterMem";
+constexpr const char *kHcclDeregisterMemName = "HcclDeregisterMem";
+constexpr const char *kHcclExchangeMemDescName = "HcclExchangeMemDesc";
+constexpr const char *kHcclEnableMemAccessName = "HcclEnableMemAccess";
+constexpr const char *kHcclDisableMemAccessName = "HcclDisableMemAccess";
+constexpr const char *kHcclCommInitClusterInfoMemName = "HcclCommInitClusterInfoMem";
+constexpr const char *kHcclCommDestroyName = "HcclCommDestroy";
+constexpr const char *kHcclBatchPutName = "HcclBatchPut";
+}  // namespace
+
+ge::Status HcclAdapter::Initialize() {
+  return LoadSo();
+}
+void HcclAdapter::Finalize() {
+  (void)UnloadSo();
+}
+
+ge::Status HcclAdapter::LoadSo() {
+  GE_CHK_BOOL_RET_STATUS((so_handle_ == nullptr) && (hetero_so_handle_ == nullptr), ge::FAILED,
+                         "hccl so is loaded.");
+  auto ret = ge::SUCCESS;
+  so_handle_ = mmDlopen(kHcclSoName, static_cast<int32_t>(static_cast<uint32_t>(MMPA_RTLD_NOW) |
+                                                          static_cast<uint32_t>(MMPA_RTLD_GLOBAL)));
+  GE_CHECK_NOTNULL(so_handle_, ",open hccl so failed.");
+
+  hetero_so_handle_ = mmDlopen(kHcclHeteroSoName, static_cast<int32_t>(static_cast<uint32_t>(MMPA_RTLD_NOW) |
+                                                                       static_cast<uint32_t>(MMPA_RTLD_GLOBAL)));
+  GE_CHECK_NOTNULL(hetero_so_handle_, ",open hccl so failed.");
+
+  GELOGI("Start to load funcs");
+  hccl_register_mem_func_ = reinterpret_cast<HcclRegisterMemFunc>(mmDlsym(hetero_so_handle_, kHcclRegisterMemName));
+  GE_CHECK_NOTNULL(hccl_register_mem_func_, ",failed to get function:%s.", kHcclRegisterMemName);
+
+  hccl_deregister_mem_func_ = reinterpret_cast<HcclDeregisterMemFunc>(mmDlsym(hetero_so_handle_, kHcclDeregisterMemName));
+  GE_CHECK_NOTNULL(hccl_deregister_mem_func_, ",failed to get function:%s.", kHcclDeregisterMemName);
+
+  hccl_exchange_mem_desc_func_ =
+      reinterpret_cast<HcclExchangeMemDescFunc>(mmDlsym(hetero_so_handle_, kHcclExchangeMemDescName));
+  GE_CHECK_NOTNULL(hccl_exchange_mem_desc_func_, ",failed to get function:%s.", kHcclExchangeMemDescName);
+
+  hccl_enable_mem_access_func_ =
+      reinterpret_cast<HcclEnableMemAccessFunc>(mmDlsym(hetero_so_handle_, kHcclEnableMemAccessName));
+  GE_CHECK_NOTNULL(hccl_enable_mem_access_func_, ",failed to get function:%s.", kHcclEnableMemAccessName);
+
+  hccl_disable_mem_access_func_ =
+      reinterpret_cast<HcclDisableMemAccessFunc>(mmDlsym(hetero_so_handle_, kHcclDisableMemAccessName));
+  GE_CHECK_NOTNULL(hccl_disable_mem_access_func_, ",failed to get function:%s.", kHcclDisableMemAccessName);
+
+  hccl_batch_put_func_ = reinterpret_cast<HcclBatchPutFunc>(mmDlsym(hetero_so_handle_, kHcclBatchPutName));
+  GE_CHECK_NOTNULL(hccl_batch_put_func_, ",failed to get function:%s.", kHcclBatchPutName);
+
+  hccl_comm_init_cluster_info_mem_func_ =
+      reinterpret_cast<HcclCommInitClusterInfoMemFunc>(mmDlsym(so_handle_, kHcclCommInitClusterInfoMemName));
+  GE_CHECK_NOTNULL(hccl_comm_init_cluster_info_mem_func_, ",failed to get function:%s.",
+                   kHcclCommInitClusterInfoMemName);
+
+  hccl_comm_destroy_func_ = reinterpret_cast<HcclCommDestroyFunc>(mmDlsym(so_handle_, kHcclCommDestroyName));
+  GE_CHECK_NOTNULL(hccl_comm_destroy_func_, ",failed to get function:%s.", kHcclCommDestroyName);
+
+  GELOGI("Success to load so:%s", kHcclSoName);
+  return ret;
+}
+
+ge::Status HcclAdapter::UnloadSo() {
+  hccl_register_mem_func_ = nullptr;
+  hccl_deregister_mem_func_ = nullptr;
+  hccl_exchange_mem_desc_func_ = nullptr;
+  hccl_enable_mem_access_func_ = nullptr;
+  hccl_disable_mem_access_func_ = nullptr;
+  hccl_comm_init_cluster_info_mem_func_ = nullptr;
+  hccl_comm_destroy_func_ = nullptr;
+  hccl_batch_put_func_ = nullptr;
+  if (so_handle_ != nullptr) {
+    auto ret = mmDlclose(so_handle_);
+    GE_CHK_BOOL_RET_STATUS(ret == 0, ge::FAILED, "close hccl so failed.");
+    so_handle_ = nullptr;
+  }
+  if (hetero_so_handle_ != nullptr) {
+    auto ret = mmDlclose(hetero_so_handle_);
+    GE_CHK_BOOL_RET_STATUS(ret == 0, ge::FAILED, "close hccl so failed.");
+    hetero_so_handle_ = nullptr;
+  }
+  return ge::SUCCESS;
+}
+
+HcclAdapter &HcclAdapter::GetInstance() {
+  static HcclAdapter manager;
+  return manager;
+}
+
+HcclResult HcclAdapter::HcclRegisterMem(HcclComm comm, uint32_t remote_rank, int type, void *addr, uint64_t size,
+                                        HcclMemDesc *desc) {
+  const auto start = std::chrono::steady_clock::now();
+  auto ret = hccl_register_mem_func_(comm, remote_rank, type, addr, size, desc);
+  const auto end = std::chrono::steady_clock::now();
+  StatisticManager::GetInstance().AddRegisterMemCost(
+      std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
+  return ret;
+}
+
+HcclResult HcclAdapter::HcclDeregisterMem(HcclComm comm, HcclMemDesc *desc) {
+  const auto start = std::chrono::steady_clock::now();
+  auto ret = hccl_deregister_mem_func_(comm, desc);
+  const auto end = std::chrono::steady_clock::now();
+  StatisticManager::GetInstance().AddDeregisterMemCost(
+      std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
+  return ret;
+}
+
+HcclResult HcclAdapter::HcclExchangeMemDesc(HcclComm comm, uint32_t remote_rank, HcclMemDescs *local, int timeout,
+                                            HcclMemDescs *remote, uint32_t *actual_num) {
+  const auto start = std::chrono::steady_clock::now();
+  auto ret = hccl_exchange_mem_desc_func_(comm, remote_rank, local, timeout, remote, actual_num);
+  const auto end = std::chrono::steady_clock::now();
+  StatisticManager::GetInstance().AddExchangeMemCost(
+      std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
+  return ret;
+}
+
+HcclResult HcclAdapter::HcclEnableMemAccess(HcclComm comm, HcclMemDesc *remote_desc, HcclMem *remote_mem) {
+  const auto start = std::chrono::steady_clock::now();
+  auto ret = hccl_enable_mem_access_func_(comm, remote_desc, remote_mem);
+  const auto end = std::chrono::steady_clock::now();
+  StatisticManager::GetInstance().AddEnableMemCost(
+      std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
+  return ret;
+}
+
+HcclResult HcclAdapter::HcclDisableMemAccess(HcclComm comm, HcclMemDesc *remote_desc) {
+  const auto start = std::chrono::steady_clock::now();
+  auto ret = hccl_disable_mem_access_func_(comm, remote_desc);
+  const auto end = std::chrono::steady_clock::now();
+  StatisticManager::GetInstance().AddDisableMemCost(
+      std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
+  return ret;
+}
+
+HcclResult HcclAdapter::HcclCommInitClusterInfoMem(const char *cluster, uint32_t rank, HcclComm *comm) {
+  const auto start = std::chrono::steady_clock::now();
+  auto ret = hccl_comm_init_cluster_info_mem_func_(cluster, rank, comm);
+  const auto end = std::chrono::steady_clock::now();
+  StatisticManager::GetInstance().AddCommInitCost(
+      std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
+  return ret;
+}
+
+HcclResult HcclAdapter::HcclCommDestroy(HcclComm comm) {
+  const auto start = std::chrono::steady_clock::now();
+  auto ret = hccl_comm_destroy_func_(comm);
+  const auto end = std::chrono::steady_clock::now();
+  StatisticManager::GetInstance().AddCommDestroyCost(
+      std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
+  return ret;
+}
+
+HcclResult HcclAdapter::HcclBatchPut(HcclComm comm, uint32_t remote_rank, HcclOneSideOpDesc *desc, uint32_t desc_num,
+                                     rtStream_t stream) {
+  const auto start = std::chrono::steady_clock::now();
+  auto ret = hccl_batch_put_func_(comm, remote_rank, desc, desc_num, stream);
+  const auto end = std::chrono::steady_clock::now();
+  StatisticManager::GetInstance().AddBatchPutCost(
+      std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
+  return ret;
+}
+}  // namespace llm
