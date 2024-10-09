@@ -2469,12 +2469,12 @@ TEST_F(BuiltinSubscribersST, ExceptionDump_L0_Ok) {
                                     outputs.size()),
             ge::GRAPH_SUCCESS);
   auto units = ge::DumpStub::GetInstance().GetUnits();
-  EXPECT_EQ(units.size(), 6);
-  EXPECT_EQ(units[5][0], 6);
-  EXPECT_EQ(units[5][1], 4);
-  EXPECT_EQ(units[5][2], 8224);
+  EXPECT_EQ(units.size(), 21);
+  EXPECT_EQ(units[20][0], 21);
+  EXPECT_EQ(units[20][1], 19);
+  EXPECT_EQ(units[20][2], 8224);
   EXPECT_EQ(runtime_stub.GetRtsRuntimeStub().GetLiteEceptionArgs()[0],
-            reinterpret_cast<uintptr_t>(ge::DumpStub::GetInstance().GetByIndex(5)));
+            reinterpret_cast<uintptr_t>(ge::DumpStub::GetInstance().GetByIndex(20)));
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
 }
