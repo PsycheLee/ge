@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <stack>
 #include <queue>
+#include <climits>
 #include "ascend_ir.h"
 #include "log.h"
 
@@ -742,7 +743,7 @@ void AscendGraphParser::AssembleTensorInfos() {
   ATTLOGD("Assemble tensor info success.");
 }
 
-void AscendGraphParser::ParserBlockDimInfo(const ge::AscGraph &graph) {
+Status AscendGraphParser::ParserBlockDimInfo(const ge::AscGraph &graph) {
   std::vector<std::vector<int64_t>> visited;
   std::vector<int64_t> block_info;
 
@@ -769,6 +770,7 @@ void AscendGraphParser::ParserBlockDimInfo(const ge::AscGraph &graph) {
     }
     tuning_space_->block_dims.emplace_back(sub_axes);
   }
+  return SUCCESS;
 }
 
 void AscendGraphParser::ParserOptionalInfos(const ge::AscGraph &graph) {
@@ -810,7 +812,6 @@ Status AscendGraphParser::CheckGraphInputInfos() {
 }
 
 Status AscendGraphParser::ParserGraphInputInfos(const ge::AscGraph &graph) {
-#if ARBITRARY_AXIS
   for (const auto &node : graph.GetInputNodes()) {
     ATT_CHECK_NOTNULL(node, "Get graph node failed.");
     if (node->outputs().size() != 1U) {
@@ -858,7 +859,6 @@ Status AscendGraphParser::ParserGraphInputInfos(const ge::AscGraph &graph) {
         output_tensor.axis_continuous_map[index];
     }
   }
-#endif
   return SUCCESS;
 }
 
@@ -883,7 +883,7 @@ Status AscendGraphParser::ConvertToTuningSpace(const ge::AscGraph &graph) {
   ATT_CHK_STATUS_RET(ParserSparseInfos(graph), "Parse sparse info failed.");
 #endif
 
-  ParserBlockDimInfo(graph);
+  ATT_CHK_STATUS_RET(ParserBlockDimInfo(graph), "Parse block dim info failed.");
   AssembleTensorInfos();
   SetAxisPriority(graph);
   ParserOptionalInfos(graph);

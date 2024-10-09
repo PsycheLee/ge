@@ -85,7 +85,7 @@ private:
                               int64_t &loop_axis, NodeInfo &node_info,
                               const std::vector<int64_t> &loop_inside_axis);
   // 解析block outer信息
-  void ParserBlockDimInfo(const ge::AscGraph &graph);
+  Status ParserBlockDimInfo(const ge::AscGraph &graph);
 
   // 转换ascendir的size，后续统一无需转换
   SizeInfo ConvertAscirSize(const ge::SizeExpr &tensor_size, const ge::AscGraph &graph);
