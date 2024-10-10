@@ -805,4 +805,5 @@ TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, get_fusion_nodes_map) {
   std::map<int64_t, std::vector<ge::NodePtr>> fusion_nodes_map;
   fusion_nodes_map.emplace(1, vector_node_ptr);
   BaseBufferFusionPassRunner::GetFusionNodesMap(*graph, fusion_nodes_map);
+  EXPECT_EQ(fusion_nodes_map.size(), 2);
 }

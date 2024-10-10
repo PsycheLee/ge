@@ -195,10 +195,11 @@ TEST_F(LxFusionOptimizerUT, generate_lxfusion_optimize_result_1) {
 }
 
 TEST_F(LxFusionOptimizerUT, lx_fusion_optimize_case_1) {
-  LxFusionOptimizerPtr lx_fusion_optimizer = std::make_shared<LxFusionOptimizer>(fusion_priority_mgr, ops_kernel_info_store);
+  LxFusionOptimizerPtr lx_fusion_optimizer =
+      std::make_shared<LxFusionOptimizer>(fusion_priority_mgr, ops_kernel_info_store);
   EXPECT_EQ(lx_fusion_optimizer->Initialize(), fe::SUCCESS);
   Configuration::Instance(AI_CORE_NAME).config_param_vec_[static_cast<size_t>(CONFIG_PARAM::BufferOptimize)] =
-          static_cast<int64_t>(EN_L1_OPTIMIZE);
+      static_cast<int64_t>(EN_L1_OPTIMIZE);
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
   OpDescPtr op_desc = std::make_shared<OpDesc>("relu", "Relu");
   GeTensorDesc output_desc;
@@ -211,7 +212,7 @@ TEST_F(LxFusionOptimizerUT, lx_fusion_optimize_case_1) {
   LxFusionOptimizeResult buffer_ret = LxFusionOptimizeResult::NO_FUSION_STRATEGY;
   Status status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret);
   EXPECT_EQ(status, fe::SUCCESS);
-  EXPECT_EQ(buffer_ret, LxFusionOptimizeResult::NO_FUSION_STRATEGY);
+  EXPECT_TRUE(buffer_ret == LxFusionOptimizeResult::NO_FUSION_STRATEGY);
 
   graph->DelAttr(ge::ATTR_NAME_GRAPH_UNKNOWN_FLAG);
   status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret);
@@ -220,11 +221,12 @@ TEST_F(LxFusionOptimizerUT, lx_fusion_optimize_case_1) {
 }
 
 TEST_F(LxFusionOptimizerUT, lx_fusion_optimize_case_2) {
-  LxFusionOptimizerPtr lx_fusion_optimizer = std::make_shared<LxFusionOptimizer>(fusion_priority_mgr, ops_kernel_info_store);
+  LxFusionOptimizerPtr lx_fusion_optimizer =
+      std::make_shared<LxFusionOptimizer>(fusion_priority_mgr, ops_kernel_info_store);
   EXPECT_EQ(lx_fusion_optimizer->Initialize(), fe::SUCCESS);
 
   Configuration::Instance(AI_CORE_NAME).config_param_vec_[static_cast<size_t>(CONFIG_PARAM::BufferOptimize)] =
-          static_cast<int64_t>(EN_L1_OPTIMIZE);
+      static_cast<int64_t>(EN_L1_OPTIMIZE);
 
   LxFusionOptimizeResult buffer_ret = LxFusionOptimizeResult::NO_FUSION_STRATEGY;
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
@@ -235,8 +237,7 @@ TEST_F(LxFusionOptimizerUT, lx_fusion_optimize_case_2) {
 
   Status status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret);
   EXPECT_EQ(status, fe::SUCCESS);
-  EXPECT_EQ(buffer_ret, LxFusionOptimizeResult::NO_FUSION_STRATEGY);
-  
+  EXPECT_TRUE(buffer_ret == LxFusionOptimizeResult::NO_FUSION_STRATEGY);
 
   AttrUtils::SetInt(graph, "_l1_fusion_ret", tune::HIT_FUSION_STRATEGY);
   lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret);
@@ -245,11 +246,12 @@ TEST_F(LxFusionOptimizerUT, lx_fusion_optimize_case_2) {
 }
 
 TEST_F(LxFusionOptimizerUT, lx_fusion_optimize_case_3) {
-  LxFusionOptimizerPtr lx_fusion_optimizer = std::make_shared<LxFusionOptimizer>(fusion_priority_mgr, ops_kernel_info_store);
+  LxFusionOptimizerPtr lx_fusion_optimizer =
+      std::make_shared<LxFusionOptimizer>(fusion_priority_mgr, ops_kernel_info_store);
   EXPECT_EQ(lx_fusion_optimizer->Initialize(), fe::SUCCESS);
 
   Configuration::Instance(AI_CORE_NAME).config_param_vec_[static_cast<size_t>(CONFIG_PARAM::BufferOptimize)] =
-          static_cast<int64_t>(EN_L2_OPTIMIZE);
+      static_cast<int64_t>(EN_L2_OPTIMIZE);
 
   LxFusionOptimizeResult buffer_ret = LxFusionOptimizeResult::NO_FUSION_STRATEGY;
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
@@ -260,7 +262,7 @@ TEST_F(LxFusionOptimizerUT, lx_fusion_optimize_case_3) {
 
   Status status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret);
   EXPECT_EQ(status, fe::SUCCESS);
-  EXPECT_EQ(buffer_ret, LxFusionOptimizeResult::NO_FUSION_STRATEGY);
+  EXPECT_TRUE(buffer_ret == LxFusionOptimizeResult::NO_FUSION_STRATEGY);
 
   AttrUtils::SetInt(graph, "_l2_fusion_ret", tune::HIT_FUSION_STRATEGY);
   status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret);
@@ -269,12 +271,13 @@ TEST_F(LxFusionOptimizerUT, lx_fusion_optimize_case_3) {
 }
 
 TEST_F(LxFusionOptimizerUT, l1_fusion_pass_changed_case_4) {
-  LxFusionOptimizerPtr lx_fusion_optimizer = std::make_shared<LxFusionOptimizer>(fusion_priority_mgr, ops_kernel_info_store);
+  LxFusionOptimizerPtr lx_fusion_optimizer =
+      std::make_shared<LxFusionOptimizer>(fusion_priority_mgr, ops_kernel_info_store);
   EXPECT_EQ(lx_fusion_optimizer->Initialize(), fe::SUCCESS);
   lx_fusion_optimizer->l2_fusion_pre_optimizer_func_ = L2FusionPreOptimizer1;
 
   Configuration::Instance(AI_CORE_NAME).config_param_vec_[static_cast<size_t>(CONFIG_PARAM::BufferOptimize)] =
-          static_cast<int64_t>(EN_L2_OPTIMIZE);
+      static_cast<int64_t>(EN_L2_OPTIMIZE);
   FusionStatisticRecorder::Instance().buffer_fusion_info_map_.clear();
 
   LxFusionOptimizeResult buffer_ret = LxFusionOptimizeResult::NO_FUSION_STRATEGY;
@@ -291,7 +294,7 @@ TEST_F(LxFusionOptimizerUT, l1_fusion_pass_changed_case_4) {
   FusionStatisticRecorder::Instance().UpdateBufferFusionMatchTimes(info2);
   Status status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret);
   EXPECT_EQ(status, fe::SUCCESS);
-  EXPECT_EQ(buffer_ret, LxFusionOptimizeResult::NO_FUSION_STRATEGY);
+  EXPECT_TRUE(buffer_ret == LxFusionOptimizeResult::NO_FUSION_STRATEGY);
   std::string session_and_graph_id = std::to_string(graph->GetSessionID()) + "_" + std::to_string(graph->GetGraphID());
   auto iter = FusionStatisticRecorder::Instance().buffer_fusion_info_map_.find(session_and_graph_id);
   if (iter != FusionStatisticRecorder::Instance().buffer_fusion_info_map_.end()) {

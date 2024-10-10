@@ -122,6 +122,7 @@ class FftsPlusProtoTransfer {
   uint32_t logic_stream_id_{0xFFFFFFFFU};
   std::vector<ge::FusionOpInfo> fusion_op_info_;
   std::map<uint32_t, std::set<uint32_t>> ctx_additional_data_;
+  uint8_t sub_type_{std::numeric_limits<uint8_t>::max()};
   FftsFindNodeHandle find_node_handle_{nullptr};
   FftsRunAddrHandle run_addr_handle_{nullptr};
   FftsAddrPrefHandle addr_pref_handle_{nullptr};
