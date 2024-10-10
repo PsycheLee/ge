@@ -4,5 +4,6 @@
 namespace att {
 ModelInfo CreateModelInfo();
 ModelInfo GetMatmulL2TileInfo();
+ModelInfo CreateCeilingModel();
 }
 #endif

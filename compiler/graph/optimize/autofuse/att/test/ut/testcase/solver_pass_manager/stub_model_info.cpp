@@ -31,6 +31,12 @@ ModelInfo CreateModelInfo(const uint32_t m_align)
   sym_m->value_range.second = 10000;
   sym_m->align = m_align;
   m->size = sym_m;
+  std::map<uint32_t, std::vector<int32_t>> map_info;
+  map_info[0] = {1, 2};
+  map_info[1] = {INT32_MAX};
+  map_info[2] = {3};
+  map_info[3] = {4};
+  m->axis_continuous_map = map_info;
   
   tilem->name = "tilem";
   tilem->axis_pos = AxisPosition::INNER;
@@ -68,6 +74,10 @@ ModelInfo CreateModelInfo(const uint32_t m_align)
   test_optional.min_value = "1";
   test_optional.max_value = "100";
   model_info.graph_input_infos.optional_atts[1U] = test_optional;
+  InputTensor input_tensor;
+  input_tensor.data_type = 1;
+  input_tensor.format = 2;
+  model_info.graph_input_infos.input_atts[1U] = input_tensor;
 
   // set n
   Expr expr_n = Var("n_size");

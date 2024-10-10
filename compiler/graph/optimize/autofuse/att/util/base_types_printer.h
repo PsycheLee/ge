@@ -33,6 +33,16 @@ const std::map<HardwareDef, std::string> g_hardware_name_map = {
   {HardwareDef::HARDWAREERR, "Hardware_unknow"}
 };
 
+const std::map<std::string, std::string> core_memsize_map = {
+  {"UB_size", "UB"},
+  {"hbm_size", "HBM"},
+  {"l1_size", "L1"},
+  {"l2_size", "L2"},
+  {"l0a_size", "L0_A"},
+  {"l0b_size", "L0_B"},
+  {"l0c_size", "L0_C"}
+};
+
 const std::map<PipeType, std::string> g_pipetype_name_map = {
   {PipeType::AIC_MTE1, "AIC_MTE1"},
   {PipeType::AIC_MTE2, "AIC_MTE2"},

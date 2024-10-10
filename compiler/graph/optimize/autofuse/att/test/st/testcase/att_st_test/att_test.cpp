@@ -55,7 +55,6 @@ TEST_F(TestAtt, test_generator)
   EXPECT_EQ(ret, 0);
 }
 
-
 TEST_F(TestAtt, test_generator_with_tiling_ctx)
 {
   TilingModelInfo modelInfos;
@@ -70,4 +69,28 @@ TEST_F(TestAtt, test_generator_with_tiling_ctx)
   config.tiling_data_type_name = "MMTilingData";
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode(modelInfos, config), SUCCESS);
+}
+
+TEST_F(TestAtt, test_ceiling_generator)
+{
+  TilingModelInfo modelInfos;
+  auto model_info = CreateCeilingModel();
+  modelInfos.emplace_back(model_info);
+  TilingCodeGenConfig config;
+  config.path = "./";
+  config.type = TilingImplType::HIGH_PERF;
+  config.gen_extra_infos = true;
+  config.tiling_data_type_name = "CeilingTilingData";
+  TilingCodeGenerator generator;
+  EXPECT_EQ(generator.GenTilingCode(modelInfos, config), SUCCESS);
+  auto ret = std::system("cp ../test/st/testcase/tiling_func_ceiling.cpp ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
+  ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
+  EXPECT_EQ(ret, 0);
+
+  ret = std::system("g++ tiling_func_ceiling.cpp tiling_func.cpp  -I ./ -o tiling_func_main -Werror");
+  EXPECT_EQ(ret, 0);
+
+  ret = std::system("./tiling_func_main");
+  EXPECT_EQ(ret, 0);
 }

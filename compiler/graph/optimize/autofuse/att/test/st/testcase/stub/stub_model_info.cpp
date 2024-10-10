@@ -374,4 +374,69 @@ ModelInfo GetMatmulL2TileInfo() {
 
   return model_info;
 }
+
+ModelInfo CreateCeilingModel()
+{
+  ModelInfo model_info;
+  Expr expr_s1 = Var("s1_size");
+  Expr expr_s2 = Var("s2_size");
+  Expr expr_s2t = Var("s2t_size");
+  Expr expr_s2T = Ceiling(Div(expr_s2, expr_s2t));
+  Expr expr_s1s2T = Mul(expr_s1, expr_s2T);
+  Expr expr_s1s2Tb = Var("s1s2Tb_size");
+  SymVarInfoPtr sym_s1 = std::make_shared<SymVarInfo>(expr_s1);
+  SymVarInfoPtr sym_s2 = std::make_shared<SymVarInfo>(expr_s2);
+  SymVarInfoPtr sym_s2t = std::make_shared<SymVarInfo>(expr_s2t);
+  SymVarInfoPtr sym_s1s2Tb = std::make_shared<SymVarInfo>(expr_s1s2Tb);
+  
+  AttAxisPtr s1 = std::make_shared<AttAxis>();
+  s1->name = "s1";
+  s1->axis_pos = AxisPosition::ORIGIN;
+  s1->bind_multicore = false;
+  s1->is_last = false;
+  s1->is_node_innerest_dim = false;
+  s1->size = sym_s1;
+  
+  AttAxisPtr s2 = std::make_shared<AttAxis>();
+  s2->name = "s2";
+  s2->axis_pos = AxisPosition::ORIGIN;
+  s2->bind_multicore = false;
+  s2->is_last = false;
+  s2->is_node_innerest_dim = false;
+  s2->size = sym_s2;
+
+  AttAxisPtr s2t = std::make_shared<AttAxis>();
+  s2t->name = "s2t";
+  s2t->axis_pos = AxisPosition::INNER;
+  s2t->bind_multicore = false;
+  s2t->is_last = false;
+  s2t->is_node_innerest_dim = false;
+  s2t->size = sym_s2t;
+  s2t->orig_axis.push_back(s2);
+  s2t->from_axis = {s2};
+
+  AttAxisPtr s1s2Tb = std::make_shared<AttAxis>();
+  s1s2Tb->name = "s1s2Tb";
+  s1s2Tb->axis_pos = AxisPosition::INNER;
+  s1s2Tb->bind_multicore = false;
+  s1s2Tb->is_last = false;
+  s1s2Tb->is_node_innerest_dim = true;
+  s1s2Tb->size = sym_s1s2Tb;
+  s1s2Tb->orig_axis.push_back(s1);
+  s1s2Tb->orig_axis.push_back(s2);
+  s1s2Tb->from_axis = {s1};
+
+  model_info.arg_list.emplace_back(s1);
+  model_info.arg_list.emplace_back(s2);
+  model_info.arg_list.emplace_back(s2t);
+  model_info.arg_list.emplace_back(s1s2Tb);
+
+  Expr core_num = Ceiling(Div(Mul(expr_s1, Ceiling(Div(expr_s2, expr_s2t))), expr_s1s2Tb));
+  std::map<HardwareDef, Expr> hardware_cons;
+  model_info.hardware_cons[HardwareDef::CORENUM] = core_num;
+
+  model_info.output_size = 1;
+  model_info.tiling_case_id = 0;
+  return model_info;
+}
 }  // namespace att

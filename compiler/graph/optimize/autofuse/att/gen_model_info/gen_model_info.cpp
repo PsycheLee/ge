@@ -26,7 +26,6 @@
 #include "api_tiling_gen/gen_api_tiling.h"
 #include "base/att_const_values.h"
 
-
 namespace att {
 constexpr uint32_t kPathMax = 4096U;
 const std::string kFileSeperator = "/";
@@ -42,12 +41,10 @@ Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, Tunin
   // step1: get tuningspace from compute graph
   ATT_CHECK_NOTNULL(tuning_space, "Create tuning space failed.");
   att::AscendGraphParser ascend_graph_parser(tuning_space);
-  ATT_CHK_STATUS_RET(ascend_graph_parser.GraphParser(graph),
-                     "Get tuning space failed.");
+  ATT_CHK_STATUS_RET(ascend_graph_parser.GraphParser(graph), "Get tuning space failed.");
   // step2: get basic expr constraint
   att::GenerateTilingExpr tiling_expr(tuning_space);
-  ATT_CHK_STATUS_RET(tiling_expr.Generate(model_info),
-                    "Get basic expr constraint failed.");
+  ATT_CHK_STATUS_RET(tiling_expr.Generate(model_info), "Get basic expr constraint failed.");
 #ifdef OPEN_ATT_CONFIG
   // step3: call passes to get configs
   ATTConfig att_config;
@@ -73,15 +70,32 @@ Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, Tunin
   return SUCCESS;
 }
 
-Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list,
-                         std::vector<ModelInfo> &model_info_list) {
+Status CheckKeyValid(const std::vector<ge::AscGraph> &graph_list) {
+  if (graph_list.size() > 0) {
+    bool set_key = (graph_list[0].GetTilingKey() >= 0);
+    for (auto &graph : graph_list) {
+      if (set_key != (graph.GetTilingKey() >= 0)) {
+        ATTLOGE(FAILED, "If the user has set tiling_case_id for a graph, the tiling_case_id of all graphs must be set.");
+        return FAILED;
+      }
+    }
+  }
+  return SUCCESS;
+}
+
+Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vector<ModelInfo> &model_info_list) {
+  if (CheckKeyValid(graph_list) != SUCCESS) {
+    return FAILED;
+  }
   uint32_t tiling_key = 0U;
   for (auto &graph : graph_list) {
+    tiling_key = graph.GetTilingKey() >= 0 ? graph.GetTilingKey() : tiling_key;
     ModelInfo model_info;
     TuningSpacePtr tuning_space = MakeShared<TuningSpace>();
     ATT_CHECK_NOTNULL(tuning_space, "Make tuning space failed.");
-    ATT_CHK_STATUS_RET(GenerateModelInfo(graph, model_info, tuning_space, tiling_key++), "General model info failed.");
+    ATT_CHK_STATUS_RET(GenerateModelInfo(graph, model_info, tuning_space, tiling_key), "General model info failed.");
     model_info_list.emplace_back(model_info);
+    tiling_key++;
   }
   if (model_info_list.empty()) {
     ATTLOGE(FAILED, "No graph need convert.");
@@ -96,7 +110,7 @@ void to_json(nlohmann::json &j, const SymInfoPtr &arg) {
     return;
   }
   auto type = 0U;
-  uint32_t const_value = 0U; 
+  uint32_t const_value = 0U;
   auto const_arg = std::dynamic_pointer_cast<SymConstInfo>(arg);
   if (const_arg != nullptr) {
     type = kConstType;
@@ -121,15 +135,15 @@ void to_json(nlohmann::json &j, const SymInfoPtr &arg) {
     ATTLOGW("json info null.");
     return;
   }
-  j = nlohmann::json {
-    {"type", (type == kConstType) ? "const" : "var"},
-    {"symbol_expr", symbol_expr},
-    {"const_value", const_value},
-    {"max_value", max_value},
-    {"related_scope", related_scope},
-    {"align", align},
-    {"min_value", value_range.first},
-    {"max_value", value_range.second},
+  j = nlohmann::json{
+      {"type", (type == kConstType) ? "const" : "var"},
+      {"symbol_expr", symbol_expr},
+      {"const_value", const_value},
+      {"max_value", max_value},
+      {"related_scope", related_scope},
+      {"align", align},
+      {"min_value", value_range.first},
+      {"max_value", value_range.second},
   };
 }
 
@@ -148,70 +162,69 @@ void to_json(nlohmann::json &j, const std::shared_ptr<AttAxis> &arg) {
     from_axis += axis->name;
     from_axis += ",";
   }
-  j = nlohmann::json {
-    {"name", arg->name},
-    {"axis_pos", arg->axis_pos},
-    {"bind_multicore", arg->bind_multicore},
-    {"is_last", arg->is_last},
-    {"is_node_innerest_dim", arg->is_node_innerest_dim},
-    {"size", arg->size},
-    {"orig_axis", orig_axis},
-    {"from_axis", from_axis},
+  j = nlohmann::json{
+      {"name", arg->name},
+      {"axis_pos", arg->axis_pos},
+      {"bind_multicore", arg->bind_multicore},
+      {"is_last", arg->is_last},
+      {"is_node_innerest_dim", arg->is_node_innerest_dim},
+      {"size", arg->size},
+      {"orig_axis", orig_axis},
+      {"from_axis", from_axis},
   };
 }
 
 #ifdef OPEN_SPARSE
 void to_json(nlohmann::json &j, const SparseArg &arg) {
-  j = nlohmann::json {
-    {"name", arg.name},
-    {"sparse_type", arg.sparse_group.sparse_type},
-    {"group_id", arg.sparse_group.group_id},
-    {"sparse_idx", arg.sparse_group.sparse_idx},
-    {"token", arg.sparse_group.token},
-    {"basic", arg.basic},
+  j = nlohmann::json{
+      {"name", arg.name},
+      {"sparse_type", arg.sparse_group.sparse_type},
+      {"group_id", arg.sparse_group.group_id},
+      {"sparse_idx", arg.sparse_group.sparse_idx},
+      {"token", arg.sparse_group.token},
+      {"basic", arg.basic},
   };
 }
 #endif
 
 #ifdef OPEN_ATT_CONFIG
 void to_json(nlohmann::json &j, const ATTConfig &info) {
-  j = nlohmann::json {
-    {"config_inputs", info.config_names},
-    {"align_config", info.config_value},
+  j = nlohmann::json{
+      {"config_inputs", info.config_names},
+      {"align_config", info.config_value},
   };
 }
 #endif
 
-
 void to_json(nlohmann::json &j, const HardwareDef &type) {
-  j = nlohmann::json {
-    {HardwareType2Str.at(type)},
+  j = nlohmann::json{
+      {HardwareType2Str.at(type)},
   };
 }
 
 void to_json(nlohmann::json &j, const AxisPosition &type) {
-  j = nlohmann::json {
-    {AxisType2Str.at(type)},
+  j = nlohmann::json{
+      {AxisType2Str.at(type)},
   };
 }
 
 void to_json(nlohmann::json &j, const PipeType &type) {
-  j = nlohmann::json {
-    {PipeType2Str.at(type)},
+  j = nlohmann::json{
+      {PipeType2Str.at(type)},
   };
 }
 
 void to_json(nlohmann::json &j, const ModelInfo &info) {
-  j = nlohmann::json {
-    {"tiling_case_id", info.tiling_case_id},
-    {"hardware_cons", info.hardware_cons},
-    {"eq_exprs", info.eq_exprs},
-    {"leq_exprs", info.leq_exprs},
-    {"objects", info.objects},
-    {"arg_list", info.arg_list},
+  j = nlohmann::json{
+      {"tiling_case_id", info.tiling_case_id},
+      {"hardware_cons", info.hardware_cons},
+      {"eq_exprs", info.eq_exprs},
+      {"leq_exprs", info.leq_exprs},
+      {"objects", info.objects},
+      {"arg_list", info.arg_list},
 #ifdef OPEN_SPARSE
-    {"sparse_args", info.sparse_args},
-    {"sparse_args_name", info.sparse_args_name},
+      {"sparse_args", info.sparse_args},
+      {"sparse_args_name", info.sparse_args_name},
 #endif
   };
 }
@@ -250,8 +263,8 @@ std::string GetRealPath(const std::string &path) {
 }
 
 void DumpModelInfo(const std::vector<ModelInfo> &model_info_list, std::string dump_dir = "") {
-  nlohmann::json j = nlohmann::json {
-    {"model_info", model_info_list},
+  nlohmann::json j = nlohmann::json{
+      {"model_info", model_info_list},
   };
   std::ofstream file_stream;
   std::string model_file = kModelInfoFileName;
@@ -269,9 +282,12 @@ void DumpModelInfo(const std::vector<ModelInfo> &model_info_list, std::string du
 
 Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vector<ModelInfo> &model_info_list,
                          const std::map<std::string, std::string> &options) {
+  if (CheckKeyValid(graph_list) != SUCCESS) {
+    return FAILED;
+  }
   uint32_t tiling_key = 0U;
-  // 这里打桩
   for (auto &graph : graph_list) {
+    tiling_key = graph.GetTilingKey() >= 0 ? graph.GetTilingKey() : tiling_key;
     ModelInfo model_info;
     model_info.tiling_case_id = tiling_key;
     TuningSpacePtr tuning_space = MakeShared<TuningSpace>();
@@ -302,8 +318,8 @@ Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vecto
 }
 
 Status MakeJsonIner(const std::vector<ModelInfo> &model_info_list, std::string &json_info) {
-  nlohmann::json j = nlohmann::json {
-    {"model_info", model_info_list},
+  nlohmann::json j = nlohmann::json{
+      {"model_info", model_info_list},
   };
   json_info = j.dump();
   DumpModelInfo(model_info_list);
@@ -322,5 +338,4 @@ Status MakeJson(ModelInfo &model_info, std::string &json_info) {
   return SUCCESS;
 }
 
-}  // namespace
-
+}  // namespace att

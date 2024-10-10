@@ -57,3 +57,20 @@ TEST_F(TestGenModelInfo, case1)
   std::string json_info;
   EXPECT_EQ(att::MakeJson(model_info, json_info), att::SUCCESS);
 }
+
+
+TEST_F(TestGenModelInfo, case2)
+{
+  std::vector<ge::AscGraph> graphs;
+  std::vector<att::ModelInfo> model_info_list;
+
+  ge::AscGraph graph("graph");
+  att::FaBeforeAutoFuse(graph);
+  att::FaAfterScheduler(graph);
+  att::FaAfterQueBufAlloc(graph);
+  graph.SetTilingKey(2);
+  graphs.emplace_back(graph);
+
+  EXPECT_EQ(att::GenerateModelInfo(graphs, model_info_list), att::SUCCESS);
+  EXPECT_EQ(model_info_list[0].tiling_case_id, 2);
+}

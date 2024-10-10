@@ -273,7 +273,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_gen_class_def)
     expect_codes += "    用于检测当前解是否为可行解\n";
     expect_codes += "  bool UpdateCurVarVal(uint64_t value, int32_t idx)\n";
     expect_codes += "    将下标为idx的待求解变量改为value,同时更新cons_info_->leqs中的值\n";
-    expect_codes += "  bool RecordBestVarVal(double obj)\n";
+    expect_codes += "  bool RecordBestVarVal()\n";
     expect_codes += "    待求解变量的当前值所对应的目标函数寻优\n";
     expect_codes += "Run函数可以使用下述参数辅助求解:\n";
     expect_codes += "  cons_info_->leqs, double类型的数组, 用于记录不等式约束的函数值, 其下标含义如下:\n";
@@ -288,11 +288,13 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_gen_class_def)
     expect_codes += "            a = tiling_data.get_a();\n";
     expect_codes += "        }\n\n";
     expect_codes += "        double GetObj(uint64_t* vars) override;\n";
+    expect_codes += "        double GetSmoothObj(uint64_t* vars) override;\n";
     expect_codes += "        double GetBuffCost(uint64_t* vars) override;\n";
-    expect_codes += "        double GetLeqCost(uint64_t* vars) override;\n";
     expect_codes += "        bool CheckLocalValid(double* leqs, int32_t idx) override;\n";
     expect_codes += "        void DisplayVarVal(uint64_t* vars) override;\n";
     expect_codes += "        void UpdateLeqs(uint64_t* vars, int32_t idx, double* leqs) override;\n";
+    expect_codes += "        double GetBuffDiff(uint64_t* vars, double* weight) override;\n";
+    expect_codes += "        double GetLeqDiff(uint64_t* vars, double* weight) override;\n";
     expect_codes += "        void MapVarVal(uint64_t* vars, TilingData& tiling_data);\n";
     expect_codes += "        void GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data);\n";
     expect_codes += "    private:\n";

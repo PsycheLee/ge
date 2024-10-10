@@ -45,7 +45,7 @@ bool ArgsManager::ReplaceVars(ExprExprMap &replaced_vars, ExprExprMap &replaceme
   // 变量替换后的结果用于替换约束和目标表达式
   // 对所有表达式做变量替换
   std::map<Expr, Expr> old_to_new_expr_replacement;
-  for (auto &expr_pair: replacements) {
+  for (auto &expr_pair : replacements) {
     old_to_new_expr_replacement.insert(expr_pair);
   }
   for (auto &hardware_cons : hardware_cons_) {
@@ -67,8 +67,7 @@ bool ArgsManager::ReplaceVars(ExprExprMap &replaced_vars, ExprExprMap &replaceme
   return true;
 }
 
-VarInfo &SetSizeInfo(VarInfo &info, const SymVarInfoPtr &var_info,
-                     const AttAxisPtr &arg_axis) {
+VarInfo &SetSizeInfo(VarInfo &info, const SymVarInfoPtr &var_info, const AttAxisPtr &arg_axis) {
   info.align = var_info->align;
   info.scopes = var_info->related_scope;
   if (var_info->max_value != nullptr) {
@@ -76,8 +75,8 @@ VarInfo &SetSizeInfo(VarInfo &info, const SymVarInfoPtr &var_info,
   } else {
     Expr max_value;
     for (size_t i = 0u; i < arg_axis->orig_axis.size(); i++) {
-      if ((arg_axis->orig_axis[i] == nullptr) || (arg_axis->orig_axis[i]->size == nullptr)
-          || (arg_axis->orig_axis[i]->size->symbol_expr == nullptr)) {
+      if ((arg_axis->orig_axis[i] == nullptr) || (arg_axis->orig_axis[i]->size == nullptr) ||
+          (arg_axis->orig_axis[i]->size->symbol_expr == nullptr)) {
         ATTLOGW("Axis [%s] ori axis or ori axis size is null.", arg_axis->name.c_str());
         continue;
       }
@@ -114,7 +113,7 @@ VarInfo &SetInitSize(VarInfo &info, const bool is_last) {
   return info;
 }
 
- bool SplitVars(const AttAxisPtr &arg_axis, ExprInfoMap &var_infos) {
+bool SplitVars(const AttAxisPtr &arg_axis, ExprInfoMap &var_infos) {
   if (arg_axis->size->symbol_expr == nullptr) {
     ATTLOGE(FAILED, "Arg size is nullptr.");
     return false;
@@ -145,7 +144,7 @@ VarInfo GetNaiveVarInfo(const AttAxisPtr &arg_axis) {
   // 判断轴的size类型: variable 还是 const类型
   SymVarInfoPtr size_var_info = std::dynamic_pointer_cast<SymVarInfo>(arg_axis->size);
   SymConstInfoPtr size_const_info = std::dynamic_pointer_cast<SymConstInfo>(arg_axis->size);
-  if (size_var_info !=  nullptr) {
+  if (size_var_info != nullptr) {
     if (arg_axis->axis_pos == AxisPosition::ORIGIN) {
       info.is_input_var = true;
     } else if (arg_axis->axis_pos == AxisPosition::INNER) {
@@ -171,7 +170,7 @@ VarInfo GetNaiveVarInfo(const AttAxisPtr &arg_axis) {
   }
   // 获取原始轴的名称
   for (const auto orig_axis : arg_axis->orig_axis) {
-    if ((orig_axis != nullptr) && (orig_axis->size!= nullptr)) {
+    if ((orig_axis != nullptr) && (orig_axis->size != nullptr)) {
       info.orig_axis_size.emplace_back(orig_axis->size->symbol_expr);
     }
   }
@@ -215,8 +214,7 @@ ExprInfoMap GetOrigVarInfos(const ModelInfo &model_info) {
   return expr_var_map;
 }
 
-bool GetNewVarsInExpr(const Expr &expr, const ExprExprMap &new_expr_replacements,
-                      std::vector<Expr> &expr_args) {
+bool GetNewVarsInExpr(const Expr &expr, const ExprExprMap &new_expr_replacements, std::vector<Expr> &expr_args) {
   std::vector<Expr> expr_args_local;
   expr_args.swap(expr_args_local);
   auto args = expr->GetPrimaryArgs();
@@ -234,7 +232,7 @@ void ReplaceNewExpr(ExprExprMap &new_expr_replacements) {
     auto &new_var = new_expr_replace.first;
     auto &new_var_expr = new_expr_replace.second;
     std::vector<Expr> expr_args;
-    while(GetNewVarsInExpr(new_var_expr, new_expr_replacements, expr_args)) {
+    while (GetNewVarsInExpr(new_var_expr, new_expr_replacements, expr_args)) {
       std::map<Expr, Expr> replace_vars;
       for (auto arg : expr_args) {
         replace_vars.emplace(arg, new_expr_replacements[arg]);
@@ -242,9 +240,8 @@ void ReplaceNewExpr(ExprExprMap &new_expr_replacements) {
       new_var_expr = new_var_expr->Replace(replace_vars);
     }
   }
-  for(auto &new_expr_replace : new_expr_replacements) {
-    ATTLOGD("new_var: %s, expr: %s", new_expr_replace.first->Str().c_str(),
-            new_expr_replace.second->Str().c_str());
+  for (auto &new_expr_replace : new_expr_replacements) {
+    ATTLOGD("new_var: %s, expr: %s", new_expr_replace.first->Str().c_str(), new_expr_replace.second->Str().c_str());
   }
 }
 
@@ -264,7 +261,7 @@ Expr ArgsManager::GetNewExprMaxValueReplaced(const Expr &ori_expr, const Expr &m
   return max_value->Replace(replace_vars);
 }
 
-Expr ArgsManager::GetNewExprInitValueReplaced(const Expr& new_var) {
+Expr ArgsManager::GetNewExprInitValueReplaced(const Expr &new_var) {
   if (replaced_var_init_values_.find(new_var) != replaced_var_init_values_.end()) {
     return replaced_var_init_values_[new_var];
   }
@@ -272,8 +269,8 @@ Expr ArgsManager::GetNewExprInitValueReplaced(const Expr& new_var) {
 }
 
 bool ArgsManager::SetNewVarInfoAttrs(const Expr &old_var, const ExprExprMap &replacement,
-  const ExprExprMap ori_to_new_vars_map, const ExprExprMap local_new_expr_replacements,
-  VarInfo &new_var_info) {
+                                     const ExprExprMap ori_to_new_vars_map,
+                                     const ExprExprMap local_new_expr_replacements, VarInfo &new_var_info) {
   if (ori_to_new_vars_map.find(old_var) == ori_to_new_vars_map.end()) {
     ATTLOGE(FAILED, "Var replacement loss");
     return false;
@@ -294,8 +291,7 @@ bool ArgsManager::SetNewVarInfoAttrs(const Expr &old_var, const ExprExprMap &rep
     }
   }
   for (auto &init_value : ori_var_init_values_) {
-    ATTLOGD("ori_var: %s, ori_init_value: %s", init_value.first->Str().c_str(),
-            init_value.second->Str().c_str());
+    ATTLOGD("ori_var: %s, ori_init_value: %s", init_value.first->Str().c_str(), init_value.second->Str().c_str());
   }
   new_var_info.max_value = GetNewExprMaxValueReplaced(old_var, local_new_expr_replacements.at(new_var));
   if (vars_infos_[old_var].init_value->Eq(vars_infos_[old_var].max_value)) {
@@ -309,7 +305,7 @@ bool ArgsManager::SetNewVarInfoAttrs(const Expr &old_var, const ExprExprMap &rep
       from_axis = replacement.at(from_axis);
     }
   }
- return true;
+  return true;
 }
 
 bool ArgsManager::UpdateVarInfos(const ExprExprMap &replaced_vars, const ExprExprMap &replacement,
@@ -326,9 +322,9 @@ bool ArgsManager::UpdateVarInfos(const ExprExprMap &replaced_vars, const ExprExp
     if (replacement.find(ori_var) != replacement.end()) {
       VarInfo new_var_info(ori_var_info.second);
       ori_var_info.second.replacement.new_replaced_expr = replacement.at(ori_var);
-      
-      auto set_new_var_status = SetNewVarInfoAttrs(ori_var, replacement, ori_to_new_vars_map,
-                                                   local_new_expr_replacements, new_var_info);
+
+      auto set_new_var_status =
+          SetNewVarInfoAttrs(ori_var, replacement, ori_to_new_vars_map, local_new_expr_replacements, new_var_info);
       if (!set_new_var_status) {
         ATTLOGE(FAILED, "Set new var info failed.");
         return false;
@@ -373,8 +369,7 @@ void ArgsManager::SetOrigExprs() {
     }
   }
   for (const auto &leq_exprs : model_info_.leq_exprs) {
-    cut_leq_cons_.insert(cut_leq_cons_.end(), 
-                         leq_exprs.second.begin(), leq_exprs.second.end());
+    cut_leq_cons_.insert(cut_leq_cons_.end(), leq_exprs.second.begin(), leq_exprs.second.end());
   }
 }
 
@@ -546,9 +541,9 @@ uint32_t ArgsManager::GetVarAlignValue(const Expr &var) const {
 
 bool ArgsManager::SetSolvedVars(const std::vector<Expr> &vars) {
   for (const auto &var : vars) {
-      auto &var_info = vars_infos_[var];
-      var_info.do_search = false;
-      solved_vars_.emplace_back(var);
+    auto &var_info = vars_infos_[var];
+    var_info.do_search = false;
+    solved_vars_.emplace_back(var);
   }
   return true;
 }
@@ -585,8 +580,28 @@ uint32_t ArgsManager::GetTilingCaseId() const {
   return tiling_case_id;
 }
 
-const std::map<uint32_t, Optional>& ArgsManager::GetOptionalAtts() const {
+const std::map<uint32_t, Optional> &ArgsManager::GetOptionalAtts() const {
   return model_info_.graph_input_infos.optional_atts;
+}
+
+const std::map<uint32_t, InputTensor> &ArgsManager::GetInputAtts() const {
+  return model_info_.graph_input_infos.input_atts;
+}
+
+std::map<std::string, std::map<uint32_t, std::vector<int32_t>>> ArgsManager::GetAxisMap() const {
+  std::map<uint32_t, std::vector<int>> valid_axis_map;
+  std::map<std::string, std::map<uint32_t, std::vector<int32_t>>> ret;
+  for (const auto &arg_axis : model_info_.arg_list) {
+    valid_axis_map.clear();
+    for (const auto pair : arg_axis->axis_continuous_map) {
+      if (pair.second.size() == 1 && pair.second[0] == std::numeric_limits<int32_t>::max()) {
+        continue;
+      }
+      valid_axis_map[pair.first - 1] = pair.second;
+    }
+    ret[arg_axis->name] = valid_axis_map;
+  }
+  return ret;
 }
 
 void ArgsManager::Reset() {
@@ -599,5 +614,5 @@ void ArgsManager::Reset() {
   ori_var_align_values_.clear();
   solved_vars_.clear();
 }
-    
+
 }  // namespace att

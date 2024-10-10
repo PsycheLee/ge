@@ -1,21 +1,34 @@
 #include <iostream>
+#include "gtest/gtest.h"
 #include "solver.h"
 
 class TilingCaseUT1Solver : public GeneralSolver
 {
 public:
-    TilingCaseUT1Solver(const SolverConfig &config) : GeneralSolver(config) {}
-    void MapVarVal(uint64_t vars[]) override;
+    TilingCaseUT1Solver(SolverConfig &config) : GeneralSolver(config) {}
+    void DisplayVarVal(uint64_t vars[]) override;
     double GetObj(uint64_t vars[]) override;
+    double GetSmoothObj(uint64_t vars[]) override;
     double GetBuffCost(uint64_t vars[]) override;
     double GetLeqCost(uint64_t vars[]) override;
     bool CheckLocalValid(double leqs[], int32_t idx) override;
     void UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[]) override;
+    double GetBuffDiff(uint64_t* vars, double* weight) override;
+    double GetLeqDiff(uint64_t* vars, double* weight) override;
     int32_t left_edge;
     int32_t right_edge;
 };
 
 double TilingCaseUT1Solver::GetObj(uint64_t vars[])
+{
+    double d_x = static_cast<double>(vars[0]);
+    if (d_x > 10) {
+        return d_x;
+    } 
+    return 10;
+}
+
+double TilingCaseUT1Solver::GetSmoothObj(uint64_t vars[])
 {
     double d_x = static_cast<double>(vars[0]);
     if (d_x > 10) {
@@ -30,6 +43,14 @@ double TilingCaseUT1Solver::GetBuffCost(uint64_t vars[])
     return 20 - d_x;
 }
 
+double TilingCaseUT1Solver::GetBuffDiff(uint64_t* vars, double* weight)
+{
+    double d_x = static_cast<double>(vars[0]);
+    double leq_cost = d_x - 20;
+    leq_cost *= weight[0] < 0 ? weight[0] : 0;
+    return leq_cost;
+}
+
 double TilingCaseUT1Solver::GetLeqCost(uint64_t vars[])
 {
     double d_x = static_cast<double>(vars[0]);
@@ -39,6 +60,19 @@ double TilingCaseUT1Solver::GetLeqCost(uint64_t vars[])
         return d_x;
     }
     return 0;
+}
+
+double TilingCaseUT1Solver::GetLeqDiff(uint64_t* vars, double* weight)
+{
+    double d_x = static_cast<double>(vars[0]);
+    double leq_cost;
+    if (d_x < left_edge) {
+        leq_cost = -d_x;
+    } else if (d_x > right_edge) {
+        leq_cost = d_x;
+    }
+    leq_cost *= weight[0] > 0 ? weight[0] : 0;
+    return leq_cost;
 }
 
 bool TilingCaseUT1Solver::CheckLocalValid(double leqs[], int32_t idx)
@@ -63,7 +97,7 @@ void TilingCaseUT1Solver::UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[]
     }
 }
 
-void TilingCaseUT1Solver::MapVarVal(uint64_t vars[])
+void TilingCaseUT1Solver::DisplayVarVal(uint64_t vars[])
 {
     return;
 }
@@ -94,8 +128,9 @@ public:
         
         uint64_t init_vars[1] = {20};
         uint64_t upper_bound[1] = {20};
+        uint64_t lower_bound[1] = {1};
         bool update_last[1] = {false};
-        SolverInput input = {1, 1, upper_bound, init_vars, update_last};
+        SolverInput input = {1, 1, upper_bound, lower_bound, init_vars, update_last};
         solver_->Init(input);
         solver_->Initialize(1);
     }
@@ -118,10 +153,7 @@ public:
     void TestInitialize(int iter, uint64_t value);
     bool TestRecordBestVarVal(uint64_t value);
 
-    bool TestSetCurVars(std::vector<uint64_t> cur_vars, std::vector<uint64_t>& res);
-    bool TestSetUpperBound(std::vector<uint64_t> upper_bound, std::vector<uint64_t>& res);
-
-    double TestGetFuncVal(std::vector<uint64_t> vars, FuncInfo func_info);
+    double TestGetFuncVal(std::vector<uint64_t> vars, std::vector<double> weight, FuncInfo func_info);
     UpdateDirection TestGetDescent(int32_t left_edge, int32_t right_edge, std::vector<uint64_t> vars);
 
     TilingCaseUT1Solver *solver_;
@@ -286,33 +318,15 @@ bool UTTEST_GENERAL_SOLVER_01::TestRecordBestVarVal(uint64_t value)
     solver_ -> right_edge = 15;
     solver_ -> UpdateCurVarVal(value, 0);
     solver_ -> Initialize(1);
-    double obj = solver_ -> GetObj(solver_ -> var_info_ -> cur_vars);
-    return solver_ -> RecordBestVarVal(obj);
+    return solver_ -> RecordBestVarVal();
 }
 
-bool UTTEST_GENERAL_SOLVER_01::TestSetCurVars(std::vector<uint64_t> cur_vars, std::vector<uint64_t>& res)
-{
-    uint64_t vars[1] = {cur_vars[0]};
-    bool ret = solver_ -> SetCurVars(vars);
-    res.clear();
-    res.push_back(solver_ -> var_info_ -> cur_vars[0]);
-    return ret;
-}
-
-bool UTTEST_GENERAL_SOLVER_01::TestSetUpperBound(std::vector<uint64_t> upper_bound, std::vector<uint64_t>& res)
-{
-    uint64_t vars[1] = {upper_bound[0]};
-    bool ret = solver_ -> SetUpperBound(vars);
-    res.clear();
-    res.push_back(solver_ -> var_info_ -> upper_bound[0]);
-    return ret;
-}
-
-double UTTEST_GENERAL_SOLVER_01::TestGetFuncVal(std::vector<uint64_t> vars, FuncInfo func_info) {
+double UTTEST_GENERAL_SOLVER_01::TestGetFuncVal(std::vector<uint64_t> vars, std::vector<double> weight, FuncInfo func_info) {
     uint64_t var[1] = {vars[0]};
+    double weights[1] = {weight[0]};
     solver_ -> left_edge = 5;
     solver_ -> right_edge = 15;
-    return solver_ -> GetFuncVal(var, func_info);
+    return solver_ -> GetFuncVal(var, weights, func_info);
 }
 
 UpdateDirection UTTEST_GENERAL_SOLVER_01::TestGetDescent(int32_t left_edge, int32_t right_edge, std::vector<uint64_t> vars)
@@ -552,6 +566,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_01, test_try_tune)
 
 TEST_F(UTTEST_GENERAL_SOLVER_01, test_initialize)
 {
+    solver_ -> has_feasible_ = false;
     TestInitialize(1, 1);
     EXPECT_EQ(solver_ -> is_feasible_, false);
     EXPECT_EQ(solver_ -> has_feasible_, false);
@@ -583,54 +598,14 @@ TEST_F(UTTEST_GENERAL_SOLVER_01, test_record_best_varval)
     EXPECT_EQ(solver_ -> result_ -> solution_num_, 1);
 }
 
-TEST_F(UTTEST_GENERAL_SOLVER_01, test_set_cur_vars)
-{
-    bool ret;
-    std::vector<uint64_t> vars;
-    std::vector<uint64_t> res;
-    std::vector<uint64_t> expect_res;
-    
-    vars = {2};
-    expect_res = {2};
-    ret = TestSetCurVars(vars, res);
-    EXPECT_EQ(ret, true);
-    EXPECT_EQ(res, expect_res);
-    
-    vars = {3};
-    expect_res = {3};
-    ret = TestSetCurVars(vars, res);
-    EXPECT_EQ(ret, true);
-    EXPECT_EQ(res, expect_res);
-}
-
-TEST_F(UTTEST_GENERAL_SOLVER_01, test_set_upper_bound)
-{
-    bool ret;
-    std::vector<uint64_t> vars;
-    std::vector<uint64_t> res;
-    std::vector<uint64_t> expect_res;
-    
-    vars = {2};
-    expect_res = {2};
-    ret = TestSetUpperBound(vars, res);
-    EXPECT_EQ(ret, true);
-    EXPECT_EQ(res, expect_res);
-    
-    vars = {3};
-    expect_res = {3};
-    ret = TestSetUpperBound(vars, res);
-    EXPECT_EQ(ret, true);
-    EXPECT_EQ(res, expect_res);
-}
-
 TEST_F(UTTEST_GENERAL_SOLVER_01, test_get_func_val)
 {
-    EXPECT_EQ(TestGetFuncVal({5}, FuncInfo::BUFFER), 15);
-    EXPECT_EQ(TestGetFuncVal({15}, FuncInfo::BUFFER), 5);
+    EXPECT_EQ(TestGetFuncVal({5}, {-1}, FuncInfo::BUFFER), 15);
+    EXPECT_EQ(TestGetFuncVal({15}, {-1}, FuncInfo::BUFFER), 5);
 
-    EXPECT_EQ(TestGetFuncVal({10}, FuncInfo::LEQ), 0);
-    EXPECT_EQ(TestGetFuncVal({18}, FuncInfo::LEQ), 18);
-    EXPECT_EQ(TestGetFuncVal({2}, FuncInfo::LEQ), -2);
+    EXPECT_EQ(TestGetFuncVal({10}, {-3}, FuncInfo::LEQ), 0);
+    EXPECT_EQ(TestGetFuncVal({18}, {1}, FuncInfo::LEQ), 18);
+    EXPECT_EQ(TestGetFuncVal({2}, {1}, FuncInfo::LEQ), -2);
 }
 
 TEST_F(UTTEST_GENERAL_SOLVER_01, test_get_descent)

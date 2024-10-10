@@ -84,6 +84,21 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_buffer_cost)
     expect_codes += "    return (x0 + x1 - hbm_size);\n";
     expect_codes += "}\n";
     expect_codes += "\n";
+    
+    expect_codes += "/*\n";
+    expect_codes += "函数名:GetSmoothhbm_sizeCost(重要函数)\n";
+    expect_codes += "功能描述:\n";
+    expect_codes += "  根据待求解变量值hbm_size的平滑化缓存占用信息\n";
+    expect_codes += "  与Gethbm_sizeCost函数相比,整除运算被替换为浮点数的除法运算\n";
+    expect_codes += "输入参数:\n";
+    expect_codes += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
+    expect_codes += "*/\n";
+    expect_codes += "double GeneralSolverCase0::GetSmoothhbm_sizeCost(uint64_t* vars)\n";
+    expect_codes += "{\n";
+    expect_codes += solver_ -> GetDoubleVars("    ");
+    expect_codes += "    return (x0 + x1 - hbm_size);\n";
+    expect_codes += "}\n";
+    expect_codes += "\n";
     EXPECT_EQ(solver_ -> implCodes_, expect_codes);
 }
 
@@ -97,7 +112,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_func)
     expect_codes = "/*\n";
     expect_codes += "函数名:GetObj(重要函数)\n";
     expect_codes += "功能描述:\n";
-    expect_codes += "  根据待求解变量值输出目标函数的罚函数(sigma(max(0, leq)^2))\n";
+    expect_codes += "  根据待求解变量值输出目标函数\n";
     expect_codes += "输入参数:\n";
     expect_codes += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
     expect_codes += "*/\n";
@@ -115,6 +130,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_func)
     expect_codes += "函数名:GetBuffCost(重要函数)\n";
     expect_codes += "功能描述:\n";
     expect_codes += "  根据待求解变量值输出缓存占用信息的罚函数(sigma(min(0, occupy-buff)^2))\n";
+    expect_codes += "  该函数用于量化解在缓存占用方面的质量\n";
     expect_codes += "输入参数:\n";
     expect_codes += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
     expect_codes += "*/\n";
@@ -122,24 +138,6 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_func)
     expect_codes += "{\n";
     expect_codes += "    double hbm_size_cost = Gethbm_sizeCost(vars);\n";
     expect_codes += "    return (Min(0, hbm_size_cost) * Min(0, hbm_size_cost));\n";
-    expect_codes += "}\n";
-    EXPECT_EQ(solver_ -> implCodes_, expect_codes);
-
-    solver_ -> implCodes_ = "";
-    solver_ -> GenGetFunc(FuncType::LEQ);
-    expect_codes = "/*\n";
-    expect_codes += "函数名:GetLeqCost(重要函数)\n";
-    expect_codes += "功能描述:\n";
-    expect_codes += "  根据待求解变量值输出不等式约束的罚函数(sigma(max(0, leq)^2))\n";
-    expect_codes += "输入参数:\n";
-    expect_codes += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
-    expect_codes += "*/\n";
-    expect_codes += "double GeneralSolverCase0::GetLeqCost(uint64_t* vars)\n";
-    expect_codes += "{\n";
-    expect_codes += solver_ -> GetDoubleVars(indent);
-    expect_codes += "    double hbm_size_cost = Gethbm_sizeCost(vars);\n";
-    expect_codes += "    double leq1_cost = (x0 + x1 - a);\n";
-    expect_codes += "    return ((Max(0, hbm_size_cost) * Max(0, hbm_size_cost)) + (Max(0, leq1_cost) * Max(0, leq1_cost)));\n";
     expect_codes += "}\n";
     EXPECT_EQ(solver_ -> implCodes_, expect_codes);
 }

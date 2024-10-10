@@ -275,15 +275,24 @@ std::pair<std::string, std::string> SolverPassManager::GeneralSolverPassGen() {
 std::string SolverPassManager::GetObjFunc() {
   std::map<Expr, std::string> impl;
   std::string impl_codes = "";
+  std::string core_num;
   std::map<PipeType, Expr> objs = args_manager_.GetObjectFunc();
+  auto iter = g_hardware_name_map.find(HardwareDef::CORENUM);
+  if (iter != g_hardware_name_map.end()) {
+    core_num = iter->second;
+  }
   for (const auto &arg : args_manager_.GetInputVars()) {
-    impl[arg] =  "    double " + arg->Str() + " = tiling_data.get_" + arg->Str() + "();\n";
+    if (core_num == arg->Str()) {
+      impl[arg] = "    double " + arg->Str() + " = tiling_data.get_corenum();\n";
+    } else {
+      impl[arg] = "    double " + arg->Str() + " = tiling_data.get_" + arg->Str() + "();\n";
+    }
   }
   for (const auto &pair : args_manager_.GetConstVars()) {
-    impl[pair.first] =  "    double " + pair.first->Str() + " = " + std::to_string(pair.second) + ";\n";
+    impl[pair.first] = "    double " + pair.first->Str() + " = " + std::to_string(pair.second) + ";\n";
   }
   for (const auto &arg : args_manager_.GetSearchableVars()) {
-    impl[arg] =  "    double " + arg->Str() + " = tiling_data.get_" + arg->Str() + "();\n";
+    impl[arg] = "    double " + arg->Str() + " = tiling_data.get_" + arg->Str() + "();\n";
   }
   for (const auto &pair : impl) {
     for (const auto &obj : objs) {
@@ -321,7 +330,11 @@ std::pair<std::string, std::string> SolverPassManager::GenObjPass() {
       }
     }
   }
-  impl_codes += "    return " + expr->Str() + ";\n";
+  if (expr != nullptr) {
+    impl_codes += "    return " + expr->Str() + ";\n";
+  } else {
+    impl_codes += "    return 0;\n";
+  }
   impl_codes += "}\n";
   invoke_codes += "    obj = Gen" + tiling_case_id + "GetObj(tiling_data);\n";
   codes = std::make_pair(impl_codes, invoke_codes);

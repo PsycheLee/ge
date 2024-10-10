@@ -17,14 +17,17 @@ struct Params
 class TilingCase8Solver : public GeneralSolver
 {
 public:
-    TilingCase8Solver(const SolverConfig &config, const Params &params) : GeneralSolver(config), a(params.a) {}
+    TilingCase8Solver(SolverConfig &config, Params &params) : GeneralSolver(config), a(params.a) {}
 
-    void MapVarVal(uint64_t vars[]) override;
+    void DisplayVarVal(uint64_t vars[]) override;
     double GetObj(uint64_t vars[]) override;
+    double GetSmoothObj(uint64_t vars[]) override;
     double GetBuffCost(uint64_t vars[]) override;
     double GetLeqCost(uint64_t vars[]) override;
     bool CheckLocalValid(double leqs[], int32_t idx) override;
     void UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[]) override;
+    double GetBuffDiff(uint64_t* vars, double* weight) override;
+    double GetLeqDiff(uint64_t* vars, double* weight) override;
 
     std::vector<std::vector<uint64_t>> GetResult(int32_t solution_num, uint64_t *solution)
     {
@@ -59,7 +62,24 @@ double TilingCase8Solver::GetObj(uint64_t vars[])
     }
 }
 
+double TilingCase8Solver::GetSmoothObj(uint64_t vars[])
+{
+    if (vars[x] % cycle == 0)
+    {
+        return three;
+    }
+    else
+    {
+        return one;
+    }
+}
+
 double TilingCase8Solver::GetBuffCost(uint64_t vars[])
+{
+    return 0;
+}
+
+double TilingCase8Solver::GetBuffDiff(uint64_t vars[], double* weight)
 {
     return 0;
 }
@@ -67,7 +87,15 @@ double TilingCase8Solver::GetBuffCost(uint64_t vars[])
 double TilingCase8Solver::GetLeqCost(uint64_t vars[])
 {
     double d_x = static_cast<double>(vars[x]);
-    return SMAX(d_x - ten, 0) * SMAX(d_x - ten, 0);
+    return SMAX(d_x - ten, 0.0) * SMAX(d_x - ten, 0.0);
+}
+
+double TilingCase8Solver::GetLeqDiff(uint64_t vars[], double* weight)
+{
+    double d_x = static_cast<double>(vars[x]);
+    double leq_cost = d_x - ten;
+    leq_cost *= weight[0] > 0 ? weight[0] : 0;
+    return leq_cost;
 }
 
 bool TilingCase8Solver::CheckLocalValid(double leqs[], int32_t idx)
@@ -92,7 +120,7 @@ void TilingCase8Solver::UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[])
     }
 }
 
-void TilingCase8Solver::MapVarVal(uint64_t vars[])
+void TilingCase8Solver::DisplayVarVal(uint64_t vars[])
 {
     std::cout << "a0 = " << vars[0] << std::endl;
 }

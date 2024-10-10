@@ -39,11 +39,11 @@ class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
  private:
   void ReadWriteOpTilingFunc();
   void EvaluateOpTilingFunc();
-  void GenRecordTilingPerf();
+  void GenFindPerfBetterTilingbyCaseId();
   void GenSelectBestTiling();
   void GenDoTiling(const ModelInfo &model_info, const std::string &invoke_codes);
   void GenEvaluateTiling(const std::string &invoke_codes);
-  void GenReadWriteTilingImpl(const ModelInfo &model_info);
+  void GenGetSetTilingImpl(const ModelInfo &model_info);
   void GenExtraTilingFuncInvoke(const ModelInfo &model_info);
   void GenExtraTilingFuncImpl(const ModelInfo &model_info);
   Status GenOptionParamCode(const ModelInfo &model_info);

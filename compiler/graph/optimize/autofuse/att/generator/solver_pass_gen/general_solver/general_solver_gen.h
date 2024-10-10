@@ -64,8 +64,11 @@ namespace att
   private:
     bool CheckUseful(Expr arg);
     bool GetLeqInfo(int i, std::string &local_valid_func, std::string &update_func);
+    
     std::string GetDoubleVars(const std::string &indent);
     std::string GenAnnotation(FuncType func_type);
+    std::string GenDiffAnnotation(FuncType func_type);
+    std::string GetWeightedDiff(FuncType func_type);
     std::string InitiateValue();
     std::string InitiateDefInputs();
     std::string GenClassAnotataion();
@@ -83,7 +86,10 @@ namespace att
     bool GenBuffExpr();
     Expr GenFuncExpr(FuncType func_type);
     bool GenSubFunc(const std::map<std::string, Expr> &funcs);
+    
     bool GenGetFunc(FuncType func_type);
+    bool GenGetSmoothObj();
+    bool GenGetWeightedDiff(FuncType func_type);
     bool GenLeqInfo();
     bool GenMapVarVal();
     bool GenDisplayVarVal();
@@ -111,6 +117,7 @@ namespace att
     std::map<std::string, Expr> obj_;
     std::map<std::string, Expr> buffer_cost_;
     std::map<std::string, Expr> leq_cost_;
+    std::map<std::string, uint64_t> leq_map_;
     std::vector<Expr> leqs_;
 
     std::string implCodes_ = "";

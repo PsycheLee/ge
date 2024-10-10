@@ -1,4 +1,5 @@
 #include <iostream>
+#include "gtest/gtest.h"
 #include "solver.h"
 
 class UTTEST_GENERAL_SOLVER_03 : public ::testing::Test
@@ -14,7 +15,8 @@ public:
     }
     void SetUp() override
     {
-        varval_ = new VarVal();
+        uint64_t val[1] = {3};
+        varval_ = new VarVal(1, 0.0, 0.0, val);
     }
 
     void TearDown() override
@@ -103,7 +105,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_03, test_set_get_vars)
     uint64_t vars[2];
 
     vars[0] = 5;
-    varval_ -> SetVarVal(1, 10, 15, vars);
+    varval_ = new VarVal(1, 10, 15, vars);
     varval_ -> GetVars(vars);
     EXPECT_EQ(vars[0], 5);
     EXPECT_EQ(varval_ -> var_num_, 1);
@@ -112,18 +114,11 @@ TEST_F(UTTEST_GENERAL_SOLVER_03, test_set_get_vars)
 
     vars[0] = 10;
     vars[1] = 20;
-    varval_ -> SetVarVal(2, 15, 35, vars);
+    varval_ = new VarVal(2, 15, 35, vars);
     varval_ -> GetVars(vars);
     EXPECT_EQ(vars[0], 10);
     EXPECT_EQ(vars[1], 20);
     EXPECT_EQ(varval_ -> var_num_, 2);
     EXPECT_EQ(varval_ -> obj_, 15);
     EXPECT_EQ(varval_ -> cons_, 35);
-}
-
-TEST_F(UTTEST_GENERAL_SOLVER_03, test_set_result)
-{
-    bool ret;
-    ret = result_ -> SetResult(-1, 3);
-    EXPECT_EQ(ret, false);
 }

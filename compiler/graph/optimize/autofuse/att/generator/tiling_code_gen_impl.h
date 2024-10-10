@@ -55,10 +55,18 @@ class TilingCodeGenImpl {
   void GenTilingDataTail();
   void GenCommonCode();
   void GenDoOpTiling();
+  void GenObtainTIling();
   void GenEntrance();
-  Status GenExtraInfoImpl();
+  void GenCtxTiling();
+  void GenCustomTiling();
+  void GenPostTiling();
+  void GenIncludeMacro();
+  Status GenCtxPreTiling();
   Status GenBaseTilingData(const std::vector<ModelInfo> &model_info_list,
                            std::map<std::string, std::string> &type_name_to_definition);
+  void GenCheckImpl();
+  void GenSetTilingImpl();
+  Status GenExtraInfoImpl();
 };
 
 using TilingCodeGenImplPtr = std::shared_ptr<TilingCodeGenImpl>;

@@ -16,14 +16,17 @@ struct Params
 class TilingCase3Solver : public GeneralSolver
 {
 public:
-    TilingCase3Solver(const SolverConfig &config, const Params &params) : GeneralSolver(config), a(params.a) {}
+    TilingCase3Solver(SolverConfig &config, Params &params) : GeneralSolver(config), a(params.a) {}
 
-    void MapVarVal(uint64_t vars[]) override;
+    void DisplayVarVal(uint64_t vars[]) override;
     double GetObj(uint64_t vars[]) override;
+    double GetSmoothObj(uint64_t vars[]) override;
     double GetBuffCost(uint64_t vars[]) override;
     double GetLeqCost(uint64_t vars[]) override;
     bool CheckLocalValid(double leqs[], int32_t idx) override;
     void UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[]) override;
+    double GetBuffDiff(uint64_t* vars, double* weight) override;
+    double GetLeqDiff(uint64_t* vars, double* weight) override;
 
     std::vector<std::vector<uint64_t>> GetResult(int32_t solution_num, uint64_t *solution)
     {
@@ -53,7 +56,19 @@ double TilingCase3Solver::GetObj(uint64_t vars[])
     return -two * d_x - d_y;
 }
 
+double TilingCase3Solver::GetSmoothObj(uint64_t vars[])
+{
+    double d_x = static_cast<double>(vars[x]);
+    double d_y = static_cast<double>(vars[y]);
+    return -two * d_x - d_y;
+}
+
 double TilingCase3Solver::GetBuffCost(uint64_t vars[])
+{
+    return 0;
+}
+
+double TilingCase3Solver::GetBuffDiff(uint64_t vars[], double* weight)
 {
     return 0;
 }
@@ -62,7 +77,16 @@ double TilingCase3Solver::GetLeqCost(uint64_t vars[])
 {
     double d_x = static_cast<double>(vars[x]);
     double d_y = static_cast<double>(vars[y]);
-    return SMAX(d_x + d_y - (a + one), 0) * SMAX(d_x + d_y - (a + one), 0);
+    return SMAX(d_x + d_y - (a + one), 0.0) * SMAX(d_x + d_y - (a + one), 0.0);
+}
+
+double TilingCase3Solver::GetLeqDiff(uint64_t vars[], double* weight)
+{
+    double d_x = static_cast<double>(vars[x]);
+    double d_y = static_cast<double>(vars[y]);
+    double leq_cost = d_x + d_y - (a + one);
+    leq_cost *= weight[0] > 0 ? weight[0] : 0;
+    return leq_cost;
 }
 
 bool TilingCase3Solver::CheckLocalValid(double leqs[], int32_t idx)
@@ -96,7 +120,7 @@ void TilingCase3Solver::UpdateLeqs(uint64_t vars[], int32_t idx, double leqs[])
     }
 }
 
-void TilingCase3Solver::MapVarVal(uint64_t vars[])
+void TilingCase3Solver::DisplayVarVal(uint64_t vars[])
 {
     std::cout << "a0 = " << vars[0] << std::endl;
     std::cout << "a1 = " << vars[1] << std::endl;

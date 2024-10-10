@@ -4,6 +4,7 @@ set (CMAKE_C_FLAGS   "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fsta
 SET(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 set(CMAKE_BUILD_TYPE Debug)
 file(GLOB SOURCES
+    testcase/att_st_test/att_test.cpp
     testcase/test_expr/*.cpp
     testcase/solver_pass_gen/general_solver_gen/*.cpp
     testcase/solver_pass_gen/l2_solver_gen/*.cpp
@@ -19,6 +20,7 @@ file(GLOB SOURCES
     testcase/gen_model_info/*.cpp
     testcase/gen_model_info/api_tiling_gen/*.cpp
     testcase/e2e_st_test/*.cpp
+    testcase/check_input/*.cpp
     )
 
 add_executable(att_st

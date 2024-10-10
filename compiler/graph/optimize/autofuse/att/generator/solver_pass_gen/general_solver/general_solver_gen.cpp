@@ -17,6 +17,18 @@
 #include "general_solver_gen.h"
 
 namespace att {
+std::string GetSmoothString(std::string str) {
+  std::string ret;
+  std::string target = "ceiling";
+  size_t pos = 0;
+  while ((pos = str.find(target)) != std::string::npos) {
+    ret += str.substr(0, pos);
+    str.erase(0, pos + target.length());
+  }
+  ret += str;
+  return ret;
+}
+
 bool GeneralSolverGen::IsRelated(const Expr &expr) {
   bool related = false;
   for (const auto &arg : search_args_) {
@@ -103,6 +115,7 @@ void GeneralSolverGen::SetBufferCons(const std::map<HardwareDef, Expr> &buffer_c
         penalty = Max(cons_expr, IntImm(0));
 
         buffer_cost_[hardware_cost] = cons_expr;
+        leq_map_[hardware_cost] = leqs_.size();
         leqs_.emplace_back(cons_expr);
         hardware_args_.emplace_back(hardware_expr);
       }
@@ -117,6 +130,7 @@ void GeneralSolverGen::SetCutCons(const std::vector<Expr> &cut_cons) {
     if (IsRelated(cons_expr)) {
       leq_cost = "leq" + std::to_string(leq_idx++) + "_cost";
       leq_cost_[leq_cost] = cons_expr;
+      leq_map_[leq_cost] = leqs_.size();
       leqs_.emplace_back(cons_expr);
     }
   }
@@ -239,18 +253,21 @@ bool GeneralSolverGen::GenVarDef() {
 
 bool GeneralSolverGen::GenFuncDef() {
   implCodes_ += "        double GetObj(uint64_t* vars) override;\n";
+  implCodes_ += "        double GetSmoothObj(uint64_t* vars) override;\n";
   implCodes_ += "        double GetBuffCost(uint64_t* vars) override;\n";
-  implCodes_ += "        double GetLeqCost(uint64_t* vars) override;\n";
   implCodes_ += "        bool CheckLocalValid(double* leqs, int32_t idx) override;\n";
   implCodes_ += "        void DisplayVarVal(uint64_t* vars) override;\n";
   implCodes_ += "        void UpdateLeqs(uint64_t* vars, int32_t idx, double* leqs) override;\n";
+  implCodes_ += "        double GetBuffDiff(uint64_t* vars, double* weight) override;\n";
+  implCodes_ += "        double GetLeqDiff(uint64_t* vars, double* weight) override;\n";
 
   for (const auto &pair : buffer_cost_) {
     implCodes_ += "        double Get" + pair.first + "Cost(uint64_t* vars);\n";
+    implCodes_ += "        double GetSmooth" + pair.first + "Cost(uint64_t* vars);\n";
   }
   implCodes_ += "        void MapVarVal(uint64_t* vars, " + type_name_ + "& tiling_data);\n";
-  implCodes_ += ("        void GetResult(int32_t solution_num, uint64_t* solution, " + type_name_ +
-                 "& tiling_data);\n");
+  implCodes_ +=
+      ("        void GetResult(int32_t solution_num, uint64_t* solution, " + type_name_ + "& tiling_data);\n");
   return true;
 }
 
@@ -288,7 +305,7 @@ std::string GeneralSolverGen::GenClassAnotataion() {
   strs += "    用于检测当前解是否为可行解\n";
   strs += "  bool UpdateCurVarVal(uint64_t value, int32_t idx)\n";
   strs += "    将下标为idx的待求解变量改为value,同时更新cons_info_->leqs中的值\n";
-  strs += "  bool RecordBestVarVal(double obj)\n";
+  strs += "  bool RecordBestVarVal()\n";
   strs += "    待求解变量的当前值所对应的目标函数寻优\n";
   strs += "Run函数可以使用下述参数辅助求解:\n";
   strs += "  cons_info_->leqs, double类型的数组, 用于记录不等式约束的函数值, 其下标含义如下:\n";
@@ -354,18 +371,6 @@ Expr GeneralSolverGen::GenFuncExpr(FuncType func_type) {
       penalty = Min(expression, IntImm(0));
       expr = Add(expr, Mul(penalty, penalty));
     }
-  } else if (func_type == FuncType::LEQ) {
-    expr = IntImm(0);
-    for (const auto &pair : buffer_cost_) {
-      expression = Var(pair.first + "_cost", true, false);
-      penalty = Max(expression, IntImm(0));
-      expr = Add(expr, Mul(penalty, penalty));
-    }
-    for (const auto &pair : leq_cost_) {
-      expression = Var(pair.first, true, false);
-      penalty = Max(expression, IntImm(0));
-      expr = Add(expr, Mul(penalty, penalty));
-    }
   }
   return expr;
 }
@@ -386,6 +391,23 @@ bool GeneralSolverGen::GenBuffFunc() {
     implCodes_ += "{\n";
     implCodes_ += GetDoubleVars("    ");
     implCodes_ += "    return " + pair.second->Str() + ";\n";
+    implCodes_ += "}\n";
+    implCodes_ += "\n";
+
+    strs = "";
+    strs += "函数名:GetSmooth" + pair.first + "Cost(重要函数)\n";
+    strs += "功能描述:\n";
+    strs += "  根据待求解变量值" + pair.first + "的平滑化缓存占用信息\n";
+    strs += "  与Get" + pair.first + "Cost函数相比,整除运算被替换为浮点数的除法运算\n";
+    strs += "输入参数:\n";
+    strs += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
+    implCodes_ += AddAnotationBlock(strs);
+    implCodes_ += "double GeneralSolver";
+    implCodes_ += tiling_case_id_;
+    implCodes_ += "::GetSmooth" + pair.first + "Cost(uint64_t* vars)\n";
+    implCodes_ += "{\n";
+    implCodes_ += GetDoubleVars("    ");
+    implCodes_ += "    return " + GetSmoothString(pair.second->Str()) + ";\n";
     implCodes_ += "}\n";
     implCodes_ += "\n";
   }
@@ -414,19 +436,14 @@ std::string GeneralSolverGen::GenAnnotation(FuncType func_type) {
   if (func_type == FuncType::OBJ) {
     strs += "函数名:GetObj(重要函数)\n";
     strs += "功能描述:\n";
-    strs += "  根据待求解变量值输出目标函数的罚函数(sigma(max(0, leq)^2))\n";
+    strs += "  根据待求解变量值输出目标函数\n";
     strs += "输入参数:\n";
     strs += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
   } else if (func_type == FuncType::BUFFER) {
     strs += "函数名:GetBuffCost(重要函数)\n";
     strs += "功能描述:\n";
     strs += "  根据待求解变量值输出缓存占用信息的罚函数(sigma(min(0, occupy-buff)^2))\n";
-    strs += "输入参数:\n";
-    strs += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
-  } else {
-    strs += "函数名:GetLeqCost(重要函数)\n";
-    strs += "功能描述:\n";
-    strs += "  根据待求解变量值输出不等式约束的罚函数(sigma(max(0, leq)^2))\n";
+    strs += "  该函数用于量化解在缓存占用方面的质量\n";
     strs += "输入参数:\n";
     strs += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
   }
@@ -440,8 +457,6 @@ bool GeneralSolverGen::GenGetFunc(FuncType func_type) {
     func_name = "GetObj";
   } else if (func_type == FuncType::BUFFER) {
     func_name = "GetBuffCost";
-  } else {
-    func_name = "GetLeqCost";
   }
   expr = GenFuncExpr(func_type);
   implCodes_ += GenAnnotation(func_type);
@@ -466,6 +481,118 @@ bool GeneralSolverGen::GenGetFunc(FuncType func_type) {
   } else {
     implCodes_ += "    return 0;\n";
   }
+  implCodes_ += "}\n";
+  return true;
+}
+
+bool GeneralSolverGen::GenGetSmoothObj() {
+  Expr expr = GenFuncExpr(FuncType::OBJ);
+  std::string strs = "";
+  strs += "函数名:GetSmoothObj(重要函数)\n";
+  strs += "功能描述:\n";
+  strs += "  根据待求解变量值输出平滑化目标函数\n";
+  strs += "  与GetObj函数相比,整除运算被替换为浮点数的除法运算\n";
+  implCodes_ += AddAnotationBlock(strs);
+  implCodes_ += "double GeneralSolver";
+  implCodes_ += tiling_case_id_;
+  implCodes_ += "::GetSmoothObj(uint64_t* vars)\n";
+  implCodes_ += "{\n";
+  if (expr != nullptr) {
+    implCodes_ += GetDoubleVars("    ");
+    for (const auto &pair : obj_) {
+      if (pair.second == nullptr) {
+        continue;
+      }
+      implCodes_ += "    double " + pair.first + " = " + GetSmoothString(pair.second->Str()) + ";\n";
+    }
+    implCodes_ += "    return " + expr->Str() + ";\n";
+  } else {
+    implCodes_ += "    return 0;\n";
+  }
+  implCodes_ += "}\n";
+  return true;
+}
+
+
+std::string GeneralSolverGen::GenDiffAnnotation(FuncType func_type) {
+  std::string strs = "";
+  if (func_type == FuncType::BUFFER) {
+    strs += "函数名:GetBuffDiff(重要函数)\n";
+    strs += "功能描述:\n";
+    strs += "  获取缓冲占用加权差分值,计算平滑缓冲占用的差分\n";
+    strs += "  输出的计算公式为sigma_j(delta_{var_i}(g_j(var))) * g_j(var))\n";
+    strs += "  其中g_j为第j个缓冲占用不等式,delta_{var_i}(g_j(var))为g_j(var)沿var_i方向更新一个单位后的变化值\n";
+    strs += "  该函数用于确定变量沿缓冲占用增大的更新方向\n";
+    strs += "输入参数:\n";
+    strs += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
+    strs += "  weight:一个长度为num_leq的数组,代表了每个缓冲占用的权值\n";
+  } else if (func_type == FuncType::LEQ) {
+    strs += "函数名:GetLeqDiff(重要函数)\n";
+    strs += "功能描述:\n";
+    strs += "  获取不等式约束的加权差分值,计算平滑的不等式函数的差分,权值为实际不等式函数值\n";
+    strs += "  输出的计算公式为sigma_j(delta_{var_i}(f_j(var))) * f_j(var))\n";
+    strs += "  其中f_j为第j个不等式约束式,delta_{var_i}(f_j(var))为f_j(var)沿var_i方向更新一个单位后的变化值\n";
+    strs += "  该函数用于确定变量从可行域外侧沿不等式边界方向移动的更新方向\n";
+    strs += "输入参数:\n";
+    strs += "  vars:一个长度为num_var的数组,对应了待求解变量\n";
+    strs += "  weight:一个长度为num_leq的数组,代表了每个缓冲占用的权值\n";
+  }
+  return AddAnotationBlock(strs);
+}
+
+std::string GeneralSolverGen::GetWeightedDiff(FuncType func_type) {
+  std::string idx;
+  std::string ret_expr = "";
+  std::vector<std::string> ret_exprs;
+  if (func_type == FuncType::LEQ) {
+    implCodes_ += GetDoubleVars("    ");
+  }
+  for (const auto &pair : buffer_cost_) {
+    idx = std::to_string(leq_map_[pair.first]);
+    implCodes_ += "    double " + pair.first + "_cost = GetSmooth" + pair.first + "Cost(vars);\n";
+    if (func_type == FuncType::LEQ) {
+      implCodes_ += "    " + pair.first + "_cost *= weight[" + idx + "] > 0 ? weight[" + idx + "] : 0;\n";
+    } else {
+      implCodes_ += "    " + pair.first + "_cost *= weight[" + idx + "] < 0 ? weight[" + idx + "] : 0;\n";
+    }
+    ret_exprs.emplace_back(pair.first + "_cost");
+  }
+  if (func_type == FuncType::LEQ) {
+    for (const auto &pair : leq_cost_) {
+      idx = std::to_string(leq_map_[pair.first]);
+      implCodes_ += "    double " + pair.first + " = " + GetSmoothString(pair.second->Str()) + ";\n";
+      implCodes_ += "    " + pair.first + " *= weight[" + idx + "] > 0 ? weight[" + idx + "] : 0;\n";
+      ret_exprs.emplace_back(pair.first);
+    }
+  }
+  if (ret_exprs.size() == 0) {
+    ret_expr = "0";
+  } else {
+    for (size_t i = 0; i < ret_exprs.size(); ++i) {
+      ret_expr += ((i != 0) ? " + " : "") + ret_exprs[i];
+    }
+  }
+  return ret_expr;
+}
+
+bool GeneralSolverGen::GenGetWeightedDiff(FuncType func_type) {
+  std::string func_name;
+  if (func_type == FuncType::BUFFER) {
+    func_name = "GetBuffDiff";
+  } else if (func_type == FuncType::LEQ) {
+    func_name = "GetLeqDiff";
+  } else {
+    return false;
+  }
+  implCodes_ += GenDiffAnnotation(func_type);
+  implCodes_ += "double GeneralSolver";
+  implCodes_ += tiling_case_id_;
+  implCodes_ += "::";
+  implCodes_ += func_name;
+  implCodes_ += "(uint64_t* vars, double* weight)\n";
+  implCodes_ += "{\n";
+  std::string ret_expr = GetWeightedDiff(func_type);
+  implCodes_ += "    return " + ret_expr + ";\n";
   implCodes_ += "}\n";
   return true;
 }
@@ -558,7 +685,8 @@ bool GeneralSolverGen::GenGetResult() {
   implCodes_ += tiling_case_id_;
   implCodes_ += "::GetResult(int32_t solution_num, uint64_t* solution, " + type_name_ + "& tiling_data)\n{\n";
   implCodes_ += "    if (solution_num > 0) {\n";
-  implCodes_ += "        ATT_LOG(\"Filling tilingdata for " + tiling_case_id_ + ", objective value = \" + std::to_string(GetObj(solution)))\n";
+  implCodes_ += "        ATT_LOG(\"Filling tilingdata for " + tiling_case_id_ +
+                ", objective value = \" + std::to_string(GetObj(solution)))\n";
   implCodes_ += "        MapVarVal(solution, tiling_data);\n";
   implCodes_ += "    }\n";
   implCodes_ += "}\n\n";
@@ -720,8 +848,10 @@ std::string GeneralSolverGen::GenSolverImpl() {
   GenClassDef();
   GenBuffFunc();
   GenGetFunc(FuncType::OBJ);
+  GenGetSmoothObj();
   GenGetFunc(FuncType::BUFFER);
-  GenGetFunc(FuncType::LEQ);
+  GenGetWeightedDiff(FuncType::BUFFER);
+  GenGetWeightedDiff(FuncType::LEQ);
   GenLeqInfo();
   GenDisplayVarVal();
   GenMapVarVal();
@@ -732,14 +862,14 @@ std::string GeneralSolverGen::GenSolverImpl() {
 
 std::string GeneralSolverGen::GenSolverInvoke() {
   std::string strs = "";
-  strs += "    if (!Gen" + tiling_case_id_ + "GeneralSolver(tiling_data)) {\n";
+  strs += "    if (!Execute" + tiling_case_id_ + "GeneralSolver(tiling_data)) {\n";
   strs += "        return false;\n";
   strs += "    }\n";
   return strs;
 }
 
 std::string GeneralSolverGen::GenSolverInvokeFunc() {
-  invokeCodes_ += "bool Gen" + tiling_case_id_ + "GeneralSolver(" + type_name_ + "& tiling_data)\n";
+  invokeCodes_ += "bool Execute" + tiling_case_id_ + "GeneralSolver(" + type_name_ + "& tiling_data)\n";
   invokeCodes_ += "{\n";
 
   CreateConfig();

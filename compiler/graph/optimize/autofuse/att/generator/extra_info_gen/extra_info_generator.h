@@ -21,6 +21,7 @@
 #include <string>
 #include "log.h"
 #include "error_code.h"
+#include "common_utils/error_code.h"
 #include "base/model_info.h"
 #include "preprocess/args_manager.h"
 #include "extra_info_config.h"
@@ -54,7 +55,22 @@ class ExtraInfoGenerator {
   Status GetExtraTilingFuncDef(const uint32_t tiling_key, const ArgsManager &args_manager,
                                std::map<std::string, std::string> &tiling_name_to_impl);
 
+  Status GetExtraCheckFuncDef(const ModelInfo &model_info, const ArgsManager &args_manager,
+                              std::vector<std::string> &impl_code);
+  Status TilingBackAxisFuncDef(const ModelInfo &model_info, const ArgsManager &args_manager, std::string &impl_code);
+
  private:
+  void WriteCheckNumFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
+                         std::vector<std::string> &call_func);
+  void WriteCheckDtypeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
+                           std::vector<std::string> &call_func);
+  void WriteCheckFormatFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
+                            std::vector<std::string> &call_func);
+  Status WriteCheckShapeDimFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
+                                std::vector<std::string> &call_func);
+  void WriteCheckShapeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
+                           std::vector<std::string> &call_func);
+
   void WriteCheckFunc(const ArgsManager &args_manager, std::pair<std::string, std::string> &func_call_to_def);
   void WriteAssignAttAndOutputSize(const ModelInfo &model_info, std::pair<std::string, std::string> &func_call_to_def);
   std::string WriteCoreParamData(const ModelInfo &model_info, const TilingDataGenType tiling_data_gen_type,
@@ -65,4 +81,4 @@ class ExtraInfoGenerator {
   const std::vector<ModelInfo> &model_info_list_;
 };
 }  // namespace att
-#endif // ATT_EXRTA_INFO_GENERATOR_H_
+#endif  // ATT_EXRTA_INFO_GENERATOR_H_
