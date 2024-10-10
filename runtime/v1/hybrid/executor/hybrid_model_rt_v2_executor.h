@@ -88,7 +88,7 @@ class GraphVarVisitor : public gert::RtVarManager {
 
   Status LoadFileConstantToAddr(const ge::OpDescPtr &op_desc, const Variable &var_instance) const;
   Status LoadFileConstantToDevice(const ExternalWeightManagerPtr &manager, const uint32_t device_id,
-                                  std::vector<H2DCopyHelper> &nodes_info) const;
+                                  std::vector<H2DCopyHelper> &node_infos) const;
   Status PreLoadFileConstant(const ge::OpDescPtr &op_desc, const Variable &var_instance,
                              const std::map<std::string, std::string> &file_id_path, H2DCopyHelper &helper) const;
   Status MultiThreadH2DCopy(std::unordered_map<uint32_t, std::vector<H2DCopyHelper>> &multi_node_infos);
