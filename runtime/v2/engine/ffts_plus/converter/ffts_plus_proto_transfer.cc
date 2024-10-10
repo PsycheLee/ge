@@ -101,6 +101,13 @@ FftsPlusProtoTransfer::~FftsPlusProtoTransfer() {
   }
 }
 
+void InitMixSqeSubType(rtFftsPlusSqe_t * const sqe, uint8_t sub_type) {
+  if (sub_type != std::numeric_limits<uint8_t>::max()) {
+    sqe->subType = sub_type;
+  }
+  return;
+}
+
 std::unique_ptr<uint8_t[]> FftsPlusProtoTransfer::Transfer(const ge::OpDescPtr &op_desc,
     const domi::FftsPlusTaskDef &ffts_plus_task_def, size_t &total_size) {
   GE_ASSERT_NOTNULL(find_node_handle_);
@@ -138,6 +145,7 @@ std::unique_ptr<uint8_t[]> FftsPlusProtoTransfer::Transfer(const ge::OpDescPtr &
   if (InitFftsPlusCtx(ffts_plus_task_def, buff_ptr, ctx_num) != ge::SUCCESS) {
     return nullptr;
   }
+  InitMixSqeSubType(ffts_plus_sqe, sub_type_);
   return holder;
 }
 
@@ -206,6 +214,9 @@ ge::Status FftsPlusProtoTransfer::InitFftsPlusCtx(const domi::FftsPlusTaskDef &t
   for (auto i = 0; i < num; ++i) {
     const domi::FftsPlusCtxDef &ctx_def = task_def.ffts_plus_ctx(i);
     const auto ctx_type = static_cast<rtFftsPlusContextType_t>(ctx_def.context_type());
+    if ((num == 1) && (ctx_type == RT_CTX_TYPE_MIX_AIC || ctx_type == RT_CTX_TYPE_MIX_AIV)) {
+      sub_type_ = ctx_type;
+    }
     const auto op_desc = find_node_handle_(ctx_def.op_index());
     FusionOpPreProc(op_desc, ctx_def, ctx_type);
     GELOGI("Init ctx %d in FftsPlusTask, context_type=%u, op_index=%u", i, ctx_type, ctx_def.op_index());
