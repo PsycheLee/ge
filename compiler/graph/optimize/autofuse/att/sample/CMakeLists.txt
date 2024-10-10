@@ -30,12 +30,12 @@ add_compile_options(-std=c++17)
 add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
 include(CMakePrintHelpers)
 SET(SAMPLE_PROJECT_PATH ${CMAKE_CURRENT_SOURCE_DIR})
-SET(ATT_PROJECT_PATH $ENV{ATT_PROJECT_PATH})
-message(STATUS "Using environment variable ATT_PROJECT_PATH: $ENV{ATT_PROJECT_PATH}")
-message(STATUS "Using environment variable SAMPLE_PROJECT_PATH: ${SAMPLE_PROJECT_PATH}")
 message(STATUS "Using environment variable ATT_PROJECT_PATH: ${ATT_PROJECT_PATH}")
+message(STATUS "Using environment variable SAMPLE_PROJECT_PATH: ${SAMPLE_PROJECT_PATH}")
 message(STATUS "Using environment variable LD_LIBRARY_PATH: $ENV{LD_LIBRARY_PATH}")
 message(STATUS "Using environment variable ASCEND_INSTALL_PATH: ${ASCEND_INSTALL_PATH}")
+message(STATUS "Using environment variable METADEF_DIR: ${METADEF_DIR}")
+set(METADEF_DIR ${ATT_PROJECT_PATH}/base/metadef)
 
 foreach(dir $ENV{LD_LIBRARY_PATH})
     file(TO_CMAKE_PATH "${dir}" dir)
@@ -73,6 +73,40 @@ set(COMMON_LINK_OPTIONS
         -L ${ASCEND_3RD_LIB_PATH}/symengine/lib
         )
 
+add_library(ascir_custom_ops SHARED ${SAMPLE_PROJECT_PATH}/user_src/custom_ascir.cpp)
+target_link_options(ascir_custom_ops PRIVATE
+        -rdynamic
+        -Wl,-Bsymbolic
+        -Wl,--exclude-libs,All
+        )
+target_link_libraries(ascir_custom_ops PRIVATE ascir_register)
+target_include_directories(ascir_custom_ops PRIVATE
+        ${METADEF_DIR}
+        ${METADEF_DIR}/inc
+        ${METADEF_DIR}/inc/external
+        ${METADEF_DIR}/graph/ascend_ir
+        ${METADEF_DIR}/graph/ascend_ir/generator
+        ${ASCEND_INSTALL_PATH}/include
+        )
+
+set(custom_ops_header_dir ${CMAKE_BINARY_DIR})
+set(ops_header_dir ${ATT_PROJECT_PATH}/build/ascir_builtin_ops)
+# 待METADEF新增外部使用的cmake后删除函数定义
+# include(${METADEF_DIR}/graph/ascend_ir/generator/generator.cmake)
+function(ascir_generate depend_so_target out_dir so_var h_var)
+    add_custom_command(
+            OUTPUT ${h_var}
+            DEPENDS ${depend_so_target}
+            COMMAND ${out_dir}/ascir_ops_header_generator ${so_var} ${h_var}
+    )
+endfunction()
+ascir_generate(ascir_custom_ops ${ops_header_dir} ${CMAKE_BINARY_DIR}/libascir_custom_ops.so ${custom_ops_header_dir}/ascir_custom_ops.h)
+
+add_custom_target(ascir_custom_ops_header ALL DEPENDS ${custom_ops_header_dir}/ascir_custom_ops.h)
+add_library(ascir_custom_ops_headers INTERFACE)
+target_include_directories(ascir_custom_ops_headers INTERFACE ${custom_ops_header_dir})
+add_dependencies(ascir_custom_ops_headers ascir_custom_ops_header)
+
 add_executable(code_gen
         ${USER_SOURCES}
         ${SAMPLE_PROJECT_CODE_GEN_SOURCES}
@@ -98,6 +132,8 @@ target_include_directories(code_gen PRIVATE
         ${ATT_PROJECT_PATH}/ascir
         ${ASCEND_INSTALL_PATH}/include
         ${ASCEND_3RD_LIB_PATH}/json/include
+        ${METADEF_DIR}/graph/ascend_ir
+        ${CMAKE_BINARY_DIR}
         )
 target_compile_options(code_gen PRIVATE ${COMMON_COMPILE_OPTIONS})
 target_link_options(code_gen PRIVATE ${COMMON_LINK_OPTIONS})
@@ -107,6 +143,7 @@ target_link_libraries(code_gen PRIVATE
         graph_base
         ascend_ir
         error_manager
+        ascir_custom_ops_headers
         symengine # depend on metadef
         att # depend on att source
         )

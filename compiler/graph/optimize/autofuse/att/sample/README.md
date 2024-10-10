@@ -11,6 +11,46 @@ ATT提供一套端到端流程的验证工程，用户可以将工程部署到�
 ├── user_src                # 用户需要修改的构图代码
 ```
 ## 前置依赖
+### 环境准备
+在源码编译前，请确保环境满足如下要求：
+
+- 已安装CANN开发套件包（Ascend-cann-toolkit_\<cann_version>\_linux\_\<arch>）。
+
+  CANN开发套件软件包请从[Link](https://www.hiascend.com/developer/download/community/result?module=cann)获取，支持的安装方式及操作系统请参见配套版本的[用户手册](https://hiascend.com/document/redirect/CannCommunityInstSoftware)。
+
+  **CANN开发套件包安装命令示例：**
+
+    - 使用默认路径安装
+      ```shell
+      ./Ascend-cann-toolkit_<cann_version>_linux_<arch>.run --install
+      ```
+
+      - 若使用root用户安装，安装完成后相关软件存储在`/usr/local/Ascend/ascend-toolkit/latest`路径下。
+      - 若使用非root用户安装，安装完成后相关软件存储在`$HOME/Ascend/ascend-toolkit/latest`路径下。
+
+    - 指定路径安装
+
+      ```bash
+      # CANN开发套件包安装命令示例：
+      ./Ascend-cann-toolkit_<cann_version>_linux-<arch>.run --install --install-path=${install_path}
+      ```
+
+     安装完成后，相关软件存储在`${install_path}`指定路径下。
+
+- 已安装以下依赖：
+
+- 源码编译依赖如下依赖，若环境中不存在，请自行安装。
+    - gcc：7.5.0版本及以上 (建议7.5.0)
+    - cmake：3.20.0版本及以上 (建议3.20.0）
+    - compile cache，编译器缓存优化工具，加快二次编译速度
+    ```bash
+    # 安装命令示例：
+    sudo apt-get install ccache
+    ```
+### 源码下载
+  ```bash
+  git clone git@gitee.com:ascend/ascgen-dev.git --recursive
+  ```
 ### 编译第三方开源库
 在软件编译前，需要进行第三方软件库的编译，可以直接调用
 ```shell
@@ -20,7 +60,7 @@ bash build_third_party.sh
 先确认本地ATT库的正确性，并编译出库文件（Sample工程会依赖该库文件）,在ATT仓根目录下执行：
 ```shell
 cd att/test
-bash run_test.sh -s -ascir
+bash run_test.sh -s
 ```
 会编译出ATT的库，并执行相应的ST。
 ## 部署ATT端到端工程
@@ -41,14 +81,15 @@ ascir(Ascend IR)用于描述AscendC算子内部数据流/调度逻辑(轴的切�
 ### 构建ATT Tiling工程
 用户完成Ascend构图后，就可以对工程进行编译构建，在sample目录下执行：
 ```shell
-bash build.sh --build_type=gen --target=code
+bash build.sh --build_type=gen --target=code --ascend_install_path=${HOME}/Ascend/ascend-toolkit/latest
 ```
 注意1：当前工程提供demo，使用命令:
 ```shell
-bash build.sh --example=flash_attention --build_type=gen --target=code
+bash build.sh --example=flash_attention --build_type=gen --target=code --ascend_install_path=${HOME}/Ascend/ascend-toolkit/latest
 ```
 可以拷贝demo程序并生成工程。
 编译构建用于生成tiling_func.cpp/tiling_data.h及验证结果需要的input_shapes.json及tiling_func_st.cpp到st_project目录内。
+注意2：需要通过--ascend_install_path命令指定ASCEND_INSTALL_PATH的目录（设置为环境准备章节toolkit包的安装路径）。
 ### （可选）二次加工TilingFunc
 用户可以按照自己的需要自行修改ATT生成的TilingFunc(tiling_func.cpp及tiling_data.h)。
 ### 修改ST工程输入

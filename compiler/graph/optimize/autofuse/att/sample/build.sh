@@ -9,9 +9,8 @@
 # ======================================================================================================================
 
 # print usage message
-BASEPATH=$(cd "$(dirname $0)/../../../"; pwd)
-echo "BASEPATH=$BASEPATH"
-OUTPUT_PATH="${BASEPATH}/output"
+ATT_PROJECT_PATH=${HOME}
+echo "Set ATT_PROJECT_PATH to $ATT_PROJECT_PATH"
 usage() {
   echo "Usage:"
   echo "  sh build.sh [-h | help] [--build_type=<gen|clean>] [--test=<flash_attention>] [--target=<code|data>]"
@@ -19,16 +18,16 @@ usage() {
   echo ""
   echo "Options:"
   echo "    -h, help       Print usage"
-  echo "    --example      test demo project(flash_attention), for examples: -t flash_attention"
+  echo "    --example      test demo project(flash_attention), for examples: --example=flash_attention"
   echo "    --build_type   build type mode, support <gen|clean>, default gen mode,
-                           gen mode: generator tiling func, tiling st project or generator tiling data result
-                           clean mode: clean st project build files"
+                           gen mode: generator tiling func, tiling st project or generator tiling data result, for example: --build_type=gen
+                           clean mode: clean st project build files, for example: --build_type=clean"
   echo "    --target       target type, support <code|data>, must set one target type in gen mode"
   echo "                   code: build user ascend ir and generator tiling_func.cc/tiling_data.h and other "
-  echo "                   tiling st project files"
-  echo "                   data:build st project and generator tiling data result"
+  echo "                   tiling st project files, for example: --target=code"
+  echo "                   data:build st project and generator tiling data result, for example: --target=data"
   echo "    --ascend_install_path=<PATH>"
-  echo "      Set ascend package install path, default /usr/local/Ascend/ascend-toolkit/latest"
+  echo "      Set ascend package install path, default /home/jenkins/Ascend/ascend-toolkit/latest"
   echo "    --ascend_3rd_lib_path=<PATH>"
   echo "      Set ascend third_party package install path, default ./output/third_party"
   echo ""
@@ -37,21 +36,14 @@ usage() {
 set_env() {
   # if used in yellow zone, should modify this path
   if [ -z "$ASCEND_3RD_LIB_PATH" ]; then
-      ASCEND_3RD_LIB_PATH="$BASEPATH/../output/third_party"
+      ASCEND_3RD_LIB_PATH="$ATT_PROJECT_PATH/../output/third_party"
       echo "ASCEND_3RD_LIB_PATH is not set, set to $ASCEND_3RD_LIB_PATH"
-  fi
-
-  if [ -z "$ATT_PROJECT_PATH" ]; then
-      export ATT_PROJECT_PATH=$BASEPATH
-      echo "ATT_PROJECT_PATH is not set, set to $ATT_PROJECT_PATH"
   fi
 }
 
 init_var() {
   # sample的目录
   SAMPLE_PATH=$(dirname "$(realpath $0)")
-  # ATT的目录
-  PROJECT_PATH=${ATT_PROJECT_PATH}
   # demo(flash_attention)的目录
   DEMO_PATH=${SAMPLE_PATH}"/examples/"
   # 给用户构图/自定义算子的目录
@@ -66,7 +58,8 @@ init_var() {
 
 cmake_command() {
   CMAKE_ARGS="-D ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH} \
-              -D ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH}"
+              -D ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH} \
+              -D ATT_PROJECT_PATH=${ATT_PROJECT_PATH}"
   echo "CMAKE_ARGS is: $CMAKE_ARGS"
   mkdir ${BUILD_RELATIVE_PATH}
   echo "mkdir ${BUILD_RELATIVE_PATH}"
@@ -83,7 +76,7 @@ cmake_command() {
 prepare_lib() {
   export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${ASCEND_3RD_LIB_PATH}/symengine/lib/
   echo "add ${ASCEND_3RD_LIB_PATH}/symengine/lib/ to LD_LIBRARY_PATH"
-  so_directories=$(find "${PROJECT_PATH}" -type f -name '*.so' -exec dirname {} \; | sort | uniq)
+  so_directories=$(find "${ATT_PROJECT_PATH}" -type f -name '*.so' -exec dirname {} \; | sort | uniq)
   for dir in $so_directories; do
     export LD_LIBRARY_PATH=$dir:$LD_LIBRARY_PATH
     echo "Scans dir=$dir"
@@ -93,6 +86,8 @@ prepare_lib() {
 deploy_example() {
   if [ -n "$DEMO_PATH$EXAMPLE" ]; then
     # copy path
+    echo "rm -rf ${SAMPLE_PATH}/user_src"
+    rm -rf ${SAMPLE_PATH}/user_src
     echo "cp -rf ${DEMO_PATH}${EXAMPLE}"/user_src" ${SAMPLE_PATH}"
     cp -rf ${DEMO_PATH}${EXAMPLE}"/user_src" ${SAMPLE_PATH}
   fi
@@ -173,7 +168,7 @@ clean_project() {
 # usage: check_example example_name
 check_example() {
   arg_value="$1"
-  if [ "$arg_value" != "flash_attention" ]; then
+  if [ "$arg_value" != "flash_attention" ] && [ "$arg_value" != "gelu" ]; then
     echo "Invalid value $arg_value for option --$2"
     usage
     exit 1
@@ -202,14 +197,13 @@ check_target() {
 
 # parse and set options
 checkopts() {
-  OUTPUT_PATH="${BASEPATH}/output"
   if [ -n "$ASCEND_INSTALL_PATH" ]; then
     ASCEND_INSTALL_PATH="$ASCEND_INSTALL_PATH"
   else
     ASCEND_INSTALL_PATH="/home/jenkins/Ascend/ascend-toolkit/latest"
   fi
   # Process the options
-  parsed_args=$(getopt -a -o j:hv -l help,ascend_install_path:,ascend_3rd_lib_path:,output_path:,build_type:,target:,example: -- "$@") || {
+  parsed_args=$(getopt -a -o j:hv -l help,ascend_install_path:,ascend_3rd_lib_path:,build_type:,target:,example: -- "$@") || {
     usage
     exit 1
   }
@@ -234,10 +228,6 @@ checkopts() {
       --ascend_3rd_lib_path)
         ASCEND_3RD_LIB_PATH="$(realpath $2)"
         echo "ASCEND_3RD_LIB_PATH="$(realpath $2)""
-        shift 2
-        ;;
-      --output_path)
-        OUTPUT_PATH="$(realpath $2)"
         shift 2
         ;;
       --example)
@@ -280,6 +270,7 @@ main() {
   echo "---------------- Att sample build start ----------------"
   case "$CMAKE_BUILD_TYPE" in
     gen)
+      clean_project
       gen_target
       ;;
     clean)

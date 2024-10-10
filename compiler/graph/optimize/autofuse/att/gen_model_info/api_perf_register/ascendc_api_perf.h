@@ -58,11 +58,7 @@ typedef std::map<PipeType, Expr> (*perf)(const std::string &op_type, const std::
 
 class EvalCosts {
 public:
-  static EvalCosts &Instance()
-  {
-    static EvalCosts eval_costs;
-    return eval_costs;
-  }
+  static EvalCosts &Instance();
 
   void RegisterFunc(const std::string &op_type, const perf &perf_func, const PipeType type)
   {

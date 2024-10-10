@@ -614,6 +614,11 @@ std::map<PipeType, Expr> StoreApi(const std::string &op_type, const std::vector<
   return perf;
 }
 
+EvalCosts &EvalCosts::Instance() {
+  static EvalCosts eval_costs;
+  return eval_costs;
+}
+
 REGISTER_EVAL_FUNC(kMoveGmToL1, CopyGMtoL1, PipeType::AICORE_MTE2);
 REGISTER_EVAL_FUNC(kMoveL2ToL1, Copy, PipeType::AICORE_MTE2);
 REGISTER_EVAL_FUNC(kMoveL1ToL0a, CopyFromL1, PipeType::AICORE_MTE1);

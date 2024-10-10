@@ -12,6 +12,11 @@
 #include "gen_tiling_impl.h"
 
 using namespace att;
+namespace {
+constexpr char *kTilingDataPath = "./test/sample/gen_data_st/tiling_data.h";
+constexpr char *kTilingFuncPath = "./test/sample/gen_data_st/tiling_func.cpp";
+constexpr char *kInputJsonFile = "./test/sample/gen_data_st/input_shapes.json";
+}
 class TestAttE2e : public ::testing::Test {
  public:
   static void TearDownTestCase()
@@ -23,6 +28,7 @@ class TestAttE2e : public ::testing::Test {
     std::cout << "Test begin." << std::endl;
   }
   void SetUp() override {
+    auto ret = std::system("./test/sample/build.sh --build_type=clean");
     // Code here will be called immediately after the constructor (right
     // before each test).
     system("../sample/install.sh ./test/");
@@ -71,13 +77,10 @@ bool FileExists(const std::string& filename) {
 
 
 TEST_F(TestAttE2e, test_flash_attention_001) {
-  auto ret = std::system("./test/sample/build.sh --build_type=clean");
+  auto ret = std::system("./test/sample/build.sh --build_type=gen --target=code --example=flash_attention");
   EXPECT_EQ(ret, 0);
-  ret = std::system("./test/sample/build.sh --build_type=gen --target=code --example=flash_attention");
-  EXPECT_EQ(ret, 0);
-  ASSERT_TRUE(FileExists("./test/sample/gen_data_st/tiling_data.h"));
-  ASSERT_TRUE(FileExists("./test/sample/gen_data_st/tiling_func.cpp"));
-  std::system("ls ./test/sample/gen_data_st/exec_tiling_func.cpp");
+  ASSERT_TRUE(FileExists(kTilingDataPath));
+  ASSERT_TRUE(FileExists(kTilingFuncPath));
   ret = std::system("sed -i 's|// TODO output can be modified by user|"
       "ATTLOGI(\"Get tiling data:get_block_dim=%u, get_s2t_size=%u, get_s1t_size=%u, get_bngs1Tb_size=%u, get_s1tt_size=%u, get_s1tt_size=%u, get_s1tt2_size=%u\", tiling_data.get_block_dim(), tiling_data.get_s2t_size(), tiling_data.get_s1t_size(), tiling_data.get_bngs1Tb_size(), tiling_data.get_s1tt_size(), tiling_data.get_s1tt_size(), tiling_data.get_s1tt2_size());|' ./test/sample/gen_data_st/exec_tiling_func.cpp");
   EXPECT_EQ(ret, 0);
@@ -99,10 +102,52 @@ TEST_F(TestAttE2e, test_flash_attention_001) {
 }
 
 TEST_F(TestAttE2e, test_empty_project_002) {
-  auto ret = std::system("./test/sample/build.sh --build_type=clean");
-  EXPECT_EQ(ret, 0);
-  ret = std::system("./test/sample/build.sh --build_type=gen --target=code");
+  auto ret = std::system("./test/sample/build.sh --build_type=gen --target=code");
   EXPECT_NE(ret, 0);
   ASSERT_FALSE(FileExists("./test/sample/gen_data_st/tiling_data.h"));
   ASSERT_FALSE(FileExists("./test/sample/gen_data_st/tiling_func.cpp"));
+}
+
+TEST_F(TestAttE2e, test_elementwise_gelu_003) {
+  auto ret = std::system("./test/sample/build.sh --build_type=gen --target=code --example=gelu");
+  EXPECT_EQ(ret, 0);
+  ASSERT_TRUE(FileExists(kTilingDataPath));
+  ASSERT_TRUE(FileExists(kTilingFuncPath));
+  ret = std::system("sed -i 's|// TODO output can be modified by user|"
+                    "ATTLOGI(\"Get tiling data:get_ndb_size=%u, get_ndbt_size=%u, get_ND=%u, get_block_dim=%u\", tiling_data.get_ndb_size(), tiling_data.get_ndbt_size(), tiling_data.get_ND(), tiling_data.get_block_dim());|' ./test/sample/gen_data_st/exec_tiling_func.cpp");
+  EXPECT_EQ(ret, 0);
+  ASSERT_TRUE(FileExists(kInputJsonFile));
+  std::string input_json_str = R"(
+{
+    "input_shapes": [
+        {
+            "axes": [
+                [
+                    "ND",
+                    1024
+                ]
+            ],
+            "tiling_key": 0
+        }
+    ]
+}
+      )";
+  std::ofstream input_json(kInputJsonFile);
+  ASSERT_TRUE(input_json.is_open());
+  input_json << input_json_str;
+  input_json.close();
+  ret = std::system("./test/sample/build.sh --build_type=gen --target=data | grep 'Get tiling data' | tee result.txt");
+  EXPECT_EQ(ret, 0);
+  auto read_string = ReadFile("./result.txt");
+  std::map<std::string, std::string> result = ParseKeyValuePairs(read_string);
+  std::map<std::string, std::string> expect_res = {
+      {"get_ndb_size", "952"},
+      {"get_ndbt_size", "952"},
+      {"get_ND", "1024"},
+      {"get_block_dim", "2"}
+  };
+  for (const auto &pair : expect_res) {
+      EXPECT_EQ(pair.second, result[pair.first]);
+  }
+  ret = std::system("rm result.txt");
 }

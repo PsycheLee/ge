@@ -1025,7 +1025,6 @@ void AddBuffInfoToGraph(ge::AscGraph &graph) {
 }
 
 Status GenerateAscGraphs(std::vector<ge::AscGraph> &graphs) {
-  std::map<std::string, std::string> options;
   ge::AscGraph graph("graph");
   BuildOriginGraph(graph);
   AddScheInfoToGraph(graph);

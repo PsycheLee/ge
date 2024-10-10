@@ -36,7 +36,7 @@ if [ -f "$BUILD_SCRIPT_PATH" ]; then
   cp -r -- "$SCRIPT_DIR"/* "$OUTPUT_SAMPLE_DIR"
   # 修改同级目录下build.sh中的PROJECT_PATH环境变量
   BUILD_SCRIPT_PATH="$OUTPUT_SAMPLE_DIR/build.sh"
-  sed -i "s|export ATT_PROJECT_PATH=.*|export ATT_PROJECT_PATH=$PARENT_DIR|" "$BUILD_SCRIPT_PATH"
+  sed -i "s|^ATT_PROJECT_PATH=.*|export ATT_PROJECT_PATH=$PARENT_DIR|" "$BUILD_SCRIPT_PATH"
   echo "Updated build.sh file: sed -i \"s|export ATT_PROJECT_PATH=.*|export ATT_PROJECT_PATH=$PARENT_DIR|\" \"$BUILD_SCRIPT_PATH\""
   # 排除install.sh
   rm -f "$OUTPUT_SAMPLE_DIR/install.sh"

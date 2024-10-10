@@ -1,0 +1,294 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024 All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include "custom_ascend_graph.h"
+#include "ascir_custom_ops.h"
+#include "graph/ascend_ir.h"
+#include "ascir_ops.h"
+using namespace ge::ascir_op;
+void BuildOriginGraph(ge::AscGraph &graph) {
+  auto ONE = ge::SizeExpr::One();
+  auto ZERO = ge::SizeExpr::Zero();
+  // 定义轴大小
+  auto ND = graph.CreateSizeVar("ND");
+  // 定义轴
+  auto nd = graph.CreateAxis("nd", ND);
+  std::initializer_list<ge::AxisId> elementwise_axis = {nd.id};
+  std::initializer_list<ge::SizeExpr> elementwise_repeat = {ND};
+  std::initializer_list<ge::SizeExpr> elementwise_stride = {ONE};
+  // 定义节点
+  int32_t exec_order = 0;
+  Data input("input", graph);
+  input.attr.sched.exec_order = exec_order++;
+  input.attr.sched.axis = elementwise_axis;
+  input.y.dtype = ge::DT_FLOAT;
+  input.y.axis = elementwise_axis;
+  input.y.repeats = elementwise_repeat;
+  input.y.strides = elementwise_stride;
+
+  Load load1("load1");
+  load1.attr.sched.exec_order = exec_order++;
+  load1.attr.sched.axis = elementwise_axis;
+  load1.y.dtype = ge::DT_FLOAT;
+  load1.y.axis = elementwise_axis;
+  load1.y.repeats = elementwise_repeat;
+  load1.y.strides = elementwise_stride;
+  load1.x = input.y;
+
+  TbufData mul_tmp_value("mul_tmp_value", graph);
+  mul_tmp_value.attr.sched.exec_order = exec_order++;
+  mul_tmp_value.attr.sched.axis = elementwise_axis;
+  mul_tmp_value.y.dtype = ge::DT_FLOAT;
+  mul_tmp_value.y.axis = elementwise_axis;
+  mul_tmp_value.y.repeats = elementwise_repeat;
+  mul_tmp_value.y.strides = elementwise_stride;
+
+  TbufData div_tmp_value("div_tmp_value", graph);
+  div_tmp_value.attr.sched.exec_order = exec_order++;
+  div_tmp_value.attr.sched.axis = elementwise_axis;
+  div_tmp_value.y.dtype = ge::DT_FLOAT;
+  div_tmp_value.y.axis = elementwise_axis;
+  div_tmp_value.y.repeats = elementwise_repeat;
+  div_tmp_value.y.strides = elementwise_stride;
+
+  TbufData exp_tmp_value("exp_tmp_value", graph);
+  exp_tmp_value.attr.sched.exec_order = exec_order++;
+  exp_tmp_value.attr.sched.axis = elementwise_axis;
+  exp_tmp_value.y.dtype = ge::DT_FLOAT;
+  exp_tmp_value.y.axis = elementwise_axis;
+  exp_tmp_value.y.repeats = elementwise_repeat;
+  exp_tmp_value.y.strides = elementwise_stride;
+
+  VfCall1 vf_call1("vf_call1");
+  vf_call1.attr.sched.exec_order = exec_order++;
+  vf_call1.attr.sched.axis = elementwise_axis;
+  vf_call1.y1.dtype = ge::DT_FLOAT;
+  vf_call1.y1.axis = elementwise_axis;
+  vf_call1.y1.repeats = elementwise_repeat;
+  vf_call1.y1.strides = elementwise_stride;
+  vf_call1.y2.dtype = ge::DT_FLOAT;
+  vf_call1.y2.axis = elementwise_axis;
+  vf_call1.y2.repeats = elementwise_repeat;
+  vf_call1.y2.strides = elementwise_stride;
+
+  vf_call1.x1 = input.y;
+  vf_call1.x2 = mul_tmp_value.y;
+  vf_call1.x3 = div_tmp_value.y;
+  vf_call1.x4 = exp_tmp_value.y;
+
+  VfCall2 vf_call2("vf_call2");
+  vf_call2.attr.sched.exec_order = exec_order++;
+  vf_call2.attr.sched.axis = elementwise_axis;
+  vf_call2.y.dtype = ge::DT_FLOAT;
+  vf_call2.y.axis = elementwise_axis;
+  vf_call2.y.repeats = elementwise_repeat;
+  vf_call2.y.strides = elementwise_stride;
+
+  vf_call2.x1 = vf_call1.y1;
+  vf_call2.x2 = vf_call1.y2;
+  vf_call2.x3 = input.y;
+  vf_call2.y.dtype = ge::DT_FLOAT;
+  vf_call2.y.axis = elementwise_axis;
+  vf_call2.y.repeats = elementwise_repeat;
+  vf_call2.y.strides = elementwise_stride;
+
+  Store store_vf_call("store_vf_call");
+  store_vf_call.attr.sched.exec_order = exec_order++;
+  store_vf_call.attr.sched.axis = elementwise_axis;
+  store_vf_call.y.dtype = ge::DT_FLOAT;
+  store_vf_call.y.axis = elementwise_axis;
+  store_vf_call.y.repeats = elementwise_repeat;
+  store_vf_call.y.strides = elementwise_stride;
+  store_vf_call.x = vf_call2.y;
+
+  Output vf_call_output("vf_call_output");
+  vf_call_output.attr.sched.exec_order = exec_order++;
+  vf_call_output.attr.sched.axis = elementwise_axis;
+  vf_call_output.y.dtype = ge::DT_FLOAT;
+  vf_call_output.y.axis = elementwise_axis;
+  vf_call_output.y.repeats = elementwise_repeat;
+  vf_call_output.y.strides = elementwise_stride;
+  vf_call_output.x = store_vf_call.y;
+}
+
+void AddScheInfoToGraph(ge::AscGraph &graph) {
+  auto nd_axis = graph.GetAllAxis()[0]->id;
+  // split by vector core
+  auto [core_num, core_element_size] = graph.BlockSplit(nd_axis);
+  // split by UB size
+  auto [UB_loop_num, UB_element_size] = graph.TileSplit(core_element_size->id);
+  // to aligned
+  vector<ge::AxisId> elementwise_vectorized_axis{UB_element_size->id};
+  auto input = graph.FindNode("input");
+  graph.ApplySplit(input, core_num->id, core_element_size->id);
+  graph.ApplySplit(input, UB_loop_num->id, UB_element_size->id);
+  // 每个Core内会调用多少次API
+  input->attr.sched.loop_axis = UB_loop_num->id;
+  // 每个API会调用多少个元素，也会拿来算API输出输入占用多少空间
+  input->outputs[0].vectorized_axis = elementwise_vectorized_axis;
+
+  auto load1 = graph.FindNode("load1");
+  graph.ApplySplit(load1, core_num->id, core_element_size->id);
+  graph.ApplySplit(load1, UB_loop_num->id, UB_element_size->id);
+  load1->attr.sched.loop_axis = UB_loop_num->id;
+  load1->outputs[0].vectorized_axis = elementwise_vectorized_axis;
+
+  auto mul_tmp_value = graph.FindNode("mul_tmp_value");
+  graph.ApplySplit(mul_tmp_value, core_num->id, core_element_size->id);
+  graph.ApplySplit(mul_tmp_value, UB_loop_num->id, UB_element_size->id);
+  mul_tmp_value->attr.sched.loop_axis = UB_loop_num->id;
+  mul_tmp_value->outputs[0].vectorized_axis = elementwise_vectorized_axis;
+
+  auto div_tmp_value = graph.FindNode("div_tmp_value");
+  graph.ApplySplit(div_tmp_value, core_num->id, core_element_size->id);
+  graph.ApplySplit(div_tmp_value, UB_loop_num->id, UB_element_size->id);
+  div_tmp_value->attr.sched.loop_axis = UB_loop_num->id;
+  div_tmp_value->outputs[0].vectorized_axis = elementwise_vectorized_axis;
+
+  auto exp_tmp_value = graph.FindNode("exp_tmp_value");
+  graph.ApplySplit(exp_tmp_value, core_num->id, core_element_size->id);
+  graph.ApplySplit(exp_tmp_value, UB_loop_num->id, UB_element_size->id);
+  exp_tmp_value->attr.sched.loop_axis = UB_loop_num->id;
+  exp_tmp_value->outputs[0].vectorized_axis = elementwise_vectorized_axis;
+
+  auto vf_call1 = graph.FindNode("vf_call1");
+  graph.ApplySplit(vf_call1, core_num->id, core_element_size->id);
+  graph.ApplySplit(vf_call1, UB_loop_num->id, UB_element_size->id);
+  vf_call1->attr.sched.loop_axis = UB_loop_num->id;
+  vf_call1->outputs[0].vectorized_axis = elementwise_vectorized_axis;
+
+  auto vf_call2 = graph.FindNode("vf_call2");
+  graph.ApplySplit(vf_call2, core_num->id, core_element_size->id);
+  graph.ApplySplit(vf_call2, UB_loop_num->id, UB_element_size->id);
+  vf_call2->attr.sched.loop_axis = UB_loop_num->id;
+  vf_call2->outputs[0].vectorized_axis = elementwise_vectorized_axis;
+
+  auto store_vf_call = graph.FindNode("store_vf_call");
+  graph.ApplySplit(store_vf_call, core_num->id, core_element_size->id);
+  graph.ApplySplit(store_vf_call, UB_loop_num->id, UB_element_size->id);
+  store_vf_call->attr.sched.loop_axis = UB_loop_num->id;
+  store_vf_call->outputs[0].vectorized_axis = elementwise_vectorized_axis;
+}
+
+void AddBuffInfoToGraph(ge::AscGraph &graph) {
+  int32_t tensor_id = 0;
+  int32_t buf_id = 0;
+  int32_t load1_buffer_id = buf_id++;
+  int32_t mul_tmp_buffer_id = buf_id++;
+  int32_t div_tmp_buffer_id = buf_id++;
+  int32_t exp_tmp_buffer_id = buf_id++;
+  int32_t store_buffer_id = buf_id++;
+  // node1
+  auto input = graph.FindNode("input");
+  input->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_GM;
+  input->outputs[0].mem.position = ge::Position::POSITION_GM;
+  // node2
+  auto load1 = graph.FindNode("load1");
+  load1->outputs[0].mem.tensor_id = tensor_id++;
+  auto load1_tensor_id = load1->outputs[0].mem.tensor_id;
+  load1->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
+  load1->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
+  load1->outputs[0].mem.position = ge::Position::POSITION_VECIN;
+  load1->outputs[0].buf.id = load1_buffer_id;
+  load1->outputs[0].que.id = ge::kIdNone;
+  load1->outputs[0].opt.ref_tensor = ge::kIdNone;
+  load1->outputs[0].opt.merge_scope = ge::kIdNone;
+  // node3
+  auto mul_tmp_value = graph.FindNode("mul_tmp_value");
+  mul_tmp_value->outputs[0].mem.tensor_id = tensor_id++;
+  auto mul_tmp_out_tensor_id = mul_tmp_value->outputs[0].mem.tensor_id;
+  mul_tmp_value->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
+  mul_tmp_value->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
+  mul_tmp_value->outputs[0].mem.position = ge::Position::POSITION_VECIN;
+  mul_tmp_value->outputs[0].buf.id = mul_tmp_buffer_id;
+  mul_tmp_value->outputs[0].que.id = ge::kIdNone;
+  mul_tmp_value->outputs[0].opt.ref_tensor = ge::kIdNone;
+  mul_tmp_value->outputs[0].opt.merge_scope = ge::kIdNone;
+  // node4
+  auto div_tmp_value = graph.FindNode("div_tmp_value");
+  div_tmp_value->outputs[0].mem.tensor_id = tensor_id++;
+  auto div_tmp_out_tensor_id = div_tmp_value->outputs[0].mem.tensor_id;
+  div_tmp_value->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
+  div_tmp_value->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
+  div_tmp_value->outputs[0].mem.position = ge::Position::POSITION_VECIN;
+  div_tmp_value->outputs[0].buf.id = div_tmp_buffer_id;
+  div_tmp_value->outputs[0].que.id = ge::kIdNone;
+  div_tmp_value->outputs[0].opt.ref_tensor = ge::kIdNone;
+  div_tmp_value->outputs[0].opt.merge_scope = ge::kIdNone;
+  // node5
+  auto exp_tmp_value = graph.FindNode("exp_tmp_value");
+  exp_tmp_value->outputs[0].mem.tensor_id = tensor_id++;
+  auto exp_tmp_out_tensor_id = exp_tmp_value->outputs[0].mem.tensor_id;
+  exp_tmp_value->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
+  exp_tmp_value->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
+  exp_tmp_value->outputs[0].mem.position = ge::Position::POSITION_VECIN;
+  exp_tmp_value->outputs[0].buf.id = exp_tmp_buffer_id;
+  exp_tmp_value->outputs[0].que.id = ge::kIdNone;
+  exp_tmp_value->outputs[0].opt.ref_tensor = ge::kIdNone;
+  exp_tmp_value->outputs[0].opt.merge_scope = ge::kIdNone;
+  // node6 vf_call1
+  auto vf_call1 = graph.FindNode("vf_call1");
+  vf_call1->outputs[0].mem.tensor_id = tensor_id++;
+  vf_call1->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
+  vf_call1->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
+  vf_call1->outputs[0].mem.position = ge::Position::POSITION_VECOUT;
+  vf_call1->outputs[0].buf.id = mul_tmp_buffer_id;
+  vf_call1->outputs[0].que.id = ge::kIdNone;
+  vf_call1->outputs[0].opt.ref_tensor = mul_tmp_buffer_id;
+  vf_call1->outputs[0].opt.merge_scope = ge::kIdNone;
+
+  vf_call1->outputs[1].mem.tensor_id = tensor_id++;
+  vf_call1->outputs[1].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
+  vf_call1->outputs[1].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
+  vf_call1->outputs[1].mem.position = ge::Position::POSITION_VECOUT;
+  vf_call1->outputs[1].buf.id = div_tmp_buffer_id;
+  vf_call1->outputs[1].que.id = ge::kIdNone;
+  vf_call1->outputs[1].opt.ref_tensor = div_tmp_buffer_id;
+  vf_call1->outputs[1].opt.merge_scope = ge::kIdNone;
+  // node7, vf_call2
+  auto vf_call2 = graph.FindNode("vf_call2");
+  vf_call2->outputs[0].mem.tensor_id = tensor_id++;
+  vf_call2->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
+  vf_call2->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
+  vf_call2->outputs[0].mem.position = ge::Position::POSITION_VECOUT;
+  vf_call2->outputs[0].buf.id = load1_buffer_id;
+  vf_call2->outputs[0].que.id = ge::kIdNone;
+  vf_call2->outputs[0].opt.ref_tensor = load1_buffer_id;
+  vf_call2->outputs[0].opt.merge_scope = ge::kIdNone;
+  // node8
+  auto store_vf_call_res = graph.FindNode("store_vf_call");
+  store_vf_call_res->outputs[0].mem.tensor_id = tensor_id++;
+  store_vf_call_res->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
+  store_vf_call_res->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_GM;
+  store_vf_call_res->outputs[0].mem.position = ge::Position::POSITION_GM;
+  store_vf_call_res->outputs[0].buf.id = store_buffer_id;
+  store_vf_call_res->outputs[0].que.id = ge::kIdNone;
+  store_vf_call_res->outputs[0].opt.ref_tensor = ge::kIdNone;
+  store_vf_call_res->outputs[0].opt.merge_scope = ge::kIdNone;
+}
+
+Status GenerateAscGraphs(std::vector<ge::AscGraph> &graphs) {
+  ge::AscGraph graph("graph");
+  BuildOriginGraph(graph);
+  AddScheInfoToGraph(graph);
+  AddBuffInfoToGraph(graph);
+  graph.SetTilingKey(0);
+  graphs.emplace_back(graph);
+  return SUCCESS;
+}
+
+void GeneratorAttOptions(std::map<std::string, std::string> &options) {
+  (void)options;
+}
