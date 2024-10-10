@@ -249,8 +249,10 @@ ge::graphStatus CalcMixL2ArgsMem(const ge::NodePtr &node, const LoweringGlobalDa
     if (IsThirdClassOp(node->GetOpDesc())) {
       node_desc.output_num++;
     }
+    node_desc.workspace_cap = kDefaultWorkspaceCap;
+  } else {
+    node_desc.workspace_cap = node->GetOpDesc()->GetWorkspaceBytes().size();
   }
-  node_desc.workspace_cap = node->GetOpDesc()->GetWorkspaceBytes().size();
   if (node->GetOpDesc()->HasAttr(kAtomicCtxIdList)) {
     node_desc.need_atomic = true;
     if (node->GetOpDesc()->HasAttr(optiling::ATOMIC_COMPILE_INFO_JSON)) {

@@ -339,7 +339,6 @@ ComputeGraphPtr ShareGraph::AicoreGraph() {
   add1->GetOpDesc()->AppendIrInput("x1", kIrInputRequired);
   add1->GetOpDesc()->AppendIrInput("x2", kIrInputRequired);
   ge::AttrUtils::SetBool(add1->GetOpDesc(), ATTR_NAME_IS_FIXED_ADDR_PRIOR, true);
-  add1->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   auto net_output = graph->FindNode("NetOutput");
   net_output->GetOpDesc()->SetSrcName({"add1"});
@@ -575,7 +574,7 @@ ComputeGraphPtr ShareGraph::AddWith4InputsAicoreGraph() {
   AttrUtils::SetStr(add1->GetOpDesc(), ATOMIC_ATTR_TVM_METADATA, "FakeAtomicMeta");
   AttrUtils::SetStr(add1->GetOpDesc(), add1->GetName() + "_atomic_kernelname", "FakeAtomicKernelName");
   add1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
-  add1->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
+
   auto net_output = graph->FindNode("NetOutput");
   net_output->GetOpDesc()->SetSrcName({"add1"});
   net_output->GetOpDesc()->SetSrcIndex({0});
@@ -628,7 +627,6 @@ ComputeGraphPtr ShareGraph::AicoreWithRtsOverflowGraph() {
   AddCompileResult(reducesum1, false);
   reducesum1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
   SetNoStorage(reducesum1->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {});
-  reducesum1->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   auto clear_float_status = graph->FindNode("ClearFloatStatus");
   SetNoStorage(clear_float_status->GetOpDesc(), FORMAT_ND, DT_INT32, {8});
@@ -679,7 +677,6 @@ ComputeGraphPtr ShareGraph::AicoreWithCmoGraph() {
   AddCompileResult(reducesum1, false);
   reducesum1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
   SetNoStorage(reducesum1->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {32, 64});
-  reducesum1->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   auto cmo_node = graph->FindNode("cmo");
   SetNoStorage(cmo_node->GetOpDesc(), FORMAT_ND, DT_INT32, {32, 64});
@@ -737,7 +734,6 @@ ComputeGraphPtr ShareGraph::AicoreWithRtsDebugOverflowGraph() {
   AddCompileResult(reducesum1, false);
   reducesum1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
   SetNoStorage(reducesum1->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {});
-  reducesum1->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   auto clear_float_status = graph->FindNode("ClearFloatDebugStatus2");
   SetNoStorage(clear_float_status->GetOpDesc(), FORMAT_ND, DT_INT32, {8});
@@ -1128,7 +1124,6 @@ ComputeGraphPtr ShareGraph::LstmpGraph() {
                     "{\"vars\": {\"ub_size\": 131072, \"core_num\": 8, \"workspace_num\": 1}}");
   transdata_4->GetOpDesc()->MutableAllInputName() = {{"src", 0}};
   AttrUtils::SetBool(transdata_4->GetOpDesc(), "support_dynamicshape", true);
-  transdata_4->GetOpDesc()->SetWorkspaceBytes({2});
 
   auto transdata_8 = graph->FindNode("transdata_8");
   transdata_8->GetOpDesc()->MutableOutputDesc(0)->SetDataType(ge::DT_FLOAT16);
@@ -1146,7 +1141,6 @@ ComputeGraphPtr ShareGraph::LstmpGraph() {
                     "{\"vars\": {\"ub_size\": 131072, \"core_num\": 8, \"workspace_num\": 1}}");
   transdata_8->GetOpDesc()->MutableAllInputName() = {{"src", 0}};
   AttrUtils::SetBool(transdata_8->GetOpDesc(), "support_dynamicshape", true);
-  transdata_8->GetOpDesc()->SetWorkspaceBytes({2});
 
   auto transdata_10 = graph->FindNode("transdata_10");
   transdata_10->GetOpDesc()->MutableOutputDesc(0)->SetDataType(ge::DT_FLOAT16);
@@ -1164,7 +1158,6 @@ ComputeGraphPtr ShareGraph::LstmpGraph() {
                     "{\"vars\": {\"ub_size\": 131072, \"core_num\": 8, \"workspace_num\": 1}}");
   transdata_10->GetOpDesc()->MutableAllInputName() = {{"src", 0}};
   AttrUtils::SetBool(transdata_10->GetOpDesc(), "support_dynamicshape", true);
-  transdata_10->GetOpDesc()->SetWorkspaceBytes({2});
 
   auto transdata_13 = graph->FindNode("transdata_13");
   transdata_13->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
@@ -1182,7 +1175,6 @@ ComputeGraphPtr ShareGraph::LstmpGraph() {
                     "{\"vars\": {\"ub_size\": 131072, \"core_num\": 8, \"workspace_num\": 1}}");
   transdata_13->GetOpDesc()->MutableAllInputName() = {{"src", 0}};
   AttrUtils::SetBool(transdata_13->GetOpDesc(), "support_dynamicshape", true);
-  transdata_13->GetOpDesc()->SetWorkspaceBytes({2});
 
   auto transdata_15 = graph->FindNode("transdata_15");
   transdata_15->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
@@ -1200,7 +1192,6 @@ ComputeGraphPtr ShareGraph::LstmpGraph() {
                     "{\"vars\": {\"ub_size\": 131072, \"core_num\": 8, \"workspace_num\": 1}}");
   transdata_15->GetOpDesc()->MutableAllInputName() = {{"src", 0}};
   AttrUtils::SetBool(transdata_15->GetOpDesc(), "support_dynamicshape", true);
-  transdata_15->GetOpDesc()->SetWorkspaceBytes({2});
 
   auto transdata_17 = graph->FindNode("transdata_17");
   transdata_17->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
@@ -1218,7 +1209,6 @@ ComputeGraphPtr ShareGraph::LstmpGraph() {
                     "{\"vars\": {\"ub_size\": 131072, \"core_num\": 8, \"workspace_num\": 1}}");
   transdata_17->GetOpDesc()->MutableAllInputName() = {{"src", 0}};
   AttrUtils::SetBool(transdata_17->GetOpDesc(), "support_dynamicshape", true);
-  transdata_17->GetOpDesc()->SetWorkspaceBytes({2});
 
   auto drnnv3 = graph->FindNode("drnnv3");
   drnnv3->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
@@ -1240,7 +1230,6 @@ ComputeGraphPtr ShareGraph::LstmpGraph() {
   atomic_workspace_info[drnnv3->GetOpDesc()->GetName()] = index_offset;
   drnnv3->GetOpDesc()->SetExtAttr(ge::EXT_ATTR_ATOMIC_WORKSPACE_INFO, atomic_workspace_info);
   AttrUtils::SetBool(drnnv3->GetOpDesc(), "support_dynamicshape", true);
-  drnnv3->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   auto y_reshape = graph->FindNode("y_reshape");
   y_reshape->GetOpDesc()->MutableOutputDesc(0)->SetDataType(ge::DT_FLOAT16);
@@ -1418,7 +1407,6 @@ ComputeGraphPtr ShareGraph::BuildSingleNodeGraph(const std::string &node_type,
   AttrUtils::SetInt(add1->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 1);
   AttrUtils::SetStr(add1->GetOpDesc(), "_kernel_bin_id", "te_add_12345");
   AttrUtils::SetBool(add1->GetOpDesc(), "SmallShapeHostcpu", true);
-  add1->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
   AddCompileResult(add1, false);
 
   auto noutput = graph->FindNode("NetOutput");
@@ -1689,7 +1677,6 @@ ge::ComputeGraphPtr ShareGraph::BuildTwoAddNodeGraph() {
   SetShapeRangeNoStorage(add1->GetOpDesc(), {1, 1, 1, 1}, {-1, -1, -1, -1});
   AttrUtils::SetInt(add1->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 4);
   AddCompileResult(add1, false);
-  add1->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   auto add2 = graph->FindNode("add2");
   add2->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
@@ -1698,7 +1685,6 @@ ge::ComputeGraphPtr ShareGraph::BuildTwoAddNodeGraph() {
   SetShapeRangeNoStorage(add2->GetOpDesc(), {1, 1, 1, 1}, {-1, -1, -1, -1});
   AttrUtils::SetInt(add2->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 1);
   AddCompileResult(add2, false);
-  add2->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   auto net_output = graph->FindNode("NetOutput");
   net_output->GetOpDesc()->SetSrcName({"add2"});
@@ -4835,7 +4821,6 @@ ComputeGraphPtr ShareGraph::BuildGraphWithUBFusionNode() {
   auto fused_compute_graph = ToComputeGraph(fuse_origin_graph);
   AttrUtils::SetGraph(add_mul_fused_node->GetOpDesc(), "_original_fusion_graph", fused_compute_graph);
   AddCompileResult(compute_graph->FindNode("add_mul"), false);
-  add_mul_fused_node->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   // set engine
   fused_compute_graph->FindNode("add_a")->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
@@ -6254,7 +6239,6 @@ ComputeGraphPtr ShareGraph::BuildZeroInputAicoreGraph() {
   AddCompileResult(reducesum1, false);
   reducesum1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
   SetNoStorage(reducesum1->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {});
-  reducesum1->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   auto net_output = graph->FindNode("NetOutput");
   net_output->GetOpDesc()->SetSrcName({"reducesum1"});
@@ -6603,7 +6587,6 @@ ge::ComputeGraphPtr ShareGraph::BuildMinimumGradAndAddGraph() {
   AttrUtils::SetInt(add0->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 1);
   AttrUtils::SetStr(add0->GetOpDesc(), "_kernel_bin_id", "te_add_12345");
   AddCompileResult(add0, false);
-  add0->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   auto mg = graph->FindNode("mg");
   mg->GetOpDesc()->MutableAllInputName() = {{"grads", 0}, {"x1", 1}, {"x2", 2}};
@@ -6615,7 +6598,6 @@ ge::ComputeGraphPtr ShareGraph::BuildMinimumGradAndAddGraph() {
   AttrUtils::SetInt(mg->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 1);
   AttrUtils::SetStr(mg->GetOpDesc(), "_kernel_bin_id", "te_add_12345");
   AddCompileResult(mg, false);
-  mg->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   auto noutput = graph->FindNode("NetOutput");
   SetNoStorage(noutput->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, {-1, 2, 3, 4});
@@ -7153,7 +7135,6 @@ ge::ComputeGraphPtr ShareGraph::ConcatV2ValueDependencyGraph() {
   concatv2_node->GetOpDesc()->MutableAllInputName() = {{"x0", 0}, {"x1", 1}, {"concat_dim", 2}};
   concatv2_node->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
   AddCompileResult(concatv2_node, false);
-  concatv2_node->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
   // SetConstValue<int32_t, ge::DT_INT32>(graph->FindNode("concat_dim"), {1});
 
   // set cast shape and IR info
@@ -7162,7 +7143,6 @@ ge::ComputeGraphPtr ShareGraph::ConcatV2ValueDependencyGraph() {
   cast_node->GetOpDesc()->AppendIrInput("x", ge::kIrInputRequired);
   cast_node->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
   cast_node->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
-  cast_node->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   gather_shapes_node->GetOpDesc()->AppendIrInput("x", ge::kIrInputDynamic);
   gather_shapes_node->GetOpDesc()->MutableAllInputName() = {{"x0", 0}};
@@ -7171,7 +7151,6 @@ ge::ComputeGraphPtr ShareGraph::ConcatV2ValueDependencyGraph() {
   ge::AttrUtils::SetListListInt(gather_shapes_node->GetOpDesc(), "axes", {{0, 0}});
   ge::AttrUtils::SetInt(gather_shapes_node->GetOpDesc(), "dtype", ge::DT_INT64);
   gather_shapes_node->GetOpDesc()->MutableInputDesc(0)->SetOriginShape(ge::GeShape(in_shape));
-  gather_shapes_node->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   netoutput->GetOpDesc()->SetSrcName({"concatv2"});
   netoutput->GetOpDesc()->SetSrcIndex({0});
@@ -9681,7 +9660,6 @@ ComputeGraphPtr ShareGraph::MultiStreamTwoNodeGraph(int64_t &stream_num, int64_t
   add1->GetOpDesc()->SetOpEngineName(kEngineNameAiCore);
   add1->GetOpDescBarePtr()->SetStreamId(0);
   AttrUtils::SetListInt(add1->GetOpDesc(), ge::ATTR_NAME_SEND_EVENT_IDS, {0});
-  add1->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   auto relu = graph->FindNode("relu");
   AddCompileResult(relu, false);
@@ -9691,7 +9669,6 @@ ComputeGraphPtr ShareGraph::MultiStreamTwoNodeGraph(int64_t &stream_num, int64_t
   relu->GetOpDescBarePtr()->SetStreamId(1);
   AttrUtils::SetListInt(relu->GetOpDesc(), ge::ATTR_NAME_RECV_EVENT_IDS, {0});
   AttrUtils::SetListInt(relu->GetOpDesc(), ge::ATTR_NAME_SEND_EVENT_IDS, {1});
-  relu->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   auto net_output = graph->FindNode("NetOutput");
   net_output->GetOpDesc()->SetSrcName({"relu"});
@@ -9876,7 +9853,6 @@ ComputeGraphPtr ShareGraph::MultiStreamGraphConsumersInAndCrossStream(int64_t &s
   cast->GetOpDesc()->SetOpEngineName(kEngineNameAiCore);
   cast->GetOpDescBarePtr()->SetStreamId(0);
   AttrUtils::SetListInt(cast->GetOpDesc(), ge::ATTR_NAME_SEND_EVENT_IDS, {0});
-  cast->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   auto transdata = graph->FindNode("transdata");
   AddCompileResult(transdata, false);
@@ -9884,7 +9860,6 @@ ComputeGraphPtr ShareGraph::MultiStreamGraphConsumersInAndCrossStream(int64_t &s
   transdata->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
   transdata->GetOpDesc()->SetOpEngineName(kEngineNameAiCore);
   transdata->GetOpDescBarePtr()->SetStreamId(0);
-  transdata->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   auto relu = graph->FindNode("relu");
   AddCompileResult(relu, true);
@@ -9894,7 +9869,6 @@ ComputeGraphPtr ShareGraph::MultiStreamGraphConsumersInAndCrossStream(int64_t &s
   relu->GetOpDescBarePtr()->SetStreamId(1);
   AttrUtils::SetListInt(relu->GetOpDesc(), ge::ATTR_NAME_RECV_EVENT_IDS, {0});
   AttrUtils::SetListInt(relu->GetOpDesc(), ge::ATTR_NAME_SEND_EVENT_IDS, {1});
-  relu->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   auto net_output = graph->FindNode("NetOutput");
   net_output->GetOpDesc()->SetSrcName({"transdata", "relu"});
@@ -9962,7 +9936,6 @@ ComputeGraphPtr ShareGraph::MultiStreamGraphAccessRefMemCrossStream(int64_t &str
   assign->GetOpDesc()->SetOpEngineName(kEngineNameAiCore);
   assign->GetOpDescBarePtr()->SetStreamId(0);
   AttrUtils::SetListInt(assign->GetOpDesc(), ge::ATTR_NAME_SEND_EVENT_IDS, {0});
-  assign->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   auto transdata = graph->FindNode("transdata");
   AddCompileResult(transdata, false);
@@ -9970,7 +9943,6 @@ ComputeGraphPtr ShareGraph::MultiStreamGraphAccessRefMemCrossStream(int64_t &str
   transdata->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
   transdata->GetOpDesc()->SetOpEngineName(kEngineNameAiCore);
   transdata->GetOpDescBarePtr()->SetStreamId(0);
-  transdata->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   auto relu = graph->FindNode("relu");
   AddCompileResult(relu, false);
@@ -9980,7 +9952,6 @@ ComputeGraphPtr ShareGraph::MultiStreamGraphAccessRefMemCrossStream(int64_t &str
   relu->GetOpDescBarePtr()->SetStreamId(1);
   AttrUtils::SetListInt(relu->GetOpDesc(), ge::ATTR_NAME_RECV_EVENT_IDS, {0});
   AttrUtils::SetListInt(relu->GetOpDesc(), ge::ATTR_NAME_SEND_EVENT_IDS, {1});
-  relu->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   auto net_output = graph->FindNode("NetOutput");
   net_output->GetOpDesc()->SetSrcName({"transdata", "relu"});
@@ -10109,7 +10080,6 @@ ComputeGraphPtr ShareGraph::MultiStreamGraphDynamicAndStaticGraph(int64_t &strea
   add->SetOpEngineName(ge::kEngineNameAiCpu.c_str());
   add->SetInputOffset({0, 16});
   add->SetOutputOffset({32});
-  add->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   auto sub_1_netoutput = OP_CFG(ge::NETOUTPUT)
       .TensorDesc(FORMAT_NCHW, DT_FLOAT, shape)
@@ -10148,7 +10118,6 @@ ComputeGraphPtr ShareGraph::MultiStreamGraphDynamicAndStaticGraph(int64_t &strea
   relu->SetStreamId(1);
   AttrUtils::SetListInt(relu, ge::ATTR_NAME_SEND_EVENT_IDS, {1});
   AttrUtils::SetListInt(relu, ge::ATTR_NAME_RECV_EVENT_IDS, {0});
-  relu->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   auto known_op = OP_CFG(ge::PARTITIONEDCALL)
                       .TensorDesc(FORMAT_NCHW, DT_FLOAT, shape)
@@ -10161,7 +10130,6 @@ ComputeGraphPtr ShareGraph::MultiStreamGraphDynamicAndStaticGraph(int64_t &strea
   auto transdata = OP_CFG("TransData").TensorDesc(FORMAT_NCHW, DT_FLOAT, shape).InCnt(1).OutCnt(1).Build("transdata");
   transdata->SetOpKernelLibName(ge::kEngineNameAiCore.c_str());
   transdata->SetStreamId(0);
-  transdata->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
   auto root_netoutput = OP_CFG(ge::NETOUTPUT)
                             .TensorDesc(FORMAT_NCHW, DT_FLOAT, shape)
                             .InCnt(2)
@@ -10197,7 +10165,6 @@ ComputeGraphPtr ShareGraph::MultiStreamGraphDynamicAndStaticGraph(int64_t &strea
   SetNoStorage(relu_node->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1 - 1, -1});
   SetShapeRangeNoStorage(relu_node->GetOpDesc(), {1, 1}, {-1, -1});
   auto transdata_node = root_graph->FindNode("transdata");
-  transdata_node->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
   SetShapeRangeNoStorage(transdata_node->GetOpDesc(), {1, 1}, {-1, -1});
   AddCompileResult(transdata_node, false);
   SetNoStorage(transdata_node->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1 - 1, -1});
@@ -10286,7 +10253,7 @@ ComputeGraphPtr ShareGraph::MultiStreamGraphFileConstantGraph(int64_t &stream_nu
   relu->SetStreamId(1);
   AttrUtils::SetListInt(relu, ge::ATTR_NAME_RECV_EVENT_IDS, {0});
   AttrUtils::SetListInt(relu, ge::ATTR_NAME_SEND_EVENT_IDS, {1});
-  relu->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
+
   auto root_netoutput = OP_CFG(ge::NETOUTPUT)
       .TensorDesc(FORMAT_NCHW, DT_FLOAT, shape)
       .InCnt(1)
@@ -10307,7 +10274,6 @@ ComputeGraphPtr ShareGraph::MultiStreamGraphFileConstantGraph(int64_t &stream_nu
 
   auto relu_node = root_graph->FindNode("relu");
   AddCompileResult(relu_node, false);
-  relu_node->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
   SetNoStorage(relu_node->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1 - 1, -1});
   return root_graph;
 }
@@ -10447,7 +10413,7 @@ ComputeGraphPtr ShareGraph::MultiStreamGraphWithFirstEventSyncGraph(int64_t &str
   add1->GetOpDesc()->SetOpEngineName(kEngineNameAiCore);
   add1->GetOpDescBarePtr()->SetStreamId(0);
   AttrUtils::SetListInt(add1->GetOpDesc(), ge::ATTR_NAME_RECV_EVENT_IDS, {0});
-  add1->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
+
 
   auto net_output = graph->FindNode("NetOutput");
   net_output->GetOpDesc()->SetSrcName({"add1"});
@@ -10510,11 +10476,9 @@ ComputeGraphPtr ShareGraph::MultiStreamGraphWithLastEventSyncGraph(int64_t &stre
   add->GetOpDesc()->SetOpEngineName(kEngineNameAiCpuTf);
   add->GetOpDescBarePtr()->SetStreamId(1);
   AttrUtils::SetListInt(add->GetOpDesc(), ge::ATTR_NAME_RECV_EVENT_IDS, {0,1});
-  add->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   auto relu_node = graph->FindFirstNodeMatchType("Relu");
   AddCompileResult(relu_node, false);
-  relu_node->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   auto net_output = graph->FindNode("NetOutput");
   net_output->GetOpDesc()->SetSrcName({"relu"});

@@ -137,9 +137,6 @@ struct RtFFTSKernelLaunchArgs {
   bool NeedAtomicClean() const {
     return node_desc_.need_atomic;
   }
-  size_t GetWorkspaceCap() const {
-    return node_desc_.workspace_cap;
-  }
   static std::unique_ptr<uint8_t[]> Create(const ge::NodePtr &node, ComputeNodeDesc &node_desc, size_t &size);
   ge::graphStatus RedirectTilingAddr();
   ge::graphStatus SetIoAddr(size_t io_index, size_t &arg_index, uintptr_t data_base,

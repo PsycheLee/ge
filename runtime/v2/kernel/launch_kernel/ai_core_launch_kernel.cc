@@ -361,7 +361,7 @@ ge::graphStatus UpdateArgs(const KernelContext *context, const int32_t addr_star
   GE_ASSERT_GRAPH_SUCCESS(SaveAicoreL0ExceptionDump(io_args_info, *io_num, context, addr_start, shape_buffer));
 
   auto addrs_data = static_cast<memory::MultiStreamMemBlock **>(workspace->MutableData());
-  FE_ASSERT_TRUE(workspace->GetSize() <= args.GetWorkspaceCap());
+  FE_ASSERT_TRUE(workspace->GetSize() <= gert::kDefaultWorkspaceCap);
   for (size_t i = 0; i < workspace->GetSize(); i++) {
     args.SetWorkspaceAddr(i, addrs_data[i]->GetAddr());
   }
