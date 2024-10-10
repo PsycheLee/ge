@@ -15,7 +15,7 @@ endif()
 set(_cmake_targets_defined "")
 set(_cmake_targets_not_defined "")
 set(_cmake_expected_targets "")
-foreach(_cmake_expected_target IN ITEMS adump_server adump_headers adcore ascend_dump)
+foreach(_cmake_expected_target IN ITEMS adump_headers adcore ascend_dump)
     list(APPEND _cmake_expected_targets "${_cmake_expected_target}")
     if(TARGET "${_cmake_expected_target}")
         list(APPEND _cmake_targets_defined "${_cmake_expected_target}")
@@ -86,12 +86,6 @@ if(adump_FOUND)
     cmake_print_variables(adcore_STATIC_LIBRARY)
     cmake_print_variables(ascend_dump_SHARED_LIBRARY)
 
-    add_library(adump_server STATIC IMPORTED)
-    set_target_properties(adump_server PROPERTIES
-        INTERFACE_LINK_LIBRARIES "adump_headers"
-        IMPORTED_LOCATION "${adump_server_STATIC_LIBRARY}"
-    )
-
     add_library(adump_headers INTERFACE IMPORTED)
     set_target_properties(adump_headers PROPERTIES
         INTERFACE_INCLUDE_DIRECTORIES "${adump_INCLUDE_DIR};${adump_INCLUDE_DIR}/adump;${adump_INCLUDE_DIR}/adump/external"
@@ -111,9 +105,6 @@ if(adump_FOUND)
     )
 
     include(CMakePrintHelpers)
-    cmake_print_properties(TARGETS adump_server
-        PROPERTIES INTERFACE_LINK_LIBRARIES IMPORTED_LOCATION
-    )
     cmake_print_properties(TARGETS adump_headers
         PROPERTIES INTERFACE_INCLUDE_DIRECTORIES
     )

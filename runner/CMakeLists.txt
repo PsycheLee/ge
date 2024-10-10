@@ -76,7 +76,8 @@ target_link_libraries(ge_runner
         ascend_hal_stub
         msprofiler_fwk_share
         profapi_share
-        adump_server
+        adump_headers
+        ascend_dump
         $<$<BOOL:${ENABLE_OPEN_SRC}>:adcore>
         static_mmpa
         slog

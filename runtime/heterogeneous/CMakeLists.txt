@@ -392,7 +392,8 @@ target_link_libraries(npu_executor_main PRIVATE
         profapi_share
         ascend_hal_stub
         msprofiler_fwk_share
-        adump_server
+        adump_headers
+        ascend_dump
         $<$<BOOL:${ENABLE_OPEN_SRC}>:adcore>
         ge_common
         ge_common_base
@@ -489,7 +490,8 @@ target_link_libraries(host_cpu_executor_main PRIVATE
         ascend_hal_stub
         msprofiler_fwk_share
         profapi_share
-        adump_server
+        adump_headers
+        ascend_dump
         $<$<BOOL:${ENABLE_OPEN_SRC}>:adcore>
         ge_common
         ge_common_base
