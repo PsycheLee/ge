@@ -217,6 +217,30 @@ TEST_F(UtestDataDumper, DumpOutputWithTask_success) {
   data_dumper.GenerateOpBuffer(task_size, task);
 }
 
+TEST_F(UtestDataDumper, DumpOutputWithoutTask_success) {
+  RuntimeParam rts_param;
+  rts_param.mem_size = 1024;
+  DataDumper data_dumper(&rts_param);
+  data_dumper.SetModelName("test");
+  data_dumper.SetModelId(2333);
+
+  toolkit::aicpu::dump::Task task;
+  GeTensorDesc tensor_0(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  GeTensorDesc tensor_1(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  OpDescPtr op_desc = CreateOpDesc("conv", CONVOLUTION);
+  int32_t calc_type = 1;
+  ge::AttrUtils::SetInt(tensor_1, ATTR_NAME_MEMORY_SIZE_CALC_TYPE, calc_type);
+  DataDumper::InnerDumpInfo inner_dump_info;
+  op_desc->AddOutputDesc(tensor_0);
+  op_desc->AddOutputDesc(tensor_1);
+  inner_dump_info.op = op_desc;
+  inner_dump_info.is_task = false;
+  inner_dump_info.input_anchor_index = 1;
+  inner_dump_info.output_anchor_index = 0;
+  inner_dump_info.cust_to_relevant_offset_ = {{0, 1}, {1, 2}};
+  EXPECT_EQ(data_dumper.DumpOutput(inner_dump_info, task), SUCCESS);
+}
+
 TEST_F(UtestDataDumper, DumpOutput_test) {
   ComputeGraphPtr graph = make_shared<ComputeGraph>("default");
   RuntimeParam rts_param;

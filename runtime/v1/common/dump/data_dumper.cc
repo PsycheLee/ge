@@ -202,12 +202,14 @@ void DataDumper::SaveDumpTask(const OpDescInfoId &id, const std::shared_ptr<OpDe
       }
     }
 
-    GELOGI("Save input dump task %s, id: %u,stream id :%u,data size :%ld", data_op->GetName().c_str(), id.task_id,
-           id.stream_id, data_size);
+    GELOGI("Save input dump task: %s, id: %u, stream id: %u, data size: %ld, input index: %d, output index: %d",
+           data_op->GetName().c_str(), id.task_id, id.stream_id, data_size, inner_input_mapping.input_anchor_index,
+           inner_input_mapping.output_anchor_index);
     op_list_.push_back({id.task_id, id.stream_id, 0U, id.thread_id, data_op, args, false,
                         inner_input_mapping.input_anchor_index, inner_input_mapping.output_anchor_index,
                         input_tensor->GetShape().GetDims(), data_size,
-                        first_level_address_info.address_type, first_level_address_info.address, {}, {}});
+                        first_level_address_info.address_type, first_level_address_info.address, {},
+                        cust_to_relevant_offset});
   }
 }
 
@@ -517,8 +519,22 @@ Status DataDumper::DumpOutput(const InnerDumpInfo &inner_dump_info, toolkit::aic
            inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str());
     return FAILED;
   }
-  const uintptr_t data_addr = inner_dump_info.args +
-      static_cast<uintptr_t>(kAddrLength * static_cast<uint32_t>(inner_dump_info.input_anchor_index));
+  uint64_t cur_offset = inner_dump_info.input_anchor_index;
+  auto &cust_to_relevant = inner_dump_info.cust_to_relevant_offset_;
+  if (!cust_to_relevant.empty()) {
+    auto iter = cust_to_relevant.find(cur_offset);
+    if (iter == cust_to_relevant.end()) {
+      GELOGD("Skip to dump op [%s] output idx [%zu]", inner_dump_info.op->GetNamePtr(),
+             inner_dump_info.output_anchor_index);
+      return SUCCESS;
+    }
+    GELOGD("Output dump address offset: %u, op: %s, input index: %d", cur_offset, inner_dump_info.op->GetNamePtr(),
+           inner_dump_info.input_anchor_index);
+    cur_offset = iter->second;
+  }
+  const uintptr_t data_addr = inner_dump_info.args + static_cast<uintptr_t>(kAddrLength * cur_offset);
+  GELOGD("Set Output dump address, op: %s, args: %p, input index: %d, addr: %p", inner_dump_info.op->GetNamePtr(),
+         inner_dump_info.args, inner_dump_info.input_anchor_index, data_addr);
   output.set_address(static_cast<uint64_t>(data_addr));
   output.set_addr_type(no_tiling_mem_type ?
       toolkit::aicpu::dump::AddressType::NOTILING_ADDR : toolkit::aicpu::dump::AddressType::TRADITIONAL_ADDR);
