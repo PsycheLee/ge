@@ -44,6 +44,10 @@ class TilingResourceManager : public HostResourceManager {
     return resource_to_keys_;
   }
 
+  void UseOpIdAsTilingId() {
+    use_op_id_as_key_ = true;
+  }
+
   TilingResourceManager() = default;
   ~TilingResourceManager() override = default;
 
@@ -53,9 +57,11 @@ class TilingResourceManager : public HostResourceManager {
   TilingResourceManager &operator=(TilingResourceManager &&tiling_resource_manager) = delete;
 
  private:
+  TilingId GenTilingId(const TilingResourceType tiling_type);
   static TilingId GenTilingId(const OpDesc &op_desc, const TilingResourceType tiling_type);
   std::unordered_map<TilingId, std::shared_ptr<HostResource>> key_to_resources_;
   std::unordered_map<const optiling::utils::OpRunInfo *, std::vector<TilingId>> resource_to_keys_;
+  uint64_t use_op_id_as_key_{false};
 };
 }  // namespace ge
 

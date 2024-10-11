@@ -1961,7 +1961,8 @@ TEST_F(GeIrBuildTest, recover_op_runinfo_static_graph) {
   ASSERT_NE(root_graph, nullptr);
   ASSERT_NE(root_model->GetHostResourceCenterPtr(), nullptr);
   auto manager = root_model->GetHostResourceCenterPtr()->GetHostResourceMgr(HostResourceType::kTilingData);
-  const TilingResourceManager *tiling_resource_manager = dynamic_cast<const TilingResourceManager *>(manager);
+  TilingResourceManager *tiling_resource_manager =
+      const_cast<TilingResourceManager *>(dynamic_cast<const TilingResourceManager *>(manager));
   ASSERT_NE(tiling_resource_manager, nullptr);
   // unique size.
   EXPECT_EQ(tiling_resource_manager->GetResourceToKeys().size(), 4U);
@@ -1986,6 +1987,9 @@ TEST_F(GeIrBuildTest, recover_op_runinfo_static_graph) {
 
     }
     if (node->GetType() == "Add") {
+      // old func
+      tiling_resource_manager->UseOpIdAsTilingId();
+      tiling_resource_manager->GetResource(node->GetOpDesc(), static_cast<int64_t>(TilingResourceType::kAtomic));
       std::shared_ptr<optiling::utils::OpRunInfo> add_run_info;
       add_run_info = node->GetOpDescBarePtr()->TryGetExtAttr(ATTR_NAME_OP_RUN_INFO, add_run_info);
       ASSERT_NE(add_run_info.get(), nullptr);
