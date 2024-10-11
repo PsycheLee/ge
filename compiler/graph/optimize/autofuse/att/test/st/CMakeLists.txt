@@ -65,6 +65,7 @@ target_compile_options(att_st PRIVATE
         -Wfloat-equal
         -fpermissive
         )
+target_compile_definitions(att_st PRIVATE ASCEND_INSTALL_PATH="${ASCEND_INSTALL_PATH}")
 add_compile_options(-std=c++14)
 
 target_link_options(att_st PRIVATE

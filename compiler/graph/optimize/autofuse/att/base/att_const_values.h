@@ -40,6 +40,7 @@ const std::string kTilingDataTypeName = "tiling_data_type_name";
 const std::string kGenExtraInfo = "gen_extra_info";
 const std::string kDumpDebugInfo = "dump_debug_info";
 const std::string kGenTilingDataDef = "gen_tiling_data_def";
+const std::string kWithTilingContext = "with_tiling_context";
 const std::string kDefaultFilePath = "./";
 const std::string kDefaultTilingDataTypeName = "TilingData";
 const std::string kIsTrue = "1";

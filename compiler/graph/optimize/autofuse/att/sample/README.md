@@ -79,21 +79,78 @@ ATT本身提供了部分内置的性能公式，若用户需要自定义AscendC 
 ascir(Ascend IR)用于描述AscendC算子内部数据流/调度逻辑(轴的切分/合并/轴的执行顺序等信息)/内存分配（Buffer分配）等信息。当前ascir提供了一套构图接口，支持AscendC算子分别进行数据流/Tiling切分策略/Buffer分配三个阶段的构图。
 工程中构图文件位于user_src/custom_ascend_graph.cpp，构图可以参考examples里的示例。
 ### 构建ATT Tiling工程
-用户完成Ascend构图后，就可以对工程进行编译构建，在sample目录下执行：
+用户完成Ascend构图后，就可以对工程进行编译构建，在之前安装的${output_path}/sample目录下执行(注意不是原工程目录，而是install.sh脚本安装后的目录)：
 ```shell
 bash build.sh --build_type=gen --target=code --ascend_install_path=${HOME}/Ascend/ascend-toolkit/latest
 ```
-注意1：当前工程提供demo，使用命令:
+注意1：当前工程提供样例，使用命令:
 ```shell
 bash build.sh --example=flash_attention --build_type=gen --target=code --ascend_install_path=${HOME}/Ascend/ascend-toolkit/latest
 ```
-可以拷贝demo程序并生成工程。
-编译构建用于生成tiling_func.cpp/tiling_data.h及验证结果需要的input_shapes.json及tiling_func_st.cpp到st_project目录内。
+可以测试样例程序并生成样例的工程。
+编译构建用于生成tiling_func.cpp/tiling_data.h及验证结果需要的input_shapes.json及exec_tiling_func.cpp到gen_data_st目录内。
 注意2：需要通过--ascend_install_path命令指定ASCEND_INSTALL_PATH的目录（设置为环境准备章节toolkit包的安装路径）。
 ### （可选）二次加工TilingFunc
-用户可以按照自己的需要自行修改ATT生成的TilingFunc(tiling_func.cpp及tiling_data.h)。
+用户可以按照自己的需要自行修改ATT生成的TilingFunc(gen_data_st目录下的tiling_func.cpp及tiling_data.h)。
 ### 修改ST工程输入
-为了测试Tiling的结果，需要用户根据需求修改input_shapes,修改tiling_func_st.cpp以打印自己期望的结果。
+为了测试Tiling的结果，需要用户根据需求修改input_shapes.json及exec_tiling_func.cpp以打印自己期望的结果。
+#### 如何修改工程输入
+在生成的gen_data_st/input_shapes.json中描述了各个轴的Shape信息，用户期望可以修改该文件调整算子输入：
+```json
+{
+    "input_shapes": [
+        {
+            "axes": [
+                [
+                    "B",
+                    1
+                ],
+                [
+                    "N",
+                    1
+                ],
+                [
+                    "G",
+                    1
+                ],
+                [
+                    "S1",
+                    1
+                ],
+                [
+                    "S2",
+                    1
+                ],
+                [
+                    "D",
+                    1
+                ]
+            ],
+            "tiling_key": 0
+        }
+    ]
+}
+```
+#### 如何修改工程输出打印
+在生成的gen_data_st/exec_tiling_func.cpp文件中会调用ATT的TilingFunc，用户期望可以修改该文件来打印自己期望的结果：
+```c++
+if (optiling::GetTiling(tiling_data, input_shape.tiling_key)) {
+    ATTLOGI("Get tiling info successfully, you can print some data what you want to see.");
+    // TODO output can be modified by user
+    // 用户可以在这里增加打印执行的结果
+    ATTLOGI("Get tiling data:get_block_dim=%u, get_s2t_size=%u, get_s1t_size=%u, get_bngs1Tb_size=%u, "
+            "get_s1tt_size=%u, get_s1tt_size=%u, get_s1tt2_size=%u",
+            tiling_data.get_block_dim(), tiling_data.get_s2t_size(), tiling_data.get_s1t_size(),
+            tiling_data.get_bngs1Tb_size(), tiling_data.get_s1tt_size(), tiling_data.get_s1tt_size(),
+            tiling_data.get_s1tt2_size());
+    ATTLOGI("Get tiling data info of tiling key[%u]", input_shape.tiling_key);
+  } else {
+    ATTLOGE(FAILED, "Error:failed to get tiling, tiling_key[%u]!", input_shape.tiling_key);
+    return FAILED;
+  }
+}
+```
+
 ### 生成ST工程输出
 完成ST工程的修改后，在sample目录下执行：
 ```shell

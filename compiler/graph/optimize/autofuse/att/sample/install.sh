@@ -27,7 +27,9 @@ BUILD_SCRIPT_PATH="$SCRIPT_DIR/build.sh"
 if [ -f "$BUILD_SCRIPT_PATH" ]; then
   # 目标输出路径
   OUTPUT_PATH=$1
+  echo "Using OUTPUT_PATH=$OUTPUT_PATH"
   OUTPUT_SAMPLE_DIR=${OUTPUT_PATH}/sample/
+  echo "Using OUTPUT_SAMPLE_DIR=$OUTPUT_SAMPLE_DIR"
   # 检查输出路径是否存在，如果不存在，则创建它
   if [ ! -d "$OUTPUT_SAMPLE_DIR" ]; then
     mkdir -p "$OUTPUT_SAMPLE_DIR"
@@ -37,7 +39,7 @@ if [ -f "$BUILD_SCRIPT_PATH" ]; then
   # 修改同级目录下build.sh中的PROJECT_PATH环境变量
   BUILD_SCRIPT_PATH="$OUTPUT_SAMPLE_DIR/build.sh"
   sed -i "s|^ATT_PROJECT_PATH=.*|export ATT_PROJECT_PATH=$PARENT_DIR|" "$BUILD_SCRIPT_PATH"
-  echo "Updated build.sh file: sed -i \"s|export ATT_PROJECT_PATH=.*|export ATT_PROJECT_PATH=$PARENT_DIR|\" \"$BUILD_SCRIPT_PATH\""
+  echo "Updated build.sh file: sed -i \"s|^ATT_PROJECT_PATH=.*|export ATT_PROJECT_PATH=$PARENT_DIR|\" \"$BUILD_SCRIPT_PATH\""
   # 排除install.sh
   rm -f "$OUTPUT_SAMPLE_DIR/install.sh"
   echo "Files have been copied to $OUTPUT_SAMPLE_DIR"

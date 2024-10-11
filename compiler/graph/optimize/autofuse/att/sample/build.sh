@@ -33,15 +33,12 @@ usage() {
   echo ""
 }
 
-set_env() {
+init_var() {
   # if used in yellow zone, should modify this path
   if [ -z "$ASCEND_3RD_LIB_PATH" ]; then
       ASCEND_3RD_LIB_PATH="$ATT_PROJECT_PATH/../output/third_party"
       echo "ASCEND_3RD_LIB_PATH is not set, set to $ASCEND_3RD_LIB_PATH"
   fi
-}
-
-init_var() {
   # sample的目录
   SAMPLE_PATH=$(dirname "$(realpath $0)")
   # demo(flash_attention)的目录
@@ -73,14 +70,15 @@ cmake_command() {
   fi
 }
 
-prepare_lib() {
-  export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${ASCEND_3RD_LIB_PATH}/symengine/lib/
-  echo "add ${ASCEND_3RD_LIB_PATH}/symengine/lib/ to LD_LIBRARY_PATH"
+set_env() {
+  # 优先使用ATT工程生成的so
   so_directories=$(find "${ATT_PROJECT_PATH}" -type f -name '*.so' -exec dirname {} \; | sort | uniq)
   for dir in $so_directories; do
     export LD_LIBRARY_PATH=$dir:$LD_LIBRARY_PATH
     echo "Scans dir=$dir"
   done
+  export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${ASCEND_3RD_LIB_PATH}/symengine/lib/
+  export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${ASCEND_INSTALL_PATH}/x86_64-linux/lib64/
 }
 
 deploy_example() {
@@ -129,7 +127,7 @@ gen_target() {
   if [ "$EXAMPLE" != "" ]; then
     deploy_example
   fi
-  prepare_lib
+  set_env
   cmake_command
   if [ "$GEN_TARGET" == "code" ]; then
     echo "Generating code..."
@@ -262,7 +260,6 @@ checkopts() {
 }
 
 main() {
-  set_env
   init_var
   echo "cd $SAMPLE_PATH"
   cd $SAMPLE_PATH

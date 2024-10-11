@@ -47,6 +47,7 @@ bool GenTilingImpl(const std::vector<ge::AscGraph> &graphs, std::map<std::string
     generator_config.path = options[kOutputFilePath];
     generator_config.tiling_data_type_name = options[kTilingDataTypeName];
     generator_config.gen_tiling_data = (options[kGenTilingDataDef] == kIsTrue);
+    generator_config.with_tiling_ctx = (options[kWithTilingContext] == kIsTrue);
     if ((options.find(kGenExtraInfo) != options.end()) && (options[kGenExtraInfo] == kIsTrue)) {
       generator_config.gen_extra_infos = true;
     }

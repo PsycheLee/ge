@@ -75,9 +75,18 @@ bool FileExists(const std::string& filename) {
   return file.good();
 }
 
+std::string GetBuildCmd(const std::string &op_type) {
+  std::string build_cmd("./test/sample/build.sh --build_type=gen --target=code");
+  build_cmd.append(" --example=").append(op_type);
+#ifdef ASCEND_INSTALL_PATH
+  build_cmd.append(" --ascend_install_path=").append(ASCEND_INSTALL_PATH);
+#endif
+  return build_cmd;
+}
+
 
 TEST_F(TestAttE2e, test_flash_attention_001) {
-  auto ret = std::system("./test/sample/build.sh --build_type=gen --target=code --example=flash_attention");
+  auto ret = std::system(GetBuildCmd("flash_attention").c_str());
   EXPECT_EQ(ret, 0);
   ASSERT_TRUE(FileExists(kTilingDataPath));
   ASSERT_TRUE(FileExists(kTilingFuncPath));
@@ -109,7 +118,7 @@ TEST_F(TestAttE2e, test_empty_project_002) {
 }
 
 TEST_F(TestAttE2e, test_elementwise_gelu_003) {
-  auto ret = std::system("./test/sample/build.sh --build_type=gen --target=code --example=gelu");
+  auto ret = std::system(GetBuildCmd("gelu").c_str());
   EXPECT_EQ(ret, 0);
   ASSERT_TRUE(FileExists(kTilingDataPath));
   ASSERT_TRUE(FileExists(kTilingFuncPath));
