@@ -1207,6 +1207,10 @@ Status GraphManager::SetFrozenInputAttrs(const FlowModelPtr &flow_root_model, co
     const auto &input_shape = input_desc.GetShape().GetDims();
     GE_ASSERT_TRUE(AttrUtils::SetListInt(op_desc, "storage_shape", input_shape), "Set storage_shape attr failed.");
     const auto &org_input_shape = input_desc.GetOriginShape().GetDims();
+    for (const int64_t &dim : org_input_shape) {
+      GE_ASSERT_TRUE(dim > 0, "All dims in original shape[%s] of frozen data should be greater than 0.",
+                     input_desc.GetOriginShape().ToString().c_str());
+    }
     GE_ASSERT_TRUE(AttrUtils::SetListInt(op_desc, "origin_shape", org_input_shape), "Set origin_shape attr failed.");
     const auto &data_type = input_desc.GetDataType();
     GE_ASSERT_TRUE(AttrUtils::SetDataType(op_desc, "dtype", data_type), "Set data type attr failed.");

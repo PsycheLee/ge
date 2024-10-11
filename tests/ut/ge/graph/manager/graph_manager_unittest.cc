@@ -857,6 +857,7 @@ void CreateGraph(Graph &graph) {
   // Graph graph("test_graph");
   graph.SetInputs(inputs).SetOutputs(outputs).SetTargets(targets);
 }
+
 /*      Data
  *       |
  *      Relu       Const
@@ -3320,6 +3321,44 @@ TEST_F(UtestGraphManagerTest, LoadGraph_with_frozen_inputs) {
       }
     }
   }
+  GetThreadLocalContext().SetGraphOption(graph_options);
+}
+
+TEST_F(UtestGraphManagerTest, LoadGraph_with_frozen_inputs_dynamic_failed) {
+  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  map<std::string, std::string> graph_options_new = ge::GetThreadLocalContext().GetAllGraphOptions();
+
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  GraphManager graph_manager;
+  Graph graph("test_graph");
+  CreateGraph(graph);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  for (auto &node : compute_graph->GetDirectNode()) {
+    if (node->GetType() == "Data") {
+      node->GetOpDesc()->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+    }
+  }
+  std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs;
+  GeModelPtr ge_model;
+  GraphNodePtr graph_node;
+  GraphId graph_id = 1;
+  CreateSummaryCompiledModel(graph_node, ge_model);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  graph_node->SetComputeGraph(compute_graph);
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+  graph_node->SetAppRefreshConstMemoryFlag();
+  graph_node->SetAppRefreshFeatureMemoryFlag();
+  std::shared_ptr<Graph> graph_ptr = MakeShared<ge::Graph>(graph);
+  graph_node->SetGraph(graph_ptr);
+  graph_manager.options_.run_graph_flag = true;
+  graph_options_new["ge.exec.frozenInputIndexes"] = "0,1111,8";
+  GetThreadLocalContext().SetGraphOption(graph_options_new);
+  graph_node->GetFlowModel()->SetRootGraph(compute_graph);
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  EXPECT_NE(graph_manager.LoadGraph(graph_id, graph_node->GetFlowModel(), graph_node, nullptr), SUCCESS);
   GetThreadLocalContext().SetGraphOption(graph_options);
 }
 
