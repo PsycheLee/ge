@@ -17,17 +17,35 @@
 namespace {
 constexpr int64_t kBitFlagType = 0xffffffffffffff;
 constexpr uint64_t kBit8Shift = 56UL;
+constexpr uint8_t kBit8Mask = 0xFF;
+constexpr const ge::char_t *kOpTilingId = "_op_tiling_ids";
 }  // namespace
 namespace ge {
 const HostResource *TilingResourceManager::GetResource(const std::shared_ptr<AttrHolder> &attr_holder,
                                                        int64_t type) const {
   auto op_desc = std::dynamic_pointer_cast<OpDesc>(attr_holder);
   GE_ASSERT_NOTNULL(op_desc, "The type of the attr holder  does not match the tiling resource.");
-  TilingId id = GenTilingId(*op_desc, static_cast<TilingResourceType>(type));
-  const auto iter = key_to_resources_.find(id);
-  if (iter != key_to_resources_.end()) {
-    return iter->second.get();
+
+  if (use_op_id_as_key_) {
+    // Compatible with old models, use op_id as key.
+    TilingId id = GenTilingId(*op_desc, static_cast<TilingResourceType>(type));
+    const auto iter = key_to_resources_.find(id);
+    if (iter != key_to_resources_.end()) {
+      return iter->second.get();
+    }
+    return nullptr;
   }
+
+  std::vector<int64_t> tiling_ids;
+  (void)AttrUtils::GetListInt(op_desc, kOpTilingId, tiling_ids);
+  for (int64_t tiling_id : tiling_ids) {
+    const auto iter = key_to_resources_.find(tiling_id);
+    int64_t type_flag = static_cast<int64_t>((tiling_id >> kBit8Shift) & kBit8Mask);
+    if ((iter != key_to_resources_.end()) && (type_flag == type)) {
+      return iter->second.get();
+    }
+  }
+  GELOGW("Tiling result for [%s] with type [%ld] is not found.", op_desc->GetNamePtr(), type);
   return nullptr;
 }
 
@@ -37,9 +55,14 @@ Status TilingResourceManager::AddResource(const std::shared_ptr<AttrHolder> &att
   GE_ASSERT_NOTNULL(op_desc, "The type of the attr holder  does not match the tiling resource.");
   auto tiling_resource = std::dynamic_pointer_cast<TilingResource>(host_resource);
   GE_ASSERT_NOTNULL(tiling_resource, "Resource type is invalid.");
-  TilingId id = GenTilingId(*op_desc, static_cast<TilingResourceType>(type));
+  TilingId id = GenTilingId(static_cast<TilingResourceType>(type));
   key_to_resources_[id] = host_resource;
   resource_to_keys_[tiling_resource->GetOpRunInfo().get()].push_back(id);
+  std::vector<int64_t> tiling_ids;
+  (void)AttrUtils::GetListInt(op_desc, kOpTilingId, tiling_ids);
+  tiling_ids.push_back(id);
+  GE_ASSERT_TRUE(AttrUtils::SetListInt(op_desc, kOpTilingId, tiling_ids), "Failed to set tiling ids attr to node [%s].",
+                 op_desc->GetNamePtr());
   GELOGD("Take over tiling resource on node [%s] type [%ld].", op_desc->GetNamePtr(), type);
   return SUCCESS;
 }
@@ -74,12 +97,23 @@ TilingId TilingResourceManager::GenTilingId(const OpDesc &op_desc, const TilingR
   return res;
 }
 
+TilingId TilingResourceManager::GenTilingId(const TilingResourceType tiling_type) {
+  TilingId res = key_to_resources_.size();
+  res &= kBitFlagType;
+  res |= (static_cast<int64_t>(tiling_type) << kBit8Shift);
+  return res;
+}
+
 Status TilingResourceManager::RecoverResource(const TilingId tiling_id,
                                               const std::shared_ptr<HostResource> &host_resource) {
   auto tiling_resource = std::dynamic_pointer_cast<TilingResource>(host_resource);
   GE_ASSERT_NOTNULL(tiling_resource, "Resource type is invalid.");
-  key_to_resources_[tiling_id] = host_resource;
-  resource_to_keys_[tiling_resource->GetOpRunInfo().get()].push_back(tiling_id);
+  auto iter = key_to_resources_.find(tiling_id);
+  if (iter == key_to_resources_.end()) {
+    key_to_resources_[tiling_id] = host_resource;
+    resource_to_keys_[tiling_resource->GetOpRunInfo().get()].push_back(tiling_id);
+  }
+
   return SUCCESS;
 }
 

@@ -20,7 +20,8 @@
 namespace ge {
 constexpr uint32_t kTLLen = 1U + sizeof(uint32_t);
 constexpr uint32_t kTilingDataMagic = 0xDD776EFEU;
-constexpr uint32_t kTilingSerializeVersion = 0x1U;
+constexpr uint32_t kTilingSerializeVersionOld = 0x1U; // deprecated
+constexpr uint32_t kTilingSerializeVersion = 0x2U;
 
 enum class TilingSerializeType : uint8_t { kOpRunInfoStruct = 0U, kTilingData = 1U, kTilingIds = 2U };
 
@@ -253,6 +254,11 @@ graphStatus HostResourceSerializer::DeSerializeTilingData(HostResourceCenter &ho
                  "Tiling header check failed, data_size:[%u] is invalid.", tiling_header->data_len);
   GE_ASSERT_TRUE(tiling_header->magic == kTilingDataMagic,
                  "The magic check of tiling header has failed,indicating the om bin file may have been modified.");
+
+  if (tiling_header->version == kTilingSerializeVersionOld) {
+    tiling_resource_manager->UseOpIdAsTilingId();
+  }
+
   head += sizeof(TilingHeader);
   size_t pos{0UL};
   shared_ptr<optiling::utils::OpRunInfo> op_run_info;
