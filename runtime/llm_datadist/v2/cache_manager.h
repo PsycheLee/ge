@@ -1,0 +1,70 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_CACHE_MANAGER_H_
+#define CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_CACHE_MANAGER_H_
+
+#include <map>
+#include <mutex>
+#include "llm_datadist/llm_error_codes.h"
+#include "common.h"
+#include "v2/llm_mem_pool.h"
+
+namespace llm {
+using DataCacheKey = std::pair<uint64_t, uint64_t>;  // req id/prefix id, model id
+class CacheManager {
+ public:
+  CacheManager() = default;
+  ~CacheManager() = default;
+  bool GetCacheKey(const std::pair<int64_t, uint64_t> &cache_id_and_batch_index, DataCacheKey &cache_key) const;
+  bool GetCacheEntry(int64_t cache_id, CacheEntry &cache_entry) const;
+  bool GetCacheEntry(const DataCacheKey &cache_key, bool is_prefix, CacheEntry &cache_entry) const;
+  ge::Status RegisterCacheEntry(int64_t cache_id, const std::vector<CacheKey> &cache_keys,
+                                const llm::CacheDesc &cache_desc, std::vector<uintptr_t> &addrs, int64_t tensor_size);
+  ge::Status Allocate(int64_t cache_id,
+                      const CacheDesc &cache_desc,
+                      const std::vector<CacheKey> &cache_keys,
+                      Cache &cache);
+  ge::Status Deallocate(int64_t cache_id);
+  ge::Status RemoveCacheKey(const CacheKey &cache_key);
+  ge::Status RemoveCacheKey(const DataCacheKey &cache_key, bool is_prefix);
+  ge::Status CopyCache(const CopyCacheParam &copy_cache_param) const;
+  void SetLlmMemPool(LlmMemPool *llm_mem_pool);
+
+ private:
+  const CacheEntry *DoGetCacheEntry(int64_t cache_id) const;
+  static CacheEntry CreateCacheEntry(const CacheDesc &cache_desc,
+                                     std::vector<uintptr_t> &addrs,
+                                     int64_t tensor_size,
+                                     bool is_blocks);
+  static void NoDelete(void *) {}
+  void AddCacheIndices(CacheEntry &cache_entry, int64_t cache_id, const std::vector<CacheKey> &cache_keys);
+  ge::Status CheckCacheKeys(const CacheDesc &cache_desc, const std::vector<CacheKey> &cache_keys);
+  static DataCacheKey CreateDataCacheKey(const CacheKey &cache_key, bool &is_prefix);
+  static ge::Status CheckCopyParams(const CacheEntry &src_cache_entry,
+                                    const CacheEntry &dst_cache_entry,
+                                    const CopyCacheParam &copy_cache_param,
+                                    uint64_t &copy_size);
+  static ge::Status CopyCacheForContinuous(const CacheEntry &src_cache_entry,
+                                           const CacheEntry &dst_cache_entry,
+                                           const CopyCacheParam &copy_cache_param);
+  static ge::Status CopyCacheForBlocks(const CacheEntry &src_cache_entry,
+                                       const CacheEntry &dst_cache_entry,
+                                       const CopyCacheParam &copy_cache_param);
+
+  mutable std::mutex mu_;
+  std::map<int64_t, CacheEntry> cache_id_to_entry_;
+  std::map<DataCacheKey, int64_t> cache_key_to_id_;
+  std::map<DataCacheKey, int64_t> prefix_key_to_id_;
+  std::map<std::pair<int64_t, uint32_t>, DataCacheKey> cache_id_and_batch_id_to_cache_key_;
+  LlmMemPool *npu_mem_pool_ = nullptr;
+};
+}  // namespace llm
+
+#endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_CACHE_MANAGER_H_

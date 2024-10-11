@@ -31,7 +31,7 @@
   } while (false)
 
 namespace gert {
-class ScalableAllocator : public MemoryPool {
+class VISIBILITY_EXPORT ScalableAllocator : public MemoryPool {
  public:
   explicit ScalableAllocator(SpanAllocator &span_allocator, DeviceMemAllocator &device_allocator,
                              const ScalableConfig &cfg = ScalableConfig(),
@@ -45,6 +45,7 @@ class ScalableAllocator : public MemoryPool {
   ge::Status Finalize(bool no_log = false) override;
   ge::MemBlock *ConvertToRootBlock(ge::MemBlock *block) override;
   void InitExpandableAllocator(ge::Allocator &allocator);
+  ge::Status InitFixSizedAllocator(ge::Allocator &allocator, void *base_addr, size_t size);
 
   size_t GetIdleSpanCountOfLayer(const SpanLayerId layer_id) const;
   size_t GetIdlePageCountOfLayer(const SpanLayerId layer_id) const;

@@ -161,6 +161,35 @@ void CreateMultiCustomizeOppSoFunc(std::string opp_path, bool env_initialized = 
   }
   CreateVendorsOppSo(std::move(opp_path), "customize", "mdc");
 }
+
+class MockMmpa : public MmpaStubApiGe {
+ public:
+  INT32 mmMkdir(const CHAR *lp_path_name, mmMode_t mode) override {
+    INT32 t_mode = mode;
+    INT32 ret = EN_OK;
+
+    if (NULL == lp_path_name) {
+      syslog(LOG_ERR, "The input path is null.\r\n");
+      return EN_INVALID_PARAM;
+    }
+
+    if (t_mode < MMPA_ZERO) {
+      syslog(LOG_ERR, "The input mode is wrong.\r\n");
+      return EN_INVALID_PARAM;
+    }
+
+    if (std::string(lp_path_name).find("tmp_home") != std::string::npos) {
+      return EN_ERROR;
+    }
+
+    ret = mkdir(lp_path_name, mode);
+    if (EN_OK != ret) {
+      syslog(LOG_ERR, "Failed to create the directory, the ret is %s.\r\n", strerror(errno));
+      return EN_ERROR;
+    }
+    return EN_OK;
+  }
+};
 }
 
 class SoInOmST : public testing::Test {
@@ -424,18 +453,17 @@ TEST_F(SoInOmST, OmSoLoad_0002) {
   system(("mkdir -p " + home_path).c_str());
   mmSetEnv(kHomeEnvName, home_path.c_str(), 1);
 
-  system(("chmod -R 500 " + home_path).c_str());
+  ge::MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
   ge::graphStatus error_code = ge::GRAPH_FAILED;
   auto stream_executor = LoadStreamExecutorFromModelData(model_data, error_code);
+  ge::MmpaStub::GetInstance().Reset();
   ASSERT_EQ(stream_executor, nullptr);
   ASSERT_NE(error_code, ge::GRAPH_SUCCESS);
   ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 0);
   ASSERT_EQ(GetOmSoFilesNumFromDisk(), 0);
-
-  system(("chmod -R 700 " + home_path).c_str());
   system(("rm -rf " + home_path).c_str());
 
-  std::string expect_log = "Permission denied. Make sure the directory exists and writable";
+  std::string expect_log = "Make sure the directory exists and writable";
   auto logs = stub.GetSlogStub().GetLogs(DLOG_WARN);
   EXPECT_EQ(HaveExpectLog(logs, expect_log), true);
   system(("rm -f " + scene_info_path).c_str());

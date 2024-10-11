@@ -321,8 +321,8 @@ DefaultGeApiStub::DefaultGeApiStub(int64_t session_id) : session_id_(session_id)
 }
 
 DefaultGeApiStub::~DefaultGeApiStub() {
-  std::lock_guard<std::mutex> lk(g_session_mu_);
-  g_sessions.erase(session_id_);
+//  std::lock_guard<std::mutex> lk(g_session_mu_);
+//  g_sessions.erase(session_id_);
 }
 
 void DefaultGeApiStub::DestroySession() {

@@ -41,8 +41,12 @@ size_t PageSpan::GetSize() const {
   return PageLen_GetMemSize(page_len_, scalable_allocator_.GetScalableConfig().page_idem_num) ;
 }
 
+void PageSpan::SetSplitable(bool splitable) {
+  splitable_ = splitable;
+}
+
 bool PageSpan::IsSplitable(const PageLen page_len) {
-  if (HasSplited()) {
+  if (splitable_ || HasSplited()) {
     return true;
   }
   try_split_page_len_ += page_len;

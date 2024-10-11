@@ -695,8 +695,9 @@ Status AippOp::SetDefaultParams() {
 
 Status AippOp::ValidateParams() {
   GE_CHECK_NOTNULL(aipp_params_);
-  GE_CHK_LOG_AND_ERRORMSG(aipp_params_->aipp_mode() != domi::AippOpParams::undefined, PARAM_INVALID,
-                          "When insert AIPP op, aipp_mode must be configured as static or dynamic ");
+  GE_CHK_LOG_AND_ERRORMSG(((aipp_params_->aipp_mode() == domi::AippOpParams::static_) ||
+                          (aipp_params_->aipp_mode() == domi::AippOpParams::dynamic)), PARAM_INVALID,
+                          "When insert AIPP op, aipp_mode must be configured as static or dynamic");
 
   GE_CHK_LOG_AND_ERRORMSG(aipp_params_->var_reci_chn_0_size() <= 1, PARAM_INVALID,
                           "The parameter var_reci_chn_0 can not be configured repeatedly");

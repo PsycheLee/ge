@@ -2062,6 +2062,7 @@ set(LLM_ENGINE_TEST_FILES
         "test.cc"
         "runtime/llm_datadist/llm_engine_unitest.cc"
         "runtime/llm_datadist/llm_engine_v2_unittest.cc"
+        "runtime/llm_datadist/llm_cache_manager_unittest.cc"
         "graph/passes/graph_builder_utils.cc"
         "graph/utils/buffer_pool_graph_builder.cc"
         "graph/bin_cache/node_compile_cache_module_unittest.cc"
@@ -2074,6 +2075,7 @@ set(LLM_ENGINE_TEST_FILES
         "runtime/llm_datadist/flow_graph_manager_unittest.cc"
         "runtime/llm_datadist/block_space_manager_unittest.cc"
         "runtime/llm_datadist/priority_schedule_manager_unittest.cc"
+        "runtime/llm_datadist/data_cache_engine_unittest.cc"
 )
 
 # ut_llm_engine_utest
@@ -2095,6 +2097,7 @@ set(LLM_ENGINE_SRC_FILES
         "${AIR_CODE_DIR}/runtime/llm_datadist/decoder/decoder_scheduler.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_engine.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/common/swap_impl.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_error_codes.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/decoder/decoder_manager.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/priority_schedule/priority_schedule_manager.cc"
@@ -2103,13 +2106,21 @@ set(LLM_ENGINE_SRC_FILES
         "${AIR_CODE_DIR}/runtime/llm_datadist/common/llm_flow_service.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/common/offline_model_manager.cc"
 )
+file(GLOB LLM_V2_SRC_LIST
+        "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist_v2.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/fsm/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/utils/*.cc"
+)
+message("LLM_V2_SRC_LIST = ${LLM_V2_SRC_LIST}")
 set(LLM_ENGINE_STUB_SRC_FILES
-        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/ascend_string_stub.cc"
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/llm_engine_test_helper.cc"
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/cache_engine_stubs.cc"
+        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/data_cache_engine_test_helper.cc"
 )
 add_executable(ut_llm_engine_utest
         ${LLM_ENGINE_SRC_FILES}
+        ${LLM_V2_SRC_LIST}
         ${LLM_ENGINE_STUB_SRC_FILES}
         ${LLM_ENGINE_TEST_FILES}
         )
@@ -2137,6 +2148,8 @@ target_include_directories(ut_llm_engine_utest PRIVATE
         ${AIR_CODE_DIR}/tests/depends/op_stub
         ${AIR_CODE_DIR}/tests/depends/llm_datadist
         ${AIR_CODE_DIR}/runtime/llm_datadist
+        ${AIR_CODE_DIR}/runtime/llm_datadist/common
+        ${AIR_CODE_DIR}/runtime/llm_datadist/v2
         ${AIR_CODE_DIR}/runtime/heterogeneous
         ${AIR_CODE_DIR}/tests/ut/ge/runtime/heterogeneous/
         ${AIR_CODE_DIR}/tests/depends/llm_datadist/src

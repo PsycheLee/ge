@@ -12,7 +12,8 @@ if (NOT ENABLE_TEST)
             llm_wrapper.cc
             llm_tensor.cc
             llm_engine_wrapper.cc
-            llm_datadist_wrapper.cc)
+            llm_datadist_wrapper.cc
+            llm_datadist_v2_wrapper.cc)
 
     target_include_directories(llm_wrapper PRIVATE
             ${HI_PYTHON_INC}
@@ -21,7 +22,11 @@ if (NOT ENABLE_TEST)
             ${METADEF_DIR}/inc/external
             ${AIR_CODE_DIR}/inc
             ${AIR_CODE_DIR}/base
+            ${AIR_CODE_DIR}/runtime/v2
+            ${AIR_CODE_DIR}/runtime/v1
+            ${AIR_CODE_DIR}/executor
             ${AIR_CODE_DIR}/runtime/llm_datadist
+            ${AIR_CODE_DIR}/inc
             ${AIR_CODE_DIR}/inc/external
             ${AIR_CODE_DIR}/inc/external/llm_datadist
     )
@@ -30,6 +35,7 @@ if (NOT ENABLE_TEST)
             $<BUILD_INTERFACE:intf_pub>
             $<BUILD_INTERFACE:slog_headers>
             $<BUILD_INTERFACE:mmpa_headers>
+            $<BUILD_INTERFACE:hccl_headers>
             alog
             flow_graph
             llm_engine

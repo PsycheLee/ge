@@ -11,18 +11,27 @@
 # ======================================================================================================================
 
 from abc import abstractmethod, ABC
-from typing import Any, List, Tuple, Union
 from enum import Enum
+from typing import Any, List, Tuple, Union
 
 from llm_datadist import llm_wrapper, LLMException
 from llm_datadist.data_type import DataType
 from llm_datadist.status import raise_if_false
-from llm_datadist.utils.utils import check_isinstance
 from llm_datadist.utils import log
+from llm_datadist.utils.utils import check_isinstance
 
 __all__ = ['CacheDesc', 'CacheKey', 'CacheKeyByIdAndIndex', 'KvCache', 'BlocksCacheKey', 'ModelRunner', 'CapacityState']
 
 _INVALID_ID = 2 ** 64 - 1
+
+
+class RegisterMemStatus(Enum):
+    OK = 0
+    PREPARING = 1
+    FAILED = 2
+
+
+int_to_mem_status_dict = {0: RegisterMemStatus.OK, 1: RegisterMemStatus.PREPARING, 2: RegisterMemStatus.FAILED}
 
 
 class Placement(Enum):
@@ -38,7 +47,7 @@ class CacheDesc(object):
         num_tensors: Cache中tensor的个数, 操作Cache时, 所有tensor会做同样的操作
         shape: tensor shape
         data_type: data type
-        plecement: 标识kv cache所在的设备
+        placement: 标识kv cache所在的设备
         batch_dim_index (Optional): batch dim的index, 默认为0
         seq_len_dim_index (Optional): seq_len dim的index, 高阶API pull_kv时需要该字段判断是否能够按实际大小拉取
         kv_tensor_format (Optional): kv tensor的data format
@@ -78,6 +87,7 @@ class CacheDesc(object):
         self._size = -1
         self._kv_tensor_format = kv_tensor_format
         self._placement = placement
+        self._is_blocks = False
 
     def __repr__(self):
         return (f'CacheDesc(num_tensors={self.num_tensors}, '
@@ -131,6 +141,57 @@ class CacheDesc(object):
     @property
     def placement(self) -> Placement:
         return self._placement
+
+
+class Cache(object):
+    """
+    Cache, 由CacheManager.register_cache/allocate_cache/allocate_blocks_cache创建，用户不应直接构造
+    """
+
+    def __init__(self,
+                 cache_id: int,
+                 cache_desc: CacheDesc,
+                 device_tensor_addrs: List[int],
+                 cache_manager,
+                 is_registered,
+                 is_blocks_cache
+                 ):
+        self._cache_id = cache_id
+        self._cache_desc = cache_desc
+        self._device_tensor_addrs = device_tensor_addrs
+        self._valid = True
+        self._cache_manager = cache_manager
+        self._is_registered = is_registered
+        self._is_blocks_cache = is_blocks_cache
+
+    @property
+    def cache_id(self) -> int:
+        return self._cache_id
+
+    @property
+    def cache_desc(self) -> CacheDesc:
+        return self._cache_desc
+
+    @classmethod
+    def create_cpu_cache(cls, cache_desc: CacheDesc, addrs: List[int]):
+        check_isinstance('cache_desc', cache_desc, CacheDesc)
+        check_isinstance('addrs', addrs, list, int)
+        raise_if_false(cache_desc.placement == Placement.HOST, "cache_desc placement must be HOST")
+        raise_if_false(cache_desc.num_tensors == len(addrs),
+                       f"cache_desc num_tensors:{cache_desc.num_tensors} not equal addrs num:{len(addrs)}")
+        return cls(-1, cache_desc, addrs, None, False, True)
+
+    @property
+    def device_tensor_addrs(self) -> List[int]:
+        return self._device_tensor_addrs
+
+    @property
+    def is_blocks_cache(self):
+        return self._is_blocks_cache
+
+    def __str__(self):
+        return (f'Cache(cache_id = {self._cache_id}, device_tensor_addrs = {len(self._device_tensor_addrs)}, '
+                f'is_blocks_cache = {self._is_blocks_cache})')
 
 
 class BlocksCacheKey(object):

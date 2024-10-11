@@ -17,17 +17,25 @@ set(INC_DIR
         "${AIR_CODE_DIR}/inc/framwork"
         "${AIR_CODE_DIR}/base/metadef/inc"
         "${AIR_CODE_DIR}/base/"
+        "${AIR_CODE_DIR}/executor"
+        "${AIR_CODE_DIR}/runtime/v1"
+        "${AIR_CODE_DIR}/runtime/v2"
         "${AIR_CODE_DIR}/runtime/v2/engine"
+        "${CMAKE_CURRENT_LIST_DIR}/"
+        "${CMAKE_CURRENT_LIST_DIR}/v2"
+        "${CMAKE_CURRENT_LIST_DIR}/v2/fsm"
         "${CMAKE_CURRENT_LIST_DIR}/common"
         "${CMAKE_CURRENT_LIST_DIR}/prompt"
         "${CMAKE_CURRENT_LIST_DIR}/base/"
-        "${CMAKE_CURRENT_LIST_DIR}/"
         "${CMAKE_CURRENT_LIST_DIR}/priority_schedule/"
         "${CMAKE_BINARY_DIR}/proto/graphengine_protos/"
         )
 add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
 
 file(GLOB LLM_SRC_LIST
+        "${CMAKE_CURRENT_LIST_DIR}/v2/*.cc"
+        "${CMAKE_CURRENT_LIST_DIR}/v2/fsm/*.cc"
+        "${CMAKE_CURRENT_LIST_DIR}/v2/utils/*.cc"
         "${CMAKE_CURRENT_LIST_DIR}/common/*.cc"
         "${CMAKE_CURRENT_LIST_DIR}/prompt/*.cc"
         "${CMAKE_CURRENT_LIST_DIR}/decoder/*.cc"
@@ -56,10 +64,12 @@ target_link_libraries(llm_engine PRIVATE
         $<BUILD_INTERFACE:intf_pub>
         $<BUILD_INTERFACE:slog_headers>
         $<BUILD_INTERFACE:mmpa_headers>
+        $<BUILD_INTERFACE:hccl_headers>
         PUBLIC c_sec
         alog
         graph
         graph_base
+        gert
         ge_compiler
         ge_runner
         flow_graph

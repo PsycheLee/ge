@@ -13,7 +13,7 @@
 import json
 import socket
 from enum import Enum
-from typing import List, Tuple, Union
+from typing import List, Tuple, Union, Optional
 
 from .data_type import DataType
 from .utils.utils import check_isinstance, check_dict
@@ -185,6 +185,8 @@ class LlmConfig(object):
         self._output_max_size = ""
         self._mem_utilization = 0.95
         self._buf_pool_cfg = ""
+        self._mem_pool_cfg = ""
+        self._enable_cache_manager = False
 
     def generate_options(self):
         """
@@ -209,6 +211,10 @@ class LlmConfig(object):
             self._options["llm.deployResPath"] = str(self.deploy_res_path)
         if self.buf_pool_cfg:
             self._options["llm.BufPoolCfg"] = str(self.buf_pool_cfg)
+        if self._mem_pool_cfg:
+            self._options["llm.MemPoolConfig"] = str(self._mem_pool_cfg)
+        if self.enable_cache_manager:
+            self._options["llm.EnableCacheManager"] = "1"
 
         # below is offline
         if self._cluster_info:
@@ -354,6 +360,24 @@ class LlmConfig(object):
     def enable_switch_role(self, enable_switch_role: bool):
         check_isinstance("enable_switch_role", enable_switch_role, [bool])
         self._enable_switch_role = enable_switch_role
+
+    @property
+    def enable_cache_manager(self):
+        return self._enable_cache_manager
+
+    @enable_cache_manager.setter
+    def enable_cache_manager(self, enable_cache_manager: bool):
+        check_isinstance("enable_cache_manager", enable_cache_manager, [bool])
+        self._enable_cache_manager = enable_cache_manager
+
+    @property
+    def mem_pool_cfg(self) -> str:
+        return self._mem_pool_cfg
+
+    @mem_pool_cfg.setter
+    def mem_pool_cfg(self, mem_pool_cfg: str):
+        check_isinstance("mem_pool_cfg", mem_pool_cfg, str)
+        self._mem_pool_cfg = mem_pool_cfg
 
 
 class ModelConfig(object):

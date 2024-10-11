@@ -1,0 +1,72 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_HCCL_SO_MANAGER_H_
+#define CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_HCCL_SO_MANAGER_H_
+
+#include <map>
+#include <mutex>
+
+#include "runtime/rt.h"
+#include "v2/hccl_mem_comm.h"
+
+#include "common.h"
+
+namespace llm {
+using HcclRegisterMemFunc = HcclResult (*)(HcclComm comm, uint32_t remote_rank, int type, void *addr, uint64_t size,
+                                           HcclMemDesc *desc);
+using HcclDeregisterMemFunc = HcclResult (*)(HcclComm comm, HcclMemDesc *desc);
+using HcclExchangeMemDescFunc = HcclResult (*)(HcclComm comm, uint32_t remote_rank, HcclMemDescs *local, int timeout,
+                                               HcclMemDescs *remote, uint32_t *actual_num);
+using HcclEnableMemAccessFunc = HcclResult (*)(HcclComm comm, HcclMemDesc *remote_desc, HcclMem *remote_mem);
+using HcclDisableMemAccessFunc = HcclResult (*)(HcclComm comm, HcclMemDesc *remote_desc);
+using HcclCommInitClusterInfoMemFunc = HcclResult (*)(const char *cluster, uint32_t rank, HcclComm *comm);
+using HcclCommDestroyFunc = HcclResult (*)(HcclComm comm);
+using HcclBatchPutFunc = HcclResult (*)(HcclComm comm, uint32_t remote_rank, HcclOneSideOpDesc *desc, uint32_t descNum,
+                                        rtStream_t stream);
+class HcclAdapter {
+ public:
+  static HcclAdapter &GetInstance();
+  ~HcclAdapter() = default;
+  ge::Status Initialize();
+  void Finalize();
+  HcclResult HcclRegisterMem(HcclComm comm, uint32_t remote_rank, int type, void *addr, uint64_t size,
+                             HcclMemDesc *desc);
+  HcclResult HcclDeregisterMem(HcclComm comm, HcclMemDesc *desc);
+  HcclResult HcclExchangeMemDesc(HcclComm comm, uint32_t remote_rank, HcclMemDescs *local, int timeout,
+                                 HcclMemDescs *remote, uint32_t *actual_num);
+  HcclResult HcclEnableMemAccess(HcclComm comm, HcclMemDesc *remote_desc, HcclMem *remote_mem);
+  HcclResult HcclDisableMemAccess(HcclComm comm, HcclMemDesc *remote_desc);
+  HcclResult HcclCommInitClusterInfoMem(const char *cluster, uint32_t rank, HcclComm *comm);
+  HcclResult HcclCommDestroy(HcclComm comm);
+  HcclResult HcclBatchPut(HcclComm comm, uint32_t remote_rank, HcclOneSideOpDesc *desc, uint32_t desc_num,
+                          rtStream_t stream);
+  HcclAdapter(const HcclAdapter &) = delete;
+  HcclAdapter(const HcclAdapter &&) = delete;
+  HcclAdapter &operator=(const HcclAdapter &) = delete;
+  HcclAdapter &operator=(const HcclAdapter &&) = delete;
+
+ private:
+  ge::Status LoadSo();
+  ge::Status UnloadSo();
+  HcclAdapter() = default;
+  void *so_handle_ = nullptr;
+  void *hetero_so_handle_ = nullptr;
+  HcclRegisterMemFunc hccl_register_mem_func_{};
+  HcclDeregisterMemFunc hccl_deregister_mem_func_{};
+  HcclExchangeMemDescFunc hccl_exchange_mem_desc_func_{};
+  HcclEnableMemAccessFunc hccl_enable_mem_access_func_{};
+  HcclDisableMemAccessFunc hccl_disable_mem_access_func_{};
+  HcclCommInitClusterInfoMemFunc hccl_comm_init_cluster_info_mem_func_{};
+  HcclCommDestroyFunc hccl_comm_destroy_func_{};
+  HcclBatchPutFunc hccl_batch_put_func_{};
+};
+}  // namespace llm
+
+#endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_HCCL_SO_MANAGER_H_

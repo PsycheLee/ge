@@ -119,8 +119,9 @@ def get_req_desc(llm_reqs: Union[List[LLMReq], Tuple[LLMReq]]):
     return "req_ids=" + req_desc
 
 
-def pack_cache_desc(cache_desc: CacheDesc) -> Tuple[int, int, int, List[int]]:
-    return cache_desc.num_tensors, cache_desc.data_type.value, cache_desc.seq_len_dim_index, cache_desc.shape
+def pack_cache_desc(cache_desc: CacheDesc) -> Tuple[int, int, int, List[int], int, int]:
+    return (cache_desc.num_tensors, cache_desc.data_type.value, cache_desc.seq_len_dim_index, cache_desc.shape,
+            cache_desc.placement.value, cache_desc._is_blocks)
 
 
 def pack_cache_key(cache_key: CacheKey) -> Tuple[int, int, int, int, int, int, bool]:

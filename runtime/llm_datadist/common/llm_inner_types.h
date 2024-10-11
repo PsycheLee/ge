@@ -21,6 +21,7 @@ constexpr const char kLlmOptionListenIp[] = "llm.ListenIp";
 constexpr const char kLlmOptionListenPort[] = "llm.ListenPort";
 
 #pragma pack(push, 1)
+enum class RegisterMemoryStatus : uint32_t { OK = 0U, PREPARING = 1U, FAILED = 2U };
 struct DecoderReqInfo {
   uint64_t model_id;
 };
@@ -75,11 +76,15 @@ struct CacheKey {
   bool is_allocate_blocks = false;
 };
 
+enum class CachePlacement : uint32_t { HOST = 0U, DEVICE = 1U };
+
 struct CacheDesc {
   uint32_t num_tensors;
   ge::DataType data_type;
   int32_t seq_len_dim_index = -1;
   std::vector<int64_t> shape;
+  uint32_t placement = 0U;
+  uint32_t is_blocks = 0U;
 };
 
 struct Cache {
@@ -89,7 +94,7 @@ struct Cache {
 
 struct PullCacheParam {
   int64_t size = -1;
-  uint32_t batch_index = 0;
+  uint32_t batch_index = 0U;
   std::vector<uint64_t> prompt_blocks;
   std::vector<uint64_t> decoder_blocks;
 };

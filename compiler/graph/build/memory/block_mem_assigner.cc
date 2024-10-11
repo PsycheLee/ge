@@ -3925,16 +3925,11 @@ void CheckAndGetOpReuseEnv(const std::string &env, std::vector<std::string> &env
 }
 
 void BlockMemAssigner::CheckAndReleaseSuspendedBlock(const NodePtr &node, uint32_t idx, MemoryBlock *block) {
-  if (node == nullptr || node->GetOpDescBarePtr() == nullptr || block == nullptr) {
+  if ((node == nullptr) || (block == nullptr)) {
     return;
   }
-  if ((!IsNodeDepsAnalyzerInit()) && (!node->GetOpDescBarePtr()->GetSubgraphInstanceNames().empty())) {
-    return;
-  }
-  auto out_data_anchor = node->GetOutDataAnchor(static_cast<int32_t>(idx));
-  bool is_suspended = (out_data_anchor != nullptr) && (out_data_anchor->GetPeerInDataNodesSize() == 0);
-  if (is_suspended) {
-    block->ref_count_ = (block->ref_count_ != 0) ? (block->ref_count_) : (1);
+  if (block->ref_count_ == 0) {
+    block->ref_count_ = 1;
     stream_workspace_blocks_[block->memory_type_][block->sub_graph_id_][block->stream_id_].emplace_back(block);
     GELOGI("The output is suspended, and will be released in allocation of next node. Name:%s, index:%u, "
            "size:%zu, ref_count:%d, batch:%s, stream:%ld, reuse_mem:%d.", node->GetNamePtr(), idx, block->Size(),

@@ -855,6 +855,31 @@ void ScalableAllocator::InitExpandableAllocator(ge::Allocator &allocator) {
   return;
 }
 
+ge::Status ScalableAllocator::InitFixSizedAllocator(ge::Allocator &allocator, void *base_addr, size_t size) {
+  device_allocator_.SetLogErrorIfAllocFailed(false);
+  const auto span = BlockAlloc(allocator, nullptr, static_cast<uint8_t *>(base_addr), size);
+  if (span != nullptr) {
+    span->SetSplitable(true);
+    base_addr_ = span->GetAddr();
+    LOG_BY_TYPE(DLOG_INFO, "base_addr:%p size:%zu", base_addr_, span->GetSize());
+    // span is idle, so the usage count needs to be 0
+    while (span->GetCount() > 0U) {
+      span->SubCount();
+    }
+
+    const SpanLayerId fit_layer_id =
+        SpanLayerId_GetIdFromSize(size, ScalableAllocator::config_.page_idem_num);
+    const auto layer = FetchSpanLayer(fit_layer_id);
+    if (layer != nullptr) {
+      PushSpanToLayer(*layer, *span);
+      PrintDetails(DLOG_EVENT);
+      return ge::SUCCESS;
+    }
+    span_allocator_.Free(*span);
+  }
+  return ge::FAILED;
+}
+
 const std::string ScalableAllocator::GetStatics() const {
   return "new_va_size:" + ge::ActiveMemoryUtil::SizeToString(new_va_size_);
 }

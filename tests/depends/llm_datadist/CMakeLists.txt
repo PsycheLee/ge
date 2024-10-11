@@ -8,8 +8,9 @@
 # ======================================================================================================================
 
 set(LLM_ENGINE_BASE_SRCS
-        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/ascend_string_stub.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/llm_mem_pool.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/common/cache_engine.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/common/swap_impl.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/common/llm_ge_api.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/common/llm_utils.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/common/llm_req_queue.cc"
@@ -35,10 +36,20 @@ set(LLM_ENGINE_BASE_SRCS
         "${AIR_CODE_DIR}/compiler/pne/data_flow_graph/data_flow_operators.cc"
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/ascend_string_stub.cc"
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/cache_engine_stubs.cc"
+        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/mmpa_stub.cc"
 )
+
+file(GLOB LLM_V2_SRC_LIST
+        "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist_v2.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/fsm/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/utils/*.cc"
+)
+message("LLM_V2_SRC_LIST = ${LLM_V2_SRC_LIST}")
 
 add_library(llm_engine_base SHARED
         ${LLM_ENGINE_BASE_SRCS}
+        ${LLM_V2_SRC_LIST}
 )
 
 target_include_directories(llm_engine_base PRIVATE
@@ -55,6 +66,7 @@ target_include_directories(llm_engine_base PRIVATE
         ${CMAKE_BINARY_DIR}/proto/ge
         ${CMAKE_BINARY_DIR}/proto/ge/proto
         ${AIR_CODE_DIR}/runtime/llm_datadist
+        ${AIR_CODE_DIR}/runtime/llm_datadist/v2
         ${AIR_CODE_DIR}/runtime/llm_datadist/flow_func
         ${AIR_CODE_DIR}/runtime/llm_datadist/common
         ${AIR_CODE_DIR}/runtime/llm_datadist/prompt

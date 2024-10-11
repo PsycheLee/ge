@@ -76,12 +76,15 @@ class DeviceAllocator {
     return active_memory_allocator_;
   }
 
+  void SetLogErrorIfAllocFailed(bool log_error_if_alloc_failed);
+
  private:
   MemSize occupied_size_{0};
   size_t alloc_count_{0};
   size_t free_count_{0};
   DeviceMemAllocator &mem_allocator_;
   ge::ExpandableActiveMemoryAllocatorImp active_memory_allocator_{ge::kLargePageSizeBits};
+  bool log_error_if_alloc_failed_ = true;
 };
 }
 

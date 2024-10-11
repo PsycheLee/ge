@@ -24,8 +24,8 @@ AlignCacheData::~AlignCacheData() {
   queue_data_.clear();
 }
 
-Status AlignCacheData::Push(size_t idx, TensorWithHeader tensor_with_header) {
-  queue_data_[idx].push(std::move(tensor_with_header));
+Status AlignCacheData::Push(size_t idx, TensorWithHeader data) {
+  queue_data_[idx].push(std::move(data));
   ++cache_nums_[idx];
   return SUCCESS;
 }

@@ -1,0 +1,381 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "v2/cache_manager.h"
+#include "runtime/rt.h"
+#include "graph/utils/tensor_utils.h"
+
+namespace llm {
+namespace {}  // namespace
+
+const CacheEntry *CacheManager::DoGetCacheEntry(int64_t cache_id) const {
+  const auto iter = cache_id_to_entry_.find(cache_id);
+  return (iter == cache_id_to_entry_.cend()) ? nullptr : &iter->second;
+}
+
+bool CacheManager::GetCacheKey(const std::pair<int64_t, uint64_t> &cache_id_and_batch_index,
+                               DataCacheKey &cache_key) const {
+  std::lock_guard<std::mutex> lk(mu_);
+  const auto iter = cache_id_and_batch_id_to_cache_key_.find(cache_id_and_batch_index);
+  if (iter != cache_id_and_batch_id_to_cache_key_.end()) {
+    cache_key = iter->second;
+    return true;
+  }
+  return false;
+}
+bool CacheManager::GetCacheEntry(const int64_t cache_id, CacheEntry &cache_entry) const {
+  std::lock_guard<std::mutex> lk(mu_);
+  auto entry = DoGetCacheEntry(cache_id);
+  bool success = (entry != nullptr);
+  if (success) {
+    cache_entry = *entry;
+  }
+  return success;
+}
+
+bool CacheManager::GetCacheEntry(const DataCacheKey &cache_key, const bool is_prefix, CacheEntry &cache_entry) const {
+  std::lock_guard<std::mutex> lk(mu_);
+  auto &cache_key_to_id = is_prefix ? prefix_key_to_id_ : cache_key_to_id_;
+  const auto iter = cache_key_to_id.find(cache_key);
+  if (iter == cache_key_to_id.cend()) {
+    return false;
+  }
+  // cache_key exist, cache entry necessarily exist
+  cache_entry = *DoGetCacheEntry(iter->second);
+  return true;
+}
+
+ge::Status CacheManager::RegisterCacheEntry(int64_t cache_id, const std::vector<CacheKey> &cache_keys,
+                                            const CacheDesc &cache_desc, std::vector<uintptr_t> &addrs,
+                                            int64_t tensor_size) {
+  auto is_blocks = cache_desc.is_blocks;
+  CacheEntry cache_entry = CreateCacheEntry(cache_desc, addrs, tensor_size, is_blocks);
+  {
+    std::lock_guard<std::mutex> lk(mu_);
+    AddCacheIndices(cache_entry, cache_id, cache_keys);
+    cache_id_to_entry_[cache_id] = std::move(cache_entry);
+  }
+  return ge::SUCCESS;
+}
+
+void CacheManager::SetLlmMemPool(LlmMemPool *llm_mem_pool) {
+  npu_mem_pool_ = llm_mem_pool;
+}
+
+ge::Status CacheManager::Allocate(int64_t cache_id,
+                                  const CacheDesc &cache_desc,
+                                  const std::vector<CacheKey> &cache_keys,
+                                  Cache &cache) {
+  GE_CHK_BOOL_RET_STATUS(npu_mem_pool_ != nullptr, ge::LLM_FEATURE_NOT_ENABLED, "memory pool is not enabled");
+  GE_CHK_STATUS_RET(CheckCacheKeys(cache_desc, cache_keys), "Check cache_keys failed");
+  int64_t tensor_size;
+  const auto graph_status = ge::TensorUtils::CalcTensorMemSize(
+      ge::GeShape(cache_desc.shape), ge::FORMAT_ND, cache_desc.data_type, tensor_size);
+  GE_CHK_BOOL_RET_STATUS(graph_status == ge::GRAPH_SUCCESS, ge::LLM_PARAM_INVALID, "Failed to calc tensor size");
+  GE_CHK_BOOL_RET_STATUS(tensor_size > 0, ge::LLM_PARAM_INVALID, "Empty tensor is not supported");
+  std::vector<std::shared_ptr<void>> cache_tensors;
+  std::vector<uintptr_t> tensor_addresses;
+  tensor_addresses.reserve(cache_desc.num_tensors);
+  cache_tensors.reserve(cache_desc.num_tensors);
+  for (uint32_t i = 0U; i < cache_desc.num_tensors; ++i) {
+    auto tensor_addr = npu_mem_pool_->AllocShared(static_cast<size_t>(tensor_size));
+    GE_CHK_BOOL_RET_STATUS(tensor_addr != nullptr,
+                           ge::LLM_DEVICE_OUT_OF_MEMORY,
+                           "Failed to allocate memory, size = %ld, index = %u",
+                           tensor_size, i);
+    (void)cache_tensors.emplace_back(tensor_addr);
+    (void)tensor_addresses.emplace_back(reinterpret_cast<uintptr_t>(tensor_addr.get()));
+  }
+  auto is_blocks = cache_desc.is_blocks;
+  auto cache_entry = CreateCacheEntry(cache_desc, tensor_addresses, tensor_size, is_blocks);
+  cache_entry.is_owned = true; // allocated by llm datadist
+  cache_entry.ext_ref_count = 1;
+  cache_entry.cache_addrs = cache_tensors;
+  {
+    std::lock_guard<std::mutex> lk(mu_);
+    AddCacheIndices(cache_entry, cache_id, cache_keys);
+    cache_id_to_entry_[cache_id] = std::move(cache_entry);
+  }
+  cache.cache_id = cache_id;
+  (void)cache.per_device_tensor_addrs.emplace_back(std::move(tensor_addresses));
+  GELOGI("[cache_id:%ld][Allocate] success, num_tensors = %u, shape = %s", cache_id, cache_desc.num_tensors,
+         ge::ToString(cache_desc.shape).c_str());
+  return ge::SUCCESS;
+}
+
+CacheEntry CacheManager::CreateCacheEntry(const CacheDesc &cache_desc,
+                                          vector<uintptr_t> &addrs,
+                                          int64_t tensor_size,
+                                          bool is_blocks) {
+  CacheEntry cache_entry{};
+  cache_entry.cache_addrs.reserve(addrs.size());
+  for (const auto addr : addrs) {
+    cache_entry.cache_addrs.emplace_back(std::shared_ptr<void>(ge::ValueToPtr(addr), &NoDelete));
+  }
+  cache_entry.tensor_size = static_cast<uint64_t>(tensor_size);
+  if (is_blocks) {
+    cache_entry.batch_size = 1U;
+    cache_entry.num_blocks = static_cast<uint64_t>(cache_desc.shape.front());
+    cache_entry.stride = (cache_entry.tensor_size / cache_entry.num_blocks);
+  } else {
+    cache_entry.batch_size = cache_desc.shape.empty() ? 1U : static_cast<uint32_t>(cache_desc.shape.front());
+    cache_entry.stride = (cache_entry.tensor_size / cache_entry.batch_size);
+  }
+  cache_entry.seq_len_dim_index = cache_desc.seq_len_dim_index;
+  cache_entry.placement = static_cast<CachePlacement>(cache_desc.placement);
+  return cache_entry;
+}
+
+ge::Status CacheManager::CheckCacheKeys(const CacheDesc &cache_desc, const vector<CacheKey> &cache_keys) {
+  GE_CHK_BOOL_RET_STATUS(cache_keys.size() <= static_cast<size_t>(cache_desc.shape.front()), ge::LLM_PARAM_INVALID,
+                         "Number of cache_keys(%zu) > batch_size (%ld)", cache_keys.size(), cache_desc.shape.front());
+  std::set<DataCacheKey> data_cache_keys;
+  for (const auto &cache_key : cache_keys) {
+    bool is_prefix = false;
+    auto data_cache_key = CreateDataCacheKey(cache_key, is_prefix);
+    const auto &key_to_id = is_prefix ? prefix_key_to_id_ : cache_key_to_id_;
+    const auto it = key_to_id.find(data_cache_key);
+    GE_CHK_BOOL_RET_STATUS(it == key_to_id.cend(),
+                           ge::LLM_PARAM_INVALID,
+                           "cache_key (%lu, %lu) already bound to cache_id(%ld), is_prefix = %d",
+                           data_cache_key.first, data_cache_key.second, it->second, static_cast<int32_t>(is_prefix));
+    GE_CHK_BOOL_RET_STATUS(data_cache_keys.emplace(data_cache_key).second,
+                           ge::LLM_PARAM_INVALID,
+                           "multiply identical cache_keys (%lu, %lu) occurred in the request",
+                           data_cache_key.first,
+                           data_cache_key.second);
+  }
+  return ge::SUCCESS;
+}
+
+void CacheManager::AddCacheIndices(CacheEntry &cache_entry,
+                                   int64_t cache_id,
+                                   const std::vector<CacheKey> &cache_keys) {
+  uint32_t batch_index = 0U;
+  for (const auto &cache_key : cache_keys) {
+    bool is_prefix = false;
+    auto data_cache_key = CreateDataCacheKey(cache_key, is_prefix);
+    if (cache_entry.num_blocks > 0U) {
+      cache_key_to_id_[data_cache_key] = cache_id;
+    } else if (data_cache_key.first != UINT64_MAX) {
+      auto &key_to_id = is_prefix ? prefix_key_to_id_ : cache_key_to_id_;
+      (void) key_to_id.emplace(data_cache_key, cache_id);
+      cache_entry.id_to_batch_index_and_size[data_cache_key.first] = std::make_pair(batch_index, cache_entry.stride);
+      cache_id_and_batch_id_to_cache_key_[std::make_pair(cache_id, batch_index)] = data_cache_key;
+      GELOGI("[cache_id:%ld][AddCacheIndex] success, cache_key(%lu, %lu) added, batch_index = %u, size = %lu",
+             cache_id, data_cache_key.first, data_cache_key.second, batch_index, cache_entry.stride);
+    } else {
+      // do nothing
+    }
+    ++batch_index;
+  }
+}
+
+DataCacheKey CacheManager::CreateDataCacheKey(const CacheKey &cache_key, bool &is_prefix) {
+  is_prefix = cache_key.prefix_id != UINT64_MAX;
+  return is_prefix ? std::make_pair(cache_key.prefix_id, cache_key.model_id) :
+         std::make_pair(cache_key.req_id, cache_key.model_id);
+}
+
+ge::Status CacheManager::Deallocate(int64_t cache_id) {
+  std::lock_guard<std::mutex> lk(mu_);
+  auto it = cache_id_to_entry_.find(cache_id);
+  if (it == cache_id_to_entry_.cend()) {
+    GELOGI("[cache_id:%ld][Deallocate] cache_id not exist", cache_id);
+    return ge::SUCCESS;
+  }
+
+  auto &cache_entry = it->second;
+  if (!cache_entry.is_owned) {
+    GELOGI("[cache_id:%ld][Deallocate] cannot deallocate registered cache", cache_id);
+    return ge::SUCCESS;
+  }
+  if (cache_entry.num_blocks > 0U) {
+    // remove cache keys for blocks cache
+    for (auto entry_it = cache_key_to_id_.begin(); entry_it != cache_key_to_id_.end();) {
+      if (entry_it->second == cache_id) {
+        entry_it = cache_key_to_id_.erase(entry_it);
+        continue;
+      }
+      entry_it++;
+    }
+    (void) cache_id_to_entry_.erase(it);
+    GELOGI("[cache_id:%ld][Deallocate blocks cache] success", cache_id);
+    return ge::SUCCESS;
+  }
+  cache_entry.ext_ref_count = 0;
+  if (cache_entry.id_to_batch_index_and_size.empty()) {
+    (void) cache_id_to_entry_.erase(it);
+    GELOGI("[cache_id:%ld][Deallocate] success", cache_id);
+  } else {
+    GELOGI("[cache_id:%ld][Deallocate] delayed for that it is still referenced by %zu cache_key(s)",
+           cache_id, cache_entry.id_to_batch_index_and_size.size());
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status CacheManager::RemoveCacheKey(const CacheKey &cache_key) {
+  bool is_prefix = false;
+  auto data_cache_key = CreateDataCacheKey(cache_key, is_prefix);
+  return RemoveCacheKey(data_cache_key, is_prefix);
+}
+
+ge::Status CacheManager::RemoveCacheKey(const DataCacheKey &data_cache_key, bool is_prefix) {
+  auto &key_to_id = is_prefix ? prefix_key_to_id_ : cache_key_to_id_;
+  std::lock_guard<std::mutex> lk(mu_);
+  auto it = key_to_id.find(data_cache_key);
+  if (it == key_to_id.cend()) {
+    GELOGI("[RemoveCacheKey] cache_key (%lu, %lu) not exist, is_prefix = %d",
+           data_cache_key.first, data_cache_key.second, static_cast<int32_t>(is_prefix));
+    return ge::SUCCESS;
+  }
+  const auto cache_id = it->second;
+  auto &cache_entry = cache_id_to_entry_.at(cache_id);
+  if (!cache_entry.is_owned) {
+    GELOGI("[cache_id:%ld] [RemoveCacheKey] does not operate on registered cache, "
+           "cache_key = (%lu, %lu), is_prefix = %d",
+           cache_id, data_cache_key.first, data_cache_key.second, static_cast<int32_t>(is_prefix));
+    return ge::SUCCESS;
+  }
+  const auto batch_index_and_size_it = cache_entry.id_to_batch_index_and_size.find(data_cache_key.first);
+  if (batch_index_and_size_it != cache_entry.id_to_batch_index_and_size.cend()) {
+    const auto batch_index = batch_index_and_size_it->second.first;
+    (void) cache_id_and_batch_id_to_cache_key_.erase(std::make_pair(cache_id, batch_index));
+    (void) cache_entry.id_to_batch_index_and_size.erase(batch_index_and_size_it);
+  }
+  (void) key_to_id.erase(it);
+  GELOGI("[cache_id:%ld] [RemoveCacheKey] success, cache_key = (%lu, %lu), is_prefix = %d",
+         cache_id, data_cache_key.first, data_cache_key.second, static_cast<int32_t>(is_prefix));
+  if ((cache_entry.ext_ref_count == 0) && cache_entry.id_to_batch_index_and_size.empty()) {
+    (void)cache_id_to_entry_.erase(cache_id);
+    GELOGI("[cache_id:%ld][Deallocate] success", cache_id);
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status CacheManager::CopyCache(const CopyCacheParam &copy_cache_param) const {
+  GELOGI("CopyCache [%ld->%ld]", copy_cache_param.src_cache_id, copy_cache_param.dst_cache_id);
+  const auto src_id = copy_cache_param.src_cache_id;
+  const auto dst_id = copy_cache_param.dst_cache_id;
+  CacheEntry src_cache_entry;
+  CacheEntry dst_cache_entry;
+  GE_CHK_BOOL_RET_STATUS(GetCacheEntry(src_id, src_cache_entry), ge::LLM_KV_CACHE_NOT_EXIST,
+                         "[Copy][%ld->%ld] failed, src_cache_id not found", src_id, dst_id);
+  GE_CHK_BOOL_RET_STATUS(GetCacheEntry(dst_id, dst_cache_entry), ge::LLM_KV_CACHE_NOT_EXIST,
+                         "[Copy][%ld->%ld] failed, dst_cache_id not found", src_id, dst_id);
+  GE_CHK_BOOL_RET_STATUS(src_cache_entry.cache_addrs.size() == dst_cache_entry.cache_addrs.size(),
+                         ge::LLM_PARAM_INVALID,
+                         "num_tensors mismatches, src_tensor_num = %zu, dst_tensor_num = %zu",
+                         src_cache_entry.cache_addrs.size(), dst_cache_entry.cache_addrs.size());
+  if (copy_cache_param.copy_block_infos.empty()) {
+    return CopyCacheForContinuous(src_cache_entry, dst_cache_entry, copy_cache_param);
+  } else {
+    return CopyCacheForBlocks(src_cache_entry, dst_cache_entry, copy_cache_param);
+  }
+}
+
+ge::Status CacheManager::CopyCacheForContinuous(const CacheEntry &src_cache_entry,
+                                                const CacheEntry &dst_cache_entry,
+                                                const CopyCacheParam &copy_cache_param) {
+  const auto src_id = copy_cache_param.src_cache_id;
+  const auto dst_id = copy_cache_param.dst_cache_id;
+  uint64_t copy_size;
+  GE_CHK_STATUS_RET(CheckCopyParams(src_cache_entry, dst_cache_entry, copy_cache_param, copy_size),
+                    "[Copy][%ld->%ld] check param failed", src_id, dst_id);
+  auto src_offset = src_cache_entry.stride * copy_cache_param.src_batch_index + copy_cache_param.offset;
+  auto dst_offset = dst_cache_entry.stride * copy_cache_param.dst_batch_index + copy_cache_param.offset;
+  GELOGI("[Copy][%ld->%ld] start", src_id, dst_id);
+  for (size_t i = 0U; i < src_cache_entry.cache_addrs.size(); ++i) {
+    auto src_addr = ge::PtrToPtr<void, uint8_t>(src_cache_entry.cache_addrs[i].get()) + src_offset;
+    auto dst_max = dst_cache_entry.stride - copy_cache_param.offset;
+    auto dst_addr = ge::PtrToPtr<void, uint8_t>(dst_cache_entry.cache_addrs[i].get()) + dst_offset;
+    GE_CHK_BOOL_RET_STATUS(
+        rtMemcpy(dst_addr, dst_max, src_addr, copy_size, RT_MEMCPY_DEVICE_TO_DEVICE) == RT_ERROR_NONE,
+        ge::FAILED,
+        "[Copy][%ld->%ld] invoke rtMemcpy failed, index = %zu", src_id, dst_id, i);
+  }
+  GELOGI("[Copy][%ld->%ld] success, num_tensors = %zu, src_batch_index = %u, "
+         "dst_batch_index = %u, offset = %lu, size = %ld",
+         src_id, dst_id, src_cache_entry.cache_addrs.size(), copy_cache_param.src_batch_index,
+         copy_cache_param.dst_batch_index, copy_cache_param.offset, copy_cache_param.size);
+  return ge::SUCCESS;
+}
+
+ge::Status CacheManager::CopyCacheForBlocks(const CacheEntry &src_cache_entry,
+                                            const CacheEntry &dst_cache_entry,
+                                            const CopyCacheParam &copy_cache_param) {
+  const auto src_id = copy_cache_param.src_cache_id;
+  const auto dst_id = copy_cache_param.dst_cache_id;
+  GE_CHK_BOOL_RET_STATUS(src_cache_entry.stride == dst_cache_entry.stride, ge::FAILED,
+                         "[Copy][%ld->%ld] failed, block_size mismatches, src = %lu, dst = %lu",
+                         src_id, dst_id, src_cache_entry.stride, dst_cache_entry.stride);
+  const auto block_size = src_cache_entry.stride;
+  GELOGI("[Copy][%ld->%ld] start", src_id, dst_id);
+  for (size_t i = 0U; i < src_cache_entry.cache_addrs.size(); ++i) {
+    auto src_addr_base = ge::PtrToPtr<void, uint8_t>(src_cache_entry.cache_addrs[i].get());
+    auto dst_addr_base = ge::PtrToPtr<void, uint8_t>(dst_cache_entry.cache_addrs[i].get());
+    for (auto &block_index_pair : copy_cache_param.copy_block_infos) {
+      const auto src_block_index = block_index_pair.first;
+      const auto dst_block_index = block_index_pair.second;
+      GE_CHK_BOOL_RET_STATUS(src_block_index < src_cache_entry.num_blocks, ge::LLM_PARAM_INVALID,
+                             "src_block_index:%lu out of range [0, %lu)", src_block_index, src_cache_entry.num_blocks);
+      GE_CHK_BOOL_RET_STATUS(dst_block_index < dst_cache_entry.num_blocks, ge::LLM_PARAM_INVALID,
+                             "src_block_index:%lu out of range [0, %lu)", dst_block_index, src_cache_entry.num_blocks);
+      auto src_addr = src_addr_base + block_size * src_block_index;
+      auto dst_addr = dst_addr_base + block_size * dst_block_index;
+      GE_CHK_BOOL_RET_STATUS(
+          rtMemcpy(dst_addr, block_size, src_addr, block_size, RT_MEMCPY_DEVICE_TO_DEVICE) == RT_ERROR_NONE,
+          ge::FAILED,
+          "[Copy][%ld->%ld] invoke rtMemcpy failed, index = %zu", src_id, dst_id, i);
+    }
+  }
+  GELOGI("[Copy][%ld->%ld] success, num_tensors = %zu, num_blocks = %zu",
+         src_id, dst_id, src_cache_entry.cache_addrs.size(), copy_cache_param.copy_block_infos.size());
+  return ge::SUCCESS;
+}
+
+ge::Status CacheManager::CheckCopyParams(const CacheEntry &src_cache_entry,
+                                         const CacheEntry &dst_cache_entry,
+                                         const CopyCacheParam &copy_cache_param,
+                                         uint64_t &copy_size) {
+  const auto src_batch_size = src_cache_entry.batch_size;
+  GE_CHK_BOOL_RET_STATUS(copy_cache_param.src_batch_index < src_batch_size,
+                         ge::LLM_PARAM_INVALID,
+                         "src_batch_index (%d) out of range [0, %u)",
+                         copy_cache_param.src_batch_index, src_batch_size);
+  const auto dst_batch_size = dst_cache_entry.batch_size;
+  GE_CHK_BOOL_RET_STATUS(copy_cache_param.dst_batch_index < dst_batch_size,
+                         ge::LLM_PARAM_INVALID,
+                         "dst_batch_index (%d) out of range [0, %u)",
+                         copy_cache_param.dst_batch_index, dst_batch_size);
+  if (copy_cache_param.offset > 0) {
+    GE_CHK_BOOL_RET_STATUS(copy_cache_param.offset < src_cache_entry.stride,
+                           ge::LLM_PARAM_INVALID,
+                           "offset out of range of src cache tensor, offset = %lu, tensor stride = %lu",
+                           copy_cache_param.offset, src_cache_entry.stride);
+    GE_CHK_BOOL_RET_STATUS(copy_cache_param.offset < dst_cache_entry.stride,
+                           ge::LLM_PARAM_INVALID,
+                           "offset out of range of dst cache tensor, offset = %lu, tensor stride = %lu",
+                           copy_cache_param.offset, dst_cache_entry.stride);
+  }
+  copy_size = copy_cache_param.size != -1 ? static_cast<uint64_t>(copy_cache_param.size)
+                                          : src_cache_entry.stride - copy_cache_param.offset;
+  GE_CHK_BOOL_RET_STATUS(copy_size <= (src_cache_entry.stride - copy_cache_param.offset),
+                         ge::LLM_PARAM_INVALID,
+                         "src_tensor out of range, offset = %lu, copy_size = %ld, tensor stride = %lu",
+                         copy_cache_param.offset, copy_cache_param.size, src_cache_entry.stride);
+  GE_CHK_BOOL_RET_STATUS(copy_size <= (dst_cache_entry.stride - copy_cache_param.offset),
+                         ge::LLM_PARAM_INVALID,
+                         "dst_tensor out of range, offset = %lu, copy_size = %ld, tensor stride = %lu, "
+                         "src tensor stride = %lu",
+                         copy_cache_param.offset, copy_cache_param.size, dst_cache_entry.stride,
+                         src_cache_entry.stride);
+  return ge::SUCCESS;
+}
+}  // namespace llm
