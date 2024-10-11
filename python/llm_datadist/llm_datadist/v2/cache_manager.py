@@ -168,7 +168,7 @@ class CacheManager(object):
         log.info('[deallocate_blocks_cache] start, cache_id = %d', cache.cache_id)
         ret = self._llm_datadist.deallocate_cache_v2(cache.cache_id)
         handle_llm_status(ret, '[deallocate_blocks_cache]', f'cache_id = {cache.cache_id}')
-        cache._device_tensor_addrs = []
+        cache._tensor_addrs = []
         cache._valid = False
         log.info('[deallocate_blocks_cache] success')
 
@@ -188,7 +188,7 @@ class CacheManager(object):
         log.info('[deallocate_cache] start, cache_id = %d', cache.cache_id)
         ret = self._llm_datadist.deallocate_cache_v2(cache.cache_id)
         handle_llm_status(ret, '[deallocate_cache]', f'cache_id = {cache.cache_id}')
-        cache._device_tensor_addrs = []
+        cache._tensor_addrs = []
         cache._valid = False
         log.info('[deallocate_cache] success')
 
@@ -259,42 +259,42 @@ class CacheManager(object):
         handle_llm_status(ret, '[pull_cache]', cache_key)
         log.info('[pull_cache] success')
 
-    def register_cache(self, cache_desc: CacheDesc, device_addrs: List[int]) -> Cache:
+    def register_cache(self, cache_desc: CacheDesc, addrs: List[int]) -> Cache:
         """
         Args:
             cache_desc: Cache描述
-            device_addrs: device addrs of cache tensors
+            addrs: device addrs of cache tensors
         """
         check_isinstance("cache_desc", cache_desc, CacheDesc)
-        check_isinstance("device_addrs", device_addrs, list, int)
-        raise_if_false(len(device_addrs) > 0, "device_addrs can not be empty.")
-        raise_if_false(len(device_addrs) == cache_desc.num_tensors,
-                       "device_addrs length should be equal to num_tensors.")
+        check_isinstance("addrs", addrs, list, int)
+        raise_if_false(len(addrs) > 0, "addrs can not be empty.")
+        raise_if_false(len(addrs) == cache_desc.num_tensors,
+                       "addrs length should be equal to num_tensors.")
         raise_if_true((cache_desc.placement == Placement.DEVICE) and self._is_call_linked,
                       "you can not register device cache after link.")
-        ret, cache_id_and_addr = self._llm_datadist.register_cache(pack_cache_desc(cache_desc), device_addrs, [])
+        ret, cache_id_and_addr = self._llm_datadist.register_cache(pack_cache_desc(cache_desc), addrs, [])
         handle_llm_status(ret, '[register_cache]', cache_desc)
         cache = Cache(cache_id_and_addr[0], cache_desc, cache_id_and_addr[1][0], self, True, False)
         log.info('[register_cache] success, cache_id = %d', cache.cache_id)
         return cache
 
-    def register_blocks_cache(self, cache_desc: CacheDesc, device_addrs: List[int],
+    def register_blocks_cache(self, cache_desc: CacheDesc, addrs: List[int],
                               blocks_cache_key: Optional[BlocksCacheKey] = None) -> Cache:
         """
         Args:
             cache_desc: Cache描述
-            device_addrs: device addrs of cache tensors
+            addrs: device addrs of cache tensors
             blocks_cache_key(Optional): BlocksCacheKey
         """
         check_isinstance("cache_desc", cache_desc, CacheDesc)
-        check_isinstance("device_addrs", device_addrs, list, int)
+        check_isinstance("addrs", addrs, list, int)
         check_isinstance("blocks_cache_key", blocks_cache_key, BlocksCacheKey)
         raise_if_true((cache_desc.placement == Placement.DEVICE) and self._is_call_linked,
                       "you can not register device cache after link.")
-        raise_if_false(len(device_addrs) > 0, "device_addrs can not be empty.")
+        raise_if_false(len(addrs) > 0, "addrs can not be empty.")
         cache_desc._is_blocks = True
         cache_keys = [pack_block_cache_key(blocks_cache_key)] if blocks_cache_key is not None else []
-        ret, cache_id_and_addr = self._llm_datadist.register_cache(pack_cache_desc(cache_desc), device_addrs,
+        ret, cache_id_and_addr = self._llm_datadist.register_cache(pack_cache_desc(cache_desc), addrs,
                                                                    cache_keys)
         handle_llm_status(ret, '[register_cache]', cache_desc)
         cache = Cache(cache_id_and_addr[0], cache_desc, cache_id_and_addr[1][0], self, True, True)
@@ -374,7 +374,7 @@ class CacheManager(object):
         swap_type = 0 if is_swap_in else 1
         block_size = src_cache.cache_desc.size // src_cache.cache_desc.batch_size
         default_cache_id = -1
-        ret = self._llm_datadist.swap_blocks_v2((default_cache_id, [src_cache.device_tensor_addrs]),
-                                                (default_cache_id, [dst_cache.device_tensor_addrs]),
+        ret = self._llm_datadist.swap_blocks_v2((default_cache_id, [src_cache.tensor_addrs]),
+                                                (default_cache_id, [dst_cache.tensor_addrs]),
                                                 block_size, swap_type, self._llm_datadist.dict_to_vector(src_to_dst))
         handle_llm_status(ret, '[swap_blocks]', 'swap blocks failed')

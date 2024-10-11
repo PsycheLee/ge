@@ -55,7 +55,7 @@ class LlmCacheManagerSt(unittest.TestCase):
         cache_desc = CacheDesc(1, [2, 4], DataType.DT_INT8, Placement.DEVICE)
         cache = cache_mgr.register_cache(cache_desc, [1])
         print(cache.cache_desc)
-        print(cache.device_tensor_addrs)
+        print(cache.tensor_addrs)
         self.assertEqual(cache.cache_id, 1)
 
     # method name test_#num_xxx make sure test order
@@ -155,7 +155,7 @@ class LlmCacheManagerSt(unittest.TestCase):
         cache = kv_cache_manager.allocate_blocks_cache(cpu_cache_desc, cpu_cache_key)
         cpu_cache_desc = CacheDesc(num_tensors=num_tensors, shape=[num_block, block_size],
                                    data_type=DataType.DT_FLOAT16, placement=Placement.HOST)
-        return Cache.create_cpu_cache(cpu_cache_desc, cache.device_tensor_addrs), cache
+        return Cache.create_cpu_cache(cpu_cache_desc, cache.tensor_addrs), cache
 
     def test_9_0_swap_blocks(self):
         cache_manager = self.llm_datadist.cache_manager

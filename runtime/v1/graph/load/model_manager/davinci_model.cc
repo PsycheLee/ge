@@ -7394,9 +7394,9 @@ bool DavinciModel::IsKnownNode() const {
 }
 
 void DavinciModel::LogModelDevMemInfo() const {
-  GEEVENT("model_metrics:name=%s, alloc_dev_mem=%lu B, shared_dev_mem=%lu B, device_id=%u",
+  GEEVENT("model_metrics:name=%s, alloc_dev_mem=%lu B, shared_dev_mem=%lu B, device_id=%u, rts_model_id=%u",
           runtime_param_.graph_name.c_str(), dev_mem_statistic_.alloc_size,
-          dev_mem_statistic_.shared_size, device_id_);
+          dev_mem_statistic_.shared_size, device_id_, runtime_model_id_);
 }
 
 bool DavinciModel::CopyOnlyAddrCheck() const {
