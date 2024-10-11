@@ -93,6 +93,7 @@ ge::Status D2HDataTransferJob::Process(bool &is_done) {
              task.block_span.buffer_block_start * block_size_,
              task.block_span.size);
     } else if (task.task_type == kTaskTypeEndBlock) {
+      GE_CHK_STATUS_RET(buffered_sender_.Flush(), "Failed to transfer data");
       GE_CHK_STATUS_RET(buffered_sender_.Put(send_sync_flag_, dst_receive_flag_addresses_[task.buffer_index], 1, true));
       GELOGI("Buffer[%u] put async done", task.buffer_index); // in transfer_stream
     } else {
