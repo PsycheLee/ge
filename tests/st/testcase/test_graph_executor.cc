@@ -209,7 +209,7 @@ TEST_F(StestGraphExecutor, execute_graph_sync_multi) {
     param.mem_base = 10000;
     param.weight_base = 10000;
     param.weight_size = 5;
-    EXPECT_EQ(model->Init(param), FAILED);
+    EXPECT_EQ(model->Init(param), ACL_ERROR_GE_PARAM_INVALID);
     free(data_buf.data);
   }
 

@@ -4330,7 +4330,7 @@ TEST_F(UtestDavinciModel, InitWeightMem_fail) {
   model.is_weight_mem_has_inited_ = false;
   weight_ptr = 10000;
   weight_size = 5;
-  EXPECT_EQ(model.InitWeightMem(mem_ptr, weight_ptr, weight_size), FAILED);
+  EXPECT_EQ(model.InitWeightMem(mem_ptr, weight_ptr, weight_size), ACL_ERROR_GE_PARAM_INVALID);
 }
 
 TEST_F(UtestDavinciModel, InitFeatureMapAndP2PMem_fail) {
