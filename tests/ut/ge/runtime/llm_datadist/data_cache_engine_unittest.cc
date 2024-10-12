@@ -216,8 +216,23 @@ TEST_F(DataCacheEngineTest, InitializeMemoryPool_Failed) {
   EXPECT_EQ(cache_engine.Initialize(options), ge::LLM_PARAM_INVALID);
   options[llm::LLM_OPTION_MEM_POOL_CONFIG] = "{memory_size}";
   EXPECT_EQ(cache_engine.Initialize(options), ge::LLM_PARAM_INVALID);
+  {
+    gert::ScalableConfig config{};
+    config.page_idem_num = 9;
+    config.page_mem_size_total_threshold = 20UL * 1024 * 1024 * 1024;
+    llm::LlmMemPool llm_mem_pool(config);
+    EXPECT_EQ(llm_mem_pool.Initialize((void *) 0x1000000000, config.page_mem_size_total_threshold),
+              ge::LLM_PARAM_INVALID);
+  }
+  {
+    gert::ScalableConfig config{};
+    config.page_idem_num = 16;
+    config.page_mem_size_total_threshold = (1UL << 16) - 1;
+    llm::LlmMemPool llm_mem_pool(config);
+    EXPECT_EQ(llm_mem_pool.Initialize((void *) 0x1000000000, config.page_mem_size_total_threshold),
+              ge::LLM_PARAM_INVALID);
+  }
 }
-
 
 TEST_F(DataCacheEngineTest, PullCache_D2H_C2C) {
   llm::CacheDesc src_cache_desc{};
@@ -508,7 +523,7 @@ TEST_F(DataCacheEngineTest, PullCache_Failed_NoMemory) {
 
   LlmMemPool mem_pool;
   uint8_t buffer[8];
-  mem_pool.Initialize(buffer, sizeof(buffer));
+  ASSERT_EQ(mem_pool.Initialize(buffer, 64 * 1024), ge::SUCCESS);
   test_runner.GetSrcTestContext().GetCommEntry().SetHostMemPool(&mem_pool);
   EXPECT_NE(test_runner.Run(pull_cache_param), ge::SUCCESS);
 }

@@ -1184,7 +1184,8 @@ Status ModelHelper::LoadModelData(const OmFileLoadHelper &om_load_helper, const 
   GELOGD("Model_def partition addr:%p,size:%" PRIu64 "", partition_model_def.data, partition_model_def.size);
 
   ge::Model model;
-  if (ge::Model::Load(partition_model_def.data, static_cast<size_t>(partition_model_def.size), model) != SUCCESS) {
+  if (ge::Model::LoadWithMultiThread(partition_model_def.data,
+      static_cast<size_t>(partition_model_def.size), model) != SUCCESS) {
     GELOGE(INTERNAL_ERROR, "[Load][Model]Failed, model_def partition addr:%p, size:%" PRIu64 "",
            partition_model_def.data, partition_model_def.size);
     REPORT_CALL_ERROR("E19999", "Load model failed, model_def partition addr:%p, size:%" PRIu64 "",

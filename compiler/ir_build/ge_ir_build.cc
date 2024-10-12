@@ -409,7 +409,7 @@ class Impl {
                          ModelBufferData &model);
   graphStatus SplitForVariableInferGraph(const ComputeGraphPtr &origin_graph,
                                          const std::vector<std::string> &const_names,
-                                         WeightRefreshableGraphs &weight_refreshable_graphs);
+                                         WeightRefreshableGraphs &weight_refreshable_graphs) const;
   graphStatus GenerateVariableInferGraph(const ComputeGraphPtr &origin_graph,
                                           const vector<std::string> &const_names, Graph &infer_graph,
                                           std::vector<ge::NodePtr> &const_nodes,
@@ -1107,7 +1107,7 @@ graphStatus Impl::InitDomiOmgContext(const std::string &input_shape, const std::
 }
 graphStatus Impl::SplitForVariableInferGraph(const ComputeGraphPtr &origin_graph,
                                              const vector<std::string> &const_names,
-                                             WeightRefreshableGraphs &weight_refreshable_graphs) {
+                                             WeightRefreshableGraphs &weight_refreshable_graphs) const {
   std::vector<ge::NodePtr> const_nodes;
   std::vector<ge::NodePtr> var_nodes;
   GE_ASSERT_SUCCESS(GenerateVariableInferGraph(origin_graph, const_names, weight_refreshable_graphs.infer_graph,
