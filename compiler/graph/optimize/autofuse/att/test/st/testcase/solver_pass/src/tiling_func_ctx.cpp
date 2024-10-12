@@ -1616,19 +1616,19 @@ namespace optiling {
 using namespace std;
 class TilingCaseImpl {
  public:
-  virtual bool DoTiling(FATilingData &tiling_data, gert::TilingContext *context) = 0;
-  virtual bool EvaluateTiling(double &obj, FATilingData &tiling_data, gert::TilingContext *context) = 0;
-  virtual void SetTilingData(FATilingData &tiling_data, FATilingData &to_tiling) = 0;
-  virtual void GetTilingData(FATilingData &from_tiling, FATilingData &tiling_data) = 0;
+  virtual bool DoTiling(TilingData &tiling_data, gert::TilingContext *context) = 0;
+  virtual bool EvaluateTiling(double &obj, TilingData &tiling_data, gert::TilingContext *context) = 0;
+  virtual void SetTilingData(TilingData &tiling_data, TilingData &to_tiling) = 0;
+  virtual void GetTilingData(TilingData &from_tiling, TilingData &tiling_data) = 0;
 };
 using TilingCaseImplPtr = std::shared_ptr<TilingCaseImpl>;
 
 
-void Gencase0GeneralTilingData(FATilingData& tiling_data) {
+void Gencase0GeneralTilingData(TilingData& tiling_data) {
 	tiling_data.set_block_dim((((ceiling((ceiling((tiling_data.get_S1() / (tiling_data.get_s1t_size()))) * tiling_data.get_B() * tiling_data.get_G() * tiling_data.get_N())) + tiling_data.get_bngs1Tb_size()) - 1) / tiling_data.get_bngs1Tb_size()));
 }
 
-void Gencase0AxesTilingData(FATilingData& tiling_data) {
+void Gencase0AxesTilingData(TilingData& tiling_data) {
 	tiling_data.set_n_aligned_size((tiling_data.get_N() - 1) * 8 / 8 + 8);
 	tiling_data.set_g_aligned_size((tiling_data.get_G() - 1) * 8 / 8 + 8);
 	tiling_data.set_s1_aligned_size((tiling_data.get_S1() - 1) * 8 / 8 + 8);
@@ -1655,17 +1655,17 @@ void Gencase0AxesTilingData(FATilingData& tiling_data) {
 	tiling_data.set_s1t_tail_tile_s1tt2_tail_size((tiling_data.get_s1t_tail_size() % tiling_data.get_s1tt2_size()) == 0 ? tiling_data.get_s1tt2_size() : (tiling_data.get_s1t_tail_size() % tiling_data.get_s1tt2_size()));
 }
 
-double Gencase0GetObj(FATilingData& tiling_data)
+double Gencase0GetObj(TilingData& tiling_data)
 {
-    double s1t_size = tiling_data.get_s1t_size();
     double D = tiling_data.get_D();
-    double bngs1Tb_size = tiling_data.get_bngs1Tb_size();
-    double s2t_size = tiling_data.get_s2t_size();
-    double s1tt2_size = tiling_data.get_s1tt2_size();
-    double bngs1Tbt_size = tiling_data.get_bngs1Tbt_size();
+    double s1t_size = tiling_data.get_s1t_size();
     double s1tt_size = tiling_data.get_s1tt_size();
-    double B = tiling_data.get_B();
+    double s1tt2_size = tiling_data.get_s1tt2_size();
+    double bngs1Tb_size = tiling_data.get_bngs1Tb_size();
     double S2 = tiling_data.get_S2();
+    double B = tiling_data.get_B();
+    double s2t_size = tiling_data.get_s2t_size();
+    double bngs1Tbt_size = tiling_data.get_bngs1Tbt_size();
     double BL = 8;
     double AIC_MTE2 = (((((((0.0562437511980534 * s1t_size) + 0.398499995470047) * 6.27117132742079e-05 * D * s2t_size) + (0.000829581381406926 * D * s2t_size)) * ((0.0576062500476837 * s2t_size) + 2.59999999308036e-09)) + (((((0.0593999996781349 * s2t_size) + 20.0944004058838) * 6.27117132742079e-05 * D * s1t_size) + (0.000829581381406926 * D * s1t_size)) * ((0.0754312500357628 * D) + 1.40000000481422e-09))) * bngs1Tbt_size * ceiling((S2 / (s2t_size))) * ceiling((bngs1Tb_size / (bngs1Tbt_size))) / (((0.000216000000364147 * s2t_size) + (0.00036149998777546 * s1t_size) + (0.000575687503442168 * D) + (1.046780524162e-13 * D * s1t_size) + (2.2593557102193e-14 * s1t_size * s2t_size) + (4.44189082931991e-14 * D * s2t_size))));
     double AIV_MTE2 = ((((((0.00999999977648258 / ((-64.0 + s2t_size))) + 377.209991455078) * 2.3216648513545e-05 * s1tt_size * s2t_size) + 7.78999996185303) * 2 * bngs1Tbt_size * ceiling((S2 / (s2t_size))) * ceiling((bngs1Tb_size / (bngs1Tbt_size))) * ceiling((s1t_size / (s1tt_size)))) + (((((1.12000000476837 / ((41.4000015258789 + s2t_size))) + 0.889999985694885) * 0.019542701500562 * s1tt_size * s2t_size) + 11.5) * bngs1Tbt_size * ceiling((S2 / (s2t_size))) * ceiling((bngs1Tb_size / (bngs1Tbt_size))) * ceiling((s1t_size / (s1tt_size)))) + (((((1.35000002384186 / ((1377.43994140625 + D))) + 0.28999999165535) * 0.0502260174617721 * D * s1tt2_size) + 4.84999990463257) * 2 * bngs1Tbt_size * ceiling((S2 / (s2t_size))) * ceiling((bngs1Tb_size / (bngs1Tbt_size))) * ceiling((s1t_size / (s1tt2_size)))) + (((((1.35000002384186 / ((1377.43994140625 + s2t_size))) + 0.28999999165535) * 0.0502260174617721 * s1tt_size * s2t_size) + 4.84999990463257) * bngs1Tbt_size * ceiling((S2 / (s2t_size))) * ceiling((bngs1Tb_size / (bngs1Tbt_size))) * ceiling((s1t_size / (s1tt_size)))));
@@ -1705,7 +1705,7 @@ Run函数可以使用下述参数辅助求解:
 class GeneralSolvercase0 : public GeneralSolver
 {
     public:
-        explicit GeneralSolvercase0(SolverConfig& config, FATilingData& tiling_data) : GeneralSolver(config) {
+        explicit GeneralSolvercase0(SolverConfig& config, TilingData& tiling_data) : GeneralSolver(config) {
             B = tiling_data.get_B();
             D = tiling_data.get_D();
             G = tiling_data.get_G();
@@ -1736,8 +1736,8 @@ class GeneralSolvercase0 : public GeneralSolver
         double GetSmoothhbm_sizeCost(uint64_t* vars);
         double Getub_sizeCost(uint64_t* vars);
         double GetSmoothub_sizeCost(uint64_t* vars);
-        void MapVarVal(uint64_t* vars, FATilingData& tiling_data);
-        void GetResult(int32_t solution_num, uint64_t* solution, FATilingData& tiling_data);
+        void MapVarVal(uint64_t* vars, TilingData& tiling_data);
+        void GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data);
     private:
         const uint64_t bngs1Tb_size_div_align_idx = 0;
         const uint64_t bngs1Tbt_size_div_align_idx = 1;
@@ -2056,14 +2056,14 @@ void GeneralSolvercase0::DisplayVarVal(uint64_t* vars)
     double s1tt_size_div_align = static_cast<double>(vars[s1tt_size_div_align_idx]);
     double s2t_size_base = static_cast<double>(vars[s2t_size_base_idx]);
     std::cout << "s1t_size = " << (128 * s1t_size_div_align) << std::endl;
+    std::cout << "s1tt_size = " << (8 * s1tt_size_div_align) << std::endl;
+    std::cout << "s1tt2_size = " << (8 * s1tt2_size_div_align) << std::endl;
     std::cout << "bngs1Tb_size = " << (8 * bngs1Tb_size_div_align) << std::endl;
     std::cout << "s2t_size = " << (256 * pow(2, s2t_size_base)) << std::endl;
-    std::cout << "s1tt2_size = " << (8 * s1tt2_size_div_align) << std::endl;
     std::cout << "bngs1Tbt_size = " << (8 * bngs1Tbt_size_div_align) << std::endl;
-    std::cout << "s1tt_size = " << (8 * s1tt_size_div_align) << std::endl;
 }
 
-void GeneralSolvercase0::MapVarVal(uint64_t* vars, FATilingData& tiling_data)
+void GeneralSolvercase0::MapVarVal(uint64_t* vars, TilingData& tiling_data)
 {
     double bngs1Tb_size_div_align = static_cast<double>(vars[bngs1Tb_size_div_align_idx]);
     double bngs1Tbt_size_div_align = static_cast<double>(vars[bngs1Tbt_size_div_align_idx]);
@@ -2072,14 +2072,14 @@ void GeneralSolvercase0::MapVarVal(uint64_t* vars, FATilingData& tiling_data)
     double s1tt_size_div_align = static_cast<double>(vars[s1tt_size_div_align_idx]);
     double s2t_size_base = static_cast<double>(vars[s2t_size_base_idx]);
     tiling_data.set_s1t_size((128 * s1t_size_div_align));
+    tiling_data.set_s1tt_size((8 * s1tt_size_div_align));
+    tiling_data.set_s1tt2_size((8 * s1tt2_size_div_align));
     tiling_data.set_bngs1Tb_size((8 * bngs1Tb_size_div_align));
     tiling_data.set_s2t_size((256 * pow(2, s2t_size_base)));
-    tiling_data.set_s1tt2_size((8 * s1tt2_size_div_align));
     tiling_data.set_bngs1Tbt_size((8 * bngs1Tbt_size_div_align));
-    tiling_data.set_s1tt_size((8 * s1tt_size_div_align));
 }
 
-void GeneralSolvercase0::GetResult(int32_t solution_num, uint64_t* solution, FATilingData& tiling_data)
+void GeneralSolvercase0::GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data)
 {
     if (solution_num > 0) {
         ATT_LOG("Filling tilingdata for case0, objective value = " + std::to_string(GetObj(solution)))
@@ -2087,7 +2087,7 @@ void GeneralSolvercase0::GetResult(int32_t solution_num, uint64_t* solution, FAT
     }
 }
 
-bool Executecase0GeneralSolver(FATilingData& tiling_data)
+bool Executecase0GeneralSolver(TilingData& tiling_data)
 {
     SolverConfig cfg;
     cfg.top_num = cfg_top_num;
@@ -2163,7 +2163,7 @@ bool Executecase0GeneralSolver(FATilingData& tiling_data)
 
 class TilingCase0Impl : public TilingCaseImpl {
  public:
- void GetTilingData(FATilingData &tiling_data, FATilingData &to_tiling) {
+ void GetTilingData(TilingData &tiling_data, TilingData &to_tiling) {
     to_tiling.set_B(tiling_data.get_B());
     to_tiling.set_D(tiling_data.get_D());
     to_tiling.set_G(tiling_data.get_G());
@@ -2177,7 +2177,7 @@ class TilingCase0Impl : public TilingCaseImpl {
     to_tiling.set_block_dim(tiling_data.get_corenum());
     to_tiling.set_corenum(tiling_data.get_corenum());
   }
-  void SetTilingData(FATilingData &from_tiling, FATilingData &tiling_data) {
+  void SetTilingData(TilingData &from_tiling, TilingData &tiling_data) {
     tiling_data.set_bngs1Tb_size(from_tiling.get_bngs1Tb_size());
     tiling_data.set_bngs1Tbt_size(from_tiling.get_bngs1Tbt_size());
     tiling_data.set_s1t_size(from_tiling.get_s1t_size());
@@ -2230,7 +2230,7 @@ class TilingCase0Impl : public TilingCaseImpl {
     tiling_data.set_s2t_tail_size(from_tiling.get_s2t_tail_size());
 
   }
-  bool DoTiling(FATilingData &tiling_data, gert::TilingContext *context) override {
+  bool DoTiling(TilingData &tiling_data, gert::TilingContext *context) override {
     if (!Executecase0GeneralSolver(tiling_data)) {
         return false;
     }
@@ -2242,7 +2242,7 @@ class TilingCase0Impl : public TilingCaseImpl {
 
     return true;
   }
-  bool EvaluateTiling(double &obj, FATilingData &tiling_data, gert::TilingContext *context) {
+  bool EvaluateTiling(double &obj, TilingData &tiling_data, gert::TilingContext *context) {
     if (!DoTiling(tiling_data, context)) {
       return false;
     }
@@ -2251,95 +2251,95 @@ class TilingCase0Impl : public TilingCaseImpl {
     return true;
   }
  private:
-  void SetBUF0(FATilingData &tiling_data) {
-    const auto s2t_size = tiling_data.get_s2t_size();
+  void SetBUF0(TilingData &tiling_data) {
     const auto s1tt_size = tiling_data.get_s1tt_size();
+    const auto s2t_size = tiling_data.get_s2t_size();
     tiling_data.set_BUF0((2 * s1tt_size * s2t_size));
   }
 
-  void SetBUF1(FATilingData &tiling_data) {
-    const auto s1tt_size = tiling_data.get_s1tt_size();
-    const auto s2t_size = tiling_data.get_s2t_size();
-    const auto D = tiling_data.get_D();
+  void SetBUF1(TilingData &tiling_data) {
     const auto s1tt2_size = tiling_data.get_s1tt2_size();
+    const auto s2t_size = tiling_data.get_s2t_size();
+    const auto s1tt_size = tiling_data.get_s1tt_size();
+    const auto D = tiling_data.get_D();
     tiling_data.set_BUF1(Max((4 * s1tt_size * s2t_size), (4 * D * s1tt2_size)));
   }
 
-  void SetBUF2(FATilingData &tiling_data) {
-    const auto s1tt_size = tiling_data.get_s1tt_size();
+  void SetBUF2(TilingData &tiling_data) {
     const auto s2t_size = tiling_data.get_s2t_size();
+    const auto s1tt_size = tiling_data.get_s1tt_size();
     tiling_data.set_BUF2((s1tt_size * s2t_size));
   }
 
-  void SetBUF3(FATilingData &tiling_data) {
+  void SetBUF3(TilingData &tiling_data) {
     const auto s1tt_size = tiling_data.get_s1tt_size();
     const auto s2t_size = tiling_data.get_s2t_size();
     tiling_data.set_BUF3((s1tt_size * s2t_size));
   }
 
-  void SetBUF4(FATilingData &tiling_data) {
-    const auto s1t_size = tiling_data.get_s1t_size();
+  void SetBUF4(TilingData &tiling_data) {
     const auto BL = tiling_data.get_BL();
+    const auto s1t_size = tiling_data.get_s1t_size();
     tiling_data.set_BUF4((4 * BL * s1t_size));
   }
 
-  void SetBUF5(FATilingData &tiling_data) {
+  void SetBUF5(TilingData &tiling_data) {
     const auto s1tt2_size = tiling_data.get_s1tt2_size();
     const auto D = tiling_data.get_D();
     tiling_data.set_BUF5((4 * D * s1tt2_size));
   }
 
-  void SetQ0(FATilingData &tiling_data) {
+  void SetQ0(TilingData &tiling_data) {
     const auto s1t_size = tiling_data.get_s1t_size();
     const auto s2t_size = tiling_data.get_s2t_size();
     tiling_data.set_Q0((8 * s1t_size * s2t_size));
   }
 
-  void SetQ1(FATilingData &tiling_data) {
+  void SetQ1(TilingData &tiling_data) {
     const auto s2t_size = tiling_data.get_s2t_size();
     const auto s1tt_size = tiling_data.get_s1tt_size();
     tiling_data.set_Q1((8 * s1tt_size * s2t_size));
   }
 
-  void SetQ2(FATilingData &tiling_data) {
+  void SetQ2(TilingData &tiling_data) {
     const auto BL = tiling_data.get_BL();
     const auto s1t_size = tiling_data.get_s1t_size();
     tiling_data.set_Q2((8 * BL * s1t_size));
   }
 
-  void SetQ3(FATilingData &tiling_data) {
+  void SetQ3(TilingData &tiling_data) {
     const auto BL = tiling_data.get_BL();
     const auto s1t_size = tiling_data.get_s1t_size();
     tiling_data.set_Q3((8 * BL * s1t_size));
   }
 
-  void SetQ4(FATilingData &tiling_data) {
+  void SetQ4(TilingData &tiling_data) {
     const auto s1t_size = tiling_data.get_s1t_size();
     const auto s2t_size = tiling_data.get_s2t_size();
     tiling_data.set_Q4((4 * s1t_size * s2t_size));
   }
 
-  void SetQ5(FATilingData &tiling_data) {
+  void SetQ5(TilingData &tiling_data) {
     const auto s1t_size = tiling_data.get_s1t_size();
     const auto D = tiling_data.get_D();
     tiling_data.set_Q5((8 * D * s1t_size));
   }
 
-  void SetQ6(FATilingData &tiling_data) {
+  void SetQ6(TilingData &tiling_data) {
     const auto D = tiling_data.get_D();
     const auto s1tt2_size = tiling_data.get_s1tt2_size();
     tiling_data.set_Q6((8 * D * s1tt2_size));
   }
 
-  void Setgm_size(FATilingData &tiling_data) {
-    const auto D = tiling_data.get_D();
+  void Setgm_size(TilingData &tiling_data) {
     const auto s1t_size = tiling_data.get_s1t_size();
-    const auto s1tt2_size = tiling_data.get_s1tt2_size();
     const auto s2t_size = tiling_data.get_s2t_size();
+    const auto D = tiling_data.get_D();
+    const auto s1tt2_size = tiling_data.get_s1tt2_size();
     tiling_data.set_gm_size(((12 * s1t_size * s2t_size) + (8 * D * s1t_size) + (8 * D * s1tt2_size)));
   }
 
-  void ComputeOptionParam(FATilingData &tiling_data) {
+  void ComputeOptionParam(TilingData &tiling_data) {
     SetBUF0(tiling_data);
     SetBUF1(tiling_data);
     SetBUF2(tiling_data);
@@ -2357,7 +2357,7 @@ class TilingCase0Impl : public TilingCaseImpl {
 
   }
 };
-void AssignAttAndOutputSize0(FATilingData &tiling_data, gert::TilingContext *context) {
+void AssignAttAndOutputSize0(TilingData &tiling_data, gert::TilingContext *context) {
   auto attrs = context->GetAttrs();
   auto head_num_ptr = attrs->GetAttrPointer<int32_t>(1U);
   int32_t head_num = *head_num_ptr;
@@ -2368,7 +2368,7 @@ void AssignAttAndOutputSize0(FATilingData &tiling_data, gert::TilingContext *con
   tiling_data.set_output1_single_core_size(context->GetOutputShape(1)->GetStorageShape().GetShapeSize() / tiling_data.CORENUM);
 }
 
-bool TilingVarsValidCheck0(FATilingData &tiling_data, gert::TilingContext *context) {
+bool TilingVarsValidCheck0(TilingData &tiling_data, gert::TilingContext *context) {
   auto platformInfoPtr = context->GetPlatformInfo();
   if (platformInfoPtr == nullptr) {
     ATT_LOG("platformInfoPtr is nullptr!");
@@ -2377,11 +2377,11 @@ bool TilingVarsValidCheck0(FATilingData &tiling_data, gert::TilingContext *conte
   auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
   auto aivNum = ascendcPlatform.GetCoreNumAiv();
   auto aicNum = ascendcPlatform.GetCoreNumAic();
-  auto ubSize;
+  uint64_t ubSize;
   ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSize);
-  auto l1Size;
+  uint64_t l1Size;
   ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L1, l1Size);
-  auto l0cSize;
+  uint64_t l0cSize;
   ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_C, l0cSize);
   if ((aivNum == 0) || (aicNum == 0) || (ubSize == 0) || (l1Size == 0) || (l0cSize == 0)) {
     ATT_LOG("platform info get failed!");
@@ -2430,26 +2430,101 @@ bool TilingVarsValidCheck0(FATilingData &tiling_data, gert::TilingContext *conte
 }
 
 bool TilingVarsNumCheck0(gert::TilingContext *context) {
-  if (context->GetComputeNodeInfo()->GetInputsNum() != 0) {
-    ATT_LOG("context->GetComputeNodeInfo()->GetInputsNum() != 0, invalid input num!");
+  if (context->GetComputeNodeInfo()->GetInputsNum() != 2) {
+    ATT_LOG("context->GetComputeNodeInfo()->GetInputsNum() != 2, invalid input num!");
     return false;
   }
   return true;
 }
 
 bool TilingVarsDtypeCheck0(gert::TilingContext *context) {
+  if (static_cast<uint32_t>(context->GetInputTensor(1)->GetDataType()) != 1) {
+    ATT_LOG("static_cast<uint32_t>(context->GetInputTensor(1)->GetDataType()) != 1, invalid input dtype!");
+    return false;
+  }
+  if (static_cast<uint32_t>(context->GetInputTensor(2)->GetDataType()) != 1) {
+    ATT_LOG("static_cast<uint32_t>(context->GetInputTensor(2)->GetDataType()) != 1, invalid input dtype!");
+    return false;
+  }
   return true;
 }
 
 bool TilingVarsFormatCheck0(gert::TilingContext *context) {
+  if (static_cast<uint32_t>(context->GetInputTensor(1)->GetStorageFormat()) != 2) {
+    ATT_LOG("static_cast<uint32_t>(context->GetInputTensor(1)->GetStorageFormat()) != 2, invalid input format!");
+    return false;
+  }
+  if (static_cast<uint32_t>(context->GetInputTensor(2)->GetStorageFormat()) != 2) {
+    ATT_LOG("static_cast<uint32_t>(context->GetInputTensor(2)->GetStorageFormat()) != 2, invalid input format!");
+    return false;
+  }
   return true;
 }
 
 bool TilingVarsShapeDimCheck0(gert::TilingContext *context) {
+  uint64_t input0_size = context->GetInputShape(0)->GetStorageShape().GetDimNum();
+  uint64_t input1_size = context->GetInputShape(1)->GetStorageShape().GetDimNum();
+
+  if (input1_size != 7) {
+    ATT_LOG("invalid shape dim!");
+    return false;
+  }
+  if (input2_size != 7) {
+    ATT_LOG("invalid shape dim!");
+    return false;
+  }
+
   return true;
 }
 
 bool TilingVarsShapeCheck0(gert::TilingContext *context) {
+  int64_t cur_size;
+  uint64_t input0_size = context->GetInputShape(0)->GetStorageShape().GetDimNum();
+  uint64_t input1_size = context->GetInputShape(1)->GetStorageShape().GetDimNum();
+
+  int64_t B_size = 1;
+  cur_size = 1;
+  for (size_t i = 1; i <= 2; i++) {
+    cur_size *= context->GetInputShape(1)->GetStorageShape().GetDim(i);
+  }
+  B_size = cur_size;
+  cur_size = 1;
+  for (size_t i = 1; i <= 2; i++) {
+    cur_size *= context->GetInputShape(2)->GetStorageShape().GetDim(i);
+  }
+  if (B_size != cur_size) {
+    ATT_LOG("invalid shape!");
+    return false;
+  }
+
+  int64_t D_size = 1;
+  cur_size = context->GetInputShape(1)->GetStorageShape().GetDim(6);
+  D_size = cur_size;
+  cur_size = context->GetInputShape(2)->GetStorageShape().GetDim(6);
+  if (D_size != cur_size) {
+    ATT_LOG("invalid shape!");
+    return false;
+  }
+
+  int64_t G_size = 1;
+  cur_size = context->GetInputShape(1)->GetStorageShape().GetDim(4);
+  G_size = cur_size;
+  cur_size = context->GetInputShape(2)->GetStorageShape().GetDim(4);
+  if (G_size != cur_size) {
+    ATT_LOG("invalid shape!");
+    return false;
+  }
+
+  int64_t N_size = 1;
+  cur_size = context->GetInputShape(1)->GetStorageShape().GetDim(3);
+  N_size = cur_size;
+  cur_size = context->GetInputShape(2)->GetStorageShape().GetDim(3);
+  if (N_size != cur_size) {
+    ATT_LOG("invalid shape!");
+    return false;
+  }
+
+
   return true;
 }
 
@@ -2473,10 +2548,29 @@ bool TilingInputVarsCheck0(gert::TilingContext *context) {
 }
 
 bool SetAxisSize0(TilingData& tilingData, gert::TilingContext *context) {
+  uint64_t input0_size = context->GetInputShape(0)->GetStorageShape().GetDimNum();
+  uint64_t input1_size = context->GetInputShape(1)->GetStorageShape().GetDimNum();
+
+  uint32_t B_size = 1;
+  for (size_t i = 1; i <= 2; i++) {
+    B_size *= context->GetInputShape(1)->GetStorageShape().GetDim(i);
+  }
+  tilingData.set_B(B_size);
+  uint32_t D_size = context->GetInputShape(1)->GetStorageShape().GetDim(6);
+  tilingData.set_D(D_size);
+  uint32_t G_size = context->GetInputShape(1)->GetStorageShape().GetDim(4);
+  tilingData.set_G(G_size);
+  uint32_t N_size = context->GetInputShape(1)->GetStorageShape().GetDim(3);
+  tilingData.set_N(N_size);
+  uint32_t S1_size = context->GetInputShape(1)->GetStorageShape().GetDim(5);
+  tilingData.set_S1(S1_size);
+  uint32_t S2_size = context->GetInputShape(2)->GetStorageShape().GetDim(5);
+  tilingData.set_S2(S2_size);
+
   return true;
 }
 
-bool CheckandSetInput(FATilingData &tiling_data, gert::TilingContext *context, int32_t tilingCaseId) {
+bool CheckandSetInput(TilingData &tiling_data, gert::TilingContext *context, int32_t tilingCaseId) {
   switch (tilingCaseId) {
     case 0u:
       if (TilingInputVarsCheck0(context) != true) {
@@ -2494,7 +2588,7 @@ bool CheckandSetInput(FATilingData &tiling_data, gert::TilingContext *context, i
 }
 
 
-bool SetAxisSize(uint32_t tilingCaseId, FATilingData &tiling_data, gert::TilingContext *context) {
+bool SetAxisSize(uint32_t tilingCaseId, TilingData &tiling_data, gert::TilingContext *context) {
   switch (tilingCaseId) {
     case 0u:
       SetAxisSize0(tiling_data, context);
@@ -2506,7 +2600,7 @@ bool SetAxisSize(uint32_t tilingCaseId, FATilingData &tiling_data, gert::TilingC
 }
 
 
-bool DoOpTiling(FATilingData &tiling_data, gert::TilingContext *context, int32_t tilingCaseId) {
+bool DoOpTiling(TilingData &tiling_data, gert::TilingContext *context, int32_t tilingCaseId) {
   TilingCaseImplPtr tilingCaseImplPtr;
   switch (tilingCaseId) {
     case 0u:
@@ -2523,7 +2617,7 @@ bool DoOpTiling(FATilingData &tiling_data, gert::TilingContext *context, int32_t
 }
 
 
-bool GetInputTilingData(FATilingData &tiling_data, FATilingData &to_tiling, int32_t tilingCaseId) {
+bool GetInputTilingData(TilingData &tiling_data, TilingData &to_tiling, int32_t tilingCaseId) {
   TilingCaseImplPtr tilingCaseImplPtr;
   switch (tilingCaseId) {
     case 0u:
@@ -2541,7 +2635,7 @@ bool GetInputTilingData(FATilingData &tiling_data, FATilingData &to_tiling, int3
 }
 
 
-bool SetOutputTilingData(FATilingData &from_tiling, FATilingData &tiling_data, int32_t tilingCaseId) {
+bool SetOutputTilingData(TilingData &from_tiling, TilingData &tiling_data, int32_t tilingCaseId) {
   TilingCaseImplPtr tilingCaseImplPtr;
   switch (tilingCaseId) {
     case 0u:
@@ -2559,7 +2653,7 @@ bool SetOutputTilingData(FATilingData &from_tiling, FATilingData &tiling_data, i
 }
 
 
-bool EvaluateOpTiling(double &obj, FATilingData &tiling_data, gert::TilingContext *context, int32_t tilingCaseId) {
+bool EvaluateOpTiling(double &obj, TilingData &tiling_data, gert::TilingContext *context, int32_t tilingCaseId) {
   TilingCaseImplPtr tilingCaseImplPtr;
   switch (tilingCaseId) {
     case 0u:
@@ -2576,10 +2670,10 @@ bool EvaluateOpTiling(double &obj, FATilingData &tiling_data, gert::TilingContex
 }
 
 
-bool FindPerfBetterTilingbyCaseId(double &obj, FATilingData &tiling_data, gert::TilingContext *context, uint32_t tilingCaseId) {
+bool FindPerfBetterTilingbyCaseId(double &obj, TilingData &tiling_data, gert::TilingContext *context, uint32_t tilingCaseId) {
   bool ret;
   double cur_obj;
-  FATilingData tmp_tiling;
+  TilingData tmp_tiling;
   if (!GetInputTilingData(tiling_data, tmp_tiling, tilingCaseId)){
     return false;
   }
@@ -2598,7 +2692,7 @@ bool FindPerfBetterTilingbyCaseId(double &obj, FATilingData &tiling_data, gert::
 }
 
 
-bool SelectBestTiling(FATilingData &tiling_data, gert::TilingContext *context) {
+bool SelectBestTiling(TilingData &tiling_data, gert::TilingContext *context) {
   bool ret = false;
   double obj = -1;
   if (CheckandSetInput(tiling_data, context, 0)) {
@@ -2608,7 +2702,7 @@ bool SelectBestTiling(FATilingData &tiling_data, gert::TilingContext *context) {
 }
 
 
-bool GetTiling(FATilingData &tiling_data, gert::TilingContext *context, int32_t tilingCaseId) {
+bool GetTiling(TilingData &tiling_data, gert::TilingContext *context, int32_t tilingCaseId) {
   bool ret = false;
   if (tilingCaseId == -1)
   {
@@ -2634,7 +2728,7 @@ bool GetTiling(FATilingData &tiling_data, gert::TilingContext *context, int32_t 
   return ret;
 }
 
-void PreTiling(FATilingData &tiling_data, gert::TilingContext *context, uint32_t tilingCaseId) {
+void PreTiling(TilingData &tiling_data, gert::TilingContext *context, uint32_t tilingCaseId) {
   auto platformInfoPtr = context->GetPlatformInfo();
   auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
   tiling_data.set_block_dim(ascendcPlatform.GetCoreNumAiv());
@@ -2643,10 +2737,10 @@ void PreTiling(FATilingData &tiling_data, gert::TilingContext *context, uint32_t
 }
 
 // 用户可以自定义函数以修改tiling_data数据
-void CustomTiling(FATilingData &tiling_data) {
+void CustomTiling(TilingData &tiling_data) {
 }
 
-void PostTiling(FATilingData &tiling_data, gert::TilingContext *context) {
+void PostTiling(TilingData &tiling_data, gert::TilingContext *context) {
   tiling_data.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
   context->GetRawTilingData()->SetDataSize(tiling_data.GetDataSize());
   size_t* currentWorkSpace = context->GetWorkSpaceSize(1);
@@ -2655,7 +2749,7 @@ void PostTiling(FATilingData &tiling_data, gert::TilingContext *context) {
 }
 
 static ge::graphStatus GetCtxTiling(gert::TilingContext *context) {
-  FATilingData tiling_data;
+  TilingData tiling_data;
   PreTiling(tiling_data, context);
   if (GetTiling(tiling_data, context) != true) {
     return ge::GRAPH_FAILED;

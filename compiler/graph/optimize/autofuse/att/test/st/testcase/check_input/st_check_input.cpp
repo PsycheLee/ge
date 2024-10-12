@@ -3,9 +3,9 @@
 #include "base/base_expr.h"
 #include "base/att_expr.h"
 #include "base/model_info.h"
-#include "generator/preprocess/args_manager.h"
-#include "gen_model_info/stub_graph.h"
 #include "tiling_code_generator.h"
+#include "gen_model_info/stub_graph.h"
+#include "generator/preprocess/args_manager.h"
 
 using namespace att;
 
@@ -18,11 +18,9 @@ class CheckInputST : public ::testing::Test {
     std::cout << "Test end." << std::endl;
   }
 
-  void SetUp() override {
-  }
+  void SetUp() override {}
 
-  void TearDown() override {
-  }
+  void TearDown() override {}
 };
 
 TEST_F(CheckInputST, st_test_check_input) {
@@ -73,7 +71,7 @@ TEST_F(CheckInputST, st_pass_tiling_key) {
 
   graphs.emplace_back(graph1);
   graphs.emplace_back(graph2);
-  
+
   EXPECT_EQ(GenerateModelInfo(graphs, model_info_list), FAILED);
   graph2.SetTilingKey(5);
   graphs[1] = graph2;

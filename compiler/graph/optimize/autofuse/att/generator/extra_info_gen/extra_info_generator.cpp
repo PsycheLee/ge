@@ -35,11 +35,11 @@ void WritePlatformFunc(CodePrinter &printer) {
   printer.AddLine("  auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);");
   printer.AddLine("  auto aivNum = ascendcPlatform.GetCoreNumAiv();");
   printer.AddLine("  auto aicNum = ascendcPlatform.GetCoreNumAic();");
-  printer.AddLine("  auto ubSize;");
+  printer.AddLine("  uint64_t ubSize;");
   printer.AddLine("  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSize);");
-  printer.AddLine("  auto l1Size;");
+  printer.AddLine("  uint64_t l1Size;");
   printer.AddLine("  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L1, l1Size);");
-  printer.AddLine("  auto l0cSize;");
+  printer.AddLine("  uint64_t l0cSize;");
   printer.AddLine("  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_C, l0cSize);");
   printer.AddLine("  if ((aivNum == 0) || (aicNum == 0) || (ubSize == 0) || (l1Size == 0) || (l0cSize == 0)) {");
   printer.AddLine("    ATT_LOG(\"platform info get failed!\");");
@@ -164,22 +164,36 @@ void ExtraInfoGenerator::WriteCheckFormatFunc(const ArgsManager &args_manager, s
   call_func.emplace_back("TilingVarsFormatCheck" + std::to_string(tiling_id) + "(context)");
 }
 
-Status ExtraInfoGenerator::WriteCheckShapeDimFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
-                                                  std::vector<std::string> &call_func) {
-  uint32_t tiling_id = args_manager.GetTilingCaseId();
-  auto axis_map = args_manager.GetAxisMap();
-  CodePrinter printer;
+void UpdateMaxDim(std::map<uint32_t, uint32_t>& max_dim, uint32_t idx, int32_t value) {
+  uint32_t real_idx = value >= 0 ? (value + 1) : (-value);
+  auto iter = max_dim.find(idx);
+  if (max_dim.end() != iter) {
+    max_dim[idx] = real_idx > max_dim[idx] ? real_idx : max_dim[idx];
+  } else {
+    max_dim[idx] = real_idx;
+  }
+}
+
+Status GetDimCheckCode(std::string &check_codes, std::map<std::string, std::map<uint32_t, std::vector<int32_t>>> axis_map) {
   std::string left_value;
   std::string right_value;
-  std::string check_codes;
+  std::map<uint32_t, uint32_t> max_dim;
   std::map<uint32_t, std::vector<std::pair<int32_t, int32_t>>> idx_map;
-  printer.AddLine("bool TilingVarsShapeDimCheck" + std::to_string(tiling_id) + "(gert::TilingContext *context) {");
   for (const auto pair : axis_map) {
     for (const auto shape : pair.second) {
+      for (const auto item : shape.second) {
+        UpdateMaxDim(max_dim, shape.first, item);
+      }
       if (shape.second.size() > 1) {
         idx_map[shape.first].emplace_back(std::make_pair(shape.second[0], shape.second[1]));
       }
     }
+  }
+  for (const auto pair : max_dim) {
+    check_codes += "  if (input" + std::to_string(pair.first) + "_size != " + std::to_string(pair.second) + ") {\n";
+    check_codes += "    ATT_LOG(\"invalid shape dim!\");\n";
+    check_codes += "    return false;\n";
+    check_codes += "  }\n";
   }
   for (const auto pair : idx_map) {
     for (const auto elem : pair.second) {
@@ -190,17 +204,28 @@ Status ExtraInfoGenerator::WriteCheckShapeDimFunc(const ArgsManager &args_manage
       } else {
         left_value = elem.first < 0 ? GetIdx(pair.first, elem.first) : GetIdx(pair.first, elem.second);
         right_value = elem.first < 0 ? GetIdx(pair.first, elem.second) : GetIdx(pair.first, elem.first);
-        check_codes += "  if (" + left_value + " <= " + right_value + ")\n";
+        check_codes += "  if (" + left_value + " <= " + right_value + ") {\n";
         check_codes += "    ATT_LOG(\"invalid shape dim!\");\n";
         check_codes += "    return false;\n";
         check_codes += "  }\n";
       }
     }
   }
-  if (check_codes.size() > 0) {
-    printer.AddLine(GetInputSize(args_manager));
-    printer.AddLine(check_codes);
+  return SUCCESS;
+}
+
+Status ExtraInfoGenerator::WriteCheckShapeDimFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func,
+                                                  std::vector<std::string> &call_func) {
+  uint32_t tiling_id = args_manager.GetTilingCaseId();
+  auto axis_map = args_manager.GetAxisMap();
+  CodePrinter printer;
+  printer.AddLine("bool TilingVarsShapeDimCheck" + std::to_string(tiling_id) + "(gert::TilingContext *context) {");
+  std::string check_codes;
+  if (GetDimCheckCode(check_codes, axis_map) != SUCCESS) {
+    return FAILED;
   }
+  printer.AddLine(GetInputSize(args_manager));
+  printer.AddLine(check_codes);
   printer.AddLine("  return true;");
   printer.AddLine("}");
   def_func.emplace_back(printer.GetOutputStr());
@@ -469,7 +494,7 @@ Status ExtraInfoGenerator::TilingBackAxisFuncDef(const ModelInfo &model_info, co
                        ")->GetStorageShape().GetDim(i);\n";
           used_code += "  }\n";
         }
-        used_code += "  tilingData.set_" + pair.first + "_size(" + pair.first + "_size);\n";
+        used_code += "  tilingData.set_" + pair.first + "(" + pair.first + "_size);\n";
         break;
       }
     }

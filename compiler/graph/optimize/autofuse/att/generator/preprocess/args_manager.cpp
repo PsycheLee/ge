@@ -597,9 +597,9 @@ std::map<std::string, std::map<uint32_t, std::vector<int32_t>>> ArgsManager::Get
       if (pair.second.size() == 1 && pair.second[0] == std::numeric_limits<int32_t>::max()) {
         continue;
       }
-      valid_axis_map[pair.first - 1] = pair.second;
+      valid_axis_map[pair.first] = pair.second;
     }
-    ret[arg_axis->name] = valid_axis_map;
+    ret[arg_axis->size->symbol_expr->Str()] = valid_axis_map;
   }
   return ret;
 }
