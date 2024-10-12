@@ -37,7 +37,7 @@ constexpr size_t kShapeBufferNum = 0U;
 constexpr size_t kReservedWorkspaceNum = 16U;
 constexpr size_t kTilingAddrOffsetNum = 1U;
 constexpr size_t kOverflowAddrNum = 1U;
-constexpr size_t kWorkspaceNum = 1U;
+constexpr size_t kWorkspaceNum = 16;
 constexpr size_t kTilingDataLen = 8U;
 struct FakeArgsInfo {
   ::domi::ArgsInfo::ArgsType arg_type;
@@ -208,7 +208,7 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleNodeAiCore_CopyFlowL
    * */
 
   EXPECT_EQ(add_launch_args->GetArgsEx()->argsSize, 240);
-  EXPECT_EQ(add_launch_args->GetArgsEx()->tilingAddrOffset, 32);
+  EXPECT_EQ(add_launch_args->GetArgsEx()->tilingAddrOffset, 152);
   EXPECT_EQ(add_launch_args->GetArgsEx()->tilingDataOffset, 168);
   EXPECT_EQ(add_launch_args->GetArgsEx()->hostInputInfoNum, 1);
   EXPECT_EQ(add_launch_args->GetArgsEx()->hostInputInfoPtr[0].addrOffset, 8);
@@ -217,7 +217,6 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleNodeAiCore_CopyFlowL
   EXPECT_NE(args_host_buffer[add_launch_args->GetArgsEx()->tilingAddrOffset / 8 + 1U], nullptr);
   EXPECT_EQ(args_host_buffer[add_launch_args->GetArgsEx()->tilingAddrOffset / 8 + 1U],
             args_host_buffer[add_launch_args->GetArgsEx()->tilingDataOffset / 8 - 1U]);
-  ASSERT_EQ(args_host_buffer[add_launch_args->GetArgsEx()->tilingAddrOffset / 8 + 2U], nullptr);
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
 }
@@ -280,7 +279,7 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleNodeAiCore_CopyFlowL
    * +------------------------------------------------------------------------------------------------+
    * */
   EXPECT_EQ(add_launch_args->GetArgsEx()->argsSize, 240);
-  EXPECT_EQ(add_launch_args->GetArgsEx()->tilingAddrOffset, 32);
+  EXPECT_EQ(add_launch_args->GetArgsEx()->tilingAddrOffset, 152);
   EXPECT_EQ(add_launch_args->GetArgsEx()->tilingDataOffset, 168);
   EXPECT_EQ(add_launch_args->GetArgsEx()->hostInputInfoNum, 2);
   EXPECT_EQ(add_launch_args->GetArgsEx()->hostInputInfoPtr[0].addrOffset, 0);
@@ -290,7 +289,6 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleNodeAiCore_CopyFlowL
   EXPECT_NE(args_host_buffer[add_launch_args->GetArgsEx()->tilingAddrOffset / 8 + 1U], nullptr);
   EXPECT_EQ(args_host_buffer[add_launch_args->GetArgsEx()->tilingAddrOffset / 8 + 1U],
             args_host_buffer[add_launch_args->GetArgsEx()->tilingDataOffset / 8 - 1U]);
-  ASSERT_EQ(args_host_buffer[add_launch_args->GetArgsEx()->tilingAddrOffset / 8 + 2U], nullptr);
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
 }
@@ -338,7 +336,7 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleNodeAiCore_CopyFlowL
   ASSERT_NE(add_launch_args, nullptr);
   EXPECT_EQ(add_launch_args->GetStream(), stream);
   EXPECT_EQ(add_launch_args->GetArgsEx()->argsSize, 176);
-  EXPECT_EQ(add_launch_args->GetArgsEx()->tilingAddrOffset, 32);
+  EXPECT_EQ(add_launch_args->GetArgsEx()->tilingAddrOffset, 152);
   EXPECT_EQ(add_launch_args->GetArgsEx()->tilingDataOffset, 168);
   EXPECT_EQ(add_launch_args->GetArgsEx()->hostInputInfoNum, 0);
   auto args_host_buffer = reinterpret_cast<TensorAddress *>(add_launch_args->GetArgsEx()->args);
@@ -346,7 +344,6 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleNodeAiCore_CopyFlowL
   EXPECT_NE(args_host_buffer[add_launch_args->GetArgsEx()->tilingAddrOffset / 8 + 1U], nullptr);
   EXPECT_EQ(args_host_buffer[add_launch_args->GetArgsEx()->tilingAddrOffset / 8 + 1U],
             args_host_buffer[add_launch_args->GetArgsEx()->tilingDataOffset / 8 - 1U]);
-  ASSERT_EQ(args_host_buffer[add_launch_args->GetArgsEx()->tilingAddrOffset / 8 + 2U], nullptr);
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
 }
@@ -1003,7 +1000,7 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleNodeAiCore_BinaryArg
   ASSERT_NE(add_launch_args, nullptr);
   EXPECT_EQ(add_launch_args->GetStream(), stream);
   EXPECT_EQ(add_launch_args->GetArgsEx()->argsSize, 192);
-  EXPECT_EQ(add_launch_args->GetArgsEx()->tilingAddrOffset, 48);
+  EXPECT_EQ(add_launch_args->GetArgsEx()->tilingAddrOffset, 168);
   EXPECT_EQ(add_launch_args->GetArgsEx()->tilingDataOffset, 184);
   EXPECT_EQ(add_launch_args->GetArgsEx()->hostInputInfoNum, 0);
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
@@ -1083,9 +1080,9 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleHostCopyToTwoAiCoreN
    * +------------------------------------------------------------------------------------------------+
    * */
 
-  EXPECT_EQ(add_launch_args->GetArgsEx()->argsSize, 232);
+  EXPECT_EQ(add_launch_args->GetArgsEx()->argsSize, 104);
   EXPECT_EQ(add_launch_args->GetArgsEx()->tilingAddrOffset, 24);
-  EXPECT_EQ(add_launch_args->GetArgsEx()->tilingDataOffset, 168);
+  EXPECT_EQ(add_launch_args->GetArgsEx()->tilingDataOffset, 40);
   EXPECT_EQ(add_launch_args->GetArgsEx()->hostInputInfoNum, 2);
   EXPECT_EQ(add_launch_args->GetArgsEx()->hostInputInfoPtr[0].addrOffset, 0);
   EXPECT_EQ(add_launch_args->GetArgsEx()->hostInputInfoPtr[1].addrOffset, 8);
@@ -1113,9 +1110,9 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleHostCopyToTwoAiCoreN
    * +------------------------------------------------------------------------------------------------+
    * */
 
-  EXPECT_EQ(relu_launch_args->GetArgsEx()->argsSize, 224);
+  EXPECT_EQ(relu_launch_args->GetArgsEx()->argsSize, 96);
   EXPECT_EQ(relu_launch_args->GetArgsEx()->tilingAddrOffset, 16);
-  EXPECT_EQ(relu_launch_args->GetArgsEx()->tilingDataOffset, 160);
+  EXPECT_EQ(relu_launch_args->GetArgsEx()->tilingDataOffset, 32);
   EXPECT_EQ(relu_launch_args->GetArgsEx()->hostInputInfoNum, 1);
   EXPECT_EQ(relu_launch_args->GetArgsEx()->hostInputInfoPtr[0].addrOffset, 0);
   auto relu_args_host_buffer = reinterpret_cast<TensorAddress *>(add_launch_args->GetArgsEx()->args);

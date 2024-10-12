@@ -71,7 +71,7 @@ std::unique_ptr<uint8_t[]> RtFFTSKernelLaunchArgs::ComputeNodeDesc::Create(size_
 }
 
 ge::graphStatus RtFFTSKernelLaunchArgs::CalcAtomicArgsSize(const RtFFTSKernelLaunchArgs::ComputeNodeDesc &node_desc,
-    RtFFTSKernelLaunchArgs::ArgsDesc &args_desc) {
+                                                           RtFFTSKernelLaunchArgs::ArgsDesc &args_desc) {
   if (!node_desc.need_atomic) {
     if (!args_desc.SetSize(kAtomTilingData, 0)) {
       return ge::GRAPH_FAILED;
@@ -84,8 +84,10 @@ ge::graphStatus RtFFTSKernelLaunchArgs::CalcAtomicArgsSize(const RtFFTSKernelLau
     }
     return ge::GRAPH_SUCCESS;
   }
+  size_t args_size = node_desc.workspace_cap + node_desc.output_num;
   size_t tiling_data_size = 0U;
   if (node_desc.max_atom_tiling_data > 0) {
+    args_size++;
     if (TilingData::CalcTotalSize(node_desc.max_atom_tiling_data, tiling_data_size) != ge::GRAPH_SUCCESS) {
       return ge::GRAPH_FAILED;
     }
@@ -97,6 +99,7 @@ ge::graphStatus RtFFTSKernelLaunchArgs::CalcAtomicArgsSize(const RtFFTSKernelLau
   }
   tiling_data_size = 0;
   if (node_desc.max_atom_tail_tiling_data > 0) {
+    args_size++;
     if (TilingData::CalcTotalSize(node_desc.max_atom_tail_tiling_data, tiling_data_size) != ge::GRAPH_SUCCESS) {
       return ge::GRAPH_FAILED;
     }
@@ -105,7 +108,6 @@ ge::graphStatus RtFFTSKernelLaunchArgs::CalcAtomicArgsSize(const RtFFTSKernelLau
   if (!args_desc.SetSize(kAtomTailTilingData, tiling_data_size)) {
     return ge::GRAPH_FAILED;
   }
-  size_t args_size = node_desc.workspace_cap + 1;
   args_size *= node_desc.thread_num_max;
   args_size *= sizeof(TensorAddress);
   if (!args_desc.SetSize(kAtomArgsHostAddr, args_size)) {
