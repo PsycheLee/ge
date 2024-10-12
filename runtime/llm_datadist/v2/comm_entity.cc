@@ -107,7 +107,7 @@ void CommEntity::SetInfo() {
   info_.local_req_flag_ptr = req_->MutableGet();
   info_.local_req_ptr = req_->MutableGet() + kFlagSize;
   info_.local_resp_flag_ptr = resp_->MutableGet();
-  info_.local_resp_ptr = resp_->MutableGet()+ kFlagSize;
+  info_.local_resp_ptr = resp_->MutableGet() + kFlagSize;
 
   // send area
   info_.send_buffer_req_flag_ptr = req_->MutableGet() + kDefaultMetaMemSize;
@@ -123,12 +123,12 @@ void CommEntity::SetInfo() {
   info_.remote_resp_ptr = ge::ValueToPtr(ge::PtrToValue(info_.remote_resp_flag_ptr) + kFlagSize);
   GELOGI(
       "local_req_flag_ptr:%p, local_resp_flag_ptr:%p, send_req_ptr:%p, send_resp_ptr:%p, remote_flag_ptr:%p, "
-      "remote_resp_ptr:%p", info_.local_req_flag_ptr, info_.local_resp_flag_ptr,
-      info_.send_buffer_req_flag_ptr, info_.send_buffer_resp_flag_ptr,
-      info_.remote_flag_ptr, info_.remote_resp_flag_ptr);
+      "remote_resp_ptr:%p",
+      info_.local_req_flag_ptr, info_.local_resp_flag_ptr, info_.send_buffer_req_flag_ptr,
+      info_.send_buffer_resp_flag_ptr, info_.remote_flag_ptr, info_.remote_resp_flag_ptr);
 }
 
-void *CommEntity::GetReq(){
+void *CommEntity::GetReq() {
   return ge::PtrToPtr<uint8_t, void>(req_->MutableGet());
 }
 
@@ -216,6 +216,7 @@ ge::Status CommEntity::BatchPutAsync(std::vector<HcclOneSideOpDesc> &op_descs, r
   StatisticManager::GetInstance().UpdateCost(
       cost, send_statistic_info_.batch_put_times, send_statistic_info_.batch_put_min_cost,
       send_statistic_info_.batch_put_max_cost, send_statistic_info_.batch_put_total_cost);
+  send_statistic_info_.send_total_num += op_descs.size();
   return ge::SUCCESS;
 }
 
@@ -236,17 +237,21 @@ void CommEntity::Dump() const {
       send_statistic_info_.event_record_times == 0U
           ? 0U
           : send_statistic_info_.event_record_total_cost / send_statistic_info_.event_record_times;
+  const uint64_t send_avg_time = send_statistic_info_.send_times == 0U
+                                     ? 0U
+                                     : send_statistic_info_.send_total_cost / send_statistic_info_.send_times;
   GEEVENT(
       "Comm entity info:desc[%s], Send statistic info: batch put info[times:%lu, max:%lu us, min:%lu us, avg_cost:%lu "
       "us], "
-      "send total num:%lu, "
+      "send info [total num:%lu, send times:%lu, max:%lu us, min:%lu us, avg_cost:%lu us], "
       "event record info[times:%lu, avg_cost:%lu us], sync flag put times:%lu, req info put times:%lu. "
       "Recv statistic info:req_info get time:%lu, sync_flag get time:%lu",
       desc_.c_str(), send_statistic_info_.batch_put_times, send_statistic_info_.batch_put_max_cost,
       send_statistic_info_.batch_put_min_cost, batch_put_avg_time, send_statistic_info_.send_total_num,
-      send_statistic_info_.event_record_times, event_record_avg_time, send_statistic_info_.sync_flag_put_times,
-      send_statistic_info_.req_info_put_times, recv_statistic_info_.req_info_get_times,
-      recv_statistic_info_.sync_flag_get_times);
+      send_statistic_info_.send_times, send_statistic_info_.send_max_cost, send_statistic_info_.send_min_cost,
+      send_avg_time, send_statistic_info_.event_record_times, event_record_avg_time,
+      send_statistic_info_.sync_flag_put_times, send_statistic_info_.req_info_put_times,
+      recv_statistic_info_.req_info_get_times, recv_statistic_info_.sync_flag_get_times);
 }
 
 ge::Status CommEntity::SendRequest(const FillRequestFunc &fill_request_func, rtStream_t stream) {
@@ -255,16 +260,13 @@ ge::Status CommEntity::SendRequest(const FillRequestFunc &fill_request_func, rtS
   fill_request_func(req_info, req_size);
   auto *local_sync_flag_ptr = ge::PtrToPtr<void, int8_t>(info_.send_buffer_req_flag_ptr);
   *local_sync_flag_ptr = 1;
-  HcclOneSideOpDesc request_and_flag_desc[2]{
-      {info_.send_buffer_req_ptr, info_.remote_req_ptr, req_size, HCCL_DATA_TYPE_UINT8},
-      {info_.send_buffer_req_flag_ptr, info_.remote_flag_ptr, 1, HCCL_DATA_TYPE_UINT8}
-  };
-  auto ret =
-      HcclAdapter::GetInstance().HcclBatchPut(comm_, rank_id_, request_and_flag_desc, 2U, stream);
-  GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS,
-                         ge::FAILED,
-                         "put request and flag to remote_cluster[%lu] failed",
-                         cluster_id_);
+  std::vector<HcclOneSideOpDesc> request_desc{
+      HcclOneSideOpDesc{info_.send_buffer_req_ptr, info_.remote_req_ptr, req_size, HCCL_DATA_TYPE_UINT8}};
+  GE_CHK_STATUS_RET(BatchPutAsync(request_desc, stream), "put request to remote_cluster[%lu] failed", cluster_id_);
+
+  std::vector<HcclOneSideOpDesc> flag_desc{
+      HcclOneSideOpDesc{info_.send_buffer_req_flag_ptr, info_.remote_flag_ptr, 1, HCCL_DATA_TYPE_UINT8}};
+  GE_CHK_STATUS_RET(BatchPutAsync(flag_desc, stream), "put flag to remote_cluster[%lu] failed", cluster_id_);
   return ge::SUCCESS;
 }
 
@@ -281,21 +283,20 @@ ge::Status CommEntity::SendResponse(const FillResponseFunc &fill_response_func) 
   fill_response_func(resp_info, resp_size);
   auto *local_sync_flag_ptr = ge::PtrToPtr<void, int8_t>(info_.send_buffer_resp_flag_ptr);
   *local_sync_flag_ptr = 1;
-  HcclOneSideOpDesc response_and_flag_desc[2]{
-      {info_.send_buffer_resp_ptr, info_.remote_resp_ptr, resp_size, HCCL_DATA_TYPE_UINT8},
-      {info_.send_buffer_resp_flag_ptr, info_.remote_resp_flag_ptr, 1, HCCL_DATA_TYPE_UINT8}};
-  auto ret = HcclAdapter::GetInstance().HcclBatchPut(comm_, rank_id_, response_and_flag_desc, 2U, stream_);
-  GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS, ge::FAILED, "put response and flag to remote_cluster[%lu] failed",
-                         cluster_id_);
+  std::vector<HcclOneSideOpDesc> response_desc{
+      HcclOneSideOpDesc{info_.send_buffer_resp_ptr, info_.remote_resp_ptr, resp_size, HCCL_DATA_TYPE_UINT8}};
+  GE_CHK_STATUS_RET(BatchPutAsync(response_desc), "put response to remote_cluster[%lu] failed", cluster_id_);
+
+  std::vector<HcclOneSideOpDesc> flag_desc{
+      HcclOneSideOpDesc{info_.send_buffer_resp_flag_ptr, info_.remote_resp_flag_ptr, 1, HCCL_DATA_TYPE_UINT8}};
+  GE_CHK_STATUS_RET(BatchPutAsync(flag_desc), "put flag to remote_cluster[%lu] failed", cluster_id_);
   send_statistic_info_.sync_flag_put_times++;
   return ge::SUCCESS;
 }
 
 ge::Status CommEntity::GetResponse(const ResponseInfo *&response_info,
                                    const std::chrono::steady_clock::time_point *end_time_point) const {
-  GE_CHK_BOOL_RET_STATUS(SyncFlag(info_.local_resp_flag_ptr)
-                             .Wait(end_time_point) != 0,
-                         ge::FAILED,
+  GE_CHK_BOOL_RET_STATUS(SyncFlag(info_.local_resp_flag_ptr).Wait(end_time_point) != 0, ge::FAILED,
                          "wait resp flag timeout");
   GELOGI("response received");
   response_info = ge::PtrToPtr<void, ResponseInfo>(info_.local_resp_ptr);

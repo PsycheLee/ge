@@ -80,6 +80,7 @@ ge::Status D2DDataTransferJob::Initialize(const CacheEntry &cache_entry, CommEnt
   comm_entity_ = &comm_entity;
   GE_CHK_STATUS_RET(GenerateSendTask(cache_entry, offset), "comm_entity:%s generate send task failed",
                     comm_entity.GetDesc().c_str());
+  timeout_point_ = std::chrono::steady_clock::now();
   return ge::SUCCESS;
 }
 
@@ -101,6 +102,12 @@ ge::Status D2DDataTransferJob::Process(bool &is_done) {
   if (send_tasks_.empty()) {
     GE_CHK_STATUS_RET(comm_entity_->SendResponse(ge::SUCCESS));
     is_done = true;
+    const auto finished_time_point = std::chrono::steady_clock::now();
+    const auto cost = static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::microseconds>(finished_time_point - timeout_point_).count());
+    auto &send_statistic_info = comm_entity_->GetSendStatisticInfo();
+    StatisticManager::GetInstance().UpdateCost(cost, send_statistic_info.send_times, send_statistic_info.send_min_cost,
+                                               send_statistic_info.send_max_cost, send_statistic_info.send_total_cost);
     GELOGI("comm_entity:%s send all task of request finished", comm_entity_->GetDesc().c_str());
     return ge::SUCCESS;
   }
@@ -158,7 +165,6 @@ ge::Status D2DDataTransferJob::SendCache() {
   GE_CHK_STATUS_RET(SendBatchCache(desces),
                     "comm_entity:%s put batch cache data to remote cluster[%lu] failed, data num:%zu",
                     comm_entity_->GetDesc().c_str(), comm_entity_->GetClusterId(), desces.size());
-  send_statistic_info.send_total_num += desces.size();
 
   if ((send_tasks_.empty() || desces.size() == kMaxTaskNum) && event_ == nullptr) {
     const auto start = std::chrono::steady_clock::now();
@@ -175,6 +181,7 @@ ge::Status D2DDataTransferJob::SendCache() {
 ge::Status D2DDataTransferJob::QueryEventStatus(rtEventStatus_t &status) {
   if (event_ != nullptr) {
     GE_ASSERT_RT_OK(rtEventQueryStatus(event_, &status));
+    return ge::SUCCESS;
   }
   status = RT_EVENT_RECORDED;
   return ge::SUCCESS;

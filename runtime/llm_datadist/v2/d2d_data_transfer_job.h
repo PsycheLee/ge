@@ -34,6 +34,7 @@ class D2DDataTransferJob : public DataTransferJob {
   CommEntity *comm_entity_;
   std::list<HcclOneSideOpDesc> send_tasks_;
   rtEvent_t event_;
+  std::chrono::steady_clock::time_point timeout_point_;
 };
 }  // namespace llm
 #endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_D2D_DATA_TRANSFER_JOB_H_
