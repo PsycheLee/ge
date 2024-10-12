@@ -608,7 +608,7 @@ Status TfMergeWeightQuantFusionPass::HandleCase1(ge::ComputeGraph &graph,
 
 Status TfMergeWeightQuantFusionPass::HandleCase2(ge::ComputeGraph &graph,
                                                  ge::NodePtr &cube_node) const {
-  auto input_nodes = cube_node->GetInAllNodes();
+  auto input_nodes = cube_node->GetInDataNodes();
   if (input_nodes.size() == kInputSize) {
     // [case2]
     if (MergeBias(graph, cube_node, nullptr, input_nodes.at(2), true) != SUCCESS) {
