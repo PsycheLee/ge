@@ -11,6 +11,7 @@
 
 #include <string>
 
+#include "common/plugin/plugin_manager.h"
 #include "graph/opsproto_manager.h"
 #include "common/util/error_manager/error_manager.h"
 #include "common/util/mem_utils.h"
@@ -30,8 +31,6 @@ const char_t *const kSoSuffix = ".so";
 const char_t *const kRt2SoSuffix = "rt2.0.so";
 const char_t *const kCtSoSuffix = "ct.so";
 const char_t *const kRtSoSuffix = "rt.so";
-const char_t *const kOpApiSuffix = "lib64/libopapi.so";
-
 void GetOppSoList(const std::string &opp_so_path, std::vector<std::string> &so_list, bool is_split) {
   if (opp_so_path.find(kBuiltIn) != std::string::npos) {
     // *_ct.so all need to be loaded
@@ -66,14 +65,6 @@ void OppSoManager::LoadOppPackage() const {
     LoadUpgradedOpsProtoSo();
     LoadUpgradedOpMasterSo();
   }
-}
-
-void OppSoManager::LoadOpApiSo() {
-  std::string ops_path;
-  (void)PluginManager::GetOppPath(ops_path);
-  const std::string op_api_path = ops_path + kOpApiSuffix;
-  std::vector<std::string> func_list;
-  (void)plugin_manager_.LoadSo(op_api_path, func_list);
 }
 
 void OppSoManager::LoadOpsProtoSo(bool is_split) const {
