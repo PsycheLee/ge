@@ -122,10 +122,11 @@ TEST_F(FixPipeReluQuantST, conv_relu_quant_02) {
                   CHAIN(NODE("relu")->NODE("add", "Add"));
                   CHAIN(NODE("relu")->NODE("quant2", "AscendQuant")->NODE("out"));
   };
-
   auto geGraph = ToGeGraph(g1);
   auto computeGraph = ToComputeGraph(g1);
   DumpTestGraph(computeGraph);
+  auto conv_node = computeGraph->FindNode("Conv");
+  FixpipeComm::SetFixpipeAbilityAttr(conv_node->GetOpDesc(), FixpipeAbilityType::SupportMultipleOutput);
   FixPipeReluQuantPass m_testpass;
   bool ret = m_testpass.ReadConfig();
   vector<GraphPass *> passes;
@@ -150,6 +151,9 @@ TEST_F(FixPipeReluQuantST, conv_relu_quant_03) {
   for (auto node : computeGraph->GetDirectNode()) {
     if (node->GetName() == "quant2") {
       ge::AttrUtils::SetFloat(node->GetOpDesc(), "scale", -2);
+    }
+    if (node->GetName() == "Conv") {
+      FixpipeComm::SetFixpipeAbilityAttr(node->GetOpDesc(), FixpipeAbilityType::SupportMultipleOutput);
     }
   }
   DumpTestGraph(computeGraph);

@@ -227,10 +227,16 @@ Status FixPipeReluQuantPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping, s
   if (config_relus_.count(relu_node->GetType()) ==0) {
     return NOT_CHANGED;
   }
+  if ((cube_node->GetOutDataNodesSize() > 1 || relu_node->GetOutDataNodesSize() > 1) &&
+      !FixpipeComm::CheckFixpipeAbilityAttr(cube_node->GetOpDesc(), FixpipeAbilityType::SupportMultipleOutput)) {
+    FE_LOGD("Node[%s, %s] does not support fixpipe multiple output.", cube_node->GetNamePtr(), cube_node->GetTypePtr());
+    return NOT_CHANGED;
+  }
   std::shared_ptr<fe::FusionCycleDetector> cycle_detector = nullptr;
   FE_MAKE_SHARED(cycle_detector = std::make_shared<FusionCycleDetector>(), return FAILED);
   cycle_detector->Initialize(graph);
-  if (FixpipeComm::CheckEltwiseCycleExist(cube_node, cycle_detector) || FixpipeComm::CheckEltwiseCycleExist(relu_node, cycle_detector)) {
+  if (FixpipeComm::CheckEltwiseCycleExist(cube_node, cycle_detector) ||
+      FixpipeComm::CheckEltwiseCycleExist(relu_node, cycle_detector)) {
     return NOT_CHANGED;
   }
   return FusionImpl(graph, cube_node, relu_node, new_nodes);

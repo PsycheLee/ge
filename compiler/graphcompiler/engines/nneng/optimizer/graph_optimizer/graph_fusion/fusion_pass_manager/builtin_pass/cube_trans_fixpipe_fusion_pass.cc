@@ -56,7 +56,7 @@ Status CubeTransFixpipeFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapp
     return NOT_CHANGED;
   }
   ge::AttrUtils::SetBool(trans_node->GetOpDesc(), kAttrFakeCubeNode, true);
-  FixPipeNodeInfo cur_head_info(trans_node, trans_node);
+  FixPipeNodeInfo cur_head_info(trans_node);
   cur_head_info.SetIsHeadNode(true);
   cycle_detector_ = ge::GraphUtils::CreateCycleDetector(trans_node->GetOwnerComputeGraph());
   FE_CHECK(cycle_detector_ == nullptr, REPORT_FE_ERROR("[GraphOpt][FixpipePss][Fusion] cycle_detector_ is nullptr."),
