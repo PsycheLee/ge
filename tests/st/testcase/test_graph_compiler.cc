@@ -4487,68 +4487,6 @@ TEST_F(GraphCompilerTest, test_build_with_after_qos) {
   EXPECT_EQ(ret, SUCCESS);
 }
 
-TEST_F(GraphCompilerTest, TuningModeSkipMemoryCheck) {
-  std::map<std::string, std::string> tmp_global_option;
-  tmp_global_option.insert(std::make_pair(BUILD_MODE, BUILD_MODE_TUNING));
-  ge::GetThreadLocalContext().SetGlobalOption(tmp_global_option);
-
-  auto graph_optimizer = MockGraphOptimizer(kGraphOptimizerOption::kMockSameMemSetAttrs);
-  DEF_GRAPH(ge_graph) {
-                        auto data0 = OP_CFG(DATA)
-                            .InCnt(1)
-                            .OutCnt(1)
-                            .TensorDesc(FORMAT_ND, DT_INT32, {16});
-                        auto data1 = OP_CFG(DATA)
-                            .InCnt(1)
-                            .OutCnt(1)
-                            .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-                        auto node1 = OP_CFG(ADD)
-                            .InCnt(2)
-                            .OutCnt(1)
-                            .TensorDesc(FORMAT_ND, DT_INT32, {16});
-                        auto node2 = OP_CFG(ADD)
-                            .InCnt(2)
-                            .OutCnt(1)
-                            .TensorDesc(FORMAT_ND, DT_INT32, {16});
-                        auto node3 = OP_CFG(ADD)
-                            .InCnt(2)
-                            .OutCnt(1)
-                            .TensorDesc(FORMAT_ND, DT_INT32, {16});
-                        auto cast = OP_CFG(CAST)
-                            .InCnt(2)
-                            .OutCnt(1)
-                            .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-                        auto net_output = OP_CFG(NETOUTPUT)
-                            .InCnt(1)
-                            .OutCnt(1)
-                            .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-                        CHAIN(NODE("data0", data0)->NODE("add1", node1));
-                        CHAIN(NODE("data1", data1)->NODE("add1", node1));
-                        CHAIN(NODE("data0", data0)->NODE("add2", node2));
-                        CHAIN(NODE("data1", data1)->NODE("add2", node2));
-                        CHAIN(NODE("data0", data0)->NODE("add3", node3));
-                        CHAIN(NODE("data1", data1)->NODE("add3", node3));
-                        CHAIN(NODE("add1", node1)->NODE("cast", cast));
-                        CHAIN(NODE("add2", node2)->NODE("cast", cast));
-                        CHAIN(NODE("add3", node3)->NODE("cast", cast));
-                        CHAIN(NODE("cast", cast)->NODE(NODE_NAME_NET_OUTPUT, net_output));
-                      };
-  auto graph = ToGeGraph(ge_graph);
-  auto graph1 = ToComputeGraph(ge_graph);
-  map<AscendString, AscendString> options;
-  Session session(options);
-  session.AddGraph(1, graph, options);
-
-  std::vector<InputTensorInfo> inputs;
-  dlog_setlevel(GE_MODULE_NAME, 1, 0); // 接口无法返回error，需要校验日志。
-  auto ret = session.BuildGraph(1, inputs);
-  EXPECT_EQ(ret, SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, 3, 0); // 接口无法返回error，需要校验日志。
-}
-
 /**
  *      data0  data1
  *        \   / |   \

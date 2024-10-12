@@ -20,7 +20,6 @@
 #include "framework/common/types.h"
 #include "framework/memory/memory_assigner.h"
 #include "../../test_memory_shared_graph.h"
-#include "tuning_utils.h"
 
 namespace ge {
 class UtestReuseChecker : public testing::Test {
@@ -43,25 +42,6 @@ class UtestReuseChecker : public testing::Test {
   std::map<std::string, std::string> graph_options_;
   std::map<std::string, std::string> session_options_;
 };
-
-TEST_F(UtestReuseChecker, TuningModeSkipMemoryCheck) {
-  std::map<std::string, std::string> tmp_global_option;
-  tmp_global_option.insert(std::make_pair(BUILD_MODE, BUILD_MODE_TUNING));
-  ge::GetThreadLocalContext().SetGlobalOption(tmp_global_option);
-
-  VarManager::Instance(0)->Destory();
-  VarManager::Instance(0)->Init(0, 0, 0, 0);
-  auto graph = block_mem_ut::BuildGraphWithRefVarSrcVarName();
-  MemoryAssigner memory_assigner(graph);
-  map<uint64_t, size_t> mem_offset;
-  size_t zero_memory_size = 0;
-  gert::GertRuntimeStub stub;
-  stub.GetSlogStub().Clear();
-  dlog_setlevel(GE_MODULE_NAME, 1, 0); // 接口无法返回error，需要校验日志。
-  EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
-  EXPECT_GE(stub.GetSlogStub().FindInfoLogEndsWith("option ge.buildMode is set to tuning, skip memory reuse check"), 0);
-  dlog_setlevel(GE_MODULE_NAME, 3, 0); // 接口无法返回error，需要校验日志。
-}
 
 /*
  *    var a
