@@ -119,9 +119,9 @@ void *LlmMemPool::Alloc(size_t size, int32_t timeout_in_ms) {
 }
 
 std::shared_ptr<void> LlmMemPool::MakeShared(void *addr) {
-  std::shared_ptr<void> tensor(addr, [this](void *addr) {
-    if (addr != nullptr) {
-      Free(addr);
+  std::shared_ptr<void> tensor(addr, [this](void *address) -> void {
+    if (address != nullptr) {
+      Free(address);
     }
   });
   return tensor;

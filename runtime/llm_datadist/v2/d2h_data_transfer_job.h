@@ -90,8 +90,12 @@ class D2HDataTransferClient {
                        int32_t timeout_in_ms = 1000);
  private:
   ge::Status Prepare(const CacheEntry &cache_entry, const CacheKey &cache_key, const PullCacheParam &pull_cache_param);
-  ge::Status GenerateTasks(const CacheEntry &cache_entry, const PullCacheParam &pull_cache_param, const ResponseInfo &response);
-  ge::Status SendRequest(const CacheEntry &cache_entry, const CacheKey &cache_key, const PullCacheParam &pull_cache_param);
+  ge::Status GenerateTasks(const CacheEntry &cache_entry,
+                           const PullCacheParam &pull_cache_param,
+                           const ResponseInfo &response);
+  ge::Status SendRequest(const CacheEntry &cache_entry,
+                         const CacheKey &cache_key,
+                         const PullCacheParam &pull_cache_param) const;
   ge::Status RunTasks();
   void FillRequest(const CacheEntry &cache_entry,
                    const CacheKey &cache_key,

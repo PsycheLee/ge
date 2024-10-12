@@ -15,7 +15,7 @@
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "depends/llm_datadist/src/data_cache_engine_test_helper.h"
 #include "depends/runtime/src/runtime_stub.h"
-
+#include "utils/task_batcher.h"
 
 namespace llm {
 class DataCacheEngineTest : public ::testing::Test {
@@ -860,5 +860,54 @@ TEST_F(DataCacheEngineTest, LlmDataDistV2ApiTest) {
   EXPECT_EQ(llm_data_dist.RemoveCacheKey(cache_key), ge::SUCCESS);
 
   EXPECT_EQ(llm_data_dist.CheckCapacity(1024), ge::SUCCESS);
+}
+
+TEST_F(DataCacheEngineTest, TaskBatcher_Cont) {
+  llm::TaskBatcher generator(10 * 1024 * 1024);
+  std::vector<llm::TransferInfo> transfer_infos(1);
+  transfer_infos[0].buffer_info.block_start_index = 0;
+  transfer_infos[0].buffer_info.buffer_len = 3 * 1024 * 1024;
+  generator.Initialize(8, 1024 * 1024, transfer_infos.size(), transfer_infos.data());
+  std::vector<llm::BufferSlice> buffer_slices;
+  while (true) {
+    EXPECT_NO_THROW(buffer_slices = generator.NextBatch());
+    if (buffer_slices.empty()) {
+      break;
+    }
+    std::cout << "batch start" << std::endl;
+    for (auto &task : buffer_slices) {
+      std::cout << "buffer offset = " << task.buffer_offset
+                << ", data_index = " << task.data_index
+                << ", data_offset = " << task.data_offset
+                << ", data_size = " << task.data_size << std::endl;
+    }
+    std::cout << "batch end" << std::endl;
+  }
+}
+
+TEST_F(DataCacheEngineTest, TaskBatcher_Blocks) {
+  std::vector<llm::TransferInfo> transfer_infos(2);
+  transfer_infos[0].buffer_info.block_start_index = 1;
+  transfer_infos[0].buffer_info.buffer_len = 2 * 128;
+  transfer_infos[1].buffer_info.block_start_index = 4;
+  transfer_infos[1].buffer_info.buffer_len = 3 * 128;
+  llm::TaskBatcher generator(12 * 128);
+  generator.Initialize(8, 128, transfer_infos.size(), transfer_infos.data());
+
+  std::vector<llm::BufferSlice> buffer_slices;
+  while (true) {
+    EXPECT_NO_THROW(buffer_slices = generator.NextBatch());
+    if (buffer_slices.empty()) {
+      break;
+    }
+    std::cout << "batch start" << std::endl;
+    for (auto &task : buffer_slices) {
+      std::cout << "buffer offset = " << task.buffer_offset
+                << ", data_index = " << task.data_index
+                << ", data_offset = " << task.data_offset
+                << ", data_size = " << task.data_size << std::endl;
+    }
+    std::cout << "batch end" << std::endl;
+  }
 }
 }  // namespace llm

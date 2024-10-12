@@ -373,7 +373,7 @@ ge::Status D2HDataTransferClient::GenerateTasks(const CacheEntry &cache_entry,
 
 ge::Status D2HDataTransferClient::SendRequest(const CacheEntry &cache_entry,
                                               const CacheKey &cache_key,
-                                              const PullCacheParam &pull_cache_param) {
+                                              const PullCacheParam &pull_cache_param) const {
   auto fill_req_func =
       [this, &cache_entry, &cache_key, &pull_cache_param](TransferCacheReq &request, uint64_t &size) -> void {
         FillRequest(cache_entry, cache_key, pull_cache_param, request, size);

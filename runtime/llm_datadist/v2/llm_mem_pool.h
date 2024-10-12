@@ -33,8 +33,8 @@ class LlmMemPool {
  private:
   class DisabledDeviceMemAllocator : public gert::DeviceMemAllocator {
    public:
-    gert::BlockAddr Alloc(gert::MemSize size) override;
-    bool Free(ge::MemBlock *addr) override;
+    gert::BlockAddr Alloc(const gert::MemSize size) override;
+    bool Free(ge::MemBlock *const addr) override;
     gert::DeviceId GetDeviceId() const override;
   };
 

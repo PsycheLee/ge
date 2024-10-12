@@ -86,7 +86,7 @@ class CommEntity {
   SendStatisticInfo &GetSendStatisticInfo();
   RecvStatisticInfo &GetRecvStatisticInfo();
   void Dump() const;
-  ge::Status SendRequest(const FillRequestFunc &fill_request_func, rtStream_t stream);
+  ge::Status SendRequest(const FillRequestFunc &fill_request_func, rtStream_t stream) const;
   ge::Status SendResponse(const FillResponseFunc &fill_response_func);
   ge::Status SendResponse(ge::Status status);
   ge::Status GetResponse(const ResponseInfo *&response_info,
