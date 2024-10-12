@@ -287,7 +287,7 @@ Status GeExecutor::Initialize(const std::map<std::string, std::string> &options)
   GE_CHK_STATUS_RET_NOLOG(OpsKernelExecutorManager::GetInstance().Initialize(options));
   InitOpsProtoManager();
   OppSoManager::GetInstance().LoadOppPackage();
-  OppSoManager::GetInstance().LoadOpApiSo();
+
   GE_CHK_STATUS_RET(HostMemManager::Instance().Initialize());
 
   const std::vector<rtMemType_t> mem_type{RT_MEMORY_HBM, RT_MEMORY_P2P_DDR};

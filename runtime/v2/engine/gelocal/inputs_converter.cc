@@ -269,12 +269,13 @@ LowerResult LoweringRefDataNode(const ge::NodePtr &node, const LowerInput &lower
             {return_output_addr}};
   }
   auto lowering_result = LoweringDataNode(node, lower_input);
-
-  // 把refdata的shape和地址保存到global data中，为分配ref node的输出内存做准备
-  auto out_shape = lowering_result.out_shapes[0];
-  auto address = lowering_result.out_addrs[0];
-  auto builder = [&out_shape, &address]() -> std::vector<bg::ValueHolderPtr> { return {out_shape, address}; };
-  lower_input.global_data->GetOrCreateUniqueValueHolder(node->GetName(), builder);
+  if (lowering_result.result.IsSuccess()) {
+    // 把refdata的shape和地址保存到global data中，为分配ref node的输出内存做准备
+    auto out_shape = lowering_result.out_shapes[0];
+    auto address = lowering_result.out_addrs[0];
+    auto builder = [&out_shape, &address]() -> std::vector<bg::ValueHolderPtr> { return {out_shape, address}; };
+    lower_input.global_data->GetOrCreateUniqueValueHolder(node->GetName(), builder);
+  }
   return lowering_result;
 }
 

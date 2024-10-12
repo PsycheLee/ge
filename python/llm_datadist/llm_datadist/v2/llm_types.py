@@ -151,14 +151,14 @@ class Cache(object):
     def __init__(self,
                  cache_id: int,
                  cache_desc: CacheDesc,
-                 device_tensor_addrs: List[int],
+                 tensor_addrs: List[int],
                  cache_manager,
                  is_registered,
                  is_blocks_cache
                  ):
         self._cache_id = cache_id
         self._cache_desc = cache_desc
-        self._device_tensor_addrs = device_tensor_addrs
+        self._tensor_addrs = tensor_addrs
         self._valid = True
         self._cache_manager = cache_manager
         self._is_registered = is_registered
@@ -182,15 +182,15 @@ class Cache(object):
         return cls(-1, cache_desc, addrs, None, False, True)
 
     @property
-    def device_tensor_addrs(self) -> List[int]:
-        return self._device_tensor_addrs
+    def tensor_addrs(self) -> List[int]:
+        return self._tensor_addrs
 
     @property
     def is_blocks_cache(self):
         return self._is_blocks_cache
 
     def __str__(self):
-        return (f'Cache(cache_id = {self._cache_id}, device_tensor_addrs = {len(self._device_tensor_addrs)}, '
+        return (f'Cache(cache_id = {self._cache_id}, device_tensor_addrs = {len(self._tensor_addrs)}, '
                 f'is_blocks_cache = {self._is_blocks_cache})')
 
 

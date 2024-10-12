@@ -1496,6 +1496,7 @@ TEST_F(UtestFftsPlusTaskInfo, sucess_ffts_plus_task_info_hardware_mixaicaiv_ctx_
   mixctxdef->add_task_addr(std::numeric_limits<uint64_t>::max());
   TaskRunParam task_run_param = {};
   EXPECT_EQ(task_info.ParseTaskRunParam(task_def, &davinci_model, task_run_param), SUCCESS);
+
   PisToArgs args;
   g_arg_len = task_run_param.args_descs[0U].args_len;
   rtMalloc(&g_dev, g_arg_len, RT_MEMORY_HBM, GE_MODULE_NAME_U16);

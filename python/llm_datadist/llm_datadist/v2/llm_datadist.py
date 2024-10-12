@@ -302,25 +302,26 @@ class LLMDataDist(object):
                        '{0} is not supported when llm.EnableCacheManager is configured.',
                        func_name)
 
-    def link(self, cluster2rank: Dict[int, int], rank_table: str) -> int:
+    def link(self, cluster_rank_info: Dict[int, int], rank_table: str) -> int:
         """
-        :param cluster2rank:
+        :param cluster_rank_info:
         :param rank_table:
         :return: comm id
         """
         self._check_is_cache_mgr_mode('link')
-        check_isinstance("cluster2rank", cluster2rank, dict)
-        check_dict("cluster2rank", cluster2rank, int, int)
+        check_isinstance("cluster_rank_info", cluster_rank_info, dict)
+        check_dict("cluster_rank_info", cluster_rank_info, int, int)
         check_isinstance("rank_table", rank_table, str)
-        ranks = list(cluster2rank.values())
+        ranks = list(cluster_rank_info.values())
         raise_if_false(len(ranks) > 1, "cluster num must be bigger than 1.")
         ranks_copy = copy.copy(ranks)
         ranks_copy.sort()
-        raise_if_false(ranks == ranks_copy, "rank in cluster2rank must be ordered")
-        cluster_ids = list(cluster2rank.keys())
-        raise_if_false(len(cluster_ids) == len(set(cluster_ids)), "cluster id in cluster2rank can not be dumplicated.")
-        ret, comm_id = self._llm_datadist.link(cluster2rank, rank_table)
-        handle_llm_status(ret, '[link]', cluster2rank)
+        raise_if_false(ranks == ranks_copy, "rank in cluster_rank_info must be ordered")
+        cluster_ids = list(cluster_rank_info.keys())
+        raise_if_false(len(cluster_ids) == len(set(cluster_ids)),
+                       "cluster id in cluster_rank_info can not be dumplicated.")
+        ret, comm_id = self._llm_datadist.link(cluster_rank_info, rank_table)
+        handle_llm_status(ret, '[link]', cluster_rank_info)
         self.cache_manager.set_is_call_linked()
         return comm_id
 

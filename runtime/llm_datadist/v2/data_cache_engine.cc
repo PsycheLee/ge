@@ -353,7 +353,6 @@ ge::Status DataCacheEngine::InitializeMemoryPool(const std::map<ge::AscendString
     GELOGE(ge::LLM_PARAM_INVALID, "Failed to parse memory pool config: \"%s\", exception = %s", json_str.c_str(), e.what());
     return ge::LLM_PARAM_INVALID;
   }
-
   gert::ScalableConfig config{};
   config.page_idem_num = page_shift;
   config.page_mem_size_total_threshold = npu_pool_size_;
@@ -366,6 +365,7 @@ ge::Status DataCacheEngine::InitializeMemoryPool(const std::map<ge::AscendString
   GE_CHK_STATUS(
       comm_entity_manager_->RegisterCommMemAddr(npu_pool_memory_, npu_pool_size_, HcclMemType::HCCL_MEM_TYPE_DEVICE));
   cache_manager_->SetLlmMemPool(npu_mem_pool_.get());
+  GELOGI("memory_size = %lu B, page_shift = %zu, page_size = %lu B", npu_pool_size_, page_shift, (1UL << page_shift));
   return ge::SUCCESS;
 }
 

@@ -64,6 +64,14 @@ LlmMemPool::~LlmMemPool() {
 }
 
 ge::Status LlmMemPool::Initialize(void *base_addr, size_t size) {
+  constexpr size_t kMinPageShift = 10;
+  constexpr size_t kMaxPageShift = 30;
+  const auto page_shift = scalable_allocator_.GetScalableConfig().page_idem_num;
+  GE_CHK_BOOL_RET_STATUS(((page_shift >= kMinPageShift) && (page_shift <= kMaxPageShift)), ge::LLM_PARAM_INVALID,
+                         "page_shift (%zu) out of range: [10, 31)", page_shift);
+  GE_CHK_BOOL_RET_STATUS((1UL << page_shift) <= size, ge::LLM_PARAM_INVALID,
+                         "Check page_size <= memory_size failed, page_shift = %zu, page_size = %zu, memory_size = %lu",
+                         page_shift, (1UL << page_shift), size);
   allocator_.SetScalableAllocator(&scalable_allocator_);
   GE_CHK_STATUS_RET(scalable_allocator_.InitFixSizedAllocator(allocator_, base_addr, size));
   return ge::SUCCESS;

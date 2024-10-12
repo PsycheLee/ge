@@ -347,7 +347,9 @@ bool PassUtils::IsOptimizationDisabled(const std::set<std::string> &disabled_opt
   if (!disabled_optimizations.empty() && (disabled_optimizations.find(raw_name) != disabled_optimizations.cend())) {
     return true;
   }
-
-  return !PassOptionUtils::IsPassEnable(raw_name);
+  // 判断pass是否使能，若pass未注册，CheckIsPassEnabled返回非零值，pass不使能
+  bool is_enabled = false;
+  (void)PassOptionUtils::CheckIsPassEnabled(raw_name, is_enabled);
+  return !is_enabled;
 }
 }  // namespace ge

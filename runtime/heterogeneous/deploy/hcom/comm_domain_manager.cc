@@ -34,8 +34,8 @@ static void to_json(nlohmann::json &j, const CommDomainRank &p) {
   if (p.is_event_related && p.device_id == "-1") {
     j = nlohmann::json{{"rank_id", p.rank_id}, {"device_id", p.device_id}};
   } else if (p.is_support_super_device_id) {
-    j = nlohmann::json{{"rank_id", p.rank_id}, {"device_id", p.device_id}, {"super_device_id", p.super_device_id},
-                       {"port", p.port}, {"rank_ip", p.rank_ip}};
+    j = nlohmann::json{{"rank_id", p.rank_id}, {"device_id", p.device_id}, {"sdid", p.super_device_id},
+                       {"port", p.port}, {"rank_ip", p.rank_ip}, {"bind_device_id", "0"}};
   } else {
     j = nlohmann::json{{"rank_id", p.rank_id}, {"device_id", p.device_id}, {"port", p.port}, {"rank_ip", p.rank_ip}};
   }
@@ -43,7 +43,7 @@ static void to_json(nlohmann::json &j, const CommDomainRank &p) {
 
 static void to_json(nlohmann::json &j, const CommDomainNode &p) {
   if (!p.server_id.empty()) {
-    j = nlohmann::json{{"server_id", p.server_id}, {"node_addr", p.node_addr}, {"device", p.ranks}};
+    j = nlohmann::json{{"server_id", p.server_id}, {"node_addr", p.node_addr}, {"ranks", p.ranks}};
   } else {
     j = nlohmann::json{{"node_addr", p.node_addr}, {"ranks", p.ranks}};
   }
@@ -52,9 +52,10 @@ static void to_json(nlohmann::json &j, const CommDomainNode &p) {
 static void to_json(nlohmann::json &j, const CommDomainRankTable &p) {
   if (p.version == "1.2") {
     j = nlohmann::json{{"collective_id", p.collective_id},
-                       {"server_list", p.nodes},
+                       {"node_list", p.nodes},
                        {"status", p.status},
-                       {"version", p.version}};
+                       {"version", "1.1"},
+                       {"heterog_sub_version", p.version}};
   } else {
     j = nlohmann::json{{"collective_id", p.collective_id},
                        {"node_list", p.nodes},
