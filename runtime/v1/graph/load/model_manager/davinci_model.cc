@@ -394,8 +394,8 @@ Status DavinciModel::InitWeightMem(const uintptr_t mem_ptr, const uintptr_t weig
     const std::vector<std::string> key{"reason"};
     const std::vector<std::string> val{reason};
     REPORT_INPUT_ERROR("E19025", key, val);
-    GELOGE(FAILED, "[Check][Param] Invalid mem param. %s", reason.c_str());
-    return FAILED;
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Param] Invalid mem param. %s", reason.c_str());
+    return ACL_ERROR_GE_PARAM_INVALID;
   }
 
   weights_mem_base_ = mem_ptr;
@@ -478,11 +478,11 @@ Status DavinciModel::InitFeatureMapAndP2PMem(const uintptr_t mem_ptr, const size
   if ((mem_ptr != 0U) && (mem_size + fixed_mem_size_ < required_minimum_size)) {
     REPORT_INNER_ERROR("E19999", "Param mem_ptr is nullptr or mem_size:%zu + fixed_size:%zu < ge_model.mem_size:%zu, "
                        "model_id:%u, check invalid", mem_size, fixed_mem_size_, required_minimum_size, model_id_);
-    GELOGE(PARAM_INVALID,
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID,
            "[Check][Param] Invalid mem param: mem_size=%zu, fixed_mem_size=%zu, required_minimum_size=%zu, "
            "model_id:%u.", mem_size, fixed_mem_size_, required_minimum_size, model_id_);
 
-    return PARAM_INVALID;
+    return ACL_ERROR_GE_PARAM_INVALID;
   }
 
   mem_base_ = mem_ptr;

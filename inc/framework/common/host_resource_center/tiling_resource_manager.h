@@ -61,7 +61,7 @@ class TilingResourceManager : public HostResourceManager {
   static TilingId GenTilingId(const OpDesc &op_desc, const TilingResourceType tiling_type);
   std::unordered_map<TilingId, std::shared_ptr<HostResource>> key_to_resources_;
   std::unordered_map<const optiling::utils::OpRunInfo *, std::vector<TilingId>> resource_to_keys_;
-  uint64_t use_op_id_as_key_{false};
+  bool use_op_id_as_key_{false};
 };
 }  // namespace ge
 

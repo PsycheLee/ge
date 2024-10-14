@@ -364,6 +364,9 @@ struct RtKernelLaunchArgsEx {
   const IoArgsInfo &GetIoArgsInfo() const {
     return io_args_info_;
   }
+  size_t GetWorkspaceCap() const {
+    return node_desc_.workspace_cap;
+  }
  private:
   static bool CalcTotalSize(const ComputeNodeDesc &node_desc, const ArgsInfosDesc &args_info_desc, ArgsDesc &args_desc,
                             size_t &total_size);

@@ -39,7 +39,7 @@ bool CacheManager::GetCacheEntry(const int64_t cache_id, CacheEntry &cache_entry
   return success;
 }
 
-bool CacheManager::GetCacheEntry(const DataCacheKey &cache_key, const bool is_prefix, CacheEntry &cache_entry) const {
+bool CacheManager::GetCacheEntry(const DataCacheKey &cache_key, bool is_prefix, CacheEntry &cache_entry) const {
   std::lock_guard<std::mutex> lk(mu_);
   auto &cache_key_to_id = is_prefix ? prefix_key_to_id_ : cache_key_to_id_;
   const auto iter = cache_key_to_id.find(cache_key);
@@ -347,12 +347,12 @@ ge::Status CacheManager::CheckCopyParams(const CacheEntry &src_cache_entry,
   const auto src_batch_size = src_cache_entry.batch_size;
   GE_CHK_BOOL_RET_STATUS(copy_cache_param.src_batch_index < src_batch_size,
                          ge::LLM_PARAM_INVALID,
-                         "src_batch_index (%d) out of range [0, %u)",
+                         "src_batch_index (%u) out of range [0, %u)",
                          copy_cache_param.src_batch_index, src_batch_size);
   const auto dst_batch_size = dst_cache_entry.batch_size;
   GE_CHK_BOOL_RET_STATUS(copy_cache_param.dst_batch_index < dst_batch_size,
                          ge::LLM_PARAM_INVALID,
-                         "dst_batch_index (%d) out of range [0, %u)",
+                         "dst_batch_index (%u) out of range [0, %u)",
                          copy_cache_param.dst_batch_index, dst_batch_size);
   if (copy_cache_param.offset > 0) {
     GE_CHK_BOOL_RET_STATUS(copy_cache_param.offset < src_cache_entry.stride,

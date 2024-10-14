@@ -40,7 +40,7 @@ const HostResource *TilingResourceManager::GetResource(const std::shared_ptr<Att
   (void)AttrUtils::GetListInt(op_desc, kOpTilingId, tiling_ids);
   for (int64_t tiling_id : tiling_ids) {
     const auto iter = key_to_resources_.find(tiling_id);
-    int64_t type_flag = static_cast<int64_t>((tiling_id >> kBit8Shift) & kBit8Mask);
+    int64_t type_flag = static_cast<int64_t>((static_cast<uint64_t>(tiling_id) >> kBit8Shift) & kBit8Mask);
     if ((iter != key_to_resources_.end()) && (type_flag == type)) {
       return iter->second.get();
     }

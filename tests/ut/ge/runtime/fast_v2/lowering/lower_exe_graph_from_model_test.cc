@@ -128,7 +128,7 @@ TEST_F(LowerExeGraphFromModelUT, LowerFromGeModel) {
   std::map<std::string, size_t> expect_init_graph_nodes{{"AllocLaunchArg", 7},
                                                         {"AssignWeightMemory", 3},
                                                         {"BuildTensor", 2},
-                                                        {"Const", 156},
+                                                        {"Const", 163},
                                                         {"ConstData", 3},
                                                         {"Data", 4},
                                                         {"CreateL1Allocator", 1},
@@ -161,7 +161,7 @@ TEST_F(LowerExeGraphFromModelUT, LowerFromGeModel) {
                                                         {"FreeBatchHbm", 7},
                                                         {"FreeMemory", 17},
                                                         {"InferShape", 9},
-                                                        {"InnerData", 90},
+                                                        {"InnerData", 97},
                                                         {"LaunchKernelWithFlag", 7},
                                                         {"CopyFlowLaunch", 3},
                                                         {"OutputData", 1},
@@ -170,7 +170,8 @@ TEST_F(LowerExeGraphFromModelUT, LowerFromGeModel) {
                                                         {"SelectL1Allocator", 1},
                                                         {"SelectL2Allocator", 1},
                                                         {"SplitTensor", 3},
-                                                        {"Tiling", 7}};
+                                                        {"Tiling", 7},
+                                                        {"TilingAppendWorkspace", 7}};
   EXPECT_EQ(GetNodeTypesToNum(main_graph), expect_main_graph_nodes)
             << PrintNodesDetail("Check main graph failed: ", GetNodeTypesToNum(main_graph), expect_main_graph_nodes);
 

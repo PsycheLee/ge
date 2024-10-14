@@ -217,19 +217,17 @@ ge::Status DataCacheEngine::SendCacheInfoToRemote(const EntityPtr &entity) {
   int8_t *local_flag_ptr = ge::PtrToPtr<void, int8_t>(entity_info.send_buffer_req_flag_ptr);
   *local_flag_ptr = 1;
   // put reqinfo
-  HcclOneSideOpDesc cache_info_hccl_desc{entity_info.send_buffer_req_ptr, entity_info.remote_req_ptr, request_size,
-                                         HCCL_DATA_TYPE_INT8};
-  auto ret = HcclAdapter::GetInstance().HcclBatchPut(entity->GetComm(), entity->GetRankId(), &cache_info_hccl_desc,
-                                                     kDefaultNum, req_stream_);
-  GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS, ge::FAILED, "put cache info to remote_cluster[%lu] failed",
-                         entity->GetClusterId());
+  std::vector<HcclOneSideOpDesc> cache_info_hccl_desc{HcclOneSideOpDesc{
+      entity_info.send_buffer_req_ptr, entity_info.remote_req_ptr, request_size, HCCL_DATA_TYPE_INT8}};
+  GE_CHK_STATUS_RET(entity->BatchPutAsync(cache_info_hccl_desc, req_stream_),
+                    "put cache info to remote_cluster[%lu] failed", entity->GetClusterId());
+
   // put flag
-  HcclOneSideOpDesc flag_hccl_desc{entity_info.send_buffer_req_flag_ptr, entity_info.remote_flag_ptr, sizeof(int8_t),
-                                   HCCL_DATA_TYPE_INT8};
-  ret = HcclAdapter::GetInstance().HcclBatchPut(entity->GetComm(), entity->GetRankId(), &flag_hccl_desc, kDefaultNum,
-                                                req_stream_);
-  GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS, ge::FAILED, "put cache info flag to remote_cluster[%lu] failed",
-                         entity->GetClusterId());
+  std::vector<HcclOneSideOpDesc> flag_hccl_desc{HcclOneSideOpDesc{
+      entity_info.send_buffer_req_flag_ptr, entity_info.remote_flag_ptr, sizeof(int8_t), HCCL_DATA_TYPE_INT8}};
+  GE_CHK_STATUS_RET(entity->BatchPutAsync(flag_hccl_desc, req_stream_),
+                    "put cache info flag to remote_cluster[%lu] failed", entity->GetClusterId());
+
   auto &send_statistic_info = entity->GetSendStatisticInfo();
   send_statistic_info.req_info_put_times++;
   return ge::SUCCESS;
