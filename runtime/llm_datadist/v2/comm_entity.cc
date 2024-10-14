@@ -254,7 +254,7 @@ void CommEntity::Dump() const {
       recv_statistic_info_.req_info_get_times, recv_statistic_info_.sync_flag_get_times);
 }
 
-ge::Status CommEntity::SendRequest(const FillRequestFunc &fill_request_func, rtStream_t stream) const {
+ge::Status CommEntity::SendRequest(const FillRequestFunc &fill_request_func, rtStream_t stream) {
   uint64_t req_size = 0U;
   auto &req_info = *ge::PtrToPtr<void, TransferCacheReq>(info_.send_buffer_req_ptr);
   fill_request_func(req_info, req_size);
