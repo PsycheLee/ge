@@ -184,7 +184,7 @@ bool FixPipePass::JudgeCachePass(const FixPipeNodeInfo &node, stack<uint32_t> &i
   FE_LOGD("JudgeCachePass  cur_index= %d", cur_index);
   bool find_flag = false;
   if (index.empty() && node.GetIsHeadNode() &&
-      FixpipeComm::GetFixpipeCubeType(node.GetCubeNode()) != FixpipeCubeType::NotCube) {
+      FixpipeComm::GetFixpipeCubeType(node.GetNode()) != FixpipeCubeType::NotCube) {
     ret_index = 0;
     FE_LOGD("JudgeCachePass is headcubenode node = %s type = %s", node.GetNode()->GetName().c_str(),
             node.GetNode()->GetType().c_str());
