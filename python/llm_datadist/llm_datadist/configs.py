@@ -203,6 +203,7 @@ class LlmConfig(object):
             self._options["llm.listenIpInfo"] = str(self.listen_ip_info)
         if self.device_id is not None:
             self._options["ge.exec.deviceId"] = str(self.device_id)
+            self._options["ge.session_device_id"] = str(self.device_id)
         if self.sync_kv_timeout is not None:
             self._options["llm.SyncKvCacheWaitTime"] = str(self.sync_kv_timeout)
         if self.hcom_cluster_config:
