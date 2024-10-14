@@ -296,9 +296,9 @@ class CacheManager(object):
         cache_keys = [pack_block_cache_key(blocks_cache_key)] if blocks_cache_key is not None else []
         ret, cache_id_and_addr = self._llm_datadist.register_cache(pack_cache_desc(cache_desc), addrs,
                                                                    cache_keys)
-        handle_llm_status(ret, '[register_cache]', cache_desc)
+        handle_llm_status(ret, '[register_blocks_cache]', cache_desc)
         cache = Cache(cache_id_and_addr[0], cache_desc, cache_id_and_addr[1][0], self, True, True)
-        log.info('[register_cache] success, cache_id = %d', cache.cache_id)
+        log.info('[register_blocks_cache] success, cache_id = %d', cache.cache_id)
         return cache
 
     def remove_cache_key(self, cache_key: CacheKey) -> None:
