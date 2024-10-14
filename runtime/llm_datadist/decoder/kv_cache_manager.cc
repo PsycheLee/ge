@@ -13,7 +13,7 @@
 namespace llm {
 namespace {
 constexpr uint32_t kGraphId = 0U;
-constexpr int32_t kMergeKvTimeoutInMills = 1000;
+constexpr int32_t kMergeKvTimeoutInMills = 3000;
 constexpr int32_t kEstimatedKvPullTimeInMs = 30;
 constexpr int32_t kMillsToMicros = 1000;
 }  // namespace
