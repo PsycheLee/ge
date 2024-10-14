@@ -45,7 +45,6 @@ void OpFactory::RegisterCreator(const std::string &type, const OP_CREATOR_FUNC &
 
   op_creator_map_[type] = func;
   all_ops_.emplace_back(type);
-  GELOGI("Register creator for %s.", type.c_str());
 }
 }  // namespace ge_local
 }  // namespace ge

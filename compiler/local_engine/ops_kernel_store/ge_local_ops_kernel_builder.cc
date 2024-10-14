@@ -31,8 +31,7 @@ using CalcOpParamCall = std::function<graphStatus(const Node &node)>;
 std::map<std::string, CalcOpParamCall> GeLocalOpsKernelBuilder::calc_op_param_call = {
   {PHONYCONCAT, GeLocalOpsKernelBuilderCalcOpParam::CalcPhonyConcatNodeOffset},
   {PHONYSPLIT, GeLocalOpsKernelBuilderCalcOpParam::CalcPhonySplitNodeOffset},
-  {"Bitcast", GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput},
-  {"Flatten", GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput}
+  {"Bitcast", GeLocalOpsKernelBuilderCalcOpParam::CalcBitcastNodeOffset}
 };
 
 namespace {
@@ -179,9 +178,11 @@ Status GeLocalOpsKernelBuilder::CalcOpRunningParam(Node &node) {
              TypeUtils::DataTypeToSerialString(data_type).c_str(), output_mem_size);
       return FAILED;
     }
-    GELOGD("Calc op[%s:%s] out[%zu] mem size is %ld, format=%s, data_type=%s.", node_name.c_str(), node_type.c_str(), i,
-           output_mem_size, TypeUtils::FormatToSerialString(format).c_str(),
-           TypeUtils::DataTypeToSerialString(data_type).c_str());
+    GELOGD(
+        "Calc op[%s:%s] out[%zu] mem size is %ld,"
+        " format=%s, data_type=%s.",
+        node_name.c_str(), node_type.c_str(), i, output_mem_size, TypeUtils::FormatToSerialString(format).c_str(),
+        TypeUtils::DataTypeToSerialString(data_type).c_str());
 
     TensorUtils::SetSize(output_tensor, output_mem_size);
 
@@ -204,7 +205,7 @@ Status GeLocalOpsKernelBuilder::CalcOpRunningParam(Node &node) {
                       "[Call]calc_op_param_call faild, node name: %s, node type: %s.",
                       node_name.c_str(), node_type.c_str());
   }
-
+  
   GELOGD("Calc op[%s:%s] running param success.", node_name.c_str(), node_type.c_str());
   return SUCCESS;
 }
@@ -224,7 +225,7 @@ Status GeLocalOpsKernelBuilder::GenerateTask(const Node &node, RunContext &conte
       return SUCCESS;
     }
   }
-
+ 
   std::string name = node.GetName();
   std::string type = node.GetType();
   GELOGD("Ge local generate task for node:%s(%s) begin, tasks.size()=%zu.", name.c_str(), type.c_str(), tasks.size());
