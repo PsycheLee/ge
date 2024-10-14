@@ -18,6 +18,7 @@
 #include "common/dump/dump_manager.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "hybrid/model/hybrid_model_builder.h"
+#include "executor/cpu_id_resource_manager.h"
 #include "macro_utils/dt_public_unscope.h"
 
 #include "graph/build/graph_builder.h"
@@ -446,5 +447,13 @@ TEST_F(PsModelExecutorTest, ExecuteDirectly_FAILED) {
   EXPECT_EQ(executor.num_inputs_, 0);
   EXPECT_EQ(executor.ExecuteDirectly(root_model), SUCCESS);
   executor.Finalize();
+}
+
+TEST_F(PsModelExecutorTest, TestCreateStreamId) {
+  uint32_t stream_id = 0;
+  EXPECT_EQ(CpuIdResourceManager::GetInstance().GenerateAicpuStreamId(stream_id), SUCCESS);
+  CpuIdResourceManager::GetInstance().streams_ = std::vector<bool>(kMaxStreamId, true);
+  EXPECT_EQ(CpuIdResourceManager::GetInstance().GenerateAicpuStreamId(stream_id), FAILED);
+  CpuIdResourceManager::GetInstance().streams_ = std::vector<bool>(kMaxStreamId, false);
 }
 }  // namespace ge
