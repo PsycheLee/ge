@@ -1727,6 +1727,156 @@ ComputeGraphPtr BuildPhonyConcatCascated() {
   return root_graph;
 }
 
+//                        g
+//                       /
+//          a   b   c   d (output ref input)
+//           \ /     \ /       abcde output shape: [1,1,48,448]
+//           pc1  e  pc2
+//[1,2,48,448]\   |  / [1,2,48,448]
+//               pc3
+//                |  [1,5,48,448]
+//                f
+//                |
+//             netoutput
+//
+ComputeGraphPtr BuildPhonyConcatCascatedConnectRefNode() {
+  auto builder = block_mem_ut::GraphBuilder("root_graph");
+  const auto &a = builder.AddNode("a", ADD, 1, 1, 1, {1, 1, 48, 448});
+  const auto &b = builder.AddNode("b", ADD, 1, 1, 1, {1, 1, 48, 448});
+  const auto &pc1 = builder.AddNode("pc1", "PhonyConcat", 2, 1, 1, {1, 2, 48, 448});
+
+  const auto &g = builder.AddNode("g", ADD, 1, 1, 1, {1, 1, 48, 448});
+  const auto &c = builder.AddNode("c", ADD, 1, 1, 1, {1, 1, 48, 448});
+  const auto &d = builder.AddNode("d", ADD, 1, 1, 1, {1, 1, 48, 448});
+  const auto &pc2 = builder.AddNode("pc2", "PhonyConcat", 2, 1, 1, {1, 2, 48, 448});
+
+  const auto &e = builder.AddNode("e", ADD, 1, 1, 1, {1, 1, 48, 448});
+  const auto &pc3 = builder.AddNode("pc3", "PhonyConcat", 3, 1, 1, {1, 5, 48, 448});
+  const auto &f = builder.AddNode("f", ADD, 1, 1, 1, {1, 1, 48, 448});
+  const auto &netoutput = builder.AddNode("partitioncall_0_netoutput", NETOUTPUT, 1, 0, 1, {1, 1, 48, 448});
+
+  AttrUtils::SetBool(d->GetOpDescBarePtr(), ATTR_NAME_REFERENCE, true);
+  d->GetOpDescBarePtr()->MutableAllInputName() = {{"x", 0}, {"y", 1}};
+
+  int64_t mem_size = 0;
+  BlockMemAssigner::GetTensorSize(*a->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  mem_size -= 32;
+  std::vector<int64_t> offsets_of_fusion = {mem_size};
+  AttrUtils::SetListInt(a->GetOpDescBarePtr(), ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION, offsets_of_fusion);
+  AttrUtils::SetListInt(b->GetOpDescBarePtr(), ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION, offsets_of_fusion);
+  AttrUtils::SetListInt(e->GetOpDescBarePtr(), ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION, offsets_of_fusion);
+  AttrUtils::SetListInt(c->GetOpDescBarePtr(), ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION, offsets_of_fusion);
+  AttrUtils::SetListInt(d->GetOpDescBarePtr(), ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION, offsets_of_fusion);
+
+  TensorUtils::SetSize(*pc1->GetOpDescBarePtr()->MutableOutputDesc(0), 5 * mem_size);
+  TensorUtils::SetSize(*pc2->GetOpDescBarePtr()->MutableOutputDesc(0), 5 * mem_size);
+  TensorUtils::SetSize(*pc3->GetOpDescBarePtr()->MutableOutputDesc(0), 5 * mem_size);
+
+  builder.AddDataEdge(a, 0, pc1, 0);
+  builder.AddDataEdge(b, 0, pc1, 1);
+  builder.AddDataEdge(pc1, 0, pc3, 0);
+
+  builder.AddDataEdge(e, 0, pc3, 1);
+
+  builder.AddDataEdge(g, 0, d, 0);
+  builder.AddDataEdge(c, 0, pc2, 0);
+  builder.AddDataEdge(d, 0, pc2, 1);
+  builder.AddDataEdge(pc2, 0, pc3, 2);
+
+  builder.AddDataEdge(pc3, 0, f, 0);
+  builder.AddDataEdge(f, 0, netoutput, 0);
+
+  (void)AttrUtils::SetBool(pc1->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+  (void)AttrUtils::SetBool(pc1->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
+  (void)AttrUtils::SetBool(pc1->GetOpDesc(), ATTR_NAME_NOTASK, true);
+  (void)ge::AttrUtils::SetInt(pc1->GetOpDesc(), ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
+
+  (void)AttrUtils::SetBool(pc2->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+  (void)AttrUtils::SetBool(pc2->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
+  (void)AttrUtils::SetBool(pc2->GetOpDesc(), ATTR_NAME_NOTASK, true);
+  (void)ge::AttrUtils::SetInt(pc2->GetOpDesc(), ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
+
+  (void)AttrUtils::SetBool(pc3->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+  (void)AttrUtils::SetBool(pc3->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
+  (void)AttrUtils::SetBool(pc3->GetOpDesc(), ATTR_NAME_NOTASK, true);
+  (void)ge::AttrUtils::SetInt(pc3->GetOpDesc(), ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
+
+  const auto &root_graph = builder.GetGraph();
+
+  root_graph->TopologicalSorting();
+  return root_graph;
+}
+
+/*
+ *         data       mem_set
+ *          |        /  /(ctrl)
+ *   data scatter_nd   /
+ *      \  /          /
+ *      RefNode+-----+
+ *        |
+ *     netoutput
+ */
+ComputeGraphPtr AtomicNodeConnectRefNodeConnectNetoutput() {
+  DEF_GRAPH(graph) {
+                     auto atomic_memset = OP_CFG(MEMSET)
+                         .InCnt(0)
+                         .OutCnt(0);
+
+                     auto scatter_nd = OP_CFG("AtomicNode")
+                         .InCnt(1)
+                         .OutCnt(1)
+                         .TensorDesc(FORMAT_ND, DT_INT32, {16, 448});
+
+                     auto ref_node = OP_CFG("RefNode")
+                         .Attr(ATTR_NAME_REFERENCE, true)
+                         .InNames({"x, y"})
+                         .OutNames({"x"})
+                         .InCnt(2)
+                         .OutCnt(1)
+                         .TensorDesc(FORMAT_ND, DT_INT32, {16, 224});
+
+                     auto net_output = OP_CFG(NETOUTPUT)
+                         .InCnt(1)
+                         .OutCnt(0)
+                         .TensorDesc(FORMAT_ND, DT_INT32, {16, 224});
+
+                     CHAIN(NODE("mem_set", atomic_memset)->Ctrl()->NODE("scatter_nd", scatter_nd)->NODE("ref_node", ref_node)->NODE("netoutput", net_output));
+                     CHAIN(NODE("data", DATA)->NODE("ref_node", ref_node));
+                     CHAIN(NODE("mem_set", atomic_memset)->Ctrl()->NODE("ref_node", ref_node));
+                   };
+  auto root_graph = ToComputeGraph(graph);
+  auto ref_node = root_graph->FindNode("ref_node");
+  AttrUtils::SetBool(ref_node->GetOpDescBarePtr(), ATTR_NAME_REFERENCE, true);
+  ref_node->GetOpDescBarePtr()->MutableAllInputName() = {{"x", 0}, {"y", 1}};
+
+  auto atomic_node = root_graph->FindNode("scatter_nd");
+  std::vector<int32_t> data_list = {ge::DataType::DT_INT16};
+  std::vector<int32_t> int_list = {0x1};
+  std::vector<float32_t> float_list = {};
+  (void) AttrUtils::SetListInt(atomic_node->GetOpDesc(), "tbe_op_atomic_dtypes", data_list);
+  (void) AttrUtils::SetListInt(atomic_node->GetOpDesc(), "tbe_op_atomic_int64_values", int_list);
+  (void) AttrUtils::SetListFloat(atomic_node->GetOpDesc(), "tbe_op_atomic_float_values", float_list);
+
+  EXPECT_EQ(AttrUtils::SetBool(atomic_node->GetOpDesc(), ATOMIC_ATTR_IS_ATOMIC_NODE, true), true);
+  EXPECT_EQ(AttrUtils::SetListInt(atomic_node->GetOpDesc(), ATOMIC_ATTR_OUTPUT_INDEX, {0}), true);
+  for (auto &node : root_graph->GetAllNodes()) {
+    for (auto &input_name : node->GetOpDesc()->GetAllInputNames()) {
+      auto input = node->GetOpDesc()->MutableInputDesc(input_name);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(input->GetShape(), input->GetFormat(), input->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*input, tensor_size);
+    }
+    auto out_size = node->GetOpDesc()->GetAllOutputsDescSize();
+    for (int32_t id = 0; id < static_cast<int32_t>(out_size); id++) {
+      auto output = node->GetOpDesc()->MutableOutputDesc(id);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(output->GetShape(), output->GetFormat(), output->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*output, tensor_size);
+    }
+  }
+  root_graph->TopologicalSorting();
+  return root_graph;
+}
 //          a
 //          |
 //          b   c

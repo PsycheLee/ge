@@ -323,6 +323,20 @@ bool IsDynamicShapeStaticSubGraph(const ge::ComputeGraphPtr &graph) {
   }
   return false;
 }
+
+bool NeedUpdateReverse(const std::vector<ge::NodePtr> &nodes_stack,
+                       const std::map<ge::NodePtr, uint32_t> &node_2_continuous_type) {
+  if (!nodes_stack.empty()) {
+    std::map<ge::NodePtr, uint32_t>::const_iterator iter = node_2_continuous_type.find(nodes_stack.back());
+    if (iter != node_2_continuous_type.cend()) {
+      if (((iter->second & ContinuousType::kTypeInput) != 0) ||
+          ((iter->second & ContinuousType::kTypeInputNoPadding) != 0)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 }  // namespace
 namespace ge {
 Status VariableMemoryAssigner::Assign() {
@@ -1125,8 +1139,9 @@ Status GraphMemoryAssigner::ReAssignContinuousMemory() {
                         "[Assign][Memory:Continuous:Output]fail for node:%s", node->GetName().c_str());
     }
   }
+  const bool need_update_reverse = NeedUpdateReverse(nodes_stack, node_2_continuous_type);
   // Assign continuous input memory in `reverse topo order` which stored before
-  while (!nodes_stack.empty()) {
+  while (need_update_reverse && !nodes_stack.empty()) {
     auto node = nodes_stack.back();
     nodes_stack.pop_back();
     auto iter = node_2_continuous_type.find(node);
