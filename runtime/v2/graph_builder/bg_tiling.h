@@ -116,15 +116,14 @@ ValueHolderPtr CreateComputeNodeDescNode(const ge::NodePtr &compute_node, const 
     GE_ASSERT_EOK(
         memcpy_s(node_desc->compiled_args, node_desc->GetCompiledArgsCap(), kernel_def.args().data(), offset));
   }
-
+  const auto op_desc = compute_node->GetOpDescBarePtr();
+  GE_ASSERT_NOTNULL(op_desc);
   node_desc->input_num = compute_node->GetInDataNodesAndAnchors().size();
   node_desc->output_num = compute_node->GetAllOutDataAnchorsSize();
-  node_desc->workspace_cap = kDefaultWorkspaceCap;  // todo
+  node_desc->workspace_cap = op_desc->GetWorkspaceBytes().size();
   node_desc->max_tiling_data = aligned_max_size;
   node_desc->need_shape_buffer = false;
   int32_t unknown_shape_type_val = 0;
-  const auto op_desc = compute_node->GetOpDescBarePtr();
-  GE_ASSERT_NOTNULL(op_desc);
   if (ge::AttrUtils::GetInt(op_desc, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, unknown_shape_type_val)) {
     node_desc->need_shape_buffer = static_cast<ge::UnknowShapeOpType>(unknown_shape_type_val) == ge::DEPEND_SHAPE_RANGE;
   }

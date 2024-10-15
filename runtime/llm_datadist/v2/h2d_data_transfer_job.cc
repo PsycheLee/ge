@@ -16,6 +16,8 @@ constexpr size_t kDefaultBlockSize = 2 * 1024 * 1024;
 constexpr size_t kDefaultBufferNum = 2U;
 class BufferState {
  public:
+  BufferState() = default;
+  virtual ~BufferState() = default;
   virtual ge::Status UpdateState(BufferContext &context) const = 0;
 };
 
@@ -51,10 +53,10 @@ class BufferStateEnd : public BufferState {
   }
 };
 
-constexpr BufferStateIdle kIdleBufferState;
-constexpr BufferStateCopy kCopyBufferState;
-constexpr BufferStateTransfer kTransferBufferState;
-constexpr BufferStateEnd kEndBufferState;
+const BufferStateIdle kIdleBufferState;
+const BufferStateCopy kCopyBufferState;
+const BufferStateTransfer kTransferBufferState;
+const BufferStateEnd kEndBufferState;
 
 constexpr std::array<const BufferState *, 4U>
     kBufferStates{&kIdleBufferState, &kCopyBufferState, &kTransferBufferState, &kEndBufferState};

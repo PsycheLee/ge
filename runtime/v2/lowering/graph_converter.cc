@@ -841,6 +841,9 @@ const LowerResult *ConvertComputeSubgraphToExecuteGraph(const ge::ComputeGraphPt
 ge::ExecuteGraphPtr GraphConverter::ConvertComputeGraphToExecuteGraph(const ge::ComputeGraphPtr &graph,
                                                                       const LoweringOption &optimize_option,
                                                                       LoweringGlobalData &global_data) const {
+  GE_MAKE_GUARD(clear_graph_frame, []() {
+    bg::ValueHolder::ClearGraphFrameResource();
+  });
   GE_TIMESTAMP_START(ConvertComputeGraphToExecuteGraphAll);
   GE_ASSERT_NOTNULL(graph);
   GE_DUMP(graph, "ComputeGraphBeforeLowering");

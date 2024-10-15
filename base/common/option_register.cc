@@ -17,7 +17,7 @@ REG_OPTION(OO_CONSTANT_FOLDING)
     .CHECKER(OoInfoUtils::IsSwitchOptValueValid)
     .VISIBILITY({OoEntryPoint::kSession, OoEntryPoint::kIrBuild, OoEntryPoint::kAtc})
     .SHOW_NAME(OoEntryPoint::kAtc, "oo_constant_folding", OoCategory::kModelTuning)
-    .HELP("The switch of constant folding pass, false: disable; true: enable.");
+    .HELP("The switch of constant folding, false: disable; true(default): enable.");
 
 REG_OPTION(OO_DEAD_CODE_ELIMINATION)
     .LEVELS(OoLevel::kO1)
@@ -25,7 +25,7 @@ REG_OPTION(OO_DEAD_CODE_ELIMINATION)
     .CHECKER(OoInfoUtils::IsSwitchOptValueValid)
     .VISIBILITY({OoEntryPoint::kSession, OoEntryPoint::kIrBuild, OoEntryPoint::kAtc})
     .SHOW_NAME(OoEntryPoint::kAtc, "oo_dead_code_elimination", OoCategory::kModelTuning)
-    .HELP("The switch of dead code elimination pass, false: disable; true: enable.");
+    .HELP("The switch of dead code elimination, false: disable; true(default): enable.");
 
 REG_OPTION(OPTION_TOPOSORTING_MODE).LEVELS(OoLevel::kO1).DEFAULT_VALUES({{OoLevel::kO1, "3"}, {OoLevel::kO3, ""}});
 

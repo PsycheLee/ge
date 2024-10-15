@@ -90,6 +90,7 @@ class PsModelBuilder : public CpuSchedModelBuilder {
   ::ModelCommOpList comm_ops_info_;
   std::vector<uint64_t> save_graph_inputs_;
   std::vector<uint32_t> notify_ids_;
+  std::vector<uint32_t> stream_ids_;
 };
 } // namespace ge
 

@@ -137,6 +137,9 @@ struct RtFFTSKernelLaunchArgs {
   bool NeedAtomicClean() const {
     return node_desc_.need_atomic;
   }
+  size_t GetWorkspaceCap() const {
+    return node_desc_.workspace_cap;
+  }
   static std::unique_ptr<uint8_t[]> Create(const ge::NodePtr &node, ComputeNodeDesc &node_desc, size_t &size);
   ge::graphStatus RedirectTilingAddr();
   ge::graphStatus SetIoAddr(size_t io_index, size_t &arg_index, uintptr_t data_base,
@@ -146,7 +149,7 @@ struct RtFFTSKernelLaunchArgs {
   static ge::graphStatus CalcDynamicArgsSize(const ge::NodePtr &node, RtFFTSKernelLaunchArgs::ArgsDesc &args_desc,
       std::vector<std::vector<int64_t>> &dyn_io_vv, bool is_input, DynDescInfo &dyn_desc_v);
   static ge::graphStatus CalcAtomicArgsSize(const RtFFTSKernelLaunchArgs::ComputeNodeDesc &node_desc,
-      RtFFTSKernelLaunchArgs::ArgsDesc &args_desc);
+                                            RtFFTSKernelLaunchArgs::ArgsDesc &args_desc);
   static ge::graphStatus CalcTotalSize(const ge::NodePtr &node, ComputeNodeDesc &node_desc, ArgsDesc &args_desc,
                                        size_t &total_size, DynDescInfo &dyn_desc_v);
   ge::graphStatus Init(const ComputeNodeDesc &node_desc, const ArgsDesc &args_desc, DynDescInfo &dyn_desc_v);

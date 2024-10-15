@@ -308,7 +308,11 @@ ge::Status LlmFlowService::RunFlowFunc(
   per_device_task_context.resize(device_indices_.size());
   auto flow_func_index = flow_func_indices_[static_cast<size_t>(flow_func_type)];
   if (is_spmd_) {
-    return RunSingle(workers_.front(), flow_func_index, inputs, output_handler, per_device_task_context.front());
+    auto fut = worker_pool_->commit(
+        [this, flow_func_index, &inputs, &per_device_task_context, &output_handler]() -> ge::Status {
+          return RunSingle(workers_.front(), flow_func_index, inputs, output_handler, per_device_task_context.front());
+        });
+    return fut.get();
   } else {
     return RunMulti(flow_func_index, inputs, output_handler, per_device_task_context);
   }

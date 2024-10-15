@@ -17,7 +17,7 @@ namespace ge_local {
 NoOp::NoOp(const Node &node, RunContext &run_context) : Op(node, run_context) {}
 
 Status NoOp::Run() {
-  GELOGD("Node:%s type %s is NoOp, no need generate task.", name_.c_str(), type_.c_str());
+  GELOGD("Node:%s type is %s, no need generate task.", name_.c_str(), type_.c_str());
   // Do nothing
   return SUCCESS;
 }
@@ -72,7 +72,5 @@ REGISTER_OP_CREATOR(Bitcast, NoOp);
 
 REGISTER_OP_CREATOR(PhonyConcat, NoOp);
 REGISTER_OP_CREATOR(PhonySplit, NoOp);
-
-REGISTER_OP_CREATOR(Flatten, NoOp);
 }  // namespace ge_local
 }  // namespace ge

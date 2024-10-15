@@ -155,6 +155,7 @@ PsModelBuilder::PsModelBuilder(CpuSchedModel &model, EmbeddingGraphFlag graph_fl
 
 PsModelBuilder::~PsModelBuilder() {
   NotifyIdResourceManager::GetInstance().DeAllocate(notify_ids_);
+  NotifyIdResourceManager::GetInstance().FreeAicpuStreamId(stream_ids_);
 }
 
 void PsModelBuilder::AddInput(uintptr_t mbuf_addr) {
@@ -583,15 +584,21 @@ Status PsModelBuilder::BuildForLookupOrUpdateGraph() {
   model_info.queueNum = 0U;
   model_info.queues = model_.queues_.data();
 
-  uint32_t head_stream_id = GenerateStreamId();
-  uint32_t next_stream_id = GenerateStreamId();
+  uint32_t head_stream_id = 0;
+  uint32_t next_stream_id = 0;
+  GE_CHK_STATUS_RET(CpuIdResourceManager::GetInstance().GenerateAicpuStreamId(head_stream_id),
+                    "Failed to Generate stream id");
+  stream_ids_.emplace_back(head_stream_id);
+  GE_CHK_STATUS_RET(CpuIdResourceManager::GetInstance().GenerateAicpuStreamId(next_stream_id),
+                    "Failed to Generate stream id");
+  stream_ids_.emplace_back(next_stream_id);
   uint32_t first_notify_id = 0;
   uint32_t next_notify_id = 0;
   GE_CHK_STATUS_RET(NotifyIdResourceManager::GetInstance().GenerateNotifyId(first_notify_id),
                     "Failed to Generate notify id");
+  notify_ids_.emplace_back(first_notify_id);
   GE_CHK_STATUS_RET(NotifyIdResourceManager::GetInstance().GenerateNotifyId(next_notify_id),
                     "Failed to Generate notify id");
-  notify_ids_.emplace_back(first_notify_id);
   notify_ids_.emplace_back(next_notify_id);
   GELOGD("Success to Generate notify id, head_notify_id is [%d], next_notify_id is [%d]", first_notify_id, next_notify_id);
   GE_CHK_STATUS_RET(AddPrepareMem(head_stream_id), "Failed to add prepare memory task.");
@@ -637,7 +644,10 @@ Status PsModelBuilder::BuildForSaveOrEvictGraph() {
   model_info.queueNum = 0U;
   model_info.queues = model_.queues_.data();
 
-  uint32_t stream_id = GenerateStreamId();
+  uint32_t stream_id = 0;
+  GE_CHK_STATUS_RET(CpuIdResourceManager::GetInstance().GenerateAicpuStreamId(stream_id),
+                    "Failed to Generate stream id");
+  stream_ids_.emplace_back(stream_id);
   uint32_t len = (embedding_graph_flag_ == EmbeddingGraphFlag::kEvictGraphFlag) ? 1 : 2;
   GE_CHK_STATUS_RET(AddCollRemoteCommTask(stream_id, 0, len), "Failed to add hcom broadcast task.");
   AddActivateTask(stream_id);

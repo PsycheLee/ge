@@ -88,7 +88,7 @@ TEST_F(HostInputsProcFuseUT, TestSingleAicoreGraph) {
                                         {"FreeBatchHbm", 1},
                                         {"FreeMemory", 3},
                                         {"InferShape", 1},
-                                        {"InnerData", 23},
+                                        {"InnerData", 24},
                                         {"LaunchKernelWithHandle", 1},
                                         {"CopyFlowLaunch", 1},
                                         {"SplitRtStreams", 1},
@@ -97,7 +97,8 @@ TEST_F(HostInputsProcFuseUT, TestSingleAicoreGraph) {
                                         {"SelectL1Allocator", 1},
                                         {"SelectL2Allocator", 1},
                                         {"SplitTensor", 2},
-                                        {"Tiling", 1}}),
+                                        {"Tiling", 1},
+                                        {"TilingAppendWorkspace", 1}}),
             "success");
 
   auto netoutput = ge::ExecuteGraphUtils::FindNodeFromAllNodes(main_graph, "NetOutput");
@@ -197,7 +198,7 @@ TEST_F(HostInputsProcFuseUT, TestTwoAicoreGraph) {
                                         {"FreeBatchHbm", 2},
                                         {"FreeMemory", 5},
                                         {"InferShape", 2},
-                                        {"InnerData", 33},
+                                        {"InnerData", 35},
                                         {"LaunchKernelWithHandle", 2},
                                         {"SplitRtStreams", 1},
                                         {"CopyFlowLaunch", 2},
@@ -206,7 +207,8 @@ TEST_F(HostInputsProcFuseUT, TestTwoAicoreGraph) {
                                         {"SelectL1Allocator", 1},
                                         {"SelectL2Allocator", 1},
                                         {"SplitTensor", 2},
-                                        {"Tiling", 2}}),
+                                        {"Tiling", 2},
+                                        {"TilingAppendWorkspace", 2}}),
             "success");
 
   auto netoutput = ge::ExecuteGraphUtils::FindNodeFromAllNodes(main_graph, "NetOutput");

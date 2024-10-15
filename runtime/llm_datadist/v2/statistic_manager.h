@@ -88,16 +88,27 @@ struct SendStatisticInfo {
   uint64_t batch_put_total_cost = 0UL;
 
   uint64_t send_total_num = 0UL;
+  uint64_t send_times = 0UL;
+  uint64_t send_total_cost = 0UL;
+  uint64_t send_max_cost = 0UL;
+  uint64_t send_min_cost = UINT64_MAX;
 
   uint64_t event_record_times = 0UL;
   uint64_t event_record_total_cost = 0UL;
 
   uint64_t sync_flag_put_times = 0UL;
   uint64_t req_info_put_times = 0UL;
+
   void Reset() {
     batch_put_times = 0UL;
+    batch_put_max_cost = 0UL;
+    batch_put_min_cost = UINT64_MAX;
     batch_put_total_cost = 0UL;
     send_total_num = 0UL;
+    send_times = 0UL;
+    send_total_cost = 0UL;
+    send_max_cost = 0UL;
+    send_min_cost = UINT64_MAX;
     event_record_times = 0UL;
     event_record_times = 0UL;
     sync_flag_put_times = 0UL;

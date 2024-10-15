@@ -195,55 +195,6 @@ TEST_F(DataCacheEngineSTest, TestMemPool_Shared) {
   addrs.clear();
 }
 
-TEST_F(DataCacheEngineSTest, BufferPlanner_Cont) {
-  llm::TaskBatcher generator(10 * 1024 * 1024);
-  std::vector<llm::TransferInfo> transfer_infos(1);
-  transfer_infos[0].buffer_info.block_start_index = 0;
-  transfer_infos[0].buffer_info.buffer_len = 3 * 1024 * 1024;
-  generator.Initialize(8, 1024 * 1024, transfer_infos.size(), transfer_infos.data());
-  std::vector<llm::BufferSlice> buffer_slices;
-  while (true) {
-    buffer_slices = generator.NextBatch();
-    if (buffer_slices.empty()) {
-      break;
-    }
-    std::cout << "batch start" << std::endl;
-    for (auto &task : buffer_slices) {
-      std::cout << "buffer offset = " << task.buffer_offset
-                << ", data_index = " << task.data_index
-                << ", data_offset = " << task.data_offset
-                << ", data_size = " << task.data_size << std::endl;
-    }
-    std::cout << "batch end" << std::endl;
-  }
-}
-
-TEST_F(DataCacheEngineSTest, BufferPlanner_Blocks) {
-  std::vector<llm::TransferInfo> transfer_infos(2);
-  transfer_infos[0].buffer_info.block_start_index = 1;
-  transfer_infos[0].buffer_info.buffer_len = 2 * 128;
-  transfer_infos[1].buffer_info.block_start_index = 4;
-  transfer_infos[1].buffer_info.buffer_len = 3 * 128;
-  llm::TaskBatcher generator(12 * 128);
-  generator.Initialize(8, 128, transfer_infos.size(), transfer_infos.data());
-
-  std::vector<llm::BufferSlice> buffer_slices;
-  while (true) {
-    buffer_slices = generator.NextBatch();
-    if (buffer_slices.empty()) {
-      break;
-    }
-    std::cout << "batch start" << std::endl;
-    for (auto &task: buffer_slices) {
-      std::cout << "buffer offset = " << task.buffer_offset
-                << ", data_index = " << task.data_index
-                << ", data_offset = " << task.data_offset
-                << ", data_size = " << task.data_size << std::endl;
-    }
-    std::cout << "batch end" << std::endl;
-  }
-}
-
 TEST_F(DataCacheEngineSTest, PullDataCache_D2H_C2C) {
   llm::CacheDesc src_cache_desc{};
   src_cache_desc.num_tensors = 8;

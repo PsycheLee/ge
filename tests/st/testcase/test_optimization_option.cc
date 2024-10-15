@@ -271,7 +271,7 @@ TEST_F(OptimizationOptionSt, CompileWithO1_Ok_StaticGraphConstantFolding) {
 
   auto graph = CreateGraphWithReshape();
   DUMP_GRAPH_WHEN("Build");
-  std::map<AscendString, AscendString> options = {{"ge.oo.level", "O3"}};
+  std::map<AscendString, AscendString> options = {{"ge.oo.level", "O1"}};
   EXPECT_EQ(DoCompileGraph(graph, 1, options), SUCCESS);
 
   CHECK_GRAPH(Build) {

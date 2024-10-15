@@ -605,7 +605,22 @@ static bg::ValueHolderPtr LaunchStaticAtomic(const ge::NodePtr &node, const Lowe
   return launch_arg;
 }
 
-static bg::ValueHolderPtr ReportErrInRunning(const LowerInput &lower_input) {
+bg::ValueHolderPtr LaunchAtomicByType(const ge::NodePtr &node, const LowerInput &lower_input,
+    const LoweringGlobalData::NodeCompileResult *compile_result, const bg::AtomicLoweringArg &atomic_lowering_arg) {
+  bg::ValueHolderPtr atomic_launch_holder = nullptr;
+  std::shared_ptr<optiling::utils::OpRunInfo> tiling_info = nullptr;
+  tiling_info = node->GetOpDesc()->TryGetExtAttr(ge::ATTR_NAME_OP_RUN_INFO, tiling_info);
+  if (!ge::AttrUtils::HasAttr(node->GetOpDesc(), optiling::ATOMIC_COMPILE_INFO_JSON) && tiling_info != nullptr) {
+    GELOGD("Node %s has no ATOMIC_COMPILE_INFO_JSON.", node->GetName().c_str());
+    atomic_launch_holder = LaunchStaticAtomic(node, lower_input, compile_result, atomic_lowering_arg);
+  } else {
+    GELOGD("Node %s has ATOMIC_COMPILE_INFO_JSON.", node->GetNamePtr());
+    atomic_launch_holder = LaunchAtomic(node, lower_input, compile_result, atomic_lowering_arg);
+  }
+  return atomic_launch_holder;
+}
+
+bg::ValueHolderPtr ReportErrInRunning(const LowerInput &lower_input) {
   return bg::ValueHolder::CreateVoid<bg::ValueHolder>("ReportRollbackError",
                                                       ConvertDevMemValueHoldersToValueHolders(lower_input.input_addrs));
 }
@@ -657,24 +672,11 @@ static std::vector<bg::DevMemValueHolderPtr> AicoreProcWithHandle(const ge::Node
                                             lower_input.input_addrs, *(lower_input.global_data));
 
   // 4. memset or atomic clean
-  bg::ValueHolderPtr atomic_launch_holder = nullptr;
-  std::shared_ptr<optiling::utils::OpRunInfo> tiling_info = nullptr;
-  tiling_info = node->GetOpDesc()->TryGetExtAttr(ge::ATTR_NAME_OP_RUN_INFO, tiling_info);
-  if (!ge::AttrUtils::HasAttr(node->GetOpDesc(), optiling::ATOMIC_COMPILE_INFO_JSON) && tiling_info != nullptr) {
-    GELOGD("Node %s has no ATOMIC_COMPILE_INFO_JSON.", node->GetName().c_str());
-    auto workspaces_size = CreateVectorHolder(node->GetOpDesc()->GetWorkspaceBytes());
-    workspaces_addr = bg::AllocWorkspaceMem(kOnDeviceHbm, workspaces_size, *(lower_input.global_data));
-    atomic_launch_holder = LaunchStaticAtomic(node, lower_input, compile_result,
-                                              {workspaces_size, workspaces_addr, output_sizes, output_addrs});
-  } else {
-    GELOGD("Node %s has ATOMIC_COMPILE_INFO_JSON.", node->GetNamePtr());
-    atomic_launch_holder = LaunchAtomic(node, lower_input, compile_result,
-                                        {proc_arg.tiling_ret[TilingContext::kOutputWorkspace],
-                                        workspaces_addr, output_sizes, output_addrs});
-  }
-
+  bg::ValueHolderPtr atomic_launch_holder = LaunchAtomicByType(node, lower_input, compile_result,
+                                                               {proc_arg.tiling_ret[TilingContext::kOutputWorkspace],
+                                                                workspaces_addr, output_sizes, output_addrs});
   // 5. sink bin
-  auto bin = SinkBinForAicore(node, compile_result);
+  auto node_bin = SinkBinForAicore(node, compile_result);
 
   // 6. get qos info
   bg::ValueHolderPtr qos = nullptr;
@@ -688,7 +690,7 @@ static std::vector<bg::DevMemValueHolderPtr> AicoreProcWithHandle(const ge::Node
   DfxExeArg dfx_exe_arg = GetOpDfxExeArg(node);
   auto dfx_holder = bg::ValueHolder::CreateConst(&dfx_exe_arg, sizeof(dfx_exe_arg));
   auto launch_arg_ref = bg::LaunchKernelWithHandle(
-      {lower_input.global_data->GetStream(), bin, proc_arg.tiling_ret[TilingContext::kOutputBlockDim],
+      {lower_input.global_data->GetStream(), node_bin, proc_arg.tiling_ret[TilingContext::kOutputBlockDim],
        proc_arg.tiling_ret[TilingContext::kOutputScheduleMode], workspaces_addr, shapebuffer_addr, qos,
        lower_input.input_shapes, output_shapes, node, lower_input.global_data, dfx_holder},
       proc_arg.tiling_ret[TilingContext::kOutputTilingKey], node_info_holder, lower_input.input_addrs, output_addrs);
@@ -834,23 +836,9 @@ static std::vector<bg::DevMemValueHolderPtr> AicoreProcWithFlag(const ge::NodePt
                                             lower_input.input_addrs, *(lower_input.global_data));
 
   // 4. memset or atomic clean
-  bg::ValueHolderPtr atomic_launch_holder = nullptr;
-  const auto &op_desc = node->GetOpDesc();
-  std::shared_ptr<optiling::utils::OpRunInfo> tiling_info = nullptr;
-  tiling_info = op_desc->TryGetExtAttr(ge::ATTR_NAME_OP_RUN_INFO, tiling_info);
-  if (!ge::AttrUtils::HasAttr(op_desc, optiling::ATOMIC_COMPILE_INFO_JSON) && tiling_info != nullptr) {
-    GELOGD("Node %s has no ATOMIC_COMPILE_INFO_JSON.", node->GetName().c_str());
-    auto workspaces_size = CreateVectorHolder(op_desc->GetWorkspaceBytes());
-    workspaces_addr = bg::AllocWorkspaceMem(kOnDeviceHbm, workspaces_size, *(lower_input.global_data));
-    atomic_launch_holder = LaunchStaticAtomic(node, lower_input, compile_result,
-                                              {workspaces_size, workspaces_addr, output_sizes, output_addrs});
-  } else {
-    GELOGD("Node %s has ATOMIC_COMPILE_INFO_JSON.", node->GetName().c_str());
-    atomic_launch_holder = LaunchAtomic(node, lower_input, compile_result,
-                                        {proc_arg.tiling_ret[TilingContext::kOutputWorkspace],
-                                        workspaces_addr, output_sizes, output_addrs});
-  }
-
+  bg::ValueHolderPtr atomic_launch_holder = LaunchAtomicByType(node, lower_input, compile_result,
+                                                               {proc_arg.tiling_ret[TilingContext::kOutputWorkspace],
+                                                                workspaces_addr, output_sizes, output_addrs});
   // 5. sink bin
   auto bin = SinkBinForAicore(node, compile_result);
 
