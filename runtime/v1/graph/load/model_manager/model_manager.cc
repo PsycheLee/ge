@@ -1538,6 +1538,8 @@ Status ModelManager::LoadModelOffline(const ModelData &model, const ModelParam &
     GELOGE(ret, "[Load][RootModel] failed, ret:%d, model_id:%u.", ret, model_id);
     return ret;
   }
+  GE_CHK_STATUS_RET(FileConstantUtils::RefreshRelativePath(model_helper.GetGeRootModel()->GetRootGraph()),
+                    "Failed to refresh relative path, model_id:%u.", model_id);
   int32_t device_id = -1;
   GE_CHK_RT_RET(rtGetDevice(&device_id));
   (void)MsprofSetDeviceIdByGeModelIdx(model_id, static_cast<uint32_t>(device_id));

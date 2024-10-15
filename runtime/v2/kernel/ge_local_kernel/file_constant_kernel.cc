@@ -55,7 +55,7 @@ ge::graphStatus CopyWeightFromFileAsync(const void *const curr_dev_ptr, const Fi
   GE_ASSERT_TRUE(left_size >= file_constant_info.file_length);
   const std::string real_path = ge::RealPath(file_constant_info.file_path.c_str());
   std::ifstream ifs(real_path, std::ifstream::binary);
-  GE_ASSERT_TRUE(ifs.is_open(), "[Open][File] %s failed.", real_path.c_str());
+  GE_ASSERT_TRUE(ifs.is_open(), "[Open][File] %s failed.", file_constant_info.file_path.c_str());
   ifs.clear();
   (void)ifs.seekg(static_cast<int64_t>(file_constant_info.file_offset), std::ifstream::beg);
   size_t used_memory = 0U;
