@@ -71,9 +71,9 @@ TEST_F(GenerateCmoTypePrefetchTest, GenerateTypeNoWeights) {
 TEST_F(GenerateCmoTypePrefetchTest, GenerateTypeNoParent) {
   OpDescPtr op_desc_ptr = make_shared<OpDesc>("name", "type");
   vector<int64_t> data_dims={2};
-  vector<int> dims_value_vec = {2, 3};
+  vector<uint8_t> dims_value_vec = {2, 3};
   GeTensorDesc data_tensor_desc(GeShape(data_dims), FORMAT_NCHW, DT_FLOAT);
-  GeTensorPtr dim_tensor = std::make_shared<GeTensor>(data_tensor_desc, (uint8_t *)dims_value_vec.data(), sizeof(dims_value_vec));
+  GeTensorPtr dim_tensor = std::make_shared<GeTensor>(data_tensor_desc, dims_value_vec);
 
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("default");
   NodePtr node = graph->AddNode(op_desc_ptr);
@@ -95,11 +95,11 @@ TEST_F(GenerateCmoTypePrefetchTest, GenerateTypePrefetch) {
   OpDescPtr op_desc_ptr3 = make_shared<OpDesc>("name3", "type3");
   vector<int64_t> data_dims={4, 4, 16, 4};
   vector<int64_t> large_data_dims={4, 4, 256, 1024};
-  vector<int> dims_value_vec = {2, 3};
+  vector<uint8_t> dims_value_vec = {2, 3};
   GeTensorDesc data_tensor_desc(GeShape(data_dims), FORMAT_NCHW, DT_FLOAT);
   GeTensorDesc data_large_tensor_desc(GeShape(large_data_dims), FORMAT_NCHW, DT_FLOAT);
-  GeTensorPtr dim_tensor = std::make_shared<GeTensor>(data_tensor_desc, (uint8_t *)dims_value_vec.data(), sizeof(dims_value_vec));
-  GeTensorPtr dim_large_tensor = std::make_shared<GeTensor>(data_large_tensor_desc, (uint8_t *)dims_value_vec.data(), sizeof(dims_value_vec));
+  GeTensorPtr dim_tensor = std::make_shared<GeTensor>(data_tensor_desc, dims_value_vec);
+  GeTensorPtr dim_large_tensor = std::make_shared<GeTensor>(data_large_tensor_desc, dims_value_vec);
   op_desc_ptr1->AddOutputDesc("output1", data_tensor_desc);
   op_desc_ptr2->AddInputDesc("input1", data_tensor_desc);
   op_desc_ptr2->AddOutputDesc("output1", data_tensor_desc);
@@ -167,8 +167,8 @@ TEST_F(GenerateCmoTypePrefetchTest, GenerateTypeSamePrefetch) {
   GraphUtils::AddEdge(node2->GetOutDataAnchor(0), node3->GetInDataAnchor(0));
   GraphUtils::AddEdge(node_const->GetOutDataAnchor(0), node3->GetInDataAnchor(1));
   GraphUtils::AddEdge(node_const->GetOutDataAnchor(0), node4->GetInDataAnchor(1));
-  vector<int> dims_value_vec = {2, 3};
-  GeTensorPtr dim_tensor = std::make_shared<GeTensor>(const_tensor_desc, (uint8_t *)dims_value_vec.data(), sizeof(dims_value_vec));
+  vector<uint8_t> dims_value_vec = {2, 3};
+  GeTensorPtr dim_tensor = std::make_shared<GeTensor>(const_tensor_desc, dims_value_vec);
   vector<ge::GeTensorPtr> weights;
   weights.emplace_back(dim_tensor);
   ge::OpDescUtils::SetWeights(node3, weights);

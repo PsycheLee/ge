@@ -288,7 +288,16 @@ run_llt_with_cov()
       ln -sf ../../../depends/graph_tuner/libgraph_tuner_stub.so ./st/plugin/opskernel/libgraph_tuner.so
       cp "${BASEPATH}/compiler/graphcompiler/engines/nneng/optimizer/fe_config/fe.ini" "${BASEPATH}/build/tests/engines/nneng/st/plugin/opskernel/fe_config"
       cd "${BASEPATH}/../"
+      if [ "X$ENABLE_ASAN" = "Xtrue" ];then
+        USE_ASAN=$(gcc -print-file-name=libasan.so)
+        export LD_PRELOAD=${USE_ASAN}:/usr/lib/x86_64-linux-gnu/libstdc++.so.6
+        export ASAN_OPTIONS=detect_leaks=0
+      fi
       ./$AIRDIR/build/tests/engines/nneng/st/fe_st
+      if [ "X$ENABLE_ASAN" = "Xtrue" ];then
+        unset LD_PRELOAD
+        unset ASAN_OPTIONS
+      fi
       echo "---------------- Finish the fe st ----------------"
       if [ "X$ENABLE_LLT_COV" = "Xon" ]
       then

@@ -107,6 +107,7 @@ TEST_F(fusion_graph_merge_util_st, set_multi_kernel_output_offsets) {
   op_desc_src->AddOutputDesc(tensor_desc);
   fusion_graph_merge_ptr->SetMultiKernelOutPutOffsets(op_desc_src, 2,
                                                       op_desc_fus, save_pre_output_offset);
+  ge::AttrUtils::GetListInt(op_desc_fus, ge::ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION, buffer_fusion_output_offset);
   EXPECT_EQ(buffer_fusion_output_offset[1], 0);
 }
 

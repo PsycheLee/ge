@@ -73,11 +73,11 @@ TEST_F(GenerateCMOTypeManagerTest, GenerateType) {
   OpDescPtr op_desc_ptr3 = make_shared<OpDesc>("name3", "type3");
   OpDescPtr op_desc_ptr4 = make_shared<OpDesc>("name4", "type4");
   vector<int64_t> data_dims = {4, 4, 16, 4};
-  vector<int> dims_value_vec = {2, 3};
+  vector<uint8_t> dims_value_vec = {2, 3};
   GeTensorDesc data_tensor_desc1(GeShape(data_dims), FORMAT_NCHW, DT_FLOAT);
   GeTensorDesc data_tensor_desc2(GeShape(data_dims), FORMAT_NCHW, DT_FLOAT);
   ge::AttrUtils::SetBool(&data_tensor_desc2, ge::ATTR_NAME_IS_END_OF_INPUTMEM_LIFECYCLE, true);
-  GeTensorPtr dim_tensor = std::make_shared<GeTensor>(data_tensor_desc2, (uint8_t *)dims_value_vec.data(), sizeof(dims_value_vec));
+  GeTensorPtr dim_tensor = std::make_shared<GeTensor>(data_tensor_desc2, dims_value_vec);
   vector<ge::GeTensorPtr> weights{dim_tensor};
   op_desc_ptr1->AddOutputDesc("output1", data_tensor_desc1);
   op_desc_ptr2->AddInputDesc("input1", data_tensor_desc2);

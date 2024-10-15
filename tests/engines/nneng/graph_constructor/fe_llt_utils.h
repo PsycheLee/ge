@@ -30,5 +30,7 @@ void FillNodeParaType(const ge::NodePtr &node, fe::OpParamType type = fe::OpPara
 void CreateDir(const std::string &path);
 void CreateFileAndFillContent(const std::string fileName,
                               nlohmann::json json_obj = nlohmann::json::object(), const bool flag = false);
+void CreateAndCopyJsonFile();
+void DelJsonFile();
 }
 #endif  // AIR_TEST_ENGINES_NNENG_GRAPH_CONSTRUCTOR_FE_LLT_UTILS_H_
