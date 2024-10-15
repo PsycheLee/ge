@@ -393,8 +393,8 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplyReorder(query, {mcAxisB.id, mcAxisbT.id, mcAxisbt.id, s2T.id, s1t.id, s2t.id, d, bl});
   query->attr.sched.loop_axis = s2T.id;
   query->outputs[0].vectorized_axis = {s1t.id, s2t.id, d};
-  query->outputs[0].index = 1;
-  query->outputs[0].axis_continuous_map = {{1, 2}, {3}, {4}, {5}, {INT32_MAX}, {6}, {INT32_MAX}};
+  query->outputs[0].index = 0;
+  query->outputs[0].axis_continuous_map = {{0, 1}, {2}, {3}, {4}, {INT32_MAX}, {5}, {INT32_MAX}};
 
   auto key = graph.FindNode("key");
   graph.ApplySplit(key, s1T.id, s1t.id);
@@ -405,8 +405,8 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplyReorder(key, {mcAxisB.id, mcAxisbT.id, mcAxisbt.id, s2T.id, s1t.id, d, s2t.id, bl});
   key->attr.sched.loop_axis = s2T.id;
   key->outputs[0].vectorized_axis = {s1t.id, d, s2t.id};
-  key->outputs[0].index = 2;
-  key->outputs[0].axis_continuous_map = {{1, 2}, {3}, {4}, {INT32_MAX}, {5}, {6}, {INT32_MAX}};
+  key->outputs[0].index = 1;
+  key->outputs[0].axis_continuous_map = {{0, 1}, {2}, {3}, {INT32_MAX}, {4}, {5}, {INT32_MAX}};
 
   auto bmmReorderedAxis = {mcAxisB.id, mcAxisbT.id, mcAxisbt.id, s2T.id, s1t.id, s2t.id, d, bl};
   auto vecReorderedAxis = {mcAxisB.id, mcAxisbT.id, mcAxisbt.id, s2T.id, s1tT.id, s1tt.id, s2t.id, d, bl};

@@ -111,8 +111,8 @@ TEST_F(ST_GENERAL_SOLVER_GEN, test_gen_solver_impl) {
   expect_codes +=
       "        void GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data);\n";
   expect_codes += "    private:\n";
-  expect_codes += "        const uint64_t x0_idx = 0;\n";
-  expect_codes += "        const uint64_t x1_idx = 1;\n";
+  expect_codes += "        const int64_t x0_idx = 0;\n";
+  expect_codes += "        const int64_t x1_idx = 1;\n";
   expect_codes += "        uint64_t x3{1};\n";
   expect_codes += "        uint64_t a{0};\n";
   expect_codes += "        uint64_t hbm_size;\n";

@@ -58,9 +58,10 @@ class TilingCodeGenImpl {
   void GenObtainTIling();
   void GenEntrance();
   void GenCtxTiling();
-  void GenCustomTiling();
   void GenPostTiling();
   void GenIncludeMacro();
+  Status GetRelatedHardware(std::map<std::string, std::string> &hardware_info);
+  Status GenCheckPlatform();
   Status GenCtxPreTiling();
   Status GenBaseTilingData(const std::vector<ModelInfo> &model_info_list,
                            std::map<std::string, std::string> &type_name_to_definition);

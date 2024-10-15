@@ -644,7 +644,7 @@ namespace att
         general_solver += "inline T ceiling(T a)\n";
         general_solver += "{\n";
         general_solver += "    T value = static_cast<T>(static_cast<int64_t>(a));\n";
-        general_solver += "    return (value == a) ? value : (value + 1);\n";
+        general_solver += "    return (IsEqual(value, a)) ? value : (value + 1);\n";
         general_solver += "}\n";
         general_solver += "\n";
         return general_solver;
@@ -655,7 +655,6 @@ namespace att
     {
         std::string general_solver = "";
         general_solver += GenSMAXSMIN();
-        general_solver += GenCeil();
         general_solver += "inline bool IsEqual(double a, double b)\n";
         general_solver += "{\n";
         general_solver += "    const double epsilon = 0.001;\n";
@@ -663,6 +662,7 @@ namespace att
         general_solver += "    return abs < epsilon;\n";
         general_solver += "}\n";
         general_solver += "\n";
+        general_solver += GenCeil();
         general_solver += "inline int32_t GetValue(UpdateDirection update_direction)\n";
         general_solver += "{\n";
         general_solver += "    const int32_t positive = 1;\n";
@@ -719,7 +719,7 @@ namespace att
         general_solver += "{\n";
         general_solver += "    Node *new_node;\n";
         general_solver += "    Node *cur_node = head;\n";
-        general_solver += "    for (int32_t i = 0; i < depth; i++)\n";
+        general_solver += "    for (uint32_t i = 0; i < depth; i++)\n";
         general_solver += "    {\n";
         general_solver += "        if (!cur_node->next_var)\n";
         general_solver += "        {\n";

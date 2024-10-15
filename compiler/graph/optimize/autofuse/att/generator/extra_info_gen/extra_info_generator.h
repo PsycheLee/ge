@@ -40,7 +40,7 @@ class ExtraInfoGenerator {
    * {... }"
    */
   Status GetExtraTilingDataDef(std::map<std::string, std::string> &type_name_to_definition_map);
- /**
+  /**
    * @brief 获取tilingdata字段
    * @param const uint32_t tiling_key 一个modelinfo
    * @param tiling_vars 变量名
@@ -54,7 +54,7 @@ class ExtraInfoGenerator {
    */
   Status GetExtraTilingFuncDef(const uint32_t tiling_key, const ArgsManager &args_manager,
                                std::map<std::string, std::string> &tiling_name_to_impl);
-
+  Status GetAttrCheck(const ArgsManager &args_manager, std::vector<std::string> &impl_code);
   Status GetExtraCheckFuncDef(const ModelInfo &model_info, const ArgsManager &args_manager,
                               std::vector<std::string> &impl_code);
   Status TilingBackAxisFuncDef(const ModelInfo &model_info, const ArgsManager &args_manager, std::string &impl_code);

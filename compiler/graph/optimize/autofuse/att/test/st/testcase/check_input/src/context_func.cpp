@@ -126,11 +126,11 @@ bool TilingVarsShapeDimCheck0(gert::TilingContext *context) {
   uint64_t input0_size = context->GetInputShape(0)->GetStorageShape().GetDimNum();
   uint64_t input1_size = context->GetInputShape(1)->GetStorageShape().GetDimNum();
 
-  if (input0_size != 7) {
+  if (input0_size < 7) {
     ATT_LOG("invalid shape dim!");
     return false;
   }
-  if (input1_size != 7) {
+  if (input1_size < 7) {
     ATT_LOG("invalid shape dim!");
     return false;
   }

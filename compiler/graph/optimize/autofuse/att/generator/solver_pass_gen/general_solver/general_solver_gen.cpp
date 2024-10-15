@@ -236,7 +236,7 @@ bool GeneralSolverGen::GenVarDef() {
       if (fixed_args_.find(i) != fixed_args_.end()) {
         implCodes_ += "        uint64_t " + search_args_[i]->Str() + "{" + std::to_string(fixed_args_[i]) + "};\n";
       } else {
-        implCodes_ += "        const uint64_t " + search_args_[i]->Str() + "_idx = " + std::to_string(idx++) + ";\n";
+        implCodes_ += "        const int64_t " + search_args_[i]->Str() + "_idx = " + std::to_string(idx++) + ";\n";
       }
     }
   }
@@ -616,7 +616,11 @@ bool GeneralSolverGen::GetLeqInfo(int32_t i, std::string &local_valid_func, std:
       }
     }
   }
-  local_valid_func += "        return " + temp + ";\n";
+  if (temp.size() > 0) {
+    local_valid_func += "        return " + temp + ";\n";
+  } else {
+    local_valid_func += "        return true;\n";
+  }
   return true;
 }
 

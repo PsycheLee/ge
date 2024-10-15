@@ -156,9 +156,9 @@ void HighPerfTilingCodeGenImpl::GenGetSetTilingImpl(const ModelInfo &model_info)
       } else {
         tiling_func_.AddLine("    to_tiling.set_" + iter->second + "(tiling_data.get_corenum());");
       }
-      tiling_func_.AddLine("    to_tiling.set_corenum(tiling_data.get_corenum());");
     }
   }
+  tiling_func_.AddLine("    to_tiling.set_corenum(tiling_data.get_corenum());");
   tiling_func_.AddLine("  }");
   tiling_func_.AddLine("  void SetTilingData(" + data_type + " &from_tiling, " + data_type + " &tiling_data) {");
   for (const auto &arg : args_manager.GetSearchableVars()) {
@@ -326,12 +326,12 @@ void HighPerfTilingCodeGenImpl::GenSelectBestTiling() {
 }
 
 void HighPerfTilingCodeGenImpl::GenEntranceFunc() {
-  tiling_func_.AddLine("  if (tilingCaseId == -1)");
-  tiling_func_.AddLine("  {");
   auto iter = g_hardware_name_map.find(HardwareDef::CORENUM);
   if (iter != g_hardware_name_map.end()) {
-    tiling_func_.AddLine("    tiling_data.set_corenum(tiling_data.get_" + iter->second + "());");
+    tiling_func_.AddLine("  tiling_data.set_corenum(tiling_data.get_" + iter->second + "());");
   }
+  tiling_func_.AddLine("  if (tilingCaseId == -1)");
+  tiling_func_.AddLine("  {");
   if (config_.with_tiling_ctx) {
     tiling_func_.AddLine("    ret = SelectBestTiling(tiling_data, context);");
   } else {

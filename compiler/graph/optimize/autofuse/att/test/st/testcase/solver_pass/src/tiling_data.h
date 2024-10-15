@@ -1,6 +1,8 @@
 #ifndef ATT_TILING_DATA_H_
 #define ATT_TILING_DATA_H_
 #include <stdint.h>
+#include "register/tilingdata_base.h"
+#include "tiling/tiling_api.h"
 namespace optiling {
 #define Status uint64_t
 #define SUCCESS 0U
@@ -194,3 +196,4 @@ uint32_t get_stepn_size() const
 Status GetTiling(TilingData &tiling_data, uint32_t tilingCaseId);
 } // namespace att
 #endif
+

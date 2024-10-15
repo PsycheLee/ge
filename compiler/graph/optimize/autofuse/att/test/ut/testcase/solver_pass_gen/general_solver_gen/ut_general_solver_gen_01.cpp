@@ -298,7 +298,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_gen_class_def)
     expect_codes += "        void MapVarVal(uint64_t* vars, TilingData& tiling_data);\n";
     expect_codes += "        void GetResult(int32_t solution_num, uint64_t* solution, TilingData& tiling_data);\n";
     expect_codes += "    private:\n";
-    expect_codes += "        const uint64_t x0_idx = 0;\n";
+    expect_codes += "        const int64_t x0_idx = 0;\n";
     expect_codes += "        uint64_t a;\n";
     expect_codes += "};\n";
     EXPECT_EQ(solver -> implCodes_, expect_codes);
