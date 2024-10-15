@@ -25,7 +25,9 @@ ge::Status LLMDataDistV2::LLMDataDistInitialize(const std::map<ge::AscendString,
     GE_CHK_STATUS_RET(HcclAdapter::GetInstance().Initialize(), "HcclSoManager initialize failed.");
 
     cache_manager_ = ge::MakeUnique<CacheManager>();
+    GE_CHECK_NOTNULL(cache_manager_);
     comm_entity_manager_ = ge::MakeUnique<CommEntityManager>();
+    GE_CHECK_NOTNULL(comm_entity_manager_);
     comm_link_mgr_ = ge::MakeUnique<CommLinkManager>(cluster_id_);
     GE_CHECK_NOTNULL(comm_link_mgr_);
     comm_link_mgr_->SetCommEntityManager(comm_entity_manager_.get());
@@ -35,6 +37,11 @@ ge::Status LLMDataDistV2::LLMDataDistInitialize(const std::map<ge::AscendString,
     data_cache_engine_->SetCommEntityManager(comm_entity_manager_.get());
     data_cache_engine_->SetCacheManager(cache_manager_.get());
 
+    GE_DISMISSABLE_GUARD(fail_guard, ([this]() {
+                           comm_link_mgr_->Finalize();
+                           comm_entity_manager_->Finalize();
+                           data_cache_engine_->Finalize();
+                         }));
     int32_t device_id = 0;
     GE_CHK_STATUS_RET(LLMUtils::ParserDeviceId(options, device_id), "Failed to get device id");
     GE_CHK_STATUS_RET(comm_link_mgr_->Initialize(device_id), "CommLinkManager initialize failed.");
@@ -51,6 +58,7 @@ ge::Status LLMDataDistV2::LLMDataDistInitialize(const std::map<ge::AscendString,
 
     is_initialized_ = true;
     GELOGI("[LLMDataDist] cluster:[%lu] init success", cluster_id_);
+    GE_DISMISS_GUARD(fail_guard);
   }
   return ge::SUCCESS;
 }

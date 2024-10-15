@@ -31,7 +31,7 @@ def check_dict(arg_name, arg_value: dict, k_class, v_class, v_inner_class=None):
             check_inner("dict value", v, v_inner_class)
 
 
-def check_isinstance(arg_name, arg_value, classes, inner_class=None):
+def check_isinstance(arg_name, arg_value, classes, inner_class=None, extra_fmt=""):
     if arg_value is None:
         return
     if not isinstance(classes, list):
@@ -44,6 +44,6 @@ def check_isinstance(arg_name, arg_value, classes, inner_class=None):
             check = True
             break
     if not check:
-        raise TypeError(
-            f"{arg_name} only support {[clazz.__name__ for clazz in classes]}, but got {format(type(arg_value))}.")
+        raise TypeError(f"{extra_fmt}{arg_name} only support {[clazz.__name__ for clazz in classes]}, \
+        but got {format(type(arg_value))}.")
     return arg_value

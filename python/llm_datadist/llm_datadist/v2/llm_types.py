@@ -217,34 +217,50 @@ class BlocksCacheKey(object):
         >>> cache_key_1 = BlocksCacheKey(cluster_id, model_id)
     """
 
-    def __init__(self, prompt_cluster_id: int, model_id: int = 0):
-        self._prompt_cluster_id = prompt_cluster_id
-        self._model_id = model_id
+    def __init__(self, *args, **kwargs):
+        raise_if_false((len(args) + len(kwargs)) <= 2, "Param num is over limit")
+        if len(args) > 0:
+            check_isinstance("cluster_id", args[0], int, extra_fmt="The first param ")
+            kwargs["cluster_id"] = args[0]
+        if len(args) > 1:
+            check_isinstance("model_id", args[1], int, extra_fmt="The second param ")
+            kwargs["model_id"] = args[1]
+        raise_if_false("prompt_cluster_id" in kwargs or "cluster_id" in kwargs,
+                       "Param prompt_cluster_id or cluster_id is required")
+        valid_keys = ["prompt_cluster_id", "cluster_id", "model_id"]
+        for k in kwargs.keys():
+            raise_if_false(k in valid_keys, "Unsupported param:{}", k)
+        self._cluster_id = kwargs["cluster_id"] if "cluster_id" in kwargs else kwargs["prompt_cluster_id"]
+        self._model_id = kwargs["model_id"] if "model_id" in kwargs else 0
 
     @property
     def prompt_cluster_id(self) -> int:
-        return self._prompt_cluster_id
+        return self._cluster_id
+
+    @property
+    def cluster_id(self) -> int:
+        return self._cluster_id
 
     @property
     def model_id(self) -> int:
         return self._model_id
 
     def __repr__(self):
-        return (f'BlocksCacheKey(prompt_cluster_id={self.prompt_cluster_id}, '
+        return (f'BlocksCacheKey(prompt_cluster_id={self.cluster_id}, '
                 f'model_id={self.model_id})')
 
 
 class CacheKey(object):
     """
-    CacheKey, PROMPT allocate_cache时用于建立索引, DECODER pull_cache时作为索引传入
+    CacheKey, REMOTE allocate_cache时用于建立索引, LOCAL pull_cache时作为索引传入
 
     Args:
-        prompt_cluster_id: prompt cluster id, 用于pull_kv时需要准确填写, allocate_cache时会忽略该字段
+        cluster_id: cluster id, 用于pull_kv时需要准确填写, allocate_cache时会忽略该字段
         req_id: request id
         model_id (Optional): model id, 默认为0, 在投机等同时加载多个model的场景需要按需设置
 
     Raises:
-        TypeError: if `prompt_cluster_id` is not int
+        TypeError: if `cluster_id` is not int
         TypeError: if `req_id` is not int
         TypeError: if `model_id` is not int
 
@@ -258,15 +274,39 @@ class CacheKey(object):
         >>> cache_key_1 = CacheKey(cluster_id, request_id, 2)
     """
 
-    def __init__(self, prompt_cluster_id: int, req_id: int, model_id: int = 0, prefix_id: int = _INVALID_ID):
-        self._prompt_cluster_id = prompt_cluster_id
-        self._req_id = req_id
-        self._model_id = model_id
-        self._prefix_id = prefix_id
+    def __init__(self, *args, **kwargs):
+        raise_if_false((len(args) + len(kwargs)) <= 4, "Param num is over limit")
+        if len(args) > 0:
+            check_isinstance("cluster_id", args[0], int, extra_fmt="The first param ")
+            kwargs["cluster_id"] = args[0]
+        if len(args) > 1:
+            check_isinstance("req_id", args[1], int, extra_fmt="The second param ")
+            kwargs["req_id"] = args[1]
+        if len(args) > 2:
+            check_isinstance("model_id", args[2], int, extra_fmt="The third param ")
+            kwargs["model_id"] = args[2]
+        if len(args) > 3:
+            check_isinstance("prefix_id", args[3], int, extra_fmt="The fourth param ")
+            kwargs["prefix_id"] = args[3]
+        raise_if_false("prompt_cluster_id" in kwargs or "cluster_id" in kwargs,
+                       "Param prompt_cluster_id or cluster_id is required")
+        raise_if_false("req_id" in kwargs or "req_id" in kwargs,
+                       "Param req_id is required")
+        valid_keys = ["prompt_cluster_id", "cluster_id", "req_id", "model_id", "prefix_id"]
+        for k in kwargs.keys():
+            raise_if_false(k in valid_keys, "Unsupported param:{}", k)
+        self._cluster_id = kwargs["cluster_id"] if "cluster_id" in kwargs else kwargs["prompt_cluster_id"]
+        self._req_id = kwargs["req_id"]
+        self._model_id = kwargs["model_id"] if "model_id" in kwargs else 0
+        self._prefix_id = kwargs["prefix_id"] if "prefix_id" in kwargs else _INVALID_ID
 
     @property
     def prompt_cluster_id(self) -> int:
-        return self._prompt_cluster_id
+        return self._cluster_id
+
+    @property
+    def cluster_id(self) -> int:
+        return self._cluster_id
 
     @property
     def req_id(self) -> int:
@@ -281,7 +321,7 @@ class CacheKey(object):
         return self._model_id
 
     def __repr__(self):
-        return (f'CacheKey(prompt_cluster_id={self.prompt_cluster_id}, '
+        return (f'CacheKey(cluster_id={self.cluster_id}, '
                 f'req_id={self.req_id}, '
                 f'prefix_id={self.prefix_id}, '
                 f'model_id={self.model_id})')

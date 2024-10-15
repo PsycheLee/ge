@@ -222,12 +222,14 @@ void CommLinkManager::Finalize() {
     std::vector<EntityPtr> entities = comm_entity_manager_->QueryEntityByCommId(comm_to_status.first);
     (void)DestroyRes(comm_to_status.second.first, entities);
   }
-  (void)rtDeviceReset(device_id_);
+  if (device_id_ != -1) {
+    (void)rtDeviceReset(device_id_);
+  }
 }
 
 ge::Status CommLinkManager::Initialize(const int32_t device_id) {
+  GE_ASSERT_RT_OK(rtSetDevice(device_id));
   device_id_ = device_id;
-  GE_ASSERT_RT_OK(rtSetDevice(device_id_));
   GE_ASSERT_RT_OK(rtCtxGetCurrent(&rt_context_));
   prepare_mem_thread_ = std::thread(&CommLinkManager::PrepareMemThread, this);
   return ge::SUCCESS;
