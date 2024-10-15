@@ -248,7 +248,7 @@ graphStatus GeLocalOpsKernelBuilderCalcOpParam::CalcPhonyConcatNodeOffset(const 
 
       mem_offset = GetConcatOffset(tensor_desc, node_idx, concat_dim_list, concat_num_list);
     }
-
+    
     outputs_offset[out_anchor_idx] = mem_offset;
     (void)ge::AttrUtils::SetListInt(peer_op_desc, ATTR_NAME_OUTPUT_OFFSET_LIST_FOR_CONTINUOUS, outputs_offset);
     GELOGI("GeLocal PhonyConcat Op: %s %uth in_anchor node: %s %uth out_anchor set output offset %d.",
@@ -286,7 +286,7 @@ int64_t GeLocalOpsKernelBuilderCalcOpParam::GetSplitOffset(const GeTensorDescPtr
 
     const auto tensor_size = ge::GetSizeInBytes(element_cnt, data_type);
     mem_offset += slice_id[i] * tensor_size;
-
+    
     input_shape[split_dim] *= split_num_list[i];
   }
 
@@ -349,7 +349,7 @@ graphStatus GeLocalOpsKernelBuilderCalcOpParam::CalcPhonySplitNodeOffset(const N
   return SUCCESS;
 }
 
-graphStatus GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput(const Node &node) {
+graphStatus GeLocalOpsKernelBuilderCalcOpParam::CalcBitcastNodeOffset(const Node &node) {
   auto owner_graph = node.GetOwnerComputeGraphBarePtr();
   GE_ASSERT_NOTNULL(owner_graph);
   if (!owner_graph->GetGraphUnknownFlag()) {
@@ -359,9 +359,9 @@ graphStatus GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput(const
     GE_ASSERT_NOTNULL(output_desc);
     ge::TensorUtils::SetReuseInput(*output_desc, true);
     ge::TensorUtils::SetReuseInputIndex(*output_desc, 0);
-    GELOGI("GeLocal Op %s type %s set reuse input.", node.GetName().c_str(), node.GetType().c_str());
   }
   return ge::SUCCESS;
 }
+
 }  // namespace ge_local
 }  // namespace ge

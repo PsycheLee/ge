@@ -319,7 +319,7 @@ class LLMDataDist(object):
         raise_if_false(ranks == ranks_copy, "rank in cluster_rank_info must be ordered")
         cluster_ids = list(cluster_rank_info.keys())
         raise_if_false(len(cluster_ids) == len(set(cluster_ids)),
-                       "cluster id in cluster_rank_info can not be dumplicated.")
+                       "cluster id in cluster_rank_info can not be duplicated.")
         ret, comm_id = self._llm_datadist.link(cluster_rank_info, rank_table)
         handle_llm_status(ret, '[link]', cluster_rank_info)
         self.cache_manager.set_is_call_linked()

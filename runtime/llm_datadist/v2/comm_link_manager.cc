@@ -30,7 +30,8 @@ ge::Status CommLinkManager::ExchangeMem(const EntityPtr &entity, PrepareMemArg &
   auto &enabled_access_mem_descs = entity->GetEnabledAccessMemDescs();
   uint32_t remote_mem_num = 0U;
   std::vector<HcclMemDesc> tmp_remote_descs(kMaxExchangeDescSize);
-  while ((suc_exchange_num < total_mem_num) || (remote_mem_num > 0U)) {
+  bool send_complete = false;
+  while (!send_complete || (remote_mem_num > 0U)) {
     HcclMemDescs local_descs{nullptr, 0U};
     uint32_t exchange_num = 0U;
     if (suc_exchange_num < total_mem_num) {
@@ -38,6 +39,8 @@ ge::Status CommLinkManager::ExchangeMem(const EntityPtr &entity, PrepareMemArg &
       auto un_exchange_num = static_cast<uint32_t>(total_mem_num - suc_exchange_num);
       exchange_num = (un_exchange_num > kMaxExchangeDescSize) ? kMaxExchangeDescSize : un_exchange_num;
       local_descs.arrayLength = static_cast<uint32_t>(exchange_num);
+    } else {
+      send_complete = true;
     }
     HcclMemDescs remote_descs{tmp_remote_descs.data(), 0U};
     GELOGI("start call HcclExchangeMemDesc, remote_rank:%u", remote_rank);
@@ -234,18 +237,16 @@ ge::Status CommLinkManager::Link(const std::map<uint64_t, uint32_t> &cluster2ran
                                  uint64_t &comm_id) {
   const auto &mem_addrs = comm_entity_manager_->GetCommMemAddrs();
   GELOGI("Link check, mem num:%zu", mem_addrs.size());
-  bool exist_device_addr = false;
   for (const auto &addr : mem_addrs) {
     if (addr.type == HcclMemType::HCCL_MEM_TYPE_DEVICE) {
-      exist_device_addr = true;
       break;
     }
   }
-  GE_CHK_BOOL_RET_STATUS(exist_device_addr, ge::LLM_PARAM_INVALID,
-                         "you should register caches or configure memory pool firstly.");
   GE_CHK_BOOL_RET_STATUS(cluster2rank.find(cluster_id_) != cluster2rank.end(), ge::LLM_PARAM_INVALID,
                          "local cluster id is not exist in cluster2rank");
   auto local_rank = cluster2rank.at(cluster_id_);
+  GE_CHK_BOOL_RET_STATUS(rtCtxSetCurrent(rt_context_) == RT_ERROR_NONE, ge::LLM_UNLINK_FAILED,
+                         "Set runtime context failed.");
   HcclComm comm;
   // 1. call InitComm, sync interface
   HcclResult ret = HcclAdapter::GetInstance().HcclCommInitClusterInfoMem(rank_table.c_str(), local_rank, &comm);

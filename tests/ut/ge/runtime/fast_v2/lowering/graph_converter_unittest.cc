@@ -367,6 +367,27 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   ASSERT_EQ(exe_graph, nullptr);
 }
 
+TEST_F(GraphConverterUT, LoweringSingleNodeGraph_FailedThenSuccess) {
+  auto graph = ShareGraph::BuildSingleNodeGraph("Reshape");
+  auto reshape = graph->FindNode("add1");
+
+  graph->TopologicalSorting();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Reshape", false).Build();
+  ASSERT_NE(graph, nullptr);
+  auto model_desc_holder = ModelDescHolderFaker().Build();
+  auto exe_graph =
+      GraphConverter().SetModelDescHolder(&model_desc_holder).ConvertComputeGraphToExecuteGraph(graph, global_data);
+  ASSERT_EQ(exe_graph, nullptr);
+
+  reshape->GetOpDesc()->AppendIrInput("x", kIrInputRequired);
+  reshape->GetOpDesc()->AppendIrInput("shape", kIrInputRequired);
+  auto exe_graph1 =
+      GraphConverter().SetModelDescHolder(&model_desc_holder).ConvertComputeGraphToExecuteGraph(graph, global_data);
+  ASSERT_NE(exe_graph1, nullptr);
+}
+
+
 TEST_F(GraphConverterUT, LoweringLstmppGraphOk) {
   auto graph = ShareGraph::LstmpGraph();
   graph->TopologicalSorting();

@@ -17,6 +17,7 @@
 
 namespace ge {
 constexpr uint32_t kMaxResourceId = 1024U;
+constexpr uint32_t kMaxStreamId = 3072U;
 class CpuIdResourceManager {
  public:
   static CpuIdResourceManager &GetInstance() {
@@ -26,9 +27,13 @@ class CpuIdResourceManager {
 
   Status Allocate(uint32_t &id);
   Status DeAllocate(std::vector<uint32_t> &ids);
+  Status GenerateAicpuStreamId(uint32_t &id);
+  Status FreeAicpuStreamId(const std::vector<uint32_t> &ids);
 
  private:
   std::vector<bool> resources_ = std::vector<bool>(kMaxResourceId, false);
+  std::vector<bool> streams_ = std::vector<bool>(kMaxStreamId, false);
+  std::mutex mutex_;
 };
 
 class AicpuModelIdResourceManager : public CpuIdResourceManager {

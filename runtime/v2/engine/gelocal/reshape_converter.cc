@@ -31,7 +31,6 @@ REGISTER_NODE_CONVERTER("UnsqueezeV2", LoweringReshape);
 REGISTER_NODE_CONVERTER("SqueezeV3", LoweringReshape);
 REGISTER_NODE_CONVERTER("UnsqueezeV3", LoweringReshape);
 REGISTER_NODE_CONVERTER("FlattenV2", LoweringReshape);
-REGISTER_NODE_CONVERTER("Flatten", LoweringReshape);
 
 LowerResult LoweringReshape(const ge::NodePtr &node, const FFTSLowerInput &lower_input) {
   LOWER_REQUIRE(!lower_input.mem_pool_types.empty(), "Input memory type is empty");
@@ -62,5 +61,4 @@ FFTS_REGISTER_NODE_CONVERTER("UnsqueezeV2", LoweringReshape);
 FFTS_REGISTER_NODE_CONVERTER("SqueezeV3", LoweringReshape);
 FFTS_REGISTER_NODE_CONVERTER("UnsqueezeV3", LoweringReshape);
 FFTS_REGISTER_NODE_CONVERTER("FlattenV2", LoweringReshape);
-FFTS_REGISTER_NODE_CONVERTER("Flatten", LoweringReshape);
 }  // namespace gert
