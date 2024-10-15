@@ -284,7 +284,7 @@ ge::Status DataCacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_ke
   entity->ClearResponseFlags();
   if (cache_entry.placement == CachePlacement::HOST) {
     D2HDataTransferClient client(*entity, req_stream_);
-    return client.PullCache(cache_entry, cache_key, pull_cache_param);
+    return client.PullCache(cache_entry, cache_key, pull_cache_param, sync_cache_timeout_);
   }
 
   GE_CHK_STATUS_RET(ConstructTransferInfo(pull_cache_param, cache_entry, cache_key, entity, sync_cache_timeout_));
