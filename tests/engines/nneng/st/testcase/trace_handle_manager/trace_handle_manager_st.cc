@@ -15,6 +15,7 @@
  */
 
 #include <gtest/gtest.h>
+#include "fe_llt_utils.h"
 #include <nlohmann/json.hpp>
 #define protected public
 #define private public
@@ -36,6 +37,7 @@ protected:
 
   static void TearDownTestCase() {
     cout << "TraceHandleManagerSTest TearDown" << endl;
+    DelJsonFile();
   }
 };
 

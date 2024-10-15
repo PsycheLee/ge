@@ -31,6 +31,7 @@ protected:
     InitWithSocVersion("Ascend310P3", "allow_fp32_to_fp16");
     FEGraphOptimizerPtr graph_optimizer_ptr = FusionManager::Instance(AI_CORE_NAME).graph_opt_;
     map<string, string> options;
+    CreateAndCopyJsonFile();
     EXPECT_EQ(graph_optimizer_ptr->Initialize(options, nullptr), SUCCESS);
   }
 
