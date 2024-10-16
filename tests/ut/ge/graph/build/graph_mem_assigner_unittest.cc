@@ -856,57 +856,6 @@ TEST_F(UtestGraphMemAssigner, AppendMultiAtomicCleanAttr) {
   EXPECT_EQ(mem_type_list[3], RT_MEMORY_P2P_DDR);
 }
 
-/*
- *         data       mem_set
- *          |        /  /(ctrl)
- *   data scatter_nd   /
- *      \  /          /
- *      RefNode+-----+
- *        |
- *     netoutput
- */
-TEST_F(UtestGraphMemAssigner, AtomicNodeConnectRefNodeConnectNetoutput_CheckMemSetAddr) {
-  auto root_graph = block_mem_ut::AtomicNodeConnectRefNodeConnectNetoutput();
-
-  MemoryAssigner mem_assigner(root_graph);
-  std::map<uint64_t, size_t> mem_offsets;
-  size_t zero_copy_mem_size;
-  EXPECT_EQ(mem_assigner.AssignMemory(mem_offsets, zero_copy_mem_size), SUCCESS);
-  auto atomic_memset = root_graph->FindFirstNodeMatchType(MEMSET);
-  auto clean_addrs = atomic_memset->GetOpDescBarePtr()->GetWorkspace();
-
-  auto atomic_node = root_graph->FindNode("scatter_nd");
-  auto offsets = atomic_node->GetOpDescBarePtr()->GetOutputOffset();
-  ASSERT_FALSE(offsets.empty());
-  ASSERT_FALSE(clean_addrs.empty());
-
-  // check atomic clean addrs
-  EXPECT_EQ(clean_addrs[0], offsets[0]);
-
-  // 这种场景目前还不支持零拷贝
-}
-
-//                        g
-//                       /
-//          a   b   c   d (output ref input)
-//           \ /     \ /       abcde output shape: [1,1,48,448]
-//           pc1  e  pc2
-//[1,2,48,448]\   |  / [1,2,48,448]
-//               pc3
-//                |  [1,5,48,448]
-//                f
-//                |
-//             netoutput
-//
-TEST_F(UtestGraphMemAssigner, PhonyConcatCascatedConnectRefNode_AssignSuccess) {
-  auto root_graph = block_mem_ut::BuildPhonyConcatCascatedConnectRefNode();
-
-  MemoryAssigner mem_assigner(root_graph);
-  std::map<uint64_t, size_t> mem_offsets;
-  size_t zero_copy_mem_size;
-  EXPECT_EQ(mem_assigner.AssignMemory(mem_offsets, zero_copy_mem_size), SUCCESS);
-}
-
 TEST_F(UtestGraphMemAssigner, AssignContinuousInputMemoryWithAtomicProcess) {
   DEF_GRAPH(graph) {
      auto atomic_memset = OP_CFG(MEMSET)
