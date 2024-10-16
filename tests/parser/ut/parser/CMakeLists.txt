@@ -198,7 +198,7 @@ set(REGISTER_SRC_FILES
     "${AIR_CODE_DIR}/base/metadef/register/op_tiling/op_tiling.cc"
     "${AIR_CODE_DIR}/base/metadef/register/op_tiling/op_tiling_registry.cc"
     "${AIR_CODE_DIR}/base/metadef/register/register.cpp"
-    "${AIR_CODE_DIR}/base/metadef/register/register_pass.cpp"
+    "${AIR_CODE_DIR}/base/metadef/register/register_custom_pass.cpp"
     "${AIR_CODE_DIR}/base/metadef/register/scope/scope_graph.cc"
     "${AIR_CODE_DIR}/base/metadef/register/scope/scope_pass.cc"
     "${AIR_CODE_DIR}/base/metadef/register/scope/scope_pass_registry.cc"
