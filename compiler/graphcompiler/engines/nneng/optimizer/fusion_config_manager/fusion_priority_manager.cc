@@ -464,6 +464,10 @@ void FusionPriorityManager::GetFusionPassNameBySwitch(const std::string &pass_ty
   fusion_config_parser_ptr_->GetFusionPassNameBySwitch(pass_type, is_switch_on, pass_name_vec);
 }
 
+bool FusionPriorityManager::GetFusionSwitchInCompileLevel(const std::string &pass_name) const {
+  return fusion_config_parser_ptr_->GetFusionSwitchInCompileLevel(pass_name);
+}
+
 BufferFusionPassBasePtr FusionPriorityManager::GetBufferFusionByPassName(const std::string &pass_name) const {
   BufferFusionPassType pass_type = engine_name_ == fe::AI_CORE_NAME ? BUILT_IN_AI_CORE_BUFFER_FUSION_PASS :
                                                                       BUILT_IN_VECTOR_CORE_BUFFER_FUSION_PASS;

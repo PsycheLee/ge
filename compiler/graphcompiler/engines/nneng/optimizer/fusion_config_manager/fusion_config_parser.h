@@ -40,8 +40,10 @@ class FusionConfigParser {
 
   Status ParseFusionConfigFile();
 
+  bool GetFusionSwitchInCompileLevel(const std::string &pass_name);
+
   bool GetFusionSwitchByName(const std::string &pass_name, const std::string &pass_type,
-                             const uint64_t pass_attr = 0, const bool can_close_fusion = false) const;
+                             const uint64_t pass_attr = 0, const bool can_close_fusion = false);
 
   Status GetFusionPriorityByFusionType(const std::string &fusion_type,
                                        std::map<std::string, int32_t> &fusion_priority_map) const;
@@ -101,6 +103,8 @@ class FusionConfigParser {
   std::string fusion_switch_file_path_;
   FusionSwitchMap fusion_switch_map_;
   FusionPriorityMap fusion_priority_map_;
+  std::mutex default_open_mutex_;
+  std::unordered_set<std::string> default_open_pass_set_;
 };
 }  // namespace fe
 #endif  // AIR_COMPILER_GRAPHCOMPILER_ENGINES_NNENG_OPTIMIZER_FUSION_CONFIG_MANAGER_FUSION_CONFIG_PARSER_H_

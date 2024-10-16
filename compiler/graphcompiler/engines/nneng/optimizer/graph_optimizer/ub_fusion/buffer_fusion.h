@@ -23,6 +23,7 @@
 #include "graph_optimizer/ub_fusion/fusion_graph_merge/ub_fusion_graph_merge.h"
 #include "graph_optimizer/ub_fusion/fusion_graph_merge/l1_fusion_graph_merge.h"
 #include "register/graph_optimizer/buffer_fusion/buffer_fusion_pass_registry.h"
+#include "graph_optimizer/ub_fusion/buffer_fusion_pass_runner.h"
 
 namespace fe {
 /** @brief ub fusion: find subgraphs that match fusion patterns from graph firstly,
@@ -62,7 +63,8 @@ class BufferFusion {
  private:
   Status RunBuiltInFusion(ge::ComputeGraph &graph);
   Status RunRegisterBufferFusionPass(ge::ComputeGraph &graph, BufferFusionPassType pass_type);
-
+  BaseBufferFusionPassRunnerPtr MakePassRunnerPtr(const BufferFusionInfo &sorted_buffer_fusion_info,
+                                                  const BufferFusionOptimizerPtr buffer_fusion_optimizer) const;
   FusionPriorityMgrPtr fusion_priority_mgr_ptr_;
 
   FusionGraphMergeUniquePtr ub_fusion_graph_merge_ptr_;
