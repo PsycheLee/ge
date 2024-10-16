@@ -542,5 +542,19 @@ TEST_F(UtestFileConstantUtilTransfer, ConvertConstToFileConst_ConstNodeNotChange
   EXPECT_EQ(ret, ge::SUCCESS);
   EXPECT_EQ(graph->FindFirstNodeMatchType(CONSTANT), const1); // 空tensor的Const节点不会被转为FileConstant节点
 }
+
+TEST_F(UtestFileConstantUtilTransfer, test_refresh_relative_file_path_ok) {
+  std::string file_name = "tmp_weight/hello.bin";
+  auto builder = ut::GraphBuilder("graph");
+  auto fileconst = builder.AddNode("file_const", FILECONSTANT, 0, 1);
+  auto netoutput = builder.AddNode("Node_OutPut", "NetOutPut", 1, 0);
+  OpDescPtr op_desc = fileconst->GetOpDesc();
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc, ATTR_NAME_LOCATION, file_name));
+  builder.AddDataEdge(fileconst, 0, netoutput, 0);
+  auto graph = builder.GetGraph();
+  EXPECT_EQ(FileConstantUtils::RefreshRelativePath(graph), SUCCESS);
+  EXPECT_TRUE(AttrUtils::GetStr(op_desc, ATTR_NAME_LOCATION, file_name));
+  EXPECT_EQ(file_name, "hello.bin");
+}
 }
 }

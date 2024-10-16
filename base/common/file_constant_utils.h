@@ -159,6 +159,11 @@ class FileConstantUtils {
   static void SetFileConstantPath(const OpDescPtr &op_desc, const std::string &file_path, const int64_t offset = 0,
                                   const int64_t length = 0);
 
+  /// @brief refresh relative weight file path for fileconstant
+  /// @param [in] compute_graph
+  /// @return Status
+  static Status RefreshRelativePath(const ComputeGraphPtr &compute_graph);
+
  private:
   friend class ExternalWeightManager;
 

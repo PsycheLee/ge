@@ -49,7 +49,7 @@ class DataCacheEngine {
 
   std::mutex mu_;
   std::atomic_int64_t cache_id_gen_{1};
-  int32_t device_id_{0};
+  int32_t device_id_{-1};
   CommEntityManager *comm_entity_manager_{};
   CacheManager *cache_manager_{};
   rtStream_t req_stream_{};

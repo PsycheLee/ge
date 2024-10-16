@@ -168,8 +168,53 @@ class LlmCacheManagerSt(unittest.TestCase):
         cache_manager.deallocate_blocks_cache(npu_cache)
         cache_manager.deallocate_blocks_cache(cpu_cache)
 
-    def test_9_01_check_capacity(self):
+    def test_9_1_check_capacity(self):
         res = self.llm_datadist.check_capacity(1024)
+
+    def test_9_2_cache_key(self):
+        with self.assertRaisesRegex(TypeError, "only support"):
+            CacheKey("aa")
+
+        with self.assertRaisesRegex(LLMException, "cluster_id is required"):
+            CacheKey(req_id=1, model_id=1, prefix_id=1)
+
+        with self.assertRaisesRegex(LLMException, "req_id is required"):
+            CacheKey(cluster_id=1, model_id=1, prefix_id=1)
+
+        with self.assertRaisesRegex(LLMException, "Unsupported"):
+            CacheKey(cluster_id=1, req_id=1, prefix_id1=1)
+
+        cache_key = CacheKey(1, 1, 1, 1)
+        self.assertEqual(cache_key.cluster_id, 1)
+        self.assertEqual(cache_key.req_id, 1)
+        self.assertEqual(cache_key.model_id, 1)
+        self.assertEqual(cache_key.prefix_id, 1)
+
+        cache_key = CacheKey(cluster_id=1, req_id=1, model_id=1, prefix_id=1)
+        self.assertEqual(cache_key.cluster_id, 1)
+        self.assertEqual(cache_key.req_id, 1)
+        self.assertEqual(cache_key.model_id, 1)
+        self.assertEqual(cache_key.prefix_id, 1)
+
+        cache_key = CacheKey(prompt_cluster_id=1, req_id=1, model_id=1, prefix_id=1)
+        self.assertEqual(cache_key.cluster_id, 1)
+        self.assertEqual(cache_key.req_id, 1)
+        self.assertEqual(cache_key.model_id, 1)
+        self.assertEqual(cache_key.prefix_id, 1)
+
+        with self.assertRaisesRegex(TypeError, "only support"):
+            BlocksCacheKey("aa")
+
+        with self.assertRaisesRegex(LLMException, "cluster_id is required"):
+            BlocksCacheKey(model_id=1)
+
+        cache_key = BlocksCacheKey(1, 1)
+        self.assertEqual(cache_key.cluster_id, 1)
+        self.assertEqual(cache_key.model_id, 1)
+
+        cache_key = BlocksCacheKey(prompt_cluster_id=1, model_id=1)
+        self.assertEqual(cache_key.cluster_id, 1)
+        self.assertEqual(cache_key.model_id, 1)
 
     # keep last
     def test_9_9_9_unlink_suc(self):

@@ -294,5 +294,18 @@ TEST_F(StestFileConstantUtilTransfer, Reuse_Read_Json_Failed) {
   EXPECT_EQ(ret, FAILED);
   MmpaStub::GetInstance().Reset();
 }
+
+TEST_F(StestFileConstantUtilTransfer, Refresh_Relative_File_Path_Success) {
+  DEF_GRAPH(g1) {
+    const auto fileconstant = OP_CFG(FILECONSTANT).Attr(ATTR_NAME_LOCATION, "tmp_weight/weight.bin");
+    CHAIN(NODE("file_const", fileconstant)->EDGE(0, 0)->NODE(NODE_NAME_NET_OUTPUT, NETOUTPUT));
+  };
+  const auto &graph = ToComputeGraph(g1);
+  const auto &file_const_op = graph->FindNode("file_const")->GetOpDesc();
+  EXPECT_EQ(FileConstantUtils::RefreshRelativePath(graph), SUCCESS);
+  std::string file_name;
+  EXPECT_TRUE(AttrUtils::GetStr(file_const_op, ATTR_NAME_LOCATION, file_name));
+  EXPECT_EQ(file_name, "weight.bin");
+}
 }
 }

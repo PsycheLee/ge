@@ -296,7 +296,7 @@ ge::Status CommEntity::SendResponse(const FillResponseFunc &fill_response_func) 
 
 ge::Status CommEntity::GetResponse(const ResponseInfo *&response_info,
                                    const std::chrono::steady_clock::time_point *end_time_point) const {
-  GE_CHK_BOOL_RET_STATUS(SyncFlag(info_.local_resp_flag_ptr).Wait(end_time_point) != 0, ge::FAILED,
+  GE_CHK_BOOL_RET_STATUS(SyncFlag(info_.local_resp_flag_ptr).Wait(end_time_point) != 0, ge::LLM_TIMEOUT,
                          "wait resp flag timeout");
   GELOGI("response received");
   response_info = ge::PtrToPtr<void, ResponseInfo>(info_.local_resp_ptr);

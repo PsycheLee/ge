@@ -15,6 +15,7 @@
 
 #include "runtime/rt.h"
 
+#include "llm_datadist/llm_error_codes.h"
 #include "ge/ge_api_types.h"
 #include "common/llm_inner_types.h"
 #include "common.h"
