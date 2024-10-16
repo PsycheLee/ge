@@ -138,6 +138,8 @@ class FusionPriorityManager {
   void GetFusionPassNameBySwitch(const std::string &pass_type, const bool &is_switch_on,
                                  std::vector<std::string> &pass_name_vec) const;
 
+  bool GetFusionSwitchInCompileLevel(const std::string &pass_name) const;
+
  private:
   Status SortGraphFusionForScene(const bool &is_single_op_scene,
                                  const std::map<std::string, int32_t> &graph_fusion_priority_map,

@@ -280,5 +280,6 @@ const std::map<int64_t, std::string> kOpImplIntToStr{
 };
 
 constexpr const char* kComLevelO1Opt = "fe_compile_o1_opt";
+constexpr const char* kComLevelO3Opt = "fe_compile_o3_opt";
 }  // namespace fe
 #endif  // FUSION_ENGINE_INC_COMMON_AICORE_UTIL_CONSTANTS_H_

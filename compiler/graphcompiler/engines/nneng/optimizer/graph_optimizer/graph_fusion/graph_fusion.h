@@ -124,6 +124,10 @@ class GraphFusion {
 
   void ReportAfterCheckGraphCycle(const ge::ComputeGraph &graph, const FusionPassOrRule &pass_or_rule) const;
 
+  uint32_t RunQuantPass(ge::ComputeGraph &graph, std::vector<FusionPassOrRule> &quant_pass_vec);
+
+  void MapPassByType(std::map<GraphFusionPassType, std::vector<FusionPassOrRule>> &quant_pass_map,
+                     ge::ComputeGraph &graph);
   // rules mngr
   FusionRuleManagerPtr fusion_rule_mgr_ptr_{nullptr};
   FEOpsKernelInfoStorePtr ops_kernel_info_store_ptr_{nullptr};

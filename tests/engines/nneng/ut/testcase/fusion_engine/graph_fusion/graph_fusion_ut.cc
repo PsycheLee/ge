@@ -286,6 +286,19 @@ TEST_F(GRAPH_FUSION_UT, converage_04) {
   Configuration::Instance(AI_CORE_NAME).enable_network_analysis_ = false;
 }
 
+TEST_F(GRAPH_FUSION_UT, converage_compile_level) {
+  std::vector<FusionPassOrRule> custom_pass_or_rule_vec;
+  std::vector<FusionPassOrRule> built_in_pass_or_rule_vec;
+  std::vector<FusionPassOrRule> sorted_graph_fusion_vec;
+  fusion_priority_mgr_->SortFusionPassOrRule(true, custom_pass_or_rule_vec, built_in_pass_or_rule_vec,
+  sorted_graph_fusion_vec);
+  ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_[fe::kComLevelO1Opt] = fe::kStrFalse;
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test");
+  Configuration::Instance(AI_CORE_NAME).enable_network_analysis_ = true;
+  EXPECT_EQ(SUCCESS, graph_fusion_->FusionEachGraph(*graph));
+  ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_.clear();
+}
+
 ge::NodePtr AddOneNode(ge::ComputeGraphPtr &graph,
                        string node_name, const string &node_type) {
   ge::OpDescPtr op = std::make_shared<ge::OpDesc>(node_name, node_type);

@@ -12,7 +12,6 @@
 #include "common/configuration.h"
 #include "common/op_info_common.h"
 #include "graph_optimizer/ub_fusion/buffer_fusion_optimizer.h"
-#include "graph_optimizer/ub_fusion/buffer_fusion_pass_runner.h"
 #include "graph_optimizer/ub_fusion/auto_buffer_fusion_pass_runner.h"
 
 namespace fe {
@@ -77,6 +76,25 @@ Status BufferFusion::RunBuiltInFusion(ge::ComputeGraph &graph) {
   return SUCCESS;
 }
 
+BaseBufferFusionPassRunnerPtr BufferFusion::MakePassRunnerPtr(const BufferFusionInfo &sorted_buffer_fusion_info,
+                                                const BufferFusionOptimizerPtr buffer_fusion_optimizer) const {
+  BaseBufferFusionPassRunnerPtr buffer_fusion_pass_runner_ptr = nullptr;
+  if (sorted_buffer_fusion_info.is_auto_fusion) {
+    // auto fusion framework
+    FE_MAKE_SHARED(buffer_fusion_pass_runner_ptr = std::make_shared<AutoBufferFusionPassRunner>(
+        sorted_buffer_fusion_info.name, sorted_buffer_fusion_info.buffer_fusion_pass_create_fn,
+        cycle_detector_, op_compiler_),
+    return nullptr);
+  } else {
+    // normal fusion framework
+    FE_MAKE_SHARED(buffer_fusion_pass_runner_ptr = std::make_shared<BufferFusionPassRunner>(
+        sorted_buffer_fusion_info.name, sorted_buffer_fusion_info.buffer_fusion_pass_create_fn, cycle_detector_,
+        op_compiler_, sorted_buffer_fusion_info.is_fusion_check, buffer_fusion_optimizer),
+    return nullptr);
+  }
+  return buffer_fusion_pass_runner_ptr;
+}
+
 Status BufferFusion::RunRegisterBufferFusionPass(ge::ComputeGraph &graph, BufferFusionPassType pass_type) {
   string pass_type_str = GetBufferFusionPassTypeString(pass_type);
   FE_LOGD("Graph[%s]PassType[%s]start to run reg buffer fusion pass.", graph.GetName().c_str(), pass_type_str.c_str());
@@ -94,6 +112,9 @@ Status BufferFusion::RunRegisterBufferFusionPass(ge::ComputeGraph &graph, Buffer
   FE_MAKE_SHARED(buffer_fusion_optimizer = std::make_shared<BufferFusionOptimizer>(), return FAILED);
   buffer_fusion_optimizer->Initialize(graph);
   for (const auto &sorted_buffer_fusion_info : sorted_buffer_fusion_vec) {
+    if (!fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel(sorted_buffer_fusion_info.name)) {
+      continue;
+    }
     FE_LOGD("Start buffer Fusion:%s Priority:%d", sorted_buffer_fusion_info.name.c_str(),
             FusionPriorityManager::GetRealPriority(sorted_buffer_fusion_info.priority));
     int32_t priority = FusionPriorityManager::GetRealPriority(sorted_buffer_fusion_info.priority);
@@ -103,20 +124,7 @@ Status BufferFusion::RunRegisterBufferFusionPass(ge::ComputeGraph &graph, Buffer
     FE_LOGD_IF(priority >= CUSTOM_PASS_PRIORITY_MIN,
                "Start to run buffer fusion, pass name:%s, pass type:%s, default priority:%d, engine:%s.",
                sorted_buffer_fusion_info.name.c_str(), pass_type_str.c_str(), priority, engine_name_.c_str());
-    BaseBufferFusionPassRunnerPtr buffer_fusion_pass_runner_ptr = nullptr;
-    if (sorted_buffer_fusion_info.is_auto_fusion) {
-      // auto fusion framework
-      FE_MAKE_SHARED(buffer_fusion_pass_runner_ptr = std::make_shared<AutoBufferFusionPassRunner>(
-              sorted_buffer_fusion_info.name, sorted_buffer_fusion_info.buffer_fusion_pass_create_fn,
-              cycle_detector_, op_compiler_),
-                     return FAILED);
-    } else {
-      // normal fusion framework
-      FE_MAKE_SHARED(buffer_fusion_pass_runner_ptr = std::make_shared<BufferFusionPassRunner>(
-              sorted_buffer_fusion_info.name, sorted_buffer_fusion_info.buffer_fusion_pass_create_fn, cycle_detector_,
-              op_compiler_, sorted_buffer_fusion_info.is_fusion_check, buffer_fusion_optimizer),
-                     return FAILED);
-    }
+    auto buffer_fusion_pass_runner_ptr = MakePassRunnerPtr(sorted_buffer_fusion_info, buffer_fusion_optimizer);
     FE_CHECK_NOTNULL(buffer_fusion_pass_runner_ptr);
     Status ret = buffer_fusion_pass_runner_ptr->Run(graph);
     if (ret != SUCCESS) {

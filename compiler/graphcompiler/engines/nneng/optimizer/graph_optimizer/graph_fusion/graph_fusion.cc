@@ -848,21 +848,36 @@ Status GraphFusion::RunGraphFusionPassByType(const string &stage, ge::ComputeGra
   return SUCCESS;
 }
 
+void AdjustRunCountAfterPass(ge::ComputeGraph &graph, const FusionPassOrRule &pass_or_rule, int64_t &run_count) {
+  int64_t run_count_attr = 0;
+  (void)ge::AttrUtils::GetInt(graph, "run_count", run_count_attr);
+  run_count++;
+  if (run_count_attr < run_count) {
+    FE_LOGI("pass:%s, run_count is not equal. run_count:%ld, cur_count:%ld", pass_or_rule.name.c_str(),
+            run_count_attr, run_count);
+    (void)GraphNodeMapUtil::ReCreateNodeTypeMapInGraph(graph);
+    (void)ge::AttrUtils::SetInt(graph, "run_count", run_count);
+  }
+  return;
+}
+
 Status GraphFusion::FusionEachGraph(ge::ComputeGraph &graph) {
   bool is_single_op_scene = false;
   (void) ge::AttrUtils::GetBool(graph, ge::ATTR_SINGLE_OP_SCENE, is_single_op_scene);
   FE_LOGD("The attr is single op scene of graph[%s] is [%d].", graph.GetName().c_str(), is_single_op_scene);
   const std::vector<FusionPassOrRule> &sorted_graph_fusion_vec =
           fusion_priority_mgr_ptr_->GetSortedGraphFusionList(is_single_op_scene);
-  int64_t run_count_attr;
   NodeMapInfoPtr node_map_info;
-  int64_t run_count = 0;
   (void)ge::AttrUtils::SetInt(graph, "run_count", 0);
   if (GraphNodeMapUtil::CreatAndSetOpTypeMap(node_map_info, graph) != SUCCESS) {
     return FAILED;
   }
-
+  int64_t run_count = 0;
   for (const FusionPassOrRule &pass_or_rule : sorted_graph_fusion_vec) {
+    if (!fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel(pass_or_rule.name)) {
+      FE_LOGI("Graph fusion Pass[%s]is close in current oo level.", pass_or_rule.name.c_str());
+      continue;
+    }
     FE_TIMECOST_START(RunOnePassFusion);
     FE_LOGD("Start Graph Fusion:%s Owner:%s Method:%s Priority:%d", pass_or_rule.name.c_str(),
             GetPassTypeString(static_cast<GraphFusionPassType>(pass_or_rule.type)).c_str(),
@@ -873,14 +888,7 @@ Status GraphFusion::FusionEachGraph(ge::ComputeGraph &graph) {
       if (find(GRAPH_FUSION_QUANT_PASS_VEC.begin(), GRAPH_FUSION_QUANT_PASS_VEC.end(),
                pass_or_rule.type) == GRAPH_FUSION_QUANT_PASS_VEC.end()) {
         ret = RunOnePassFusion(graph, pass_or_rule);
-        (void)ge::AttrUtils::GetInt(graph, "run_count", run_count_attr);
-        run_count++;
-        if (run_count_attr < run_count) {
-          FE_LOGI("pass:%s, run_count is not equal. run_count:%ld, cur_count:%ld", pass_or_rule.name.c_str(),
-                  run_count_attr, run_count);
-          (void)GraphNodeMapUtil::ReCreateNodeTypeMapInGraph(graph);
-          (void)ge::AttrUtils::SetInt(graph, "run_count", run_count);
-        }
+        AdjustRunCountAfterPass(graph, pass_or_rule, run_count);
       }
     } else if (pass_or_rule.method == RULE_METHOD) {
       ret = RunOneRuleFusion(graph, pass_or_rule);
@@ -918,6 +926,10 @@ Status GraphFusion::FusionEachPruningPass(ge::ComputeGraph &graph) {
   for (const FusionPassOrRule &pass_or_rule : sorted_graph_fusion_vec) {
     if (pass_or_rule.method != PASS_METHOD ||
         !IsPassAttrTypeOn(pass_or_rule.pass_desc.attr, PassAttrType::PRUNING_FLAG)) {
+      continue;
+    }
+    if (!fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel(pass_or_rule.name)) {
+      FE_LOGI("Graph fusion Prun Pass[%s]is close in current oo level.", pass_or_rule.name.c_str());
       continue;
     }
     FE_TIMECOST_START(RunOnePassFusion);
@@ -1220,8 +1232,11 @@ Status GraphFusion::RunBuiltInFusionByType(ge::ComputeGraph &graph, GraphFusionP
 
   // 1. get all create_fns
   for (const FusionPassOrRule &pass_or_rule : sorted_graph_fusion_vec) {
+    if (!fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel(pass_or_rule.name)) {
+      FE_LOGI("Graph fusion Pass[%s]is close in current oo level.", pass_or_rule.name.c_str());
+      continue;
+    }
     auto pass_type_curr = static_cast<GraphFusionPassType>(pass_or_rule.type);
-
     Status ret = SUCCESS;
     if (pass_or_rule.method == PASS_METHOD && pass_type_curr == pass_type) {
       // 2. run each pass
@@ -1324,29 +1339,39 @@ uint32_t GraphFusion::JudgeQuantMode(const ge::ComputeGraph &graph) const {
   return SUCCESS;
 }
 
-uint32_t GraphFusion::GraphFusionQuantByPass(ge::ComputeGraph &graph) {
+void GraphFusion::MapPassByType(std::map<GraphFusionPassType, std::vector<FusionPassOrRule>> &quant_pass_map,
+                                ge::ComputeGraph &graph) {
   bool is_single_op_scene = false;
   (void) ge::AttrUtils::GetBool(graph, ge::ATTR_SINGLE_OP_SCENE, is_single_op_scene);
   FE_LOGD("The attr is single op scene of graph[%s] is [%d].", graph.GetName().c_str(), is_single_op_scene);
   const std::vector<FusionPassOrRule> &sorted_graph_fusion_vec =
-          fusion_priority_mgr_ptr_->GetSortedGraphFusionList(is_single_op_scene);
+      fusion_priority_mgr_ptr_->GetSortedGraphFusionList(is_single_op_scene);
   if (sorted_graph_fusion_vec.empty()) {
-    FE_LOGD("There is no registered graph fusion pass or rule.");
-  }
-  // init quant pass map
-  std::vector<FusionPassOrRule> quant_pass_empty_vec;
-  std::map<GraphFusionPassType, std::vector<FusionPassOrRule>> quant_pass_map;
-  for (auto quant_pass_type : GRAPH_FUSION_QUANT_PASS_VEC) {
-    quant_pass_map[quant_pass_type] = quant_pass_empty_vec;
+    FE_LOGI("There is no registered graph fusion pass or rule.");
   }
   // map quant pass by type
   for (const FusionPassOrRule &pass_or_rule : sorted_graph_fusion_vec) {
+    if (!fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel(pass_or_rule.name)) {
+      FE_LOGI("Graph fusion Pass[%s]is close in current oo level.", pass_or_rule.name.c_str());
+      continue;
+    }
     auto pass_type_curr = static_cast<GraphFusionPassType>(pass_or_rule.type);
     auto it = quant_pass_map.find(pass_type_curr);
     if (it != quant_pass_map.end()) {
       it->second.emplace_back(pass_or_rule);
     }
   }
+  return;
+}
+
+uint32_t GraphFusion::GraphFusionQuantByPass(ge::ComputeGraph &graph) {
+  // init quant pass map
+  std::vector<FusionPassOrRule> quant_pass_empty_vec;
+  std::map<GraphFusionPassType, std::vector<FusionPassOrRule>> quant_pass_map;
+  for (auto quant_pass_type : GRAPH_FUSION_QUANT_PASS_VEC) {
+    quant_pass_map[quant_pass_type] = quant_pass_empty_vec;
+  }
+  MapPassByType(quant_pass_map, graph);
   // run tf merge sub graph pass
   Status ret = SUCCESS;
   for (const FusionPassOrRule &quant_pass_curr : quant_pass_map[BUILT_IN_TF_MERGE_SUB_GRAPH_PASS]) {
@@ -1382,15 +1407,20 @@ uint32_t GraphFusion::GraphFusionQuantByPass(ge::ComputeGraph &graph) {
     quant_pass_vec.insert(quant_pass_vec.end(), tmp_vec.begin(), tmp_vec.end());
   }
   // add delete no const folding pass
-    tmp_vec = quant_pass_map[BUILT_IN_DELETE_NO_CONST_FOLDING_GRAPH_PASS];
-    quant_pass_vec.insert(quant_pass_vec.end(), tmp_vec.begin(), tmp_vec.end());
+  tmp_vec = quant_pass_map[BUILT_IN_DELETE_NO_CONST_FOLDING_GRAPH_PASS];
+  quant_pass_vec.insert(quant_pass_vec.end(), tmp_vec.begin(), tmp_vec.end());
+
+  return RunQuantPass(graph, quant_pass_vec);
+}
+
+uint32_t GraphFusion::RunQuantPass(ge::ComputeGraph &graph, std::vector<FusionPassOrRule> &quant_pass_vec) {
   // run quant pass
   for (const FusionPassOrRule &quant_pass_curr : quant_pass_vec) {
     auto pass_type_curr = static_cast<GraphFusionPassType>(quant_pass_curr.type);
     FE_LOGD("Start Graph Fusion:%s Owner:%s Method:%s Priority:%d", quant_pass_curr.name.c_str(),
             GetPassTypeString(pass_type_curr).c_str(), quant_pass_curr.method.c_str(),
             FusionPriorityManager::GetRealPriority(quant_pass_curr.priority));
-    ret = RunOnePassFusionByType(graph, quant_pass_curr, pass_type_curr);
+    auto ret = RunOnePassFusionByType(graph, quant_pass_curr, pass_type_curr);
     if (ret != SUCCESS && ret != NOT_CHANGED) {
       REPORT_FE_ERROR("[GraphOpt][FusionQuantOp] Graph[%s]: Run fusion pass failed.", graph.GetName().c_str());
       return ret;
