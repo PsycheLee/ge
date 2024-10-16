@@ -460,7 +460,8 @@ class LLMDataDist(object):
     def switch_role(self, role: LLMRole, switch_options: Optional[Dict[str, str]] = None):
         self._check_is_inited()
         if self._enable_cache_mgr:
-            return True
+            self._role = role
+            return
         check_isinstance('role', role, LLMRole)
         raise_if_false(self._role != role, f'role not changed, role = {role.name}')
         role_str = self._role_to_str(role)

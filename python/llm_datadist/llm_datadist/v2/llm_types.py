@@ -72,8 +72,13 @@ class CacheDesc(object):
                  kv_tensor_format: str = None):
         self._num_tensors = num_tensors
         self._shape = shape
+        check_isinstance('num_tensors', num_tensors, int)
+        check_isinstance('shape', shape, [tuple, list], int)
+        check_isinstance('data_type', data_type, DataType)
+        check_isinstance('placement', placement, Placement)
         check_isinstance('batch_dim_index', batch_dim_index, int)
         check_isinstance('seq_len_dim_index', seq_len_dim_index, int)
+        check_isinstance('kv_tensor_format', kv_tensor_format, str)
         raise_if_false(0 <= batch_dim_index < len(shape),
                        "batch_dim_index {0} out of range, [0, {1})",
                        batch_dim_index, len(shape))
@@ -220,10 +225,8 @@ class BlocksCacheKey(object):
     def __init__(self, *args, **kwargs):
         raise_if_false((len(args) + len(kwargs)) <= 2, "Param num is over limit")
         if len(args) > 0:
-            check_isinstance("cluster_id", args[0], int, extra_fmt="The first param ")
             kwargs["cluster_id"] = args[0]
         if len(args) > 1:
-            check_isinstance("model_id", args[1], int, extra_fmt="The second param ")
             kwargs["model_id"] = args[1]
         raise_if_false("prompt_cluster_id" in kwargs or "cluster_id" in kwargs,
                        "Param prompt_cluster_id or cluster_id is required")
@@ -232,6 +235,8 @@ class BlocksCacheKey(object):
             raise_if_false(k in valid_keys, "Unsupported param:{}", k)
         self._cluster_id = kwargs["cluster_id"] if "cluster_id" in kwargs else kwargs["prompt_cluster_id"]
         self._model_id = kwargs["model_id"] if "model_id" in kwargs else 0
+        check_isinstance("cluster_id", self._cluster_id, int, extra_fmt="The first param ")
+        check_isinstance("model_id", self._model_id, int, extra_fmt="The second param ")
 
     @property
     def prompt_cluster_id(self) -> int:
@@ -277,16 +282,12 @@ class CacheKey(object):
     def __init__(self, *args, **kwargs):
         raise_if_false((len(args) + len(kwargs)) <= 4, "Param num is over limit")
         if len(args) > 0:
-            check_isinstance("cluster_id", args[0], int, extra_fmt="The first param ")
             kwargs["cluster_id"] = args[0]
         if len(args) > 1:
-            check_isinstance("req_id", args[1], int, extra_fmt="The second param ")
             kwargs["req_id"] = args[1]
         if len(args) > 2:
-            check_isinstance("model_id", args[2], int, extra_fmt="The third param ")
             kwargs["model_id"] = args[2]
         if len(args) > 3:
-            check_isinstance("prefix_id", args[3], int, extra_fmt="The fourth param ")
             kwargs["prefix_id"] = args[3]
         raise_if_false("prompt_cluster_id" in kwargs or "cluster_id" in kwargs,
                        "Param prompt_cluster_id or cluster_id is required")
@@ -299,6 +300,10 @@ class CacheKey(object):
         self._req_id = kwargs["req_id"]
         self._model_id = kwargs["model_id"] if "model_id" in kwargs else 0
         self._prefix_id = kwargs["prefix_id"] if "prefix_id" in kwargs else _INVALID_ID
+        check_isinstance("cluster_id", self._cluster_id, int, extra_fmt="The first param ")
+        check_isinstance("req_id", self._req_id, int, extra_fmt="The second param ")
+        check_isinstance("model_id", self._model_id, int, extra_fmt="The third param ")
+        check_isinstance("prefix_id", self._prefix_id, int, extra_fmt="The fourth param ")
 
     @property
     def prompt_cluster_id(self) -> int:

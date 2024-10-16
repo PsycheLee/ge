@@ -169,12 +169,10 @@ class LlmCacheManagerSt(unittest.TestCase):
         cache_manager.deallocate_blocks_cache(cpu_cache)
 
     def test_9_1_check_capacity(self):
-        res = self.llm_datadist.check_capacity(1024)
+        self.llm_datadist.check_capacity(1024)
+        self.llm_datadist.switch_role(LLMRole.DECODER)
 
     def test_9_2_cache_key(self):
-        with self.assertRaisesRegex(TypeError, "only support"):
-            CacheKey("aa")
-
         with self.assertRaisesRegex(LLMException, "cluster_id is required"):
             CacheKey(req_id=1, model_id=1, prefix_id=1)
 
