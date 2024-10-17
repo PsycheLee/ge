@@ -1865,59 +1865,47 @@ Status GraphMemoryAssigner::AssignReferenceMemory() const {
       }
     }
     out_op_desc->SetOutputOffset(output_list);
+    GE_ASSERT_SUCCESS(AssignReferenceMemory(node), "node: %s(%s)", node->GetNamePtr(), node->GetTypePtr());
+  }
+  return ge::SUCCESS;
+}
 
-    // Get the reference type of the node, default is false
-    bool is_ref = false;
-    // If GetBool fail, is_ref is false.
-    (void) ge::AttrUtils::GetBool(out_op_desc, ATTR_NAME_REFERENCE, is_ref);
-    if (!is_ref) {
+Status GraphMemoryAssigner::AssignReferenceMemory(const NodePtr &node) const {
+  std::map<int32_t, int32_t> out2ins;
+  GE_ASSERT_SUCCESS(TryGetNodeRefIndexes(node, out2ins), "[Get][RefIndexes]fail for node: %s",
+                    node->GetName().c_str());
+  const auto type = node->GetType();
+  const auto not_update_by_ref = (type == HCOMBROADCAST) || (type == HVDCALLBACKBROADCAST) ||
+                                 OpTypeUtils::IsDataNode(type);
+  if (not_update_by_ref || out2ins.empty()) {
+    return ge::SUCCESS;
+  }
+  for (const auto &anchor : node->GetAllInDataAnchors()) {
+    bool be_ref = false;
+    for (const auto &out2in : out2ins) {
+      if (out2in.second == anchor->GetIdx()) {
+        be_ref = true;
+      }
+    }
+    if (!be_ref) {
+      continue;
+    }
+    auto peer_out_anchor = anchor->GetPeerOutAnchor();
+    if (peer_out_anchor == nullptr) {
       continue;
     }
 
-    GELOGI("Current node %s needs to support the reference relationship between output and input.",
-           node->GetName().c_str());
-    if (out_op_desc->GetOutputsSize() > output_list.size()) {
-      REPORT_INNER_ERROR("E19999", "Output size:%zu more than output offset size:%zu, judge invalid in node:%s",
-                         out_op_desc->GetOutputsSize(), output_list.size(), node->GetName().c_str());
-      GELOGE(ge::FAILED, "[Check][InnerData]Output size:%zu more than output offset size:%zu, invalid in node:%s",
-             out_op_desc->GetOutputsSize(), output_list.size(), node->GetName().c_str());
-      return ge::FAILED;
+    GE_CHECK_NOTNULL(peer_out_anchor->GetOwnerNode());
+    const auto peer_node_op_desc = peer_out_anchor->GetOwnerNode()->GetOpDesc();
+    GE_CHECK_NOTNULL(peer_node_op_desc);
+    const auto peer_output_list = peer_node_op_desc->GetOutputOffset();
+    const auto out_index = static_cast<unsigned long>(peer_out_anchor->GetIdx());
+    if (peer_output_list.size() > static_cast<size_t>(out_index)) {
+      int64_t peer_out_offset = peer_output_list.at(out_index);
+      GE_CHK_STATUS_RET(UpdateRefOpOutputOffset(node, out2ins, anchor->GetIdx(), peer_out_offset),
+                        "[Update][RefOffset]fail for node: %s", node->GetName().c_str());
     }
-
-    std::map<std::string, int32_t> input_name_index;
-    for (const auto &input_name : out_op_desc->GetAllInputNames()) {
-      int32_t index = out_op_desc->GetInputIndexByName(input_name);
-      input_name_index.emplace(input_name, index);
-    }
-
-    for (auto &out_data_anchor : node->GetAllOutDataAnchors()) {
-      std::string out_data_anchor_name = out_op_desc->GetOutputNameByIndex(out_data_anchor->GetIdx());
-      std::map<std::string, int32_t>::const_iterator iter = input_name_index.find(out_data_anchor_name);
-      if (iter != input_name_index.cend()) {
-        int32_t index = iter->second;
-        GELOGI("Reference memory: input anchor index = %d, input anchor name = %s, output anchor name = %s.", index,
-               iter->first.c_str(), out_data_anchor_name.c_str());
-        GE_CHECK_NOTNULL(node->GetInDataAnchor(index));
-        auto peer_out_anchor = node->GetInDataAnchor(index)->GetPeerOutAnchor();
-        GE_IF_BOOL_EXEC(peer_out_anchor == nullptr, continue);
-        int32_t peer_out_anchor_index = peer_out_anchor->GetIdx();
-        auto peer_out_node = peer_out_anchor->GetOwnerNode();
-        auto peer_out_op_desc = peer_out_node->GetOpDesc();
-        GE_CHECK_NOTNULL(peer_out_op_desc);
-        output_list[out_data_anchor->GetIdx()] = peer_out_op_desc->GetOutputOffset()[peer_out_anchor_index];
-        GELOGI("Reference output : Set %s name[%s] output[%d] offset to [%ld] stream_id[%ld]",
-               node->GetOwnerComputeGraph()->GetName().c_str(), peer_out_op_desc->GetName().c_str(),
-               out_data_anchor->GetIdx(), output_list[out_data_anchor->GetIdx()], peer_out_op_desc->GetStreamId());
-      } else {
-        GELOGI("Reference output : origin %s name[%s] output[%d] offset is [%ld] stream_id[%ld]",
-               node->GetOwnerComputeGraph()->GetName().c_str(), out_op_desc->GetName().c_str(),
-               out_data_anchor->GetIdx(), output_list[out_data_anchor->GetIdx()], out_op_desc->GetStreamId());
-      }
-    }
-
-    out_op_desc->SetOutputOffset(output_list);
   }
-
   return ge::SUCCESS;
 }
 

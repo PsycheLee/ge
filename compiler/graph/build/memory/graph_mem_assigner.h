@@ -138,6 +138,8 @@ class GraphMemoryAssigner {
   }
 
  private:
+  Status AssignReferenceMemory(const NodePtr &node) const;
+
   Status OffsetValidCheck() const;
 
   Status ReAssignAtomicMemory();
