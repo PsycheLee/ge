@@ -67,6 +67,8 @@ ComputeGraphPtr BuildContinuousInputAndOutputOffsetForBufferFusion();
 ComputeGraphPtr BuildPhonyConcatCascated();
 ComputeGraphPtr BuildHcomWithP2pMemoryType();
 ComputeGraphPtr BuildPhonyConcatSizeLessThanSumOfAllInputs();
+ComputeGraphPtr BuildPhonyConcatCascatedConnectRefNode();
+ComputeGraphPtr AtomicNodeConnectReShapeConnectNetoutput();
 ComputeGraphPtr BuildHcomWithBufferPoolId();
 ComputeGraphPtr BuildGraphWithOutputNotAssign();
 ComputeGraphPtr BuildNestingWrapperWithSubgraphNodeDiffStream();
