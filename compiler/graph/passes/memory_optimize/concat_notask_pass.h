@@ -12,6 +12,7 @@
 #include "external/graph/graph.h"
 #include "inc/graph_pass.h"
 #include "exe_graph/runtime/shape.h"
+#include "transfer_shape_utils.h"
 
 namespace ge {
 class ConcatNotaskPass : public GraphPass {
@@ -20,13 +21,29 @@ public:
 private:
   // concat dim轴校验
   bool CheckConcatDim(const ge::OpDescPtr &op_desc) const;
-  bool CheckRealConcatDim(const ge::OpDescPtr &op_desc, const gert::Shape &src_shape,
-    const int64_t &reshape_type_mask, const int64_t &concat_dim) const;
+  bool CheckRealConcatDim(const gert::Shape &align_shape, const gert::Shape &src_shape,
+    const transformer::AxisIndexMapping &axis_index_mapping, const int64_t &concat_dim,
+    const ge::GeTensorDesc &input_tensor) const;
   void PrintTransferDims(const std::string name, const std::vector<std::vector<int32_t>> &transfer_dims) const;
   void PrintShape(const std::string name, const gert::Shape &shape) const;
-  bool IsFirstAxisOne(const ge::OpDescPtr &op_desc) const;
   bool CheckConcatDimAlignment(const ge::OpDescPtr &op_desc, const gert::Shape &align_shape,
-  const int64_t concat_dim) const;
+  const int64_t concat_dim, const ge::GeShape &ori_shape) const;
+  bool GetTransferDims(const ge::OpDescPtr &op_desc, const gert::Shape &src_shape, const int64_t &reshape_type_mask,
+    const ge::GeTensorDesc &input_tensor, transformer::AxisIndexMapping &axis_index_mapping) const;
+  bool GetAlignedShape(const ge::OpDescPtr &op_desc, const gert::Shape &src_shape,
+    const int64_t &reshape_type_mask,
+    const ge::GeTensorDesc &input_tensor, gert::Shape &align_shape) const;
+  bool CheckSplitAxis(const std::vector<int32_t> &src_axes, const int64_t &axis_idx,
+    const int32_t &from_axis, const gert::Shape &align_shape, const gert::Shape &src_shape) const;
+  bool IsFromAxisOne(const int64_t &axis_idx,
+    const transformer::AxisIndexMapping &axis_index_mapping,
+    const gert::Shape &align_shape, const gert::Shape &src_shape, const int32_t &from_axis) const;
+  bool IsMergedAxisAllOnes(const int64_t &axis_idx, const std::vector<int64_t> &shape) const;
+  bool IsFrontDimsAllOnesInMergedAxis(const gert::Shape &align_shape, const gert::Shape &src_shape,
+  const transformer::AxisIndexMapping &axis_index_mapping, const int64_t &real_concat_dim,
+   const int64_t &concat_dim) const;
+  bool IsFrontDimsAllOnes(const transformer::AxisIndexMapping &axis_index_mapping,
+    const std::vector<int64_t> &shape, const int64_t &real_concat_dim) const;
 
   // 输入校验
   bool InputCheck(const ge::NodePtr &node);
