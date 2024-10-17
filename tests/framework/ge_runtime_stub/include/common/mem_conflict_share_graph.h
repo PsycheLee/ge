@@ -140,6 +140,7 @@ struct MemConflictShareGraph {
   static ComputeGraphPtr BuildNoPaddingContinuousInAndNoPaddingContinuousOutGraph();
   static ComputeGraphPtr BuildNoPaddingContinuousInAndNoPaddingContinuousOutByRefGraph();
   static ComputeGraphPtr BuildNoPaddingContinuousInAndNoPaddingContinuousOutConnectGraph();
+  static ComputeGraphPtr BuildNoPaddingContinuousInAndRtsSpecailInByRefAndOutAnchorSuspendedGraph();
 
   static ComputeGraphPtr BuildNoPaddingContinuousOutAndNoPaddingContinuousOutGraph();
   static ComputeGraphPtr BuildNoPaddingContinuousOutAndNormalOutGraph();

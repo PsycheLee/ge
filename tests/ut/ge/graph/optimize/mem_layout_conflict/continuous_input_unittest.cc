@@ -152,5 +152,4 @@ TEST_F(UtestMemLayoutConflictContinuousIn, ContinuousInAndRtsSpecailInByRef_Inse
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 1U), GRAPH_SUCCESS);
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"switch"}}), GRAPH_SUCCESS);
 }
-
 } // namespace ge
