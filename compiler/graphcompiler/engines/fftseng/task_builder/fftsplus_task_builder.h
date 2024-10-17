@@ -287,10 +287,7 @@ class FFTSPlusTaskBuilder {
                                            const vector<uint32_t> &label_list, size_t &iLabel) {
     ctx->set_successor_num(RT_CTX_SUCCESSOR_NUM);
     ctx->clear_successor_list();
-    if (label_list.empty()) {
-      FFTS_LOGD("Label list is empty.");
-      return FAILED;
-    }
+    FFTS_CHECK(label_list.empty(), FFTS_LOGD("Label list is empty."), return FAILED);
     size_t label_id = RT_CTX_SUCCESSOR_NUM - 1;
     for (size_t i = 0; i < label_id; i++) {
       ctx->add_successor_list(reserve_ctx_list[i]);
@@ -329,8 +326,7 @@ class FFTSPlusTaskBuilder {
           FFTS_LOGD("Label list ctxid %u is not label type.", label_list[iLabel]);
           return FAILED;
         }
-        FFTS_LOGD("Reset before label id %u, update succlist context:%s.", label_list[iLabel],
-                  ffts_plus_ctx->DebugString().c_str());
+        FFTS_LOGD("Ctxid %u, update succlist context:%s.", label_list[iLabel], ffts_plus_ctx->DebugString().c_str());
         in_label_ctx_def = ffts_plus_ctx->mutable_label_ctx();
         in_label_ctx_def->clear_successor_list();
         in_label_ctx_def->set_successor_num(0);
@@ -339,7 +335,6 @@ class FFTSPlusTaskBuilder {
       in_label_ctx_def->add_successor_list(reserve_ctx_list[i]);
       in_label_ctx_def->set_successor_num(in_label_ctx_def->successor_num() + 1);
     }
-    FFTS_LOGD("The num of label who's pre_cnt is 0, nums:%u.", label_list.size() - iLabel - 1);
     return SUCCESS;
   }
 

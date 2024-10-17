@@ -86,7 +86,6 @@ Status FFTSPlusTaskBuilder::GetFirstAvailableLabel(domi::FftsPlusTaskDef *ffts_p
     domi::FftsPlusCtxDef* last_succ_ctx = ffts_plus_task_def->mutable_ffts_plus_ctx(static_cast<int>(last_succ_id));
     FFTS_CHECK_NOTNULL(last_succ_ctx);
     if (last_succ_ctx->context_type() == RT_CTX_TYPE_LABEL) {
-      FFTS_LOGD("The last successor is a label context, keep searching.");
       GetFirstAvailableLabel(ffts_plus_task_def, last_succ_ctx->mutable_label_ctx(),
                              avl_label_context, recursion_count);
     } else {
@@ -99,7 +98,6 @@ Status FFTSPlusTaskBuilder::GetFirstAvailableLabel(domi::FftsPlusTaskDef *ffts_p
   } else {
     *avl_label_context = pred_label_ctx;
     FFTS_LOGD("Stop searching for label context.");
-    return SUCCESS;
   }
 
   return SUCCESS;

@@ -162,58 +162,36 @@ Status GetSliceList(const ge::NodePtr &node, int index, bool is_input, ge::GeTen
   slice_info_ptr = node->GetOpDesc()->TryGetExtAttr(kAttrSgtStructInfo, slice_info_ptr);
   FFTS_CHECK_NOTNULL(slice_info_ptr);
   uint32_t thread_id = 0;
+  auto tensor_slice = is_input ? slice_info_ptr->input_tensor_slice : slice_info_ptr->output_tensor_slice;
+  if (tensor_slice.size() <= thread_id) {
+    FFTS_LOGW("[GenTsk][DataTsk][MemSlice]tensor_slice of node %s is empty.", node->GetName().c_str());
+    return FAILED;
+  }
+  if (tensor_slice[thread_id].size() <= static_cast<size_t>(index)) {
+    FFTS_LOGW("[GenTsk][DataTsk][MemSlice]size of thread %u of node %s is %zu, which is <= %d.",
+              thread_id, node->GetName().c_str(), slice_info_ptr->input_tensor_slice[thread_id].size(), index);
+    return FAILED;
+  }
   if (is_input) {
     ge::NodePtr peer_out_node;
     int peer_index = 0;
     if (GetPeerNodeAndOutIdx(node, index, peer_out_node, peer_index) != SUCCESS) {
       return FAILED;
     }
-
-    if (slice_info_ptr->input_tensor_slice.size() <= thread_id) {
-      FFTS_LOGW("[GenTsk][DataTsk][MemSlice]input_tensor_slice of node %s is empty.", node->GetName().c_str());
-      return FAILED;
-    }
-
-    if (slice_info_ptr->input_tensor_slice[thread_id].size() <= static_cast<size_t>(index)) {
-      FFTS_LOGW("[GenTsk][DataTsk][MemSlice]size of input thread %u of node %s is %zu, which is <= %d.",
-                thread_id, node->GetName().c_str(), slice_info_ptr->input_tensor_slice[thread_id].size(), index);
-      return FAILED;
-    }
     FFTS_CHECK_NOTNULL(peer_out_node);
     tensor = peer_out_node->GetOpDesc()->MutableOutputDesc(static_cast<uint32_t>(peer_index));
-    slice_list.push_back(slice_info_ptr->input_tensor_slice[thread_id][index]);
-    if (slice_info_ptr->thread_mode == kAutoMode) {
-      auto last_index = slice_info_ptr->input_tensor_slice.size() - 1;
-      if (slice_info_ptr->input_tensor_slice[last_index].size() <= static_cast<size_t>(index)) {
-        REPORT_FFTS_ERROR("[GenTsk][DataTsk][MemSlice] Size of input last_index[%zu] of node[%s] is %zu, which is <= \
-                          %d.", last_index, node->GetName().c_str(),
-                          slice_info_ptr->input_tensor_slice[last_index].size(), index);
-        return FAILED;
-      }
-      slice_list.push_back(slice_info_ptr->input_tensor_slice[last_index][index]);
-    }
   } else {
-    if (slice_info_ptr->output_tensor_slice.size() <= thread_id) {
-      FFTS_LOGW("[GenTsk][DataTsk][MemSlice]input_tensor_slice of node %s is empty.", node->GetName().c_str());
-      return FAILED;
-    }
-    if (slice_info_ptr->output_tensor_slice[thread_id].size() <= static_cast<size_t>(index)) {
-      FFTS_LOGW("[GenTsk][DataTsk][MemSlice]size of output thread %u of node %s is %zu, which is <= %d.",
-                thread_id, node->GetName().c_str(), slice_info_ptr->output_tensor_slice[thread_id].size(), index);
-      return FAILED;
-    }
     tensor = node->GetOpDesc()->MutableOutputDesc(static_cast<uint32_t>(index));
-    slice_list.push_back(slice_info_ptr->output_tensor_slice[thread_id][index]);
-    if (slice_info_ptr->thread_mode == kAutoMode) {
-      auto last_index = slice_info_ptr->output_tensor_slice.size() - 1;
-      if (slice_info_ptr->output_tensor_slice[last_index].size() <= static_cast<size_t>(index)) {
-        REPORT_FFTS_ERROR("[GenTsk][DataTsk][MemSlice] Size of output last_index[%zu] of node[%s] is %zu, which is <= \
-                          %d", last_index, node->GetName().c_str(),
-                          slice_info_ptr->output_tensor_slice[last_index].size(), index);
-        return FAILED;
-      }
-      slice_list.push_back(slice_info_ptr->output_tensor_slice[last_index][index]);
+  }
+  slice_list.push_back(tensor_slice[thread_id][index]);
+  if (slice_info_ptr->thread_mode == kAutoMode) {
+    auto last_index = tensor_slice.size() - 1;
+    if (tensor_slice[last_index].size() <= static_cast<size_t>(index)) {
+      REPORT_FFTS_ERROR("[GenTsk][DataTsk][MemSlice] Size of last_index[%zu] of node[%s] is %zu, which is <= %d",
+                        last_index, node->GetName().c_str(), tensor_slice[last_index].size(), index);
+      return FAILED;
     }
+    slice_list.push_back(tensor_slice[last_index][index]);
   }
   return SUCCESS;
 }

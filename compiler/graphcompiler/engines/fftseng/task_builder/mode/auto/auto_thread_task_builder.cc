@@ -438,14 +438,46 @@ Status AutoTheadTaskBuilder::AddSuccListInCtx(domi::FftsPlusTaskDef *ffts_plus_t
   return SUCCESS;
 }
 
+bool AutoTheadTaskBuilder::AddAtEndToWriteBackSuccList(const vector<uint32_t> &at_end_ctx_id_list,
+                                                       const vector<uint32_t> &context_id_list) const {
+  bool already_add = false;
+  for (size_t i = 0; i < context_id_list.size(); i++) {
+    domi::FftsPlusCtxDef* ffts_plus_ctx =
+        ffts_plus_task_def_->mutable_ffts_plus_ctx(static_cast<int>(context_id_list[i]));
+    switch (ffts_plus_ctx->context_type()) {
+      case RT_CTX_TYPE_AIV:
+        already_add = FFTSPlusTaskBuilder::add_at_end_to_write_back_succ_list(at_end_ctx_id_list[i],
+            ffts_plus_ctx->mutable_aic_aiv_ctx(), ffts_plus_task_def_);
+        break;
+      case RT_CTX_TYPE_MIX_AIV:
+        already_add = FFTSPlusTaskBuilder::add_at_end_to_write_back_succ_list(at_end_ctx_id_list[i],
+            ffts_plus_ctx->mutable_mix_aic_aiv_ctx(), ffts_plus_task_def_);
+        break;
+      case RT_CTX_TYPE_SDMA:
+        already_add = FFTSPlusTaskBuilder::add_at_end_to_write_back_succ_list(at_end_ctx_id_list[i],
+            ffts_plus_ctx->mutable_sdma_ctx(), ffts_plus_task_def_);
+        break;
+      case RT_CTX_TYPE_NOTIFY_RECORD:
+        already_add = FFTSPlusTaskBuilder::add_at_end_to_write_back_succ_list(at_end_ctx_id_list[i],
+            ffts_plus_ctx->mutable_notify_ctx(), ffts_plus_task_def_);
+        break;
+      case RT_CTX_TYPE_WRITE_VALUE:
+        already_add = FFTSPlusTaskBuilder::add_at_end_to_write_back_succ_list(at_end_ctx_id_list[i],
+            ffts_plus_ctx->mutable_write_value_ctx(), ffts_plus_task_def_);
+      default:
+        break;
+    }
+  }
+  return already_add;
+}
+
 Status AutoTheadTaskBuilder::FillContextSuccList(const ge::NodePtr &sub_node,
                                                  const FFTSPlusTaskBuilderPtr &task_builder,
                                                  const vector<uint32_t> &context_id_list,
                                                  const vector<uint32_t> &at_end_ctx_id_list,
                                                  bool &netoutput_flag) const {
   for (auto output_node : sub_node->GetOutAllNodes()) {
-    bool other_netoutput = netoutput_flag && output_node->GetType() == "NetOutput";
-    if (other_netoutput) {
+    if (netoutput_flag && output_node->GetType() == "NetOutput") {
       continue;
     }
     if (output_node->GetType() == "NetOutput") {
@@ -454,50 +486,14 @@ Status AutoTheadTaskBuilder::FillContextSuccList(const ge::NodePtr &sub_node,
       FillContextSuccList(output_node, task_builder, context_id_list, at_end_ctx_id_list, netoutput_flag);
       continue;
     }
-    ge::OpDescPtr node_desc = output_node->GetOpDesc();
-    vector<uint32_t> output_context_id_list;
-    (void)ge::AttrUtils::GetListInt(node_desc, kAutoCtxIdList, output_context_id_list);
-
-    FFTS_LOGD("Current output_node name is: %s.", node_desc->GetName().c_str());
+    vector<uint32_t> out_ctx_id_list;
+    (void)ge::AttrUtils::GetListInt(output_node->GetOpDesc(), kAutoCtxIdList, out_ctx_id_list);
+    FFTS_LOGD("Current output_node name is: %s.", output_node->GetName().c_str());
     bool flag_add_write_back = false;
-    bool flag_add_end_to_write_back = node_desc->GetType() == "NetOutput";
-    if (flag_add_end_to_write_back) {
-      output_context_id_list = at_end_ctx_id_list;
+    if (output_node->GetType() == "NetOutput") {
+      out_ctx_id_list = at_end_ctx_id_list;
       // if context need to write back, add at_end_ctx_id to data_write_back's succ_list
-      bool already_add = false;
-
-      for (size_t i = 0; i < context_id_list.size(); i++) {
-        domi::FftsPlusCtxDef* ffts_plus_ctx =
-            ffts_plus_task_def_->mutable_ffts_plus_ctx(static_cast<int>(context_id_list[i]));
-        uint32_t type = ffts_plus_ctx->context_type();
-        switch (type) {
-          case RT_CTX_TYPE_AICORE:
-          case RT_CTX_TYPE_AIV:
-            already_add = FFTSPlusTaskBuilder::add_at_end_to_write_back_succ_list(at_end_ctx_id_list[i],
-                ffts_plus_ctx->mutable_aic_aiv_ctx(), ffts_plus_task_def_);
-            break;
-          case RT_CTX_TYPE_MIX_AIC:
-          case RT_CTX_TYPE_MIX_AIV:
-            already_add = FFTSPlusTaskBuilder::add_at_end_to_write_back_succ_list(at_end_ctx_id_list[i],
-                ffts_plus_ctx->mutable_mix_aic_aiv_ctx(), ffts_plus_task_def_);
-            break;
-          case RT_CTX_TYPE_SDMA:
-            already_add = FFTSPlusTaskBuilder::add_at_end_to_write_back_succ_list(at_end_ctx_id_list[i],
-                ffts_plus_ctx->mutable_sdma_ctx(), ffts_plus_task_def_);
-            break;
-          case RT_CTX_TYPE_NOTIFY_WAIT:
-          case RT_CTX_TYPE_NOTIFY_RECORD:
-            already_add = FFTSPlusTaskBuilder::add_at_end_to_write_back_succ_list(at_end_ctx_id_list[i],
-                ffts_plus_ctx->mutable_notify_ctx(), ffts_plus_task_def_);
-            break;
-          case RT_CTX_TYPE_WRITE_VALUE:
-            already_add = FFTSPlusTaskBuilder::add_at_end_to_write_back_succ_list(at_end_ctx_id_list[i],
-                ffts_plus_ctx->mutable_write_value_ctx(), ffts_plus_task_def_);
-          default:
-            break;
-        }
-      }
-      if (already_add) {
+      if (AddAtEndToWriteBackSuccList(at_end_ctx_id_list, context_id_list)) {
         flag_add_write_back = true;
         continue;
       }
@@ -505,11 +501,9 @@ Status AutoTheadTaskBuilder::FillContextSuccList(const ge::NodePtr &sub_node,
     if (flag_add_write_back) {
       continue;
     }
-    Status status = AddSuccListInCtx(ffts_plus_task_def_, task_builder, context_id_list, output_context_id_list,
-                                     output_node);
-    if (status != SUCCESS) {
+    if (AddSuccListInCtx(ffts_plus_task_def_, task_builder, context_id_list, out_ctx_id_list, output_node) != SUCCESS) {
       REPORT_FFTS_ERROR("[GenerateTask][AutoTheadTaskBuilder][AddSuccListInCtx] Add succ_list in context failed.");
-      return status;
+      return FAILED;
     }
   }
   return SUCCESS;
@@ -561,9 +555,7 @@ Status AutoTheadTaskBuilder::GenerateAtomicCtx(std::vector<ge::NodePtr> &atomic_
           aic_aiv_ctx_def->add_task_addr(work_space);
         }
       }
-      uint32_t addr_size = aic_aiv_ctx_def->task_addr_size();
-      uint32_t cur_addr_size = ffts_plus_task_def->addr_size();
-      ffts_plus_task_def->set_addr_size(cur_addr_size + addr_size);
+      ffts_plus_task_def->set_addr_size(ffts_plus_task_def->addr_size() + aic_aiv_ctx_def->task_addr_size());
     }
   }
   return SUCCESS;

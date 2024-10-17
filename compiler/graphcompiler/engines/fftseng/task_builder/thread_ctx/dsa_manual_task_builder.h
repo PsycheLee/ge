@@ -83,6 +83,7 @@ class DSAManualTaskBuilder : public FFTSPlusTaskBuilder {
                        const std::shared_ptr<ge::RunContext> &contextptr) const;
   Status GetInputs(const ge::Node &node, const DSAFlags &flags, DsaInput &inputs,
                    const std::shared_ptr<ge::RunContext> &contextptr) const;
+  Status FillDsaContextDef(const ge::Node &node, const DSAFlags &dsa_flags, domi::FftsPlusDsaCtxDef *dsa_ctx_def) const;
   Status FillDsaContextData(const ge::Node &node,
                             const domi::FftsPlusDsaCtxDef *dsacore_ctx_def,
                             domi::FftsPlusDsaCtxDef *dsa_ctx_def) const;

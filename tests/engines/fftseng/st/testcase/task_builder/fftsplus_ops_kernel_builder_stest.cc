@@ -2851,6 +2851,12 @@ TEST_F(FFTSPlusOpsKernelBuilderSTest, AutoFillContextSuccList)
   ffts_plus_ctx_def = taskdef.add_ffts_plus_ctx();
   ffts_plus_ctx_def->set_context_type(RT_CTX_TYPE_WRITE_VALUE);
   ffts_plus_ctx_def->set_context_id(3);
+  ffts_plus_ctx_def->set_context_type(RT_CTX_TYPE_AIV);
+  ffts_plus_ctx_def->set_context_id(4);
+  ffts_plus_ctx_def = taskdef.add_ffts_plus_ctx();
+  ffts_plus_ctx_def->set_context_type(RT_CTX_TYPE_MIX_AIV);
+  ffts_plus_ctx_def->set_context_id(5);
+  ffts_plus_ctx_def = taskdef.add_ffts_plus_ctx();
   FFTSPlusTaskBuilderPtr task_builder = nullptr;
   FFTS_MAKE_SHARED(task_builder = std::make_shared<FFTSPlusTaskBuilder>(), return);
   vector<uint32_t> context_list;
@@ -2858,6 +2864,8 @@ TEST_F(FFTSPlusOpsKernelBuilderSTest, AutoFillContextSuccList)
   context_list.push_back(1);
   context_list.push_back(2);
   context_list.push_back(3);
+  context_list.push_back(4);
+  context_list.push_back(5);
   ffts_plus_auto_mode_ptr->ffts_plus_task_def_ = &taskdef;
   bool netoutput_flag = false;
   Status ret = ffts_plus_auto_mode_ptr->FillContextSuccList(input, task_builder, context_list,
