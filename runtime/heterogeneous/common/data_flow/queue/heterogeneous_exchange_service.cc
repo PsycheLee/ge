@@ -724,20 +724,20 @@ Status HeterogeneousExchangeService::UpdateTensorDesc(const RuntimeTensorDesc &r
   return SUCCESS;
 }
 
-Status HeterogeneousExchangeService::GetOrCreateRtCtx(rtContext_t &ctx) {
+Status HeterogeneousExchangeService::GetOrCreateRtCtx(rtContext_t &ctx, int32_t device_id) {
   std::lock_guard<std::mutex> lk(ctx_mu_);
   if (rt_context_ == nullptr) {
-    GE_CHK_RT(rtCtxCreate(&rt_context_, RT_CTX_NORMAL_MODE, 0));
+    GE_CHK_RT(rtCtxCreate(&rt_context_, RT_CTX_NORMAL_MODE, device_id));
   }
   ctx = rt_context_;
   return SUCCESS;
 }
 
-Status HeterogeneousExchangeService::AllocAlignedBuffer(const size_t buffer_size, uint8_t *&aligned_ptr) {
+Status HeterogeneousExchangeService::AllocAlignedBuffer(const size_t buffer_size, uint8_t *&aligned_ptr, int32_t device_id) {
   rtContext_t ctx = nullptr;
   (void)rtCtxGetCurrent(&ctx);
   if (ctx == nullptr) {
-    GE_CHK_STATUS_RET(GetOrCreateRtCtx(ctx), "Failed to get rt context.");
+    GE_CHK_STATUS_RET(GetOrCreateRtCtx(ctx, device_id), "Failed to get rt context.");
     GE_CHK_RT_RET(rtCtxSetCurrent(ctx));
   }
   GE_CHK_RT_RET(rtMallocHost(reinterpret_cast<void **>(&aligned_ptr), buffer_size, GE_MODULE_NAME_U16));
@@ -765,7 +765,7 @@ Status HeterogeneousExchangeService::ProcessDequeueBuffTensor(int32_t device_id,
                           "Failed to check queue buffer size[%zu].", data_buffer_size);
   rtMemQueueBuffInfo queue_buf_info = {};
   uint8_t *aligned_ptr = nullptr;
-  GE_CHK_STATUS_RET(AllocAlignedBuffer(data_buffer_size, aligned_ptr), "Failed to alloc buffer");
+  GE_CHK_STATUS_RET(AllocAlignedBuffer(data_buffer_size, aligned_ptr, device_id), "Failed to alloc buffer");
   auto deleter = [aligned_ptr](uint8_t *ptr) {
     (void) ptr;
     GE_CHK_RT(rtFreeHost(aligned_ptr));

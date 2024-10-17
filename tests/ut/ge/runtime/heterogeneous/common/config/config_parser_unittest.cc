@@ -95,6 +95,9 @@ TEST_F(UtConfigParser, parse_config_invalid_resource) {
   std::string config_file = PathUtils::Join({data_path, "wrong_value/server/numa_config2_invalid_resource.json"});
   auto ret = ge::ConfigParser::ParseServerInfo(config_file, information);
   ASSERT_EQ(ret, ACL_ERROR_GE_PARAM_INVALID);
+  config_file = PathUtils::Join({data_path, "wrong_value/server/numa_config2_invalid_resource2.json"});
+  ret = ge::ConfigParser::ParseServerInfo(config_file, information);
+  ASSERT_EQ(ret, ACL_ERROR_GE_PARAM_INVALID);
 }
 
 TEST_F(UtConfigParser, parse_server_shuffle_node_success) {

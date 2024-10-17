@@ -72,7 +72,13 @@ inline void AssignOptionalField(T &varible,
                                 const T &default_value) {
   auto iter = json_read.find(key);
   if (iter != json_read.end()) {
-    varible = iter.value().get<T>();
+    try {
+      varible = iter.value().get<T>();
+    }  catch (const nlohmann::json::exception &e) {
+      GELOGE(ACL_ERROR_GE_PARAM_INVALID, "Failed to read config[%s] from json[%s], err msg: %s.",
+             key.c_str(), iter.value().dump().c_str(), e.what());
+      throw e;
+    }
   } else {
     varible = default_value;
   }
@@ -80,7 +86,12 @@ inline void AssignOptionalField(T &varible,
 
 template <typename T>
 inline void AssignRequiredField(T &varible, const string &key, const nlohmann::json &json_read) {
-  json_read.at(key).get_to(varible);
+  try {
+    json_read.at(key).get_to(varible);
+  }  catch (const nlohmann::json::exception &e) {
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "Failed to read config[%s], err msg: %s.", key.c_str(), e.what());
+    throw e;
+  }
 }
 }
 
