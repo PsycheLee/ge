@@ -340,6 +340,7 @@ class LLMDataDist(object):
         :return:
         """
         self._check_is_cache_mgr_mode('query_register_mem_status')
+        check_isinstance('comm_id', comm_id, int)
         ret, status = self._llm_datadist.query_register_mem_status(comm_id)
         handle_llm_status(ret, '[query_register_mem_status]', comm_id)
         self.cache_manager.set_is_memory_prepared()
@@ -465,7 +466,7 @@ class LLMDataDist(object):
         check_isinstance('role', role, LLMRole)
         raise_if_false(self._role != role, f'role not changed, role = {role.name}')
         role_str = self._role_to_str(role)
-        log.info(f'[switch_role] [{self._role.name}->{role.name}] start, {switch_options=}')
+        log.info(f'[switch_role] [{self._role.name}->{role.name}] start, switch_options = {switch_options}')
         check_isinstance('switch_options', switch_options, dict)
         options = switch_options.copy() if switch_options is not None else {}
         if role == LLMRole.PROMPT:
