@@ -259,7 +259,8 @@ class CacheManager(object):
         handle_llm_status(ret, '[pull_cache]', cache_key)
         log.info('[pull_cache] success')
 
-    def register_cache(self, cache_desc: CacheDesc, addrs: List[int]) -> Cache:
+    def register_cache(self, cache_desc: CacheDesc, addrs: List[int],
+                       cache_keys: Union[Tuple[CacheKey], List[CacheKey]] = ()) -> Cache:
         """
         Args:
             cache_desc: Cache描述
@@ -267,12 +268,15 @@ class CacheManager(object):
         """
         check_isinstance("cache_desc", cache_desc, CacheDesc)
         check_isinstance("addrs", addrs, list, int)
+        check_isinstance("cache_keys", cache_keys, [tuple, list], CacheKey)
         raise_if_false(len(addrs) > 0, "addrs can not be empty.")
         raise_if_false(len(addrs) == cache_desc.num_tensors,
                        "addrs length should be equal to num_tensors.")
         raise_if_true((cache_desc.placement == Placement.DEVICE) and self._is_call_linked,
                       "you can not register device cache after link.")
-        ret, cache_id_and_addr = self._llm_datadist.register_cache(pack_cache_desc(cache_desc), addrs, [])
+        wrapped_cache_keys = [pack_cache_key(cache_key) for cache_key in cache_keys]
+        ret, cache_id_and_addr = self._llm_datadist.register_cache(pack_cache_desc(cache_desc), addrs,
+                                                                   wrapped_cache_keys)
         handle_llm_status(ret, '[register_cache]', cache_desc)
         cache = Cache(cache_id_and_addr[0], cache_desc, cache_id_and_addr[1][0], self, True, False)
         log.info('[register_cache] success, cache_id = %d', cache.cache_id)

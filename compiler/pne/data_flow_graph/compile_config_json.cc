@@ -457,7 +457,7 @@ Status CompileConfigJson::GetResourceTypeFromNumaConfig(std::set<std::string> &r
     const nlohmann::json numa_config_json = nlohmann::json::parse(numa_config_json_string.c_str());
     GE_CHK_BOOL_RET_STATUS(numa_config_json.contains("node_def"), FAILED,
                            "Failed to get node_def, numa config json:%s.", numa_config_json_string.c_str());
-    for (auto node_def : numa_config_json["node_def"]) {
+    for (auto &node_def : numa_config_json["node_def"]) {
       GE_CHK_BOOL_RET_STATUS(node_def.contains("resource_type"), FAILED,
                              "Failed to get resource_type, numa config json:%s.", numa_config_json_string.c_str());
       std::string resource_type;
@@ -469,7 +469,7 @@ Status CompileConfigJson::GetResourceTypeFromNumaConfig(std::set<std::string> &r
     }
     GE_CHK_BOOL_RET_STATUS(numa_config_json.contains("item_def"), FAILED,
                            "Failed to get item_def, numa config json:%s.", numa_config_json_string.c_str());
-    for (auto item_def : numa_config_json["item_def"]) {
+    for (auto &item_def : numa_config_json["item_def"]) {
       GE_CHK_BOOL_RET_STATUS(item_def.contains("resource_type"), FAILED,
                              "Failed to get resource_type, numa config json:%s.", numa_config_json_string.c_str());
       std::string resource_type;

@@ -1705,15 +1705,15 @@ bool HeterogeneousModelExecutor::FindGroupEntryIndexInSingleInstance(DeployPlan:
 
 bool HeterogeneousModelExecutor::FindGroupEntryIndexFromCache(DeployPlan::DstGroupInfo &group_info,
   std::pair<int32_t, std::string> &group_entry_index_and_name,
-  int32_t trans_id,
-  int32_t route_label) {
+  uint64_t trans_id,
+  uint32_t route_label) {
   const std::lock_guard<std::mutex> lk(cache_mu_);
   auto cache_iter = routelabel_cache_info_.find(std::make_pair(trans_id, route_label));
   if (cache_iter != routelabel_cache_info_.end()) {
     auto groups_iter = cache_iter->second.find(group_info.routes.size());
     if (groups_iter != cache_iter->second.end()) {
       group_entry_index_and_name = groups_iter->second;
-      GELOGI("DynamicSched, found routelabel cache info, trans_id=%d, route_label=%d,"
+      GELOGI("DynamicSched, found routelabel cache info, trans_id=%lu, route_label=%u,"
           " group_entry_index=%d", trans_id, route_label, group_entry_index_and_name.first);
       const std::lock_guard<std::mutex> lk2(queue_status_mu_);
       ProcAfterFindGroupEntry(group_info, group_entry_index_and_name.first);
@@ -1783,7 +1783,7 @@ void HeterogeneousModelExecutor::DeleteInvalidCache() {
     auto fetched_transid = *iter_fetch;
     for (auto iter_sched = sched_cache_info_.begin(); iter_sched != sched_cache_info_.end();) {
       if (iter_sched->first.first == fetched_transid) {
-        GELOGD("DynamicSched, delete sched chache info, trans_id=%u.", iter_sched->first.first);
+        GELOGD("DynamicSched, delete sched cache info, trans_id=%lu.", iter_sched->first.first);
         sched_cache_info_.erase(iter_sched++);
       } else {
         iter_sched++;
@@ -1791,7 +1791,7 @@ void HeterogeneousModelExecutor::DeleteInvalidCache() {
     }
     for (auto iter_routelabel = routelabel_cache_info_.begin(); iter_routelabel != routelabel_cache_info_.end();) {
       if (iter_routelabel->first.first == fetched_transid) {
-        GELOGD("DynamicSched, delete routelabel chache info, trans_id=%u.", iter_routelabel->first.first);
+        GELOGD("DynamicSched, delete route label cache info, trans_id=%lu.", iter_routelabel->first.first);
         routelabel_cache_info_.erase(iter_routelabel++);
       } else {
         iter_routelabel++;
@@ -1837,11 +1837,15 @@ Status HeterogeneousModelExecutor::DynamicSchedProc(const domi::FlowgwRequest &f
   int32_t logic_id = queue_infos.queue_attrs().logic_id();
   int32_t logic_group_id = queue_infos.logic_group_id();
   uint32_t uuid = queue_infos.model_uuid();
-  int32_t trans_id = queue_infos.trans_id();
-  int32_t route_label = queue_infos.route_label();
+  uint64_t trans_id = queue_infos.trans_id();
+  uint32_t route_label = queue_infos.route_label();
+  if (trans_id == 0) {
+    trans_id = static_cast<uint64_t>(queue_infos.trans_id_old());
+    route_label = static_cast<uint32_t>(queue_infos.route_label_old());
+  }
   uint32_t root_model_id = queue_infos.root_model_id();
   GELOGI("DynamicSched FlowgwRequest info: node_id=%d, input_index=%d, queue_id=%d, device_type=%d, device_id=%d,"
-      " logic_id=%d, logic_group_id=%d, model_uuid=%u, trans_id=%d, route_label=%d, root_model_id=%u,"
+      " logic_id=%d, logic_group_id=%d, model_uuid=%u, trans_id=%lu, route_label=%u, root_model_id=%u,"
       " queue_infos_index=%d", node_id, datagw_input_index, queue_id, device_type, device_id, logic_id,
       logic_group_id, uuid, trans_id, route_label, root_model_id, queue_infos_index);
 
@@ -1863,7 +1867,7 @@ Status HeterogeneousModelExecutor::DynamicSchedProc(const domi::FlowgwRequest &f
     routelabel_cache_info_[std::make_pair(trans_id, route_label)][group_entry.routes.size()] =
       group_entry_index_and_name;
     DeleteInvalidCache();
-    GELOGD("DynamicSched add sched cache info: uuid=%u, trans_id=%d, route_label=%d,"
+    GELOGD("DynamicSched add sched cache info: uuid=%u, trans_id=%lu, route_label=%u,"
         " logic_group_id=%d, group_entry_index=%d.", uuid, trans_id, route_label, logic_group_id,
         group_entry_index_and_name.first);
   }
@@ -1876,12 +1880,15 @@ Status HeterogeneousModelExecutor::DynamicSchedProc(const domi::FlowgwRequest &f
   queue_attrs->set_logic_id(logic_id);
   queue_infos_rsp->set_trans_id(trans_id);
   queue_infos_rsp->set_route_label(route_label);
+  // compatible for old version
+  queue_infos_rsp->set_trans_id_old(static_cast<int32_t>(trans_id));
+  queue_infos_rsp->set_route_label_old(static_cast<int32_t>(route_label));
   queue_infos_rsp->set_choose_logic_id(group_entry_index_and_name.first); // 直接把group的index给QS
   queue_infos_rsp->set_logic_group_id(logic_group_id);
   queue_infos_rsp->set_root_model_id(root_model_id);
   queue_infos_rsp->set_need_cache(need_flowgw_cache);
   GELOGI("DynamicSched FlowgwResponse info: queue_id=%d, device_type=%d, device_id=%d, logic_id=%d, logic_group_id=%d,"
-      " model_uuid=%u, trans_id=%d, route_label=%d, choose_logic_id=%d, root_model_id=%u, queue_infos_index=%d,"
+      " model_uuid=%u, trans_id=%lu, route_label=%u, choose_logic_id=%d, root_model_id=%u, queue_infos_index=%d,"
       " entry_logic_id=%d, group_num=%u, mul_submodel_id=%u, need_flowgw_cache=%d, choose_instance_name=%s.",
       queue_id, device_type, device_id,
       logic_id, logic_group_id, uuid, trans_id, route_label, group_entry_index_and_name.first, root_model_id,

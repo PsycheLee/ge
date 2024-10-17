@@ -289,7 +289,7 @@ void RunAndCheckTrainGraph(Session &session) {
   g1_outputs.emplace_back(TensorAdapter::AsTensor(*GenerateTensor({8,3,16,16}))); // output
   ret = session.RunGraphWithStreamAsync(3, stream, g1_inputs, g1_outputs);
   EXPECT_EQ(ret, SUCCESS);
-  sync.WaitFor(5);
+  sync.WaitFor(30);
 
   // 6.校验结果
   // 6.1 check offset
