@@ -486,13 +486,12 @@ static Status GetCmoTypeForPeerIns(const ge::NodePtr &node,
   if (out_anchor == nullptr) {
     return NOT_CHANGED;
   }
-  auto peer_in_anchors = out_anchor->GetPeerInDataAnchors();
   /* If one of the peer in node is from different thread scope, we
    * need to write back the output value from cache to ddr.
    * If all the peer in nodes are from same thread scope, we
    * need to set a consumer count for this output's data context. */
-  ge::NodePtr peer_in_node = nullptr;
-  if (peer_in_anchors.empty()) {
+  
+  if (out_anchor->GetPeerInDataAnchors().empty()) {
     operation = CACHE_OPERATION::WRITE_BACK;
   } else {
     std::vector<int32_t> ref_port_index;
@@ -502,36 +501,29 @@ static Status GetCmoTypeForPeerIns(const ge::NodePtr &node,
       return NOT_CHANGED;
     }
   }
-
-  for (const auto &peer_in_anchor : peer_in_anchors) {
-    bool null_flag = peer_in_anchor == nullptr || peer_in_anchor->GetOwnerNode() == nullptr;
-    if (null_flag) {
+  ge::NodePtr peer_in_node = nullptr;
+  for (const auto &peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
+    if (peer_in_anchor == nullptr || peer_in_anchor->GetOwnerNode() == nullptr) {
       continue;
     }
     peer_in_node = peer_in_anchor->GetOwnerNode();
-    uint32_t peer_id = 0;
     /* PhonyConcat is no-task node, we need to penetrate through it
      * and find the next node of PhonyConcat.
      * If the PhonyConcat is sub-graph boundary, we need writeback;
      * We assume there is no case where two PhonyConcat are directly
      * connected to each other. A-> PhonyConcat -> PhonyConcat */
-    auto tensor_desc = node->GetOpDesc()->GetOutputDescPtr(i);
-    auto shape_size = tensor_desc->GetShape().GetShapeSize();
-    if (shape_size < 0) {
-      shape_size = 0;
-    }
-    size_t data_size = GetSizeInBytes(shape_size, tensor_desc->GetDataType());
+    auto shape_size = node->GetOpDesc()->GetOutputDescPtr(i)->GetShape().GetShapeSize();
+    shape_size = (shape_size < 0) ? 0 : shape_size;
+    size_t data_size = GetSizeInBytes(shape_size, node->GetOpDesc()->GetOutputDescPtr(i)->GetDataType());
     if (data_size > Configuration::Instance().GetWriteBackDataSizeHigherTh() ||
         data_size < Configuration::Instance().GetWriteBackDataSizeLowerTh()) {
       FFTS_LOGD("Cannot do writeback for output %zu of %s and %s because size is %zu.",
                 i, node->GetName().c_str(), peer_in_node->GetName().c_str(), data_size);
       return NOT_CHANGED;
     }
-
+    uint32_t peer_id = 0;
     bool outter_write_back_flag = IsSubGraphBoundary(peer_in_node, curr_id) ||
-                                  (!ge::AttrUtils::GetInt(peer_in_node->GetOpDesc(), ge::ATTR_NAME_THREAD_SCOPE_ID,
-                                                          peer_id) ||
-                                   curr_id != peer_id);
+      (!ge::AttrUtils::GetInt(peer_in_node->GetOpDesc(), ge::ATTR_NAME_THREAD_SCOPE_ID, peer_id) || curr_id != peer_id);
     if (outter_write_back_flag) {
       operation = CACHE_OPERATION::WRITE_BACK;
       break;
@@ -555,9 +547,8 @@ static Status GetCmoTypeForPeerIns(const ge::NodePtr &node,
         FFTS_LOGD("Do not need writeback for output %zu of %s because it is connected by mem continue op %s.",
                   i, node->GetName().c_str(), peer_in_node->GetName().c_str());
         return NOT_CHANGED;
-      } else {
-        (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kFftsFirstSliceFlag, true);
       }
+      (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kFftsFirstSliceFlag, true);
     }
   }
   return SUCCESS;

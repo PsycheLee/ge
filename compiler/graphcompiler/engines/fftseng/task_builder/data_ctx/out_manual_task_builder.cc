@@ -80,6 +80,62 @@ Status OutTaskBuilder::GetSuccessorContextIdSpecial(uint32_t out_anchor_index, c
   }
   return SUCCESS;
 }
+
+Status OutTaskBuilder::GetPeerInputContextId(const ge::NodePtr &node, const ge::NodePtr &peer_in_node,
+                                             vector<uint32_t> &peer_in_context_id) {
+  uint32_t ctx_id_tmp = 0;
+  if (IsPhonyOp(peer_in_node->GetOpDesc())) {
+    FFTS_LOGD("Peer input op of %s is PhonyConcat %s.", node->GetName().c_str(), peer_in_node->GetName().c_str());
+    // special process for concat(no task)->phonyConnnat->mish->transdata
+    //                     concat(no task) - /              \ - transdata
+    auto peer_nodes = peer_in_node->GetOutDataNodes();
+    bool has_two_layer_phony_op = false;
+    if (!peer_nodes.empty()) {
+      ge::NodePtr peer_peer_node = peer_nodes.at(0);
+      FFTS_CHECK_NOTNULL(peer_peer_node);
+      has_two_layer_phony_op = (kPhonyTypes.count(peer_peer_node->GetType()) != 0);
+    }
+    FFTS_LOGD("The has_two_layer_phony_op flag is %d.", has_two_layer_phony_op);
+    if (!has_two_layer_phony_op) {
+      peer_nodes = peer_in_node->GetOutAllNodes();
+    }
+    for (const auto &peer_node_of_pc : peer_nodes) {
+      auto peer_op_of_pc = peer_node_of_pc->GetOpDesc();
+      if (!ge::AttrUtils::GetInt(peer_op_of_pc, kContextId, ctx_id_tmp)) {
+        FFTS_LOGI("PhonyConcat %s peer op %s needs successor list but it do not have a context id.",
+                  peer_in_node->GetName().c_str(), peer_op_of_pc->GetName().c_str());
+        if (has_two_layer_phony_op) {
+          for (const auto &peer_peer_node_of_pc : peer_node_of_pc->GetOutDataNodes()) {
+            auto peer_peer_op_of_pc = peer_peer_node_of_pc->GetOpDesc();
+            if (!ge::AttrUtils::GetInt(peer_peer_op_of_pc, kContextId, ctx_id_tmp)) {
+              FFTS_LOGI("The 2nd layer PhonyConcat %s peer op %s needs successor list but it do not \
+                        have a context id.", peer_op_of_pc->GetName().c_str(), peer_peer_op_of_pc->GetName().c_str());
+              continue;
+            }
+            FFTS_LOGD("Peer input op for the 2nd layer PhonyConcat is %s, context id is %u.",
+                      peer_peer_op_of_pc->GetName().c_str(), ctx_id_tmp);
+            peer_in_context_id.emplace_back(ctx_id_tmp);
+          }
+        }
+        continue;
+      }
+      FFTS_LOGD("Peer input op for PhonyConcat is %s, context id is %u.",
+                peer_op_of_pc->GetName().c_str(), ctx_id_tmp);
+      peer_in_context_id.emplace_back(ctx_id_tmp);
+    }
+  } else {
+    if (!ge::AttrUtils::GetInt(peer_in_node->GetOpDesc(), kContextId, ctx_id_tmp)) {
+      FFTS_LOGI("Node %s needs successor list but it has a successor %s which do not have a context id.",
+                node->GetName().c_str(), peer_in_node->GetName().c_str());
+      return NOT_CHANGED;
+    }
+    FFTS_LOGD("Peer input op of %s is %s, context id is %u.",
+              node->GetName().c_str(), peer_in_node->GetName().c_str(), ctx_id_tmp);
+    peer_in_context_id.emplace_back(ctx_id_tmp);
+  }
+  return SUCCESS;
+}
+
 Status OutTaskBuilder::GetSuccessorContextId(uint32_t out_anchor_index, const ge::NodePtr &node,
                                              std::vector<uint32_t> &succ_list, uint32_t &cons_cnt) {
   auto anchors = node->GetAllOutDataAnchors();
@@ -99,59 +155,15 @@ Status OutTaskBuilder::GetSuccessorContextId(uint32_t out_anchor_index, const ge
     auto peer_in_node = peer_in_anchor->GetOwnerNode();
     FFTS_CHECK_NOTNULL(peer_in_node);
     vector<uint32_t> peer_in_context_id;
-    uint32_t ctx_id_tmp = 0;
     auto peer_op = peer_in_node->GetOpDesc();
     /* PhonyConcat is no-task op. We need to penetrate it
      * and find its successors. */
-    if (IsPhonyOp(peer_op)) {
-      FFTS_LOGD("Peer input op for output %d of %s is PhonyConcat %s.", peer_in_anchor->GetIdx(),
-                node->GetName().c_str(), peer_op->GetName().c_str());
-      // special process for concat(no task)->phonyConnnat->mish->transdata
-      //                     concat(no task) - /              \ - transdata
-      auto peer_nodes = peer_in_node->GetOutDataNodes();
-      bool has_two_layer_phony_op = false;
-      if (!peer_nodes.empty()) {
-        ge::NodePtr peer_peer_node = peer_nodes.at(0);
-        FFTS_CHECK_NOTNULL(peer_peer_node);
-        has_two_layer_phony_op = (kPhonyTypes.count(peer_peer_node->GetType()) != 0);
-      }
-      FFTS_LOGD("The has_two_layer_phony_op flag is %d.", has_two_layer_phony_op);
-      if (!has_two_layer_phony_op) {
-        peer_nodes = peer_in_node->GetOutAllNodes();
-      }
-      for (const auto &peer_node_of_pc : peer_nodes) {
-        auto peer_op_of_pc = peer_node_of_pc->GetOpDesc();
-        if (!ge::AttrUtils::GetInt(peer_op_of_pc, kContextId, ctx_id_tmp)) {
-          FFTS_LOGI("PhonyConcat %s peer op %s needs successor list but it do not have a context id.",
-                    peer_op->GetName().c_str(), peer_op_of_pc->GetName().c_str());
-          if (has_two_layer_phony_op) {
-            for (const auto &peer_peer_node_of_pc : peer_node_of_pc->GetOutDataNodes()) {
-              auto peer_peer_op_of_pc = peer_peer_node_of_pc->GetOpDesc();
-              if (!ge::AttrUtils::GetInt(peer_peer_op_of_pc, kContextId, ctx_id_tmp)) {
-                FFTS_LOGI("The 2nd layer PhonyConcat %s peer op %s needs successor list but it do not \
-                          have a context id.", peer_op_of_pc->GetName().c_str(), peer_peer_op_of_pc->GetName().c_str());
-                continue;
-              }
-              FFTS_LOGD("Peer input op for the 2nd layer PhonyConcat is %s, context id is %u.",
-                        peer_peer_op_of_pc->GetName().c_str(), ctx_id_tmp);
-              peer_in_context_id.emplace_back(ctx_id_tmp);
-            }
-          }
-          continue;
-        }
-        FFTS_LOGD("Peer input op for PhonyConcat is %s, context id is %u.",
-                  peer_op_of_pc->GetName().c_str(), ctx_id_tmp);
-        peer_in_context_id.emplace_back(ctx_id_tmp);
-      }
-    } else {
-      if (!ge::AttrUtils::GetInt(peer_op, kContextId, ctx_id_tmp)) {
-        FFTS_LOGI("Node %s needs successor list but it has a successor %s which do not have a context id.",
-                  node->GetName().c_str(), peer_op->GetName().c_str());
-        continue;
-      }
-      FFTS_LOGD("Peer input op of %s is %s, context id is %u.",
-                node->GetName().c_str(), peer_op->GetName().c_str(), ctx_id_tmp);
-      peer_in_context_id.emplace_back(ctx_id_tmp);
+    Status ret = GetPeerInputContextId(node, peer_in_node, peer_in_context_id);
+    if (ret == NOT_CHANGED) {
+      continue;
+    } else if (ret != SUCCESS) {
+      FFTS_LOGW("Fail to get peer input %s context id.", peer_op->GetNamePtr());
+      return FAILED;
     }
 
     for (auto ele : peer_in_context_id) {
@@ -164,17 +176,29 @@ Status OutTaskBuilder::GetSuccessorContextId(uint32_t out_anchor_index, const ge
   return SUCCESS;
 }
 
+bool OutTaskBuilder::CheckManualDataAttr(const ge::OpDescPtr &op_desc, vector<int64_t> &output_addrs) {
+  uint32_t context_id = 0;
+  if (!ge::AttrUtils::GetInt(op_desc, kContextId, context_id)) {
+    REPORT_FFTS_ERROR("[GenTsk][DataTsk][FillCtxt][node %s, type %s] Cannot get context id for this node.",
+                      op_desc->GetName().c_str(), op_desc->GetType().c_str());
+    return false;
+  }
+  if (!ge::AttrUtils::GetListInt(op_desc, "output_addrs", output_addrs)) {
+    REPORT_FFTS_ERROR("[GenTsk][DataTsk][FillCtxt][node %s, type %s] Attr output_addrs is empty.",
+                      op_desc->GetName().c_str(), op_desc->GetType().c_str());
+    return false;
+  }
+  return true;
+}
+
 Status OutTaskBuilder::FillManualDataCtx(size_t out_anchor_index, const ge::NodePtr &node,
                                          const DataContextParam &param, domi::FftsPlusTaskDef *ffts_plus_task_def,
                                          domi::FftsPlusDataCtxDef *data_ctx_def) {
   auto op_desc = node->GetOpDesc();
-  uint32_t context_id = 0;
-  if (!ge::AttrUtils::GetInt(op_desc, kContextId, context_id)) {
-    REPORT_FFTS_ERROR("[GenTsk][DataTsk][FillCtxt][node %s, type %s] Cannot get context id for this node.",
-                      node->GetName().c_str(), node->GetType().c_str());
+  vector<int64_t> output_addrs;
+  if (!CheckManualDataAttr(op_desc, output_addrs)) {
     return FAILED;
   }
-
   data_ctx_def->set_aten(0);
   std::vector<uint32_t> succ_list;
   if (operation_ == CACHE_OPERATION::WRITE_BACK) {
@@ -200,23 +224,14 @@ Status OutTaskBuilder::FillManualDataCtx(size_t out_anchor_index, const ge::Node
     data_ctx_def->set_cnt(size);
     data_ctx_def->set_orig_consumer_counter(size);
     data_ctx_def->set_run_consumer_counter(size);
-    FFTS_LOGD("Fill invalidate for node %s, consumer count is %u.", node->GetName().c_str(),
-              cons_cnt);
+    FFTS_LOGD("Fill invalidate for node %s, consumer count is %u.", node->GetName().c_str(), cons_cnt);
   }
   int32_t data_ctx_id = -1;
   UptSuccListOfRelatedNode(node, succ_list, data_ctx_id, ffts_plus_task_def);
 
-  vector<int64_t> output_addrs;
-  if (!ge::AttrUtils::GetListInt(op_desc, "output_addrs", output_addrs)) {
-    REPORT_FFTS_ERROR("[GenTsk][DataTsk][FillCtxt][node %s, type %s]Attr output_addrs is empty.",
-                      node->GetName().c_str(), node->GetType().c_str());
-    return FAILED;
-  }
-
   if (out_anchor_index >= output_addrs.size()) {
     REPORT_FFTS_ERROR("[GenTsk][DataTsk][FillCtxt][node %s, type %s]out anchor %zu is >= the size of output_addrs %zu.",
-                      node->GetName().c_str(), node->GetType().c_str(),
-                      out_anchor_index, output_addrs.size());
+                      node->GetName().c_str(), node->GetType().c_str(), out_anchor_index, output_addrs.size());
     return FAILED;
   }
   data_ctx_def->set_addr_base(output_addrs[out_anchor_index]);

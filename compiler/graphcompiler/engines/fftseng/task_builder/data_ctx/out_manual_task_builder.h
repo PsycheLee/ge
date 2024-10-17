@@ -35,6 +35,11 @@ class OutTaskBuilder : public DataTaskBuilder {
 
   OutTaskBuilder(const OutTaskBuilder &builder) = delete;
   OutTaskBuilder &operator=(const OutTaskBuilder &builder) = delete;
+
+ private:
+  Status GetPeerInputContextId(const ge::NodePtr &node, const ge::NodePtr &peer_in_node,
+                               vector<uint32_t> &peer_in_context_id);
+  bool CheckManualDataAttr(const ge::OpDescPtr &op_desc, vector<int64_t> &output_addrs);
 };
 
 }  // namespace ffts

@@ -102,12 +102,8 @@ Status ParamCalculator::CalcAutoThreadInput(const ge::NodePtr &node,
 Status ParamCalculator::CalcAutoThreadOutput(const ge::NodePtr &node,
                                              vector<vector<vector<int64_t>>> &tensor_slice,
                                              vector<uint64_t> &task_addr_offset,
-                                             std::vector<uint32_t> &output_tensor_indexes)
-{
-  if (tensor_slice.empty()) {
-    FE_LOGE("Output tensor slice is empty.");
-    return FAILED;
-  }
+                                             std::vector<uint32_t> &output_tensor_indexes) {
+  FFTS_CHECK(tensor_slice.empty(), FE_LOGE("Output tensor slice is empty."), return FAILED);
   if (node->GetAllOutDataAnchorsSize() > tensor_slice[0U].size()) {
     FFTS_LOGE("[FFTSPlus][CalcAutoThreadOutput]Anchor size:%u over slice num:%zu.",
               node->GetAllOutDataAnchorsSize(), tensor_slice[0].size());
@@ -156,7 +152,7 @@ Status ParamCalculator::CalcAutoThreadOutput(const ge::NodePtr &node,
     slice_tensor_size = std::max(thread_offset, slice_tensor_size);
 
     (void)ge::AttrUtils::SetInt(tensor_desc_ptr, ge::ATTR_NAME_FFTS_SUB_TASK_TENSOR_SIZE, slice_tensor_size);
-    FFTS_LOGD("Output Index: %u, thread_offset: %ld, slice_tensor_size: %ld.",
+    FFTS_LOGD("Output Index:%u, thread_offset:%ld, slice_tensor_size:%ld.",
               anchor_index, thread_offset, slice_tensor_size);
 
     task_addr_offset.emplace_back(thread_offset);

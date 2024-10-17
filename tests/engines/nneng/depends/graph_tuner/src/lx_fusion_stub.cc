@@ -40,10 +40,8 @@ extern "C" Status L2FusionPreOptimize(ge::ComputeGraph &graph, const fe::AOEOpti
   bool is_pass_change = false;
   if (ge::AttrUtils::GetBool(graph, "_is_pass_changed", is_pass_change) && is_pass_change) {
     fe::PassChangeInfo pass1{"TbeConvStridedwriteFusionPass", 10, 5};
-    fe::PassChangeInfo pass2{"TbeBnupdateEltwiseFusionPass", 8, 5};
     fe::PassChangeInfo pass3{"MatmulConfusiontransposeUbFusion", 3, 10};
     ubPassChangeInfo.push_back(pass1);
-    ubPassChangeInfo.push_back(pass2);
     ubPassChangeInfo.push_back(pass3);
     return HIT_FUSION_STRATEGY;
   }

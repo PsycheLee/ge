@@ -851,6 +851,63 @@ Status FFTSPlusOpsKernelBuilder::ReBuildCtxIdsRelation(domi::TaskDef &task_def,
   }
   return FAILED;
 }
+
+Status FFTSPlusOpsKernelBuilder::UpdateCtxSuccList(domi::FftsPlusCtxDef *ctx_def_old,
+                                                   domi::FftsPlusCtxDef *ctx_def_new,
+                                                   std::unordered_map<uint32_t, uint32_t> &old_new_map) const {
+  if (ctx_def_old->context_type() == RT_CTX_TYPE_AT_START) {
+    return UpdateNewCtxSuccList(ctx_def_old->mutable_at_start_ctx(), ctx_def_new->mutable_at_start_ctx(), old_new_map);
+  }
+  if (ctx_def_old->context_type() == RT_CTX_TYPE_AICORE || ctx_def_old->context_type() == RT_CTX_TYPE_AIV) {
+    return UpdateNewCtxSuccList(ctx_def_old->mutable_aic_aiv_ctx(), ctx_def_new->mutable_aic_aiv_ctx(), old_new_map);
+  }
+  if (ctx_def_old->context_type() == RT_CTX_TYPE_MIX_AIC || ctx_def_old->context_type() == RT_CTX_TYPE_MIX_AIV) {
+    return UpdateNewCtxSuccList(ctx_def_old->mutable_mix_aic_aiv_ctx(),
+                                ctx_def_new->mutable_mix_aic_aiv_ctx(), old_new_map);
+  }
+  if (ctx_def_old->context_type() == RT_CTX_TYPE_AICPU) {
+    return UpdateNewCtxSuccList(ctx_def_old->mutable_aicpu_ctx(), ctx_def_new->mutable_aicpu_ctx(), old_new_map);
+  }
+  if (ctx_def_old->context_type() == RT_CTX_TYPE_SDMA) {
+    return UpdateNewCtxSuccList(ctx_def_old->mutable_sdma_ctx(), ctx_def_new->mutable_sdma_ctx(), old_new_map);
+  }
+  if (ctx_def_old->context_type() == RT_CTX_TYPE_NOTIFY_WAIT ||
+      ctx_def_old->context_type() == RT_CTX_TYPE_NOTIFY_RECORD) {
+    return UpdateNewCtxSuccList(ctx_def_old->mutable_notify_ctx(), ctx_def_new->mutable_notify_ctx(), old_new_map);
+  }
+  if (ctx_def_old->context_type() == RT_CTX_TYPE_WRITE_VALUE) {
+    return UpdateNewCtxSuccList(ctx_def_old->mutable_write_value_ctx(),
+                                ctx_def_new->mutable_write_value_ctx(), old_new_map);
+  }
+  if (ctx_def_old->context_type() == RT_CTX_TYPE_CASE_SWITCH) {
+    return UpdateNewCtxSuccList(ctx_def_old->mutable_case_switch_ctx(),
+                                ctx_def_new->mutable_case_switch_ctx(), old_new_map);
+  }
+  if (ctx_def_old->context_type() == RT_CTX_TYPE_LABEL) {
+    return UpdateNewCtxSuccList(ctx_def_old->mutable_label_ctx(), ctx_def_new->mutable_label_ctx(), old_new_map);
+  }
+  if (ctx_def_old->context_type() == RT_CTX_TYPE_DSA) {
+    return UpdateNewCtxSuccList(ctx_def_old->mutable_dsa_ctx(), ctx_def_new->mutable_dsa_ctx(), old_new_map);
+  }
+  if (ctx_def_old->context_type() == RT_CTX_TYPE_INVALIDATE_DATA ||
+      ctx_def_old->context_type() == RT_CTX_TYPE_WRITEBACK_DATA) {
+    return UpdateNewCtxSuccList(ctx_def_old->mutable_data_ctx(), ctx_def_new->mutable_data_ctx(), old_new_map);
+  }
+  return SUCCESS;
+}
+
+Status FFTSPlusOpsKernelBuilder::UpdateCtxSrcSlotId(domi::FftsPlusCtxDef *ctx_def_old,
+                                                    domi::FftsPlusCtxDef *ctx_def_new,
+                                                    std::unordered_map<uint32_t, uint32_t> &old_new_map) const {
+  if (ctx_def_old->context_type() == RT_CTX_TYPE_MIX_AIC || ctx_def_old->context_type() == RT_CTX_TYPE_MIX_AIV) {
+    return UpdateNewCtxSrcSlotId(ctx_def_old->mutable_aic_aiv_ctx(), ctx_def_new->mutable_aic_aiv_ctx(), old_new_map);
+  }
+  if (ctx_def_old->context_type() == RT_CTX_TYPE_MIX_AIC || ctx_def_old->context_type() == RT_CTX_TYPE_MIX_AIV) {
+    return UpdateNewCtxSrcSlotId(ctx_def_old->mutable_aic_aiv_ctx(), ctx_def_new->mutable_aic_aiv_ctx(), old_new_map);
+  }
+  return SUCCESS;
+}
+
 Status FFTSPlusOpsKernelBuilder::ConvertOldCtxInfoToNewCtx(domi::FftsPlusCtxDef *ctx_def_old,
                                                            domi::FftsPlusCtxDef *ctx_def_new,
                                                            std::unordered_map<uint32_t, uint32_t> &old_new_map) const {
@@ -859,67 +916,15 @@ Status FFTSPlusOpsKernelBuilder::ConvertOldCtxInfoToNewCtx(domi::FftsPlusCtxDef 
    */
   *ctx_def_new = *ctx_def_old;
   ctx_def_new->set_context_id(old_new_map[ctx_def_old->context_id()]);
-  Status ret = SUCCESS;
-  uint32_t type = ctx_def_old->context_type();
-  switch (type) {
-    case RT_CTX_TYPE_AT_START:
-      ret = UpdateNewCtxSuccList(ctx_def_old->mutable_at_start_ctx(), ctx_def_new->mutable_at_start_ctx(), old_new_map);
-      break;
-    case RT_CTX_TYPE_AICORE:
-    case RT_CTX_TYPE_AIV:
-      ret = UpdateNewCtxSuccList(ctx_def_old->mutable_aic_aiv_ctx(), ctx_def_new->mutable_aic_aiv_ctx(), old_new_map);
-      (void)UpdateCtxSrcSlotId(ctx_def_old->mutable_aic_aiv_ctx(), ctx_def_new->mutable_aic_aiv_ctx(), old_new_map);
-      break;
-    case RT_CTX_TYPE_MIX_AIC:
-    case RT_CTX_TYPE_MIX_AIV:
-      ret = UpdateNewCtxSuccList(ctx_def_old->mutable_mix_aic_aiv_ctx(),
-                                 ctx_def_new->mutable_mix_aic_aiv_ctx(), old_new_map);
-      (void)UpdateCtxSrcSlotId(ctx_def_old->mutable_mix_aic_aiv_ctx(),
-                               ctx_def_new->mutable_mix_aic_aiv_ctx(), old_new_map);
-      break;
-    case RT_CTX_TYPE_AICPU:
-      ret = UpdateNewCtxSuccList(ctx_def_old->mutable_aicpu_ctx(), ctx_def_new->mutable_aicpu_ctx(), old_new_map);
-      break;
-    case RT_CTX_TYPE_SDMA:
-      ret = UpdateNewCtxSuccList(ctx_def_old->mutable_sdma_ctx(), ctx_def_new->mutable_sdma_ctx(), old_new_map);
-      break;
-    case RT_CTX_TYPE_NOTIFY_WAIT:
-    case RT_CTX_TYPE_NOTIFY_RECORD:
-      ret = UpdateNewCtxSuccList(ctx_def_old->mutable_notify_ctx(), ctx_def_new->mutable_notify_ctx(), old_new_map);
-      break;
-    case RT_CTX_TYPE_WRITE_VALUE:
-      ret = UpdateNewCtxSuccList(ctx_def_old->mutable_write_value_ctx(),
-                                 ctx_def_new->mutable_write_value_ctx(), old_new_map);
-      break;
-    case RT_CTX_TYPE_CASE_SWITCH:
-      ret = UpdateNewCtxSuccList(ctx_def_old->mutable_case_switch_ctx(),
-                                 ctx_def_new->mutable_case_switch_ctx(), old_new_map);
-      break;
-    case RT_CTX_TYPE_COND_SWITCH:
-      ret = UpdateNewCtxSuccListForCondSwitch(ctx_def_old->mutable_cond_switch_ctx(),
-                                              ctx_def_new->mutable_cond_switch_ctx(), old_new_map);
-      break;
-    case RT_CTX_TYPE_LABEL:
-      ret = UpdateNewCtxSuccList(ctx_def_old->mutable_label_ctx(),
-                                 ctx_def_new->mutable_label_ctx(), old_new_map);
-      break;
-    case RT_CTX_TYPE_DSA:
-      ret = UpdateNewCtxSuccList(ctx_def_old->mutable_dsa_ctx(),
-                                 ctx_def_new->mutable_dsa_ctx(), old_new_map);
-      break;
-    case RT_CTX_TYPE_INVALIDATE_DATA:
-    case RT_CTX_TYPE_WRITEBACK_DATA:
-      ret = UpdateNewCtxSuccList(ctx_def_old->mutable_data_ctx(), ctx_def_new->mutable_data_ctx(), old_new_map);
-      break;
-    case RT_CTX_TYPE_PERSISTENT_CACHE:
-    case RT_CTX_TYPE_FLUSH_DATA:
-      break;
-    default:
-      FFTS_LOGW("type %u does not support to convert from old ctxid to new ctxid.", type);
-      return FAILED;
+  if (kCtxTypeStrMap.find(static_cast<rtFftsPlusContextType_t>(ctx_def_old->context_type())) == kCtxTypeStrMap.end()) {
+    FFTS_LOGW("type %u does not support to convert from old ctxid to new ctxid.", ctx_def_old->context_type());
+    return FAILED;
   }
+  Status ret = UpdateCtxSuccList(ctx_def_old, ctx_def_new, old_new_map);
+  (void)UpdateCtxSrcSlotId(ctx_def_old, ctx_def_new, old_new_map);
   return ret;
 }
+
 Status FFTSPlusOpsKernelBuilder::GenNewSubGraphTaskDef(const ge::Node &node,
                                                        domi::TaskDef &task_def,
                                                        domi::TaskDef &task_def_new,

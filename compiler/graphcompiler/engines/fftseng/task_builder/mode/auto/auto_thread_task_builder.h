@@ -62,6 +62,9 @@ class AutoTheadTaskBuilder : public TheadTaskBuilder {
                              const vector<uint32_t> &at_end_ctx_id_list, bool &netoutput_flag) const;
   Status GenerateAtomicCtx(std::vector<ge::NodePtr> &atomic_nodes, domi::FftsPlusTaskDef *ffts_plus_task_def) const;
 
+  bool AddAtEndToWriteBackSuccList(const vector<uint32_t> &at_end_ctx_id_list,
+                                   const vector<uint32_t> &context_id_list) const;
+
   domi::FftsPlusTaskDef *ffts_plus_task_def_{nullptr};
 };
 }  // namespace ffts

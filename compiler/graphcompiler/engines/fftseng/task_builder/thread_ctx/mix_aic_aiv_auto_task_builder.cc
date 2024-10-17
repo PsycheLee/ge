@@ -18,8 +18,6 @@ MixAICAIVAutoTaskBuilder::MixAICAIVAutoTaskBuilder() {}
 MixAICAIVAutoTaskBuilder::~MixAICAIVAutoTaskBuilder() {}
 
 Status MixAICAIVAutoTaskBuilder::GenContextDef(const ge::NodePtr &node, domi::FftsPlusTaskDef *ffts_plus_task_def) {
-  FFTS_LOGD("MixAICAIVTaskBuilder::GenContextDef begin, node name:%s, node type:%s.", node->GetName().c_str(),
-            node->GetType().c_str());
   auto op_desc = node->GetOpDesc();
   vector<FftsPlusComCtx_t> sub_ffts_plus_context;
   GenFftsPlusTaskCommonInfo(node, sub_ffts_plus_context);
@@ -36,18 +34,13 @@ Status MixAICAIVAutoTaskBuilder::GenContextDef(const ge::NodePtr &node, domi::Ff
 
     vector<string> thread_core_type;
     (void)ge::AttrUtils::GetListStr(op_desc, kAttrThreadCoreType, thread_core_type);
-    if (thread_core_type.empty()) {
-      return FAILED;
-    }
-    if (thread_core_type[0] == kCoreTypeMixAIC) {
-      ffts_plus_ctx_def->set_context_type(RT_CTX_TYPE_MIX_AIC);
-    } else {
-      ffts_plus_ctx_def->set_context_type(RT_CTX_TYPE_MIX_AIV);
-    }
+    FFTS_CHECK(thread_core_type.empty(), FFTS_LOGW("thread_core_type is empty."), return FAILED);
+    uint32_t context_type = (thread_core_type[0] == kCoreTypeMixAIC) ? RT_CTX_TYPE_MIX_AIC : RT_CTX_TYPE_MIX_AIV;
+    ffts_plus_ctx_def->set_context_type(context_type);
 
     vector<uint32_t> auto_ctx_id_list;
-    if (ge::AttrUtils::GetListInt(op_desc, kAutoCtxIdList, auto_ctx_id_list) && auto_ctx_id_list.size() ==
-        sub_ffts_plus_context.size()) {
+    if (ge::AttrUtils::GetListInt(op_desc, kAutoCtxIdList, auto_ctx_id_list) &&
+        auto_ctx_id_list.size() == sub_ffts_plus_context.size()) {
       ffts_plus_ctx_def->set_context_id(auto_ctx_id_list[i]);
     }
     ffts_plus_ctx_def->set_op_index(op_desc->GetId());
@@ -64,23 +57,18 @@ Status MixAICAIVAutoTaskBuilder::GenContextDef(const ge::NodePtr &node, domi::Ff
      * next continue node(b) has windown size context_b,
      * context_b's base_ddr_b = base_addr_a + a_size(memory for context_a)
      * FE set save_task_addr at node(a) last context for GE fill contexts(generate by b)'s base_addr_b */
-    if (i == sub_ffts_plus_context.size() - 1) {
-      mix_aic_aiv_ctx_def->set_save_task_addr(1);
-    } else {
-      mix_aic_aiv_ctx_def->set_save_task_addr(0);
-    }
+    uint32_t save_task_addr = (i == sub_ffts_plus_context.size() - 1) ? 1 : 0;
+    mix_aic_aiv_ctx_def->set_save_task_addr(save_task_addr);
 
     mix_aic_aiv_ctx_def->set_thread_id(i);
     mix_aic_aiv_ctx_def->set_pred_cnt(sub_ffts_plus_context[i].pred_cnt);
     mix_aic_aiv_ctx_def->set_pred_cnt_init(sub_ffts_plus_context[i].pred_cnt);
     mix_aic_aiv_ctx_def->set_successor_num(0);
-
     addr_size = mix_aic_aiv_ctx_def->task_addr_size();
     thread_dim = mix_aic_aiv_ctx_def->thread_dim();
 
     if (AddAdditionalArgs(op_desc, ffts_plus_task_def, 1) != SUCCESS) {
-      REPORT_FFTS_ERROR("[MixAICAIVTaskBuilder] [AddAdditionalArgs] Add node[%s] additional args failed.",
-                        op_desc->GetName().c_str());
+      REPORT_FFTS_ERROR("[MixAICAIVTaskBuilder]Node[%s] add additional args failed.", node->GetNamePtr());
       return FAILED;
     }
   }
@@ -88,10 +76,7 @@ Status MixAICAIVAutoTaskBuilder::GenContextDef(const ge::NodePtr &node, domi::Ff
   /* cur_addr_size: total context addr size in sqe
    * addr_size: single thread addr_size
    * GE memory request size is the size of all threads, this addr_size for GE */
-  uint32_t cur_addr_size = ffts_plus_task_def->addr_size();
-  ffts_plus_task_def->set_addr_size(cur_addr_size + addr_size * thread_dim);
-  FFTS_LOGD("GenContextDef nodetype:%s, name:%s, total_addr_size:%u", node->GetType().c_str(),
-            node->GetName().c_str(), ffts_plus_task_def->addr_size());
+  ffts_plus_task_def->set_addr_size(ffts_plus_task_def->addr_size() + addr_size * thread_dim);
   return SUCCESS;
 }
 

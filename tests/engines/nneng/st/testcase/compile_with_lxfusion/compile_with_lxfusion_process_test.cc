@@ -259,10 +259,6 @@ TEST_F(CompileWithLxFusionProcessTest, l2_fusion_process_case3) {
         EXPECT_EQ(iter1->second.GetMatchTimes(), 13);
         EXPECT_EQ(iter1->second.GetRepoHitTimes(), 10);
       }
-      if (iter1->second.GetPassName() == "TbeBnupdateEltwiseFusionPass") {
-        EXPECT_EQ(iter1->second.GetMatchTimes(), 3);
-        EXPECT_EQ(iter1->second.GetRepoHitTimes(), 8);
-      }
       if (iter1->second.GetPassName() == "MatmulConfusiontransposeUbFusion") {
         EXPECT_EQ(iter1->second.GetMatchTimes(), -5);
         EXPECT_EQ(iter1->second.GetRepoHitTimes(), 3);
