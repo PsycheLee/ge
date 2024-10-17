@@ -27,19 +27,8 @@ TransOpUtil::TransOpUtil() {
   for (size_t i = 0U; i < static_cast<size_t>(DataType::DT_MAX); ++i) {
     (void)precision_loss_table_.Add(i, DT_BOOL, true);
   }
-  // floating point to int cause precisoin loss
   (void)precision_loss_table_.Add(DT_FLOAT, DT_INT32, true);
   (void)precision_loss_table_.Add(DT_FLOAT, DT_INT64, true);
-  (void)precision_loss_table_.Add(DT_FLOAT16, DT_INT32, true);
-  (void)precision_loss_table_.Add(DT_FLOAT16, DT_INT64, true);
-  (void)precision_loss_table_.Add(DT_DOUBLE, DT_INT32, true);
-  (void)precision_loss_table_.Add(DT_DOUBLE, DT_INT64, true);
-  (void)precision_loss_table_.Add(DT_BF16, DT_INT32, true);
-  (void)precision_loss_table_.Add(DT_BF16, DT_INT64, true);
-
-  // todo high precision to lower precision cause precision loss
-  // transop_without_reshape_fusion_pass should check precison loss along trans road
-  // currently if add high to lower precision loss may cause preformance problem
 }
 
 TransOpUtil &TransOpUtil::Instance() {
