@@ -120,6 +120,7 @@
 #include "inc/pass_manager.h"
 #include "ir_build/option_utils.h"
 #include "register/custom_pass_helper.h"
+#include "register/custom_pass_context_impl.h"
 #include "pne/npu/npu_process_node_engine.h"
 #include "pne/manager/process_node_engine_manager.h"
 #include "common/util/trace_manager/trace_manager.h"
@@ -856,6 +857,7 @@ Status GraphManager::PreRunOptimizeOriginalGraph(const GraphNodePtr &graph_node,
   GE_CHECK_NOTNULL(graph_node);
   GE_CHECK_NOTNULL(compute_graph);
 
+  GE_ASSERT_SUCCESS(RunCustomPass(graph_node->GetGraph()), "[Run][CustomPass] failed.");
   CompilerStages &stages = GetCompilerStages(graph_node->GetGraphId());
   GM_RUN_AND_DUMP_PERF("InitPreparation", stages.preparer.PrepareInit, graph_node,
                        session_id, graph_rebuild_state_ctrl_.get(), &resource_context_mgr_);
@@ -1036,9 +1038,11 @@ Status GraphManager::RunCustomPass(ConstGraphPtr const_graph) const {
   GE_CHECK_NOTNULL(comp_graph);
   GE_TIMESTAMP_START(RunCustomPass);
   GraphPtr graph = std::const_pointer_cast<Graph>(const_graph);
-  GE_CHK_STATUS_RET(CustomPassHelper::Instance().Run(graph), "[Call][Run] for Graph[%s] fail.",
+  CustomPassContext context;
+  GE_CHK_STATUS_RET(CustomPassHelper::Instance().Run(graph, context), "[Call][Run] for Graph[%s] fail.",
                     comp_graph->GetName().c_str());
   GE_TIMESTAMP_END(RunCustomPass, "GraphManager::RunCustomPass");
+  GE_DUMP(comp_graph, "RunCustomPassEnd");
   return SUCCESS;
 }
 
@@ -1046,7 +1050,6 @@ Status GraphManager::PreRun(const GraphNodePtr &graph_node, const std::vector<Ge
                             FlowModelPtr &flow_model, uint64_t session_id) {
   GE_CHECK_NOTNULL(graph_node);
   GE_CHECK_NOTNULL(graph_node->GetGraph());
-  GE_ASSERT_SUCCESS(RunCustomPass(graph_node->GetGraph()), "[Run][CustomPass] failed.");
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph_node->GetGraph());
   GE_CHECK_NOTNULL(compute_graph);
   compute_graph->SetSessionID(session_id);

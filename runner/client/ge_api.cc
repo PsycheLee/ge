@@ -20,6 +20,7 @@
 #include "common/util/error_manager/error_manager.h"
 #include "external/ge/ge_api_types.h"
 #include "external/runtime/rt_error_codes.h"
+#include "register/custom_pass_helper.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/debug/log.h"
 #include "framework/common/ge_types.h"
@@ -197,9 +198,7 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
   // 3. check options is valid
   ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOther);
   GE_TIMESTAMP_START(CheckOptionsValid);
-  if (CheckOptionsValid(options) != SUCCESS) {
-    return FAILED;
-  }
+  GE_ASSERT_SUCCESS(CheckOptionsValid(options));
   GE_TIMESTAMP_EVENT_END(CheckOptionsValid, "GEInitialize::CheckOptionsValid");
 
   // 4. init OpsProto lib plugin
@@ -214,7 +213,6 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
   (void)option_tmp.emplace(std::pair<std::string, std::string>(string("ge.opsProtoLibPath"), opsproto_path));
   GE_TIMESTAMP_START(GEInitialize);
   const bool is_proto_init = manager->Initialize(option_tmp);
-  OppSoManager::GetInstance().LoadOppPackage();
   GE_TIMESTAMP_EVENT_END(GEInitialize, "GEInitialize::ManagerInitialize");
   if (!is_proto_init) {
     GELOGE(GE_CLI_INIT_FAILED, "[Init][OpsProtoPath]Loading OpsProto lib plugin failed, OpsProtoPath:%s invalid.",
@@ -222,6 +220,8 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
     REPORT_CALL_ERROR("E19999", "Loading OpsProto lib plugin failed, OpsProtoPath:%s invalid", opsproto_path.c_str());
     return FAILED;
   }
+  OppSoManager::GetInstance().LoadOppPackage();
+  GE_ASSERT_SUCCESS(CustomPassHelper::Instance().Load());
 
   GE_TIMESTAMP_START(InitProfiling);
   // 5. init profiling
@@ -355,6 +355,7 @@ Status GEFinalize() {
   }
   ShutDownProfiling();
 
+  CustomPassHelper::Instance().Unload();
   // call Finalize
   (void)GeExecutor::FinalizeEx();
   ExecutionRuntime::FinalizeExecutionRuntime();
