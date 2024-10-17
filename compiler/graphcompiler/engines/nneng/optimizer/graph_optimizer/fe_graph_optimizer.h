@@ -53,7 +53,6 @@
 #include "graph_optimizer/ub_fusion/buffer_fusion.h"
 #include "graph_optimizer/lx_fusion_optimizer/lx_fusion_optimizer.h"
 #include "graph_optimizer/weight_compress_flag/weight_compress_judge.h"
-#include "graph_optimizer/node_optimizer/concat_n_optimizer.h"
 #include "ops_kernel_store/fe_ops_kernel_info_store.h"
 #include "common/fe_error_code.h"
 #include "common/util/error_manager/error_manager.h"
@@ -90,7 +89,6 @@ using BufferFusionInfoCollecterPtr = std::shared_ptr<BufferFusionInfoCollecter>;
 using FuzzyGeneralizePtr = std::shared_ptr<fe::FuzzyGeneralize>;
 using ModelBinaryCompilerPtr = std::shared_ptr<fe::ModelBinaryCompiler>;
 using GenerateCMOTypeManagerPtr = std::shared_ptr<GenerateCMOTypeManager>;
-using ConcatNOptimizerPtr = std::shared_ptr<ConcatNOptimizer>;
 using KernelLookup = std::function<ge::OpKernelBinPtr(const std::string &kernel_name)>;
 
 enum class OpCompilerIndex{
@@ -368,8 +366,6 @@ class FEGraphOptimizer : public ge::GraphOptimizer {
   SplitCToNOptimizerPtr split_c_to_n_optimizer_ptr_;
 
   SplitNOptimizerPtr split_n_optimizer_ptr_;
-
-  ConcatNOptimizerPtr concat_n_optimizer_ptr_;
 
   BufferFusionInfoCollecterPtr buffer_fusion_info_collecter_ptr_;
 
