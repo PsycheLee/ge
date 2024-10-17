@@ -181,4 +181,33 @@ void CreateFileAndFillContent(const std::string fileName, nlohmann::json json_ob
   outfile.close();
   return;
 }
+
+void CreateAndCopyJsonFile() {
+  std::string ascend_opp_path = getenv("ASCEND_OPP_PATH");
+  std::string fusion_config_path = ascend_opp_path + "/../lib64/plugin/opskernel/fusion_pass/config/fusion_config.json";
+  std::cout << "fusion_config_path is " << fusion_config_path.c_str() << std::endl;
+  std::string graph_rule_path = ascend_opp_path + "/../lib64/plugin/opskernel/fusion_rules/ai_core/built_in_graph_rules.json";
+  std::cout << "graph_rule_path is " << graph_rule_path.c_str() << std::endl;
+  std::string cur_path = std::filesystem::current_path().string();
+  std::string new_config_path = cur_path + "/cann-graph-engine/build/tests/engines/nneng/st/plugin/opskernel/fusion_pass/config/";
+  std::cout << "new_config_path is " << new_config_path.c_str() << std::endl;
+  std::string new_rule_path = cur_path + "/cann-graph-engine/build/tests/engines/nneng/st/plugin/opskernel/fusion_rules/ai_core/";
+  std::cout << "new_rule_path is " << new_rule_path.c_str() << std::endl;
+  system(("mkdir -p " + new_config_path).c_str());
+  system(("mkdir -p " + new_rule_path).c_str());
+  std::string cmd = "cp -r " + fusion_config_path + " " + new_config_path;
+  std::string cmd1= "cp -r " + graph_rule_path + " " + new_rule_path;
+  system(cmd.c_str());
+  system(cmd1.c_str());
+}
+
+void DelJsonFile() {
+  cout << "Begin to rm fusion_pass and fusion_rules directory" << endl;
+  std::string cur_path = std::filesystem::current_path().string();
+  std::string fusion_pass_path = cur_path + "/cann-graph-engine/build/tests/engines/nneng/st/plugin/opskernel/fusion_pass/";
+  std::string fusion_rules_path = cur_path + "/cann-graph-engine/build/tests/engines/nneng/st/plugin/opskernel/fusion_rules/";
+  system(("rm -rf " + fusion_pass_path).c_str());
+  system(("rm -rf " + fusion_rules_path).c_str());
+}
+
 }

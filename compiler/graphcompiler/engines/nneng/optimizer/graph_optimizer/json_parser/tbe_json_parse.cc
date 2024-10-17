@@ -755,7 +755,7 @@ Status TbeJsonFileParse::ParseOpParaSize() {
   if (Configuration::Instance(AI_CORE_NAME).GetMemoryCheckSwitch() && op_debug_compile) {
     bool need_mem_check = UnknownShapeUtils::IsUnknownShapeOp(*op_desc_) ||
                           op_desc_->HasAttr(kStaticToDynamicSoftSyncOp) ||
-                          OpTensorUtils::IsStaticReuseBinaryOp(op_desc_);
+                          OpTensorUtils::IsStaticReuseBinaryOp(op_desc_) || (op_para_size > 0);
     FE_LOGD("The need_mem_check of node[%s] is %d.", op_desc_->GetName().c_str(), need_mem_check);
     if (need_mem_check) {
       SetRelatedNodesBool(kMemoryCheck, true);

@@ -633,7 +633,7 @@ TEST_F(OptimizeOriginalGraphProcessTest, optimize_origin_graph_case3) {
   EXPECT_EQ(graph->GetDirectNodesSize(), 13);
   ret = graph_optimizer_ptr->OptimizeOriginalGraphJudgeInsert(*graph);
   EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(graph->GetDirectNodesSize(), 15);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 16);
   size_t trans_cout = 0;
   for (const ge::NodePtr &node : graph->GetDirectNode()) {
     ge::OpDescPtr op_desc = node->GetOpDesc();
@@ -671,7 +671,7 @@ TEST_F(OptimizeOriginalGraphProcessTest, optimize_origin_graph_case4) {
   EXPECT_EQ(graph->GetDirectNodesSize(), 14);
   ret = graph_optimizer_ptr->OptimizeOriginalGraphJudgeInsert(*graph);
   EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(graph->GetDirectNodesSize(), 17);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 19);
   size_t trans_cout = 0;
   for (const ge::NodePtr &node : graph->GetDirectNode()) {
     ge::OpDescPtr op_desc = node->GetOpDesc();
@@ -683,14 +683,14 @@ TEST_F(OptimizeOriginalGraphProcessTest, optimize_origin_graph_case4) {
         ge::GeTensorDescPtr tensor_desc = op_desc->MutableInputDesc(i);
         if (tensor_desc != nullptr) {
           int32_t primary_format = ge::GetPrimaryFormat(static_cast<int32_t>(tensor_desc->GetFormat()));
-          EXPECT_EQ(primary_format == 3 || primary_format == 4, true);
+          EXPECT_EQ(primary_format == 0 || primary_format == 3 || primary_format == 4, true);
         }
       }
       for (size_t i = 0; i < op_desc->GetOutputsSize(); ++i) {
         ge::GeTensorDescPtr tensor_desc = op_desc->MutableOutputDesc(i);
         if (tensor_desc != nullptr) {
           int32_t primary_format = ge::GetPrimaryFormat(static_cast<int32_t>(tensor_desc->GetFormat()));
-          EXPECT_EQ(primary_format == 3 || primary_format == 4, true);
+          EXPECT_EQ(primary_format == 0 || primary_format == 3 || primary_format == 4, true);
         }
       }
     }
@@ -776,7 +776,7 @@ TEST_F(OptimizeOriginalGraphProcessTest, optimize_sub_graph_quant_dump_able_case
   EXPECT_EQ(graph->GetDirectNodesSize(), 21);
   ret = graph_optimizer_ptr->OptimizeFusedGraph(*graph);
   EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(graph->GetDirectNodesSize(), 22);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 27);
   size_t quant_count = 0;
   for (const ge::NodePtr &node : graph->GetDirectNode()) {
     ge::OpDescPtr op_desc = node->GetOpDesc();

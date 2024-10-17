@@ -55,6 +55,16 @@ REG_OPTION(kComLevelO1Opt)
     .LEVELS(ge::OoLevel::kO0)
     .DEFAULT_VALUES(opt_values);
 
+std::map<ge::OoLevel, std::string> o3_opt_values = {
+    {ge::OoLevel::kO0, kStrFalse},
+    {ge::OoLevel::kO1, kStrFalse},
+    {ge::OoLevel::kO2, kStrFalse},
+    {ge::OoLevel::kO3, kStrTrue}
+};
+REG_OPTION(kComLevelO3Opt)
+.LEVELS(ge::OoLevel::kO0)
+.DEFAULT_VALUES(o3_opt_values);
+
 const size_t kHardwareInfoLen = 2;
 const float kDefaultCompressRatioThreshold = 0.8f;
 constexpr char const *kShortSocVersionAscend035 = "Ascend035";

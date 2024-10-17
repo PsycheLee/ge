@@ -309,16 +309,29 @@ TEST_F(UTestFusionConfigParser, fusion_switch_with_compile_level_1) {
   fusionConfigParserPtr->ParseFusionConfigFile();
 
   bool ret = false;
-  ret = fusionConfigParserPtr->GetFusionSwitchByName("DEFAULT_OPEN_PASS1", "GraphFusion");
+  ret = fusionConfigParserPtr->GetFusionSwitchInCompileLevel("DEFAULT_OPEN_PASS1");
   EXPECT_EQ(ret, true);
+
+  ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_[fe::kComLevelO3Opt] = fe::kStrFalse;
+
   ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_[fe::kComLevelO1Opt] = fe::kStrFalse;
-  ret = fusionConfigParserPtr->GetFusionSwitchByName("DEFAULT_OPEN_PASS1", "GraphFusion");
+  ret = fusionConfigParserPtr->GetFusionSwitchInCompileLevel("DEFAULT_OPEN_PASS1");
+  EXPECT_EQ(ret, true);
+
+  fusionConfigParserPtr->default_open_pass_set_.insert("DEFAULT_OPEN_PASS1");
+  ret = fusionConfigParserPtr->GetFusionSwitchInCompileLevel("DEFAULT_OPEN_PASS1");
   EXPECT_EQ(ret, false);
+
   ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_.clear();
+  ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_[fe::kComLevelO3Opt] = fe::kStrFalse;
+  fusionConfigParserPtr->default_open_pass_set_.insert("DEFAULT_OPEN_PASS2");
+  ret = fusionConfigParserPtr->GetFusionSwitchInCompileLevel("DEFAULT_OPEN_PASS2");
+  EXPECT_EQ(ret, true);
 
   REG_PASS("DEFAULT_OPEN_PASS2", BUILT_IN_GRAPH_PASS, TestCompileLevelPass, COMPILE_LEVEL_O1);
-  ret = fusionConfigParserPtr->GetFusionSwitchByName("DEFAULT_OPEN_PASS2", "GraphFusion");
+  ret = fusionConfigParserPtr->GetFusionSwitchInCompileLevel("DEFAULT_OPEN_PASS2");
   EXPECT_EQ(ret, false);
+
 }
 
 TEST_F(UTestFusionConfigParser, fusion_switch_case) {

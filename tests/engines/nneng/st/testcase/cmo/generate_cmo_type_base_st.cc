@@ -90,9 +90,9 @@ TEST_F(GenerateCmoTypeBaseTest, GetWorkSpaceSize) {
 TEST_F(GenerateCmoTypeBaseTest, GetWeightSize) {
   OpDescPtr op_desc_ptr = make_shared<OpDesc>("name", "type");
   vector<int64_t> data_dims = {3};
-  vector<int> dims_value_vec = {2, 4, 4};
+  vector<uint8_t> dims_value_vec = {2, 4, 4};
   GeTensorDesc data_tensor_desc1(GeShape(data_dims), FORMAT_NCHW, DT_FLOAT);
-  GeTensorPtr dim_tensor = std::make_shared<GeTensor>(data_tensor_desc1, (uint8_t *)dims_value_vec.data(), 32);
+  GeTensorPtr dim_tensor = std::make_shared<GeTensor>(data_tensor_desc1, dims_value_vec);
 
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("default");
   NodePtr node = graph->AddNode(op_desc_ptr);
