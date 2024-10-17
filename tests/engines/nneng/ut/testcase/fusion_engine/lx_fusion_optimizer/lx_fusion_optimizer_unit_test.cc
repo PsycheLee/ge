@@ -28,10 +28,8 @@ namespace {
 tune::Status L2FusionPreOptimizer1(ge::ComputeGraph &, AOEOption, const std::vector<std::string> &,
                                    std::vector<PassChangeInfo> &pass_vec) {
   PassChangeInfo pass1{"TbeConvStridedwriteFusionPass", 10, 5};
-  PassChangeInfo pass2{"TbeBnupdateEltwiseFusionPass", 8, 5};
   PassChangeInfo pass3{"MatmulConfusiontransposeUbFusion", 3, 10};
   pass_vec.push_back(pass1);
-  pass_vec.push_back(pass2);
   pass_vec.push_back(pass3);
   return tune::NO_FUSION_STRATEGY;
 }
@@ -39,10 +37,8 @@ tune::Status L2FusionPreOptimizer1(ge::ComputeGraph &, AOEOption, const std::vec
 tune::Status L2FusionPreOptimizer2(ge::ComputeGraph &, AOEOption, const std::vector<std::string> &,
                                    std::vector<PassChangeInfo> &pass_vec) {
   PassChangeInfo pass1{"TbeConvStridedwriteFusionPass", 10, 5};
-  PassChangeInfo pass2{"TbeBnupdateEltwiseFusionPass", 8, 5};
   PassChangeInfo pass3{"MatmulConfusiontransposeUbFusion", 3, 10};
   pass_vec.push_back(pass1);
-  pass_vec.push_back(pass2);
   pass_vec.push_back(pass3);
   return tune::SUCCESS;
 }
@@ -51,10 +47,8 @@ tune::Status L2FusionPreOptimizer3(ge::ComputeGraph &, AOEOption, const std::vec
                                    std::vector<PassChangeInfo> &pass_vec) {
   vector<int64_t> recovery_scope_ids = {1, 2, 3};
   PassChangeInfo pass1{"TbeConvStridedwriteFusionPass", 10, 5, recovery_scope_ids};
-  PassChangeInfo pass2{"TbeBnupdateEltwiseFusionPass", 8, 5, recovery_scope_ids};
   PassChangeInfo pass3{"MatmulConfusiontransposeUbFusion", 3, 10, recovery_scope_ids};
   pass_vec.push_back(pass1);
-  pass_vec.push_back(pass2);
   pass_vec.push_back(pass3);
   return tune::HIT_FUSION_STRATEGY;
 }

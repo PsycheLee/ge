@@ -79,8 +79,6 @@
         "TbeFullyconnectionElemwiseDequantFusionPass": "4175",
         "TbeConvDequantQuantFusionPass":"4180",
         "TbeConvDequantFusionPass":"4190",
-        "TbeBnupdateEltwiseFusionPass":"4230",
-        "TbeBnupdateEltwiseEltwiseFusionPass":"4240",
         "TbeMultiOutputFusionPass":"4250",
         "TbeReduceElemwiseFusionPass":"4260",
         "TbeSegmentElemwiseFusionPass":"4270",
