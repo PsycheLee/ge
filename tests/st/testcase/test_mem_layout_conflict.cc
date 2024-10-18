@@ -1481,10 +1481,10 @@ TEST_F(MemLayoutConflictTest, UserInOutAndContinuousInOut_InsertIdentity) {
 }
 
 /*
- *                                                                                 data2   data4
- *                                                                                   |       |
- *  data1 const1 var1 const2  data2  data4               data1 const1 var1 const2  identity identity
- *    \      |    \    /        |    /                     \      |    \    /        |     /
+ *                                                                                 data2
+ *                                                                                   |
+ *  data1 const1 var1 const2  data2                     data1 const1 var1 const2  identity
+ *    \      |    \    /        |                          \      |    \    /        |
  *     \     |    assign     phonysplit               identity identity assign     phonysplit
  *      \    |     /           /   \                         \    |       |         /   \
  *       \   |   /            /   partitioned_call ==>        \   |    identity    /   partitioned_call

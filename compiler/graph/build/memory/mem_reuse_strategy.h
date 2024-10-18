@@ -34,6 +34,7 @@ class MemReuseUtils {
   static bool IsNoPaddingContinuousInput(const Node *node);
   static Status GetNoAlignSize(const ge::OpDesc &desc, uint32_t index, size_t &size);
   static bool IsAllOutRefAllInput(const NodePtr &node);
+  static bool HasFftsSubGraph(const ge::ComputeGraphPtr &graph);
 };
 
 class MemReuseStrategy {

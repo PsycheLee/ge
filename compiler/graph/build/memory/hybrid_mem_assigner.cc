@@ -21,22 +21,6 @@
 #include "graph/ge_context.h"
 
 namespace ge {
-namespace {
-bool HasFftsSubGraph(const ge::ComputeGraphPtr &graph) {
-  for (const auto &node : graph->GetAllNodes()) {
-    if ((node->GetType() == ge::PARTITIONEDCALL) && (node->GetOpDesc() != nullptr)) {
-      if (node->GetOpDesc()->HasAttr(ge::ATTR_NAME_FFTS_SUB_GRAPH)
-          || node->GetOpDesc()->HasAttr(ge::ATTR_NAME_FFTS_PLUS_SUB_GRAPH)) {
-        GELOGI("graph %s has ffts+ subgraph, partitioned_call node: %s.", graph->GetName().c_str(),
-               node->GetName().c_str());
-        return true;
-      }
-    }
-  }
-  return false;
-}
-}
-
 static bool CompareMemorySize(const std::pair<std::string, std::pair<std::unique_ptr<BlockMemAssigner>, size_t>> &left,
     const std::pair<std::string, std::pair<std::unique_ptr<BlockMemAssigner>, size_t>> &right) {
   return left.second.second < right.second.second;
@@ -99,7 +83,7 @@ Status HybridMemAssigner::Assign() {
 
   std::future<void> reuse_checker_init_future;
   // 对于ffts+子图，内存优先模式会分配sub_stream，不走根据依赖关系内存复用
-  const bool has_ffts_sub_graph = HasFftsSubGraph(compute_graph_);
+  const bool has_ffts_sub_graph = MemReuseUtils::HasFftsSubGraph(compute_graph_);
   const bool reuse_by_dependency = ((!memory_priority_mode) && has_ffts_sub_graph);
   if (reuse_by_dependency) {
     mem_assist_info_.node_deps_analyzer.Init(compute_graph_, mem_assist_info_.anchor_to_symbol,

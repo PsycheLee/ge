@@ -532,9 +532,10 @@ static void BuildFftsGraph(ComputeGraphPtr &root_graph, ComputeGraphPtr &dsp_gra
                             ->NODE("sgt_graph/Conv2D", sgt_graph_conv_0)
                   );
                   CHAIN(NODE("sgt_graph/Mul", sgt_graph_matmul_0)->EDGE(1, 0)
-                            ->NODE("sgt_graph/Add2", sgt_graph_matmul_0)->EDGE(0, 0)
-                            ->NODE("sgt_graph/PonyConcat", sgt_graph_matmul_0)->EDGE(1, 1)
-                            ->NODE("sgt_graph/PonyReduce", sgt_graph_matmul_0)->EDGE(1, 0)
+                            ->NODE("sgt_graph/Add2", sgt_graph_matmul_0)->EDGE(0, 1)
+                            ->NODE("sgt_graph/PonyConcat", sgt_graph_matmul_0)
+                  );
+                  CHAIN(NODE("sgt_graph/PonyReduce", sgt_graph_matmul_0)->EDGE(1, 0)
                             ->NODE("sgt_graph/Node_Output", NETOUTPUT)
                   );
   };
