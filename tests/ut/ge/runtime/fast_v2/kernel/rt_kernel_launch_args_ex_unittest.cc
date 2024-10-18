@@ -70,6 +70,30 @@ TEST_F(RtKernelLaunchArgsExUT, CreateOk) {
   free(node_desc_holder);
 }
 
+TEST_F(RtKernelLaunchArgsExUT, CreateWithDyInOk) {
+  size_t compiled_args_size = 64;
+  auto node_desc_holder = malloc(compiled_args_size + sizeof(ComputeNodeDesc));
+  auto node_desc = static_cast<ComputeNodeDesc *>(node_desc_holder);
+  *node_desc = {.input_num = 1,
+      .output_num = 1,
+      .workspace_cap = 8,
+      .max_tiling_data = 128,
+      .need_shape_buffer = false,
+      .need_overflow = false,
+      .compiled_args_size = compiled_args_size};
+  auto args_info_desc_holder = CreateDefaultArgsInfoDesc(node_desc->input_num, node_desc->output_num);
+  auto args_info_desc = reinterpret_cast<ArgsInfosDesc *>(args_info_desc_holder.get());
+  auto arg_info = reinterpret_cast<ArgsInfosDesc::ArgsInfo *>(args_info_desc->MutableArgsInfoBase());
+  arg_info->be_folded = true;
+  arg_info->arg_format = ArgsInfosDesc::ArgsInfo::ArgsInfoFormat::FOLDED_DESC_ADDR;
+  arg_info->folded_first = true;
+  arg_info->start_index = 0;
+  arg_info->arg_size = 1;
+  auto holder = RtKernelLaunchArgsEx::Create(*node_desc, *args_info_desc);
+  ASSERT_NE(holder, nullptr);
+  free(node_desc_holder);
+}
+
 TEST_F(RtKernelLaunchArgsExUT, OffsetCalcCorrect) {
   size_t compiled_args_size = 64;
   auto node_desc_holder = malloc(compiled_args_size + sizeof(ComputeNodeDesc));

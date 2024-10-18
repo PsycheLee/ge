@@ -367,8 +367,9 @@ ge::graphStatus UpdateArgs(const KernelContext *context, const int32_t addr_star
   }
 
   // todo 的offset偏移计算中，只计算了输入输出、workspace部分，没有计算最前面的compiled-args
-  args.GetBase()->tilingAddrOffset = args.GetArgsOffset(RtKernelLaunchArgsEx::ArgsType::kWorkspacesAddr) +
-                                     workspace->GetSize() * sizeof(TensorAddress);
+  size_t new_offset = args.GetArgsOffset(RtKernelLaunchArgsEx::ArgsType::kWorkspacesAddr) +
+                      workspace->GetSize() * sizeof(TensorAddress);
+  args.GetBase()->tilingAddrOffset = static_cast<decltype(rtArgsEx_t::tilingAddrOffset)>(new_offset);
   GE_RETURN_IF_ERROR(UpdateOverflowAddr(args));
   return ge::GRAPH_SUCCESS;
 }
@@ -408,8 +409,8 @@ ge::graphStatus UpdateAtomicArgs(const KernelContext *context, const int32_t add
         args.GetArgsOffset(RtKernelLaunchArgsEx::ArgsType::kArgsInputsAddr) + input_i * sizeof(TensorAddress);
     GE_RETURN_IF_ERROR(args.SetIoAddr(arg_offset, clean_ws_addrs_data[clean_idx]->GetAddr()));
   }
-  args.GetBase()->tilingAddrOffset =
-      ws_indexes->GetSize() * sizeof(TensorAddress) + (*io_num) * sizeof(TensorAddress);
+  args.GetBase()->tilingAddrOffset = static_cast<decltype(rtArgsEx_t::tilingAddrOffset)>(
+      ws_indexes->GetSize() * sizeof(TensorAddress) + (*io_num) * sizeof(TensorAddress));
   GE_RETURN_IF_ERROR(UpdateOverflowAddr(args));
   return ge::GRAPH_SUCCESS;
 }
