@@ -126,6 +126,11 @@ void CommEntity::SetInfo() {
       "remote_resp_ptr:%p",
       info_.local_req_flag_ptr, info_.local_resp_flag_ptr, info_.send_buffer_req_flag_ptr,
       info_.send_buffer_resp_flag_ptr, info_.remote_flag_ptr, info_.remote_resp_flag_ptr);
+  is_exchanged_mem_ = true;
+}
+
+bool CommEntity::CheckEntityInfo() const {
+  return is_exchanged_mem_;
 }
 
 void *CommEntity::GetReq() {

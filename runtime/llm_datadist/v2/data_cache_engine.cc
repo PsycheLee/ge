@@ -20,7 +20,6 @@
 namespace llm {
 namespace {
 constexpr size_t kMaxDimNum = 32U;
-constexpr int32_t kDefaultTimeout = 3000;
 constexpr uint32_t kDefaultNum = 1U;
 constexpr size_t kSrcAndDstNum = 2U;
 constexpr uint64_t kDefaultMetaMemSize = 1024U * 1024U;
@@ -110,10 +109,11 @@ ge::Status SetBufferInfo(const PullCacheParam &pull_cache_param, const CacheEntr
         ((contiguous_block_pair.back().first - src_index) == static_cast<int64_t>(contiguous_block_pair.size() - 1U)) &&
         ((contiguous_block_pair.back().second - dst_index) == static_cast<int64_t>(contiguous_block_pair.size() - 1U));
     GE_CHK_BOOL_RET_STATUS(is_contiguous, ge::LLM_PARAM_INVALID, "aggregate contiguous block failed");
+    const int64_t dst_end_index = contiguous_block_pair.back().second;
     GE_CHK_BOOL_RET_STATUS((static_cast<uint64_t>(dst_index) < cache_entry.num_blocks) &&
-                               (static_cast<uint64_t>(contiguous_block_pair.back().second) < cache_entry.num_blocks),
-                           ge::LLM_PARAM_INVALID, "dst block index[%ld] is out of range[0, %lu)", dst_index,
-                           cache_entry.num_blocks);
+                               (static_cast<uint64_t>(dst_end_index) < cache_entry.num_blocks),
+                           ge::LLM_PARAM_INVALID, "dst block index[%ld] or [%ld] is out of range[0, %lu)", dst_index,
+                           dst_end_index, cache_entry.num_blocks);
     src_buffer_info.buffer_len = contiguous_block_pair.size() * cache_entry.stride;
     src_buffer_info.block_start_index = contiguous_blocks_pair[i].front().first;
     dst_buffer_info.buffer_len = contiguous_block_pair.size() * cache_entry.stride;
@@ -281,6 +281,8 @@ ge::Status DataCacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_ke
   GE_CHK_BOOL_RET_STATUS(entity != nullptr, ge::LLM_NOT_YET_LINK,
                          "current cluster is not linked with remote cluster:%lu", cache_key.prompt_cluster_id);
   GE_CHK_RT_RET(rtCtxSetCurrent(entity->GetCurrentContext()));
+  GE_CHK_BOOL_RET_STATUS(entity->CheckEntityInfo(), ge::LLM_NOT_YET_LINK,
+                         "pull cache must wait until the query_register_mem_status return ok");
   entity->ClearResponseFlags();
   if (cache_entry.placement == CachePlacement::HOST) {
     D2HDataTransferClient client(*entity, req_stream_);
@@ -303,7 +305,6 @@ ge::Status DataCacheEngine::SwapBlocks(const Cache &src, const Cache &dst, const
 
 ge::Status DataCacheEngine::Initialize(const std::map<ge::AscendString, ge::AscendString> &options) {
   DecoderWaitTimeInfo wait_time_info{};
-  wait_time_info.sync_kv_wait_time = kDefaultTimeout;
   GE_CHK_STATUS_RET(LLMUtils::ParserWaitTimeInfo(options, wait_time_info), "parser wait time info failed");
   sync_cache_timeout_ = wait_time_info.sync_kv_wait_time;
   int32_t device_id;
