@@ -1225,6 +1225,45 @@ TEST_F(UtestBlockMemAssigner, RefNodeConnectContinuousNode) {
   }
   EXPECT_TRUE(has_checked);
 }
+
+/*
+ *     a            b
+ *     |            |
+ *  PhonyConcat     |
+ *           \      |
+ *         hcombroadcast
+ *              ||
+ *               c
+ */
+TEST_F(UtestBlockMemAssigner, SingleNoPaddingContinuousConnectContinuousNode) {
+  auto graph = BuildSingleNoPaddingContinuousConnectContinuousInputNode();
+  MemAssistInfo mem_assist_info;
+  mem_assist_info.compute_graph = graph;
+  auto ret = GraphUtils::GetRefMapping(graph, mem_assist_info.symbol_to_anchors,
+                                       mem_assist_info.anchor_to_symbol);
+  EXPECT_EQ(ret, SUCCESS);
+  BlockMemAssigner::PreparationForAssign(mem_assist_info);
+  std::vector<int64_t> ranges;
+  BinaryBlockMemAssigner assigner(mem_assist_info);
+  assigner.SetReuseStrategy(ReuseStrategy{false, false, false, true});
+  assigner.GetMemoryRanges(ranges);
+  assigner.AssignMemoryWithReuse(ranges);
+  const auto blocks = assigner.GetMemoryBlocks();
+  bool has_checked = false;
+  assigner.SetOpMemOffset(false);
+  for (const auto block : blocks) {
+    for (const auto &node : block->node_type_index_list_) {
+      if (node.mem_type_ != kOutput) {
+        continue;
+      }
+      if (node.node_->GetOpDesc()->GetName() == "a" || node.node_->GetOpDesc()->GetName() == "b") {
+        EXPECT_TRUE(block->continuous_block_);
+        has_checked = true;
+      }
+    }
+  }
+  EXPECT_TRUE(has_checked);
+}
 /*
  *  data1  data2
  *     \    /
