@@ -54,6 +54,7 @@
 #include "graph/manager/util/rt_context_util.h"
 #include "analyzer/analyzer.h"
 #include "graph/utils/type_utils.h"
+#include "register/custom_pass_helper.h"
 
 namespace ge {
 namespace {
@@ -277,6 +278,18 @@ static void LoadOpsProto() {
   OppSoManager::GetInstance().LoadOppPackage();
 }
 
+graphStatus InitializeHcclOfflineOption() {
+  std::string soc_version;
+  (void)GetThreadLocalContext().GetOption(SOC_VERSION, soc_version);
+  std::string target_numa_config;
+  (void)GetThreadLocalContext().GetOption(CLUSTER_CONFIG, target_numa_config);
+  GELOGD("Start initial hccl offline option by soc version :%s, target numa config path :%s",
+         soc_version.c_str(), target_numa_config.c_str());
+  GE_ASSERT_SUCCESS(HcclOfflineOptionBuilder::Instance().Initialize(soc_version, target_numa_config),
+                    "Hccl offline option build failed.");
+  return GRAPH_SUCCESS;
+}
+
 static graphStatus aclgrphBuildInitializeImpl(std::map<std::string, std::string> &global_options) {
   GELOGD("Enter aclgrphInitialize start!");
   SetDefaultHostEnvOsAndHostEnvCpu(global_options[OPTION_HOST_ENV_OS], global_options[OPTION_HOST_ENV_CPU]);
@@ -308,6 +321,7 @@ static graphStatus aclgrphBuildInitializeImpl(std::map<std::string, std::string>
   ge::PrintOptionMap(global_options, "global option");
 
   LoadOpsProto();
+  GE_ASSERT_SUCCESS(CustomPassHelper::Instance().Load());
 
   std::shared_ptr<ge::GELib> instance_ptr = ge::GELib::GetInstance();
   if (instance_ptr == nullptr || !instance_ptr->InitFlag()) {
@@ -326,14 +340,7 @@ static graphStatus aclgrphBuildInitializeImpl(std::map<std::string, std::string>
     DOMI_LOGE("ErrorManager init fail !");
     return GRAPH_FAILED;
   }
-  std::string soc_version;
-  (void)GetThreadLocalContext().GetOption(SOC_VERSION, soc_version);
-  std::string target_numa_config;
-  (void)GetThreadLocalContext().GetOption(CLUSTER_CONFIG, target_numa_config);
-  GELOGD("Start initial hccl offline option by soc version :%s, target numa config path :%s",
-         soc_version.c_str(), target_numa_config.c_str());
-  GE_ASSERT_SUCCESS(HcclOfflineOptionBuilder::Instance().Initialize(soc_version, target_numa_config),
-                    "Hccl offline option build failed.");
+  GE_ASSERT_SUCCESS(InitializeHcclOfflineOption());
   return GRAPH_SUCCESS;
 }
 
@@ -359,6 +366,7 @@ graphStatus aclgrphBuildInitialize(std::map<AscendString, AscendString> &global_
 
 void aclgrphBuildFinalize() {
   ErrorManager::GetInstance().SetStage(error_message::kFinalize, error_message::kFinalize);
+  CustomPassHelper::Instance().Unload();
   if (ge::GELib::GetInstance() != nullptr && ge::GELib::GetInstance()->InitFlag()) {
     (void)ge::GELib::GetInstance()->Finalize();
     return;

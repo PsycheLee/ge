@@ -157,18 +157,20 @@ Status MemLayoutConflictOptimizer::SolveInAnchorConflict(ComputeGraphPtr &graph,
 Status MemLayoutConflictOptimizer::SolveOutAnchorConflict(ComputeGraphPtr &graph, OutDataAnchorPtr &out_anchor) const {
   (void)graph;
   const auto peer_in_anchors = out_anchor->GetPeerInDataAnchors();
-  const auto peer_in_anchors_vec = std::vector<ge::InDataAnchorPtr>(peer_in_anchors.begin(), peer_in_anchors.end());
-  const uint32_t input_index = 0U;  // use the first input anchor index, because all in anchor need insert
-  const uint32_t output_index = out_anchor->GetIdx();
+  if (!peer_in_anchors.empty()) {
+    const auto peer_in_anchors_vec = std::vector<ge::InDataAnchorPtr>(peer_in_anchors.begin(), peer_in_anchors.end());
+    const uint32_t input_index = 0U;  // use the first input anchor index, because all in anchor need insert
+    const uint32_t output_index = out_anchor->GetIdx();
 
-  OpDescPtr insert_op = nullptr;
-  GE_ASSERT_SUCCESS(MemLayoutConflictUtil::CreateIdentityOpDesc({peer_in_anchors_vec[input_index]}, insert_op));
-  GELOGI("[MemConflict][INSERT][NODE] %s after %s, index: %u", insert_op->GetNamePtr(),
-         out_anchor->GetOwnerNode()->GetNamePtr(), output_index);
-  auto insert_node = GraphUtils::InsertNodeAfter(out_anchor, peer_in_anchors_vec, insert_op);
-  GE_ASSERT_NOTNULL(insert_node);
-  GE_ASSERT_SUCCESS(MemLayoutConflictUtil::UpdateIsInputConstForNetoutput(peer_in_anchors_vec, insert_node),
-                    "[call][UpdateIsInputConstForNetoutput] failed. identity: %s", insert_node->GetName().c_str());
+    OpDescPtr insert_op = nullptr;
+    GE_ASSERT_SUCCESS(MemLayoutConflictUtil::CreateIdentityOpDesc({peer_in_anchors_vec[input_index]}, insert_op));
+    GELOGI("[MemConflict][INSERT][NODE] %s after %s, index: %u", insert_op->GetNamePtr(),
+           out_anchor->GetOwnerNode()->GetNamePtr(), output_index);
+    auto insert_node = GraphUtils::InsertNodeAfter(out_anchor, peer_in_anchors_vec, insert_op);
+    GE_ASSERT_NOTNULL(insert_node);
+    GE_ASSERT_SUCCESS(MemLayoutConflictUtil::UpdateIsInputConstForNetoutput(peer_in_anchors_vec, insert_node),
+                      "[call][UpdateIsInputConstForNetoutput] failed. identity: %s", insert_node->GetName().c_str());
+  }
   return SUCCESS;
 }
 

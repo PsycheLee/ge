@@ -11,10 +11,12 @@
           "item_list" : [
             {
               "item_id" : 0,
+              "device_id" : 0,
               "ipaddr" : "192.168.1.199"
             },
             {
               "item_id" : 1,
+              "device_id" : 1,
               "ipaddr" : "192.168.2.198"
             }
           ]
@@ -29,10 +31,12 @@
           "item_list" : [
             {
               "item_id" : 0,
+              "device_id" : 0,
               "ipaddr" : "192.168.5.ssss199"
             },
             {
               "item_id" : 1,
+              "device_id" : 1,
               "ipaddr" : "192.168.4.198"
             }
           ]

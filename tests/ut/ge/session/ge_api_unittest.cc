@@ -41,6 +41,7 @@
 #include "graph/label/label_maker.h"
 #include "init/gelib.h"
 #include "graph/build/stream/stream_utils.h"
+#include "inc/external/register/register_custom_pass.h"
 
 using namespace std;
 
@@ -130,6 +131,20 @@ class UtestGeApi : public testing::Test {
     OperatorFactoryImpl::operator_infershape_funcs_->erase("Add");
     OperatorFactoryImpl::operator_infershape_funcs_->erase("NetOutput");
     RuntimeStub::Reset();
+  }
+
+  void CreateSharedLibrary(const std::string &path) {
+    std::ofstream ofs(path + ".cpp");
+    ofs << R"(
+      #include <iostream>
+      extern "C" void hello() {
+        std::cout << "Hello, world!" << std::endl;
+      }
+    )";
+    ofs.close();
+    std::string cmd = "g++ -shared -fPIC -o " + path + ".so " + path + ".cpp";
+    system(cmd.c_str());
+    std::remove((path + ".cpp").c_str());
   }
 };
 
@@ -529,6 +544,39 @@ TEST_F(UtestGeApi, GEInitialize_test) {
   Session session1(options1);
   Session session2(options2);
   EXPECT_EQ(GEFinalize(), SUCCESS);
+}
+
+TEST_F(UtestGeApi, GEInitialize_load_custom_pass_failed) {
+  std::map<AscendString, AscendString> options;
+  std::string path = __FILE__;
+  path = path.substr(0, path.rfind("/") + 1) + "opp";
+  mmSetEnv("ASCEND_OPP_PATH", path.c_str(), 1);
+  system(("mkdir -p " + path).c_str());
+
+  std::string custom_path = path + "/vendors/1/custom_fusion_passes";
+  system(("mkdir -p " + custom_path).c_str());
+  system(("touch " + custom_path + "/concat_pass.so").c_str());
+  Status ret = ge::GEInitialize(options);
+  EXPECT_NE(ret, SUCCESS);
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+  system(("rm -rf " + path).c_str());
+}
+
+TEST_F(UtestGeApi, GEInitialize_load_custom_pass_success) {
+  std::map<AscendString, AscendString> options;
+  std::string path = __FILE__;
+  path = path.substr(0, path.rfind("/") + 1) + "opp";
+  mmSetEnv("ASCEND_OPP_PATH", path.c_str(), 1);
+  system(("mkdir -p " + path).c_str());
+
+  std::string custom_path = path + "/vendors/1/custom_fusion_passes/add";
+  system(("mkdir -p " + custom_path).c_str());
+
+  CreateSharedLibrary(custom_path);
+  Status ret = ge::GEInitialize(options);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+  system(("rm -rf " + path).c_str());
 }
 
 TEST_F(UtestGeApi, ge_session_info_test) {

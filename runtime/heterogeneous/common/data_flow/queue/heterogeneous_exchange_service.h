@@ -101,8 +101,8 @@ class HeterogeneousExchangeService : public ExchangeService {
                            rtMbufPtr_t mbuf, const ControlInfo &control_info);
   uint64_t GenTransId(const int32_t device_id, const uint32_t queue_id);
   Status ClientQueueDequeueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t *m_buf, int32_t timeout) const;
-  Status AllocAlignedBuffer(const size_t buffer_size, uint8_t *&aligned_ptr);
-  Status GetOrCreateRtCtx(rtContext_t &ctx);
+  Status AllocAlignedBuffer(const size_t buffer_size, uint8_t *&aligned_ptr, int32_t device_id);
+  Status GetOrCreateRtCtx(rtContext_t &ctx, int32_t device_id);
   Status ProcessDequeueBuffTensor(int32_t device_id, uint32_t queue_id, GeTensor &tensor, ControlInfo &control_info);
 
   Status MultiThreadCopy(uint8_t *dst, size_t dst_size, const uint8_t *src, size_t src_size);

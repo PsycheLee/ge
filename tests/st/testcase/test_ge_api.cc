@@ -30,6 +30,7 @@
 #include "common/args_checker.h"
 #include "init_ge.h"
 #include "utils/mock_ops_kernel_builder.h"
+#include "inc/external/register/register_custom_pass.h"
 
 namespace ge {
 class GeApiTest : public testing::Test {
@@ -677,6 +678,33 @@ TEST_F(GeApiTest, RunGraphAsync) {
   EXPECT_EQ(session_ptr->RunGraphAsync(graph_id, inputs, callback), SUCCESS);
   sleep(1);  // wait callback
   EXPECT_EQ(test_callback_called, true);
+  delete session_ptr;
+}
+
+TEST_F(GeApiTest, RunGraphAsync_RunCustomPass_Success) {
+  // 定义自定义 Pass 函数
+  auto MyCustomPass = [](ge::GraphPtr &graph, CustomPassContext &context) -> Status {
+    if (graph->GetName() == "test") {
+      context.SetErrorMessage("graph name is invalid");
+      return FAILED;
+    }
+    return SUCCESS;
+  };
+  REGISTER_CUSTOM_PASS("TestCustomPass").CustomPassFn(MyCustomPass);
+  GertRuntimeStub runtime_stub;
+  const char_t *kKeyLog = "Run custom pass [TestCustomPass] success";
+  std::map<AscendString, AscendString> options;
+  const auto session_ptr = new Session(options);
+  GraphId graph_id = 1;
+  const auto compute_graph = MakeShared<ComputeGraph>("test_graph");
+  EXPECT_EQ(session_ptr->AddGraph(graph_id, GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph)), SUCCESS);
+
+  std::vector<ge::Tensor> inputs;
+  std::vector<ge::Tensor> outputs;
+  runtime_stub.GetSlogStub().SetLevelDebug();
+  EXPECT_EQ(session_ptr->RunGraph(graph_id, inputs, outputs), FAILED);
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_DEBUG, kKeyLog) >= 0);
+  runtime_stub.GetSlogStub().Clear();
   delete session_ptr;
 }
 

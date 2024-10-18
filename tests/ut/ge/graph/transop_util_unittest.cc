@@ -84,12 +84,15 @@ TEST_F(UtestTransopUtil, test_precision_loss_int32_2_float) {
   NodePtr cast_node = graph->AddNode(op_dsec);
   EXPECT_FALSE(TransOpUtil::IsPrecisionLoss(cast_node));
 }
-TEST_F(UtestTransopUtil, test_precision_loss_float_2_int32) {
+TEST_F(UtestTransopUtil, test_precision_loss_floating_2_int) {
   ge::ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
-
-  GeTensorDesc input_desc({}, FORMAT_ND, DT_FLOAT);
-  GeTensorDesc output_desc({}, FORMAT_ND, DT_INT32);
-  auto op_dsec = TransOpCreator::CreateCastOp("cast", input_desc, output_desc,false);
-  NodePtr cast_node = graph->AddNode(op_dsec);
-  EXPECT_TRUE(TransOpUtil::IsPrecisionLoss(cast_node));
+   for (auto f_type : {DT_FLOAT, DT_FLOAT16, DT_DOUBLE, DT_BF16}) {
+    for (auto i_type : {DT_INT32, DT_INT64}) {
+       GeTensorDesc input_desc({}, FORMAT_ND, f_type);
+       GeTensorDesc output_desc({}, FORMAT_ND, i_type);
+       auto op_dsec = TransOpCreator::CreateCastOp("cast", input_desc, output_desc, false);
+       NodePtr cast_node = graph->AddNode(op_dsec);
+       EXPECT_TRUE(TransOpUtil::IsPrecisionLoss(cast_node));
+    }
+  }
 }

@@ -1547,4 +1547,334 @@ TEST_F(ConcatNotaskPassTest, nchw_to_hwcn_concat_dim0_fail) {
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
   EXPECT_TRUE(notask == false);
 }
+
+/**
+ *                   data2   data3 data4
+ *                       \     /     /
+ *                           concat
+ *          data1             /
+ *            \              /
+ *                 conv2d1
+ *                    |
+ *                netoutput
+ */
+static Graph BuildStroageFormatFzTrainGraph(Format origin_format,
+  const std::vector<int64_t> &concat_input_shape,
+  const std::vector<int64_t> &conv_input_shape) {
+  DEF_GRAPH(graph) {
+    auto data1 = OP_DATA(0).TensorDesc(FORMAT_ND, DT_FLOAT16, conv_input_shape).Attr(ATTR_NAME_INDEX, 0).Build("data1");
+
+    auto conv2d1 = OP_CFG(CONV2D).InCnt(2).OutCnt(1).Build("conv2d1");
+    conv2d1->MutableInputDesc(0)->SetOriginFormat(FORMAT_NHWC);
+    conv2d1->MutableInputDesc(0)->SetFormat(FORMAT_NHWC);
+    conv2d1->MutableInputDesc(1)->SetOriginFormat(FORMAT_HWCN);
+    conv2d1->MutableInputDesc(1)->SetFormat(FORMAT_HWCN);
+    conv2d1->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NHWC);
+    conv2d1->MutableOutputDesc(0)->SetFormat(FORMAT_NHWC);
+
+    auto data2 = OP_DATA(0).TensorDesc(FORMAT_ND, DT_FLOAT16, concat_input_shape).Attr(ATTR_NAME_INDEX, 0).Build("data2");
+    auto data3 = OP_DATA(0).TensorDesc(FORMAT_ND, DT_FLOAT16, concat_input_shape).Attr(ATTR_NAME_INDEX, 0).Build("data3");
+    auto data4 = OP_DATA(0).TensorDesc(FORMAT_ND, DT_FLOAT16, concat_input_shape).Attr(ATTR_NAME_INDEX, 0).Build("data4");
+
+    auto concat = OP_CFG("ConcatD").InCnt(3).OutCnt(1).Build("concat");
+    concat->MutableInputDesc(0)->SetOriginFormat(FORMAT_HWCN);
+    concat->MutableInputDesc(0)->SetFormat(FORMAT_HWCN);
+    concat->MutableInputDesc(1)->SetOriginFormat(FORMAT_HWCN);
+    concat->MutableInputDesc(1)->SetFormat(FORMAT_HWCN);
+    concat->MutableInputDesc(2)->SetOriginFormat(FORMAT_HWCN);
+    concat->MutableInputDesc(2)->SetFormat(FORMAT_HWCN);
+    concat->MutableOutputDesc(0)->SetOriginFormat(FORMAT_HWCN);
+    concat->MutableOutputDesc(0)->SetFormat(FORMAT_HWCN);
+    concat->SetOpEngineName("AIcoreEngine");
+
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(conv2d1));
+    CHAIN(NODE(data2)->EDGE(0, 0)->NODE(concat));
+    CHAIN(NODE(data3)->EDGE(0, 1)->NODE(concat)->EDGE(0, 1)->NODE(conv2d1));
+    CHAIN(NODE(data4)->EDGE(0, 2)->NODE(concat));
+    ADD_OUTPUT(conv2d1, 0);
+  };
+
+  return ToGeGraph(graph);
+}
+
+template <typename T>
+void FakeFzNodeEngine(GeRunningEnvFaker &ge_env, const std::vector<int64_t> &concat_input_shape,
+  const std::vector<int64_t> &concat_output_shape, const std::vector<int64_t> &conv_input) {
+  auto ffo = MakeShared<T>();
+  auto ops_kernel_builder = MakeShared<FakeAicoreLibOpsKernelBuilder>("AiCoreLib");
+  // {c0_value, bit_value}: c0_value = 2 ^ (bit_value - 1)
+  // {1, 1}, {2, 2}, {4, 3}, {8, 4}, {16, 5}, {32, 6}, {64, 7}, {128, 8}, {256, 9}
+  // 5 indicates that cube size is 16
+  const Format src_format = static_cast<Format>(GetFormatFromSubAndC0(FORMAT_NC1HWC0, FORMAT_RESERVED, 5));
+  const Format dst_format = static_cast<Format>(GetFormatFromSubAndC0(FORMAT_FRACTAL_Z, FORMAT_NHWC, 5));
+  ffo->OpFormatByType(
+      CONV2D, {
+          .input_formats = {
+              {src_format, GeShape(std::vector<int64_t>(conv_input))},
+              {dst_format, GeShape(std::vector<int64_t>(concat_output_shape))},
+          },
+          .output_formats = {
+              {src_format, GeShape(std::vector<int64_t>({2,60,16,16}))}
+          }
+      });
+  ffo->OpFormatByType(
+      "ConcatD", {
+          .input_formats = {
+              {dst_format, GeShape(std::vector<int64_t>(concat_input_shape))},
+              {dst_format, GeShape(std::vector<int64_t>(concat_input_shape))},
+              {dst_format, GeShape(std::vector<int64_t>(concat_input_shape))},
+          },
+          .output_formats = {
+              {dst_format, GeShape(std::vector<int64_t>(concat_output_shape))}
+          }
+      });
+      ge_env.Reset()
+         .Install(FakeEngine("DNN_VM_GE_LOCAL").KernelInfoStore("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeEngine("AIcoreEngine").KernelInfoStore("AiCoreLib").GraphOptimizer("AIcoreEngine"))
+         .Install(FakeEngine("DNN_HCCL").KernelInfoStore(kEngineNameHccl))
+         .Install(FakeEngine("DNN_VM_RTS").KernelInfoStore(kEngineNameRts).GraphOptimizer("DNN_VM_RTS_GRAPH_OPTIMIZER_STORE"))
+         .Install(FakeEngine("AiCoreLib").GraphOptimizer("FormatOp", ffo).KernelBuilder(ops_kernel_builder))
+         .Install(FakeOp(DATA).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(VARIABLE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(SHAPE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(IF).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp("PhonyConcat").InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE").InferShape(infer_fun))
+         .Install(FakeOp(PARTITIONEDCALL).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(CONSTANTOP).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(CONSTANT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp("Identity").InfoStoreAndBuilder("AiCoreLib"))
+         .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(ADD).InfoStoreAndBuilder("AiCoreLib").InferShape(infer_fun))
+         .Install(FakeOp("ConcatD").InfoStoreAndBuilder("AiCoreLib"))
+         .Install(FakeOp("Send").InfoStoreAndBuilder(kEngineNameRts))
+         .Install(FakeOp("Recv").InfoStoreAndBuilder(kEngineNameRts))
+         .Install(FakeOp(RELU).InfoStoreAndBuilder("AiCoreLib").InferShape(infer_fun))
+         .Install(FakeOp(CONV2D).InfoStoreAndBuilder("AiCoreLib").InferShape(infer_fun))
+         .Install(FakeOp(RESHAPE).InfoStoreAndBuilder("AiCoreLib"))
+         .Install(FakeOp("RefData").InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+         .Install(FakeOp(TRANSDATA).InfoStoreAndBuilder("AiCoreLib"));
+}
+/*HWCN 转FZ
+*HWCN =>(C1,H,W),N1,N0,C0*
+*{1,2,3,16} =>{1*1*2,1,16,16}
+* src_to_dst_transfer_dims: {{0}, {0}, {0,3}, {1,2}}
+* dst_to_src_transfer_dims: {{2,0,1},{3},{3},{2}}*/
+TEST_F(ConcatNotaskPassTest, conv_fz_connect_to_concat_H) {
+  GeRunningEnvFaker ge_env;
+  FakeFzNodeEngine<FakeFormatsOptimizer>(ge_env, {2,1,16,16}, {6,1,16,16}, {2,1,60,16,16});
+  std::map<AscendString, AscendString> options;
+  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+  Session session(options);
+    // 3.构图
+  auto train_graph =
+      BuildStroageFormatFzTrainGraph(FORMAT_NCHW, {1,2,3,16}, {2,60,16,3});
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 0);
+  // 4.add graph
+  auto ret = session.AddGraph(3, train_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  
+  // 5.compile graph
+  ret = session.CompileGraph(3);
+  EXPECT_EQ(ret, SUCCESS);
+
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, true);
+}
+
+/*HWCN 转FZ
+*HWCN =>(C1,H,W),N1,N0,C0*
+*{1,2,3,16} =>{1*1*2,1,16,16}
+* src_to_dst_transfer_dims: {{0}, {0}, {0,3}, {1,2}}
+* dst_to_src_transfer_dims: {{2,0,1},{3},{3},{2}}*/
+TEST_F(ConcatNotaskPassTest, conv_fz_connect_to_concat_W_pass) {
+  GeRunningEnvFaker ge_env;
+  FakeFzNodeEngine<FakeFormatsOptimizer>(ge_env, {2,1,16,16}, {6,1,16,16}, {2,1,60,16,16});
+  std::map<AscendString, AscendString> options;
+  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+  Session session(options);
+    // 3.构图
+  auto train_graph =
+      BuildStroageFormatFzTrainGraph(FORMAT_NCHW, {1,2,3,16}, {2,60,16,3});
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 1);
+  // 4.add graph
+  auto ret = session.AddGraph(3, train_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  
+  // 5.compile graph
+  ret = session.CompileGraph(3);
+  EXPECT_EQ(ret, SUCCESS);
+
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, true);
+}
+
+/*HWCN 转FZ
+*HWCN =>(C1,H,W),N1,N0,C0*
+*{2,2,3,16} =>{1*2*2,1,16,16}
+* src_to_dst_transfer_dims: {{0}, {0}, {0,3}, {1,2}}
+* dst_to_src_transfer_dims: {{2,0,1},{3},{3},{2}}*/
+TEST_F(ConcatNotaskPassTest, conv_fz_connect_to_concat_W_fail) {
+  GeRunningEnvFaker ge_env;
+  FakeFzNodeEngine<FakeFormatsOptimizer>(ge_env, {4,1,16,16}, {12,1,16,16}, {2,1,60,16,16});
+  std::map<AscendString, AscendString> options;
+  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+  Session session(options);
+    // 3.构图 
+  auto train_graph =
+      BuildStroageFormatFzTrainGraph(FORMAT_NCHW, {2,2,3,16}, {2,60,16,3});
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 1);
+  // 4.add graph
+  auto ret = session.AddGraph(3, train_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  
+  // 5.compile graph
+  ret = session.CompileGraph(3);
+  EXPECT_EQ(ret, SUCCESS);
+
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+}
+
+/*HWCN 转FZ
+*HWCN =>(C1,H,W),N1,N0,C0*
+*{2,2,3,16} =>{1*2*2,1,16,16}
+* src_to_dst_transfer_dims: {{0}, {0}, {0,3}, {1,2}}
+* dst_to_src_transfer_dims: {{2,0,1},{3},{3},{2}}*/
+TEST_F(ConcatNotaskPassTest, conv_fz_connect_to_concat_C_fail) {
+  GeRunningEnvFaker ge_env;
+  FakeFzNodeEngine<FakeFormatsOptimizer>(ge_env, {4,1,16,16}, {12,1,16,16}, {2,1,60,16,16});
+  std::map<AscendString, AscendString> options;
+  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+  Session session(options);
+    // 3.构图 
+  auto train_graph =
+      BuildStroageFormatFzTrainGraph(FORMAT_NCHW, {2,2,3,16}, {2,60,16,3});
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 2);
+  // 4.add graph
+  auto ret = session.AddGraph(3, train_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  
+  // 5.compile graph
+  ret = session.CompileGraph(3);
+  EXPECT_EQ(ret, SUCCESS);
+
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+}
+
+/*HWCN 转FZ
+*HWCN =>(C1,H,W),N1,N0,C0*
+*{2,2,32,16} =>{2*2*2,1,16,16}
+* src_to_dst_transfer_dims: {{0}, {0}, {0,3}, {1,2}}
+* dst_to_src_transfer_dims: {{2,0,1},{3},{3},{2}}*/
+TEST_F(ConcatNotaskPassTest, conv_fz_connect_to_concat_C_pass) {
+  GeRunningEnvFaker ge_env;
+  FakeFzNodeEngine<FakeFormatsOptimizer>(ge_env, {8,1,16,16}, {24,1,16,16}, {2,1,60,16,16});
+  std::map<AscendString, AscendString> options;
+  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+  Session session(options);
+    // 3.构图 
+  auto train_graph =
+      BuildStroageFormatFzTrainGraph(FORMAT_NCHW, {2,2,32,16}, {2,60,16,3});
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 2);
+  // 4.add graph
+  auto ret = session.AddGraph(3, train_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  
+  // 5.compile graph
+  ret = session.CompileGraph(3);
+  EXPECT_EQ(ret, SUCCESS);
+
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, true);
+}
+
+/*HWCN 转FZ
+*HWCN =>(C1,H,W),N1,N0,C0*
+*{1,1,3,32} =>{1*1*1,2,16,16}
+* src_to_dst_transfer_dims: {{0}, {0}, {0,3}, {1,2}}
+* dst_to_src_transfer_dims: {{2,0,1},{3},{3},{2}}*/
+TEST_F(ConcatNotaskPassTest, conv_fz_connect_to_concat_N_pass) {
+  GeRunningEnvFaker ge_env;
+  FakeFzNodeEngine<FakeFormatsOptimizer>(ge_env, {1,1,3,32}, {1,6,16,16}, {2,1,60,16,16});
+  std::map<AscendString, AscendString> options;
+  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+  Session session(options);
+    // 3.构图
+  auto train_graph =
+      BuildStroageFormatFzTrainGraph(FORMAT_NCHW, {1,1,3,32}, {2,60,16,3});
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 3);
+  // 4.add graph
+  auto ret = session.AddGraph(3, train_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  
+  // 5.compile graph
+  ret = session.CompileGraph(3);
+  EXPECT_EQ(ret, SUCCESS);
+
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, true);
+}
+
+/*HWCN 转FZ
+*HWCN =>(C1,H,W),N1,N0,C0*
+*{2,1,3,32} =>{1*2*1,2,16,16}
+* src_to_dst_transfer_dims: {{0}, {0}, {0,3}, {1,2}}
+* dst_to_src_transfer_dims: {{2,0,1},{3},{3},{2}}*/
+TEST_F(ConcatNotaskPassTest, conv_fz_connect_to_concat_N_fail) {
+  GeRunningEnvFaker ge_env;
+  FakeFzNodeEngine<FakeFormatsOptimizer>(ge_env, {2,1,3,32}, {2,6,16,16}, {2,1,60,16,16});
+  std::map<AscendString, AscendString> options;
+  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+  Session session(options);
+    // 3.构图
+  auto train_graph =
+      BuildStroageFormatFzTrainGraph(FORMAT_NCHW, {2,1,3,32}, {2,60,16,3});
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 3);
+  // 4.add graph
+  auto ret = session.AddGraph(3, train_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  
+  // 5.compile graph
+  ret = session.CompileGraph(3);
+  EXPECT_EQ(ret, SUCCESS);
+
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+}
 }

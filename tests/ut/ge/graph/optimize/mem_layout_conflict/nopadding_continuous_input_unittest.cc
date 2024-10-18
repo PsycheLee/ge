@@ -168,4 +168,21 @@ TEST_F(UtestMemLayoutConflictNoPaddingContinuousIn,
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 1), GRAPH_SUCCESS);
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"phony_concat2", 1}}), GRAPH_SUCCESS);
 }
+
+/*
+ *        a   b
+ *         \ /
+ *     c  PhonyConcat
+ *     \    |
+ *      hcom
+ *      |   |
+ *      d
+ */
+TEST_F(UtestMemLayoutConflictNoPaddingContinuousIn,
+       NoPaddingContinuousInAndRtsSpecailInByRefAndOutAnchorSuspended_NotInsertIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildNoPaddingContinuousInAndRtsSpecailInByRefAndOutAnchorSuspendedGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 0U), GRAPH_SUCCESS);
+}
 } // namespace ge

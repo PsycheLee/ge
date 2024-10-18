@@ -117,14 +117,21 @@ bool TransOpSymmetryEliminationPass::CheckCanBeEliminated(const ge::NodePtr &src
 
 bool TransOpSymmetryEliminationPass::DescAreSymmetry(const NodePtr &src_node, const NodePtr &dst_node) {
   const auto &src_input_desc = src_node->GetOpDesc()->MutableInputDesc(0);
+  const auto &src_output_desc = src_node->GetOpDesc()->MutableOutputDesc(0);
+  const auto &dst_input_desc = dst_node->GetOpDesc()->MutableInputDesc(0);
   const auto &dst_output_desc = dst_node->GetOpDesc()->MutableOutputDesc(0);
   GE_CHECK_NOTNULL(src_input_desc);
+  GE_CHECK_NOTNULL(src_output_desc);
+  GE_CHECK_NOTNULL(dst_input_desc);
   GE_CHECK_NOTNULL(dst_output_desc);
   const auto &src_input_dtype = src_input_desc->GetDataType();
   const auto &src_input_format = src_input_desc->GetFormat();
   const auto &src_input_origin_format = src_input_desc->GetOriginFormat();
   const auto &src_input_shape = src_input_desc->GetShape().GetDims();
   const auto &src_input_origin_shape = src_input_desc->GetOriginShape().GetDims();
+  const auto &src_output_format = src_output_desc->GetFormat();
+
+  const auto &dst_input_format = dst_input_desc->GetFormat();
   const auto &dst_output_dtype = dst_output_desc->GetDataType();
   const auto &dst_output_format = dst_output_desc->GetFormat();
   const auto &dst_output_origin_format = dst_output_desc->GetOriginFormat();
@@ -137,8 +144,10 @@ bool TransOpSymmetryEliminationPass::DescAreSymmetry(const NodePtr &src_node, co
         (src_input_format == dst_output_format) || (dst_output_format == FORMAT_ND) || (src_input_format == FORMAT_ND);
     is_symmetry = (src_input_dtype == dst_output_dtype) && is_format_symmetry;
   } else {
+    bool is_format_continously = (src_output_format == dst_input_format);
     is_symmetry = (src_input_dtype == dst_output_dtype) && (src_input_format == dst_output_format) &&
                   (src_input_shape == dst_output_shape);
+    is_symmetry = is_symmetry && is_format_continously;
     if (src_input_origin_format == dst_output_origin_format) {
       // if origin_format is symmetry, requiered origin_shape is symmetry
       is_symmetry = is_symmetry && (src_input_origin_shape == dst_output_origin_shape);
@@ -148,12 +157,16 @@ bool TransOpSymmetryEliminationPass::DescAreSymmetry(const NodePtr &src_node, co
   if (!is_symmetry) {
     GELOGD(
         "Not satisfied symmetry. ignore pass.\n"
-        "Src node %s input type: %s primary_format: %s sub_format: %d shape: %s, origin_shape: %s."
-        "dst node %s output type: %s primary_format: %s sub_format: %d shape: %s, origin_shape: %s.",
+        "Src node %s input type: %s primary_format: %s sub_format: %d shape: [%s], origin_shape: [%s],"
+        "output primary_format: %s.\n"
+        "Dst node %s intput primary_format: %s,"
+        "output type: %s primary_format: %s sub_format: %d shape: [%s], origin_shape: [%s].",
         src_node->GetName().c_str(), TypeUtils::DataTypeToSerialString(src_input_dtype).c_str(),
         TypeUtils::FormatToSerialString(src_input_format).c_str(), GetSubFormat(src_input_format),
         formats::ShapeToString(src_input_shape).c_str(), formats::ShapeToString(src_input_origin_shape).c_str(),
-        dst_node->GetName().c_str(), TypeUtils::DataTypeToSerialString(dst_output_dtype).c_str(),
+        TypeUtils::FormatToSerialString(src_output_format).c_str(),
+        dst_node->GetName().c_str(), TypeUtils::FormatToSerialString(dst_input_format).c_str(),
+        TypeUtils::DataTypeToSerialString(dst_output_dtype).c_str(),
         TypeUtils::FormatToSerialString(dst_output_format).c_str(), GetSubFormat(dst_output_format),
         formats::ShapeToString(dst_output_shape).c_str(), formats::ShapeToString(dst_output_origin_shape).c_str());
   }
