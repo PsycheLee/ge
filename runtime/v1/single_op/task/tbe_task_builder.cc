@@ -238,10 +238,10 @@ Status TbeTaskBuilder::InitKernelArgs(void *const args_addr, const size_t arg_si
 Status TbeTaskBuilder::UpdateTilingArgs(TbeOpTask &task, const size_t index, const size_t tiling_arg_index) const {
   if (task.need_tiling_) {
     GE_CHECK_GE(tiling_arg_index, (index * sizeof(void *)));
-    REQUIRE_COMPAT_UINT16(tiling_arg_index);
-    REQUIRE_COMPAT_UINT16(tiling_arg_index - (index * sizeof(void *)));
-    task.args_ex_.tilingAddrOffset = static_cast<uint16_t>(tiling_arg_index - (index * sizeof(void *)));
-    task.args_ex_.tilingDataOffset = static_cast<uint16_t>(tiling_arg_index);
+    REQUIRE_COMPAT_UINT32(tiling_arg_index);
+    REQUIRE_COMPAT_UINT32(tiling_arg_index - (index * sizeof(void *)));
+    task.args_ex_.tilingAddrOffset = static_cast<uint32_t>(tiling_arg_index - (index * sizeof(void *)));
+    task.args_ex_.tilingDataOffset = static_cast<uint32_t>(tiling_arg_index);
     task.args_ex_.hasTiling = true;
     task.tiling_data_idx_ = static_cast<uint32_t>(tiling_arg_index / sizeof(void *));
   }

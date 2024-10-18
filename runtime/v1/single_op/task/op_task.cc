@@ -602,8 +602,8 @@ Status TbeOpTask::UpdateTilingArgs() {
     *tiling_arg = static_cast<uintptr_t>(PtrToValue(tiling_data));
 
     tiling_data_idx_ = tiling_data_index;
-    args_ex_.tilingAddrOffset = static_cast<uint16_t>(args_item_offsets_.tiling_addr_offset);
-    args_ex_.tilingDataOffset = static_cast<uint16_t>(args_item_offsets_.tiling_data_offset);
+    args_ex_.tilingAddrOffset = static_cast<uint32_t>(args_item_offsets_.tiling_addr_offset);
+    args_ex_.tilingDataOffset = static_cast<uint32_t>(args_item_offsets_.tiling_data_offset);
   }
   return SUCCESS;
 }
@@ -1621,8 +1621,8 @@ Status AiCpuCCTask::UpdateHostMemInputArgs(const std::vector<DataBuffer> &inputs
   GE_CHECK_NOTNULL(host_inputs_info_);
   size_t idx = 0U;
   for (auto &host_input : host_inputs) {
-    host_input.dataOffset += static_cast<uint16_t>(sizeof(aicpu::AicpuParamHead));
-    host_input.addrOffset += static_cast<uint16_t>(sizeof(aicpu::AicpuParamHead));
+    host_input.dataOffset += static_cast<uint32_t>(sizeof(aicpu::AicpuParamHead));
+    host_input.addrOffset += static_cast<uint32_t>(sizeof(aicpu::AicpuParamHead));
     host_inputs_info_[idx] = host_input;
     idx++;
   }
