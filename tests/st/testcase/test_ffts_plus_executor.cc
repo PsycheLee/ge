@@ -17,7 +17,6 @@
 #include "framework/common/types.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
 #include "ut/ge/test_tools_task_info.h"
-#include "ut/ge/test_tools_hook_func.h"
 #include "framework/executor/ge_executor.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "graph/execute/model_executor.h"
@@ -92,7 +91,6 @@ class FftsPlusTest : public testing::Test {
   void TearDown() {
     g_qos_manager_stub_mock = "";
     g_qos_manager_ret = "";
-    TearDownHooks();
     RTS_STUB_TEARDOWN();
     OpTilingFuncRegistry::RegisteredOpFuncInfo().erase(CONV2D);
     OpTilingRegistryInterf_V2::RegisteredOpInterf().erase(CONV2D);
