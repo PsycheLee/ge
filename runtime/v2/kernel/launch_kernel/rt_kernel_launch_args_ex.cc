@@ -73,7 +73,8 @@ ge::graphStatus UpdateHostInputInfo(RtKernelLaunchArgsEx &rt_args, int16_t relat
     GE_ASSERT_TRUE(!ge::AddOverflow(static_cast<int64_t>(base->hostInputInfoPtr[idx].dataOffset), relative_data_offset,
                                     rectified_data_offset));
     GE_ASSERT_TRUE(rectified_data_offset >= 0);
-    base->hostInputInfoPtr[idx].dataOffset = static_cast<uint16_t>(rectified_data_offset);
+    base->hostInputInfoPtr[idx].dataOffset =
+        static_cast<decltype(rtHostInputInfo_t::dataOffset)>(rectified_data_offset);
   }
   return ge::GRAPH_SUCCESS;
 }
@@ -179,11 +180,12 @@ bool RtKernelLaunchArgsEx::Init(const RtKernelLaunchArgsEx::ComputeNodeDesc &nod
   base.isNoNeedH2DCopy = false;
   base.hostInputInfoPtr = GetArgsPointer<rtHostInputInfo_t>(ArgsType::kHostInputInfo);
   base.hostInputInfoNum = back_fill_secondary_addr_num_;
-  GE_ASSERT_TRUE(
-      ge::IntegerChecker<uint16_t>::Compat(args_desc_.offsets[static_cast<uint32_t>(ArgsType::kTilingDataAddr)]),
-      "tilingAddrOffset overflow  %zu", args_desc_.offsets[static_cast<uint32_t>(ArgsType::kTilingDataAddr)]);
-  GE_ASSERT_TRUE(ge::IntegerChecker<uint16_t>::Compat(args_desc_.offsets[static_cast<uint32_t>(ArgsType::kTilingData)]),
-                 "tilingDataOffset overflow  %zu", args_desc_.offsets[static_cast<uint32_t>(ArgsType::kTilingData)]);
+  size_t tiling_addr_offset = args_desc_.offsets[static_cast<uint32_t>(ArgsType::kTilingDataAddr)];
+  GE_ASSERT_TRUE((tiling_addr_offset <= std::numeric_limits<decltype(base.tilingAddrOffset)>::max()),
+      "tilingAddrOffset overflow  %zu", tiling_addr_offset);
+  size_t tiling_data_offset = args_desc_.offsets[static_cast<uint32_t>(ArgsType::kTilingData)];
+  GE_ASSERT_TRUE((tiling_data_offset <= std::numeric_limits<decltype(base.tilingDataOffset)>::max()),
+                 "tilingDataOffset overflow  %zu", tiling_data_offset);
   // base.argsSize, base.hasTiling will be updated when execute
   base.tilingAddrOffset = args_desc_.offsets[static_cast<uint32_t>(ArgsType::kTilingDataAddr)];
   base.tilingDataOffset = args_desc_.offsets[static_cast<uint32_t>(ArgsType::kTilingData)];
@@ -253,7 +255,7 @@ ge::graphStatus RtKernelLaunchArgsEx::UpdateMergedCopyInfo() {
          relative_offset);
   GE_ASSERT_SUCCESS(UpdateIoArgsInfo(*this, relative_offset));
   GE_ASSERT_SUCCESS(UpdateHostInputInfo(*this, relative_offset));
-  GELOGD("after update, tiling data offset %zu , tiling data size %zu, host input data offset %zu",
+  GELOGD("After update, tiling data offset %zu , tiling data size %zu, host input data offset %zu",
          args_desc_.GetOffset(ArgsType::kTilingData), tiling_data_size, args_desc_.GetOffset(ArgsType::kHostInputData));
   return ge::GRAPH_SUCCESS;
 }
@@ -274,7 +276,7 @@ ge::graphStatus RtKernelLaunchArgsEx::UpdateHostInputArgs(HostInputInfo &host_me
     return ge::GRAPH_FAILED;
   }
   GE_ASSERT_TRUE((host_mem_offset + host_input_data_size_) <=
-                 static_cast<uint32_t>(std::numeric_limits<uint16_t>::max()));
+                 static_cast<uint32_t>(std::numeric_limits<decltype(rtHostInputInfo_t::dataOffset)>::max()));
   auto inputs_index_data = static_cast<const int32_t *>(host_mem_input.inputs_index->GetData());
   for (size_t i = 0U; i < host_mem_input.inputs_index->GetSize(); ++i) {
     auto input_index = inputs_index_data[i];
@@ -287,9 +289,10 @@ ge::graphStatus RtKernelLaunchArgsEx::UpdateHostInputArgs(HostInputInfo &host_me
       if (input_index != io_arg->start_index) {
         continue;
       }
-      host_inputs_info[base.hostInputInfoNum].addrOffset = static_cast<uint16_t>(io_arg->arg_offset);
+      host_inputs_info[base.hostInputInfoNum].addrOffset =
+          static_cast<decltype(rtHostInputInfo_t::addrOffset)>(io_arg->arg_offset);
       host_inputs_info[base.hostInputInfoNum].dataOffset =
-          static_cast<uint16_t>(host_mem_offset + host_input_data_size_);
+          static_cast<decltype(rtHostInputInfo_t::dataOffset)>(host_mem_offset + host_input_data_size_);
       GELOGD("input index %d, addr offset %u, data offset %u", input_index,
              host_inputs_info[base.hostInputInfoNum].addrOffset, host_inputs_info[base.hostInputInfoNum].dataOffset);
       ++base.hostInputInfoNum;
@@ -308,7 +311,7 @@ ge::graphStatus RtKernelLaunchArgsEx::UpdateHostInputArgs(HostInputInfo &host_me
  * 2. 对齐时需要保证UpdateMergedCopyInfo跟UpdateHostInputArgs已经执行完成（逻辑已保证）
  * */
 ge::graphStatus RtKernelLaunchArgsEx::AlignHostInputSize() {
-  GELOGD("before aligin host input data size, host input data size is %zu, merged copy size is %zu",
+  GELOGD("Before aligin host input data size, host input data size is %zu, merged copy size is %zu",
          host_input_data_size_, merged_copy_size_);
   GE_ASSERT(host_input_data_size_ >= GetMergedCopySize());
   auto copy_flow_size = host_input_data_size_ - GetMergedCopySize();
@@ -317,7 +320,7 @@ ge::graphStatus RtKernelLaunchArgsEx::AlignHostInputSize() {
                                  align_copy_flow_size));
   GE_ASSERT_TRUE(align_copy_flow_size >= copy_flow_size);
   GE_ASSERT_TRUE(!ge::AddOverflow(host_input_data_size_, align_copy_flow_size - copy_flow_size, host_input_data_size_));
-  GELOGD("after align host input data size %zu, host input data size is %zu, ", align_copy_flow_size,
+  GELOGD("After align host input data size %zu, host input data size is %zu, ", align_copy_flow_size,
          host_input_data_size_);
   return ge::GRAPH_SUCCESS;
 }
@@ -396,8 +399,10 @@ ge::Status RtKernelLaunchArgsEx::InitHostInputInfoByDynamicIo() {
           host_input_info_idx < back_fill_secondary_addr_num_,
           "[PARAM][INVALID]Current host input info idx[%zu], expect less than back-fill secondary addr num[%zu]",
           host_input_info_idx, back_fill_secondary_addr_num_);
-      base.hostInputInfoPtr[host_input_info_idx].addrOffset = args_input_addr_offset + real_idx * sizeof(TensorAddress);
-      base.hostInputInfoPtr[host_input_info_idx].dataOffset = input_data_base + io_arg->dyn_desc.group_offset;
+      base.hostInputInfoPtr[host_input_info_idx].addrOffset = static_cast<decltype(rtHostInputInfo_t::addrOffset)>(
+          args_input_addr_offset + real_idx * sizeof(TensorAddress));
+      base.hostInputInfoPtr[host_input_info_idx].dataOffset = static_cast<decltype(rtHostInputInfo_t::dataOffset)>(
+          input_data_base + io_arg->dyn_desc.group_offset);
       ++host_input_info_idx;
       ++real_idx;
     }
@@ -448,7 +453,7 @@ ge::graphStatus CalcDynamicArg(const ge::NodePtr &node, std::vector<std::vector<
                                bool is_input, std::vector<ArgsInfosDesc::ArgsInfo> &args_infos, size_t &pre_size) {
   size_t args_size = args_infos.size();
   size_t in_num = args_size - node->GetAllOutDataAnchorsSize();
-  GELOGD("In args size[%zu] all size[%zu].", in_num, args_size);
+  GELOGD("In args size[%zu] with all size[%zu].", in_num, args_size);
   for (const auto &dyn_v : dyn_in_vv) {
     size_t dyn_num = dyn_v.size();
     GELOGD("Node[%s]'s %s dynamic group size is %zu.", node->GetNamePtr(), is_input ? "Input" : "Output", dyn_num);
@@ -495,7 +500,7 @@ ge::graphStatus CalcDynamicArg(const ge::NodePtr &node, std::vector<std::vector<
 }
 
 ge::graphStatus ProcFoldedDescArgs(const ge::NodePtr &compute_node, std::vector<ArgsInfosDesc::ArgsInfo> &args_infos) {
-  GELOGD("Node[%s] proc folded with desc args info.", compute_node->GetNamePtr());
+  GELOGD("Node[%s] proc folded args info.", compute_node->GetNamePtr());
   const auto op_desc = compute_node->GetOpDescBarePtr();
   GE_ASSERT_NOTNULL(op_desc);
   std::vector<std::vector<int64_t>> dyn_in_vv;
@@ -535,7 +540,7 @@ void SetDynShape(const Shape &shape, uint8_t *host_addr, const DynDesc &dyn_desc
   static_cast<uint32_t *>(base_addr)[0] = dim_num; // dim num
   static_cast<uint32_t *>(base_addr)[1] = 1; // cnt
   for (size_t i = 0; i < dim_num; ++i) {
-    GELOGD("Io:%ld dim[%zu] val[%ld].", dyn_desc.io_index, i, shape.GetDim(i));
+    GELOGD("Io:%ld dim[%zu] with val[%ld].", dyn_desc.io_index, i, shape.GetDim(i));
     base_in_64[1 + i] = shape.IsScalar() ? 1 : shape.GetDim(i);
   }
   shape_offset += (dim_num + 1);

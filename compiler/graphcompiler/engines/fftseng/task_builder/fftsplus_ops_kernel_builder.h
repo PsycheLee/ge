@@ -150,9 +150,12 @@ class FFTSPlusOpsKernelBuilder : public ge::OpsKernelBuilder {
                                    domi::FftsPlusCtxDef *ctx_def_new,
                                    std::unordered_map<uint32_t, uint32_t> &old_new_map) const;
   Status GenerateExtTask(const ge::Node &node, ge::RunContext &context, std::vector<domi::TaskDef> &task_defs);
+  Status UpdateCtxSuccList(domi::FftsPlusCtxDef *ctx_def_old, domi::FftsPlusCtxDef *ctx_def_new,
+                           std::unordered_map<uint32_t, uint32_t> &old_new_map) const;
+  Status UpdateCtxSrcSlotId(domi::FftsPlusCtxDef *ctx_def_old, domi::FftsPlusCtxDef *ctx_def_new,
+                            std::unordered_map<uint32_t, uint32_t> &old_new_map) const;
   template <typename T>
-  static Status UpdateNewCtxSuccList(T *ctx_old, T *ctx_new,
-                                     std::unordered_map<uint32_t, uint32_t> &old_new_map) {
+  static Status UpdateNewCtxSuccList(T *ctx_old, T *ctx_new, std::unordered_map<uint32_t, uint32_t> &old_new_map) {
     FFTS_CHECK_NOTNULL(ctx_old);
     FFTS_CHECK_NOTNULL(ctx_new);
     ctx_new->set_successor_num(ctx_old->successor_num());
@@ -162,7 +165,7 @@ class FFTSPlusOpsKernelBuilder : public ge::OpsKernelBuilder {
     return SUCCESS;
   }
   template <typename T>
-  static Status UpdateCtxSrcSlotId(T *ctx_old, T *ctx_new, std::unordered_map<uint32_t, uint32_t> &old_new_map) {
+  static Status UpdateNewCtxSrcSlotId(T *ctx_old, T *ctx_new, std::unordered_map<uint32_t, uint32_t> &old_new_map) {
     FFTS_CHECK_NOTNULL(ctx_old);
     FFTS_CHECK_NOTNULL(ctx_new);
     for (size_t i = 0; i < static_cast<size_t>(ctx_old->src_slot_size()); ++i) {

@@ -673,10 +673,6 @@ TEST_F(STEST_fusion_engine_op_compiler, case_run_compile_process_failed1)
         EXPECT_EQ(iter1->second.GetMatchTimes(), 8);
         EXPECT_EQ(iter1->second.GetRepoHitTimes(), 0);
       }
-      if (iter1->second.GetPassName() == "TbeBnupdateEltwiseFusionPass") {
-        EXPECT_EQ(iter1->second.GetMatchTimes(), 0);
-        EXPECT_EQ(iter1->second.GetRepoHitTimes(), 0);
-      }
       if (iter1->second.GetPassName() == "MatmulConfusiontransposeUbFusion") {
         EXPECT_EQ(iter1->second.GetMatchTimes(), 2);
         EXPECT_EQ(iter1->second.GetRepoHitTimes(), 0);
@@ -692,10 +688,6 @@ TEST_F(STEST_fusion_engine_op_compiler, case_run_compile_process_failed1)
       if (iter1->second.GetPassName() == "TbeConvStridedwriteFusionPass") {
         EXPECT_EQ(iter1->second.GetMatchTimes(), 13);
         EXPECT_EQ(iter1->second.GetRepoHitTimes(), 10);
-      }
-      if (iter1->second.GetPassName() == "TbeBnupdateEltwiseFusionPass") {
-        EXPECT_EQ(iter1->second.GetMatchTimes(), 3);
-        EXPECT_EQ(iter1->second.GetRepoHitTimes(), 8);
       }
       if (iter1->second.GetPassName() == "MatmulConfusiontransposeUbFusion") {
         EXPECT_EQ(iter1->second.GetMatchTimes(), -5);

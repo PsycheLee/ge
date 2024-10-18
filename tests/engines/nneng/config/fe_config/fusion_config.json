@@ -84,8 +84,6 @@
                 "TbeConvRequantFusionPass":"4200",
                 "TbeAntiquantMaxpoolingFusionPass":"4210",
                 "TbePool2dQuantFusionPass":"4220",
-                "TbeBnupdateEltwiseFusionPass":"4230",
-                "TbeBnupdateEltwiseEltwiseFusionPass":"4240",
                 "TbeMultiOutputFusionPass":"4250",
                 "TbeReduceElemwiseFusionPass":"4260",
                 "TbeSegmentElemwiseFusionPass":"4270",

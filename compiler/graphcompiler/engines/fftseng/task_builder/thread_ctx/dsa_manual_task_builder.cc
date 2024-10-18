@@ -69,11 +69,33 @@ Status DSAManualTaskBuilder::GenContextDef(const ge::NodePtr &node, domi::FftsPl
   return SUCCESS;
 }
 
+Status DSAManualTaskBuilder::FillDsaContextDef(const ge::Node &node, const DSAFlags &dsa_flags,
+                                               domi::FftsPlusDsaCtxDef *dsa_ctx_def) const {
+  dsa_ctx_def->set_start(dsa_start_);
+  dsa_ctx_def->set_distribution_type(static_cast<uint32_t>(dsa_flags.distribution_type));
+  dsa_ctx_def->set_input_vld(static_cast<uint32_t>(dsa_flags.input_vld));
+  dsa_ctx_def->set_input1_value_or_ptr(static_cast<uint32_t>(dsa_flags.input1_type));
+  dsa_ctx_def->set_input2_value_or_ptr(static_cast<uint32_t>(dsa_flags.input2_type));
+  dsa_ctx_def->set_seed_value_or_ptr(static_cast<uint32_t>(dsa_flags.seed_type));
+  dsa_ctx_def->set_random_count_value_or_ptr(static_cast<uint32_t>(dsa_flags.rand_count_type));
+  dsa_ctx_def->set_input_value_addr_flag(dsa_flags.CalAddrOrValueFlag());
+  FFTS_LOGD("Distribution_type:%u, input_vld:%u, input1_value_or_ptr:%u, input2_value_or_ptr:%u, seed_value_or_ptr:%u,\
+            random_count_value_or_ptr:%u, input_value_addr_flag:%u.",
+            static_cast<uint32_t>(dsa_flags.distribution_type), static_cast<uint32_t>(dsa_flags.input_vld),
+            static_cast<uint32_t>(dsa_flags.input1_type), static_cast<uint32_t>(dsa_flags.input2_type),
+            static_cast<uint32_t>(dsa_flags.seed_type), static_cast<uint32_t>(dsa_flags.rand_count_type),
+            dsa_flags.CalAddrOrValueFlag());
+  uint32_t data_type = 0;
+  FFTS_CHECK(GetDataType(node, data_type) != SUCCESS, FFTS_LOGD("GetDataType failed"), return FAILED);
+  dsa_ctx_def->set_data_type(data_type);
+  dsa_ctx_def->set_alg_type(dsa_philox_type_);
+  FFTS_LOGD("Data_type:%u.", data_type);
+  return SUCCESS;
+}
+
 Status DSAManualTaskBuilder::FillDsaContextData(const ge::Node &node,
                                                 const domi::FftsPlusDsaCtxDef *dsacore_ctx_def,
                                                 domi::FftsPlusDsaCtxDef *dsa_ctx_def) const {
-  FFTS_LOGD("ffts DSAManualTaskBuilder::FillDsaContextData begin, node name:%s, node type:%s.", node.GetName().c_str(),
-            node.GetType().c_str());
   if (dsacore_ctx_def == nullptr || dsa_ctx_def == nullptr) {
     return FAILED;
   }
@@ -83,41 +105,19 @@ Status DSAManualTaskBuilder::FillDsaContextData(const ge::Node &node,
      FFTS_LOGD("DsaOpTaskBuilder contextptr is null");
      return FAILED;
   }
-  auto opDesc = node.GetOpDesc();
-  dsa_ctx_def->set_start(dsa_start_);
-
   DSAFlags dsa_flags;
-  FFTS_CHECK(GetDsaValueOrAddrFlags(node, dsa_flags) != SUCCESS, FFTS_LOGD("GetDsaValueOrAddrFlags failed"),
-             return FAILED);
-  dsa_ctx_def->set_distribution_type(static_cast<uint32_t>(dsa_flags.distribution_type));
-  dsa_ctx_def->set_input_vld(static_cast<uint32_t>(dsa_flags.input_vld));
-  dsa_ctx_def->set_input1_value_or_ptr(static_cast<uint32_t>(dsa_flags.input1_type));
-  dsa_ctx_def->set_input2_value_or_ptr(static_cast<uint32_t>(dsa_flags.input2_type));
-  dsa_ctx_def->set_seed_value_or_ptr(static_cast<uint32_t>(dsa_flags.seed_type));
-  dsa_ctx_def->set_random_count_value_or_ptr(static_cast<uint32_t>(dsa_flags.rand_count_type));
-  dsa_ctx_def->set_input_value_addr_flag(dsa_flags.CalAddrOrValueFlag());
-  FFTS_LOGD("FillDsaContextData distribution_type:%u,\
-            input_vld:%u,\
-            input1_value_or_ptr:%u,\
-            input2_value_or_ptr:%u,\
-            seed_value_or_ptr:%u,\
-            random_count_value_or_ptr:%u,\
-            input_value_addr_flag:%u",
-            static_cast<uint32_t>(dsa_flags.distribution_type),
-            static_cast<uint32_t>(dsa_flags.input_vld),
-            static_cast<uint32_t>(dsa_flags.input1_type),
-            static_cast<uint32_t>(dsa_flags.input2_type),
-            static_cast<uint32_t>(dsa_flags.seed_type),
-            static_cast<uint32_t>(dsa_flags.rand_count_type),
-            dsa_flags.CalAddrOrValueFlag());
-  uint32_t data_type = 0;
-  FFTS_CHECK(GetDataType(node, data_type) != SUCCESS, FFTS_LOGD("GetDataType failed"), return FAILED);
-  dsa_ctx_def->set_data_type(data_type);
-  dsa_ctx_def->set_alg_type(dsa_philox_type_);
+  if (GetDsaValueOrAddrFlags(node, dsa_flags) != SUCCESS) {
+    FFTS_LOGD("GetDsaValueOrAddrFlags failed");
+    return FAILED;
+  }
+  if (FillDsaContextDef(node, dsa_flags, dsa_ctx_def) != SUCCESS) {
+    FFTS_LOGD("Fill dsa context def failed");
+    return FAILED;
+  }
 
   DsaWorkspace workspace;
   FFTS_CHECK(GetWorkspaceInfo(node, workspace, contextptr) != SUCCESS, FFTS_LOGD("GetWorkspaceInfo failed"),
-  return FAILED);
+             return FAILED);
   auto args_ptr = dsa_ctx_def->mutable_args();
   FFTS_CHECK_NOTNULL(args_ptr);
   args_ptr->set_workspace_input_addr(workspace.input_addr);
@@ -125,7 +125,7 @@ Status DSAManualTaskBuilder::FillDsaContextData(const ge::Node &node,
 
   uint64_t output_addr = 0;
   FFTS_CHECK(GetOutputAddr(node, output_addr, contextptr) != SUCCESS, FFTS_LOGD("GetOutputAddr failed"),
-  return FAILED);
+             return FAILED);
   args_ptr->set_output_addr(output_addr);
 
   DsaInput input;
@@ -135,24 +135,10 @@ Status DSAManualTaskBuilder::FillDsaContextData(const ge::Node &node,
   args_ptr->set_input1_value_or_addr(input.input1);
   args_ptr->set_input2_value_or_addr(input.input2);
   args_ptr->set_seed_value_or_addr(input.seed);
-  FFTS_LOGD("FillDsaContextData data_type:%u,\
-            alg_type:%u,\
-            workspace_input_addr:0x%lx,\
-            workspace_philox_count_addr:0x%lx,\
-            output_addr:0x%lx,\
-            random_count_value_or_addr:%s,\
-            input1_value_or_addr:%s,\
-            input2_value_or_addr:%s,\
-            seed_value_or_addr:%s",
-            data_type,
-            dsa_philox_type_,
-            workspace.input_addr,
-            workspace.philox_count_addr,
-            output_addr,
-            input.random_count.c_str(),
-            input.input1.c_str(),
-            input.input2.c_str(),
-            input.seed.c_str());
+  FFTS_LOGD("Alg_type:%u, workspace_input_addr:0x%lx, _philox_count_addr:0x%lx, output_addr:0x%lx,\
+            random_count_value_or_addr:%s, input1_value_or_addr:%s, input2_value_or_addr:%s, seed_value_or_addr:%s.",
+            dsa_philox_type_, workspace.input_addr, workspace.philox_count_addr, output_addr,
+            input.random_count.c_str(), input.input1.c_str(), input.input2.c_str(), input.seed.c_str());
   return SUCCESS;
 }
 

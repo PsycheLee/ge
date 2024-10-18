@@ -219,10 +219,7 @@ Status FFTSPlusGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph& graph) {
 
 Status FFTSPlusGraphOptimizer::OptimizeFusedGraph(ge::ComputeGraph& graph) {
   FFTS_LOGD("Begin to optimizing fused graph in engine[%s].", graph_optimizer_attr_.engineName.c_str());
-  if (!init_flag_) {
-    FFTS_LOGW("OptimizeFusedGraph is not allowed, initialize firstly.");
-    return FAILED;
-  }
+  FFTS_CHECK(!init_flag_, FFTS_LOGW("OptimizeFusedGraph is not allowed, initialize firstly."), return FAILED);
 
   if (fe::Configuration::Instance(fe::AI_CORE_NAME).IsEnableVirtualType()) {
     FFTS_LOGI("Not allow to enable ffts plus when enable virtual type.");
@@ -243,7 +240,7 @@ Status FFTSPlusGraphOptimizer::OptimizeFusedGraph(ge::ComputeGraph& graph) {
 
   // do sgt slice
   FFTS_CHECK(FFTSOptimizer_ == nullptr, REPORT_FFTS_ERROR("[SubGraphOpt][BufFusProc] FFTSOptimizerFunc is nullptr."),
-  return FAILED);
+             return FAILED);
   FFTS_TIMECOST_START(SgtSlice);
   auto ffts_ini_content = Configuration::Instance().GetFftsOptimizeEnable();
   uint32_t ffts_flag = 0U;
@@ -254,13 +251,6 @@ Status FFTSPlusGraphOptimizer::OptimizeFusedGraph(ge::ComputeGraph& graph) {
   }
   FFTS_TIMECOST_END_LOGI(SgtSlice, "FFTSPlusGraphOptimizer::OptimizeFusedGraph.SgtSlice");
   GetSliceInfo(graph);
-  const auto &parent_node = graph.GetParentNode();
-  bool is_control_graph =
-       (parent_node != nullptr && (CONTROL_OP_V2_TYPE.find(parent_node->GetType()) != CONTROL_OP_V2_TYPE.end()));
-  if (is_control_graph) {
-    FFTS_LOGD("graph %s 's parent node is control Op %s, skipped gen FunctionOp.",
-              graph.GetName().c_str(), parent_node->GetName().c_str());
-  }
   if (ConvertPartitionCalledOp(graph) != SUCCESS) {
     return FAILED;
   }

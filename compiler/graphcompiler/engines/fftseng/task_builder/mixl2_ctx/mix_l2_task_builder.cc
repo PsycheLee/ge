@@ -61,10 +61,7 @@ Status MixL2TaskBuilder::FillContextData(const ge::NodePtr &node, const domi::Ff
 }
 
 Status MixL2TaskBuilder::GenContextDef(const ge::NodePtr &node, domi::FftsPlusTaskDef *ffts_plus_task_def) {
-  FFTS_LOGD("MixL2AICAIVTaskBuilder::GenContextDef begin, node name:%s, node type:%s.", node->GetName().c_str(),
-            node->GetType().c_str());
   auto op_desc = node->GetOpDesc();
-  Status status;
   FftsPlusCtxDefPtr ctx_def_ptr = nullptr;
   ctx_def_ptr = op_desc->TryGetExtAttr(kAttrAICoreCtxDef, ctx_def_ptr);
   FFTS_CHECK_NOTNULL(ctx_def_ptr);
@@ -73,8 +70,8 @@ Status MixL2TaskBuilder::GenContextDef(const ge::NodePtr &node, domi::FftsPlusTa
   domi::FftsPlusCtxDef *ffts_plus_ctx_def = ffts_plus_task_def->add_ffts_plus_ctx();
   FFTS_CHECK_NOTNULL(ffts_plus_ctx_def);
 
-  string core_type;
   rtFftsPlusContextType_t ctx_type = RT_CTX_TYPE_MIX_AIC;
+  string core_type;
   (void)ge::AttrUtils::GetStr(op_desc, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
   if (core_type == "MIX_AIV") {
     ctx_type = RT_CTX_TYPE_MIX_AIV;
@@ -85,16 +82,14 @@ Status MixL2TaskBuilder::GenContextDef(const ge::NodePtr &node, domi::FftsPlusTa
   if (ge::AttrUtils::GetInt(op_desc, kContextId, context_id)) {
     ffts_plus_ctx_def->set_context_id(context_id);
   }
-  FFTS_LOGD("GenContextDef mix l2 context_id:%u, nodetype:%s, name:%s, context_type:%u, op_index:%u",
-            context_id, node->GetType().c_str(), node->GetName().c_str(), ffts_plus_ctx_def->context_type(),
-            ffts_plus_ctx_def->op_index());
+  FFTS_LOGD("Node[%s] mix l2 context_id:%u, context_type:%u, op_index:%u", node->GetNamePtr(), context_id,
+            ffts_plus_ctx_def->context_type(), ffts_plus_ctx_def->op_index());
   domi::FftsPlusMixAicAivCtxDef *mix_aic_aiv_ctx_def = ffts_plus_ctx_def->mutable_mix_aic_aiv_ctx();
   FFTS_CHECK_NOTNULL(mix_aic_aiv_ctx_def);
 
-  status = FillContextData(node, src_ctx_def_ptr, mix_aic_aiv_ctx_def);
-  if (status != SUCCESS) {
+  if (FillContextData(node, src_ctx_def_ptr, mix_aic_aiv_ctx_def) != SUCCESS) {
     FFTS_LOGE("FillContextData failed. Op[%s, optype[%s]]", op_desc->GetName().c_str(), op_desc->GetType().c_str());
-    return status;
+    return FAILED;
   }
   if (node->GetOpDesc()->HasAttr(kAtomicCtxIdList)) {
     mix_aic_aiv_ctx_def->set_pred_cnt(1);
@@ -106,14 +101,11 @@ Status MixL2TaskBuilder::GenContextDef(const ge::NodePtr &node, domi::FftsPlusTa
   mix_aic_aiv_ctx_def->set_aten(0);
   mix_aic_aiv_ctx_def->set_successor_num(0);
 
-  size_t addr_size = 0;
-  if (!ge::AttrUtils::GetInt(node->GetOpDesc(), fe::kAttrArgsSizeByFormat, addr_size)) {
-    addr_size = mix_aic_aiv_ctx_def->task_addr_size();
-  }
-  uint32_t cur_addr_size = ffts_plus_task_def->addr_size();
-  ffts_plus_task_def->set_addr_size(cur_addr_size + addr_size);
-  FFTS_LOGD("GenContextDef name:%s, type:%s, args size:%zu total_size:%u", node->GetNamePtr(), node->GetTypePtr(),
-            addr_size, ffts_plus_task_def->addr_size());
+  size_t addr_size = mix_aic_aiv_ctx_def->task_addr_size();
+  (void)ge::AttrUtils::GetInt(node->GetOpDesc(), fe::kAttrArgsSizeByFormat, addr_size);
+
+  ffts_plus_task_def->set_addr_size(ffts_plus_task_def->addr_size() + addr_size);
+  FFTS_LOGD("Node[%s] args size:%zu total_size:%u", node->GetNamePtr(), addr_size, ffts_plus_task_def->addr_size());
   if (AddAdditionalArgs(op_desc, ffts_plus_task_def, 1) != SUCCESS) {
     REPORT_FFTS_ERROR("[MixL2AICAIVTaskBuilder] [AddAdditionalArgs] Add additional args failed.");
     return FAILED;

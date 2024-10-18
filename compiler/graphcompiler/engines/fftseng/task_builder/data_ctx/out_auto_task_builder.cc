@@ -48,8 +48,7 @@ Status OutAutoTaskBuilder::FillAutoDataCtx(size_t out_anchor_index, const ge::No
   auto op_desc = node->GetOpDesc();
   vector<uint32_t> context_id_list;
   if (!ge::AttrUtils::GetListInt(op_desc, kAutoCtxIdList, context_id_list)) {
-    REPORT_FFTS_ERROR("[GenTsk][DataTsk][FillAutoCtxt][node %s, type %s] Cannot get context id (list) for this node.",
-                      node->GetName().c_str(), node->GetType().c_str());
+    REPORT_FFTS_ERROR("[GenTsk][DataTsk][FillAutoCtxt]Node[%s] cannot get context id list.", node->GetNamePtr());
     return FAILED;
   }
   FFTS_CHECK_NOTNULL(data_ctx_def);
@@ -72,22 +71,20 @@ Status OutAutoTaskBuilder::FillAutoDataCtx(size_t out_anchor_index, const ge::No
     data_ctx_def->set_cnt(cons_cnt);
     data_ctx_def->set_orig_consumer_counter(cons_cnt);
     data_ctx_def->set_run_consumer_counter(cons_cnt);
-    FFTS_LOGD("Fill invalidate for node %s, consumer count is %u.", node->GetName().c_str(),
-              cons_cnt);
+    FFTS_LOGD("Fill invalidate for node %s, consumer count is %u.", node->GetName().c_str(), cons_cnt);
   }
   int32_t data_ctx_id = -1;
   UptSuccListOfRelatedNode(node, succ_list, window_id, data_ctx_id, ffts_plus_task_def);
 
   vector<int64_t> output_addrs;
   if (!ge::AttrUtils::GetListInt(op_desc, "output_addrs", output_addrs)) {
-    REPORT_FFTS_ERROR("[GenTsk][DataTsk][FillAutoCtxt][node %s, type %s]Attr output_addrs is empty.",
-                      node->GetName().c_str(), node->GetType().c_str());
+    REPORT_FFTS_ERROR("[GenTsk][DataTsk][FillAutoCtxt]Node[%s] Attr output_addrs is empty.", node->GetNamePtr());
     return FAILED;
   }
 
   if (out_anchor_index >= output_addrs.size()) {
-    REPORT_FFTS_ERROR("[GenTsk][DataTsk][FillAutoCtxt][node %s, type %s]out anchor %zu is >= the size of output_addrs \
-                      %zu.", node->GetName().c_str(), node->GetType().c_str(), out_anchor_index, output_addrs.size());
+    REPORT_FFTS_ERROR("[GenTsk][DataTsk][FillAutoCtxt]Node[%s] out anchor %zu must smaller than output_addrs size %zu.",
+                      node->GetNamePtr(), out_anchor_index, output_addrs.size());
     return FAILED;
   }
   data_ctx_def->set_addr_base(output_addrs[out_anchor_index]);
@@ -95,17 +92,15 @@ Status OutAutoTaskBuilder::FillAutoDataCtx(size_t out_anchor_index, const ge::No
   ThreadSliceMapPtr slice_info_ptr = nullptr;
   slice_info_ptr = op_desc->TryGetExtAttr(kAttrSgtStructInfo, slice_info_ptr);
   FFTS_CHECK_NOTNULL(slice_info_ptr);
-  uint32_t slice_num = slice_info_ptr->slice_instance_num;
   data_ctx_def->set_thread_dim(slice_info_ptr->slice_instance_num);
   data_ctx_def->set_thread_id(window_id);
 
   if (operation_ == CACHE_OPERATION::INVALIDATE &&
       GenInvalidSuccListWithMemReuse(node, out_anchor_index, ffts_plus_task_def, data_ctx_id, window_id) != SUCCESS) {
-    REPORT_FFTS_ERROR("[GenTsk][DataTsk][FillCtxt][node %s, type %s] GenInvalidSuccList fail, data_ctx_id: %d.",
-                      node->GetName().c_str(), node->GetType().c_str(), data_ctx_id);
+    REPORT_FFTS_ERROR("[GenTsk][DataTsk][FillCtxt]Node[%s] GenInvalidSuccList failed.", node->GetNamePtr());
     return FAILED;
   }
-  FillAutoThreadingParam(params, data_ctx_def, slice_num);
+  FillAutoThreadingParam(params, data_ctx_def, slice_info_ptr->slice_instance_num);
   FFTS_LOGI("[Auto mode]Finish gen %d context for node %s.", static_cast<int>(operation_), node->GetName().c_str());
   return SUCCESS;
 }

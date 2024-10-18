@@ -592,9 +592,7 @@ Status DataTaskBuilder::GenInvalidSuccListWithMemReuse(const ge::NodePtr &node, 
   }
 
   auto output_anchor = anchors.at(out_anchor_index);
-  if (output_anchor == nullptr) {
-    return SUCCESS;
-  }
+  FFTS_CHECK(output_anchor == nullptr, FFTS_LOGD("output_anchor is nullptr."), return SUCCESS);
   bool is_exist_successor = false;
   for (const auto &peer_in_anchor : output_anchor->GetPeerInDataAnchors()) {
     if (peer_in_anchor == nullptr) {
