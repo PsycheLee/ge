@@ -129,15 +129,20 @@ gen_target() {
   fi
   set_env
   cmake_command
-  if [ "$GEN_TARGET" == "code" ]; then
+  if [ "$GEN_TARGET" == "code" ] || [ "$GEN_TARGET" == "code_with_ctx" ]; then
     echo "Generating code..."
     # 生成ST代码
     make code_gen -j${THREAD_NUM}
     echo "make code_gen -j${THREAD_NUM}"
     chmod 777 *
     echo "chmod 777 *"
-    ./code_gen
-    echo "./code_gen"
+    if [ "$GEN_TARGET" == "code" ]; then
+      ./code_gen ./
+      echo "./code_gen ./"
+    else
+      ./code_gen tiling_context ./
+      echo "./code_gen tiling_context ./"
+    fi
     # 校验文件是否成功生成
     check_gen_code_success
     cp *.cpp *.h input_shapes.json ${SAMPLE_PATH}/gen_data_st/
@@ -186,7 +191,7 @@ check_build_type() {
 # usage: check_target target
 check_target() {
   arg_value="$1"
-  if [ "$arg_value" != "code" ] && [ "$arg_value" != "data" ]; then
+  if [ "$arg_value" != "code" ] && [ "$arg_value" != "data" ] && [ "$arg_value" != "code_with_ctx" ]; then
     echo "Invalid value $arg_value for option --$2"
     usage
     exit 1

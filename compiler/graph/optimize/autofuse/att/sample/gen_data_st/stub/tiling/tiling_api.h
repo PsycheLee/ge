@@ -17,7 +17,7 @@
 #ifndef SAMPLEPROJECT_ATT_SAMPLE_ST_PROJECT_STUB_TILING_TILING_API_H_
 #define SAMPLEPROJECT_ATT_SAMPLE_ST_PROJECT_STUB_TILING_TILING_API_H_
 #include "register/tilingdata_base.h"
-#include "tiling_context.h"
+#include "exe_graph/runtime/tiling_context.h"
 #include "platform_ascendc.h"
 namespace optiling {
 BEGIN_TILING_DATA_DEF(TCubeTiling)

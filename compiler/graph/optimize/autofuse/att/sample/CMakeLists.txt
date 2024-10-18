@@ -34,8 +34,8 @@ message(STATUS "Using environment variable ATT_PROJECT_PATH: ${ATT_PROJECT_PATH}
 message(STATUS "Using environment variable SAMPLE_PROJECT_PATH: ${SAMPLE_PROJECT_PATH}")
 message(STATUS "Using environment variable LD_LIBRARY_PATH: $ENV{LD_LIBRARY_PATH}")
 message(STATUS "Using environment variable ASCEND_INSTALL_PATH: ${ASCEND_INSTALL_PATH}")
-message(STATUS "Using environment variable METADEF_DIR: ${METADEF_DIR}")
 set(METADEF_DIR ${ATT_PROJECT_PATH}/base/metadef)
+message(STATUS "Using environment variable METADEF_DIR: ${METADEF_DIR}")
 
 foreach(dir $ENV{LD_LIBRARY_PATH})
     file(TO_CMAKE_PATH "${dir}" dir)
@@ -120,19 +120,18 @@ target_include_directories(code_gen PRIVATE
         ${SAMPLE_PROJECT_PATH}/build/ascir_builtin_ops
         ${ATT_PROJECT_PATH}/
         ${ATT_PROJECT_PATH}/base/
-        ${ATT_PROJECT_PATH}/base/metadef/inc
-        ${ATT_PROJECT_PATH}/base/metadef/inc/graph
+        ${METADEF_DIR}
+        ${METADEF_DIR}/inc
+        ${METADEF_DIR}/inc/graph
+        ${METADEF_DIR}/inc/external
+        ${METADEF_DIR}/graph/
+        ${METADEF_DIR}/graph/debug
+        ${METADEF_DIR}/graph/ascend_ir
         ${ATT_PROJECT_PATH}/gen_model_info/api_perf_register/
         ${ATT_PROJECT_PATH}/build/ascir_builtin_ops
-        ${ATT_PROJECT_PATH}/base/metadef/
-        ${ATT_PROJECT_PATH}/base/metadef/graph/ascend_ir
-        ${ATT_PROJECT_PATH}/base/metadef/inc/external
-        ${ATT_PROJECT_PATH}/base/metadef/graph/
-        ${ATT_PROJECT_PATH}/base/metadef/graph/debug
         ${ATT_PROJECT_PATH}/ascir
         ${ASCEND_INSTALL_PATH}/include
         ${ASCEND_3RD_LIB_PATH}/json/include
-        ${METADEF_DIR}/graph/ascend_ir
         ${CMAKE_BINARY_DIR}
         )
 target_compile_options(code_gen PRIVATE ${COMMON_COMPILE_OPTIONS})
@@ -150,6 +149,7 @@ target_link_libraries(code_gen PRIVATE
 
 file(GLOB SAMPLE_PROJECT_DATA_GEN_SOURCE
         ${SAMPLE_PROJECT_PATH}/gen_data_st/*.cpp
+        ${ATT_PROJECT_PATH}/test/st/testcase/check_input/stub_node.cpp
         )
 
 # all st file copy to st_project dir
@@ -169,4 +169,18 @@ target_include_directories(data_gen PRIVATE
         ${SAMPLE_PROJECT_PATH}/gen_data_st/stub
         ${SAMPLE_PROJECT_PATH}/depends/common
         ${ASCEND_3RD_LIB_PATH}/json/include
+        ${ASCEND_INSTALL_PATH}/include
+        ${METADEF_DIR}
+        ${METADEF_DIR}/inc
+        ${METADEF_DIR}/inc/external
+        ${ATT_PROJECT_PATH}/test/st/testcase
+        )
+target_link_libraries(data_gen PRIVATE
+        graph
+        graph_base
+        error_manager
+        c_sec
+        exe_graph
+        register
+        platform
         )

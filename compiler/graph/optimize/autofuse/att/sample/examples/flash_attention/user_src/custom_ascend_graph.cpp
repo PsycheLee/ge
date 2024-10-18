@@ -37,7 +37,7 @@ void BuildOriginGraph(ge::AscGraph &graph) {
   auto s2 = graph.CreateAxis("s2", S2);
   auto d = graph.CreateAxis("d", D);
   auto bl = graph.CreateAxis("l", BL);
-  graph.CreateOptionalAtt("head_num", 1, 1, 10);
+  graph.CreateOptionalAtt("head_num", 0, 1, 10);
 
   auto bmm1ResAxis = {b.id, n.id, g.id, s1.id, s2.id, d.id, bl.id};
   std::initializer_list<ge::SizeExpr> bmm1ResRepeat = {B, N, G, S1, S2, ONE, ONE};

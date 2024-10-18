@@ -28,6 +28,7 @@ class GenExecTilingUtils {
                              const std::string &output_path);
   static Status GenExecFunc(std::vector<ge::AscGraph> &graphs,
                             const std::string &output_path);
+  static Status GenContextEntranceExecFunc(std::vector<ge::AscGraph> &graphs, const std::string &output_path);
 };
 }  // namespace att
 

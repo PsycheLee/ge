@@ -90,7 +90,7 @@ TEST_F(TestAttE2e, test_flash_attention_001) {
   EXPECT_EQ(ret, 0);
   ASSERT_TRUE(FileExists(kTilingDataPath));
   ASSERT_TRUE(FileExists(kTilingFuncPath));
-  ret = std::system("sed -i 's|// TODO output can be modified by user|"
+  ret = std::system("sed -i 's|// TODO 用户可根据期望获取的数据，打印不同输出的值|"
       "ATTLOGI(\"Get tiling data:get_block_dim=%u, get_s2t_size=%u, get_s1t_size=%u, get_bngs1Tb_size=%u, get_s1tt_size=%u, get_s1tt_size=%u, get_s1tt2_size=%u\", tiling_data.get_block_dim(), tiling_data.get_s2t_size(), tiling_data.get_s1t_size(), tiling_data.get_bngs1Tb_size(), tiling_data.get_s1tt_size(), tiling_data.get_s1tt_size(), tiling_data.get_s1tt2_size());|' ./test/sample/gen_data_st/exec_tiling_func.cpp");
   EXPECT_EQ(ret, 0);
   ret = std::system("./test/sample/build.sh --build_type=gen --target=data | grep 'Get tiling data' | tee result.txt");
@@ -122,7 +122,7 @@ TEST_F(TestAttE2e, test_elementwise_gelu_003) {
   EXPECT_EQ(ret, 0);
   ASSERT_TRUE(FileExists(kTilingDataPath));
   ASSERT_TRUE(FileExists(kTilingFuncPath));
-  ret = std::system("sed -i 's|// TODO output can be modified by user|"
+  ret = std::system("sed -i 's|// TODO 用户可根据期望获取的数据，打印不同输出的值|"
                     "ATTLOGI(\"Get tiling data:get_ndb_size=%u, get_ndbt_size=%u, get_ND=%u, get_block_dim=%u\", tiling_data.get_ndb_size(), tiling_data.get_ndbt_size(), tiling_data.get_ND(), tiling_data.get_block_dim());|' ./test/sample/gen_data_st/exec_tiling_func.cpp");
   EXPECT_EQ(ret, 0);
   ASSERT_TRUE(FileExists(kInputJsonFile));
