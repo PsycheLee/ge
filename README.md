@@ -34,60 +34,70 @@ GE是CANN平台的图模式实现，所谓图模式，是一种神经网络模�
 GE支持源码编译，在源码编译前，请根据如下步骤完成相关环境准备。
 
 1. 获取CANN开发套件包。
+   
    请参见"[开放项目与CANN版本配套表](https://gitee.com/ascend/cann-community/blob/master/README.md#cannversionmap)"获取对应的CANN开发套件包`Ascend-cann-toolkit_<cann_version>_linux-<arch>.run`，CANN开发套件包支持的安装方式及操作系统请参见配套版本的[用户手册](https://hiascend.com/document/redirect/CannCommunityInstSoftware)。
    
-2. 安装依赖
-   以下所列为GE源码编译用到的依赖，其中GCC、CMake、Python的安装方法请参见配套版本的[用户手册](https://hiascend.com/document/redirect/CannCommunityInstSoftware)。
-  - GCC >= 7.3.0
+2. 安装依赖。
 
-  - CMake >= 3.14.0  (建议使用3.20.0版本)
+   以下所列为GE源码编译用到的依赖，其中GCC、Python的安装方法请参见配套版本的[用户手册](https://hiascend.com/document/redirect/CannCommunityInstSoftware)，选择安装场景后，参见“安装CANN > 安装依赖”章节进行相关依赖的安装。
 
-  - Python3 >= 3.7.5
-   
-    除了CANN开发套件包需要的依赖外，还需要额外安装coverage，并将Python3的bin路径添加到PATH环境变量中，命令示例如下：
-   
-    ```shell
-    pip3 install coverage
-    # 修改下面的PYTHON3_HOME为实际的PYTHON安装目录
-    export PATH=$PATH:$PYTHON3_HOME/bin
-    ```
+   - GCC >= 7.5.0
 
-  - ccache
-    compile cache为编译器缓存优化工具，用于加快二次编译速度。
-    
-    Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装。
-    
-    ```shell
-    sudo apt-get install ccache
-    ```
-    
-  - bash >= 5.1.16
-    由于测试用例开启了地址消毒，代码中执行system函数会触发低版本的bash被地址消毒检查出内存泄露。建议bash版本不低于5.1.16。
-    
-    Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装。
-    
-    ```shell
-    sudo apt-get install bash
-    ```
-    
-  - graph-easy (可选)
-    用于绘制简易的ASCII流程图，在日志中输出直观的图结构。
-    
-    Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装。
-    
-    ```shell
-    sudo apt-get install libgraph-easy-perl
-    ```
+   - Python3 >= 3.7.5
+
+     除了CANN开发套件包需要的Python依赖外，还需要额外安装coverage，并将Python3的bin路径添加到PATH环境变量中，命令示例如下：
+     
+     ```shell
+     pip3 install coverage
+     # 修改下面的PYTHON3_HOME为实际的PYTHON安装目录
+     export PATH=$PATH:$PYTHON3_HOME/bin
+     ```
+     
+   - CMake >= 3.14.0  (建议使用3.20.0版本)
+
+     ```shell
+     # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
+     sudo apt-get install cmake
+     ```
+     
+   - ccache
+     
+     compile cache为编译器缓存优化工具，用于加快二次编译速度。
+     
+     ```shell
+     # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
+     sudo apt-get install ccache
+     ```
+     
+   - bash >= 5.1.16
+     
+     由于测试用例开启了地址消毒，代码中执行system函数会触发低版本的bash被地址消毒检查出内存泄露。
+     
+     ```shell
+     # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
+     sudo apt-get install bash
+     ```
+     
+   - graph-easy（可选）
+     
+     用于绘制简易的ASCII流程图，在日志中输出直观的图结构。
+     
+     ```shell
+     # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
+     sudo apt-get install libgraph-easy-perl
+     ```
+
 3. 安装CANN开发套件包。
+
    执行安装命令时，请确保安装用户对软件包具有可执行权限。
-   
+
    - 使用默认路径安装
      ```shell
      ./Ascend-cann-toolkit_<cann_version>_linux-<arch>.run --install
      ```
      若使用root用户安装，安装完成后相关软件存储在`/usr/local/Ascend/ascend-toolkit/latest`路径下。
    若使用非root用户安装，安装完成后相关软件存储在`$HOME/Ascend/ascend-toolkit/latest`路径下。
-   
+
    - 指定路径安装
      ```bash
      ./Ascend-cann-toolkit_<cann_version>_linux-<arch>.run --install --install-path=${install_path}
@@ -102,7 +112,7 @@ cd cann-graph-engine
 git submodule init && git submodule update
 ```
 - ${tag_version}请替换为具体的标签名称，本源码仓与CANN版本的配套关系可参见"[开放项目与CANN版本配套表](https://gitee.com/ascend/cann-community/blob/master/README.md#cannversionmap)"。
-- GE源码编译依赖metadef仓中源码，`git submodule init && git submodule update`命令会将metadef仓中的源码下载到base/metadef目录下。
+- GE源码编译依赖[metadef](https://gitee.com/ascend/metadef)开放仓中源码，`git submodule init && git submodule update`命令会将metadef仓中的源码自动下载到base/metadef目录下。
 
 ## 配置环境变量<a name="env_set"></a>
 
@@ -204,13 +214,19 @@ rm -rf build_ut/ build_st/ output/ build/
 
 ## 回滚
 
-若您想回退安装的自定义`GE`软件包，恢复到安装`Ascend-cann-toolkit`后的状态，可执行如下命令。
+若您想回退安装的`CANN-graph-engine-linux.<arch>.run`软件包，可执行如下命令。
 
   ```shell
 ./CANN-graph-engine-linux.<arch>.run --rollback --install-path=${install_path}/ascend-toolkit
   ```
 
-请注意：执行时需要将上述命令中的软件包名称替换为实际自定义`GE`软件包名称。
+说明：
+
+1. 执行时需要将上述命令中的软件包名称替换为实际的自定义`CANN-graph-engine`软件包名称。
+
+2. 若连续多次安装了自定义`CANN-graph-engine`软件包，回退命令仅支持回退到前一次安装`CANN-graph-engine`软件包的状态，例如：
+
+   安装`CANN开发套件包Ascend-cann-toolkit` -> 安装`CANN-graph-engine自定义软件包1` -> 安装`CANN-graph-engine自定义软件包2`，然后执行回退命令，则仅支持回退到安装`CANN-graph-engine自定义软件包1`的状态。
 
 ## GE关键技术介绍
 
@@ -232,7 +248,12 @@ rm -rf build_ut/ build_st/ output/ build/
 2. 提交PR时，请按照PR模板仔细填写本次PR的业务背景、目的、方案等信息。
 3. 若您的修改不是简单的bug修复，而是涉及到新增特性、新增接口、新增配置参数或者修改代码流程等，请务必先通过Issue进行方案讨论，以避免您的代码被拒绝合入。若您不确定本次修改是否可被归为“简单的bug修复”，亦可通过提交Issue进行方案讨论。
 
+## 许可证
+
+[CANN Open Software License Agreement Version 1.0](LICENSE)
+
 ## 附录
+
 ### CLion配置<a name="clion_set"></a>
 若开发者使用IDE CLion编译源码并执行测试用例，编译执行前需要进行如配置：
 1. 在菜单栏选择“File -> Settings”，进入“Settings”配置页面。
@@ -271,7 +292,6 @@ GE源码编译依赖如下第三方库：
 | ------------- | ------------------------------------------------------------ |
 | abseil-cpp    | [Gitee](https://gitee.com/mirrors/abseil-cpp/repository/archive/20220623.1.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/abseil/abseil-cpp/archive/refs/tags/20220623.1.tar.gz) |
 | benchmark     | [Gitee](https://gitee.com/mirrors/benchmark/repository/archive/v1.5.5.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/google/benchmark/archive/v1.5.5.tar.gz) |
-| boost         | [Gitee](https://gitee.com/mirrors/boost/repository/archive/boost-1.82.0.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/boostorg/boost/archive/refs/tags/boost-1.82.0.tar.gz) |
 | cares         | [Gitee](https://gitee.com/mirrors/c-ares/repository/archive/cares-1_18_1.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/c-ares/c-ares/archive/refs/tags/cares-1_18_1.tar.gz) |
 | nlohman json  | [Gitee](https://gitee.com/mirrors/JSON-for-Modern-CPP/repository/archive/v3.11.2.zip)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/nlohmann/json/releases/download/v3.11.2/include.zip) |
 | gtest         | [Gitee](https://gitee.com/mirrors/googletest/repository/archive/release-1.11.0.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/google/googletest/archive/release-1.11.0.tar.gz) |
@@ -281,7 +301,6 @@ GE源码编译依赖如下第三方库：
 | protobuf      | [Gitee](https://gitee.com/mirrors/protobuf_source/repository/archive/v3.13.0.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/protocolbuffers/protobuf/archive/v3.13.0.tar.gz) |
 | pybind11      | [Gitee](https://gitee.com/mirrors/pybind11/repository/archive/v2.10.3.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/pybind/pybind11/archive/refs/tags/v2.10.3.tar.gz) |
 | re2           | [Gitee](https://gitee.com/mirrors/re2/repository/archive/2021-11-01.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/google/re2/archive/refs/tags/2021-11-01.tar.gz) |
-| symengine     | [Gitee](https://gitee.com/mirrors/SymEngine/repository/archive/v0.10.1.zip)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/symengine/symengine/archive/refs/tags/v0.10.1.zip) |
 | zlib          | [Gitee](https://gitee.com/mirrors/zlib/repository/archive/v1.2.13.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/madler/zlib/archive/refs/tags/v1.2.13.tar.gz) |
 
 第三方库下载到本地后，请按照如下目录结构存放，压缩包也请按照如下所示命名：
@@ -293,8 +312,6 @@ GE源码编译依赖如下第三方库：
       │   └── abseil-cpp-20220623.1.tar.gz
       ├── benchmark
       │   └── v1.5.5.tar.gz
-      ├── boost
-      │   └── boost_1_82_0.tar.gz
       ├── cares
       │   └── c-ares-cares-1_18_1.tar.gz
       ├── ge_gtest
@@ -314,8 +331,7 @@ GE源码编译依赖如下第三方库：
       │   └── v2.10.3.tar.gz
       ├── re2
       │   └── re2-2021-11-01.tar.gz
-      ├── symengine
-      │   └── v0.10.1.zip
       └── zlib
           └── zlib-v1.2.13.tar.gz
   ```
+
