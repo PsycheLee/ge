@@ -34,7 +34,7 @@ const std::map<HardwareDef, std::string> g_hardware_name_map = {
 };
 
 const std::map<std::string, std::string> core_memsize_map = {
-  {"UB_size", "UB"},
+  {"ub_size", "UB"},
   {"hbm_size", "HBM"},
   {"l1_size", "L1"},
   {"l2_size", "L2"},

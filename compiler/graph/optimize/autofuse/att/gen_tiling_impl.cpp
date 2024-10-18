@@ -21,7 +21,8 @@
 #include "gen_model_info/gen_model_info.h"
 #include "tiling_code_generator.h"
 namespace att {
-bool GenTilingImpl(const std::vector<ge::AscGraph> &graphs, std::map<std::string, std::string> &options) {
+bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &graphs,
+                   std::map<std::string, std::string> &options) {
   try {
     ATTLOGI("Gen tiling for total [%zu] graphs.", graphs.size());
     if (graphs.empty()) {
@@ -52,7 +53,7 @@ bool GenTilingImpl(const std::vector<ge::AscGraph> &graphs, std::map<std::string
       generator_config.gen_extra_infos = true;
     }
     TilingCodeGenerator generator;
-    if (generator.GenTilingCode(model_info_list, generator_config) != SUCCESS) {
+    if (generator.GenTilingCode(op_name, model_info_list, generator_config) != SUCCESS) {
       ATTLOGE_NO_RETURN("Get tiling func failed.");
       return false;
     }
@@ -63,8 +64,8 @@ bool GenTilingImpl(const std::vector<ge::AscGraph> &graphs, std::map<std::string
   }
 }
 
-bool GenTilingImplAutoFuse(const std::vector<ge::AscGraph> &graphs, std::map<std::string, std::string> &options,
-                           std::string &tiling_func) {
+bool GenTilingImplAutoFuse(const std::string &op_name, const std::vector<ge::AscGraph> &graphs,
+                           std::map<std::string, std::string> &options, std::string &tiling_func) {
   try {
     ATTLOGI("Gen tiling for total [%zu] graphs.", graphs.size());
     if (graphs.empty()) {
@@ -86,7 +87,7 @@ bool GenTilingImplAutoFuse(const std::vector<ge::AscGraph> &graphs, std::map<std
     generator_config.gen_extra_infos = false;
     std::map<std::string, std::string> tiling_res;
     TilingCodeGenerator generator;
-    if ((generator.GenTilingCode(model_info_list, generator_config, tiling_res) != SUCCESS) ||
+    if ((generator.GenTilingCode(op_name, model_info_list, generator_config, tiling_res) != SUCCESS) ||
         (tiling_res.find(kTilingFuncIdentify) == tiling_res.end())) {
       ATTLOGE_NO_RETURN("Get tiling func failed.");
       return false;

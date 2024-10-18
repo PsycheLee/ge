@@ -30,7 +30,7 @@
 namespace att {
 class TilingCodeGenImpl {
  public:
-  TilingCodeGenImpl(const TilingCodeGenConfig &config, const TilingModelInfo &tiling_model_info);
+  TilingCodeGenImpl(const std::string &op_name, const TilingCodeGenConfig &config, const TilingModelInfo &tiling_model_info);
   Status GenTiling(std::map<std::string, std::string> &tiling_res);
 
  protected:
@@ -43,6 +43,7 @@ class TilingCodeGenImpl {
   void GenImplPtr();
   CodePrinter tiling_data_;
   CodePrinter tiling_func_;
+  std::string op_name_;
   std::string output_path_;
   TilingCodeGenConfig config_;
   ExtraInfoConfig extra_info_config_;

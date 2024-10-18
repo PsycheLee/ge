@@ -25,8 +25,10 @@
 #include "tiling_data_gen/tiling_data_generator.h"
 
 namespace att {
-TilingCodeGenImpl::TilingCodeGenImpl(const TilingCodeGenConfig &config, const TilingModelInfo &tiling_model_info)
-    : config_(config),
+TilingCodeGenImpl::TilingCodeGenImpl(const std::string &op_name, const TilingCodeGenConfig &config,
+                                     const TilingModelInfo &tiling_model_info)
+    : op_name_(op_name),
+      config_(config),
       tiling_data_manager_(tiling_model_info, extra_info_config_),
       extra_info_generator_(extra_info_config_, tiling_model_info, tiling_data_manager_),
       tiling_model_info_(tiling_model_info) {
@@ -189,10 +191,11 @@ void TilingCodeGenImpl::GenTilingDataHead() {
 }
 
 void TilingCodeGenImpl::GenTilingDataTail() {
+  tiling_data_.AddLine("REGISTER_TILING_DATA_CLASS(" + op_name_ + ", " + config_.tiling_data_type_name + ")");
   if (config_.with_tiling_ctx) {
     tiling_data_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
                          " &tiling_data, gert::TilingContext *context, int32_t tilingCaseId = -1);");
-    tiling_data_.AddLine("static ge::graphStatus GetCtxTiling(gert::TilingContext *context);");
+    tiling_data_.AddLine("ge::graphStatus GetCtxTiling(gert::TilingContext *context);");
   } else {
     tiling_data_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
                          " &tiling_data, int32_t tilingCaseId = -1);");
@@ -444,8 +447,9 @@ void TilingCodeGenImpl::GenEntrance() {
     tiling_func_.AddLine("  if (ret != true) {");
     tiling_func_.AddLine("    return ret;");
     tiling_func_.AddLine("  }");
-    tiling_func_.AddLine("  SetAxisSize(tiling_data.get_tiling_key(), tiling_data, context);");
-    tiling_func_.AddLine("  switch(tilingCaseId) {");
+    tiling_func_.AddLine("  uint32_t cur_tiling_key = tiling_data.get_tiling_key();");
+    tiling_func_.AddLine("  SetAxisSize(cur_tiling_key, tiling_data, context);");
+    tiling_func_.AddLine("  switch(cur_tiling_key) {");
     for (const auto &model_info : tiling_model_info_) {
       auto tiling_id_str = std::to_string(model_info.tiling_case_id);
       tiling_func_.AddLine(std::string("    case ") + tiling_id_str + std::string("u:"));
@@ -552,7 +556,11 @@ void TilingCodeGenImpl::GenPostTiling() {
   tiling_func_.AddLine("bool PostTiling(" + config_.tiling_data_type_name +
                        " &tiling_data, gert::TilingContext *context) {");
   tiling_func_.AddLine("// 用户可以自定义函数以修改tiling_data数据与回填的tiling数据");
-  tiling_func_.AddLine("/*");
+
+  tiling_func_.AddLine("  int64_t workspaceSize = 0;");
+  tiling_func_.AddLine("  int64_t RESERVED_WORKSPACE_SIZE_910B = 16 * 1024 * 1024;");
+  tiling_func_.AddLine("  int64_t context->SetTilingKey(tiling_data.get_tiling_key());");
+
   tiling_func_.AddLine(
       "  tiling_data.SaveToBuffer(context->GetRawTilingData()->GetData(), "
       "context->GetRawTilingData()->GetCapacity());");
@@ -560,14 +568,13 @@ void TilingCodeGenImpl::GenPostTiling() {
   tiling_func_.AddLine("  size_t* currentWorkSpace = context->GetWorkSpaceSize(1);");
   tiling_func_.AddLine("  size_t sysWorkSpace = RESERVED_WORKSPACE_SIZE_910B;");
   tiling_func_.AddLine("  currentWorkSpace[0] = workspaceSize + sysWorkspaceSize;");
-  tiling_func_.AddLine("*/");
   tiling_func_.AddLine("  return true;");
   tiling_func_.AddLine("}");
   tiling_func_.AddLine("");
 }
 
 void TilingCodeGenImpl::GenCtxTiling() {
-  tiling_func_.AddLine("static ge::graphStatus GetCtxTiling(gert::TilingContext *context) {");
+  tiling_func_.AddLine("ge::graphStatus GetCtxTiling(gert::TilingContext *context) {");
   tiling_func_.AddLine("  " + config_.tiling_data_type_name + " tiling_data;");
   tiling_func_.AddLine("  if (PreTiling(tiling_data, context) != true) {");
   tiling_func_.AddLine("    return ge::GRAPH_FAILED;");

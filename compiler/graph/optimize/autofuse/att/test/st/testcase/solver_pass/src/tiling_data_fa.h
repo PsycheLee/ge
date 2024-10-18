@@ -240,8 +240,9 @@ BEGIN_TILING_DATA_DEF(TilingData)
 
 
 END_TILING_DATA_DEF
+REGISTER_TILING_DATA_CLASS(OpTest, TilingData)
 bool GetTiling(TilingData &tiling_data, gert::TilingContext *context, int32_t tilingCaseId = -1);
-static ge::graphStatus GetCtxTiling(gert::TilingContext *context);
+ge::graphStatus GetCtxTiling(gert::TilingContext *context);
 } // namespace optiling
 #endif
 

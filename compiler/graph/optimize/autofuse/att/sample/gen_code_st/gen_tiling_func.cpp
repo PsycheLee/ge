@@ -57,6 +57,7 @@ int ParseInputArgs(int32_t argc, char *argv[], std::string &output_path, std::st
 }
 
 int main(int32_t argc, char *argv[]) {
+  std::string op_name = "OpTest";
   ST_ASSERT_TRUE(argc <= kWithCtxArgsSize, "Get argc[%d] is invalid, valid range is [0, 3].", argc);
   // user graph define
   std::vector<ge::AscGraph> graphs;
@@ -76,7 +77,7 @@ int main(int32_t argc, char *argv[]) {
   ST_ASSERT_TRUE(size != 0,
                  "Please implement the Ascend graph construction first, then proceed with the gen code compilation.");
   // gen tiling code
-  ST_ASSERT_TRUE(GenTilingImpl(graphs, options), "Gen tiling implement failed.");
+  ST_ASSERT_TRUE(GenTilingImpl(op_name, graphs, options), "Gen tiling implement failed.");
   ATTLOGI("Gen tiling implement successfully.\n");
   if (tiling_entrance == kTilingDataEntrance) {
     ST_ASSERT_SUCCESS(GenExecTilingUtils::GenInputJson(graphs, output_path), "Gen input json failed, output_path[%s].",

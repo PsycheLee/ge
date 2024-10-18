@@ -26,6 +26,7 @@ class CheckInputST : public ::testing::Test {
 TEST_F(CheckInputST, st_test_check_input) {
   std::vector<ge::AscGraph> graphs;
   std::string json_info;
+  std::string op_name = "OpTest";
   TilingModelInfo model_info_list;
   TilingCodeGenConfig config;
   TilingCodeGenerator generator;
@@ -50,7 +51,7 @@ TEST_F(CheckInputST, st_test_check_input) {
   config.with_tiling_ctx= true;
   config.tiling_data_type_name = "TilingData";
 
-  auto ret = generator.GenTilingCode(model_info_list, config);
+  auto ret = generator.GenTilingCode(op_name, model_info_list, config);
   EXPECT_EQ(ret, SUCCESS);
 }
 

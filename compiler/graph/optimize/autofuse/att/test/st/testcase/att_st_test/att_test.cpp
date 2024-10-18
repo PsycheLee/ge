@@ -33,6 +33,7 @@ TEST_F(TestAtt, test_generator)
 {
   TilingModelInfo modelInfos;
   auto model_info = GetMatmulL2TileInfo();
+  auto op_name = "OpTest";
   modelInfos.emplace_back(model_info);
   modelInfos.emplace_back(model_info_);
   TilingCodeGenConfig config;
@@ -41,7 +42,7 @@ TEST_F(TestAtt, test_generator)
   config.gen_extra_infos = true;
   config.tiling_data_type_name = "MMTilingData";
   TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(modelInfos, config), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
   
   auto ret = std::system("cp ../test/st/testcase/tiling_func_main.cpp ./ -f");
   ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
@@ -59,6 +60,7 @@ TEST_F(TestAtt, test_generator_with_tiling_ctx)
 {
   TilingModelInfo modelInfos;
   auto model_info = GetMatmulL2TileInfo();
+  auto op_name = "OpTest";
   modelInfos.emplace_back(model_info);
   modelInfos.emplace_back(model_info_);
   TilingCodeGenConfig config;
@@ -68,13 +70,14 @@ TEST_F(TestAtt, test_generator_with_tiling_ctx)
   config.with_tiling_ctx= true;
   config.tiling_data_type_name = "MMTilingData";
   TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(modelInfos, config), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
 }
 
 TEST_F(TestAtt, test_ceiling_generator)
 {
   TilingModelInfo modelInfos;
   auto model_info = CreateCeilingModel();
+  auto op_name = "OpTest";
   modelInfos.emplace_back(model_info);
   TilingCodeGenConfig config;
   config.path = "./";
@@ -82,7 +85,7 @@ TEST_F(TestAtt, test_ceiling_generator)
   config.gen_extra_infos = true;
   config.tiling_data_type_name = "CeilingTilingData";
   TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(modelInfos, config), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
   auto ret = std::system("cp ../test/st/testcase/tiling_func_ceiling.cpp ./ -f");
   ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
   ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");

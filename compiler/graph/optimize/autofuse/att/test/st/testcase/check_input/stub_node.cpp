@@ -48,8 +48,27 @@ ComputeNodeFaker &ComputeNodeFaker::OutputNames(vector<std::string> names) {
   return *this;
 }
 
-bool GetContextHolder(gert::KernelContextHolder &context_holder, std::vector<ge::GeShape> input_shapes,
-                      std::vector<ge::Format> input_formats, std::vector<ge::DataType> input_datatypes) {
+void SetSpaceRegistry(int64_t head_num_val) {
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  gert::OpImplKernelRegistry::OpImplFunctions funcs;
+  funcs.max_tiling_data_size = 100;
+  funcs.host_inputs = 1;
+  funcs.tiling_dependency = 1;
+  funcs.tiling_dependency_placements = 1;
+  funcs.unique_private_attrs.insert("test");
+  ge::AscendString head_num("head_num");
+  funcs.private_attrs.emplace_back("test", ge::AnyValue::CreateFrom<int64_t>(10));
+  funcs.private_attrs.emplace_back(head_num, ge::AnyValue::CreateFrom<int64_t>(head_num_val));
+  registry_holder->AddTypesToImpl("Bar", funcs);
+  space_registry->AddRegistry(registry_holder);
+  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+}
+
+bool GetContextHolder(gert::KernelContextHolder &context_holder, int64_t head_num_val,
+                      std::vector<ge::GeShape> input_shapes, std::vector<ge::Format> input_formats,
+                      std::vector<ge::DataType> input_datatypes) {
+  SetSpaceRegistry(head_num_val);
   uint64_t input_num = input_shapes.size();
   if (input_num != input_formats.size() || input_num != input_datatypes.size()) {
     return false;
@@ -63,16 +82,8 @@ bool GetContextHolder(gert::KernelContextHolder &context_holder, std::vector<ge:
   std::string op_compile_info_json = "{}";
   fe::PlatFormInfos platform_infos;
   auto builder = gert::TilingContextBuilder();
-  auto foo_node = ComputeNodeFaker()
-                      .NameAndType("foo", "Foo")
-                      .IoNum(1, input_num)
-                      .InputNames({"x"})
-                      .Build();
-  auto bar_node = ComputeNodeFaker()
-                      .NameAndType("bar", "Bar")
-                      .IoNum(input_num, 1)
-                      .InputNames(names)
-                      .Build();
+  auto foo_node = ComputeNodeFaker().NameAndType("foo", "Foo").IoNum(1, input_num).InputNames({"x"}).Build();
+  auto bar_node = ComputeNodeFaker().NameAndType("bar", "Bar").IoNum(input_num, 1).InputNames(names).Build();
   ge::OpDescPtr op_desc = bar_node->GetOpDesc();
   ge::GeTensorDesc tensor_desc(ge::GeShape({1}));
   op_desc->AddOutputDesc("z", tensor_desc);

@@ -22,9 +22,10 @@
 #include "tiling_data_gen/tiling_data_generator.h"
 namespace att {
 
-Status TilingCodeGenerator::GenTilingCode(const TilingModelInfo &model_infos, const TilingCodeGenConfig &config) {
+Status TilingCodeGenerator::GenTilingCode(const std::string &op_type, const TilingModelInfo &model_infos,
+                                          const TilingCodeGenConfig &config) {
   std::map<std::string, std::string> tiling_res;
-  if (GenTilingCode(model_infos, config, tiling_res) != SUCCESS) {
+  if (GenTilingCode(op_type, model_infos, config, tiling_res) != SUCCESS) {
     ATTLOGE(FAILED, "Gen tiling impl code failed.");
     return FAILED;
   }
@@ -47,18 +48,17 @@ Status TilingCodeGenerator::GenTilingCode(const TilingModelInfo &model_infos, co
   return SUCCESS;
 }
 
-Status TilingCodeGenerator::GenTilingCode(const TilingModelInfo &model_infos, const TilingCodeGenConfig &config,
+Status TilingCodeGenerator::GenTilingCode(const std::string &op_type, const TilingModelInfo &model_infos,
+                                          const TilingCodeGenConfig &config,
                                           std::map<std::string, std::string> &tiling_res) {
   ATTLOGI("Start to gen tiling code.");
-  TilingCodeGenImplPtr impl = CreateTilingCodeGenImpl(config, model_infos);
+  TilingCodeGenImplPtr impl = CreateTilingCodeGenImpl(op_type, config, model_infos);
   if (impl == nullptr) {
-    ATTLOGE(FAILED, "Create tiling code gen impl failed, type[%d].",
-      static_cast<int32_t>(config.type));
+    ATTLOGE(FAILED, "Create tiling code gen impl failed, type[%d].", static_cast<int32_t>(config.type));
     return FAILED;
   }
   if (impl->GenTiling(tiling_res) != SUCCESS) {
-    ATTLOGE(FAILED, "Gen tiling code impl failed, type[%d].",
-      static_cast<int32_t>(config.type));
+    ATTLOGE(FAILED, "Gen tiling code impl failed, type[%d].", static_cast<int32_t>(config.type));
     return FAILED;
   }
   if (tiling_res.find(kTilingFuncIdentify) == tiling_res.end()) {
@@ -68,25 +68,27 @@ Status TilingCodeGenerator::GenTilingCode(const TilingModelInfo &model_infos, co
   return SUCCESS;
 }
 
-TilingCodeGenImplPtr TilingCodeGenerator::CreateTilingCodeGenImpl(const TilingCodeGenConfig &config,
+TilingCodeGenImplPtr TilingCodeGenerator::CreateTilingCodeGenImpl(const std::string &op_name,
+                                                                  const TilingCodeGenConfig &config,
                                                                   const TilingModelInfo &model_infos) {
   TilingCodeGenImplPtr impl;
   if (config.type == TilingImplType::HIGH_PERF) {
-    impl = std::shared_ptr<HighPerfTilingCodeGenImpl>(MakeShared<HighPerfTilingCodeGenImpl>(config, model_infos));
+    impl = std::shared_ptr<HighPerfTilingCodeGenImpl>(MakeShared<HighPerfTilingCodeGenImpl>(op_name, config, model_infos));
   }
   return impl;
 }
-} // namespace att
+}  // namespace att
 
 // just for compile task, delete after
-#if !defined (RUN_TEST)
-int32_t main(int32_t argc, char* argv[]) {
+#if !defined(RUN_TEST)
+int32_t main(int32_t argc, char *argv[]) {
   (void)argc;
   (void)argv;
+  std::string op_name = "OpTest";
   att::TilingModelInfo model_infos;
   att::TilingCodeGenConfig config;
   att::TilingCodeGenerator tiling_code_generator;
-  (void)tiling_code_generator.GenTilingCode(model_infos, config);
+  (void)tiling_code_generator.GenTilingCode(op_name, model_infos, config);
   return 0;
 }
 #endif

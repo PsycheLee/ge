@@ -24,11 +24,13 @@
 namespace att {
 class TilingCodeGenerator {
  public:
-  Status GenTilingCode(const TilingModelInfo &model_infos, const TilingCodeGenConfig &config,
-                       std::map<std::string, std::string> &tiling_res);
-  Status GenTilingCode(const TilingModelInfo &model_infos, const TilingCodeGenConfig &config);
-  protected:
-  virtual TilingCodeGenImplPtr CreateTilingCodeGenImpl(const TilingCodeGenConfig &config,
+  Status GenTilingCode(const std::string &op_type, const TilingModelInfo &model_infos,
+                       const TilingCodeGenConfig &config, std::map<std::string, std::string> &tiling_res);
+  Status GenTilingCode(const std::string &op_type, const TilingModelInfo &model_infos,
+                       const TilingCodeGenConfig &config);
+
+ protected:
+  virtual TilingCodeGenImplPtr CreateTilingCodeGenImpl(const std::string &op_name, const TilingCodeGenConfig &config,
                                                        const TilingModelInfo &model_infos);
 };
 }  // namespace att

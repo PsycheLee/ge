@@ -2249,15 +2249,15 @@ class TilingCase0Impl : public TilingCaseImpl {
   }
  private:
   void SetBUF0(TilingData &tiling_data) {
-    const auto s1tt_size = tiling_data.get_s1tt_size();
     const auto s2t_size = tiling_data.get_s2t_size();
+    const auto s1tt_size = tiling_data.get_s1tt_size();
     tiling_data.set_BUF0((2 * s1tt_size * s2t_size));
   }
 
   void SetBUF1(TilingData &tiling_data) {
     const auto s1tt2_size = tiling_data.get_s1tt2_size();
-    const auto s2t_size = tiling_data.get_s2t_size();
     const auto s1tt_size = tiling_data.get_s1tt_size();
+    const auto s2t_size = tiling_data.get_s2t_size();
     const auto D = tiling_data.get_D();
     tiling_data.set_BUF1(Max((4 * s1tt_size * s2t_size), (4 * D * s1tt2_size)));
   }
@@ -2275,8 +2275,8 @@ class TilingCase0Impl : public TilingCaseImpl {
   }
 
   void SetBUF4(TilingData &tiling_data) {
-    const auto BL = tiling_data.get_BL();
     const auto s1t_size = tiling_data.get_s1t_size();
+    const auto BL = tiling_data.get_BL();
     tiling_data.set_BUF4((4 * BL * s1t_size));
   }
 
@@ -2330,9 +2330,9 @@ class TilingCase0Impl : public TilingCaseImpl {
 
   void Setgm_size(TilingData &tiling_data) {
     const auto D = tiling_data.get_D();
-    const auto s2t_size = tiling_data.get_s2t_size();
-    const auto s1tt2_size = tiling_data.get_s1tt2_size();
     const auto s1t_size = tiling_data.get_s1t_size();
+    const auto s1tt2_size = tiling_data.get_s1tt2_size();
+    const auto s2t_size = tiling_data.get_s2t_size();
     tiling_data.set_gm_size(((12 * s1t_size * s2t_size) + (8 * D * s1t_size) + (8 * D * s1tt2_size)));
   }
 
@@ -2703,8 +2703,9 @@ bool GetTiling(TilingData &tiling_data, gert::TilingContext *context, int32_t ti
   if (ret != true) {
     return ret;
   }
-  SetAxisSize(tiling_data.get_tiling_key(), tiling_data, context);
-  switch(tilingCaseId) {
+  uint32_t cur_tiling_key = tiling_data.get_tiling_key();
+  SetAxisSize(cur_tiling_key, tiling_data, context);
+  switch(cur_tiling_key) {
     case 0u:
       AssignAttAndOutputSize0(tiling_data, context);
       break;
@@ -2725,7 +2726,9 @@ bool CheckPlatformInfo(gert::TilingContext *context) {
   auto aicNum = ascendcPlatform.GetCoreNumAic();
   uint64_t hbm_size;
   ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::HBM, hbm_size);
-  if ((aivNum == 0) || (aicNum == 0) || (hbm_size == 0)) {
+  uint64_t ub_size;
+  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);
+  if ((aivNum == 0) || (aicNum == 0) || (hbm_size == 0) || (ub_size == 0)) {
     ATT_LOG("platform info get failed!");
     return false;
   }
@@ -2743,22 +2746,26 @@ bool PreTiling(TilingData &tiling_data, gert::TilingContext *context) {
   uint64_t hbm_size;
   ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::HBM, hbm_size);
   tiling_data.set_hbm_size(hbm_size);
+  uint64_t ub_size;
+  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);
+  tiling_data.set_ub_size(ub_size);
   return true;
 }
 
 bool PostTiling(TilingData &tiling_data, gert::TilingContext *context) {
 // 用户可以自定义函数以修改tiling_data数据与回填的tiling数据
-/*
+  int64_t workspaceSize = 0;
+  int64_t RESERVED_WORKSPACE_SIZE_910B = 16 * 1024 * 1024;
+  int64_t context->SetTilingKey(tiling_data.get_tiling_key());
   tiling_data.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
   context->GetRawTilingData()->SetDataSize(tiling_data.GetDataSize());
   size_t* currentWorkSpace = context->GetWorkSpaceSize(1);
   size_t sysWorkSpace = RESERVED_WORKSPACE_SIZE_910B;
   currentWorkSpace[0] = workspaceSize + sysWorkspaceSize;
-*/
   return true;
 }
 
-static ge::graphStatus GetCtxTiling(gert::TilingContext *context) {
+ge::graphStatus GetCtxTiling(gert::TilingContext *context) {
   TilingData tiling_data;
   if (PreTiling(tiling_data, context) != true) {
     return ge::GRAPH_FAILED;

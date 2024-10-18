@@ -27,6 +27,7 @@ enum class TilingImplType {
 struct TilingCodeGenConfig {
     TilingImplType type;
     std::string path;
+    std::string op_name;
     std::string tiling_data_type_name{"TilingData"};
     bool gen_extra_infos{false};
     bool gen_tiling_data{true};

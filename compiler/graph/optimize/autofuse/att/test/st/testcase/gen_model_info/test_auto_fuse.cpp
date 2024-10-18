@@ -264,14 +264,15 @@ TEST_F(TestAutoFuse, case0)
   options.emplace(kTilingDataTypeName, "NpuKernel0TilingData");
   options.emplace(kOutputFilePath, kDefaultFilePath);
   std::string tiling_func;
-  auto res = GenTilingImplAutoFuse(graphs, options, tiling_func);
+  std::string op_name = "OpTest";
+  auto res = GenTilingImplAutoFuse(op_name, graphs, options, tiling_func);
   std::ofstream oss;
   oss.open("autofuse_tiling_func.cpp", std::ios::out);
   oss << tiling_func;
   oss.close();
   EXPECT_EQ(res, true);
   options.emplace(kGenTilingDataDef, "1");
-  res = GenTilingImpl(graphs, options);
+  res = GenTilingImpl(op_name, graphs, options);
   EXPECT_EQ(res, true);
   auto ret = std::system("cp ../test/st/testcase/tiling_func_main_auto_fuse.cpp ./ -f");
   ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");

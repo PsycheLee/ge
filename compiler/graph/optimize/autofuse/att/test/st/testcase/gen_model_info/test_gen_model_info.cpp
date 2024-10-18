@@ -33,6 +33,7 @@ TEST_F(TestGenModelInfo, case0)
 {
   std::vector<ge::AscGraph> graphs;
   std::string json_info;
+  std::string op_name = "OpTest";
   std::vector<att::ModelInfo> model_info_list;
 
   ge::AscGraph graph("graph");
@@ -49,7 +50,7 @@ TEST_F(TestGenModelInfo, case0)
   config.type = TilingImplType::HIGH_PERF;
   config.gen_extra_infos = true;
   TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(model_info_list, config), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, model_info_list, config), SUCCESS);
 
   auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
   ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
@@ -66,6 +67,7 @@ TEST_F(TestGenModelInfo, case0_gen_tiling_impl)
 {
   std::vector<ge::AscGraph> graphs;
   std::string json_info;
+  std::string op_name = "OpTest";
   std::vector<att::ModelInfo> model_info_list;
 
   ge::AscGraph graph("graph");
@@ -74,7 +76,7 @@ TEST_F(TestGenModelInfo, case0_gen_tiling_impl)
   FaAfterQueBufAlloc(graph);
   graphs.emplace_back(graph);
   std::map<std::string, std::string> options;
-  EXPECT_EQ(att::GenTilingImpl(graphs, options), true);
+  EXPECT_EQ(att::GenTilingImpl(op_name, graphs, options), true);
 
   auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
   ret = std::system("sed -i 's/TilingData/graphTilingData/g' tiling_func_main_fa.cpp");
@@ -109,6 +111,7 @@ TEST_F(TestGenModelInfo, case2_axes_tiling_data_gen)
 {
   std::vector<ge::AscGraph> graphs;
   std::string json_info;
+  std::string op_name = "OpTest";
   std::vector<att::ModelInfo> model_info_list;
   ge::AscGraph graph("graph");
   FaBeforeAutoFuse(graph);
@@ -125,7 +128,7 @@ TEST_F(TestGenModelInfo, case2_axes_tiling_data_gen)
   config.type = TilingImplType::HIGH_PERF;
   config.gen_extra_infos = true;
   TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(model_info_list, config), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, model_info_list, config), SUCCESS);
   auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
   EXPECT_EQ(ret, 0);
   ret = std::system("g++ tiling_func_main_fa.cpp tiling_func.cpp -I ./ -o tiling_func_main_fa");
@@ -137,6 +140,7 @@ TEST_F(TestGenModelInfo, test_with_ctx)
 {
   std::vector<ge::AscGraph> graphs;
   std::string json_info;
+  std::string op_name = "OpTest";
   std::vector<att::ModelInfo> model_info_list;
   ge::AscGraph graph("graph");
   FaBeforeAutoFuse(graph);
@@ -151,13 +155,14 @@ TEST_F(TestGenModelInfo, test_with_ctx)
   config.gen_extra_infos = true;
   config.with_tiling_ctx= true;
   TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(model_info_list, config), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, model_info_list, config), SUCCESS);
 }
 
 TEST_F(TestGenModelInfo, test_sketch_gen)
 {
   std::vector<ge::AscGraph> graphs;
   std::string json_info;
+  std::string op_name = "OpTest";
   std::vector<att::ModelInfo> model_info_list;
   ge::AscGraph graph("graph");
   FaBeforeAutoFuse(graph);

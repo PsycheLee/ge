@@ -31,6 +31,7 @@ class SelectModelST : public ::testing::Test {
 TEST_F(SelectModelST, st_test_select_model) {
   std::vector<ge::AscGraph> graphs;
   std::string json_info;
+  std::string op_name = "OpTest";
   TilingModelInfo model_info_list;
   TilingCodeGenConfig config;
   TilingCodeGenerator generator;
@@ -54,7 +55,7 @@ TEST_F(SelectModelST, st_test_select_model) {
   config.gen_extra_infos = true;
   config.tiling_data_type_name = "TilingData";
 
-  generator.GenTilingCode(model_info_list, config);
+  generator.GenTilingCode(op_name, model_info_list, config);
   std::system("cp ../test/st/testcase/tiling_func_select_main_fa.cpp ./ -f");
   std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
   std::system("cp -r ../test/st/testcase/stub/register ./ -f");

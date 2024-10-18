@@ -28,13 +28,14 @@ class TestSelectModel : public ::testing::Test {
     TilingCodeGenerator generator;
     model_info_ = CreateModelInfo();
     auto model_info = GetMatmulL2TileInfo();
+    auto op_name = "OpTest";
     modelInfos.emplace_back(model_info);
     modelInfos.emplace_back(model_info_);
     config.path = "./";
     config.type = TilingImplType::HIGH_PERF;
     config.gen_extra_infos = true;
     config.tiling_data_type_name = "MMTilingData";
-    generator.GenTilingCode(modelInfos, config);
+    generator.GenTilingCode(op_name, modelInfos, config);
     std::system("cp ../test/st/testcase/tiling_func_select_main.cpp ./ -f");
     std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
     std::system("cp -r ../test/st/testcase/stub/register ./ -f");

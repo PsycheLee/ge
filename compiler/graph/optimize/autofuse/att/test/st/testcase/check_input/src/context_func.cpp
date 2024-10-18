@@ -12,6 +12,9 @@ class TilingData {
     uint32_t N;
     uint32_t S1;
     uint32_t S2;
+    uint32_t block_dim;
+    uint32_t ub_size;
+    uint32_t hbm_size;
     void set_B(uint32_t B_size) {B = B_size;}
     uint32_t get_B() {return B;}
     void set_BL(uint32_t BL_size) {BL = BL_size;}
@@ -26,9 +29,15 @@ class TilingData {
     uint32_t get_S1() {return S1;}
     void set_S2(uint32_t S2_size) {S2 = S2_size;}
     uint32_t get_S2() {return S2;}
+    void set_block_dim(uint32_t block_num) {block_dim = block_num;}
+    uint32_t get_block_dim() {return block_dim;}
+    void set_ub_size(uint32_t ub) {ub_size = ub;}
+    uint32_t get_ub_size() {return ub_size;}
+    void set_hbm_size(uint32_t hbm) {hbm_size = hbm;}
+    uint32_t get_hbm_size() {return hbm_size;}
 };
 
-bool TilingVarsValidCheck0(TilingData &tiling_data, gert::TilingContext *context) {
+bool CheckPlatformInfo(gert::TilingContext *context) {
   auto platformInfoPtr = context->GetPlatformInfo();
   if (platformInfoPtr == nullptr) {
     ATT_LOG("platformInfoPtr is nullptr!");
@@ -37,16 +46,35 @@ bool TilingVarsValidCheck0(TilingData &tiling_data, gert::TilingContext *context
   auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
   auto aivNum = ascendcPlatform.GetCoreNumAiv();
   auto aicNum = ascendcPlatform.GetCoreNumAic();
-  uint64_t ubSize;
-  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSize);
-  uint64_t l1Size;
-  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L1, l1Size);
-  uint64_t l0cSize;
-  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_C, l0cSize);
-  if ((aivNum == 0) || (aicNum == 0) || (ubSize == 0) || (l1Size == 0) || (l0cSize == 0)) {
+  uint64_t hbm_size;
+  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::HBM, hbm_size);
+  uint64_t ub_size;
+  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);
+  if ((aivNum == 0) || (aicNum == 0) || (hbm_size == 0) || (ub_size == 0)) {
     ATT_LOG("platform info get failed!");
     return false;
   }
+  return true;
+}
+
+bool PreTiling(TilingData &tiling_data, gert::TilingContext *context) {
+  if (!CheckPlatformInfo(context)) {
+    ATT_LOG("Check platforminfo failed!");
+    return false;
+  }
+  auto platformInfoPtr = context->GetPlatformInfo();
+  auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
+  tiling_data.set_block_dim(ascendcPlatform.GetCoreNumAiv());
+  uint64_t hbm_size;
+  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::HBM, hbm_size);
+  tiling_data.set_hbm_size(hbm_size);
+  uint64_t ub_size;
+  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);
+  tiling_data.set_ub_size(ub_size);
+  return true;
+}
+
+bool TilingAttrCheck0(gert::TilingContext *context) {
   auto attrs = context->GetAttrs();
   if (attrs == nullptr) {
     ATT_LOG("attrs is nullptr!");
@@ -60,31 +88,6 @@ bool TilingVarsValidCheck0(TilingData &tiling_data, gert::TilingContext *context
   int32_t head_num = *head_num_ptr;
   if ((head_num < 1) || (head_num > 10)) {
     ATT_LOG("(head_num < 1) || (head_num > 10), invalid optional att!");
-    return false;
-  }
-  std::cout << "3" << std::endl;
-  if ((tiling_data.get_B() < 1) || (tiling_data.get_B() > 100000)) {
-    ATT_LOG("(tiling_data.get_B() < 1) || (tiling_data.get_B() > 100000), invalid input var!");
-    return false;
-  }
-  if ((tiling_data.get_D() < 1) || (tiling_data.get_D() > 100000)) {
-    ATT_LOG("(tiling_data.get_D() < 1) || (tiling_data.get_D() > 100000), invalid input var!");
-    return false;
-  }
-  if ((tiling_data.get_G() < 1) || (tiling_data.get_G() > 100000)) {
-    ATT_LOG("(tiling_data.get_G() < 1) || (tiling_data.get_G() > 100000), invalid input var!");
-    return false;
-  }
-  if ((tiling_data.get_N() < 1) || (tiling_data.get_N() > 100000)) {
-    ATT_LOG("(tiling_data.get_N() < 1) || (tiling_data.get_N() > 100000), invalid input var!");
-    return false;
-  }
-  if ((tiling_data.get_S1() < 1) || (tiling_data.get_S1() > 100000)) {
-    ATT_LOG("(tiling_data.get_S1() < 1) || (tiling_data.get_S1() > 100000), invalid input var!");
-    return false;
-  }
-  if ((tiling_data.get_S2() < 1) || (tiling_data.get_S2() > 100000)) {
-    ATT_LOG("(tiling_data.get_S2() < 1) || (tiling_data.get_S2() > 100000), invalid input var!");
     return false;
   }
   return true;
@@ -231,14 +234,45 @@ bool SetAxisSize0(TilingData& tilingData, gert::TilingContext *context) {
   return true;
 }
 
+bool TilingVarsValidCheck0(TilingData &tiling_data) {
+  if ((tiling_data.get_B() < 1) || (tiling_data.get_B() > 100000)) {
+    ATT_LOG("(tiling_data.get_B() < 1) || (tiling_data.get_B() > 100000), invalid input var!");
+    return false;
+  }
+  if ((tiling_data.get_D() < 1) || (tiling_data.get_D() > 100000)) {
+    ATT_LOG("(tiling_data.get_D() < 1) || (tiling_data.get_D() > 100000), invalid input var!");
+    return false;
+  }
+  if ((tiling_data.get_G() < 1) || (tiling_data.get_G() > 100000)) {
+    ATT_LOG("(tiling_data.get_G() < 1) || (tiling_data.get_G() > 100000), invalid input var!");
+    return false;
+  }
+  if ((tiling_data.get_N() < 1) || (tiling_data.get_N() > 100000)) {
+    ATT_LOG("(tiling_data.get_N() < 1) || (tiling_data.get_N() > 100000), invalid input var!");
+    return false;
+  }
+  if ((tiling_data.get_S1() < 1) || (tiling_data.get_S1() > 100000)) {
+    ATT_LOG("(tiling_data.get_S1() < 1) || (tiling_data.get_S1() > 100000), invalid input var!");
+    return false;
+  }
+  if ((tiling_data.get_S2() < 1) || (tiling_data.get_S2() > 100000)) {
+    ATT_LOG("(tiling_data.get_S2() < 1) || (tiling_data.get_S2() > 100000), invalid input var!");
+    return false;
+  }
+  return true;
+}
+
 bool CheckandSetInput(TilingData &tiling_data, gert::TilingContext *context, int32_t tilingCaseId) {
   switch (tilingCaseId) {
     case 0u:
       if (TilingInputVarsCheck0(context) != true) {
         return false;
       }
+      if (TilingAttrCheck0(context) != true) {
+        return false;
+      }
       SetAxisSize0(tiling_data, context);
-      if (TilingVarsValidCheck0(tiling_data, context) != true) {
+      if (TilingVarsValidCheck0(tiling_data) != true) {
         return false;
       }
       break;

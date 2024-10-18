@@ -31,6 +31,7 @@ file(GLOB SOURCES
     testcase/gen_model_info/pass/*.cpp
     testcase/gen_model_info/*.cpp
     testcase/ascir/*.cpp
+    testcase/check_input/*.cpp
     )
 
 add_executable(att_ut

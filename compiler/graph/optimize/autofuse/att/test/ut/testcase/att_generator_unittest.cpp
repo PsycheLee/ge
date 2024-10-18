@@ -33,11 +33,13 @@
 #include "solver_pass_manager/stub_model_info.h"
 #include <nlohmann/json.hpp>
 
+const std::string op_name = "OpTest";
+
 namespace att {
 class MockHighPerfTilingCodeGenImpl : public HighPerfTilingCodeGenImpl {
   public:
-    MockHighPerfTilingCodeGenImpl(const TilingCodeGenConfig &config, const TilingModelInfo &model_infos) :
-      HighPerfTilingCodeGenImpl(config, model_infos) {}
+    MockHighPerfTilingCodeGenImpl(const std::string &mock_op_name, const TilingCodeGenConfig &config, const TilingModelInfo &model_infos) :
+      HighPerfTilingCodeGenImpl(mock_op_name, config, model_infos) {}
   protected:
     Status GenTilingSolver(const ModelInfo &model_info) override {
       return FAILED;
@@ -46,10 +48,10 @@ class MockHighPerfTilingCodeGenImpl : public HighPerfTilingCodeGenImpl {
 
 class MockTilingCodeGenerator : public TilingCodeGenerator {
   protected:
-    TilingCodeGenImplPtr CreateTilingCodeGenImpl(
+    TilingCodeGenImplPtr CreateTilingCodeGenImpl(const std::string &mock_op_name, 
       const TilingCodeGenConfig &config, const TilingModelInfo &model_infos) override {
       std::shared_ptr<MockHighPerfTilingCodeGenImpl> impl =
-        std::make_shared<MockHighPerfTilingCodeGenImpl>(config, model_infos);
+        std::make_shared<MockHighPerfTilingCodeGenImpl>(mock_op_name, config, model_infos);
       return impl;
     }
 };
@@ -65,7 +67,7 @@ TEST(GeneratorUT, Normal) {
   config.type = TilingImplType::HIGH_PERF;
   config.gen_extra_infos = true;
   TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(modelInfos, config), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
   // compile failed, to solve
   // auto ret = std::system("cp ../test/ut/testcase/tiling_func_main.cpp ./ -f");
   // EXPECT_EQ(ret, 0);
@@ -87,7 +89,7 @@ TEST(GeneratorUT, GenWithTilingCTX) {
   config.gen_extra_infos = true;
   config.with_tiling_ctx = true;
   TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(modelInfos, config), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
 }
 
 TEST(GeneratorUT, GenWithTilingCTXAlignM) {
@@ -100,7 +102,7 @@ TEST(GeneratorUT, GenWithTilingCTXAlignM) {
   config.gen_extra_infos = true;
   config.with_tiling_ctx = true;
   TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(modelInfos, config), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
 }
 
 TEST(GeneratorUT, GenTilingSolverFail) {
@@ -111,7 +113,7 @@ TEST(GeneratorUT, GenTilingSolverFail) {
   config.path = "./";
   config.type = TilingImplType::HIGH_PERF;
   MockTilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(modelInfos, config), FAILED);
+  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), FAILED);
 }
 
 TEST(GeneratorUT, GenWithTilingCTXFail) {
@@ -123,7 +125,7 @@ TEST(GeneratorUT, GenWithTilingCTXFail) {
   config.type = TilingImplType::HIGH_PERF;
   config.with_tiling_ctx = true;
   MockTilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(modelInfos, config), FAILED);
+  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), FAILED);
 }
 
 TEST(GeneratorUT, GenWithTilingCTXFail2) {
@@ -136,7 +138,7 @@ TEST(GeneratorUT, GenWithTilingCTXFail2) {
   config.with_tiling_ctx = true;
   config.gen_extra_infos = true;
   MockTilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(modelInfos, config), FAILED);
+  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), FAILED);
 }
 
 
@@ -148,7 +150,7 @@ TEST(GeneratorUT, InvalidConfig) {
   config.path = "./";
   config.type = TilingImplType::MAX;
   TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(modelInfos, config), FAILED);
+  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), FAILED);
 }
 
 TEST(GeneratorUT, TestSymengine) {

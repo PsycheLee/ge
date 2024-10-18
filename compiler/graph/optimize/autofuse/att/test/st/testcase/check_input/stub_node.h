@@ -35,6 +35,7 @@ class ComputeNodeFaker {
   std::map<std::string, ge::AnyValue> attr_keys_to_value_;
 };
 
-bool GetContextHolder(gert::KernelContextHolder& context_holder, std::vector<ge::GeShape> input_shapes, std::vector<ge::Format> input_formats,
+void SetSpaceRegistry(int64_t head_num_val);
+bool GetContextHolder(gert::KernelContextHolder& context_holder, int64_t head_num_val, std::vector<ge::GeShape> input_shapes, std::vector<ge::Format> input_formats,
                                     std::vector<ge::DataType> input_datatypes);
 #endif
