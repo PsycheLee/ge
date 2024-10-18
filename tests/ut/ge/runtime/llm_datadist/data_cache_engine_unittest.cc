@@ -151,6 +151,45 @@ TEST_F(DataCacheEngineTest, CopyCache_C2C) {
   dst_value = std::vector<int32_t>(dst_tensor_base, dst_tensor_base + 4);
   expected = {0, 9, 10, 0};
   EXPECT_EQ(dst_value, expected);
+  cache_manager.Finalize();
+  cache_engine.Finalize();
+}
+
+TEST_F(DataCacheEngineTest, CopyCache_C2C_Big) {
+  CommEntityManager comm_entity_manager;
+  DataCacheEngine cache_engine;
+  cache_engine.SetCommEntityManager(&comm_entity_manager);
+  CacheManager cache_manager;
+  cache_engine.SetCacheManager(&cache_manager);
+  std::map<ge::AscendString, ge::AscendString> options;
+  // 4 * 64K
+  options[llm::LLM_OPTION_MEM_POOL_CONFIG] = "{\"memory_size\": 10000000}";
+  EXPECT_EQ(cache_engine.Initialize(options), ge::SUCCESS);
+
+  int64_t big_dim = 1024 * 1024 + 128;
+  CacheDesc src_cache_desc{};
+  src_cache_desc.num_tensors = 1;
+  src_cache_desc.placement = 1;
+  src_cache_desc.shape = {1, big_dim};
+  src_cache_desc.data_type = ge::DT_INT32;
+
+  CacheDesc dst_cache_desc = src_cache_desc;
+
+  Cache src_cache;
+  Cache dst_cache;
+  EXPECT_EQ(cache_engine.Allocate(src_cache_desc, {}, src_cache), ge::SUCCESS);
+  EXPECT_EQ(cache_engine.Allocate(dst_cache_desc, {}, dst_cache), ge::SUCCESS);
+
+  CopyCacheParam copy_cache_param{};
+  copy_cache_param.src_cache_id = src_cache.cache_id;
+  copy_cache_param.dst_cache_id = dst_cache.cache_id;
+
+  auto src_tensor_base = reinterpret_cast<int32_t *>(src_cache.per_device_tensor_addrs[0][0]);
+  auto dst_tensor_base = reinterpret_cast<int32_t *>(dst_cache.per_device_tensor_addrs[0][0]);
+  std::iota(src_tensor_base, src_tensor_base + big_dim, 0);
+  EXPECT_EQ(cache_engine.CopyCache(copy_cache_param), ge::SUCCESS);
+  EXPECT_EQ(memcmp(src_tensor_base, dst_tensor_base, 4 * big_dim), 0);
+  cache_manager.Finalize();
   cache_engine.Finalize();
 }
 
@@ -206,6 +245,7 @@ TEST_F(DataCacheEngineTest, CopyCache_B2B) {
   };
   std::vector<int32_t> dst_value(dst_tensor_base, dst_tensor_base + 4 * 4);
   EXPECT_EQ(dst_value, expected);
+  cache_manager.Finalize();
   cache_engine.Finalize();
 }
 

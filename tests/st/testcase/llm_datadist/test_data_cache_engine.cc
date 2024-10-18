@@ -397,4 +397,98 @@ TEST_F(DataCacheEngineSTest, PullDataCache_D2D_C2B_with_remaider) {
   std::vector<int32_t> actual(&pull_result[0], &pull_result[8]);
   EXPECT_EQ(actual, (std::vector<int32_t>{0, 0, 1, 2, 0, 0, 3, 4}));
 }
+
+TEST_F(DataCacheEngineSTest, CopyCache_C2C_Big) {
+  llm::CommEntityManager comm_entity_manager;
+  llm::DataCacheEngine cache_engine;
+  cache_engine.SetCommEntityManager(&comm_entity_manager);
+  llm::CacheManager cache_manager;
+  cache_engine.SetCacheManager(&cache_manager);
+  std::map<ge::AscendString, ge::AscendString> options;
+  // 4 * 64K
+  options[llm::LLM_OPTION_MEM_POOL_CONFIG] = "{\"memory_size\": 10000000}";
+  EXPECT_EQ(cache_engine.Initialize(options), ge::SUCCESS);
+
+  int64_t big_dim = 1024 * 1024 + 128;
+  llm::CacheDesc src_cache_desc{};
+  src_cache_desc.num_tensors = 1;
+  src_cache_desc.placement = 1;
+  src_cache_desc.shape = {1, big_dim};
+  src_cache_desc.data_type = ge::DT_INT32;
+
+  llm::CacheDesc dst_cache_desc = src_cache_desc;
+
+  llm::Cache src_cache;
+  llm::Cache dst_cache;
+  EXPECT_EQ(cache_engine.Allocate(src_cache_desc, {}, src_cache), ge::SUCCESS);
+  EXPECT_EQ(cache_engine.Allocate(dst_cache_desc, {}, dst_cache), ge::SUCCESS);
+
+  llm::CopyCacheParam copy_cache_param{};
+  copy_cache_param.src_cache_id = src_cache.cache_id;
+  copy_cache_param.dst_cache_id = dst_cache.cache_id;
+
+  auto src_tensor_base = reinterpret_cast<int32_t *>(src_cache.per_device_tensor_addrs[0][0]);
+  auto dst_tensor_base = reinterpret_cast<int32_t *>(dst_cache.per_device_tensor_addrs[0][0]);
+  std::iota(src_tensor_base, src_tensor_base + big_dim, 0);
+  EXPECT_EQ(cache_engine.CopyCache(copy_cache_param), ge::SUCCESS);
+  EXPECT_EQ(memcmp(src_tensor_base, dst_tensor_base, 4 * big_dim), 0);
+  cache_manager.Finalize();
+  cache_engine.Finalize();
+}
+
+TEST_F(DataCacheEngineSTest, CopyCache_B2B) {
+  llm::CommEntityManager comm_entity_manager;
+  llm::DataCacheEngine cache_engine;
+  cache_engine.SetCommEntityManager(&comm_entity_manager);
+  llm::CacheManager cache_manager;
+  cache_engine.SetCacheManager(&cache_manager);
+  std::map<ge::AscendString, ge::AscendString> options;
+  // 4 * 64K
+  options[llm::LLM_OPTION_MEM_POOL_CONFIG] = "{\"memory_size\": 10000000}";
+  EXPECT_EQ(cache_engine.Initialize(options), ge::SUCCESS);
+
+  llm::CacheDesc src_cache_desc{};
+  src_cache_desc.num_tensors = 4;
+  src_cache_desc.placement = 1;
+  src_cache_desc.shape = {128, 4};
+  src_cache_desc.data_type = ge::DT_INT32;
+  src_cache_desc.is_blocks = 1;
+
+
+  llm::CacheDesc dst_cache_desc = src_cache_desc;
+  dst_cache_desc.shape = {64, 4};
+
+  llm::Cache src_cache;
+  llm::Cache dst_cache;
+  llm::CacheKey src_cache_key;
+  src_cache_key.is_allocate_blocks = true;
+  llm::CacheKey dst_cache_key = src_cache_key;
+  dst_cache_key.req_id = 1;
+
+  EXPECT_EQ(cache_engine.Allocate(src_cache_desc, {src_cache_key}, src_cache), ge::SUCCESS);
+  EXPECT_EQ(cache_engine.Allocate(dst_cache_desc, {dst_cache_key}, dst_cache), ge::SUCCESS);
+
+  llm::CopyCacheParam copy_cache_param{};
+  copy_cache_param.src_cache_id = src_cache.cache_id;
+  copy_cache_param.dst_cache_id = dst_cache.cache_id;
+  copy_cache_param.copy_block_infos.emplace_back(2, 1);
+  copy_cache_param.copy_block_infos.emplace_back(3, 2);
+  copy_cache_param.copy_block_infos.emplace_back(4, 0);
+  copy_cache_param.copy_block_infos.emplace_back(0, 3);
+
+  auto src_tensor_base = reinterpret_cast<int32_t *>(src_cache.per_device_tensor_addrs[0][0]);
+  auto dst_tensor_base = reinterpret_cast<int32_t *>(dst_cache.per_device_tensor_addrs[0][0]);
+  std::iota(src_tensor_base, src_tensor_base + 4 * 128, 0);
+  EXPECT_EQ(cache_engine.CopyCache(copy_cache_param), ge::SUCCESS);
+  std::vector<int32_t> expected {
+      16,17,18,19,
+      8,9,10,11,
+      12,13,14,15,
+      0,1,2,3
+  };
+  std::vector<int32_t> dst_value(dst_tensor_base, dst_tensor_base + 4 * 4);
+  EXPECT_EQ(dst_value, expected);
+  cache_manager.Finalize();
+  cache_engine.Finalize();
+}
 }  // namespace ge

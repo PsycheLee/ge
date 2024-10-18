@@ -399,6 +399,7 @@ ge::Status DataCacheEngine::RemoveCacheKey(const CacheKey &cache_key) {
 }
 
 ge::Status DataCacheEngine::CopyCache(const CopyCacheParam &copy_cache_param) {
+  GE_CHK_RT_RET(rtCtxSetCurrent(rt_context_));
   return cache_manager_->CopyCache(copy_cache_param);
 }
 
