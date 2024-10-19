@@ -811,6 +811,23 @@ Status AscendGraphParser::CheckGraphInputInfos() {
   return SUCCESS;
 }
 
+void AscendGraphParser::ParserInputNodeAttr(const std::shared_ptr<ge::AscNode> &node, int32_t &index,
+                                            std::vector<std::vector<int64_t>> &axis_continuous_map,
+                                            int32_t &format) {
+  ge::GeAttrValue attr_value;
+  int64_t index_value = -1;
+  (void)node->GetOpDesc()->GetAttr("index", attr_value);
+  attr_value.GetValue<int64_t>(index_value);
+  index = static_cast<int32_t>(index_value);
+  (void)node->GetOpDesc()->GetAttr("axis_continuous_map", attr_value);
+  attr_value.GetValue<std::vector<std::vector<int64_t>>>(axis_continuous_map);
+  int64_t format_value = -1;
+  (void)node->GetOpDesc()->GetAttr("format", attr_value);
+  attr_value.GetValue<int64_t>(format_value);
+  format = static_cast<int32_t>(format_value);
+  ATTLOGI("Input node [%s] index [%d], format [%d].", node->GetName().c_str(), index, format);
+}
+
 Status AscendGraphParser::ParserGraphInputInfos(const ge::AscGraph &graph) {
   for (const auto &node : graph.GetInputNodes()) {
     ATT_CHECK_NOTNULL(node, "Get graph node failed.");
@@ -818,45 +835,48 @@ Status AscendGraphParser::ParserGraphInputInfos(const ge::AscGraph &graph) {
       ATTLOGE(FAILED, "Input node [%s] output only one.", node->GetName().c_str());
       return FAILED;
     }
-    
+    int32_t index = -1;
+    std::vector<std::vector<int64_t>> axis_continuous_map;
+    int32_t format = -1;
+    ParserInputNodeAttr(node, index, axis_continuous_map, format);
+
     auto &output_tensor = node->outputs[0U];
-    if (output_tensor.index == kInvalidIndex) {
+    if (index == kInvalidIndex) {
       continue;
     }
     auto &input_atts = tuning_space_->graph_input_infos.input_atts;
-    if (input_atts.find(output_tensor.index) != input_atts.end()) {
-      ATTLOGE(FAILED, "Input node [%s] have same index [%d].", node->GetName().c_str(), output_tensor.index);
+    if (input_atts.find(index) != input_atts.end()) {
+      ATTLOGE(FAILED, "Input node [%s] have same index [%d].", node->GetName().c_str(), index);
       return FAILED;
     }
-    if (output_tensor.initial_axis.size() != output_tensor.axis_continuous_map.size()) {
+    auto sched_axis = (node->attr.sched.initial_axis.size()) == 0 ? node->attr.sched.axis :
+                      node->attr.sched.initial_axis;
+    if (sched_axis.size() != axis_continuous_map.size()) {
       ATTLOGE(FAILED, "Input node [%s] axis size not same continuous map size.", node->GetName().c_str());
       return FAILED;
     }
     InputTensor tensor_info;
     tensor_info.data_type = static_cast<int32_t>(output_tensor.dtype);
-    tensor_info.format = static_cast<int32_t>(output_tensor.format);
-    input_atts[output_tensor.index] = tensor_info;
-    ATTLOGI("Input node [%s] data_type [%d], format [%d] index [%d].", node->GetName().c_str(),
-            tensor_info.data_type, tensor_info.format, output_tensor.index);
-    for (auto index = 0U; index < output_tensor.initial_axis.size(); index++) {
-      auto axis_id = output_tensor.initial_axis[index];
+    tensor_info.format = format;
+    input_atts[static_cast<uint32_t>(index)] = tensor_info;
+    for (auto idx = 0U; idx < sched_axis.size(); idx++) {
+      auto axis_id = sched_axis[idx];
       ATT_CHK_STATUS_RET(CheckAxisIdValid(axis_id), "Invaild axis id [%ld]", axis_id);
       if (sub_axes_info_[axis_id]->axis_type != AxisPosition::ORIGIN) {
         ATTLOGE(FAILED, "Input node [%s] axis must is original.", node->GetName().c_str());
         return FAILED;
       }
       // 范围值最多不能超过两个
-      if (output_tensor.axis_continuous_map[index].size() > 2U) {
+      if (axis_continuous_map[idx].size() > 2U) {
         ATTLOGE(FAILED, "Input node [%s] axis [%s] map setting error.", node->GetName().c_str(),
                 sub_axes_info_[axis_id]->name.c_str());
         return FAILED;
       }
-      if ((output_tensor.axis_continuous_map[index].size() == 1U) &&
-          (output_tensor.axis_continuous_map[index][0] == INT_MAX)) {
+      if ((axis_continuous_map[idx].size() == 1U) &&
+          (axis_continuous_map[idx][0] == std::numeric_limits<int64_t>::max())) {
         continue;
       }
-      sub_axes_info_[axis_id]->axis_continuous_map[output_tensor.index] =
-        output_tensor.axis_continuous_map[index];
+      sub_axes_info_[axis_id]->axis_continuous_map[static_cast<uint32_t>(index)] = axis_continuous_map[idx];
     }
   }
   return SUCCESS;

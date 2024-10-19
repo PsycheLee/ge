@@ -20,7 +20,7 @@ namespace ascir {
 EXPORT_GENERATOR()
 
 // todo: to be deleted，无输入节点需要图提供特别的接口
-REG_ASC_IR_START_NODE(Data);
+REG_ASC_IR_START_NODE_WITH_ATTR(Data);
 REG_ASC_IR_START_NODE(Constant);
 REG_ASC_IR_START_NODE(Workspace);
 REG_ASC_IR_START_NODE(TbufData);

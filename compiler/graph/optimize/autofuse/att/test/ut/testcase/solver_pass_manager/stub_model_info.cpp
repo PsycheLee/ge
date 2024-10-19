@@ -31,9 +31,9 @@ ModelInfo CreateModelInfo(const uint32_t m_align)
   sym_m->value_range.second = 10000;
   sym_m->align = m_align;
   m->size = sym_m;
-  std::map<uint32_t, std::vector<int32_t>> map_info;
+  std::map<uint32_t, std::vector<int64_t>> map_info;
   map_info[0] = {1, 2};
-  map_info[1] = {INT32_MAX};
+  map_info[1] = {INT64_MAX};
   map_info[2] = {3};
   map_info[3] = {4};
   m->axis_continuous_map = map_info;

@@ -86,7 +86,7 @@ target_link_libraries(att_ut PRIVATE
         symengine
         Boost::boost
         register
-        graph graph_base error_manager
+        graph_base graph error_manager
         exe_graph
         json
         )

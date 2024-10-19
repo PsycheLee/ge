@@ -149,7 +149,7 @@ public:
   /**
    * @brief 获取轴信息属性
    */
-  std::map<std::string, std::map<uint32_t, std::vector<int32_t>>> GetAxisMap() const;
+  std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> GetAxisMap() const;
   /**
    * @brief 获取graph可选参数属性
    */

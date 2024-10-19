@@ -44,7 +44,7 @@ std::string GetInputSize(const ArgsManager &args_manager) {
   return ret;
 }
 
-std::string GetCurSize(uint64_t input_idx, std::vector<int> idx_interval) {
+std::string GetCurSize(uint64_t input_idx, std::vector<int64_t> idx_interval) {
   std::string ret;
   if (idx_interval.size() == 1) {
     ret += "  cur_size = context->GetInputShape(" + std::to_string(input_idx) + ")->GetStorageShape().GetDim(" +
@@ -149,7 +149,7 @@ void UpdateMaxDim(std::map<uint32_t, uint32_t> &max_dim, uint32_t idx, int32_t v
 }
 
 Status GetDimCheckCode(std::string &check_codes,
-                       std::map<std::string, std::map<uint32_t, std::vector<int32_t>>> axis_map) {
+                       std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> axis_map) {
   std::string left_value;
   std::string right_value;
   std::map<uint32_t, uint32_t> max_dim;

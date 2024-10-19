@@ -61,7 +61,7 @@ struct AttAxis {
   SymInfoPtr size;  // 用于表达轴的size
   std::vector<std::shared_ptr<AttAxis>> orig_axis;  // 原始轴的信息
   std::vector<std::shared_ptr<AttAxis>> from_axis;  // 父轴的信息
-  std::map<uint32_t, std::vector<int32_t>> axis_continuous_map; // key:对应输入的索引，value：dim索引范围
+  std::map<uint32_t, std::vector<int64_t>> axis_continuous_map; // key:对应输入的索引，value：dim索引范围
 };
 
 using AttAxisPtr = std::shared_ptr<AttAxis>;

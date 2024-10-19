@@ -50,6 +50,8 @@ void FaBeforeAutoFuse(ge::AscGraph &graph) {
   query.y.axis = bmm1ResAxis;
   query.y.repeats = {B, N, G, S1, ONE, D, ONE};
   query.y.strides = {N*G*S1*D, G*S1*D, S1*D, D, ZERO, ONE, ZERO}; 
+  query.index = 0;
+  query.axis_continuous_map = {{0, 1}, {2}, {3}, {4}, {INT64_MAX}, {5}, {INT64_MAX}};
 
   Data key("key", graph);
   key.attr.sched.exec_order = exec_order++;
@@ -58,6 +60,8 @@ void FaBeforeAutoFuse(ge::AscGraph &graph) {
   key.y.axis = bmm1ResAxis;
   key.y.repeats = {B, N, G, ONE, S2, D, ONE};
   key.y.strides = {N*S1*D, S2*D, S2*D, ZERO, D, ONE, ZERO};
+  key.index = 1;
+  key.axis_continuous_map = {{0, 1}, {2}, {3}, {INT64_MAX}, {4}, {5}, {INT64_MAX}};
 
   MatMul bmm1("bmm1");
   bmm1.x1 = query.y;
@@ -393,8 +397,6 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplyReorder(query, {mcAxisB.id, mcAxisbT.id, mcAxisbt.id, s2T.id, s1t.id, s2t.id, d, bl});
   query->attr.sched.loop_axis = s2T.id;
   query->outputs[0].vectorized_axis = {s1t.id, s2t.id, d};
-  query->outputs[0].index = 0;
-  query->outputs[0].axis_continuous_map = {{0, 1}, {2}, {3}, {4}, {INT32_MAX}, {5}, {INT32_MAX}};
 
   auto key = graph.FindNode("key");
   graph.ApplySplit(key, s1T.id, s1t.id);
@@ -405,8 +407,6 @@ void FaAfterSchedulerSplitBlockFirst(ge::AscGraph &graph) {
   graph.ApplyReorder(key, {mcAxisB.id, mcAxisbT.id, mcAxisbt.id, s2T.id, s1t.id, d, s2t.id, bl});
   key->attr.sched.loop_axis = s2T.id;
   key->outputs[0].vectorized_axis = {s1t.id, d, s2t.id};
-  key->outputs[0].index = 1;
-  key->outputs[0].axis_continuous_map = {{0, 1}, {2}, {3}, {INT32_MAX}, {4}, {5}, {INT32_MAX}};
 
   auto bmmReorderedAxis = {mcAxisB.id, mcAxisbT.id, mcAxisbt.id, s2T.id, s1t.id, s2t.id, d, bl};
   auto vecReorderedAxis = {mcAxisB.id, mcAxisbT.id, mcAxisbt.id, s2T.id, s1tT.id, s1tt.id, s2t.id, d, bl};

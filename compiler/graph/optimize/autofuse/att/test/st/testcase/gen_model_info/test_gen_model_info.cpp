@@ -205,15 +205,12 @@ TEST_F(TestGenModelInfo, input_check_01)
   key.y.axis = {b.id, n.id, g.id};
   key.y.repeats = {B, N, G};
 
-  auto query_ptr = graph.FindNode("query");
-  query_ptr->outputs[0].index = 1;
-  query_ptr->outputs[0].axis_continuous_map = {{1, 2}, {3}, {4}};
-  query_ptr->outputs[0].initial_axis = {b.id, n.id, g.id};
+  query.index = 1;
+  query.axis_continuous_map = {{1, 2}, {3}, {4}};
+  query.format = ge::FORMAT_ND;
 
-  auto key_ptr = graph.FindNode("key");
-  key_ptr->outputs[0].index = 2;
-  key_ptr->outputs[0].axis_continuous_map = {{1, 2}, {3}, {4}};
-  key_ptr->outputs[0].initial_axis = {b.id, n.id, g.id};
+  key.index = 2;
+  key.axis_continuous_map = {{1, 2}, {3}, {4}};
 
   graphs.emplace_back(graph);
   std::map<std::string, std::string> options;
@@ -251,15 +248,13 @@ TEST_F(TestGenModelInfo, input_check_02)
   key.y.axis = {b.id, n.id, g.id};
   key.y.repeats = {B, N, G};
 
-  auto query_ptr = graph.FindNode("query");
-  query_ptr->outputs[0].index = 1;
-  query_ptr->outputs[0].axis_continuous_map = {{1, 2}, {3}};
-  query_ptr->outputs[0].initial_axis = {b.id, n.id, g.id};
+  query.index = 1;
+  query.axis_continuous_map = {{1, 2}, {3}};
+  query.attr.sched.axis = {b.id, n.id, g.id};
 
-  auto key_ptr = graph.FindNode("key");
-  key_ptr->outputs[0].index = 2;
-  key_ptr->outputs[0].axis_continuous_map = {{1, 2}, {3}, {4}};
-  key_ptr->outputs[0].initial_axis = {b.id, n.id, g.id};
+  key.index = 2;
+  key.axis_continuous_map = {{1, 2}, {3}, {4}};
+  key.attr.sched.axis = {b.id, n.id, g.id};
 
   graphs.emplace_back(graph);
   std::map<std::string, std::string> options;
@@ -297,15 +292,13 @@ TEST_F(TestGenModelInfo, input_check_03)
   key.y.axis = {b.id, n.id, g.id};
   key.y.repeats = {B, N, G};
 
-  auto query_ptr = graph.FindNode("query");
-  query_ptr->outputs[0].index = 1;
-  query_ptr->outputs[0].axis_continuous_map = {{1, 2}, {3}, {4}};
-  query_ptr->outputs[0].initial_axis = {b.id, n.id, g.id};
+  query.index = 1;
+  query.axis_continuous_map = {{1, 2}, {3}, {4}};
+  query.attr.sched.axis = {b.id, n.id, g.id};
 
-  auto key_ptr = graph.FindNode("key");
-  key_ptr->outputs[0].index = 1;
-  key_ptr->outputs[0].axis_continuous_map = {{1, 2}, {3}, {4}};
-  key_ptr->outputs[0].initial_axis = {b.id, n.id, g.id};
+  key.index = 1;
+  key.axis_continuous_map = {{1, 2}, {3}, {4}};
+  key.attr.sched.axis = {b.id, n.id, g.id};
 
   graphs.emplace_back(graph);
   std::map<std::string, std::string> options;
@@ -343,15 +336,13 @@ TEST_F(TestGenModelInfo, input_check_04)
   key.y.axis = {b.id, n.id, g.id};
   key.y.repeats = {B, N, G};
 
-  auto query_ptr = graph.FindNode("query");
-  query_ptr->outputs[0].index = 1;
-  query_ptr->outputs[0].axis_continuous_map = {{1, 2, 3}, {3}, {4}};
-  query_ptr->outputs[0].initial_axis = {b.id, n.id, g.id};
+  query.index = 1;
+  query.axis_continuous_map = {{1, 2, 3}, {3}, {4}};
+  query.attr.sched.axis = {b.id, n.id, g.id};
 
-  auto key_ptr = graph.FindNode("key");
-  key_ptr->outputs[0].index = 2;
-  key_ptr->outputs[0].axis_continuous_map = {{1, 2}, {3}, {4}};
-  key_ptr->outputs[0].initial_axis = {b.id, n.id, g.id};
+  key.index = 2;
+  key.axis_continuous_map = {{1, 2}, {3}, {4}};
+  key.attr.sched.axis = {b.id, n.id, g.id};
 
   graphs.emplace_back(graph);
   std::map<std::string, std::string> options;
@@ -393,15 +384,13 @@ TEST_F(TestGenModelInfo, input_check_05)
   auto bT = *(std::get<0>(split));
   auto bt = *(std::get<1>(split));
 
-  auto query_ptr = graph.FindNode("query");
-  query_ptr->outputs[0].index = 1;
-  query_ptr->outputs[0].axis_continuous_map = {{1, 2}, {3}, {4}};
-  query_ptr->outputs[0].initial_axis = {bT.id, n.id, g.id};
+  query.index = 1;
+  query.axis_continuous_map = {{1, 2}, {3}, {4}};
+  query.attr.sched.axis = {bT.id, n.id, g.id};
 
-  auto key_ptr = graph.FindNode("key");
-  key_ptr->outputs[0].index = 2;
-  key_ptr->outputs[0].axis_continuous_map = {{1, 2}, {3}, {4}};
-  key_ptr->outputs[0].initial_axis = {b.id, n.id, g.id};
+  key.index = 2;
+  key.axis_continuous_map = {{1, 2}, {3}, {4}};
+  key.attr.sched.axis = {b.id, n.id, g.id};
 
   graphs.emplace_back(graph);
   std::map<std::string, std::string> options;
@@ -441,15 +430,13 @@ TEST_F(TestGenModelInfo, input_check_06)
   key.y.axis = {b.id, n.id, g.id};
   key.y.repeats = {B, N, G};
 
-  auto query_ptr = graph.FindNode("query");
-  query_ptr->outputs[0].index = 1;
-  query_ptr->outputs[0].axis_continuous_map = {{1, 2}, {3}, {4}};
-  query_ptr->outputs[0].initial_axis = {b.id, n.id, g.id};
+  query.index = 1;
+  query.axis_continuous_map = {{1, 2}, {3}, {4}};
+  query.attr.sched.axis = {b.id, n.id, g.id};
 
-  auto key_ptr = graph.FindNode("key");
-  key_ptr->outputs[0].index = 2;
-  key_ptr->outputs[0].axis_continuous_map = {{1, 2}, {3}, {4}};
-  key_ptr->outputs[0].initial_axis = {b.id, n.id, g.id};
+  key.index = 2;
+  key.axis_continuous_map = {{1, 2}, {3}, {4}};
+  key.attr.sched.axis = {b.id, n.id, g.id};
 
   graphs.emplace_back(graph);
   std::map<std::string, std::string> options;

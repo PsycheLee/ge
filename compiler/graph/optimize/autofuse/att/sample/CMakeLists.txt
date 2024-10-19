@@ -138,8 +138,8 @@ target_compile_options(code_gen PRIVATE ${COMMON_COMPILE_OPTIONS})
 target_link_options(code_gen PRIVATE ${COMMON_LINK_OPTIONS})
 target_link_libraries(code_gen PRIVATE
         ascir_register # depend on metadef
-        graph
         graph_base
+        graph
         ascend_ir
         error_manager
         ascir_custom_ops_headers

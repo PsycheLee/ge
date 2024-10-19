@@ -588,13 +588,13 @@ const std::map<uint32_t, InputTensor> &ArgsManager::GetInputAtts() const {
   return model_info_.graph_input_infos.input_atts;
 }
 
-std::map<std::string, std::map<uint32_t, std::vector<int32_t>>> ArgsManager::GetAxisMap() const {
-  std::map<uint32_t, std::vector<int>> valid_axis_map;
-  std::map<std::string, std::map<uint32_t, std::vector<int32_t>>> ret;
+std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> ArgsManager::GetAxisMap() const {
+  std::map<uint32_t, std::vector<int64_t>> valid_axis_map;
+  std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> ret;
   for (const auto &arg_axis : model_info_.arg_list) {
     valid_axis_map.clear();
     for (const auto pair : arg_axis->axis_continuous_map) {
-      if (pair.second.size() == 1 && pair.second[0] == std::numeric_limits<int32_t>::max()) {
+      if (pair.second.size() == 1 && pair.second[0] == std::numeric_limits<int64_t>::max()) {
         continue;
       }
       valid_axis_map[pair.first] = pair.second;

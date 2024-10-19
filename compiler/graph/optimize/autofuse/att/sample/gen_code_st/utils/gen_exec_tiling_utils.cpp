@@ -396,7 +396,11 @@ void GenMainWithCtx(const ge::AscGraph &graph, CodePrinter &code_printer) {
   std::map<int32_t, std::pair<ge::DataType, ge::Format>> input_dtype_and_format;
   for (const auto &node : graph.GetInputNodes()) {
     const auto &output_tensor = node->outputs[0U];
-    if (output_tensor.index == kInvalidIndex) {
+    ge::GeAttrValue attr_value;
+    int64_t index_value = -1;
+    (void)node->GetOpDesc()->GetAttr("index", attr_value);
+    attr_value.GetValue<int64_t>(index_value);
+    if (static_cast<int32_t>(index_value) == kInvalidIndex) {
       continue;
     }
     input_dtype_and_format[input_num] = {output_tensor.dtype, output_tensor.format};

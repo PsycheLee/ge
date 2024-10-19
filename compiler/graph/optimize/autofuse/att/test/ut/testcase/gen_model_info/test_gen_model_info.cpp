@@ -17,6 +17,8 @@
 #include "gen_model_info.h"
 #include "test_fa_ascir_graph.h"
 
+using namespace att;
+using namespace ge::ascir_op;
 class TestGenModelInfo : public ::testing::Test {
  public:
   static void TearDownTestCase()
@@ -73,4 +75,273 @@ TEST_F(TestGenModelInfo, case2)
 
   EXPECT_EQ(att::GenerateModelInfo(graphs, model_info_list), att::SUCCESS);
   EXPECT_EQ(model_info_list[0].tiling_case_id, 2);
+}
+
+TEST_F(TestGenModelInfo, input_check_01)
+{
+  std::vector<ge::AscGraph> graphs;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+  ge::AscGraph graph("graph");
+  auto ONE = ge::SizeExpr::One();
+  auto ZERO = ge::SizeExpr::Zero();
+
+  auto B = graph.CreateSizeVar("B", 1, 100000);
+  auto N = graph.CreateSizeVar("N", 1, 100000);
+  auto G = graph.CreateSizeVar("G", 1, 100000);
+  auto b = graph.CreateAxis("b", B);
+  auto n = graph.CreateAxis("n", N);
+  auto g = graph.CreateAxis("g", G);
+
+  Data query("query", graph);
+  query.attr.sched.exec_order = 0;
+  query.attr.sched.axis = {b.id, n.id, g.id};
+  query.y.dtype = ge::DT_FLOAT16;
+  query.y.axis = {b.id, n.id, g.id};
+  query.y.repeats = {B, N, G};
+
+  Data key("key", graph);
+  key.attr.sched.exec_order = 1;
+  key.attr.sched.axis = {b.id, n.id, g.id};
+  key.y.dtype = ge::DT_FLOAT16;
+  key.y.axis = {b.id, n.id, g.id};
+  key.y.repeats = {B, N, G};
+
+  query.index = 1;
+  query.axis_continuous_map = {{1, 2}, {3}, {4}};
+  query.format = ge::FORMAT_ND;
+
+  key.index = 2;
+  key.axis_continuous_map = {{1, 2}, {3}, {4}};
+
+  graphs.emplace_back(graph);
+  std::map<std::string, std::string> options;
+
+  EXPECT_EQ(att::GenerateModelInfo(graphs, model_info_list, options), SUCCESS);
+}
+
+TEST_F(TestGenModelInfo, input_check_02)
+{
+  std::vector<ge::AscGraph> graphs;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+  ge::AscGraph graph("graph");
+  auto ONE = ge::SizeExpr::One();
+  auto ZERO = ge::SizeExpr::Zero();
+
+  auto B = graph.CreateSizeVar("B", 1, 100000);
+  auto N = graph.CreateSizeVar("N", 1, 100000);
+  auto G = graph.CreateSizeVar("G", 1, 100000);
+  auto b = graph.CreateAxis("b", B);
+  auto n = graph.CreateAxis("n", N);
+  auto g = graph.CreateAxis("g", G);
+
+  Data query("query", graph);
+  query.attr.sched.exec_order = 0;
+  query.attr.sched.axis = {b.id, n.id, g.id};
+  query.y.dtype = ge::DT_FLOAT16;
+  query.y.axis = {b.id, n.id, g.id};
+  query.y.repeats = {B, N, G};
+
+  Data key("key", graph);
+  key.attr.sched.exec_order = 1;
+  key.attr.sched.axis = {b.id, n.id, g.id};
+  key.y.dtype = ge::DT_FLOAT16;
+  key.y.axis = {b.id, n.id, g.id};
+  key.y.repeats = {B, N, G};
+
+  query.index = 1;
+  query.axis_continuous_map = {{1, 2}, {3}};
+  query.attr.sched.axis = {b.id, n.id, g.id};
+
+  key.index = 2;
+  key.axis_continuous_map = {{1, 2}, {3}, {4}};
+  key.attr.sched.axis = {b.id, n.id, g.id};
+
+  graphs.emplace_back(graph);
+  std::map<std::string, std::string> options;
+
+  EXPECT_NE(att::GenerateModelInfo(graphs, model_info_list, options), SUCCESS);
+}
+
+TEST_F(TestGenModelInfo, input_check_03)
+{
+  std::vector<ge::AscGraph> graphs;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+  ge::AscGraph graph("graph");
+  auto ONE = ge::SizeExpr::One();
+  auto ZERO = ge::SizeExpr::Zero();
+
+  auto B = graph.CreateSizeVar("B", 1, 100000);
+  auto N = graph.CreateSizeVar("N", 1, 100000);
+  auto G = graph.CreateSizeVar("G", 1, 100000);
+  auto b = graph.CreateAxis("b", B);
+  auto n = graph.CreateAxis("n", N);
+  auto g = graph.CreateAxis("g", G);
+
+  Data query("query", graph);
+  query.attr.sched.exec_order = 0;
+  query.attr.sched.axis = {b.id, n.id, g.id};
+  query.y.dtype = ge::DT_FLOAT16;
+  query.y.axis = {b.id, n.id, g.id};
+  query.y.repeats = {B, N, G};
+
+  Data key("key", graph);
+  key.attr.sched.exec_order = 1;
+  key.attr.sched.axis = {b.id, n.id, g.id};
+  key.y.dtype = ge::DT_FLOAT16;
+  key.y.axis = {b.id, n.id, g.id};
+  key.y.repeats = {B, N, G};
+
+  query.index = 1;
+  query.axis_continuous_map = {{1, 2}, {3}, {4}};
+  query.attr.sched.axis = {b.id, n.id, g.id};
+
+  key.index = 1;
+  key.axis_continuous_map = {{1, 2}, {3}, {4}};
+  key.attr.sched.axis = {b.id, n.id, g.id};
+
+  graphs.emplace_back(graph);
+  std::map<std::string, std::string> options;
+
+  EXPECT_NE(att::GenerateModelInfo(graphs, model_info_list, options), SUCCESS);
+}
+
+TEST_F(TestGenModelInfo, input_check_04)
+{
+  std::vector<ge::AscGraph> graphs;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+  ge::AscGraph graph("graph");
+  auto ONE = ge::SizeExpr::One();
+  auto ZERO = ge::SizeExpr::Zero();
+
+  auto B = graph.CreateSizeVar("B", 1, 100000);
+  auto N = graph.CreateSizeVar("N", 1, 100000);
+  auto G = graph.CreateSizeVar("G", 1, 100000);
+  auto b = graph.CreateAxis("b", B);
+  auto n = graph.CreateAxis("n", N);
+  auto g = graph.CreateAxis("g", G);
+
+  Data query("query", graph);
+  query.attr.sched.exec_order = 0;
+  query.attr.sched.axis = {b.id, n.id, g.id};
+  query.y.dtype = ge::DT_FLOAT16;
+  query.y.axis = {b.id, n.id, g.id};
+  query.y.repeats = {B, N, G};
+
+  Data key("key", graph);
+  key.attr.sched.exec_order = 1;
+  key.attr.sched.axis = {b.id, n.id, g.id};
+  key.y.dtype = ge::DT_FLOAT16;
+  key.y.axis = {b.id, n.id, g.id};
+  key.y.repeats = {B, N, G};
+
+  query.index = 1;
+  query.axis_continuous_map = {{1, 2, 3}, {3}, {4}};
+  query.attr.sched.axis = {b.id, n.id, g.id};
+
+  key.index = 2;
+  key.axis_continuous_map = {{1, 2}, {3}, {4}};
+  key.attr.sched.axis = {b.id, n.id, g.id};
+
+  graphs.emplace_back(graph);
+  std::map<std::string, std::string> options;
+
+  EXPECT_NE(att::GenerateModelInfo(graphs, model_info_list, options), SUCCESS);
+}
+
+TEST_F(TestGenModelInfo, input_check_05)
+{
+  std::vector<ge::AscGraph> graphs;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+  ge::AscGraph graph("graph");
+  auto ONE = ge::SizeExpr::One();
+  auto ZERO = ge::SizeExpr::Zero();
+
+  auto B = graph.CreateSizeVar("B", 1, 100000);
+  auto N = graph.CreateSizeVar("N", 1, 100000);
+  auto G = graph.CreateSizeVar("G", 1, 100000);
+  auto b = graph.CreateAxis("b", B);
+  auto n = graph.CreateAxis("n", N);
+  auto g = graph.CreateAxis("g", G);
+
+  Data query("query", graph);
+  query.attr.sched.exec_order = 0;
+  query.attr.sched.axis = {b.id, n.id, g.id};
+  query.y.dtype = ge::DT_FLOAT16;
+  query.y.axis = {b.id, n.id, g.id};
+  query.y.repeats = {B, N, G};
+
+  Data key("key", graph);
+  key.attr.sched.exec_order = 1;
+  key.attr.sched.axis = {b.id, n.id, g.id};
+  key.y.dtype = ge::DT_FLOAT16;
+  key.y.axis = {b.id, n.id, g.id};
+  key.y.repeats = {B, N, G};
+
+  std::tuple<ge::AxisPtr, ge::AxisPtr> split = graph.TileSplit(b.id);
+  auto bT = *(std::get<0>(split));
+  auto bt = *(std::get<1>(split));
+
+  query.index = 1;
+  query.axis_continuous_map = {{1, 2}, {3}, {4}};
+  query.attr.sched.axis = {bT.id, n.id, g.id};
+
+  key.index = 2;
+  key.axis_continuous_map = {{1, 2}, {3}, {4}};
+  key.attr.sched.axis = {b.id, n.id, g.id};
+
+  graphs.emplace_back(graph);
+  std::map<std::string, std::string> options;
+
+  EXPECT_NE(att::GenerateModelInfo(graphs, model_info_list, options), SUCCESS);
+}
+
+TEST_F(TestGenModelInfo, input_check_06)
+{
+  std::vector<ge::AscGraph> graphs;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+  ge::AscGraph graph("graph");
+  auto ONE = ge::SizeExpr::One();
+  auto ZERO = ge::SizeExpr::Zero();
+
+  auto B = graph.CreateSizeVar("B", 1, 100000);
+  auto N = graph.CreateSizeVar("N", 1, 100000);
+  auto G = graph.CreateSizeVar("G", 1, 100000);
+  auto M = graph.CreateSizeVar("G", 1, 100000);
+  auto b = graph.CreateAxis("b", B);
+  auto n = graph.CreateAxis("n", N);
+  auto g = graph.CreateAxis("g", G);
+  auto m = graph.CreateAxis("g", M);
+
+  Data query("query", graph);
+  query.attr.sched.exec_order = 0;
+  query.attr.sched.axis = {b.id, n.id, g.id};
+  query.y.dtype = ge::DT_FLOAT16;
+  query.y.axis = {b.id, n.id, g.id};
+  query.y.repeats = {B, N, G};
+
+  Data key("key", graph);
+  key.attr.sched.exec_order = 1;
+  key.attr.sched.axis = {b.id, n.id, g.id};
+  key.y.dtype = ge::DT_FLOAT16;
+  key.y.axis = {b.id, n.id, g.id};
+  key.y.repeats = {B, N, G};
+
+  query.index = 1;
+  query.axis_continuous_map = {{1, 2}, {3}, {4}};
+  query.attr.sched.axis = {b.id, n.id, g.id};
+
+  key.index = 2;
+  key.axis_continuous_map = {{1, 2}, {3}, {4}};
+  key.attr.sched.axis = {b.id, n.id, g.id};
+
+  graphs.emplace_back(graph);
+  std::map<std::string, std::string> options;
+
+  EXPECT_NE(att::GenerateModelInfo(graphs, model_info_list, options), SUCCESS);
 }

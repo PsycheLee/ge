@@ -82,7 +82,7 @@ target_link_libraries(att_st PRIVATE
         ascend_ir
         ascir_ops_headers
         register
-        graph graph_base
+        graph_base graph
         exe_graph
         json
         )

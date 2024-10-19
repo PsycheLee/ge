@@ -118,6 +118,11 @@ private:
 
   Status CheckAxisIdValid(std::vector<int64_t> &axis_ids);
 
+  // 获取node上设置的属性信息
+  void ParserInputNodeAttr(const std::shared_ptr<ge::AscNode> &node, int32_t &index,
+                           std::vector<std::vector<int64_t>> &axis_continuous_map,
+                           int32_t &format);
+
   // 解析图输入节点dtype、format、axis map信息
   Status ParserGraphInputInfos(const ge::AscGraph &graph);
 

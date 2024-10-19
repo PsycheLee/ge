@@ -214,7 +214,7 @@ struct SubAxis {
   // sparse信息
   SparseInfo sparse_group; // 记录axis是否属于属于哪几个sparsegroup
   std::string basic;
-  std::map<uint32_t, std::vector<int32_t>> axis_continuous_map; // key:对应输入的索引，value：dim索引范围
+  std::map<uint32_t, std::vector<int64_t>> axis_continuous_map; // key:对应输入的索引，value：dim索引范围
 };
 
 struct Tensor {
