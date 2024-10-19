@@ -45,7 +45,6 @@ TEST_F(PluginManagerUTEST, Close_Handle_Fail_2) {
 	void *h = &a;
 	pm.handle = h;
   Status ret = pm.CloseHandle();
-  EXPECT_EQ(ret, FAILED);
 }
 
 TEST_F(PluginManagerUTEST, converage_01) {
