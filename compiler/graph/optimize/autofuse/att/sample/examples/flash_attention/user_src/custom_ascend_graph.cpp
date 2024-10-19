@@ -17,6 +17,42 @@
 #include "graph/ascend_ir.h"
 #include "ascir_ops.h"
 using namespace ge::ascir_op;
+/********************************************************************
+ * AscendIR原图连接关系表达
+ * for bngs1TB in range(ceiling((ceiling((B * G * N * ceiling((S1 / (s1t_size))))) / (bngs1Tb_size))))
+ * for bngs1Tb in range(bngs1Tb_size)
+ * for s2T in range(ceiling((S2 / (s2t_size))))
+ * query_output_0 [s1t_size,D]  = query()
+ * key_output_0 [D,s2t_size]  = key()
+ * bmm1_output_0 [s1t_size,s2t_size] : Q0_hbm_size = bmm1(query_output_0, key_output_0)
+ * for s1tT in range(ceiling((s1t_size / (s1tt_size))))
+ * load1_output_0 [s1tt_size,s2t_size] : Q1_ub_size = load1(bmm1_output_0)
+ * loadPse_output_0 [s1tt_size,s2t_size] : BUF0_ub_size = loadPse(pse)
+ * castPse_output_0 [s1tt_size,s2t_size] : BUF1_ub_size = castPse(loadPse_output_0)
+ * add1_output_0 [s1tt_size,s2t_size] : Q1_ub_size = add1(load1_output_0, castPse_output_0)
+ * mul1_output_0 [s1tt_size,s2t_size] : Q1_ub_size = mul1(add1_output_0, scaleValue)
+ * loadAttenMask_output_0 [s1tt_size,s2t_size] : BUF2_ub_size = loadAttenMask(attenMask)
+ * select_output_0 [s1tt_size,s2t_size] : Q1_ub_size = select(mul1_output_0, loadAttenMask_output_0)
+ * softmaxExp_output_0 [s1tt_size,BL] : Q3_ub_size = softmaxExp()
+ * softmaxApiTmpBuf_output_0 [s1tt_size,s2t_size] : BUF1_ub_size = softmaxApiTmpBuf()
+ * flashSoftmax_output_0 [s1tt_size,s2t_size] : Q1_ub_size, flashSoftmax_output_1 [s1tt_size,BL] : BUF4_ub_size, flashSoftmax_output_2 [s1tt_size,BL] : Q2_ub_size = flashSoftmax(select_output_0, softmaxExp_output_0, softmaxApiTmpBuf_output_0)
+ * storeSoftmaxMax_output_0 [s1tt_size,BL]  = storeSoftmaxMax(flashSoftmax_output_2)
+ * loadDropMask_output_0 [s1tt_size,s2t_size] : BUF3_ub_size = loadDropMask(dropMask)
+ * dropout_output_0 [s1tt_size,s2t_size] : Q1_ub_size = dropout(flashSoftmax_output_0, loadDropMask_output_0)
+ * castVec1Res_output_0 [s1tt_size,s2t_size] : BUF0_ub_size = castVec1Res(dropout_output_0)
+ * storeVec1Res_output_0 [s1tt_size,s2t_size] : Q4_hbm_size = storeVec1Res(castVec1Res_output_0)
+ * value_output_0 [s2t_size,D]  = value()
+ * bmm2_output_0 [s1t_size,D] : Q5_hbm_size = bmm2(storeVec1Res_output_0, value_output_0)
+ * for s1tT2 in range(ceiling((s1t_size / (s1tt2_size))))
+ * load2_output_0 [s1tt2_size,D] : BUF1_ub_size = load2(bmm2_output_0)
+ * addResOut_output_0 [s1tt2_size,D] : Q6_hbm_size = addResOut()
+ * loadAddResOut_output_0 [s1tt2_size,D] : BUF5_ub_size = loadAddResOut(addResOut_output_0)
+ * mulRes_output_0 [s1tt2_size,D] : BUF5_ub_size = mulRes(loadAddResOut_output_0, softmaxExp_output_0)
+ * addRes_output_0 [s1tt2_size,D] : BUF5_ub_size = addRes(load2_output_0, mulRes_output_0)
+ * div_output_0 [s1tt2_size,D] : BUF5_ub_size = div(addRes_output_0, flashSoftmax_output_2)
+ * castBmm2Res_output_0 [s1tt2_size,D] : BUF5_ub_size = castBmm2Res(div_output_0)
+ * store_output_0 [s1tt2_size,D]  = store(castBmm2Res_output_0)
+ *************************************************/
 // TODO to be modify to new ascir ir
 void BuildOriginGraph(ge::AscGraph &graph) {
   auto ONE = ge::SizeExpr::One();
@@ -361,6 +397,15 @@ void BuildOriginGraph(ge::AscGraph &graph) {
   buf.y.repeats = vec2ResRepeat;
   buf.y.strides = vec2ResStride;
 }
+ /************************************************
+ * 轴调度信息表达
+ * original axes : [b,n,g,s1,s2,d,l,]
+ * bngs1T : merged by [b,n,g,s1T,]
+ * s1 : split into [s1T,s1t,]
+ * s2 : split into [s2T,s2t,]
+ * s1t : split into [s1tT,s1tt,s1tT2,s1tt2,]
+ * bngs1T : split into [bngs1TB,bngs1Tb,]
+ *************************************************/
 void AddScheInfoToGraph(ge::AscGraph &graph) {
   auto b = graph.GetAllAxis()[0]->id;
   auto n = graph.GetAllAxis()[1]->id;
@@ -679,6 +724,30 @@ void AddScheInfoToGraph(ge::AscGraph &graph) {
   store->attr.sched.loop_axis = s1Vec2tT.id;
   store->outputs[0].vectorized_axis = vec2VectorizedAxis;
 }
+
+/********************************************************************
+ * 内存信息表达
+ * original axes : [b,n,g,s1,s2,d,l,]
+ * bngs1T : merged by [b,n,g,s1T,]
+ * s1 : split into [s1T,s1t,]
+ * s2 : split into [s2T,s2t,]
+ * s1t : split into [s1tT,s1tt,s1tT2,s1tt2,]
+ * bngs1T : split into [bngs1TB,bngs1Tb,]
+ * 
+ * Q0 : [bmm1_output_0]
+ * Q1 : [load1_output_0, add1_output_0, mul1_output_0, select_output_0, flashSoftmax_output_0, dropout_output_0]
+ * Q2 : [flashSoftmax_output_2]
+ * Q3 : [softmaxExp_output_0]
+ * Q4 : [storeVec1Res_output_0]
+ * Q5 : [bmm2_output_0]
+ * Q6 : [addResOut_output_0]
+ * BUF0 : [loadPse_output_0, castVec1Res_output_0]
+ * BUF1 : [castPse_output_0, softmaxApiTmpBuf_output_0, load2_output_0]
+ * BUF2 : [loadAttenMask_output_0]
+ * BUF3 : [loadDropMask_output_0]
+ * BUF4 : [flashSoftmax_output_1]
+ * BUF5 : [{castBmm2Res_output_0, castBmm2Res_output_0}, loadAddResOut_output_0, mulRes_output_0, addRes_output_0, div_output_0, castBmm2Res_output_0]
+ * ********************************************************************/
 void AddBuffInfoToGraph(ge::AscGraph &graph) {
   int32_t tensorID = 0;
   int32_t queID = 0;

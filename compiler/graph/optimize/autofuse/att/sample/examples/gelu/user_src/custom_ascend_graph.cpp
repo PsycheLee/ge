@@ -18,6 +18,19 @@
 #include "graph/ascend_ir.h"
 #include "ascir_ops.h"
 using namespace ge::ascir_op;
+/********************************************************************
+ * AscendIR原图连接关系表达
+ * for ndB in range(ceiling((ND / (ndb_size))))
+ * for ndbT in range(ceiling((ndb_size / (ndbt_size))))
+ * input_output_0 [ndbt_size]  = input()
+ * load1_output_0 [ndbt_size] : BUF0_ub_size = load1(input_output_0)
+ * mul_tmp_value_output_0 [ndbt_size] : BUF1_ub_size = mul_tmp_value()
+ * div_tmp_value_output_0 [ndbt_size] : BUF2_ub_size = div_tmp_value()
+ * exp_tmp_value_output_0 [ndbt_size] : BUF3_ub_size = exp_tmp_value()
+ * vf_call1_output_0 [ndbt_size] : BUF1_ub_size, vf_call1_output_1 [ndbt_size] : BUF2_ub_size = vf_call1(input_output_0, mul_tmp_value_output_0, div_tmp_value_output_0, exp_tmp_value_output_0)
+ * vf_call2_output_0 [ndbt_size] : BUF0_ub_size = vf_call2(vf_call1_output_0, vf_call1_output_1, input_output_0)
+ * store_vf_call_output_0 [ndbt_size] : BUF4_hbm_size = store_vf_call(vf_call2_output_0)
+ ********************************************************************/
 void BuildOriginGraph(ge::AscGraph &graph) {
   auto ONE = ge::SizeExpr::One();
   auto ZERO = ge::SizeExpr::Zero();
@@ -114,15 +127,19 @@ void BuildOriginGraph(ge::AscGraph &graph) {
   store_vf_call.x = vf_call2.y;
 
   Output vf_call_output("vf_call_output");
+  vf_call_output.x = store_vf_call.y;
   vf_call_output.attr.sched.exec_order = exec_order++;
-  vf_call_output.attr.sched.axis = elementwise_axis;
   vf_call_output.y.dtype = ge::DT_FLOAT;
   vf_call_output.y.axis = elementwise_axis;
   vf_call_output.y.repeats = elementwise_repeat;
   vf_call_output.y.strides = elementwise_stride;
-  vf_call_output.x = store_vf_call.y;
 }
-
+/************************************************
+ * 轴调度信息表达
+ * original axes : [nd,]
+ * nd : split into [ndB,ndb,]
+ * ndb : split into [ndbT,ndbt,]
+*************************************************/
 void AddScheInfoToGraph(ge::AscGraph &graph) {
   auto nd_axis = graph.GetAllAxis()[0]->id;
   // split by vector core
@@ -168,6 +185,7 @@ void AddScheInfoToGraph(ge::AscGraph &graph) {
   graph.ApplySplit(vf_call1, UB_loop_num->id, UB_element_size->id);
   vf_call1->attr.sched.loop_axis = UB_loop_num->id;
   vf_call1->outputs[0].vectorized_axis = elementwise_vectorized_axis;
+  vf_call1->outputs[1].vectorized_axis = elementwise_vectorized_axis;
 
   auto vf_call2 = graph.FindNode("vf_call2");
   graph.ApplySplit(vf_call2, core_num->id, core_element_size->id);
@@ -182,6 +200,14 @@ void AddScheInfoToGraph(ge::AscGraph &graph) {
   store_vf_call->outputs[0].vectorized_axis = elementwise_vectorized_axis;
 }
 
+/********************************************************************
+ * 内存信息表达
+ * BUF0 : [load1_output_0, vf_call2_output_0]
+ * BUF1 : [mul_tmp_value_output_0, vf_call1_output_0]
+ * BUF2 : [div_tmp_value_output_0, vf_call1_output_1]
+ * BUF3 : [exp_tmp_value_output_0]
+ * BUF4 : [store_vf_call_output_0]
+ * ********************************************************************/
 void AddBuffInfoToGraph(ge::AscGraph &graph) {
   int32_t tensor_id = 0;
   int32_t buf_id = 0;

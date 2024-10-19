@@ -75,7 +75,7 @@ bool FileExists(const std::string& filename) {
   return file.good();
 }
 
-std::string GetBuildCmd(const std::string &op_type) {
+std::string GetGenCodeCmd(const std::string &op_type) {
   std::string build_cmd("./test/sample/build.sh --build_type=gen --target=code");
   build_cmd.append(" --example=").append(op_type);
 #ifdef ASCEND_INSTALL_PATH
@@ -84,16 +84,24 @@ std::string GetBuildCmd(const std::string &op_type) {
   return build_cmd;
 }
 
+std::string GetGenDataCmd() {
+  std::string build_cmd("./test/sample/build.sh --build_type=gen --target=data");
+#ifdef ASCEND_INSTALL_PATH
+  build_cmd.append(" --ascend_install_path=").append(ASCEND_INSTALL_PATH);
+#endif
+  return build_cmd;
+}
+
 
 TEST_F(TestAttE2e, test_flash_attention_001) {
-  auto ret = std::system(GetBuildCmd("flash_attention").c_str());
+  auto ret = std::system(GetGenCodeCmd("flash_attention").c_str());
   EXPECT_EQ(ret, 0);
   ASSERT_TRUE(FileExists(kTilingDataPath));
   ASSERT_TRUE(FileExists(kTilingFuncPath));
   ret = std::system("sed -i 's|// TODO 用户可根据期望获取的数据，打印不同输出的值|"
       "ATTLOGI(\"Get tiling data:get_block_dim=%u, get_s2t_size=%u, get_s1t_size=%u, get_bngs1Tb_size=%u, get_s1tt_size=%u, get_s1tt_size=%u, get_s1tt2_size=%u\", tiling_data.get_block_dim(), tiling_data.get_s2t_size(), tiling_data.get_s1t_size(), tiling_data.get_bngs1Tb_size(), tiling_data.get_s1tt_size(), tiling_data.get_s1tt_size(), tiling_data.get_s1tt2_size());|' ./test/sample/gen_data_st/exec_tiling_func.cpp");
   EXPECT_EQ(ret, 0);
-  ret = std::system("./test/sample/build.sh --build_type=gen --target=data | grep 'Get tiling data' | tee result.txt");
+  ret = std::system(GetGenDataCmd().append(" | grep 'Get tiling data' | tee result.txt").c_str());
   EXPECT_EQ(ret, 0);
   auto read_string = ReadFile("./result.txt");
   std::map<std::string, std::string> result = ParseKeyValuePairs(read_string);
@@ -118,7 +126,7 @@ TEST_F(TestAttE2e, test_empty_project_002) {
 }
 
 TEST_F(TestAttE2e, test_elementwise_gelu_003) {
-  auto ret = std::system(GetBuildCmd("gelu").c_str());
+  auto ret = std::system(GetGenCodeCmd("gelu").c_str());
   EXPECT_EQ(ret, 0);
   ASSERT_TRUE(FileExists(kTilingDataPath));
   ASSERT_TRUE(FileExists(kTilingFuncPath));
@@ -145,7 +153,7 @@ TEST_F(TestAttE2e, test_elementwise_gelu_003) {
   ASSERT_TRUE(input_json.is_open());
   input_json << input_json_str;
   input_json.close();
-  ret = std::system("./test/sample/build.sh --build_type=gen --target=data | grep 'Get tiling data' | tee result.txt");
+  ret = std::system(GetGenDataCmd().append(" | grep 'Get tiling data' | tee result.txt").c_str());
   EXPECT_EQ(ret, 0);
   auto read_string = ReadFile("./result.txt");
   std::map<std::string, std::string> result = ParseKeyValuePairs(read_string);

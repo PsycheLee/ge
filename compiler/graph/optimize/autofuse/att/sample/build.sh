@@ -78,7 +78,8 @@ set_env() {
     echo "Scans dir=$dir"
   done
   export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${ASCEND_3RD_LIB_PATH}/symengine/lib/
-  export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${ASCEND_INSTALL_PATH}/x86_64-linux/lib64/
+  ARCH_NAME=$(uname -m)
+  export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${ASCEND_INSTALL_PATH}/$ARCH_NAME-linux/lib64/
 }
 
 deploy_example() {

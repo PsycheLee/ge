@@ -124,6 +124,9 @@ build_att() {
 
   echo "CMAKE_ARGS is: $CMAKE_ARGS"
   cmake_generate_make "${BUILD_PATH}" "${CMAKE_ARGS}"
+  ARCH_NAME=$(uname -m)
+  ORIGINAL_LD_LIBRARY_PATH=$LD_LIBRARY_PATH
+  export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${ASCEND_INSTALL_PATH}/$ARCH_NAME-linux/lib64/
 
   if [[ "X$ENABLE_ATT_UT" = "Xon" ]]; then
       make att_ut
@@ -131,7 +134,7 @@ build_att() {
   if [[ "X$ENABLE_ATT_ST" = "Xon" ]]; then
       make att_st
   fi
-
+  export LD_LIBRARY_PATH=$ORIGINAL_LD_LIBRARY_PATH
   if [ 0 -ne $? ]; then
     echo "execute command: cmake && make failed."
     return 1

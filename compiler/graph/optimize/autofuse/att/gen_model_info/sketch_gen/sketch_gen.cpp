@@ -183,6 +183,8 @@ Status SketchGenerator::GenNodeInfo(ge::AscNodePtr &node, std::string &node_info
     return FAILED;
   }
   auto node_info = node_info_map_[node->GetName()];
+  ATTLOGD("Gen node[%s,%s] info, output size[%zu], node info output size[%zu]", node->GetNamePtr(), node->GetTypePtr(),
+          node->outputs().size(), node_info.outputs.size());
   for (size_t out_id = 0U; out_id < node->outputs().size(); out_id++) {
     if (out_id >= node_info.outputs.size()) {
       return FAILED;
