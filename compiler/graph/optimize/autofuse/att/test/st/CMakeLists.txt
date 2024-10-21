@@ -15,25 +15,18 @@ file(GLOB SOURCES
     testcase/solver_pass_manager/*.cpp
     testcase/select_model/*.cpp
     testcase/stub/*.cpp
-    testcase/att_st_test/att_test.cpp
     testcase/utils_test/*.cpp
     testcase/gen_model_info/*.cpp
     testcase/gen_model_info/api_tiling_gen/*.cpp
     testcase/e2e_st_test/*.cpp
     testcase/check_input/*.cpp
+    testcase/add_layer_norm/*.cpp
     )
 
 add_executable(att_st
         #testcase/test_generator.cpp
         ${SOURCES}
         )
-
-set(ASCEND_ROOT $ENV{ASCEND_AICPU_PATH}) # e.g. /usr/local/Ascend/ascend-toolkit/latest
-set(ASCEND_OPENSDK $ENV{ASCEND_CUSTOM_PATH}/opensdk/opensdk) # e.g. /usr/local/Ascend/latest/opensdk/opensdk
-set(CMAKE_FIND_ROOT_PATH
-        ${ASCEND_OPENSDK}/cmake
-        ${ASCEND_OPENSDK}/gtest
-        ${ASCEND_OPENSDK}/json)
 
 find_package(slog)
 target_include_directories(att_st PRIVATE

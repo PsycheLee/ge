@@ -30,6 +30,6 @@ set(CMAKE_PREFIX_PATH
     ${ASCEND_3RD_LIB_PATH}/gtest_shared/lib64/cmake/GTest
     )
 find_package(GTest CONFIG REQUIRED)
-
+add_compile_definitions(TOP_DIR=\"${TOP_DIR}\")
 add_subdirectory(ut)
 add_subdirectory(st)

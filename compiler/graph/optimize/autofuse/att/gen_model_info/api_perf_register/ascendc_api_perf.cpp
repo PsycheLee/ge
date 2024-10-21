@@ -54,7 +54,14 @@ static std::string kFlashSoftmax = "FlashSoftmax";
 static std::string kDropOut = "Dropout";
 static std::string kMatMul = "MatMul";
 static std::string kSelect = "Select";
-
+static std::string kCalcMean = "CalcMean";
+static std::string kCalcRstd = "CalcRstd";
+static std::string kCalcY = "CalcY";
+static std::string kCalcMeanSlice = "CalcMeanSlice";
+static std::string kCalcRstdSlice = "CalcRstdSlice";
+static std::string kVFWelfordPart1Update = "VFWelfordPart1Update";
+static std::string kVFWelfordPart1Finalize = "VFWelfordPart1Finalize";
+static std::string kVFCalcYWelford = "VFCalcYWelford";
 const std::map<std::string, Expr> kBandwidthMap = {
   {kMoveGmToL1, IntImm(32U)},
   {kMoveL2ToL1, IntImm(110U)},
@@ -232,7 +239,6 @@ std::map<PipeType, Expr> VectorCompute(const std::string &op_type, const std::ve
   perf[GetPipeType(op_type)] = Add(cycles, kHeadCost);
   return perf;
 }
-
 
 std::map<PipeType, Expr> Sigmoid(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                  const std::vector<TensorShapeInfo> &output_shapes,
@@ -652,5 +658,13 @@ REGISTER_EVAL_FUNC(kFlashSoftmax, SoftmaxFlashV2, PipeType::AICORE_VEC);
 REGISTER_EVAL_FUNC(kDropOut, DropoutCompute, PipeType::AICORE_VEC);
 REGISTER_EVAL_FUNC(kSelect, SelectCompute, PipeType::AICORE_VEC);
 REGISTER_EVAL_FUNC(kMatMul, MatmulCompute, PipeType::AIC_MTE2);
+REGISTER_EVAL_FUNC(kCalcMean, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kCalcRstd, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kCalcY, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kCalcMeanSlice, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kCalcRstdSlice, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kVFWelfordPart1Update, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kVFWelfordPart1Finalize, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kVFCalcYWelford, VectorCompute, PipeType::AICORE_VEC);
 } // namespace att
 
