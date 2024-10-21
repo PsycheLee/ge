@@ -959,13 +959,6 @@ Status FEGraphOptimizer::SplitOptimizer(ge::ComputeGraph& graph,
               graph.GetName().c_str());
       return ret;
     }
-     FE_LOGD("concat_n_optimizer to set FusionVirtualOp");
-    ret = concat_n_optimizer_ptr_->SetFusionVirtualOp(graph);
-    if (ret != SUCCESS) {
-      FE_LOGD("OptimizeOriginalGraphJudgeInsertConcat set fusion_virtual_op failed, graph [%s].",
-              graph.GetName().c_str());
-      return ret;
-    }
     FE_LOGD("split_c_to_n_optimizer to set FusionVirtualOp");
     (void)split_c_to_n_optimizer_ptr_->SetFusionVirtualOp(graph);
   } else {

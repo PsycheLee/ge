@@ -9,7 +9,6 @@
 
 #include "graph/passes/memory_optimize/concat_notask_pass.h"
 #include "graph/utils/node_utils.h"
-#include "transfer_shape_utils.h"
 #include "runtime/mem.h"
 #include "graph/utils/type_utils.h"
 #include "common/memory/mem_type_utils.h"
@@ -80,45 +79,21 @@ Status ConcatNotaskPass::Run(ComputeGraphPtr graph) {
   return SUCCESS;
 }
 
-bool ConcatNotaskPass::IsFirstAxisOne(const ge::OpDescPtr &op_desc) const {
-  for (const auto &cur_desc_ptr : op_desc->GetAllInputsDescPtr()) {
-    if (cur_desc_ptr == nullptr) {
-      return false;
-    }
-    auto shape = cur_desc_ptr->GetShape().GetDims();
-    if (shape.size() < VALID_NC_DIM_SIZE) {
-      GELOGD("[%s] input shape is invalid, size=%zu", op_desc->GetName().c_str(), shape.size());
-      return false;
-    }
-    if (shape[0] != 1) {
-      GELOGD("[%s] first axis is %lld, not meet optimize condition.", op_desc->GetName().c_str(), shape[0]);
-      return false;
-    }
-  }
-  return true;
-}
-
 /*
 * 示例
 * NCHW => FORMAT_NC1HWC0, DT: DT_FLOAT16
 * align_shape: {1, 16, 1, 1}
 */
 bool ConcatNotaskPass::CheckConcatDimAlignment(const ge::OpDescPtr &op_desc, const gert::Shape &align_shape,
-  const int64_t concat_dim) const {
-    for (const auto &cur_desc_ptr : op_desc->GetAllInputsDescPtr()) {
-    if (cur_desc_ptr == nullptr) {
-      return false;
-    }
-    auto ori_shape = cur_desc_ptr->GetOriginShape().GetDims();
-    GE_ASSERT_TRUE(!(ori_shape.size() <= static_cast<size_t>(concat_dim) ||
-      align_shape.GetDimNum() <= static_cast<size_t>(concat_dim) || align_shape[concat_dim] <= 0),
-      "concat notask [%s] concat_dim %lld, ori shape size %zu, align shape size %zu, dim 1 value %lld.",
-        op_desc->GetName().c_str(), concat_dim, ori_shape.size(), align_shape.GetDimNum(), align_shape[concat_dim]);
-    if ((ori_shape[concat_dim] % align_shape[concat_dim]) != 0) {
-      GELOGD("concat notask [%s] concat_dim %lld, ori shape %lld, align shape %lld.",
-        op_desc->GetName().c_str(), concat_dim, ori_shape[concat_dim], align_shape[concat_dim]);
-      return false;
-    }
+  const int64_t concat_dim, const ge::GeShape &ori_shape) const {
+  GE_ASSERT_TRUE(!(ori_shape.GetDimNum() <= static_cast<size_t>(concat_dim) ||
+    align_shape.GetDimNum() <= static_cast<size_t>(concat_dim) || align_shape[concat_dim] <= 0),
+    "concat notask [%s] concat_dim %lld, ori shape size %zu, align shape size %zu, dim 1 value %lld.",
+      op_desc->GetName().c_str(), concat_dim, ori_shape.GetDimNum(), align_shape.GetDimNum(), align_shape[concat_dim]);
+  if ((ori_shape.GetDim(concat_dim) % align_shape[concat_dim]) != 0) {
+    GELOGD("concat notask [%s] concat_dim %lld, ori shape %lld, align shape %lld.",
+      op_desc->GetName().c_str(), concat_dim, ori_shape.GetDim(concat_dim), align_shape[concat_dim]);
+    return false;
   }
   return true;
 }
@@ -157,6 +132,79 @@ void ConcatNotaskPass::PrintShape(const std::string name, const gert::Shape &sha
   GELOGI("[%s]: %s", name.c_str(), ss.str().c_str());
 }
 
+bool ConcatNotaskPass::CheckSplitAxis(const std::vector<int32_t> &src_axes, const int64_t &axis_idx,
+  const int32_t &from_axis, const gert::Shape &align_shape, const gert::Shape &src_shape) const {
+  const auto out = src_axes[0];
+  if (out == axis_idx) {
+    // 如果是外轴，拆之前的轴要满足小于等于align_size,外轴值就会等于1
+    return src_shape.GetDim(from_axis) <= align_shape.GetDim(from_axis);
+  } else {
+    // 若果是内轴，只有align_size是1，内轴才会等于1
+    return align_shape.GetDim(from_axis) == 1;
+  }
+}
+
+// 某一根轴的值是否为1
+bool ConcatNotaskPass::IsFromAxisOne(const int64_t &axis_idx,
+  const transformer::AxisIndexMapping &axis_index_mapping,
+  const gert::Shape &align_shape, const gert::Shape &src_shape, const int32_t &from_axis) const {
+  GE_ASSERT_TRUE(axis_index_mapping.src_to_dst_transfer_dims.size() > static_cast<size_t>(from_axis));
+  if (axis_index_mapping.src_to_dst_transfer_dims[from_axis].size() > 1) {
+    if (!CheckSplitAxis(axis_index_mapping.src_to_dst_transfer_dims[from_axis], axis_idx,
+      from_axis, align_shape, src_shape)) {
+      return false;
+    }
+  } else {
+    // 轴没被拆，值必须是1
+    return src_shape.GetDim(from_axis) == 1;
+  }
+
+  return true;
+}
+
+// 合轴里边所有dim的值都为1
+bool ConcatNotaskPass::IsMergedAxisAllOnes(const int64_t &axis_idx,
+  const std::vector<int64_t> &shape) const {
+  return shape[axis_idx] == 1;
+}
+
+// real_concat_dim轴在合轴里，合轴里concat_dim轴前边的轴值为1
+bool ConcatNotaskPass::IsFrontDimsAllOnesInMergedAxis(const gert::Shape &align_shape, const gert::Shape &src_shape,
+  const transformer::AxisIndexMapping &axis_index_mapping, const int64_t &real_concat_dim,
+   const int64_t &concat_dim) const {
+  const auto src_axes = axis_index_mapping.dst_to_src_transfer_dims[real_concat_dim];
+  const auto merge_it = std::find(src_axes.begin(), src_axes.end(), concat_dim);
+  GE_ASSERT_TRUE(merge_it != src_axes.end());
+  for (auto it = src_axes.begin(); it != merge_it; it++) {
+    const auto from_axis = *it;
+    if (!IsFromAxisOne(real_concat_dim, axis_index_mapping, align_shape, src_shape, from_axis)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// real_concat_dim轴前边的轴值都为1
+bool ConcatNotaskPass::IsFrontDimsAllOnes(const transformer::AxisIndexMapping &axis_index_mapping,
+  const std::vector<int64_t> &shape, const int64_t &real_concat_dim) const {
+  for (auto axis = 0; axis < real_concat_dim; axis++) {
+    const auto src_axes = axis_index_mapping.dst_to_src_transfer_dims[axis];
+    if (src_axes.size() > 1) {
+      // 当前轴是合轴产生的
+      if (!IsMergedAxisAllOnes(axis, shape)) {
+        return false;
+      }
+    } else {
+      // 当前轴不是合轴产生的，值为1
+      if (shape[axis] != 1) {
+        GELOGD("The value of axis[%lld] is %lld, [%s] not meet optimize condition.", axis, shape[axis], cur_pro_node_name_.c_str());
+        return false;
+      }
+    }
+  }
+
+  return true;
+}
 /*
 * 示例：NCHW => FORMAT_NC1HWC0
 * 1.不需要补维
@@ -167,23 +215,45 @@ void ConcatNotaskPass::PrintShape(const std::string name, const gert::Shape &sha
 * 原始shape [16, 32], 运行时shape [1,2,32,1,16](需要补NW)
 * src_to_dst_transfer_dims: {{1, 4}, {2}}
 * dst_to_src_transfer_dims: {{-1},{0},{1},{-1},{0}}
+* 示例：NCHW => FZ (C1,H,W),N1,N0,C0
+* src_to_dst_transfer_dims: {{1, 2}, {0, 3}, {0}, {0}}
+* dst_to_src_transfer_dims: {{1,2,3},{0},{0},{1}}
 */
-bool ConcatNotaskPass::CheckRealConcatDim(const ge::OpDescPtr &op_desc, const gert::Shape &src_shape,
-  const int64_t &reshape_type_mask, const int64_t &concat_dim) const {
-  ge::GeTensorDesc input_tensor = op_desc->GetInputDesc(0);
-  auto input_format = input_tensor.GetFormat();
-  ge::Format input_orinal_format = input_tensor.GetOriginFormat();
-  ge::GeShape input_orinal_shape = input_tensor.GetOriginShape();
+bool ConcatNotaskPass::CheckRealConcatDim(const gert::Shape &align_shape, const gert::Shape &src_shape,
+  const transformer::AxisIndexMapping &axis_index_mapping, const int64_t &concat_dim,
+  const ge::GeTensorDesc &input_tensor) const {
   int64_t real_concat_dim = 0;
+  
+  GE_ASSERT_TRUE(axis_index_mapping.src_to_dst_transfer_dims[concat_dim].size() > 0);
+  // 通过原始格式到运行时格式的对应关系，获取实际的concat dim轴
+  real_concat_dim = axis_index_mapping.src_to_dst_transfer_dims[concat_dim][0];
 
-  GELOGD("Concat node [%s] original_format=%d, format=%d, reshape_type_mask=%lld.", op_desc->GetName().c_str(),
-  input_orinal_format, input_format, reshape_type_mask);
+  const auto shape = input_tensor.GetShape().GetDims();
+  GE_ASSERT_TRUE((real_concat_dim >= 0) && (static_cast<size_t>(real_concat_dim) < shape.size()));
+  const auto src_real_concat_dims = axis_index_mapping.dst_to_src_transfer_dims[real_concat_dim];
+  if (src_real_concat_dims.size() > 1) {
+    // real_concat_dim是合轴产生的，real_concat_dim轴前边的轴都为1且concat_dim所在的合轴里前边的值都为1
+    return IsFrontDimsAllOnes(axis_index_mapping, shape, real_concat_dim) &&
+      IsFrontDimsAllOnesInMergedAxis(align_shape, src_shape, axis_index_mapping, real_concat_dim, concat_dim);
+  } else {
+    // real_concat_dim不是合轴产生的，real_concat_dim轴前边的轴值都为1
+    return IsFrontDimsAllOnes(axis_index_mapping, shape, real_concat_dim);
+  }
+}
+
+bool ConcatNotaskPass::GetTransferDims(const ge::OpDescPtr &op_desc, const gert::Shape &src_shape,
+  const int64_t &reshape_type_mask,
+  const ge::GeTensorDesc &input_tensor, transformer::AxisIndexMapping &axis_index_mapping) const {
+  const auto input_format = input_tensor.GetFormat();
+  const ge::Format input_orinal_format = input_tensor.GetOriginFormat();
   transformer::TransferDimsInfo transfer_dims_info;
   transfer_dims_info.src_format = input_orinal_format;
   transfer_dims_info.dst_format = input_format;
   transfer_dims_info.src_shape = src_shape;
   transfer_dims_info.reshape_type_mask = reshape_type_mask;
-  transformer::AxisIndexMapping axis_index_mapping;
+  
+  GELOGD("Concat node [%s] original_format=%d, format=%d, reshape_type_mask=%lld.", op_desc->GetName().c_str(),
+    input_orinal_format, input_format, reshape_type_mask);
   // 调用FE接口，获取原始格式到运行时格式的轴对应关系及运行时格式到原始格式的轴对应关系
   if (!transformer::TransferShapeUtils::TransferDims(transfer_dims_info, axis_index_mapping)) {
     GELOGD("Concat [%s] notask transfer dims failed.", op_desc->GetName().c_str());
@@ -191,62 +261,18 @@ bool ConcatNotaskPass::CheckRealConcatDim(const ge::OpDescPtr &op_desc, const ge
   }
   PrintTransferDims("src_to_dst_transfer_dims", axis_index_mapping.src_to_dst_transfer_dims);
   PrintTransferDims("dst_to_src_transfer_dims", axis_index_mapping.dst_to_src_transfer_dims);
-  
-  // 通过原始格式到运行时格式的对应关系，获取实际的concat dim轴
-  if (static_cast<size_t>(concat_dim) >= axis_index_mapping.src_to_dst_transfer_dims.size() ||
-    axis_index_mapping.src_to_dst_transfer_dims[concat_dim].size() == 0) {
-    GELOGD("Concat node [%s] concat_dim %lld, src_to_dst_transfer_dims size %zu.",
-      op_desc->GetName().c_str(), concat_dim, axis_index_mapping.src_to_dst_transfer_dims.size());
-    return false;
-  }
-  real_concat_dim = axis_index_mapping.src_to_dst_transfer_dims[concat_dim][0];
-
-  const bool vector_range_invalid = (real_concat_dim == -1) ||
-    (static_cast<size_t>(real_concat_dim) >= axis_index_mapping.dst_to_src_transfer_dims.size()) ||
-    (axis_index_mapping.dst_to_src_transfer_dims[real_concat_dim].size() == 0);
-  const bool real_concat_dim_valid = (real_concat_dim == 0) || ((real_concat_dim == 1) && (IsFirstAxisOne(op_desc)));
-  /* 
-  * 1.校验数组下标是否合法
-  * 2.如果concat轴在运行时格式被合并了，是否是合并之后最外边的轴，当前仅优化最外轴
-  * 3.当前仅优化0轴和1轴
-  */
-  if (vector_range_invalid || (concat_dim != axis_index_mapping.dst_to_src_transfer_dims[real_concat_dim][0]) ||
-    !real_concat_dim_valid) {
-    GELOGD("Concat [%s] notask check real concat dim:real_concat_dim %lld, concat_dim %lld.", op_desc->GetName().c_str(),
-      real_concat_dim, concat_dim);
-    return false;
-  }
+  GE_ASSERT_TRUE(axis_index_mapping.src_to_dst_transfer_dims.size() == src_shape.GetDimNum());
+  GE_ASSERT_TRUE(axis_index_mapping.dst_to_src_transfer_dims.size() == input_tensor.GetShape().GetDimNum());
 
   return true;
 }
 
-// 当前只支持0轴和1轴notask优化
-bool ConcatNotaskPass::CheckConcatDim(const ge::OpDescPtr &op_desc) const {
-  int64_t concat_dim = 0;
-  ge::GeTensorDesc input_tensor = op_desc->GetInputDesc(0);
-  auto input_format = input_tensor.GetFormat();
-  ge::Format input_orinal_format = input_tensor.GetOriginFormat();
-  ge::GeShape input_orinal_shape = input_tensor.GetOriginShape();
+bool ConcatNotaskPass::GetAlignedShape(const ge::OpDescPtr &op_desc, const gert::Shape &src_shape,
+  const int64_t &reshape_type_mask,
+  const ge::GeTensorDesc &input_tensor, gert::Shape &align_shape) const {
+  const auto input_format = input_tensor.GetFormat();
+  const ge::Format input_orinal_format = input_tensor.GetOriginFormat();
 
-  (void)ge::AttrUtils::GetInt(op_desc, "concat_dim", concat_dim);
-  if (concat_dim < 0) {
-    GELOGD("Concat_dim[%lld] is nagtive number, change it to positive.", concat_dim);
-    concat_dim = static_cast<int64_t>(input_orinal_shape.GetDimNum()) + concat_dim;
-  }
-  GE_ASSERT_TRUE(concat_dim >= 0);
-
-  gert::Shape src_shape;
-  src_shape.SetDimNum(input_orinal_shape.GetDimNum());
-  for (size_t i = 0; i < src_shape.GetDimNum(); i++) {
-    src_shape[i] = input_orinal_shape.GetDim(i);
-  }
-  PrintShape("src_shape", src_shape);
-  int64_t reshape_type_mask = 0;
-  (void)ge::AttrUtils::GetInt(input_tensor, ge::ATTR_NAME_RESHAPE_TYPE_MASK, reshape_type_mask);
-  if (!CheckRealConcatDim(op_desc, src_shape, reshape_type_mask, concat_dim)) {
-    return false;
-  }
-  gert::Shape align_shape;
   GELOGD("Concat [%s] original_format=%d, format=%d, data_type=%d, reshape_type_mask=%lld.",
     op_desc->GetName().c_str(), input_orinal_format, input_format, input_tensor.GetDataType(), reshape_type_mask);
   transformer::AlignShapeInfo align_shape_info;
@@ -260,9 +286,53 @@ bool ConcatNotaskPass::CheckConcatDim(const ge::OpDescPtr &op_desc) const {
     return false;
   }
   PrintShape("align_shape", align_shape);
-  if (!CheckConcatDimAlignment(op_desc, align_shape, concat_dim)) {
-      GELOGD("Concat notask [%s] check concat dim alignment failed.", op_desc->GetName().c_str());
-    return false;
+  GE_ASSERT_TRUE(align_shape.GetDimNum() == src_shape.GetDimNum());
+  return true;
+}
+
+bool ConcatNotaskPass::CheckConcatDim(const ge::OpDescPtr &op_desc) const {
+  int64_t concat_dim = 0;
+
+  (void)ge::AttrUtils::GetInt(op_desc, "concat_dim", concat_dim);
+  for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); ++i) {
+    ge::GeTensorDesc input_tensor = op_desc->GetInputDesc(i);
+    ge::GeShape input_orinal_shape = input_tensor.GetOriginShape();
+    gert::Shape src_shape;
+    src_shape.SetDimNum(input_orinal_shape.GetDimNum());
+    for (size_t i = 0; i < src_shape.GetDimNum(); i++) {
+      src_shape[i] = input_orinal_shape.GetDim(i);
+    }
+    PrintShape("src_shape", src_shape);
+    int64_t reshape_type_mask = 0;
+    (void)ge::AttrUtils::GetInt(input_tensor, ge::ATTR_NAME_RESHAPE_TYPE_MASK, reshape_type_mask);
+
+    if (concat_dim < 0) {
+      GELOGD("Concat_dim[%lld] is nagtive number, change it to positive.", concat_dim);
+      concat_dim = static_cast<int64_t>(input_orinal_shape.GetDimNum()) + concat_dim;
+    }
+    GE_ASSERT_TRUE((concat_dim >= 0) && (static_cast<size_t>(concat_dim) < input_orinal_shape.GetDimNum()));
+    gert::Shape align_shape;
+    if (!GetAlignedShape(op_desc, src_shape, reshape_type_mask, input_tensor, align_shape)) {
+      return false;
+    }
+
+    transformer::AxisIndexMapping axis_index_mapping;
+    if (!GetTransferDims(op_desc, src_shape, reshape_type_mask, input_tensor, axis_index_mapping)) {
+      return false;
+    }
+
+    // 1.整体判断逻辑是concat轴前面的轴都为1
+    if (!CheckRealConcatDim(align_shape, src_shape, axis_index_mapping, concat_dim, input_tensor)) {
+      GELOGD("Concat [%s] notask check real concat dim, concat_dim = %lld.", op_desc->GetName().c_str(),
+        concat_dim);
+      return false;
+    }
+
+    // 2.concat轴是否满足轴对齐条件即concat轴不带padding
+    if (!CheckConcatDimAlignment(op_desc, align_shape, concat_dim, input_orinal_shape)) {
+        GELOGD("Concat notask [%s] check concat dim alignment failed.", op_desc->GetName().c_str());
+      return false;
+    }
   }
   return true;
 }

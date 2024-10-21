@@ -3859,6 +3859,12 @@ TEST_F(STEST_helper_runtime, TestHeterogeneousInitInvalid) {
   setenv("RESOURCE_CONFIG_PATH", config_file.c_str(), 1);
   EXPECT_EQ(ge::GEInitialize(options), ACL_ERROR_GE_PARAM_INVALID);
   unsetenv("RESOURCE_CONFIG_PATH");
+  // invalid resource type
+  config_file = real_path + std::string("/numa_config_invalid_resource.json");
+  setenv("RESOURCE_CONFIG_PATH", config_file.c_str(), 1);
+  EXPECT_EQ(ge::GEInitialize(options), ACL_ERROR_GE_PARAM_INVALID);
+  unsetenv("RESOURCE_CONFIG_PATH");
+
   ge::NumaConfig numa_config;
   ASSERT_EQ(ge::ConfigParser::InitNumaConfig(config_file, numa_config), ACL_ERROR_GE_PARAM_INVALID);
 

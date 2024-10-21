@@ -626,4 +626,22 @@ Status FileConstantUtils::MoveFilePath(const std::map<std::string, std::string> 
   }
   return SUCCESS;
 }
+
+Status FileConstantUtils::RefreshRelativePath(const ComputeGraphPtr &compute_graph) {
+  GE_CHECK_NOTNULL(compute_graph);
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    if (node->GetType() == FILECONSTANT) {
+      const auto &op_desc = node->GetOpDesc();
+      GE_CHECK_NOTNULL(op_desc);
+      const auto &fileconstant_info = GetFileConstantInfo(op_desc);
+      if (!fileconstant_info.weight_path.empty()) {
+        const std::string &file_name = StringUtils::GetFileName(fileconstant_info.weight_path);
+        (void)AttrUtils::SetStr(op_desc, ATTR_NAME_LOCATION, file_name);
+        GELOGI("Success to refresh relative file path:%s for fileconstant node:%s.", file_name.c_str(),
+               node->GetName().c_str());
+      }
+    }
+  }
+  return SUCCESS;
+}
 }  // namespace ge

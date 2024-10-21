@@ -29,7 +29,7 @@ namespace {
  *         |
  *      netoutput
  */
-ComputeGraphPtr BuildGraphTransDataSymm() {
+ComputeGraphPtr BuildGraphTransDataNotSymm() {
   auto builder = ut::GraphBuilder("test");
   auto data = builder.AddNode("data", DATA, 0, 1);
   auto transdata1 = builder.AddNode("transdata1", TRANSDATA, 1, 1);
@@ -63,10 +63,64 @@ ComputeGraphPtr BuildGraphTransDataSymm() {
   builder.AddDataEdge(transdata2, 0, netoutput, 0);
   return builder.GetGraph();
 }
+/**
+ *       data
+ *         |
+ *      transdata1(NCHW->FZ)
+ *         |
+ *      transdata2(FZ->NCHW)
+ *         |
+ *      netoutput
+ */
+ComputeGraphPtr BuildGraphTransDataFormatNotContinous() {
+  auto builder = ut::GraphBuilder("test");
+  auto data = builder.AddNode("data", DATA, 0, 1);
+  auto transdata1 = builder.AddNode("transdata1", TRANSDATA, 1, 1);
+  auto transdata2 = builder.AddNode("transdata2", TRANSDATA, 1, 1);
+  auto netoutput = builder.AddNode("netoutput", NETOUTPUT, 1, 0);
+  // set transdata1 format&shape
+  auto transdata1_input_desc = transdata1->GetOpDesc()->MutableInputDesc(0);
+  transdata1_input_desc->SetFormat(FORMAT_FRACTAL_Z);  //src format
+  transdata1_input_desc->SetShape(GeShape({1, 1, 16, 16})); //src shape
+  transdata1_input_desc->SetOriginFormat(FORMAT_NCHW); // src origin format
+  transdata1_input_desc->SetOriginShape(GeShape({16, 1})); // src orgin shape
+  auto transdata1_output_desc = transdata1->GetOpDesc()->MutableOutputDesc(0);
+  transdata1_output_desc->SetFormat(FORMAT_NCHW);
+  transdata1_output_desc->SetShape(GeShape({1, 16, 1, 1}));
+  transdata1_output_desc->SetOriginFormat(FORMAT_NCHW);
+  transdata1_output_desc->SetOriginShape(GeShape({16, 1}));
+
+  auto transdata2_input_desc = transdata2->GetOpDesc()->MutableInputDesc(0);
+  transdata2_input_desc->SetFormat(FORMAT_HWCN); // format not continous
+  transdata2_input_desc->SetShape(GeShape({16, 1, 1, 1}));
+  transdata2_input_desc->SetOriginFormat(FORMAT_HWCN);
+  transdata2_input_desc->SetOriginShape(GeShape({16, 1, 1, 1}));
+  auto transdata2_output_desc = transdata2->GetOpDesc()->MutableOutputDesc(0);
+  transdata2_output_desc->SetFormat(FORMAT_FRACTAL_Z); // dst format
+  transdata2_output_desc->SetShape(GeShape({1, 1, 16, 16})); // dst shape
+  transdata2_output_desc->SetOriginFormat(FORMAT_NCHW); // dst origin format
+  transdata2_output_desc->SetOriginShape(GeShape({16, 1})); //dst origin shape
+
+  builder.AddDataEdge(data, 0, transdata1, 0);
+  builder.AddDataEdge(transdata1, 0, transdata2, 0);
+  builder.AddDataEdge(transdata2, 0, netoutput, 0);
+  return builder.GetGraph();
+}
 } // namespace
 
 TEST_F(UtestTransopSymmetryEliminationPass, keep_not_symm_transdata) {
-  auto graph = BuildGraphTransDataSymm();
+  auto graph = BuildGraphTransDataFormatNotContinous();
+  TransOpSymmetryEliminationPass transop_symmetry_elimination_pass;
+  NamesToPass names_to_pass;
+  names_to_pass.emplace_back("TransOpSymmetryEliminationPass", &transop_symmetry_elimination_pass);
+  GEPass pass(graph);
+  Status status = pass.Run(names_to_pass);
+  EXPECT_EQ(SUCCESS, status);
+  // no elimination happend
+  EXPECT_EQ(graph->GetAllNodesSize(), 4);
+}
+TEST_F(UtestTransopSymmetryEliminationPass, keep_symm_but_not_continous_transdata) {
+  auto graph = BuildGraphTransDataNotSymm();
   TransOpSymmetryEliminationPass transop_symmetry_elimination_pass;
   NamesToPass names_to_pass;
   names_to_pass.emplace_back("TransOpSymmetryEliminationPass", &transop_symmetry_elimination_pass);

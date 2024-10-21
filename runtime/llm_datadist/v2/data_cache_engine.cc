@@ -284,7 +284,7 @@ ge::Status DataCacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_ke
   entity->ClearResponseFlags();
   if (cache_entry.placement == CachePlacement::HOST) {
     D2HDataTransferClient client(*entity, req_stream_);
-    return client.PullCache(cache_entry, cache_key, pull_cache_param);
+    return client.PullCache(cache_entry, cache_key, pull_cache_param, sync_cache_timeout_);
   }
 
   GE_CHK_STATUS_RET(ConstructTransferInfo(pull_cache_param, cache_entry, cache_key, entity, sync_cache_timeout_));
@@ -306,9 +306,11 @@ ge::Status DataCacheEngine::Initialize(const std::map<ge::AscendString, ge::Asce
   wait_time_info.sync_kv_wait_time = kDefaultTimeout;
   GE_CHK_STATUS_RET(LLMUtils::ParserWaitTimeInfo(options, wait_time_info), "parser wait time info failed");
   sync_cache_timeout_ = wait_time_info.sync_kv_wait_time;
-  GE_CHK_STATUS_RET(LLMUtils::ParserDeviceId(options, device_id_), "Failed to get device id");
+  int32_t device_id;
+  GE_CHK_STATUS_RET(LLMUtils::ParserDeviceId(options, device_id), "Failed to get device id");
   GE_CHK_STATUS_RET(InitializeMemoryPool(options), "Failed to initialize memory pool");
-  GE_ASSERT_RT_OK(rtSetDevice(device_id_));
+  GE_ASSERT_RT_OK(rtSetDevice(device_id));
+  device_id_ = device_id;
   GE_ASSERT_RT_OK(rtCtxGetCurrent(&rt_context_));
   // create stream
   GE_ASSERT_RT_OK(rtStreamCreate(&req_stream_, RT_STREAM_PRIORITY_DEFAULT));
@@ -319,8 +321,12 @@ void DataCacheEngine::Finalize() {
   if (npu_pool_memory_ != nullptr) {
     GE_CHK_RT(rtFree(npu_pool_memory_));
   }
-  (void)rtStreamDestroy(req_stream_);
-  (void)rtDeviceReset(device_id_);
+  if (req_stream_ != nullptr) {
+    (void)rtStreamDestroy(req_stream_);
+  }
+  if (device_id_ != -1) {
+    (void)rtDeviceReset(device_id_);
+  }
 }
 
 void DataCacheEngine::SetCommEntityManager(CommEntityManager *comm_entity_manager) {

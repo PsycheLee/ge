@@ -470,7 +470,7 @@ Status DumpOp::BuildFftsSubOpTask(toolkit::aicpu::dump::OpMappingInfo &op_mappin
     }
 
     op_desc_ = op_desc;
-    const std::vector<uintptr_t> input_addrs(op_desc->GetAllInputsDesc().size());
+    const std::vector<uintptr_t> input_addrs(op_desc->GetAllInputsSize());
     const std::vector<uintptr_t> output_addrs(op_desc->GetAllOutputsDesc().size());
     if ((dump_mode_bits & kInputBitsMask) != 0U) {
       GE_CHK_STATUS_RET(DumpInput(task, op_desc, input_addrs, true), "Dump Input failed, node %s(%s)",

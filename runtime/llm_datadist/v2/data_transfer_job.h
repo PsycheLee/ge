@@ -11,6 +11,7 @@
 #define CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_DATA_TRANSFER_JOB_H_
 
 #include <future>
+#include "llm_datadist/llm_error_codes.h"
 #include "ge_common/ge_api_types.h"
 #include "v2/comm_entity.h"
 

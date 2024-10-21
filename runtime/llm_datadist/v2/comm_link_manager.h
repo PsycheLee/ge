@@ -50,7 +50,7 @@ class CommLinkManager {
   ge::Status PrepareMemForRank(const EntityPtr &entity, PrepareMemArg &req, uint32_t remote_rank);
   ge::Status DestroyRes(HcclComm comm, std::vector<EntityPtr> &new_entities);
 
-  ge::BlockingQueue<PrepareMemArg> prepare_mem_queue_;
+  ge::BlockingQueue<PrepareMemArg> prepare_mem_queue_{};
   std::atomic_bool running_{true};
   std::thread prepare_mem_thread_;
   std::atomic_uint64_t comm_id_gen_{1UL};
@@ -58,7 +58,7 @@ class CommLinkManager {
   CommEntityManager *comm_entity_manager_{};
   CacheManager *cache_manager_{};
   std::map<uint64_t, std::pair<HcclComm, RegisterMemoryStatus>> comm_to_status_{};
-  int32_t device_id_{0};
+  int32_t device_id_{-1};
   rtContext_t rt_context_{nullptr};
 };
 }  // namespace llm

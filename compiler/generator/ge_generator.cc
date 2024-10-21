@@ -47,6 +47,7 @@
 #include "graph/utils/op_type_utils.h"
 #include "pne/model/flow_model_om_saver.h"
 #include "exec_runtime/execution_runtime.h"
+#include "register/custom_pass_helper.h"
 namespace {
 
 struct InputNodeInfo {
@@ -458,6 +459,7 @@ Status GeGenerator::Initialize(const std::map<std::string, std::string> &options
   option_tmp.emplace(std::pair<std::string, std::string>(string("ge.opsProtoLibPath"), opsproto_path));
   (void)manager->Initialize(option_tmp);
   OppSoManager::GetInstance().LoadOppPackage();
+  GE_ASSERT_SUCCESS(CustomPassHelper::Instance().Load());
 
   ret = impl_->graph_manager_.Initialize(options);
   if (ret != SUCCESS) {
@@ -483,6 +485,7 @@ Status GeGenerator::Finalize() {
   if (impl_ == nullptr) {
     return SUCCESS;
   }
+  CustomPassHelper::Instance().Unload();
   Status ret = impl_->graph_manager_.Finalize();
   if (ret != SUCCESS) {
     GELOGE(GE_GENERATOR_GRAPH_MANAGER_FINALIZE_FAILED, "[Call][Finalize] Graph manager finalize failed.");

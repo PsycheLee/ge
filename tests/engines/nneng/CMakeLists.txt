@@ -214,7 +214,6 @@ set(FE_SRC_CC_LIST
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/node_optimizer/stridedread_optimizer.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/node_optimizer/split_c_to_n_optimizer.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/node_optimizer/split_n_optimizer.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/node_optimizer/concat_n_optimizer.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/op_axis_update/op_axis_update_desc.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/op_compiler/op_compiler.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/op_compiler/op_compiler_baseline.cc

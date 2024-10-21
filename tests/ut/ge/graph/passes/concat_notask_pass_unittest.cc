@@ -1131,6 +1131,23 @@ TEST_F(UtestConcatNotaskPass, conv_5hd_connect_to_concat_dim_minus3) {
   EXPECT_EQ(notask, true);
 }
 
+TEST_F(UtestConcatNotaskPass, conv_5hd_connect_to_concat_dim_minus10) {
+  auto train_graph =
+      BuildRefDataWithStroageFormatTrainGraph1(FORMAT_NC1HWC0, FORMAT_NCHW, {1, 32, 16, 16}, {1, 2, 16, 16, 16}, DT_FLOAT16);
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", -10);
+  ConcatNotaskPass pass;
+  auto ret = pass.Run(compute_graph);
+  EXPECT_EQ(ret, SUCCESS);
+
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_EQ(notask, false);
+}
+
 TEST_F(UtestConcatNotaskPass, conv_5hd_connect_to_concat_memory_discontinuous) {
   auto train_graph =
       BuildRefDataWithStroageFormatTrainGraph1(FORMAT_NC1HWC0, FORMAT_NCHW, {1, 32, 16, 16}, {1, 2, 16, 16, 16}, DT_FLOAT16);
@@ -1209,42 +1226,12 @@ TEST_F(UtestConcatNotaskPass, conv_5hd_connect_to_concat_ori_shape_invalid) {
   aligned_shape.SetDimNum(2);
   aligned_shape[0] = 0;
   aligned_shape[1] = 1;
-  EXPECT_EQ(pass.CheckConcatDimAlignment(concat, aligned_shape, 0), false);
+  GeShape ori_shape({1, 2});
+  EXPECT_EQ(pass.CheckConcatDimAlignment(concat, aligned_shape, 0, ori_shape), false);
   concat->MutableInputDesc(0)->SetOriginShape(GeShape({1,2}));
   aligned_shape[0] = 1;
   aligned_shape[0] = 3;
-  EXPECT_EQ(pass.CheckConcatDimAlignment(concat, aligned_shape, 0), false);
-}
-
-TEST_F(UtestConcatNotaskPass, check_real_concat_dim_fail) {
-  auto concat = OP_CFG("ConcatD")
-        .InCnt(2).OutCnt(1).Build("concat");
-  concat->MutableInputDesc(0)->SetOriginFormat(FORMAT_ND);
-  concat->MutableInputDesc(0)->SetFormat(FORMAT_FRACTAL_Z);
-  concat->MutableInputDesc(0)->SetOriginShape(GeShape({2,26}));
-  concat->MutableInputDesc(0)->SetShape(GeShape({2,26}));
-  concat->MutableInputDesc(1)->SetOriginFormat(FORMAT_ND);
-  concat->MutableInputDesc(1)->SetFormat(FORMAT_FRACTAL_Z);
-  concat->MutableInputDesc(1)->SetOriginShape(GeShape({2,26}));
-  concat->MutableInputDesc(1)->SetShape(GeShape({2,26}));
-  ConcatNotaskPass pass;
-
-  gert::Shape src_shape;
-  src_shape.SetDimNum(2);
-  src_shape[0] = 1;
-  src_shape[1] = 1;
-  int64_t concat_dim = 0;
-  EXPECT_EQ(pass.CheckRealConcatDim(concat, src_shape, 0, concat_dim), false);
-  concat->MutableInputDesc(0)->SetOriginShape(GeShape({2,26,32}));
-  concat->MutableInputDesc(1)->SetOriginShape(GeShape({2,26,32}));
-  concat->MutableInputDesc(0)->SetOriginFormat(FORMAT_ND);
-  concat->MutableInputDesc(0)->SetFormat(FORMAT_ND);
-  concat->MutableInputDesc(0)->SetOriginFormat(FORMAT_ND);
-  concat->MutableInputDesc(0)->SetFormat(FORMAT_ND);
-  concat_dim = 3;
-  src_shape.SetDimNum(3);
-  src_shape[2] = 1;
-  EXPECT_EQ(pass.CheckRealConcatDim(concat, src_shape, 0, concat_dim), false);
+  EXPECT_EQ(pass.CheckConcatDimAlignment(concat, aligned_shape, 0, ori_shape), false);
 }
 
 static Graph BuildTrainGraphConcatOneInput(Format storage_format, Format origin_format,
@@ -1319,4 +1306,36 @@ auto train_graph2 =
   auto compute_graph3 = GraphUtilsEx::GetComputeGraph(train_graph3);
   auto concat_node3 = compute_graph3->FindNode("concat");
   EXPECT_EQ(pass.CheckTensorAlign(concat_node3, 0), false);
+}
+
+TEST_F(UtestConcatNotaskPass, CheckRealConcatDimTest) {
+  ConcatNotaskPass pass;
+  gert::Shape aligned_shape;
+  aligned_shape.SetDimNum(4);
+  aligned_shape[0] = 1;
+  aligned_shape[1] = 16;
+  aligned_shape[2] = 1;
+  aligned_shape[3] = 1;
+  gert::Shape src_shape;
+  src_shape.SetDimNum(4);
+  src_shape[0] = 1;
+  src_shape[1] = 16;
+  src_shape[2] = 5;
+  src_shape[3] = 6;
+  transformer::AxisIndexMapping axis_index_mapping;
+  axis_index_mapping.src_to_dst_transfer_dims = {{1, 2}, {0, 3}, {0}, {0}};
+  axis_index_mapping.dst_to_src_transfer_dims = {{1,2,3},{0},{0},{1}};
+  int64_t concat_dim = 2;
+  ge::GeTensorDesc input_tensor(GeShape({30,1,16,16}), ge::FORMAT_FRACTAL_Z, DT_FLOAT16);
+  EXPECT_EQ(pass.CheckRealConcatDim(aligned_shape, src_shape, axis_index_mapping, concat_dim,input_tensor), true);
+  concat_dim = 3;
+  EXPECT_EQ(pass.CheckRealConcatDim(aligned_shape, src_shape, axis_index_mapping, concat_dim,input_tensor), false);
+  src_shape[2] = 1;
+  EXPECT_EQ(pass.CheckRealConcatDim(aligned_shape, src_shape, axis_index_mapping, concat_dim,input_tensor), true);
+  concat_dim = 0;
+  ge::GeTensorDesc input_tensor3(GeShape({6,1,16,16}), ge::FORMAT_FRACTAL_Z, DT_FLOAT16);
+  EXPECT_EQ(pass.CheckRealConcatDim(aligned_shape, src_shape, axis_index_mapping, concat_dim,input_tensor3), false);
+  src_shape[3] = 1;
+  ge::GeTensorDesc input_tensor2(GeShape({1,1,16,16}), ge::FORMAT_FRACTAL_Z, DT_FLOAT16);
+  EXPECT_EQ(pass.CheckRealConcatDim(aligned_shape, src_shape, axis_index_mapping, concat_dim,input_tensor2), true);
 }

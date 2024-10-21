@@ -2686,6 +2686,35 @@ ComputeGraphPtr MemConflictShareGraph::BuildContinuousInAndRtsSpecailInByRefGrap
 }
 
 /*
+ *        a   b
+ *         \ /
+ *     c  PhonyConcat
+ *     \    |
+ *      hcom
+ *      |   |
+ *      d
+ */
+ComputeGraphPtr MemConflictShareGraph::BuildNoPaddingContinuousInAndRtsSpecailInByRefAndOutAnchorSuspendedGraph() {
+  auto hcom1 = OP_CFG(HCOMBROADCAST).Attr(ATTR_NAME_REFERENCE, true).InNames({"x", "y"}).OutNames({"x", "y"});
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("c", RELU)->NODE("hcom", hcom1));
+                  CHAIN(NODE("a", RELU)->NODE("pc", PHONYCONCAT)->NODE("hcom", hcom1)->NODE("d", RELU));
+                  CHAIN(NODE("b", RELU)->NODE("pc", PHONYCONCAT));
+                };
+  auto graph = ToComputeGraph(g1);
+  auto hcom = graph->FindNode("hcom");
+  hcom->GetOpDescBarePtr()->AddOutputDesc(hcom->GetOpDescBarePtr()->GetInputDesc(0));
+
+  SetNoPaddingContinuousInput(graph, "pc");
+  SetOutReuseInput(graph, "pc");
+
+  SetRtsSpecialTypeOutput(graph, "hcom", RT_MEMORY_P2P_DDR);
+  // 如果不设置，会被设置为动态shape图
+  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
+  return graph;
+}
+
+/*
  *      b
  *      |
  *   a hcom1 c

@@ -661,7 +661,7 @@ Status FftsPlusProtoTransfer::ConstructArgsFromFormat(const domi::FftsPlusMixAic
         size_t begin_idx = range_pair.first;
         for (size_t i = 0UL; i < range_pair.second; ++i) {
           const int32_t idx = static_cast<int32_t>(addr_idx);
-          GE_ASSERT(idx < ctx_def.task_addr_size());
+          GE_ASSERT(idx < ctx_def.task_addr_size(), "Invalid index %d, addrs size %zu.", idx, ctx_def.task_addr_size());
           const size_t cur_offset = ffts_plus_args_helper_->GetIoAddrSize();
           l0_dump_list_.push_back(begin_idx);
           ffts_plus_args_helper_->SaveOffsetPairs(
@@ -679,7 +679,7 @@ Status FftsPlusProtoTransfer::ConstructArgsFromFormat(const domi::FftsPlusMixAic
         size_t begin_idx = range_pair.first + op_desc_->GetInputsSize(); // 添加了input的偏移的
         for (size_t i = 0UL; i < range_pair.second; ++i) {
           const int32_t idx = static_cast<int32_t>(addr_idx);
-          GE_ASSERT(idx < ctx_def.task_addr_size());
+          GE_ASSERT(idx < ctx_def.task_addr_size(), "Invalid index %d, addrs size %zu.", idx, ctx_def.task_addr_size());
           const size_t cur_offset = ffts_plus_args_helper_->GetIoAddrSize();
           l0_dump_list_.push_back(begin_idx);
           ffts_plus_args_helper_->SaveOffsetPairs(
@@ -720,7 +720,7 @@ Status FftsPlusProtoTransfer::ConstructArgsFromFormat(const domi::FftsPlusMixAic
       default: {
         // ws
         const int32_t idx = static_cast<int32_t>(addr_idx);
-        GE_ASSERT(idx < ctx_def.task_addr_size());
+        GE_ASSERT(idx < ctx_def.task_addr_size(), "Invalid index %d, addrs size %zu.", idx, ctx_def.task_addr_size());
         ffts_plus_args_helper_->AppendIoAddrs(ctx_def.task_addr(idx));
         const size_t input_output_size = op_desc_->GetInputsSize() + op_desc_->GetOutputsSize();
         l0_dump_list_.push_back(input_output_size + workspace_idx); // index

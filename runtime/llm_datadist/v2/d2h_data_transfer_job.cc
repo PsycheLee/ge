@@ -14,7 +14,7 @@
 
 namespace llm {
 namespace {
-constexpr uint32_t kBlockSizeForContMem = 1024 * 1024;
+constexpr uint32_t kBlockSizeForContMem = 512 * 1024;
 constexpr uint32_t kBufferSizeForContMem = 32 * 1024 * 1024;
 constexpr uint32_t kBufferBlocks = 64;
 constexpr int32_t kTaskTypeStartBlock = 0;
@@ -430,7 +430,7 @@ ge::Status D2HDataTransferClient::RunTasks() {
   std::chrono::steady_clock::time_point copy_start;
   for (const auto &task: tasks_) {
     if (task.task_type == kTaskTypeStartBlock) {
-      GE_CHK_BOOL_RET_STATUS_NOLOG(recv_flags_[task.buffer_index].Wait() != 0, ge::FAILED, "Wait flag timeout");
+      GE_CHK_BOOL_RET_STATUS_NOLOG(recv_flags_[task.buffer_index].Wait() != 0, ge::LLM_TIMEOUT, "Wait flag timeout");
       GELOGI("wait flag success");
       copy_start = std::chrono::steady_clock::now();
     } else if (task.task_type == kTaskTypeTransferBlock) {

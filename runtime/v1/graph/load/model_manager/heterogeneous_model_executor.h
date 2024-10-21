@@ -191,8 +191,8 @@ class HeterogeneousModelExecutor {
                                            std::pair<int32_t, std::string> &group_entry_index_and_name);
   bool FindGroupEntryIndexFromCache(DeployPlan::DstGroupInfo &group_info,
                                     std::pair<int32_t, std::string> &group_entry_index_and_name,
-                                    int32_t trans_id,
-                                    int32_t route_label);
+                                    uint64_t trans_id,
+                                    uint32_t route_label);
   void FindGroupEntryIndexBySchedule(DeployPlan::DstGroupInfo &group_info,
                                     int32_t device_id,
                                     int32_t device_type,
@@ -320,10 +320,10 @@ class HeterogeneousModelExecutor {
   std::map<int32_t, DeployQueueAttr> datagw_rqt_to_rsp_; // datagw input indice to sched app output queueid
   std::map<int32_t, std::pair<QueueStatus, uint64_t>> queue_status_info_; // key:logic_queue_id;data:QueueStatus, 决策时间点
   // sched_cache_info_: transid routelabel, src uuid, logic_group_id, group_entry_index
-  std::map<std::pair<int32_t, int32_t>, std::map<int32_t, std::map<int32_t, int32_t>>> sched_cache_info_;
+  std::map<std::pair<uint64_t, uint32_t>, std::map<int32_t, std::map<int32_t, int32_t>>> sched_cache_info_;
   // routelabel_cache_info_: transid routelabel, group size, group_entry_index
-  std::map<std::pair<int32_t, int32_t>, std::map<int32_t, std::pair<int32_t, std::string>>> routelabel_cache_info_;
-  std::vector<int32_t> fetched_data_transids_;
+  std::map<std::pair<uint64_t, uint32_t>, std::map<int32_t, std::pair<int32_t, std::string>>> routelabel_cache_info_;
+  std::vector<uint64_t> fetched_data_transids_;
   std::mutex cache_mu_;
   thread_local static uint64_t duration_total_;
   thread_local static uint64_t cnt_total_;
