@@ -182,7 +182,7 @@ Status VariableOpPass::Run(ge::ComputeGraphPtr graph) {
 
     auto start_iter = fusion_road.begin();
     auto end_iter = fusion_road.rbegin();
-    GELOGD(
+    GELOGI(
         "Trans variable data for %s from format %s to %s, shape %s to %s "
         "data-type %s to %s, path len %zu success",
         var_to_refs.first->var_name.c_str(), TypeUtils::FormatToSerialString(start_iter->input.GetFormat()).c_str(),

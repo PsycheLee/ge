@@ -1425,6 +1425,57 @@ TEST_F(OnlineInferTest, OneDataTwoOutputMultiDims) {
   ge_env.Reset();
   ge_env.InstallDefault();
 }
+/**
+ *     data
+ *     |
+ *    where
+ *     |
+ *    netoutput
+ */
+TEST_F(OnlineInferTest, GraphMultiDimsWithMiddleDynamicShape_ReportError) {
+  GeRunningEnvFaker ge_env;
+  FakeMultiDimsEngine(ge_env);
+  DEF_GRAPH(test_graph) {
+                          const auto data0 = OP_CFG(DATA)
+                              .Attr(ATTR_NAME_INDEX, 0)
+                              .OutCnt(1)
+                              .TensorDesc(FORMAT_ND, DT_FLOAT, {10})
+                              .Build("data0");
+                          auto where = OP_CFG(WHERE)
+                              .InCnt(1)
+                              .OutCnt(1)
+                              .TensorDesc(FORMAT_ND, DT_FLOAT, {-1, -1, -1, -1})
+                              .Build("where");
+
+                          auto net_output = OP_CFG(NETOUTPUT)
+                              .InCnt(1)
+                              .OutCnt(1)
+                              .Build("net_output");
+
+                          CHAIN(NODE(data0)->EDGE(0, 0)->NODE(where));
+                          CHAIN(NODE(where)->EDGE(0, 0)->NODE(net_output));
+                        };
+  Graph graph = ToGeGraph(test_graph);
+  const auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  const auto where_node = compute_graph->FindNode("where");
+  const auto where_infer_func = [](Operator &op) {
+    op.GetOutputDesc(0).SetShape(Shape({-1, -1, -1, -1}));
+    op.GetOutputDesc(0).SetOriginShape(Shape({-1, -1, -1, -1}));
+    return GRAPH_SUCCESS;
+  };
+  where_node->GetOpDesc()->AddInferFunc(where_infer_func);
+
+  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
+  // new session & add graph
+  map<AscendString, AscendString> options = {
+      {"ge.inputShape", "data0:-1"}, {"ge.dynamicDims", "1;10;20"}};
+  EXPECT_EQ(OnlineInferDynCompile(graph, 1, options), FAILED);
+
+  RuntimeStub::Reset();
+  ge_env.Reset();
+  ge_env.InstallDefault();
+}
+
 
 TEST_F(OnlineInferTest, MinDimsSizeCheck) {
   GeRunningEnvFaker ge_env;
