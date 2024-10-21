@@ -112,10 +112,10 @@ Status ExecutorUtils::UpdateHostMemInputArgs(const std::vector<DataBuffer> &inpu
         return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
       }
       rtHostInputInfo_t host_in = {};
-      GE_CHECK_LE(host_mem_data_offset, static_cast<uint32_t>(std::numeric_limits<uint16_t>::max()));
-      GE_CHECK_LE(io_index, static_cast<uint32_t>(std::numeric_limits<uint16_t>::max() / sizeof(void *)));
-      host_in.addrOffset = static_cast<uint16_t>(sizeof(void *) * io_index);
-      host_in.dataOffset = static_cast<uint16_t>(host_mem_data_offset);
+      GE_CHECK_LE(host_mem_data_offset, std::numeric_limits<uint32_t>::max());
+      GE_CHECK_LE(io_index, std::numeric_limits<uint32_t>::max() / sizeof(void *));
+      host_in.addrOffset = static_cast<uint32_t>(sizeof(void *) * io_index);
+      host_in.dataOffset = static_cast<uint32_t>(host_mem_data_offset);
       host_mem_data_offset += aligned_len; // No integer overflow
       GE_CHECK_GE(dst_len_left, aligned_len);
       dst_len_left -= aligned_len;
@@ -174,11 +174,11 @@ Status ExecutorUtils::UpdateHostMemInputArgs(const hybrid::TaskContext &context,
         return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
       }
       rtHostInputInfo_t host_input = {};
-      GE_CHECK_LE(host_mem_input_data_offset, static_cast<uint32_t>(std::numeric_limits<uint16_t>::max()));
+      GE_CHECK_LE(host_mem_input_data_offset, std::numeric_limits<uint32_t>::max());
       GE_CHECK_LE(static_cast<size_t>(i),
-                  static_cast<uint32_t>(std::numeric_limits<uint16_t>::max() / sizeof(uint64_t)));
-      host_input.dataOffset = static_cast<uint16_t>(host_mem_input_data_offset);
-      host_input.addrOffset = static_cast<uint16_t>(static_cast<size_t>(i) * sizeof(uint64_t));
+                  std::numeric_limits<uint32_t>::max() / sizeof(uint64_t));
+      host_input.dataOffset = static_cast<uint32_t>(host_mem_input_data_offset);
+      host_input.addrOffset = static_cast<uint32_t>(static_cast<size_t>(i) * sizeof(uint64_t));
       host_inputs.emplace_back(std::move(host_input));
       host_mem_input_data_offset += aligned_size; // No integer overflow
       GE_CHECK_GE(dst_length_left, aligned_size);
@@ -317,12 +317,12 @@ Status ExecutorUtils::AssembleReuseBinaryArgs(const OpDescPtr &op_desc, optiling
   // 这里不要调用GetAllInputsSize，GetAllInputsSize是包含了可选输入
   const size_t io_num = op_desc->GetAllInputsDesc().size() + op_desc->GetAllOutputsDescSize();
   const size_t workspace_num = op_desc->GetWorkspaceBytes().size();
-  GE_CHK_STATUS_RET(ge::CheckUint16MulOverflow(static_cast<uint16_t>((io_num + workspace_num)),
-      static_cast<uint16_t>(sizeof(uintptr_t))));
-  args_ex.tilingAddrOffset = static_cast<uint16_t>((io_num + workspace_num) * sizeof(uintptr_t));
+  GE_CHK_STATUS_RET(ge::CheckUint32MulOverflow(static_cast<uint32_t>((io_num + workspace_num)),
+      static_cast<uint32_t>(sizeof(uintptr_t))));
+  args_ex.tilingAddrOffset = static_cast<uint32_t>((io_num + workspace_num) * sizeof(uintptr_t));
   constexpr size_t tiling_data_addr_size = sizeof(uintptr_t);
   const size_t overflow_addr_size = op_desc->HasAttr("globalworkspace_type") ? sizeof(uintptr_t) : 0U;
-  args_ex.tilingDataOffset = static_cast<uint16_t>(args_ex.tilingAddrOffset +
+  args_ex.tilingDataOffset = static_cast<uint32_t>(args_ex.tilingAddrOffset +
       tiling_data_addr_size + overflow_addr_size);
 
   int64_t max_size = -1;
@@ -333,7 +333,7 @@ Status ExecutorUtils::AssembleReuseBinaryArgs(const OpDescPtr &op_desc, optiling
   const size_t max_tiling_size =
       (static_cast<size_t>(max_size) + sizeof(uintptr_t) - 1U) / sizeof(uintptr_t) * sizeof(uintptr_t);
   GELOGD("Max tiling size of %s is %zu.", op_desc->GetName().c_str(), max_tiling_size);
-  const uint32_t args_size = static_cast<uint32_t>(args_ex.tilingDataOffset) + static_cast<uint32_t>(max_tiling_size);
+  const uint32_t args_size = args_ex.tilingDataOffset + static_cast<uint32_t>(max_tiling_size);
   GELOGI("Change args size from %u to %u.", args_ex.argsSize, args_size);
   args_ex.argsSize = args_size;
   const size_t tiling_data_size = run_info.GetAllTilingData().str().size();
@@ -356,8 +356,7 @@ Status ExecutorUtils::AssembleReuseBinaryArgs(const OpDescPtr &op_desc, optiling
   GELOGD("Update args of %s, block dim: %u, tiling key: %lu, tilingAddrOffset: %u,"
          "tilingDataOffset: %u, max_tiling_size: %zu, arg_size: %u.",
          op_desc->GetName().c_str(), run_info.GetBlockDim(), run_info.GetTilingKey(),
-         static_cast<uint32_t>(args_ex.tilingAddrOffset),
-         static_cast<uint32_t>(args_ex.tilingDataOffset), max_tiling_size, args_ex.argsSize);
+         args_ex.tilingAddrOffset, args_ex.tilingDataOffset, max_tiling_size, args_ex.argsSize);
 
   return SUCCESS;
 }

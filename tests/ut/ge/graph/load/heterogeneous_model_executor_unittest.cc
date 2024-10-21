@@ -1361,21 +1361,11 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFindGroupIndexByDefaultSt
       {{index_info}, {{1, group_info}}}
   }}}};
   default_executor_->datagw_request_bindings_ = {{1, 102}};
-  default_executor_->fetched_data_transids_ = {0, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66};
-  default_executor_->sched_cache_info_ = {
-    {
-      {0, 0}, {
-        {8, {{1,1}}}
-      }
-    },
-    {
-      {7, 8}, {
-        {20, {{21,22}}}
-      }
-    }
-  };
+  for (size_t i = 1; i <= 1025; ++i) {
+    default_executor_->cached_trans_ids_[i] = {0};
+  }
   default_executor_->routelabel_cache_info_ = {
-    {{0, 0}, {{3, std::make_pair(1, "")}}},
+    {{1, 0}, {{3, std::make_pair(1, "")}}},
     {{7, 8}, {{9, std::make_pair(10, "")}}}
   };
   auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
@@ -1412,13 +1402,14 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFindGroupIndexByDefaultSt
   cb.wait_for(lk, std::chrono::seconds(5));
   ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);
   ASSERT_EQ(default_executor_->ModelRunStop(), SUCCESS);  // not started
+  EXPECT_EQ(default_executor_->cached_trans_ids_.size(), 1024);
   default_executor_->is_dynamic_sched_ = false;
   default_executor_->status_input_queue_attrs_.clear();
   default_executor_->sched_input_queue_attrs_.clear();
   default_executor_->sched_output_queue_attrs_.clear();
   default_executor_->model_index_info_.clear();
   default_executor_->datagw_request_bindings_.clear();
-  default_executor_->fetched_data_transids_.clear();
+  default_executor_->cached_trans_ids_.clear();
 }
 
 TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFindGroupIndexBySched) {
@@ -1446,7 +1437,9 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFindGroupIndexBySched) {
       {{index_info}, {{1, group_info}}}
   }}}};
   default_executor_->datagw_request_bindings_ = {{1, 102}};
-  default_executor_->fetched_data_transids_ = {55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66};
+  for (size_t i = 1; i <= 1025; ++i) {
+    default_executor_->cached_trans_ids_[i] = {0};
+  }
   HeterogeneousModelExecutor::QueueStatus status;
   status.queue_depth = 0;
   status.device_id = 0;
@@ -1494,7 +1487,7 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFindGroupIndexBySched) {
   default_executor_->sched_output_queue_attrs_.clear();
   default_executor_->model_index_info_.clear();
   default_executor_->datagw_request_bindings_.clear();
-  default_executor_->fetched_data_transids_.clear();
+  default_executor_->cached_trans_ids_.clear();
 }
 
 TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFindGroupIndexInSingleInstance) {
@@ -1522,7 +1515,9 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFindGroupIndexInSingleIns
       {{index_info}, {{1, group_info}}}
   }}}};
   default_executor_->datagw_request_bindings_ = {{1, 102}};
-  default_executor_->fetched_data_transids_ = {55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66};
+  for (size_t i = 1; i <= 1025; ++i) {
+    default_executor_->cached_trans_ids_[i] = {0};
+  }
   HeterogeneousModelExecutor::QueueStatus status;
   status.queue_depth = 0;
   status.device_id = 0;
@@ -1570,7 +1565,7 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFindGroupIndexInSingleIns
   default_executor_->sched_output_queue_attrs_.clear();
   default_executor_->model_index_info_.clear();
   default_executor_->datagw_request_bindings_.clear();
-  default_executor_->fetched_data_transids_.clear();
+  default_executor_->cached_trans_ids_.clear();
 }
 
 TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedResponseEnqueueFailed) {
@@ -1603,7 +1598,9 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedResponseEnqueueFailed) {
       {{index_info}, {{1, group_info}}}
   }}}};
   default_executor_->datagw_request_bindings_ = {{1, 102}};
-  default_executor_->fetched_data_transids_ = {55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66};
+  for (size_t i = 1; i <= 1025; ++i) {
+    default_executor_->cached_trans_ids_[i] = {0};
+  }
   HeterogeneousModelExecutor::QueueStatus status;
   status.queue_depth = 0;
   status.device_id = 0;
@@ -1652,7 +1649,7 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedResponseEnqueueFailed) {
   default_executor_->sched_output_queue_attrs_.clear();
   default_executor_->model_index_info_.clear();
   default_executor_->datagw_request_bindings_.clear();
-  default_executor_->fetched_data_transids_.clear();
+  default_executor_->cached_trans_ids_.clear();
 }
 
 TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFindGroupIndexByCache) {
@@ -1680,21 +1677,11 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFindGroupIndexByCache) {
       {{index_info}, {{1, group_info}}}
   }}}};
   default_executor_->datagw_request_bindings_ = {{1, 102}};
-  default_executor_->fetched_data_transids_ = {7, 8, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66};
-  default_executor_->sched_cache_info_ = {
-    {
-      {0, 0}, {
-        {8, {{1,1}}}
-      }
-    },
-    {
-      {7, 8}, {
-        {20, {{21,22}}}
-      }
-    }
-  };
+  for (size_t i = 1; i <= 1025; ++i) {
+    default_executor_->cached_trans_ids_[i] = {0};
+  }
   default_executor_->routelabel_cache_info_ = {
-    {{0, 0}, {{3, std::make_pair(1, "")}}},
+    {{1, 0}, {{3, std::make_pair(1, "")}}},
     {{7, 8}, {{9, std::make_pair(10, "")}}}
   };
   g_dynamic_sched_by_cache = true;
@@ -1739,8 +1726,7 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFindGroupIndexByCache) {
   default_executor_->sched_output_queue_attrs_.clear();
   default_executor_->model_index_info_.clear();
   default_executor_->datagw_request_bindings_.clear();
-  default_executor_->fetched_data_transids_.clear();
-  default_executor_->sched_cache_info_.clear();
+  default_executor_->cached_trans_ids_.clear();
   default_executor_->routelabel_cache_info_.clear();
   g_dynamic_sched_by_cache = false;
 }
@@ -1807,7 +1793,6 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFetchDataSuccess) {
       {{index_info}, {{1, group_info}}}
   }}}};
   default_executor_->datagw_request_bindings_ = {{1, 102}};
-  default_executor_->fetched_data_transids_ = {55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66};
   auto &exchange_service = (MockExchangeService &)ExecutionRuntime::GetInstance()->GetExchangeService();
   EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
   EXPECT_CALL(exchange_service, Dequeue).WillRepeatedly(Return(SUCCESS));
@@ -1839,7 +1824,6 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFetchDataSuccess) {
   default_executor_->sched_output_queue_attrs_.clear();
   default_executor_->model_index_info_.clear();
   default_executor_->datagw_request_bindings_.clear();
-  default_executor_->fetched_data_transids_.clear();
 }
 
 TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedModelIndexInfoUpdateSuccess) {
@@ -1924,7 +1908,6 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedModelIndexInfoUpdateSucce
   default_executor_->sched_output_queue_attrs_.clear();
   default_executor_->model_index_info_.clear();
   default_executor_->datagw_request_bindings_.clear();
-  default_executor_->fetched_data_transids_.clear();
   default_executor_->deploy_state_ = 0U;
   default_executor_->abnormal_status_callback_info_ = nullptr;
   default_executor_->input_queue_attrs_.clear();
@@ -2025,7 +2008,6 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFeedFetchRedeploying) {
   default_executor_->sched_output_queue_attrs_.clear();
   default_executor_->model_index_info_.clear();
   default_executor_->datagw_request_bindings_.clear();
-  default_executor_->fetched_data_transids_.clear();
   default_executor_->deploy_state_ = 0U;
   default_executor_->abnormal_status_callback_info_ = nullptr;
   ExecutionRuntime::handle_ = original_handle;
@@ -2176,7 +2158,6 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFeedDataSuccess) {
       {index_info, {{1, group_info}}}
   }}}};
   default_executor_->datagw_request_bindings_ = {{1, 102}};
-  default_executor_->fetched_data_transids_ = {55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66};
   auto &exchange_service = (MockExchangeService &) ExecutionRuntime::GetInstance()->GetExchangeService();
   EXPECT_CALL(exchange_service, DequeueMbuf).WillRepeatedly(testing::Invoke(DynamicSchedDequeueMbufStub));
  
@@ -2222,7 +2203,6 @@ TEST_F(HeterogeneousModelExecutorTest, TestDynamicSchedFeedDataSuccess) {
   default_executor_->sched_output_queue_attrs_.clear();
   default_executor_->model_index_info_.clear();
   default_executor_->datagw_request_bindings_.clear();
-  default_executor_->fetched_data_transids_.clear();
 }
 
 TEST_F(HeterogeneousModelExecutorTest, TestFillFusionInput) {

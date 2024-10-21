@@ -38,7 +38,8 @@ constexpr int32_t kQueueDefaultTimeout = 10 * 60 * 1000; // ms
 constexpr int32_t kTimeoutValuePerSecond = 1000;
 constexpr int32_t kWaitUnbuildMaxTimes = 5000;
 constexpr int32_t kWaitUnbuildMilliSeconds = 1;
-constexpr int32_t kCacheDelMaxNum = 10;
+// limit max cache dynamic schedule route trans id num.
+constexpr size_t kCacheMaxTransIdNum = 1024;
 constexpr int32_t kDequeueMbufWaitTime = 3000;
 constexpr int32_t kMicrosecondToNanosecond = 1000;
 constexpr int32_t kDynamicSchedDuration = 100 * kMicrosecondToNanosecond; // 100us
@@ -1582,10 +1583,6 @@ Status HeterogeneousModelExecutor::DoDequeueOnce(GeTensor &output_tensor, std::s
   }
 
   if (status == SUCCESS) {
-    if (is_dynamic_sched_ && control_info.msg_info != nullptr) {
-      const std::lock_guard<std::mutex> lk(cache_mu_);
-      fetched_data_transids_.push_back(control_info.msg_info->trans_id);
-    }
     if (aligned_ptr != nullptr) {
       output_tensor.SetData(aligned_ptr, static_cast<uint64_t>(output_tensor_raw_size));
     }
@@ -1776,31 +1773,16 @@ void HeterogeneousModelExecutor::FindGroupEntryIndexBySchedule(DeployPlan::DstGr
 }
 
 void HeterogeneousModelExecutor::DeleteInvalidCache() {
-  if (fetched_data_transids_.size() < kCacheDelMaxNum) {
-      return;
-  }
-  for (auto iter_fetch = fetched_data_transids_.begin(); iter_fetch != fetched_data_transids_.end();) {
-    auto fetched_transid = *iter_fetch;
-    for (auto iter_sched = sched_cache_info_.begin(); iter_sched != sched_cache_info_.end();) {
-      if (iter_sched->first.first == fetched_transid) {
-        GELOGD("DynamicSched, delete sched cache info, trans_id=%lu.", iter_sched->first.first);
-        sched_cache_info_.erase(iter_sched++);
-      } else {
-        iter_sched++;
-      }
+  while (cached_trans_ids_.size() > kCacheMaxTransIdNum) {
+    auto head_iter = cached_trans_ids_.cbegin();
+    uint64_t trans_id = head_iter->first;
+    const auto &route_labels = head_iter->second;
+    for (uint32_t route_label : route_labels) {
+      routelabel_cache_info_.erase({trans_id, route_label});
+      GELOGD("DynamicSched, delete route label cache info, trans_id=%lu, route_label=%u.", trans_id, route_label);
     }
-    for (auto iter_routelabel = routelabel_cache_info_.begin(); iter_routelabel != routelabel_cache_info_.end();) {
-      if (iter_routelabel->first.first == fetched_transid) {
-        GELOGD("DynamicSched, delete route label cache info, trans_id=%lu.", iter_routelabel->first.first);
-        routelabel_cache_info_.erase(iter_routelabel++);
-      } else {
-        iter_routelabel++;
-      }
-    }
-    iter_fetch++;
+    (void)cached_trans_ids_.erase(head_iter);
   }
-  fetched_data_transids_.clear();
-  return;
 }
 
 template<typename T>
@@ -1821,7 +1803,7 @@ Status HeterogeneousModelExecutor::GetQueueInfoByDequeueMbuf(const int32_t devic
   GE_CHK_RT_RET(rtMbufGetBuffSize(m_buf, &buffer_size));
   google::protobuf::io::ArrayInputStream stream(buffer_addr, static_cast<int32_t>(buffer_size));
   GE_CHK_BOOL_RET_STATUS(info.ParseFromZeroCopyStream(&stream), FAILED,
-      "DynamicSched info parse from zero copy stream, failed");
+      "DynamicSched info parse from zero copy stream failed, queue_id=%u", queue_id);
   return SUCCESS;
 }
 
@@ -1861,15 +1843,14 @@ Status HeterogeneousModelExecutor::DynamicSchedProc(const domi::FlowgwRequest &f
   } else if (!FindGroupEntryIndexFromCache(group_entry, group_entry_index_and_name, trans_id, route_label)) {
     FindGroupEntryIndexBySchedule(group_entry, device_id, device_type, group_entry_index_and_name);
     const std::lock_guard<std::mutex> lk(cache_mu_);
-    // sched_cache_info_: key: trans_id,uuid; data: group_entry
-    sched_cache_info_[std::make_pair(trans_id, route_label)][uuid][logic_group_id] = group_entry_index_and_name.first;
     // routelabel_cache_info_: key: trans_id; data: group_entry
     routelabel_cache_info_[std::make_pair(trans_id, route_label)][group_entry.routes.size()] =
       group_entry_index_and_name;
+    (void)cached_trans_ids_[trans_id].emplace(route_label);
     DeleteInvalidCache();
     GELOGD("DynamicSched add sched cache info: uuid=%u, trans_id=%lu, route_label=%u,"
-        " logic_group_id=%d, group_entry_index=%d.", uuid, trans_id, route_label, logic_group_id,
-        group_entry_index_and_name.first);
+        " logic_group_id=%d, group_entry_index=%d, cached_trans_ids size=%zu.",
+        uuid, trans_id, route_label, logic_group_id, group_entry_index_and_name.first, cached_trans_ids_.size());
   }
 
   auto queue_infos_rsp = flowgw_response.add_queue_infos();
@@ -2062,13 +2043,11 @@ void HeterogeneousModelExecutor::DynamicSchedClear() {
     }
   }
   // 3、决策数据结构清空
-  GELOGI("AbnormalDataClear, clear queue status(%zu), sched cache(%zu),"
-      " routelabel cache(%zu), fetched data transids(%zu)", queue_status_info_.size(), sched_cache_info_.size(),
-      routelabel_cache_info_.size(), fetched_data_transids_.size());
+  GELOGI("AbnormalDataClear, clear queue status(%zu), routelabel cache(%zu), cached transids(%zu)",
+         queue_status_info_.size(), routelabel_cache_info_.size(), cached_trans_ids_.size());
   queue_status_info_.clear();
-  sched_cache_info_.clear();
+  cached_trans_ids_.clear();
   routelabel_cache_info_.clear();
-  fetched_data_transids_.clear();
   std::lock_guard<std::mutex> lk(data_aligner_mu_);
   for (auto &aligner : data_aligner_map_) {
     aligner.second->ClearCache();

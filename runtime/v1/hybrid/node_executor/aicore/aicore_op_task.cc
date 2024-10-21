@@ -313,15 +313,13 @@ Status AiCoreOpTask::InitWithTaskDef(const NodePtr &node, const domi::TaskDef &t
   args_ex_.args = args_.get();
   args_ex_.argsSize = args_size_;
   if (need_tiling_) {
-    GE_CHECK_GE(args_size_without_tiling_, sizeof(void *));
-    GE_CHECK_LE(args_size_without_tiling_, static_cast<uint32_t>(std::numeric_limits<uint16_t>::max()));
-    args_ex_.tilingAddrOffset =
-        need_overflow_addr_ ? static_cast<uint16_t>(args_size_without_tiling_ - kOverflowAddrIndex * sizeof(void *))
-                            : static_cast<uint16_t>(args_size_without_tiling_ - sizeof(void *));
-    args_ex_.tilingDataOffset = static_cast<uint16_t>(args_size_without_tiling_);
+    const size_t offset = need_overflow_addr_ ? kOverflowAddrIndex * sizeof(void *) : sizeof(void *);
+    GE_CHECK_GE(args_size_without_tiling_, offset);
+    args_ex_.tilingAddrOffset = static_cast<uint32_t>(args_size_without_tiling_ - offset);
+    args_ex_.tilingDataOffset = static_cast<uint32_t>(args_size_without_tiling_);
     tiling_data_idx_ = args_size_without_tiling_ / sizeof(void *);
   }
-  tiling_info_ = MakeUnique<optiling::utils::OpRunInfo>(0, true, 0);
+  tiling_info_ = MakeUnique<optiling::utils::OpRunInfo>(0U, true, 0UL);
   GE_CHECK_NOTNULL(tiling_info_);
   return SUCCESS;
 }
@@ -489,7 +487,7 @@ Status AiCoreOpTask::UpdateHostMemInputArgs(const TaskContext &task_context) {
 
   host_inputs_info_ = MakeUnique<rtHostInputInfo_t []>(host_inputs.size());
   GE_CHECK_NOTNULL(host_inputs_info_);
-  size_t idx = 0U;
+  size_t idx = 0UL;
   for (const auto &host_input : host_inputs) {
     host_inputs_info_[idx] = host_input;
     idx++;
@@ -604,10 +602,8 @@ Status AiCoreOpTask::UpdateArgs(TaskContext &task_context) {
     *(PtrToPtr<void, uintptr_t>(arg_tiling_addr)) = PtrToValue(arg_tiling_data);
 
     tiling_data_idx_ = expected_arg_count;
-    const uint32_t arg_size_without_tiling = static_cast<uint32_t>(expected_arg_count * sizeof(void *));
-    GE_CHECK_LE(arg_size_without_tiling, static_cast<uint32_t>(std::numeric_limits<uint16_t>::max()));
-    args_ex_.tilingAddrOffset = static_cast<uint16_t>(tiling_addr_index * sizeof(void *));
-    args_ex_.tilingDataOffset = static_cast<uint16_t>(arg_size_without_tiling);
+    args_ex_.tilingAddrOffset = static_cast<uint32_t>(tiling_addr_index * sizeof(void *));
+    args_ex_.tilingDataOffset = static_cast<uint32_t>(expected_arg_count * sizeof(void *));
   }
 
   uint32_t index = 0U;

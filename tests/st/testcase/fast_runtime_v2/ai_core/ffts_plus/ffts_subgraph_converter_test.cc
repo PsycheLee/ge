@@ -27,7 +27,6 @@
 #include "graph_builder/bg_kernel_launch.h"
 #include "op_tiling/op_tiling_constants.h"
 #include "ut/ge/test_tools_task_info.h"
-#include "ut/ge/test_tools_hook_func.h"
 #include "graph_builder/bg_tiling.h"
 
 #include "macro_utils/dt_public_scope.h"

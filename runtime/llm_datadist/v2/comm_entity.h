@@ -55,6 +55,7 @@ class CommEntity {
   ~CommEntity();
   void ClearReqFlag() const;
   void SetInfo();
+  bool CheckEntityInfo() const;
   ge::Status ProcessState();
   ge::Status ChangeState(FsmState next_state);
   int8_t *GetCacheInfoFlag() const;
@@ -124,8 +125,8 @@ class CommEntity {
   RecvStatisticInfo recv_statistic_info_;
   std::unique_ptr<DataTransferJob> data_transfer_job_;
   std::chrono::steady_clock::time_point timeout_point_;
-  bool has_request_ = false;
   std::pair<uint64_t, uint64_t> cache_key_to_remove_;
+  bool is_exchanged_mem_{false};
 };
 
 class BufferedSender {

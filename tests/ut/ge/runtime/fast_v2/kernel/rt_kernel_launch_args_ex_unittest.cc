@@ -119,7 +119,7 @@ TEST_F(RtKernelLaunchArgsExUT, OffsetCalcCorrect) {
   EXPECT_EQ(GetOffset(args->GetArgBase(), args->GetArgsPointer<void>(RtKernelLaunchArgsEx::ArgsType::kOverflowAddr)), 152);
   EXPECT_EQ(GetOffset(args->GetArgBase(), args->GetArgsPointer<void>(RtKernelLaunchArgsEx::ArgsType::kTilingData)), 152);
   EXPECT_EQ(GetOffset(args->GetArgBase(), args->GetArgsPointer<void>(RtKernelLaunchArgsEx::ArgsType::kHostInputData)), 344);
-  EXPECT_EQ(GetOffset(args->GetArgBase(), args->GetArgsPointer<void>(RtKernelLaunchArgsEx::ArgsType::kArgsTypeEnd)), 508);
+  EXPECT_EQ(GetOffset(args->GetArgBase(), args->GetArgsPointer<void>(RtKernelLaunchArgsEx::ArgsType::kArgsTypeEnd)), 512);
 
   EXPECT_EQ(args->GetArgsCap(RtKernelLaunchArgsEx::ArgsType::kArgsCompiledArgs), 64);
   EXPECT_EQ(args->GetArgsCap(RtKernelLaunchArgsEx::ArgsType::kArgsInputsAddr), 8);

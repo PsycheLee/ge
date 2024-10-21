@@ -25,7 +25,6 @@
 #include "common/tbe_handle_store/tbe_handle_store.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
 #include "ut/ge/test_tools_task_info.h"
-#include "ut/ge/test_tools_hook_func.h"
 #include "graph/operator_factory_impl.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "register/op_impl_registry.h"
