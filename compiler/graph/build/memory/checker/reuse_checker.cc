@@ -124,7 +124,7 @@ int64_t GetMemoryType(const OpDesc *const op_desc, const int32_t out_index,
     memory_type = output_memory_types[out_index];
   } else {
     if (ge::AttrUtils::GetInt(op_desc->MutableOutputDesc(out_index), ATTR_NAME_TENSOR_MEM_TYPE, memory_type)) {
-      GELOGI("node: %s out_index: %d, memory_type: %" PRId64 "", op_desc->GetNamePtr(), out_index, memory_type);
+      GELOGI("node: %s out_index: %d, memory_type: %lld", op_desc->GetNamePtr(), out_index, memory_type);
     }
   }
   return memory_type;
@@ -177,8 +177,8 @@ Status ReuseChecker::Check() {
 
   for (auto &batched_map : reuse_nodes_) {
     for (auto &mem_typed_map : batched_map.second) {
-      GE_ASSERT_SUCCESS(CheckReuseNodes(mem_typed_map.second), "Check reuse failed. batch_lable: %s, memory_type: "
-                        "%" PRId64 "", batched_map.first.c_str(), mem_typed_map.first);
+      GE_ASSERT_SUCCESS(CheckReuseNodes(mem_typed_map.second), "Check reuse failed. batch_lable: %s, memory_type: %lld",
+                        batched_map.first.c_str(), mem_typed_map.first);
     }
   }
   GELOGI("memory reuse check success, graph: %s", graph_->GetName().c_str());
@@ -249,7 +249,7 @@ Status ReuseChecker::CollectNodeOffset() {
     std::vector<int64_t> output_memory_types;
     if (ge::AttrUtils::GetListInt(op_desc, ATTR_NAME_OUTPUT_MEM_TYPE_LIST, output_memory_types) &&
         (!output_memory_types.empty())) {
-      GELOGI("node: %s get memory type: %" PRId64 "", op_desc->GetNamePtr(), output_memory_types[0]);
+      GELOGI("node: %s get memory type: %lld", op_desc->GetNamePtr(), output_memory_types[0]);
     }
 
     const auto outputs_offset = op_desc->GetOutputOffset();

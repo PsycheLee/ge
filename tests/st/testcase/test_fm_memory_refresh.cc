@@ -2489,13 +2489,7 @@ class MockIoMemReuse {
       output_desc->SetShape(GeShape({2, 2, 2, 2}));
       return GRAPH_SUCCESS;
     };
-    auto pc_infer_fun = [](Operator &op) -> graphStatus {
-      // info shape实现
-      auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
-      auto output_desc = op_desc->MutableOutputDesc(0);
-      output_desc->SetShape(GeShape({4, 2, 2, 2}));
-      return GRAPH_SUCCESS;
-    };
+
     auto ge_env = GeRunningEnvFaker();
     // auto fake_aicore_memset_optimizer = MakeShared<FakeAicoreMemSetOptimizer>();
     //ge_env.Reset()
@@ -2511,7 +2505,7 @@ class MockIoMemReuse {
          .Install(FakeOp(VARIABLE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
          .Install(FakeOp(SHAPE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
          .Install(FakeOp(IF).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
-         .Install(FakeOp("PhonyConcat").InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE").InferShape(pc_infer_fun))
+         .Install(FakeOp("PhonyConcat").InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE").InferShape(infer_fun))
          .Install(FakeOp(PARTITIONEDCALL).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
          .Install(FakeOp(CONSTANTOP).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
          .Install(FakeOp(CONSTANT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))

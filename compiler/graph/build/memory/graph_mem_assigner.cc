@@ -18,7 +18,6 @@
 #include "graph/build/memory/hybrid_mem_assigner.h"
 #include "graph/build/memory/var_mem_assign_util.h"
 #include "graph/build/memory/block_mem_assigner.h"
-#include "graph/build/memory/checker/special_node_checker.h"
 #include "common/omg_util.h"
 #include "common/checker.h"
 #include "utils/extern_math_util.h"
@@ -351,8 +350,6 @@ Status VariableMemoryAssigner::AssignMemory2HasRefAttrNode() {
 }
 
 Status GraphMemoryAssigner::AssignMemory(const bool has_assigned_var_mem) {
-  GE_ASSERT_SUCCESS(SpecialNodeChecker::CheckBeforeAssign(compute_graph_), "check attrs failed, graph: %s.",
-                    compute_graph_->GetName().c_str());
   ge::HybridMemAssignerPtr mem_assigner(new(std::nothrow) HybridMemAssigner(compute_graph_));
   GE_CHECK_NOTNULL(mem_assigner);
   if (mem_assigner->Assign() != ge::SUCCESS) {
@@ -2181,7 +2178,6 @@ Status GraphMemoryAssigner::CheckOffset() const {
   if (ret != SUCCESS) {
     return ret;
   }
-  GE_ASSERT_SUCCESS(SpecialNodeChecker::Check(compute_graph_), "special node memory check failed.");
   auto reuse_checker = mem_assigner_->GetReuseChecker();
   if (reuse_checker != nullptr) {
     size_t max_offset = 0U;

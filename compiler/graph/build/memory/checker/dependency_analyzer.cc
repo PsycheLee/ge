@@ -356,12 +356,12 @@ Status DependencyAnalyzer::InitTables() {
     }
     const auto id = static_cast<size_t>(GetTopoId(node));
     if (id >= id_max_) {
-      GELOGW("node topo id: %" PRId64 " >= id_max_: %zu", id, id_max_);
+      GELOGW("node topo id: %lld >= id_max_: %zu", id, id_max_);
       return FAILED;
     }
     if (id_2_node_table_[id] != nullptr) {
-      GELOGW("topo id duplicated, id: %" PRId64 ", origin node: %s, current node: %s", id,
-             id_2_node_table_[id]->GetNamePtr(), node->GetNamePtr());
+      GELOGW("topo id duplicated, id: %lld, origin node: %s, current node: %s", id, id_2_node_table_[id]->GetNamePtr(),
+             node->GetNamePtr());
       return FAILED;
     }
     id_2_node_table_[GetTopoId(node)] = node;
@@ -586,7 +586,7 @@ void DependencyAnalyzer::InitPreAndNextNodeOnSameStreamTable() {
     for (const auto &ids : stream_2_ids) {
       const auto ids_strs = IdsStr(ids.second);
       for (const auto &str : ids_strs) {
-        GELOGI("stream: %" PRId64 ", node topo id: [%s]", ids.first, str.c_str());
+        GELOGI("stream: %lld, node topo id: [%s]", ids.first, str.c_str());
       }
     }
   }
@@ -619,7 +619,7 @@ void DependencyAnalyzer::InitWrapperInfo() {
       continue;
     }
     if (debug_mode) {
-      GELOGI("parent_node: %s, topo_id: %" PRId64 "", parent_node->GetNamePtr(), GetTopoId(parent_node));
+      GELOGI("parent_node: %s, topo_id: %lld", parent_node->GetNamePtr(), GetTopoId(parent_node));
     }
     for (const auto &sub_graph_name : parent_node->GetOpDescBarePtr()->GetSubgraphInstanceNames()) {
       const auto &sub_graph = root_graph_->GetSubgraph(sub_graph_name);
@@ -650,8 +650,7 @@ void DependencyAnalyzer::InitReachNodesMap() {
     if (node->GetType() == NETOUTPUT) {
       node_stack.push(node);
       if (debug_mode) {
-        GELOGI("Netoutput nodes: %" PRId64 ", stream_id: %" PRId64 "", GetTopoId(node),
-               node->GetOpDescBarePtr()->GetStreamId());
+        GELOGI("Netoutput nodes: %lld, stream_id: %lld", GetTopoId(node), node->GetOpDescBarePtr()->GetStreamId());
       }
     }
   }
@@ -660,7 +659,7 @@ void DependencyAnalyzer::InitReachNodesMap() {
            graph_all_nodes_.back()->GetNamePtr());
     node_stack.push(graph_all_nodes_.back());
     if (debug_mode) {
-      GELOGI("Netoutput nodes: %" PRId64 ", stream_id: %" PRId64 "", GetTopoId(graph_all_nodes_.back()),
+      GELOGI("Netoutput nodes: %lld, stream_id: %lld", GetTopoId(graph_all_nodes_.back()),
              graph_all_nodes_.back()->GetOpDescBarePtr()->GetStreamId());
     }
   }
@@ -735,9 +734,8 @@ void DependencyAnalyzer::ExtendReachNodesMapCrossSubGraph() {
       for (const auto &wrapper_info : wrapper_info_holder_[parent_node]) {
         reach_nodes_bit_map_table_[GetTopoId(node.get())].Or(wrapper_info.subgraph_all_nodes_bitmap);
         if (debug_mode) {
-          GELOGI("%" PRId64 " reach %" PRId64 "(%s), extend to reach[%" PRId64 "-%" PRId64 "]", GetTopoId(node.get()),
-              parent_id, parent_node->GetTypePtr(), wrapper_info.direct_nodes.front(),
-              wrapper_info.direct_nodes.back());
+          GELOGI("%lld reach %lld(%s), extend to reach[%lld-%lld]", GetTopoId(node.get()), parent_id,
+                 parent_node->GetTypePtr(), wrapper_info.direct_nodes.front(), wrapper_info.direct_nodes.back());
         }
       }
     }
@@ -807,15 +805,15 @@ void DependencyAnalyzer::PushPreNode(const Node *node, std::stack<const Node *> 
     node_stack.push(pre_node);
   }
   if (debug_mode) {
-    GELOGI("%" PRId64 " input nodes: [%s]", GetTopoId(node), NodesIdStr(node->GetInNodesPtr()).c_str());
+    GELOGI("%lld input nodes: [%s]", GetTopoId(node), NodesIdStr(node->GetInNodesPtr()).c_str());
   }
   const auto cur_node_topo_id = GetTopoId(node);
   auto pre_node_on_same_stream = GetPreNodeOnSameStream(cur_node_topo_id);
   if (pre_node_on_same_stream != nullptr) {
     node_stack.push(pre_node_on_same_stream);
     if (debug_mode) {
-      GELOGI("%" PRId64 " prev node %" PRId64 " on stream %" PRId64 " ", GetTopoId(node),
-             GetTopoId(pre_node_on_same_stream), node->GetOpDescBarePtr()->GetStreamId());
+      GELOGI("%lld prev node %lld on stream %lld ", GetTopoId(node), GetTopoId(pre_node_on_same_stream),
+             node->GetOpDescBarePtr()->GetStreamId());
     }
   }
 }
@@ -825,14 +823,14 @@ void DependencyAnalyzer::PushNextNode(const Node *node, std::stack<const Node *>
     nodes_stack.push(next_node);
   }
   if (debug_mode) {
-    GELOGI("%" PRId64 " out nodes: [%s]", GetTopoId(node), NodesIdStr(node->GetOutNodesPtr()).c_str());
+    GELOGI("%lld out nodes: [%s]", GetTopoId(node), NodesIdStr(node->GetOutNodesPtr()).c_str());
   }
   auto next_node_on_same_stream = GetNextNodeOnSameStream(GetTopoId(node));
   if (next_node_on_same_stream != nullptr) {
     nodes_stack.push(next_node_on_same_stream);
     if (debug_mode) {
-      GELOGI("%" PRId64 " next node %" PRId64 " on stream %" PRId64 "", GetTopoId(node),
-             GetTopoId(next_node_on_same_stream), node->GetOpDescBarePtr()->GetStreamId());
+      GELOGI("%lld next node %lld on stream %lld ", GetTopoId(node), GetTopoId(next_node_on_same_stream),
+             node->GetOpDescBarePtr()->GetStreamId());
     }
   }
 }
@@ -845,7 +843,7 @@ void DependencyAnalyzer::PushNotVisited(const vector_bit_t &visited_flag, std::s
     if ((!visited_flag[i]) && (id_2_node_table_[i] != nullptr)) {
       nodes_stack.push(id_2_node_table_[i]);
       if (debug_mode) {
-        GELOGI("push not visited node: %" PRId64 "", i);
+        GELOGI("push not visited node: %lld", i);
       }
       break;
     }
@@ -1049,7 +1047,7 @@ void DependencyAnalyzer::DebugWrapperInfo() const {
       ss << GetTopoId(child) << "(" << child->GetType() << ")"
          << ", ";
     }
-    GELOGI("parent node: %" PRId64 "(type: %s), children: [%s]", GetTopoId(parent_to_childs.first),
+    GELOGI("parent node: %lld(type: %s), children: [%s]", GetTopoId(parent_to_childs.first),
            parent_to_childs.first->GetTypePtr(), ss.str().c_str());
     ss.str("");
     ss.clear();
@@ -1060,9 +1058,9 @@ void DependencyAnalyzer::DebugWrapperInfo() const {
     size_t sub_graph_num = 1U;
     for (const auto &child : parent_2_childs.second) {
       if (!child.direct_nodes.empty()) {
-        GELOGI("parent node: %" PRId64 "(type: %s), subgraph:%zu, children: [%" PRId64 "-%" PRId64 "]",
-               GetTopoId(parent_2_childs.first), parent_2_childs.first->GetTypePtr(), sub_graph_num,
-               child.direct_nodes.front(), child.direct_nodes.back());
+        GELOGI("parent node: %lld(type: %s), subgraph:%zu, children: [%lld-%lld]", GetTopoId(parent_2_childs.first),
+               parent_2_childs.first->GetTypePtr(), sub_graph_num, child.direct_nodes.front(),
+               child.direct_nodes.back());
       }
       ++sub_graph_num;
     }

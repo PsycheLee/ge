@@ -682,11 +682,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserInConnectNoPaddingContinuousOutp
                   CHAIN(NODE("phony_split", phony_split)->NODE("a", ADD));
                 };
   auto graph = ToComputeGraph(g1);
-
-  auto ps = graph->FindNode("phony_split");
-  ps->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-  ps->GetOpDescBarePtr()->MutableOutputDesc(1)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-
   // 如果不设置，会被设置为动态shape图
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
   SetNoPaddingContinuousOutput(graph, "phony_split");
@@ -742,19 +737,14 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserInOutConnectContinuousInAndOutGr
     TensorUtils::SetReuseInput(*output_tensor, true);
     TensorUtils::SetReuseInputIndex(*output_tensor, 1U);
   }
-  hcom2_node->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 224, 224})));
-  hcom2_node->GetOpDescBarePtr()->MutableOutputDesc(1)->SetShape(GeShape(std::vector<int64_t>({1, 1, 224, 224})));
-  auto hcom1_node = graph->FindNode("hcom1");
-  hcom1_node->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 224, 224})));
-
   // 如果不设置，会被设置为动态shape图
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
   return graph;
 }
 
 /*
- *      data1 const1 var1 const2  data2
- *        \      |    \    /        |
+ *      data1 const1 var1 const2  data2 data4
+ *        \      |    \    /        |   /
  *         \     |    assign       phonysplit
  *          \    |     /           /   \
  *           \   |   /            /   partitioned_call  +---------+
@@ -785,6 +775,7 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserInOutConnectNoPaddingContinuousI
                   CHAIN(NODE("const2", const2)->NODE("assign", assign));
 
                   CHAIN(NODE("data2", DATA)->NODE("phonysplit", PHONYSPLIT)->NODE("netoutput", NETOUTPUT));
+                  CHAIN(NODE("data4", DATA)->NODE("phonysplit", PHONYSPLIT));
                   CHAIN(NODE("phonysplit", PHONYSPLIT)->NODE("partitioned_call", PARTITIONEDCALL, partitioned_call)
                             ->NODE("netoutput", NETOUTPUT));
                 };
@@ -801,10 +792,12 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserInOutConnectNoPaddingContinuousI
   SetNoPaddingContinuousOutput(graph, "phonysplit");
 
   // phonysplit 两个输出分别引用两个输入
-  auto ps = graph->FindNode("phonysplit");
-  ps->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 224})));
-  ps->GetOpDescBarePtr()->MutableOutputDesc(1)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 224})));
-
+  auto hcom2_node = graph->FindNode("phonysplit");
+  auto output_tensor = hcom2_node->GetOpDesc()->MutableOutputDesc(1);
+  if (output_tensor != nullptr) {
+    TensorUtils::SetReuseInput(*output_tensor, true);
+    TensorUtils::SetReuseInputIndex(*output_tensor, 1U);
+  }
   // 如果不设置，会被设置为动态shape图
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
   return graph;
@@ -1030,10 +1023,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndNoPaddingContinuousOu
                   CHAIN(NODE("phony_split", phony_split)->NODE("a", ADD));
                 };
   auto graph = ToComputeGraph(g1);
-  auto ps = graph->FindNode("phony_split");
-  ps->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-  ps->GetOpDescBarePtr()->MutableOutputDesc(1)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-
   // 如果不设置，会被设置为动态shape图
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
   SetNoPaddingContinuousOutput(graph, "phony_split");
@@ -1056,13 +1045,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildRefDataAndNoPaddingContinuousOutput(
                   CHAIN(NODE("split", split)->NODE("a", ADD));
                 };
   auto graph = ToComputeGraph(g1);
-
-  auto ref_data = graph->FindNode("refdata");
-  ref_data->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 224, 448})));
-  auto ps = graph->FindNode("split");
-  ps->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-  ps->GetOpDescBarePtr()->MutableOutputDesc(1)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-
   // 如果不设置，会被设置为动态shape图
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
   SetNoPaddingContinuousOutput(graph, "split");
@@ -1248,14 +1230,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndNoPaddingAndContinuou
                   CHAIN(NODE("phonysplit", PHONYSPLIT)->NODE("d", RELU)->NODE("netoutput", NETOUTPUT));
                 };
   auto graph = ToComputeGraph(g1);
-  auto var2 = graph->FindNode("var2");
-  var2->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 224, 448})));
-  auto var1 = graph->FindNode("var1");
-  var1->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 224, 448})));
-
-  auto ps = graph->FindNode("phonysplit");
-  ps->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-  ps->GetOpDescBarePtr()->MutableOutputDesc(1)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
   // 如果不设置，会被设置为动态shape图
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
   SetContinuousOutput(graph, "hcom");
@@ -1267,8 +1241,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndNoPaddingAndContinuou
     TensorUtils::SetReuseInput(*output_tensor, true);
     TensorUtils::SetReuseInputIndex(*output_tensor, 1U);
   }
-  hcom_node->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 224, 448})));
-  hcom_node->GetOpDescBarePtr()->MutableOutputDesc(1)->SetShape(GeShape(std::vector<int64_t>({1, 1, 224, 448})));
   SetNoPaddingContinuousOutput(graph, "phonysplit");
   return graph;
 }
@@ -1687,13 +1659,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserOutAndNoPaddingAndContinuousInpu
                   CHAIN(NODE("data4", DATA)->NODE("d", RELU)->EDGE(0, 1)->NODE("phonyconcat", PHONYCONCAT));
                 };
   auto graph = ToComputeGraph(g1);
-  auto pc = graph->FindNode("phonyconcat");
-  pc->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({2, 1, 224, 224})));
-  auto c = graph->FindNode("c");
-  c->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 224, 224})));
-  auto d = graph->FindNode("d");
-  d->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 224, 224})));
-
   SetContinuousInput(graph, "hcom");
   SetNoPaddingContinuousInput(graph, "phonyconcat");
   // 如果不设置，会被设置为动态shape图
@@ -1751,14 +1716,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserOutAndNoPaddingContinuousInputBy
                   CHAIN(NODE("data2", DATA)->NODE("b", RELU)->NODE("phony_concat", PHONYCONCAT));
                 };
   auto graph = ToComputeGraph(g1);
-  auto a = graph->FindNode("a");
-  a->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-  auto b = graph->FindNode("b");
-  b->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-
-  auto pc = graph->FindNode("phony_concat");
-  pc->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 224, 448})));
-
   SetNoPaddingContinuousInput(graph, "phony_concat");
   // 如果不设置，会被设置为动态shape图
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
@@ -2576,14 +2533,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildContinuousInAndNoPaddingContinuousIn
                 };
   auto graph = ToComputeGraph(g1);
 
-  auto a = graph->FindNode("a");
-  a->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-  auto b = graph->FindNode("b");
-  b->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-
-  auto pc = graph->FindNode("phonyconcat");
-  pc->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 224, 448})));
-
   SetContinuousInput(graph, "hcom");
   SetNoPaddingContinuousInput(graph, "phonyconcat");
   SetContinuousInput(graph, "concat3");
@@ -2933,13 +2882,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildContinuousOutAndNoPaddingContinuousO
                 };
   auto graph = ToComputeGraph(g1);
 
-  auto split = graph->FindNode("split");
-  split->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 224, 448})));
-
-  auto ps = graph->FindNode("phony_plit");
-  ps->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-  ps->GetOpDescBarePtr()->MutableOutputDesc(1)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-
   SetContinuousOutput(graph, "split");
   SetNoPaddingContinuousOutput(graph, "phony_plit");
   // 如果不设置，会被设置为动态shape图
@@ -3005,19 +2947,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildNoPaddingContinuousInAndNoPaddingCon
                   CHAIN(NODE("d", RELU)->EDGE(0, 1)->NODE("phony_concat2", PHONYCONCAT)->NODE("e", RELU)->NODE("netoutput", NETOUTPUT));
                 };
   auto graph = ToComputeGraph(g1);
-  auto pc1 = graph->FindNode("phony_concat1");
-  pc1->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 224, 448})));
-  auto pc2 = graph->FindNode("phony_concat2");
-  pc2->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 224, 448})));
-
-  auto a = graph->FindNode("a");
-  a->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 56, 448})));
-  auto b = graph->FindNode("b");
-  b->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 56, 448})));
-  auto c = graph->FindNode("c");
-  c->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 56, 448})));
-  auto d = graph->FindNode("d");
-  d->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 56, 448})));
 
   SetNoPaddingContinuousInput(graph, "phony_concat1");
   SetNoPaddingContinuousInput(graph, "phony_concat2");
@@ -3086,19 +3015,8 @@ ComputeGraphPtr MemConflictShareGraph::BuildNoPaddingContinuousInAndNoPaddingCon
                   CHAIN(NODE("b", RELU)->EDGE(0, 0)->NODE("phony_concat1", PHONYCONCAT));
                   CHAIN(NODE("a", RELU)->EDGE(0, 0)->NODE("phony_concat2", PHONYCONCAT));
                   CHAIN(NODE("b", RELU)->EDGE(0, 1)->NODE("phony_concat2", PHONYCONCAT));
-                  CHAIN(NODE("phony_concat1", PHONYCONCAT)->NODE("c", RELU));
-                  CHAIN(NODE("phony_concat2", PHONYCONCAT)->NODE("c", RELU));
                 };
   auto graph = ToComputeGraph(g1);
-
-  auto a = graph->FindNode("a");
-  a->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 56, 448})));
-  auto b = graph->FindNode("b");
-  b->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 56, 448})));
-  auto pc1 = graph->FindNode("phony_concat1");
-  pc1->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-  auto pc2 = graph->FindNode("phony_concat2");
-  pc2->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
 
   SetNoPaddingContinuousInput(graph, "phony_concat1");
   SetNoPaddingContinuousInput(graph, "phony_concat2");
@@ -3155,22 +3073,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildNoPaddingContinuousInAndNoPaddingCon
                 };
   auto graph = ToComputeGraph(g1);
 
-  auto a = graph->FindNode("a");
-  a->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-  auto b = graph->FindNode("b");
-  b->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-  auto c = graph->FindNode("c");
-  c->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-  auto d = graph->FindNode("d");
-  d->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-
-  auto pc1 = graph->FindNode("phonyconcat1");
-  pc1->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 224, 448})));
-  auto pc2 = graph->FindNode("phonyconcat2");
-  pc2->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 224, 448})));
-  auto pc3 = graph->FindNode("phonyconcat3");
-  pc3->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 448, 448})));
-
   SetNoPaddingContinuousInput(graph, "phonyconcat1");
   SetNoPaddingContinuousInput(graph, "phonyconcat2");
   SetNoPaddingContinuousInput(graph, "phonyconcat3");
@@ -3216,16 +3118,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildNoPaddingContinuousInAndNoPaddingCon
                 };
   auto graph = ToComputeGraph(g1);
 
-  auto a = graph->FindNode("a");
-  a->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-  auto b = graph->FindNode("b");
-  b->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-  auto pc = graph->FindNode("phonyconcat");
-  pc->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 224, 448})));
-  auto ps = graph->FindNode("phonysplit");
-  ps->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 56, 448})));
-  ps->GetOpDescBarePtr()->MutableOutputDesc(1)->SetShape(GeShape(std::vector<int64_t>({1, 1, 56, 448})));
-
   SetNoPaddingContinuousInput(graph, "phonyconcat");
   SetNoPaddingContinuousOutput(graph, "phonysplit");
   // 如果不设置，会被设置为动态shape图
@@ -3250,16 +3142,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildNoPaddingContinuousInAndNoPaddingCon
                 };
   auto graph = ToComputeGraph(g1);
 
-  auto a = graph->FindNode("a");
-  a->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-  auto b = graph->FindNode("b");
-  b->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-  auto pc = graph->FindNode("phonyconcat");
-  pc->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 224, 448})));
-  auto ps = graph->FindNode("phonysplit");
-  ps->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-  ps->GetOpDescBarePtr()->MutableOutputDesc(1)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-
   SetNoPaddingContinuousInput(graph, "phonyconcat");
   SetNoPaddingContinuousOutput(graph, "phonysplit");
   // 如果不设置，会被设置为动态shape图
@@ -3283,14 +3165,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildNoPaddingContinuousOutAndNoPaddingCo
                   CHAIN(NODE("phony_plit2", PHONYSPLIT)->NODE("b", RELU)->NODE("netoutput", NETOUTPUT));
                 };
   auto graph = ToComputeGraph(g1);
-  auto d = graph->FindNode("d");
-  d->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 224, 448})));
-  auto ps1 = graph->FindNode("phony_plit1");
-  ps1->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-  ps1->GetOpDescBarePtr()->MutableOutputDesc(1)->SetShape(GeShape(std::vector<int64_t>({1, 1, 112, 448})));
-  auto ps2 = graph->FindNode("phony_plit2");
-  ps2->GetOpDescBarePtr()->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({1, 1, 56, 448})));
-  ps2->GetOpDescBarePtr()->MutableOutputDesc(1)->SetShape(GeShape(std::vector<int64_t>({1, 1, 56, 448})));
 
   SetNoPaddingContinuousOutput(graph, "phony_plit1");
   SetNoPaddingContinuousOutput(graph, "phony_plit2");
