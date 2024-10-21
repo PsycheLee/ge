@@ -97,6 +97,9 @@ void TilingCodeGenImpl::GenIncludeMacro() {
   tiling_func_.AddLine("#include <memory.h>");
   tiling_func_.AddLine("#include <iostream>");
   tiling_func_.AddLine("#include <algorithm>");
+  if (config_.with_tiling_ctx) {
+    tiling_func_.AddLine("#include \"runtime2_util.h\"");
+  }
   tiling_func_.AddLine("#ifdef DEBUG");
   tiling_func_.AddLine("#define ATT_LOG(log)  std::cout << \"[ERROR]\" << log << std::endl;");
   tiling_func_.AddLine("#else");
@@ -146,6 +149,7 @@ Status TilingCodeGenImpl::GenTiling(std::map<std::string, std::string> &tiling_r
     }
     GenPostTiling();
     GenCtxTiling();
+    tiling_func_.AddLine("IMPL_OP(" + op_name_ + ").Tiling(GetCtxTiling);");
   }
   tiling_func_.AddLine("} // namespace optiling");
   tiling_res[kTilingFuncIdentify] = tiling_func_.GetOutputStr();
@@ -195,7 +199,6 @@ void TilingCodeGenImpl::GenTilingDataTail() {
   if (config_.with_tiling_ctx) {
     tiling_data_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
                          " &tiling_data, gert::TilingContext *context, int32_t tilingCaseId = -1);");
-    tiling_data_.AddLine("ge::graphStatus GetCtxTiling(gert::TilingContext *context);");
   } else {
     tiling_data_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
                          " &tiling_data, int32_t tilingCaseId = -1);");
@@ -559,14 +562,14 @@ void TilingCodeGenImpl::GenPostTiling() {
 
   tiling_func_.AddLine("  int64_t workspaceSize = 0;");
   tiling_func_.AddLine("  int64_t RESERVED_WORKSPACE_SIZE_910B = 16 * 1024 * 1024;");
-  tiling_func_.AddLine("  int64_t context->SetTilingKey(tiling_data.get_tiling_key());");
+  tiling_func_.AddLine("  context->SetTilingKey(tiling_data.get_tiling_key());");
 
   tiling_func_.AddLine(
       "  tiling_data.SaveToBuffer(context->GetRawTilingData()->GetData(), "
       "context->GetRawTilingData()->GetCapacity());");
   tiling_func_.AddLine("  context->GetRawTilingData()->SetDataSize(tiling_data.GetDataSize());");
-  tiling_func_.AddLine("  size_t* currentWorkSpace = context->GetWorkSpaceSize(1);");
-  tiling_func_.AddLine("  size_t sysWorkSpace = RESERVED_WORKSPACE_SIZE_910B;");
+  tiling_func_.AddLine("  size_t* currentWorkSpace = context->GetWorkspaceSizes(1);");
+  tiling_func_.AddLine("  size_t sysWorkspaceSize = RESERVED_WORKSPACE_SIZE_910B;");
   tiling_func_.AddLine("  currentWorkSpace[0] = workspaceSize + sysWorkspaceSize;");
   tiling_func_.AddLine("  return true;");
   tiling_func_.AddLine("}");
