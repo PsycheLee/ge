@@ -10,13 +10,14 @@
 #ifndef CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_D2H_DATA_TRANSFER_JOB_H_
 #define CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_D2H_DATA_TRANSFER_JOB_H_
 
+#include "llm_datadist/llm_error_codes.h"
 #include "v2/data_transfer_job.h"
 #include "v2/utils/sync_flag.h"
 
 namespace llm {
 struct TransferBlockSpan {
   uint64_t buffer_block_start;
-  uint64_t tensor_block_start;
+  uint64_t tensor_offset;
   uint32_t tensor_index;
   uint32_t size;
 };
@@ -45,6 +46,9 @@ class DataTransferTaskGenerator {
                                              uint32_t tail_block_size,
                                              uint32_t num_block_indices,
                                              const uint64_t *block_indices) const;
+  std::vector<TransferBlocksTask> DoGenerateForLargeBlock(uint32_t block_size,
+                                                          uint32_t num_block_indices,
+                                                          const uint64_t *block_indices) const;
 
   uint32_t num_tensors_;
   uint32_t num_buffers_;

@@ -135,6 +135,7 @@ class VISIBILITY_EXPORT ScalableAllocator : public MemoryPool {
   size_t try_count_{0U};
   size_t set_try_count_{10U};
   size_t new_va_size_{0U};
+  bool is_fix_sized_{false};
 };
 }
 

@@ -203,13 +203,15 @@ ge::Status SendState::CheckParam(const CacheEntry &cache_entry, const TransferCa
                            request.max_block_index, cache_entry.num_blocks);
   } else {
     // local is Non-PA
-    if (request.dst_placement == static_cast<int32_t>(CachePlacement::HOST) && (request.block_size > 0)) {
-      // is d2h c2b
-      auto padded_size = (cache_entry.stride + request.block_size - 1U) / request.block_size * request.block_size;
-      GE_CHK_BOOL_RET_STATUS(request.pull_size <= padded_size,
-                             ge::LLM_PARAM_INVALID,
-                             "pull_size(%lu) > padded_cache_stride(%lu), block_size = %lu, cache_stride = %lu",
-                             request.pull_size, cache_entry.stride, request.block_size, request.block_size);
+    if (request.block_size > 0) {
+      if (request.dst_placement == static_cast<int32_t>(CachePlacement::HOST)) {
+        // is d2h c2b
+        auto padded_size = (cache_entry.stride + request.block_size - 1U) / request.block_size * request.block_size;
+        GE_CHK_BOOL_RET_STATUS(request.pull_size <= padded_size,
+                               ge::LLM_PARAM_INVALID,
+                               "pull_size(%lu) > padded_cache_stride(%lu), block_size = %lu, cache_stride = %lu",
+                               request.pull_size, cache_entry.stride, request.block_size, request.block_size);
+      }
     } else {
       GE_CHK_BOOL_RET_STATUS(request.pull_size <= cache_entry.stride,
                              ge::LLM_PARAM_INVALID,

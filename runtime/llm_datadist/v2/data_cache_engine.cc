@@ -349,8 +349,12 @@ ge::Status DataCacheEngine::InitializeMemoryPool(const std::map<ge::AscendString
   size_t page_shift = 16U;  // 64KB by default
   try {
     json_obj = nlohmann::json::parse(json_str);
-    npu_pool_size_ = json_obj.at("memory_size").get<uint64_t>();
+    GE_CHK_BOOL_RET_STATUS(json_obj.at("memory_size").is_number_unsigned(), ge::LLM_PARAM_INVALID,
+                           "memory_size is not an unsigned integer: config = %s", json_str.c_str());
+    npu_pool_size_ = json_obj.at("memory_size").get<size_t>();
     if (json_obj.contains("page_shift")) {
+      GE_CHK_BOOL_RET_STATUS(json_obj.at("page_shift").is_number_unsigned(), ge::LLM_PARAM_INVALID,
+                             "page_shift is not an unsigned integer: config = %s", json_str.c_str() );
       page_shift = json_obj.at("page_shift").get<size_t>();
     }
   } catch (nlohmann::json::exception &e) {
@@ -363,8 +367,10 @@ ge::Status DataCacheEngine::InitializeMemoryPool(const std::map<ge::AscendString
   config.page_mem_size_total_threshold = npu_pool_size_;
   npu_mem_pool_ = ge::MakeUnique<LlmMemPool>(config);
   GE_CHECK_NOTNULL(npu_mem_pool_, "Failed to create memory pool");
-
-  GE_CHK_RT_RET(rtMalloc(&npu_pool_memory_, npu_pool_size_, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+  GE_CHK_BOOL_RET_STATUS(
+      rtMalloc(&npu_pool_memory_, npu_pool_size_, RT_MEMORY_HBM, GE_MODULE_NAME_U16) == RT_ERROR_NONE,
+      ge::LLM_DEVICE_OUT_OF_MEMORY,
+      "Failed to allocate memory for memory_pool, config = %s", json_str.c_str());
   GE_CHK_STATUS_RET(npu_mem_pool_->Initialize(npu_pool_memory_, npu_pool_size_),
                     "Failed to initialize memory pool, config = %s", json_str.c_str());
   GE_CHK_STATUS(

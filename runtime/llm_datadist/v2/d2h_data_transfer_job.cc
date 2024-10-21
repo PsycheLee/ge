@@ -15,7 +15,7 @@
 namespace llm {
 namespace {
 constexpr uint32_t kBlockSizeForContMem = 512 * 1024;
-constexpr uint32_t kBufferSizeForContMem = 32 * 1024 * 1024;
+constexpr uint32_t kDefaultBufferSize = 32 * 1024 * 1024;
 constexpr uint32_t kBufferBlocks = 64;
 constexpr int32_t kTaskTypeStartBlock = 0;
 constexpr int32_t kTaskTypeTransferBlock = 1;
@@ -82,14 +82,13 @@ ge::Status D2HDataTransferJob::Process(bool &is_done) {
       GELOGI("Buffer[%u] wait sync flag success", task.buffer_index);
     } else if (task.task_type == kTaskTypeTransferBlock) {
       auto buffer_index = task.buffer_index;
-      auto src_addr = data_addresses_[task.block_span.tensor_index]
-          + task.block_span.tensor_block_start * block_size_;
+      auto src_addr = data_addresses_[task.block_span.tensor_index] + task.block_span.tensor_offset;
       auto dst_addr =
           dst_buffers_[buffer_index] + task.block_span.buffer_block_start * block_size_;
       GE_CHK_STATUS_RET(buffered_sender_.Put(src_addr, dst_addr, task.block_span.size));
       GELOGI("Buffer[%u] [Transfer] src_offset = %lu, dst_offset = %lu, size = %u",
              task.buffer_index,
-             task.block_span.tensor_block_start * block_size_,
+             task.block_span.tensor_offset,
              task.block_span.buffer_block_start * block_size_,
              task.block_span.size);
     } else if (task.task_type == kTaskTypeEndBlock) {
@@ -150,11 +149,11 @@ void D2HDataTransferJob::PrintTasks(const std::vector<TransferBlocksTask> &tasks
   for (const auto &task : tasks) {
     if (task.task_type == kTaskTypeTransferBlock) {
       std::stringstream ss;
-      GELOGI("Buffer[%u] transfer, tensor_index = %u, buffer_block_start = %u, tensor_block_start = %u, size = %u",
+      GELOGI("Buffer[%u] transfer, tensor_index = %u, buffer_block_start = %u, tensor_offset = %u, size = %u",
              task.buffer_index,
              task.block_span.tensor_index,
              task.block_span.buffer_block_start,
-             task.block_span.tensor_block_start,
+             task.block_span.tensor_offset,
              task.block_span.size);
     } else if (task.task_type == kTaskTypeStartBlock) {
       GELOGI("Buffer[%u] Start", task.buffer_index);
@@ -211,10 +210,7 @@ std::vector<TransferBlocksTask> DataTransferTaskGenerator::DoGenerate(uint32_t b
       const auto block_index = block_indices[k];
       const auto cur_block_size = is_last_block ? tail_block_size : block_size;
       if (buffer_index != prev_buffer_index) { // first task in current buffer
-        TransferBlocksTask task{};
-        task.buffer_index = buffer_index;
-        task.task_type = kTaskTypeStartBlock;
-        ret.emplace_back(task);
+        ret.emplace_back(TransferBlocksTask{kTaskTypeStartBlock, buffer_index, TransferBlockSpan{}});
         num_transfer_tasks = 0;
       }
       prev_buffer_index = buffer_index;
@@ -222,21 +218,18 @@ std::vector<TransferBlocksTask> DataTransferTaskGenerator::DoGenerate(uint32_t b
           prev_task->block_span.size + static_cast<uint32_t>(cur_block_size) <= max_block_size_) {
         prev_task->block_span.size += static_cast<uint32_t>(cur_block_size);  // 连续block, 并且单次大小<=max_block_size_
       } else {
+        const auto tensor_offset = block_index * block_size;
         ret.emplace_back(TransferBlocksTask{kTaskTypeTransferBlock, buffer_index,
-                                            TransferBlockSpan{buffer_block_index, block_index, i, cur_block_size}});
+                                            TransferBlockSpan{buffer_block_index, tensor_offset, i, cur_block_size}});
       }
       ++buffer_block_index;
       ++num_transfer_tasks;
-      if (buffer_block_index >= buffer_block_num || num_transfer_tasks >= kBufferBlocks) {
+      if ((buffer_block_index >= buffer_block_num) || (num_transfer_tasks >= kBufferBlocks)) {
         // buffer满, 或一次传输的个数超过64
         used_buffer_indices.emplace(buffer_index);
         // switch buffer
         // buffer write done, notify src to process buffer
-        TransferBlocksTask end_task{};
-        end_task.task_type = kTaskTypeEndBlock;
-        end_task.buffer_index = buffer_index;
-        ret.emplace_back(end_task);
-
+        ret.emplace_back(TransferBlocksTask{kTaskTypeEndBlock, buffer_index, TransferBlockSpan{}});
         buffer_index = (buffer_index + 1) % num_buffers_;
         buffer_block_index = 0;
         prev_task = nullptr;
@@ -248,6 +241,31 @@ std::vector<TransferBlocksTask> DataTransferTaskGenerator::DoGenerate(uint32_t b
   }
   if ((!ret.empty()) && (ret.back().task_type != kTaskTypeEndBlock)) {
     ret.emplace_back(TransferBlocksTask{kTaskTypeEndBlock, buffer_index, TransferBlockSpan{}});
+  }
+  return ret;
+}
+
+std::vector<TransferBlocksTask> DataTransferTaskGenerator::DoGenerateForLargeBlock(uint32_t block_size,
+                                                                                   uint32_t num_block_indices,
+                                                                                   const uint64_t *block_indices) const {
+  std::vector<TransferBlocksTask> ret;
+  uint32_t buffer_index = 0;
+  std::set<uint32_t> used_buffer_indices;
+  for (uint32_t i = 0U; i < static_cast<uint32_t>(num_tensors_); ++i) {
+    for (size_t k = 0U; k < num_block_indices; ++k) {
+      auto block_index = block_indices[k];
+      auto tensor_offset = block_index * block_size;
+      auto remaining_block_size = block_size;
+      while (remaining_block_size > 0) {
+        auto cur_block_size = std::min(remaining_block_size, buffer_size_);
+        ret.emplace_back(TransferBlocksTask{kTaskTypeStartBlock, buffer_index, TransferBlockSpan{}});
+        ret.emplace_back(TransferBlocksTask{kTaskTypeTransferBlock, buffer_index,
+                                            TransferBlockSpan{0, tensor_offset, i, cur_block_size}});
+        remaining_block_size -= cur_block_size;
+        tensor_offset += cur_block_size;
+        ret.emplace_back(TransferBlocksTask{kTaskTypeEndBlock, buffer_index, TransferBlockSpan{}});
+      }
+    }
   }
   return ret;
 }
@@ -273,7 +291,9 @@ std::vector<TransferBlocksTask> DataTransferTaskGenerator::GenerateTasks(int64_t
 std::vector<TransferBlocksTask> DataTransferTaskGenerator::GenerateTasks(uint32_t block_size,
                                                                          uint32_t num_block_indices,
                                                                          const uint64_t *block_indices) const {
-  return DoGenerate(block_size, block_size, num_block_indices, block_indices);
+  return block_size > buffer_size_ ?
+         DoGenerateForLargeBlock(block_size, num_block_indices, block_indices) :
+         DoGenerate(block_size, block_size, num_block_indices, block_indices);
 }
 
 D2HDataTransferClient::D2HDataTransferClient(CommEntity &comm_entity, rtStream_t stream)
@@ -310,14 +330,26 @@ ge::Status D2HDataTransferClient::Prepare(const CacheEntry &cache_entry,
                          pull_cache_param.prompt_blocks.size(), kMaxBlockNum);
   // allocate buffer
   if (cache_entry.num_blocks != 0) {
-    buffer_size_ = cache_entry.stride * kBufferBlocks;
+    auto num_buffer_blocks = std::min(pull_cache_param.decoder_blocks.size(), static_cast<size_t>(kBufferBlocks));
+    auto total_size = cache_entry.stride * num_buffer_blocks * cache_entry.cache_addrs.size();
+    if (total_size <= kDefaultBufferSize) {
+      buffer_size_ = total_size;
+      num_buffers_ = 1U;
+    } else {
+      buffer_size_ = kDefaultBufferSize;
+    }
+    GELOGI("block_size=%lu, pull_block_num=%zu, buffer_size=%u, buffer_num=%u",
+           cache_entry.stride, pull_cache_param.decoder_blocks.size(), buffer_size_, num_buffers_);
   } else {
-    buffer_size_ = kBufferSizeForContMem;
+    buffer_size_ = kDefaultBufferSize;
   }
   for (uint32_t i = 0U; i < num_buffers_; ++i) {
+    const size_t buffer_size = buffer_size_ + sizeof(int32_t) * 2;
     auto buffer_data =
-        comm_entity_->GetHostMemPool()->Alloc(buffer_size_ + sizeof(int32_t) * 2, static_cast<int32_t>(timeout_in_ms_));
-    GE_CHECK_NOTNULL(buffer_data);
+        comm_entity_->GetHostMemPool()->Alloc(buffer_size, static_cast<int32_t>(timeout_in_ms_));
+    // 需要新的错误码
+    GE_CHK_BOOL_RET_STATUS(buffer_data != nullptr, ge::LLM_DEVICE_OUT_OF_MEMORY,
+                           "Failed to allocate transfer buffer, size = %zu", buffer_size);
     buffers_.emplace_back(ge::PtrToPtr<void, uint8_t>(buffer_data));
     auto recv_flag_addr = ge::PtrToPtr<uint8_t, int32_t>(buffers_.back() + buffer_size_);
     *recv_flag_addr = 0;
@@ -460,13 +492,12 @@ ge::Status D2HDataTransferClient::RunTasks() {
 ge::Status D2HDataTransferClient::CopyAsync(const TransferBlocksTask &task) {
   GE_CHK_RT_RET(rtCtxSetCurrent(comm_entity_->GetCurrentContext()));
   auto src_addr = buffers_[task.buffer_index] + task.block_span.buffer_block_start * block_size_;
-  auto dst_addr = tensor_addresses_[task.block_span.tensor_index] + task.block_span.tensor_block_start *
-      block_size_;
+  auto dst_addr = tensor_addresses_[task.block_span.tensor_index] + task.block_span.tensor_offset;
   const auto size = task.block_span.size;
   GELOGI("Buffer[%u] copy, src_offset = %lu, dst_offset = %lu, size = %u",
          task.buffer_index,
          task.block_span.buffer_block_start * block_size_,
-         task.block_span.tensor_block_start * block_size_,
+         task.block_span.tensor_offset,
          size);
   GE_CHK_RT_RET(rtMemcpy(dst_addr, size, src_addr, size, RT_MEMCPY_HOST_TO_HOST));
   return ge::SUCCESS;

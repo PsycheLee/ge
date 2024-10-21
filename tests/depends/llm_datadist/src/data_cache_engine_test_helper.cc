@@ -27,7 +27,7 @@ void DataCacheEngineTestContext::Initialize(size_t pool_size) {
     cache_engine_.SetCommEntityManager(&comm_entity_manager_);
     cache_engine_.SetCacheManager(&cache_manager_);
     std::map<ge::AscendString, ge::AscendString> options;
-    std::string config_value = "{\"memory_size\": " + std::to_string(pool_size) + "}";
+    std::string config_value = "{\"memory_size\": " + std::to_string(pool_size) + ", \"page_shift\": 16}";
     options[llm::LLM_OPTION_MEM_POOL_CONFIG] = config_value.c_str();
     options[llm::LLM_OPTION_SYNC_KV_CACHE_WAIT_TIME] = "100";
     cache_engine_.Initialize(options);

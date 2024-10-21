@@ -720,7 +720,8 @@ MemSize ScalableAllocator::GetOccupiedMemSize() const {
 }
 
 void ScalableAllocator::PrintDetails(const int32_t level) {
-  if (((level != DLOG_EVENT) && (!IsLogEnable(GE_MODULE_NAME, level))) || (device_allocator_.GetOccupiedSize() == 0)) {
+  if (((level != DLOG_EVENT) && (!IsLogEnable(GE_MODULE_NAME, level))) ||
+      ((device_allocator_.GetOccupiedSize() == 0) && (!is_fix_sized_))) {
     return;
   }
 
@@ -857,6 +858,7 @@ void ScalableAllocator::InitExpandableAllocator(ge::Allocator &allocator) {
 
 ge::Status ScalableAllocator::InitFixSizedAllocator(ge::Allocator &allocator, void *base_addr, size_t size) {
   device_allocator_.SetLogErrorIfAllocFailed(false);
+  is_fix_sized_ = true;
   const auto span = BlockAlloc(allocator, nullptr, static_cast<uint8_t *>(base_addr), size);
   if (span != nullptr) {
     span->SetSplitable(true);
