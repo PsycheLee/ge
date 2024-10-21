@@ -8993,32 +8993,6 @@ ge::Graph ShareGraph::BuildHcomGraph() {
   return graph;
 }
 
-///     data
-///       \
-///        hcom
-///         | \
-///         a  b
-///         \  \
-///      netoutput
-ge::Graph ShareGraph::BuildHcomGraphWithTwoOutputs() {
-  std::vector<int64_t> shape{1, 2, 3, 4};
-  auto data_1 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_INT32, shape).InCnt(1).OutCnt(1).Build("data_1");
-  auto hcom_1 = OP_CFG(HCOMALLGATHER)
-                    .TensorDesc(FORMAT_NCHW, DT_INT32, shape)
-                    .InCnt(1)
-                    .OutCnt(2)
-                    .Attr(ATTR_NAME_CONTINUOUS_OUTPUT, true)
-                    .Build("hcom_1");
-
-  DEF_GRAPH(g1) {
-    CHAIN(NODE(data_1)->NODE(hcom_1)->NODE("a", RELU)->NODE("output_1", "NetOutput"));
-    CHAIN(NODE(hcom_1)->NODE("b", RELU)->NODE("output_1", "NetOutput"));
-  };
-
-  auto graph = ToGeGraph(g1);
-  return graph;
-}
-
 ///   refdata  refdata
 ///       \   /
 ///        hcom
@@ -9159,11 +9133,13 @@ ge::Graph ShareGraph::NetoutputNotSupportZeroCopy() {
   GeTensorPtr tensor = make_shared<GeTensor>(data_tensor_desc, (uint8_t *)data_value.data(), sizeof(int32_t));
   auto const_1 = OP_CFG(CONSTANTOP).Weight(tensor).Build("const_1");
 
-  GeTensorDesc data_tensor_desc_x(GeShape(cons_shape), FORMAT_NCHW, DT_INT32);
-  GeTensorPtr tensor_x = make_shared<GeTensor>(data_tensor_desc_x, (uint8_t *)data_value.data(), sizeof(int32_t));
+  std::vector<int64_t> cons_shape_x{2, 10, 20, 30};
+  vector<int32_t> data_value_x(2 * 10 * 20 * 30, 0);
+  GeTensorDesc data_tensor_desc_x(GeShape(cons_shape_x), FORMAT_NCHW, DT_INT32);
+  GeTensorPtr tensor_x = make_shared<GeTensor>(data_tensor_desc_x, (uint8_t *)data_value_x.data(), sizeof(int32_t));
   auto const_2 = OP_CFG(CONSTANTOP).Weight(tensor_x).Build("const_2");
 
-  std::vector<int64_t> shape1{2, 2, 2, 2};
+  std::vector<int64_t> shape1{8, 8, 8, 8};
   auto data_1 = OP_CFG(DATA)
       .TensorDesc(FORMAT_NCHW, DT_INT32, shape1)
       .InCnt(1)
@@ -9171,24 +9147,21 @@ ge::Graph ShareGraph::NetoutputNotSupportZeroCopy() {
       .Attr(ATTR_NAME_INDEX, 0)
       .Build("data_1");
 
-  std::vector<int64_t> pc_shape{4, 2, 2, 2};
   auto pc_1 = OP_CFG("PhonyConcat")
-      .TensorDesc(FORMAT_NCHW, DT_UINT32, pc_shape)
+      .TensorDesc(FORMAT_NCHW, DT_UINT32, cons_shape)
       .InCnt(2)
       .OutCnt(1)
       .Attr(ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true)
       .Attr(ATTR_NAME_OUTPUT_REUSE_INPUT, true)
       .Attr(ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0)
       .Build("pc1");
-  pc_1->MutableOutputDesc(0)->SetShape(GeShape(std::vector<int64_t>({4, 2, 2, 2})));
+
   auto add_1 = OP_CFG(ADD)
-      .TensorDesc(FORMAT_NCHW, DT_INT32, shape1)
       .InCnt(2)
       .OutCnt(1)
       .Build("add_1");
 
   auto add_2 = OP_CFG(ADD)
-      .TensorDesc(FORMAT_NCHW, DT_INT32, shape1)
       .InCnt(2)
       .OutCnt(1)
       .Build("add_2");

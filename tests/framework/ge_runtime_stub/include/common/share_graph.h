@@ -165,7 +165,6 @@ struct ShareGraph {
   static ge::ComputeGraphPtr BuildAiCoreRtsDsaToIdentityKnownShapeGraph();
   static ge::ComputeGraphPtr BuildGraphHasLabelSwitch();
   static ge::Graph BuildHcomGraph();
-  static ge::Graph BuildHcomGraphWithTwoOutputs();
   static ge::Graph BuildIoReuseMemGraph();
   static ge::Graph BuildHcomGraphWithRefData();
   static ge::Graph MultiBatchGraph();

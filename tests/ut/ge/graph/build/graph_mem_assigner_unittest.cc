@@ -1894,8 +1894,7 @@ TEST_F(UtestGraphMemAssigner, ConstConnectNoPaddingContinuousOutput_CheckOutputO
   (void)ge::AttrUtils::SetBool(split_node->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_OUTPUT, true);
   (void)ge::AttrUtils::SetBool(split_node->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
   (void)ge::AttrUtils::SetInt(split_node->GetOpDesc(), ge::ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
-  split_node->GetOpDescBarePtr()->UpdateOutputDesc(0, tensor_desc1);
-  split_node->GetOpDescBarePtr()->UpdateOutputDesc(1, tensor_desc1);
+
   UpdateGraphTensorSize(graph);
   graph->TopologicalSorting();
 
