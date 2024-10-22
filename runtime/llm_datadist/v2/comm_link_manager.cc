@@ -167,7 +167,8 @@ ge::Status CommLinkManager::PrepareMem(PrepareMemArg &req) {
 
       // create stream
       rtStream_t stream = nullptr;
-      GE_ASSERT_RT_OK(rtStreamCreate(&stream, RT_STREAM_PRIORITY_DEFAULT));
+      GE_ASSERT_RT_OK(
+          rtStreamCreateWithFlags(&stream, RT_STREAM_PRIORITY_DEFAULT, RT_STREAM_FAST_LAUNCH | RT_STREAM_FAST_SYNC));
       entity->SetStream(stream);
       entity->SetContext(rt_context_);
 
