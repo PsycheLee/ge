@@ -307,7 +307,6 @@ class CacheManager(object):
 
     def remove_cache_key(self, cache_key: CacheKey) -> None:
         """
-        移除CacheKey, 仅当LLMRole为PROMPT时可调用
         移除CacheKey后, 该Cache将无法再被pull_cache拉取
 
         Args:
@@ -362,8 +361,8 @@ class CacheManager(object):
         交换blocks
 
         Args:
-            src: 源KvCache
-            dst: 目的KvCache
+            src: 源Cache
+            dst: 目的Cache
             src_to_dst: block index的字典
         """
         self._verify_caches(src_cache, dst_cache, src_to_dst)
@@ -374,7 +373,7 @@ class CacheManager(object):
         raise_if_false(is_swap_in or is_swap_out,
                        f"swap src placement:{src_placement} to dst placement:{dst_placement} is not support")
 
-        # 0标识swap in，标识swap out
+        # 0标识swap in，1标识swap out
         swap_type = 0 if is_swap_in else 1
         block_size = src_cache.cache_desc.size // src_cache.cache_desc.batch_size
         default_cache_id = -1

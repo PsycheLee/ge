@@ -497,13 +497,8 @@ class LLMDataDist(object):
         return role_mapping[role]
 
     def check_capacity(self, seq_len: int) -> CapacityState:
+        self._check_is_not_cache_mgr_mode('check_capacity')
         check_isinstance("seq_len", seq_len, int)
-        if self._enable_cache_mgr:
-            ret = self._llm_datadist.check_capacity(seq_len)
-            is_available = True
-            if ret != int(llm_wrapper.kSuccess):
-                is_available = False
-            return CapacityState(is_available, 0, 0)
         raise_if_false(self._role == LLMRole.PROMPT, 'check_capacity must be called in prompt role')
         raise_if_false(self._models, 'check_capacity must be called after add_model')
         all_model_per_token_size = 0
