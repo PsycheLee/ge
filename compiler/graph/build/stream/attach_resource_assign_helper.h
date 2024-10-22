@@ -84,7 +84,7 @@ struct AttachedResourceInfoV2 {
 std::string CalcuSyncResourceReuseKey(const std::string &usage_name, const std::string &reuse_key,
                                        const ge::OpDescPtr &op_desc);
 
-// 算子开源，后续全部整改成V2方式
+// 后续全部整改成V2方式
 using GetAttachedResourceInfoFuncV2 =
     std::function<Status(const OpDescPtr &op_desc, std::vector<AttachedResourceInfoV2> &attached_resource_info)>;
 using SetAttachedResourceFuncV2 =

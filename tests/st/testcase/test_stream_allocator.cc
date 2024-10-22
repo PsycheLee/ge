@@ -380,7 +380,7 @@ Graph BuildGraphWithAttachedResources() {
 }
 
 /*
- * 适配开源场景，构图：
+ * 适配V2场景，构图：
  * 1. 算子与FE之间通过context交互（contextt对外）
  * 2. GE与FE之间继续通过属性交互
  * */
