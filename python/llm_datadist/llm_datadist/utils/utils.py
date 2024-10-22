@@ -44,6 +44,6 @@ def check_isinstance(arg_name, arg_value, classes, inner_class=None, extra_fmt="
             check = True
             break
     if not check:
-        raise TypeError(f"{extra_fmt}{arg_name} only support {[clazz.__name__ for clazz in classes]}, \
-        but got {format(type(arg_value))}.")
+        raise TypeError(f"{extra_fmt}{arg_name} only support {[clazz.__name__ for clazz in classes]}, "
+                        f"but got {format(type(arg_value))}.")
     return arg_value

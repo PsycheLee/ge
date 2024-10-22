@@ -2088,7 +2088,7 @@ Status KernelTaskInfo::InitAicpuKfcTask(const domi::KernelDef &kernel_def) {
     args_size_max -= addrs_size;
   }
   // kernel_name
-  aicpu_args_ex_.kernelNameAddrOffset = static_cast<uint16_t>(cur_offset - args_format_holder_.sink_tensor_size);
+  aicpu_args_ex_.kernelNameAddrOffset = static_cast<uint32_t>(cur_offset - args_format_holder_.sink_tensor_size);
   const size_t kernel_name_size = kernel_name_.size() + 1UL;
   GE_ASSERT(args_size_max >= kernel_name_size);
   GE_ASSERT_EOK(strncpy_s(reinterpret_cast<char_t *>(&(args_addr_[cur_offset])), args_size_max, kernel_name_.c_str(),
@@ -2097,7 +2097,7 @@ Status KernelTaskInfo::InitAicpuKfcTask(const domi::KernelDef &kernel_def) {
   args_size_max -= kernel_name_size;
 
   // so_name
-  aicpu_args_ex_.soNameAddrOffset = static_cast<uint16_t>(cur_offset - args_format_holder_.sink_tensor_size);
+  aicpu_args_ex_.soNameAddrOffset = static_cast<uint32_t>(cur_offset - args_format_holder_.sink_tensor_size);
   const size_t so_name_size = so_name_.size() + 1UL;
   GE_ASSERT(args_size_max >= so_name_size);
   GE_ASSERT_EOK(strncpy_s(reinterpret_cast<char_t *>(&(args_addr_[cur_offset])), args_size_max, so_name_.c_str(),
@@ -2110,8 +2110,8 @@ Status KernelTaskInfo::InitAicpuKfcTask(const domi::KernelDef &kernel_def) {
   GELOGD(
       "Init AicpuKfc Kernel successfully, Op:[%s], kernel_name_offset:[%u], so_name_offset:[%u], "
       "sink_tensor_size:[%zu]. ",
-      op_desc_->GetNamePtr(), static_cast<uint32_t>(aicpu_args_ex_.kernelNameAddrOffset),
-      static_cast<uint32_t>(aicpu_args_ex_.soNameAddrOffset), args_format_holder_.sink_tensor_size);
+      op_desc_->GetNamePtr(), aicpu_args_ex_.kernelNameAddrOffset,
+      aicpu_args_ex_.soNameAddrOffset, args_format_holder_.sink_tensor_size);
   GE_CHK_STATUS_RET(AssembleArgs(io_addrs_), "[Assemble][Addrs] failed, node: %s", op_desc_->GetName().c_str());
   return SUCCESS;
 }

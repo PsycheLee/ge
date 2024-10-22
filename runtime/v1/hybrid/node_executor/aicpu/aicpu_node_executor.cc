@@ -1290,8 +1290,8 @@ Status AicpuNodeTask::UpdateHostMemInputArgs(const TaskContext &context) {
   GE_CHECK_NOTNULL(host_inputs_info_);
   size_t idx = 0U;
   for (auto &host_input : host_inputs) {
-    host_input.dataOffset = host_input.dataOffset + static_cast<uint16_t>(sizeof(aicpu::AicpuParamHead));
-    host_input.addrOffset = host_input.addrOffset + static_cast<uint16_t>(sizeof(aicpu::AicpuParamHead));
+    host_input.dataOffset = host_input.dataOffset + static_cast<uint32_t>(sizeof(aicpu::AicpuParamHead));
+    host_input.addrOffset = host_input.addrOffset + static_cast<uint32_t>(sizeof(aicpu::AicpuParamHead));
     host_inputs_info_[idx++] = host_input;
   }
   args_ex_.hostInputInfoPtr = host_inputs_info_.get();
@@ -1423,15 +1423,15 @@ Status AiCpuNodeExecutor::LoadTask(const HybridModel &model,
   GE_CHECK_NOTNULL(task_defs);
   if ((node_item->shape_inference_type == DEPEND_COMPUTE) && node_item->is_dynamic) {
     // when the operator is the fourth type, and corresponding node is unknown, then 2 tasks are required.
-    GE_CHK_BOOL_RET_STATUS((*task_defs).size() == 2U, PARAM_INVALID,
+    GE_CHK_BOOL_RET_STATUS((*task_defs).size() == 2UL, PARAM_INVALID,
                            "[Check][Size]Node[%s(%s)] task_def num[%zu] != 2",
                            node->GetName().c_str(), node->GetType().c_str(), (*task_defs).size());
   } else {
-    GE_CHK_BOOL_RET_STATUS((*task_defs).size() == 1U, PARAM_INVALID,
+    GE_CHK_BOOL_RET_STATUS((*task_defs).size() == 1UL, PARAM_INVALID,
                            "[Check][Size]Node[%s(%s)] task_def num[%zu] != 1",
                            node->GetName().c_str(), node->GetType().c_str(), (*task_defs).size());
   }
-  const auto &task_def = (*task_defs)[0U];
+  const auto &task_def = (*task_defs)[0UL];
   std::shared_ptr<AicpuNodeTaskBase> aicpu_task;
   if (task_def.type() == RT_MODEL_TASK_KERNEL_EX) {
     GELOGI("Node[%s] task type=%u is AicpuTfNodeTask.", node->GetName().c_str(), task_def.type());

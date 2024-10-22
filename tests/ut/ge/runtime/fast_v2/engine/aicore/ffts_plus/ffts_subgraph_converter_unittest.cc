@@ -35,7 +35,6 @@
 #include "graph_builder/bg_kernel_launch.h"
 #include "op_tiling/op_tiling_constants.h"
 #include "ut/ge/test_tools_task_info.h"
-#include "ut/ge/test_tools_hook_func.h"
 #include "graph_builder/bg_tiling.h"
 #include "graph_tuner/rt2_src/graph_tunner_rt2_stub.h"
 #include "runtime/subscriber/global_dumper.h"

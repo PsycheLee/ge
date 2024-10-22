@@ -69,6 +69,7 @@ void LLMDataDistV2::LLMDataDistFinalize() {
     GELOGW("[LLMDataDist] cluster:%lu is not initialized", cluster_id_);
     return;
   }
+  cache_manager_->Finalize();
   data_cache_engine_->Finalize();
   comm_link_mgr_->Finalize();
   comm_entity_manager_->Finalize();

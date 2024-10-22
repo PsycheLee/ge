@@ -2349,7 +2349,7 @@ bool BlockMemAssigner::IsOutNodeSetContinuousInput(const NodePtr &n, uint32_t ou
                     return false;);
 
     // If GetBool fail, is_input_continuous is false.
-    (void)ge::AttrUtils::GetBool(peer_in_node_desc, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, is_input_continuous);
+    is_input_continuous = MemLayoutConflictUtil::IsNoPaddingContinuousInput(peer_node);
     if (is_input_continuous) {
       has_lx_fusion_attr = true;
     } else {

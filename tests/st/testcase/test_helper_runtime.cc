@@ -8574,7 +8574,8 @@ Status DynamicSchedDequeueMbufStub(int32_t device_id, uint32_t queue_id,
     queue_attrs->set_logic_id(1);
     queue_infos->set_model_uuid(1);
     queue_infos->set_logic_group_id(1);
-    queue_infos->set_trans_id(0);
+    // use queue id as trans id
+    queue_infos->set_trans_id(queue_id);
     queue_infos->set_route_label(0);
     queue_infos->set_choose_logic_id(0);
     rtMbufPtr_t req_msg_mbuf = nullptr;
@@ -8628,7 +8629,7 @@ Status DynamicSchedEnqueueStub(int32_t device_id, uint32_t queue_id, size_t size
     {
       const auto &queue_infos = flowgw_response.queue_infos(0);
       if (g_dynamic_sched_by_cache_) {
-        EXPECT_EQ(queue_infos.choose_logic_id(), 1); // cache记录为transid=0，index=1；
+        EXPECT_EQ(queue_infos.choose_logic_id(), 1); // cache记录为transid=102，index=1；
       } else {
         EXPECT_EQ(queue_infos.choose_logic_id(), 2); // 遍历选路索引从小到大，当优先级一样时，选择最大的index
       }
@@ -8644,7 +8645,6 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedFindGroupIndexBySched) {
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
   std::map<std::string, std::string> options;
   auto heterogeneous_runtime = ge::MakeShared<ge::ExecutionRuntimeHeterogeneousMock3>();
-  RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
   EXPECT_NE(heterogeneous_runtime, nullptr);
   EXPECT_EQ(heterogeneous_runtime->Initialize(options), SUCCESS);
   ge::ExecutionRuntime::SetExecutionRuntime(heterogeneous_runtime);
@@ -8704,7 +8704,12 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedFindGroupIndexBySched) {
       {index_info, {{1, group_info}}}
   }}}};
   executor->datagw_request_bindings_ = {{1, 102}};
-  executor->fetched_data_transids_ = {55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66};
+  for (size_t i = 1; i <= 1025; ++i) {
+    executor->cached_trans_ids_[i] = {0};
+  }
+  executor->routelabel_cache_info_ = {
+      {{1, 0}, {{9, std::make_pair(10, "")}}}
+  };
   HeterogeneousModelExecutor::QueueStatus status;
   status.queue_depth = 0;
   status.device_id = 0;
@@ -8746,13 +8751,16 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedFindGroupIndexBySched) {
   cb.wait_for(lk, std::chrono::seconds(5));
   ASSERT_EQ(executor->ModelRunStop(), SUCCESS);
   ASSERT_EQ(executor->ModelRunStop(), SUCCESS);  // not started
+  EXPECT_EQ(executor->cached_trans_ids_.size(), 1024);
+  EXPECT_FALSE(executor->routelabel_cache_info_.empty());
+  EXPECT_EQ(executor->routelabel_cache_info_.find({1, 0}), executor->routelabel_cache_info_.cend());
   executor->is_dynamic_sched_ = false;
   executor->status_input_queue_attrs_.clear();
   executor->sched_input_queue_attrs_.clear();
   executor->sched_output_queue_attrs_.clear();
   executor->model_index_info_.clear();
   executor->datagw_request_bindings_.clear();
-  executor->fetched_data_transids_.clear();
+  executor->cached_trans_ids_.clear();
   g_sched_cnt_ = 0;
   g_is_dynamic_sched_ = false;
   g_dynamic_sched_by_cache_ = false;
@@ -8825,22 +8833,12 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedFindGroupIndexByCache) {
       {index_info, {{1, group_info}}}
   }}}};
   executor->datagw_request_bindings_ = {{1, 102}};
-  executor->fetched_data_transids_ = {7, 8, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66};
-  executor->sched_cache_info_ = {
-    {
-      {0, 0}, {
-        {8, {{1,1}}}
-      }
-    },
-    {
-      {7, 8}, {
-        {20, {{21,22}}}
-      }
-    }
-  };
+  for (size_t i = 1; i <= 1025; ++i) {
+    executor->cached_trans_ids_[i] = {0};
+  }
   executor->routelabel_cache_info_ = {
-    {{0, 0}, {{3, std::make_pair(1, "")}}},
-    {{7, 8}, {{9, std::make_pair(10, "")}}}
+    {{102, 0}, {{3, std::make_pair(1, "")}}},
+    {{1, 0}, {{9, std::make_pair(10, "")}}}
   };
   auto runtime_execution = (ExecutionRuntimeHeterogeneousMock3 *)ExecutionRuntime::GetInstance();
   auto &exchange_service = (ExchangeServiceMock &) runtime_execution->GetExchangeService();
@@ -8883,8 +8881,7 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedFindGroupIndexByCache) {
   executor->sched_output_queue_attrs_.clear();
   executor->model_index_info_.clear();
   executor->datagw_request_bindings_.clear();
-  executor->fetched_data_transids_.clear();
-  executor->sched_cache_info_.clear();
+  executor->cached_trans_ids_.clear();
   executor->routelabel_cache_info_.clear();
   g_sched_cnt_ = 0;
   g_is_dynamic_sched_ = false;

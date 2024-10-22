@@ -1320,6 +1320,47 @@ ComputeGraphPtr BuildRefNodeConnectContinuousInputNode() {
   graph->TopologicalSorting();
   return graph;
 }
+/*
+ *     a            b
+ *     |            |
+ *  PhonyConcat     |
+ *           \      |
+ *         hcombroadcast
+ *              ||
+ *               c
+ */
+ComputeGraphPtr BuildSingleNoPaddingContinuousConnectContinuousInputNode() {
+  auto hcombroadcast = OP_CFG(HCOMBROADCAST).Attr(ATTR_NAME_CONTINUOUS_INPUT, true).Attr(ATTR_NAME_REFERENCE, true).InNames({"x", "y"}).OutNames({"x", "y"});
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("a", CAST)->NODE("PhonyConcat", PHONYCONCAT)->NODE("hcombroadcast", hcombroadcast)->NODE("c", CAST));
+                  CHAIN(NODE("b", CAST)->NODE("hcombroadcast", hcombroadcast)->NODE("c", CAST)->NODE("netoutput", NETOUTPUT));
+                };
+
+  auto graph = ToComputeGraph(g1);
+
+  auto pc_node = graph->FindNode("PhonyConcat");
+  (void)ge::AttrUtils::SetBool(pc_node->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+  (void)ge::AttrUtils::SetBool(pc_node->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
+  (void)ge::AttrUtils::SetInt(pc_node->GetOpDesc(), ge::ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
+
+  for (auto &node : graph->GetAllNodes()) {
+    for (size_t i = 0U; i < node->GetOutDataNodesSize(); ++i) {
+      auto out_tensor = node->GetOpDescBarePtr()->MutableOutputDesc(i);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(out_tensor->GetShape(), out_tensor->GetFormat(), out_tensor->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*out_tensor, tensor_size);
+    }
+
+    for (size_t i = 0U; i < node->GetInDataNodesSize(); ++i) {
+      auto in_tensor = node->GetOpDescBarePtr()->MutableInputDesc(i);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(in_tensor->GetShape(), in_tensor->GetFormat(), in_tensor->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*in_tensor, tensor_size);
+    }
+  }
+  graph->TopologicalSorting();
+  return graph;
+}
 //     data
 //      |
 //      a (stream 0)
