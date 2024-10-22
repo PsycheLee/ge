@@ -1145,7 +1145,7 @@ TEST_F(UtestConcatNotaskPass, conv_5hd_connect_to_concat_dim_minus10) {
 
   bool notask = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
-  EXPECT_EQ(notask, false);
+  EXPECT_TRUE(notask == false);
 }
 
 TEST_F(UtestConcatNotaskPass, conv_5hd_connect_to_concat_memory_discontinuous) {
@@ -1338,4 +1338,8 @@ TEST_F(UtestConcatNotaskPass, CheckRealConcatDimTest) {
   src_shape[3] = 1;
   ge::GeTensorDesc input_tensor2(GeShape({1,1,16,16}), ge::FORMAT_FRACTAL_Z, DT_FLOAT16);
   EXPECT_EQ(pass.CheckRealConcatDim(aligned_shape, src_shape, axis_index_mapping, concat_dim,input_tensor2), true);
+  src_shape[1] = 32;
+  concat_dim = 3;
+  ge::GeTensorDesc input_tensor4(GeShape({2,1,16,16}), ge::FORMAT_FRACTAL_Z, DT_FLOAT16);
+  EXPECT_EQ(pass.CheckRealConcatDim(aligned_shape, src_shape, axis_index_mapping, concat_dim,input_tensor4), false);
 }
