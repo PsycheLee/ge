@@ -23,9 +23,9 @@
  *  Input     filter                    Input        filter
  *    |         |                         |            |
  *    |         |                         |         TransData
- *    |         |                         |       (nchw -> hwcn)
+ *    |         |                         |       (nhwz -> hwcn)
  *    |      TransData           ->       |            |
- *    |   (nchw -> fractal_z)             |         TransData
+ *    |   (nhwz -> fractal_z)             |         TransData
  *    |         |                         |      (hwcn -> fractal_z)
  *     \        |                          \           |
  *      \       |                           \          |
@@ -37,7 +37,6 @@ static constexpr char const *DEPTHWISEINSERTTRANSDATA_PASS_NAME = "DepthwiseInse
 static const string PATTERN_DEPTHWISE = "Pattern_Depthwise";
 static const string OP_TYPE_DEPTHWISE = "DepthwiseConv2D";
 static const string OP_TYPE_TRANSDATA = "TransData";
-static const std::vector<ge::Format> INPUT_FORMATS = {ge::FORMAT_NCHW, ge::FORMAT_NHWC};
 
 vector<FusionPattern *> DepthwiseInsertTransDataFusionPass::DefinePatterns() {
   vector<FusionPattern *> patterns;
@@ -110,7 +109,7 @@ Status DepthwiseInsertTransDataFusionPass::VerifyFusionPattern(const ge::NodePtr
   }
   ge::OpDescPtr trans_desc = trans_node->GetOpDesc();
   ge::Format src_format = static_cast<ge::Format>(ge::GetPrimaryFormat(trans_desc->GetInputDescPtr(0)->GetFormat()));
-  if (std::find(INPUT_FORMATS.begin(), INPUT_FORMATS.end(), src_format) == INPUT_FORMATS.end()) {
+  if (src_format != ge::FORMAT_NHWC) {
     FE_LOGD("TransData node[%s] src format[%s] is not support.", trans_desc->GetName().c_str(),
             ge::TypeUtils::FormatToSerialString(src_format).c_str());
     return NOT_CHANGED;
