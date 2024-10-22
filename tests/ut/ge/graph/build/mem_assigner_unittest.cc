@@ -431,6 +431,7 @@ class UtestMemoryAssignerTest : public testing::Test {
 
     ge::AttrUtils::SetBool(op_def_d, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
     (void)ge::AttrUtils::SetInt(op_def_d, ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
+    ge::AttrUtils::SetBool(op_def_d, ATTR_NAME_OUTPUT_REUSE_INPUT, true);
     auto output_tensordesc = op_def_d->MutableOutputDesc(0);
     ge::TensorUtils::SetReuseInput(*output_tensordesc, true);
     uint32_t reuse_input_index = 0;
@@ -1069,7 +1070,7 @@ class UtestMemoryAssignerTest : public testing::Test {
 
   void MakeNotFistContinuousInputAsSymbolGraph(ge::ComputeGraphPtr &graph, const string &type = "some",
                                                bool muti_ref = false, bool diff_stream = false,
-                                               bool is_first_input_muti_ref = true, bool is_second_input_ref = true,
+                                               bool is_first_input_muti_ref = true, bool is_second_input_ref = false,
                                                bool is_no_padding = true) {
     ge::OpDescPtr op_def_a = CreateOpWithWsSize("A", 1024, type, 2048);
     op_def_a->SetStreamId(1);
@@ -1084,6 +1085,7 @@ class UtestMemoryAssignerTest : public testing::Test {
 
     ge::OpDescPtr op_def_c = CreateOpWithWsSize("C", 1024, type, 2048);
     op_def_c->SetStreamId(1);
+    //
     if (is_second_input_ref) {
       (void)ge::AttrUtils::SetInt(op_def_c, ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
       auto c_output_tensordesc = op_def_c->MutableOutputDesc(0);

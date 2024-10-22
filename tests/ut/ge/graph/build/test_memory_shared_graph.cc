@@ -24,6 +24,8 @@ NodePtr GraphBuilder::AddNode(const std::string &name, const std::string &type, 
 
   int64_t tensor_size = 0;
   TensorUtils::CalcTensorMemSize(tensor_desc->GetShape(), format, data_type, tensor_size);
+  tensor_size = (tensor_size + 32 - 1 ) / 32 * 32;
+  tensor_size += 32;
   TensorUtils::SetSize(*tensor_desc, tensor_size);
 
   auto op_desc = std::make_shared<OpDesc>(name, type);
@@ -40,8 +42,8 @@ NodePtr GraphBuilder::AddNode(const std::string &name, const std::string &type, 
 
   return graph_->AddNode(op_desc);
 }
-void GraphBuilder::AddDataEdge(const NodePtr &src_node, int src_idx, const NodePtr &dst_node, int dst_idx) {
-  GraphUtils::AddEdge(src_node->GetOutDataAnchor(src_idx), dst_node->GetInDataAnchor(dst_idx));
+Status GraphBuilder::AddDataEdge(const NodePtr &src_node, int src_idx, const NodePtr &dst_node, int dst_idx) {
+  return GraphUtils::AddEdge(src_node->GetOutDataAnchor(src_idx), dst_node->GetInDataAnchor(dst_idx));
 }
 void GraphBuilder::AddControlEdge(const NodePtr &src_node, const NodePtr &dst_node) {
   GraphUtils::AddEdge(src_node->GetOutControlAnchor(), dst_node->GetInControlAnchor());
@@ -1695,6 +1697,38 @@ ComputeGraphPtr BuildContinuousInputAndOutputOffsetForBufferFusion() {
   return root_graph;
 }
 
+/*
+ *       c
+ *       |
+ *     split
+ *      /  \
+ *     a    b
+ */
+ComputeGraphPtr BuildPhonySplitGraph() {
+  auto builder = block_mem_ut::GraphBuilder("root_graph");
+  const auto &split = builder.AddNode("split", "PhonySplit", 1, 2, 1, {1, 1, 13750}, FORMAT_NCHW, DT_FLOAT16);
+  const auto &a = builder.AddNode("a", ADD, 1, 1, 1, {1, 1, 13750}, FORMAT_NCHW, DT_FLOAT16);
+  const auto &b = builder.AddNode("b", ADD, 1, 1, 1, {1, 1, 13750}, FORMAT_NCHW, DT_FLOAT16);
+  const auto &c = builder.AddNode("c", ADD, 0, 1, 1, {2, 1, 13750}, FORMAT_NCHW, DT_FLOAT16);
+
+  int64_t out_size;
+  TensorUtils::GetSize(c->GetOpDescBarePtr()->GetOutputDesc(0), out_size);
+  TensorUtils::GetSize(*split->GetOpDescBarePtr()->MutableInputDesc(0), out_size);
+
+  (void)AttrUtils::SetBool(split->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_OUTPUT, true);
+  (void)AttrUtils::SetBool(split->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
+  (void)ge::AttrUtils::SetInt(split->GetOpDesc(), ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
+  (void)ge::AttrUtils::SetBool(split->GetOpDesc(), ATTR_NAME_NOTASK, true);
+
+  builder.AddDataEdge(c, 0, split, 0);
+  builder.AddDataEdge(split, 0, a, 0);
+  builder.AddDataEdge(split, 1, b, 0);
+
+  const auto &root_graph = builder.GetGraph();
+  root_graph->TopologicalSorting();
+  return root_graph;
+}
+
 //          a   b   c   d
 //           \ /     \ /       abcde output shape: [1,1,48,448]
 //           pc1  e  pc2
@@ -1722,6 +1756,10 @@ ComputeGraphPtr BuildPhonyConcatCascated() {
 
   int64_t mem_size = 0;
   BlockMemAssigner::GetTensorSize(*a->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  TensorUtils::SetSize(*pc1->GetOpDescBarePtr()->MutableOutputDesc(0), 5 * mem_size);
+  TensorUtils::SetSize(*pc2->GetOpDescBarePtr()->MutableOutputDesc(0), 5 * mem_size);
+  TensorUtils::SetSize(*pc3->GetOpDescBarePtr()->MutableOutputDesc(0), 5 * mem_size);
+
   mem_size -= 32;
   std::vector<int64_t> offsets_of_fusion = {mem_size};
   AttrUtils::SetListInt(a->GetOpDescBarePtr(), ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION, offsets_of_fusion);
@@ -1729,10 +1767,6 @@ ComputeGraphPtr BuildPhonyConcatCascated() {
   AttrUtils::SetListInt(e->GetOpDescBarePtr(), ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION, offsets_of_fusion);
   AttrUtils::SetListInt(c->GetOpDescBarePtr(), ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION, offsets_of_fusion);
   AttrUtils::SetListInt(d->GetOpDescBarePtr(), ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION, offsets_of_fusion);
-
-  TensorUtils::SetSize(*pc1->GetOpDescBarePtr()->MutableOutputDesc(0), 5 * mem_size);
-  TensorUtils::SetSize(*pc2->GetOpDescBarePtr()->MutableOutputDesc(0), 5 * mem_size);
-  TensorUtils::SetSize(*pc3->GetOpDescBarePtr()->MutableOutputDesc(0), 5 * mem_size);
 
   builder.AddDataEdge(a, 0, pc1, 0);
   builder.AddDataEdge(b, 0, pc1, 1);
@@ -1811,7 +1845,11 @@ ComputeGraphPtr BuildPhonyConcatCascatedConnectRefNode() {
 
   TensorUtils::SetSize(*pc1->GetOpDescBarePtr()->MutableOutputDesc(0), 5 * mem_size);
   TensorUtils::SetSize(*pc2->GetOpDescBarePtr()->MutableOutputDesc(0), 5 * mem_size);
-  TensorUtils::SetSize(*pc3->GetOpDescBarePtr()->MutableOutputDesc(0), 5 * mem_size);
+
+  auto pc3_tensor = pc3->GetOpDescBarePtr()->MutableOutputDesc(0);
+  int64_t pc3_out_size;
+  TensorUtils::CalcTensorMemSize(pc3_tensor->GetShape(), pc3_tensor->GetFormat(), pc3_tensor->GetDataType(), pc3_out_size);
+  TensorUtils::SetSize(*pc3->GetOpDescBarePtr()->MutableOutputDesc(0), pc3_out_size);
 
   builder.AddDataEdge(a, 0, pc1, 0);
   builder.AddDataEdge(b, 0, pc1, 1);
@@ -1924,6 +1962,171 @@ ComputeGraphPtr AtomicNodeConnectReShapeConnectNetoutput() {
 //            |
 //         netoutput
 //
+ComputeGraphPtr BuildPhonyConcatWithOutputOffsetList() {
+  auto builder = block_mem_ut::GraphBuilder("root_graph");
+  const auto &a = builder.AddNode("a", ADD, 1, 1, 1, {60});
+  const auto &b = builder.AddNode("b", ADD, 1, 1, 1, {60});
+  const auto &c = builder.AddNode("c", ADD, 1, 1, 1, {60});
+  const auto &d = builder.AddNode("d", ADD, 1, 1, 1, {120});
+  const auto &pc1 = builder.AddNode("pc1", "PhonyConcat", 2, 1, 1, {120});
+  const auto &netoutput = builder.AddNode("partitioncall_0_netoutput", NETOUTPUT, 1, 0, 1, {120});
+
+  int64_t mem_size = 0;
+  BlockMemAssigner::GetTensorSize(*b->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  mem_size = (mem_size + 32) / 32 * 32 + 32;
+
+  TensorUtils::SetSize(*a->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  TensorUtils::SetSize(*b->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  TensorUtils::SetSize(*c->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+
+  builder.AddDataEdge(a, 0, b, 0);
+  builder.AddDataEdge(b, 0, pc1, 0);
+  builder.AddDataEdge(c, 0, pc1, 1);
+  builder.AddDataEdge(pc1, 0, d, 0);
+  builder.AddDataEdge(d, 0, netoutput, 0);
+
+  (void)AttrUtils::SetBool(pc1->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+  (void)AttrUtils::SetBool(pc1->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
+  (void)AttrUtils::SetBool(pc1->GetOpDesc(), ATTR_NAME_NOTASK, true);
+  (void)ge::AttrUtils::SetInt(pc1->GetOpDesc(), ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
+
+  std::vector<int64_t> offset_list = {0, 240};
+  (void)AttrUtils::SetListInt(b->GetOpDescBarePtr(), ATTR_NAME_OUTPUT_OFFSET_LIST_FOR_CONTINUOUS, offset_list);
+  (void)AttrUtils::SetListInt(c->GetOpDescBarePtr(), ATTR_NAME_OUTPUT_OFFSET_LIST_FOR_CONTINUOUS, offset_list);
+
+  const auto &root_graph = builder.GetGraph();
+
+  root_graph->TopologicalSorting();
+  return root_graph;
+}
+/*
+          a
+          |
+          ps
+         / \
+        b   c
+        \   /
+       netoutput
+*/
+ComputeGraphPtr BuildPhonySplitWithOutputOffsetList() {
+  auto builder = block_mem_ut::GraphBuilder("root_graph");
+  const auto &a = builder.AddNode("a", ADD, 0, 1, 1, {120});
+  const auto &b = builder.AddNode("b", ADD, 1, 1, 1, {60});
+  const auto &c = builder.AddNode("c", ADD, 1, 1, 1, {60});
+  const auto &ps = builder.AddNode("ps", "PhonySplit", 1, 2, 1, {60});
+  const auto &netoutput = builder.AddNode("partitioncall_0_netoutput", NETOUTPUT, 2, 0, 1, {60});
+
+  int64_t mem_size = 0;
+  BlockMemAssigner::GetTensorSize(*b->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  mem_size = (mem_size + 32) / 32 * 32 + 32;
+
+  TensorUtils::SetSize(*a->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  TensorUtils::SetSize(*b->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  TensorUtils::SetSize(*c->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+
+  builder.AddDataEdge(a, 0, ps, 0);
+  builder.AddDataEdge(ps, 0, b, 0);
+  builder.AddDataEdge(ps, 1, c, 0);
+  builder.AddDataEdge(b, 0, netoutput, 0);
+  builder.AddDataEdge(c, 0, netoutput, 1);
+
+  (void)AttrUtils::SetBool(ps->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_OUTPUT, true);
+  (void)AttrUtils::SetBool(ps->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
+  (void)AttrUtils::SetBool(ps->GetOpDesc(), ATTR_NAME_NOTASK, true);
+  (void)ge::AttrUtils::SetInt(ps->GetOpDesc(), ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
+
+  std::vector<int64_t> offset_list = {0, 240};
+  (void)AttrUtils::SetListInt(b->GetOpDescBarePtr(), ATTR_NAME_INPUT_OFFSET_LIST_FOR_CONTINUOUS, offset_list);
+  (void)AttrUtils::SetListInt(c->GetOpDescBarePtr(), ATTR_NAME_INPUT_OFFSET_LIST_FOR_CONTINUOUS, offset_list);
+
+  const auto &root_graph = builder.GetGraph();
+
+  root_graph->TopologicalSorting();
+  return root_graph;
+}
+
+/*
+ *             f
+ *             |
+ *            ps1 [1,5,48,448]
+ *          /  |  \
+ *        ps2  e  ps3 [1,2,48,448]
+ *        / \     /  \
+ *       a   b   c    d  abcde output shape: [1,1,48,448]
+ */
+ComputeGraphPtr BuildPhonySplitCascated() {
+  auto builder = block_mem_ut::GraphBuilder("root_graph");
+  const auto &f = builder.AddNode("f", ADD, 0, 1, 1, {1, 5, 48, 448});
+  const auto &ps1 = builder.AddNode("ps1", "PhonySplit", 1, 3, 1, {1, 5, 48, 448});
+
+  const auto &ps2 = builder.AddNode("ps2", "PhonySplit", 1, 2, 1, {1, 2, 48, 448});
+  const auto &e = builder.AddNode("e", ADD, 1, 1, 1, {1, 1, 48, 448});
+  const auto &ps3 = builder.AddNode("ps3", "PhonySplit", 1, 2, 1, {1, 2, 48, 448});
+
+  const auto &a = builder.AddNode("a", ADD, 1, 1, 1, {1, 1, 48, 448});
+  const auto &b = builder.AddNode("b", ADD, 1, 1, 1, {1, 1, 48, 448});
+  const auto &c = builder.AddNode("c", ADD, 1, 1, 1, {1, 1, 48, 448});
+  const auto &d = builder.AddNode("d", ADD, 1, 1, 1, {1, 1, 48, 448});
+  const auto &netoutput = builder.AddNode("partitioncall_0_netoutput", NETOUTPUT, 5, 0, 1, {1, 1, 48, 448});
+
+  ps1->GetOpDescBarePtr()->UpdateOutputDesc(0, ps2->GetOpDescBarePtr()->GetInputDesc(0));
+  ps1->GetOpDescBarePtr()->UpdateOutputDesc(1, e->GetOpDescBarePtr()->GetInputDesc(0));
+  ps1->GetOpDescBarePtr()->UpdateOutputDesc(2, ps3->GetOpDescBarePtr()->GetInputDesc(0));
+
+  ps2->GetOpDescBarePtr()->UpdateOutputDesc(0, a->GetOpDescBarePtr()->GetInputDesc(0));
+  ps2->GetOpDescBarePtr()->UpdateOutputDesc(1, b->GetOpDescBarePtr()->GetInputDesc(0));
+
+  ps3->GetOpDescBarePtr()->UpdateOutputDesc(0, c->GetOpDescBarePtr()->GetInputDesc(0));
+  ps3->GetOpDescBarePtr()->UpdateOutputDesc(1, d->GetOpDescBarePtr()->GetInputDesc(0));
+
+  builder.AddDataEdge(f, 0, ps1, 0);
+
+  builder.AddDataEdge(ps1, 0, ps2, 0);
+  builder.AddDataEdge(ps1, 1, e, 0);
+  builder.AddDataEdge(ps1, 2, ps3, 0);
+
+  builder.AddDataEdge(ps2, 0, a, 0);
+  builder.AddDataEdge(ps2, 1, b, 0);
+  builder.AddDataEdge(ps3, 0, c, 0);
+  builder.AddDataEdge(ps3, 1, d, 0);
+
+  builder.AddDataEdge(a, 0, netoutput, 0);
+  builder.AddDataEdge(b, 0, netoutput, 1);
+  builder.AddDataEdge(e, 0, netoutput, 2);
+  builder.AddDataEdge(c, 0, netoutput, 3);
+  builder.AddDataEdge(d, 0, netoutput, 4);
+
+  (void)AttrUtils::SetBool(ps3->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_OUTPUT, true);
+  (void)AttrUtils::SetBool(ps3->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
+  (void)AttrUtils::SetBool(ps3->GetOpDesc(), ATTR_NAME_NOTASK, true);
+  (void)ge::AttrUtils::SetInt(ps3->GetOpDesc(), ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
+
+  (void)AttrUtils::SetBool(ps2->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_OUTPUT, true);
+  (void)AttrUtils::SetBool(ps2->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
+  (void)AttrUtils::SetBool(ps2->GetOpDesc(), ATTR_NAME_NOTASK, true);
+  (void)ge::AttrUtils::SetInt(ps2->GetOpDesc(), ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
+
+  (void)AttrUtils::SetBool(ps1->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_OUTPUT, true);
+  (void)AttrUtils::SetBool(ps1->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
+  (void)AttrUtils::SetBool(ps1->GetOpDesc(), ATTR_NAME_NOTASK, true);
+  (void)ge::AttrUtils::SetInt(ps1->GetOpDesc(), ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
+
+  const auto &root_graph = builder.GetGraph();
+
+  root_graph->TopologicalSorting();
+  return root_graph;
+}
+
+//          a
+//          |
+//          b   c
+//           \ /
+//           pc1
+//            |
+//            d
+//            |
+//         netoutput
+//
 ComputeGraphPtr BuildPhonyConcatSizeLessThanSumOfAllInputs() {
   auto builder = block_mem_ut::GraphBuilder("root_graph");
   const auto &a = builder.AddNode("a", ADD, 1, 1, 1, {60});
@@ -1996,14 +2199,38 @@ ComputeGraphPtr BuildHcomWithBufferPoolId() {
   const auto &hcom = builder.AddNode("hcom", "hcom", 2, 1, 1, {1, 1, 448, 448});
   const auto &netoutput = builder.AddNode("partitioncall_0_netoutput", NETOUTPUT, 1, 0, 1, {1, 1, 448, 448});
 
-  // workspace memory size
   builder.AddDataEdge(a, 0, hcom, 0);
   builder.AddDataEdge(b, 0, hcom, 1);
   builder.AddDataEdge(hcom, 0, netoutput, 0);
 
+  ge::AttrUtils::SetBool(hcom->GetOpDescBarePtr(), ATTR_NAME_CONTINUOUS_INPUT, true);
   ge::AttrUtils::SetInt(hcom->GetOpDescBarePtr(), ATTR_NAME_BUFFER_POOL_ID, 1);
-  ge::AttrUtils::SetInt(hcom->GetOpDescBarePtr(), ATTR_NAME_BUFFER_POOL_SIZE, 803840);
-  ge::AttrUtils::SetListInt(hcom->GetOpDescBarePtr(), ATTR_NAME_BUFFER_POOL_NODE_SIZE_AND_OFFSET, {803840, 0});
+  ge::AttrUtils::SetInt(hcom->GetOpDescBarePtr(), ATTR_NAME_BUFFER_POOL_SIZE, 804352);
+  ge::AttrUtils::SetListInt(hcom->GetOpDescBarePtr(), ATTR_NAME_BUFFER_POOL_NODE_SIZE_AND_OFFSET, {804352, 0});
+  const auto &root_graph = builder.GetGraph();
+  root_graph->TopologicalSorting();
+  return root_graph;
+}
+/*
+ *   a  b
+ *    \ /
+ *    hcom
+ *     |
+ *    netoutput
+ */
+ComputeGraphPtr BuildHcomWithContinuousOutputGraph() {
+  auto builder = block_mem_ut::GraphBuilder("root_graph");
+  const auto &a = builder.AddNode("a", ADD, 1, 1, 1, {1, 1, 48, 448});
+  const auto &b = builder.AddNode("b", ADD, 1, 1, 1, {1, 1, 448, 448});
+  const auto &hcom = builder.AddNode("hcom", "hcom", 1, 2, 1, {1, 1, 448, 448});
+  const auto &netoutput = builder.AddNode("partitioncall_0_netoutput", NETOUTPUT, 2, 0, 1, {1, 1, 448, 448});
+
+  builder.AddDataEdge(a, 0, netoutput, 0);
+  builder.AddDataEdge(b, 0, netoutput, 1);
+  builder.AddDataEdge(hcom, 0, a, 0);
+  builder.AddDataEdge(hcom, 1, b, 0);
+
+  ge::AttrUtils::SetBool(hcom->GetOpDescBarePtr(), ATTR_NAME_CONTINUOUS_OUTPUT, true);
   const auto &root_graph = builder.GetGraph();
   root_graph->TopologicalSorting();
   return root_graph;
