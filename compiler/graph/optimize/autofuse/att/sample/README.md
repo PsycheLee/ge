@@ -37,13 +37,13 @@ ATT提供一套端到端流程的验证工程，用户可以将工程部署到�
 
       安装完成后，相关软件存储在`${install_path}`指定路径下。
 
-- 源码编译依赖如下依赖，若环境中不存在，请自行安装。
+- 源码编译存在如下依赖，若环境中不存在，请自行安装。
     - gcc：7.5.0版本及以上 (建议7.5.0)
     - cmake：3.20.0版本及以上 (建议3.20.0）
     - compile cache，编译器缓存优化工具，加快二次编译速度
-    ```bash
-    # 安装命令示例：
-    sudo apt-get install ccache
+      ```bash
+      # 安装命令示例：
+      sudo apt-get install ccache
     ```
 ### 3.2 源码下载
   ```bash
@@ -82,16 +82,22 @@ bash install.sh ${output_path}
 完成ATT端到端工程的部署后，即可基于端到端工程进行开发及验证。
 ### 5.1 自定义Ascend内置算子注册（可选）
 ATT本身提供了部分内置的基本算子，当前支持的内置算子有：
-图的输入：Data/Constant/Workspace/TbufData；
-计算API：Broadcast/Nop/Cast/Abs/Exp/Max/Sum/Add/Sub/Div/Mul/GT/Muls/MatMul/FlashSoftmax/Dropout/Select；
-内存操作API：Load/Store；
-更多的Ascend内置算子定义在：att/ascir/generator/ascir_builtin_ops.cpp。
-若用户需要扩展算子的使用，需要基于att/sample/user_src/custom_ascir.cpp注册自定义算子，并基于att/sample/user_src/custom_api_perf.cpp扩展性能公式。
+#### 输入算子
+Data/Constant/Workspace/TbufData；
+#### 计算API
+Broadcast/Nop/Cast/Abs/Exp/Max/Sum/Add/Sub/Div/Mul/GT/Muls/MatMul/FlashSoftmax/Dropout/Select；
+#### 内存操作API
+Load/Store；
+#### 更多的Ascend内置算子
+定义在：att/ascir/generator/ascir_builtin_ops.cpp，若用户需要扩展算子的使用，需要基于att/sample/user_src/custom_ascir.cpp注册自定义算子，并基于att/sample/user_src/custom_api_perf.cpp扩展性能公式。
 ### 5.2 自定义Ascend算子性能公式（可选）
 ATT本身提供了部分内置的性能公式，当前支持的性能公式有：
-内存搬运：T_LoadTscm/CopyL2ToL1/T_LoadA/T_LoadB/CopyL0CToL2/T_FixPipeTrans/Load/Store；
-计算API：VectorCompute/T_Mmad/Abs/Sub/Div/Exp/Max/Sum/Cast/Broadcast/Mul/Add/Where/Neg/Rsqrt/Reduction/Store_Reduction/To_Type/Sigmoid/Muls/FlashSoftmax/Dropout/MatMul/Select/Constant；
-更多Ascend内置性能公式定义在：att/gen_model_info/api_perf_register/ascendc_api_perf.cpp。
+#### 内存搬运
+T_LoadTscm/CopyL2ToL1/T_LoadA/T_LoadB/CopyL0CToL2/T_FixPipeTrans/Load/Store；
+#### 计算API
+VectorCompute/T_Mmad/Abs/Sub/Div/Exp/Max/Sum/Cast/Broadcast/Mul/Add/Where/Neg/Rsqrt/Reduction/Store_Reduction/To_Type/Sigmoid/Muls/FlashSoftmax/Dropout/MatMul/Select/Constant；
+#### 更多Ascend内置性能公式
+定义在att/gen_model_info/api_perf_register/ascendc_api_perf.cpp。
 若用户需要自定义AscendC API类型，应同步增加性能公式的注册，需要基于att/sample/user_src/custom_api_perf.cpp注册算子的自定义性能公式扩展算子的性能公式表达。
 ### 5.3 Ascend构图
 ascir(Ascend IR)用于描述AscendC算子内部数据流/调度逻辑(轴的切分/合并/轴的执行顺序等信息)/内存分配（Buffer分配）等信息。当前ascir提供了一套构图接口，支持AscendC算子分别进行数据流/Tiling切分策略/Buffer分配三个阶段的构图。
@@ -173,6 +179,6 @@ if (optiling::GetTiling(tiling_data, input_shape.tiling_key)) {
 ### 5.7 生成ST工程输出
 完成ST工程的修改后，在sample目录下执行：
 ```shell
-bash build.sh --build_type=gen --target=data
+bash build.sh --build_type=gen --target=data --ascend_install_path=${HOME}/Ascend/
 ```
 对ST工程进行编译和执行，用户可以校验获得的结果是否符合自己的预期。
