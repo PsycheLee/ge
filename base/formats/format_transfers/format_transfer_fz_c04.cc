@@ -50,11 +50,6 @@ Status CheckGroupsSupport(const int32_t groups) {
 }
 
 Status CheckDataTypeSupport(const DataType data_type) {
-  // fp32和fp16 k0不一致,当前转换不支持fp32.若后续需要支持，另外走需求
-  if (data_type == DT_FLOAT) {
-    GELOGW("Trans shape for fzc04, datatype %s is not support.", TypeUtils::DataTypeToSerialString(DT_FLOAT).c_str());
-    return UNSUPPORTED;
-  }
   return (GetSizeByDataType(data_type) > 0) ? SUCCESS : UNSUPPORTED;
 }
 
@@ -423,7 +418,7 @@ Status FormatTransfer4DToFZC04::TransFormat(const TransArgs &args, TransResult &
   if (CheckGroupsSupport(GetSubFormat(static_cast<int32_t>(args.dst_format))) != SUCCESS) {
     return UNSUPPORTED;
   }
-
+  
   TransArgs nchw_to_dst_args = args;
   // try build nchw_to_dst_args
   TransResult src_nchw_result;
@@ -488,7 +483,6 @@ Status FormatTransferFZC04To4D::TransFormat(const TransArgs &args, TransResult &
            TypeUtils::FormatToSerialString(args.dst_primary_format).c_str());
     return ACL_ERROR_GE_FORMAT_INVALID;
   }
-
   std::vector<int64_t> expect_fzc04_shape;
   FormatTransfer4DToFZC04 hwcn_fzc04_transfer;
   GE_ASSERT_SUCCESS(hwcn_fzc04_transfer.TransShape(args.dst_format, args.dst_shape, args.src_data_type, args.src_format,

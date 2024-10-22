@@ -136,10 +136,11 @@ ge::Status CacheManager::Allocate(int64_t cache_id,
   cache_tensors.reserve(cache_desc.num_tensors);
   for (uint32_t i = 0U; i < cache_desc.num_tensors; ++i) {
     auto tensor_addr = npu_mem_pool_->AllocShared(static_cast<size_t>(tensor_size));
-    GE_CHK_BOOL_RET_STATUS(tensor_addr != nullptr,
-                           ge::LLM_DEVICE_OUT_OF_MEMORY,
-                           "Failed to allocate memory, size = %ld, index = %u",
-                           tensor_size, i);
+    if (tensor_addr == nullptr) {
+      npu_mem_pool_->LogPoolState();
+      GELOGE(ge::LLM_DEVICE_OUT_OF_MEMORY, "Failed to allocate memory, size = %ld, index = %u", tensor_size, i);
+      return ge::LLM_DEVICE_OUT_OF_MEMORY;
+    }
     (void)cache_tensors.emplace_back(tensor_addr);
     (void)tensor_addresses.emplace_back(reinterpret_cast<uintptr_t>(tensor_addr.get()));
   }

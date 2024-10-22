@@ -242,7 +242,6 @@ set(LLM_ENGINE_SRC_FILES
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_error_codes.cc"
         "${AIR_CODE_DIR}/compiler/pne/data_flow_graph/data_flow_operators.cc"
-        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/ascend_string_stub.cc"
 )
 set(LLM_ENGINE_TEST_FILES
         "${AIR_CODE_DIR}/tests/st/testcase/llm_datadist/test_llm_engine.cc"

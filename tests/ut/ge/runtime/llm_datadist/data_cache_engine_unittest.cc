@@ -425,6 +425,50 @@ TEST_F(DataCacheEngineTest, PullCache_D2H_B2B) {
   EXPECT_EQ(actual, (std::vector<int32_t>{1, 2, 3, 4}));
 }
 
+TEST_F(DataCacheEngineTest, PullCache_D2H_B2B_BigBlock) {
+  llm::CacheDesc src_cache_desc{};
+  src_cache_desc.num_tensors = 1;
+  src_cache_desc.shape = {1, 10L * 1024 * 1024};
+  src_cache_desc.data_type = ge::DT_INT32;
+  src_cache_desc.placement = 1;
+  src_cache_desc.is_blocks = 1;
+
+  llm::CacheDesc dst_cache_desc = src_cache_desc;
+  dst_cache_desc.placement = 0;
+
+  llm::PullCacheParam pull_cache_param{};
+  pull_cache_param.size = -1;
+  pull_cache_param.prompt_blocks.resize(32);
+  pull_cache_param.decoder_blocks.resize(32);
+
+  DataCacheEngineTestRunner test_runner(100 * 1024 * 1024);
+  test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
+  ASSERT_EQ(test_runner.Run(pull_cache_param), ge::SUCCESS);
+}
+
+TEST_F(DataCacheEngineTest, PullCache_D2H_B2B_MoreBlocks) {
+  llm::CacheDesc src_cache_desc{};
+  src_cache_desc.num_tensors = 1;
+  src_cache_desc.shape = {256, 128};
+  src_cache_desc.data_type = ge::DT_INT32;
+  src_cache_desc.placement = 1;
+  src_cache_desc.is_blocks = 1;
+
+  llm::CacheDesc dst_cache_desc = src_cache_desc;
+  dst_cache_desc.placement = 0;
+
+  llm::PullCacheParam pull_cache_param{};
+  pull_cache_param.size = -1;
+  pull_cache_param.prompt_blocks.resize(256);
+  pull_cache_param.decoder_blocks.resize(256);
+  std::iota(pull_cache_param.prompt_blocks.begin(), pull_cache_param.prompt_blocks.end(), 0);
+  std::iota(pull_cache_param.decoder_blocks.begin(), pull_cache_param.decoder_blocks.end(), 0);
+
+  DataCacheEngineTestRunner test_runner;
+  test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
+  ASSERT_EQ(test_runner.Run(pull_cache_param), ge::SUCCESS);
+}
+
 TEST_F(DataCacheEngineTest, PullCache_D2H_C2B) {
   llm::CacheDesc src_cache_desc{};
   src_cache_desc.num_tensors = 8;
@@ -593,6 +637,27 @@ TEST_F(DataCacheEngineTest, PullCache_H2D_B2B) {
   test_runner.GetCacheData(pull_result);
   std::vector<int32_t> actual(&pull_result[128], &pull_result[128 + 4]);
   EXPECT_EQ(actual, (std::vector<int32_t>{1, 2, 3, 4}));
+}
+
+TEST_F(DataCacheEngineTest, PullCache_H2D_B2B_BigBlock) {
+  llm::CacheDesc src_cache_desc{};
+  src_cache_desc.num_tensors = 1;
+  src_cache_desc.shape = {2, 10L * 1024 * 1024};
+  src_cache_desc.data_type = ge::DT_INT32;
+  src_cache_desc.placement = 0;
+  src_cache_desc.is_blocks = 1;
+
+  llm::CacheDesc dst_cache_desc = src_cache_desc;
+  dst_cache_desc.placement = 1;
+
+  llm::PullCacheParam pull_cache_param{};
+  pull_cache_param.size = -1;
+  pull_cache_param.prompt_blocks = {0, 1};
+  pull_cache_param.decoder_blocks = {1, 0};
+
+  DataCacheEngineTestRunner test_runner(100 * 1024 * 1024);
+  test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
+  ASSERT_EQ(test_runner.Run(pull_cache_param), ge::SUCCESS);
 }
 
 TEST_F(DataCacheEngineTest, PullCache_H2D_B2B_CheckFailed) {
@@ -888,6 +953,9 @@ TEST_F(DataCacheEngineTest, LlmDataDistV2ApiTest) {
   cache_desc.placement = 1;
   std::vector<llm::CacheKey> cache_keys;
   EXPECT_EQ(llm_data_dist.AllocateCache(cache_desc, cache, cache_keys), ge::SUCCESS);
+
+  cache_desc.shape = {1, 10 * 1024 * 1024};
+  EXPECT_EQ(llm_data_dist.AllocateCache(cache_desc, cache, cache_keys), ge::LLM_DEVICE_OUT_OF_MEMORY);
 
   llm::CacheKey cache_key{};
   cache_key.prompt_cluster_id = 0;

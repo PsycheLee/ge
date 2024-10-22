@@ -23,10 +23,10 @@ class HcclMemcpyPass : public GraphPass {
 
  private:
   OpDescPtr CreateIdentityOpDesc(const OutDataAnchorPtr &out_data_anchor,
-                                 const InDataAnchorPtr &hccl_in_anchor);
+                                 const InDataAnchorPtr &hccl_in_anchor) const;
 
   NodePtr CreateAssignNode(const ComputeGraphPtr &graph, const OutDataAnchorPtr &out_data_anchor,
-                           const InDataAnchorPtr &hccl_in_anchor);
+                           const InDataAnchorPtr &hccl_in_anchor) const;
 
   std::string CheckDuplicateName(const std::string &node_name);
 
