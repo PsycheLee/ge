@@ -204,8 +204,8 @@ ge::graphStatus AicpuCCArgsHandler::SetOffsetArgs() {
   if (!need_device_ext_) {
     auto ext_info_addr_offset = PtrToValue(&(param_head.extInfoAddr)) - PtrToValue(&param_head);
     args_.kernelOffsetInfoNum += 1U;
-    kernel_offset_info_.emplace_back(rtHostInputInfo_t({static_cast<uint16_t>(ext_info_addr_offset),
-                                                        static_cast<uint16_t>(ext_info_offset_)}));
+    kernel_offset_info_.emplace_back(rtHostInputInfo_t({static_cast<uint32_t>(ext_info_addr_offset),
+                                                        static_cast<uint32_t>(ext_info_offset_)}));
   }
   args_.kernelOffsetInfoPtr = kernel_offset_info_.data();
   args_.soNameAddrOffset = so_name_offset_;
@@ -273,17 +273,17 @@ ge::graphStatus AicpuTfArgsHandler::SetOffsetArgs() {
                         PtrToValue(&fwk_op_kernel);
 
   args_.kernelOffsetInfoNum = 2U; // workspace & io_addr
-  kernel_offset_info_.emplace_back(rtHostInputInfo_t({static_cast<uint16_t>(workspace_base_addr_offset),
-                                                      static_cast<uint16_t>(task_info_offset_)}));
-  kernel_offset_info_.emplace_back(rtHostInputInfo_t({static_cast<uint16_t>(io_addr_offset),
-                                                      static_cast<uint16_t>(io_addr_offset_)}));
+  kernel_offset_info_.emplace_back(rtHostInputInfo_t({static_cast<uint32_t>(workspace_base_addr_offset),
+                                                      static_cast<uint32_t>(task_info_offset_)}));
+  kernel_offset_info_.emplace_back(rtHostInputInfo_t({static_cast<uint32_t>(io_addr_offset),
+                                                      static_cast<uint32_t>(io_addr_offset_)}));
 
   if (!need_device_ext_) {
     auto ext_info_addr_offset = PtrToValue(&(fwk_op_kernel.fwkKernelBase.fwk_kernel.extInfoAddr)) -
                                 PtrToValue(&fwk_op_kernel);
     args_.kernelOffsetInfoNum += 1U;
-    kernel_offset_info_.emplace_back(rtHostInputInfo_t({static_cast<uint16_t>(ext_info_addr_offset),
-                                                        static_cast<uint16_t>(ext_info_offset_)}));
+    kernel_offset_info_.emplace_back(rtHostInputInfo_t({static_cast<uint32_t>(ext_info_addr_offset),
+                                                        static_cast<uint32_t>(ext_info_offset_)}));
   }
   args_.kernelOffsetInfoPtr = kernel_offset_info_.data();
   return ge::GRAPH_SUCCESS;
