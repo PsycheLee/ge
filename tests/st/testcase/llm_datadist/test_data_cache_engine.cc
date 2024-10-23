@@ -240,6 +240,33 @@ TEST_F(DataCacheEngineSTest, PullDataCache_D2H_B2B) {
   EXPECT_EQ(actual, (std::vector<int32_t>{1, 2, 3, 4}));
 }
 
+TEST_F(DataCacheEngineSTest, PullCache_D2H_B2B_BigBlock) {
+  llm::CacheDesc src_cache_desc{};
+  src_cache_desc.num_tensors = 1;
+  src_cache_desc.shape = {1, 10L * 1024 * 1024};
+  src_cache_desc.data_type = ge::DT_INT32;
+  src_cache_desc.placement = 1;
+  src_cache_desc.is_blocks = 1;
+
+  llm::CacheDesc dst_cache_desc = src_cache_desc;
+  dst_cache_desc.placement = 0;
+
+  llm::PullCacheParam pull_cache_param{};
+  pull_cache_param.size = -1;
+  pull_cache_param.prompt_blocks.resize(32);
+  pull_cache_param.decoder_blocks.resize(32);
+
+  llm::MockMmpaForHcclApi::Install();
+  ge::RuntimeStub::SetInstance(std::make_shared<llm::DataCacheEngineRuntimeMock>());
+  llm::HcclAdapter::GetInstance().Initialize();
+  llm::DataCacheEngineTestRunner test_runner(100 * 1024 * 1024);
+  test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
+  EXPECT_EQ(test_runner.Run(pull_cache_param), ge::SUCCESS);
+  ge::RuntimeStub::Reset();
+  llm::HcclAdapter::GetInstance().Finalize();
+  llm::MockMmpaForHcclApi::Reset();
+}
+
 TEST_F(DataCacheEngineSTest, PullDataCache_D2H_C2B) {
   llm::CacheDesc src_cache_desc{};
   src_cache_desc.num_tensors = 8;
@@ -454,7 +481,6 @@ TEST_F(DataCacheEngineSTest, CopyCache_B2B) {
   src_cache_desc.data_type = ge::DT_INT32;
   src_cache_desc.is_blocks = 1;
 
-
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.shape = {64, 4};
 
@@ -480,15 +506,37 @@ TEST_F(DataCacheEngineSTest, CopyCache_B2B) {
   auto dst_tensor_base = reinterpret_cast<int32_t *>(dst_cache.per_device_tensor_addrs[0][0]);
   std::iota(src_tensor_base, src_tensor_base + 4 * 128, 0);
   EXPECT_EQ(cache_engine.CopyCache(copy_cache_param), ge::SUCCESS);
-  std::vector<int32_t> expected {
-      16,17,18,19,
-      8,9,10,11,
-      12,13,14,15,
-      0,1,2,3
+  std::vector<int32_t> expected{
+      16, 17, 18, 19,
+      8, 9, 10, 11,
+      12, 13, 14, 15,
+      0, 1, 2, 3
   };
   std::vector<int32_t> dst_value(dst_tensor_base, dst_tensor_base + 4 * 4);
   EXPECT_EQ(dst_value, expected);
   cache_manager.Finalize();
   cache_engine.Finalize();
+}
+
+TEST_F(DataCacheEngineSTest, AllocateOutOfMemory) {
+  llm::HcclAdapter::GetInstance().Finalize();
+  llm::LLMDataDistV2 llm_data_dist(1);
+  std::map<ge::AscendString, ge::AscendString> default_options{
+      {llm::LLM_OPTION_ROLE, llm::kDecoder},
+      {ge::OPTION_EXEC_DEVICE_ID, "0"},
+      {llm::LLM_OPTION_SYNC_KV_CACHE_WAIT_TIME, "600000"},
+      {llm::LLM_OPTION_MEM_POOL_CONFIG, "{\"memory_size\": 65536}"}
+  };
+
+  EXPECT_EQ(llm_data_dist.LLMDataDistInitialize(default_options), ge::SUCCESS);
+  llm::Cache cache;
+  llm::CacheDesc cache_desc{};
+  cache_desc.num_tensors = 2;
+  cache_desc.shape = {4, 128};
+  cache_desc.data_type = ge::DT_INT32;
+  cache_desc.placement = 1;
+  std::vector<llm::CacheKey> cache_keys;
+  EXPECT_EQ(llm_data_dist.AllocateCache(cache_desc, cache, cache_keys), ge::LLM_DEVICE_OUT_OF_MEMORY);
+  llm_data_dist.LLMDataDistFinalize();
 }
 }  // namespace ge

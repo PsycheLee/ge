@@ -13,7 +13,7 @@
 #include "common/host_resource_center/host_resource_manager.h"
 namespace ge {
 using HostResourceMgrPtr = std::unique_ptr<HostResourceManager>;
-enum class HostResourceType {
+enum class HostResourceType : uint32_t {
   kWeight = 0,  // including const/constant
   kTilingData,
   kNum,

@@ -141,7 +141,7 @@ bool HcclMemcpyPass::NotAllowedModifyMem(const std::string &node_type) const {
 /// @return ge::NodePtr
 ///
 OpDescPtr HcclMemcpyPass::CreateIdentityOpDesc(const OutDataAnchorPtr &out_data_anchor,
-                                               const InDataAnchorPtr &hccl_in_anchor) {
+                                               const InDataAnchorPtr &hccl_in_anchor) const {
   NodePtr pre_node = out_data_anchor->GetOwnerNode();
   OpDescPtr pre_op_desc = pre_node->GetOpDesc();
   if (pre_op_desc == nullptr) {
@@ -332,7 +332,7 @@ Status HcclMemcpyPass::InsertAssignAfterBroadcastIfNeed(const ComputeGraphPtr &g
 /// @return ge::NodePtr
 ///
 NodePtr HcclMemcpyPass::CreateAssignNode(const ComputeGraphPtr &graph, const OutDataAnchorPtr &out_data_anchor,
-                                         const InDataAnchorPtr &hccl_in_anchor) {
+                                         const InDataAnchorPtr &hccl_in_anchor) const {
   NodePtr pre_node = out_data_anchor->GetOwnerNode();
   OpDescPtr pre_op_desc = pre_node->GetOpDesc();
   if (pre_op_desc == nullptr) {

@@ -143,12 +143,12 @@ graphStatus InferShapePass::InferShapeAndType(NodePtr &node) {
     GE_CHECK_NOTNULL(inference_context);
     std::vector<AscendString> marks;
     inference_context->GetMarks(marks);
-    GELOGD("create context for node:%s, marks %zu.", node->GetName().c_str(), marks.size());
+    GELOGD("Create context for node:%s, marks %zu.", node->GetName().c_str(), marks.size());
     op.SetInferenceContext(inference_context);
   }
 
   graphStatus status = CallInferShapeFunc(node, op);
-  if (status != GRAPH_NODE_NEED_REPASS && status != GRAPH_PARAM_INVALID && status != GRAPH_SUCCESS) {
+  if ((status != GRAPH_NODE_NEED_REPASS) && (status != GRAPH_PARAM_INVALID) && (status != GRAPH_SUCCESS)) {
     // node like netoutput return param_invalid, but valid ?
     return GE_GRAPH_INFERSHAPE_FAILED;
   }
@@ -210,7 +210,7 @@ void InferShapePass::UpdateCurNodeOutputDesc(const NodePtr &node) const {
     std::vector<std::pair<int64_t, int64_t>> range;
     (void)output_tensor->GetShapeRange(range);
     output_tensor->SetOriginShapeRange(range);
-    GELOGD("node %s, output %d, origin shape is %ld, origin format is %s, origin data type is %s",
+    GELOGD("Node %s, output %d, origin shape is %ld, origin format is %s, origin data type is %s",
            node->GetName().c_str(), out_anchor->GetIdx(), output_tensor->GetOriginShape().GetShapeSize(),
            TypeUtils::FormatToSerialString(output_tensor->GetOriginFormat()).c_str(),
            TypeUtils::DataTypeToSerialString(output_tensor->GetOriginDataType()).c_str());
@@ -287,15 +287,13 @@ graphStatus InferShapePass::CallInferShapeFunc(NodePtr &node, Operator &op) cons
   auto op_desc = node->GetOpDesc();
   bool out_shape_locked = false;
   (void)AttrUtils::GetBool(op_desc, ATTR_NAME_OUT_SHAPE_LOCKED, out_shape_locked);
-  GELOGD("get shape locked flag:%u from node:%s.", static_cast<uint32_t>(out_shape_locked), node->GetName().c_str());
+  GELOGD("Get shape locked flag:%u from node:%s.", static_cast<uint32_t>(out_shape_locked), node->GetName().c_str());
   if (out_shape_locked) {
     GELOGD("skip infer output shape process result of getting attribute out_shape_locked is true.");
     return GRAPH_SUCCESS;
   }
 
-  const auto &op_type = op_desc->GetType();
-  auto ret = OpDescUtilsEx::CallInferFunc(op_desc, op);
-  return ret;
+  return OpDescUtilsEx::CallInferFunc(op_desc, op);
 }
 
 graphStatus InferShapePass::UpdateOutputFromSubgraphs(const std::vector<GeTensorDescPtr> &src,
@@ -353,6 +351,17 @@ graphStatus InferShapePass::UpdateOutputFromSubgraphsForMultiDims(const std::vec
     auto shape = tensor->MutableShape();
     int64_t size = 1;
     for (auto dim : shape.GetDims()) {
+      if (dim < 0) {
+        REPORT_INNER_ERROR("E19999",
+                           "Multi-batch not support middle dynamic shape. CurrentShape: [%s]. Please "
+                           "check nodes in graph which cause dynamic shape.",
+                           shape.ToString().c_str());
+        GELOGE(PARAM_INVALID,
+               "[Check][NotSupport] DynamicDims with multi-batch not support middle dynamic shape. CurrentShape: [%s]. "
+               "Please check nodes in graph which cause dynamic shape.",
+               shape.ToString().c_str());
+        return PARAM_INVALID;
+      }
       if (dim != 0 && INT64_MAX / dim < size) {
         REPORT_INNER_ERROR("E19999", "The shape:%s size overflow", shape.ToString().c_str());
         GELOGE(PARAM_INVALID, "[Check][Overflow] The shape size overflow");

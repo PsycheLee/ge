@@ -342,6 +342,20 @@ TEST_F(UtestGraphInfershapePass, update_output_from_subgraphs_for_multiDims_fail
   EXPECT_EQ(ret, GRAPH_FAILED);
 }
 
+TEST_F(UtestGraphInfershapePass, update_output_from_subgraphs_for_multiDims_with_dynamic_shape_failed) {
+  // ref output has different dtype
+  GeTensorDesc ge_tensor_desc1(GeShape({1, -1, 3, 4}), ge::FORMAT_NCHW, DT_FLOAT16);
+  GeTensorDesc ge_tensor_desc2(GeShape({1, -1, 3, 4}), ge::FORMAT_NCHW, DT_FLOAT);
+  GeTensorDesc dst_ge_tensor_desc(GeShape({1, 2, 3, 4}), ge::FORMAT_NCHW, DT_FLOAT);
+  GeTensorDescPtr ge_tensor_desc1_ptr = std::make_shared<GeTensorDesc>(ge_tensor_desc1);
+  GeTensorDescPtr ge_tensor_desc2_ptr = std::make_shared<GeTensorDesc>(ge_tensor_desc2);
+  GeTensorDescPtr dst_ge_tensor_desc_ptr = std::make_shared<GeTensorDesc>(dst_ge_tensor_desc);
+  InferShapePass infershape_pass;
+  auto ret = infershape_pass.UpdateOutputFromSubgraphsForMultiDims({ge_tensor_desc1_ptr, ge_tensor_desc2_ptr},
+                                                                   dst_ge_tensor_desc_ptr);
+  EXPECT_EQ(ret, PARAM_INVALID);
+}
+
 TEST_F(UtestGraphInfershapePass, update_output_from_subgraphs_for_multiDims_failed_shape_size_overflow) {
   // ref output has different dtype
   GeTensorDesc ge_tensor_desc1(GeShape({1, 2, 3, 4}), ge::FORMAT_NCHW, DT_FLOAT);

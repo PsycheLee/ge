@@ -153,8 +153,6 @@ class DataCacheEngineTestRunner {
       src_cachey_keys = *cache_keys;
     }
 
-    src_host_buffers_.resize(8, std::vector<int32_t>(8 * 1024 * 1024));
-    dst_host_buffers_.resize(8, std::vector<int32_t>(8 * 1024 * 1024));
     AllocateOrRegisterCache(src_cache_desc, src_cachey_keys, true);
     AllocateOrRegisterCache(dst_cache_desc, dst_cachey_keys, false);
   }
@@ -172,6 +170,11 @@ class DataCacheEngineTestRunner {
       ASSERT_EQ(cache_engine.Allocate(cache_desc, cache_keys, cache), ge::SUCCESS);
     } else {
       cache.per_device_tensor_addrs.resize(1);
+      size_t num_elements = 1;
+      for (auto dim : cache_desc.shape) {
+        num_elements *= dim;
+      }
+      host_buffers.resize(cache_desc.num_tensors, std::vector<int32_t>(num_elements));
       for (auto &host_buffer : host_buffers) {
         cache.per_device_tensor_addrs[0].emplace_back(reinterpret_cast<uintptr_t>(&host_buffer[0]));
       }

@@ -3723,7 +3723,12 @@ TEST_F(UtestFormatTransfer4DToFZC04, hwcn_fzc04_hwcn_success_4) {
       std::vector<int64_t>({7, 7, 3, 64}), DT_FLOAT};
 
   TransResult result;
-  EXPECT_NE(fzc04_hwcn_transfer.TransFormat(args, result), SUCCESS);
+  EXPECT_EQ(fzc04_hwcn_transfer.TransFormat(args, result), SUCCESS);
+  // EXPECT_EQ(result.length, sizeof(ret) / sizeof(ret[0]) * 2);
+
+  for (int i = 0; i < 9408; ++i) {
+    EXPECT_EQ((reinterpret_cast<float *>(result.data.get()))[i], ret[i]);
+  }
   delete[] ret;
 }
 }  // namespace formats
