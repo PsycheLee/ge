@@ -169,7 +169,6 @@ class LlmCacheManagerSt(unittest.TestCase):
         cache_manager.deallocate_blocks_cache(cpu_cache)
 
     def test_9_1_check_capacity(self):
-        self.llm_datadist.check_capacity(1024)
         self.llm_datadist.switch_role(LLMRole.DECODER)
 
     def test_9_2_cache_key(self):

@@ -77,7 +77,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/air_headers.cmake)
 
 option(BUILD_OPEN_PROJECT "Enable air compile in opensource." FALSE)
 
-# 第三方开源软件包
+# 第三方软件包
 include(cmake/find_3rd_party_packages.cmake)
 if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
     find_package(GTest CONFIG REQUIRED)

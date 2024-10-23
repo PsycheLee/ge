@@ -314,7 +314,8 @@ ge::Status DataCacheEngine::Initialize(const std::map<ge::AscendString, ge::Asce
   device_id_ = device_id;
   GE_ASSERT_RT_OK(rtCtxGetCurrent(&rt_context_));
   // create stream
-  GE_ASSERT_RT_OK(rtStreamCreate(&req_stream_, RT_STREAM_PRIORITY_DEFAULT));
+  GE_ASSERT_RT_OK(
+      rtStreamCreateWithFlags(&req_stream_, RT_STREAM_PRIORITY_DEFAULT, RT_STREAM_FAST_LAUNCH | RT_STREAM_FAST_SYNC));
   return ge::SUCCESS;
 }
 

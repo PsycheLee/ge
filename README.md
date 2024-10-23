@@ -244,7 +244,7 @@ rm -rf build_ut/ build_st/ output/ build/
 
 针对`cann-graph-engine`仓，开发者准备本地代码与提交PR时需要重点关注如下几点：
 
-1. 请输出满足Google编程规范的代码，详细可参见[Google 开源项目风格指南 ](https://zh-google-styleguide.readthedocs.io/en/latest/)。
+1. 请输出满足Google编程规范的代码，详细可参见[Google 项目风格指南 ](https://zh-google-styleguide.readthedocs.io/en/latest/)。
 2. 提交PR时，请按照PR模板仔细填写本次PR的业务背景、目的、方案等信息。
 3. 若您的修改不是简单的bug修复，而是涉及到新增特性、新增接口、新增配置参数或者修改代码流程等，请务必先通过Issue进行方案讨论，以避免您的代码被拒绝合入。若您不确定本次修改是否可被归为“简单的bug修复”，亦可通过提交Issue进行方案讨论。
 

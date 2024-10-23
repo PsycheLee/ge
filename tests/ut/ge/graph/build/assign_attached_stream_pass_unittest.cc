@@ -259,7 +259,7 @@ ComputeGraphPtr CreateGraphWithSubgraphs(const std::vector<ComputeGraphPtr> &sub
 }
 
 /**
- * 适配开源场景，属性名字发生变化，采用V2版本表示新的属性方式;
+ * 适配V2场景，属性名字发生变化，采用V2版本表示新的属性方式;
  * 图中有一个通信域， 通信域中的节点设置了相同的attach stream名称
  * 其余两个节点使用新的打属性方式
  * @return
@@ -297,7 +297,7 @@ ComputeGraphPtr CreateGraph0_V2() {
 }
 
 /**
- * 适配开源场景，属性名字发生变化，采用V2版本表示新的属性方式;
+ * 适配V2场景，属性名字发生变化，采用V2版本表示新的属性方式;
  * 图中有一个通信域， 通信域中的节点设置了不同的attach stream名称
  * @return
  */
@@ -329,7 +329,7 @@ ComputeGraphPtr CreateGraph1_V2() {
 }
 
 /**
- * 适配开源场景，属性名字发生变化，采用V2版本表示新的属性方式;
+ * 适配V2场景，属性名字发生变化，采用V2版本表示新的属性方式;
  * 图中有两个通信域， 每个通信域内的节点设置了相同的attach stream名称， 两个通信域的attach stream名称不同
  * @return
 // */
@@ -382,7 +382,7 @@ ComputeGraphPtr CreateGraph2_V2() {
 }
 
 /**
- * 适配开源场景，属性名字发生变化，采用V2版本表示新的属性方式;
+ * 适配V2场景，属性名字发生变化，采用V2版本表示新的属性方式;
  * 图中有两个通信域， 所有的通信域中的节点设置了一样的attach stream名称
  * @return
  */
@@ -424,7 +424,7 @@ ComputeGraphPtr CreateGraph3_V2(const std::string &graph_name = "g1") {
 }
 
 /**
- * 适配开源场景，属性名字发生变化，采用V2版本表示新的属性方式;
+ * 适配V2场景，属性名字发生变化，采用V2版本表示新的属性方式;
  * 两个节点归属的主流不同
  * @return
  */
@@ -515,7 +515,7 @@ ComputeGraphPtr CreateGraphWithSubgraphs_V2(const std::vector<ComputeGraphPtr> &
 }
 
 /**
- * 适配开源场景，属性名字发生变化，采用V2版本表示新的属性方式;
+ * 适配V2场景，属性名字发生变化，采用V2版本表示新的属性方式;
  * 资源申请的属性设置为false
  * @return
  */
@@ -538,7 +538,7 @@ ComputeGraphPtr CreateGraph5_V2() {
 }
 
 /**
- * 适配开源场景，属性名字发生变化，采用V2版本表示新的属性方式;
+ * 适配V2场景，属性名字发生变化，采用V2版本表示新的属性方式;
  * V1 V2场景均存在，需要兼容处理
  * @return
  */
@@ -574,8 +574,8 @@ ComputeGraphPtr CreateGraph6_V2() {
 }
 
 /**
- * 适配开源场景，属性名字发生变化，采用V2版本表示新的属性方式;
- * 继承现有实现，当前不支持一个op_desc多attached stream(适配开源之前也不支持)
+ * 适配V2场景，属性名字发生变化，采用V2版本表示新的属性方式;
+ * 继承现有实现，当前不支持一个op_desc多attached stream(适配V2之前也不支持)
  * @return
  */
 ComputeGraphPtr CreateGraph7_V2() {

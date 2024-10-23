@@ -121,7 +121,7 @@ Status AssignAttachedStreamPass::SetAttachedStream(const OpDescPtr &op_desc, con
 
 Status AssignAttachedStreamPass::CheckAndGetAttachedStreamInfoV2(
     const OpDescPtr &op_desc, std::vector<AttachedStreamInfoV2> &attached_stream_info) {
-  // 适配算子开源新流程，后续全部归一到此流程
+  // 后续全部归一到此流程
   std::vector<NamedAttrs> attached_stream_info_list_from_attr;
   GELOGD("Try Parser attached stream info list, op %s [%s]", op_desc->GetName().c_str(), op_desc->GetType().c_str());
   if (!AttrUtils::GetListNamedAttrs(op_desc, ATTR_NAME_ATTACHED_STREAM_INFO_LIST,
