@@ -56,17 +56,22 @@ Status ArgListManager::SizeInfoExpr(Expr &expr, const SizeInfo &size_info) {
 
 Status ArgListManager::SetTensorSizeExpr(const std::vector<TensorPtr> &allocated_tensors) {
   for (const auto &tensor : allocated_tensors) {
+    // 这里校验tensor的axis repeat stride的size是不是大小一致
+    auto axis_size = tensor->dim_info.size();
+    auto axis_repeats = tensor->repeat.size();
+    auto axis_strides = tensor->stride.size();
+    if ((axis_size!= axis_repeats) || (axis_size!= axis_strides)) {
+      ATTLOGE(FAILED, "Tensor[%s]'s axis size is not equal to repeats or strides.", tensor->name.c_str());
+    }
     Expr tensor_occu_expr = IntImm(1U);
     ATT_CHECK_NOTNULL(tensor_occu_expr, "Create expr failed.");
-    size_t num = tensor->repeat.size();
-    ATTLOGD("Tensor description: [%s].", tensor->ToString().c_str());
-    for (size_t i = 0U; i < num; i++) {
-      Expr cur_var = IntImm(1U);
-      ATT_CHECK_NOTNULL(cur_var, "Create expr failed.");
-      ATT_CHK_STATUS_RET(SizeInfoExpr(cur_var, tensor->repeat[i]),
-                         "Generate expression failed.");
-      tensor_occu_expr = Mul(tensor_occu_expr, cur_var);
+    for (size_t i = 0u; i < axis_size; ++i) {
+      Expr stride_expr = tensor->stride[i].GetSize();
+      Expr cur_size = Sub(Mul(tensor->repeat[i].GetSize(), stride_expr), stride_expr);
+      tensor_occu_expr = Add(tensor_occu_expr, cur_size);
     }
+    tensor_occu_expr = tensor_occu_expr->Simplify();
+    ATT_CHECK_NOTNULL(tensor_occu_expr, "Create expr failed.");
     Expr typeSizeExpr = att::IntImm(tensor->data_type_size);
     tensor_occu_expr = Mul(tensor_occu_expr, typeSizeExpr);
     ATT_CHECK_NOTNULL(tensor_occu_expr, "Create expr failed.");

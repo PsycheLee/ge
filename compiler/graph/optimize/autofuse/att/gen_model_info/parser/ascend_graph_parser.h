@@ -56,14 +56,14 @@ private:
   // 解析tensor内存信息
   Status ParseTensorMemInfo(const ge::AscTensorAttr &ascir_tensor_info, const TensorPtr &tensor);
 
-  void ComputeTensorOrigIdx(TensorPtr &tensor);
+  void ParseTensorOrigIdx(TensorPtr &tensor);
 
   // 计算tensor大小
-  void ComputeTensorSizes(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr, const ge::AscGraph &graph,
+  Status ParseTensorDims(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr, const ge::AscGraph &graph,
                           const std::vector<int64_t> &loop_inside_axis);
 
   // 获取tensor的大小
-  Status GetTensorSizes(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr, const ge::AscGraph &graph,
+  Status GetTensorAxes(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr, const ge::AscGraph &graph,
                         int64_t &loop_axis, const std::vector<int64_t> &loop_inside_axis_ids);
 
   // 获取tensor属性信息
@@ -125,6 +125,7 @@ private:
 
   // 解析图输入节点dtype、format、axis map信息
   Status ParserGraphInputInfos(const ge::AscGraph &graph);
+  void SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr, const ge::AscGraph &graph);
 
   // 校验axis map信息是否配置正确
   Status CheckGraphInputInfos();

@@ -95,6 +95,9 @@ Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareDef, 
     ATT_CHECK_NOTNULL(container_occup_expr, "Container [%s] has no expr.", container->name.c_str());
     ATTLOGD("Get container [%s] occupy : [%s]", container->name.c_str(),
             container_occup_expr->Str().c_str());
+    if ((container->align != nullptr) && !(container->align->Eq(IntImm(1)))) {
+      container_occup_expr = Mul(Ceiling(Div(container_occup_expr, container->align)), container->align);
+    }
     container_exprs[container->name] = container_occup_expr;
     for (const auto &scope : container->buf_location) {
       SummaryBufferOccup(buffer_occup, scope, container_occup_expr);

@@ -25,6 +25,8 @@
 #include "error_code.h"
 
 namespace att {
+using ParentChildsMap = std::map<SubAxisPtr, std::vector<std::set<SubAxisPtr>>>;
+using OrigAxisTree = std::map<std::vector<SubAxisPtr>, ParentChildsMap>;
 class PipePerfExpr {
 public:
   explicit PipePerfExpr(const TuningSpacePtr &tuning_space) : tuning_space_(tuning_space) {}
@@ -36,12 +38,15 @@ private:
   Status GetTensorShapes(const NodeInfo &node, std::vector<TensorShapeInfo> &input_dims,
                          std::vector<TensorShapeInfo> &output_dims);
 
-  // 把tensor size_info转换为表达式，后期替换
-  Expr GetTensorSize(SizeInfo &size_info);
-
   // 获取node 性能计算表达式
   Status GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf);
+  
+  // 获取node loop times
+  Status GetNodeExeTime(const NodeInfo &node, Expr &exe_time);
 
+  void GetAxisTrees();
+
+  // -------------- 以下为L2的建模，可以拆一个类出去管理------------------
   // 后期L2 node性能表达式
   Status GetNodePerfWithL2(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
                            std::map<uint32_t, HardwareDef> &buffer_map);
@@ -49,10 +54,6 @@ private:
   // 判断node是否涉及L2， broadcast场景
   bool CheckInputL2ApiNodes(const NodeInfo &node, std::vector<TensorPtr> &l2_inputs,
                             std::map<uint32_t, uint32_t> &tensor_ids);
-
-  // 获取node loop times
-  Status GetNodeExeTime(const NodeInfo &node, Expr &exe_time);
-
   Status GetTensorRange(std::vector<std::unordered_map<uint32_t, TensorRange>> &input_tensor_range,
                         const NodeInfo &node, std::vector<TensorPtr> &l2_inputs);
 
@@ -63,6 +64,7 @@ private:
   void TensorRangePrint(TensorRange &tensor_range, const string &name);
 
   TuningSpacePtr tuning_space_;
+  OrigAxisTree axis_relations_tree_;
 };
 } // namespace att
 

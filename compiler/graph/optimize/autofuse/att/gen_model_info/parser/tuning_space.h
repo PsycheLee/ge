@@ -224,6 +224,11 @@ struct Tensor {
     ss << "name: " << name
        << ", datasize: " << data_type_size
        << ", resource_id: " << resource_id;
+    ss << "axis {";
+    for (auto &axis : dim_info) {
+      ss << axis->name << ", ";
+    }
+    ss << "}, ";
     return ss.str() + GetRepeat() + GetStride();
   }
 
@@ -288,6 +293,7 @@ struct NodeInfo {
   std::vector<TensorPtr> inputs; // node 输入tensor
   std::vector<TensorPtr> outputs; // node 输出tensor
   std::vector<SubAxisPtr> loop_axes; // node loop size
+  std::vector<SubAxisPtr> in_loop_axes; // 节点指令发射涉及的范围
   uint32_t depth = 1U; // node 输出tensor mem队列深度最大值
 };
 
@@ -297,9 +303,10 @@ struct Container {
   {
     return coexist_tensors;
   }
-  virtual int32_t GetBufferNum() = 0;
+  virtual int32_t GetBufferNum() const = 0;
   std::string name;
   int32_t container_id;
+  Expr align;
   std::vector<TensorPtr> allocated_tensors; // queue或者buf分配了哪些tensor
   std::vector<HardwareDef> buf_location; // queue或者buf涉及哪些硬件
   std::vector<std::vector<TensorPtr>> coexist_tensors;  // coexist_tensors表示tensor共存且位于同一scope,比如tbuf做pingpong、tqueue中两个tensor同时存在
@@ -308,7 +315,7 @@ using ContainerPtr = std::shared_ptr<Container>;
 
 struct Queue : public Container {
   explicit Queue(const std::string &name) : Container(name) {}
-  int32_t GetBufferNum()
+  int32_t GetBufferNum() const
   {
     return buffer_num;
   }
@@ -317,7 +324,7 @@ struct Queue : public Container {
 
 struct Buf : public Container {
   explicit Buf(const std::string &name) : Container(name) {}
-  int32_t GetBufferNum()
+  int32_t GetBufferNum() const
   {
     return buffer_num;
   }

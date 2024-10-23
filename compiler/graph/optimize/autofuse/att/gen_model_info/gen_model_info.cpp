@@ -292,7 +292,7 @@ Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vecto
     model_info.tiling_case_id = tiling_key;
     TuningSpacePtr tuning_space = MakeShared<TuningSpace>();
     ATT_CHECK_NOTNULL(tuning_space, "Make tuning space failed.");
-    ATT_CHK_STATUS_RET(GenerateModelInfo(graph, model_info, tuning_space), "General model info failed.");
+    ATT_CHK_STATUS_RET(GenerateModelInfo(graph, model_info, tuning_space, tiling_key), "General model info failed.");
     if (options.find(kDumpDebugInfo) != options.end()) {
       SketchGenerator sketch_gen(graph, tuning_space);
       std::string sketch;

@@ -27,6 +27,16 @@ class ExprPrintUTest : public ::testing::Test {
 
 TEST_F(ExprPrintUTest, test_print_args)
 {
+  Expr x = Var("x");
+  Expr y = Var("y");
+  Expr z = Sub(x, y);
+  EXPECT_EQ(z->Str(), "(x - y)");
+  // z = Sub(Mul(x, y), IntImm(1));
+  // EXPECT_EQ(z->Str(), "((x * y) - 1)");
+  // z = Sub(Mul(x, y), IntImm(2));
+  // EXPECT_EQ(z->Str(), "((x * y) - 2)");
+  // z = Sub(Mul(x, y), DoubleImm(2.0));
+  // EXPECT_EQ(z->Str(), "((x * y) - 2.0)");
   std::vector<Expr> args;
   args.emplace_back(Var("x"));
   args.emplace_back(Var("y"));
