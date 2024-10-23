@@ -133,7 +133,7 @@ class LlmCacheManagerSt(unittest.TestCase):
         cache_mgr = self.llm_datadist.cache_manager
         cache_mgr.deallocate_cache(LlmCacheManagerSt.cache)
 
-    def test_9_remote_cache_key(self):
+    def test_9_0_remove_cache_key(self):
         cache_mgr = self.llm_datadist.cache_manager
         cache_mgr.remove_cache_key(CacheKey(2, 0, 0))
         cache_mgr.remove_cache_key(CacheKey(2, 1, 0))
@@ -214,5 +214,5 @@ class LlmCacheManagerSt(unittest.TestCase):
         self.assertEqual(cache_key.model_id, 1)
 
     # keep last
-    def test_9_9_9_unlink_suc(self):
+    def test_9_9_unlink_suc(self):
         self.llm_datadist.unlink(1)

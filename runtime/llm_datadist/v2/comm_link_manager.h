@@ -12,7 +12,7 @@
 
 #include <vector>
 #include <thread>
-#include "ge/ge_api_types.h"
+#include "llm_datadist/llm_error_codes.h"
 #include "common/llm_inner_types.h"
 #include "common/blocking_queue.h"
 #include "comm_entity_manager.h"
@@ -23,6 +23,12 @@ struct PrepareMemArg {
   uint64_t comm_id;
   HcclComm comm;
   std::map<uint64_t, uint32_t> cluster2rank;
+};
+struct CommStatus {
+  HcclComm comm;
+  std::atomic_bool unlink_flag;
+  std::atomic_bool prepare_mem_flag;
+  RegisterMemoryStatus status;
 };
 class CommLinkManager {
  public:
@@ -45,6 +51,7 @@ class CommLinkManager {
   void SetCacheManager(CacheManager *cache_manager);
 
  private:
+  bool CheckUnlink(PrepareMemArg &req);
   ge::Status PrepareMem(PrepareMemArg &req);
   ge::Status ExchangeMem(const EntityPtr &entity, PrepareMemArg &req, uint32_t remote_rank, uint64_t total_mem_num);
   ge::Status PrepareMemForRank(const EntityPtr &entity, PrepareMemArg &req, uint32_t remote_rank);
@@ -57,9 +64,10 @@ class CommLinkManager {
   uint64_t cluster_id_;
   CommEntityManager *comm_entity_manager_{};
   CacheManager *cache_manager_{};
-  std::map<uint64_t, std::pair<HcclComm, RegisterMemoryStatus>> comm_to_status_{};
+  std::map<uint64_t, CommStatus> comm_to_status_{};
   int32_t device_id_{-1};
   rtContext_t rt_context_{nullptr};
+  std::mutex mutex_;
 };
 }  // namespace llm
 #endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_LINK_MANAGER_H_
