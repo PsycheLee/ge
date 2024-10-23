@@ -829,6 +829,18 @@ Status HybridModelRtV2Executor::ExecuteOnlineModel(const InputData &input_data, 
   ge::ScopeGuard guarder([this]() { StepDone(); });
   GE_TIMESTAMP_START(HandleResult);
   execute_status = HandleResult(execute_status, input_data.index, args, output_data, listener);
+
+  args.outputs.clear();
+  const auto allocators = allocator_manager_.GetAllocator(run_ctx_.graph_name_, stream_);
+  GE_ASSERT_NOTNULL(allocators, "Failed get scalable allocators");
+  auto *allocator =
+      allocators->GetAllocator(gert::kOnDeviceHbm, static_cast<size_t>(gert::AllocatorUsage::kAllocNodeOutput));
+  GE_ASSERT_NOTNULL(allocator, "Failed get scalable allocator");
+  auto mem_synchronizer = dynamic_cast<gert::memory::MemSynchronizer*>(allocator);
+  if (mem_synchronizer != nullptr) {
+    mem_synchronizer->Recycle();
+  }
+
   GE_TIMESTAMP_END(HandleResult, "HybridModelRtV2Executor::HandleResult");
   return execute_status;
 }
@@ -1097,7 +1109,6 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
   auto *allocator =
       allocators->GetAllocator(gert::kOnDeviceHbm, static_cast<size_t>(gert::AllocatorUsage::kAllocNodeOutput));
   GE_ASSERT_NOTNULL(allocator, "Failed get scalable allocator");
-  auto mem_synchronizer = dynamic_cast<gert::memory::MemSynchronizer*>(allocator);
   std::vector<MemBlock *> input_mem_block;
   auto free_mem_block_callback = [&input_mem_block] () {
     for (auto &mem_block : input_mem_block) {
@@ -1160,18 +1171,12 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
   if (ret == END_OF_SEQUENCE) {
     args.is_eos = true;
     (void)DoRtStreamSyncWithTimeout(model_args.stream);
-    if (mem_synchronizer != nullptr) {
-      mem_synchronizer->Recycle();
-    }
     return ge::SUCCESS;
   } else {
     GE_ASSERT_SUCCESS(ret, "Failed to execute rt v2 model for graph %s, model_id %u.", name_.c_str(), model_id_);
   }
   GE_ASSERT_SUCCESS(DoRtStreamSyncWithTimeout(model_args.stream));
   GELOGI("Execute sync rt v2 model for graph %s succeed", name_.c_str());
-  if (mem_synchronizer != nullptr) {
-    mem_synchronizer->Recycle();
-  }
   args.outputs.clear();
   args.outputs.reserve(num_outputs_);
   args.output_desc.assign(output_descs_.begin(), output_descs_.end());
