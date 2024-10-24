@@ -1579,3 +1579,51 @@ TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_host_
 
   RuntimeStub::Reset();
 }
+
+TEST_F(UtestHybridRt2Executor, ExecuteOnlineModel_RecycleAfterExecute) {
+  auto graph = ShareGraph::AicoreGraph();
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.BuildGeRootModel();
+
+  HybridModel hybrid_model(ge_root_model);
+  hybrid_model.root_graph_item_.reset(new GraphItem);
+  hybrid_model.root_graph_ = ge_root_model->GetRootGraph();
+  EXPECT_EQ(hybrid_model.Init(), SUCCESS);
+  EXPECT_TRUE(hybrid_model.execute_by_rt_v2_);
+  rtStream_t stream = (void *)0x01;
+  HybridModelRtV2Executor executor_rt_v2(&hybrid_model, 0, stream);
+  auto ret = executor_rt_v2.Init();
+  EXPECT_EQ(ret, SUCCESS);
+  executor_rt_v2.run_ctx_.host_exec_flag_ = false;
+
+  unique_ptr<uint8_t[]> data_buf(new (std::nothrow) uint8_t[512]);
+  std::vector<GeTensor> input_tensors;
+  std::vector<GeTensor> output_tensors(1U);
+
+  auto scalar_host_tensor = GeTensor(GeTensorDesc(GeShape(), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 4);
+  scalar_host_tensor.MutableTensorDesc().SetOriginShape(GeShape());
+  scalar_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
+
+  auto list_scalar_host_tensor = GeTensor(GeTensorDesc(GeShape({128}), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 512);
+  list_scalar_host_tensor.MutableTensorDesc().SetOriginShape(GeShape({128}));
+  list_scalar_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
+
+  auto nd_host_tensor = GeTensor(GeTensorDesc(GeShape({1, 1, 1, 128}), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 512);
+  nd_host_tensor.MutableTensorDesc().SetOriginShape(GeShape({1, 1, 1, 128}));
+  nd_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
+
+  InputData inputs;
+  inputs.blobs.push_back(DataBuffer(data_buf.get(), 512, false));
+  inputs.blobs.push_back(DataBuffer(data_buf.get(), 512, false));
+  inputs.shapes.push_back({});
+  inputs.shapes.push_back({});
+
+  OutputData output_data;
+
+  input_tensors.resize(2U, scalar_host_tensor);
+  output_tensors[0].SetData(nullptr, 0U);
+  ret = executor_rt_v2.ExecuteOnlineModel(inputs, &output_data, nullptr);
+  EXPECT_EQ(ret, SUCCESS);
+  RuntimeStub::Reset();
+}

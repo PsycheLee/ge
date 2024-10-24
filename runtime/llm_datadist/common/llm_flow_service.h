@@ -45,6 +45,7 @@ class LlmWorker {
   const std::string &GetLogicalDeviceId() const;
   GeApi *GetGeApi() const;
   void SetTimeout(int32_t timeout);
+  void SetPullCacheIndex(size_t pull_cache_index);
 
  private:
   uint64_t cluster_id_;
@@ -53,6 +54,7 @@ class LlmWorker {
   uint32_t graph_id_ = 0U;
   std::unique_ptr<GeApi> ge_api_{};
   FlowNodeDef flow_node_def_{};
+  size_t pull_cache_index_{UINT32_MAX};
   int32_t timeout_ = kDefaultSyncKvWaitTime;
 };
 

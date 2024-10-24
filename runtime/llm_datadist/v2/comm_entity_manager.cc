@@ -67,14 +67,14 @@ void CommEntityManager::HandleCacheRequest() {
   while (running_) {
     std::unique_lock<std::mutex> lock(mutex_);
     for (auto it = entity_map_.begin(); it != entity_map_.end();) {
+      if (it->second->GetCurState() == FsmState::FSM_DESTROYED_STATE) {
+        it = entity_map_.erase(it);
+        continue;
+      }
       if ((it->second->GetCurState() == FsmState::FSM_INIT_STATE) ||
           (it->second->GetCurState() == FsmState::FSM_DESTROYING_STATE) ||
           (it->second->GetCurState() == FsmState::FSM_ERROR_STATE)) {
         it++;
-        continue;
-      }
-      if (it->second->GetCurState() == FsmState::FSM_DESTROYED_STATE) {
-        it = entity_map_.erase(it);
         continue;
       }
       auto ret = it->second->ProcessState();

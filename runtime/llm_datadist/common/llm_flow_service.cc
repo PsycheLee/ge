@@ -12,6 +12,7 @@
 namespace llm {
 namespace {
 constexpr int64_t kMillsToMicros = 1000;
+constexpr int32_t kTimeoutOffset = 500;
 
 void AddFuncDef(FlowNodeDef &flow_node_def,
                 const std::string &func_name,
@@ -59,12 +60,17 @@ ge::Status LlmWorker::RunFlowFunc(size_t flow_func_index,
   const auto &flow_func_def = flow_node_def_.flow_func_defs[flow_func_index];
   ge::DataFlowInfo data_flow_info;
   GELOGD("[%zu] [%s] Run flow func start", device_index_, flow_func_def.func_name.c_str());
+  auto timeout = timeout_;
+  if (flow_func_index == pull_cache_index_) {
+    // 增加Dequeue超时，优先通过UDF FlowFunc超时，防止队列状态被破坏
+    timeout += kTimeoutOffset;
+  }
   if (!flow_func_def.input_indices.empty()) {
     const auto ret = ge_api_->FeedDataFlowGraph(graph_id_,
                                                 flow_func_def.input_indices,
                                                 inputs,
                                                 data_flow_info,
-                                                timeout_);
+                                                timeout);
     GE_CHK_STATUS_RET(ret, "[%zu] [%s] Failed to feed inputs", device_index_, flow_func_def.func_name.c_str());
     GELOGD("[%zu] [%s] Feed success", device_index_, flow_func_def.func_name.c_str());
   }
@@ -73,7 +79,7 @@ ge::Status LlmWorker::RunFlowFunc(size_t flow_func_index,
                                                flow_func_def.output_indices,
                                                outputs,
                                                data_flow_info,
-                                               timeout_);
+                                               timeout);
   GE_CHK_STATUS_RET(ret, "[%zu] [%s] Failed to fetch outputs", device_index_, flow_func_def.func_name.c_str());
   time_points.emplace_back(std::chrono::steady_clock::now());  // fetch end
   GELOGD("[%zu] [%s] Fetch output success", device_index_, flow_func_def.func_name.c_str());
@@ -94,6 +100,10 @@ void LlmWorker::SetTimeout(int32_t timeout) {
 
 GeApi *LlmWorker::GetGeApi() const {
   return ge_api_.get();
+}
+
+void LlmWorker::SetPullCacheIndex(size_t pull_cache_index) {
+  pull_cache_index_ = pull_cache_index;
 }
 
 LlmFlowService::LlmFlowService(const std::string &role, bool enable_switch_role, uint64_t cluster_id)
@@ -142,6 +152,9 @@ ge::Status LlmFlowService::Initialize(const std::map<ge::AscendString, ge::Ascen
   flow_func_defs_ = flow_node_def.flow_func_defs;
   SetLinkManagerIo(role_);
   link_manager_.SetAllGeApis(all_ge_apis);
+  for (auto &worker : workers_) {
+    worker.SetPullCacheIndex(flow_func_indices_[static_cast<size_t>(FlowFuncType::kPull)]);
+  }
   return ge::SUCCESS;
 }
 
@@ -308,11 +321,7 @@ ge::Status LlmFlowService::RunFlowFunc(
   per_device_task_context.resize(device_indices_.size());
   auto flow_func_index = flow_func_indices_[static_cast<size_t>(flow_func_type)];
   if (is_spmd_) {
-    auto fut = worker_pool_->commit(
-        [this, flow_func_index, &inputs, &per_device_task_context, &output_handler]() -> ge::Status {
-          return RunSingle(workers_.front(), flow_func_index, inputs, output_handler, per_device_task_context.front());
-        });
-    return fut.get();
+    return RunSingle(workers_.front(), flow_func_index, inputs, output_handler, per_device_task_context.front());
   } else {
     return RunMulti(flow_func_index, inputs, output_handler, per_device_task_context);
   }
