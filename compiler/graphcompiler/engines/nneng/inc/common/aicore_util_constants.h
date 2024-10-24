@@ -57,6 +57,10 @@ const std::string MUST_KEEP_ORIGIN_DTYPE = "must_keep_origin_dtype";
 
 const std::string V2_ORIGIN = "origin";
 
+/* hif8 */
+const std::string kCubeHif8 = "cube_hif8";
+const std::string kMixedHif8 = "mixed_hif8";
+
 const std::string SHAPE_GENERALIZED = "shape_generalized";
 
 const uint32_t DEFAULT_SUB_FORMAT = 1;

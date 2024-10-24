@@ -25,7 +25,8 @@ Status OpFormatDtypeStrategyManager::Initialize() {
     FE_LOGE("Fail to get precision mode from context.");
     return FAILED;
   }
-  FE_LOGD("Begin to initialize OpFormatDtypeStrategyManager, precision mode is [%d].", precision_mode_);
+  FE_LOGD("Begin to initialize OpFormatDtypeStrategyManager, precision mode is [%s].",
+          FEContextUtils::GetPrecisionMode().c_str());
   if (precision_mode_ == fe::PrecisionMode::ENUM_UNDEFINED) {
     FE_LOGW("The precision mode %d is not valid", precision_mode_);
     precision_mode_ = fe::PrecisionMode::ENUM_ALLOW_FP32_TO_FP16;

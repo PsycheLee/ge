@@ -1906,6 +1906,23 @@ TEST_F(configuration_ut, precision_mode_case1) {
   fe::PrecisionMode precision_mode_enum = fe::PrecisionMode::ENUM_ALLOW_FP32_TO_BF16;
   ret = FEContextUtils::GetPrecisionMode(precision_mode_enum);
   EXPECT_EQ(ret, FAILED);
+
+  options.clear();
+  options[ge::PRECISION_MODE_V2] = "cube_hif8";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  precision_mode = FEContextUtils::GetPrecisionMode();
+  EXPECT_EQ(precision_mode, "cube_hif8");
+  ret = FEContextUtils::GetPrecisionMode(precision_mode);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(precision_mode, "allow_fp32_to_fp16");
+
+  options[ge::PRECISION_MODE_V2] = "mixed_hif8";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  precision_mode = FEContextUtils::GetPrecisionMode();
+  EXPECT_EQ(precision_mode, "mixed_hif8");
+  ret = FEContextUtils::GetPrecisionMode(precision_mode);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(precision_mode, "allow_fp32_to_fp16");
 }
 
 TEST_F(configuration_ut, session_graph_config_params_01) {
