@@ -282,6 +282,9 @@ class HeterogeneousModelExecutor {
   Status GetOrCreateDataAligner(const std::vector<uint32_t> &fetch_indexes,
                                 std::shared_ptr<DataFlowDataAligner> &data_aligner);
 
+  Status InitMsgInfoByDataFlowInfo(ExchangeService::MsgInfo &msg_info, const DataFlowInfo &info) const;
+  Status InitDataFlowInfoByMsgInfo(DataFlowInfo &info, const ExchangeService::MsgInfo &msg_info) const;
+
   FlowModelPtr flow_model_;
   std::shared_ptr<const ModelRelation> model_relation_;
   uint32_t deployed_model_id_;
@@ -338,6 +341,7 @@ class HeterogeneousModelExecutor {
   std::map<int32_t, int32_t> datagw_request_bindings_; // app output 到datagw input 逻辑queue id 映射
   bool is_dynamic_sched_ = false;
   bool is_exception_catch_ = false;
+  bool contains_n_mapping_node_ = false;
   std::thread status_run_thread_;
   std::vector<std::thread> sched_threads_;
   std::mutex queue_status_mu_;

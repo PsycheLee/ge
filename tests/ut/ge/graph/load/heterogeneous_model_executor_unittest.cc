@@ -572,6 +572,7 @@ TEST_F(HeterogeneousModelExecutorTest, TestExecuteModelWithEOS) {
 }
 
 TEST_F(HeterogeneousModelExecutorTest, TestFeedDataSuccess) {
+  default_executor_->contains_n_mapping_node_ = true;
   ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
   std::vector<GeTensor> input_tensors;
   for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
@@ -590,6 +591,7 @@ TEST_F(HeterogeneousModelExecutorTest, TestFeedDataSuccess) {
   info.SetStartTime(1UL);
   info.SetEndTime(2UL);
   info.SetFlowFlags(0U);
+  info.SetTransactionId(1000);
 
   auto original_handle = ExecutionRuntime::handle_;
   ExecutionRuntime::handle_ = (void*)0x12345678;
@@ -629,6 +631,7 @@ TEST_F(HeterogeneousModelExecutorTest, TestFeedRawDataSuccess) {
   info.SetStartTime(1UL);
   info.SetEndTime(2UL);
   info.SetFlowFlags(0U);
+  info.SetTransactionId(1024);
 
   auto original_handle = ExecutionRuntime::handle_;
   ExecutionRuntime::handle_ = (void*)0x12345678;

@@ -77,6 +77,13 @@ bool DeployState::IsEnableExceptionCatch() const {
   return enable_exception_catch_;
 }
 
+void DeployState::SetContainsNMappingNode(bool contains_n_mapping_node) {
+  contains_n_mapping_node_ = contains_n_mapping_node;
+}
+bool DeployState::IsContainsNMappingNode() const {
+  return contains_n_mapping_node_;
+}
+
 void DeployState::SetLocalFlowRoutePlan(const int32_t node_id, const deployer::FlowRoutePlan &flow_route_plan) {
   local_flow_route_plan_ = std::make_pair(node_id, flow_route_plan);
 }

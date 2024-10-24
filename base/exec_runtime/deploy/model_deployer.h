@@ -56,6 +56,7 @@ struct DeployResult {
   std::map<int32_t, int32_t> datagw_request_bindings;
   bool is_dynamic_sched = false;
   bool is_exception_catch = false;
+  bool contains_n_mapping_node = false;
   DeployPlan::AbnormalStatusCallbackInfo *abnormal_status_callback_info = nullptr;
   // 内层集合是同一个device上裁边场景具有连接关系的模型集合
   std::vector<std::unordered_set<std::string>> model_trimming_edges_model_instances;
