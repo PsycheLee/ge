@@ -37,10 +37,16 @@ static const std::unordered_map<std::string, PrecisionMode> kPrecisionModeMap = 
     {V2_FP16, PrecisionMode::ENUM_FORCE_FP16},
     {V2_MIX_FP16, PrecisionMode::ENUM_ALLOW_MIX_PRECISION_FP16},
     {V2_MIX_BF16, PrecisionMode::ENUM_ALLOW_MIX_PRECISION_BF16},
-    {V2_ORIGIN, PrecisionMode::ENUM_MUST_KEEP_ORIGIN_DTYPE}
+    {V2_ORIGIN, PrecisionMode::ENUM_MUST_KEEP_ORIGIN_DTYPE},
+    {V2_ORIGIN, PrecisionMode::ENUM_MUST_KEEP_ORIGIN_DTYPE},
+    {kCubeHif8, PrecisionMode::ENUM_CUBE_HIF8},
+    {kMixedHif8, PrecisionMode::ENUM_MIXED_HIF8}
 };
 const std::unordered_set<std::string> kIntrinsicvconvSet = {
     "f322bf16r", "f322bf16f", "f322bf16c", "f322bf16a", "f322bf16z"
+};
+const std::unordered_set<std::string> kHif8PrecisionModeSet = {
+    kCubeHif8, kMixedHif8
 };
 const std::map<string, bool> kSwitchMap {{"1", true}, {"0", false}};
 const int32_t kBase = 10;
@@ -90,13 +96,10 @@ void FEContextUtils::SetDefaultPrecisionMode(fe::PrecisionMode &precision_mode) 
 }
 
 Status FEContextUtils::GetPrecisionMode(std::string &precision_mode) {
-  (void)ge::GetContext().GetOption(ge::PRECISION_MODE, precision_mode);
-  if (precision_mode.empty()) {
-    (void)ge::GetContext().GetOption(ge::PRECISION_MODE_V2, precision_mode);
-    if (precision_mode.empty()) {
-      SetDefaultPrecisionMode(precision_mode);
-      return SUCCESS;
-    }
+  precision_mode = GetPrecisionMode();
+  if (precision_mode.empty() || kHif8PrecisionModeSet.count(precision_mode) > 0) {
+    SetDefaultPrecisionMode(precision_mode);
+    return SUCCESS;
   }
   const auto &iter = kPrecisionModeMap.find(precision_mode);
   if (iter == kPrecisionModeMap.end()) {
@@ -140,14 +143,10 @@ Status FEContextUtils::GetPrecisionMode(std::string &precision_mode) {
 }
 
 Status FEContextUtils::GetPrecisionMode(fe::PrecisionMode &precision_mode) {
-  std::string precision_mode_str;
-  (void)ge::GetContext().GetOption(ge::PRECISION_MODE, precision_mode_str);
-  if (precision_mode_str.empty()) {
-    (void)ge::GetContext().GetOption(ge::PRECISION_MODE_V2, precision_mode_str);
-    if (precision_mode_str.empty()) {
-      SetDefaultPrecisionMode(precision_mode);
-      return SUCCESS;
-    }
+  std::string precision_mode_str = GetPrecisionMode();
+  if (precision_mode_str.empty() || kHif8PrecisionModeSet.count(precision_mode_str) > 0) {
+    SetDefaultPrecisionMode(precision_mode);
+    return SUCCESS;
   }
   const auto &iter = kPrecisionModeMap.find(precision_mode_str);
   if (iter == kPrecisionModeMap.end()) {
