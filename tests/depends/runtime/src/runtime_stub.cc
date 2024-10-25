@@ -1048,6 +1048,17 @@ rtError_t rtModelExecute(rtModel_t model, rtStream_t stream, uint32_t flag) {
   return ge::RuntimeStub::GetInstance()->rtModelExecute(model, stream, flag);
 }
 
+rtError_t rtModelExecuteSync(rtModel_t model, rtStream_t stream, uint32_t flag, int32_t timeout) {
+  const char * const kEnvRecordPath = "CONSTANT_FOLDING_PASS_8";
+  char record_path[MMPA_MAX_PATH] = {};
+  (void)mmGetEnv(kEnvRecordPath, &record_path[0], static_cast<uint32_t>(MMPA_MAX_PATH));
+
+  if (std::string(&record_path[0]).find("mock_fail") != std::string::npos) {
+    return -1;
+  }
+  return ge::RuntimeStub::GetInstance()->rtModelExecuteSync(model, stream, flag, timeout);
+}
+
 rtError_t rtGetFunctionByName(const char *stub_name, void **stub_func) {
   return ge::RuntimeStub::GetInstance()->rtGetFunctionByName(stub_name, stub_func);
 }

@@ -6294,6 +6294,7 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
     const rtError_t rt_ret = rtModelExecute(rt_model_handle_, rt_model_stream_, 0U);
     CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 1U, rt_model_stream_);
     GE_CHK_RT_EXEC(rt_ret, return RT_ERROR_TO_GE_STATUS(rt_ret));
+
     GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_END));
     iterator_count_++;
   }
@@ -6355,9 +6356,19 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode, c
     // tag_id 0 means step begin, 1 meas step end.
     GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_START));
     CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 0U, rt_model_stream_);
-    const rtError_t rt_ret = rtModelExecute(rt_model_handle_, rt_model_stream_, 0U);
-    CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 1U, rt_model_stream_);
-    GE_CHK_RT_EXEC(rt_ret, return RT_ERROR_TO_GE_STATUS(rt_ret));
+
+    if (is_forbidden_stream_ && is_inner_model_stream_) {
+      // MDC场景:使用的是forbidden流+模型执行时设置了超时时间时，调用rtModelExecuteSync接口，其内部会做流同步，超时会abort model
+      const int32_t stream_sync_timeout_exe = GetContext().StreamSyncTimeout();
+      GELOGD("[NnExecute] Get stream_sync_timeout_exe: %d.", stream_sync_timeout_exe);
+      const rtError_t rt_ret = rtModelExecuteSync(rt_model_handle_, rt_model_stream_, 0U, stream_sync_timeout_exe);
+      CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 1U, rt_model_stream_);
+      GE_CHK_RT_EXEC(rt_ret, return RT_ERROR_TO_GE_STATUS(rt_ret));
+    } else {
+      const rtError_t rt_ret = rtModelExecute(rt_model_handle_, rt_model_stream_, 0U);
+      CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 1U, rt_model_stream_);
+      GE_CHK_RT_EXEC(rt_ret, return RT_ERROR_TO_GE_STATUS(rt_ret));
+    }
     GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_END));
     iterator_count_++;
   }

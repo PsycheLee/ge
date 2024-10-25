@@ -48,6 +48,10 @@ extern std::string g_runtime_stub_mock;
 
 namespace ge {
 namespace {
+class MockRtExecute : public ge::RuntimeStub {
+ public:
+  MOCK_METHOD4(rtModelExecuteSync, rtError_t(rtModel_t model, rtStream_t stream, uint32_t flag, int32_t timeout));
+};
 void TestNnExecute() {
   DavinciModel model(0, nullptr);
   ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
@@ -4998,6 +5002,198 @@ TEST_F(UtestDavinciModel, NnExecute_update_step) {
   EXPECT_EQ(step_value, 1U);
 }
 
+TEST_F(UtestDavinciModel, NnExecute_set_timeout_when_execute_without_stream) {
+  DavinciModel model(0, nullptr);
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+  map<string, string> options;
+  options[SOC_VERSION] = "Ascend910";
+  options["ge.exec.enableDump"] = "1";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  ProfilingProperties::Instance().is_load_profiling_ = true;
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(graph);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2560);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+
+  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+  DumpProperties dp;
+  dp.InitByOptions();
+  model.SetDumpProperties(dp);
+
+  GeTensorDesc tensor(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT); // sizeof(float) * 1 * 4 * 4 * 8 = 512
+  TensorUtils::SetSize(tensor, 512);
+  {
+    OpDescPtr op_desc = CreateOpDesc("data", DATA);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({0});
+    op_desc->SetOutputOffset({0});
+    NodePtr node = graph->AddNode(op_desc);    // op_index = 0
+  }
+
+  {
+    OpDescPtr op_desc = CreateOpDesc("memcpy", MEMCPYASYNC);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({512});
+    op_desc->SetOutputOffset({512});
+    NodePtr node = graph->AddNode(op_desc);
+
+    domi::TaskDef *task_def = model_task_def->add_task();
+    task_def->set_stream_id(0);
+    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
+    memcpy_async->set_src(1024);
+    memcpy_async->set_dst(1024);
+    memcpy_async->set_dst_max(512);
+    memcpy_async->set_count(1);
+    memcpy_async->set_kind(RT_MEMCPY_DEVICE_TO_DEVICE);
+    memcpy_async->set_op_index(op_desc->GetId());
+  }
+
+  {
+    OpDescPtr op_desc = CreateOpDesc("output", NETOUTPUT);
+    op_desc->AddInputDesc(tensor);
+    op_desc->SetInputOffset({2048});
+    op_desc->SetSrcName( { "memcpy" } );
+    op_desc->SetSrcIndex( { 0 } );
+    NodePtr node = graph->AddNode(op_desc);  // op_index = 3
+  }
+
+  model.Assign(ge_model);
+  EXPECT_EQ(model.GetGlobalStep(), 0U);
+  EXPECT_EQ(model.Init(), SUCCESS);
+  EXPECT_NE(model.GetGlobalStep(), 0U);
+
+  rtStream_t stream = nullptr;
+  InputData input_data;
+  OutputData output_data;
+  std::vector<Tensor> outputs;
+  EXPECT_EQ(model.GenOutputTensorInfo(output_data, outputs), SUCCESS);
+  EXPECT_EQ(output_data.blobs.size(), 1);
+  EXPECT_EQ(output_data.blobs[0].length, 512);
+  EXPECT_EQ(outputs.size(), 1);
+  input_data.blobs = output_data.blobs;
+  EXPECT_EQ(input_data.blobs.size(), 1);
+
+  ProfilingManager::Instance().device_id_.emplace_back(0);
+  model.task_list_.resize(1);
+
+  std::vector<GeTensor> input_tensor = {};
+  std::vector<GeTensor> output_tensor = {};
+  // 模拟ACL在执行前设置超时时间的方法
+  ge::GetContext().SetStreamSyncTimeout(15000);
+  auto sync_exec = [](rtModel_t model, rtStream_t stream, uint32_t flag, int32_t timeout) -> rtError_t {
+    // 模拟RTS接口时获取超时时间的方法
+    EXPECT_EQ(ge::GetContext().StreamSyncTimeout(), 15000);
+    return RT_ERROR_NONE;
+  };
+  auto rts_stub = std::make_shared<MockRtExecute>();
+  ge::RuntimeStub::SetInstance(rts_stub);
+  EXPECT_CALL(*rts_stub, rtModelExecuteSync).WillRepeatedly(sync_exec);
+  EXPECT_EQ(model.NnExecute(stream, false, input_data, output_data,
+                            input_tensor, output_tensor), SUCCESS);
+  ge::RuntimeStub::Reset();
+}
+
+TEST_F(UtestDavinciModel, NnExecute_set_timeout_when_execute_with_stream) {
+  DavinciModel model(0, nullptr);
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+  map<string, string> options;
+  options[SOC_VERSION] = "Ascend910";
+  options["ge.exec.enableDump"] = "1";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  ProfilingProperties::Instance().is_load_profiling_ = true;
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(graph);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2560);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+
+  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+  DumpProperties dp;
+  dp.InitByOptions();
+  model.SetDumpProperties(dp);
+
+  GeTensorDesc tensor(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT); // sizeof(float) * 1 * 4 * 4 * 8 = 512
+  TensorUtils::SetSize(tensor, 512);
+  {
+    OpDescPtr op_desc = CreateOpDesc("data", DATA);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({0});
+    op_desc->SetOutputOffset({0});
+    NodePtr node = graph->AddNode(op_desc);    // op_index = 0
+  }
+
+  {
+    OpDescPtr op_desc = CreateOpDesc("memcpy", MEMCPYASYNC);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({512});
+    op_desc->SetOutputOffset({512});
+    NodePtr node = graph->AddNode(op_desc);
+
+    domi::TaskDef *task_def = model_task_def->add_task();
+    task_def->set_stream_id(0);
+    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
+    memcpy_async->set_src(1024);
+    memcpy_async->set_dst(1024);
+    memcpy_async->set_dst_max(512);
+    memcpy_async->set_count(1);
+    memcpy_async->set_kind(RT_MEMCPY_DEVICE_TO_DEVICE);
+    memcpy_async->set_op_index(op_desc->GetId());
+  }
+
+  {
+    OpDescPtr op_desc = CreateOpDesc("output", NETOUTPUT);
+    op_desc->AddInputDesc(tensor);
+    op_desc->SetInputOffset({2048});
+    op_desc->SetSrcName( { "memcpy" } );
+    op_desc->SetSrcIndex( { 0 } );
+    NodePtr node = graph->AddNode(op_desc);  // op_index = 3
+  }
+
+  model.Assign(ge_model);
+  EXPECT_EQ(model.GetGlobalStep(), 0U);
+  EXPECT_EQ(model.Init(), SUCCESS);
+  EXPECT_NE(model.GetGlobalStep(), 0U);
+
+  rtStream_t stream = (void*)0x01;
+  InputData input_data;
+  OutputData output_data;
+  std::vector<Tensor> outputs;
+  EXPECT_EQ(model.GenOutputTensorInfo(output_data, outputs), SUCCESS);
+  EXPECT_EQ(output_data.blobs.size(), 1);
+  EXPECT_EQ(output_data.blobs[0].length, 512);
+  EXPECT_EQ(outputs.size(), 1);
+  input_data.blobs = output_data.blobs;
+  EXPECT_EQ(input_data.blobs.size(), 1);
+
+  ProfilingManager::Instance().device_id_.emplace_back(0);
+  model.task_list_.resize(1);
+
+  std::vector<GeTensor> input_tensor = {};
+  std::vector<GeTensor> output_tensor = {};
+  // 模拟ACL在执行前设置超时时间的方法
+  ge::GetContext().SetStreamSyncTimeout(15000);
+  auto sync_exec = [](rtModel_t model, rtStream_t stream, uint32_t flag, int32_t timeout) -> rtError_t {
+    // 模拟RTS接口时获取超时时间的方法
+    EXPECT_EQ(ge::GetContext().StreamSyncTimeout(), 15000);
+    return RT_ERROR_NONE;
+  };
+  auto rts_stub = std::make_shared<MockRtExecute>();
+  ge::RuntimeStub::SetInstance(rts_stub);
+  EXPECT_CALL(*rts_stub, rtModelExecuteSync).WillRepeatedly(sync_exec);
+  EXPECT_EQ(model.NnExecute(stream, false, input_data, output_data,
+                            input_tensor, output_tensor), SUCCESS);
+  ge::RuntimeStub::Reset();
+}
+
 TEST_F(UtestDavinciModel, NnExecute_update_step_with_gert_tensor) {
   DavinciModel model(0, nullptr);
   ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
@@ -5088,6 +5284,98 @@ TEST_F(UtestDavinciModel, NnExecute_update_step_with_gert_tensor) {
   EXPECT_EQ(model.NnExecute(stream, true, input_tensor, output_tensor), SUCCESS);
   uint64_t step_value = *(PtrToPtr<void, uint64_t>(ValueToPtr(model.GetGlobalStep())));
   EXPECT_EQ(step_value, 0U);
+}
+
+TEST_F(UtestDavinciModel, NnExecute_with_gert_tensor_sync) {
+  DavinciModel model(0, nullptr);
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+  map<string, string> options;
+  options[SOC_VERSION] = "Ascend910";
+  options["ge.exec.enableDump"] = "1";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  ProfilingProperties::Instance().is_load_profiling_ = true;
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(graph);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2560);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+
+  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+  DumpProperties dp;
+  dp.InitByOptions();
+  model.SetDumpProperties(dp);
+
+  GeTensorDesc tensor(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT); // sizeof(float) * 1 * 4 * 4 * 8 = 512
+  TensorUtils::SetSize(tensor, 512);
+  {
+    OpDescPtr op_desc = CreateOpDesc("data", DATA);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({0});
+    op_desc->SetOutputOffset({0});
+    NodePtr node = graph->AddNode(op_desc);    // op_index = 0
+  }
+
+  {
+    OpDescPtr op_desc = CreateOpDesc("memcpy", MEMCPYASYNC);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({512});
+    op_desc->SetOutputOffset({512});
+    NodePtr node = graph->AddNode(op_desc);
+
+    domi::TaskDef *task_def = model_task_def->add_task();
+    task_def->set_stream_id(0);
+    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
+    memcpy_async->set_src(1024);
+    memcpy_async->set_dst(1024);
+    memcpy_async->set_dst_max(512);
+    memcpy_async->set_count(1);
+    memcpy_async->set_kind(RT_MEMCPY_DEVICE_TO_DEVICE);
+    memcpy_async->set_op_index(op_desc->GetId());
+  }
+
+  {
+    OpDescPtr op_desc = CreateOpDesc("output", NETOUTPUT);
+    op_desc->AddInputDesc(tensor);
+    op_desc->SetInputOffset({2048});
+    op_desc->SetSrcName( { "memcpy" } );
+    op_desc->SetSrcIndex( { 0 } );
+    NodePtr node = graph->AddNode(op_desc);  // op_index = 3
+  }
+
+  model.Assign(ge_model);
+  EXPECT_EQ(model.GetGlobalStep(), 0U);
+  EXPECT_EQ(model.Init(), SUCCESS);
+  EXPECT_NE(model.GetGlobalStep(), 0U);
+
+
+  rtStream_t stream = nullptr;
+
+  ProfilingManager::Instance().device_id_.emplace_back(0);
+  model.task_list_.resize(1);
+
+  std::vector<gert::Tensor> input_tensor;
+  std::vector<gert::Tensor> output_tensor;
+  output_tensor.resize(1);
+  input_tensor.resize(1);
+  unique_ptr<uint8_t[]> data_buf_1(new (std::nothrow) uint8_t[512]);
+  input_tensor[0] = {{{1,4,4,8}, {1,4,4,8}},                // shape
+                     {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                     gert::kOnDeviceHbm,                                // placement
+                     ge::DT_INT32,                              // data type
+                     (void *) data_buf_1.get()};
+  unique_ptr<uint8_t[]> data_buf_3(new (std::nothrow) uint8_t[512]);
+  output_tensor[0] = {{{1,4,4,8}, {1,4,4,8}},                // shape
+                      {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                      gert::kOnDeviceHbm,                                // placement
+                      ge::DT_INT32,                              // data type
+                      (void *) data_buf_3.get()};
+  // 模拟ACL在执行前设置超时时间的方法，同步方式调用该接口
+  ge::GetContext().SetStreamSyncTimeout(15000);
+  EXPECT_EQ(model.NnExecute(stream, false, input_tensor, output_tensor), PARAM_INVALID);
 }
 
 TEST_F(UtestDavinciModel, NnExecute_FmMemoryRefreshOk) {
