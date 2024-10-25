@@ -71,7 +71,7 @@ static Status ModelExecute(ExecHandleDesc *execDesc, bool sync, const InputData 
   if ((mdl_in_nums > cur_in_nums) || (mdl_out_nums > cur_out_nums)) {
     return ACL_ERROR_GE_PARAM_INVALID;
   }
-  uint32_t ioa_size = mdl_in_nums + mdl_out_nums;
+
   void *ioa_src_addr = ModelGetIoAddr(mdl_in_nums, mdl_out_nums, input_data, output_data, mdlDesc);
   if (ioa_src_addr == NULL) {
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
@@ -85,7 +85,7 @@ static Status ModelExecute(ExecHandleDesc *execDesc, bool sync, const InputData 
   rtMdlExec.workPtr = execDesc->workPtr;
   rtMdlExec.mid = (uint8_t)mdlDesc->phyModelId;
   rtMdlExec.sync = sync;
-  rtMdlExec.ioaSize = ioa_size;
+  rtMdlExec.ioaSize = output_data->ioa_size; // (input + output + fifo) num
   rtMdlExec.mpamId = execDesc->mpamId;
   rtMdlExec.mecTimeThreshHold = execDesc->mecTimeThreshHold;
   rtMdlExec.aicQos = execDesc->aicQos;
