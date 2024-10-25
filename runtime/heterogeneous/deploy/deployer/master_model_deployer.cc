@@ -45,6 +45,7 @@ constexpr const char_t *const kIsVarInitGraph = "1";
 constexpr const char_t *const kProfilingOn = "1";
 constexpr const char *ATTR_NAME_DATA_FLOW_DYNAMIC_SCHEDULE_CFG = "dynamic_schedule_enable";
 constexpr const char *ATTR_NAME_DATA_FLOW_ENABLE_EXCEPTION_CATCH = "_enable_exception_catch";
+constexpr const char *ATTR_NAME_DATA_FLOW_CONTAINS_N_MAPPING_NODE = "_contains_n-mapping_node";
 constexpr const char *ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_MAX_CACHE_NUM = "_inputs_align_max_cache_num";
 constexpr const char *ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_TIMEOUT = "_inputs_align_timeout";
 constexpr const char *ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_DROPOUT = "_inputs_align_dropout";
@@ -366,6 +367,11 @@ Status MasterModelDeployer::DeployStateUpdate(DeployState &deploy_state, uint32_
   (void)AttrUtils::GetBool(flow_model->GetRootGraph(), ATTR_NAME_DATA_FLOW_ENABLE_EXCEPTION_CATCH, enable_exception_catch);
   deploy_state.SetEnableExceptionCatch(enable_exception_catch);
 
+  bool contains_n_mapping_node = false;
+  (void)AttrUtils::GetBool(flow_model->GetRootGraph(), ATTR_NAME_DATA_FLOW_CONTAINS_N_MAPPING_NODE,
+                           contains_n_mapping_node);
+  deploy_state.SetContainsNMappingNode(contains_n_mapping_node);
+
   GE_CHK_STATUS_RET(GetModelInputAlignAttrs(flow_model->GetRootGraph(), deploy_state.MutableInputAlignAttrs()),
                     "Failed to get model input align attrs.");
   return SUCCESS;
@@ -582,6 +588,7 @@ Status MasterModelDeployer::SetDeployResult(const DeployState &state, DeployResu
   deploy_result.model_id = model_id;
   deploy_result.is_exception_catch = state.IsEnableExceptionCatch();
   deploy_result.is_dynamic_sched = state.GetIsDynamicSched();
+  deploy_result.contains_n_mapping_node = state.IsContainsNMappingNode();
   deploy_result.dev_abnormal_callback = []() -> Status {
     return DeployerProxy::GetInstance().GetDeviceAbnormalCode();
   };

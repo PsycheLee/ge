@@ -1747,7 +1747,7 @@ TEST_F(ConcatNotaskPassTest, conv_fz_connect_to_concat_W_fail) {
 
   bool notask = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
-  EXPECT_EQ(notask, false);
+  EXPECT_TRUE(notask == false);
 }
 
 /*HWCN 转FZ
@@ -1779,7 +1779,7 @@ TEST_F(ConcatNotaskPassTest, conv_fz_connect_to_concat_C_fail) {
 
   bool notask = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
-  EXPECT_EQ(notask, false);
+  EXPECT_TRUE(notask == false);
 }
 
 /*HWCN 转FZ
@@ -1875,6 +1875,38 @@ TEST_F(ConcatNotaskPassTest, conv_fz_connect_to_concat_N_fail) {
 
   bool notask = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
-  EXPECT_EQ(notask, false);
+  EXPECT_TRUE(notask == false);
+}
+
+/*HWCN 转FZ
+*HWCN =>(C1,H,W),N1,N0,C0*
+*{1,1,32,32} =>{2*1*1,2,16,16}
+* src_to_dst_transfer_dims: {{0}, {0}, {0,3}, {1,2}}
+* dst_to_src_transfer_dims: {{2,0,1},{3},{3},{2}}*/
+TEST_F(ConcatNotaskPassTest, conv_fz_connect_to_concat_W_fail_02) {
+  GeRunningEnvFaker ge_env;
+  FakeFzNodeEngine<FakeFormatsOptimizer>(ge_env, {2,1,32,32}, {2,6,16,16}, {2,1,60,16,16});
+  std::map<AscendString, AscendString> options;
+  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
+  Session session(options);
+    // 3.构图
+  auto train_graph =
+      BuildStroageFormatFzTrainGraph(FORMAT_NCHW, {2,1,32,32}, {4,60,16,3});
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(train_graph);
+  auto concat_node = compute_graph->FindNode("concat");
+  auto op_desc = concat_node->GetOpDesc();
+  (void)ge::AttrUtils::SetInt(op_desc, "concat_dim", 1);
+  // 4.add graph
+  auto ret = session.AddGraph(3, train_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  
+  // 5.compile graph
+  ret = session.CompileGraph(3);
+  EXPECT_EQ(ret, SUCCESS);
+
+  bool notask = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_NOTASK, notask);
+  EXPECT_TRUE(notask == false);
 }
 }

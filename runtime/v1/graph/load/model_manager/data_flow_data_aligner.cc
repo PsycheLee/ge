@@ -81,6 +81,7 @@ Status AlignCacheData::Take(std::vector<GeTensor> &data, DataFlowInfo &info) {
       info.SetStartTime(msg_info.start_time);
       info.SetEndTime(msg_info.end_time);
       info.SetFlowFlags(msg_info.flags);
+      info.SetTransactionId(msg_info.trans_id);
       (void)info.SetUserData(tensor_with_head.user_data, kMaxUserDataSize);
       need_set_data_flow_info = false;
     }

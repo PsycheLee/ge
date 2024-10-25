@@ -52,6 +52,10 @@ class DeployState {
 
   void SetEnableExceptionCatch(const bool enable_exception_catch);
   bool IsEnableExceptionCatch() const;
+
+  void SetContainsNMappingNode(bool contains_n_mapping_node);
+  bool IsContainsNMappingNode() const;
+
   const InputAlignAttrs &GetInputAlignAttrs() const {
     return input_align_attrs_;
   }
@@ -116,6 +120,7 @@ class DeployState {
   uint32_t graph_id_ = UINT32_MAX;
   bool is_dynamic_sched_ = false;
   bool enable_exception_catch_ = false;
+  bool contains_n_mapping_node_ = false;
   InputAlignAttrs input_align_attrs_{};
   FlowModelPtr flow_model_;
   std::string input_model_name_;

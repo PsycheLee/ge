@@ -336,6 +336,11 @@ ComputeGraphPtr GetSimplePhonyConcatComputeGraph() {
   node_mul2->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
   node_mul2->GetOpDesc()->MutableOutputDesc(0)->SetShape(GeShape({1, 2, 2, 4, 8}));
 
+  auto pc = compute_graph->FindNode("phony_concat");
+
+  pc->GetOpDesc()->MutableOutputDesc(0)->SetFormat(FORMAT_ND);
+  pc->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
+  pc->GetOpDesc()->MutableOutputDesc(0)->SetShape(GeShape({1, 2, 2, 8, 8}));
   return compute_graph;
 }
 
@@ -466,6 +471,7 @@ ComputeGraphPtr GetSimplePhonySplitComputeGraph() {
 
   auto node_mul1 = compute_graph->FindNode("mul1");
   auto node_mul2 = compute_graph->FindNode("mul2");
+  auto node_mul3 = compute_graph->FindNode("mul3");
   auto node_phony_split = compute_graph->FindNode("phony_split");
   node_phony_split->GetOpDesc()->MutableOutputDesc(0)->SetFormat(FORMAT_ND);
   node_phony_split->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
@@ -479,6 +485,9 @@ ComputeGraphPtr GetSimplePhonySplitComputeGraph() {
   node_mul2->GetOpDesc()->MutableInputDesc(0)->SetFormat(FORMAT_ND);
   node_mul2->GetOpDesc()->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
   node_mul2->GetOpDesc()->MutableInputDesc(0)->SetShape(GeShape({1, 2, 2, 4, 8}));
+  node_mul3->GetOpDesc()->MutableOutputDesc(0)->SetFormat(FORMAT_ND);
+  node_mul3->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
+  node_mul3->GetOpDesc()->MutableOutputDesc(0)->SetShape(GeShape({1, 2, 2, 8, 8}));
 
   return compute_graph;
 }

@@ -63,6 +63,13 @@ constexpr std::array<const BufferState *, 4U>
 }  // namespace
 
 ge::Status H2DDataTransferJob::Initialize(const CacheEntry &cache_entry, CommEntity &comm_entity, uint64_t offset) {
+  const auto &reqeust = comm_entity.GetRequest();
+  const auto is_same_layout = ((cache_entry.num_blocks > 0) == (reqeust.block_size > 0));
+  GE_CHK_BOOL_RET_STATUS(is_same_layout,
+                         ge::LLM_PARAM_INVALID,
+                         "different layout is not supported by D2H data transfer, src_is_block = %d dst_is_block = %d",
+                         static_cast<int32_t>(cache_entry.num_blocks > 0),
+                         static_cast<int32_t>(reqeust.block_size > 0));
   comm_entity_ = &comm_entity;
   src_task_generator_ = TaskBatcher(buffer_size_);
   dst_task_generator_ = TaskBatcher(buffer_size_);

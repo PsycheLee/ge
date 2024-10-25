@@ -152,6 +152,8 @@ bool ConcatNotaskPass::IsFromAxisOne(const int64_t &axis_idx,
   if (axis_index_mapping.src_to_dst_transfer_dims[from_axis].size() > 1) {
     if (!CheckSplitAxis(axis_index_mapping.src_to_dst_transfer_dims[from_axis], axis_idx,
       from_axis, align_shape, src_shape)) {
+      GELOGD("The value of from axis[%d] is %lld, align shape is %lld, [%s] not meet optimize condition.",
+        from_axis, src_shape.GetDim(from_axis), align_shape.GetDim(from_axis), cur_pro_node_name_.c_str());
       return false;
     }
   } else {
@@ -178,6 +180,8 @@ bool ConcatNotaskPass::IsFrontDimsAllOnesInMergedAxis(const gert::Shape &align_s
   for (auto it = src_axes.begin(); it != merge_it; it++) {
     const auto from_axis = *it;
     if (!IsFromAxisOne(real_concat_dim, axis_index_mapping, align_shape, src_shape, from_axis)) {
+      GELOGD("The value of from axis[%d] is %lld, [%s] not meet optimize condition.",
+        from_axis, src_shape.GetDim(from_axis), cur_pro_node_name_.c_str());
       return false;
     }
   }
@@ -192,12 +196,14 @@ bool ConcatNotaskPass::IsFrontDimsAllOnes(const transformer::AxisIndexMapping &a
     if (src_axes.size() > 1) {
       // 当前轴是合轴产生的
       if (!IsMergedAxisAllOnes(axis, shape)) {
+        GELOGD("The value of Merged axis[%d] is %lld, [%s] not meet optimize condition.",
+          axis, shape[axis], cur_pro_node_name_.c_str());
         return false;
       }
     } else {
       // 当前轴不是合轴产生的，值为1
       if (shape[axis] != 1) {
-        GELOGD("The value of axis[%lld] is %lld, [%s] not meet optimize condition.", axis, shape[axis], cur_pro_node_name_.c_str());
+        GELOGD("The value of axis[%d] is %lld, [%s] not meet optimize condition.", axis, shape[axis], cur_pro_node_name_.c_str());
         return false;
       }
     }

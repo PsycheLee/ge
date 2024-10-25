@@ -106,6 +106,18 @@ bool MemReuseUtils::IsAllOutRefAllInput(const NodePtr &node) {
   return true;
 }
 
+bool MemReuseUtils::HasFftsSubGraph(const ge::ComputeGraphPtr &graph) {
+  for (const auto &node : graph->GetAllNodes()) {
+    if ((node->GetType() == ge::PARTITIONEDCALL) && (node->GetOpDesc() != nullptr)) {
+      if (node->GetOpDesc()->HasAttr(ge::ATTR_NAME_FFTS_SUB_GRAPH)
+          || node->GetOpDesc()->HasAttr(ge::ATTR_NAME_FFTS_PLUS_SUB_GRAPH)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 bool GetDiffStreamNodes(const Node *const node, const int64_t stream_id, std::vector<const Node *> &diff_stream_nodes,
                         bool &back_to_same_stream, int64_t &tail_node_id) {
   std::vector<const Node *> nodes_stack;

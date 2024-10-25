@@ -70,6 +70,20 @@ class GE_FUNC_VISIBILITY DataFlowInfo {
    */
   Status GetUserData(void *data, size_t size, size_t offset = 0U) const;
 
+  /**
+   * get transaction id.
+   * only set n-mapping attr value true it can take fetch data transaction id out.
+   * @return transaction id
+   */
+  uint64_t GetTransactionId() const;
+
+  /**
+   * set transaction id.
+   * Enabled only when set n-mapping attr value true.
+   * @param transaction_id transaction id
+   */
+  void SetTransactionId(uint64_t transaction_id);
+
  private:
   std::shared_ptr<DataFlowInfoImpl> impl_;
 };

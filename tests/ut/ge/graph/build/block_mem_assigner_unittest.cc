@@ -386,7 +386,7 @@ TEST_F(UtestBlockMemAssigner, ffts_memory_inner_subgraph_reuse) {
   if (it != mem_offset.end()) {
     offset = it->second;
   }
-  EXPECT_EQ(offset, 2408448);
+  EXPECT_EQ(offset, 2614272);
   ge::GetThreadLocalContext().SetGlobalOption(old_options);
 }
 
@@ -404,7 +404,7 @@ TEST_F(UtestBlockMemAssigner, ffts_memory_auto_thread) {
   if (it != mem_offset.end()) {
     offset = it->second;
   }
-  EXPECT_EQ(offset, 2508800);
+  EXPECT_EQ(offset, 2514432);
 }
 
 // IteratorV2 pre_reuse_flag and post_reuse_flag 都是false，表示既不能复用其他节点，也不能被其他节点复用

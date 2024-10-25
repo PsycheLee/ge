@@ -134,6 +134,87 @@ void LlmDatadistInitAndLink(const llm::CacheDesc &src_cache_desc,
   EXPECT_EQ(llm_data_dist.Unlink(comm_id), ge::SUCCESS);
   llm_data_dist.LLMDataDistFinalize();
 }
+HcclResult HcclRegisterMemLongTime(HcclComm comm, uint32_t remoteRank, int type, void *addr, uint64_t size,
+                                   HcclMemDesc *desc) {
+  std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  return HcclResult::HCCL_SUCCESS;
+}
+HcclResult HcclDeregisterMem1(HcclComm comm, HcclMemDesc *desc) {
+  return HcclResult::HCCL_SUCCESS;
+}
+HcclResult HcclExchangeMemDesc1(HcclComm comm, uint32_t remoteRank, HcclMemDescs *local, int timeout,
+                                HcclMemDescs *remote, uint32_t *actualNum) {
+  *actualNum = local->arrayLength;
+  remote->arrayLength = local->arrayLength;
+  remote->array = local->array;
+  return HcclResult::HCCL_SUCCESS;
+}
+HcclResult HcclEnableMemAccess1(HcclComm comm, HcclMemDesc *remoteDesc, HcclMem *remoteMem) {
+  remoteMem->addr = reinterpret_cast<void *>(0x8001);
+  remoteMem->size = 2U * 1024U * 1024U;
+  remoteMem->type = HCCL_MEM_TYPE_HOST;
+  return HcclResult::HCCL_SUCCESS;
+}
+HcclResult HcclDisableMemAccess1(HcclComm comm, HcclMemDesc *remoteDesc) {
+  return HcclResult::HCCL_SUCCESS;
+}
+HcclResult HcclCommInitClusterInfoMem1(const char *cluster, uint32_t rank, HcclComm *comm) {
+  return HcclResult::HCCL_SUCCESS;
+}
+HcclResult HcclCommDestroy1(HcclComm comm) {
+  return HcclResult::HCCL_SUCCESS;
+}
+HcclResult HcclBatchPut1(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
+                         rtStream_t stream) {
+  return HcclResult::HCCL_SUCCESS;
+}
+class MockMmpaLongTimeRegister : public MmpaStubApiGe {
+ public:
+  void *DlOpen(const char *file_name, int32_t mode) override {
+    return (void *) 0x10000000;
+  }
+
+  void *DlSym(void *handle, const char *func_name) override {
+    if (std::string(func_name) == "HcclCommInitClusterInfoMem") {
+      auto ptr = &HcclCommInitClusterInfoMem1;
+      GELOGI("HcclCommInitClusterInfoMem addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
+      return reinterpret_cast<void *>(ptr);
+    } else if (std::string(func_name) == "HcclRegisterMem") {
+      auto ptr = &HcclRegisterMemLongTime;
+      GELOGI("HcclRegisterMem addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
+      return reinterpret_cast<void *>(ptr);
+    } else if (std::string(func_name) == "HcclDeregisterMem") {
+      auto ptr = &HcclDeregisterMem1;
+      GELOGI("HcclDeregisterMem addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
+      return reinterpret_cast<void *>(ptr);
+    } else if (std::string(func_name) == "HcclExchangeMemDesc") {
+      auto ptr = &HcclExchangeMemDesc1;
+      GELOGI("HcclExchangeMemDesc addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
+      return reinterpret_cast<void *>(ptr);
+    } else if (std::string(func_name) == "HcclEnableMemAccess") {
+      auto ptr = &HcclEnableMemAccess1;
+      GELOGI("HcclEnableMemAccess addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
+      return reinterpret_cast<void *>(ptr);
+    } else if (std::string(func_name) == "HcclDisableMemAccess") {
+      auto ptr = &HcclDisableMemAccess1;
+      GELOGI("HcclDisableMemAccess addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
+      return reinterpret_cast<void *>(ptr);
+    } else if (std::string(func_name) == "HcclCommDestroy") {
+      auto ptr = &HcclCommDestroy1;
+      GELOGI("HcclCommDestroy addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
+      return reinterpret_cast<void *>(ptr);
+    } else if (std::string(func_name) == "HcclBatchPut") {
+      auto ptr = &HcclBatchPut1;
+      GELOGI("HcclBatchPut addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
+      return reinterpret_cast<void *>(ptr);
+    }
+    return nullptr;
+  }
+
+  int32_t DlClose(void *handle) override {
+    return 0;
+  }
+};
 }  // namespace
 
 class DataCacheEngineSTest : public ::testing::Test {
@@ -147,6 +228,24 @@ class DataCacheEngineSTest : public ::testing::Test {
     llm::MockMmpaForHcclApi::Reset();
   }
 };
+
+TEST_F(DataCacheEngineSTest, UnlinkWhenPrepareNotFinished) {
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaLongTimeRegister>());
+  llm::LLMDataDistV2 llm_datadist(1U);
+  std::map<ge::AscendString, ge::AscendString> options{};
+  options["llm.Role"] = "Decoder";
+  EXPECT_EQ(llm_datadist.LLMDataDistInitialize(options), ge::SUCCESS);
+
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  std::map<uint64_t, uint32_t> cluster2rank{{1, 0}, {2, 1}};
+  std::string rank_table;
+  uint64_t comm_id;
+  EXPECT_EQ(llm_datadist.Link(cluster2rank, rank_table, comm_id), ge::SUCCESS);
+  std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  EXPECT_EQ(llm_datadist.Unlink(comm_id), ge::SUCCESS);
+  llm_datadist.LLMDataDistFinalize();
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+}
 
 TEST_F(DataCacheEngineSTest, TestMemPool) {
   void *base_address_ = (void *) 0x1000000000UL;
